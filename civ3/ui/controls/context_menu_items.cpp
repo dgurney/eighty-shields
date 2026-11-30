@@ -32,7 +32,7 @@ DrawingFont* menu_font() {
 }
 
 int32_t text_width(const char* text) {
-	return static_cast<int32_t>(civ3::engine::font_text_width(static_cast<civ3::DrawingFont*>(context_menu_font()), text));
+	return static_cast<int32_t>(static_cast<civ3::DrawingFont*>(context_menu_font())->text_width(text));
 }
 int32_t text_width(int8_t* text) { return text_width(reinterpret_cast<const char*>(text)); }
 
@@ -115,7 +115,7 @@ void civ3::ContextMenu::destruct() {
 	ui::free_texts(self, false);
 	self->dirty = 1;
 	ui::reset_hooks(self);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::ContextMenu::delete_instance(uint32_t flags) {
@@ -128,7 +128,7 @@ int32_t civ3::ContextMenu::create_menu(Window* owner) {
 	ContextMenu* self = this;
 	ui::menu_font();
 	self->owner = owner;
-	const int32_t error = static_cast<int32_t>(civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr));
+	const int32_t error = static_cast<int32_t>(static_cast<civ3::Form*>(self)->Form::create(0, 0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr));
 	self->markup = 0;
 	clear_items();
 	self->row_height = 0;
@@ -138,7 +138,7 @@ int32_t civ3::ContextMenu::create_menu(Window* owner) {
 void civ3::ContextMenu::reset_menu() {
 	ContextMenu* self = this;
 	clear_items();
-	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::reset_form();
 	self->chosen = -1;
 	self->unknown_2178 = 0;
 	self->run_flag = 0;
@@ -276,7 +276,7 @@ void civ3::ContextMenu::measure(const char* text) {
 		if (bar != std::string_view::npos) {
 			const uint32_t length = static_cast<uint32_t>(bar);
 			const int32_t head =
-			    static_cast<int32_t>(civ3::engine::font_text_width_n(static_cast<civ3::DrawingFont*>(context_menu_font()), text, static_cast<int32_t>(length)));
+			    static_cast<int32_t>(static_cast<civ3::DrawingFont*>(context_menu_font())->text_width_n(text, static_cast<int32_t>(length)));
 			const int32_t gap = ui::gap_width();
 			return head + 2 * gap + ui::text_width(text + static_cast<int32_t>(length) + 1);
 		}

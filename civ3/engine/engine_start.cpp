@@ -68,8 +68,8 @@ uint32_t civ3::engine::engine_start(const char* path, const char* title, uint32_
 	if (flags & palettes) {
 		palette_manager_init();
 		default_palette() = &primary_palette();
-		civ3::engine::palette_make(&primary_palette());
-		civ3::engine::palette_present(&primary_palette());
+		primary_palette().Palette::make_palette();
+		primary_palette().present();
 	}
 	if (flags & Flag::engine_state) {
 		if (const uint32_t result = engine_zero()) return result;
@@ -104,7 +104,7 @@ uint32_t civ3::engine::engine_shutdown() {
 	civ3::engine::debug_trace();
 	civ3::engine::engine_ui_shutdown();
 	civ3::engine::palette_manager_shutdown();
-	string_pool_clear(&civ3::the_text_buffer());
+	civ3::the_text_buffer().clear();
 	return civ3::engine::engine_release_jgl();
 }
 // 0x006340d0: the system cursor's width and height (GetSystemMetrics(13)
@@ -117,7 +117,7 @@ uint32_t civ3::engine::engine_cursor_metrics() {
 // The cursor's static sprite: constructed by the C runtime's initializers,
 // with its release registered at exit; released at shutdown too.
 void civ3::engine::engine_cursor_sprite_release() {
-	civ3::engine::sprite_release(&engine_cursor_sprite());
+	engine_cursor_sprite().release();
 }
 civ3::Sprite* civ3::engine::engine_cursor_sprite_construct() {
 	return civ3::engine::sprite_construct(&engine_cursor_sprite());
@@ -128,7 +128,7 @@ void civ3::engine::engine_cursor_sprite_destroy() {
 	const uint8_t guard = engine_cursor_sprite_guard();
 	if (guard & 1) return;
 	engine_cursor_sprite_guard() = guard | 1;
-	sprite_release(&engine_cursor_sprite());
+	engine_cursor_sprite().release();
 }
 uint32_t civ3::engine::engine_cursor_sprite_at_exit() {
 	return platform::lifetime::on_exit(&engine_cursor_sprite_destroy);

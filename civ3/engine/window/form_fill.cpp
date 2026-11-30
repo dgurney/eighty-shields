@@ -23,11 +23,14 @@ Form* drawing_parent(Form* form) {
 
 } // namespace
 
-uint32_t form_clear(Form* form, uint32_t colour) {
-	Form* parent = drawing_parent(form);
+} // namespace civ3::engine
+
+uint32_t civ3::Form::clear(uint32_t colour) {
+	Form* form = this;
+	Form* parent = engine::drawing_parent(form);
 	Surface* surface = form;
 	if (!parent) {
-		surface_clear(surface, colour);
+		surface->Surface::clear(colour);
 		return 0u;
 	}
 	Window* window = form;
@@ -35,31 +38,31 @@ uint32_t form_clear(Form* form, uint32_t colour) {
 	JglSurface* drawing = drawing_surface(surface);
 	const uint32_t height = drawing ? drawing->get_height() : 0;
 	const uint32_t width = drawing ? drawing->get_width() : 0;
-	surface_copy_area(parent, surface, x, y, 0, 0, width, height);
-	const uint32_t debug = window_debug_outline();
+	parent->Surface::copy_area(surface, x, y, 0, 0, width, height);
+	const uint32_t debug = engine::window_debug_outline();
 	if (!debug) return 0;
 	JglSurface* outlined = drawing_surface(surface);
 	const uint32_t h = outlined ? outlined->get_height() : 0, w = outlined ? outlined->get_width() : 0;
-	return surface_outline(surface, 0, 0, w - 1, h - 1, debug);
+	return surface->Surface::outline(0, 0, w - 1, h - 1, debug);
 }
 
-uint32_t form_fill_area(Form* form, UiRect* area, uint32_t colour) {
-	Form* parent = drawing_parent(form);
+uint32_t civ3::Form::fill_area(UiRect* area, uint32_t colour) {
+	Form* form = this;
+	Form* parent = engine::drawing_parent(form);
 	Surface* surface = form;
-	if (!parent) return surface_fill_rect(surface, static_cast<Clip*>(area), colour);
+	if (!parent) return surface->Surface::fill_rect(static_cast<Clip*>(area), colour);
 	Window* window = form;
 	const uint32_t x = static_cast<uint32_t>(area->left) + static_cast<uint32_t>(window->left) + static_cast<uint32_t>(window->area_left);
 	const uint32_t y = static_cast<uint32_t>(area->top) + static_cast<uint32_t>(window->top) + static_cast<uint32_t>(window->area_top);
-	surface_copy_area(parent, surface, x, y, static_cast<uint32_t>(area->left), static_cast<uint32_t>(area->top), static_cast<uint32_t>(area->right) - static_cast<uint32_t>(area->left), static_cast<uint32_t>(area->bottom) - static_cast<uint32_t>(area->top));
-	if (const uint32_t debug = window_debug_outline())
-		surface_outline(surface, static_cast<uint32_t>(area->left), static_cast<uint32_t>(area->top), static_cast<uint32_t>(area->right) - 1, static_cast<uint32_t>(area->bottom) - 1, debug);
+	parent->Surface::copy_area(surface, x, y, static_cast<uint32_t>(area->left), static_cast<uint32_t>(area->top), static_cast<uint32_t>(area->right) - static_cast<uint32_t>(area->left), static_cast<uint32_t>(area->bottom) - static_cast<uint32_t>(area->top));
+	if (const uint32_t debug = engine::window_debug_outline())
+		surface->Surface::outline(static_cast<uint32_t>(area->left), static_cast<uint32_t>(area->top), static_cast<uint32_t>(area->right) - 1, static_cast<uint32_t>(area->bottom) - 1, debug);
 	return 0;
 }
 
-uint32_t window_set_rect(Form* form, UiRect* area, const char* title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
+uint32_t civ3::Form::set_rect(UiRect* area, const char* title, uint32_t flags, Window* parent, Window* refreshed, engine::WindowFrameMetrics* frame) {
+	Form* form = this;
 	if (!area) return 0x10;
-	return window_create(form, area->left, area->top, area->right - area->left, area->bottom - area->top, title, flags, parent, refreshed, frame);
+	return form->Form::create(area->left, area->top, area->right - area->left, area->bottom - area->top, title, flags, parent, refreshed, frame);
 }
-
-} // namespace civ3::engine
 

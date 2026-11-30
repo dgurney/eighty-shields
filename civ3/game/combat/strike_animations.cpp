@@ -69,7 +69,7 @@ void destination(Animation* a, int32_t x, int32_t y) {
 	a->to_y = pixel(y, 6) + 32;
 }
 void finish_motion(Unit* u) {
-	while (!civ3::engine::animation_complete(u->animation.summary())) {
+	while (!u->animation.summary()->AnimationSummary::complete()) {
 		const int32_t hp = static_cast<int32_t>(static_cast<uint32_t>(u->max_hit_points()) - static_cast<uint32_t>(u->damage));
 		if (hp <= 0) break;
 		civ3::game::the_interface().run_animations();
@@ -98,10 +98,10 @@ int32_t approach_y(int32_t from, int32_t to) {
 // The animation's place and target of the map's pixels (px, py), as the
 // original calls them, and the tile's pixels that it passes them.
 void place(Animation* a, int32_t px, int32_t py) {
-	civ3::engine::animation_set_position(a, px, py);
+	a->set_position(px, py);
 }
 void aim(Animation* a, int32_t px, int32_t py) {
-	civ3::animations::set_target(a, px, py);
+	a->set_target(px, py);
 }
 constexpr int32_t walk = 1, hit = 9;
 int32_t distance(Animation* a) {
@@ -178,7 +178,7 @@ void civ3::Unit::update_strike_sight(int32_t x, int32_t y) {
 void civ3::Unit::animate_nuke_launch() {
 	Unit* u = this;
 	Animation* a = &u->animation;
-	if (!(preferences(u) & 0x400) || !static_cast<uint8_t>(civ3::engine::animation_has_launch(a))) return;
+	if (!(preferences(u) & 0x400) || !static_cast<uint8_t>(a->has_launch())) return;
 	if (a->holds_art) {
 		a->direction = 5;
 		play(u, 10);
@@ -249,13 +249,13 @@ void civ3::Unit::animate_cruise_missile(int32_t x, int32_t y) {
 	if (a->holds_art) {
 		play(u, 3);
 		a->direction = 5;
-		if (!static_cast<uint8_t>(civ3::engine::animation_show_attack_once(a))) play(u, 6);
+		if (!static_cast<uint8_t>(a->show_attack_once())) play(u, 6);
 	}
 	u->unknown_24e = 0;
 	// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 	civ3::game::the_interface().clear_battle_units();
 	civ3::game::the_interface().show_battle(false);
-	if (static_cast<uint8_t>(civ3::engine::animation_show_attack_once(a))) {
+	if (static_cast<uint8_t>(a->show_attack_once())) {
 		u->spent = 1;
 		civ3::game::the_interface().forget_unit(u);
 	} else {
@@ -284,7 +284,7 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		wait(200);
 		running(false);
 	} else {
-		civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), ::source_literals::str_sdi_animation.ptr(), effect, 0, ~0u, 1, true);
+		civ3::the_unit_art().load_animation(::source_literals::str_sdi_animation.ptr(), effect, 0, ~0u, 1, true);
 		position(effect, x, y - 2);
 		destination(effect, x, y - 2);
 		effect->direction = 5;
@@ -313,7 +313,7 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		effect->queued_kind = 6;
 		destination(a, x, approach_y(from_y, y - 2));
 		finish_motion(u);
-		civ3::engine::unit_type_art_stop_sound(static_cast<civ3::UnitTypeArt*>(a->info), 2, a);
+		static_cast<civ3::UnitTypeArt*>(a->info)->stop_sound(2, a);
 		a->queued_kind = 9;
 		destination(a, x, approach_y(from_y, y));
 		a->direction = 5;
@@ -331,9 +331,9 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		running(false);
 		u->update_strike_sight(x, y);
 		civ3::game::the_interface().clear_battle_effects();
-		civ3::engine::unit_animation_release(&civ3::the_unit_art(), effect);
+		civ3::the_unit_art().release_animation(effect);
 	}
-	civ3::engine::animation_destruct(effect);
+	effect->destruct();
 }
 
 // Animate an air drop flight onto (x, y) and restore camera and unit position.
@@ -376,7 +376,7 @@ void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
 	u->x = from_x;
 	u->y = from_y;
 	Animation* a = &u->animation;
-	if (a->holds_art) civ3::engine::animation_set_position(a, pixel(from_x, 7), pixel(from_y, 6));
+	if (a->holds_art) a->set_position(pixel(from_x, 7), pixel(from_y, 6));
 	civ3::game::the_interface().show_battle(true);
 	u->unknown_24e = 1;
 	civ3::game::the_interface().add_battle_unit(u);
@@ -410,7 +410,7 @@ void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
 	u->x = home_x;
 	u->y = home_y;
 	if (a->holds_art) {
-		civ3::engine::animation_set_position(a, pixel(home_x, 7), pixel(home_y, 6));
+		a->set_position(pixel(home_x, 7), pixel(home_y, 6));
 		destination(a, u->x, u->y);
 		end_drop(u);
 	}
@@ -429,7 +429,7 @@ void civ3::Unit::animate_paradrop(int32_t x, int32_t y) {
 	const int32_t home_x = u->x, home_y = u->y;
 	Animation* a = &u->animation;
 	if (a->holds_art) {
-		civ3::engine::animation_set_position(a, pixel(x, 7), pixel(y, 6));
+		a->set_position(pixel(x, 7), pixel(y, 6));
 		destination(a, x, y);
 	}
 	civ3::game::the_interface().show_battle(true);
@@ -528,7 +528,7 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 		running(true);
 		wait(200);
 		running(false);
-		civ3::engine::animation_destruct(effect);
+		effect->destruct();
 		return;
 	}
 	const int32_t direction =
@@ -539,7 +539,7 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 	const int32_t from_y = map->wrap_y(y - 2 * offset_a);
 	const int32_t owner = u->owner;
 	civ3::the_scenario().animation_path(u, civ3::player(owner)->era, path.ptr(), owner);
-	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), path.ptr(), effect, 0, ~0u, 1, true);
+	civ3::the_unit_art().load_animation(path.ptr(), effect, 0, ~0u, 1, true);
 	effect->unknown_184 = 0;
 	place(effect, pixel(x, 7), pixel(y, 6));
 	aim(effect, pixel(x, 7), pixel(y, 6));
@@ -596,8 +596,8 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 	running(false);
 	u->update_strike_sight(x, y);
 	civ3::game::the_interface().clear_battle_effects();
-	civ3::engine::unit_animation_release(&civ3::the_unit_art(), effect);
-	civ3::engine::animation_destruct(effect);
+	civ3::the_unit_art().release_animation(effect);
+	effect->destruct();
 }
 
 // 0x005caf80: Spawn a bombardment hit or miss tile effect on (x, y).
@@ -605,7 +605,7 @@ void civ3::Unit::bombard_animation(int32_t x, int32_t y, bool hit) {
 	Unit* u = this;
 	if (!(preferences(u) & 0x400)) return;
 	Animation* a = &u->animation;
-	if (static_cast<uint8_t>(civ3::engine::animation_show_attack_once(a))) return;
+	if (static_cast<uint8_t>(a->show_attack_once())) return;
 	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
 	if (!type->bombard_effects) return;
 	Map* map = &the_map();
@@ -637,7 +637,7 @@ void civ3::Unit::bombard_animation(int32_t x, int32_t y, bool hit) {
 	e->next = nullptr;
 	e->prev = nullptr;
 	Animation* effect = &e->animation;
-	animations::load_effect(&the_unit_art(), effect, kind);
+	the_unit_art().load_effect(effect, kind);
 	effect->tile_x = x;
 	effect->tile_y = y;
 	const int32_t dx = hit ? 0 : across - 10, dy = hit ? 0x14 : up - 10;
@@ -668,7 +668,7 @@ void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
 		if (centre_y & 1) ++centre_x;
 	}
 	Animation* a = &u->animation;
-	if (!static_cast<uint8_t>(civ3::engine::animation_has_drop(a))) {
+	if (!static_cast<uint8_t>(a->has_drop())) {
 		u->animate_strike(x, y);
 		return;
 	}
@@ -746,7 +746,7 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 		running(true);
 		wait(200);
 		running(false);
-		civ3::engine::animation_destruct(effect);
+		effect->destruct();
 		return;
 	}
 	const int32_t direction =
@@ -755,7 +755,7 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	Map* map = &the_map();
 	const int32_t from_x = map->wrap_x(x - 2 * offset_a);
 	const int32_t from_y = map->wrap_y(y - 2 * offset_b);
-	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), ::source_literals::str_sam_animation.ptr(), effect, 0, ~0u, 1, true);
+	civ3::the_unit_art().load_animation(::source_literals::str_sam_animation.ptr(), effect, 0, ~0u, 1, true);
 	civ3::game::the_interface().add_battle_effect(effect);
 	place(effect, pixel(x, 7), pixel(y, 6));
 	aim(effect, pixel(x, 7), pixel(y, 6));
@@ -811,8 +811,8 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	running(false);
 	u->update_strike_sight(x, y);
 	civ3::game::the_interface().clear_battle_effects();
-	civ3::engine::unit_animation_release(&civ3::the_unit_art(), effect);
-	civ3::engine::animation_destruct(effect);
+	civ3::the_unit_art().release_animation(effect);
+	effect->destruct();
 }
 
 // 0x005c9f10: Animate air combat between `u` and `interceptor` over (x, y).

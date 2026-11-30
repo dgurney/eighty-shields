@@ -31,10 +31,10 @@ void caret_to_end(TextField* self) {
 }
 
 void style(Surface* surface, ListBoxBase* part) {
-	engine::surface_set_style0(surface, static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
-	engine::surface_set_style_braces(surface, static_cast<uint32_t>(part->text_colors[1]), static_cast<uint32_t>(part->shadow_colors[1]), static_cast<uint32_t>(part->shadow_dx[1]), static_cast<uint32_t>(part->shadow_dy[1]));
-	engine::surface_set_style_brackets(surface, static_cast<uint32_t>(part->text_colors[2]), static_cast<uint32_t>(part->shadow_colors[2]), static_cast<uint32_t>(part->shadow_dx[2]), static_cast<uint32_t>(part->shadow_dy[2]));
-	engine::surface_set_font(surface, static_cast<DrawingFont*>(part->fonts[0]), static_cast<DrawingFont*>(part->fonts[1]), static_cast<DrawingFont*>(part->fonts[2]), nullptr);
+	surface->Surface::set_style0(static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
+	surface->Surface::set_style_braces(static_cast<uint32_t>(part->text_colors[1]), static_cast<uint32_t>(part->shadow_colors[1]), static_cast<uint32_t>(part->shadow_dx[1]), static_cast<uint32_t>(part->shadow_dy[1]));
+	surface->Surface::set_style_brackets(static_cast<uint32_t>(part->text_colors[2]), static_cast<uint32_t>(part->shadow_colors[2]), static_cast<uint32_t>(part->shadow_dx[2]), static_cast<uint32_t>(part->shadow_dy[2]));
+	surface->Surface::set_font(static_cast<DrawingFont*>(part->fonts[0]), static_cast<DrawingFont*>(part->fonts[1]), static_cast<DrawingFont*>(part->fonts[2]), nullptr);
 }
 
 void seek_last(NameList* list) {
@@ -187,16 +187,16 @@ uint32_t civ3::TextFieldGroup::layout() {
 	const int32_t n = list->count;
 	for (int32_t k = 0; k < n; ++k) {
 		const char* const name = ui::next_name(list);
-		const int32_t width = static_cast<int32_t>(engine::surface_text_width(surface, name));
+		const int32_t width = static_cast<int32_t>(surface->Surface::text_width(name));
 		if (width > self->widest_name) self->widest_name = width;
 		const char* const label = self->labels[k];
-		const int32_t lw = static_cast<int32_t>(engine::surface_text_width(surface, label));
+		const int32_t lw = static_cast<int32_t>(surface->Surface::text_width(label));
 		if (lw > self->widest_label) self->widest_label = lw + 2 * part->margin;
 	}
 	const int32_t widest = self->widest_label;
 	self->widest_label = widest > 10 ? widest : 10;
 	part->column_width = part->text_indent + 2 * (part->gap + part->margin) + self->widest_label + self->widest_name;
-	part->row_height = static_cast<int32_t>(engine::surface_line_height(surface)) + part->gap;
+	part->row_height = static_cast<int32_t>(surface->Surface::line_height()) + part->gap;
 	if ((part->flags & 2) && part->width) {
 		part->window_width = part->width;
 		part->columns = civ3::checked_div(part->width, part->column_width, "text_field_layout");
@@ -227,7 +227,7 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 	part->x = x;
 	part->y = y;
 	if (!(parent->flags & 0x1000)) flags |= 0x100000;
-	if (const uint32_t error = engine::window_create(form, static_cast<int32_t>(static_cast<uint32_t>(x)), static_cast<int32_t>(static_cast<uint32_t>(y)), static_cast<int32_t>(static_cast<uint32_t>(part->window_width)), static_cast<int32_t>(static_cast<uint32_t>(part->window_height)), nullptr, flags, parent, nullptr, nullptr))
+	if (const uint32_t error = form->Form::create(static_cast<int32_t>(static_cast<uint32_t>(x)), static_cast<int32_t>(static_cast<uint32_t>(y)), static_cast<int32_t>(static_cast<uint32_t>(part->window_width)), static_cast<int32_t>(static_cast<uint32_t>(part->window_height)), nullptr, flags, parent, nullptr, nullptr))
 		return error;
 	style(form, part);
 	const int32_t name_width = self->widest_name, gap = part->gap;
@@ -249,8 +249,8 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 			if (part->flags & 0x1000) field->flags |= TextField::masked;
 			Form* input = static_cast<Form*>(field);
 			Surface* surface = input;
-			engine::surface_set_style0(surface, static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
-			engine::surface_set_font(surface, static_cast<DrawingFont*>(part->fonts[0]), static_cast<DrawingFont*>(part->fonts[1]), static_cast<DrawingFont*>(part->fonts[2]), nullptr);
+			surface->Surface::set_style0(static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
+			surface->Surface::set_font(static_cast<DrawingFont*>(part->fonts[0]), static_cast<DrawingFont*>(part->fonts[1]), static_cast<DrawingFont*>(part->fonts[2]), nullptr);
 			field->set_limit(self->limits[static_cast<int32_t>(k)]);
 			field->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(self->labels[static_cast<int32_t>(k)])));
 			field->background = static_cast<int32_t>(part->background);
@@ -281,7 +281,7 @@ void text_field_group_paint(Form* entry) {
 	JglSurface* jgl = drawing_surface(form);
 	const uint32_t h = jgl ? static_cast<uint32_t>(jgl->get_height()) : 0;
 	const uint32_t w = jgl ? static_cast<uint32_t>(jgl->get_width()) : 0;
-	engine::surface_copy_area(parent, surface, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, w, h);
+	parent->Surface::copy_area(surface, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, w, h);
 	const int32_t left0 = part->text_indent + part->margin, right0 = part->column_width + left0;
 	const int32_t top0 = part->gap >> 1, bottom0 = part->row_height - part->gap + top0;
 	NameList* list = &part->rows;
@@ -297,7 +297,7 @@ void text_field_group_paint(Form* entry) {
 		for (int32_t col = 0; col < part->column_rows; ++col) {
 			if (const char* const name = next_name(list)) {
 				const uint32_t length = static_cast<uint32_t>(std::strlen(name));
-				engine::surface_draw_text_left_in_rect(surface, name, static_cast<Clip*>(rect), static_cast<int32_t>(length));
+				surface->Surface::draw_text_left_in_rect(name, static_cast<Clip*>(rect), static_cast<int32_t>(length));
 			}
 			rect->top += part->row_height;
 			rect->bottom += part->row_height;

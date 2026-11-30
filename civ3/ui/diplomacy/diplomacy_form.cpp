@@ -88,7 +88,7 @@ void civ3::DiplomacyForm::param_offers(uint32_t index, TripleList* list, uint8_t
 			if (count > 2 && shown != count - 1) append(::civ3::source_literals::str_comma_space.ptr());
 			if (count > 1 && shown == count - 2) {
 				if (count == 2) append(::civ3::source_literals::str_space.ptr());
-				append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[labels::and_word / sizeof(uint32_t)]));
+				append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[labels::and_word / sizeof(uint32_t)]));
 				append(::civ3::source_literals::str_space.ptr());
 			}
 			++shown;
@@ -110,7 +110,7 @@ const char* surface_wrap_line(Surface* surface, const char* text, int32_t input_
 	if (!text) return nullptr;
 	civ3::text_flow_used() = 0;
 	int32_t& width = input_width;
-	return civ3::engine::surface_wrap_text(surface, text, &width, static_cast<uint32_t>(std::strlen(text)));
+	return surface->Surface::wrap_text(text, &width, static_cast<uint32_t>(std::strlen(text)));
 }
 
 } // namespace civ3::ui
@@ -119,7 +119,7 @@ int32_t civ3::DiplomacyForm::set_their_message(int32_t message, int32_t arg, int
 	DiplomacyForm* self = this;
 	int32_t room = arg;
 	Surface* surface = self;
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 	if (message < 0x35) self->print_ai_message(message, arg);
 	else self->print_message(message, arg);
 	// Each line's width goes in the argument's slot, whose address the
@@ -130,7 +130,7 @@ int32_t civ3::DiplomacyForm::set_their_message(int32_t message, int32_t arg, int
 		room = width;
 		if (text) {
 			civ3::text_flow_used() = 0;
-			text = civ3::engine::surface_wrap_text(surface, text, &room, static_cast<uint32_t>(std::strlen(text)));
+			text = surface->Surface::wrap_text(text, &room, static_cast<uint32_t>(std::strlen(text)));
 		}
 		++lines;
 	} while (text);
@@ -216,7 +216,7 @@ void civ3::DiplomacyForm::reset_our_message_choices() {
 		append(message, arg, self->set_their_message(message, arg, 0x1a8));
 	};
 	const auto add_counted = [&](int32_t message) {
-		civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
+		surface->Surface::set_font(civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 		self->print_any_message(message, 0);
 		int32_t lines = 0;
 		for (const char* text = civ3::temp_str().ptr(); text; ++lines)
@@ -370,12 +370,12 @@ void civ3::DiplomacyForm::draw_tradeable_items(int32_t whose) {
 	const bool ours = whose == 2;
 	const auto append = [&](const char* text) { temp.append(cstr::view(text)); };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
-	const auto line_height = [&] { return static_cast<int32_t>(civ3::engine::surface_line_height(surface)); };
-	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
+	const auto line_height = [&] { return static_cast<int32_t>(surface->Surface::line_height()); };
+	const auto style = [&](uint32_t color) { surface->Surface::set_style0(color, ~0u, 2, 2); };
 	const auto draw_text = [&](int32_t x, int32_t y) {
-		civ3::engine::surface_draw_text(surface, temp.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp.size());
+		surface->Surface::draw_text(temp.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp.size());
 	};
 	// The side's columns: the text's and the icons'.
 	const int32_t x = ours ? 0x319 : 0x2c, icons_x = ours ? 0x3de : 0xf1;
@@ -397,7 +397,7 @@ void civ3::DiplomacyForm::draw_tradeable_items(int32_t whose) {
 		           ? static_cast<int32_t>(static_cast<uint32_t>(with_expressions) - static_cast<uint32_t>(radio_button_sprites()[0].height) * 4)
 		           : full;
 	};
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 	int32_t rows = 0;
 	for (int32_t k = 0; k < 11; ++k) {
 		if (!open(k)) continue;
@@ -407,12 +407,12 @@ void civ3::DiplomacyForm::draw_tradeable_items(int32_t whose) {
 	// The arrows: up where it scrolled, down where rows are left below.
 	const int32_t arrows_x = ours ? 0x2e7 : 0x105;
 	if (first() > 0)
-		civ3::engine::sprite_draw(&self->up_arrow, surface, static_cast<uint32_t>(arrows_x), 0x236, nullptr);
+		self->up_arrow.draw(surface, static_cast<uint32_t>(arrows_x), 0x236, nullptr);
 	{
 		const int32_t full = room(0x182, 0x193), height = line_height();
 		if (height == 0 || (height == -1 && full == INT32_MIN)) divide_error("diplomacy_form_draw_tradeable_items");
 		rows -= full / height;
-		if (first() < rows) civ3::engine::sprite_draw(&self->down_arrow, surface, static_cast<uint32_t>(arrows_x), 0x24e, nullptr);
+		if (first() < rows) self->down_arrow.draw(surface, static_cast<uint32_t>(arrows_x), 0x24e, nullptr);
 	}
 	const auto overflows = [&](int32_t y) {
 		const int32_t limit = room(0x266, 0x277);
@@ -433,11 +433,11 @@ void civ3::DiplomacyForm::draw_tradeable_items(int32_t whose) {
 			if (row >= first()) {
 				color(self->trade_state == 2 || count(k) == 0, row);
 				if (expanded(k) && count(k) > 0)
-					civ3::engine::sprite_draw(&self->expanded_icons[k], surface, static_cast<uint32_t>(icons_x - 0x25), static_cast<uint32_t>(y - 2), nullptr);
+					self->expanded_icons[k].draw(surface, static_cast<uint32_t>(icons_x - 0x25), static_cast<uint32_t>(y - 2), nullptr);
 				else
-					civ3::engine::sprite_draw(&self->icons[k], surface, static_cast<uint32_t>(icons_x - 0x1c), static_cast<uint32_t>(y - 2), nullptr);
+					self->icons[k].draw(surface, static_cast<uint32_t>(icons_x - 0x1c), static_cast<uint32_t>(y - 2), nullptr);
 				temp[0] = 0;
-				append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), reinterpret_cast<const char*>(self->categories[k].label)));
+				append(civ3::the_text_buffer().check_ptr(reinterpret_cast<const char*>(self->categories[k].label)));
 				if (k == 7) {
 					// Gold: the side's treasury.
 					append(::civ3::source_literals::str_space.ptr());
@@ -842,7 +842,7 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 	const auto other = [&]() -> int32_t { return self->other; };
 	const auto person = [&](int32_t p) { return (the_game().human_players & (1u << (player(p)->id & 31))) != 0; };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
 	const uint32_t none = ~0u;
 	const auto param = [&](uint32_t index, char* text) { civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
@@ -864,7 +864,7 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 			static_cast<civ3::Popup*>(war_popup)->form_set_text(civ3::script_path().ptr(), bound ? ::civ3::source_literals::str_cant_confirm_war.ptr() : ::civ3::source_literals::str_confirm_war.ptr(), static_cast<int32_t>(none), nullptr, 0, nullptr);
 			const auto answer = static_cast<civ3::Popup*>(war_popup)->show(0, 0);
 			if (bound) {
-				civ3::engine::form_destruct(&war_popup->head);
+				war_popup->head.Form::destruct();
 				war_popup->Popup::destruct();
 				return;
 			}
@@ -1079,7 +1079,7 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 		++self->messages_said;
 	}
 	Surface* surface = self;
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 	if (message < 0x35) self->print_ai_message(message, arg);
 	else self->print_message(message, arg);
 	int32_t lines = 0;
@@ -1195,7 +1195,7 @@ void civ3::DiplomacyForm::print_ai_message(int32_t message, int32_t arg) {
 			const auto unit = player(other)->best_unit();
 			if (unit == -1) {
 				civ3::temp_str()[0] = 0;
-				const auto troops = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[labels::troops / sizeof(uint32_t)]);
+				const auto troops = the_text_buffer().check_ptr(text_labels()[labels::troops / sizeof(uint32_t)]);
 				temp_str().assign(cstr::view(troops));
 				param(i, civ3::temp_str().ptr());
 			} else {
@@ -1347,14 +1347,14 @@ uint32_t civ3::DiplomacyForm::destruct() {
 	civ3::Form* field = &f->chat;
 	new (field) civ3::TextField;
 	static_cast<civ3::TextField*>(field)->clear_field();
-	civ3::engine::timer_destruct(&f->chat.blink_timer);
+	f->chat.blink_timer.destruct();
 	ScrollBar* bar = &f->chat.scroll_bar;
 	new (static_cast<civ3::Form*>(bar)) civ3::ScrollBar;
 	bar->reset_bar();
 	civ3::ui::destruct_button(&bar->last);
 	civ3::ui::destruct_button(&bar->first);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(bar));
-	civ3::engine::form_destruct(field);
+	static_cast<civ3::Form*>(bar)->Form::destruct();
+	field->Form::destruct();
 	f->leader.destruct();
 	civ3::engine::surface_destruct(&f->leader_surface);
 	civ3::ui::destruct_sprite(&f->advice_box);
@@ -1374,6 +1374,6 @@ uint32_t civ3::DiplomacyForm::destruct() {
 	choices->count = 0;
 	for (civ3::TripleList* offers : {&f->our_offers[0], &f->their_offers[0]})
 		crt::eh_vector_destructor_iterator(offers, sizeof(civ3::TripleList), 32, &civ3::triple_list::destruct);
-	return civ3::engine::form_destruct(static_cast<civ3::Form*>(f));
+	return static_cast<civ3::Form*>(f)->Form::destruct();
 }
 

@@ -53,7 +53,7 @@ void destruct_array(Item (&items)[N]) {
 }
 
 void destruct_member(civ3::Sprite* sprite) {
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 }
 
 // 0x004f1990
@@ -62,7 +62,7 @@ void destruct_victory_screen(civ3::VictoryScreen* screen) {
 		destruct_member(sprite);
 	destruct_array<&civ3::engine::sprite_destruct>(screen->leader_pictures);
 	destruct_member(&screen->picture);
-	civ3::engine::form_destruct(screen);
+	screen->Form::destruct();
 }
 
 void show_rank_view() {
@@ -82,7 +82,7 @@ void show_rank_view() {
 	destruct_array<&sprite_destruct>(view->bulbs);
 	destruct_array<&sprite_destruct>(view->banners);
 	destruct_member(&view->background);
-	form_destruct(view);
+	view->Form::destruct();
 }
 
 void add_campaign_win(Game* game) {
@@ -148,8 +148,8 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	}
 	add_campaign_win(game);
 	if (civ3::the_new_game().preferences & prefs_fade_music) {
-		civ3::engine::sound_fade_out(&menu_music(), fade_ms);
-		civ3::engine::sound_fade_out(&credits_music(), fade_ms);
+		menu_music().fade_out(fade_ms);
+		credits_music().fade_out(fade_ms);
 	}
 
 	destruct_victory_screen(screen);

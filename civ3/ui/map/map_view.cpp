@@ -216,29 +216,29 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 	constexpr int32_t never = 9999;
 	if (!surface) surface = self ? self->surface() : nullptr;
 	Surface* target = surface;
-	if (engine::window_shown(&the_advisors())) return;
+	if (the_advisors().Window::shown()) return;
 	if (JglSurface* jgl = drawing_surface(target)) jgl->get_clip(clip);
 	if (JglSurface* jgl = drawing_surface(target)) jgl->reset_clip();
 	LineRenderer* gl = &the_line_renderer();
-	engine::opengl_init(gl, target);
-	engine::opengl_set_opacity(gl, 0xff);
-	engine::opengl_set_color(gl, 0x80000000);
-	engine::opengl_set_line_width(gl, 1);
+	gl->init(target);
+	gl->set_opacity(0xff);
+	gl->set_color(0x80000000);
+	gl->set_line_width(1);
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, even for black, which answers 0 (jgl/include/jgl/surface.h,
 	// SurfaceFormat).
 	constexpr uint32_t white = 0x80007fffu;
-	const auto style = [&](uint32_t color) { engine::surface_set_style0(target, color, 0xffffffff, 2, 2); };
+	const auto style = [&](uint32_t color) { target->Surface::set_style0(color, 0xffffffff, 2, 2); };
 	const auto font = [&](DrawingFont* f) {
 		DrawingFont* none = nullptr;
-		engine::surface_set_font(target, f, none, none, none);
+		target->Surface::set_font(f, none, none, none);
 	};
 	const auto shadow_font = [&](uint32_t shadow) { font(civ3::ui::font_get(0x10, static_cast<int32_t>(shadow))); };
 	const auto text_width = [&](const char* text) {
-		return static_cast<int32_t>(engine::surface_text_width(target, text));
+		return static_cast<int32_t>(target->Surface::text_width(text));
 	};
 	const auto draw_text = [&](const char* text, Clip* box) {
-		engine::surface_draw_text_in_rect(target, text, box, static_cast<int32_t>(std::strlen(text)));
+		target->Surface::draw_text_in_rect(text, box, static_cast<int32_t>(std::strlen(text)));
 	};
 	const auto tint = [&](Clip* box, uint32_t color, uint32_t percent) {
 		if (JglSurface* jgl = drawing_surface(target)) jgl->tint(box, color, percent);
@@ -333,7 +333,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 		// The frame: each line's ends asked from its last coordinate back.
 		const auto line = [&](auto x1, auto y1, auto x2, auto y2) {
 			const int32_t b = y2(), a = x2(), d = y1();
-			engine::opengl_draw_line(gl, x1(), d, a, b);
+			gl->draw_line(x1(), d, a, b);
 		};
 		const auto outer_left = [&] { return left() - 0x18; };
 		const auto outer_right = [&] { return right() + icon_width; };
@@ -376,7 +376,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 		// A frame where the governor manages it [guess]: bit 0x10 the
 		// production, bit 1 the citizens.
 		const auto governor_frame = [&](Clip* box) {
-			engine::surface_draw_frame(target, static_cast<uint32_t>(box->left - 1), static_cast<uint32_t>(box->top - 1), static_cast<uint32_t>(box->right - 1), static_cast<uint32_t>(box->bottom), white, white);
+			target->Surface::draw_frame_at(static_cast<uint32_t>(box->left - 1), static_cast<uint32_t>(box->top - 1), static_cast<uint32_t>(box->right - 1), static_cast<uint32_t>(box->bottom), white, white);
 		};
 		if (own) {
 			if (city->governor & 0x10) governor_frame(order_box);
@@ -417,7 +417,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 			return civ3::the_scenario().map_zoomed ? sprite->trimmed_width : 0;
 		};
 		const auto icon_at = [&](Sprite* sprite, int32_t x, int32_t y) {
-			engine::sprite_draw(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+			sprite->draw(target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		};
 		sy = sy - 10;
 		if (city->can_trade_via_water()) {
@@ -437,8 +437,8 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 			icon_at(&art_assets::barracks_icon(), off + w() + sx - 0x19, y);
 		}
 	}
-	engine::surface_set_style0(target, white, 0x80000000, 1, 1);
+	target->Surface::set_style0(white, 0x80000000, 1, 1);
 	font(self->map_font);
-	engine::surface_set_clip(target, clip);
+	target->Surface::set_clip(clip);
 }
 

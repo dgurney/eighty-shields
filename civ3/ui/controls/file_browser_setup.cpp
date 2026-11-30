@@ -69,7 +69,7 @@ uint32_t destroy_icon(const Icon& icon) {
 	const uint8_t old = guard;
 	if (old & icon.bit) return 0u;
 	guard = old | icon.bit;
-	engine::sprite_release(&icon.sprite());
+	icon.sprite().release();
 	return 0u;
 }
 
@@ -112,7 +112,7 @@ void civ3::FileBrowser::close() {
 	self->field.clear_field();
 	self->list.clear();
 	ui::clear_strings(self);
-	for (const ui::Icon* icon : {&ui::folder_icon, &ui::file_icon, &ui::up_icon}) civ3::engine::sprite_release(&icon->sprite());
+	for (const ui::Icon* icon : {&ui::folder_icon, &ui::file_icon, &ui::up_icon}) icon->sprite().release();
 	self->window = 0;
 }
 
@@ -124,17 +124,17 @@ int32_t file_browser_load_icons() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
-	const uint32_t error = civ3::engine::pcx_read(surface, ::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 10, 0xec, 0);
+	const uint32_t error = surface->Surface::read_pcx(::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 10, 0xec, 0);
 	uint32_t result = 0;
 	if (error) {
 		// Blank icons where the file cannot be read.
 		for (const Icon* icon : {&folder_icon, &file_icon, &up_icon})
-			if ((result = civ3::engine::sprite_create_screen(&icon->sprite(), 16, 16))) break;
+			if ((result = icon->sprite().create_screen(16, 16))) break;
 	} else {
 		// 16 by 16 pixels each, from the first row at x 1, 18 and 35.
 		uint32_t x = 1;
 		for (const Icon* icon : {&folder_icon, &file_icon, &up_icon}) {
-			if ((result = civ3::engine::sprite_from_surface(&icon->sprite(), surface, x, 1, 16, 16, 1, 1)))
+			if ((result = icon->sprite().from_surface(surface, x, 1, 16, 16, 1, 1)))
 				break;
 			x += 17;
 		}
@@ -270,7 +270,7 @@ void civ3::ui::file_browser_row_icon(Form* form, int32_t kind_id, int32_t, int32
 	Sprite* icon = sprite;
 	const int32_t left = civ3::file_browser_folder_icon().width / 4 + x;
 	const int32_t top = (height - icon->height) / 2 + y;
-	engine::sprite_draw(icon, form ? form : nullptr, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+	icon->draw(form ? form : nullptr, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 }
 // The game's file window's row callback: the browser's while the window is open.
 void civ3::ui::file_window_row_icon(Form* form, int32_t kind, int32_t row, int32_t x, int32_t y, int32_t height) {

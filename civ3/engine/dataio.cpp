@@ -112,16 +112,13 @@ civ3::DataIO::DataIO() {
 	fourcc = civ3::fourcc("XXXX");
 }
 civ3::Vtable civ3::DataIO::dataio_class() const { return CIV3_VTABLE(dataio_vtable); }
-civ3::DataIO* civ3::DataIO::delete_this(uint32_t a0) { return civ3::game::dataio_delete(this, a0); }
-uint32_t civ3::DataIO::serialize_record(bool to_bytes, void* bytes) { return engine::dataio_serialize(this, to_bytes, bytes); }
-uint32_t civ3::DataIO::write(void* bytes) { return engine::dataio_write(this, bytes); }
-uint32_t civ3::DataIO::read(void* bytes) { return engine::dataio_read(this, bytes); }
 uint32_t civ3::DataIO::record_size() {
 	civ3::detail::vtable_purecall_trap("dataio_vtable", DataIO::record_size_slot, "_purecall");
 }
 civ3::DataIO* civ3::engine::dataio_construct(DataIO* io) { return new (io) DataIO; }
 // operator=: the other's fields after the vtable. `this`.
-DataIO* civ3::engine::dataio_assign(DataIO* io, DataIO* other) {
+DataIO* civ3::DataIO::assign(DataIO* other) {
+	DataIO* io = this;
 	io->last_error = other->last_error;
 	io->fourcc = other->fourcc;
 	io->size = other->size;
@@ -132,11 +129,15 @@ DataIO* civ3::engine::dataio_assign(DataIO* io, DataIO* other) {
 }
 // The destructor, which only puts the base's vtable back; eax is the
 // caller's.
-void civ3::engine::dataio_destruct(DataIO* io) { io->DataIO::~DataIO(); }
+void civ3::DataIO::destruct() {
+	DataIO* io = this;
+	io->DataIO::~DataIO();
+}
 // set_block(begin, last, last_size): the block from `begin` to the end of the
 // field at `last`, which is `last_size` bytes. 0, or 1 without a change when
 // an argument is 0 or `begin` is above `last` (compared signed).
-uint32_t civ3::engine::dataio_set_block(DataIO* io, void* first, void* end, uint32_t last_size) {
+uint32_t civ3::DataIO::set_block(void* first, void* end, uint32_t last_size) {
+	DataIO* io = this;
 	void* const begin = first, *last = end;
 	if (!begin || !last || !last_size || civ3::above_signed(begin, last)) return 1;
 	io->block_end = static_cast<uint8_t*>(last);
@@ -146,14 +147,16 @@ uint32_t civ3::engine::dataio_set_block(DataIO* io, void* first, void* end, uint
 }
 // serialize(write, bytes): the record written at `bytes` if the low byte of
 // `write` is not 0, else read from there, through the vtable.
-uint32_t civ3::engine::dataio_serialize(DataIO* io, bool write, void* bytes) {
+uint32_t civ3::DataIO::serialize_record(bool write, void* bytes) {
+	DataIO* io = this;
 	return write ? io->write(bytes) : io->read(bytes);
 }
 // write(bytes): the record at `bytes`, its FOURCC, its size and the block,
 // and its size with the header; 0 without a block or with a size below 1.
 // Each field is read again after the writes before it, as the original reads
 // it, for a record that overlaps the object.
-uint32_t civ3::engine::dataio_write(civ3::DataIO* io, void* bytes) {
+uint32_t civ3::DataIO::write(void* bytes) {
+	DataIO* io = this;
 	if (io->size <= 0 || !io->block_begin) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
 	store(record + offsetof(RecordHeader, fourcc), io->fourcc);
@@ -171,7 +174,8 @@ uint32_t civ3::engine::dataio_write(civ3::DataIO* io, void* bytes) {
 #endif
 	return static_cast<uint32_t>(io->size) + DataIO::header;
 }
-std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO* io, const uint8_t* record) {
+std::optional<uint32_t> civ3::DataIO::payload_size(const uint8_t* record) {
+	DataIO* io = this;
 	const RecordHeader header = load<RecordHeader>(record);
 	if (io->fourcc == header.fourcc) {
 		const int32_t size = header.size;
@@ -181,7 +185,7 @@ std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO* io, const uint
 		return static_cast<uint32_t>(size);
 	}
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_fourcc_mismatch.ptr()));
-	dataio_fail(io, 0u, DataIO::out_of_sync);
+	io->DataIO::fail(0u, DataIO::out_of_sync);
 	return std::nullopt;
 }
 
@@ -191,13 +195,14 @@ std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO* io, const uint
 // (dataio_fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
 // below 1 or with another FOURCC. A negative size in the record faults, as
 // in the original.
-uint32_t civ3::engine::dataio_read(civ3::DataIO* io, void* bytes) {
+uint32_t civ3::DataIO::read(void* bytes) {
+	DataIO* io = this;
 	const int32_t size = io->size;
 	if (size <= 0) return 0;
 	uint8_t* const block = io->block_begin;
 	if (!block) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
-	const auto recorded = dataio_payload_size(io, record);
+	const auto recorded = io->DataIO::payload_size(record);
 	if (!recorded) return 0;
 	const uint32_t count = std::min(*recorded, static_cast<uint32_t>(size));
 	if (!transfer_object_fields(io, record + DataIO::header, count, false))
@@ -208,7 +213,8 @@ uint32_t civ3::engine::dataio_read(civ3::DataIO* io, void* bytes) {
 // <FOURCC>" in a message box. The error is `code`, or past_end when it is 0;
 // without has_code it is system. Any error but past_end and out_of_sync is
 // shown as a system error. Returns MessageBoxA's result.
-uint32_t civ3::engine::dataio_fail(DataIO* io, uint32_t has_code, uint32_t code) {
+uint32_t civ3::DataIO::fail(uint32_t has_code, uint32_t code) {
+	DataIO* io = this;
 	const uint32_t error = !has_code ? static_cast<uint32_t>(DataIO::system)
 	                       : code    ? code
 	                                 : static_cast<uint32_t>(DataIO::past_end);
@@ -228,9 +234,13 @@ uint32_t civ3::engine::dataio_fail(DataIO* io, uint32_t has_code, uint32_t code)
 }
 // The record's size with its header (the vtable's record_size in the classes
 // with one block).
-uint32_t civ3::engine::dataio_record_size(DataIO* io) {
+uint32_t civ3::DataIO::block_record_size() {
+	DataIO* io = this;
 	return static_cast<uint32_t>(io->size) + DataIO::header;
 }
 // The block's size. The linker shares its code with another class's method,
 // whose vtables hold it.
-uint32_t civ3::engine::dataio_size(DataIO* io) { return static_cast<uint32_t>(io->size); }
+uint32_t civ3::DataIO::block_size() {
+	DataIO* io = this;
+	return static_cast<uint32_t>(io->size);
+}

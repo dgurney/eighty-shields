@@ -9,7 +9,6 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/word.h"
 
-
 namespace civ3::edit_field {
 
 struct EditFieldStyle {
@@ -42,7 +41,7 @@ inline int32_t surface_height(Surface* at) {
 }
 
 inline int32_t line_height(TextField* f) {
-	return static_cast<int32_t>(civ3::engine::surface_line_height(surface(f)));
+	return static_cast<int32_t>(surface(f)->Surface::line_height());
 }
 
 inline int32_t rows(TextField* f, const char* fn) {
@@ -73,6 +72,5 @@ namespace civ3::ui {
 // The caret's timer's callback, its word the field.
 uint32_t text_field_blink(Word field);
 civ3::TextField* text_field_construct(civ3::TextField* f);
-
 
 } // namespace civ3::ui

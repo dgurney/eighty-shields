@@ -61,7 +61,7 @@ NetQueue::NetQueue() {
 
 NetQueue* queue_construct(NetQueue* q) { return new (q) NetQueue; }
 
-void queue_destruct(NetQueue* q) { civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(q)); }
+void queue_destruct(NetQueue* q) { static_cast<civ3::DataIO*>(q)->DataIO::destruct(); }
 
 NetQueue* queue_delete(NetQueue* q, uint32_t flags) {
 	queue_destruct(q);

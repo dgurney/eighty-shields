@@ -184,7 +184,7 @@ uint32_t pixels(Surface* surface, int32_t left, int32_t top, int32_t right, int3
 	uint32_t hash = 2166136261u;
 	for (int32_t y = top; y < bottom; y += 2)
 		for (int32_t x = left; x < right; x += 2) {
-			hash ^= engine::surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+			hash ^= surface->Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 			hash *= 16777619u;
 		}
 	return hash;
@@ -492,7 +492,7 @@ void test_foreign_advisor(Harness& h) {
 		const bool before = marked();
 		foreign->draw();
 		const uint32_t unticked = pixels(foreign->form(), 0, 0, 0x2d0, 0x2c0);
-		engine::window_raw_key_down(box_window, 0x20u);
+		box_window->Window::raw_key_down(0x20u);
 		h.check("check_box_toggle", "0x0061e1d0", std::string(name) + "_space_ticks",
 		        Record().add("before", before).add("after", marked()).add("cursor_row", box->cursor_row));
 		// The paint (slot 0x58) reads the boxes, then draws the lines and
@@ -789,7 +789,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	// The second picture's middle on the screen, from the grid's window.
 	UiRect* second = &regions->entries[1].rect;
 	const Scratch<int32_t> sx(mid_x(second)), sy(mid_y(second));
-	engine::window_to_screen(popup->choices_window(), sx.ptr(), sy.ptr());
+	popup->choices_window()->Window::to_screen(sx.ptr(), sy.ptr());
 	const std::string at = std::to_string(sx.get()) + " " + std::to_string(sy.get());
 	h.check("second_picture_on_screen", Record().add("at", at));
 	// A left click: down (slot 0x78), up (0x74, which chooses the picture

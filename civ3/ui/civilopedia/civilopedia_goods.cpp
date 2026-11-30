@@ -117,7 +117,7 @@ void civ3::CivilopediaGood::draw_page() {
 		civ3::temp_str()[0] = 0;
 		civ3::crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_plus_number.ptr(), static_cast<int32_t>(static_cast<uint32_t>(amount)));
 		page.draw_sprite(icon, x, page.baseline(ui::civilopedia_page::text_font) / 2 - icon->height / 2 + 0x179);
-		civ3::engine::surface_draw_text_right(page.surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x - (amount != 1 ? 3 : 1)), 0x179, static_cast<int32_t>(page.length(civ3::temp_str().ptr())));
+		page.surface->Surface::draw_text_right(civ3::temp_str().ptr(), static_cast<uint32_t>(x - (amount != 1 ? 3 : 1)), 0x179, static_cast<int32_t>(page.length(civ3::temp_str().ptr())));
 	};
 	bonus(r->food, ui::civilopedia_page::food_icon(), 0xc9);
 	bonus(r->shields, ui::civilopedia_page::shield_icon(), 0xfb);

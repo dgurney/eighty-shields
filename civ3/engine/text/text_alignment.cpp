@@ -52,7 +52,7 @@ uint32_t with_font(Surface* surface, DrawingFont* font, Args... args) {
 		surface->fonts[1] = nullptr;
 		surface->fonts[2] = nullptr;
 	}
-	const uint32_t result = Draw(surface, args...);
+	const uint32_t result = (surface->*Draw)(args...);
 	for (uint32_t i = 0; i < 3; ++i) surface->fonts[i] = previous[i];
 	return result;
 }
@@ -65,7 +65,7 @@ uint32_t aligned(Surface* surface, const char* text, uint32_t x, uint32_t y, uin
 	const int32_t count = text_count(text, requested);
 	if (count <= 0) return x;
 	if (alignment != Align::left) {
-		const int32_t measured = engine::surface_text_width_n(surface, text, count);
+		const int32_t measured = surface->Surface::text_width_n(text, count);
 		switch (alignment) {
 		case Align::centered: x -= static_cast<uint32_t>(measured >> 1); break;
 		case Align::centered_in_width:
@@ -75,7 +75,7 @@ uint32_t aligned(Surface* surface, const char* text, uint32_t x, uint32_t y, uin
 		case Align::left: break;
 		}
 	}
-	return engine::surface_render_text_run(surface, text, x, y, count);
+	return surface->Surface::render_text_run(text, x, y, count);
 }
 
 uint32_t aligned_in_rect(Surface* surface, const char* text, Clip* rect, int32_t requested, bool right) {
@@ -86,11 +86,11 @@ uint32_t aligned_in_rect(Surface* surface, const char* text, Clip* rect, int32_t
 	if (count <= 0) return 0;
 	uint32_t x = rect->left;
 	if (right) x = static_cast<uint32_t>(rect->right) -
-	               engine::surface_text_width_n(surface, text, count);
-	const int32_t height = engine::surface_baseline_height(surface);
+	               surface->Surface::text_width_n(text, count);
+	const int32_t height = surface->Surface::baseline_height();
 	const uint32_t y = static_cast<uint32_t>(rect->top) +
 		static_cast<int32_t>(static_cast<uint32_t>(rect->bottom) - static_cast<uint32_t>(rect->top) - height) / 2;
-	return engine::surface_render_text_run(surface, text, x, y, count);
+	return surface->Surface::render_text_run(text, x, y, count);
 }
 } // namespace
 
@@ -103,68 +103,89 @@ const char* civ3::engine::text_scan_link_boundary(const char* text, uint32_t* le
 const char* civ3::engine::text_scan_dropdown_boundary(const char* text, uint32_t* left) {
 	return scan(text, left, "{}[]$=~");
 }
-uint32_t civ3::engine::surface_baseline_height(Surface* self) {
+uint32_t civ3::Surface::baseline_height() {
+	Surface* self = this;
 	return static_cast<uint32_t>(primary_font(self)->baseline_height);
 }
-uint32_t civ3::engine::surface_line_height(Surface* self) {
+uint32_t civ3::Surface::line_height() {
+	Surface* self = this;
 	DrawingFont* font = primary_font(self);
 	return font->extra_height >= 0 ? static_cast<uint32_t>(font->extra_height) + static_cast<uint32_t>(font->baseline_height)
 	                              : static_cast<uint32_t>(font->line_height);
 }
-uint32_t civ3::engine::surface_draw_text(Surface* self, const char* text, uint32_t x, uint32_t y, int32_t length) {
+uint32_t civ3::Surface::draw_text(const char* text, uint32_t x, uint32_t y, int32_t length) {
+	Surface* self = this;
 	return aligned(self, text, x, y, 0, length, Align::left);
 }
-uint32_t civ3::engine::surface_draw_text_centered(Surface* self, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
+uint32_t civ3::Surface::draw_text_centered(const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
+	Surface* self = this;
 	return aligned(self, text, x, y, width, length, Align::centered_in_width);
 }
-uint32_t civ3::engine::surface_draw_text_centered_at(Surface* self, const char* text, uint32_t x, uint32_t y, int32_t length) {
+uint32_t civ3::Surface::draw_text_centered_at(const char* text, uint32_t x, uint32_t y, int32_t length) {
+	Surface* self = this;
 	return aligned(self, text, x, y, 0, length, Align::centered);
 }
-uint32_t civ3::engine::surface_draw_text_right_in_width(Surface* self, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
+uint32_t civ3::Surface::draw_text_right_in_width(const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
+	Surface* self = this;
 	return aligned(self, text, x, y, width, length, Align::right_in_width);
 }
-uint32_t civ3::engine::surface_draw_text_right(Surface* self, const char* text, uint32_t x, uint32_t y, int32_t length) {
+uint32_t civ3::Surface::draw_text_right(const char* text, uint32_t x, uint32_t y, int32_t length) {
+	Surface* self = this;
 	return aligned(self, text, x, y, 0, length, Align::right);
 }
-uint32_t civ3::engine::surface_draw_text_left_in_rect(Surface* self, const char* text, Clip* rect, int32_t length) {
+uint32_t civ3::Surface::draw_text_left_in_rect(const char* text, Clip* rect, int32_t length) {
+	Surface* self = this;
 	return aligned_in_rect(self, text, rect, length, false);
 }
-uint32_t civ3::engine::surface_draw_text_right_in_rect(Surface* self, const char* text, Clip* rect, int32_t length) {
+uint32_t civ3::Surface::draw_text_right_in_rect(const char* text, Clip* rect, int32_t length) {
+	Surface* self = this;
 	return aligned_in_rect(self, text, rect, length, true);
 }
-uint32_t civ3::engine::surface_draw_text_at(Surface* self, DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length) {
-	return with_font<surface_draw_text>(self, font, text, x, y, length);
+uint32_t civ3::Surface::draw_text_at(DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text>(self, font, text, x, y, length);
 }
-uint32_t civ3::engine::surface_draw_text_left_rect_with_font(Surface* self, DrawingFont* font, const char* text, Clip* rect, int32_t length) {
-	return with_font<surface_draw_text_left_in_rect>(self, font, text, rect, length);
+uint32_t civ3::Surface::draw_text_left_rect_with_font(DrawingFont* font, const char* text, Clip* rect, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_left_in_rect>(self, font, text, rect, length);
 }
-uint32_t civ3::engine::surface_draw_text_centered_in(Surface* self, DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
-	return with_font<surface_draw_text_centered>(self, font, text, x, y, width, length);
+uint32_t civ3::Surface::draw_text_centered_in(DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_centered>(self, font, text, x, y, width, length);
 }
-uint32_t civ3::engine::surface_draw_text_rect_with_font(Surface* self, DrawingFont* font, const char* text, Clip* rect, int32_t length) {
-	return with_font<surface_draw_text_in_rect>(self, font, text, rect, length);
+uint32_t civ3::Surface::draw_text_rect_with_font(DrawingFont* font, const char* text, Clip* rect, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_in_rect>(self, font, text, rect, length);
 }
-uint32_t civ3::engine::surface_draw_text_area_with_font(Surface* self, DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int32_t length) {
-	return with_font<surface_draw_text_in>(self, font, text, x, y, width, height, length);
+uint32_t civ3::Surface::draw_text_area_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_in>(self, font, text, x, y, width, height, length);
 }
-uint32_t civ3::engine::surface_draw_text_centered_at_with_font(Surface* self, DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length) {
-	return with_font<surface_draw_text_centered_at>(self, font, text, x, y, length);
+uint32_t civ3::Surface::draw_text_centered_at_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_centered_at>(self, font, text, x, y, length);
 }
-uint32_t civ3::engine::surface_draw_text_right_width_with_font(Surface* self, DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
-	return with_font<surface_draw_text_right_in_width>(self, font, text, x, y, width, length);
+uint32_t civ3::Surface::draw_text_right_width_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_right_in_width>(self, font, text, x, y, width, length);
 }
-uint32_t civ3::engine::surface_draw_text_right_with_font(Surface* self, DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length) {
-	return with_font<surface_draw_text_right>(self, font, text, x, y, length);
+uint32_t civ3::Surface::draw_text_right_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_right>(self, font, text, x, y, length);
 }
-uint32_t civ3::engine::surface_draw_text_right_rect_with_font(Surface* self, DrawingFont* font, const char* text, Clip* rect, int32_t length) {
-	return with_font<surface_draw_text_right_in_rect>(self, font, text, rect, length);
+uint32_t civ3::Surface::draw_text_right_rect_with_font(DrawingFont* font, const char* text, Clip* rect, int32_t length) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_right_in_rect>(self, font, text, rect, length);
 }
-uint32_t civ3::engine::surface_draw_wrapped_text_with_font(Surface* self, DrawingFont* font, const char* text, Clip* rect) {
-	return with_font<surface_draw_wrapped_text>(self, font, text, rect, static_cast<const char**>(nullptr), static_cast<uint32_t*>(nullptr));
+uint32_t civ3::Surface::draw_wrapped_text_with_font(DrawingFont* font, const char* text, Clip* rect) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_wrapped_text>(self, font, text, rect, static_cast<const char**>(nullptr), static_cast<uint32_t*>(nullptr));
 }
-uint32_t civ3::engine::surface_draw_text_lines(Surface* self, DrawingFont* font, const char* text, int32_t x, int32_t y, int32_t width) {
-	return with_font<surface_draw_text_fit>(self, font, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width));
+uint32_t civ3::Surface::draw_text_lines(DrawingFont* font, const char* text, int32_t x, int32_t y, int32_t width) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_fit>(self, font, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width));
 }
-uint32_t civ3::engine::surface_draw_text_fit_rect_with_font(Surface* self, DrawingFont* font, const char* text, Clip* rect) {
-	return with_font<surface_draw_text_fit_in_rect>(self, font, text, rect);
+uint32_t civ3::Surface::draw_text_fit_rect_with_font(DrawingFont* font, const char* text, Clip* rect) {
+	Surface* self = this;
+	return with_font<&civ3::Surface::draw_text_fit_in_rect>(self, font, text, rect);
 }

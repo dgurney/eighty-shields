@@ -57,6 +57,5 @@ uint32_t engine_ui_shutdown();
 
 // The current root for engine input (window_show, 0x00607260).
 uint32_t engine_ui_init();
-void window_show(civ3::Window* window);
 
 } // namespace civ3::engine

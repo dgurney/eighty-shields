@@ -251,7 +251,7 @@ uint32_t civ3::Popup::movable1(uint32_t) {
 uint32_t civ3::Popup::hit_test(int32_t x, int32_t y) {
 	Popup* p = this;
 	if (p->flags & fixed_flag) return 0;
-	return engine::window_hit_frame(p, x, y);
+	return p->Window::hit_frame(x, y);
 }
 // Its choices' three radio button sprites (+0x14cc), and two more words
 // (+0x14e0, +0x14e4), which the game popup's form passes on.
@@ -399,7 +399,7 @@ uint32_t civ3::ui::popup_answer_running() {
 uint32_t civ3::Popup::draw_picture(int32_t part) {
 	Popup* popup = this;
 	Form* form = popup;
-	engine::form_draw_frame_parts(form, part);
+	form->Form::draw_frame_parts(part);
 	Window* window = form;
 	Surface* surface_address = window->frame_surfaces[0];
 	if (!surface_address || (part != -1 && part != 0)) return 0u;
@@ -413,5 +413,5 @@ uint32_t civ3::Popup::draw_picture(int32_t part) {
 	rect->top += border;
 	rect->right -= border;
 	rect->bottom -= border;
-	return engine::sprite_draw(static_cast<Sprite*>(popup->picture), surface, static_cast<uint32_t>(rect->left), static_cast<uint32_t>(rect->top), nullptr);
+	return static_cast<Sprite*>(popup->picture)->draw(surface, static_cast<uint32_t>(rect->left), static_cast<uint32_t>(rect->top), nullptr);
 }

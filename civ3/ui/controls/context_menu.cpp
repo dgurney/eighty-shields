@@ -131,7 +131,7 @@ int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, int32_t flag) {
 		const int32_t height = self->rows * row + 2 * border;
 		if (width != ui::form_width(form) || height != ui::form_height(form)) {
 			if (width > 1 && (width & 1)) --width;
-			civ3::engine::window_resize(static_cast<civ3::Form*>(self), width, height, 0, 0);
+			static_cast<civ3::Form*>(self)->Form::resize(width, height, 0, 0);
 		}
 		self->dirty = 0;
 	}
@@ -167,7 +167,7 @@ int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, int32_t flag) {
 	}
 	ui::menu_hover()[0] = 0;
 	ui::menu_hover()[1] = 0;
-	civ3::engine::window_move(static_cast<civ3::Window*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	static_cast<civ3::Window*>(self)->Window::move(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const bool own = !form->parent;
 	engine::WindowSystemState* input = &engine::window_system();
 	if (own && !input->input_holder) {

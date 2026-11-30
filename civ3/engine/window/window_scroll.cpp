@@ -2,37 +2,39 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/scroll_bar.h"
 
-namespace civ3::engine {
-
-void window_scroll_v_to(Window* window, int32_t position) {
+void civ3::Window::scroll_v_to(int32_t position) {
+	Window* window = this;
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_v);
 	if (bar) bar->set_position(position);
 }
 
-void window_scroll_h_to(Window* window, int32_t position) {
+void civ3::Window::scroll_h_to(int32_t position) {
+	Window* window = this;
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_h);
 	if (bar) bar->set_position(position);
 }
 
-void window_scroll_v_range(Window* window, int32_t minimum, int32_t maximum) {
+void civ3::Window::scroll_v_range(int32_t minimum, int32_t maximum) {
+	Window* window = this;
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_v);
 	if (bar) bar->set_range(minimum, maximum);
 }
 
-void window_scroll_h_range(Window* window, int32_t minimum, int32_t maximum) {
+void civ3::Window::scroll_h_range(int32_t minimum, int32_t maximum) {
+	Window* window = this;
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_h);
 	if (bar) bar->set_range(minimum, maximum);
 }
 
-void window_scroll_v_page(Window* window, int32_t page) {
+void civ3::Window::scroll_v_page(int32_t page) {
+	Window* window = this;
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_v);
 	if (bar) bar->page = page;
 }
 
-void window_scroll_h_page(Window* window, int32_t page) {
+void civ3::Window::scroll_h_page(int32_t page) {
+	Window* window = this;
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_h);
 	if (bar) bar->page = page;
 }
-
-} // namespace civ3::engine
 

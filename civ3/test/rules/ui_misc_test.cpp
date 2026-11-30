@@ -37,7 +37,7 @@ uint32_t pixels(Surface* surface, int32_t left, int32_t top, int32_t right, int3
 	uint32_t hash = 2166136261u;
 	for (int32_t y = top; y < bottom; y += 2)
 		for (int32_t x = left; x < right; x += 2) {
-			hash ^= engine::surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+			hash ^= surface->Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 			hash *= 16777619u;
 		}
 	return hash;
@@ -241,7 +241,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// The box is cleared first: what earlier cases drew there would
 	// otherwise show around the layer.
 	const auto drawn = [&] {
-		engine::surface_fill(surface, static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
+		surface->Surface::fill(static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
 		civ3::the_map_renderer().draw_tile(me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
 		return pixels(surface, sx - 64, sy - 32, sx + 64, sy + 32);
 	};

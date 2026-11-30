@@ -320,7 +320,7 @@ void send_despawn(MpObject* self, int32_t id, int32_t player, uint8_t flag_1) {
 	send_message_to_all(self, &m->head);
 }
 
-bool window_open(Window* window) { return civ3::engine::window_shown(window) != 0; }
+bool window_open(Window* window) { return window->Window::shown() != 0; }
 
 // The direction of an offset, whose callee at 0x004066e0 takes two stack
 // arguments.
@@ -608,14 +608,14 @@ void Walk::move(uint32_t m) {
 				else if (y >= map->height) y = y - map->height;
 			}
 			const int32_t py = static_cast<int32_t>(static_cast<uint32_t>(y) << 6) / 2, px = static_cast<int32_t>(static_cast<uint32_t>(x) << 7) / 2;
-			engine::animation_set_position(&u->animation, px, py);
-			animations::set_target(&u->animation, px, py);
+			u->animation.set_position(px, py);
+			u->animation.set_target(px, py);
 			if (u->has_ability(int32_t{biq::UnitType::army})) {
 				const int32_t top = u->army_top_defender;
 				if (top != -1) {
 					Unit* d = unit(top);
 					if (d) {
-						animations::set_target(&d->animation, px, py);
+						d->animation.set_target(px, py);
 						set_kind(d, battle_over);
 					}
 				}

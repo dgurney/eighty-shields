@@ -40,7 +40,7 @@ void civ3::Animator::end_moves() {
 	for (int32_t i = 0; i < self->moving_count; ++i) {
 		Unit* u(self->moving[i]);
 		Animation* a = &u->animation;
-		if (civ3::engine::animation_complete(a->summary())) {
+		if (a->summary()->AnimationSummary::complete()) {
 			civ3::game::unit_set_moving(u, 0);
 			MainScreen* screen = &civ3::the_main_screen();
 			if (Unit* shown = screen->unit_at(u->x, u->y, nullptr))
@@ -48,7 +48,7 @@ void civ3::Animator::end_moves() {
 		} else if (!u->unknown_24d && (!u->unknown_24e || civ3::net::is_multiplayer())) {
 			Unit* army = u->containing_army();
 			if (!army || !army->unknown_24d) {
-				civ3::engine::animation_arrive(a->summary());
+				a->summary()->AnimationSummary::arrive();
 				platform::process::debug_output(civ3::host_text(::source_literals::str_draw_focus_lost.ptr()));
 			}
 		}
@@ -137,7 +137,7 @@ void civ3::Animator::play_unit(Unit* u, int32_t kind, uint8_t pump) {
 	a->started = 0;
 	Map* map = &the_map();
 	for (int32_t frames = 0;;) {
-		const auto count = static_cast<uint32_t>(animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), a->kind));
+		const auto count = static_cast<uint32_t>(static_cast<civ3::UnitTypeArt*>(a->info)->frame_count(a->kind));
 		if (a->kind == Animation::idle) return;
 		const uint32_t last = (a->kind == Animation::fortify ? count - 1 : count) - 1;
 		ui::run_frame(self);

@@ -63,7 +63,7 @@ bool city_screen_lessons(Tutorial* self) {
 	// The screen drawn anew after a lesson: refreshed where it shows, and its
 	// citizens.
 	const auto redraw = [&] {
-		if (civ3::engine::window_shown(static_cast<civ3::Window*>(form))) window_refresh(static_cast<civ3::Form*>(form));
+		if (static_cast<civ3::Window*>(form)->Window::shown()) window_refresh(static_cast<civ3::Form*>(form));
 		form->draw_citizens();
 	};
 	const char* const first = civ3::image_strings::tutorial_key_first_city_management();
@@ -80,7 +80,7 @@ bool city_screen_lessons(Tutorial* self) {
 	const char* const shields = civ3::image_strings::tutorial_key_shields();
 	lesson([&](char* path) {
 		text(shields)(path);
-		civ3::engine::window_move(&lesson_popup->head, static_cast<uint32_t>(popup->want_x), static_cast<uint32_t>(popup->want_y));
+		lesson_popup->head.Window::move(static_cast<uint32_t>(popup->want_x), static_cast<uint32_t>(popup->want_y));
 		popup->flags |= 1;
 	});
 	screen->showing[1] = 0;

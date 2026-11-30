@@ -173,7 +173,7 @@ void receive_unit_command(MpObject* self, UnitCommandMessage* message) {
 		}
 	}
 	CityForm* form = &the_city_form();
-	if (civ3::engine::window_shown(static_cast<civ3::Window*>(form))) form->units_scroll(0, 0);
+	if (static_cast<civ3::Window*>(form)->Window::shown()) form->units_scroll(0, 0);
 	after_command(self, u);
 }
 

@@ -112,7 +112,7 @@ void civ3::MapMessage::show(int32_t x, int32_t y, const char* key, uint8_t wait)
 		self->shown = 1;
 		animator->add_message(self);
 		self->waiting = 1;
-		engine::timer_set(&self->timer, &ui::map_message_first_second, self, ui::first_second, ui::timer_mode);
+		self->timer.set(&ui::map_message_first_second, self, ui::first_second, ui::timer_mode);
 		if (wait) {
 			while (self->waiting) {
 				engine::pump_discard_keys();
@@ -135,11 +135,11 @@ void civ3::MapMessage::draw(Surface* surface, Surface* screen) {
 	JglSurface* drawing = drawing_surface(surface);
 	const uint32_t fill = drawing ? drawing->get_clear_colour() : 0xff;
 	Clip* rect = reinterpret_cast<Clip*>(self->rect);
-	engine::surface_fill_rect(surface, rect, fill);
-	engine::surface_fill_pattern(surface, rect, screen, 0x28, the_scenario().explosion_palette);
-	engine::surface_set_style0(surface, self->color, static_cast<uint32_t>(self->back_color), 2, 2);
+	surface->Surface::fill_rect(rect, fill);
+	surface->Surface::fill_pattern(rect, screen, 0x28, the_scenario().explosion_palette);
+	surface->Surface::set_style0(self->color, static_cast<uint32_t>(self->back_color), 2, 2);
 	const int32_t length = static_cast<int32_t>(self->text.size());
-	engine::surface_draw_text_rect_with_font(surface, static_cast<DrawingFont*>(self->font), static_cast<const char*>(self->text.ptr()), rect, length);
+	surface->Surface::draw_text_rect_with_font(static_cast<DrawingFont*>(self->font), static_cast<const char*>(self->text.ptr()), rect, length);
 }
 
 int32_t* civ3::MapMessage::place() {
@@ -148,7 +148,7 @@ int32_t* civ3::MapMessage::place() {
 	int32_t px_storage{};
 	int32_t py_storage{};
 	int32_t& py = py_storage, &px = px_storage;
-	const int32_t width = static_cast<int32_t>(engine::font_text_width(static_cast<DrawingFont*>(self->font), self->text.ptr())) + 4;
+	const int32_t width = static_cast<int32_t>(static_cast<DrawingFont*>(self->font)->text_width(self->text.ptr())) + 4;
 	DrawingFont* font(self->font);
 	const int32_t extra_height = font->extra_height;
 	const int32_t height = extra_height < 0 ? font->line_height
@@ -201,14 +201,14 @@ uint32_t map_message_first_second(Word timer_message) {
 	if (!message) return 0;
 	MapMessage* self = message;
 	self->waiting = 0;
-	return engine::timer_set(&self->timer, &map_message_time_restart, message, rest, timer_mode);
+	return self->timer.set(&map_message_time_restart, message, rest, timer_mode);
 }
 
 uint32_t map_message_time_restart(Word timer_message) {
 	MapMessage* message = timer_message.pointer<MapMessage>();
 	if (!message) return 0;
 	MapMessage* self = message;
-	engine::timer_reset(&self->timer);
+	self->timer.reset();
 	self->shown_at = platform::timer::milliseconds();
 	return self->shown_at;
 }

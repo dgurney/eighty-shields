@@ -79,11 +79,13 @@ char* choose(FileDialog* d, dialog::Kind kind, bool name) {
 
 } // namespace
 
-char* civ3::file_dialog::save(FileDialog* dialog, bool name, uint32_t) {
+char* civ3::FileDialog::save(bool name, uint32_t) {
+	FileDialog* dialog = this;
 	return choose(dialog, dialog::Kind::save, name);
 }
 
-char* civ3::file_dialog::open(FileDialog* dialog, bool name, uint32_t) {
+char* civ3::FileDialog::open(bool name, uint32_t) {
+	FileDialog* dialog = this;
 	return choose(dialog, dialog::Kind::open, name);
 }
 
@@ -120,15 +122,17 @@ FileDialog* civ3::file_dialog::construct(FileDialog* self) {
 }
 
 // The destructor, which only restores the class's vtable.
-void civ3::file_dialog::destruct(FileDialog*) {}
+void civ3::FileDialog::destruct() {}
 
-FileDialog* civ3::file_dialog::destroy(FileDialog* self, uint32_t flags) {
-	destruct(self);
+FileDialog* civ3::FileDialog::scalar_deleting_destructor(uint32_t flags) {
+	FileDialog* self = this;
+	self->destruct();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-int32_t civ3::file_dialog::add_filter(FileDialog* self, const char* patterns, const char* description) {
+int32_t civ3::FileDialog::add_filter(const char* patterns, const char* description) {
+	FileDialog* self = this;
 	if (!description || !patterns) return 3;
 	const int32_t room = 0x104 - static_cast<int32_t>(std::strlen(description)) -
 	                     static_cast<int32_t>(std::strlen(patterns));
@@ -147,13 +151,15 @@ int32_t civ3::file_dialog::add_filter(FileDialog* self, const char* patterns, co
 	return 0;
 }
 
-int32_t civ3::file_dialog::set_extension(FileDialog* self, const char* extension) {
+int32_t civ3::FileDialog::set_extension(const char* extension) {
+	FileDialog* self = this;
 	return set(self->extension, extension, 3);
 }
 
 // A title of all 0x104 bytes passes the check, and its NUL goes on past the
 // field into unknown_20c's first byte, as the original's strcat puts it.
-int32_t civ3::file_dialog::set_title(FileDialog* self, const char* title) {
+int32_t civ3::FileDialog::set_title(const char* title) {
+	FileDialog* self = this;
 	if (title && std::strlen(title) == self->title.capacity) {
 		self->title.assign_n(title, self->title.capacity);
 		self->unknown_20c[0] = 0;

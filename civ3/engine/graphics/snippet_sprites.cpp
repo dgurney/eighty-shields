@@ -17,7 +17,7 @@ void destroy(uint32_t index, uint8_t bit) {
 	if (old & bit) return;
 	destructed_sprites() = old | bit;
 	civ3::Sprite* sprite = &civ3::engine::text_sprites()[static_cast<int32_t>(index)];
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 }
 }
 uint32_t civ3::engine::text_sprite_first_initialize() {

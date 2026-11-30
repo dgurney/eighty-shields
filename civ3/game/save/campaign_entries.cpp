@@ -177,7 +177,7 @@ CampaignEntry* temporary(CampaignEntry* e) {
 	e->last_error = 0;
 	return e;
 }
-void temporary_end(CampaignEntry* e) { civ3::engine::dataio_destruct(e); }
+void temporary_end(CampaignEntry* e) { e->DataIO::destruct(); }
 
 // The fill entry of the reset and the read, where the original's frame has
 // it.
@@ -285,7 +285,7 @@ uint32_t civ3::CampaignEntry::set_fourcc(const char* text) {
 
 void civ3::CampaignEntry::destruct() {
 	CampaignEntry* e = this;
-	engine::dataio_destruct(e);
+	e->DataIO::destruct();
 }
 
 // An entry: "GMRC", cleared.
@@ -315,12 +315,12 @@ uint32_t civ3::CampaignEntry::write(void* bytes) {
 uint32_t civ3::CampaignEntry::record_size() {
 	civ3::CampaignEntry* e = this;
 	e->set_block(e, civ3::campaign_entry_version);
-	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
+	uint32_t n = static_cast<civ3::DataIO*>(e)->DataIO::block_record_size();
 	e->set_block(e, civ3::campaign_entry_fields);
-	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
+	n += static_cast<civ3::DataIO*>(e)->DataIO::block_record_size();
 	if (e->version >= 1) {
 		e->set_block(e, civ3::campaign_entry_names);
-		n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
+		n += static_cast<civ3::DataIO*>(e)->DataIO::block_record_size();
 	}
 	return n;
 }
@@ -354,9 +354,9 @@ uint32_t civ3::CampaignRecord::write(void* a0) {
 uint32_t civ3::CampaignRecord::record_size() {
 	civ3::CampaignRecord* r = this;
 	r->set_block(r, civ3::campaign_record_first);
-	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(r));
+	uint32_t n = static_cast<civ3::DataIO*>(r)->DataIO::block_record_size();
 	r->set_block(r, civ3::campaign_record_count);
-	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(r));
+	n += static_cast<civ3::DataIO*>(r)->DataIO::block_record_size();
 	for (int32_t i = 0; i < r->count; ++i) n += static_cast<::civ3::DataIO*>(r->entry(i))->record_size();
 	return n;
 }

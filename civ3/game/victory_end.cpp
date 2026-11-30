@@ -132,7 +132,7 @@ void end(int32_t kind, int32_t winner) {
 	uint8_t& running = the_mp_object().game_end_running;
 	if (civ3::net::is_multiplayer()) {
 		if (running) {
-			civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
+			static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 			return;
 		}
 		running = 1;
@@ -145,12 +145,12 @@ void end(int32_t kind, int32_t winner) {
 	if (counted & (counted - 1)) {
 		civ3::game::the_interface().stop_turn_timer();
 		stop_map_music();
-		if (the_new_game().preferences & prefs_credits_music) civ3::engine::sound_play(&credits_music());
+		if (the_new_game().preferences & prefs_credits_music) credits_music().wave_play();
 		show_end_popup(game, date, form, kind, winner);
 		show_end_screens(game, kind, winner);
 	}
 	if (civ3::net::is_multiplayer()) running = 0;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
+	static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 }
 
 void retire() {

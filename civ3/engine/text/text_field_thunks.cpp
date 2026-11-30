@@ -19,7 +19,7 @@ TextFieldGroup* destroy(Form* form, uint32_t flags) {
 	TextFieldGroup* group = TextFieldGroup::from_form(form);
 	ui::text_field_group_destruct(form);
 	ui::list_part_destruct(group->fixed_part());
-	form_destruct(form);
+	form->Form::destruct();
 	if (flags & 1) crt::operator_delete(group);
 	return group;
 }
@@ -50,7 +50,7 @@ void text_field_focus_next(Form* form) {
 			return;
 		}
 	}
-	window_focus_next(window);
+	window->Window::advance_focus();
 }
 
 TextFieldGroup* text_field_delete(Form* entry, uint32_t flags) {

@@ -4,10 +4,6 @@
 #include "civ3/guest/override.h"
 
 namespace civ3::engine {
-void arena_destruct(Arena* self);
-}
-
-namespace civ3::engine {
 
 void arena_initialize(Arena* self) {
 	self->flags = 0;
@@ -23,20 +19,25 @@ Arena* arena_construct(Arena* self) {
 	return self;
 }
 
-void arena_reset(Arena* self) {
+} // namespace civ3::engine
+
+void civ3::Arena::reset() {
+	Arena* self = this;
 	if (self->buffer) {
 		crt::free(static_cast<void*>(self->buffer));
 		self->buffer = nullptr;
 	}
-	arena_initialize(self);
+	engine::arena_initialize(self);
 }
 
-void arena_destruct(Arena* self) {
-	arena_reset(self);
+void civ3::Arena::destruct() {
+	Arena* self = this;
+	self->reset();
 }
 
-uint32_t arena_resize(Arena* self, uint32_t size) {
-	if (self->buffer) arena_reset(self);
+uint32_t civ3::Arena::resize(uint32_t size) {
+	Arena* self = this;
+	if (self->buffer) self->reset();
 	void* const buffer = crt::malloc(size);
 	self->buffer = static_cast<uint8_t*>(buffer);
 	if (!buffer) return 1;
@@ -46,9 +47,11 @@ uint32_t arena_resize(Arena* self, uint32_t size) {
 	return 0;
 }
 
+namespace civ3::engine {
+
 // 0x005f7880 destroys the arena and frees it when the low flag bit is set.
 Arena* arena_delete(Arena* self, uint32_t flags) {
-	arena_destruct(self);
+	self->Arena::destruct();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }

@@ -360,12 +360,12 @@ void civ3::Demographics::draw_statistics() {
 	Surface* surface = self;
 	char* const temp = civ3::temp_str().ptr();
 	const auto label = [&](uint32_t k) { return self->labels[static_cast<int32_t>(k)].ptr(); };
-	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
-	const auto plain_font = [&] { civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xa, 0), nullptr, nullptr, nullptr); };
+	const auto style = [&](uint32_t color) { surface->Surface::set_style0(color, ~0u, 2, 2); };
+	const auto plain_font = [&] { surface->Surface::set_font(civ3::ui::font_get(0xa, 0), nullptr, nullptr, nullptr); };
 	const auto append = [&](char* text) { civ3::temp_str().append(cstr::view(text)); };
 	const auto append_space = [&] { civ3::temp_str().append(" "); };
 	const auto draw_temp = [&](uint32_t x, uint32_t y) {
-		civ3::engine::surface_draw_text_centered_at(surface, temp, x, y, civ3::temp_str().size());
+		surface->Surface::draw_text_centered_at(temp, x, y, civ3::temp_str().size());
 	};
 	constexpr uint32_t names_x = 0x26c, values_x = 0x31e, ranks_x = 0x39a;
 
@@ -415,13 +415,13 @@ void civ3::Demographics::draw_headings() {
 	Surface* surface = self;
 	char* const temp = civ3::temp_str().ptr();
 	const auto label = [&](uint32_t k) { return self->labels[static_cast<int32_t>(k)].ptr(); };
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
-	civ3::engine::surface_set_style0(surface, 0x80000000u, ~0u, 2, 2);
+	surface->Surface::set_font(civ3::ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_style0(0x80000000u, ~0u, 2, 2);
 	const auto heading = [&](char* text, uint32_t x) {
 		civ3::temp_str()[0] = 0;
 		civ3::temp_str().assign(cstr::view(text));
 		civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-		civ3::engine::surface_draw_text(surface, temp, x, 0x23, civ3::temp_str().size());
+		surface->Surface::draw_text(temp, x, 0x23, civ3::temp_str().size());
 	};
 	heading(label(ui::D::top_cities), 0x7a);
 	heading(label(ui::D::title), 0x240);
@@ -429,7 +429,7 @@ void civ3::Demographics::draw_headings() {
 	exit->create_button(static_cast<const char*>(nullptr), 0, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) exit->images[k] = &civ3::advisor_close_sprites()[k];
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().assign(cstr::view((engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[ui::label_exit / sizeof(uint32_t)]))));
+	civ3::temp_str().assign(cstr::view((the_text_buffer().check_ptr(text_labels()[ui::label_exit / sizeof(uint32_t)]))));
 	exit->set_tooltip(static_cast<const char*>(temp));
 	static_cast<::civ3::Window*>(exit)->refresh();
 }
@@ -443,9 +443,9 @@ void civ3::Demographics::draw_cities() {
 	Surface* surface = self;
 	char* const temp = civ3::temp_str().ptr();
 	LineRenderer* gl = &the_line_renderer();
-	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
+	const auto style = [&](uint32_t color) { surface->Surface::set_style0(color, ~0u, 2, 2); };
 	const auto font = [&](uint32_t size) {
-		civ3::engine::surface_set_font(surface, civ3::ui::font_get(size, 0), nullptr, nullptr, nullptr);
+		surface->Surface::set_font(civ3::ui::font_get(size, 0), nullptr, nullptr, nullptr);
 	};
 	const auto set_rect = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		rect->left = left;
@@ -458,15 +458,15 @@ void civ3::Demographics::draw_cities() {
 			s->tint(rect, static_cast<int32_t>(color), static_cast<int32_t>(alpha));
 	};
 	const auto text_in_rect = [&] {
-		civ3::engine::surface_draw_text_in_rect(surface, temp, rect, civ3::temp_str().size());
+		surface->Surface::draw_text_in_rect(temp, rect, civ3::temp_str().size());
 	};
 	const auto line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
-		civ3::engine::opengl_draw_line(gl, x0, y0, x1, y1);
+		gl->draw_line(x0, y0, x1, y1);
 	};
 	const auto owner_color = [&](City* city) { return player(city->owner)->color(); };
-	civ3::engine::opengl_set_opacity(gl, 0xff);
-	civ3::engine::opengl_set_color(gl, 0x80000000u);
-	civ3::engine::opengl_set_line_width(gl, 1);
+	gl->set_opacity(0xff);
+	gl->set_color(0x80000000u);
+	gl->set_line_width(1);
 	for (uint32_t k = 0; k < 5; ++k) {
 		const int32_t y = 0xbc + static_cast<int32_t>(k) * 0x7a;
 		const int32_t id = self->best_cities[k];
@@ -476,7 +476,7 @@ void civ3::Demographics::draw_cities() {
 		civ3::temp_str()[0] = 0;
 		font(0xa);
 		civ3::temp_str().assign(city->name.view());
-		const int32_t half = static_cast<int32_t>(civ3::engine::surface_text_width(surface, temp)) / 2;
+		const int32_t half = static_cast<int32_t>(surface->Surface::text_width(temp)) / 2;
 		const bool icon = static_cast<uint8_t>(city->has_hud_icon());
 		const int32_t left = 0x6d - half, right = (icon ? 0x1c : 5) + half + 0x89, bottom = y + 0x15;
 		line(left, y, right, y);
@@ -526,8 +526,8 @@ void civ3::Demographics::draw_cities() {
 void civ3::Demographics::paint() {
 	Demographics* self = this;
 	Surface* surface = self;
-	civ3::engine::opengl_init(&the_line_renderer(), surface);
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(self->background), surface, 0, 0, nullptr);
+	the_line_renderer().init(surface);
+	static_cast<civ3::Sprite*>(self->background)->draw(surface, 0, 0, nullptr);
 	self->draw_headings();
 	self->draw_cities();
 	self->draw_statistics();
@@ -541,7 +541,7 @@ int32_t civ3::Demographics::on_key(int32_t, int32_t key) {
 	if (self->background) static_cast<Sprite*>(self->background)->delete_with(1);
 	static_cast<::civ3::Window*>(self)->end_modal();
 	static_cast<::civ3::Window*>(self)->close();
-	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::reset_form();
 	if (!leave) self->key_after = key;
 	return 1;
 }
@@ -551,7 +551,7 @@ void civ3::Demographics::button(int32_t id) {
 	if (id) return;
 	static_cast<::civ3::Window*>(self)->end_modal();
 	static_cast<::civ3::Window*>(self)->close();
-	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::reset_form();
 	if (self->background) static_cast<Sprite*>(self->background)->delete_with(1);
 }
 
@@ -594,28 +594,28 @@ void civ3::Demographics::show() {
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	if (civ3::net::is_multiplayer() &&
-	    civ3::engine::window_shown(&the_right_click_menu()))
+	    the_right_click_menu().Window::shown())
 		civ3::ui::window_dismiss(&the_right_click_menu());
-	civ3::engine::text_reader_init(reader, 0x104);
+	reader->init(0x104);
 	const auto resolve = [&](const char* name) {
 		return civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 	};
-	if (!civ3::engine::text_reader_open(reader, resolve(::civ3::image_strings::labels_file()), ::source_literals::str_demo_win.ptr())) {
+	if (!reader->open(resolve(::civ3::image_strings::labels_file()), ::source_literals::str_demo_win.ptr())) {
 		for (uint32_t k = 0; k < 25; ++k) {
-			char* const line = civ3::engine::text_reader_read_line(reader);
+			char* const line = reader->read_line();
 			platform::cp1252::copy_bounded(civ3::host_buffer(self->labels[k].ptr()), civ3::host_text(line), 0x104);
 		}
 	}
-	civ3::engine::text_reader_close(reader);
+	reader->close();
 	void* const block = crt::operator_new(Sprite::size);
 	self->background = block ? civ3::engine::sprite_construct(static_cast<Sprite*>(block))
 	                          : nullptr;
 	self->key_after = 0;
 	civ3::game::play_sound_effect(0x15);
-	civ3::engine::pcx_read(surface, resolve(::source_literals::str_art_demographics.ptr()), nullptr, 0, 0x100, 1);
-	civ3::engine::sprite_copy_surface(static_cast<civ3::Sprite*>(self->background), surface, 0, 0, 0x400, 0x300, 1, 1);
+	surface->Surface::read_pcx(resolve(::source_literals::str_art_demographics.ptr()), nullptr, 0, 0x100, 1);
+	static_cast<civ3::Sprite*>(self->background)->copy_surface(surface, 0, 0, 0x400, 0x300, 1, 1);
 	const auto centred = [](int32_t screen, int32_t size) { return (screen - size) / 2; };
-	civ3::engine::window_create(static_cast<civ3::Form*>(self), centred(civ3::the_scenario().screen_width, 0x400), centred(civ3::the_scenario().screen_height, 0x300), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	static_cast<civ3::Form*>(self)->Form::create(centred(civ3::the_scenario().screen_width, 0x400), centred(civ3::the_scenario().screen_height, 0x300), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	self->rank_cities();
 	ui::window_open(static_cast<Window*>(self), 0u);
 	civ3::ui::close_popups(false);
@@ -624,7 +624,7 @@ void civ3::Demographics::show() {
 		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self->key_after = 0;
 	}
-	civ3::engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -644,7 +644,7 @@ void civ3::Demographics::destruct() {
 	Demographics* self = this;
 	new (static_cast<civ3::Form*>(self)) civ3::Demographics;
 	ui::button_destruct(&self->exit);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::Demographics::delete_instance(uint32_t a0) {

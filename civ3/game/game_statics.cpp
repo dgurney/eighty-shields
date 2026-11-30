@@ -209,12 +209,13 @@ void civ3::game::palaces_destroy() {
 // The destructor of the classes whose own destructor is DataIO's alone (the
 // palaces' and others' that the linker folded into one).
 void civ3::game::dataio_only_destruct(DataIO* self) {
-	engine::dataio_destruct(self);
+	self->DataIO::destruct();
 }
 // The scalar deleting destructor shared by the palace's vtable and three
 // other classes' (0x004ac3d0).
-civ3::DataIO* civ3::game::dataio_only_delete(DataIO* self, uint32_t flags) {
-	dataio_only_destruct(self);
+civ3::DataIO* civ3::DataIO::folded_delete(uint32_t flags) {
+	DataIO* self = this;
+	game::dataio_only_destruct(self);
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
@@ -422,7 +423,7 @@ void civ3::History::clear() {
 void civ3::History::destruct() {
 	civ3::History* h = this;
 	h->clear();
-	engine::dataio_destruct(h);
+	h->DataIO::destruct();
 }
 civ3::DataIO* civ3::History::delete_this(uint32_t flags) {
 	History* self = this;
@@ -495,14 +496,14 @@ uint32_t civ3::game::replay_initialize() {
 	return at_exit<&replay_destroy>();
 }
 // Their destroyers, each its class's destructor on its global.
-uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct(&civ3::input_timer()); }
+uint32_t civ3::game::input_timer_destroy() { return civ3::input_timer().destruct(); }
 uint32_t civ3::game::lava_destroy() {
 	std::destroy_at(&civ3::the_lava());
 	return 0;
 }
 void civ3::game::campaign_record_destroy() { civ3::the_campaign_record().destruct(); }
 void civ3::game::history_destroy() { the_history().destruct(); }
-void civ3::game::static_palette_destroy() { engine::palette_destruct(&civ3::the_static_palette()); }
+void civ3::game::static_palette_destroy() { civ3::the_static_palette().destruct(); }
 uint32_t civ3::game::replay_city_tiles_destroy() {
 	std::destroy_at(&civ3::the_replay_city_tiles());
 	return 0;

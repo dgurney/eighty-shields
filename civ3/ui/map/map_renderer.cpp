@@ -204,7 +204,7 @@ bool seen(int32_t player, int32_t x, int32_t y) {
 // lower two.
 void outline(MapRenderer* self, Surface* surface, int32_t px, int32_t py, uint32_t color) {
 	const auto line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
-		engine::surface_draw_line(surface, static_cast<uint32_t>(x0), static_cast<uint32_t>(y0), static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), color);
+		surface->Surface::draw_line(static_cast<uint32_t>(x0), static_cast<uint32_t>(y0), static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), color);
 	};
 	Map* game_map = &the_map(), *map = self->map();
 	{
@@ -291,7 +291,7 @@ void civ3::MapRenderer::tiles(int32_t player, int32_t px, int32_t py, Surface* s
 		Clip* clip = reinterpret_cast<Clip*>(rect);
 		screen->tile_from_point(clip->left, clip->top, &x0, &y0);
 		screen->tile_from_point(clip->right, clip->bottom, &x1, &y1);
-		engine::surface_set_clip(surface, reinterpret_cast<Clip*>(rect));
+		surface->Surface::set_clip(reinterpret_cast<Clip*>(rect));
 	} else {
 		y1 = screen->screen_tile_bottom;
 		y0 = screen->screen_tile_top;
@@ -885,12 +885,12 @@ void civ3::MapRenderer::load_images() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
-	const auto read = [&](char* path) { return engine::pcx_read(surface, path, nullptr, 0, 0x100, 2); };
+	const auto read = [&](char* path) { return surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2); };
 	const auto resolve = [&](const char* file) {
 		return civ3::the_scenario().resolve(file, true);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		engine::sprite_from_surface(sprite, surface, x, y, w, h, 1, 1);
+		sprite->from_surface(surface, x, y, w, h, 1, 1);
 	};
 	const ui::Run* run = ui::runs;
 	for (const ui::Art& art : ui::arts) {
@@ -916,8 +916,8 @@ void civ3::MapRenderer::load_images() {
 			std::memmove(target, indices.data(), indices.size());
 		} else if (art.special == ui::Special::territory) {
 			// Its first two colours transparent [guess].
-			engine::surface_set_transparent(surface, 0, 0xff);
-			engine::surface_set_transparent(surface, 1, 0xff);
+			surface->Surface::set_transparent(0, 0xff);
+			surface->Surface::set_transparent(1, 0xff);
 		}
 		for (uint32_t k = 0; k < art.runs; ++k, ++run)
 			for (int32_t r = 0; r < run->rows; ++r)
@@ -961,7 +961,7 @@ void civ3::MapRenderer::load_images() {
 		read(resolve(ui::art_names().resource_shadows.ptr()));
 		cells(self->resource_shadow_sprites);
 	}
-	engine::surface_release(surface);
+	surface->Surface::release_surface();
 	engine::surface_destruct(surface);
 }
 
@@ -1071,10 +1071,10 @@ namespace {
 // drawn scaled by map_zoomed, `depth` below the caller's entry.
 uint32_t scale() { return civ3::the_scenario().map_zoomed ? 2 : 1; }
 void draw(Sprite* sprite, Surface* surface, int32_t px, int32_t py) {
-	engine::sprite_draw_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, scale(), nullptr);
+	sprite->draw_scaled(surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, scale(), nullptr);
 }
 void draw_shaded(Sprite* sprite, Surface* surface, int32_t px, int32_t py) {
-	engine::sprite_draw_shaded_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::resource_shade(), 1, 1, scale(), nullptr);
+	sprite->draw_shaded_scaled(surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::resource_shade(), 1, 1, scale(), nullptr);
 }
 
 // The debug bits, which a network game clears its 4 and 8 of first; 8
@@ -1165,10 +1165,10 @@ void civ3::MapRenderer::terrain_images(int32_t file, int32_t picture, Surface* s
 		rect->right = px + w;
 		rect->bottom = py + h;
 		civ3::set_rect(rect, civ3::get_rect(rect).intersect(civ3::get_rect(old)));
-		engine::surface_set_clip(surface, rect);
+		surface->Surface::set_clip(rect);
 	}
 	ui::draw(landmark ? ui::sprite_at(self->landmark_terrain_sprites, file * 81 + picture) : ui::sprite_at(self->terrain_sprites, file * 81 + picture), surface, px, py);
-	if (clip) engine::surface_set_clip(surface, old);
+	if (clip) surface->Surface::set_clip(old);
 }
 
 // Slot 25: the city at (x, y), framed, where `player` has explored its tile
@@ -1386,10 +1386,10 @@ void civ3::MapRenderer::border(int32_t player, int32_t side, bool outer, int32_t
 	Sprite* sprite = &self->border_sprites[side * 2 + outer];
 	uint8_t* const shades = civ3::the_scenario().explosion_palette;
 	if (!civ3::the_scenario().map_zoomed)
-		engine::sprite_draw_blended(sprite, surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), shades, palette);
+		sprite->draw_blended(surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), shades, palette);
 	else
-		engine::sprite_draw_blended_scaled(sprite, surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, 2, shades, palette);
-	engine::palette_destruct(palette);
+		sprite->draw_blended_scaled(surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, 2, shades, palette);
+	palette->destruct();
 }
 
 // Slot 58: landmark terrain's marker by the terrain type, where the map
@@ -1467,7 +1467,7 @@ void civ3::MapRenderer::draw_screen(int32_t player, Surface* surface, int32_t* a
 	Clip* area = self->area();
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
-	if (the_city_form().is_open) engine::surface_fill_rect(self->surface(), area, 0x80000000);
+	if (the_city_form().is_open) self->surface()->Surface::fill_rect(area, 0x80000000);
 	self->base_forward(player, self->surface(), a2);
 	if (!static_cast<uint8_t>(self->clean_map())) {
 		civ3::the_main_screen().draw_city_hud(self->surface());
@@ -1475,7 +1475,7 @@ void civ3::MapRenderer::draw_screen(int32_t player, Surface* surface, int32_t* a
 	}
 	JglSurface* jgl = self->surface()->jgl_surface;
 	Clip* changed = jgl ? jgl->bounds_rect() : nullptr;
-	engine::surface_copy_rects(self->surface(), surface, changed, area);
+	self->surface()->Surface::copy_rects(surface, changed, area);
 }
 
 void civ3::MapRenderer::draw_changed(int32_t player, Surface* surface) {
@@ -1490,7 +1490,7 @@ void civ3::MapRenderer::draw_changed(int32_t player, Surface* surface) {
 	int32_t px_storage{};
 	int32_t& px = px_storage, &py = py_storage;
 	if ((ui::debug_bits() & ui::reveal_all) == ui::reveal_all) {
-		engine::surface_copy_same_area(self->surface(), surface, 0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height));
+		self->surface()->Surface::copy_same_area(surface, 0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height));
 		return;
 	}
 	MainScreen* screen = &the_main_screen();
@@ -1521,7 +1521,7 @@ void civ3::MapRenderer::draw_changed(int32_t player, Surface* surface) {
 	JglSurface* jgl = surface->jgl_surface;
 	Clip* bounds = jgl ? jgl->clip_rect() : nullptr;
 	civ3::set_rect(joined, civ3::get_rect(joined).intersect(civ3::get_rect(bounds)));
-	engine::surface_copy_same_rect(self->surface(), surface, joined);
+	self->surface()->Surface::copy_same_rect(surface, joined);
 	self->draw_screen_fog(player, surface, reinterpret_cast<int32_t*>(joined));
 }
 
@@ -1549,7 +1549,7 @@ void civ3::MapRenderer::draw_screen_fog(int32_t player, Surface* surface, int32_
 		y0 = ui::wrap_y(self->map(), y0_at - 1);
 		x1 = ui::wrap_x(self->map(), x1_at + 1);
 		y1 = ui::wrap_y(self->map(), y1_at + 1);
-		engine::surface_set_clip(surface, reinterpret_cast<Clip*>(rect));
+		surface->Surface::set_clip(reinterpret_cast<Clip*>(rect));
 		// A range that wraps is taken on the side the screen is.
 		const int32_t width = self->map()->width, height = self->map()->height;
 		if (x0 > x1) {
@@ -1630,7 +1630,7 @@ void civ3::MapRenderer::draw_fog_tile(int32_t, int32_t px, int32_t py, Surface* 
 		else if (explored & (1u << k)) picture += weight;
 	}
 	if (picture >= 80) return;
-	engine::sprite_draw_filtered_scaled(&self->fog_tiles[picture], surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::the_scenario().explosion_palette, 1, 1, ui::scale(), nullptr);
+	self->fog_tiles[picture].draw_filtered_scaled(surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::the_scenario().explosion_palette, 1, 1, ui::scale(), nullptr);
 }
 
 void civ3::MapRenderer::base_forward(int32_t player, Surface* surface, int32_t* a2) {
@@ -2030,7 +2030,7 @@ void civ3::MapRenderer::destroy_sprites() {
 		crt::eh_vector_destructor_iterator(a->at(self, 0), ui::sprite_size, a->count, &engine::sprite_destruct);
 	for (auto at = std::rbegin(ui::own_sprites); at != std::rend(ui::own_sprites); ++at) {
 		Sprite* sprite = &(self->**at);
-		engine::sprite_release(sprite);
+		sprite->release();
 	}
 	engine::surface_destruct(self->surface());
 }

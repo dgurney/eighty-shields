@@ -34,7 +34,7 @@ inline void text_add_number(int32_t v) {
 
 // RGB555 colors (IsRGB565 always returns 0).
 inline void set_style(Surface* surface, uint32_t color) {
-	civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2);
+	surface->Surface::set_style0(color, ~0u, 2, 2);
 }
 inline void style_black(Surface* surface) { set_style(surface, 0x80000000u); }
 inline void style_gold(Surface* surface) { set_style(surface, 0x800014d2u); }
@@ -46,15 +46,15 @@ inline void style_lit(Surface* surface) { set_style(surface, 0x80005960u); }
 inline DrawingFont* get_font(uint32_t size) { return civ3::ui::font_get(size, 0); }
 
 inline void draw_text_at(Surface* surface, DrawingFont* font, uint32_t x, uint32_t y) {
-	civ3::engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr(), x, y, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+	surface->Surface::draw_text_at(font, civ3::temp_str().ptr(), x, y, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 }
 inline void draw_text_rect(Surface* surface, DrawingFont* font, UiRect* rect) {
-	civ3::engine::surface_draw_text_rect_with_font(surface, font, civ3::temp_str().ptr(), static_cast<Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+	surface->Surface::draw_text_rect_with_font(font, civ3::temp_str().ptr(), static_cast<Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 }
 
 // Truncates temp_str with "..." to fit within 60 pixels.
 inline void fit_text(Surface* surface) {
-	const auto width = [&] { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())); };
+	const auto width = [&] { return static_cast<int32_t>(surface->Surface::text_width(civ3::temp_str().ptr())); };
 	if (width() <= 0x3c) return;
 	char* end = civ3::temp_str().ptr() + static_cast<int32_t>(text_length(civ3::temp_str().ptr()));
 	do {

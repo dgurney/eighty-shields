@@ -160,7 +160,7 @@ void civ3::Player::unlock_technology(int32_t t, uint32_t researched_arg, uint32_
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const auto finish = [&] {
 		popup.drop_picture(picture);
-		civ3::engine::sprite_release(picture);
+		picture->release();
 	};
 	if (t < 0) return finish();
 	if (t == civ3::the_scenario().tech_count) {
@@ -407,7 +407,7 @@ void civ3::Player::enter_new_era(uint32_t silent, uint32_t local_arg) {
 	}
 	for (int32_t i = 0; i <= the_unit_list().last; ++i) {
 		Unit* u{static_cast<Unit*>(the_unit_list().object(i))};
-		if (u && u->owner == p->id) civ3::engine::unit_refresh_art(&civ3::the_unit_art(), u);
+		if (u && u->owner == p->id) civ3::the_unit_art().refresh_unit(u);
 	}
 }
 

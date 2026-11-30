@@ -83,7 +83,7 @@ void unlight(Civilopedia* self) {
 	if (self->hover_letter == -1) return;
 	self->hover_letter = -1;
 	self->draw_alphabet();
-	civ3::engine::window_blit(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::blit();
 }
 
 // A step of the history taken, where there is one.
@@ -126,9 +126,9 @@ void civ3::Civilopedia::up() {
 void civ3::Civilopedia::paint() {
 	Civilopedia* self = this;
 	Surface* surface = self->surface();
-	civ3::engine::surface_reset_links(surface);
+	surface->Surface::reset_links();
 	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
-	civ3::engine::form_clear(self, jgl ? jgl->get_clear_colour() : 0xff);
+	self->Form::clear(jgl ? jgl->get_clear_colour() : 0xff);
 	// The background of the entry's kind; the first for none and for a
 	// second page.
 	uint32_t look = 0;
@@ -136,9 +136,9 @@ void civ3::Civilopedia::paint() {
 		ui::Entry* e = self->entry(self->current);
 		if (!e->shown_more) look = static_cast<uint32_t>(::source_literals::civilopedia_kind_backgrounds.get()[e->kind]);
 	}
-	civ3::engine::sprite_draw(&self->backgrounds[static_cast<int32_t>(look)], surface, 0, 0, nullptr);
+	self->backgrounds[static_cast<int32_t>(look)].draw(surface, 0, 0, nullptr);
 	if (char* const title = civ3::labels::get(ui::title_label))
-		civ3::engine::surface_draw_text_right_with_font(surface, static_cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
+		surface->Surface::draw_text_right_with_font(static_cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
 	draw_alphabet();
 
 	const auto create = [&](Button* button, char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -189,9 +189,9 @@ void civ3::Civilopedia::paint() {
 	Button* more = &self->more_button;
 	if (self->current == -1) {
 		more->close();
-		civ3::engine::sprite_draw(&self->bars[ui::Entry::invalid], surface, 0x1a, 0x3b, nullptr);
+		self->bars[ui::Entry::invalid].draw(surface, 0x1a, 0x3b, nullptr);
 		if (char* const text = civ3::labels::get(ui::invalid_entry_label))
-			civ3::engine::surface_draw_text_at(surface, static_cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
+			surface->Surface::draw_text_at(static_cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
 		return;
 	}
 	self->entry(self->current)->draw_page();
@@ -235,10 +235,10 @@ void civ3::Civilopedia::draw_alphabet() {
 		uint32_t colour = 0x80000000;
 		if (self->hover_letter - 'A' == i) colour = 0x80005960;
 		else if (marked - 'A' == i) colour = 0x800001d7;
-		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, static_cast<civ3::DrawingFont*>(self->fonts[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(temp)));
+		surface->Surface::set_style0(colour, ~0u, 2, 2);
+		surface->Surface::draw_text_centered_at_with_font(static_cast<civ3::DrawingFont*>(self->fonts[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(temp)));
 	}
-	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
+	surface->Surface::set_style0(0x80000000, ~0u, 2, 2);
 }
 
 uint32_t civ3::Civilopedia::key_down(uint32_t, int32_t key) {
@@ -277,7 +277,7 @@ void civ3::Civilopedia::mouse_move(uint32_t a0, uint32_t a1) {
 	Civilopedia* self = this;
 	int32_t x = static_cast<int32_t>(a0);
 	int32_t y = static_cast<int32_t>(a1);
-	const uint32_t pixel = civ3::engine::surface_get_pixel(&self->hit_surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	const uint32_t pixel = self->hit_surface.Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const auto sound = [&] {
 		if (civ3::engine::feedback_on())
 			civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
@@ -291,9 +291,9 @@ void civ3::Civilopedia::mouse_move(uint32_t a0, uint32_t a1) {
 			sound();
 			self->hover_letter = letter;
 			draw_alphabet();
-			civ3::engine::window_blit(static_cast<civ3::Form*>(self));
+			static_cast<civ3::Form*>(self)->Form::blit();
 		}
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(ui::arrow_cursor));
+		static_cast<civ3::Window*>(self)->Window::set_cursor(static_cast<int32_t>(ui::arrow_cursor));
 		self->hover = static_cast<int32_t>(pixel);
 		return;
 	}
@@ -302,7 +302,7 @@ void civ3::Civilopedia::mouse_move(uint32_t a0, uint32_t a1) {
 	RegionMap* links = &self->surface()->link_spots;
 	const int32_t link = ui::region_map_at(links, x, y, static_cast<uint32_t*>(nullptr), static_cast<uint32_t*>(nullptr));
 	if (link != -1 && link != self->hover) sound();
-	civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(link != -1 ? ui::hand_cursor : ui::arrow_cursor));
+	static_cast<civ3::Window*>(self)->Window::set_cursor(static_cast<int32_t>(link != -1 ? ui::hand_cursor : ui::arrow_cursor));
 	self->hover = link;
 }
 
@@ -387,7 +387,7 @@ uint32_t civ3::Civilopedia::scroll_moved(int32_t which, int32_t position) {
 
 void civ3::Civilopedia::close_civilopedia() {
 	Civilopedia* self = this;
-	const auto release = [&](Sprite* sprite) { civ3::engine::sprite_release(sprite); };
+	const auto release = [&](Sprite* sprite) { sprite->release(); };
 	for (Button* button : {&self->close_button, &self->up_button, &self->back_button, &self->next_button,
 	                            &self->forward_button, &self->backward_button})
 		button->reset();
@@ -413,7 +413,7 @@ void civ3::Civilopedia::close_civilopedia() {
 	civilopedia_column_scroll().reset_bar();
 	self->end_modal();
 	if (self->current != -1) self->entry(self->current)->leave_page();
-	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::reset_form();
 }
 
 namespace civ3::ui {
@@ -463,7 +463,7 @@ void civ3::Civilopedia::destruct() {
 	for (size_t k = arrays.size(); k-- > 0;)
 		crt::eh_vector_destructor_iterator(arrays[k].data(), Sprite::size, static_cast<int32_t>(arrays[k].size()), &::civ3::engine::sprite_destruct);
 	self->popup.GamePopup::destruct();
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::Civilopedia::delete_instance(uint32_t flags) {

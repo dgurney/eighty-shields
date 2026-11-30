@@ -16,7 +16,8 @@ void update_cursor() {
 
 // A sprite as the window's cursor, with its hotspot. A null image keeps the
 // old image and hotspot but still refreshes the cursor.
-uint32_t civ3::engine::window_set_cursor_image(Window* window, Sprite* image, int32_t x, int32_t y) {
+uint32_t civ3::Window::set_cursor_image(Sprite* image, int32_t x, int32_t y) {
+	Window* window = this;
 	if (window->cursor_image == image) return 0;
 	if (image) {
 		window->cursor_image = image;
@@ -29,7 +30,8 @@ uint32_t civ3::engine::window_set_cursor_image(Window* window, Sprite* image, in
 
 // One of the system's cursors (the arrow's 0x7f00 on), in place of a sprite. Every
 // caller passes a constant of that range; others are refused with 3.
-uint32_t civ3::engine::window_set_cursor(civ3::Window* window, const int32_t cursor) {
+uint32_t civ3::Window::set_cursor(const int32_t cursor) {
+	Window* window = this;
 	if (cursor < 0x7f00 || cursor > 0x7f8a) return 3;
 	window->cursor_image = 0;
 	window->system_cursor = static_cast<uint32_t>(cursor);
@@ -38,7 +40,8 @@ uint32_t civ3::engine::window_set_cursor(civ3::Window* window, const int32_t cur
 	return 0;
 }
 // The caption's buttons deleted (their scalar deleting destructor, slot 0).
-uint32_t civ3::engine::window_clear_caption_buttons(civ3::Window* window) {
+uint32_t civ3::Window::clear_caption_buttons() {
+	Window* window = this;
 	for (uint32_t i = 0; i < 3; ++i) {
 		if (Window* button{window->caption_buttons[i]}) {
 			button->delete_instance(1);
@@ -51,7 +54,8 @@ uint32_t civ3::engine::window_clear_caption_buttons(civ3::Window* window) {
 // one of `which` is given: top, left, bottom, right in that order of the
 // array's 0, 1, 3 and 2; none for another value, such as the -1 of the
 // progress dialog, its only caller.
-civ3::Surface* civ3::engine::window_frame_surface(civ3::Window* window, const uint32_t which) {
+civ3::Surface* civ3::Window::frame_surface(const uint32_t which) {
+	Window* window = this;
 	window->draw_frame_surfaces(static_cast<int32_t>(which));
 	static constexpr uint32_t slots[] = {0, 1, 3, 2};
 	return static_cast<Surface*>(which < 4 ? window->frame_surfaces[static_cast<int32_t>(slots[which])] : 0);
@@ -62,12 +66,14 @@ uint32_t civ3::engine::window_present_pending() {
 	return 0;
 }
 // A form's fill of a rectangle of its surface.
-uint32_t civ3::engine::window_fill_rect(Form* form, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour) {
-	return surface_fill(form, x, y, width, height, colour);
+uint32_t civ3::Form::fill_rect(uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour) {
+	Form* form = this;
+	return form->Surface::fill(x, y, width, height, colour);
 }
 // A form's slot 0x134, which the window's frame drawing is.
-void civ3::engine::form_draw_frame(Form* form) {
-	window_draw_frame(form);
+void civ3::Form::draw_frame() {
+	Form* form = this;
+	form->Window::draw_frame();
 }
 // Which part of the window's frame the point (x, y) of its frame's
 // coordinates is on, for the pointer's resize and move: a corner (13 top
@@ -75,7 +81,8 @@ void civ3::engine::form_draw_frame(Form* form) {
 // 11 right, 12 top, 15 bottom) within its resize width; else 2 for its
 // caption (all of a window of flag 1, the title's height of one of flag
 // 0x10, the caption height of one of flag 0x4000000), or 0.
-int32_t civ3::engine::window_hit_frame(civ3::Window* window, int32_t x, int32_t y) {
+int32_t civ3::Window::hit_frame(int32_t x, int32_t y) {
+	Window* window = this;
 	if (window->style & civ3::Window::child) {
 		const int32_t edge = window->resize_hit_width;
 		const int32_t right = static_cast<int32_t>(static_cast<uint32_t>(window->right) -

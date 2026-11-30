@@ -25,6 +25,11 @@ struct Arena {
 	static constexpr uint8_t fixed = 0x01;
 	// What each growth adds to the buffer.
 	static constexpr int32_t growth = 0x400;
+
+	uint8_t* alloc(int32_t size);
+	void reset();
+	void destruct();
+	uint32_t resize(uint32_t size);
 };
 
 // operator new(size, arena) (arena_new), which many callers inline: the
@@ -36,13 +41,9 @@ void* new_in_arena(uint32_t size, Arena* arena);
 
 namespace engine {
 
-uint8_t* arena_alloc(Arena* arena, int32_t size);
 void* arena_new(uint32_t size, Arena* arena);
 
 Arena* arena_construct(Arena* self);
-void arena_reset(Arena* self);
-void arena_destruct(Arena* self);
-uint32_t arena_resize(Arena* self, uint32_t size);
 
 } // namespace engine
 

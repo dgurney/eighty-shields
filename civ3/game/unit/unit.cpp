@@ -130,7 +130,7 @@ civ3::Unit* civ3::Unit::construct() {
 uint32_t civ3::UnitBase::record_size() {
 	Unit* u = static_cast<civ3::Unit*>(this);
 	u->set_block(u, record);
-	const uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(u));
+	const uint32_t n = static_cast<civ3::DataIO*>(u)->DataIO::block_record_size();
 	return n + u->escorters.record_size();
 }
 
@@ -190,13 +190,13 @@ uint32_t civ3::UnitBase::read(void* a0) {
 	// The oldest: a record of the first fields, then the rest copied as it
 	// is, its size the block's.
 	civ3::read_saved_record(u, u, oldest_record, bytes);
-	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(u));
+	uint32_t n = static_cast<civ3::DataIO*>(u)->DataIO::block_record_size();
 	// Copies the range from bytes + n, by the block's size, and adds that
 	// size to n.
 	const auto copy = [&](const Range& r) {
 		u->set_block(u, r);
-		civ3::copy_saved(u, r, bytes + n, civ3::engine::dataio_size(static_cast<civ3::DataIO*>(u)));
-		n += civ3::engine::dataio_size(static_cast<civ3::DataIO*>(u));
+		civ3::copy_saved(u, r, bytes + n, static_cast<civ3::DataIO*>(u)->DataIO::block_size());
+		n += static_cast<civ3::DataIO*>(u)->DataIO::block_size();
 	};
 	if (major >= first_major_with_long_path) {
 		copy(oldest_goto[oldest_end()]);

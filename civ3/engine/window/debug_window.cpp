@@ -30,25 +30,32 @@ DebugWindow* debug_window_construct(DebugWindow* self) {
 	return self;
 }
 
-void debug_window_reset(DebugWindow* self) { self->pending = 0; }
+} // namespace civ3::engine
 
-void debug_window_destruct(DebugWindow* self) {
-	set_vtables(self);
-	debug_window_reset(self);
-	timer_destruct(&self->timer);
-	font_release(&self->font);
-	form_destruct(self);
+void civ3::engine::DebugWindow::reset_debug() {
+	DebugWindow* self = this;
+	self->pending = 0;
 }
 
-DebugWindow* debug_window_delete(DebugWindow* self, uint32_t flags) {
-	debug_window_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+void civ3::engine::DebugWindow::destruct() {
+	DebugWindow* self = this;
+	set_vtables(self);
+	self->reset_debug();
+	self->timer.destruct();
+	self->font.release();
+	self->Form::destruct();
+}
+
+namespace civ3::engine {
+
+void civ3::engine::DebugWindow::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) crt::operator_delete(this);
 }
 
 // The surface's deleting destructor jumps to the window's with the same flag.
-DebugWindow* debug_window_surface_delete(Surface* surface, uint32_t flags) {
-	return debug_window_delete(static_cast<DebugWindow*>(Form::from_surface(surface)), flags);
+void civ3::engine::DebugWindow::delete_owned(uint32_t flags) {
+	static_cast<DebugWindow*>(Form::from_surface(static_cast<Surface*>(this)))->DebugWindow::delete_instance(flags);
 }
 
 uint32_t debug_window_initialize() {
@@ -64,7 +71,7 @@ uint32_t debug_window_register() {
 	return platform::lifetime::on_exit(&debug_window_destroy);
 }
 
-void debug_window_destroy() { debug_window_destruct(&debug_window()); }
+void debug_window_destroy() { debug_window().destruct(); }
 
 } // namespace civ3::engine
 

@@ -138,7 +138,7 @@ uint32_t civ3::ScrollBar::reset_bar() {
 	set_defaults(self);
 	self->first.reset();
 	self->last.reset();
-	return eng::form_reset(self);
+	return self->Form::reset_form();
 }
 // The destructor: its vtables, its reset, its two arrows' destructors
 // inlined, the last's first, and its form's.
@@ -163,7 +163,7 @@ uint32_t civ3::ScrollBar::create(int32_t x, int32_t y, int32_t width, int32_t he
 	self->maximum = (across ? width : height) - 2 * (across ? height : width);
 	uint32_t style = self->background & 1 ? 0x80000 : 0;
 	style |= scroll_bar_child() ? 0x9020 : 0x1020;
-	if (const uint32_t error = eng::window_create(self, x, y, width, height, static_cast<const char*>(nullptr), style, static_cast<Window*>(parent), nullptr, nullptr))
+	if (const uint32_t error = self->Form::create(x, y, width, height, static_cast<const char*>(nullptr), style, static_cast<Window*>(parent), nullptr, nullptr))
 		return error;
 	if (!(self->background & 2)) {
 		const bool inset = self->border != -1;
@@ -287,30 +287,30 @@ void civ3::ScrollBar::paint() {
 	if (civ3::JglObject* jgl = civ3::the_jgl()) jgl->set_sprite_scale(1u, 1u, 1u);
 	self->first.refresh();
 	self->last.refresh();
-	eng::form_clear(self, self->settings[0]);
+	self->Form::clear(self->settings[0]);
 	civ3::Surface* surface = self;
 	if (self->border != -1) {
 		civ3::JglSurface* jsurface = civ3::drawing_surface(surface);
 		civ3::Clip* area = jsurface ? jsurface->bounds_rect() : nullptr;
 		const uint32_t border = static_cast<uint32_t>(self->border) & 0xff;
-		eng::surface_draw_frame_rect(surface, area, border, border);
+		surface->Surface::draw_frame_rect(area, border, border);
 	}
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
 	self->thumb_rect(rect);
-	eng::form_fill_area(self, rect, self->settings[0]);
+	self->Form::fill_area(rect, self->settings[0]);
 	if (const civ3::Sprite* track = self->colors[1]) {
 		const int32_t h = ::size(self, height_slot);
 		const int32_t w = ::size(self, width_slot);
-		eng::surface_tile_sprite(surface, const_cast<civ3::Sprite*>(track), 0u, 0u, 0u, 0u, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+		surface->Surface::tile_sprite(const_cast<civ3::Sprite*>(track), 0u, 0u, 0u, 0u, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 	}
 	if (civ3::Sprite* picture(self->colors[0]); picture) {
 		const int32_t py = rect->top + (rect->bottom - picture->height - rect->top) / 2;
 		const int32_t px = rect->left + (rect->right - picture->width - rect->left) / 2;
-		eng::sprite_draw(picture, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);
+		picture->draw(surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(self->settings[1]); ++k) {
-		eng::surface_draw_frame_rect(surface, static_cast<civ3::Clip*>(rect), self->settings[2], self->settings[3]);
+		surface->Surface::draw_frame_rect(static_cast<civ3::Clip*>(rect), self->settings[2], self->settings[3]);
 		rect->left += 1;
 		rect->top += 1;
 		rect->right -= 1;
@@ -330,7 +330,7 @@ uint32_t civ3::ScrollBar::resize_bar(int32_t width, int32_t height) {
 	const int32_t k = inset ? 1 : 0;
 	const int32_t y = width > height ? k : height - self->button_size + k;
 	const int32_t x = width > height ? width - self->button_size + k : k;
-	return eng::window_move(last, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	return last->Window::move(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 // ------------------------------------------------------------ input
 
@@ -374,7 +374,7 @@ void civ3::ScrollBar::move(int32_t input_px, int32_t input_py) {
 		const uint32_t elapsed = platform::timer::milliseconds() - since;
 		if (since && static_cast<int32_t>(elapsed) < 2 * static_cast<int32_t>(self->arrow_repeat_interval)) {
 			if (eng::engine_primary_mouse_down())
-				eng::window_from_pointer(self, &px, &py);
+				self->Window::from_pointer(&px, &py);
 			return;
 		}
 		if (!since) self->repeating = static_cast<int32_t>(platform::timer::milliseconds());
@@ -389,7 +389,7 @@ void civ3::ScrollBar::move(int32_t input_px, int32_t input_py) {
 			self->position = self->position - self->page;
 			if (self->position < self->minimum) self->position = self->minimum;
 		}
-		eng::window_from_pointer(self, &px, &py);
+		self->Window::from_pointer(&px, &py);
 		eng::engine_primary_mouse_down();
 	}
 	civ3::engine::window_handling() = parent_of(self);

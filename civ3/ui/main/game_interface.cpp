@@ -120,7 +120,7 @@ public:
 		return {s->screen_tile_left, s->screen_tile_top, s->screen_tile_right, s->screen_tile_bottom};
 	}
 	Unit* selected_unit() override { return static_cast<Unit*>(the_main_screen().current_unit_holder.current_unit); }
-	bool shown(Screen screen) override { return engine::window_shown(form(screen)) != 0; }
+	bool shown(Screen screen) override { return form(screen)->Window::shown() != 0; }
 	City* aerial_city() override { return static_cast<City*>(the_aerial_view().city); }
 
 	// ---------------------------------------------------- popups and screens
@@ -162,7 +162,7 @@ public:
 	void popup_add_flags(PopupForm* form, uint32_t flags) override { form->popup->flags |= flags; }
 	void popup_place(PopupForm* form) override {
 		::civ3::Popup* p = form->popup;
-		engine::window_move(&static_cast<GamePopup*>(p)->head, static_cast<uint32_t>(p->want_x), static_cast<uint32_t>(p->want_y));
+		(&static_cast<GamePopup*>(p)->head)->Window::move(static_cast<uint32_t>(p->want_x), static_cast<uint32_t>(p->want_y));
 	}
 	void popup_sprite_picture(PopupForm* form, Sprite* picture, int32_t id) override {
 		ChoiceGrid* grid = form->popup->picture_grid();
@@ -247,7 +247,7 @@ public:
 		file_window()->browser.add_extension(extension);
 	}
 	char* file_window_choose(bool save) override { return save ? file_window()->save() : file_window()->load(); }
-	void file_window_reset() override { engine::form_reset(static_cast<Form*>(file_window())); }
+	void file_window_reset() override { static_cast<Form*>(file_window())->Form::reset_form(); }
 	void file_window_close(game::FileWindowEnd how) override {
 		switch (how) {
 		case game::FileWindowEnd::cancelled: file_window()->destruct_cancelled(); break;
@@ -303,11 +303,11 @@ public:
 	void end_busy() override {
 		MainScreen* s = &the_main_screen();
 		uint8_t& busy = s->cursor_busy_flag();
-		if (busy || engine::window_shown(static_cast<Window*>(s->cursor_object())) != 0) {
+		if (busy || static_cast<Window*>(s->cursor_object())->Window::shown() != 0) {
 			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(s->cursor_handle()));
 			busy = 0;
 		}
-		engine::form_reset(static_cast<Form*>(s->cursor_object()));
+		static_cast<Form*>(s->cursor_object())->Form::reset_form();
 	}
 
 	// -------------------------------------------------------------- redraws
@@ -336,7 +336,7 @@ public:
 		if (city_form_open()) the_city_form().redraw();
 	}
 	void city_drafted() override {
-		if (engine::window_shown(static_cast<Window*>(&the_city_form()))) the_city_form().after_draft();
+		if (static_cast<Window*>(&the_city_form())->Window::shown()) the_city_form().after_draft();
 	}
 	void spaceship_changed(bool locked) override { the_spaceship_screen().update(locked); }
 	bool show_tile(int32_t x, int32_t y) override { return the_main_screen().show_tile(x, y) != 0; }
@@ -404,7 +404,7 @@ public:
 	void show_main_screen(int32_t x, int32_t y) override {
 		MainScreen* s = &the_main_screen();
 		window_open(&s->turn_window, 0);
-		engine::form_clear(static_cast<Form*>(s), window_hidden);
+		static_cast<Form*>(s)->Form::clear(window_hidden);
 		the_main_gui().start();
 		Unit* selected(s->current_unit_holder.current_unit);
 		if (selected) s->center_on(selected->x, selected->y, 0, 0, 0);
@@ -413,16 +413,16 @@ public:
 	void debug_start() override { the_main_screen().debug_start(); }
 	void start_turn_timer() override {
 		MainScreen* s = &the_main_screen();
-		engine::timer_set(&s->turn_timer, &main_screen_timer_tick, s, 30000, 5);
+		s->turn_timer.set(&main_screen_timer_tick, s, 30000, 5);
 	}
-	void stop_turn_timer() override { engine::timer_stop(&the_main_screen().turn_timer); }
+	void stop_turn_timer() override { the_main_screen().turn_timer.stop(); }
 	bool turn_waiting() override { return the_main_screen().turn_waiting != 0; }
 	void set_turn_waiting(bool waiting) override { the_main_screen().turn_waiting = waiting; }
 	void history_book(int32_t era) override { the_history_book().turn(era); }
 	void hide_main() override {
 		MainScreen* s = &the_main_screen();
-		engine::form_clear(static_cast<Form*>(s), window_hidden);
-		engine::form_clear(&s->turn_window, window_hidden);
+		static_cast<Form*>(s)->Form::clear(window_hidden);
+		s->turn_window.Form::clear(window_hidden);
 		the_main_gui().close_gui(0);
 	}
 	void end_messages() override { the_animator().end_messages(); }
@@ -455,7 +455,7 @@ public:
 		Form* turn_window = &the_main_screen().turn_window;
 		engine::WindowSurface* surface = static_cast<engine::WindowSurface*>(turn_window->jgl_surface);
 		const uint32_t state = surface ? surface->get_clear_colour() : 0xffu;
-		engine::form_clear(turn_window, state);
+		turn_window->Form::clear(state);
 		window_close(&the_main_screen().turn_window);
 	}
 
@@ -594,10 +594,10 @@ void GameInterface::load_scenario_art(bool keep) {
 // interface's, as the original lets go of them.
 void GameInterface::free_scenario_art() {
 	the_advisors().free_art();
-	engine::form_reset(&the_palace_view());
+	the_palace_view().Form::reset_form();
 	the_civilopedia().clear();
 	engine::text_labels_free();
-	engine::string_pool_clear(&the_text_buffer());
+	the_text_buffer().clear();
 	the_aerial_view().free_art();
 	engine::engine_zero();
 	interface_art_free();

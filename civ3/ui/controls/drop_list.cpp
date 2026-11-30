@@ -32,7 +32,7 @@ void civ3::DropList::destruct() {
 	Form* form = self->fixed_form();
 	ui::drop_list_form_destruct(form);
 	ui::list_part_destruct(self->fixed_part());
-	engine::form_destruct(form);
+	form->Form::destruct();
 }
 
 namespace civ3::ui {

@@ -84,21 +84,21 @@ struct Page {
 	uint32_t length(char* text) { return static_cast<uint32_t>(std::strlen(text)); }
 
 	char* label(uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	}
 	// The pages' colours are RGB555's: the originals ask jgl's IsRGB565
 	// (slot 0xb4) for each, even for black and for one of both formats,
 	// which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	void text_colour(uint32_t rgb) {
-		engine::surface_set_style0(surface, rgb, ~0u, 2, 2);
+		surface->Surface::set_style0(rgb, ~0u, 2, 2);
 	}
 	void link_colour(uint32_t rgb) {
-		engine::surface_set_style1(surface, rgb, ~0u, 2, 2);
+		surface->Surface::set_style1(rgb, ~0u, 2, 2);
 	}
 	// The text's font and its three styles.
 	void text_fonts() {
 		const uint32_t first = text_font;
-		civ3::engine::surface_set_font(surface, font(first), font(first + 1), font(first + 2), font(first + 3));
+		surface->Surface::set_font(font(first), font(first + 1), font(first + 2), font(first + 3));
 	}
 	// Blue links (the colour made from its parts) in the text's fonts.
 	void blue_links() {
@@ -112,32 +112,32 @@ struct Page {
 	}
 
 	void draw_sprite(Sprite* sprite, int32_t x, int32_t y) {
-		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	}
 	// One of the pages' cover-ups, over what the page has nothing of.
 	void cover(uint32_t k) { draw_sprite(&civilopedia_covers()[static_cast<int32_t>(k)], -0xac, -0xb); }
 	// A text in a font, and in the surface's, where there is one.
 	void text_in(DrawingFont* f, char* text, int32_t x, int32_t y) {
 		if (text)
-			engine::surface_draw_text_at(surface, f, static_cast<const char*>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
+			surface->Surface::draw_text_at(f, static_cast<const char*>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
 	}
 	void text(char* text, int32_t x, int32_t y) {
 		if (text)
-			engine::surface_draw_text(surface, static_cast<const char*>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
+			surface->Surface::draw_text(static_cast<const char*>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
 	}
 	void text_right(char* text, int32_t x, int32_t y) {
-		engine::surface_draw_text_right(surface, static_cast<const char*>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
+		surface->Surface::draw_text_right(static_cast<const char*>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
 	}
 	// A text on one line of a width from (x, y): the y after it.
 	int32_t fitted(char* text, int32_t x, int32_t y, int32_t width) {
-		return static_cast<int32_t>(engine::surface_draw_text_fit(surface, static_cast<const char*>(text), x, y, width));
+		return static_cast<int32_t>(surface->Surface::draw_text_fit(static_cast<const char*>(text), x, y, width));
 	}
 	int32_t text_width(char* text) {
-		return static_cast<int32_t>(engine::surface_text_width(surface, static_cast<const char*>(text)));
+		return static_cast<int32_t>(surface->Surface::text_width(static_cast<const char*>(text)));
 	}
 	// A text wrapped to a width from (x, y): the y after it.
 	int32_t wrapped(char* text, int32_t x, int32_t y, int32_t width) {
-		return static_cast<int32_t>(engine::surface_draw_wrapped_at(surface, static_cast<const char*>(text), x, y, width));
+		return static_cast<int32_t>(surface->Surface::draw_wrapped_at(static_cast<const char*>(text), x, y, width));
 	}
 	// An entry's paragraphs down the page from (x, y): each wrapped, or
 	// fitted where it starts with '^', without it unless `keep_caret`. The y
@@ -227,15 +227,15 @@ struct Page {
 			civilopedia_entry_read_text(static_cast<const char*>(file), static_cast<const char*>(section), reader, reinterpret_cast<uint32_t*>(const_cast<char***>(lines)), count, skip_first);
 		};
 		civ3::engine::text_reader_construct(reader);
-		engine::text_reader_init(reader, 0x400);
-		civ3::engine::text_reader_open(reader, file, static_cast<const char*>(nullptr));
+		reader->init(0x400);
+		reader->open(file, static_cast<const char*>(nullptr));
 		if (self->line_count == -1) read(self->key.ptr(), &self->lines, &self->line_count, self->kind == 0);
 		if (self->more_count == -1) {
 			std::memmove(key, "DESC_", 6);
 			cstr::copy(key + 5, self->key.view());
 			read(key, &self->more_lines, &self->more_count, false);
 		}
-		civ3::engine::text_reader_base_destruct(reader);
+		reader->base_destruct();
 	}
 	// Whether none of the text's lines has something to show: a printable
 	// character that is no mark of the text's.
@@ -312,17 +312,17 @@ constexpr uint32_t icon_depth = 0x300;
 // asked first, none without the surface's jgl surface.
 inline void cut_whole(Surface* surface, Sprite* sprite, const char* name) {
 	char* const path = the_scenario().resolve(name, true);
-	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	const auto jgl = [&] { return static_cast<engine::WindowSurface*>(surface->jgl_surface); };
 	const uint32_t height = jgl() ? jgl()->get_height() : 0;
 	const uint32_t width = jgl() ? jgl()->get_width() : 0;
-	engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+	sprite->copy_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 }
 
 // The frame's sprite's end as the compiler wrote it for one that is a
 // local: its class's vtable back, then its release.
 inline void end_sprite(Sprite* sprite) {
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 }
 
 // A picture file drawn whole at (x, y) of `target`, read through a surface
@@ -334,11 +334,11 @@ inline void draw_file_sized(const char* name, uint32_t side, Surface* target, in
 	Sprite* sprite = &sprite_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(sprite);
-	civ3::engine::surface_init(surface, side, side, 0, 1, 0, 0);
+	surface->Surface::init(side, side, 0, 1, 0, 0);
 	cut_whole(surface, sprite, name);
-	civ3::engine::sprite_draw(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
-	civ3::engine::surface_release(surface);
-	civ3::engine::sprite_release(sprite);
+	sprite->draw(target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	surface->Surface::release_surface();
+	sprite->release();
 	end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);
 }
@@ -350,7 +350,7 @@ inline void draw_file(const char* name, Surface* target, int32_t x, int32_t y) {
 // the longer of its sides.
 inline void draw_scaled(Sprite* sprite, Surface* target, int32_t x, int32_t y, uint32_t size) {
 	const int32_t height = sprite->height, width = sprite->width;
-	engine::sprite_draw_scaled(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), size, size, static_cast<uint32_t>(std::max(height, width)), nullptr);
+	sprite->draw_scaled(target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), size, size, static_cast<uint32_t>(std::max(height, width)), nullptr);
 }
 
 // The form's surface, where the large pictures go, and a window's (none
@@ -363,7 +363,7 @@ inline Surface* window_surface(Form* window) { return window ? window : static_c
 // jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 inline void small_ground(Form* window, int32_t x, int32_t y, uint32_t colour) {
-	engine::window_fill_rect(window, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, colour);
+	window->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, colour);
 }
 
 // An entry deleted: destructed by its class's `Destruct`, and freed where

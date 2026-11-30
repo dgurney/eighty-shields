@@ -42,7 +42,7 @@ void civ3::Map::destruct() {
 	// Inlines renderer teardown after freeing resource sprites (0x005dc3cf).
 	civ3::game::the_interface().free_map_renderer(self);
 	self->landmasses.destruct();
-	engine::dataio_destruct(static_cast<WorldRecord*>(self));
+	static_cast<WorldRecord*>(self)->DataIO::destruct();
 	self->base_destruct();
 }
 

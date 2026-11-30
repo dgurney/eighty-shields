@@ -112,7 +112,7 @@ void civ3::MapView::update() {
 		JglSurface* jgl = ui::jgl_of(surface);
 		return jgl ? jgl->bounds_rect() : nullptr;
 	};
-	engine::surface_copy_same_rect(&self->terrain, &self->shaded, bounds(shaded));
+	self->terrain.Surface::copy_same_rect(&self->shaded, bounds(shaded));
 	const uint32_t grey = 0x80001ce7u;
 	const auto surface_width = [&] {
 		JglSurface* jgl = ui::jgl_of(shaded);
@@ -124,7 +124,7 @@ void civ3::MapView::update() {
 	};
 	const int32_t w = surface_width();
 	const int32_t count = surface_height() * w;
-	uint16_t* const pixels = engine::surface_bits16(&self->shaded);
+	uint16_t* const pixels = self->shaded.Surface::bits16();
 	const uint32_t grey_blue = (grey << 3) & 0xff;
 	for (int32_t i = 0; i < count; ++i) {
 		uint16_t* const at = (pixels + i);
@@ -138,8 +138,8 @@ void civ3::MapView::update() {
 		const uint32_t red = (r1 + (engine::color_red_byte(static_cast<int32_t>(grey)) & 0xff)) >> 1;
 		(*at) = static_cast<uint16_t>(engine::color_from_rgb(red, green, blue));
 	}
-	engine::surface_copy_same_rect(&self->shaded, &self->territory, bounds(territory));
-	engine::surface_clear(&self->drawn, 0x80000000);
+	self->shaded.Surface::copy_same_rect(&self->territory, bounds(territory));
+	self->drawn.Surface::clear(0x80000000);
 	for (int32_t y = 0; y < self->height; ++y)
 		for (int32_t x = 0; x < self->width; ++x) {
 			civ3::map::minimap_tile(x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
@@ -327,13 +327,13 @@ void civ3::MapView::make_surfaces() {
 	int32_t& tx = tx_storage, &ty = ty_storage;
 	Surface* shaded = &self->shaded, *territory = &self->territory;
 	for (Surface* surface : {&self->terrain, territory, shaded, &self->drawn})
-		engine::surface_init(surface, static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height), 0x10, 1, 0, 0);
+		surface->Surface::init(static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height), 0x10, 1, 0, 0);
 	ui::minimap_draw(&self->terrain, self->width, self->height);
 	const auto bounds = [&](Surface* surface) {
 		JglSurface* jgl = ui::jgl_of(surface);
 		return jgl ? jgl->bounds_rect() : nullptr;
 	};
-	engine::surface_copy_same_rect(&self->terrain, &self->shaded, bounds(shaded));
+	self->terrain.Surface::copy_same_rect(&self->shaded, bounds(shaded));
 	const uint32_t grey = 0x80001ce7u;
 	const auto surface_width = [&] {
 		JglSurface* jgl = ui::jgl_of(shaded);
@@ -345,7 +345,7 @@ void civ3::MapView::make_surfaces() {
 	};
 	const int32_t w = surface_width();
 	const int32_t count = surface_height() * w;
-	uint16_t* const pixels = engine::surface_bits16(&self->shaded);
+	uint16_t* const pixels = self->shaded.Surface::bits16();
 	const uint32_t grey_blue = (grey << 3) & 0xff;
 	for (int32_t i = 0; i < count; ++i) {
 		uint16_t* const at = (pixels + i);
@@ -359,8 +359,8 @@ void civ3::MapView::make_surfaces() {
 		const uint32_t red = (r1 + (engine::color_red_byte(static_cast<int32_t>(grey)) & 0xff)) >> 1;
 		(*at) = static_cast<uint16_t>(engine::color_from_rgb(red, green, blue));
 	}
-	engine::surface_copy_same_rect(&self->shaded, &self->territory, bounds(territory));
-	engine::surface_clear(&self->drawn, 0x80000000);
+	self->shaded.Surface::copy_same_rect(&self->territory, bounds(territory));
+	self->drawn.Surface::clear(0x80000000);
 	for (int32_t y = 0; y < self->height; ++y)
 		for (int32_t x = 0; x < self->width; ++x) {
 			civ3::map::minimap_tile(x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
@@ -431,7 +431,7 @@ void civ3::MapView::draw_city(MapViewTile* tile) {
 	}
 	if (self->shown != territory) return;
 	const int32_t side = 2 * r + 1;
-	engine::surface_copy_same_area(&self->territory, &self->drawn, static_cast<uint32_t>((self->tile_pixels >> 2) - r + px), static_cast<uint32_t>((self->tile_pixels >> 4) - r + py), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
+	self->territory.Surface::copy_same_area(&self->drawn, static_cast<uint32_t>((self->tile_pixels >> 2) - r + px), static_cast<uint32_t>((self->tile_pixels >> 4) - r + py), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
 
 // (0x00579840) The city's mark on the replay's map view at tile (tx, ty): the
@@ -477,7 +477,7 @@ void civ3::MapView::mark_city(int32_t tx, int32_t ty) {
 		}
 	if (self->shown != territory) return;
 	const int32_t side = 2 * r + 1;
-	engine::surface_copy_same_area(&self->territory, &self->drawn, static_cast<uint32_t>((self->tile_pixels >> 2) - r + px), static_cast<uint32_t>((self->tile_pixels >> 4) - r + py), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
+	self->territory.Surface::copy_same_area(&self->drawn, static_cast<uint32_t>((self->tile_pixels >> 2) - r + px), static_cast<uint32_t>((self->tile_pixels >> 4) - r + py), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
 
 // (0x00579e20) Of each tile of the map (those of an even x + y), owned by
@@ -530,7 +530,7 @@ bool civ3::MapView::draw(Surface* target, UiRect* box, uint32_t flags) {
 	Game* game = &the_game();
 	if (civ3::net::is_multiplayer()) game->debug_bits &= ~ui::network_cleared;
 	const bool whole = (game->debug_bits & ui::reveal_all) == ui::reveal_all || (flags & ui::map_view_draw_whole);
-	engine::surface_copy_area(whole ? static_cast<Surface*>(self->shown) : &self->drawn, target, 0, 0, static_cast<uint32_t>(self->place[0]), static_cast<uint32_t>(self->place[1]), static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height));
+	(whole ? static_cast<Surface*>(self->shown) : &self->drawn)->Surface::copy_area(target, 0, 0, static_cast<uint32_t>(self->place[0]), static_cast<uint32_t>(self->place[1]), static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height));
 	if (!(flags & ui::map_view_no_view_box)) self->draw_view_box();
 	self->laid_out = 0;
 	return laid_out;
@@ -588,10 +588,10 @@ void civ3::MapView::draw_view_box() {
 	// note on jgl's IsRGB565).
 	constexpr uint32_t white = 0x80007fffu;
 	const auto hline = [&](int32_t xa, int32_t xb, int32_t y) {
-		engine::surface_hline(target, static_cast<uint32_t>(xa), static_cast<uint32_t>(xb), static_cast<uint32_t>(y), white);
+		target->Surface::hline(static_cast<uint32_t>(xa), static_cast<uint32_t>(xb), static_cast<uint32_t>(y), white);
 	};
 	const auto vline = [&](int32_t x, int32_t ya, int32_t yb) {
-		engine::surface_vline(target, static_cast<uint32_t>(x), static_cast<uint32_t>(ya), static_cast<uint32_t>(yb), white);
+		target->Surface::vline(static_cast<uint32_t>(x), static_cast<uint32_t>(ya), static_cast<uint32_t>(yb), white);
 	};
 	if (x1 > x2 && y1 > y2) {
 		// Across both edges: the four corners' parts.
@@ -625,9 +625,9 @@ void civ3::MapView::draw_view_box() {
 		box->top = y1;
 		box->right = x2;
 		box->bottom = y2;
-		engine::surface_draw_frame_rect(target, box, colour, colour);
+		target->Surface::draw_frame_rect(box, colour, colour);
 	}
-	engine::surface_set_clip(target, clip);
+	target->Surface::set_clip(clip);
 }
 
 void civ3::MapView::toggle_navigator() {

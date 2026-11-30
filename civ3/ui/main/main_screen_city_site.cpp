@@ -60,11 +60,11 @@ void civ3::MainScreen::draw_city_site() {
 		}
 	}
 	LineRenderer* lines = &the_line_renderer();
-	civ3::engine::opengl_init(lines, self->surface());
+	lines->init(self->surface());
 	const uint32_t colour = civ3::player(unit()->owner)->civ_color();
-	civ3::engine::opengl_set_color(lines, colour);
-	civ3::engine::opengl_set_line_width(lines, 2);
-	civ3::engine::opengl_set_opacity(lines, 0x80);
+	lines->set_color(colour);
+	lines->set_line_width(2);
+	lines->set_opacity(0x80);
 	if (x >= 0 && x < map->width && y >= 0 && y < map->height) {
 		if (self->site_unit != unit()->id || self->site_x != x || self->site_y != y) {
 			self->site_unit = unit()->id;
@@ -120,7 +120,7 @@ for (int32_t k = 0; k < ui::site_tiles; ++k) {
 				const bool zoom = map->zoomed();
 				const int32_t across = (zoom ? 0x40 : 0x80) >> 1, down = (zoom ? 0x20 : 0x40) >> 1;
 				const int32_t px = point_x + across, py = point_y + down;
-				civ3::engine::opengl_draw_line(lines, ox * across + px, py, px, down * oy + py);
+				lines->draw_line(ox * across + px, py, px, down * oy + py);
 			}
 		}
 	}

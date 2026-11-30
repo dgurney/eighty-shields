@@ -137,13 +137,13 @@ void announce(Advisor* self, uint32_t sound) {
 template <size_t N>
 void read_section(TextReader* reader, const char* name, civ3::FixedString<0x104> (&lines)[N], uint32_t count = N) {
 	char* const labels = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
-	if (civ3::engine::text_reader_open(reader, labels, name)) return;
+	if (reader->open(labels, name)) return;
 	for (uint32_t k = 0; k < count; ++k)
-		copy_line(lines[k].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
+		copy_line(lines[k].ptr(), reader->read_line(), 0x104);
 }
 
 void destruct_reader(TextReader* reader) {
-	civ3::engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 }
 
 // A button shown (its slot 4, with 0) or hidden (8).
@@ -162,7 +162,7 @@ template <class Control> void show_button(Control* button, bool shown) {
 void read_picture(Surface* surface, const char* name, uint32_t mode) {
 	char* const path =
 	    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
-	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, mode);
+	surface->Surface::read_pcx(path, nullptr, 0, 0x100, mode);
 }
 
 // A sprite made in a block of the heap, or none.
@@ -641,7 +641,7 @@ uint8_t civ3::TradeAdvisor::show_self() {
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
-	civ3::engine::text_reader_init(reader, 0x104);
+	reader->init(0x104);
 	ui::read_section(reader, ::source_literals::str_trade_advisor.ptr(), screen->labels);
 	ui::read_section(reader, ::source_literals::str_trade_advisor_buttons.ptr(), screen->button_text);
 	ui::announce(self, 0x15);
@@ -667,10 +667,10 @@ uint8_t civ3::ScienceAdvisor::show_self() {
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
-	civ3::engine::text_reader_init(reader, 0x104);
+	reader->init(0x104);
 	ui::read_section(reader, ::source_literals::str_soren_advisor.ptr(), screen->player_texts);
 	ui::read_section(reader, ::source_literals::str_soren_advisor_buttons.ptr(), screen->arrow_texts);
-	civ3::engine::text_reader_close(reader);
+	reader->close();
 	ui::announce(self, 0x15);
 	self->kind();
 	// The other players in the game, whose pages its arrows turn [guess]:
@@ -721,20 +721,20 @@ uint8_t CultureAdvisor::show_self() {
 	// button's three pictures (an array of the heap, 0x5c3c), the arrow's
 	// dot (0x5c34) and the meter (0x5c38).
 	if (!screen->keeps_art) {
-		civ3::engine::text_reader_init(reader, 0x104);
+		reader->init(0x104);
 		read_section(reader, ::source_literals::str_culture_advisor.ptr(), screen->labels);
 		read_section(reader, ::source_literals::str_culture_advisor_buttons.ptr(), screen->button_text);
 		screen->view_icons = new_sprites();
 		read_picture(surface, ::source_literals::str_art_advisor_cityview_icon.ptr(), 2);
 		for (int32_t k = 0, x = 1; x < 0x70; ++k, x += 0x25)
-			civ3::engine::sprite_from_surface(&screen->city_view_sprites()[k], surface, x, 1, 0x24, 0x1a, 1, 1);
+			screen->city_view_sprites()[k].from_surface(surface, x, 1, 0x24, 0x1a, 1, 1);
 		screen->arrow = new_sprite();
 		read_picture(surface, ::source_literals::str_art_arrowdot.ptr(), 1);
-		civ3::engine::sprite_copy_surface(static_cast<civ3::Sprite*>(screen->arrow), surface, 0, 0, 0x32, 0xd, 1, 1);
+		static_cast<civ3::Sprite*>(screen->arrow)->copy_surface(surface, 0, 0, 0x32, 0xd, 1, 1);
 		screen->meter = new_sprite();
 		read_picture(surface, ::source_literals::str_art_cultureometer.ptr(), 1);
-		civ3::engine::sprite_copy_surface(static_cast<civ3::Sprite*>(screen->meter), surface, 1, 1, 0x49, 0xd, 1, 1);
-		civ3::engine::surface_release(surface);
+		static_cast<civ3::Sprite*>(screen->meter)->copy_surface(surface, 1, 1, 0x49, 0xd, 1, 1);
+		surface->Surface::release_surface();
 	}
 	// The city view's button, made anew with its pictures and hidden, shown
 	// but in the game set-up's 0x1a72; and the other button (0x53f0) shown.
@@ -776,23 +776,23 @@ uint8_t DomesticAdvisor::show_self() {
 	// minus's three pictures each (arrays of the heap, 0x59cc and 0x59c8),
 	// and the three buttons' (0x459c, from one picture read anew for each).
 	if (!screen->keeps_art) {
-		civ3::engine::text_reader_init(reader, 0x104);
+		reader->init(0x104);
 		read_section(reader, ::source_literals::str_domestic_advisor.ptr(), screen->labels);
-		civ3::engine::text_reader_close(reader);
+		reader->close();
 		screen->plus_art = new_sprites();
 		screen->minus_art = new_sprites();
 		read_picture(surface, ::source_literals::str_art_domestic_plusminus.ptr(), 2);
 		for (int32_t k = 0, x = 1; x < 0x25; ++k, x += 0xc) {
-			civ3::engine::sprite_from_surface(&screen->plus_art[k], surface, x, 2, 0xc, 6, 1, 1);
-			civ3::engine::sprite_from_surface(&screen->minus_art[k], surface, x, 9, 0xc, 0xc, 1, 1);
+			screen->plus_art[k].from_surface(surface, x, 2, 0xc, 6, 1, 1);
+			screen->minus_art[k].from_surface(surface, x, 9, 0xc, 0xc, 1, 1);
 		}
-		civ3::engine::surface_release(surface);
+		surface->Surface::release_surface();
 		for (uint32_t k = 0, y = 0; y < 0x4e; ++k, y += 0x1a) {
 			Sprite*& icon = screen->button_art[static_cast<int32_t>(k)];
 			icon = new_sprite();
 			read_picture(surface, ::source_literals::str_art_domestic_button.ptr(), 2);
-			civ3::engine::sprite_from_surface(icon, surface, 0, static_cast<int32_t>(y), 0x92, 0x1a, 1, 1);
-			civ3::engine::surface_release(surface);
+			icon->from_surface(surface, 0, static_cast<int32_t>(y), 0x92, 0x1a, 1, 1);
+			surface->Surface::release_surface();
 		}
 	}
 	arrange();
@@ -827,8 +827,8 @@ uint8_t MilitaryAdvisor::show_self() {
 	// The navigation's three arrows.
 	read_picture(surface, ::source_literals::str_art_military_nav.ptr(), 2);
 	for (uint32_t k = 0; k < 3; ++k)
-		civ3::engine::sprite_from_surface(&military->navigation[k], surface, static_cast<int32_t>(0xc * k), 0xc, 0xc, 0x15, 1, 1);
-	civ3::engine::text_reader_init(reader, 0x104);
+		military->navigation[k].from_surface(surface, static_cast<int32_t>(0xc * k), 0xc, 0xc, 0x15, 1, 1);
+	reader->init(0x104);
 	read_section(reader, ::source_literals::str_military_advisor.ptr(), military->section_labels);
 	read_section(reader, ::source_literals::str_military_advisor_buttons.ptr(), military->button_text);
 	military->map_view->redraw_tiles(0);
@@ -896,20 +896,20 @@ uint8_t ForeignAdvisor::show_self() {
 	// Its labels and art, unless it has them (0x37f0): the leader's
 	// highlight, twice (0x35f4, 0x35f8), from one picture read anew.
 	if (!screen->in_diplomacy) {
-		civ3::engine::text_reader_init(reader, 0x104);
+		reader->init(0x104);
 		read_section(reader, ::source_literals::str_foreign_advisor.ptr(), screen->labels, 0x2c);
 		char* const labels = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
-		if (!civ3::engine::text_reader_open(reader, labels, ::source_literals::str_foreign_advisor_buttons.ptr())) {
-			copy_line(screen->labels[44].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
-			copy_line(screen->labels[45].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
+		if (!reader->open(labels, ::source_literals::str_foreign_advisor_buttons.ptr())) {
+			copy_line(screen->labels[44].ptr(), reader->read_line(), 0x104);
+			copy_line(screen->labels[45].ptr(), reader->read_line(), 0x104);
 		}
-		civ3::engine::text_reader_close(reader);
+		reader->close();
 		for (const auto& [highlight, x] : {std::pair{&screen->highlight, 0x80}, std::pair{&screen->highlight_hover, 1}}) {
 			*highlight = new_sprite();
 			read_picture(surface, ::source_literals::str_art_leader_highlight.ptr(), 1);
-			civ3::engine::sprite_copy_surface(*highlight, surface, x, 1, 0x7e, 0x7e, 1, 1);
+			(*highlight)->copy_surface(surface, x, 1, 0x7e, 0x7e, 1, 1);
 		}
-		civ3::engine::surface_release(surface);
+		surface->Surface::release_surface();
 	}
 	// Its button (0x38f0) made anew in its box (0x38e0) with the advisors'
 	// button's pictures, its font of size 0xc, its text and tooltip, and
@@ -923,7 +923,7 @@ uint8_t ForeignAdvisor::show_self() {
 	Button* button = &screen->more_civs_button;
 	button->create_button(static_cast<const char*>(nullptr), 0x16, box->left, box->top, box->right - box->left, box->bottom - box->top, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &civ3::art_assets::advisor_button_sprites()[k];
-	civ3::engine::surface_set_font(button, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
+	button->Surface::set_font(civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	static_cast<Window*>(button)->refresh();
 	static_cast<civ3::Button*>(button)->set_text(static_cast<const char*>(screen->labels[44].ptr()));
 	button->set_tooltip(static_cast<const char*>(screen->labels[45].ptr()));

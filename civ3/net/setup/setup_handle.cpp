@@ -185,7 +185,7 @@ void countdown(MpSession* self) {
 	for (const uint32_t l : {labels::begins_in_10, labels::cancel_countdown}) {
 		civ3::temp_str()[0] = 0;
 		const char* const line = civ3::text_labels()[l / sizeof(uint32_t)];
-		civ3::temp_str().append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
+		civ3::temp_str().append((civ3::the_text_buffer().check_ptr(line)));
 		const uint32_t black = engine::color_from_rgb(0, 0, 0);
 		self->add_line(static_cast<const char*>(civ3::temp_str().ptr()), black);
 		self->redraw = 1;

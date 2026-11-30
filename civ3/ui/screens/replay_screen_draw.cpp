@@ -77,7 +77,7 @@ void set_temp(uint32_t offset) {
 void set_font(Surface* surface, uint32_t size) {
 	DrawingFont* font = ui::font_get(static_cast<int32_t>(size), 0);
 	DrawingFont* none{0};
-	engine::surface_set_font(surface, font, none, none, none);
+	surface->Surface::set_font(font, none, none, none);
 }
 
 // The texts: the title in its box, spread out; the turn shown's date; the
@@ -85,7 +85,7 @@ void set_font(Surface* surface, uint32_t size) {
 // local of the original's whose address the drawing passes on.
 void draw_texts(B* self, UiRect* title) {
 	Surface* surface = self;
-	engine::sprite_draw(&self->background, surface, 0, 0, nullptr);
+	self->background.draw(surface, 0, 0, nullptr);
 	set_font(surface, 0x18);
 	title->left = 0xf7;
 	title->top = 0x15;
@@ -93,30 +93,30 @@ void draw_texts(B* self, UiRect* title) {
 	title->bottom = 0x2f;
 	set_temp(labels::replay_title);
 	engine::text_spread(temp_str().ptr(), 0x104, 0x20, 2);
-	engine::surface_draw_text_in_rect(surface, temp_str().ptr(), static_cast<Clip*>(title), length(temp_str().ptr()));
+	surface->Surface::draw_text_in_rect(temp_str().ptr(), static_cast<Clip*>(title), length(temp_str().ptr()));
 	set_font(surface, 0x12);
 	set_temp(labels::replay_date);
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
 	self->add_date();
-	engine::surface_draw_text(surface, temp_str().ptr(), 0x192, 0x70, length(temp_str().ptr()));
+	surface->Surface::draw_text(temp_str().ptr(), 0x192, 0x70, length(temp_str().ptr()));
 	set_font(surface, 0xe);
 	set_temp(labels::replay_histograph_by);
-	engine::surface_draw_text(surface, temp_str().ptr(), 0xf1, 0x1ba, length(temp_str().ptr()));
+	surface->Surface::draw_text(temp_str().ptr(), 0xf1, 0x1ba, length(temp_str().ptr()));
 	set_temp(labels::replay_show_location);
-	engine::surface_draw_text(surface, temp_str().ptr(), 0x23e, 0x1ba, length(temp_str().ptr()));
+	surface->Surface::draw_text(temp_str().ptr(), 0x23e, 0x1ba, length(temp_str().ptr()));
 }
 
 // A button's picture `state` (0 plain, 1 under the mouse, 2 on) at its
 // rectangle's top left.
 void draw_button(B* self, uint32_t pictures, uint32_t rect, uint32_t state) {
 	UiRect* r = &self->rects[static_cast<int32_t>(rect)];
-	engine::sprite_draw(&self->buttons[static_cast<int32_t>(pictures + state)], self, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
+	self->buttons[static_cast<int32_t>(pictures + state)].draw(self, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
 }
 
 // The map view's place cleared to black and the view drawn in it.
 void draw_map(B* self) {
 	UiRect* rect = &self->rects[B::map_rect];
-	engine::form_fill_area(self, rect, black);
+	self->Form::fill_area(rect, black);
 	self->view.draw(self, rect, map_view_flags);
 }
 
@@ -152,8 +152,8 @@ void draw_progress(B* self, UiRect* rest) {
 	rest->top = progress_y;
 	rest->right = progress_right;
 	rest->bottom = progress_bottom;
-	engine::sprite_draw(&self->progress, surface, progress_x, progress_y, nullptr);
-	engine::form_fill_area(self, rest, progress_left);
+	self->progress.draw(surface, progress_x, progress_y, nullptr);
+	self->Form::fill_area(rest, progress_left);
 }
 
 } // namespace
@@ -220,7 +220,7 @@ void civ3::ReplayScreen::add_date() {
 	Date* date = &date_storage;
 	date->set_turn(turn);
 	game::date_format(temp_str().ptr(), date);
-	engine::dataio_destruct(date);
+	date->DataIO::destruct();
 }
 
 void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t remove) {
@@ -236,7 +236,7 @@ void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 	UiRect* rest = &rest_storage;
 	int32_t left = (civ3::the_scenario().screen_width - 0x400) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - 0x300) / 2;
-	if (!engine::window_shown(self)) return;
+	if (!self->Window::shown()) return;
 	const uint8_t kind = entry->kind;
 	if (kind == Replay::scenario_placed) {
 		static_cast<::civ3::Window*>(self)->refresh();
@@ -262,10 +262,10 @@ void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 			py = y;
 			const int32_t end_x = x + 0x127, end_y = y + 0x8f;
 			if (x > 0xaf) {
-				engine::opengl_draw_line(&the_line_renderer(), 0x2df, 0x50, end_x, end_y);
+				the_line_renderer().draw_line(0x2df, 0x50, end_x, end_y);
 				left += 0x299;
 			} else {
-				engine::opengl_draw_line(&the_line_renderer(), 0x50, 0x50, end_x, end_y);
+				the_line_renderer().draw_line(0x50, 0x50, end_x, end_y);
 				left += 10;
 			}
 			popup->set_position(left, top + 0x1e);
@@ -396,9 +396,9 @@ void civ3::ReplayScreen::list_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 		events->refresh_list();
 	}
 	events->select_row(self->rows - 2, 1);
-	engine::window_scroll_v_to(events->window(), self->rows - 2);
+	events->window()->Window::scroll_v_to(self->rows - 2);
 	static_cast<::civ3::Window*>(events->window())->refresh();
 	param(0, civ3::temp_str().ptr());
-	engine::dataio_destruct(date);
+	date->DataIO::destruct();
 }
 

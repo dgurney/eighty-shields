@@ -50,7 +50,7 @@ void civ3::DiplomacyForm::right_click(int32_t x, int32_t y) {
 	const auto trading = [&] { return self->mode == 2 && self->trade_state == 1; };
 	// The rows that `pixels` are, in the screen's font.
 	const auto rows = [&](int32_t pixels) {
-		const auto height = static_cast<int32_t>(civ3::engine::surface_line_height(self));
+		const auto height = static_cast<int32_t>(self->Surface::line_height());
 		if (height == 0 || (height == -1 && pixels == INT32_MIN)) divide_error("diplomacy_form_right_click");
 		return pixels / height;
 	};

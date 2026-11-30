@@ -30,6 +30,11 @@ struct WindowEventSink : jgl::EventSink {
 	uint32_t timer(void* timer) override;
 	uint32_t network() override;
 	CIV3_FIELDS(vtable)
+
+	uint32_t paint_rect(civ3::UiRect* rect);
+	Word on_timer(civ3::EngineTimer* timer);
+	void on_network();
+	uint32_t set_size(int32_t width, int32_t height);
 };
 
 } // namespace civ3::engine

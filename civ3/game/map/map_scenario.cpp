@@ -308,7 +308,7 @@ void civ3::Map::place_scenario_things() {
 	BusyCursor cursor(depth, 8);
 	temp_str()[0] = 0;
 	const char* const label(text_labels()[static_cast<int32_t>(labels::configuring_scenario / 4)]);
-	temp_str().assign((engine::text_buffer_check_ptr(&the_text_buffer(), label)));
+	temp_str().assign((the_text_buffer().check_ptr(label)));
 	civ3::game::the_interface().progress(0, civ3::temp_str().ptr());
 	map->place_scenario_camps();
 	log_step();

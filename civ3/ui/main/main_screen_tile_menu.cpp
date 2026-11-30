@@ -247,7 +247,7 @@ void city_espionage_menu(City* self) {
 			if (kind == spy_icon || kind == embassy_icon) {
 				const uint32_t label = kind == spy_icon ? (own ? espionage_own : espionage_other) : (own ? embassy_own : embassy_other);
 				const char* const entry = text_labels()[label / sizeof(uint32_t)];
-				char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), entry);
+				char* const text = the_text_buffer().check_ptr(entry);
 				temp_str().append(cstr::view(text));
 			}
 			form->choices()->add_choice(temp_str().ptr(), kind);

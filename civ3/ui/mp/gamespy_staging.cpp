@@ -55,17 +55,17 @@ void civ3::GamespyStaging::destruct() {
 	Form* form = static_cast<Form*>(field);
 	new (form) civ3::TextField;
 	field->clear_field();
-	civ3::engine::timer_destruct(&field->blink_timer);
+	field->blink_timer.destruct();
 	ui::destruct_scroll_bar(&field->scroll_bar);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
+	static_cast<civ3::Form*>(field)->Form::destruct();
 	crt::eh_vector_destructor_iterator(&self->pickers[0], GamespyPicker::size, 2, &::civ3::ui::gamespy_picker_destruct);
-	civ3::engine::sprite_release(&self->sprite_e00);
+	self->sprite_e00.release();
 	const auto sprite_groups = std::array{&self->sprites_d7c[0], &self->sprites_cf8[0], &self->sprites_c74[0]};
 	for (Sprite* sprites : sprite_groups)
 		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	civ3::engine::sprite_release(&self->sprite_c48);
+	self->sprite_c48.release();
 	ui::button_destruct(&self->button);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 // The deleting destructor (its vtable's slot 0, 0x004968c0) and the same

@@ -473,7 +473,7 @@ int32_t civ3::Player::choose_next_research(uint32_t goal_reached_arg) {
 					civ3::temp_append(turns_text.ptr());
 				}
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
-				civ3::temp_append(civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
+				civ3::temp_append(the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
 				civ3::temp_append(::civ3::source_literals::str_close_paren.ptr());
 			};
 			line(chosen);
@@ -548,7 +548,7 @@ int32_t civ3::Player::choose_next_research(uint32_t goal_reached_arg) {
 	const int32_t next = front(p);
 	ui.research_list_close();
 	if (shown_on) shown_on->drop_picture(picture);
-	civ3::engine::sprite_release(picture);
+	picture->release();
 	ui.research_menu_close();
 	return next;
 }
@@ -586,7 +586,7 @@ void civ3::Player::research_turns_text(char* text, int32_t t, bool left) {
 		civ3::crt::write_decimal(static_cast<char*>(end), turns);
 	}
 	players::append_to(text, ::civ3::source_literals::str_space.ptr());
-	players::append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
+	players::append_to(text, the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
 }
 
 void civ3::Player::research_name(char* text) {
@@ -595,7 +595,7 @@ void civ3::Player::research_name(char* text) {
 		players::append_to(text, civ3::scenario::tech(p->research)->name.ptr());
 		return;
 	}
-	players::append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::future_tech / ::civ3::labels::original_pointer_size)]));
+	players::append_to(text, the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>(labels::future_tech / ::civ3::labels::original_pointer_size)]));
 	players::append_to(text, ::civ3::source_literals::str_space.ptr());
 	char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
 	civ3::crt::write_decimal(static_cast<char*>(end), p->future_techs + 1);

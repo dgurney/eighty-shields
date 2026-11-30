@@ -113,11 +113,11 @@ void civ3::Popup::reset_popup() {
 	choices->radio_list()->reset_list();
 	self->picture_grid()->reset_control();
 	choices->text_fields()->reset_fields();
-	engine::form_reset(self);
+	self->Form::reset_form();
 	self->script_button_count = 0;
 	const bool keep_look = self->unknown_574 != 0;
 	if (!keep_look) {
-		engine::sprite_release(&self->picture_sprite);
+		self->picture_sprite.release();
 		self->picture = nullptr;
 		self->unknown_13d8 = nullptr;
 	}
@@ -171,7 +171,7 @@ void civ3::Popup::reset_popup() {
 	self->owner_width = static_cast<int32_t>(popup_owner_size()[0]);
 	self->owner_height = static_cast<int32_t>(popup_owner_size()[1]);
 	if (self->owner) ui::place_in_owner(self);
-	engine::arena_reset(&self->choices_arena);
+	self->choices_arena.Arena::reset();
 }
 
 // The start of a popup's filling (popup_clear_choices): the reset, then its
@@ -189,7 +189,7 @@ uint32_t civ3::Popup::clear_choices(uint32_t flags, int32_t bytes) {
 	                      flags & 4 ? PopupChoices::text_kind : PopupChoices::radio_kind;
 	choices->kind = kind;
 	Arena* arena = &self->choices_arena;
-	if (bytes && engine::arena_resize(arena, static_cast<uint32_t>(bytes))) return 4;
+	if (bytes && arena->Arena::resize(static_cast<uint32_t>(bytes))) return 4;
 	if (bytes && !(flags & 0x40000)) {
 		for (NameList* list : {&self->texts, &self->script_button_labels}) {
 			list->clear_names();
@@ -226,7 +226,7 @@ uint32_t civ3::Popup::clear_choices(uint32_t flags, int32_t bytes) {
 void civ3::ui::close_popups(bool force) {
 	if (!net::is_multiplayer() && !force) return;
 	const auto shown = [&](Window* window) {
-		return engine::window_shown(window) != 0;
+		return window->Window::shown() != 0;
 	};
 	const auto close = [&](Popup* popup) {
 		if (shown(popup) && (popup->flags & Popup::not_now))
@@ -237,7 +237,7 @@ void civ3::ui::close_popups(bool force) {
 	close(&civ3::the_notice_popup());
 	if (civ3::popup_running()) close(civ3::popup_running());
 	Form* tile_info = &civ3::the_tile_info();
-	if (shown(tile_info)) engine::form_reset(tile_info);
+	if (shown(tile_info)) tile_info->Form::reset_form();
 	Popup*& mp = civ3::mp_popup();
 	if (mp && shown(mp)) {
 		mp->reset_popup();

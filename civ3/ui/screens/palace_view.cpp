@@ -126,7 +126,7 @@ void draw_choices(PalaceView* self) {
 	const int32_t ox = (sw - self->picture.width) / 2, oy = (sh - self->picture.height) / 2;
 	if (!static_cast<Palace*>(self->palace)->levels_to_build) return;
 	Surface* surface = &self->surface;
-	engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff);
+	surface->Surface::fill(0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff);
 	for (int32_t i = 0; i < self->part_counts[self->style]; ++i) {
 		const int32_t count = self->part_counts[self->style];
 		const uint32_t built = static_cast<Palace*>(self->palace)->built;
@@ -135,7 +135,7 @@ void draw_choices(PalaceView* self) {
 		if ((needs & built) != needs) continue;
 		PalacePlace* place = &self->places[i];
 		Sprite* sprite((self->style_sprites[self->style] + i));
-		engine::sprite_draw_keyed(sprite, surface, static_cast<uint32_t>(place->x + ox), static_cast<uint32_t>(place->y + oy), static_cast<uint32_t>(i), nullptr);
+		sprite->draw_keyed(surface, static_cast<uint32_t>(place->x + ox), static_cast<uint32_t>(place->y + oy), static_cast<uint32_t>(i), nullptr);
 	}
 }
 
@@ -171,14 +171,14 @@ int32_t civ3::PalaceView::load() {
 	// A picture read into the surface and copied into `sprite`: whether it
 	// was read.
 	const auto read_picture = [&](Sprite* sprite, bool checked) {
-		const uint32_t status = civ3::engine::pcx_read(pictures, resolve(name.ptr()), nullptr, 0, 0x100, 1);
+		const uint32_t status = pictures->Surface::read_pcx(resolve(name.ptr()), nullptr, 0, 0x100, 1);
 		if (checked && status) return false;
 		uint32_t w = 0, h = 0;
 		if (JglSurface* jgl = pictures->jgl_surface) {
 			h = jgl->get_height();
 			if (JglSurface* again = pictures->jgl_surface) w = again->get_width();
 		}
-		civ3::engine::sprite_copy_surface(sprite, pictures, 0, 0, w, h, 1, 1);
+		sprite->copy_surface(pictures, 0, 0, w, h, 1, 1);
 		return true;
 	};
 	// The next line's first field, as a path under art\PalaceView\ in the
@@ -197,13 +197,13 @@ int32_t civ3::PalaceView::load() {
 	civ3::engine::surface_construct(pictures);
 	self->loaded = 0;
 	const int32_t sw = ui::screen_w(), sh = ui::screen_h();
-	civ3::engine::surface_init(&self->surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 8, 1, 0, 0);
-	civ3::engine::surface_fill(&self->surface, 0, 0, static_cast<uint32_t>(ui::screen_w()), static_cast<uint32_t>(ui::screen_h()), ui::no_part);
+	self->surface.Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 8, 1, 0, 0);
+	self->surface.Surface::fill(0, 0, static_cast<uint32_t>(ui::screen_w()), static_cast<uint32_t>(ui::screen_h()), ui::no_part);
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = ui::screen_w();
 	rect->bottom = ui::screen_h();
-	if (engine::window_set_rect(self, rect, nullptr, 0, nullptr, nullptr, nullptr)) return failed();
+	if (self->Form::set_rect(rect, nullptr, 0, nullptr, nullptr, nullptr)) return failed();
 	set_name(ui::art_folder, "bkgr.pcx");
 	// The background's read is not checked.
 	read_picture(&self->picture, false);
@@ -267,7 +267,7 @@ int32_t civ3::PalaceView::load() {
 		if (ui::place(self, i)->y < 0) return failed();
 	}
 	self->loaded = 1;
-	civ3::engine::surface_release(pictures);
+	pictures->Surface::release_surface();
 	self->close_box[0] = ox + ui::close_x;
 	self->close_box[1] = oy + ui::close_y;
 	self->close_box[2] = self->close_box[0] + ui::close_size;
@@ -281,12 +281,12 @@ int32_t civ3::PalaceView::load() {
 
 void civ3::PalaceView::unload() {
 	PalaceView* self = this;
-	civ3::engine::surface_release(&self->surface);
+	self->surface.Surface::release_surface();
 	static_cast<::civ3::Window*>(&self->close_button)->reset();
-	civ3::engine::sprite_release(&self->picture);
+	self->picture.release();
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
 		for (int32_t i = 0; i < self->part_counts[k]; ++i)
-			civ3::engine::sprite_release(&self->style_sprites[k][i]);
+			self->style_sprites[k][i].release();
 		// The sprites' new[]'s array: its vector deleting destructor, with
 		// delete[]'s flags.
 		if (Sprite* sprites = self->style_sprites[k]) sprites->delete_with(3);
@@ -295,9 +295,9 @@ void civ3::PalaceView::unload() {
 		self->part_needs[k] = nullptr;
 		self->part_counts[k] = 0;
 		for (uint32_t j = 0; j < ui::pictures_per_style; ++j)
-			civ3::engine::sprite_release(&self->style_pictures[static_cast<int32_t>(ui::pictures_per_style * k + j)]);
+			self->style_pictures[static_cast<int32_t>(ui::pictures_per_style * k + j)].release();
 	}
-	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::reset_form();
 }
 
 // (0x0057c0d0, its slot 0x58) Its paint: unless it loaded, closed; else the
@@ -317,20 +317,20 @@ void civ3::PalaceView::paint() {
 		return;
 	}
 	Surface* surface = static_cast<Surface*>(self);
-	civ3::engine::sprite_draw(&self->picture, surface, static_cast<uint32_t>(ox), static_cast<uint32_t>(oy), nullptr);
+	self->picture.draw(surface, static_cast<uint32_t>(ox), static_cast<uint32_t>(oy), nullptr);
 	for (int32_t i = 0; i < ui::parts_most; ++i) {
 		Palace* palace = ui::palace_of(self);
 		if (!(palace->built & (1u << (static_cast<uint32_t>(i) & 31)))) continue;
 		// The style's sprites by the part's style, whatever it is, as the
 		// original reads them.
 		Sprite* sprite = &self->style_sprites[palace->parts[i]][i];
-		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(ui::place(self, i)->x + ox), static_cast<uint32_t>(ui::place(self, i)->y + oy), nullptr);
+		sprite->draw(surface, static_cast<uint32_t>(ui::place(self, i)->x + ox), static_cast<uint32_t>(ui::place(self, i)->y + oy), nullptr);
 	}
 	if (ui::palace_of(self)->levels_to_build && ui::count_of_style(self) > 0) {
 		for (int32_t i = 0; i < ui::count_of_style(self); ++i) {
 			if (!ui::may_build(self, ui::palace_of(self)->built, i) || self->hover != i) continue;
 			Sprite* sprite = &self->style_sprites[self->style][i];
-			civ3::engine::sprite_draw_tinted(sprite, surface, static_cast<uint32_t>(ui::place(self, i)->x + ox), static_cast<uint32_t>(ui::place(self, i)->y + oy), ui::hover_shade, nullptr, 0);
+			sprite->draw_tinted(surface, static_cast<uint32_t>(ui::place(self, i)->x + ox), static_cast<uint32_t>(ui::place(self, i)->y + oy), ui::hover_shade, nullptr, 0);
 		}
 	}
 	const auto box = [&](uint32_t k) { return int32_t{self->close_box[static_cast<int32_t>(k)]}; };
@@ -348,7 +348,7 @@ void civ3::PalaceView::paint() {
 		const int32_t x = ox + ui::style_x + ui::style_step * static_cast<int32_t>(k), y = oy + ui::style_y;
 		button->create_button(nullptr, static_cast<int32_t>(k), x, y, up->width, up->height, self, 0);
 		const char* const label = civ3::text_labels()[static_cast<int32_t>(ui::style_labels / 4 + k)];
-		button->set_tooltip(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
+		button->set_tooltip(civ3::the_text_buffer().check_ptr(label));
 		const auto picture = [&](uint32_t j) -> auto& { return self->style_pictures[static_cast<int32_t>(ui::pictures_per_style * k + j)]; };
 		if (self->style == static_cast<int32_t>(k)) {
 			for (uint32_t j = 0; j < 3; ++j) button->images[j] = &picture(2);
@@ -375,13 +375,13 @@ void civ3::PalaceView::paint() {
 void civ3::PalaceView::hover_at(int32_t x, int32_t y) {
 	PalaceView* self = this;
 	const int32_t was = self->hover;
-	self->hover = static_cast<int32_t>(civ3::engine::surface_get_pixel(&self->surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
+	self->hover = static_cast<int32_t>(self->surface.Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
 	if (self->hover == static_cast<int32_t>(ui::no_part)) self->hover = -1;
 	if (was == self->hover) return;
 	// The sound of a part under the mouse, where its file is loaded (the
 	// interface sound's inner object's slot 0x60).
 	SoundProxy* sound = &interface_sounds()[static_cast<int32_t>(ui::sound_hover)];
-	if (SoundProxy* inner = sound->inner; inner && civ3::engine::library_sound(inner).is_loaded()) {
+	if (SoundProxy* inner = sound->inner; inner && inner->library_sound().is_loaded()) {
 		Palace* palace = ui::palace_of(self);
 		if (ui::may_build(self, palace->built, self->hover) && palace->levels_to_build)
 			civ3::game::play_sound_effect(ui::sound_hover);
@@ -392,7 +392,7 @@ void civ3::PalaceView::hover_at(int32_t x, int32_t y) {
 void civ3::PalaceView::click(int32_t x, int32_t y) {
 	PalaceView* self = this;
 	Surface* surface = &self->surface;
-	if (static_cast<int32_t>(civ3::engine::surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y))) != self->hover) return;
+	if (static_cast<int32_t>(surface->Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y))) != self->hover) return;
 	if (ui::palace_of(self)->levels_to_build) civ3::game::play_sound_effect(ui::sound_build);
 	const int32_t style = self->style, part = self->hover;
 	Palace* palace = ui::palace_of(self);
@@ -405,7 +405,7 @@ void civ3::PalaceView::click(int32_t x, int32_t y) {
 	if (civ3::net::is_multiplayer())
 		ui::mp_send_palace(&the_mp_object(), civ3::the_main_screen().screen_player, palace->achievements, reinterpret_cast<const int32_t*>(&palace->parts), palace->levels_offered, palace->levels_built, palace->built);
 	ui::draw_choices(self);
-	self->hover = static_cast<int32_t>(civ3::engine::surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
+	self->hover = static_cast<int32_t>(surface->Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
@@ -438,7 +438,7 @@ void civ3::PalaceView::command(int32_t id) {
 
 void civ3::PalaceView::show(Palace* palace) {
 	PalaceView* self = this;
-	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(static_cast<civ3::Window*>(&the_right_click_menu())))
+	if (civ3::net::is_multiplayer() && static_cast<civ3::Window*>(&the_right_click_menu())->Window::shown())
 		window_dismiss(&the_right_click_menu());
 	self->pending_key = 0;
 	self->palace = palace;
@@ -506,11 +506,11 @@ uint32_t civ3::PalaceView::destruct() {
 	}
 	if (civ3::PalacePlace* places = self->places) civ3::crt::operator_delete(places);
 	civ3::engine::surface_destruct(&self->surface);
-	civ3::engine::sprite_release(&self->picture);
+	self->picture.release();
 	civ3::crt::eh_vector_destructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, &civ3::engine::sprite_destruct);
 	civ3::crt::eh_vector_destructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, &civ3::ui::button_destruct);
 	civ3::ui::button_destruct(&self->close_button);
-	return civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	return static_cast<civ3::Form*>(self)->Form::destruct();
 }
 // The global view's destroyer at exit (0x0057b2b0), which
 // palace_view_initialize registers.

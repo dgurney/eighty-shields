@@ -167,14 +167,14 @@ if (vk == 0x1b) {
 	case 0x0d: {
 		screens::NoticePopupView* notice = &the_notice_popup();
 		Window* window = notice;
-		if (engine::window_shown(window)) {
-			engine::timer_stop(&notice->timer);
+		if (window->Window::shown()) {
+			notice->timer.stop();
 			ui::window_close(window);
 			if (Window* companion = window->companion) companion->close();
 			notice->flags |= 1;
 		} else {
 			Popup* active = ui::get_popup_form();
-			if (engine::window_shown(static_cast<Window*>(active)))
+			if (static_cast<Window*>(active)->Window::shown())
 				static_cast<Popup*>(ui::get_popup_form())->reset_popup();
 			else
 				end_turn(true);

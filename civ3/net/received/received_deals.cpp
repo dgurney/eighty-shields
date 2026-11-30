@@ -151,7 +151,7 @@ void receive_end_deals(MpObject* self, EndDealsMessage* message) {
 	const int32_t a = message->player, b = message->other;
 	player(a)->end_deal_item(b, 0, 0, 0);
 	player(b)->end_deal_item(a, 0, 0, 0);
-	if (!civ3::engine::window_shown(static_cast<civ3::Window*>(&the_diplomacy_form()))) return;
+	if (!static_cast<civ3::Window*>(&the_diplomacy_form())->Window::shown()) return;
 	const int32_t screen = civ3::the_main_screen().screen_player;
 	if (message->player != screen && message->other != screen) return;
 	end_meeting(self);
@@ -188,7 +188,7 @@ void receive_accept_deal(MpObject* self, AcceptDealMessage* message) {
 			we_have_not_accepted() = 1;
 			they_have_not_accepted() = 1;
 			civ3::temp_str()[0] = 0;
-			char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
+			char* const text = civ3::the_text_buffer().check_ptr(civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
 			civ3::temp_str().append(text);
 			civ3::the_main_gui().log_add(static_cast<const char*>(civ3::temp_str().ptr()), -1, -1);
 			end_meeting(self);

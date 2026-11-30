@@ -67,7 +67,7 @@ constexpr uint32_t picture_x = 0x33, picture_y = 1, picture_width = 0x32, pictur
 // reader gave one; the old block freed first, its pointer cleared where
 // `clear_old` (HISTORY_RANK's loop does, the other two don't).
 void take_line(TextReader* reader, char*& slot, bool clear_old) {
-	char* const line = civ3::engine::text_reader_read_line(reader);
+	char* const line = reader->read_line();
 	if (!line) return;
 	if (char* const old = slot) {
 		crt::operator_delete(old);
@@ -179,17 +179,17 @@ int32_t civ3::HistoryBook::load_art() {
 	TextReader* reader = &reader_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
-	civ3::engine::text_reader_init(reader, ui::line_size);
+	reader->init(ui::line_size);
 	Scenario* scenario = &civ3::the_scenario();
 	char* const text = scenario->resolve(::source_literals::str_great_books_path.ptr(), true);
 	const auto finish = [&](int32_t result) {
-		civ3::engine::text_reader_base_destruct(reader);
+		reader->base_destruct();
 		civ3::engine::surface_destruct(surface);
 		return result;
 	};
 	if (!crt::same_ignoring_case(text, self->text_path.ptr())) {
 		self->text_path.assign(cstr::view(text));
-		const auto open = [&](const char* key) { return civ3::engine::text_reader_open(reader, text, key) == 0; };
+		const auto open = [&](const char* key) { return reader->open(text, key) == 0; };
 		const auto historian = [&](uint32_t k) -> auto& { return self->historians[static_cast<int32_t>(k)].text; };
 		const auto title = [&](uint32_t k) -> auto& { return self->titles[static_cast<int32_t>(k)].text; };
 		if (!open(::source_literals::str_historian.ptr())) return finish(3);
@@ -206,14 +206,14 @@ int32_t civ3::HistoryBook::load_art() {
 			return finish(3);
 		}
 		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) ::civ3::ui::take_line(reader, self->ranks[k], true);
-		civ3::engine::text_reader_close(reader);
+		reader->close();
 	}
 	char* const art = scenario->resolve(::source_literals::str_history_book_art.ptr(), true);
 	if (!crt::same_ignoring_case(art, self->picture_path.ptr())) {
 		self->picture_path.assign(cstr::view(art));
-		civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
-		civ3::engine::sprite_from_surface(&self->picture, surface, ui::picture_x, ui::picture_y, ui::picture_width, ui::picture_height, 1, 1);
-		civ3::engine::surface_release(surface);
+		surface->Surface::read_pcx(art, nullptr, 0, 0x100, 2);
+		self->picture.from_surface(surface, ui::picture_x, ui::picture_y, ui::picture_width, ui::picture_height, 1, 1);
+		surface->Surface::release_surface();
 	}
 	return finish(0);
 }
@@ -226,7 +226,7 @@ int32_t civ3::HistoryBook::years() {
 	now->set_turn(turn);
 	const int32_t year = now->year ? int32_t{now->year} : 1;
 	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(self->year));
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(now));
+	static_cast<civ3::DataIO*>(now)->DataIO::destruct();
 	return years;
 }
 
@@ -244,7 +244,7 @@ void civ3::HistoryBook::start() {
 	date->set_turn(turn);
 	self->year = date->year ? int32_t{date->year} : 1;
 	self->started |= 1;
-	civ3::engine::dataio_destruct(date);
+	date->DataIO::destruct();
 }
 
 int32_t civ3::HistoryBook::show() {
@@ -288,7 +288,7 @@ int32_t civ3::HistoryBook::show() {
 	Date* date = &date_storage;
 	civ3::game::date_construct_turn(date, static_cast<uint32_t>(the_game().turn));
 	self->year = date->year ? int32_t{date->year} : 1;
-	civ3::engine::dataio_destruct(date);
+	date->DataIO::destruct();
 	return 0;
 }
 

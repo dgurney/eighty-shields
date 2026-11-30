@@ -133,9 +133,9 @@ bool draw_offers(DiplomacyForm* self, bool ours) {
 		if (civ3::diplomacy::item_lasts(kind, id, amount)) lasts = true;
 	}
 	const uint32_t arrows_x = ours ? 0x2d6 : 0x119;
-	if (first() > 0) civ3::engine::sprite_draw(&self->up_arrow, surface, arrows_x, 0x1dc, nullptr);
+	if (first() > 0) self->up_arrow.draw(surface, arrows_x, 0x1dc, nullptr);
 	const int32_t below = static_cast<int32_t>(static_cast<uint32_t>(list->count) - static_cast<uint32_t>(table_rows(surface)));
-	if (first() < below) civ3::engine::sprite_draw(&self->down_arrow, surface, arrows_x, 0x1f4, nullptr);
+	if (first() < below) self->down_arrow.draw(surface, arrows_x, 0x1f4, nullptr);
 	return lasts;
 }
 
@@ -243,9 +243,9 @@ void draw_deals(DiplomacyForm* self) {
 		y_theirs = y_ours = static_cast<uint32_t>(std::max(static_cast<int32_t>(y_theirs), static_cast<int32_t>(y_ours)));
 		row = static_cast<int32_t>(static_cast<uint32_t>(row) + static_cast<uint32_t>(rows));
 	}
-	if (self->first_deal > 0) civ3::engine::sprite_draw(&self->up_arrow, surface, 0x2d6, 0x1dc, nullptr);
+	if (self->first_deal > 0) self->up_arrow.draw(surface, 0x2d6, 0x1dc, nullptr);
 	const int32_t below = static_cast<int32_t>(static_cast<uint32_t>(row) - static_cast<uint32_t>(table_rows(surface)));
-	if (self->first_deal < below) civ3::engine::sprite_draw(&self->down_arrow, surface, 0x2d6, 0x1f4, nullptr);
+	if (self->first_deal < below) self->down_arrow.draw(surface, 0x2d6, 0x1f4, nullptr);
 }
 
 } // namespace

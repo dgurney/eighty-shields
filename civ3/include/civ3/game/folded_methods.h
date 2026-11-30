@@ -32,8 +32,5 @@ SoundProxy* method_dword_at_0x4c(SoundProxy* self);
 const char* method_address_of_0x74(biq::Civilization* self);
 uint32_t method_dword_at_0x20_1(AnimationInfo* self, uint32_t);
 uint32_t method_dword_at_0x24_1(AnimationInfo* self, uint32_t);
-uint32_t surface_slot_init(Surface* self, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags);
-uint32_t surface_slot_create(Surface* self, uint32_t width, uint32_t height, uint32_t bits);
-uint32_t surface_slot_release(Surface* self);
 uint32_t form_slot_present(Form* self);
 } // namespace civ3::game

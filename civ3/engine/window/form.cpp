@@ -32,24 +32,26 @@ civ3::Form* civ3::engine::form_construct(civ3::Form* form) {
 	form->background_surface = 0;
 	return form;
 }
-uint32_t civ3::engine::form_destruct(civ3::Form* form) {
+uint32_t civ3::Form::destruct() {
+	Form* form = this;
 	vtables(form);
 	form->draw_hook = 0;
-	surface_destruct(form);
-	return civ3::engine::window_destruct(static_cast<civ3::Window*>(form));
+	engine::surface_destruct(form);
+	return static_cast<civ3::Window*>(form)->Window::destruct();
 }
-civ3::Form* civ3::engine::form_delete(Form* form, uint32_t flags) {
-	form_destruct(form);
+void civ3::Form::delete_instance(uint32_t flags) {
+	Form* form = this;
+	form->Form::destruct();
 	if (flags & 1) crt::operator_delete(form);
-	return form;
 }
 // The surface entry at 0x00603310 is reached with the embedded surface as this.
-civ3::Form* civ3::engine::form_surface_delete(Surface* surface, uint32_t flags) {
-	return form_delete(Form::from_surface(surface), flags);
+void civ3::Form::delete_owned(uint32_t flags) {
+	Form::from_surface(static_cast<Surface*>(this))->Form::delete_instance(flags);
 }
-uint32_t civ3::engine::form_reset(civ3::Form* form) {
-	civ3::engine::window_reset(static_cast<civ3::Window*>(form));
-	surface_release(form);
+uint32_t civ3::Form::reset_form() {
+	Form* form = this;
+	static_cast<civ3::Window*>(form)->Window::reset_window();
+	form->Surface::release_surface();
 	clear_frame(form);
 	if (Surface* background = form->background_surface) {
 		background->delete_owned(1);
@@ -57,7 +59,8 @@ uint32_t civ3::engine::form_reset(civ3::Form* form) {
 	}
 	return 0;
 }
-uint32_t civ3::engine::form_measure_frame(civ3::Form* form) {
+uint32_t civ3::Form::measure_frame() {
+	Form* form = this;
 	const uint32_t first = form->flags & 0x10 ? 0 : 8;
 	const uint32_t second = first ? 9 : 2;
 	civ3::Sprite* top_left = form->frame_sprites[static_cast<int32_t>(first)], *top_right = form->frame_sprites[static_cast<int32_t>(second)];

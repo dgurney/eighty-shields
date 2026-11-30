@@ -65,14 +65,17 @@ int32_t find_child(civ3::Window* window, Window* address) {
 }
 
 void* allocate_control(civ3::ControlList* list, uint32_t size) {
-	return list->arena ? civ3::engine::arena_alloc(static_cast<civ3::Arena*>(list->arena), static_cast<int32_t>(size))
+	return list->arena ? static_cast<civ3::Arena*>(list->arena)->Arena::alloc(static_cast<int32_t>(size))
 	                    : civ3::crt::malloc(size);
 }
 
 } // namespace
 
+} // namespace civ3::engine
+
 // 0x0062bf30
-void window_hooks_reset(WindowHooks* hooks) {
+void civ3::WindowHooks::reset_hooks() {
+	WindowHooks* hooks = this;
 	WindowHookDefaults* defaults = &window_hook_defaults();
 	hooks->hook4 = defaults->hook4;
 	hooks->hook8 = defaults->hook8;
@@ -81,9 +84,11 @@ void window_hooks_reset(WindowHooks* hooks) {
 	for (uint32_t i = 0; i < 34; ++i) hooks->event_hooks[i] = defaults->event_hooks[i];
 }
 
+namespace civ3::engine {
+
 WindowHooks* window_hooks_construct(WindowHooks* hooks) {
 	new (hooks) civ3::WindowHooks;
-	window_hooks_reset(hooks);
+	hooks->WindowHooks::reset_hooks();
 	return hooks;
 }
 
@@ -96,10 +101,13 @@ void window_shrink_children(Window* window) {
 	if (capacity == 0 || capacity >= 10) resize_children(window, capacity - 10);
 }
 
-void window_add_child(Window* window, Window* child) {
+} // namespace civ3::engine
+
+void civ3::Window::add_child(Window* child) {
+	Window* window = this;
 	if (!child) return;
 	if (window->descendant_capacity < window->descendant_count + 1)
-		window_grow_children(window);
+		engine::window_grow_children(window);
 	int32_t index = window->descendant_count;
 	if (!(child->flags & 0x2000000)) {
 		while (index > 0) {
@@ -111,9 +119,10 @@ void window_add_child(Window* window, Window* child) {
 	window->descendant_count += 1;
 }
 
-void window_remove_child(Window* window, Window* child) {
+void civ3::Window::remove_child(Window* child) {
+	Window* window = this;
 	if (!child) return;
-	const int32_t index = find_child(window, child);
+	const int32_t index = engine::find_child(window, child);
 	if (index < window->descendant_count) {
 		window->descendant_count -= 1;
 		child->close();
@@ -121,22 +130,24 @@ void window_remove_child(Window* window, Window* child) {
 			window->descendants[i] = window->descendants[i + 1];
 	}
 	if (window->descendant_count <= window->descendant_capacity - 10)
-		window_shrink_children(window);
+		engine::window_shrink_children(window);
 }
 
-uint32_t window_raise_child(Window* window, Window* child) {
+uint32_t civ3::Window::raise_child(Window* child) {
+	Window* window = this;
 	if (child && !(child->flags & 0x2000000)) {
-		int32_t index = find_child(window, child);
+		int32_t index = engine::find_child(window, child);
 		if (index < window->descendant_count) {
 			for (; index > 0; --index) window->descendants[index] = window->descendants[index - 1];
 			window->descendants[0] = child;
 		}
-		windows_update();
+		engine::windows_update();
 	}
 	return 0;
 }
 
-uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
+uint32_t civ3::Window::register_control(civ3::Window* parent) {
+	Window* window = this;
 	if ((window->flags & 0x200000) || (window->style & 8)) return 0;
 	if ((window->flags & 0x1000) && !parent) return 0;
 	civ3::Window* owner = parent;
@@ -144,14 +155,14 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 	civ3::ControlList* controls = &owner->controls;
 	bool inserted = false;
 	if (!controls->count) {
-		civ3::ControlNode* address = static_cast<ControlNode*>(allocate_control(controls, sizeof(ControlNode)));
+		civ3::ControlNode* address = static_cast<ControlNode*>(engine::allocate_control(controls, sizeof(ControlNode)));
 		controls->first = address;
 		if (address) {
 			civ3::ControlNode* node = address;
 			node->control = window;
 			node->next = address;
 			node->previous = address;
-			node->allocation = allocate_control(controls, 4);
+			node->allocation = engine::allocate_control(controls, 4);
 			if (node->allocation) {
 				controls->cursor = address;
 				inserted = true;
@@ -160,7 +171,7 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 	} else {
 		civ3::ControlNode* first(controls->first);
 		civ3::ControlNode* tail(first->previous);
-		civ3::ControlNode* address = static_cast<ControlNode*>(allocate_control(controls, sizeof(ControlNode)));
+		civ3::ControlNode* address = static_cast<ControlNode*>(engine::allocate_control(controls, sizeof(ControlNode)));
 		// Allocation failure still overwrites the tail link in the original.
 		tail->next = address;
 		if (address) {
@@ -170,7 +181,7 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 			first->previous = address;
 			controls->cursor = address;
 			node->control = window;
-			node->allocation = allocate_control(controls, 4);
+			node->allocation = engine::allocate_control(controls, 4);
 			inserted = static_cast<bool>(node->allocation);
 		}
 	}
@@ -186,7 +197,8 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 	return 0;
 }
 
-void window_unregister_control(Window* window) {
+void civ3::Window::unregister_control() {
+	Window* window = this;
 	Window* parent = static_cast<Window*>(window->parent);
 	if (!parent) return;
 	civ3::ControlList* controls = &parent->controls;
@@ -212,6 +224,8 @@ void window_unregister_control(Window* window) {
 	controls->index = controls->count - 1;
 }
 
+namespace civ3::engine {
+
 void control_list_destruct(ControlList* controls) {
 	ui::clear_control_list(controls);
 }
@@ -222,35 +236,39 @@ ControlList* control_list_delete(ControlList* controls, uint32_t flags) {
 	return controls;
 }
 
-void window_focus_next(Window* window) {
+} // namespace civ3::engine
+
+void civ3::Window::advance_focus() {
+	Window* window = this;
 	if (!window->parent) return;
 	civ3::ControlList* controls = &static_cast<civ3::Window*>(window->parent)->controls;
 	if (controls->count <= 1) return;
-	civ3::ui::set_focus_lost(selected(controls));
+	civ3::ui::set_focus_lost(engine::selected(controls));
 	for (int32_t i = 0; i < controls->count; ++i) {
 		if (controls->first) {
 			controls->cursor = static_cast<civ3::ControlNode*>(controls->cursor)->next;
 			controls->index += 1;
 			if (controls->index == controls->count) controls->index = 0;
 		}
-		if (window_shown(selected(controls))) break;
+		if (engine::selected(controls)->Window::shown()) break;
 	}
-	if (selected(controls) != focus_lost()) {
+	if (engine::selected(controls) != focus_lost()) {
 		window->set_focus(0);
 		civ3::ControlList* after = &static_cast<civ3::Window*>(window->parent)->controls;
-		Window* focused = selected(after);
+		Window* focused = engine::selected(after);
 		if (after->first && focused) focused->set_focus(1);
 	}
 }
 
 // 0x00605400: push modal window onto stack (max 4), open it, and pump frames until closed or poll returns 0.
-uint32_t window_run_modal(Window* window, uint32_t flags, uint32_t (*poll)(), Window* other) {
+uint32_t civ3::Window::run_modal(uint32_t flags, uint32_t (*poll)(), Window* other) {
+	Window* window = this;
 	const platform::host::autotest::WaitSite wait_site(0x00605400u /* window_run_modal */);
-	WindowSystemState* state = &window_system();
+	engine::WindowSystemState* state = &engine::window_system();
 	const int32_t count = state->modal_count;
 	if (count >= 4) return 0;
-	modal_windows()[count] = window;
-	modal_others()[count] = other;
+	engine::modal_windows()[count] = window;
+	engine::modal_others()[count] = other;
 	state->modal_window = window;
 	state->modal_count = count + 1;
 	state->hovered_window = nullptr;
@@ -265,7 +283,7 @@ uint32_t window_run_modal(Window* window, uint32_t flags, uint32_t (*poll)(), Wi
 		other->open(0);
 	}
 	if (!(flags & 2)) window->open(0);
-	game_prepare_screens();
+	engine::game_prepare_screens();
 	platform::input::set_cursor(platform::input::SystemCursor::arrow);
 	if (flags & 2) return 0;
 	while (state->modal_window == window && window->is_running_modal()) {
@@ -273,9 +291,8 @@ uint32_t window_run_modal(Window* window, uint32_t flags, uint32_t (*poll)(), Wi
 			if (Window* current = state->modal_window) current->end_modal();
 			return 1;
 		}
-		pump_frame();
+		engine::pump_frame();
 	}
 	return 0;
 }
 
-} // namespace civ3::engine

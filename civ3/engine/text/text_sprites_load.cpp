@@ -22,19 +22,19 @@ uint32_t civ3::engine::text_sprites_load() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	surface_construct(surface);
-	if (const uint32_t error = pcx_read(surface, ::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 0, 0x100, 2)) {
+	if (const uint32_t error = surface->Surface::read_pcx(::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 0, 0x100, 2)) {
 		surface_destruct(surface);
 		return error;
 	}
 	// The first and third at (1, 0x23), the second at (0x22, 0x23), 32 by 32.
-	sprite_from_surface(&text_sprites()[0], surface, 1, 0x23, 0x20, 0x20, 1, 1);
-	sprite_from_surface(&text_sprites()[2], surface, 1, 0x23, 0x20, 0x20, 1, 1);
-	sprite_from_surface(&text_sprites()[1], surface, 0x22, 0x23, 0x20, 0x20, 1, 1);
+	text_sprites()[0].from_surface(surface, 1, 0x23, 0x20, 0x20, 1, 1);
+	text_sprites()[2].from_surface(surface, 1, 0x23, 0x20, 0x20, 1, 1);
+	text_sprites()[1].from_surface(surface, 0x22, 0x23, 0x20, 0x20, 1, 1);
 	surface_destruct(surface);
 	return 0;
 }
 uint32_t civ3::engine::text_sprites_release() {
-	civ3::engine::sprite_release(&text_sprites()[1]);
-	civ3::engine::sprite_release(&text_sprites()[2]);
-	return (civ3::engine::sprite_release(&text_sprites()[0]), 0u);
+	text_sprites()[1].release();
+	text_sprites()[2].release();
+	return (text_sprites()[0].release(), 0u);
 }

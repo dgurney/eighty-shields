@@ -58,21 +58,21 @@ void civ3::MainScreen::new_game() {
 	char* const source = the_scenario().resolve(::source_literals::str_intro_movie.ptr(), false);
 	path.assign(cstr::view(source));
 	civ3::engine::pump_messages_idle();
-	engine::form_clear(static_cast<Form*>(self), 0x80000000u);
+	static_cast<Form*>(self)->Form::clear(0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
 	if (!graphics->switch_mode(0x280, 0x1e0)) {
-		void* const device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
-		engine::movie_player_play(movie, path.ptr(), 0, 0x3c, device);
+		void* const device = the_sound_wave_manager().wave_device_direct_sound();
+		movie->play(path.ptr(), 0, 0x3c, device);
 		graphics->restore_mode();
 	} else {
 		const int32_t height = civ3::the_scenario().screen_height, width = civ3::the_scenario().screen_width;
-		void* const device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
-		engine::movie_player_play(movie, path.ptr(), (width - 0x280) / 2, (height - 0x168) / 2, device);
+		void* const device = the_sound_wave_manager().wave_device_direct_sound();
+		movie->play(path.ptr(), (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
-	engine::form_clear(static_cast<Form*>(self), 0x80000000u);
+	static_cast<Form*>(self)->Form::clear(0x80000000u);
 	key_swallowed() = 0;
-	civ3::engine::movie_player_destruct(movie);
+	movie->destruct();
 }
 
 void civ3::MainScreen::debug_start() {

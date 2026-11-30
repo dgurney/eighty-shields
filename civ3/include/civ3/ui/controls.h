@@ -112,6 +112,8 @@ struct Button : Control {
 	uint32_t base_destruct();
 	uint32_t set_text(const char* text);
 	uint32_t timer_event(uint32_t event);
+
+	void destruct_members();
 };
 inline constexpr uint32_t Button::size = sizeof(Button);
 

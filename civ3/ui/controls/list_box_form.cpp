@@ -29,7 +29,7 @@ ListBox* list_box_delete(Form* form, uint32_t flags) {
 	ListBox* box = box_of(form);
 	list_box_destruct(form);
 	list_part_destruct(box->base());
-	engine::form_destruct(form);
+	form->Form::destruct();
 	if (flags & 1) crt::operator_delete(box);
 	return box;
 }
@@ -100,7 +100,7 @@ void list_box_scroll(Form* form, int32_t how, int32_t value) {
 		box->draw_row(selected);
 		box->draw_row(base->selected);
 	}
-	engine::window_blit(box->window());
+	box->window()->Form::blit();
 }
 
 void list_box_chosen(Form* form, uint32_t, uint32_t) {
@@ -130,7 +130,7 @@ void list_box_wheel(Form* form, int32_t delta, uint32_t, uint32_t) {
 		if (top >= box->base()->rows.count - 1) return;
 		box->top = top + 1;
 	}
-	engine::window_scroll_v_to(box->window(), box->top);
+	box->window()->Window::scroll_v_to(box->top);
 	forget_hover(box);
 	box->window()->refresh();
 }

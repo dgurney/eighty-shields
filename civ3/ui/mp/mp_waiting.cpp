@@ -72,7 +72,7 @@ void civ3::MpWaiting::destruct() {
 	new (self) civ3::MpWaiting;
 	crt::eh_vector_destructor_iterator(&self->drop_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	ui::button_destruct(&self->drop_button);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 // The popup drawn (slot 0x58): its frame, whom it waits on, cut to its
@@ -85,7 +85,7 @@ void civ3::MpWaiting::paint() {
 	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	Clip* rect = jgl_surface ? jgl_surface->bounds_rect() : nullptr;
-	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
+	surface->Surface::draw_sprite_frame(rect, &the_popup_frame());
 	line[0] = 0;
 	const int32_t player = self->player;
 	if (player == -1) {
@@ -96,7 +96,7 @@ void civ3::MpWaiting::paint() {
 		crt::sprintf_msvc(line.ptr(), civ3::labels::get(labels::waiting_on_player), player, name);
 	}
 	const auto width = [&](const char* text) {
-		return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text));
+		return static_cast<int32_t>(surface->Surface::text_width(text));
 	};
 	// Cut to its width, a character at a time, with "..." after it.
 	if (width(line.ptr()) > MpWaiting::line_width) {
@@ -107,15 +107,15 @@ void civ3::MpWaiting::paint() {
 		}
 		ui::append(line.ptr(), ::civ3::source_literals::str_ellipsis.ptr());
 	}
-	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, MpWaiting::line_width);
+	surface->Surface::draw_wrapped_at(line.ptr(), 0xa, 0xa, MpWaiting::line_width);
 	// The seconds left, which may be fewer than none: the time runs out at
 	// the poll whose seconds reach it.
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), MpWaiting::timeout - self->seconds);
 	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
-	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) + 0xe;
-	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, MpWaiting::line_width);
+	const int32_t y = static_cast<int32_t>(surface->Surface::baseline_height()) + 0xe;
+	surface->Surface::draw_wrapped_at(temp, 0xa, y, MpWaiting::line_width);
 }
 
 int32_t civ3::MpWaiting::on_key(int32_t unused, int32_t key) {
@@ -141,7 +141,7 @@ int32_t civ3::MpWaiting::poll() {
 	}
 	if (self->seconds == MpWaiting::offer && self->player != -1) {
 		Button* button = &self->drop_button;
-		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(button))) static_cast<::civ3::Window*>(button)->open(0);
+		if (!static_cast<civ3::Window*>(button)->Window::shown()) static_cast<::civ3::Window*>(button)->open(0);
 	}
 	if (self->seconds == MpWaiting::timeout) {
 		ui::drop(self);

@@ -285,7 +285,7 @@ uint32_t list_records(civ3::IdList* l) {
 	return n;
 }
 
-uint32_t record_size(DataIO* object) { return civ3::engine::dataio_record_size(object); }
+uint32_t record_size(DataIO* object) { return object->DataIO::block_record_size(); }
 
 // What save_size adds to the records' bytes [guess: room for a record that
 // grows as it is written].
@@ -355,7 +355,7 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 	save_minor() = SaveHeader::current_minor;
 	const uint32_t size = save_size();
 	uint32_t written = 0;
-	if (uint8_t* const view = engine::mapped_file_create(mapped, name, size, MappedFile::sequential)) {
+	if (uint8_t* const view = mapped->create(name, size, MappedFile::sequential)) {
 		SaveHeader* header(reinterpret_cast<SaveHeader*>(view));
 		put(reinterpret_cast<char*>(view), magic);
 		header->end_of_text = SaveHeader::end_of_text_mark;
@@ -370,7 +370,7 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 		}
 		const uint32_t records = serialize_game_data(view + static_cast<int32_t>(header_size), true);
 		written = records ? header_size + records : 0;
-		engine::mapped_file_close(mapped);
+		mapped->close();
 		if (compress) {
 			TempFile temp_storage{};
 			TempFile* temp = &temp_storage;
@@ -379,7 +379,7 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 		}
 	}
 	platform::input::set_cursor(old_cursor);
-	engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 	return written;
 }
 
@@ -431,11 +431,11 @@ int32_t civ3::save::load_game(const char* path) {
 	TempFile temp_storage{};
 	TempFile* temp = &temp_storage;
 	const char* const file = decompress_file(temp, path, nullptr);
-	uint8_t* const view = engine::mapped_file_open(mapped, file, MappedFile::sequential);
+	uint8_t* const view = mapped->open(file, MappedFile::sequential);
 	Load r = cannot_open;
 	if (view) {
-		if (civ3::engine::sound_is_playing(&civ3::menu_music()))
-			civ3::engine::sound_fade_out(&civ3::menu_music(), fade_ms);
+		if (civ3::menu_music().wave_is_playing())
+			civ3::menu_music().fade_out(fade_ms);
 		civ3::game::map_music_stop();
 		uint8_t* records = nullptr;
 		r = read_header(view, records);
@@ -459,12 +459,12 @@ int32_t civ3::save::load_game(const char* path) {
 				game::initialize_map_music(static_cast<uint32_t>(id), static_cast<uint32_t>(player(static_cast<uint32_t>(id))->era), 0);
 			}
 		}
-		engine::mapped_file_close(mapped);
+		mapped->close();
 		civ3::engine::flush_paint_messages();
 	}
 	platform::input::set_cursor(old_cursor);
 	temp_file_destruct(temp);
-	engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 	return r;
 }
 
@@ -547,7 +547,7 @@ constexpr int32_t default_autosaves = 5;
 // follow.
 void autosave_prefix() {
 	const char* const label = civ3::text_labels()[civ3::labels::autosave / sizeof(uint32_t)];
-	char* const checked = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	char* const checked = civ3::the_text_buffer().check_ptr(label);
 	put(civ3::temp_str().ptr(), text(::civ3::image_strings::autosave_folder()) + text(::civ3::image_strings::autosave_prefix()) +
 	                              text(checked) + text(::civ3::source_literals::str_space.ptr()));
 }
@@ -575,7 +575,7 @@ void civ3::save::autosave() {
 		civ3::game::date_format(civ3::temp_str().ptr(), date);
 		add_extension();
 		crt::remove(civ3::temp_str().ptr());
-		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
+		static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 	}
 	autosave_prefix();
 	civ3::game::date_format_current(civ3::temp_str().ptr());

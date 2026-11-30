@@ -115,7 +115,7 @@ Surface* surface_or_null(RankView* self) { return self ? self : nullptr; }
 
 const char* label_text(uint32_t offset) {
 	const char* const label = civ3::text_labels()[offset / sizeof(uint32_t)];
-	return static_cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), label));
+	return static_cast<const char*>(the_text_buffer().check_ptr(label));
 }
 uint32_t frames_of(Flc* flc) { return flc->data ? flc->header->frames_per_direction : 0u; }
 
@@ -139,7 +139,7 @@ uint32_t divide(uint32_t a, uint32_t b, const char* fn) {
 // A bulb's sound, pitched by its count of cents.
 void sound_bulb(int32_t pitch_n, float per) {
 	const int32_t pitch = civ3::ftol(static_cast<double>(pitch_n) * static_cast<double>(per));
-	engine::sound_set_pitch(&interface_sounds()[static_cast<int32_t>(bulb_sound)], static_cast<uint32_t>(pitch));
+	interface_sounds()[static_cast<int32_t>(bulb_sound)].set_pitch(static_cast<uint32_t>(pitch));
 	game::play_sound_effect(bulb_sound);
 }
 
@@ -152,18 +152,18 @@ void draw_title(RankView* self, uint32_t title_at, int32_t y) {
 	char* const name = p->leader_name();
 	crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_two_texts.ptr(), crt::string_arg(name), crt::string_arg(title));
 	const int32_t length = static_cast<int32_t>(civ3::temp_str().size());
-	engine::surface_draw_text_centered(self, civ3::temp_str().ptr(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
+	self->Surface::draw_text_centered(civ3::temp_str().ptr(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
 }
 
 void draw_at(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 void draw_tinted(Sprite* sprite, Surface* surface, int32_t x, int32_t y, float tint) {
-	engine::sprite_draw_tinted(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::bit_cast<uint32_t>(tint), nullptr, 0);
+	sprite->draw_tinted(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::bit_cast<uint32_t>(tint), nullptr, 0);
 }
 // The warrior's frame of FLC player `k`, decoded and drawn.
 void draw_warrior(RankView* self, uint32_t k, int32_t frame) {
-	Sprite* sprite = engine::flc_player_decode(&self->players[static_cast<int32_t>(k)], 0, static_cast<uint32_t>(frame), nullptr);
+	Sprite* sprite = self->players[static_cast<int32_t>(k)].FlcPlayer::decode(0, static_cast<uint32_t>(frame), nullptr);
 	draw_at(sprite, self, warrior_x, warrior_y);
 }
 
@@ -178,7 +178,7 @@ struct Rows {
 Rows lay_out(RankView* self) {
 	Surface* surface = self;
 	Rows r{};
-	r.top = static_cast<int32_t>(engine::surface_draw_text_fit(surface, label_text(labels::rank_view_heading), column_x, heading_y, column_width));
+	r.top = static_cast<int32_t>(surface->Surface::draw_text_fit(label_text(labels::rank_view_heading), column_x, heading_y, column_width));
 	r.height = self->banners[0].height;
 	DrawingFont* font = civ3::ui::font_get(static_cast<int32_t>(rank_font), 0);
 	r.text_dy = (r.height - font->baseline_height) / 2;
@@ -187,7 +187,7 @@ Rows lay_out(RankView* self) {
 int32_t banner_x(RankView* self) { return (column_width - self->banners[0].width) / 2 + column_x; }
 void set_font(RankView* self, uint32_t size) {
 	DrawingFont* font = font_get(static_cast<int32_t>(size), 0), *fallback(0);
-	engine::surface_set_font(self, font, fallback, fallback, fallback);
+	self->Surface::set_font(font, fallback, fallback, fallback);
 }
 
 // The draw's still at the reading `reading` (platform::window::Still), by the
@@ -220,10 +220,10 @@ void civ3::RankView::set_up() {
 	UiRect* rect = &rect_storage;
 	engine::surface_construct(surface);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
+	surface->Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
 		char* const path = the_scenario().resolve(name, true);
-		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	};
 	// The read picture's size, its height asked first.
 	const auto size = [&](uint32_t& w, uint32_t& h) {
@@ -233,7 +233,7 @@ void civ3::RankView::set_up() {
 		if (surface->jgl_surface) w = drawing_surface(surface)->get_width();
 	};
 	const auto copy = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		engine::sprite_copy_surface(sprite, surface, x, y, w, h, 1, 1);
+		sprite->copy_surface(surface, x, y, w, h, 1, 1);
 	};
 	const auto art = image_strings::rank_view_art();
 	uint32_t w, h;
@@ -246,7 +246,7 @@ void civ3::RankView::set_up() {
 	rect->top = top;
 	rect->right = left + static_cast<int32_t>(w);
 	rect->bottom = top + static_cast<int32_t>(h);
-	if (!engine::window_set_rect(self, rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
+	if (!self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
 		read(art[static_cast<int32_t>(ui::banner_art)]);
 		for (int32_t k = 0, y = 1; y < 1 + 2 * ui::banner_step; ++k, y += ui::banner_step)
 			copy(&self->banners[k], 1, y, ui::banner_width, ui::banner_height);
@@ -255,13 +255,13 @@ void civ3::RankView::set_up() {
 			size(w, h);
 			copy(&self->bulbs[k], 0, 0, w, h);
 		}
-		engine::surface_release(surface);
+		surface->Surface::release_surface();
 		for (uint32_t k = 0; k < 4; ++k) {
 			Flc* flc = &self->flcs[k];
 			char* const path =
 			    the_scenario().resolve(art[static_cast<int32_t>(ui::flc_art + k)], true);
-			engine::flc_open(flc, path, flc->load_flags, nullptr, 1);
-			engine::flc_player_attach(&self->players[k], flc, 0);
+			flc->open(path, flc->load_flags, nullptr, 1);
+			self->players[k].FlcPlayer::attach(flc, 0);
 		}
 		self->closed = 0;
 		self->phase_done = 0;
@@ -273,7 +273,7 @@ void civ3::RankView::show() {
 	RankView* self = this;
 	const uint64_t invocation = platform::window::begin_round_loop();
 	self->set_up();
-	engine::window_show(self);
+	self->Window::show();
 	self->bulb_sounded = -1;
 	self->phase = 0;
 	self->phase_started = platform::timer::milliseconds();
@@ -300,15 +300,15 @@ void civ3::RankView::show() {
 			if (self->closed) break;
 		}
 	}
-	engine::window_show(static_cast<Window*>(&the_main_screen()));
-	engine::sprite_release(&self->background);
-	for (uint32_t k = 0; k < 2; ++k) engine::sprite_release(&self->banners[k]);
-	for (uint32_t k = 0; k < RankView::bulb_count; ++k) engine::sprite_release(&self->bulbs[k]);
+	static_cast<Window*>(&the_main_screen())->Window::show();
+	self->background.release();
+	for (uint32_t k = 0; k < 2; ++k) self->banners[k].release();
+	for (uint32_t k = 0; k < RankView::bulb_count; ++k) self->bulbs[k].release();
 	for (uint32_t k = 0; k < 4; ++k) {
-		engine::flc_close(&self->flcs[k]);
-		engine::flc_player_release(&self->players[k]);
+		self->flcs[k].close();
+		self->players[k].FlcPlayer::release();
 	}
-	engine::form_reset(self);
+	self->Form::reset_form();
 }
 
 void civ3::RankView::paint() {
@@ -319,7 +319,7 @@ void civ3::RankView::paint() {
 	DrawingFont* font = ui::font_get(static_cast<int32_t>(ui::title_font), 0);
 	if (title) {
 		const int32_t length = static_cast<int32_t>(std::strlen(title));
-		engine::surface_draw_text_centered_at_with_font(surface, font, title, static_cast<uint32_t>(ui::title_x), static_cast<uint32_t>(ui::title_y), length);
+		surface->Surface::draw_text_centered_at_with_font(font, title, static_cast<uint32_t>(ui::title_x), static_cast<uint32_t>(ui::title_y), length);
 	}
 	const int32_t elapsed = static_cast<int32_t>(platform::timer::milliseconds() - self->phase_started);
 	switch (self->phase) {
@@ -339,7 +339,7 @@ void civ3::RankView::draw_wait(int32_t elapsed) {
 	const int32_t k = civ3::ftol(std::floor(static_cast<double>(elapsed % ui::wait_cycle) * static_cast<double>(ui::wait_bulbs_a_ms)));
 	ui::set_font(self, ui::heading_font);
 	Surface* surface = self;
-	engine::surface_draw_text_fit(surface, ui::label_text(labels::rank_view_heading), ui::column_x, ui::heading_y, ui::column_width);
+	surface->Surface::draw_text_fit(ui::label_text(labels::rank_view_heading), ui::column_x, ui::heading_y, ui::column_width);
 	Surface* drawn_on = ui::surface_or_null(self);
 	if (k < RankView::bulb_count - 1) {
 		ui::draw_tinted(&self->bulbs[k], drawn_on, ui::bulbs_x, 0, ui::half_tint);
@@ -553,8 +553,8 @@ void civ3::RankView::destruct() {
 	crt::eh_vector_destructor_iterator(&self->flcs[0], uint32_t{sizeof(Flc)}, 4, &engine::flc_destruct);
 	crt::eh_vector_destructor_iterator(&self->bulbs[0], Sprite::size, RankView::bulb_count, &engine::sprite_destruct);
 	crt::eh_vector_destructor_iterator(&self->banners[0], Sprite::size, 2, &engine::sprite_destruct);
-	engine::sprite_release(&self->background);
-	engine::form_destruct(self);
+	self->background.release();
+	self->Form::destruct();
 }
 
 namespace civ3::ui {

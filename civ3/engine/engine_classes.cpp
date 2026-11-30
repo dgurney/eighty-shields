@@ -22,7 +22,7 @@ civ3::Vtable civ3::TextIndex::class_vtable() const { return CIV3_VTABLE(text_ind
 
 // mapped_file_vtable, 0x006724ac
 civ3::Vtable civ3::MappedFile::class_vtable() const { return CIV3_VTABLE(mapped_file_vtable); }
-uint32_t civ3::MappedFile::delete_file(uint32_t a0) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(civ3::engine::mapped_file_delete(this, a0))); }
+uint32_t civ3::MappedFile::delete_file(uint32_t a0) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(scalar_deleting_destructor(a0))); }
 
 // timer_vtable, 0x00671f94
 civ3::Vtable civ3::EngineTimer::class_vtable() const { return CIV3_VTABLE(timer_vtable); }
@@ -41,7 +41,7 @@ civ3::Vtable civ3::MoviePlayer::class_vtable() const { return CIV3_VTABLE(movie_
 
 // font_vtable, 0x0066c3fc
 civ3::Vtable civ3::DrawingFont::class_vtable() const { return CIV3_VTABLE(font_vtable); }
-void civ3::DrawingFont::delete_fonts(uint32_t a0) { civ3::engine::font_delete(this, a0); }
+void civ3::DrawingFont::delete_fonts(uint32_t a0) { vector_deleting_destructor(a0); }
 
 // font_table_vtable, 0x0066d520
 civ3::Vtable civ3::DrawingFontTable::class_vtable() const { return CIV3_VTABLE(font_table_vtable); }
@@ -57,17 +57,7 @@ civ3::Vtable civ3::ControlList::class_vtable() const { return CIV3_VTABLE(contro
 
 // window_jgl_hook_vtable, 0x0067138c
 civ3::Vtable civ3::engine::WindowEventSink::class_vtable() const { return CIV3_VTABLE(window_jgl_hook_vtable); }
-uint32_t civ3::engine::WindowEventSink::size(uint32_t a0, uint32_t a1) { return civ3::engine::engine_sink_size(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::engine::WindowEventSink::paint(jgl::Rect* a0) { return civ3::engine::engine_sink_paint(this, a0); }
-uint32_t civ3::engine::WindowEventSink::hit_test(int32_t a0, int32_t a1) { return civ3::engine::engine_sink_hit_test(this, a0, a1); }
-uint32_t civ3::engine::WindowEventSink::key(uint32_t a0, uint32_t a1) { return civ3::engine::engine_sink_key(this, a0, a1); }
-uint32_t civ3::engine::WindowEventSink::character(uint32_t a0) { return civ3::engine::engine_sink_char(this, a0); }
-uint32_t civ3::engine::WindowEventSink::mouse_move(int32_t a0, int32_t a1) { return civ3::engine::engine_sink_mouse_move(this, a0, a1); }
-uint32_t civ3::engine::WindowEventSink::wheel(int32_t a0, int32_t a1, int32_t a2) { return civ3::engine::engine_sink_wheel(this, a0, a1, a2); }
-uint32_t civ3::engine::WindowEventSink::left_down(uint32_t a0, int32_t a1, int32_t a2) { return civ3::engine::engine_sink_left_down(this, a0, a1, a2); }
-uint32_t civ3::engine::WindowEventSink::left_up(int32_t a0, int32_t a1) { return civ3::engine::engine_sink_left_up(this, a0, a1); }
-uint32_t civ3::engine::WindowEventSink::right_down(uint32_t a0, int32_t a1, int32_t a2) { return civ3::engine::engine_sink_right_down(this, a0, a1, a2); }
-uint32_t civ3::engine::WindowEventSink::right_up(int32_t a0, int32_t a1) { return civ3::engine::engine_sink_right_up(this, a0, a1); }
-uint32_t civ3::engine::WindowEventSink::activate(uint32_t a0, uint32_t a1) { return civ3::engine::engine_sink_activate(this, a0, a1); }
-uint32_t civ3::engine::WindowEventSink::timer(void* a0) { return static_cast<uint32_t>(civ3::engine::engine_sink_timer(this, static_cast<civ3::EngineTimer*>(a0)).bits()); }
-uint32_t civ3::engine::WindowEventSink::network() { civ3::engine::engine_sink_network(this); return 0; }
+uint32_t civ3::engine::WindowEventSink::size(uint32_t a0, uint32_t a1) { return set_size(static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
+uint32_t civ3::engine::WindowEventSink::paint(jgl::Rect* a0) { return paint_rect(a0); }
+uint32_t civ3::engine::WindowEventSink::timer(void* a0) { return static_cast<uint32_t>(on_timer(static_cast<civ3::EngineTimer*>(a0)).bits()); }
+uint32_t civ3::engine::WindowEventSink::network() { on_network(); return 0; }

@@ -94,7 +94,7 @@ uint32_t write_saved_record(DataIO* io, const std::type_identity_t<V>* object, c
 template <class V>
 uint32_t read_saved_record(DataIO* io, const std::type_identity_t<V>* object, const SavedRange<V>& range, const uint8_t* record) {
 	io->set_block(object, range);
-	const auto recorded = engine::dataio_payload_size(io, record);
+	const auto recorded = io->DataIO::payload_size(record);
 	if (!recorded) return 0;
 	copy_saved(object, range, record + DataIO::header, std::min(*recorded, range.size()));
 	return DataIO::header + *recorded;

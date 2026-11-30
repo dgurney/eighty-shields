@@ -83,11 +83,11 @@ void civ3::PlayerSetup::destruct() {
 	for (Sprite* sprites : {&self->custom_leader_buttons[0], &self->description_box[0]})
 		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	for (Sprite* s : {&self->leader_frame, &self->background}) {
-		civ3::engine::sprite_release(s);
+		s->release();
 	}
 	self->leader.destruct();
 	civ3::engine::surface_destruct(&self->leader_surface);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::PlayerSetup::delete_instance(uint32_t a0) {
@@ -157,12 +157,12 @@ int32_t civ3::PlayerSetup::run_setup(int32_t* civ_out, int32_t* civs, CustomLead
 	if (uint8_t* const list = self->free_civs) crt::operator_delete(static_cast<void*>(list));
 	self->free_civs = nullptr;
 	self->fixed_players = 0;
-	civ3::engine::surface_release(&self->hit_map);
-	civ3::engine::sprite_release(&self->leader_frame);
-	for (uint32_t k = 0; k < 3; ++k) civ3::engine::sprite_release(&self->description_box[k]);
+	self->hit_map.Surface::release_surface();
+	self->leader_frame.release();
+	for (uint32_t k = 0; k < 3; ++k) self->description_box[k].release();
 	if (self->civilization != civ3::the_scenario().civilization_count) self->leader.close();
-	civ3::engine::sprite_release(&self->background);
-	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	self->background.release();
+	static_cast<civ3::Form*>(self)->Form::reset_form();
 	ui::player_setup_current() = 0;
 	return self->result == 0 ? 1 : -1;
 }
@@ -173,7 +173,7 @@ uint32_t player_setup_animate() {
 	PlayerSetup* self = player_setup_current();
 	self->leader_time = self->leader.draw(self->leader_time, &self->leader_surface);
 	if (self->civilization != civ3::the_scenario().civilization_count)
-		civ3::engine::surface_copy_at(&self->leader_surface, self, 0x19e, 0x19);
+		self->leader_surface.Surface::copy_at(self, 0x19e, 0x19);
 	civ3::engine::pump_messages_idle();
 	static_cast<::civ3::Window*>(self)->present();
 	return 1;
@@ -357,7 +357,7 @@ void civ3::PlayerSetup::fill_lists() {
 			ui::list_part_set_fonts(font_list, list_font, nullptr, nullptr);
 			Surface* font_surface = &p->field;
 			DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
-			engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
+			font_surface->Surface::set_font(main_font, nullptr, nullptr, nullptr);
 			static_cast<civ3::Picker*>(p)->reset();
 			if (ui::has_human_leader() && (self->fixed_players & civ3::bit(k))) {
 				static_cast<civ3::Picker*>(p)->enable(0);

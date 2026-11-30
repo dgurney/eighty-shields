@@ -103,7 +103,7 @@ void civ3::MpSession::name_leader(int32_t k) {
 	mp_player::Record* r = mp_player::record(k);
 	const auto local = [&] { return mp_player::record(ui::local_slot()); };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	bool named = false;
 	old_at.assign(r->name.view());
@@ -249,7 +249,7 @@ void civ3::MpSetupSlot::open_slot() {
 	drop->top = 0;
 	drop->lines = 0;
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	for (int32_t civ = 0; civ3::the_scenario().civilization_count >= 0 && civ <= civ3::the_scenario().civilization_count; ++civ) {
 		if (civ == 0) continue;
@@ -277,7 +277,7 @@ void civ3::MpSetupSlot::open_slot() {
 	civ_slot->create(0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, static_cast<civ3::Window*>(screen), 0);
 	Surface* font_surface = &civ_slot->field;
 	DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
-	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
+	font_surface->Surface::set_font(main_font, nullptr, nullptr, nullptr);
 	civ_slot->id = k + MpSetupSlot::first_civ;
 	// The rows' cursor on random's, inlined.
 	const int32_t random = civ3::the_scenario().civilization_count;
@@ -318,7 +318,7 @@ uint8_t civ3::MpSession::load_scenario(const char* path) {
 		if (!self->joined[k]) self->owes_scenario[k] = 1;
 		else static_cast<civ3::net::MpSession*>(self)->send_scenario_file(static_cast<int32_t>(k));
 	}
-	char* const label = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((labels::scenario) / 4)]);
+	char* const label = civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((labels::scenario) / 4)]);
 	civ3::FixedString<260> line{};
 	line.assign(cstr::view(label));
 	line.append(cstr::view((::civ3::source_literals::str_colon_space.ptr())));
@@ -441,7 +441,7 @@ void civ3::MpSession::settings_changed(int32_t id) {
 		}
 	}
 	// The local player's civilization from its picker, where it shows.
-	if (ui::local_slot() != 0 && civ3::engine::window_shown(static_cast<civ3::Window*>(&self->civs[ui::local_slot() - 1].field))) {
+	if (ui::local_slot() != 0 && static_cast<civ3::Window*>(&self->civs[ui::local_slot() - 1].field)->Window::shown()) {
 		const int32_t civ = self->civs[ui::local_slot() - 1].chosen;
 		if (civ != mp_player::record(ui::local_slot())->civ) {
 			const int32_t chosen_civ = self->civs[ui::local_slot() - 1].chosen;
@@ -511,7 +511,7 @@ void civ3::MpSetupSlot::choice_changed() {
 	const int32_t old_choice = game->game_kind;
 	screen->settings_changed(self->id);
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
 	const auto select = [&](MpSetupSlot* slot, int32_t id) { slot->select(id); };
@@ -694,7 +694,7 @@ void civ3::MpSetupSlot::choice_changed() {
 		crt::sprintf_msvc(text.ptr(), format, k);
 		static_cast<civ3::net::MpSession*>(screen)->add_line(text.ptr(), 0x80000000u);
 		ui::window_refresh(screen);
-		civ3::engine::window_present(static_cast<civ3::Form*>(screen), 0);
+		static_cast<civ3::Form*>(screen)->Form::present_window(0);
 		static_cast<civ3::net::MpSession*>(screen)->send_player(k, 0);
 		uint8_t guid[16];
 		for (uint32_t w = 0; w < std::size(guid); ++w) guid[w] = save_guid()[w];

@@ -33,7 +33,7 @@ CIV3_GLOBAL(menu_bar_colors, menu_bar_colors, uint32_t[2]);
 uint32_t rgb(uint32_t r, uint32_t g, uint32_t b) { return civ3::engine::color_from_rgb(r, g, b); }
 
 civ3::DrawingFont* font(uint32_t size, uint32_t style) {
-	return civ3::engine::font_table_get(&civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(style));
+	return civ3::font_table().get(static_cast<int32_t>(size), static_cast<int32_t>(style));
 }
 
 // The fonts' slots (globals::fonts) that the popups and lists take: the 16

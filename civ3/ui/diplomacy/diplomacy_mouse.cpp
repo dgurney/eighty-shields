@@ -313,10 +313,10 @@ int32_t box_effect(DiplomacyForm* self, int32_t box) {
 // The Civilopedia's cursor over an item that has an entry.
 void set_cursor(DiplomacyForm* self, bool has_entry) {
 	if (self->book_cursor && !has_entry) {
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
+		static_cast<civ3::Window*>(self)->Window::set_cursor(0x7f00);
 		self->book_cursor = 0;
 	} else if (!self->book_cursor && has_entry) {
-		civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
+		static_cast<civ3::Window*>(self)->Window::set_cursor_image(&screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
 		self->book_cursor = 1;
 	}
 }

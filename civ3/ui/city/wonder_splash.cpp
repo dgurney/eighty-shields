@@ -86,7 +86,7 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 			height = drawing_surface(surface)->get_height();
 			if (surface->jgl_surface) width = drawing_surface(surface)->get_width();
 		}
-		engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+		sprite->copy_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	};
 	const auto new_sprite = [&] {
 		Sprite* at(static_cast<Sprite*>(crt::operator_new(sprite_size)));
@@ -95,26 +95,26 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(self, (sw - splash_w) / 2, (sh - splash_h) / 2, splash_w, splash_h, nullptr, splash_style, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	self->Form::create((sw - splash_w) / 2, (sh - splash_h) / 2, splash_w, splash_h, nullptr, splash_style, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	self->city = city;
 	self->building = building;
 	self->fade = 0.0f;
 	self->faded = 0;
 	self->city_cursor_set = 0;
-	civ3::engine::pcx_read(surface, resolve(::source_literals::str_wonder_background.ptr()), nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(resolve(::source_literals::str_wonder_background.ptr()), nullptr, 0, 0x100, 1);
 	self->background = new_sprite();
 	whole(self->background);
-	engine::text_reader_init(reader, 0x820);
+	reader->init(0x820);
 	// The icon's key: WON_SPLASH_ and the wonder's civilopedia entry.
 	line[0] = 0;
 	line.append((::source_literals::str_won_splash.ptr()));
 	line.append(civ3::scenario::building(building)->civilopedia);
 	self->picture = 0;
-	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, resolve(::civ3::source_literals::str_pedia_icons.ptr()), line.ptr())) == 0) {
+	if (static_cast<uint32_t>(reader->open(resolve(::civ3::source_literals::str_pedia_icons.ptr()), line.ptr())) == 0) {
 		line[0] = 0;
-		char* const text = civ3::engine::text_reader_read_line(reader);
+		char* const text = reader->read_line();
 		platform::cp1252::copy_bounded(civ3::host_buffer(line.ptr()), civ3::host_text(text), line_size);
-		if (civ3::engine::pcx_read(surface, resolve(line.ptr()), nullptr, 0, 0x100, 1) == 0) {
+		if (surface->Surface::read_pcx(resolve(line.ptr()), nullptr, 0, 0x100, 1) == 0) {
 			self->picture = new_sprite();
 			whole(self->picture);
 		}
@@ -133,18 +133,18 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(building, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, civ3::scenario::building(building)->name.ptr(), static_cast<int32_t>(link));
 	char* const script = resolve(civ3::image_strings::script_file());
-	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, script, ::source_literals::str_wondersplash.ptr())) == 0) {
+	if (static_cast<uint32_t>(reader->open(script, ::source_literals::str_wondersplash.ptr())) == 0) {
 		line[0] = 0;
-		char* const text = civ3::engine::text_reader_read_line(reader);
+		char* const text = reader->read_line();
 		platform::cp1252::copy_bounded(civ3::host_buffer(line.ptr()), civ3::host_text(text), line_size);
 		civ3::temp_str()[0] = 0;
 	}
 	civ3::engine::process_text_snippet(line.ptr(), civ3::temp_str().ptr());
 	self->text[0] = 0;
 	self->text.append(civ3::temp_str());
-	civ3::engine::pcx_read(surface, resolve(::source_literals::str_wonders_eye.ptr()), nullptr, 0, 0x100, 2);
+	surface->Surface::read_pcx(resolve(::source_literals::str_wonders_eye.ptr()), nullptr, 0, 0x100, 2);
 	for (uint32_t k = 0; k < 3; ++k)
-		engine::sprite_from_surface(&self->eye[k], surface, 1, 1 + k * eye_height, eye_width, eye_height, 1, 1);
+		self->eye[k].from_surface(surface, 1, 1 + k * eye_height, eye_width, eye_height, 1, 1);
 	civ3::the_main_screen().center_on(int32_t{city->x}, int32_t{city->y}, 0, 0, 0);
 	// Each button made the size of a sprite, its three pictures from
 	// `first`, hidden until the window is open.
@@ -167,7 +167,7 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	self->close_button.open(0);
 	ui::close_popups(false);
 	self->run(0, 0, 0);
-	civ3::engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -185,7 +185,7 @@ void close_splash(WonderSplash* self) {
 	}
 	self->close();
 	self->end_modal();
-	civ3::engine::form_reset(self);
+	self->Form::reset_form();
 }
 
 bool in_movie(WonderSplash* self, int32_t x, int32_t y) {
@@ -245,12 +245,12 @@ void civ3::WonderSplash::move(int32_t x, int32_t y) {
 	WonderSplash* self = this;
 	if (ui::in_movie(self, x, y)) {
 		if (!(the_game().preferences & 0x80000) || self->city_cursor_set) return;
-		engine::window_set_cursor_image(self, &the_city_cursor(), city_cursor_x(), city_cursor_y());
+		self->Window::set_cursor_image(&the_city_cursor(), city_cursor_x(), city_cursor_y());
 		self->city_cursor_set = 1;
 		return;
 	}
 	if (!self->city_cursor_set) return;
-	civ3::engine::window_set_cursor(self, 0x7f00);
+	self->Window::set_cursor(0x7f00);
 	self->city_cursor_set = 0;
 }
 

@@ -124,7 +124,7 @@ void choice_text(Espionage* e, char* name, int32_t m, int32_t city) {
 	civ3::crt::write_decimal(digits.ptr(), e->mission_cost(m, city));
 	civ3::temp_append(digits.ptr());
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
-	civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::gold / sizeof(uint32_t)]));
+	civ3::temp_append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[civ3::labels::gold / sizeof(uint32_t)]));
 	civ3::temp_append(::civ3::source_literals::str_close_paren.ptr());
 }
 

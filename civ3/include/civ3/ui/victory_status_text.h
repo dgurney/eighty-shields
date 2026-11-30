@@ -119,7 +119,7 @@ inline bool shown(VictoryStatus* self, int32_t p) {
 // start, or none).
 inline char* label_text(uint32_t offset) {
 	const char* const line = text_labels()[static_cast<int32_t>(offset / ::civ3::labels::original_pointer_size)];
-	return engine::text_buffer_check_ptr(&the_text_buffer(), line);
+	return the_text_buffer().check_ptr(line);
 }
 
 } // namespace civ3::ui::victory_text

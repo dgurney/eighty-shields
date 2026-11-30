@@ -72,7 +72,7 @@ void MenuBar::hover(int32_t x, int32_t y) {
 	self->open_menu = title;
 	Form* form = &self->form;
 	Surface* surface = form;
-	const uint32_t space = engine::surface_text_width(surface, ::civ3::source_literals::str_space.ptr());
+	const uint32_t space = surface->Surface::text_width(::civ3::source_literals::str_space.ptr());
 	const uint32_t left = static_cast<uint32_t>(titles->entries[title].rect.left) - space;
 	JglSurface* jgl = drawing_surface(surface);
 	const uint32_t height = jgl ? jgl->get_height() : 0;

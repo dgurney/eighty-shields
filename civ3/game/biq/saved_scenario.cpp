@@ -82,7 +82,7 @@ uint32_t civ3::ScenarioBase::read(void* a0) {
 	// The kind stays only for a whole record.
 	uint8_t kind = s->rules_kind;
 	bool keep = kind != 0;
-	if (n != engine::dataio_record_size(s)) {
+	if (n != s->DataIO::block_record_size()) {
 		keep = false;
 		kind = 0;
 	}

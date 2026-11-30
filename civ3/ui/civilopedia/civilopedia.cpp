@@ -272,7 +272,7 @@ void civ3::Civilopedia::open_entry(const char* key, uint8_t remember) {
 
 void civ3::Civilopedia::show_entry(int32_t index, uint8_t remember) {
 	Civilopedia* self = this;
-	const auto shown = [&] { return civ3::engine::window_shown(static_cast<civ3::Window*>(self)) != 0; };
+	const auto shown = [&] { return static_cast<civ3::Window*>(self)->Window::shown() != 0; };
 	if (shown() && self->current != -1) self->entry(self->current)->leave_page();
 	bool paged = false;
 	int32_t page = 0;
@@ -338,14 +338,14 @@ void civ3::Civilopedia::show() {
 		self->fonts[k] = civ3::ui::font_get(fonts[k][0], fonts[k][1]);
 	// Blue, the same in both of jgl's formats, which the original asks
 	// IsRGB565 (slot 0xb4) about first.
-	civ3::engine::surface_set_style1(self->surface(), 0x8000001f, ~0u, 2, 2);
+	self->surface()->Surface::set_style1(0x8000001f, ~0u, 2, 2);
 	const auto read = [&](const char* name) {
 		char* const path =
 		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
-		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::engine::sprite_copy_surface(sprite, surface, x, y, w, h, 1, 1);
+		sprite->copy_surface(surface, x, y, w, h, 1, 1);
 	};
 	// The whole picture, its height asked first (none without its jgl
 	// surface).
@@ -365,7 +365,7 @@ void civ3::Civilopedia::show() {
 		read(image_strings::civilopedia_backgrounds()[k]);
 		cut(&self->backgrounds[k], 0xac, 0xb, 0x2a5, 0x2de);
 	}
-	civ3::engine::window_create(self, (civ3::the_scenario().screen_width - 0x400) / 2 + 0xac, (civ3::the_scenario().screen_height - 0x300) / 2 + 0xb, 0x2a5, 0x2de, nullptr, 0, nullptr, nullptr, nullptr);
+	self->Form::create((civ3::the_scenario().screen_width - 0x400) / 2 + 0xac, (civ3::the_scenario().screen_height - 0x300) / 2 + 0xb, 0x2a5, 0x2de, nullptr, 0, nullptr, nullptr, nullptr);
 	// The bars of the 17 sections, each its colour's picture.
 	for (uint32_t k = 0; k < 17; ++k) {
 		read(::source_literals::civilopedia_bars.get()[k]);
@@ -390,7 +390,7 @@ void civ3::Civilopedia::show() {
 		cut(&self->next_arrows[k], x, 1, 0x10, 0x18);
 		cut(&self->up_arrows[k], up, 0x1a, 0x18, 0x10);
 	}
-	civ3::engine::surface_release(surface);
+	surface->Surface::release_surface();
 	// Its buttons: the close button (0), the up (3), back (2) and next (1)
 	// arrows, each its pictures.
 	const auto button = [&](Button* control, int32_t id, int32_t x, int32_t y, Sprite (&pictures)[3]) {
@@ -428,12 +428,12 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	char* const texts_at = self->texts.ptr(), *icons_at = self->icons.ptr();
 	const auto alloc = [&](uint32_t size) { return crt::operator_new(size); };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	const auto open = [&](const char* path, const char* section) {
-		return static_cast<uint32_t>(civ3::engine::text_reader_open(reader, path, section));
+		return static_cast<uint32_t>(reader->open(path, section));
 	};
-	const auto read_line = [&] { return civ3::engine::text_reader_read_line(reader); };
+	const auto read_line = [&] { return reader->read_line(); };
 	const auto resolve = [&](const char* name) {
 		return civ3::the_scenario().resolve(name, true);
 	};
@@ -444,13 +444,13 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	texts_path.assign(cstr::view((resolve(texts))));
 	// The same files read before are kept, where `keep`.
 	if (keep && crt::same_ignoring_case(texts_at, texts_path.ptr()) && crt::same_ignoring_case(icons_at, icons_path.ptr())) {
-		civ3::engine::text_reader_base_destruct(reader);
+		reader->base_destruct();
 		return;
 	}
 	self->texts.assign(texts_path.view());
 	self->icons.assign(icons_path.view());
 	clear();
-	civ3::engine::text_reader_init(reader, 0x400);
+	reader->init(0x400);
 	// The game concepts' keys (GAME_CONCEPTS_KEYS), up to an empty line or
 	// one of '#', a list of 0x10-byte nodes (the next at 4, the key's copy
 	// on the heap at 0xc).
@@ -727,12 +727,12 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	}
 	for (int32_t i = 0; i < self->count; ++i) self->entry(i)->link_entry();
 	for (int32_t i = 0; i < self->count; ++i) self->entry(i)->sort_allowed();
-	civ3::engine::text_reader_close(reader);
+	reader->close();
 	Surface* surface = &self->hit_surface;
 	const auto screen_w = civ3::the_scenario().screen_width;
 	const auto screen_h = civ3::the_scenario().screen_height;
-	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), 8, 1, 0, 0);
-	civ3::engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0xff);
-	civ3::engine::text_reader_base_destruct(reader);
+	surface->Surface::init(static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), 8, 1, 0, 0);
+	surface->Surface::fill(0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0xff);
+	reader->base_destruct();
 }
 

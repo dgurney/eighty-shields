@@ -26,14 +26,14 @@ void play(Unit* u, int32_t kind) {
 	civ3::game::the_interface().play_unit(u, kind, 0);
 }
 bool complete(Animation* a) {
-	return static_cast<uint8_t>(civ3::engine::animation_complete(a->summary())) != 0;
+	return static_cast<uint8_t>(a->summary()->AnimationSummary::complete()) != 0;
 }
 bool type_has(Unit* u, uint32_t ability) {
 	return civ3::scenario::unit_type(u->type)->has_ability(static_cast<int32_t>(ability));
 }
 // A unit's art has the animation of a kind.
 bool art_has(Unit* u, int32_t kind) {
-	return static_cast<uint8_t>(civ3::engine::unit_type_art_has(static_cast<civ3::UnitTypeArt*>(u->animation.info), static_cast<uint32_t>(kind))) != 0;
+	return static_cast<uint8_t>(static_cast<civ3::UnitTypeArt*>(u->animation.info)->has(static_cast<uint32_t>(kind))) != 0;
 }
 void set_moving(Unit* u, bool moving) { civ3::game::unit_set_moving(u, static_cast<uint8_t>(moving)); }
 
@@ -123,11 +123,11 @@ void civ3::Fighter::animate_advance(Unit* attacker, Unit* defender) {
 	const int32_t x = (pixel_x(ax) + pixel_x(ax + dx)) / 2;
 	const int32_t y = (pixel_y(ay) + pixel_y(ay + dy)) / 2;
 	Animation* a = &attacker->animation;
-	animations::set_target(a, x, y);
+	a->set_target(x, y);
 	a->queued_kind = walk;
 	a->direction = f->attack_direction;
 	if (!f->shows_battle(attacker, defender, true)) {
-		civ3::engine::animation_set_position(a, x, y);
+		a->set_position(x, y);
 		civ3::game::the_interface().run_animations();
 		return;
 	}
@@ -175,10 +175,10 @@ void civ3::Fighter::animate_end(Unit* u) {
 	Fighter* f = this;
 	const int32_t x = pixel_x(f->attacker_x), y = pixel_y(f->attacker_y);
 	Animation* a = &u->animation;
-	animations::set_target(a, x, y);
+	a->set_target(x, y);
 	a->direction = f->defence_direction;
 	if (!f->shows_battle(u, static_cast<Unit*>(f->defender), true)) {
-		civ3::engine::animation_set_position(a, x, y);
+		a->set_position(x, y);
 		civ3::game::the_interface().run_animations();
 		return;
 	}
@@ -194,7 +194,7 @@ void civ3::Fighter::animate_end(Unit* u) {
 void civ3::Unit::play_attack_animation(int32_t direction) {
 	Unit* u = this;
 	Animation* a = &u->animation;
-	if (static_cast<uint8_t>(civ3::engine::animation_show_attack_once(a))) return;
+	if (static_cast<uint8_t>(a->show_attack_once())) return;
 	civ3::game::the_interface().set_animating(true);
 	const int32_t army = u->army_type();
 	const auto rotates = [&](int32_t type) {

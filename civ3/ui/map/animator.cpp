@@ -138,7 +138,7 @@ void civ3::Animator::update() {
 			drawn = true;
 		}
 	} else {
-		engine::form_clear(map_form, state);
+		map_form->Form::clear(state);
 		self->scroll_x = screen->scroll_x;
 		self->scroll_y = screen->scroll_y;
 		// The middle tile's places a map's width or height back, where the
@@ -181,9 +181,9 @@ void civ3::Animator::update() {
 	// The cursor's state by the mode, kept where the screen asks it to.
 	const int32_t mode = screen->mode;
 	if ((mode == 0 || mode == MainScreen::mode_7f00) && !self->keep_cursor) {
-		engine::form_fill_area(map_form, reinterpret_cast<UiRect*>(self->dirty), state);
+		map_form->Form::fill_area(reinterpret_cast<UiRect*>(self->dirty), state);
 	} else {
-		engine::form_clear(map_form, state);
+		map_form->Form::clear(state);
 		self->keep_cursor = 0;
 	}
 	gui->draw_messages();
@@ -203,7 +203,7 @@ void civ3::Animator::update() {
 		self->timer_count = self->timer_count - 1;
 		--k;
 	}
-	engine::animations_step(&the_unit_art(), std::bit_cast<uint32_t>(elapsed), self->timers, self->timer_count, &self->animations);
+	the_unit_art().step_animations(std::bit_cast<uint32_t>(elapsed), self->timers, self->timer_count, &self->animations);
 	int32_t* const changed = changed_rect;
 	UiRect one_storage{};
 	UiRect* one = &one_storage;
@@ -219,7 +219,7 @@ void civ3::Animator::update() {
 		Animation* a = ui::element<Animation>(&self->animations, k);
 		if (!a->info || a->kind == 6) continue;
 		Tile* t = map::tile_at(a->tile_x, a->tile_y);
-		engine::animation_decode_frame(a, 0, -1);
+		a->decode_frame(0, -1);
 		place(&place_x, &place_y, a->tile_x, a->tile_y, x_wrap, y_wrap);
 		at_x = place_x;
 		at_y = place_y;
@@ -229,7 +229,7 @@ void civ3::Animator::update() {
 			t->volcano_offset(&at_x, &at_y);
 		draw_animation(a, reinterpret_cast<int32_t*>(one), at_x, at_y);
 		if (a->kind != 1 && a->unknown_184)
-			engine::animation_draw_extra(a, map_canvas, at_x, at_y, 1);
+			a->draw_extra(map_canvas, at_x, at_y, 1);
 		civ3::set_rect(changed, civ3::get_rect(changed).united(civ3::get_rect(one)));
 	}
 	draw_units(changed, x_wrap, y_wrap);
@@ -250,14 +250,14 @@ void civ3::Animator::update() {
 	civ3::set_rect(dirty, civ3::get_rect(dirty).united(civ3::get_rect(changed)));
 	if (drawn || self->present_all) {
 		if (self->shaking) ui::screen_shake();
-		civ3::engine::window_present(static_cast<civ3::Form*>(screen), 0);
+		static_cast<civ3::Form*>(screen)->Form::present_window(0);
 		self->present_all = 0;
 	} else if (self->shaking) {
 		ui::screen_shake();
-		civ3::engine::window_present(static_cast<civ3::Form*>(screen), 0);
+		static_cast<civ3::Form*>(screen)->Form::present_window(0);
 		self->present_all = 0;
 	} else {
-		civ3::engine::window_present(map_form, 0);
+		map_form->Form::present_window(0);
 	}
 	auto&& frames = ui::animator_frames();
 	frames = frames == 7 ? 0 : frames + 1;
@@ -348,7 +348,7 @@ civ3::Word civ3::Animator::drop_unit(Unit* unit) {
 uint32_t civ3::Animator::draw_animation(Animation* a, int32_t* rect, int32_t x, int32_t y) {
 	// The frame's sprite, asked of the animation's FLC player at each read;
 	// its place halved toward the screen's middle zoomed out.
-	const auto sprite = [&] { return (civ3::engine::flc_player_sprite(&a->player)); };
+	const auto sprite = [&] { return (a->player.FlcPlayer::loaded_sprite()); };
 	int32_t left = a->x - x, top = a->y - y;
 	const int32_t width = sprite()->width, height = sprite()->height;
 	const int32_t trimmed_width = sprite()->trimmed_width, trimmed_height = sprite()->trimmed_height;
@@ -389,17 +389,17 @@ void civ3::Animator::draw_marker(int32_t x, int32_t y) {
 	// where that has its key colour.
 	if (self->battle_shown & 1) return;
 	Animation* animation = &self->marker.value;
-	Palette* palette = engine::animation_player_palette(animation, the_main_screen().screen_player);
-	engine::animation_decode_frame(animation, 5, -1);
+	Palette* palette = animation->player_palette(the_main_screen().screen_player);
+	animation->decode_frame(5, -1);
 	MainScreen* screen = &the_main_screen();
 	Surface* under = screen->surface(), *onto = &screen->turn_window;
 	uint8_t* const shades = civ3::the_scenario().explosion_palette;
-	const auto sprite = [&] { return (civ3::engine::flc_player_sprite(&animation->player)); };
+	const auto sprite = [&] { return (animation->player.FlcPlayer::loaded_sprite()); };
 	const int32_t height = sprite()->height, width = sprite()->width;
 	if (!civ3::the_scenario().map_zoomed) {
-		civ3::engine::sprite_draw_blended(sprite(), under, onto, static_cast<uint32_t>(x - (width >> 1)), static_cast<uint32_t>(y - (height >> 1)), shades, palette);
+		sprite()->draw_blended(under, onto, static_cast<uint32_t>(x - (width >> 1)), static_cast<uint32_t>(y - (height >> 1)), shades, palette);
 	} else {
-		civ3::engine::sprite_draw_blended_scaled(sprite(), under, onto, static_cast<uint32_t>(x - (width >> 2)), static_cast<uint32_t>(y - (height >> 2)), 1, 1, 2, shades, palette);
+		sprite()->draw_blended_scaled(under, onto, static_cast<uint32_t>(x - (width >> 2)), static_cast<uint32_t>(y - (height >> 2)), 1, 1, 2, shades, palette);
 	}
 }
 
@@ -426,7 +426,7 @@ void civ3::Animator::draw_deaths(int32_t* changed, uint8_t x_wrap, uint8_t y_wra
 		// Its tile by its x and y's words, as the original indexes it.
 		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map->width) >> 1) * static_cast<uint32_t>(a->tile_y) + (static_cast<uint16_t>(a->tile_x) >> 1)) & 0xffff;
 		Tile* tile = civ3::the_map().tile(static_cast<int32_t>(index));
-		engine::animation_decode_frame(a, 0, -1);
+		a->decode_frame(0, -1);
 		place(&view_x, &view_y, a->tile_x, a->tile_y, x_wrap, y_wrap);
 		at_x = view_x;
 		at_y = view_y;
@@ -434,7 +434,7 @@ void civ3::Animator::draw_deaths(int32_t* changed, uint8_t x_wrap, uint8_t y_wra
 			tile->volcano_offset(&at_x, &at_y);
 		draw_animation(a, drawn, at_x, at_y);
 		if (a->kind != Animation::idle && a->unknown_184)
-			engine::animation_draw_extra(a, &the_main_screen().turn_window, at_x, at_y, 1);
+			a->draw_extra(&the_main_screen().turn_window, at_x, at_y, 1);
 		civ3::set_rect(changed, civ3::get_rect(changed).united(civ3::get_rect(drawn)));
 	}
 }
@@ -472,7 +472,7 @@ civ3::TileEffect* civ3::Animator::remove_animation(TileEffect* effect, uint8_t f
 	if (next) next->prev = e->prev;
 	if (TileEffect* prev = e->prev) prev->next = next;
 	if (tile_effects() == effect) tile_effects() = next;
-	civ3::engine::unit_animation_release(&civ3::the_unit_art(), &e->animation);
+	civ3::the_unit_art().release_animation(&e->animation);
 	engine::tile_effect_destruct(e);
 	civ3::crt::operator_delete(effect);
 	return next;
@@ -564,11 +564,11 @@ void civ3::Animator::draw_units(int32_t* changed, uint8_t x_wrap, uint8_t y_wrap
 			}
 		}
 		if (civ3::net::is_multiplayer() && attacking(u)) queue_idle(u);
-		engine::animation_decode_frame(&u->animation, 0, -1);
+		u->animation.decode_frame(0, -1);
 		if (has(u, biq::UnitType::army)) {
 			const int32_t top = u->army_top_defender;
 			if (top != -1 && top >= 0 && top <= units->last) {
-				if (Unit* defender{static_cast<Unit*>(units->object(top))}) engine::animation_decode_frame(&defender->animation, 0, -1);
+				if (Unit* defender{static_cast<Unit*>(units->object(top))}) defender->animation.decode_frame(0, -1);
 				else u->army_top_defender = -1;
 			}
 		}
@@ -697,7 +697,7 @@ void civ3::Animator::queue_animations(PointerVector* v) {
 			at = remove_animation(at, 0);
 			continue;
 		}
-		if (civ3::engine::animation_complete(e->animation.summary()) &&
+		if (e->animation.summary()->AnimationSummary::complete() &&
 		    !e->unknown_194 && !e->random_start)
 			e->unknown_194 = static_cast<int32_t>(platform::timer::milliseconds() + 500);
 		const int32_t x = e->x, y = e->y;

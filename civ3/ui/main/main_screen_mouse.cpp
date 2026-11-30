@@ -91,7 +91,7 @@ void unpack(uint32_t packed, int32_t& x, int32_t& y) {
 // the screen player's and not the selected one's tile. `tail` says the
 // selection is the caller's tail call, at its entry's depth.
 void select_tile(MainScreen* self, int32_t x, int32_t y) {
-	civ3::engine::timer_reset(&self->click_timer);
+	self->click_timer.reset();
 	self->clicked_box_part = no_box;
 	self->clicked_city = 0;
 	self->center_on(x, y, 1, 0, 0);
@@ -165,7 +165,7 @@ void civ3::MainScreen::on_left_released(int32_t sx, int32_t sy) {
 	if (m) ui::end_mode(self);
 	if (m != ui::go_to && m != ui::like_go_to) return;
 	self->left_held = 0;
-	civ3::engine::timer_reset(&self->hold_timer);
+	self->hold_timer.reset();
 	ui::end_drag(self);
 	ui::clear_drag(self);
 	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
@@ -194,7 +194,7 @@ void civ3::MainScreen::left_down(int32_t sx, int32_t sy) {
 	// Held on the tile, the selected unit's go-to can be dragged from it.
 	self->left_held = 1;
 	const int32_t x = tx, y = ty;
-	civ3::engine::timer_set_window(&self->hold_timer, &ui::main_screen_hold_timer, self, ui::pack(x, y), ui::hold_wait, ui::timer_mode);
+	self->hold_timer.set_window(&ui::main_screen_hold_timer, self, ui::pack(x, y), ui::hold_wait, ui::timer_mode);
 	Unit* u(self->current_unit_holder.current_unit);
 	self->drag[0] = u->x;
 	self->drag[1] = u->y;
@@ -257,7 +257,7 @@ void civ3::MainScreen::left_up(int32_t sx, int32_t sy) {
 	}
 	if (main_screen_input_disabled()) return;
 	self->left_held = 0;
-	civ3::engine::timer_reset(&self->hold_timer);
+	self->hold_timer.reset();
 	ui::end_drag(self);
 	ui::clear_drag(self);
 	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
@@ -282,7 +282,7 @@ void civ3::MainScreen::left_up(int32_t sx, int32_t sy) {
 		ui::select_tile(self, x, y);
 		return;
 	}
-	civ3::engine::timer_set_window(&self->click_timer, &ui::main_screen_click_timer, self, ui::pack(x, y), ui::click_wait, ui::timer_mode);
+	self->click_timer.set_window(&ui::main_screen_click_timer, self, ui::pack(x, y), ui::click_wait, ui::timer_mode);
 }
 
 void civ3::MainScreen::on_right_up(int32_t sx, int32_t sy) {
@@ -351,7 +351,7 @@ void civ3::MainScreen::move(int32_t sx, int32_t sy) {
 		if (self->mode) {
 			self->mode = 0;
 			self->mode_5 = 0;
-			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(ui::no_cursor));
+			static_cast<civ3::Window*>(self)->Window::set_cursor(static_cast<int32_t>(ui::no_cursor));
 			civ3::engine::cursor_update();
 		}
 		self->unknown_4ed4 = -1;
@@ -375,7 +375,7 @@ void civ3::MainScreen::double_click(int32_t sx, int32_t sy) {
 	}
 	if (main_screen_input_disabled()) return;
 	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
-	civ3::engine::timer_reset(&self->click_timer);
+	self->click_timer.reset();
 	ui::end_drag(self);
 	ui::clear_drag(self);
 	const int32_t screen = self->screen_player;

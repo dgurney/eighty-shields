@@ -93,7 +93,7 @@ CrtFile* write_file(const char* name, const uint8_t* data, uint32_t size) {
 // A label's text, as text_buffer_check_ptr gives it.
 char* label(uint32_t offset) {
 	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
-	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line);
+	return civ3::the_text_buffer().check_ptr(line);
 }
 
 // The log's line of a label in the session's black (the originals' ask of

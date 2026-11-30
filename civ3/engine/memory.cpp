@@ -102,11 +102,12 @@ void append_number(char* text, const char* label, uint32_t bytes, uint32_t value
 
 } // namespace
 
-// arena_alloc(size): the next `size` bytes of the arena. One that is short
+// Arena::alloc(size): the next `size` bytes of the arena. One that is short
 // grows by 0x400 bytes at a time until they fit, but for a fixed one, which
 // returns 0; a growth that fails ends the process. The buffer can move as it
 // grows, and `next` is not moved with it.
-uint8_t* civ3::engine::arena_alloc(Arena* arena, int32_t size) {
+uint8_t* civ3::Arena::alloc(int32_t size) {
+	Arena* arena = this;
 	while (arena->free < size) {
 		if (arena->flags & civ3::Arena::fixed) return 0;
 		uint8_t* const buffer = arena->buffer;
@@ -130,7 +131,7 @@ uint8_t* civ3::engine::arena_alloc(Arena* arena, int32_t size) {
 // block.
 void* civ3::new_in_arena(uint32_t size, civ3::Arena* arena) {
 	if (arena) {
-		uint8_t* const block = civ3::engine::arena_alloc(arena, static_cast<int32_t>(size));
+		uint8_t* const block = arena->Arena::alloc(static_cast<int32_t>(size));
 		if (!block) new_failed();
 		civ3::object_arena() = arena;
 		return block;

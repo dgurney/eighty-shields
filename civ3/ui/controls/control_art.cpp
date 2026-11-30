@@ -71,8 +71,8 @@ void cut(Art& art, Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 
 // Copy the center of the frame into a surface of its own.
 void centre(Art& art, Surface* into, int32_t x, int32_t y, int32_t w, int32_t h) {
-	engine::surface_init(into, static_cast<uint32_t>(w), static_cast<uint32_t>(h), 0, 1, 0, 0);
-	engine::surface_copy_area(art.surface_view(), into, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+	into->Surface::init(static_cast<uint32_t>(w), static_cast<uint32_t>(h), 0, 1, 0, 0);
+	art.surface_view()->Surface::copy_area(into, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 }
 
 // The eight pieces of a frame, by where they go, as the frames' tables of
@@ -109,10 +109,10 @@ void popup_load_art() {
 			cut(art, piece(left), x - 7, 8, 6, 0x20);
 			cut(art, piece(right), x + 0x21, 8, 6, 0x20);
 			Surface* background = &art_assets::control_style_backgrounds()[k];
-			engine::surface_init(background, 0x20, 0x20, 8, 1, 0, 0);
+			background->Surface::init(0x20, 0x20, 8, 1, 0, 0);
 			engine::sprite_construct(picture);
 			cut(art, picture, x, 8, 0x20, 0x20);
-			engine::sprite_draw(picture, background, 0, 0, nullptr);
+			picture->draw(background, 0, 0, nullptr);
 			JglSprite* frame_corner(piece(top_left)->jgl_sprite);
 			JglPalette* palette = frame_corner->get_palette();
 			static_cast<JglSurface*>(background->jgl_surface)->set_palette(palette);
@@ -120,14 +120,14 @@ void popup_load_art() {
 			for (uint32_t p = 0; p < 4; ++p) table->corners[p] = piece(static_cast<Piece>(p));
 			for (uint32_t p = 0; p < 2; ++p) table->horizontal[p] = piece(static_cast<Piece>(top + p));
 			for (uint32_t p = 0; p < 2; ++p) table->vertical[p] = piece(static_cast<Piece>(left + p));
-			if (engine::surface_get_pixel(background, 0, 0) == 0xff) {
+			if (background->Surface::get_pixel(0, 0) == 0xff) {
 				table->background = nullptr;
-				engine::surface_release(background);
+				background->Surface::release_surface();
 			} else {
 				table->background = background;
 			}
 			table->key = 0xfd;
-			engine::sprite_release(picture);
+			picture->release();
 		}
 		art.release();
 	}
@@ -225,7 +225,7 @@ void cursors_load_art() {
 	// worked by another city.
 	load(art, ::source_literals::str_cursor_pcx.ptr(), loaded_cursor_pcx(), [&] {
 		const auto marked = [&](int32_t x, int32_t y) {
-			return engine::surface_get_pixel(art.surface_view(), static_cast<uint32_t>(x), static_cast<uint32_t>(y)) == 0xfb;
+			return art.surface_view()->Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)) == 0xfb;
 		};
 		for (uint32_t k = 0; k < cursors; ++k) {
 			const int32_t x = 1 + 0x21 * static_cast<int32_t>(k);
@@ -249,7 +249,7 @@ void cursors_load_art() {
 
 void civ3::Animator::load_cursor() {
 	Animator* self = this;
-	engine::unit_art_load_animation(&the_unit_art(), ::source_literals::str_cursor_ini.ptr(), &self->marker.value, 0, ~0u, 1, true);
+	the_unit_art().load_animation(::source_literals::str_cursor_ini.ptr(), &self->marker.value, 0, ~0u, 1, true);
 }
 
 namespace civ3::ui {
@@ -261,16 +261,16 @@ void popup_paint_background(Form* window, const char* text, Surface* surface) {
 	UiRect* bounds = &bounds_storage;
 	const auto jgl = [&] { return static_cast<JglSurface*>(surface->jgl_surface); };
 	if (jgl()) jgl()->get_bounds(bounds);
-	engine::surface_set_style0(surface, static_cast<uint32_t>(window->title_colors[0]), static_cast<uint32_t>(window->title_colors[1]), static_cast<uint32_t>(window->title_colors[2]), static_cast<uint32_t>(window->title_colors[3]));
+	surface->Surface::set_style0(static_cast<uint32_t>(window->title_colors[0]), static_cast<uint32_t>(window->title_colors[1]), static_cast<uint32_t>(window->title_colors[2]), static_cast<uint32_t>(window->title_colors[3]));
 	DrawingFont* none(0);
-	engine::surface_set_font(surface, static_cast<DrawingFont*>(window->title_font), none, none, none);
+	surface->Surface::set_font(static_cast<DrawingFont*>(window->title_font), none, none, none);
 	Clip* clip = static_cast<Clip*>(bounds);
-	engine::surface_set_clip(surface, clip);
+	surface->Surface::set_clip(clip);
 	clip->left = clip->left + window->title_indent;
 	const int32_t length = static_cast<int32_t>(std::strlen(text));
-	if (window->flags & 0x10000) engine::surface_draw_text_left_in_rect(surface, text, clip, length);
-	else if (window->flags & 0x40000) engine::surface_draw_text_right_in_rect(surface, text, clip, length);
-	else engine::surface_draw_text_in_rect(surface, text, clip, length);
+	if (window->flags & 0x10000) surface->Surface::draw_text_left_in_rect(text, clip, length);
+	else if (window->flags & 0x40000) surface->Surface::draw_text_right_in_rect(text, clip, length);
+	else surface->Surface::draw_text_in_rect(text, clip, length);
 	if (jgl()) jgl()->reset_clip();
 }
 

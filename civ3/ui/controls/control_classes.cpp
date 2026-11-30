@@ -35,25 +35,22 @@
 
 // WindowHooks: window_hooks_vtable, 0x0067152c
 civ3::Vtable civ3::WindowHooks::class_vtable() const { return CIV3_VTABLE(window_hooks_vtable); }
-void civ3::WindowHooks::delete_instance(uint32_t a0) { civ3::engine::window_hooks_delete(this, a0); }
 
 // Window: window_vtable, 0x006713c8
 civ3::Vtable civ3::Window::class_vtable() const { return CIV3_VTABLE(window_vtable); }
 uint32_t civ3::Window::attach_window(Window*) { civ3::detail::vtable_dropped_trap("window_vtable", 0x170, "past the class's vtable"); }
 civ3::Window* civ3::Window::inherited_scroll_bar() { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::engine::engine_method_zero())); }
 civ3::Window* civ3::Window::detach_scroll_bar(Window* a0) { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::game::method_first_argument(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))))); }
-void civ3::Window::delete_instance(uint32_t a0) { civ3::engine::window_delete(this, a0); }
 uint32_t civ3::Window::is_running_modal() { return civ3::game::method_one(); }
 uint32_t civ3::Window::input_wheel(int32_t a0, int32_t a1, int32_t a2) { civ3::game::method_noop_3(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1)), civ3::Word::from_bits(static_cast<uintptr_t>(a2))); return 0; }
-uint32_t civ3::Window::input_move(int32_t a0, int32_t a1, uint32_t a2) { civ3::engine::window_route_move(this, static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
+uint32_t civ3::Window::input_move(int32_t a0, int32_t a1, uint32_t a2) { route_move(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
 void civ3::Window::input_leave(int32_t a0, int32_t a1) { return civ3::game::method_noop_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); }
-void civ3::Window::input_key(uint32_t a0, uint32_t a1) { civ3::engine::window_route_key(this, a0, a1); }
-uint32_t civ3::Window::input_character(uint32_t a0) { civ3::engine::window_character(this, static_cast<uint8_t>(a0)); return 0; }
-void civ3::Window::input_left_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return civ3::engine::window_route_left_down(this, a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
-uint32_t civ3::Window::input_left_up(int32_t a0, int32_t a1, uint32_t a2) { civ3::engine::window_route_left_up(this, static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
-void civ3::Window::input_right_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return civ3::engine::window_route_right_down(this, a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
-uint32_t civ3::Window::input_right_up(int32_t a0, int32_t a1, uint32_t a2) { civ3::engine::window_route_right_up(this, static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
-int32_t civ3::Window::hit_frame(int32_t a0, int32_t a1) { return civ3::engine::window_hit_frame(this, a0, a1); }
+void civ3::Window::input_key(uint32_t a0, uint32_t a1) { route_key(a0, a1); }
+uint32_t civ3::Window::input_character(uint32_t a0) { character(static_cast<uint8_t>(a0)); return 0; }
+void civ3::Window::input_left_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return route_left_down(a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
+uint32_t civ3::Window::input_left_up(int32_t a0, int32_t a1, uint32_t a2) { route_left_up(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
+void civ3::Window::input_right_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return route_right_down(a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
+uint32_t civ3::Window::input_right_up(int32_t a0, int32_t a1, uint32_t a2) { route_right_up(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
 void civ3::Window::button_hovered(int32_t a0, uint32_t a1) { return civ3::game::method_noop_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); }
 uint32_t civ3::Window::button_repeated(int32_t a0) { return civ3::game::method_zero_1(civ3::Word::from_bits(static_cast<uintptr_t>(a0))); }
 void civ3::Window::button_released(int32_t a0) { return civ3::game::method_noop_1(civ3::Word::from_bits(static_cast<uintptr_t>(a0))); }
@@ -63,7 +60,6 @@ uint32_t civ3::Window::draw_button_text(Window* a0, const char* a1, int32_t a2) 
 void civ3::Window::menu_to_screen(int32_t*, int32_t*) { civ3::detail::vtable_dropped_trap("window_vtable", 0x180, "past the class's vtable"); }
 void civ3::Window::advisor_screen_made() { civ3::detail::vtable_dropped_trap("window_vtable", 0x184, "past the class's vtable"); }
 uint32_t civ3::Window::invoke_button(int32_t a0) { civ3::game::method_noop_1(civ3::Word::from_bits(static_cast<uintptr_t>(a0))); return 0; }
-void civ3::Window::advance_focus() { return civ3::engine::window_focus_next(this); }
 uint32_t civ3::Window::region_mouse_move(uint32_t a0, uint32_t a1, UiRect* a2) { return civ3::game::method_zero_3(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1)), civ3::Word(a2)); }
 void civ3::Window::mouse_move(uint32_t a0, uint32_t a1) { return civ3::game::method_noop_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); }
 void civ3::Window::alternate_mouse_move(uint32_t a0, uint32_t a1) { return civ3::game::method_noop_2(a0, a1); }
@@ -87,11 +83,7 @@ void civ3::Window::list_row_chosen(int32_t a0) { return civ3::game::method_noop_
 void civ3::Window::adjust_resize(int32_t* a0, int32_t* a1, uint32_t* a2) { return civ3::game::method_noop_3(civ3::Word(a0), civ3::Word(a1), civ3::Word(a2)); }
 void civ3::Window::resized(uint32_t a0, uint32_t a1) { return civ3::game::method_noop_2(a0, a1); }
 uint32_t civ3::Window::has_drawing_surface() { return civ3::engine::engine_method_zero(); }
-void civ3::Window::draw_frame() { return civ3::engine::window_draw_frame(this); }
-void civ3::Window::draw_frame_surfaces(int32_t a0) { return civ3::engine::window_draw_frame_parts(this, a0); }
 void civ3::Window::present_frame_part(Surface* a0, int32_t a1) { return civ3::game::method_noop_2(civ3::Word(a0), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); }
-void civ3::Window::paint_surface(UiRect* a0) { return civ3::engine::window_draw_background(this, a0); }
-void civ3::Window::paint_frame(UiRect* a0, int32_t a1) { return civ3::engine::window_draw_frame_to_screen(this, a0, a1); }
 uint32_t civ3::Window::close() { civ3::ui::window_close(this); return 0; }
 void civ3::Window::closing() { civ3::engine::biq_record_destruct(); }
 uint32_t civ3::Window::end_modal() { civ3::ui::window_end_modal(this); return 0; }
@@ -104,9 +96,8 @@ uint32_t civ3::Window::present() { return civ3::engine::biq_record_destruct(); }
 uint32_t civ3::Window::refresh() { return civ3::engine::biq_record_destruct(); }
 void civ3::Window::released() { civ3::engine::biq_record_destruct(); }
 void civ3::Window::reset() { civ3::detail::vtable_dropped_trap("window_vtable", 0x170, "past the class's vtable"); }
-uint32_t civ3::Window::resize(int32_t a0, int32_t a1, uint32_t a2, uint32_t a3) { return civ3::engine::window_resize_base(this, a0, a1, a2, a3); }
-int32_t civ3::Window::run(uint32_t a0, uint32_t a1, uint32_t a2) { return static_cast<int32_t>(civ3::engine::window_run_modal(this, a0, reinterpret_cast<uint32_t (*)()>(static_cast<uintptr_t>(a1)), reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a2)))); }
-int32_t civ3::Window::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>(civ3::engine::window_run_modal(this, a0, a1, a2)); }
+int32_t civ3::Window::run(uint32_t a0, uint32_t a1, uint32_t a2) { return static_cast<int32_t>(run_modal(a0, reinterpret_cast<uint32_t (*)()>(static_cast<uintptr_t>(a1)), reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a2)))); }
+int32_t civ3::Window::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>(run_modal(a0, a1, a2)); }
 void civ3::Window::set_focus(uint32_t a0) { return civ3::game::method_noop_1(civ3::Word::from_bits(static_cast<uintptr_t>(a0))); }
 uint32_t civ3::Window::frame_extent() { civ3::detail::vtable_dropped_trap("window_vtable", 0x174, "past the class's vtable"); }
 uint32_t civ3::Window::region_left_double_click(uint32_t a0, uint32_t a1, UiRect* a2) { return civ3::game::method_zero_3(a0, a1, a2); }
@@ -145,8 +136,8 @@ uint32_t civ3::Control::left_released(int32_t a0, int32_t a1) { button_up(static
 // Button: button_vtable, 0x006656c0, button_part_vtable, 0x006656a8
 civ3::Vtable civ3::Button::class_vtable() const { return CIV3_VTABLE(button_vtable); }
 civ3::Vtable civ3::Button::surface_class() const { return CIV3_VTABLE(button_part_vtable); }
-uint32_t civ3::Button::attach_window(Window*) { civ3::engine::button_destruct_members(this); return 0; }
-void civ3::Button::reset() { return civ3::engine::button_destruct_members(this); }
+uint32_t civ3::Button::attach_window(Window*) { destruct_members(); return 0; }
+void civ3::Button::reset() { return destruct_members(); }
 
 // ScrollBar: scroll_bar_vtable, 0x006660a8, scroll_bar_part_vtable, 0x00666094
 civ3::Vtable civ3::ScrollBar::class_vtable() const { return CIV3_VTABLE(scroll_bar_vtable); }
@@ -427,15 +418,15 @@ civ3::Window* civ3::PopupChoices::detach_scroll_bar(Window* a0) { return reinter
 void civ3::PopupChoices::delete_instance(uint32_t a0) { civ3::ui::popup_choices_delete(static_cast<civ3::Form*>(this), a0); }
 uint32_t civ3::PopupChoices::is_running_modal() { return civ3::game::method_one(); }
 uint32_t civ3::PopupChoices::input_wheel(int32_t a0, int32_t a1, int32_t a2) { return civ3::ui::popup_choices_slot_64(static_cast<civ3::Form*>(this), a0, a1, a2); }
-uint32_t civ3::PopupChoices::input_move(int32_t a0, int32_t a1, uint32_t a2) { civ3::engine::window_route_move(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
+uint32_t civ3::PopupChoices::input_move(int32_t a0, int32_t a1, uint32_t a2) { (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::route_move(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
 void civ3::PopupChoices::input_leave(int32_t a0, int32_t a1) { civ3::ui::popup_choices_slot_70(static_cast<civ3::Form*>(this), a0, a1); }
-void civ3::PopupChoices::input_key(uint32_t a0, uint32_t a1) { civ3::engine::window_route_key(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, a1); }
-uint32_t civ3::PopupChoices::input_character(uint32_t a0) { civ3::engine::window_character(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), static_cast<uint8_t>(a0)); return 0; }
-void civ3::PopupChoices::input_left_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return civ3::engine::window_route_left_down(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
-uint32_t civ3::PopupChoices::input_left_up(int32_t a0, int32_t a1, uint32_t a2) { civ3::engine::window_route_left_up(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
-void civ3::PopupChoices::input_right_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return civ3::engine::window_route_right_down(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
-uint32_t civ3::PopupChoices::input_right_up(int32_t a0, int32_t a1, uint32_t a2) { civ3::engine::window_route_right_up(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
-int32_t civ3::PopupChoices::hit_frame(int32_t a0, int32_t a1) { return civ3::engine::window_hit_frame(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, a1); }
+void civ3::PopupChoices::input_key(uint32_t a0, uint32_t a1) { (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::route_key(a0, a1); }
+uint32_t civ3::PopupChoices::input_character(uint32_t a0) { (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::character(static_cast<uint8_t>(a0)); return 0; }
+void civ3::PopupChoices::input_left_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::route_left_down(a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
+uint32_t civ3::PopupChoices::input_left_up(int32_t a0, int32_t a1, uint32_t a2) { (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::route_left_up(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
+void civ3::PopupChoices::input_right_down(uint32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::route_right_down(a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
+uint32_t civ3::PopupChoices::input_right_up(int32_t a0, int32_t a1, uint32_t a2) { (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::route_right_up(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
+int32_t civ3::PopupChoices::hit_frame(int32_t a0, int32_t a1) { return (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::hit_frame(a0, a1); }
 void civ3::PopupChoices::button_hovered(int32_t a0, uint32_t a1) { return civ3::game::method_noop_2(a0, a1); }
 uint32_t civ3::PopupChoices::button_repeated(int32_t a0) { return civ3::game::method_zero_1(a0); }
 void civ3::PopupChoices::button_released(int32_t a0) { return civ3::game::method_noop_1(a0); }
@@ -469,11 +460,11 @@ void civ3::PopupChoices::list_row_chosen(int32_t a0) { return civ3::game::method
 void civ3::PopupChoices::adjust_resize(int32_t* a0, int32_t* a1, uint32_t* a2) { return civ3::game::method_noop_3(a0, a1, a2); }
 void civ3::PopupChoices::resized(uint32_t a0, uint32_t a1) { return civ3::game::method_noop_2(a0, a1); }
 uint32_t civ3::PopupChoices::has_drawing_surface() { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(civ3::game::method_this(static_cast<void*>(static_cast<civ3::Form*>(this))))); }
-void civ3::PopupChoices::draw_frame() { return civ3::engine::form_draw_frame(static_cast<civ3::Form*>(this)); }
-void civ3::PopupChoices::draw_frame_surfaces(int32_t a0) { civ3::engine::form_draw_frame_parts(static_cast<civ3::Form*>(this), a0); }
+void civ3::PopupChoices::draw_frame() { return Form::draw_frame(); }
+void civ3::PopupChoices::draw_frame_surfaces(int32_t a0) { Form::draw_frame_parts(a0); }
 void civ3::PopupChoices::present_frame_part(Surface* a0, int32_t a1) { return civ3::game::method_noop_2(a0, a1); }
-void civ3::PopupChoices::paint_surface(UiRect* a0) { return civ3::engine::form_draw_to_screen(static_cast<civ3::Form*>(this), a0); }
-void civ3::PopupChoices::paint_frame(UiRect* a0, int32_t a1) { return civ3::engine::window_draw_frame_to_screen(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, a1); }
+void civ3::PopupChoices::paint_surface(UiRect* a0) { return Form::paint_surface(a0); }
+void civ3::PopupChoices::paint_frame(UiRect* a0, int32_t a1) { return (static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::paint_frame(a0, a1); }
 uint32_t civ3::PopupChoices::close() { civ3::ui::window_close(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this))); return 0; }
 void civ3::PopupChoices::closing() { civ3::engine::biq_record_destruct(); }
 uint32_t civ3::PopupChoices::end_modal() { civ3::ui::window_end_modal(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this))); return 0; }
@@ -486,9 +477,9 @@ uint32_t civ3::PopupChoices::present() { return civ3::game::form_slot_present(st
 uint32_t civ3::PopupChoices::refresh() { civ3::ui::window_refresh(static_cast<civ3::Form*>(this)); return 0; }
 void civ3::PopupChoices::released() { civ3::engine::biq_record_destruct(); }
 void civ3::PopupChoices::reset() { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x170, "past the class's vtable"); }
-uint32_t civ3::PopupChoices::resize(int32_t a0, int32_t a1, uint32_t a2, uint32_t a3) { return civ3::engine::window_resize(static_cast<civ3::Form*>(this), a0, a1, a2, a3); }
-int32_t civ3::PopupChoices::run(uint32_t a0, uint32_t a1, uint32_t a2) { return static_cast<int32_t>(civ3::engine::window_run_modal(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, reinterpret_cast<uint32_t (*)()>(static_cast<uintptr_t>(a1)), reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a2)))); }
-int32_t civ3::PopupChoices::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>(civ3::engine::window_run_modal(static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)), a0, a1, a2)); }
+uint32_t civ3::PopupChoices::resize(int32_t a0, int32_t a1, uint32_t a2, uint32_t a3) { return Form::resize(a0, a1, a2, a3); }
+int32_t civ3::PopupChoices::run(uint32_t a0, uint32_t a1, uint32_t a2) { return static_cast<int32_t>((static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::run_modal(a0, reinterpret_cast<uint32_t (*)()>(static_cast<uintptr_t>(a1)), reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a2)))); }
+int32_t civ3::PopupChoices::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>((static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::run_modal(a0, a1, a2)); }
 void civ3::PopupChoices::set_focus(uint32_t a0) { civ3::ui::popup_choices_slot_f0(static_cast<civ3::Form*>(this), a0); }
 void civ3::PopupChoices::draw_caption(const char* a0, Surface* a1) { return civ3::game::method_noop_2(civ3::Word(a0), civ3::Word(a1)); }
 uint32_t civ3::PopupChoices::frame_extent() { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x174, "past the class's vtable"); }
@@ -516,5 +507,5 @@ void civ3::PopupChoices::alternate_right_released(uint32_t a0, uint32_t a1) { re
 civ3::Window* civ3::PopupChoices::delegate_window() { return static_cast<civ3::Window*>(civ3::game::method_this_from_surface(static_cast<civ3::Surface*>(this))); }
 void civ3::PopupChoices::delete_owned(uint32_t a0) { civ3::ui::popup_choices_surface_delete(static_cast<civ3::Surface*>(this), a0); }
 int32_t civ3::PopupChoices::attach_to(Window* a0, int32_t a1, int32_t a2, uint32_t a3) { return static_cast<int32_t>(civ3::ui::popup_choices_part_attach(static_cast<civ3::ListBoxBase*>(this), a0, a1, a2, a3)); }
-uint32_t civ3::PopupChoices::make(int32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return civ3::game::surface_slot_init(static_cast<civ3::Surface*>(this), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
-uint32_t civ3::PopupChoices::release() { return civ3::game::surface_slot_release(static_cast<civ3::Surface*>(this)); }
+uint32_t civ3::PopupChoices::make(int32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return static_cast<civ3::Surface*>(this)->Surface::slot_init(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
+uint32_t civ3::PopupChoices::release() { return static_cast<civ3::Surface*>(this)->Surface::release(); }

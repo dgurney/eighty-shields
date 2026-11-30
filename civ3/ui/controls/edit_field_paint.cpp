@@ -37,18 +37,18 @@ struct Frame {
 	civ3::ScrollBar* scroll() { return &f->scroll_bar; }
 	int32_t line_height() { return ef::line_height(f); }
 	int32_t baseline_height() {
-		return static_cast<int32_t>(civ3::engine::surface_baseline_height(surface()));
+		return static_cast<int32_t>(surface()->Surface::baseline_height());
 	}
 	int32_t width(const char* text, int32_t n) {
-		return static_cast<int32_t>(civ3::engine::surface_text_width_n(surface(), text, static_cast<uint32_t>(n)));
+		return static_cast<int32_t>(surface()->Surface::text_width_n(text, static_cast<uint32_t>(n)));
 	}
-	bool shown() { return civ3::engine::window_shown(static_cast<civ3::Window*>(scroll())) != 0; }
+	bool shown() { return static_cast<civ3::Window*>(scroll())->Window::shown() != 0; }
 	int32_t scroll_width() { return ef::surface_width(scroll()); }
 	void wrap(const char* text, int32_t width, const char** lines, uint32_t* count) {
-		civ3::engine::surface_wrap(surface(), text, static_cast<int32_t>(static_cast<uint32_t>(width)), lines, count);
+		surface()->Surface::wrap(text, static_cast<int32_t>(static_cast<uint32_t>(width)), lines, count);
 	}
 	void replace_colour(int32_t x, int32_t y, int32_t w, int32_t h, int32_t from, int32_t to) {
-		civ3::engine::surface_replace_colour(surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<uint32_t>(from), static_cast<uint32_t>(to));
+		surface()->Surface::replace_colour(static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<uint32_t>(from), static_cast<uint32_t>(to));
 	}
 	int32_t line_at(int32_t offset, const char** lines, int32_t count) {
 		return f->line_at(offset, lines, count);
@@ -121,10 +121,10 @@ void civ3::TextField::paint() {
 	if (masked) ef::mask(f, buffer);
 	Surface* surface = f;
 	if (JglSurface* jgl = drawing_surface(surface); jgl) jgl->reset_clip();
-	civ3::engine::form_clear(static_cast<civ3::Form*>(f), static_cast<uint32_t>(f->background));
+	static_cast<civ3::Form*>(f)->Form::clear(static_cast<uint32_t>(f->background));
 	if (JglSurface* jgl = drawing_surface(surface); jgl) jgl->get_bounds(rect_at);
 	for (int32_t k = 0; k < f->frame_width; ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, rect_at, static_cast<uint32_t>(f->frame_light), static_cast<uint32_t>(f->frame_dark));
+		surface->Surface::draw_frame_rect(rect_at, static_cast<uint32_t>(f->frame_light), static_cast<uint32_t>(f->frame_dark));
 		rect->left += 1;
 		rect->top += 1;
 		rect->right -= 1;
@@ -185,16 +185,16 @@ void civ3::TextField::paint() {
 	}
 
 	// Its text, and its caret.
-	civ3::engine::surface_set_clip(fr.surface(), rect_at);
+	fr.surface()->Surface::set_clip(rect_at);
 	const auto text_width = [&](const char* text) { return static_cast<uint32_t>(std::strlen(text)); };
 	if (rows == 1) {
 		if (masked) {
-			civ3::engine::surface_draw_text_left_in_rect(fr.surface(), buffer, rect_at, static_cast<int32_t>(text_width(buffer)));
+			fr.surface()->Surface::draw_text_left_in_rect(buffer, rect_at, static_cast<int32_t>(text_width(buffer)));
 		} else if (int8_t* const from = f->text + f->first_shown) {
-			civ3::engine::surface_draw_text_left_in_rect(fr.surface(), reinterpret_cast<const char*>(from), rect_at, static_cast<int32_t>(text_width(reinterpret_cast<const char*>(from))));
+			fr.surface()->Surface::draw_text_left_in_rect(reinterpret_cast<const char*>(from), rect_at, static_cast<int32_t>(text_width(reinterpret_cast<const char*>(from))));
 		}
 	} else {
-		civ3::engine::surface_draw_wrapped_text(fr.surface(), line(fr.first_line()), rect_at, nullptr, nullptr);
+		fr.surface()->Surface::draw_wrapped_text(line(fr.first_line()), rect_at, nullptr, nullptr);
 	}
 	const int32_t half = descent / 2;
 	// The caret's top, which a field of several lines has only where its
@@ -220,7 +220,7 @@ void civ3::TextField::paint() {
 	if (caret_shown && caret_drawn) {
 		const int32_t color = f->text_colors[0];
 		const int32_t bottom = fr.line_height() + caret_top;
-		civ3::engine::surface_vline(fr.surface(), static_cast<uint32_t>(caret_x), static_cast<uint32_t>(caret_top), static_cast<uint32_t>(bottom), static_cast<uint32_t>(color));
+		fr.surface()->Surface::vline(static_cast<uint32_t>(caret_x), static_cast<uint32_t>(caret_top), static_cast<uint32_t>(bottom), static_cast<uint32_t>(color));
 	}
 
 	// The selection, where there is one and the field has the focus: its

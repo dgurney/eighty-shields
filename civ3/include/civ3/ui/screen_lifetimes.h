@@ -30,18 +30,18 @@ inline void construct_advisor_base(Advisor* self) {
 }
 
 inline void destruct_sprite(Sprite* at) {
-	engine::sprite_release(at);
+	at->release();
 }
 
 inline void destruct_table(RegionMap* at) { table_destruct(at); }
 
 inline void destruct_font(DrawingFont* at) {
-	engine::font_release(at);
+	at->release();
 }
 
 inline void destruct_advisor_base(Advisor* self) {
 	destruct_sprite(&self->sprite);
-	engine::form_destruct(self);
+	self->Form::destruct();
 }
 
 inline void destruct_button(Button* at) { button_destruct(at); }
@@ -52,7 +52,7 @@ inline void destruct_scroll_bar(Form* at) {
 	bar->reset_bar();
 	button_destruct(&bar->last);
 	button_destruct(&bar->first);
-	engine::form_destruct(at);
+	at->Form::destruct();
 }
 
 

@@ -10,7 +10,6 @@
 
 namespace civ3::game {
 
-
 Date* date_construct_turn(Date* self, int32_t turn);
 Espionage* espionage_construct(Espionage* self, int32_t kind);
 
@@ -26,6 +25,5 @@ void players_destroy();
 civ3::Word game_destroy();
 uint32_t opengl_renderer_destroy();
 
-DataIO* dataio_delete(DataIO* self, uint32_t flags);
 uint32_t player_hash_too_full(PlayerHash* self);
 } // namespace civ3::game

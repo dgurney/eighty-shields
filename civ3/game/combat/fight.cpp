@@ -107,7 +107,7 @@ struct Battle {
 
 	char* text(uint32_t label) {
 
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(label / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(label / 4)]);
 	}
 	// The retreat bonus of a unit's experience level.
 	int32_t retreat_bonus(Unit* u) const {

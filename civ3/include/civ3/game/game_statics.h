@@ -10,7 +10,6 @@
 namespace civ3::game {
 
 void dataio_only_destruct(DataIO* self);
-DataIO* dataio_only_delete(DataIO* self, uint32_t flags);
 
 void save_guid_initialize();
 uint32_t city_list_initialize();

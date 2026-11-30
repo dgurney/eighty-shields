@@ -3,10 +3,9 @@
 
 #include <cstring>
 
-namespace civ3::engine {
-
 // At 0x00605290, a shown window redraws its top frame after replacing the title.
-void window_set_title(Window* window, const char* text) {
+void civ3::Window::set_title(const char* text) {
+	Window* window = this;
 	if (char* const previous = window->title) {
 		crt::free(static_cast<void*>(previous));
 		window->title = nullptr;
@@ -19,11 +18,9 @@ void window_set_title(Window* window, const char* text) {
 		if (!allocation) return;
 		std::memmove(allocation, source, size);
 	}
-	if (window_shown(window)) {
+	if (window->Window::shown()) {
 		window->draw_frame_surfaces(0);
 		window->paint_frame(nullptr, 0);
 	}
 }
-
-} // namespace civ3::engine
 

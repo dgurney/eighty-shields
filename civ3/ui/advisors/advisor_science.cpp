@@ -40,7 +40,7 @@ uint32_t civ3::ScienceAdvisor::key_down(uint32_t, int32_t key) {
 	ScienceAdvisor* self = this;
 	const bool back = key == 0x25 || key == 0x64;
 	if (!back && key != 0x27 && key != 0x66) return 0;
-	if (!civ3::engine::window_shown(static_cast<civ3::Window*>((back ? self->back_arrow() : self->next_arrow())))) return 1;
+	if (!(static_cast<civ3::Window*>((back ? self->back_arrow() : self->next_arrow())))->Window::shown()) return 1;
 	self->first = static_cast<int16_t>(self->first + (back ? -1 : 1));
 	ui::show_arrows(self);
 	return 1;
@@ -81,7 +81,7 @@ void civ3::ScienceAdvisor::advisor_screen_made() {
 		Button* arrow = &self->arrows[k];
 		char* const text = self->arrow_texts[static_cast<int32_t>(2 * k)].ptr();
 		arrow->create_button(static_cast<const char*>(text), static_cast<int32_t>(k), self->arrow_places[static_cast<int32_t>(2 * k)], self->arrow_places[static_cast<int32_t>(2 * k + 1)], 0xf, 0x14, self, 0u);
-		civ3::engine::surface_set_font(arrow, static_cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
+		arrow->Surface::set_font(static_cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
 		arrow->refresh();
 		arrow->set_tooltip(static_cast<const char*>(self->arrow_texts[static_cast<int32_t>(2 * k + 1)].ptr()));
 	}
@@ -131,7 +131,7 @@ void civ3::ScienceAdvisor::paint() {
 	Form* form = self->form();
 	Surface* surface = form;
 	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(form->jgl_surface);
-	engine::form_clear(form, jgl_surface ? jgl_surface->get_clear_colour() : 0xffu);
+	form->Form::clear(jgl_surface ? jgl_surface->get_clear_colour() : 0xffu);
 	const int32_t width = (ui::form_width(form) - 0x14) / 8;
 	// Asked and not used.
 	if (form->jgl_surface) static_cast<::civ3::JglSurface*>(form->jgl_surface)->get_height();
@@ -139,7 +139,7 @@ void civ3::ScienceAdvisor::paint() {
 	for (int32_t column = 0; column < 7; ++column, x += width)
 		for (int32_t twice = 0; twice < 2; ++twice) {
 			const int32_t bottom = ui::form_height(form) - 1;
-			civ3::engine::surface_vline(surface, static_cast<uint32_t>(x), 0, static_cast<uint32_t>(bottom), self->colors[0]);
+			surface->Surface::vline(static_cast<uint32_t>(x), 0, static_cast<uint32_t>(bottom), self->colors[0]);
 		}
 	static_cast<Advisor*>(self)->Advisor::paint();
 }

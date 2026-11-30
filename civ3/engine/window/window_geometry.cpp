@@ -108,53 +108,71 @@ void rectangle(Window* window, UiRect* rect, bool outer) {
 
 } // namespace
 
-void window_to_screen(Window* window, int32_t* x, int32_t* y) {
-	point(window, x, y, true);
+} // namespace civ3::engine
+
+void civ3::Window::to_screen(int32_t* x, int32_t* y) {
+	Window* window = this;
+	engine::point(window, x, y, true);
 }
 
-void window_from_screen(Window* window, int32_t* x, int32_t* y) {
-	point(window, x, y, false);
+void civ3::Window::from_screen(int32_t* x, int32_t* y) {
+	Window* window = this;
+	engine::point(window, x, y, false);
 }
 
-void window_origin_to_screen(Window* window, int32_t* x, int32_t* y) {
-	point(window, x, y, true);
-	shift((*x), -static_cast<uint32_t>(window->area_left));
-	shift((*y), -static_cast<uint32_t>(window->area_top));
+void civ3::Window::origin_to_screen(int32_t* x, int32_t* y) {
+	Window* window = this;
+	engine::point(window, x, y, true);
+	engine::shift((*x), -static_cast<uint32_t>(window->area_left));
+	engine::shift((*y), -static_cast<uint32_t>(window->area_top));
 }
 
-void window_origin_from_screen(Window* window, int32_t* x, int32_t* y) {
-	point(window, x, y, false);
-	shift((*x), static_cast<uint32_t>(window->area_left));
-	shift((*y), static_cast<uint32_t>(window->area_top));
+void civ3::Window::origin_from_screen(int32_t* x, int32_t* y) {
+	Window* window = this;
+	engine::point(window, x, y, false);
+	engine::shift((*x), static_cast<uint32_t>(window->area_left));
+	engine::shift((*y), static_cast<uint32_t>(window->area_top));
 }
 
-void window_outer_size(Window* window, int32_t* width, int32_t* height) {
-	size(window, width, height, true);
+void civ3::Window::outer_size(int32_t* width, int32_t* height) {
+	Window* window = this;
+	engine::size(window, width, height, true);
 }
 
-void window_inner_size(Window* window, int32_t* width, int32_t* height) {
-	size(window, width, height, false);
+void civ3::Window::inner_size(int32_t* width, int32_t* height) {
+	Window* window = this;
+	engine::size(window, width, height, false);
 }
 
-void window_outer_rect(Window* window, UiRect* rect) { rectangle(window, rect, true); }
-void window_inner_rect(Window* window, UiRect* rect) { rectangle(window, rect, false); }
+void civ3::Window::outer_rect(UiRect* rect) {
+	Window* window = this;
+	engine::rectangle(window, rect, true);
+}
 
-uint32_t window_contains(Window* window, Window* child) {
+void civ3::Window::inner_rect(UiRect* rect) {
+	Window* window = this;
+	engine::rectangle(window, rect, false);
+}
+
+uint32_t civ3::Window::contains(Window* child) {
+	Window* window = this;
 	if (!child) return 0;
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
 		Window* descendant(window->descendants[i]);
-		if (descendant == child || window_contains(descendant, child)) return 1;
+		if (descendant == child || descendant->Window::contains(child)) return 1;
 	}
 	return 0;
 }
 
-uint32_t window_shown(Window* window) {
+uint32_t civ3::Window::shown() {
+	Window* window = this;
 	if (!(window->style & Window::open_style)) return 0;
 	Window* parent = static_cast<Window*>(window->parent);
-	return parent ? window_shown(parent) : 1;
+	return parent ? parent->Window::shown() : 1;
 }
 
-uint32_t window_is_focused(Window* window) {
+uint32_t civ3::Window::is_focused() {
+	Window* window = this;
 	if (window->flags & 0x1000) return 1;
 	if (Window* parent = static_cast<Window*>(window->parent)) {
 		ControlList* controls = &parent->controls;
@@ -164,9 +182,13 @@ uint32_t window_is_focused(Window* window) {
 	return 0;
 }
 
-void window_set_margin(Window* window, int32_t margin) { window->frame_margin = margin; }
+void civ3::Window::set_margin(int32_t margin) {
+	Window* window = this;
+	window->frame_margin = margin;
+}
 
-void window_set_border(Window* window, int32_t border) {
+void civ3::Window::set_border(int32_t border) {
+	Window* window = this;
 	if (window->style & Window::child) {
 		window->frame_top = border;
 		window->resize(static_cast<int32_t>(static_cast<uint32_t>(window->right) - window->left),
@@ -174,7 +196,8 @@ void window_set_border(Window* window, int32_t border) {
 	}
 }
 
-void window_set_bottom_border(Window* window, int32_t border) {
+void civ3::Window::set_bottom_border(int32_t border) {
+	Window* window = this;
 	if (window->style & Window::child) {
 		window->frame_bottom = border;
 		window->resize(static_cast<int32_t>(static_cast<uint32_t>(window->right) - window->left),
@@ -182,8 +205,13 @@ void window_set_bottom_border(Window* window, int32_t border) {
 	}
 }
 
-void window_invalidate(Window* window, UiRect* rect) { translate_rect(window, rect, true); }
-void window_invalidate_child(Window* window, UiRect* rect) { translate_rect(window, rect, false); }
+void civ3::Window::invalidate(UiRect* rect) {
+	Window* window = this;
+	engine::translate_rect(window, rect, true);
+}
 
-} // namespace civ3::engine
+void civ3::Window::invalidate_child(UiRect* rect) {
+	Window* window = this;
+	engine::translate_rect(window, rect, false);
+}
 

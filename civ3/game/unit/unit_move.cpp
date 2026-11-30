@@ -574,7 +574,7 @@ void civ3::Unit::move(int32_t x, int32_t y) {
 					const auto landmass = static_cast<int16_t>(here->get_landmass());
 					City* near = civ3::map::nearest_city(u->x, u->y, static_cast<int32_t>(colony->owner), int32_t{landmass}, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
 					char* const name = near ? near->name.ptr()
-					                           : civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::no_city / 4)]);
+					                           : civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(civ3::labels::no_city / 4)]);
 					text_param(2, name);
 					text_param(1, civ3::player(u->owner)->civ_noun());
 					key = ::source_literals::str_colony_civ.ptr();

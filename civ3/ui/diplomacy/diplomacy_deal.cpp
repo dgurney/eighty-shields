@@ -81,7 +81,7 @@ void say(DiplomacyForm* self, int32_t message, int32_t arg) {
 // itself.
 void say_any(DiplomacyForm* self, int32_t message, int32_t arg) {
 	Surface* surface = self;
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 	self->print_any_message(message, arg);
 	int32_t lines = 0;
 	for (const char* text = civ3::temp_str().ptr(); text; ++lines)

@@ -62,7 +62,7 @@ bool is_wonder(int32_t b) {
 // The hit map's pixel under (x, y), a building's index or 255 off them,
 // which `hovered` takes (-1 for 255).
 uint32_t pixel_under(AerialView* self, int32_t x, int32_t y) {
-	const uint32_t pixel = civ3::engine::surface_get_pixel(&self->hit_map, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	const uint32_t pixel = self->hit_map.Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	self->hovered = static_cast<int32_t>(pixel);
 	if (pixel == 0xff) self->hovered = -1;
 	return pixel;
@@ -70,7 +70,7 @@ uint32_t pixel_under(AerialView* self, int32_t x, int32_t y) {
 
 void arrow_back(AerialView* self) {
 	if (!self->cursor_set) return;
-	civ3::engine::window_set_cursor(self, arrow_cursor);
+	self->Window::set_cursor(arrow_cursor);
 	self->cursor_set = 0;
 }
 
@@ -105,7 +105,7 @@ void delete_sprite(Sprite*& slot) {
 
 // A sprite in place destroyed, as the original inlines its destructor.
 void destroy_sprite(Sprite* sprite) {
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 }
 
 // The sprite constructed in place at the walls' fifth place, whose first
@@ -150,7 +150,7 @@ void civ3::AerialView::destruct() {
 	ui::destroy_sprite(&self->background);
 	civ3::engine::surface_destruct(&self->hit_map);
 	ui::button_destruct(&self->close_button);
-	civ3::engine::form_destruct(self);
+	self->Form::destruct();
 }
 
 void civ3::AerialView::free_art() {
@@ -187,7 +187,7 @@ void civ3::AerialView::free_art() {
 
 void civ3::AerialView::release_art() {
 	AerialView* self = this;
-	civ3::engine::surface_release(&self->hit_map);
+	self->hit_map.Surface::release_surface();
 	self->hovered = -1;
 	for (uint32_t k = 0; k < 18; ++k) ui::delete_sprite(self->road_sprites[k]);
 	for (uint32_t k = 0; k < static_cast<uint32_t>(AerialView::art_slots); ++k) {
@@ -249,15 +249,15 @@ void civ3::AerialView::open_on(City* city) {
 	set_city(city);
 	load_terrain();
 	Surface* hit_map = &self->hit_map;
-	civ3::engine::surface_init(hit_map, 0x400, 0x300, 8, 1, 0, 0);
+	hit_map->Surface::init(0x400, 0x300, 8, 1, 0, 0);
 	const int32_t width = civ3::the_scenario().screen_width,
 	              height = civ3::the_scenario().screen_height;
-	civ3::engine::surface_fill(hit_map, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0xff);
+	hit_map->Surface::fill(0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0xff);
 	self->hovered = -1;
 	self->last_hovered = -1;
 	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self->lot_override[k] = AerialView::empty;
 	for (uint32_t k = 0; k < 0xff; ++k) self->landmark_twice[k] = -1;
-	civ3::engine::window_create(self, static_cast<uint32_t>((width - 0x400) / 2), static_cast<uint32_t>((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	self->Form::create(static_cast<uint32_t>((width - 0x400) / 2), static_cast<uint32_t>((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	self->open(0);
 	civ3::ui::close_popups(0);
 	self->run(0, 0, 0);
@@ -350,14 +350,14 @@ uint8_t civ3::AerialView::read_site(City* city, uint8_t initial) {
 
 void civ3::AerialView::paint() {
 	AerialView* self = this;
-	if (!civ3::engine::window_shown(self)) return;
+	if (!self->Window::shown()) return;
 	choose_layout();
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
-	civ3::engine::form_clear(self, 0x80000000);
+	self->Form::clear(0x80000000);
 	load_background(ui::aerial::owner_era(self), uint8_t{0});
 	Surface* surface = self;
-	civ3::engine::sprite_draw_direct(&self->background, surface, 0, 0, nullptr);
+	self->background.draw_direct(surface, 0, 0, nullptr);
 	draw_terrain(self->terrain, self->water);
 	Button* close = &self->close_button;
 	const int32_t left = self->close_box[0], top = self->close_box[1];
@@ -392,18 +392,18 @@ void civ3::AerialView::mouse_move(uint32_t a0, uint32_t a1) {
 	const int32_t now = self->hovered;
 	if (now == self->last_hovered || now == -1) return;
 	Surface* surface = self;
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	civ3::engine::tooltip_hide();
-	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr()));
+	const int32_t width = static_cast<int32_t>(surface->Surface::text_width(civ3::temp_str().ptr()));
 	rect->left = x;
 	rect->top = y;
 	rect->right = width + x;
 	rect->bottom = y + 0xc;
-	civ3::engine::window_invalidate(self, rect);
+	self->Window::invalidate(rect);
 	if (now >= 0 && now < civ3::the_scenario().building_count) {
-		civ3::engine::window_show_tip(self, civ3::scenario::building(now)->name.ptr(), rect);
+		self->Window::show_tip(civ3::scenario::building(now)->name.ptr(), rect);
 		if ((the_game().preferences & 0x80000) && !self->cursor_set) {
-			civ3::engine::window_set_cursor_image(self, &the_city_cursor(), city_cursor_x(), city_cursor_y());
+			self->Window::set_cursor_image(&the_city_cursor(), city_cursor_x(), city_cursor_y());
 			self->cursor_set = 1;
 		}
 		if (civ3::engine::feedback_on()) {

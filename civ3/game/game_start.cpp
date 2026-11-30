@@ -126,7 +126,7 @@ int16_t landmass_at(Tile* t) { return static_cast<int16_t>(t->get_landmass()); }
 char* label_text(uint32_t label) {
 	civ3::temp_str()[0] = 0;
 	const char* const text = civ3::text_labels()[label / sizeof(uint32_t)];
-	char* const value = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text);
+	char* const value = civ3::the_text_buffer().check_ptr(text);
 	civ3::temp_str().assign(value);
 	return civ3::temp_str().ptr();
 }
@@ -577,7 +577,7 @@ constexpr int32_t first_year = -4000;
 void separate(int32_t left) {
 	if (left == 1) {
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
-		civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[label_and / sizeof(uint32_t)]));
+		civ3::temp_append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[label_and / sizeof(uint32_t)]));
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	} else if (left != 0) {
 		civ3::temp_append(::civ3::source_literals::str_comma_space.ptr());
@@ -711,7 +711,7 @@ void civ3::game::game_start_single() {
 			biq::Era* era = &civ3::the_scenario().eras[p->era];
 			popup.title(era->name.ptr());
 		}
-		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
+		static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 	}
 	popup.show();
 }
@@ -727,5 +727,5 @@ void civ3::game::save_version_reset() {
 // the scenario's flavours, which it does not read.
 void civ3::game::append_trait_name(biq::Flavors*, int32_t trait) {
 	const uint32_t label = civ3::labels::traits / sizeof(uint32_t) + static_cast<uint32_t>(trait);
-	civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(label)]));
+	civ3::temp_append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(label)]));
 }

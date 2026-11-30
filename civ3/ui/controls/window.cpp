@@ -45,10 +45,10 @@ void window_open(Window* self, uint32_t how) {
 		engine::window_system().secondary_hovered_window = nullptr;
 	}
 	self->style |= Window::open_style;
-	if (!(how & Window::no_register)) civ3::engine::window_register(self);
+	if (!(how & Window::no_register)) self->Window::register_window();
 	civ3::engine::windows_update();
 	if (!(how & Window::no_fit))
-		civ3::engine::window_fit(self, static_cast<uint32_t>(self->area_right - self->area_left), static_cast<uint32_t>(self->area_bottom - self->area_top));
+		self->Window::fit(static_cast<uint32_t>(self->area_right - self->area_left), static_cast<uint32_t>(self->area_bottom - self->area_top));
 	if (!(how & Window::no_paint)) self->paint();
 	if (self->refreshed_with) static_cast<::civ3::Window*>(self->refreshed_with)->refresh();
 	ControlList* controls = &self->controls;
@@ -66,24 +66,24 @@ void window_open(Window* self, uint32_t how) {
 	rect->top = 0;
 	rect->right = r - l;
 	rect->bottom = b - t;
-	if (child) engine::window_invalidate_child(self, rect);
-	else engine::window_invalidate(self, rect);
+	if (child) self->Window::invalidate_child(rect);
+	else self->Window::invalidate(rect);
 	if (const auto jgl = engine::window_graphics()) jgl->invalidate_window(rect);
 	tell(self->opened_hook);
 	if (engine::captured_window() == self)
-		civ3::engine::window_capture(self, &engine::capture_bounds());
+		self->Window::capture(&engine::capture_bounds());
 }
 
 void window_close(Window* self) {
 	self->closing();
-	if (engine::captured_window() == self) civ3::engine::window_release_capture(self);
+	if (engine::captured_window() == self) self->Window::release_capture();
 	if (tooltip_owner() == self) civ3::engine::tooltip_hide();
 	// The hover is forgotten where it is on this window or one it holds.
 	const auto hovered = [&] {
 		Window* h = engine::window_system().hovered_window;
 		return h ? h : engine::window_system().secondary_hovered_window;
 	};
-	if (hovered() == self || civ3::engine::window_contains(self, static_cast<civ3::Window*>(hovered()))) {
+	if (hovered() == self || self->Window::contains(static_cast<civ3::Window*>(hovered()))) {
 		engine::window_system().hovered_window = nullptr;
 		engine::window_system().secondary_hovered_window = nullptr;
 	}
@@ -134,7 +134,7 @@ void window_end_modal(Window* self) {
 void window_refresh(Form* self) {
 	Window* w = self;
 	if (w->state & Window::painting) return;
-	if (!civ3::engine::window_shown(static_cast<civ3::Window*>(self))) return;
+	if (!static_cast<civ3::Window*>(self)->Window::shown()) return;
 	w->state |= Window::painting;
 	engine::window_system().handling = static_cast<Window*>(self);
 	// The original leaves in ecx what window_shown left there: the hook
@@ -142,7 +142,7 @@ void window_refresh(Form* self) {
 	if (const auto hook = self->draw_hook) hook();
 	static_cast<::civ3::Window*>(self)->paint();
 	w->state &= ~Window::painting;
-	civ3::engine::window_blit(self);
+	self->Form::blit();
 }
 
 namespace {

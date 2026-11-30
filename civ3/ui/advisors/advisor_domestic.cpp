@@ -158,7 +158,7 @@ int32_t rate_at(int32_t x, int32_t pixels) {
 // The government's or mobilization's button pressed: its picture, its name and what it does.
 void press_button(Form* self, UiRect* box, char* text) {
 	const int32_t left = box->left, top = box->top;
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(static_cast<DomesticAdvisor*>(self)->button_art[2]), surface_of(self), static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+	(static_cast<civ3::Sprite*>(static_cast<DomesticAdvisor*>(self)->button_art[2]))->draw(surface_of(self), static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 	temp_clear();
 	if (text) temp_append_at(text);
 	draw_temp_at(surface_of(self), font(0xc), left + 7, top + 8);
@@ -166,7 +166,7 @@ void press_button(Form* self, UiRect* box, char* text) {
 
 void set_city_cursor(Form* self) {
 	if ((the_game().preferences & 0x80000) && !static_cast<DomesticAdvisor*>(self)->cursor_set) {
-		civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
+		static_cast<civ3::Window*>(self)->Window::set_cursor_image(&screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
 		static_cast<DomesticAdvisor*>(self)->cursor_set = 1;
 	}
 }
@@ -296,7 +296,7 @@ void DomesticAdvisor::paint() {
 	Form* self = this;
 	list_cities();
 	engine::WindowSurface* own = static_cast<civ3::engine::WindowSurface*>(self->jgl_surface);
-	civ3::engine::form_clear(self, own ? own->get_clear_colour() : 0xff);
+	self->Form::clear(own ? own->get_clear_colour() : 0xff);
 	draw_title();
 	draw_icons();
 	if (static_cast<DomesticAdvisor*>(self)->city_count > 0) {
@@ -393,7 +393,7 @@ void DomesticAdvisor::right_up(uint32_t a0, uint32_t a1) {
 		AdvisorsForm* advisors = &the_advisors();
 		if (!advisors->can_close_shown()) continue;
 		current = 4;
-		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(advisors))) continue;
+		if (!static_cast<civ3::Window*>(advisors)->Window::shown()) continue;
 		static_cast<Window*>(advisors)->refresh();
 		advisors->refresh_shown();
 	}
@@ -417,7 +417,7 @@ void DomesticAdvisor::mouse_move(uint32_t a0, uint32_t a1) {
 		}
 	} else {
 		if (static_cast<DomesticAdvisor*>(self)->cursor_set) {
-			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
+			static_cast<civ3::Window*>(self)->Window::set_cursor(0x7f00);
 			static_cast<DomesticAdvisor*>(self)->cursor_set = 0;
 		}
 		if (civ3::engine::feedback_on()) {
@@ -460,10 +460,10 @@ void DomesticAdvisor::mouse_move(uint32_t a0, uint32_t a1) {
 		static_cast<DomesticAdvisor*>(self)->tip_row = static_cast<int32_t>(row);
 		if (index == before) continue;
 		UiRect* rect = tip_rect(self, x - 0x23, y);
-		civ3::engine::window_invalidate(static_cast<civ3::Window*>(self), rect);
+		static_cast<civ3::Window*>(self)->Window::invalidate(rect);
 		Citizen* citizen = citizen_at(city, index);
 		civ3::ui::citizen_set_tip(citizen);
-		civ3::engine::window_show_tip(static_cast<civ3::Window*>(self), citizen->tip.ptr(), rect);
+		static_cast<civ3::Window*>(self)->Window::show_tip(citizen->tip.ptr(), rect);
 		static_cast<DomesticAdvisor*>(self)->tip_citizen = index;
 		if (civ3::engine::feedback_on() && static_cast<uint8_t>(city->can_draft(citizen_at(city, index))))
 			civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverright.ptr());
@@ -554,7 +554,7 @@ void DomesticAdvisor::draw_icons() {
 	                                     {&icons_art[0], 0x1e5, 0xf5},
 	                                     {&icons_art[23], 0x210, 0xf6},
 	                                     {&art_assets::domestic_gold_icon(), 0x18f, 0xf5}}};
-	for (const Icon& icon : icons) civ3::engine::sprite_draw(icon.sprite, surface_of(self), icon.x, icon.y, nullptr);
+	for (const Icon& icon : icons) icon.sprite->draw(surface_of(self), icon.x, icon.y, nullptr);
 }
 
 int32_t DomesticAdvisor::column_tip(int32_t x, int32_t y) {
@@ -583,8 +583,8 @@ int32_t DomesticAdvisor::column_tip(int32_t x, int32_t y) {
 		clear_tips(static_cast<DomesticAdvisor*>(self));
 		flag = 1;
 		UiRect* rect = tip_rect(self, x - column.back, y);
-		civ3::engine::window_invalidate(static_cast<civ3::Window*>(self), rect);
-		civ3::engine::window_show_tip(static_cast<civ3::Window*>(self), static_cast<DomesticAdvisor*>(self)->labels[static_cast<int32_t>(column.text)].ptr(), rect);
+		static_cast<civ3::Window*>(self)->Window::invalidate(rect);
+		static_cast<civ3::Window*>(self)->Window::show_tip(static_cast<DomesticAdvisor*>(self)->labels[static_cast<int32_t>(column.text)].ptr(), rect);
 		return column.index;
 	}
 	return 8;
@@ -864,14 +864,14 @@ void DomesticAdvisor::delete_owned(uint32_t a0) {
 void DomesticAdvisor::draw_title() {
 	Form* self = this;
 	Surface* surface = surface_of(self);
-	set_font(surface, font(0x18));
+	advisor_text::set_font(surface, font(0x18));
 	style_black(surface);
 	temp_clear();
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[23].ptr());
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
 	Surface* back = &advisor_background();
 	const uint32_t width = back->jgl_surface ? static_cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
-	civ3::engine::surface_copy_same_area(back, surface, 0, 0x15, width, 0x1a);
+	back->Surface::copy_same_area(surface, 0, 0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	Clip rect_storage{};
 	Clip* rect = &rect_storage;
@@ -879,7 +879,7 @@ void DomesticAdvisor::draw_title() {
 	rect->top = 0x15;
 	rect->right = 0x309;
 	rect->bottom = 0x2f;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_in_rect(civ3::temp_str().ptr(), rect, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 void DomesticAdvisor::draw_sliders() {
@@ -901,14 +901,14 @@ void DomesticAdvisor::draw_sliders() {
 	const auto percent = [&](int32_t rate, uint32_t y) {
 		temp_append_int(rate * 10);
 		temp_append("%");
-		engine::surface_draw_text_area_with_font(surface, f, temp_str().ptr(), 0x2fa, y, 0x19, 0xa, static_cast<int32_t>(civ3::temp_str().size()));
+		surface->Surface::draw_text_area_with_font(f, temp_str().ptr(), 0x2fa, y, 0x19, 0xa, static_cast<int32_t>(civ3::temp_str().size()));
 	};
 	percent(owner->science_rate, 0x5f);
 	temp_clear();
 	percent(owner->luxury_rate, 0x8c);
 	temp_clear();
-	engine::sprite_draw(science_icon, self, static_cast<uint32_t>(advisor->science_box.left), static_cast<uint32_t>(advisor->science_box.top) - 6, nullptr);
-	engine::sprite_draw(luxury_icon, self, static_cast<uint32_t>(advisor->luxury_box.left), static_cast<uint32_t>(advisor->luxury_box.top), nullptr);
+	science_icon->draw(self, static_cast<uint32_t>(advisor->science_box.left), static_cast<uint32_t>(advisor->science_box.top) - 6, nullptr);
+	luxury_icon->draw(self, static_cast<uint32_t>(advisor->luxury_box.left), static_cast<uint32_t>(advisor->luxury_box.top), nullptr);
 }
 
 void DomesticAdvisor::draw_cities() {
@@ -923,15 +923,15 @@ void DomesticAdvisor::draw_cities() {
 	const auto put_line = [&](const std::string& s) { line.assign(s); };
 	const auto line_at = [&](const std::string& s, DrawingFont* f, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_at(surface, f, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
+		surface->Surface::draw_text_at(f, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
 	};
 	const auto line_right = [&](const std::string& s, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_right_width_with_font(surface, static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, static_cast<int32_t>(s.size()));
+		surface->Surface::draw_text_right_width_with_font(static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, static_cast<int32_t>(s.size()));
 	};
 	const auto line_centered = [&](const std::string& s, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
+		surface->Surface::draw_text_centered_at_with_font(static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
 	};
 	DomesticAdvisor* advisor = static_cast<DomesticAdvisor*>(self);
 	const auto label = [&](uint32_t index) { return std::string(advisor->labels[static_cast<int32_t>(index)].view()); };
@@ -1025,7 +1025,7 @@ void DomesticAdvisor::draw_cities() {
 		else if (kind == City::unit) temp_append_at(the_scenario().unit_types[which].name.ptr());
 		DrawingFont* build_font = font_get(0xa, city->governor & 0x10 ? 2 : 0);
 		ui::style(surface, 0x800014d2);
-		set_font(surface, font(0xa));
+		advisor_text::set_font(surface, font(0xa));
 		const int32_t room = 0x3b6 - x;
 		fit_cutting(civ3::temp_str().ptr(), surface, room);
 		const int32_t top = y - 4;
@@ -1040,7 +1040,7 @@ void DomesticAdvisor::draw_cities() {
 		text += label(22);
 		put_line(text);
 		fit_cutting(line.ptr(), surface, room);
-		civ3::engine::surface_draw_text_at(surface, build_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(top + 0xa), line.size());
+		surface->Surface::draw_text_at(build_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(top + 0xa), line.size());
 		f = static_cast<DomesticAdvisor*>(self)->row_font;
 		++row;
 		++k;
@@ -1056,7 +1056,7 @@ void DomesticAdvisor::draw_income() {
 		temp_append(" ");
 		temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[25].ptr());
 		temp_append_int(value);
-		civ3::engine::surface_draw_text_right_with_font(surface, f, civ3::temp_str().ptr(), 0xce, static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
+		surface->Surface::draw_text_right_with_font(f, civ3::temp_str().ptr(), 0xce, static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 		temp_clear();
 	};
 	const auto height = [&](DrawingFont* f) { return f->baseline_height; };
@@ -1159,7 +1159,7 @@ void DomesticAdvisor::draw_income() {
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[21].ptr());
 	player->research_turns_text(civ3::temp_str().ptr(), research, true);
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[22].ptr());
-	set_font(surface, science);
+	advisor_text::set_font(surface, science);
 	fit_by_surface(surface, 0xda);
 	draw_temp_at(surface, science, 0x236, 0xa9);
 }
@@ -1264,7 +1264,7 @@ void city_draw_order_icon(City* city, Surface* surface, int32_t x, int32_t y) {
 	if (kind == 2) sprite = &the_unit_icons()[the_scenario().unit_types[which].icon];
 	else if (kind == 1) sprite = the_city_form().building_icon(static_cast<int32_t>(which), false);
 	else return;
-	civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 
 void DomesticAdvisor::list_cities() {
@@ -1369,7 +1369,7 @@ void DomesticAdvisor::arrange() {
 	close->create_button(nullptr, 4, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	art(close, &advisor_close_sprites()[0]);
 	temp_clear();
-	temp_append_at(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[labels::exit_word / sizeof(uint32_t)]));
+	temp_append_at(civ3::the_text_buffer().check_ptr(text_labels()[labels::exit_word / sizeof(uint32_t)]));
 	close->set_tooltip(civ3::temp_str().ptr());
 	static_cast<Window*>(close)->close();
 }
@@ -1379,7 +1379,7 @@ void DomesticAdvisor::draw_government() {
 	Surface* surface = surface_of(self);
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
-	civ3::engine::surface_set_style0(surface, 0x80000000u, ~0u, 2, 2);
+	surface->Surface::set_style0(0x80000000u, ~0u, 2, 2);
 	DomesticAdvisor* advisor = static_cast<DomesticAdvisor*>(self);
 	const auto label = [&](char* text, UiRect* box) {
 		temp_clear();
@@ -1389,7 +1389,7 @@ void DomesticAdvisor::draw_government() {
 	};
 	const auto button = [&](UiRect* box, uint32_t panel) {
 		Sprite* art(advisor->button_art[advisor->panel_highlighted[static_cast<int32_t>(panel)] ? 1 : 0]);
-		engine::sprite_draw(art, self, static_cast<uint32_t>(box->left), static_cast<uint32_t>(box->top), nullptr);
+		art->draw(self, static_cast<uint32_t>(box->left), static_cast<uint32_t>(box->top), nullptr);
 	};
 	const auto text = [&](UiRect* box) { draw_temp_at(surface, font(0xc), box->left + 7, box->top + 8); };
 	// The government: its label, its button and its name.

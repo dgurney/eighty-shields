@@ -307,7 +307,7 @@ void civ3::biq::Flavors::reset() {
 	if (!labels->filled) return;
 	for (uint32_t k = 0; k < static_cast<uint32_t>(biq::Flavors::default_relation_count); ++k) {
 		const char* const label = text_labels()[static_cast<int32_t>(first_name_label + k)];
-		char* const text = engine::text_buffer_check_ptr(labels, static_cast<const char*>(label));
+		char* const text = labels->check_ptr(static_cast<const char*>(label));
 		biq::Flavor* flavor = &f->flavors.first[k];
 		flavor->name.assign_padded("");
 		flavor->name.assign_n(text, name_size - 2);

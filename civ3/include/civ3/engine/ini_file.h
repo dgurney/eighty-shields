@@ -18,29 +18,27 @@ struct IniFile {
 	FixedString<0x40> section;         // 0x20c
 	TextReader reader;          // 0x24c
 	CIV3_FIELDS(vtable, folder, name, path, section, reader)
+
+	// Builds `path` from folder and name (defaulting folder to current directory); returns false if
+	// name or section is missing.
+	bool build_path();
+	// Splits `path` at its last '\' into heap-allocated folder and name (0x00427590).
+	void set_path(char* path);
+	// 0x00427a80
+	void destruct();
+	// 0x004279e0
+	IniFile* scalar_deleting_destructor(uint32_t flags);
+	void set_section(const char* name);
+	int32_t profile_int(const char* section, const char* key, int32_t fallback, const char* path);
+	uint32_t profile_string(const char* section, const char* key, const char* fallback, char* output, uint32_t unused_size, const char* path);
+	uint32_t read_int(const char* key, int32_t* output, int32_t fallback);
+	uint32_t read_float(const char* key, float* output, uint32_t fallback_bits);
+	uint32_t read_string(const char* key, char* output, const char* fallback);
 };
 
 namespace ini_file {
 
-// Builds `path` from folder and name (defaulting folder to current directory); returns false if
-// name or section is missing.
-bool path(IniFile* file);
-
-// Splits `path` at its last '\' into heap-allocated folder and name (0x00427590).
-void set_path(IniFile* file, char* path);
-
-// 0x00427a80
-void destruct(IniFile* file);
-// 0x004279e0
-IniFile* scalar_deleting_destructor(IniFile* file, uint32_t flags);
-
 IniFile* construct(IniFile*, char* path);
-void set_section(IniFile*, const char* name);
-int32_t profile_int(IniFile*, const char* section, const char* key, int32_t fallback, const char* path);
-uint32_t profile_string(IniFile*, const char* section, const char* key, const char* fallback, char* output, uint32_t unused_size, const char* path);
-uint32_t read_int(IniFile*, const char* key, int32_t* output, int32_t fallback);
-uint32_t read_float(IniFile*, const char* key, float* output, uint32_t fallback_bits);
-uint32_t read_string(IniFile*, const char* key, char* output, const char* fallback);
 
 } // namespace ini_file
 

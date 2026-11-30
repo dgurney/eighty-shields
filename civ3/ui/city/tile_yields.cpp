@@ -63,7 +63,7 @@ void draw_tile_yields(Map* map, Surface* surface, int32_t x, int32_t y, int32_t 
 	int32_t at = sx - (half < half_tile() - 5 ? half : half_tile() - 5);
 	const int32_t top = sy - (food_sprite->height >> 1);
 	const auto draw = [&](uint32_t k, int32_t px) {
-		engine::sprite_draw(yield_icon(highlight ? k + highlighted : k), surface, px, top, nullptr);
+		yield_icon(highlight ? k + highlighted : k)->draw(surface, px, top, nullptr);
 	};
 	const std::pair<uint32_t, int32_t> rows[] = {{food_icon, food}, {shield_icon, shields}, {commerce_icon, commerce}};
 	if (half_tile() >= half) {
@@ -87,7 +87,7 @@ void draw_tile_yields(Map* map, Surface* surface, int32_t x, int32_t y, int32_t 
 		for (const auto& [k, n] : rows)
 			for (int32_t i = 0; i < n; ++i, at += step) draw(k, at);
 	}
-	if (!total) engine::sprite_draw(yield_icon(no_yield_icon), surface, at, top, nullptr);
+	if (!total) yield_icon(no_yield_icon)->draw(surface, at, top, nullptr);
 }
 
 } // namespace civ3::ui

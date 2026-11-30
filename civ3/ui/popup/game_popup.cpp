@@ -42,16 +42,16 @@ void civ3::Popup::destruct() {
 	popup->choices_storage.destruct();
 	popup->texts.destruct_base();
 	popup->script_button_labels.destruct_base();
-	engine::sprite_release(&popup->picture_sprite);
+	popup->picture_sprite.release();
 	ui::button_destruct(&popup->cancel_button);
 	ui::button_destruct(&popup->ok_button);
-	engine::arena_destruct(&popup->choices_arena);
-	engine::form_destruct(form);
+	popup->choices_arena.Arena::destruct();
+	form->Form::destruct();
 }
 
 void civ3::GamePopup::destruct() {
 	GamePopup* self = this;
-	engine::form_destruct(&self->head);
+	self->head.Form::destruct();
 	self->Popup::destruct();
 }
 

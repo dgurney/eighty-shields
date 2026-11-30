@@ -51,7 +51,7 @@ struct Draw {
 
 	Surface* surface() { return static_cast<Surface*>(self); }
 	char* label(uint32_t offset) const {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	}
 	char* set_text(char* text) {
 		self->text[0] = 0;
@@ -64,31 +64,31 @@ struct Draw {
 	uint32_t length() const { return static_cast<uint32_t>(self->text.size()); }
 	void font(int32_t size) {
 		DrawingFont* f = civ3::ui::font_get(size, 0);
-		civ3::engine::surface_set_font(surface(), f, nullptr, nullptr, nullptr);
+		surface()->Surface::set_font(f, nullptr, nullptr, nullptr);
 	}
-	void style(uint32_t colour) { civ3::engine::surface_set_style0(surface(), colour, ~0u, 2, 2); }
+	void style(uint32_t colour) { surface()->Surface::set_style0(colour, ~0u, 2, 2); }
 	void spread() const { civ3::engine::text_spread(text(), 0x104, 0x20, 2); }
 	void text_at(int32_t x, int32_t y) {
-		civ3::engine::surface_draw_text(surface(), text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length()));
+		surface()->Surface::draw_text(text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length()));
 	}
 	void centred(int32_t x, int32_t y, int32_t width) {
-		civ3::engine::surface_draw_text_centered(surface(), text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(length()));
+		surface()->Surface::draw_text_centered(text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(length()));
 	}
 	void in_rect(UiRect* rect) {
-		civ3::engine::surface_draw_text_in_rect(surface(), text(), static_cast<Clip*>(rect), static_cast<int32_t>(length()));
+		surface()->Surface::draw_text_in_rect(text(), static_cast<Clip*>(rect), static_cast<int32_t>(length()));
 	}
 	void in(int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::engine::surface_draw_text_in(surface(), text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<int32_t>(length()));
+		surface()->Surface::draw_text_in(text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<int32_t>(length()));
 	}
 	void sprite(Sprite* s, int32_t x, int32_t y) {
-		civ3::engine::sprite_draw(s, surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		s->draw(surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	}
 	void fill(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t colour) const {
-		civ3::engine::window_fill_rect(static_cast<civ3::Form*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), colour);
+		static_cast<civ3::Form*>(self)->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), colour);
 	}
 	bool hosts() const { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 	int32_t width(const char* s) {
-		return static_cast<int32_t>(civ3::engine::surface_text_width(surface(), s));
+		return static_cast<int32_t>(surface()->Surface::text_width(s));
 	}
 	void fit(int32_t room) {
 		const auto fits = [&] {
@@ -156,7 +156,7 @@ void civ3::MpSession::paint() {
 void civ3::MpSession::draw_session_frame() {
 	MpSession* self = this;
 	ui::Draw d{self};
-	civ3::engine::sprite_draw(&self->background, self ? d.surface() : nullptr, 0, 0, nullptr);
+	self->background.draw(self ? d.surface() : nullptr, 0, 0, nullptr);
 	d.style(ui::black);
 	d.font(0x18);
 	d.set_text(d.label(0x3c8));
@@ -285,7 +285,7 @@ void civ3::MpSession::draw_rules() {
 			d.style(ui::black);
 			box = &check_box_sprites()[0];
 		}
-		if (editable) civ3::engine::sprite_draw(box, d.surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		if (editable) box->draw(d.surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		d.set_text(d.label(0x89c + 4 * static_cast<uint32_t>(k)));
 		d.text_at(x + 0x14, y);
 	}
@@ -695,28 +695,28 @@ void civ3::MpSession::draw_messages() {
 	DrawingFont* f2 = civ3::ui::font_get(0x10, 2);
 	DrawingFont* f1 = civ3::ui::font_get(0x10, 1);
 	DrawingFont* f0 = civ3::ui::font_get(0x10, 0);
-	civ3::engine::surface_set_font(surface, f0, f1, f2, nullptr);
+	surface->Surface::set_font(f0, f1, f2, nullptr);
 	const auto ring = [](int32_t v) { return v % 256; };
 	const int32_t last = self->last_message;
 	const int32_t shown = ring(last - self->first_message + 0x100);
 	int32_t k = ring(self->messages_scroll - shown + last + 0xff);
 	if (self->messages[k].empty()) return;
-	const auto line = [&] { return static_cast<int32_t>(civ3::engine::surface_line_height(surface)); };
+	const auto line = [&] { return static_cast<int32_t>(surface->Surface::line_height()); };
 	const int32_t five = 5 * line();
 	const int32_t top = 0x2c0 - 5 * line();
 	clip->left = 0x17e;
 	clip->top = top;
 	clip->right = 0x3c2;
 	clip->bottom = top + five;
-	civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(clip));
+	surface->Surface::set_clip(static_cast<civ3::Clip*>(clip));
 	const auto colour = [&](int32_t m) {
 		const int32_t own = self->message_colors[m];
 		d.style(own ? static_cast<uint32_t>(own) : ui::message);
 	};
 	const auto draw = [&](int32_t m, int32_t y) {
-		return static_cast<int32_t>(civ3::engine::surface_draw_wrapped_at(surface, self->messages[m].ptr(), 0x17e, y, 0x244));
+		return static_cast<int32_t>(surface->Surface::draw_wrapped_at(self->messages[m].ptr(), 0x17e, y, 0x244));
 	};
-	const auto restore = [&] { civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(saved)); };
+	const auto restore = [&] { surface->Surface::set_clip(static_cast<civ3::Clip*>(saved)); };
 	int32_t& lines = self->message_lines[k];
 	if (lines == -1) {
 		// Unmeasured message: draw on last line and count overflow lines.

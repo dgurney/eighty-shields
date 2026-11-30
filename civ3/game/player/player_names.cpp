@@ -117,7 +117,7 @@ void civ3::Player::leader_pronoun(char* out, int32_t size) {
 	Player* p = this;
 	const uint32_t key = p->leader_gender() == 1 ? 0xea : 0xe9;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(key)];
-	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	char* const text = civ3::the_text_buffer().check_ptr(label);
 	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
 	civ3::engine::text_change_case(out, 0);
 }
@@ -127,7 +127,7 @@ void civ3::Player::leader_possessive(char* out, int32_t size) {
 	Player* p = this;
 	const uint32_t key = p->leader_gender() == 1 ? 0xe8 : 0xe7;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(key)];
-	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	char* const text = civ3::the_text_buffer().check_ptr(label);
 	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
 	civ3::engine::text_change_case(out, 0);
 }

@@ -39,7 +39,7 @@ uint32_t make_window(ListBoxBase* part, Form* form, Window* parent, int32_t x, i
 	part->x = x;
 	part->y = y;
 	if (!(parent->flags & 0x1000)) flags |= 0x100000;
-	return engine::window_create(form, x, y, part->window_width, part->window_height, static_cast<const char*>(nullptr), flags, parent, nullptr, nullptr);
+	return form->Form::create(x, y, part->window_width, part->window_height, static_cast<const char*>(nullptr), flags, parent, nullptr, nullptr);
 }
 
 } // namespace
@@ -67,7 +67,7 @@ uint32_t civ3::RadioList::reset_list() {
 	RadioList* self = this;
 	ui::reset_fields(self);
 	ui::list_part_reset(self->base());
-	return engine::form_reset(self->window());
+	return self->window()->Form::reset_form();
 }
 
 namespace civ3::ui {
@@ -89,12 +89,12 @@ uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t 
 	ListBoxBase* base = self->base();
 	Surface* surface = self->window();
 	const auto set_style = [&]<auto SetStyle>(uint32_t index) {
-		SetStyle(surface, base->text_colors[static_cast<int32_t>(index)], base->shadow_colors[static_cast<int32_t>(index)], base->shadow_dx[static_cast<int32_t>(index)], base->shadow_dy[static_cast<int32_t>(index)]);
+		(surface->*SetStyle)(base->text_colors[static_cast<int32_t>(index)], base->shadow_colors[static_cast<int32_t>(index)], base->shadow_dx[static_cast<int32_t>(index)], base->shadow_dy[static_cast<int32_t>(index)]);
 	};
-	set_style.template operator()<engine::surface_set_style0>(0);
-	set_style.template operator()<engine::surface_set_style_braces>(1);
-	set_style.template operator()<engine::surface_set_style_brackets>(2);
-	engine::surface_set_font(surface, static_cast<DrawingFont*>(base->fonts[0]), static_cast<DrawingFont*>(base->fonts[1]), static_cast<DrawingFont*>(base->fonts[2]), nullptr);
+	set_style.template operator()<&civ3::Surface::set_style0>(0);
+	set_style.template operator()<&civ3::Surface::set_style_braces>(1);
+	set_style.template operator()<&civ3::Surface::set_style_brackets>(2);
+	surface->Surface::set_font(static_cast<DrawingFont*>(base->fonts[0]), static_cast<DrawingFont*>(base->fonts[1]), static_cast<DrawingFont*>(base->fonts[2]), nullptr);
 	return 0;
 }
 
@@ -135,7 +135,7 @@ civ3::RadioList* delete_radio_list(civ3::Form* form, uint32_t flags) {
 	civ3::RadioList* self = civ3::RadioList::from_form(form);
 	civ3::ui::radio_list_destruct(form);
 	civ3::ui::list_part_destruct(self->fixed_part());
-	civ3::engine::form_destruct(form);
+	form->Form::destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }

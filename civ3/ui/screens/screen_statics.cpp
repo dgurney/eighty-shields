@@ -92,7 +92,7 @@ uint32_t construct_static(Object& self) {
 }
 
 void destruct_sprite(Sprite* s) {
-	civ3::engine::sprite_release(s);
+	s->release();
 }
 uint32_t destroy_sprite(Sprite* sprite) {
 	destruct_sprite(sprite);
@@ -538,7 +538,7 @@ void civ3::HistoryBook::destruct() {
 	for (uint32_t i = 0; i < HistoryBook::rank_count; ++i) free_text(book->ranks[i]);
 	book->picture_path[0] = 0;
 	book->text_path[0] = 0;
-	civ3::engine::sprite_release(&book->picture);
+	book->picture.release();
 	civ3::crt::eh_vector_destructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, &civ3::ui::history_book_entry_destruct);
 	civ3::crt::eh_vector_destructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, &civ3::ui::history_book_entry_destruct);
 	book->GamePopup::destruct();
@@ -582,7 +582,7 @@ uint32_t civ3::HallOfFame::destruct() {
 	bar->reset_bar();
 	civ3::ui::button_destruct(&bar->last);
 	civ3::ui::button_destruct(&bar->first);
-	civ3::engine::form_destruct(bar);
+	bar->Form::destruct();
 	for (civ3::HighScoreList* list : {&hof->shown, &hof->scores}) {
 		list->cursor = list->first;
 		while (list->cursor) {
@@ -593,7 +593,7 @@ uint32_t civ3::HallOfFame::destruct() {
 	}
 	civ3::ui::button_destruct(&hof->button);
 	for (Sprite* s : {&hof->unused_1e2c, &hof->unused_1e00, &hof->background}) destruct_sprite(s);
-	return civ3::engine::form_destruct(hof);
+	return hof->Form::destruct();
 }
 void civ3::HallOfFame::delete_instance(uint32_t a0) {
 	HallOfFame* self = this;
@@ -631,14 +631,14 @@ civ3::ui::UnusedForm* civ3::ui::unused_form_construct(UnusedForm* self) {
 void civ3::ui::UnusedForm::paint() {
 	UnusedForm* self = this;
 	civ3::JglSurface* surface = civ3::drawing_surface(self);
-	civ3::engine::form_clear(self, surface ? surface->get_clear_colour() : 0xffu);
+	self->Form::clear(surface ? surface->get_clear_colour() : 0xffu);
 	reinterpret_cast<civ3::Advisor*>(self)->Advisor::paint();
 }
 uint32_t civ3::ui::UnusedForm::destruct() {
 	UnusedForm* self = this;
 	new (self) civ3::ui::UnusedForm;
 	destruct_sprite(&self->sprite);
-	return civ3::engine::form_destruct(self);
+	return self->Form::destruct();
 }
 void civ3::ui::UnusedForm::delete_instance(uint32_t a0) {
 	UnusedForm* self = this;
@@ -662,7 +662,7 @@ uint32_t civ3::ui::TileInfo::destruct() {
 	new (self) civ3::ui::TileInfo;
 	civ3::ui::button_destruct(&self->close_button);
 	destruct_sprite(&self->background);
-	return civ3::engine::form_destruct(self);
+	return self->Form::destruct();
 }
 void civ3::ui::TileInfo::delete_instance(uint32_t a0) {
 	TileInfo* self = this;
@@ -680,7 +680,7 @@ void civ3::ui::TileInfo::click(int32_t, int32_t) {
 }
 uint32_t civ3::ui::TileInfo::command(int32_t command) {
 	TileInfo* self = this;
-	if (command == 0xa) civ3::engine::form_reset(self);
+	if (command == 0xa) self->Form::reset_form();
 	return 0u;
 }
 uint32_t civ3::ui::TileInfo::on_key(uint32_t, uint32_t key) {
@@ -710,9 +710,9 @@ uint32_t civ3::WonderSplash::destruct() {
 	civ3::RadioList* choices = &self->choices;
 	civ3::ui::radio_list_destruct(choices->fixed_form());
 	civ3::ui::list_part_destruct(choices->fixed_part());
-	civ3::engine::form_destruct(choices->fixed_form());
+	choices->fixed_form()->Form::destruct();
 	civ3::crt::eh_vector_destructor_iterator(&self->eye, Sprite::size, std::size(self->eye), &civ3::engine::sprite_destruct);
-	return civ3::engine::form_destruct(self);
+	return self->Form::destruct();
 }
 void civ3::WonderSplash::delete_instance(uint32_t a0) {
 	WonderSplash* self = this;
@@ -757,13 +757,13 @@ uint32_t civ3::ui::tutorial_destruct(Tutorial* self) {
 		self->on = 0;
 	}
 	the_tutorial_screen().lesson_popup.GamePopup::destruct();
-	civ3::engine::dataio_destruct(self);
+	self->DataIO::destruct();
 	return 0u;
 }
 civ3::Tutorial* civ3::ui::tutorial_delete(Tutorial* self, uint32_t flags) { return delete_with<&tutorial_destruct>(self, flags); }
 uint32_t civ3::ui::tutorial_popup_destruct(GamePopup* self) {
 	Popup* popup = self;
-	civ3::engine::form_destruct(&self->head);
+	self->head.Form::destruct();
 	new (popup) civ3::Popup;
 	popup->reset_popup();
 	civ3::ui::table_destruct(&popup->table);
@@ -771,19 +771,19 @@ uint32_t civ3::ui::tutorial_popup_destruct(GamePopup* self) {
 	Form* choices_form = choices->virtual_form();
 	civ3::ui::popup_choices_destruct_members(choices_form);
 	civ3::ui::list_part_destruct(choices->virtual_part());
-	civ3::engine::form_destruct(choices_form);
+	choices_form->Form::destruct();
 	for (NameList* list : {&popup->texts, &popup->script_button_labels}) {
 		list->destruct_base();
 	}
 	Sprite* sprite = &popup->picture_sprite;
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 	for (Button* button : {&popup->cancel_button, &popup->ok_button}) {
 		new (button) civ3::Button;
-		civ3::engine::button_destruct_members(button);
+		button->Button::destruct_members();
 		static_cast<civ3::Button*>(button)->base_destruct();
 	}
-	civ3::engine::arena_destruct(&popup->choices_arena);
-	return civ3::engine::form_destruct(popup);
+	popup->choices_arena.Arena::destruct();
+	return popup->Form::destruct();
 }
 civ3::GamePopup* civ3::ui::tutorial_popup_delete(GamePopup* self, uint32_t flags) { return delete_with<&tutorial_popup_destruct>(self, flags); }
 

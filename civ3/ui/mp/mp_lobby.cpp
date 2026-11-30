@@ -292,7 +292,7 @@ void destruct_scroll_bar(ScrollBar* bar) {
 	bar->reset_bar();
 	button_destruct(&bar->last);
 	civ3::ui::button_destruct(&bar->first);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(bar));
+	static_cast<civ3::Form*>(bar)->Form::destruct();
 }
 
 } // namespace
@@ -317,14 +317,14 @@ void civ3::MpLobby::destruct() {
 	Form* form = static_cast<Form*>(field);
 	new (form) civ3::TextField;
 	field->clear_field();
-	civ3::engine::timer_destruct(&field->blink_timer);
+	field->blink_timer.destruct();
 	civ3::ui::scroll_bar_destruct(&field->scroll_bar);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
+	static_cast<civ3::Form*>(field)->Form::destruct();
 	for (MpGame* list : {&self->games[0], &self->rooms[0]})
 		crt::eh_vector_destructor_iterator(list, MpGame::size, MpLobby::games_max, &::civ3::ui::mp_game_destruct);
 	// The sprites' destructors, inlined: each one's vtable, then its release.
 	const auto release = [&](Sprite* s) {
-		civ3::engine::sprite_release(s);
+		s->release();
 	};
 	release(&self->wide_box);
 	crt::eh_vector_destructor_iterator(&self->small_boxes[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
@@ -333,7 +333,7 @@ void civ3::MpLobby::destruct() {
 	release(&self->bar);
 	release(&self->background);
 	ui::button_destruct(&self->exit_button);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::MpLobby::delete_instance(uint32_t flags) {
@@ -366,7 +366,7 @@ void civ3::MpLobby::load_art() {
 	const auto read = [&](const char* path) {
 		char* const file =
 		    civ3::the_scenario().resolve(static_cast<const char*>(path), true);
-		civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(file, nullptr, 0, 0x100, 2);
 	};
 	// A picture whole: its jgl surface's height and width (slots 0xdc and
 	// 0xd8), none without one.
@@ -378,8 +378,8 @@ void civ3::MpLobby::load_art() {
 			engine::WindowSurface* again = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 			width = again ? again->get_width() : 0;
 		}
-		civ3::engine::sprite_from_surface(s, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
-		civ3::engine::surface_release(surface);
+		s->from_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+		surface->Surface::release_surface();
 	};
 	read(::source_literals::str_lobby_background.ptr());
 	whole(&self->background);
@@ -387,11 +387,11 @@ void civ3::MpLobby::load_art() {
 	whole(&self->bar);
 	read(::civ3::source_literals::str_lobby_buttons.ptr());
 	for (uint32_t k = 0; k < 3; ++k)
-		civ3::engine::sprite_from_surface(&self->small_boxes[k], surface, 0, static_cast<int32_t>(0x10 * k), 0x2b, 0x10, 1, 1);
-	civ3::engine::sprite_from_surface(&self->arrow_ascending, surface, 0, 0x3d, 0x1d, 0x18, 1, 1);
-	civ3::engine::sprite_from_surface(&self->arrow_descending, surface, 0x1d, 0x3d, 0x1d, 0x18, 1, 1);
-	civ3::engine::sprite_from_surface(&self->wide_box, surface, 0, 0xa6, 0x36, 0x10, 1, 1);
-	civ3::engine::surface_release(surface);
+		self->small_boxes[k].from_surface(surface, 0, static_cast<int32_t>(0x10 * k), 0x2b, 0x10, 1, 1);
+	self->arrow_ascending.from_surface(surface, 0, 0x3d, 0x1d, 0x18, 1, 1);
+	self->arrow_descending.from_surface(surface, 0x1d, 0x3d, 0x1d, 0x18, 1, 1);
+	self->wide_box.from_surface(surface, 0, 0xa6, 0x36, 0x10, 1, 1);
+	surface->Surface::release_surface();
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -402,7 +402,7 @@ void civ3::MpLobby::setup() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(static_cast<civ3::Form*>(self), (sw - 0x400) / 2, (sh - 0x300) / 2, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	static_cast<civ3::Form*>(self)->Form::create((sw - 0x400) / 2, (sh - 0x300) / 2, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	for (uint32_t k = 0; k < MpLobby::games_max; ++k) {
 		ui::reset_game(&self->rooms[k]);
 		ui::reset_game(&self->games[k]);
@@ -431,7 +431,7 @@ void civ3::MpLobby::setup() {
 	field->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	field->set_limit(0x104);
 	field->background = static_cast<int32_t>(0x80007fdbu);
-	civ3::engine::surface_set_style0(field, 0x80000000, static_cast<uint32_t>(-1), 2, 2);
+	field->Surface::set_style0(0x80000000, static_cast<uint32_t>(-1), 2, 2);
 	field->frame_dark = static_cast<int32_t>(0x800056b2u);
 	field->frame_light = static_cast<int32_t>(0x800056b2u);
 	field->selected_text = static_cast<int32_t>(0x80000000u);
@@ -440,7 +440,7 @@ void civ3::MpLobby::setup() {
 	field->padding = 4;
 	Surface* font_surface = field;
 	DrawingFont* main_font = civ3::ui::font_get(0x10, 0);
-	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
+	font_surface->Surface::set_font(main_font, nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(field)->open(0);
 	static_cast<::civ3::Window*>(field)->refresh();
 	self->chat_scroll.create(0x3d9, 0x25c, 0x18, 0x60, static_cast<Window*>(self), 0, 0);
@@ -494,17 +494,17 @@ void civ3::MpLobby::setup() {
 	// description box.
 	civ3::engine::surface_construct(surface);
 	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
-	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
-		civ3::engine::sprite_copy_surface(&self->direct_ip_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
-	civ3::engine::surface_release(surface);
+		self->direct_ip_sprites[k].copy_surface(surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
+	surface->Surface::release_surface();
 	Sprite* image = &self->direct_ip_sprites[0];
 	Button* direct_ip = &self->direct_ip_button;
 	direct_ip->create_button(static_cast<const char*>(civ3::labels::get(labels::direct_ip)), 0, 0x44, 0x1fa, image->width, image->height, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) direct_ip->images[k] = &self->direct_ip_sprites[k];
 	Surface* direct_ip_surface = direct_ip;
 	DrawingFont* direct_ip_font = civ3::ui::font_get(0xe, 0);
-	engine::surface_set_font(direct_ip_surface, direct_ip_font, nullptr, nullptr, nullptr);
+	direct_ip_surface->Surface::set_font(direct_ip_font, nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(direct_ip)->refresh();
 	static_cast<::civ3::Window*>(direct_ip)->close();
 	static_cast<::civ3::Window*>(direct_ip)->open(0);
@@ -602,13 +602,13 @@ int32_t civ3::MpLobby::run_screen() {
 	static_cast<::civ3::Window*>(&self->exit_button)->open(0);
 	civ3::ui::close_popups(false);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
-	civ3::engine::sprite_release(&self->background);
+	self->background.release();
 	return self->result;
 }
 
 int32_t civ3::MpLobby::poll() {
 	MpLobby* self = this;
-	civ3::engine::surface_reset_links(self);
+	self->Surface::reset_links();
 	if (self->chat_overflowed) {
 		self->chat_overflowed = 0;
 		static_cast<::civ3::Window*>(self)->refresh();

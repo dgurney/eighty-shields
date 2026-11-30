@@ -61,7 +61,7 @@ MainScreen* main_screen_dataio_delete(DataIO* part, uint32_t flags) {
 	return self;
 }
 
-uint32_t main_screen_record_size(DataIO* dataio) { return civ3::engine::dataio_record_size(dataio); }
+uint32_t main_screen_record_size(DataIO* dataio) { return dataio->DataIO::block_record_size(); }
 
 } // namespace civ3::ui
 
@@ -107,7 +107,7 @@ int32_t civ3::MainScreen::end_mode() {
 	if (self->mode) {
 		self->mode = 0;
 		self->mode_5 = 0;
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
+		static_cast<civ3::Window*>(self)->Window::set_cursor(MainScreen::mode_7f00);
 		civ3::engine::cursor_update();
 	}
 	self->unknown_4ed4 = -1;
@@ -152,7 +152,7 @@ void civ3::MainScreen::route_key(int32_t key, int32_t down) {
 		else
 			civ3::net::voice_transmit_stop();
 	}
-	civ3::engine::window_route_key(static_cast<civ3::Window*>(self), static_cast<uint32_t>(key), static_cast<uint32_t>(down));
+	static_cast<civ3::Window*>(self)->Window::route_key(static_cast<uint32_t>(key), static_cast<uint32_t>(down));
 }
 
 void civ3::MainScreen::play_ambient_sound() {
@@ -163,12 +163,12 @@ void civ3::MainScreen::play_ambient_sound() {
 	const int32_t pick = static_cast<int32_t>(civ3::crt::rand()) % 8;
 	self->ambient_sound = 0x3e - static_cast<int32_t>(static_cast<uint32_t>(pick) & 0xffff);
 	const auto sound = [&]() -> auto& { return interface_sounds()[self->ambient_sound]; };
-	civ3::engine::sound_set_pan(&sound(), static_cast<uint32_t>(pan));
+	sound().set_pan(static_cast<uint32_t>(pan));
 	const int32_t pitch = static_cast<int32_t>((static_cast<int32_t>(civ3::crt::rand()) % 0x4b0) & 0xffff) - 0x258;
-	civ3::engine::sound_set_pitch(&sound(), static_cast<uint32_t>(pitch));
-	civ3::engine::sound_play(&sound());
+	sound().set_pitch(static_cast<uint32_t>(pitch));
+	sound().wave_play();
 	const uint32_t wait = (static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % 0x7530) & 0xffff) + 0x7530;
-	civ3::engine::timer_set(&self->turn_timer, &ui::main_screen_timer_tick, self, wait, 5);
+	self->turn_timer.set(&ui::main_screen_timer_tick, self, wait, 5);
 }
 
 namespace civ3::ui {
@@ -217,7 +217,7 @@ void civ3::ContextMenu::split(int32_t first, int32_t last, int32_t count) {
 	scroll->arrow_shown = 1;
 	for (int32_t i = self->count - 1; i >= scroll->first + scroll->page; --i) hide(i);
 	const char* const label = text_labels()[0xb98 / sizeof(uint32_t)];
-	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	char* const text = civ3::the_text_buffer().check_ptr(label);
 	add_item(-2, reinterpret_cast<int8_t*>(text), false, nullptr);
 	set_state(-2, &menu_scroll_arrows()[1]);
 }

@@ -91,20 +91,20 @@ bool changed(char* path, civ3::FixedString<0x104>& kept) {
 
 template <size_t N>
 void read_lines(TextReader* reader, char* file, const char* section, civ3::FixedString<0x104> (&output)[N]) {
-	if (engine::text_reader_open(reader, static_cast<const char*>(file), section)) return;
+	if (reader->open(static_cast<const char*>(file), section)) return;
 	for (uint32_t k = 0; k < N; ++k)
-		ui::copy_art_line(output[k], engine::text_reader_read_line(reader));
+		ui::copy_art_line(output[k], reader->read_line());
 }
 
 void cut(Sprite* to, Surface* surface, int32_t x, int32_t y, int32_t w, int32_t h) {
-	engine::sprite_from_surface(to, surface, x, y, w, h, 1, 1);
+	to->from_surface(surface, x, y, w, h, 1, 1);
 }
 
 void copy_whole(Sprite* to, Surface* surface) {
 	JglSurface* jgl(surface->jgl_surface);
 	const int32_t h = jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	const int32_t w = jgl ? static_cast<int32_t>(static_cast<JglSurface*>(surface->jgl_surface)->get_width()) : 0;
-	engine::sprite_copy_surface(to, surface, 0, 0, w, h, 1, 1);
+	to->copy_surface(surface, 0, 0, w, h, 1, 1);
 }
 
 } // namespace
@@ -125,7 +125,7 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 		temp_str().assign(path);
 		Palette*& slot = self->palettes[k];
 		if (Palette* old = slot; old) {
-			engine::palette_destruct(old);
+			old->destruct();
 			crt::operator_delete(old);
 			slot = nullptr;
 		}
@@ -133,7 +133,7 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 		if (palette) palette = engine::palette_construct(palette);
 		slot = palette;
 		char* const file = resolve(temp_str().ptr());
-		if (engine::pcx_read(surface, file, slot, 0, 0xff, 0)) {
+		if (surface->Surface::read_pcx(file, slot, 0, 0xff, 0)) {
 			result = 7;
 			break;
 		}
@@ -153,7 +153,7 @@ void civ3::CitizenArt::load_heads() {
 	constexpr int32_t rows[4] = {1, 0, 3, 2};
 	char* const file = resolve(::civ3::image_strings::citizen_heads_file());
 	if (changed(file, self->heads_file)) {
-		engine::pcx_read(surface, file, nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(file, nullptr, 0, 0x100, 2);
 		auto& sprites = self->sprites;
 		for (uint32_t era = 0; era < 4; ++era) {
 			for (uint32_t kind = 0; kind < 4; ++kind) {
@@ -172,7 +172,7 @@ void civ3::CitizenArt::load_heads() {
 				cut(&sprites[static_cast<int32_t>(to + 4 * 13 * 5)], surface, x + 0xfa, y, 0x31, 0x31);
 			}
 		}
-		engine::surface_release(surface);
+		surface->Surface::release_surface();
 	}
 	engine::surface_destruct(surface);
 }
@@ -185,17 +185,17 @@ void civ3::CitizenArt::load_texts() {
 	engine::text_reader_construct(reader);
 	char* const file = resolve(::civ3::image_strings::citizen_labels_file());
 	if (changed(file, self->texts_file)) {
-		engine::text_reader_init(reader, 0x104);
-		engine::text_reader_open(reader, static_cast<const char*>(file), ::source_literals::str_citizen_descriptions.ptr());
+		reader->init(0x104);
+		reader->open(static_cast<const char*>(file), ::source_literals::str_citizen_descriptions.ptr());
 		for (uint32_t k = 0; k < std::size(self->description_templates); ++k)
-			ui::copy_art_line(self->description_templates[k], engine::text_reader_read_line(reader));
-		engine::text_reader_close(reader);
-		engine::text_reader_open(reader, static_cast<const char*>(file), ::source_literals::str_citizen_unhappy_reasons.ptr());
+			ui::copy_art_line(self->description_templates[k], reader->read_line());
+		reader->close();
+		reader->open(static_cast<const char*>(file), ::source_literals::str_citizen_unhappy_reasons.ptr());
 		for (uint32_t k = 0; k < std::size(self->unhappiness_reasons); ++k)
-			ui::copy_art_line(self->unhappiness_reasons[k], engine::text_reader_read_line(reader));
-		engine::text_reader_close(reader);
+			ui::copy_art_line(self->unhappiness_reasons[k], reader->read_line());
+		reader->close();
 	}
-	engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 }
 
 void civ3::CitizenArt::load() {
@@ -217,14 +217,14 @@ void civ3::MainScreen::load_leaders() {
 		const char* const key = scenario->civilizations[static_cast<uint32_t>(i)].civilopedia.ptr();
 		if (engine::text_open(static_cast<const char*>(icons), key)) {
 			char* const mystery = resolve(::source_literals::str_foreign_mystery.ptr());
-			engine::pcx_read(surface, mystery, nullptr, 0, 0x100, 1);
+			surface->Surface::read_pcx(mystery, nullptr, 0, 0x100, 1);
 			for (uint32_t k = 0; k < 12; ++k)
-				engine::sprite_copy_surface(&pictures[static_cast<int32_t>(to++)], surface, 0, 0, 0x72, 0x72, 1, 1);
+				pictures[static_cast<int32_t>(to++)].copy_surface(surface, 0, 0, 0x72, 0x72, 1, 1);
 		} else {
 			engine::text_read_line();
 			char* const name = engine::text_read_line();
 			char* const sheet = resolve(static_cast<const char*>(name));
-			engine::pcx_read(surface, sheet, nullptr, 0, 0x100, 2);
+			surface->Surface::read_pcx(sheet, nullptr, 0, 0x100, 2);
 			for (int32_t x = 0; x < 4 * 0x73; x += 0x73)
 				for (int32_t y = 0; y < 3 * 0x73; y += 0x73)
 					cut(&pictures[static_cast<int32_t>(to++)], surface, x, y, 0x72, 0x72);
@@ -240,12 +240,12 @@ void civ3::AdvisorsForm::load_texts() {
 	engine::text_reader_construct(reader);
 	char* const file = resolve(::civ3::image_strings::labels_file());
 	if (changed(file, self->loaded_labels)) {
-		engine::text_reader_init(reader, 0x104);
+		reader->init(0x104);
 		read_lines(reader, file, ::source_literals::str_advisors_section.ptr(), self->tab_names);
 		read_lines(reader, file, ::source_literals::str_advisor_moods.ptr(), self->mood_names);
-		engine::text_reader_close(reader);
+		reader->close();
 	}
-	engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 }
 
 void civ3::AdvisorsForm::load() {
@@ -255,7 +255,7 @@ void civ3::AdvisorsForm::load() {
 	engine::surface_construct(surface);
 	const auto read = [&](char* file, civ3::FixedString<0x104>& kept, uint32_t mode, const char* name) {
 		if (!changed(file, kept)) return false;
-		return engine::pcx_read(surface, name, nullptr, 0, 0x100, mode) == 0;
+		return surface->Surface::read_pcx(name, nullptr, 0, 0x100, mode) == 0;
 	};
 	const auto backgrounds = ::source_literals::advisor_background_files.ptr();
 	for (uint32_t k = 0; k < 10; ++k) {

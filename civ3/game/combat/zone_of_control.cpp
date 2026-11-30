@@ -100,7 +100,7 @@ void animate(civ3::Fighter* f, Unit* by, Unit* u, int32_t to_x, int32_t to_y, in
 	}
 	civ3::game::the_interface().set_animating(true);
 	if (by->state != fortified &&
-	    static_cast<uint8_t>(civ3::engine::unit_type_art_has(static_cast<civ3::UnitTypeArt*>(a->info), Animation::fortify))) {
+	    static_cast<uint8_t>(static_cast<civ3::UnitTypeArt*>(a->info)->has(Animation::fortify))) {
 		if (civ3::net::is_multiplayer()) {
 			const uint32_t tick = ticks();
 			civ3::mp::queue_animation(by->id, Animation::fortify, -1, tick);

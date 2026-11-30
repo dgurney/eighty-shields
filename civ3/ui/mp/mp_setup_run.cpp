@@ -112,10 +112,10 @@ void civ3::MpSession::load_art() {
 	Scenario* scenario = &civ3::the_scenario();
 	const auto read = [&](const char* name, uint32_t flags) {
 		char* const path = scenario->resolve(static_cast<const char*>(name), true);
-		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, flags);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, flags);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::engine::sprite_from_surface(sprite, surface, x, y, w, h, 1, 1);
+		sprite->from_surface(surface, x, y, w, h, 1, 1);
 	};
 	civ3::engine::surface_construct(surface);
 	read(::source_literals::str_mp_setup_background.ptr(), 2);
@@ -126,7 +126,7 @@ void civ3::MpSession::load_art() {
 			width = static_cast<int32_t>(again->get_width());
 	}
 	cut(&self->background, 0, 0, width, height);
-	civ3::engine::surface_release(surface);
+	surface->Surface::release_surface();
 	read(::civ3::source_literals::str_lobby_buttons.ptr(), 2);
 	cut(&self->ready_sprites[0], 0, 0xbc, 0x18, 0x17);
 	cut(&self->ready_sprites[1], 0, 0xec, 0x18, 0x17);
@@ -135,14 +135,14 @@ void civ3::MpSession::load_art() {
 	cut(&self->unknown_sprites_25898[1], 0, 0xd4, 0x18, 0x17);
 	cut(&self->unknown_sprites_25898[2], 0x19, 0xd4, 0x18, 0x17);
 	cut(&self->unknown_sprites_2591c[0], 0, 0xbc, 0x18, 0x17);
-	civ3::engine::surface_release(surface);
+	surface->Surface::release_surface();
 	read(::source_literals::str_espionage_parts2.ptr(), 2);
 	cut(&self->unknown_sprites_2591c[2], 0, 0, 0x18, 0x17);
 	cut(&self->unknown_sprites_2591c[1], 0, 0x19, 0x18, 0x17);
 	read(::civ3::source_literals::str_civilopedia_description_box.ptr(), 1);
 	for (uint32_t k = 0; k < 3; ++k)
-		civ3::engine::sprite_copy_surface(&self->limits_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
-	civ3::engine::surface_release(surface);
+		self->limits_sprites[k].copy_surface(surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
+	surface->Surface::release_surface();
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -213,7 +213,7 @@ void civ3::MpSession::fill_civs() {
 		ui::set_text(self, civ3::labels::get(0x478));
 		ui::add(slot, self->text.ptr(), civ);
 		slot->create(0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, static_cast<civ3::Window*>(self), 0);
-		civ3::engine::surface_set_font(&slot->field, ui::font(0xe), nullptr, nullptr, nullptr);
+		slot->field.Surface::set_font(ui::font(0xe), nullptr, nullptr, nullptr);
 		slot->id = MpSetupSlot::first_civ + k;
 		// The rows' cursor on random's (the civilizations' count), inlined.
 		NameList* rows = &slot->drop()->box()->base()->rows;
@@ -270,7 +270,7 @@ void civ3::MpSession::fill_settings() {
 	for (int32_t k = 0; k < 11; ++k) {
 		MpSetupSlot* slot = setting(k);
 		slot->create(0x2c, 0xaa + 0x2d * k, 0x112, 0x96, static_cast<civ3::Window*>(self), 0);
-		civ3::engine::surface_set_font(&slot->field, ui::font(0xe), nullptr, nullptr, nullptr);
+		slot->field.Surface::set_font(ui::font(0xe), nullptr, nullptr, nullptr);
 		slot->id = k;
 		static_cast<civ3::Picker*>(slot)->reset();
 	}
@@ -283,7 +283,7 @@ void civ3::MpSession::fill_players(int32_t) {
 	MpSession* self = this;
 	Surface* surface = static_cast<Surface*>(self);
 	const auto width = [&](const char* text) {
-		return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text));
+		return static_cast<int32_t>(surface->Surface::text_width(text));
 	};
 	// Whether the name fits the field with the ellipsis after it.
 	const auto fits = [&] {
@@ -318,7 +318,7 @@ void civ3::MpSession::fill_players(int32_t) {
 			ui::add(slot, self->text.ptr(), mp_player::person);
 		}
 		slot->create(0x194, 0x78 + MpSession::row_height * k, 0x111, 0x82, static_cast<civ3::Window*>(self), 0);
-		civ3::engine::surface_set_font(&slot->field, ui::font(0xe), nullptr, nullptr, nullptr);
+		slot->field.Surface::set_font(ui::font(0xe), nullptr, nullptr, nullptr);
 		slot->id = MpSetupSlot::first_player + k;
 		static_cast<civ3::Picker*>(slot)->reset();
 		static_cast<civ3::Picker*>(slot)->select(record->kind);
@@ -380,14 +380,14 @@ uint8_t civ3::MpSession::set_up() {
 	field->set_limit(0x104);
 	Surface* field_surface = field;
 	field->background = static_cast<int32_t>(0x80007fdbu);
-	civ3::engine::surface_set_style0(field_surface, 0x80000000u, ~0u, 2, 2);
+	field_surface->Surface::set_style0(0x80000000u, ~0u, 2, 2);
 	field->frame_dark = static_cast<int32_t>(0x800056b2u);
 	field->frame_light = static_cast<int32_t>(0x800056b2u);
 	field->selected_text = static_cast<int32_t>(0x80000000u);
 	field->selected_background = static_cast<int32_t>(0x80005b36u);
 	static_cast<::civ3::Window*>(field)->set_focus(1);
 	field->padding = 4;
-	civ3::engine::surface_set_font(field_surface, ui::font(0x10), nullptr, nullptr, nullptr);
+	field_surface->Surface::set_font(ui::font(0x10), nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(field)->open(0);
 	static_cast<::civ3::Window*>(field)->refresh();
 	// The messages' and the rules' scroll bars.
@@ -417,7 +417,7 @@ uint8_t civ3::MpSession::set_up() {
 	const int32_t w = self->limits_sprites[0].width, h = self->limits_sprites[0].height;
 	limits->create_button(static_cast<const char*>(civ3::labels::get(0x8c)), 0x10, 0x7d, 0x299, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) limits->images[k] = &self->limits_sprites[k];
-	civ3::engine::surface_set_font(limits, ui::font(0xe), nullptr, nullptr, nullptr);
+	limits->Surface::set_font(ui::font(0xe), nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(limits)->refresh();
 	static_cast<::civ3::Window*>(limits)->close();
 	static_cast<::civ3::Window*>(limits)->open(0);
@@ -487,7 +487,7 @@ uint8_t civ3::MpSession::reset_session() {
 	self->load_art();
 	const int32_t x = (civ3::the_scenario().screen_width - 0x400) / 2;
 	const int32_t y = (civ3::the_scenario().screen_height - 0x300) / 2;
-	civ3::engine::window_create(static_cast<civ3::Form*>(self), x, y, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	static_cast<civ3::Form*>(self)->Form::create(x, y, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	if (!self->set_up()) return 0;
 	if (civ3::net::is_multiplayer_host()) self->fill_settings();
 	if (civ3::net::is_multiplayer_host()) ui::make_ready_buttons(self);
@@ -506,7 +506,7 @@ int32_t civ3::MpSession::run_session() {
 	self->load_art();
 	const int32_t y = (civ3::the_scenario().screen_height - 0x300) / 2;
 	const int32_t x = (civ3::the_scenario().screen_width - 0x400) / 2;
-	civ3::engine::window_create(static_cast<civ3::Form*>(self), x, y, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	static_cast<civ3::Form*>(self)->Form::create(x, y, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	if (!self->set_up()) return self->result;
 	if (civ3::net::is_multiplayer_host()) {
 		self->fill_settings();
@@ -533,7 +533,7 @@ int32_t civ3::MpSession::run_session() {
 	civ3::ui::close_popups(false);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 	static_cast<::civ3::Window*>(self)->close();
-	civ3::engine::sprite_release(&self->background);
+	self->background.release();
 	the_new_game().rules = mp_setup::the_mp_setup().rules & ~0x20000u;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	if (setup->default_victory_conditions == 0 || setup->use_default_rules == 0) prefs::read_setup(0);

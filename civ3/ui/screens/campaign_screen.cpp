@@ -82,26 +82,26 @@ int32_t temp_length() {
 // The text of src is drawn by way of temp_str.
 void draw_text(Surface* surface, DrawingFont* font, const char* src, int32_t x, int32_t y) {
 	to_temp(src);
-	engine::surface_draw_text_at(surface, font, static_cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp_length());
+	surface->Surface::draw_text_at(font, static_cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp_length());
 }
 
 void set_font(Surface* surface, DrawingFont* font) {
 	DrawingFont* none(0);
-	engine::surface_set_font(surface, font, none, none, none);
+	surface->Surface::set_font(font, none, none, none);
 }
 
 // The screen's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
 // 0xb4) for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 void table_text_style(Surface* surface, uint32_t color) {
-	engine::surface_set_style0(surface, color, 0xffffffffu, 2, 2);
+	surface->Surface::set_style0(color, 0xffffffffu, 2, 2);
 }
 
 // The renderer's line set up for the table's rules: half opaque, of 6, black.
 void rule_style() {
 	civ3::LineRenderer* line = &civ3::the_line_renderer();
-	engine::opengl_set_opacity(line, uint8_t{0x80});
-	engine::opengl_set_line_width(line, 6);
+	line->set_opacity(uint8_t{0x80});
+	line->set_line_width(6);
 }
 
 } // namespace
@@ -132,8 +132,8 @@ void civ3::CampaignScreen::destruct() {
 	crt::eh_vector_destructor_iterator(&self->next_images, Sprite::size, 3, &engine::sprite_destruct);
 	ui::button_destruct(&self->hall_of_fame_button);
 	ui::button_destruct(&self->exit_button);
-	engine::sprite_release(&self->background);
-	engine::form_destruct(form);
+	self->background.release();
+	form->Form::destruct();
 }
 
 // The screen set up (campaign_screen_init): its record read again (or
@@ -154,8 +154,8 @@ bool civ3::CampaignScreen::init(uint8_t show_next) {
 	const auto resolve = [&](const char* name) {
 		return the_scenario().resolve(name, true);
 	};
-	civ3::engine::surface_init(surface, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0, 1, 0, 0);
-	civ3::engine::pcx_read(surface, resolve(::source_literals::str_campaign_background.ptr()), nullptr, 0, 0x100, 1);
+	surface->Surface::init(static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0, 1, 0, 0);
+	surface->Surface::read_pcx(resolve(::source_literals::str_campaign_background.ptr()), nullptr, 0, 0x100, 1);
 	// The background's sprite of the whole picture, by its image's size (the
 	// surface's +4, an object of jgl's, whose vtable gives it).
 	int32_t width = 0, height = 0;
@@ -163,14 +163,14 @@ bool civ3::CampaignScreen::init(uint8_t show_next) {
 		height = image->get_height();
 		width = image->get_width();
 	}
-	engine::sprite_copy_surface(&screen->background, surface, 0, 0, width, height, 1, 1);
-	engine::surface_release(surface);
+	screen->background.copy_surface(surface, 0, 0, width, height, 1, 1);
+	surface->Surface::release_surface();
 	UiRect* rect = &rect_storage;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = the_scenario().screen_width;
 	rect->bottom = the_scenario().screen_height;
-	engine::window_set_rect(screen, rect, nullptr, 0u, nullptr, nullptr, nullptr);
+	screen->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr);
 	const auto half = [](int32_t dimension, int32_t size) {
 		return static_cast<int32_t>(static_cast<uint32_t>(dimension) - static_cast<uint32_t>(size)) / 2;
 	};
@@ -179,9 +179,9 @@ bool civ3::CampaignScreen::init(uint8_t show_next) {
 
 	// The four calls leave their arguments on the stack until the last.
 	civ3::engine::window_set_host(static_cast<civ3::Window*>(screen));
-	civ3::engine::window_show(static_cast<civ3::Window*>(screen));
+	static_cast<civ3::Window*>(screen)->Window::show();
 	civ3::engine::window_set_host(static_cast<civ3::Window*>(&civ3::the_main_screen()));
-	civ3::engine::window_show(static_cast<civ3::Window*>(&civ3::the_main_screen()));
+	static_cast<civ3::Window*>(&civ3::the_main_screen())->Window::show();
 	const auto images = [](Button* button, Sprite (&sprites)[3]) {
 		for (uint32_t k = 0; k < 3; ++k) button->images[k] = &sprites[k];
 	};
@@ -191,10 +191,10 @@ bool civ3::CampaignScreen::init(uint8_t show_next) {
 		hall->create_button(nullptr, 3, left + 0x3c0, top + 0x2da, sprites[0].width, sprites[0].height, screen, 0);
 		images(hall, sprites);
 		hall->set_tooltip(label(1));
-		engine::pcx_read(surface, resolve(::source_literals::str_campaign_buttons.ptr()), nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(resolve(::source_literals::str_campaign_buttons.ptr()), nullptr, 0, 0x100, 2);
 		auto& next_images = screen->next_images;
 		for (uint32_t k = 0; k < 3; ++k)
-			engine::sprite_from_surface(&next_images[k], surface, 0, static_cast<int32_t>(k * next_height), next_width, next_height, 1, 1);
+			next_images[k].from_surface(surface, 0, static_cast<int32_t>(k * next_height), next_width, next_height, 1, 1);
 		Button* next = &screen->next_button;
 		next->create_button(label(8), 4, left + 200, top + 10, next_width, next_height, screen, 0);
 		images(next, next_images);
@@ -230,10 +230,10 @@ void civ3::CampaignScreen::paint() {
 	Clip rect_storage{};
 	Clip* rect = &rect_storage;
 	const int32_t x = (screen_width() - self->width()) / 2, y = (screen_height() - self->height()) / 2;
-	engine::opengl_init(&the_line_renderer(), surface);
-	engine::form_clear(self, 0x80000000u);
-	engine::sprite_draw(&self->background, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
-	set_font(surface, ui::font_get(0x18, 0));
+	the_line_renderer().init(surface);
+	self->Form::clear(0x80000000u);
+	self->background.draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	::set_font(surface, ui::font_get(0x18, 0));
 	table_text_style(surface, 0x80000000u);
 	to_temp(label(title_label));
 	rect->left = 0xf7;
@@ -241,7 +241,7 @@ void civ3::CampaignScreen::paint() {
 	rect->right = 0x309;
 	rect->bottom = 0x34;
 	engine::text_spread(temp_str().ptr(), label_size, uint8_t{0x20}, 2u);
-	engine::surface_draw_text_in_rect(surface, static_cast<const char*>(temp_str().ptr()), rect, temp_length());
+	surface->Surface::draw_text_in_rect(static_cast<const char*>(temp_str().ptr()), rect, temp_length());
 	self->draw_table();
 	if (self->show_next) self->hall_of_fame_button.refresh();
 	self->exit_button.refresh();
@@ -259,22 +259,22 @@ void civ3::CampaignScreen::draw_table() {
 	civ3::FixedString<12> digits_storage{};
 	char* const digits = digits_storage.ptr();
 	DrawingFont* heads = ui::font_get(0x12, 0);
-	set_font(surface, heads);
+	::set_font(surface, heads);
 	table_text_style(surface, 0x80000000u);
 	const int32_t left = (screen_width() - self->width()) / 2 + 0xc4;
 	const int32_t top = (screen_height() - self->height()) / 2 + 0x64;
-	draw_text(surface, heads, label(scenario_label), left, top + 0x19);
-	draw_text(surface, heads, label(score_label), left + score_column, top + 0x19);
-	draw_text(surface, heads, label(civilization_label), left + civilization_column, top + 0x19);
-	draw_text(surface, heads, label(difficulty_label), left + difficulty_column, top + 0x19);
+	::draw_text(surface, heads, label(scenario_label), left, top + 0x19);
+	::draw_text(surface, heads, label(score_label), left + score_column, top + 0x19);
+	::draw_text(surface, heads, label(civilization_label), left + civilization_column, top + 0x19);
+	::draw_text(surface, heads, label(difficulty_label), left + difficulty_column, top + 0x19);
 	rule_style();
-	engine::opengl_set_color(&the_line_renderer(), 0x80000000u);
+	the_line_renderer().set_color(0x80000000u);
 	for (const int32_t below : {0x31, 0x34}) {
 		const int32_t y = top + below;
-		engine::opengl_draw_line(&the_line_renderer(), left - 0x14, y, left + 0x26c, y);
+		the_line_renderer().draw_line(left - 0x14, y, left + 0x26c, y);
 	}
 	DrawingFont* rows = ui::font_get(0xc, 0);
-	set_font(surface, rows);
+	::set_font(surface, rows);
 	CampaignRecord* record = &the_campaign_record();
 	bool next_shown = false;
 	int32_t y = top + 0x49;
@@ -283,30 +283,30 @@ void civ3::CampaignScreen::draw_table() {
 		rule_style();
 		table_text_style(surface, 0x80000000u);
 		if (hall_of_fame::score(int32_t{e->score}, int32_t{e->difficulty}) > 0) {
-			draw_text(surface, rows, e->name.ptr(), left, y);
+			::draw_text(surface, rows, e->name.ptr(), left, y);
 			crt::write_decimal(static_cast<char*>(digits), hall_of_fame::score(int32_t{e->score}, int32_t{e->difficulty}));
 			civ3::temp_str()[0] = 0;
-			draw_text(surface, rows, static_cast<const char*>(digits), left + score_column, y);
+			::draw_text(surface, rows, static_cast<const char*>(digits), left + score_column, y);
 			if (!e->civilization_name[0]) {
 				biq::Civilization* civ = &civ3::the_scenario().civilizations[e->civilization];
 				e->civilization_name.assign(civ3::cstr::view((civ->get_noun())));
 			}
-			draw_text(surface, rows, e->civilization_name.ptr(), left + civilization_column, y);
+			::draw_text(surface, rows, e->civilization_name.ptr(), left + civilization_column, y);
 			if (!e->difficulty_name[0]) {
 				biq::Difficulty* level = &civ3::the_scenario().difficulties[e->difficulty];
 				e->difficulty_name.assign(level->name.view());
 			}
-			draw_text(surface, rows, e->difficulty_name.ptr(), left + difficulty_column, y);
+			::draw_text(surface, rows, e->difficulty_name.ptr(), left + difficulty_column, y);
 		} else {
 			if (!next_shown && self->find_next(static_cast<const char*>(e->name.ptr()))) {
 				Window* next = &self->next_button;
-				engine::window_move(next, static_cast<uint32_t>(left + difficulty_column), static_cast<uint32_t>(y - 0xb));
+				next->Window::move(static_cast<uint32_t>(left + difficulty_column), static_cast<uint32_t>(y - 0xb));
 				next->open(0);
 				next_shown = true;
 			}
-			draw_text(surface, rows, e->name.ptr(), left, y);
+			::draw_text(surface, rows, e->name.ptr(), left, y);
 			table_text_style(surface, 0x80004210u);
-			draw_text(surface, rows, label(unplayed_label), left + score_column, y);
+			::draw_text(surface, rows, label(unplayed_label), left + score_column, y);
 		}
 	}
 }
@@ -345,7 +345,7 @@ uint32_t screen_key_down(Form* self, int32_t, int32_t key) {
 	else return 1;
 	self->end_modal();
 	self->close();
-	engine::form_reset(self);
+	self->Form::reset_form();
 	return 1;
 }
 

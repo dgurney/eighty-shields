@@ -94,7 +94,7 @@ void region_map_initialize(RegionMap* map) {
 	map->background = 0;
 	map->hover_id = -1;
 	map->hover_detail = -1;
-	civ3::engine::timer_reset(&map->timer);
+	map->timer.reset();
 }
 
 void region_map_clear(RegionMap* map) {
@@ -115,7 +115,7 @@ RegionMap* table_construct(RegionMap* map) {
 
 void table_destruct(RegionMap* map) {
 	region_map_clear(map);
-	civ3::engine::timer_destruct(&map->timer);
+	map->timer.destruct();
 }
 
 namespace {
@@ -188,7 +188,7 @@ int32_t region_map_add(RegionMap* map, int32_t id, int32_t detail, int32_t x, in
 // without an owner or a tooltip. The rectangle and the point the owner
 // turns into screen coordinates are locals whose addresses it passes on.
 void region_map_show_tip(RegionMap* map, int32_t index) {
-	civ3::engine::timer_stop(&map->timer);
+	map->timer.stop();
 	if (!map->owner) return;
 	RegionEntry* entry = &map->entries[index];
 	if (!entry->tooltip) return;
@@ -202,7 +202,7 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	rect->bottom = entry->rect.bottom;
 	x = 0;
 	y = 0;
-	civ3::engine::window_to_screen(static_cast<civ3::Window*>(map->owner), &x, &y);
+	static_cast<civ3::Window*>(map->owner)->Window::to_screen(&x, &y);
 	const int32_t dx = x, dy = y;
 	rect->left += dx;
 	rect->top += dy;
@@ -214,7 +214,7 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	engine::window_system().tooltip_font = font;
 	engine::window_system().tooltip_background = static_cast<uint32_t>(map->color);
 	text_back_color() = map->background;
-	civ3::engine::window_show_tip(static_cast<civ3::Window*>(map->owner), reinterpret_cast<char*>(entry->tooltip), rect);
+	static_cast<civ3::Window*>(map->owner)->Window::show_tip(reinterpret_cast<char*>(entry->tooltip), rect);
 }
 
 // hover(id, detail, owner): the pointer over the entry of `id` and
@@ -226,8 +226,8 @@ void region_map_hover(RegionMap* map, int32_t id, int32_t detail, Window* owner)
 		RegionEntry* entry = &map->entries[i];
 		if (entry->id != id || entry->detail != detail) continue;
 		if (entry->tooltip) {
-			civ3::engine::timer_configure_method(&map->timer, &region_map_timer, static_cast<uint32_t>(i), map, map->hover_delay, 5);
-			civ3::engine::timer_start_window(&map->timer);
+			map->timer.configure_method(&region_map_timer, static_cast<uint32_t>(i), map, map->hover_delay, 5);
+			map->timer.start_window();
 		}
 		map->hover_id = id;
 		map->hover_detail = detail;
@@ -239,7 +239,7 @@ void region_map_hover(RegionMap* map, int32_t id, int32_t detail, Window* owner)
 // entry is hovered.
 void region_map_hide_tip(RegionMap* map) {
 	if (map->hover_id == -1 && map->hover_detail == -1) return;
-	civ3::engine::timer_stop(&map->timer);
+	map->timer.stop();
 	civ3::engine::tooltip_hide();
 	map->hover_id = -1;
 	map->hover_detail = -1;

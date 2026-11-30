@@ -208,7 +208,7 @@ void civ3::Fighter::bombard_tile(Unit* u, int32_t direction, int32_t x, int32_t 
 	if (civ3::net::is_multiplayer() && net::check_current_combat(&the_mp_object(), x, y)) {
 		civ3::temp_str()[0] = 0;
 
-		const char* const notice = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::bombard_in_combat / 4)]);
+		const char* const notice = the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>(labels::bombard_in_combat / 4)]);
 		temp_str().assign(notice);
 		civ3::game::the_interface().log(civ3::temp_str().ptr(), x, y);
 		return;

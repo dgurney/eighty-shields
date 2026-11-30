@@ -136,7 +136,7 @@ uint32_t font_table_static_initialize() {
 }
 
 void font_table_static_destroy() {
-	engine::font_table_release(&font_table());
+	font_table().release();
 }
 
 void startup_load_art() {
@@ -287,7 +287,7 @@ void improvement_art_load(const char* file) {
 	Surface* surface = &surface_storage;
 	engine::text_reader_construct(reader);
 	engine::surface_construct(surface);
-	engine::text_reader_init(reader, 0x400);
+	reader->init(0x400);
 	const char* const name = file ? file : ::civ3::source_literals::str_pedia_icons.ptr();
 	ImprovementArt*& records = the_improvement_art();
 	improvement_art_free();
@@ -295,7 +295,7 @@ void improvement_art_load(const char* file) {
 	if (const int32_t count = scenario->building_count) {
 		records = make_art_array<ImprovementArt, &improvement_art_construct, &improvement_art_destruct>(count);
 	}
-	const auto line = [&] { return static_cast<const char*>(engine::text_reader_read_line(reader)); };
+	const auto line = [&] { return static_cast<const char*>(reader->read_line()); };
 	const auto record = [&](int32_t k) -> auto& { return records[k]; };
 	const auto init = [&](int32_t kind, int32_t k, const char* at) {
 		if (crt::is_digit(static_cast<int8_t>(at[0]))) {
@@ -326,7 +326,7 @@ void improvement_art_load(const char* file) {
 		key += scenario->buildings[k].civilopedia.view();
 		const char* const entry = temp(key);
 		char* const path = scenario->resolve(name, true);
-		if (engine::text_reader_open(reader, static_cast<const char*>(path), entry)) {
+		if (reader->open(static_cast<const char*>(path), entry)) {
 			char* const list = scenario->resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
 			engine::text_param_string(0, static_cast<const char*>(list), -1, -1);
 			engine::text_param_string(1, entry, -1, -1);
@@ -345,9 +345,9 @@ void improvement_art_load(const char* file) {
 			names(k, init(ImprovementArt::by_culture, k, line()), static_cast<int32_t>(ImprovementArt::cultures));
 		}
 	}
-	engine::text_reader_close(reader);
+	reader->close();
 	engine::surface_destruct(surface);
-	engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 }
 
 } // namespace civ3::ui
@@ -359,10 +359,10 @@ civ3::Sprite* civ3::ImprovementArt::load_icon(int32_t player, bool large) {
 	engine::surface_construct(surface);
 	const char* const path = self->path(player, large);
 	char* const file = the_scenario().resolve(path, true);
-	engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1);
 	const int32_t size = large ? 0x80 : 0x20;
 	Sprite* sprite = &self->sprite;
-	engine::sprite_copy_surface(sprite, surface, 0, 0, size, size, 1, 1);
+	sprite->copy_surface(surface, 0, 0, size, size, 1, 1);
 	engine::surface_destruct(surface);
 	return sprite;
 }
@@ -422,7 +422,7 @@ void improvement_art_destruct(ImprovementArt* self) {
 	}
 	for (char** const array : {self->small, self->large})
 		if (array) crt::operator_delete(array);
-	engine::sprite_release(&self->sprite);
+	self->sprite.release();
 }
 
 } // namespace civ3::ui
@@ -436,15 +436,15 @@ void civ3::MainGui::load_art() {
 	char* const labels = art.resolve(::civ3::source_literals::str_main_gui_labels.ptr());
 	if (art.changed(labels, self->loaded_labels)) {
 		for (uint32_t k = 0; k < 26; ++k) self->labels[k][0] = 0;
-		engine::text_reader_init(reader, 0x104);
+		reader->init(0x104);
 		const auto section = [&]<size_t N>(const char* key, civ3::FixedString<0x104> (&output)[N]) {
-			if (engine::text_reader_open(reader, static_cast<const char*>(labels), key)) return;
+			if (reader->open(static_cast<const char*>(labels), key)) return;
 			for (uint32_t k = 0; k < N; ++k)
-				ui::copy_art_line(output[k], engine::text_reader_read_line(reader));
+				ui::copy_art_line(output[k], reader->read_line());
 		};
 		section(::source_literals::str_interface_labels.ptr(), self->labels);
 		section(::source_literals::str_unit_actions.ptr(), self->unit_actions);
-		engine::text_reader_close(reader);
+		reader->close();
 	}
 	const auto load = [&](const char* name, civ3::FixedString<0x104>& loaded) {
 		char* const path = art.resolve(name);
@@ -545,7 +545,7 @@ void civ3::MainGui::load_art() {
 		art.cut(&list(right), 0x2b, 0x32, 0x28, 0x1e, flag);
 		art.release();
 	}
-	engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 }
 
 const char* civ3::ImprovementArt::path(int32_t player, bool large) {

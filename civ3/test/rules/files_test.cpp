@@ -224,26 +224,26 @@ h.load_save("saves/rome_multiplayer.SAV");
 		return r.add("block", block);
 	};
 	const auto set_block = [&](uint32_t at) {
-		engine::dataio_set_block(io, static_cast<void*>((bytes.mut_ptr() + static_cast<int32_t>(at))), static_cast<void*>((bytes.mut_ptr() + static_cast<int32_t>(at + size - 4))), 4u);
+		io->DataIO::set_block(static_cast<void*>((bytes.mut_ptr() + static_cast<int32_t>(at))), static_cast<void*>((bytes.mut_ptr() + static_cast<int32_t>(at + size - 4))), 4u);
 	};
 	set_block(0x20);
 	io->last_error = 0;
 	fill(0x54494e56, size); // "VNIT": its low byte differs
-	h.check("other_fourcc", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("other_fourcc", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
 	io->last_error = 0;
 	fill(0x55494e55, size); // "UNIU": only its high byte differs
-	h.check("other_fourcc_high_byte", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("other_fourcc_high_byte", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
 	io->last_error = 0;
 	fill(0x54494e55, size + 1);
-	h.check("longer_by_one", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("longer_by_one", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
 	fill(0x54494e55, size + 8);
-	h.check("longer", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("longer", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
 	fill(0x54494e55, size - 4);
-	h.check("shorter", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("shorter", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
 	// The block four bytes past the record's own block.
 	set_block(DataIO::header + 4);
 	fill(0x54494e55, size);
-	h.check("overlapping", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), DataIO::header + 4));
+	h.check("overlapping", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), DataIO::header + 4));
 }
 
 CIV3_RULE_TEST("files", "dataio_read", "0x004fcbb0", test_dataio_read);
@@ -396,28 +396,28 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString name(path);
 	const ScratchView<MappedFile> storage{};
 	MappedFile* file = engine::mapped_file_construct(storage.view());
-	uint8_t* const view = engine::mapped_file_open(file, name.ptr(), 1u);
+	uint8_t* const view = file->open(name.ptr(), 1u);
 	h.require(view != 0, "The file maps");
 	const uint32_t first_handle = file->handle;
 	const uint32_t size = file->file_size;
 	const uint8_t first_byte = *raw_bytes(view);
-	engine::mapped_file_close(file);
+	file->close();
 	const uint32_t closed_handle = file->handle;
-	h.require(engine::mapped_file_open(file, name.ptr(), 1u) != 0, "The file maps again");
+	h.require(file->open(name.ptr(), 1u) != 0, "The file maps again");
 	const uint32_t second_handle = file->handle;
-	engine::mapped_file_close(file);
+	file->close();
 	h.check("mapped_file_open", "0x0062aee0", "existing", Record().add("size", size).add("first_byte", first_byte));
 	h.check("mapped_file_close", "0x0062b0c0", "reopened", Record().add("same_handle", second_handle == first_handle)
 	        .hex("closed_handle", closed_handle));
 	// Made at 0x20 bytes over the file of 0x123.
-	uint8_t* const made = engine::mapped_file_create(file, name.ptr(), 0x20u, 1u);
+	uint8_t* const made = file->create(name.ptr(), 0x20u, 1u);
 	h.require(made != 0, "The file is made");
 	*raw_bytes(made) = 'N';
-	engine::mapped_file_close(file);
+	file->close();
 	const GameFile after = read_file(path);
 	h.check("mapped_file_create", "0x0062afa0", "over_longer", Record()
 	        .add("size", static_cast<uint32_t>(after.bytes.size())).hex("hash", fnv1a(after.bytes)));
-	engine::mapped_file_destruct(file);
+	file->destruct();
 	remove_file(path);
 }
 
@@ -578,17 +578,17 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const auto choose = [&](const char* function, const char* address, bool save, std::string_view guest) {
 		const ScratchView<FileDialog> storage{};
 		FileDialog* dialog = file_dialog::construct(storage.view());
-		file_dialog::set_title(dialog, title.ptr());
-		file_dialog::set_extension(dialog, extension.ptr());
-		file_dialog::add_filter(dialog, pattern.ptr(), description.ptr());
+		dialog->set_title(title.ptr());
+		dialog->set_extension(extension.ptr());
+		dialog->add_filter(pattern.ptr(), description.ptr());
 		answer_dialog(guest);
-		char* const chosen = save ? file_dialog::save(dialog, true, 1u)
-		                                : file_dialog::open(dialog, true, 1u);
+		char* const chosen = save ? dialog->save(true, 1u)
+		                                : dialog->open(true, 1u);
 		h.check(function, address, "chosen_name", Record().add("chosen", chosen != 0)
 		        .add("result", chosen ? std::string_view(chosen) : std::string_view())
 		        .add("is_title", chosen == dialog->title.ptr())
 		        .add("title", dialog->title.view()).add("file", dialog->file.view()));
-		file_dialog::destruct(dialog);
+		dialog->destruct();
 	};
 	choose("file_dialog_save", "0x0062e250", true, R"(C:\Civ3\Conquests\Saves\RuleTest\Rule Dialog.SAV)");
 	choose("file_dialog_open", "0x0062e360", false, R"(C:\Civ3\Conquests\Scenarios\Cheaper Upgrades.biq)");
@@ -876,7 +876,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		                         .add("bix_count", civ3::scenario_bix_files().count).add("bix_players", players);
 		h.check("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		Scenario* s = &the_scenario();
-		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
+		screen->Form::create(0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		screen->make_buttons();
 		screen->show_screen();
 		h.check("scenario_screen_list", "0x0059d220", "latest_in_other_case", Record()
@@ -893,7 +893,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		screen->load_labels();
 		screen->load_art();
 		Scenario* s = &the_scenario();
-		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
+		screen->Form::create(0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		screen->make_buttons();
 		screen->show_screen();
 		h.check("scenario_screen_list", "0x0059d220", "no_files", Record()
@@ -1013,9 +1013,9 @@ void test_surface_init(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<Surface> storage{};
 	Surface* s = engine::surface_construct(storage.view());
-	const uint32_t first = engine::surface_init(s, 0x80u, 0x80u, 0u, 1u, 0u, 0u);
+	const uint32_t first = s->Surface::init(0x80u, 0x80u, 0u, 1u, 0u, 0u);
 	const uint32_t given = s->jgl_flags;
-	const uint32_t second = engine::surface_init(s, 0x20u, 0x20u, 0u, 0u, 0u, 0u);
+	const uint32_t second = s->Surface::init(0x20u, 0x20u, 0u, 0u, 0u, 0u);
 	const uint32_t kept = s->jgl_flags;
 	engine::surface_destruct(s);
 	h.check("flags_1_then_0", Record().add("first", first).add("given", given).add("second", second)

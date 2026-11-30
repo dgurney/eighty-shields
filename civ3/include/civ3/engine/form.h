@@ -14,6 +14,10 @@
 
 #include <memory>
 
+namespace civ3::engine {
+struct WindowFrameMetrics;
+}
+
 namespace civ3 {
 
 struct ScrollBar;
@@ -246,6 +250,79 @@ struct Window : WindowHooks {
 		no_fit = 0x2,
 		no_register = 0x4,
 	};
+
+	uint32_t set_cursor_image(Sprite* image, int32_t x, int32_t y);
+	uint32_t shown();
+	void to_screen(int32_t* x, int32_t* y);
+	void set_border(int32_t border);
+	void invalidate(civ3::UiRect* rect);
+	void invalidate_child(civ3::UiRect* rect);
+	void from_screen(int32_t* x, int32_t* y);
+	void origin_from_screen(int32_t* x, int32_t* y);
+	void outer_rect(civ3::UiRect* rect);
+	void set_title(const char* text);
+	void add_child(civ3::Window* child);
+	void remove_child(civ3::Window* child);
+	void unregister_control();
+	uint32_t contains(civ3::Window* child);
+	void inner_rect(civ3::UiRect* rect);
+	void outer_size(int32_t* width, int32_t* height);
+	void inner_size(int32_t* width, int32_t* height);
+
+	void show();
+
+	uint32_t drag(int32_t x, int32_t y);
+	uint32_t capture(civ3::UiRect* requested);
+	void release_capture();
+	uint32_t register_control(civ3::Window* parent);
+	uint32_t create_base(int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, engine::WindowFrameMetrics* frame);
+	void origin_to_screen(int32_t* x, int32_t* y);
+	uint32_t is_focused();
+	uint32_t set_cursor(int32_t cursor);
+	uint32_t clear_caption_buttons();
+	Surface* frame_surface(uint32_t which);
+	void from_pointer(int32_t* x, int32_t* y);
+	uint32_t key_up(uint32_t character);
+	uint32_t raw_key_down(uint32_t key);
+	uint32_t dispatch_key_down(uint32_t character, uint32_t key);
+	uint32_t dispatch_left_double_click(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_right_double_click(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_left_up(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_left_down(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_left_released(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_right_up(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_right_down(uint32_t x, uint32_t y, uint32_t alternate);
+	uint32_t dispatch_right_released(uint32_t x, uint32_t y, uint32_t alternate);
+	void place_caption_buttons();
+	void fit(uint32_t width, uint32_t height);
+	void set_margin(int32_t value);
+	void set_bottom_border(int32_t value);
+	uint32_t reset_window();
+	uint32_t destruct();
+	void register_window();
+	void append_drawing_order();
+	void update_clip(civ3::UiRect* enclosing);
+	uint32_t move(uint32_t x, uint32_t y);
+	void center();
+	uint32_t run_modal(uint32_t flags, uint32_t (*poll)(), civ3::Window* other);
+	civ3::Window* hit_test(int32_t* x, int32_t* y);
+	uint32_t raise_child(civ3::Window* child);
+	void redraw(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t unused);
+	void redraw_area(UiRect*);
+	void character(uint8_t ch);
+	uint32_t route_key(uint32_t key, uint32_t down);
+	void route_move(uint32_t x, uint32_t y, uint32_t alternate);
+	void route_left_down(uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate);
+	void route_left_up(uint32_t x, uint32_t y, uint32_t alternate);
+	void route_right_down(uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate);
+	void route_right_up(uint32_t x, uint32_t y, uint32_t alternate);
+	void scroll_v_to(int32_t position);
+	void scroll_v_range(int32_t minimum, int32_t maximum);
+	void scroll_h_to(int32_t position);
+	void scroll_h_range(int32_t minimum, int32_t maximum);
+	void scroll_v_page(int32_t page);
+	void scroll_h_page(int32_t page);
+	void show_tip(char* text, civ3::UiRect* anchor);
 };
 
 // Window with an engine Surface (0x574 bytes, constructor 0x00601e20).
@@ -274,6 +351,24 @@ struct Form : Window, Surface {
 
 	// The form whose surface `surface` is.
 	static Form* from_surface(Surface* surface) { return static_cast<Form*>(surface); }
+
+	uint32_t destruct();
+	uint32_t reset_form();
+	uint32_t measure_frame();
+	void blit_rect(UiRect*);
+	uint32_t resize_surface(uint32_t how, uint32_t width, uint32_t height);
+	uint32_t draw_frame_parts(int32_t which);
+	uint32_t fill_area(UiRect* area, uint32_t colour);
+	uint32_t clear(uint32_t colour);
+	uint32_t create(int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, engine::WindowFrameMetrics* frame);
+	// window_create's last part: the form's surface made at its client size for
+	// an outer size of width by height, in the windows' palette.
+	uint32_t make_surface(int32_t width, int32_t height, uint32_t flags);
+	uint32_t set_rect(UiRect* rect, const char* title, uint32_t flags, Window* parent, Window* refreshed, engine::WindowFrameMetrics* frame);
+	uint32_t fill_rect(uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour);
+	uint32_t redraw_rect(UiRect*, uint32_t unused);
+	uint32_t blit();
+	void present_window(uint32_t unused_arg_0);
 };
 
 // A window in the host's storage, zeroed as the original's frame or heap is
@@ -291,22 +386,5 @@ template <class T> OwnedWindow<T> make_owned_window() { return OwnedWindow<T>(ne
 } // namespace civ3
 
 namespace civ3::engine {
-uint32_t window_set_cursor_image(Window* window, Sprite* image, int32_t x, int32_t y);
-uint32_t window_shown(civ3::Window* window);
-template <class V> inline bool is_window_shown(V* screen) { return window_shown(static_cast<Window*>(screen)) != 0; }
-void window_to_screen(Window* window, int32_t* x, int32_t* y);
-void window_set_border(Window* window, int32_t border);
-void window_invalidate(civ3::Window* window, civ3::UiRect* rect);
-void window_invalidate_child(civ3::Window* window, civ3::UiRect* rect);
-void window_from_screen(civ3::Window* window, int32_t* x, int32_t* y);
-void window_origin_from_screen(civ3::Window* window, int32_t* x, int32_t* y);
-void window_outer_rect(civ3::Window* window, civ3::UiRect* rect);
-void window_set_title(civ3::Window* window, const char* text);
-void window_add_child(civ3::Window* window, civ3::Window* child);
-void window_remove_child(civ3::Window* window, civ3::Window* child);
-void window_unregister_control(civ3::Window* window);
-uint32_t window_contains(civ3::Window* window, civ3::Window* child);
-void window_inner_rect(civ3::Window* window, civ3::UiRect* rect);
-void window_outer_size(civ3::Window* window, int32_t* width, int32_t* height);
-void window_inner_size(civ3::Window* window, int32_t* width, int32_t* height);
+template <class V> inline bool is_window_shown(V* screen) { return static_cast<Window*>(screen)->Window::shown() != 0; }
 } // namespace civ3::engine

@@ -488,8 +488,6 @@ struct Unit : UnitBase {
 	// The type it upgrades to in the city on its tile (city_upgrade_type), or -1
 	// outside a city.
 	int32_t upgrade_type();
-	// map::count_units_at on its tile, 0 for no unit.
-	int32_t count_at(uint32_t filter, int32_t a, int32_t b, int32_t d);
 	// Moving between tiles and transport (civ3/game/unit_moves.cpp).
 	//
 	// What stops it moving from (x, y) to the neighbouring (to_x, to_y): 0 for
@@ -948,6 +946,8 @@ inline int32_t hit_points_left(Unit* u) {
 }
 
 int32_t icon_index(int32_t type, int32_t player, uint32_t flags);
+// map::count_units_at on its tile, 0 for no unit.
+int32_t count_at(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d);
 
 } // namespace units
 

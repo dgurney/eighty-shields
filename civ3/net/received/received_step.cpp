@@ -252,7 +252,7 @@ void world_turn() {
 	the_history().record_turn();
 	ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 	map_redraw() = 1;
-	civ3::engine::unit_art_refresh(&civ3::the_unit_art());
+	civ3::the_unit_art().refresh();
 	civ3::game::deferred_deletions_flush();
 }
 

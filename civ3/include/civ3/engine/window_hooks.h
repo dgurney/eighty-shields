@@ -14,6 +14,10 @@ struct WindowHooks {
 	struct SoundProxy* opened_hook,*closed_hook;
 	struct SoundProxy* event_hooks[34];
 	CIV3_FIELDS(vtable,hook4,hook8,opened_hook,closed_hook,event_hooks)
+
+	uint32_t destruct();
+
+	void reset_hooks();
 };
 
 struct WindowHookDefaults {
@@ -24,13 +28,11 @@ struct WindowHookDefaults {
 	CIV3_FIELDS(hook4,opened_hook,closed_hook,hook8,event_hooks)
 };
 
-
 } // namespace civ3
 
 namespace civ3::engine {
 
 WindowHooks* window_hooks_construct(WindowHooks* hooks);
-void window_hooks_reset(WindowHooks* hooks);
 
 } // namespace civ3::engine
 

@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include "civ3/guest/global.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
@@ -31,8 +30,20 @@ struct TextReader {
 
 	// What fgets is asked for: a line of up to 0x1fe bytes and its NUL.
 	static constexpr uint32_t line_max = 0x1ff;
-};
 
+	char* read_line();
+	bool open(const char* name, const char* key);
+	int32_t close();
+
+	uint32_t init(uint32_t size);
+	uint32_t base_destruct();
+	TextReader* scalar_deleting_destructor(uint32_t flags);
+	char* read_field();
+	char* read_line_pooled();
+	char* read_field_pooled();
+	uint32_t read_number();
+	uint32_t read_bits();
+};
 
 // One of the text files' key indexes (text_indexes, four of them), 0x124
 // bytes: a file's name and the offsets of its keys, each an offset and the
@@ -49,9 +60,11 @@ struct TextIndex {
 
 	static const uint32_t size;
 	static constexpr uint32_t count_of = 4;
+
+	TextIndex* scalar_deleting_destructor(uint32_t flags);
+	int32_t lookup(const char* name, const char* key);
 };
 inline constexpr uint32_t TextIndex::size = sizeof(TextIndex);
-
 
 // The string pool, an arena that keeps copies of strings, 0x1c bytes; the
 // game's one is text_buffer, which holds the labels.
@@ -61,9 +74,15 @@ struct StringPool : Arena {
 	Vtable class_vtable() const override;
 	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
 	CIV3_FIELDS(arena, filled)
+
+	void destruct();
+	StringPool* scalar_deleting_destructor(uint32_t flags);
+	uint32_t clear();
+	bool reset(uint32_t size);
+	char* add(const char* text);
+	char* check_ptr(const char* text);
 };
 // Original StringPool.arena = 0.
-
 
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.
@@ -82,20 +101,19 @@ struct MappedFile {
 	// that the platform has no use for.
 	static constexpr uint32_t sequential = 1;
 	static const uint32_t size;
+
+	void destruct();
+	MappedFile* scalar_deleting_destructor(uint32_t flags);
+	uint8_t* open(const char* path, uint32_t sequential);
+	uint8_t* create(const char* path, uint32_t size, uint32_t sequential);
+	void close();
 };
 inline constexpr uint32_t MappedFile::size = sizeof(MappedFile);
-
-
 
 // MappedFile methods backed by platform::file: open maps read-only, create allocates a
 // zero-filled writable view flushed on close.
 namespace engine {
 MappedFile* mapped_file_construct(MappedFile* file);
-void mapped_file_destruct(MappedFile* file);
-MappedFile* mapped_file_delete(MappedFile* file, uint32_t flags);
-uint8_t* mapped_file_open(MappedFile* file, const char* path, uint32_t sequential);
-uint8_t* mapped_file_create(MappedFile* file, const char* path, uint32_t size, uint32_t sequential);
-void mapped_file_close(MappedFile* file);
 } // namespace engine
 
 } // namespace civ3
@@ -103,11 +121,9 @@ void mapped_file_close(MappedFile* file);
 namespace civ3::engine {
 
 civ3::TextReader* text_reader_construct(civ3::TextReader* reader);
-char* text_reader_read_line(civ3::TextReader* reader);
 void search_path_set_folder(const char* folder);
 char* search_path_find(const char* name);
 CrtFile* search_path_fopen(const char* name, const char* mode);
-bool text_reader_open(TextReader* reader, const char* name, const char* key);
 bool text_open(const char* name, const char* key);
 char* text_read_line();
 int32_t text_close();
@@ -115,6 +131,5 @@ char* string_strip_newline(char* text);
 char* string_trim_start(char* text);
 uint32_t string_trim_end(char* text);
 char* string_trim(char* text);
-int32_t text_reader_close(civ3::TextReader* reader);
 
 } // namespace civ3::engine

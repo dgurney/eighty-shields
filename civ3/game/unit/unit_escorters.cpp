@@ -139,7 +139,7 @@ void civ3::UnitEscorters::destruct() {
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e));
+	static_cast<civ3::DataIO*>(e)->DataIO::destruct();
 }
 
 civ3::DataIO* civ3::UnitEscorters::delete_this(uint32_t a0) {
@@ -154,7 +154,7 @@ civ3::DataIO* civ3::UnitEscorters::delete_this(uint32_t a0) {
 uint32_t civ3::UnitEscorters::record_size() {
 	UnitEscorters* e = this;
 	e->set_block(e, escorter_block);
-	const uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
+	const uint32_t n = static_cast<civ3::DataIO*>(e)->DataIO::block_record_size();
 	const int32_t count = e->count;
 	return count > 0 ? n + 4 * static_cast<uint32_t>(count) : n;
 }
@@ -263,16 +263,16 @@ void civ3::Unit::release_escorters() {
 void civ3::Unit::base_destruct() {
 	Unit* u = this;
 	civ3::game::the_interface().forget_unit(u);
-	civ3::engine::unit_animation_release(&civ3::the_unit_art(), &u->animation);
+	civ3::the_unit_art().release_animation(&u->animation);
 	u->unknown_1dc = 0;
-	civ3::engine::animation_destruct(&u->animation);
+	u->animation.destruct();
 	UnitEscorters* e = &u->escorters;
 	crt::operator_delete(static_cast<void*>(e->first()));
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e));
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(u));
+	static_cast<civ3::DataIO*>(e)->DataIO::destruct();
+	static_cast<civ3::DataIO*>(u)->DataIO::destruct();
 }
 
 civ3::DataIO* civ3::UnitBase::delete_this(uint32_t a0) {

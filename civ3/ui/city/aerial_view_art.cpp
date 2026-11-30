@@ -142,7 +142,7 @@ struct Loader {
 		civ3::engine::surface_construct(surface);
 	}
 	void finish() {
-		civ3::engine::surface_release(surface);
+		surface->Surface::release_surface();
 		civ3::engine::surface_destruct(surface);
 	}
 
@@ -152,7 +152,7 @@ struct Loader {
 		char* const file =
 		    civ3::the_scenario().resolve(static_cast<const char*>(name), fatal)
 		        ;
-		return civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1) == 0;
+		return surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1) == 0;
 	}
 	// The same through the view's forwarders, as the later sheets read.
 	bool read_forwarded(const char* name) {
@@ -170,10 +170,10 @@ struct Loader {
 	}
 
 	void copy(Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::engine::sprite_copy_surface(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
+		sprite->copy_surface(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
 	}
 	void cut(Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::engine::sprite_from_surface(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
+		sprite->from_surface(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
 	}
 	// The whole picture (its jgl surface's height, slot 0xdc, asked first,
 	// then its width; none without one).
@@ -274,7 +274,7 @@ constexpr std::string_view culture_names[5] = {"AMR", "EUR", "ROM", "MEA", "FEA"
 
 int32_t civ3::AerialView::pcx_read(const char* path, int32_t first, int32_t count, int32_t flags) {
 	Surface* surface = this;
-	return static_cast<int32_t>(civ3::engine::pcx_read(surface, path, nullptr, static_cast<uint32_t>(first), static_cast<uint32_t>(count), static_cast<uint32_t>(flags)));
+	return static_cast<int32_t>(surface->Surface::read_pcx(path, nullptr, static_cast<uint32_t>(first), static_cast<uint32_t>(count), static_cast<uint32_t>(flags)));
 }
 
 namespace civ3::ui {
@@ -306,7 +306,7 @@ void civ3::AerialView::load_terrain() {
 		char* const file = l.build(folder, name);
 		char* const resolved =
 		    civ3::the_scenario().resolve(static_cast<const char*>(file), true);
-		civ3::engine::pcx_read(l.surface, resolved, nullptr, 0, 0x100, 1);
+		l.surface->Surface::read_pcx(resolved, nullptr, 0, 0x100, 1);
 		l.copy_whole(&part(k));
 	};
 	const bool flood_plain = water == AerialView::flood_plain || water == AerialView::flood_plain + AerialView::water_trade;
@@ -375,8 +375,8 @@ int32_t civ3::AerialView::load_background(int32_t, uint8_t keep_roads) {
 			}
 		}
 	}
-	civ3::engine::surface_release(l.surface);
-	civ3::engine::surface_release(unused);
+	l.surface->Surface::release_surface();
+	unused->Surface::release_surface();
 	civ3::engine::surface_destruct(unused);
 	civ3::engine::surface_destruct(l.surface);
 	return layout;

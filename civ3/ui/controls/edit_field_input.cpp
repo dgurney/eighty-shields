@@ -86,7 +86,7 @@ bool civ3::TextField::caret_fits() {
 	if (ef::masked(f)) ef::mask(f, static_cast<char*>(buffer));
 	const int32_t room = ef::surface_width(surface);
 	int8_t* const from = ef::masked(f) ? reinterpret_cast<int8_t*>(buffer) : f->text + f->first_shown;
-	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, reinterpret_cast<const char*>(from), static_cast<uint32_t>(f->caret - f->first_shown)));
+	const int32_t width = static_cast<int32_t>(surface->Surface::text_width_n(reinterpret_cast<const char*>(from), static_cast<uint32_t>(f->caret - f->first_shown)));
 	return width < room - 2 * f->padding;
 }
 // The offset of its text under (x, y) (0x00625bc0), the point kept inside
@@ -121,7 +121,7 @@ int32_t civ3::TextField::hit(int32_t input_x, int32_t input_y, const char** line
 		const int32_t n = length_at(from);
 		int32_t k = 0;
 		while (k < n) {
-			if (static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, reinterpret_cast<const char*>(from), static_cast<uint32_t>(k))) >= x) break;
+			if (static_cast<int32_t>(surface->Surface::text_width_n(reinterpret_cast<const char*>(from), static_cast<uint32_t>(k))) >= x) break;
 			++k;
 		}
 		return k;
@@ -307,7 +307,7 @@ int32_t civ3::TextField::on_key(uint32_t key) {
 		int8_t* from = text + n;
 		while (from > f->text) {
 			const int32_t room = ef::surface_width(ef::surface(f));
-			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(ef::surface(f), reinterpret_cast<const char*>(from)));
+			const int32_t width = static_cast<int32_t>(ef::surface(f)->Surface::text_width(reinterpret_cast<const char*>(from)));
 			if (width >= room - 2 * f->padding) break;
 			from -= 1;
 		}
@@ -445,7 +445,7 @@ void civ3::TextField::move(int32_t x, int32_t y) {
 	if (input != f && (input2 != f || !input || !input2)) return;
 	caret_to(f, x, y);
 	civ3::ScrollBar* scroll = &f->scroll_bar;
-	if (civ3::engine::window_shown(static_cast<civ3::Window*>(scroll))) {
+	if (static_cast<civ3::Window*>(scroll)->Window::shown()) {
 		const int32_t first = scroll->position;
 		if (y < 0 && first != 0) {
 			scroll->set_position(first - 1);

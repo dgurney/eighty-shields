@@ -28,6 +28,8 @@ using Clip = jgl::Rect;
 using PixelFormat = jgl::SurfaceFormat;
 
 struct Window;
+struct NameList;
+struct SurfaceFrame;
 
 // ZSoft's PCX header, 128 bytes, as far as the decoders read it.
 #pragma pack(push, 1)
@@ -179,6 +181,112 @@ struct Surface {
 		out_of_memory = 4,   // the own palette not made
 		not_found = 6,       // the file not mapped
 	};
+
+	uint32_t set_palette(civ3::Palette* p);
+	uint32_t set_font(DrawingFont* font, DrawingFont* braces, DrawingFont* brackets, DrawingFont* link);
+	uint32_t set_clip(Clip* clip);
+	uint32_t set_clip_size(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+	void draw_line(uint32_t x1, uint32_t y1, uint32_t x2, uint32_t y2, uint32_t colour);
+	void hline(uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
+	void vline(uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
+	void dotted_hline(uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
+	void dotted_vline(uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
+	void set_style0(uint32_t colour, uint32_t shadow, uint32_t dx, uint32_t dy);
+	void set_style_braces(uint32_t colour, uint32_t shadow, uint32_t dx, uint32_t dy);
+	void set_style_brackets(uint32_t colour, uint32_t shadow, uint32_t dx, uint32_t dy);
+	void set_style1(uint32_t colour, uint32_t shadow, uint32_t dx, uint32_t dy);
+	uint32_t set_transparent(uint32_t colour, uint32_t mode);
+	uint32_t fill_rect(Clip* rect, uint32_t colour);
+	uint32_t fill(uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour);
+	void clear(uint32_t colour);
+	uint32_t fill_pattern(Clip* rect, Surface* pattern, uint32_t percent, const uint8_t* lookup);
+	uint8_t format_set();
+	uint8_t set_pixel_format_set(uint8_t format_set);
+	uint32_t release_surface();
+	uint32_t pixel_width();
+	uint32_t init(uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t unused_arg_5);
+	uint32_t create(uint32_t width, uint32_t height, uint32_t bits);
+	uint32_t read_pcx(const char* path, Palette* given, uint32_t first, uint32_t count, uint32_t flags);
+	unsigned short* bits16();
+	void reset_links();
+	void reset_dropdowns();
+	uint32_t copy_at(civ3::Surface* onto, uint32_t x, uint32_t y);
+	uint32_t copy_keyed(civ3::Surface* onto, uint32_t x, uint32_t y, uint32_t key);
+	uint32_t copy_blended(civ3::Surface* onto, uint32_t x, uint32_t y, uint32_t alpha);
+	uint32_t copy_filtered(civ3::Surface* onto, uint32_t x, uint32_t y, uint32_t filter);
+	uint32_t copy_shaded(civ3::Surface* onto, uint32_t x, uint32_t y, uint32_t shade);
+	uint32_t copy_area(Surface* onto, uint32_t x, uint32_t y, uint32_t to_x, uint32_t to_y, uint32_t w, uint32_t h);
+	uint32_t copy_same_area(civ3::Surface* onto, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+	uint32_t copy_same_rect(civ3::Surface* onto, civ3::Clip* rectangle);
+	uint32_t copy_scaled(civ3::Surface* onto, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t to_x, uint32_t to_y, uint32_t to_width, uint32_t to_height);
+	uint32_t copy_rects(civ3::Surface* onto, civ3::Clip* from, civ3::Clip* to);
+	uint32_t outline(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom, uint32_t colour);
+	uint32_t replace_colour(uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t from, uint32_t to);
+	void draw_frame_at(uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t light, uint32_t dark);
+	uint32_t draw_frame_rect(civ3::Clip* r, uint32_t light, uint32_t dark);
+	void draw_dotted_frame(uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t color);
+	uint32_t draw_dotted_frame_rect(civ3::Clip* r, uint32_t colour);
+	uint8_t* pixel_address(uint32_t x, uint32_t y);
+	uint32_t get_pixel(uint32_t x, uint32_t y);
+	uint32_t tile_masked(Surface* source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t key);
+	uint32_t tile(Surface* source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+	uint32_t tile_sprite(Sprite* source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+
+	uint32_t decode_pcx(PcxHeader* data, uint32_t size, Palette* palette, uint32_t first, uint32_t count);
+	uint32_t decode_pcx16(PcxHeader* data, uint32_t unused_arg_1, Palette* to, uint32_t first, uint32_t unused_arg_4);
+	uint32_t decode_pcx8(PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count);
+	void dotted_hline16(uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
+	void dotted_vline16(uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
+	void dotted_hline8(uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
+	void dotted_vline8(uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
+
+	uint32_t baseline_height();
+	uint32_t line_height();
+	uint32_t draw_text(const char* text, uint32_t x, uint32_t y, int32_t length);
+	uint32_t draw_text_centered(const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length);
+	uint32_t draw_text_centered_at(const char* text, uint32_t x, uint32_t y, int32_t length);
+	uint32_t draw_text_right_in_width(const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length);
+	uint32_t draw_text_right(const char* text, uint32_t x, uint32_t y, int32_t length);
+	uint32_t draw_text_left_in_rect(const char* text, Clip* rect, int32_t length);
+	uint32_t draw_text_right_in_rect(const char* text, Clip* rect, int32_t length);
+	uint32_t draw_text_at(DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length);
+	uint32_t draw_text_left_rect_with_font(DrawingFont* font, const char* text, Clip* rect, int32_t length);
+	uint32_t draw_text_centered_in(DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length);
+	uint32_t draw_text_rect_with_font(DrawingFont* font, const char* text, Clip* rect, int32_t length);
+	uint32_t draw_text_area_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int32_t length);
+	uint32_t draw_text_centered_at_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length);
+	uint32_t draw_text_right_width_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, uint32_t width, int32_t length);
+	uint32_t draw_text_right_with_font(DrawingFont* font, const char* text, uint32_t x, uint32_t y, int32_t length);
+	uint32_t draw_text_right_rect_with_font(DrawingFont* font, const char* text, Clip* rect, int32_t length);
+	uint32_t draw_wrapped_text_with_font(DrawingFont* font, const char* text, Clip* rect);
+	uint32_t draw_text_lines(DrawingFont* font, const char* text, int32_t x, int32_t y, int32_t width);
+	uint32_t draw_text_fit_rect_with_font(DrawingFont* font, const char* text, Clip* rect);
+	uint32_t end_text_measure();
+	uint32_t end_text_flow();
+	uint32_t draw_text_in(const char* text, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int32_t length);
+	uint32_t draw_text_in_rect(const char* text, Clip* rect, int32_t length);
+	uint32_t draw_wrapped_text(const char* text, Clip* rect, const char** lines, uint32_t* count_out);
+	uint32_t draw_wrapped_at(const char* text, int32_t x, int32_t y, int32_t width);
+	uint32_t draw_text_fit(const char* text, int32_t x, int32_t y, int32_t width);
+	uint32_t draw_text_fit_in_rect(const char* text, Clip* rect);
+	uint32_t draw_wrapped_right(const char* text, int32_t x, int32_t y, int32_t width);
+	uint32_t begin_text_measure(const char* text, int32_t width);
+	uint32_t append_text_measure(const char* text);
+	uint32_t begin_text_flow(const char* text, int32_t x, int32_t y, int32_t width);
+	uint32_t append_text_flow(const char* text);
+	uint32_t draw_paragraphs(NameList* list, uint32_t x, int32_t y, uint32_t width, uint32_t flags);
+	uint32_t add_dropdown_spot(int32_t id, int32_t detail, int32_t x, int32_t y, int32_t width, int32_t height);
+	uint32_t text_width(const char* text);
+	uint32_t text_width_n(const char* text, uint32_t length);
+	const char* wrap_text(const char* text, int32_t* available, uint32_t length);
+	uint32_t wrap(const char* text, int32_t width, const char** lines, uint32_t* count_out);
+	uint32_t draw_plain_text(const char* text, int32_t x, int32_t y, int32_t length);
+	uint32_t render_text_run(const char* text, int32_t x, int32_t y, int32_t length);
+
+	uint32_t draw_sprite_frame(Clip* rect, SurfaceFrame* frame);
+
+	uint32_t slot_init(uint32_t width, uint32_t height, uint32_t bits, uint32_t flags);
+	uint32_t slot_create(uint32_t width, uint32_t height, uint32_t bits);
 };
 inline constexpr uint32_t Surface::size = sizeof(Surface);
 
@@ -231,8 +339,6 @@ static_assert(sizeof(Clip) == 0x10);
 
 static_assert(offsetof(PixelFormat, rgb565) == 0x04);
 
-
-
 inline JglSurface* drawing_surface(Surface* surface) { return surface->jgl_surface; }
 
 // jgl's palette's lookup tables of 256 pixels, which
@@ -242,7 +348,6 @@ inline constexpr uint32_t lut555 = 0x18;      // ()
 inline constexpr uint32_t lut565 = 0x1c;      // (): RGB565's, which no surface takes
 } // namespace jgl_palette
 
-
 inline JglPalette* drawing_palette(Palette* palette) { return palette->jgl_palette; }
 
 } // namespace civ3
@@ -250,13 +355,5 @@ inline JglPalette* drawing_palette(Palette* palette) { return palette->jgl_palet
 namespace civ3::engine {
 
 uint32_t pcx_image_size(const char* path, uint32_t* width, uint32_t* height);
-
-uint32_t pcx_decode(Surface* surface, PcxHeader* data, uint32_t size, Palette* palette, uint32_t first, uint32_t count);
-uint32_t pcx_decode16(Surface* surface, PcxHeader* data, uint32_t unused_arg_1, Palette* to, uint32_t first, uint32_t unused_arg_4);
-uint32_t pcx_decode8(Surface* surface, PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count);
-void dotted_hline16(civ3::Surface* surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
-void dotted_vline16(civ3::Surface* surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
-void dotted_hline8(civ3::Surface* surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
-void dotted_vline8(civ3::Surface* surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
 
 } // namespace civ3::engine

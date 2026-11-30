@@ -16,7 +16,6 @@
 namespace civ3 {
 struct DataIO;
 namespace engine {
-uint32_t dataio_set_block(DataIO* io, void* begin, void* last, uint32_t last_size);
 }
 }
 namespace civ3 {
@@ -189,10 +188,21 @@ struct DataIO {
 
 	template <class V> void set_block(const std::type_identity_t<V>* object, const SavedRange<V>& r) {
 		uint8_t* const range = reinterpret_cast<uint8_t*>(const_cast<V*>(object));
-		engine::dataio_set_block(this, range + static_cast<int32_t>(r.native_first), range + static_cast<int32_t>(r.native_last), r.last_size);
+		this->DataIO::set_block(range + static_cast<int32_t>(r.native_first), range + static_cast<int32_t>(r.native_last), r.last_size);
 		size = static_cast<int32_t>(r.size());
 	}
 	uint32_t serialize_at(bool to_bytes, void* bytes) { return serialize_record(to_bytes, bytes); }
+
+	uint32_t set_block(void* begin, void* last, uint32_t last_size);
+	std::optional<uint32_t> payload_size(const uint8_t* record);
+	DataIO* assign(DataIO* other);
+	void destruct();
+	uint32_t fail(uint32_t has_code, uint32_t code);
+	uint32_t block_record_size();
+	uint32_t block_size();
+
+	DataIO* folded_delete(uint32_t flags);
+
 };
 
 namespace detail {
@@ -253,15 +263,5 @@ template <class V> void copy_saved(const std::type_identity_t<V>* object, const 
 namespace civ3::engine {
 
 civ3::DataIO* dataio_construct(civ3::DataIO* io);
-uint32_t dataio_write(civ3::DataIO* io, void* bytes);
-std::optional<uint32_t> dataio_payload_size(DataIO* io, const uint8_t* record);
-uint32_t dataio_read(civ3::DataIO* io, void* bytes);
-
-DataIO* dataio_assign(DataIO* io, DataIO* other);
-void dataio_destruct(DataIO* io);
-uint32_t dataio_serialize(DataIO* io, bool write, void* bytes);
-uint32_t dataio_fail(DataIO* io, uint32_t has_code, uint32_t code);
-uint32_t dataio_record_size(DataIO* io);
-uint32_t dataio_size(DataIO* io);
 
 } // namespace civ3::engine

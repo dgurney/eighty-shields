@@ -19,37 +19,42 @@ MoviePlayer* movie_player_construct(MoviePlayer* player) {
 	return player;
 }
 
-MoviePlayer* movie_player_delete(MoviePlayer* player, uint32_t flags) {
-	movie_player_destruct(player);
+} // namespace civ3::engine
+
+civ3::MoviePlayer* civ3::MoviePlayer::scalar_deleting_destructor(uint32_t flags) {
+	MoviePlayer* player = this;
+	player->destruct();
 	if (flags & 1) crt::operator_delete(player);
 	return player;
 }
 
-void movie_player_destruct(MoviePlayer* player) {
-	movie::close(player->playback);
+void civ3::MoviePlayer::destruct() {
+	MoviePlayer* player = this;
+	platform::movie::close(player->playback);
 	player->playback = nullptr;
 }
 
-uint32_t movie_player_play(MoviePlayer* player, const char* path, int32_t x, int32_t y, void*) {
+uint32_t civ3::MoviePlayer::play(const char* path, int32_t x, int32_t y, void*) {
+	MoviePlayer* player = this;
 	if (!player->window) return 7;
-	player->playback = movie::open(civ3::host_text(path), x, y);
+	player->playback = platform::movie::open(civ3::host_text(path), x, y);
 	if (!player->playback) return 1;
 	key_swallowed() = 1;
 	platform::input::show_cursor(false);
 	for (;;) {
-		while (movie::waiting(*player->playback)) {
-			pump_keyboard();
-			pump_mouse();
+		while (platform::movie::waiting(*player->playback)) {
+			engine::pump_keyboard();
+			engine::pump_mouse();
 		}
 		if (!key_swallowed()) break;
-		if (!(movie_player_frame(player) & 0xff)) break;
+		if (!(player->frame() & 0xff)) break;
 	}
 	platform::input::show_cursor(true);
 	return 0;
 }
 
-uint32_t movie_player_frame(MoviePlayer* player) {
-	return movie::frame(*player->playback);
+uint32_t civ3::MoviePlayer::frame() {
+	MoviePlayer* player = this;
+	return platform::movie::frame(*player->playback);
 }
-} // namespace civ3::engine
 

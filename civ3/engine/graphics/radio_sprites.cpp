@@ -9,7 +9,7 @@
 
 uint32_t civ3::engine::engine_radio_sprites_shutdown() {
 	auto& sprites = engine_check_box_sprites();
-	civ3::engine::sprite_release(&sprites[0]);
-	civ3::engine::sprite_release(&sprites[2]);
-	return (civ3::engine::sprite_release(&sprites[1]), 0u);
+	sprites[0].release();
+	sprites[2].release();
+	return (sprites[1].release(), 0u);
 }

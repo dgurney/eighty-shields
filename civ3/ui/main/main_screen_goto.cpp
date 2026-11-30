@@ -61,7 +61,7 @@ void draw_step(MainScreen* self, int32_t& x1, int32_t& y1, int32_t& x2, int32_t&
 	x2 = x2 + half_width();
 	y2 = y2 + half_height();
 	const uint32_t color = path_color;
-	civ3::engine::surface_draw_line(&self->turn_window, static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(x2), static_cast<uint32_t>(y2), color);
+	self->turn_window.Surface::draw_line(static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(x2), static_cast<uint32_t>(y2), color);
 }
 
 } // namespace
@@ -114,7 +114,7 @@ int32_t civ3::MainScreen::draw_goto_path(int32_t to_x, int32_t to_y) {
 			next_x = next_x + ui::half_width();
 			const int32_t y2 = next_y + ui::half_height();
 			const uint32_t color = ui::path_color;
-			civ3::engine::surface_draw_line(&self->turn_window, static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(next_x), static_cast<uint32_t>(y2), color);
+			self->turn_window.Surface::draw_line(static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(next_x), static_cast<uint32_t>(y2), color);
 			return cost;
 		}
 		prev_x = x;
@@ -150,16 +150,16 @@ void civ3::MainScreen::draw_goto_marker(int32_t x, int32_t y) {
 	// as large zoomed out.
 	Animation* animation = &the_animator().marker.value;
 	MainScreen* self = &the_main_screen();
-	Palette* palette = engine::animation_player_palette(animation, self->screen_player);
-	engine::animation_decode_frame(animation, 5, 1);
+	Palette* palette = animation->player_palette(self->screen_player);
+	animation->decode_frame(5, 1);
 	Surface* screen = self->surface(), *turn = &self->turn_window;
 	uint8_t* const shades = civ3::the_scenario().explosion_palette;
-	const auto sprite = [&] { return (civ3::engine::flc_player_sprite(&animation->player)); };
+	const auto sprite = [&] { return (animation->player.FlcPlayer::loaded_sprite()); };
 	const int32_t height = sprite()->height, width = sprite()->width;
 	if (!civ3::the_scenario().map_zoomed) {
-		civ3::engine::sprite_draw_blended(sprite(), screen, turn, static_cast<uint32_t>(x - (width >> 1)), static_cast<uint32_t>(y - (height >> 1)), shades, palette);
+		sprite()->draw_blended(screen, turn, static_cast<uint32_t>(x - (width >> 1)), static_cast<uint32_t>(y - (height >> 1)), shades, palette);
 	} else {
-		civ3::engine::sprite_draw_blended_scaled(sprite(), screen, turn, static_cast<uint32_t>(x - (width >> 2)), static_cast<uint32_t>(y - (height >> 2)), 1, 1, 2, shades, palette);
+		sprite()->draw_blended_scaled(screen, turn, static_cast<uint32_t>(x - (width >> 2)), static_cast<uint32_t>(y - (height >> 2)), 1, 1, 2, shades, palette);
 	}
 }
 
@@ -206,6 +206,6 @@ void civ3::MainScreen::goto_path() {
 	if (self->mode == ui::like_go_to) temp_str().append(::source_literals::str_plus.get());
 	const int32_t width = civ3::the_map().zoomed() ? 0x40 : 0x80, height = civ3::the_map().zoomed() ? 0x20 : 0x40;
 	DrawingFont* font = ui::font_get(0x10, 1);
-	engine::surface_draw_text_area_with_font(&self->turn_window, font, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(px), static_cast<uint32_t>(py), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
+	self->turn_window.Surface::draw_text_area_with_font(font, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(px), static_cast<uint32_t>(py), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
 }
 

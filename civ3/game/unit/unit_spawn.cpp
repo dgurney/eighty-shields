@@ -237,7 +237,7 @@ Unit* civ3::Player::spawn_unit(int32_t type, int32_t x, int32_t y, int32_t tribe
 	if (race != -1) u->race = race;
 	civ3::the_scenario().animation_path(u, p->era, civ3::temp_str().ptr(), owner);
 	Animation* a = &u->animation;
-	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), civ3::temp_str().ptr(), a, u->owner, ~0u, 1, true);
+	civ3::the_unit_art().load_animation(civ3::temp_str().ptr(), a, u->owner, ~0u, 1, true);
 	if (a->holds_art) {
 		a->tile_y = y;
 		a->tile_x = x;
@@ -245,8 +245,8 @@ Unit* civ3::Player::spawn_unit(int32_t type, int32_t x, int32_t y, int32_t tribe
 			const auto v = static_cast<int32_t>(bits);
 			return static_cast<int32_t>(static_cast<uint32_t>(v) - static_cast<uint32_t>(v >> 31)) >> 1;
 		};
-		civ3::engine::animation_set_position(a, halved(static_cast<uint32_t>(x) << 7), halved(static_cast<uint32_t>(y) << 6));
-		civ3::engine::animation_hold_position(a);
+		a->set_position(halved(static_cast<uint32_t>(x) << 7), halved(static_cast<uint32_t>(y) << 6));
+		a->hold_position();
 		a->object = u;
 	}
 	if (u->has_ability(UnitType::king)) {

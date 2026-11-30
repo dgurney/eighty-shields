@@ -16,15 +16,15 @@ void civ3::AdvisorsForm::free_art() {
 	AdvisorsForm* advisors = this;
 	auto& pictures = advisors->advisor_pictures;
 	auto& backgrounds = advisors->background_sprites;
-	for (uint32_t i = 0; i < std::size(pictures); ++i) engine::sprite_release(&pictures[i]);
-	for (uint32_t i = 0; i < std::size(backgrounds); ++i) engine::sprite_release(&backgrounds[i]);
+	for (uint32_t i = 0; i < std::size(pictures); ++i) pictures[i].release();
+	for (uint32_t i = 0; i < std::size(backgrounds); ++i) backgrounds[i].release();
 	for (uint32_t i = 0; i < 8; ++i) {
 		Advisor* screen = advisors->screens[i];
 		if (!screen) continue;
 		screen->free_art();
-		engine::form_reset(&(*advisors->screens[i]));
+		(*advisors->screens[i]).Form::reset_form();
 	}
-	engine::window_reset(advisors);
+	advisors->Window::reset_window();
 }
 
 void civ3::MainScreen::save_scroll_speed() {

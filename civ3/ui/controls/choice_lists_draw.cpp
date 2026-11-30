@@ -55,7 +55,7 @@ bool seek(NameList* rows, int32_t at) {
 int32_t cursor_lines(NameList* rows) { return rows->first ? static_cast<int32_t>(rows->current()->unknown_8) : 0; }
 
 int32_t line_height(Surface* surface) {
-	return static_cast<int32_t>(engine::surface_line_height(surface));
+	return static_cast<int32_t>(surface->Surface::line_height());
 }
 
 int32_t row_height(Choices& l) {
@@ -68,15 +68,15 @@ int32_t row_height(Choices& l) {
 template <auto SetStyle>
 void set_text_style(Choices& l, uint32_t k) {
 	ListBoxBase* p = l.part;
-	SetStyle(l.surface(), static_cast<uint32_t>(p->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dy[static_cast<int32_t>(k)]));
+	(l.surface()->*SetStyle)(static_cast<uint32_t>(p->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dy[static_cast<int32_t>(k)]));
 }
 
 void set_styles(Choices& l) {
-	set_text_style<engine::surface_set_style0>(l, 0);
-	set_text_style<engine::surface_set_style_braces>(l, 1);
-	set_text_style<engine::surface_set_style_brackets>(l, 2);
+	set_text_style<&civ3::Surface::set_style0>(l, 0);
+	set_text_style<&civ3::Surface::set_style_braces>(l, 1);
+	set_text_style<&civ3::Surface::set_style_brackets>(l, 2);
 	ListBoxBase* p = l.part;
-	engine::surface_set_font(l.surface(), static_cast<DrawingFont*>(p->fonts[0]), static_cast<DrawingFont*>(p->fonts[1]), static_cast<DrawingFont*>(p->fonts[2]), nullptr);
+	l.surface()->Surface::set_font(static_cast<DrawingFont*>(p->fonts[0]), static_cast<DrawingFont*>(p->fonts[1]), static_cast<DrawingFont*>(p->fonts[2]), nullptr);
 }
 
 template <auto Dimension>
@@ -103,7 +103,7 @@ template <class F> int32_t widest_row(Choices& l, F each) {
 	for (int32_t k = 0; k < rows->count; ++k) {
 		rows->advance();
 		int8_t* const text = rows->cursor ? rows->current()->name : static_cast<int8_t*>(nullptr);
-		const int32_t width = static_cast<int32_t>(engine::surface_text_width(l.surface(), reinterpret_cast<const char*>(text)));
+		const int32_t width = static_cast<int32_t>(l.surface()->Surface::text_width(reinterpret_cast<const char*>(text)));
 		if (width > widest) widest = width;
 		each(width);
 	}
@@ -114,8 +114,8 @@ uint32_t measure_size(Choices& l, int32_t widest) {
 	ListBoxBase* p = l.part;
 	p->column_width = p->gap + p->text_indent + widest;
 	const int32_t row = p->row_height;
-	const int32_t baseline = static_cast<int32_t>(engine::surface_baseline_height(l.surface()));
-	p->row_height = row > baseline ? row : static_cast<int32_t>(engine::surface_baseline_height(l.surface()));
+	const int32_t baseline = static_cast<int32_t>(l.surface()->Surface::baseline_height());
+	p->row_height = row > baseline ? row : static_cast<int32_t>(l.surface()->Surface::baseline_height());
 	const int32_t margins = p->margin + p->margin;
 	if ((p->flags & ListBoxBase::fixed_width) && p->width) {
 		p->window_width = p->width;
@@ -172,18 +172,18 @@ bool parent_declines(Choices& l, int32_t row, const RowPlace& at, uint32_t how, 
 	Window* parent = l.parent();
 	const int32_t id = ui::list_box_id_at(p, row);
 	if (parent->draw_control_row(l.form, id, how, rect)) return false;
-	engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(parent)), l.surface(), static_cast<uint32_t>(p->x + at.x), static_cast<uint32_t>(p->y + at.y), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y), static_cast<uint32_t>(p->column_width), static_cast<uint32_t>(at.height));
+	(static_cast<civ3::Surface*>(static_cast<Form*>(parent)))->Surface::copy_area(l.surface(), static_cast<uint32_t>(p->x + at.x), static_cast<uint32_t>(p->y + at.y), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y), static_cast<uint32_t>(p->column_width), static_cast<uint32_t>(at.height));
 	return true;
 }
 
 void draw_picture(Choices& l, Sprite* sprite, const RowPlace& at, UiRect* rect) {
 	Sprite* image = sprite;
 	const int32_t middle = (rect->bottom - image->height - rect->top) >> 1;
-	engine::sprite_draw(image, l.surface(), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y + middle), nullptr);
+	image->draw(l.surface(), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y + middle), nullptr);
 }
 
 void set_style0(Choices& l, int32_t color) {
-	engine::surface_set_style0(l.surface(), static_cast<uint32_t>(color), static_cast<uint32_t>(-1), 2, 2);
+	l.surface()->Surface::set_style0(static_cast<uint32_t>(color), static_cast<uint32_t>(-1), 2, 2);
 }
 
 // Draws left/wrapped text, temporarily splitting on '|' for right-aligned suffix.
@@ -198,14 +198,14 @@ void draw_text(Choices& l, UiRect* rect) {
 	Clip* clip = static_cast<Clip*>(rect);
 	if (one_line) {
 		if (char* const text = name())
-			engine::surface_draw_text_left_in_rect(l.surface(), static_cast<const char*>(text), clip, static_cast<int32_t>(std::strlen(text)));
+			l.surface()->Surface::draw_text_left_in_rect(static_cast<const char*>(text), clip, static_cast<int32_t>(std::strlen(text)));
 	} else {
-		engine::surface_draw_wrapped_text(l.surface(), static_cast<const char*>(name()), clip, static_cast<const char**>(nullptr), static_cast<uint32_t*>(nullptr));
+		l.surface()->Surface::draw_wrapped_text(static_cast<const char*>(name()), clip, static_cast<const char**>(nullptr), static_cast<uint32_t*>(nullptr));
 	}
 	if (!has_bar) return;
 	original[bar] = '|';
 	char* const after = original + static_cast<int32_t>(bar + 1);
-	engine::surface_draw_text_right_in_rect(l.surface(), static_cast<const char*>(after), clip, static_cast<int32_t>(std::strlen(after)));
+	l.surface()->Surface::draw_text_right_in_rect(static_cast<const char*>(after), clip, static_cast<int32_t>(std::strlen(after)));
 }
 
 bool radio_row_at(Choices& l, int32_t y) {
@@ -306,19 +306,19 @@ void civ3::RadioList::draw_radio_row(int32_t row, uint32_t chosen) {
 	if (parent_declines(l, row, at, how, rect) && r->images[1] && r->images[0]) {
 		if (chosen) {
 			draw_picture(l, r->images[1], at, rect);
-			set_style0(l, r->chosen_color);
+			::civ3::set_style0(l, r->chosen_color);
 		} else if (l.part->hovered_row != row) {
 			draw_picture(l, r->images[0], at, rect);
 		} else {
 			draw_picture(l, r->images[2], at, rect);
-			set_style0(l, r->hover_color);
+			::civ3::set_style0(l, r->hover_color);
 		}
 	}
 	rect->left = rect->left + l.part->text_indent;
-	draw_text(l, rect);
+	::civ3::draw_text(l, rect);
 	if (l.part->focus_color != -1 && chosen) {
 		rect->left = rect->left - 2;
-		engine::surface_draw_dotted_frame_rect(l.surface(), static_cast<Clip*>(rect), static_cast<uint32_t>(l.part->focus_color));
+		l.surface()->Surface::draw_dotted_frame_rect(static_cast<Clip*>(rect), static_cast<uint32_t>(l.part->focus_color));
 	}
 }
 // 0x0061e6e0
@@ -339,7 +339,7 @@ uint32_t civ3::CheckBox::draw_row(int32_t row, uint32_t checked, uint32_t) {
 	DrawingFont* font(l.surface()->fonts[0]);
 	rect->top = rect->top + font->descent;
 	rect->left = rect->left + l.part->text_indent;
-	draw_text(l, rect);
+	::civ3::draw_text(l, rect);
 	return 0;
 }
 
@@ -353,11 +353,11 @@ uint32_t civ3::ui::radio_list_paint(Form* self) {
 		::civ3::JglSurface* jgl_surface = l.form->jgl_surface;
 		const uint32_t height = jgl_surface ? jgl_surface->get_height() : 0;
 		const uint32_t width = jgl_surface ? jgl_surface->get_width() : 0;
-		engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(parent)), l.surface(), static_cast<uint32_t>(l.part->x), static_cast<uint32_t>(l.part->y), 0, 0, width, height);
+		(static_cast<civ3::Surface*>(static_cast<Form*>(parent)))->Surface::copy_area(l.surface(), static_cast<uint32_t>(l.part->x), static_cast<uint32_t>(l.part->y), 0, 0, width, height);
 	}
 	for (int32_t row = 0; row < l.part->rows.count; ++row)
 		radio_draw_row(l, row, l.part->selected == row ? 1 : 0);
-	return engine::window_blit(l.form);
+	return l.form->Form::blit();
 }
 // 0x0061d440
 uint32_t civ3::ui::radio_list_mouse_down(Form* self, int32_t x, int32_t y) {
@@ -379,7 +379,7 @@ uint32_t civ3::ui::radio_list_mouse_down(Form* self, int32_t x, int32_t y) {
 	radio_draw_row(l, row, 1);
 	p->hovered_row = -1;
 	p->unknown_f8 = -1;
-	engine::window_blit(l.form);
+	l.form->Form::blit();
 	radio_tell_parent(l);
 	return 0;
 }
@@ -417,7 +417,7 @@ uint32_t civ3::ui::radio_list_key_down(Form* self, uint32_t key) {
 	radio_draw_row(l, old, 0);
 	radio_on_row(r, l);
 	radio_draw_row(l, p->selected, 1);
-	engine::window_blit(l.form);
+	l.form->Form::blit();
 	return 1;
 }
 // 0x0061d9e0

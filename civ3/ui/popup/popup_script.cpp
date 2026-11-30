@@ -59,7 +59,7 @@ uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t cho
 	}
 	if (!(flags & Popup::in_owner)) self->owner = 0;
 	if (owner_frame) {
-		engine::window_shown(static_cast<Window*>(owner_frame));
+		static_cast<Window*>(owner_frame)->Window::shown();
 		self->frame = static_cast<Form*>(owner_frame);
 	}
 	self->preset = choice;
@@ -208,7 +208,7 @@ uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t cho
 			const char* const path = static_cast<const char*>(argument);
 			if (engine::pcx_image_size(path, &width, &height)) break;
 			Sprite* picture = &self->picture_sprite;
-			if (!engine::sprite_defer_file(picture, path, width, height))
+			if (!picture->defer_file(path, width, height))
 				self->unknown_13d8 = picture;
 			break;
 		}

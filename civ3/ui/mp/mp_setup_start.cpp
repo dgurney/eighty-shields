@@ -98,7 +98,7 @@ void tile_of(int32_t index, int32_t& x, int32_t& y) {
 // the interface started and the map laid out.
 void open_main_screen() {
 	civ3::ui::window_open(&the_turn_window(), 0);
-	civ3::engine::form_clear(static_cast<civ3::Form*>(&civ3::the_main_screen()), 0x80000000);
+	static_cast<civ3::Form*>(&civ3::the_main_screen())->Form::clear(0x80000000);
 	civ3::the_main_gui().start();
 	map_view().lay_out(-1, -1, 1);
 	map_view().update();
@@ -357,11 +357,11 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	civ3::the_map().reveal(static_cast<bool>(civ3::the_scenario().game_setup.map_visible));
 	if (civ3::the_scenario().sections_loaded[1] != 0 && !screen->from_save) {
 		civ3::the_map().place_scenario_things();
-		if (civ3::the_main_screen().cursor_busy_flag() || civ3::engine::window_shown(static_cast<civ3::Window*>(civ3::the_main_screen().cursor_object()))) {
+		if (civ3::the_main_screen().cursor_busy_flag() || static_cast<civ3::Window*>(civ3::the_main_screen().cursor_object())->Window::shown()) {
 			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle()));
 			civ3::the_main_screen().cursor_busy_flag() = 0;
 		}
-		civ3::engine::form_reset(static_cast<civ3::Form*>(civ3::the_main_screen().cursor_object()));
+		static_cast<civ3::Form*>(civ3::the_main_screen().cursor_object())->Form::reset_form();
 	}
 	MpObject* object = &civ3::the_mp_object();
 	if (object->battle_tiles) civ3::crt::operator_delete(object->battle_tiles);
@@ -399,7 +399,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 		object->step_began = now();
 	}
 	civ3::the_main_screen().turn_waiting = 1;
-	civ3::engine::timer_set(&input_timer(), &input_tick, 1, 0x42, 0x42);
+	input_timer().set(&input_tick, 1, 0x42, 0x42);
 	civ3::the_animator().collect_units();
 	static_cast<civ3::Popup*>(popup)->reset_popup();
 	const uint32_t result = civ3::quit_game() == 0;

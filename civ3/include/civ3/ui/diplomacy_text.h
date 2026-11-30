@@ -51,7 +51,7 @@ inline void set_text(char* text) {
 // An opaque pixel of three bytes' colour.
 inline uint32_t pixel(uint32_t r, uint32_t g, uint32_t b) { return ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3; }
 inline void style(Surface* surface, uint32_t color) {
-	civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2);
+	surface->Surface::set_style0(color, ~0u, 2, 2);
 }
 inline void style_black(Surface* surface) { style(surface, 0x80000000u); }
 inline void style_blue(Surface* surface) { style(surface, 0x8000001fu); }
@@ -60,23 +60,23 @@ inline void style_grey(Surface* surface) { style(surface, 0x80004210u); }
 
 // The screen's font of size 0xe, plain (0) or of the style 2.
 inline void set_font(Surface* surface, uint32_t font_style) {
-	civ3::engine::surface_set_font(surface, font_get(0xe, font_style), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font_get(0xe, font_style), nullptr, nullptr, nullptr);
 }
 inline int32_t line_height(Surface* surface) {
-	return static_cast<int32_t>(civ3::engine::surface_line_height(surface));
+	return static_cast<int32_t>(surface->Surface::line_height());
 }
 // The original's `idiv`, which traps on a zero divisor and on a quotient
 // that does not fit.
 
 // temp_str drawn from x, centred in a width from x, or ending at x.
 inline void draw_text(Surface* surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text(civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 inline void draw_text_centered(Surface* surface, int32_t x, int32_t y, int32_t width) {
-	civ3::engine::surface_draw_text_centered(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_centered(civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::temp_str().size()));
 }
 inline void draw_text_right(Surface* surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text_right(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_right(civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 // The room of the screen's wrapped texts, 0x8a lower while it shows the

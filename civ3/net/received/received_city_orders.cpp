@@ -93,7 +93,7 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 	if (choice == SpaceshipChoiceMessage::show_city) {
 		if (message->player != civ3::the_main_screen().screen_player) return;
 		the_spaceship_screen().close_screen();
-		engine::window_show(static_cast<Window*>(&the_main_screen()));
+		static_cast<Window*>(&the_main_screen())->Window::show();
 		city->zoom_to(0);
 		return;
 	}

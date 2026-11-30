@@ -42,7 +42,7 @@ void civ3::IdList::reset(int32_t capacity) {
 		id_list::empty(list);
 		for (int32_t i = 0; i < list->capacity; ++i) {
 			list->slots[i].next_free = -1;
-			if (list->slots[i].item) list->slots[i].item->deferred_delete();
+			if (list->slots[i].item) id_list::deferred_delete(list->slots[i].item);
 			list->slots[i].item = nullptr;
 		}
 		crt::operator_delete(list->slots);
@@ -84,15 +84,14 @@ void civ3::IdList::clear(bool deferred) {
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
 		if (IdItem* item = list->slots[i].item) {
-			if (deferred) item->deferred_delete();
+			if (deferred) id_list::deferred_delete(item);
 			else item->delete_with(1u);
 		}
 		list->slots[i].item = nullptr;
 	}
 }
 
-void civ3::IdItem::deferred_delete() {
-	IdItem* item = this;
+void civ3::id_list::deferred_delete(IdItem* item) {
 	if (!item) return;
 	IdList* list = &the_deferred_deletions();
 	if (!list->slots) {
@@ -152,7 +151,7 @@ void civ3::IdList::put(int32_t id, void* obj) {
 	if (!list->slots) list->reset(static_cast<int32_t>(id_list::start_capacity));
 	IdItem* item = id_list::item_of(obj);
 	if (id <= list->last && list->slots[id].item) {
-		list->slots[id].item->deferred_delete();
+		id_list::deferred_delete(list->slots[id].item);
 		list->slots[id].item = item;
 		return;
 	}

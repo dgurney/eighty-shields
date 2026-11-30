@@ -565,10 +565,10 @@ void civ3::Unit::despawn(int32_t killer, bool count_loss, bool lose_aircraft_pas
 		}
 	}
 	civ3::game::the_interface().forget_unit(u);
-	civ3::engine::unit_animation_release(&civ3::the_unit_art(), &u->animation);
+	civ3::the_unit_art().release_animation(&u->animation);
 	u->unknown_1dc = 0;
 	if (units->slots && id >= 0 && id <= units->last && units->slots[id].item) {
-		units->slots[id].item->deferred_delete();
+		id_list::deferred_delete(units->slots[id].item);
 		units->slots[id].item = 0;
 		units->slots[id].next_free = units->free_head;
 		units->free_head = id;

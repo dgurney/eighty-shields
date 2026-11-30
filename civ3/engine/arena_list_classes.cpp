@@ -78,6 +78,4 @@ civ3::Vtable civ3::PictureList::class_vtable() const { return CIV3_VTABLE(choice
 // 0x006711b4
 civ3::Vtable civ3::PaletteList::list_class() const { return CIV3_VTABLE(palette_list_vtable); }
 civ3::Vtable civ3::PaletteList::class_vtable() const { return CIV3_VTABLE(palette_list_virtual_vtable); }
-void civ3::PaletteList::destroy(uint32_t flags) { civ3::engine::palette_list_delete(this, flags); }
-uint32_t civ3::PaletteList::fill_item(PaletteListItem* item) { return civ3::engine::palette_list_fill_item(this, item); }
-void civ3::PaletteList::free_item(PaletteListItem* item) { civ3::engine::palette_list_free_item(this, item); }
+void civ3::PaletteList::destroy(uint32_t flags) { scalar_deleting_destructor(flags); }

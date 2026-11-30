@@ -261,7 +261,7 @@ void civ3::History::add_turn() {
 	if (!h->first) h->first = added;
 	else h->last->next = added;
 	h->last = added;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(now));
+	static_cast<civ3::DataIO*>(now)->DataIO::destruct();
 }
 
 namespace civ3::history {

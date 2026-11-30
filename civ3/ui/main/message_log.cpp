@@ -93,7 +93,7 @@ void civ3::MainGui::log_jump() {
 // shows.
 void civ3::MainGui::log_progress(uint32_t step, const char* text) {
 	MainGui* self = this;
-	if (self->progress_open) civ3::engine::progress_window_step(&self->progress, step, text);
+	if (self->progress_open) self->progress.step(step, text);
 }
 
 // (0x00558650) Its progress window opened (main_gui_open_progress) for

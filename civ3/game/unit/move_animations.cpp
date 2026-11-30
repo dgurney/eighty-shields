@@ -29,7 +29,7 @@ int32_t pixel_x(int32_t x) { return static_cast<int32_t>(static_cast<uint32_t>(x
 int32_t pixel_y(int32_t y) { return static_cast<int32_t>(static_cast<uint32_t>(y) << 6) / 2; }
 
 void position(Animation* a, int32_t x, int32_t y) {
-	civ3::engine::animation_set_position(a, x, y);
+	a->set_position(x, y);
 }
 
 int32_t facing(int32_t dx, int32_t dy) {
@@ -92,12 +92,12 @@ void civ3::Unit::animate_battle_move(int32_t x, int32_t y, int32_t steps, int32_
 		for (int32_t left = steps - 1; left != 0; --left) {
 			const int64_t now = platform::timer::counter();
 			units::position(a, px, py);
-			animations::set_target(a, px, py);
+			a->set_target(px, py);
 			if (units::is_army(u) && u->army_top_defender != -1) {
 				// The original takes the defender's animation at 0x27c of
 				// whatever the list gives, a null defender's too.
 				units::position(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
-				animations::set_target(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
+				(&static_cast<Unit*>(units->object(u->army_top_defender))->animation)->set_target(px, py);
 			}
 
 			const auto ticks = static_cast<uint64_t>(now) - static_cast<uint64_t>(start);
@@ -110,7 +110,7 @@ void civ3::Unit::animate_battle_move(int32_t x, int32_t y, int32_t steps, int32_
 	}
 	units::stop_moving(u);
 	units::position(a, to_x, to_y);
-	animations::set_target(a, to_x, to_y);
+	a->set_target(to_x, to_y);
 	civ3::game::the_interface().set_animating(true);
 	civ3::game::the_interface().run_animations();
 	civ3::game::the_interface().set_animating(false);
@@ -159,12 +159,12 @@ void civ3::Unit::animate_move(int32_t x, int32_t y, int32_t direction, uint8_t f
 	} else {
 		units::start_moving(u);
 		const int32_t px = units::pixel_x(to_x), py = units::pixel_y(to_y);
-		animations::set_target(a, px, py);
+		a->set_target(px, py);
 		const int32_t dx = to_x - x, dy = to_y - y;
 		a->direction = units::facing(dx, dy);
 		if (units::is_army(u)) {
 			if (Unit* top = static_cast<Unit*>(units->object(u->army_top_defender))) {
-				animations::set_target(&top->animation, px, py);
+				top->animation.set_target(px, py);
 				top->animation.direction = units::facing(dx, dy);
 				top->animation.queued_kind = units::army_walk;
 			}
@@ -176,10 +176,10 @@ void civ3::Unit::animate_move(int32_t x, int32_t y, int32_t direction, uint8_t f
 			Unit* holder(static_cast<Unit*>(a->object));
 			if (!holder->unknown_24d && civ3::net::is_multiplayer()) {
 				units::stop_moving(holder);
-				civ3::engine::animation_arrive(a->summary());
+				a->summary()->AnimationSummary::arrive();
 			}
 			civ3::game::the_interface().end_moves();
-			if (!civ3::engine::animation_complete(a->summary())) {
+			if (!a->summary()->AnimationSummary::complete()) {
 				civ3::game::the_interface().update_animations();
 				if (civ3::net::is_multiplayer()) {
 					civ3::engine::pump_mouse_step();
@@ -191,12 +191,12 @@ void civ3::Unit::animate_move(int32_t x, int32_t y, int32_t direction, uint8_t f
 	}
 	if (!x_wrap && !y_wrap) return;
 	const int32_t px = units::pixel_x(x_wrap ? real_x : to_x), py = units::pixel_y(y_wrap ? real_y : to_y);
-	animations::set_target(a, px, py);
+	a->set_target(px, py);
 	units::position(a, px, py);
 	if (units::is_army(u)) {
 		if (Unit* top = static_cast<Unit*>(units->object(u->army_top_defender))) {
 			units::position(&top->animation, px, py);
-			animations::set_target(&top->animation, px, py);
+			top->animation.set_target(px, py);
 		}
 	}
 }
@@ -240,14 +240,14 @@ void civ3::Unit::animate_moves_together(Unit* other, int32_t x, int32_t y, int32
 		units::start_moving(u);
 		across(to_x, x, map->width, wrap_x);
 		across(to_y, y, map->height, wrap_y);
-		animations::set_target(&u->animation, units::pixel_x(to_x), units::pixel_y(to_y));
+		u->animation.set_target(units::pixel_x(to_x), units::pixel_y(to_y));
 		u->animation.direction = direction;
 	}
 	if (other_follow) {
 		units::start_moving(other);
 		across(other_to_x, other_x, map->width, other_wrap_x);
 		across(other_to_y, other_y, map->height, other_wrap_y);
-		animations::set_target(&other->animation, units::pixel_x(other_to_x), units::pixel_y(other_to_y));
+		other->animation.set_target(units::pixel_x(other_to_x), units::pixel_y(other_to_y));
 		other->animation.direction = other_direction;
 	}
 	for (int32_t turns = 0; civ3::game::the_interface().moving_count() > 0; ++turns) {
@@ -262,14 +262,14 @@ void civ3::Unit::animate_moves_together(Unit* other, int32_t x, int32_t y, int32
 		};
 		if (!holder->unknown_24d || (holder->unknown_24e && dead())) {
 			units::stop_moving(holder);
-			civ3::engine::animation_arrive(u->animation.summary());
+			u->animation.summary()->AnimationSummary::arrive();
 		}
 	}
 	// Each one put at the real tile after a step across the seam.
 	const auto settle = [&](Unit* w, const Wrap& wx, const Wrap& wy, int32_t tx, int32_t ty) {
 		if (!wx.wrapped && !wy.wrapped) return;
 		const int32_t px = units::pixel_x(wx.wrapped ? wx.real : tx), py = units::pixel_y(wy.wrapped ? wy.real : ty);
-		animations::set_target(&w->animation, px, py);
+		w->animation.set_target(px, py);
 		units::position(&w->animation, px, py);
 	};
 	settle(u, wrap_x, wrap_y, to_x, to_y);

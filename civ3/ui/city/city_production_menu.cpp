@@ -60,7 +60,7 @@ void item_turns(int32_t turns, bool spaced) {
 	temp_str().append(digits);
 	if (spaced) civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	const uint32_t label = turns != 1 ? labels::turns : labels::turn;
-	civ3::temp_append(static_cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[label / sizeof(uint32_t)])));
+	civ3::temp_append(static_cast<const char*>(the_text_buffer().check_ptr(text_labels()[label / sizeof(uint32_t)])));
 	civ3::temp_append(::civ3::source_literals::str_close_paren.ptr());
 }
 

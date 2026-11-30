@@ -213,7 +213,7 @@ void interturn() {
 	the_history().record_turn();
 	civ3::game::the_interface().refresh(civ3::game::Screen::main_gui);
 	civ3::game::the_interface().redraw_map();
-	civ3::engine::unit_art_refresh(&civ3::the_unit_art());
+	civ3::the_unit_art().refresh();
 	civ3::game::deferred_deletions_flush();
 	done();
 }
@@ -344,7 +344,7 @@ void people_turns() {
 		civ3::net::net_globals::back_to_menu() = 1;
 	};
 	const auto label = [&](uint32_t k) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[k / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[k / sizeof(uint32_t)]);
 	};
 	const auto name_param = [&](uint32_t i, int32_t k) {
 		char* const name = player(k)->civ_formal_name();
@@ -571,7 +571,7 @@ void game_loop(int32_t mode) {
 					ui.hide_main();
 					popup.text(::source_literals::str_mp_enter_admin_password.ptr(), -1, nullptr, popup_flags_password);
 					const auto label = [&](uint32_t k) {
-						return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[k / sizeof(uint32_t)]);
+						return civ3::the_text_buffer().check_ptr(civ3::text_labels()[k / sizeof(uint32_t)]);
 					};
 					popup.add_text(label(0x38), false);
 					popup.add_field(label(0x34), ::civ3::source_literals::str_none.ptr(), password_size);

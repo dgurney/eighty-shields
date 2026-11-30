@@ -32,7 +32,7 @@ bool resize(ListBoxBase* self, int32_t bytes, Arena*& arena) {
 	arena = nullptr;
 	if (!bytes) return false;
 	arena = &self->arena;
-	return engine::arena_resize(&self->arena, static_cast<uint32_t>(bytes)) != 0;
+	return self->arena.Arena::resize(static_cast<uint32_t>(bytes)) != 0;
 }
 
 // The defaults that the constructor and the reset set.
@@ -107,7 +107,7 @@ void list_part_destruct(ListBoxBase* self) {
 	new (self) ListBoxBase;
 	list_part_reset(self);
 	self->rows.destruct_base();
-	engine::arena_destruct(&self->arena);
+	self->arena.Arena::destruct();
 }
 
 ListBoxBase* list_part_delete(ListBoxBase* self, uint8_t flags) {
@@ -119,7 +119,7 @@ ListBoxBase* list_part_delete(ListBoxBase* self, uint8_t flags) {
 // The reset: the rows emptied, the arena's buffer freed and the defaults.
 void list_part_reset(ListBoxBase* self) {
 	self->rows.clear_inline();
-	engine::arena_reset(&self->arena);
+	self->arena.Arena::reset();
 	self->external_arena = 0;
 	set_defaults(self);
 }

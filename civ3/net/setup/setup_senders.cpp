@@ -52,7 +52,7 @@ CIV3_GLOBAL(mp_records_pending, mp_records_pending, uint8_t);
 
 char* label(uint32_t offset) {
 	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
-	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line);
+	return civ3::the_text_buffer().check_ptr(line);
 }
 
 // A message of the setup, which begins with its head.
@@ -292,7 +292,7 @@ void civ3::MpSession::make_speed_picker() {
 	p->create(0x2c, 0x104, 0x111, 0x96u, static_cast<Window*>(self), 0u);
 	DrawingFont* font = ui::font_get(0xe, 0);
 	DrawingFont* none = nullptr;
-	engine::surface_set_font(&p->field, font, none, none, none);
+	p->field.Surface::set_font(font, none, none, none);
 	// The dword after the picker, of the screen's slot of it.
 	static_cast<MpSetupSlot*>(p)->id = 2;
 	p->select(mp_setup::the_mp_setup().turn_timer);

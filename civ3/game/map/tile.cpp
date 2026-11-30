@@ -117,7 +117,7 @@ void civ3::Tile::reset(int32_t type) {
 void civ3::Tile::destruct() {
 	Tile* t = this;
 	remove_effect(t);
-	civ3::engine::dataio_destruct(static_cast<TileIO*>(t));
+	static_cast<TileIO*>(t)->DataIO::destruct();
 	t->TileBase::destruct();
 }
 
@@ -136,17 +136,17 @@ void civ3::Tile::start_effect(int32_t kind, int32_t x, int32_t y, uint8_t random
 	e->next = nullptr;
 	e->prev = nullptr;
 	Animation* a = &e->animation;
-	civ3::animations::load_effect(&the_unit_art(), a, kind);
+	the_unit_art().load_effect(a, kind);
 	a->tile_y = y;
 	a->tile_x = x;
 	const auto halved = [](int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) - static_cast<uint32_t>(v >> 31)) >> 1; };
 	const int32_t px = halved(static_cast<int32_t>(static_cast<uint32_t>(x) << 7)), py = halved(static_cast<int32_t>(static_cast<uint32_t>(y) << 6));
-	engine::animation_set_position(a, px, py);
-	civ3::animations::set_target(a, px, py);
+	a->set_position(px, py);
+	a->set_target(px, py);
 	a->direction = effect_direction;
 	if (random_start) {
 		a->kind = static_cast<int32_t>(random_start_kind);
-		const auto frames = civ3::animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), static_cast<int32_t>(random_start_kind));
+		const auto frames = static_cast<civ3::UnitTypeArt*>(a->info)->frame_count(static_cast<int32_t>(random_start_kind));
 		const auto r = static_cast<int32_t>(civ3::crt::rand());
 		if (frames == 0) divide_error("tile_start_effect");
 		a->frame = r % frames;
@@ -189,7 +189,7 @@ uint32_t civ3::game::tile_record_size(DataIO* io) {
 	uint32_t total = 0;
 	for (int k = 0; k < 4; ++k) {
 		set_block(t, k);
-		total += civ3::engine::dataio_record_size(static_cast<TileIO*>(t));
+		total += static_cast<TileIO*>(t)->DataIO::block_record_size();
 	}
 	return total;
 }

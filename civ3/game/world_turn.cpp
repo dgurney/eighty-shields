@@ -215,7 +215,7 @@ void civ3::City::plague_turn() {
 	}
 	if (plague->infected) {
 		if (city->animation_id != 0) {
-			civ3::engine::unit_animation_release(&the_unit_art(), &city->animation);
+			the_unit_art().release_animation(&city->animation);
 			city->animation_id = 0;
 		}
 		Tile* t = civ3::map::tile_at(city->x, city->y);
@@ -223,7 +223,7 @@ void civ3::City::plague_turn() {
 		if (t->explored & civ3::bit(screen_id))
 			city->animation_setup(plague_animation, animation_random_start, animation_unread);
 	} else if (city->animation_id == plague_animation) {
-		civ3::engine::unit_animation_release(&the_unit_art(), &city->animation);
+		the_unit_art().release_animation(&city->animation);
 		city->animation_id = 0;
 	}
 }
@@ -245,7 +245,7 @@ void civ3::City::catch_plague() {
 		Date* d = &d_storage;
 		d->set_turn(turn);
 		plague->year = d->year == 0 ? 1 : d->year;
-		civ3::engine::dataio_destruct(d);
+		d->DataIO::destruct();
 	}
 	plague->infected = 1;
 	plague->losses = plague->losses + 1;
@@ -286,7 +286,7 @@ void civ3::City::plague_end() {
 	plague->infected = 0;
 	plague->losses = 0;
 	if (city->animation_id == plague_animation) {
-		civ3::engine::unit_animation_release(&the_unit_art(), &city->animation);
+		the_unit_art().release_animation(&city->animation);
 		city->animation_id = 0;
 	}
 }
@@ -340,7 +340,7 @@ void plague() {
 			setup->plague_earliest_start = spread() + year_of(now->year) + grace;
 		}
 	}
-	civ3::engine::dataio_destruct(now);
+	now->DataIO::destruct();
 }
 
 // Every fifth turn, a luxury or strategic resource on a tile that its owner
@@ -547,7 +547,7 @@ void climate() {
 			}
 		}
 		if (years > 1 || years < 0) {
-			engine::dataio_assign(last, now);
+			last->DataIO::assign(now);
 			last->text = now->text;
 			last->unit = now->unit;
 			last->month = now->month;
@@ -555,7 +555,7 @@ void climate() {
 			last->year = now->year;
 			last->unknown_6c = now->unknown_6c;
 		}
-		civ3::engine::dataio_destruct(now);
+		now->DataIO::destruct();
 	}
 	int32_t pollution = 0;
 	each_city([&](City* city) { pollution = pollution + city->total_pollution(); });

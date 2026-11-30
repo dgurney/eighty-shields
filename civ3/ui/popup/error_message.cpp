@@ -70,7 +70,7 @@ uint32_t civ3::ui::error_message(const char* key, int32_t code) {
 	popup->set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
 	civ3::temp_str()[0] = 0;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(label_fatal / ::civ3::labels::original_pointer_size)];
-	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	char* const text = civ3::the_text_buffer().check_ptr(label);
 	civ3::temp_str().assign(cstr::view(text));
 	static_cast<civ3::Popup*>(popup)->add_text(civ3::temp_str().ptr(), false);
 	static_cast<civ3::Popup*>(popup)->show(0, 0);

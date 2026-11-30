@@ -37,8 +37,8 @@ bool sees_inline(int32_t q) { return debug_bit(8) || contact(q); }
 // The shown player's units and cities that the player may see by its
 // military map, a spy or the debug bit, as the lists' lookups test them.
 bool sees_shown(MilitaryAdvisor* self) {
-	const int32_t q = shown(self);
-	return q == civ3::screen_player() || debug_called() || contact(q) || spy(shown(self));
+	const int32_t q = ui::shown(self);
+	return q == civ3::screen_player() || debug_called() || contact(q) || spy(ui::shown(self));
 }
 
 // A rectangle's left, top, right and bottom hold the point.
@@ -78,15 +78,15 @@ void MilitaryAdvisor::taken_unit(Unit** out, int32_t column, int32_t p) {
 		// The player's units of another civilization's: taken.
 		if (race_of(u->owner) == u->race) continue;
 		if (u->owner != civ3::screen_player()) {
-			const int32_t q = shown(self);
+			const int32_t q = ui::shown(self);
 			if (u->owner != q) continue;
-			if (q != civ3::screen_player() && !debug_called() && !contact(q) && !spy(shown(self))) continue;
+			if (q != civ3::screen_player() && !debug_called() && !contact(q) && !spy(ui::shown(self))) continue;
 		}
 		if (u->owner == civ3::screen_player() && p == civ3::screen_player()) {
 			if (n == self->panel_columns[0] + column) return put(out, at);
 			++n;
 		}
-		if (u->owner == shown(self) && p == shown(self)) {
+		if (u->owner == ui::shown(self) && p == ui::shown(self)) {
 			if (n == self->panel_columns[2] + column) return put(out, at);
 			++n;
 		}
@@ -102,9 +102,9 @@ void MilitaryAdvisor::lost_unit(Unit** out, int32_t column, int32_t p) {
 		if (!at) continue;
 		Unit* u = at;
 		if (u->owner != civ3::screen_player()) {
-			if (u->owner != shown(self)) continue;
-			if (!sees(shown(self)) &&
-			    !spy(shown(self)))
+			if (u->owner != ui::shown(self)) continue;
+			if (!sees(ui::shown(self)) &&
+			    !spy(ui::shown(self)))
 				continue;
 		}
 		// Another's units of the player's civilization: lost to it.
@@ -114,7 +114,7 @@ void MilitaryAdvisor::lost_unit(Unit** out, int32_t column, int32_t p) {
 			if (n == self->panel_columns[1] + column) return put(out, at);
 			++n;
 		}
-		if (race == race_of(shown(self)) && p == shown(self)) {
+		if (race == race_of(ui::shown(self)) && p == ui::shown(self)) {
 			if (n == self->panel_columns[3] + column) return put(out, at);
 			++n;
 		}
@@ -142,8 +142,8 @@ void MilitaryAdvisor::panels_hit(int32_t x, int32_t y, Unit** out) {
 		}
 	};
 	panels(&self->capture_panels[0], &self->capture_panels[1], [&] { return civ3::screen_player(); });
-	if (shown(self) < 1) return;
-	panels(&self->capture_panels[2], &self->capture_panels[3], [&] { return shown(self); });
+	if (ui::shown(self) < 1) return;
+	panels(&self->capture_panels[2], &self->capture_panels[3], [&] { return ui::shown(self); });
 }
 
 void MilitaryAdvisor::city_row_hit(int32_t p, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city) {
@@ -197,8 +197,8 @@ void MilitaryAdvisor::city_row_hit(int32_t p, int32_t page, int32_t row, int32_t
 		for (int32_t id = static_cast<int32_t>(static_cast<uint32_t>(list->get(first, &next))); id != -1;) {
 			if (Unit* u = static_cast<Unit*>(units->object(id))) {
 				const bool leader = static_cast<uint8_t>(u->is_leader()) != 0;
-				if ((!leader || p == shown(self)) &&
-				    (p == civ3::screen_player() || (u->owner == shown(self) && sees_shown(self)))) {
+				if ((!leader || p == ui::shown(self)) &&
+				    (p == civ3::screen_player() || (u->owner == ui::shown(self) && sees_shown(self)))) {
 					if (k == column) {
 						put(out_unit, u);
 						put(out_city, nullptr);
@@ -276,7 +276,7 @@ void MilitaryAdvisor::type_row_hit(int32_t p, int32_t page, int32_t row, int32_t
 		const bool hidden = static_cast<uint8_t>(at->has_ability(civ3::biq::UnitType::hidden_nationality)) != 0;
 		const int32_t seen = hidden && mine != -1 && mine != 0 && mine != u->owner ? 0 : u->owner;
 		if (seen != p || !kin(u->type)) continue;
-		if (p != civ3::screen_player() && (u->owner != shown(self) || !sees_shown(self))) continue;
+		if (p != civ3::screen_player() && (u->owner != ui::shown(self) || !sees_shown(self))) continue;
 		if (k == column) {
 			put(out_unit, at);
 			put(out_city, nullptr);
@@ -315,13 +315,13 @@ void MilitaryAdvisor::row_hit(UiRect* rect, int32_t x, int32_t, int32_t row, int
 		city_row_hit(civ3::screen_player(), self->first_city_row[0], row, static_cast<int32_t>(column(0)), out_unit, out_city);
 		return;
 	case 1:
-		city_row_hit(shown(self), self->first_city_row[1], row, static_cast<int32_t>(column(1)), out_unit, out_city);
+		city_row_hit(ui::shown(self), self->first_city_row[1], row, static_cast<int32_t>(column(1)), out_unit, out_city);
 		return;
 	case 2:
 		type_row_hit(civ3::screen_player(), self->first_type_row[0], row, static_cast<int32_t>(column(2)), out_unit, out_city);
 		return;
 	case 3:
-		type_row_hit(shown(self), self->first_type_row[1], row, static_cast<int32_t>(column(3)), out_unit, out_city);
+		type_row_hit(ui::shown(self), self->first_type_row[1], row, static_cast<int32_t>(column(3)), out_unit, out_city);
 		return;
 	default:
 		return;
@@ -367,11 +367,11 @@ void MilitaryAdvisor::hit(int32_t x, int32_t y, Unit** out_unit,
 	if (x < self->shown_city_names[0].right && x >= self->shown_heading.left) {
 		// The shown player's, where the player may see them.
 		if (!shown_by_city) return;
-		const int32_t q = shown(self);
+		const int32_t q = ui::shown(self);
 		if (q != civ3::screen_player() && !sees_inline(q)) return;
 		for (int32_t r = 0; r < 6; ++r) {
 			if (!inside(&self->shown_city_names[r], x, y)) continue;
-			const int32_t p = shown(self);
+			const int32_t p = ui::shown(self);
 			City* city = nth_city(p, self->first_city_row[1] + r);
 			const bool see = city && (p == civ3::screen_player() || sees_inline(p));
 			put(out_city, see ? city : nullptr);
@@ -394,7 +394,7 @@ void MilitaryAdvisor::hit(int32_t x, int32_t y, Unit** out_unit,
 		type_rows(self->our_unit_rows, self->city_row_count[0], self->type_row_count[0], mine_by_city, mine_by_city ? 0 : 2);
 		return;
 	}
-	if (shown(self) <= 0) return;
+	if (ui::shown(self) <= 0) return;
 	type_rows(self->shown_unit_rows, self->city_row_count[1], self->type_row_count[1], shown_by_city, shown_by_city ? 1 : 3);
 }
 

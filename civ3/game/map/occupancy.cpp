@@ -243,8 +243,7 @@ int32_t civ3::Unit::owner_seen_by(int32_t player) {
 	return u->owner;
 }
 
-int32_t civ3::Unit::count_at(uint32_t filter, int32_t a, int32_t b, int32_t d) {
-	Unit* u = this;
+int32_t civ3::units::count_at(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d) {
 	if (!u) return 0;
 	return map::count_units_at(u->x, u->y, filter, a, b, d);
 }

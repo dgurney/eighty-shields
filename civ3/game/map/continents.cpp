@@ -44,7 +44,7 @@ void release_slots(IdList* list) {
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		IdSlot* slot = &list->slots[i];
 		slot->next_free = -1;
-		if (civ3::IdItem* item = slot->item) item->deferred_delete();
+		if (civ3::IdItem* item = slot->item) civ3::id_list::deferred_delete(item);
 		slot->item = 0;
 	}
 }
@@ -120,7 +120,7 @@ int32_t civ3::Continent::read_biq(CrtFile* file) {
 namespace civ3::map_object {
 
 void destruct(Continent* self) {
-	civ3::engine::dataio_destruct(self);
+	self->DataIO::destruct();
 }
 
 Continent* scalar_deleting_destructor(Continent* self, uint32_t flags) {
@@ -150,7 +150,7 @@ Continent* item_delete(IdItem* item, uint32_t flags) {
 }
 
 int32_t record_size(Continent* self) {
-	return static_cast<int32_t>(civ3::engine::dataio_record_size(self));
+	return static_cast<int32_t>(self->DataIO::block_record_size());
 }
 
 } // namespace civ3::map_object

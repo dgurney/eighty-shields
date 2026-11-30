@@ -128,7 +128,7 @@ void civ3::City::disorder() {
 		game::play_city_sound(static_cast<uint32_t>(r + 1));
 	};
 	const auto release = [&] {
-		engine::unit_animation_release(&the_unit_art(), &city->animation);
+		the_unit_art().release_animation(&city->animation);
 		city->animation_id = 0;
 	};
 	const auto redraw = [&] { civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y)); };
@@ -222,7 +222,7 @@ void civ3::City::celebration() {
 		return true;
 	};
 	const auto release = [&] {
-		engine::unit_animation_release(&the_unit_art(), &city->animation);
+		the_unit_art().release_animation(&city->animation);
 		city->animation_id = 0;
 	};
 	if (celebrates) {

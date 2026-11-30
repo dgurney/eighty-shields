@@ -7,28 +7,27 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/guest/global.h"
 
-namespace civ3::engine {
-
 // 0x00604500 converts through jgl and removes the host window's corner.
 // Shutdown leaves no jgl, so the corner remains zero here.
-void window_from_pointer(Window* window, int32_t* x, int32_t* y) {
+void civ3::Window::from_pointer(int32_t* x, int32_t* y) {
+	Window* window = this;
 	if (!x || !y) return;
-	if (WindowGraphics* graphics = window_graphics()) graphics->screen_to_client(x, y);
-	window_from_screen(window, x, y);
-	if (window != host_window()) return;
+	if (engine::WindowGraphics* graphics = engine::window_graphics()) graphics->screen_to_client(x, y);
+	window->Window::from_screen(x, y);
+	if (window != engine::host_window()) return;
 	UiRect corner_storage{};
 	UiRect* corner = &corner_storage;
 	corner->left = 0;
 	corner->top = 0;
-	if (WindowGraphics* graphics = window_graphics()) graphics->window_rect(corner);
+	if (engine::WindowGraphics* graphics = engine::window_graphics()) graphics->window_rect(corner);
 	(*x) = static_cast<int32_t>(static_cast<uint32_t>((*x)) - corner->left);
 	(*y) = static_cast<int32_t>(static_cast<uint32_t>((*y)) - corner->top);
 }
 
 // 0x00609d90 places the host over its outer rectangle, then moves its
 // game window to the host's origin.
-void window_set_host(Window* window) {
-	host_window() = window;
+void civ3::engine::window_set_host(Window* window) {
+	engine::host_window() = window;
 	if (!window) return;
 	UiRect bounds_storage{};
 	UiRect* bounds = &bounds_storage;
@@ -36,16 +35,14 @@ void window_set_host(Window* window) {
 	bounds->top = window->area_top;
 	bounds->right = window->area_right;
 	bounds->bottom = window->area_bottom;
-	window_outer_rect(window, bounds);
-	Window* again = host_window();
+	window->Window::outer_rect(bounds);
+	Window* again = engine::host_window();
 	const uint32_t left = static_cast<uint32_t>(bounds->left) + again->left;
 	const uint32_t right = static_cast<uint32_t>(bounds->right) + again->left;
 	const uint32_t top = static_cast<uint32_t>(bounds->top) + again->top;
 	const uint32_t bottom = static_cast<uint32_t>(bounds->bottom) + again->top;
-	if (WindowGraphics* graphics = window_graphics())
+	if (engine::WindowGraphics* graphics = engine::window_graphics())
 		graphics->place_window(left, top, right - left, bottom - top);
-	window_move(host_window(), 0, 0);
+	engine::host_window()->Window::move(0, 0);
 }
-
-} // namespace civ3::engine
 

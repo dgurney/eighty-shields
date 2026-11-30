@@ -104,10 +104,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const auto show = [&] {
 		self->setup();
 		ui::window_open(window, 0u);
-		h.require(engine::window_shown(window), "The connecting window is shown");
+		h.require(window->Window::shown(), "The connecting window is shown");
 	};
 	const auto record = [&] {
-		return Record().add("connected", self->connected).add("shown", engine::window_shown(window));
+		return Record().add("connected", self->connected).add("shown", window->Window::shown());
 	};
 	for (const auto& [name, key] : {std::pair{"escape", 0x1b}, std::pair{"return", 0x0d}, std::pair{"letter_a", int{'a'}}}) {
 		show();
@@ -147,7 +147,7 @@ struct ScenarioList {
 		screen->load_art();
 		screen->fill_list();
 		Scenario* s = &the_scenario();
-		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
+		screen->Form::create(0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		screen->make_buttons();
 		screen->show_screen();
 		ui::window_open(screen, 0u);
@@ -175,7 +175,7 @@ struct ScenarioList {
 		       .add("selected", p->selected).add("hovered", p->hovered_row)
 		       .add("notice", list_box_notice()).add("path", screen->path.view())
 		       .add("previewed", screen->previewed)
-		       .add("shown", engine::window_shown(screen));
+		       .add("shown", screen->Window::shown());
 	}
 };
 
@@ -246,7 +246,7 @@ struct VictoryPages {
 		ui::window_open(screen, 0u);
 		screen->paint();
 		picker->field.toggle(0u);
-		h.require(engine::window_shown(drop->window()), "The pages' drop list is open");
+		h.require(drop->window()->Window::shown(), "The pages' drop list is open");
 	}
 	~VictoryPages() {
 		if (picker->flags & Picker::open) picker->close();
@@ -269,7 +269,7 @@ struct VictoryPages {
 		       .add("selected", p->selected).add("hovered", p->hovered_row)
 		       .add("open", (picker->flags & Picker::open) != 0).add("chosen", picker->chosen)
 		       .add("page", screen->page)
-		       .add("drop_shown", engine::window_shown(drop->window()));
+		       .add("drop_shown", drop->window()->Window::shown());
 	}
 };
 
@@ -482,7 +482,7 @@ struct CitizenMenu {
 		ui::context_menu_construct(menu);
 		menu->create_menu(nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {
-			char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(label / 4)]);
+			char* const text = the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>(label / 4)]);
 			menu->add_item(id, reinterpret_cast<int8_t*>(text), false, nullptr);
 		}
 		const int32_t margin = context_menu_margin(), border = context_menu_border();
@@ -492,10 +492,10 @@ struct CitizenMenu {
 		const int32_t row = font_line > menu->row_height ? font_line : menu->row_height;
 		int32_t width = menu->text_width + 2 * margin + 2 * border;
 		if (width > 1 && (width & 1)) --width;
-		engine::window_resize(menu, width, menu->rows * row + 2 * border, 0u, 0u);
+		menu->Form::resize(width, menu->rows * row + 2 * border, 0u, 0u);
 		menu->dirty = 0;
 		menu->chosen = -1;
-		engine::window_move(static_cast<Window*>(menu), 300u, 200u);
+		static_cast<Window*>(menu)->Window::move(300u, 200u);
 		static_cast<Window*>(menu)->open(0);
 	}
 	~CitizenMenu() {
@@ -515,7 +515,7 @@ struct CitizenMenu {
 	}
 	Record record() const {
 		return Record().add("rows", menu->rows).add("chosen", menu->chosen)
-		       .add("shown", engine::window_shown(static_cast<Window*>(menu)));
+		       .add("shown", static_cast<Window*>(menu)->Window::shown());
 	}
 };
 
@@ -569,7 +569,7 @@ CityForm* form = &civ3::the_city_form();
 		return Record().add("rows", part->rows.count).add("top", box->top)
 		       .add("selected", part->selected).add("hovered", part->hovered_row)
 		       .add("notice", list_box_notice())
-		       .add("shown", engine::window_shown(box->window()));
+		       .add("shown", box->window()->Window::shown());
 	};
 	h.check("filled", record());
 	// A release of the left button over the list does nothing.

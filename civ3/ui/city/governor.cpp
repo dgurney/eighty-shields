@@ -60,14 +60,14 @@ namespace {
 void draw_popup_frame(Surface* surface) {
 	JglSurface* jgl = drawing_surface(surface);
 	Clip* bounds = jgl ? jgl->bounds_rect() : nullptr;
-	engine::surface_draw_sprite_frame(surface, bounds, &the_popup_frame());
+	surface->Surface::draw_sprite_frame(bounds, &the_popup_frame());
 }
 
 // The text's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
 // 0xb4) for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 void set_style(Surface* surface, uint32_t colour) {
-	engine::surface_set_style0(surface, colour, ~0u, 2, 2);
+	surface->Surface::set_style0(colour, ~0u, 2, 2);
 }
 void black(Surface* surface) { set_style(surface, 0x80000000u); }
 // The tab shown's colour, and the one under the pointer's.
@@ -76,11 +76,11 @@ void tab_hovered_colour(Surface* surface) { set_style(surface, 0x80005960u); }
 
 DrawingFont* font(int32_t size) { return civ3::ui::font_get(size, 0); }
 void set_font(Surface* surface, DrawingFont* with) {
-	engine::surface_set_font(surface, with, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(with, nullptr, nullptr, nullptr);
 }
 
 int32_t text_width(Surface* surface, char* text) {
-	return static_cast<int32_t>(engine::surface_text_width(surface, static_cast<const char*>(text)));
+	return static_cast<int32_t>(surface->Surface::text_width(static_cast<const char*>(text)));
 }
 
 // temp_str emptied and given a text (the original's inline strcat).
@@ -91,7 +91,7 @@ char* temp_text(std::string_view text) {
 
 // A label (labels.h) as its readers check it in the text buffer.
 char* label(uint32_t offset) {
-	return engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[offset / sizeof(uint32_t)]);
+	return the_text_buffer().check_ptr(text_labels()[offset / sizeof(uint32_t)]);
 }
 
 // Whether (x, y) is in the rectangle, its right and bottom edges too.
@@ -133,7 +133,7 @@ void finish(Governor* self, bool apply) {
 	}
 	static_cast<::civ3::Window*>(self)->end_modal();
 	static_cast<::civ3::Window*>(self)->close();
-	engine::form_reset(self);
+	self->Form::reset_form();
 	civ3::the_animator().map_redraw = 1;
 }
 
@@ -180,12 +180,12 @@ void civ3::Governor::destruct() {
 	// The sprite's and the check box's destructors, inlined: the sprite's
 	// vtable and its release, then the box's form's part, its list's part
 	// and its form.
-	engine::sprite_release(&self->sprite_c08);
+	self->sprite_c08.release();
 	CheckBox* box = &self->defaults_box;
 	ui::check_box_destruct(box->fixed_form());
 	ui::list_part_destruct(box->fixed_part());
-	engine::form_destruct(box->fixed_form());
-	engine::form_destruct(self);
+	box->fixed_form()->Form::destruct();
+	self->Form::destruct();
 }
 
 void civ3::Governor::close_picker() {
@@ -232,20 +232,20 @@ void civ3::Governor::setup() {
 	self->open_picker = -1;
 	// The background, read and let go at once: nothing draws it.
 	char* const background = the_scenario().resolve(::source_literals::str_governor_background.ptr(), true);
-	engine::pcx_read(surface, background, nullptr, 0, 0x100, 2);
-	engine::surface_release(surface);
-	engine::window_create(self, 0xac, 0x53, 0x2a5, 0x26c, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr);
+	surface->Surface::read_pcx(background, nullptr, 0, 0x100, 2);
+	surface->Surface::release_surface();
+	self->Form::create(0xac, 0x53, 0x2a5, 0x26c, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr);
 	self->tab = 0;
 	self->hover_tab = Governor::no_tab;
 	self->hover_tab_shown = Governor::no_tab;
 	for (uint32_t line = 0; line < Governor::text_count; ++line) self->texts[line][0] = 0;
-	engine::text_reader_init(reader, 0x104);
+	reader->init(0x104);
 	char* const labels = the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
-	if (!engine::text_reader_open(reader, static_cast<const char*>(labels), ::source_literals::str_governor_win.ptr())) {
+	if (!reader->open(static_cast<const char*>(labels), ::source_literals::str_governor_win.ptr())) {
 		// read_line is called below lstrcpynA's count, which the original
 		// pushes first.
 		for (uint32_t line = 0; line < Governor::text_count; ++line)
-			self->texts[line].assign_capped((engine::text_reader_read_line(reader)), 0x104);
+			self->texts[line].assign_capped((reader->read_line()), 0x104);
 	}
 	self->ok_rect.left = 0x26d;
 	self->ok_rect.top = 0x24e;
@@ -311,7 +311,7 @@ void civ3::Governor::setup() {
 	box->base()->attach_to(self, 0x1e, 0x23a, 0x1000120);
 	static_cast<::civ3::Window*>(box->window())->open(0);
 	static_cast<::civ3::Window*>(box->window())->refresh();
-	engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 	engine::surface_destruct(surface);
 }
 
@@ -405,8 +405,8 @@ void civ3::Governor::paint() {
 	self->draw_tabs();
 	ui::black(surface);
 	self->draw_labels();
-	engine::sprite_draw(&ok_button_sprites()[self->ok_sprite], surface, 0x26d, 0x24e, nullptr);
-	engine::sprite_draw(&close_button_sprites()[self->close_sprite], surface, 0x28b, 0x24e, nullptr);
+	ok_button_sprites()[self->ok_sprite].draw(surface, 0x26d, 0x24e, nullptr);
+	close_button_sprites()[self->close_sprite].draw(surface, 0x28b, 0x24e, nullptr);
 	self->show_pickers();
 }
 
@@ -416,7 +416,7 @@ void civ3::Governor::draw_tabs() {
 	ui::black(surface);
 	DrawingFont* title_font = ui::font(0x18);
 	char* const title = ui::temp_text(self->texts[Governor::title]);
-	engine::surface_draw_text_area_with_font(surface, title_font, static_cast<const char*>(title), 0, 5, 0x2a5, 0x10, static_cast<int32_t>(std::strlen(title)));
+	surface->Surface::draw_text_area_with_font(title_font, static_cast<const char*>(title), 0, 5, 0x2a5, 0x10, static_cast<int32_t>(std::strlen(title)));
 	// Two of the tabs' font, which the tab shown and the other each take one of.
 	DrawingFont* font_a = ui::font(0x10), *font_b = ui::font(0x10);
 	ui::set_font(surface, font_b);
@@ -429,7 +429,7 @@ void civ3::Governor::draw_tabs() {
 		ui::tab_hovered_colour(surface);
 	else
 		ui::black(surface);
-	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(general), 5, 0x2c, ui::text_width(surface, general));
+	surface->Surface::draw_wrapped_at(static_cast<const char*>(general), 5, 0x2c, ui::text_width(surface, general));
 	const int32_t general_right = ui::text_width(surface, general) + 5;
 	self->general_tab_rect.left = 5;
 	self->general_tab_rect.top = 0x2c;
@@ -444,7 +444,7 @@ void civ3::Governor::draw_tabs() {
 		ui::tab_hovered_colour(surface);
 	else
 		ui::black(surface);
-	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(production), x, 0x2c, ui::text_width(surface, production));
+	surface->Surface::draw_wrapped_at(static_cast<const char*>(production), x, 0x2c, ui::text_width(surface, production));
 	const int32_t width = ui::text_width(surface, production);
 	self->production_tab_rect.left = x;
 	self->production_tab_rect.top = 0x2c;
@@ -461,13 +461,13 @@ void civ3::Governor::draw_labels() {
 	const uint32_t rows = general ? Governor::general_rows : Governor::production_rows;
 	for (uint32_t row = 0; row < rows; ++row) {
 		const uint32_t y = 0x5e + 0x1e * row;
-		engine::surface_draw_wrapped_at(surface, static_cast<const char*>(ui::temp_text(self->texts[static_cast<int32_t>(first + row)])), 5, y, 0xb4);
+		surface->Surface::draw_wrapped_at(static_cast<const char*>(ui::temp_text(self->texts[static_cast<int32_t>(first + row)])), 5, y, 0xb4);
 		char* const in = ui::temp_text(self->texts[Governor::in_text]);
-		engine::surface_draw_text(surface, static_cast<const char*>(in), 0x195, y, static_cast<int32_t>(std::strlen(in)));
+		surface->Surface::draw_text(static_cast<const char*>(in), 0x195, y, static_cast<int32_t>(std::strlen(in)));
 	}
 	static_cast<::civ3::Window*>(self->defaults_box.window())->refresh();
 	char* const text = ui::temp_text(cstr::view((ui::label(labels::default_setting_for_new_cities))));
-	engine::surface_draw_text(surface, static_cast<const char*>(text), 0x30, 0x23d, static_cast<int32_t>(std::strlen(text)));
+	surface->Surface::draw_text(static_cast<const char*>(text), 0x30, 0x23d, static_cast<int32_t>(std::strlen(text)));
 }
 
 void civ3::Governor::show_pickers() {
@@ -532,7 +532,7 @@ void civ3::Governor::on_left(int32_t x, int32_t y) {
 		ui::each_field<&Picker::refresh_field>(self);
 		static_cast<::civ3::Window*>(self)->end_modal();
 		static_cast<::civ3::Window*>(self)->close();
-		engine::form_reset(self);
+		self->Form::reset_form();
 		civ3::the_animator().map_redraw = 1;
 	}
 }

@@ -62,7 +62,7 @@ void show_bar(MilitaryAdvisor* self, bool mine, uint32_t k, bool more, int32_t r
 		bar->set_range(0, range);
 		range_at = range;
 		bar->set_position(scroll);
-		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
+		if (!static_cast<Window*>(bar)->Window::shown()) static_cast<Window*>(bar)->open(0);
 	} else {
 		static_cast<Window*>(bar)->close();
 		range_at = 0;
@@ -87,7 +87,7 @@ void arrange_bar(ScrollBar* bar, int32_t& range, int32_t& page, bool more, int32
 		bar->set_range(0, count - 6);
 		range = count - 6;
 		bar->set_position(page);
-		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
+		if (!static_cast<Window*>(bar)->Window::shown()) static_cast<Window*>(bar)->open(0);
 	} else {
 		static_cast<Window*>(bar)->close();
 		range = 0;
@@ -302,10 +302,10 @@ void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
 	text_clear();
 	style_black(surface);
 	DrawingFont* font = get_font(0xc);
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
 	text_add(types()[type].name.ptr());
 	fit_text(surface);
-	draw_text_at(surface, font, static_cast<uint32_t>(name_rect->left + 0xa), static_cast<uint32_t>((name_rect->bottom - name_rect->top) / 2 + name_rect->top - 3));
+	military::draw_text_at(surface, font, static_cast<uint32_t>(name_rect->left + 0xa), static_cast<uint32_t>((name_rect->bottom - name_rect->top) / 2 + name_rect->top - 3));
 	text_clear();
 	bool more = scroll > 0;
 	UiRect* rest = p == civ3::screen_player() ? &screen->our_unit_rows[static_cast<int32_t>(k)] : &screen->shown_unit_rows[static_cast<int32_t>(k)];
@@ -329,7 +329,7 @@ void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
 			const int32_t y = (rest->bottom - height - rest->top) / 2 + rest->top;
 			const int32_t left = rest->left + x;
 			give_owner_palette(p, icon, palette);
-			civ3::engine::sprite_draw(icon, surface, static_cast<uint32_t>(left), static_cast<uint32_t>(y), nullptr);
+			icon->draw(surface, static_cast<uint32_t>(left), static_cast<uint32_t>(y), nullptr);
 			text_clear();
 			x += 0x20;
 		}
@@ -343,7 +343,7 @@ void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
 	text_add(self->labels()[18].ptr());
 	text_add_number(count);
 	text_add(self->labels()[20].ptr());
-	civ3::engine::surface_draw_text_right_with_font(surface, font, civ3::temp_str().ptr(), static_cast<uint32_t>(name_again->left + 5), static_cast<uint32_t>((name_again->bottom - name_again->top) / 2 + name_again->top - 3), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+	surface->Surface::draw_text_right_with_font(font, civ3::temp_str().ptr(), static_cast<uint32_t>(name_again->left + 5), static_cast<uint32_t>((name_again->bottom - name_again->top) / 2 + name_again->top - 3), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 	text_clear();
 }
 
@@ -351,7 +351,7 @@ void MilitaryAdvisor::draw() {
 	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
 	Surface* surface = screen->form();
-	civ3::engine::opengl_init(&the_line_renderer(), self ? surface : nullptr);
+	the_line_renderer().init(self ? surface : nullptr);
 	for (uint32_t k = 0; k < 6; ++k) {
 		for (Button* button : {&screen->our_city_buttons[k], &screen->our_type_buttons[k],
 		                       &screen->shown_city_buttons[k], &screen->shown_type_buttons[k]})
@@ -362,14 +362,14 @@ void MilitaryAdvisor::draw() {
 		screen->shown_list_buttons[k].close();
 	}
 	engine::WindowSurface* image = static_cast<civ3::engine::WindowSurface*>(self->form()->jgl_surface);
-	civ3::engine::form_clear(static_cast<civ3::Form*>(self), image ? image->get_clear_colour() : 0xffu);
+	static_cast<civ3::Form*>(self)->Form::clear(image ? image->get_clear_colour() : 0xffu);
 	const auto background = [&] { return advisor_background().jgl_surface; };
 	uint32_t width = 0, height = 0;
 	if (background()) {
 		height = background()->get_height();
 		if (background()) width = background()->get_width();
 	}
-	civ3::engine::surface_copy_same_area(&advisor_background(), self ? surface : nullptr, 0x42, self->screen_top, width - 0x42, height);
+	advisor_background().Surface::copy_same_area(self ? surface : nullptr, 0x42, self->screen_top, width - 0x42, height);
 	const auto say_hidden = [&] {
 		text_clear();
 		text_add(self->labels()[11].ptr());

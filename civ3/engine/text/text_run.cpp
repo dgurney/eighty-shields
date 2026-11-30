@@ -89,7 +89,8 @@ civ3::DrawingFont* font_or_first(Surface* surface, uint32_t style) {
 // jgl surface has 16 bits. Its pieces go through a local of 0x104 bytes,
 // which a longer piece runs past into its return address; this one makes
 // room for any.
-uint32_t civ3::engine::surface_draw_plain_text(Surface* surface, const char* input_text, int32_t x, int32_t y, int32_t count) {
+uint32_t civ3::Surface::draw_plain_text(const char* input_text, int32_t x, int32_t y, int32_t count) {
+	Surface* surface = this;
 	using DrawHook = uint32_t (*)(const char*, int32_t, int32_t, int32_t);
 	if (const DrawHook hook = surface->draw_text_hook; hook) {
 		if (const uint32_t drawn = hook(input_text, x, y, count))
@@ -137,14 +138,14 @@ uint32_t civ3::engine::surface_draw_plain_text(Surface* surface, const char* inp
 		const uint32_t length = static_cast<uint32_t>(i - start);
 		const char* const piece = text + start;
 		jgl->text_out(pen, y, piece, length);
-		pen += static_cast<int32_t>(civ3::engine::font_text_width_n(&font(), piece, static_cast<int32_t>(length)));
+		pen += static_cast<int32_t>(font().text_width_n(piece, static_cast<int32_t>(length)));
 		if (!end) pen += tab_stop - pen % tab_stop;
 		start = i + 1;
 	}
 	jgl->deselect_font();
 	if (copy) civ3::crt::free(copy);
 	return static_cast<uint32_t>(x) +
-		civ3::engine::font_text_width_n(&font(), input_text, count);
+		font().text_width_n(input_text, count);
 }
 // render_text_run(text, x, y, count): `count` bytes of text drawn from x with
 // their top at y, read with the surface's markup where it has it (each
@@ -168,8 +169,9 @@ uint32_t civ3::engine::surface_draw_plain_text(Surface* surface, const char* inp
 // `$DROPLINK` with no link counted yet writes the dword before the targets
 // (the links' spots' last) and the last target. A drop-down still at its
 // end when the run ends stays so, and the next run starts in it.
-uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* input_text, int32_t x, int32_t y, int32_t remaining) {
-	if (!surface->markup) return surface_draw_plain_text(surface, input_text, x, y, remaining);
+uint32_t civ3::Surface::render_text_run(const char* input_text, int32_t x, int32_t y, int32_t remaining) {
+	Surface* surface = this;
+	if (!surface->markup) return surface->Surface::draw_plain_text(input_text, x, y, remaining);
 	const char* const text = input_text;
 	// The scans lower the count in the original's argument slot.
 	uint32_t count = static_cast<uint32_t>(remaining);
@@ -177,7 +179,7 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 		return static_cast<Picker*>(civ3::text_param_lists()[surface->dropdown].picker);
 	};
 	const auto draw = [&](const char* from, const char* to, int32_t at_x) {
-		return static_cast<int32_t>(surface_draw_plain_text(surface, from, at_x, y, to - from));
+		return static_cast<int32_t>(surface->Surface::draw_plain_text(from, at_x, y, to - from));
 	};
 	// What follows a piece drawn from `from` to `to`: its drop-down spots and
 	// arrow, or its link's spot.
@@ -185,19 +187,19 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 		if (surface->draw_dropdown && to - from > 0) {
 			DrawingFont* font = font_or_first(surface, surface->draw_style);
 			if (font)
-				surface_add_dropdown_spot(surface, surface->dropdown, 1, from, y, to - from, line_height(font));
+				surface->Surface::add_dropdown_spot(surface->dropdown, 1, from, y, to - from, ::line_height(font));
 			if (surface->draw_dropdown != 2) return;
 			surface->draw_dropdown = 0;
 			Sprite* arrow = surface->dropdown_arrow;
 			if (!font || !arrow || dropdown_list()) return;
-			sprite_draw(arrow, surface, to, y, nullptr);
+			arrow->draw(surface, to, y, nullptr);
 			const int32_t left = to;
 			to = static_cast<int32_t>(static_cast<uint32_t>(to) + static_cast<uint32_t>(arrow->width));
-			surface_add_dropdown_spot(surface, surface->dropdown, 0, left, y, to - left, line_height(font));
+			surface->Surface::add_dropdown_spot(surface->dropdown, 0, left, y, to - left, ::line_height(font));
 		} else if (surface->draw_style == 3 && static_cast<int32_t>(surface->link_count) < 0x28) {
 			DrawingFont* font = font_or_first(surface, 3);
 			if (!font) return;
-			civ3::ui::region_map_add(&surface->link_spots, static_cast<int32_t>(surface->link_count - 1), 0, from, y, to - from, line_height(font), static_cast<const char*>(nullptr));
+			civ3::ui::region_map_add(&surface->link_spots, static_cast<int32_t>(surface->link_count - 1), 0, from, y, to - from, ::line_height(font), static_cast<const char*>(nullptr));
 		}
 	};
 
@@ -215,9 +217,9 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 	const char* start = text;
 	for (;;) {
 		const auto scan = [&] {
-			if (surface->draw_dropdown == 1) return text_scan_dropdown_boundary(start, &count);
-			if (surface->draw_style == 3) return text_scan_link_boundary(start, &count);
-			return text_scan_draw_boundary(start, &count);
+			if (surface->draw_dropdown == 1) return engine::text_scan_dropdown_boundary(start, &count);
+			if (surface->draw_style == 3) return engine::text_scan_link_boundary(start, &count);
+			return engine::text_scan_draw_boundary(start, &count);
 		};
 		const char* at;
 		if (remaining >= 0) {
@@ -298,10 +300,10 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 				Picker* picker = dropdown_list();
 				const char* const name = picker->selected_text();
 				const int32_t width =
-					std::max<int32_t>(static_cast<int32_t>(surface_text_width(surface, name)) + 30, 200);
+					std::max<int32_t>(static_cast<int32_t>(surface->Surface::text_width(name)) + 30, 200);
 				picker->create(x, y, width, 0x138, static_cast<Window*>(surface->delegate_window()), 7);
 				DrawingFont* none = nullptr;
-				surface_set_font(&picker->field, surface->fonts[surface->draw_style], none, none, none);
+				picker->field.Surface::set_font(surface->fonts[surface->draw_style], none, none, none);
 				dropdown_list()->reset();
 				x = static_cast<int32_t>(static_cast<uint32_t>(x) + picker->field_width());
 			}

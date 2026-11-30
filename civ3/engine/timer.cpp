@@ -61,18 +61,23 @@ civ3::EngineTimer* timer_construct(civ3::EngineTimer* timer) {
 	return timer;
 }
 
-EngineTimer* timer_delete(EngineTimer* timer, uint32_t flags) {
-	timer_destruct(timer);
+} // namespace civ3::engine
+
+civ3::EngineTimer* civ3::EngineTimer::scalar_deleting_destructor(uint32_t flags) {
+	EngineTimer* timer = this;
+	timer->destruct();
 	if (flags & 1) crt::operator_delete(timer);
 	return timer;
 }
 
-uint32_t timer_destruct(EngineTimer* timer) {
-	return timer_reset(timer);
+uint32_t civ3::EngineTimer::destruct() {
+	EngineTimer* timer = this;
+	return timer->reset();
 }
 
-uint32_t timer_configure_callback(EngineTimer* timer, TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution) {
-	timer_reset(timer);
+uint32_t civ3::EngineTimer::configure_callback(TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution) {
+	EngineTimer* timer = this;
+	timer->reset();
 	timer->callback = callback;
 	timer->first_argument = first_argument;
 	timer->method = nullptr;
@@ -82,8 +87,9 @@ uint32_t timer_configure_callback(EngineTimer* timer, TimerCallback callback, Wo
 	return 0;
 }
 
-uint32_t timer_configure_method(EngineTimer* timer, TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution) {
-	timer_reset(timer);
+uint32_t civ3::EngineTimer::configure_method(TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution) {
+	EngineTimer* timer = this;
+	timer->reset();
 	timer->method = method;
 	timer->second_argument = second_argument;
 	timer->callback = nullptr;
@@ -93,29 +99,40 @@ uint32_t timer_configure_method(EngineTimer* timer, TimerMethod method, Word fir
 	return 0;
 }
 
-uint32_t timer_set(EngineTimer* timer, TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution) {
-	timer_configure_callback(timer, callback, first_argument, interval, resolution);
-	return timer_start_periodic(timer);
+uint32_t civ3::EngineTimer::set(TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution) {
+	EngineTimer* timer = this;
+	timer->configure_callback(callback, first_argument, interval, resolution);
+	return timer->start_periodic();
 }
 
-uint32_t timer_set_method(EngineTimer* timer, TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution) {
-	timer_configure_method(timer, method, first_argument, second_argument, interval, resolution);
-	return timer_start_periodic(timer);
+uint32_t civ3::EngineTimer::set_method(TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution) {
+	EngineTimer* timer = this;
+	timer->configure_method(method, first_argument, second_argument, interval, resolution);
+	return timer->start_periodic();
 }
 
-uint32_t timer_set_window(EngineTimer* timer, TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution) {
-	timer_configure_method(timer, method, first_argument, second_argument, interval, resolution);
-	return timer_start_window(timer);
+uint32_t civ3::EngineTimer::set_window(TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution) {
+	EngineTimer* timer = this;
+	timer->configure_method(method, first_argument, second_argument, interval, resolution);
+	return timer->start_window();
 }
 
-uint32_t timer_start_periodic(EngineTimer* timer) { return start(timer, true); }
-uint32_t timer_start_window(EngineTimer* timer) { return start(timer, false); }
+uint32_t civ3::EngineTimer::start_periodic() {
+	EngineTimer* timer = this;
+	return engine::start(timer, true);
+}
 
-uint32_t timer_stop(civ3::EngineTimer* timer) {
+uint32_t civ3::EngineTimer::start_window() {
+	EngineTimer* timer = this;
+	return engine::start(timer, false);
+}
+
+uint32_t civ3::EngineTimer::stop() {
+	EngineTimer* timer = this;
 	const uint32_t flags = timer->flags, id = timer->id;
 	if (id) {
 		if (timer->interval < 50) platform::timer::cancel(platform::timer::Firing::threaded, id);
-		else if (window_graphics()) platform::timer::cancel(platform::timer::Firing::queued, id);
+		else if (engine::window_graphics()) platform::timer::cancel(platform::timer::Firing::queued, id);
 		timer->id = 0;
 	}
 	if (!(flags & 1)) civ3::engine::timer_flush_messages();
@@ -124,8 +141,9 @@ uint32_t timer_stop(civ3::EngineTimer* timer) {
 
 // The timer stopped and cleared (0x006207b0), which its destructor and its
 // set-ups run first.
-uint32_t timer_reset(civ3::EngineTimer* timer) {
-	timer_stop(timer);
+uint32_t civ3::EngineTimer::reset() {
+	EngineTimer* timer = this;
+	timer->stop();
 	timer->resolution = 5;
 	timer->callback = nullptr;
 	timer->flags = 0;
@@ -137,6 +155,8 @@ uint32_t timer_reset(civ3::EngineTimer* timer) {
 	timer->reserved = 0;
 	return 0;
 }
+
+namespace civ3::engine {
 
 uint32_t timer_message_tick(uint32_t, uint32_t, EngineTimer* timer, uint32_t) {
 	post_tick(timer);

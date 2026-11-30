@@ -191,7 +191,7 @@ void civ3::MainScreen::debug_key() {
 		if (self->mode != create_unit) {
 			self->mode = create_unit;
 			self->mode_5 = 0;
-			engine::window_set_cursor_image(static_cast<Window*>(self), &editor_cursor_images()[0], cursor_images_hot_x(), cursor_images_hot_y());
+			static_cast<Window*>(self)->Window::set_cursor_image(&editor_cursor_images()[0], cursor_images_hot_x(), cursor_images_hot_y());
 			civ3::engine::cursor_update();
 		}
 		self->unknown_4ed4 = -1;
@@ -353,7 +353,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 	MenuUnitItems* items = &the_menu_unit_items();
 	const auto type_count = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().unit_type_count)); };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[offset / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(text_labels()[offset / sizeof(uint32_t)]);
 	};
 	const auto append = [&](const char* text) {
 		temp_str().append(cstr::view(text));
@@ -653,7 +653,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 			if (self->mode_5 || self->mode != mode) {
 				self->mode = mode;
 				self->mode_5 = 0;
-				engine::window_set_cursor_image(static_cast<Window*>(self), &editor_cursor_images()[id == 14 ? 8 : 9], 0, 0);
+				static_cast<Window*>(self)->Window::set_cursor_image(&editor_cursor_images()[id == 14 ? 8 : 9], 0, 0);
 				civ3::engine::cursor_update();
 			}
 			break;
@@ -741,9 +741,9 @@ void open_tile_info(Form* self, int32_t sx, int32_t sy, int32_t player) {
 	Surface* box = info;
 	civ3::engine::surface_construct(art);
 	char* const path = the_scenario().resolve(::source_literals::str_tile_info_pcx.ptr(), true);
-	civ3::engine::pcx_read(art, path, nullptr, 0, 0x100, 2);
-	civ3::engine::sprite_from_surface(sprite, art, 0, 0, 0x100, 0xad, 1, 1);
-	civ3::engine::surface_release(art);
+	art->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
+	sprite->from_surface(art, 0, 0, 0x100, 0xad, 1, 1);
+	art->Surface::release_surface();
 	// Nothing where the point gives no tile (0 is the place's, here).
 	if (static_cast<uint32_t>(civ3::the_main_screen().tile_from_point(sx, sy, &tile_x, &tile_y))) {
 		civ3::engine::surface_destruct(art);
@@ -761,8 +761,8 @@ int32_t left = at_x - ((the_map().zoomed() ? 0x40 : 0x80) >> 1);
 	if (top + 0xad > height) top = height - 0xad;
 	at_x = left;
 	at_y = top;
-	civ3::engine::window_create(self, left, top, 0x100, 0xad, ::civ3::source_literals::str_none.ptr(), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
-	engine::form_clear(self, 0x80000000u);
+	self->Form::create(left, top, 0x100, 0xad, ::civ3::source_literals::str_none.ptr(), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	self->Form::clear(0x80000000u);
 	// The close button, of the sprites' size, at the top right.
 	const uint32_t bw = close_button_sprites()[0].width;
 	const uint32_t bh = close_button_sprites()[0].height;
@@ -781,11 +781,11 @@ Game* game = &the_game();
 	};
 	const auto style = [&] {
 		DrawingFont* font = civ3::ui::font_get(0xc, 0);
-		civ3::engine::surface_set_font(box, font, nullptr, nullptr, nullptr);
-		civ3::engine::surface_set_style0(box, 0x80000000, 0xffffffff, 2, 2);
+		box->Surface::set_font(font, nullptr, nullptr, nullptr);
+		box->Surface::set_style0(0x80000000, 0xffffffff, 2, 2);
 	};
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[offset / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(text_labels()[offset / sizeof(uint32_t)]);
 	};
 	const auto append = [&](const char* text) {
 		temp_str().append(cstr::view(text));
@@ -796,12 +796,12 @@ Game* game = &the_game();
 	};
 	const auto draw = [&](int32_t at_left, int32_t at_top) {
 		const uint32_t n = static_cast<uint32_t>(temp_str().size());
-		engine::surface_draw_text(box, temp_str().ptr(), static_cast<uint32_t>(at_left), static_cast<uint32_t>(at_top), static_cast<int32_t>(n));
+		box->Surface::draw_text(temp_str().ptr(), static_cast<uint32_t>(at_left), static_cast<uint32_t>(at_top), static_cast<int32_t>(n));
 	};
 	const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::player(player)->id) & 31);
 	const bool explored = (tile()->explored & bit) || (!civ3::net::is_multiplayer() && debug(4));
 	if (!explored) {
-		civ3::engine::sprite_draw(sprite, self ? box : nullptr, 0, 0, nullptr);
+		sprite->draw(self ? box : nullptr, 0, 0, nullptr);
 		style();
 		civ3::temp_str()[0] = 0;
 		append(label(labels::no_information));
@@ -811,7 +811,7 @@ Game* game = &the_game();
 		the_scenario().map_zoomed = 0;
 		the_map_renderer().draw_info_tile(the_main_screen().screen_player, 0x80, 0x37, self ? box : nullptr, x, y);
 		the_scenario().map_zoomed = was_zoomed;
-		civ3::engine::sprite_draw(sprite, self ? box : nullptr, 0, 0, nullptr);
+		sprite->draw(self ? box : nullptr, 0, 0, nullptr);
 		const auto yield = [&]<auto Fn> {
 			const int32_t owner = the_main_screen().screen_player;
 			const int32_t terrain = tile()->terrain_type();
@@ -863,7 +863,7 @@ Game* game = &the_game();
 		append(::civ3::source_literals::str_close_paren.ptr());
 		const uint32_t w = the_map().zoomed() ? 0x40 : 0x80;
 		const uint32_t n = static_cast<uint32_t>(temp_str().size());
-		engine::surface_draw_text_in(box, temp_str().ptr(), w, 0, 0x1e, 0xf, static_cast<int32_t>(n));
+		box->Surface::draw_text_in(temp_str().ptr(), w, 0, 0x1e, 0xf, static_cast<int32_t>(n));
 	}
 	close_popups(false);
 	static_cast<::civ3::Window*>(self)->open(0);

@@ -165,21 +165,21 @@ void civ3::City::animation_setup(int32_t kind, bool random_start, uint32_t) {
 	constexpr int32_t facing = 5;
 	Animation* a = &city->animation;
 	if (a->holds_art && city->animation_id) {
-		engine::unit_animation_release(&the_unit_art(), a);
+		the_unit_art().release_animation(a);
 		city->animation_id = 0;
 	}
 	city->animation_id = kind;
-	animations::load_effect(&the_unit_art(), a, kind);
+	the_unit_art().load_effect(a, kind);
 	a->tile_x = city->x;
 	a->tile_y = city->y;
 	// The map's pixels of the tile, halved as the original divides them.
 	const auto px = [](int32_t v, int shift) { return static_cast<int32_t>(static_cast<uint32_t>(v) << shift) / 2; };
-	engine::animation_set_position(a, px(city->x, 7), px(city->y, 6));
-	animations::set_target(a, px(city->x, 7), px(city->y, 6));
+	a->set_position(px(city->x, 7), px(city->y, 6));
+	a->set_target(px(city->x, 7), px(city->y, 6));
 	a->direction = facing;
 	if (!random_start) return;
 	a->kind = Animation::attack;
-	const int32_t frames = animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), int32_t{Animation::attack});
+	const int32_t frames = static_cast<civ3::UnitTypeArt*>(a->info)->frame_count(int32_t{Animation::attack});
 	const auto drawn = static_cast<int32_t>(civ3::crt::rand());
 	// The count is the art's info's (art_frame_count), which nothing here
 	// keeps above 0; the original divides in the guest.
@@ -262,7 +262,7 @@ void civ3::City::do_upkeep() {
 	if (city->population.size == 0) return;
 	city->update_culture();
 	if (!city->ctpg.infected && city->animation_id == plague_animation) {
-		engine::unit_animation_release(&the_unit_art(), &city->animation);
+		the_unit_art().release_animation(&city->animation);
 		city->animation_id = 0;
 	}
 	if (civ3::game::the_interface().aerial_city() == city && !civ3::the_scenario().game_setup.unknown_1a72)

@@ -96,19 +96,19 @@ struct Writer {
 
 	char* text(uint32_t offset) const { return civ3::labels::get(offset); }
 	void at(DrawingFont* font, const char* t, int32_t x, int32_t y) {
-		engine::surface_draw_text_at(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
+		surface->Surface::draw_text_at(font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
 	}
 	void centred_in(DrawingFont* font, const char* t, int32_t x, int32_t y, int32_t width) {
-		engine::surface_draw_text_centered_in(surface, static_cast<DrawingFont*>(font), t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<uint32_t>(std::strlen(t)));
+		surface->Surface::draw_text_centered_in(static_cast<DrawingFont*>(font), t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<uint32_t>(std::strlen(t)));
 	}
 	void right_with(DrawingFont* font, const char* t, int32_t x, int32_t y) {
-		engine::surface_draw_text_right_with_font(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
+		surface->Surface::draw_text_right_with_font(font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
 	}
 	void right(const char* t, int32_t x, int32_t y) {
-		engine::surface_draw_text_right(surface, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
+		surface->Surface::draw_text_right(t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
 	}
 	void plain(const char* t, int32_t x, int32_t y) {
-		engine::surface_draw_text(surface, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
+		surface->Surface::draw_text(t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
 	}
 	// A label, where the text buffer has its text.
 	void label_at(DrawingFont* font, uint32_t offset, int32_t x, int32_t y) {
@@ -361,12 +361,12 @@ void draw_conditions(VictoryStatus* self) {
 	const int32_t left = centred(civ3::the_scenario().screen_width, self->status_art.width);
 	const int32_t top = centred(civ3::the_scenario().screen_height, self->status_art.height);
 	DrawingFont* label_font = self->label_font;
-	engine::sprite_draw(&self->status_art, w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+	self->status_art.draw(w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 	if (char* const t = w.text(ui::label::title)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
-	engine::surface_set_style0(w.surface, black, ~0u, 2, 2);
+	w.surface->Surface::set_style0(black, ~0u, 2, 2);
 	DrawingFont* default_font(0);
-	engine::surface_set_font(w.surface, self->text_font, default_font, default_font, default_font);
-	const int32_t line = static_cast<int32_t>(engine::surface_line_height(w.surface));
+	w.surface->Surface::set_font(self->text_font, default_font, default_font, default_font);
+	const int32_t line = static_cast<int32_t>(w.surface->Surface::line_height());
 
 	// The header: the columns' titles, and the screen player's civilization
 	// (with its alliance where the alliances win together).
@@ -565,13 +565,13 @@ void civ3::VictoryStatus::paint() {
 	ui::Writer w{depth, self, 0};
 	const int32_t left = ui::centred(civ3::the_scenario().screen_width, self->histograph_art.width);
 	const int32_t top = ui::centred(civ3::the_scenario().screen_height, self->histograph_art.height);
-	engine::sprite_draw(&self->histograph_art, w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+	self->histograph_art.draw(w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 	if (char* const t = w.text(ui::label::histograph)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
 	if (char* const t = w.text(ui::label::histograph_score))
-		engine::surface_draw_text_centered_at_with_font(w.surface, self->title_font, t, static_cast<uint32_t>(left + 0x369), static_cast<uint32_t>(top + 0x15), static_cast<uint32_t>(std::strlen(t)));
+		w.surface->Surface::draw_text_centered_at_with_font(self->title_font, t, static_cast<uint32_t>(left + 0x369), static_cast<uint32_t>(top + 0x15), static_cast<uint32_t>(std::strlen(t)));
 	self->draw_graph(self->range_from, self->range_to, static_cast<Surface*>(w.surface), 0x8e, 0x5f, 0x25b, 0x23b, false);
 	DrawingFont* default_font(0);
-	engine::surface_set_font(w.surface, self->text_font, default_font, default_font, default_font);
+	w.surface->Surface::set_font(self->text_font, default_font, default_font, default_font);
 
 	// The legend: a box of each civilization shown in its colour, with its
 	// name (its alliance's where the alliances win together), spread across
@@ -582,7 +582,7 @@ void civ3::VictoryStatus::paint() {
 		if (alliances && a) return ui::alliance_name(a);
 		return civ3::player(k)->civ_formal_name();
 	};
-	const auto width_of = [&](char* name) { return static_cast<int32_t>(engine::surface_text_width(w.surface, name)); };
+	const auto width_of = [&](char* name) { return static_cast<int32_t>(w.surface->Surface::text_width(name)); };
 	int32_t widths = 0, count = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) {
 		if (!ui::shown(self, k) || !(the_history().players & civ3::bit(k))) continue;
@@ -602,17 +602,17 @@ void civ3::VictoryStatus::paint() {
 			x = 0x96;
 		}
 		const uint32_t colour = pl->civ_color();
-		engine::window_fill_rect(self, static_cast<uint32_t>(x + left), static_cast<uint32_t>(y + top), static_cast<uint32_t>(box), static_cast<uint32_t>(height), colour);
+		self->Form::fill_rect(static_cast<uint32_t>(x + left), static_cast<uint32_t>(y + top), static_cast<uint32_t>(box), static_cast<uint32_t>(height), colour);
 		// The original asks the colour again and leaves it.
 		pl->civ_color();
-		engine::surface_set_style0(w.surface, pl->text_color(), ~0u, 2, 2);
+		w.surface->Surface::set_style0(pl->text_color(), ~0u, 2, 2);
 		if (char* const name = name_of(k, a)) w.plain(name, x + left + 3, y + top + 3);
 		x += gap + box;
 	}
-	engine::surface_set_style0(w.surface, ui::black, ~0u, 2, 2);
+	w.surface->Surface::set_style0(ui::black, ~0u, 2, 2);
 	if (self->page == VictoryStatus::victory_points) self->draw_points_side();
 	else self->draw_side();
 	w.label_plain(ui::label::show, left + 0x96, top + 0x2a2);
-	if (engine::window_shown(static_cast<Window*>(bar))) static_cast<::civ3::Window*>(bar)->refresh();
+	if (static_cast<Window*>(bar)->Window::shown()) static_cast<::civ3::Window*>(bar)->refresh();
 }
 

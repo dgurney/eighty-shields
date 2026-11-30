@@ -151,8 +151,8 @@ uint32_t civ3::TextField::clear_field() {
 	}
 	f->length = 0;
 	defaults(f);
-	civ3::engine::timer_reset(&f->blink_timer);
-	return civ3::engine::form_reset(static_cast<civ3::Form*>(f));
+	f->blink_timer.reset();
+	return static_cast<civ3::Form*>(f)->Form::reset_form();
 }
 // Its making (0x006238b0) at (x, y) of `width` by `height` in `parent`,
 // `tab_out` its flag of that name: 3 without a parent, else the window's
@@ -166,17 +166,17 @@ uint32_t civ3::TextField::create(const uint32_t x, const uint32_t y, int32_t wid
 	f->set_limit(10);
 	const uint32_t window_style = (parent->flags & parent_flag) ? style_in_flagged : ::style;
 	if (width > 1 && (width & 1)) --width;
-	if (const uint32_t error = civ3::engine::window_create(static_cast<civ3::Form*>(f), static_cast<int32_t>(x), static_cast<int32_t>(y), width, static_cast<int32_t>(height), nullptr, window_style, parent, nullptr, nullptr))
+	if (const uint32_t error = static_cast<civ3::Form*>(f)->Form::create(static_cast<int32_t>(x), static_cast<int32_t>(y), width, static_cast<int32_t>(height), nullptr, window_style, parent, nullptr, nullptr))
 		return error;
 	civ3::ui::surface_set_markup(f, 0);
 	const edit_field::EditFieldStyle& styles = civ3::edit_field::the_edit_field_style();
 	const edit_field::EditFieldColors& colors = civ3::edit_field::the_edit_field_colors();
-	civ3::engine::surface_set_style0(f, static_cast<uint32_t>(colors.text), static_cast<uint32_t>(styles.text_shadow), static_cast<uint32_t>(styles.shadow_dx), static_cast<uint32_t>(styles.shadow_dy));
-	civ3::engine::window_set_cursor(static_cast<civ3::Window*>(f), static_cast<int32_t>(ibeam));
+	f->Surface::set_style0(static_cast<uint32_t>(colors.text), static_cast<uint32_t>(styles.text_shadow), static_cast<uint32_t>(styles.shadow_dx), static_cast<uint32_t>(styles.shadow_dy));
+	static_cast<civ3::Window*>(f)->Window::set_cursor(static_cast<int32_t>(ibeam));
 	f->selection = 0;
 	f->caret = static_cast<int32_t>(std::strlen((reinterpret_cast<char*>(f->text))));
 	f->refresh();
-	civ3::engine::timer_configure_callback(&f->blink_timer, &ui::text_field_blink, f, blink_interval, blink_resolution);
+	f->blink_timer.configure_callback(&ui::text_field_blink, f, blink_interval, blink_resolution);
 	f->refresh();
 	if (tab_out) f->flags |= TextField::tab_out;
 	else f->flags &= ~TextField::tab_out;
@@ -187,9 +187,9 @@ uint32_t civ3::TextField::create(const uint32_t x, const uint32_t y, int32_t wid
 void civ3::TextField::set_focus(uint32_t has_focus) {
 	TextField* f = this;
 	if (has_focus) {
-		civ3::engine::timer_start_periodic(&f->blink_timer);
+		f->blink_timer.start_periodic();
 	} else {
-		civ3::engine::timer_stop(&f->blink_timer);
+		f->blink_timer.stop();
 		f->blink = 0;
 	}
 	f->refresh();
@@ -197,7 +197,7 @@ void civ3::TextField::set_focus(uint32_t has_focus) {
 // Whether it has the focus (0x00625f30), as 0 or 1.
 bool civ3::TextField::focused() {
 	TextField* f = this;
-	return engine::window_is_focused(f) != 0;
+	return f->Window::is_focused() != 0;
 }
 // Its Tab (slot 0x12c, 0x00625ed0): the focus to the next control of its
 // parent, but for a field that goes on in its parent's parent from the
@@ -218,7 +218,7 @@ uint32_t civ3::TextField::focus_next() {
 			from = parent;
 		}
 	}
-	return (civ3::engine::window_focus_next(from), 0u);
+	return (from->Window::advance_focus(), 0u);
 }
 // The edit field's destructor (0x00483df0) and its scalar deleting destructors
 // for the window (0x00483f00) and surface (0x00483f20) vtables.
@@ -226,9 +226,9 @@ uint32_t civ3::TextField::destruct() {
 	TextField* self = this;
 	new (self) civ3::TextField;
 	self->clear_field();
-	civ3::engine::timer_destruct(&self->blink_timer);
+	self->blink_timer.destruct();
 	civ3::ui::destruct_scroll_bar(&self->scroll_bar);
-	return civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	return static_cast<civ3::Form*>(self)->Form::destruct();
 }
 void civ3::TextField::delete_instance(uint32_t a0) {
 	TextField* field = this;

@@ -58,7 +58,7 @@ void MilitaryAdvisor::draw_panel_headings() {
 	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xa);
 	const auto centered = [&](uint32_t x, uint32_t w) {
-		civ3::engine::surface_draw_text_centered_in(surface, font, civ3::temp_str().ptr(), x, 0x294, w, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+		surface->Surface::draw_text_centered_in(font, civ3::temp_str().ptr(), x, 0x294, w, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 	};
 	style_black(surface);
 	text_clear();
@@ -90,7 +90,7 @@ void MilitaryAdvisor::draw_taken_units() {
 	MilitaryAdvisor* screen = self;
 	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xa);
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
 	const auto race_owner = [&](Unit* u) {
 		return the_scenario().civilizations[u->race].player();
 	};
@@ -128,18 +128,18 @@ void MilitaryAdvisor::draw_taken_units() {
 		char* const said = adjective ? player(race_owner(u))->civ_adjective()
 		                                : player(u->owner)->civ_noun();
 		text_add(said);
-		if (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a) {
+		if (static_cast<int32_t>(surface->Surface::text_width(civ3::temp_str().ptr())) > 0x3a) {
 			do {
 				civ3::temp_str().data()[static_cast<int32_t>(text_length(civ3::temp_str().ptr())) - 1] = 0;
-			} while (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a);
+			} while (static_cast<int32_t>(surface->Surface::text_width(civ3::temp_str().ptr())) > 0x3a);
 			civ3::temp_str().append(source_literals::str_ellipsis.get());
 		}
 		const uint32_t x = static_cast<uint32_t>((panel.count - page) * 62 + panel.left);
-		civ3::engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr(), x, 0x2ce, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+		surface->Surface::draw_text_at(font, civ3::temp_str().ptr(), x, 0x2ce, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 		const int32_t scheme_of = race_owner(u);
 		Sprite* icon = unit_icon(u->type, u->owner);
 		give_owner_palette(scheme_of, icon, panel.palette);
-		if (icon) civ3::engine::sprite_draw(icon, surface, x, 0x2a8, nullptr);
+		if (icon) icon->draw(surface, x, 0x2a8, nullptr);
 		++panel.count;
 	};
 	IdList* units = &the_unit_list();
@@ -161,7 +161,7 @@ void MilitaryAdvisor::draw_taken_units() {
 			bar->set_range(0, range);
 			panel->range = range;
 			bar->set_position(panel->page);
-			if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
+			if (!static_cast<Window*>(bar)->Window::shown()) static_cast<Window*>(bar)->open(0);
 		} else {
 			static_cast<Window*>(bar)->close();
 			panel->range = 0;

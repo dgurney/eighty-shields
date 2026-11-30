@@ -101,7 +101,7 @@
 
 // bitmap_vtable, 0x00669018
 civ3::Vtable civ3::Bitmap::dataio_class() const { return CIV3_VTABLE(bitmap_vtable); }
-civ3::DataIO* civ3::Bitmap::delete_this(uint32_t a0) { return civ3::game::dataio_only_delete(static_cast<civ3::DataIO*>(this), a0); }
+civ3::DataIO* civ3::Bitmap::delete_this(uint32_t a0) { return folded_delete(a0); }
 uint32_t civ3::Bitmap::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
 
 // campaign_entry_vtable, 0x00668d98
@@ -148,7 +148,7 @@ civ3::Vtable civ3::CityBuildings::dataio_class() const { return CIV3_VTABLE(city
 
 // city_ctpg_vtable, 0x00668f8c
 civ3::Vtable civ3::CityCtpg::dataio_class() const { return CIV3_VTABLE(city_ctpg_vtable); }
-civ3::DataIO* civ3::CityCtpg::delete_this(uint32_t a0) { return civ3::game::dataio_only_delete(static_cast<civ3::DataIO*>(this), a0); }
+civ3::DataIO* civ3::CityCtpg::delete_this(uint32_t a0) { return folded_delete(a0); }
 
 // city_population_vtable, 0x0066902c
 civ3::Vtable civ3::CityPopulation::dataio_class() const { return CIV3_VTABLE(city_population_vtable); }
@@ -164,7 +164,7 @@ uint32_t civ3::Culture::record_size() { return static_cast<uint32_t>(civ3::map_o
 
 // date_vtable, 0x00668f74
 civ3::Vtable civ3::Date::dataio_class() const { return CIV3_VTABLE(date_vtable); }
-civ3::DataIO* civ3::Date::delete_this(uint32_t a0) { return civ3::game::dataio_only_delete(static_cast<civ3::DataIO*>(this), a0); }
+civ3::DataIO* civ3::Date::delete_this(uint32_t a0) { return folded_delete(a0); }
 
 // espionage_base_vtable, 0x0066cbf8
 civ3::Vtable civ3::Espionage::dataio_class() const { return CIV3_VTABLE(espionage_base_vtable); }
@@ -201,7 +201,7 @@ uint32_t civ3::net::NetQueue::record_size() { return civ3::net::queue_record_siz
 
 // palace_vtable, 0x0066e268
 civ3::Vtable civ3::Palace::dataio_class() const { return CIV3_VTABLE(palace_vtable); }
-civ3::DataIO* civ3::Palace::delete_this(uint32_t a0) { return civ3::game::dataio_only_delete(static_cast<civ3::DataIO*>(this), a0); }
+civ3::DataIO* civ3::Palace::delete_this(uint32_t a0) { return folded_delete(a0); }
 uint32_t civ3::Palace::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
 
 // plague_vtable, 0x0066caf0

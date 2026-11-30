@@ -109,7 +109,7 @@ namespace {
 // The palette deleted, its destructor and operator delete inlined, from
 // `depth` below the caller's entry.
 void delete_palette(civ3::Palette* palette) {
-	civ3::engine::palette_destruct(palette);
+	palette->destruct();
 	civ3::crt::operator_delete(palette);
 }
 
@@ -127,15 +127,15 @@ civ3::Surface* civ3::engine::surface_construct(civ3::Surface* s) {
 }
 // The scalar deleting destructor: the destructor, and the block freed with
 // operator delete if `flags` has bit 0.
-Surface* civ3::engine::surface_delete(civ3::Surface* s, uint32_t flags) {
+void civ3::Surface::delete_owned(uint32_t flags) {
+	Surface* s = this;
 	civ3::engine::surface_destruct(s);
 	if (flags & 1) civ3::crt::operator_delete(s);
-	return s;
 }
 // The destructor: release, and the tables' destructors.
 void civ3::engine::surface_destruct(civ3::Surface* s) {
 	new (s) civ3::Surface;
-	civ3::engine::surface_release(s);
+	s->Surface::release_surface();
 	civ3::ui::table_destruct(&s->dropdown_spots);
 	civ3::ui::table_destruct(&s->link_spots);
 }
@@ -145,7 +145,8 @@ void civ3::engine::surface_destruct(civ3::Surface* s) {
 // fields cleared, but for `jgl_flags`, the table's and those only the
 // constructor clears. The palette's deleting destructor and the heap's free
 // are inlined. Returns the -1 that the original's fields take.
-uint32_t civ3::engine::surface_release(civ3::Surface* s) {
+uint32_t civ3::Surface::release_surface() {
+	Surface* s = this;
 	if (civ3::JglSurface* jgl = s->jgl_surface) the_jgl()->destroy_surface(jgl);
 	if (!civ3::surface_creating()) {
 		if (civ3::Palette* palette = s->own_palette) {
@@ -169,16 +170,17 @@ uint32_t civ3::engine::surface_release(civ3::Surface* s) {
 // neither they nor the surface's are given) and created of that size and
 // bits. Returns 0, the tables reset and the fonts set, or the jgl surface's
 // error, the surface released again.
-uint32_t civ3::engine::surface_init(civ3::Surface* s, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t) {
-	civ3::engine::surface_release(s);
-	s->jgl_surface = the_jgl()->make_surface(static_cast<jgl::EngineSurface*>(s), jgl_flags(s, flags));
+uint32_t civ3::Surface::init(uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t) {
+	Surface* s = this;
+	s->Surface::release_surface();
+	s->jgl_surface = the_jgl()->make_surface(static_cast<jgl::EngineSurface*>(s), ::jgl_flags(s, flags));
 	if (const uint32_t r = drawing_surface(s)->create(width, height, bits, s->jgl_flags)) {
-		civ3::engine::surface_release(s);
+		s->Surface::release_surface();
 		return r;
 	}
-	civ3::engine::surface_reset_links(s);
-	civ3::engine::surface_reset_dropdowns(s);
-	civ3::engine::surface_set_font(s, static_cast<civ3::DrawingFont*>(civ3::default_font()), nullptr, nullptr, nullptr);
+	s->Surface::reset_links();
+	s->Surface::reset_dropdowns();
+	s->Surface::set_font(static_cast<civ3::DrawingFont*>(civ3::default_font()), nullptr, nullptr, nullptr);
 	s->kind = kind;
 	return Surface::ok;
 }
@@ -186,14 +188,15 @@ uint32_t civ3::engine::surface_init(civ3::Surface* s, uint32_t width, uint32_t h
 // init with the surface's kind, or by the delegate, if the surface has one,
 // as a surface of flags 1. surface_creating is set meanwhile. Returns init's
 // or the delegate's result.
-uint32_t civ3::engine::surface_create(civ3::Surface* s, uint32_t width, uint32_t height, uint32_t bits) {
+uint32_t civ3::Surface::create(uint32_t width, uint32_t height, uint32_t bits) {
+	Surface* s = this;
 	civ3::surface_creating() = 1;
 	uint32_t r;
 	if (s->delegate_window()) {
 		civ3::Window* window = static_cast<civ3::Window*>(s->delegate_window());
 		r = window->resize(static_cast<int32_t>(width), static_cast<int32_t>(height), 1, bits);
 	} else {
-		r = civ3::engine::surface_init(s, width, height, bits, 0, s->kind, 0);
+		r = s->Surface::init(width, height, bits, 0, s->kind, 0);
 	}
 	civ3::surface_creating() = 0;
 	return r;
@@ -209,7 +212,8 @@ uint32_t civ3::engine::surface_create(civ3::Surface* s, uint32_t width, uint32_t
 // given in own mode, 4 if the own palette cannot be made, 6 if the file
 // cannot be mapped, or the decoder's result. The mapped file's size and
 // view, strcat and the name's search are inlined.
-uint32_t civ3::engine::pcx_read(civ3::Surface* s, const char* path, Palette* given, uint32_t first, uint32_t count, uint32_t flags) {
+uint32_t civ3::Surface::read_pcx(const char* path, Palette* given, uint32_t first, uint32_t count, uint32_t flags) {
+	Surface* s = this;
 	// The mapped file and the name, and the calls below them.
 
 	MappedFile mapped_storage{};
@@ -237,7 +241,7 @@ uint32_t civ3::engine::pcx_read(civ3::Surface* s, const char* path, Palette* giv
 			// The palette list's add, but for the template's.
 			PaletteList* list = &civ3::the_palette_list();
 			list->made = nullptr;
-			civ3::engine::palette_list_add(list, 0);
+			list->add(0);
 			palette = list->made;
 			palette->make_palette();
 			pcx_list_palette() = palette;
@@ -250,27 +254,29 @@ uint32_t civ3::engine::pcx_read(civ3::Surface* s, const char* path, Palette* giv
 		const auto length = static_cast<uint32_t>(std::strlen(source));
 		name_storage.assign(source);
 		if (!has_extension(name, length)) name_storage.append(::civ3::source_literals::str_pcx.get());
-		if (!civ3::engine::mapped_file_open(mapped, name, MappedFile::sequential))
+		if (!mapped->open(name, MappedFile::sequential))
 			return Surface::not_found;
 		uint8_t* const view = mapped->view;
 		// GetFileSize of the file that open measured.
 		const uint32_t size = mapped->file_size;
-		const uint32_t decoded = civ3::engine::pcx_decode(s, reinterpret_cast<civ3::PcxHeader*>(view), size, palette, first, count);
+		const uint32_t decoded = s->Surface::decode_pcx(reinterpret_cast<civ3::PcxHeader*>(view), size, palette, first, count);
 		if (!decoded && flags & (Surface::own_palette_mode | Surface::from_list))
 			drawing_surface(s)->set_palette(palette->jgl_palette);
 		return decoded;
 	}();
-	civ3::engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 	return r;
 }
 // The surface's width: its jgl surface's, or 0 without one.
-uint32_t civ3::engine::surface_width(civ3::Surface* surface) {
+uint32_t civ3::Surface::pixel_width() {
+	Surface* surface = this;
 	if (!surface->jgl_surface) return 0;
 	return drawing_surface(surface)->get_width();
 }
 // surface_bits16(): its jgl surface's 16-bit pixels (bits16, a tail call),
 // or null for a surface without one.
-uint16_t* civ3::engine::surface_bits16(civ3::Surface* surface) {
+uint16_t* civ3::Surface::bits16() {
+	Surface* surface = this;
 	JglSurface* graphics = drawing_surface(surface);
 	return graphics ? graphics->bits16() : nullptr;
 }

@@ -37,18 +37,18 @@ void update_holder(Window* parent) {
 }
 
 void scroll_to(ListBoxBase* b, Form* w, int32_t top) {
-	if (b->columns > 1) engine::window_scroll_h_to(w, top);
-	else engine::window_scroll_v_to(w, top);
+	if (b->columns > 1) w->Window::scroll_h_to(top);
+	else w->Window::scroll_v_to(top);
 }
 
 void scroll_ranges(ListBoxBase* b, Form* w, uint32_t flags) {
 	const int32_t count = b->rows.count;
 	if (flags & ListBox::scrolls_down) {
-		engine::window_scroll_v_range(w, 0, count - 1);
-		engine::window_scroll_v_page(w, b->column_rows - 1);
+		w->Window::scroll_v_range(0, count - 1);
+		w->Window::scroll_v_page(b->column_rows - 1);
 	} else if (flags & ListBox::scrolls_across) {
-		engine::window_scroll_h_range(w, 0, civ3::checked_div(count, b->column_rows, "list_box_scroll_ranges") - 1);
-		engine::window_scroll_h_page(w, b->columns);
+		w->Window::scroll_h_range(0, civ3::checked_div(count, b->column_rows, "list_box_scroll_ranges") - 1);
+		w->Window::scroll_h_page(b->columns);
 	}
 }
 
@@ -104,10 +104,10 @@ int32_t civ3::ListBox::add(const char* text, int32_t id, uint32_t single) {
 	if (!text) return 3;
 	ListBoxBase* b = self->base();
 	Surface* surface = self->window();
-	engine::surface_set_font(surface, static_cast<DrawingFont*>(b->fonts[0]), static_cast<DrawingFont*>(b->fonts[1]), static_cast<DrawingFont*>(b->fonts[2]), nullptr);
+	surface->Surface::set_font(static_cast<DrawingFont*>(b->fonts[0]), static_cast<DrawingFont*>(b->fonts[1]), static_cast<DrawingFont*>(b->fonts[2]), nullptr);
 	const int32_t width = static_cast<int32_t>(static_cast<uint32_t>(b->width) - static_cast<uint32_t>(scroll_bar_width()) -
 	                                           static_cast<uint32_t>(b->text_indent));
-	if (width > 0) engine::surface_wrap(surface, text, width, nullptr, nullptr);
+	if (width > 0) surface->Surface::wrap(text, width, nullptr, nullptr);
 	int32_t lines = width ? static_cast<int32_t>(surface->lines) : 1;
 	self->lines = self->lines + lines;
 	if (single & 0xff) lines = 1;
@@ -133,7 +133,7 @@ int32_t civ3::ListBox::find(const char* text) {
 void civ3::ListBox::clear() {
 	ListBox* self = this;
 	ListBoxBase* b = self->base();
-	engine::form_reset(self->window());
+	self->window()->Form::reset_form();
 	ui::list_part_reset(b);
 	self->mouse_x = -1;
 	self->mouse_y = -1;
@@ -206,7 +206,7 @@ int32_t civ3::ListBox::refresh_list() {
 	ListBox* self = this;
 	ListBoxBase* b = self->base();
 	Form* w = self->window();
-	const uint32_t shown = engine::window_shown(static_cast<Window*>(w));
+	const uint32_t shown = static_cast<Window*>(w)->Window::shown();
 	// Side effect: moves the rows cursor to the selected row.
 	ui::list_box_selected_id(b);
 	const int32_t layout = self->layout;
@@ -253,7 +253,7 @@ int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y,
 	if (box->lines > box->shown) flags |= b->columns > 1 ? ListBox::scrolls_across : ListBox::scrolls_down;
 	if (!(parent->flags & ListBox::parent_flag)) flags |= ListBox::flag_100000;
 	if (flags & ListBox::flag_40) flags |= ListBox::flag_800;
-	if (const uint32_t error = engine::window_create(w, x, y, b->window_width, b->window_height, nullptr, flags, parent, nullptr, nullptr))
+	if (const uint32_t error = w->Form::create(x, y, b->window_width, b->window_height, nullptr, flags, parent, nullptr, nullptr))
 		return static_cast<int32_t>(error);
 	scroll_ranges(b, w, flags);
 	if (!b->rows.count) {
@@ -269,9 +269,9 @@ int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y,
 		surface->shadow_dx[k] = b->shadow_dx[k];
 		surface->shadow_dy[k] = b->shadow_dy[k];
 	}
-	engine::surface_set_font(surface, static_cast<DrawingFont*>(b->fonts[0]), static_cast<DrawingFont*>(b->fonts[1]), static_cast<DrawingFont*>(b->fonts[2]), nullptr);
-	engine::window_scroll_v_to(static_cast<Window*>(w), box->top);
-	engine::window_scroll_h_to(w, civ3::checked_div(box->top, b->columns, "list_box_attach"));
+	surface->Surface::set_font(static_cast<DrawingFont*>(b->fonts[0]), static_cast<DrawingFont*>(b->fonts[1]), static_cast<DrawingFont*>(b->fonts[2]), nullptr);
+	static_cast<Window*>(w)->Window::scroll_v_to(box->top);
+	w->Window::scroll_h_to(civ3::checked_div(box->top, b->columns, "list_box_attach"));
 	return 0;
 }
 

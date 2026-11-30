@@ -79,7 +79,7 @@ bool direction_of(FlcHeader* header, int32_t& direction, int32_t& frame) {
 // delta_fli(chunk, player, target): FLI's byte-oriented delta, which the
 // decoder ignores. The linker folded it with other classes' methods that
 // return 0 and take three arguments, so it is in their vtables too.
-uint32_t civ3::engine::flc_delta_fli(civ3::Flc*, FlcChunk*, civ3::FlcPlayer*, civ3::Sprite*) {
+uint32_t civ3::Flc::delta_fli(FlcChunk*, civ3::FlcPlayer*, civ3::Sprite*) {
 	return 0;
 }
 namespace {
@@ -192,7 +192,7 @@ void fill_packet(uint8_t* to, uint8_t byte, uint32_t n) {
 // The palette's destructor and operator delete, its deleting destructor
 // inlined.
 void delete_palette(civ3::Palette* palette) {
-	civ3::engine::palette_destruct(palette);
+	palette->destruct();
 	civ3::crt::operator_delete(palette);
 }
 
@@ -260,7 +260,8 @@ civ3::Flc* civ3::engine::flc_construct(civ3::Flc* flc) {
 // The palettes' deleting destructor is inlined. The callers discard EAX
 // (0x004c8cab follows with player destruction, 0x00600e9f returns an
 // explicit error, and 0x006014d5 returns the result saved before close).
-void civ3::engine::flc_close(civ3::Flc* flc) {
+void civ3::Flc::close() {
+	Flc* flc = this;
 	flc->palette = nullptr;
 	if (civ3::MappedFile* file = static_cast<MappedFile*>(flc->file)) {
 		file->delete_file(1);
@@ -315,16 +316,16 @@ void civ3::engine::flc_close(civ3::Flc* flc) {
 // FLC player's, inlined (flc_player_destruct, civ3/engine/animation_ends.cpp):
 // the player's vtable and release and its sprite.
 void civ3::engine::flc_destruct(civ3::FlcPlayer* player) {
-	civ3::engine::flc_close(static_cast<civ3::Flc*>(player));
-	civ3::engine::flc_player_release(player);
-	civ3::engine::sprite_release(&player->sprite);
+	static_cast<civ3::Flc*>(player)->close();
+	player->FlcPlayer::release();
+	player->sprite.release();
 }
 // The deleting destructor (0x004c8cf0): the destructor, then the FLC freed
 // where the flags' bit 0 is set.
-FlcPlayer* civ3::engine::flc_delete(civ3::FlcPlayer* self, uint32_t flags) {
+void civ3::Flc::delete_with(uint32_t flags) {
+	FlcPlayer* self = this;
 	civ3::engine::flc_destruct(self);
 	if (flags & 1) civ3::crt::operator_delete(self);
-	return self;
 }
 // load(flags): the open file's bytes as the FLC's data, the file's view
 // itself or (with Flc::copy) a copy, and the header checked: FLC's magic and
@@ -335,7 +336,8 @@ FlcPlayer* civ3::engine::flc_delete(civ3::FlcPlayer* self, uint32_t flags) {
 // pushes the high words of what it leaves in ecx and edx, which later code
 // reads: the FLC, the file and its view or its data, or what the calls
 // leave.
-uint32_t civ3::engine::flc_load(civ3::Flc* flc, uint32_t flags) {
+uint32_t civ3::Flc::load(uint32_t flags) {
+	Flc* flc = this;
 	if (!flc->file) return Flc::not_loaded;
 	// GetFileSize of the file that open measured.
 	flc->file_size = flc->file->file_size;
@@ -354,7 +356,7 @@ uint32_t civ3::engine::flc_load(civ3::Flc* flc, uint32_t flags) {
 	}
 	flc->data = static_cast<uint8_t*>(civ3::crt::operator_new(flc->file_size));
 	if (!flc->data) {
-		civ3::engine::flc_close(flc);
+		flc->close();
 		return Flc::out_of_memory;
 	}
 	const uint32_t size = flc->file_size;
@@ -390,7 +392,8 @@ uint32_t civ3::engine::flc_load(civ3::Flc* flc, uint32_t flags) {
 // next chunk of the frame type, past chunks of others. Only the directions'
 // old table is deleted, and the frames table is cleared (inline) for a
 // quarter of its size only.
-uint32_t civ3::engine::flc_index(civ3::Flc* flc, uint32_t direction_count, uint32_t frame_count) {
+uint32_t civ3::Flc::index(uint32_t direction_count, uint32_t frame_count) {
+	Flc* flc = this;
 	const uint32_t directions = direction_count & 0xFFFF, frames = frame_count & 0xFFFF;
 	if (!flc->data) return Flc::not_loaded;
 	if (uint8_t** const old = flc->directions) civ3::crt::operator_delete(old);
@@ -419,16 +422,17 @@ uint32_t civ3::engine::flc_index(civ3::Flc* flc, uint32_t direction_count, uint3
 // with Flc::own_palette_mode one of the FLC's own (and `palette` must be
 // null), or with Flc::from_list a new one added to the engine's palette
 // list, whose add is inlined. Anything that fails closes the FLC.
-uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t open_flags, Palette* palette, uint32_t palette_mode) {
+uint32_t civ3::Flc::open(const char* source, uint32_t open_flags, Palette* palette, uint32_t palette_mode) {
+	Flc* flc = this;
 	const char* const path = source;
 	const uint32_t flags = open_flags, mode = palette_mode & 0xFF;
 	auto fail = [&](uint32_t r) {
-		civ3::engine::flc_close(flc);
+		flc->close();
 		return r;
 	};
 
 	if (path) {
-		civ3::engine::flc_close(flc);
+		flc->close();
 		if (civ3::MappedFile* file = flc->file) {
 			file->delete_file(1);
 			flc->file = nullptr;
@@ -436,7 +440,7 @@ uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t ope
 		civ3::MappedFile* block = static_cast<MappedFile*>(civ3::crt::operator_new(civ3::MappedFile::size));
 		civ3::MappedFile* file = block ? civ3::engine::mapped_file_construct(block) : nullptr;
 		flc->file = file;
-		if (!civ3::engine::mapped_file_open(file, path, civ3::MappedFile::sequential))
+		if (!file->open(path, civ3::MappedFile::sequential))
 			return fail(Flc::not_found);
 
 		if (mode & Flc::own_palette_mode) {
@@ -459,21 +463,22 @@ uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t ope
 			flc_list_palette() = palette;
 		}
 		flc->palette = palette;
-		if (const uint32_t r = civ3::engine::flc_load(flc, flags)) return fail(r);
+		if (const uint32_t r = flc->load(flags)) return fail(r);
 	}
 	if (!flc->data) return fail(Flc::not_loaded);
 	FlcHeader* header = flc->header;
-	if (const uint32_t r = civ3::engine::flc_index(flc, header->directions, header->frames_per_direction))
+	if (const uint32_t r = flc->index(header->directions, header->frames_per_direction))
 		return fail(r);
-	civ3::engine::flc_player_attach(static_cast<civ3::FlcPlayer*>(flc), flc, flags & Flc::cache);
+	static_cast<civ3::FlcPlayer*>(flc)->FlcPlayer::attach(flc, flags & Flc::cache);
 	return Flc::ok;
 }
 // next_frame(player, target): the player's next frame decoded, into
 // `target`'s sprite or the player's own; after the ring frame, the cycle
 // starts again at the direction's second frame. Returns the player's sprite.
-civ3::Sprite* civ3::engine::flc_next_frame(civ3::Flc* flc, civ3::FlcPlayer* player, civ3::Sprite* target) {
+civ3::Sprite* civ3::Flc::next_frame(civ3::FlcPlayer* player, civ3::Sprite* target) {
+	Flc* flc = this;
 	++player->frame;
-	civ3::engine::flc_chunk(flc, reinterpret_cast<FlcChunk*>(player->chunk), player, target);
+	flc->chunk(reinterpret_cast<FlcChunk*>(player->chunk), player, target);
 	if (static_cast<uint32_t>(player->frame) == flc->header->frames_per_direction) {
 		player->chunk = flc->directions[player->direction];
 		player->frame = 0;
@@ -490,7 +495,8 @@ civ3::Sprite* civ3::engine::flc_next_frame(civ3::Flc* flc, civ3::FlcPlayer* play
 // around too; frame -1 is frame 0 of the direction as it is given, neither
 // masked nor wrapped. Returns the player's sprite, or 0 without a header.
 // The argument slots are left alone.
-civ3::Sprite* civ3::engine::flc_decode_frame(civ3::Flc* flc, uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer* player, civ3::Sprite* target) {
+civ3::Sprite* civ3::Flc::decode_frame(uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer* player, civ3::Sprite* target) {
+	Flc* flc = this;
 	auto direction = static_cast<int32_t>(direction_index);
 	auto frame = static_cast<int32_t>(frame_index);
 	if (!flc->header) return nullptr;
@@ -502,10 +508,10 @@ civ3::Sprite* civ3::engine::flc_decode_frame(civ3::Flc* flc, uint32_t direction_
 		player->direction = direction;
 		player->frame = 0;
 		player->chunk = flc->directions[direction];
-		civ3::engine::flc_chunk(flc, reinterpret_cast<FlcChunk*>(player->chunk), player, target);
+		flc->chunk(reinterpret_cast<FlcChunk*>(player->chunk), player, target);
 		player->chunk = player->chunk + static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(player->chunk)));
 	}
-	while (player->frame != wanted) civ3::engine::flc_next_frame(flc, player, nullptr);
+	while (player->frame != wanted) flc->next_frame(player, nullptr);
 	return &player->sprite;
 }
 // chunk(chunk, player, target): one chunk decoded into `target`'s sprite, or
@@ -513,22 +519,23 @@ civ3::Sprite* civ3::engine::flc_decode_frame(civ3::Flc* flc, uint32_t direction_
 // has a cache and is at the first frame of its direction, each of the
 // frame's chunks copies the cached sprite instead, unless there is a target.
 // Returns the handler's result, or 0.
-uint32_t civ3::engine::flc_chunk(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer* player, civ3::Sprite* target) {
+uint32_t civ3::Flc::chunk(FlcChunk* chunk, civ3::FlcPlayer* player, civ3::Sprite* target) {
+	Flc* flc = this;
 	civ3::Sprite* sprite = target ? target : &player->sprite;
 	switch (chunk->type) {
 	case FlcChunk::color_256:
 	case FlcChunk::color_64:
-		return civ3::engine::flc_color(flc, chunk);
+		return flc->color(chunk);
 	case FlcChunk::delta_flc:
-		return civ3::engine::flc_delta_flc(flc, chunk, player, sprite);
+		return flc->delta_flc(chunk, player, sprite);
 	case FlcChunk::delta_fli:
-		return civ3::engine::flc_delta_fli(flc, chunk, player, sprite);
+		return flc->delta_fli(chunk, player, sprite);
 	case FlcChunk::black:
-		return civ3::engine::flc_black(flc, chunk, player, sprite);
+		return flc->black(chunk, player, sprite);
 	case FlcChunk::byte_run:
-		return civ3::engine::flc_byte_run(flc, chunk, player, sprite);
+		return flc->byte_run(chunk, player, sprite);
 	case FlcChunk::fli_copy:
-		return civ3::engine::flc_fli_copy(flc, chunk, player, sprite);
+		return flc->fli_copy(chunk, player, sprite);
 	case FlcChunk::frame:
 		break;
 	default:
@@ -538,9 +545,9 @@ uint32_t civ3::engine::flc_chunk(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlaye
 	for (int32_t i = 0; i < static_cast<int32_t>(chunk->count); ++i) {
 		if (player->cache && player->frame == 0 && !target) {
 			civ3::Sprite* cached = reinterpret_cast<civ3::Sprite*>(reinterpret_cast<uint8_t*>(player->cache) + static_cast<int32_t>(static_cast<uint32_t>(player->direction) * civ3::Sprite::size));
-			civ3::engine::sprite_copy(&player->sprite, cached);
+			player->sprite.copy(cached);
 		} else {
-			civ3::engine::flc_chunk(flc, reinterpret_cast<FlcChunk*>(sub), player, target);
+			flc->chunk(reinterpret_cast<FlcChunk*>(sub), player, target);
 		}
 		sub += static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(sub)));
 	}
@@ -555,7 +562,8 @@ uint32_t civ3::engine::flc_chunk(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlaye
 // (its flag at 0x00b429ac), and the rest by dwords and bytes. Both copy the
 // same bytes. The library is left out (civ3/game/win_main.cpp), and this is
 // the copy by dwords and bytes.
-uint32_t civ3::engine::flc_color(civ3::Flc* flc, FlcChunk* chunk) {
+uint32_t civ3::Flc::color(FlcChunk* chunk) {
+	Flc* flc = this;
 	if (!flc->palette) return 0;
 	// The entries, which the jgl palette's methods read and write, are in the
 	// frame, and the calls below them.
@@ -587,7 +595,8 @@ uint32_t civ3::engine::flc_color(civ3::Flc* flc, FlcChunk* chunk) {
 // line's packets: a byte of pixels to skip, then a signed count of words to
 // copy, or to fill with one word if negative. The lines are the header's
 // width apart, whatever the sprite's pitch. abs and the copies are inlined.
-uint32_t civ3::engine::flc_delta_flc(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
+uint32_t civ3::Flc::delta_flc(FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
+	Flc* flc = this;
 	auto width = [&]() -> int32_t { return static_cast<int32_t>(flc->header->width); };
 	const uint8_t* p = reinterpret_cast<const uint8_t*>(chunk) + static_cast<int32_t>(FlcChunk::data);
 	uint8_t* line = civ3::drawing_sprite(target)->pixel_data();
@@ -632,7 +641,7 @@ uint32_t civ3::engine::flc_delta_flc(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcP
 }
 // black(chunk, player, target): the sprite's width times height of pixels
 // cleared, with memset inlined; it asks for the height first.
-uint32_t civ3::engine::flc_black(civ3::Flc*, FlcChunk*, civ3::FlcPlayer*, civ3::Sprite* target) {
+uint32_t civ3::Flc::black(FlcChunk*, civ3::FlcPlayer*, civ3::Sprite* target) {
 	uint8_t* const pixels = civ3::drawing_sprite(target)->pixel_data();
 	civ3::JglSprite* sprite = target->jgl_sprite;
 	const uint32_t height = sprite->get_height();
@@ -645,7 +654,8 @@ uint32_t civ3::engine::flc_black(civ3::Flc*, FlcChunk*, civ3::FlcPlayer*, civ3::
 // header's width of pixels is written: a negative count of bytes to copy, a
 // positive one of a byte to repeat. The lines follow each other without the
 // sprite's pitch. The copies and fills are inlined.
-uint32_t civ3::engine::flc_byte_run(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
+uint32_t civ3::Flc::byte_run(FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
+	Flc* flc = this;
 	const uint8_t* p = reinterpret_cast<const uint8_t*>(chunk) + static_cast<int32_t>(FlcChunk::data);
 	uint8_t* dst = civ3::drawing_sprite(target)->pixel_data();
 
@@ -678,7 +688,7 @@ uint32_t civ3::engine::flc_byte_run(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPl
 // fli_copy(chunk, player, target): the chunk's bytes copied over the
 // sprite's width times height of pixels, with memcpy inlined; it asks for
 // the height first.
-uint32_t civ3::engine::flc_fli_copy(civ3::Flc*, FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
+uint32_t civ3::Flc::fli_copy(FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
 	uint8_t* const pixels = civ3::drawing_sprite(target)->pixel_data();
 	civ3::JglSprite* sprite = target->jgl_sprite;
 	const uint32_t height = sprite->get_height();

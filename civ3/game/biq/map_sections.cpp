@@ -117,6 +117,6 @@ void civ3::Scenario::read_continents(CrtFile* file) {
 		map->add_continent(local);
 	}
 	map->finish_continents();
-	engine::dataio_destruct(local);
+	local->DataIO::destruct();
 }
 

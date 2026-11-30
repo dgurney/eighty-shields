@@ -125,7 +125,7 @@ uint32_t civ3::WorldRecord::record_size() {
 	uint32_t n = 0;
 	for (const civ3::SavedRange<Map>& part : {count_part, wmap_part, own_part}) {
 		io->set_block(m, part);
-		n += civ3::engine::dataio_record_size(io);
+		n += io->DataIO::block_record_size();
 	}
 	Tile copy_storage;
 	Tile* copy = &copy_storage;
@@ -142,7 +142,7 @@ uint32_t civ3::WorldRecord::record_size() {
 	if (TileEffect* effect = copy->effect)
 		civ3::game::the_interface().remove_tile_effect(static_cast<civ3::TileEffect*>(effect));
 	copy->effect = 0;
-	civ3::engine::dataio_destruct(static_cast<civ3::TileIO*>(copy));
+	static_cast<civ3::TileIO*>(copy)->DataIO::destruct();
 	copy->TileBase::destruct();
 	return n;
 }

@@ -42,7 +42,10 @@ uint32_t engine_ui_shutdown() {
 	return 0;
 }
 
-void window_show(Window* window) { window_system().fallback_input = window; }
-
 } // namespace civ3::engine
+
+void civ3::Window::show() {
+	Window* window = this;
+	engine::window_system().fallback_input = window;
+}
 

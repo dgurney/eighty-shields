@@ -163,7 +163,8 @@ PcxHeader* copy_header(PcxHeader* to, PcxHeader* data) {
 // the decoder's result. At its only caller (0x005fca32),
 // 0x005fca37 uses the decoder result and 0x005fca8f restores EDI from
 // the caller's own frame.
-uint32_t civ3::engine::pcx_decode(Surface* surface, PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count) {
+uint32_t civ3::Surface::decode_pcx(PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count) {
+	Surface* surface = this;
 	if (!data) return 3;
 	PcxHeader* past = past_prefix(::civ3::source_literals::pcx_magic.get(), data);
 	size -= prefix_bytes(past, data);
@@ -171,8 +172,8 @@ uint32_t civ3::engine::pcx_decode(Surface* surface, PcxHeader* data, uint32_t si
 	if (data->bits_per_pixel != 8) return 0x17;
 	const bool sixteen =
 		surface->delegate_window() && civ3::engine::screen_depth() != 8;
-	return sixteen ? civ3::engine::pcx_decode16(surface, data, size, palette, first, count)
-	               : civ3::engine::pcx_decode8(surface, data, size, palette, first, count);
+	return sixteen ? surface->Surface::decode_pcx16(data, size, palette, first, count)
+	               : surface->Surface::decode_pcx8(data, size, palette, first, count);
 }
 // decode16(data, size, palette, first, count): the run-length coded pixels
 // converted through the lookup table of a palette that the decoder
@@ -184,7 +185,8 @@ uint32_t civ3::engine::pcx_decode(Surface* surface, PcxHeader* data, uint32_t si
 // the surface's error, 7 if its pixels cannot be had, or 0. The palette
 // given, if any, is assigned the local one. The surface's methods are
 // inlined.
-uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t, civ3::Palette* to, uint32_t first, uint32_t) {
+uint32_t civ3::Surface::decode_pcx16(PcxHeader* data, uint32_t, civ3::Palette* to, uint32_t first, uint32_t) {
+	Surface* surface = this;
 	// The local palette and the header's copy, and the calls below them.
 
 	Palette palette_storage{};
@@ -204,7 +206,7 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 		PcxHeader* h = copy_header(header_at, data);
 		if (!readable(h, to)) return 3;
 		const uint32_t height = height_of(h);
-		if (const uint32_t error = civ3::engine::surface_create(surface, width_of(h), height, 16))
+		if (const uint32_t error = surface->Surface::create(width_of(h), height, 16))
 			return error;
 		if (!of_256_colours(h)) return 3;
 		const uint32_t line = line_of(h);
@@ -220,10 +222,10 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 			    return current ? current->get_pitch() : 0;
 		    });
 		if (const auto current = civ3::drawing_surface(surface)) current->unlock(1);
-		if (to) civ3::engine::palette_assign(to, palette);
+		if (to) to->assign(palette);
 		return 0;
 	}();
-	civ3::engine::palette_destruct(palette);
+	palette->destruct();
 	return r;
 }
 // decode8(data, size, palette, first, count): as decode16, into a surface of
@@ -232,7 +234,8 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 // wrap around, negative ones are written before the table) into RGBQUADs
 // after a BITMAPINFOHEADER, which with a palette are loaded into it, which
 // the surface then takes. The surface's methods and memset are inlined.
-uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count) {
+uint32_t civ3::Surface::decode_pcx8(PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count) {
+	Surface* surface = this;
 	PcxHeader header{};
 	PcxHeader* header_at = &header;
 	if (!data) return 3;
@@ -242,7 +245,7 @@ uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t s
 	PcxHeader* h = copy_header(header_at, data);
 	if (!readable(h, palette)) return 3;
 	const uint32_t height = height_of(h);
-	if (const uint32_t error = civ3::engine::surface_create(surface, width_of(h), height, 8))
+	if (const uint32_t error = surface->Surface::create(width_of(h), height, 8))
 		return error;
 	if (!of_256_colours(h)) return 3;
 	const uint32_t line = line_of(h);
@@ -268,8 +271,8 @@ uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t s
 		quad->green = rgb[3 * i + 1];
 		quad->blue = rgb[3 * i + 2];
 	}
-	palette_set_quads(palette, info, first, count);
-	surface_set_palette(surface, palette);
+	palette->set_quads(info, first, count);
+	surface->Surface::set_palette(palette);
 	return 0;
 }
 namespace {
@@ -343,15 +346,19 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 //
 // hline16(x1, x2, y, colour), vline16(x, y1, y2, colour), hline8(x1, x2, y,
 // colour) and vline8(x, y1, y2, colour).
-void civ3::engine::dotted_hline16(civ3::Surface* surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour) {
+void civ3::Surface::dotted_hline16(uint32_t left, uint32_t right, uint32_t y, uint32_t colour) {
+	Surface* surface = this;
 	dotted_line(surface, y, left, right, colour, horizontal, true);
 }
-void civ3::engine::dotted_vline16(civ3::Surface* surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) {
+void civ3::Surface::dotted_vline16(uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) {
+	Surface* surface = this;
 	dotted_line(surface, x, top, bottom, colour, vertical, true);
 }
-void civ3::engine::dotted_hline8(civ3::Surface* surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour) {
+void civ3::Surface::dotted_hline8(uint32_t left, uint32_t right, uint32_t y, uint32_t colour) {
+	Surface* surface = this;
 	dotted_line(surface, y, left, right, colour, horizontal, false);
 }
-void civ3::engine::dotted_vline8(civ3::Surface* surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) {
+void civ3::Surface::dotted_vline8(uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) {
+	Surface* surface = this;
 	dotted_line(surface, x, top, bottom, colour, vertical, false);
 }

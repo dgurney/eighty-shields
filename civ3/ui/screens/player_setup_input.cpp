@@ -89,7 +89,7 @@ void finish(PlayerSetup* self, int32_t result, uint32_t s) {
 }
 
 int32_t spot_at(PlayerSetup* self, int32_t x, int32_t y) {
-	return static_cast<int32_t>(civ3::engine::surface_get_pixel(&self->hit_map, static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
+	return static_cast<int32_t>(self->hit_map.Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
 }
 
 // The open picker closed and set back to its player's civilization.
@@ -323,7 +323,7 @@ void civ3::PlayerSetup::name_leader() {
 	civ3::FixedString<40> adjective_at{};
 	Popup* popup = static_cast<Popup*>(civ3::ui::get_popup_form());
 	const int32_t count = civ3::the_scenario().civilization_count;
-	civ3::engine::sprite_draw(&self->custom_leader_buttons[2], self, 0x1a0, 0x11b, nullptr);
+	self->custom_leader_buttons[2].draw(self, 0x1a0, 0x11b, nullptr);
 	self->draw_leader_title(count);
 	ui::sound(ui::sound_pedia);
 	CustomLeader* l = &self->custom_leader;
@@ -431,7 +431,7 @@ void civ3::PlayerSetupPicker::open_picker() {
 	ui::list_part_set_fonts(font_list, list_font, nullptr, nullptr);
 	Surface* font_surface = &self->field;
 	DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
-	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
+	font_surface->Surface::set_font(main_font, nullptr, nullptr, nullptr);
 	ui::close_open_picker(screen);
 	screen->open_picker = self->player;
 	static_cast<civ3::Picker*>(self)->open_list();

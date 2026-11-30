@@ -79,14 +79,14 @@ void civ3::Advisor::paint() {
 	Surface* surface = self;
 	const char* const text = civ3::temp_str().ptr();
 	const auto font = [&](uint32_t style) { return civ3::ui::font_get(0xc, style); };
-	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
+	const auto style = [&](uint32_t color) { surface->Surface::set_style0(color, ~0u, 2, 2); };
 	const auto append_to_temp = [&](char* text) {
 		civ3::temp_str()[0] = 0;
 		civ3::temp_str().assign(cstr::view(text));
 	};
-	civ3::engine::sprite_draw(&the_advisors().background_sprites[9], surface, 0x324, 0x6c, nullptr);
+	the_advisors().background_sprites[9].draw(surface, 0x324, 0x6c, nullptr);
 	DrawingFont* bold = font(2), *italic = font(1), *plain = font(0);
-	civ3::engine::surface_set_font(surface, plain, italic, bold, nullptr);
+	surface->Surface::set_font(plain, italic, bold, nullptr);
 	if (!self->fading) self->fade = 0;
 	// The fade's grey, RGB555's, with a solid colour's top bit: the original
 	// asks jgl's IsRGB565 (slot 0xb4) for it and for each colour after, even
@@ -94,15 +94,15 @@ void civ3::Advisor::paint() {
 	const uint32_t grey = static_cast<uint8_t>(self->fade);
 	style(((grey >> 3 | 0xffe00000u) << 5 | grey >> 3) << 5 | grey >> 3);
 	append_to_temp(the_advisor_words().word(self->kind()));
-	civ3::engine::surface_draw_wrapped_at(surface, text, 0x32c, 0x75, 0xbe);
+	surface->Surface::draw_wrapped_at(text, 0x32c, 0x75, 0xbe);
 
 	// "More" in bold red, against the box's right.
 	style(0x80007c00u);
-	civ3::engine::surface_set_font(surface, font(2), nullptr, nullptr, nullptr);
-	append_to_temp(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[ui::label_more / sizeof(uint32_t)]));
-	const uint32_t width = civ3::engine::surface_text_width(surface, text);
-	civ3::engine::surface_draw_text(surface, text, 0x3e6 - width, 0xdf, static_cast<int32_t>(civ3::temp_str().size()));
-	civ3::engine::surface_set_font(surface, font(0), nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font(2), nullptr, nullptr, nullptr);
+	append_to_temp(civ3::the_text_buffer().check_ptr(civ3::text_labels()[ui::label_more / sizeof(uint32_t)]));
+	const uint32_t width = surface->Surface::text_width(text);
+	surface->Surface::draw_text(text, 0x3e6 - width, 0xdf, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::set_font(font(0), nullptr, nullptr, nullptr);
 	style(0x80000000u);
 }
 

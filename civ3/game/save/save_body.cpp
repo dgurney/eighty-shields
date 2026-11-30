@@ -125,7 +125,7 @@ struct Records {
 	}
 	// DataIO's serialize(write, bytes) of a static object.
 	bool serialize(DataIO* record) {
-		return add(civ3::engine::dataio_serialize(record, write, here()));
+		return add(record->DataIO::serialize_record(write, here()));
 	}
 	// The message log's progress bar, a step of a load's.
 	void progress() const {
@@ -195,13 +195,13 @@ void place_unit(Unit* u, Unit*& selected) {
 	const int32_t owner = u->owner;
 	civ3::the_scenario().animation_path(u, civ3::player(owner)->era, civ3::temp_str().ptr(), owner);
 	civ3::Animation* a = &u->animation;
-	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), civ3::temp_str().ptr(), a, u->owner, 0xffffffff, 1, true);
+	civ3::the_unit_art().load_animation(civ3::temp_str().ptr(), a, u->owner, 0xffffffff, 1, true);
 	if (a->holds_art) {
 		const int32_t x = u->x, y = u->y;
 		a->tile_y = y;
 		a->tile_x = x;
-		civ3::engine::animation_set_position(a, static_cast<int32_t>(static_cast<uint32_t>(x) << pixels_x_shift) / 2, static_cast<int32_t>(static_cast<uint32_t>(y) << pixels_y_shift) / 2);
-		civ3::engine::animation_hold_position(a);
+		a->set_position(static_cast<int32_t>(static_cast<uint32_t>(x) << pixels_x_shift) / 2, static_cast<int32_t>(static_cast<uint32_t>(y) << pixels_y_shift) / 2);
+		a->hold_position();
 		a->object = u;
 	}
 	if (civ3::save_minor() < first_minor_with_new_states && u->state >= first_moved_state)
@@ -292,13 +292,13 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		Palace* p = &civ3::the_palaces()[i];
 		if (!write) p->reset();
 		DataIO* record = static_cast<DataIO*>(p);
-		if (!r.add(write ? engine::dataio_write(record, r.here())
-		                 : engine::dataio_read(record, r.here()))) return 0;
+		if (!r.add(write ? record->DataIO::write(r.here())
+		                 : record->DataIO::read(r.here()))) return 0;
 	}
 	Tutorial* tutorial = &the_tutorial();
 	if (write) {
 		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().write(r.here()))))) return 0;
-		if (!r.add(civ3::engine::dataio_write(static_cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
+		if (!r.add(static_cast<civ3::DataIO*>(tutorial)->DataIO::write(r.here()))) return 0;
 	} else {
 		civ3::game::the_interface().reset_palace_view();
 		r.progress();
@@ -306,7 +306,7 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().read(r.here()))))) return 0;
 		r.progress();
 		if (!civ3::net::is_multiplayer() && tutorial->on) tutorial->unload();
-		if (!r.add(civ3::engine::dataio_read(static_cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
+		if (!r.add(static_cast<civ3::DataIO*>(tutorial)->DataIO::read(r.here()))) return 0;
 		if (!civ3::net::is_multiplayer() && tutorial->on) {
 			tutorial->set_on(false);
 			tutorial->load();
@@ -322,7 +322,7 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		return 0;
 	r.progress();
 	if (network) {
-		const uint32_t n = civ3::engine::dataio_serialize(&the_mp_object(), static_cast<bool>(write), r.here());
+		const uint32_t n = the_mp_object().DataIO::serialize_record(static_cast<bool>(write), r.here());
 		if (!n) return 0;
 		if (!write) {
 			int32_t& rewound = civ3::the_mp_object().step;
@@ -393,26 +393,26 @@ uint32_t civ3::Tutorial::load() {
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
 	const auto destruct = [&]() {
-		civ3::engine::text_reader_base_destruct(reader);
+		reader->base_destruct();
 	};
 	if (self->on) {
 		destruct();
 		return 0;
 	}
-	civ3::engine::text_reader_init(reader, 0x104);
+	reader->init(0x104);
 	char* const path = the_scenario().resolve(::civ3::image_strings::tutorial_file(), true);
-	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, path, ::source_literals::str_variables.ptr())) != 0) {
+	if (static_cast<uint32_t>(reader->open(path, ::source_literals::str_variables.ptr())) != 0) {
 		destruct();
 		return 1;
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
-		const char* const line = (engine::text_reader_read_line(reader));
+		const char* const line = (reader->read_line());
 		const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
 		char* const text = static_cast<char*>(crt::operator_new(size));
 		self->texts[k] = text;
 		std::memmove(text, line, size);
 	}
-	civ3::engine::text_reader_close(reader);
+	reader->close();
 	self->on = 1;
 	destruct();
 	return 0;

@@ -421,7 +421,7 @@ void civ3::Unit::ai_naval_power() {
 		       held_near(city);
 	};
 	const auto only = [&](int32_t filter) {
-		return u->count_at(static_cast<uint32_t>(filter), -1, 1, -1);
+		return units::count_at(u, static_cast<uint32_t>(filter), -1, 1, -1);
 	};
 	const auto here = [&](int32_t x, int32_t y) { return u->x == x && u->y == y; };
 	const auto path = [&](int32_t x, int32_t y, uint32_t flags, int32_t* len) {
@@ -743,7 +743,7 @@ void civ3::Unit::ai_naval_transport() {
 		u->disembark_passengers(x, y);
 	};
 	const auto count_with = [&](int32_t filter, int32_t a, int32_t b, int32_t d) {
-		return u->count_at(static_cast<uint32_t>(filter), a, b, d);
+		return units::count_at(u, static_cast<uint32_t>(filter), a, b, d);
 	};
 	const auto turns = [&](int32_t len) { return path_turns(u, len, fn); };
 	// The walk of a tile's units by tile_units_get, `next` in the frame.

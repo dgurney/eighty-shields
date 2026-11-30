@@ -74,7 +74,7 @@ std::string extension() { return text(::civ3::image_strings::save_extension()); 
 // checks it.
 char* label(uint32_t offset) {
 	const char* const at = civ3::text_labels()[offset / sizeof(uint32_t)];
-	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), at);
+	return civ3::the_text_buffer().check_ptr(at);
 }
 
 // Whether the Windows file box shows instead of the file window: conquests.ini's
@@ -107,7 +107,7 @@ void construct(FileDialog* dialog) {
 // leave them.
 void destruct(FileWindowEnd how, FileDialog* dialog) {
 	the_ui().file_window_close(how);
-	civ3::file_dialog::destruct(dialog);
+	dialog->destruct();
 }
 
 } // namespace
@@ -153,19 +153,19 @@ int32_t civ3::save::save_file_dialog(char* out, uint32_t) {
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + ", ");
 	civ3::game::date_append_text();
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + "." + extension());
-	file_dialog::set_title(dialog, civ3::temp_str().ptr());
+	dialog->set_title(civ3::temp_str().ptr());
 	the_ui().file_window_set_file(civ3::temp_str().ptr());
-	file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension());
+	dialog->set_extension(::civ3::image_strings::save_extension());
 	civ3::FixedString<path_size> scratch_storage{};
 	char* const scratch = scratch_storage.ptr();
 	put(scratch, "*." + extension());
-	file_dialog::add_filter(dialog, scratch, label(save_files_label));
+	dialog->add_filter(scratch, label(save_files_label));
 	put(scratch, "." + extension());
 	the_ui().file_window_add_extension(scratch);
 	const bool windows = windows_file_box();
 	char* const chosen = window_can_show() && !windows
 	                               ? the_ui().file_window_choose(true)
-	                               : file_dialog::save(dialog, false, 1u);
+	                               : dialog->save(false, 1u);
 	civ3::engine::flush_paint_messages();
 	if (chosen) put(out, text(chosen));
 	destruct(FileWindowEnd::saved, dialog);
@@ -257,15 +257,15 @@ int32_t civ3::save::load_game_dialog(char* path) {
 		put(filter, "*." + ext);
 		put_at_most(chosen, prefs::read_string(::civ3::source_literals::str_latest_save.ptr(), fallback, 0), path_size);
 		if (!chosen_storage[0]) put(chosen, text(fallback));
-		file_dialog::set_title(dialog, chosen);
-		file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension());
-		file_dialog::add_filter(dialog, filter, label(save_files_label));
+		dialog->set_title(chosen);
+		dialog->set_extension(::civ3::image_strings::save_extension());
+		dialog->add_filter(filter, label(save_files_label));
 		put(fallback, "." + ext);
 		the_ui().file_window_set_file(chosen);
 		the_ui().file_window_add_extension(fallback);
 		char* file = nullptr;
 		if (windows_file_box()) {
-			file = file_dialog::open(dialog, false, 1u);
+			file = dialog->open(false, 1u);
 		} else {
 			file = the_ui().file_window_choose(false);
 			the_ui().file_window_reset();

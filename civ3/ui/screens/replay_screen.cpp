@@ -130,18 +130,18 @@ void civ3::ReplayScreen::destruct() {
 	CheckBox* box = &self->locate;
 	civ3::ui::check_box_destruct(box->fixed_form());
 	civ3::ui::list_part_destruct(box->fixed_part());
-	engine::form_destruct(box->fixed_form());
+	box->fixed_form()->Form::destruct();
 	ui::button_destruct(&self->exit);
 	ListBox* events = &self->events;
 	ui::list_box_destruct(events->window());
 	civ3::ui::list_part_destruct(events->base());
-	engine::form_destruct(events->window());
+	events->window()->Form::destruct();
 	static_cast<civ3::Picker*>(&self->picker)->destruct();
 	ui::destruct_sprite(&self->progress);
 	for (uint32_t k = 5; k-- > 0;)
 		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, &engine::sprite_destruct);
 	ui::destruct_sprite(&self->background);
-	engine::form_destruct(self);
+	self->Form::destruct();
 }
 
 void civ3::ReplayScreen::delete_instance(uint32_t a0) {
@@ -194,18 +194,18 @@ void civ3::ReplayScreen::set_up() {
 	self->tipped = ui::B::none;
 	self->drawn = 0;
 	self->closing = 0;
-	engine::window_create(self, left, top, 0x400, 0x300, nullptr, 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
+	self->Form::create(left, top, 0x400, 0x300, nullptr, 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	const auto read = [&](const char* name) {
 		char* const path =
 		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
-		engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t width, int32_t height) {
-		engine::sprite_from_surface(sprite, surface, x, y, width, height, 1, 1);
+		sprite->from_surface(surface, x, y, width, height, 1, 1);
 	};
 	read(::source_literals::str_replay_background.ptr());
 	cut(&self->background, 0, 0, 0x400, 0x300);
-	engine::surface_release(surface);
+	surface->Surface::release_surface();
 	// The buttons' pictures: each button's column of the file, its states
 	// a row each, 0x1e apart.
 	read(::source_literals::str_replay_nav.ptr());
@@ -224,7 +224,7 @@ void civ3::ReplayScreen::set_up() {
 		if (JglSurface* again = drawing_surface(surface)) width = again->get_width();
 	}
 	cut(&self->progress, 0, 0, width, height);
-	engine::surface_release(surface);
+	surface->Surface::release_surface();
 	// The buttons' rectangles (rect_set's right and bottom, the left and top
 	// plus the size) and the map view's.
 	UiRect* back = &self->rects[ui::B::back_rect];
@@ -266,11 +266,11 @@ void civ3::ReplayScreen::set_up() {
 	picker->select(the_victory_status().page);
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(static_cast<int32_t>(size), 0); };
 	DrawingFont* no_font{0};
-	engine::surface_set_font(&picker->field, font(0xc), no_font, no_font, no_font);
+	picker->field.Surface::set_font(font(0xc), no_font, no_font, no_font);
 	picker->reset();
 	self->rows = 0;
 	engine::tooltip_hide();
-	engine::sprite_draw(&self->background, self, 0, 0, nullptr);
+	self->background.draw(self, 0, 0, nullptr);
 	// The location check box, checked, of no text: "Show event location"
 	// is drawn beside it (replay_screen_draw).
 	CheckBox* box = &self->locate;
@@ -307,10 +307,10 @@ void civ3::ReplayScreen::set_up() {
 	static_cast<::civ3::Window*>(events->window())->open(0);
 	// The histograph's lines: opaque, a dark yellow (RGB555's, as above),
 	// three pixels wide.
-	engine::opengl_init(&the_line_renderer(), self);
-	engine::opengl_set_opacity(&the_line_renderer(), 0xff);
-	engine::opengl_set_color(&the_line_renderer(), 0x80005960u);
-	engine::opengl_set_line_width(&the_line_renderer(), 3);
+	the_line_renderer().init(self);
+	the_line_renderer().set_opacity(0xff);
+	the_line_renderer().set_color(0x80005960u);
+	the_line_renderer().set_line_width(3);
 	// The Exit button, the advisors' close button's pictures.
 	Button* exit = &self->exit;
 	exit->create_button(nullptr, 0, 0x3b8, 0x2ce, 0x48, 0x30, self, 0);
@@ -338,7 +338,7 @@ void civ3::ReplayScreen::move(int32_t x, int32_t y) {
 	    {ui::B::rewind_rect, ui::B::rewind, labels::replay_rewind},
 	};
 	const auto redraw = [&] {
-		if (!engine::window_shown(static_cast<Window*>(self->popup_form))) ui::refresh(self);
+		if (!static_cast<Window*>(self->popup_form)->Window::shown()) ui::refresh(self);
 	};
 	for (const Tip& t : tips) {
 		if (!ui::inside(self, t.rect, x, y)) continue;
@@ -354,9 +354,9 @@ void civ3::ReplayScreen::move(int32_t x, int32_t y) {
 		civ3::temp_str()[0] = 0;
 		tip->right = x + 0x14;
 		tip->bottom = y - 0xa;
-		engine::window_invalidate(self, tip);
+		self->Window::invalidate(tip);
 		civ3::temp_str().assign(cstr::view((civ3::labels::get(t.label))));
-		engine::window_show_tip(self, temp_str().ptr(), tip);
+		self->Window::show_tip(temp_str().ptr(), tip);
 		return;
 	}
 	const int32_t was = self->tipped;

@@ -38,18 +38,20 @@ civ3::LineRenderer* civ3::engine::opengl_construct(civ3::LineRenderer* line) {
 	return line;
 }
 // The destructor, which only restores the class's vtable.
-void civ3::engine::opengl_destruct(LineRenderer*) {}
+void civ3::LineRenderer::destruct() {}
 // 0x0062b170
-LineRenderer* civ3::engine::opengl_delete(LineRenderer* line, uint32_t flags) {
-	opengl_destruct(line);
+LineRenderer* civ3::LineRenderer::scalar_deleting_destructor(uint32_t flags) {
+	LineRenderer* line = this;
+	line->destruct();
 	if (flags & 1) civ3::crt::operator_delete(line);
 	return line;
 }
 // 0x0062b1a0
-uint32_t civ3::engine::opengl_init(LineRenderer* line, Surface* surface) {
+uint32_t civ3::LineRenderer::init(Surface* surface) {
+	LineRenderer* line = this;
 	const uint32_t dc = drawing_surface(surface)->hold_dc();
 	if (!dc) return 2;
-	if (line->active) opengl_close(line);
+	if (line->active) line->close();
 	// ChoosePixelFormat and SetPixelFormat, once for each surface.
 	if (!surface->pixel_format_set) {
 		lines::prepare(dc);
@@ -60,7 +62,7 @@ uint32_t civ3::engine::opengl_init(LineRenderer* line, Surface* surface) {
 	line->context = lines::open(dc);
 	if (!line->context) return 2;
 	line->active = 1;
-	opengl_configure(line);
+	line->configure();
 	// The original then sets the projection to the surface's size: with
 	// nt_dib_order set, glOrtho(0, w, 0, h, -1, 1), which with NT's generic
 	// OpenGL addressing a DIB's scanlines in memory order puts game row 0 at
@@ -71,7 +73,8 @@ uint32_t civ3::engine::opengl_init(LineRenderer* line, Surface* surface) {
 	return 0;
 }
 // 0x0062b3d0
-void civ3::engine::opengl_close(civ3::LineRenderer* line) {
+void civ3::LineRenderer::close() {
+	LineRenderer* line = this;
 	if (line->context) {
 		lines::close(line->context);
 		line->context = 0;
@@ -81,15 +84,17 @@ void civ3::engine::opengl_close(civ3::LineRenderer* line) {
 // 0x0062b400: the original sets the fastest perspective correction, line
 // smoothing at its nicest, and blending with (GL_SRC_ALPHA,
 // GL_ONE_MINUS_SRC_ALPHA). Pens always draw so.
-void civ3::engine::opengl_configure(LineRenderer*) {}
+void civ3::LineRenderer::configure() {}
 // 0x0062b450: glBegin(GL_LINES), two glVertex2i, glEnd and glFlush.
-void civ3::engine::opengl_draw_line(LineRenderer* line, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+void civ3::LineRenderer::draw_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	LineRenderer* line = this;
 	lines::line(line->context, x1, y1, x2, y2);
 }
 // 0x0062b490. The pixel's channels as RGB555's: the original asks jgl's
 // IsRGB565 (slot 0xb4) for its red and its green, which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
-void civ3::engine::opengl_set_color(civ3::LineRenderer* line, const uint32_t pixel) {
+void civ3::LineRenderer::set_color(const uint32_t pixel) {
+	LineRenderer* line = this;
 	constexpr float scale = 1.0f / 255.0f;
 	line->rgba[0] = static_cast<float>((pixel >> 7) & 0xf8) * scale;
 	line->rgba[1] = static_cast<float>((pixel >> 2) & 0xf8) * scale;
@@ -97,20 +102,24 @@ void civ3::engine::opengl_set_color(civ3::LineRenderer* line, const uint32_t pix
 	color(line);
 }
 // 0x0062b570
-void civ3::engine::opengl_set_opacity(LineRenderer* line, uint8_t opacity) {
+void civ3::LineRenderer::set_opacity(uint8_t opacity) {
+	LineRenderer* line = this;
 	line->rgba[3] = static_cast<float>(opacity) * (1.0f / 255.0f);
 	color(line);
 }
 // 0x0062b5b0: glLineWidth.
-void civ3::engine::opengl_set_line_width(LineRenderer* line, int32_t width) {
+void civ3::LineRenderer::set_line_width(int32_t width) {
+	LineRenderer* line = this;
 	lines::width(line->context, static_cast<float>(width));
 }
 // 0x0062b5d0: glEnable(GL_LINE_STIPPLE), then glLineStipple(5, 0xAAAA), each
 // bit of the pattern 5 pixels from its low bit up: 5 off, 5 on, and so on.
-void civ3::engine::opengl_stipple_on(LineRenderer* line) {
+void civ3::LineRenderer::stipple_on() {
+	LineRenderer* line = this;
 	lines::dashed(line->context, true);
 }
 // 0x0062b5f0: glDisable(GL_LINE_STIPPLE).
-void civ3::engine::opengl_stipple_off(LineRenderer* line) {
+void civ3::LineRenderer::stipple_off() {
+	LineRenderer* line = this;
 	lines::dashed(line->context, false);
 }

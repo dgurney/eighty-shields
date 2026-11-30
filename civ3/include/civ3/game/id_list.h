@@ -27,10 +27,6 @@ struct IdItem {
 	// Slot 0, the scalar deleting destructor of the object it is in.
 	virtual void delete_with(uint32_t flags);
 
-	// An object's list-item base put in the list that deferred_deletions_flush deletes
-	// later (deferred_deletions): in a free slot, else after the last, the list
-	// made at its first use and grown where it is full. None for null.
-	void deferred_delete();
 };
 
 // A slot: in use with next_free -1, else the next free slot or -1.
@@ -151,6 +147,11 @@ struct DeferredDeletions : IdList {
 };
 
 namespace id_list {
+
+// An object's list-item base put in the list that deferred_deletions_flush deletes
+// later (deferred_deletions): in a free slot, else after the last, the list
+// made at its first use and grown where it is full. None for null.
+void deferred_delete(IdItem* item);
 
 // The game's lookup (0x00437870): IdList::object.
 void* object(IdList* list, int32_t id);

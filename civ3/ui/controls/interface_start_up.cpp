@@ -63,7 +63,7 @@ constexpr uint32_t language_mixed_case = 2;
 void label_to_temp(uint32_t at, bool upper) {
 	civ3::temp_str()[0] = 0;
 	const char** const labels = civ3::text_labels();
-	char* const s = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), labels[static_cast<int32_t>(at / ::civ3::labels::original_pointer_size)]);
+	char* const s = civ3::the_text_buffer().check_ptr(labels[static_cast<int32_t>(at / ::civ3::labels::original_pointer_size)]);
 	civ3::temp_str().assign(s);
 	if (upper) platform::cp1252::uppercase(civ3::host_buffer(civ3::temp_str().ptr()));
 }
@@ -71,7 +71,7 @@ void label_to_temp(uint32_t at, bool upper) {
 // A font of the font table, of a size and a style (bits: 1 bold, 2 italic,
 // 4 underlined).
 civ3::DrawingFont* font(uint32_t size, uint32_t style) {
-	return civ3::engine::font_table_get(&civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(style));
+	return civ3::font_table().get(static_cast<int32_t>(size), static_cast<int32_t>(style));
 }
 
 // The fonts' slots (globals::fonts), by their index.
@@ -117,7 +117,7 @@ void civ3::ui::fonts_init() {
 	crt::_chmod(::source_literals::str_lsans_fot.ptr(), 0x180);
 	crt::remove(::source_literals::str_lsans_fot.ptr());
 	constexpr uint32_t smallest = 6, largest = 42, flags = 1;
-	const uint32_t error = engine::font_table_create(&civ3::font_table(), ::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
+	const uint32_t error = civ3::font_table().create(::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
 	if (error) {
 		civ3::engine::text_param_int(0, static_cast<int32_t>(error));
 		civ3::ui::error_message(::source_literals::str_font_error.ptr(), static_cast<int32_t>(error));

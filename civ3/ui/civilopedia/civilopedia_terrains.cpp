@@ -65,7 +65,7 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 		e->key[0x3f] = 0;
 	};
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	if (!made) {
 		self->record_at = (terrains + index);
@@ -167,7 +167,7 @@ void civ3::CivilopediaTerrain::draw_page() {
 	}
 	biq::Terrain* terrain = static_cast<biq::Terrain*>(self->record_at);
 	const auto set_heading_font = [&] {
-		civ3::engine::surface_set_font(page.surface, page.font(ui::civilopedia_page::heading_font), nullptr, nullptr, nullptr);
+		page.surface->Surface::set_font(page.font(ui::civilopedia_page::heading_font), nullptr, nullptr, nullptr);
 	};
 	const auto format = [&](const char* format, uint32_t value) {
 		civ3::temp_str()[0] = 0;
@@ -254,12 +254,12 @@ void civ3::CivilopediaTerrain::draw_icon(int32_t x, int32_t y, Form* form) {
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(cut));
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
-	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
+	form->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
+	picture->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	ui::civilopedia_page::cut_whole(picture, cut, e->small_picture[0] ? e->small_picture.ptr() : ::civ3::source_literals::str_concepts_small.ptr());
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
-	civ3::engine::surface_release(picture);
-	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(cut));
+	static_cast<civ3::Sprite*>(cut)->draw(ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+	picture->Surface::release_surface();
+	static_cast<civ3::Sprite*>(cut)->release();
 	ui::civilopedia_page::end_sprite(cut);
 	civ3::engine::surface_destruct(picture);
 }

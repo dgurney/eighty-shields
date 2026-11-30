@@ -84,7 +84,7 @@ civ3::TaggedListBox* delete_from(Form* form, uint32_t flags) {
 	civ3::TaggedListBox* self = civ3::TaggedListBox::from_form(form);
 	civ3::ui::tagged_list_box_destruct(form);
 	civ3::ui::list_part_destruct(self->fixed_part());
-	civ3::engine::form_destruct(form);
+	form->Form::destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }

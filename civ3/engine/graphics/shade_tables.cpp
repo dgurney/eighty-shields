@@ -68,7 +68,7 @@ void civ3::engine::shade_tables_make(uint8_t** tables_out, const char* path) {
 	auto&& rgb = rgb_storage;
 	palette_construct(palette);
 	surface_construct(surface);
-	pcx_read(surface, path, palette, 0, Palette::entries, 0);
+	surface->Surface::read_pcx(path, palette, 0, Palette::entries, 0);
 	JglPalette* jgl_palette(palette->jgl_palette);
 	if (jgl_palette) jgl_palette->get_entries(rgb, 0, Palette::entries);
 	// Without a palette (e.g., missing PCX file) the original reads its buffer
@@ -95,5 +95,5 @@ void civ3::engine::shade_tables_make(uint8_t** tables_out, const char* path) {
 		fill(base, static_cast<uint32_t>(t) << 15, (0x100 - weight) * 8, [&](int i) { return from[i]; });
 	}
 	surface_destruct(surface);
-	palette_destruct(palette);
+	palette->destruct();
 }

@@ -1197,8 +1197,8 @@ int32_t civ3::Player::units_of_strategy_on(int32_t strategy, int32_t landmass) {
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner != p->id || !(civ3::scenario::unit_type(u->type)->ai_strategies & civ3::bit(strategy))) continue;
 		if (person()) {
-			const int32_t six = u->count_at(6u, -1, -1, -1);
-			const int32_t any = u->count_at(0u, -1, -1, -1);
+			const int32_t six = units::count_at(u, 6u, -1, -1, -1);
+			const int32_t any = units::count_at(u, 0u, -1, -1, -1);
 			if (any != six && any - six >= 0) continue;
 		}
 		if (!person() && static_cast<uint8_t>(u->has_escorters())) continue;

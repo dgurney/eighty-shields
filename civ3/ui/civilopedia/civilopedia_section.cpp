@@ -161,7 +161,7 @@ void civ3::CivilopediaSection::destruct() {
 	self->list.box()->clear();
 	ui::tagged_list_box_destruct(list->fixed_form());
 	civ3::ui::list_part_destruct(list->fixed_part());
-	civ3::engine::form_destruct(list->fixed_form());
+	list->fixed_form()->Form::destruct();
 }
 
 namespace civ3::ui {
@@ -184,7 +184,7 @@ void civilopedia_section_choose(int32_t id) {
 	self->chosen = id;
 	form->step->page = self->page;
 	form->draw_alphabet();
-	civ3::engine::window_blit(static_cast<civ3::Form*>(form));
+	static_cast<civ3::Form*>(form)->Form::blit();
 }
 
 } // namespace civ3::ui
@@ -247,7 +247,7 @@ void civ3::CivilopediaSection::draw_page() {
 		list->unknown_18 = static_cast<int32_t>(0x80005960);
 		list->row_color = ~0u;
 		list->unknown_20 = 0;
-		civ3::engine::window_set_margin(list->window(), 0);
+		list->window()->Window::set_margin(0);
 		list->base()->gap = 0;
 		list->look |= 1;
 		list->selecting = 1;
@@ -291,8 +291,8 @@ void civ3::CivilopediaSection::draw_page() {
 	list->set_up(form, ListBox::always);
 	const int32_t range = list->lines - ui::page_rows;
 	Window* window = list->window();
-	civ3::engine::window_scroll_v_range(list->window(), 0, range < 0 ? 0 : range);
-	civ3::engine::window_scroll_v_to(list->window(), first);
+	list->window()->Window::scroll_v_range(0, range < 0 ? 0 : range);
+	list->window()->Window::scroll_v_to(first);
 	list->window()->flags |= 0x80000;
 	window->open(0);
 	if (!self->listed) self->listed = 1;
@@ -308,11 +308,11 @@ void civ3::CivilopediaSection::draw_picture(int32_t x, int32_t y) {
 	Sprite* sprite = &sprite_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
-	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
+	surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	ui::civilopedia_page::cut_whole(surface, sprite, ui::large_icons[self->record]);
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(sprite), ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
-	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(sprite));
-	civ3::engine::surface_release(surface);
+	static_cast<civ3::Sprite*>(sprite)->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+	static_cast<civ3::Sprite*>(sprite)->release();
+	surface->Surface::release_surface();
 	ui::civilopedia_page::end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);
 }

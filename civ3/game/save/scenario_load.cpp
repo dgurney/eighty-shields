@@ -170,7 +170,7 @@ void civ3::ScenarioBase::renew_flavors() {
 uint32_t civ3::ScenarioBase::record_size() {
 	Scenario* s = static_cast<civ3::Scenario*>(this);
 	s->set_block(s, scenario_block);
-	return civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(s)) + s->biq_size;
+	return static_cast<civ3::DataIO*>(s)->DataIO::block_record_size() + s->biq_size;
 }
 
 int32_t civ3::Scenario::reload(const char* path, const uint32_t* mask) {

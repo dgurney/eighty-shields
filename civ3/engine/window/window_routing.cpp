@@ -33,7 +33,7 @@ constexpr uint32_t no_double_click = 0x200;
 // The window of a press: put at the top, given its parent's focus, and
 // kept as the one that holds the pointer (the alternate's if `alternate`).
 void press(Window* window, uint32_t alternate) {
-	civ3::engine::window_register(window);
+	window->Window::register_window();
 	if (Window* parent = static_cast<Window*>(window->parent)) parent->focus(static_cast<Window*>(window));
 	WindowSystemState* state = &window_system();
 	(alternate ? state->secondary_hovered_window : state->hovered_window) = window;
@@ -60,14 +60,19 @@ bool released_inside(Window* window, int32_t x, int32_t y) {
 
 } // namespace
 
+} // namespace civ3::engine
+
 // A key's press or release, by `down`; a press is kept as the last key.
 // The original first offers it to the older network layer's manager, which
 // is never made.
-uint32_t window_route_key(Window* window, uint32_t key, uint32_t down) {
-	if (!down) return window_key_up(window, key);
-	window_last_key() = key;
-	return window_raw_key_down(window, key);
+uint32_t civ3::Window::route_key(uint32_t key, uint32_t down) {
+	Window* window = this;
+	if (!down) return window->Window::key_up(key);
+	engine::window_last_key() = key;
+	return window->Window::raw_key_down(key);
 }
+
+namespace civ3::engine {
 
 // Whether the last `n` characters typed differ from `text`'s, read back
 // from the ring of the last ten.
@@ -83,24 +88,27 @@ uint32_t key_sequence_differs(const char* text, int32_t n) {
 	return 0;
 }
 
+} // namespace civ3::engine
+
 // A character typed: kept in the ring of the last ten, where "mdebug"
 // shows or hides the debug window; then offered to the scroll bars (their
 // slot 0x8c, with the last key) and to the window's key dispatch.
-void window_character(Window* window, uint8_t ch) {
-	*typed_key_cursor() = ch;
-	if (!key_sequence_differs(::source_literals::str_mdebug.ptr(), 6)) {
-		Window* debug = static_cast<Window*>(&debug_window());
-		if (window_shown(debug)) ui::window_close(debug);
+void civ3::Window::character(uint8_t ch) {
+	Window* window = this;
+	*engine::typed_key_cursor() = ch;
+	if (!engine::key_sequence_differs(::source_literals::str_mdebug.ptr(), 6)) {
+		Window* debug = static_cast<Window*>(&engine::debug_window());
+		if (debug->Window::shown()) ui::window_close(debug);
 		else ui::window_open(debug, 0);
 	}
-	uint8_t* const start = reinterpret_cast<uint8_t*>(&typed_keys());
-	uint8_t* const next = typed_key_cursor() + 1;
-	typed_key_cursor() = next >= start + 10 ? start : next;
+	uint8_t* const start = reinterpret_cast<uint8_t*>(&engine::typed_keys());
+	uint8_t* const next = engine::typed_key_cursor() + 1;
+	engine::typed_key_cursor() = next >= start + 10 ? start : next;
 	const uint32_t signed_ch = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(ch)));
 	for (Window* bar : {window->scroll_v, window->scroll_h}) {
-		if (bar && bar->key_down(signed_ch, static_cast<int32_t>(window_last_key()))) return;
+		if (bar && bar->key_down(signed_ch, static_cast<int32_t>(engine::window_last_key()))) return;
 	}
-	window_key_down(window, signed_ch, window_last_key());
+	window->Window::dispatch_key_down(signed_ch, engine::window_last_key());
 }
 
 // The pointer's move over the window (the body at 0x00605790 that this
@@ -110,7 +118,8 @@ void window_character(Window* window, uint8_t ch) {
 // handler (slot 0x50, which the region's hover follows) or, where none
 // takes it, slot 0x6c. Each notifies its hook. The region's id and detail
 // go where the original keeps them, in the dead slots of x and y.
-void window_route_move(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
+void civ3::Window::route_move(uint32_t x, uint32_t y, uint32_t alternate) {
+	Window* window = this;
 	uint32_t x_slot_storage = x;
 	uint32_t y_slot_storage = y;
 	if ((window->flags & 0x200000) || (window->style & 8)) return;
@@ -119,7 +128,7 @@ void window_route_move(Window* window, uint32_t x, uint32_t y, uint32_t alternat
 		if (SoundProxy* hook(window->event_hooks[15]); hook) hook->play();
 		return;
 	}
-	window_system().handling = window;
+	engine::window_system().handling = window;
 	if (const auto callback = window->unknown_238; callback) callback(x, y);
 
 	uint32_t& id = x_slot_storage, &detail = y_slot_storage;
@@ -142,11 +151,12 @@ void window_route_move(Window* window, uint32_t x, uint32_t y, uint32_t alternat
 // window's answers 0) gives a press on a hypertext link of the text drawn
 // last on its surface to its handler of a link to a name (slot 0x164) or a
 // number (0x160). A zero response consumes the press (0x00608b07).
-void window_route_left_down(Window* window, uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate) {
-	press(window, alternate);
-	window_system().left_pressed = 1;
-	if (twice && !(window->flags & no_double_click))
-		window_left_double_click(window, x, y, alternate);
+void civ3::Window::route_left_down(uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate) {
+	Window* window = this;
+	engine::press(window, alternate);
+	engine::window_system().left_pressed = 1;
+	if (twice && !(window->flags & engine::no_double_click))
+		window->Window::dispatch_left_double_click(x, y, alternate);
 	if (window->has_drawing_surface()) {
 		civ3::Surface* surface = static_cast<civ3::Surface*>(static_cast<civ3::Form*>(window));
 		uint32_t index{};
@@ -160,34 +170,39 @@ void window_route_left_down(Window* window, uint32_t twice, uint32_t x, uint32_t
 			if (!continue_click) return;
 		}
 	}
-	window_left_down(window, x, y, alternate);
+	window->Window::dispatch_left_down(x, y, alternate);
 }
 
 // The left button released: the window that held the pointer gets its
 // release where it is inside its client area, and a shown window its
 // slot's other release.
-void window_route_left_up(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	if (released_inside(window, static_cast<int32_t>(x), static_cast<int32_t>(y)))
-		window_left_up(window, x, y, alternate);
-	if (civ3::engine::window_shown(window))
-		window_left_released(window, x, y, alternate);
+void civ3::Window::route_left_up(uint32_t x, uint32_t y, uint32_t alternate) {
+	Window* window = this;
+	if (engine::released_inside(window, static_cast<int32_t>(x), static_cast<int32_t>(y)))
+		window->Window::dispatch_left_up(x, y, alternate);
+	if (window->Window::shown())
+		window->Window::dispatch_left_released(x, y, alternate);
 }
 
 // The right button pressed, as the left's without the hit regions.
-void window_route_right_down(Window* window, uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate) {
-	press(window, alternate);
-	window_system().left_pressed = 0;
-	if (twice && !(window->flags & no_double_click))
-		window_right_double_click(window, x, y, alternate);
-	window_right_down(window, x, y, alternate);
+void civ3::Window::route_right_down(uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate) {
+	Window* window = this;
+	engine::press(window, alternate);
+	engine::window_system().left_pressed = 0;
+	if (twice && !(window->flags & engine::no_double_click))
+		window->Window::dispatch_right_double_click(x, y, alternate);
+	window->Window::dispatch_right_down(x, y, alternate);
 }
 
 // The right button released: as the left's, with the other release always.
-void window_route_right_up(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	if (released_inside(window, static_cast<int32_t>(x), static_cast<int32_t>(y)))
-		window_right_up(window, x, y, alternate);
-	window_right_released(window, x, y, alternate);
+void civ3::Window::route_right_up(uint32_t x, uint32_t y, uint32_t alternate) {
+	Window* window = this;
+	if (engine::released_inside(window, static_cast<int32_t>(x), static_cast<int32_t>(y)))
+		window->Window::dispatch_right_up(x, y, alternate);
+	window->Window::dispatch_right_released(x, y, alternate);
 }
+
+namespace civ3::engine {
 
 // The window that takes the input: the modal window's (the running popup's
 // while one runs), else the one that holds it or the shown one; kept at
@@ -204,7 +219,7 @@ Window* engine_input_target() {
 	state->current_input_target = target;
 	if (!target) return nullptr;
 	Window* owner = target->routing_root;
-	return owner && window_shown(owner) ? owner : nullptr;
+	return owner && owner->Window::shown() ? owner : nullptr;
 }
 
 } // namespace civ3::engine

@@ -62,7 +62,7 @@ void empty(IdList* list) {
 	if (!list->slots) return;
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
-		if (civ3::IdItem* item = list->slots[i].item) item->deferred_delete();
+		if (civ3::IdItem* item = list->slots[i].item) id_list::deferred_delete(item);
 		list->slots[i].item = 0;
 	}
 }

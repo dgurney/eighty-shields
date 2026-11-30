@@ -42,7 +42,7 @@ civ3::Word civ3::ui::choice_grid_paint(Form* input) {
 	if (JglSurface* jgl = drawing_surface(form); jgl) height = static_cast<uint32_t>(jgl->get_height());
 	if (JglSurface* jgl = drawing_surface(form); jgl) width = static_cast<uint32_t>(jgl->get_width());
 	ListBoxBase* part = grid->part();
-	civ3::engine::surface_copy_area(parent, form, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, width, height);
+	parent->Surface::copy_area(form, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, width, height);
 	ChoiceGrid* self = grid;
 	for (int32_t i = 0; i < self->pictures.count; ++i)
 		self->draw_item(i);

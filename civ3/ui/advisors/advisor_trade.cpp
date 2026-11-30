@@ -108,28 +108,28 @@ template <size_t N> void append_guest(FixedString<N>& to, char* from) { to.appen
 // A font of the size, on the surface, its text black.
 void small_font(TradeAdvisor* self, uint32_t size) {
 	DrawingFont* font = civ3::ui::font_get(size, 0);
-	civ3::engine::surface_set_font(self, font, nullptr, nullptr, nullptr);
-	civ3::engine::surface_set_style0(self, 0x80000000, ~0u, 2, 2);
+	self->Surface::set_font(font, nullptr, nullptr, nullptr);
+	self->Surface::set_style0(0x80000000, ~0u, 2, 2);
 }
 
 // The lists' headings' colour.
 void red_text(TradeAdvisor* self) {
 	const uint32_t colour = 0x80007464;
-	civ3::engine::surface_set_style0(self, colour, ~0u, 2, 2);
+	self->Surface::set_style0(colour, ~0u, 2, 2);
 }
 
 void draw_temp(TradeAdvisor* self, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text(self, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
+	self->Surface::draw_text(civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 // The temporary text cut until it is no wider than `room`, four characters
 // at a time for "...".
 void fit(TradeAdvisor* self, int32_t room) {
-	auto wide = static_cast<int32_t>(civ3::engine::surface_text_width(self, civ3::temp_str().ptr()));
+	auto wide = static_cast<int32_t>(self->Surface::text_width(civ3::temp_str().ptr()));
 	while (wide > room) {
 		civ3::temp_str().data()[static_cast<int32_t>(civ3::temp_str().size()) - 4] = 0;
 		append(civ3::temp_str(), "...");
-		wide = static_cast<int32_t>(civ3::engine::surface_text_width(self, civ3::temp_str().ptr()));
+		wide = static_cast<int32_t>(self->Surface::text_width(civ3::temp_str().ptr()));
 	}
 }
 
@@ -147,11 +147,11 @@ Sprite* good_icon(uint32_t good, uint32_t style) {
 
 void draw_shadow(TradeAdvisor* self, uint32_t good, int32_t x, int32_t y) {
 	uint16_t* const shade = resource_shade();
-	civ3::engine::sprite_draw_shaded(good_icon(good, 1), self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), shade, nullptr);
+	good_icon(good, 1)->draw_shaded(self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), shade, nullptr);
 }
 
 void draw_icon(TradeAdvisor* self, uint32_t good, int32_t x, int32_t y) {
-	civ3::engine::sprite_draw(good_icon(good, 0), self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	good_icon(good, 0)->draw(self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 
 // A city of the list at `k`, or 0.
@@ -301,12 +301,12 @@ void civ3::TradeAdvisor::paint() {
 	TradeAdvisor* self = this;
 	Form* form = self;
 	engine::WindowSurface* own = static_cast<engine::WindowSurface*>(form->jgl_surface);
-	engine::form_clear(form, own ? own->get_clear_colour() : 0xff);
+	form->Form::clear(own ? own->get_clear_colour() : 0xff);
 	Surface* back = &the_advisors();
 	engine::WindowSurface* picture = static_cast<engine::WindowSurface*>(back->jgl_surface);
 	const uint32_t h = picture ? picture->get_height() : 0;
 	const uint32_t w = picture ? picture->get_width() : 0;
-	civ3::engine::surface_copy_same_area(back, self, 0x42, 0, w - 0x42, h);
+	back->Surface::copy_same_area(self, 0x42, 0, w - 0x42, h);
 	self->draw_heading();
 	self->draw_resources();
 	self->draw_connected();
@@ -322,8 +322,8 @@ void civ3::TradeAdvisor::draw_heading() {
 	Clip rect_storage{};
 	Clip* rect = &rect_storage;
 	DrawingFont* font = civ3::ui::font_get(0x18, 0);
-	civ3::engine::surface_set_font(self, font, nullptr, nullptr, nullptr);
-	civ3::engine::surface_set_style0(self, 0x80000000, ~0u, 2, 2);
+	self->Surface::set_font(font, nullptr, nullptr, nullptr);
+	self->Surface::set_style0(0x80000000, ~0u, 2, 2);
 	ui::clear_temp();
 	ui::append_guest(civ3::temp_str(), trade_label(self, ui::TradeLabel::heading).ptr());
 	rect->left = 0xf7;
@@ -334,8 +334,8 @@ void civ3::TradeAdvisor::draw_heading() {
 	Surface* back = &the_advisors();
 	engine::WindowSurface* picture = static_cast<engine::WindowSurface*>(back->jgl_surface);
 	const uint32_t w = picture ? picture->get_width() : 0;
-	civ3::engine::surface_copy_same_area(back, self, 0, 0x15, w, 0x1a);
-	civ3::engine::surface_draw_text_in_rect(self, civ3::temp_str().ptr(), rect, static_cast<int32_t>(civ3::temp_str().size()));
+	back->Surface::copy_same_area(self, 0, 0x15, w, 0x1a);
+	self->Surface::draw_text_in_rect(civ3::temp_str().ptr(), rect, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 void civ3::TradeAdvisor::draw_resources() {
@@ -355,9 +355,9 @@ void civ3::TradeAdvisor::draw_resources() {
 void civ3::TradeAdvisor::draw_connected() {
 	TradeAdvisor* self = this;
 	DrawingFont* font = civ3::ui::font_get(0xc, 0);
-	civ3::engine::surface_set_font(self, font, nullptr, nullptr, nullptr);
+	self->Surface::set_font(font, nullptr, nullptr, nullptr);
 	const uint32_t colour = 0x80000de5;
-	civ3::engine::surface_set_style0(self, colour, ~0u, 2, 2);
+	self->Surface::set_style0(colour, ~0u, 2, 2);
 	ui::clear_temp();
 	ui::append_guest(civ3::temp_str(), trade_label(self, ui::TradeLabel::connected).ptr());
 	ui::draw_temp(self, 0x60, 0x151);
@@ -390,7 +390,7 @@ void civ3::TradeAdvisor::draw_unconnected() {
 	ui::append(civ3::temp_str(), " ");
 	ui::append_guest(civ3::temp_str(), trade_label(self, ui::TradeLabel::unconnected).ptr());
 	ui::draw_temp(self, 0x123, 0x151);
-	civ3::engine::surface_text_width(self, civ3::temp_str().ptr());
+	self->Surface::text_width(civ3::temp_str().ptr());
 	ui::clear_temp();
 	int32_t shown = 0;
 	for (int32_t k = 0; k <= the_city_list().last; ++k) {
@@ -428,7 +428,7 @@ void civ3::TradeAdvisor::draw_civs() {
 		ui::draw_temp(self, box->left + 10, box->top + 0x11);
 	};
 	const auto black = [&] {
-		civ3::engine::surface_set_style0(self, 0x80000000, ~0u, 2, 2);
+		self->Surface::set_style0(0x80000000, ~0u, 2, 2);
 	};
 	if (partners == 0 && routes == 0 && none == 0) {
 		label(ui::TradeLabel::no_partners, 0);
@@ -516,12 +516,12 @@ void show_tip(TradeAdvisor* self, int32_t& kept, int32_t row, int32_t x, int32_t
 	rect->top = y;
 	rect->right = x;
 	rect->bottom = y + 10;
-	civ3::engine::window_invalidate(trade, rect);
+	trade->Window::invalidate(rect);
 	char* const made = text();
 	civ3::FixedString<0x104>& tip = trade->tip_text;
 	tip[0] = 0;
 	tip.assign(cstr::view(made));
-	civ3::engine::window_show_tip(static_cast<civ3::Window*>(self), tip.ptr(), rect);
+	static_cast<civ3::Window*>(self)->Window::show_tip(tip.ptr(), rect);
 	kept = row;
 }
 
@@ -529,7 +529,7 @@ void show_tip(TradeAdvisor* self, int32_t& kept, int32_t row, int32_t x, int32_t
 // goes below the caller's frame.
 void city_cursor(TradeAdvisor* self) {
 	if (!(the_game().preferences & 0x80000) || self->cursor_set) return;
-	civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &the_city_cursor(), city_cursor_x(), city_cursor_y());
+	static_cast<civ3::Window*>(self)->Window::set_cursor_image(&the_city_cursor(), city_cursor_x(), city_cursor_y());
 	self->cursor_set = 1;
 }
 
@@ -830,7 +830,7 @@ bool civ3::TradeAdvisor::explain_civ(int32_t x, int32_t y, bool pressed) {
 		if (!theirs) return true;
 		const auto noun = [&] { return them->civ_noun(); };
 		const auto arrow = [&] {
-			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
+			static_cast<civ3::Window*>(self)->Window::set_cursor(0x7f00);
 			self->cursor_set = 0;
 		};
 		if (ui::me()->at_war[over]) {
@@ -1009,12 +1009,12 @@ void civ3::TradeAdvisor::draw_civ(UiRect* box, int32_t other) {
 	TradeAdvisor* self = this;
 	Player* them = player(other);
 	DrawingFont* font = civ3::ui::font_get(0xc, 0);
-	civ3::engine::surface_set_style0(self, 0x80000000, ~0u, 2, 2);
+	self->Surface::set_style0(0x80000000, ~0u, 2, 2);
 	ui::clear_temp();
 	ui::append_guest(civ3::temp_str(), them->civ_formal_name());
 	ui::fit(self, 0x50);
 	const int32_t left = box->left, up = box->top;
-	civ3::engine::surface_draw_text_at(self, font, civ3::temp_str().ptr(), static_cast<uint32_t>(left + 10), static_cast<uint32_t>(up + 0x11), static_cast<int32_t>(civ3::temp_str().size()));
+	self->Surface::draw_text_at(font, civ3::temp_str().ptr(), static_cast<uint32_t>(left + 10), static_cast<uint32_t>(up + 0x11), static_cast<int32_t>(civ3::temp_str().size()));
 	ui::clear_temp();
 	const auto sells = [&](uint32_t g) {
 		return static_cast<uint8_t>(them->can_export(civ3::the_main_screen().screen_player, static_cast<int32_t>(g), true, 1, true)) != 0;
@@ -1049,7 +1049,7 @@ void civ3::TradeAdvisor::move(int32_t x, int32_t y) {
 	if (taken || said) return;
 	civ3::engine::tooltip_hide();
 	if (!self->cursor_set) return;
-	civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
+	static_cast<civ3::Window*>(self)->Window::set_cursor(0x7f00);
 	self->cursor_set = 0;
 }
 

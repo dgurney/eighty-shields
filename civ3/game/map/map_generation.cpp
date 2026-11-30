@@ -540,6 +540,6 @@ void civ3::MapBase::find_landmasses() {
 	}
 	map->finish_sorted_continents();
 	crt::operator_delete(static_cast<void*>(queue));
-	engine::dataio_destruct(local);
+	local->DataIO::destruct();
 }
 

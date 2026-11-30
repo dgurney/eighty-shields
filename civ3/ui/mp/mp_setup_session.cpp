@@ -60,14 +60,14 @@ void destruct_slots(MpSetupSlot* first, int32_t count) {
 void destruct_text_field(TextField* field) {
 	new (static_cast<civ3::Form*>(field)) civ3::TextField;
 	field->clear_field();
-	civ3::engine::timer_destruct(&field->blink_timer);
+	field->blink_timer.destruct();
 	ScrollBar* bar = &field->scroll_bar;
 	new (static_cast<civ3::Form*>(bar)) civ3::ScrollBar;
 	bar->reset_bar();
 	destruct_button(&bar->last);
 	destruct_button(&bar->first);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(bar));
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
+	static_cast<civ3::Form*>(bar)->Form::destruct();
+	static_cast<civ3::Form*>(field)->Form::destruct();
 }
 
 } // namespace
@@ -113,7 +113,7 @@ void civ3::MpSession::destruct() {
 	ui::destruct_slots(&self->settings[0], 11);
 	ui::button_destruct(&self->limits_button);
 	ui::destruct_sprites(&self->limits_sprites[0]);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::MpSession::delete_instance(uint32_t flags) {

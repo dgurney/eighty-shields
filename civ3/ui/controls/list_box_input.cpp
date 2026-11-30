@@ -90,7 +90,7 @@ void draw_row(ListBox* b, int32_t row) {
 	b->draw_row(row);
 }
 
-void blit(ListBox* b) { civ3::engine::window_blit(b->window()); }
+void blit(ListBox* b) { b->window()->Form::blit(); }
 
 civ3::Form* parent_of(ListBox* b) { return b->window()->parent; }
 
@@ -215,13 +215,13 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 		civ3::JglSurface* jgl(form->jgl_surface);
 		if (b->frame) {
 			civ3::Clip* area = jgl ? jgl->bounds_rect() : nullptr;
-			civ3::engine::surface_draw_sprite_frame(surface, area, static_cast<civ3::SurfaceFrame*>(b->frame));
+			surface->Surface::draw_sprite_frame(area, static_cast<civ3::SurfaceFrame*>(b->frame));
 		} else if ((form->flags & 0x80000) && form->parent) {
 			const uint32_t height = jgl ? static_cast<uint32_t>(jgl->get_height()) : 0;
 			const uint32_t width = form->jgl_surface ? static_cast<::civ3::JglSurface*>(form->jgl_surface)->get_width() : 0;
-			civ3::engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(form->parent)), surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
+			(static_cast<civ3::Surface*>(static_cast<Form*>(form->parent)))->Surface::copy_area(surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
 		} else {
-			civ3::engine::form_clear(form, p->background);
+			form->Form::clear(p->background);
 		}
 	}
 	civ3::UiRect rect_storage{};
@@ -229,7 +229,7 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 	if (civ3::JglSurface* jgl(form->jgl_surface); jgl)
 		jgl->get_bounds(static_cast<civ3::Clip*>(rect));
 	for (int32_t k = 0; k < p->unknown_b8; ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, static_cast<civ3::Clip*>(rect), p->frame_colors[0], p->frame_colors[1]);
+		surface->Surface::draw_frame_rect(static_cast<civ3::Clip*>(rect), p->frame_colors[0], p->frame_colors[1]);
 		rect->left = rect->left + 1;
 		rect->right = rect->right - 1;
 		rect->top = rect->top + 1;
@@ -340,8 +340,8 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	const int32_t selected = p->selected;
 	if (selected < b->top || selected >= b->shown + b->top) b->top = selected;
 	Form* form = b->window();
-	civ3::engine::window_scroll_v_to(static_cast<civ3::Window*>(form), b->top);
-	civ3::engine::window_scroll_h_to(form, civ3::checked_div(b->top, p->columns, "list_box_key_down"));
+	static_cast<civ3::Window*>(form)->Window::scroll_v_to(b->top);
+	form->Window::scroll_h_to(civ3::checked_div(b->top, p->columns, "list_box_key_down"));
 	if (const auto on_select(b->on_select); on_select) on_select(static_cast<int32_t>(selected_id(b)));
 	if (civ3::Window* parent = static_cast<Window*>(parent_of(b))) parent->list_selection(static_cast<int32_t>(selected_id(b)));
 	if (civ3::Window* parent = static_cast<Window*>(parent_of(b)))

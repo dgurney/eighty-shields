@@ -186,7 +186,7 @@ uint32_t civ3::CityBase::record_size() {
 	uint32_t total = 0;
 	for (int k = 0; k < 5; ++k) {
 		set_head_block(city, k);
-		total += civ3::engine::dataio_record_size(city);
+		total += city->DataIO::block_record_size();
 	}
 	total += city->population.record_size();
 	IdList* citizens = &city->citizens;
@@ -198,13 +198,13 @@ uint32_t civ3::CityBase::record_size() {
 	total += city->improvements.record_size();
 	total += city->founded.record_size();
 	set_block(city, version_block);
-	total += civ3::engine::dataio_record_size(city);
+	total += city->DataIO::block_record_size();
 	set_block(city, timer_count_block);
-	total += civ3::engine::dataio_record_size(city);
+	total += city->DataIO::block_record_size();
 	total += static_cast<uint32_t>(timer_size(city)) * timer_record_size;
 	total += city->ctpg.record_size();
 	set_block(city, extra_shields_block);
-	return total + civ3::engine::dataio_record_size(city);
+	return total + city->DataIO::block_record_size();
 }
 
 uint32_t civ3::CityBase::write(void* destination) {
@@ -255,7 +255,7 @@ bool read_citizens(City* city, void* bytes, uint32_t& read) {
 		for (int32_t k = 0; k < list->capacity; ++k) {
 			IdSlot* slot = &list->slots[k];
 			slot->next_free = -1;
-			if (civ3::IdItem* item = slot->item) item->deferred_delete();
+			if (civ3::IdItem* item = slot->item) civ3::id_list::deferred_delete(item);
 			list->slots[k].item = 0;
 		}
 	}
@@ -274,7 +274,7 @@ bool read_citizens(City* city, void* bytes, uint32_t& read) {
 		civ3::IdItem* item = citizen;
 		if (index <= list->last) {
 			if (civ3::IdItem* old = list->slots[index].item) {
-				old->deferred_delete();
+				civ3::id_list::deferred_delete(old);
 				list->slots[index].item = item;
 				continue;
 			}
@@ -370,7 +370,7 @@ uint32_t civ3::CityBase::read(void* source) {
 		read += n;
 		for (int32_t k = 0; k < city->timer_count; ++k) {
 			uint8_t* const record = civ3::raw_bytes(bytes + static_cast<int32_t>(read));
-			const auto recorded = engine::dataio_payload_size(city, record);
+			const auto recorded = city->DataIO::payload_size(record);
 			if (!recorded) return 0;
 			city->size = sizeof(int32_t);
 			int32_t& timer = city->timers()[k];
@@ -463,9 +463,9 @@ uint32_t civ3::CityCtpg::write(void* a0) {
 uint32_t civ3::CityCtpg::record_size() {
 	civ3::CityCtpg* p = this;
 	p->set_block(p, ctpg_version);
-	const uint32_t n = civ3::engine::dataio_record_size(p);
+	const uint32_t n = p->DataIO::block_record_size();
 	p->set_block(p, ctpg_fields);
-	return n + civ3::engine::dataio_record_size(p);
+	return n + p->DataIO::block_record_size();
 }
 
 uint32_t civ3::CityPopulation::read(void* bytes) {
@@ -477,7 +477,7 @@ uint32_t civ3::CityPopulation::read(void* bytes) {
 
 	// Pre-major-0xb POPD stores two uint8_t counts (0x004bcb00).
 	pop->size = 2;
-	const auto count = engine::dataio_payload_size(pop, record);
+	const auto count = pop->DataIO::payload_size(record);
 	pop->specialists = count && *count >= 1 ? record[DataIO::header] : 0;
 	pop->size = count && *count >= 2 ? record[DataIO::header + 1] : 0;
 	return count ? DataIO::header + *count : 0;
@@ -487,7 +487,7 @@ uint32_t civ3::CityBuildings::read(void* a0) {
 	civ3::CityBuildings* b = this;
 	uint8_t* const bytes = static_cast<uint8_t*>(a0);
 	const int32_t was = b->count;
-	const uint32_t n = civ3::engine::dataio_read(b, bytes);
+	const uint32_t n = b->DataIO::read(bytes);
 	if (was != b->count) {
 		if (civ3::BuildingEntry* old = b->entries) {
 			civ3::crt::operator_delete(old);
@@ -502,14 +502,14 @@ uint32_t civ3::CityBuildings::read(void* a0) {
 uint32_t civ3::CityBuildings::write(void* a0) {
 	civ3::CityBuildings* b = this;
 	uint8_t* const bytes = static_cast<uint8_t*>(a0);
-	const uint32_t n = civ3::engine::dataio_write(b, bytes);
+	const uint32_t n = b->DataIO::write(bytes);
 	if (!n) return 0;
 	civ3::copy_forward(civ3::raw_bytes(bytes) + n, civ3::raw_bytes(b->entries), static_cast<uint32_t>(b->count) * entry_size);
 	return n + static_cast<uint32_t>(b->count) * entry_size;
 }
 uint32_t civ3::CityBuildings::record_size() {
 	civ3::CityBuildings* b = this;
-	const uint32_t n = civ3::engine::dataio_record_size(b);
+	const uint32_t n = b->DataIO::block_record_size();
 	return n + static_cast<uint32_t>(b->count) * entry_size;
 }
 

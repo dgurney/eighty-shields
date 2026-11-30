@@ -56,13 +56,13 @@ void civ3::DiplomacyForm::load_art() {
 		char* const path = resolve(name), *last = self->paths[kept].ptr();
 		if (crt::same_ignoring_case(path, last)) return false;
 		self->paths[kept].assign(cstr::view(path));
-		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 		return true;
 	};
 	const auto cut = [&](Sprite* sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-		civ3::engine::sprite_from_surface(sprite, surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
+		sprite->from_surface(surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 	};
-	const auto done = [&] { civ3::engine::surface_release(surface); };
+	const auto done = [&] { surface->Surface::release_surface(); };
 	const auto surface_width = [&] {
 		JglSurface* jgl(surface->jgl_surface);
 		return jgl ? jgl->get_width() : 0;

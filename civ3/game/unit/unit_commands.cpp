@@ -698,7 +698,7 @@ bool civ3::Unit::find_telepad(int32_t x, int32_t y, bool ask, Unit** out) {
 		append(::civ3::source_literals::str_space.ptr());
 		append(::civ3::source_literals::str_open_paren.ptr());
 
-		append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::space_available / 4)]));
+		append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(civ3::labels::space_available / 4)]));
 		append(::civ3::source_literals::str_space.ptr());
 		const int32_t left = units::hit_points_left(v) - 1 > 0 ? units::hit_points_left(v) - 1 : 0;
 		civ3::crt::write_decimal(reinterpret_cast<char*>(&number), left);

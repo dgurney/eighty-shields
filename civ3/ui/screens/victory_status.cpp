@@ -101,7 +101,7 @@ Size jgl_size(Surface* s) {
 
 // The text's width in the screen's surface's font.
 int32_t width_of(VictoryStatus* self, uint32_t label) {
-	return static_cast<int32_t>(engine::surface_text_width(self, civ3::labels::get(label)));
+	return static_cast<int32_t>(self->Surface::text_width(civ3::labels::get(label)));
 }
 
 } // namespace
@@ -118,8 +118,8 @@ void civ3::VictoryStatus::reset_status() {
 	ListBox* list = picker->drop()->box();
 	ui::list_part_prepare(list->base());
 	picker->refresh_field();
-	engine::sprite_release(&self->histograph_art);
-	engine::sprite_release(&self->status_art);
+	self->histograph_art.release();
+	self->status_art.release();
 	self->scroll = 0;
 	int32_t listed = 0;
 	for (uint32_t k = 1; k < Player::count; ++k) {
@@ -130,7 +130,7 @@ void civ3::VictoryStatus::reset_status() {
 		if (all || self->game_over || k == sp || (contact & Player::has_contact)) ++listed;
 	}
 	if (listed > VictoryStatus::ranking_rows) self->scroll_bar.reset_bar();
-	engine::form_reset(self);
+	self->Form::reset_form();
 	self->game_over = 0;
 }
 
@@ -141,7 +141,7 @@ void civ3::VictoryStatus::destruct() {
 	ui::destruct_scroll_bar(&self->scroll_bar);
 	ui::destruct_sprite(&self->histograph_art);
 	ui::destruct_sprite(&self->status_art);
-	engine::form_destruct(self);
+	self->Form::destruct();
 }
 
 void civ3::VictoryStatus::delete_instance(uint32_t a0) {
@@ -225,7 +225,7 @@ void civ3::VictoryStatus::scroll_dragged(int32_t, int32_t position) {
 void civ3::VictoryStatus::wheel(int32_t delta, int32_t, int32_t) {
 	VictoryStatus* self = this;
 	ScrollBar* bar = &self->scroll_bar;
-	if (!engine::window_shown(static_cast<Window*>(bar))) return;
+	if (!static_cast<Window*>(bar)->Window::shown()) return;
 	if (delta > 0) {
 		if (self->scroll <= 0) return;
 		self->scroll -= 1;
@@ -276,17 +276,17 @@ void civ3::VictoryStatus::set_up(bool small) {
 	rect->top = 0;
 	rect->right = sw;
 	rect->bottom = sh;
-	if (engine::window_set_rect(self, rect, nullptr, 0u, nullptr, nullptr, nullptr) != 0) {
+	if (self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr) != 0) {
 		engine::surface_destruct(surface);
 		return;
 	}
 	const auto load = [&](const char* name, Sprite* into) {
-		engine::surface_init(surface, static_cast<uint32_t>(the_scenario().screen_width), static_cast<uint32_t>(the_scenario().screen_height), 0, 1, 0, 0);
+		surface->Surface::init(static_cast<uint32_t>(the_scenario().screen_width), static_cast<uint32_t>(the_scenario().screen_height), 0, 1, 0, 0);
 		char* const path = the_scenario().resolve(name, true);
-		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 		const ui::Size z = ui::jgl_size(surface);
-		engine::sprite_copy_surface(into, surface, 0, 0, z.width, z.height, 1, 1);
-		engine::surface_release(surface);
+		into->copy_surface(surface, 0, 0, z.width, z.height, 1, 1);
+		surface->Surface::release_surface();
 	};
 	load(::source_literals::str_histograph_top5.ptr(), &self->histograph_art);
 	load(::source_literals::str_histograph_win5.ptr(), &self->status_art);
@@ -302,7 +302,7 @@ void civ3::VictoryStatus::set_up(bool small) {
 	self->page = VictoryStatus::status;
 	Surface* surface_to_draw = self;
 	DrawingFont* default_font(0);
-	engine::surface_set_font(surface_to_draw, self->text_font, default_font, default_font, default_font);
+	surface_to_draw->Surface::set_font(self->text_font, default_font, default_font, default_font);
 	const int32_t picker_x = ui::width_of(self, ui::label::show) + left + 0xa0;
 
 	// The pages' picker: its drop list emptied, then its choices.
@@ -337,7 +337,7 @@ void civ3::VictoryStatus::set_up(bool small) {
 	self->pickers[0].screen = self;
 	picker->create(picker_x, top + 0x29c, most + 0x19, self->histograph_art.height - 0x29f, self, 0);
 	civ3::ui::list_part_set_fonts(drop_list->base(), static_cast<civ3::DrawingFont*>(self->graph_font), nullptr, nullptr);
-	engine::surface_set_font(&picker->field, self->graph_font, default_font, default_font, default_font);
+	picker->field.Surface::set_font(self->graph_font, default_font, default_font, default_font);
 	picker->select(self->page);
 	// The drop list's cursor on the row of the page, as the original inlines
 	// its seek, and that row's id the page.
@@ -357,7 +357,7 @@ void civ3::VictoryStatus::set_up(bool small) {
 
 	// The close button, over the exit box's picture.
 	const int32_t bx = left + 0x3b8, by = top + 0x2ce;
-	engine::sprite_draw(&art_assets::exit_box_sprite(), surface_to_draw, static_cast<uint32_t>(bx), static_cast<uint32_t>(by), nullptr);
+	art_assets::exit_box_sprite().draw(surface_to_draw, static_cast<uint32_t>(bx), static_cast<uint32_t>(by), nullptr);
 	Button* close_button = &self->close_button;
 	close_button->create_button(static_cast<const char*>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close_button->images[k] = &advisor_close_sprites()[k];
@@ -387,7 +387,7 @@ void civ3::VictoryStatus::set_up(bool small) {
 
 void civ3::VictoryStatus::show() {
 	VictoryStatus* self = this;
-	if (civ3::net::is_multiplayer() && engine::window_shown(&the_right_click_menu()))
+	if (civ3::net::is_multiplayer() && the_right_click_menu().Window::shown())
 		window_dismiss(&the_right_click_menu());
 	self->key_after = 0;
 	self->game_over = the_game().end_kind != Game::end_none;

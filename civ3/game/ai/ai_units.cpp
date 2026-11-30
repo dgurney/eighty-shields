@@ -295,7 +295,7 @@ uint8_t civ3::Unit::takes_aboard(Unit* u) {
 	}
 	if (strategy(u->type, 0)) return true;
 	if (!strategy(u->type, 1)) return false;
-	return transport->count_at(0xbu, 1, transport->id, -1) == 0;
+	return units::count_at(transport, 0xbu, 1, transport->id, -1) == 0;
 }
 
 // The transport on (x, y) the unit should board: on a coast's tile, the
@@ -319,7 +319,7 @@ Unit* civ3::Unit::find_transport(int32_t x, int32_t y) {
 	int32_t walk_storage{};
 	const units::Stack walk{&walk_storage};
 	const auto count = [&](Unit* t, uint32_t filter, int32_t a, int32_t b) {
-		return t->count_at(filter, a, b, -1);
+		return units::count_at(t, filter, a, b, -1);
 	};
 	const auto at_war = [&] { return civ3::player(u->owner)->war_count(true) > 0; };
 	const auto half_room = [&](Unit* t) {
@@ -1138,7 +1138,7 @@ void civ3::Unit::ai_king() {
 	Map* map = &the_map();
 	const int32_t land = map->tile_at(u->x, u->y)->get_landmass();
 	if (map::city_at(u->x, u->y) &&
-	    u->count_at(0x12u, -1, -1, -1) == 1)
+	    units::count_at(u, 0x12u, -1, -1, -1) == 1)
 		return units::fortify(u);
 	uint8_t* const any = &any_storage, *moving = &moving_storage;
 	u->escorts_with_it(any, moving);
@@ -1246,7 +1246,7 @@ void civ3::Unit::ai_move_artillery() {
 		u->bombard(tx, ty);
 	};
 	if (City* city = map::city_at(u->x, u->y); city) {
-		const auto artillery = u->count_at(2u, 2, -1, -1);
+		const auto artillery = units::count_at(u, 2u, 2, -1, -1);
 		if (artillery <= static_cast<int32_t>(city->is_metropolis())) {
 			u->release_escorters();
 			return bombard_or_fortify();
@@ -1351,8 +1351,8 @@ void civ3::Unit::ai_barbarian() {
 	if (kind == 0 && static_cast<uint8_t>(civ3::map::tile_at(u->x, u->y)->has_camp(0))) {
 		const int32_t basic = civ3::the_scenario().rules.basic_barbarian;
 		const auto guards = static_cast<int32_t>(
-		    u->type == basic ? u->count_at(1u, basic, -1, -1)
-		                      : u->count_at(6u, -1, 0, -1));
+		    u->type == basic ? units::count_at(u, 1u, basic, -1, -1)
+		                      : units::count_at(u, 6u, -1, 0, -1));
 		if (guards == 1) return units::fortify(u);
 	}
 	int32_t direction = static_cast<int8_t>(u->pop_next_move());
@@ -1552,7 +1552,7 @@ void civ3::Unit::ai_army() {
 		if (here->has_city() ||
 		    ((flags() & 0x2000) && static_cast<uint8_t>(tile_at(u->x, u->y)->has_victory_location()))) {
 			const auto at = [&](int32_t kind) {
-				return u->count_at(3u, kind, -1, -1);
+				return units::count_at(u, 3u, kind, -1, -1);
 			};
 			const int32_t defenders = at(1), artillery = at(4), attackers = at(0);
 			if (artillery + defenders * 2 + attackers <= 2) return units::fortify(u), had_turn;
@@ -1675,7 +1675,7 @@ void civ3::Unit::ai_defence() {
 		if (!units::take_order_at(u, 0x1d)) units::fortify(u);
 	};
 	const auto defenders_here = [&] {
-		return u->count_at(3u, 1, -1, -1);
+		return units::count_at(u, 3u, 1, -1, -1);
 	};
 	const auto defenders_at = [&](int32_t x, int32_t y) { return map::count_units_at(x, y, 3u, 1, -1, -1); };
 	const auto escort = [&](int32_t s, uint32_t slower, uint32_t away) {
@@ -1957,7 +1957,7 @@ void civ3::Unit::ai_offence() {
 		if (!units::take_order_at(u, 0x1d)) units::fortify(u);
 	};
 	const auto at_unit = [&](int32_t kind) {
-		return u->count_at(3u, kind, -1, -1);
+		return units::count_at(u, 3u, kind, -1, -1);
 	};
 	// Its tile's defenders and attackers, counted in that order.
 	const auto guards = [&] {

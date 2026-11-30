@@ -7,9 +7,10 @@
 #include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
 
-void civ3::engine::button_destruct_members(civ3::Button* button) {
+void civ3::Button::destruct_members() {
+	Button* button = this;
 	button->unknown_630 = 1000;
-	civ3::engine::timer_reset(&button->hover_timer);
+	button->hover_timer.reset();
 	button->unknown_578 = 0;
 	button->unknown_574 = 0;
 	button->unknown_634 = -1;

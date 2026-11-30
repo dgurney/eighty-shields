@@ -144,7 +144,7 @@ struct Click {
 	TripleList* our_offers() { return &self->our_offers[other()]; }
 
 	Surface* surface() { return self; }
-	int32_t line_height() { return static_cast<int32_t>(civ3::engine::surface_line_height(surface())); }
+	int32_t line_height() { return static_cast<int32_t>(surface()->Surface::line_height()); }
 	void sound(uint32_t effect) const { civ3::game::play_sound_effect(effect); }
 
 	// The screen's parts.
@@ -180,7 +180,7 @@ struct Click {
 	// The same for words the screen prints itself and counts the lines of.
 	void say_counted(int32_t message) {
 		self->messages_said += 1;
-		civ3::engine::surface_set_font(surface(), civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
+		surface()->Surface::set_font(civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 		self->print_any_message(message, 0);
 		int32_t lines = 0;
 		for (const char* text = civ3::temp_str().ptr(); text; ++lines)

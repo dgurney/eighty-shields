@@ -53,7 +53,7 @@ char* civ3::CivilopediaEntry::get_small_picture() {
 namespace civ3::ui {
 
 void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first) {
-	const auto open = [&](const char* file) { return static_cast<uint32_t>(civ3::engine::text_reader_open(reader, file, key)); };
+	const auto open = [&](const char* file) { return static_cast<uint32_t>(reader->open(file, key)); };
 	const auto alloc = [&](uint32_t size) { return crt::operator_new(size); };
 	const auto release = [&](const void* block) { crt::operator_delete(const_cast<void*>(block)); };
 	char**& output = (*reinterpret_cast<char***>(lines));
@@ -67,7 +67,7 @@ void civilopedia_entry_read_text(const char* path, const char* key, TextReader* 
 	uint32_t total = 0;
 	int32_t n = 0;
 	for (;;) {
-		char* const line = civ3::engine::text_reader_read_line(reader);
+		char* const line = reader->read_line();
 		const uint32_t size = static_cast<uint32_t>(std::strlen(line));
 		if (!size || static_cast<uint8_t>(line[0]) == '#') break;
 		++n;
@@ -179,7 +179,7 @@ void civ3::CivilopediaEntry::draw_link(int32_t x, int32_t y, int32_t style) {
 	Surface* surface = form->surface();
 	char* const temp = civ3::temp_str().ptr();
 	char* name = self->name.ptr();
-	const auto width = [&](const char* text) { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text)); };
+	const auto width = [&](const char* text) { return static_cast<int32_t>(surface->Surface::text_width(text)); };
 	// The name in temp_str, cut a byte more each time and "..." after it,
 	// until it is no wider than `room`.
 	const auto length = [&] { return static_cast<int32_t>(std::strlen(name)); };
@@ -196,32 +196,32 @@ void civ3::CivilopediaEntry::draw_link(int32_t x, int32_t y, int32_t style) {
 	};
 	self->draw_icon(x, y, form);
 	DrawingFont* font = form->fonts[2];
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
 	switch (style) {
 	case 1:
 	case 2: {
 		const int32_t spare = 0x21 - surface->fonts[0]->baseline_height -
 		                      font->baseline_height;
-		civ3::engine::surface_draw_text_at(surface, font, name, static_cast<uint32_t>(x + 0x25), static_cast<uint32_t>(spare / 2 + y), length());
+		surface->Surface::draw_text_at(font, name, static_cast<uint32_t>(x + 0x25), static_cast<uint32_t>(spare / 2 + y), length());
 		break;
 	}
 	case 3:
 		if (width(name) > 0x82) cut(0x82);
-		civ3::engine::surface_draw_text_right(surface, name, static_cast<uint32_t>(x + 0x24), static_cast<uint32_t>(y + 0x26), length());
+		surface->Surface::draw_text_right(name, static_cast<uint32_t>(x + 0x24), static_cast<uint32_t>(y + 0x26), length());
 		break;
 	case 4:
 		if (width(name) >= 0x82) cut(0x82);
-		civ3::engine::surface_draw_text(surface, name, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x26), length());
+		surface->Surface::draw_text(name, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x26), length());
 		break;
 	case 5:
-		civ3::engine::surface_draw_text_fit(surface, name, x - 0x2e, y + 0x26, 0x5a);
+		surface->Surface::draw_text_fit(name, x - 0x2e, y + 0x26, 0x5a);
 		break;
 	case 6:
 		if (width(name) >= 0x5a) cut(0x5a);
-		civ3::engine::surface_draw_text_centered(surface, name, static_cast<uint32_t>(x - 0x1a), static_cast<uint32_t>(y + 0x26), 0x5a, length());
+		surface->Surface::draw_text_centered(name, static_cast<uint32_t>(x - 0x1a), static_cast<uint32_t>(y + 0x26), 0x5a, length());
 		break;
 	default:
-		civ3::engine::surface_draw_text(surface, name, static_cast<uint32_t>(x - width(name) / 2 + 0x13), static_cast<uint32_t>(y + 0x26), length());
+		surface->Surface::draw_text(name, static_cast<uint32_t>(x - width(name) / 2 + 0x13), static_cast<uint32_t>(y + 0x26), length());
 		break;
 	}
 }
@@ -316,7 +316,7 @@ void civ3::CivilopediaInvalid::draw_page() {
 }
 
 void civ3::CivilopediaInvalid::draw_picture(int32_t x, int32_t y) {
-	civ3::engine::window_fill_rect(static_cast<civ3::Form*>(&the_civilopedia()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, ui::civilopedia_page::black);
+	static_cast<civ3::Form*>(&the_civilopedia())->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, ui::civilopedia_page::black);
 }
 
 void civ3::CivilopediaInvalid::draw_icon(int32_t x, int32_t y, Form* form) {

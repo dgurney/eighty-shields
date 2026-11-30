@@ -274,7 +274,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	screen->on_key('s', 0x53);
 	screen->paint();
 	ScrollBar* bar = &screen->scroll_bar;
-	h.require(engine::window_shown(static_cast<Window*>(bar)), "The ranking scrollbar is shown");
+	h.require(static_cast<Window*>(bar)->Window::shown(), "The ranking scrollbar is shown");
 	Control* arrow = static_cast<Control*>(&bar->last);
 	const auto record = [&] {
 		EngineTimer* timer = &arrow->repeat_timer;
@@ -316,13 +316,13 @@ h.load_save("saves/pacific_kamikaze.SAV");
 		return n;
 	};
 	Record r;
-	r.add("disabled_at_load", engine::sound_mixer_disabled(mixer, 1u));
-	engine::sound_mixer_enable(mixer, 1u);
-	r.add("disabled_ticked", engine::sound_mixer_disabled(mixer, 1u)).add("members", members());
-	r.add("result", engine::sound_mixer_disable(mixer, 1u));
-	r.add("disabled_after", engine::sound_mixer_disabled(mixer, 1u)).add("members_after", members());
+	r.add("disabled_at_load", mixer->mixer_disabled(1u));
+	mixer->mixer_enable(1u);
+	r.add("disabled_ticked", mixer->mixer_disabled(1u)).add("members", members());
+	r.add("result", mixer->mixer_disable(1u));
+	r.add("disabled_after", mixer->mixer_disabled(1u)).add("members_after", members());
 	h.check("effects_channel_disabled", r);
-	engine::sound_mixer_enable(mixer, 1u);
+	mixer->mixer_enable(1u);
 }
 
 CIV3_RULE_TEST("engine", "sound_mixer_disable", "0x005f9480", test_effects_channel_off);
@@ -346,7 +346,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.check("window_drag", "0x006094b0", "popup_frame_dragged",
 	        Record().add("result", result).add("left", w->left).add("top", w->top)
 	            .add("right", w->right).add("bottom", w->bottom)
-	            .add("shown", engine::window_shown(w) != 0));
+	            .add("shown", w->Window::shown() != 0));
 }
 
 CIV3_RULE_TEST("engine", "window_hit_frame", "0x00608770", test_popup_drag);

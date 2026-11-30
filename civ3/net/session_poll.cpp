@@ -72,7 +72,7 @@ bool setup_kind(MessageKind k) {
 void log_label(MpSession* self, uint32_t offset) {
 	self->text[0] = 0;
 	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
-	self->text.append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
+	self->text.append((civ3::the_text_buffer().check_ptr(line)));
 	self->add_line(self->text.ptr(), MpSession::log_black);
 	self->redraw = 1;
 }
@@ -170,7 +170,7 @@ int32_t civ3::MpSession::poll() {
 		once |= 1;
 		last_check = net::now();
 	}
-	civ3::engine::surface_reset_links(static_cast<civ3::Surface*>(static_cast<Form*>(self)));
+	(static_cast<civ3::Surface*>(static_cast<Form*>(self)))->Surface::reset_links();
 	if (static_cast<uint8_t>(civ3::net::departures_handle())) return 1;
 	// The widgets of the slots from 2 that a machine holds, shown again on
 	// the host.

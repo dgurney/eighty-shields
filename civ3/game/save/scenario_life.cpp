@@ -288,7 +288,7 @@ void civ3::Scenario::destruct() {
 		crt::operator_delete(static_cast<void*>(landmasses->slots));
 		landmasses->slots = nullptr;
 	}
-	civ3::engine::dataio_destruct(static_cast<WorldRecord*>(map));
+	static_cast<WorldRecord*>(map)->DataIO::destruct();
 	map->base_destruct();
 	// The base's destructor, which the original inlines.
 	s->base_destruct();
@@ -300,7 +300,7 @@ void civ3::Scenario::base_destruct() {
 	biq::remove_temp_files();
 	s->rules.destruct();
 	s->game_setup.destruct();
-	civ3::engine::dataio_destruct(s);
+	s->DataIO::destruct();
 }
 
 civ3::DataIO* civ3::ScenarioBase::delete_this(uint32_t flags) {

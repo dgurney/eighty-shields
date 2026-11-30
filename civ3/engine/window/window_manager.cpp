@@ -52,39 +52,42 @@ platform::Rect extent(int32_t left, int32_t top, int32_t right, int32_t bottom) 
 
 } // namespace
 
+} // namespace civ3::engine
+
 // A window put at the top: in its parent's children, or of the roots.
-void window_register(civ3::Window* window) {
-	if (window->parent) civ3::engine::window_raise_child(static_cast<civ3::Window*>(window->parent), window);
+void civ3::Window::register_window() {
+	Window* window = this;
+	if (window->parent) static_cast<civ3::Window*>(window->parent)->Window::raise_child(window);
 	else civ3::engine::window_raise_root(window);
 }
 
 // A new root, at the front unless it stays at the back.
-void window_register_root(Window* window) {
+void civ3::engine::window_register_root(Window* window) {
 	if (!window) return;
-	const int32_t count = root_count();
-	if (window->flags & stays_back) set_root(count, window);
-	else to_front(count, window);
-	set_root_count(count + 1);
+	const int32_t count = engine::root_count();
+	if (window->flags & engine::stays_back) engine::set_root(count, window);
+	else engine::to_front(count, window);
+	engine::set_root_count(count + 1);
 }
 
 // A root taken out of the roots, then closed (its slot 8); the count goes
 // down before the close, the array closes up after it.
-void window_unregister_root(Window* window) {
+void civ3::engine::window_unregister_root(Window* window) {
 	if (!window) return;
 	int32_t i = 0;
-	while (i < root_count() && root(i) != window) ++i;
-	if (i >= root_count()) return;
-	set_root_count(root_count() - 1);
+	while (i < engine::root_count() && engine::root(i) != window) ++i;
+	if (i >= engine::root_count()) return;
+	engine::set_root_count(engine::root_count() - 1);
 	window->close();
-	for (; i < root_count(); ++i) set_root(i, root(i + 1));
+	for (; i < engine::root_count(); ++i) engine::set_root(i, engine::root(i + 1));
 }
 
 // A root brought to the front, then the drawing order made again.
-void window_raise_root(Window* window) {
-	if (!window || (window->flags & stays_back)) return;
-	for (int32_t i = 0; i < root_count(); ++i) {
-		if (root(i) == window) {
-			to_front(i, window);
+void civ3::engine::window_raise_root(Window* window) {
+	if (!window || (window->flags & engine::stays_back)) return;
+	for (int32_t i = 0; i < engine::root_count(); ++i) {
+		if (engine::root(i) == window) {
+			engine::to_front(i, window);
 			break;
 		}
 	}
@@ -96,24 +99,27 @@ void window_raise_root(Window* window) {
 // siblings after the others (where the window owns its drawing). The
 // original also stops at a window named at ui_defaults+0x18, which nothing
 // sets.
-void windows_append_drawing_order(civ3::Window* window) {
+void civ3::Window::append_drawing_order() {
+	Window* window = this;
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
 		Window* child = window->descendants[i];
-		if (!(child->flags & over_siblings) && civ3::engine::is_window_shown(child))
-			civ3::engine::windows_append_drawing_order(static_cast<civ3::Window*>(window->descendants[i]));
+		if (!(child->flags & engine::over_siblings) && civ3::engine::is_window_shown(child))
+			static_cast<civ3::Window*>(window->descendants[i])->Window::append_drawing_order();
 	}
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
 		if (window->routing_root != window) continue;
 		Window* child = window->descendants[i];
-		if ((child->flags & over_siblings) && civ3::engine::is_window_shown(child))
-			civ3::engine::windows_append_drawing_order(static_cast<civ3::Window*>(window->descendants[i]));
+		if ((child->flags & engine::over_siblings) && civ3::engine::is_window_shown(child))
+			static_cast<civ3::Window*>(window->descendants[i])->Window::append_drawing_order();
 	}
 	if (civ3::engine::is_window_shown(window)) {
-		const uint32_t count = window_drawing_count();
-		window_drawing_order()[static_cast<int32_t>(count)] = window;
-		window_drawing_count() = count + 1;
+		const uint32_t count = engine::window_drawing_count();
+		engine::window_drawing_order()[static_cast<int32_t>(count)] = window;
+		engine::window_drawing_count() = count + 1;
 	}
 }
+
+namespace civ3::engine {
 
 // Every open root's clip from the screen's (its surface's slot 0xd0). With
 // no screen surface, which only the shutdown's release of jgl leaves (the
@@ -129,7 +135,7 @@ void windows_refresh_clips() {
 	for (int32_t i = 0; i < root_count(); ++i) {
 		Window* window = static_cast<Window*>(root(i));
 		if (window->style & Window::open_style)
-			window_update_clip(window, screen);
+			window->Window::update_clip(screen);
 	}
 }
 
@@ -140,44 +146,48 @@ void windows_update() {
 	for (int32_t i = 0; i < root_count(); ++i) {
 		Window* window = static_cast<Window*>(root(i));
 		if (window->style & Window::open_style)
-			civ3::engine::windows_append_drawing_order(window);
+			window->Window::append_drawing_order();
 	}
 	windows_refresh_clips();
 }
 
+} // namespace civ3::engine
+
 // The window's frame and client area invalidated, then cut by `enclosing`
 // for its children; a shown window keeps `enclosing` as its clip if it is
 // drawn over its siblings, the screen surface's clip otherwise.
-void window_update_clip(Window* window, UiRect* enclosing) {
+void civ3::Window::update_clip(UiRect* enclosing) {
+	Window* window = this;
 	UiRect inner_storage{};
 	UiRect outer_storage{};
 	UiRect* outer = &outer_storage, *inner = &inner_storage;
-	write(outer, extent(window->left, window->top, window->right, window->bottom));
-	window_invalidate_child(window, outer);
-	write(inner, extent(window->area_left, window->area_top, window->area_right, window->area_bottom));
-	window_invalidate(window, inner);
-	write(inner, read(inner).intersect(read(enclosing)));
-	write(outer, read(outer).intersect(read(enclosing)));
+	engine::write(outer, engine::extent(window->left, window->top, window->right, window->bottom));
+	window->Window::invalidate_child(outer);
+	engine::write(inner, engine::extent(window->area_left, window->area_top, window->area_right, window->area_bottom));
+	window->Window::invalidate(inner);
+	engine::write(inner, engine::read(inner).intersect(engine::read(enclosing)));
+	engine::write(outer, engine::read(outer).intersect(engine::read(enclosing)));
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
 		Window* child = window->descendants[i];
-		if (!civ3::engine::window_shown(child)) continue;
-		UiRect* clip = (static_cast<Window*>(window->descendants[i])->flags & clipped_by_frame) ? outer : inner;
-		window_update_clip(static_cast<Window*>(window->descendants[i]), clip);
+		if (!child->Window::shown()) continue;
+		UiRect* clip = (static_cast<Window*>(window->descendants[i])->flags & engine::clipped_by_frame) ? outer : inner;
+		static_cast<Window*>(window->descendants[i])->Window::update_clip(clip);
 	}
-	if (!civ3::engine::window_shown(window)) return;
-	if (window->flags & over_siblings) {
-		copy(&window->clip_area, enclosing);
+	if (!window->Window::shown()) return;
+	if (window->flags & engine::over_siblings) {
+		engine::copy(&window->clip_area, enclosing);
 		return;
 	}
-	WindowSurface* surface = screen_jgl_surface();
+	engine::WindowSurface* surface = engine::screen_jgl_surface();
 	if (!surface || !surface->bounds_rect()) return;
-	WindowSurface* again = screen_jgl_surface();
-	copy(&window->clip_area, again ? again->bounds_rect() : nullptr);
+	engine::WindowSurface* again = engine::screen_jgl_surface();
+	engine::copy(&window->clip_area, again ? again->bounds_rect() : nullptr);
 }
 
 // The window moved to (x, y), its frame's corner if it has one, else its
 // client area's, then its clip made again.
-uint32_t window_move(Window* window, uint32_t x, uint32_t y) {
+uint32_t civ3::Window::move(uint32_t x, uint32_t y) {
+	Window* window = this;
 	if (window->style & Window::child) {
 		const int32_t dx = static_cast<int32_t>(x) - window->left;
 		const int32_t dy = static_cast<int32_t>(y) - window->top;
@@ -193,13 +203,14 @@ uint32_t window_move(Window* window, uint32_t x, uint32_t y) {
 		window->area_top += dy;
 		window->area_bottom += dy;
 	}
-	window_update_clip(window, &window->clip_area);
+	window->Window::update_clip(&window->clip_area);
 	return 0;
 }
 
 // The window moved to the middle of the screen, in its parent's coordinates
 // where it has one.
-void window_center(Window* window) {
+void civ3::Window::center() {
+	Window* window = this;
 	const bool framed = window->style & Window::child;
 	const int32_t width = civ3::ui::screen_width();
 	const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(framed ? window->left : window->area_left) -
@@ -215,9 +226,7 @@ void window_center(Window* window) {
 	int32_t& target_x = target_x_storage, &target_y = target_y_storage;
 	target_x = x;
 	target_y = y;
-	if (window->parent) window_from_screen(static_cast<Window*>(window->parent), &target_x, &target_y);
-	window_move(window, static_cast<uint32_t>(target_x), static_cast<uint32_t>(target_y));
+	if (window->parent) static_cast<Window*>(window->parent)->Window::from_screen(&target_x, &target_y);
+	window->Window::move(static_cast<uint32_t>(target_x), static_cast<uint32_t>(target_y));
 }
-
-} // namespace civ3::engine
 

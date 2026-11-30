@@ -121,7 +121,7 @@ void civ3::CivilopediaTech::draw_page() {
 	// The techs it allows, the first run of them in its list: in the box
 	// of as many, or more than four as their names, each a link.
 	if (char* const text = page.label(labels::allows_heading))
-		civ3::engine::surface_draw_text_right_with_font(page.surface, page.font(ui::civilopedia_page::heading_font), text, 0x1d6, 0xf3, static_cast<int32_t>(page.length(text)));
+		page.surface->Surface::draw_text_right_with_font(page.font(ui::civilopedia_page::heading_font), text, 0x1d6, 0xf3, static_cast<int32_t>(page.length(text)));
 	CivilopediaAllowed* techs = first_allowed();
 	while (techs && kind_of(techs) != CivilopediaEntry::tech) techs = next(techs);
 	int32_t allowed = 0;
@@ -131,7 +131,7 @@ void civ3::CivilopediaTech::draw_page() {
 		for (int32_t k = 0; k < allowed; ++k, techs = next(techs)) {
 			civ3::temp_str()[0] = 0;
 			civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_name_link.ptr(), civ3::crt::string_arg(pedia->entry(techs->entry)->name.ptr()), static_cast<int32_t>(static_cast<uint32_t>(techs->entry)));
-			y = static_cast<int32_t>(civ3::engine::surface_draw_wrapped_right(page.surface, civ3::temp_str().ptr(), 0x1f4, y, 0x85));
+			y = static_cast<int32_t>(page.surface->Surface::draw_wrapped_right(civ3::temp_str().ptr(), 0x1f4, y, 0x85));
 		}
 	} else if (allowed) {
 		page.draw_sprite(&pedia->advance_boxes[static_cast<int32_t>(static_cast<uint32_t>(4 - allowed) * 2 + 1)], 0x11a, 0x108);
@@ -206,7 +206,7 @@ void civ3::CivilopediaTech::draw_link(int32_t x, int32_t y, int32_t style) {
 	CivilopediaEntry* self = this;
 	ui::civilopedia_page::Page page(0);
 	char* const name = self->name.ptr();
-	const auto set_font = [&] { civ3::engine::surface_set_font(page.surface, page.font(ui::civilopedia_page::heading_font), nullptr, nullptr, nullptr); };
+	const auto set_font = [&] { page.surface->Surface::set_font(page.font(ui::civilopedia_page::heading_font), nullptr, nullptr, nullptr); };
 	// The name in temp_str, cut until it fits with an ellipsis after it.
 	const auto cut = [&] {
 		for (uint32_t keep = page.length(name) - 1;; --keep) {
@@ -275,15 +275,15 @@ void civ3::CivilopediaTech::draw_picture(int32_t x, int32_t y) {
 	Sprite* picture = &picture_storage;
 	civ3::engine::sprite_construct(picture);
 	civ3::ui::tech_picture(the_tech_tree().form(), self->record, picture);
-	civ3::engine::sprite_draw(picture, ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
-	civ3::engine::sprite_release(picture);
+	picture->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+	picture->release();
 	ui::civilopedia_page::end_sprite(picture);
 }
 
 void civ3::CivilopediaTech::draw_icon(int32_t x, int32_t y, Form* form) {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	ui::civilopedia_page::small_ground(form, x, y, 0x80004210);
-	civ3::engine::sprite_draw(&tech_icons()[self->record], ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+	tech_icons()[self->record].draw(ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 }
 
 void civ3::CivilopediaTech::leave_page() {
@@ -311,9 +311,9 @@ void civ3::ui::tech_picture(Form*, int32_t tech, Sprite* sprite) {
 	};
 	if (!civ3::engine::text_open(resolve(::civ3::source_literals::str_pedia_icons.ptr()), civ3::temp_str().ptr())) {
 		char* const line = civ3::engine::text_read_line();
-		civ3::engine::pcx_read(surface, resolve(line), nullptr, 0, 0x100, 1);
-		civ3::engine::sprite_copy_surface(sprite, surface, 0, 0, 0x80, 0x80, 1, 1);
-		civ3::engine::surface_release(surface);
+		surface->Surface::read_pcx(resolve(line), nullptr, 0, 0x100, 1);
+		sprite->copy_surface(surface, 0, 0, 0x80, 0x80, 1, 1);
+		surface->Surface::release_surface();
 	} else {
 		constexpr uint32_t none = 0xffffffffu;
 		civ3::engine::text_param_string(0, resolve(::civ3::source_literals::str_pedia_icons.ptr()), static_cast<int32_t>(none), static_cast<int32_t>(none));

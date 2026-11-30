@@ -78,7 +78,7 @@ bool left_game(int32_t r) {
 	civ3::temp_str().append(record->name.view());
 	civ3::temp_str().append((::civ3::source_literals::str_space.ptr()));
 	const char* const label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)];
-	civ3::temp_str().append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label)));
+	civ3::temp_str().append((civ3::the_text_buffer().check_ptr(label)));
 	civ3::the_main_gui().log_add(static_cast<const char*>(civ3::temp_str().ptr()), 0, 0);
 	record->reset();
 	// The record was just reset, so no machine has the player and its slot

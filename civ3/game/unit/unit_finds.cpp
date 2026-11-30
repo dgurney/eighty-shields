@@ -725,7 +725,7 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 		return screen_sees(v->x, v->y) &&
 		       civ3::the_game().preferences_for(civ3::scenario::unit_type(u->type)->unit_class) &
 		           watch_captures &&
-		       (!art || static_cast<uint8_t>(civ3::engine::unit_type_art_has(static_cast<civ3::UnitTypeArt*>(v->animation.info), kind_captured)));
+		       (!art || static_cast<uint8_t>(static_cast<civ3::UnitTypeArt*>(v->animation.info)->has(kind_captured)));
 	};
 	const auto walk = [&](auto&& each) {
 		if (!civ3::the_map().in_bounds(x, y)) return;

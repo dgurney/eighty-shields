@@ -96,20 +96,20 @@ int32_t civilization_count() { return civ3::the_scenario().civilization_count; }
 void to_temp(char* src) { civ3::temp_str().assign(cstr::view(src)); }
 
 void style(Surface* surface, uint32_t color) {
-	civ3::engine::surface_set_style0(surface, color, 0xffffffffu, 2, 2);
+	surface->Surface::set_style0(color, 0xffffffffu, 2, 2);
 }
 void set_font(Surface* surface, DrawingFont* font) {
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
 }
 DrawingFont* font(uint32_t size, uint32_t style_bits = 0) {
 	return civ3::ui::font_get(static_cast<int32_t>(size), static_cast<int32_t>(style_bits));
 }
 // temp_str drawn at (x, y), in the surface's font or in `with`.
 void draw_temp(Surface* surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text(civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
 }
 void draw_temp_with(Surface* surface, DrawingFont* with, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text_at(surface, with, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_at(with, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
 }
 
 void refresh(HallOfFame* self) { static_cast<::civ3::Window*>(self)->refresh(); }
@@ -199,25 +199,25 @@ bool civ3::HallOfFame::set_up() {
 	civ3::engine::text_reader_construct(reader);
 	char* const art =
 	    scenario->resolve(::source_literals::str_hall_of_fame_background.ptr(), true);
-	civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
-	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<uint32_t>(hall_of_fame::width), static_cast<uint32_t>(hall_of_fame::height), 1, 1);
+	surface->Surface::read_pcx(art, nullptr, 0, 0x100, 2);
+	self->background.from_surface(surface, 0, 0, static_cast<uint32_t>(hall_of_fame::width), static_cast<uint32_t>(hall_of_fame::height), 1, 1);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(static_cast<civ3::Form*>(self), static_cast<uint32_t>((sw - hall_of_fame::width) / 2), static_cast<uint32_t>((sh - hall_of_fame::height) / 2), static_cast<uint32_t>(hall_of_fame::width), static_cast<uint32_t>(hall_of_fame::height), nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	static_cast<civ3::Form*>(self)->Form::create(static_cast<uint32_t>((sw - hall_of_fame::width) / 2), static_cast<uint32_t>((sh - hall_of_fame::height) / 2), static_cast<uint32_t>(hall_of_fame::width), static_cast<uint32_t>(hall_of_fame::height), nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::window_set_host(static_cast<civ3::Window*>(self));
-	civ3::engine::window_show(static_cast<civ3::Window*>(self));
+	static_cast<civ3::Window*>(self)->Window::show();
 	civ3::engine::window_set_host(static_cast<civ3::Window*>(&civ3::the_main_screen()));
-	civ3::engine::window_show(static_cast<civ3::Window*>(&civ3::the_main_screen()));
+	static_cast<civ3::Window*>(&civ3::the_main_screen())->Window::show();
 	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) (*reinterpret_cast<uint8_t*>(hall_of_fame::label(self, k))) = 0;
-	civ3::engine::text_reader_init(reader, HallOfFame::label_size);
+	reader->init(HallOfFame::label_size);
 	const char* const labels_file(::civ3::image_strings::labels_file());
 	char* const labels = scenario->resolve(labels_file, true);
-	if (civ3::engine::text_reader_open(reader, labels, ::source_literals::str_hall_of_fame_win.ptr()) == 0)
+	if (reader->open(labels, ::source_literals::str_hall_of_fame_win.ptr()) == 0)
 		for (uint32_t k = 0; k < HallOfFame::label_count; ++k) {
-			char* const line = civ3::engine::text_reader_read_line(reader);
+			char* const line = reader->read_line();
 			platform::cp1252::copy_bounded(civ3::host_buffer(hall_of_fame::label(self, k)), civ3::host_text(line), HallOfFame::label_size);
 		}
-	civ3::engine::text_reader_close(reader);
-	civ3::engine::surface_release(surface);
+	reader->close();
+	surface->Surface::release_surface();
 	self->all_checked = 0;
 	self->cleared = 0;
 	Button* button = &self->button;
@@ -231,13 +231,13 @@ bool civ3::HallOfFame::set_up() {
 		HallRect* box = &self->civilizations[k];
 		box->left = hall_of_fame::civilization_x(k);
 		const char* const name = (civ3::scenario::civilization(k + 1))->get_noun();
-		box->right = static_cast<int32_t>(civ3::engine::surface_text_width(part, name)) + box->left;
+		box->right = static_cast<int32_t>(part->Surface::text_width(name)) + box->left;
 		box->top = hall_of_fame::civilization_y(k);
 		box->bottom = hall_of_fame::civilization_y(k) + hall_of_fame::civilizations_row;
 	}
 	for (uint32_t k = 0; k < HallOfFame::head_count; ++k) {
-		const int32_t h = static_cast<int32_t>(civ3::engine::surface_baseline_height(part));
-		const int32_t w = static_cast<int32_t>(civ3::engine::surface_text_width(part, hall_of_fame::label(self, HallOfFame::first_head + k)));
+		const int32_t h = static_cast<int32_t>(part->Surface::baseline_height());
+		const int32_t w = static_cast<int32_t>(part->Surface::text_width(hall_of_fame::label(self, HallOfFame::first_head + k)));
 		HallRect* head = &self->heads[k];
 		head->left = hall_of_fame::head_x[k];
 		head->top = hall_of_fame::heads_y;
@@ -255,7 +255,7 @@ bool civ3::HallOfFame::set_up() {
 	self->column = 0;
 	self->reversed = 0;
 	self->read_scores();
-	civ3::engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 	civ3::engine::surface_destruct(surface);
 	return true;
 }
@@ -271,9 +271,9 @@ void civ3::HallOfFame::show() {
 void civ3::HallOfFame::paint() {
 	HallOfFame* self = this;
 	Surface* surface = self ? static_cast<Surface*>(&*self) : nullptr;
-	civ3::engine::opengl_init(&the_line_renderer(), surface);
-	civ3::engine::form_clear(static_cast<civ3::Form*>(self), hall_of_fame::white);
-	civ3::engine::sprite_draw(&self->background, surface, 0, 0, nullptr);
+	the_line_renderer().init(surface);
+	static_cast<civ3::Form*>(self)->Form::clear(hall_of_fame::white);
+	self->background.draw(surface, 0, 0, nullptr);
 	self->draw_title();
 	self->draw_civilizations();
 	self->draw_table();
@@ -294,9 +294,9 @@ void civ3::HallOfFame::draw_title() {
 	rect->right = 0x309;
 	rect->bottom = 0x34;
 	civ3::engine::text_spread(civ3::temp_str().ptr(), HallOfFame::label_size, 0x20, 2);
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect, static_cast<uint32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_in_rect(civ3::temp_str().ptr(), rect, static_cast<uint32_t>(civ3::temp_str().size()));
 	Sprite* check = &check_box_sprites()[self->all_checked ? 2 : 0];
-	civ3::engine::sprite_draw(check, surface, static_cast<uint32_t>(hall_of_fame::check_x), static_cast<uint32_t>(hall_of_fame::check_y), nullptr);
+	check->draw(surface, static_cast<uint32_t>(hall_of_fame::check_x), static_cast<uint32_t>(hall_of_fame::check_y), nullptr);
 	hall_of_fame::style(surface, hall_of_fame::black);
 	hall_of_fame::to_temp(hall_of_fame::label(self, HallOfFame::check_box_label));
 	hall_of_fame::draw_temp_with(surface, hall_of_fame::font(0xc), hall_of_fame::check_label_x, hall_of_fame::check_label_y);
@@ -340,12 +340,12 @@ void civ3::HallOfFame::draw_table() {
 	for (int32_t rank = 1; rank < rows + 1; ++rank, y += hall_of_fame::row_step, shown->cursor = shown->cursor->next) {
 		HighScore* s = shown->cursor;
 		if (s->race >= hall_of_fame::civilization_count()) continue;
-		civ3::engine::opengl_set_opacity(gl, 0x80);
-		civ3::engine::opengl_set_line_width(gl, 6);
+		gl->set_opacity(0x80);
+		gl->set_line_width(6);
 		biq::Civilization* civ = civ3::scenario::civilization(s->race);
-		civ3::engine::opengl_set_color(gl, civ->civ_color(int32_t{civ->unique_colour}));
+		gl->set_color(civ->civ_color(int32_t{civ->unique_colour}));
 		for (const int32_t below : {-6, 0, 6, 0xc})
-			civ3::engine::opengl_draw_line(gl, 0xb2, static_cast<uint32_t>(y + below), 0x34a, static_cast<uint32_t>(y + below));
+			gl->draw_line(0xb2, static_cast<uint32_t>(y + below), 0x34a, static_cast<uint32_t>(y + below));
 		const int32_t text_y = y - 3;
 		crt::write_decimal(civ3::temp_str().ptr(), rank);
 		civ3::temp_append(hall_of_fame::label(self, HallOfFame::rank_suffix));
@@ -353,7 +353,7 @@ void civ3::HallOfFame::draw_table() {
 		crt::write_decimal(civ3::temp_str().ptr(), s->score);
 		hall_of_fame::draw_temp_with(surface, rows_font, hall_of_fame::head_x[0], text_y);
 		hall_of_fame::to_temp(s->name.ptr());
-		civ3::engine::surface_draw_wrapped_at(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(hall_of_fame::head_x[1]), static_cast<uint32_t>(text_y), static_cast<uint32_t>(hall_of_fame::name_width));
+		surface->Surface::draw_wrapped_at(civ3::temp_str().ptr(), static_cast<uint32_t>(hall_of_fame::head_x[1]), static_cast<uint32_t>(text_y), static_cast<uint32_t>(hall_of_fame::name_width));
 		civ3::temp_str()[0] = 0;
 		civ3::temp_append(civ->get_noun());
 		hall_of_fame::draw_temp_with(surface, rows_font, hall_of_fame::head_x[2], text_y);
@@ -556,7 +556,7 @@ void civ3::HallOfFame::left_down(int32_t x, int32_t y) {
 	if (self->close_box.contains(x, y)) {
 		civ3::game::play_sound_effect(1);
 		hall_of_fame::close(self);
-		civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+		static_cast<civ3::Form*>(self)->Form::reset_form();
 		return;
 	}
 	if (!self->check_box.contains(x, y)) return;
@@ -610,7 +610,7 @@ namespace civ3::ui {
 
 uint32_t surface_draw_string(Surface* self, const char* text, int32_t x, int32_t y) {
 	if (!text) return static_cast<uint32_t>(x);
-	return civ3::engine::surface_draw_text(self, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(text)));
+	return self->Surface::draw_text(text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(text)));
 }
 
 char* spell_out_umlauts(char* to, const char* from) {

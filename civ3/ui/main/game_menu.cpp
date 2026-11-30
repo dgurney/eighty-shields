@@ -133,7 +133,7 @@ uint32_t civ3::ui::GameMenu::show_map() {
 	Popup* popup = self;
 	self->screen = map_menu;
 	const auto label = text_labels()[the_scenario().map_zoomed ? 0x1f4 : 0x1f5];
-	char* const title = engine::text_buffer_check_ptr(&the_text_buffer(), static_cast<const char*>(label));
+	char* const title = the_text_buffer().check_ptr(static_cast<const char*>(label));
 	engine::text_param_string(0, static_cast<const char*>(title), -1, -1);
 	popup->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_gmenu_map.ptr(), -1, 0, 0x40, 0);
 	set_list_fonts(self, popup);

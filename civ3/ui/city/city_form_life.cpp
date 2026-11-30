@@ -71,7 +71,7 @@ template <class List> void construct_list(List* list) {
 void destruct_list(TaggedListBox* list) {
 	tagged_list_box_destruct(list->box()->window());
 	list_part_destruct(list->box()->base());
-	civ3::engine::form_destruct(list->box()->window());
+	list->box()->window()->Form::destruct();
 }
 
 } // namespace
@@ -80,7 +80,7 @@ void destruct_list(TaggedListBox* list) {
 // derived class's, then its members' and its base's.
 void destruct_button(Button* button) {
 	new (button) civ3::Button;
-	civ3::engine::button_destruct_members(button);
+	button->Button::destruct_members();
 	static_cast<civ3::Button*>(static_cast<civ3::Control*>(button))->base_destruct();
 }
 
@@ -89,7 +89,7 @@ namespace {
 // A sprite's destructor, inlined: the sprite's own vtable put back, then
 // its release.
 void destruct_sprite(Sprite* sprite) {
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 }
 
 // An array of new[]'s deleting destructor (its slot 0) and its flags of an
@@ -178,8 +178,8 @@ void civ3::CityForm::destruct() {
 		}
 	}
 	ui::destruct_sprite(&self->queue_base);
-	civ3::engine::animation_destruct(&self->unit_animation.value);
-	civ3::engine::form_destruct(&self->queue_window);
+	self->unit_animation.value.destruct();
+	self->queue_window.Form::destruct();
 	ui::destruct_list(&self->improvements_list);
 	ui::destruct_list(&self->queue_list);
 	ui::destruct_list(&self->production_list);
@@ -190,7 +190,7 @@ void civ3::CityForm::destruct() {
 	units->reset_bar();
 	ui::destruct_button(&units->last);
 	civ3::ui::button_destruct(&units->first);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(units));
+	static_cast<civ3::Form*>(units)->Form::destruct();
 	const auto bars = ui::bar_sprites(self);
 	for (size_t k = bars.size(); k-- > 0;) ui::destruct_sprite(bars[k]);
 	const auto arrays = ui::sprite_arrays(self);
@@ -208,7 +208,7 @@ void civ3::CityForm::destruct() {
 	ui::destruct_sprite(&self->background);
 	const auto all = ui::buttons(self);
 	for (size_t k = all.size(); k-- > 0;) ui::destruct_button(all[k]);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::CityForm::delete_instance(uint32_t flags) {
@@ -248,7 +248,7 @@ civ3::ListBoxBase* box_part(civ3::ListBoxBase* base) { return list_of_part(base)
 TaggedListBox* delete_list(TaggedListBox* list, uint32_t flags) {
 	civ3::ui::tagged_list_box_destruct(list->box()->window());
 	civ3::ui::list_part_destruct(list->box()->base());
-	civ3::engine::form_destruct(list->box()->window());
+	list->box()->window()->Form::destruct();
 	if (flags & 1) civ3::crt::operator_delete(list);
 	return list;
 }

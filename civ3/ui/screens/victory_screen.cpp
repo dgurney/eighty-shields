@@ -164,10 +164,10 @@ int32_t leader_y(int32_t kind, uint32_t slot) {
 }
 
 void draw_at(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 void draw_tinted(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_t tint) {
-	engine::sprite_draw_tinted(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), tint, nullptr, 0);
+	sprite->draw_tinted(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), tint, nullptr, 0);
 }
 int32_t rand_mod(int32_t n) {
 	const int32_t r = static_cast<int32_t>(civ3::crt::rand());
@@ -185,7 +185,7 @@ template <class Draw> void bubble(VictoryScreen* self, Draw draw) {
 	     self->bubble_middle.height * self->remark_lines + self->bubble_top.height + self->bubble_y);
 }
 void draw_remark(VictoryScreen* self) {
-	engine::surface_draw_wrapped_at(self, self->remark.ptr(), self->bubble_x + margin, self->bubble_y + margin, self->bubble_top.width - 2 * margin);
+	self->Surface::draw_wrapped_at(self->remark.ptr(), self->bubble_x + margin, self->bubble_y + margin, self->bubble_top.width - 2 * margin);
 }
 
 // The labels a new remark is drawn from, as the paint lists them: each the
@@ -300,7 +300,7 @@ void civ3::VictoryScreen::show(int32_t kind, int32_t winner) {
 	// original's frame, as random_step is given its address.
 	Random rng_storage{};
 	Random* rng = &rng_storage;
-	engine::window_show(self);
+	self->Window::show();
 	self->winner = winner;
 	self->done = 0;
 	rng->state = static_cast<uint32_t>(the_map().seed) * 31u;
@@ -332,11 +332,11 @@ void civ3::VictoryScreen::show(int32_t kind, int32_t winner) {
 		// here (0x005ce8a9): the round waited out where it repeats.
 		platform::window::frame_wait(rounds::Proven::victory_screen_show_round, invocation, [self](uint32_t t) { return ui::remark_still(self, t); });
 	}
-	engine::window_show(static_cast<Window*>(&the_main_screen()));
-	engine::sprite_release(&self->picture);
-	for (uint32_t k = 0; k < VictoryScreen::leader_slots; ++k) engine::sprite_release(&self->leader_pictures[k]);
-	engine::sprite_release(&self->loved);
-	engine::form_reset(self);
+	static_cast<Window*>(&the_main_screen())->Window::show();
+	self->picture.release();
+	for (uint32_t k = 0; k < VictoryScreen::leader_slots; ++k) self->leader_pictures[k].release();
+	self->loved.release();
+	self->Form::reset_form();
 }
 
 void civ3::VictoryScreen::set_up() {
@@ -357,22 +357,22 @@ void civ3::VictoryScreen::set_up() {
 	rect->right = sw;
 	rect->bottom = sh;
 	const auto end = [&] {
-		engine::text_reader_base_destruct(reader);
+		reader->base_destruct();
 		engine::surface_destruct(surface);
 	};
-	if (engine::window_set_rect(self, rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
+	if (self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
 		end();
 		return;
 	}
 	self->hovered = -1;
-	engine::text_reader_init(reader, 0x400);
-	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
+	reader->init(0x400);
+	surface->Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto resolve = [&](const char* name) {
 		return static_cast<const char*>(the_scenario().resolve(name, true));
 	};
 	// A picture read, and its size, its height asked first.
 	const auto read = [&](const char* name, uint32_t& w, uint32_t& h) {
-		engine::pcx_read(surface, resolve(name), nullptr, 0, 0x100, 1);
+		surface->Surface::read_pcx(resolve(name), nullptr, 0, 0x100, 1);
 		w = h = 0;
 		if (!surface->jgl_surface) return;
 		h = drawing_surface(surface)->get_height();
@@ -381,7 +381,7 @@ void civ3::VictoryScreen::set_up() {
 	const auto load = [&](const char* name, Sprite* sprite) {
 		uint32_t w, h;
 		read(name, w, h);
-		engine::sprite_copy_surface(sprite, surface, 0, 0, w, h, 1, 1);
+		sprite->copy_surface(surface, 0, 0, w, h, 1, 1);
 	};
 	// The key's entry of Text\PediaIcons.txt read: the art's path, or its
 	// error, which ends the game.
@@ -392,8 +392,8 @@ void civ3::VictoryScreen::set_up() {
 		ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	};
 	const auto entry_of = [&]() -> const char* {
-		if (!engine::text_reader_open(reader, resolve(pedia_icons), civ3::temp_str().ptr()))
-			return engine::text_reader_read_line(reader);
+		if (!reader->open(resolve(pedia_icons), civ3::temp_str().ptr()))
+			return reader->read_line();
 		report_missing_entry();
 		return 0;
 	};
@@ -445,7 +445,7 @@ void civ3::VictoryScreen::set_up() {
 		if (const char* const line = entry_of(); line) {
 			uint32_t w, h;
 			read(line, w, h);
-			engine::sprite_copy_surface_scaled(&self->loved, surface, 0, 0, w, h, 0xfe, 0xef, 0xff, 1, 1);
+			self->loved.copy_surface_scaled(surface, 0, 0, w, h, 0xfe, 0xef, 0xff, 1, 1);
 		}
 	}
 	end();
@@ -457,7 +457,7 @@ void civ3::VictoryScreen::paint() {
 	const int32_t left = (civ3::the_scenario().screen_width - self->picture.width) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - self->picture.height) / 2;
 	DrawingFont* font = ui::font_get(0xc, 0), *fallback(0);
-	engine::surface_set_font(surface, font, fallback, fallback, fallback);
+	surface->Surface::set_font(font, fallback, fallback, fallback);
 	ui::draw_at(&self->picture, surface, left, top);
 	for (uint32_t k = 0; k < VictoryScreen::leader_slots; ++k) {
 		const int32_t p = self->leaders[k];
@@ -485,9 +485,9 @@ void civ3::VictoryScreen::paint() {
 		const ui::Remarks r = ui::remarks_of(self, self->leaders[self->speaker]);
 		const uint32_t at = r.at[ui::rand_mod(r.n)];
 		const char* const label = civ3::text_labels()[at / sizeof(uint32_t)];
-		char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), label);
+		char* const text = the_text_buffer().check_ptr(label);
 		self->remark.append(cstr::view(text));
-		engine::surface_wrap(surface, self->remark.ptr(), self->bubble_top.width - 2 * ui::margin, nullptr, nullptr);
+		surface->Surface::wrap(self->remark.ptr(), self->bubble_top.width - 2 * ui::margin, nullptr, nullptr);
 		// The bubble over the speaker, centred on its place, but not above the
 		// screen's top.
 		const int32_t lines = static_cast<int32_t>(surface->lines);
@@ -516,10 +516,10 @@ void civ3::VictoryScreen::paint() {
 				uint32_t colour;
 				if ((*the_jgl()).is_rgb565() == 1) colour = ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3;
 				else colour = ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
-				engine::surface_set_style0(surface, colour, ui::no_shadow, 2, 2);
+				surface->Surface::set_style0(colour, ui::no_shadow, 2, 2);
 				ui::draw_remark(self);
 				(*the_jgl()).is_rgb565();
-				engine::surface_set_style0(surface, ui::default_colour, ui::no_shadow, 2, 2);
+				surface->Surface::set_style0(ui::default_colour, ui::no_shadow, 2, 2);
 			}
 		}
 	} else if (now > static_cast<int32_t>(self->last_change)) {

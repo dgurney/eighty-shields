@@ -15,6 +15,7 @@
 #include "jgl/sprite.h"
 
 namespace civ3 {
+struct BitmapInfo;
 
 using JglSprite = jgl::Sprite;
 using JglPalette = jgl::Palette;
@@ -148,6 +149,33 @@ struct Sprite {
 
 	// The size of one, as the players' caches have them in an array.
 	static const uint32_t size;
+
+	void release();
+	void copy(Sprite* source);
+	uint32_t draw(Surface* dest, uint32_t x, uint32_t y, Palette* pal);
+	void* vector_deleting_destructor(uint32_t flags);
+	uint32_t defer_file(const char* path, uint32_t w, uint32_t h);
+	uint32_t from_surface(Surface* source, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flags, uint32_t trim);
+	uint32_t from_surface_scaled(Surface* source, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t index, int32_t low, int32_t high, uint32_t flags, uint32_t trim);
+	void copy_surface(Surface* source, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flags, uint32_t trim);
+	void copy_surface_scaled(Surface* source, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t index, int32_t low, int32_t high, uint32_t flags, uint32_t trim);
+	uint32_t draw_direct(Surface* dest, uint32_t x, uint32_t y, Palette* pal);
+	uint32_t draw_shaded(Surface* dest, uint32_t x, uint32_t y, const uint16_t* shade, Palette* pal);
+	uint32_t draw_filtered(Surface* dest, uint32_t x, uint32_t y, const uint8_t* filter, Palette* pal);
+	uint32_t draw_keyed(Surface* dest, uint32_t x, uint32_t y, uint32_t key, Palette* pal);
+	uint32_t draw_keyed_scaled(Surface* dest, uint32_t x, uint32_t y, uint32_t key, uint32_t sx, uint32_t sy, uint32_t den, Palette* pal);
+	uint32_t draw_shaded_scaled(Surface* dest, uint32_t x, uint32_t y, const uint16_t* shade, uint32_t sx, uint32_t sy, uint32_t den, Palette* pal);
+	uint32_t draw_filtered_scaled(Surface* dest, uint32_t x, uint32_t y, const uint8_t* filter, uint32_t sx, uint32_t sy, uint32_t den, Palette* pal);
+	uint32_t draw_for_hud(Sprite* alpha, Surface* under, Surface* onto, uint32_t x, uint32_t y, Palette* pal);
+	uint32_t draw_masked(Sprite* mask, Surface* dest, uint32_t x, uint32_t y, Palette* pal);
+	uint32_t draw_blended(Surface* under, Surface* onto, uint32_t x, uint32_t y, const uint8_t* mode, Palette* pal);
+	uint32_t draw_tinted(Surface* dest, uint32_t x, uint32_t y, uint32_t amount, Palette* pal, uint32_t tint);
+	uint32_t create8(uint32_t w, uint32_t h);
+	uint32_t create_screen(uint32_t w, uint32_t h);
+	uint32_t draw_scaled(Surface* dest, uint32_t x, uint32_t y, uint32_t sx, uint32_t sy, uint32_t den, Palette* pal);
+	uint32_t draw_blended_scaled(Surface* under, Surface* onto, uint32_t x, uint32_t y, uint32_t sx, uint32_t sy, uint32_t den, const uint8_t* mode, Palette* pal);
+	uint32_t capture8(Surface* source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags, uint32_t trim);
+	uint32_t capture_scaled8(Surface* source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t index, int32_t low, int32_t high, uint32_t flags, uint32_t trim);
 };
 inline constexpr uint32_t Sprite::size = sizeof(Sprite);
 
@@ -173,11 +201,7 @@ inline constexpr uint32_t width = 0x30;    // ()
 inline constexpr uint32_t height = 0x34;   // ()
 } // namespace jgl_sprite
 
-
-
-
 inline JglSprite* drawing_sprite(Sprite* sprite) { return sprite->jgl_sprite; }
-
 
 struct Flc;
 
@@ -196,6 +220,11 @@ struct FlcPlayer {
 	int32_t direction;                 // 0x40, -1 for none yet
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
 	virtual void delete_with(uint32_t);
+
+	void release();
+	Sprite* loaded_sprite();
+	uint32_t attach(civ3::Flc* flc, uint32_t cache);
+	Sprite* decode(uint32_t direction, uint32_t frame, Sprite* target);
 };
 
 // The engine's palette (0x005fbfa0), 0x58 bytes, which holds one of
@@ -230,6 +259,12 @@ struct Palette {
 	static constexpr uint32_t jgl_get = 0x10, jgl_set = 0x14;
 	virtual uint32_t make_palette();
 	static constexpr uint32_t entries = 0x100;
+
+	void assign(Palette* unused_arg_0);
+	void release();
+	uint32_t present();
+	void destruct();
+	uint32_t set_quads(BitmapInfo* info, uint32_t first, uint32_t count);
 };
 inline constexpr uint32_t Palette::size = sizeof(Palette);
 
@@ -280,6 +315,20 @@ struct Flc : FlcPlayer {
 		not_flc = 0x16,      // the magic is not FLC's
 		not_8_bits = 0x17,
 	};
+
+	uint32_t delta_fli(FlcChunk* unused_arg_0, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* unused_arg_2);
+	void close();
+	Sprite* next_frame(civ3::FlcPlayer* player, civ3::Sprite* target);
+	uint32_t black(FlcChunk* unused_arg_0, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
+	uint32_t index(uint32_t direction_count, uint32_t frame_count);
+	uint32_t open(const char* source, uint32_t open_flags, Palette* palette, uint32_t palette_mode);
+	Sprite* decode_frame(uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer* player, civ3::Sprite* target);
+	uint32_t chunk(FlcChunk* chunk, civ3::FlcPlayer* player, civ3::Sprite* target);
+	uint32_t color(FlcChunk* chunk);
+	uint32_t delta_flc(FlcChunk* chunk, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
+	uint32_t byte_run(FlcChunk* chunk, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
+	uint32_t fli_copy(FlcChunk* chunk, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
+	uint32_t load(uint32_t flags);
 };
 
 // An item of the palette list: the palette its fill made.
@@ -303,6 +352,10 @@ struct PaletteList : ArenaList<PaletteListItem> {
 	void free_item(PaletteListItem* item) override;
 	Palette* made; // the palette the last add made
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena, made)
+
+	uint32_t add(uint32_t id);
+	void destruct();
+	PaletteList* scalar_deleting_destructor(uint32_t flags);
 };
 
 template <> Vtable ArenaList<PaletteListItem>::list_class() const;
@@ -314,23 +367,7 @@ extern template struct ArenaList<PaletteListItem>;
 
 namespace civ3::engine {
 
-uint32_t flc_delta_fli(civ3::Flc* unused_self, FlcChunk* unused_arg_0, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* unused_arg_2);
 civ3::Flc* flc_construct(civ3::Flc* flc);
-void flc_close(civ3::Flc* flc);
 void flc_destruct(civ3::FlcPlayer* player);
-Sprite* flc_next_frame(civ3::Flc* flc, civ3::FlcPlayer* player, civ3::Sprite* target);
-uint32_t flc_black(civ3::Flc* unused_self, FlcChunk* unused_arg_0, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
-
-FlcPlayer* flc_delete(civ3::FlcPlayer* self, uint32_t flags);
-uint32_t flc_index(civ3::Flc* flc, uint32_t direction_count, uint32_t frame_count);
-uint32_t flc_open(civ3::Flc* flc, const char* source, uint32_t open_flags, Palette* palette, uint32_t palette_mode);
-Sprite* flc_decode_frame(civ3::Flc* flc, uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer* player, civ3::Sprite* target);
-uint32_t flc_chunk(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer* player, civ3::Sprite* target);
-uint32_t flc_color(civ3::Flc* flc, FlcChunk* chunk);
-uint32_t flc_delta_flc(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
-uint32_t flc_byte_run(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
-uint32_t flc_fli_copy(civ3::Flc* unused_self, FlcChunk* chunk, civ3::FlcPlayer* unused_arg_1, civ3::Sprite* target);
-
-uint32_t flc_load(civ3::Flc* flc, uint32_t flags);
 
 } // namespace civ3::engine

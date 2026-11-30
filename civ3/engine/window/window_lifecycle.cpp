@@ -115,12 +115,13 @@ civ3::Window* civ3::engine::window_construct(civ3::Window* window) {
 	window->scroll_h = 0;
 	return window;
 }
-uint32_t civ3::engine::window_reset(civ3::Window* window) {
+uint32_t civ3::Window::reset_window() {
+	Window* window = this;
 	civ3::ui::region_map_clear(&window->regions);
-	WindowSystemState* state = &window_system();
+	engine::WindowSystemState* state = &engine::window_system();
 	Window* first = state->hovered_window;
 	Window* hovered = first ? first : state->secondary_hovered_window;
-	if (hovered == window || window_contains(window, hovered)) {
+	if (hovered == window || window->Window::contains(hovered)) {
 		state->hovered_window = nullptr;
 		state->secondary_hovered_window = nullptr;
 	}
@@ -129,7 +130,7 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 		window->released();
 	}
 	if (state->secondary_input_holder == window) state->secondary_input_holder = nullptr;
-	if (civ3::tooltip_owner() == window) tooltip_hide();
+	if (civ3::tooltip_owner() == window) engine::tooltip_hide();
 	if (state->moved_over == window) state->moved_over = nullptr;
 	window->close();
 	for (civ3::Window** bar : {&window->scroll_v, &window->scroll_h}) {
@@ -140,12 +141,12 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 			*bar = nullptr;
 		}
 	}
-	if (window->flags & 0x100000) window_unregister_control(window);
+	if (window->flags & 0x100000) window->Window::unregister_control();
 	// A child reset can remove itself and shorten this very array. The
 	// original advances its index anyway, so retain that iteration order.
 	for (int32_t i = 0; i < window->descendant_count; ++i)
-		civ3::engine::window_reset(static_cast<civ3::Window*>(window->descendants[i]));
-	if (Window* parent = static_cast<Window*>(window->parent)) window_remove_child(parent, window);
+		static_cast<civ3::Window*>(window->descendants[i])->Window::reset_window();
+	if (Window* parent = static_cast<Window*>(window->parent)) parent->Window::remove_child(window);
 	else civ3::engine::window_unregister_root(window);
 	window->parent = 0;
 	window->layout_state = 0;
@@ -185,31 +186,33 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 			window->frame_surfaces[i] = 0;
 		}
 	}
-	window_hooks_reset(static_cast<WindowHooks*>(window));
+	static_cast<WindowHooks*>(window)->WindowHooks::reset_hooks();
 	return 0u;
 }
-uint32_t civ3::engine::window_destruct(civ3::Window* window) {
+uint32_t civ3::Window::destruct() {
+	Window* window = this;
 	new (window) civ3::Window;
-	civ3::engine::window_reset(window);
+	window->Window::reset_window();
 	civ3::ui::clear_control_list(&window->controls);
 	civ3::ui::table_destruct(&window->regions);
 	new (window) civ3::WindowHooks;
-	window_hooks_reset(static_cast<WindowHooks*>(window));
+	static_cast<WindowHooks*>(window)->WindowHooks::reset_hooks();
 	return 0u;
 }
-civ3::Window* civ3::engine::window_delete(Window* window, uint32_t flags) {
-	window_destruct(window);
+void civ3::Window::delete_instance(uint32_t flags) {
+	Window* window = this;
+	window->Window::destruct();
 	if (flags & 1) crt::operator_delete(window);
-	return window;
 }
-uint32_t civ3::engine::window_hooks_destruct(civ3::WindowHooks* hooks) {
+uint32_t civ3::WindowHooks::destruct() {
+	WindowHooks* hooks = this;
 	new (hooks) civ3::WindowHooks;
-	window_hooks_reset(hooks);
+	hooks->WindowHooks::reset_hooks();
 	return 0u;
 }
-civ3::WindowHooks* civ3::engine::window_hooks_delete(WindowHooks* hooks, uint32_t flags) {
+void civ3::WindowHooks::delete_instance(uint32_t flags) {
+	WindowHooks* hooks = this;
 	new (hooks) civ3::WindowHooks;
-	window_hooks_reset(hooks);
+	hooks->WindowHooks::reset_hooks();
 	if (flags & 1) crt::operator_delete(hooks);
-	return hooks;
 }

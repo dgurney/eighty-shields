@@ -10,21 +10,22 @@
 // draw_sprite_frame(rect, frame): the corners drawn at the rectangle's corners, the
 // edges tiled between them, and the pattern over the inside; each part's
 // area also tiled from the pattern, masked, where the frame has one.
-uint32_t civ3::engine::surface_draw_sprite_frame(Surface* surface, Clip* rect, SurfaceFrame* frame) {
+uint32_t civ3::Surface::draw_sprite_frame(Clip* rect, SurfaceFrame* frame) {
+	Surface* surface = this;
 	if (!rect || !frame) return 0u;
 	if (JglObject* jgl = the_jgl(); jgl) jgl->set_sprite_scale(1, 1, 1);
 	const int32_t left = rect->left, top = rect->top, right = rect->right, bottom = rect->bottom;
 	const auto masked = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (Surface* pattern = frame->background; pattern)
-			surface_tile_masked(surface, pattern, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), frame->key);
+			surface->Surface::tile_masked(pattern, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), frame->key);
 	};
 	const auto corner = [&](Sprite* sprite, int32_t x, int32_t y) {
 		if (!sprite) return;
-		sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		masked(x, y, sprite->width, sprite->height);
 	};
 	const auto edge = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		surface_tile_sprite(surface, sprite, 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+		surface->Surface::tile_sprite(sprite, 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 		masked(x, y, w, h);
 	};
 	corner(frame->corners[0], left, top);
@@ -64,5 +65,5 @@ uint32_t civ3::engine::surface_draw_sprite_frame(Surface* surface, Clip* rect, S
 	if (frame->horizontal[0]) y += frame->horizontal[0]->height, h -= frame->horizontal[0]->height;
 	if (frame->vertical[1]) w -= frame->vertical[1]->width;
 	if (frame->horizontal[1]) h -= frame->horizontal[1]->height;
-	return surface_tile(surface, pattern, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+	return surface->Surface::tile(pattern, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 }

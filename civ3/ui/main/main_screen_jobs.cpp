@@ -94,7 +94,7 @@ void civ3::MainScreen::production_menu(City* city, int32_t sx, int32_t sy) {
 	px = sx;
 	ContextMenu* menu = &the_right_click_menu();
 	ui::city_production_menu(city, menu);
-	engine::window_to_screen(static_cast<Window*>(self), &px, &py);
+	static_cast<Window*>(self)->Window::to_screen(&px, &py);
 	if (menu->count > 0x16) menu->split(0, menu->count - 1, 0x16);
 	menu->run_at(px, py, 0);
 	const int32_t chosen = menu->get_chosen();

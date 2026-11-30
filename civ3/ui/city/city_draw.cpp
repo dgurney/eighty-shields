@@ -97,7 +97,7 @@ void city_draw_citizens(City* self, Surface* surface, UiRect* rect, uint8_t comp
 			const auto race_owner = static_cast<uint32_t>(civ->player());
 			recolour_icon(player_palette(player(race_owner)->colour), sprite, colours);
 			const int32_t x = rect->left + at;
-			engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>((rect->bottom - rect->top - head) / 2 + rect->top), nullptr);
+			sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>((rect->bottom - rect->top - head) / 2 + rect->top), nullptr);
 			if (!compact && !citizen->status) {
 				// A row of each kind's icons, half an icon apart, a quarter of
 				// the rectangle's height above its bottom.
@@ -105,7 +105,7 @@ void city_draw_citizens(City* self, Surface* surface, UiRect* rect, uint8_t comp
 					Sprite* icon = domestic_icon(k);
 					for (int32_t j = 0; j < n; ++j) {
 						const int32_t y = rect->bottom - (rect->bottom - rect->top) / 4;
-						engine::sprite_draw(icon, surface, static_cast<uint32_t>(icon->width / 2 * j + x), static_cast<uint32_t>(y), nullptr);
+						icon->draw(surface, static_cast<uint32_t>(icon->width / 2 * j + x), static_cast<uint32_t>(y), nullptr);
 					}
 				};
 				biq::Citizen* kind = &civ3::the_scenario().citizens[citizen->worker_type];
@@ -153,12 +153,12 @@ void city_draw_production_income_icons(City* self, Surface* surface, UiRect* rec
 	int32_t at = 0;
 	for (int32_t k = 0; k < waste() + kept(); ++k, at += step) {
 		if (k < waste()) {
-			engine::sprite_draw(wasted, surface, static_cast<uint32_t>(rect->left + at), static_cast<uint32_t>(y), nullptr);
+			wasted->draw(surface, static_cast<uint32_t>(rect->left + at), static_cast<uint32_t>(y), nullptr);
 			continue;
 		}
 		// Where nothing is squeezed, the kept shields end at the right.
 		if (k == waste() && step == shield->width) at = rect->right - (kept() + 2) * step - rect->left;
-		engine::sprite_draw(shield, surface, static_cast<uint32_t>(rect->left + 2 * step + at), static_cast<uint32_t>(y), nullptr);
+		shield->draw(surface, static_cast<uint32_t>(rect->left + 2 * step + at), static_cast<uint32_t>(y), nullptr);
 	}
 }
 
@@ -204,9 +204,9 @@ bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, i
 			} else {
 				const int32_t left = rect->left + at;
 				const int32_t top = rect->top + (compact ? (rect->bottom - icon->height - rect->top) / 2 : 0);
-				if (polices) engine::sprite_draw(&happy_icon(), surface, static_cast<uint32_t>(left + 10), static_cast<uint32_t>(top - 10), nullptr);
+				if (polices) happy_icon().draw(surface, static_cast<uint32_t>(left + 10), static_cast<uint32_t>(top - 10), nullptr);
 				recolour_icon(player_palette(player(self->owner)->colour), icon, colours);
-				engine::sprite_draw(icon, surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+				icon->draw(surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 				if (!compact) unit_draw_health_bar(unit, surface, left - 6, top, false);
 				temp_str()[0] = 0;
 				at += 0x20;
@@ -248,7 +248,7 @@ void draw_hud_icon(City* city, Surface* surface, int32_t x, int32_t y) {
 		if (viewer->embassy[owner] && !viewer->at_war[owner]) icons[n++] = embassy_icon;
 	}
 	for (int32_t i = 0; i < n; ++i) {
-		civ3::engine::sprite_draw(&art_assets::city_icon_sprites()[icons[i]], surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		art_assets::city_icon_sprites()[icons[i]].draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		city->hud_icons[3 * i] = icons[i];
 		city->hud_icons[3 * i + 1] = x;
 		city->hud_icons[3 * i + 2] = y;
@@ -281,7 +281,7 @@ void draw_framed(City* city, Surface* surface, int32_t x, int32_t y, uint32_t, u
 	const int32_t group = civ3::the_scenario().civilizations[owner->race].culture_group;
 	Sprite* sprite = &art_assets::city_sprites()[(owner->era + level * 4) * 5 + group];
 	const uint32_t width_shift = static_cast<uint32_t>(shift) & 31;
-	engine::sprite_draw_scaled(sprite, surface, static_cast<uint32_t>(x - (sprite->width >> width_shift)), static_cast<uint32_t>(y - (sprite->height >> width_shift)), a5, a6, static_cast<uint32_t>(shift), nullptr);
+	sprite->draw_scaled(surface, static_cast<uint32_t>(x - (sprite->width >> width_shift)), static_cast<uint32_t>(y - (sprite->height >> width_shift)), a5, a6, static_cast<uint32_t>(shift), nullptr);
 	// The map's zoom asked twice, its answer unread.
 	::civ3::the_map().zoomed();
 	::civ3::the_map().zoomed();

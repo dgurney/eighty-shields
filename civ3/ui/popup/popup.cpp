@@ -112,7 +112,7 @@ void style_button(Popup* self, Button* b, Sprite** pictures) {
 				b->piece_sprites[kind][k] = self->button_art.piece_sprites[kind][k];
 		}
 	}
-	civ3::engine::surface_set_font(b, static_cast<civ3::DrawingFont*>(self->button_fonts[0]), static_cast<civ3::DrawingFont*>(self->button_fonts[1]), static_cast<civ3::DrawingFont*>(self->button_fonts[2]), nullptr);
+	b->Surface::set_font(static_cast<civ3::DrawingFont*>(self->button_fonts[0]), static_cast<civ3::DrawingFont*>(self->button_fonts[1]), static_cast<civ3::DrawingFont*>(self->button_fonts[2]), nullptr);
 	static_cast<::civ3::Window*>(b)->refresh();
 	Control* control = b;
 	const auto style = [&]<auto SetStyle>(uint32_t k) {
@@ -242,7 +242,7 @@ Popup* popup_construct(Popup* self) {
 		self->text_margins[k] = popup_text_margins()[static_cast<int32_t>(k < 2 ? k : 5 - k)];
 	self->text_flags[0] = popup_text_flags()[0];
 	self->text_flags[1] = popup_text_flags()[1];
-	civ3::engine::sprite_release(&self->picture_sprite);
+	self->picture_sprite.release();
 	self->picture = 0;
 	self->unknown_13d8 = 0;
 	for (uint32_t k = 0; k < 3; ++k) self->unknown_13dc[k] = popup_13dc()[k];
@@ -310,7 +310,7 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 	// buttons [guess], by their counts.
 	if (!self->choices_part()->rows.count) kind = static_cast<uint32_t>(-1);
 	if (self->picture_grid()->pictures.count > 1 && !self->owner) kind = 8;
-	if (self->owner && civ3::engine::window_shown(static_cast<civ3::Window*>(self->owner))) {
+	if (self->owner && static_cast<civ3::Window*>(self->owner)->Window::shown()) {
 		self->set_choice_height(self->owner_width);
 		self->set_choice_spacing(self->owner_height);
 		self->set_position(self->owner_x, self->owner_y);
@@ -355,7 +355,7 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 		rect->border = window->frame_top;
 		rect->bottom_border = window->frame_bottom;
 		if (!window->frame_top) style &= ~ui::framed;
-		if (const uint32_t error = civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, self->width, self->height, static_cast<const char*>(self->title), style | ui::popup_style_bit, parent, nullptr, rect))
+		if (const uint32_t error = static_cast<civ3::Form*>(self)->Form::create(0, 0, self->width, self->height, static_cast<const char*>(self->title), style | ui::popup_style_bit, parent, nullptr, rect))
 			return static_cast<int32_t>(error);
 		Surface* surface = form;
 		for (uint32_t k = 0; k < 4; ++k) {
@@ -364,8 +364,8 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 			surface->shadow_dx[k] = self->shadow_dx[k];
 			surface->shadow_dy[k] = self->shadow_dy[k];
 		}
-		civ3::engine::surface_set_font(surface, self->fonts[0], self->fonts[1], self->fonts[2], self->fonts[3]);
-		if (self->title) civ3::engine::window_set_title(static_cast<civ3::Window*>(self), static_cast<const char*>(self->title));
+		surface->Surface::set_font(self->fonts[0], self->fonts[1], self->fonts[2], self->fonts[3]);
+		if (self->title) static_cast<civ3::Window*>(self)->Window::set_title(static_cast<const char*>(self->title));
 		self->window_created();
 	}
 	// Its place: centred, from the right or bottom, or where it is asked to
@@ -586,7 +586,7 @@ int32_t civ3::GamePopup::begin_showing() {
 	popup->flags |= Popup::no_texts;
 	const uint32_t color = 0x800056b2u;
 	Window* list = popup->choices_window();
-	engine::window_set_margin(list, 1);
+	list->Window::set_margin(1);
 	list->frame_light = color;
 	list->frame_dark = color;
 	if (self->with_advisor) {
@@ -596,7 +596,7 @@ int32_t civ3::GamePopup::begin_showing() {
 		Form* head = &self->head;
 		Sprite* sprite = &advisor_sprites()[(era + self->advisor * 4) * 4 + self->mood];
 		head->open(0);
-		civ3::engine::sprite_draw(sprite, head, 0, 0, nullptr);
+		sprite->draw(head, 0, 0, nullptr);
 		head->present();
 		return 1;
 	}

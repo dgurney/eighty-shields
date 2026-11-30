@@ -69,20 +69,20 @@ biq::Civilization* record(int32_t civ) {
 constexpr uint32_t chosen_colour = 0x800001d7, hovered_colour = 0x80005960, plain_colour = 0x80000000;
 
 void style(PlayerSetup* self, uint32_t colour) {
-	civ3::engine::surface_set_style0(self, colour, ~0u, 2, 2);
+	self->Surface::set_style0(colour, ~0u, 2, 2);
 }
 
 void draw(PlayerSetup* self, Sprite* sprite, int32_t x, int32_t y) {
-	civ3::engine::sprite_draw(sprite, self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	sprite->draw(self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 
 void set_font(PlayerSetup* self, DrawingFont* font) {
-	civ3::engine::surface_set_font(self, static_cast<civ3::DrawingFont*>(font), nullptr, nullptr, nullptr);
+	self->Surface::set_font(static_cast<civ3::DrawingFont*>(font), nullptr, nullptr, nullptr);
 }
 
 // A spot of the hit map, its rectangle filled with its number.
 void spot(PlayerSetup* self, int32_t x, int32_t y, int32_t w, int32_t h, int32_t number) {
-	civ3::engine::surface_fill(&self->hit_map, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<uint32_t>(number));
+	self->hit_map.Surface::fill(static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<uint32_t>(number));
 }
 
 // The three states of the round, radio and check box buttons, 0x2c bytes a
@@ -127,7 +127,7 @@ void civ3::PlayerSetup::paint() {
 	PlayerSetup* self = this;
 	ui::draw(self, &self->background, 0, 0);
 	if (char* const text = civ3::labels::get(0x87c))
-		civ3::engine::surface_draw_text_right_with_font(self, static_cast<civ3::DrawingFont*>(self->title_font), text, 0x12c, 0x20, static_cast<int32_t>(std::strlen(text)));
+		self->Surface::draw_text_right_with_font(static_cast<civ3::DrawingFont*>(self->title_font), text, 0x12c, 0x20, static_cast<int32_t>(std::strlen(text)));
 	self->draw_civilizations();
 	self->draw_all_random();
 	self->draw_difficulty();
@@ -138,7 +138,7 @@ void civ3::PlayerSetup::paint() {
 void civ3::PlayerSetup::draw_civilizations() {
 	PlayerSetup* self = this;
 	if (char* const text = civ3::labels::get(0x880))
-		civ3::engine::surface_draw_text_right_with_font(self, static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x120, 0x52, static_cast<int32_t>(std::strlen(text)));
+		self->Surface::draw_text_right_with_font(static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x120, 0x52, static_cast<int32_t>(std::strlen(text)));
 	ui::set_font(self, self->text_font);
 	const int32_t count = civ3::the_scenario().civilization_count;
 	if (self->civilization > count) self->civilization = -1;
@@ -172,13 +172,13 @@ void civ3::PlayerSetup::draw_civilizations() {
 		if (second) {
 			x = 0x16f;
 		} else if (k == count) {
-			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(self, civ3::labels::get(0x884)));
+			const int32_t width = static_cast<int32_t>(self->Surface::text_width(civ3::labels::get(0x884)));
 			x = (width + 0x19) / 2 + 0xe6;
 		}
 		const ui::State state = ui::style_choice(self, self->civilization == k, self->hovered == k);
 		ui::draw(self, &round_button_sprites()[static_cast<int32_t>(state)], x - 0x14, y);
 		const char* const name = k == count ? civ3::labels::get(0x884) : ui::record(k)->get_name();
-		civ3::engine::surface_draw_wrapped_right(self, name, x - 0x19, ui::text_y(self, y), 0x88);
+		self->Surface::draw_wrapped_right(name, x - 0x19, ui::text_y(self, y), 0x88);
 		++n;
 	}
 	// The custom leader's button and its title line.
@@ -224,8 +224,8 @@ void civ3::PlayerSetup::draw_leader_title(int32_t limit) {
 	}
 	ui::set_font(self, self->heading_font);
 	const int32_t height =
-	    static_cast<int32_t>(civ3::engine::surface_wrap(self, civ3::temp_str().ptr(), 0xb4, nullptr, nullptr));
-	civ3::engine::surface_draw_text_fit(self, civ3::temp_str().ptr(), 0x1a8, (0x5a - height) / 2 + 0x11e, 0xb4);
+	    static_cast<int32_t>(self->Surface::wrap(civ3::temp_str().ptr(), 0xb4, nullptr, nullptr));
+	self->Surface::draw_text_fit(civ3::temp_str().ptr(), 0x1a8, (0x5a - height) / 2 + 0x11e, 0xb4);
 }
 
 void civ3::PlayerSetup::draw_aggression() {
@@ -234,14 +234,14 @@ void civ3::PlayerSetup::draw_aggression() {
 	const int32_t hovered = self->hovered - first;
 	ui::set_font(self, self->heading_font);
 	if (char* const text = civ3::labels::get(0x4bc))
-		civ3::engine::surface_draw_text(self, text, 0x32a, 0x1db, static_cast<int32_t>(std::strlen(text)));
+		self->Surface::draw_text(text, 0x32a, 0x1db, static_cast<int32_t>(std::strlen(text)));
 	ui::set_font(self, self->text_font);
 	for (int32_t k = 0, y = 0x1fe; k < 5; ++k, y += 0x17) {
 		ui::spot(self, 0x316, y, 0x111, 0x17, k + first);
 		const ui::State state = ui::style_choice(self, self->aggression == k, hovered == k);
 		ui::draw(self, &round_button_sprites()[static_cast<int32_t>(state)], 0x316, y);
 		ui::format(civ3::labels::get(0x4c0 + 4 * static_cast<uint32_t>(k)));
-		civ3::engine::surface_draw_text(self, civ3::temp_str().ptr(), 0x33e, static_cast<uint32_t>(ui::text_y(self, y)), static_cast<int32_t>(civ3::temp_str().size()));
+		self->Surface::draw_text(civ3::temp_str().ptr(), 0x33e, static_cast<uint32_t>(ui::text_y(self, y)), static_cast<int32_t>(civ3::temp_str().size()));
 	}
 	ui::style(self, ui::plain_colour);
 }
@@ -249,7 +249,7 @@ void civ3::PlayerSetup::draw_aggression() {
 void civ3::PlayerSetup::draw_difficulty() {
 	PlayerSetup* self = this;
 	if (char* const text = civ3::labels::get(0x888))
-		civ3::engine::surface_draw_text_right_with_font(self, static_cast<civ3::DrawingFont*>(self->heading_font), text, 0xbc, 0x286, static_cast<int32_t>(std::strlen(text)));
+		self->Surface::draw_text_right_with_font(static_cast<civ3::DrawingFont*>(self->heading_font), text, 0xbc, 0x286, static_cast<int32_t>(std::strlen(text)));
 	const int32_t first = civ3::the_scenario().civilization_count + 2;
 	const int32_t width = 0x35a / ui::difficulty_count();
 	for (int32_t k = 0; k < ui::difficulty_count(); ++k) {
@@ -264,14 +264,14 @@ void civ3::PlayerSetup::draw_difficulty() {
 		const int32_t centre = x + width / 2;
 		char* const name = civ3::the_scenario().difficulties[k].name.ptr();
 		if (name)
-			civ3::engine::surface_draw_text_centered_at(self, name, static_cast<uint32_t>(centre), 0x2b2, static_cast<int32_t>(std::strlen(name)));
+			self->Surface::draw_text_centered_at(name, static_cast<uint32_t>(centre), 0x2b2, static_cast<int32_t>(std::strlen(name)));
 		const int32_t y = static_cast<DrawingFont*>(self->text_font)->baseline_height + 0x2b7;
 		// The easiest's and the hardest's labels below their names.
 		const auto end_label = [&](uint32_t offset) {
 			char* const text = civ3::labels::get(offset);
 			DrawingFont* font = civ3::ui::font_get(0xc, 0);
 			if (text)
-				civ3::engine::surface_draw_text_centered_at_with_font(self, font, text, static_cast<uint32_t>(centre), static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(text)));
+				self->Surface::draw_text_centered_at_with_font(font, text, static_cast<uint32_t>(centre), static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(text)));
 		};
 		if (k == 0) end_label(0x88c);
 		else if (k == ui::difficulty_count() - 1) end_label(0x890);
@@ -298,14 +298,14 @@ void civ3::PlayerSetup::draw_all_random() {
 		}
 		if (fixed != n) {
 			if (char* const text = civ3::labels::get(0x894))
-				civ3::engine::surface_draw_text_at(self, static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x2e4, 0x52, static_cast<int32_t>(std::strlen(text)));
+				self->Surface::draw_text_at(static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x2e4, 0x52, static_cast<int32_t>(std::strlen(text)));
 			ui::spot(self, 0x295, y, 0x111, 0x14, number);
-			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(self, civ3::labels::get(0x8e8)));
+			const int32_t width = static_cast<int32_t>(self->Surface::text_width(civ3::labels::get(0x8e8)));
 			const int32_t x = 0x31d - (width + 0x19) / 2;
 			const ui::State state = ui::style_choice(self, all_random, self->hovered == number);
 			ui::draw(self, &round_button_sprites()[static_cast<int32_t>(state)], x - 10, y);
 			if (char* const text = civ3::labels::get(0x8e8))
-				civ3::engine::surface_draw_text(self, text, static_cast<uint32_t>(x + 0x19), static_cast<uint32_t>(y + dy), static_cast<int32_t>(std::strlen(text)));
+				self->Surface::draw_text(text, static_cast<uint32_t>(x + 0x19), static_cast<uint32_t>(y + dy), static_cast<int32_t>(std::strlen(text)));
 		}
 	}
 	ui::style(self, ui::plain_colour);
@@ -315,7 +315,7 @@ void civ3::PlayerSetup::draw_rules() {
 	PlayerSetup* self = this;
 	constexpr int32_t all = 0x12;
 	if (char* const text = civ3::labels::get(0x898))
-		civ3::engine::surface_draw_text_at(self, static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x64, 0x1db, static_cast<int32_t>(std::strlen(text)));
+		self->Surface::draw_text_at(static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x64, 0x1db, static_cast<int32_t>(std::strlen(text)));
 	const int32_t first = civ3::the_scenario().civilization_count + ui::difficulty_count() + 2;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	const auto rule = [&](int32_t k) { return static_cast<uint32_t>(::civ3::source_literals::player_setup_rule_bits.get()[k]); };
@@ -323,7 +323,7 @@ void civ3::PlayerSetup::draw_rules() {
 	for (int32_t k = 0; k <= all; ++k) {
 		int32_t x = 0x4b, row;
 		if (k == all) {
-			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(self, civ3::labels::get(0x8e4)));
+			const int32_t width = static_cast<int32_t>(self->Surface::text_width(civ3::labels::get(0x8e4)));
 			x = 0x16b - (width + 0x19) / 2;
 			row = 9;
 		} else {
@@ -360,7 +360,7 @@ void civ3::PlayerSetup::draw_rules() {
 		civ3::temp_str()[0] = 0;
 		if (k == all) ui::append(civ3::labels::get(0x8e4));
 		else ui::format(civ3::labels::get(0x89c + 4 * static_cast<uint32_t>(k)));
-		civ3::engine::surface_draw_text(self, civ3::temp_str().ptr(), static_cast<uint32_t>(x + 0x19), static_cast<uint32_t>(ui::text_y(self, y)), static_cast<int32_t>(civ3::temp_str().size()));
+		self->Surface::draw_text(civ3::temp_str().ptr(), static_cast<uint32_t>(x + 0x19), static_cast<uint32_t>(ui::text_y(self, y)), static_cast<int32_t>(civ3::temp_str().size()));
 	}
 	ui::style(self, ui::plain_colour);
 }

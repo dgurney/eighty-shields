@@ -78,12 +78,12 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		h.queue_input(steps);
 		const int32_t result = popup->show(0, 0);
 		return Record().add("result", result).add("selected", grid->part()->selected)
-		       .add("shown", engine::window_shown(popup) != 0);
+		       .add("shown", popup->Window::shown() != 0);
 	};
 	h.check("choice_grid_layout", "0x00614e20", "opened", run("key RETURN"));
 	UiRect* second = &regions->entries[1].rect;
 	const Scratch<int32_t> sx((second->left + second->right) / 2), sy((second->top + second->bottom) / 2);
-	engine::window_to_screen(popup->choices_window(), sx.ptr(), sy.ptr());
+	popup->choices_window()->Window::to_screen(sx.ptr(), sy.ptr());
 	const std::string at = std::to_string(sx.get()) + " " + std::to_string(sy.get());
 	h.check("left_double_click_second", run("click " + at + "; click " + at + "; key RETURN").add("at", at));
 	h.check("choice_grid_press_9c", "0x00615780", "right_double_click_second",

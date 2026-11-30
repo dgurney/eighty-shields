@@ -54,7 +54,7 @@ uint32_t pcx_image_size(const char* path, uint32_t* width_out, uint32_t* height_
 		bool dotted = false;
 		for (uint32_t k = length; k && !dotted; --k) dotted = name[k] == '.';
 		if (!dotted) civ3::copy_forward(name + length, reinterpret_cast<const uint8_t*>(extension()), 5);
-		if (!civ3::engine::mapped_file_open(file, pointer_from_host<const char>(name), civ3::MappedFile::sequential))
+		if (!file->open(pointer_from_host<const char>(name), civ3::MappedFile::sequential))
 			return 6;
 		uint8_t* data = file->view;
 		const char* magic = source_literals::pcx_magic.get();
@@ -65,10 +65,10 @@ uint32_t pcx_image_size(const char* path, uint32_t* width_out, uint32_t* height_
 		if (header->manufacturer != civ3::PcxHeader::zsoft || header->encoding != civ3::PcxHeader::rle) return 3;
 		(*width_out) = static_cast<uint32_t>(header->xmax) - header->xmin + 1;
 		(*height_out) = static_cast<uint32_t>(header->ymax) - header->ymin + 1;
-		civ3::engine::mapped_file_close(file);
+		file->close();
 		return 0;
 	}();
-	civ3::engine::mapped_file_destruct(file);
+	file->destruct();
 	return result;
 }
 

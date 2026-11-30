@@ -471,7 +471,7 @@ Unit* civ3::Unit::select_transport(int32_t x, int32_t y, bool ask) {
 				append(::civ3::source_literals::str_space.ptr());
 				append(::civ3::source_literals::str_open_paren.ptr());
 
-				append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::space_available / 4)]));
+				append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(civ3::labels::space_available / 4)]));
 				append(::civ3::source_literals::str_space.ptr());
 				int32_t left = room(v);
 				left = left >= 0 ? room(v) : 0;

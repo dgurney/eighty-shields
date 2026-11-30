@@ -70,7 +70,7 @@ bool MilitaryAdvisor::unit_captured(int32_t p, Unit* unit) {
 }
 
 void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect) {
-	if (text) civ3::engine::surface_draw_text_rect_with_font(surface, font, text, rect, static_cast<int32_t>(text_length(text)));
+	if (text) surface->Surface::draw_text_rect_with_font(font, text, rect, static_cast<int32_t>(text_length(text)));
 }
 
 MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
@@ -117,7 +117,7 @@ void destruct_bar_calling(ScrollBar* bar) {
 	bar->reset_bar();
 	destruct_button(&bar->last);
 	destruct_button(&bar->first);
-	civ3::engine::form_destruct(bar);
+	bar->Form::destruct();
 }
 
 } // namespace
@@ -150,7 +150,7 @@ void MilitaryAdvisor::destruct() {
 	std::destroy_at(&screen->shown_rows.value);
 	std::destroy_at(&screen->our_rows.value);
 	destruct_sprite(&static_cast<Advisor*>(self)->sprite);
-	civ3::engine::form_destruct(screen->form());
+	screen->form()->Form::destruct();
 }
 
 int32_t MilitaryAdvisor::kind() { return 2; }

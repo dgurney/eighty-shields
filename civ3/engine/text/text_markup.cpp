@@ -98,17 +98,19 @@ civ3::DrawingFont* font_at(Surface* surface, uint32_t style) {
 }
 } // namespace
 
-uint32_t civ3::engine::surface_text_width(Surface* surface, const char* input_text) {
+uint32_t civ3::Surface::text_width(const char* input_text) {
+	Surface* surface = this;
 	const char* const text = input_text;
 	if (!text) return 0;
-	return surface_text_width_n(surface, text, std::strlen(text));
+	return surface->Surface::text_width_n(text, std::strlen(text));
 }
-uint32_t civ3::engine::surface_text_width_n(Surface* surface, const char* input_text, uint32_t input_length) {
+uint32_t civ3::Surface::text_width_n(const char* input_text, uint32_t input_length) {
+	Surface* surface = this;
 	uint32_t count = input_length;
 	const char* const text = input_text;
 	uint32_t remaining = input_length;
 	if (!surface->fonts[0]) surface->fonts[0] = default_font();
-	if (!surface->markup) return civ3::engine::font_text_width_n(surface->fonts[0], text, static_cast<int32_t>(remaining));
+	if (!surface->markup) return surface->fonts[0]->text_width_n(text, static_cast<int32_t>(remaining));
 	Markup markup{surface, surface->measure_style, surface->measure_dropdown};
 	const char* const end = text + std::strlen(text);
 	uint32_t total = 0;
@@ -118,7 +120,7 @@ uint32_t civ3::engine::surface_text_width_n(Surface* surface, const char* input_
 		const char* delimiter = markup.boundary(at, &count);
 		remaining = count;
 		if (static_cast<int32_t>(remaining) < 1) {
-			total += civ3::engine::font_text_width_n(font_at(surface, markup.style), at, static_cast<int32_t>(delimiter - at));
+			total += font_at(surface, markup.style)->text_width_n(at, static_cast<int32_t>(delimiter - at));
 			// This final-state case always reserves30, including a custom arrow.
 			if (markup.dropdown == 2) total += 30;
 			markup.dropdown = 0;
@@ -126,7 +128,7 @@ uint32_t civ3::engine::surface_text_width_n(Surface* surface, const char* input_
 			return total;
 		}
 		const uint32_t next_style = markup.token(delimiter, remaining);
-		total += civ3::engine::font_text_width_n(font_at(surface, markup.style), at, static_cast<int32_t>(delimiter - at));
+		total += font_at(surface, markup.style)->text_width_n(at, static_cast<int32_t>(delimiter - at));
 		uint32_t arrow_width = 0;
 		at = markup.after(delimiter, remaining, next_style, arrow_width);
 		total += arrow_width;
@@ -139,7 +141,8 @@ uint32_t civ3::engine::surface_text_width_n(Surface* surface, const char* input_
 		}
 	}
 }
-const char* civ3::engine::surface_wrap_text(Surface* surface, const char* input_text, int32_t* input_available, uint32_t input_length) {
+const char* civ3::Surface::wrap_text(const char* input_text, int32_t* input_available, uint32_t input_length) {
+	Surface* surface = this;
 	uint32_t count = input_length;
 	const char* const first = input_text;
 	int32_t* const available = input_available;
@@ -147,7 +150,7 @@ const char* civ3::engine::surface_wrap_text(Surface* surface, const char* input_
 	if (!available) return 0;
 	if (!surface->fonts[0]) surface->fonts[0] = default_font();
 	if (surface->wrap_dropdown == 2) surface->wrap_dropdown = 1;
-	if (!surface->markup) return font_wrap_text(surface->fonts[0], first, available, remaining);
+	if (!surface->markup) return surface->fonts[0]->wrap_text(first, available, remaining);
 	Markup markup{surface, surface->wrap_style, surface->wrap_dropdown};
 	const char* const end = first + std::strlen(first);
 	const char* at = first;
@@ -157,13 +160,13 @@ const char* civ3::engine::surface_wrap_text(Surface* surface, const char* input_
 		remaining = count;
 		const bool last = static_cast<int32_t>(remaining) < 1;
 		const uint32_t next_style = last ? static_cast<uint32_t>(markup.style) : markup.token(delimiter, remaining);
-		const char* const next_line = font_wrap_text(font_at(surface, markup.style), at, available, static_cast<uint32_t>(delimiter - at));
+		const char* const next_line = font_at(surface, markup.style)->wrap_text(at, available, static_cast<uint32_t>(delimiter - at));
 		if (next_line) {
 			surface->tag = 0;
 			// The original tests the byte before at first. When next_line==at
 			// both branches return at, so that byte need not be read.
 			if (next_line == at || static_cast<uint8_t>((next_line - 1)[0]) == ' ') return next_line;
-			return find_character_back(first, next_line, ' ');
+			return engine::find_character_back(first, next_line, ' ');
 		}
 		if (last) {
 			surface->tag = 0;
@@ -180,7 +183,8 @@ const char* civ3::engine::surface_wrap_text(Surface* surface, const char* input_
 		// Wrapping does not reserve the arrow width that measuring adds.
 	}
 }
-uint32_t civ3::engine::surface_wrap(Surface* surface, const char* input_text, int32_t input_width, const char** input_lines, uint32_t* input_count_out) {
+uint32_t civ3::Surface::wrap(const char* input_text, int32_t input_width, const char** input_lines, uint32_t* input_count_out) {
+	Surface* surface = this;
 	int32_t available = input_width;
 	const char* text = input_text;
 	int32_t width = static_cast<uint32_t>(input_width);
@@ -198,9 +202,9 @@ uint32_t civ3::engine::surface_wrap(Surface* surface, const char* input_text, in
 		}
 		available = width;
 		const uint32_t count = static_cast<uint32_t>(std::strlen(text));
-		text = surface_wrap_text(surface, text, &available, count);
+		text = surface->Surface::wrap_text(text, &available, count);
 		text_flow_used() = 0;
-		height += surface_line_height(surface);
+		height += surface->Surface::line_height();
 		surface->lines += 1;
 		if (surface->pending_indent) {
 			width = static_cast<int32_t>(static_cast<uint32_t>(width) - static_cast<uint32_t>(surface->pending_indent));

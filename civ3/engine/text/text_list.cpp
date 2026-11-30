@@ -18,7 +18,7 @@ uint32_t civ3::PictureList::fill_item(PictureItem* item) {
 	else {
 		const uint32_t length = static_cast<uint32_t>(std::strlen(source)) + 1;
 		civ3::Arena* arena = list->arena;
-		void* const buffer = arena ? engine::arena_alloc(arena, static_cast<int32_t>(length)) :
+		void* const buffer = arena ? arena->Arena::alloc(static_cast<int32_t>(length)) :
 			civ3::crt::malloc(length);
 		item->text = static_cast<char*>(buffer);
 		if (!buffer) return 4;

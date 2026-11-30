@@ -46,16 +46,27 @@ const char* method_address_of_0x74(biq::Civilization* self) { return self->adjec
 uint32_t method_dword_at_0x20_1(AnimationInfo* self, uint32_t) { return self->unknown_20; }
 uint32_t method_dword_at_0x24_1(AnimationInfo* self, uint32_t) { return self->unknown_24; }
 
-uint32_t surface_slot_init(Surface* self, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags) {
-	return engine::surface_init(self, width, height, bits, flags, 0, 0);
+} // namespace civ3::game
+
+uint32_t civ3::Surface::slot_init(uint32_t width, uint32_t height, uint32_t bits, uint32_t flags) {
+	Surface* self = this;
+	return self->Surface::init(width, height, bits, flags, 0, 0);
 }
-uint32_t surface_slot_create(Surface* self, uint32_t width, uint32_t height, uint32_t bits) {
-	return engine::surface_create(self, width, height, bits);
+
+uint32_t civ3::Surface::slot_create(uint32_t width, uint32_t height, uint32_t bits) {
+	Surface* self = this;
+	return self->Surface::create(width, height, bits);
 }
-uint32_t surface_slot_release(Surface* self) { return engine::surface_release(self); }
+
+uint32_t civ3::Surface::release() {
+	Surface* self = this;
+	return self->Surface::release_surface();
+}
+
+namespace civ3::game {
 
 uint32_t form_slot_present(Form* self) {
-	engine::window_present(self, 0);
+	self->Form::present_window(0);
 	return 0u;
 }
 

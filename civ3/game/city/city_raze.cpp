@@ -103,7 +103,7 @@ std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, int32_t 
 // slot put first on the free list.
 void free_slot(IdList* list, int32_t id) {
 	if (!list->slots || id < 0 || id > list->last || !list->slots[id].item) return;
-	list->slots[id].item->deferred_delete();
+	civ3::id_list::deferred_delete(list->slots[id].item);
 	list->slots[id].item = 0;
 	list->slots[id].next_free = list->free_head;
 	list->free_head = id;

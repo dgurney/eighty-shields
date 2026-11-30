@@ -481,7 +481,7 @@ bool civ3::Player::do_capture_city(City* city, bool involuntary, bool converted)
 
 	// The city's CTPG is kept through the change and put back after it.
 	civ3::game::city_ctpg_construct(saved);
-	engine::dataio_assign(saved, &city->ctpg);
+	saved->DataIO::assign(&city->ctpg);
 	saved->unknown_1c = city->ctpg.unknown_1c;
 	saved->unknown_20 = city->ctpg.unknown_20;
 	saved->year = city->ctpg.year;
@@ -697,7 +697,7 @@ bool civ3::Player::do_capture_city(City* city, bool involuntary, bool converted)
 		Player* q = player(k);
 		if (game->player_bits & civ3::bit(q->id)) q->recompute_landmasses(true);
 	}
-	engine::dataio_destruct(saved);
+	saved->DataIO::destruct();
 	return false;
 }
 
@@ -814,7 +814,7 @@ void civ3::City::release_animation(bool force) {
 	const int32_t kind = city->animation_id;
 	if (!kind) return;
 	if (!force && kind == kept_animation && city->ctpg.infected) return;
-	engine::unit_animation_release(&the_unit_art(), &city->animation);
+	the_unit_art().release_animation(&city->animation);
 	city->animation_id = 0;
 }
 

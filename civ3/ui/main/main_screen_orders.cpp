@@ -79,7 +79,7 @@ void show_mode_cursor(MainScreen* self, int32_t mode, int32_t x, int32_t y) {
 		if (mode == self->mode) return;
 		if (mode == 5) {
 			self->mode_5 = 1;
-			engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[mode], x, y);
+			static_cast<Window*>(self)->Window::set_cursor_image(&screen_cursor_sprites()[mode], x, y);
 			civ3::engine::cursor_update();
 			return;
 		}
@@ -87,9 +87,9 @@ void show_mode_cursor(MainScreen* self, int32_t mode, int32_t x, int32_t y) {
 	self->mode = mode;
 	self->mode_5 = 0;
 	if (mode)
-		engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[mode], x, y);
+		static_cast<Window*>(self)->Window::set_cursor_image(&screen_cursor_sprites()[mode], x, y);
 	else
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
+		static_cast<civ3::Window*>(self)->Window::set_cursor(MainScreen::mode_7f00);
 	civ3::engine::cursor_update();
 }
 
@@ -143,7 +143,7 @@ void civ3::MainScreen::mode_reset() {
 	if (self->mode) {
 		self->mode = 0;
 		self->mode_5 = 0;
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
+		static_cast<civ3::Window*>(self)->Window::set_cursor(MainScreen::mode_7f00);
 		civ3::engine::cursor_update();
 	}
 	self->unknown_4ed4 = -1;
@@ -209,7 +209,7 @@ void civ3::MainScreen::mode_path() {
 	if (!self->goto_shown) {
 		if (!self->mode_5 && self->mode != 5) {
 			self->mode_5 = 1;
-			engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[5], ui::hot_x(5), ui::hot_y(5));
+			static_cast<Window*>(self)->Window::set_cursor_image(&screen_cursor_sprites()[5], ui::hot_x(5), ui::hot_y(5));
 			civ3::engine::cursor_update();
 		}
 		return;
@@ -218,9 +218,9 @@ void civ3::MainScreen::mode_path() {
 	if (self->mode_5 && mode != 5) {
 		self->mode_5 = 0;
 		if (mode)
-			engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[mode], ui::hot_x(mode), ui::hot_y(mode));
+			static_cast<Window*>(self)->Window::set_cursor_image(&screen_cursor_sprites()[mode], ui::hot_x(mode), ui::hot_y(mode));
 		else
-			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
+			static_cast<civ3::Window*>(self)->Window::set_cursor(MainScreen::mode_7f00);
 		civ3::engine::cursor_update();
 	}
 	if (self->mode == 1 || self->mode == 0x12) return;
@@ -237,7 +237,7 @@ void civ3::MainScreen::mode_path() {
 	self->tile_to_point(tile_x, tile_y, &sx, &sy);
 	Surface* surface = &self->turn_window;
 	const uint32_t scale = civ3::the_scenario().map_zoomed ? 2 : 1;
-	civ3::engine::sprite_draw_scaled(&art_assets::worked_elsewhere_sprite(), surface, static_cast<uint32_t>(sx), static_cast<uint32_t>(sy), 1, 1, scale, nullptr);
+	art_assets::worked_elsewhere_sprite().draw_scaled(surface, static_cast<uint32_t>(sx), static_cast<uint32_t>(sy), 1, 1, scale, nullptr);
 }
 
 void civ3::MainScreen::load(Unit* u) {

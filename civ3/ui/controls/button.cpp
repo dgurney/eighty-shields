@@ -60,13 +60,13 @@ int32_t civ3::Button::create_button(const char* text, int32_t id, int32_t x, int
 		if (!control->text) return Button::out_of_memory;
 	}
 	const uint32_t style = (toggle ? Button::toggle_style : 0) | Button::style | Button::made_style;
-	if (const uint32_t error = engine::window_create(control, x, y, width, height, static_cast<const char*>(nullptr), style, static_cast<Window*>(parent), nullptr, nullptr))
+	if (const uint32_t error = control->Form::create(x, y, width, height, static_cast<const char*>(nullptr), style, static_cast<Window*>(parent), nullptr, nullptr))
 		return static_cast<int32_t>(error);
 	control->id = id;
 	Surface* surface = control;
 	ui::set_text_styles(surface);
 	const auto fonts = ui::button_fonts();
-	engine::surface_set_font(surface, fonts[0], fonts[1], fonts[2], nullptr);
+	surface->Surface::set_font(fonts[0], fonts[1], fonts[2], nullptr);
 	self->open(0);
 	return Button::ok;
 }
@@ -89,7 +89,7 @@ namespace civ3::ui {
 
 void button_destruct(Button* self) {
 	new (self) civ3::Button;
-	engine::button_destruct_members(self);
+	self->Button::destruct_members();
 	static_cast<civ3::Button*>(self)->base_destruct();
 }
 

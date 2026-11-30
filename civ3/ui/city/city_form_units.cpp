@@ -204,13 +204,13 @@ void civ3::CityForm::left_up(int32_t x, int32_t y) {
 		list->values = nullptr;
 		list->box()->clear();
 		self->list_shown = 0;
-		if (civ3::engine::window_shown(static_cast<civ3::Window*>(ui::list_form(&self->queue_list))) && self->queue_shown) close_queue();
+		if ((static_cast<civ3::Window*>(ui::list_form(&self->queue_list)))->Window::shown() && self->queue_shown) close_queue();
 	}
 	if (self->queue_shown) close_queue();
 	civ3::engine::tooltip_hide();
 	screen_x = x;
 	screen_y = y;
-	civ3::engine::window_to_screen(static_cast<civ3::Window*>(self), &screen_x, &screen_y);
+	static_cast<civ3::Window*>(self)->Window::to_screen(&screen_x, &screen_y);
 	if (click_tile(x, y)) return;
 	auto& box = self->citizens_box;
 	if (!ui::in_rect(depth, box, x, y)) return;
@@ -438,7 +438,7 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 	GamePopup popup_storage{};
 	GamePopup* popup = &popup_storage;
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
 	const auto add = [&](int32_t id, char* text) {
 		menu->add_item(id, reinterpret_cast<int8_t*>(text), false, nullptr);
@@ -469,7 +469,7 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 		pedia_choice(ui::happy_faces_entry, entry_name(::civ3::source_literals::str_gcon_happy_faces.ptr()));
 	if (record().maintenance > 0) pedia_choice(ui::maintenance_entry, entry_name(::civ3::source_literals::str_gcon_maintenance.ptr()));
 	if (record().culture > 0) pedia_choice(ui::culture_entry, entry_name(::civ3::source_literals::str_gcon_culture.ptr()));
-	civ3::engine::window_from_pointer(static_cast<civ3::Window*>(self), &pointer_x, &pointer_y);
+	static_cast<civ3::Window*>(self)->Window::from_pointer(&pointer_x, &pointer_y);
 	menu->run_at(pointer_x, pointer_y, 0);
 	const int32_t chosen = menu->get_chosen();
 	if (chosen < ContextMenu::capacity && chosen >= 0) {

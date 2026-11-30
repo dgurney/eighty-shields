@@ -288,7 +288,7 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 	const auto local = [&] { return ui::local_slot(); };
 	const auto own = [&] { return mp_player::record(local()); };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	const auto select = [&](MpSetupSlot* slot, int32_t id) {
 		static_cast<civ3::Picker*>(slot)->select(id);
@@ -434,7 +434,7 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 			self->result = 1;
 			if (ui::get_popup_form()) {
 				Window* window = static_cast<Window*>(ui::get_popup_form());
-				if (engine::window_shown(window))
+				if (window->Window::shown())
 					static_cast<Window*>(ui::get_popup_form())->close();
 			}
 			static_cast<::civ3::Window*>(self)->end_modal();
@@ -591,7 +591,7 @@ void command_limits(MpSession* self) {
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	const auto show = [&](Popup* popup) {
 		return popup->show(0, 0);

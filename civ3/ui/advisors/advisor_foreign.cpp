@@ -161,7 +161,7 @@ bool in_box(UiRect* rect, int32_t x, int32_t y) {
 
 void set_city_cursor(ForeignAdvisor* self) {
 	if (self->cursor_set) return;
-	civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &the_city_cursor(), city_cursor_x(), city_cursor_y());
+	static_cast<civ3::Window*>(self)->Window::set_cursor_image(&the_city_cursor(), city_cursor_x(), city_cursor_y());
 	self->cursor_set = 1;
 }
 
@@ -256,9 +256,9 @@ void ForeignAdvisor::draw_line(int32_t a, int32_t b, uint32_t color) {
 			}
 		}
 	}
-	civ3::engine::opengl_set_line_width(gl, 3);
-	civ3::engine::opengl_set_color(gl, color);
-	civ3::engine::opengl_draw_line(gl, x1, y1, x2, y2);
+	gl->set_line_width(3);
+	gl->set_color(color);
+	gl->draw_line(x1, y1, x2, y2);
 	for (const int32_t at : {b + a * 8, a + b * 8}) {
 		int32_t& count = self->line_counts[at];
 		count = count + 1;
@@ -286,13 +286,13 @@ void ForeignAdvisor::draw_triangle(int32_t a, int32_t b, int32_t d, uint32_t col
 	const int32_t to_x = covered() ? cx + (0x16b - cx) / 2 : cx;
 	const int32_t to_y = covered() ? cy + (0x15e - cy) / 2 : cy;
 	count_crossing(a, b, d);
-	civ3::engine::opengl_set_line_width(gl, 3);
-	civ3::engine::opengl_set_color(gl, color);
-	civ3::engine::opengl_stipple_on(gl);
-	civ3::engine::opengl_draw_line(gl, x1, y1, to_x, to_y);
-	civ3::engine::opengl_draw_line(gl, x2, y2, to_x, to_y);
-	civ3::engine::opengl_stipple_off(gl);
-	civ3::engine::opengl_draw_line(gl, x3, y3, to_x, to_y);
+	gl->set_line_width(3);
+	gl->set_color(color);
+	gl->stipple_on();
+	gl->draw_line(x1, y1, to_x, to_y);
+	gl->draw_line(x2, y2, to_x, to_y);
+	gl->stipple_off();
+	gl->draw_line(x3, y3, to_x, to_y);
 }
 
 namespace {
@@ -388,7 +388,7 @@ void ForeignAdvisor::draw_leaders() {
 	uint8_t* const buffer = buffer_storage;
 	Surface* surface = self->form();
 	const auto draw = [&](Sprite* sprite, int32_t x, int32_t y) {
-		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		sprite->draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	};
 	const auto slot = [&](int32_t k) -> decltype(auto) { return self->compared[k]; };
 	const int32_t hot = self->hover_leader;
@@ -453,21 +453,21 @@ struct Legend {
 	void show(char* text, int32_t y, uint32_t colour, bool dashed = false) {
 		Surface* surface = self->form();
 		LineRenderer* gl = &the_line_renderer();
-		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
+		surface->Surface::set_style0(colour, ~0u, 2, 2);
 		set(buffer, text);
-		civ3::engine::surface_draw_text_centered_in(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(buffer)));
-		const auto width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, buffer));
+		surface->Surface::draw_text_centered_in(font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(buffer)));
+		const auto width = static_cast<int32_t>(surface->Surface::text_width(buffer));
 		const int32_t inset = (0x9b - width) / 2;
-		civ3::engine::opengl_set_color(gl, colour);
+		gl->set_color(colour);
 		const int32_t left = inset + 0x302, right = 0x3b6 - inset;
-		if (dashed) civ3::engine::opengl_stipple_on(gl);
-		civ3::engine::opengl_draw_line(gl, 0x302, y + 5, left, y + 5);
-		if (dashed) civ3::engine::opengl_stipple_off(gl);
-		civ3::engine::opengl_set_line_width(gl, 1);
-		civ3::engine::opengl_draw_line(gl, left, y, left, y + 10);
-		civ3::engine::opengl_draw_line(gl, right, y, right, y + 10);
-		civ3::engine::opengl_set_line_width(gl, 3);
-		civ3::engine::opengl_draw_line(gl, right, y + 5, 0x3b6, y + 5);
+		if (dashed) gl->stipple_on();
+		gl->draw_line(0x302, y + 5, left, y + 5);
+		if (dashed) gl->stipple_off();
+		gl->set_line_width(1);
+		gl->draw_line(left, y, left, y + 10);
+		gl->draw_line(right, y, right, y + 10);
+		gl->set_line_width(3);
+		gl->draw_line(right, y + 5, 0x3b6, y + 5);
 	}
 
 	// The dashed legend's second line: the words under it.
@@ -475,9 +475,9 @@ struct Legend {
 		Surface* surface = self->form();
 		font = civ3::ui::font_get(10, 0);
 		set(buffer, self->labels[Label::triangle].ptr());
-		civ3::engine::surface_draw_text_at(surface, font, buffer, 0x302, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(buffer)));
+		surface->Surface::draw_text_at(font, buffer, 0x302, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(buffer)));
 		set(buffer, self->labels[Label::triangle_right].ptr());
-		civ3::engine::surface_draw_text_right_width_with_font(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(buffer)));
+		surface->Surface::draw_text_right_width_with_font(font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(buffer)));
 	}
 };
 
@@ -488,7 +488,7 @@ void show_box(CheckBox* box) {
 }
 
 void tab_sprite(ForeignAdvisor* self, Sprite* sprite) {
-	civ3::engine::sprite_draw(sprite, self->form(), 0x2df, 0x122, nullptr);
+	sprite->draw(self->form(), 0x2df, 0x122, nullptr);
 }
 
 // A tab's title: the hovered or plain colour's text at x.
@@ -497,8 +497,8 @@ void tab_title(ForeignAdvisor* self, DrawingFont* font, uint32_t text, int32_t x
 	char* const temp = civ3::temp_str().ptr();
 	set_temp(self->labels[static_cast<int32_t>(text)].ptr());
 	const uint32_t color = self->hover_tab == hover ? 0x80005960 : 0x80000000;
-	civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2);
-	civ3::engine::surface_draw_text_at(surface, font, temp, static_cast<uint32_t>(x), 0x128, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::set_style0(color, ~0u, 2, 2);
+	surface->Surface::draw_text_at(font, temp, static_cast<uint32_t>(x), 0x128, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 // The title of the tab shown.
@@ -506,9 +506,9 @@ void this_tab(ForeignAdvisor* self, DrawingFont* font, uint32_t text, int32_t x)
 	Surface* surface = self->form();
 	char* const temp = civ3::temp_str().ptr();
 	civ3::temp_str()[0] = 0;
-	civ3::engine::surface_set_style0(surface, 0x800001d7, ~0u, 2, 2);
+	surface->Surface::set_style0(0x800001d7, ~0u, 2, 2);
 	civ3::temp_str().append(self->labels[static_cast<int32_t>(text)].view());
-	civ3::engine::surface_draw_text_at(surface, font, temp, static_cast<uint32_t>(x), 0x128, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_at(font, temp, static_cast<uint32_t>(x), 0x128, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 } // namespace
@@ -525,8 +525,8 @@ void ForeignAdvisor::draw_relations_panel() {
 	this_tab(self, font, Label::tab_relations, 0x2e7);
 	tab_title(self, font, Label::tab_trade, 0x32f, 0);
 	tab_title(self, font, Label::tab_deals, 0x37b, 2);
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
-	civ3::engine::opengl_set_line_width(&the_line_renderer(), 3);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
+	the_line_renderer().set_line_width(3);
 	font = civ3::ui::font_get(0xe, 0);
 	Legend legend{self, buffer.ptr(), font, depth};
 
@@ -601,8 +601,8 @@ void ForeignAdvisor::draw_trade_panel() {
 	tab_title(self, font, Label::tab_relations, 0x2e7, 1);
 	tab_title(self, font, Label::tab_deals, 0x37b, 2);
 	font = civ3::ui::font_get(0xe, 0);
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
-	civ3::engine::opengl_set_line_width(&the_line_renderer(), 3);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
+	the_line_renderer().set_line_width(3);
 	font = civ3::ui::font_get(0xe, 0);
 	Legend legend{self, buffer.ptr(), font, depth};
 	legend.show(self->labels[Label::trading].ptr(), 0x14e, 0x8000001f);
@@ -641,12 +641,12 @@ void ForeignAdvisor::draw_deals_panel() {
 	font = civ3::ui::font_get(0xc, 0);
 	tab_title(self, font, Label::tab_trade, 0x32f, 0);
 	tab_title(self, font, Label::tab_relations, 0x2e7, 1);
-	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
 
 	const auto wrapped = [&](uint32_t text, int32_t y) {
 		const int32_t width = art_assets::foreign_deals_sprite().width - 0x14;
 		set_temp(self->labels[static_cast<int32_t>(text)].ptr());
-		civ3::engine::surface_draw_wrapped_at(surface, temp, 0x2e9, y, width);
+		surface->Surface::draw_wrapped_at(temp, 0x2e9, y, width);
 	};
 	const int16_t chosen = self->deals_of;
 	if (chosen == -1) {
@@ -661,7 +661,7 @@ void ForeignAdvisor::draw_deals_panel() {
 	}
 	const int32_t top = 0x155 - self->deals_scroll;
 	TripleNode* theirs = deals(other, m), *ours = deals(m, other);
-	civ3::engine::surface_set_clip_size(surface, 0x2e9, 0x155, 0xcc, 0xb2);
+	surface->Surface::set_clip_size(0x2e9, 0x155, 0xcc, 0xb2);
 	int32_t y = top;
 	// A deal's item: its colour fades as its turns run out; its turns left, in
 	// brackets, before its text.
@@ -676,7 +676,7 @@ void ForeignAdvisor::draw_deals_panel() {
 			const uint32_t w = ((green - static_cast<uint32_t>(step)) & 0xff) >> 3;
 			color = (((w | 0xffe00000u) << 5 | w) << 5) | w;
 		}
-		civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2);
+		surface->Surface::set_style0(color, ~0u, 2, 2);
 		const int32_t left = the_game().turn;
 		temp_str()[0] = 0;
 		if (left < until) {
@@ -690,10 +690,10 @@ void ForeignAdvisor::draw_deals_panel() {
 		the_diplomacy_form().deal_item_text(temp, node->item[0], node->item[1], node->item[2]);
 		const uint32_t n = static_cast<uint32_t>(civ3::temp_str().size());
 		if (right)
-			civ3::engine::surface_draw_text_right(surface, temp, 0x3b5, static_cast<uint32_t>(y), static_cast<int32_t>(n));
+			surface->Surface::draw_text_right(temp, 0x3b5, static_cast<uint32_t>(y), static_cast<int32_t>(n));
 		else
-			civ3::engine::surface_draw_text(surface, temp, 0x2e9, static_cast<uint32_t>(y), static_cast<int32_t>(n));
-		y += static_cast<int32_t>(civ3::engine::surface_line_height(surface));
+			surface->Surface::draw_text(temp, 0x2e9, static_cast<uint32_t>(y), static_cast<int32_t>(n));
+		y += static_cast<int32_t>(surface->Surface::line_height());
 	};
 	if (theirs) {
 		while (ours) {
@@ -710,8 +710,8 @@ void ForeignAdvisor::draw_deals_panel() {
 			}
 			if (!theirs) break;
 			if (ours) {
-				civ3::engine::window_fill_rect(static_cast<civ3::Form*>(self), 0x2e9, static_cast<uint32_t>(y), 0xcc, 4, 0x80007e94);
-				y += static_cast<int32_t>(civ3::engine::surface_baseline_height(surface));
+				static_cast<civ3::Form*>(self)->Form::fill_rect(0x2e9, static_cast<uint32_t>(y), 0xcc, 4, 0x80007e94);
+				y += static_cast<int32_t>(surface->Surface::baseline_height());
 			}
 		}
 	}
@@ -724,20 +724,20 @@ void ForeignAdvisor::draw_deals_panel() {
 		static_cast<::civ3::Window*>(bar)->open(0);
 	}
 	if (deals(other, m)) {
-		civ3::engine::surface_set_style0(surface, 0x8000001f, ~0u, 2, 2);
+		surface->Surface::set_style0(0x8000001f, ~0u, 2, 2);
 		temp_str()[0] = 0;
 		civ3::temp_str().append(cstr::view((player(other)->leader_name())));
 		civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
 		civ3::temp_str().append(cstr::view((civ3::labels::get(0x344))));
-		civ3::engine::surface_draw_text(surface, temp, 0x2e9, 0x145, static_cast<int32_t>(civ3::temp_str().size()));
+		surface->Surface::draw_text(temp, 0x2e9, 0x145, static_cast<int32_t>(civ3::temp_str().size()));
 	}
 	if (!deals(m, other)) return;
-	civ3::engine::surface_set_style0(surface, 0x8000001f, ~0u, 2, 2);
+	surface->Surface::set_style0(0x8000001f, ~0u, 2, 2);
 	temp_str()[0] = 0;
 	civ3::temp_str().append(cstr::view((civ3::labels::get(0x32c))));
 	civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
 	civ3::temp_str().append(cstr::view((civ3::labels::get(0x340))));
-	civ3::engine::surface_draw_text_right(surface, temp, 0x3b5, 0x145, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_right(temp, 0x3b5, 0x145, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 void ForeignAdvisor::draw_title() {
@@ -747,8 +747,8 @@ void ForeignAdvisor::draw_title() {
 	UiRect* box = &box_storage;
 	Surface* surface = self->form();
 	char* const temp = civ3::temp_str().ptr();
-	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
-	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
+	surface->Surface::set_font(civ3::ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
+	surface->Surface::set_style0(0x80000000, ~0u, 2, 2);
 	set_temp(self->labels[Label::title].ptr());
 	box->left = 0xf7;
 	box->top = 0x15;
@@ -757,8 +757,8 @@ void ForeignAdvisor::draw_title() {
 	civ3::engine::text_spread(temp, 0x104, 0x20, 2);
 	engine::WindowSurface* art = static_cast<civ3::engine::WindowSurface*>(advisor_background().jgl_surface);
 	const uint32_t width = art ? art->get_width() : 0;
-	civ3::engine::surface_copy_same_area(&advisor_background(), surface, 0, 0x15, width, 0x2f - 0x15);
-	civ3::engine::surface_draw_text_in_rect(surface, temp, static_cast<civ3::Clip*>(box), static_cast<int32_t>(civ3::temp_str().size()));
+	advisor_background().Surface::copy_same_area(surface, 0, 0x15, width, 0x2f - 0x15);
+	surface->Surface::draw_text_in_rect(temp, static_cast<civ3::Clip*>(box), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 void ForeignAdvisor::draw_names() {
@@ -782,14 +782,14 @@ void ForeignAdvisor::draw_names() {
 	};
 	const auto color_of = [&](int32_t p) {
 		const uint32_t color = player(p)->text_color();
-		engine::surface_set_style0(surface, color, ~0u, 2, 2);
+		surface->Surface::set_style0(color, ~0u, 2, 2);
 	};
 	const auto show = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
 		box->left = l;
 		box->top = t;
 		box->right = r;
 		box->bottom = b;
-		civ3::engine::surface_draw_wrapped_text_with_font(surface, font, temp, static_cast<civ3::Clip*>(box));
+		surface->Surface::draw_wrapped_text_with_font(font, temp, static_cast<civ3::Clip*>(box));
 	};
 	const int32_t m = civ3::screen_player();
 	temp_str()[0] = 0;
@@ -819,15 +819,15 @@ void ForeignAdvisor::draw_buttons() {
 	DrawingFont* font = civ3::ui::font_get(0xc, 0);
 	const auto style = [&](bool hovered) {
 		const uint32_t color = hovered ? 0x80005960 : 0x80000000;
-		civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2);
+		surface->Surface::set_style0(color, ~0u, 2, 2);
 	};
 	style(self->hover_all != 0);
 	set_temp(self->labels[Label::all].ptr());
-	civ3::engine::surface_draw_text_left_rect_with_font(surface, font, temp, &self->box_all, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_left_rect_with_font(font, temp, &self->box_all, static_cast<int32_t>(civ3::temp_str().size()));
 	temp_str()[0] = 0;
 	style(self->hover_none != 0);
 	set_temp(self->labels[Label::none].ptr());
-	civ3::engine::surface_draw_text_right_rect_with_font(surface, font, temp, &self->box_none, static_cast<int32_t>(civ3::temp_str().size()));
+	surface->Surface::draw_text_right_rect_with_font(font, temp, &self->box_none, static_cast<int32_t>(civ3::temp_str().size()));
 	temp_str()[0] = 0;
 }
 
@@ -841,15 +841,15 @@ void ForeignAdvisor::draw() {
 		self->mode_1_boxes[k] =
 		    self->check_boxes[static_cast<int32_t>(k + 6)].marked_id(0) != 0;
 	engine::WindowSurface* jgl = static_cast<civ3::engine::WindowSurface*>(self->form()->jgl_surface);
-	civ3::engine::form_clear(static_cast<civ3::Form*>(self), jgl ? jgl->get_clear_colour() : 0xff);
+	static_cast<civ3::Form*>(self)->Form::clear(jgl ? jgl->get_clear_colour() : 0xff);
 	engine::WindowSurface* art = static_cast<civ3::engine::WindowSurface*>(advisor_background().jgl_surface);
 	const uint32_t height = art ? art->get_height() : 0;
 	engine::WindowSurface* art_2 = static_cast<civ3::engine::WindowSurface*>(advisor_background().jgl_surface);
 	const int32_t width = art_2 ? static_cast<int32_t>(art_2->get_width()) : 0;
-	civ3::engine::surface_copy_same_area(&advisor_background(), surface, 0x42, 0, static_cast<uint32_t>(width - 0x42), height);
+	advisor_background().Surface::copy_same_area(surface, 0x42, 0, static_cast<uint32_t>(width - 0x42), height);
 	draw_title();
-	civ3::engine::opengl_init(&the_line_renderer(), surface);
-	civ3::engine::opengl_set_opacity(&the_line_renderer(), 0x80);
+	the_line_renderer().init(surface);
+	the_line_renderer().set_opacity(0x80);
 	draw_names();
 	const int32_t mode = self->mode;
 	if (mode == 0)
@@ -962,7 +962,7 @@ void ForeignAdvisor::on_move(int32_t x, int32_t y) {
 		if (self->hover_leader != -1) {
 			if (cursors) set_city_cursor(self);
 		} else if (self->cursor_set) {
-			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
+			static_cast<civ3::Window*>(self)->Window::set_cursor(0x7f00);
 			self->cursor_set = 0;
 		}
 	}
@@ -1053,13 +1053,13 @@ void ForeignAdvisor::on_left(int32_t x, int32_t y) {
 	const auto hide = [&](RelationBox first, uint32_t n) {
 		for (uint32_t k = 0; k < n; ++k) {
 			Window* window = self->check_boxes[static_cast<int32_t>(static_cast<uint32_t>(first) + k)].window();
-			if (civ3::engine::window_shown(window)) window->close();
+			if (window->Window::shown()) window->close();
 		}
 	};
 	const auto show = [&](RelationBox first, uint32_t n, bool refresh) {
 		for (uint32_t k = 0; k < n; ++k) {
 			Window* window = self->check_boxes[static_cast<int32_t>(static_cast<uint32_t>(first) + k)].window();
-			if (civ3::engine::window_shown(window)) continue;
+			if (window->Window::shown()) continue;
 			window->open(0);
 			if (refresh) self->check_boxes[static_cast<int32_t>(static_cast<uint32_t>(first) + k)].window()->refresh();
 		}
@@ -1115,7 +1115,7 @@ void ForeignAdvisor::on_left(int32_t x, int32_t y) {
 		const RelationBox first = mode == 0 ? RelationBox::war : RelationBox::trading;
 		for (uint32_t k = 0, n = mode == 0 ? 6 : 3; k < n; ++k) {
 			CheckBox* one = &self->check_boxes[static_cast<int32_t>(static_cast<uint32_t>(first) + k)];
-			if (civ3::engine::window_shown(one->window())) one->set_checked(on);
+			if (one->window()->Window::shown()) one->set_checked(on);
 		}
 	};
 	mark(&self->box_all, 1);
@@ -1335,7 +1335,7 @@ bool ForeignAdvisor::advice_text(int32_t which, int32_t kind) {
 	}
 	const int32_t other = compared(which);
 	Player* them = player(other);
-	civ3::engine::surface_reset_links(static_cast<civ3::Surface*>(static_cast<ForeignAdvisor*>(self)));
+	(static_cast<civ3::Surface*>(static_cast<ForeignAdvisor*>(self)))->Surface::reset_links();
 	// The text parameters' last two arguments go on the stack before the
 	// text is asked for.
 	const auto param = [&](uint32_t n, char* text) { civ3::engine::text_param_string(n, text, -1, -1); };
@@ -1524,7 +1524,7 @@ void civ3::ui::ForeignAdvisor::destruct() {
 	destruct_boxes(0, relation_box_count);
 	civ3::ui::button_destruct(&screen->close_button);
 	civ3::ui::button_destruct(&screen->more_civs_button);
-	civ3::engine::dataio_destruct(static_cast<ForeignRecord*>(screen));
+	static_cast<ForeignRecord*>(screen)->DataIO::destruct();
 	civ3::ui::destruct_advisor_base(static_cast<Advisor*>(a));
 }
 // The deleting destructor (the vtable's slot 0).

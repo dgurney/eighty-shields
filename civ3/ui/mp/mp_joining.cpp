@@ -83,7 +83,7 @@ void civ3::MpJoining::destruct() {
 	new (self) civ3::MpJoining;
 	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	ui::button_destruct(&self->cancel_button);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::MpJoining::setup() {
@@ -98,13 +98,13 @@ void civ3::MpJoining::setup() {
 	rect->top = top;
 	rect->right = left + width;
 	rect->bottom = top + height;
-	civ3::engine::window_set_rect(self, rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	self->Form::set_rect(rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::surface_construct(surface);
 	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
-	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
-		civ3::engine::sprite_copy_surface(&self->cancel_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
-	civ3::engine::surface_release(surface);
+		self->cancel_sprites[k].copy_surface(surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
+	surface->Surface::release_surface();
 	Sprite* image = &self->cancel_sprites[0];
 	const int32_t w = image->width, h = image->height;
 	Button* button = &self->cancel_button;
@@ -112,7 +112,7 @@ void civ3::MpJoining::setup() {
 	button->create_button(static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
-	civ3::engine::surface_set_font(button, font, nullptr, nullptr, nullptr);
+	button->Surface::set_font(font, nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(button)->refresh();
 	static_cast<::civ3::Window*>(button)->close();
 	static_cast<::civ3::Window*>(button)->open(0);
@@ -151,17 +151,17 @@ void civ3::MpJoining::paint() {
 	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	Clip* rect = jgl_surface ? jgl_surface->bounds_rect() : nullptr;
-	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
+	surface->Surface::draw_sprite_frame(rect, &the_popup_frame());
 	line[0] = 0;
 	line.assign(cstr::view((civ3::labels::get(labels::connecting_to_game))));
-	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, 0x17c);
+	surface->Surface::draw_wrapped_at(line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), MpJoining::timeout - self->seconds);
 	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
-	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;
-	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, 0x17c);
+	const int32_t y = static_cast<int32_t>(surface->Surface::baseline_height()) * 2 + 0xe;
+	surface->Surface::draw_wrapped_at(temp, 0xa, y, 0x17c);
 }
 
 int32_t civ3::MpJoining::on_key(int32_t unused, int32_t key) {

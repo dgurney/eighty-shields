@@ -289,7 +289,7 @@ void civ3::Player::name_next_city(char* name, City* city) {
 	char* const temp = civ3::temp_str().ptr();
 	const auto language = [&] { return civ3::language(); };
 	const auto label = [&] {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::new_city / 4)]);
+		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(civ3::labels::new_city / 4)]);
 	};
 	name[0] = 0;
 	int32_t n = p->next_city_name;

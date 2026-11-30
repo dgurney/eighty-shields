@@ -216,7 +216,7 @@ void civ3::Unit::work_simple_job(int32_t job) {
 	u->job = job;
 	u->moves_used = u->max_move_points();
 	if (game->player_bits & civ3::bit(screen_id()))
-		civ3::engine::unit_set_worker_animation(&civ3::the_unit_art(), u, static_cast<uint32_t>(job));
+		civ3::the_unit_art().set_worker_animation(u, static_cast<uint32_t>(job));
 
 	int32_t done = 0;
 	walk(&next, u->x, u->y, [&](int32_t id) {
@@ -308,7 +308,7 @@ void civ3::Unit::work_simple_job(int32_t job) {
 		t->set_flags(features, harvested_bit, -1, -1);
 	}
 	redraw_if_seen(u, x, y);
-	civ3::engine::unit_clear_worker_animation(&civ3::the_unit_art(), u);
+	civ3::the_unit_art().clear_worker_animation(u);
 }
 
 // The worker's player's new building at its place, then the worker gone.
@@ -439,7 +439,7 @@ bool civ3::Player::can_do_worker_job(int32_t job, int32_t x, int32_t y, bool ask
 	if (!tile()->has_colony()) return true;
 	if (job != Job::airfield && job != Job::radar_tower && job != Job::outpost) return true;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(civ3::labels::colony / 4)];
-	text_param(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
+	text_param(civ3::the_text_buffer().check_ptr(label));
 	return confirmed();
 }
 

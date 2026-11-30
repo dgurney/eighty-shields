@@ -17,32 +17,31 @@ struct FileDialog {
 	FixedString<4> extension;          // 0x418, given to a name without one, or none
 	FixedString<0x104> folder;         // 0x41c, the folder to start in, or none for the current one
 	CIV3_FIELDS(vtable, file, title, unknown_20c, filter, filter_end, extension, folder)
+
+	// The dialog of a file to save to, which asks before it replaces one, and of
+	// one to load, which must be there: it starts at `title`, where it has one,
+	// in `folder`. The chosen file's path in `file` and its name in `title`, and
+	// the one of them `name` asks for; null where the player cancels. The second
+	// argument nothing reads.
+	char* save(bool name, uint32_t);
+	char* open(bool name, uint32_t);
+	// The destructor, which only sets the vtable, and the deleting one, which
+	// frees the dialog where `flags` has bit 0.
+	void destruct();
+	FileDialog* scalar_deleting_destructor(uint32_t flags);
+	// A pair of the filter added, its description first: 0, or 3 where either
+	// string is null, or 4 where the filter has no room for them.
+	int32_t add_filter(const char* patterns, const char* description);
+	// The extension and the name to start at set, or cleared where null: 0, or
+	// 3 where it is longer than 3 (the extension) or 0x104 (the name) bytes.
+	int32_t set_extension(const char* extension);
+	int32_t set_title(const char* title);
 };
 
 namespace file_dialog {
 
-// The dialog of a file to save to, which asks before it replaces one, and of
-// one to load, which must be there: it starts at `title`, where it has one,
-// in `folder`. The chosen file's path in `file` and its name in `title`, and
-// the one of them `name` asks for; null where the player cancels. The second
-// argument nothing reads.
-char* save(FileDialog* dialog, bool name, uint32_t);
-char* open(FileDialog* dialog, bool name, uint32_t);
-
 // The constructor: no file, title, filter, extension or folder.
 FileDialog* construct(FileDialog* self);
-// The destructor, which only sets the vtable, and the deleting one, which
-// frees the dialog where `flags` has bit 0.
-void destruct(FileDialog* self);
-FileDialog* destroy(FileDialog* self, uint32_t flags);
-
-// A pair of the filter added, its description first: 0, or 3 where either
-// string is null, or 4 where the filter has no room for them.
-int32_t add_filter(FileDialog* self, const char* patterns, const char* description);
-// The extension and the name to start at set, or cleared where null: 0, or
-// 3 where it is longer than 3 (the extension) or 0x104 (the name) bytes.
-int32_t set_extension(FileDialog* self, const char* extension);
-int32_t set_title(FileDialog* self, const char* title);
 
 } // namespace file_dialog
 

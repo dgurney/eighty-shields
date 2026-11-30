@@ -125,13 +125,13 @@ void draw_queue_title(CityForm* self, DrawingFont* font, char* title) {
 	UiRect* rect = jgl ? jgl->bounds_rect() : nullptr;
 	if (!title) return;
 	const int32_t width = rect->right - rect->left;
-	civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(title));
+	surface->Surface::draw_text_centered_in(font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(title));
 }
 
 // The queue's bar drawn below its list.
 void draw_queue_bar(CityForm* self) {
 	const int32_t bottom = list_form(&self->queue_list)->area_bottom;
-	civ3::engine::sprite_draw(&self->queue_bar, queue_surface(self), 3, static_cast<uint32_t>(bottom + 0xa), nullptr);
+	self->queue_bar.draw(queue_surface(self), 3, static_cast<uint32_t>(bottom + 0xa), nullptr);
 }
 
 // The production list's and the queue's window's flags (Window::flags)
@@ -262,7 +262,7 @@ void city_form_draw_production_row(Form* form, int32_t id, int32_t, int32_t x, i
 		return;
 	}
 	if (!sprite) return;
-	civ3::engine::sprite_draw(sprite, surface_of(form), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	sprite->draw(surface_of(form), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 
 uint32_t city_form_draw_production_text(Form* form, int32_t, int32_t, UiRect* box, const char* text) {
@@ -286,17 +286,17 @@ uint32_t city_form_draw_production_text(Form* form, int32_t, int32_t, UiRect* bo
 	const int32_t half = (box->right - box->left) / 2;
 	rect->right = half;
 	Surface* surface = form;
-	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, line.ptr()));
+	const int32_t width = static_cast<int32_t>(surface->Surface::text_width(line.ptr()));
 	if (width < half - rect->left)
 		civ3::set_rect(rect, civ3::get_rect(rect).inflated(0, static_cast<uint32_t>(-12)));
 	else
 		civ3::set_rect(rect, civ3::get_rect(rect).offset(0, 6));
 	rect->left = rect->left + 0x26;
 	rect->right = rect->right + 0x26;
-	civ3::engine::surface_draw_wrapped_text(surface, line.ptr(), static_cast<civ3::Clip*>(rect), nullptr, nullptr);
+	surface->Surface::draw_wrapped_text(line.ptr(), static_cast<civ3::Clip*>(rect), nullptr, nullptr);
 	rect->left = rect->right + 4;
 	rect->right = box->right;
-	civ3::engine::surface_draw_wrapped_text(surface, second, static_cast<civ3::Clip*>(rect), nullptr, nullptr);
+	surface->Surface::draw_wrapped_text(second, static_cast<civ3::Clip*>(rect), nullptr, nullptr);
 	return 1;
 }
 
@@ -496,7 +496,7 @@ void civ3::CityForm::queue_fill() {
 void civ3::CityForm::queue_open() {
 	CityForm* self = this;
 	Form* window = &self->queue_window;
-	civ3::engine::sprite_draw(&self->queue_box, ui::queue_surface(self), 0, 0, nullptr);
+	self->queue_box.draw(ui::queue_surface(self), 0, 0, nullptr);
 	DrawingFont* font = civ3::ui::font_get(0xa, 1);
 	ui::draw_queue_title(self, font, self->queue_texts[0]);
 	static_cast<::civ3::Window*>(window)->open(0);
@@ -539,24 +539,24 @@ void civ3::CityForm::input_key(uint32_t key, uint32_t down) {
 			self->production_list.city_refresh();
 			static_cast<::civ3::Window*>(ui::list_form(&self->production_list))->close();
 			static_cast<::civ3::Window*>(ui::list_form(&self->queue_list))->close();
-			civ3::engine::sprite_draw(&self->queue_box, ui::queue_surface(self), 0, 0, nullptr);
+			self->queue_box.draw(ui::queue_surface(self), 0, 0, nullptr);
 			DrawingFont* font = civ3::ui::font_get(0xa, 1);
 			const uint32_t color = color_held ? 0x80007c00u : 0x80000000u;
-			civ3::engine::surface_set_style0(ui::queue_surface(self), color, ~0u, 2, 2);
+			ui::queue_surface(self)->Surface::set_style0(color, ~0u, 2, 2);
 			ui::draw_queue_title(self, font, title);
 			static_cast<::civ3::Window*>(ui::list_form(&self->production_list))->open(0);
 			static_cast<::civ3::Window*>(ui::list_form(&self->queue_list))->open(0);
 			ui::draw_queue_bar(self);
 		};
-		if ((key & ui::shift_key) && civ3::engine::window_shown(static_cast<civ3::Window*>(window)) && !shift) {
+		if ((key & ui::shift_key) && static_cast<civ3::Window*>(window)->Window::shown() && !shift) {
 			if (down) relabel(true, 0, 1, self->queue_texts[1]);
-		} else if (!down && shift && civ3::engine::window_shown(static_cast<civ3::Window*>(window))) {
+		} else if (!down && shift && static_cast<civ3::Window*>(window)->Window::shown()) {
 			relabel(false, 1, 0, self->queue_texts[0]);
 		}
 		if (!civ3::net::is_multiplayer() && the_tutorial().on)
 			civ3::ui::tutorial_key_check();
 	}
-	civ3::engine::window_route_key(static_cast<civ3::Window*>(self), key, down);
+	static_cast<civ3::Window*>(self)->Window::route_key(key, down);
 }
 
 void civ3::CityForm::wheel(int32_t delta, int32_t x, int32_t y) {

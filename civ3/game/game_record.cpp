@@ -301,7 +301,7 @@ uint32_t civ3::GameBase::read(void* a0) {
 uint32_t civ3::GameBase::record_size() {
 	Game* g = static_cast<civ3::Game*>(this);
 	g->set_block(g, game_block);
-	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(g));
+	uint32_t n = static_cast<civ3::DataIO*>(g)->DataIO::block_record_size();
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count), buildings = static_cast<uint32_t>(civ3::the_scenario().building_count), units = static_cast<uint32_t>(unit_type_count());
 	if (g->continent_count && g->per_continent) n += static_cast<uint32_t>(g->continent_count) * 4;
 	if (techs && g->per_tech_1) n += techs * 4;
@@ -316,7 +316,7 @@ uint32_t civ3::GameBase::record_size() {
 		if (g->unit_type_kinds_often) n += units * 4;
 	}
 	if (techs && g->tech_kinds) n += techs * 4;
-	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(&g->date));
+	n += static_cast<civ3::DataIO*>(&g->date)->DataIO::block_record_size();
 	n += static_cast<::civ3::DataIO*>(&g->plague)->record_size();
 	return static_cast<int32_t>(n + 8);
 }
@@ -353,19 +353,19 @@ uint32_t civ3::Plague::write(void* bytes) {
 uint32_t civ3::Plague::record_size() {
 	civ3::Plague* p = this;
 	p->set_block(p, plague_version);
-	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(p));
+	uint32_t n = static_cast<civ3::DataIO*>(p)->DataIO::block_record_size();
 	p->set_block(p, plague_fields);
-	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(p));
-	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(&p->start));
-	return n + civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(&p->checked));
+	n += static_cast<civ3::DataIO*>(p)->DataIO::block_record_size();
+	n += static_cast<civ3::DataIO*>(&p->start)->DataIO::block_record_size();
+	return n + static_cast<civ3::DataIO*>(&p->checked)->DataIO::block_record_size();
 }
 // Its destructor: its dates' DataIOs', then its own; and its deleting
 // destructor (slot 0).
 void civ3::Plague::destruct() {
 	Plague* p = this;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&p->checked));
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&p->start));
-	civ3::engine::dataio_destruct(p);
+	static_cast<civ3::DataIO*>(&p->checked)->DataIO::destruct();
+	static_cast<civ3::DataIO*>(&p->start)->DataIO::destruct();
+	p->DataIO::destruct();
 }
 civ3::DataIO* civ3::Plague::delete_this(uint32_t flags) {
 	Plague* p = this;

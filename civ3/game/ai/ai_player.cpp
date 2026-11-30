@@ -421,7 +421,7 @@ civ3::Unit* civ3::Player::unit_to_disband() {
 					const int32_t have = map::count_units_at(int32_t{city->x}, int32_t{city->y}, 1u, defender, -1, -1);
 					if (have <= static_cast<int32_t>(city->defenders_wanted())) v /= 8;
 				}
-				const int32_t guards = u->count_at(3, 1, -1, -1);
+				const int32_t guards = units::count_at(u, 3, 1, -1, -1);
 				if (guards <= 1) v /= 256;
 				else if (guards == 2) v /= 64;
 				else if (static_cast<uint8_t>(p->find_enemy_near(static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, static_cast<int32_t*>(nullptr))))

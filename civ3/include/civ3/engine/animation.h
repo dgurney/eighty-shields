@@ -92,6 +92,11 @@ struct AnimationSummary {
 	int32_t to_y;
 	Float<float> unknown_2c;
 	CIV3_FIELDS(vtable, direction, queued_kind, tile_x, tile_y, x, y, playing_direction, kind, to_x, to_y, unknown_2c)
+
+	bool complete();
+	void arrive();
+	AnimationSummary* scalar_deleting_destructor(uint32_t flags);
+	void destruct();
 };
 
 struct Animation;
@@ -164,12 +169,38 @@ struct AnimationBase : AnimationSummary {
 	AnimationSummary* summary() const { return const_cast<AnimationBase*>(this); }
 	UnitTypeArt* art() const { return static_cast<UnitTypeArt*>(info); }
 	void set_pending_bits(uint32_t bits) { pending.stored = std::bit_cast<float>(bits); }
+
+	void destruct();
+	AnimationBase* scalar_deleting_destructor(uint32_t flags);
 };
 
 struct Animation : AnimationBase {
 	Animation();
 	Vtable class_vtable() const override;
 	uint32_t update(uint32_t) override;
+
+	void set_position(int32_t x, int32_t y);
+	// Where it goes (0x00403a70): to_x and to_y of the map's pixels at (x, y),
+	// as animation_set_position puts x and y: 64 and 32 more.
+	void set_target(int32_t x, int32_t y);
+	void set_race(int32_t race);
+	uint32_t set_info(UnitTypeArt*);
+	Palette* player_palette(int32_t player);
+	void hold_position();
+	uint32_t has_launch();
+	uint32_t has_drop();
+	uint32_t show_attack_once();
+	uint32_t load_sounds();
+	void sounds_release();
+	void destruct();
+	Animation* scalar_deleting_destructor(uint32_t flags);
+	uint32_t play(int32_t kind, uint32_t direction);
+	uint32_t step_move();
+	uint32_t step_still();
+	void step_turn();
+	uint32_t run();
+	Sprite* decode_frame(uint32_t direction, int32_t frame);
+	void draw_extra(Surface* surface, int32_t x, int32_t y, uint8_t scale);
 };
 
 // The animations' info (0x006654e8, C3X's Animation_Info's first part): what
@@ -188,6 +219,8 @@ struct AnimationInfoBase {
 	uint32_t unknown_20;               // 0x20, which slot 0x4c gives
 	uint32_t unknown_24;               // 0x24, which slot 0x50 gives
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24)
+
+	void destruct();
 };
 struct AnimationInfo : AnimationInfoBase {
 	AnimationInfo();
@@ -195,6 +228,8 @@ struct AnimationInfo : AnimationInfoBase {
 	void delete_with(uint32_t flags) override;
 	virtual uint32_t read_ini(const char* path, uint32_t flags);
 	virtual const char* ini_path();
+
+	void destruct();
 };
 
 // A unit type's art (0x006654ac, the rest of C3X's Animation_Info), which
@@ -230,39 +265,31 @@ struct UnitTypeArt : AnimationInfo {
 	            flcs2, loaded, loaded2, sounds, sound_paths, frame_lengths, frame_counts, unknown_1f4, users, release_countdown, show_launch,
 	            show_drop, show_attack_once)
 	AnimationInfo* info() const { return const_cast<UnitTypeArt*>(this); }
+
+	uint32_t has(uint32_t kind);
+	uint32_t stop_sound(uint32_t kind, Animation* animation);
+	// Its art's value of `kind` (0x004058b0): the element of the art's array at
+	// 0x1e4, unchecked: the kind's FLC header's frames_per_direction, or 1, as
+	// the INI's reader adds them (0x00404ff3, 0x00404db6).
+	int32_t frame_count(int32_t kind);
+	// Its art's frame length of `kind` (0x004058c0): the float element of
+	// frame_lengths, returned as double in ST(0).
+	double frame_length(int32_t kind);
+	uint32_t centre_x(uint32_t animation_kind);
+	uint32_t centre_y(uint32_t animation_kind);
+	uint32_t play_sound(uint32_t kind, Animation* animation);
+
+	uint32_t reset();
+	void destruct();
+	uint32_t load_flc(const char* path, uint32_t flags);
+	uint32_t finish();
 };
 
 namespace engine {
 
-void animation_set_position(Animation* animation, int32_t x, int32_t y);
-bool animation_complete(AnimationSummary* summary);
-void animation_arrive(AnimationSummary* summary);
-uint32_t unit_type_art_has(UnitTypeArt* art, uint32_t kind);
-uint32_t unit_type_art_stop_sound(UnitTypeArt* art, uint32_t kind, Animation* animation);
-
 } // namespace engine
 
 namespace animations {
-
-// Where it goes (0x00403a70): to_x and to_y of the map's pixels at (x, y),
-// as animation_set_position puts x and y: 64 and 32 more.
-void set_target(Animation* self, int32_t x, int32_t y);
-
-// Its art's value of `kind` (0x004058b0): the element of the art's array at
-// 0x1e4, unchecked: the kind's FLC header's frames_per_direction, or 1, as
-// the INI's reader adds them (0x00404ff3, 0x00404db6).
-int32_t art_frame_count(UnitTypeArt* info, int32_t kind);
-
-// Its art's frame length of `kind` (0x004058c0): the float element of
-// frame_lengths, returned as double in ST(0).
-double art_frame_length(UnitTypeArt* info, int32_t kind);
-
-// The units' art's load (unit_art_load_animation) of an effect's animation
-// of `kind` into `animation` (0x004069e0), a city's or a tile's effect's:
-// 1 disorder, 2 fireworks, 3 to 6 the hits, 7 a miss, 8 a miss on water,
-// 9 smoulder, 10 an eruption, 11 plague; nothing for another, which
-// returns kind - 1.
-uint32_t load_effect(UnitArt* art, Animation* animation, int32_t kind);
 
 } // namespace animations
 
@@ -270,47 +297,11 @@ uint32_t load_effect(UnitArt* art, Animation* animation, int32_t kind);
 
 namespace civ3::engine {
 
-void animation_set_race(Animation*, int32_t race);
-uint32_t animation_set_info(Animation*, UnitTypeArt*);
-Palette* animation_player_palette(Animation*, int32_t player);
-void animation_hold_position(civ3::Animation* a);
-uint32_t animation_has_launch(civ3::Animation* animation);
-uint32_t animation_has_drop(civ3::Animation* animation);
-uint32_t animation_show_attack_once(civ3::Animation* animation);
-uint32_t unit_type_art_centre_x(civ3::UnitTypeArt* info, uint32_t animation_kind);
-uint32_t unit_type_art_centre_y(civ3::UnitTypeArt* info, uint32_t animation_kind);
-uint32_t animation_load_sounds(civ3::Animation* a);
-void animation_sounds_release(Animation* animation);
-
 civ3::Animation* animation_construct(civ3::Animation* a);
-void animation_destruct(civ3::Animation* a);
 civ3::AnimationBase* animation_base_construct(civ3::AnimationBase* a);
 void flc_player_destruct(civ3::FlcPlayer* player);
-void animation_base_destruct(AnimationBase* animation);
-void animation_info_destruct(AnimationInfo* info);
-DwordList* animation_list_delete(DwordList* self, uint32_t flags);
-DwordList* unit_art_palettes_delete(DwordList* self, uint32_t flags);
-DwordList* unit_art_sheets_delete(DwordList* self, uint32_t flags);
 
-Animation* animation_delete(Animation*, uint32_t flags);
-FlcPlayer* flc_player_delete(FlcPlayer*, uint32_t flags);
-AnimationBase* animation_base_delete(AnimationBase*, uint32_t flags);
-AnimationInfo* animation_info_delete(AnimationInfo*, uint32_t flags);
-AnimationSummary* animation_summary_delete(AnimationSummary*, uint32_t flags);
-AnimationInfoBase* animation_info_base_delete(AnimationInfoBase*, uint32_t flags);
 AnimationSummary* animation_summary_construct(AnimationSummary*);
 AnimationInfoBase* animation_info_base_construct(AnimationInfoBase*);
-void animation_summary_destruct(AnimationSummary*);
-void animation_info_base_destruct(AnimationInfoBase*);
-
-uint32_t animation_play(civ3::Animation* a, int32_t kind, uint32_t direction);
-uint32_t animation_step_move(civ3::Animation* a);
-uint32_t animation_step_still(civ3::Animation* a);
-void animation_step_turn(civ3::Animation* a);
-uint32_t animation_run(civ3::Animation* a);
-uint32_t animation_update(Animation* animation, uint32_t seconds_bits);
-Sprite* animation_decode_frame(Animation* animation, uint32_t direction, int32_t frame);
-void animation_draw_extra(Animation* animation, Surface* surface, int32_t x, int32_t y, uint8_t scale);
-uint32_t unit_type_art_play_sound(UnitTypeArt* art, uint32_t kind, Animation* animation);
 
 } // namespace civ3::engine

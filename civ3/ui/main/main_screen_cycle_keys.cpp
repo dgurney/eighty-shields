@@ -134,7 +134,7 @@ void civ3::MainScreen::cancel() {
 	if (static_cast<uint32_t>(popup->show(0, 0))) {
 		ui::close_popups(false);
 		quit_game() = 1;
-		civ3::engine::timer_stop(&self->turn_timer);
+		self->turn_timer.stop();
 		if (SoundProxy* music = map_music()) music->stop();
 	}
 	static_cast<GamePopup*>(popup)->GamePopup::destruct();

@@ -35,7 +35,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 	Surface* source = a.source;
 	const int32_t x = a.x, y = a.y, width = a.width, height = a.height;
 	if (!source || !source->jgl_surface || !drawing_surface(source)->lock_pixels()) return 3;
-	civ3::engine::sprite_release(sprite);
+	sprite->release();
 	if (!width || !height) return 3;
 	JglSurface* jgl = drawing_surface(source);
 	// The surface stays taken on these returns, as the original leaves it.
@@ -116,7 +116,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 	const uint32_t cut_height = static_cast<uint32_t>(sprite->trimmed_height);
 	void* const buffer = civ3::crt::malloc(cut_height * cut_width);
 	if (!buffer) {
-		civ3::engine::sprite_release(sprite);
+		sprite->release();
 		return 4;
 	}
 	row = at(x + sprite->origin_x, y + sprite->origin_y);
@@ -134,7 +134,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 	const uint32_t loaded = drawing_sprite(sprite)->create(static_cast<const uint8_t*>(buffer), cut_width, cut_height, 8, a.flags, palette);
 	if (loaded) {
 		// The copy's block stays, as the original leaves it.
-		civ3::engine::sprite_release(sprite);
+		sprite->release();
 		return loaded;
 	}
 	civ3::crt::free(buffer);
@@ -150,12 +150,14 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 // trimming, 4 where the copy's block cannot be had, else what the sprite's
 // load gives. The sprite keeps the rectangle's size, and the trimmed one and
 // where it starts in it as its cut size and origin.
-uint32_t civ3::engine::sprite_capture8(Sprite* sprite, Surface* source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags, uint32_t trim) {
+uint32_t civ3::Sprite::capture8(Surface* source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags, uint32_t trim) {
+	Sprite* sprite = this;
 	return capture(sprite, {source, x, y, width, height, transparent, transparent, transparent,
 	                           flags, static_cast<uint8_t>(trim) != 0, false});
 }
 // The ranged capture replaces pixels from low to high with index.
-uint32_t civ3::engine::sprite_capture_scaled8(Sprite* sprite, Surface* source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t index, int32_t low, int32_t high, uint32_t flags, uint32_t trim) {
+uint32_t civ3::Sprite::capture_scaled8(Surface* source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t index, int32_t low, int32_t high, uint32_t flags, uint32_t trim) {
+	Sprite* sprite = this;
 	return capture(sprite, {source, x, y, width, height, index, low, high,
 	                           flags, static_cast<uint8_t>(trim) != 0, true});
 }

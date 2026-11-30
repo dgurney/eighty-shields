@@ -117,7 +117,7 @@ uint8_t civ3::MainScreen::show_tile(int32_t x, int32_t y) {
 void civ3::MainScreen::center_on(int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always) {
 	MainScreen* self = this;
 	// Not under the city screen of a network game, unless asked.
-	if (civ3::engine::window_shown(static_cast<civ3::Window*>(&the_city_form())) && static_cast<uint8_t>(civ3::net::is_multiplayer()) &&
+	if (static_cast<civ3::Window*>(&the_city_form())->Window::shown() && static_cast<uint8_t>(civ3::net::is_multiplayer()) &&
 	    !always)
 		return;
 	// A tile off the diagonal grid is taken for the one beside it.
@@ -261,8 +261,8 @@ void civ3::MainScreen::edge_scroll() {
 	int32_t width_storage{};
 	int32_t& width = width_storage, &height = height_storage;
 	Window* screen = static_cast<Window*>(self);
-	engine::window_from_pointer(screen, &px, &py);
-	engine::window_to_screen(screen, &px, &py);
+	screen->Window::from_pointer(&px, &py);
+	screen->Window::to_screen(&px, &py);
 	UiRect* rect = &screen_map_rect();
 	const int32_t mx = px, my = py;
 	if (mx < 0 || mx >= rect->right - rect->left || my < 0 || my >= rect->bottom - rect->top) return;
@@ -335,11 +335,11 @@ void civ3::MainScreen::mp_tick() {
 
 namespace civ3::ui {
 
-void input_pause() { civ3::engine::timer_reset(&input_timer()); }
+void input_pause() { input_timer().reset(); }
 // The input timer started again: input_tick each 0x42 milliseconds (its
 // user 1, its delay 0x42).
 void input_resume() {
-	civ3::engine::timer_set(&input_timer(), &input_tick, 1, 0x42, 0x42);
+	input_timer().set(&input_tick, 1, 0x42, 0x42);
 }
 
 } // namespace civ3::ui

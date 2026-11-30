@@ -252,7 +252,7 @@ uint32_t civ3::game::date_format_current(char* out) {
 	default: break;
 	}
 	civ3::game::date_format(out, d);
-	return (civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(d)), 0u);
+	return (static_cast<civ3::DataIO*>(d)->DataIO::destruct(), 0u);
 }
 
 // The game's date appended to temp_str.
@@ -264,7 +264,7 @@ uint32_t civ3::game::date_append_text() { return date_format_current(civ3::temp_
 uint32_t civ3::Date::record_size() {
 	Date* d = this;
 	d->set_block(d, civ3::date_block);
-	return civ3::engine::dataio_record_size(d);
+	return d->DataIO::block_record_size();
 }
 
 uint32_t civ3::Date::write(void* bytes) {
@@ -285,7 +285,7 @@ uint32_t civ3::Date::read_old_record(const void* record) {
 	const civ3::RecordHeader header = civ3::load<civ3::RecordHeader>(civ3::raw_bytes(record));
 	if (io->fourcc != header.fourcc) {
 		platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_fourcc_mismatch.ptr()));
-		civ3::engine::dataio_fail(io, 0, civ3::DataIO::out_of_sync);
+		io->DataIO::fail(0, civ3::DataIO::out_of_sync);
 		return 0;
 	}
 	copy_saved(d, date_block, civ3::raw_bytes(record) + DataIO::header, copied);

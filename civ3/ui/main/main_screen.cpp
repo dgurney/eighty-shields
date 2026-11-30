@@ -488,16 +488,16 @@ Game* game = &the_game();
 	const auto end_mode = [&] {
 		self->mode = 0;
 		self->mode_5 = 0;
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(MainScreen::mode_7f00));
+		static_cast<civ3::Window*>(self)->Window::set_cursor(static_cast<int32_t>(MainScreen::mode_7f00));
 		civ3::engine::cursor_update();
 	};
 
 	bool shift = false, ctrl = false;
-	if (civ3::engine::window_shown(static_cast<civ3::Window*>(&civ3::the_city_form()))) return 1;
+	if (static_cast<civ3::Window*>(&civ3::the_city_form())->Window::shown()) return 1;
 	civ3::ui::tutorial_key_check();
 	civ3::ui::get_popup_form();
 	civ3::engine::tooltip_hide();
-	civ3::engine::timer_reset(&static_cast<MainGui*>(&self->main_gui)->timer);
+	static_cast<MainGui*>(&self->main_gui)->timer.reset();
 	if (quit_game()) return 1;
 	if (main_menu_shown()) {
 		switch (key) {
@@ -570,8 +570,8 @@ Game* game = &the_game();
 	if (key == 0x0d) {
 		NoticePopup* notice = &the_notice_popup();
 		Window* notice_window = static_cast<Window*>(notice);
-		if (engine::window_shown(notice_window)) {
-			engine::timer_stop(&notice->timer);
+		if (notice_window->Window::shown()) {
+			notice->timer.stop();
 			ui::window_close(notice_window);
 			if (Window* companion = notice_window->companion) companion->close();
 			notice->flags |= 1;
@@ -1145,7 +1145,7 @@ void civ3::MainScreen::cities_popup() {
 	popup->clear_choices(0x42, 0);
 	IdList* cities = &the_city_list();
 	const auto label = [&](uint32_t at) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[at / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(text_labels()[at / sizeof(uint32_t)]);
 	};
 	bool none = true;
 	for (int32_t id = 0; id <= cities->last; ++id) {
@@ -1305,7 +1305,7 @@ void civ3::MainScreen::go_to_city_popup(Unit* u) {
 		}
 	}
 	const auto label = [&](uint32_t at) {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[at / sizeof(uint32_t)]);
+		return civ3::the_text_buffer().check_ptr(text_labels()[at / sizeof(uint32_t)]);
 	};
 	if (none) {
 		const uint32_t at = kind == biq::UnitType::sea ? sea_label : kind == biq::UnitType::air ? air_label : land_label;

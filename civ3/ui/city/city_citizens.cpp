@@ -210,7 +210,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	ContextMenu* menu = &menu_storage;
 	enum : int32_t { convert = 6, draft = 7 };
 	const auto label = [&](uint32_t at) {
-		return engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[at / sizeof(uint32_t)]);
+		return the_text_buffer().check_ptr(text_labels()[at / sizeof(uint32_t)]);
 	};
 	const auto recompute_food = [&] {
 		city->update_food_consumption();

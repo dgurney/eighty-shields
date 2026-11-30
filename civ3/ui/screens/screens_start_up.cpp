@@ -66,9 +66,9 @@ constexpr uint32_t no_clear_color = 0xff;
 // The turn window's surface cleared to its colour key, and its text style.
 void turn_window_clear(Form* child) {
 	JglSurface* jgl_surface = drawing_surface(child);
-	engine::form_clear(child, jgl_surface ? jgl_surface->get_clear_colour() : no_clear_color);
+	child->Form::clear(jgl_surface ? jgl_surface->get_clear_colour() : no_clear_color);
 }
-void turn_window_style(Form* child) { engine::surface_set_style0(child, 0x80007fff, 0x80000000, 2, 2); }
+void turn_window_style(Form* child) { child->Surface::set_style0(0x80007fff, 0x80000000, 2, 2); }
 
 } // namespace
 
@@ -83,15 +83,15 @@ void civ3::MainScreen::init() {
 	engine::WindowFrameMetrics* no_frame(0);
 	Form* form = static_cast<Form*>(self);
 	Window* screen = form;
-	engine::window_create(form, 0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), 0, absent, absent, no_frame);
-	engine::window_set_host(screen);
-	engine::window_show(screen);
+	form->Form::create(0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), 0, absent, absent, no_frame);
+	civ3::engine::window_set_host(screen);
+	screen->Window::show();
 	ui::popup_parent() = screen;
 	ui::popup_set_owner(static_cast<Window*>(screen), 0, 0, ui::the_screen_width(), ui::the_screen_height());
 	screen->open(Window::no_paint);
-	engine::opengl_init(&the_line_renderer(), form);
+	the_line_renderer().init(form);
 	Form* child = &self->turn_window;
-	engine::window_create(child, 0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::main_child_flags, screen, absent, no_frame);
+	child->Form::create(0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::main_child_flags, screen, absent, no_frame);
 	ui::turn_window_clear(child);
 	child->open(0);
 	ui::turn_window_style(child);
@@ -111,7 +111,7 @@ void civ3::Animator::init() {
 
 void civ3::AdvisorsForm::init() {
 	AdvisorsForm* self = this;
-	engine::window_create(self, ui::left_margin(), ui::top_margin(), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
+	self->Form::create(ui::left_margin(), ui::top_margin(), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	self->tip[0] = 0;
 	self->hovered = -1;
 	self->plain_font = civ3::ui::font_get(10, 0);
@@ -122,7 +122,7 @@ void civ3::AdvisorsForm::init() {
 	for (uint32_t k = 0; k < 8; ++k) {
 		Form* screen(static_cast<Form*>(self->screens[k]));
 		if (!screen) continue;
-		engine::window_set_rect(screen, reinterpret_cast<UiRect*>(&self->area_left), static_cast<const char*>(nullptr), 0x1000000, self, nullptr, nullptr);
+		screen->Form::set_rect(reinterpret_cast<UiRect*>(&self->area_left), static_cast<const char*>(nullptr), 0x1000000, self, nullptr, nullptr);
 		screen->advisor_screen_made();
 	}
 	self->mood = 0;
@@ -220,7 +220,7 @@ void civ3::CityForm::init() {
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
 	const int32_t left = ui::left_margin(), top = ui::top_margin();
-	engine::window_create(self, 0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::child_flags, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
+	self->Form::create(0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::child_flags, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	static_cast<::civ3::Window*>(self)->close();
 	self->hover_unit_row = -1;
 	self->cursor_set = 0;
@@ -235,7 +235,7 @@ void civ3::CityForm::init() {
 	self->art_culture_group = -1;
 	self->era = -1;
 	self->art_era = -1;
-	engine::surface_init(surface, static_cast<uint32_t>(ui::the_screen_width()), static_cast<uint32_t>(ui::the_screen_height()), 0, 1, 0, 0);
+	surface->Surface::init(static_cast<uint32_t>(ui::the_screen_width()), static_cast<uint32_t>(ui::the_screen_height()), 0, 1, 0, 0);
 	char* const path =
 		the_scenario().resolve(::civ3::source_literals::str_art_city_background.ptr(), true);
 	char* const kept = self->paths[1].ptr();
@@ -243,7 +243,7 @@ void civ3::CityForm::init() {
 	// whose copy is the original's inlined strcpy.
 	if (!crt::same_ignoring_case(path, kept)) {
 		self->paths[1].assign(cstr::view(path));
-		engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 		// Its size, none without a jgl surface; the original reads the jgl
 		// surface again before the width.
 		uint32_t width = 0, height = 0;
@@ -251,18 +251,18 @@ void civ3::CityForm::init() {
 			height = static_cast<::civ3::JglSurface*>(surface->jgl_surface)->get_height();
 			if (surface->jgl_surface) width = static_cast<::civ3::JglSurface*>(surface->jgl_surface)->get_width();
 		}
-		engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+		self->background.from_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	}
 	// The original releases the background's surface after placing the
 	// first box, which nothing of the boxes reads.
-	engine::surface_release(surface);
+	surface->Surface::release_surface();
 	place_boxes();
 	const auto [x, y] = self->background_corner();
 	Form* queue = &self->queue_window;
-	engine::window_set_rect(queue, reinterpret_cast<UiRect*>(self->queue_window_box), static_cast<const char*>(nullptr), 0xa0, self->window(), nullptr, nullptr);
+	queue->Form::set_rect(reinterpret_cast<UiRect*>(self->queue_window_box), static_cast<const char*>(nullptr), 0xa0, self->window(), nullptr, nullptr);
 	// The original passes the window's surface after a test of the window's
 	// address for null, which the global screen's never is.
-	engine::sprite_draw(&self->queue_box, queue, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	self->queue_box.draw(queue, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	self->unknown_19c4 = 1;
 	engine::surface_destruct(surface);
 }
@@ -320,7 +320,7 @@ void civ3::CityForm::place_boxes() {
 
 void civ3::DiplomacyForm::init() {
 	DiplomacyForm* self = this;
-	engine::window_create(self, 0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::child_flags, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
+	self->Form::create(0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::child_flags, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	RegionMap* boxes = &self->boxes;
 	ui::region_map_reset(boxes, 16u);
 	// The boxes by id: x, y, width and height.
@@ -334,14 +334,14 @@ void civ3::DiplomacyForm::init() {
 		const int32_t* p = at[k];
 		ui::region_map_add(boxes, k, 0, p[0], p[1], p[2], p[3], static_cast<const char*>(nullptr));
 	}
-	engine::surface_init(&self->leader_surface, 0xc8, 0xf0, 0, 1, 0, 0);
+	self->leader_surface.Surface::init(0xc8, 0xf0, 0, 1, 0, 0);
 	TextField* chat = &self->chat;
 	chat->create(0x130, 0x188, 0x1a8, 0x18, static_cast<Window*>(self), 0);
 	chat->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	chat->set_limit(0x104);
 	Surface* chat_surface = chat;
 	chat->background = static_cast<int32_t>(0x80007fdb);
-	engine::surface_set_style0(chat_surface, 0x80000000, 0xffffffff, 2, 2);
+	chat_surface->Surface::set_style0(0x80000000, 0xffffffff, 2, 2);
 	chat->frame_dark = static_cast<int32_t>(0x800056b2);
 	chat->frame_light = static_cast<int32_t>(0x800056b2);
 	chat->selected_text = static_cast<int32_t>(0x80000000);
@@ -349,7 +349,7 @@ void civ3::DiplomacyForm::init() {
 	static_cast<::civ3::Window*>(chat)->set_focus(1);
 	chat->padding = 4;
 	DrawingFont* no_font(0);
-	engine::surface_set_font(chat_surface, ui::font_get(0x10, 0), no_font, no_font, no_font);
+	chat_surface->Surface::set_font(ui::font_get(0x10, 0), no_font, no_font, no_font);
 	// The tables of the cities' and the units' items, made anew; the
 	// original deletes the old ones, which its start-up never has.
 	const auto table = [&](auto& at, uint32_t count) {
@@ -375,7 +375,7 @@ void civ3::AdvisorWords::init() {
 
 void civ3::MapRenderer::init(int32_t left, int32_t top, int32_t width, int32_t height, Map* map) {
 	MapRenderer* self = this;
-	engine::surface_init(static_cast<Surface*>(self), static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0x10, 1, 0, 0);
+	static_cast<Surface*>(self)->Surface::init(static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0x10, 1, 0, 0);
 	self->area_left = left;
 	self->area_top = top;
 	self->area_right = left + width;

@@ -47,7 +47,7 @@ CivilopediaMadeEntry* civilopedia_worker_job_construct(CivilopediaMadeEntry* sel
 	} else {
 		biq::WorkerJob* record(static_cast<biq::WorkerJob*>(crt::operator_new(sizeof(biq::WorkerJob))));
 		self->record_at = record ? civ3::biq::worker_job::construct(record) : nullptr;
-		char* const name = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((labels::build_colony) / 4)]);
+		char* const name = civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((labels::build_colony) / 4)]);
 		e->name.assign(cstr::view(name));
 		e->name[0x3f] = 0;
 		e->key.assign("TFRM_Build_Colony");
@@ -162,11 +162,11 @@ void civ3::CivilopediaWorkerJob::draw_picture(int32_t x, int32_t y) {
 	Sprite* cut = &cut_storage;
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(cut));
-	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
+	picture->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	ui::civilopedia_page::cut_whole(picture, cut, e->large_picture[0] ? e->large_picture.ptr() : ::civ3::source_literals::str_concepts_large.ptr());
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
-	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(cut));
-	civ3::engine::surface_release(picture);
+	static_cast<civ3::Sprite*>(cut)->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+	static_cast<civ3::Sprite*>(cut)->release();
+	picture->Surface::release_surface();
 	ui::civilopedia_page::end_sprite(cut);
 	civ3::engine::surface_destruct(picture);
 }
@@ -180,14 +180,14 @@ void civ3::CivilopediaWorkerJob::draw_icon(int32_t x, int32_t y, Form* form) {
 	Sprite* cut = &cut_storage;
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(cut));
-	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
+	picture->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
+	form->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
 	ui::civilopedia_page::cut_whole(picture, cut, e->small_picture[0] ? e->small_picture.ptr() : ::civ3::source_literals::str_concepts_small.ptr());
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
-	civ3::engine::surface_release(picture);
-	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(cut));
+	static_cast<civ3::Sprite*>(cut)->draw(ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+	picture->Surface::release_surface();
+	static_cast<civ3::Sprite*>(cut)->release();
 	ui::civilopedia_page::end_sprite(cut);
 	civ3::engine::surface_destruct(picture);
 }

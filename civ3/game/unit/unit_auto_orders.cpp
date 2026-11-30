@@ -91,10 +91,10 @@ bool holding_place(Unit* u, bool places) {
 	if (!tile_there_unchecked(u->x, u->y)->has_city() &&
 	    !(places && static_cast<uint8_t>(tile_there_unchecked(u->x, u->y)->has_victory_location())))
 		return false;
-	if (civ3::scenario::unit_type(u->type)->ai_strategies & (1u << defence_strategy)) return u->count_at(3, 1, -1, -1) <= 1;
-	const int32_t defenders = u->count_at(3, 1, -1, -1);
-	const int32_t artillery = u->count_at(3, 4, -1, -1);
-	return static_cast<int32_t>(static_cast<uint32_t>(artillery) + static_cast<uint32_t>(defenders) * 2 + static_cast<uint32_t>(u->count_at(3, 0, -1, -1))) <= 2;
+	if (civ3::scenario::unit_type(u->type)->ai_strategies & (1u << defence_strategy)) return units::count_at(u, 3, 1, -1, -1) <= 1;
+	const int32_t defenders = units::count_at(u, 3, 1, -1, -1);
+	const int32_t artillery = units::count_at(u, 3, 4, -1, -1);
+	return static_cast<int32_t>(static_cast<uint32_t>(artillery) + static_cast<uint32_t>(defenders) * 2 + static_cast<uint32_t>(units::count_at(u, 3, 0, -1, -1))) <= 2;
 }
 
 int32_t path_to(Unit* u, int32_t x, int32_t y, uint32_t flags) {
@@ -422,7 +422,7 @@ void civ3::Unit::flee() {
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	const auto in_city = [&] { return tile_there_unchecked(u->x, u->y)->has_city(); };
-	if (in_city() && (u->defence_strength() > 0 || u->count_at(6, -1, 0, -1) > 0))
+	if (in_city() && (u->defence_strength() > 0 || units::count_at(u, 6, -1, 0, -1) > 0))
 		return give_orders(u, fortified);
 	if (const int32_t step = static_cast<int8_t>(u->pop_next_move())) return step_on(u, step);
 	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {

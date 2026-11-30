@@ -100,7 +100,7 @@ char* resolve(const char* name) {
 
 // The sprite cut from the surface at (x, y), w by h.
 void cut(civ3::Sprite* sprite, civ3::Surface* surface, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-	civ3::engine::sprite_from_surface(sprite, surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
+	sprite->from_surface(surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 }
 
 // The paint's font and colour, as each text sets them: a size and a style
@@ -111,10 +111,10 @@ constexpr uint32_t black = 0x80000000u;
 // (jgl/include/jgl/surface.h, SurfaceFormat).
 void set_font(civ3::Surface* surface, uint32_t size, uint32_t style) {
 	civ3::DrawingFont* f = civ3::ui::font_get(static_cast<int32_t>(size), static_cast<int32_t>(style));
-	civ3::engine::surface_set_font(surface, f, nullptr, nullptr, nullptr);
+	surface->Surface::set_font(f, nullptr, nullptr, nullptr);
 }
 void set_color(civ3::Surface* surface, uint32_t color) {
-	civ3::engine::surface_set_style0(surface, color, 0xffffffffu, 2, 2);
+	surface->Surface::set_style0(color, 0xffffffffu, 2, 2);
 }
 void font(civ3::Surface* surface, uint32_t size, uint32_t style, uint32_t color) {
 	set_font(surface, size, style);
@@ -122,10 +122,10 @@ void font(civ3::Surface* surface, uint32_t size, uint32_t style, uint32_t color)
 }
 uint32_t length(char* s) { return static_cast<uint32_t>(text(s).size()); }
 void centered(civ3::Surface* surface, char* s, uint32_t x, uint32_t y, uint32_t w) {
-	civ3::engine::surface_draw_text_centered(surface, s, x, y, w, static_cast<int32_t>(length(s)));
+	surface->Surface::draw_text_centered(s, x, y, w, static_cast<int32_t>(length(s)));
 }
 void at(civ3::Surface* surface, char* s, uint32_t x, uint32_t y) {
-	civ3::engine::surface_draw_text(surface, s, x, y, static_cast<int32_t>(length(s)));
+	surface->Surface::draw_text(s, x, y, static_cast<int32_t>(length(s)));
 }
 
 // _itoa's decimal digits of `v`, into the buffer at `digits` (the
@@ -142,9 +142,9 @@ void rules(civ3::Surface* surface, const int32_t* bits, uint32_t first, uint32_t
 	for (uint32_t k = first; k < end; k += 4) {
 		if (!(civ3::the_scenario().game_setup.rules & static_cast<uint32_t>(bits[static_cast<int32_t>((k - first) / 4)]))) continue;
 		civ3::temp_str()[0] = 0;
-		char* const s = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), static_cast<const char*>(civ3::text_labels()[static_cast<int32_t>(k / 4)]));
+		char* const s = civ3::the_text_buffer().check_ptr(static_cast<const char*>(civ3::text_labels()[static_cast<int32_t>(k / 4)]));
 		temp(text(s));
-		const uint32_t y = civ3::engine::surface_line_height(surface) * n + 0x15d;
+		const uint32_t y = surface->Surface::line_height() * n + 0x15d;
 		++n;
 		at(surface, civ3::temp_str().ptr(), x, y);
 	}
@@ -167,16 +167,16 @@ void civ3::ScenarioScreen::load_labels() {
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
-	civ3::engine::text_reader_init(reader, 0x104);
+	reader->init(0x104);
 	char* const file = resolve(::civ3::source_literals::str_main_gui_labels.ptr());
-	if (!civ3::engine::text_reader_open(reader, file, ::source_literals::str_scenario_window_labels.ptr())) {
+	if (!reader->open(file, ::source_literals::str_scenario_window_labels.ptr())) {
 		for (uint32_t k = 0; k < 11; ++k) {
 			self->labels[k][0] = 0;
-			copy_line(label(self, k), civ3::engine::text_reader_read_line(reader), line);
+			copy_line(label(self, k), reader->read_line(), line);
 		}
-		civ3::engine::text_reader_close(reader);
+		reader->close();
 	}
-	civ3::engine::text_reader_base_destruct(reader);
+	reader->base_destruct();
 }
 
 namespace civ3::ui {
@@ -191,14 +191,14 @@ void civ3::ScenarioScreen::load_art() {
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	const auto read = [&](const char* name) {
-		civ3::engine::pcx_read(surface, resolve(name), nullptr, 0, 0x100, 2);
+		surface->Surface::read_pcx(resolve(name), nullptr, 0, 0x100, 2);
 	};
 	read(::source_literals::str_scenario_background.ptr());
 	JglSurface* drawing(surface->jgl_surface);
 	const int32_t h = drawing ? drawing->get_height() : 0;
 	const int32_t w = drawing ? static_cast<JglSurface*>(surface->jgl_surface)->get_width() : 0;
-	civ3::engine::sprite_from_surface(&scenario_background(), surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
-	civ3::engine::surface_release(surface);
+	scenario_background().from_surface(surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
+	surface->Surface::release_surface();
 	read(::source_literals::str_scenario_pane.ptr());
 	const struct {
 		Sprite* sprite;
@@ -210,14 +210,14 @@ void civ3::ScenarioScreen::load_art() {
 		{&scenario_pane_bottom(), 0x139, 0x5b},  {&scenario_pane_bottom_right(), 0x177, 0x5b},
 	};
 	for (const auto& p : pane) cut(p.sprite, surface, p.x, p.y, 0x3d, 0x2c);
-	civ3::engine::surface_init(&scenario_pane_middle(), 0x3d, 0x2c, 0, 1, 0, 0);
-	civ3::engine::surface_copy_area(surface, &scenario_pane_middle(), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
-	civ3::engine::surface_release(surface);
+	scenario_pane_middle().Surface::init(0x3d, 0x2c, 0, 1, 0, 0);
+	surface->Surface::copy_area(&scenario_pane_middle(), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
+	surface->Surface::release_surface();
 	read(::source_literals::str_file_icons.ptr());
 	cut(&scenario_icon_bic(), surface, 0x41, 1, 0x10, 0xe);
 	cut(&scenario_icon_bix(), surface, 0x31, 1, 0x10, 0xe);
 	cut(&scenario_icon_file(), surface, 0x51, 1, 0x10, 0xe);
-	civ3::engine::surface_release(surface);
+	surface->Surface::release_surface();
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -250,7 +250,7 @@ void civ3::ScenarioScreen::run_screen() {
 	self->fill_list();
 	Sprite* background = &scenario_background();
 	const int32_t w = background->width, h = background->height;
-	civ3::engine::window_create(self, (civ3::the_scenario().screen_width - w) / 2, (civ3::the_scenario().screen_height - h) / 2, w, h, nullptr, 0, nullptr, nullptr, nullptr);
+	self->Form::create((civ3::the_scenario().screen_width - w) / 2, (civ3::the_scenario().screen_height - h) / 2, w, h, nullptr, 0, nullptr, nullptr, nullptr);
 	self->make_buttons();
 	self->show_screen();
 	civ3::ui::window_open(self, 0);
@@ -271,7 +271,7 @@ void civ3::ScenarioScreen::run_screen() {
 // even; drawn by the minimap's draw, and previewed 2. Else previewed 0.
 void civ3::ScenarioScreen::describe() {
 	ScenarioScreen* self = this;
-	civ3::engine::surface_release(&self->preview);
+	self->preview.Surface::release_surface();
 	if (!scenario_sections_loaded()) {
 		self->previewed = 0;
 		return;
@@ -282,7 +282,7 @@ void civ3::ScenarioScreen::describe() {
 	if (ratio > 1) h = 0x6e / ratio;
 	else if (ratio < 1) w = 0xe6 / (map->height / map->width);
 	if (w & 1) ++w;
-	civ3::engine::surface_init(&self->preview, static_cast<uint32_t>(w), static_cast<uint32_t>(h), 0x10, 1, 0, 0);
+	self->preview.Surface::init(static_cast<uint32_t>(w), static_cast<uint32_t>(h), 0x10, 1, 0, 0);
 	civ3::ui::minimap_draw(&self->preview, w, h);
 	self->previewed = 2;
 }
@@ -293,7 +293,7 @@ void civ3::ScenarioScreen::describe() {
 void civ3::ScenarioScreen::paint() {
 	ScenarioScreen* self = this;
 	Surface* surface = self ? self : nullptr;
-	civ3::engine::sprite_draw(&scenario_background(), surface, 0, 0, nullptr);
+	scenario_background().draw(surface, 0, 0, nullptr);
 	font(self, 0x18, 0, black);
 	temp(text(label(self, 10)));
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x1000, 0x20, 2);
@@ -322,12 +322,12 @@ void civ3::ScenarioScreen::draw_description() {
 		temp(t);
 		centered(s, civ3::temp_str().ptr(), 0x1f6, 0x5a, 0x1c5);
 	}
-	set_font(s, 0x16, 0);
+	::set_font(s, 0x16, 0);
 	set_color(s, 0x80007fd9u);
 	temp(text(sc->version.title.ptr()));
 	centered(s, civ3::temp_str().ptr(), 0x1f6, 0x7c, 0x1c5);
 	font(s, 0xe, 0, black);
-	engine::surface_draw_text_fit(s, sc->version.description.ptr(), 0x1f6, 0xaa, 0x1c5);
+	s->Surface::draw_text_fit(sc->version.description.ptr(), 0x1f6, 0xaa, 0x1c5);
 	font(s, 0x12, 2, black);
 	const bool kind = static_cast<uint8_t>(civ3::the_game().has_setup_kind(2)) != 0;
 	centered(s, label(self, kind ? 6 : 7), 0x1f6, 0x140, 0x1c5);
@@ -355,16 +355,16 @@ void civ3::ScenarioScreen::draw_description() {
 		};
 		const uint32_t mh = dimension(true), mw = dimension(false),
 			mh2 = dimension(true), mw2 = dimension(false);
-		civ3::engine::surface_copy_area(map, s, 0, 0, static_cast<uint32_t>((0xe6 - static_cast<int32_t>(mw2)) / 2 + 0x26f), static_cast<uint32_t>((0x6e - static_cast<int32_t>(mh2)) / 2 + 0x213), mw, mh);
+		map->Surface::copy_area(s, 0, 0, static_cast<uint32_t>((0xe6 - static_cast<int32_t>(mw2)) / 2 + 0x26f), static_cast<uint32_t>((0x6e - static_cast<int32_t>(mh2)) / 2 + 0x213), mw, mh);
 		break;
 	}
 	case 1:
 		font(s, 0x10, 2, black);
-		engine::surface_draw_text_in(s, label(self, 3), 0x26f, 0x213, 0xe6, 0x6e, static_cast<int32_t>(length(label(self, 3))));
+		s->Surface::draw_text_in(label(self, 3), 0x26f, 0x213, 0xe6, 0x6e, static_cast<int32_t>(length(label(self, 3))));
 		break;
 	case 0:
 		font(s, 0x10, 2, black);
-		engine::surface_draw_text_in(s, label(self, 2), 0x26f, 0x213, 0xe6, 0x6e, static_cast<int32_t>(length(label(self, 2))));
+		s->Surface::draw_text_in(label(self, 2), 0x26f, 0x213, 0xe6, 0x6e, static_cast<int32_t>(length(label(self, 2))));
 		break;
 	default: break;
 	}
@@ -403,7 +403,7 @@ void scenario_row_draw(Form* owner, int32_t id, int32_t, int32_t x, int32_t y, i
 			if (list->at_cursor()->id == id) {
 				Sprite* icon = l.icon;
 				const int32_t w = icon->width, h = icon->height;
-				civ3::engine::sprite_draw(l.icon, owner ? owner : nullptr, static_cast<uint32_t>(w / 4 + x), static_cast<uint32_t>((height - h) / 2 + y), nullptr);
+				l.icon->draw(owner ? owner : nullptr, static_cast<uint32_t>(w / 4 + x), static_cast<uint32_t>((height - h) / 2 + y), nullptr);
 				return;
 			}
 			list->index += 1;
@@ -455,19 +455,19 @@ uint32_t civ3::ScenarioScreen::end_screen() {
 	box->top = 0;
 	box->lines = 0;
 	box->clear();
-	civ3::engine::surface_release(&scenario_pane_middle());
+	scenario_pane_middle().Surface::release_surface();
 	for (Sprite* sprite :
 	     {&scenario_background(), &scenario_pane_bottom(), &scenario_pane_bottom_left(),
 	      &scenario_pane_bottom_right(), &scenario_pane_left(), &scenario_pane_right(),
 	      &scenario_pane_top(), &scenario_pane_top_left(), &scenario_pane_top_right(),
 	      &scenario_icon_bic(), &scenario_icon_bix()})
-		(civ3::engine::sprite_release(sprite));
+		(sprite->release());
 	for (NameList* list : {&scenario_bic_files(), &scenario_bix_files(), &scenario_biq_files()}) {
 		NameList* l = list;
 		l->clear_names();
 		l->index = 0;
 	}
-	return civ3::engine::surface_release(&self->preview);
+	return self->preview.Surface::release_surface();
 }
 
 // The destructor (0x0059cd50): its vtables; its end (as its run's), its
@@ -483,11 +483,11 @@ uint32_t civ3::ScenarioScreen::destruct() {
 	civ3::ListBox* list = &self->list;
 	civ3::ui::list_box_destruct(list->window());
 	civ3::ui::list_part_destruct(list->base());
-	civ3::engine::form_destruct(list->window());
+	list->window()->Form::destruct();
 	for (Button* button : {&self->ok_button, &self->close_button})
 		civ3::ui::button_destruct(button);
 	civ3::engine::surface_destruct(&self->preview);
-	return civ3::engine::form_destruct(self);
+	return self->Form::destruct();
 }
 // Its deleting destructor (0x0059cd30).
 void civ3::ScenarioScreen::delete_instance(uint32_t a0) {

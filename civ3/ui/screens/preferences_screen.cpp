@@ -79,17 +79,17 @@ uint32_t preference_volume(int32_t setting, civ3::AudioPreferences* prefs) {
 }
 uint32_t civ3::AudioPreferences::enable_effects(uint32_t enabled, bool update_all) {
 	AudioPreferences* prefs = this;
-	if (update_all) civ3::engine::window_set_cursor(prefs->window(), 0x7f02);
+	if (update_all) prefs->window()->Window::set_cursor(0x7f02);
 	civ3::Game* game = &civ3::the_game();
 	if (enabled) {
 		game->preferences |= 4;
-		if (civ3::engine::sound_mixer_disabled(&civ3::the_sound_wave_manager(), 1) & 0xff)
-			civ3::engine::sound_mixer_enable(&the_sound_wave_manager(), 1);
-		civ3::engine::sound_mixer_unpause(&civ3::the_sound_wave_manager(), 1);
-		civ3::engine::sound_mixer_set_volume(&the_sound_wave_manager(), 1, preference_volume(civ3::sound_volume_setting(), prefs));
+		if (civ3::the_sound_wave_manager().mixer_disabled(1) & 0xff)
+			the_sound_wave_manager().mixer_enable(1);
+		civ3::the_sound_wave_manager().mixer_unpause(1);
+		the_sound_wave_manager().mixer_set_volume(1, preference_volume(civ3::sound_volume_setting(), prefs));
 	} else {
 		game->preferences &= ~4u;
-		civ3::engine::sound_mixer_pause(&civ3::the_sound_wave_manager(), 1);
+		civ3::the_sound_wave_manager().mixer_pause(1);
 	}
 	set_check(prefs->effects_box(), enabled);
 	prefs->effects = enabled != 0;
@@ -98,19 +98,19 @@ uint32_t civ3::AudioPreferences::enable_effects(uint32_t enabled, bool update_al
 		set_check(prefs->all_box(), enabled && prefs->music_box()->any_checked());
 		prefs->all = enabled && prefs->music_box()->any_checked();
 		refresh_check(prefs->all_box());
-		civ3::engine::window_set_cursor(prefs->window(), 0x7f00);
+		prefs->window()->Window::set_cursor(0x7f00);
 	}
 	return 0;
 }
 uint32_t civ3::AudioPreferences::enable_music(uint32_t enabled, bool update_all) {
 	AudioPreferences* prefs = this;
-	if (update_all) civ3::engine::window_set_cursor(prefs->window(), 0x7f02);
+	if (update_all) prefs->window()->Window::set_cursor(0x7f02);
 	civ3::Game* game = &civ3::the_game();
 	if (enabled) {
 		game->preferences |= 8;
-		civ3::engine::sound_mixer_enable(&civ3::the_sound_wave_manager(), 0);
-		civ3::engine::sound_mixer_set_volume(&the_sound_wave_manager(), 0, preference_volume(civ3::music_volume_setting(), prefs));
-		if (civ3::main_menu_shown()) civ3::engine::sound_play(&civ3::menu_music());
+		civ3::the_sound_wave_manager().mixer_enable(0);
+		the_sound_wave_manager().mixer_set_volume(0, preference_volume(civ3::music_volume_setting(), prefs));
+		if (civ3::main_menu_shown()) civ3::menu_music().wave_play();
 		else {
 			if (!civ3::map_music()) {
 				const uint32_t player = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
@@ -121,7 +121,7 @@ uint32_t civ3::AudioPreferences::enable_music(uint32_t enabled, bool update_all)
 		}
 	} else {
 		game->preferences &= ~8u;
-		civ3::engine::sound_mixer_disable(&civ3::the_sound_wave_manager(), 0);
+		civ3::the_sound_wave_manager().mixer_disable(0);
 	}
 	set_check(prefs->music_box(), enabled);
 	prefs->music = enabled != 0;
@@ -130,7 +130,7 @@ uint32_t civ3::AudioPreferences::enable_music(uint32_t enabled, bool update_all)
 		set_check(prefs->all_box(), enabled && prefs->effects_box()->any_checked());
 		prefs->all = enabled && prefs->effects_box()->any_checked();
 		refresh_check(prefs->all_box());
-		civ3::engine::window_set_cursor(prefs->window(), 0x7f00);
+		prefs->window()->Window::set_cursor(0x7f00);
 	}
 	return 0;
 }
@@ -138,16 +138,16 @@ uint32_t civ3::AudioPreferences::enable_music(uint32_t enabled, bool update_all)
 uint32_t civ3::AudioPreferences::poll() {
 	AudioPreferences* prefs = this;
 	civ3::net::poll();
-	if (!civ3::engine::window_shown(prefs->window())) return 1;
+	if (!prefs->window()->Window::shown()) return 1;
 	const bool all = prefs->all_box()->any_checked();
 	if (all != static_cast<bool>(prefs->all)) {
-		civ3::engine::window_set_cursor(prefs->window(), 0x7f02);
+		prefs->window()->Window::set_cursor(0x7f02);
 		if (prefs->music_box()->any_checked() != all)
 			prefs->enable_music(all, false);
 		if (prefs->effects_box()->any_checked() != all)
 			prefs->enable_effects(all, false);
 		prefs->all = prefs->all_box()->any_checked();
-		civ3::engine::window_set_cursor(prefs->window(), 0x7f00);
+		prefs->window()->Window::set_cursor(0x7f00);
 		return 1;
 	}
 	const bool effects = prefs->effects_box()->any_checked();
@@ -160,7 +160,7 @@ uint32_t civ3::AudioPreferences::poll() {
 }
 uint32_t civ3::AudioPreferences::close_prefs() {
 	AudioPreferences* prefs = this;
-	const bool shown = civ3::engine::window_shown(prefs->window()) != 0;
+	const bool shown = prefs->window()->Window::shown() != 0;
 	civ3::ui::window_close(prefs->window());
 	if (!shown) return 0;
 	civ3::game::play_sound_effect(!prefs->accepted);
@@ -196,34 +196,34 @@ uint32_t civ3::AudioPreferences::close_prefs() {
 		prefs->sound_volume = static_cast<double>(effects);
 		prefs->effects_slider.set_position(effects);
 		const double effect_volume = static_cast<double>(effects) * prefs->main_fraction;
-		civ3::engine::sound_mixer_set_volume(&civ3::the_sound_wave_manager(), 1, static_cast<uint32_t>(civ3::ftol(effect_volume)));
+		civ3::the_sound_wave_manager().mixer_set_volume(1, static_cast<uint32_t>(civ3::ftol(effect_volume)));
 		prefs->music_volume = static_cast<double>(static_cast<int32_t>(civ3::music_volume_setting()));
 		const int32_t music = prefs->saved_music_volume;
 		prefs->music_slider.set_position(music);
 		const double music_volume = static_cast<double>(music) * prefs->main_fraction;
-		civ3::engine::sound_mixer_set_volume(&the_sound_wave_manager(), 0, static_cast<uint32_t>(civ3::ftol(music_volume)));
+		the_sound_wave_manager().mixer_set_volume(0, static_cast<uint32_t>(civ3::ftol(music_volume)));
 		const bool old_effects = prefs->old_effects;
 		if (old_effects != prefs->effects_box()->any_checked()) {
-			if (old_effects) engine::sound_mixer_enable(&the_sound_wave_manager(), 1);
-			else engine::sound_mixer_disable(&the_sound_wave_manager(), 1);
+			if (old_effects) the_sound_wave_manager().mixer_enable(1);
+			else the_sound_wave_manager().mixer_disable(1);
 			prefs->enable_effects(old_effects, true);
 		}
 		const bool old_music = prefs->old_music;
 		if (old_music != prefs->music_box()->any_checked())
 			prefs->enable_music(old_music, true);
 	}
-	civ3::engine::sprite_release(&prefs->background);
+	prefs->background.release();
 	for (uint32_t i = 0; i < 33; ++i) prefs->box(i)->reset_control();
 	prefs->ok_button.reset();
 	prefs->cancel_button.reset();
 	prefs->main_slider.reset_bar();
 	prefs->effects_slider.reset_bar();
 	prefs->music_slider.reset_bar();
-	return civ3::engine::form_reset(prefs);
+	return prefs->Form::reset_form();
 }
 namespace {
 const char* preference_label(uint32_t offset) {
-	return static_cast<const char*>(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]));
+	return static_cast<const char*>(civ3::the_text_buffer().check_ptr(civ3::text_labels()[offset / sizeof(uint32_t)]));
 }
 void preference_button(civ3::Button* button, civ3::Sprite (&sprites)[3], int32_t id, int32_t x, int32_t y, civ3::Window* parent, uint32_t label) {
 	civ3::Sprite* image = &sprites[0];
@@ -247,15 +247,15 @@ void civ3::AudioPreferences::run_prefs() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
-	civ3::engine::surface_init(surface, civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
+	surface->Surface::init(civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
 	char* const file = civ3::the_scenario().resolve(::source_literals::str_preferences_background.ptr(), true);
-	civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1);
 	engine::WindowSurface* canvas = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t height = canvas ? canvas->get_height() : 0;
 	engine::WindowSurface* current_canvas = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t width = current_canvas ? current_canvas->get_width() : 0;
-	civ3::engine::sprite_copy_surface(&prefs->background, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
-	civ3::engine::surface_release(surface);
+	prefs->background.copy_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+	surface->Surface::release_surface();
 	const uint32_t flags = civ3::the_game().preferences;
 	prefs->all = (flags & 12) == 12;
 	prefs->effects = prefs->old_effects = (flags & 4) != 0;
@@ -268,8 +268,8 @@ void civ3::AudioPreferences::run_prefs() {
 	rect->left = rect->top = 0;
 	rect->right = static_cast<int32_t>(civ3::the_scenario().screen_width);
 	rect->bottom = static_cast<int32_t>(civ3::the_scenario().screen_height);
-	if (!engine::window_set_rect(prefs, rect, nullptr, 0, nullptr, nullptr, nullptr)) {
-		engine::form_clear(prefs, 0x80000000u);
+	if (!prefs->Form::set_rect(rect, nullptr, 0, nullptr, nullptr, nullptr)) {
+		prefs->Form::clear(0x80000000u);
 		Sprite* checkbox_image = &civ3::check_box_sprites()[0];
 		for (uint32_t i = 0; i < 33; ++i) {
 			civ3::CheckBox* box = prefs->box(i);
@@ -304,13 +304,13 @@ void civ3::AudioPreferences::run_prefs() {
 		prefs->music_volume = static_cast<double>(static_cast<int32_t>(civ3::music_volume_setting()));
 		prefs->music_slider.set_position(civ3::ftol(prefs->music_volume));
 		prefs->saved_music_volume = civ3::ftol(prefs->music_volume);
-		civ3::engine::sound_mixer_set_volume(&civ3::the_sound_wave_manager(), 0, static_cast<uint32_t>(civ3::ftol(prefs->music_volume * prefs->main_fraction)));
+		civ3::the_sound_wave_manager().mixer_set_volume(0, static_cast<uint32_t>(civ3::ftol(prefs->music_volume * prefs->main_fraction)));
 		prefs->music_slider.open(0);
 		preference_slider(&prefs->effects_slider, prefs, x + 0x104, y + 0x264, 0);
 		prefs->sound_volume = static_cast<double>(static_cast<int32_t>(civ3::sound_volume_setting()));
 		prefs->effects_slider.set_position(civ3::ftol(prefs->sound_volume));
 		prefs->saved_effects_volume = civ3::ftol(prefs->sound_volume);
-		civ3::engine::sound_mixer_set_volume(&the_sound_wave_manager(), 1, static_cast<uint32_t>(civ3::ftol(prefs->main_fraction * prefs->sound_volume)));
+		the_sound_wave_manager().mixer_set_volume(1, static_cast<uint32_t>(civ3::ftol(prefs->main_fraction * prefs->sound_volume)));
 		prefs->effects_slider.open(0);
 		prefs->animation_speed = static_cast<int32_t>(civ3::scroll_speed());
 		civ3::AudioPicker* picker = &prefs->speed_picker;
@@ -330,7 +330,7 @@ void civ3::AudioPreferences::run_prefs() {
 		DrawingFont* window_font = ui::font_get(14, 0);
 		civ3::ui::list_part_set_fonts(control->drop()->box()->base(), window_font, nullptr, nullptr);
 		DrawingFont* surface_font = ui::font_get(14, 0);
-		civ3::engine::surface_set_font(picker->surface(), surface_font, nullptr, nullptr, nullptr);
+		picker->surface()->Surface::set_font(surface_font, nullptr, nullptr, nullptr);
 		picker->reset();
 		civ3::ui::window_open(prefs->window(), 0);
 		prefs->ok_button.open(0);
@@ -347,7 +347,7 @@ uint32_t civ3::AudioPreferences::scrolled(uint32_t id, int32_t scroll_position) 
 		return static_cast<uint32_t>(civ3::ftol(a * b));
 	};
 	const auto set_volume = [&](uint32_t kind, uint32_t value) {
-		return civ3::engine::sound_mixer_set_volume(&civ3::the_sound_wave_manager(), kind, value);
+		return civ3::the_sound_wave_manager().mixer_set_volume(kind, value);
 	};
 	switch (id) {
 	case 0:
@@ -395,7 +395,7 @@ uint32_t civ3::ui::preferences_speed_open(civ3::AudioPicker* picker) {
 	control->create(picker->x, picker->y, picker->width, static_cast<uint32_t>(height), picker->owner->window(), 0);
 	ui::list_part_set_fonts(list, ui::font_get(14, 0), nullptr, nullptr);
 	DrawingFont* absent(0);
-	engine::surface_set_font(surface, ui::font_get(14, 0), absent, absent, absent);
+	surface->Surface::set_font(ui::font_get(14, 0), absent, absent, absent);
 	picker->open_list();
 	picker->reset();
 	picker->select(static_cast<int32_t>(speed()));
@@ -445,7 +445,7 @@ namespace {
 void destroy_preference_button(civ3::Button* button) {
 	civ3::Form* form = button;
 	new (form) civ3::Button;
-	civ3::engine::button_destruct_members(button);
+	button->Button::destruct_members();
 	static_cast<civ3::Button*>(static_cast<civ3::Control*>(button))->base_destruct();
 }
 void destroy_preference_slider(civ3::ScrollBar* slider, bool whole_first_button) {
@@ -454,7 +454,7 @@ void destroy_preference_slider(civ3::ScrollBar* slider, bool whole_first_button)
 	destroy_preference_button(&slider->last);
 	if (whole_first_button) civ3::ui::button_destruct(&slider->first);
 	else destroy_preference_button(&slider->first);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(slider));
+	static_cast<civ3::Form*>(slider)->Form::destruct();
 }
 }
 uint32_t civ3::AudioPreferences::destruct() {
@@ -467,8 +467,8 @@ uint32_t civ3::AudioPreferences::destruct() {
 	civ3::crt::eh_vector_destructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), &civ3::ui::check_box_complete_destruct);
 	destroy_preference_button(&prefs->cancel_button);
 	destroy_preference_button(&prefs->ok_button);
-	civ3::engine::sprite_release(&prefs->background);
-	return civ3::engine::form_destruct(prefs);
+	prefs->background.release();
+	return prefs->Form::destruct();
 }
 void civ3::AudioPreferences::delete_instance(uint32_t a0) {
 	AudioPreferences* prefs = this;
@@ -486,13 +486,13 @@ void preference_text(civ3::Surface* surface, uint32_t label, int32_t x, int32_t 
 	const char* const text = preference_label(label);
 	if (!text) return;
 	const int32_t n = static_cast<int32_t>(civ3::cstr::view(text).size());
-	if (center) civ3::engine::surface_draw_text_centered_at(surface, text, x, y, n);
-	else civ3::engine::surface_draw_text(surface, text, x, y, n);
+	if (center) surface->Surface::draw_text_centered_at(text, x, y, n);
+	else surface->Surface::draw_text(text, x, y, n);
 }
 void preference_font(civ3::Surface* surface, int32_t size) {
 	civ3::DrawingFont* font = civ3::ui::font_get(size, 0);
 	civ3::DrawingFont* absent(0);
-	civ3::engine::surface_set_font(surface, font, absent, absent, absent);
+	surface->Surface::set_font(font, absent, absent, absent);
 }
 }
 
@@ -501,8 +501,8 @@ uint32_t civ3::AudioPreferences::paint_prefs() {
 	const int32_t x = (static_cast<int32_t>(civ3::the_scenario().screen_width) - prefs->background.width) / 2;
 	const int32_t y = (static_cast<int32_t>(civ3::the_scenario().screen_height) - prefs->background.height) / 2;
 	Surface* surface = prefs;
-	civ3::engine::sprite_draw(&prefs->background, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
-	civ3::engine::surface_set_style0(surface, 0x80000000u, 0xffffffffu, 2, 2);
+	prefs->background.draw(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	surface->Surface::set_style0(0x80000000u, 0xffffffffu, 2, 2);
 	preference_font(surface, 24);
 	preference_text(surface, 0xb88, x + 0x200, y + 0x1e, true);
 	preference_font(surface, 20);
@@ -513,7 +513,7 @@ uint32_t civ3::AudioPreferences::paint_prefs() {
 	::civ3::JglSurface* canvas = prefs->speed_picker.surface()->jgl_surface;
 	const uint32_t width = canvas ? canvas->get_width() : 0;
 	const char* const animation_speed = preference_label(0xafc);
-	if (animation_speed) civ3::engine::surface_draw_text_centered(surface, animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width, static_cast<int32_t>(civ3::cstr::view(animation_speed).size()));
+	if (animation_speed) surface->Surface::draw_text_centered(animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width, static_cast<int32_t>(civ3::cstr::view(animation_speed).size()));
 	for (uint32_t i = 0; i < 33; ++i) {
 		preference_text(surface, 0xb00 + i * 4, x + preference_box_x.get()[i] + 20, y + preference_box_y.get()[i]);
 		prefs->box(i)->window()->refresh();

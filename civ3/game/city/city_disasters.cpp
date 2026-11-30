@@ -115,7 +115,7 @@ void civ3::City::disease_popup(uint32_t, int32_t terrain_index) {
 			terrain_text(terrain_index);
 		} else {
 			const char* const label = civ3::text_labels()[static_cast<int32_t>(labels::terrain / 4)];
-			text(3, civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
+			text(3, civ3::the_text_buffer().check_ptr(label));
 		}
 		key = ::source_literals::str_verbose_disease_terrain.ptr();
 		break;

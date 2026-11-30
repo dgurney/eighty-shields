@@ -182,7 +182,7 @@ uint32_t popup_choices_focus_next(Form* entry) {
 	case Choices::check_kind:
 	case Choices::list_kind:
 	case Choices::grid_kind:
-	case Choices::radio_kind: return slot_result<engine::window_focus_next>(self->virtual_form());
+	case Choices::radio_kind: self->virtual_form()->Window::advance_focus(); return 0u;
 	case Choices::text_kind: return slot_result<engine::text_field_focus_next>(self->virtual_form());
 	default: return self->kind - 1;
 	}

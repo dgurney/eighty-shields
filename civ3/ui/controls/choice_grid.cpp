@@ -60,25 +60,25 @@ civ3::Sprite* cursor_picture(PictureList* list) {
 void styles_from_part(ChoiceGrid* grid) {
 	civ3::ListBoxBase* part = part_of(grid);
 	const auto set = [&]<auto fn>(uint32_t k) {
-		fn(surface_of(grid), static_cast<uint32_t>(part->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_dy[static_cast<int32_t>(k)]));
+		(surface_of(grid)->*fn)(static_cast<uint32_t>(part->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_dy[static_cast<int32_t>(k)]));
 	};
-	set.operator()<civ3::engine::surface_set_style0>(0);
-	set.operator()<civ3::engine::surface_set_style_braces>(1);
-	set.operator()<civ3::engine::surface_set_style_brackets>(2);
-	civ3::engine::surface_set_font(surface_of(grid), static_cast<civ3::DrawingFont*>(part->fonts[0]), static_cast<civ3::DrawingFont*>(part->fonts[1]), static_cast<civ3::DrawingFont*>(part->fonts[2]), nullptr);
+	set.operator()<&civ3::Surface::set_style0>(0);
+	set.operator()<&civ3::Surface::set_style_braces>(1);
+	set.operator()<&civ3::Surface::set_style_brackets>(2);
+	surface_of(grid)->Surface::set_font(static_cast<civ3::DrawingFont*>(part->fonts[0]), static_cast<civ3::DrawingFont*>(part->fonts[1]), static_cast<civ3::DrawingFont*>(part->fonts[2]), nullptr);
 }
 
 void styles_from_defaults(ChoiceGrid* grid, bool font_too) {
 	civ3::ListPartImageDefaults& image = civ3::list_image_defaults();
 	const auto set = [&]<auto fn>(uint32_t k) {
-		fn(surface_of(grid), static_cast<uint32_t>(image.colors[k]), static_cast<uint32_t>(image.shadows[k]), static_cast<uint32_t>(image.dx[k]), static_cast<uint32_t>(image.dy[k]));
+		(surface_of(grid)->*fn)(static_cast<uint32_t>(image.colors[k]), static_cast<uint32_t>(image.shadows[k]), static_cast<uint32_t>(image.dx[k]), static_cast<uint32_t>(image.dy[k]));
 	};
-	set.operator()<civ3::engine::surface_set_style0>(0);
-	set.operator()<civ3::engine::surface_set_style_braces>(1);
-	set.operator()<civ3::engine::surface_set_style_brackets>(2);
+	set.operator()<&civ3::Surface::set_style0>(0);
+	set.operator()<&civ3::Surface::set_style_braces>(1);
+	set.operator()<&civ3::Surface::set_style_brackets>(2);
 	if (!font_too) return;
 	civ3::ListPartLiveDefaults& live = civ3::list_live_defaults();
-	civ3::engine::surface_set_font(surface_of(grid), static_cast<civ3::DrawingFont*>(live.fonts[0]), static_cast<civ3::DrawingFont*>(live.fonts[1]), static_cast<civ3::DrawingFont*>(live.fonts[2]), nullptr);
+	surface_of(grid)->Surface::set_font(static_cast<civ3::DrawingFont*>(live.fonts[0]), static_cast<civ3::DrawingFont*>(live.fonts[1]), static_cast<civ3::DrawingFont*>(live.fonts[2]), nullptr);
 }
 
 void reset_picture_settings(ChoiceGrid* grid) {
@@ -123,7 +123,7 @@ ChoiceGrid* civ3::ui::choice_grid_construct(ChoiceGrid* self, uint32_t most_deri
 }
 void civ3::ChoiceGrid::reset_control() {
 	ChoiceGrid* self = this;
-	civ3::engine::form_reset(self->form());
+	self->form()->Form::reset_form();
 	ui::list_part_reset(self->part());
 	reset_picture_settings(self);
 	self->pictures.clear();
@@ -131,7 +131,7 @@ void civ3::ChoiceGrid::reset_control() {
 	ui::region_map_clear(&self->regions);
 	self->frame_color = choice_grid_frame_color();
 	styles_from_defaults(self, false);
-	civ3::engine::surface_set_font(self->form(), nullptr, nullptr, nullptr, nullptr);
+	self->form()->Surface::set_font(nullptr, nullptr, nullptr, nullptr);
 }
 void civ3::ui::choice_grid_destruct(Form* form) {
 	ChoiceGrid* self = ChoiceGrid::from_form(form);
@@ -200,10 +200,10 @@ uint32_t civ3::ChoiceGrid::layout() {
 		if (self->cell_width <= w) self->cell_width = w;
 		const int32_t h = civ3::checked_div(sprite->height * num, den, "choice_grid_layout");
 		if (self->cell_height <= h) self->cell_height = h;
-		const int32_t tw = static_cast<int32_t>(civ3::engine::surface_text_width(self->form(), caption));
+		const int32_t tw = static_cast<int32_t>(self->form()->Surface::text_width(caption));
 		if (self->caption_width <= tw) self->caption_width = tw;
 	}
-	const int32_t lh = static_cast<int32_t>(civ3::engine::surface_line_height(self->form()));
+	const int32_t lh = static_cast<int32_t>(self->form()->Surface::line_height());
 	self->line_height = lh;
 	const int32_t tall = lh > self->cell_height ? lh : self->cell_height;
 	ListBoxBase* part = self->part();
@@ -236,7 +236,7 @@ uint32_t civ3::ui::choice_grid_attach(ListBoxBase* entry, Window* parent, int32_
 	self->part()->y = y;
 	if (!(parent->flags & 0x1000)) style |= 0x100000;
 	civ3::ListBoxBase* columns = self->part();
-	if (const uint32_t error = civ3::engine::window_create(self->form(), x, y, columns->window_width, columns->window_height, static_cast<const char*>(nullptr), style, parent, nullptr, nullptr))
+	if (const uint32_t error = self->form()->Form::create(x, y, columns->window_width, columns->window_height, static_cast<const char*>(nullptr), style, parent, nullptr, nullptr))
 		return error;
 	PictureList* list = &self->pictures;
 	civ3::ui::region_map_reset(&self->regions, static_cast<uint32_t>(list->count));
@@ -293,7 +293,7 @@ void civ3::ChoiceGrid::draw_item(int32_t at) {
 	rect->top = y;
 	rect->right = part->column_width + x;
 	rect->bottom = part->row_height + y;
-	civ3::engine::surface_copy_area(parent, self->form(), static_cast<uint32_t>(part->x + x), static_cast<uint32_t>(part->y + y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(part->column_width), static_cast<uint32_t>(part->row_height));
+	parent->Surface::copy_area(self->form(), static_cast<uint32_t>(part->x + x), static_cast<uint32_t>(part->y + y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(part->column_width), static_cast<uint32_t>(part->row_height));
 	const int32_t num = self->scale_num, den = self->scale_den;
 	civ3::Sprite* sprite = sprite_of(list);
 	const int32_t h = civ3::checked_div(sprite->height * num, den, "choice_grid_draw_item");
@@ -308,21 +308,21 @@ void civ3::ChoiceGrid::draw_item(int32_t at) {
 		styles_from_part(self);
 	} else {
 		civ3::Sprite* picture = sprite_of(list);
-		civ3::engine::sprite_draw(picture, self->form(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+		picture->draw(self->form(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	}
 	part = self->part();
 	if (part->selected == at && self->selected_frame) {
 		civ3::Sprite* picture = sprite_of(list);
 		const int32_t fw = civ3::checked_div(picture->width * self->scale_num, self->scale_den, "choice_grid_draw_item");
 		const uint32_t color = self->frame_color;
-		civ3::engine::surface_draw_frame(self->form(), static_cast<uint32_t>(x), static_cast<uint32_t>(y + 1), static_cast<uint32_t>(fw + x - 1), static_cast<uint32_t>(part->row_height + y + 1 - 3), color, color);
+		self->form()->Surface::draw_frame_at(static_cast<uint32_t>(x), static_cast<uint32_t>(y + 1), static_cast<uint32_t>(fw + x - 1), static_cast<uint32_t>(part->row_height + y + 1 - 3), color, color);
 	}
 	NameList* rows2 = &self->part()->rows;
 	if (!rows2->first) return;
 	int8_t* const text = rows2->current()->name;
 	if (!text) return;
 	const uint32_t n = static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(text))));
-	civ3::engine::surface_draw_text_left_in_rect(self->form(), reinterpret_cast<const char*>(text), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(n));
+	self->form()->Surface::draw_text_left_in_rect(reinterpret_cast<const char*>(text), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(n));
 }
 int32_t civ3::ChoiceGrid::find(int32_t id) {
 	ChoiceGrid* self = this;

@@ -165,7 +165,7 @@ bool game_ending() { return the_mp_object().game_end_running != 0; }
 
 // The dialog that waits for a machine that has not replied (0x0047db00),
 // shown, and closed.
-bool wait_dialog_shown() { return civ3::engine::window_shown(static_cast<civ3::Window*>(&the_mp_waiting())) != 0; }
+bool wait_dialog_shown() { return static_cast<civ3::Window*>(&the_mp_waiting())->Window::shown() != 0; }
 void close_wait_dialog() { wait_dialog_close(reinterpret_cast<MpWaitDialog*>(&the_mp_waiting())); }
 
 // This machine's go reply of the step, `step`, made where the poll makes its
@@ -394,21 +394,21 @@ void wait_dialog_build(MpWaitDialog* self) {
 	self->rect[1] = 0x1f4;
 	self->rect[2] = 0x15e;
 	self->rect[3] = 0x244;
-	engine::window_set_rect(&self->form, rect, static_cast<const char*>(nullptr), 0x1000020, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
+	self->form.Form::set_rect(rect, static_cast<const char*>(nullptr), 0x1000020, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	char* const path =
 	    the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
 	        ;
-	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
+	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
 	// 0x67 apart.
 	for (uint32_t k = 0, x = 1; x < 0x136; ++k, x += 0x67)
-		engine::sprite_copy_surface(&self->drop_images[static_cast<int32_t>(k)], surface, static_cast<int32_t>(x), 1, 0x66, 0x11, 1, 1);
-	civ3::engine::surface_release(surface);
+		self->drop_images[static_cast<int32_t>(k)].copy_surface(surface, static_cast<int32_t>(x), 1, 0x66, 0x11, 1, 1);
+	surface->Surface::release_surface();
 	if (self->player != -1) {
-		char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[label_drop_player / sizeof(uint32_t)]);
+		char* const text = civ3::the_text_buffer().check_ptr(civ3::text_labels()[label_drop_player / sizeof(uint32_t)]);
 		Sprite* normal = &self->drop_images[0];
 		const int32_t w = normal->width, h = normal->height;
 		Button* drop = &self->drop;
@@ -417,7 +417,7 @@ void wait_dialog_build(MpWaitDialog* self) {
 		drop->images[1] = &self->drop_images[1];
 		drop->images[2] = &self->drop_images[2];
 		DrawingFont* font = ui::font_get(0xe, 0);
-		civ3::engine::surface_set_font(drop, font, nullptr, nullptr, nullptr);
+		drop->Surface::set_font(font, nullptr, nullptr, nullptr);
 		static_cast<::civ3::Window*>(drop)->refresh();
 		drop->close();
 	}

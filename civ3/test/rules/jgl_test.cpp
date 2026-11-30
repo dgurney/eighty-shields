@@ -55,7 +55,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// passes the screen format's zero to JGL (0x005f8c1d).
 	const ScratchView<Sprite> storage{};
 	Sprite* icon = engine::sprite_construct(storage.view());
-	const uint32_t status = engine::sprite_create_screen(icon, 16u, 16u);
+	const uint32_t status = icon->create_screen(16u, 16u);
 	JglSprite* drawable = drawing_sprite(icon);
 	h.require(static_cast<bool>(drawable), "The fallback creates a JGL sprite");
 	const uint32_t* const format = engine::screen_pixel_format();
@@ -317,7 +317,7 @@ std::string drawing_pixels(Surface* surface, uint32_t bits) {
 	for (uint32_t y = 0; y < static_cast<uint32_t>(height); ++y) {
 		if (y) result += '/';
 		for (uint32_t x = 0; x < static_cast<uint32_t>(width); ++x) {
-			const uint32_t pixel = engine::surface_get_pixel(surface, x, y);
+			const uint32_t pixel = surface->Surface::get_pixel(x, y);
 			for (uint32_t shift = bits; shift != 0; shift -= 4) result += digits[(pixel >> (shift - 4)) & 15u];
 		}
 	}
@@ -334,12 +334,12 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	for (const uint32_t bits : {8u, 16u}) {
 		const TestDrawingSurface fixture;
 		Surface* surface = fixture.view();
-		h.require(engine::surface_create(surface, width, height, bits) == 0,
+		h.require(surface->Surface::create(width, height, bits) == 0,
 		          "Civ3 created the drawing surface");
-		engine::surface_fill(surface, 0u, 0u, width, height, 0u);
+		surface->Surface::fill(0u, 0u, width, height, 0u);
 		// A radio-list row calls the rectangle wrapper at 0x00600b00,
 		// whose frame dispatches dotted horizontal and vertical lines.
-		const uint32_t status = engine::surface_draw_dotted_frame_rect(surface, rectangle.view(), 0x2au);
+		const uint32_t status = surface->Surface::draw_dotted_frame_rect(rectangle.view(), 0x2au);
 		h.check("bits_" + std::to_string(bits), Record().add("status", status)
 		        .add("pixels", drawing_pixels(surface, bits)));
 	}
@@ -349,13 +349,13 @@ void test_engine_clip(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	const TestDrawingSurface fixture;
 	Surface* surface = fixture.view();
-	h.require(engine::surface_create(surface, width, height, 8u) == 0,
+	h.require(surface->Surface::create(width, height, 8u) == 0,
 	          "Civ3 created the indexed drawing surface");
-	engine::surface_clear(surface, 1u);
+	surface->Surface::clear(1u);
 	// The Foreign Advisor sets a clip by origin and size (0x005fcad0).
 	// Filling a larger rectangle preserves the pixels immediately outside.
-	const uint32_t clipped = engine::surface_set_clip_size(surface, 1u, 1u, 4u, 2u);
-	const uint32_t filled = engine::surface_fill(surface, 0u, 0u, width, height, 2u);
+	const uint32_t clipped = surface->Surface::set_clip_size(1u, 1u, 4u, 2u);
+	const uint32_t filled = surface->Surface::fill(0u, 0u, width, height, 2u);
 	h.check("interior_clip", Record().add("clip_status", clipped).add("fill_status", filled)
 	        .add("pixels", drawing_pixels(surface, 8u)));
 }
@@ -364,15 +364,15 @@ void test_engine_keyed_copy(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	const TestDrawingSurface source{}, destination{};
 	Surface* src = source.view(), *dst = destination.view();
-	h.require(engine::surface_create(src, 2u, 2u, 16u) == 0 &&
-	          engine::surface_create(dst, width, height, 16u) == 0,
+	h.require(src->Surface::create(2u, 2u, 16u) == 0 &&
+	          dst->Surface::create(width, height, 16u) == 0,
 	          "Civ3 created the source and destination RGB555 surfaces");
-	engine::surface_fill(src, 0u, 0u, 2u, 2u, 0u);
-	engine::surface_fill(dst, 0u, 0u, width, height, 0x21u);
-	engine::surface_fill(src, 1u, 1u, 1u, 1u, 0x3e0u);
+	src->Surface::fill(0u, 0u, 2u, 2u, 0u);
+	dst->Surface::fill(0u, 0u, width, height, 0x21u);
+	src->Surface::fill(1u, 1u, 1u, 1u, 0x3e0u);
 	// sprite_draw_keyed forwards its temporary surface through this
 	// entry (0x005f8570). Graphsy's keyed slot returns status 24.
-	const uint32_t status = engine::surface_copy_keyed(src, dst, 2u, 1u, 0u);
+	const uint32_t status = src->Surface::copy_keyed(dst, 2u, 1u, 0u);
 	h.check("unsupported_copy", Record().add("status", status).add("pixels", drawing_pixels(dst, 16u)));
 }
 
@@ -423,7 +423,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	FlcPlayer* player = static_cast<FlcPlayer*>(flc);
 	Sprite* sprite = &player->sprite;
 	constexpr uint32_t width = 4, height = 2;
-	h.require(engine::sprite_create8(sprite, width, height) == 0,
+	h.require(sprite->create8(width, height) == 0,
 	          "The animation has an indexed sprite");
 	JglSprite* drawable = drawing_sprite(sprite);
 	h.require(drawable && drawable->get_width() == width && drawable->get_height() == height &&
@@ -452,14 +452,14 @@ h.load_save("saves/rome_multiplayer.SAV");
 	line->colour = 9;
 	// The original animation dispatcher (0x00601690) calls the
 	// FLI delta entry at 0x00601705 for this line packet.
-	const uint32_t delta = engine::flc_chunk(flc, chunk, player, nullptr);
+	const uint32_t delta = flc->chunk(chunk, player, nullptr);
 	h.check("fli_delta_keeps_frame", Record().add("status", delta).add("pixels", indices()));
 
 	// A black chunk has only its header. The original BLACK handler
 	// clears the sprite that the animation would otherwise keep.
 	chunk->size = FlcChunk::data;
 	chunk->type = FlcChunk::black;
-	const uint32_t black = engine::flc_chunk(flc, chunk, player, nullptr);
+	const uint32_t black = flc->chunk(chunk, player, nullptr);
 	h.check("flc_black", "0x00601b10", "black_chunk_clears_frame",
 	        Record().add("status", black).add("pixels", indices()));
 	engine::flc_destruct(player);

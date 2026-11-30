@@ -60,7 +60,7 @@ uint32_t civ3::ui::check_box_press(Form* self, int32_t x, int32_t y) {
 	changed(box);
 	const uint32_t on = box->marked_id(id);
 	draw_row(box, static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::list_part_find_id(box->base(), id))), on, 1);
-	return civ3::engine::window_blit(box->window());
+	return box->window()->Form::blit();
 }
 // Original quirk: left arrow advances a column, right arrow moves back.
 uint32_t civ3::ui::check_box_key_down(Form* self, uint32_t key) {
@@ -105,7 +105,7 @@ uint32_t civ3::ui::check_box_key_down(Form* self, uint32_t key) {
 	changed(box);
 	const int32_t now = box->cursor_row;
 	draw_row(box, now, marked(box, now), 1);
-	civ3::engine::window_blit(box->window());
+	box->window()->Form::blit();
 	return 1;
 }
 uint32_t civ3::ui::check_box_chosen(Form* self, int32_t, int32_t) {
@@ -131,7 +131,7 @@ civ3::Word civ3::ui::check_box_paint(Form* self) {
 		const uint32_t height = jgl ? jgl->get_height() : 0;
 		const uint32_t width = jgl ? civ3::drawing_surface(surface)->get_width() : 0;
 		ListBoxBase* base = box->base();
-		civ3::engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(parent)), surface, static_cast<uint32_t>(base->x), static_cast<uint32_t>(base->y), 0u, 0u, width, height);
+		(static_cast<civ3::Surface*>(static_cast<Form*>(parent)))->Surface::copy_area(surface, static_cast<uint32_t>(base->x), static_cast<uint32_t>(base->y), 0u, 0u, width, height);
 	}
 	const int32_t count = box->base()->rows.count;
 	if (count <= 0) return static_cast<uint32_t>(count);
@@ -174,7 +174,7 @@ civ3::CheckBox* delete_check_box(civ3::Form* form, uint32_t flags) {
 	civ3::CheckBox* box = civ3::CheckBox::from_form(form);
 	civ3::ui::check_box_destruct(form);
 	civ3::ui::list_part_destruct(box->fixed_part());
-	civ3::engine::form_destruct(form);
+	form->Form::destruct();
 	if (flags & 1) civ3::crt::operator_delete(box);
 	return box;
 }

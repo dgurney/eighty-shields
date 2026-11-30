@@ -50,15 +50,15 @@ civ3::Surface* surface_of(ListBox* b) { return b->window(); }
 void set_styles(ListBoxBase* p, civ3::Surface* surface, const int32_t* color = nullptr) {
 	const auto style = [&]<auto Fn>(uint32_t k) {
 		const int32_t text = color ? *color : p->text_colors[static_cast<int32_t>(k)];
-		Fn(surface, static_cast<uint32_t>(text), static_cast<uint32_t>(p->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dy[static_cast<int32_t>(k)]));
+		(surface->*Fn)(static_cast<uint32_t>(text), static_cast<uint32_t>(p->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(p->shadow_dy[static_cast<int32_t>(k)]));
 	};
-	style.operator()<civ3::engine::surface_set_style0>(0);
-	style.operator()<civ3::engine::surface_set_style_braces>(1);
-	style.operator()<civ3::engine::surface_set_style_brackets>(2);
+	style.operator()<&civ3::Surface::set_style0>(0);
+	style.operator()<&civ3::Surface::set_style_braces>(1);
+	style.operator()<&civ3::Surface::set_style_brackets>(2);
 }
 
 void set_clip(civ3::Surface* surface, UiRect* rect) {
-	civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(rect));
+	surface->Surface::set_clip(static_cast<civ3::Clip*>(rect));
 }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the
@@ -92,10 +92,10 @@ void draw_text(ListBox* b, UiRect* rect) {
 	const auto text = [&]() {
 		if (!rows->first) return;
 		if (static_cast<int32_t>(rows->current()->tag) > 1) {
-			civ3::engine::surface_draw_wrapped_text(surface, cursor_name(rows), static_cast<civ3::Clip*>(rect), static_cast<const char**>(nullptr),
+			surface->Surface::draw_wrapped_text(cursor_name(rows), static_cast<civ3::Clip*>(rect), static_cast<const char**>(nullptr),
 				static_cast<uint32_t*>(nullptr));
 		} else if (const char* const name = cursor_name(rows)) {
-			civ3::engine::surface_draw_text_left_in_rect(surface, name, static_cast<civ3::Clip*>(rect), std::strlen(name));
+			surface->Surface::draw_text_left_in_rect(name, static_cast<civ3::Clip*>(rect), std::strlen(name));
 		}
 	};
 	const char* const name = cursor_name(rows);
@@ -110,7 +110,7 @@ void draw_text(ListBox* b, UiRect* rect) {
 	text();
 	label[bar] = '|';
 	const char* const after = name + static_cast<int32_t>(bar + 1);
-	civ3::engine::surface_draw_text_right_in_rect(surface, after, static_cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen(after)));
+	surface->Surface::draw_text_right_in_rect(after, static_cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen(after)));
 }
 
 } // namespace
@@ -165,14 +165,14 @@ void civ3::TaggedListBox::draw_row(int32_t row) {
 		seek(rows, row);
 		chosen = (rows->first ? rows->current() : nullptr)->unknown_8 != 0;
 	}
-	set_clip(surface, rect);
+	::set_clip(surface, rect);
 	set_styles(p, surface);
-	civ3::engine::surface_set_font(surface, static_cast<civ3::DrawingFont*>(p->fonts[0]), static_cast<civ3::DrawingFont*>(p->fonts[1]), static_cast<civ3::DrawingFont*>(p->fonts[2]), nullptr);
+	surface->Surface::set_font(static_cast<civ3::DrawingFont*>(p->fonts[0]), static_cast<civ3::DrawingFont*>(p->fonts[1]), static_cast<civ3::DrawingFont*>(p->fonts[2]), nullptr);
 	form->draw_style = list->values[row];
 	if (!chosen) {
 		set_styles(p, surface);
 	} else {
-		set_clip(surface, rect);
+		::set_clip(surface, rect);
 		const int32_t color = b->unknown_18 != -1 ? b->unknown_18 : static_cast<int32_t>(p->background);
 		set_styles(p, surface, &color);
 	}
@@ -182,7 +182,7 @@ void civ3::TaggedListBox::draw_row(int32_t row) {
 	if (civ3::engine::WindowSurface* jgl = static_cast<civ3::engine::WindowSurface*>(form->jgl_surface))
 		jgl->get_bounds(frame);
 	for (int32_t k = 0; k < p->unknown_b8; ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, static_cast<civ3::Clip*>(frame), p->frame_colors[0], p->frame_colors[1]);
+		surface->Surface::draw_frame_rect(static_cast<civ3::Clip*>(frame), p->frame_colors[0], p->frame_colors[1]);
 		frame->left = frame->left + 1;
 		frame->top = frame->top + 1;
 		frame->right = frame->right - 1;
@@ -200,22 +200,22 @@ void civ3::TaggedListBox::draw_row(int32_t row) {
 		const int32_t at = civ3::ui::list_box_id_at(p, row);
 		if (whole(form, at, row, rect, name)) return;
 	}
-	if (chosen && engine::window_is_focused(form)) {
-		set_clip(surface, rect);
-		if (b->row_color != static_cast<uint32_t>(-1)) civ3::engine::form_fill_area(form, rect, b->row_color);
+	if (chosen && form->Window::is_focused()) {
+		::set_clip(surface, rect);
+		if (b->row_color != static_cast<uint32_t>(-1)) form->Form::fill_area(rect, b->row_color);
 	}
 	// The text inside the chosen row's frame and after the indent.
 	const int32_t inset = b->unknown_40 + 1;
 	rect->right = rect->right - inset;
 	rect->left = rect->left + p->text_indent + inset;
-	set_clip(surface, rect);
-	draw_text(b, rect);
+	::set_clip(surface, rect);
+	::draw_text(b, rect);
 	rect->left = rect->left - inset - p->text_indent;
 	rect->right = rect->right + inset;
-	set_clip(surface, rect);
+	::set_clip(surface, rect);
 	if (!chosen) return;
 	for (int32_t k = 0; k < b->unknown_40; ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, static_cast<civ3::Clip*>(rect), static_cast<uint32_t>(b->unknown_38), static_cast<uint32_t>(b->unknown_3c));
+		surface->Surface::draw_frame_rect(static_cast<civ3::Clip*>(rect), static_cast<uint32_t>(b->unknown_38), static_cast<uint32_t>(b->unknown_3c));
 		rect->left = rect->left + 1;
 		rect->right = rect->right - 1;
 		rect->top = rect->top + 1;
@@ -255,7 +255,7 @@ void civ3::CityProductionButton::paint() {
 	box->left = 0xa;
 	box->right = 0x68;
 	civ3::DrawingFont* font = civ3::ui::font_get(0xa, 0);
-	civ3::engine::surface_draw_text_fit_rect_with_font(surface, font, lines->order.ptr(), static_cast<civ3::Clip*>(box));
+	surface->Surface::draw_text_fit_rect_with_font(font, lines->order.ptr(), static_cast<civ3::Clip*>(box));
 }
 
 // A right press on the production list or the queue (their form's slot

@@ -95,7 +95,7 @@ void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
 const char* record_file() { return civ3::image_strings::campaign_record_file(); }
 
 // Its destructor, inlined: the entry's vtable again, and the DataIO's.
-void entry_destruct(CampaignEntry* e) { civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e)); }
+void entry_destruct(CampaignEntry* e) { static_cast<civ3::DataIO*>(e)->DataIO::destruct(); }
 
 // The vector made `target` entries long: copies of `fill` added at its end,
 // or the entries past `target` erased (vector::resize, inlined). Every fill
@@ -125,13 +125,13 @@ uint32_t file_size(CampaignRecord* record) {
 // The record read from its file through `mapped`, or the file made where it
 // cannot be opened.
 void read_or_create(CampaignRecord* record, MappedFile* mapped) {
-	uint8_t* const view = engine::mapped_file_open(mapped, record_file(), 1u);
+	uint8_t* const view = mapped->open(record_file(), 1u);
 	if (!view) {
 		record->create();
 		return;
 	}
 	static_cast<::civ3::DataIO*>(record)->read(view);
-	engine::mapped_file_close(mapped);
+	mapped->close();
 }
 
 // The file made anew through `mapped` and the record written into it.
@@ -139,10 +139,10 @@ void write(CampaignRecord* record, MappedFile* mapped) {
 	engine::mapped_file_construct(mapped);
 	const uint32_t size = file_size(record);
 	uint8_t* const view =
-		engine::mapped_file_create(mapped, record_file(), size, 1u);
+		mapped->create(record_file(), size, 1u);
 	static_cast<::civ3::DataIO*>(record)->write(view);
-	engine::mapped_file_close(mapped);
-	engine::mapped_file_destruct(mapped);
+	mapped->close();
+	mapped->destruct();
 }
 
 // The campaigns' labels of #CAMPAIGN_RECORD (Labels.txt), 0x104 bytes each:
@@ -194,7 +194,7 @@ void civ3::CampaignRecord::destruct() {
 	entries->first = nullptr;
 	entries->last = nullptr;
 	entries->end = nullptr;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(record));
+	static_cast<civ3::DataIO*>(record)->DataIO::destruct();
 }
 
 civ3::CampaignRecord* civ3::hall_of_fame::record_construct(CampaignRecord* record) { return new (record) CampaignRecord; }
@@ -227,21 +227,21 @@ civ3::CampaignRecord::CampaignRecord() {
 	if (!campaign_labels_loaded()) {
 		TextReader* reader = &reader_storage;
 		civ3::engine::text_reader_construct(reader);
-		civ3::engine::text_reader_init(reader, label_size);
+		reader->init(label_size);
 		const char* const labels = image_strings::labels_file();
 		char* const path = the_scenario().resolve(labels, true);
-		if (!civ3::engine::text_reader_open(reader, path, ::source_literals::str_campaign_record.ptr())) {
+		if (!reader->open(path, ::source_literals::str_campaign_record.ptr())) {
 			// lstrcpynA's: at most 0x103 bytes and a NUL. read_line is called
 			// below lstrcpynA's count, which the original pushes first.
 			for (uint32_t i = 0; i < label_count; ++i) {
-				char* const line = civ3::engine::text_reader_read_line(reader);
+				char* const line = reader->read_line();
 				const std::string s = text(line);
 				put(label(i), std::string_view(s).substr(0, label_size - 1));
 			}
 		}
-		civ3::engine::text_reader_close(reader);
+		reader->close();
 		campaign_labels_loaded() = 1;
-		civ3::engine::text_reader_base_destruct(reader);
+		reader->base_destruct();
 	}
 	record->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cmrc.get()), true);
 	entries->erase(entries->first, entries->last);
@@ -251,11 +251,11 @@ civ3::CampaignRecord::CampaignRecord() {
 	empty->destruct();
 	record->unknown_1c = 0;
 	record->count = 0;
-	if (engine::mapped_file_open(mapped, record_file(), 1u))
-		engine::mapped_file_close(mapped);
+	if (mapped->open(record_file(), 1u))
+		mapped->close();
 	else
 		record->create();
-	engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 }
 
 bool civ3::CampaignRecord::create() {
@@ -331,7 +331,7 @@ bool civ3::CampaignRecord::reload() {
 	record->unknown_1c = 0;
 	record->count = 0;
 	read_or_create(record, mapped);
-	engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 	return true;
 }
 
@@ -353,7 +353,7 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	engine::mapped_file_construct(mapped);
 	record->clear();
 	read_or_create(record, mapped);
-	engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 	int32_t i = 0;
 	while (i < record->count && std::strcmp(record->entry(i)->name.view().data(), won->name.view().data()) != 0) ++i;
 	CampaignEntry* e = record->entry(i);
@@ -390,7 +390,7 @@ void civ3::CampaignRecord::read_file(MappedFile* mapped) {
 	record->unknown_1c = 0;
 	record->count = 0;
 	read_or_create(record, mapped);
-	engine::mapped_file_destruct(mapped);
+	mapped->destruct();
 }
 
 void civ3::hall_of_fame::scores_write(void*, int32_t victory, int32_t won) {

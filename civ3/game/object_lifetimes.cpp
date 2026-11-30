@@ -152,7 +152,7 @@ void civ3::Citizen::delete_with(uint32_t flags) {
 // DataIO's.
 uint32_t civ3::Citizen::destruct() {
 	Citizen* self = this;
-	return (civ3::engine::dataio_destruct(self), 0u);
+	return (self->DataIO::destruct(), 0u);
 }
 civ3::DataIO* civ3::Citizen::delete_this(uint32_t flags) {
 	Citizen* self = this;
@@ -165,7 +165,7 @@ civ3::DataIO* civ3::Citizen::delete_this(uint32_t flags) {
 civ3::Word civ3::CityBuildings::destruct() {
 	CityBuildings* self = this;
 	const civ3::Word result = free_field(self->entries);
-	engine::dataio_destruct(self);
+	self->DataIO::destruct();
 	return result;
 }
 civ3::DataIO* civ3::CityBuildings::delete_this(uint32_t flags) {
@@ -178,13 +178,13 @@ civ3::DataIO* civ3::CityBuildings::delete_this(uint32_t flags) {
 // with its block, the two dwords at 0x1c, set first.
 uint32_t civ3::CityPopulation::destruct() {
 	CityPopulation* self = this;
-	engine::dataio_destruct(self);
+	self->DataIO::destruct();
 	return 0u;
 }
 uint32_t civ3::CityPopulation::record_size() {
 	civ3::CityPopulation* p = this;
 	p->set_block(p, civ3::city_population_block);
-	return civ3::engine::dataio_record_size(p);
+	return p->DataIO::block_record_size();
 }
 uint32_t civ3::CityPopulation::write(void* a0) {
 	civ3::CityPopulation* p = this;
@@ -286,7 +286,7 @@ void civ3::game::players_destroy() {
 	return;
 }
 civ3::Word civ3::game::game_destroy() { return the_game().destruct(); }
-uint32_t civ3::game::opengl_renderer_destroy() { return (civ3::engine::opengl_destruct(&civ3::the_line_renderer()), 0u); }
+uint32_t civ3::game::opengl_renderer_destroy() { return (civ3::the_line_renderer().destruct(), 0u); }
 // The game's base class's destructor: its arrays by continent (with their
 // count), tech and building freed, the rest of its arrays, then its date's,
 // plague's and its records' DataIO destructors. The game's own destructor
@@ -305,11 +305,11 @@ civ3::Word destruct_game_base(Game* g) {
 		|| g->unit_type_kinds || g->unit_type_kinds_often || g->tech_kinds;
 	g->free_kind_arrays();
 	civ3::Plague* plague = &g->plague;
-	civ3::engine::dataio_destruct(&plague->checked);
-	civ3::engine::dataio_destruct(&plague->start);
-	civ3::engine::dataio_destruct(plague);
-	civ3::engine::dataio_destruct(&g->date);
-	civ3::engine::dataio_destruct(g);
+	plague->checked.DataIO::destruct();
+	plague->start.DataIO::destruct();
+	plague->DataIO::destruct();
+	g->date.DataIO::destruct();
+	g->DataIO::destruct();
 	return has_kinds ? civ3::Word(0u) : wonders_result;
 }
 } // namespace
@@ -344,7 +344,7 @@ civ3::PlayerHash* civ3::PlayerHash::base_delete_with(uint32_t flags) {
 // A player's culture: the DataIO's destructor.
 uint32_t civ3::Culture::destruct() {
 	Culture* self = this;
-	engine::dataio_destruct(self);
+	self->DataIO::destruct();
 	return 0u;
 }
 civ3::DataIO* civ3::Culture::delete_this(uint32_t flags) {
@@ -354,8 +354,9 @@ civ3::DataIO* civ3::Culture::delete_this(uint32_t flags) {
 	return self;
 }
 // The DataIO base's deleting destructor (dataio_vtable's slot 0).
-civ3::DataIO* civ3::game::dataio_delete(DataIO* self, uint32_t flags) {
-	engine::dataio_destruct(self);
+civ3::DataIO* civ3::DataIO::delete_this(uint32_t flags) {
+	DataIO* self = this;
+	self->DataIO::destruct();
 	delete_if(self, flags);
 	return self;
 }
@@ -378,7 +379,7 @@ civ3::PlayerHash* civ3::PlayerHash::delete_with(uint32_t flags) {
 // and its deleting destructor, which its two kinds' vtables share.
 uint32_t civ3::Espionage::destruct() {
 	Espionage* self = this;
-	engine::dataio_destruct(self);
+	self->DataIO::destruct();
 	return 0u;
 }
 civ3::DataIO* civ3::Espionage::delete_this(uint32_t flags) {
@@ -414,21 +415,21 @@ uint32_t civ3::PlayerHash::bucket_for(int32_t a0) {
 // its item's vtable the list item's.
 civ3::Word civ3::City::base_destruct() {
 	civ3::City* city = this;
-	civ3::engine::animation_destruct(&city->animation);
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->ctpg));
+	city->animation.destruct();
+	static_cast<civ3::DataIO*>(&city->ctpg)->DataIO::destruct();
 	civ3::crt::operator_delete(city->timers());
 	city->timers() = 0;
 	city->timers_last() = 0;
 	city->timers_end() = 0;
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->founded));
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->improvements_too));
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->improvements));
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->population));
+	static_cast<civ3::DataIO*>(&city->founded)->DataIO::destruct();
+	static_cast<civ3::DataIO*>(&city->improvements_too)->DataIO::destruct();
+	static_cast<civ3::DataIO*>(&city->improvements)->DataIO::destruct();
+	static_cast<civ3::DataIO*>(&city->population)->DataIO::destruct();
 	id_list_end(&city->citizens);
 	civ3::CityBuildings* buildings = &city->buildings;
 	const civ3::Word result = free_field(buildings->entries);
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(buildings));
-	engine::dataio_destruct(city);
+	static_cast<civ3::DataIO*>(buildings)->DataIO::destruct();
+	city->DataIO::destruct();
 	return result;
 }
 civ3::DataIO* civ3::CityBase::delete_this(uint32_t flags) {
@@ -478,11 +479,11 @@ uint32_t destruct_player_base(Player* p) {
 	ring->count = 0;
 	ring->changed = 0;
 	for (uint32_t k = 2; k-- > 0;) {
-		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(p->espionage_record(static_cast<int32_t>(k))));
+		(static_cast<civ3::DataIO*>(p->espionage_record(static_cast<int32_t>(k))))->DataIO::destruct();
 	}
-	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&p->culture));
+	static_cast<civ3::DataIO*>(&p->culture)->DataIO::destruct();
 	lists(&p->lists[0]);
-	return (civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(p)), 0u);
+	return (static_cast<civ3::DataIO*>(p)->DataIO::destruct(), 0u);
 }
 } // namespace
 uint32_t civ3::Player::destruct_base() {

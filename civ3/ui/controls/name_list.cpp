@@ -213,7 +213,7 @@ uint32_t civ3::NameList::fill_item(NameItem* item) {
 	NameList* self = this;
 	if (self->name) {
 		const uint32_t size = static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(self->name)))) + 1;
-		void* const copy = self->arena ? engine::arena_alloc(static_cast<Arena*>(self->arena), static_cast<int32_t>(size))
+		void* const copy = self->arena ? static_cast<Arena*>(self->arena)->Arena::alloc(static_cast<int32_t>(size))
 		                                      : crt::malloc(size);
 		item->name = static_cast<int8_t*>(copy);
 		if (!copy) return 4;

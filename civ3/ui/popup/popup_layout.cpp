@@ -31,26 +31,26 @@ constexpr int32_t line_wrapped = 2, line_blank = 3;
 struct Measure {
 		Surface* surface;
 	void begin(const char* text, int32_t width) {
-		engine::surface_begin_text_measure(surface, text, width);
+		surface->Surface::begin_text_measure(text, width);
 	}
-	void add(const char* text) { engine::surface_append_text_measure(surface, text); }
-	int32_t end() { return static_cast<int32_t>(engine::surface_end_text_measure(surface)); }
+	void add(const char* text) { surface->Surface::append_text_measure(text); }
+	int32_t end() { return static_cast<int32_t>(surface->Surface::end_text_measure()); }
 };
 
 void set_fonts(Surface* surface, Popup* self) {
-	engine::surface_set_font(surface, static_cast<DrawingFont*>(self->fonts[0]), static_cast<DrawingFont*>(self->fonts[1]), static_cast<DrawingFont*>(self->fonts[2]), static_cast<DrawingFont*>(self->fonts[3]));
+	surface->Surface::set_font(static_cast<DrawingFont*>(self->fonts[0]), static_cast<DrawingFont*>(self->fonts[1]), static_cast<DrawingFont*>(self->fonts[2]), static_cast<DrawingFont*>(self->fonts[3]));
 }
 
 // The text's styles and fonts on the frame's surface.
 void set_styles(Popup* self) {
 	Surface* surface = self->drawing_frame();
 	const auto set_style = [&]<auto method>(uint32_t k) {
-		method(surface, static_cast<uint32_t>(self->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(self->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(self->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(self->shadow_dy[static_cast<int32_t>(k)]));
+		(surface->*method)(static_cast<uint32_t>(self->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(self->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(self->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(self->shadow_dy[static_cast<int32_t>(k)]));
 	};
-	set_style.operator()<engine::surface_set_style0>(0);
-	set_style.operator()<engine::surface_set_style_braces>(1);
-	set_style.operator()<engine::surface_set_style_brackets>(2);
-	set_style.operator()<engine::surface_set_style1>(3);
+	set_style.operator()<&civ3::Surface::set_style0>(0);
+	set_style.operator()<&civ3::Surface::set_style_braces>(1);
+	set_style.operator()<&civ3::Surface::set_style_brackets>(2);
+	set_style.operator()<&civ3::Surface::set_style1>(3);
 	set_fonts(surface, self);
 }
 
@@ -67,7 +67,7 @@ void jgl_set_scale(uint32_t x, uint32_t y, uint32_t divisor) {
 }
 
 int32_t text_width(Surface* surface, const char* text) {
-	return static_cast<int32_t>(engine::surface_text_width(surface, text));
+	return static_cast<int32_t>(surface->Surface::text_width(text));
 }
 
 } // namespace
@@ -145,7 +145,7 @@ uint32_t civ3::Popup::prepare() {
 		DrawingFont* title_font(self->title_font);
 		if (title_font) {
 			DrawingFont* no_font(0);
-			engine::surface_set_font(own, title_font, no_font, no_font, no_font);
+			own->Surface::set_font(title_font, no_font, no_font, no_font);
 			const int32_t width = self->width;
 			self->width = width > ui::text_width(own, static_cast<const char*>(self->title)) ? width : ui::text_width(own, static_cast<const char*>(self->title));
 			ui::set_fonts(self->drawing_frame(), self);
@@ -210,8 +210,8 @@ uint32_t civ3::Popup::prepare() {
 	const int32_t kind = lines->first ? static_cast<int32_t>(item()->unknown_8) : 0;
 	if (kind == ui::line_blank || kind == ui::line_wrapped) {
 		const int32_t h = kind == ui::line_blank
-		                      ? static_cast<int32_t>(engine::surface_line_height(self->drawing_frame()))
-		                      : static_cast<int32_t>(engine::surface_wrap(self->drawing_frame(), name(), width, nullptr, nullptr));
+		                      ? static_cast<int32_t>(self->drawing_frame()->Surface::line_height())
+		                      : static_cast<int32_t>(self->drawing_frame()->Surface::wrap(name(), width, nullptr, nullptr));
 		grow(h);
 		measure.begin(0, width);
 	} else {
@@ -233,8 +233,8 @@ uint32_t civ3::Popup::prepare() {
 		if (k == ui::line_wrapped || k == ui::line_blank) {
 			const int32_t h =
 			    k == ui::line_wrapped
-			        ? static_cast<int32_t>(engine::surface_wrap(own, text, width, nullptr, nullptr))
-			        : static_cast<int32_t>(engine::surface_line_height(self->drawing_frame()));
+			        ? static_cast<int32_t>(own->Surface::wrap(text, width, nullptr, nullptr))
+			        : static_cast<int32_t>(self->drawing_frame()->Surface::line_height());
 			grow(h);
 			measure.begin(0, width);
 		} else {
@@ -310,12 +310,12 @@ void civ3::Popup::draw_text() {
 	Popup* self = this;
 	ui::jgl_set_scale(1, 1, 1);
 	Surface* own = self;
-	engine::surface_reset_links(own);
+	own->Surface::reset_links();
 	int32_t x = self->button_bottom + self->unknown_1fc8[0] + self->unknown_1460;
 	int32_t y = self->button_bottom + self->unknown_1fc0;
 	const int32_t top = y;
 	if (self->frame == static_cast<Form*>(self)) {
-		engine::window_move(self, static_cast<uint32_t>(self->x), static_cast<uint32_t>(self->y));
+		self->Window::move(static_cast<uint32_t>(self->x), static_cast<uint32_t>(self->y));
 		if (!self->draw_background()) {
 			// The tiled background; popup_13dc's other two words, which no
 			// code sets, are always null.
@@ -324,9 +324,9 @@ void civ3::Popup::draw_text() {
 				JglSurface* drawing = drawing_surface(own);
 				const int32_t h = drawing ? drawing->get_height() : 0;
 				const int32_t w = drawing ? drawing->get_width() : 0;
-				engine::surface_tile(own, static_cast<Surface*>(background), 0, 0, 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+				own->Surface::tile(static_cast<Surface*>(background), 0, 0, 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 			} else {
-				engine::form_clear(self, static_cast<uint32_t>(self->unknown_1fdc[2]));
+				self->Form::clear(static_cast<uint32_t>(self->unknown_1fdc[2]));
 			}
 		}
 	} else {
@@ -346,7 +346,7 @@ void civ3::Popup::draw_text() {
 		if (!den) divide_error("popup_draw_text");
 		const int32_t py = y - (p->origin_y * num) / den;
 		const int32_t px = x - (p->origin_x * num) / den;
-		engine::sprite_draw(p, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);
+		p->draw(surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);
 		ui::popup_drawing() = nullptr;
 		ui::jgl_set_scale(1, 1, 1);
 	}
@@ -359,7 +359,7 @@ void civ3::Popup::draw_text() {
 	if (!self->unknown_1fac[0]) return finish(y);
 	ui::set_styles(self);
 	const int32_t width = self->width - self->unknown_1fc8[1] - (self->button_bottom + self->button_bottom) - self->unknown_1fc8[0] - self->unknown_1fac[1] - self->unknown_1460;
-	const int32_t bottom = static_cast<int32_t>(engine::surface_draw_paragraphs(self->drawing_frame(), &self->texts, static_cast<uint32_t>(x), y, static_cast<uint32_t>(width), 0));
+	const int32_t bottom = static_cast<int32_t>(self->drawing_frame()->Surface::draw_paragraphs(&self->texts, static_cast<uint32_t>(x), y, static_cast<uint32_t>(width), 0));
 	finish(bottom);
 }
 

@@ -65,7 +65,7 @@ void civ3::PopupChoices::destruct() {
 	PopupChoices* self = this;
 	ui::popup_choices_destruct_members(self->virtual_form());
 	ui::list_part_destruct(self->virtual_part());
-	engine::form_destruct(self->virtual_form());
+	self->virtual_form()->Form::destruct();
 }
 
 namespace civ3::ui {

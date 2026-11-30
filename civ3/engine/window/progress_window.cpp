@@ -50,7 +50,7 @@ ProgressWindow* progress_window_construct(ProgressWindow* storage) {
 	form_construct(window);
 	new (window) civ3::ProgressWindow;
 	window->frame = nullptr;
-	progress_window_reset(window);
+	window->reset_progress();
 	window->area.left = 0;
 	window->area.top = 0;
 	window->area.right = 0;
@@ -58,8 +58,11 @@ ProgressWindow* progress_window_construct(ProgressWindow* storage) {
 	return window;
 }
 
+} // namespace civ3::engine
+
 // No steps done of none, and the default label.
-void progress_window_reset(ProgressWindow* window) {
+void civ3::ProgressWindow::reset_progress() {
+	ProgressWindow* window = this;
 	window->label.assign((image_strings::ansi_empty.ptr()));
 	window->scale = 0.0;
 	window->steps_done = 0;
@@ -70,38 +73,43 @@ void progress_window_reset(ProgressWindow* window) {
 }
 
 // The bar's area is the surface's, less two pixels on each side.
-uint32_t progress_window_open(ProgressWindow* window, UiRect* rect, Window* parent, int32_t steps, DrawingFont* font) {
-	progress_window_reset(window);
-	window_set_rect(window, rect, static_cast<const char*>(nullptr), 0x20, parent, nullptr, nullptr);
-	WindowSurface* surface = window_surface(window);
+uint32_t civ3::ProgressWindow::open_progress(UiRect* rect, Window* parent, int32_t steps, DrawingFont* font) {
+	ProgressWindow* window = this;
+	window->reset_progress();
+	window->Form::set_rect(rect, static_cast<const char*>(nullptr), 0x20, parent, nullptr, nullptr);
+	engine::WindowSurface* surface = engine::window_surface(window);
 	UiRect* area = &window->area;
-	copy_rect(area, surface ? surface->bounds_rect() : nullptr);
+	engine::copy_rect(area, surface ? surface->bounds_rect() : nullptr);
 	civ3::set_rect(area, civ3::get_rect(area).inflated(~1u, ~1u));
 	const int32_t width = area->right - area->left;
 	window->steps = steps;
 	window->scale = static_cast<double>(width) / static_cast<double>(steps);
 	DrawingFont* no_font(0);
-	surface_set_font(window, font, no_font, no_font, no_font);
+	window->Surface::set_font(font, no_font, no_font, no_font);
 	return 0;
 }
 
-uint32_t progress_window_draw_frame(ProgressWindow* window, int32_t part) {
-	window_draw_frame_parts(window, part);
+uint32_t civ3::ProgressWindow::draw_progress_frame(int32_t part) {
+	ProgressWindow* window = this;
+	window->Window::draw_frame_surfaces(part);
 	return 0u;
 }
 
-ProgressWindow* progress_window_delete(ProgressWindow* window, uint32_t flags) {
-	form_destruct(window);
+
+void civ3::ProgressWindow::delete_instance(uint32_t flags) {
+	ProgressWindow* window = this;
+	window->Form::destruct();
 	if (flags & 1) crt::operator_delete(window);
-	return window;
 }
 
-ProgressWindow* progress_window_surface_delete(Surface* surface, uint32_t flags) {
-	return progress_window_delete(static_cast<ProgressWindow*>(Form::from_surface(surface)), flags);
+void civ3::ProgressWindow::delete_owned(uint32_t flags) {
+	static_cast<ProgressWindow*>(Form::from_surface(static_cast<Surface*>(this)))->ProgressWindow::delete_instance(flags);
 }
+
 
 // Redraw where the bar reaches past its start or the label changed.
-uint32_t progress_window_step(ProgressWindow* window, int32_t steps, const char* label) {
+uint32_t civ3::ProgressWindow::step(int32_t steps, const char* label) {
+	ProgressWindow* window = this;
 	const int32_t done = std::min<int32_t>(window->steps_done + steps, window->steps);
 	window->steps_done = done;
 	const int32_t end = civ3::ftol(static_cast<double>(done) * window->scale);
@@ -117,28 +125,29 @@ uint32_t progress_window_step(ProgressWindow* window, int32_t steps, const char*
 	if (!end && !label) return 0u;
 	Window* form = window;
 	form->refresh();
-	window_frame_surface(form, ~0u);
-	return pump_paint_step();
+	form->Window::frame_surface(~0u);
+	return engine::pump_paint_step();
 }
 
 // The label is drawn twice with different clips and colours.
-uint32_t progress_window_paint(ProgressWindow* window) {
+uint32_t civ3::ProgressWindow::paint_progress() {
+	ProgressWindow* window = this;
 	civ3::FixedString<16> percent{};
 	UiRect rest_storage{};
 	UiRect bar_storage{};
 	UiRect* bar = &bar_storage, *rest = &rest_storage;
 	Surface* surface = window;
 	if (SurfaceFrame* art = window->frame) {
-		WindowSurface* drawing = window_surface(window);
+		engine::WindowSurface* drawing = engine::window_surface(window);
 		UiRect* rect = drawing ? drawing->bounds_rect() : nullptr;
-		surface_draw_sprite_frame(surface, static_cast<Clip*>(rect), art);
+		surface->Surface::draw_sprite_frame(static_cast<Clip*>(rect), art);
 	} else {
-		form_clear(window, window->background_colour);
+		window->Form::clear(window->background_colour);
 	}
 
-	copy_rect(bar, &window->area);
+	engine::copy_rect(bar, &window->area);
 	bar->right = window->bar_end;
-	form_fill_area(window, bar, window->bar_colour);
+	window->Form::fill_area(bar, window->bar_colour);
 	const char* text = window->label.ptr();
 	if (window->label.empty()) {
 		const int32_t steps = window->steps;
@@ -148,30 +157,28 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 		text = percent.ptr();
 	}
 	const auto label = [&](uint32_t width, uint32_t height) {
-		const uint32_t line = surface_baseline_height(surface);
+		const uint32_t line = surface->Surface::baseline_height();
 		const int32_t y = static_cast<int32_t>(height - line) / 2;
-		surface_draw_text_centered(surface, text, 0, y, width, static_cast<int32_t>(std::strlen(text)));
+		surface->Surface::draw_text_centered(text, 0, y, width, static_cast<int32_t>(std::strlen(text)));
 	};
-	surface_set_clip(surface, static_cast<Clip*>(bar));
-	surface_set_style0(surface, window->text_colour, ~0u, 2, 2);
+	surface->Surface::set_clip(static_cast<Clip*>(bar));
+	surface->Surface::set_style0(window->text_colour, ~0u, 2, 2);
 	{
-		const uint32_t width = width_at(window), height = height_at(window);
+		const uint32_t width = engine::width_at(window), height = engine::height_at(window);
 		label(width, height);
 	}
-	const uint32_t height = height_at(window), width = width_at(window);
+	const uint32_t height = engine::height_at(window), width = engine::width_at(window);
 	rest->left = bar->right;
 	rest->top = bar->top;
 	rest->right = width;
 	rest->bottom = height + static_cast<uint32_t>(bar->top);
-	surface_set_clip(surface, static_cast<Clip*>(rest));
-	surface_set_style0(surface, window->bar_colour, ~0u, 2, 2);
+	surface->Surface::set_clip(static_cast<Clip*>(rest));
+	surface->Surface::set_style0(window->bar_colour, ~0u, 2, 2);
 	{
-		const uint32_t width = width_at(window), height = height_at(window);
+		const uint32_t width = engine::width_at(window), height = engine::height_at(window);
 		label(width, height);
 	}
 	if (JglSurface* drawing = drawing_surface(surface)) drawing->reset_clip();
 	return 0u;
 }
-
-} // namespace civ3::engine
 

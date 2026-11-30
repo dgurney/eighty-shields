@@ -78,7 +78,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	Unit* army = static_cast<Unit*>(id_list::object(&the_unit_list(), self->container));
 	if (army && !static_cast<uint8_t>(army->has_ability(static_cast<int32_t>(civ3::biq::UnitType::army))))
 		army = nullptr;
-	Sprite* sprite = a->holds_art ? eng::flc_player_sprite(&a->player) : nullptr;
+	Sprite* sprite = a->holds_art ? a->player.FlcPlayer::loaded_sprite() : nullptr;
 	int32_t x = a->x, y = a->y;
 	const bool zoomed = civ3::the_scenario().map_zoomed != 0;
 	if (self->has_ability(static_cast<int32_t>(civ3::biq::UnitType::army)) &&
@@ -165,7 +165,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	if (self->group_move && static_cast<uint8_t>(self->escorters.any()))
 		return;
 	Animation* a = &self->animation;
-	Palette* palette = eng::animation_player_palette(a, owner);
+	Palette* palette = a->player_palette(owner);
 	if (has(civ3::biq::UnitType::army)) {
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
@@ -208,9 +208,9 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 		const int32_t w = s->width, h = s->height;
 		const uint32_t colour = civ3::player(owner)->civ_color();
 		if (!zoomed)
-			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(x - (w >> 1)), static_cast<uint32_t>(y - (h >> 1)), colour, 1u, 1u, 1u, nullptr);
+			s->draw_keyed_scaled(surface, static_cast<uint32_t>(x - (w >> 1)), static_cast<uint32_t>(y - (h >> 1)), colour, 1u, 1u, 1u, nullptr);
 		else
-			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(x - (w >> 2)), static_cast<uint32_t>(y - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
+			s->draw_keyed_scaled(surface, static_cast<uint32_t>(x - (w >> 2)), static_cast<uint32_t>(y - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
 	}
 	if (civ3::the_main_screen().current_unit_holder.current_unit == self) {
 		civ3::the_animator().draw_marker(x, y);
@@ -220,14 +220,14 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	// Its frame, its size asked anew for each half, drawn blended onto
 	// `surface`, with the screen's under it where that has its key colour.
 	FlcPlayer* flc = &a->player;
-	const auto sprite = [&]() { return eng::flc_player_sprite(flc); };
+	const auto sprite = [&]() { return flc->FlcPlayer::loaded_sprite(); };
 	const int32_t h = sprite()->height, w = sprite()->width;
 	Surface* screen = the_main_screen().surface();
 	uint8_t* const shades = civ3::the_scenario().explosion_palette;
 	if (!zoomed)
-		eng::sprite_draw_blended(sprite(), screen, surface, static_cast<uint32_t>(x - w / 2), static_cast<uint32_t>(y - h / 2), shades, palette);
+		sprite()->draw_blended(screen, surface, static_cast<uint32_t>(x - w / 2), static_cast<uint32_t>(y - h / 2), shades, palette);
 	else
-		eng::sprite_draw_blended_scaled(sprite(), screen, surface, static_cast<uint32_t>(x - w / 4), static_cast<uint32_t>(y - h / 4), 1u, 1u, 2u, shades, palette);
+		sprite()->draw_blended_scaled(screen, surface, static_cast<uint32_t>(x - w / 4), static_cast<uint32_t>(y - h / 4), 1u, 1u, 2u, shades, palette);
 	// The health bar, with its stack's lines for a unit asked to be whose
 	// move is not being animated (Unit::moving, 0x005cc3b1) and that is not
 	// 0x24e's: the flag in the low byte of the frame's dword that holds the
@@ -281,7 +281,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	}
 	// The defender's palette of the army's own owner either way: the
 	// original pushes the owner it compared, not the 0 it keeps for the oval.
-	Palette* top_palette = eng::animation_player_palette(&top->animation, self->owner);
+	Palette* top_palette = top->animation.player_palette(self->owner);
 	Palette* first = player_palettes()[player(0)->colour];
 	if (JglPalette* jgl = drawing_palette(first)) jgl->get_entries(colours, 0u, 0x10u);
 	const int32_t size = self->army_size >= 4 ? 4 : self->army_size;
@@ -306,9 +306,9 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 		const int32_t w = s->width, h = s->height;
 		const uint32_t colour = civ3::player(owner)->civ_color();
 		if (!zoomed)
-			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(tx - (w >> 1)), static_cast<uint32_t>(ty - (h >> 1)), colour, 1u, 1u, 1u, nullptr);
+			s->draw_keyed_scaled(surface, static_cast<uint32_t>(tx - (w >> 1)), static_cast<uint32_t>(ty - (h >> 1)), colour, 1u, 1u, 1u, nullptr);
 		else
-			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(tx - (w >> 2)), static_cast<uint32_t>(ty - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
+			s->draw_keyed_scaled(surface, static_cast<uint32_t>(tx - (w >> 2)), static_cast<uint32_t>(ty - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
 	}
 	if (civ3::the_main_screen().current_unit_holder.current_unit == self)
 		civ3::the_animator().draw_marker(tx, ty);
@@ -318,13 +318,13 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	Surface* screen = the_main_screen().surface();
 	const auto draw = [&](Animation* an, int32_t px, int32_t py, Palette* with) {
 		FlcPlayer* flc = &an->player;
-		const auto sprite = [&]() { return eng::flc_player_sprite(flc); };
+		const auto sprite = [&]() { return flc->FlcPlayer::loaded_sprite(); };
 		const int32_t h = sprite()->height, w = sprite()->width;
 		uint8_t* const shades = civ3::the_scenario().explosion_palette;
 		if (!zoomed)
-			eng::sprite_draw_blended(sprite(), screen, surface, static_cast<uint32_t>(px - w / 2), static_cast<uint32_t>(py - h / 2), shades, with);
+			sprite()->draw_blended(screen, surface, static_cast<uint32_t>(px - w / 2), static_cast<uint32_t>(py - h / 2), shades, with);
 		else
-			eng::sprite_draw_blended_scaled(sprite(), screen, surface, static_cast<uint32_t>(px - w / 4), static_cast<uint32_t>(py - h / 4), 1u, 1u, 2u, shades, with);
+			sprite()->draw_blended_scaled(screen, surface, static_cast<uint32_t>(px - w / 4), static_cast<uint32_t>(py - h / 4), 1u, 1u, 2u, shades, with);
 	};
 	draw(a, x, y, mine);
 	draw(&top->animation, tx, ty, top_palette);
@@ -351,12 +351,12 @@ void unit_draw_still(Unit* self, Surface* surface, int32_t* box) {
 	FlcPlayer* flc = &a->player;
 	UnitTypeArt* art(static_cast<UnitTypeArt*>(a->info));
 	Flc* idle = art->flcs.items<Flc*>()[Animation::idle];
-	eng::flc_player_attach(flc, idle, 0u);
-	eng::flc_player_decode(flc, unit_art_mirror()[2], 1u, nullptr);
-	Sprite* sprite = eng::flc_player_sprite(flc);
+	flc->FlcPlayer::attach(idle, 0u);
+	flc->FlcPlayer::decode(unit_art_mirror()[2], 1u, nullptr);
+	Sprite* sprite = flc->FlcPlayer::loaded_sprite();
 	const int32_t kind = a->kind;
 	a->kind = 1;
-	Palette* palette = eng::animation_player_palette(a, the_main_screen().screen_player);
+	Palette* palette = a->player_palette(the_main_screen().screen_player);
 	a->kind = kind;
 	if (static_cast<uint8_t>(self->has_ability(civ3::biq::UnitType::army))) {
 		Palette* own = player_palettes()[player(self->owner)->colour];
@@ -369,7 +369,7 @@ void unit_draw_still(Unit* self, Surface* surface, int32_t* box) {
 	const int32_t y = (rect->bottom - rect->top) / 2 - sprite->origin_y - sprite->trimmed_height / 2 + rect->top;
 	const int32_t x = (rect->right - rect->left) / 2 - sprite->origin_x - sprite->trimmed_width / 2 + rect->left;
 	Surface* target = surface;
-	eng::sprite_draw_blended(sprite, target, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), the_scenario().explosion_palette, palette);
+	sprite->draw_blended(target, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), the_scenario().explosion_palette, palette);
 }
 
 } // namespace civ3::ui

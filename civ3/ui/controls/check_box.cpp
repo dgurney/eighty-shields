@@ -57,7 +57,7 @@ void civ3::CheckBox::reset_control() {
 	CheckBox* self = this;
 	ui::reset_fields(self);
 	civ3::ui::list_part_reset(self->base());
-	engine::form_reset(self->window());
+	self->window()->Form::reset_form();
 }
 
 int32_t civ3::CheckBox::set_text(const char* text, int32_t id, uint32_t checked) {
@@ -112,5 +112,5 @@ void civ3::CheckBox::set_checked(uint32_t mask) {
 void civ3::ui::check_box_complete_destruct(CheckBox* self) {
 	check_box_destruct(self->fixed_form());
 	list_part_destruct(self->fixed_part());
-	engine::form_destruct(self->fixed_form());
+	self->fixed_form()->Form::destruct();
 }

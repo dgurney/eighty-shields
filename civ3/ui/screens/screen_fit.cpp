@@ -54,7 +54,7 @@ void shift(Window* window, int32_t dx, int32_t dy) {
 	const bool framed = window->style & Window::child;
 	const int32_t x = framed ? window->left : window->area_left;
 	const int32_t y = framed ? window->top : window->area_top;
-	engine::window_move(window, static_cast<uint32_t>(x + dx), static_cast<uint32_t>(y + dy));
+	window->Window::move(static_cast<uint32_t>(x + dx), static_cast<uint32_t>(y + dy));
 }
 
 template <class Box> void shift_box(Box box, int32_t dx, int32_t dy) {
@@ -75,7 +75,7 @@ void resize(Form* form, uint32_t width, uint32_t height) {
 	window->area_bottom = window->area_top + static_cast<int32_t>(height);
 	window->initial_area.right = window->area_right;
 	window->initial_area.bottom = window->area_bottom;
-	engine::form_make_surface(form, static_cast<int32_t>(width), static_cast<int32_t>(height), window->flags);
+	form->Form::make_surface(static_cast<int32_t>(width), static_cast<int32_t>(height), window->flags);
 }
 
 // The advisors' form and its screens, which take its place, moved to its
@@ -172,7 +172,7 @@ void fit_screens(uint32_t width, uint32_t height) {
 	// engine_sink_size, as the start-up's window_set_host does; the line
 	// renderer then takes the form's new surface, as main_screen_init does.
 	engine::window_graphics()->place_window(0, 0, width, height);
-	engine::opengl_init(&the_line_renderer(), screen->surface());
+	the_line_renderer().init(screen->surface());
 	popup_set_owner(static_cast<Window*>(screen), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height));
 	resize(&screen->turn_window, width, height);
 	screen->restyle_turn_window();
@@ -201,7 +201,7 @@ void screen_fit_on_map() {
 	if (!platform::display::fit_wanted()) return;
 	MainScreen* screen = &the_main_screen();
 	if (engine::window_system().modal_count != 0 || engine::engine_input_target() != static_cast<Window*>(screen) ||
-	    engine::window_shown(static_cast<Window*>(&the_city_form())) || engine::engine_pump_mask() != 0 || quit_game() != 0)
+	    static_cast<Window*>(&the_city_form())->Window::shown() || engine::engine_pump_mask() != 0 || quit_game() != 0)
 		return;
 	const std::optional<platform::display::Size> size = platform::display::refit();
 	if (!size) return;

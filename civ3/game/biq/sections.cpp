@@ -257,7 +257,7 @@ void add_job(Scenario* s, uint32_t index, const char* entry, int32_t tech) {
 	auto label = [&](uint32_t k) {
 		const uint32_t label = civ3::labels::worker_jobs / 4 + 2 * (index - biq::WorkerJob::airfield) + k;
 		const char* const text(civ3::text_labels()[static_cast<int32_t>(label)]);
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text);
+		return civ3::the_text_buffer().check_ptr(text);
 	};
 	char* const name = label(0);
 	job().name.assign_padded(civ3::cstr::view(name));

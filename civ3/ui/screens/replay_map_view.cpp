@@ -133,6 +133,6 @@ void civ3::MapView::mark_razed_city(int32_t tx, int32_t ty, uint32_t) {
 		}
 	if (self->shown != territory) return;
 	const int32_t side = 2 * r + 1;
-	engine::surface_copy_same_area(&self->territory, &self->drawn, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
+	self->territory.Surface::copy_same_area(&self->drawn, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
 

@@ -115,11 +115,11 @@ void civ3::CivilopediaGovernment::draw_picture(int32_t x, int32_t y) {
 	Sprite other_sprite_storage{};
 	Sprite* other_sprite = &other_sprite_storage;
 	const auto draw = [&](Sprite* picture) {
-		civ3::engine::sprite_draw(picture, ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+		picture->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	};
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
-	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
+	surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	if (!self->large_picture.empty()) {
 		ui::civilopedia_page::cut_whole(surface, sprite, self->large_picture.ptr());
 		draw(sprite);
@@ -128,17 +128,17 @@ void civ3::CivilopediaGovernment::draw_picture(int32_t x, int32_t y) {
 		civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(other_sprite));
 		civ3::ui::tech_picture(the_tech_tree().form(), tech, static_cast<civ3::Sprite*>(other_sprite));
 		draw(other_sprite);
-		civ3::engine::sprite_release(static_cast<civ3::Sprite*>(other_sprite));
+		static_cast<civ3::Sprite*>(other_sprite)->release();
 		ui::civilopedia_page::end_sprite(other_sprite);
 	} else {
 		// The concepts'.
 		civ3::engine::surface_construct(other_surface);
 		civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(other_sprite));
-		civ3::engine::surface_init(other_surface, 0x80, 0x80, 0, 1, 0, 0);
+		other_surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 		ui::civilopedia_page::cut_whole(other_surface, other_sprite, ::civ3::source_literals::str_concepts_large.ptr());
 		draw(other_sprite);
-		civ3::engine::surface_release(other_surface);
-		civ3::engine::sprite_release(static_cast<civ3::Sprite*>(other_sprite));
+		other_surface->Surface::release_surface();
+		static_cast<civ3::Sprite*>(other_sprite)->release();
 		ui::civilopedia_page::end_sprite(other_sprite);
 		civ3::engine::surface_destruct(other_surface);
 	}
@@ -155,12 +155,12 @@ void civ3::CivilopediaGovernment::draw_icon(int32_t x, int32_t y, Form* window) 
 	Sprite sprite_storage{};
 	Sprite* sprite = &sprite_storage;
 	const auto draw = [&](Sprite* picture) {
-		civ3::engine::sprite_draw(picture, ui::civilopedia_page::window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+		picture->draw(ui::civilopedia_page::window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	};
 	ui::civilopedia_page::small_ground(window, x, y, 0x80005dd7);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
-	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
+	surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	if (!self->small_picture.empty()) {
 		ui::civilopedia_page::cut_whole(surface, sprite, self->small_picture.ptr());
 		draw(sprite);
@@ -170,8 +170,8 @@ void civ3::CivilopediaGovernment::draw_icon(int32_t x, int32_t y, Form* window) 
 	} else {
 		ui::civilopedia_page::cut_whole(surface, sprite, ::civ3::source_literals::str_concepts_small.ptr());
 		draw(sprite);
-		civ3::engine::surface_release(surface);
-		civ3::engine::sprite_release(static_cast<civ3::Sprite*>(sprite));
+		surface->Surface::release_surface();
+		static_cast<civ3::Sprite*>(sprite)->release();
 	}
 	ui::civilopedia_page::end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);

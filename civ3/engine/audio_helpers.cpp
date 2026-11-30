@@ -11,24 +11,29 @@ uint32_t civ3::engine::engine_zero() { return 0; }
 uint32_t civ3::engine::engine_method_zero() { return 0; }
 uint32_t civ3::engine::debug_trace() { return 0; }
 uint32_t civ3::engine::biq_record_destruct() { return 0; }
-uint32_t civ3::engine::sound_fade_parameters(civ3::SoundProxy* self, uint32_t target_volume, uint32_t start_volume, uint32_t duration) {
+uint32_t civ3::SoundProxy::fade(uint32_t target_volume, uint32_t start_volume, uint32_t duration) {
+	SoundProxy* self = this;
 	civ3::SoundProxy* inner = self->inner;
-	return inner ? civ3::engine::library_sound(inner).fade(target_volume, start_volume, duration) : 0;
+	return inner ? inner->library_sound().fade(target_volume, start_volume, duration) : 0;
 }
-uint32_t civ3::engine::sound_amb_open(civ3::SoundProxy* sound, const char* filename, uint32_t flags) {
+uint32_t civ3::SoundAmb::open_amb_file(const char* filename, uint32_t flags) {
+	SoundProxy* sound = this;
 	if (flags & 1) sound->wave_flags |= 2;
 	return sound->load(filename);
 }
-uint32_t civ3::engine::sound_amb_release(SoundProxy* self) {
-	civ3::engine::sound_proxy_unload(self);
+uint32_t civ3::SoundAmb::unload() {
+	SoundProxy* self = this;
+	self->SoundProxy::unload();
 	return 0;
 }
-uint32_t civ3::engine::sound_stream_set_external_position(civ3::SoundProxy* self, uint32_t position) {
+uint32_t civ3::SoundStream::set_external_position(uint32_t position) {
+	SoundProxy* self = this;
 	civ3::SoundProxy* inner = self->inner;
-	if (inner) civ3::engine::library_sound(inner).set_frame(position);
+	if (inner) inner->library_sound().set_frame(position);
 	return 0;
 }
-uint32_t civ3::engine::sound_input_device_shutdown(civ3::SoundDevice* device) {
+uint32_t civ3::SoundInputManager::shutdown_device() {
+	SoundDevice* device = this;
 	namespace audio = platform::audio;
 	if (device->device != audio::Device::none) {
 		audio::shutdown_device(device->device);
@@ -43,7 +48,8 @@ civ3::SoundPlaylistProxy::SoundPlaylistProxy() {
 	count = 0;
 }
 civ3::SoundPlaylistProxy* civ3::engine::sound_playlist_proxy_construct(civ3::SoundPlaylistProxy* playlist) { return new (playlist) SoundPlaylistProxy; }
-uint32_t civ3::engine::sound_playlist_proxy_destroy(civ3::SoundPlaylistProxy* playlist) {
+uint32_t civ3::SoundPlaylistProxy::destroy() {
+	SoundPlaylistProxy* playlist = this;
 	for (uint32_t i = 0; i < 40; ++i) {
 		char* const track = playlist->tracks[i];
 		if (track) {

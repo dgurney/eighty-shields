@@ -56,7 +56,7 @@ void civ3::MainScreen::victory_movie(uint8_t race) {
 	path.assign(file);
 	civ3::JglObject* graphics = civ3::the_jgl();
 	const auto clear = [&](civ3::Form* form) {
-		civ3::engine::form_clear(form, 0x80000000u);
+		form->Form::clear(0x80000000u);
 	};
 	const auto fade = [&](uint32_t from, uint32_t to) {
 		if (civ3::SoundProxy* music = civ3::map_music()) static_cast<civ3::SoundPlaylist*>(music)->fade(from, to, 0x7d0);
@@ -68,8 +68,8 @@ void civ3::MainScreen::victory_movie(uint8_t race) {
 	fade(0, 0xffffffffu);
 	civ3::engine::pump_messages_idle();
 	const auto play = [&](int32_t x, int32_t y) {
-		void* const sound = civ3::engine::sound_wave_device_direct_sound(&civ3::the_sound_wave_manager());
-		civ3::engine::movie_player_play(player, path.ptr(), x, y, sound);
+		void* const sound = civ3::the_sound_wave_manager().wave_device_direct_sound();
+		player->play(path.ptr(), x, y, sound);
 	};
 	if (graphics->switch_mode(0x280, 0x1e0) == 0) {
 		play(0, 0x3c);
@@ -82,6 +82,6 @@ void civ3::MainScreen::victory_movie(uint8_t race) {
 	clear(form);
 	if (civ3::net::is_multiplayer()) clear(&screen->turn_window);
 	civ3::engine::pump_messages_idle();
-	civ3::engine::movie_player_destruct(player);
+	player->destruct();
 }
 

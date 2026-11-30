@@ -254,14 +254,14 @@ h.load_save("saves/middle_ages_histograph.SAV");
 		return Record().add("rows", listed).add("top", screen->scroll)
 		       .add("thumb", bar->position).add("maximum", bar->maximum);
 	};
-	h.require(!engine::window_shown(window), "The default status page hides the scrollbar");
+	h.require(!window->Window::shown(), "The default status page hides the scrollbar");
 	wheel(-120);
 	h.check("victory_status_wheel", "0x005432d0", "hidden_bar_ignores_wheel", record());
 
 	// On the ranking page the original draw opens the bar (0x00545950).
 	screen->on_key('s', 0x53);
 	screen->paint();
-	h.require(engine::window_shown(window), "The ranking scrollbar is shown");
+	h.require(window->Window::shown(), "The ranking scrollbar is shown");
 	// The original mouse drag moves the thumb before notifying the screen.
 	bar->set_position(1);
 	screen->scroll_dragged(0, 1);
@@ -294,22 +294,22 @@ h.load_save("saves/xerxes_espionage.SAV");
 	const auto check = [&](const char* function, const char* address, auto choose) {
 		const ScratchView<FileDialog> storage{};
 		FileDialog* dialog = file_dialog::construct(storage.view());
-		h.require(file_dialog::set_title(dialog, path.ptr()) == 0 &&
-		          file_dialog::set_extension(dialog, extension.ptr()) == 0 &&
-		          file_dialog::add_filter(dialog, pattern.ptr(), description.ptr()) == 0,
+		h.require(dialog->set_title(path.ptr()) == 0 &&
+		          dialog->set_extension(extension.ptr()) == 0 &&
+		          dialog->add_filter(pattern.ptr(), description.ptr()) == 0,
 		          "The game prepares the SAV file filter and starting name");
 		char* const result = choose(dialog);
 		h.check(function, address, "cancelled", Record().add("cancelled", result == 0)
 		        .add("same_title", dialog->title.view() == path.str())
 		        .add("same_extension", dialog->extension.view() == "SAV")
 		        .add("same_filter", dialog->filter.view() == "Save Files"));
-		file_dialog::destruct(dialog);
+		dialog->destruct();
 	};
 	check("file_dialog_save", "0x0062e250", [&](FileDialog* dialog) {
-		return file_dialog::save(dialog, false, 1u);
+		return dialog->save(false, 1u);
 	});
 	check("file_dialog_open", "0x0062e360", [&](FileDialog* dialog) {
-		return file_dialog::open(dialog, false, 1u);
+		return dialog->open(false, 1u);
 	});
 }
 

@@ -177,7 +177,7 @@ void civ3::ReplayTurn::destruct() {
 	crt::operator_delete(t->entries);
 	t->entries = nullptr;
 	t->entry_count = 0;
-	civ3::engine::dataio_destruct(t);
+	t->DataIO::destruct();
 }
 
 uint32_t civ3::ReplayEntry::destruct() {
@@ -185,7 +185,7 @@ uint32_t civ3::ReplayEntry::destruct() {
 	if (e->text) crt::operator_delete(e->text);
 	e->x = -1;
 	e->y = -1;
-	civ3::engine::dataio_destruct(e);
+	e->DataIO::destruct();
 	return 0xffff;
 }
 
@@ -240,7 +240,7 @@ void civ3::Replay::destruct() {
 	crt::operator_delete(r->turns);
 	r->turns = nullptr;
 	r->turn_count = 0;
-	civ3::engine::dataio_destruct(r);
+	r->DataIO::destruct();
 }
 
 // The turns up to the game's added (0x0058b7b0, which add inlines): their
@@ -412,7 +412,7 @@ uint32_t civ3::ReplayTurn::read(void* a0) {
 uint32_t civ3::ReplayTurn::record_size() {
 	ReplayTurn* t = this;
 	t->set_block(t, turn_block);
-	const int32_t n = static_cast<int32_t>(civ3::engine::dataio_record_size(t));
+	const int32_t n = static_cast<int32_t>(t->DataIO::block_record_size());
 	if (n <= 0) return 0;
 	return each<false>(t->cursor, t->entries, nullptr, n + 4);
 }
@@ -439,7 +439,7 @@ uint32_t civ3::ReplayEntry::read(void* a0) {
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	set_entry_block(e);
 	uint8_t* const record = civ3::raw_bytes(bytes);
-	const auto size = engine::dataio_payload_size(e, record);
+	const auto size = e->DataIO::payload_size(record);
 	if (!size) return 0;
 	entry_fields(e, {record + DataIO::header, std::min(*size, entry_payload_size), false});
 	const uint32_t n = DataIO::header + *size;
@@ -458,7 +458,7 @@ uint32_t civ3::ReplayEntry::read(void* a0) {
 uint32_t civ3::ReplayEntry::record_size() {
 	ReplayEntry* e = this;
 	set_entry_block(e);
-	const uint32_t n = civ3::engine::dataio_record_size(e);
+	const uint32_t n = e->DataIO::block_record_size();
 	if (!n) return 0;
 	char* const text = e->text;
 	return static_cast<int32_t>(n + (text ? text_size(text) : 1));

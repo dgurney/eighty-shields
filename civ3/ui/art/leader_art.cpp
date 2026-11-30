@@ -62,12 +62,12 @@ void react(LeaderArt* self, int32_t by, const char* fn) {
 }
 
 void release_player(FlcPlayer* player) {
-	civ3::engine::flc_player_release(player);
-	civ3::engine::sprite_release(&player->sprite);
+	player->FlcPlayer::release();
+	player->sprite.release();
 }
 
 void destruct_flc(Flc* flc) {
-	civ3::engine::flc_close(flc);
+	flc->close();
 	release_player(flc);
 }
 
@@ -113,8 +113,8 @@ int32_t civ3::LeaderArt::load(int32_t who, bool is_civilization, int32_t era) {
 	self->files(&forward_name, &backward_name, who, is_civilization, era);
 	const auto open = [&](Flc* flc, FlcPlayer* player, const char* name) {
 		char* const path = the_scenario().resolve(name, true);
-		civ3::engine::flc_open(flc, path, flc->load_flags, nullptr, 1u);
-		civ3::engine::flc_player_attach(player, flc, 0);
+		flc->open(path, flc->load_flags, nullptr, 1u);
+		player->FlcPlayer::attach(flc, 0);
 	};
 	open(&self->forward, &self->forward_player, forward_name);
 	open(&self->backward, &self->backward_player, backward_name);
@@ -131,8 +131,8 @@ int32_t civ3::LeaderArt::load(int32_t who, bool is_civilization, int32_t era) {
 	self->forward_shown = 1;
 	self->reacting = 0;
 	self->hold = -1;
-	civ3::engine::flc_player_decode(&self->forward_player, 0, static_cast<uint32_t>(middle), nullptr);
-	civ3::engine::flc_player_decode(&self->backward_player, 0, static_cast<uint32_t>(self->frame_count) - static_cast<uint32_t>(self->frame) - 1, nullptr);
+	self->forward_player.FlcPlayer::decode(0, static_cast<uint32_t>(middle), nullptr);
+	self->backward_player.FlcPlayer::decode(0, static_cast<uint32_t>(self->frame_count) - static_cast<uint32_t>(self->frame) - 1, nullptr);
 	return 0;
 }
 
@@ -141,7 +141,7 @@ uint32_t civ3::LeaderArt::draw(uint32_t since, Surface* surface) {
 	const uint32_t now = platform::timer::milliseconds();
 	self->advance(static_cast<int32_t>(now - since));
 	FlcPlayer* player = self->forward_shown ? &self->forward_player : &self->backward_player;
-	civ3::engine::sprite_draw(&player->sprite, surface, 0, 0, engine::window_palette());
+	player->sprite.draw(surface, 0, 0, engine::window_palette());
 	return now;
 }
 
@@ -221,9 +221,9 @@ int32_t civ3::LeaderArt::advance(int32_t ms) {
 		return frame > last ? last : frame;
 	};
 	if (self->forward_shown)
-		civ3::engine::flc_player_decode(&self->forward_player, 0, static_cast<uint32_t>(within(self->frame)), nullptr);
+		self->forward_player.FlcPlayer::decode(0, static_cast<uint32_t>(within(self->frame)), nullptr);
 	else
-		civ3::engine::flc_player_decode(&self->backward_player, 0, static_cast<uint32_t>(within(static_cast<int32_t>(static_cast<uint32_t>(self->frame_count) - static_cast<uint32_t>(self->frame) - 1))), nullptr);
+		self->backward_player.FlcPlayer::decode(0, static_cast<uint32_t>(within(static_cast<int32_t>(static_cast<uint32_t>(self->frame_count) - static_cast<uint32_t>(self->frame) - 1))), nullptr);
 	self->elapsed = 0;
 	return 0;
 }
@@ -238,8 +238,8 @@ void civ3::LeaderArt::set_mood(int32_t mood) {
 
 void civ3::LeaderArt::close() {
 	LeaderArt* self = this;
-	civ3::engine::flc_close(&self->forward);
-	civ3::engine::flc_close(&self->backward);
+	self->forward.close();
+	self->backward.close();
 }
 
 void civ3::LeaderArt::mood_up() { ui::react(this, -10, "leader_art_mood_up"); }

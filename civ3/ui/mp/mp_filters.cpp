@@ -131,8 +131,8 @@ void civ3::MpFilters::destruct() {
 	picker->destruct();
 	ui::button_destruct(&self->cancel_button);
 	ui::button_destruct(&self->ok_button);
-	civ3::engine::sprite_release(&self->background);
-	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
+	self->background.release();
+	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::MpFilters::load_background() {
@@ -141,7 +141,7 @@ void civ3::MpFilters::load_background() {
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	char* const path = civ3::the_scenario().resolve(::source_literals::str_filters_background.ptr(), true);
-	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
+	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	uint32_t height = 0, width = 0;
 	if (jgl) {
@@ -149,15 +149,15 @@ void civ3::MpFilters::load_background() {
 		engine::WindowSurface* again = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 		width = again ? again->get_width() : 0;
 	}
-	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
-	civ3::engine::surface_release(surface);
+	self->background.from_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+	surface->Surface::release_surface();
 	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::MpFilters::setup() {
 	MpFilters* self = this;
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(static_cast<civ3::Form*>(self), (sw - 0x400) / 2, (sh - 0x300) / 2, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	static_cast<civ3::Form*>(self)->Form::create((sw - 0x400) / 2, (sh - 0x300) / 2, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	static constexpr std::array<int32_t, MpFilters::boxes_count> tops = {
 	    0xb5, 0xcc, 0x13c, 0x124, 0x10c, 0x181, 0x198, 0x1af, 0x1f9, 0x211, 0x229, 0x240, 0x257, 0x26e, 0x285};
 	for (uint32_t k = 0; k < MpFilters::boxes_count; ++k) {
@@ -214,7 +214,7 @@ void civ3::MpFilters::run_screen() {
 	self->ping_picker.select(self->ping);
 	civ3::ui::close_popups(false);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
-	civ3::engine::sprite_release(&self->background);
+	self->background.release();
 }
 
 void civ3::MpFilters::apply() {
@@ -239,7 +239,7 @@ void civ3::MpFilters::apply() {
 // The screen drawn (slot 0x58): the background, the headings and the boxes.
 void civ3::MpFilters::paint() {
 	MpFilters* self = this;
-	civ3::engine::sprite_draw(&self->background, self, 0, 0, nullptr);
+	self->background.draw(self, 0, 0, nullptr);
 	self->draw_headings();
 	self->draw_boxes();
 }
@@ -247,22 +247,22 @@ void civ3::MpFilters::paint() {
 void civ3::MpFilters::draw_headings() {
 	MpFilters* self = this;
 	Surface* surface = self;
-	civ3::engine::surface_set_style0(surface, 0x80000000, static_cast<uint32_t>(-1), 2, 2);
+	surface->Surface::set_style0(0x80000000, static_cast<uint32_t>(-1), 2, 2);
 	Surface* font_surface = surface;
 	DrawingFont* main_font = civ3::ui::font_get(0x18, 0);
-	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
+	font_surface->Surface::set_font(main_font, nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(&self->ok_button)->refresh();
 	static_cast<::civ3::Window*>(&self->cancel_button)->refresh();
 	// "FILTERS"
 	char* const temp = ui::set_temp(0xd8);
 	civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x1a, 0x400, static_cast<int32_t>(std::strlen(temp)));
+	surface->Surface::draw_text_centered(temp, 0, 0x1a, 0x400, static_cast<int32_t>(std::strlen(temp)));
 	// "HOST PERFORMANCE", "PLAYERS", "TYPE", "STATE", "MODE"
 	static constexpr std::array<std::pair<uint32_t, int32_t>, 5> headings = {
 	    {{0xdc, 0x55}, {0x12c, 0x9d}, {0x120, 0xf7}, {0x128, 0x16c}, {0x124, 0x1e3}}};
 	for (const auto& [text, y] : headings) {
 		ui::set_temp(text);
-		civ3::engine::surface_draw_text(surface, temp, 100, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(temp)));
+		surface->Surface::draw_text(temp, 100, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(temp)));
 	}
 }
 
@@ -271,9 +271,9 @@ void civ3::MpFilters::draw_boxes() {
 	Surface* surface = self;
 	Surface* font_surface = surface;
 	DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
-	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
+	font_surface->Surface::set_font(main_font, nullptr, nullptr, nullptr);
 	// RGB555 color (jgl IsRGB565 is always false).
-	civ3::engine::surface_set_style0(surface, 0x80007ff9u, static_cast<uint32_t>(-1), 2, 2);
+	surface->Surface::set_style0(0x80007ff9u, static_cast<uint32_t>(-1), 2, 2);
 	for (uint32_t k = 0; k < MpFilters::boxes_count; ++k) {
 		if (k == ui::turnless) continue;
 		char* const temp = ui::set_temp(ui::rows[k].label);
@@ -281,8 +281,8 @@ void civ3::MpFilters::draw_boxes() {
 		                        : self->checked[k]                     ? &check_box_sprites()[2]
 		                                                                : &check_box_sprites()[0];
 		UiRect* r = ui::box_rect(self, k);
-		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
-		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(r->left + 0x16), static_cast<uint32_t>(r->top), static_cast<int32_t>(std::strlen(temp)));
+		sprite->draw(surface, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
+		surface->Surface::draw_text(temp, static_cast<uint32_t>(r->left + 0x16), static_cast<uint32_t>(r->top), static_cast<int32_t>(std::strlen(temp)));
 	}
 }
 

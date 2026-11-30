@@ -252,7 +252,7 @@ uint32_t print_main_remark(int32_t level, const char* format, Args... args) {
 namespace civ3::labels {
 
 inline char* get(uint32_t offset) {
-	return engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(offset / original_pointer_size)]);
+	return the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>(offset / original_pointer_size)]);
 }
 
 } // namespace civ3::labels
