@@ -51,12 +51,11 @@
       "name": "ios-release",
       "inherits": "ios",
       "displayName": "iOS release",
-      "description": "The iOS app as the faster release build (CIV3_RELEASE, CMakeLists.txt), with the profile of an instrumented macOS build that the build makes and plays on this Mac.",
+      "description": "The iOS app built with -O3 and link-time optimisation.",
       "binaryDir": "${sourceDir}/build-ios-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CIV3_RELEASE": "ON",
-        "CIV3_CCACHE": "OFF"
+        "CIV3_RELEASE": "ON"
       }
     },
     {

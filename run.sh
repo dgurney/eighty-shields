@@ -57,8 +57,8 @@ fi
 if [[ ${1:-} == --release ]]; then
 	shift
 	build=build-release
-	if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then
-		heavy_configure "$build" -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON -DCIV3_DIR="$game"
+	if [[ ! -f $build/build.ninja ]]; then
+		heavy_configure "$build" -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON
 	fi
 	heavy_ninja "$build" Civ3Remaster
 	exec env CIV3_DIR="$game" "./$build/Civ3Remaster" "$@"

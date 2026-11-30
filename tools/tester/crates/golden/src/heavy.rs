@@ -332,10 +332,8 @@ fn parent_of(pid: i32) -> i32 {
     stat.rsplit_once(')').and_then(|(_, rest)| rest.split_whitespace().nth(1)?.parse().ok()).unwrap_or(0)
 }
 
-/// macOS has no /proc, and its ninja starts commands with every descriptor
-/// closed (POSIX_SPAWN_CLOEXEC_DEFAULT), the lock's too: without the walk up
-/// to CIV3R_HEAVY_OWNER, a build's own step that takes the lock (the release
-/// build's PGO training, tools/pgo-train.sh) would wait for the build.
+/// macOS has no /proc. A child whose launcher closes inherited descriptors
+/// can still find the lock holder by walking up to CIV3R_HEAVY_OWNER.
 #[cfg(target_os = "macos")]
 fn parent_of(pid: i32) -> i32 {
     unsafe {

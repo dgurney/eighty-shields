@@ -24,24 +24,10 @@ uint32_t attach_thread_id() {
 
 void detach_thread_id() { thread_id = 0; }
 
-// The instrumented build of profile-guided optimisation (CIV3_PGO_GENERATE,
-// CMakeLists.txt) writes its profile at exit, which _Exit skips: process_exit
-// writes it first. On Linux the writers are weak, null in every other build,
-// and the call is in every build, because GCC refuses a profile of a function
-// whose code differs from the one it reads it into; Clang only ignores that
-// function's profile, so elsewhere the call is in the instrumented build alone.
-#if defined(__linux__)
-extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
-extern "C" void __gcov_dump(void) __attribute__((weak));
-static void write_profile() {
-	if (__llvm_profile_write_file) __llvm_profile_write_file();
-	if (__gcov_dump) __gcov_dump();
-}
-#elif defined(CIV3_PGO_GENERATE) && defined(__clang__)
+#if defined(CIV3_COVERAGE) && defined(__clang__)
 extern "C" int __llvm_profile_write_file(void);
-static void write_profile() { __llvm_profile_write_file(); }
-#else
-static void write_profile() {}
+#elif defined(CIV3_COVERAGE)
+extern "C" void __gcov_dump(void);
 #endif
 
 void at_process_exit(void (*fn)()) {
@@ -56,7 +42,12 @@ void process_exit(uint32_t code) {
 		for (auto fn : g_exit_fns) fn();
 	}
 	std::fflush(stderr);
-	write_profile();
+	// _Exit skips the coverage runtime's exit handlers.
+#if defined(CIV3_COVERAGE) && defined(__clang__)
+	__llvm_profile_write_file();
+#elif defined(CIV3_COVERAGE)
+	__gcov_dump();
+#endif
 	std::_Exit(static_cast<int>(code));
 }
 

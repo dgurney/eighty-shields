@@ -65,15 +65,12 @@ directories and worktrees reuse them.
 In a git checkout, configure also enables the repository's git hooks
 (`tools/hooks/install.sh`, `docs/testing.md`, "The hooks").
 
-For playing, the release build adds `-O3`, link-time optimisation, and
-profile-guided optimisation, with the debug overlay off by default
-(`-DCIV3_DEBUG_OVERLAY=ON` keeps it). PGO training plays a subset of golden
-sessions against `CIV3_DIR` (pass `-DCIV3_PGO=OFF` to build `-O3` + LTO
-without game files). `./run.sh --release` builds in `build-release/` and
-runs it:
+For playing, the release build uses `-O3` and link-time optimisation, with
+the debug overlay off by default (`-DCIV3_DEBUG_OVERLAY=ON` keeps it).
+`./run.sh --release` builds in `build-release/` and runs it:
 
 ```sh
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON -DCIV3_DIR="$PWD/game_gog"
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON
 ninja -C build-release
 ```
 
