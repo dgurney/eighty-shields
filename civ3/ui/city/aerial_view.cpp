@@ -71,7 +71,7 @@ uint32_t pixel_under(AerialView* self, int32_t x, int32_t y) {
 
 void arrow_back(AerialView* self) {
 	if (!self->cursor_set) return;
-	civ3::engine::window_set_cursor(&self->form.window, arrow_cursor);
+	civ3::engine::window_set_cursor(self, arrow_cursor);
 	self->cursor_set = 0;
 }
 
@@ -100,13 +100,12 @@ int32_t terrain_for(Tile* t) {
 // A sprite of the heap deleted (its vtable's slot 0), and its slot cleared.
 void delete_sprite(Sprite*& slot) {
 	if (!slot) return;
-	slot->delete_vector(1);
+	slot->delete_with(1);
 	slot = nullptr;
 }
 
 // A sprite in place destroyed, as the original inlines its destructor.
 void destroy_sprite(Sprite* sprite) {
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }
 
@@ -129,21 +128,19 @@ bool has_lot(int32_t layout, int32_t b, bool overread) {
 } // namespace
 
 AerialView* aerial_view_construct(AerialView* self) {
-	civ3::engine::form_construct(&self->form);
+	civ3::engine::form_construct(self);
 	button_construct(&self->close_button);
 	civ3::engine::surface_construct(&self->hit_map);
 	civ3::engine::sprite_construct(&self->background);
 	civ3::engine::sprite_construct(fifth_piece(self));
 	civ3::engine::sprite_construct(&self->spare_sprite);
 	crt::eh_vector_constructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
-	self->form.window.vtable = CIV3_VTABLE(aerial_view_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(aerial_view_surface_vtable);
+	new (self) civ3::AerialView;
 	return self;
 }
 
 void aerial_view_destruct(AerialView* self) {
-	self->form.window.vtable = CIV3_VTABLE(aerial_view_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(aerial_view_surface_vtable);
+	new (self) civ3::AerialView;
 	aerial_view_free_art(self);
 	crt::eh_vector_destructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, code_of<&engine::sprite_destruct>());
 	destroy_sprite(&self->spare_sprite);
@@ -151,7 +148,7 @@ void aerial_view_destruct(AerialView* self) {
 	destroy_sprite(&self->background);
 	civ3::engine::surface_destruct(&self->hit_map);
 	button_destruct(&self->close_button);
-	civ3::engine::form_destruct(&self->form);
+	civ3::engine::form_destruct(self);
 }
 
 void aerial_view_free_art(AerialView* self) {
@@ -231,7 +228,7 @@ AerialView* aerial_view_delete(AerialView* self, int32_t flags) {
 }
 
 AerialView* aerial_view_delete_from_surface(Surface* surface, int32_t flags) {
-	return aerial_view_delete(civ3::cast<AerialView*>(Form::from_surface(surface)), flags);
+	return aerial_view_delete(static_cast<AerialView*>(Form::from_surface(surface)), flags);
 }
 
 void aerial_view_open(AerialView* self, City* city) {
@@ -251,10 +248,10 @@ void aerial_view_open(AerialView* self, City* city) {
 	self->last_hovered = -1;
 	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self->lot_override[k] = AerialView::empty;
 	for (uint32_t k = 0; k < 0xff; ++k) self->landmark_twice[k] = -1;
-	civ3::engine::window_create(&self->form, static_cast<uint32_t>((width - 0x400) / 2), static_cast<uint32_t>((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
-	self->form.window.open(0);
+	civ3::engine::window_create(self, static_cast<uint32_t>((width - 0x400) / 2), static_cast<uint32_t>((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	self->open(0);
 	civ3::ui::close_popups(0);
-	self->form.window.run(0, 0, 0);
+	self->run(0, 0, 0);
 }
 
 void aerial_view_set_city(AerialView* self, City* city) {
@@ -341,20 +338,20 @@ uint8_t aerial_view_read_site(AerialView* self, City* city, uint8_t initial) {
 }
 
 void aerial_view_paint(AerialView* self) {
-	if (!civ3::engine::window_shown(&self->form.window)) return;
+	if (!civ3::engine::window_shown(self)) return;
 	aerial_view_choose_layout(self);
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
-	civ3::engine::form_clear(&self->form, 0x80000000);
+	civ3::engine::form_clear(self, 0x80000000);
 	aerial_view_load_background(self, owner_era(self), uint8_t{0});
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	civ3::engine::sprite_draw_direct(&self->background, surface, 0, 0, nullptr);
 	aerial_view_draw_terrain(self, self->terrain, self->water);
 	Button* close = &self->close_button;
 	const int32_t left = self->close_box[0], top = self->close_box[1];
 	button_create(close, civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 2, left, top, self->close_box[2] - left, self->close_box[3] - top, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &art_assets::exit_x_sprites()[k];
-	civ3::cast<::civ3::Window*>(close)->refresh();
+	static_cast<::civ3::Window*>(close)->refresh();
 	aerial_view_plan_roads(self);
 	aerial_view_draw_roads(self);
 	aerial_view_draw_water(self);
@@ -379,7 +376,7 @@ void aerial_view_mouse_move(AerialView* self, int32_t x, int32_t y) {
 	}
 	const int32_t now = self->hovered;
 	if (now == self->last_hovered || now == -1) return;
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	civ3::engine::tooltip_hide();
 	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr()));
@@ -387,11 +384,11 @@ void aerial_view_mouse_move(AerialView* self, int32_t x, int32_t y) {
 	rect->top = y;
 	rect->right = width + x;
 	rect->bottom = y + 0xc;
-	civ3::engine::window_invalidate(&self->form.window, rect);
+	civ3::engine::window_invalidate(self, rect);
 	if (now >= 0 && now < civ3::the_scenario().building_count) {
-		civ3::engine::window_show_tip(&self->form.window, civ3::scenario::building(now)->name.ptr(), rect);
+		civ3::engine::window_show_tip(self, civ3::scenario::building(now)->name.ptr(), rect);
 		if ((the_game().preferences & 0x80000) && !self->cursor_set) {
-			civ3::engine::window_set_cursor_image(&self->form.window, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
+			civ3::engine::window_set_cursor_image(self, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
 			self->cursor_set = 1;
 		}
 		if (civ3::engine::feedback_on()) {
@@ -433,17 +430,17 @@ void aerial_view_command(AerialView* self, int32_t id) {
 	if (id != 2) return;
 	civ3::game::play_sound_effect(7);
 	aerial_view_release(self);
-	self->form.window.close();
+	self->close();
 }
 
 uint32_t aerial_view_key(AerialView* self, int32_t, int32_t key) {
 	if (key != key_escape && key != key_return) {
-		self->form.window.refresh();
+		self->refresh();
 		return 1;
 	}
 	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self->lot_override[k] = AerialView::empty;
 	aerial_view_release(self);
-	self->form.window.close();
+	self->close();
 	return 1;
 }
 

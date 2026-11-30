@@ -49,7 +49,7 @@ struct Draw {
 		MpSession* self;
 	uint32_t depth = 0;
 
-	Surface* surface() { return &self->form.surface; }
+	Surface* surface() { return static_cast<Surface*>(self); }
 	char* label(uint32_t offset) const {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	}
@@ -84,7 +84,7 @@ struct Draw {
 		civ3::engine::sprite_draw(s, surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	}
 	void fill(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t colour) const {
-		civ3::engine::window_fill_rect(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), colour);
+		civ3::engine::window_fill_rect(static_cast<civ3::Form*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), colour);
 	}
 	bool hosts() const { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 	int32_t width(const char* s) {
@@ -311,11 +311,11 @@ void mp_session_draw_host_settings(MpSession* self) {
 	auto& settings = self->settings;
 	auto& players = self->players;
 	auto& civs = self->civs;
-	const auto close = [&](MpSetupSlot* s) { civ3::ui::picker_field_close(&s->picker); };
+	const auto close = [&](MpSetupSlot* s) { civ3::ui::picker_field_close(s); };
 	const auto select = [&](MpSetupSlot* s, int32_t id) { civ3::ui::picker_select(civ3::cast<civ3::Picker*>(s), id); };
 	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(s)); };
 	const auto reset_shown = [&](MpSetupSlot* s) {
-		if (s->picker.enabled) reset(s);
+		if (s->enabled) reset(s);
 	};
 	d.font(0xe);
 	if ((civ3::the_scenario().sections_loaded[1] == 0 || self->unknown_ccd) && !self->from_save) {
@@ -498,7 +498,7 @@ void mp_session_draw_settings(MpSession* self) {
 	auto& settings = self->settings;
 	auto& players = self->players;
 	auto& civs = self->civs;
-	const auto close = [&](MpSetupSlot* s) { civ3::ui::picker_field_close(&s->picker); };
+	const auto close = [&](MpSetupSlot* s) { civ3::ui::picker_field_close(s); };
 	const auto select = [&](MpSetupSlot* s, int32_t id) { civ3::ui::picker_select(civ3::cast<civ3::Picker*>(s), id); };
 	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(s)); };
 	for (uint32_t k = 0; k < 11; ++k) close(&settings[k]);
@@ -668,9 +668,9 @@ void mp_session_draw_messages(MpSession* self) {
 	UiRect saved_storage{};
 	UiRect* saved = &saved_storage, *clip = &clip_storage;
 	Draw d{self, depth};
-	Surface* surface = &self->form.surface;
+	Surface* surface = static_cast<Surface*>(self);
 	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) jgl->get_clip(saved);
-	civ3::cast<::civ3::Window*>(self->chat_field)->refresh();
+	static_cast<::civ3::Window*>(&self->chat_field)->refresh();
 	DrawingFont* f2 = civ3::ui::font_get(0x10, 2);
 	DrawingFont* f1 = civ3::ui::font_get(0x10, 1);
 	DrawingFont* f0 = civ3::ui::font_get(0x10, 0);

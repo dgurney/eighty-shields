@@ -63,7 +63,7 @@ uint32_t set_new_copy(int8_t*& cell, const char* text) {
 int32_t scaled(Popup* p, int32_t value) {
 	if (p->owner || p->flags & 0x400) return value;
 	civ3::engine::WindowGraphics* jgl = civ3::engine::window_graphics();
-	if (!jgl || static_cast<int32_t>(jgl->width()) < 0x400) return value;
+	if (!jgl || static_cast<int32_t>(jgl->screen_width()) < 0x400) return value;
 	return 3 * value / 2;
 }
 
@@ -231,23 +231,23 @@ uint32_t civ3::ui::popup_movable1(civ3::Popup* self, uint32_t) { return self->fl
 // The hit test of a point: nothing for a fixed popup, else the window's.
 uint32_t civ3::ui::popup_hit_test(Popup* p, int32_t x, int32_t y) {
 	if (p->flags & fixed_flag) return 0;
-	return engine::window_hit_frame(&p->form.window, x, y);
+	return engine::window_hit_frame(p, x, y);
 }
 // Its choices' three radio button sprites (+0x14cc), and two more words
 // (+0x14e0, +0x14e4), which the game popup's form passes on.
 civ3::Sprite* civ3::ui::popup_set_choices_radio_sprites(Popup* p, Sprite* first, Sprite* second, Sprite* third) {
-	auto& sprites = p->choices_storage.radio.images;
+	auto& sprites = p->choices_storage.radio_list()->images;
 	sprites[0] = first;
 	sprites[1] = second;
 	sprites[2] = third;
 	return third;
 }
 uint32_t civ3::ui::popup_set_choices_word_14e0(Popup* p, uint32_t value) {
-	p->choices_storage.radio.hover_color = value;
+	p->choices_storage.radio_list()->hover_color = value;
 	return value;
 }
 uint32_t civ3::ui::popup_set_choices_word_14e4(Popup* p, uint32_t value) {
-	p->choices_storage.radio.chosen_color = value;
+	p->choices_storage.radio_list()->chosen_color = value;
 	return value;
 }
 // The list part's flags 1 and 2, set or cleared.
@@ -277,7 +277,7 @@ uint32_t civ3::ui::popup_set_owner(Window* window, int32_t x, int32_t y, int32_t
 }
 // A new popup of operator new, constructed, or null without room.
 civ3::Popup* civ3::ui::popup_new() {
-	civ3::Popup* popup = civ3::cast<civ3::Popup*>(crt::operator_new(Popup::size));
+	civ3::Popup* popup = static_cast<civ3::Popup*>(crt::operator_new(Popup::size));
 	if (!popup) return popup;
 	return civ3::ui::popup_construct(popup);
 }
@@ -291,7 +291,7 @@ uint32_t civ3::ui::popup_click_region(Popup* p, int32_t x, int32_t y) {
 	const int32_t position = region_map_at(&p->table, x, y, &id, &detail);
 	if (position == -1) return static_cast<uint32_t>(position);
 	if (const uint32_t result = detail) return result;
-	return p->answer_region(id);
+	return p->invoke_button(id);
 }
 // ------------------------------------------------------------ answers
 
@@ -311,7 +311,7 @@ void finish(Popup* popup, bool redraw) {
 		if (civ3::Window* owner = popup->owner) {
 			owner->end_modal();
 		} else {
-			popup->form.window.end_modal();
+			popup->end_modal();
 			if (redraw) popup->refresh_answer();
 		}
 	}
@@ -335,7 +335,7 @@ uint32_t civ3::ui::popup_answer(Popup* popup, int32_t id) {
 		popup->unknown_1fd8 = id == -1 ? 0 : id;
 	}
 	finish(popup, false);
-	if (popup->flags & closes_flag) return popup->form.window.close();
+	if (popup->flags & closes_flag) return popup->close();
 	return 0u;
 }
 // Its vtable's query of the answer: 0 for a popup that closes on one, else
@@ -351,7 +351,7 @@ uint32_t civ3::ui::popup_take_answer(Popup* popup, uint32_t) {
 // The running popup's answer from outside it (a key's): its result, the
 // answer 0, and its end; not for a check box's.
 uint32_t civ3::ui::popup_answer_running() {
-	Popup* popup(civ3::cast<Popup*>(popup_running()));
+	Popup* popup(static_cast<Popup*>(popup_running()));
 	if (!popup) return 0u;
 	const uint32_t kind = popup->choices_storage.kind;
 	const uint32_t flags = popup->flags;
@@ -359,7 +359,7 @@ uint32_t civ3::ui::popup_answer_running() {
 	if (kind != kind_none && popup->choices_part()->rows.count) popup->result = chosen(popup);
 	popup->unknown_1fd8 = 0;
 	finish(popup, true);
-	if (flags & closes_flag) return popup->form.window.close();
+	if (flags & closes_flag) return popup->close();
 	return 0u;
 }
 // ------------------------------------------------------------ the picture
@@ -368,9 +368,9 @@ uint32_t civ3::ui::popup_answer_running() {
 // inside its border at its surface's top left, for the whole window (part
 // 0 or -1).
 uint32_t civ3::ui::popup_draw_picture(Popup* popup, int32_t part) {
-	Form* form = &popup->form;
+	Form* form = popup;
 	engine::form_draw_frame_parts(form, part);
-	Window* window = &form->window;
+	Window* window = form;
 	Surface* surface_address = window->frame_surfaces[0];
 	if (!surface_address || (part != -1 && part != 0)) return 0u;
 	if (!popup->picture) return 0u;

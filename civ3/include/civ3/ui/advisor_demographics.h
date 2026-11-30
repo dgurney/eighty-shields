@@ -6,8 +6,16 @@
 
 namespace civ3 {
 
-struct Demographics {
-	Form form;                  // 0x0000
+struct Demographics : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Sprite* background;          // 0x0574
 	FixedString<0x104> labels[25];     // 0x0578, Text\labels.txt #DEMO_WIN
 	int32_t best_cities[5];            // 0x1edc, top five city ids, or -1
@@ -15,7 +23,7 @@ struct Demographics {
 	int32_t ranks[13];                 // 0x1f24, or -1 if unranked
 	int32_t key_after;                 // 0x1f58, closing key to forward
 	Button exit;                // 0x1f5c
-	CIV3_FIELDS(form, background, labels, best_cities, values, ranks, key_after, exit)
+	CIV3_FIELDS(background, labels, best_cities, values, ranks, key_after, exit)
 
 	enum Label : uint32_t {
 		top_cities = 0, title = 1, statistics = 2, percent = 15, dollars = 16, million = 17, megatons = 18,

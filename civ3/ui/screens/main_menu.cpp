@@ -224,8 +224,7 @@ uint32_t civ3::ui::main_menu_draw() {
 		if (text)
 			civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), big, text, static_cast<uint32_t>(at.left + 0x2c), static_cast<uint32_t>(top + 10), static_cast<int32_t>(length(text)));
 	}
-	civ3::engine::window_present(civ3::cast<civ3::Form*>(civ3::the_main_screen()), 0);
+	civ3::engine::window_present(static_cast<civ3::Form*>(&civ3::the_main_screen()), 0);
 	civ3::engine::surface_destruct(unused);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	return civ3::engine::text_reader_base_destruct(reader);
 }

@@ -130,7 +130,7 @@ int32_t civ3::biq::building::read(Building* b, CrtFile* file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-void civ3::biq::resize_buildings(Scenario* s, int32_t count) {
+void civ3::biq::resize_buildings(ScenarioBase* s, int32_t count) {
 	civ3::biq::resize_records<building::init>(s->buildings, s->building_count, count);
 }
 

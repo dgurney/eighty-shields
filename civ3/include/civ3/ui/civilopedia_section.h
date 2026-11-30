@@ -12,8 +12,15 @@ namespace civ3 {
 
 // A section's head (constructor civilopedia_section_construct, vtable
 // civilopedia_section_vtable), 0x820 bytes.
-struct CivilopediaSection {
-	CivilopediaEntry entry;     // 0x000, its `record` the section's number (Civilopedia::Section)
+// A section's head, its `record` the section's number (Civilopedia::Section).
+struct CivilopediaSection : CivilopediaEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+	void leave_page() override;
 	uint32_t kinds;                    // 0x12c, a bit for each kind of entry it lists
 	int8_t page;                       // 0x130, the letter its list is at, where `paged`
 	uint8_t paged;                     // 0x131
@@ -21,7 +28,7 @@ struct CivilopediaSection {
 	uint8_t pad0;
 	int32_t chosen;                    // 0x134, the entry chosen in its list, which choosing again opens, or -1
 	TaggedListBox list;         // 0x138
-	CIV3_FIELDS(entry, kinds, page, paged, listed, chosen, list)
+	CIV3_FIELDS(kinds, page, paged, listed, chosen, list)
 };
 
 namespace ui {

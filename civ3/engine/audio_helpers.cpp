@@ -37,15 +37,13 @@ uint32_t civ3::engine::sound_input_device_shutdown(civ3::SoundDevice* device) {
 	}
 	return 0;
 }
-civ3::SoundPlaylistProxy* civ3::engine::sound_playlist_proxy_construct(civ3::SoundPlaylistProxy* playlist) {
-	civ3::engine::sound_wave_construct(civ3::cast<civ3::SoundProxy*>(playlist));
-	playlist->wave.vtable = CIV3_VTABLE(sound_playlist_proxy_vtable);
-	for (uint32_t i = 0; i < 40; ++i) playlist->tracks[i] = nullptr;
-	playlist->count = 0;
-	return playlist;
+// The playlist: a wave, no tracks.
+civ3::SoundPlaylistProxy::SoundPlaylistProxy() {
+	for (uint32_t i = 0; i < 40; ++i) tracks[i] = nullptr;
+	count = 0;
 }
+civ3::SoundPlaylistProxy* civ3::engine::sound_playlist_proxy_construct(civ3::SoundPlaylistProxy* playlist) { return new (playlist) SoundPlaylistProxy; }
 uint32_t civ3::engine::sound_playlist_proxy_destroy(civ3::SoundPlaylistProxy* playlist) {
-	playlist->wave.vtable = CIV3_VTABLE(sound_playlist_proxy_vtable);
 	for (uint32_t i = 0; i < 40; ++i) {
 		char* const track = playlist->tracks[i];
 		if (track) {

@@ -482,7 +482,7 @@ bool do_capture_city(Player* p, City* city, bool involuntary, bool converted) {
 
 	// The city's CTPG is kept through the change and put back after it.
 	civ3::game::city_ctpg_construct(saved);
-	engine::dataio_assign(&saved->io, &city->ctpg.io);
+	engine::dataio_assign(saved, &city->ctpg);
 	saved->unknown_1c = city->ctpg.unknown_1c;
 	saved->unknown_20 = city->ctpg.unknown_20;
 	saved->year = city->ctpg.year;
@@ -627,13 +627,13 @@ bool do_capture_city(Player* p, City* city, bool involuntary, bool converted) {
 	city->propaganda_unhappy = 0;
 	// The original restores the saved DataIO fields and CTPG values while
 	// retaining the city's vtable (player_do_capture_city at 0x00564800).
-	DataIO* io = &city->ctpg.io;
-	io->last_error = saved->io.last_error;
-	io->fourcc = saved->io.fourcc;
-	io->size = saved->io.size;
-	io->reserved = saved->io.reserved;
-	io->block_begin = saved->io.block_begin;
-	io->block_end = saved->io.block_end;
+	DataIO* io = &city->ctpg;
+	io->last_error = saved->last_error;
+	io->fourcc = saved->fourcc;
+	io->size = saved->size;
+	io->reserved = saved->reserved;
+	io->block_begin = saved->block_begin;
+	io->block_end = saved->block_end;
 	city->ctpg.unknown_1c = saved->unknown_1c;
 	city->ctpg.unknown_20 = saved->unknown_20;
 	city->ctpg.year = saved->year;
@@ -698,7 +698,7 @@ bool do_capture_city(Player* p, City* city, bool involuntary, bool converted) {
 		Player* q = player(k);
 		if (game->player_bits & civ3::bit(q->id)) civ3::players::recompute_landmasses(q, true);
 	}
-	engine::dataio_destruct(&saved->io);
+	engine::dataio_destruct(saved);
 	return false;
 }
 

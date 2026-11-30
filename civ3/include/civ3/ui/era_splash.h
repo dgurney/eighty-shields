@@ -8,10 +8,17 @@
 // New-era splash screen fading between era illustrations.
 namespace civ3 {
 
-struct EraSplash {
+struct EraSplash : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x000
 	Sprite* next_picture;        // 0x574
 	Sprite* picture;             // 0x578
 	FixedString<0x104> text;           // 0x57c
@@ -22,16 +29,15 @@ struct EraSplash {
 	Float<float> alpha;                // 0x690
 	RadioList choices;          // 0x694
 	Button ok;                  // 0xd30
-	Button close;               // 0x1404
-	CIV3_FIELDS(form, next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close)
+	Button close_button;        // 0x1404
+	CIV3_FIELDS(next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close_button)
 
-	static const uint32_t surface_at, choices_at, ok_at, close_at;
+	static const uint32_t choices_at, ok_at, close_at;
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;
 };
-inline constexpr uint32_t EraSplash::surface_at = offsetof(Form, surface);
 inline constexpr uint32_t EraSplash::choices_at = offsetof(EraSplash, choices);
 inline constexpr uint32_t EraSplash::ok_at = offsetof(EraSplash, ok);
-inline constexpr uint32_t EraSplash::close_at = offsetof(EraSplash, close);
+inline constexpr uint32_t EraSplash::close_at = offsetof(EraSplash, close_button);
 
 namespace ui {
 

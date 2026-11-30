@@ -76,8 +76,10 @@
 
 namespace civ3 {
 
-// One object, zero-filled before the game starts; each member is named after
-// its original symbol and registered under its address.
+// One object, zero-filled before the game starts and never constructed as a
+// whole (the start-up constructs its members where the original does);
+// each member is named after its original symbol and registered under its
+// address.
 struct InterfaceState {
 	CampaignScreen campaign_screen;
 	NameList conquests_scenario_list;
@@ -307,7 +309,8 @@ struct InterfaceState {
 	NameList scenario_list_bix;
 	NameList scenario_list_bic;
 };
-inline InterfaceState interface_state;
+inline detail::Unconstructed<InterfaceState> interface_state_storage;
+inline InterfaceState& interface_state = interface_state_storage.value;
 
 } // namespace civ3
 
@@ -433,12 +436,12 @@ CIV3_SHARED(the_advisors, interface_state, advisors, AdvisorsForm);
 CIV3_GLOBAL_PART(advisor_sprites, advisor_sprites, Sprite[96], &((the_advisors)().advisor_pictures));
 CIV3_GLOBAL_PART(the_advisor_map_view, advisor_map_view, MapView, &((the_advisors)().advisor_map));
 CIV3_GLOBAL_PART(advice_value, advice_value, int32_t, &((the_advisors)().mood));
-CIV3_GLOBAL_PART(advisor_background, advisor_background, Surface, &(the_advisors().form.surface));
+CIV3_GLOBAL_PART(advisor_background, advisor_background, Surface, static_cast<Surface*>(&the_advisors()));
 CIV3_SHARED(the_aerial_view, interface_state, aerial_view, AerialView);
 CIV3_SHARED(choice_grid_frame_color, interface_state, choice_grid_frame_color, uint32_t);
 CIV3_SHARED(the_city_form, interface_state, city_form, CityForm);
 CIV3_GLOBAL_PART(wonder_splash_eye_sprite, wonder_splash_eye_sprite, civ3::Sprite, &((the_city_form)().city_view_pictures));
-CIV3_GLOBAL_PART(city_form_open, city_form_open, uint8_t, &((the_city_form)().open));
+CIV3_GLOBAL_PART(city_form_open, city_form_open, uint8_t, &((the_city_form)().is_open));
 CIV3_GLOBAL_PART(building_icons, building_icons, Sprite*, &((the_city_form)().improvement_icons_small));
 CIV3_GLOBAL_PART(domestic_icons, domestic_icons, civ3::Sprite[21], &(the_city_form().icons[1]));
 CIV3_GLOBAL_PART(happy_icon, happy_icon, Sprite, &domestic_icons()[18]);
@@ -463,7 +466,7 @@ CIV3_SHARED_INIT(context_menu_margin, interface_state, menu_margin, int32_t, 10)
 CIV3_SHARED(context_menu_font, interface_state, font_14, DrawingFont*);
 CIV3_SHARED(context_menu_draw_hooks, interface_state, menu_hooks, ContextMenuDrawHooks);
 CIV3_SHARED(the_diplomacy_form, interface_state, diplomacy_form, DiplomacyForm);
-CIV3_GLOBAL_PART(diplomacy_form_is_open, diplomacy_form_is_open, uint8_t, &((the_diplomacy_form)().open));
+CIV3_GLOBAL_PART(diplomacy_form_is_open, diplomacy_form_is_open, uint8_t, &((the_diplomacy_form)().is_open));
 CIV3_SHARED(the_era_splash, interface_state, era_splash, EraSplash);
 CIV3_SHARED(the_file_browser_settings, interface_state, file_browser_settings, FileBrowserSettings);
 CIV3_SHARED(open_file_window, interface_state, file_window_open, FileWindow*);
@@ -518,7 +521,7 @@ CIV3_GLOBAL_PART(the_animator, animator, Animator, &(the_main_screen().animator)
 CIV3_GLOBAL_PART(map_redraw, map_redraw, uint8_t, &(the_animator().map_redraw));
 CIV3_GLOBAL_PART(keep_cursor, keep_cursor, uint8_t, &(the_animator().keep_cursor));
 CIV3_GLOBAL_PART(animating, animating, uint8_t, &(the_animator().animating));
-CIV3_GLOBAL_PART(console_record, cnsl, DataIO, &(the_main_screen().cnsl));
+CIV3_GLOBAL_PART(console_record, cnsl, DataIO, &(the_main_screen().cnsl.value));
 CIV3_GLOBAL_PART(loading_game, loading, uint8_t, &(the_main_screen().loading));
 CIV3_SHARED(the_mp_filters, interface_state, mp_filters, MpFilters);
 CIV3_SHARED(the_mp_joining, interface_state, mp_connecting, MpJoining);

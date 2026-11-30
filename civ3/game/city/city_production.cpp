@@ -623,7 +623,6 @@ void add_or_remove_improvement(City* city, int32_t b, uint32_t add, uint32_t qui
 	civ3::engine::surface_construct(surface);
 	const auto end = [&] {
 		civ3::engine::surface_destruct(surface);
-		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 	};
 	if (add) {
@@ -648,7 +647,7 @@ void add_or_remove_improvement(City* city, int32_t b, uint32_t add, uint32_t qui
 		city->buildings.entries[b].year = year;
 		city->buildings.entries[b].civ = city->owner;
 		city->buildings.entries[b].culture = 0;
-		civ3::engine::dataio_destruct(&date->io);
+		civ3::engine::dataio_destruct(date);
 		civ3::player(city->owner)->building_counts[b] += 1;
 		const int32_t upkeep = city->upkeep;
 		city->upkeep = improvement_maintenance(city, b) + upkeep;

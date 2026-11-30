@@ -76,6 +76,30 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(P...)> {
 	}
 };
 
+// A method's call of the function that its class's slot held in the
+// original's vtable: a direct call where their types are the same, else
+// with the conversions of the words the original passes (Native's), so
+// that a narrower or wider type reads what the original reads.
+template <auto Fn, class R, class Self, class... A> R call_slot(Self* self, A... args) {
+	if constexpr (std::is_same_v<decltype(Fn), R (*)(Self*, A...)>) {
+		return Fn(self, args...);
+	} else {
+		const std::array<uintptr_t, sizeof...(A) + 1> values{reinterpret_cast<uintptr_t>(self), slot_value(args)...};
+		[[maybe_unused]] const uintptr_t result = Native<Fn>::invoke(values);
+		if constexpr (!std::is_void_v<R>) return slot_argument<R>(result);
+	}
+}
+// A slot whose function ignores `this`.
+template <auto Fn, class R, class... A> R call_slot_no_this(A... args) {
+	if constexpr (std::is_same_v<decltype(Fn), R (*)(A...)>) {
+		return Fn(args...);
+	} else {
+		const std::array<uintptr_t, sizeof...(A)> values{slot_value(args)...};
+		[[maybe_unused]] const uintptr_t result = Native<Fn>::invoke(values);
+		if constexpr (!std::is_void_v<R>) return slot_argument<R>(result);
+	}
+}
+
 } // namespace detail
 
 } // namespace civ3

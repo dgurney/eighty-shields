@@ -80,10 +80,9 @@ void context_menu_item_clear(MenuItem* self) {
 }
 
 ContextMenu* context_menu_construct(ContextMenu* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) context_menu_item_construct(&self->items[k]);
-	self->form.window.vtable = CIV3_VTABLE(context_menu_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(context_menu_surface_vtable);
+	new (self) civ3::ContextMenu;
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) context_menu_item_clear(&self->items[k]);
 	self->unknown_2178 = 0;
 	self->hook = 0;
@@ -104,12 +103,11 @@ ContextMenu* context_menu_construct(ContextMenu* self) {
 }
 
 void context_menu_destruct(ContextMenu* self) {
-	self->form.window.vtable = CIV3_VTABLE(context_menu_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(context_menu_surface_vtable);
+	new (self) civ3::ContextMenu;
 	free_texts(self, false);
 	self->dirty = 1;
 	reset_hooks(self);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 ContextMenu* context_menu_delete(ContextMenu* self, uint32_t flags) {
@@ -121,8 +119,8 @@ ContextMenu* context_menu_delete(ContextMenu* self, uint32_t flags) {
 int32_t context_menu_create(ContextMenu* self, Window* owner) {
 	menu_font();
 	self->owner = owner;
-	const int32_t error = static_cast<int32_t>(civ3::engine::window_create(civ3::cast<civ3::Form*>(self), 0, 0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr));
-	self->form.surface.markup = 0;
+	const int32_t error = static_cast<int32_t>(civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr));
+	self->markup = 0;
 	context_menu_clear_items(self);
 	self->row_height = 0;
 	return error;
@@ -130,7 +128,7 @@ int32_t context_menu_create(ContextMenu* self, Window* owner) {
 
 void context_menu_reset(ContextMenu* self) {
 	context_menu_clear_items(self);
-	civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 	self->chosen = -1;
 	self->unknown_2178 = 0;
 	self->run_flag = 0;
@@ -283,5 +281,5 @@ void window_dismiss(Window* self) {
 } // namespace civ3::ui
 
 civ3::ContextMenu* civ3::ui::context_menu_surface_delete(Surface* surface, uint32_t flags) {
-	return context_menu_delete(civ3::cast<ContextMenu*>(Form::from_surface(surface)), flags);
+	return context_menu_delete(static_cast<ContextMenu*>(Form::from_surface(surface)), flags);
 }

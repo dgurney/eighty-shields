@@ -79,10 +79,17 @@ static_assert(sizeof(BiqHeader) == 0x2e0);
 // at its start as they read the fields (a field only while enough is left),
 // GOVT's, TERR's and RACE's further in, and those of the map's sections and
 // GAME's in their file's argument slot.
-struct Scenario {
+struct ScenarioBase : DataIO {
 	static constexpr bool partial = true;
 
-	DataIO io;                  // 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
+	// The DataIO base: 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
+	const DataIO& io() const { return *this; }
+	ScenarioBase();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	uint8_t rules_kind;                // 0x001c, the default rules it has: 1 conquests.biq's, 2 civ3F.bix's, 0 others
 	uint8_t default_rules_kind;        // 0x001d, the rules_kind of the default rules the load sequence loaded last
 	uint8_t loaded;                    // 0x001e, the last load sequence's load succeeded
@@ -161,6 +168,32 @@ struct Scenario {
 	int32_t screen_height;             // 0x3e34
 	uint8_t map_zoomed;                // 0x3e38, from the preferences' MapZoom
 	uint8_t pad7[0x3e3c - 0x3e39];
+	CIV3_FIELDS(io, rules_kind, default_rules_kind, loaded, rules_file, biq_size, path, file, path_changed,
+	            unknown_331, from_saved_game, civ3_folder, ptw_folder, load_path, found, sections_loaded,
+	            default_citizen, lowest_culture_ratio, lowest_culture_ratio_index, default_government,
+	            first_human_player,
+	            dated_tech_count, base_unit_type_count, building_count, city_count, citizen_count, colony_count,
+	            culture_count, difficulty_count, era_count, espionage_count, experience_count, resource_count,
+	            government_count, leader_count, unit_type_count, civilization_count, start_location_count, tech_count,
+	            worker_job_count, terrain_count, unit_count, world_size_count, transition_government, version,
+	            old_format, buildings, citizens, cities, colonies, cultures, difficulties, eras, espionage, experience,
+	            game_setup, civilizations, resources, governments, leaders, unit_types, rules, start_locations, techs,
+	            worker_jobs, terrains, units, world_sizes, flavors, screen_width, screen_height, map_zoomed)
+	CIV3_SAVE_FIELDS((biq_size, 0x124, 0x4), (path, 0x128, 0x104), (file, 0x22c, 0x104))
+
+	// The magics a BIQ file can start with: the loader takes all three, and
+	// the writer writes BICQ.
+	static constexpr uint32_t magic_bic = civ3::fourcc("BIC ");
+	static constexpr uint32_t magic_bicx = civ3::fourcc("BICX");
+	static constexpr uint32_t magic_bicq = civ3::fourcc("BICQ");
+};
+
+// The global object: the BIQ data, then the battle and the map, which its
+// constructor builds after the base's.
+struct Scenario : ScenarioBase {
+	Scenario();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
 	uint8_t* explosion_palette;  // 0x3e3c, Art\ExplosionPalette.pcx's palette, which the interface's art loads
 	Fighter fighter;            // 0x3e40, the battle (civ3/include/civ3/game/fighter.h)
 	Map map;                    // 0x3e64
@@ -176,13 +209,6 @@ struct Scenario {
 	            game_setup, civilizations, resources, governments, leaders, unit_types, rules, start_locations, techs,
 	            worker_jobs, terrains, units, world_sizes, flavors, screen_width, screen_height, map_zoomed,
 	            explosion_palette, fighter, map)
-	CIV3_SAVE_FIELDS((biq_size, 0x124, 0x4), (path, 0x128, 0x104), (file, 0x22c, 0x104))
-
-	// The magics a BIQ file can start with: the loader takes all three, and
-	// the writer writes BICQ.
-	static constexpr uint32_t magic_bic = fourcc("BIC ");
-	static constexpr uint32_t magic_bicx = fourcc("BICX");
-	static constexpr uint32_t magic_bicq = fourcc("BICQ");
 };
 
 // The "BIC " record's block: from biq_size to the file's last byte.
@@ -190,26 +216,26 @@ inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_
 
 namespace biq {
 char* researcher_name(Scenario* s, uint32_t index);
-void resources_resize(Scenario* s, int32_t count);
-uint32_t terrains_resize(Scenario* s, int32_t count);
-uint32_t unit_types_resize(Scenario* s, int32_t count);
-void resize_buildings(Scenario* s, int32_t count);
-uint32_t resize_cities(Scenario* s, int32_t count);
-void resize_citizens(Scenario* s, int32_t count);
-uint32_t resize_civilizations(Scenario* s, int32_t count);
-uint32_t resize_colonies(Scenario* s, int32_t count);
-Word resize_cultures(Scenario* s, int32_t count);
-Word resize_difficulties(Scenario* s, int32_t count);
-Word resize_eras(Scenario* s, int32_t count);
-Word resize_espionage(Scenario* s, int32_t count);
-Word resize_experience(Scenario* s, int32_t count);
-Word resize_governments(Scenario* s, int32_t count);
-uint32_t resize_leaders(Scenario* s, int32_t count);
-uint32_t resize_start_locations(Scenario* s, int32_t count);
-void resize_techs(Scenario* s, int32_t count);
-uint32_t resize_units(Scenario* s, int32_t count);
-Word resize_worker_jobs(Scenario* s, int32_t count);
-Word resize_world_sizes(Scenario* s, int32_t count);
+void resources_resize(ScenarioBase* s, int32_t count);
+uint32_t terrains_resize(ScenarioBase* s, int32_t count);
+uint32_t unit_types_resize(ScenarioBase* s, int32_t count);
+void resize_buildings(ScenarioBase* s, int32_t count);
+uint32_t resize_cities(ScenarioBase* s, int32_t count);
+void resize_citizens(ScenarioBase* s, int32_t count);
+uint32_t resize_civilizations(ScenarioBase* s, int32_t count);
+uint32_t resize_colonies(ScenarioBase* s, int32_t count);
+Word resize_cultures(ScenarioBase* s, int32_t count);
+Word resize_difficulties(ScenarioBase* s, int32_t count);
+Word resize_eras(ScenarioBase* s, int32_t count);
+Word resize_espionage(ScenarioBase* s, int32_t count);
+Word resize_experience(ScenarioBase* s, int32_t count);
+Word resize_governments(ScenarioBase* s, int32_t count);
+uint32_t resize_leaders(ScenarioBase* s, int32_t count);
+uint32_t resize_start_locations(ScenarioBase* s, int32_t count);
+void resize_techs(ScenarioBase* s, int32_t count);
+uint32_t resize_units(ScenarioBase* s, int32_t count);
+Word resize_worker_jobs(ScenarioBase* s, int32_t count);
+Word resize_world_sizes(ScenarioBase* s, int32_t count);
 void find_lowest_culture_ratio(Scenario* s);
 }
 

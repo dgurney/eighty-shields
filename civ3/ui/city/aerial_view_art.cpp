@@ -180,8 +180,8 @@ struct Loader {
 	void copy_whole(Sprite* sprite) {
 		int32_t w = 0, h = 0;
 		if (JglSurface* jgl = surface->jgl_surface) {
-			h = jgl->height();
-			if (JglSurface* again = surface->jgl_surface) w = again->width();
+			h = jgl->get_height();
+			if (JglSurface* again = surface->jgl_surface) w = again->get_width();
 		}
 		copy(sprite, 0, 0, w, h);
 	}

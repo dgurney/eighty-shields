@@ -37,17 +37,20 @@ constexpr uint32_t record_code(const uint8_t* text, bool uppercase) {
 	return result;
 }
 
-struct VtableSlot;
+// One of the original's vtables, by its address.
 struct NativeTable {
 	uint32_t identity;
-	const char* label;
-	const VtableSlot* methods;
-	const int32_t* bases;
-	uint32_t count;
 };
-template <uint32_t Id> inline constinit NativeTable native_table{Id, nullptr, nullptr, nullptr, 0};
+template <uint32_t Id> inline constinit NativeTable native_table{Id};
 
 namespace detail {
+
+// A listed field's value: a data member, or what a member function standing
+// for one returns.
+template <class C, class M> decltype(auto) field_value(const C& c, M m) {
+	if constexpr (std::is_member_function_pointer_v<M>) return (c.*m)();
+	else return (c.*m);
+}
 
 // A game structure that is an ordinary class, listed by CIV3_FIELDS.
 template <class X> concept plain_class = requires { typename X::civ3_fields; };
@@ -71,7 +74,8 @@ struct Backing {
 
 } // namespace detail
 
-// Native vtable or vbtable pointer stored in an object's vfptr/vbptr.
+// A class's original vtable: what its vtable() gives, and what a hash or a
+// save of the original's vtable word holds.
 struct Vtable {
 	Vtable() = default;
 	constexpr Vtable(std::nullptr_t) : table_(nullptr) {}
@@ -83,34 +87,11 @@ struct Vtable {
 private:
 	const NativeTable* table_;
 };
-using vptr = Vtable;
 
-
-// MSVC's vtordisp, the word just before a virtual base, which its thunks
-// take `this` back by; and the object it takes it back to. `x` is the base's
-// object or a pointer to it.
-template <class X> intptr_t& vtordisp(const X& x) {
-	return *reinterpret_cast<intptr_t*>(detail::Backing::pointer(x) - sizeof(intptr_t));
-}
-template <class X> auto adjusted_this(const X& x) {
-	using T = std::remove_pointer_t<X>;
-	return reinterpret_cast<T*>(detail::Backing::pointer(x) - vtordisp(x));
-}
-template <class Base> void set_vtordisp(const Base& base, uint32_t displacement) {
-	vtordisp(base) = static_cast<int32_t>(displacement);
-}
 
 // The object `offset` bytes into `x` (an object or a pointer to one), as U.
 template <class U, class X> U member_at(const X& x, uint32_t offset) {
 	return detail::Backing::at_storage<U>(detail::Backing::pointer(x) + offset);
-}
-
-// A virtual base through the vbtable that `vbptr` points to, by entry
-// `index`: what the original's vbptr-relative offset reaches.
-template <class B> B virtual_base(const Vtable* vbptr, uint32_t index) {
-	const NativeTable* table = vbptr->table();
-	if (!table || !table->bases || index >= table->count) platform::fatal("missing virtual base %u", index);
-	return detail::Backing::at_storage<B>(const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(vbptr)) + table->bases[index]);
 }
 
 template <class U, class X> U cast(const X& x) {
@@ -133,22 +114,27 @@ template <class A, class B> bool same_place(const A& a, const B& b) {
 
 #define CIV3_CONTROL_ACCESSOR(name) auto& name() { return control.name; }
 
-#define CIV3_VISIT_LAYOUT_FIELD(name)                                        \
-	f(std::type_identity<decltype(Self::name)>{}, std::string_view(#name), \
-	  static_cast<uint32_t>(offsetof(Self, name)));
+// A listed name is a data member, or a member function whose result stands
+// for one: a class's vtable, which the compiler keeps, or a base the
+// original's layout has as a field.
+#define CIV3_VISIT_LAYOUT_FIELD(name)                                                 \
+	if constexpr (!std::is_member_function_pointer_v<decltype(&Self::name)>)         \
+		f(std::type_identity<decltype(Self::name)>{}, std::string_view(#name),         \
+		  static_cast<uint32_t>(offsetof(Self, name)));
 
 // A class's data members in declared order, for the value hash
 // (for_each_field) and the saved-range checks (for_each_layout_field, given
 // the class as Self).
 #define CIV3_FIELDS(...)                                                                \
 	using civ3_fields = void;                                                           \
+	auto civ3_fields_class() const -> std::remove_cvref_t<decltype(*this)>*;           \
 	template <class F> void for_each_field(F&& f) const {                              \
 		CIV3_FOR_EACH(CIV3_VISIT_MEMBER, __VA_ARGS__)                                   \
 	}                                                                                   \
 	template <class Self, class F> static constexpr void for_each_layout_field(F&& f) { \
 		CIV3_FOR_EACH(CIV3_VISIT_LAYOUT_FIELD, __VA_ARGS__)                             \
 	}
-#define CIV3_VISIT_MEMBER(name) f(#name, name);
+#define CIV3_VISIT_MEMBER(name) f(#name, ::civ3::detail::field_value(*this, &std::remove_cvref_t<decltype(*this)>::name));
 
 // Dispatch by arity and apply m(x) in groups of 16. Recursive expansion with
 // forced rescans made GCC record over 1 GiB of macro locations in the game PCH.

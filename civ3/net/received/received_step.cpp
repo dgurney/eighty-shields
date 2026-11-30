@@ -250,7 +250,7 @@ void world_turn() {
 	score::update_averages(&the_game());
 	++the_game().turn;
 	history::record_turn(&the_history());
-	ui::window_refresh(civ3::cast<Form*>(civ3::the_main_gui()));
+	ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 	map_redraw() = 1;
 	civ3::engine::unit_art_refresh(&civ3::the_unit_art());
 	civ3::game::deferred_deletions_flush();

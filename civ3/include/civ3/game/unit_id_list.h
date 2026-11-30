@@ -6,7 +6,6 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -14,17 +13,21 @@ namespace civ3 {
 // bytes, which the list's add (unit_id_list_append) makes with operator new
 // and whose slot 0 deletes one.
 struct UnitIdNode {
-	vptr vtable;                   // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// Slot 0, its scalar deleting destructor.
+	virtual UnitIdNode* delete_with(uint32_t flags);
 	int32_t id;                        // 0x04
 	struct UnitIdNode* next; // 0x08
 	struct UnitIdNode* prev; // 0x0c
 	CIV3_FIELDS(vtable, id, next, prev)
-	CIV3_VIRTUAL(delete_node, 0, void(uint32_t))
-	CIV3_VIRTUAL(delete_with, 0, UnitIdNode*(uint32_t))
 };
 
 struct UnitIdList {
-	vptr vtable;                       // 0x00
+	// Its vtable's one slot, its scalar deleting destructor, is called by
+	// nothing.
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t count;                     // 0x04
 	UnitIdNode* first;           // 0x08
 	UnitIdNode* last;            // 0x0c

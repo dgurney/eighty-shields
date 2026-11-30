@@ -105,7 +105,7 @@ void mp_session_name_leader(MpSession* self, int32_t k) {
 	bool named = false;
 	old_at.assign(r->name.view());
 	for (;;) {
-		Popup* form = civ3::cast<Popup*>(civ3::ui::get_popup_form());
+		Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 		civ3::ui::popup_form_set_text(form, civ3::script_path().ptr(), ::civ3::source_literals::str_customnames.ptr(), -1, nullptr, Popup::cancel | 0x4, nullptr);
 		// The names shown: with a civilization chosen, this machine's
 		// player's (the original tests the address of the record's own
@@ -129,7 +129,7 @@ void mp_session_name_leader(MpSession* self, int32_t k) {
 			gender = r->gender;
 		}
 		const auto field = [&](uint32_t label_at, const char* text, uint32_t size) {
-			civ3::ui::text_field_group_add(&form->choices_storage.text_fields, label(label_at), text, size);
+			civ3::ui::text_field_group_add(form->choices_storage.text_fields(), label(label_at), text, size);
 		};
 		field(0x388, name_at.ptr(), 0x14);
 		field(0x38c, formal_at.ptr(), 0x14);
@@ -239,18 +239,18 @@ void mp_setup_slot_open(MpSetupSlot* self) {
 		const int32_t civ = mp_player::record(k)->civ;
 		if (civ < civ3::the_scenario().civilization_count && k != local_slot()) taken |= 1u << (static_cast<uint32_t>(civ) & 31);
 	}
-	ListBox* drop = self->picker.drop()->box();
+	ListBox* drop = self->drop()->box();
 	name_list_clear(&drop->base()->rows);
 	drop->base()->selected = 0;
-	drop->top() = 0;
-	drop->lines() = 0;
+	drop->top = 0;
+	drop->lines = 0;
 	const auto label = [&](uint32_t offset) {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	for (int32_t civ = 0; civ3::the_scenario().civilization_count >= 0 && civ <= civ3::the_scenario().civilization_count; ++civ) {
 		if (civ == 0) continue;
 		if (civ == civ3::the_scenario().civilization_count) {
-			civ3::ui::picker_add(&self->picker, label(0x884), civ);
+			civ3::ui::picker_add(self, label(0x884), civ);
 			continue;
 		}
 		if (!(~taken & (1u << (static_cast<uint32_t>(civ) & 31)))) continue;
@@ -266,18 +266,18 @@ void mp_setup_slot_open(MpSetupSlot* self) {
 		biq::Civilization* record = &civ3::the_scenario().civilizations[civ];
 		const char* const name = record->get_name();
 		text.append(cstr::view(name));
-		civ3::ui::picker_add(&self->picker, text.ptr(), civ);
+		civ3::ui::picker_add(self, text.ptr(), civ);
 	}
 	const int32_t k = self->id - MpSetupSlot::first_civ;
 	MpSetupSlot* civ_slot = &screen->civs[k];
-	civ3::ui::picker_create(&civ_slot->picker, 0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, civ3::cast<civ3::Window*>(screen), 0);
-	Surface* font_surface = &civ_slot->picker.field.form.surface;
+	civ3::ui::picker_create(civ_slot, 0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, static_cast<civ3::Window*>(screen), 0);
+	Surface* font_surface = &civ_slot->field;
 	DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
 	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
 	civ_slot->id = k + MpSetupSlot::first_civ;
 	// The rows' cursor on random's, inlined.
 	const int32_t random = civ3::the_scenario().civilization_count;
-	NameList* rows = &civ_slot->picker.drop()->box()->base()->rows;
+	NameList* rows = &civ_slot->drop()->box()->base()->rows;
 	if (NameNode* first = rows->first) {
 		rows->index = 0;
 		rows->cursor = first;
@@ -334,7 +334,7 @@ void mp_session_take_loaded_players(MpSession* self) {
 		r->civ = p->race;
 		const uint32_t bit = 1u << (static_cast<uint32_t>(p->id) & 31);
 		if (!(game->player_bits & bit)) {
-			civ3::ui::picker_field_close(&slot->picker);
+			civ3::ui::picker_field_close(slot);
 		} else if (game->human_players & bit) {
 			if (r->id == 0) {
 				r->kind = mp_player::person;
@@ -383,7 +383,7 @@ void mp_session_take_leader(MpSession* self, int32_t slot) {
 void mp_session_settings_changed(MpSession* self, int32_t id) {
 	mp_setup::MpSetup* game = &mp_setup::the_mp_setup();
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
-	const auto chosen = [&](int32_t k) { return self->settings[k].picker.chosen; };
+	const auto chosen = [&](int32_t k) { return self->settings[k].chosen; };
 	bool changed = false;
 	if (hosts()) {
 		if (chosen(MpSetupSlot::game_type) != game->game_type) {
@@ -433,10 +433,10 @@ void mp_session_settings_changed(MpSession* self, int32_t id) {
 		}
 	}
 	// The local player's civilization from its picker, where it shows.
-	if (local_slot() != 0 && civ3::engine::window_shown(civ3::cast<civ3::Window*>(self->civs[local_slot() - 1].picker.field))) {
-		const int32_t civ = self->civs[local_slot() - 1].picker.chosen;
+	if (local_slot() != 0 && civ3::engine::window_shown(static_cast<civ3::Window*>(&self->civs[local_slot() - 1].field))) {
+		const int32_t civ = self->civs[local_slot() - 1].chosen;
 		if (civ != mp_player::record(local_slot())->civ) {
-			const int32_t chosen_civ = self->civs[local_slot() - 1].picker.chosen;
+			const int32_t chosen_civ = self->civs[local_slot() - 1].chosen;
 			mp_player::record(local_slot())->civ = chosen_civ;
 			self->owes_record[local_slot()] = 1;
 			self->redraw = 1;
@@ -457,7 +457,7 @@ void mp_session_settings_changed(MpSession* self, int32_t id) {
 		if (k + 1 == local_slot()) return;
 		mp_player::Record* r = mp_player::record(k + 1);
 		if (r->kind != mp_player::ai && r->kind != mp_player::person) return;
-		const int32_t civ = self->civs[k].picker.chosen;
+		const int32_t civ = self->civs[k].chosen;
 		if (r->civ == civ || r->civ < 0) return;
 		r->civ = civ;
 		self->owes_record[k + 1] = 1;
@@ -467,7 +467,7 @@ void mp_session_settings_changed(MpSession* self, int32_t id) {
 	each([&](int32_t k) {
 		mp_player::Record* r = mp_player::record(k + 1);
 		const int32_t kind = r->kind;
-		const int32_t to = self->players[k].picker.chosen;
+		const int32_t to = self->players[k].chosen;
 		if (kind == mp_player::remote || to == kind) return;
 		r->civ = civ3::the_scenario().civilization_count;
 		r->kind = to;
@@ -480,7 +480,7 @@ void mp_session_settings_changed(MpSession* self, int32_t id) {
 			type = game->game_type;
 		}
 		if ((type == 3 || type == 4) && self->from_save) {
-			if (r->kind != self->players[k].picker.chosen) self->owes_record[k + 1] = 1;
+			if (r->kind != self->players[k].chosen) self->owes_record[k + 1] = 1;
 		} else if (id > 1) {
 			self->owes_record[k + 1] = 1;
 		}
@@ -505,13 +505,13 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
-	const auto select = [&](MpSetupSlot* slot, int32_t id) { civ3::ui::picker_select(&slot->picker, id); };
+	const auto select = [&](MpSetupSlot* slot, int32_t id) { civ3::ui::picker_select(slot, id); };
 	const auto end = [&] {
 		civ3::game::play_sound_effect(0x1b);
 		screen->unknown_73f3c = -1;
 	};
 	const auto refresh_end = [&] {
-		window_refresh(&screen->form);
+		window_refresh(screen);
 		screen->hosting = 1;
 		end();
 	};
@@ -556,13 +556,13 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 	if ((screen->counting_down &&
 	     platform::timer::milliseconds() - static_cast<uint32_t>(screen->countdown_began) > 7000) ||
 	    !ok) {
-		Popup* popup = civ3::cast<Popup*>(get_popup_form());
+		Popup* popup = static_cast<Popup*>(get_popup_form());
 		popup_form_set_text(popup, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_mp_no_load_while_loading.ptr()), -1, nullptr, 0u, nullptr);
 		popup_show(popup, 0, 0);
 		select(&screen->settings[MpSetupSlot::game_mode], game->game_kind);
 		return;
 	}
-	const int32_t choice = screen->settings[MpSetupSlot::game_mode].picker.chosen;
+	const int32_t choice = screen->settings[MpSetupSlot::game_mode].chosen;
 	game->game_kind = choice;
 	if (choice == 0) {
 		// Standard: the victories' mode of the rules (rules_hit's), the old
@@ -586,7 +586,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 		new_game();
 		mp_player::record(1)->kind = mp_player::remote;
 		screen->hosting = 1;
-		window_refresh(&screen->form);
+		window_refresh(screen);
 		return end();
 	}
 	game->game_rules = choice;
@@ -684,8 +684,8 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 		char* const format = label(0xc);
 		crt::sprintf_msvc(text.ptr(), format, k);
 		civ3::net::session_add_line(civ3::cast<civ3::net::MpSession*>(screen), text.ptr(), 0x80000000u);
-		window_refresh(&screen->form);
-		civ3::engine::window_present(civ3::cast<civ3::Form*>(screen), 0);
+		window_refresh(screen);
+		civ3::engine::window_present(static_cast<civ3::Form*>(screen), 0);
 		civ3::net::send_player(civ3::cast<civ3::net::MpSession*>(screen), k, 0);
 		uint8_t guid[16];
 		for (uint32_t w = 0; w < std::size(guid); ++w) guid[w] = save_guid()[w];
@@ -697,7 +697,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 	text[0] = 0;
 	text.assign(cstr::view((label(0x8))));
 	civ3::net::session_add_line(civ3::cast<civ3::net::MpSession*>(screen), text.ptr(), 0x80000000u);
-	window_refresh(&screen->form);
+	window_refresh(screen);
 	// The loaded game's players: the AI's where no person plays, closed
 	// where none does.
 	for (int32_t k = 1; k <= 8; ++k) {

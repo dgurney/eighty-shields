@@ -17,6 +17,7 @@
 // differences. Slot 0x84's exception registration, whose handler only
 // unwinds, is left out.
 
+#include "civ3/engine/flc.h"
 #include "civ3/engine/rectangle.h"
 #include "jgl/state.h"
 #include "jgl/blit.h"
@@ -104,7 +105,7 @@ void to_pixel(Surface* s, int32_t& colour) {
 	if (!palette) {
 		PaletteHolder* holder = global_palette_holder();
 		if (!holder) return;
-		palette = holder->palette;
+		palette = holder->jgl_palette;
 		if (!palette) return;
 	}
 	uint16_t* const table = palette->rgb555_table();

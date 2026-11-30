@@ -11,11 +11,6 @@
 // One of jgl.dll's vtables, by name (civ3::Vtable). jgl.dll's _purecall
 // (0x1004deb0) is part of its dropped debug C runtime.
 #define JGL_VTABLE(name) (::civ3::Vtable(&::civ3::native_table<::jgl::globals::name>))
-#define JGL_VSLOT(fn) CIV3_VSLOT_IN(fn)
-#define JGL_VPURE() CIV3_VPURE_IN(0x1004deb0u)
-#define JGL_VDROPPED(addr, group) CIV3_VDROPPED_IN(addr, group)
-#define JGL_VTABLE_DEF(name, ...) CIV3_VTABLE_DEF_IN(jgl, name, __VA_ARGS__)
-#define JGL_VTABLE_ALIAS(name, target) CIV3_VTABLE_ALIAS_IN(jgl, name, target)
 
 // A mutable global, string or constant of jgl.dll.
 #define JGL_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(jgl, accessor, name, __VA_ARGS__)

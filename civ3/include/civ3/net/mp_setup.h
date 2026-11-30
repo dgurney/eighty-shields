@@ -7,7 +7,6 @@
 // (globals::mp_slot_names, 0x104 bytes each) and two words.
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"

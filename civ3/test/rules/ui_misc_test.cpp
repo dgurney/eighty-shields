@@ -109,7 +109,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			        std::to_string(u->experience) + ";";
 	}
 	h.check("main_screen_create_unit", "0x004e6cb0", "at_capital", record().add("last", units->last).add("made", made)
-	        .hex("player_bits", game->player_bits).add("selected", screen->current_unit != 0));
+	        .hex("player_bits", game->player_bits).add("selected", screen->current_unit_holder.current_unit != 0));
 }
 
 CIV3_RULE_TEST("ui_misc", "main_screen_debug_key", "0x004e3680", test_debug_mode);
@@ -235,7 +235,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	if (edited) edits.set(type_of(gun).creates_craters, uint8_t{1});
 	ui::main_screen_center_on(screen, x, y, 0, 1, uint8_t{1});
 	const auto [sx, sy] = tile_point(x, y);
-	Surface* surface = &civ3::cast<Form*>(screen)->surface;
+	Surface* surface = static_cast<civ3::Surface*>(static_cast<Form*>(screen));
 	// The tile's pollution layer (0x8000 of map_renderer_draw_tile's
 	// layers, whose craters come first) drawn where the screen shows it.
 	// The box is cleared first: what earlier cases drew there would
@@ -327,7 +327,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	ui::civilopedia_show_entry(pedia, at, uint8_t{1});
 	ListBox* box = head->list.box();
 	// The click and the repeated press each moved the list a row.
-	h.check("list_scrolled", Record().add("top", box->top()));
+	h.check("list_scrolled", Record().add("top", box->top));
 	// The press selected the row under it, whose entry the release opened.
 	h.check("tagged_list_box_slot_84", "0x004272b0", "units_row_3", Record().add("chosen", head->chosen)
 	        .add("selected", box->base()->selected).add("notice", list_box_notice())

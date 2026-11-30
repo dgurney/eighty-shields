@@ -93,16 +93,16 @@ void clear_fields(civ3::Window* window) {
 } // namespace
 
 civ3::Window* civ3::engine::window_construct(civ3::Window* window) {
-	window_hooks_construct(civ3::cast<WindowHooks*>(window));
+	window_hooks_construct(static_cast<WindowHooks*>(window));
 	civ3::ui::table_construct(&window->regions);
 	civ3::ControlList* controls = &window->controls;
-	controls->vtable = CIV3_VTABLE(control_list_vtable);
+	new (controls) civ3::ControlList;
 	controls->first = 0;
 	controls->cursor = 0;
 	controls->count = 0;
 	controls->index = 0;
 	controls->arena = 0;
-	window->vtable = CIV3_VTABLE(window_vtable);
+	new (window) civ3::Window;
 	clear_fields(window);
 	window->descendants = 0;
 	window->descendant_capacity = 0;
@@ -144,8 +144,8 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 	// A child reset can remove itself and shorten this very array. The
 	// original advances its index anyway, so retain that iteration order.
 	for (int32_t i = 0; i < window->descendant_count; ++i)
-		civ3::engine::window_reset(civ3::cast<civ3::Window*>(window->descendants[i]));
-	if (Window* parent = civ3::cast<Window*>(window->parent)) window_remove_child(parent, window);
+		civ3::engine::window_reset(static_cast<civ3::Window*>(window->descendants[i]));
+	if (Window* parent = static_cast<Window*>(window->parent)) window_remove_child(parent, window);
 	else civ3::engine::window_unregister_root(window);
 	window->parent = 0;
 	window->layout_state = 0;
@@ -185,17 +185,16 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 			window->frame_surfaces[i] = 0;
 		}
 	}
-	window_hooks_reset(civ3::cast<WindowHooks*>(window));
+	window_hooks_reset(static_cast<WindowHooks*>(window));
 	return 0u;
 }
 uint32_t civ3::engine::window_destruct(civ3::Window* window) {
-	window->vtable = CIV3_VTABLE(window_vtable);
+	new (window) civ3::Window;
 	civ3::engine::window_reset(window);
-	window->controls.vtable = CIV3_VTABLE(control_list_vtable);
 	civ3::ui::clear_control_list(&window->controls);
 	civ3::ui::table_destruct(&window->regions);
-	window->vtable = CIV3_VTABLE(window_hooks_vtable);
-	window_hooks_reset(civ3::cast<WindowHooks*>(window));
+	new (window) civ3::WindowHooks;
+	window_hooks_reset(static_cast<WindowHooks*>(window));
 	return 0u;
 }
 civ3::Window* civ3::engine::window_delete(Window* window, uint32_t flags) {
@@ -204,12 +203,12 @@ civ3::Window* civ3::engine::window_delete(Window* window, uint32_t flags) {
 	return window;
 }
 uint32_t civ3::engine::window_hooks_destruct(civ3::WindowHooks* hooks) {
-	hooks->vtable = CIV3_VTABLE(window_hooks_vtable);
+	new (hooks) civ3::WindowHooks;
 	window_hooks_reset(hooks);
 	return 0u;
 }
 civ3::WindowHooks* civ3::engine::window_hooks_delete(WindowHooks* hooks, uint32_t flags) {
-	hooks->vtable = CIV3_VTABLE(window_hooks_vtable);
+	new (hooks) civ3::WindowHooks;
 	window_hooks_reset(hooks);
 	if (flags & 1) crt::operator_delete(hooks);
 	return hooks;

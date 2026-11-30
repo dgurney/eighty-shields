@@ -10,7 +10,8 @@ namespace civ3 {
 struct IniFile {
 	static constexpr bool partial = true;
 
-	vptr vtable;                       // 0x000
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	char* folder;                // 0x004, the file's folder, or null till the path is first asked for
 	char* name;                  // 0x008, the file's name, or null
 	FixedString<0x200> path;           // 0x00c, the folder, '\' and the name, as path() made it last

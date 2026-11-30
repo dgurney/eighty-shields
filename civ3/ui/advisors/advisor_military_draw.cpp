@@ -53,7 +53,7 @@ void text_of_player(MilitaryAdvisor* self, int32_t p) {
 } // namespace
 
 void military_advisor_draw_maintenance(MilitaryAdvisor* self) {
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xe);
 	const auto at = [&](uint32_t x, uint32_t y) { draw_text_at(surface, font, x, y); };
 	const auto centered = [&](uint32_t x, uint32_t y, uint32_t w) {
@@ -88,7 +88,7 @@ void military_advisor_draw_maintenance(MilitaryAdvisor* self) {
 }
 
 void military_advisor_draw_tabs(MilitaryAdvisor* self) {
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xc);
 	MilitaryAdvisor* screen = self;
 	const auto by_city = [&] { return self->our_cities != 0; };
@@ -133,7 +133,7 @@ void military_advisor_draw_titles(MilitaryAdvisor* self) {
 	// The title's rectangle, where the original's frame has it.
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	civ3::engine::surface_set_font(surface, get_font(0x18), nullptr, nullptr, nullptr);
 	style_black(surface);
 	text_clear();
@@ -185,7 +185,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 	const auto palette = palette_storage;
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xe);
 	text_clear();
 	text_add(self->labels()[25].ptr());
@@ -230,7 +230,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 void military_advisor_scrolled(MilitaryAdvisor* self, int32_t id) {
 	// The last bar is its window's business.
 	if (id == 0x17) {
-		civ3::cast<Window*>(self)->parent->window.invoke_button(0);
+		static_cast<Window*>(self)->parent->invoke_button(0);
 		return;
 	}
 	const auto up = [](int32_t& column) { column = static_cast<int32_t>(static_cast<uint32_t>(column) + 1); };
@@ -255,7 +255,7 @@ void military_advisor_scrolled(MilitaryAdvisor* self, int32_t id) {
 		default: break;
 		}
 	}
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
@@ -267,8 +267,8 @@ void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	int32_t map_y_storage{};
 	int32_t map_x_storage{};
 	int32_t& map_x = map_x_storage, &map_y = map_y_storage;
-	MapView* map = civ3::cast<MilitaryAdvisor*>(self)->map_view;
-	Surface* surface = &civ3::cast<MilitaryAdvisor*>(self)->form()->surface;
+	MapView* map = static_cast<MilitaryAdvisor*>(self)->map_view;
+	Surface* surface = static_cast<civ3::Surface*>(static_cast<MilitaryAdvisor*>(self));
 	int32_t left = 0x50, top = 0x5a;
 	const int32_t fit = map->aspect;
 	if (fit > 1)
@@ -283,7 +283,7 @@ void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	rect->right = w() + l;
 	rect->bottom = h() + t;
 	engine::WindowSurface* image = civ3::cast<civ3::engine::WindowSurface*>(surface->jgl_surface);
-	const uint32_t back = image ? image->clear_colour() : 0xff;
+	const uint32_t back = image ? image->get_clear_colour() : 0xff;
 	civ3::engine::window_fill_rect(self, l, t, w(), h(), back);
 	civ3::engine::surface_copy_area(&map->drawn, surface, 0, 0, l, t, w(), h());
 	if (x >= 0 || y >= 0) {
@@ -313,7 +313,7 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	CityOrder* order = &order_storage;
 	uint8_t palette_storage[0x300]{};
 	const auto palette = palette_storage;
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	const uint32_t k = static_cast<uint32_t>(row);
 	DrawingFont* font12 = get_font(0xc);
 	get_font(0x14);
@@ -379,9 +379,9 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 		civ3::ui::scroll_bar_set_range(bar, 0, more_count);
 		range = more_count;
 		civ3::ui::scroll_bar_set_position(bar, scroll);
-		if (!civ3::engine::window_shown(civ3::cast<Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
+		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
-		civ3::cast<Window*>(bar)->close();
+		static_cast<Window*>(bar)->close();
 		range = 0;
 	}
 }

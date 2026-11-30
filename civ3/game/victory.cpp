@@ -497,11 +497,8 @@ struct Check {
 		const int32_t limit = game->turn_limit;
 		if (turn_limit_warned() || game->turn != limit - warning_turns) return;
 		civ3::temp_str()[0] = 0;
-		civ3::Date date_storage{};
+		civ3::Date date_storage;
 		civ3::Date* date = &date_storage;
-		civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
-		date->io.vtable = CIV3_VTABLE(date_vtable);
-		civ3::date::construct(date);
 		civ3::date::set_turn(date, limit);
 		civ3::game::date_format(civ3::temp_str().ptr(), date);
 		civ3::engine::text_param_string(0, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));

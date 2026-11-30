@@ -54,9 +54,9 @@ using namespace advisor_text;
 // The window's slots.
 constexpr uint32_t rows = 8, building_rows = 7;
 
-int32_t slot(Form* self, int32_t k) { return civ3::cast<CultureAdvisor*>(self)->city_ids[k]; }
-Surface* surface_of(Form* self) { return &self->surface; }
-void refresh(Form* self) { self->window.refresh(); }
+int32_t slot(Form* self, int32_t k) { return static_cast<CultureAdvisor*>(self)->city_ids[k]; }
+Surface* surface_of(Form* self) { return self; }
+void refresh(Form* self) { self->refresh(); }
 
 Culture* screen_culture() { return &player(the_main_screen().screen_player)->culture; }
 
@@ -73,14 +73,14 @@ bool over_culture_help(int32_t x, int32_t y) {
 int32_t region_id_at(Form* self, int32_t x, int32_t y) {
 	// The id, which the map fills through a pointer to it; the call goes below it.
 	uint32_t id{};
-	const int32_t found = region_map_at(&civ3::cast<CultureAdvisor*>(self)->regions, x, y, &id, static_cast<uint32_t*>(nullptr));
+	const int32_t found = region_map_at(&static_cast<CultureAdvisor*>(self)->regions, x, y, &id, static_cast<uint32_t*>(nullptr));
 	return found == -1 ? -1 : static_cast<int32_t>(id);
 }
 
 void set_city_cursor(Form* self) {
-	if ((the_game().preferences & 0x80000) && !civ3::cast<CultureAdvisor*>(self)->cursor_set) {
-		civ3::engine::window_set_cursor_image(civ3::cast<civ3::Window*>(self), &screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
-		civ3::cast<CultureAdvisor*>(self)->cursor_set = 1;
+	if ((the_game().preferences & 0x80000) && !static_cast<CultureAdvisor*>(self)->cursor_set) {
+		civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
+		static_cast<CultureAdvisor*>(self)->cursor_set = 1;
 	}
 }
 
@@ -90,12 +90,12 @@ void sound_if_on(const char* name) {
 
 // A column's header chosen: it sorts by it, or its order turns over if it already does.
 void choose_column(Form* self, int32_t column) {
-	if (civ3::cast<CultureAdvisor*>(self)->column == column) {
-		auto ascending = civ3::cast<CultureAdvisor*>(self)->ascending;
+	if (static_cast<CultureAdvisor*>(self)->column == column) {
+		auto ascending = static_cast<CultureAdvisor*>(self)->ascending;
 		ascending[column] = ascending[column] == 0;
 		return;
 	}
-	civ3::cast<CultureAdvisor*>(self)->column = column;
+	static_cast<CultureAdvisor*>(self)->column = column;
 	civ3::game::play_sound_effect(0x1a);
 }
 
@@ -149,11 +149,11 @@ void culture_city_points(Culture* self, City* city, int32_t* wonders, int32_t* b
 }
 
 void culture_advisor_init(Form* self) {
-	CultureAdvisor* screen = civ3::cast<CultureAdvisor*>(self);
+	CultureAdvisor* screen = static_cast<CultureAdvisor*>(self);
 	screen->unknown_2840 = 0;
 	screen->cursor_set = 0;
 	screen->keeps_art = 0;
-	Advisor* base = civ3::cast<Advisor*>(self);
+	Advisor* base = static_cast<Advisor*>(self);
 	base->said_at = 0;
 	base->faded_at = 0;
 	base->fade = 0;
@@ -206,32 +206,32 @@ void culture_advisor_init(Form* self) {
 	temp_clear();
 	temp_append_at(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[labels::exit_word / sizeof(uint32_t)]));
 	civ3::ui::button_set_tooltip(close, civ3::temp_str().ptr());
-	civ3::cast<Window*>(close)->close();
+	static_cast<Window*>(close)->close();
 	// The map's frame (left, top, right, bottom, twice).
 	static constexpr std::array<uint32_t, 8> frame = {0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7};
 	for (uint32_t k = 0; k < frame.size(); ++k) screen->map_frame[k] = static_cast<int32_t>(frame[k]);
 	screen->map = &the_advisor_map_view();
 	civ3::ui::scroll_bar_defaults_small();
-	civ3::ui::scroll_bar_create(&screen->rows_bar, 0x5e, 0x142, 0xa, 0x160, &self->window, 0, 0);
-	civ3::ui::scroll_bar_create(&screen->buildings_bar, 0x3c5, 0x131, 0xa, 0x18d, &self->window, 1, 0);
-	civ3::cast<Window*>(screen->rows_bar)->close();
-	civ3::cast<Window*>(screen->buildings_bar)->close();
+	civ3::ui::scroll_bar_create(&screen->rows_bar, 0x5e, 0x142, 0xa, 0x160, self, 0, 0);
+	civ3::ui::scroll_bar_create(&screen->buildings_bar, 0x3c5, 0x131, 0xa, 0x18d, self, 1, 0);
+	static_cast<Window*>(&screen->rows_bar)->close();
+	static_cast<Window*>(&screen->buildings_bar)->close();
 }
 
 void culture_advisor_command(Form* self, int32_t id) {
 	if (id == 0x17) {
-		self->window.parent->window.invoke_button(0);
+		self->parent->invoke_button(0);
 		return;
 	}
 	if (id != 0) return;
-	const int32_t selected = civ3::cast<CultureAdvisor*>(self)->selected_row;
+	const int32_t selected = static_cast<CultureAdvisor*>(self)->selected_row;
 	if (selected < 0 || civ3::the_scenario().game_setup.unknown_1a72) return;
 	City* city = city_at(slot(self, selected));
-	self->window.close();
+	self->close();
 	civ3::game::play_sound_effect(7);
 	aerial_view_open(&the_aerial_view(), city);
-	civ3::ui::window_open(&the_advisors().form.window, 0);
-	civ3::ui::window_open(civ3::cast<civ3::Window*>(self), 0);
+	civ3::ui::window_open(&the_advisors(), 0);
+	civ3::ui::window_open(static_cast<civ3::Window*>(self), 0);
 }
 
 void culture_advisor_paint(Form* self) {
@@ -239,20 +239,20 @@ void culture_advisor_paint(Form* self) {
 	culture_advisor_list_cities(self);
 	// The aerial view's button, where there is a city and the scenario lets it.
 	if (slot(self, 0) != -1 && !civ3::the_scenario().game_setup.unknown_1a72)
-		civ3::cast<Window*>(&civ3::cast<CultureAdvisor*>(self)->view_button)->open(0);
+		static_cast<Window*>(&static_cast<CultureAdvisor*>(self)->view_button)->open(0);
 	else
-		civ3::cast<Window*>(&civ3::cast<CultureAdvisor*>(self)->view_button)->close();
+		static_cast<Window*>(&static_cast<CultureAdvisor*>(self)->view_button)->close();
 	civ3::engine::opengl_init(&the_line_renderer(), surface);
 	engine::WindowSurface* own = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	civ3::engine::form_clear(self, own ? own->clear_colour() : 0xff);
+	civ3::engine::form_clear(self, own ? own->get_clear_colour() : 0xff);
 	// The advisors' common background, but its leftmost part.
 	Surface* back = &advisor_background();
-	const uint32_t height = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->height() : 0;
-	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->width() : 0;
+	const uint32_t height = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_height() : 0;
+	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, surface, 0x42, 0, width - 0x42, height);
 	culture_advisor_sort(self);
 	int32_t x = -1, y = -1;
-	const int32_t selected = civ3::cast<CultureAdvisor*>(self)->selected_row;
+	const int32_t selected = static_cast<CultureAdvisor*>(self)->selected_row;
 	if (selected >= 0) {
 		if (City* city = city_at(slot(self, selected))) {
 			x = city->x;
@@ -261,39 +261,39 @@ void culture_advisor_paint(Form* self) {
 	}
 	culture_advisor_draw_map(self, true, x, y);
 	// The selection kept among the rows shown, and its arrow.
-	const int32_t top = civ3::cast<CultureAdvisor*>(self)->first_city;
-	int32_t row = civ3::cast<CultureAdvisor*>(self)->selected_row - top;
+	const int32_t top = static_cast<CultureAdvisor*>(self)->first_city;
+	int32_t row = static_cast<CultureAdvisor*>(self)->selected_row - top;
 	if (row < 0) {
 		row = 0;
-		civ3::cast<CultureAdvisor*>(self)->selected_row = top;
+		static_cast<CultureAdvisor*>(self)->selected_row = top;
 	} else if (row >= static_cast<int32_t>(rows)) {
 		row = rows - 1;
-		civ3::cast<CultureAdvisor*>(self)->selected_row = top + row;
+		static_cast<CultureAdvisor*>(self)->selected_row = top + row;
 	}
-	UiRect* box = &civ3::cast<CultureAdvisor*>(self)->row_boxes[row];
-	civ3::engine::sprite_draw(civ3::cast<CultureAdvisor*>(self)->arrow, surface, static_cast<uint32_t>(box->right), static_cast<uint32_t>(box->top) + 0xd, nullptr);
+	UiRect* box = &static_cast<CultureAdvisor*>(self)->row_boxes[row];
+	civ3::engine::sprite_draw(static_cast<CultureAdvisor*>(self)->arrow, surface, static_cast<uint32_t>(box->right), static_cast<uint32_t>(box->top) + 0xd, nullptr);
 	culture_advisor_draw_titles(self);
 	culture_advisor_draw_total(self);
 	culture_advisor_draw_cities(self);
 	culture_advisor_draw_buildings(self);
-	civ3::ui::advisor_draw(civ3::cast<civ3::Advisor*>(self));
+	civ3::ui::advisor_draw(static_cast<civ3::Advisor*>(self));
 }
 
 void culture_advisor_draw_titles(Form* self) {
 	Surface* surface = surface_of(self);
 	const auto label = [&](uint32_t index, DrawingFont* f, int32_t x, int32_t y) {
 		temp_clear();
-		temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[static_cast<int32_t>(index)].ptr());
+		temp_append_at(static_cast<CultureAdvisor*>(self)->labels[static_cast<int32_t>(index)].ptr());
 		draw_temp_at(surface, f, x, y);
 	};
 	set_font(surface, font(0xe));
 	style_black(surface);
 	temp_clear();
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[20].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[20].ptr());
 	draw_temp_at(surface, font(0xe), 0x7c, 0x107);
 	temp_clear();
 	DrawingFont* f = font(0xc);
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[0].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[0].ptr());
 	draw_temp_at(surface, f, 0xed, 0x107);
 	label(7, f, 0x12d, 0x107);
 	style(surface, 0x800014d2);
@@ -310,10 +310,10 @@ void culture_advisor_draw_titles(Form* self) {
 	style_black(surface);
 	// The title, its letters spread out, over the background's strip of it.
 	temp_clear();
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[25].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[25].ptr());
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
 	Surface* back = &advisor_background();
-	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->width() : 0;
+	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, surface, 0, 0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	UiRect rect_storage{};
@@ -325,7 +325,7 @@ void culture_advisor_draw_titles(Form* self) {
 	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(civ3::temp_str().size()));
 	// The date.
 	temp_clear();
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[27].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[27].ptr());
 	temp_append(" ");
 	civ3::game::date_append_text();
 	draw_temp_at(surface, font(0x10), 0x1ed, 0xc8);
@@ -334,13 +334,13 @@ void culture_advisor_draw_titles(Form* self) {
 
 void culture_advisor_draw_cities(Form* self) {
 	Surface* surface = surface_of(self);
-	int32_t k = civ3::cast<CultureAdvisor*>(self)->first_city;
+	int32_t k = static_cast<CultureAdvisor*>(self)->first_city;
 	const bool scrolled = k > 0;
 	for (uint32_t row = 0; slot(self, k) != -1 && row < rows; ++row, ++k) {
-		UiRect* box = &civ3::cast<CultureAdvisor*>(self)->row_boxes[static_cast<int32_t>(row)];
+		UiRect* box = &static_cast<CultureAdvisor*>(self)->row_boxes[static_cast<int32_t>(row)];
 		style_black(surface);
-		if (civ3::cast<CultureAdvisor*>(self)->hovered_row == static_cast<int32_t>(row)) style(surface, 0x80005960);
-		if (civ3::cast<CultureAdvisor*>(self)->selected_row == k) style(surface, 0x800001d7);
+		if (static_cast<CultureAdvisor*>(self)->hovered_row == static_cast<int32_t>(row)) style(surface, 0x80005960);
+		if (static_cast<CultureAdvisor*>(self)->selected_row == k) style(surface, 0x800001d7);
 		DrawingFont* f = font(0xe);
 		City* city = city_at(slot(self, k));
 		temp_clear();
@@ -348,7 +348,7 @@ void culture_advisor_draw_cities(Form* self) {
 		fit_by_font(f, 0x64);
 		const int32_t x = box->left + 0xa, y = box->top;
 		draw_temp_at(surface, f, x, y + 7);
-		civ3::engine::sprite_draw(civ3::cast<CultureAdvisor*>(self)->meter, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x19), nullptr);
+		civ3::engine::sprite_draw(static_cast<CultureAdvisor*>(self)->meter, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x19), nullptr);
 		// The bar: the player's culture in the city, against the next power of the border factor.
 		const int32_t culture = city->culture[city->owner];
 		const int32_t factor = the_scenario().rules.border_factor;
@@ -364,15 +364,15 @@ void culture_advisor_draw_cities(Form* self) {
 		}
 		culture_advisor_draw_row(self, city, static_cast<int32_t>(row));
 	}
-	ScrollBar* bar = &civ3::cast<CultureAdvisor*>(self)->rows_bar;
-	if (civ3::cast<CultureAdvisor*>(self)->city_count > k || scrolled) {
-		scroll_bar_set_range(bar, 0, civ3::cast<CultureAdvisor*>(self)->city_count - static_cast<int32_t>(rows));
-		const int32_t last = civ3::cast<CultureAdvisor*>(self)->city_count - static_cast<int32_t>(rows), top = civ3::cast<CultureAdvisor*>(self)->first_city;
-		civ3::cast<CultureAdvisor*>(self)->previous_first_city = last;
+	ScrollBar* bar = &static_cast<CultureAdvisor*>(self)->rows_bar;
+	if (static_cast<CultureAdvisor*>(self)->city_count > k || scrolled) {
+		scroll_bar_set_range(bar, 0, static_cast<CultureAdvisor*>(self)->city_count - static_cast<int32_t>(rows));
+		const int32_t last = static_cast<CultureAdvisor*>(self)->city_count - static_cast<int32_t>(rows), top = static_cast<CultureAdvisor*>(self)->first_city;
+		static_cast<CultureAdvisor*>(self)->previous_first_city = last;
 		scroll_bar_set_position(bar, top);
-		if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
+		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
-		civ3::cast<Window*>(bar)->close();
+		static_cast<Window*>(bar)->close();
 	}
 }
 
@@ -393,7 +393,7 @@ void culture_advisor_draw_row(Form* self, City* city, int32_t row) {
 	draw_temp_centered(surface, f, 0x191, y, 0xa);
 	temp_clear();
 	style_black(surface);
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[2].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[2].ptr());
 	draw_temp_centered(surface, f, 0x1be, y, 0xa);
 	// What the city's wonders and other buildings earn, which the function fills through pointers to them; the
 	// calls go below them.
@@ -410,7 +410,7 @@ void culture_advisor_draw_row(Form* self, City* city, int32_t row) {
 	draw_temp_centered(surface, f, 0x1eb, y, 0xa);
 	temp_clear();
 	style_black(surface);
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[4].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[4].ptr());
 	draw_temp_centered(surface, f, 0x21d, y, 0xa);
 	temp_clear();
 	style(surface, 0x80007984);
@@ -424,7 +424,7 @@ void culture_advisor_draw_total(Form* self) {
 	DrawingFont* f = font(0xc);
 	style(surface, 0x80000de5);
 	temp_clear();
-	temp_append_at(civ3::cast<CultureAdvisor*>(self)->labels[22].ptr());
+	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[22].ptr());
 	draw_temp_centered(surface, f, 0x1ed, 0x74, 0xb0);
 	temp_clear();
 	DrawingFont* total = font(0xe);
@@ -435,9 +435,9 @@ void culture_advisor_draw_total(Form* self) {
 
 void culture_advisor_draw_buildings(Form* self) {
 	Surface* surface = surface_of(self);
-	civ3::cast<CultureAdvisor*>(self)->building_count = 0;
+	static_cast<CultureAdvisor*>(self)->building_count = 0;
 	DrawingFont* title = font(0x12);
-	const int32_t selected = civ3::cast<CultureAdvisor*>(self)->selected_row;
+	const int32_t selected = static_cast<CultureAdvisor*>(self)->selected_row;
 	if (selected < 0) return;
 	City* city = city_at(slot(self, selected));
 	if (!city) return;
@@ -454,10 +454,10 @@ void culture_advisor_draw_buildings(Form* self) {
 	rect->right = 0x389;
 	rect->bottom = 0x113;
 	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(civ3::temp_str().size()));
-	for (uint32_t k = 0; k < building_rows; ++k) civ3::cast<CultureAdvisor*>(self)->shown_buildings[k] = -1;
+	for (uint32_t k = 0; k < building_rows; ++k) static_cast<CultureAdvisor*>(self)->shown_buildings[k] = -1;
 	DrawingFont* f = font(0xa);
 	set_font(surface, f);
-	auto& labels = civ3::cast<CultureAdvisor*>(self)->labels;
+	auto& labels = static_cast<CultureAdvisor*>(self)->labels;
 	bool more = false;
 	// A wonder (or great wonder) in one colour, others in another.
 	const auto kind_colour = [&](uint32_t b) {
@@ -471,12 +471,12 @@ void culture_advisor_draw_buildings(Form* self) {
 		biq::Building* record = &the_scenario().buildings[b];
 		if (obsolete && !(record->characteristics & 4)) continue;
 		if (record->culture <= 0) continue;
-		const int32_t row = civ3::cast<CultureAdvisor*>(self)->building_count - civ3::cast<CultureAdvisor*>(self)->first_building;
+		const int32_t row = static_cast<CultureAdvisor*>(self)->building_count - static_cast<CultureAdvisor*>(self)->first_building;
 		if (row < 0 || row >= static_cast<int32_t>(building_rows)) {
 			more = true;
 		} else {
-			civ3::cast<CultureAdvisor*>(self)->shown_buildings[row] = i;
-			UiRect* box = &civ3::cast<CultureAdvisor*>(self)->building_boxes[row];
+			static_cast<CultureAdvisor*>(self)->shown_buildings[row] = i;
+			UiRect* box = &static_cast<CultureAdvisor*>(self)->building_boxes[row];
 			const int32_t left = box->left + 0xa, top = box->top;
 			Sprite* icon = city_form_building_icon(&the_city_form(), i, false);
 			engine::sprite_draw(icon, surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
@@ -514,23 +514,23 @@ void culture_advisor_draw_buildings(Form* self) {
 			draw_temp_at(surface, f, x, y);
 			style_black(surface);
 		}
-		civ3::cast<CultureAdvisor*>(self)->building_count = civ3::cast<CultureAdvisor*>(self)->building_count + 1;
+		static_cast<CultureAdvisor*>(self)->building_count = static_cast<CultureAdvisor*>(self)->building_count + 1;
 	}
-	ScrollBar* bar = &civ3::cast<CultureAdvisor*>(self)->buildings_bar;
+	ScrollBar* bar = &static_cast<CultureAdvisor*>(self)->buildings_bar;
 	if (more) {
-		scroll_bar_set_range(bar, 0, civ3::cast<CultureAdvisor*>(self)->building_count - static_cast<int32_t>(building_rows));
-		const int32_t last = civ3::cast<CultureAdvisor*>(self)->building_count - static_cast<int32_t>(building_rows), top = civ3::cast<CultureAdvisor*>(self)->first_building;
-		civ3::cast<CultureAdvisor*>(self)->previous_first_building = last;
+		scroll_bar_set_range(bar, 0, static_cast<CultureAdvisor*>(self)->building_count - static_cast<int32_t>(building_rows));
+		const int32_t last = static_cast<CultureAdvisor*>(self)->building_count - static_cast<int32_t>(building_rows), top = static_cast<CultureAdvisor*>(self)->first_building;
+		static_cast<CultureAdvisor*>(self)->previous_first_building = last;
 		scroll_bar_set_position(bar, top);
-		if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
+		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
-		civ3::cast<Window*>(bar)->close();
+		static_cast<Window*>(bar)->close();
 	}
 }
 
 void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	Surface* surface = surface_of(self);
-	MapView* view(civ3::cast<CultureAdvisor*>(self)->map);
+	MapView* view(static_cast<CultureAdvisor*>(self)->map);
 	int32_t left = 0x50, top = 0x5a;
 	// The map centred in its box along its shorter side.
 	const int32_t fit = view->aspect;
@@ -538,7 +538,7 @@ void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	else if (fit < 1) left += (view->box_width - view->width) / 2;
 	const int32_t width = view->width, height = view->height;
 	engine::WindowSurface* own = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	engine::window_fill_rect(self, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(width), static_cast<uint32_t>(height), own ? own->clear_colour() : 0xff);
+	engine::window_fill_rect(self, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(width), static_cast<uint32_t>(height), own ? own->get_clear_colour() : 0xff);
 	engine::surface_copy_area(&view->drawn, surface, 0, 0, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(view->width), static_cast<uint32_t>(view->height));
 	if (x >= 0 || y >= 0) {
 		// The city's place in the map's pixels, which the function fills through pointers; the call goes below them.
@@ -569,30 +569,30 @@ void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 }
 
 void culture_advisor_left_up(Form* self, int32_t x, int32_t y) {
-	civ3::ui::advisor_click(civ3::cast<civ3::Advisor*>(self), x, y);
+	civ3::ui::advisor_click(static_cast<civ3::Advisor*>(self), x, y);
 	const bool shift = platform::input::is_key_down(platform::input::Key::shift);
 	culture_advisor_header_click(self, x, y, shift);
 	const int32_t id = region_id_at(self, x, y);
 	if (id != -1 && id < static_cast<int32_t>(rows)) {
-		const int32_t k = civ3::cast<CultureAdvisor*>(self)->first_city + id;
+		const int32_t k = static_cast<CultureAdvisor*>(self)->first_city + id;
 		if (city_at(slot(self, k))) {
-			civ3::cast<CultureAdvisor*>(self)->selected_row = k;
-			civ3::cast<CultureAdvisor*>(self)->first_building = 0;
+			static_cast<CultureAdvisor*>(self)->selected_row = k;
+			static_cast<CultureAdvisor*>(self)->first_building = 0;
 		}
 	}
 	refresh(self);
 }
 
 void culture_advisor_scrolled(Form* self, int32_t which, int32_t position) {
-	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
+	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
 	(which == 0 ? advisor->first_city : advisor->first_building) = position;
 	refresh(self);
 }
 
 void culture_advisor_select_city(Form* self, City* city) {
-	const int32_t count = civ3::cast<CultureAdvisor*>(self)->city_count;
+	const int32_t count = static_cast<CultureAdvisor*>(self)->city_count;
 	for (int32_t k = 0; k < count; ++k)
-		if (slot(self, k) == city->id) civ3::cast<CultureAdvisor*>(self)->selected_row = k;
+		if (slot(self, k) == city->id) static_cast<CultureAdvisor*>(self)->selected_row = k;
 }
 
 void culture_advisor_right_up(Form* self, int32_t x, int32_t y) {
@@ -608,14 +608,14 @@ void culture_advisor_right_up(Form* self, int32_t x, int32_t y) {
 		if (slot(self, id) == -1 || !advisors->current) return;
 		if (!advisors_can_close(advisors)) return;
 		advisors->current = 0;
-		if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(advisors))) return;
-		civ3::cast<Window*>(advisors)->refresh();
+		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(advisors))) return;
+		static_cast<Window*>(advisors)->refresh();
 		advisors_refresh(advisors);
 		return;
 	}
 	const uint32_t n = static_cast<uint32_t>(id) - rows;
 	if (static_cast<int32_t>(n) >= static_cast<int32_t>(building_rows)) return;
-	const int32_t building = civ3::cast<CultureAdvisor*>(self)->shown_buildings[static_cast<int32_t>(n)];
+	const int32_t building = static_cast<CultureAdvisor*>(self)->shown_buildings[static_cast<int32_t>(n)];
 	if (building == -1) return;
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(building));
 	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), building, static_cast<int32_t>(kind)));
@@ -623,12 +623,12 @@ void culture_advisor_right_up(Form* self, int32_t x, int32_t y) {
 }
 
 bool culture_advisor_release(Form* self) {
-	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
+	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
 	if (!advisor->keeps_art) {
 		const auto release = [&](Sprite*& owned, uint32_t count) {
 			Sprite* art = owned;
 			if (!art) return;
-			art->delete_vector(count);
+			art->delete_with(count);
 			owned = nullptr;
 		};
 		release(advisor->view_icons, 3);
@@ -639,10 +639,10 @@ bool culture_advisor_release(Form* self) {
 }
 
 void culture_advisor_mouse_move(Form* self, int32_t x, int32_t y) {
-	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
-	const int32_t before = advisor->advisor.mouse_away;
+	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
+	const int32_t before = advisor->mouse_away;
 	bool over_row = false;
-	civ3::ui::advisor_mouse_move(civ3::cast<civ3::Advisor*>(self), x, y);
+	civ3::ui::advisor_mouse_move(static_cast<civ3::Advisor*>(self), x, y);
 	int32_t hovered;
 	if (over_culture_help(x, y)) {
 		set_city_cursor(self);
@@ -650,24 +650,24 @@ void culture_advisor_mouse_move(Form* self, int32_t x, int32_t y) {
 		hovered = 8;
 	} else {
 		const int32_t id = region_id_at(self, x, y);
-		hovered = id != -1 ? id : (advisor->advisor.mouse_away ? -1 : 0);
+		hovered = id != -1 ? id : (advisor->mouse_away ? -1 : 0);
 		if (id != -1 && hovered >= static_cast<int32_t>(rows) && advisor->shown_buildings[static_cast<int32_t>(static_cast<uint32_t>(hovered) - rows)] != -1) {
 			set_city_cursor(self);
-			if (hovered != advisor->advisor.mouse_away) sound_if_on(::civ3::source_literals::str_mouseoverright.ptr());
-		} else if (civ3::cast<CultureAdvisor*>(self)->cursor_set) {
-			civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), 0x7f00);
+			if (hovered != advisor->mouse_away) sound_if_on(::civ3::source_literals::str_mouseoverright.ptr());
+		} else if (static_cast<CultureAdvisor*>(self)->cursor_set) {
+			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
 			advisor->cursor_set = 0;
 		}
 	}
-	advisor->advisor.mouse_away = hovered;
+	advisor->mouse_away = hovered;
 	for (uint32_t row = 0; row < rows; ++row) {
-		UiRect* box = &civ3::cast<CultureAdvisor*>(self)->row_boxes[row];
+		UiRect* box = &static_cast<CultureAdvisor*>(self)->row_boxes[row];
 		if (x < box->left || x > box->right || y > box->bottom || y < box->top) continue;
-		const uint32_t sounded = civ3::cast<CultureAdvisor*>(self)->sounded_row;
-		civ3::cast<CultureAdvisor*>(self)->hovered_row = row;
+		const uint32_t sounded = static_cast<CultureAdvisor*>(self)->sounded_row;
+		static_cast<CultureAdvisor*>(self)->hovered_row = row;
 		over_row = true;
 		if (row == sounded) continue;
-		civ3::cast<CultureAdvisor*>(self)->sounded_row = row;
+		static_cast<CultureAdvisor*>(self)->sounded_row = row;
 		if (slot(self, static_cast<int32_t>(row)) != -1) {
 			sound_if_on(::civ3::source_literals::str_mouseoverleftright.ptr());
 			civ3::game::play_sound_effect(0xf);
@@ -675,10 +675,10 @@ void culture_advisor_mouse_move(Form* self, int32_t x, int32_t y) {
 		refresh(self);
 	}
 	if (!over_row) {
-		const int32_t sounded = civ3::cast<CultureAdvisor*>(self)->sounded_row;
-		civ3::cast<CultureAdvisor*>(self)->hovered_row = -1;
+		const int32_t sounded = static_cast<CultureAdvisor*>(self)->sounded_row;
+		static_cast<CultureAdvisor*>(self)->hovered_row = -1;
 		if (sounded != -1) {
-			civ3::cast<CultureAdvisor*>(self)->sounded_row = -1;
+			static_cast<CultureAdvisor*>(self)->sounded_row = -1;
 			refresh(self);
 		}
 	}
@@ -687,7 +687,7 @@ void culture_advisor_mouse_move(Form* self, int32_t x, int32_t y) {
 void culture_advisor_wheel(Form* self, int32_t delta, int32_t x, int32_t) {
 	engine::tooltip_hide();
 	const bool over_rows = x < 0x2d2;
-	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
+	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
 	int32_t& first = over_rows ? advisor->first_city : advisor->first_building;
 	const int32_t top = first;
 	if (delta > 0) {
@@ -704,28 +704,28 @@ void culture_advisor_wheel(Form* self, int32_t delta, int32_t x, int32_t) {
 void culture_advisor_double_click(Form* self, int32_t x, int32_t y) {
 	const int32_t id = region_id_at(self, x, y);
 	if (id == -1 || id >= static_cast<int32_t>(rows)) return;
-	if (!city_at(slot(self, civ3::cast<CultureAdvisor*>(self)->first_city + id))) return;
-	self->window.close();
-	City* city = city_at(slot(self, civ3::cast<CultureAdvisor*>(self)->first_city + id));
+	if (!city_at(slot(self, static_cast<CultureAdvisor*>(self)->first_city + id))) return;
+	self->close();
+	City* city = city_at(slot(self, static_cast<CultureAdvisor*>(self)->first_city + id));
 	civ3::cities::zoom_to(city, 0x74);
 }
 
 void culture_advisor_list_cities(Form* self) {
-	civ3::cast<CultureAdvisor*>(self)->city_count = 0;
-	for (uint32_t k = 0; k < 0x200; ++k) civ3::cast<CultureAdvisor*>(self)->city_ids[k] = -1;
+	static_cast<CultureAdvisor*>(self)->city_count = 0;
+	for (uint32_t k = 0; k < 0x200; ++k) static_cast<CultureAdvisor*>(self)->city_ids[k] = -1;
 	for (int32_t id = 0; id <= the_city_list().last; ++id) {
 		City* city = city_at(id);
 		if (!city || city->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player)) continue;
-		const int32_t count = civ3::cast<CultureAdvisor*>(self)->city_count;
-		civ3::cast<CultureAdvisor*>(self)->city_ids[count] = id;
-		civ3::cast<CultureAdvisor*>(self)->city_count = count + 1;
+		const int32_t count = static_cast<CultureAdvisor*>(self)->city_count;
+		static_cast<CultureAdvisor*>(self)->city_ids[count] = id;
+		static_cast<CultureAdvisor*>(self)->city_count = count + 1;
 	}
-	const int32_t count = civ3::cast<CultureAdvisor*>(self)->city_count;
-	if (civ3::cast<CultureAdvisor*>(self)->first_city != 0) {
-		if (count < static_cast<int32_t>(rows)) civ3::cast<CultureAdvisor*>(self)->first_city = 0;
-		if (civ3::cast<CultureAdvisor*>(self)->first_city + static_cast<int32_t>(rows) > count) civ3::cast<CultureAdvisor*>(self)->first_city = count - static_cast<int32_t>(rows);
+	const int32_t count = static_cast<CultureAdvisor*>(self)->city_count;
+	if (static_cast<CultureAdvisor*>(self)->first_city != 0) {
+		if (count < static_cast<int32_t>(rows)) static_cast<CultureAdvisor*>(self)->first_city = 0;
+		if (static_cast<CultureAdvisor*>(self)->first_city + static_cast<int32_t>(rows) > count) static_cast<CultureAdvisor*>(self)->first_city = count - static_cast<int32_t>(rows);
 	}
-	if (civ3::cast<CultureAdvisor*>(self)->selected_row < 0 && civ3::cast<CultureAdvisor*>(self)->city_count > 0) civ3::cast<CultureAdvisor*>(self)->selected_row = 0;
+	if (static_cast<CultureAdvisor*>(self)->selected_row < 0 && static_cast<CultureAdvisor*>(self)->city_count > 0) static_cast<CultureAdvisor*>(self)->selected_row = 0;
 }
 
 void culture_advisor_header_click(Form* self, int32_t x, int32_t y, bool shift) {
@@ -740,10 +740,10 @@ void culture_advisor_header_click(Form* self, int32_t x, int32_t y, bool shift) 
 }
 
 void culture_advisor_sort(Form* self) {
-	if (civ3::cast<CultureAdvisor*>(self)->city_count < 2) return;
-	const int32_t sorted = civ3::cast<CultureAdvisor*>(self)->column;
-	civ3::cast<CultureAdvisor*>(self)->sorted_column = sorted;
-	civ3::cast<CultureAdvisor*>(self)->sorted_ascending[sorted] = civ3::cast<CultureAdvisor*>(self)->ascending[sorted];
+	if (static_cast<CultureAdvisor*>(self)->city_count < 2) return;
+	const int32_t sorted = static_cast<CultureAdvisor*>(self)->column;
+	static_cast<CultureAdvisor*>(self)->sorted_column = sorted;
+	static_cast<CultureAdvisor*>(self)->sorted_ascending[sorted] = static_cast<CultureAdvisor*>(self)->ascending[sorted];
 	// The earned culture's parts, which the function fills through pointers to them; the calls go below them.
 
 	int32_t others_storage{};
@@ -753,17 +753,17 @@ void culture_advisor_sort(Form* self) {
 	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at 0
 	// rather than an unset local where none does at all.
 	int32_t chosen = 0;
-	for (int32_t out = 0; out < civ3::cast<CultureAdvisor*>(self)->city_count; ++out) {
-		CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
+	for (int32_t out = 0; out < static_cast<CultureAdvisor*>(self)->city_count; ++out) {
+		CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
 		const auto dir = [&] { return advisor->ascending[advisor->column]; };
 		int32_t best = dir() == 1 ? -99999999 : 99999999;
 		int32_t best_id = -1;
-		for (int32_t k = 0; k < civ3::cast<CultureAdvisor*>(self)->city_count; ++k) {
+		for (int32_t k = 0; k < static_cast<CultureAdvisor*>(self)->city_count; ++k) {
 			const int32_t id = slot(self, k);
 			if (id == -1) continue;
 			City* city = city_at(id);
 			if (!city) continue;
-			const int32_t column = civ3::cast<CultureAdvisor*>(self)->column;
+			const int32_t column = static_cast<CultureAdvisor*>(self)->column;
 			const bool ascending = dir() == 1;
 			const auto take = [&] {
 				best_id = city->id;
@@ -798,9 +798,9 @@ void culture_advisor_sort(Form* self) {
 			}
 		}
 		order[static_cast<size_t>(out)] = static_cast<int16_t>(best_id);
-		civ3::cast<CultureAdvisor*>(self)->city_ids[chosen] = -1;
+		static_cast<CultureAdvisor*>(self)->city_ids[chosen] = -1;
 	}
-	for (int32_t k = 0; k < civ3::cast<CultureAdvisor*>(self)->city_count; ++k) civ3::cast<CultureAdvisor*>(self)->city_ids[k] = order[static_cast<size_t>(k)];
+	for (int32_t k = 0; k < static_cast<CultureAdvisor*>(self)->city_count; ++k) static_cast<CultureAdvisor*>(self)->city_ids[k] = order[static_cast<size_t>(k)];
 }
 
 // The text of how a culture compares with another's (0x004f8dc0): the
@@ -928,34 +928,34 @@ bool culture_advisor_improvement_advice(CultureAdvisor*) {
 
 int32_t culture_advisor_kind(Form*) { return 4; }
 
-uint8_t culture_advisor_keeps_art(Form* self) { return civ3::cast<CultureAdvisor*>(self)->keeps_art; }
+uint8_t culture_advisor_keeps_art(Form* self) { return static_cast<CultureAdvisor*>(self)->keeps_art; }
 
 // Its buttons, its regions' table and its two scroll bars.
 
 Form* culture_advisor_construct(Form* self) {
-	construct_advisor_base(civ3::cast<Advisor*>(self));
-	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
+	construct_advisor_base(static_cast<Advisor*>(self));
+	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
 	for (uint32_t i = 0; i < std::size(advisor->unused_buttons); ++i) construct_button(&advisor->unused_buttons[i]);
 	construct_button(&advisor->view_button);
 	construct_button(&advisor->close_button);
 	construct_table(&advisor->regions);
 	construct_scroll_bar(&advisor->rows_bar);
 	construct_scroll_bar(&advisor->buildings_bar);
-	set_form_vtables(self, CIV3_VTABLE(culture_advisor_vtable), CIV3_VTABLE(culture_advisor_part_vtable));
+	new (self) civ3::ui::CultureAdvisor;
 	return self;
 }
 
 // The members' destructors, the last first, the buttons' inlined.
 void culture_advisor_destruct(Form* self) {
-	set_form_vtables(self, CIV3_VTABLE(culture_advisor_vtable), CIV3_VTABLE(culture_advisor_part_vtable));
-	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
-	destruct_scroll_bar(&advisor->buildings_bar.form);
-	destruct_scroll_bar(&advisor->rows_bar.form);
+	new (self) civ3::ui::CultureAdvisor;
+	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
+	destruct_scroll_bar(&advisor->buildings_bar);
+	destruct_scroll_bar(&advisor->rows_bar);
 	destruct_table(&advisor->regions);
 	button_destruct(&advisor->close_button);
 	button_destruct(&advisor->view_button);
 	for (size_t i = std::size(advisor->unused_buttons); i-- > 0;) button_destruct(&advisor->unused_buttons[i]);
-	destruct_advisor_base(civ3::cast<Advisor*>(self));
+	destruct_advisor_base(static_cast<Advisor*>(self));
 }
 
 Form* culture_advisor_delete(Form* self, int32_t flags) {

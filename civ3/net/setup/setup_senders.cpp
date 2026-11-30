@@ -270,8 +270,8 @@ void session_make_speed_picker(MpSession* self) {
 	ListBoxBase* base = list->base();
 	civ3::ui::name_list_clear(&base->rows);
 	base->selected = 0;
-	list->top() = 0;
-	list->lines() = 0;
+	list->top = 0;
+	list->lines = 0;
 	char* const text = self->text.ptr();
 	int32_t id = 0;
 	for (uint32_t l = labels::speed_slow; l < labels::speed_end; l += 4, ++id) {
@@ -282,10 +282,10 @@ void session_make_speed_picker(MpSession* self) {
 		self->text.assign((label(labels::none)));
 		ui::picker_add(p, text, id);
 	}
-	ui::picker_create(p, 0x2c, 0x104, 0x111, 0x96u, civ3::cast<Window*>(self), 0u);
+	ui::picker_create(p, 0x2c, 0x104, 0x111, 0x96u, static_cast<Window*>(self), 0u);
 	DrawingFont* font = ui::font_get(0xe, 0);
 	DrawingFont* none = nullptr;
-	engine::surface_set_font(&p->field.form.surface, font, none, none, none);
+	engine::surface_set_font(&p->field, font, none, none, none);
 	// The dword after the picker, of the screen's slot of it.
 	civ3::cast<MpSetupSlot*>(p)->id = 2;
 	civ3::ui::picker_select(p, mp_setup::the_mp_setup().turn_timer);

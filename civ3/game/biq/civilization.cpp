@@ -21,6 +21,7 @@ namespace {
 
 using civ3::Scenario;
 using civ3::biq::Civilization;
+using civ3::biq::CivilizationBase;
 constexpr uint32_t array_header = std::max(alignof(civ3::biq::Civilization), sizeof(uint32_t));
 constexpr uint32_t record_size = sizeof(civ3::biq::Civilization);
 constexpr uint32_t animation_size = 260;
@@ -31,13 +32,13 @@ template <class T> struct NameList {
 	int32_t& count;
 };
 
-NameList<civ3::biq::CityName> city_names(Civilization* r) {
+NameList<civ3::biq::CityName> city_names(CivilizationBase* r) {
 	return {r->city_names, r->city_names_borrowed, r->city_name_count};
 }
-NameList<civ3::biq::LeaderName> military_leaders(Civilization* r) {
+NameList<civ3::biq::LeaderName> military_leaders(CivilizationBase* r) {
 	return {r->military_leaders, r->military_leaders_borrowed, r->military_leader_count};
 }
-NameList<civ3::biq::LeaderName> scientific_leaders(Civilization* r) {
+NameList<civ3::biq::LeaderName> scientific_leaders(CivilizationBase* r) {
 	return {r->scientific_leaders, r->scientific_leaders_borrowed, r->scientific_leader_count};
 }
 
@@ -111,8 +112,8 @@ void assign_list(NameList<T> dst, const NameList<T>& src) {
 // governments, techs or king unit, a neutral aggression through clamp_int,
 // and the governor's default settings. The flavours and format are left as
 // they are.
-civ3::biq::Civilization* civ3::game::biq_civilization_base_construct(civ3::biq::Civilization* r) {
-	r->vtable = CIV3_VTABLE(civilization_base_vtable);
+civ3::biq::CivilizationBase::CivilizationBase() {
+	CivilizationBase* r = this;
 	r->city_names_borrowed = 0;
 	r->military_leaders_borrowed = 0;
 	r->scientific_leaders_borrowed = 0;
@@ -154,28 +155,23 @@ civ3::biq::Civilization* civ3::game::biq_civilization_base_construct(civ3::biq::
 	r->build_never = 0;
 	r->build_often = 0;
 	r->plurality = 0;
-	return r;
 }
 // The constructor of the scenario's class: the base's, then its vtable.
-civ3::biq::Civilization* civ3::game::biq_civilization_construct(civ3::biq::Civilization* r) {
-	civ3::game::biq_civilization_base_construct(r);
-	r->vtable = CIV3_VTABLE(civilization_vtable);
-	return r;
-}
+civ3::biq::Civilization::Civilization() {}
+civ3::biq::Civilization* civ3::game::biq_civilization_construct(civ3::biq::Civilization* r) { return new (r) Civilization; }
 // The destructor, the base's: its vtable, and the lists freed.
 uint32_t civ3::game::biq_civilization_destruct(civ3::biq::Civilization* r) {
-	r->vtable = CIV3_VTABLE(civilization_base_vtable);
 	civ3::game::biq_civilization_set_city_names(r, 0, 1);
 	civ3::game::biq_civilization_set_military_leaders(r, 0, 1);
 	return civ3::game::biq_civilization_set_scientific_leaders(r, 0, 1);
 }
-uint32_t civ3::game::biq_civilization_set_city_names(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate) {
+uint32_t civ3::game::biq_civilization_set_city_names(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate) {
 	return set_list(city_names(r), count, (allocate & 0xff) != 0);
 }
-uint32_t civ3::game::biq_civilization_set_military_leaders(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate) {
+uint32_t civ3::game::biq_civilization_set_military_leaders(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate) {
 	return set_list(military_leaders(r), count, (allocate & 0xff) != 0);
 }
-uint32_t civ3::game::biq_civilization_set_scientific_leaders(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate) {
+uint32_t civ3::game::biq_civilization_set_scientific_leaders(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate) {
 	return set_list(scientific_leaders(r), count, (allocate & 0xff) != 0);
 }
 // read(file): the record, whose lists it allocates as it reads their counts
@@ -183,7 +179,7 @@ uint32_t civ3::game::biq_civilization_set_scientific_leaders(civ3::biq::Civiliza
 // the fields after it, as in the original), a format of 0 converted (its
 // flavours were in bits 8 to 14 of the traits), and the rest skipped. A
 // format that is not read is 0. Returns fseek's result.
-int32_t civ3::biq::civilization::read(Civilization* r, CrtFile* file) {
+int32_t civ3::biq::civilization::read(CivilizationBase* r, CrtFile* file) {
 	civ3::biq::RecordReader f(file, &r->unread);
 	f.read_length();
 	if (f.left() >= 4) read_list_count(f, city_names(r));
@@ -224,7 +220,7 @@ int32_t civ3::biq::civilization::read(Civilization* r, CrtFile* file) {
 // assign(src): src's fields, its texts through its name getters (virtual), its
 // free techs through get_free_tech, its aggression clamped; each list
 // shared if src borrows it, else copied. Returns the record.
-civ3::biq::Civilization* civ3::game::biq_civilization_assign(civ3::biq::Civilization* r, civ3::biq::Civilization* src) {
+civ3::biq::Civilization* civ3::game::biq_civilization_assign(civ3::biq::Civilization* r, civ3::biq::CivilizationBase* src) {
 	r->unread = src->unread;
 	assign_list(city_names(r), city_names(src));
 	assign_list(military_leaders(r), military_leaders(src));
@@ -270,7 +266,7 @@ civ3::biq::Civilization* civ3::game::biq_civilization_assign(civ3::biq::Civiliza
 // records, after their count; none for a count of 0 or less, or if the
 // allocation fails. The count is stored anyway. Returns what the original's
 // path leaves in eax.
-uint32_t civ3::biq::resize_civilizations(Scenario* s, int32_t count) {
+uint32_t civ3::biq::resize_civilizations(ScenarioBase* s, int32_t count) {
 	return civ3::biq::resize_array(s->civilizations, s->civilization_count, count, civ3::code_of<&civ3::game::biq_civilization_construct>(), civ3::code_of<&civ3::game::biq_civilization_destruct>());
 }
 
@@ -283,13 +279,13 @@ uint32_t civ3::biq::resize_civilizations(Scenario* s, int32_t count) {
 // lists freed.
 void civ3::biq::read_civilizations(Scenario* s, CrtFile* file) {
 	// The local record, the tag and the count, which fread fills, are in the
-	// frame, and the calls are below them.
-
-	Civilization temp_storage{};
-	Civilization* temp = &temp_storage;
+	// frame, and the calls are below them. The record's bytes are 0 before
+	// its base's constructor runs: the fields it leaves (the flavours and the
+	// format), which the original's frame has unset, reach the records.
+	alignas(CivilizationBase) uint8_t temp_bytes[sizeof(CivilizationBase)]{};
+	CivilizationBase* temp = new (temp_bytes) CivilizationBase;
 	uint32_t tag{};
 	int32_t count_slot{};
-	civ3::game::biq_civilization_base_construct(temp);
 	crt::fread(&tag, 4u, 1u, file);
 	crt::fread(&count_slot, 4u, 1u, file);
 	const int32_t count = count_slot;
@@ -319,7 +315,6 @@ void civ3::biq::read_civilizations(Scenario* s, CrtFile* file) {
 		const uint32_t index = id > s->civilization_count ? 0 : static_cast<uint32_t>(id);
 		civ3::game::biq_civilization_assign(&s->civilizations[index], temp);
 	}
-	temp->vtable = CIV3_VTABLE(civilization_base_vtable);
 	civ3::game::biq_civilization_set_city_names(temp, 0, 1);
 	civ3::game::biq_civilization_set_military_leaders(temp, 0, 1);
 	civ3::game::biq_civilization_set_scientific_leaders(temp, 0, 1);

@@ -27,8 +27,30 @@ namespace domestic {
 inline constexpr uint32_t top_at = 0x401c, count_at = 0x401e, ids_at = 0x4080;
 } // namespace domestic
 
-struct DomesticAdvisor {
-	Advisor advisor;
+struct DomesticAdvisor : Advisor {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t kind() override;
+	uint8_t may_close() override;
+	uint8_t show_self() override;
 	FixedString<0x104> labels[55];
 	UiRect row_boxes[9];
 	UiRect order_boxes[9];
@@ -75,8 +97,8 @@ struct DomesticAdvisor {
 	int32_t hovered_row;
 	int32_t sounded_row;
 	uint8_t keeps_art;
-	Form* form() { return &advisor.form; }
-	CIV3_FIELDS(advisor, labels, row_boxes, order_boxes, row_font, fonts, tip_row, tip_box, tip_citizen, unknown_3f10, first_city, city_count, regions,
+	Form* form() { return this; }
+	CIV3_FIELDS(labels, row_boxes, order_boxes, row_font, fonts, tip_row, tip_box, tip_citizen, unknown_3f10, first_city, city_count, regions,
 	            city_ids, science_box, luxury_box, government_box, mobilize_box, dragging, tips_shown, ascending, sorted_ascending,
 	            column, sorted_column, cursor_set, hovered_column, hovered_order, panel_sprite, button_art, scroll_bar, arrow_boxes,
 	            science_track, luxury_track, minus_art, plus_art, arrows, close_button,

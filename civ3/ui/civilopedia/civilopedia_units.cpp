@@ -32,7 +32,7 @@ CivilopediaEntry* civilopedia_unit_delete(CivilopediaEntry* self, uint32_t flags
 	return delete_entry<civilopedia_unit_destruct>(self, flags);
 }
 
-void civilopedia_unit_destruct(CivilopediaEntry* self) { destruct(self, CIV3_VTABLE(civilopedia_unit_vtable)); }
+void civilopedia_unit_destruct(CivilopediaEntry* self) { destruct(self); }
 
 void civilopedia_unit_page(CivilopediaEntry* self) {
 	uint8_t key_storage[0x104]{};

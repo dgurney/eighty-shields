@@ -67,17 +67,15 @@ template <class V> V* delete_if(V* self, uint32_t flags) {
 	return self;
 }
 
-// An empty list of the art's: its vtable, no array.
-void empty_list(DwordList* list, civ3::Vtable vtable) {
-	list->vtable = vtable;
+// An empty list of the art's: no array.
+void empty_list(DwordList* list) {
 	list->array = nullptr;
 	list->capacity = 0;
 	list->count = 0;
 }
 
-// A list's destructor, inlined: its vtable, its array freed and none.
-void end_list(DwordList* list, civ3::Vtable vtable) {
-	list->vtable = vtable;
+// A list's destructor, inlined: its array freed and none.
+void end_list(DwordList* list) {
 	if (civ3::Word* const array = list->array) free_block(array);
 	list->array = nullptr;
 }
@@ -86,9 +84,9 @@ void end_list(DwordList* list, civ3::Vtable vtable) {
 
 // The animations' info's constructor (0x00405c10): its base's, its vtable,
 // no path or palette, its 0xc -1 and the rest 0.
-civ3::AnimationInfo* civ3::engine::animation_info_construct(civ3::AnimationInfo* info) {
-	animation_info_base_construct(info);
-	info->vtable = CIV3_VTABLE(animation_info_vtable);
+civ3::AnimationInfo* civ3::engine::animation_info_construct(civ3::AnimationInfo* info) { return new (info) AnimationInfo; }
+civ3::AnimationInfo::AnimationInfo() {
+	AnimationInfo* info = this;
 	info->width = 0;
 	info->height = 0;
 	info->trimmed_width = 0;
@@ -98,20 +96,19 @@ civ3::AnimationInfo* civ3::engine::animation_info_construct(civ3::AnimationInfo*
 	info->path = nullptr;
 	info->palette = 0;
 	info->unknown_0c = -1;
-	return info;
 }
 // A unit type's art's constructor (0x00404360): its info's, its lists empty,
 // no sounds' paths, its INI's flags as unread (ShowLaunch and ShowDrop 1).
-UnitTypeArt* civ3::engine::unit_type_art_construct(UnitTypeArt* art) {
-	animation_info_construct(art->info());
-	empty_list(&art->flcs, CIV3_VTABLE(unit_art_flcs_vtable));
-	empty_list(&art->flcs2, CIV3_VTABLE(unit_art_flcs_vtable));
-	empty_list(&art->loaded, CIV3_VTABLE(unit_art_flcs_vtable));
-	empty_list(&art->loaded2, CIV3_VTABLE(unit_art_flcs_vtable));
-	empty_list(&art->sounds, CIV3_VTABLE(unit_art_sounds_vtable));
-	empty_list(&art->frame_lengths, CIV3_VTABLE(unit_art_lengths_vtable));
-	empty_list(&art->frame_counts, CIV3_VTABLE(unit_art_counts_vtable));
-	art->vtable = CIV3_VTABLE(unit_type_art_vtable);
+UnitTypeArt* civ3::engine::unit_type_art_construct(UnitTypeArt* art) { return new (art) UnitTypeArt; }
+civ3::UnitTypeArt::UnitTypeArt() {
+	UnitTypeArt* art = this;
+	empty_list(&art->flcs);
+	empty_list(&art->flcs2);
+	empty_list(&art->loaded);
+	empty_list(&art->loaded2);
+	empty_list(&art->sounds);
+	empty_list(&art->frame_lengths);
+	empty_list(&art->frame_counts);
 	for (uint32_t k = 0; k < 19; ++k) art->sound_paths[k] = nullptr;
 	for (uint32_t k = 0; k < 6; ++k) art->unknown_1f4[k] = 0;
 	art->show_launch = 1;
@@ -119,7 +116,6 @@ UnitTypeArt* civ3::engine::unit_type_art_construct(UnitTypeArt* art) {
 	art->users = 0;
 	art->release_countdown = 0;
 	art->show_attack_once = 0;
-	return art;
 }
 // Its reset before its INI is read (0x004046c0): no users, no countdown and
 // the INI's flags as unread. 0.
@@ -137,7 +133,6 @@ uint32_t civ3::engine::unit_type_art_reset(civ3::UnitTypeArt* art) {
 // of the mixer (the null ones too) and deleted, then its lists ended, last
 // to first, and its info's.
 void civ3::engine::unit_type_art_destruct(civ3::UnitTypeArt* art) {
-	art->vtable = CIV3_VTABLE(unit_type_art_vtable);
 	for (uint32_t k = 0; k < art->loaded.count; ++k) {
 		if (Flc* flc = art->loaded.items<Flc*>()[k]) flc->delete_with(1);
 		if (art->version != 0) continue;
@@ -157,13 +152,13 @@ void civ3::engine::unit_type_art_destruct(civ3::UnitTypeArt* art) {
 	art->sounds.array = nullptr;
 	art->sounds.capacity = 0;
 	art->sounds.count = 0;
-	end_list(&art->frame_counts, CIV3_VTABLE(unit_art_counts_vtable));
-	end_list(&art->frame_lengths, CIV3_VTABLE(unit_art_lengths_vtable));
-	end_list(&art->sounds, CIV3_VTABLE(unit_art_sounds_vtable));
-	end_list(&art->loaded2, CIV3_VTABLE(unit_art_flcs_vtable));
-	end_list(&art->loaded, CIV3_VTABLE(unit_art_flcs_vtable));
-	end_list(&art->flcs2, CIV3_VTABLE(unit_art_flcs_vtable));
-	end_list(&art->flcs, CIV3_VTABLE(unit_art_flcs_vtable));
+	end_list(&art->frame_counts);
+	end_list(&art->frame_lengths);
+	end_list(&art->sounds);
+	end_list(&art->loaded2);
+	end_list(&art->loaded);
+	end_list(&art->flcs2);
+	end_list(&art->flcs);
 	animation_info_destruct(art->info());
 }
 UnitTypeArt* civ3::engine::unit_type_art_delete(UnitTypeArt* self, uint32_t flags) {
@@ -175,26 +170,26 @@ UnitTypeArt* civ3::engine::unit_type_art_delete(UnitTypeArt* self, uint32_t flag
 // frames' lengths and counts) and of the INI reader's list of the FLCs'
 // names: the vtable, the array freed, then the block where the flags ask.
 namespace {
-DwordList* delete_list(DwordList* list, civ3::Vtable vtable, uint32_t flags) {
-	end_list(list, vtable);
+DwordList* delete_list(DwordList* list, uint32_t flags) {
+	end_list(list);
 	delete_if(list, flags);
 	return list;
 }
 } // namespace
 DwordList* civ3::engine::unit_art_flcs_delete(DwordList* list, uint32_t flags) {
-	return delete_list(list, CIV3_VTABLE(unit_art_flcs_vtable), flags);
+	return delete_list(list, flags);
 }
 DwordList* civ3::engine::unit_art_sounds_delete(DwordList* list, uint32_t flags) {
-	return delete_list(list, CIV3_VTABLE(unit_art_sounds_vtable), flags);
+	return delete_list(list, flags);
 }
 DwordList* civ3::engine::unit_art_lengths_delete(DwordList* list, uint32_t flags) {
-	return delete_list(list, CIV3_VTABLE(unit_art_lengths_vtable), flags);
+	return delete_list(list, flags);
 }
 DwordList* civ3::engine::unit_art_counts_delete(DwordList* list, uint32_t flags) {
-	return delete_list(list, CIV3_VTABLE(unit_art_counts_vtable), flags);
+	return delete_list(list, flags);
 }
 DwordList* civ3::engine::unit_art_names_delete(DwordList* list, uint32_t flags) {
-	return delete_list(list, CIV3_VTABLE(unit_art_names_vtable), flags);
+	return delete_list(list, flags);
 }
 namespace {
 
@@ -232,6 +227,7 @@ void erase_all(civ3::ListNode* head, uint32_t& size) {
 // byte that nothing reads, is 0 (the original copies bytes of its frame that
 // nothing sets, 0x00405d58 and 0x00405d85).
 civ3::UnitArt* civ3::engine::unit_art_construct(civ3::UnitArt* art) {
+	new (art) UnitArt;
 	art->released_allocator = 0;
 
 	art->released = make_head();
@@ -240,14 +236,12 @@ civ3::UnitArt* civ3::engine::unit_art_construct(civ3::UnitArt* art) {
 
 	art->loaded = make_head();
 	art->loaded_count = 0;
-	art->vtable = CIV3_VTABLE(unit_art_vtable);
 	return art;
 }
 // Its destructor (0x00405df0): the arts it loaded deleted and both lists
 // emptied, its palettes ended, the palettes' and sheets' lists released and
 // the dimmed colour tables freed, then each list's head freed.
 void civ3::engine::unit_art_destruct(civ3::UnitArt* art) {
-	art->vtable = CIV3_VTABLE(unit_art_vtable);
 	civ3::ListNode* loaded = civ3::cast<ListNode*>(art->loaded);
 	for (civ3::ListNode* node = loaded->next; node != loaded; node = node->next)
 		if (UnitTypeArt* held = civ3::cast<UnitTypeArt*>(node->value)) held->delete_with(1);
@@ -284,9 +278,10 @@ void civ3::engine::unit_art_destroy() {
 // ended and freed, each sheet deleted (its slot 0), then each list deleted
 // (its slot 0) and none. 0.
 namespace {
+// What the sheets' list holds, deleted through slot 0 of its vtable. The
+// game only ever adds none to it, so nothing more of its class is known.
 struct Sheet {
-	civ3::vptr vtable;
-	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
+	virtual void delete_with(uint32_t) = 0;
 };
 
 } // namespace
@@ -496,7 +491,7 @@ void civ3::engine::animations_step(UnitArt* units, uint32_t seconds_bits, Unit**
 	const double half = static_cast<double>(::civ3::source_literals::float_half.get());
 	// fcom sets C0|C3 for <= or unordered (NaN), keeping the incoming bits.
 	units->set_step_bits(!(seconds > half) ? seconds_bits : units->default_step_bits());
-	the_animator().marker.update(units->step_bits());
+	the_animator().marker.value.update(units->step_bits());
 	auto&& drawing_units = list;
 	civ3::IdList* ids = &civ3::the_unit_list();
 	for (int32_t i = 0; i < count; ++i) {
@@ -543,7 +538,7 @@ void civ3::engine::player_fortify_unit_animations(const int32_t player) {
 			a->queued_kind = civ3::Animation::fortify;
 			continue;
 		}
-		a->unknown_20 = 3;
+		a->playing_direction = 3;
 		a->kind = civ3::Animation::fortify;
 		a->frame = civ3::animations::art_frame_count(civ3::cast<civ3::UnitTypeArt*>(a->info), int32_t{civ3::Animation::fortify}) - 1;
 		a->queued_kind = 0;
@@ -665,7 +660,7 @@ uint32_t civ3::engine::unit_type_art_finish(civ3::UnitTypeArt* art) {
 	for (uint32_t k = 0; k < 19; ++k) {
 		Flc* flc = table[k];
 		if (!flc) continue;
-		Sprite* sprite = &flc->player.sprite;
+		Sprite* sprite = &flc->sprite;
 		most(art->trimmed_width, sprite->trimmed_width);
 		most(art->trimmed_height, sprite->trimmed_height);
 		most(art->width, sprite->width);
@@ -690,7 +685,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, const char* path
 	civ3::FixedString<0x400> folder{};
 	civ3::FixedString<100> value{};
 	float seconds{};
-	DwordList names_storage{};
+	UnitArtNames names_storage{};
 	DwordList* names = &names_storage;
 	char* const resolved = resolve(path);
 	// The path is one the resolver has just found (a file of at most
@@ -735,7 +730,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, const char* path
 	number(::source_literals::str_ini_show_launch.ptr(), art->show_launch, 1);
 	number(::source_literals::str_ini_show_drop.ptr(), art->show_drop, 1);
 	number(::source_literals::str_ini_show_attack_once.ptr(), art->show_attack_once, 0);
-	empty_list(names, CIV3_VTABLE(unit_art_names_vtable));
+	empty_list(names);
 	const auto kind_name = [](uint32_t k) -> decltype(auto) { return image_strings::animation_kind_names()[static_cast<int32_t>(k)]; };
 	for (uint32_t k = 0; k < 19; ++k) {
 		text(kind_name(k));
@@ -805,7 +800,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, const char* path
 		SoundProxy* sound = block ? sound_wave_construct(block) : block;
 		if (sound) {
 			char* const sound_path = resolve(folder.ptr());
-			if (sound->open_wave_file(civ3::cast<const char*>(sound_path), 0) == 0) {
+			if (static_cast<civ3::SoundWave*>(sound)->open_wave_file(civ3::cast<const char*>(sound_path), 0) == 0) {
 				sound_mixer_add(&the_sound_wave_manager(), 1, sound);
 				append_dword(&art->sounds, sound);
 				continue;

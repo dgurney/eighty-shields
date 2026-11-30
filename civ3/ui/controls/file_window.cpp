@@ -56,35 +56,31 @@ using civ3::FileWindow;
 // scroll bar's (`whole_last`: its last button's destructor inlined, the
 // first it destroys, as the browser's has it).
 void destruct_field(civ3::TextField* field, bool whole_last) {
-	civ3::Form* form = &field->form;
-	form->window.vtable = CIV3_VTABLE(edit_field_vtable);
-	form->surface.vtable = CIV3_VTABLE(edit_field_surface_vtable);
+	civ3::Form* form = field;
+	new (form) civ3::TextField;
 	civ3::ui::text_field_destroy(field);
 	civ3::engine::timer_destruct(&field->blink_timer);
 	civ3::ScrollBar* bar = &field->scroll_bar;
-	bar->form.window.vtable = CIV3_VTABLE(scroll_bar_vtable);
-	bar->form.surface.vtable = CIV3_VTABLE(scroll_bar_part_vtable);
+	new (bar) civ3::ScrollBar;
 	civ3::ui::scroll_bar_reset(bar);
 	if (whole_last) civ3::ui::button_destruct(&bar->last);
 	else civ3::ui::button_destruct(&bar->last);
 	civ3::ui::button_destruct(&bar->first);
-	civ3::engine::form_destruct(&bar->form);
+	civ3::engine::form_destruct(bar);
 	civ3::engine::form_destruct(form);
 }
 
 // The browser's destructor, as its own and the window's have it.
 void destruct_browser(FileBrowser* browser, bool own) {
-	browser->vtable = CIV3_VTABLE(file_browser_vtable);
 	civ3::ui::file_browser_close(browser);
 	civ3::ListBox* list = &browser->list;
-	civ3::ui::list_box_destruct(&list->standalone_form);
-	civ3::ui::list_part_destruct(&list->standalone_part);
-	civ3::engine::form_destruct(&list->standalone_form);
+	civ3::ui::list_box_destruct(list->window());
+	civ3::ui::list_part_destruct(list->base());
+	civ3::engine::form_destruct(list->window());
 	destruct_field(&browser->field, own);
 	civ3::ui::button_destruct(&browser->cancel_button);
 	civ3::ui::button_destruct(&browser->ok_button);
 	civ3::Sprite* sprite = &browser->sprite;
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }
 
@@ -93,11 +89,10 @@ void destruct_browser(FileBrowser* browser, bool own) {
 namespace civ3::ui {
 
 FileWindow* file_window_construct(FileWindow* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	file_browser_construct(&self->browser);
 	civ3::ui::scroll_bar_construct(&self->scroll_bar);
-	self->form.window.vtable = CIV3_VTABLE(file_window_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(file_window_surface_vtable);
+	new (self) civ3::FileWindow;
 	return self;
 }
 
@@ -120,11 +115,11 @@ void file_window_create(FileWindow* self) {
 		civ3::engine::surface_construct(surface);
 	civ3::ui::scroll_bar_defaults_large();
 	self->title[0] = 0;
-	civ3::engine::window_create(&self->form, (civ3::the_scenario().screen_width - 0x13c) / 2, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_height) - 0x25a), 0x156, 0x192, ::civ3::source_literals::str_none.ptr(), 0, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
-	civ3::engine::window_center(&self->form.window);
-	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->form.surface.jgl_surface)) {
+	civ3::engine::window_create(self, (civ3::the_scenario().screen_width - 0x13c) / 2, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_height) - 0x25a), 0x156, 0x192, ::civ3::source_literals::str_none.ptr(), 0, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_center(self);
+	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->jgl_surface)) {
 		drawing->get_bounds(rect);
-		engine::surface_draw_sprite_frame(&self->form.surface, civ3::cast<Clip*>(rect), &the_popup_frame());
+		engine::surface_draw_sprite_frame(self, civ3::cast<Clip*>(rect), &the_popup_frame());
 	}
 	const uint32_t ok = ok_button_sprites()[0].trimmed_width;
 	const uint32_t cancel = close_button_sprites()[0].trimmed_width;
@@ -139,11 +134,11 @@ void file_window_create(FileWindow* self) {
 	place(&layout->field, 0x11, 0x14c, 0x13d, 0x160);
 	place(&layout->ok, 0x110, 0x16a, static_cast<int32_t>(ok + 0x110), 0x184);
 	place(&layout->cancel, static_cast<int32_t>(ok + 0x116), 0x16a, static_cast<int32_t>(ok + cancel + 0x116), 0x184);
-	ui::file_browser_open(browser, 0, &self->form.window, layout, 2);
+	ui::file_browser_open(browser, 0, self, layout, 2);
 	ListBox* box = &browser->list;
-	Surface* list_surface = &box->window()->surface;
+	Surface* list_surface = box->window();
 	JglSurface* list_drawing(list_surface->jgl_surface);
-	Clip* list_frame = list_drawing ? list_drawing->bounds() : nullptr;
+	Clip* list_frame = list_drawing ? list_drawing->bounds_rect() : nullptr;
 	engine::surface_draw_sprite_frame(list_surface, list_frame, &the_popup_frame());
 	char* const file = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_file_window_icons.ptr()), true)
 	                          ;
@@ -156,28 +151,28 @@ void file_window_create(FileWindow* self) {
 	browser->list.base()->text_indent = file_browser_folder_icon().width * 3 / 2;
 	// The palette values use RGB555 as reported by this JGL surface.
 	ui::list_set_normal_text_style(browser->list.base(), static_cast<int32_t>(0x80000000u), -1, 1, 1);
-	box->unknown_18() = static_cast<int32_t>(0x80007c00u);
+	box->unknown_18 = static_cast<int32_t>(0x80007c00u);
 	browser->list.base()->unknown_4c = 0x18;
 	browser->list.base()->column_count = 1;
 	browser->list.base()->unknown_b8 = 0;
-	box->row_draw() = code_of<&file_window_row_icon>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
-	box->unknown_40() = 2;
-	box->row_color() = 0xffffffffu;
-	box->unknown_20() = 0;
+	box->row_draw = code_of<&file_window_row_icon>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	box->unknown_40 = 2;
+	box->row_color = 0xffffffffu;
+	box->unknown_20 = 0;
 	browser->list.base()->flags = browser->list.base()->flags & ~4u;
 	TextField* field = &browser->field;
-	Form* field_form = civ3::cast<Form*>(field);
+	Form* field_form = static_cast<Form*>(field);
 	field->background = static_cast<int32_t>(0x80007fdbu);
-	engine::surface_set_style0(&field_form->surface, 0x80000000u, 0xffffffffu, 2, 2);
+	engine::surface_set_style0(field_form, 0x80000000u, 0xffffffffu, 2, 2);
 	ui::text_field_set_limit(field, 0x40);
 	field->frame_light = static_cast<int32_t>(0x800056b2u);
 	field->frame_dark = static_cast<int32_t>(0x800056b2u);
 	field->selected_text = static_cast<int32_t>(0x80000000u);
 	field->selected_background = static_cast<int32_t>(0x80005b36u);
-	field_form->window.set_focus(1);
-	engine::surface_set_font(&field_form->surface, file_field_font(), nullptr, nullptr, nullptr);
-	browser->ok_button.control.form.window.close();
-	browser->cancel_button.control.form.window.close();
+	field_form->set_focus(1);
+	engine::surface_set_font(field_form, file_field_font(), nullptr, nullptr, nullptr);
+	browser->ok_button.close();
+	browser->cancel_button.close();
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -192,15 +187,15 @@ void file_window_show(FileWindow* self, uint32_t) {
 	Surface* surface = &surface_storage;
 	FileBrowser* browser = &self->browser;
 	engine::surface_construct(surface);
-	if (!engine::window_shown(&self->form.window)) {
-		ui::window_open(&self->form.window, 2);
-		browser->ok_button.control.form.window.open(0);
-		browser->cancel_button.control.form.window.open(0);
-		self->scroll_bar.form.window.open(0);
-		browser->list.window()->window.refresh();
-		browser->field.redraw_field();
+	if (!engine::window_shown(self)) {
+		ui::window_open(self, 2);
+		browser->ok_button.open(0);
+		browser->cancel_button.open(0);
+		self->scroll_bar.open(0);
+		browser->list.window()->refresh();
+		browser->field.refresh();
 		engine::debug_trace();
-		Window* window = &browser->list.window()->window;
+		Window* window = browser->list.window();
 		for (Window* address : {window->scroll_v, window->scroll_h})
 			if (Window* bar(address); bar) bar->refresh();
 		open_file_window() = self;
@@ -210,18 +205,18 @@ void file_window_show(FileWindow* self, uint32_t) {
 
 // Closed (slot 8) where it shows: no open file window.
 void file_window_hide(FileWindow* self) {
-	if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(self))) return;
+	if (!civ3::engine::window_shown(static_cast<civ3::Window*>(self))) return;
 	open_file_window() = nullptr;
-	civ3::ui::window_close(civ3::cast<civ3::Window*>(self));
+	civ3::ui::window_close(static_cast<civ3::Window*>(self));
 }
 
 // A key (slot 0x8c): Page Up, Page Down, Up and Down to the list box's
 // window, the rest to the text field.
 void file_window_key_down(FileWindow* self, uint32_t arg, uint32_t key) {
 	if (key == 0x21 || key == 0x22 || key == 0x26 || key == 0x28)
-		civ3::engine::window_raw_key_down(&self->browser.list.window()->window, key);
+		civ3::engine::window_raw_key_down(self->browser.list.window(), key);
 	else
-		civ3::engine::window_key_down(civ3::cast<Window*>(self->browser.field), arg, key);
+		civ3::engine::window_key_down(static_cast<Window*>(&self->browser.field), arg, key);
 }
 
 // The list's chosen row (its selection) put in the text field, and the
@@ -235,8 +230,8 @@ void file_window_chosen(FileWindow* self, uint32_t) {
 	ui::text_field_set_text(field, name);
 	field->selection = 0;
 	field->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(field->text))));
-	field->redraw_field();
-	field->redraw_field();
+	field->refresh();
+	field->refresh();
 }
 
 // Its scroll bar made (slot 0x20), after the JGL's rectangle of its
@@ -244,33 +239,31 @@ void file_window_chosen(FileWindow* self, uint32_t) {
 ScrollBar* file_window_make_scroll_bar(FileWindow* self) {
 	UiRect ui_rect_storage{};
 	civ3::ui::scroll_bar_defaults_large();
-	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->form.surface.jgl_surface))
+	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->jgl_surface))
 		drawing->get_bounds(&ui_rect_storage);
-	civ3::ui::scroll_bar_create(&self->scroll_bar, 0x147, 0x15, 0x14, 0xd8, civ3::cast<Window*>(self), static_cast<int32_t>(0xffffffffu), 1);
-	self->scroll_bar.form.window.close();
+	civ3::ui::scroll_bar_create(&self->scroll_bar, 0x147, 0x15, 0x14, 0xd8, static_cast<Window*>(self), static_cast<int32_t>(0xffffffffu), 1);
+	self->scroll_bar.close();
 	return &self->scroll_bar;
 }
 
 // The paint (slot 0x58): its title in a font of 24 in its caption's box.
 void file_window_paint(FileWindow* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	engine::surface_set_font(surface, ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
 	engine::surface_draw_text_in(surface, static_cast<const char*>(self->title.ptr()), 0, 4, 0x156, 0x16, static_cast<int32_t>(self->title.size()));
 }
 
 void file_window_destruct(FileWindow* self) {
-	self->form.window.vtable = CIV3_VTABLE(file_window_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(file_window_surface_vtable);
-	civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
+	new (self) civ3::FileWindow;
+	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 	ScrollBar* bar = &self->scroll_bar;
-	bar->form.window.vtable = CIV3_VTABLE(scroll_bar_vtable);
-	bar->form.surface.vtable = CIV3_VTABLE(scroll_bar_part_vtable);
+	new (bar) civ3::ScrollBar;
 	civ3::ui::scroll_bar_reset(bar);
 	button_destruct(&bar->last);
 	button_destruct(&bar->first);
-	civ3::engine::form_destruct(&bar->form);
+	civ3::engine::form_destruct(bar);
 	destruct_browser(&self->browser, false);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 FileWindow* file_window_delete(FileWindow* self, uint32_t flags) {
@@ -299,12 +292,12 @@ void civ3::ui::file_window_ok(FileWindow* self, uint32_t flags) {
 	civ3::ui::file_browser_ok(&self->browser, flags);
 }
 uint32_t civ3::ui::file_window_list_slot_e4(FileWindow* self, int32_t how, int32_t value) {
-	return self->browser.list.window()->window.scroll_tracked(how, value);
+	return self->browser.list.window()->scroll_tracked(how, value);
 }
 uint32_t civ3::ui::file_window_list_slot_e8(FileWindow* self, int32_t how, int32_t value) {
-	return self->browser.list.window()->window.scroll(how, value);
+	return self->browser.list.window()->scroll_moved(how, value);
 }
 civ3::FileWindow* civ3::ui::file_window_surface_delete(Surface* surface, uint32_t flags) {
-	return civ3::ui::file_window_delete(civ3::cast<FileWindow*>(Form::from_surface(surface)), flags);
+	return civ3::ui::file_window_delete(static_cast<FileWindow*>(Form::from_surface(surface)), flags);
 }
 

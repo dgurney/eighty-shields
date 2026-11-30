@@ -98,8 +98,8 @@ void restart(B* self, bool inline_clear) {
 	if (inline_clear) clear_rows_inline(rows);
 	else name_list_clear(rows);
 	self->events.base()->selected = 0;
-	self->events.top() = 0;
-	self->events.lines() = 0;
+	self->events.top = 0;
+	self->events.lines = 0;
 }
 
 bool inside(B* self, uint32_t rect, int32_t x, int32_t y) {
@@ -107,7 +107,7 @@ bool inside(B* self, uint32_t rect, int32_t x, int32_t y) {
 	return x >= r->left && x <= r->right && y <= r->bottom && y >= r->top;
 }
 
-void refresh(B* self) { civ3::cast<::civ3::Window*>(self)->refresh(); }
+void refresh(B* self) { static_cast<::civ3::Window*>(self)->refresh(); }
 void sound(uint32_t id) { game::play_sound_effect(id); }
 
 int32_t turn_number(B* self) { return self->turn->turn; }
@@ -120,26 +120,25 @@ int32_t last_turn() { return replay::last_turn_number(the_replay()); }
 } // namespace
 
 void replay_screen_destruct(B* self) {
-	self->form.window.vtable = CIV3_VTABLE(replay_screen_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(replay_screen_part_vtable);
+	new (self) civ3::ReplayScreen;
 	map_view_destruct(&self->view);
 	// The check box's and the list box's destructors, inlined: their own
 	// part's, then their list part's and their form's.
 	CheckBox* box = &self->locate;
-	civ3::ui::check_box_destruct(&box->complete_form);
-	civ3::ui::list_part_destruct(&box->complete_list);
-	engine::form_destruct(&box->complete_form);
+	civ3::ui::check_box_destruct(box->fixed_form());
+	civ3::ui::list_part_destruct(box->fixed_part());
+	engine::form_destruct(box->fixed_form());
 	button_destruct(&self->exit);
 	ListBox* events = &self->events;
-	list_box_destruct(&events->standalone_form);
-	civ3::ui::list_part_destruct(&events->standalone_part);
-	engine::form_destruct(&events->standalone_form);
+	list_box_destruct(events->window());
+	civ3::ui::list_part_destruct(events->base());
+	engine::form_destruct(events->window());
 	civ3::ui::picker_destruct(civ3::cast<civ3::Picker*>(self->picker));
 	destruct_sprite(&self->progress);
 	for (uint32_t k = 5; k-- > 0;)
 		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, code_of<&engine::sprite_destruct>());
 	destruct_sprite(&self->background);
-	engine::form_destruct(&self->form);
+	engine::form_destruct(self);
 }
 
 B* replay_screen_delete(B* self, uint32_t flags) {
@@ -168,10 +167,10 @@ void replay_screen_show(B* self) {
 	rect(B::rewind_rect, 0x127, 0x188, 0x164, 0x1a5);
 	rect(B::map_rect, 0x127, 0x8e, 0x2d1, 0x158);
 	sound(sound_open);
-	window_open(civ3::cast<Window*>(self), 0u);
-	civ3::cast<::civ3::Window*>(self->exit)->open(0);
+	window_open(static_cast<Window*>(self), 0u);
+	static_cast<::civ3::Window*>(&self->exit)->open(0);
 	close_popups(false);
-	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
+	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 }
 
 void replay_screen_set_up(B* self) {
@@ -188,7 +187,7 @@ void replay_screen_set_up(B* self) {
 	self->tipped = B::none;
 	self->drawn = 0;
 	self->closing = 0;
-	engine::window_create(&self->form, left, top, 0x400, 0x300, nullptr, 0x20, civ3::cast<Window*>(the_main_screen()), nullptr, nullptr);
+	engine::window_create(self, left, top, 0x400, 0x300, nullptr, 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	const auto read = [&](const char* name) {
 		char* const path =
 		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
@@ -214,8 +213,8 @@ void replay_screen_set_up(B* self) {
 	read(::source_literals::str_replay_progressbar.ptr());
 	int32_t width = 0, height = 0;
 	if (JglSurface* image = drawing_surface(surface)) {
-		height = image->height();
-		if (JglSurface* again = drawing_surface(surface)) width = again->width();
+		height = image->get_height();
+		if (JglSurface* again = drawing_surface(surface)) width = again->get_width();
 	}
 	cut(&self->progress, 0, 0, width, height);
 	engine::surface_release(surface);
@@ -241,11 +240,11 @@ void replay_screen_set_up(B* self) {
 	victory_status_set_up(&the_victory_status(), true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	Picker* picker = self->the_picker();
-	ListBox* drop = civ3::cast<ListBox*>(picker->drop());
+	ListBox* drop = static_cast<ListBox*>(picker->drop());
 	name_list_clear(&drop->base()->rows);
 	drop->base()->selected = 0;
-	drop->top() = 0;
-	drop->lines() = 0;
+	drop->top = 0;
+	drop->lines = 0;
 	// The histograph's measures, by their ids: the victory points only
 	// under the rules that count them.
 	const auto measure = [&](uint32_t offset, int32_t id) {
@@ -256,52 +255,52 @@ void replay_screen_set_up(B* self) {
 	measure(labels::score, 2);
 	measure(labels::culture, 3);
 	if (the_game().flags & victory_point_rules) measure(labels::victory_points, 4);
-	picker_create(picker, 0x182, 0x1b6, 0x64, 0x5a, &self->form.window, 0);
+	picker_create(picker, 0x182, 0x1b6, 0x64, 0x5a, self, 0);
 	civ3::ui::picker_select(picker, the_victory_status().page);
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(static_cast<int32_t>(size), 0); };
 	DrawingFont* no_font{0};
-	engine::surface_set_font(&picker->field.form.surface, font(0xc), no_font, no_font, no_font);
+	engine::surface_set_font(&picker->field, font(0xc), no_font, no_font, no_font);
 	civ3::ui::picker_reset(picker);
 	self->rows = 0;
 	engine::tooltip_hide();
-	engine::sprite_draw(&self->background, &self->form.surface, 0, 0, nullptr);
+	engine::sprite_draw(&self->background, self, 0, 0, nullptr);
 	// The location check box, checked, of no text: "Show event location"
 	// is drawn beside it (replay_screen_draw).
 	CheckBox* box = &self->locate;
 	civ3::ui::check_box_reset(box);
 	civ3::ui::list_part_set_bounds(box->base(), 0x217, 0x1b6, 0x10, 0x10, 0);
 	civ3::ui::check_box_set_text(box, ::civ3::source_literals::str_none.ptr(), 0, 1);
-	box->base()->attach_to(&self->form.window, 0x217, 0x1b6, 0x1000120);
-	civ3::cast<::civ3::Window*>(box->window())->open(0);
+	box->base()->attach_to(self, 0x217, 0x1b6, 0x1000120);
+	static_cast<::civ3::Window*>(box->window())->open(0);
 	civ3::ui::check_box_set_checked(box, 1);
-	civ3::cast<::civ3::Window*>(box->window())->refresh();
-	box->window()->window.event_hooks[3] = civ3::cast<WindowEventHook*>(interface_sounds()[static_cast<int32_t>(check_box_sound)]);
+	static_cast<::civ3::Window*>(box->window())->refresh();
+	box->window()->event_hooks[3] = &interface_sounds()[static_cast<int32_t>(check_box_sound)];
 	// The event list: rows of 0x14, black, the chosen row's fill a light
 	// yellow (RGB555's: the original asks jgl's IsRGB565, slot 0xb4, before
 	// each colour, which answers 0, jgl/include/jgl/surface.h).
 	ListBox* events = &self->events;
 	civ3::ui::list_box_clear(events);
 	civ3::ui::list_part_set_bounds(events->base(), 0x212, 0x1d4, 0x140, 0xd0, 0);
-	events->selecting() = 1;
+	events->selecting = 1;
 	events->base()->unknown_4c = 0x14;
 	DrawingFont* f1 = font(0xe), *f2 = font(0xe), *f3 = font(0xe);
 	civ3::ui::list_part_set_fonts(events->base(), f3, f2, f1);
 	civ3::ui::list_set_normal_text_style(events->base(), static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
 	civ3::ui::list_set_selected_text_style(events->base(), static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
 	civ3::ui::list_set_alternate_text_style(events->base(), static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
-	events->unknown_18() = static_cast<int32_t>(0x80000000u);
-	events->row_color() = 0x80007fdbu;
-	events->unknown_20() = 0;
-	events->unknown_40() = 0;
+	events->unknown_18 = static_cast<int32_t>(0x80000000u);
+	events->row_color = 0x80007fdbu;
+	events->unknown_20 = 0;
+	events->unknown_40 = 0;
 	events->base()->unknown_b8 = 0;
 	events->base()->gap = 0;
-	events->window()->window.flags |= 0x80008;
-	events->unknown_44() = 0;
-	events->base()->attach_to(&self->form.window, 0x212, 0x1d4, 0x20);
-	civ3::cast<::civ3::Window*>(events->window())->open(0);
+	events->window()->flags |= 0x80008;
+	events->unknown_44 = 0;
+	events->base()->attach_to(self, 0x212, 0x1d4, 0x20);
+	static_cast<::civ3::Window*>(events->window())->open(0);
 	// The histograph's lines: opaque, a dark yellow (RGB555's, as above),
 	// three pixels wide.
-	engine::opengl_init(&the_line_renderer(), &self->form.surface);
+	engine::opengl_init(&the_line_renderer(), self);
 	engine::opengl_set_opacity(&the_line_renderer(), 0xff);
 	engine::opengl_set_color(&the_line_renderer(), 0x80005960u);
 	engine::opengl_set_line_width(&the_line_renderer(), 3);
@@ -311,7 +310,7 @@ void replay_screen_set_up(B* self) {
 	for (uint32_t k = 0; k < 3; ++k) exit->images[k] = &advisor_close_sprites()[k];
 	set_temp(labels::exit_word);
 	civ3::ui::button_set_tooltip(exit, civ3::temp_str().ptr());
-	civ3::cast<::civ3::Window*>(exit)->close();
+	static_cast<::civ3::Window*>(exit)->close();
 	engine::surface_destruct(surface);
 }
 
@@ -331,7 +330,7 @@ void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
 	    {B::rewind_rect, B::rewind, labels::replay_rewind},
 	};
 	const auto redraw = [&] {
-		if (!engine::window_shown(civ3::cast<Window*>(self->popup_form))) refresh(self);
+		if (!engine::window_shown(static_cast<Window*>(self->popup_form))) refresh(self);
 	};
 	for (const Tip& t : tips) {
 		if (!inside(self, t.rect, x, y)) continue;
@@ -347,9 +346,9 @@ void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
 		civ3::temp_str()[0] = 0;
 		tip->right = x + 0x14;
 		tip->bottom = y - 0xa;
-		engine::window_invalidate(&self->form.window, tip);
+		engine::window_invalidate(self, tip);
 		civ3::temp_str().assign(cstr::view((civ3::labels::get(t.label))));
-		engine::window_show_tip(&self->form.window, temp_str().ptr(), tip);
+		engine::window_show_tip(self, temp_str().ptr(), tip);
 		return;
 	}
 	const int32_t was = self->tipped;
@@ -437,8 +436,8 @@ uint32_t replay_screen_tick(B* self) {
 	const auto close = [&] {
 		self->playing = 0;
 		restart(self, true);
-		civ3::cast<::civ3::Window*>(self)->end_modal();
-		civ3::cast<::civ3::Window*>(self)->close();
+		static_cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->close();
 	};
 	if (self->playing && !self->popup_open) {
 		if (self->closing) {
@@ -476,7 +475,7 @@ void replay_picker_choose(Picker* self) {
 	game::play_sound_effect(0xf);
 	if (self->chosen == -1) return;
 	the_victory_status().page = self->chosen;
-	window_refresh(&the_replay_screen().form);
+	window_refresh(&the_replay_screen());
 }
 
 } // namespace civ3::ui

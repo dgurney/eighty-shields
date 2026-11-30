@@ -52,7 +52,7 @@ void message_log_add(MainGui* self, const char* text, int32_t x, int32_t y) {
 	self->next_message += 1;
 	if (self->next_message >= messages_kept) self->next_message = 0;
 	self->jump_at = 0;
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void message_log_add_chat(MainGui* self, const char* text, int32_t player) {
@@ -66,7 +66,7 @@ void message_log_add_chat(MainGui* self, const char* text, int32_t player) {
 	self->message_time[self->next_message] = platform::timer::milliseconds();
 	self->next_message += 1;
 	if (self->next_message >= messages_kept) self->next_message = 0;
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 // (0x005541f0) The main screen centred on the place of the message the jump
@@ -109,9 +109,9 @@ void message_log_begin_progress(MainGui* self, uint32_t steps, int32_t where, Dr
 		put(at(0), at(1), at(2) - at(0) + at(0), at(1) + 0x18);
 	} else if (where == 1) {
 		engine::WindowGraphics* jgl = engine::window_graphics();
-		const auto height = static_cast<int32_t>(jgl->height());
+		const auto height = static_cast<int32_t>(jgl->screen_height());
 		const int32_t top = height / 2 - 0x18;
-		const auto width = static_cast<int32_t>(jgl->width());
+		const auto width = static_cast<int32_t>(jgl->screen_width());
 		const int32_t left = width / 2 - 0x64;
 		put(left, top, left + 0xc8, top + 0x18);
 	}

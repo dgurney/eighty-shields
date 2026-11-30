@@ -56,7 +56,7 @@ Sprite* city_icon(CivilopediaEntry* self) {
 
 CivilopediaEntry* civilopedia_building_construct(CivilopediaEntry* self, int32_t record) {
 	biq::Building* b = civ3::scenario::building(record);
-	self->vtable = CIV3_VTABLE(civilopedia_building_vtable);
+	new (self) CivilopediaBuilding;
 	self->allowed = nullptr;
 	self->allowed_count = 0;
 	self->kind = building_kind(b);
@@ -78,7 +78,7 @@ CivilopediaEntry* civilopedia_building_delete(CivilopediaEntry* self, uint32_t f
 }
 
 void civilopedia_building_destruct(CivilopediaEntry* self) {
-	destruct(self, CIV3_VTABLE(civilopedia_building_vtable));
+	destruct(self);
 }
 
 void civilopedia_building_page(CivilopediaEntry* self) {

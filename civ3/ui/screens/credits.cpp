@@ -122,7 +122,7 @@ void credits_free(Credits* self) {
 	}
 	for (const uint32_t k : {0u, 2u, 1u, 3u}) {
 		if (Sprite* sprite = self->sprites[k]) {
-			sprite->delete_vector(1);
+			sprite->delete_with(1);
 			self->sprites[k] = nullptr;
 		}
 	}
@@ -138,7 +138,7 @@ void credits_free(Credits* self) {
 void credits_set_up(Credits* self) {
 	const int32_t y = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_height) - static_cast<uint32_t>(screen_h)) / 2;
 	const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_width) - static_cast<uint32_t>(screen_w)) / 2;
-	civ3::engine::window_create(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), nullptr, 0, nullptr, nullptr, nullptr);
+	civ3::engine::window_create(static_cast<civ3::Form*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), nullptr, 0, nullptr, nullptr, nullptr);
 	self->scrolled = first_scrolled;
 	self->ticked = 0;
 	DrawingFont* font = civ3::ui::font_get(static_cast<int32_t>(scroll_font), 0);
@@ -151,8 +151,8 @@ void credits_set_up(Credits* self) {
 	civ3::temp_str()[0] = 0;
 	civ3::temp_str().assign(cstr::view((label_text(labels::exit_word))));
 	button_set_tooltip(button, civ3::cast<const char*>(civ3::temp_str().ptr()));
-	civ3::cast<::civ3::Window*>(button)->close();
-	civ3::engine::surface_set_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->scroll_font), nullptr, nullptr, nullptr);
+	static_cast<::civ3::Window*>(button)->close();
+	civ3::engine::surface_set_font(self, civ3::cast<civ3::DrawingFont*>(self->scroll_font), nullptr, nullptr, nullptr);
 }
 
 void credits_load(Credits* self) {
@@ -171,8 +171,8 @@ void credits_load(Credits* self) {
 		Surface* s = surf;
 		int32_t h = 0, w = 0;
 		if (JglSurface* jgl = s->jgl_surface) {
-			h = static_cast<int32_t>(jgl->height());
-			if (JglSurface* jgl2 = s->jgl_surface) w = static_cast<int32_t>(jgl2->width());
+			h = static_cast<int32_t>(jgl->get_height());
+			if (JglSurface* jgl2 = s->jgl_surface) w = static_cast<int32_t>(jgl2->get_width());
 		}
 		civ3::engine::sprite_copy_surface(sprite, surf, 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
 	};
@@ -284,7 +284,7 @@ void credits_draw(Credits* self) {
 	// Its local that the original passes on: the scroll's clip.
 	Clip clip_storage{};
 	Clip* clip = &clip_storage;
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	const auto now = [&] { return platform::timer::milliseconds(); };
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(static_cast<int32_t>(size), 0); };
 	const auto colour = [&](uint32_t value) { civ3::engine::surface_set_style0(surface, value, none, 2, 2); };
@@ -419,7 +419,7 @@ void credits_draw(Credits* self) {
 	// to none), which they would draw.
 	while (platform::input::show_cursor(false) >= 0) {
 	}
-	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(self->button_59c))) civ3::cast<::civ3::Window*>(self->button_59c)->close();
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(&self->button_59c))) static_cast<::civ3::Window*>(&self->button_59c)->close();
 	if (self->stage == scroll) {
 		self->stage = background_fade;
 		self->step_time = now();
@@ -433,7 +433,7 @@ void credits_draw(Credits* self) {
 		self->done = 1;
 		return;
 	}
-	engine::form_clear(&self->form, black);
+	engine::form_clear(self, black);
 	civ3::engine::sprite_draw_tinted(&self->sprite_1498, surface, 0, 0, std::bit_cast<uint32_t>(self->alpha), nullptr, 0);
 	self->alpha = static_cast<float>(static_cast<double>(self->alpha) - fade_step);
 	self->step_time = now();
@@ -441,7 +441,7 @@ void credits_draw(Credits* self) {
 
 void credits_paint(Credits* self) {
 	if (!self->stage) return;
-	const int32_t h = static_cast<int32_t>(civ3::engine::surface_line_height(&self->form.surface));
+	const int32_t h = static_cast<int32_t>(civ3::engine::surface_line_height(self));
 	self->scrolled = self->scrolled + h / 8;
 	credits_draw(self);
 }
@@ -468,14 +468,14 @@ void credits_run(Credits* self) {
 		civ3::engine::flush_paint_messages();
 	};
 	credits_set_up(self);
-	civ3::engine::window_show(civ3::cast<civ3::Window*>(self));
+	civ3::engine::window_show(static_cast<civ3::Window*>(self));
 	civ3::game::play_sound_effect(whoosh);
 	self->done = 0;
 	credits_load(self);
 	self->stage = 0;
 	self->alpha = 1.0f;
-	window_open(&self->form.window, 0u);
-	civ3::cast<::civ3::Window*>(self->button_59c)->open(0);
+	window_open(self, 0u);
+	static_cast<::civ3::Window*>(&self->button_59c)->open(0);
 	self->stage = pictures;
 	self->entry_shown = 0;
 	drain();
@@ -486,7 +486,7 @@ void credits_run(Credits* self) {
 		// The original's own test, after every wait too.
 		if (now() - self->ticked > tick_ms) {
 			self->ticked = now();
-			civ3::cast<::civ3::Window*>(self)->refresh();
+			static_cast<::civ3::Window*>(self)->refresh();
 			drain();
 		} else {
 			// The only change from the original, which spins on the clock
@@ -495,16 +495,15 @@ void credits_run(Credits* self) {
 		}
 	}
 	civ3::game::play_sound_effect(whoosh);
-	civ3::cast<::civ3::Window*>(self)->close();
-	civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
-	civ3::engine::window_show(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
+	static_cast<::civ3::Window*>(self)->close();
+	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
+	civ3::engine::window_show(static_cast<civ3::Window*>(&civ3::the_main_screen()));
 	while (platform::input::show_cursor(true) < 0) {
 	}
 }
 
 void credits_entry_destruct(CreditsEntry* entry) {
 	Sprite* sprite = &entry->sprite;
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(sprite);
 }
 
@@ -514,17 +513,15 @@ void credits_entry_destruct(CreditsEntry* entry) {
 // members' destructors, the last first, its buttons' and its sprite's
 // inlined.
 uint32_t civ3::ui::credits_destruct(civ3::Credits* self) {
-	self->form.window.vtable = CIV3_VTABLE(credits_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(credits_part_vtable);
-	civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
+	new (self) civ3::Credits;
+	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 	civ3::engine::timer_destruct(civ3::cast<civ3::EngineTimer*>(self->timer));
 	civ3::ui::button_destruct(&self->button_1cf4);
 	civ3::engine::surface_destruct(&self->surface_1a3c);
 	civ3::engine::form_destruct(&self->form_14c4);
-	self->sprite_1498.vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(&self->sprite_1498);
 	civ3::ui::button_destruct(&self->button_59c);
-	return civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	return civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 // Its scalar deleting destructor, slot 0 of its vtable, and the same from its
 // surface's (slot 0xc), which `this` 0x274 into the form is.
@@ -534,5 +531,5 @@ civ3::Credits* civ3::ui::credits_delete(civ3::Credits* self, uint32_t flags) {
 	return self;
 }
 civ3::Credits* civ3::ui::credits_delete_from_surface(civ3::Surface* surface, uint32_t flags) {
-	return civ3::ui::credits_delete(civ3::cast<civ3::Credits*>(civ3::Form::from_surface(surface)), flags);
+	return civ3::ui::credits_delete(static_cast<civ3::Credits*>(civ3::Form::from_surface(surface)), flags);
 }

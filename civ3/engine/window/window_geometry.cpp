@@ -4,18 +4,11 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/guest/global.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
 
 namespace civ3::engine {
 namespace {
-
-struct CompanionWindow : Window {
-	using Window::Window;
-	// The size conversions at 0x00606430 and 0x00606500 use this extent.
-	CIV3_VIRTUAL(frame_extent, 0x174, uint32_t())
-};
 
 template <class F> void shift(F&& field, uint32_t delta) {
 	field = static_cast<int32_t>(static_cast<uint32_t>(static_cast<int32_t>(field)) + delta);
@@ -27,7 +20,7 @@ Offset origin(Window* window) {
 	Offset result{static_cast<uint32_t>(window->left + window->area_left),
 	              static_cast<uint32_t>(window->top + window->area_top)};
 	if ((window->flags & 0x20) && window->parent) {
-		Window* parent = civ3::cast<Window*>(window->parent);
+		Window* parent = static_cast<Window*>(window->parent);
 		const Offset enclosing = origin(parent);
 		result.x += enclosing.x;
 		result.y += enclosing.y;
@@ -45,11 +38,11 @@ void point(Window* window, int32_t* x, int32_t* y, bool to_screen) {
 	const uint32_t dy = static_cast<uint32_t>(window->top + window->area_top);
 	shift((*y), to_screen ? dy : -dy);
 	if ((window->flags & 0x20) && window->parent) {
-		point(civ3::cast<Window*>(window->parent), x, y, to_screen);
+		point(static_cast<Window*>(window->parent), x, y, to_screen);
 		if (window->flags & 0x8000) {
-			const uint32_t px = static_cast<uint32_t>(civ3::cast<Window*>(window->parent)->area_left);
+			const uint32_t px = static_cast<uint32_t>(static_cast<Window*>(window->parent)->area_left);
 			shift((*x), to_screen ? -px : px);
-			const uint32_t py = static_cast<uint32_t>(civ3::cast<Window*>(window->parent)->area_top);
+			const uint32_t py = static_cast<uint32_t>(static_cast<Window*>(window->parent)->area_top);
 			shift((*y), to_screen ? -py : py);
 		}
 	}
@@ -85,7 +78,7 @@ void size(Window* window, int32_t* width, int32_t* height, bool outer) {
 	if (flags & 0x10)
 		shift((*height), (static_cast<uint32_t>(window->frame_width) - border) * direction);
 	if (window->refreshed_with && !(flags & 0x20000000)) {
-		const uint32_t extra = static_cast<CompanionWindow*>(window->refreshed_with)->frame_extent();
+		const uint32_t extra = window->refreshed_with->frame_extent();
 		shift((*height), extra * direction);
 	}
 }
@@ -108,7 +101,7 @@ void rectangle(Window* window, UiRect* rect, bool outer) {
 	if (flags & 0x10)
 		shift(rect->top, -(static_cast<uint32_t>(window->frame_width) - border) * direction);
 	if (window->refreshed_with && !(flags & 0x20000000)) {
-		const uint32_t extra = static_cast<CompanionWindow*>(window->refreshed_with)->frame_extent();
+		const uint32_t extra = window->refreshed_with->frame_extent();
 		shift(rect->top, -extra * direction);
 	}
 }
@@ -157,13 +150,13 @@ uint32_t window_contains(Window* window, Window* child) {
 
 uint32_t window_shown(Window* window) {
 	if (!(window->style & Window::open_style)) return 0;
-	Window* parent = civ3::cast<Window*>(window->parent);
+	Window* parent = static_cast<Window*>(window->parent);
 	return parent ? window_shown(parent) : 1;
 }
 
 uint32_t window_is_focused(Window* window) {
 	if (window->flags & 0x1000) return 1;
-	if (Window* parent = civ3::cast<Window*>(window->parent)) {
+	if (Window* parent = static_cast<Window*>(window->parent)) {
 		ControlList* controls = &parent->controls;
 		Window* focused = controls->first ? civ3::cast<ControlNode*>(controls->cursor)->control : 0;
 		if (focused == window) return 1;

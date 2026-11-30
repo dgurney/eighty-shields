@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/flc.h"
 #include "civ3/guest/view.h"
@@ -10,7 +9,23 @@
 // The engine's PCX decoders and its surface: the file's header, and the
 // engine's surface that the pixels are decoded into and the PCX reader reads
 // files into, which holds one of jgl's surfaces.
+#include "jgl/font.h"
+#include "jgl/graphsy.h"
+#include "jgl/palette.h"
+#include "jgl/sprite.h"
+#include "jgl/surface.h"
+
 namespace civ3 {
+
+// jgl's objects as the engine calls them: the graphics system, its surfaces,
+// palettes, sprites and fonts, and their rectangles and pixel formats.
+using JglObject = jgl::Graphsy;
+using JglSurface = jgl::Surface;
+using JglPalette = jgl::Palette;
+using JglSprite = jgl::Sprite;
+using JglFont = jgl::Font;
+using Clip = jgl::Rect;
+using PixelFormat = jgl::SurfaceFormat;
 
 struct Window;
 
@@ -59,8 +74,14 @@ static_assert(sizeof(PcxHeader) == 0x80);
 // methods are thiscall. jgl's surface keeps it as its owner, and jgl's
 // destructor clears its `jgl_surface`.
 struct Surface {
-	vptr vtable;                       // 0x00, slots below
-	struct JglSurface* jgl_surface; // 0x04, or null; jgl_surface's slots below
+	virtual Vtable surface_class() const;
+	virtual Window* delegate_window();
+	// The scalar deleting destructor used for a form's owned background.
+	virtual void delete_owned(uint32_t);
+	virtual uint32_t make(int32_t, int32_t, int32_t, uint32_t);
+	virtual uint32_t release();
+	Vtable surface_vtable() const { return surface_class(); }
+	JglSurface* jgl_surface; // 0x04, or null; jgl_surface's slots below
 	uint32_t jgl_flags;                // 0x08, which the jgl surface is made with; 1 once one is made
 	// Hooks, cdecl, which the surface's own code never sets: one that the
 	// text drawing calls with (text, x, y, length) and whose result, if not
@@ -130,8 +151,7 @@ struct Surface {
 	// most 20 (surface_reset_dropdowns), and their count.
 	RegionMap dropdown_spots;     // 0x254, as link_spots
 	uint32_t dropdown_count;           // 0x2b4
-	Vtable& vfptr() { return vtable; }
-	CIV3_FIELDS(vtable, jgl_surface, jgl_flags, draw_text_hook, paragraph_hook, indent, pending_indent, lines, kind,
+	CIV3_FIELDS(surface_vtable, jgl_surface, jgl_flags, draw_text_hook, paragraph_hook, indent, pending_indent, lines, kind,
 	            unused_24, pixel_format_set, unused_2c, draw_style, wrap_style, measure_style, tag, markup,
 	            dropdown, wrap_dropdown, measure_dropdown, draw_dropdown, dropdown_arrow, unused_58, fonts,
 	            text_colors, shadow_colors, shadow_dx, shadow_dy, own_palette, link_count, link_spots, link_targets, link_names, dropdown_spots,
@@ -146,7 +166,6 @@ struct Surface {
 	// returns null (0x005f9930), and Form's thunk subtracts the member's
 	// offset (0x00416080). surface_create delegates to the window's resize.
 	static constexpr uint32_t delegate_slot = 0x10;
-	CIV3_VIRTUAL(delegate_window, delegate_slot, Window*())
 	// The reader's flags: the palette is the surface's own (`own_palette`;
 	// it must be given none), or a new one of the engine's palette list;
 	// otherwise the palette it is given, or none. With either, the jgl
@@ -161,8 +180,6 @@ struct Surface {
 		out_of_memory = 4,   // the own palette not made
 		not_found = 6,       // the file not mapped
 	};
-	// The scalar deleting destructor used for a form's owned background.
-	CIV3_VIRTUAL(delete_owned, 0x0c, void(uint32_t))
 };
 inline constexpr uint32_t Surface::size = sizeof(Surface);
 inline constexpr uint32_t Surface::link_spots_at = offsetof(Surface, link_spots);
@@ -213,89 +230,11 @@ inline constexpr uint32_t format = 0xe4;      // (): its pixel format, the bits 
 inline constexpr uint32_t set_palette = 0xec; // (jgl palette)
 } // namespace jgl_surface
 
-struct Clip {
-	int32_t left, top, right, bottom;
-	CIV3_FIELDS(left, top, right, bottom)
-};
 static_assert(sizeof(Clip) == 0x10);
 
-struct PixelFormat {
-	static constexpr bool partial = true;
-
-	uint32_t bits;                     // 0x00
-	uint32_t rgb565;                   // 0x04, 0: RGB555, as every surface is
-	CIV3_FIELDS(bits, rgb565)
-};
 static_assert(offsetof(PixelFormat, rgb565) == 0x04);
 
-struct JglFont;
-struct JglObject {
-	vptr vtable;
-	CIV3_VIRTUAL(window_handle, jgl_object::window, uint32_t())
-	CIV3_VIRTUAL(make_font, 0x74, JglFont*(JglFont**))
-	CIV3_VIRTUAL(destroy_font, 0x88, void(JglFont*))
-	CIV3_VIRTUAL(is_rgb565, jgl_object::is_rgb565, uint32_t())
-	CIV3_VIRTUAL(initialize_fonts, 0xb8, uint32_t())
-	CIV3_VIRTUAL(shutdown_fonts, 0xbc, void())
-	// Slots 0x6c and 0x70 save and restore the display mode around movie playback.
-	CIV3_VIRTUAL(set_movie_mode, 0x6c, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(restore_movie_mode, 0x70, void())
-	CIV3_VIRTUAL(make_palette, 0x78, struct JglPalette*(Palette*))
-	CIV3_VIRTUAL(make_sprite, 0x80, JglSprite*(JglSprite**, uint32_t))
-	CIV3_VIRTUAL(destroy_palette, 0x90, void(JglPalette*))
-	CIV3_VIRTUAL(destroy_sprite, 0x94, void(JglSprite*))
-	CIV3_VIRTUAL(get_sprite_scale, 0xa0, void(uint32_t*, uint32_t*, uint32_t*))
-	CIV3_VIRTUAL(init_global_palette, 0xc0, uint32_t(Palette*, Palette*))
-	CIV3_VIRTUAL(release_global_palette, 0xc4, uint32_t())
-	CIV3_VIRTUAL(make_surface, jgl_object::new_surface, struct JglSurface*(Surface*, uint32_t))
-	CIV3_VIRTUAL(destroy_surface, jgl_object::destroy_surface, uint32_t(struct JglSurface*))
-	CIV3_VIRTUAL(set_sprite_scale, 0x9c, uint32_t(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(screen_width, 0xa8, int32_t())
-};
 
-struct JglSurface : JglObject {
-	CIV3_VIRTUAL(create, jgl_surface::create, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(lock, jgl_surface::lock, uint8_t*())
-	CIV3_VIRTUAL(pixel8, jgl_surface::pixel8, uint8_t*(uint32_t, uint32_t))
-	CIV3_VIRTUAL(pixel16, jgl_surface::pixel16, uint16_t*(uint32_t, uint32_t))
-	CIV3_VIRTUAL(bits8, jgl_surface::bits8, uint8_t*())
-	CIV3_VIRTUAL(bits16, jgl_surface::bits16, uint16_t*())
-	CIV3_VIRTUAL(unlock, jgl_surface::unlock, uint32_t(uint32_t))
-	CIV3_VIRTUAL(device_context, 0x28, uint32_t())
-	CIV3_VIRTUAL(set_clip, 0x34, uint32_t(Clip*))
-	CIV3_VIRTUAL(fill, 0x44, uint32_t(Clip*, uint32_t))
-	CIV3_VIRTUAL(tint, jgl_surface::tint, uint32_t(Clip*, int32_t, int32_t))
-	CIV3_VIRTUAL(shade, 0x54, uint32_t(Clip*, JglSurface*, int32_t, const uint16_t*))
-	CIV3_VIRTUAL(line, 0x64, void(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(copy_bounds, jgl_surface::get_bounds, void(Clip*))
-	CIV3_VIRTUAL(bounds, jgl_surface::bounds, Clip*())
-	CIV3_VIRTUAL(colour_key, 0xc0, uint32_t())
-	CIV3_VIRTUAL(palette, 0xe8, struct JglPalette*())
-	CIV3_VIRTUAL(copy_masked_area, 0x38, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(copy_rects, 0x40, uint32_t(JglSurface*, Clip*, Clip*))
-	CIV3_VIRTUAL(replace_colour, 0x58, uint32_t(Clip*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(outline, 0x5c, uint32_t(Clip*, uint32_t))
-	CIV3_VIRTUAL(copy_at, 0x84, uint32_t(JglSurface*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(copy_keyed, 0x88, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(copy_blended, 0x90, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(copy_shaded, 0xa0, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(copy_filtered, 0xa4, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(select_font, jgl_surface::select_font, void(JglFont**))
-	CIV3_VIRTUAL(deselect_font, jgl_surface::deselect_font, void())
-	CIV3_VIRTUAL(set_text_index, jgl_surface::text_index, void(uint32_t))
-	CIV3_VIRTUAL(set_text_rgb, jgl_surface::text_rgb, void(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(text_out, jgl_surface::text_out, void(uint32_t, uint32_t, const char*, uint32_t))
-	CIV3_VIRTUAL(get_clip, jgl_surface::get_clip, uint32_t(Clip*))
-	CIV3_VIRTUAL(clip, jgl_surface::clip, Clip*())
-	// The JGL surface table reaches 0x10002640 and 0x100026a0.
-	CIV3_VIRTUAL(reset_clip, jgl_surface::reset_clip, uint32_t())
-	// jgl_surface_width and jgl_surface_height at 0x100026b0 and 0x100026c0.
-	CIV3_VIRTUAL(width, jgl_surface::width, int32_t())
-	CIV3_VIRTUAL(height, jgl_surface::height, int32_t())
-	CIV3_VIRTUAL(pitch, jgl_surface::pitch, uint32_t())
-	CIV3_VIRTUAL(format, jgl_surface::format, PixelFormat*())
-	CIV3_VIRTUAL(set_palette, jgl_surface::set_palette, uint32_t(JglPalette*))
-};
 
 inline JglSurface* drawing_surface(Surface* surface) { return surface->jgl_surface; }
 
@@ -306,15 +245,6 @@ inline constexpr uint32_t lut555 = 0x18;      // ()
 inline constexpr uint32_t lut565 = 0x1c;      // (): RGB565's, which no surface takes
 } // namespace jgl_palette
 
-struct JglPalette : JglObject {
-	CIV3_VIRTUAL(initialize, 0x04, void())
-	CIV3_VIRTUAL(present, 0x0c, void())
-	CIV3_VIRTUAL(get_entries, Palette::jgl_get, uint32_t(uint8_t*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(set_entries, Palette::jgl_set, uint32_t(const uint8_t*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(lut555, jgl_palette::lut555, const uint16_t*())
-	CIV3_VIRTUAL(lut565, jgl_palette::lut565, const uint16_t*())
-	CIV3_VIRTUAL(entry_colour, 0x20, uint8_t*(uint32_t))
-};
 
 inline JglPalette* drawing_palette(Palette* palette) { return palette->jgl_palette; }
 

@@ -62,8 +62,8 @@ void receive_un_election(MpObject* self, UnElectionMessage* message) {
 	ui::construct_game_popup(popup);
 	// The ballot, which the original's text sets through the popup class's
 	// vtable (0x00479062) rather than the popup's, which holds it.
-	set_text(civ3::cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote.ptr());
-	const auto choices = civ3::cast<Popup*>(popup)->choices();
+	set_text(static_cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote.ptr());
+	const auto choices = static_cast<Popup*>(popup)->choices();
 	civ3::ui::popup_add_choice(choices, civ3::labels::get(labels::abstain), 0);
 	self->un_candidates[0] = 0;
 	for (uint32_t p = first_player; p < players; ++p) {
@@ -73,7 +73,7 @@ void receive_un_election(MpObject* self, UnElectionMessage* message) {
 		if (in_game(pl) && message->candidates[p])
 			civ3::ui::popup_add_choice(choices, civ3::players::leader_name(pl), static_cast<int32_t>(p));
 	}
-	const int32_t choice = show(civ3::cast<Popup*>(popup));
+	const int32_t choice = show(static_cast<Popup*>(popup));
 	const int32_t voter = civ3::the_main_screen().screen_player;
 	UnVoteMessage vote_storage{};
 	UnVoteMessage* vote = &vote_storage;
@@ -103,7 +103,7 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 			Player* pl = player(p);
 			if (in_game(pl) && !human(pl)) victory::vote(pl, candidates, votes);
 		}
-		set_text(civ3::cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote_results.ptr());
+		set_text(static_cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote_results.ptr());
 		for (uint32_t p = first_player; p < players; ++p) {
 			Player* pl = player(p);
 			if (!in_game(pl)) continue;
@@ -119,9 +119,9 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 				civ3::temp_append(civ3::labels::get(labels::abstains));
 			}
 			civ3::temp_append(::civ3::source_literals::str_period_spaces.ptr());
-			civ3::ui::popup_add_text(civ3::cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
+			civ3::ui::popup_add_text(static_cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
 		}
-		show(civ3::cast<Popup*>(popup));
+		show(static_cast<Popup*>(popup));
 		Game* game = &the_game();
 		for (uint32_t p = first_player; p < players; ++p) {
 			if (!in_game(player(p)) || !self->un_candidates[p]) continue;
@@ -138,8 +138,8 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 		if (game->end_kind == -1) {
 			Popup* form = ui::get_popup_form();
 			const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? uint32_t{Popup::not_now} : 0u;
-			set_text(civ3::cast<Popup*>(form), ::civ3::source_literals::str_no_diplo_victory.ptr(), flags);
-			show(civ3::cast<Popup*>(form));
+			set_text(static_cast<Popup*>(form), ::civ3::source_literals::str_no_diplo_victory.ptr(), flags);
+			show(static_cast<Popup*>(form));
 		} else {
 			victory::end(game->end_kind, game->winner);
 			if (civ3::net::is_multiplayer()) {
@@ -149,8 +149,8 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 				GamePopup over_storage{};
 				GamePopup* over = &over_storage;
 				ui::construct_game_popup(over);
-				set_text(civ3::cast<Popup*>(over), ::civ3::source_literals::str_game_over_man.ptr());
-				if (show(civ3::cast<Popup*>(over)) == 0) {
+				set_text(static_cast<Popup*>(over), ::civ3::source_literals::str_game_over_man.ptr());
+				if (show(static_cast<Popup*>(over)) == 0) {
 					net_globals::back_to_menu() = 1;
 					quit_game() = 1;
 				}

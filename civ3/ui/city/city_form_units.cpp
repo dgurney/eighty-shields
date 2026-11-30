@@ -174,7 +174,7 @@ bool city_form_click_tile(CityForm* self, int32_t x, int32_t y) {
 	}
 	civ3::game::play_sound_effect(0xa);
 	city_toggle_tile(city(), k);
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 	return true;
 }
 
@@ -187,26 +187,26 @@ void city_form_left_up(CityForm* self, int32_t x, int32_t y) {
 	int32_t screen_x_storage{};
 	int32_t& screen_x = screen_x_storage, &screen_y = screen_y_storage;
 	if (!controls(civ3::cast<City*>(self->city))) return;
-	const auto redraw = [&] { civ3::cast<::civ3::Window*>(self)->refresh(); };
+	const auto redraw = [&] { static_cast<::civ3::Window*>(self)->refresh(); };
 	const auto close_queue = [&] {
-		civ3::cast<::civ3::Window*>(list_form(&self->queue_list))->close();
+		static_cast<::civ3::Window*>(list_form(&self->queue_list))->close();
 		self->queue_shown = 0;
 		redraw();
 	};
-	civ3::cast<::civ3::Window*>(self->queue_window)->close();
+	static_cast<::civ3::Window*>(&self->queue_window)->close();
 	if (self->list_shown) {
 		TaggedListBox* list = &self->production_list;
 		if (uint32_t* const values = list->values) crt::operator_delete(values);
 		list->values = nullptr;
 		list_box_clear(list->box());
 		self->list_shown = 0;
-		if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(list_form(&self->queue_list))) && self->queue_shown) close_queue();
+		if (civ3::engine::window_shown(static_cast<civ3::Window*>(list_form(&self->queue_list))) && self->queue_shown) close_queue();
 	}
 	if (self->queue_shown) close_queue();
 	civ3::engine::tooltip_hide();
 	screen_x = x;
 	screen_y = y;
-	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(self), &screen_x, &screen_y);
+	civ3::engine::window_to_screen(static_cast<civ3::Window*>(self), &screen_x, &screen_y);
 	if (city_form_click_tile(self, x, y)) return;
 	auto& box = self->citizens_box;
 	if (!in_rect(depth, box, x, y)) return;
@@ -214,7 +214,7 @@ void city_form_left_up(CityForm* self, int32_t x, int32_t y) {
 	City* city(self->city);
 	Citizen* citizen(civ3::cast<Citizen*>(city->citizens.object(index)));
 	if (!citizen) return;
-	city_cycle_specialist_type(city, x, y, citizen, civ3::cast<Window*>(self));
+	city_cycle_specialist_type(city, x, y, citizen, static_cast<Window*>(self));
 	city_form_citizen_tip(self, x, y, true, true);
 }
 
@@ -340,7 +340,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 		const auto can = [&](uint32_t command) { return units::can_perform_command(unit, command); };
 		// Woken where it sleeps or fortifies or is not the unit chosen;
 		// fortified; disbanded; upgraded, named with its new type.
-		if (unit->state != 0 || civ3::the_main_screen().current_unit != unit) {
+		if (unit->state != 0 || civ3::the_main_screen().current_unit_holder.current_unit != unit) {
 			add(wake, self->garrison_texts[1]);
 			any = true;
 			items = 1;
@@ -396,7 +396,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 						issue(disband_command);
 						// Its rows back to the first, as the scroll bar's change
 						// to 0 would.
-						self->scroll_units(0, 0);
+						self->scroll_moved(0, 0);
 					}
 					break;
 				case upgrade:
@@ -413,7 +413,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 			}
 		}
 	}
-	civ3::cast<::civ3::Window*>(self)->paint();
+	static_cast<::civ3::Window*>(self)->paint();
 	context_menu_destruct(menu);
 }
 
@@ -460,7 +460,7 @@ void city_form_improvement_popup(CityForm* self, int32_t building) {
 		pedia_choice(happy_faces_entry, entry_name(::civ3::source_literals::str_gcon_happy_faces.ptr()));
 	if (record().maintenance > 0) pedia_choice(maintenance_entry, entry_name(::civ3::source_literals::str_gcon_maintenance.ptr()));
 	if (record().culture > 0) pedia_choice(culture_entry, entry_name(::civ3::source_literals::str_gcon_culture.ptr()));
-	civ3::engine::window_from_pointer(civ3::cast<civ3::Window*>(self), &pointer_x, &pointer_y);
+	civ3::engine::window_from_pointer(static_cast<civ3::Window*>(self), &pointer_x, &pointer_y);
 	context_menu_open(menu, pointer_x, pointer_y, 0);
 	const int32_t chosen = context_menu_chosen(menu);
 	if (chosen < ContextMenu::capacity && chosen >= 0) {
@@ -472,13 +472,13 @@ void city_form_improvement_popup(CityForm* self, int32_t building) {
 			engine::text_param_int(0, gold);
 			const int32_t shields = cities::improvement_shields(civ3::cast<City*>(self->city), b);
 			engine::text_param_int(1, shields);
-			civ3::cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_improvement_scrap.ptr(), -1, 0, 0, 0);
-			if (popup_show(&popup->popup, 0, 0) == 0) {
+			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_improvement_scrap.ptr(), -1, 0, 0, 0);
+			if (popup_show(popup, 0, 0) == 0) {
 				if (civ3::net::is_multiplayer())
 					mp_send_sell_improvement(&the_mp_object(), civ3::cast<City*>(self->city)->id, building, 1u);
 				else
 					cities::sell_improvement(civ3::cast<City*>(self->city), building, 1u);
-				civ3::cast<::civ3::Window*>(self)->refresh();
+				static_cast<::civ3::Window*>(self)->refresh();
 			}
 			game_popup_destruct(popup);
 			break;
@@ -520,7 +520,7 @@ bool controls_shown() {
 // popup of the row's improvement.
 void civ3::ui::improvements_list_click(Form* form, uint32_t, uint32_t) {
 	if (!controls_shown()) return;
-	civ3::TaggedListBox* list = civ3::containing<civ3::TaggedListBox*>(form, civ3::TaggedListBox::form_at);
+	civ3::TaggedListBox* list = civ3::TaggedListBox::from_form(form);
 	const int32_t id = civ3::ui::list_box_selected_id(list->box()->base());
 	civ3::ui::city_form_improvement_popup(&civ3::the_city_form(), id);
 	return;
@@ -529,7 +529,7 @@ void civ3::ui::improvements_list_click(Form* form, uint32_t, uint32_t) {
 // then the Civilopedia's entry of what the city builds.
 uint32_t civ3::ui::city_production_button_right_click(Button* button, uint32_t x, uint32_t y) {
 	if (!controls_shown()) return 0u;
-	civ3::ui::button_show_tip_now(civ3::cast<civ3::Control*>(button), static_cast<int32_t>(x), static_cast<int32_t>(y));
+	civ3::ui::button_show_tip_now(static_cast<civ3::Control*>(button), static_cast<int32_t>(x), static_cast<int32_t>(y));
 	civ3::City* city(civ3::the_city_form().city);
 	civ3::CityOrder* order = &city->order;
 	civ3::Civilopedia* pedia = &civ3::the_civilopedia();

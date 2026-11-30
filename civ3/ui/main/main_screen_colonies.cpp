@@ -45,7 +45,7 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 	Clip flag_box_storage{};
 	Clip good_band_storage{};
 	Clip* good_band = &good_band_storage, *flag_box = &flag_box_storage;
-	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(the_advisors()))) return;
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(&the_advisors()))) return;
 	LineRenderer* gl = &the_line_renderer();
 	Surface* dest = surface;
 	civ3::engine::opengl_init(gl, dest);

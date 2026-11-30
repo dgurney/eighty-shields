@@ -82,13 +82,13 @@ struct Shower {
 		MpObject* self;
 	GamePopup* popup;
 
-	Popup* form() const { return civ3::cast<Popup*>(popup); }
+	Popup* form() const { return static_cast<Popup*>(popup); }
 	City* city(int32_t id) const { return civ3::cast<City*>(the_city_list().object(id)); }
 	void param(uint32_t i, char* text) { civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); }
 	void link(uint32_t i, char* text, int32_t link) { civ3::engine::text_param_link(i, text, link); }
 	// The text of the script's key, through the popup's vtable's slot.
 	void text(const char* key, uint32_t flags = 0) {
-		civ3::cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
+		static_cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 	}
 	int32_t show() { return ui::popup_show(form(), 0, 0); }
 	// The leader's title of a player's government.
@@ -165,7 +165,7 @@ void Shower::show_change_government() {
 		if (g == s->transition_government) continue;
 		Player* p = player(civ3::screen_player());
 		if (!players::has_tech(p, government(g)->required_tech)) continue;
-		ui::popup_add_choice(popup->popup.choices(), civ3::cast<const char*>(government(g)->name.ptr()), g);
+		ui::popup_add_choice(popup->choices(), civ3::cast<const char*>(government(g)->name.ptr()), g);
 		++offered;
 	}
 	if (!offered) return;
@@ -321,7 +321,7 @@ void Shower::show_population_limit() {
 
 void Shower::show_un_vote() {
 	// The popup vtable's slot, called directly.
-	set_base_script_text(&popup->popup, ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
+	set_base_script_text(popup, ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
 	if (show() == 0) un_election(self);
 	self->unknown_213f = 0;
 }

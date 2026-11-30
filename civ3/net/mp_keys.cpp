@@ -93,7 +93,7 @@ bool shift_down() {
 	return platform::input::is_key_down(platform::input::Key::shift);
 }
 
-Unit* current_unit() { return civ3::the_main_screen().current_unit; }
+Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.current_unit; }
 
 // The tile of the unit, by map_tile's index.
 Tile* tile_of(Unit* u) {
@@ -116,11 +116,11 @@ void key_down(MpObject* self, int32_t ch, int32_t key) {
 	int32_t character = static_cast<int32_t>(crt::to_upper(static_cast<uint32_t>(vk >= 'A' && vk <= 'Z' ? vk : ch)));
 	if (!shift) character = static_cast<int32_t>(crt::to_lower(static_cast<uint32_t>(character)));
 	if (shift_down() && right_click_scroll().split)
-		ui::right_click_menu_flip_scroll(&the_right_click_menu().menu);
+		ui::right_click_menu_flip_scroll(&the_right_click_menu());
 	MainScreen* screen = &the_main_screen();
-	Form* screen_form = civ3::cast<Form*>(civ3::the_main_screen());
+	Form* screen_form = static_cast<Form*>(&civ3::the_main_screen());
 	MainGui* gui = &civ3::the_main_gui();
-	Form* gui_form = civ3::cast<Form*>(civ3::the_main_gui());
+	Form* gui_form = static_cast<Form*>(&civ3::the_main_gui());
 	Game* game = &the_game();
 if (vk == 0x1b) {
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~network_cleared;
@@ -166,7 +166,7 @@ if (vk == 0x1b) {
 		break;
 	case 0x0d: {
 		screens::NoticePopupView* notice = &the_notice_popup();
-		Window* window = &notice->popup.popup.form.window;
+		Window* window = notice;
 		if (engine::window_shown(window)) {
 			engine::timer_stop(&notice->timer);
 			ui::window_close(window);
@@ -174,8 +174,8 @@ if (vk == 0x1b) {
 			notice->flags |= 1;
 		} else {
 			Popup* active = ui::get_popup_form();
-			if (engine::window_shown(civ3::cast<Window*>(active)))
-				ui::popup_reset(civ3::cast<Popup*>(ui::get_popup_form()));
+			if (engine::window_shown(static_cast<Window*>(active)))
+				ui::popup_reset(static_cast<Popup*>(ui::get_popup_form()));
 			else
 				end_turn(true);
 		}
@@ -195,24 +195,24 @@ if (vk == 0x1b) {
 			ui::main_gui_close(gui, uint8_t{0});
 		} else {
 			for (Form* panel : {&turn_panel_1(), &turn_panel_2(), &turn_panel_3()})
-				civ3::cast<Window*>(panel)->open(0);
+				static_cast<Window*>(panel)->open(0);
 			if (!screen->main_gui_open()) {
 				screen->main_gui_open() = 1;
-				civ3::cast<::civ3::Window*>(gui)->refresh();
+				static_cast<::civ3::Window*>(gui)->refresh();
 			} else {
-				ui::window_open(civ3::cast<Window*>(gui), 0u);
+				ui::window_open(static_cast<Window*>(gui), 0u);
 			}
 		}
 		break;
 	case 0x70: case 0x71: case 0x72: case 0x73: case 0x74: case 0x75:
 		ui::advisors_open(&the_advisors(), vk - 0x70);
 		break;
-	case 0x76: ui::wonders_screen_show(&the_wonders_screen().form); break;
+	case 0x76: ui::wonders_screen_show(&the_wonders_screen()); break;
 	case 0x77: ui::victory_status_show(&the_victory_status()); break;
 	case 0x78:
 		ui::palace_view_show(&the_palace_view(), &the_palaces()[civ3::screen_player()]);
 		break;
-	case 0x79: ui::spaceship_screen_update(&the_spaceship_screen().form, false); break;
+	case 0x79: ui::spaceship_screen_update(&the_spaceship_screen(), false); break;
 	case 0x7a: ui::demographics_show(&the_demographics()); break;
 	}
 	const auto strategy = [&](uint32_t bit) { return (civ3::scenario::unit_type(current_unit()->type)->ai_strategies >> bit) & 1; };
@@ -488,12 +488,12 @@ void chat(MpObject* self) {
 	// line's local above it, which no call is given; the calls go below.
 	constexpr uint32_t line_limit = 200;
 	if (self->game_end_running) return;
-	GamePopup* popup = civ3::cast<GamePopup*>(crt::operator_new(uint32_t{sizeof(GamePopup)}));
+	GamePopup* popup = static_cast<GamePopup*>(crt::operator_new(uint32_t{sizeof(GamePopup)}));
 	if (popup) ui::construct_game_popup(popup);
-	mp_popup() = civ3::cast<Popup*>(popup);
+	mp_popup() = static_cast<Popup*>(popup);
 	snippet_state::entered_text()[0][0] = 0;
-	ui::popup_form_set_text(civ3::cast<Popup*>(popup), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_dialog.ptr()), int32_t{line_limit}, nullptr, 0x44u, nullptr);
-	if (!ui::popup_show(civ3::cast<Popup*>(popup), 0, 0) && snippet_state::entered_text()[0][0]) {
+	ui::popup_form_set_text(static_cast<Popup*>(popup), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_dialog.ptr()), int32_t{line_limit}, nullptr, 0x44u, nullptr);
+	if (!ui::popup_show(static_cast<Popup*>(popup), 0, 0) && snippet_state::entered_text()[0][0]) {
 		// The field takes line_limit characters, so the line fits the message.
 		const std::string line(snippet_state::entered_text()[0].view());
 		uint32_t in_game = the_game().player_bits;
@@ -523,7 +523,7 @@ void chat(MpObject* self) {
 			in_game = the_game().player_bits;
 		}
 	}
-	if (popup) popup->popup.delete_popup(1);
+	if (popup) popup->delete_instance(1);
 	mp_popup() = 0;
 }
 
@@ -538,7 +538,7 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 	// The popup's place in the original's frame, and the frame's bottom,
 	// from which its calls go.
 	constexpr uint32_t upgrade_command = 0x10000100, none = 0xffffffffu;
-	Popup* form = civ3::cast<Popup*>(ui::get_popup_form());
+	Popup* form = static_cast<Popup*>(ui::get_popup_form());
 	// The player's units of the type that can upgrade, by the unit list's
 	// ids.
 	const auto each = [&](const auto& fn) {
@@ -575,8 +575,8 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_int(0, count);
 	civ3::engine::text_param_int(1, static_cast<int32_t>(cost));
-	civ3::cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
-	if (!ui::popup_show(civ3::cast<Popup*>(popup), 0, 0)) {
+	static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
+	if (!ui::popup_show(static_cast<Popup*>(popup), 0, 0)) {
 		if (civ3::net::is_multiplayer())
 			send_upgrade_all(&the_mp_object(), self->id, type);
 		else

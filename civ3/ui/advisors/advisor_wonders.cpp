@@ -88,8 +88,8 @@ int32_t row_at(WondersScreen* screen, int32_t x, int32_t y) {
 }
 
 void close_screen(Form* self) {
-	self->window.end_modal();
-	self->window.close();
+	self->end_modal();
+	self->close();
 	civ3::engine::form_reset(self);
 }
 
@@ -115,10 +115,10 @@ bool player_building_wonder(Player* p, int32_t building) {
 }
 
 void wonder_splash_draw(Form* self) {
-	WonderSplash* splash = civ3::cast<WonderSplash*>(self);
-	Surface* surface = &self->surface;
+	WonderSplash* splash = static_cast<WonderSplash*>(self);
+	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	engine::form_clear(self, jgl_surface ? jgl_surface->clear_colour() : 0xff);
+	engine::form_clear(self, jgl_surface ? jgl_surface->get_clear_colour() : 0xff);
 	civ3::engine::sprite_draw(splash->background, surface, 0, 0, nullptr);
 	engine::form_fill_area(self, &splash->movie, black);
 	const uint32_t left = static_cast<uint32_t>(splash->movie.left), top = static_cast<uint32_t>(splash->movie.top);
@@ -149,10 +149,10 @@ void wonder_splash_draw(Form* self) {
 }
 
 void wonders_screen_draw(Form* self) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	// The title's box, whose address the drawing is passed, where the
 	// original's frame has it.
-	Surface* surface = &self->surface;
+	Surface* surface = self;
 	Clip box_storage{};
 	Clip* box = &box_storage;
 	civ3::engine::opengl_init(&the_line_renderer(), surface);
@@ -174,14 +174,14 @@ void wonders_screen_draw(Form* self) {
 	if (count > 6) {
 		scroll_bar_set_range(bar, 0, last_page(count));
 		scroll_bar_set_position(bar, screen->top);
-		bar->form.window.open(0);
+		bar->open(0);
 	} else {
-		bar->form.window.close();
+		bar->close();
 	}
 }
 
 void wonders_screen_fill(Form* self) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	screen->count = 0;
 	for (uint32_t k = 0; k < 6; ++k) screen->shown[k] = -1;
 	uint32_t shown = 0;
@@ -207,11 +207,11 @@ void wonders_screen_fill(Form* self) {
 }
 
 void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, uint32_t building_it) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	// The picture's surface and sprite, and the box of the player's colour,
 	// whose addresses the calls are passed, where the original's frame has
 	// them; the calls go below them.
-	Surface* surface = &self->surface;
+	Surface* surface = self;
 
 	Surface picture_storage{};
 	Surface* picture = &picture_storage;
@@ -314,13 +314,12 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(city->name.ptr());
 	engine::surface_draw_text_at(surface, small, civ3::cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 	civ3::engine::surface_destruct(picture);
 }
 
 int32_t wonders_screen_key(Form* self, uint32_t, int32_t key) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	if (key == 0x1b || key == 0xd) close_screen(self);
 	// F1 to F12.
 	if (static_cast<uint32_t>(key - 0x70) <= 0xb && key != 0x76) {
@@ -331,7 +330,7 @@ int32_t wonders_screen_key(Form* self, uint32_t, int32_t key) {
 }
 
 void wonders_screen_click(Form* self, int32_t x, int32_t y) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	const int32_t k = row_at(screen, x, y);
 	if (k < 0) return;
 	const int32_t b = screen->shown[k];
@@ -342,9 +341,9 @@ void wonders_screen_click(Form* self, int32_t x, int32_t y) {
 }
 
 void wonders_screen_scrolled(Form* self, uint32_t, int32_t position) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	screen->top = position;
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void wonders_screen_button(Form* self, int32_t id) {
@@ -352,8 +351,8 @@ void wonders_screen_button(Form* self, int32_t id) {
 }
 
 void wonders_screen_wheel(Form* self, int32_t delta, uint32_t, uint32_t) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
-	Window* f = &self->window;
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
+	Window* f = self;
 	const int32_t top = screen->top;
 	if (delta > 0) {
 		if (top <= 0) return;
@@ -366,14 +365,14 @@ void wonders_screen_wheel(Form* self, int32_t delta, uint32_t, uint32_t) {
 }
 
 void wonders_screen_mouse_move(Form* self, int32_t x, int32_t y) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	const int32_t k = row_at(screen, x, y);
 	if (k >= 0 && screen->shown[k] > 0) {
 		if (!(the_game().preferences & hand_preference) || screen->hand) return;
-		engine::window_set_cursor_image(&self->window, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
+		engine::window_set_cursor_image(self, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
 		screen->hand = 1;
 	} else if (screen->hand) {
-		civ3::engine::window_set_cursor(&self->window, static_cast<int32_t>(arrow_cursor));
+		civ3::engine::window_set_cursor(self, static_cast<int32_t>(arrow_cursor));
 		screen->hand = 0;
 	}
 }
@@ -388,7 +387,7 @@ void wonders_screen_mouse_move(Form* self, int32_t x, int32_t y) {
 // (two across, three down) and its button (id 4, the advisors' close
 // sprites, "Exit" its tooltip) made and closed. 1.
 uint32_t wonders_screen_set_up(Form* self) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	// The surface and the text reader, where the original's frame has them;
 	// the calls go below its frame.
 
@@ -409,7 +408,7 @@ uint32_t wonders_screen_set_up(Form* self) {
 	art(::source_literals::str_art_wonders_box_overlay.ptr(), &screen->row_front, 0x172, 200);
 	civ3::engine::surface_release(surface);
 	const auto centred = [](int32_t dimension, int32_t size) { return (dimension - size) / 2; };
-	civ3::engine::window_create(a, centred(the_scenario().screen_width, 0x400), centred(the_scenario().screen_height, 0x300), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_create(a, centred(the_scenario().screen_width, 0x400), centred(the_scenario().screen_height, 0x300), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	for (uint32_t k = 0; k < 5; ++k) screen->labels[k][0] = 0;
 	civ3::engine::text_reader_init(reader, 0x104);
 	if (!civ3::engine::text_reader_open(reader, resolve(::civ3::image_strings::labels_file()), ::source_literals::str_wonder_win.ptr())) {
@@ -420,8 +419,8 @@ uint32_t wonders_screen_set_up(Form* self) {
 	}
 	civ3::engine::text_reader_close(reader);
 	for (uint32_t k = 0; k < 6; ++k) screen->shown[k] = -1;
-	civ3::ui::scroll_bar_create(&screen->scroll, 0x38c, 100, 0x14, 0x25c, civ3::cast<Window*>(a), 0, 0);
-	screen->scroll.form.window.close();
+	civ3::ui::scroll_bar_create(&screen->scroll, 0x38c, 100, 0x14, 0x25c, static_cast<Window*>(a), 0, 0);
+	screen->scroll.close();
 	screen->top = 0;
 	for (int32_t k = 0; k < 6; ++k) {
 		const int32_t column = k % 2, row = k / 2;
@@ -438,8 +437,7 @@ uint32_t wonders_screen_set_up(Form* self) {
 	char* const exit = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[0x6f0 / sizeof(uint32_t)]);
 	civ3::temp_str().assign(cstr::view(exit));
 	civ3::ui::button_set_tooltip(button, civ3::temp_str().ptr());
-	civ3::cast<::civ3::Window*>(button)->close();
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
+	static_cast<::civ3::Window*>(button)->close();
 	civ3::engine::text_reader_base_destruct(reader);
 	civ3::engine::surface_destruct(surface);
 	return 1;
@@ -450,14 +448,14 @@ uint32_t wonders_screen_set_up(Form* self) {
 // button, the popups closed and the screen run; then a key it kept posted
 // to the game's window, and forgotten.
 void wonders_screen_show(Form* self) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
-	Window* a = &self->window;
-	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(&the_right_click_menu().menu.form.window))
-		civ3::ui::window_dismiss(&the_right_click_menu().menu.form.window);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
+	Window* a = self;
+	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(&the_right_click_menu()))
+		civ3::ui::window_dismiss(&the_right_click_menu());
 	screen->kept_key = 0;
 	wonders_screen_set_up(self);
 	window_open(a, 0u);
-	civ3::cast<::civ3::Window*>(screen->close_button)->open(0);
+	static_cast<::civ3::Window*>(&screen->close_button)->open(0);
 	close_popups(false);
 	a->run(0, 0, 0);
 	if (const uint32_t key = screen->kept_key) {
@@ -467,24 +465,22 @@ void wonders_screen_show(Form* self) {
 }
 
 Form* wonders_screen_construct(Form* self) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	Form* a = self;
 	civ3::engine::form_construct(a);
 	for (Sprite* sprite : {&screen->background, &screen->row_back, &screen->row_front})
 		construct_sprite(sprite);
 	construct_scroll_bar(&screen->scroll);
 	construct_button(&screen->close_button);
-	self->window.vfptr() = CIV3_VTABLE(wonders_screen_vtable);
-	self->surface.vfptr() = CIV3_VTABLE(wonders_screen_part_vtable);
+	new (self) civ3::ui::WondersScreen;
 	return self;
 }
 void wonders_screen_destruct(Form* self) {
-	WondersScreen* screen = civ3::cast<WondersScreen*>(self);
+	WondersScreen* screen = static_cast<WondersScreen*>(self);
 	Form* a = self;
-	self->window.vfptr() = CIV3_VTABLE(wonders_screen_vtable);
-	self->surface.vfptr() = CIV3_VTABLE(wonders_screen_part_vtable);
+	new (self) civ3::ui::WondersScreen;
 	button_destruct(&screen->close_button);
-	destruct_scroll_bar(&screen->scroll.form);
+	destruct_scroll_bar(&screen->scroll);
 	for (Sprite* sprite : {&screen->row_front, &screen->row_back, &screen->background})
 		destruct_sprite(sprite);
 	civ3::engine::form_destruct(a);

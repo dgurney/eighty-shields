@@ -37,8 +37,15 @@ struct PtrList {
 
 // An entry, `new 0x28`: its record is 0x1c to 0x25, which takes in the
 // padding and the text's address's low half, then the text.
-struct ReplayEntry {
-	DataIO io;                  // 0x00, "RPLE"
+struct ReplayEntry : DataIO {
+	// The DataIO base: 0x00, "RPLE"
+	const DataIO& io() const { return *this; }
+	ReplayEntry();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	uint8_t kind;                      // 0x1c, Replay::Kind
 	uint8_t player;                    // 0x1d, whom it happened to (a city's owner, a location's holder)
 	int16_t x;                         // 0x1e
@@ -47,13 +54,20 @@ struct ReplayEntry {
 	uint8_t pad0;
 	char* text;                  // 0x24, the text's copy, or 0
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
-	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
+
 };
 
 // A turn, `new 0x34`: its record is 0x1c to 0x20, then the count and the
 // entries.
-struct ReplayTurn {
-	DataIO io;                  // 0x00, "RPLT"
+struct ReplayTurn : DataIO {
+	// The DataIO base: 0x00, "RPLT"
+	const DataIO& io() const { return *this; }
+	ReplayTurn();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t turn;                      // 0x1c
 	uint8_t unknown_20;                // 0x20, 1 when made
 	uint8_t pad0[3];
@@ -64,11 +78,18 @@ struct ReplayTurn {
 	ListNode* cursor;            // 0x30, the node the write or read is at
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
 	CIV3_SAVE_FIELDS((turn, 0x1c, 0x4), (unknown_20, 0x20, 0x1))
-	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
+
 };
 
-struct Replay {
-	DataIO io;                  // 0x00, "RPLS"
+struct Replay : DataIO {
+	// The DataIO base: 0x00, "RPLS"
+	const DataIO& io() const { return *this; }
+	Replay();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	uint8_t turns_allocator;           // 0x1c, as a turn's entries_allocator
 	uint8_t pad0[3];
 	ListNode* turns;             // 0x20, the list's head node

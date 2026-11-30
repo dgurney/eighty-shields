@@ -535,7 +535,6 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 	const int32_t next = front(p);
 	ui.research_list_close();
 	if (shown_on) shown_on->drop_picture(picture);
-	picture->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(picture);
 	ui.research_menu_close();
 	return next;

@@ -258,7 +258,7 @@ void civilopedia_open(Civilopedia* self, const char* key, uint8_t remember) {
 }
 
 void civilopedia_show_entry(Civilopedia* self, int32_t index, uint8_t remember) {
-	const auto shown = [&] { return civ3::engine::window_shown(civ3::cast<civ3::Window*>(self)) != 0; };
+	const auto shown = [&] { return civ3::engine::window_shown(static_cast<civ3::Window*>(self)) != 0; };
 	if (shown() && self->current != -1) self->entry(self->current)->leave_page();
 	bool paged = false;
 	int32_t page = 0;
@@ -304,7 +304,7 @@ void civilopedia_show_entry(Civilopedia* self, int32_t index, uint8_t remember) 
 	} else {
 		self->page_sound = 1;
 	}
-	self->refresh_page();
+	self->refresh();
 }
 
 void civilopedia_show(Civilopedia* self) {
@@ -323,7 +323,7 @@ void civilopedia_show(Civilopedia* self) {
 		self->fonts[k] = civ3::ui::font_get(fonts[k][0], fonts[k][1]);
 	// Blue, the same in both of jgl's formats, which the original asks
 	// IsRGB565 (slot 0xb4) about first.
-	civ3::engine::surface_set_style1(&self->form.surface, 0x8000001f, ~0u, 2, 2);
+	civ3::engine::surface_set_style1(self->surface(), 0x8000001f, ~0u, 2, 2);
 	const auto read = [&](const char* name) {
 		char* const path =
 		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
@@ -336,8 +336,8 @@ void civilopedia_show(Civilopedia* self) {
 	// surface).
 	const auto whole = [&](Sprite* sprite) {
 		const auto jgl = [&] { return surface->jgl_surface; };
-		const int32_t h = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->height()) : 0;
-		const int32_t w = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->width()) : 0;
+		const int32_t h = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->get_height()) : 0;
+		const int32_t w = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->get_width()) : 0;
 		cut(sprite, 0, 0, w, h);
 	};
 	// The pages' cover-ups, the game's own, and the backgrounds of its
@@ -350,7 +350,7 @@ void civilopedia_show(Civilopedia* self) {
 		read(image_strings::civilopedia_backgrounds()[k]);
 		cut(&self->backgrounds[k], 0xac, 0xb, 0x2a5, 0x2de);
 	}
-	civ3::engine::window_create(&self->form, (civ3::the_scenario().screen_width - 0x400) / 2 + 0xac, (civ3::the_scenario().screen_height - 0x300) / 2 + 0xb, 0x2a5, 0x2de, nullptr, 0, nullptr, nullptr, nullptr);
+	civ3::engine::window_create(self, (civ3::the_scenario().screen_width - 0x400) / 2 + 0xac, (civ3::the_scenario().screen_height - 0x300) / 2 + 0xb, 0x2a5, 0x2de, nullptr, 0, nullptr, nullptr, nullptr);
 	// The bars of the 17 sections, each its colour's picture.
 	for (uint32_t k = 0; k < 17; ++k) {
 		read(::source_literals::civilopedia_bars.get()[k]);
@@ -391,15 +391,15 @@ void civilopedia_show(Civilopedia* self) {
 	// The scroll bars of a tech's page: of the rows and of the columns of
 	// what it allows.
 	ScrollBar* row_bar = &civilopedia_row_scroll(), *column_bar = &civilopedia_column_scroll();
-	civ3::ui::scroll_bar_create(row_bar, 0x1b, 0x228, 0x14, 0x96, &self->form.window, 0, 0);
-	civ3::cast<Window*>(row_bar)->close();
-	civ3::ui::scroll_bar_create(column_bar, 0x94, 0x208, 0x12c, 0x14, &self->form.window, 1, 0);
+	civ3::ui::scroll_bar_create(row_bar, 0x1b, 0x228, 0x14, 0x96, self, 0, 0);
+	static_cast<Window*>(row_bar)->close();
+	civ3::ui::scroll_bar_create(column_bar, 0x94, 0x208, 0x12c, 0x14, self, 1, 0);
 	column_bar->colors[1] = &art_assets::slider_track_sprite();
-	civ3::cast<Window*>(column_bar)->close();
-	civ3::ui::window_open(&self->form.window, 0);
+	static_cast<Window*>(column_bar)->close();
+	civ3::ui::window_open(self, 0);
 	civ3::game::play_sound_effect(0x15);
 	civ3::ui::close_popups(false);
-	self->form.window.run(0, 0, 0);
+	self->run(0, 0, 0);
 	civ3::engine::surface_destruct(surface);
 }
 
@@ -428,7 +428,6 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 	texts_path.assign(cstr::view((resolve(texts))));
 	// The same files read before are kept, where `keep`.
 	if (keep && crt::same_ignoring_case(texts_at, texts_path.ptr()) && crt::same_ignoring_case(icons_at, icons_path.ptr())) {
-		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 		return;
 	}
@@ -518,8 +517,7 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 		      : nullptr);
 	}
 	// The fields set by the inlined constructors.
-	const auto initialize = [](CivilopediaEntry* e, Vtable vtable, int32_t kind) {
-		e->vtable = vtable;
+	const auto initialize = [](CivilopediaEntry* e, int32_t kind) {
 		e->allowed = nullptr;
 		e->allowed_count = 0;
 		e->lines = 0;
@@ -533,14 +531,14 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 		civilopedia_entry_copy_text(e, field, cstr::view(value));
 		field[0x3f] = 0;
 	};
-	const auto fill = [&](CivilopediaEntry* e, Vtable vtable, int32_t kind, const char* name, const char* key) {
-		initialize(e, vtable, kind);
+	const auto fill = [&](CivilopediaEntry* e, int32_t kind, const char* name, const char* key) {
+		initialize(e, kind);
 		text(e, e->name, name);
 		text(e, e->key, key);
 	};
 	const auto invalid = [&](CivilopediaEntry* addr, const char* key) {
-		CivilopediaEntry* e = addr;
-		initialize(e, CIV3_VTABLE(civilopedia_invalid_vtable), CivilopediaEntry::invalid);
+		CivilopediaEntry* e = new (addr) civ3::CivilopediaInvalid;
+		initialize(e, CivilopediaEntry::invalid);
 		text(e, e->name, label(labels::invalid));
 		text(e, e->key, key);
 	};
@@ -558,8 +556,8 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 		CivilopediaEntry* e = civ3::cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaEntry)));
 		if (found) {
 			if (e) {
-				CivilopediaEntry* entry = e;
-				fill(entry, CIV3_VTABLE(civilopedia_concept_vtable), CivilopediaEntry::concept_kind, line, key);
+				CivilopediaEntry* entry = new (e) civ3::CivilopediaConcept;
+				fill(entry, CivilopediaEntry::concept_kind, line, key);
 				entry->record = -1;
 			}
 		} else if (e) {
@@ -581,19 +579,19 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 			add(make());
 		}
 	};
-	const auto inline_entry = [&](Vtable vtable, int32_t kind, int32_t i, void* rec, char* name, char* key) {
-		CivilopediaRecordEntry* e = civ3::cast<CivilopediaRecordEntry*>(alloc(sizeof(CivilopediaRecordEntry)));
+	const auto inline_entry = [&]<class Entry>(std::type_identity<Entry>, int32_t kind, int32_t i, void* rec, char* name, char* key) {
+		void* const e = alloc(sizeof(Entry));
 		if (!e) return static_cast<CivilopediaEntry*>(nullptr);
-		CivilopediaRecordEntry* entry = e;
-		fill(&entry->entry, vtable, kind, name, key);
-		entry->entry.record = i;
+		CivilopediaRecordEntry* entry = new (e) Entry;
+		fill(entry, kind, name, key);
+		entry->record = i;
 		entry->record_at = rec;
-		return &entry->entry;
+		return static_cast<CivilopediaEntry*>(entry);
 	};
 	for (int32_t i = 0; i < techs; ++i) {
 		biq::Tech* tech = &scenario->techs[i];
 		record(tech->name, tech->civilopedia, [&] {
-			return inline_entry(CIV3_VTABLE(civilopedia_tech_vtable), CivilopediaEntry::tech, i,
+			return inline_entry(std::type_identity<civ3::CivilopediaTech>{}, CivilopediaEntry::tech, i,
 			                    tech, tech->name.ptr(), tech->civilopedia.ptr());
 		});
 	}
@@ -615,13 +613,13 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 		biq::UnitType* type = (types + i);
 		if (type->base_type != -1) continue;
 		record(type->name, type->civilopedia_entry, [&] {
-			return inline_entry(CIV3_VTABLE(civilopedia_unit_vtable), CivilopediaEntry::unit, i,
+			return inline_entry(std::type_identity<civ3::CivilopediaUnit>{}, CivilopediaEntry::unit, i,
 			                    type, type->name.ptr(), type->civilopedia_entry.ptr());
 		});
 	}
 	const auto job = [&](int32_t i, uint8_t made) {
 		CivilopediaMadeEntry* e = civ3::cast<CivilopediaMadeEntry*>(alloc(sizeof(CivilopediaMadeEntry)));
-		return e ? civ3::cast<CivilopediaEntry*>(civilopedia_worker_job_construct(e, i, made)->entry) : nullptr;
+		return e ? static_cast<CivilopediaEntry*>(civilopedia_worker_job_construct(e, i, made)) : nullptr;
 	};
 	for (int32_t i = 0; i < jobs; ++i) {
 		biq::WorkerJob* worker = &scenario->worker_jobs[i];
@@ -633,7 +631,7 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 	// that the scenario has not, the game's own.
 	const auto terrain = [&](int32_t i, uint8_t made) {
 		CivilopediaMadeEntry* e = civ3::cast<CivilopediaMadeEntry*>(alloc(sizeof(CivilopediaMadeEntry)));
-		return e ? civ3::cast<CivilopediaEntry*>(civilopedia_terrain_construct(e, i, made)->entry) : nullptr;
+		return e ? static_cast<CivilopediaEntry*>(civilopedia_terrain_construct(e, i, made)) : nullptr;
 	};
 	for (int32_t i = 0; i < terrains; ++i) {
 		biq::Terrain* ground = &scenario->terrains[i];
@@ -649,7 +647,7 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 	for (int32_t i = 0; i < governments; ++i) {
 		biq::Government* government = &scenario->governments[i];
 		record(government->name, government->civilopedia, [&] {
-			return inline_entry(CIV3_VTABLE(civilopedia_government_vtable), CivilopediaEntry::government, i,
+			return inline_entry(std::type_identity<civ3::CivilopediaGovernment>{}, CivilopediaEntry::government, i,
 			                    government, government->name.ptr(), government->civilopedia.ptr());
 		});
 	}
@@ -664,9 +662,9 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 			if (missing) {
 				invalid(e, name);
 			} else {
-				CivilopediaEntry* entry = e;
+				CivilopediaEntry* entry = new (e) civ3::CivilopediaConcept;
 				entry->record = i;
-				fill(entry, CIV3_VTABLE(civilopedia_concept_vtable), CivilopediaEntry::civilization,
+				fill(entry, CivilopediaEntry::civilization,
 				     name, rec->civilopedia.ptr());
 			}
 		}
@@ -719,7 +717,6 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 	const auto screen_h = civ3::the_scenario().screen_height;
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), 8, 1, 0, 0);
 	civ3::engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0xff);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 }
 

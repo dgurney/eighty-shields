@@ -39,11 +39,11 @@ void scroll_bar_set_range(ScrollBar* self, int32_t minimum, int32_t maximum) {
 	self->minimum = minimum;
 	self->maximum = maximum;
 	self->position = minimum;
-	self->form.window.refresh();
+	self->refresh();
 }
 
 void scroll_bar_set_position(ScrollBar* self, int32_t position) {
-	engine::window_handling() = civ3::cast<Window*>(self->form.window.parent);
+	engine::window_handling() = static_cast<Window*>(self->parent);
 	const int32_t low = self->minimum, high = self->maximum;
 	if (position < low) position = low;
 	else if (position > high) position = high;
@@ -51,7 +51,7 @@ void scroll_bar_set_position(ScrollBar* self, int32_t position) {
 		position = static_cast<int32_t>(static_cast<uint32_t>(high) - static_cast<uint32_t>(position) +
 		                                static_cast<uint32_t>(low));
 	self->position = position;
-	self->form.window.refresh();
+	self->refresh();
 }
 
 void scroll_bar_reset_thumb(ScrollBar* self) {

@@ -10,7 +10,6 @@
 
 namespace civ3::game {
 
-void list_item_destruct(IdItem* self);
 IdItem* list_item_delete(IdItem* self, uint32_t flags);
 void citizens_list_destruct(IdList* self);
 IdList* citizens_list_delete(IdList* self, uint32_t flags);

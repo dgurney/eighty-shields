@@ -14,7 +14,9 @@
 namespace civ3 {
 
 struct UnitArt {
-	vptr vtable;                       // 0x00, 0x0066550c
+	// Its vtable (0x0066550c), whose one slot nothing calls.
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	Palette* palettes[32];       // 0x04, by colour scheme, which unit_art_load_palettes makes
 	Float<float> step;                 // 0x84, the seconds of the last step (animations_step), at most 0.5
 	Float<float> default_step;         // 0x88, 0.033, for a longer one [guess: a frame's time, a 30th of a second]

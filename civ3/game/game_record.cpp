@@ -189,7 +189,7 @@ void reset_building_arrays(Game* g) {
 // from the record's start.
 int32_t write(Game* g, uint8_t* bytes) {
 	g->record_version = Game::current_record_version;
-	uint32_t at = write_saved_record(&g->io, g, game_block, civ3::raw_bytes(bytes));
+	uint32_t at = write_saved_record(g, g, game_block, civ3::raw_bytes(bytes));
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count) * 4, units = static_cast<uint32_t>(unit_type_count()) * 4;
 	if (g->per_continent) put(bytes, at, g->per_continent, static_cast<uint32_t>(g->continent_count) << 2);
 	if (g->per_tech_1) put(bytes, at, g->per_tech_1, techs);
@@ -221,12 +221,12 @@ int32_t read(Game* g, const uint8_t* bytes) {
 	const int32_t major = civ3::save_major();
 	uint32_t at;
 	if (major < first_major_with_version) {
-		at = read_saved_record(&g->io, g, short_game_block, civ3::raw_bytes(bytes));
-		const uint32_t block = static_cast<uint32_t>(g->io.size);
+		at = read_saved_record(g, g, short_game_block, civ3::raw_bytes(bytes));
+		const uint32_t block = static_cast<uint32_t>(g->size);
 		if (major < first_major_with_cleared_block && at < block)
 			std::memset(civ3::raw_bytes(&g->save_nonce) + at, 0, block - at);
 	} else {
-		at = read_saved_record(&g->io, g, game_block, civ3::raw_bytes(bytes));
+		at = read_saved_record(g, g, game_block, civ3::raw_bytes(bytes));
 	}
 
 	const int32_t continents = g->continent_count;
@@ -289,7 +289,7 @@ int32_t read(Game* g, const uint8_t* bytes) {
 // original asks directly rather than through its vtable; the arrays count
 // where both their pointer and their count are set.
 int32_t record_size(Game* g) {
-	g->io.set_block(g, game_block);
+	g->set_block(g, game_block);
 	uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(g));
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count), buildings = static_cast<uint32_t>(civ3::the_scenario().building_count), units = static_cast<uint32_t>(unit_type_count());
 	if (g->continent_count && g->per_continent) n += static_cast<uint32_t>(g->continent_count) * 4;
@@ -325,10 +325,10 @@ constexpr auto plague_fields = CIV3_SAVED(Plague, occurrences, unknown_24);
 
 template <class Move, class MoveDate>
 uint32_t plague_move(Plague* p, void* bytes, Move move, MoveDate move_date) {
-	uint32_t n = move(&p->io, p, plague_version, civ3::raw_bytes(bytes));
-	n += move(&p->io, p, plague_fields, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
-	n += move_date(&p->start.io, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
-	return n + move_date(&p->checked.io, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+	uint32_t n = move(p, p, plague_version, civ3::raw_bytes(bytes));
+	n += move(p, p, plague_fields, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
+	n += move_date(&p->start, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+	return n + move_date(&p->checked, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 }
 
 } // namespace
@@ -340,9 +340,9 @@ uint32_t civ3::game::plague_write(Plague* p, void* bytes) {
 	return plague_move(p, bytes, write_saved_record<Plague>, [](DataIO* date, void* buffer) { return date->write(buffer); });
 }
 uint32_t civ3::game::plague_record_size(civ3::Plague* p) {
-	p->io.set_block(p, plague_version);
+	p->set_block(p, plague_version);
 	uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p));
-	p->io.set_block(p, plague_fields);
+	p->set_block(p, plague_fields);
 	n += civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p));
 	n += civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p->start));
 	return n + civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p->checked));
@@ -352,7 +352,7 @@ uint32_t civ3::game::plague_record_size(civ3::Plague* p) {
 void civ3::game::plague_destruct(Plague* p) {
 	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(p->checked));
 	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(p->start));
-	civ3::engine::dataio_destruct(&p->io);
+	civ3::engine::dataio_destruct(p);
 }
 civ3::Plague* civ3::game::plague_delete(Plague* p, uint32_t flags) {
 	plague_destruct(p);

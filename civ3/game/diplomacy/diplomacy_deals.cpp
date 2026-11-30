@@ -107,7 +107,7 @@ namespace civ3::triple_list {
 
 // An empty list, which it gives back.
 TripleList* construct(TripleList* l) {
-	l->vtable = CIV3_VTABLE(triple_list_vtable);
+	new (l) civ3::TripleList;
 	l->head = nullptr;
 	l->tail = nullptr;
 	l->count = 0;
@@ -128,13 +128,12 @@ void clear(TripleList* l) {
 
 // Its destructor: the base's vtable, and it emptied.
 void destruct(TripleList* l) {
-	l->vtable = CIV3_VTABLE(triple_list_vtable);
 	clear(l);
 }
 
 // A node of the item, which it gives back.
 TripleNode* construct_node(TripleNode* n, int32_t a, int32_t b, int32_t item) {
-	n->vtable = CIV3_VTABLE(triple_node_vtable);
+	new (n) civ3::TripleNode;
 	n->item[0] = a;
 	n->item[1] = b;
 	n->item[2] = item;

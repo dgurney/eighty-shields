@@ -7,7 +7,8 @@
 namespace civ3 {
 
 struct FileDialog {
-	vptr vtable;                       // 0x000
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	FixedString<0x104> file;           // 0x004, the file chosen, its whole path, or the one to start at
 	FixedString<0x104> title;          // 0x108, the file's name and extension, or the one to start at
 	uint8_t unknown_20c[0x104];        // 0x20c, cleared by the constructor, read by nothing else

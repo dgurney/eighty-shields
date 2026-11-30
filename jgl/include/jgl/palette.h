@@ -5,7 +5,7 @@
 #pragma once
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/virtual.h"
+#include "jgl/object.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,15 +21,14 @@ static_assert(sizeof(PaletteEntry) == 4);
 
 struct Palette;
 
-// Exe palette wrapper: slot 0 creates the jgl Palette stored at +4.
-struct PaletteHolder {
-	static constexpr bool partial = true;
-	civ3::vptr vtable;
-	Palette* palette;
-	CIV3_FIELDS(vtable, palette)
-	CIV3_VIRTUAL(create_palette, 0x00, uint32_t())
-};
-// Original PaletteHolder.palette = 4.
+} // namespace jgl
+
+namespace civ3 { struct Palette; }
+
+namespace jgl {
+
+// The exe's palette, which holds a jgl palette: its slot 0 creates it.
+using PaletteHolder = civ3::Palette;
 
 namespace palette_slot {
 inline constexpr uint32_t invalidate = 0x08; // (): no serial number
@@ -38,8 +37,18 @@ inline constexpr uint32_t rgb565 = 0x1c; // (): the address of its rgb565 table
 inline constexpr uint32_t entry_rgb = 0x20; // (index): the address of jgl's triple of its red, green and blue
 } // namespace palette_slot
 
-struct Palette {
-	civ3::vptr vtable;
+struct Palette : Object {
+	civ3::Vtable class_vtable() const override;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	uint32_t delete_object(uint32_t) override;
+	virtual void reset();
+	virtual uint32_t invalidate();
+	virtual void animate();
+	virtual uint32_t get_entries(uint8_t*, uint32_t, uint32_t);
+	virtual uint32_t set_entries(const uint8_t*, uint32_t, uint32_t);
+	virtual uint16_t* rgb555_table();
+	virtual uint16_t* rgb565_table();
+	virtual uint8_t* entry_colour(uint32_t);
 	uint32_t unknown_04; // the constructor leaves it
 	// The LOGPALETTE that CreatePalette is given (0x1003d220).
 	uint16_t version;
@@ -59,10 +68,6 @@ struct Palette {
 	uint32_t counter_high;
 	CIV3_FIELDS(vtable, unknown_04, version, count, entries, rgb555, rgb565, holder, serial, tables_serial,
 	            counter_low, counter_high)
-	CIV3_VIRTUAL(invalidate, palette_slot::invalidate, uint32_t())
-	CIV3_VIRTUAL(rgb555_table, palette_slot::rgb555, uint16_t*())
-	CIV3_VIRTUAL(rgb565_table, palette_slot::rgb565, uint16_t*())
-	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, uint8_t*(uint32_t))
 };
 // An RGBQUAD: blue first, as the system palette gives its colours.
 struct Rgbquad {

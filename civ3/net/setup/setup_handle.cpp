@@ -53,7 +53,7 @@ void reset_mp() { reset(&the_mp_object()); }
 // The game's popup closed where it is shown.
 void close_popup() {
 	if (ui::get_popup_form() && civ3::engine::is_window_shown(ui::get_popup_form()))
-		civ3::cast<::civ3::Window*>(ui::get_popup_form())->close();
+		static_cast<::civ3::Window*>(ui::get_popup_form())->close();
 }
 
 // The machines of the records that have one not ready again.
@@ -172,8 +172,8 @@ void take_game(MpSession* self, SetupGameMessage* m) {
 	char* const name = mp_player::record(civ3::net::local_player_slot())->name.ptr();
 	session_player_left(self, static_cast<const char*>(name), id);
 	self->result = bad_version;
-	civ3::cast<::civ3::Window*>(self)->close();
-	civ3::cast<::civ3::Window*>(self)->end_modal();
+	static_cast<::civ3::Window*>(self)->close();
+	static_cast<::civ3::Window*>(self)->end_modal();
 }
 
 // The countdown started by the host, on a machine that is shown and does not
@@ -276,7 +276,7 @@ void session_handle(MpSession* self, MessageHead* message) {
 	case MessageKind::setup_save: take_save(self, civ3::cast<SetupSaveMessage*>(message)); return;
 	case MessageKind::setup_full:
 		self->result = full;
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 		return;
 	case MessageKind::rules_file: {
 		if (civ3::net::is_multiplayer_host()) return;

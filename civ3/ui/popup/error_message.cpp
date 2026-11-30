@@ -68,13 +68,13 @@ uint32_t civ3::ui::error_message(const char* key, int32_t code) {
 			break;
 		}
 	}
-	popup->popup.set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
+	popup->set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
 	civ3::temp_str()[0] = 0;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(label_fatal / ::civ3::labels::original_pointer_size)];
 	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
 	civ3::temp_str().assign(cstr::view(text));
-	civ3::ui::popup_add_text(civ3::cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
-	civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0);
+	civ3::ui::popup_add_text(static_cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
+	civ3::ui::popup_show(static_cast<civ3::Popup*>(popup), 0, 0);
 	civ3::ui::game_shutdown();
 	civ3::crt::exit(static_cast<uint32_t>(code));
 	return 0;

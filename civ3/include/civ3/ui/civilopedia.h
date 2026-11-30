@@ -9,7 +9,6 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -26,7 +25,8 @@ struct CivilopediaAllowed {
 // An entry (C3X's Civilopedia_Article), the part every class of them has:
 // 0x12c bytes. A class's own fields follow it.
 struct CivilopediaEntry {
-	vptr vtable;                       // 0x000, CivilopediaEntry's slots
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	FixedString<0x40> name;            // 0x004
 	FixedString<0x40> key;             // 0x044, e.g. "PRTO_Warrior"
 	// The paths of its pictures (#ICON_<key>'s two lines), each empty for
@@ -78,42 +78,118 @@ struct CivilopediaEntry {
 		invalid = 0x10,
 	};
 
-	// Its vtable's slots, all thiscall.
-	enum Slot : uint32_t {
-		delete_slot = 0x00,            // (flags): the scalar deleting destructor
-		page_slot = 0x04,              // (): its page drawn on the Civilopedia's surface
-		link_slot = 0x08,              // (): itself added to the lists of the entries its record needs
-		picture_slot = 0x0c,           // (x, y): its large picture drawn on the page
-		icon_slot = 0x10,              // (x, y, form): its small picture drawn on a form, in a box of 0x24 a side
-		leave_slot = 0x14,             // (): its page left, before another opens
-	};
-
-	CIV3_VIRTUAL(delete_entry, delete_slot, CivilopediaEntry*(uint32_t))
-	CIV3_VIRTUAL(draw_page, page_slot, void())
-	CIV3_VIRTUAL(link_entry, link_slot, void())
-	CIV3_VIRTUAL(draw_picture, picture_slot, void(int32_t, int32_t))
-	CIV3_VIRTUAL(draw_icon, icon_slot, void(int32_t, int32_t, Form*))
-	CIV3_VIRTUAL(leave_page, leave_slot, void())
+	// (flags): the scalar deleting destructor.
+	virtual CivilopediaEntry* delete_entry(uint32_t);
+	// Its page drawn on the Civilopedia's surface.
+	virtual void draw_page();
+	// Itself added to the lists of the entries its record needs.
+	virtual void link_entry();
+	// (x, y): its large picture drawn on the page.
+	virtual void draw_picture(int32_t, int32_t);
+	// (x, y, form): its small picture drawn on a form, in a box of 0x24 a side.
+	virtual void draw_icon(int32_t, int32_t, Form*);
+	// Its page left, before another opens.
+	virtual void leave_page();
 
 	bool is_section() const { return kind == section || kind == resource_section || kind == main_section; }
 };
 
 // A record's entry (0x130 bytes): a resource's, government's, building's,
 // tech's or unit type's.
-struct CivilopediaRecordEntry {
-	CivilopediaEntry entry;     // 0x000
+struct CivilopediaRecordEntry : CivilopediaEntry {
 	void* record_at;             // 0x12c, its record (of its kind), which its page finds again
-	CIV3_FIELDS(entry, record_at)
+	CIV3_FIELDS(record_at)
 };
 
 // A terrain's or a worker job's entry (0x134 bytes), whose record is the
 // scenario's, or its own, of the heap, for what the game makes up.
-struct CivilopediaMadeEntry {
-	CivilopediaEntry entry;     // 0x000
+struct CivilopediaMadeEntry : CivilopediaEntry {
 	uint8_t made;                      // 0x12c, the record is its own
 	uint8_t pad0[3];
 	void* record_at;             // 0x130, its record, a terrain's or a worker job's
-	CIV3_FIELDS(entry, made, record_at)
+	CIV3_FIELDS(made, record_at)
+};
+
+struct CivilopediaConcept : CivilopediaEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaInvalid : CivilopediaEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaGovernment : CivilopediaRecordEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaUnit : CivilopediaRecordEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaTech : CivilopediaRecordEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+	void leave_page() override;
+};
+
+struct CivilopediaGood : CivilopediaRecordEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaBuilding : CivilopediaRecordEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaTerrain : CivilopediaMadeEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
+};
+
+struct CivilopediaWorkerJob : CivilopediaMadeEntry {
+	Vtable class_vtable() const override;
+	CivilopediaEntry* delete_entry(uint32_t) override;
+	void draw_page() override;
+	void link_entry() override;
+	void draw_picture(int32_t, int32_t) override;
+	void draw_icon(int32_t, int32_t, Form*) override;
 };
 
 // A step of the pages' history (0x10 bytes, operator new's).
@@ -126,8 +202,21 @@ struct CivilopediaStep {
 };
 
 // The form (constructor civilopedia_construct), 0x917c bytes.
-struct Civilopedia {
-	Form form;                  // 0x0000
+struct Civilopedia : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t follow_number_link(uint32_t, int32_t) override;
+	uint32_t follow_name_link(uint32_t, const char*) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	FixedString<0x104> icons;          // 0x0574, the path of the icons' file read (civilopedia_read)
 	GamePopup popup;     // 0x0678, a popup of its own, which nothing shows [guess]
 	// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1, 2
@@ -179,7 +268,7 @@ struct Civilopedia {
 	int32_t count;                     // 0x9070, the entries'
 	FixedString<0x104> texts;          // 0x9074, the path of the file read
 	CivilopediaEntry** entries; // 0x9178, an array of pointers to them
-	CIV3_FIELDS(form, icons, fonts, backgrounds, advance_boxes, bars, forward_arrows, backward_arrows, more_pictures,
+	CIV3_FIELDS(icons, fonts, backgrounds, advance_boxes, bars, forward_arrows, backward_arrows, more_pictures,
 	            back_arrows, next_arrows, up_arrows, current, hover_letter, hover, links, close_button, up_button,
 	            next_button, back_button, forward_button, backward_button, more_button, step, hit_surface, page_sound,
 	            page_scrolled, row_scroll, column_scroll, row, column, count, texts, entries)
@@ -193,7 +282,7 @@ struct Civilopedia {
 	}
 	// The place of the head of section `number` (Section).
 	int32_t section(uint32_t number) const { return link(CivilopediaEntry::section, static_cast<int32_t>(number)); }
-	Surface* surface() const { return civ3::member_at<Surface*>(*this, Form::surface_at); }
+	Surface* surface() { return this; }
 
 	// The sections, by number.
 	enum Section : uint32_t {
@@ -218,8 +307,6 @@ struct Civilopedia {
 
 	// Its vtable's slots that close its window and redraw it.
 	static constexpr uint32_t close_slot = 0x114, refresh_slot = 0x124;
-	// civilopedia_scrolled forwards eax from this slot.
-	CIV3_VIRTUAL(refresh_page, refresh_slot, uint32_t())
 	// Its buttons' ids.
 	enum ButtonId : int32_t { close_id, next_id, back_id, up_id, forward_id, backward_id, more_id };
 };

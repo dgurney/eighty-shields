@@ -59,8 +59,21 @@ static_assert(offsetof(MpGame, version_minor) == 0x120);
 static_assert(sizeof(MpGame) == 0x12c);
 
 // The lobby (vtables 0x00667000 and, of its surface, 0x00666fec).
-struct MpLobby {
-	Form form;                  // 0x000000
+struct MpLobby : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Button exit_button;         // 0x000574, id 4
 	Sprite background;          // 0x000c48, art\Multiplayer\x_lobby background.pcx
 	Sprite bar;                 // 0x000c74, art\Multiplayer\x_lobbybar.pcx
@@ -125,7 +138,7 @@ struct MpLobby {
 	Button direct_ip_button;    // 0x14189c, id 0
 	FixedString<0x104> tip;            // 0x141f70, the tooltip's text, a game's name
 	UiRect tip_rect;            // 0x142074, where the tooltip shows
-	CIV3_FIELDS(form, exit_button, background, bar, arrow_descending, arrow_ascending, small_boxes, wide_box, spots, rooms, games,
+	CIV3_FIELDS(exit_button, background, bar, arrow_descending, arrow_ascending, small_boxes, wide_box, spots, rooms, games,
 	            chat_field, chat_scroll, games_scroll, location, ping_filter, player_filters, type_filters,
 	            rules_filters, state_filters, chat, chat_lines, nick, selected, hovered, chat_first, chat_last,
 	            chat_scrolled, games_scrolled, games_count, tip_shown, refreshed_at, sort_column, result,
@@ -160,7 +173,6 @@ struct MpLobby {
 	static constexpr uint32_t refresh_ms = 5000;
 	// Its vtable's slot of a scroll bar's move (mp_lobby_on_scroll).
 	static constexpr uint32_t scroll_slot = 0xe8;
-	CIV3_VIRTUAL(scroll_dispatch, scroll_slot, void(int32_t, int32_t))
 };
 
 namespace ui {

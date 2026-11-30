@@ -7,13 +7,34 @@
 
 namespace civ3 {
 
-struct NoticePopup {
-	GamePopup popup;
+struct NoticePopup : GamePopup {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void closing() override;
+	void delete_owned(uint32_t) override;
+	void reset_contents() override;
 	EngineTimer timer;
 	uint8_t flags;
-	CIV3_FIELDS(popup, timer, flags)
-	static NoticePopup* from_surface(Surface* surface) { return civ3::containing<NoticePopup*>(surface, Form::surface_at); }
+	CIV3_FIELDS(timer, flags)
+	static NoticePopup* from_surface(Surface* surface) { return static_cast<NoticePopup*>(Form::from_surface(surface)); }
 	static const uint32_t timer_at, flags_at;
+};
+
+struct TutorialPopup : GamePopup {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
+	void reset_contents() override;
+};
+
+struct MpWaitingPopup : GamePopup {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void delete_owned(uint32_t) override;
 };
 inline constexpr uint32_t NoticePopup::timer_at = offsetof(NoticePopup, timer);
 inline constexpr uint32_t NoticePopup::flags_at = offsetof(NoticePopup, flags);

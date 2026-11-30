@@ -155,7 +155,7 @@ void prepend(TripleList* list, int32_t kind, int32_t sub_kind, int32_t amount) {
 	TripleNode* node(civ3::cast<TripleNode*>(civ3::crt::operator_new(uint32_t{sizeof(TripleNode)})));
 	TripleNode* n = node;
 	if (node) {
-		n->vtable = CIV3_VTABLE(triple_node_vtable);
+		new (n) civ3::TripleNode;
 		n->next = nullptr;
 		n->prev = nullptr;
 		n->item[0] = kind;
@@ -174,7 +174,7 @@ void prepend(TripleList* list, int32_t kind, int32_t sub_kind, int32_t amount) {
 }
 // A deal's list, empty, as its constructor leaves it.
 TripleList* new_list(TripleList* list) {
-	list->vtable = CIV3_VTABLE(triple_list_vtable);
+	new (list) civ3::TripleList;
 	list->count = 0;
 	list->head = nullptr;
 	list->tail = nullptr;

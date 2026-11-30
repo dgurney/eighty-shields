@@ -64,21 +64,21 @@ bool default_rules_loaded(Scenario* s) {
 } // namespace
 
 uint32_t civ3::biq::write_bic_record(Scenario* s, uint8_t* bytes) {
-	const uint32_t n = write_saved_record(&s->io, s, civ3::scenario_block, civ3::raw_bytes(civ3::cast<void*>(bytes)));
+	const uint32_t n = write_saved_record(s, s, civ3::scenario_block, civ3::raw_bytes(civ3::cast<void*>(bytes)));
 	if (!n) return 0;
 	const uint32_t data = save_to_stream(s, static_cast<uint8_t*>(bytes + static_cast<int32_t>(n)));
 	// Again, with the data's biq_size.
-	write_saved_record(&s->io, s, civ3::scenario_block, civ3::raw_bytes(civ3::cast<void*>(bytes)));
+	write_saved_record(s, s, civ3::scenario_block, civ3::raw_bytes(civ3::cast<void*>(bytes)));
 	return data + n;
 }
 
 uint32_t civ3::biq::read_bic_record(Scenario* s, const uint8_t* bytes) {
 	const std::string folder(s->path.view());
-	const uint32_t n = read_saved_record(&s->io, s, civ3::scenario_block, civ3::raw_bytes(civ3::cast<void*>(bytes)));
+	const uint32_t n = read_saved_record(s, s, civ3::scenario_block, civ3::raw_bytes(civ3::cast<void*>(bytes)));
 	// The kind stays only for a whole record.
 	uint8_t kind = s->rules_kind;
 	bool keep = kind != 0;
-	if (n != engine::dataio_record_size(&s->io)) {
+	if (n != engine::dataio_record_size(s)) {
 		keep = false;
 		kind = 0;
 	}

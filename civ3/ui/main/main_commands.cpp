@@ -49,7 +49,7 @@ constexpr Job road{3, 5, 0}, railroad{4, 6, 0xd}, fortress{2, 4, 0}, barricade{0
 
 uint8_t main_screen_issue_command(MainScreen* self, uint32_t command, Unit* u) {
 	if (!u) {
-		u = civ3::cast<Unit*>(self->current_unit);
+		u = civ3::cast<Unit*>(self->current_unit_holder.current_unit);
 		if (!u) return 1;
 	}
 	if (civ3::net::is_multiplayer() &&
@@ -67,7 +67,7 @@ uint8_t main_screen_issue_command(MainScreen* self, uint32_t command, Unit* u) {
 		const bool shown = civ3::ui::main_screen_unit_on_screen(self, u, 0, 0);
 		if (j.animation && shown && u->animation.holds_art) {
 			u->animation.queued_kind = j.animation;
-			u->animation.direction = u->animation.unknown_20;
+			u->animation.direction = u->animation.playing_direction;
 		}
 		units::set_state(u, j.state);
 	};
@@ -98,7 +98,7 @@ uint8_t main_screen_issue_command(MainScreen* self, uint32_t command, Unit* u) {
 			const int32_t mode = self->joining ? group_goto_mode : goto_mode;
 			self->dragging = 1;
 			set_mode(mode);
-			self->goto_shown = self->current_unit && self->mode == mode;
+			self->goto_shown = self->current_unit_holder.current_unit && self->mode == mode;
 			return 1;
 		}
 		case 0x20: units::set_state(u, Unit::explore); return 1;
@@ -115,7 +115,7 @@ uint8_t main_screen_issue_command(MainScreen* self, uint32_t command, Unit* u) {
 		case 0x10000002:
 			if (!can(command)) return 1;
 			units::disembark_passengers(u, u->x, u->y);
-			if (mine_screen()) civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+			if (mine_screen()) static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 			return 1;
 		case 0x10000004:
 			if (can(command)) set_mode(airlift_mode);
@@ -277,7 +277,7 @@ constexpr uint32_t none = 0xffffffffu;
 } // namespace
 
 void main_screen_upgrade_all_units(MainScreen* self, int32_t type) {
-	Popup* form = civ3::cast<Popup*>(civ3::ui::get_popup_form());
+	Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 	const auto each = [&](const auto& fn) {
 		IdList* units = &the_unit_list();
 		for (int32_t id = 0; id <= units->last; ++id) {
@@ -315,10 +315,10 @@ void main_screen_upgrade_all_units(MainScreen* self, int32_t type) {
 	engine::text_param_string(0, name, -1, -1);
 	engine::text_param_int(0, count);
 	engine::text_param_int(1, static_cast<int32_t>(cost));
-	popup->popup.set_script_text(civ3::cast<const char*>(script_path().ptr()), source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
-	if (!static_cast<uint32_t>(civ3::ui::popup_show(&popup->popup, 0, 0))) {
+	popup->set_script_text(civ3::cast<const char*>(script_path().ptr()), source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
+	if (!static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 		each([&](Unit* u) {
-			if (u == self->current_unit && !static_cast<uint8_t>(civ3::net::is_multiplayer()))
+			if (u == self->current_unit_holder.current_unit && !static_cast<uint8_t>(civ3::net::is_multiplayer()))
 				main_screen_select_unit(self, units::upgrade(u, false), 0u);
 			else
 				units::upgrade(u, false);

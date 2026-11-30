@@ -18,7 +18,7 @@ struct TutorialScreen {
 	// Set while the lesson of the production button, the shields or the
 	// citizens shows [guess: what the city screen highlights].
 	uint32_t showing[3];               // tutorial+0xc4
-	GamePopup lesson_popup;     // tutorial+0xd0, its lessons' popup (tutorial_construct, 0x005b05d0)
+	TutorialPopup lesson_popup; // tutorial+0xd0, its lessons' popup (tutorial_construct, 0x005b05d0)
 	CIV3_FIELDS(lesson_state, showing, lesson_popup)
 };
 

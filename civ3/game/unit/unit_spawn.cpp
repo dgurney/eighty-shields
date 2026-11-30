@@ -188,10 +188,7 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 		// owner's id later.
 		if (!at) return nullptr;
 		if (given) {
-			Unit* u = at;
-			units::construct_base(u);
-			u->io.vtable = CIV3_VTABLE(unit_vtable);
-			u->item_vtable = CIV3_VTABLE(unit_item_vtable);
+			new (at) Unit;
 		} else {
 			units::construct(at);
 		}

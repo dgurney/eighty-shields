@@ -118,15 +118,22 @@ void read_lists(TripleList (&lists)[list_count], const uint8_t* buffer, uint32_t
 
 } // namespace
 
-civ3::Player* civ3::game::player_construct(civ3::Player* p) {
-	civ3::game::player_base_construct(p);
-	p->io.vtable = CIV3_VTABLE(player_vtable);
-	return p;
+civ3::Player* civ3::game::player_construct(civ3::Player* p) { return new (p) Player; }
+civ3::Player* civ3::game::player_base_construct(civ3::Player* p) { return static_cast<Player*>(new (p) PlayerBase); }
+
+// A player's culture: none, of no player, "CULT" and its block.
+civ3::Culture::Culture() {
+	level = 0;
+	total = 0;
+	per_turn = 0;
+	owner = -1;
+	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cult.get()), true);
+	set_block(this, civ3::culture_block);
 }
 
 // Players live in a static array, so untouched fields remain zero.
-civ3::Player* civ3::game::player_base_construct(civ3::Player* p) {
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(p));
+civ3::PlayerBase::PlayerBase() {
+	PlayerBase* p = this;
 	p->tech_acquired_pending = 0;
 	p->tech_acquired_first_source[0] = 0;
 	p->tech_acquired_second_source[0] = 0;
@@ -135,24 +142,11 @@ civ3::Player* civ3::game::player_base_construct(civ3::Player* p) {
 		civ3::crt::eh_vector_constructor_iterator(&l, sizeof(civ3::TripleList), list_count, civ3::code_of<&civ3::triple_list::construct>(), civ3::code_of<&civ3::triple_list::destruct>());
 	};
 	lists(p->lists);
-	civ3::Culture* culture = &p->culture;
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(culture));
-	culture->io.vtable = CIV3_VTABLE(culture_vtable);
-	culture->level = 0;
-	culture->total = 0;
-	culture->per_turn = 0;
-	culture->owner = -1;
-	culture->io.fourcc =
-		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cult.get()), true);
-	culture->io.set_block(culture, civ3::culture_block);
-	const civ3::Vtable kind_vtables[2] = {CIV3_VTABLE(espionage_vtable_1), CIV3_VTABLE(espionage_vtable_2)};
-	for (uint32_t k = 0; k < 2; ++k) {
-		civ3::Espionage* e = &p->espionage[k];
-		civ3::game::espionage_construct(e, static_cast<int32_t>(k + 1));
-		e->io.vtable = kind_vtables[k];
-	}
+	// The two espionages, the diplomat's and the spy's, each a class of its
+	// own in the array's slots.
+	new (&p->espionage[0]) DiplomatEspionage;
+	new (&p->espionage[1]) SpyEspionage;
 	civ3::Ring* ring = &p->research_goals;
-	ring->vtable = CIV3_VTABLE(ring_vtable);
 	ring->start = 0;
 	ring->count = 0;
 	ring->changed = 0;
@@ -162,10 +156,8 @@ civ3::Player* civ3::game::player_base_construct(civ3::Player* p) {
 	hash->count = 0;
 	hash->bucket_count = 0;
 	hash->buckets = 0;
-	hash->vtable = CIV3_VTABLE(player_hash_vtable);
 	hash->mask = 0x1f;
-	p->io.vtable = CIV3_VTABLE(player_base_vtable);
-	p->io.fourcc =
+	p->fourcc =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_lead.get()), true);
 	ring->start = 0;
 	ring->count = 0;
@@ -208,11 +200,10 @@ civ3::Player* civ3::game::player_base_construct(civ3::Player* p) {
 		clear_list(&p->lists_1ed0[k]);
 		p->hotseat_accepted[k] = 0;
 	}
-	return p;
 }
 
 uint32_t civ3::game::player_record_size(civ3::Player* p) {
-	p->io.set_block(p, block);
+	p->set_block(p, block);
 	uint32_t total = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p));
 	total = lists_size(p->lists, total);
 	if (p->arrays_allocated) {
@@ -241,7 +232,7 @@ uint32_t civ3::game::player_record_size(civ3::Player* p) {
 		if (civ3::save_major() >= first_major_with_160c && p->unknown_160c) total += 4 * n;
 		if (p->cities_on_landmass) total += 4 * n;
 	}
-	for (DataIO* io : {&p->culture.io, &p->espionage[0].io, &p->espionage[1].io})
+	for (DataIO* io : std::initializer_list<DataIO*>{&p->culture, &p->espionage[0], &p->espionage[1]})
 		total += io->record_size();
 	const int32_t ring_count = p->research_goals.count;
 	total += 4;
@@ -254,7 +245,7 @@ uint32_t civ3::game::player_record_size(civ3::Player* p) {
 uint32_t civ3::game::player_write(civ3::Player* p, void* bytes) {
 	uint8_t* const buffer = civ3::raw_bytes(bytes);
 	p->record_version = Player::current_record_version;
-	uint32_t offset = civ3::write_saved_record(&p->io, p, block, buffer);
+	uint32_t offset = civ3::write_saved_record(p, p, block, buffer);
 	if (!offset) return 0;
 	write_lists(p->lists, buffer, offset);
 	const auto copy = [&](const void* from, uint32_t n) {
@@ -297,7 +288,7 @@ uint32_t civ3::game::player_write(civ3::Player* p, void* bytes) {
 		copy_landmass(p->unknown_160c);
 		copy_landmass(p->cities_on_landmass);
 	}
-	for (DataIO* io : {&p->culture.io, &p->espionage[0].io, &p->espionage[1].io}) {
+	for (DataIO* io : std::initializer_list<DataIO*>{&p->culture, &p->espionage[0], &p->espionage[1]}) {
 		const uint32_t n = io->write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset));
 		if (!n) return 0;
 		offset += n;
@@ -332,16 +323,16 @@ uint32_t civ3::game::player_read(civ3::Player* p, void* bytes) {
 	p->record_version = 0;
 	uint32_t offset;
 	if (civ3::save_minor() == 0) {
-		if (!civ3::read_saved_record(&p->io, p, oldest_block, buffer)) return 0;
+		if (!civ3::read_saved_record(p, p, oldest_block, buffer)) return 0;
 		offset = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p));
 		for (const civ3::SavedRange<Player>& run : oldest_runs) {
-			p->io.set_block(p, run);
+			p->set_block(p, run);
 			civ3::copy_saved(p, run, buffer + offset, civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(p)));
 			offset += civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(p));
 		}
 	} else {
 		const auto& range = civ3::save_major() < first_major_with_full_block ? short_block : block;
-		offset = civ3::read_saved_record(&p->io, p, range, buffer);
+		offset = civ3::read_saved_record(p, p, range, buffer);
 		if (!offset) return 0;
 	}
 	for (uint32_t k = 0; k < list_count; ++k) clear_list(&p->lists[k]);
@@ -421,7 +412,7 @@ uint32_t civ3::game::player_read(civ3::Player* p, void* bytes) {
 		if (civ3::save_major() >= first_major_with_160c) read_array(p->unknown_160c);
 		read_array(p->cities_on_landmass);
 	}
-	for (DataIO* io : {&p->culture.io, &p->espionage[0].io, &p->espionage[1].io}) {
+	for (DataIO* io : std::initializer_list<DataIO*>{&p->culture, &p->espionage[0], &p->espionage[1]}) {
 		const uint32_t n = io->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset));
 		if (!n) return 0;
 		offset += n;
@@ -475,7 +466,6 @@ civ3::Ring* civ3::rings::delete_with(Ring* ring, uint32_t flags) {
 	ring->start = 0;
 	ring->count = 0;
 	ring->changed = 0;
-	ring->vtable = CIV3_VTABLE(ring_vtable);
 	if (flags & 1) crt::operator_delete(ring);
 	return ring;
 }

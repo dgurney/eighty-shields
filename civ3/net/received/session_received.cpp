@@ -108,8 +108,8 @@ void audience_received(MpObject* self, AudienceMessage* message) {
 			GamePopup* popup = &popup_storage;
 			ui::construct_game_popup(popup);
 			audience_params(message->asker);
-			civ3::cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
-			int32_t chosen = ui::popup_show(civ3::cast<Popup*>(popup), 0, 0);
+			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
+			int32_t chosen = ui::popup_show(static_cast<Popup*>(popup), 0, 0);
 			if (chosen < 0) {
 				chosen = static_cast<int32_t>(AudienceAnswer::refused);
 			} else if (chosen == static_cast<int32_t>(AudienceAnswer::twenty_turns)) {
@@ -158,7 +158,7 @@ void audience_reply_received(MpObject* self, AudienceReplyMessage* message) {
 		return;
 	}
 	audience_params(message->asked);
-	Popup* form = civ3::cast<Popup*>(ui::get_popup_form());
+	Popup* form = static_cast<Popup*>(ui::get_popup_form());
 	const auto show = [&](const char* key) {
 		form->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, 0x4000, 0);
 	};
@@ -224,7 +224,7 @@ void player_upgrade_all(Player* self, int32_t type) {
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner != self->id || u->type != type) continue;
 		if (!units::can_perform_command(u, upgrade_command)) continue;
-		if (u == civ3::the_main_screen().current_unit && self->id == civ3::screen_player() &&
+		if (u == civ3::the_main_screen().current_unit_holder.current_unit && self->id == civ3::screen_player() &&
 		    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 			Unit* upgraded = units::upgrade(u, false);
 			ui::main_screen_select_unit(&the_main_screen(), upgraded, 0u);

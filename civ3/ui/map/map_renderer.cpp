@@ -861,7 +861,7 @@ void map_renderer_load_images(MapRenderer* self) {
 			// Without a jgl surface, the original writes at the read's result,
 			// taken as an address, where nothing here is: that ends the game.
 			if (!jgl && result) platform::fatal("offset into a null byte buffer");
-			uint8_t* const target = jgl ? raw_bytes(jgl->lock()) : nullptr;
+			uint8_t* const target = jgl ? raw_bytes(jgl->lock_pixels()) : nullptr;
 			const auto indices = platform::terrain_art::fog_indices();
 			std::memmove(target, indices.data(), indices.size());
 		} else if (art.special == Special::territory) {
@@ -880,7 +880,7 @@ void map_renderer_load_images(MapRenderer* self) {
 	// heap, the old ones deleted.
 	for (Sprite** sprites : {&self->resource_sprites, &self->resource_shadow_sprites}) {
 		if (Sprite* old = *sprites) {
-			old->delete_vector(delete_array);
+			old->delete_with(delete_array);
 			*sprites = nullptr;
 		}
 	}
@@ -888,9 +888,9 @@ void map_renderer_load_images(MapRenderer* self) {
 		// The shadows take the pictures' count of cells.
 		read(resolve(art_names().resources.ptr()));
 		JglSurface* jgl = surface->jgl_surface;
-		const int32_t cols = static_cast<int32_t>(jgl ? jgl->width() : 0) / 50;
+		const int32_t cols = static_cast<int32_t>(jgl ? jgl->get_width() : 0) / 50;
 		JglSurface* jgl2 = surface->jgl_surface;
-		const int32_t rows = static_cast<int32_t>(jgl2 ? jgl2->height() : 0) / 50;
+		const int32_t rows = static_cast<int32_t>(jgl2 ? jgl2->get_height() : 0) / 50;
 		const auto cells = [&](Sprite*& at) {
 			if (!cols || !rows) return;
 			const uint32_t count = static_cast<uint32_t>(cols) * static_cast<uint32_t>(rows);
@@ -956,7 +956,7 @@ Sprite* map_renderer_resource_sprite(MapRenderer* self, int32_t icon, bool shado
 void map_renderer_free_resource_sprites(MapRenderer* self) {
 	for (Sprite** sprites : {&self->resource_sprites, &self->resource_shadow_sprites}) {
 		if (Sprite* array = *sprites) {
-			array->delete_vector(delete_array);
+			array->delete_with(delete_array);
 			*sprites = nullptr;
 		}
 	}
@@ -976,8 +976,7 @@ MapRenderer* map_renderer_base_delete(MapRenderer* self, uint32_t flags) {
 // A surface with the base's vtable, no grid nor range shown, both colours
 // none (-1), no tile to show the range around and no map.
 MapRenderer* map_renderer_base_construct(MapRenderer* self) {
-	engine::surface_construct(self->surface());
-	self->vtable() = CIV3_VTABLE(map_renderer_base_vtable);
+	engine::surface_construct(self);
 	self->grid = 0;
 	self->range_shown = 0;
 	self->grid_color = 0xffffffffu;
@@ -1289,14 +1288,14 @@ void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surfac
 	Clip* area = self->area();
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
-	if (the_city_form().open) engine::surface_fill_rect(self->surface(), area, 0x80000000);
+	if (the_city_form().is_open) engine::surface_fill_rect(self->surface(), area, 0x80000000);
 	civ3::ui::map_renderer_base_forward(self, player, self->surface(), a2);
 	if (!static_cast<uint8_t>(self->clean_map())) {
 		civ3::ui::main_screen_draw_city_hud(&civ3::the_main_screen(), self->surface());
 		civ3::ui::main_screen_draw_colony_labels(&civ3::the_main_screen(), self->surface());
 	}
 	JglSurface* jgl = self->surface()->jgl_surface;
-	Clip* changed = jgl ? jgl->bounds() : nullptr;
+	Clip* changed = jgl ? jgl->bounds_rect() : nullptr;
 	engine::surface_copy_rects(self->surface(), surface, changed, area);
 }
 
@@ -1340,7 +1339,7 @@ void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surfa
 	const uint32_t bottom = joined->bottom;
 	joined->bottom = static_cast<int32_t>(bottom + static_cast<uint32_t>(tile_height(game_map)));
 	JglSurface* jgl = surface->jgl_surface;
-	Clip* bounds = jgl ? jgl->clip() : nullptr;
+	Clip* bounds = jgl ? jgl->clip_rect() : nullptr;
 	civ3::set_rect(joined, civ3::get_rect(joined).intersect(civ3::get_rect(bounds)));
 	engine::surface_copy_same_rect(self->surface(), surface, joined);
 	civ3::ui::map_renderer_draw_fog(self, player, surface, reinterpret_cast<int32_t*>(joined));
@@ -1783,7 +1782,7 @@ MapRenderer* map_renderer_construct(MapRenderer* self) {
 	for (const auto field : own_sprites) engine::sprite_construct(&(self->*field));
 	for (const SpriteArray& a : sprite_arrays)
 		crt::eh_vector_constructor_iterator(a.at(self, 0), sprite_size, a.count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
-	self->vtable() = CIV3_VTABLE(map_renderer_vtable);
+	new (self) MapRenderer;
 	self->city = 0;
 	self->unknown_3e98 = 0;
 	civ3::set_rect(self->area(), {});
@@ -1800,12 +1799,11 @@ MapRenderer* map_renderer_construct(MapRenderer* self) {
 }
 
 void map_renderer_destruct(MapRenderer* self) {
-	self->vtable() = CIV3_VTABLE(map_renderer_vtable);
 	// The resources' arrays, through their first sprite's vector deleting
 	// destructor, as map_renderer_free_resource_sprites does.
 	for (Sprite** sprites : {&self->resource_sprites, &self->resource_shadow_sprites}) {
 		if (Sprite* array = *sprites) {
-			array->delete_vector(delete_array);
+			array->delete_with(delete_array);
 			*sprites = nullptr;
 		}
 	}
@@ -1819,7 +1817,6 @@ void destroy_map_renderer_sprites(MapRenderer* self) {
 		crt::eh_vector_destructor_iterator(a->at(self, 0), sprite_size, a->count, code_of<&engine::sprite_destruct>());
 	for (auto at = std::rbegin(own_sprites); at != std::rend(own_sprites); ++at) {
 		Sprite* sprite = &(self->**at);
-		sprite->vtable = CIV3_VTABLE(sprite_vtable);
 		engine::sprite_release(sprite);
 	}
 	engine::surface_destruct(self->surface());

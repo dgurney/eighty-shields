@@ -56,7 +56,7 @@ int32_t& civ_of(PlayerSetup* self, int32_t k) { return self->civs[k]; }
 } // namespace
 
 PlayerSetup* player_setup_screen_construct(PlayerSetup* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	civ3::engine::surface_construct(&self->leader_surface);
 	leader_art_construct(&self->leader);
 	civ3::engine::sprite_construct(&self->background);
@@ -67,15 +67,13 @@ PlayerSetup* player_setup_screen_construct(PlayerSetup* self) {
 		button_construct(b);
 	civ3::engine::surface_construct(&self->hit_map);
 	crt::eh_vector_constructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, ::civ3::code_of<&::civ3::ui::player_setup_picker_construct>(), civ3::code_of<&civ3::ui::picker_destruct_thunk>());
-	self->form.window.vtable = CIV3_VTABLE(player_setup_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(player_setup_surface_vtable);
+	new (self) civ3::PlayerSetup;
 	self->free_civs = nullptr;
 	return self;
 }
 
 void player_setup_screen_destruct(PlayerSetup* self) {
-	self->form.window.vtable = CIV3_VTABLE(player_setup_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(player_setup_surface_vtable);
+	new (self) civ3::PlayerSetup;
 	crt::eh_vector_destructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, civ3::code_of<&civ3::ui::picker_destruct_thunk>());
 	civ3::engine::surface_destruct(&self->hit_map);
 	for (Button* b : {&self->limits_button, &self->description_button, &self->back_button, &self->ok_button})
@@ -83,12 +81,11 @@ void player_setup_screen_destruct(PlayerSetup* self) {
 	for (Sprite* sprites : {&self->custom_leader_buttons[0], &self->description_box[0]})
 		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	for (Sprite* s : {&self->leader_frame, &self->background}) {
-		s->vtable = CIV3_VTABLE(sprite_vtable);
 		civ3::engine::sprite_release(s);
 	}
 	leader_art_destruct(&self->leader);
 	civ3::engine::surface_destruct(&self->leader_surface);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 PlayerSetup* player_setup_delete(PlayerSetup* self, int32_t flags) {
@@ -98,12 +95,12 @@ PlayerSetup* player_setup_delete(PlayerSetup* self, int32_t flags) {
 }
 
 PlayerSetup* player_setup_delete_from_surface(Surface* surface, int32_t flags) {
-	return player_setup_delete(civ3::cast<PlayerSetup*>(Form::from_surface(surface)), flags);
+	return player_setup_delete(static_cast<PlayerSetup*>(Form::from_surface(surface)), flags);
 }
 
 PlayerSetupPicker* player_setup_picker_construct(PlayerSetupPicker* self) {
 	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(self));
-	self->picker.vtable = CIV3_VTABLE(player_setup_picker_vtable);
+	new (self) PlayerSetupPicker;
 	return self;
 }
 
@@ -112,11 +109,11 @@ int32_t player_setup_screen_run(PlayerSetup* self, int32_t* civ_out, int32_t* ci
 	self->civs = civs;
 	std::memmove(raw_bytes(&self->custom_leader), raw_bytes(leader), sizeof(CustomLeader));
 	player_setup_load_art(self, new_game);
-	window_open(civ3::cast<Window*>(self), 0u);
+	window_open(static_cast<Window*>(self), 0u);
 	for (Button* b : {&self->back_button, &self->ok_button, &self->description_button, &self->limits_button})
-		civ3::cast<::civ3::Window*>(b)->open(0);
+		static_cast<::civ3::Window*>(b)->open(0);
 	civ3::ui::close_popups(false);
-	civ3::cast<::civ3::Window*>(self)->run_polled(0, ::civ3::code_of<&::civ3::ui::player_setup_animate>(), nullptr);
+	static_cast<::civ3::Window*>(self)->run_polled(0, ::civ3::code_of<&::civ3::ui::player_setup_animate>(), nullptr);
 	player_setup_place_players(self);
 	// The choices kept: the difficulty and the aggression, the limits (a
 	// turn limit of 1 to 1000, 540 for none) and the victory conditions,
@@ -156,7 +153,7 @@ int32_t player_setup_screen_run(PlayerSetup* self, int32_t* civ_out, int32_t* ci
 	for (uint32_t k = 0; k < 3; ++k) civ3::engine::sprite_release(&self->description_box[k]);
 	if (self->civilization != civ3::the_scenario().civilization_count) leader_art_close(&self->leader);
 	civ3::engine::sprite_release(&self->background);
-	civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 	player_setup_current() = 0;
 	return self->result == 0 ? 1 : -1;
 }
@@ -165,9 +162,9 @@ uint32_t player_setup_animate() {
 	PlayerSetup* self = player_setup_current();
 	self->leader_time = leader_art_draw(&self->leader, self->leader_time, &self->leader_surface);
 	if (self->civilization != civ3::the_scenario().civilization_count)
-		civ3::engine::surface_copy_at(&self->leader_surface, &self->form.surface, 0x19e, 0x19);
+		civ3::engine::surface_copy_at(&self->leader_surface, self, 0x19e, 0x19);
 	civ3::engine::pump_messages_idle();
-	civ3::cast<::civ3::Window*>(self)->present();
+	static_cast<::civ3::Window*>(self)->present();
 	return 1;
 }
 
@@ -307,7 +304,7 @@ void player_setup_fill_lists(PlayerSetup* self) {
 			PlayerSetupPicker* p = &self->pickers[k];
 			const int32_t x = k / per_column * width + 0x295, y = k % per_column * row + 0x77;
 			const auto add = [&](const char* text, int32_t value) {
-				civ3::ui::picker_add(&p->picker, text, value);
+				civ3::ui::picker_add(p, text, value);
 			};
 			const auto none = [&] { add(civ3::labels::get(0x354), 0); };
 			const auto random = [&] { add(civ3::labels::get(0x884), civ3::the_scenario().civilization_count); };
@@ -334,18 +331,18 @@ void player_setup_fill_lists(PlayerSetup* self) {
 			p->x = x;
 			p->y = y;
 			p->height = 100;
-			civ3::ui::picker_create(&p->picker, x, y, width, 100, civ3::cast<civ3::Window*>(self), 0);
+			civ3::ui::picker_create(p, x, y, width, 100, static_cast<civ3::Window*>(self), 0);
 			// The drop list's row area, by its vbtable's third entry.
-			ListBoxBase* font_list = p->picker.drop()->box()->base();
+			ListBoxBase* font_list = p->drop()->box()->base();
 			DrawingFont* list_font = civ3::ui::font_get(0xe, 0);
 			ui::list_part_set_fonts(font_list, list_font, nullptr, nullptr);
-			Surface* font_surface = &p->picker.field.form.surface;
+			Surface* font_surface = &p->field;
 			DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
 			engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
 			civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(p));
 			if (has_human_leader() && (self->fixed_players & civ3::bit(k))) {
 				civ3::ui::picker_enable(civ3::cast<civ3::Picker*>(p), 0);
-				civ3::ui::picker_field_close(&p->picker);
+				civ3::ui::picker_field_close(p);
 			}
 		}
 	}

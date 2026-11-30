@@ -21,10 +21,10 @@ const char* rules_file_name(RulesHeader* header, bool own);
 // The BIQ data emptied (0x005940f0): no folder, every section's array and
 // count none, FLAV's object made anew, GAME and RULE reset, VER# 12.8
 // without a description or title, no section loaded, and no default rules.
-void set_up(Scenario* s);
+void set_up(ScenarioBase* s);
 // FLAV's object deleted and made anew (0x00595a70), or none where the
 // allocation fails.
-void renew_flavors(Scenario* s);
+void renew_flavors(ScenarioBase* s);
 // The "BIC " record's size (0x0059a270): its block from biq_size to the
 // file's name, with its header, and the BIQ data's bytes.
 uint32_t record_size(Scenario* s);

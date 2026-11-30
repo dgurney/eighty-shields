@@ -300,9 +300,9 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 				const char* const name = ui::picker_selected_text(picker);
 				const int32_t width =
 					std::max<int32_t>(static_cast<int32_t>(surface_text_width(surface, name)) + 30, 200);
-				ui::picker_create(picker, x, y, width, 0x138, civ3::cast<Window*>(surface->delegate_window()), 7);
+				ui::picker_create(picker, x, y, width, 0x138, static_cast<Window*>(surface->delegate_window()), 7);
 				DrawingFont* none = nullptr;
-				surface_set_font(&picker->field.form.surface, surface->fonts[surface->draw_style], none, none, none);
+				surface_set_font(&picker->field, surface->fonts[surface->draw_style], none, none, none);
 				ui::picker_reset(dropdown_list());
 				x = static_cast<int32_t>(static_cast<uint32_t>(x) + ui::picker_field_width(picker));
 			}

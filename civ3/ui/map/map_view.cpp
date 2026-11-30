@@ -111,7 +111,7 @@ Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) 
 			}
 			const int32_t a = u->animation.kind;
 			if ((a >= 3 && a <= 6) || a == 9) return u;
-			if (u == civ3::the_main_screen().current_unit && u->owner == self->screen_player && !u->automated)
+			if (u == civ3::the_main_screen().current_unit_holder.current_unit && u->owner == self->screen_player && !u->automated)
 				return u;
 			if (u->container != -1) continue;
 			int32_t hp = units::max_hit_points(u) - u->damage;
@@ -161,13 +161,13 @@ void screen_shake() {
 	// The surface's picture drawn on itself, moved, through its DC (StretchBlt
 	// in the original): the main screen's, then the turn window's.
 	const auto blit = [&](JglSurface* jgl) {
-		const uint32_t from = jgl->device_context();
-		const uint32_t to = jgl->device_context();
+		const uint32_t from = jgl->hold_dc();
+		const uint32_t to = jgl->hold_dc();
 		const int32_t x = shake_x(), y = shake_y();
 		platform::surface::blit(to, {x, y, x + w, y + h}, from, {0, 0, w, h});
 	};
 	blit(drawing_surface(the_main_screen().surface()));
-	blit(drawing_surface(&the_main_screen().turn_window.surface));
+	blit(drawing_surface(&the_main_screen().turn_window));
 	shake_x_back() = !shake_x_back();
 	shake_y_back() = !shake_y_back();
 }
@@ -207,7 +207,7 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 	constexpr int32_t never = 9999;
 	if (!surface) surface = self ? self->surface() : nullptr;
 	Surface* target = surface;
-	if (engine::window_shown(&the_advisors().form.window)) return;
+	if (engine::window_shown(&the_advisors())) return;
 	if (JglSurface* jgl = drawing_surface(target)) jgl->get_clip(clip);
 	if (JglSurface* jgl = drawing_surface(target)) jgl->reset_clip();
 	LineRenderer* gl = &the_line_renderer();

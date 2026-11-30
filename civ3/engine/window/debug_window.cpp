@@ -16,14 +16,13 @@ namespace civ3::engine {
 namespace {
 
 void set_vtables(DebugWindow* self) {
-	self->form.window.vtable = CIV3_VTABLE(debug_window_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(debug_window_surface_vtable);
+	new (self) civ3::engine::DebugWindow;
 }
 
 } // namespace
 
 DebugWindow* debug_window_construct(DebugWindow* self) {
-	form_construct(&self->form);
+	form_construct(self);
 	font_construct(&self->font);
 	timer_construct(&self->timer);
 	set_vtables(self);
@@ -37,9 +36,8 @@ void debug_window_destruct(DebugWindow* self) {
 	set_vtables(self);
 	debug_window_reset(self);
 	timer_destruct(&self->timer);
-	self->font.vtable = CIV3_VTABLE(font_vtable);
 	font_release(&self->font);
-	form_destruct(&self->form);
+	form_destruct(self);
 }
 
 DebugWindow* debug_window_delete(DebugWindow* self, uint32_t flags) {
@@ -50,7 +48,7 @@ DebugWindow* debug_window_delete(DebugWindow* self, uint32_t flags) {
 
 // The surface's deleting destructor jumps to the window's with the same flag.
 DebugWindow* debug_window_surface_delete(Surface* surface, uint32_t flags) {
-	return debug_window_delete(civ3::cast<DebugWindow*>(Form::from_surface(surface)), flags);
+	return debug_window_delete(static_cast<DebugWindow*>(Form::from_surface(surface)), flags);
 }
 
 uint32_t debug_window_initialize() {

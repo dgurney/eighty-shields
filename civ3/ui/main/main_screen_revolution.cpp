@@ -121,8 +121,8 @@ void main_screen_confirm_revolution(MainScreen* screen) {
 		return;
 	}
 	civ3::ui::construct_game_popup(popup_local);
-	net::set_base_script_text(&popup_local->popup, ::source_literals::str_confirm_revolution.ptr());
-	if (static_cast<uint32_t>(civ3::ui::popup_show(&popup_local->popup, 0, 0)) == 0) {
+	net::set_base_script_text(popup_local, ::source_literals::str_confirm_revolution.ptr());
+	if (static_cast<uint32_t>(civ3::ui::popup_show(popup_local, 0, 0)) == 0) {
 		if (civ3::net::is_multiplayer())
 			net::start_revolution(&the_mp_object(), who());
 		else

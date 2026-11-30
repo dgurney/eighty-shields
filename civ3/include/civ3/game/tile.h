@@ -13,11 +13,14 @@ struct Unit;
 
 // The objects of the lists of the colonies, airbases, radar towers and
 // outposts, by the tile's `building`, as far as the tile reads them.
-struct MapBuilding {
+struct MapBuilding : DataIO, IdItem {
 	static constexpr bool partial = true;
 
-	DataIO io;                  // 0x00, its record
-	vptr item_vtable;                  // 0x1c, the list-item base's, whose address its list holds
+	// The DataIO base: 0x00, its record
+	const DataIO& io() const { return *this; }
+	MapBuilding(const char* fourcc, const SavedRange<MapBuilding>& block);
+	// The list-item base: 0x1c, whose address its list holds
+	Vtable item_vtable() const { return item_class(); }
 	int32_t id;                        // 0x20, its slot in its list
 	union {
 		int16_t x;                     // 0x24
@@ -36,6 +39,51 @@ struct MapBuilding {
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, holder, airlifted)
 	CIV3_SAVE_FIELDS((id, 0x20, 0x4), (x, 0x24, 0x2), (y, 0x28, 0x2), (owner, 0x2c, 0x1), (holder, 0x2c, 0x2),
 	                 (airlifted, 0x30, 0x1))
+};
+
+struct VictoryLocation : MapBuilding {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	VictoryLocation();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+};
+
+struct RadarTower : MapBuilding {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	RadarTower();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+};
+
+struct Outpost : MapBuilding {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	Outpost();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+};
+
+struct Airfield : MapBuilding {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	Airfield();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+};
+
+struct Colony : MapBuilding {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	Colony();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
 };
 
 // The record's block of a colony, an outpost, a radar tower and a victory
@@ -186,23 +234,23 @@ void reset(Tile* t, int32_t type);
 // The base's.
 namespace base {
 
-void destruct(Tile* t);
-Tile* scalar_deleting_destructor(Tile* t, uint32_t flags);
-bool has_railroad(Tile* t, uint32_t player);
-bool has_road(Tile* t, uint32_t player);
-uint32_t get_overlays(Tile* t, uint32_t player);
+void destruct(TileBase* t);
+TileBase* scalar_deleting_destructor(TileBase* t, uint32_t flags);
+bool has_railroad(TileBase* t, uint32_t player);
+bool has_road(TileBase* t, uint32_t player);
+uint32_t get_overlays(TileBase* t, uint32_t player);
 // Clearing a road clears the railroad too.
-void clear_flags(Tile* t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
+void clear_flags(TileBase* t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
 // Setting an overlay sets or clears those it goes with or excludes.
-void set_flags(Tile* t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
-void set_resource(Tile* t, int32_t v);
+void set_flags(TileBase* t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
+void set_resource(TileBase* t, int32_t v);
 // -1, after asking get_city or get_building.
-int32_t city_owner(Tile* t);
-int32_t building_owner(Tile* t);
+int32_t city_owner(TileBase* t);
+int32_t building_owner(TileBase* t);
 // The terrain and its base, then the map told of (x, y) unless both are -1.
-void set_terrain_at(Tile* t, int32_t type, int32_t x, int32_t y);
+void set_terrain_at(TileBase* t, int32_t type, int32_t x, int32_t y);
 // The base's fields, the version and the terrain.
-void reset(Tile* t, int32_t type);
+void reset(TileBase* t, int32_t type);
 
 } // namespace base
 
@@ -335,7 +383,6 @@ void set_flags_by(Tile* t, int32_t kind, uint32_t mask, int32_t x, int32_t y, Un
 namespace civ3::game {
 
 civ3::Tile* tile_construct(civ3::Tile* t);
-civ3::Tile* tile_base_construct(civ3::Tile* t);
 uint32_t tile_record_size(DataIO* io);
 uint32_t tile_read(DataIO* io, void* bytes);
 uint32_t tile_write(DataIO* io, void* bytes);

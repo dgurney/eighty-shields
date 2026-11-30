@@ -69,9 +69,9 @@ void show_bar(MilitaryAdvisor* self, bool mine, uint32_t k, bool more, int32_t r
 		civ3::ui::scroll_bar_set_range(bar, 0, range);
 		range_at = range;
 		civ3::ui::scroll_bar_set_position(bar, scroll);
-		if (!civ3::engine::window_shown(civ3::cast<Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
+		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
-		civ3::cast<Window*>(bar)->close();
+		static_cast<Window*>(bar)->close();
 		range_at = 0;
 	}
 }
@@ -94,9 +94,9 @@ void arrange_bar(ScrollBar* bar, int32_t& range, int32_t& page, bool more, int32
 		civ3::ui::scroll_bar_set_range(bar, 0, count - 6);
 		range = count - 6;
 		civ3::ui::scroll_bar_set_position(bar, page);
-		if (!civ3::engine::window_shown(civ3::cast<Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
+		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
-		civ3::cast<Window*>(bar)->close();
+		static_cast<Window*>(bar)->close();
 		range = 0;
 	}
 }
@@ -287,7 +287,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 		rows->listed = 1;
 	}
 	if (made()) {
-		for (uint32_t k = 0; k < 6; ++k) screen->row_bars[p != civ3::screen_player()][k].form.window.close();
+		for (uint32_t k = 0; k < 6; ++k) screen->row_bars[p != civ3::screen_player()][k].close();
 		int32_t i = 0;
 		for (; i < static_cast<int32_t>(rows->row_count); ++i)
 			if (i >= page && i < page + 6) military_advisor_draw_type_row(self, i, i - page, p);
@@ -300,7 +300,7 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 	// The palette, where the original's frame has it.
 	uint8_t palette_storage[0x300]{};
 	uint8_t* const palette = palette_storage;
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	const bool mine = p == civ3::screen_player();
 	MilitaryAdvisor* screen = self;
 	UnitRows* rows = mine ? &screen->our_rows : &screen->shown_rows;
@@ -360,24 +360,24 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 
 void military_advisor_draw(MilitaryAdvisor* self) {
 	MilitaryAdvisor* screen = self;
-	Surface* surface = &screen->form()->surface;
+	Surface* surface = screen->form();
 	civ3::engine::opengl_init(&the_line_renderer(), self ? surface : nullptr);
 	for (uint32_t k = 0; k < 6; ++k) {
 		for (Button* button : {&screen->our_city_buttons[k], &screen->our_type_buttons[k],
 		                       &screen->shown_city_buttons[k], &screen->shown_type_buttons[k]})
-			button->control.form.window.close();
+			button->close();
 	}
 	for (uint32_t k = 0; k < 2; ++k) {
-		screen->our_list_buttons[k].control.form.window.close();
-		screen->shown_list_buttons[k].control.form.window.close();
+		screen->our_list_buttons[k].close();
+		screen->shown_list_buttons[k].close();
 	}
-	engine::WindowSurface* image = civ3::cast<civ3::engine::WindowSurface*>(self->form()->surface.jgl_surface);
-	civ3::engine::form_clear(civ3::cast<civ3::Form*>(self), image ? image->clear_colour() : 0xffu);
+	engine::WindowSurface* image = civ3::cast<civ3::engine::WindowSurface*>(self->form()->jgl_surface);
+	civ3::engine::form_clear(static_cast<civ3::Form*>(self), image ? image->get_clear_colour() : 0xffu);
 	const auto background = [&] { return advisor_background().jgl_surface; };
 	uint32_t width = 0, height = 0;
 	if (background()) {
-		height = civ3::cast<civ3::engine::WindowSurface*>(background())->height();
-		if (background()) width = civ3::cast<civ3::engine::WindowSurface*>(background())->width();
+		height = civ3::cast<civ3::engine::WindowSurface*>(background())->get_height();
+		if (background()) width = civ3::cast<civ3::engine::WindowSurface*>(background())->get_width();
 	}
 	civ3::engine::surface_copy_same_area(&advisor_background(), self ? surface : nullptr, 0x42, self->screen_top, width - 0x42, height);
 	const auto say_hidden = [&] {
@@ -386,7 +386,7 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 		advisor_say_snippet(&the_advisor_words(), 2, civ3::temp_str().ptr());
 	};
 	const auto sees = [&](int32_t owner) { return owner == civ3::screen_player() || debug_bit(8) || (player(civ3::screen_player())->contact[owner] & Player::military_map); };
-	const auto map = [&](bool redraw, int32_t x, int32_t y) { military_advisor_draw_map(civ3::cast<Form*>(self), redraw, x, y); };
+	const auto map = [&](bool redraw, int32_t x, int32_t y) { military_advisor_draw_map(static_cast<Form*>(self), redraw, x, y); };
 	Unit* unit = self->hovered_unit;
 	City* city = self->hovered_city;
 	const auto fire = [&](auto& last, auto now) {
@@ -441,7 +441,7 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 		military_advisor_list_by_type(self, shown);
 	}
 	civ3::ui::military_advisor_arrange(self);
-	civ3::ui::advisor_draw(civ3::cast<civ3::Advisor*>(self));
+	civ3::ui::advisor_draw(static_cast<civ3::Advisor*>(self));
 }
 
 // The player the screen shows (0x00574cd0), or -1.

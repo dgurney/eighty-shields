@@ -148,7 +148,7 @@ char* civ3::paths::scenario_ptw_folder(Scenario* scenario) {
 
 // ------------------------------------------------------------ the scenario's folder
 
-void civ3::paths::scenario_set_folder(Scenario* scenario, const char* path) {
+void civ3::paths::scenario_set_folder(ScenarioBase* scenario, const char* path) {
 	std::string dir = text(path).substr(0, max_path - 1);
 	if (!dir.empty() && dir.back() != '\\') {
 		if (const size_t dot = dir.rfind('.'); dot != std::string::npos) dir.resize(dot);

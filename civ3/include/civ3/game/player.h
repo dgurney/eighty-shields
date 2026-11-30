@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/guest/override.h"
@@ -23,20 +22,23 @@ struct TripleNode;
 
 // A node of a TripleList: three dwords, linked both ways.
 struct TripleNode {
-	vptr vtable;                       // 0x00, 1 slot: its scalar deleting destructor
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// Slot 0, its scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	int32_t item[3];                   // 0x04
 	TripleNode* next;            // 0x10
 	TripleNode* prev;            // 0x14
 	CIV3_FIELDS(vtable, item, next, prev)
-
-	enum Slot : uint32_t { deleting_destructor_slot = 0 };
-	CIV3_VIRTUAL(delete_with, deleting_destructor_slot, void(uint32_t))
 };
 
 // A list of three-dword items, of which a player has three arrays of 32, one
 // list per other player; its methods are hand-written (triple_list below).
 struct TripleList {
-	vptr vtable;                       // 0x00, 1 slot: its scalar deleting destructor
+	// Its vtable's one slot, its scalar deleting destructor, is called by
+	// nothing.
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t count;                     // 0x04
 	TripleNode* head;            // 0x08
 	TripleNode* tail;            // 0x0c
@@ -45,8 +47,13 @@ struct TripleList {
 
 // A player's culture: a record of its own, "CULT", of 0x1c to 0x2b, with
 // the base DataIO's vtable methods.
-struct Culture {
-	DataIO io;                  // 0x00
+struct Culture : DataIO {
+	// The DataIO base: 0x00
+	const DataIO& io() const { return *this; }
+	Culture();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
 	int32_t level;                     // 0x1c, of the RULE's culture levels (culture_add_turn)
 	int32_t total;                     // 0x20, the culture points, never below none
 	int32_t per_turn;                  // 0x24, its cities' culture of the last turn, never below none
@@ -60,8 +67,16 @@ inline constexpr SavedRange<Culture> culture_block = CIV3_SAVED(Culture, level, 
 // A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
 // to 0x3b, the diplomat's (kind 1) and the spy's (2), with the mission it
 // runs. Its constructor is not hand-written.
-struct Espionage {
-	DataIO io;                  // 0x00
+struct Espionage : DataIO {
+	// The DataIO base: 0x00
+	const DataIO& io() const { return *this; }
+	explicit Espionage(int32_t kind);
+	// Only the vtable: the array's slots are made as the two kinds.
+	Espionage() = default;
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+	virtual uint8_t can_run_mission();
 	int32_t owner;                     // 0x1c, the player; -1 from the constructor
 	uint8_t chance;                    // 0x20, of the mission's success, in percent
 	uint8_t unknown_21[3];             // 0x21
@@ -78,14 +93,28 @@ struct Espionage {
 	// The vtable's slot after DataIO's five: whether it can act (its
 	// owner's capital and diplomacy's tech, or its intelligence agency).
 	static constexpr uint32_t can_act = 0x14;
-	CIV3_VIRTUAL(can_run_mission, can_act, uint8_t())
+
+};
+
+struct SpyEspionage : Espionage {
+	SpyEspionage();
+	Vtable dataio_class() const override;
+	uint8_t can_run_mission() override;
+};
+
+struct DiplomatEspionage : Espionage {
+	DiplomatEspionage();
+	Vtable dataio_class() const override;
+	uint8_t can_run_mission() override;
 };
 
 inline constexpr SavedRange<Espionage> espionage_block = CIV3_SAVED(Espionage, owner, cost);
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.
 struct Ring {
-	vptr vtable;                       // 0x000, 2 slots
+	// Its vtable's slots are called by nothing.
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint8_t changed;                   // 0x004
 	uint8_t pad0[3];
 	int32_t start;                     // 0x008, the first item's index
@@ -108,27 +137,35 @@ struct PlayerHashBucket {
 static_assert(offsetof(PlayerHashBucket, value) == 4);
 static_assert(sizeof(PlayerHashBucket) == 8);
 
-struct PlayerHash {
-	vptr vtable;                       // 0x00, 7 slots
+// The hash's base, whose vtable (player_hash_base_vtable) has its
+// destructor and pure slots, and the hash (player_hash_vtable).
+struct PlayerHashBase {
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	virtual void allocate_buckets();
+	virtual void grow_buckets();
+	virtual bool is_too_full();
+	virtual uint32_t bucket_for(int32_t key);
 	PlayerHashBucket* buckets;   // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
 	int32_t count;                     // 0x08
 	int32_t bucket_count;              // 0x0c
 	uint32_t mask;                     // 0x10, 0x1f from the constructor
 	CIV3_FIELDS(vtable, buckets, count, bucket_count, mask)
 
-	// The vtable's slots (thiscall): its first 32 buckets, empty (allocate);
-	// the buckets doubled and halved, with the keys put back (grow, shrink:
-	// where it has 64 or more and is half full or less); whether it is more
-	// than half full, which grows it before a key goes in (too_full); and a
-	// key's first bucket ((key) -> index).
-	static constexpr uint32_t allocate = 0x04, grow = 0x08, shrink = 0x0c, too_full = 0x10, key_index = 0x18;
 	// A bucket's bytes, its key first.
 	static constexpr uint32_t bucket_size = sizeof(PlayerHashBucket);
+};
 
-	CIV3_VIRTUAL(allocate_buckets, allocate, void())
-	CIV3_VIRTUAL(grow_buckets, grow, void())
-	CIV3_VIRTUAL(is_too_full, too_full, bool())
-	CIV3_VIRTUAL(bucket_for, key_index, uint32_t(int32_t))
+// The hash's slots that are called through it (thiscall): its first 32
+// buckets, empty (allocate); the buckets doubled, with the keys put back
+// (grow); whether it is more than half full, which grows it before a key
+// goes in (too_full); and a key's first bucket ((key) -> index).
+struct PlayerHash : PlayerHashBase {
+	Vtable class_vtable() const override;
+	void allocate_buckets() override;
+	void grow_buckets() override;
+	bool is_too_full() override;
+	uint32_t bucket_for(int32_t key) override;
 };
 
 // A player, of a class with an abstract base: the base
@@ -137,8 +174,42 @@ struct PlayerHash {
 // data after it: the lists, the arrays the pointers at 0x15dc to 0x1618
 // hold, the three records of the culture and espionage, the research goals
 // and nine dwords. "Other" indexes another player.
-struct Player {
-	DataIO io;                  // 0x0000, "LEAD"; its vtable is the player's
+struct PlayerBase : DataIO {
+	// The DataIO base: 0x0000, "LEAD"; its vtable is the player's
+	const DataIO& io() const { return *this; }
+	PlayerBase();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
+	virtual uint8_t accepts_converted_city(City*);
+	virtual int32_t attitude_toward(int32_t, int32_t);
+	virtual void balance_rates();
+	virtual int32_t best_government();
+	virtual int32_t choose_research(uint32_t);
+	virtual void cities_rush_unit();
+	virtual void consider_mobilization();
+	virtual void consider_revolution();
+	virtual int32_t consider_trade(TripleList*, TripleList*, int32_t, uint32_t, uint32_t, bool, bool, int32_t*, int32_t*, int32_t*);
+	virtual uint8_t deal_ends(TripleNode*, TripleNode*, int32_t);
+	virtual int32_t eight();
+	virtual void expire_deals();
+	virtual void hold_meeting(int32_t, bool);
+	virtual void make_alliance_peace(int32_t);
+	virtual int32_t map_value(int32_t, bool);
+	virtual int32_t mood_toward(int32_t, int32_t);
+	virtual void negotiate_with(int32_t);
+	virtual void plan_espionage();
+	virtual void propose_treaties(int32_t);
+	virtual uint8_t razes_captured_city(City*);
+	virtual void recompute_landmasses(bool);
+	virtual int32_t relation_score(int32_t);
+	virtual uint8_t roll_to_declare_war(int32_t);
+	virtual int32_t tech_value(int32_t, bool, bool);
+	virtual Unit* unit_to_disband();
+	virtual void update_government();
+	virtual int32_t weakest_target_city(int32_t);
 	int32_t id;                        // 0x001c, the player's own index, 0 to 31
 	int32_t race;                      // 0x0020, a RACE record's index, -1 for none
 	int32_t unknown_24;                // 0x0024, compared with 0x1f [guess: power rank]
@@ -350,9 +421,9 @@ struct Player {
 	enum Slot : uint32_t {
 		scalar_deleting_destructor = 0x00, // (flags)
 		serialize = 0x04,                  // (write, bytes), DataIO's
-		write = 0x08,                      // (bytes) -> the bytes written, or 0
-		read = 0x0c,                       // (bytes) -> the bytes read, or 0
-		record_size = 0x10,                // () -> the record's bytes
+		write_slot = 0x08,                      // (bytes) -> the bytes written, or 0
+		read_slot = 0x0c,                       // (bytes) -> the bytes read, or 0
+		record_size_slot = 0x10,                // () -> the record's bytes
 		accepts_converted_city_slot = 0x14,     // (city) -> bool (players::accepts_converted_city)
 		razes_captured_city_slot = 0x18,        // (city) -> bool (players::razes_captured_city)
 		best_government_slot = 0x1c,            // () -> the GOVT the AI would pick, of those it has the tech for
@@ -397,35 +468,41 @@ struct Player {
 
 	bool is_at_war_with(uint32_t other) const { return at_war[static_cast<int32_t>(other)] != 0; }
 
-	CIV3_VIRTUAL(accepts_converted_city, accepts_converted_city_slot, uint8_t(City*))
-	CIV3_VIRTUAL(attitude_toward, attitude_toward_slot, int32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(balance_rates, balance_rates_slot, void())
-	CIV3_VIRTUAL(best_government, best_government_slot, int32_t())
-	CIV3_VIRTUAL(choose_research, choose_research_slot, int32_t(uint32_t))
-	CIV3_VIRTUAL(cities_rush_unit, cities_rush_unit_slot, void())
-	CIV3_VIRTUAL(compare_races, compare_races_slot, int32_t(int32_t))
-	CIV3_VIRTUAL(consider_mobilization, consider_mobilization_slot, void())
-	CIV3_VIRTUAL(consider_revolution, consider_revolution_slot, void())
-	CIV3_VIRTUAL(consider_trade, consider_trade_slot, int32_t(TripleList*, TripleList*, int32_t, uint32_t, uint32_t, bool, bool, int32_t*, int32_t*, int32_t*))
-	CIV3_VIRTUAL(deal_ends, deal_ends_slot, uint8_t(TripleNode*, TripleNode*, int32_t))
-	CIV3_VIRTUAL(eight, eight_slot, int32_t())
-	CIV3_VIRTUAL(expire_deals, expire_deals_slot, void())
-	CIV3_VIRTUAL(hold_meeting, hold_meeting_slot, void(int32_t, bool))
-	CIV3_VIRTUAL(make_alliance_peace, make_alliance_peace_slot, void(int32_t))
-	CIV3_VIRTUAL(map_value, map_value_slot, int32_t(int32_t, bool))
-	CIV3_VIRTUAL(mood_toward, mood_toward_slot, int32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(negotiate_with, negotiate_with_slot, void(int32_t))
-	CIV3_VIRTUAL(plan_espionage, plan_espionage_slot, void())
-	CIV3_VIRTUAL(propose_treaties, propose_treaties_slot, void(int32_t))
-	CIV3_VIRTUAL(razes_captured_city, razes_captured_city_slot, uint8_t(City*))
-	CIV3_VIRTUAL(recompute_landmasses, recompute_landmasses_slot, void(bool))
-	CIV3_VIRTUAL(relation_score, relation_score_slot, int32_t(int32_t))
-	CIV3_VIRTUAL(roll_to_declare_war, roll_to_declare_war_slot, uint8_t(int32_t))
-	CIV3_VIRTUAL(tech_value, tech_value_slot, int32_t(int32_t, bool, bool))
-	CIV3_VIRTUAL(unit_to_disband, unit_to_disband_slot, Unit*())
-	CIV3_VIRTUAL(update_government, update_government_slot, void())
-	CIV3_VIRTUAL(weakest_target_city, weakest_target_city_slot, int32_t(int32_t))
-	CIV3_VIRTUAL(would_trade_tech, would_trade_tech_slot, uint8_t(int32_t, int32_t))
+
+};
+
+struct Player : PlayerBase {
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint8_t accepts_converted_city(City*) override;
+	int32_t attitude_toward(int32_t, int32_t) override;
+	void balance_rates() override;
+	int32_t best_government() override;
+	int32_t choose_research(uint32_t) override;
+	void cities_rush_unit() override;
+	virtual int32_t compare_races(int32_t);
+	void consider_mobilization() override;
+	void consider_revolution() override;
+	int32_t consider_trade(TripleList*, TripleList*, int32_t, uint32_t, uint32_t, bool, bool, int32_t*, int32_t*, int32_t*) override;
+	uint8_t deal_ends(TripleNode*, TripleNode*, int32_t) override;
+	int32_t eight() override;
+	void expire_deals() override;
+	void hold_meeting(int32_t, bool) override;
+	void make_alliance_peace(int32_t) override;
+	int32_t map_value(int32_t, bool) override;
+	int32_t mood_toward(int32_t, int32_t) override;
+	void negotiate_with(int32_t) override;
+	void plan_espionage() override;
+	void propose_treaties(int32_t) override;
+	uint8_t razes_captured_city(City*) override;
+	void recompute_landmasses(bool) override;
+	int32_t relation_score(int32_t) override;
+	uint8_t roll_to_declare_war(int32_t) override;
+	int32_t tech_value(int32_t, bool, bool) override;
+	Unit* unit_to_disband() override;
+	void update_government() override;
+	int32_t weakest_target_city(int32_t) override;
+	virtual uint8_t would_trade_tech(int32_t, int32_t);
 };
 
 // The player's queries (civ3/game/player_queries.cpp).

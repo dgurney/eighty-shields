@@ -303,10 +303,10 @@ void Choice::count() {
 			return v + map::count_units_at(int32_t{o->x}, int32_t{o->y}, 2u, k, -1, -1);
 		};
 		if (where == land) {
-			strays_1 = strays_1 + (lacking(1, &City::defenders_wanted<>) < 0 ? 0 : lacking(1, &City::defenders_wanted<>));
-			strays_2 = strays_2 + (lacking(2, &City::is_metropolis<>) < 0 ? 0 : lacking(2, &City::is_metropolis<>));
+			strays_1 = strays_1 + (lacking(1, &City::defenders_wanted) < 0 ? 0 : lacking(1, &City::defenders_wanted));
+			strays_2 = strays_2 + (lacking(2, &City::is_metropolis) < 0 ? 0 : lacking(2, &City::is_metropolis));
 		}
-		strays_7 = strays_7 + (lacking(7, &City::is_city_or_larger<>) < 0 ? 0 : lacking(7, &City::is_city_or_larger<>));
+		strays_7 = strays_7 + (lacking(7, &City::is_city_or_larger) < 0 ? 0 : lacking(7, &City::is_city_or_larger));
 		if (!on_sea_of()) continue;
 		const auto at = [&](int32_t k) { return map::count_units_at(int32_t{o->x}, int32_t{o->y}, 2u, k, -1, -1); };
 		on_sea[8] = on_sea[8] + at(8);

@@ -84,7 +84,7 @@ void set_font(Surface* surface, uint32_t size) {
 // histograph's and the check box's headings. `title` is the title's box, a
 // local of the original's whose address the drawing passes on.
 void draw_texts(B* self, UiRect* title) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	engine::sprite_draw(&self->background, surface, 0, 0, nullptr);
 	set_font(surface, 0x18);
 	title->left = 0xf7;
@@ -110,14 +110,14 @@ void draw_texts(B* self, UiRect* title) {
 // rectangle's top left.
 void draw_button(B* self, uint32_t pictures, uint32_t rect, uint32_t state) {
 	UiRect* r = &self->rects[static_cast<int32_t>(rect)];
-	engine::sprite_draw(&self->buttons[static_cast<int32_t>(pictures + state)], &self->form.surface, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
+	engine::sprite_draw(&self->buttons[static_cast<int32_t>(pictures + state)], self, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
 }
 
 // The map view's place cleared to black and the view drawn in it.
 void draw_map(B* self) {
 	UiRect* rect = &self->rects[B::map_rect];
-	engine::form_fill_area(&self->form, rect, black);
-	map_view_draw(&self->view, &self->form.surface, rect, map_view_flags);
+	engine::form_fill_area(self, rect, black);
+	map_view_draw(&self->view, self, rect, map_view_flags);
 }
 
 // The turn shown found where there is none, the events then emptied (the
@@ -127,8 +127,8 @@ void find_turn(B* self) {
 	self->turn = replay::first_turn_caught_up(the_replay(), &self->view);
 	name_list_clear(&self->events.base()->rows);
 	self->events.base()->selected = 0;
-	self->events.top() = 0;
-	self->events.lines() = 0;
+	self->events.top = 0;
+	self->events.lines = 0;
 }
 
 // The histograph up to the turn shown (none for a turn before the first)
@@ -137,13 +137,13 @@ void find_turn(B* self) {
 // over. `rest` is that part's rectangle, a local of the original's whose
 // address the drawing passes on.
 void draw_progress(B* self, UiRect* rest) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	find_turn(self);
 	VictoryStatus* status = &the_victory_status();
 	if (self->the_picker()->chosen != -1) status->page = self->the_picker()->chosen;
 	const int32_t turn = civ3::cast<ReplayTurn*>(self->turn)->turn;
-	histograph_draw_graph(status, 0, turn > 0 ? turn : 0, civ3::cast<Surface*>(surface), graph_x, graph_y, graph_width, graph_height, true);
-	civ3::cast<::civ3::Window*>(self->events.window())->refresh();
+	histograph_draw_graph(status, 0, turn > 0 ? turn : 0, static_cast<Surface*>(surface), graph_x, graph_y, graph_width, graph_height, true);
+	static_cast<::civ3::Window*>(self->events.window())->refresh();
 	Replay* log = the_replay();
 	int32_t last = 1;
 	if (replay::last_turn_number(log) >= 1) last = replay::last_turn_number(log);
@@ -153,16 +153,7 @@ void draw_progress(B* self, UiRect* rest) {
 	rest->right = progress_right;
 	rest->bottom = progress_bottom;
 	engine::sprite_draw(&self->progress, surface, progress_x, progress_y, nullptr);
-	engine::form_fill_area(&self->form, rest, progress_left);
-}
-
-// A DATE local (game.h's Date) at `at` made and set to `turn`, and its
-// text added to the text buffer.
-Date* make_date(Date* date) {
-	engine::dataio_construct(&date->io);
-	date->io.vtable = CIV3_VTABLE(date_vtable);
-	date::construct(date);
-	return date;
+	engine::form_fill_area(self, rest, progress_left);
 }
 
 } // namespace
@@ -192,7 +183,7 @@ void replay_screen_popup_tick(B* self) {
 	if (!self->popup_open) return;
 	if (platform::timer::milliseconds() - self->popup_at <= popup_ms) return;
 	engine::tooltip_hide();
-	civ3::cast<::civ3::Window*>(self->popup_form)->close();
+	static_cast<::civ3::Window*>(self->popup_form)->close();
 	self->popup_open = 0;
 	draw_texts(self, title);
 	// The buttons plain, but play's on while it plays; the map before the
@@ -216,15 +207,15 @@ void replay_screen_add_date(B* self) {
 		// clear_rows_inline).
 		name_list_clear(&self->events.base()->rows);
 		self->events.base()->selected = 0;
-		self->events.top() = 0;
-		self->events.lines() = 0;
+		self->events.top = 0;
+		self->events.lines = 0;
 	}
 	const int32_t turn = civ3::cast<ReplayTurn*>(self->turn)->turn;
-	Date date_storage{};
-	Date* date = make_date(&date_storage);
+	Date date_storage;
+	Date* date = &date_storage;
 	date::set_turn(date, turn);
 	game::date_format(temp_str().ptr(), date);
-	engine::dataio_destruct(&date->io);
+	engine::dataio_destruct(date);
 }
 
 void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t remove) {
@@ -239,16 +230,16 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 	UiRect* rest = &rest_storage;
 	int32_t left = (civ3::the_scenario().screen_width - 0x400) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - 0x300) / 2;
-	if (!engine::window_shown(&self->form.window)) return;
+	if (!engine::window_shown(self)) return;
 	const uint8_t kind = entry->kind;
 	if (kind == Replay::scenario_placed) {
-		civ3::cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->refresh();
 	} else if (kind != Replay::territory && kind != Replay::city_founded_0) {
 		replay_screen_list_entry(self, entry, turn, remove);
 		if (self->locate.base()->selected) {
 			// The REPLAY_WIN popup over a side of the screen, a line from it to
 			// the entry's tile on the view, for a second.
-			Popup* popup = civ3::cast<Popup*>(self->popup_form);
+			Popup* popup = static_cast<Popup*>(self->popup_form);
 			popup->set_script_text(script_path().ptr(), ::source_literals::str_replay_win.ptr(), -1, 0, 0, 0);
 			popup->flags |= popup_flags;
 			MapView* view = &self->view;
@@ -275,9 +266,9 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 			popup_show(popup, 0, 0);
 			self->popup_at = platform::timer::milliseconds();
 			self->popup_open = 1;
-			civ3::cast<::civ3::Window*>(popup)->open(0);
+			static_cast<::civ3::Window*>(popup)->open(0);
 			engine::tooltip_hide();
-			civ3::cast<::civ3::Window*>(self)->present();
+			static_cast<::civ3::Window*>(self)->present();
 		}
 		if (!self->popup_open) {
 			draw_map(self);
@@ -293,8 +284,8 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t remove) {
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
-	Date date_storage{};
-	Date* date = make_date(&date_storage);
+	Date date_storage;
+	Date* date = &date_storage;
 	civ3::temp_str()[0] = 0;
 	engine::tooltip_hide();
 	ListBox* events = &self->events;
@@ -398,10 +389,10 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 		list_box_refresh(events);
 	}
 	list_box_select_row(events, self->rows - 2, 1);
-	engine::window_scroll_v_to(&events->window()->window, self->rows - 2);
-	civ3::cast<::civ3::Window*>(events->window())->refresh();
+	engine::window_scroll_v_to(events->window(), self->rows - 2);
+	static_cast<::civ3::Window*>(events->window())->refresh();
 	param(0, civ3::temp_str().ptr());
-	engine::dataio_destruct(&date->io);
+	engine::dataio_destruct(date);
 }
 
 } // namespace civ3::ui

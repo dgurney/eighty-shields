@@ -23,8 +23,8 @@ Window* selected(civ3::Window* window) {
 	return controls->first ? controls->cursor->control : nullptr;
 }
 
-void notify(WindowEventHook* hook) {
-	if (hook) hook->notify();
+void notify(SoundProxy* hook) {
+	if (hook) hook->play();
 }
 
 } // namespace
@@ -60,38 +60,10 @@ uint32_t window_key_up(civ3::Window* window, const uint32_t character) {
 
 namespace {
 
-struct PointerWindow : Window {
-	using Window::Window;
-	CIV3_VIRTUAL(region_left_double_click, 0x34, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(left_double_click, 0x98, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_left_double_click, 0xbc, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_right_double_click, 0x30, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(right_double_click, 0x9c, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_right_double_click, 0xc0, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_left_up, 0x3c, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(left_up, 0x74, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_left_up, 0xa4, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_left_down, 0x40, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(left_down, 0x78, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_left_down, 0xa8, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_left_released, 0x48, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(left_released, 0x7c, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_left_released, 0xac, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_right_up, 0x38, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(right_up, 0x80, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_right_up, 0xb0, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_right_down, 0x44, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(right_down, 0x84, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_right_down, 0xb4, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(region_right_released, 0x4c, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(right_released, 0x88, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_right_released, 0xb8, void(uint32_t, uint32_t))
-};
-
-using RegionHandler = uint32_t (PointerWindow::*)(uint32_t&&, uint32_t&&, UiRect*&) const;
-using PointHandler = void (PointerWindow::*)(uint32_t&, uint32_t&) const;
-
-void pointer_event(PointerWindow& window, uint32_t x, uint32_t y, uint32_t alternate, uint32_t event, uint32_t normal_hook, uint32_t alternate_hook, RegionHandler on_region, PointHandler on_window, PointHandler on_alternate) {
+// The window's slots for a pointer event: a region's under the pointer,
+// the window's, and its alternate's.
+template <class Region, class Point, class Alternate>
+void pointer_event(Window& window, uint32_t x, uint32_t y, uint32_t alternate, uint32_t event, uint32_t normal_hook, uint32_t alternate_hook, Region on_region, Point on_window, Alternate on_alternate) {
 	if (disabled(&window)) return;
 	if (!alternate) {
 		window_system().handling = &window;
@@ -102,7 +74,7 @@ void pointer_event(PointerWindow& window, uint32_t x, uint32_t y, uint32_t alter
 		if (const PointerCallback callback = window_system().left_press_callback.as<uint32_t(uint32_t, uint32_t)>()) callback(x, y);
 	}
 	if (alternate) {
-		(window.*on_alternate)(x, y);
+		on_alternate(x, y);
 		notify(window.event_hooks[static_cast<int32_t>(alternate_hook)]);
 		return;
 	}
@@ -115,27 +87,39 @@ void pointer_event(PointerWindow& window, uint32_t x, uint32_t y, uint32_t alter
 	const int32_t hit = civ3::ui::region_map_at_rect(&window.regions, static_cast<int32_t>(x), static_cast<int32_t>(y), &id, &detail, rectangle);
 	bool handled = false;
 	if (hit >= 0)
-		handled = (window.*on_region)(uint32_t{id}, uint32_t{detail}, rectangle) != 0;
-	if (!handled) (window.*on_window)(x, y);
+		handled = on_region(uint32_t{id}, uint32_t{detail}, rectangle) != 0;
+	if (!handled) on_window(x, y);
 	notify(window.event_hooks[static_cast<int32_t>(normal_hook)]);
 }
 
 } // namespace
 
 uint32_t window_left_double_click(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 0, 12, 22, &PointerWindow::region_left_double_click<uint32_t, uint32_t, UiRect*&>, &PointerWindow::left_double_click<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_double_click<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 0, 12, 22,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_left_double_click(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->left_double_click(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_left_double_click(px, py); });
 	return 0;
 }
 uint32_t window_right_double_click(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 1, 13, 23, &PointerWindow::region_right_double_click<uint32_t, uint32_t, UiRect*&>, &PointerWindow::right_double_click<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_double_click<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 1, 13, 23,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_right_double_click(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->right_double_click(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_right_double_click(px, py); });
 	return 0;
 }
 uint32_t window_left_up(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 2, 3, 16, &PointerWindow::region_left_up<uint32_t, uint32_t, UiRect*&>, &PointerWindow::left_up<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_up<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 2, 3, 16,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_left_up(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->left_button_up(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_left_up(px, py); });
 	return 0;
 }
 uint32_t window_left_down(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 3, 4, 17, &PointerWindow::region_left_down<uint32_t, uint32_t, UiRect*&>, &PointerWindow::left_down<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_down<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 3, 4, 17,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_left_down(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->left_button_down(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_left_down(px, py); });
 	return 0;
 }
 // A button's release that a shown window gets wherever it is let go, after
@@ -143,19 +127,31 @@ uint32_t window_left_down(Window* window, uint32_t x, uint32_t y, uint32_t alter
 // (window_route_left_up and window_route_right_up): the left's (slot 0x7c)
 // and the right's (0x88). Nothing routes the middle button.
 uint32_t window_left_released(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 4, 5, 18, &PointerWindow::region_left_released<uint32_t, uint32_t, UiRect*&>, &PointerWindow::left_released<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_released<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 4, 5, 18,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_left_released(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->left_released(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_left_released(px, py); });
 	return 0;
 }
 uint32_t window_right_up(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 5, 6, 19, &PointerWindow::region_right_up<uint32_t, uint32_t, UiRect*&>, &PointerWindow::right_up<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_up<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 5, 6, 19,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_right_up(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->right_up(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_right_up(px, py); });
 	return 0;
 }
 uint32_t window_right_down(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 6, 7, 20, &PointerWindow::region_right_down<uint32_t, uint32_t, UiRect*&>, &PointerWindow::right_down<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_down<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 6, 7, 20,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_right_down(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->right_down(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_right_down(px, py); });
 	return 0;
 }
 uint32_t window_right_released(Window* window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(*reinterpret_cast<PointerWindow*>(window), x, y, alternate, 7, 8, 21, &PointerWindow::region_right_released<uint32_t, uint32_t, UiRect*&>, &PointerWindow::right_released<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_released<uint32_t&, uint32_t&>);
+	pointer_event(*window, x, y, alternate, 7, 8, 21,
+		[&](uint32_t id, uint32_t detail, UiRect* r) { return window->region_right_released(id, detail, r); },
+		[&](uint32_t px, uint32_t py) { window->right_released(px, py); },
+		[&](uint32_t px, uint32_t py) { window->alternate_right_released(px, py); });
 	return 0;
 }
 

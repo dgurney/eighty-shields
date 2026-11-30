@@ -37,7 +37,9 @@ struct Animator {
 	uint8_t shaking;                   // 0x1919
 	uint8_t pad3[0x191c - 0x191a];
 	int32_t views[8];                  // 0x191c, center tile view origins (including wrapped copies)
-	Animation marker;           // 0x193c, animated tile marker (goto target / cursor)
+	// Constructed where the original constructs it, not with its owner:
+	// its class's constructor draws from the game's random numbers.
+	detail::Unconstructed<Animation> marker; // 0x193c, animated tile marker (goto target / cursor)
 	int32_t dirty[4];                  // 0x1ac4
 	int32_t scroll_x;                  // 0x1ad4
 	int32_t scroll_y;                  // 0x1ad8

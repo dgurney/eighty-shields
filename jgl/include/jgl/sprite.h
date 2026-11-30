@@ -42,8 +42,32 @@ inline constexpr uint32_t draw_blended_scaled = 0x88;
 inline constexpr uint32_t draw_blended = 0x8c; // (under, onto, x, y, shades, palette or null)
 } // namespace sprite_slot
 
-struct Sprite {
-	civ3::vptr vtable;
+struct Sprite : Object {
+	civ3::Vtable class_vtable() const override;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	uint32_t delete_object(uint32_t) override;
+	virtual uint32_t create(const uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, Palette*);
+	virtual uint32_t release_pixels();
+	virtual Sprite* copy_from(Sprite*);
+	virtual uint32_t set_palette(Palette*);
+	virtual Palette* get_palette();
+	virtual void set_key(uint32_t);
+	virtual uint8_t* pixel_data();
+	virtual uint32_t written(uint32_t);
+	virtual uint32_t bit_depth();
+	virtual uint32_t get_pitch();
+	virtual uint32_t get_width();
+	virtual uint32_t get_height();
+	virtual uint32_t draw(Surface*, uint32_t, uint32_t, Palette*);
+	virtual uint32_t draw_alpha(Sprite*, Surface*, Surface*, uint32_t, uint32_t, Palette*);
+	virtual uint32_t draw_masked(Sprite*, Surface*, uint32_t, uint32_t, Palette*);
+	virtual uint32_t draw_direct(Surface*, uint32_t, uint32_t, Palette*);
+	virtual uint32_t draw_keyed(Surface*, uint32_t, uint32_t, uint32_t, Palette*);
+	virtual uint32_t draw_shaded(Surface*, uint32_t, uint32_t, const uint16_t*, Palette*);
+	virtual uint32_t draw_filtered(Surface*, uint32_t, uint32_t, const uint8_t*, Palette*);
+	virtual uint32_t draw_blended_scaled(Surface*, Surface*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const uint8_t*, Palette*);
+	virtual uint32_t draw_blended(Surface*, Surface*, uint32_t, uint32_t, const uint8_t*, Palette*);
+	virtual uint32_t draw_tinted(Surface*, uint32_t, uint32_t, uint32_t, Palette*, uint32_t);
 	uint32_t unknown_04; // the constructor leaves it
 	uint32_t unknown_08;
 	// Where its holder keeps it, which the destructor clears.
@@ -68,13 +92,6 @@ struct Sprite {
 	uint8_t lock[0x18]; // a CRITICAL_SECTION
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
 	            height, lock)
-	CIV3_VIRTUAL(create, sprite_slot::create, uint32_t(const uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, Palette*))
-	CIV3_VIRTUAL(release_pixels, sprite_slot::free, uint32_t())
-	CIV3_VIRTUAL(copy_from, sprite_slot::copy, Sprite*(Sprite*))
-	CIV3_VIRTUAL(set_palette, sprite_slot::set_palette, uint32_t(Palette*))
-	CIV3_VIRTUAL(pixel_data, sprite_slot::pixels, uint8_t*())
-	CIV3_VIRTUAL(written, sprite_slot::written, void(uint32_t))
-	CIV3_VIRTUAL(bit_depth, sprite_slot::bits, uint32_t())
 };
 namespace sprite {
 

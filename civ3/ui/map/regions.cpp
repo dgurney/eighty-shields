@@ -56,7 +56,7 @@ int32_t region_map_at_rect(RegionMap* map, int32_t x, int32_t y, uint32_t* id, u
 }
 
 RegionEntry* region_entry_construct(RegionEntry* entry) {
-	entry->vtable = CIV3_VTABLE(region_entry_vtable);
+	new (entry) RegionEntry;
 	entry->tooltip = 0;
 	return entry;
 }
@@ -69,7 +69,6 @@ void region_entry_clear(RegionEntry* entry) {
 }
 
 void region_entry_destruct(RegionEntry* entry) {
-	entry->vtable = CIV3_VTABLE(region_entry_vtable);
 	region_entry_clear(entry);
 }
 
@@ -109,14 +108,13 @@ void region_map_clear(RegionMap* map) {
 
 RegionMap* table_construct(RegionMap* map) {
 	civ3::engine::timer_construct(&map->timer);
-	map->vtable = CIV3_VTABLE(region_map_vtable);
+	new (map) RegionMap;
 	map->hover_delay = 1000;
 	region_map_initialize(map);
 	return map;
 }
 
 void table_destruct(RegionMap* map) {
-	map->vtable = CIV3_VTABLE(region_map_vtable);
 	region_map_clear(map);
 	civ3::engine::timer_destruct(&map->timer);
 }
@@ -205,7 +203,7 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	rect->bottom = entry->rect.bottom;
 	x = 0;
 	y = 0;
-	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(map->owner), &x, &y);
+	civ3::engine::window_to_screen(static_cast<civ3::Window*>(map->owner), &x, &y);
 	const int32_t dx = x, dy = y;
 	rect->left += dx;
 	rect->top += dy;
@@ -217,7 +215,7 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	engine::window_system().tooltip_font = font;
 	engine::window_system().tooltip_background = static_cast<uint32_t>(map->color);
 	text_back_color() = map->background;
-	civ3::engine::window_show_tip(civ3::cast<civ3::Window*>(map->owner), civ3::cast<char*>(entry->tooltip), rect);
+	civ3::engine::window_show_tip(static_cast<civ3::Window*>(map->owner), civ3::cast<char*>(entry->tooltip), rect);
 }
 
 // hover(id, detail, owner): the pointer over the entry of `id` and

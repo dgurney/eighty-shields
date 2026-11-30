@@ -227,14 +227,11 @@ void rank_cities(History* h) {
 // date's address goes to its methods, and the counts are indexed by the
 // scenario's alliances unchecked.
 void add_turn(History* h) {
-	Date now_storage{};
+	Date now_storage;
 	Date* now = &now_storage;
 	int32_t counts_storage[5]{};
 	const auto counts = counts_storage;
 	const int32_t turn = the_game().turn;
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(now));
-	now->io.vtable = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(now);
 	date::set_turn(now, turn);
 	for (uint32_t k = 0; k < 5; ++k) counts[k] = 0;
 	int32_t count = 0;
@@ -273,7 +270,7 @@ HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t 
 	int32_t entries_storage[5]{};
 	const auto entries = entries_storage;
 	const uint32_t size = static_cast<uint32_t>(count) * 4;
-	t->vtable = CIV3_VTABLE(history_turn_vtable);
+	new (t) civ3::HistoryTurn;
 	t->next = 0;
 	t->count = count;
 	t->turn = turn;

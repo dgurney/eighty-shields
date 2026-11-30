@@ -10,7 +10,7 @@
 #include "jgl/sprite.h"
 #include "jgl/surface.h"
 
-namespace civ3 { struct UiRect; struct Palette; }
+namespace civ3 { struct Palette; }
 
 namespace jgl::font {
 uint32_t create(Font* self, const char* face, uint32_t size, uint32_t style);

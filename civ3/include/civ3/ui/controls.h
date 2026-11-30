@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/timer.h"
@@ -17,8 +16,24 @@
 namespace civ3 {
 
 // Clickable Form base for buttons (0x630 bytes, constructor 0x0060ad90).
-struct Control {
-	Form form;                  // 0x000
+struct Control : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t release_key(uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t close() override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void reset() override;
+	void set_focus(uint32_t) override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	int32_t unknown_574;               // 0x574
 	int32_t unknown_578;               // 0x578
 	EngineTimer hover_timer;    // 0x57c, tooltip delay timer
@@ -43,15 +58,23 @@ struct Control {
 	uint32_t quiet;                    // 0x624, suppresses click/press notifications
 	Code<void(int32_t)> click_callback; // 0x628, cdecl (id)
 	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id)
-	CIV3_FIELDS(form, unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
+	CIV3_FIELDS(unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
 	            unknown_5ec, unknown_5f0, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c,
 	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
 };
 
 
 // Push/toggle button (0x6d4 bytes, constructor 0x00609f50).
-struct Button {
-	Control control;            // 0x000
+struct Button : Control {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	void paint() override;
+	void reset() override;
+	void delete_owned(uint32_t) override;
 	int32_t unknown_630;               // 0x630
 	int32_t unknown_634;               // 0x634
 	int8_t* sound;               // 0x638
@@ -61,7 +84,7 @@ struct Button {
 	Sprite* alpha;               // 0x660
 	Surface* unknown_664;        // 0x664
 	Sprite* piece_sprites[9][3]; // 0x668, 9 frame pieces by state
-	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, state_fills, images, alpha, unknown_664,
+	CIV3_FIELDS(unknown_630, unknown_634, sound, unknown_63c, state_fills, images, alpha, unknown_664,
 	            piece_sprites)
 
 	static const uint32_t size;
@@ -90,12 +113,12 @@ void set_focus_lost(Window* control);
 uint64_t focus_lost_writes();
 
 inline int32_t form_width(Form* f) {
-	JglSurface* surface(f->surface.jgl_surface);
-	return surface ? surface->width() : 0;
+	JglSurface* surface(f->jgl_surface);
+	return surface ? surface->get_width() : 0;
 }
 inline int32_t form_height(Form* f) {
-	JglSurface* surface(f->surface.jgl_surface);
-	return surface ? surface->height() : 0;
+	JglSurface* surface(f->jgl_surface);
+	return surface ? surface->get_height() : 0;
 }
 // The screen's size as jgl's graphics object has it, 0 without one.
 int32_t screen_width();

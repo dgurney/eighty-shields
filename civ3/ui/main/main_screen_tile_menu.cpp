@@ -141,7 +141,7 @@ void main_screen_fortify_all(MainScreen* self, int32_t of) {
 			net::queue_animation(&the_mp_object(), u, fortify_animation, -1, uint8_t{0}, -1, -1, -1, uint8_t{0}, now, -1);
 			civ3::units::set_state(u, fortified);
 			net::send_unit_moved(&the_mp_object(), u, u->id + moved_code);
-			if (u == civ3::the_main_screen().current_unit)
+			if (u == civ3::the_main_screen().current_unit_holder.current_unit)
 				civ3::ui::main_screen_select_unit(&civ3::the_main_screen(), nullptr, 0);
 		} else if (u->owner == self->screen_player && u->state == no_orders) {
 			civ3::units::set_state(u, fortified);
@@ -203,7 +203,7 @@ void main_screen_box_action(MainScreen*, City*, int32_t icon, int32_t button) {
 		else if (icon == spy_icon)
 			civ3::ui::civilopedia_open(&the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
 	} else if (button == left_button && icon != -1 && icon != capital_icon) {
-		civ3::ui::espionage_screen_open(civ3::cast<civ3::ui::EspionageState*>(the_espionage_screen()), static_cast<int32_t>(0xffffffff));
+		civ3::ui::espionage_screen_open(static_cast<civ3::ui::EspionageState*>(&the_espionage_screen()), static_cast<int32_t>(0xffffffff));
 	}
 }
 
@@ -222,12 +222,11 @@ void city_espionage_menu(City* self) {
 	if (!n) return;
 	if (n > 1) {
 		civ3::GamePopup popup_storage{};
-		Popup* popup = &popup_storage.popup;
-		construct_game_popup(civ3::cast<GamePopup*>(popup));
+		Popup* popup = &popup_storage;
+		construct_game_popup(static_cast<GamePopup*>(popup));
 		Popup* form = popup;
-		const auto set_text = class_method<int32_t(Popup*, const char*, const char*, int32_t,
-		                                           uint32_t, uint32_t, uint32_t)>(CIV3_VTABLE(popup_vtable), Popup::text_slot);
-		set_text(form, script_path().ptr(), ::source_literals::str_whichicon.ptr(), -1, 0, 0, 0);
+		// The game popup's own slot, called explicitly rather than virtually.
+		static_cast<GamePopup*>(form)->GamePopup::set_script_text(script_path().ptr(), ::source_literals::str_whichicon.ptr(), -1, 0, 0, 0);
 		const bool own = int32_t{self->owner} == civ3::the_main_screen().screen_player;
 		for (uint32_t k = 0; k < 3; ++k) {
 			const int32_t kind = self->hud_icons[static_cast<int32_t>(3 * k)];
@@ -242,7 +241,7 @@ void city_espionage_menu(City* self) {
 			popup_add_choice(form->choices(), temp_str().ptr(), kind);
 		}
 		icon = civ3::ui::popup_show(popup, 0, 0);
-		game_popup_destruct(civ3::cast<GamePopup*>(popup));
+		game_popup_destruct(static_cast<GamePopup*>(popup));
 	}
 	if (icon != -1)
 		civ3::ui::main_screen_box_action(&civ3::the_main_screen(), self, icon, left_button);

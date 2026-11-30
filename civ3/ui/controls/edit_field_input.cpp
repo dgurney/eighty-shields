@@ -32,7 +32,7 @@ void move_string(int8_t* to, int8_t* from) {
 	std::memmove(text_at(to), source, std::strlen(source) + 1);
 }
 
-void redraw(TextField* f) { f->redraw_field(); }
+void redraw(TextField* f) { f->refresh(); }
 // A refused edit: the original's MessageBeep(0), a sound the remaster
 // leaves out, then 1.
 int32_t beep() { return 1; }
@@ -81,7 +81,7 @@ constexpr uint32_t shift_flag = 0x10000, control_flag = 0x20000;
 bool civ3::ui::edit_field_caret_fits(TextField* f) {
 	civ3::FixedString<ef::mask_size> buffer_storage{};
 	char* const buffer = buffer_storage.ptr();
-	civ3::Surface* surface = &f->form.surface;
+	civ3::Surface* surface = f;
 	if (ef::masked(f)) ef::mask(f, civ3::cast<char*>(buffer));
 	const int32_t room = ef::surface_width(surface);
 	int8_t* const from = ef::masked(f) ? civ3::cast<int8_t*>(buffer) : f->text + f->first_shown;
@@ -101,7 +101,7 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 	civ3::FixedString<ef::mask_size> buffer_storage{};
 	char* const buffer = buffer_storage.ptr();
 	int32_t& x_slot = input_x_slot_storage, &count_slot = input_count_slot;
-	civ3::Surface* surface = &f->form.surface;
+	civ3::Surface* surface = f;
 	// The point kept in the surface, the original keeping x in its slot.
 	int32_t x = input_x > 0 ? input_x : 0;
 	x_slot = x;
@@ -412,7 +412,7 @@ void caret_to(TextField* f, int32_t x, int32_t y) {
 // with it but with Shift held.
 void civ3::ui::edit_field_press(TextField* f, int32_t x, int32_t y) {
 	if (!window_system().input_holder) {
-		window_system().input_holder = &f->form.window;
+		window_system().input_holder = f;
 		window_system().secondary_input_holder = nullptr;
 	}
 	caret_to(f, x, y);
@@ -424,7 +424,7 @@ void civ3::ui::edit_field_press(TextField* f, int32_t x, int32_t y) {
 void civ3::ui::edit_field_release(TextField* f, int32_t x, int32_t y) {
 	if (civ3::same_place(window_system().input_holder, f)) {
 		window_system().input_holder = nullptr;
-		f->form.window.released();
+		f->released();
 	}
 	if (civ3::same_place(window_system().secondary_input_holder, f)) window_system().secondary_input_holder = nullptr;
 	caret_to(f, x, y);
@@ -438,7 +438,7 @@ void civ3::ui::edit_field_mouse_move(TextField* f, int32_t x, int32_t y) {
 	if (!civ3::same_place(input, f) && (!civ3::same_place(input2, f) || !input || !input2)) return;
 	caret_to(f, x, y);
 	civ3::ScrollBar* scroll = &f->scroll_bar;
-	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(scroll))) {
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(scroll))) {
 		const int32_t first = scroll->position;
 		if (y < 0 && first != 0) {
 			civ3::ui::scroll_bar_set_position(scroll, first - 1);

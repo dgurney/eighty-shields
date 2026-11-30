@@ -15,18 +15,30 @@ namespace civ3 {
 
 struct AudioPreferences;
 
-struct AudioPicker {
-	Picker control;             // 0x0000
+struct AudioPicker : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
 	AudioPreferences* owner;    // 0x34bc
 	uint32_t count;                    // 0x34c0
 	uint32_t unused_34c4;
 	int32_t x, y, width, height;
-	CIV3_FIELDS(control, owner, count, x, y, width, height)
-	Surface* surface() { return &control.field.form.surface; }
+	CIV3_FIELDS(owner, count, x, y, width, height)
+	Surface* surface() { return &field; }
 };
 
-struct AudioPreferences {
-	Form form;                  // 0x0000
+struct AudioPreferences : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t close() override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Sprite background;          // 0x0574
 	Button ok_button;           // 0x05a0
 	Button cancel_button;       // 0x0c74
@@ -51,20 +63,18 @@ struct AudioPreferences {
 	Float<double> main_volume;
 	Float<double> sound_volume;
 	Float<double> music_volume;
-	CIV3_FIELDS(form, background, ok_button, cancel_button, boxes,
+	CIV3_FIELDS(background, ok_button, cancel_button, boxes,
 	            all, effects, music, old_effects, old_music, accepted, speed_picker, effects_slider,
 	            music_slider, main_slider, saved_effects_volume, saved_music_volume, saved_main_volume,
 	            animation_speed, main_fraction, main_volume, sound_volume, music_volume)
-	Window* window() { return &form.window; }
+	Window* window() { return this; }
 	CheckBox* box(uint32_t i) { return &boxes[static_cast<int32_t>(i)]; }
 	CheckBox* all_box() { return box(30); }
 	CheckBox* music_box() { return box(31); }
 	CheckBox* effects_box() { return box(32); }
 
 	// The vtable thunk receives the preferences form's surface.
-	static AudioPreferences* from_surface(Surface* surface) {
-		return civ3::containing<AudioPreferences*>(surface, uint32_t{offsetof(Form, surface)});
-	}
+	static AudioPreferences* from_surface(Surface* surface) { return static_cast<AudioPreferences*>(Form::from_surface(surface)); }
 };
 // Original offsetof(AudioPreferences, boxes) + 30 * sizeof(CheckBox) == 0xd8a0.
 // Original offsetof(AudioPreferences, boxes) + 31 * sizeof(CheckBox) == 0xdf34.

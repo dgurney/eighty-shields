@@ -39,7 +39,7 @@ constexpr uint32_t bar_inside = ListBox::flag_40;
 // surface (as its paint's).
 constexpr uint32_t parent_background = 0x80000;
 
-civ3::Surface* surface_of(ListBox* b) { return &b->window()->surface; }
+civ3::Surface* surface_of(ListBox* b) { return b->window(); }
 
 // The text styles from the part's, but for their text colours, which
 // `color` replaces where it is given.
@@ -133,9 +133,9 @@ uint32_t civ3::ui::list_box_draw(ListBox* b) {
 	ListBoxBase* p = b->base();
 	NameList* rows = &p->rows;
 	civ3::Surface* surface = surface_of(b);
-	const auto bar_outside = [&] { return !(b->window()->window.flags & bar_inside); };
+	const auto bar_outside = [&] { return !(b->window()->flags & bar_inside); };
 	if (rows->count == 0) return 7;
-	b->layout() = 0;
+	b->layout = 0;
 	set_styles(p, surface);
 	set_font(p, surface);
 	p->column_rows = rows->count < p->most_column_rows ? rows->count : p->most_column_rows;
@@ -146,7 +146,7 @@ uint32_t civ3::ui::list_box_draw(ListBox* b) {
 		if (width > widest) widest = width;
 	}
 	if (widest == 0) widest = p->width;
-	p->column_width = p->gap + b->unknown_40() * 2 + 2 + p->text_indent + widest;
+	p->column_width = p->gap + b->unknown_40 * 2 + 2 + p->text_indent + widest;
 	if (p->unknown_4c == -1)
 		p->row_height = static_cast<int32_t>(civ3::engine::surface_line_height(surface)) + p->gap;
 	else
@@ -175,7 +175,7 @@ uint32_t civ3::ui::list_box_draw(ListBox* b) {
 	if ((p->flags & ListBoxBase::fixed_height) && p->height) {
 		p->window_height = p->height;
 		p->column_rows = civ3::checked_div(p->window_height - p->unknown_40 - p->top_margin + p->gap, p->row_height, fn);
-		if (bar_outside() && p->column_rows * p->columns < b->lines()) {
+		if (bar_outside() && p->column_rows * p->columns < b->lines) {
 			const int32_t bar = civ3::scroll_bar_width();
 			if (p->columns > 1) {
 				p->window_height = p->height - bar;
@@ -198,23 +198,23 @@ uint32_t civ3::ui::list_box_draw(ListBox* b) {
 		else
 			p->column_width = p->window_width - margins;
 	}
-	b->shown() = p->column_rows * p->columns;
-	if (b->lines() > b->shown()) {
+	b->shown = p->column_rows * p->columns;
+	if (b->lines > b->shown) {
 		if (p->columns > 1) {
 			if (bar_outside()) p->window_height = p->window_height + civ3::scroll_bar_width();
-			b->layout() = b->layout() | 1;
+			b->layout = b->layout | 1;
 		} else {
 			if (bar_outside()) p->window_width = p->window_width + civ3::scroll_bar_width();
 			if (p->flags & ListBoxBase::fixed_width)
 				p->column_width = p->column_width - civ3::checked_div(civ3::scroll_bar_width(), p->columns, fn);
-			b->layout() = b->layout() | 2;
+			b->layout = b->layout | 2;
 		}
 	}
 	rows->rewind();
 	for (int32_t k = 0; k < rows->count; ++k) {
 		if (rows->first && static_cast<int32_t>(rows->current()->tag) > 1) {
 			civ3::engine::surface_wrap(surface, civ3::cast<const char*>(cursor_name(rows)), p->column_width - p->text_indent, nullptr, nullptr);
-			rows->current()->tag = b->window()->surface.lines;
+			rows->current()->tag = b->window()->lines;
 		}
 		rows->advance();
 	}
@@ -248,9 +248,9 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 	rect->right = p->column_width - margin;
 	rect->bottom = pad + p->row_height;
 	if (p->column_count == 1) {
-		seek(rows, b->top() - 1);
+		seek(rows, b->top - 1);
 		int32_t above = 0;
-		for (int32_t k = row - b->top(); k > 0; --k) {
+		for (int32_t k = row - b->top; k > 0; --k) {
 			rows->advance();
 			above = above + cursor_lines(rows);
 		}
@@ -261,7 +261,7 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 		const int32_t lines = cursor_lines(rows);
 		rect->bottom = (p->row_height + p->gap) * lines - p->gap + rect->top;
 	} else {
-		const int32_t at = row - b->top();
+		const int32_t at = row - b->top;
 		const int32_t across = (p->column_width + p->gap) * civ3::checked_div(at, p->column_rows, fn);
 		rect->right = rect->right + across;
 		rect->left = margin + across;
@@ -271,7 +271,7 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 	}
 	if (row >= rows->count) return;
 	bool chosen;
-	if (!b->unknown_0c()) {
+	if (!b->unknown_0c) {
 		chosen = p->selected == row;
 	} else {
 		seek(rows, row);
@@ -280,9 +280,9 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 	const auto shown = [&] { return civ3::list_box_shown_row(); };
 	set_clip(surface, rect);
 	uint32_t drawn = 0;
-	if (const civ3::ListRowBackground hook = b->draw_row_background(); hook) {
+	if (const civ3::ListRowBackground hook = b->draw_row_background; hook) {
 		const uint32_t id = static_cast<uint32_t>(civ3::ui::list_box_id_at(p, row));
-		drawn = hook(form, static_cast<int32_t>(id), b->top() + shown(), rect);
+		drawn = hook(form, static_cast<int32_t>(id), b->top + shown(), rect);
 	}
 	set_styles(p, surface);
 	set_font(p, surface);
@@ -290,24 +290,24 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 		set_styles(p, surface);
 	} else {
 		set_clip(surface, rect);
-		const int32_t color = b->unknown_18() != -1 ? b->unknown_18() : static_cast<int32_t>(p->background);
+		const int32_t color = b->unknown_18 != -1 ? b->unknown_18 : static_cast<int32_t>(p->background);
 		set_styles(p, surface, &color);
 	}
 	const uint32_t id = static_cast<uint32_t>(civ3::ui::list_box_id_at(p, row));
 	if (!drawn) {
-		if (civ3::Window* parent = civ3::cast<Window*>(form->window.parent)) {
+		if (civ3::Window* parent = static_cast<Window*>(form->parent)) {
 			const uint32_t how = chosen ? 2 : p->hovered_row == row ? 1 : 0;
-			drawn = parent->draw_control_row(&form->window, static_cast<int32_t>(id), how, rect);
+			drawn = parent->draw_control_row(form, static_cast<int32_t>(id), how, rect);
 			if (!drawn) {
-				civ3::JglSurface* jgl = form->surface.jgl_surface;
-				if (b->frame()) {
-					civ3::Clip* area = jgl ? jgl->bounds() : nullptr;
-					civ3::engine::surface_draw_sprite_frame(surface, area, civ3::cast<civ3::SurfaceFrame*>(b->frame()));
-				} else if ((form->window.flags & parent_background) && form->window.parent) {
-					const uint32_t height = jgl ? jgl->height() : 0;
+				civ3::JglSurface* jgl = form->jgl_surface;
+				if (b->frame) {
+					civ3::Clip* area = jgl ? jgl->bounds_rect() : nullptr;
+					civ3::engine::surface_draw_sprite_frame(surface, area, civ3::cast<civ3::SurfaceFrame*>(b->frame));
+				} else if ((form->flags & parent_background) && form->parent) {
+					const uint32_t height = jgl ? jgl->get_height() : 0;
 					const uint32_t width =
-					    form->surface.jgl_surface ? civ3::cast<::civ3::JglSurface*>(form->surface.jgl_surface)->width() : 0;
-					civ3::engine::surface_copy_area(&civ3::cast<Form*>(form->window.parent)->surface, surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
+					    form->jgl_surface ? civ3::cast<::civ3::JglSurface*>(form->jgl_surface)->get_width() : 0;
+					civ3::engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(form->parent)), surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
 				} else {
 					civ3::engine::form_clear(form, p->background);
 				}
@@ -316,8 +316,8 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 		if (!drawn) {
 			UiRect frame_storage{};
 			UiRect* frame = &frame_storage;
-			if (civ3::JglSurface* jgl = civ3::drawing_surface(&form->surface); jgl)
-				jgl->copy_bounds(civ3::cast<civ3::Clip*>(frame));
+			if (civ3::JglSurface* jgl = civ3::drawing_surface(form); jgl)
+				jgl->get_bounds(civ3::cast<civ3::Clip*>(frame));
 			for (int32_t k = 0; k < p->unknown_b8; ++k) {
 				civ3::engine::surface_draw_frame_rect(surface, civ3::cast<civ3::Clip*>(frame), p->frame_colors[0], p->frame_colors[1]);
 				frame->left = frame->left + 1;
@@ -328,29 +328,29 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 		}
 	}
 	seek(rows, row);
-	if (const civ3::ListRowText whole = b->draw_entire_row(); whole) {
+	if (const civ3::ListRowText whole = b->draw_entire_row; whole) {
 		int8_t* const name = rows->first ? cursor_name(rows) : nullptr;
 		const uint32_t at = static_cast<uint32_t>(civ3::ui::list_box_id_at(p, row));
 		if (whole(form, static_cast<int32_t>(at), row, rect, civ3::cast<const char*>(name))) return;
 	}
-	if (chosen && !drawn && civ3::engine::window_is_focused(civ3::cast<civ3::Window*>(form))) {
+	if (chosen && !drawn && civ3::engine::window_is_focused(static_cast<civ3::Window*>(form))) {
 		set_clip(surface, rect);
-		if (b->row_color() != static_cast<uint32_t>(-1)) {
-			if (b->unknown_20() > 0) {
-				if (civ3::JglSurface* jgl = civ3::drawing_surface(&form->surface); jgl)
-					jgl->tint(civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(b->row_color()), b->unknown_20());
+		if (b->row_color != static_cast<uint32_t>(-1)) {
+			if (b->unknown_20 > 0) {
+				if (civ3::JglSurface* jgl = civ3::drawing_surface(form); jgl)
+					jgl->tint(civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(b->row_color), b->unknown_20);
 			} else {
-				civ3::engine::form_fill_area(form, rect, b->row_color());
+				civ3::engine::form_fill_area(form, rect, b->row_color);
 			}
 			p->hovered_row = -1;
 		}
 	}
-	if (const civ3::Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b->row_draw()); draw) {
+	if (const civ3::Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b->row_draw); draw) {
 		civ3::list_box_drawing() = b;
-		draw(form, static_cast<int32_t>(id), b->top() + shown(), rect->left, rect->top, rect->bottom - rect->top);
+		draw(form, static_cast<int32_t>(id), b->top + shown(), rect->left, rect->top, rect->bottom - rect->top);
 	}
 	// The text inside the chosen row's frame and after the indent.
-	const int32_t inset = b->unknown_40() + 1;
+	const int32_t inset = b->unknown_40 + 1;
 	rect->right = rect->right - inset;
 	rect->left = rect->left + p->text_indent + inset;
 	set_clip(surface, rect);
@@ -359,8 +359,8 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 	rect->right = rect->right + inset;
 	set_clip(surface, rect);
 	if (!chosen || drawn) return;
-	for (int32_t k = 0; k < b->unknown_40(); ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, civ3::cast<civ3::Clip*>(rect), static_cast<uint32_t>(b->unknown_38()), static_cast<uint32_t>(b->unknown_3c()));
+	for (int32_t k = 0; k < b->unknown_40; ++k) {
+		civ3::engine::surface_draw_frame_rect(surface, civ3::cast<civ3::Clip*>(rect), static_cast<uint32_t>(b->unknown_38), static_cast<uint32_t>(b->unknown_3c));
 		rect->left = rect->left + 1;
 		rect->right = rect->right - 1;
 		rect->top = rect->top + 1;

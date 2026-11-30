@@ -19,10 +19,30 @@ struct Culture;
 
 namespace civ3::ui {
 
-struct CultureAdvisor {
+struct CultureAdvisor : Advisor {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t kind() override;
+	uint8_t may_close() override;
+	uint8_t show_self() override;
 
-	Advisor advisor;
 	FixedString<0x104> labels[30];     // 0x05b8
 	FixedString<0x104> button_text[4]; // 0x2430, CULTURE_ADVISOR_BUTTONS
 	uint8_t unknown_2840;              // 0x2840, cleared on initialization
@@ -59,8 +79,8 @@ struct CultureAdvisor {
 	MapView* map;                 // 0x5c40
 	ScrollBar rows_bar;         // 0x5c44
 	ScrollBar buildings_bar;    // 0x7004
-	Form* form() { return &advisor.form; }
-	CIV3_FIELDS(advisor, labels, button_text, unknown_2840, row_font, first_city, city_count, city_ids, selected_row, building_count,
+	Form* form() { return this; }
+	CIV3_FIELDS(labels, button_text, unknown_2840, row_font, first_city, city_count, city_ids, selected_row, building_count,
 	            first_building, shown_buildings, previous_first_city, previous_first_building, hovered_row, sounded_row,
 	            ascending, sorted_ascending, column, sorted_column, cursor_set, keeps_art, unused_buttons, view_button, close_button,
 	            map_frame, row_boxes, building_boxes, regions, arrow, meter, view_icons, map, rows_bar, buildings_bar)

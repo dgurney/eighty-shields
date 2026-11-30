@@ -24,7 +24,7 @@ struct MenuBar {
 	MenuBarEntry entries[1]; // Only the start and stride are used here.
 	CIV3_FIELDS(form, chosen, open_menu, flags, titles, entries)
 	enum : uint8_t { holds_menu = 0x1, stays_open = 0x4 };
-	Window* menu_window(int32_t index) const { return civ3::cast<Window*>(entries[index].menu); }
+	Window* menu_window(int32_t index) const { return static_cast<Window*>(entries[index].menu); }
 };
 
 uint32_t menu_bar_close(MenuBar* self);

@@ -36,12 +36,12 @@ biq::Leader* leader(uint32_t k) {
 // Settings first, then each player's slot and civilization, in the order
 // both received-game paths close their pickers.
 void close_setup_pickers(MpSession* session) {
-	civ3::MpSession* screen = civ3::cast<civ3::MpSession*>(session);
+	civ3::MpSession* screen = static_cast<civ3::MpSession*>(session);
 	for (uint32_t i = 0; i < std::size(screen->settings); ++i)
-		ui::picker_close(&screen->settings[i].picker);
+		ui::picker_close(&screen->settings[i]);
 	for (uint32_t i = 0; i < mp_player::machines; ++i) {
-		ui::picker_close(&screen->players[i].picker);
-		ui::picker_close(&screen->civs[i].picker);
+		ui::picker_close(&screen->players[i]);
+		ui::picker_close(&screen->civs[i]);
 	}
 }
 
@@ -71,7 +71,7 @@ void session_take_leader_civs(MpSession* self) {
 		// player - 0x14], the civ of the one before).
 		const int32_t civ = leader(static_cast<uint32_t>(r->player) - 1)->civ;
 		r->civ = civ;
-		civ3::ui::picker_select(&civ3::cast<civ3::MpSession*>(self)->civs[static_cast<int32_t>(k - 1)].picker, civ);
+		civ3::ui::picker_select(&static_cast<civ3::MpSession*>(self)->civs[static_cast<int32_t>(k - 1)], civ);
 		if (r->id == mp_local_id()) self->owes_record[static_cast<int32_t>(k)] = 1;
 	}
 }
@@ -141,7 +141,7 @@ void session_remove_player(MpSession* self, int32_t slot) {
 	if (slot == mp_player::local_slot() && slot != 1) {
 		self->leaving = 1;
 		self->result = kicked;
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 	}
 	mp_setup::the_mp_setup().machine_count -= 1;
 	mp_player::record(k)->reset();
@@ -154,7 +154,7 @@ void session_remove_player(MpSession* self, int32_t slot) {
 		for (uint32_t r = 0; r < mp_player::records; ++r) mp_player::record(r)->reset();
 		game_type_reset(&mp_setup::the_mp_setup(), true);
 		self->result = host_left;
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 		return;
 	}
 	self->hosting = 1;
@@ -183,14 +183,14 @@ void session_add_line(MpSession* self, const char* text, uint32_t colour) {
 	const int32_t shown = wrap(self->last_message - self->first_message + 0x100);
 	ScrollBar* bar = &self->messages_bar;
 	if (shown < 5) {
-		civ3::cast<::civ3::Window*>(bar)->close();
+		static_cast<::civ3::Window*>(bar)->close();
 		return;
 	}
 	// The original goes on to drop the first line shown where 0x100 or more
 	// are (0x0049151f), which a count modulo 0x100 never is.
 	ui::scroll_bar_set_range(bar, 0, shown);
 	ui::scroll_bar_set_position(bar, self->messages_scroll);
-	civ3::cast<::civ3::Window*>(bar)->open(0);
+	static_cast<::civ3::Window*>(bar)->open(0);
 	self->redraw = 1;
 }
 

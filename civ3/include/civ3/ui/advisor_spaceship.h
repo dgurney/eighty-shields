@@ -8,8 +8,20 @@ namespace civ3 { struct MpObject; }
 
 namespace civ3::ui {
 
-struct Spaceship {
-	Form form;
+struct Spaceship : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t follow_number_link(uint32_t, int32_t) override;
+	uint32_t follow_name_link(uint32_t, const char*) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_down(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	Surface hot_spots;
 	DrawingFont *font, *underlined_font;
 	Sprite background, parts[17], bar;
@@ -23,7 +35,7 @@ struct Spaceship {
 	int32_t building[10], city[10], slot[10];
 	Float<float> progress[10];
 	uint8_t loaded, closing, animating, locked;
-	CIV3_FIELDS(form, hot_spots, font, underlined_font, background, parts, bar, launch_sprites, launched_sprites,
+	CIV3_FIELDS(hot_spots, font, underlined_font, background, parts, bar, launch_sprites, launched_sprites,
 	            info_sprites, tick, started, state, alpha, color, kept_key, hover, built, building, city, slot,
 	            progress, loaded, closing, animating, locked)
 };

@@ -173,8 +173,8 @@ int32_t palace_view_load(PalaceView* self) {
 		if (checked && status) return false;
 		uint32_t w = 0, h = 0;
 		if (JglSurface* jgl = pictures->jgl_surface) {
-			h = jgl->height();
-			if (JglSurface* again = pictures->jgl_surface) w = again->width();
+			h = jgl->get_height();
+			if (JglSurface* again = pictures->jgl_surface) w = again->get_width();
 		}
 		civ3::engine::sprite_copy_surface(sprite, pictures, 0, 0, w, h, 1, 1);
 		return true;
@@ -201,7 +201,7 @@ int32_t palace_view_load(PalaceView* self) {
 	rect->top = 0;
 	rect->right = screen_w();
 	rect->bottom = screen_h();
-	if (engine::window_set_rect(&self->form, rect, nullptr, 0, nullptr, nullptr, nullptr)) return failed();
+	if (engine::window_set_rect(self, rect, nullptr, 0, nullptr, nullptr, nullptr)) return failed();
 	set_name(art_folder, "bkgr.pcx");
 	// The background's read is not checked.
 	read_picture(&self->picture, false);
@@ -279,14 +279,14 @@ int32_t palace_view_load(PalaceView* self) {
 
 void palace_view_unload(PalaceView* self) {
 	civ3::engine::surface_release(&self->surface);
-	civ3::cast<::civ3::Window*>(self->close_button)->reset();
+	static_cast<::civ3::Window*>(&self->close_button)->reset();
 	civ3::engine::sprite_release(&self->picture);
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
 		for (int32_t i = 0; i < self->part_counts[k]; ++i)
 			civ3::engine::sprite_release(&self->style_sprites[k][i]);
 		// The sprites' new[]'s array: its vector deleting destructor, with
 		// delete[]'s flags.
-		if (Sprite* sprites = self->style_sprites[k]) sprites->delete_vector(3);
+		if (Sprite* sprites = self->style_sprites[k]) sprites->delete_with(3);
 		self->style_sprites[k] = nullptr;
 		crt::operator_delete(self->part_needs[k]);
 		self->part_needs[k] = nullptr;
@@ -294,7 +294,7 @@ void palace_view_unload(PalaceView* self) {
 		for (uint32_t j = 0; j < pictures_per_style; ++j)
 			civ3::engine::sprite_release(&self->style_pictures[static_cast<int32_t>(pictures_per_style * k + j)]);
 	}
-	civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 }
 
 void palace_view_paint(PalaceView* self) {
@@ -302,10 +302,10 @@ void palace_view_paint(PalaceView* self) {
 	// instructions.
 	const int32_t ox = left_of(self), oy = top_of(self);
 	if (!self->loaded) {
-		civ3::cast<::civ3::Window*>(self)->close();
+		static_cast<::civ3::Window*>(self)->close();
 		return;
 	}
-	Surface* surface = &self->form.surface;
+	Surface* surface = static_cast<Surface*>(self);
 	civ3::engine::sprite_draw(&self->picture, surface, static_cast<uint32_t>(ox), static_cast<uint32_t>(oy), nullptr);
 	for (int32_t i = 0; i < parts_most; ++i) {
 		Palace* palace = palace_of(self);
@@ -325,10 +325,10 @@ void palace_view_paint(PalaceView* self) {
 	const auto box = [&](uint32_t k) { return int32_t{self->close_box[static_cast<int32_t>(k)]}; };
 	civ3::ui::button_create(&self->close_button, nullptr, PalaceView::close_id, box(0), box(1), box(2) - box(0), box(3) - box(1), self, 0);
 	for (uint32_t k = 0; k < 3; ++k) self->close_button.images[k] = &art_assets::exit_x_sprites()[k];
-	civ3::cast<::civ3::Window*>(self->close_button)->refresh();
+	static_cast<::civ3::Window*>(&self->close_button)->refresh();
 	Palace* palace = palace_of(self);
 	if (!palace->levels_to_build || palace->levels_built >= self->most_parts) {
-		for (uint32_t k = 0; k < PalaceView::styles; ++k) civ3::cast<::civ3::Window*>(self->style_buttons[k])->close();
+		for (uint32_t k = 0; k < PalaceView::styles; ++k) static_cast<::civ3::Window*>(&self->style_buttons[k])->close();
 		return;
 	}
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
@@ -346,7 +346,7 @@ void palace_view_paint(PalaceView* self) {
 			button->images[1] = &picture(1);
 			button->images[2] = &picture(1);
 		}
-		civ3::cast<::civ3::Window*>(button)->refresh();
+		static_cast<::civ3::Window*>(button)->refresh();
 	}
 	Player* viewer = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	if (viewer->flags & instructions_shown) return;
@@ -354,8 +354,8 @@ void palace_view_paint(PalaceView* self) {
 	GamePopup popup_storage{};
 	GamePopup* popup = &popup_storage;
 	construct_game_popup(popup);
-	net::set_base_script_text(&popup->popup, ::source_literals::str_palace_instructions.ptr());
-	civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0);
+	net::set_base_script_text(popup, ::source_literals::str_palace_instructions.ptr());
+	civ3::ui::popup_show(static_cast<civ3::Popup*>(popup), 0, 0);
 	Player* again = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	again->flags = again->flags | instructions_shown;
 	game_popup_destruct(popup);
@@ -374,7 +374,7 @@ void palace_view_hover(PalaceView* self, int32_t x, int32_t y) {
 		if (may_build(self, palace->built, self->hover) && palace->levels_to_build)
 			civ3::game::play_sound_effect(sound_hover);
 	}
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void palace_view_click(PalaceView* self, int32_t x, int32_t y) {
@@ -393,14 +393,14 @@ void palace_view_click(PalaceView* self, int32_t x, int32_t y) {
 		mp_send_palace(&the_mp_object(), civ3::the_main_screen().screen_player, palace->achievements, reinterpret_cast<const int32_t*>(&palace->parts), palace->levels_offered, palace->levels_built, palace->built);
 	draw_choices(self);
 	self->hover = static_cast<int32_t>(civ3::engine::surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 uint32_t palace_view_key(PalaceView* self, int32_t, int32_t key) {
 	const bool kept = (key >= key_f1 && key <= key_f8) || key == key_f10 || key == key_f11;
 	if (key == key_return || key == key_escape || kept) {
 		palace_view_unload(self);
-		civ3::cast<::civ3::Window*>(self)->close();
+		static_cast<::civ3::Window*>(self)->close();
 		if (kept) self->pending_key = key;
 	}
 	return 1;
@@ -410,7 +410,7 @@ void palace_view_command(PalaceView* self, int32_t id) {
 	if (id == PalaceView::close_id) {
 		civ3::game::play_sound_effect(sound_close);
 		palace_view_unload(self);
-		civ3::cast<::civ3::Window*>(self)->close();
+		static_cast<::civ3::Window*>(self)->close();
 		return;
 	}
 	if (id < 0 || id >= static_cast<int32_t>(PalaceView::styles)) return;
@@ -418,12 +418,12 @@ void palace_view_command(PalaceView* self, int32_t id) {
 	self->style = id;
 	if (!palace_of(self)->levels_to_build) return;
 	draw_choices(self);
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void palace_view_show(PalaceView* self, Palace* palace) {
-	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(civ3::cast<civ3::Window*>(the_right_click_menu().menu)))
-		window_dismiss(&the_right_click_menu().menu.form.window);
+	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(static_cast<civ3::Window*>(&the_right_click_menu())))
+		window_dismiss(&the_right_click_menu());
 	self->pending_key = 0;
 	self->palace = palace;
 	if (self->style == -1) {
@@ -432,9 +432,9 @@ void palace_view_show(PalaceView* self, Palace* palace) {
 	}
 	if (palace_view_load(self) == 0) {
 		draw_choices(self);
-		window_open(civ3::cast<Window*>(self), 0u);
+		window_open(static_cast<Window*>(self), 0u);
 		civ3::ui::close_popups(0);
-		civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
+		static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 	}
 	if (const int32_t key = self->pending_key) {
 		platform::window::post_key_down(static_cast<platform::input::Key>(key));
@@ -466,14 +466,13 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 // styles' buttons and fifteen pictures (the iterators' arrays), its picture
 // and its surface of the parts to choose; then its vtables.
 civ3::PalaceView* civ3::ui::palace_view_construct(civ3::PalaceView* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	civ3::ui::button_construct(&self->close_button);
 	civ3::crt::eh_vector_constructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, civ3::code_of<&civ3::ui::button_construct>(), civ3::code_of<&civ3::ui::button_destruct>());
 	civ3::crt::eh_vector_constructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
 	civ3::engine::sprite_construct(&self->picture);
 	civ3::engine::surface_construct(&self->surface);
-	self->form.window.vtable = CIV3_VTABLE(palace_view_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(palace_view_part_vtable);
+	new (self) civ3::PalaceView;
 	return self;
 }
 // Its destructor (0x0057b3a0): its vtables, each style's sprites (their
@@ -481,20 +480,18 @@ civ3::PalaceView* civ3::ui::palace_view_construct(civ3::PalaceView* self) {
 // places, then its members' destructors, the last first, the close button's
 // inlined.
 uint32_t civ3::ui::palace_view_destruct(civ3::PalaceView* self) {
-	self->form.window.vtable = CIV3_VTABLE(palace_view_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(palace_view_part_vtable);
+	new (self) civ3::PalaceView;
 	for (uint32_t k = 0; k < civ3::PalaceView::styles; ++k) {
-		if (civ3::Sprite* sprites = self->style_sprites[k]) sprites->delete_vector(3);
+		if (civ3::Sprite* sprites = self->style_sprites[k]) sprites->delete_with(3);
 		if (uint32_t* const needs = self->part_needs[k]) civ3::crt::operator_delete(needs);
 	}
 	if (civ3::PalacePlace* places = self->places) civ3::crt::operator_delete(places);
 	civ3::engine::surface_destruct(&self->surface);
-	self->picture.vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(&self->picture);
 	civ3::crt::eh_vector_destructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, civ3::code_of<&civ3::engine::sprite_destruct>());
 	civ3::crt::eh_vector_destructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, civ3::code_of<&civ3::ui::button_destruct>());
 	civ3::ui::button_destruct(&self->close_button);
-	return civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	return civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 // The global view's destroyer at exit (0x0057b2b0), which
 // palace_view_initialize registers.
@@ -507,5 +504,5 @@ civ3::PalaceView* civ3::ui::palace_view_delete(civ3::PalaceView* self, uint32_t 
 	return self;
 }
 civ3::PalaceView* civ3::ui::palace_view_delete_from_surface(civ3::Surface* surface, uint32_t flags) {
-	return civ3::ui::palace_view_delete(civ3::cast<civ3::PalaceView*>(civ3::Form::from_surface(surface)), flags);
+	return civ3::ui::palace_view_delete(static_cast<civ3::PalaceView*>(civ3::Form::from_surface(surface)), flags);
 }

@@ -3,27 +3,21 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
+#include "jgl/rect.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
+
+namespace civ3 { struct Surface; }
 
 namespace jgl {
 
 struct Font;
 struct Palette;
-struct EngineSurface;
-
-// A RECT.
-struct Rect {
-	int32_t left;
-	int32_t top;
-	int32_t right;
-	int32_t bottom;
-	CIV3_FIELDS(left, top, right, bottom)
-};
-static_assert(sizeof(Rect) == 0x10);
+// The exe's engine surface, which holds a jgl surface: its slot 0 makes
+// it, slot 0x08 releases it.
+using EngineSurface = civ3::Surface;
 
 // Surface pixel format (+0x24). jgl.dll always constructs RGB555 surfaces
 // (IsRGB565 at 0x1003bf10 returns 0), so RGB565 paths are omitted.
@@ -81,8 +75,52 @@ struct BitmapInfoHeader {
 static_assert(sizeof(BitmapInfoHeader) == 0x28);
 
 // Surface (0x4d4 bytes, ctor 0x100015f0; DIB section allocated by slot 0x04, 0x10001800).
-struct Surface {
-	civ3::vptr vtable;
+struct Surface : Object {
+	civ3::Vtable class_vtable() const override;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	uint32_t delete_object(uint32_t) override;
+	virtual uint32_t create(uint32_t, uint32_t, uint32_t, uint32_t);
+	virtual uint32_t destroy();
+	virtual uint8_t* pixel(int32_t, int32_t);
+	virtual uint8_t* lock_pixels();
+	virtual uint8_t* pixel8(int32_t, int32_t);
+	virtual uint8_t* bits8();
+	virtual uint16_t* pixel16(int32_t, int32_t);
+	virtual uint16_t* bits16();
+	virtual uint32_t unlock(uint32_t);
+	virtual uint32_t hold_dc();
+	virtual uint32_t release_dc(uint32_t);
+	virtual uint32_t set_clip(Rect*);
+	virtual uint32_t copy_masked_area(Surface*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+	virtual uint32_t copy_rects(Surface*, Rect*, Rect*);
+	virtual uint32_t fill(Rect*, int32_t);
+	virtual uint32_t tint(Rect*, int32_t, int32_t);
+	virtual uint32_t shade(Rect*, Surface*, int32_t, const uint16_t*);
+	virtual uint32_t replace_colour(Rect*, uint32_t, uint32_t);
+	virtual uint32_t remap(Rect*, const uint8_t*);
+	virtual uint32_t line(int32_t, int32_t, int32_t, int32_t, int32_t, uint32_t);
+	virtual uint32_t copy_at(Surface*, uint32_t, uint32_t);
+	virtual uint32_t copy_keyed(Surface*, uint32_t, uint32_t, uint32_t);
+	virtual uint32_t copy_blended(Surface*, uint32_t, uint32_t, uint32_t);
+	virtual uint32_t copy_shaded(Surface*, uint32_t, uint32_t, uint32_t);
+	virtual uint32_t copy_filtered(Surface*, uint32_t, uint32_t, uint32_t);
+	virtual void select_font(Font**);
+	virtual void deselect_font();
+	virtual void set_text_index(uint32_t);
+	virtual void set_text_rgb(uint32_t, uint32_t, uint32_t);
+	virtual void text_out(uint32_t, uint32_t, const char*, uint32_t);
+	virtual uint32_t get_clear_colour();
+	virtual uint32_t reset_clip();
+	virtual uint32_t get_clip(Rect*);
+	virtual Rect* clip_rect();
+	virtual void get_bounds(Rect*);
+	virtual Rect* bounds_rect();
+	virtual uint32_t get_width();
+	virtual uint32_t get_height();
+	virtual uint32_t get_pitch();
+	virtual SurfaceFormat* format();
+	virtual Palette* get_palette();
+	virtual uint32_t set_palette(Palette*);
 	uint32_t unknown_04;
 	uint32_t unknown_08;
 	uint8_t lock[0x18]; // a CRITICAL_SECTION
@@ -142,29 +180,6 @@ struct Surface {
 	            green_mask, blue_mask, width, height, pitch, clip, bounds, unknown_64, unknown_74, unknown_75,
 	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
-	CIV3_VIRTUAL(destroy, surface_slot::destroy, uint32_t())
-	CIV3_VIRTUAL(pixel, surface_slot::pixel, uint8_t*(int32_t, int32_t))
-	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, uint8_t*())
-	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, uint8_t*(int32_t, int32_t))
-	CIV3_VIRTUAL(bits8, surface_slot::bits8, uint8_t*())
-	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, uint16_t*(int32_t, int32_t))
-	CIV3_VIRTUAL(bits16, surface_slot::bits16, uint16_t*())
-	CIV3_VIRTUAL(unlock, surface_slot::unlock, uint32_t(uint32_t))
-	CIV3_VIRTUAL(hold_dc, surface_slot::hold_dc, uint32_t())
-	CIV3_VIRTUAL(release_dc, surface_slot::release_dc, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_clip, surface_slot::set_clip, uint32_t(Rect*))
-	CIV3_VIRTUAL(fill, surface_slot::fill, uint32_t(Rect*, int32_t))
-	CIV3_VIRTUAL(remap, surface_slot::remap, uint32_t(Rect*, const uint8_t*))
-	CIV3_VIRTUAL(line, surface_slot::line, uint32_t(int32_t, int32_t, int32_t, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(get_clip, surface_slot::get_clip, uint32_t(Rect*))
-	CIV3_VIRTUAL(clip_rect, surface_slot::clip, Rect*())
-	CIV3_VIRTUAL(bounds_rect, surface_slot::bounds, Rect*())
-	CIV3_VIRTUAL(get_width, surface_slot::width, uint32_t())
-	CIV3_VIRTUAL(get_height, surface_slot::height, uint32_t())
-	CIV3_VIRTUAL(get_pitch, surface_slot::pitch, uint32_t())
-	CIV3_VIRTUAL(format, surface_slot::format, SurfaceFormat*())
-	CIV3_VIRTUAL(get_palette, surface_slot::palette, Palette*())
-	CIV3_VIRTUAL(set_palette, 0xec, uint32_t(Palette*))
 };
 
 // Surface lifecycle and the operations on its drawing surface (shared with the exe's blits and lines).

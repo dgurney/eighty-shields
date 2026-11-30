@@ -190,9 +190,9 @@ void window_draw_background(Window* w, UiRect* rect) {
 		surface_set_clip(screen, civ3::cast<Clip*>(area));
 	}
 	WindowSurface* iw_surface = surface_bounds(image);
-	const int32_t iw = iw_surface ? static_cast<int32_t>(iw_surface->width()) : 0;
+	const int32_t iw = iw_surface ? static_cast<int32_t>(iw_surface->get_width()) : 0;
 	WindowSurface* ih_surface = surface_bounds(image);
-	const int32_t ih = ih_surface ? static_cast<int32_t>(ih_surface->height()) : 0;
+	const int32_t ih = ih_surface ? static_cast<int32_t>(ih_surface->get_height()) : 0;
 	const int32_t aw = a.right - a.left, ah = a.bottom - a.top;
 	auto half = [](int32_t v) { return v / 2; };
 	int32_t x = half(aw - iw) + a.left;
@@ -215,9 +215,9 @@ void window_draw_background(Window* w, UiRect* rect) {
 		surface_fill(screen, static_cast<uint32_t>(a.left + x + iw), static_cast<uint32_t>(a.top + y), static_cast<uint32_t>(aw - x - iw), static_cast<uint32_t>(ih), color);
 		surface_fill(screen, static_cast<uint32_t>(a.left), static_cast<uint32_t>(a.top + y + ih), static_cast<uint32_t>(aw), static_cast<uint32_t>(a.bottom - y - ih), color);
 		WindowSurface* h_surface = surface_bounds(image);
-		const int32_t h = h_surface ? static_cast<int32_t>(h_surface->height()) : 0;
+		const int32_t h = h_surface ? static_cast<int32_t>(h_surface->get_height()) : 0;
 		WindowSurface* w_surface = surface_bounds(image);
-		const int32_t wd = w_surface ? static_cast<int32_t>(w_surface->width()) : 0;
+		const int32_t wd = w_surface ? static_cast<int32_t>(w_surface->get_width()) : 0;
 		surface_copy_area(image, screen, 0, 0, static_cast<uint32_t>(a.left + x), static_cast<uint32_t>(a.top + y), static_cast<uint32_t>(wd), static_cast<uint32_t>(h));
 	}
 	surface_set_clip(screen, civ3::cast<Clip*>(saved_clip));
@@ -243,7 +243,7 @@ void window_draw_frame_to_screen(Window* w, UiRect* rect, int32_t which) {
 	UiRect r_storage{};
 	UiRect* r = &r_storage;
 	Surface* screen = &screen_surface();
-	if (Window* parent = civ3::cast<Window*>(w->parent); parent && (w->flags & 0x20)) {
+	if (Window* parent = static_cast<Window*>(w->parent); parent && (w->flags & 0x20)) {
 		if (w->flags & 0x8000) {
 			write(r, {0, 0, parent->right - parent->left, parent->bottom - parent->top});
 			civ3::engine::window_invalidate_child(parent, r);

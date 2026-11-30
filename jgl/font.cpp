@@ -44,11 +44,9 @@ constexpr uint32_t no_face = 3, no_path = 0x10, not_made = 0xd, not_a_font = 0x1
 // registered in jgl's list of objects.
 Font* jgl::font::construct(Font* self, FontHolder* holder) {
 	Font* f = self;
-	f->vtable = JGL_VTABLE(font_base_vtable);
-	jgl::object::construct(&f->object);
-	f->object.vtable = JGL_VTABLE(font_object_vtable);
+	jgl::object::construct(f);
+	new (f) Font;
 	f->holder = holder;
-	f->vtable = JGL_VTABLE(font_vtable);
 	f->unknown_10 = 0;
 	f->flags = 0;
 	f->font = 0;
@@ -61,12 +59,9 @@ Font* jgl::font::construct(Font* self, FontHolder* holder) {
 // released (slot 0x0c's, called directly), then its base's.
 void jgl::font::destruct(Font* self) {
 	Font* f = self;
-	f->vtable = JGL_VTABLE(font_vtable);
-	f->object.vtable = JGL_VTABLE(font_object_vtable);
 	if (FontHolder* holder = f->holder) holder->font = 0;
 	jgl::font::release(f);
-	jgl::object::destruct(&f->object);
-	f->vtable = JGL_VTABLE(font_base_vtable);
+	jgl::object::destruct(f);
 }
 
 // Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
@@ -79,7 +74,7 @@ Font* jgl::font::delete_object(Font* self, uint32_t flags) {
 // Its base's slot 0x00 (0x1003c710), through which jgl's list of objects
 // deletes it (object_list_delete_all): slot 0x00 of the font the base is in.
 Font* jgl::font::delete_from_base(Object* self, uint32_t flags) {
-	return jgl::font::delete_object(civ3::containing<Font*>(self, offsetof(Font, object)), flags);
+	return jgl::font::delete_object(static_cast<Font*>(self), flags);
 }
 
 // Slot 0x0c (0x1003c5b0): its font deleted, where there is one. The

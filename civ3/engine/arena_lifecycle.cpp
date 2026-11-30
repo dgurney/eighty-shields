@@ -18,7 +18,7 @@ void arena_initialize(Arena* self) {
 }
 
 Arena* arena_construct(Arena* self) {
-	self->vtable = CIV3_VTABLE(arena_vtable);
+	new (self) civ3::Arena;
 	arena_initialize(self);
 	return self;
 }
@@ -32,7 +32,6 @@ void arena_reset(Arena* self) {
 }
 
 void arena_destruct(Arena* self) {
-	self->vtable = CIV3_VTABLE(arena_vtable);
 	arena_reset(self);
 }
 

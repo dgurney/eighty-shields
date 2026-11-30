@@ -305,13 +305,13 @@ uint32_t civ3::save::save_size() {
 	n += list_records(&the_city_list());
 	n += list_records(&civ3::the_colony_list());
 	n += slack;
-	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(&civ3::the_palaces()[i].io);
+	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(&civ3::the_palaces()[i]);
 	n += static_cast<uint32_t>(civ3::history::record_size(&civ3::the_history()));
-	n += record_size(&the_tutorial().io);
+	n += record_size(&the_tutorial());
 	n += record_size(civ3::game::the_interface().foreign_advisor_record());
 	n += static_cast<uint32_t>(civ3::replay::size(&civ3::the_replay()));
 	n += civ3::cast<::civ3::DataIO*>(civ3::the_mp_object().queue)->record_size();
-	n += record_size(&the_mp_object().io);
+	n += record_size(&the_mp_object());
 	n += list_records(&civ3::the_airbase_list());
 	n += list_records(&the_victory_location_list());
 	n += list_records(&civ3::the_radar_tower_list());
@@ -570,11 +570,8 @@ void civ3::save::autosave() {
 	const int32_t oldest = static_cast<int32_t>(turn - static_cast<uint32_t>(kept));
 	if (oldest > 0) {
 		autosave_prefix();
-		Date date_storage{};
+		Date date_storage;
 		Date* date = &date_storage;
-		civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
-		date->io.vtable = CIV3_VTABLE(date_vtable);
-		civ3::date::construct(date);
 		date::set_turn(date, oldest);
 		civ3::game::date_format(civ3::temp_str().ptr(), date);
 		add_extension();

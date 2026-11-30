@@ -154,16 +154,16 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 			const int32_t row = list_box_find(box, found);
 			if (row >= 0) {
 				list_box_select_row(box, row, 1);
-				if (state == FileBrowser::saving) civ3::cast<::civ3::Window*>(box->window())->refresh();
+				if (state == FileBrowser::saving) static_cast<::civ3::Window*>(box->window())->refresh();
 			}
 		}
 	}
 	running_browser() = self;
 	const std::optional<uint64_t> outer = g_run_writes;
 	g_run_writes = focus_lost_writes();
-	civ3::cast<::civ3::Window*>(self->window)->run(1, 0, 0);
+	static_cast<::civ3::Window*>(self->window)->run(1, 0, 0);
 	g_run_writes = outer;
-	civ3::cast<::civ3::Window*>(self->window)->close();
+	static_cast<::civ3::Window*>(self->window)->close();
 	if (self->state != FileBrowser::cancelled) {
 		put(self->folder.ptr(), file::current_directory());
 		file_browser_set_start_folder(self, civ3::cast<const char*>(self->folder.ptr()));
@@ -189,8 +189,8 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 	NameList files_storage{};
 	NameList* files = &files_storage, *folders = &folders_storage;
 	char* const found = found_storage.ptr(), *pattern = pattern_storage.ptr();
-	name_list_construct(files, 1);
-	name_list_construct(folders, 1);
+	name_list_construct(files);
+	name_list_construct(folders);
 	const auto done = [&](int32_t result) {
 		name_list_destruct_base(folders);
 		name_list_destruct_base(files);
@@ -211,8 +211,8 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 	ListBoxBase* base = box->base();
 	civ3::ui::name_list_clear(&base->rows);
 	base->selected = 0;
-	box->top() = 0;
-	box->lines() = 0;
+	box->top = 0;
+	box->lines = 0;
 	bool above = false;
 	if (f.error == file::Error::none) {
 		file::Entry e = f.entry;
@@ -227,7 +227,7 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 		} while (file::find_next(f.search, e));
 	}
 
-	Surface* surface = &box->window()->surface;
+	Surface* surface = box->window();
 	surface_set_markup(surface, 0);
 	// Each list's rows, sorted without case, their ids the lists' (0 for a
 	// folder, 1 for a file, 2 for the folder above).
@@ -254,7 +254,7 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 	// pixels, and drawn anew after.
 	int32_t error;
 	JglSurface* jgl = surface->jgl_surface;
-	if (!jgl || !jgl->lock()) {
+	if (!jgl || !jgl->lock_pixels()) {
 		const uint32_t settings = the_file_browser_settings().flags;
 		error = list_box_set_up(box, self->window, settings ? settings : default_list_flags);
 	} else {
@@ -262,7 +262,7 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 		error = list_box_refresh(box);
 	}
 	if (error) return done(1);
-	civ3::cast<::civ3::Window*>(box->window())->open(0);
+	static_cast<::civ3::Window*>(box->window())->open(0);
 	return done(result);
 }
 
@@ -306,7 +306,7 @@ void file_browser_accept(FileBrowser* self) {
 	}
 	if (!rd8(name)) {
 		say(::source_literals::str_filewin_illegalchar.ptr(), text_flags);
-		popup_destruct(civ3::cast<GamePopup*>(popup));
+		popup_destruct(static_cast<GamePopup*>(popup));
 		return;
 	}
 	if (text(name) == "..") kind = 2;
@@ -404,19 +404,19 @@ void file_browser_accept(FileBrowser* self) {
 	default:
 		break;
 	}
-	window->focus(typed ? &field->form.window : &box->window()->window);
+	window->focus(typed ? field : box->window());
 	// The popup's destructor as the original inlines it at each end: here
 	// the choices' list, its members and the name lists whole, the buttons
 	// a level (0x0062a817); above, the choices' list a level alone
 	// (0x0062a153).
-	popup_destruct(civ3::cast<GamePopup*>(popup));
+	popup_destruct(static_cast<GamePopup*>(popup));
 }
 
 void file_browser_clicked(FileBrowser* self, int32_t id) {
 	switch (id) {
 	case FileBrowser::cancel:
 		self->state = FileBrowser::cancelled;
-		civ3::cast<::civ3::Window*>(self->window)->end_modal();
+		static_cast<::civ3::Window*>(self->window)->end_modal();
 		break;
 	case FileBrowser::ok:
 		// Restore focus to the text field only if it lost focus while this
@@ -424,7 +424,7 @@ void file_browser_clicked(FileBrowser* self, int32_t id) {
 		// or unrelated window that reused the same address.
 		if ((!g_run_writes || focus_lost_writes() != *g_run_writes) &&
 		    civ3::same_place(focus_lost(), self->field))
-			control_list_has(&civ3::cast<Window*>(self->window)->controls, &self->field);
+			control_list_has(&static_cast<Window*>(self->window)->controls, &self->field);
 		file_browser_accept(self);
 		break;
 	case FileBrowser::up:

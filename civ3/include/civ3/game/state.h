@@ -33,14 +33,16 @@
 
 namespace civ3 {
 
-// One object, zero-filled before the game starts; each member is named after
-// its original symbol and registered under its address.
+// One object, zero-filled before the game starts and never constructed as a
+// whole (the start-up constructs its members where the original does);
+// each member is named after its original symbol and registered under its
+// address.
 struct GameState {
 	Float<float> flavor_tech_base_portion;
 	int32_t date_calendar;
 	Float<float> flavor_relation_portion;
 	int32_t flavor_relation_type;
-	IdList deferred_deletions;
+	DeferredDeletions deferred_deletions;
 	// The object leader_title is called on, which it never reads; its users
 	// take it as a byte or as a dword, so it spans the dword.
 	uint32_t leader_titles;
@@ -49,7 +51,7 @@ struct GameState {
 	int32_t tech_trade_flavor_min;
 	SoundProxy* map_music;
 	// The game's cities by id (a static object, not the game's).
-	IdList city_list;
+	CityIdList city_list;
 	uint8_t zoom_to_city;
 	Game game;
 	NewGame new_game;
@@ -71,16 +73,16 @@ struct GameState {
 	Scenario scenario;
 	History history;
 	int32_t tile_record_version;
-	IdList airbase_list;
-	IdList colony_list;
-	IdList radar_tower_list;
-	IdList victory_location_list;
-	IdList outpost_list;
+	AirbaseIdList airbase_list;
+	ColonyIdList colony_list;
+	RadarTowerIdList radar_tower_list;
+	VictoryLocationIdList victory_location_list;
+	OutpostIdList outpost_list;
 	TileEffect* tile_effects;
 	TradeNet trade_net;
 	Tutorial tutorial;
 	// The unit list, a static object (`Game+0x828`): an IdList of the units by id.
-	IdList unit_list;
+	UnitList unit_list;
 	TileUnits tile_units;
 	struct Unit* flak_units[flak_slots];
 	biq::IntVector stealth_target_candidates;
@@ -114,17 +116,18 @@ struct GameState {
 	int32_t start_pending;
 	uint8_t popup_choices_shown[0x118];
 };
-inline GameState game_state;
+inline detail::Unconstructed<GameState> game_state_storage;
+inline GameState& game_state = game_state_storage.value;
 
 CIV3_SHARED_INIT(flavor_tech_base_portion, game_state, flavor_tech_base_portion, Float<float>, 0x1.3333340000000p-2f);
 CIV3_SHARED(date_calendar, game_state, date_calendar, int32_t);
 CIV3_SHARED_INIT(flavor_relation_portion, game_state, flavor_relation_portion, Float<float>, 0x1.cccccc0000000p-1f);
 CIV3_SHARED(flavor_relation_type, game_state, flavor_relation_type, int32_t);
-CIV3_SHARED(the_deferred_deletions, game_state, deferred_deletions, civ3::IdList);
+CIV3_SHARED(the_deferred_deletions, game_state, deferred_deletions, DeferredDeletions);
 CIV3_SHARED(leader_titles, game_state, leader_titles, uint32_t);
 CIV3_SHARED(the_lava, game_state, lava, biq::IntVector);
 CIV3_SHARED(map_music, game_state, map_music, SoundProxy*);
-CIV3_SHARED(the_city_list, game_state, city_list, IdList);
+CIV3_SHARED(the_city_list, game_state, city_list, CityIdList);
 CIV3_SHARED(zoom_to_city, game_state, zoom_to_city, uint8_t);
 CIV3_SHARED(the_game, game_state, game, Game);
 CIV3_GLOBAL_PART(ai_patrol, ai_patrol, uint8_t, &(the_game().ai_patrol));
@@ -155,17 +158,17 @@ CIV3_GLOBAL_PART(scenario_file_path, scenario_file, FixedString<0x104>, &(the_sc
 CIV3_GLOBAL_PART(scenario_rules_choice, scenario_rules_choice, uint8_t[3], &(the_scenario().rules_kind));
 CIV3_SHARED(the_history, game_state, history, History);
 CIV3_SHARED(tile_record_version, game_state, tile_record_version, int32_t);
-CIV3_SHARED(the_airbase_list, game_state, airbase_list, IdList);
-CIV3_SHARED(the_colony_list, game_state, colony_list, IdList);
-CIV3_SHARED(the_radar_tower_list, game_state, radar_tower_list, IdList);
-CIV3_SHARED(the_victory_location_list, game_state, victory_location_list, IdList);
-CIV3_SHARED(the_outpost_list, game_state, outpost_list, IdList);
+CIV3_SHARED(the_airbase_list, game_state, airbase_list, AirbaseIdList);
+CIV3_SHARED(the_colony_list, game_state, colony_list, ColonyIdList);
+CIV3_SHARED(the_radar_tower_list, game_state, radar_tower_list, RadarTowerIdList);
+CIV3_SHARED(the_victory_location_list, game_state, victory_location_list, VictoryLocationIdList);
+CIV3_SHARED(the_outpost_list, game_state, outpost_list, OutpostIdList);
 CIV3_SHARED(tile_effects, game_state, tile_effects, TileEffect*);
 CIV3_SHARED(the_trade_net, game_state, trade_net, TradeNet);
 CIV3_SHARED(the_tutorial, game_state, tutorial, Tutorial);
 CIV3_GLOBAL_PART(achievement_city_tries, achievement_city_tries, int32_t, &(the_tutorial().given[5]));
 CIV3_GLOBAL_PART(tutorial_on, tutorial_on, uint8_t, &(the_tutorial().on));
-CIV3_SHARED(the_unit_list, game_state, unit_list, IdList);
+CIV3_SHARED(the_unit_list, game_state, unit_list, UnitList);
 CIV3_SHARED(the_tile_units, game_state, tile_units, TileUnits);
 CIV3_SHARED(flak_units, game_state, flak_units, struct Unit*[flak_slots]);
 CIV3_SHARED(stealth_target_candidates, game_state, stealth_target_candidates, biq::IntVector);

@@ -16,31 +16,19 @@ namespace civ3::ui {
 namespace {
 
 
-// The class's vtables put in through its vbtable, and its virtual bases'
-// vtordisps (the dword before each) set to where the vbtable places them
-// past where this class would.
-void install(TaggedListBox* self) {
-	ListBox* box = self->box();
-	box->vtable() = CIV3_VTABLE(tagged_list_box_vtable);
-	Form* form = box->window();
-	form->window.vtable = CIV3_VTABLE(tagged_list_box_form_vtable);
-	form->surface.vtable = CIV3_VTABLE(tagged_list_box_surface_vtable);
-	ListBoxBase* part = box->base();
-	part->vtable = CIV3_VTABLE(tagged_list_box_part_vtable);
-	set_vtordisp(form, static_cast<uint32_t>(civ3::raw_bytes(form) - civ3::raw_bytes(&self->fixed_form)));
-	set_vtordisp(part, static_cast<uint32_t>(civ3::raw_bytes(part) - civ3::raw_bytes(&self->fixed_part)));
-}
-
 } // namespace
 
 TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_derived) {
+	// Where it is the most derived class: its class, through which its
+	// virtual bases are found, its virtual bases, then its class again over
+	// them. A derived class's constructor makes them and its own.
 	if (most_derived) {
-		self->box()->vbtable() = CIV3_VTABLE(tagged_list_box_vbtable);
-		civ3::engine::form_construct(&self->fixed_form);
-		list_part_construct(&self->fixed_part);
+		new (self) TaggedListBox;
+		civ3::engine::form_construct(self->fixed_form());
+		list_part_construct(self->fixed_part());
+		new (self) TaggedListBox;
 	}
 	list_box_construct(self->box(), 0);
-	install(self);
 	self->parent = nullptr;
 	self->values = nullptr;
 	self->count = 0;
@@ -50,9 +38,8 @@ TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_deri
 
 void tagged_list_box_destruct(Form* form) {
 	TaggedListBox* self = TaggedListBox::from_form(form);
-	install(self);
 	tagged_list_box_clear_values(self);
-	civ3::ui::list_box_destruct(&self->box()->standalone_form);
+	civ3::ui::list_box_destruct(self->box()->window());
 }
 
 void tagged_list_box_clear_values(TaggedListBox* self) {
@@ -61,7 +48,7 @@ void tagged_list_box_clear_values(TaggedListBox* self) {
 }
 
 void tagged_list_box_set_up(TaggedListBox* self, void* rect, int32_t capacity, void* parent) {
-	self->parent = civ3::cast<CityForm*>(parent);
+	self->parent = static_cast<CityForm*>(parent);
 	self->capacity = capacity;
 	if (!self->values) self->values = civ3::cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(capacity) * 4));
 	self->count = 0;
@@ -94,7 +81,7 @@ using civ3::Form;
 civ3::TaggedListBox* delete_from(Form* form, uint32_t flags) {
 	civ3::TaggedListBox* self = civ3::TaggedListBox::from_form(form);
 	civ3::ui::tagged_list_box_destruct(form);
-	civ3::ui::list_part_destruct(&self->fixed_part);
+	civ3::ui::list_part_destruct(self->fixed_part());
 	civ3::engine::form_destruct(form);
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
@@ -103,17 +90,17 @@ civ3::TaggedListBox* delete_from(Form* form, uint32_t flags) {
 } // namespace
 
 civ3::TaggedListBox* civ3::ui::tagged_list_box_form_delete(Form* self, uint32_t flags) {
-	return delete_from(Form::of_vtordisp(self), flags);
+	return delete_from(self, flags);
 }
 civ3::TaggedListBox* civ3::ui::tagged_list_box_surface_delete(civ3::Surface* self, uint32_t flags) {
 	Form* form = Form::from_surface(self);
-	return delete_from(Form::of_vtordisp(form), flags);
+	return delete_from(form, flags);
 }
 civ3::TaggedListBox* civ3::ui::tagged_list_box_part_delete(civ3::ListBoxBase* self, uint32_t flags) {
-	civ3::Form* form = &TaggedListBox::from_part(civ3::adjusted_this(self))->fixed_form;
+	civ3::Form* form = TaggedListBox::from_part(self)->fixed_form();
 	return delete_from(form, flags);
 }
 uint32_t civ3::ui::tagged_list_box_slot_84(Form* self, uint32_t x, uint32_t y) {
-	Form* box_form = &TaggedListBox::from_form(civ3::adjusted_this(self))->box()->standalone_form;
+	Form* box_form = TaggedListBox::from_form(self)->box()->window();
 	return list_box_notice_78(box_form, x, y);
 }

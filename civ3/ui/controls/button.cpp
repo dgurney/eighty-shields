@@ -30,12 +30,11 @@ void set_text_styles(Surface* s) {
 } // namespace
 
 Button* button_construct(Button* self) {
-	civ3::ui::control_construct(&self->control);
-	self->control.form.window.vtable = CIV3_VTABLE(button_vtable);
-	self->control.form.surface.vtable = CIV3_VTABLE(button_part_vtable);
+	civ3::ui::control_construct(self);
+	new (self) civ3::Button;
 	self->unknown_630 = 1000;
-	self->control.unknown_578 = 0;
-	self->control.unknown_574 = 0;
+	self->unknown_578 = 0;
+	self->unknown_574 = 0;
 	self->alpha = 0;
 	self->unknown_664 = 0;
 	self->unknown_634 = -1;
@@ -50,27 +49,27 @@ Button* button_construct(Button* self) {
 }
 
 int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle) {
-	self->control.form.window.reset();
+	self->reset();
 	if (!parent) return Button::no_parent;
-	Control* control = &self->control;
+	Control* control = self;
 	if (text) {
 		control->text = civ3::cast<int8_t*>(copy_string(text));
 		if (!control->text) return Button::out_of_memory;
 	}
 	const uint32_t style = (toggle ? Button::toggle_style : 0) | Button::style | Button::made_style;
-	if (const uint32_t error = engine::window_create(&control->form, x, y, width, height, static_cast<const char*>(nullptr), style, civ3::cast<Window*>(parent), nullptr, nullptr))
+	if (const uint32_t error = engine::window_create(control, x, y, width, height, static_cast<const char*>(nullptr), style, static_cast<Window*>(parent), nullptr, nullptr))
 		return static_cast<int32_t>(error);
 	control->id = id;
-	Surface* surface = &control->form.surface;
+	Surface* surface = control;
 	set_text_styles(surface);
 	const auto fonts = button_fonts();
 	engine::surface_set_font(surface, fonts[0], fonts[1], fonts[2], nullptr);
-	self->control.form.window.open(0);
+	self->open(0);
 	return Button::ok;
 }
 
 int32_t button_set_tooltip(Button* self, const char* text) {
-	Control* control = &self->control;
+	Control* control = self;
 	if (control->tooltip) {
 		crt::free(static_cast<void*>(control->tooltip));
 		control->tooltip = nullptr;
@@ -83,10 +82,9 @@ int32_t button_set_tooltip(Button* self, const char* text) {
 }
 
 void button_destruct(Button* self) {
-	self->control.form.window.vtable = CIV3_VTABLE(button_vtable);
-	self->control.form.surface.vtable = CIV3_VTABLE(button_part_vtable);
+	new (self) civ3::Button;
 	engine::button_destruct_members(self);
-	civ3::ui::button_base_destruct(&self->control);
+	civ3::ui::button_base_destruct(self);
 }
 
 } // namespace civ3::ui
@@ -97,5 +95,5 @@ civ3::Button* civ3::ui::button_delete(Button* self, uint32_t flags) {
 	return self;
 }
 civ3::Button* civ3::ui::button_surface_delete(Surface* surface, uint32_t flags) {
-	return button_delete(civ3::cast<Button*>(Form::from_surface(surface)), flags);
+	return button_delete(static_cast<Button*>(Form::from_surface(surface)), flags);
 }

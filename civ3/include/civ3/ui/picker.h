@@ -2,6 +2,7 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/drop_list.h"
 #include "civ3/ui/popup.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -16,41 +17,40 @@ namespace civ3 {
 
 // The field the choice is shown in (constructor 0x00621d30, vtables
 // 0x00672328 and 0x00672310): a form that knows its picker.
-struct PickerField {
-	Form form;                  // 0x000
+struct PickerField : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t input_move(int32_t, int32_t, uint32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void delete_owned(uint32_t) override;
 	struct Picker* picker;       // 0x574, the picker it shows, 0 from the constructor
 	UiRect text_area;            // 0x578, the field less the button
-	CIV3_FIELDS(form, picker, text_area)
-	CIV3_VIRTUAL(toggle, 0xd4, uint32_t(uint32_t))
+	CIV3_FIELDS(picker, text_area)
 
 };
 
-struct PickerPopup {
-	Popup popup;
+struct PickerPopup : Popup {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void delete_owned(uint32_t) override;
 	Picker* picker;                   // 0x2134, owner notified on a choice
-	CIV3_FIELDS(popup, picker)
+	CIV3_FIELDS(picker)
 };
 // Original PickerPopup.picker = Popup::size.
 
-struct PickerDropList {
-	static constexpr bool partial = true;
-	ListBoxFields control;             // the ListBox's own fields
-	Picker* picker;                    // 0x60, owner notified on a choice
-	CIV3_FIELDS(picker)
-	ListBox* box() const { return civ3::cast<ListBox*>(this); }
-	static const uint32_t form_at, part_at;
-	Form* fixed_form() const { return civ3::member_at<Form*>(*this, form_at); }
-	ListBoxBase* fixed_part() const { return civ3::member_at<ListBoxBase*>(*this, part_at); }
-	static PickerDropList* from_form(Form* form) { return civ3::containing<PickerDropList*>(form, form_at); }
-};
-inline constexpr uint32_t PickerDropList::form_at = offsetof(CompleteListControl<PickerDropList>, form);
-inline constexpr uint32_t PickerDropList::part_at = offsetof(CompleteListControl<PickerDropList>, part);
 
 // The picker, as far as its methods read it.
 struct Picker {
 	static constexpr bool partial = true;
 
-	vptr vtable;                       // 0x0000, 0x00671f9c: slot 0 opens it
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint8_t enabled;                   // 0x0004, 1 from the constructor
 	uint8_t flags;                     // 0x0005, Picker::Flag
 	uint8_t pad0[0x8 - 0x6];
@@ -63,7 +63,7 @@ struct Picker {
 	PickerPopup popup;           // 0x0024, the popup of its choices
 	PickerField field;          // 0x215c
 	Button button;              // 0x26e4
-	CompleteListControl<PickerDropList> drop_list; // 0x2db8, its own list box (Picker::drop_list_at)
+	DropList drop_list;         // 0x2db8, its own list box
 	// Its field's sprites: the left end, the middle tiled between and the
 	// right end [guess], picker_topbar's where none is given.
 	Sprite* field_sprites[3];     // 0x3494
@@ -75,12 +75,12 @@ struct Picker {
 	CIV3_FIELDS(vtable, enabled, flags, origin_x, origin_y, button_width, list_height, drop_offset, chosen, unknown_20, popup, field, button,
 	            field_sprites, button_sprites, window, parent, list_font, unknown_34b8)
 
-	CIV3_VIRTUAL(open_choices, 0, uint32_t())
-	CIV3_VIRTUAL(show_choice_help, 4, uint32_t(int32_t))
-	CIV3_VIRTUAL(choice_changed, 8, void())
+	virtual uint32_t open_choices();
+	virtual uint32_t show_choice_help(int32_t);
+	virtual void choice_changed();
 
-	static const uint32_t popup_at, drop_list_at;
-	PickerDropList* drop() const { return civ3::member_at<PickerDropList*>(*this, drop_list_at); }
+	static const uint32_t popup_at;
+	DropList* drop() { return &drop_list; }
 
 	enum Flag : uint8_t {
 		draws_background = 0x1,        // its field's background filled and styled before its text [guess]
@@ -90,8 +90,28 @@ struct Picker {
 	};
 
 };
+
+struct ReplayPicker : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
+};
+
+// The pickers whose choices' help is their Civilopedia entries: the city's
+// production's and the research list's.
+struct CivilopediaPicker final : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	uint32_t show_choice_help(int32_t) override;
+	void choice_changed() override;
+};
+
+struct MpFiltersPicker : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
+};
 inline constexpr uint32_t Picker::popup_at = offsetof(Picker, popup);
-inline constexpr uint32_t Picker::drop_list_at = offsetof(Picker, drop_list);
 
 } // namespace civ3
 

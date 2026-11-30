@@ -132,11 +132,8 @@ namespace civ3::victory {
 
 void end(int32_t kind, int32_t winner) {
 	Game* game = &the_game();
-	Date date_storage{};
+	Date date_storage;
 	Date* date = &date_storage;
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
-	date->io.vtable = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(date);
 	uint8_t& running = the_mp_object().game_end_running;
 	if (civ3::net::is_multiplayer()) {
 		if (running) {

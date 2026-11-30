@@ -99,7 +99,7 @@ void tile_of(int32_t index, int32_t& x, int32_t& y) {
 // the interface started and the map laid out.
 void open_main_screen() {
 	civ3::ui::window_open(&the_turn_window(), 0);
-	civ3::engine::form_clear(civ3::cast<civ3::Form*>(civ3::the_main_screen()), 0x80000000);
+	civ3::engine::form_clear(static_cast<civ3::Form*>(&civ3::the_main_screen()), 0x80000000);
 	civ3::ui::main_gui_start(&civ3::the_main_gui());
 	civ3::ui::map_view_lay_out(&map_view(), -1, -1, 1);
 	civ3::ui::map_view_update(&map_view());
@@ -194,7 +194,7 @@ void start_new_game(int32_t host_count) {
 		civ3::players::refresh_unit_sight(who);
 		if (p == civ3::the_main_screen().screen_player) {
 			civ3::the_main_screen().map_view_flags() |= 1;
-			civ3::ui::window_refresh(civ3::cast<civ3::Form*>(civ3::the_main_gui()));
+			civ3::ui::window_refresh(static_cast<civ3::Form*>(&civ3::the_main_gui()));
 		}
 		const int32_t start = map->start_locations[p];
 		if (start < 0) continue;
@@ -333,15 +333,14 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	GamePopup popup_storage{};
 	GamePopup* popup = &popup_storage;
 	civ3::the_mp_object().unknown_1c = 0;
-	civ3::ui::popup_construct(civ3::cast<civ3::Popup*>(popup));
+	civ3::ui::popup_construct(static_cast<civ3::Popup*>(popup));
 	civ3::engine::form_construct(&popup->head);
-	Form* form = &civ3::cast<Popup*>(popup)->form;
-	form->window.vtable = CIV3_VTABLE(mp_waiting_popup_vtable);
-	form->surface.vtable = CIV3_VTABLE(mp_waiting_popup_part_vtable);
+	Form* form = static_cast<Popup*>(popup);
+	new (form) civ3::MpWaitingPopup;
 	popup->with_advisor = 0;
-	popup->popup.set_script_text(script_path().ptr(), ::source_literals::str_waiting_for_session.ptr(), -1, 0, 0, 0);
-	civ3::cast<Popup*>(popup)->flags = 0x16040;
-	popup_show(civ3::cast<Popup*>(popup), 0, 0);
+	popup->set_script_text(script_path().ptr(), ::source_literals::str_waiting_for_session.ptr(), -1, 0, 0, 0);
+	static_cast<Popup*>(popup)->flags = 0x16040;
+	popup_show(static_cast<Popup*>(popup), 0, 0);
 	civ3::ui::main_screen_start_turns(&civ3::the_main_screen());
 	civ3::ui::map_view_lay_out(&the_advisor_map_view(), 0x12c, 0x91, 1);
 	// The view on this machine's start, or its current unit (the flag just
@@ -349,7 +348,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	int32_t x, y;
 	tile_of(civ3::the_map().start_locations[local_slot()], x, y);
 	if (!screen->from_save) open_main_screen();
-	Unit* unit = civ3::the_main_screen().current_unit;
+	Unit* unit = civ3::the_main_screen().current_unit_holder.current_unit;
 	if (unit) {
 		Unit* u = unit;
 		civ3::ui::main_screen_center_on(&civ3::the_main_screen(), u->x, u->y, 0, 0, 0);
@@ -359,11 +358,11 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	civ3::map::reveal(&civ3::the_map(), static_cast<bool>(civ3::the_scenario().game_setup.map_visible));
 	if (civ3::the_scenario().sections_loaded[1] != 0 && !screen->from_save) {
 		civ3::map::place_scenario_things(&civ3::the_map());
-		if (civ3::the_main_screen().cursor_busy_flag() || civ3::engine::window_shown(civ3::cast<civ3::Window*>(civ3::the_main_screen().cursor_object()))) {
+		if (civ3::the_main_screen().cursor_busy_flag() || civ3::engine::window_shown(static_cast<civ3::Window*>(civ3::the_main_screen().cursor_object()))) {
 			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle()));
 			civ3::the_main_screen().cursor_busy_flag() = 0;
 		}
-		civ3::engine::form_reset(civ3::cast<civ3::Form*>(civ3::the_main_screen().cursor_object()));
+		civ3::engine::form_reset(static_cast<civ3::Form*>(civ3::the_main_screen().cursor_object()));
 	}
 	MpObject* object = &civ3::the_mp_object();
 	if (object->battle_tiles) civ3::crt::operator_delete(object->battle_tiles);
@@ -403,7 +402,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	civ3::the_main_screen().turn_waiting = 1;
 	civ3::engine::timer_set(&input_timer(), civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
 	civ3::ui::animator_collect_units(&civ3::the_animator());
-	civ3::ui::popup_reset(civ3::cast<civ3::Popup*>(popup));
+	civ3::ui::popup_reset(static_cast<civ3::Popup*>(popup));
 	const uint32_t result = civ3::quit_game() == 0;
 	game_popup_destruct(popup);
 	return result;
@@ -703,7 +702,7 @@ GamePopup* mp_waiting_popup_delete(GamePopup* self, int32_t flags) {
 }
 
 GamePopup* mp_waiting_popup_surface_delete(Surface* surface, int32_t flags) {
-	return mp_waiting_popup_delete(civ3::cast<GamePopup*>(Form::from_surface(surface)), flags);
+	return mp_waiting_popup_delete(static_cast<GamePopup*>(Form::from_surface(surface)), flags);
 }
 
 } // namespace civ3::ui

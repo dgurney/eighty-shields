@@ -9,11 +9,11 @@
 
 void civ3::engine::button_destruct_members(civ3::Button* button) {
 	button->unknown_630 = 1000;
-	civ3::engine::timer_reset(&button->control.hover_timer);
-	button->control.unknown_578 = 0;
-	button->control.unknown_574 = 0;
+	civ3::engine::timer_reset(&button->hover_timer);
+	button->unknown_578 = 0;
+	button->unknown_574 = 0;
 	button->unknown_634 = -1;
-	civ3::ui::control_reset(&button->control);
+	civ3::ui::control_reset(button);
 	civ3::ButtonArt* defaults = &civ3::button_art();
 	for (uint32_t i = 0; i < 3; ++i) {
 		button->unknown_63c[i] = -1;

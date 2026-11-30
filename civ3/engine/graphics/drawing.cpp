@@ -28,7 +28,7 @@ void style(Surface* s, uint32_t index, uint32_t color, uint32_t shadow, uint32_t
 } // namespace
 
 civ3::Palette* civ3::engine::palette_construct(civ3::Palette* p) {
-	p->vtable = CIV3_VTABLE(palette_vtable);
+	new (p) civ3::Palette;
 	p->jgl_palette = 0;
 	for (uint32_t k = 0; k < 5; ++k) {
 		civ3::PaletteEffect* effect = &p->effects[k];
@@ -41,7 +41,6 @@ civ3::Palette* civ3::engine::palette_construct(civ3::Palette* p) {
 	return p;
 }
 void civ3::engine::palette_destruct(Palette* p) {
-	p->vtable = CIV3_VTABLE(palette_vtable);
 	civ3::engine::palette_release(p);
 }
 // Assignment is empty in the original, including between two live palettes.
@@ -70,11 +69,11 @@ void civ3::engine::palette_release(civ3::Palette* p) {
 uint32_t civ3::engine::palette_make(civ3::Palette* p) {
 	palette_release(p);
 	p->jgl_palette = the_jgl()->make_palette(p);
-	drawing_palette(p)->initialize();
+	drawing_palette(p)->reset();
 	return 0;
 }
 uint32_t civ3::engine::palette_present(civ3::Palette* p) {
-	if (p->jgl_palette) drawing_palette(p)->present();
+	if (p->jgl_palette) drawing_palette(p)->animate();
 	return 0;
 }
 uint32_t civ3::engine::palette_set_quads(Palette* p, BitmapInfo* info, uint32_t first, uint32_t count) {
@@ -129,7 +128,7 @@ uint32_t civ3::engine::surface_set_palette(civ3::Surface* s, civ3::Palette* p) {
 }
 uint32_t civ3::engine::surface_set_transparent(Surface* s, uint32_t colour, uint32_t mode) {
 	if (!s->jgl_surface) return 7;
-	Clip* bounds = drawing_surface(s)->bounds();
+	Clip* bounds = drawing_surface(s)->bounds_rect();
 	return drawing_surface(s)->replace_colour(bounds, colour, mode);
 }
 uint32_t civ3::engine::surface_fill_rect(Surface* s, Clip* rect, uint32_t colour) {

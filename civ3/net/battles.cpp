@@ -115,8 +115,8 @@ bool fight_one(MpObject* self, Unit* u) {
 	TileHolders* target = &target_storage;
 	units::holders_toward(u, u->attack_direction, civ3::cast<TileHolders*>(target));
 	MainScreen* screen = &the_main_screen();
-	if (u == civ3::the_main_screen().current_unit) ui::main_screen_select_unit(screen, nullptr, 0u);
-	Unit* current = civ3::the_main_screen().current_unit;
+	if (u == civ3::the_main_screen().current_unit_holder.current_unit) ui::main_screen_select_unit(screen, nullptr, 0u);
+	Unit* current = civ3::the_main_screen().current_unit_holder.current_unit;
 	if (opponent(u) == current) ui::main_screen_select_unit(screen, nullptr, 0u);
 	if (!self->battle_tiles) return false;
 	const uint32_t at = battle_tile(u->x, u->y);
@@ -229,7 +229,7 @@ void remove_node(UnitIdList* list, UnitIdNode* node) {
 		prev->next = next;
 		next->prev = prev;
 	}
-	node->delete_node(1);
+	node->delete_with(1);
 	list->count -= 1;
 }
 
@@ -402,7 +402,7 @@ void Walk::play(uint32_t a) {
 		const bool attack_like = action == 1 || action == 3 || action == 4 || action == 5 || action == 9 ||
 		                         action == 6 || action == 7 || action == 8;
 		if (attack_like) {
-			if (!window_open(civ3::cast<Window*>(the_city_form())) && !window_open(civ3::cast<Window*>(the_advisors())) &&
+			if (!window_open(static_cast<Window*>(&the_city_form())) && !window_open(static_cast<Window*>(&the_advisors())) &&
 			    !units::has_ability(u, int32_t{biq::UnitType::nuclear}) &&
 			    !units::has_ability(u, int32_t{biq::UnitType::cruise_missile})) {
 				u->unknown_1dc = 1;
@@ -437,7 +437,7 @@ void Walk::play(uint32_t a) {
 				default: break;
 				}
 			}
-		} else if (!window_open(civ3::cast<Window*>(the_city_form())) && !window_open(civ3::cast<Window*>(the_advisors()))) {
+		} else if (!window_open(static_cast<Window*>(&the_city_form())) && !window_open(static_cast<Window*>(&the_advisors()))) {
 			ui::animator_play_unit(&the_animator(), u, q->kind[static_cast<int32_t>(a)], uint8_t{0});
 		}
 		after(a, u);

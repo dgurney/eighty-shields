@@ -13,7 +13,7 @@ namespace movie = platform::movie;
 }
 
 MoviePlayer* movie_player_construct(MoviePlayer* player) {
-	player->vtable = CIV3_VTABLE(movie_player_vtable);
+	new (player) civ3::MoviePlayer;
 	player->playback = nullptr;
 	player->window = 0;
 	return player;
@@ -26,7 +26,6 @@ MoviePlayer* movie_player_delete(MoviePlayer* player, uint32_t flags) {
 }
 
 void movie_player_destruct(MoviePlayer* player) {
-	player->vtable = CIV3_VTABLE(movie_player_vtable);
 	movie::close(player->playback);
 	player->playback = nullptr;
 }

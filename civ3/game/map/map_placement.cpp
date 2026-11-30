@@ -586,7 +586,7 @@ void place_start_locations(Map* map, bool reset, int32_t seed_offset, int32_t mi
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const Place p = civ3::map::tile_coords(map, order[i], "map_place_start_locations");
 		words(values, i) = static_cast<int32_t>(
-			map->evaluate_site(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff));
+			map->city_site_value(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff));
 	}
 	engine::sort_by_values(map->tile_count, order, values, true);
 

@@ -66,11 +66,11 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 	const auto done = [&] { civ3::engine::surface_release(surface); };
 	const auto surface_width = [&] {
 		JglSurface* jgl(surface->jgl_surface);
-		return jgl ? jgl->width() : 0;
+		return jgl ? jgl->get_width() : 0;
 	};
 	const auto surface_height = [&] {
 		JglSurface* jgl(surface->jgl_surface);
-		return jgl ? jgl->height() : 0;
+		return jgl ? jgl->get_height() : 0;
 	};
 	// A sprite of the whole picture, its height asked first.
 	const auto whole = [&](const char* name, DiplomacyForm::Path kept, Sprite* sprite) {

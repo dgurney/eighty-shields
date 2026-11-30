@@ -36,7 +36,7 @@ namespace civ3::ui {
 namespace {
 
 RightClickScroll* right_click_scroll(ContextMenu* menu) {
-	return civ3::member_at<RightClickScroll*>(menu, static_cast<uint32_t>(sizeof(ContextMenu)));
+	return civ3::cast<RightClickScroll*>(&static_cast<RightClickMenu*>(menu)->first_visible);
 }
 
 } // namespace
@@ -57,10 +57,10 @@ ContextMenu* right_click_menu_delete(ContextMenu* self, uint32_t flags) {
 // back to the object: the right-click menu's and the main screen's surface
 // part (0x274) and the main screen's DataIO part (0x574).
 ContextMenu* right_click_menu_part_delete(Surface* part, uint32_t flags) {
-	return right_click_menu_delete(civ3::cast<ContextMenu*>(Form::from_surface(part)), flags);
+	return right_click_menu_delete(static_cast<ContextMenu*>(Form::from_surface(part)), flags);
 }
 MainScreen* main_screen_part_delete(Surface* part, uint32_t flags) {
-	return main_screen_delete(civ3::cast<MainScreen*>(Form::from_surface(part)), flags);
+	return main_screen_delete(static_cast<MainScreen*>(Form::from_surface(part)), flags);
 }
 MainScreen* main_screen_dataio_delete(DataIO* part, uint32_t flags) {
 	return main_screen_delete(MainScreen::from_cnsl(part), flags);
@@ -98,7 +98,7 @@ int32_t main_screen_end_mode(MainScreen* self) {
 	if (self->mode) {
 		self->mode = 0;
 		self->mode_5 = 0;
-		civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), MainScreen::mode_7f00);
+		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
 		civ3::engine::cursor_update();
 	}
 	self->unknown_4ed4 = -1;
@@ -114,7 +114,7 @@ int32_t main_screen_end_mode(MainScreen* self) {
 		if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 	}
 	map_range_shown() = 0;
-	if (range_shown) civ3::cast<::civ3::Window*>(self)->refresh();
+	if (range_shown) static_cast<::civ3::Window*>(self)->refresh();
 	return mode;
 }
 
@@ -141,7 +141,7 @@ void main_screen_route_key(MainScreen* self, int32_t key, int32_t down) {
 		else
 			civ3::net::voice_transmit_stop();
 	}
-	civ3::engine::window_route_key(civ3::cast<civ3::Window*>(self), static_cast<uint32_t>(key), static_cast<uint32_t>(down));
+	civ3::engine::window_route_key(static_cast<civ3::Window*>(self), static_cast<uint32_t>(key), static_cast<uint32_t>(down));
 }
 
 void main_screen_ambient_sound(MainScreen* self) {
@@ -179,7 +179,7 @@ void right_click_menu_wheel(ContextMenu* self, int32_t delta, int32_t, int32_t) 
 	if (!hook) return;
 	const int32_t direction = right_click_scroll(self)->direction;
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
-	if (hook(-2, self)) civ3::cast<::civ3::Window*>(self)->refresh();
+	if (hook(-2, self)) static_cast<::civ3::Window*>(self)->refresh();
 }
 
 // A long menu split into pages of `count` from `first` to `last`: the items

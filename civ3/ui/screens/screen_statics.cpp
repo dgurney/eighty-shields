@@ -94,7 +94,6 @@ uint32_t construct_static(Object& self) {
 }
 
 void destruct_sprite(Sprite* s) {
-	s->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(s);
 }
 uint32_t destroy_sprite(Sprite* sprite) {
@@ -116,9 +115,8 @@ uint32_t destroy_guarded_sprite(uint8_t& guard, uint8_t bit, Sprite* sprite) {
 }
 civ3::Word destroy_guarded_list(uint8_t& guard, uint8_t bit, civ3::NameList* list) {
 	if (!first_time(guard, bit)) return 0u;
-	civ3::ui::arena_list_destruct(&list->base_vtable);
-	civ3::Arena* arena = list->base_arena;
-	list->base_vtable = CIV3_VTABLE(arena_object_vtable);
+	civ3::ui::name_list_destruct(list);
+	civ3::Arena* arena = list->base_arena();
 	civ3::object_arena() = arena;
 	return arena;
 }
@@ -179,7 +177,7 @@ uint32_t civ3::ui::foreign_advisor_initialize() {
 	return construct_static<&civ3::ui::foreign_advisor_construct, &civ3::ui::foreign_advisor_destroy>(civ3::ui::the_foreign_advisor());
 }
 uint32_t civ3::ui::game_menu_initialize() {
-	return construct_static<&civ3::ui::game_menu_construct, &civ3::ui::game_menu_destroy>(civ3::ui::the_game_menu().popup);
+	return construct_static<&civ3::ui::game_menu_construct, &civ3::ui::game_menu_destroy>(civ3::ui::the_game_menu());
 }
 uint32_t civ3::ui::military_advisor_initialize() {
 	return construct_static<&civ3::ui::military_advisor_construct, &civ3::ui::military_advisor_destroy>(civ3::ui::the_military_advisor());
@@ -194,7 +192,7 @@ uint32_t civ3::ui::science_advisor_initialize() {
 	return construct_static<&civ3::ui::science_advisor_construct, &civ3::ui::science_advisor_destroy>(static_science_advisor());
 }
 uint32_t civ3::ui::spaceship_screen_initialize() {
-	return construct_static<&civ3::ui::spaceship_screen_construct, &civ3::ui::spaceship_screen_destroy>(the_spaceship_screen().form);
+	return construct_static<&civ3::ui::spaceship_screen_construct, &civ3::ui::spaceship_screen_destroy>(the_spaceship_screen());
 }
 uint32_t civ3::ui::tile_info_initialize() {
 	return construct_static<&civ3::ui::tile_info_construct, &civ3::ui::tile_info_destroy>(civ3::the_tile_info());
@@ -209,18 +207,17 @@ uint32_t civ3::ui::wonder_movie_initialize() {
 	return construct_static<&civ3::ui::wonder_movie_construct, &civ3::ui::wonder_movie_destroy>(civ3::the_wonder_splash());
 }
 uint32_t civ3::ui::wonders_screen_initialize() {
-	return construct_static<&civ3::ui::wonders_screen_construct, &civ3::ui::wonders_screen_destroy>(the_wonders_screen().form);
+	return construct_static<&civ3::ui::wonders_screen_construct, &civ3::ui::wonders_screen_destroy>(the_wonders_screen());
 }
 civ3::Credits* civ3::ui::credits_construct(civ3::Credits* credits) {
-	civ3::engine::form_construct(&credits->form);
+	civ3::engine::form_construct(credits);
 	civ3::ui::button_construct(&credits->button_59c);
 	civ3::engine::sprite_construct(&credits->sprite_1498);
 	civ3::engine::form_construct(&credits->form_14c4);
 	civ3::engine::surface_construct(&credits->surface_1a3c);
 	civ3::ui::button_construct(&credits->button_1cf4);
 	civ3::engine::timer_construct(civ3::cast<civ3::EngineTimer*>(credits->timer));
-	credits->form.window.vtable = CIV3_VTABLE(credits_vtable);
-	credits->form.surface.vtable = CIV3_VTABLE(credits_part_vtable);
+	new (credits) civ3::Credits;
 	for (uint32_t i = 0; i < std::size(credits->stack); ++i) credits->stack[i] = 0;
 	for (uint32_t i = 0; i < std::size(credits->sprites); ++i) credits->sprites[i] = 0;
 	credits->count = 0;
@@ -228,43 +225,41 @@ civ3::Credits* civ3::ui::credits_construct(civ3::Credits* credits) {
 	return credits;
 }
 civ3::ReplayScreen* civ3::ui::replay_screen_construct(civ3::ReplayScreen* screen) {
-	civ3::engine::form_construct(&screen->form);
+	civ3::engine::form_construct(screen);
 	civ3::engine::sprite_construct(&screen->background);
 	for (uint32_t k = 0; k < 5; ++k)
 		civ3::crt::eh_vector_constructor_iterator(&screen->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, code_of<&civ3::engine::sprite_construct>(), code_of<&civ3::engine::sprite_destruct>());
 	civ3::engine::sprite_construct(&screen->progress);
-	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(screen->picker));
-	screen->the_picker()->vtable = CIV3_VTABLE(replay_picker_vtable);
+	civ3::ui::picker_construct(&screen->picker);
+	new (&screen->picker) civ3::ReplayPicker;
 	civ3::ui::list_box_construct(&screen->events, 1);
 	civ3::ui::button_construct(&screen->exit);
 	civ3::ui::check_box_construct(&screen->locate, 1u);
 	civ3::ui::map_view_construct(&screen->view);
-	screen->form.window.vtable = CIV3_VTABLE(replay_screen_vtable);
-	screen->form.surface.vtable = CIV3_VTABLE(replay_screen_part_vtable);
-	screen->popup_form = civ3::cast<civ3::Window*>(civ3::ui::get_popup_form());
+	new (screen) civ3::ReplayScreen;
+	screen->popup_form = static_cast<civ3::Window*>(civ3::ui::get_popup_form());
 	screen->popup_open = 0;
 	return screen;
 }
 civ3::VictoryStatusPicker* civ3::ui::victory_status_picker_construct(VictoryStatusPicker* self) {
-	civ3::ui::picker_construct(&self->picker);
-	self->picker.vtable = CIV3_VTABLE(victory_status_picker_vtable);
+	civ3::ui::picker_construct(self);
+	new (self) VictoryStatusPicker;
 	return self;
 }
 civ3::VictoryStatus* civ3::ui::victory_status_construct(VictoryStatus* self) {
-	civ3::engine::form_construct(&self->form);
+	civ3::engine::form_construct(self);
 	civ3::engine::sprite_construct(&self->status_art);
 	civ3::engine::sprite_construct(&self->histograph_art);
 	civ3::ui::scroll_bar_construct(&self->scroll_bar);
 	civ3::ui::button_construct(&self->close_button);
 	civ3::crt::eh_vector_constructor_iterator(&self->pickers, sizeof(VictoryStatusPicker), 2, code_of<&victory_status_picker_construct>(), code_of<&civ3::ui::picker_destruct_thunk>());
-	self->form.window.vtable = CIV3_VTABLE(victory_status_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(victory_status_part_vtable);
+	new (self) civ3::VictoryStatus;
 	return self;
 }
 uint32_t civ3::ui::campaign_screen_destroy() { return (civ3::hall_of_fame::screen_destruct(&civ3::the_campaign_screen()), 0u); }
 uint32_t civ3::ui::credits_destroy() { return civ3::ui::credits_destruct(&civ3::the_credits()); }
 uint32_t civ3::ui::espionage_screen_destroy() { return civ3::ui::espionage_screen_destruct(&civ3::the_espionage_screen()); }
-uint32_t civ3::ui::game_menu_destroy() { civ3::ui::game_menu_destruct(&civ3::ui::the_game_menu().popup); return 0u; }
+uint32_t civ3::ui::game_menu_destroy() { civ3::ui::game_menu_destruct(&civ3::ui::the_game_menu()); return 0u; }
 uint32_t civ3::ui::replay_screen_destroy() { return (civ3::ui::replay_screen_destruct(&civ3::the_replay_screen()), 0u); }
 uint32_t civ3::ui::popup_form_destroy() { civ3::ui::game_popup_destruct(&civ3::the_popup_form()); return 0u; }
 uint32_t civ3::ui::notice_popup_destroy() { return (civ3::ui::notice_popup_destruct(&civ3::the_notice_popup()), 0u); }
@@ -276,13 +271,13 @@ uint32_t civ3::ui::unused_form_destroy() { return civ3::ui::unused_form_destruct
 uint32_t civ3::ui::foreign_advisor_destroy() { civ3::ui::foreign_advisor_destruct(&civ3::ui::the_foreign_advisor()); return 0u; }
 uint32_t civ3::ui::military_advisor_destroy() { return (civ3::ui::military_advisor_destruct(&civ3::ui::the_military_advisor()), 0u); }
 uint32_t civ3::ui::science_advisor_destroy() { return (civ3::ui::science_advisor_destruct(&static_science_advisor()), 0u); }
-uint32_t civ3::ui::spaceship_screen_destroy() { return (civ3::ui::spaceship_screen_destruct(&the_spaceship_screen().form), 0u); }
-uint32_t civ3::ui::tech_tree_static_destruct() { return (civ3::ui::tech_tree_destruct(civ3::cast<TechTree*>(civ3::the_tech_tree())), 0u); }
+uint32_t civ3::ui::spaceship_screen_destroy() { return (civ3::ui::spaceship_screen_destruct(&the_spaceship_screen()), 0u); }
+uint32_t civ3::ui::tech_tree_static_destruct() { return (civ3::ui::tech_tree_destruct(static_cast<TechTree*>(&civ3::the_tech_tree())), 0u); }
 uint32_t civ3::ui::tile_info_destroy() { return civ3::ui::tile_info_destruct(&civ3::the_tile_info()); }
-uint32_t civ3::ui::trade_advisor_destroy() { return (civ3::ui::trade_destruct(civ3::cast<civ3::Form*>(civ3::the_trade_advisor())), 0u); }
+uint32_t civ3::ui::trade_advisor_destroy() { return (civ3::ui::trade_destruct(static_cast<civ3::Form*>(&civ3::the_trade_advisor())), 0u); }
 uint32_t civ3::ui::tutorial_destroy() { return civ3::ui::tutorial_destruct(&the_tutorial()); }
 uint32_t civ3::ui::wonder_movie_destroy() { return civ3::ui::wonder_movie_destruct(&civ3::the_wonder_splash()); }
-uint32_t civ3::ui::wonders_screen_destroy() { return (civ3::ui::wonders_screen_destruct(&the_wonders_screen().form), 0u); }
+uint32_t civ3::ui::wonders_screen_destroy() { return (civ3::ui::wonders_screen_destruct(&the_wonders_screen()), 0u); }
 uint32_t civ3::ui::popup_form_initialize() {
 	return construct_static<&civ3::ui::game_popup_construct, &civ3::ui::popup_form_destroy>(civ3::the_popup_form());
 }
@@ -449,17 +444,17 @@ uint32_t civ3::ui::scenario_icon_file_initialize() {
 }
 uint32_t civ3::ui::scenario_icon_file_destroy() { return destroy_guarded_sprite(scenario_statics_destroyed_2(), 0x10, &civ3::scenario_icon_file()); }
 uint32_t civ3::ui::scenario_list_bic_initialize() {
-	civ3::ui::name_list_construct(&civ3::scenario_bic_files(), 1);
+	civ3::ui::name_list_construct(&civ3::scenario_bic_files());
 	return at_exit<&civ3::ui::scenario_list_bic_destroy>();
 }
 civ3::Word civ3::ui::scenario_list_bic_destroy() { return destroy_guarded_list(scenario_statics_destroyed_2(), 0x20, &civ3::scenario_bic_files()); }
 uint32_t civ3::ui::scenario_list_bix_initialize() {
-	civ3::ui::name_list_construct(&civ3::scenario_bix_files(), 1);
+	civ3::ui::name_list_construct(&civ3::scenario_bix_files());
 	return at_exit<&civ3::ui::scenario_list_bix_destroy>();
 }
 civ3::Word civ3::ui::scenario_list_bix_destroy() { return destroy_guarded_list(scenario_lists_destroyed(), 0x01, &civ3::scenario_bix_files()); }
 uint32_t civ3::ui::scenario_list_biq_initialize() {
-	civ3::ui::name_list_construct(&civ3::scenario_biq_files(), 1);
+	civ3::ui::name_list_construct(&civ3::scenario_biq_files());
 	return at_exit<&civ3::ui::scenario_list_biq_destroy>();
 }
 civ3::Word civ3::ui::scenario_list_biq_destroy() { return destroy_guarded_list(scenario_lists_destroyed(), 0x02, &civ3::scenario_biq_files()); }
@@ -468,15 +463,14 @@ void civ3::ui::right_click_menu_destruct(civ3::ContextMenu* menu) {
 	civ3::ui::context_menu_destruct(menu);
 }
 civ3::ui::RightClickMenu* civ3::ui::right_click_menu_construct(RightClickMenu* self) {
-	ContextMenu* menu = &self->menu;
+	ContextMenu* menu = self;
 	civ3::ui::context_menu_construct(menu);
-	menu->form.window.vtable = CIV3_VTABLE(right_click_menu_vtable);
+	new (menu) civ3::ui::RightClickMenu;
 	self->first_visible = 0;
 	self->last = 0;
 	self->first = 0;
 	self->page_size = 0;
 	self->split = 0;
-	menu->form.surface.vtable = CIV3_VTABLE(right_click_menu_part_vtable);
 	self->direction = 1;
 	return self;
 }
@@ -484,16 +478,15 @@ uint32_t civ3::ui::right_click_menu_initialize() {
 	return construct_static<&civ3::ui::right_click_menu_construct, &civ3::ui::right_click_menu_destroy>(civ3::the_right_click_menu());
 }
 uint32_t civ3::ui::right_click_menu_destroy() {
-	civ3::ui::right_click_menu_destruct(&civ3::the_right_click_menu().menu);
+	civ3::ui::right_click_menu_destruct(&civ3::the_right_click_menu());
 	return 0u;
 }
 civ3::NoticePopup* civ3::ui::notice_popup_construct(NoticePopup* self) {
-	GamePopup* popup = &self->popup;
+	GamePopup* popup = self;
 	civ3::ui::construct_game_popup(popup);
 	civ3::engine::timer_construct(&self->timer);
-	Form* form = &popup->popup.form;
-	form->window.vtable = CIV3_VTABLE(notice_popup_vtable);
-	form->surface.vtable = CIV3_VTABLE(notice_popup_part_vtable);
+	Form* form = popup;
+	new (form) civ3::NoticePopup;
 	self->flags = 0;
 	return self;
 }
@@ -506,15 +499,14 @@ civ3::HistoryBookEntry* civ3::ui::history_book_entry_construct(HistoryBookEntry*
 	return entry;
 }
 civ3::HistoryBook* civ3::ui::history_book_construct(civ3::HistoryBook* book) {
-	civ3::GamePopup* popup = &book->popup;
+	civ3::GamePopup* popup = book;
 	civ3::ui::construct_game_popup(popup);
 	constexpr uint32_t entry_size = sizeof(civ3::HistoryBookEntry);
 	civ3::crt::eh_vector_constructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, code_of<&history_book_entry_construct>(), code_of<&civ3::ui::history_book_entry_destruct>());
 	civ3::crt::eh_vector_constructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, code_of<&history_book_entry_construct>(), code_of<&civ3::ui::history_book_entry_destruct>());
 	civ3::engine::sprite_construct(&book->picture);
-	civ3::Form* form = &popup->popup.form;
-	form->window.vtable = CIV3_VTABLE(history_book_vtable);
-	form->surface.vtable = CIV3_VTABLE(history_book_part_vtable);
+	civ3::Form* form = popup;
+	new (form) civ3::HistoryBook;
 	std::memset(civ3::raw_bytes(&book->ranks), 0, civ3::HistoryBook::rank_count * sizeof(uint32_t));
 	book->started = 0;
 	book->year = 0;
@@ -533,9 +525,8 @@ void civ3::ui::history_book_entry_destruct(civ3::HistoryBookEntry* entry) {
 }
 // 0x0053e200
 void civ3::ui::history_book_destruct(civ3::HistoryBook* book) {
-	civ3::Form* form = &book->popup.popup.form;
-	form->window.vtable = CIV3_VTABLE(history_book_vtable);
-	form->surface.vtable = CIV3_VTABLE(history_book_part_vtable);
+	civ3::Form* form = book;
+	new (form) civ3::HistoryBook;
 	const auto free_text = [&](auto& text) {
 		if (char* const block = text) {
 			civ3::crt::operator_delete(static_cast<void*>(block));
@@ -548,11 +539,10 @@ void civ3::ui::history_book_destruct(civ3::HistoryBook* book) {
 	for (uint32_t i = 0; i < HistoryBook::rank_count; ++i) free_text(book->ranks[i]);
 	book->picture_path[0] = 0;
 	book->text_path[0] = 0;
-	book->picture.vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(&book->picture);
 	civ3::crt::eh_vector_destructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, code_of<&civ3::ui::history_book_entry_destruct>());
 	civ3::crt::eh_vector_destructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, code_of<&civ3::ui::history_book_entry_destruct>());
-	civ3::ui::game_popup_destruct(&book->popup);
+	civ3::ui::game_popup_destruct(book);
 	return;
 }
 // 0x0053e1e0
@@ -563,49 +553,45 @@ civ3::HistoryBook* civ3::ui::history_book_delete(HistoryBook* self, uint32_t fla
 }
 // 0x0053f400
 civ3::HistoryBook* civ3::ui::history_book_surface_delete(civ3::Surface* surface, uint32_t flags) {
-	return civ3::ui::history_book_delete(civ3::cast<HistoryBook*>(civ3::Form::from_surface(surface)), flags);
+	return civ3::ui::history_book_delete(static_cast<HistoryBook*>(civ3::Form::from_surface(surface)), flags);
 }
 uint32_t civ3::ui::history_book_initialize() {
 	return construct_static<&civ3::ui::history_book_construct, &civ3::ui::history_book_destroy>(civ3::the_history_book());
 }
 uint32_t civ3::ui::history_book_destroy() { return (civ3::ui::history_book_destruct(&civ3::the_history_book()), 0u); }
 civ3::HallOfFame* civ3::ui::hall_of_fame_construct(civ3::HallOfFame* hof) {
-	civ3::engine::form_construct(&hof->form);
+	civ3::engine::form_construct(hof);
 	for (Sprite* s : {&hof->background, &hof->unused_1e00, &hof->unused_1e2c})
 		civ3::engine::sprite_construct(s);
 	civ3::ui::button_construct(&hof->button);
 	for (civ3::HighScoreList* list : {&hof->scores, &hof->shown}) {
-		list->vtable = CIV3_VTABLE(high_score_list_vtable);
+		new (list) civ3::HighScoreList;
 		list->first = 0;
 		list->cursor = 0;
 	}
 	civ3::ui::scroll_bar_construct(&hof->scroll_bar);
-	hof->form.window.vtable = CIV3_VTABLE(hall_of_fame_vtable);
-	hof->form.surface.vtable = CIV3_VTABLE(hall_of_fame_part_vtable);
+	new (hof) civ3::HallOfFame;
 	return hof;
 }
 uint32_t civ3::ui::hall_of_fame_destruct(civ3::HallOfFame* hof) {
-	hof->form.window.vtable = CIV3_VTABLE(hall_of_fame_vtable);
-	hof->form.surface.vtable = CIV3_VTABLE(hall_of_fame_part_vtable);
+	new (hof) civ3::HallOfFame;
 	civ3::ScrollBar* bar = &hof->scroll_bar;
-	bar->form.window.vtable = CIV3_VTABLE(scroll_bar_vtable);
-	bar->form.surface.vtable = CIV3_VTABLE(scroll_bar_part_vtable);
+	new (bar) civ3::ScrollBar;
 	civ3::ui::scroll_bar_reset(bar);
 	civ3::ui::button_destruct(&bar->last);
 	civ3::ui::button_destruct(&bar->first);
-	civ3::engine::form_destruct(&bar->form);
+	civ3::engine::form_destruct(bar);
 	for (civ3::HighScoreList* list : {&hof->shown, &hof->scores}) {
-		list->vtable = CIV3_VTABLE(high_score_list_vtable);
 		list->cursor = list->first;
 		while (list->cursor) {
 			list->cursor = list->cursor->next;
-			if (list->first) list->first->delete_instance(1);
+			if (list->first) list->first->delete_with(1);
 			list->first = list->cursor;
 		}
 	}
 	civ3::ui::button_destruct(&hof->button);
 	for (Sprite* s : {&hof->unused_1e2c, &hof->unused_1e00, &hof->background}) destruct_sprite(s);
-	return civ3::engine::form_destruct(&hof->form);
+	return civ3::engine::form_destruct(hof);
 }
 civ3::HallOfFame* civ3::ui::hall_of_fame_delete(HallOfFame* self, uint32_t flags) {
 	civ3::ui::hall_of_fame_destruct(self);
@@ -613,7 +599,7 @@ civ3::HallOfFame* civ3::ui::hall_of_fame_delete(HallOfFame* self, uint32_t flags
 	return self;
 }
 civ3::HallOfFame* civ3::ui::hall_of_fame_delete_from_surface(civ3::Surface* surface, uint32_t flags) {
-	return civ3::ui::hall_of_fame_delete(civ3::cast<HallOfFame*>(civ3::Form::from_surface(surface)), flags);
+	return civ3::ui::hall_of_fame_delete(static_cast<HallOfFame*>(civ3::Form::from_surface(surface)), flags);
 }
 uint32_t civ3::ui::hall_of_fame_initialize() {
 	return construct_static<&civ3::ui::hall_of_fame_construct, &civ3::ui::hall_of_fame_destroy>(civ3::the_hall_of_fame());
@@ -630,70 +616,66 @@ Object* delete_with(Object* self, uint32_t flags) {
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
-void set_vtables(civ3::Form* form, civ3::Vtable window, civ3::Vtable part) {
-	form->window.vtable = window;
-	form->surface.vtable = part;
-}
 } // namespace
 
 civ3::ui::UnusedForm* civ3::ui::unused_form_construct(UnusedForm* self) {
-	civ3::engine::form_construct(&self->form);
+	civ3::engine::form_construct(self);
 	civ3::engine::sprite_construct(&self->sprite);
-	set_vtables(&self->form, CIV3_VTABLE(unused_form_vtable), CIV3_VTABLE(unused_form_part_vtable));
+	new (self) civ3::ui::UnusedForm;
 	return self;
 }
 uint32_t civ3::ui::unused_form_draw(UnusedForm* self) {
-	civ3::JglSurface* surface = civ3::drawing_surface(&self->form.surface);
-	civ3::engine::form_clear(&self->form, surface ? surface->colour_key() : 0xffu);
+	civ3::JglSurface* surface = civ3::drawing_surface(self);
+	civ3::engine::form_clear(self, surface ? surface->get_clear_colour() : 0xffu);
 	civ3::ui::advisor_draw(civ3::cast<civ3::Advisor*>(self));
 	return 0u;
 }
 // 0x0052bcf0
 uint32_t civ3::ui::unused_form_destruct(UnusedForm* self) {
-	set_vtables(&self->form, CIV3_VTABLE(unused_form_vtable), CIV3_VTABLE(unused_form_part_vtable));
+	new (self) civ3::ui::UnusedForm;
 	destruct_sprite(&self->sprite);
-	return civ3::engine::form_destruct(&self->form);
+	return civ3::engine::form_destruct(self);
 }
 civ3::ui::UnusedForm* civ3::ui::unused_form_delete(UnusedForm* self, uint32_t flags) { return delete_with<&civ3::ui::unused_form_destruct>(self, flags); }
 civ3::ui::UnusedForm* civ3::ui::unused_form_delete_from_surface(civ3::Surface* surface, uint32_t flags) {
-	return civ3::ui::unused_form_delete(civ3::cast<UnusedForm*>(civ3::Form::from_surface(surface)), flags);
+	return civ3::ui::unused_form_delete(static_cast<UnusedForm*>(civ3::Form::from_surface(surface)), flags);
 }
 civ3::ui::TileInfo* civ3::ui::tile_info_construct(TileInfo* self) {
-	civ3::engine::form_construct(&self->form);
+	civ3::engine::form_construct(self);
 	civ3::engine::sprite_construct(&self->background);
 	civ3::ui::button_construct(&self->close_button);
-	set_vtables(&self->form, CIV3_VTABLE(tile_info_vtable), CIV3_VTABLE(tile_info_part_vtable));
+	new (self) civ3::ui::TileInfo;
 	return self;
 }
 // 0x005aa780
 uint32_t civ3::ui::tile_info_destruct(TileInfo* self) {
-	set_vtables(&self->form, CIV3_VTABLE(tile_info_vtable), CIV3_VTABLE(tile_info_part_vtable));
+	new (self) civ3::ui::TileInfo;
 	civ3::ui::button_destruct(&self->close_button);
 	destruct_sprite(&self->background);
-	return civ3::engine::form_destruct(&self->form);
+	return civ3::engine::form_destruct(self);
 }
 civ3::ui::TileInfo* civ3::ui::tile_info_delete(TileInfo* self, uint32_t flags) { return delete_with<&civ3::ui::tile_info_destruct>(self, flags); }
 civ3::ui::TileInfo* civ3::ui::tile_info_delete_from_surface(civ3::Surface* surface, uint32_t flags) {
-	return civ3::ui::tile_info_delete(civ3::cast<TileInfo*>(civ3::Form::from_surface(surface)), flags);
+	return civ3::ui::tile_info_delete(static_cast<TileInfo*>(civ3::Form::from_surface(surface)), flags);
 }
 void civ3::ui::tile_info_click(TileInfo* self, int32_t, int32_t) {
-	self->form.window.invoke_button(0xa);
+	self->invoke_button(0xa);
 }
 uint32_t civ3::ui::tile_info_command(TileInfo* self, int32_t command) {
-	if (command == 0xa) civ3::engine::form_reset(&self->form);
+	if (command == 0xa) civ3::engine::form_reset(self);
 	return 0u;
 }
 uint32_t civ3::ui::tile_info_key_down(TileInfo* self, uint32_t, uint32_t key) {
-	if (key == 0xd || key == 0x1b) self->form.window.invoke_button(0xa);
+	if (key == 0xd || key == 0x1b) self->invoke_button(0xa);
 	return 1;
 }
 civ3::ui::WonderMovie* civ3::ui::wonder_movie_construct(WonderMovie* self) {
-	civ3::engine::form_construct(&self->form);
+	civ3::engine::form_construct(self);
 	civ3::crt::eh_vector_constructor_iterator(&self->eye, Sprite::size, std::size(self->eye), code_of<&civ3::engine::sprite_construct>(), code_of<&civ3::engine::sprite_destruct>());
 	civ3::ui::radio_list_construct(&self->choices, 1);
 	civ3::ui::button_construct(&self->eye_button);
 	civ3::ui::button_construct(&self->close_button);
-	set_vtables(&self->form, CIV3_VTABLE(wonder_movie_vtable), CIV3_VTABLE(wonder_movie_part_vtable));
+	new (self) civ3::WonderSplash;
 	civ3::UiRect* rect = &self->movie;
 	rect->left = 0x15f;
 	rect->top = 0x6d;
@@ -703,30 +685,34 @@ civ3::ui::WonderMovie* civ3::ui::wonder_movie_construct(WonderMovie* self) {
 }
 // 0x005cfec0
 uint32_t civ3::ui::wonder_movie_destruct(WonderMovie* self) {
-	set_vtables(&self->form, CIV3_VTABLE(wonder_movie_vtable), CIV3_VTABLE(wonder_movie_part_vtable));
+	new (self) civ3::WonderSplash;
 	for (civ3::Button* button : {&self->close_button, &self->eye_button})
 		civ3::ui::button_destruct(button);
 	civ3::RadioList* choices = &self->choices;
-	civ3::ui::radio_list_destruct(&choices->complete_form);
-	civ3::ui::list_part_destruct(&choices->complete_list);
-	civ3::engine::form_destruct(&choices->complete_form);
+	civ3::ui::radio_list_destruct(choices->fixed_form());
+	civ3::ui::list_part_destruct(choices->fixed_part());
+	civ3::engine::form_destruct(choices->fixed_form());
 	civ3::crt::eh_vector_destructor_iterator(&self->eye, Sprite::size, std::size(self->eye), code_of<&civ3::engine::sprite_destruct>());
-	return civ3::engine::form_destruct(&self->form);
+	return civ3::engine::form_destruct(self);
 }
 civ3::ui::WonderMovie* civ3::ui::wonder_movie_delete(WonderMovie* self, uint32_t flags) { return delete_with<&civ3::ui::wonder_movie_destruct>(self, flags); }
 civ3::ui::WonderMovie* civ3::ui::wonder_movie_delete_from_surface(civ3::Surface* surface, uint32_t flags) {
 	return civ3::ui::wonder_movie_delete(reinterpret_cast<WonderMovie*>(civ3::Form::from_surface(surface)), flags);
 }
-civ3::Tutorial* civ3::ui::tutorial_construct(Tutorial* self) {
-	DataIO* io = &self->io;
-	civ3::engine::dataio_construct(io);
+civ3::Tutorial* civ3::ui::tutorial_construct(Tutorial* self) { return new (self) Tutorial; }
+// The tutorial: its DataIO; the tutorial screen's lesson popup; off, with
+// no lessons given and no texts, the screen's lesson state cleared; "TUTR"
+// and its block.
+civ3::Tutorial::Tutorial() {
+	using namespace civ3::ui;
+	Tutorial* self = this;
+	DataIO* io = self;
 	TutorialScreen* screen = &the_tutorial_screen();
 	GamePopup* popup = &screen->lesson_popup;
-	civ3::ui::popup_construct(&popup->popup);
+	civ3::ui::popup_construct(popup);
 	civ3::engine::form_construct(&popup->head);
 	popup->with_advisor = 0;
-	set_vtables(&popup->popup.form, CIV3_VTABLE(tutorial_popup_vtable), CIV3_VTABLE(tutorial_popup_part_vtable));
-	io->vtable = CIV3_VTABLE(tutorial_vtable);
+	new (popup) civ3::TutorialPopup;
 	self->on = 0;
 	self->city_lessons_given = 0;
 	std::memset(civ3::raw_bytes(&self->given), 0, sizeof(Tutorial::given));
@@ -735,11 +721,9 @@ civ3::Tutorial* civ3::ui::tutorial_construct(Tutorial* self) {
 	std::memset(civ3::raw_bytes(&self->texts), 0, sizeof(Tutorial::texts));
 	io->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_tutr.get()), true);
 	io->set_block(self, civ3::tutorial_block);
-	return self;
 }
 // 0x005b08d0
 uint32_t civ3::ui::tutorial_destruct(Tutorial* self) {
-	self->io.vtable = CIV3_VTABLE(tutorial_vtable);
 	if (self->on) {
 		for (uint32_t k = 0; k < std::size(self->texts); ++k) {
 			civ3::crt::operator_delete(static_cast<void*>(self->texts[k]));
@@ -748,40 +732,33 @@ uint32_t civ3::ui::tutorial_destruct(Tutorial* self) {
 		self->on = 0;
 	}
 	civ3::ui::game_popup_destruct(&the_tutorial_screen().lesson_popup);
-	civ3::engine::dataio_destruct(&self->io);
+	civ3::engine::dataio_destruct(self);
 	return 0u;
 }
 civ3::Tutorial* civ3::ui::tutorial_delete(Tutorial* self, uint32_t flags) { return delete_with<&tutorial_destruct>(self, flags); }
 uint32_t civ3::ui::tutorial_popup_destruct(GamePopup* self) {
-	Popup* popup = &self->popup;
+	Popup* popup = self;
 	civ3::engine::form_destruct(&self->head);
-	set_vtables(&popup->form, CIV3_VTABLE(popup_base_vtable), CIV3_VTABLE(popup_part_base_vtable));
+	new (popup) civ3::Popup;
 	civ3::ui::popup_reset(popup);
 	civ3::ui::table_destruct(&popup->table);
-	PopupChoicesStorage* choices = &popup->choices_storage;
-	Form* choices_form = &choices->form;
+	PopupChoices* choices = &popup->choices_storage;
+	Form* choices_form = choices->virtual_form();
 	civ3::ui::popup_choices_destruct_members(choices_form);
-	civ3::ui::list_part_destruct(&choices->part);
+	civ3::ui::list_part_destruct(choices->virtual_part());
 	civ3::engine::form_destruct(choices_form);
 	for (NameList* list : {&popup->texts, &popup->script_button_labels}) {
-		list->vtable = CIV3_VTABLE(name_list_vtable);
-		*civ3::virtual_base<Vtable*>(&list->vbtable, 1) = CIV3_VTABLE(name_list_vbase_vtable);
-		civ3::ui::name_list_clear(list);
-		list->index = 0;
-		civ3::ui::name_list_virtual_base_destruct(list->base_entry());
-		list->base_vtable = CIV3_VTABLE(arena_object_vtable);
-		civ3::object_arena() = list->base_arena;
+		civ3::ui::name_list_destruct_base(list);
 	}
 	Sprite* sprite = &popup->picture_sprite;
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 	for (Button* button : {&popup->cancel_button, &popup->ok_button}) {
-		set_vtables(&button->control.form, CIV3_VTABLE(button_vtable), CIV3_VTABLE(button_part_vtable));
+		new (button) civ3::Button;
 		civ3::engine::button_destruct_members(button);
-		civ3::ui::button_base_destruct(&button->control);
+		civ3::ui::button_base_destruct(button);
 	}
 	civ3::engine::arena_destruct(&popup->choices_arena);
-	return civ3::engine::form_destruct(&popup->form);
+	return civ3::engine::form_destruct(popup);
 }
 civ3::GamePopup* civ3::ui::tutorial_popup_delete(GamePopup* self, uint32_t flags) { return delete_with<&tutorial_popup_destruct>(self, flags); }
 

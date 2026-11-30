@@ -130,7 +130,6 @@ bool escorters_any(UnitEscorters* e) {
 }
 
 void escorters_destruct(UnitEscorters* e) {
-	e->io.vtable = CIV3_VTABLE(unit_escorters_vtable);
 	crt::operator_delete(static_cast<void*>(e->first()));
 	e->first() = 0;
 	e->last() = 0;
@@ -146,7 +145,7 @@ UnitEscorters* escorters_delete(UnitEscorters* e, int32_t flags) {
 
 // The IDLS record: unknown_1c and the count, then that many ids.
 uint32_t escorters_record_size(UnitEscorters* e) {
-	e->io.set_block(e, escorter_block);
+	e->set_block(e, escorter_block);
 	const uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(e));
 	const int32_t count = e->count;
 	return count > 0 ? n + 4 * static_cast<uint32_t>(count) : n;
@@ -155,14 +154,14 @@ uint32_t escorters_record_size(UnitEscorters* e) {
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
 uint32_t escorters_read(UnitEscorters* e, uint8_t* bytes) {
-	uint32_t n = read_saved_record(&e->io, e, escorter_block, civ3::raw_bytes(bytes));
+	uint32_t n = read_saved_record(e, e, escorter_block, civ3::raw_bytes(bytes));
 	resize(e, static_cast<uint32_t>(e->count), false);
 	for (int32_t i = 0; i < e->count; ++i, n += 4) set_id(e, static_cast<uint32_t>(i), civ3::load<int32_t>(civ3::raw_bytes(bytes) + n));
 	return n;
 }
 
 uint32_t escorters_write(UnitEscorters* e, uint8_t* bytes) {
-	uint32_t n = write_saved_record(&e->io, e, escorter_block, civ3::raw_bytes(bytes));
+	uint32_t n = write_saved_record(e, e, escorter_block, civ3::raw_bytes(bytes));
 	for (int32_t i = 0; i < e->count; ++i, n += 4) civ3::store(civ3::raw_bytes(bytes) + n, id_at(e, static_cast<uint32_t>(i)));
 	return n;
 }
@@ -246,20 +245,16 @@ void release_escorters(Unit* u) {
 // The base's destructor: the animator forgets it, its animation goes, then
 // its escorters' record and the DataIO's.
 void base_destruct(Unit* u) {
-	u->io.vtable = CIV3_VTABLE(unit_base_vtable);
-	u->item_vtable = CIV3_VTABLE(unit_base_item_vtable);
 	civ3::game::the_interface().forget_unit(u);
 	civ3::engine::unit_animation_release(&civ3::the_unit_art(), &u->animation);
 	u->unknown_1dc = 0;
 	civ3::engine::animation_destruct(&u->animation);
 	UnitEscorters* e = &u->escorters;
-	e->io.vtable = CIV3_VTABLE(unit_escorters_vtable);
 	crt::operator_delete(static_cast<void*>(e->first()));
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;
 	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(e));
-	u->item_vtable = CIV3_VTABLE(list_item_vtable);
 	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(u));
 }
 
@@ -275,8 +270,6 @@ Unit* base_delete_from_item(civ3::IdItem* item, int32_t flags) {
 }
 
 void destruct(Unit* u) {
-	u->io.vtable = CIV3_VTABLE(unit_vtable);
-	u->item_vtable = CIV3_VTABLE(unit_item_vtable);
 	base_destruct(u);
 }
 

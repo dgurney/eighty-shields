@@ -185,7 +185,7 @@ template <class Draw> void bubble(VictoryScreen* self, Draw draw) {
 	     self->bubble_middle.height * self->remark_lines + self->bubble_top.height + self->bubble_y);
 }
 void draw_remark(VictoryScreen* self) {
-	engine::surface_draw_wrapped_at(&self->form.surface, self->remark.ptr(), self->bubble_x + margin, self->bubble_y + margin, self->bubble_top.width - 2 * margin);
+	engine::surface_draw_wrapped_at(self, self->remark.ptr(), self->bubble_x + margin, self->bubble_y + margin, self->bubble_top.width - 2 * margin);
 }
 
 // The labels a new remark is drawn from, as the paint lists them: each the
@@ -297,7 +297,7 @@ void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner) {
 	// original's frame, as random_step is given its address.
 	Random rng_storage{};
 	Random* rng = &rng_storage;
-	engine::window_show(&self->form.window);
+	engine::window_show(self);
 	self->winner = winner;
 	self->done = 0;
 	rng->state = static_cast<uint32_t>(the_map().seed) * 31u;
@@ -317,23 +317,23 @@ void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner) {
 	const uint32_t first = delay + platform::timer::milliseconds() + first_after;
 	self->next_change = first;
 	self->last_change = first;
-	window_open(civ3::cast<Window*>(self), 0u);
-	civ3::cast<::civ3::Window*>(self)->present();
+	window_open(static_cast<Window*>(self), 0u);
+	static_cast<::civ3::Window*>(self)->present();
 	// Until a click or a key ends it.
 	while (!self->done) {
-		civ3::cast<::civ3::Window*>(self)->refresh();
-		civ3::cast<::civ3::Window*>(self)->present();
+		static_cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->present();
 		engine::pump_mouse();
 		engine::pump_keyboard();
 		// The only change from the original, which goes round again at once
 		// here (0x005ce8a9): the round waited out where it repeats.
 		platform::window::frame_wait(rounds::Proven::victory_screen_show_round, invocation, [self](uint32_t t) { return remark_still(self, t); });
 	}
-	engine::window_show(civ3::cast<Window*>(the_main_screen()));
+	engine::window_show(static_cast<Window*>(&the_main_screen()));
 	engine::sprite_release(&self->picture);
 	for (uint32_t k = 0; k < VictoryScreen::leader_slots; ++k) engine::sprite_release(&self->leader_pictures[k]);
 	engine::sprite_release(&self->loved);
-	engine::form_reset(&self->form);
+	engine::form_reset(self);
 }
 
 void victory_screen_set_up(VictoryScreen* self) {
@@ -353,11 +353,10 @@ void victory_screen_set_up(VictoryScreen* self) {
 	rect->right = sw;
 	rect->bottom = sh;
 	const auto end = [&] {
-		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		engine::text_reader_base_destruct(reader);
 		engine::surface_destruct(surface);
 	};
-	if (engine::window_set_rect(&self->form, rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
+	if (engine::window_set_rect(self, rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
 		end();
 		return;
 	}
@@ -372,8 +371,8 @@ void victory_screen_set_up(VictoryScreen* self) {
 		engine::pcx_read(surface, resolve(name), nullptr, 0, 0x100, 1);
 		w = h = 0;
 		if (!surface->jgl_surface) return;
-		h = drawing_surface(surface)->height();
-		if (surface->jgl_surface) w = drawing_surface(surface)->width();
+		h = drawing_surface(surface)->get_height();
+		if (surface->jgl_surface) w = drawing_surface(surface)->get_width();
 	};
 	const auto load = [&](const char* name, Sprite* sprite) {
 		uint32_t w, h;
@@ -449,7 +448,7 @@ void victory_screen_set_up(VictoryScreen* self) {
 }
 
 void victory_screen_draw(VictoryScreen* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	const int32_t left = (civ3::the_scenario().screen_width - self->picture.width) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - self->picture.height) / 2;
 	DrawingFont* font = font_get(0xc, 0), *fallback(0);

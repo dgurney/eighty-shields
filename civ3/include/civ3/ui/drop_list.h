@@ -8,22 +8,37 @@ struct Picker;
 
 // The picker slot at +0x60 and the virtual bases at +0x68 and +0x5e0
 // appear together in the drop list's destructor (0x00621fb0).
-struct DropList {
-	ListBoxFields control;
-	Picker* picker;
-	CIV3_FIELDS(control, picker)
-	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vtable, vbtable)
-	static const uint32_t form_at, base_at;
-	Form* fixed_form() const { return civ3::member_at<Form*>(*this, form_at); }
-	ListBoxBase* fixed_part() const { return civ3::member_at<ListBoxBase*>(*this, base_at); }
-	static DropList* from_form(Form* form) { return civ3::containing<DropList*>(form, form_at); }
-	static DropList* from_part(ListBoxBase* part) { return civ3::containing<DropList*>(part, base_at); }
-	ListBox* box() const { return civ3::cast<ListBox*>(this); }
-	Form* window() { return civ3::virtual_base<Form*>(&vbtable(), 1); }
-	ListBoxBase* base() { return civ3::virtual_base<ListBoxBase*>(&vbtable(), 2); }
+struct DropList : ListBox {
+	Vtable list_box_class() const override;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	Window* inherited_scroll_bar() override;
+	Window* detach_scroll_bar(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	void right_double_click(uint32_t, uint32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
+	Picker* picker; // 0x60, owner notified on a choice
+	CIV3_FIELDS(picker)
+	Form* fixed_form() { return this; }
+	ListBoxBase* fixed_part() { return this; }
+	static DropList* from_form(Form* form) { return dynamic_cast<DropList*>(form); }
+	static DropList* from_part(ListBoxBase* part) { return dynamic_cast<DropList*>(part); }
+	ListBox* box() { return this; }
 };
-inline constexpr uint32_t DropList::form_at = offsetof(CompleteListControl<DropList>, form);
-inline constexpr uint32_t DropList::base_at = offsetof(CompleteListControl<DropList>, part);
 
 } // namespace civ3
 

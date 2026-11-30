@@ -108,11 +108,11 @@ void replay_mark_razed_city(MapView* self, int32_t tx, int32_t ty, uint32_t) {
 	Surface* territory = &self->territory;
 	const auto surface_width = [&] {
 		JglSurface* jgl = jgl_of(territory);
-		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
 		JglSurface* jgl = jgl_of(territory);
-		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	// The original's loops count up its arguments, the tile's place, to
 	// the square's right and bottom, and blend only the square's top left

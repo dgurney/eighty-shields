@@ -70,7 +70,7 @@ int32_t civ3::biq::tech::read(Tech* t, CrtFile* file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-void civ3::biq::resize_techs(Scenario* s, int32_t count) {
+void civ3::biq::resize_techs(ScenarioBase* s, int32_t count) {
 	civ3::biq::resize_records<tech::init>(s->techs, s->tech_count, count);
 }
 

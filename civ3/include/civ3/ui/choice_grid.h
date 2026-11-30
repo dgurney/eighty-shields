@@ -9,15 +9,33 @@
 // Picture grid control with virtual bases Form and ListBoxBase.
 namespace civ3 {
 
-struct ChoiceGrid {
-	vptr vbtable;
+struct ChoiceGrid : virtual Form, virtual ListBoxBase {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	void right_double_click(uint32_t, uint32_t) override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+	void right_released(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 	uint32_t selected_frame;
 	uint32_t frame_color;
 	uint8_t pad0[4];
 	RegionMap regions;
 	int32_t scale_num;
 	int32_t scale_den;
-	NameList pictures;
+	PictureList pictures;
 	int32_t cell_width;
 	int32_t cell_height;
 	int32_t caption_width;
@@ -26,19 +44,16 @@ struct ChoiceGrid {
 	Code<void(Sprite*, Form*, uint32_t, int32_t, int32_t)> draw_picture;
 	Code<uint32_t(uint32_t)> select_picture;
 	Code<uint32_t(uint32_t)> press_handlers[7];
-	CIV3_FIELDS(vbtable, selected_frame, frame_color, regions, scale_num, scale_den, pictures, cell_width, cell_height,
+	CIV3_FIELDS(selected_frame, frame_color, regions, scale_num, scale_den, pictures, cell_width, cell_height,
 	            caption_width, line_height, draw_picture, select_picture, press_handlers)
 
-	static const uint32_t form_at, part_at;
-	Form* fixed_form() const { return civ3::member_at<Form*>(*this, form_at); }
-	ListBoxBase* fixed_part() const { return civ3::member_at<ListBoxBase*>(*this, part_at); }
-	static ChoiceGrid* from_form(Form* form) { return civ3::containing<ChoiceGrid*>(form, form_at); }
-	static ChoiceGrid* from_part(ListBoxBase* part) { return civ3::containing<ChoiceGrid*>(part, part_at); }
-	Form* form() const { return civ3::virtual_base<Form*>(&vbtable, 1); }
-	ListBoxBase* part() const { return civ3::virtual_base<ListBoxBase*>(&vbtable, 2); }
+	Form* fixed_form() { return this; }
+	ListBoxBase* fixed_part() { return this; }
+	static ChoiceGrid* from_form(Form* form) { return dynamic_cast<ChoiceGrid*>(form); }
+	static ChoiceGrid* from_part(ListBoxBase* part) { return dynamic_cast<ChoiceGrid*>(part); }
+	Form* form() { return this; }
+	ListBoxBase* part() { return this; }
 };
-inline constexpr uint32_t ChoiceGrid::form_at = offsetof(CompleteListControl<ChoiceGrid>, form);
-inline constexpr uint32_t ChoiceGrid::part_at = offsetof(CompleteListControl<ChoiceGrid>, part);
 
 } // namespace civ3
 
@@ -56,8 +71,8 @@ int32_t choice_grid_id_at(ChoiceGrid* self, int32_t at);
 
 ChoiceGrid* choice_grid_construct(ChoiceGrid* self, uint32_t most_derived);
 void choice_grid_destruct(Form* form);
-void choice_grid_names_clear(void* base);
-NameList* choice_grid_names_delete(void* base, uint32_t flags);
+void choice_grid_names_clear(PictureList* list);
+PictureList* choice_grid_names_delete(PictureList* list, uint32_t flags);
 
 uint32_t choice_grid_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);
 uint32_t choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);

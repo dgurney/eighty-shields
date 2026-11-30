@@ -52,9 +52,9 @@ void set_name(CivilopediaEntry* e, const char* name) {
 } // namespace
 
 CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, int32_t index, uint8_t made) {
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	civ3::biq::Terrain* terrains = civ3::the_scenario().terrains;
-	e->vtable = CIV3_VTABLE(civilopedia_terrain_vtable);
+	new (self) CivilopediaTerrain;
 	e->allowed = 0;
 	e->allowed_count = 0;
 	self->made = made;
@@ -129,8 +129,7 @@ CivilopediaMadeEntry* civilopedia_terrain_delete(CivilopediaMadeEntry* self, uin
 }
 
 void civilopedia_terrain_destruct(CivilopediaMadeEntry* self) {
-	CivilopediaEntry* e = &self->entry;
-	e->vtable = CIV3_VTABLE(civilopedia_terrain_vtable);
+	CivilopediaEntry* e = self;
 	free_texts(e);
 	if (self->made) {
 		// Its own record, as a terrain's destructor frees one.
@@ -141,7 +140,6 @@ void civilopedia_terrain_destruct(CivilopediaMadeEntry* self) {
 		self->record_at = nullptr;
 	}
 	free_allowed(e);
-	e->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
 }
 
 void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
@@ -153,7 +151,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
 	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
 	Page page(depth);
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	if (!self->made) self->record_at = &civ3::the_scenario().terrains[e->record];
 	page.head(e, 0x80000200, 0x41);
 	page.blue_links();
@@ -232,7 +230,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
 }
 
 void civilopedia_terrain_picture(CivilopediaMadeEntry* self, int32_t x, int32_t y) {
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	const char* const path = e->large_picture[0] ? e->large_picture.ptr() : ::civ3::source_literals::str_concepts_large.ptr();
 	draw_file(path, form_surface(), x + 1, y + 1);
 }
@@ -240,7 +238,7 @@ void civilopedia_terrain_picture(CivilopediaMadeEntry* self, int32_t x, int32_t 
 void civilopedia_terrain_icon(CivilopediaMadeEntry* self, int32_t x, int32_t y, Form* form) {
 	// The picture's surface and the sprite cut of it, where the original's
 	// frame has them; the calls go below them.
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	Surface picture_storage{};
 	Surface* picture = &picture_storage;
 	Sprite cut_storage{};

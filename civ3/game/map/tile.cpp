@@ -29,7 +29,6 @@ using civ3::TileEffect;
 
 CIV3_LITERAL(volcano_shake, int32_t[16], {0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8});
 
-constexpr uint32_t ocean = Tile::ocean;
 constexpr uint32_t river_features = 0x0f000000;
 constexpr uint32_t nowhere = 0xFFFFFFFFu;
 constexpr int32_t first_major_with_version = 0x16;
@@ -59,27 +58,25 @@ void remove_effect(Tile* t) {
 
 } // namespace
 
-civ3::Tile* civ3::game::tile_construct(civ3::Tile* t) {
-	civ3::game::tile_base_construct(t);
-	civ3::engine::dataio_construct(&t->io);
-	t->vtable = CIV3_VTABLE(tile_vtable);
-	t->io.vtable = CIV3_VTABLE(tile_dataio_vtable);
-	t->effect = 0;
-	t->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
-	return t;
+civ3::Tile* civ3::game::tile_construct(civ3::Tile* t) { return new (t) Tile; }
+
+// The tile: its base, its DataIO ("TILE") and no effect.
+civ3::Tile::Tile() {
+	effect = 0;
+	io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
 }
 
-civ3::Tile* civ3::game::tile_base_construct(civ3::Tile* t) {
-	t->vtable = CIV3_VTABLE(tile_base_vtable);
+// The base: no terrain flags, then its reset to ocean, through the base's
+// methods.
+civ3::TileBase::TileBase() {
 	// Reset checks for flood plain before clearing flags.
-	t->flags[Tile::terrain] = 0;
-	civ3::tile::base::reset(t, ocean);
-	return t;
+	flags[Tile::terrain] = 0;
+	civ3::tile::base::reset(this, ocean);
 }
 
 namespace civ3::tile {
 
-void base::reset(Tile* t, int32_t type) {
+void base::reset(TileBase* t, int32_t type) {
 	// set_stage stores 0 for any value outside 2..4.
 	t->set_stage(6);
 	t->rivers = 0;
@@ -118,8 +115,6 @@ void reset(Tile* t, int32_t type) {
 }
 
 void destruct(Tile* t) {
-	t->vtable = CIV3_VTABLE(tile_vtable);
-	t->io.vtable = CIV3_VTABLE(tile_dataio_vtable);
 	remove_effect(t);
 	civ3::engine::dataio_destruct(&t->io);
 	civ3::tile::base::destruct(t);

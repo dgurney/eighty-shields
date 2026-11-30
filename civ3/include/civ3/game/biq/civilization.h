@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
@@ -27,8 +26,10 @@ struct LeaderName {
 };
 static_assert(sizeof(LeaderName) == 32);
 
-struct Civilization {
-	vptr vtable;                   // 0x000
+struct CivilizationBase {
+	CivilizationBase();
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint32_t city_names_borrowed;      // 0x004, `city_names` is not this record's to free
 	uint32_t military_leaders_borrowed; // 0x008, as for `military_leaders`
 	uint32_t scientific_leaders_borrowed; // 0x00c, as for `scientific_leaders`
@@ -100,19 +101,30 @@ struct Civilization {
 	static constexpr uint32_t old_flavours = 0x7f00;
 	// The most records the section's reader keeps.
 	static constexpr int32_t most = 32;
-	CIV3_VIRTUAL(effective_aggression, effective_aggression_slot, int32_t())
-	CIV3_VIRTUAL(get_adjective, get_adjective_slot, const char*())
-	CIV3_VIRTUAL(get_free_tech, get_free_tech_slot, int32_t(int32_t))
-	CIV3_VIRTUAL(get_leader_name_text, get_leader_name, const char*())
-	CIV3_VIRTUAL(get_leader_title_text, get_leader_title, const char*())
-	CIV3_VIRTUAL(get_name, get_name_slot, const char*())
-	CIV3_VIRTUAL(get_noun, get_noun_slot, const char*())
-	CIV3_VIRTUAL(has_trait, has_trait_slot, uint32_t(int32_t))
+	virtual const char* get_adjective();
+	virtual int32_t get_free_tech(int32_t);
+	virtual const char* get_leader_name_text();
+	virtual const char* get_leader_title_text();
+	virtual const char* get_name();
+	virtual const char* get_noun();
+	virtual uint32_t has_trait(int32_t);
+};
+
+struct Civilization : CivilizationBase {
+	Civilization();
+	Vtable class_vtable() const override;
+	int32_t get_free_tech(int32_t) override;
+	const char* get_leader_name_text() override;
+	const char* get_leader_title_text() override;
+	const char* get_name() override;
+	const char* get_noun() override;
+	uint32_t has_trait(int32_t) override;
+	virtual int32_t effective_aggression();
 };
 
 namespace civilization {
 
-int32_t read(Civilization* r, CrtFile* file);
+int32_t read(CivilizationBase* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
@@ -135,12 +147,11 @@ uint32_t in_play(Civilization* r);
 
 namespace civ3::game {
 
-civ3::biq::Civilization* biq_civilization_base_construct(civ3::biq::Civilization* r);
 civ3::biq::Civilization* biq_civilization_construct(civ3::biq::Civilization* r);
 uint32_t biq_civilization_destruct(civ3::biq::Civilization* r);
-uint32_t biq_civilization_set_city_names(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate);
-uint32_t biq_civilization_set_military_leaders(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate);
-uint32_t biq_civilization_set_scientific_leaders(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate);
+uint32_t biq_civilization_set_city_names(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate);
+uint32_t biq_civilization_set_military_leaders(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate);
+uint32_t biq_civilization_set_scientific_leaders(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate);
 char* civilization_get_name(civ3::biq::Civilization* r);
 char* civilization_get_leader_name(civ3::biq::Civilization* r);
 char* civilization_get_leader_title(civ3::biq::Civilization* r);
@@ -151,7 +162,7 @@ char* civilization_base_get_leader_name(civ3::biq::Civilization* self);
 char* civilization_base_get_leader_title(civ3::biq::Civilization* self);
 char* civilization_base_get_noun(civ3::biq::Civilization* self);
 
-civ3::biq::Civilization* biq_civilization_assign(civ3::biq::Civilization* r, civ3::biq::Civilization* src);
+civ3::biq::Civilization* biq_civilization_assign(civ3::biq::Civilization* r, civ3::biq::CivilizationBase* src);
 
 uint32_t civilization_has_trait(civ3::biq::Civilization* r, uint32_t trait);
 

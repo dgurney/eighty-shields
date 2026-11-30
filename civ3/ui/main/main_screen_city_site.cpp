@@ -40,7 +40,7 @@ void main_screen_draw_city_site(MainScreen* self) {
 	int32_t point_x_storage{};
 	int32_t& point_x = point_x_storage, &point_y = point_y_storage;
 	Map* map = &the_map();
-	const auto unit = [&] { return civ3::cast<Unit*>(self->current_unit); };
+	const auto unit = [&] { return civ3::cast<Unit*>(self->current_unit_holder.current_unit); };
 	int32_t x = -1, y = -1;
 	if (static_cast<uint8_t>(units::can_perform_command(unit(), build_city))) {
 		const int32_t tx = self->drag[2], ty = self->drag[3];

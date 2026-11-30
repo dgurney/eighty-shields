@@ -12,7 +12,10 @@
 namespace civ3 {
 
 struct LeaderArt {
-	vptr vtable;                       // 0x000, slot 0 the deleting destructor
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	Surface surface;            // 0x004, which nothing draws to
 	Flc forward;                // 0x2bc, the animation towards its last frame
 	FlcPlayer forward_player;   // 0x340, which decodes its frames

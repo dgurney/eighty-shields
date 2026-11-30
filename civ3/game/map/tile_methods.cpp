@@ -21,6 +21,7 @@
 namespace {
 
 using civ3::Tile;
+using civ3::TileBase;
 // No coordinates, for the flag methods: nothing on the map's display to
 // update.
 constexpr uint32_t nowhere = 0xFFFFFFFFu;
@@ -48,14 +49,14 @@ constexpr uint32_t road_bits = Tile::road | Tile::railroad;
 constexpr uint32_t yield_overlays = Tile::road | Tile::railroad | Tile::mine | Tile::irrigation;
 
 // A has_ method of the overlays: a bit of get_overlays(player).
-bool overlay_bit(Tile* t, uint32_t player, uint32_t bit) {
+bool overlay_bit(TileBase* t, uint32_t player, uint32_t bit) {
 	return (t->get_overlays(player) & bit) != 0;
 }
 bool feature_bit(Tile* t, uint32_t bit) {
 	return (t->get_features() & bit) != 0;
 }
 int32_t terrain_type_of(Tile* t) { return static_cast<int32_t>(t->terrain_type()); }
-int32_t base_terrain_of(Tile* t) { return static_cast<int32_t>(t->base_terrain()); }
+int32_t base_terrain_of(TileBase* t) { return static_cast<int32_t>(t->base_terrain()); }
 
 void put_flags(Tile* t, Tile::Flags kind, uint32_t mask) {
 	t->set_flags(static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
@@ -524,26 +525,26 @@ void set_resource(Tile* t, int32_t v) {
 
 namespace base {
 
-// The base's destructor (0x005e9890): its vtable.
-void destruct(Tile* t) { t->vtable = CIV3_VTABLE(tile_base_vtable); }
+// The base's destructor (0x005e9890), which does nothing but restore its
+// vtable.
+void destruct(TileBase*) {}
 
-Tile* scalar_deleting_destructor(Tile* t, uint32_t flags) {
-	t->vtable = CIV3_VTABLE(tile_base_vtable);
+TileBase* scalar_deleting_destructor(TileBase* t, uint32_t flags) {
 	if (flags & 1) crt::operator_delete(t);
 	return t;
 }
 
-bool has_railroad(Tile* t, uint32_t player) { return overlay_bit(t, player, Tile::railroad); }
-bool has_road(Tile* t, uint32_t player) { return overlay_bit(t, player, Tile::road); }
-uint32_t get_overlays(Tile* t, uint32_t) { return t->flags[Tile::overlays]; }
+bool has_railroad(TileBase* t, uint32_t player) { return overlay_bit(t, player, Tile::railroad); }
+bool has_road(TileBase* t, uint32_t player) { return overlay_bit(t, player, Tile::road); }
+uint32_t get_overlays(TileBase* t, uint32_t) { return t->flags[Tile::overlays]; }
 
-void clear_flags(Tile* t, int32_t kind, uint32_t mask, int32_t, int32_t) {
+void clear_flags(TileBase* t, int32_t kind, uint32_t mask, int32_t, int32_t) {
 	uint32_t& f = t->flags[kind];
 	f = f & ~mask;
 	if (kind == Tile::overlays && (mask & Tile::road)) f = f & ~Tile::railroad;
 }
 
-void set_flags(Tile* t, int32_t kind, uint32_t mask, int32_t, int32_t) {
+void set_flags(TileBase* t, int32_t kind, uint32_t mask, int32_t, int32_t) {
 	uint32_t& f = t->flags[kind];
 	f = f | mask;
 	if (kind != Tile::overlays) return;
@@ -558,14 +559,14 @@ void set_flags(Tile* t, int32_t kind, uint32_t mask, int32_t, int32_t) {
 	if (mask & Tile::goody_hut) t->unknown_24 = 0;
 }
 
-void set_resource(Tile* t, int32_t v) { t->resource = v; }
+void set_resource(TileBase* t, int32_t v) { t->resource = v; }
 
-int32_t city_owner(Tile* t) {
+int32_t city_owner(TileBase* t) {
 	t->get_city();
 	return -1;
 }
 
-int32_t building_owner(Tile* t) {
+int32_t building_owner(TileBase* t) {
 	t->get_building();
 	return -1;
 }
@@ -574,7 +575,7 @@ int32_t building_owner(Tile* t) {
 // flood plain are their own base, a flood plain's is desert, a forest keeps
 // a land base other than desert and the others are on grassland; water is
 // on its own base.
-void set_terrain_at(Tile* t, int32_t type, int32_t x, int32_t y) {
+void set_terrain_at(TileBase* t, int32_t type, int32_t x, int32_t y) {
 	if (type == Tile::desert && static_cast<uint8_t>(t->has_river()) != 0) {
 		t->set_terrain(static_cast<int32_t>(Tile::flood_plain));
 		t->set_land_base(type);

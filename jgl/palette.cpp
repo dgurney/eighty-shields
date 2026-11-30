@@ -1,5 +1,6 @@
 // jgl.dll palette object: entries, serial tracking, and RGB555/RGB565 lookup tables.
 
+#include "civ3/engine/flc.h"
 #include "jgl/crt.h"
 #include "jgl/state.h"
 #include "jgl/object.h"
@@ -114,8 +115,8 @@ uint32_t renew(Palette* palette) {
 // entries and no serial number.
 Palette* jgl::palette::construct(Palette* self, PaletteHolder* holder) {
 	Palette* palette = self;
-	jgl::object::construct(civ3::cast<Object*>(palette));
-	palette->vtable = JGL_VTABLE(palette_vtable);
+	jgl::object::construct(palette);
+	new (palette) Palette;
 	palette->holder = holder;
 	palette->version = 0;
 	palette->count = 0;
@@ -129,10 +130,9 @@ Palette* jgl::palette::construct(Palette* self, PaletteHolder* holder) {
 // destructor, which stores its own over it before anything reads it.
 void jgl::palette::destruct(Palette* self) {
 	Palette* palette = self;
-	palette->vtable = JGL_VTABLE(palette_vtable);
-	if (PaletteHolder* holder = palette->holder) holder->palette = nullptr;
+	if (PaletteHolder* holder = palette->holder) holder->jgl_palette = nullptr;
 	jgl::palette::invalidate(palette);
-	jgl::object::destruct(civ3::cast<Object*>(palette));
+	jgl::object::destruct(palette);
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.

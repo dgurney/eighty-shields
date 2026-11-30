@@ -50,7 +50,7 @@ Sprite* map_sprite(CivilopediaEntry* self) {
 } // namespace
 
 CivilopediaEntry* civilopedia_good_construct(CivilopediaEntry* self, int32_t record) {
-	self->vtable = CIV3_VTABLE(civilopedia_good_vtable);
+	new (self) CivilopediaGood;
 	self->allowed = nullptr;
 	self->allowed_count = 0;
 	self->kind = resource_kind(resource(record));
@@ -72,7 +72,7 @@ CivilopediaEntry* civilopedia_good_delete(CivilopediaEntry* self, uint32_t flags
 	return delete_entry<civilopedia_good_destruct>(self, flags);
 }
 
-void civilopedia_good_destruct(CivilopediaEntry* self) { destruct(self, CIV3_VTABLE(civilopedia_good_vtable)); }
+void civilopedia_good_destruct(CivilopediaEntry* self) { destruct(self); }
 
 void civilopedia_good_page(CivilopediaEntry* self) {
 	civ3::FixedString<0x104> key_buffer{};

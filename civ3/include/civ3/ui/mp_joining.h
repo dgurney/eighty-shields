@@ -16,8 +16,15 @@
 namespace civ3 {
 
 // The popup (vtables 0x00666b50 and, of its surface, 0x00666b3c).
-struct MpJoining {
-	Form form;                  // 0x000
+struct MpJoining : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Button cancel_button;       // 0x574
 	Sprite cancel_sprites[3];   // 0xc48, the button's images
 	UiRect rect;                // 0xccc, the popup's place, centred on the screen
@@ -37,7 +44,7 @@ struct MpJoining {
 	uint8_t connected;                 // 0xcec
 	uint8_t cancelled;                 // 0xced
 	uint8_t pad_cee[2];
-	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, connect, started, seconds, attempts, connected, cancelled)
+	CIV3_FIELDS(cancel_button, cancel_sprites, rect, connect, started, seconds, attempts, connected, cancelled)
 
 	// The seconds it waits for the connect.
 	static constexpr int32_t timeout = 20;

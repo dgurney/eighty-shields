@@ -17,8 +17,15 @@
 namespace civ3 {
 
 // The popup (vtables 0x00666e78 and, of its surface, 0x00666e60).
-struct MpWaiting {
-	Form form;                  // 0x000
+struct MpWaiting : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Button drop_button;         // 0x574
 	Sprite drop_sprites[3];     // 0xc48, the button's images
 	// The player it waits on, which its run sets (0x0047db07), or -1 for
@@ -27,7 +34,7 @@ struct MpWaiting {
 	UiRect rect;                // 0xcd0, the popup's place
 	uint32_t started;                  // 0xce0, timeGetTime's as it was set up
 	int32_t seconds;                   // 0xce4, the seconds since, as the last poll counted them
-	CIV3_FIELDS(form, drop_button, drop_sprites, player, rect, started, seconds)
+	CIV3_FIELDS(drop_button, drop_sprites, player, rect, started, seconds)
 
 	// The seconds it waits, and those after which it offers to drop the
 	// player.

@@ -61,9 +61,9 @@ uint32_t make(Sprite* s, const uint8_t* from, uint32_t width, uint32_t height, i
 // colour index 0xff.
 Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
 	Sprite* s = self;
-	jgl::object::construct(civ3::cast<Object*>(s));
+	jgl::object::construct(s);
 	s->holder = holder;
-	s->vtable = JGL_VTABLE(sprite_vtable);
+	new (s) Sprite;
 	s->unknown_08 = 0;
 	s->palette = nullptr;
 	s->pixels = nullptr;
@@ -87,10 +87,9 @@ Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
 // anything reads it.
 void jgl::sprite::destruct(Sprite* self) {
 	Sprite* s = self;
-	s->vtable = JGL_VTABLE(sprite_vtable);
 	if (s->holder) *s->holder = 0;
 	jgl::sprite::free_pixels(s);
-	jgl::object::destruct(civ3::cast<Object*>(s));
+	jgl::object::destruct(s);
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.

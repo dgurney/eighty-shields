@@ -86,7 +86,9 @@ uint32_t civ3::engine::surface_outline(civ3::Surface* s, uint32_t left, uint32_t
 	rectangle->left = left; rectangle->top = top; rectangle->right = right;
 	// The original passes y1 as both edges, even though its caller supplies y2.
 	rectangle->bottom = top;
-	return drawing_surface(s)->outline(r, colour);
+	// The original passes the colour where jgl's remap takes its table of
+	// palette indices.
+	return drawing_surface(s)->remap(r, reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(colour)));
 }
 // The pixels of its area (x, y, width, height) that are `from` made `to`
 // (jgl's slot 0x58, the replace).
@@ -134,20 +136,20 @@ uint32_t civ3::engine::surface_draw_dotted_frame_rect(Surface* self, civ3::Clip*
 	return 0;
 }
 uint8_t* civ3::engine::surface_pixel_address(civ3::Surface* s, uint32_t x, uint32_t y) {
-	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->width() : 0)) return 0;
-	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->height() : 0)) return 0;
-	uint8_t* const pixels = drawing_surface(s)->lock();
+	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->get_width() : 0)) return 0;
+	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->get_height() : 0)) return 0;
+	uint8_t* const pixels = drawing_surface(s)->lock_pixels();
 	if (!pixels) return 0;
 	PixelFormat* format = s->jgl_surface ? drawing_surface(s)->format() : nullptr;
 	const uint32_t bits = format->bits;
 	if (bits != 8 && bits != 16 && bits != 24 && bits != 32) return 0;
-	const uint32_t pitch = s->jgl_surface ? drawing_surface(s)->pitch() : 0;
+	const uint32_t pitch = s->jgl_surface ? drawing_surface(s)->get_pitch() : 0;
 	return pixels + static_cast<int32_t>((pitch * y + x) * (bits / 8));
 }
 uint32_t civ3::engine::surface_get_pixel(civ3::Surface* s, uint32_t x, uint32_t y) {
 	if (!s->jgl_surface || static_cast<int32_t>(x) < 0 || static_cast<int32_t>(y) < 0) return 0;
-	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->width() : 0)) return 0;
-	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->height() : 0)) return 0;
+	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->get_width() : 0)) return 0;
+	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->get_height() : 0)) return 0;
 	uint8_t* const p = surface_pixel_address(s, x, y);
 	if (s->jgl_surface) drawing_surface(s)->unlock(1);
 	if (!p) return 0;

@@ -144,7 +144,6 @@ void read_section(TextReader* reader, const char* name, civ3::FixedString<0x104>
 }
 
 void destruct_reader(TextReader* reader) {
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 }
 
@@ -152,7 +151,7 @@ void destruct_reader(TextReader* reader) {
 // The control is a button, a check box's form or a scroll bar: a window at
 // its start.
 template <class Control> void show_button(Control* button, bool shown) {
-	Window* window = civ3::cast<Window*>(button);
+	Window* window = static_cast<Window*>(button);
 	if (shown)
 		window->open(0);
 	else
@@ -579,13 +578,13 @@ void advisor_advice(AdvisorWords* self, int32_t advisor) {
 			// the first time round, its text of the player's rank, or the
 			// line of FOREIGNADVICERANK in the script whose condition holds.
 			if (const uint32_t pending = static_cast<uint32_t>(civ3::ui::foreign_advisor_first_spoken(&the_foreign_advisor()))) {
-				foreign_advice_text(civ3::cast<Advisor*>(the_foreign_advisor()), static_cast<int32_t>(pending), foreign_advisor_next_word_kind(&the_foreign_advisor()));
+				foreign_advice_text(static_cast<Advisor*>(&the_foreign_advisor()), static_cast<int32_t>(pending), foreign_advisor_next_word_kind(&the_foreign_advisor()));
 				return;
 			}
 			done = false;
 			if (!self->said[3]) {
 				done = true;
-				if (!civ3::ui::foreign_advice_text(civ3::cast<Advisor*>(the_foreign_advisor()), -1, 0)) {
+				if (!civ3::ui::foreign_advice_text(static_cast<Advisor*>(&the_foreign_advisor()), -1, 0)) {
 					char* const script = paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(::civ3::image_strings::script_file()), true);
 					if (!civ3::engine::text_open(script, ::source_literals::str_foreign_advice_rank.ptr())) {
 						civ3::engine::text_read_line();
@@ -615,7 +614,7 @@ void advisor_advice(AdvisorWords* self, int32_t advisor) {
 bool trade_advisor_show(Advisor* self) {
 	// The text reader, where the original's frame has it; the calls go
 	// below it.
-	TradeAdvisor* screen = civ3::cast<TradeAdvisor*>(self);
+	TradeAdvisor* screen = static_cast<TradeAdvisor*>(self);
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
@@ -624,7 +623,7 @@ bool trade_advisor_show(Advisor* self) {
 	read_section(reader, ::source_literals::str_trade_advisor_buttons.ptr(), screen->button_text);
 	announce(self, 0x15);
 	self->kind();
-	screen->close.control.form.window.open(0);
+	screen->close.open(0);
 	const bool shown = screen->busy == 0;
 	destruct_reader(reader);
 	return shown;
@@ -633,7 +632,7 @@ bool trade_advisor_show(Advisor* self) {
 bool science_advisor_show(Advisor* self) {
 	// The text reader, where the original's frame has it; the calls go
 	// below it.
-	ScienceAdvisor* screen = civ3::cast<ScienceAdvisor*>(self);
+	ScienceAdvisor* screen = static_cast<ScienceAdvisor*>(self);
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
@@ -665,7 +664,7 @@ bool culture_advisor_show(Advisor* self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 
-	CultureAdvisor* screen = civ3::cast<CultureAdvisor*>(self);
+	CultureAdvisor* screen = static_cast<CultureAdvisor*>(self);
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
@@ -714,7 +713,7 @@ bool domestic_advisor_show(Advisor* self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 
-	DomesticAdvisor* screen = civ3::cast<DomesticAdvisor*>(self);
+	DomesticAdvisor* screen = static_cast<DomesticAdvisor*>(self);
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
@@ -746,7 +745,7 @@ bool domestic_advisor_show(Advisor* self) {
 			civ3::engine::surface_release(surface);
 		}
 	}
-	civ3::ui::domestic_advisor_arrange(civ3::cast<civ3::Form*>(self));
+	civ3::ui::domestic_advisor_arrange(static_cast<civ3::Form*>(self));
 	for (const uint32_t index : {0u, 2u, 1u, 3u, 4u})
 		show_button(&(index < 4 ? screen->arrows[index] : screen->close_button), true);
 	const bool shown = screen->keeps_art == 0;
@@ -760,7 +759,7 @@ bool military_advisor_show(Advisor* self) {
 	// The picture's surface, the text reader, and a row and its allocator's
 	// byte, where the original's frame has them; the calls go below it.
 
-	MilitaryAdvisor* military = civ3::cast<MilitaryAdvisor*>(self);
+	MilitaryAdvisor* military = static_cast<MilitaryAdvisor*>(self);
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
@@ -801,7 +800,7 @@ bool military_advisor_show(Advisor* self) {
 			}
 		}
 	}
-	civ3::ui::military_advisor_arrange(civ3::cast<MilitaryAdvisor*>(self));
+	civ3::ui::military_advisor_arrange(static_cast<MilitaryAdvisor*>(self));
 	announce(self, 0x15);
 	self->kind();
 	show_button(&military->close_button, true);
@@ -830,7 +829,7 @@ bool foreign_advisor_show(Advisor* self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 
-	ForeignAdvisor* screen = civ3::cast<ForeignAdvisor*>(self);
+	ForeignAdvisor* screen = static_cast<ForeignAdvisor*>(self);
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
@@ -867,9 +866,9 @@ bool foreign_advisor_show(Advisor* self) {
 	Button* button = &screen->more_civs_button;
 	button_create(button, static_cast<const char*>(nullptr), 0x16, box->left, box->top, box->right - box->left, box->bottom - box->top, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &civ3::art_assets::advisor_button_sprites()[k];
-	civ3::engine::surface_set_font(&button->control.form.surface, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
-	civ3::cast<Window*>(button)->refresh();
-	button_set_text(&button->control, civ3::cast<const char*>(screen->labels[44].ptr()));
+	civ3::engine::surface_set_font(button, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
+	static_cast<Window*>(button)->refresh();
+	button_set_text(button, civ3::cast<const char*>(screen->labels[44].ptr()));
 	button_set_tooltip(button, civ3::cast<const char*>(screen->labels[45].ptr()));
 	show_button(button, false);
 
@@ -946,18 +945,18 @@ bool foreign_advisor_show(Advisor* self) {
 			civ3::ui::check_box_reset(checkbox);
 			civ3::ui::list_part_set_bounds(checkbox->base(), 0x2e9, y, 0x1c, 0x23, 0);
 			civ3::ui::check_box_set_text(checkbox, ::civ3::source_literals::str_none.ptr(), 0, 1);
-			checkbox->base()->attach_to(&screen->form()->window, 0x2e9, y, 0x1000120);
+			checkbox->base()->attach_to(screen->form(), 0x2e9, y, 0x1000120);
 			show_button(checkbox->window(), record->mode == g.mode);
 			civ3::ui::check_box_set_checked(checkbox, g.mode == 0 ? record->mode_0_boxes[static_cast<int32_t>(index)] : record->mode_1_boxes[static_cast<int32_t>(index)]);
 		}
 	}
 	ScrollBar* bar = &screen->deals_bar;
-	civ3::ui::scroll_bar_create(bar, 0x3bd, 0x155, 0x14, 0xb2, civ3::cast<Window*>(self), 0, 0);
+	civ3::ui::scroll_bar_create(bar, 0x3bd, 0x155, 0x14, 0xb2, static_cast<Window*>(self), 0, 0);
 	show_button(bar, false);
 	announce(self, 0x15);
 	self->kind();
-	foreign_advisor_arrange(civ3::cast<ForeignAdvisor*>(self));
-	civ3::cast<Window*>(self)->refresh();
+	foreign_advisor_arrange(static_cast<ForeignAdvisor*>(self));
+	static_cast<Window*>(self)->refresh();
 	const bool result = screen->in_diplomacy == 0;
 	destruct_reader(reader);
 	civ3::engine::surface_destruct(surface);

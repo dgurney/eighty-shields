@@ -179,7 +179,7 @@ void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, i
 		} while (width(temp) > room);
 		name = temp;
 	};
-	self->draw_icon(x, y, &form->form);
+	self->draw_icon(x, y, form);
 	DrawingFont* font = form->fonts[2];
 	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
 	switch (style) {
@@ -234,7 +234,7 @@ CivilopediaEntry* civilopedia_concept_delete(CivilopediaEntry* self, uint32_t fl
 }
 
 void civilopedia_concept_destruct(CivilopediaEntry* self) {
-	destruct(self, CIV3_VTABLE(civilopedia_concept_vtable));
+	destruct(self);
 }
 
 void civilopedia_concept_page(CivilopediaEntry* self) {
@@ -264,7 +264,7 @@ CivilopediaEntry* civilopedia_invalid_delete(CivilopediaEntry* self, uint32_t fl
 }
 
 void civilopedia_invalid_destruct(CivilopediaEntry* self) {
-	destruct(self, CIV3_VTABLE(civilopedia_invalid_vtable));
+	destruct(self);
 }
 
 // What differs from the other classes' pages: no picture, its name two
@@ -283,7 +283,7 @@ void civilopedia_invalid_page(CivilopediaEntry* self) {
 }
 
 void civilopedia_invalid_picture(CivilopediaEntry*, int32_t x, int32_t y) {
-	civ3::engine::window_fill_rect(civ3::cast<civ3::Form*>(the_civilopedia()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, black);
+	civ3::engine::window_fill_rect(static_cast<civ3::Form*>(&the_civilopedia()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, black);
 }
 
 void civilopedia_invalid_icon(CivilopediaEntry*, int32_t x, int32_t y, Form* form) {

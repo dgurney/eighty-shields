@@ -8,10 +8,29 @@
 
 namespace civ3 {
 
-struct TradeAdvisor {
+struct TradeAdvisor : Advisor {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t kind() override;
+	uint8_t may_close() override;
+	uint8_t show_self() override;
 
-	Advisor advisor;
 	FixedString<0x104> labels[23];      // 0x05b8
 	FixedString<0x104> button_text[4]; // 0x1d14, TRADE_ADVISOR_BUTTONS
 	FixedString<0x104> tip_text;       // 0x2124
@@ -37,7 +56,7 @@ struct TradeAdvisor {
 	ScrollBar scroll_connected; // 0x2b8c
 	ScrollBar scroll_civs;     // 0x3f4c
 	ScrollBar scroll_cities;    // 0x530c
-	CIV3_FIELDS(advisor, labels, button_text, tip_text, label_font, offset_unconnected, offset_connected, offset_civs, civ_ids, hover, unknown_22e0,
+	CIV3_FIELDS(labels, button_text, tip_text, label_font, offset_unconnected, offset_connected, offset_civs, civ_ids, hover, unknown_22e0,
 	            cursor_set, busy, close, received_box, spare_box, unused_box, city_boxes, civ_boxes, tip_rect, regions,
 	            scroll_connected, scroll_civs, scroll_cities)
 

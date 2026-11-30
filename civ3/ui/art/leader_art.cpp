@@ -63,27 +63,24 @@ void react(LeaderArt* self, int32_t by, const char* fn) {
 }
 
 void release_player(FlcPlayer* player) {
-	player->vtable = CIV3_VTABLE(flc_player_vtable);
 	civ3::engine::flc_player_release(player);
-	player->sprite.vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(&player->sprite);
 }
 
 void destruct_flc(Flc* flc) {
-	flc->player.vtable = CIV3_VTABLE(flc_vtable);
 	civ3::engine::flc_close(flc);
-	release_player(&flc->player);
+	release_player(flc);
 }
 
 } // namespace
 
 LeaderArt* leader_art_construct(LeaderArt* self) {
+	new (self) LeaderArt;
 	civ3::engine::surface_construct(&self->surface);
 	civ3::engine::flc_construct(&self->forward);
 	civ3::engine::flc_player_construct(&self->forward_player);
 	civ3::engine::flc_construct(&self->backward);
 	civ3::engine::flc_player_construct(&self->backward_player);
-	self->vtable = CIV3_VTABLE(leader_art_vtable);
 	return self;
 }
 
@@ -94,7 +91,6 @@ LeaderArt* leader_art_delete(LeaderArt* self, int32_t flags) {
 }
 
 void leader_art_destruct(LeaderArt* self) {
-	self->vtable = CIV3_VTABLE(leader_art_vtable);
 	release_player(&self->backward_player);
 	destruct_flc(&self->backward);
 	release_player(&self->forward_player);

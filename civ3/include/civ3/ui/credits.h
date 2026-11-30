@@ -21,8 +21,19 @@ struct CreditsEntry {
 };
 inline constexpr uint32_t CreditsEntry::size = sizeof(CreditsEntry);
 
-struct Credits {
-	Form form;                  // 0x0000
+struct Credits : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_down(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	Sprite* sprites[4];          // 0x0574, background and "$bink"/"$mss" logos
 	uint32_t ticked;                   // 0x0584, timeGetTime of last tick
 	uint32_t step_time;                // 0x0588, timeGetTime of last fade step
@@ -46,7 +57,7 @@ struct Credits {
 	Surface surface_1a3c;       // 0x1a3c
 	Button button_1cf4;         // 0x1cf4
 	EngineTimer timer;          // 0x23c8
-	CIV3_FIELDS(form, sprites, ticked, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height,
+	CIV3_FIELDS(sprites, ticked, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height,
 	            max_line_width, started, entry_shown, sprite_1498, form_14c4, scroll_font, surface_1a3c, button_1cf4, timer)
 
 	static constexpr uint32_t entry_second_line = 0x40, entry_sprite = 0x80, entry_next = 0xac;

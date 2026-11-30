@@ -236,7 +236,7 @@ void mp_session_scrolled(MpSession* self, int32_t bar, int32_t position) {
 
 void mp_session_wheel(MpSession* self, int32_t delta, int32_t x, int32_t y) {
 	const auto scroll = [&](int32_t bar, int32_t position) {
-		self->scrolled(bar, position);
+		self->scroll_moved(bar, position);
 	};
 	if (inside(&self->unknown_rects[2], x, y)) {
 		const int32_t at = self->rules_bar.position;
@@ -265,7 +265,7 @@ uint32_t mp_session_key_down(MpSession* self, int32_t, int32_t key) {
 		const uint32_t id = mp_player::record(local_slot())->id;
 		civ3::net::session_player_left(civ3::cast<civ3::net::MpSession*>(self), mp_player::record(local_slot())->name.ptr(), id);
 		self->result = 0;
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 	}
 	return 1;
 }
@@ -344,7 +344,7 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 	if (!civ3::net::is_multiplayer_host()) return;
 	// The game's name, from a popup, its spaces made underscores.
 	if (inside(&self->unknown_rects[4], x, y)) {
-		Popup* popup = civ3::cast<Popup*>(get_popup_form());
+		Popup* popup = static_cast<Popup*>(get_popup_form());
 		bool entered = true;
 		for (;;) {
 			popup_set_text_key(popup, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_change_session_name.ptr()), 0x16, game->session_address.ptr(), 0x44u);
@@ -378,7 +378,7 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 			// players told.
 			for (uint32_t k = 2; k <= 8; ++k) {
 				if (self->owes_scenario[k] || (self->sends_scenario && self->joined[k] && !self->ready[k])) {
-					Popup* popup = civ3::cast<Popup*>(get_popup_form());
+					Popup* popup = static_cast<Popup*>(get_popup_form());
 					popup_form_set_text(popup, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_mp_no_load_while_loading.ptr()), -1, nullptr, 0u, nullptr);
 					popup_show(popup, 0, 0);
 					return;
@@ -425,11 +425,11 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 			civ3::net::setup_start_game(civ3::cast<civ3::net::MpSession*>(self));
 			self->result = 1;
 			if (get_popup_form()) {
-				Window* window = civ3::cast<Window*>(get_popup_form());
+				Window* window = static_cast<Window*>(get_popup_form());
 				if (engine::window_shown(window))
-					civ3::cast<Window*>(get_popup_form())->close();
+					static_cast<Window*>(get_popup_form())->close();
 			}
-			civ3::cast<::civ3::Window*>(self)->end_modal();
+			static_cast<::civ3::Window*>(self)->end_modal();
 		}
 	}
 	if (!own()->ready && inside(&self->unknown_rects[2], x, y)) mp_session_rules_hit(self, x, y, 0);
@@ -575,7 +575,7 @@ void command_limits(MpSession* self) {
 	GamePopup entry_storage{};
 	GamePopup* entry = &entry_storage;
 	construct_game_popup(entry);
-	Popup* form = civ3::cast<Popup*>(civ3::ui::get_popup_form());
+	Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 	mp_setup::MpSetup* game = &mp_setup::the_mp_setup();
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
@@ -606,12 +606,12 @@ void command_limits(MpSession* self) {
 	// popup's own function or its virtual slot, the value in the screen's
 	// text.
 	const auto ask = [&](const char* key, bool virtual_text, uint32_t label_offset, int32_t& value, int32_t most) {
-		if (virtual_text) entry->popup.set_script_text(script_path().ptr(), key, -1, 0, Popup::cancel | 0x4, 0);
-		else popup_form_set_text(&entry->popup, script_path().ptr(), key, -1, nullptr, Popup::cancel | 0x4, nullptr);
+		if (virtual_text) entry->set_script_text(script_path().ptr(), key, -1, 0, Popup::cancel | 0x4, 0);
+		else popup_form_set_text(entry, script_path().ptr(), key, -1, nullptr, Popup::cancel | 0x4, nullptr);
 		self->text[0] = 0;
 		crt::write_decimal(civ3::cast<char*>(self->text.ptr()), value);
-		civ3::ui::text_field_group_add(&entry->popup.choices_storage.text_fields, label(label_offset), self->text.ptr(), 0x14);
-		if (show(&entry->popup) != 0) return;
+		civ3::ui::text_field_group_add(entry->choices_storage.text_fields(), label(label_offset), self->text.ptr(), 0x14);
+		if (show(entry) != 0) return;
 		int32_t n;
 		if (entered(n) && n <= most) value = n;
 	};
@@ -642,11 +642,11 @@ void command_limits(MpSession* self) {
 			label_at.assign(cstr::view((label(limit.label))));
 			int32_t& value = *victory[picked - 3];
 			if (value == -1) break;
-			civ3::cast<Popup*>(entry)->set_script_text(civ3::script_path().ptr(), key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
+			static_cast<Popup*>(entry)->set_script_text(civ3::script_path().ptr(), key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 			civ3::temp_str()[0] = 0;
 			crt::write_decimal(civ3::cast<char*>(civ3::temp_str().ptr()), value);
-			civ3::ui::text_field_group_add(&entry->popup.choices_storage.text_fields, label_at.ptr(), civ3::temp_str().ptr(), 0x14);
-			if (show(&entry->popup) != 0) continue;
+			civ3::ui::text_field_group_add(entry->choices_storage.text_fields(), label_at.ptr(), civ3::temp_str().ptr(), 0x14);
+			if (show(entry) != 0) continue;
 			int32_t n;
 			if (!entered(n)) continue;
 			value = n < limit.least ? limit.least : n > limit.most ? limit.most : n;
@@ -676,7 +676,7 @@ void mp_session_command(MpSession* self, int32_t id) {
 		drop(local(), own_id);
 		self->result = 0;
 		civ3::game::play_sound_effect(1);
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 	} else if (id >= 0) {
 		// The host's kick of the player in row id: where the player has
 		// unknown_73f6c and every other machine unknown_73f9c (or neither
@@ -698,7 +698,7 @@ void mp_session_command(MpSession* self, int32_t id) {
 			civ3::game::play_sound_effect(0x25);
 			return;
 		}
-		Popup* popup = civ3::cast<Popup*>(civ3::ui::get_popup_form());
+		Popup* popup = static_cast<Popup*>(civ3::ui::get_popup_form());
 		popup->set_script_text(civ3::script_path().ptr(), self->joined[k] ? ::source_literals::str_mp_no_kick_while_loading.ptr() : ::source_literals::str_mp_no_kick_while_joining.ptr(), -1, 0, 0, 0);
 		popup_show(popup, 0, 0);
 	}

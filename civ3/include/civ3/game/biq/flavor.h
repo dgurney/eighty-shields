@@ -7,7 +7,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/guest/view.h"
 
 namespace civ3::biq {
@@ -36,12 +35,13 @@ struct FlavorVector {
 // its scalar deleting destructor), the section's group version and count,
 // and the flavours.
 struct Flavors {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t version;                   // 0x04, 1: the reader throws on another
 	int32_t count;                     // 0x08, 7 from the reset; the reader and the reset make `flavors` as many
 	FlavorVector flavors;              // 0x0c
 	CIV3_FIELDS(vtable, version, count, flavors)
-	CIV3_VIRTUAL(delete_with, 0, Flavors*(uint32_t))
+	virtual Flavors* delete_with(uint32_t);
 
 	// What a new flavour is (the reset's and the flavour reader's defaults).
 	static constexpr int32_t current_version = 1, default_relation_count = 7;

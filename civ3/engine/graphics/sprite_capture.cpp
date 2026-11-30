@@ -34,13 +34,13 @@ struct Capture {
 uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 	Surface* source = a.source;
 	const int32_t x = a.x, y = a.y, width = a.width, height = a.height;
-	if (!source || !source->jgl_surface || !drawing_surface(source)->lock()) return 3;
+	if (!source || !source->jgl_surface || !drawing_surface(source)->lock_pixels()) return 3;
 	civ3::engine::sprite_release(sprite);
 	if (!width || !height) return 3;
 	JglSurface* jgl = drawing_surface(source);
 	// The surface stays taken on these returns, as the original leaves it.
-	if (x + width > static_cast<int32_t>(jgl ? jgl->width() : 0)) return 3;
-	if (y + height > static_cast<int32_t>(jgl ? jgl->height() : 0)) return 3;
+	if (x + width > static_cast<int32_t>(jgl ? jgl->get_width() : 0)) return 3;
+	if (y + height > static_cast<int32_t>(jgl ? jgl->get_height() : 0)) return 3;
 	JglSprite* made(civ3::the_jgl()->make_sprite(sprite ? &sprite->jgl_sprite : 0, a.flags));
 	sprite->jgl_sprite = made;
 	sprite->flags = a.flags;
@@ -60,7 +60,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 		if (jgl) jgl->unlock(1);
 		return 7;
 	}
-	const uint32_t pitch = jgl ? jgl->pitch() : 0;
+	const uint32_t pitch = jgl ? jgl->get_pitch() : 0;
 	// The rows at the top that are all transparent.
 	sprite->origin_y = 0;
 	for (int32_t r = 0; r < height; ++r) {
@@ -130,8 +130,8 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 		row += pitch;
 		to += cut_width;
 	}
-	JglPalette* palette = jgl->palette();
-	const uint32_t loaded = drawing_sprite(sprite)->load(civ3::cast<const uint8_t*>(buffer), cut_width, cut_height, 8, a.flags, palette);
+	JglPalette* palette = jgl->get_palette();
+	const uint32_t loaded = drawing_sprite(sprite)->create(civ3::cast<const uint8_t*>(buffer), cut_width, cut_height, 8, a.flags, palette);
 	if (loaded) {
 		// The copy's block stays, as the original leaves it.
 		civ3::engine::sprite_release(sprite);

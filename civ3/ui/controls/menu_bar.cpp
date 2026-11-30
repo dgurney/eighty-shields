@@ -1,5 +1,6 @@
 // The menu bar's titles open context menus, which pass their choice back.
 
+#include "civ3/engine/audio.h"
 #include "civ3/ui/menu_bar.h"
 
 #include "civ3/engine/window.h"
@@ -26,26 +27,26 @@ uint32_t menu_bar_close(MenuBar* self) {
 	self->menu_window(open)->close();
 	self->open_menu = -1;
 	open_menu() = -1;
-	self->form.window.refresh();
+	self->form.refresh();
 	return engine::game_prepare_screens();
 }
 
 // Its menus closed, the window too unless it stays open, and the id given
 // to its callback, with the parent's sound where it has one.
 uint32_t menu_bar_choose(MenuBar* self, int32_t id) {
-	Window* window = &self->form.window;
+	Window* window = &self->form;
 	menu_bar_close(self);
 	if (!(self->flags & MenuBar::stays_open)) window->close();
 	const Code<uint32_t(int32_t)> callback = self->chosen;
 	if (!callback) return 0;
 	const uint32_t result = callback(id);
-	Window* parent = civ3::cast<Window*>(window->parent);
+	Window* parent = static_cast<Window*>(window->parent);
 	if (!parent) return result;
 	// The sound hook is the event object at 0x8c in the parent (0x0062c7c0).
 	constexpr uint32_t menu_sound_hook = (0x8c - offsetof(Window, event_hooks)) / sizeof(uint32_t);
-	WindowEventHook* hook = parent->event_hooks[static_cast<int32_t>(menu_sound_hook)];
+	SoundProxy* hook = parent->event_hooks[static_cast<int32_t>(menu_sound_hook)];
 	if (!hook) return result;
-	hook->notify();
+	hook->play();
 	return 0u;
 }
 
@@ -67,18 +68,18 @@ void menu_bar_hover(MenuBar* self, int32_t x, int32_t y) {
 	self->menu_window(open)->close();
 	self->open_menu = title;
 	Form* form = &self->form;
-	Surface* surface = &form->surface;
+	Surface* surface = form;
 	const uint32_t space = engine::surface_text_width(surface, ::civ3::source_literals::str_space.ptr());
 	const uint32_t left = static_cast<uint32_t>(titles->entries[title].rect.left) - space;
 	JglSurface* jgl = drawing_surface(surface);
-	const uint32_t height = jgl ? jgl->height() : 0;
-	form->window.refresh();
+	const uint32_t height = jgl ? jgl->get_height() : 0;
+	form->refresh();
 
 	// The original reuses the x and y argument slots to convert coordinates.
 	int32_t& px = x_slot_storage, &py = y_slot_storage;
 	px = static_cast<int32_t>(left);
 	py = static_cast<int32_t>(height);
-	form->window.menu_to_screen(&px, &py);
+	form->menu_to_screen(&px, &py);
 	context_menu_open(self->entries[title].menu, px, py, 0);
 }
 

@@ -24,10 +24,12 @@ namespace civ3 {
 // mp_setup_slot_vtable): its id, by which the screen's choice handler
 // (slot 8, 0x00484dc0) and its open (slot 0, 0x00484a00) tell the pickers
 // apart (MpSetupSlot::Id).
-struct MpSetupSlot {
-	Picker picker;              // 0x0000
+struct MpSetupSlot : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
 	int32_t id;                        // 0x34bc, 0 from the constructor
-	CIV3_FIELDS(picker, id)
+	CIV3_FIELDS(id)
 
 	static const uint32_t size;
 
@@ -56,8 +58,22 @@ inline constexpr uint32_t MpSetupSlot::size = sizeof(MpSetupSlot);
 // The screen (constructor 0x00496010, vtables mp_session_vtable and, of its
 // surface, mp_session_surface_vtable), 0x73fc8 bytes, as far as its code
 // reads it.
-struct MpSession {
-	Form form;                  // 0x00000
+struct MpSession : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	Sprite limits_sprites[3];   // 0x00574, the Game Limits button's images, from the Civilopedia's description box
 	Button limits_button;       // 0x005f8, "Game Limits"
 	// The game's mode as the game mode's picker last chose it [guess: a
@@ -160,7 +176,7 @@ struct MpSession {
 	uint8_t lock[0x18];                // 0x73fa8
 	int32_t unknown_73fc0;             // 0x73fc0, 0 where the game mode's handler changes the mode
 	int32_t unknown_73fc4;             // 0x73fc4
-	CIV3_FIELDS(form, limits_sprites, limits_button, from_save, unknown_ccd, session_joining, sends_scenario, settings, hosting,
+	CIV3_FIELDS(limits_sprites, limits_button, from_save, unknown_ccd, session_joining, sends_scenario, settings, hosting,
 	            close_button, background, ready_sprites, unknown_sprites_25898, unknown_sprites_2591c, surface,
 	            ready_buttons, civs, players, chat_field, messages_bar, rules_bar, own_row, unknown_rects, number_spots,
 	            result, unknown_62100, unknown_62101, unknown_62102, unknown_62103, owes_files, counting_down, setup_changed, unknown_6210f, redraw,
@@ -176,26 +192,12 @@ struct MpSession {
 	UiRect* local_number_spot(int32_t slot) { return std::data(unknown_rects) + 4 + slot; }
 
 	// The timer setting is the third picker (original offset 0x7650).
-	Picker* speed_picker() { return &settings[MpSetupSlot::turn_timer].picker; }
-	Window* slot_widget(uint32_t slot) { return &ready_buttons[static_cast<int32_t>(slot - 1)].control.form.window; }
+	Picker* speed_picker() { return &settings[MpSetupSlot::turn_timer]; }
+	Window* slot_widget(uint32_t slot) { return &ready_buttons[static_cast<int32_t>(slot - 1)]; }
 	static constexpr uint32_t log_black = 0x80000000;
 	static constexpr uint32_t messages_count = 256, message_size = 0x104;
 	// Its rows: the eight slots, 0x23 pixels apart.
 	static constexpr int32_t row_height = 0x23;
-	// Its vtable's slots of its own: the wheel, the mouse's move and
-	// leave, its clicks, a key, a button's command and a scroll bar's
-	// change (bar, position).
-	enum Slot : uint32_t {
-		wheel = 0x64,
-		mouse_move = 0x6c,
-		mouse_leave = 0x70,
-		left_up = 0x74,
-		right_up = 0x80,
-		key_down = 0x8c,
-		command = 0xd4,
-		scrolled_slot = 0xe8,
-	};
-	CIV3_VIRTUAL(scrolled, scrolled_slot, void(int32_t, int32_t))
 };
 
 

@@ -74,7 +74,7 @@ private:
 };
 
 template <class V>
-uint32_t write_saved_record(DataIO* io, const V* object, const SavedRange<V>& range, uint8_t* record) {
+uint32_t write_saved_record(DataIO* io, const std::type_identity_t<V>* object, const SavedRange<V>& range, uint8_t* record) {
 	io->set_block(object, range);
 	store(record, RecordHeader{io->fourcc, static_cast<int32_t>(range.size())});
 	uint8_t* const payload = record + DataIO::header;
@@ -92,7 +92,7 @@ uint32_t write_saved_record(DataIO* io, const V* object, const SavedRange<V>& ra
 }
 
 template <class V>
-uint32_t read_saved_record(DataIO* io, const V* object, const SavedRange<V>& range, const uint8_t* record) {
+uint32_t read_saved_record(DataIO* io, const std::type_identity_t<V>* object, const SavedRange<V>& range, const uint8_t* record) {
 	io->set_block(object, range);
 	const auto recorded = engine::dataio_payload_size(io, record);
 	if (!recorded) return 0;

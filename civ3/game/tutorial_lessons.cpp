@@ -101,7 +101,7 @@ Tile* tile_of(Unit* u) { return civ3::map::tile(&the_map(), static_cast<int32_t>
 // Here all seven are passed, which puts the same values in the same slots.
 City* nearest_city(Unit* u) {
 	Tile* tile = tile_of(u);
-	const int16_t landmass = tile->landmass_before_city_search(-1, -1, nullptr);
+	const int16_t landmass = tile->get_landmass();
 	return civ3::map::nearest_city(u->x, u->y, u->owner, int32_t{landmass}, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
 }
 

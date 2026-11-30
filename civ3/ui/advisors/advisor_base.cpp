@@ -49,8 +49,8 @@ void advisor_click(Advisor* self, int32_t x, int32_t y) {
 	// leaves another (kept.toml).
 	say_next(self);
 	self->fading = 0;
-	civ3::cast<::civ3::Window*>(self)->refresh();
-	window_refresh(&the_advisors().form);
+	static_cast<::civ3::Window*>(self)->refresh();
+	window_refresh(&the_advisors());
 }
 
 void advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
@@ -67,7 +67,7 @@ void advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
 
 void advisor_draw(Advisor* self) {
 	if (self->kind() == 6) return;
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	const char* const text = civ3::temp_str().ptr();
 	const auto font = [&](uint32_t style) { return civ3::ui::font_get(0xc, style); };
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
@@ -108,10 +108,10 @@ int32_t advisor_poll(Advisor* self) {
 			say_next(self);
 			self->said_at = now();
 			civ3::game::play_sound_effect(0x13);
-			civ3::cast<::civ3::Window*>(self)->refresh();
-			window_refresh(&the_advisors().form);
+			static_cast<::civ3::Window*>(self)->refresh();
+			window_refresh(&the_advisors());
 		} else {
-			civ3::cast<::civ3::Window*>(self)->refresh();
+			static_cast<::civ3::Window*>(self)->refresh();
 		}
 		self->faded_at = now();
 	}
@@ -142,7 +142,7 @@ void advisor_reset(Advisor* self) {
 }
 
 // 0x004fc730
-void advisor_destruct(Advisor* self) { destruct_advisor_base(civ3::cast<Advisor*>(self)); }
+void advisor_destruct(Advisor* self) { destruct_advisor_base(static_cast<Advisor*>(self)); }
 
 Advisor* advisor_delete(Advisor* self, uint32_t flags) {
 	advisor_destruct(self);
@@ -151,7 +151,7 @@ Advisor* advisor_delete(Advisor* self, uint32_t flags) {
 }
 
 Advisor* advisor_surface_delete(Surface* surface, uint32_t flags) {
-	return advisor_delete(civ3::cast<Advisor*>(Form::from_surface(surface)), flags);
+	return advisor_delete(static_cast<Advisor*>(Form::from_surface(surface)), flags);
 }
 
 bool advisor_may_close(uint32_t) { return true; }

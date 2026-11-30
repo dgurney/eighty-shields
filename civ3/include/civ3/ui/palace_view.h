@@ -20,8 +20,18 @@ struct PalacePlace {
 static_assert(sizeof(PalacePlace) == 8);
 
 // Palace View form; assets loaded on show (0x0057b550) and freed on close (0x0057bff0).
-struct PalaceView {
-	Form form;                  // 0x0000
+struct PalaceView : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	Palace* palace;              // 0x0574
 	int32_t close_box[4];              // 0x0578, left, top, right, bottom
 	Button close_button;        // 0x0588, id 5
@@ -39,7 +49,7 @@ struct PalaceView {
 	int32_t pending_key;               // 0x3444, advisor hotkey forwarded on close
 	uint8_t loaded;                    // 0x3448
 	uint8_t pad0[0x344c - 0x3449];
-	CIV3_FIELDS(form, palace, close_box, close_button, style_buttons, style_pictures, picture, style_sprites, surface,
+	CIV3_FIELDS(palace, close_box, close_button, style_buttons, style_pictures, picture, style_sprites, surface,
 	            places, style, part_counts, part_needs, most_parts, hover, pending_key, loaded)
 
 	static constexpr uint32_t sprite_size = sizeof(Sprite);

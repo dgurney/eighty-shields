@@ -54,8 +54,8 @@ uint8_t connect_direct(MpJoining* self, const char* name, const char* address) {
 		crt::print_line_format(log, civ3::cast<const char*>(line));
 		crt::fclose(log);
 	}
-	ui::window_open(civ3::cast<Window*>(self), 0u);
-	self->form.window.run(0, 0, 0);
+	ui::window_open(static_cast<Window*>(self), 0u);
+	self->run(0, 0, 0);
 	if (!self->connected && !self->cancelled) {
 		cancel_connect();
 		const uint8_t r = connect_direct(&the_mp_joining(), name, address);

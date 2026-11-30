@@ -21,13 +21,9 @@ namespace civ3::ui {
 
 namespace {
 
-struct WindowLifecycleHook {
-	vptr vtable;
-	CIV3_VIRTUAL(notify, 0x1c, void())
-};
-
-void tell(void* hook) {
-	if (hook) civ3::cast<WindowLifecycleHook*>(hook)->notify();
+// A window's sound of its opening or closing, played.
+void tell(SoundProxy* hook) {
+	if (hook) hook->play();
 }
 
 // The open's rectangle, which its callees read, where the original's frame
@@ -55,10 +51,10 @@ void window_open(Window* self, uint32_t how) {
 	if (!(how & Window::no_fit))
 		civ3::engine::window_fit(self, static_cast<uint32_t>(self->area_right - self->area_left), static_cast<uint32_t>(self->area_bottom - self->area_top));
 	if (!(how & Window::no_paint)) self->paint();
-	if (self->refreshed_with) civ3::cast<::civ3::Window*>(self->refreshed_with)->refresh();
+	if (self->refreshed_with) static_cast<::civ3::Window*>(self->refreshed_with)->refresh();
 	ControlList* controls = &self->controls;
 	if (controls->count) {
-		if (Window* control = focused(controls)) civ3::cast<::civ3::Window*>(control)->set_focus(1);
+		if (Window* control = focused(controls)) static_cast<::civ3::Window*>(control)->set_focus(1);
 	}
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
@@ -88,7 +84,7 @@ void window_close(Window* self) {
 		Window* h = engine::window_system().hovered_window;
 		return h ? h : engine::window_system().secondary_hovered_window;
 	};
-	if (hovered() == self || civ3::engine::window_contains(self, civ3::cast<civ3::Window*>(hovered()))) {
+	if (hovered() == self || civ3::engine::window_contains(self, static_cast<civ3::Window*>(hovered()))) {
 		engine::window_system().hovered_window = nullptr;
 		engine::window_system().secondary_hovered_window = nullptr;
 	}
@@ -137,15 +133,15 @@ void window_end_modal(Window* self) {
 }
 
 void window_refresh(Form* self) {
-	Window* w = &self->window;
+	Window* w = self;
 	if (w->state & Window::painting) return;
-	if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(self))) return;
+	if (!civ3::engine::window_shown(static_cast<civ3::Window*>(self))) return;
 	w->state |= Window::painting;
-	engine::window_system().handling = civ3::cast<Window*>(self);
+	engine::window_system().handling = static_cast<Window*>(self);
 	// The original leaves in ecx what window_shown left there: the hook
 	// takes no `this`.
 	if (const Code<void()> hook = self->draw_hook) hook();
-	civ3::cast<::civ3::Window*>(self)->paint();
+	static_cast<::civ3::Window*>(self)->paint();
 	w->state &= ~Window::painting;
 	civ3::engine::window_blit(self);
 }
@@ -166,19 +162,19 @@ void window_focus(Window* self, Window* control) {
 	if (!control || !controls->count) return;
 	Window* old = focused(controls);
 	if (control == old) return;
-	set_focus_lost(civ3::cast<Window*>(old));
-	if (!control_list_has(controls, civ3::cast<TextField*>(control))) return;
-	if (old && controls->count > 1) civ3::cast<::civ3::Window*>(old)->set_focus(0);
-	if (Window* now = focused(controls)) civ3::cast<::civ3::Window*>(now)->set_focus(1);
+	set_focus_lost(static_cast<Window*>(old));
+	if (!control_list_has(controls, static_cast<TextField*>(control))) return;
+	if (old && controls->count > 1) static_cast<::civ3::Window*>(old)->set_focus(0);
+	if (Window* now = focused(controls)) static_cast<::civ3::Window*>(now)->set_focus(1);
 }
 
 int32_t screen_width() {
 	engine::WindowGraphics* graphics = engine::window_graphics();
-	return graphics ? static_cast<int32_t>(graphics->width()) : 0;
+	return graphics ? static_cast<int32_t>(graphics->screen_width()) : 0;
 }
 int32_t screen_height() {
 	engine::WindowGraphics* graphics = engine::window_graphics();
-	return graphics ? static_cast<int32_t>(graphics->height()) : 0;
+	return graphics ? static_cast<int32_t>(graphics->screen_height()) : 0;
 }
 
 } // namespace civ3::ui

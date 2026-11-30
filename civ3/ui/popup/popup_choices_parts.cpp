@@ -8,7 +8,7 @@
 
 namespace civ3::ui {
 
-using Choices = PopupChoicesStorage;
+using Choices = PopupChoices;
 
 namespace {
 
@@ -20,9 +20,9 @@ uint32_t prepare(Choices* self, T value) {
 	if (const uint32_t error = set_part(self->virtual_part(), value)) return error;
 	check_box_reset(self->check_box());
 	if (const uint32_t error = set_part(self->check_box()->base(), value)) return error;
-	if (const uint32_t error = set_grid(&self->grid, value)) return error;
-	text_field_group_reset(&self->text_fields);
-	return set_part(self->text_fields.part(), value);
+	if (const uint32_t error = set_grid(self->grid(), value)) return error;
+	text_field_group_reset(self->text_fields());
+	return set_part(self->text_fields()->part(), value);
 }
 
 Choices* delete_choices(Choices* self, uint32_t flags) {
@@ -34,60 +34,57 @@ Choices* delete_choices(Choices* self, uint32_t flags) {
 } // namespace
 
 Choices* popup_choices_construct(Choices* self, uint32_t most_derived) {
+	// Its class first, through which its virtual bases are found.
 	if (most_derived) {
-		self->list_vbtable() = CIV3_VTABLE(popup_choices_vbtable);
-		self->radio_vbtable() = CIV3_VTABLE(popup_choices_radio_vbtable);
-		self->check_box_vbtable() = CIV3_VTABLE(popup_choices_check_vbtable);
-		self->grid.vbtable = CIV3_VTABLE(popup_choices_grid_vbtable);
-		self->text_fields.vbtable = CIV3_VTABLE(popup_choices_field_vbtable);
-		engine::form_construct(&self->form);
-		list_part_construct(&self->part);
+		new (self) Choices;
+		engine::form_construct(self->virtual_form());
+		list_part_construct(self->virtual_part());
 	}
 	list_box_construct(self->list_box(), 0);
 	radio_list_construct(self->radio_list(), 0);
 	check_box_construct(self->check_box(), 0);
-	choice_grid_construct(&self->grid, 0);
-	text_field_group_construct(&self->text_fields, 0);
-	self->install_vtables();
+	choice_grid_construct(self->grid(), 0);
+	text_field_group_construct(self->text_fields(), 0);
+	// The class, made last over the controls that share its bases.
+	if (most_derived) new (self) Choices;
 	return self;
 }
 
 void popup_choices_destruct_members(Form* form) {
 	Choices* self = Choices::from_form(form);
-	self->install_vtables();
-	text_field_group_destruct(self->text_form_entry());
-	choice_grid_destruct(self->grid_form_entry());
-	check_box_destruct(self->check_form_entry());
-	radio_list_destruct(self->radio_form_entry());
-	list_box_destruct(self->list_form_entry());
+	text_field_group_destruct(self->virtual_form());
+	choice_grid_destruct(self->virtual_form());
+	check_box_destruct(self->virtual_form());
+	radio_list_destruct(self->virtual_form());
+	list_box_destruct(self->virtual_form());
 }
 
 void popup_choices_destruct(Choices* self) {
-	popup_choices_destruct_members(&self->form);
-	list_part_destruct(&self->part);
-	engine::form_destruct(&self->form);
+	popup_choices_destruct_members(self->virtual_form());
+	list_part_destruct(self->virtual_part());
+	engine::form_destruct(self->virtual_form());
 }
 
 Choices* popup_choices_delete(Form* form, uint32_t flags) {
-	return delete_choices(Choices::from_form(civ3::adjusted_this(form)), flags);
+	return delete_choices(Choices::from_form(form), flags);
 }
 
 Choices* popup_choices_surface_delete(Surface* surface, uint32_t flags) {
-	Form* form = civ3::adjusted_this(Choices::form_for_surface(surface));
+	Form* form = Choices::form_for_surface(surface);
 	return delete_choices(Choices::from_form(form), flags);
 }
 
 Choices* popup_choices_part_delete(ListBoxBase* part, uint32_t flags) {
-	return delete_choices(Choices::from_part(civ3::adjusted_this(part)), flags);
+	return delete_choices(Choices::from_part(part), flags);
 }
 
 uint32_t attach_popup_choices(Choices* self, Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice) {
 	switch (self->kind) {
-	case Choices::check_kind: return check_box_attach(self->check_part_entry(), parent, x, y, flags);
-	case Choices::list_kind: return list_box_attach(self->list_part_entry(), parent, x, y, flags);
-	case Choices::text_kind: return text_field_group_make(self->text_part_entry(), parent, x, y, flags);
-	case Choices::grid_kind: return choice_grid_attach(self->grid_part_entry(), parent, x, y, flags);
-	case Choices::radio_kind: return radio_list_attach(self->radio_part_entry(), parent, x, y, flags);
+	case Choices::check_kind: return check_box_attach(self->virtual_part(), parent, x, y, flags);
+	case Choices::list_kind: return list_box_attach(self->virtual_part(), parent, x, y, flags);
+	case Choices::text_kind: return text_field_group_make(self->virtual_part(), parent, x, y, flags);
+	case Choices::grid_kind: return choice_grid_attach(self->virtual_part(), parent, x, y, flags);
+	case Choices::radio_kind: return radio_list_attach(self->virtual_part(), parent, x, y, flags);
 	default: return no_choice;
 	}
 }
@@ -101,8 +98,8 @@ uint32_t popup_choices_measure(Choices* self) {
 	switch (self->kind) {
 	case Choices::check_kind: return check_box_measure(self->check_box());
 	case Choices::list_kind: return list_box_draw(self->list_box());
-	case Choices::text_kind: return text_field_group_layout(&self->text_fields);
-	case Choices::grid_kind: return choice_grid_layout(&self->grid);
+	case Choices::text_kind: return text_field_group_layout(self->text_fields());
+	case Choices::grid_kind: return choice_grid_layout(self->grid());
 	case Choices::radio_kind: return radio_list_measure(self->radio_list());
 	default: {
 		ListBoxBase* part = self->virtual_part();
@@ -119,7 +116,7 @@ uint32_t popup_choices_count(Choices* self) {
 	case Choices::list_kind:
 	case Choices::text_kind:
 	case Choices::radio_kind: return static_cast<uint32_t>(self->virtual_part()->rows.count);
-	case Choices::grid_kind: return static_cast<uint32_t>(self->grid.pictures.count);
+	case Choices::grid_kind: return static_cast<uint32_t>(self->grid()->pictures.count);
 	default: return 0;
 	}
 }

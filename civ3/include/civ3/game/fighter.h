@@ -10,6 +10,7 @@
 namespace civ3 {
 
 struct Fighter {
+	Fighter();
 	Unit* attacker;              // 0x00
 	Unit* defender;              // 0x04
 	uint8_t defender_may_retreat;      // 0x08

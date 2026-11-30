@@ -17,7 +17,7 @@
 namespace civ3::ui {
 namespace {
 
-using Choices = PopupChoicesStorage;
+using Choices = PopupChoices;
 
 // The script's words (script_keywords, as script_keyword numbers them).
 enum Word : int32_t {
@@ -56,12 +56,12 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 	}
 	if (!(flags & Popup::in_owner)) self->owner = 0;
 	if (owner_frame) {
-		engine::window_shown(civ3::cast<Window*>(owner_frame));
-		self->frame = civ3::cast<Form*>(owner_frame);
+		engine::window_shown(static_cast<Window*>(owner_frame));
+		self->frame = static_cast<Form*>(owner_frame);
 	}
 	self->preset = choice;
 	if (!key) return 3;
-	if (text) text_field_group_set_label(&choices->text_fields, text, 0);
+	if (text) text_field_group_set_label(choices->text_fields(), text, 0);
 	if (!path) path = civ3::cast<const char*>(script_path().ptr());
 	if (engine::text_open(path, key)) return 1;
 
@@ -89,7 +89,7 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 					const uint32_t index = popup_choices_count(choices);
 					buffer = civ3::cast<const char*>(snippet_state::entered_text()[static_cast<int32_t>(index)].ptr());
 				}
-				text_field_group_add(&choices->text_fields, civ3::cast<const char*>(expanded_line), buffer, static_cast<uint32_t>(choice));
+				text_field_group_add(choices->text_fields(), civ3::cast<const char*>(expanded_line), buffer, static_cast<uint32_t>(choice));
 			} else if (numbered) {
 				popup_add_choice(self->choices(), civ3::cast<const char*>(expanded_line), next_id);
 				numbered = false;

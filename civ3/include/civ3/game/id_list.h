@@ -3,7 +3,6 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 #include <functional>
 
 // The game's lists of objects by id: a growable array of slots, each free
@@ -17,12 +16,14 @@ struct Unit;
 
 namespace civ3 {
 
-// The common list-item base at IdList::item_base.
+// The common list-item base at IdList::item_base (list_item_vtable).
 struct IdItem {
-	vptr vtable;
+	// The original's vtable of the item's class, its identity.
+	virtual Vtable item_class() const;
+	Vtable vtable() const { return item_class(); }
 	CIV3_FIELDS(vtable)
-	enum Slot : uint32_t { deleting_destructor_slot = 0 };
-	CIV3_VIRTUAL(delete_with, deleting_destructor_slot, void(uint32_t))
+	// Slot 0, the scalar deleting destructor of the object it is in.
+	virtual void delete_with(uint32_t flags);
 };
 
 // A slot: in use with next_free -1, else the next free slot or -1.
@@ -39,9 +40,12 @@ struct IdSlot {
 	}
 };
 
-// The list.
+// The list. Each kind of list is a class of its own, whose vtable's one
+// slot is its scalar deleting destructor.
 struct IdList {
-	vptr vtable;                       // 0x00, one slot: the scalar deleting destructor
+	virtual Vtable list_class() const = 0;
+	Vtable vtable() const { return list_class(); }
+	virtual void delete_with(uint32_t flags) = 0;
 	IdSlot* slots;               // 0x04, `capacity` of them, or null
 	int32_t free_head;                 // 0x08, the first free slot below `last`, or -1
 	int32_t free_count;                // 0x0c
@@ -59,6 +63,50 @@ struct IdList {
 		if (!slots || id < 0 || id > last) return nullptr;
 		return slots[id].object_address();
 	}
+};
+
+// The lists of each kind: a city's citizens, the map's landmasses, the
+// game's cities, colonies, airbases, radar towers, outposts, victory
+// locations and units, and the objects whose deletion waits.
+struct CitizensList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct LandmassList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct CityIdList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct ColonyIdList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct AirbaseIdList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct RadarTowerIdList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct OutpostIdList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct VictoryLocationIdList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct UnitList : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct DeferredDeletions : IdList {
+	Vtable list_class() const override;
+	void delete_with(uint32_t flags) override;
 };
 
 namespace id_list {

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "civ3/raw.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include <algorithm>
@@ -68,7 +67,7 @@ template <class T> constexpr void check_saved_bytes(uint32_t from, uint32_t to) 
 		}
 	} else if constexpr (saved_kind<T>::pointer) {
 		saved_range_holds_a_pointer();
-	} else if constexpr (std::is_same_v<T, vptr>) {
+	} else if constexpr (std::is_same_v<T, Vtable>) {
 		saved_range_holds_a_vtable_word();
 	} else if constexpr (saved_kind<T>::embedded) {
 		check_saved<typename saved_kind<T>::view>(from, to);
@@ -143,7 +142,24 @@ struct RecordHeader {
 static_assert(sizeof(RecordHeader) == 8);
 
 struct DataIO {
-	vptr vtable;                       // 0x00
+	// The constructor: no block, and the FOURCC "XXXX", which
+	// the derived classes' constructors replace. It leaves last_error alone.
+	DataIO();
+
+	// The original's vtable of the object's class, its identity.
+	virtual Vtable dataio_class() const;
+	Vtable vtable() const { return dataio_class(); }
+	// Slot 0, the scalar deleting destructor: the class's destructor, and
+	// with `flags` bit 0 the free.
+	virtual DataIO* delete_this(uint32_t flags);
+	// Writes the object's record at `bytes` (`write`'s low byte not 0), or
+	// reads it from there.
+	virtual uint32_t serialize_record(bool write, void* bytes);
+	virtual uint32_t write(void* bytes);
+	virtual uint32_t read(void* bytes);
+	// The record's size with its header: pure in the base.
+	virtual uint32_t record_size();
+
 	int32_t last_error;                // 0x04, DataIO::Error; the constructor leaves it
 	uint32_t fourcc;                   // 0x08, the record's
 	int32_t size;                      // 0x0c, the block's bytes, without fourcc and size
@@ -171,19 +187,12 @@ struct DataIO {
 	// MMIO_TOUPPER, which the FOURCCs are made with.
 	static constexpr uint32_t mmio_toupper = 0x10;
 
-	template <class V> void set_block(const V* object, const SavedRange<V>& r) {
+	template <class V> void set_block(const std::type_identity_t<V>* object, const SavedRange<V>& r) {
 		uint8_t* const range = reinterpret_cast<uint8_t*>(const_cast<V*>(object));
 		engine::dataio_set_block(this, range + static_cast<int32_t>(r.native_first), range + static_cast<int32_t>(r.native_last), r.last_size);
 		size = static_cast<int32_t>(r.size());
 	}
-	CIV3_VIRTUAL(serialize_record, serialize, uint32_t(bool, void*))
-	// Writes the object's record at `bytes`, or reads it from there.
-	uint32_t serialize_at(bool to_bytes, void* bytes) const {
-		return serialize_record(to_bytes, bytes);
-	}
-	CIV3_VIRTUAL(read, read_slot, uint32_t(void*))
-	CIV3_VIRTUAL(record_size, record_size_slot, uint32_t())
-	CIV3_VIRTUAL(write, write_slot, uint32_t(void*))
+	uint32_t serialize_at(bool to_bytes, void* bytes) { return serialize_record(to_bytes, bytes); }
 };
 
 namespace detail {
@@ -234,7 +243,7 @@ void visit_saved_fields(const V& object, uint32_t first, uint32_t end, P payload
 
 // UNIT and LEAD saves before their single-block formats carry additional
 // headerless ranges after the record. Only their declared fields are read.
-template <class V> void copy_saved(const V* object, const SavedRange<V>& r, const uint8_t* from, uint32_t n) {
+template <class V> void copy_saved(const std::type_identity_t<V>* object, const SavedRange<V>& r, const uint8_t* from, uint32_t n) {
 	detail::visit_saved_fields(*object, r.first, r.first + n, from,
 		[](uint8_t* field, const uint8_t* payload, uint32_t count) { std::memmove(field, payload, count); });
 }

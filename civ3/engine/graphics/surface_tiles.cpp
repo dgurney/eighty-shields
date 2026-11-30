@@ -37,8 +37,8 @@ uint32_t tile(Surface* dest, Surface* source, int32_t ox, int32_t oy, int32_t x,
 		Sprite* s = civ3::cast<Sprite*>(source);sw=s->width;sh=s->height;
 	} else {
 		Surface* s = source;
-		sw=s->jgl_surface?civ3::drawing_surface(s)->width():0;
-		sh=s->jgl_surface?civ3::drawing_surface(s)->height():0;
+		sw=s->jgl_surface?civ3::drawing_surface(s)->get_width():0;
+		sh=s->jgl_surface?civ3::drawing_surface(s)->get_height():0;
 	}
 	// A zero-size pattern leaves the narrowed clip installed in the original.
 	if (!sw||!sh) return 0;

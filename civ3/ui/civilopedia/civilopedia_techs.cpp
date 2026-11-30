@@ -72,7 +72,7 @@ CivilopediaEntry* civilopedia_tech_delete(CivilopediaEntry* self, uint32_t flags
 }
 
 void civilopedia_tech_destruct(CivilopediaEntry* self) {
-	destruct(self, CIV3_VTABLE(civilopedia_tech_vtable));
+	destruct(self);
 }
 
 void civilopedia_tech_page(CivilopediaEntry* self) {
@@ -91,8 +91,8 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 	page.head(self, 0x80002108);
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
-		civ3::cast<::civ3::Window*>(rows_bar)->close();
-		civ3::cast<::civ3::Window*>(columns_bar)->close();
+		static_cast<::civ3::Window*>(rows_bar)->close();
+		static_cast<::civ3::Window*>(columns_bar)->close();
 		pedia->page_scrolled = 0;
 		page.paragraphs(self->more_lines, self->more_count);
 		return;
@@ -157,13 +157,13 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 		if (rows > 3) {
 			civ3::ui::scroll_bar_defaults_large();
 			scroll_bar_set_range(rows_bar, 0, rows - 3);
-			civ3::cast<::civ3::Window*>(rows_bar)->open(0);
+			static_cast<::civ3::Window*>(rows_bar)->open(0);
 			pedia->row = 0;
 		}
 		if (widest > 4) {
 			civ3::ui::scroll_bar_defaults_large();
 			scroll_bar_set_range(columns_bar, 0, widest - 4);
-			civ3::cast<::civ3::Window*>(columns_bar)->open(0);
+			static_cast<::civ3::Window*>(columns_bar)->open(0);
 			pedia->column = 0;
 		}
 		pedia->page_scrolled = 1;
@@ -210,7 +210,7 @@ void civilopedia_tech_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, in
 			if (page.text_width(civ3::temp_str().ptr()) <= 0x82) return;
 		}
 	};
-	self->draw_icon(x, y, &the_civilopedia().form);
+	self->draw_icon(x, y, &the_civilopedia());
 	switch (style) {
 	case 1: {
 		DrawingFont* default_font = page.surface->fonts[0];
@@ -266,7 +266,7 @@ void civilopedia_tech_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
 	Sprite picture_storage{};
 	Sprite* picture = &picture_storage;
 	civ3::engine::sprite_construct(picture);
-	civ3::ui::tech_picture(&the_tech_tree().advisor.form, self->record, picture);
+	civ3::ui::tech_picture(the_tech_tree().form(), self->record, picture);
 	civ3::engine::sprite_draw(picture, form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	civ3::engine::sprite_release(picture);
 	end_sprite(picture);
@@ -279,9 +279,9 @@ void civilopedia_tech_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* f
 
 void civilopedia_tech_leave(CivilopediaEntry*) {
 	Civilopedia* pedia = &the_civilopedia();
-	civ3::cast<::civ3::Window*>(pedia->row_scroll)->close();
+	static_cast<::civ3::Window*>(&pedia->row_scroll)->close();
 	pedia->row = 0;
-	civ3::cast<::civ3::Window*>(pedia->column_scroll)->close();
+	static_cast<::civ3::Window*>(&pedia->column_scroll)->close();
 	pedia->column = 0;
 	pedia->page_scrolled = 0;
 }

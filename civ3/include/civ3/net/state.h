@@ -11,8 +11,10 @@
 
 namespace civ3 {
 
-// One object, zero-filled before the game starts; each member is named after
-// its original symbol and registered under its address.
+// One object, zero-filled before the game starts and never constructed as a
+// whole (the start-up constructs its members where the original does);
+// each member is named after its original symbol and registered under its
+// address.
 struct NetworkState {
 	net::LayerState multiplayer_state;
 	uint32_t mp_local_id;
@@ -45,7 +47,8 @@ struct NetworkState {
 	FixedString<0x104> mp_join_address;
 	int32_t mp_join_type;
 };
-inline NetworkState network_state;
+inline detail::Unconstructed<NetworkState> network_state_storage;
+inline NetworkState& network_state = network_state_storage.value;
 
 } // namespace civ3
 

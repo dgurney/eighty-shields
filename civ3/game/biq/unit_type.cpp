@@ -314,7 +314,7 @@ int32_t civ3::biq::unit_type::write(UnitType* t, CrtFile* file) {
 }
 
 // resize(count), the scenario's (records.h).
-uint32_t civ3::biq::unit_types_resize(Scenario* s, int32_t count) {
+uint32_t civ3::biq::unit_types_resize(ScenarioBase* s, int32_t count) {
 	return civ3::biq::resize_array(s->unit_types, s->unit_type_count, count, civ3::code_of<&civ3::game::unit_type_construct>(), civ3::code_of<&civ3::game::unit_type_destruct>());
 }
 

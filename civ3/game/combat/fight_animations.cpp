@@ -74,13 +74,13 @@ void animate_turn(Fighter*, Unit* first, Unit* second, int32_t direction) {
 	};
 	if (second) {
 		second_to = ship(second) ? wrapped(direction, 2, -6) : wrapped(direction, 1, -7);
-		second_steps = steps(second->animation.unknown_20, second_to, second_up);
+		second_steps = steps(second->animation.playing_direction, second_to, second_up);
 	}
-	const int32_t first_steps = steps(first->animation.unknown_20, first_to, first_up);
+	const int32_t first_steps = steps(first->animation.playing_direction, first_to, first_up);
 	// A step of a unit's facing from where its animation plays, round 1 to 8.
 	const auto turn = [](Unit* u, int32_t to, bool up) {
 		Animation* a = &u->animation;
-		const int32_t from = a->unknown_20;
+		const int32_t from = a->playing_direction;
 		if (from == to) return;
 		a->direction = up ? (from + 1 > 8 ? from + 1 - 8 : from + 1) : (from - 1 == 0 ? 8 : from - 1);
 	};

@@ -1,29 +1,29 @@
 // The notification hooks inherited by engine windows.
 #pragma once
-#include "civ3/guest/virtual.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 namespace civ3 {
+// The sounds played on a window's events (Window::event_hooks).
+struct SoundProxy;
+
 struct WindowHooks {
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	virtual void delete_instance(uint32_t);
+	Vtable vtable() const { return class_vtable(); }
 	uint32_t hook4,hook8;
-	void* opened_hook,*closed_hook;
-	struct WindowEventHook* event_hooks[34];
+	struct SoundProxy* opened_hook,*closed_hook;
+	struct SoundProxy* event_hooks[34];
 	CIV3_FIELDS(vtable,hook4,hook8,opened_hook,closed_hook,event_hooks)
 };
 
 struct WindowHookDefaults {
 	uint32_t hook4;
-	void* opened_hook,*closed_hook;
+	struct SoundProxy* opened_hook,*closed_hook;
 	uint32_t hook8;
-	struct WindowEventHook* event_hooks[34];
+	struct SoundProxy* event_hooks[34];
 	CIV3_FIELDS(hook4,opened_hook,closed_hook,hook8,event_hooks)
 };
 
-// The notification objects referenced by Window::event_hooks.
-struct WindowEventHook {
-	static constexpr bool partial = true;
-	vptr vtable;
-	CIV3_VIRTUAL(notify, 0x1c, void())
-};
 
 } // namespace civ3
 

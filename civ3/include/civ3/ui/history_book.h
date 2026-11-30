@@ -35,8 +35,11 @@ static_assert(sizeof(HistoryRank) == 0x8);
 
 // The book (constructor history_book_construct, vtables history_book_vtable
 // and history_book_part_vtable), 0x2990 bytes.
-struct HistoryBook {
-	GamePopup popup;            // 0x0000, whose layout is the game popup's whole size
+struct HistoryBook : GamePopup {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void delete_owned(uint32_t) override;
 	uint8_t started;                   // 0x26b4, bit 0 once a game has started (history_book_start)
 	uint8_t pad0[3];
 	HistoryBookEntry historians[11]; // 0x26b8, HISTORIAN's lines
@@ -46,7 +49,7 @@ struct HistoryBook {
 	Sprite picture;             // 0x275c, menuPedia.pcx's part, beside the text
 	FixedString<0x104> picture_path;   // 0x2788, the picture's file as last read
 	FixedString<0x104> text_path;      // 0x288c, Great Books.txt's as last read
-	CIV3_FIELDS(popup, started, historians, titles, ranks, year, picture, picture_path, text_path)
+	CIV3_FIELDS(started, historians, titles, ranks, year, picture, picture_path, text_path)
 
 	static constexpr uint32_t historian_count = 11, title_count = 5, rank_count = 8;
 };

@@ -61,7 +61,7 @@ int32_t hit_points_left(Unit* u) {
 // where none is selected), the next unit selected where the preference
 // 0x40000000 is set, else this machine's wait for one (mp_unit_wait).
 void after_command(MpObject* self, Unit* u) {
-	if (the_main_screen().current_unit != u) return;
+	if (the_main_screen().current_unit_holder.current_unit != u) return;
 	if (the_game().preferences & 0x40000000u) ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
 	else unit_wait(self);
 }
@@ -173,7 +173,7 @@ void receive_unit_command(MpObject* self, UnitCommandMessage* message) {
 		}
 	}
 	CityForm* form = &the_city_form();
-	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(form))) ui::city_form_units_scroll(form, 0, 0);
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(form))) ui::city_form_units_scroll(form, 0, 0);
 	after_command(self, u);
 }
 
@@ -188,7 +188,7 @@ void receive_unit_wake(MpObject*, UnitWakeMessage* message) {
 	}
 	move_to(u, message->x, message->y);
 	units::activate(u);
-	if (civ3::the_main_screen().main_gui_open()) ui::window_refresh(civ3::cast<Form*>(civ3::the_main_gui()));
+	if (civ3::the_main_screen().main_gui_open()) ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 }
 
 void receive_unit_order(MpObject* self, BombardTileMessage* message) {

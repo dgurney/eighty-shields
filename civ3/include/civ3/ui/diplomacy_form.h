@@ -12,7 +12,6 @@
 #include "civ3/ui/regions.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/text.h"
 
 namespace civ3 {
@@ -43,11 +42,37 @@ struct TradableItem {
 	}
 };
 
-// The screen, as far as its hand-written methods read it.
-struct DiplomacyForm {
-	static constexpr bool partial = true;
+namespace ui {
+// The screen's own copy of the TripleList's class, the player's choices, and
+// of its node's (message_list_vtable, message_node_vtable).
+struct MessageNode : TripleNode {
+	Vtable class_vtable() const override;
+	void delete_with(uint32_t flags) override;
+};
+struct MessageList : TripleList {
+	Vtable class_vtable() const override;
+};
+} // namespace ui
 
-	Form form;                  // 0x0000
+// The screen, as far as its hand-written methods read it.
+struct DiplomacyForm : Form {
+	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	void input_key(uint32_t, uint32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	uint32_t open(uint32_t) override;
+	void paint() override;
+	void reset() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	virtual void leave(uint8_t);
+
 	// The paths its pictures and words were read from last (Path), which a
 	// load reads again only where the scenario resolves them otherwise.
 	FixedString<0x104> paths[9];       // 0x0574
@@ -65,7 +90,7 @@ struct DiplomacyForm {
 	uint8_t drawn_table;               // 0x0ea4
 	uint8_t drawn_advice;              // 0x0ea5
 	uint8_t drawn_expressions;         // 0x0ea6
-	uint8_t open;                      // 0x0ea7, while the screen is open (the global diplomacy_form_is_open)
+	uint8_t is_open;                   // 0x0ea7, while the screen is open (the global diplomacy_form_is_open)
 	uint8_t meeting;                   // 0x0ea8, while the two meet [guess]: their deals end as it closes
 	uint8_t pad3[0xeac - 0xea9];
 	int32_t outcome;                   // 0x0eac, 5 the player declares war, 1 the other takes offence [guess]
@@ -114,7 +139,7 @@ struct DiplomacyForm {
 	// kind, an id and an amount): theirs and ours.
 	TripleList their_offers[32]; // 0x0f80
 	TripleList our_offers[32];  // 0x1180
-	TripleList our_choices;     // 0x1380, what the player can say: a message, its argument and the lines it takes
+	ui::MessageList our_choices; // 0x1380, what the player can say: a message, its argument and the lines it takes
 	// The other party's words: the message, its argument and the lines it
 	// takes.
 	int32_t their_message;             // 0x1390
@@ -147,13 +172,10 @@ struct DiplomacyForm {
 	int32_t hovered_expression;        // 0x206c
 	TextField chat;             // 0x2070, the network chat
 	// Its deleting thunk enters through the fixed form surface base.
-	static DiplomacyForm* from_surface(Surface* surface) {
-		constexpr uint32_t surface_offset = offsetof(DiplomacyForm, form) + offsetof(Form, surface);
-		return civ3::containing<DiplomacyForm*>(surface, surface_offset);
-	}
+	static DiplomacyForm* from_surface(Surface* surface) { return static_cast<DiplomacyForm*>(Form::from_surface(surface)); }
 
-	CIV3_FIELDS(form, paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
-	            drawn_advice, drawn_expressions, open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
+	CIV3_FIELDS(paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
+	            drawn_advice, drawn_expressions, is_open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
 	            hovered_their_offer, hovered_our_offer, first_ours, first_theirs, first_their_offer, first_our_offer,
 	            first_deal, mode, fade_time, advice_shade, advice_time, advice_fades, their_proposal, trade_state,
 	            leader_time, advice_stays, hovered_box, can_say, expanded, our_open, their_open, our_counts, their_counts,
@@ -232,7 +254,6 @@ struct DiplomacyForm {
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
 	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
-	CIV3_VIRTUAL(leave, leave_slot, void(uint8_t))
 };
 inline constexpr uint32_t DiplomacyForm::their_offers_at = offsetof(DiplomacyForm, their_offers);
 inline constexpr uint32_t DiplomacyForm::our_offers_at = offsetof(DiplomacyForm, our_offers);

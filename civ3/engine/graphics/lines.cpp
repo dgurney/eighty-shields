@@ -28,7 +28,7 @@ void color(LineRenderer* line) {
 
 // 0x0062b110
 civ3::LineRenderer* civ3::engine::opengl_construct(civ3::LineRenderer* line) {
-	line->vtable = CIV3_VTABLE(line_renderer_vtable);
+	new (line) civ3::LineRenderer;
 	// The original sets this on Windows 2000 and later (GetVersionExA's
 	// major version 5 or more), which the game is taken to run on.
 	line->nt_dib_order = 1;
@@ -37,9 +37,8 @@ civ3::LineRenderer* civ3::engine::opengl_construct(civ3::LineRenderer* line) {
 	for (uint32_t i = 0; i < 4; ++i) line->rgba[i] = 1.0f;
 	return line;
 }
-void civ3::engine::opengl_destruct(LineRenderer* line) {
-	line->vtable = CIV3_VTABLE(line_renderer_vtable);
-}
+// The destructor, which only restores the class's vtable.
+void civ3::engine::opengl_destruct(LineRenderer*) {}
 // 0x0062b170
 LineRenderer* civ3::engine::opengl_delete(LineRenderer* line, uint32_t flags) {
 	opengl_destruct(line);
@@ -48,7 +47,7 @@ LineRenderer* civ3::engine::opengl_delete(LineRenderer* line, uint32_t flags) {
 }
 // 0x0062b1a0
 uint32_t civ3::engine::opengl_init(LineRenderer* line, Surface* surface) {
-	const uint32_t dc = drawing_surface(surface)->device_context();
+	const uint32_t dc = drawing_surface(surface)->hold_dc();
 	if (!dc) return 2;
 	if (line->active) opengl_close(line);
 	// ChoosePixelFormat and SetPixelFormat, once for each surface.

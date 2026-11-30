@@ -84,12 +84,12 @@ void take(bool advisor) {
 	EraSplash* g = &the_era_splash();
 	delete_sprite(g->next_picture);
 	delete_sprite(g->picture);
-	g->form.window.close();
-	g->form.window.end_modal();
+	g->close();
+	g->end_modal();
 }
 void take_and_clear(bool advisor) {
 	take(advisor);
-	civ3::engine::form_reset(&the_era_splash().form);
+	civ3::engine::form_reset(&the_era_splash());
 }
 bool advisor_chosen(EraSplash* self) {
 	RadioList* list = &self->choices;
@@ -105,8 +105,8 @@ bool picture(Surface* surface, const char* name, Sprite*& at) {
 	at = sprite ? engine::sprite_construct(sprite) : sprite;
 	int32_t w = 0, h = 0;
 	if (JglSurface* drawing(surface->jgl_surface); drawing) {
-		h = drawing->height();
-		if (JglSurface* again(surface->jgl_surface); again) w = again->width();
+		h = drawing->get_height();
+		if (JglSurface* again(surface->jgl_surface); again) w = again->get_width();
 	}
 	engine::sprite_copy_surface(at, surface, 0, 0, w, h, 1, 1);
 	return true;
@@ -129,10 +129,10 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	self->faded = 0;
 	self->alpha = 1.0f;
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(&self->form, (sw - 0x29e) / 2, (sh - 0x280) / 2, 0x29e, 0x280, nullptr, 0x1000020, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
-	Surface* canvas = &self->form.surface;
+	civ3::engine::window_create(self, (sw - 0x29e) / 2, (sh - 0x280) / 2, 0x29e, 0x280, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	Surface* canvas = self;
 	JglSurface* drawing(canvas->jgl_surface);
-	Clip* bounds = drawing ? drawing->bounds() : nullptr;
+	Clip* bounds = drawing ? drawing->bounds_rect() : nullptr;
 	engine::surface_draw_sprite_frame(canvas, bounds, &the_popup_frame());
 	engine::text_reader_init(reader, 0x820);
 
@@ -216,42 +216,41 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	label(0x2bc);
 	civ3::ui::choice_list_add(list->base(), civ3::temp_str().ptr(), 1);
 	auto& radio_sprites = radio_button_sprites();
-	list->images()[0] = &radio_sprites[0];
-	list->images()[1] = &radio_sprites[2];
-	list->images()[2] = &radio_sprites[1];
+	list->images[0] = &radio_sprites[0];
+	list->images[1] = &radio_sprites[2];
+	list->images[2] = &radio_sprites[1];
 	civ3::ui::list_part_select_id(list->base(), 1);
-	list->on_choice() = civ3::code_of<&era_splash_answer>();
-	list->base()->attach_to(&self->form.window, 0xf, 0x22b, 0x20);
-	list->window()->window.close();
+	list->on_choice = civ3::code_of<&era_splash_answer>();
+	list->base()->attach_to(self, 0xf, 0x22b, 0x20);
+	list->window()->close();
 
 	// The buttons, OK (0) and close (1), with their sprites.
 	const auto button = [&](Button* control, int32_t id, int32_t x, Sprite (&sprites)[3]) {
 		Sprite* normal = &sprites[0];
 		ui::button_create(control, static_cast<const char*>(nullptr), id, x, 0x262, normal->width, normal->height, self, 0);
 		for (uint32_t i = 0; i < 3; ++i) control->images[i] = &sprites[i];
-		control->control.form.window.close();
+		control->close();
 	};
 	button(&self->ok, 0, 0x26c, ok_button_sprites());
-	button(&self->close, 1, 0x285, close_button_sprites());
+	button(&self->close_button, 1, 0x285, close_button_sprites());
 
 	self->last_step = platform::timer::milliseconds();
 	self->opened = platform::timer::milliseconds();
 	civ3::game::play_sound_effect(0x28);
-	civ3::ui::window_open(&self->form.window, 0);
-	self->ok.control.form.window.open(0u);
-	self->close.control.form.window.open(0u);
-	list->window()->window.open(0u);
+	civ3::ui::window_open(self, 0);
+	self->ok.open(0u);
+	self->close_button.open(0u);
+	list->window()->open(0u);
 	ui::close_popups(false);
-	self->form.window.run(0, 0, 0);
+	self->run(0, 0, 0);
 	civ3::engine::surface_destruct(surface);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 }
 
 void era_splash_draw(EraSplash* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	JglSurface* drawing(surface->jgl_surface);
-	Clip* bounds = drawing ? drawing->bounds() : nullptr;
+	Clip* bounds = drawing ? drawing->bounds_rect() : nullptr;
 	engine::surface_draw_sprite_frame(surface, bounds, &the_popup_frame());
 	if (self->picture && platform::timer::milliseconds() - self->opened < EraSplash::hold_ms)
 		civ3::engine::sprite_draw_direct(self->picture, surface, 0xf, 0xf, nullptr);
@@ -278,9 +277,9 @@ uint32_t era_splash_key(EraSplash* self, int32_t, int32_t key) {
 	if (key == key_escape) {
 		delete_sprite(self->next_picture);
 		delete_sprite(self->picture);
-		self->form.window.close();
-		self->form.window.end_modal();
-		civ3::engine::form_reset(&self->form);
+		self->close();
+		self->end_modal();
+		civ3::engine::form_reset(self);
 	} else if (key == key_return) {
 		take_and_clear(advisor_chosen(self));
 	}
@@ -302,14 +301,14 @@ uint32_t era_splash_tick(EraSplash* self) {
 		self->alpha = 1.0f;
 		self->faded = self->faded + 1;
 	}
-	self->form.window.refresh();
+	self->refresh();
 	self->last_step = platform::timer::milliseconds();
 	return 1;
 }
 
 void era_splash_answer(int32_t choice) {
 	take(choice == 0);
-	civ3::engine::form_reset(&the_era_splash().form);
+	civ3::engine::form_reset(&the_era_splash());
 }
 
 } // namespace civ3::ui
@@ -317,12 +316,11 @@ void era_splash_answer(int32_t choice) {
 // The splash's constructor: its form, its choices and its two buttons, the
 // vtables of its window and surface, and no pictures.
 civ3::EraSplash* civ3::ui::era_splash_construct(civ3::EraSplash* self) {
-	civ3::engine::form_construct(&self->form);
+	civ3::engine::form_construct(self);
 	civ3::ui::radio_list_construct(&self->choices, 1);
 	civ3::ui::button_construct(&self->ok);
-	civ3::ui::button_construct(&self->close);
-	self->form.window.vtable = CIV3_VTABLE(era_splash_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(era_splash_part_vtable);
+	civ3::ui::button_construct(&self->close_button);
+	new (self) civ3::EraSplash;
 	self->picture = nullptr;
 	self->next_picture = nullptr;
 	return self;
@@ -331,15 +329,14 @@ civ3::EraSplash* civ3::ui::era_splash_construct(civ3::EraSplash* self) {
 // inlined, the last first), then its choices' (the radio list's own, its
 // list part's and its form's) and its form.
 uint32_t civ3::ui::era_splash_destruct(civ3::EraSplash* self) {
-	self->form.window.vtable = CIV3_VTABLE(era_splash_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(era_splash_part_vtable);
-	for (Button* button : {&self->close, &self->ok})
+	new (self) civ3::EraSplash;
+	for (Button* button : {&self->close_button, &self->ok})
 		civ3::ui::button_destruct(button);
 	RadioList* choices = &self->choices;
-	civ3::ui::radio_list_destruct(&choices->complete_form);
-	civ3::ui::list_part_destruct(&choices->complete_list);
-	civ3::engine::form_destruct(&choices->complete_form);
-	return civ3::engine::form_destruct(&self->form);
+	civ3::ui::radio_list_destruct(choices->fixed_form());
+	civ3::ui::list_part_destruct(choices->fixed_part());
+	civ3::engine::form_destruct(choices->fixed_form());
+	return civ3::engine::form_destruct(self);
 }
 // Its scalar deleting destructor, slot 0 of its vtable, and the same from
 // its surface's (slot 0xc), which `this` 0x274 into the form is.
@@ -349,6 +346,6 @@ civ3::EraSplash* civ3::ui::era_splash_delete(EraSplash* self, uint32_t flags) {
 	return self;
 }
 civ3::EraSplash* civ3::ui::era_splash_delete_from_surface(Surface* surface, uint32_t flags) {
-	return era_splash_delete(civ3::cast<EraSplash*>(Form::from_surface(surface)), flags);
+	return era_splash_delete(static_cast<EraSplash*>(Form::from_surface(surface)), flags);
 }
 

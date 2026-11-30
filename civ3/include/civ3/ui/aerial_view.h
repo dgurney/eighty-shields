@@ -28,10 +28,22 @@ namespace civ3 {
 // The view, 0x2954 bytes as far as its code reads it: a form, its close
 // button, the surface its buildings are drawn on by index for the mouse
 // (hit_map), its art and its city's plan.
-struct AerialView {
+struct AerialView : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	Button close_button;        // 0x0574
 	// The towers' storeys drawn so far (aerial_view_draw_lot), each the
 	// next of its pictures: the lower's and the upper's.
@@ -116,14 +128,13 @@ struct AerialView {
 	int32_t unknown_2948;              // 0x2948, 0 from aerial_view_set_city
 	int32_t terrain;                   // 0x294c, Terrain: the background's
 	int32_t water;                     // 0x2950, Water: the river and the coast
-	CIV3_FIELDS(form, close_button, low_towers_drawn, high_towers_drawn, near_river, hit_map, hovered, last_hovered,
+	CIV3_FIELDS(close_button, low_towers_drawn, high_towers_drawn, near_river, hit_map, hovered, last_hovered,
 	            close_box, backgrounds_loaded, river_mouth, cursor_set, background, art_taken, art_of,
 	            building_sprites, building_shadows, house_sprites, house_shadows, road_sprites, pieces,
 	            unknown_1848, spare_sprite, terrain_sprites, low_tower_sprites, high_tower_sprites,
 	            low_tower_shadows, high_tower_shadows, plot_sprites, plot_shadows, lot_override, landmark_twice,
 	            city, era, culture, layout, roads, unknown_2948, terrain, water)
 
-	static constexpr uint32_t surface_at = Form::surface_at;
 	static constexpr int32_t rows = 13, columns = 17;
 	// The pictures by building index: the scenario's first 0x4f, then
 	// 0x4f + art.

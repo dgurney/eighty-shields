@@ -64,11 +64,4 @@ template <auto Fn> code_t<Fn> code_of() {
 	return code_t<Fn>(&detail::Native<Fn>::invoke);
 }
 
-// A nonvirtual selection from a specified class table, for original calls
-// that load a slot directly from that table instead of the receiver's vptr.
-template <class Signature>
-Code<Signature> class_method(Vtable table, uint32_t slot) {
-	return Code<Signature>(virtual_method(table, slot));
-}
-
 } // namespace civ3

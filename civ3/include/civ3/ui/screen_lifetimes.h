@@ -23,47 +23,37 @@ inline void construct_scroll_bar(ScrollBar* at) { scroll_bar_construct(at); }
 inline void construct_table(RegionMap* at) { table_construct(at); }
 inline void construct_radio_list(RadioList* at) { radio_list_construct(at, 1); }
 
-inline void set_form_vtables(Form* form, Vtable window, Vtable surface) {
-	form->window.vfptr() = window;
-	form->surface.vfptr() = surface;
-}
-
 inline void construct_advisor_base(Advisor* self) {
-	engine::form_construct(&self->form);
+	engine::form_construct(self);
 	engine::sprite_construct(&self->sprite);
-	set_form_vtables(&self->form, CIV3_VTABLE(advisor_vtable), CIV3_VTABLE(advisor_part_vtable));
+	new (self) civ3::Advisor;
 }
 
 inline void destruct_sprite(Sprite* at) {
-	at->vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(at);
 }
 
 inline void destruct_table(RegionMap* at) { table_destruct(at); }
 
 inline void destruct_font(DrawingFont* at) {
-	at->vtable = CIV3_VTABLE(font_vtable);
 	engine::font_release(at);
 }
 
 inline void destruct_advisor_base(Advisor* self) {
 	destruct_sprite(&self->sprite);
-	engine::form_destruct(&self->form);
+	engine::form_destruct(self);
 }
 
 inline void destruct_button(Button* at) { button_destruct(at); }
 
 inline void destruct_scroll_bar(Form* at) {
-	ScrollBar* bar = civ3::cast<ScrollBar*>(at);
-	set_form_vtables(at, CIV3_VTABLE(scroll_bar_vtable), CIV3_VTABLE(scroll_bar_part_vtable));
+	ScrollBar* bar = static_cast<ScrollBar*>(at);
+	new (at) civ3::ScrollBar;
 	scroll_bar_reset(bar);
 	button_destruct(&bar->last);
 	button_destruct(&bar->first);
 	engine::form_destruct(at);
 }
 
-inline void destruct_scroll_bar(ScrollBar* bar) {
-	destruct_scroll_bar(&bar->form);
-}
 
 } // namespace civ3::ui

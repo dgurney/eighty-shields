@@ -777,15 +777,12 @@ int32_t building_defence_bonus_at(int32_t x, int32_t y, int32_t player) {
 // address goes to its methods.
 int32_t civ3::game::city_building_age(CityBuildings* buildings, uint32_t improvement) {
 	const int32_t turn = civ3::the_game().turn;
-	civ3::Date now_storage{};
+	civ3::Date now_storage;
 	civ3::Date* now = &now_storage;
-	civ3::engine::dataio_construct(&now->io);
-	now->io.vtable = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(now);
 	civ3::date::set_turn(now, turn);
 	const int32_t year = now->year == 0 ? 1 : now->year;
 	const int32_t built = buildings->entries[static_cast<int32_t>(improvement)].year;
-	civ3::engine::dataio_destruct(&now->io);
+	civ3::engine::dataio_destruct(now);
 	return static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(built));
 }
 

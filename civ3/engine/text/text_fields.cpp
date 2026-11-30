@@ -81,19 +81,18 @@ uint32_t civ3::engine::text_reader_base_destruct(civ3::TextReader* reader) {
 // The deleting destructor (slot 0): the reader's vtable put back, its
 // release, then the block freed where the flags' bit 0 asks.
 TextReader* civ3::engine::text_reader_delete(TextReader* reader, uint32_t flags) {
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	text_reader_base_destruct(reader);
 	if (flags & 1) crt::operator_delete(reader);
 	return reader;
 }
 // The global reader's constructor allocates its line and field buffers.
 TextReader* civ3::engine::text_reader_construct_sized(TextReader* reader, uint32_t size) {
+	new (reader) civ3::TextReader;
 	reader->name[0] = 0;
 	reader->next = nullptr;
 	reader->stream = nullptr;
 	reader->line = nullptr;
 	reader->field = nullptr;
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	text_reader_init(reader, size);
 	return reader;
 }
@@ -165,7 +164,6 @@ int32_t civ3::engine::text_reader_global_register() {
 }
 void civ3::engine::text_reader_global_destruct() {
 	TextReader* reader = &the_text_reader();
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	text_reader_base_destruct(reader);
 }
 // The preferences' static initialization at 0x0060e600 and 0x0060e620
@@ -183,14 +181,13 @@ char* civ3::engine::prefs_value2_init() {
 // ------------------------------------------------------------ the key indexes
 
 civ3::TextIndex* civ3::engine::text_index_construct(civ3::TextIndex* index) {
+	new (index) civ3::TextIndex;
 	civ3::engine::arena_construct(&index->arena);
-	index->vtable = CIV3_VTABLE(text_index_vtable);
 	index->count = 0;
 	index->name[0] = 0;
 	return index;
 }
 void civ3::engine::text_index_destruct(civ3::TextIndex* index) {
-	index->vtable = CIV3_VTABLE(text_index_vtable);
 	index->count = 0;
 	index->name[0] = 0;
 	arena_destruct(&index->arena);
@@ -247,13 +244,13 @@ void civ3::engine::text_indexes_destruct() {
 // ------------------------------------------------------------ the string pool
 
 civ3::StringPool* civ3::engine::string_pool_construct(civ3::StringPool* pool) {
-	civ3::engine::arena_construct(&pool->arena);
-	pool->arena.vtable = CIV3_VTABLE(string_pool_vtable);
+	civ3::engine::arena_construct(pool);
+	new (pool) civ3::StringPool;
 	pool->filled = 0;
 	return pool;
 }
 void civ3::engine::string_pool_destruct(StringPool* pool) {
-	arena_destruct(&pool->arena);
+	arena_destruct(pool);
 }
 StringPool* civ3::engine::string_pool_delete(StringPool* pool, uint32_t flags) {
 	string_pool_destruct(pool);
@@ -261,28 +258,28 @@ StringPool* civ3::engine::string_pool_delete(StringPool* pool, uint32_t flags) {
 	return pool;
 }
 uint32_t civ3::engine::string_pool_clear(StringPool* pool) {
-	arena_reset(&pool->arena);
+	arena_reset(pool);
 	pool->filled = 0;
 	return 0;
 }
 // 0x0060f5f0 reserves "-Nil-" at the start of each newly reset pool.
 bool civ3::engine::string_pool_reset(StringPool* pool, uint32_t size) {
 	if (pool->filled) string_pool_clear(pool);
-	if (arena_resize(&pool->arena, size)) return true;
+	if (arena_resize(pool, size)) return true;
 	string_pool_add(pool, ::source_literals::str_nil.ptr());
 	pool->filled = 1;
 	return false;
 }
 char* civ3::engine::string_pool_add(StringPool* pool, const char* text) {
 	const uint32_t size = static_cast<uint32_t>(std::strlen(text)) + 1;
-	uint8_t* const copy = arena_alloc(&pool->arena, static_cast<int32_t>(size));
+	uint8_t* const copy = arena_alloc(pool, static_cast<int32_t>(size));
 	std::memmove(raw_bytes(copy), text, size);
 	return civ3::cast<char*>(copy);
 }
 // check_ptr(p): p if it is in the pool's buffer, past its start, the start
 // for an address up to it, and 0 past its end.
 char* civ3::engine::text_buffer_check_ptr(StringPool* pool, const char* text) {
-	Arena* arena = &pool->arena;
+	Arena* arena = pool;
 	char* const start = civ3::cast<char*>(arena->buffer);
 	if (text <= start) return start;
 	char* const end = start + arena->size;

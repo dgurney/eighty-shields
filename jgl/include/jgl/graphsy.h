@@ -3,7 +3,6 @@
 #pragma once
 
 #include "civ3/guest/jgl_override.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/guest/global.h"
 #include "civ3/guest/code.h"
 #include "jgl/surface.h"
@@ -14,6 +13,9 @@
 namespace platform::window { struct Event; }
 
 namespace jgl {
+
+struct EventSink;
+struct Sprite;
 
 // A display mode that a change of mode saves, in the 0x94 bytes where the
 // original keeps it as a DEVMODEA: whether one is saved, and its width,
@@ -29,16 +31,6 @@ struct SavedMode {
 };
 static_assert(sizeof(SavedMode) == 0x94);
 
-// The exe's engine surface (civ3::Surface), as seen by jgl.
-struct EngineSurface {
-	static constexpr bool partial = true;
-	civ3::vptr vtable;
-	Surface* surface;
-	CIV3_FIELDS(vtable, surface)
-	CIV3_VIRTUAL(make, 0x00, uint32_t(int32_t, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(release, 0x08, uint32_t())
-};
-// Original EngineSurface.surface = 4.
 
 // The display's modes as slot 0x68 lists them: each one's width, height,
 // bits and refresh rate (the width once more at +0x08, which nothing reads).
@@ -54,14 +46,14 @@ static_assert(sizeof(Mode) == 0x14);
 
 // A growing array, of which jgl's static initializers make three
 // (0x10070ef4, 0x10070f08 and 0x10070f1c): its elements, how many it has
-// room for and holds, and by how many its room grows when full.
+// room for and holds, and by how many its room grows when full. Its first
+// word is its vtable, which nothing calls through.
 struct GrowingArray {
-	civ3::vptr vtable;
 	void* elements;
 	int32_t capacity;
 	int32_t count;
 	int32_t growth;
-	CIV3_FIELDS(vtable, elements, capacity, count, growth)
+	CIV3_FIELDS(elements, capacity, count, growth)
 };
 
 namespace graphsy_slot {
@@ -74,8 +66,56 @@ inline constexpr uint32_t pump_char = 0x138;   // (): a character's message take
 inline constexpr uint32_t pump_message = 0x128; // (): a message taken off the queue and handled, 1, or 0 for none
 } // namespace graphsy_slot
 
-struct Graphsy {
-	civ3::vptr vtable;
+struct GraphsyBase {
+	virtual civ3::Vtable class_vtable() const;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	virtual uint32_t delete_object(uint32_t);
+	virtual uint32_t initialize(EventSink*, const char*, EngineSurface*, uint32_t);
+	virtual void shutdown();
+	virtual void release();
+	virtual uint32_t start();
+	virtual uint32_t window_handle();
+	virtual uint32_t instance_handle();
+	virtual void place_window(uint32_t, uint32_t, uint32_t, uint32_t);
+	virtual void screen_to_client(int32_t*, int32_t*);
+	virtual uint32_t invalidate_window(Rect*);
+	virtual void window_rect(Rect*);
+	virtual uint32_t set_mode(int32_t, int32_t, int32_t);
+	virtual uint32_t set_mode_refresh(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+	virtual uint32_t keep_mode(int32_t, int32_t, int32_t, uint32_t);
+	virtual uint32_t change_mode(int32_t);
+	virtual GrowingArray* modes();
+	virtual uint32_t switch_mode(int32_t, int32_t);
+	virtual uint32_t restore_mode();
+	virtual Font* make_font(Font**);
+	virtual Palette* make_palette(PaletteHolder*);
+	virtual Surface* make_surface(EngineSurface*, uint32_t);
+	virtual Sprite* make_sprite(Sprite**, uint32_t);
+	virtual void destroy_font(Font*);
+	virtual uint32_t destroy_surface(Surface*);
+	virtual void destroy_palette(Palette*);
+	virtual void destroy_sprite(Sprite*);
+	virtual uint32_t set_sprite_scale(uint32_t, uint32_t, uint32_t);
+	virtual void get_sprite_scale(uint32_t*, uint32_t*, uint32_t*);
+	virtual void present(Rect*);
+	virtual uint32_t screen_width();
+	virtual uint32_t screen_height();
+	virtual int32_t screen_bits();
+	virtual uint32_t is_rgb565();
+	virtual uint32_t initialize_fonts();
+	virtual void shutdown_fonts();
+	virtual uint32_t init_global_palette(PaletteHolder*, PaletteHolder*);
+	virtual uint32_t release_global_palette();
+	virtual uint32_t pump_frame();
+	virtual uint32_t pump_message();
+	virtual uint32_t pump_other();
+	virtual uint32_t pump_paint();
+	virtual uint32_t pump_key();
+	virtual uint32_t pump_char();
+	virtual uint32_t pump_mouse();
+	virtual void discard_keys();
+	virtual void discard_mouse();
+	virtual uint32_t pump_timers();
 	// The mode the display was in when slot 0x64 (0x1003b9e0) changed it,
 	// which only that slot writes; Shutdown changes back to it, or to the
 	// desktop's where none is saved.
@@ -100,14 +140,58 @@ struct Graphsy {
 	// (width, height, bits, 1), slot 0x08 releases it, and +0x04 holds it.
 	EngineSurface* screen;
 	CIV3_FIELDS(vtable, desktop_mode, saved_mode, width, height, bits, window_dc, unknown_13c, instance, window, screen)
-	CIV3_VIRTUAL(delete_object, graphsy_slot::release, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_mode, graphsy_slot::set_mode, uint32_t(int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(keep_mode, graphsy_slot::keep_mode, uint32_t(int32_t, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(change_mode, graphsy_slot::change_mode, uint32_t(int32_t))
-	CIV3_VIRTUAL(screen_bits, 0xb0, int32_t())
-	CIV3_VIRTUAL(modes, graphsy_slot::modes, GrowingArray*())
-	CIV3_VIRTUAL(pump_char, graphsy_slot::pump_char, uint32_t())
-	CIV3_VIRTUAL(pump_message, graphsy_slot::pump_message, uint32_t())
+};
+
+struct Graphsy : GraphsyBase {
+	civ3::Vtable class_vtable() const override;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	uint32_t delete_object(uint32_t) override;
+	uint32_t initialize(EventSink*, const char*, EngineSurface*, uint32_t) override;
+	void shutdown() override;
+	void release() override;
+	uint32_t start() override;
+	uint32_t window_handle() override;
+	uint32_t instance_handle() override;
+	void place_window(uint32_t, uint32_t, uint32_t, uint32_t) override;
+	void screen_to_client(int32_t*, int32_t*) override;
+	uint32_t invalidate_window(Rect*) override;
+	void window_rect(Rect*) override;
+	uint32_t set_mode(int32_t, int32_t, int32_t) override;
+	uint32_t set_mode_refresh(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) override;
+	uint32_t keep_mode(int32_t, int32_t, int32_t, uint32_t) override;
+	uint32_t change_mode(int32_t) override;
+	GrowingArray* modes() override;
+	uint32_t switch_mode(int32_t, int32_t) override;
+	uint32_t restore_mode() override;
+	Font* make_font(Font**) override;
+	Palette* make_palette(PaletteHolder*) override;
+	Surface* make_surface(EngineSurface*, uint32_t) override;
+	Sprite* make_sprite(Sprite**, uint32_t) override;
+	void destroy_font(Font*) override;
+	uint32_t destroy_surface(Surface*) override;
+	void destroy_palette(Palette*) override;
+	void destroy_sprite(Sprite*) override;
+	uint32_t set_sprite_scale(uint32_t, uint32_t, uint32_t) override;
+	void get_sprite_scale(uint32_t*, uint32_t*, uint32_t*) override;
+	void present(Rect*) override;
+	uint32_t screen_width() override;
+	uint32_t screen_height() override;
+	int32_t screen_bits() override;
+	uint32_t is_rgb565() override;
+	uint32_t initialize_fonts() override;
+	void shutdown_fonts() override;
+	uint32_t init_global_palette(PaletteHolder*, PaletteHolder*) override;
+	uint32_t release_global_palette() override;
+	uint32_t pump_frame() override;
+	uint32_t pump_message() override;
+	uint32_t pump_other() override;
+	uint32_t pump_paint() override;
+	uint32_t pump_key() override;
+	uint32_t pump_char() override;
+	uint32_t pump_mouse() override;
+	void discard_keys() override;
+	void discard_mouse() override;
+	uint32_t pump_timers() override;
 };
 // The display's modes (jgl::globals::display_modes), which slot 0x68 lists
 // and returns, an array of Modes, and slot 0x64 changes the display to. The
@@ -117,42 +201,26 @@ inline Mode* mode_at(GrowingArray* modes, uint32_t i) {
 	return civ3::cast<Mode*>(modes->elements) + i;
 }
 
-// Slots of the exe's event sink (vtable 0x0067138c), called by the window procedure.
-namespace sink_slot {
-inline constexpr uint32_t size = 0x00;        // (width, height)
-inline constexpr uint32_t paint = 0x04;       // (RECT): the area to paint
-inline constexpr uint32_t hit_test = 0x08;    // (x, y): the part of the window frame at the screen point
-inline constexpr uint32_t key = 0x0c;         // (key, down)
-inline constexpr uint32_t character = 0x10;   // (character)
-inline constexpr uint32_t mouse_move = 0x14;  // (x, y)
-inline constexpr uint32_t wheel = 0x18;       // (delta, x, y)
-inline constexpr uint32_t left_down = 0x1c;   // (double, x, y)
-inline constexpr uint32_t left_up = 0x20;     // (x, y)
-inline constexpr uint32_t right_down = 0x24;  // (double, x, y)
-inline constexpr uint32_t right_up = 0x28;    // (x, y)
-inline constexpr uint32_t activate = 0x2c;    // (state, minimized): the window's activation
-inline constexpr uint32_t timer = 0x30;       // (timer): an engine timer's tick
-inline constexpr uint32_t network = 0x34;     // (): the old network layer's message, 0x402
-} // namespace sink_slot
-
+// The exe's event sink as jgl declares it, which the window procedure calls:
+// the exe's window event sink (vtable 0x0067138c) is its one class.
 struct EventSink {
-	static constexpr bool partial = true;
-	civ3::vptr vtable;
-	CIV3_FIELDS(vtable)
-	CIV3_VIRTUAL(size, sink_slot::size, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(paint, sink_slot::paint, uint32_t(Rect*))
-	CIV3_VIRTUAL(hit_test, sink_slot::hit_test, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(key, sink_slot::key, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(character, sink_slot::character, uint32_t(uint32_t))
-	CIV3_VIRTUAL(mouse_move, sink_slot::mouse_move, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(wheel, sink_slot::wheel, uint32_t(int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(left_down, sink_slot::left_down, uint32_t(uint32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(left_up, sink_slot::left_up, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(right_down, sink_slot::right_down, uint32_t(uint32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(right_up, sink_slot::right_up, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(activate, sink_slot::activate, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(timer, sink_slot::timer, uint32_t(void*))
-	CIV3_VIRTUAL(network, sink_slot::network, uint32_t())
+	virtual uint32_t size(uint32_t width, uint32_t height) = 0;
+	virtual uint32_t paint(Rect* area) = 0; // the area to paint
+	// (x, y): the part of the window frame at the screen point.
+	virtual uint32_t hit_test(int32_t x, int32_t y) = 0;
+	virtual uint32_t key(uint32_t key, uint32_t down) = 0;
+	virtual uint32_t character(uint32_t character) = 0;
+	virtual uint32_t mouse_move(int32_t x, int32_t y) = 0;
+	virtual uint32_t wheel(int32_t delta, int32_t x, int32_t y) = 0;
+	virtual uint32_t left_down(uint32_t twice, int32_t x, int32_t y) = 0;
+	virtual uint32_t left_up(int32_t x, int32_t y) = 0;
+	virtual uint32_t right_down(uint32_t twice, int32_t x, int32_t y) = 0;
+	virtual uint32_t right_up(int32_t x, int32_t y) = 0;
+	// (state, minimized): the window's activation.
+	virtual uint32_t activate(uint32_t state, uint32_t minimized) = 0;
+	virtual uint32_t timer(void* timer) = 0; // an engine timer's tick
+	// The old network layer's message, 0x402.
+	virtual uint32_t network() = 0;
 };
 
 namespace window {

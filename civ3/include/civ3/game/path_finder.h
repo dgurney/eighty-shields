@@ -8,7 +8,8 @@
 namespace civ3 {
 
 struct PathFinder {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t unit;                      // 0x04, searching unit id
 	int32_t range;                     // 0x08, searches (2 * range + 1)^2 tiles
 	int32_t x;                         // 0x0c

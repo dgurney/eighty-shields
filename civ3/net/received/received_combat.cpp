@@ -110,7 +110,7 @@ void receive_battle(MpObject* self, BattleMessage* message) {
 	units::step(u, direction, false, 0u, false);
 	if (no_moves_left(u) && mp_setup::the_mp_setup().game_type == 2)
 		send_unit_moved(self, u, 0);
-	if (no_moves_left(u) && u == the_main_screen().current_unit) select_or_wait(self);
+	if (no_moves_left(u) && u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
 }
 
 void receive_capture(MpObject* self, CaptureMessage* message) {
@@ -161,7 +161,7 @@ void receive_capture(MpObject* self, CaptureMessage* message) {
 		}
 		if (no_moves_left(u) && mp_setup::the_mp_setup().game_type == 2)
 			send_unit_moved(self, u, 0);
-		if (!no_moves_left(u) || u != the_main_screen().current_unit) return;
+		if (!no_moves_left(u) || u != the_main_screen().current_unit_holder.current_unit) return;
 	}
 	select_or_wait(self);
 }
@@ -175,7 +175,7 @@ void receive_found_city(MpObject* self, FoundCityMessage* message) {
 		u->status &= ~founding_sent;
 		return;
 	}
-	if (u == the_main_screen().current_unit) select_or_wait(self);
+	if (u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
 	units::move(u, message->x, message->y);
 	City* city = units::found_city(u, civ3::cast<const char*>(message->name.ptr()), -1);
 	if (!city) {
@@ -229,7 +229,7 @@ void receive_air_action(MpObject* self, AirActionMessage* message) {
 		default: break;
 		}
 	}
-	if (u == the_main_screen().current_unit) select_or_wait(self);
+	if (u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
 }
 
 void receive_airdrop(MpObject*, AirdropMessage* message) {

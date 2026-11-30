@@ -1229,7 +1229,7 @@ void send_audience(MpObject* self, int32_t asker, int32_t asked) {
 	civ3::engine::text_param_string(0, title, -1, -1);
 	char* const name = players::civ_formal_name(civ3::player(asked));
 	civ3::engine::text_param_string(1, name, -1, -1);
-	Popup* popup = civ3::cast<Popup*>(ui::get_popup_form());
+	Popup* popup = static_cast<Popup*>(ui::get_popup_form());
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);
 	ui::popup_show(popup, 0, 0);
 }

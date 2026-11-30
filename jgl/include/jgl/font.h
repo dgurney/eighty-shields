@@ -3,7 +3,6 @@
 #pragma once
 
 #include "jgl/object.h"
-#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -37,13 +36,31 @@ inline constexpr uint32_t release = 0x0c; // (): its font deleted
 inline constexpr uint32_t width = 0x10;   // (text, length): the text's width
 } // namespace font_slot
 
-struct Font {
-	civ3::vptr vtable;
-	FontHolder* holder;
+// The font's base (font_base_vtable), whose slots are all the font's.
+struct FontBase {
+	virtual civ3::Vtable font_class() const;
+	virtual uint32_t delete_font(uint32_t);
+	virtual uint32_t load_font(const char*, const char*, uint32_t, uint32_t);
+	virtual uint32_t make_font(const char*, uint32_t, uint32_t);
+	virtual uint32_t release_font();
+	virtual uint32_t text_width(const char*, uint32_t);
+};
+
+struct Font : FontBase, Object {
+	civ3::Vtable font_class() const override;
+	civ3::Vtable vtable() const { return font_class(); }
+	civ3::Vtable class_vtable() const override;
+	uint32_t delete_object(uint32_t) override;
+	uint32_t delete_font(uint32_t) override;
+	uint32_t load_font(const char*, const char*, uint32_t, uint32_t) override;
+	uint32_t make_font(const char*, uint32_t, uint32_t) override;
+	uint32_t release_font() override;
+	uint32_t text_width(const char*, uint32_t) override;
 	// The base every jgl object has (object_construct, 0x10001310), which
 	// registers it in jgl's list of objects: its vtable (0x100688c0), whose
 	// slot 0x00 deletes the font from the base's address (0x1003c710).
-	Object object;
+	const Object& object() const { return *this; }
+	FontHolder* holder;
 	uint32_t unknown_0c; // nothing sets it
 	uint32_t unknown_10;
 	uint32_t flags;
@@ -57,8 +74,6 @@ struct Font {
 	// needs no font resource, so nothing sets it but the constructor.
 	char* resource;
 	CIV3_FIELDS(vtable, holder, object, unknown_0c, unknown_10, flags, font, unknown_1c, resource)
-	CIV3_VIRTUAL(make_font, font_slot::create, uint32_t(const char*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(release_font, font_slot::release, uint32_t())
 };
 } // namespace jgl
 

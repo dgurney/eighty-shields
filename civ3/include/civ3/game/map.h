@@ -13,9 +13,18 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 
 namespace civ3 {
+
+// A tile's record, the tile's DataIO base at 0x3c (tile_dataio_vtable),
+// whose methods take the tile from it.
+struct TileIO : DataIO {
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
+};
 
 // A tile: a class with a base of its own, laid out flat. The base's fields
 // (0x04 to 0x3b) are the tile's terrain and what is on it, the DataIO at
@@ -23,8 +32,12 @@ namespace civ3 {
 // view of it. The base's constructor writes the base's fields, and reset
 // (Tile::reset_slot) the tile's; the tile's constructor only its vtables, FOURCC
 // and `effect`.
-struct Tile {
-	vptr vtable;                       // 0x00, Tile's, or TileBase's while the base's constructor runs
+struct Tile;
+struct TileBase {
+	// Its vtable: Tile's, or TileBase's while the base's constructor runs
+	TileBase();
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint8_t rivers;                    // 0x04, a bit per river edge [guess]; 0 for none
 	uint8_t territory;                 // 0x05, the player whose territory it is, 0 for none
 	int16_t unknown_06;                // 0x06, nothing of the tile's writes it; saved
@@ -43,7 +56,7 @@ struct Tile {
 	uint32_t flags[3];                 // 0x28, by Tile::Flags: Tile::overlays, terrain and features
 	int32_t unknown_34;                // 0x34, 0 from reset and from the upgrade of a record before version 5
 	int32_t shake;                     // 0x38, an index of volcano_shake, the sideways shake of an erupting volcano (volcano_offset); 0 from reset; not saved
-	DataIO io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
+	TileIO io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
 	uint32_t explored;                 // 0x58, a bit per player: has explored it (players::reveal_tile)
 	uint32_t visible[3];               // 0x5c, a bit per player in each: sees it now through its units, its
 	                                   // colonies, airfields, radar towers and outposts, its territory
@@ -186,100 +199,121 @@ struct Tile {
 	};
 	static constexpr uint32_t slot_count = 0x134 / 4;
 
-	CIV3_VIRTUAL(clear_rivers, clear_rivers_slot, void(uint8_t))
-	CIV3_VIRTUAL(set_art, set_art_slot, void(int32_t))
-	CIV3_VIRTUAL(add_rivers, add_rivers_slot, void(uint8_t))
-	CIV3_VIRTUAL(base_terrain, base_terrain_slot, int32_t())
-	CIV3_VIRTUAL(building_owner, building_owner_slot, int32_t())
-	CIV3_VIRTUAL(city_owner, city_owner_slot, int32_t())
-	CIV3_VIRTUAL(clear_flags, clear_flags_slot, void(int32_t, uint32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(get_art, get_art_slot, int32_t())
+	virtual void clear_rivers(uint8_t);
+	virtual void set_art(int32_t);
+	virtual void add_rivers(uint8_t);
+	virtual int32_t base_terrain();
+	virtual int32_t building_owner();
+	virtual int32_t city_owner();
+	virtual void clear_flags(int32_t, uint32_t, int32_t, int32_t);
+	virtual int32_t get_art();
 	// The renderer forwards the whole result to the camp slot (map_renderer_draw_buildings).
-	CIV3_VIRTUAL(get_barbarian_tribe, get_barbarian_tribe_slot, uint32_t())
-	CIV3_VIRTUAL(get_building, get_building_slot, int16_t())
+	virtual uint32_t get_barbarian_tribe();
+	virtual int16_t get_building();
 	// city_dword forwards the upper bytes with its answer in al (ai_units.cpp).
-	CIV3_VIRTUAL(get_city, get_city_slot, uint32_t())
-	CIV3_VIRTUAL(get_features, get_features_slot, uint32_t())
-	CIV3_VIRTUAL(get_landmass, get_landmass_slot, int16_t())
-	// tutorial_nearest_city puts its search's last three words on the stack
-	// before the tile's landmass call, whose callee leaves them there.
-	CIV3_VIRTUAL(landmass_before_city_search, get_landmass_slot, int16_t(int32_t, int32_t, City*))
-	CIV3_VIRTUAL(get_overlays, get_overlays_slot, uint32_t(uint32_t))
-	CIV3_VIRTUAL(get_resource, get_resource_slot, int32_t())
-	CIV3_VIRTUAL(get_rivers, get_rivers_slot, uint8_t())
-	CIV3_VIRTUAL(get_territory, get_territory_slot, uint8_t())
-	CIV3_VIRTUAL(get_unit, get_unit_slot, int32_t())
-	CIV3_VIRTUAL(get_unknown_24, get_unknown_24_slot, int32_t())
-	CIV3_VIRTUAL(get_unknown_34, get_unknown_34_slot, int32_t())
-	CIV3_VIRTUAL(get_victory_location, get_victory_location_slot, int16_t())
-	CIV3_VIRTUAL(has_airfield, has_airfield_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_building, has_building_slot, uint8_t())
-	CIV3_VIRTUAL(has_camp, has_camp_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_feature_15, has_feature_15_slot, uint8_t())
-	CIV3_VIRTUAL(has_feature_16, has_feature_16_slot, uint8_t())
-	CIV3_VIRTUAL(has_feature_19, has_feature_19_slot, uint8_t())
-	CIV3_VIRTUAL(has_fortress, has_fortress_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_goody_hut, has_goody_hut_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_irrigation, has_irrigation_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_mine, has_mine_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_pollution_or_craters, has_pollution_or_craters_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_radar, has_radar_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_railroad, has_railroad_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_river, has_river_slot, uint8_t())
-	CIV3_VIRTUAL(has_outpost, has_outpost_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_barricade, has_barricade_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_craters, has_craters_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_pollution, has_pollution_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_road, has_road_slot, uint8_t(uint32_t))
-	CIV3_VIRTUAL(has_victory_location, has_victory_location_slot, uint8_t())
-	CIV3_VIRTUAL(is_chokepoint, is_chokepoint_slot, uint8_t())
-	CIV3_VIRTUAL(is_hills_or_mountains, is_hills_or_mountains_slot, uint8_t())
-	CIV3_VIRTUAL(is_landmark, is_landmark_slot, uint32_t())
-	CIV3_VIRTUAL(is_pine_forest, is_pine_forest_slot, uint8_t())
-	CIV3_VIRTUAL(is_snowcapped, is_snowcapped_slot, uint8_t())
-	CIV3_VIRTUAL(is_water, is_water_slot, uint8_t())
-	CIV3_VIRTUAL(remove_river, remove_river_slot, void())
-	CIV3_VIRTUAL(reset, reset_slot, void(int32_t))
-	CIV3_VIRTUAL(scalar_deleting_destructor, scalar_deleting_destructor_slot, Tile*(uint32_t))
-	CIV3_VIRTUAL(set_barbarian_tribe, set_barbarian_tribe_slot, void(int16_t))
-	CIV3_VIRTUAL(set_building, set_building_slot, void(int16_t))
-	CIV3_VIRTUAL(set_city, set_city_slot, void(int16_t))
-	CIV3_VIRTUAL(set_flags, set_flags_slot, void(int32_t, uint32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(set_land_base, set_land_base_slot, void(int32_t))
-	CIV3_VIRTUAL(set_landmark, set_landmark_slot, void(bool))
-	CIV3_VIRTUAL(set_landmass, set_landmass_slot, void(int16_t))
-	CIV3_VIRTUAL(set_resource, set_resource_slot, void(int32_t))
-	CIV3_VIRTUAL(set_stage, set_stage_slot, void(int32_t))
-	CIV3_VIRTUAL(set_terrain, set_terrain_slot, void(int32_t))
-	CIV3_VIRTUAL(set_terrain_at, set_terrain_at_slot, void(int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(set_territory, set_territory_slot, void(uint8_t))
-	CIV3_VIRTUAL(set_unit, set_unit_slot, void(int32_t))
-	CIV3_VIRTUAL(set_unknown_24, set_unknown_24_slot, void(int32_t))
-	CIV3_VIRTUAL(set_unknown_34, set_unknown_34_slot, void(int32_t))
-	CIV3_VIRTUAL(set_victory_location, set_victory_location_slot, void(int16_t))
-	CIV3_VIRTUAL(set_water_base, set_water_base_slot, void(int32_t))
-	CIV3_VIRTUAL(terrain_flags, terrain_flags_slot, uint32_t())
-	CIV3_VIRTUAL(terrain_rule_70, terrain_rule_70_slot, int32_t())
-	CIV3_VIRTUAL(terrain_rule_74, terrain_rule_74_slot, int32_t())
-	CIV3_VIRTUAL(terrain_type, terrain_type_slot, int32_t())
-	CIV3_VIRTUAL(upgrade, upgrade_slot, void(bool))
+	virtual uint32_t get_city();
+	virtual uint32_t get_features();
+	virtual int16_t get_landmass();
+	virtual uint32_t get_overlays(uint32_t);
+	virtual int32_t get_resource();
+	virtual uint8_t get_rivers();
+	virtual uint8_t get_territory();
+	virtual int32_t get_unit();
+	virtual int32_t get_unknown_24();
+	virtual int32_t get_unknown_34();
+	virtual int16_t get_victory_location();
+	virtual uint8_t has_airfield(uint32_t);
+	virtual uint8_t has_building();
+	virtual uint8_t has_camp(uint32_t);
+	virtual uint8_t has_feature_15();
+	virtual uint8_t has_feature_16();
+	virtual uint8_t has_feature_19();
+	virtual uint8_t has_fortress(uint32_t);
+	virtual uint8_t has_goody_hut(uint32_t);
+	virtual uint8_t has_irrigation(uint32_t);
+	virtual uint8_t has_mine(uint32_t);
+	virtual uint8_t has_pollution_or_craters(uint32_t);
+	virtual uint8_t has_radar(uint32_t);
+	virtual uint8_t has_railroad(uint32_t);
+	virtual uint8_t has_river();
+	virtual uint8_t has_outpost(uint32_t);
+	virtual uint8_t has_barricade(uint32_t);
+	virtual uint8_t has_craters(uint32_t);
+	virtual uint8_t has_pollution(uint32_t);
+	virtual uint8_t has_road(uint32_t);
+	virtual uint8_t has_victory_location();
+	virtual uint8_t is_chokepoint();
+	virtual uint8_t is_hills_or_mountains();
+	virtual uint32_t is_landmark();
+	virtual uint8_t is_pine_forest();
+	virtual uint8_t is_snowcapped();
+	virtual uint8_t is_water();
+	virtual void remove_river();
+	virtual void reset(int32_t);
+	virtual Tile* scalar_deleting_destructor(uint32_t);
+	virtual void set_barbarian_tribe(int16_t);
+	virtual void set_building(int16_t);
+	virtual void set_city(int16_t);
+	virtual void set_flags(int32_t, uint32_t, int32_t, int32_t);
+	virtual void set_land_base(int32_t);
+	virtual void set_landmark(bool);
+	virtual void set_landmass(int16_t);
+	virtual void set_resource(int32_t);
+	virtual void set_stage(int32_t);
+	virtual void set_terrain(int32_t);
+	virtual void set_terrain_at(int32_t, int32_t, int32_t);
+	virtual void set_territory(uint8_t);
+	virtual void set_unit(int32_t);
+	virtual void set_unknown_24(int32_t);
+	virtual void set_unknown_34(int32_t);
+	virtual void set_victory_location(int16_t);
+	virtual void set_water_base(int32_t);
+	virtual uint32_t terrain_flags();
+	virtual int32_t terrain_rule_70();
+	virtual int32_t terrain_rule_74();
+	virtual int32_t terrain_type();
+	virtual void upgrade(bool);
 
-	int16_t landmass_of() const { return get_landmass(); }
-	int32_t terrain_of() const { return terrain_type(); }
-	uint32_t overlays_seen_by(uint32_t player) const { return get_overlays(player); }
+	int16_t landmass_of() { return get_landmass(); }
+	int32_t terrain_of() { return terrain_type(); }
+	uint32_t overlays_seen_by(uint32_t player) { return get_overlays(player); }
+};
+
+struct Tile : TileBase {
+	Tile();
+	Vtable class_vtable() const override;
+	int32_t building_owner() override;
+	int32_t city_owner() override;
+	void clear_flags(int32_t, uint32_t, int32_t, int32_t) override;
+	uint32_t get_overlays(uint32_t) override;
+	uint8_t has_railroad(uint32_t) override;
+	uint8_t has_road(uint32_t) override;
+	void reset(int32_t) override;
+	Tile* scalar_deleting_destructor(uint32_t) override;
+	void set_flags(int32_t, uint32_t, int32_t, int32_t) override;
+	void set_resource(int32_t) override;
+	void set_terrain_at(int32_t, int32_t, int32_t) override;
 };
 
 // A landmass, of land or water (a CONT record): what the queries of the
 // cities read of it, and its list item's vtable, which the CONT section's
 // reader puts back on its local record before the DataIO's destructor.
-struct Continent {
-	DataIO io;                  // 0x00, "CONT"
-	vptr item_vtable;                  // 0x1c, the list-item base's
+struct Continent : DataIO, IdItem {
+	// The DataIO base: 0x00, "CONT"
+	const DataIO& io() const { return *this; }
+	Continent();
+	Vtable dataio_class() const override;
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+	// The list-item base: 0x1c
+	Vtable item_vtable() const { return item_class(); }
 	int32_t is_land;                   // 0x20, 1 for land, 0 for water: its reset's argument is whether it is water
 	int32_t tile_count;                // 0x24, its tiles; a sea of more than 20 is no lake [likely]
 	CIV3_FIELDS(io, item_vtable, is_land, tile_count)
 	CIV3_SAVE_FIELDS((is_land, 0x20, 0x4), (tile_count, 0x24, 0x4))
-	CIV3_VIRTUAL(delete_vector, DataIO::scalar_deleting_destructor, Continent*(uint32_t))
+
 };
 
 inline constexpr SavedRange<Continent> continent_block = CIV3_SAVED(Continent, is_land, tile_count);
@@ -354,10 +388,22 @@ static_assert(sizeof(MapJob) == 0x14);
 // base's constructor (map::construct_base) writes the settings, the worker
 // jobs and the sizes, the map's (map::construct) its DataIO, its list of
 // landmasses and its renderer.
-struct Map {
+// The map's WRLD record (map_io_vtable), whose methods take the map from it.
+struct WorldRecord : DataIO {
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
+};
+
+struct MapBase {
 	static constexpr bool partial = true;
 
-	vptr vtable;                       // 0x000, the map's (0x00670120) but while its base is built or destroyed
+	// Its vtable: the map's (0x00670120) but while its base is built or destroyed
+	MapBase();
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	WorldCharacteristics world; // 0x004, the WCHR record
 	// The generation's regions, while Map_impl_generate has them allocated:
 	// per landmass, the count of its regions; per tile, its region of its
@@ -379,7 +425,7 @@ struct Map {
 	int32_t start_locations[32];       // 0x16c, -1 from WMAP's reset [community: C3X's Starting_Locations]
 	int32_t seed;                      // 0x1ec [community: the map's random seed, C3X's Seed]
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
-	DataIO world_record;        // 0x1f4, the WRLD record with the tiles' after it, the save's after the players' (before them from minor 9)
+	WorldRecord world_record;   // 0x1f4, the WRLD record with the tiles' after it, the save's after the players' (before them from minor 9)
 	uint8_t unknown_210;               // 0x210, a new city's replay entry is of kind 0 with it set, else 1
 	uint8_t pad6[0x214 - 0x211];
 	Continent* continents;       // 0x214, one per landmass, by a tile's `landmass`
@@ -387,7 +433,7 @@ struct Map {
 	// scalar deleting destructor). The original count at 0x005dc360 uses
 	// stored_continent_count when positive and last - free_count + 1 while
 	// the list is being built. Clearing the list sets free_count to 0 and last to -1.
-	IdList landmasses;          // 0x218
+	LandmassList landmasses;    // 0x218
 	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
 	uint8_t pad5[0x234 - 0x232];
 	MapRendererStorage renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
@@ -472,45 +518,68 @@ struct Map {
 		scenario_record_slot = 0x08c,
 	};
 
-	// The slots as methods (civ3/guest/virtual.h).
+	// The slots as methods.
 	// The map table at 0x00670120 reaches map_city_site_value (0x005d3830),
 	// map_progress_step (0x005d16e0), map_resource_site_ok (0x005f3320)
 	// and map_hut_site_ok (0x005f2c60) at these offsets.
-	CIV3_VIRTUAL(city_site_value, 0x008, int32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(advance_progress, 0x00c, uint32_t())
-	CIV3_VIRTUAL(resource_site_ok, 0x044, uint8_t(int32_t, int32_t, int32_t, uint8_t))
-	CIV3_VIRTUAL(hut_site_ok, 0x048, uint8_t(int32_t, int32_t))
-	CIV3_VIRTUAL(evaluate_site, 0x008, int32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(progress, 0x00c, void())
-	CIV3_VIRTUAL(tile_changed, 0x03c, void(int32_t, int32_t))
-	CIV3_VIRTUAL(make_tiles, make_tiles_slot, uint8_t(Tile**))
-	CIV3_VIRTUAL(reset_terrain, 0x078, void(int32_t, bool))
-	CIV3_VIRTUAL(reorder_continents, reorder_continents_slot, void(const int32_t*))
-	CIV3_VIRTUAL(zoomed, zoomed_slot, bool())
-	CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile*(int32_t, int32_t))
-	CIV3_VIRTUAL(tile_unchecked, tile_unchecked_slot, Tile*(int32_t))
-	CIV3_VIRTUAL(continent, continent_slot, Continent*(int32_t))
-	CIV3_VIRTUAL(continent_count, continent_count_slot, int32_t())
-	CIV3_VIRTUAL(add_continent, add_continent_slot, Continent*(Continent*))
-	CIV3_VIRTUAL(allocate_tiles_for_size, allocate_tiles_for_size_slot, uint32_t())
+	virtual int32_t city_site_value(int32_t, int32_t);
+	virtual uint8_t resource_site_ok(int32_t, int32_t, int32_t, uint8_t);
+	virtual uint8_t hut_site_ok(int32_t, int32_t);
+	virtual void progress();
+	virtual void tile_changed(int32_t, int32_t);
+	virtual uint8_t make_tiles(Tile**);
+	virtual void reset_terrain(int32_t, bool);
+	virtual void reorder_continents(const int32_t*);
+	virtual bool zoomed();
+	virtual Tile* tile_xy(int32_t, int32_t);
+	virtual Tile* tile_unchecked(int32_t);
+	virtual Continent* continent(int32_t);
+	virtual int32_t continent_count();
+	virtual Continent* add_continent(Continent*);
+	virtual uint32_t allocate_tiles_for_size();
 	// map_allocate_tiles_for_size forwards the whole result (0x005dc190).
-	CIV3_VIRTUAL(allocate_tiles, allocate_tiles_slot, uint32_t(uint32_t))
-	CIV3_VIRTUAL(clear_continents, clear_continents_slot, void())
-	CIV3_VIRTUAL(colony_block, colony_block_slot, int32_t(Tile*, int32_t, bool))
-	CIV3_VIRTUAL(find_landmasses, find_landmasses_slot, void())
-	CIV3_VIRTUAL(finish_sorted_continents, finish_sorted_continents_slot, void())
-	CIV3_VIRTUAL(fix_terrain, fix_terrain_slot, void())
-	CIV3_VIRTUAL(free_tiles, free_tiles_slot, void())
-	CIV3_VIRTUAL(has_fresh_water, has_fresh_water_slot, uint8_t(int32_t, int32_t))
-	CIV3_VIRTUAL(lake_within, lake_within_slot, uint8_t(int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(neighbor_index, neighbor_index_slot, int32_t(int32_t, int32_t, int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(prepare_generation, prepare_generation_slot, uint8_t())
+	virtual uint32_t allocate_tiles(uint32_t);
+	virtual void clear_continents();
+	virtual int32_t colony_block(Tile*, int32_t, bool);
+	virtual void find_landmasses();
+	virtual void finish_sorted_continents();
+	virtual void fix_terrain();
+	virtual void free_tiles();
+	virtual uint8_t has_fresh_water(int32_t, int32_t);
+	virtual uint8_t lake_within(int32_t, int32_t, int32_t);
+	virtual int32_t neighbor_index(int32_t, int32_t, int32_t, int32_t, int32_t);
+	virtual uint8_t prepare_generation();
 	// The record of a tag's index, its address written to `out`, or for -1
 	// the section's count.
-	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, void**))
-	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, void**))
+	virtual uint32_t scenario_record(uint32_t, int32_t, void**);
+	// The record lookup of the map's class now, called later on a receiver
+	// (the original loads the slot before its other calls).
+	auto capture_scenario_record() const;
 };
-inline constexpr uint32_t Map::renderer_at = offsetof(Map, renderer);
+
+struct Map : MapBase {
+	Map();
+	Vtable class_vtable() const override;
+	int32_t city_site_value(int32_t, int32_t) override;
+	void progress() override;
+	uint8_t make_tiles(Tile**) override;
+	void reorder_continents(const int32_t*) override;
+	bool zoomed() override;
+	Continent* continent(int32_t) override;
+	int32_t continent_count() override;
+	Continent* add_continent(Continent*) override;
+	void clear_continents() override;
+	void finish_sorted_continents() override;
+	uint8_t prepare_generation() override;
+	uint32_t scenario_record(uint32_t, int32_t, void**) override;
+};
+inline constexpr uint32_t MapBase::renderer_at = offsetof(MapBase, renderer);
+inline auto MapBase::capture_scenario_record() const {
+	const bool whole = class_vtable() == CIV3_VTABLE(map_vtable);
+	return [whole](MapBase& receiver, uint32_t tag, int32_t index, void** out) {
+		return whole ? static_cast<Map&>(receiver).Map::scenario_record(tag, index, out) : receiver.MapBase::scenario_record(tag, index, out);
+	};
+}
 
 // The count of the map's landmasses, compared signed by the original's callers.
 inline int32_t continent_count(Map* map) {

@@ -27,13 +27,13 @@ struct Choices {
 	ListBoxBase* part;
 	Sprite** images;
 
-	Surface* surface() { return &form->surface; }
-	Window* parent() const { return civ3::cast<Window*>(form->window.parent); }
+	Surface* surface() { return form; }
+	Window* parent() const { return static_cast<Window*>(form->parent); }
 	Sprite* image(uint32_t k) const { return images[static_cast<int32_t>(k)]; }
 };
 
-Choices of(RadioList* r) { return {r, r->window(), r->base(), r->images()}; }
-Choices of(CheckBox* b) { return {b, b->window(), b->base(), b->images()}; }
+Choices of(RadioList* r) { return {r, r->window(), r->base(), r->images}; }
+Choices of(CheckBox* b) { return {b, b->window(), b->base(), b->images}; }
 
 bool seek(NameList* rows, int32_t at) {
 	const int32_t count = rows->count;
@@ -171,8 +171,8 @@ bool parent_declines(Choices& l, int32_t row, const RowPlace& at, uint32_t how, 
 	rect->bottom = at.height + at.y;
 	Window* parent = l.parent();
 	const int32_t id = ui::list_box_id_at(p, row);
-	if (parent->draw_control_row(&l.form->window, id, how, rect)) return false;
-	engine::surface_copy_area(&civ3::cast<Form*>(parent)->surface, l.surface(), static_cast<uint32_t>(p->x + at.x), static_cast<uint32_t>(p->y + at.y), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y), static_cast<uint32_t>(p->column_width), static_cast<uint32_t>(at.height));
+	if (parent->draw_control_row(l.form, id, how, rect)) return false;
+	engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(parent)), l.surface(), static_cast<uint32_t>(p->x + at.x), static_cast<uint32_t>(p->y + at.y), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y), static_cast<uint32_t>(p->column_width), static_cast<uint32_t>(at.height));
 	return true;
 }
 
@@ -232,7 +232,7 @@ int32_t radio_row_under(Choices& l, int32_t x) {
 }
 
 void radio_draw_row(Choices& l, int32_t row, uint32_t chosen) {
-	ui::radio_list_draw_row(civ3::cast<RadioList*>(l.self), row, chosen);
+	ui::radio_list_draw_row(static_cast<RadioList*>(l.self), row, chosen);
 }
 
 void radio_tell_parent(Choices& l) {
@@ -241,7 +241,7 @@ void radio_tell_parent(Choices& l) {
 }
 
 void radio_on_row(RadioList* r, Choices& l) {
-	const Code<void(int32_t)> callback = r->on_row();
+	const Code<void(int32_t)> callback = r->on_row;
 	if (callback) callback(l.part->selected);
 }
 
@@ -300,15 +300,15 @@ void civ3::ui::radio_list_draw_row(RadioList* r, int32_t row, uint32_t chosen) {
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	const uint32_t how = chosen ? 2 : l.part->hovered_row == row ? 1 : 0;
-	if (parent_declines(l, row, at, how, rect) && r->images()[1] && r->images()[0]) {
+	if (parent_declines(l, row, at, how, rect) && r->images[1] && r->images[0]) {
 		if (chosen) {
-			draw_picture(l, r->images()[1], at, rect);
-			set_style0(l, r->chosen_color());
+			draw_picture(l, r->images[1], at, rect);
+			set_style0(l, r->chosen_color);
 		} else if (l.part->hovered_row != row) {
-			draw_picture(l, r->images()[0], at, rect);
+			draw_picture(l, r->images[0], at, rect);
 		} else {
-			draw_picture(l, r->images()[2], at, rect);
-			set_style0(l, r->hover_color());
+			draw_picture(l, r->images[2], at, rect);
+			set_style0(l, r->hover_color);
 		}
 	}
 	rect->left = rect->left + l.part->text_indent;
@@ -328,8 +328,8 @@ uint32_t civ3::ui::check_box_draw_row(CheckBox* b, int32_t row, uint32_t checked
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	const uint32_t how = checked ? 2 : l.part->hovered_row == row ? 1 : 0;
-	if (parent_declines(l, row, at, how, rect) && b->images()[2] && b->images()[0] && b->images()[1]) {
-		Sprite* sprite = (l.part->hovered_row == row ? b->images()[1] : checked ? b->images()[2] : b->images()[0]);
+	if (parent_declines(l, row, at, how, rect) && b->images[2] && b->images[0] && b->images[1]) {
+		Sprite* sprite = (l.part->hovered_row == row ? b->images[1] : checked ? b->images[2] : b->images[0]);
 		draw_picture(l, sprite, at, rect);
 	}
 	DrawingFont* font(l.surface()->fonts[0]);
@@ -345,11 +345,11 @@ uint32_t civ3::ui::radio_list_paint(Form* self) {
 	dispatch_to_parent(l);
 	Window* parent = l.parent();
 	if (!parent) return 0;
-	if (!parent->draw_control_background(&l.form->window)) {
-		::civ3::JglSurface* jgl_surface = l.form->surface.jgl_surface;
-		const uint32_t height = jgl_surface ? jgl_surface->height() : 0;
-		const uint32_t width = jgl_surface ? jgl_surface->width() : 0;
-		engine::surface_copy_area(&civ3::cast<Form*>(parent)->surface, l.surface(), static_cast<uint32_t>(l.part->x), static_cast<uint32_t>(l.part->y), 0, 0, width, height);
+	if (!parent->draw_control_background(l.form)) {
+		::civ3::JglSurface* jgl_surface = l.form->jgl_surface;
+		const uint32_t height = jgl_surface ? jgl_surface->get_height() : 0;
+		const uint32_t width = jgl_surface ? jgl_surface->get_width() : 0;
+		engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(parent)), l.surface(), static_cast<uint32_t>(l.part->x), static_cast<uint32_t>(l.part->y), 0, 0, width, height);
 	}
 	for (int32_t row = 0; row < l.part->rows.count; ++row)
 		radio_draw_row(l, row, l.part->selected == row ? 1 : 0);
@@ -364,7 +364,7 @@ uint32_t civ3::ui::radio_list_mouse_down(Form* self, int32_t x, int32_t y) {
 	ListBoxBase* p = l.part;
 	const int32_t row = radio_row_under(l, x);
 	if (p->selected == row) {
-		const Code<void(int32_t)> callback(r->on_choice());
+		const Code<void(int32_t)> callback(r->on_choice);
 		if (callback) callback(ui::list_box_selected_id(p));
 		radio_tell_parent(l);
 		return 0;
@@ -427,14 +427,14 @@ uint32_t civ3::ui::radio_list_mouse_move(Form* self, int32_t x, int32_t y) {
 		if (p->hovered_row == -1) return 0;
 		p->hovered_row = -1;
 		p->unknown_f8 = row;
-		play(r->sound());
+		play(r->sound);
 	} else {
 		p->hovered_row = row;
 		if (row != p->unknown_f8) {
-			if (WindowEventHook* hook(l.form->window.event_hooks[14]); hook) hook->notify();
-			play(r->sound());
+			if (SoundProxy* hook(l.form->event_hooks[14]); hook) hook->play();
+			play(r->sound);
 			p->unknown_f8 = row;
 		}
 	}
-	return l.form->window.refresh();
+	return l.form->refresh();
 }

@@ -10,7 +10,10 @@ namespace civ3 {
 // One turn entry in the histograph list (vtable 0x0066d4fc).
 struct HistoryTurn;
 struct HistoryTurn {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// Slot 0, its scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	HistoryTurn* next;           // 0x04
 	int32_t turn;                      // 0x08
 	int32_t year;                      // 0x0c, 1 for year 0
@@ -21,14 +24,20 @@ struct HistoryTurn {
 	int32_t* cultures;           // 0x20
 	int32_t* victory_points;     // 0x24, null unless victory points enabled (Game::flags & 0x26000)
 	CIV3_FIELDS(vtable, next, turn, year, count, players, power, scores, cultures, victory_points)
-	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 };
 
 // Histograph and top-5 cities record ("HIST", 0x00b38c60).
-struct History {
+struct History : DataIO {
 	static constexpr bool partial = true;
 
-	DataIO io;                  // 0x00, "HIST"
+	// The DataIO base: 0x00, "HIST"
+	const DataIO& io() const { return *this; }
+	History();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t turn_count;                // 0x1c
 	uint32_t players;                  // 0x20, bit per recorded player
 	HistoryTurn* first;          // 0x24

@@ -52,36 +52,34 @@ void drop(MpWaiting* self) {
 }
 
 void end(MpWaiting* self) {
-	civ3::cast<::civ3::Window*>(self)->close();
-	civ3::cast<::civ3::Window*>(self)->end_modal();
+	static_cast<::civ3::Window*>(self)->close();
+	static_cast<::civ3::Window*>(self)->end_modal();
 }
 
 } // namespace
 
 MpWaiting* mp_waiting_construct(MpWaiting* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	button_construct(&self->drop_button);
 	crt::eh_vector_constructor_iterator(&self->drop_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
-	self->form.window.vtable = CIV3_VTABLE(mp_waiting_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(mp_waiting_surface_vtable);
+	new (self) civ3::MpWaiting;
 	return self;
 }
 
 void mp_waiting_destruct(MpWaiting* self) {
-	self->form.window.vtable = CIV3_VTABLE(mp_waiting_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(mp_waiting_surface_vtable);
+	new (self) civ3::MpWaiting;
 	crt::eh_vector_destructor_iterator(&self->drop_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	button_destruct(&self->drop_button);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 void mp_waiting_draw(MpWaiting* self) {
 	// Whom it waits on is written to a line in the frame, where the
 	// original has it, as its address is passed on; the calls go below it.
 	civ3::FixedString<0x104> line{};
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds()) : nullptr;
+	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds_rect()) : nullptr;
 	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
 	line[0] = 0;
 	const int32_t player = self->player;
@@ -131,11 +129,11 @@ int32_t mp_waiting_poll(MpWaiting* self) {
 	net::poll();
 	if (seconds_since(self) != self->seconds) {
 		self->seconds = seconds_since(self);
-		civ3::cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	if (self->seconds == MpWaiting::offer && self->player != -1) {
 		Button* button = &self->drop_button;
-		if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(button))) civ3::cast<::civ3::Window*>(button)->open(0);
+		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(button))) static_cast<::civ3::Window*>(button)->open(0);
 	}
 	if (self->seconds == MpWaiting::timeout) {
 		drop(self);
@@ -151,7 +149,7 @@ MpWaiting* mp_waiting_delete(MpWaiting* self, int32_t flags) {
 }
 
 MpWaiting* mp_waiting_delete_from_surface(Surface* surface, int32_t flags) {
-	return mp_waiting_delete(civ3::cast<MpWaiting*>(Form::from_surface(surface)), flags);
+	return mp_waiting_delete(static_cast<MpWaiting*>(Form::from_surface(surface)), flags);
 }
 
 int32_t mp_waiting_static_initialize() {

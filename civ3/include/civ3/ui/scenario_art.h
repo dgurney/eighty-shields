@@ -20,7 +20,10 @@ struct UnitArt;
 struct CitizenArt {
 	static constexpr bool partial = true;
 
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	FixedString<0x104> description_templates[5]; // citizen_art_load_texts, 0x004abb40
 	FixedString<0x104> unhappiness_reasons[9];
 	FixedString<0x104> heads_file;

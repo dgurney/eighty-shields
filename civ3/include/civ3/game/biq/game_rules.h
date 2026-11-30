@@ -134,7 +134,8 @@ static_assert(sizeof(CultureLevelName) == 0x40);
 // Reset clamps most counts and percentages to ranges, which the editor's
 // setters use [guess]; the reader does not.
 struct Rules {
-	vptr vtable;                   // 0x000
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint32_t unread;                   // 0x004, of the record's length, the bytes not read
 	FixedString<32> city_level_names[3]; // 0x008, town, city and metropolis
 	int32_t* spaceship_parts;    // 0x068, the parts needed of each kind: new int[spaceship_part_count]

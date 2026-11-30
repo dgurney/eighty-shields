@@ -208,8 +208,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	constexpr uint32_t size = 16;
 	const ScratchString bytes(0x40);
 	uint8_t* const b = raw_bytes(bytes.mut_ptr());
-	const ScratchView<DataIO> storage{};
-	DataIO* io = engine::dataio_construct(storage.view());
+	DataIO storage;
+	DataIO* io = &storage;
 	io->fourcc = 0x54494e55; // "UNIT"
 	const auto fill = [&](uint32_t fourcc, uint32_t recorded) {
 		for (uint32_t i = 0; i < 0x40; ++i) b[i] = static_cast<uint8_t>(0x80 + i);
@@ -876,7 +876,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		                         .add("bix_count", civ3::scenario_bix_files().count).add("bix_players", players);
 		h.check("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		Scenario* s = &the_scenario();
-		engine::window_create(&screen->form, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
+		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		ui::scenario_screen_make_buttons(screen);
 		scenario_list::show(screen);
 		h.check("scenario_screen_list", "0x0059d220", "latest_in_other_case", Record()
@@ -893,7 +893,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		ui::scenario_screen_load_labels(screen);
 		ui::scenario_screen_load_art(screen);
 		Scenario* s = &the_scenario();
-		engine::window_create(&screen->form, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
+		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		ui::scenario_screen_make_buttons(screen);
 		scenario_list::show(screen);
 		h.check("scenario_screen_list", "0x0059d220", "no_files", Record()

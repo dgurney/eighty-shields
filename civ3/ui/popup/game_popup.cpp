@@ -23,26 +23,23 @@
 namespace civ3::ui {
 
 void construct_game_popup(GamePopup* self) {
-	popup_construct(civ3::cast<Popup*>(self));
+	popup_construct(static_cast<Popup*>(self));
 	engine::form_construct(&self->head);
-	Form* form = &civ3::cast<Popup*>(self)->form;
-	form->window.vtable = CIV3_VTABLE(popup_vtable);
-	form->surface.vtable = CIV3_VTABLE(popup_part_vtable);
+	Form* form = static_cast<Popup*>(self);
+	new (form) civ3::GamePopup;
 	self->with_advisor = 0;
 }
 
 // 0x00425a60
 void popup_destruct(GamePopup* self) {
-	Popup* popup = &self->popup;
-	Form* form = &popup->form;
-	form->window.vtable = CIV3_VTABLE(popup_base_vtable);
-	form->surface.vtable = CIV3_VTABLE(popup_part_base_vtable);
+	Popup* popup = self;
+	Form* form = popup;
+	new (form) civ3::Popup;
 	popup_reset(popup);
 	table_destruct(&popup->table);
 	popup_choices_destruct(&popup->choices_storage);
 	name_list_destruct_base(&popup->texts);
 	name_list_destruct_base(&popup->script_button_labels);
-	popup->picture_sprite.vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(&popup->picture_sprite);
 	button_destruct(&popup->cancel_button);
 	button_destruct(&popup->ok_button);
@@ -71,7 +68,7 @@ GamePopup* popup_delete(GamePopup* self, uint32_t flags) {
 }
 
 GamePopup* popup_surface_delete(Surface* self, uint32_t flags) {
-	GamePopup* popup = civ3::cast<GamePopup*>(Form::from_surface(self));
+	GamePopup* popup = static_cast<GamePopup*>(Form::from_surface(self));
 	popup_destruct(popup);
 	if (flags & 1) crt::operator_delete(popup);
 	return popup;
@@ -84,7 +81,7 @@ GamePopup* game_popup_delete(GamePopup* self, uint32_t flags) {
 }
 
 GamePopup* game_popup_surface_delete(Surface* self, uint32_t flags) {
-	GamePopup* popup = civ3::cast<GamePopup*>(Form::from_surface(self));
+	GamePopup* popup = static_cast<GamePopup*>(Form::from_surface(self));
 	game_popup_destruct(popup);
 	if (flags & 1) crt::operator_delete(popup);
 	return popup;

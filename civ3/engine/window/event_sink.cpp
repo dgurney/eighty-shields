@@ -176,7 +176,7 @@ uint32_t window_drag(Window* w, int32_t input_x, int32_t input_y) {
 		narrowest(true);
 		break;
 	}
-	if (resized) civ3::cast<Window*>(w->routing_root)->resize(at(r) - at(l), at(b) - at(t), 0, 0);
+	if (resized) static_cast<Window*>(w->routing_root)->resize(at(r) - at(l), at(b) - at(t), 0, 0);
 	invalidated(after);
 	civ3::set_rect(before, civ3::get_rect(before).united(civ3::get_rect(after)));
 	// The picture popup's companion (0x0049f8e0) moves only with a framed caption.

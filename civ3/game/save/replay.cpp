@@ -67,27 +67,13 @@ void push_back(ListNode* head, void* value) {
 ReplayTurn* new_turn() {
 	ReplayTurn* t{civ3::cast<ReplayTurn*>(civ3::crt::operator_new(sizeof(ReplayTurn)))};
 	if (!t) return t;
-	civ3::engine::dataio_construct(&t->io);
-	t->entries_allocator = 0;
-	t->entries = new_head();
-	t->entry_count = 0;
-	t->io.vtable = CIV3_VTABLE(replay_turn_vtable);
-	t->unknown_20 = 1;
-	t->cursor = t->entries->next;
-	t->io.fourcc = make_fourcc(::source_literals::str_rplt.get());
-	return t;
+	return new (t) ReplayTurn;
 }
 
 ReplayEntry* new_entry() {
 	ReplayEntry* e{civ3::cast<ReplayEntry*>(civ3::crt::operator_new(sizeof(ReplayEntry)))};
 	if (!e) return e;
-	civ3::engine::dataio_construct(&e->io);
-	e->x = 0;
-	e->y = 0;
-	e->io.vtable = CIV3_VTABLE(replay_entry_vtable);
-	e->text = nullptr;
-	e->io.fourcc = make_fourcc(::source_literals::str_rple.get());
-	return e;
+	return new (e) ReplayEntry;
 }
 
 ReplayTurn* turn_of(ListNode* node) { return civ3::cast<ReplayTurn*>(node->value); }
@@ -144,9 +130,9 @@ void entry_fields(ReplayEntry* e, const civ3::SavedFields& fields) {
 }
 
 void set_entry_block(ReplayEntry* e) {
-	e->io.block_begin = &e->kind;
-	e->io.block_end = &e->other;
-	e->io.size = entry_payload_size;
+	e->block_begin = &e->kind;
+	e->block_end = &e->other;
+	e->size = entry_payload_size;
 }
 
 } // namespace
@@ -174,10 +160,10 @@ void clear(Replay* r) {
 		ReplayTurn* t = turn_of(node);
 		for (ListNode* e = t->entries->next; e != t->entries; e = e->next) {
 			ReplayEntry* entry(civ3::cast<ReplayEntry*>(e->value));
-			if (entry) entry->delete_with(1);
+			if (entry) entry->delete_this(1);
 		}
 		free_nodes(t->entries, t->entry_count);
-		t->delete_with(1);
+		t->delete_this(1);
 	}
 	free_nodes(r->turns, r->turn_count);
 	add_first_turn(r);
@@ -190,14 +176,13 @@ void destruct_turn(ReplayTurn* t) {
 	crt::operator_delete(t->entries);
 	t->entries = nullptr;
 	t->entry_count = 0;
-	civ3::engine::dataio_destruct(&t->io);
+	civ3::engine::dataio_destruct(t);
 }
 uint32_t destruct_entry(ReplayEntry* e) {
-	e->io.vtable = CIV3_VTABLE(replay_entry_vtable);
 	if (e->text) crt::operator_delete(e->text);
 	e->x = -1;
 	e->y = -1;
-	civ3::engine::dataio_destruct(&e->io);
+	civ3::engine::dataio_destruct(e);
 	return 0xffff;
 }
 
@@ -207,11 +192,30 @@ namespace civ3::replay {
 
 // The log's byte at 0x1c and its first turn's at 0x24 are a byte of the
 // original's frame that nothing set, which nothing reads either.
-Replay* construct(Replay* r) {
-	civ3::engine::dataio_construct(&r->io);
+Replay* construct(Replay* r) { return new (r) Replay; }
+
+} // namespace civ3::replay
+
+// A turn as the original's constructors inline it, but for its turn: the
+// DataIO's, its list of entries and its record's FOURCC.
+civ3::ReplayTurn::ReplayTurn() {
+	entries_allocator = 0;
+	entries = new_head();
+	entry_count = 0;
+	unknown_20 = 1;
+	cursor = entries->next;
+	fourcc = make_fourcc(::source_literals::str_rplt.get());
+}
+civ3::ReplayEntry::ReplayEntry() {
+	x = 0;
+	y = 0;
+	text = nullptr;
+	fourcc = make_fourcc(::source_literals::str_rple.get());
+}
+civ3::Replay::Replay() {
+	Replay* r = this;
 	r->turns = new_head();
 	r->turn_count = 0;
-	r->io.vtable = CIV3_VTABLE(replay_vtable);
 	// The two lists' allocators, which the original's inlined constructors
 	// take from a byte of its frame that nothing set (0x0058b137,
 	// 0x0058b184); nothing reads them.
@@ -223,20 +227,20 @@ Replay* construct(Replay* r) {
 	first->turn = 0;
 	push_back(r->turns, first);
 	r->turn_count += 1;
-	r->io.fourcc = make_fourcc(::source_literals::str_rpls.get());
-	return r;
+	r->fourcc = make_fourcc(::source_literals::str_rpls.get());
 }
+
+namespace civ3::replay {
 
 // The clear deletes the turns and their entries and adds a first turn,
 // which the nodes' deletion here leaves allocated.
 void destruct(Replay* r) {
-	r->io.vtable = CIV3_VTABLE(replay_vtable);
 	clear(r);
 	free_nodes(r->turns, r->turn_count);
 	crt::operator_delete(r->turns);
 	r->turns = nullptr;
 	r->turn_count = 0;
-	civ3::engine::dataio_destruct(&r->io);
+	civ3::engine::dataio_destruct(r);
 }
 
 // The turns up to the game's added (0x0058b7b0, which add inlines): their
@@ -323,7 +327,7 @@ static_assert(sizeof(LogHeader) == 8);
 
 // The FOURCC and the count of turns, then the turns.
 int32_t write(Replay* r, uint8_t* bytes) {
-	civ3::store(civ3::raw_bytes(bytes), LogHeader{r->io.fourcc, r->turn_count});
+	civ3::store(civ3::raw_bytes(bytes), LogHeader{r->fourcc, r->turn_count});
 	return each<true>(r->cursor, r->turns, bytes + 8, 8);
 }
 
@@ -333,14 +337,14 @@ int32_t write(Replay* r, uint8_t* bytes) {
 // is read from, the original's argument slot.
 int32_t read(Replay* r, uint8_t* bytes) {
 	const LogHeader header = civ3::load<LogHeader>(civ3::raw_bytes(bytes));
-	if (r->io.fourcc != header.fourcc) return 0;
+	if (r->fourcc != header.fourcc) return 0;
 	const int32_t count = header.turn_count;
 	uint8_t* at = bytes + 8;
 	int32_t total = 8;
 	clear(r);
 	for (int32_t i = 0; i < count; ++i) {
 		ReplayTurn* t = new_turn();
-		const int32_t n = static_cast<int32_t>(t->io.read(at));
+		const int32_t n = static_cast<int32_t>(t->read(at));
 		push_back(r->turns, t);
 		r->turn_count += 1;
 		if (n <= 0) return 0;
@@ -356,7 +360,7 @@ int32_t size(Replay* r) { return each<false>(r->cursor, r->turns, nullptr, 8); }
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
 int32_t write_turn(ReplayTurn* t, uint8_t* bytes) {
-	const int32_t n = static_cast<int32_t>(write_saved_record(&t->io, t, turn_block, civ3::raw_bytes(bytes)));
+	const int32_t n = static_cast<int32_t>(write_saved_record(t, t, turn_block, civ3::raw_bytes(bytes)));
 	civ3::store(civ3::raw_bytes(bytes) + n, static_cast<int32_t>(t->entry_count));
 	return each<true>(t->cursor, t->entries, bytes + n + 4, n + 4);
 }
@@ -364,13 +368,13 @@ int32_t write_turn(ReplayTurn* t, uint8_t* bytes) {
 // As the log's read, each entry added (the count up) before its read's
 // result is tested; the entries are appended to those the turn has.
 int32_t read_turn(ReplayTurn* t, uint8_t* bytes) {
-	const int32_t n = static_cast<int32_t>(read_saved_record(&t->io, t, turn_block, civ3::raw_bytes(bytes)));
+	const int32_t n = static_cast<int32_t>(read_saved_record(t, t, turn_block, civ3::raw_bytes(bytes)));
 	const int32_t count = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n);
 	uint8_t* at = bytes + n + 4;
 	int32_t total = n + 4;
 	for (int32_t i = 0; i < count; ++i) {
 		ReplayEntry* e = new_entry();
-		const int32_t m = static_cast<int32_t>(e->io.read(at));
+		const int32_t m = static_cast<int32_t>(e->read(at));
 		push_back(t->entries, e);
 		t->entry_count += 1;
 		if (m <= 0) return 0;
@@ -382,8 +386,8 @@ int32_t read_turn(ReplayTurn* t, uint8_t* bytes) {
 }
 
 int32_t turn_size(ReplayTurn* t) {
-	t->io.set_block(t, turn_block);
-	const int32_t n = static_cast<int32_t>(civ3::engine::dataio_record_size(&t->io));
+	t->set_block(t, turn_block);
+	const int32_t n = static_cast<int32_t>(civ3::engine::dataio_record_size(t));
 	if (n <= 0) return 0;
 	return each<false>(t->cursor, t->entries, nullptr, n + 4);
 }
@@ -391,7 +395,7 @@ int32_t turn_size(ReplayTurn* t) {
 int32_t write_entry(ReplayEntry* e, uint8_t* bytes) {
 	set_entry_block(e);
 	uint8_t* const record = civ3::raw_bytes(bytes);
-	civ3::store(record, civ3::RecordHeader{e->io.fourcc, e->io.size});
+	civ3::store(record, civ3::RecordHeader{e->fourcc, e->size});
 	entry_fields(e, {record + DataIO::header, entry_payload_size, true});
 	constexpr uint32_t n = DataIO::header + entry_payload_size;
 	if (char* const text = e->text) {
@@ -406,7 +410,7 @@ int32_t write_entry(ReplayEntry* e, uint8_t* bytes) {
 int32_t read_entry(ReplayEntry* e, uint8_t* bytes) {
 	set_entry_block(e);
 	uint8_t* const record = civ3::raw_bytes(bytes);
-	const auto size = engine::dataio_payload_size(&e->io, record);
+	const auto size = engine::dataio_payload_size(e, record);
 	if (!size) return 0;
 	entry_fields(e, {record + DataIO::header, std::min(*size, entry_payload_size), false});
 	const uint32_t n = DataIO::header + *size;
@@ -424,7 +428,7 @@ int32_t read_entry(ReplayEntry* e, uint8_t* bytes) {
 
 int32_t entry_size(ReplayEntry* e) {
 	set_entry_block(e);
-	const uint32_t n = civ3::engine::dataio_record_size(&e->io);
+	const uint32_t n = civ3::engine::dataio_record_size(e);
 	if (!n) return 0;
 	char* const text = e->text;
 	return static_cast<int32_t>(n + (text ? text_size(text) : 1));

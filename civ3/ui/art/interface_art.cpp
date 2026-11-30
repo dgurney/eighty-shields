@@ -138,7 +138,6 @@ uint32_t font_table_static_initialize() {
 }
 
 void font_table_static_destroy() {
-	font_table().vtable = CIV3_VTABLE(font_table_vtable);
 	engine::font_table_release(&font_table());
 }
 
@@ -203,7 +202,7 @@ void units_load_art() {
 	Art art;
 	Sprite*& icons = the_unit_icons();
 	if (Sprite* first = icons; first) {
-		first->delete_vector(3);
+		first->delete_with(3);
 		icons = 0;
 	}
 	if (the_scenario().unit_type_count) {
@@ -350,7 +349,6 @@ void improvement_art_load(const char* file) {
 	}
 	engine::text_reader_close(reader);
 	engine::surface_destruct(surface);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	engine::text_reader_base_destruct(reader);
 }
 
@@ -420,7 +418,6 @@ void improvement_art_destruct(ImprovementArt* self) {
 	}
 	for (char** const array : {self->small, self->large})
 		if (array) crt::operator_delete(array);
-	self->sprite.vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(&self->sprite);
 }
 
@@ -541,7 +538,6 @@ void main_gui_load_art(MainGui* self) {
 		art.cut(&list(right), 0x2b, 0x32, 0x28, 0x1e, flag);
 		art.release();
 	}
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	engine::text_reader_base_destruct(reader);
 }
 

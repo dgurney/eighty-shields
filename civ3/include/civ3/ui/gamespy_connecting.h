@@ -16,8 +16,15 @@ namespace civ3 {
 
 // The popup (vtables 0x0066ccf0 and, of its surface, 0x0066ccdc), 0xcec
 // bytes.
-struct GamespyConnecting {
-	Form form;                  // 0x000
+struct GamespyConnecting : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Button cancel_button;       // 0x574
 	Sprite cancel_sprites[3];   // 0xc48, the button's images
 	UiRect rect;                // 0xccc, the popup's place, centred on the screen
@@ -29,7 +36,7 @@ struct GamespyConnecting {
 	uint8_t answered;                  // 0xce5
 	uint8_t pad_ce6[2];
 	int32_t success;                   // 0xce8, the callback's
-	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, started, seconds, connected, answered, success)
+	CIV3_FIELDS(cancel_button, cancel_sprites, rect, started, seconds, connected, answered, success)
 
 	// The seconds it waits for the connect.
 	static constexpr int32_t timeout = 120;

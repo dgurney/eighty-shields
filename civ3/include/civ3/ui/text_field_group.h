@@ -8,29 +8,34 @@
 // provide the group's window and the list of text drawn before the fields.
 namespace civ3 {
 
-struct TextFieldGroup {
-	vptr vbtable;
+struct TextFieldGroup : virtual Form, virtual ListBoxBase {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	void delete_instance(uint32_t) override;
+	void advance_focus() override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 	TextField* fields[10];
 	const char* labels[10];
 	uint32_t limits[10];
 	int32_t widest_name;
 	int32_t widest_label;
 	uint32_t unknown_84;
-	CIV3_FIELDS(vbtable, fields, labels, limits, widest_name, widest_label, unknown_84)
+	CIV3_FIELDS(fields, labels, limits, widest_name, widest_label, unknown_84)
 
-	static const uint32_t count, form_at, part_at;
-	static TextFieldGroup* from_form(Form* form) { return civ3::containing<TextFieldGroup*>(form, form_at); }
-	static TextFieldGroup* from_part(ListBoxBase* part) { return civ3::containing<TextFieldGroup*>(part, part_at); }
-	// Fixed storage used by the complete object's deleting thunks.
-	Form* fixed_form() const { return civ3::member_at<Form*>(*this, form_at); }
-	ListBoxBase* fixed_part() const { return civ3::member_at<ListBoxBase*>(*this, part_at); }
+	static const uint32_t count;
+	static TextFieldGroup* from_form(Form* form) { return dynamic_cast<TextFieldGroup*>(form); }
+	static TextFieldGroup* from_part(ListBoxBase* part) { return dynamic_cast<TextFieldGroup*>(part); }
+	Form* fixed_form() { return this; }
+	ListBoxBase* fixed_part() { return this; }
 
-	Form* form() const { return civ3::virtual_base<Form*>(&vbtable, 1); }
-	ListBoxBase* part() const { return civ3::virtual_base<ListBoxBase*>(&vbtable, 2); }
+	Form* form() { return this; }
+	ListBoxBase* part() { return this; }
 };
 inline constexpr uint32_t TextFieldGroup::count = 10;
-inline constexpr uint32_t TextFieldGroup::form_at = offsetof(CompleteListControl<TextFieldGroup>, form);
-inline constexpr uint32_t TextFieldGroup::part_at = offsetof(CompleteListControl<TextFieldGroup>, part);
 
 } // namespace civ3
 

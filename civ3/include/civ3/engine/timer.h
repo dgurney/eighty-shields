@@ -18,7 +18,8 @@ template <auto Fn> TimerCallback timer_callback() { return code_of<Fn>().templat
 template <auto Fn> TimerMethod timer_method() { return code_of<Fn>().template as<uint32_t(Word, Word)>(); }
 
 struct EngineTimer {
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	Code<uint32_t()> direct_callback;
 	uint32_t flags;
 	uint32_t id;

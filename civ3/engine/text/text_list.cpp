@@ -10,9 +10,9 @@
 
 #include <cstring>
 
-uint32_t civ3::engine::text_list_fill_item(civ3::NameList* list, civ3::PictureItem* item) {
-	item->picture = civ3::cast<civ3::Sprite*>(list->name);
-	const char* const source = list->unknown_20.pointer<const char>();
+uint32_t civ3::engine::text_list_fill_item(civ3::PictureList* list, civ3::PictureItem* item) {
+	item->picture = list->picture;
+	const char* const source = list->text;
 	if (!source) item->text = nullptr;
 	else {
 		const uint32_t length = static_cast<uint32_t>(std::strlen(source)) + 1;
@@ -23,10 +23,10 @@ uint32_t civ3::engine::text_list_fill_item(civ3::NameList* list, civ3::PictureIt
 		if (!buffer) return 4;
 		std::memcpy(civ3::raw_bytes(buffer), source, length);
 	}
-	item->kind = list->tag;
+	item->kind = list->kind;
 	return 0;
 }
-uint32_t civ3::engine::text_list_free_item(civ3::NameList* list, civ3::PictureItem* item) {
+uint32_t civ3::engine::text_list_free_item(civ3::PictureList* list, civ3::PictureItem* item) {
 	if (!list->arena) {
 		char* const text = item->text;
 		if (text) civ3::crt::free(text);

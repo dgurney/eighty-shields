@@ -13,8 +13,12 @@
 namespace civ3 {
 
 // Serialized FAXX record at ForeignAdvisor+0x5b8.
-struct ForeignRecord {
-	civ3::DataIO io;      // 0x00, "FAXX"
+struct ForeignRecord : DataIO {
+	// The DataIO base: 0x00, "FAXX"
+	const DataIO& io() const { return *this; }
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
 	int32_t mode;                      // 0x1c, active checkbox group (0 or 1)
 	int32_t compared[8];               // 0x20, compared player ids, -1 for none
 	uint8_t compared_flags[8];         // 0x40
@@ -39,9 +43,29 @@ ForeignAdvisor* foreign_advisor_base_delete(Surface* surface, uint32_t flags);
 ForeignAdvisor* foreign_advisor_dataio_delete(DataIO* record, uint32_t flags);
 uint32_t window_scroll_tracked(Window* self, uint32_t bar, uint32_t position);
 
-struct ForeignAdvisor {
+struct ForeignAdvisor : Advisor {
 	static constexpr bool partial = true;
-	Advisor advisor;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t kind() override;
+	uint8_t may_close() override;
+	uint8_t show_self() override;
 	ForeignRecord record;
 	FixedString<0x104> labels[46];
 	uint8_t first_input;
@@ -81,15 +105,14 @@ struct ForeignAdvisor {
 	CheckBox check_boxes[9];
 	ScrollBar deals_bar;
 	int16_t deals_of;
-	Form* form() { return &advisor.form; }
-	CIV3_FIELDS(advisor, record, labels, first_input, fonts, highlight, highlight_hover, relation_colors, leader_xs, leader_ys, line_counts, said, best_unit,
+	Form* form() { return this; }
+	CIV3_FIELDS(record, labels, first_input, fonts, highlight, highlight_hover, relation_colors, leader_xs, leader_ys, line_counts, said, best_unit,
 	            hover_leader, shown_leader, hover_tab, shown_tab, cursor_set, deals_scroll, in_diplomacy, spoken,
 	            hover_all, hover_none, was_all, was_none, sounded, tab_boxes, leader_boxes, box_all, box_none,
 	            more_civs_box, more_civs_button, close_button, check_boxes, deals_bar, deals_of)
-	CIV3_VIRTUAL(kind, Advisor::kind_slot, int32_t())
 
 	static ForeignAdvisor* from_record_io(DataIO* io) {
-		return civ3::containing<ForeignAdvisor*>(io, uint32_t{offsetof(ForeignAdvisor, record) + offsetof(ForeignRecord, io)});
+		return civ3::containing<ForeignAdvisor*>(static_cast<ForeignRecord*>(io), uint32_t{offsetof(ForeignAdvisor, record)});
 	}
 };
 

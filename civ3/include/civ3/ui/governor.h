@@ -26,15 +26,16 @@ namespace civ3 {
 // governor_picker_vtable): a picker that knows which of the dialog's rows
 // and columns it is, whose open (slot 0) and choice (slot 8) are the
 // dialog's.
-struct GovernorPicker {
-	Picker base;              // 0x0000, the Picker
+struct GovernorPicker : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
 	// The control's id: of the General tab's choices 0 to 6 and of their
 	// cities 7 to 13, of the Production tab's choices 14 to 28 and of their
 	// cities 29 to 43; 0 from the constructor.
 	int32_t id;                        // 0x34bc
-	CIV3_FIELDS(base, id)
+	CIV3_FIELDS(id)
 
-	Picker* picker() const { return civ3::cast<Picker*>(this); }
 
 	static const uint32_t size;
 };
@@ -43,8 +44,16 @@ inline constexpr uint32_t GovernorPicker::size = sizeof(GovernorPicker);
 // The dialog (constructor 0x0053ab00, vtables 0x0066ce90 and, of its
 // surface, 0x0066ce78), 0x943d8 bytes: the global `governor`, whose dialog
 // only the city screen and the main screen open.
-struct Governor {
-	Form form;                  // 0x00000
+struct Governor : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	CheckBox defaults_box;      // 0x00574, "Default Setting for New Cities"
 	Sprite sprite_c08;          // 0x00c08, which the constructor constructs and nothing draws
 	int32_t city;                      // 0x00c34, the city's id (governor_city), which the callers set
@@ -74,7 +83,7 @@ struct Governor {
 	UiRect production_tab_rect; // 0x943a8
 	UiRect ok_rect;             // 0x943b8
 	UiRect close_rect;          // 0x943c8
-	CIV3_FIELDS(form, defaults_box, sprite_c08, city, hover_tab, hover_tab_shown, hover_button, ok_sprite, close_sprite,
+	CIV3_FIELDS(defaults_box, sprite_c08, city, hover_tab, hover_tab_shown, hover_button, ok_sprite, close_sprite,
 	            texts, tab, general_pickers, production_pickers, general, production, open_picker, general_tab_rect,
 	            production_tab_rect, ok_rect, close_rect)
 

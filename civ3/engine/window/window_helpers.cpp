@@ -54,7 +54,7 @@ uint32_t civ3::engine::window_clear_caption_buttons(civ3::Window* window) {
 civ3::Surface* civ3::engine::window_frame_surface(civ3::Window* window, const uint32_t which) {
 	window->draw_frame_surfaces(static_cast<int32_t>(which));
 	static constexpr uint32_t slots[] = {0, 1, 3, 2};
-	return civ3::cast<Surface*>(which < 4 ? window->frame_surfaces[static_cast<int32_t>(slots[which])] : 0);
+	return static_cast<Surface*>(which < 4 ? window->frame_surfaces[static_cast<int32_t>(slots[which])] : 0);
 }
 // The tooltip's rectangle presented again while one is shown.
 uint32_t civ3::engine::window_present_pending() {
@@ -63,11 +63,11 @@ uint32_t civ3::engine::window_present_pending() {
 }
 // A form's fill of a rectangle of its surface.
 uint32_t civ3::engine::window_fill_rect(Form* form, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour) {
-	return surface_fill(&form->surface, x, y, width, height, colour);
+	return surface_fill(form, x, y, width, height, colour);
 }
 // A form's slot 0x134, which the window's frame drawing is.
 void civ3::engine::form_draw_frame(Form* form) {
-	window_draw_frame(&form->window);
+	window_draw_frame(form);
 }
 // Which part of the window's frame the point (x, y) of its frame's
 // coordinates is on, for the pointer's resize and move: a corner (13 top

@@ -1,5 +1,6 @@
 // Keyed, shaded, and filtered sprite draws (sprite slots 0x74, 0x7c, 0x84).
 
+#include "civ3/engine/flc.h"
 #include "jgl/blit.h"
 #include "jgl/state.h"
 #include "jgl/sprite.h"
@@ -41,7 +42,7 @@ struct OwnPalette {
 // a holder.
 Palette* palette_of(Sprite* sprite) {
 	Palette* palette = sprite->palette;
-	return palette ? palette : global_palette_holder()->palette;
+	return palette ? palette : global_palette_holder()->jgl_palette;
 }
 
 // What the 8-bit draws onto 16 bits ask for before their walk: the sprite's

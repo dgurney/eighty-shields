@@ -23,7 +23,7 @@
 
 namespace civ3::ui::diplomacy_screen {
 
-inline Surface* surface_of(DiplomacyForm* self) { return &self->form.surface; }
+inline Surface* surface_of(DiplomacyForm* self) { return self; }
 
 // Whether the other party is played by a person.
 inline bool with_person(DiplomacyForm* self) {

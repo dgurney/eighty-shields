@@ -23,7 +23,16 @@ struct LiteralRecord {
 // Constant-initialized head so static initializers can register in any order.
 inline constinit const LiteralRecord* literals = nullptr;
 
-template <uint32_t Id, class T> inline T variable{};
+// An object C++ never constructs or destroys: the start-up constructs the
+// original's objects where the original does, and its exit destroys them.
+// Its bytes are zero until then.
+template <class T> union Unconstructed {
+	T value;
+	constexpr Unconstructed() {}
+	~Unconstructed() {}
+};
+
+template <uint32_t Id, class T> inline Unconstructed<T> variable;
 
 struct GlobalRecord {
 	uint32_t identity;

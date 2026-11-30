@@ -84,8 +84,8 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 	const auto whole = [&](Sprite* sprite) {
 		uint32_t width = 0, height = 0;
 		if (surface->jgl_surface) {
-			height = drawing_surface(surface)->height();
-			if (surface->jgl_surface) width = drawing_surface(surface)->width();
+			height = drawing_surface(surface)->get_height();
+			if (surface->jgl_surface) width = drawing_surface(surface)->get_width();
 		}
 		engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	};
@@ -96,7 +96,7 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(&self->form, (sw - splash_w) / 2, (sh - splash_h) / 2, splash_w, splash_h, nullptr, splash_style, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_create(self, (sw - splash_w) / 2, (sh - splash_h) / 2, splash_w, splash_h, nullptr, splash_style, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	self->city = city;
 	self->building = building;
 	self->fade = 0.0f;
@@ -152,23 +152,22 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 	const auto make_button = [&](Button* button, int32_t id, int32_t x, int32_t y, Sprite* size, Sprite (&images)[3]) {
 		civ3::ui::button_create(button, nullptr, id, x, y, size->width, size->height, self, 0);
 		for (uint32_t k = 0; k < 3; ++k) button->images[k] = &images[k];
-		button->control.form.window.close();
+		button->close();
 	};
 	make_button(&self->eye_button, 0, 0x288, 0x21a, &wonder_splash_eye_sprite(), self->eye);
 	auto& close_images = close_button_sprites();
 	make_button(&self->close_button, 1, 0x2a6, 0x26c, &close_images[0], close_images);
 	self->fade_started = platform::timer::milliseconds();
 	civ3::game::play_sound_effect(splash_sound);
-	civ3::ui::window_open(&self->form.window, 0);
+	civ3::ui::window_open(self, 0);
 	if (civ3::the_scenario().game_setup.unknown_1a72) {
-		self->eye_button.control.form.window.close();
+		self->eye_button.close();
 	} else {
-		self->eye_button.control.form.window.open(0);
+		self->eye_button.open(0);
 	}
-	self->close_button.control.form.window.open(0);
+	self->close_button.open(0);
 	ui::close_popups(false);
-	self->form.window.run(0, 0, 0);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
+	self->run(0, 0, 0);
 	civ3::engine::text_reader_base_destruct(reader);
 	civ3::engine::surface_destruct(surface);
 }
@@ -181,12 +180,12 @@ namespace {
 void close_splash(WonderSplash* self) {
 	for (Sprite** picture : {&self->picture, &self->background}) {
 		if (!*picture) continue;
-		(*picture)->scalar_deleting_destructor(1);
+		(*picture)->delete_with(1);
 		*picture = nullptr;
 	}
-	self->form.window.close();
-	self->form.window.end_modal();
-	civ3::engine::form_reset(&self->form);
+	self->close();
+	self->end_modal();
+	civ3::engine::form_reset(self);
 }
 
 bool in_movie(WonderSplash* self, int32_t x, int32_t y) {
@@ -229,7 +228,7 @@ int32_t wonder_movie_idle(WonderSplash* self) {
 	    platform::timer::milliseconds() - self->fade_started > 0x50) {
 		const float fade = self->fade;
 		self->fade = static_cast<float>(static_cast<double>(fade) + 0.0625);
-		self->form.window.refresh();
+		self->refresh();
 		self->fade_started = platform::timer::milliseconds();
 	}
 	return 1;
@@ -240,12 +239,12 @@ int32_t wonder_movie_idle(WonderSplash* self) {
 void wonder_movie_mouse_move(WonderSplash* self, int32_t x, int32_t y) {
 	if (in_movie(self, x, y)) {
 		if (!(the_game().preferences & 0x80000) || self->city_cursor_set) return;
-		engine::window_set_cursor_image(&self->form.window, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
+		engine::window_set_cursor_image(self, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
 		self->city_cursor_set = 1;
 		return;
 	}
 	if (!self->city_cursor_set) return;
-	civ3::engine::window_set_cursor(&self->form.window, 0x7f00);
+	civ3::engine::window_set_cursor(self, 0x7f00);
 	self->city_cursor_set = 0;
 }
 

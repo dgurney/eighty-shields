@@ -129,7 +129,7 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 
 void map_message_draw(MapMessage* self, Surface* surface, Surface* screen) {
 	JglSurface* drawing = drawing_surface(surface);
-	const uint32_t fill = drawing ? drawing->colour_key() : 0xff;
+	const uint32_t fill = drawing ? drawing->get_clear_colour() : 0xff;
 	Clip* rect = civ3::cast<Clip*>(self->rect);
 	engine::surface_fill_rect(surface, rect, fill);
 	engine::surface_fill_pattern(surface, rect, screen, 0x28, the_scenario().explosion_palette);
@@ -173,8 +173,8 @@ int32_t* map_message_rect(MapMessage* self) {
 }
 
 MapMessage* map_message_construct(MapMessage* self) {
+	new (self) MapMessage;
 	engine::timer_construct(&self->timer);
-	self->vtable = CIV3_VTABLE(map_message_vtable);
 	self->waiting = 0;
 	self->lowered = 0;
 	self->on_screen = 0;

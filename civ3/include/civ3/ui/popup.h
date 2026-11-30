@@ -1,7 +1,6 @@
 #pragma once
 
 #include "civ3/game/interface.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/guest/word.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
@@ -50,70 +49,129 @@ static_assert(offsetof(PopupDefaults, button_text_colors) == 0x4c);
 static_assert(offsetof(PopupDefaults, button_setting_5fc) == 0x7c);
 static_assert(sizeof(PopupDefaults) == 0x8c);
 
-// The controls share a form and a list part (popup_choices_construct,
-// 0x00619150). The list box, radio list and check box views include their
-// stand-alone virtual bases, so only their own storage is reserved here.
-struct PopupChoicesStorage {
-	ListBoxFields list;
-	RadioListFields radio;
-	CheckBoxFields check;
-	ChoiceGrid grid;
-	TextFieldGroup text_fields;
+// The popup's choices (popup_choices_construct, 0x00619150): its list
+// box, radio list, check box, picture grid and text fields, which share one
+// form and one list part; `kind` says which of them is shown.
+struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
+	Vtable list_box_class() const override;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	uint32_t attach_window(Window*) override;
+	Window* inherited_scroll_bar() override;
+	Window* detach_scroll_bar(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	uint32_t input_move(int32_t, int32_t, uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void input_key(uint32_t, uint32_t) override;
+	uint32_t input_character(uint32_t) override;
+	void input_left_down(uint32_t, int32_t, int32_t, uint32_t) override;
+	uint32_t input_left_up(int32_t, int32_t, uint32_t) override;
+	void input_right_down(uint32_t, int32_t, int32_t, uint32_t) override;
+	uint32_t input_right_up(int32_t, int32_t, uint32_t) override;
+	int32_t hit_frame(int32_t, int32_t) override;
+	void button_hovered(int32_t, uint32_t) override;
+	uint32_t button_repeated(int32_t) override;
+	void button_released(int32_t) override;
+	void button_pressed(int32_t) override;
+	void button_state(int32_t, int32_t) override;
+	uint32_t draw_button_text(Window*, const char*, int32_t) override;
+	void menu_to_screen(int32_t*, int32_t*) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void advance_focus() override;
+	uint32_t region_mouse_move(uint32_t, uint32_t, UiRect*) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	void alternate_mouse_move(uint32_t, uint32_t) override;
+	uint32_t follow_number_link(uint32_t, int32_t) override;
+	uint32_t follow_name_link(uint32_t, const char*) override;
+	uint32_t release_key(uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	ScrollBar* make_scroll_bar() override;
+	uint32_t translate_control_value(uint32_t) override;
+	uint32_t draw_control_background(Window*) override;
+	uint32_t draw_control_row(Window*, int32_t, uint32_t, UiRect*) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	void list_selection_notice(int32_t, uint32_t) override;
+	void list_selection(int32_t) override;
+	void list_row_notice(int32_t, uint32_t) override;
+	void list_row_chosen(int32_t) override;
+	void adjust_resize(int32_t*, int32_t*, uint32_t*) override;
+	void resized(uint32_t, uint32_t) override;
+	uint32_t has_drawing_surface() override;
+	void draw_frame() override;
+	void draw_frame_surfaces(int32_t) override;
+	void present_frame_part(Surface*, int32_t) override;
+	void paint_surface(UiRect*) override;
+	void paint_frame(UiRect*, int32_t) override;
+	uint32_t close() override;
+	void closing() override;
+	uint32_t end_modal() override;
+	void focus(Window*) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	uint32_t open(uint32_t) override;
+	void opening() override;
+	void paint() override;
+	uint32_t present() override;
+	uint32_t refresh() override;
+	void released() override;
+	void reset() override;
+	uint32_t resize(int32_t, int32_t, uint32_t, uint32_t) override;
+	int32_t run(uint32_t, uint32_t, uint32_t) override;
+	int32_t run_polled(uint32_t, Code<uint32_t()>, Window*) override;
+	void set_focus(uint32_t) override;
+	void draw_caption(const char*, Surface*) override;
+	uint32_t frame_extent() override;
+	uint32_t region_left_double_click(uint32_t, uint32_t, UiRect*) override;
+	void alternate_left_double_click(uint32_t, uint32_t) override;
+	uint32_t region_right_double_click(uint32_t, uint32_t, UiRect*) override;
+	void right_double_click(uint32_t, uint32_t) override;
+	void alternate_right_double_click(uint32_t, uint32_t) override;
+	uint32_t region_left_up(uint32_t, uint32_t, UiRect*) override;
+	void alternate_left_up(uint32_t, uint32_t) override;
+	uint32_t region_left_down(uint32_t, uint32_t, UiRect*) override;
+	void alternate_left_down(uint32_t, uint32_t) override;
+	uint32_t region_left_released(uint32_t, uint32_t, UiRect*) override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void alternate_left_released(uint32_t, uint32_t) override;
+	uint32_t region_right_up(uint32_t, uint32_t, UiRect*) override;
+	void right_up(uint32_t, uint32_t) override;
+	void alternate_right_up(uint32_t, uint32_t) override;
+	uint32_t region_right_down(uint32_t, uint32_t, UiRect*) override;
+	void right_down(uint32_t, uint32_t) override;
+	void alternate_right_down(uint32_t, uint32_t) override;
+	uint32_t region_right_released(uint32_t, uint32_t, UiRect*) override;
+	void right_released(uint32_t, uint32_t) override;
+	void alternate_right_released(uint32_t, uint32_t) override;
+	Window* delegate_window() override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
+	uint32_t make(int32_t, int32_t, int32_t, uint32_t) override;
+	uint32_t release() override;
 	uint32_t kind;
-	intptr_t form_displacement;
-	Form form;
-	intptr_t part_displacement;
-	ListBoxBase part;
-	CIV3_FIELDS(list, radio, check, grid, text_fields, kind, form, part)
-	Vtable& vtable() { return list.vtable; }
-	Vtable& list_vbtable() { return list.vbtable; }
-	Vtable& radio_vbtable() { return radio.vbtable; }
-	Vtable& check_box_vbtable() { return check.vbtable; }
+	CIV3_FIELDS(kind)
 
 	enum Kind : uint32_t { check_kind = 1, list_kind = 2, text_kind = 4, grid_kind = 8, radio_kind = 16 };
 	static constexpr uint32_t kind_mask = check_kind | list_kind | text_kind | grid_kind | radio_kind;
 
-	ListBox* list_box() const { return civ3::cast<ListBox*>(this); }
-	RadioList* radio_list() { return civ3::cast<RadioList*>(radio_vbtable()); }
-	CheckBox* check_box() { return civ3::cast<CheckBox*>(check_box_vbtable()); }
+	ListBox* list_box() { return this; }
+	RadioList* radio_list() { return this; }
+	CheckBox* check_box() { return this; }
+	ChoiceGrid* grid() { return this; }
+	TextFieldGroup* text_fields() { return this; }
+	Form* virtual_form() { return this; }
+	ListBoxBase* virtual_part() { return this; }
 
-	Form* virtual_form() { return civ3::virtual_base<Form*>(&list_vbtable(), 1); }
-	ListBoxBase* virtual_part() { return civ3::virtual_base<ListBoxBase*>(&list_vbtable(), 2); }
-
-	// The constructor and members' destructor install these on the
-	// resolved bases (0x00619216 and 0x00425850).
-	void install_vtables() {
-		Form* window = virtual_form();
-		ListBoxBase* rows = virtual_part();
-		vtable() = CIV3_VTABLE(popup_choices_vtable);
-		window->window.vtable = CIV3_VTABLE(popup_choices_form_vtable);
-		window->surface.vtable = CIV3_VTABLE(popup_choices_surface_vtable);
-		rows->vtable = CIV3_VTABLE(popup_choices_part_vtable);
-		civ3::vtordisp(window) = static_cast<int32_t>(raw_bytes(window) - raw_bytes(&form));
-		civ3::vtordisp(rows) = static_cast<int32_t>(raw_bytes(rows) - raw_bytes(&part));
-	}
-
-	// Slot bodies receive a base at the stand-alone offset of that
-	// control. Its vbtable still resolves to the shared virtual bases.
-	Form* list_form_entry() const { return civ3::member_at<Form*>(list_box(), ListBox::form_at); }
-	Form* radio_form_entry() { return civ3::member_at<Form*>(radio_list(), RadioList::form_at); }
-	Form* check_form_entry() { return civ3::member_at<Form*>(check_box(), CheckBox::form_at); }
-	Form* grid_form_entry() const { return civ3::member_at<Form*>(grid, ChoiceGrid::form_at); }
-	Form* text_form_entry() const { return civ3::member_at<Form*>(text_fields, TextFieldGroup::form_at); }
-	ListBoxBase* list_part_entry() const { return civ3::member_at<ListBoxBase*>(list_box(), ListBox::base_at); }
-	ListBoxBase* radio_part_entry() { return civ3::member_at<ListBoxBase*>(radio_list(), RadioList::base_at); }
-	ListBoxBase* check_part_entry() { return civ3::member_at<ListBoxBase*>(check_box(), CheckBox::base_at); }
-	ListBoxBase* grid_part_entry() const { return civ3::member_at<ListBoxBase*>(grid, ChoiceGrid::part_at); }
-	ListBoxBase* text_part_entry() const { return civ3::member_at<ListBoxBase*>(text_fields, TextFieldGroup::part_at); }
-
-	static const uint32_t form_at, part_at;
-	static PopupChoicesStorage* from_form(Form* form) { return civ3::containing<PopupChoicesStorage*>(form, form_at); }
-	static PopupChoicesStorage* from_part(ListBoxBase* part) { return civ3::containing<PopupChoicesStorage*>(part, part_at); }
-	static Form* form_for_surface(Surface* surface) { return civ3::containing<Form*>(surface, Form::surface_at); }
+	static PopupChoices* from_form(Form* form) { return dynamic_cast<PopupChoices*>(form); }
+	static PopupChoices* from_part(ListBoxBase* part) { return dynamic_cast<PopupChoices*>(part); }
+	static Form* form_for_surface(Surface* surface) { return static_cast<Form*>(surface); }
 };
-inline constexpr uint32_t PopupChoicesStorage::form_at = offsetof(PopupChoicesStorage, form);
-inline constexpr uint32_t PopupChoicesStorage::part_at = offsetof(PopupChoicesStorage, part);
-// Original PopupChoicesStorage.list_vbtable = 4.
 
 // The sound stored for each popup transition by popup_read_script
 // (0x00610df0). The shown and hidden callbacks receive the whole record.
@@ -133,8 +191,43 @@ static_assert(sizeof(PopupSound) == 0x118);
 // The popup (constructor popup_construct, vtable popup_base_vtable, its
 // surface's popup_part_base_vtable; C3X's PopupForm), 0x2134 bytes. The
 // game's popup form derives from it (Popup::game_popup_size).
-struct Popup {
-	Form form;                  // 0x0000
+struct Popup : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	int32_t hit_frame(int32_t, int32_t) override;
+	void menu_to_screen(int32_t*, int32_t*) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t release_key(uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	void draw_frame_surfaces(int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void delete_owned(uint32_t) override;
+	virtual void refresh_answer();
+	virtual uint32_t prepare_to_show();
+	virtual void layout_window();
+	virtual void window_created();
+	virtual void position_buttons(int32_t*, int32_t*, uint32_t*);
+	virtual uint32_t can_show();
+	virtual uint32_t draw_background();
+	virtual void layout_buttons();
+	virtual void finish_layout();
+	virtual void reset_contents();
+	virtual void begin_contents();
+	virtual uint32_t read_directive(char*);
+	virtual int32_t set_script_text(const char*, const char*, int32_t, Word, uint32_t, uint32_t);
+	// The same slot with its arguments typed as popup_read_script takes
+	// them: the script, its section, the default choice, a text field's
+	// default text, the flags and the frame.
+	virtual int32_t read_script(const char*, const char*, int32_t, const char*, uint32_t, Window*);
 	uint8_t unknown_574;               // 0x0574, 0 from the constructor
 	uint8_t pad0[3];                   // 0x0575
 	// What its script reader (its slot 0x170, popup_read_script) was given:
@@ -176,11 +269,10 @@ struct Popup {
 	uint32_t text_flags[2];            // 0x1458, from popup_text_flags
 	int32_t unknown_1460;              // 0x1460
 	int32_t text_style;                // 0x1464, -1 from the constructor: the line's style, or the default
-	// The list of the choices (popup_choices, a form with a virtual base,
-	// 0x00619150): its vbtable is at +4, the virtual base the
-	// choices' kind's list. Of it, the popup's constructor sets the texts
+	// The list of the choices (popup_choices, 0x00619150), whose form and
+	// list part are virtual bases. Of it, the popup's constructor sets the texts
 	// of its states and the hook it calls as the popup is shown and hidden.
-	PopupChoicesStorage choices_storage;            // 0x1468
+	PopupChoices choices_storage;            // 0x1468
 	PopupSound choices_shown;      // 0x1ce8, from popup_choices_shown
 	PopupSound choices_hidden;     // 0x1e00, from popup_choices_hidden
 	Code<void(void*, uint32_t)> choices_hook;             // 0x1f18, cdecl (state, shown), or null; from popup_choices_hook
@@ -238,7 +330,7 @@ struct Popup {
 	int8_t* cancel_tooltip;        // 0x2128
 	int8_t* ok_tooltip;            // 0x212c
 	Window* default_parent;        // 0x2130, from popup_parent
-	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, choices_arena, frame, result, preset,
+	CIV3_FIELDS(unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, choices_arena, frame, result, preset,
 	            title, ok_button, cancel_button, script_button_count, choice_buttons, picture_sprite, picture,
 	            unknown_13d8, unknown_13dc, script_button_labels, texts,
 	            text_margins, text_flags, unknown_1460, text_style, choices_storage, choices_hook, choices_shown, choices_hidden, table, style, flags, unknown_1f84,
@@ -251,26 +343,18 @@ struct Popup {
 
 	static const uint32_t size;
 	static const uint32_t unknown_5a4_at, unknown_13a8_at, script_button_labels_at, texts_at, choices_at, table_at;
-	// The choices' list's vbtable, and in its virtual base the kind's list
-	// (Popup's choices' kinds) and the flags that a popup's text in it is
-	// drawn with.
-	static const uint32_t choices_vbtable;
 	// The list of its choices, the `this` of popup_add_choice.
-	PopupChoicesStorage* choices() { return &choices_storage; }
-	// The list part of its choices, their list's virtual base by the
-	// vbtable's third entry (popup_setters.cpp's choices_part).
+	PopupChoices* choices() { return &choices_storage; }
+	// The list part of its choices, their list's virtual base.
 	ListBoxBase* choices_part() { return choices_storage.virtual_part(); }
-	Form* drawing_frame() const { return civ3::cast<Form*>(frame); }
-	Window* choices_window() { return &choices_storage.virtual_form()->window; }
+	Form* drawing_frame() const { return static_cast<Form*>(frame); }
+	Window* choices_window() { return choices_storage.virtual_form(); }
 	CheckBox* choices_check_box() { return choices_storage.check_box(); }
 	// Its text from a script's entry (popup_set_text_key, popup_form_set_text):
 	// its vtable's slot, thiscall (script, key, a, b, flags, c).
 	static constexpr uint32_t text_slot = 0x170;
-	// Members of its choices' list that the code that fills a popup sets:
-	// the picture grid (popup_picture_set's `this`) and the text field of a popup that asks
-	// for a text (text_field_init's `this`).
-	static const uint32_t image_at, text_field_at;
-	ChoiceGrid* picture_grid() const { return civ3::member_at<ChoiceGrid*>(*this, image_at); }
+	// The picture grid of its choices, popup_picture_set's `this`.
+	ChoiceGrid* picture_grid() { return choices_storage.grid(); }
 	// `want_x` and `want_y`: centred, and kept as they are by
 	// popup_set_position.
 	static constexpr int32_t centred = 0x1000, keep = 0x2000;
@@ -281,32 +365,8 @@ struct Popup {
 
 	// The game's popup form, which derives from the popup.
 	static constexpr uint32_t game_popup_size = 0x26b4;
-	CIV3_VIRTUAL(answer_region, 0xd4, uint32_t(uint32_t))
-	CIV3_VIRTUAL(refresh_answer, 0x174, void())
-	CIV3_VIRTUAL(place_window, 0x58, void())
-	CIV3_VIRTUAL(prepare_to_show, 0x184, uint32_t())
-	CIV3_VIRTUAL(layout_window, 0x18c, void())
-	CIV3_VIRTUAL(window_created, 0x190, void())
-	CIV3_VIRTUAL(position_buttons, 0x198, void(int32_t*, int32_t*, uint32_t*))
-	CIV3_VIRTUAL(can_show, 0x19c, uint32_t())
-	CIV3_VIRTUAL(delete_popup, 0, void(uint32_t))
-	CIV3_VIRTUAL(draw_background, 0x1a0, uint32_t())
-	CIV3_VIRTUAL(layout_buttons, 0x194, void())
-	CIV3_VIRTUAL(finish_layout, 0x188, void())
-	CIV3_VIRTUAL(reset_contents, 0x1a4, void())
-	CIV3_VIRTUAL(begin_contents, 0x1a8, void())
-	CIV3_VIRTUAL(read_directive, 0x1ac, uint32_t(char*))
-	CIV3_VIRTUAL(set_script_text, text_slot, int32_t(const char*, const char*, int32_t, Word, uint32_t, uint32_t))
-	// The same slot with its arguments typed as popup_read_script takes
-	// them: the script, its section, the default choice, a text field's
-	// default text, the flags and the frame.
-	CIV3_VIRTUAL(read_script, text_slot,
-	             int32_t(const char*, const char*, int32_t, const char*, uint32_t, Window*))
 };
 inline constexpr uint32_t Popup::choices_at = offsetof(Popup, choices_storage);
-inline constexpr uint32_t Popup::choices_vbtable = choices_at + offsetof(ListBoxFields, vbtable);
-inline constexpr uint32_t Popup::image_at = choices_at + offsetof(PopupChoicesStorage, grid);
-inline constexpr uint32_t Popup::text_field_at = choices_at + offsetof(PopupChoicesStorage, text_fields);
 inline constexpr uint32_t Popup::size = sizeof(Popup);
 inline constexpr uint32_t Popup::unknown_5a4_at = offsetof(Popup, choices_arena);
 inline constexpr uint32_t Popup::unknown_13a8_at = offsetof(Popup, picture_sprite);
@@ -317,23 +377,45 @@ inline constexpr uint32_t Popup::table_at = offsetof(Popup, table);
 // The game's popup form (popup_form; C3X's Popup_Form), a popup with an
 // advisor beside its text, 0x26b4 bytes, as far as popup_begin_showing
 // reads it.
-struct GamePopup {
+struct GamePopup : Popup {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t follow_number_link(uint32_t, int32_t) override;
+	uint32_t follow_name_link(uint32_t, const char*) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void closing() override;
+	void opening() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void delete_owned(uint32_t) override;
+	void refresh_answer() override;
+	void position_buttons(int32_t*, int32_t*, uint32_t*) override;
+	uint32_t can_show() override;
+	void finish_layout() override;
+	void reset_contents() override;
+	void begin_contents() override;
+	uint32_t read_directive(char*) override;
+	int32_t set_script_text(const char*, const char*, int32_t, Word, uint32_t, uint32_t) override;
+	int32_t read_script(const char*, const char*, int32_t, const char*, uint32_t, Window*) override;
 
-	Popup popup;                // 0x0000
 	uint8_t with_advisor;              // 0x2134, an advisor's head beside the text
 	uint8_t centred;                   // 0x2135, placed in the middle of the screen
 	uint8_t pad0[2];                   // 0x2136
 	Form head;                  // 0x2138, the advisor's head, drawn on its own surface
 	int32_t advisor;                   // 0x26ac, 0 to 5, 6 for none
 	int32_t mood;                      // 0x26b0, the head's of the advisor, 0 to 3 [guess]
-	CIV3_FIELDS(popup, with_advisor, centred, head, advisor, mood)
+	CIV3_FIELDS(with_advisor, centred, head, advisor, mood)
 
-	static const uint32_t head_at, head_surface_at;
+	static const uint32_t head_at;
 	static constexpr int32_t no_advisor = 6;
 };
 inline constexpr uint32_t GamePopup::head_at = offsetof(GamePopup, head);
-inline constexpr uint32_t GamePopup::head_surface_at = head_at + offsetof(Form, surface);
 // Original offsetof(GamePopup, head) + offsetof(Form, surface) == 0x23ac.
 // Original GamePopup* size = Popup::game_popup_size.
 
@@ -367,7 +449,7 @@ int32_t popup_add_text(Popup* self, const char* text, bool first);
 
 // A choice in the popup's list, `text` with its `value`, as the list's kind
 // takes one. 0 for a kind that takes none.
-int32_t popup_add_choice(PopupChoicesStorage* choices, const char* text, int32_t value);
+int32_t popup_add_choice(PopupChoices* choices, const char* text, int32_t value);
 
 // The popup's constructor: its form, members and buttons, and its
 // settings from the popups' defaults. Its `this`.
@@ -459,18 +541,18 @@ Word popup_choices_part_paint(ListBoxBase* part);
 uint32_t popup_choices_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 
 void popup_choices_destruct_members(Form* form);
-void popup_choices_destruct(PopupChoicesStorage* self);
-PopupChoicesStorage* popup_choices_delete(Form* form, uint32_t flags);
-PopupChoicesStorage* popup_choices_surface_delete(Surface* surface, uint32_t flags);
-PopupChoicesStorage* popup_choices_part_delete(ListBoxBase* part, uint32_t flags);
+void popup_choices_destruct(PopupChoices* self);
+PopupChoices* popup_choices_delete(Form* form, uint32_t flags);
+PopupChoices* popup_choices_surface_delete(Surface* surface, uint32_t flags);
+PopupChoices* popup_choices_part_delete(ListBoxBase* part, uint32_t flags);
 
-PopupChoicesStorage* popup_choices_construct(PopupChoicesStorage* self, uint32_t most_derived);
-uint32_t popup_choices_set_kind(PopupChoicesStorage* self, uint32_t kind, Window* parent, int32_t x, int32_t y, uint32_t flags);
-uint32_t attach_popup_choices(PopupChoicesStorage* self, Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice);
-uint32_t popup_choices_measure(PopupChoicesStorage* self);
-uint32_t popup_choices_count(PopupChoicesStorage* self);
-uint32_t popup_choices_set_allocation(PopupChoicesStorage* self, int32_t bytes);
-uint32_t popup_choices_set_arena(PopupChoicesStorage* self, Arena* arena);
+PopupChoices* popup_choices_construct(PopupChoices* self, uint32_t most_derived);
+uint32_t popup_choices_set_kind(PopupChoices* self, uint32_t kind, Window* parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t attach_popup_choices(PopupChoices* self, Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice);
+uint32_t popup_choices_measure(PopupChoices* self);
+uint32_t popup_choices_count(PopupChoices* self);
+uint32_t popup_choices_set_allocation(PopupChoices* self, int32_t bytes);
+uint32_t popup_choices_set_arena(PopupChoices* self, Arena* arena);
 
 uint32_t popup_none_shown(Popup* self);
 uint32_t popup_defaults_init();

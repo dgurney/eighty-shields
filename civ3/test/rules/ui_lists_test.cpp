@@ -100,7 +100,7 @@ CIV3_RULE_TEST("ui_lists", "campaign_chosen", "0x004aaa40", test_campaign_chosen
 void test_gamespy_connecting(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	GamespyConnecting* self = &the_gamespy_connecting();
-	Window* window = civ3::cast<Window*>(self);
+	Window* window = static_cast<Window*>(self);
 	const auto show = [&] {
 		ui::gamespy_connecting_setup(self);
 		ui::window_open(window, 0u);
@@ -147,13 +147,13 @@ struct ScenarioList {
 		ui::scenario_screen_load_art(screen);
 		scenario_list::fill(screen);
 		Scenario* s = &the_scenario();
-		engine::window_create(&screen->form, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
+		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		ui::scenario_screen_make_buttons(screen);
 		scenario_list::show(screen);
-		ui::window_open(&screen->form.window, 0u);
-		list->window()->window.open(0);
-		screen->ok_button.control.form.window.open(0);
-		screen->close_button.control.form.window.open(0);
+		ui::window_open(screen, 0u);
+		list->window()->open(0);
+		screen->ok_button.open(0);
+		screen->close_button.open(0);
 	}
 	~ScenarioList() {
 		ui::scenario_screen_end(screen);
@@ -171,11 +171,11 @@ struct ScenarioList {
 
 	Record record() {
 		ListBoxBase* p = list->base();
-		return Record().add("rows", p->rows.count).add("top", list->top())
+		return Record().add("rows", p->rows.count).add("top", list->top)
 		       .add("selected", p->selected).add("hovered", p->hovered_row)
 		       .add("notice", list_box_notice()).add("path", screen->path.view())
 		       .add("previewed", screen->previewed)
-		       .add("shown", engine::window_shown(&screen->form.window));
+		       .add("shown", engine::window_shown(screen));
 	}
 };
 
@@ -184,7 +184,7 @@ void test_scenario_list_input(Harness& h) {
 	{
 		ScenarioList s(h);
 		Form* form = s.list->window();
-		h.require(s.list->base()->rows.count > s.list->shown(),
+		h.require(s.list->base()->rows.count > s.list->shown,
 		          "The Scenarios folders list more files than the list shows");
 		h.check("opened", s.record());
 		const auto wheel = [&](int32_t delta) { ui::list_box_slot_64(form, delta, s.row_x(), s.row_y(0)); };
@@ -237,20 +237,20 @@ struct VictoryPages {
 
 	explicit VictoryPages(Harness& harness)
 	    : h(harness), screen(&civ3::the_victory_status()),
-	      picker(&screen->pickers[0].picker), drop(civ3::cast<DropList*>(picker->drop())) {
+	      picker(&screen->pickers[0]), drop(static_cast<DropList*>(picker->drop())) {
 		ui::victory_status_set_up(screen, false);
 		History* history = &civ3::the_history();
 		h.require(history->first && history->last, "The saved game has a history range");
 		screen->range_from = history->first->turn;
 		screen->range_to = history->last->turn;
-		ui::window_open(&screen->form.window, 0u);
+		ui::window_open(screen, 0u);
 		ui::victory_status_draw(screen);
 		ui::picker_field_toggle(&picker->field, 0u);
-		h.require(engine::window_shown(&drop->window()->window), "The pages' drop list is open");
+		h.require(engine::window_shown(drop->window()), "The pages' drop list is open");
 	}
 	~VictoryPages() {
 		if (picker->flags & Picker::open) ui::picker_close(picker);
-		screen->form.window.close();
+		screen->close();
 	}
 	VictoryPages(const VictoryPages&) = delete;
 	VictoryPages& operator=(const VictoryPages&) = delete;
@@ -265,11 +265,11 @@ struct VictoryPages {
 	Record record() {
 		ListBox* box = drop->box();
 		ListBoxBase* p = drop->base();
-		return Record().add("rows", p->rows.count).add("top", box->top())
+		return Record().add("rows", p->rows.count).add("top", box->top)
 		       .add("selected", p->selected).add("hovered", p->hovered_row)
 		       .add("open", (picker->flags & Picker::open) != 0).add("chosen", picker->chosen)
 		       .add("page", screen->page)
-		       .add("drop_shown", engine::window_shown(&drop->window()->window));
+		       .add("drop_shown", engine::window_shown(drop->window()));
 	}
 };
 
@@ -279,7 +279,7 @@ void test_drop_list_input(Harness& h) {
 		VictoryPages v(h);
 		// Its four pages fit the list, which has no scroll bar
 		// (ListBox::scrolls_down unset), so the wheel moves nothing.
-		h.require(v.drop->box()->shown() == v.drop->base()->rows.count, "The pages' list shows every page");
+		h.require(v.drop->box()->shown == v.drop->base()->rows.count, "The pages' list shows every page");
 		h.check("opened", v.record());
 		ui::drop_list_slot_64(v.form(), -120, v.row_x(), v.row_y(0));
 		h.check("wheel_down_without_scroll_bar", v.record());
@@ -492,14 +492,14 @@ struct CitizenMenu {
 		const int32_t row = font_line > menu->row_height ? font_line : menu->row_height;
 		int32_t width = menu->text_width + 2 * margin + 2 * border;
 		if (width > 1 && (width & 1)) --width;
-		engine::window_resize(&menu->form, width, menu->rows * row + 2 * border, 0u, 0u);
+		engine::window_resize(menu, width, menu->rows * row + 2 * border, 0u, 0u);
 		menu->dirty = 0;
 		menu->chosen = -1;
-		engine::window_move(civ3::cast<Window*>(menu), 300u, 200u);
-		civ3::cast<Window*>(menu)->open(0);
+		engine::window_move(static_cast<Window*>(menu), 300u, 200u);
+		static_cast<Window*>(menu)->open(0);
 	}
 	~CitizenMenu() {
-		ui::window_close(civ3::cast<Window*>(menu));
+		ui::window_close(static_cast<Window*>(menu));
 		ui::context_menu_destruct(menu);
 	}
 	CitizenMenu(const CitizenMenu&) = delete;
@@ -515,7 +515,7 @@ struct CitizenMenu {
 	}
 	Record record() const {
 		return Record().add("rows", menu->rows).add("chosen", menu->chosen)
-		       .add("shown", engine::window_shown(civ3::cast<Window*>(menu)));
+		       .add("shown", engine::window_shown(static_cast<Window*>(menu)));
 	}
 };
 
@@ -555,7 +555,7 @@ CityForm* form = &civ3::the_city_form();
 	h.require(static_cast<bool>(city), "The player has a capital");
 	// city_form_show opens the screen's window before its first draw.
 	form->city = city;
-	Window* screen = civ3::cast<Window*>(form);
+	Window* screen = static_cast<Window*>(form);
 	screen->open(0);
 	ui::city_form_fill_improvements(form);
 	TaggedListBox* list = &form->improvements_list;
@@ -566,10 +566,10 @@ CityForm* form = &civ3::the_city_form();
 	const auto row_y = [&](int32_t k) { return part->top_margin + k * (part->row_height + part->gap) + part->row_height / 2; };
 	const int32_t x = part->margin + 4;
 	const auto record = [&] {
-		return Record().add("rows", part->rows.count).add("top", box->top())
+		return Record().add("rows", part->rows.count).add("top", box->top)
 		       .add("selected", part->selected).add("hovered", part->hovered_row)
 		       .add("notice", list_box_notice())
-		       .add("shown", engine::window_shown(&box->window()->window));
+		       .add("shown", engine::window_shown(box->window()));
 	};
 	h.check("filled", record());
 	// A release of the left button over the list does nothing.
@@ -582,7 +582,7 @@ CityForm* form = &civ3::the_city_form();
 	h.check("tagged_list_box_slot_98", "0x00427010", "left_double_click_row_1", record());
 	ui::tagged_list_box_slot_9c(base, static_cast<uint32_t>(x), static_cast<uint32_t>(row_y(0)));
 	h.check("tagged_list_box_slot_9c", "0x00427020", "right_double_click_row_0", record());
-	box->window()->window.close();
+	box->window()->close();
 	screen->close();
 	form->city = 0;
 }

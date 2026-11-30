@@ -77,7 +77,7 @@ struct Page {
 	Surface* surface;
 
 	Page(uint32_t below)
-	    : depth(below), pedia(&the_civilopedia()), surface(&pedia->form.surface) {}
+	    : depth(below), pedia(&the_civilopedia()), surface(pedia->surface()) {}
 
 	DrawingFont* font(uint32_t k) const { return pedia->fonts[static_cast<int32_t>(k)]; }
 	int32_t baseline(uint32_t k) const { return font(k)->baseline_height; }
@@ -235,7 +235,6 @@ struct Page {
 			cstr::copy(key + 5, self->key.view());
 			read(key, &self->more_lines, &self->more_count, false);
 		}
-		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 	}
 	// Whether none of the text's lines has something to show: a printable
@@ -298,13 +297,10 @@ inline void free_allowed(CivilopediaEntry* self) {
 		crt::operator_delete(first);
 	}
 }
-// An entry's end: its texts and its list of what it allows freed; `vtable`
-// its class's while it does, then the base's.
-inline void destruct(CivilopediaEntry* self, Vtable vtable) {
-	self->vtable = vtable;
+// An entry's end: its texts and its list of what it allows freed.
+inline void destruct(CivilopediaEntry* self) {
 	free_texts(self);
 	free_allowed(self);
-	self->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
 }
 
 // The frame of a picture's drawing: the surface its file is read into and
@@ -318,15 +314,14 @@ inline void cut_whole(Surface* surface, Sprite* sprite, const char* name) {
 	char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	const auto jgl = [&] { return civ3::cast<engine::WindowSurface*>(surface->jgl_surface); };
-	const uint32_t height = jgl() ? jgl()->height() : 0;
-	const uint32_t width = jgl() ? jgl()->width() : 0;
+	const uint32_t height = jgl() ? jgl()->get_height() : 0;
+	const uint32_t width = jgl() ? jgl()->get_width() : 0;
 	engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 }
 
 // The frame's sprite's end as the compiler wrote it for one that is a
 // local: its class's vtable back, then its release.
 inline void end_sprite(Sprite* sprite) {
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }
 
@@ -360,9 +355,9 @@ inline void draw_scaled(Sprite* sprite, Surface* target, int32_t x, int32_t y, u
 
 // The form's surface, where the large pictures go, and a window's (none
 // of none), where the small ones go.
-inline Surface* form_surface() { return &the_civilopedia().form.surface; }
+inline Surface* form_surface() { return the_civilopedia().surface(); }
 // A null form taken as a surface is the null surface.
-inline Surface* window_surface(Form* window) { return window ? &window->surface : civ3::cast<Surface*>(window); }
+inline Surface* window_surface(Form* window) { return window ? window : static_cast<Surface*>(window); }
 
 // The square behind a small picture, in an RGB555 colour: the originals ask
 // jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,

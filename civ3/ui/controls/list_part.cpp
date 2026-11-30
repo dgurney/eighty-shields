@@ -20,13 +20,6 @@
 namespace civ3::ui {
 namespace {
 
-// The deleting destructor of the object whose virtual base's vbtable entry
-// is at `vbtable`'s second word: the virtual base's slot 0, with 1.
-template <class Object>
-void delete_through_base(Object* object) {
-	civ3::virtual_base<ArenaVirtualBase*>(&object->vbtable, 1)->destroy(1);
-}
-
 // The rows emptied and made in `arena` (0 for the heap).
 void reset_rows(NameList* rows, Arena* arena) {
 	name_list_clear_inline(rows);
@@ -87,21 +80,7 @@ void set_defaults(ListBoxBase* self) {
 // The name list's clear, inlined: each node's item given to the list's slot
 // 4, then deleted, and the node deleted; the list then empty.
 void name_list_clear_inline(NameList* rows) {
-	if (rows->first) {
-		for (int32_t i = 0; i < rows->count; ++i) {
-			NameNode* node(rows->first);
-			rows->cursor = node->next;
-			NameItem* item = node->item;
-			rows->free_item(item);
-			if (item) delete_through_base(item);
-			civ3::cast<NameNode*>(rows->first)->item = nullptr;
-			if (rows->first) delete_through_base(civ3::cast<NameNode*>(rows->first));
-			rows->first = rows->cursor;
-		}
-		rows->first = 0;
-		rows->index = 0;
-		rows->count = 0;
-	}
+	rows->clear();
 	rows->index = 0;
 }
 
@@ -109,19 +88,8 @@ void name_list_clear_inline(NameList* rows) {
 // virtual base takes the arena of the object being made) and the defaults.
 ListBoxBase* list_part_construct(ListBoxBase* self) {
 	engine::arena_construct(&self->arena);
-	NameList* rows = &self->rows;
-	rows->vbtable = CIV3_VTABLE(name_list_vbtable);
-	rows->base_vtable = CIV3_VTABLE(arena_object_vtable);
-	rows->base_arena = object_arena();
-	object_arena() = 0;
-	rows->first = 0;
-	rows->cursor = 0;
-	rows->count = 0;
-	rows->index = 0;
-	rows->arena = 0;
-	rows->vtable = CIV3_VTABLE(name_list_vtable);
-	rows->base_vtable = CIV3_VTABLE(name_list_vbase_vtable);
-	self->vtable = CIV3_VTABLE(list_part_vtable);
+	name_list_construct(&self->rows);
+	new (self) ListBoxBase;
 	set_defaults(self);
 	return self;
 }
@@ -131,18 +99,9 @@ ListBoxBase* list_part_construct(ListBoxBase* self) {
 // and the arena's. The virtual base gives the arena it held back as the
 // one being deleted.
 void list_part_destruct(ListBoxBase* self) {
-	self->vtable = CIV3_VTABLE(list_part_vtable);
+	new (self) ListBoxBase;
 	list_part_reset(self);
-	NameList* rows = &self->rows;
-	rows->vtable = CIV3_VTABLE(name_list_vtable);
-	rows->base_vtable = CIV3_VTABLE(name_list_vbase_vtable);
-	civ3::ui::name_list_clear(rows);
-	rows->index = 0;
-	rows->vtable = CIV3_VTABLE(name_list_base_vtable);
-	rows->base_vtable = CIV3_VTABLE(name_list_base_vbase_vtable);
-	name_list_clear_inline(rows);
-	rows->base_vtable = CIV3_VTABLE(arena_object_vtable);
-	object_arena() = rows->base_arena;
+	name_list_destruct_base(&self->rows);
 	engine::arena_destruct(&self->arena);
 }
 

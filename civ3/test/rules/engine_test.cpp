@@ -143,7 +143,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const uint32_t size = game::city_record_size(city);
 		const ScratchString buffer(std::string(size + 16, '\0'));
 		const uint32_t written = game::city_write(city, civ3::cast<void*>(buffer.ptr()));
-		DataIO* date = &city->founded.io;
+		DataIO* date = &city->founded;
 		const uint32_t date_size = date->record_size();
 		const ScratchString date_buffer(std::string(date_size + 16, '\0'));
 		h.require(date->write(civ3::cast<void*>(date_buffer.ptr())) == date_size, "The DATE record is written alone");
@@ -270,12 +270,12 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	h.require(history->first && history->last, "The saved game has a history range");
 	screen->range_from = history->first->turn;
 	screen->range_to = history->last->turn;
-	ui::window_open(&screen->form.window, 0u);
+	ui::window_open(screen, 0u);
 	ui::victory_status_key_down(screen, 's', 0x53);
 	ui::victory_status_draw(screen);
 	ScrollBar* bar = &screen->scroll_bar;
-	h.require(engine::window_shown(civ3::cast<Window*>(bar)), "The ranking scrollbar is shown");
-	Control* arrow = civ3::cast<Control*>(bar->last);
+	h.require(engine::window_shown(static_cast<Window*>(bar)), "The ranking scrollbar is shown");
+	Control* arrow = static_cast<Control*>(&bar->last);
 	const auto record = [&] {
 		EngineTimer* timer = &arrow->repeat_timer;
 		return Record().add("pressed", arrow->pressed).add("delay", arrow->repeat_delay)
@@ -292,7 +292,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	ui::button_release(arrow, 0u, 0u);
 	h.check("button_release", "0x0060b530", "arrow_released", record());
 
-	screen->form.window.close();
+	screen->close();
 }
 
 CIV3_RULE_TEST("engine", "button_timer_event", "0x0060b900", test_scroll_arrow_repeat);
@@ -342,7 +342,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	ui::popup_set_position(popup, 200, 200);
 	h.queue_input("mouse down 260 201; move 300 260; move 340 300; mouse up 340 300; key ESCAPE");
 	const int32_t result = ui::popup_show(popup, 0, 0);
-	Window* w = &popup->form.window;
+	Window* w = popup;
 	h.check("window_drag", "0x006094b0", "popup_frame_dragged",
 	        Record().add("result", result).add("left", w->left).add("top", w->top)
 	            .add("right", w->right).add("bottom", w->bottom)

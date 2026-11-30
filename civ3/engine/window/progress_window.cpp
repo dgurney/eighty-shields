@@ -30,26 +30,25 @@ void copy_rect(UiRect* to, UiRect* from) {
 }
 
 WindowSurface* window_surface(ProgressWindow* window) {
-	return civ3::cast<WindowSurface*>(window->form.surface.jgl_surface);
+	return civ3::cast<WindowSurface*>(window->jgl_surface);
 }
 
 uint32_t width_at(ProgressWindow* window) {
 	WindowSurface* surface = window_surface(window);
-	return surface ? surface->width() : 0;
+	return surface ? surface->get_width() : 0;
 }
 
 uint32_t height_at(ProgressWindow* window) {
 	WindowSurface* surface = window_surface(window);
-	return surface ? surface->height() : 0;
+	return surface ? surface->get_height() : 0;
 }
 
 } // namespace
 
 ProgressWindow* progress_window_construct(ProgressWindow* storage) {
-	ProgressWindow* window = civ3::cast<ProgressWindow*>(storage);
-	form_construct(&window->form);
-	window->form.window.vtable = CIV3_VTABLE(progress_window_vtable);
-	window->form.surface.vtable = CIV3_VTABLE(progress_window_surface_vtable);
+	ProgressWindow* window = static_cast<ProgressWindow*>(storage);
+	form_construct(window);
+	new (window) civ3::ProgressWindow;
 	window->frame = nullptr;
 	progress_window_reset(window);
 	window->area.left = 0;
@@ -73,32 +72,32 @@ void progress_window_reset(ProgressWindow* window) {
 // The bar's area is the surface's, less two pixels on each side.
 uint32_t progress_window_open(ProgressWindow* window, UiRect* rect, Window* parent, int32_t steps, DrawingFont* font) {
 	progress_window_reset(window);
-	window_set_rect(&window->form, rect, static_cast<const char*>(nullptr), 0x20, parent, nullptr, nullptr);
+	window_set_rect(window, rect, static_cast<const char*>(nullptr), 0x20, parent, nullptr, nullptr);
 	WindowSurface* surface = window_surface(window);
 	UiRect* area = &window->area;
-	copy_rect(area, surface ? surface->bounds() : nullptr);
+	copy_rect(area, surface ? surface->bounds_rect() : nullptr);
 	civ3::set_rect(area, civ3::get_rect(area).inflated(~1u, ~1u));
 	const int32_t width = area->right - area->left;
 	window->steps = steps;
 	window->scale = static_cast<double>(width) / static_cast<double>(steps);
 	DrawingFont* no_font(0);
-	surface_set_font(&window->form.surface, font, no_font, no_font, no_font);
+	surface_set_font(window, font, no_font, no_font, no_font);
 	return 0;
 }
 
 uint32_t progress_window_draw_frame(ProgressWindow* window, int32_t part) {
-	window_draw_frame_parts(&window->form.window, part);
+	window_draw_frame_parts(window, part);
 	return 0u;
 }
 
 ProgressWindow* progress_window_delete(ProgressWindow* window, uint32_t flags) {
-	form_destruct(&window->form);
+	form_destruct(window);
 	if (flags & 1) crt::operator_delete(window);
 	return window;
 }
 
 ProgressWindow* progress_window_surface_delete(Surface* surface, uint32_t flags) {
-	return progress_window_delete(civ3::cast<ProgressWindow*>(Form::from_surface(surface)), flags);
+	return progress_window_delete(static_cast<ProgressWindow*>(Form::from_surface(surface)), flags);
 }
 
 // Redraw where the bar reaches past its start or the label changed.
@@ -116,7 +115,7 @@ uint32_t progress_window_step(ProgressWindow* window, int32_t steps, const char*
 		destination.assign_n({text, n}, destination.capacity);
 	}
 	if (!end && !label) return 0u;
-	Window* form = &window->form.window;
+	Window* form = window;
 	form->refresh();
 	window_frame_surface(form, ~0u);
 	return pump_paint_step();
@@ -128,18 +127,18 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 	UiRect rest_storage{};
 	UiRect bar_storage{};
 	UiRect* bar = &bar_storage, *rest = &rest_storage;
-	Surface* surface = &window->form.surface;
+	Surface* surface = window;
 	if (SurfaceFrame* art = window->frame) {
 		WindowSurface* drawing = window_surface(window);
-		UiRect* rect = drawing ? drawing->bounds() : nullptr;
+		UiRect* rect = drawing ? drawing->bounds_rect() : nullptr;
 		surface_draw_sprite_frame(surface, civ3::cast<Clip*>(rect), art);
 	} else {
-		form_clear(&window->form, window->background_colour);
+		form_clear(window, window->background_colour);
 	}
 
 	copy_rect(bar, &window->area);
 	bar->right = window->bar_end;
-	form_fill_area(&window->form, bar, window->bar_colour);
+	form_fill_area(window, bar, window->bar_colour);
 	const char* text = window->label.ptr();
 	if (window->label.empty()) {
 		const int32_t steps = window->steps;

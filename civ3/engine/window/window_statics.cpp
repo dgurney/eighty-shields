@@ -19,7 +19,7 @@ void destroy(uint8_t flag, civ3::Surface* surface) {
 } // namespace
 
 uint32_t civ3::engine::engine_init_hook() {
-	window_event_sink().vtable = CIV3_VTABLE(window_jgl_hook_vtable);
+	new (&window_event_sink()) WindowEventSink;
 	return 0;
 }
 civ3::Surface* civ3::engine::engine_construct_surface_a() {

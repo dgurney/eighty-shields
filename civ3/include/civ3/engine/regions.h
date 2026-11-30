@@ -4,35 +4,30 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 #include "civ3/engine/timer.h"
+#include "jgl/rect.h"
 
 namespace civ3 {
 
 struct Window;
 struct DrawingFont;
 
-struct UiRect {
-	int32_t left, top, right, bottom;
-	CIV3_FIELDS(left, top, right, bottom)
-};
-static_assert(offsetof(UiRect, left) == 0);
-static_assert(offsetof(UiRect, top) == 4);
-static_assert(offsetof(UiRect, right) == 8);
-static_assert(offsetof(UiRect, bottom) == 12);
-static_assert(sizeof(UiRect) == 16);
+using UiRect = jgl::Rect;
 
 struct RegionEntry {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	UiRect rect;                // 0x04, right and bottom excluded
 	int32_t detail;                    // 0x14
 	int32_t id;                        // 0x18
 	int8_t* tooltip;               // 0x1c, owned; null when none
-	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
+	virtual void delete_with(uint32_t);
 	CIV3_FIELDS(vtable, rect, detail, id, tooltip)
 };
 // Original RegionEntry.rect = 4.
 
 struct RegionMap {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t hover_id, hover_detail;    // 0x04
 	struct Window* owner;        // 0x0c, the window whose tooltips it shows, set by hover
 	DrawingFont* font;           // 0x10, the tooltips', or 0 for the default

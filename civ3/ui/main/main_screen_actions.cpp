@@ -65,7 +65,7 @@ uint8_t main_screen_move_unit(MainScreen* self, Unit* u, int32_t direction, uint
 		const int32_t x = u->x, y = u->y;
 		result = units::step(u, direction, false, 0, no_ask != 0);
 		if (u->x == x && u->y == y && moves_left(u) > 0)
-			civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+			static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 	}
 	if (u->owner == civ3::the_main_screen().screen_player)
 		if (const char* const key = step_message(result))
@@ -161,7 +161,7 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 		u->group_move = 1;
 		u->take_turn();
 	}
-	civ3::ui::main_gui_reset_group_buttons(civ3::cast<civ3::MainGui*>(self->main_gui));
+	civ3::ui::main_gui_reset_group_buttons(static_cast<civ3::MainGui*>(&self->main_gui));
 }
 
 void main_screen_join_air(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t like) {
@@ -177,7 +177,7 @@ void main_screen_join_air(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8
 			units::rebase(v, x, y);
 		}
 	}
-	civ3::ui::main_gui_reset_group_buttons(civ3::cast<civ3::MainGui*>(self->main_gui));
+	civ3::ui::main_gui_reset_group_buttons(static_cast<civ3::MainGui*>(&self->main_gui));
 }
 
 void main_screen_draw_tile(MainScreen* self, int32_t x, int32_t y, int32_t, int32_t) {

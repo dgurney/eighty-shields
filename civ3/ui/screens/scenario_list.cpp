@@ -157,12 +157,8 @@ void list_files(uint32_t, NameList* list, const std::string& pattern, uint32_t t
 	} while (file::find_next(first.search, found));
 }
 
-// An object deleted through its virtual base, the base at the offset that
-// the vbtable at its start gives: the base's slot 0 with 1.
-template <class Object> void delete_object(Object* object) {
-	civ3::ArenaVirtualBase* base = civ3::virtual_base<civ3::ArenaVirtualBase*>(&object->vbtable, 1);
-	base->destroy(1);
-}
+// An object deleted through its virtual base: the base's slot 0 with 1.
+void delete_object(civ3::ArenaVirtualBase* object) { object->destroy(1); }
 
 } // namespace
 
@@ -200,7 +196,7 @@ bool civ3::scenario_list::find(ScenarioScreen* screen, const char* name) {
 	const uint8_t made = conquests_list_made();
 	if (!(made & 1)) {
 		conquests_list_made() = made | 1;
-		civ3::ui::name_list_construct(list, 1);
+		civ3::ui::name_list_construct(list);
 		platform::lifetime::on_exit(&ui::conquests_scenario_list_destruct);
 	}
 	std::memset(screen->path.data(), 0, path_size);
@@ -247,20 +243,20 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	civ3::ui::list_box_clear(box);
 	ListBoxBase* base = box->base();
 	civ3::ui::list_part_set_bounds(base, 0x49, 0x73, 0x190, 0x21c, 0);
-	box->row_draw() = code_of<&ui::scenario_row_draw>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	box->row_draw = code_of<&ui::scenario_row_draw>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 	// The rows 1.5 times as high as the wider of the BIC and BIX icons is
 	// wide, truncated.
 	const int32_t icon = std::max(civ3::scenario_icon_bic().width,
 	                              civ3::scenario_icon_bix().width);
 	base->text_indent = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
 	base->unknown_4c = 0x1e;
-	box->unknown_40() = 0;
-	box->frame() = civ3::cast<civ3::SurfaceFrame*>(screen->frame);
-	box->unknown_18() = -1;
+	box->unknown_40 = 0;
+	box->frame = civ3::cast<civ3::SurfaceFrame*>(screen->frame);
+	box->unknown_18 = -1;
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	box->row_color() = 0x80002507;
-	box->unknown_20() = 0x24;
+	box->row_color = 0x80002507;
+	box->unknown_20 = 0x24;
 	DrawingFont* font = ui::font_get(0x12, 0);
 	civ3::ui::list_part_set_fonts(base, font, nullptr, nullptr);
 	civ3::ui::list_set_normal_text_style(base, static_cast<int32_t>(0x80007fd9), static_cast<int32_t>(0xffffffff), 1, 1);
@@ -277,7 +273,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 			list->advance();
 		}
 	}
-	(void)base->attach_to(civ3::cast<Window*>(screen), 0x49, 0x73, 0x20);
+	(void)base->attach_to(static_cast<Window*>(screen), 0x49, 0x73, 0x20);
 	// lstrcpynA's: at most 0x103 bytes of it.
 	const std::string latest =
 		text(prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_latest_scenario.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 0))
@@ -301,12 +297,12 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 		}
 	}
 	screen->previewed = 0;
-	box->selecting() = 1;
+	box->selecting = 1;
 	if (id != -1)
 		civ3::ui::list_box_select(box, id);
 	else if (box->base()->rows.count > 0)
 		civ3::ui::list_box_select(box, 0);
-	box->selecting() = 0;
+	box->selecting = 0;
 }
 
 void civ3::scenario_list::choose(ScenarioScreen* screen, int32_t id) {
@@ -340,9 +336,9 @@ void civ3::scenario_list::choose(ScenarioScreen* screen, int32_t id) {
 	screen->previewed = 0;
 	if (static_cast<uint32_t>(civ3::scenario::reload(&civ3::the_scenario(), screen->path.ptr(), mask))) return;
 	screen->previewed = 1;
-	(void)civ3::cast<Window*>(screen)->refresh();
-	civ3::cast<Window*>(screen)->present();
+	(void)static_cast<Window*>(screen)->refresh();
+	static_cast<Window*>(screen)->present();
 	civ3::ui::scenario_screen_describe(screen);
-	(void)civ3::cast<Window*>(screen)->refresh();
+	(void)static_cast<Window*>(screen)->refresh();
 }
 

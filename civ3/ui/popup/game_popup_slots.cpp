@@ -51,9 +51,9 @@ constexpr int32_t hand_cursor = 0x7f89, arrow_cursor = 0x7f00;
 // redrawn, the popup's focus and its advisor gone.
 void hide_head(GamePopup* self) {
 	Form* head = &self->head;
-	head->window.close();
+	head->close();
 	engine::form_reset(head);
-	self->popup.form.window.companion = 0;
+	self->companion = 0;
 	self->with_advisor = 0;
 	keep_cursor() = 1;
 }
@@ -65,7 +65,7 @@ uint32_t open_civilopedia(GamePopup* self, Key key) {
 	if (self->with_advisor) hide_head(self);
 	popup_running() = 0;
 	show(&the_civilopedia(), key, 1);
-	popup_running() = &self->popup;
+	popup_running() = self;
 	return 0;
 }
 
@@ -121,9 +121,9 @@ using namespace civ3::ui;
 // The script read, with the right-click menu put away first unless the
 // flags have Popup::not_now.
 uint32_t civ3::ui::game_popup_read_script(GamePopup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame) {
-	Window* menu = &civ3::the_right_click_menu().menu.form.window;
+	Window* menu = &civ3::the_right_click_menu();
 	if (!(flags & Popup::not_now) && engine::window_shown(menu)) window_dismiss(menu);
-	return popup_read_script(&self->popup, path, key, choice, text, flags, frame);
+	return popup_read_script(self, path, key, choice, text, flags, frame);
 }
 uint32_t civ3::ui::game_popup_open_civilopedia(GamePopup* self, int32_t, const char* key) {
 	return open_civilopedia<civilopedia_open>(self, key);
@@ -137,9 +137,9 @@ uint32_t civ3::ui::game_popup_show_civilopedia_entry(GamePopup* self, int32_t, i
 void civ3::ui::game_popup_answer(civ3::GamePopup* self, const int32_t answer) {
 	if (answer == -2) game::play_sound_effect(1);
 	else if (answer == -1) game::play_sound_effect(0);
-	popup_answer(&self->popup, answer);
+	popup_answer(self, answer);
 	if (self->with_advisor &&
-	    (answer != -2 || (self->popup.flags & Popup::cancel) || static_cast<int32_t>(self->popup.choices_storage.kind) == -1))
+	    (answer != -2 || (self->flags & Popup::cancel) || static_cast<int32_t>(self->choices_storage.kind) == -1))
 		hide_head(self);
 	return;
 }
@@ -147,9 +147,9 @@ void civ3::ui::game_popup_answer(civ3::GamePopup* self, const int32_t answer) {
 // no_ok.
 void civ3::ui::game_popup_close_with_head(civ3::GamePopup* self, uint32_t, uint32_t) {
 	constexpr uint32_t both = Popup::not_now | Popup::no_ok;
-	if (self->with_advisor && (self->popup.flags & both) == both) {
+	if (self->with_advisor && (self->flags & both) == both) {
 		hide_head(self);
-		self->popup.form.window.close();
+		self->close();
 	}
 	return;
 }
@@ -159,10 +159,10 @@ void civ3::ui::game_popup_close_with_head(civ3::GamePopup* self, uint32_t, uint3
 void civ3::ui::game_popup_mouse_move(GamePopup* self, int32_t x, int32_t y) {
 	uint32_t kind_slot = static_cast<uint32_t>(y);
 	const bool over =
-		civ3::ui::region_map_at(&self->popup.form.surface.link_spots, x, y, nullptr, nullptr) != -1 ||
-		(civ3::ui::region_map_at(&self->popup.form.surface.dropdown_spots, x, y, nullptr, &kind_slot) != -1 &&
+		civ3::ui::region_map_at(&self->link_spots, x, y, nullptr, nullptr) != -1 ||
+		(civ3::ui::region_map_at(&self->dropdown_spots, x, y, nullptr, &kind_slot) != -1 &&
 		 kind_slot == 1);
-	Window* w = &self->popup.form.window;
+	Window* w = self;
 	const bool hand = !w->cursor_214 && !w->cursor_image && w->system_cursor == hand_cursor;
 	if (over) {
 		if (hand) return;
@@ -184,7 +184,7 @@ void civ3::ui::game_popup_mouse_move(GamePopup* self, int32_t x, int32_t y) {
 // 0x00602be2 before calling it.
 uint32_t civ3::ui::game_popup_draw_title(Form*, const char* text, Surface* surface) {
 	JglSurface* drawing = drawing_surface(surface);
-	const int32_t height = drawing ? drawing->height() : 0;
+	const int32_t height = drawing ? drawing->get_height() : 0;
 	if (!text) return 0u;
 	return engine::surface_draw_text_at(surface, nullptr, text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(std::strlen(text)));
 }
@@ -192,18 +192,18 @@ uint32_t civ3::ui::game_popup_draw_title(Form*, const char* text, Surface* surfa
 // choices, the surface's text style, the choices' two colours (of the
 // screen's pixel format), not centred, and its choices' text drawer.
 uint32_t civ3::ui::game_popup_reset_style(civ3::GamePopup* self) {
-	Popup* popup = &self->popup;
+	Popup* popup = self;
 	popup->style = 1;
 	auto& sprites = radio_button_sprites();
 	popup_set_choices_radio_sprites(popup, &sprites[0], &sprites[2], &sprites[1]);
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 	// SurfaceFormat).
-	engine::surface_set_style0(&popup->form.surface, 0x80000000u, 0xffffffffu, 2, 2);
+	engine::surface_set_style0(popup, 0x80000000u, 0xffffffffu, 2, 2);
 	popup_set_choices_word_14e0(popup, 0x80005960u);
 	const uint32_t result = popup_set_choices_word_14e4(popup, 0x800001d7u);
 	self->centred = 0;
-	popup->form.background_hook = code_of<&game_popup_draw_title>();
+	popup->background_hook = code_of<&game_popup_draw_title>();
 	return result;
 }
 // The poll: the modal window registered where this one is it and shown;
@@ -212,25 +212,25 @@ uint32_t civ3::ui::game_popup_reset_style(civ3::GamePopup* self) {
 // then whether no popup is shown (its result).
 uint32_t civ3::ui::game_popup_poll(GamePopup* self) {
 	Window* modal(civ3::engine::window_system().modal_window);
-	if (civ3::same_place(modal, self->popup.form.window) && engine::window_shown(modal))
+	if (civ3::same_place(modal, *self) && engine::window_shown(modal))
 		engine::window_register(modal);
 	if (the_mp_object().running) {
 		net::poll();
 	} else {
 		net::MpSession* session = &civ3::the_mp_session();
 		MpLobby* lobby = &the_mp_lobby();
-		if (engine::window_shown(civ3::cast<Window*>(session))) {
+		if (engine::window_shown(static_cast<Window*>(session))) {
 			net::session_poll(session);
-		} else if (!engine::window_shown(&the_gamespy_staging().form.window) &&
-		           engine::window_shown(&lobby->form.window)) {
+		} else if (!engine::window_shown(&the_gamespy_staging()) &&
+		           engine::window_shown(lobby)) {
 			mp_lobby_poll(lobby);
 		}
 	}
-	return popup_none_shown(&self->popup);
+	return popup_none_shown(self);
 }
 // The head's window closed (its slot 8), where it has one.
 uint32_t civ3::ui::game_popup_close_head(civ3::GamePopup* self) {
-	return self->with_advisor ? self->head.window.close() : 0u;
+	return self->with_advisor ? self->head.close() : 0u;
 }
 void civ3::ui::game_popup_hide_head(civ3::GamePopup* self) {
 	if (self->with_advisor) hide_head(self);
@@ -239,29 +239,29 @@ void civ3::ui::game_popup_hide_head(civ3::GamePopup* self) {
 // The text's lower bound uses the surface's width and the first OK
 // button sprite's width (0x0049f570 reads the sprite field at 0x18).
 void civ3::ui::game_popup_text_limit(GamePopup* self, int32_t* out, uint32_t, uint32_t) {
-	Popup* popup = &self->popup;
+	Popup* popup = self;
 	Sprite* image(popup->ok_pictures[0]);
 	if (image && !(popup->flags & Popup::no_ok)) {
-		JglSurface* drawing = drawing_surface(&popup->form.surface);
-		const int32_t width = drawing ? drawing->width() : 0;
+		JglSurface* drawing = drawing_surface(popup);
+		const int32_t width = drawing ? drawing->get_width() : 0;
 		(*out) = width - image->width * 3;
 	}
 }
 // The head's window opened (its slot 4, with 0), where it has one.
 uint32_t civ3::ui::game_popup_show_head(civ3::GamePopup* self) {
-	return self->with_advisor ? self->head.window.open(0) : 0u;
+	return self->with_advisor ? self->head.open(0) : 0u;
 }
 // The popup placed beside its head, where the head is shown: right of the
 // head's rect by the popup's width, level with its bottom.
 uint32_t civ3::ui::game_popup_place_beside_head(civ3::GamePopup* self) {
 	Form* head = &self->head;
-	Window* window = &head->window;
+	Window* window = head;
 	if (!self->with_advisor || !(window->style & Window::open_style)) return 0u;
 	const int32_t left = window->area_left;
 	const int32_t bottom = window->area_bottom;
-	JglSurface* drawing = drawing_surface(&head->surface);
-	const int32_t width = drawing ? drawing->width() : 0;
-	return popup_set_position(&self->popup, width - self->popup.width + left, bottom);
+	JglSurface* drawing = drawing_surface(head);
+	const int32_t width = drawing ? drawing->get_width() : 0;
+	return popup_set_position(self, width - self->width + left, bottom);
 }
 // The directive that a line of a script starts with (cdecl, the line's
 // pointer, which it moves past the directive): its index, or -1.
@@ -328,7 +328,7 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, char* text) {
 	const size_t letters = std::min(title.size(), title_room - size_t{1});
 	std::memmove(title_text.data(), title.data(), letters);
 	title_text[letters] = 0;
-	popup_set_title(&self->popup, static_cast<const char*>(title_text.ptr()));
+	popup_set_title(self, static_cast<const char*>(title_text.ptr()));
 	if (who != GamePopup::no_advisor) {
 		MainScreen* screen = &the_main_screen();
 		const int32_t era = the_players()[screen->screen_player].era;
@@ -340,10 +340,10 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, char* text) {
 		rect->right = sprite->width + head_left;
 		rect->bottom = sprite->height;
 		engine::window_set_rect(head, rect, nullptr, 0x1000800, nullptr, nullptr, nullptr);
-		self->popup.form.window.companion = &head->window;
+		self->companion = head;
 		// The head uses the main interface's transparent colour.
-		JglSurface* drawing = drawing_surface(&the_main_gui().form.surface);
-		const uint32_t clear = drawing ? drawing->colour_key() : 0xffu;
+		JglSurface* drawing = drawing_surface(&the_main_gui());
+		const uint32_t clear = drawing ? drawing->get_clear_colour() : 0xffu;
 		engine::form_clear(head, clear);
 	}
 	self->with_advisor = 1;
@@ -352,7 +352,7 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, char* text) {
 
 void civ3::ui::notice_popup_destruct(NoticePopup* self) {
 	engine::timer_destruct(&self->timer);
-	game_popup_destruct(&self->popup);
+	game_popup_destruct(self);
 }
 NoticePopup* civ3::ui::notice_popup_delete(NoticePopup* self, uint32_t flags) {
 	notice_popup_destruct(self);
@@ -365,10 +365,10 @@ NoticePopup* civ3::ui::notice_popup_surface_delete(Surface* self, uint32_t flags
 void civ3::ui::notice_popup_closed(NoticePopup* self) {
 	engine::timer_reset(&self->timer);
 	self->flags &= uint8_t{0xfe};
-	if (self->popup.with_advisor) hide_head(&self->popup);
+	if (self->with_advisor) hide_head(self);
 }
 uint32_t civ3::ui::notice_popup_close_head(NoticePopup* self) {
 	const uint32_t result = engine::timer_stop(&self->timer);
-	GamePopup* popup = &self->popup;
-	return popup->with_advisor ? popup->head.window.close() : result;
+	GamePopup* popup = self;
+	return popup->with_advisor ? popup->head.close() : result;
 }

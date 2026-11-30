@@ -26,7 +26,7 @@ constexpr uint32_t government_record_size = sizeof(civ3::biq::Government);
 // government, no tech, and no relations. unknown_18 and unknown_1c4 are left
 // as they are.
 civ3::biq::Government* civ3::game::biq_government_construct(civ3::biq::Government* g) {
-	g->vtable = CIV3_VTABLE(government_vtable);
+	new (g) civ3::biq::Government;
 	g->relations_borrowed = 0;
 	g->unread = 0;
 	g->is_default = 0;
@@ -66,7 +66,6 @@ civ3::biq::Government* civ3::game::biq_government_construct(civ3::biq::Governmen
 }
 // The destructor: the vtable, and the relations freed.
 uint32_t civ3::game::biq_government_destruct(civ3::biq::Government* g) {
-	g->vtable = CIV3_VTABLE(government_vtable);
 	return civ3::game::biq_government_set_relations(g, 0, 1);
 }
 // The deleting destructor (0x00403460, the vtable's slot 0): with flag 2 the
@@ -79,7 +78,6 @@ void* civ3::game::biq_government_delete(civ3::biq::Government* g, uint32_t flags
 		block = block - static_cast<int32_t>(array_header);
 		civ3::crt::eh_vector_destructor_iterator(g, government_record_size, civ3::crt::array_header<civ3::biq::Government>(g)->count, civ3::code_of<&civ3::game::biq_government_destruct>());
 	} else {
-		g->vtable = CIV3_VTABLE(government_vtable);
 		civ3::game::biq_government_set_relations(g, 0, 1);
 	}
 	if (flags & 1) civ3::crt::operator_delete(block);
@@ -149,7 +147,7 @@ int32_t civ3::biq::government::read(Government* g, CrtFile* file) {
 // `count` constructed records, after their count; none for a count of 0 or
 // less, or if the allocation fails. The count is stored anyway. Returns what
 // the original's path leaves in eax.
-civ3::Word civ3::biq::resize_governments(Scenario* s, int32_t count) {
+civ3::Word civ3::biq::resize_governments(ScenarioBase* s, int32_t count) {
 	// The original's eax from its first instruction, fs:[0].
 	civ3::Word result = 0xffffffffu;
 	if (s->governments)

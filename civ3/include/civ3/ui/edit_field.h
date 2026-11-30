@@ -44,15 +44,15 @@ static_assert(sizeof(EditFieldColors) == 0xc);
 
 constexpr uint32_t mask_size = 0x100, line_capacity = 0x400;
 
-inline Surface* surface(TextField* f) { return &f->form.surface; }
+inline Surface* surface(TextField* f) { return f; }
 
 inline int32_t surface_width(Surface* at) {
 	JglSurface* jgl = drawing_surface(at);
-	return jgl ? jgl->width() : 0;
+	return jgl ? jgl->get_width() : 0;
 }
 inline int32_t surface_height(Surface* at) {
 	JglSurface* jgl = drawing_surface(at);
-	return jgl ? jgl->height() : 0;
+	return jgl ? jgl->get_height() : 0;
 }
 
 inline int32_t line_height(TextField* f) {

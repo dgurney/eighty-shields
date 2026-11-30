@@ -38,11 +38,9 @@ void main_screen_retire(MainScreen*) {
 	civ3::GamePopup popup_storage{};
 	civ3::GamePopup* popup = &popup_storage;
 	civ3::ui::construct_game_popup(popup);
-	// Explicitly calls the base Popup slot despite GamePopup's override.
-	using ScriptText = uint32_t(civ3::Popup*, const char*, const char*, int32_t, uint32_t, uint32_t, uint32_t);
-	const auto base_text = civ3::class_method<ScriptText>(CIV3_VTABLE(popup_vtable), civ3::Popup::text_slot);
-	base_text(&popup->popup, civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
-	if (popup_show(&popup->popup, 0, 0) != 0) victory::retire();
+	// The game popup's own slot, called explicitly.
+	popup->civ3::GamePopup::set_script_text(civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
+	if (popup_show(popup, 0, 0) != 0) victory::retire();
 	game_popup_destruct(popup);
 }
 
@@ -65,18 +63,18 @@ void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
 		if (civ3::SoundProxy* music = civ3::map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(from, to, 0x7d0);
 	};
 	civ3::engine::pump_messages_idle();
-	civ3::Form* form = civ3::cast<civ3::Form*>(screen);
+	civ3::Form* form = static_cast<civ3::Form*>(screen);
 	clear(form);
-	form->window.present();
+	form->present();
 	fade(0, 0xffffffffu);
 	civ3::engine::pump_messages_idle();
 	const auto play = [&](int32_t x, int32_t y) {
 		void* const sound = civ3::engine::sound_wave_device_direct_sound(&civ3::the_sound_wave_manager());
 		civ3::engine::movie_player_play(player, path.ptr(), x, y, sound);
 	};
-	if (graphics->set_movie_mode(0x280, 0x1e0) == 0) {
+	if (graphics->switch_mode(0x280, 0x1e0) == 0) {
 		play(0, 0x3c);
-		civ3::the_jgl()->restore_movie_mode();
+		civ3::the_jgl()->restore_mode();
 	} else {
 		const int32_t height = civ3::the_scenario().screen_height, width = civ3::the_scenario().screen_width;
 		play((width - 0x280) / 2, (height - 0x168) / 2);

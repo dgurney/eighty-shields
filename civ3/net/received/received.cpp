@@ -55,7 +55,7 @@ constexpr uint32_t city_name_copied = 0x18;
 
 // The city screen redrawn where it is shown.
 void refresh_city_form() {
-	if (civ3::engine::is_window_shown(&the_city_form())) ui::window_refresh(civ3::cast<Form*>(the_city_form()));
+	if (civ3::engine::is_window_shown(&the_city_form())) ui::window_refresh(static_cast<Form*>(&the_city_form()));
 }
 
 // The unit moved to (x, y), where it is elsewhere.
@@ -138,7 +138,7 @@ void handle_message(MpObject* self, MessageHead* m) {
 		if (!city) return;
 		// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
 		city->name.assign_capped(n->name.data(), city_name_copied);
-		ui::window_refresh(civ3::cast<Form*>(civ3::the_main_screen()));
+		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
 		return;
 	}
 	case MessageKind::unit_set_state: hand<receive_unit_set_state, UnitSetStateMessage>(self, m); return;
@@ -180,7 +180,7 @@ void handle_message(MpObject* self, MessageHead* m) {
 		City* city = civ3::find_city(civ3::cast<CityMessage*>(m)->city);
 		if (!city) return;
 		cities::do_upkeep(city);
-		ui::window_refresh(civ3::cast<Form*>(civ3::the_main_screen()));
+		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
 		send_city(self, city->id, 0);
 		return;
 	}
@@ -292,7 +292,7 @@ void handle_message(MpObject* self, MessageHead* m) {
 		if (!u) return;
 		// The sender's rename field takes 0x38 characters.
 		u->name.assign(n->name.view());
-		ui::window_refresh(civ3::cast<Form*>(civ3::the_main_screen()));
+		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
 		return;
 	}
 	case MessageKind::city_rally: {

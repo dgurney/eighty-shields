@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
@@ -40,8 +39,15 @@ static_assert(offsetof(BuildingEntry, civ) == 0x4);
 static_assert(offsetof(BuildingEntry, culture) == 0x8);
 static_assert(sizeof(BuildingEntry) == 0xc);
 
-struct CityBuildings {
-	DataIO io;                  // 0x00, "BINF": a record of `count`, then the entries
+struct CityBuildings : DataIO {
+	// The DataIO base: 0x00, "BINF": a record of `count`, then the entries
+	const DataIO& io() const { return *this; }
+	CityBuildings();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	BuildingEntry* entries;      // 0x1c, `count` of them, or null
 	int32_t count;                     // 0x20, the scenario's building count
 	CIV3_FIELDS(io, entries, count)
@@ -52,8 +58,15 @@ inline constexpr SavedRange<CityBuildings> city_buildings_block = CIV3_SAVED(Cit
 
 // The city's size ("POPD"): its record is both fields; saved games before
 // major 0x0b have them as two bytes.
-struct CityPopulation {
-	DataIO io;                  // 0x00, "POPD"
+struct CityPopulation : DataIO {
+	// The DataIO base: 0x00, "POPD"
+	const DataIO& io() const { return *this; }
+	CityPopulation();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t specialists;               // 0x1c, its citizens of another worker type than the scenario's default [likely]
 	int32_t size;                      // 0x20, the number of citizens
 	CIV3_FIELDS(io, specialists, size)
@@ -66,8 +79,13 @@ inline constexpr SavedRange<CityPopulation> city_population_block = CIV3_SAVED(C
 
 // A set of up to 256 bits ("BITM"), one per improvement in a city's: its
 // record is 0x1c to 0x43.
-struct Bitmap {
-	DataIO io;                  // 0x00, "BITM"
+struct Bitmap : DataIO {
+	// The DataIO base: 0x00, "BITM"
+	const DataIO& io() const { return *this; }
+	explicit Bitmap(int32_t bit_count);
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
 	uint8_t bits[32];                  // 0x1c, bit i in bits[i / 8]
 	int32_t bit_count;                 // 0x3c
 	int32_t byte_count;                // 0x40, (bit_count + 7) / 8
@@ -80,8 +98,15 @@ inline constexpr SavedRange<Bitmap> bitmap_block = CIV3_SAVED(Bitmap, bits, byte
 // A city's plague ("CTPG", City PlaGue [likely], two records: 0x1c, and
 // 0x20 to 0x2f): whether it has it, since when and what it lost to it
 // (civ3/game/world_turn.cpp).
-struct CityCtpg {
-	DataIO io;                  // 0x00, "CTPG"
+struct CityCtpg : DataIO {
+	// The DataIO base: 0x00, "CTPG"
+	const DataIO& io() const { return *this; }
+	CityCtpg();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t unknown_1c;                // 0x1c, 1 when set up
 	int32_t unknown_20;                // 0x20, 0 when set up
 	int32_t year;                      // 0x24, a new DATE's year (1 for 0) when set up; the year it caught the plague
@@ -96,9 +121,17 @@ struct CityCtpg {
 // One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
 // list at `index`. Its record is 0x20 to 0x14b; what is in it is not known
 // beyond what the CITY read's constructor sets.
-struct Citizen {
-	DataIO io;                  // 0x000, "CTZN"
-	IdItem list_item;           // 0x01c, what its city's IdList points to
+struct Citizen : DataIO, IdItem {
+	// The DataIO base: 0x000, "CTZN"
+	const DataIO& io() const { return *this; }
+	Citizen();
+	Vtable dataio_class() const override;
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+	// The list-item base: 0x01c, what its city's IdList points to
+	const IdItem& list_item() const { return *this; }
 	uint8_t status;                    // 0x020, not 0 for one that resists its city's owner, and neither works nor eats; 0 when made
 	// The tile of its city's area it works, by its index among the 21 (0
 	// for none, a specialist's), which the city screen's toggles and the
@@ -122,7 +155,7 @@ struct Citizen {
 	                 (race_turn, 0x130, 0x4), (city_id, 0x134, 0x4), (index, 0x138, 0x4), (worker_type, 0x13c, 0x4),
 	                 (race, 0x140, 0x4), (owner_race, 0x144, 0x4), (owner_turn, 0x148, 0x4))
 	static Citizen* from_list_item(IdItem* item) {
-		return civ3::containing<Citizen*>(item, static_cast<uint32_t>(offsetof(Citizen, list_item)));
+		return static_cast<Citizen*>(item);
 	}
 
 	// Its moods, as the happiness changes them (city_change_moods), and as
@@ -150,9 +183,44 @@ static_assert(sizeof(CityOrder) == 0x8);
 // CITY record saves 0x20 to 0x273 but for the parts in it, which are records
 // of their own, and then the parts, 0x36c to 0x377, the timers and
 // extra_shields (not the timers' vector itself, 0x378 to 0x387).
-struct City {
-	DataIO io;                  // 0x000, "CITY": several records
-	vptr item_vtable;                  // 0x01c, the list-item base's, whose address the city list holds
+struct City;
+
+struct CityBase : DataIO, IdItem {
+	// The DataIO base: 0x000, "CITY": several records
+	const DataIO& io() const { return *this; }
+	CityBase();
+	Vtable dataio_class() const override;
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
+	virtual uint8_t keeps_defender(int32_t);
+	virtual void ai_manage();
+	virtual void ai_set_production(uint32_t);
+	virtual void assign_citizens(uint32_t);
+	virtual int32_t best_attacker();
+	virtual int32_t best_defender(uint32_t, uint32_t);
+	virtual int32_t best_warship();
+	virtual int32_t best_worker_tile(Unit*, uint32_t);
+	virtual void build_costliest();
+	virtual uint32_t counts_unit(Unit*, int32_t);
+	virtual int32_t defenders_wanted();
+	virtual uint8_t enough_defenders();
+	virtual uint8_t flag_needs(int32_t*, uint8_t*, uint8_t*);
+	virtual uint8_t has_polluted_tile();
+	virtual int32_t instruct_worker(int32_t, int32_t, uint32_t, Unit*);
+	virtual uint32_t is_city_or_larger();
+	virtual uint32_t is_metropolis();
+	virtual void rush_unit();
+	virtual void sell_replaced();
+	virtual int32_t supported_units();
+	virtual void take_wonder();
+	virtual int32_t tiles_without_jobs(uint32_t);
+	virtual int32_t worst_worked_tile();
+	// The list-item base: 0x01c, whose address the city list holds
+	Vtable item_vtable() const { return item_class(); }
 	int32_t id;                        // 0x020, its slot in the city list
 	int16_t x;                         // 0x024
 	int16_t y;                         // 0x026
@@ -188,7 +256,7 @@ struct City {
 	// terrain or flood plain, 3 a terrain or none named; 3 as a terrain's
 	// disease starts, 0 as it ends and in a new city.
 	int32_t disease_kind;              // 0x0d8
-	IdList citizens;            // 0x0dc, of Citizen
+	CitizensList citizens;      // 0x0dc, of Citizen
 	int32_t hud_icons[9];              // 0x0f4, the HUD's icons city_draw_hud_icon drew: three of a city_icon_sprites index, x and y; -1 in a new city
 	CityPopulation population;  // 0x118
 	int32_t culture_income;            // 0x13c, the culture it earns a turn [likely]
@@ -233,9 +301,7 @@ struct City {
 	                 (rally_x, 0x1d8, 0x4), (rally_y, 0x1dc, 0x4), (name, 0x1e0, 0x18), (queue_count, 0x1f8, 0x4),
 	                 (queue, 0x1fc, 0x48), (yields, 0x244, 0x30), (teleports, 0x36c, 0x4), (record_version, 0x370, 0x4),
 	                 (timer_count, 0x374, 0x4), (extra_shields, 0x3b8, 0x4))
-	static City* from_list_item(IdItem* item) {
-		return civ3::containing<City*>(item, static_cast<uint32_t>(offsetof(City, item_vtable)));
-	}
+	static City* from_list_item(IdItem* item);
 
 	uint8_t& timers_allocator() { return timer_vector.allocator; }
 	int32_t*& timers() { return timer_vector.first; }
@@ -263,9 +329,9 @@ struct City {
 	enum Slot : uint32_t {
 		scalar_deleting_destructor = 0x00, // (flags)
 		serialize = 0x04,                  // (write, bytes): DataIO's
-		write = 0x08,                      // (bytes) -> bytes written, 0 on a failure
-		read = 0x0c,                       // (bytes) -> bytes read, 0 on a failure
-		record_size = 0x10,                // () -> the records' bytes
+		write_slot = 0x08,                      // (bytes) -> bytes written, 0 on a failure
+		read_slot = 0x0c,                       // (bytes) -> bytes read, 0 on a failure
+		record_size_slot = 0x10,                // () -> the records' bytes
 		sell_replaced_slot = 0x14,              // (): sells the improvements that a better one replaces
 		ai_manage_slot = 0x18,                  // (): the AI's defence, drafts, rushes and upgrades
 		best_attacker_slot = 0x1c,              // () -> the cheapest of the best attackers (strategy 0) it can build, or -1
@@ -314,31 +380,41 @@ struct City {
 	};
 	static constexpr uint32_t unhappy_causes = 9;
 
-	CIV3_VIRTUAL(keeps_defender, ai_keeps, uint8_t(int32_t))
-	CIV3_VIRTUAL(ai_manage, ai_manage_slot, void())
-	CIV3_VIRTUAL(ai_set_production, ai_set_production_slot, void(uint32_t))
-	CIV3_VIRTUAL(assign_citizens, assign_citizens_slot, void(uint32_t))
-	CIV3_VIRTUAL(best_attacker, best_attacker_slot, int32_t())
-	CIV3_VIRTUAL(best_defender, best_defender_slot, int32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(best_warship, best_warship_slot, int32_t())
-	CIV3_VIRTUAL(best_worker_tile, best_worker_tile_slot, int32_t(Unit*, uint32_t))
-	CIV3_VIRTUAL(build_costliest, build_costliest_slot, void())
 	// The AI tests the whole result (city_ai_counts_unit, 0x0042c210).
-	CIV3_VIRTUAL(counts_unit, counts_unit_slot, uint32_t(Unit*, int32_t))
-	CIV3_VIRTUAL(defenders_wanted, defenders_wanted_slot, int32_t())
-	CIV3_VIRTUAL(enough_defenders, enough_defenders_slot, uint8_t())
-	CIV3_VIRTUAL(flag_needs, flag_needs_slot, uint8_t(int32_t*, uint8_t*, uint8_t*))
-	CIV3_VIRTUAL(has_polluted_tile, has_polluted_tile_slot, uint8_t())
-	CIV3_VIRTUAL(instruct_worker, instruct_worker_slot, int32_t(int32_t, int32_t, uint32_t, Unit*))
-	CIV3_VIRTUAL(is_city_or_larger, is_city_or_larger_slot, uint32_t())
-	CIV3_VIRTUAL(is_metropolis, is_metropolis_slot, uint32_t())
-	CIV3_VIRTUAL(rush_unit, rush_unit_slot, void())
-	CIV3_VIRTUAL(sell_replaced, sell_replaced_slot, void())
-	CIV3_VIRTUAL(supported_units, supported_units_slot, int32_t())
-	CIV3_VIRTUAL(take_wonder, take_wonder_slot, void())
-	CIV3_VIRTUAL(tiles_without_jobs, tiles_without_jobs_slot, int32_t(uint32_t))
-	CIV3_VIRTUAL(worst_worked_tile, worst_worked_tile_slot, int32_t())
+
 };
+
+struct City : CityBase {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	City();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint8_t keeps_defender(int32_t) override;
+	void ai_manage() override;
+	void ai_set_production(uint32_t) override;
+	void assign_citizens(uint32_t) override;
+	int32_t best_attacker() override;
+	int32_t best_defender(uint32_t, uint32_t) override;
+	int32_t best_warship() override;
+	int32_t best_worker_tile(Unit*, uint32_t) override;
+	void build_costliest() override;
+	uint32_t counts_unit(Unit*, int32_t) override;
+	int32_t defenders_wanted() override;
+	uint8_t enough_defenders() override;
+	uint8_t flag_needs(int32_t*, uint8_t*, uint8_t*) override;
+	uint8_t has_polluted_tile() override;
+	int32_t instruct_worker(int32_t, int32_t, uint32_t, Unit*) override;
+	uint32_t is_city_or_larger() override;
+	uint32_t is_metropolis() override;
+	void rush_unit() override;
+	void sell_replaced() override;
+	int32_t supported_units() override;
+	void take_wonder() override;
+	int32_t tiles_without_jobs(uint32_t) override;
+	int32_t worst_worked_tile() override;
+};
+inline City* CityBase::from_list_item(IdItem* item) { return static_cast<City*>(item); }
 // Original City.item_vtable = IdList::item_base.
 
 inline City* find_city(IdList* cities, int32_t id) { return civ3::cast<City*>(cities->object(id)); }

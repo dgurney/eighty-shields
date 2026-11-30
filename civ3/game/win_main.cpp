@@ -198,7 +198,7 @@ void civ3::unit_art::init_lists() {
 	if (!civ3::unit_art_palettes()) {
 		DwordList* list = civ3::cast<DwordList*>(crt::operator_new(sizeof(DwordList)));
 		if (list) {
-			list->vtable = CIV3_VTABLE(unit_art_palettes_vtable);
+			new (list) UnitArtPalettes;
 			list->array = 0;
 			list->array = civ3::cast<Word*>(crt::operator_new(0xaf * sizeof(Word)));
 			list->capacity = 0xaf;
@@ -209,7 +209,7 @@ void civ3::unit_art::init_lists() {
 	if (!civ3::unit_art_sheets()) {
 		DwordList* list = civ3::cast<DwordList*>(crt::operator_new(sizeof(DwordList)));
 		if (list) {
-			list->vtable = CIV3_VTABLE(unit_art_sheets_vtable);
+			new (list) UnitArtSheets;
 			list->array = 0;
 			list->capacity = 0;
 			list->count = 0;
@@ -320,7 +320,7 @@ int32_t civ3::win_main() {
 			}
 			if (!no_force_feedback) {
 				const uint32_t window = engine::window_graphics()->window_handle();
-				const uint32_t instance = engine::window_graphics()->instance();
+				const uint32_t instance = engine::window_graphics()->instance_handle();
 				engine::feedback_initialize(instance, window);
 			}
 			engine::window_graphics()->start();

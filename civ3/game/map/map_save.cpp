@@ -62,7 +62,7 @@ uint32_t world_write(DataIO* io, void* bytes) {
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m->continent_count()); k = (k + 1) & 0xffff) {
 		Continent* landmass = m->continent(k);
-		const uint32_t r = landmass->io.write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t r = landmass->write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
@@ -99,7 +99,7 @@ uint32_t world_read(DataIO* io, void* bytes) {
 	make_continents(m, static_cast<int32_t>(m->continent_count()));
 	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m->continent_count()); k2 = (k2 + 1) & 0xffff) {
 		Continent* landmass = m->continent(k2);
-		const uint32_t r = landmass->io.read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t r = landmass->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
@@ -126,26 +126,18 @@ uint32_t world_record_size(DataIO* io) {
 		io->set_block(m, part);
 		n += civ3::engine::dataio_record_size(io);
 	}
-	Tile copy_storage{};
+	Tile copy_storage;
 	Tile* copy = &copy_storage;
-	civ3::game::tile_base_construct(copy);
-	civ3::engine::dataio_construct(&copy->io);
-	copy->vtable = CIV3_VTABLE(tile_vtable);
-	copy->io.vtable = CIV3_VTABLE(tile_dataio_vtable);
-	copy->effect = 0;
-	copy->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
 	if (const uint16_t count = m->tile_count) {
 		copy->effect = tile_of(m, static_cast<uint16_t>(count - 1))->effect;
 		n += count * civ3::game::tile_record_size(&copy->io);
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m->continent_count()); ++k) {
 		Continent* landmass = m->continent(k);
-		n += landmass->io.record_size();
+		n += landmass->record_size();
 	}
 	if (m->resource_counts) n += good_count() * 4;
 	// The tile's destructor, inlined as the original's.
-	copy->vtable = CIV3_VTABLE(tile_vtable);
-	copy->io.vtable = CIV3_VTABLE(tile_dataio_vtable);
 	if (TileEffect* effect = copy->effect)
 		civ3::game::the_interface().remove_tile_effect(civ3::cast<civ3::TileEffect*>(effect));
 	copy->effect = 0;

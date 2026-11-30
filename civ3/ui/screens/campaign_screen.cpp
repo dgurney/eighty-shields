@@ -109,29 +109,26 @@ void rule_style() {
 namespace civ3::hall_of_fame {
 
 CampaignScreen* screen_construct(CampaignScreen* self) {
-	engine::form_construct(&self->form);
+	engine::form_construct(self);
 	engine::sprite_construct(&self->background);
 	ui::button_construct(&self->exit_button);
 	ui::button_construct(&self->hall_of_fame_button);
 	crt::eh_vector_constructor_iterator(&self->next_images, Sprite::size, 3, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 	ui::button_construct(&self->next_button);
-	Form* form = &self->form;
-	form->window.vtable = CIV3_VTABLE(campaign_screen_vtable);
-	form->surface.vtable = CIV3_VTABLE(campaign_screen_part_vtable);
+	Form* form = self;
+	new (form) civ3::CampaignScreen;
 	return self;
 }
 
 // Its destructor at the exit: its vtables, then its members from the last,
 // the buttons' destructors inlined.
 void screen_destruct(CampaignScreen* self) {
-	Form* form = &self->form;
-	form->window.vtable = CIV3_VTABLE(campaign_screen_vtable);
-	form->surface.vtable = CIV3_VTABLE(campaign_screen_part_vtable);
+	Form* form = self;
+	new (form) civ3::CampaignScreen;
 	ui::button_destruct(&self->next_button);
 	crt::eh_vector_destructor_iterator(&self->next_images, Sprite::size, 3, code_of<&engine::sprite_destruct>());
 	ui::button_destruct(&self->hall_of_fame_button);
 	ui::button_destruct(&self->exit_button);
-	self->background.vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(&self->background);
 	engine::form_destruct(form);
 }
@@ -159,8 +156,8 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 	// surface's +4, an object of jgl's, whose vtable gives it).
 	int32_t width = 0, height = 0;
 	if (JglSurface* image(surface->jgl_surface); image) {
-		height = image->height();
-		width = image->width();
+		height = image->get_height();
+		width = image->get_width();
 	}
 	engine::sprite_copy_surface(&screen->background, surface, 0, 0, width, height, 1, 1);
 	engine::surface_release(surface);
@@ -169,7 +166,7 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 	rect->top = 0;
 	rect->right = the_scenario().screen_width;
 	rect->bottom = the_scenario().screen_height;
-	engine::window_set_rect(&screen->form, rect, nullptr, 0u, nullptr, nullptr, nullptr);
+	engine::window_set_rect(screen, rect, nullptr, 0u, nullptr, nullptr, nullptr);
 	const auto half = [](int32_t dimension, int32_t size) {
 		return static_cast<int32_t>(static_cast<uint32_t>(dimension) - static_cast<uint32_t>(size)) / 2;
 	};
@@ -177,10 +174,10 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 	const int32_t top = half(the_scenario().screen_height, screen->height());
 
 	// The four calls leave their arguments on the stack until the last.
-	civ3::engine::window_set_host(civ3::cast<civ3::Window*>(screen));
-	civ3::engine::window_show(civ3::cast<civ3::Window*>(screen));
-	civ3::engine::window_set_host(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
-	civ3::engine::window_show(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
+	civ3::engine::window_set_host(static_cast<civ3::Window*>(screen));
+	civ3::engine::window_show(static_cast<civ3::Window*>(screen));
+	civ3::engine::window_set_host(static_cast<civ3::Window*>(&civ3::the_main_screen()));
+	civ3::engine::window_show(static_cast<civ3::Window*>(&civ3::the_main_screen()));
 	const auto images = [](Button* button, Sprite (&sprites)[3]) {
 		for (uint32_t k = 0; k < 3; ++k) button->images[k] = &sprites[k];
 	};
@@ -198,7 +195,7 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 		ui::button_create(next, label(8), 4, left + 200, top + 10, next_width, next_height, screen, 0);
 		images(next, next_images);
 		ui::button_set_tooltip(next, label(9));
-		next->control.form.window.close();
+		next->close();
 	}
 	Button* exit = &screen->exit_button;
 	auto& sprites = close_button_sprites();
@@ -212,9 +209,9 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 int32_t screen_show(CampaignScreen* self, uint8_t show_next) {
 	self->result = 0;
 	if (screen_init(self, show_next)) {
-		civ3::ui::window_open(&self->form.window, 0);
+		civ3::ui::window_open(self, 0);
 		ui::close_popups(false);
-		self->form.window.run(0, 0, 0);
+		self->run(0, 0, 0);
 	}
 	return self->result;
 }
@@ -223,12 +220,12 @@ int32_t screen_show(CampaignScreen* self, uint8_t show_next) {
 // the labels' texts are), the table, and the buttons redrawn: the Hall of
 // Fame's where it shows, and Exit.
 void screen_paint(CampaignScreen* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	Clip rect_storage{};
 	Clip* rect = &rect_storage;
 	const int32_t x = (screen_width() - self->width()) / 2, y = (screen_height() - self->height()) / 2;
 	engine::opengl_init(&the_line_renderer(), surface);
-	engine::form_clear(&self->form, 0x80000000u);
+	engine::form_clear(self, 0x80000000u);
 	engine::sprite_draw(&self->background, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	set_font(surface, ui::font_get(0x18, 0));
 	table_text_style(surface, 0x80000000u);
@@ -240,8 +237,8 @@ void screen_paint(CampaignScreen* self) {
 	engine::text_spread(civ3::cast<char*>(temp_str().ptr()), label_size, uint8_t{0x20}, 2u);
 	engine::surface_draw_text_in_rect(surface, civ3::cast<const char*>(temp_str().ptr()), rect, temp_length());
 	screen_draw_table(self);
-	if (self->show_next) self->hall_of_fame_button.control.form.window.refresh();
-	self->exit_button.control.form.window.refresh();
+	if (self->show_next) self->hall_of_fame_button.refresh();
+	self->exit_button.refresh();
 }
 
 // The table: its heads in a font of 18 and two rules under them, then a row
@@ -251,7 +248,7 @@ void screen_paint(CampaignScreen* self) {
 // and the unplayed label, in grey, the first of them that has its next file
 // with the Next button shown by it.
 void screen_draw_table(CampaignScreen* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	civ3::FixedString<12> digits_storage{};
 	char* const digits = digits_storage.ptr();
 	DrawingFont* heads = ui::font_get(0x12, 0);
@@ -295,7 +292,7 @@ void screen_draw_table(CampaignScreen* self) {
 			draw_text(surface, rows, e->difficulty_name.ptr(), left + difficulty_column, y);
 		} else {
 			if (!next_shown && screen_find_next(self, civ3::cast<const char*>(e->name.ptr()))) {
-				Window* next = &self->next_button.control.form.window;
+				Window* next = &self->next_button;
 				engine::window_move(next, static_cast<uint32_t>(left + difficulty_column), static_cast<uint32_t>(y - 0xb));
 				next->open(0);
 				next_shown = true;
@@ -326,7 +323,7 @@ bool screen_find_next(CampaignScreen* self, const char* name) {
 void screen_button(CampaignScreen* self, int32_t id) {
 	if (id != exit_id && id != hall_of_fame_id && id != next_id) return;
 	game::play_sound_effect(0u);
-	self->form.window.close();
+	self->close();
 	if (id == hall_of_fame_id) hall_show(&the_hall_of_fame());
 	else if (id == next_id) self->result = 1;
 }
@@ -335,8 +332,8 @@ uint32_t screen_key_down(Form* self, int32_t, int32_t key) {
 	if (key == key_escape) game::play_sound_effect(1u);
 	else if (key == key_return) game::play_sound_effect(0u);
 	else return 1;
-	self->window.end_modal();
-	self->window.close();
+	self->end_modal();
+	self->close();
 	engine::form_reset(self);
 	return 1;
 }
@@ -345,7 +342,7 @@ uint32_t screen_key_down(Form* self, int32_t, int32_t key) {
 // list_box_chosen calls, on the box's parent): Exit's button. The screen
 // has no list box, so nothing calls it.
 uint32_t screen_list_chosen(CampaignScreen* self, int32_t) {
-	self->form.window.invoke_button(exit_id);
+	self->invoke_button(exit_id);
 	return 0u;
 }
 

@@ -37,9 +37,6 @@ Form* method_this_from_surface(Surface* self) { return Form::from_surface(self);
 
 int8_t* method_dword_at_4(AnimationInfo* self) { return self->path; }
 Word method_dword_at_8(void* self) {
-	Tile* tile(civ3::cast<Tile*>(self));
-	if (tile->vtable == CIV3_VTABLE(tile_vtable) || tile->vtable == CIV3_VTABLE(tile_base_vtable))
-		return tile->resource;
 	return civ3::cast<AnimationInfo*>(self)->palette;
 }
 SoundProxy* method_dword_at_0x48(SoundProxy* self) { return self->previous; }

@@ -313,10 +313,10 @@ int32_t box_effect(DiplomacyForm* self, int32_t box) {
 // The Civilopedia's cursor over an item that has an entry.
 void set_cursor(DiplomacyForm* self, bool has_entry) {
 	if (self->book_cursor && !has_entry) {
-		civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), 0x7f00);
+		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
 		self->book_cursor = 0;
 	} else if (!self->book_cursor && has_entry) {
-		civ3::engine::window_set_cursor_image(civ3::cast<civ3::Window*>(self), &screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
+		civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &screen_cursor_sprites()[static_cast<int32_t>(city_cursor_index)], cursor_hot_x()[static_cast<int32_t>(city_cursor_index)], cursor_hot_y()[static_cast<int32_t>(city_cursor_index)]);
 		self->book_cursor = 1;
 	}
 }
@@ -390,7 +390,7 @@ void diplomacy_form_mouse_move(DiplomacyForm* self, int32_t x, int32_t y) {
 
 	// A network game draws the whole screen again.
 	if (civ3::net::is_multiplayer()) {
-		if (redraw_choices || redraw_ours || redraw_theirs || redraw_table) self->form.window.paint();
+		if (redraw_choices || redraw_ours || redraw_theirs || redraw_table) self->paint();
 		self->hovered_box = box;
 		return;
 	}

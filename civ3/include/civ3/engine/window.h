@@ -23,12 +23,16 @@ void button_destruct_members(civ3::Button* button);
 
 namespace civ3::engine {
 
-struct DebugWindow {
-	Form form;
+struct DebugWindow : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	DrawingFont font;
 	uint32_t pending;
 	EngineTimer timer;
-	CIV3_FIELDS(form, font, pending, timer)
+	CIV3_FIELDS(font, pending, timer)
 };
 
 DebugWindow* debug_window_construct(DebugWindow*);
@@ -116,8 +120,13 @@ namespace civ3 {
 
 // Embedded in the main GUI at 0x138f0; 4-byte packing aligns double scale at 0x5f8.
 #pragma pack(push, 4)
-struct ProgressWindow {
-	Form form;
+struct ProgressWindow : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void draw_frame_surfaces(int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	SurfaceFrame* frame;
 	FixedString<0x80> label;
 	Float<double> scale;
@@ -127,7 +136,7 @@ struct ProgressWindow {
 	uint32_t text_colour, background_colour;
 	int32_t steps;
 	UiRect area;
-	CIV3_FIELDS(form, frame, label, scale, steps_done, bar_colour, bar_end, text_colour, background_colour, steps, area)
+	CIV3_FIELDS(frame, label, scale, steps_done, bar_colour, bar_end, text_colour, background_colour, steps, area)
 };
 #pragma pack(pop)
 

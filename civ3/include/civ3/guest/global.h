@@ -41,7 +41,7 @@ template <auto Accessor> auto global_ptr() {
 		std::memcpy(dst, &initial.value, sizeof(initial.value)); \
 	}
 
-#define CIV3_GLOBAL_STORAGE(ns, name, ...) (&::civ3::detail::variable<::ns::globals::name, std::type_identity_t<__VA_ARGS__>>)
+#define CIV3_GLOBAL_STORAGE(ns, name, ...) (&::civ3::detail::variable<::ns::globals::name, std::type_identity_t<__VA_ARGS__>>.value)
 #define CIV3_GLOBAL_ACCESS(accessor, place, ...) \
 	inline ::civ3::global_t<__VA_ARGS__> accessor() { \
 		return ::civ3::detail::Backing::at_storage<::civ3::global_t<__VA_ARGS__>>(place); \

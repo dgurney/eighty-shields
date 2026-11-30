@@ -8,21 +8,11 @@ namespace civ3::ui {
 
 namespace {
 
-void set_vtables(CheckBox* self) {
-	Form* form = self->window();
-	ListBoxBase* base = self->base();
-	form->window.vfptr() = CIV3_VTABLE(check_box_vtable);
-	form->surface.vtable = CIV3_VTABLE(check_box_surface_vtable);
-	base->vtable = CIV3_VTABLE(check_box_part_vtable);
-	civ3::vtordisp(form) = static_cast<int32_t>(raw_bytes(form) - raw_bytes(self->fixed_form()));
-	civ3::vtordisp(base) = static_cast<int32_t>(raw_bytes(base) - raw_bytes(self->fixed_part()));
-}
-
 void reset_fields(CheckBox* self) {
-	self->cursor_row() = 0;
-	self->on_change() = nullptr;
-	self->on_choose() = nullptr;
-	for (uint32_t k = 0; k < 3; ++k) self->images()[k] = check_box_marks()[k];
+	self->cursor_row = 0;
+	self->on_change = nullptr;
+	self->on_choose = nullptr;
+	for (uint32_t k = 0; k < 3; ++k) self->images[k] = check_box_marks()[k];
 }
 
 uint32_t seek(CheckBox* self, int32_t id) {
@@ -42,12 +32,15 @@ uint32_t seek(CheckBox* self, int32_t id) {
 } // namespace
 
 CheckBox* check_box_construct(CheckBox* self, uint32_t most_derived) {
+	// Where it is the most derived class: its class, through which its
+	// virtual bases are found, its virtual bases, then its class again over
+	// them. A derived class's constructor makes them and its own.
 	if (most_derived) {
-		self->vbtable() = CIV3_VTABLE(check_box_vbtable);
+		new (self) CheckBox;
 		engine::form_construct(self->fixed_form());
 		civ3::ui::list_part_construct(self->fixed_part());
+		new (self) CheckBox;
 	}
-	set_vtables(self);
 	reset_fields(self);
 	self->base()->unknown_f8 = 0;
 	return self;
@@ -55,7 +48,6 @@ CheckBox* check_box_construct(CheckBox* self, uint32_t most_derived) {
 
 void check_box_destruct(Form* form) {
 	CheckBox* self = CheckBox::from_form(form);
-	set_vtables(self);
 	check_box_reset(self);
 }
 
@@ -104,14 +96,14 @@ uint32_t check_box_marked(CheckBox* self, uint32_t row) {
 
 void check_box_set_checked(CheckBox* self, uint32_t mask) {
 	self->base()->selected = static_cast<int32_t>(mask);
-	civ3::cast<::civ3::Window*>(self->window())->refresh();
+	static_cast<::civ3::Window*>(self->window())->refresh();
 }
 
 } // namespace civ3::ui
 
 // 0x0052e3e0
 void civ3::ui::check_box_complete_destruct(CheckBox* self) {
-	check_box_destruct(&self->complete_form);
-	list_part_destruct(&self->complete_list);
-	engine::form_destruct(&self->complete_form);
+	check_box_destruct(self->fixed_form());
+	list_part_destruct(self->fixed_part());
+	engine::form_destruct(self->fixed_form());
 }

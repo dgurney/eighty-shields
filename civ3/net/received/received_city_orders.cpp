@@ -42,7 +42,7 @@ void receive_production(MpObject*, ProductionMessage* message) {
 	ui::city_form_list_refresh(&form->production_list);
 	City* shown_city(form->city);
 	if (shown_city->order.type == City::unit) ui::city_form_load_unit_art(form, shown_city->order.id);
-	ui::window_refresh(civ3::cast<Form*>(form));
+	ui::window_refresh(static_cast<Form*>(form));
 }
 
 void receive_queue_set(MpObject*, QueueSetMessage* message) {
@@ -92,8 +92,8 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 	const int32_t choice = message->choice;
 	if (choice == SpaceshipChoiceMessage::show_city) {
 		if (message->player != civ3::the_main_screen().screen_player) return;
-		ui::spaceship_screen_close(&the_spaceship_screen().form);
-		engine::window_show(civ3::cast<Window*>(the_main_screen()));
+		ui::spaceship_screen_close(&the_spaceship_screen());
+		engine::window_show(static_cast<Window*>(&the_main_screen()));
 		cities::zoom_to(city, 0);
 		return;
 	}

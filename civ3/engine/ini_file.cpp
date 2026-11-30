@@ -77,12 +77,10 @@ bool civ3::ini_file::path(IniFile* file) {
 }
 
 void civ3::ini_file::destruct(IniFile* file) {
-	file->vtable = CIV3_VTABLE(ini_file_vtable);
 	for (char* const block : {file->folder, file->name})
 		if (block) crt::operator_delete(block);
 	TextReader* reader = &file->reader;
 	engine::text_reader_close(reader);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	engine::text_reader_base_destruct(reader);
 }
 
@@ -251,8 +249,8 @@ uint32_t civ3::ini_file::read_string(IniFile* file, const char* key, char* outpu
 // The constructor (0x00427a00): its text reader made and given a line of
 // 0x104, no folder, name, path or section, then its path set.
 civ3::IniFile* civ3::ini_file::construct(IniFile* file, char* path) {
+	new (file) civ3::IniFile;
 	engine::text_reader_construct(&file->reader);
-	file->vtable = CIV3_VTABLE(ini_file_vtable);
 	engine::text_reader_init(&file->reader, 0x104);
 	file->folder = nullptr;
 	file->name = nullptr;

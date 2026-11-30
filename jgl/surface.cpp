@@ -10,6 +10,8 @@
 // a vtable that the next store replaces (the destructors') or that is the
 // object's already, they are left out.
 
+#include "civ3/engine/pcx.h"
+#include "civ3/engine/flc.h"
 #include "jgl/crt.h"
 #include "jgl/state.h"
 #include "platform/surface.h"
@@ -49,8 +51,8 @@ constexpr uint32_t clear_rgb555 = 0x80007c1f;
 } // namespace
 
 Surface* construct(Surface* self, EngineSurface* holder) {
-	object::construct(civ3::cast<Object*>(self));
-	self->vtable = JGL_VTABLE(surface_vtable);
+	object::construct(self);
+	new (self) Surface;
 	self->unknown_08 = 0;
 	self->rgb565 = 0;
 	self->width = 0;
@@ -99,9 +101,9 @@ Surface* construct(Surface* self, EngineSurface* holder) {
 
 void destruct(Surface* self) {
 	// The holder's jgl_surface (the engine surface's +4).
-	if (EngineSurface* holder = self->holder) holder->surface = nullptr;
+	if (EngineSurface* holder = self->holder) holder->jgl_surface = nullptr;
 	destroy(self);
-	object::destruct(civ3::cast<Object*>(self));
+	object::destruct(self);
 }
 
 Surface* scalar_deleting_destructor(Surface* self, uint32_t flags) {
@@ -287,7 +289,7 @@ uint32_t draw_behind_8_to_16(Surface* self, Surface* onto, int32_t x, int32_t y,
 	// Its own palette, or the global holder's, which the original takes
 	// without asking whether there is a holder.
 	Palette* palette = self->palette;
-	if (!palette) palette = global_palette_holder()->palette;
+	if (!palette) palette = global_palette_holder()->jgl_palette;
 	if (!palette) return missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
 	uint16_t* const table = palette->rgb555_table();

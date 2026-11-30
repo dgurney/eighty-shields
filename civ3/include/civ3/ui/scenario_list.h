@@ -27,10 +27,18 @@ constexpr uint32_t tag_civ3 = 0x20434942;        // "BIC "
 // The scenario screen (0x0059cc90 constructs it on the stack of whoever
 // opens it, with `scenarios`), as far as the list's functions read and
 // write it.
-struct ScenarioScreen {
+struct ScenarioScreen : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void list_selection(int32_t) override;
+	void list_row_chosen(int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	Sprite* frame[9];            // 0x0574, the list box's frame: the corners, the edges and the middle
 	int32_t unknown_598;               // 0x0598, 7
 	Surface preview;            // 0x059c
@@ -41,7 +49,7 @@ struct ScenarioScreen {
 	Button ok_button;           // 0x1b5c
 	ListBox list;               // 0x2230
 	int32_t scenarios;                 // 0x2908, 0 for Conquests!' folder, else the Scenarios folders
-	CIV3_FIELDS(form, frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)
+	CIV3_FIELDS(frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)
 
 	static constexpr uint32_t redraw = 0x124, show = 0x128;
 };

@@ -289,7 +289,7 @@ int32_t civ3::biq::terrain::read(Terrain* t, CrtFile* stream) {
 
 // resize(count), the scenario's (records.h); the TERR section's reader
 // always makes 14.
-uint32_t civ3::biq::terrains_resize(Scenario* s, int32_t count) {
+uint32_t civ3::biq::terrains_resize(ScenarioBase* s, int32_t count) {
 	return civ3::biq::resize_array(s->terrains, s->terrain_count, count, civ3::code_of<&civ3::game::terrain_construct>(), civ3::code_of<&civ3::game::terrain_destruct>());
 }
 

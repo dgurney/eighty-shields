@@ -11,14 +11,13 @@
 namespace {
 
 void vtables(civ3::Form* form) {
-	form->window.vtable = CIV3_VTABLE(form_vtable);
-	form->surface.vtable = CIV3_VTABLE(form_surface_vtable);
+	new (form) civ3::Form;
 }
 
 void clear_frame(civ3::Form* form) {
 	form->draw_hook = 0;
-	form->window.minimum_frame_width = 0;
-	form->window.minimum_frame_height = 0;
+	form->minimum_frame_width = 0;
+	form->minimum_frame_height = 0;
 	for (uint32_t i = 0; i < 15; ++i) form->frame_sprites[i] = nullptr;
 	form->background_hook = civ3::popup_background_hook();
 }
@@ -26,8 +25,8 @@ void clear_frame(civ3::Form* form) {
 } // namespace
 
 civ3::Form* civ3::engine::form_construct(civ3::Form* form) {
-	civ3::engine::window_construct(civ3::cast<civ3::Window*>(form));
-	surface_construct(&form->surface);
+	civ3::engine::window_construct(static_cast<civ3::Window*>(form));
+	surface_construct(form);
 	vtables(form);
 	clear_frame(form);
 	form->background_surface = 0;
@@ -36,8 +35,8 @@ civ3::Form* civ3::engine::form_construct(civ3::Form* form) {
 uint32_t civ3::engine::form_destruct(civ3::Form* form) {
 	vtables(form);
 	form->draw_hook = 0;
-	surface_destruct(&form->surface);
-	return civ3::engine::window_destruct(civ3::cast<civ3::Window*>(form));
+	surface_destruct(form);
+	return civ3::engine::window_destruct(static_cast<civ3::Window*>(form));
 }
 civ3::Form* civ3::engine::form_delete(Form* form, uint32_t flags) {
 	form_destruct(form);
@@ -49,8 +48,8 @@ civ3::Form* civ3::engine::form_surface_delete(Surface* surface, uint32_t flags) 
 	return form_delete(Form::from_surface(surface), flags);
 }
 uint32_t civ3::engine::form_reset(civ3::Form* form) {
-	civ3::engine::window_reset(civ3::cast<civ3::Window*>(form));
-	surface_release(&form->surface);
+	civ3::engine::window_reset(static_cast<civ3::Window*>(form));
+	surface_release(form);
 	clear_frame(form);
 	if (Surface* background = form->background_surface) {
 		background->delete_owned(1);
@@ -59,7 +58,7 @@ uint32_t civ3::engine::form_reset(civ3::Form* form) {
 	return 0;
 }
 uint32_t civ3::engine::form_measure_frame(civ3::Form* form) {
-	const uint32_t first = form->window.flags & 0x10 ? 0 : 8;
+	const uint32_t first = form->flags & 0x10 ? 0 : 8;
 	const uint32_t second = first ? 9 : 2;
 	civ3::Sprite* top_left = form->frame_sprites[static_cast<int32_t>(first)], *top_right = form->frame_sprites[static_cast<int32_t>(second)];
 	civ3::Sprite* bottom_left = form->frame_sprites[1], *bottom_right = form->frame_sprites[3];
@@ -68,7 +67,7 @@ uint32_t civ3::engine::form_measure_frame(civ3::Form* form) {
 	const auto sum = [](int32_t a, int32_t b) {
 		return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b));
 	};
-	form->window.minimum_frame_width = std::max(sum(tl->width, tr->width), sum(bl->width, br->width));
-	form->window.minimum_frame_height = std::max(sum(tl->height, bl->height), sum(tr->height, br->height));
+	form->minimum_frame_width = std::max(sum(tl->width, tr->width), sum(bl->width, br->width));
+	form->minimum_frame_height = std::max(sum(tl->height, bl->height), sum(tr->height, br->height));
 	return 0;
 }

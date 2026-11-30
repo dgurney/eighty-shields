@@ -42,8 +42,8 @@ struct Frame {
 	int32_t width(const char* text, int32_t n) {
 		return static_cast<int32_t>(civ3::engine::surface_text_width_n(surface(), text, static_cast<uint32_t>(n)));
 	}
-	bool shown() { return civ3::engine::window_shown(civ3::cast<civ3::Window*>(scroll())) != 0; }
-	int32_t scroll_width() { return ef::surface_width(&scroll()->form.surface); }
+	bool shown() { return civ3::engine::window_shown(static_cast<civ3::Window*>(scroll())) != 0; }
+	int32_t scroll_width() { return ef::surface_width(scroll()); }
 	void wrap(const char* text, int32_t width, const char** lines, uint32_t* count) {
 		civ3::engine::surface_wrap(surface(), text, static_cast<int32_t>(static_cast<uint32_t>(width)), lines, count);
 	}
@@ -71,8 +71,8 @@ void civ3::ui::edit_field_wrap(TextField* f, const char** lines, int32_t* count)
 	UiRect* rect = &rect_storage;
 	const int32_t rows = ef::rows(f, "edit_field_wrap");
 	if (ef::masked(f)) ef::mask(f, civ3::cast<char*>(buffer));
-	if (JglSurface* jgl = drawing_surface(&f->form.surface); jgl)
-		jgl->copy_bounds(civ3::cast<Clip*>(rect));
+	if (JglSurface* jgl = drawing_surface(f); jgl)
+		jgl->get_bounds(civ3::cast<Clip*>(rect));
 	rect->left += f->padding;
 	rect->right -= f->padding;
 	(*count) = 1;
@@ -116,10 +116,10 @@ void civ3::ui::edit_field_paint(TextField* f) {
 	const int32_t rows = ef::rows(f, "edit_field_paint");
 	const bool masked = ef::masked(f);
 	if (masked) ef::mask(f, buffer);
-	Surface* surface = &f->form.surface;
+	Surface* surface = f;
 	if (JglSurface* jgl = drawing_surface(surface); jgl) jgl->reset_clip();
-	civ3::engine::form_clear(civ3::cast<civ3::Form*>(f), static_cast<uint32_t>(f->background));
-	if (JglSurface* jgl = drawing_surface(surface); jgl) jgl->copy_bounds(rect_at);
+	civ3::engine::form_clear(static_cast<civ3::Form*>(f), static_cast<uint32_t>(f->background));
+	if (JglSurface* jgl = drawing_surface(surface); jgl) jgl->get_bounds(rect_at);
 	for (int32_t k = 0; k < f->frame_width; ++k) {
 		civ3::engine::surface_draw_frame_rect(surface, rect_at, static_cast<uint32_t>(f->frame_light), static_cast<uint32_t>(f->frame_dark));
 		rect->left += 1;
@@ -153,14 +153,14 @@ void civ3::ui::edit_field_paint(TextField* f) {
 		const int32_t last = count() - rows + 1;
 		if (!fr.shown() || scroll->maximum != last) {
 			civ3::ui::scroll_bar_set_range(scroll, 0, last);
-			scroll->form.window.open(0u);
+			scroll->open(0u);
 		}
 		rect->right -= fr.scroll_width();
 		line_count = 1;
 		if (rows > 1) wrap();
 	} else if (fr.shown()) {
 		civ3::ui::scroll_bar_set_range(scroll, 0, 0);
-		scroll->form.window.close();
+		scroll->close();
 	} else {
 		wrap();
 	}
@@ -215,7 +215,7 @@ void civ3::ui::edit_field_paint(TextField* f) {
 		}
 	}
 	if (caret_shown && caret_drawn) {
-		const int32_t color = f->form.surface.text_colors[0];
+		const int32_t color = f->text_colors[0];
 		const int32_t bottom = fr.line_height() + caret_top;
 		civ3::engine::surface_vline(fr.surface(), static_cast<uint32_t>(caret_x), static_cast<uint32_t>(caret_top), static_cast<uint32_t>(bottom), static_cast<uint32_t>(color));
 	}
@@ -229,12 +229,12 @@ void civ3::ui::edit_field_paint(TextField* f) {
 	};
 	if (f->selection == f->caret) return finish();
 	if (!edit_field_focused(f)) return finish();
-	const int32_t text_color = f->form.surface.text_colors[0];
+	const int32_t text_color = f->text_colors[0];
 	const auto swap = [&](int32_t x, int32_t y, int32_t w, const auto& height) {
 		const int32_t marked = f->selected_background != -1 ? f->selected_background : text_color;
 		const int32_t marked_text = f->selected_text != -1 ? f->selected_text : f->background;
 		fr.replace_colour(x, y, w, height(), f->background, marked + 1);
-		fr.replace_colour(x, y, w, height(), f->form.surface.text_colors[0], marked_text);
+		fr.replace_colour(x, y, w, height(), f->text_colors[0], marked_text);
 		fr.replace_colour(x, y, w, height(), marked + 1, marked);
 	};
 	const int32_t anchor = f->selection, caret = f->caret;

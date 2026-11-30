@@ -229,18 +229,11 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, con
 	const auto landmass =
 		static_cast<int16_t>(map::tile_at(x, y)->get_landmass());
 
-	// At an id the original inlines the city's constructor: the base's and
-	// the vptrs.
-	const bool at_id = id >= 0;
+	// At an id the original inlines the city's constructor.
 	City* city = civ3::cast<City*>(id_list::insert(cities, id, [&]() -> void* {
 		City* mem(civ3::cast<City*>(crt::operator_new(city_size)));
 		if (!mem) return nullptr;
-		if (!at_id) return civ3::game::city_construct(mem);
-		civ3::game::city_base_construct(mem);
-		City* made = mem;
-		made->io.vtable = CIV3_VTABLE(city_vtable);
-		made->item_vtable = CIV3_VTABLE(city_item_vtable);
-		return mem;
+		return civ3::game::city_construct(mem);
 	}));
 	if (!city) return city;
 	// Until its set-up the city is no player's: the corruption of the city

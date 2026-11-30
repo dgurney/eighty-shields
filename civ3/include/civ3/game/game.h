@@ -13,8 +13,16 @@
 namespace civ3 {
 
 // A date of the game's calendar, a record of its own (DATE).
-struct Date {
-	DataIO io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
+struct Date : DataIO {
+	// The DataIO base: 0x00, "DATE": its record is 0x1c to 0x6f
+	const DataIO& io() const { return *this; }
+	Date();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
+	virtual uint32_t read_old_record(const void*);
 	// Its text, which its format (date_format) writes and reads as a string;
 	// empty from its construction, whose bytes past the NUL are the heap's.
 	FixedString<0x40> text;            // 0x1c
@@ -35,7 +43,7 @@ struct Date {
 	// record of the GAME's record version 1 (0x005df7a0), which copies the
 	// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
 	static constexpr uint32_t read_version_1 = 0x14;
-	CIV3_VIRTUAL(read_old_record, read_version_1, uint32_t(const void*))
+
 };
 
 // A date's record's block: all of its fields after the DataIO.
@@ -43,8 +51,17 @@ inline constexpr SavedRange<Date> date_block = CIV3_SAVED(Date, text, unknown_6c
 
 // The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
 // two dates (civ3/game/world_turn.cpp).
-struct Plague {
-	DataIO io;                  // 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
+struct Plague : DataIO {
+	// The DataIO base: 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
+	const DataIO& io() const { return *this; }
+	Plague();
+	// Its dates at the start and no plague yet (the original inlines it).
+	void reset();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t unknown_1c;                // 0x01c
 	int32_t occurrences;               // 0x020, 0 from the constructor: the plagues that have ended
 	int32_t unknown_24;                // 0x024, 0 from the constructor
@@ -58,8 +75,15 @@ struct Plague {
 // record holds 0x1c to 0x36b, then the arrays from 0x4f0 on and the records
 // and fields after its block. The names from 0x20 to 0x339 that no other
 // source gives are C3X's.
-struct Game {
-	DataIO io;                  // 0x000, "GAME"
+struct GameBase : DataIO {
+	// The DataIO base: 0x000, "GAME"
+	const DataIO& io() const { return *this; }
+	GameBase();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t save_nonce;                // 0x01c, rand() % 1024, set as each save starts
 	uint32_t preferences;              // 0x020, the new-game setup's are or'ed into it as the setup is read
 	uint32_t flags;                    // 0x024, Game::keep_random_state; the setup's rules at a new game
@@ -198,6 +222,11 @@ struct Game {
 		end_wonders = 7,
 		end_victory_points = 8,
 	};
+};
+
+struct Game : GameBase {
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
 };
 
 // The new-game setup: the choices of the setup's screens, which the game

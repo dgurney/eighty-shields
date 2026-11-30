@@ -98,19 +98,19 @@ void popup_reset(Popup* self) {
 	free_text(self->cancel_text);
 	delete_text(self->ok_tooltip);
 	delete_text(self->cancel_tooltip);
-	self->frame = &self->form;
+	self->frame = self;
 	reset_button_art(self);
 	for (uint32_t k = 0; k < 3; ++k) {
 		self->ok_pictures[k] = popup_button_images()[0][k];
 		self->cancel_pictures[k] = popup_button_images()[1][k];
 	}
-	PopupChoicesStorage* choices = &self->choices_storage;
+	PopupChoices* choices = &self->choices_storage;
 	list_box_clear(choices->list_box());
 	civ3::ui::check_box_reset(choices->check_box());
 	civ3::ui::radio_list_reset(choices->radio_list());
 	civ3::ui::choice_grid_reset(self->picture_grid());
-	civ3::ui::text_field_group_reset(&choices->text_fields);
-	engine::form_reset(&self->form);
+	civ3::ui::text_field_group_reset(choices->text_fields());
+	engine::form_reset(self);
 	self->script_button_count = 0;
 	const bool keep_look = self->unknown_574 != 0;
 	if (!keep_look) {
@@ -126,12 +126,12 @@ void popup_reset(Popup* self) {
 	}
 	self->unknown_1460 = 0;
 	self->text_style = -1;
-	self->ok_button.control.form.window.reset();
-	self->cancel_button.control.form.window.reset();
+	self->ok_button.reset();
+	self->cancel_button.reset();
 	for (NameList* list : {&self->texts, &self->script_button_labels}) name_list_clear_inline(list);
 	for (uint32_t k = 0; k < 8; ++k) {
 		if (Button*& button = self->choice_buttons[k]) {
-			button->control.form.window.delete_instance(1);
+			button->delete_instance(1);
 			self->choice_buttons[k] = nullptr;
 		}
 	}
@@ -179,10 +179,10 @@ void popup_reset(Popup* self) {
 uint32_t popup_clear_choices(Popup* self, uint32_t flags, int32_t bytes) {
 	popup_reset(self);
 	if (!(flags & Popup::in_owner)) self->owner = 0;
-	PopupChoicesStorage* choices = &self->choices_storage;
-	const uint32_t kind = flags & 1 ? PopupChoicesStorage::check_kind :
-	                      flags & 2 ? PopupChoicesStorage::list_kind :
-	                      flags & 4 ? PopupChoicesStorage::text_kind : PopupChoicesStorage::radio_kind;
+	PopupChoices* choices = &self->choices_storage;
+	const uint32_t kind = flags & 1 ? PopupChoices::check_kind :
+	                      flags & 2 ? PopupChoices::list_kind :
+	                      flags & 4 ? PopupChoices::text_kind : PopupChoices::radio_kind;
 	choices->kind = kind;
 	Arena* arena = &self->choices_arena;
 	if (bytes && engine::arena_resize(arena, static_cast<uint32_t>(bytes))) return 4;
@@ -227,17 +227,17 @@ void civ3::ui::close_popups(bool force) {
 		return engine::window_shown(window) != 0;
 	};
 	const auto close = [&](Popup* popup) {
-		if (shown(&popup->form.window) && (popup->flags & Popup::not_now))
+		if (shown(popup) && (popup->flags & Popup::not_now))
 			popup_reset(popup);
 	};
-	close(&civ3::the_popup_form().popup);
+	close(&civ3::the_popup_form());
 	close(the_main_screen().game_popup());
-	close(&civ3::the_notice_popup().popup.popup);
+	close(&civ3::the_notice_popup());
 	if (civ3::popup_running()) close(civ3::popup_running());
-	Form* tile_info = &civ3::the_tile_info().form;
-	if (shown(&tile_info->window)) engine::form_reset(tile_info);
+	Form* tile_info = &civ3::the_tile_info();
+	if (shown(tile_info)) engine::form_reset(tile_info);
 	Popup*& mp = civ3::mp_popup();
-	if (mp && shown(&mp->form.window)) {
+	if (mp && shown(mp)) {
 		popup_reset(mp);
 		mp = 0;
 	}

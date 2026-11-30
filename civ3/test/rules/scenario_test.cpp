@@ -179,9 +179,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const Sample& sample : {Sample{"last_week_of_year", 0}, Sample{"rollover", 1},
 	                             Sample{"within_second_interval", 2}, Sample{"end_of_schedule", 8},
 	                             Sample{"after_schedule", 9}}) {
-		const ScratchView<Date> date{};
-		civ3::date::construct(date.view());
-		const uint32_t week_number = civ3::date::set_turn_weeks(date.view(), sample.turn);
+		Date date_object;
+		Date* const date = &date_object;
+		const uint32_t week_number = civ3::date::set_turn_weeks(date, sample.turn);
 		h.check(sample.name, Record().add("turn", sample.turn).add("year", date->year)
 		        .add("week", date->week).add("week_number", week_number));
 	}
@@ -242,9 +242,9 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	h.require(history->first && history->last, "The saved game has a history range");
 	screen->range_from = history->first->turn;
 	screen->range_to = history->last->turn;
-	ui::window_open(&screen->form.window, 0u);
+	ui::window_open(screen, 0u);
 	ScrollBar* bar = &screen->scroll_bar;
-	Window* window = civ3::cast<Window*>(bar);
+	Window* window = static_cast<Window*>(bar);
 	h.require(bar->minimum == 0 && bar->maximum == listed - VictoryStatus::ranking_rows,
 	          "The scroll range fits the rows beyond the first screen");
 	const auto wheel = [&](int32_t ticks) {
@@ -277,7 +277,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	wheel(120);
 	wheel(120);
 	h.check("victory_status_wheel", "0x005432d0", "wheel_stops_at_top", record());
-	screen->form.window.close();
+	screen->close();
 }
 
 CIV3_RULE_TEST("scenario", "victory_status_scroll_dragged", "0x005432b0", test_ranking_scroll);
@@ -377,7 +377,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchView<CivilopediaMadeEntry> storage{};
 		CivilopediaMadeEntry* entry = ui::civilopedia_terrain_construct(storage.view(), scenario->terrain_count + 1, 1);
 		biq::Terrain* shown = static_cast<biq::Terrain*>(entry->record_at);
-		h.require(shown && entry->entry.key.view() == "TERR_Grassland_with_Shield",
+		h.require(shown && entry->key.view() == "TERR_Grassland_with_Shield",
 		          "The original constructed the shield-grassland description");
 		h.check(sample.name, Record().add("defence", shown->defence_bonus)
 		        .add("shields", shown->shields).add("movement", shown->movement_cost));
@@ -467,7 +467,7 @@ CIV3_RULE_TEST("scenario", "map_tile", "0x005d16a0", test_map_coordinates);
 void test_legacy_date_wrong_record(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	Date* date = &the_game().date;
-	h.require(date->io.size > 0, "The loaded game has a date with a saved block");
+	h.require(date->size > 0, "The loaded game has a date with a saved block");
 	const int32_t year = date->year;
 	// The version-one GAME reader calls the DATE slot at 0x00538cb4.
 	// A corrupt save can put another record
@@ -476,7 +476,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const ScratchString record(std::string_view(wrong_record, sizeof(wrong_record)));
 	const uint32_t consumed = date->read_old_record(record.ptr());
 	h.check("wrong_tag_keeps_date", Record().add("consumed", consumed)
-	        .add("error", date->io.last_error).add("year_unchanged", date->year == year));
+	        .add("error", date->last_error).add("year_unchanged", date->year == year));
 }
 
 CIV3_RULE_TEST("scenario", "date_copy_record", "0x005df7a0", test_legacy_date_wrong_record);

@@ -60,7 +60,7 @@ Advisor* screen(F* self) { return self->screens[self->current]; }
 // Whether a window (the form, a screen or a menu, each a window at its
 // start) is shown.
 template <class W> bool shown(W window) {
-	return civ3::engine::window_shown(civ3::cast<Window*>(window)) != 0;
+	return civ3::engine::window_shown(static_cast<Window*>(window)) != 0;
 }
 
 int32_t tab_y(int32_t tab) { return tab_first_y + tab * tab_height; }
@@ -77,7 +77,7 @@ int32_t tab_at(int32_t x, int32_t y) {
 bool leave_screen(F* self) {
 	if (Advisor* s = screen(self)) {
 		if (!s->may_close()) return false;
-		civ3::cast<::civ3::Window*>(screen(self))->close();
+		static_cast<::civ3::Window*>(screen(self))->close();
 		civ3::the_animator().map_redraw = 1;
 	}
 	return true;
@@ -85,12 +85,12 @@ bool leave_screen(F* self) {
 
 void refresh_screen(F* self) {
 	if (!screen(self)) return;
-	window_refresh(&self->form);
+	window_refresh(self);
 	if (screen(self)->show_self())
-		civ3::cast<::civ3::Window*>(screen(self))->open(0);
+		static_cast<::civ3::Window*>(screen(self))->open(0);
 	if (self->current != 5) return;
-	window_refresh(&self->form);
-	civ3::cast<::civ3::Window*>(screen(self))->refresh();
+	window_refresh(self);
+	static_cast<::civ3::Window*>(screen(self))->refresh();
 }
 
 // The screen chosen, where it is another and the one shown may close.
@@ -98,14 +98,14 @@ void choose(F* self, int32_t which) {
 	if (which >= 8 || which == self->current || !leave_screen(self)) return;
 	self->current = which;
 	if (!shown(self)) return;
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 	refresh_screen(self);
 }
 
 // A mouse event sent on to the screen, where `test`, its x or y, is on the
 // form: at a large screen's, the form's coordinates are the screen's.
 void pass_mouse(F* self, uint32_t slot, int32_t test, int32_t x, int32_t y) {
-	Window* s = civ3::cast<Window*>(screen(self));
+	Window* s = static_cast<Window*>(screen(self));
 	if (!s || test < 0) return;
 	if (static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_width)) <= 0x400) {
 
@@ -120,9 +120,9 @@ void pass_mouse(F* self, uint32_t slot, int32_t test, int32_t x, int32_t y) {
 	}
 	Advisor* target = screen(self);
 	switch (slot) {
-	case F::mouse_down: target->left_down(x, y); break;
-	case F::mouse_up: target->right_up(x, y); break;
-	case F::mouse_move: target->form.window.mouse_move(static_cast<uint32_t>(x), static_cast<uint32_t>(y)); break;
+	case F::mouse_down_slot: target->left_button_up(x, y); break;
+	case F::mouse_up_slot: target->right_up(x, y); break;
+	case F::mouse_move_slot: target->mouse_move(static_cast<uint32_t>(x), static_cast<uint32_t>(y)); break;
 	}
 }
 
@@ -140,22 +140,22 @@ bool advisors_can_close(F* self) { return leave_screen(self); }
 int32_t advisors_poll(F* self) {
 	civ3::net::poll();
 	Advisor* s = screen(self);
-	if (s && self->current != 6) s->poll_screen();
+	if (s && self->current != 6) s->is_running_modal();
 	return 1;
 }
 
 int32_t advisors_key(F* self, int32_t character, int32_t key) {
-	if (Window* s = civ3::cast<Window*>(screen(self)))
+	if (Window* s = static_cast<Window*>(screen(self)))
 		if (s->key_down(static_cast<uint32_t>(character), key)) return 1;
 	constexpr int32_t f1 = 0x70, f6 = 0x75, f7 = 0x76, f11 = 0x7a;
 	if (key == 0xd || key == 0x1b) {
 		civ3::game::play_sound_effect(0x15);
-		civ3::cast<::civ3::Window*>(self)->close();
-		window_refresh(civ3::cast<Form*>(civ3::the_main_gui()));
+		static_cast<::civ3::Window*>(self)->close();
+		window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 		return 1;
 	}
 	if (key >= f7 && key <= f11) {
-		civ3::cast<::civ3::Window*>(self)->close();
+		static_cast<::civ3::Window*>(self)->close();
 		self->key_after = key;
 		return 1;
 	}
@@ -167,7 +167,7 @@ int32_t advisors_key(F* self, int32_t character, int32_t key) {
 	if (!may) return 1;
 	self->current = tab;
 	if (shown(self)) {
-		civ3::cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->refresh();
 		advisors_refresh(self);
 	}
 	return 1;
@@ -177,15 +177,15 @@ void advisors_left_up(F* self, int32_t x, int32_t y) {
 	civ3::engine::tooltip_hide();
 	const int32_t tab = tab_at(x, y);
 	if (tab != no_tab) choose(self, tab);
-	pass_mouse(self, F::mouse_down, y, x, y);
+	pass_mouse(self, F::mouse_down_slot, y, x, y);
 }
 
 void advisors_mouse_move(F* self, int32_t x, int32_t y) {
 	advisors_hover_tabs(self, x, y);
-	pass_mouse(self, F::mouse_move, x, x, y);
+	pass_mouse(self, F::mouse_move_slot, x, x, y);
 }
 
-void advisors_right_up(F* self, int32_t x, int32_t y) { pass_mouse(self, F::mouse_up, x, x, y); }
+void advisors_right_up(F* self, int32_t x, int32_t y) { pass_mouse(self, F::mouse_up_slot, x, x, y); }
 
 bool advisors_hover_tabs(F* self, int32_t x, int32_t y) {
 	// The tooltip's rectangle and text, on the stack as the callees read
@@ -194,7 +194,7 @@ bool advisors_hover_tabs(F* self, int32_t x, int32_t y) {
 	civ3::FixedString<0x104> text{};
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	const auto draw_tab = [&](int32_t tab, uint32_t which) {
 		civ3::engine::sprite_draw(tab_sprite(self, tab, which), surface, static_cast<uint32_t>(tab_x), static_cast<uint32_t>(tab_y(tab)), nullptr);
 	};
@@ -230,15 +230,15 @@ bool advisors_hover_tabs(F* self, int32_t x, int32_t y) {
 	rect->top = y;
 	rect->right = static_cast<int32_t>(width + 0x42);
 	rect->bottom = y + 0xe;
-	civ3::engine::window_invalidate(&self->form.window, rect);
-	civ3::engine::window_show_tip(civ3::cast<civ3::Window*>(self), stored_tip.ptr(), rect);
+	civ3::engine::window_invalidate(self, rect);
+	civ3::engine::window_show_tip(static_cast<civ3::Window*>(self), stored_tip.ptr(), rect);
 	if (engine::feedback_on()) engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 	self->hovered = tab;
 	return true;
 }
 
 void advisors_draw(F* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	// One of the six, as nothing sets it to the others (advisors_open's callers).
 	const int32_t current = self->current;
 	// The science advisor's background by the page it shows.
@@ -250,37 +250,37 @@ void advisors_draw(F* self) {
 	for (int32_t tab = 0; tab < tab_count; ++tab)
 		civ3::engine::sprite_draw((tab_sprite(self, tab, self->current == tab ? 2 : 0)), surface, static_cast<uint32_t>(tab_x), static_cast<uint32_t>(tab_y(tab)), nullptr);
 	Advisor* s = screen(self);
-	if (s && shown(s)) civ3::cast<::civ3::Window*>(screen(self))->refresh();
+	if (s && shown(s)) static_cast<::civ3::Window*>(screen(self))->refresh();
 }
 
 void advisors_button(F* self, int32_t id) {
 	if (id) return;
 	civ3::engine::sound_play(&advisors_close_sound());
-	civ3::cast<::civ3::Window*>(self)->close();
-	window_refresh(civ3::cast<Form*>(civ3::the_main_gui()));
+	static_cast<::civ3::Window*>(self)->close();
+	window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 }
 
 void advisors_pass_on(F* self, uint32_t a, uint32_t b, uint32_t d) {
 	Advisor* s = screen(self);
-	if (s && shown(s)) screen(self)->pass_event(a, b, d);
+	if (s && shown(s)) screen(self)->input_wheel(a, b, d);
 }
 
 void advisors_close(F* self) {
 	if (!shown(self) || !leave_screen(self)) return;
-	civ3::cast<::civ3::Window*>(self)->end_modal();
-	window_close(civ3::cast<Window*>(self));
+	static_cast<::civ3::Window*>(self)->end_modal();
+	window_close(static_cast<Window*>(self));
 }
 
 void advisors_open(F* self, int32_t which) {
-	if (civ3::net::is_multiplayer() && shown(&the_right_click_menu().menu))
-		window_dismiss(&the_right_click_menu().menu.form.window);
+	if (civ3::net::is_multiplayer() && shown(&the_right_click_menu()))
+		window_dismiss(&the_right_click_menu());
 	choose(self, which);
 	if (shown(self)) return;
 	self->key_after = 0;
-	window_open(civ3::cast<Window*>(self), 0u);
+	window_open(static_cast<Window*>(self), 0u);
 	refresh_screen(self);
 	civ3::ui::close_popups(false);
-	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
+	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 	if (const int32_t key = self->key_after) {
 		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self->key_after = 0;
@@ -291,27 +291,26 @@ F* advisors_construct(F* self) {
 	const auto sprites = [&](Sprite* first, int32_t count) {
 		crt::eh_vector_constructor_iterator(first, Sprite::size, count, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	};
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	sprites(&self->background_sprites[0], 0xa);
 	sprites(&self->tab_sprites[0][0], 0x12);
 	sprites(&self->close_pictures[0], 3);
 	button_construct(&self->dismiss_button);
 	sprites(&self->advisor_pictures[0], 0x60);
 	civ3::ui::map_view_construct(&self->advisor_map);
-	self->form.window.vtable = CIV3_VTABLE(advisors_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(advisors_part_vtable);
+	new (self) civ3::AdvisorsForm;
 	for (uint32_t k = 0; k < 10; ++k) self->loaded_backgrounds[k][0] = 0;
 	for (uint32_t k = 0; k < 6; ++k) self->loaded_pictures[k][0] = 0;
 	self->loaded_tabs[0] = 0;
 	self->loaded_close[0] = 0;
 	self->loaded_labels[0] = 0;
-	self->screens[0] = civ3::cast<Advisor*>(the_domestic_advisor());
+	self->screens[0] = static_cast<Advisor*>(&the_domestic_advisor());
 	self->screens[6] = nullptr;
-	self->screens[1] = civ3::cast<Advisor*>(the_trade_advisor());
-	self->screens[2] = civ3::cast<Advisor*>(the_military_advisor());
-	self->screens[3] = civ3::cast<Advisor*>(the_foreign_advisor());
-	self->screens[4] = civ3::cast<Advisor*>(the_culture_advisor());
-	self->screens[5] = civ3::cast<Advisor*>(the_tech_tree());
+	self->screens[1] = static_cast<Advisor*>(&the_trade_advisor());
+	self->screens[2] = static_cast<Advisor*>(&the_military_advisor());
+	self->screens[3] = static_cast<Advisor*>(&the_foreign_advisor());
+	self->screens[4] = static_cast<Advisor*>(&the_culture_advisor());
+	self->screens[5] = static_cast<Advisor*>(&the_tech_tree());
 	self->screens[7] = nullptr;
 	for (uint32_t k = 0; k < 7; ++k) self->tab_names[k][0] = 0;
 	for (uint32_t k = 0; k < 4; ++k) self->mood_names[k][0] = 0;
@@ -330,15 +329,14 @@ void advisors_destruct(F* self) {
 	civ3::ui::map_view_destruct(&self->advisor_map);
 	sprites(&self->advisor_pictures[0], 0x60);
 	Button* button = &self->dismiss_button;
-	Control* control = &button->control;
-	control->form.window.vtable = CIV3_VTABLE(button_vtable);
-	control->form.surface.vtable = CIV3_VTABLE(button_part_vtable);
+	Control* control = button;
+	new (control) civ3::Button;
 	civ3::engine::button_destruct_members(button);
 	civ3::ui::button_base_destruct(control);
 	sprites(&self->close_pictures[0], 3);
 	sprites(&self->tab_sprites[0][0], 0x12);
 	sprites(&self->background_sprites[0], 0xa);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 F* advisors_delete(F* self, uint32_t flags) {

@@ -107,7 +107,7 @@ template <size_t N> int32_t set(civ3::FixedString<N>& field, const char* input, 
 } // namespace
 
 FileDialog* civ3::file_dialog::construct(FileDialog* self) {
-	self->vtable = CIV3_VTABLE(file_dialog_vtable);
+	new (self) civ3::FileDialog;
 	self->filter_end = self->filter.ptr();
 	self->filter[1] = 0;
 	self->filter[0] = 0;
@@ -119,7 +119,8 @@ FileDialog* civ3::file_dialog::construct(FileDialog* self) {
 	return self;
 }
 
-void civ3::file_dialog::destruct(FileDialog* self) { self->vtable = CIV3_VTABLE(file_dialog_vtable); }
+// The destructor, which only restores the class's vtable.
+void civ3::file_dialog::destruct(FileDialog*) {}
 
 FileDialog* civ3::file_dialog::destroy(FileDialog* self, uint32_t flags) {
 	destruct(self);

@@ -12,7 +12,7 @@ bool ptw_folder(char* buffer, uint32_t size);
 char* scenario_civ3_folder(Scenario* scenario);
 char* scenario_ptw_folder(Scenario* scenario);
 
-void scenario_set_folder(Scenario* scenario, const char* path);
+void scenario_set_folder(ScenarioBase* scenario, const char* path);
 uint32_t file_adler32(const char* path);
 // Locates a scenario file matching path's Adler-32 across scenario search folders.
 void scenario_find_folder(Scenario* scenario, const char* path);

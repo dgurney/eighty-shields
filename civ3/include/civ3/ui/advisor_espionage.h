@@ -14,9 +14,23 @@ EspionageState* espionage_screen_delete(EspionageState* self, uint32_t flags);
 EspionageState* espionage_screen_base_delete(Surface* surface, uint32_t flags);
 uint32_t window_scroll_notice(Window* self, uint32_t bar, uint32_t position);
 
-struct EspionageState {
+struct EspionageState : Form {
 	static constexpr bool partial = true;
-	Form form;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t close() override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	Sprite background;
 	Button ok_button;
 	Button close_button;
@@ -42,7 +56,7 @@ struct EspionageState {
 	uint8_t before_chosen[0x2];
 	int32_t chosen;
 	uint8_t open;
-	CIV3_FIELDS(form, background, ok_button, close_button, row_sprites, city_sprites, button_sprites,
+	CIV3_FIELDS(background, ok_button, close_button, row_sprites, city_sprites, button_sprites,
 	            intelligence_icons, first_shown, bars, civ_count, civs, row_cities, city_count,
 	            hit_surface, hover, selected, target, mission, level, agent, cursor_set, restart, chosen, open)
 

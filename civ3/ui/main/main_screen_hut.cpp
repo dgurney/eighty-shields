@@ -92,7 +92,7 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 		tribe_name();
 		const int32_t link = civilopedia_find(&the_civilopedia(), text(), pedia_tech);
 		engine::text_param_link(0, text(), link);
-		Popup* form = civ3::cast<Popup*>(get_popup_form());
+		Popup* form = static_cast<Popup*>(get_popup_form());
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;
 		form->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
 		Sprite* icon = &tech_icons()[extra];

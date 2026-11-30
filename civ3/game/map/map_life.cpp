@@ -35,17 +35,6 @@ void free_resource_counts(Map* self) {
 	self->resource_counts = 0;
 }
 
-MapBuilding* construct_building(MapBuilding* building, civ3::Vtable vtable, civ3::Vtable item_vtable, const char* fourcc, const civ3::SavedRange<MapBuilding>& block) {
-	DataIO* io = &building->io;
-	civ3::engine::dataio_construct(io);
-	building->item_vtable = CIV3_VTABLE(list_item_vtable);
-	io->vtable = vtable;
-	building->item_vtable = item_vtable;
-	io->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(fourcc), true);
-	io->set_block(building, block);
-	return building;
-}
-
 } // namespace
 
 namespace civ3::map {
@@ -64,10 +53,11 @@ void free_all(Map* self) {
 	self->clear_continents();
 }
 
+// The base's destructor: from here the map is its base, whose methods its
+// calls reach.
 void base_destruct(Map* self) {
-	self->vtable = CIV3_VTABLE(map_base_vtable);
 	free_resource_counts(self);
-	self->free_tiles();
+	self->MapBase::free_tiles();
 }
 
 Map* base_scalar_deleting_destructor(Map* self, uint32_t flags) {
@@ -96,7 +86,6 @@ Map* io_delete(civ3::DataIO* io, uint32_t flags) {
 namespace civ3::landmass_list {
 
 void destruct(IdList* self) {
-	self->vtable = CIV3_VTABLE(landmass_list_vtable);
 	if (!self->slots) return;
 	self->free_head = -1;
 	self->free_count = 0;
@@ -119,21 +108,26 @@ IdList* delete_with(IdList* self, uint32_t flags) {
 
 } // namespace civ3::landmass_list
 
+// A map building: its DataIO and list-item bases, then its class's FOURCC
+// and block.
+civ3::MapBuilding::MapBuilding(const char* code, const SavedRange<MapBuilding>& block) {
+	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(code), true);
+	set_block(this, block);
+}
+
 // 0x005da860..0x005dbce0
-civ3::MapBuilding* civ3::game::colony_construct(MapBuilding* building) {
-	return construct_building(building, CIV3_VTABLE(colony_vtable), CIV3_VTABLE(colony_item_vtable), ::source_literals::str_clny.get(), civ3::map_building_block);
+civ3::Colony::Colony() : MapBuilding(::source_literals::str_clny.get(), civ3::map_building_block) {}
+civ3::Airfield::Airfield() : MapBuilding(::source_literals::str_aibs.get(), civ3::airbase_block) {
+	airlifted = 0;
 }
-civ3::MapBuilding* civ3::game::airfield_construct(MapBuilding* building) {
-	building->airlifted = 0;
-	return construct_building(building, CIV3_VTABLE(airfield_vtable), CIV3_VTABLE(airfield_item_vtable), ::source_literals::str_aibs.get(), civ3::airbase_block);
+civ3::Outpost::Outpost() : MapBuilding(::source_literals::str_outp.get(), civ3::map_building_block) {}
+civ3::RadarTower::RadarTower() : MapBuilding(::source_literals::str_radt.get(), civ3::map_building_block) {}
+civ3::VictoryLocation::VictoryLocation()
+    : MapBuilding(::civ3::source_literals::str_vloc.get(), civ3::map_building_block) {
+	owner_word = -1;
 }
-civ3::MapBuilding* civ3::game::outpost_construct(MapBuilding* building) {
-	return construct_building(building, CIV3_VTABLE(outpost_vtable), CIV3_VTABLE(outpost_item_vtable), ::source_literals::str_outp.get(), civ3::map_building_block);
-}
-civ3::MapBuilding* civ3::game::radar_tower_construct(MapBuilding* building) {
-	return construct_building(building, CIV3_VTABLE(radar_tower_vtable), CIV3_VTABLE(radar_tower_item_vtable), ::source_literals::str_radt.get(), civ3::map_building_block);
-}
-civ3::MapBuilding* civ3::game::victory_location_construct(MapBuilding* building) {
-	building->owner_word = -1;
-	return construct_building(building, CIV3_VTABLE(victory_location_vtable), CIV3_VTABLE(victory_location_item_vtable), ::civ3::source_literals::str_vloc.get(), civ3::map_building_block);
-}
+civ3::MapBuilding* civ3::game::colony_construct(MapBuilding* building) { return new (building) Colony; }
+civ3::MapBuilding* civ3::game::airfield_construct(MapBuilding* building) { return new (building) Airfield; }
+civ3::MapBuilding* civ3::game::outpost_construct(MapBuilding* building) { return new (building) Outpost; }
+civ3::MapBuilding* civ3::game::radar_tower_construct(MapBuilding* building) { return new (building) RadarTower; }
+civ3::MapBuilding* civ3::game::victory_location_construct(MapBuilding* building) { return new (building) VictoryLocation; }

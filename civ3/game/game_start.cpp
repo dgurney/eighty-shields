@@ -601,7 +601,6 @@ void param(uint32_t k, const char* text) {
 // the scenario's or the era's (none at 4000 BC).
 void civ3::game::game_start_single() {
 	civ3::FixedString<sizeof(civ3::Date)> digits_storage{};
-	civ3::Date date_storage{};
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	Game* game = &civ3::the_game();
 	if (static_cast<int32_t>(game->human_players) <= 0) return;
@@ -705,10 +704,8 @@ void civ3::game::game_start_single() {
 	if (scenario_intro) {
 		popup.title(the_scenario().version.title.ptr());
 	} else {
+		civ3::Date date_storage;
 		civ3::Date* date = &date_storage;
-		civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
-		date->io.vtable = CIV3_VTABLE(date_vtable);
-		civ3::date::construct(date);
 		civ3::date::set_turn(date, game->turn);
 		if (date->unit != 0 || date->year == 0 || date->year != first_year) {
 			biq::Era* era = &civ3::the_scenario().eras[p->era];

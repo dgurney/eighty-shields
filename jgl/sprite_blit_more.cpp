@@ -1,5 +1,6 @@
 // 8-to-8 sprite draws and alpha/masked/blended sprite slots (0x50, 0x58, 0x88, 0x8c).
 
+#include "civ3/engine/flc.h"
 #include "jgl/blit.h"
 #include "jgl/state.h"
 #include "jgl/sprite.h"
@@ -23,7 +24,7 @@ constexpr uint16_t magenta = 0x7c1f;
 // without asking whether there is a holder.
 Palette* palette_of(Sprite* sprite) {
 	Palette* own = sprite->palette;
-	return own ? own : global_palette_holder()->palette;
+	return own ? own : global_palette_holder()->jgl_palette;
 }
 
 // The palette's table of 16-bit pixels of the surface's format, which is

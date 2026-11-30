@@ -48,9 +48,9 @@ namespace {
 // (0x004698d9..0x004699ac), between the advisors' and the tile's menu.
 const std::array<Window*, 9> closed_screens() {
 	return {
-	civ3::cast<Window*>(the_city_form()),        civ3::cast<Window*>(the_civilopedia()), civ3::cast<Window*>(the_demographics()),
-	civ3::cast<Window*>(the_era_splash()),       civ3::cast<Window*>(the_governor()),    civ3::cast<Window*>(the_aerial_view()),
-	civ3::cast<Window*>(the_spaceship_screen()), civ3::cast<Window*>(the_wonder_splash()), civ3::cast<Window*>(the_wonders_screen()),
+	static_cast<Window*>(&the_city_form()),        static_cast<Window*>(&the_civilopedia()), static_cast<Window*>(&the_demographics()),
+	static_cast<Window*>(&the_era_splash()),       static_cast<Window*>(&the_governor()),    static_cast<Window*>(&the_aerial_view()),
+	static_cast<Window*>(&the_spaceship_screen()), static_cast<Window*>(&the_wonder_splash()), static_cast<Window*>(&the_wonders_screen()),
 	};
 }
 
@@ -79,41 +79,41 @@ Unit* listed_unit(int32_t id) {
 	return civ3::cast<Unit*>(units->slots[id].object_address());
 }
 
-Unit* current_unit() { return civ3::the_main_screen().current_unit; }
+Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.current_unit; }
 
 void select(Unit* u) {
 	ui::main_screen_select_unit(&the_main_screen(), u, 0u);
 }
 
-void refresh_main_gui() { ui::window_refresh(civ3::cast<Form*>(civ3::the_main_gui())); }
+void refresh_main_gui() { ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui())); }
 
 } // namespace
 
 void pump(MpObject*) {
 	if (diplomacy_form_is_open())
 		ui::diplomacy_form_leave(&the_diplomacy_form(), uint8_t{0});
-	if (civ3::engine::is_window_shown(civ3::cast<Window*>(the_advisors())) && civ3::engine::is_window_shown(civ3::cast<Window*>(the_advisors())) &&
+	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors())) && civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors())) &&
 	    ui::advisors_can_close(&the_advisors())) {
-		civ3::cast<::civ3::Window*>(the_advisors())->end_modal();
-		ui::window_close(civ3::cast<Window*>(the_advisors()));
+		static_cast<::civ3::Window*>(&the_advisors())->end_modal();
+		ui::window_close(static_cast<Window*>(&the_advisors()));
 	}
 	for (Window* screen : closed_screens())
 		if (civ3::engine::is_window_shown(screen)) ui::window_close(screen);
-	if (civ3::engine::is_window_shown(civ3::cast<Window*>(the_right_click_menu().menu))) ui::window_dismiss(civ3::cast<Window*>(the_right_click_menu().menu));
+	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_right_click_menu()))) ui::window_dismiss(static_cast<Window*>(&the_right_click_menu()));
 }
 
 bool screens_free(MpObject*, bool espionage_too, bool advisors_too) {
 	if (diplomacy_form_is_open()) return false;
-	if (advisors_too && civ3::engine::is_window_shown(civ3::cast<Window*>(the_advisors()))) return false;
+	if (advisors_too && civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors()))) return false;
 	for (Window* screen : closed_screens())
 		if (civ3::engine::is_window_shown(screen)) return false;
-	if (civ3::engine::is_window_shown(civ3::cast<Window*>(the_right_click_menu().menu)) || civ3::engine::is_window_shown(civ3::cast<Window*>(the_espionage_screen()))) return false;
+	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_right_click_menu())) || civ3::engine::is_window_shown(static_cast<Window*>(&the_espionage_screen()))) return false;
 	if (espionage_too && mp_espionage_pending()) return false;
-	for (Window* screen : {civ3::cast<Window*>(the_palace_view()), civ3::cast<Window*>(the_victory_status()),
-	                            civ3::cast<Window*>(the_audio_preferences())})
+	for (Window* screen : {static_cast<Window*>(&the_palace_view()), static_cast<Window*>(&the_victory_status()),
+	                            static_cast<Window*>(&the_audio_preferences())})
 		if (civ3::engine::is_window_shown(screen)) return false;
-	Popup* popup(civ3::cast<Popup*>(popup_running()));
-	if (popup && civ3::engine::is_window_shown(civ3::cast<Window*>(popup)) && !(popup->flags & Popup::not_now)) return false;
+	Popup* popup(static_cast<Popup*>(popup_running()));
+	if (popup && civ3::engine::is_window_shown(static_cast<Window*>(popup)) && !(popup->flags & Popup::not_now)) return false;
 	return true;
 }
 
@@ -211,7 +211,7 @@ bool ask_city_name(MainScreen* self) {
 	// The proposed name, a local of the original's frame (0x004da07e) that
 	// the name's maker and the popup's field are given.
 	civ3::FixedString<0x104> name{};
-	Popup* popup = civ3::cast<Popup*>(ui::get_popup_form());
+	Popup* popup = static_cast<Popup*>(ui::get_popup_form());
 	players::next_city_name(civ3::player(self->screen_player), name.ptr(), nullptr);
 	if (civ3::net::is_multiplayer()) {
 		// strcat onto the emptied text: the name, as the network game takes

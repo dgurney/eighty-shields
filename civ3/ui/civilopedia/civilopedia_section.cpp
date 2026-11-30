@@ -117,13 +117,12 @@ constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 } // namespace
 
 CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, const char* name, int32_t kind) {
-	CivilopediaEntry* e = &self->entry;
-	e->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
+	CivilopediaEntry* e = self;
+	new (self) CivilopediaSection;
 	tagged_list_box_construct(&self->list, 1u);
 	e->kind = kind;
 	e->more_count = -1;
 	e->line_count = -1;
-	e->vtable = CIV3_VTABLE(civilopedia_section_vtable);
 	e->allowed = 0;
 	e->allowed_count = 0;
 	self->kinds = kinds;
@@ -150,18 +149,16 @@ CivilopediaSection* civilopedia_section_delete(CivilopediaSection* self, uint32_
 }
 
 void civilopedia_section_destruct(CivilopediaSection* self) {
-	CivilopediaEntry* e = &self->entry;
-	e->vtable = CIV3_VTABLE(civilopedia_section_vtable);
+	CivilopediaEntry* e = self;
 	self->paged = 0;
 	self->listed = 0;
 	free_texts(e);
 	free_allowed(e);
 	TaggedListBox* list = &self->list;
 	list_box_clear(self->list.box());
-	tagged_list_box_destruct(civ3::member_at<Form*>(list, TaggedListBox::form_at));
-	civ3::ui::list_part_destruct(civ3::member_at<civ3::ListBoxBase*>(list, TaggedListBox::part_at));
-	civ3::engine::form_destruct(civ3::member_at<civ3::Form*>(list, TaggedListBox::form_at));
-	e->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
+	tagged_list_box_destruct(list->fixed_form());
+	civ3::ui::list_part_destruct(list->fixed_part());
+	civ3::engine::form_destruct(list->fixed_form());
 }
 
 void civilopedia_section_draw_row(Form* form, int32_t id, int32_t, int32_t left, int32_t top) {
@@ -173,7 +170,7 @@ void civilopedia_section_choose(int32_t id) {
 	CivilopediaSection* self = civ3::cast<CivilopediaSection*>(form->entry(form->current));
 	if (self->chosen == id) {
 		self->chosen = -1;
-		self->list.box()->window()->window.close();
+		self->list.box()->window()->close();
 		civilopedia_show_entry(form, id, uint8_t{1});
 		return;
 	}
@@ -182,7 +179,7 @@ void civilopedia_section_choose(int32_t id) {
 	self->chosen = id;
 	form->step->page = self->page;
 	civilopedia_draw_alphabet(form);
-	civ3::engine::window_blit(civ3::cast<civ3::Form*>(form));
+	civ3::engine::window_blit(static_cast<civ3::Form*>(form));
 }
 
 void civilopedia_section_page(CivilopediaSection* self) {
@@ -192,7 +189,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	Civilopedia* form = the_form();
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	ListBox* list = self->list.box();
 	Page p(depth);
 	p.head(e, green);
@@ -229,7 +226,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		rect->right = 0x1d9;
 		rect->bottom = 0x2b1;
 		tagged_list_box_set_up(&self->list, rect, form->count, form);
-		list->row_draw() = ::civ3::code_of<&::civ3::ui::civilopedia_section_draw_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+		list->row_draw = ::civ3::code_of<&::civ3::ui::civilopedia_section_draw_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 		ListBoxBase* part = list->base();
 		civ3::ui::list_part_set_fonts(part, civ3::cast<civ3::DrawingFont*>(form->fonts[2]), nullptr, nullptr);
 		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
@@ -238,16 +235,16 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		civ3::ui::list_set_normal_text_style(part, static_cast<int32_t>(0x80000000), -1, 1, 1);
 		civ3::ui::list_set_selected_text_style(part, static_cast<int32_t>(0x80000000), -1, 1, 1);
 		civ3::ui::list_set_alternate_text_style(part, static_cast<int32_t>(0x80000000), -1, 1, 1);
-		list->unknown_40() = 0;
-		list->unknown_18() = static_cast<int32_t>(0x80005960);
-		list->row_color() = ~0u;
-		list->unknown_20() = 0;
-		civ3::engine::window_set_margin(&list->window()->window, 0);
+		list->unknown_40 = 0;
+		list->unknown_18 = static_cast<int32_t>(0x80005960);
+		list->row_color = ~0u;
+		list->unknown_20 = 0;
+		civ3::engine::window_set_margin(list->window(), 0);
 		list->base()->gap = 0;
-		list->look() |= 1;
-		list->selecting() = 1;
+		list->look |= 1;
+		list->selecting = 1;
 		list_box_select_row(list, -1, 1);
-		list->on_select() = ::civ3::code_of<&::civ3::ui::civilopedia_section_choose>();
+		list->on_select = ::civ3::code_of<&::civ3::ui::civilopedia_section_choose>();
 		list->base()->unknown_4c = 0x26;
 		list->base()->text_indent = 0x2f;
 		const auto add = [&](int32_t i) {
@@ -278,17 +275,17 @@ void civilopedia_section_page(CivilopediaSection* self) {
 	// The list's first row: the letter's, as far as the list scrolls.
 	int32_t first = 0;
 	if (rows >= page_rows) {
-		const int32_t most = list->lines() - page_rows;
+		const int32_t most = list->lines - page_rows;
 		first = row <= most ? row : most < -1 ? -1 : most;
 	}
 	list_box_select(list, chosen);
-	list->top() = first;
-	list_box_set_up(list, &form->form.window, ListBox::always);
-	const int32_t range = list->lines() - page_rows;
-	Window* window = &list->window()->window;
-	civ3::engine::window_scroll_v_range(&list->window()->window, 0, range < 0 ? 0 : range);
-	civ3::engine::window_scroll_v_to(&list->window()->window, first);
-	list->window()->window.flags |= 0x80000;
+	list->top = first;
+	list_box_set_up(list, form, ListBox::always);
+	const int32_t range = list->lines - page_rows;
+	Window* window = list->window();
+	civ3::engine::window_scroll_v_range(list->window(), 0, range < 0 ? 0 : range);
+	civ3::engine::window_scroll_v_to(list->window(), first);
+	list->window()->flags |= 0x80000;
 	window->open(0);
 	if (!self->listed) self->listed = 1;
 }
@@ -303,7 +300,7 @@ void civilopedia_section_picture(CivilopediaSection* self, int32_t x, int32_t y)
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
-	cut_whole(surface, sprite, large_icons[self->entry.record]);
+	cut_whole(surface, sprite, large_icons[self->record]);
 	civ3::engine::sprite_draw(civ3::cast<civ3::Sprite*>(sprite), form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	civ3::engine::sprite_release(civ3::cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_release(surface);
@@ -313,12 +310,12 @@ void civilopedia_section_picture(CivilopediaSection* self, int32_t x, int32_t y)
 
 void civilopedia_section_icon(CivilopediaSection* self, int32_t x, int32_t y, Form* form) {
 	small_ground(form, x, y, red);
-	draw_file_sized(small_icons[self->entry.record], 0x20, window_surface(form), x + 2, y + 2);
+	draw_file_sized(small_icons[self->record], 0x20, window_surface(form), x + 2, y + 2);
 }
 
 void civilopedia_section_leave(CivilopediaSection* self) {
 	self->chosen = -1;
-	self->list.box()->window()->window.close();
+	self->list.box()->window()->close();
 }
 
 } // namespace civ3::ui

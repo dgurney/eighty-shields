@@ -139,7 +139,15 @@ civ3::Map* civ3::map::set_tile_map(Map* map) {
 	return map;
 }
 
-civ3::Map* civ3::map::construct_base(Map* map) {
+// The map's base built (0x005f3a80): every world setting 1 and the world's
+// size 2, no tiles, regions or resource counts, a 100 by 100 map, a
+// civilization distance of 1 and 8 civilizations (each through clamp_int to
+// the setup's bounds), the wrap flags 5, no start locations, the worker
+// jobs' records, and the tiles' map set to it, which is a Map once its own
+// constructor has run.
+civ3::MapBase::MapBase() {
+	using namespace civ3::map;
+	MapBase* map = this;
 	WorldCharacteristics* w = &map->world;
 	w->aridity = 1;
 	w->final_aridity = 1;
@@ -157,7 +165,6 @@ civ3::Map* civ3::map::construct_base(Map* map) {
 	// The jobs' records built for no job, then again for theirs below, as
 	// the original's array constructor and loop do.
 	for (uint32_t i = 0; i < 13; ++i) construct_job(&map->jobs[i], -1);
-	map->vtable = CIV3_VTABLE(map_base_vtable);
 	map->landmass_regions = nullptr;
 	map->tile_regions = nullptr;
 	map->resource_counts = nullptr;
@@ -175,36 +182,36 @@ civ3::Map* civ3::map::construct_base(Map* map) {
 	map->seed = 0;
 	for (uint32_t i = 0; i < 32; ++i) map->start_locations[i] = -1;
 	for (int32_t i = 0; i < 13; ++i) construct_job(&map->jobs[i], i);
-	set_tile_map(map);
-	return map;
+	set_tile_map(reinterpret_cast<Map*>(map));
 }
 
-civ3::Map* civ3::map::construct(Map* map) {
-	construct_base(map);
-	civ3::engine::dataio_construct(&map->world_record);
-	IdList* landmasses = &map->landmasses;
-	landmasses->vtable = CIV3_VTABLE(landmass_list_vtable);
+
+// The map built (0x005d8990): its base, its DataIO ("WRLD"), its list of
+// landmasses empty, its renderer and no landmasses.
+civ3::Map::Map() {
+	IdList* landmasses = &this->landmasses;
 	landmasses->slots = nullptr;
 	landmasses->free_head = -1;
 	landmasses->free_count = 0;
 	landmasses->last = -1;
 	landmasses->capacity = 0;
-	civ3::game::the_interface().construct_map_renderer(map);
-	map->vtable = CIV3_VTABLE(map_vtable);
-	map->world_record.vtable = CIV3_VTABLE(map_io_vtable);
-	map->unknown_210 = 0;
-	map->continents = nullptr;
-	map->world_record.fourcc =
-		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
-	return map;
+	civ3::game::the_interface().construct_map_renderer(this);
+	unknown_210 = 0;
+	continents = nullptr;
+	world_record.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
 }
 
 void civ3::scenario::set_title(BiqVersion* version, const char* title) {
 	version->title.assign_padded(civ3::cstr::view(title));
 }
 
-civ3::Scenario* civ3::scenario::construct_base(Scenario* s) {
-	civ3::engine::dataio_construct(&s->io);
+// The BIQ data built (0x00593f40): its DataIO ("BIC "), no sections loaded,
+// an empty VER# of version 12.8, GAME and RULE built, the scenario's
+// temporary files removed, no folder, file, path or rules file, every
+// section's array null, and then reset by scenario_set_up.
+civ3::ScenarioBase::ScenarioBase() {
+	using namespace civ3::scenario;
+	ScenarioBase* s = this;
 	for (uint32_t i = 0; i < 5; ++i) s->sections_loaded[i] = 0xffffffff;
 	BiqVersion* version = &s->version;
 	version->unread = 0;
@@ -215,13 +222,11 @@ civ3::Scenario* civ3::scenario::construct_base(Scenario* s) {
 	set_title(version, civ3::cast<const char*>(::civ3::image_strings::ansi_empty.ptr()));
 	civ3::game::biq_game_setup_construct(&s->game_setup);
 	biq::Rules* rules = &s->rules;
-	rules->vtable = CIV3_VTABLE(rules_vtable);
 	rules->spaceship_parts = nullptr;
 	rules->culture_level_names = nullptr;
 	civ3::game::biq_rules_reset(rules);
-	s->io.vtable = CIV3_VTABLE(scenario_base_vtable);
 	biq::remove_temp_files();
-	s->io.fourcc = fourcc("BIC ");
+	s->fourcc = civ3::fourcc("BIC ");
 	s->path_changed = 0;
 	s->unknown_331 = 0;
 	s->from_saved_game = 0;
@@ -252,17 +257,16 @@ civ3::Scenario* civ3::scenario::construct_base(Scenario* s) {
 	s->load_path[0] = 0;
 	s->rules_file[0] = 0;
 	set_up(s);
-	return s;
 }
 
-civ3::Scenario* civ3::scenario::construct(Scenario* s) {
-	construct_base(s);
-	fighter::construct(&s->fighter);
-	map::construct(&s->map);
-	s->io.vtable = CIV3_VTABLE(scenario_vtable);
-	s->explosion_palette = nullptr;
-	return s;
-}
+// The global object built (0x004c92d0): the BIQ data, the battle and the
+// map, the whole object's vtable and no explosions' palette.
+civ3::Scenario::Scenario() { explosion_palette = nullptr; }
+
+// The battle, cleared.
+civ3::Fighter::Fighter() { civ3::fighter::construct(this); }
+
+civ3::Scenario* civ3::scenario::construct(Scenario* s) { return new (s) Scenario; }
 
 void civ3::scenario::destruct(Scenario* s) {
 	Map* map = &s->map;
@@ -270,7 +274,6 @@ void civ3::scenario::destruct(Scenario* s) {
 	// The landmasses' list's destructor: each landmass deleted through its
 	// scalar deleting destructor, and the slots freed.
 	IdList* landmasses = &map->landmasses;
-	landmasses->vtable = CIV3_VTABLE(landmass_list_vtable);
 	if (landmasses->slots) {
 		landmasses->free_head = -1;
 		landmasses->last = -1;
@@ -278,7 +281,7 @@ void civ3::scenario::destruct(Scenario* s) {
 		for (int32_t i = 0; i < landmasses->capacity; ++i) {
 			IdSlot* slot = &landmasses->slots[i];
 			slot->next_free = -1;
-			if (Continent* item = civ3::cast<Continent*>(slot->item); item) (void)item->delete_vector(1);
+			if (Continent* item = civ3::cast<Continent*>(slot->item); item) (void)item->delete_this(1);
 			landmasses->slots[i].item = 0;
 		}
 		crt::operator_delete(static_cast<void*>(landmasses->slots));
@@ -291,12 +294,11 @@ void civ3::scenario::destruct(Scenario* s) {
 }
 
 void civ3::scenario::base_destruct(Scenario* s) {
-	s->io.vtable = CIV3_VTABLE(scenario_base_vtable);
 	set_up(s);
 	biq::remove_temp_files();
 	civ3::game::biq_rules_destruct(&s->rules);
 	civ3::biq::game_setup::destruct(&s->game_setup);
-	civ3::engine::dataio_destruct(&s->io);
+	civ3::engine::dataio_destruct(s);
 }
 
 civ3::Scenario* civ3::scenario::base_delete(Scenario* s, uint32_t flags) {

@@ -67,7 +67,7 @@ bool scenario_start_up(Scenario* self) {
 	tile_units->no_unit = -1;
 	tile_units->slots = civ3::cast<civ3::TileUnitSlot*>(crt::operator_new(list_capacity * sizeof(TileUnitSlot)));
 	tile_units_reset(tile_units);
-	for (IdList* list : {&the_city_list(), &the_colony_list(), &the_airbase_list(), &the_radar_tower_list()})
+	for (IdList* list : std::initializer_list<IdList*>{&the_city_list(), &the_colony_list(), &the_airbase_list(), &the_radar_tower_list()})
 		make_anew(list);
 	civ3::id_list::reset(&the_outpost_list(), list_capacity);
 	civ3::id_list::reset(&the_victory_location_list(), list_capacity);

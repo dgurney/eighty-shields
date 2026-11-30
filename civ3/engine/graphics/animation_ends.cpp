@@ -26,9 +26,7 @@ template <class V> V* delete_if(V* self, uint32_t flags) {
 // An FLC player's end as the animation's destructor inlines
 // flc_player_destruct: its vtable, its release, then its sprite's.
 void end_player(civ3::FlcPlayer* player) {
-	player->vtable = CIV3_VTABLE(flc_player_vtable);
 	civ3::engine::flc_player_release(player);
-	player->sprite.vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(&player->sprite);
 }
 
@@ -42,11 +40,11 @@ float idle_wait(int32_t r) {
 // The animation's constructor (0x00402270): its base, its two FLC players,
 // its vtable and its state, and its idle wait drawn from rand (the C
 // runtime's, as the step's later waits are).
-civ3::Animation* civ3::engine::animation_construct(civ3::Animation* a) {
-	civ3::engine::animation_base_construct(a);
+civ3::Animation* civ3::engine::animation_construct(civ3::Animation* a) { return new (a) Animation; }
+civ3::Animation::Animation() {
+	Animation* a = this;
 	civ3::engine::flc_player_construct(&a->player);
 	civ3::engine::flc_player_construct(&a->player2);
-	a->vtable = CIV3_VTABLE(animation_vtable);
 	for (uint32_t k = 0; k < 19; ++k) a->sounds[k] = 0;
 	a->info = nullptr;
 	a->frame_time = 0.0f;
@@ -68,12 +66,10 @@ civ3::Animation* civ3::engine::animation_construct(civ3::Animation* a) {
 	a->restarted = 0;
 	a->started = 1;
 	a->idle_countdown = idle_wait(r);
-	return a;
 }
 // Its destructor (0x004023a0): its vtable, each kind's sound taken out of the
 // sound mixer and deleted (its slot 0), its FLC players ended, then its base.
 void civ3::engine::animation_destruct(Animation* animation) {
-	animation->vtable = CIV3_VTABLE(animation_vtable);
 	SoundDevice* mixer = &the_sound_wave_manager();
 	for (uint32_t kind = 0; kind < std::size(animation->sounds); ++kind) {
 		SoundProxy* sound(animation->sounds[kind]);
@@ -99,7 +95,7 @@ civ3::FlcPlayer* civ3::engine::flc_player_delete(FlcPlayer* self, uint32_t flags
 	delete_if(self, flags);
 	return self;
 }
-civ3::Animation* civ3::engine::animation_base_delete(Animation* self, uint32_t flags) {
+civ3::AnimationBase* civ3::engine::animation_base_delete(AnimationBase* self, uint32_t flags) {
 	animation_base_destruct(self);
 	delete_if(self, flags);
 	return self;
@@ -114,46 +110,41 @@ civ3::AnimationInfo* civ3::engine::animation_info_delete(AnimationInfo* self, ui
 // animation's own at 0x44, the units' art's palettes and sheets): the
 // vtable, the array freed, then the block where the flags ask.
 civ3::AnimationSummary* civ3::engine::animation_summary_delete(AnimationSummary* self, uint32_t flags) {
-	self->vtable = CIV3_VTABLE(animation_summary_vtable);
 	delete_if(self, flags);
 	return self;
 }
-civ3::AnimationInfo* civ3::engine::animation_info_base_delete(AnimationInfo* self, uint32_t flags) {
-	self->vtable = CIV3_VTABLE(animation_info_base_vtable);
+civ3::AnimationInfoBase* civ3::engine::animation_info_base_delete(AnimationInfoBase* self, uint32_t flags) {
 	delete_if(self, flags);
 	return self;
 }
 namespace {
-civ3::DwordList* delete_list(civ3::DwordList* self, civ3::Vtable vtable, uint32_t flags) {
+civ3::DwordList* delete_list(civ3::DwordList* self, uint32_t flags) {
 	civ3::DwordList* list = self;
-	list->vtable = vtable;
 	if (civ3::Word* const array = list->array) civ3::crt::operator_delete(array);
 	list->array = nullptr;
 	return delete_if(self, flags);
 }
 } // namespace
-civ3::DwordList* civ3::engine::animation_list_delete(civ3::DwordList* self, const uint32_t flags) { return delete_list(self, CIV3_VTABLE(animation_list_vtable), flags); }
-civ3::DwordList* civ3::engine::unit_art_palettes_delete(civ3::DwordList* self, const uint32_t flags) { return delete_list(self, CIV3_VTABLE(unit_art_palettes_vtable), flags); }
-civ3::DwordList* civ3::engine::unit_art_sheets_delete(civ3::DwordList* self, const uint32_t flags) { return delete_list(self, CIV3_VTABLE(unit_art_sheets_vtable), flags); }
+civ3::DwordList* civ3::engine::animation_list_delete(civ3::DwordList* self, const uint32_t flags) { return delete_list(self, flags); }
+civ3::DwordList* civ3::engine::unit_art_palettes_delete(civ3::DwordList* self, const uint32_t flags) { return delete_list(self, flags); }
+civ3::DwordList* civ3::engine::unit_art_sheets_delete(civ3::DwordList* self, const uint32_t flags) { return delete_list(self, flags); }
 // The animation's base's constructor (0x004036a0): its summary at 4, its
 // list empty, its vtable and its state.
-civ3::Animation* civ3::engine::animation_base_construct(civ3::Animation* a) {
-	animation_summary_construct(a->summary());
-	a->list_vtable = CIV3_VTABLE(animation_list_vtable);
-	a->list_array = nullptr;
-	a->list_capacity = 0;
-	a->list_count = 0;
-	a->base_unknown_38 = 0;
-	a->base_unknown_3c = 0;
-	a->vtable = CIV3_VTABLE(animation_base_vtable);
-	a->base_unknown_34 = -1;
-	a->base_unknown_40 = 1;
-	return a;
+civ3::AnimationBase* civ3::engine::animation_base_construct(civ3::AnimationBase* a) { return new (a) AnimationBase; }
+civ3::AnimationBase::AnimationBase() {
+	list.array = nullptr;
+	list.capacity = 0;
+	list.count = 0;
+	base_unknown_38 = 0;
+	base_unknown_3c = 0;
+	base_unknown_34 = -1;
+	base_unknown_40 = 1;
 }
 // The summary's constructor (0x00403c00): facing 3, the idle kind in
 // direction 3, nothing queued, at 0, and its 0x2c 0.5.
-civ3::AnimationSummary* civ3::engine::animation_summary_construct(AnimationSummary* summary) {
-	summary->vtable = CIV3_VTABLE(animation_summary_vtable);
+civ3::AnimationSummary* civ3::engine::animation_summary_construct(AnimationSummary* summary) { return new (summary) AnimationSummary; }
+civ3::AnimationSummary::AnimationSummary() {
+	AnimationSummary* summary = this;
 	summary->x = 0;
 	summary->y = 0;
 	summary->kind = Animation::idle;
@@ -165,12 +156,8 @@ civ3::AnimationSummary* civ3::engine::animation_summary_construct(AnimationSumma
 	summary->queued_kind = 0;
 	summary->direction = 3;
 	summary->unknown_2c = 0.5f;
-	return summary;
 }
-civ3::AnimationInfo* civ3::engine::animation_info_base_construct(AnimationInfo* info) {
-	info->vtable = CIV3_VTABLE(animation_info_base_vtable);
-	return info;
-}
+civ3::AnimationInfoBase* civ3::engine::animation_info_base_construct(AnimationInfoBase* info) { return new (info) AnimationInfoBase; }
 // The FLC player's destructor (0x004034e0): its vtable, its release, then
 // its sprite (the sprite's vtable and release).
 void civ3::engine::flc_player_destruct(FlcPlayer* player) { end_player(player); }
@@ -178,23 +165,18 @@ void civ3::engine::flc_player_destruct(FlcPlayer* player) { end_player(player); 
 // and the base's deleting destructor (0x004036e0) end with: its vtable and
 // its list's (at 0x44), the list's array at 0x48 freed, then its
 // summary's at 4 (a tail jump).
-void civ3::engine::animation_base_destruct(Animation* animation) {
-	animation->vtable = CIV3_VTABLE(animation_base_vtable);
-	animation->list_vtable = CIV3_VTABLE(animation_list_vtable);
-	if (uint32_t* const array = animation->list_array) crt::operator_delete(static_cast<void*>(array));
-	animation->list_array = nullptr;
+void civ3::engine::animation_base_destruct(AnimationBase* animation) {
+	if (civ3::Word* const array = animation->list.array) crt::operator_delete(static_cast<void*>(array));
+	animation->list.array = nullptr;
 	animation_summary_destruct(animation->summary());
 }
-void civ3::engine::animation_summary_destruct(AnimationSummary* summary) {
-	summary->vtable = CIV3_VTABLE(animation_summary_vtable);
-}
-void civ3::engine::animation_info_base_destruct(AnimationInfo* info) {
-	info->vtable = CIV3_VTABLE(animation_info_base_vtable);
-}
+// The summary's destructor, which only restores its vtable.
+void civ3::engine::animation_summary_destruct(AnimationSummary*) {}
+// The base's destructor, which only restores its vtable.
+void civ3::engine::animation_info_base_destruct(AnimationInfoBase*) {}
 // An animation's info's destructor (0x00405c70) frees the INI path before
 // returning to the base type.
 void civ3::engine::animation_info_destruct(AnimationInfo* info) {
-	info->vtable = CIV3_VTABLE(animation_info_vtable);
 	if (int8_t* const path = info->path) crt::operator_delete(static_cast<void*>(path));
 	animation_info_base_destruct(info);
 }

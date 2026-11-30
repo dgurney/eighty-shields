@@ -486,17 +486,16 @@ void make_coasts(Map* map) {
 void find_landmasses(Map* map) {
 	// The local landmass and the offsets of neighbor_offset are in the frame
 	// (at the original's places), and the calls below them.
-	Continent local_storage{};
+	Continent local_storage;
 	Continent* local = &local_storage;
 	int32_t dx_at{};
 	int32_t dy_at{};
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
-	civ3::continent::construct(local);
 	uint16_t* const queue = civ3::cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2));
 	map->clear_continents();
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i)
-		civ3::map::tile_unchecked(map, static_cast<int32_t>(i & 0xffff))->set_landmass(0xffffffff);
+		civ3::map::tile_unchecked(map, static_cast<int32_t>(i & 0xffff))->set_landmass(-1);
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		const int32_t start = static_cast<int32_t>(i & 0xffff);
@@ -537,8 +536,7 @@ void find_landmasses(Map* map) {
 	}
 	map->finish_sorted_continents();
 	crt::operator_delete(civ3::cast<void*>(queue));
-	local->item_vtable = CIV3_VTABLE(list_item_vtable);
-	engine::dataio_destruct(&local->io);
+	engine::dataio_destruct(local);
 }
 
 } // namespace civ3::map

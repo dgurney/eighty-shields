@@ -47,8 +47,8 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 
 // The popup and the picker, at their places in the original's frame until
 // the city has taken the choice.
-std::unique_ptr<Picker> picker_storage;
-std::unique_ptr<GamePopup> popup_storage;
+std::unique_ptr<CivilopediaPicker> picker_storage;
+OwnedWindow<GamePopup> popup_storage;
 
 } // namespace
 
@@ -61,14 +61,14 @@ std::unique_ptr<GamePopup> popup_storage;
 game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	constexpr int32_t unit_link = 9;
 
-	picker_storage = std::make_unique<Picker>();
-	popup_storage = std::make_unique<GamePopup>();
+	picker_storage = std::make_unique<CivilopediaPicker>();
+	popup_storage = make_owned_window<GamePopup>();
 	Picker* picker = &(*picker_storage);
 	GamePopup* popup = &(*popup_storage);
 	civ3::ui::picker_construct(picker);
-	picker->vtable = CIV3_VTABLE(picker_vtable);
+	new (&*picker_storage) CivilopediaPicker;
 	ui::construct_game_popup(popup);
-	ui::picker_set_parent(picker, civ3::cast<Window*>(the_main_screen()));
+	ui::picker_set_parent(picker, static_cast<Window*>(&the_main_screen()));
 	ui::city_production_picker(city, picker);
 	const uint8_t own = city->owner;
 	const int32_t government = civ3::player(own)->government;
@@ -90,10 +90,10 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	if (next_type == City::improvement) civ3::engine::text_param_list(0, picker, improvement_link(next));
 	else if (next_type == City::unit) civ3::engine::text_param_list(0, picker, link(next, unit_link));
 	civ3::ui::scroll_bar_defaults_large();
-	popup->popup.set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_improvement_complete.ptr(), -1, 0, 0, 0);
+	popup->set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_improvement_complete.ptr(), -1, 0, 0, 0);
 	const auto picture = [&](Sprite* icon) {
-		ChoiceGrid* grid = popup->popup.picture_grid();
-		popup->popup.unknown_13d8 = grid->pictures.count == 0 ? icon : nullptr;
+		ChoiceGrid* grid = popup->picture_grid();
+		popup->unknown_13d8 = grid->pictures.count == 0 ? icon : nullptr;
 		ui::popup_picture_set(grid, icon, static_cast<const char*>(nullptr), 0);
 	};
 	if (type == City::improvement) {
@@ -104,7 +104,7 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 		picture(&the_unit_icons()[static_cast<int32_t>(index)]);
 	}
 	civ3::ui::main_screen_show_tile(&civ3::the_main_screen(), int32_t{city->x}, int32_t{city->y});
-	const uint32_t shown = static_cast<uint32_t>(civ3::ui::popup_show(&popup->popup, 0, 0));
+	const uint32_t shown = static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0));
 	const int32_t chosen = picker->chosen;
 	const int32_t record = ui::civilopedia_link_record(pedia, chosen);
 	const int32_t kind = ui::civilopedia_link_kind(pedia, chosen);

@@ -74,7 +74,7 @@ using civ3::SpriteArray;
 } // namespace
 
 civ3::Sprite* civ3::engine::sprite_construct(civ3::Sprite* s) {
-	s->vtable = CIV3_VTABLE(sprite_vtable);
+	new (s) civ3::Sprite;
 	s->jgl_sprite = 0;
 	s->path = nullptr;
 	s->palette = nullptr;
@@ -82,7 +82,6 @@ civ3::Sprite* civ3::engine::sprite_construct(civ3::Sprite* s) {
 	return s;
 }
 void civ3::engine::sprite_destruct(civ3::Sprite* s) {
-	s->vtable = CIV3_VTABLE(sprite_vtable);
 	sprite_release(s);
 }
 // The vector deleting destructor (slot 0): with the flags' bit 1 an array
@@ -95,7 +94,6 @@ void* civ3::engine::sprite_vector_delete(Sprite* s, uint32_t flags) {
 		block = array;
 		civ3::crt::eh_vector_destructor_iterator(s, Sprite::size, array->count, code_of<&sprite_destruct>());
 	} else {
-		s->vtable = CIV3_VTABLE(sprite_vtable);
 		sprite_release(s);
 	}
 	if (flags & 1) civ3::crt::operator_delete(block);
@@ -215,13 +213,13 @@ void civ3::engine::sprite_copy(Sprite* s, Sprite* source) {
 	s->flags = source->flags;
 	s->jgl_sprite = the_jgl()->make_sprite(&s->jgl_sprite, s->flags);
 	drawing_sprite(s)->set_key(0xff);
-	drawing_sprite(s)->copy(source->jgl_sprite);
+	drawing_sprite(s)->copy_from(source->jgl_sprite);
 }
 uint32_t civ3::engine::sprite_create8(Sprite* s, uint32_t w, uint32_t h) {
 	sprite_release(s);
 	s->jgl_sprite = the_jgl()->make_sprite(s ? &s->jgl_sprite : nullptr, 1);
 	drawing_sprite(s)->set_key(0xff);
-	const uint32_t result = drawing_sprite(s)->load(nullptr, w, h, 8, 1, palette(&primary_palette()));
+	const uint32_t result = drawing_sprite(s)->create(nullptr, w, h, 8, 1, palette(&primary_palette()));
 	if (!result) dimensions(s, w, h);
 	return result;
 }
@@ -230,14 +228,14 @@ uint32_t civ3::engine::sprite_create_screen(Sprite* s, uint32_t w, uint32_t h) {
 	s->jgl_sprite = the_jgl()->make_sprite(s ? &s->jgl_sprite : nullptr, 1);
 	drawing_sprite(s)->set_key(0xff);
 	const uint32_t* const format = screen_pixel_format();
-	const uint32_t result = drawing_sprite(s)->load(nullptr, w, h, (*format), 1, palette(&primary_palette()));
+	const uint32_t result = drawing_sprite(s)->create(nullptr, w, h, (*format), 1, palette(&primary_palette()));
 	// This variant reverses the success test of create8 in the original.
 	if (result) dimensions(s, w, h);
 	return 0;
 }
 civ3::FlcPlayer* civ3::engine::flc_player_construct(civ3::FlcPlayer* p) {
+	new (p) civ3::FlcPlayer;
 	sprite_construct(&p->sprite);
-	p->vtable=CIV3_VTABLE(flc_player_vtable);
 	p->flc = nullptr;
 	p->cache = nullptr;
 	p->chunk = nullptr;
@@ -251,7 +249,7 @@ void civ3::engine::flc_player_release(FlcPlayer* p) {
 	p->frame = 0;
 	p->direction = -1;
 	if (p->cache) {
-		civ3::cast<FlcAttachment*>(p->cache)->delete_owned_object(3);
+		p->cache->delete_with(3);
 		p->cache = nullptr;
 	}
 	sprite_release(&p->sprite);

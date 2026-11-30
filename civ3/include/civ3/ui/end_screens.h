@@ -9,8 +9,15 @@
 namespace civ3 {
 
 // Victory screen (0x8fc bytes; vtables 0x0066b888 / 0x0066b870).
-struct VictoryScreen {
-	Form form;                  // 0x000
+struct VictoryScreen : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	int32_t winner;                    // 0x574
 	int32_t kind;                      // 0x578, VictoryScreen::Kind
 	int32_t done;                      // 0x57c
@@ -30,10 +37,9 @@ struct VictoryScreen {
 	Sprite bubble_bottom;       // 0x878, Art\VictoryScreen\textbubble_bot.pcx
 	Sprite bubble_middle;       // 0x8a4, textbubble_mid.pcx
 	Sprite bubble_top;          // 0x8d0, textbubble_top.pcx
-	CIV3_FIELDS(form, winner, kind, done, last_change, next_change, leader_count, leaders, remark, speaker, hovered,
+	CIV3_FIELDS(winner, kind, done, last_change, next_change, leader_count, leaders, remark, speaker, hovered,
 	            remark_lines, bubble_x, bubble_y, picture, leader_pictures, loved, bubble_bottom, bubble_middle, bubble_top)
 
-	static constexpr uint32_t surface_at = Form::surface_at;
 	static constexpr int32_t close_box = 0x1f;
 	// Mapped from Game::EndKind; wonders uses defeat.pcx and victory_points uses domination art.
 	enum Kind : int32_t {
@@ -52,8 +58,15 @@ struct VictoryScreen {
 };
 
 // Historical Ranking high-striker screen (0xb98 bytes; vtables 0x0066b700 / 0x0066b6ec).
-struct RankView {
-	Form form;                  // 0x000
+struct RankView : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Sprite background;          // 0x574, Ranking_background.pcx
 	Sprite banners[2];          // 0x5a0, banner.pcx (dim / lit)
 	Sprite bulbs[14];           // 0x5f8, bulb01.pcx..bulb14.pcx
@@ -69,10 +82,9 @@ struct RankView {
 	int32_t phase;                     // 0xb8c, 0..2 (3 = finished)
 	int32_t hovered;                   // 0xb90, close_box or -1
 	int32_t bulb_sounded;              // 0xb94, last sounded bulb index or -1
-	CIV3_FIELDS(form, background, banners, bulbs, flcs, players, phase_done, closed, smash_sounded, result_sounded,
+	CIV3_FIELDS(background, banners, bulbs, flcs, players, phase_done, closed, smash_sounded, result_sounded,
 	            victory_sounded, phase_started, phase, hovered, bulb_sounded)
 
-	static constexpr uint32_t surface_at = Form::surface_at;
 	static constexpr int32_t close_box = 0x1f;
 	static constexpr int32_t bulb_count = 14;
 	enum Warrior : uint32_t { smash = 0, scratch = 1, victory = 2, death = 3 };

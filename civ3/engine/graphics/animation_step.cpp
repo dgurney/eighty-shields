@@ -73,7 +73,7 @@ bool once(Animation* a, int32_t kind) {
 // its flags (0x44) have 0x20: its slot 0x130 with the next frame.
 void frame_sound(Animation* a, int32_t frame) {
 	SoundProxy* sound(a->sounds[a->kind]);
-	if (sound && (sound->flags & 0x20)) sound->set_external_position(static_cast<uint32_t>(frame + 1));
+	if (sound && (sound->flags & 0x20)) static_cast<civ3::SoundStream*>(sound)->set_external_position(static_cast<uint32_t>(frame + 1));
 }
 
 void play(Animation* a, int32_t kind, int32_t direction) {
@@ -123,12 +123,12 @@ uint32_t civ3::engine::animation_play(civ3::Animation* a, const int32_t kind, co
 			return 0;
 		}
 	}
-	a->unknown_20 = static_cast<int32_t>(direction);
+	a->playing_direction = static_cast<int32_t>(direction);
 	a->kind = art_has(a, kind) ? kind : int32_t{Animation::idle};
 	a->started = 1;
 	a->queued_kind = 0;
 	const bool quiet = (a->restarted && once(a, a->kind)) ||
-	                   (a->object && civ3::the_main_screen().current_unit != a->object && a->kind == 8);
+	                   (a->object && civ3::the_main_screen().current_unit_holder.current_unit != a->object && a->kind == 8);
 	if (!quiet) {
 		if (SoundProxy* sound{a->sounds[a->kind]}) {
 			if (sound->is_playing() == 0) civ3::cast<SoundProxy*>(a->sounds[a->kind])->play();
@@ -151,10 +151,10 @@ uint32_t civ3::engine::animation_play(civ3::Animation* a, const int32_t kind, co
 uint32_t civ3::engine::animation_step_move(civ3::Animation* a) {
 	const int32_t queued = a->queued_kind;
 	if (a->kind != queued && queued != 0) {
-		play(a, queued, a->unknown_20);
+		play(a, queued, a->playing_direction);
 	} else {
 		const int32_t rest = a->rest_kind, k = a->kind;
-		if (k != rest && k != 3 && k != 4 && k != 5 && k != 6 && k != 9) play(a, rest, a->unknown_20);
+		if (k != rest && k != 3 && k != 4 && k != 5 && k != 6 && k != 9) play(a, rest, a->playing_direction);
 	}
 	const int32_t to_x = a->to_x, to_y = a->to_y;
 	const int32_t dx = static_cast<int32_t>(static_cast<uint32_t>(to_x) - static_cast<uint32_t>(a->x));
@@ -205,13 +205,13 @@ uint32_t civ3::engine::animation_step_move(civ3::Animation* a) {
 		const int32_t k = a->kind;
 		SoundProxy* sound(a->sounds[k]);
 		if (sound && (sound->flags & 0x20)) {
-			sound->set_external_position(static_cast<uint32_t>(a->frame + 1));
+			static_cast<civ3::SoundStream*>(sound)->set_external_position(static_cast<uint32_t>(a->frame + 1));
 		} else if (!once(a, k)) {
 			SoundProxy* art_sound = a->art()->sounds.items<civ3::SoundProxy*>()[k];
 			if (art_sound && art_sound->is_playing() == 0)
 				a->sound_id = static_cast<int32_t>(unit_type_art_play_sound(a->art(), static_cast<uint32_t>(a->kind), a));
 		}
-		if (a->frame == count) play(a, a->kind, a->unknown_20);
+		if (a->frame == count) play(a, a->kind, a->playing_direction);
 	}
 	const float ft = static_cast<float>(static_cast<double>(a->frame_time) + static_cast<double>(a->pending));
 	a->pending = 0.0f;
@@ -274,7 +274,7 @@ void civ3::engine::animation_step_turn(civ3::Animation* a) {
 	if (!(total > static_cast<double>(fl))) {
 		a->pending = 0.0f;
 		a->frame_time = static_cast<float>(total);
-		a->unknown_20 = a->direction;
+		a->playing_direction = a->direction;
 		return;
 	}
 	const float rem = static_cast<float>(static_cast<double>(fl) - static_cast<double>(a->frame_time));
@@ -283,7 +283,7 @@ void civ3::engine::animation_step_turn(civ3::Animation* a) {
 	a->frame_length = rem;
 	a->pending = static_cast<float>(static_cast<double>(a->pending) - static_cast<double>(a->frame_length));
 	frame_sound(a, a->frame);
-	a->unknown_20 = a->direction;
+	a->playing_direction = a->direction;
 	return;
 }
 // The step's run (0x00402e40): while seconds are left, the kind and the
@@ -297,7 +297,7 @@ uint32_t civ3::engine::animation_run(civ3::Animation* a) {
 	const auto left = [&] { return static_cast<double>(a->pending) != 0.0; };
 	if (!left()) return 0;
 	do {
-		const int32_t kind = a->kind, direction = a->unknown_20;
+		const int32_t kind = a->kind, direction = a->playing_direction;
 		const uint32_t index = static_cast<uint32_t>(kind) * 9 + static_cast<uint32_t>(direction);
 		const auto note = [&] {
 			a->last_kind = kind;
@@ -312,7 +312,7 @@ uint32_t civ3::engine::animation_run(civ3::Animation* a) {
 			if (a->moving) {
 				a->move_x = 0.0f;
 				a->move_y = 0.0f;
-				if (!a->unknown_186) play(a, a->queued_kind, a->unknown_20);
+				if (!a->unknown_186) play(a, a->queued_kind, a->playing_direction);
 				a->moving = 0;
 				return 0;
 			}
@@ -351,7 +351,7 @@ uint32_t civ3::engine::animation_update(Animation* a, uint32_t seconds_bits) {
 // own where 0) and the frame (its own where -1) by the directions' row of
 // unit_art_mirror. The decode's result.
 civ3::Sprite* civ3::engine::animation_decode_frame(Animation* a, uint32_t requested_direction, int32_t requested_frame) {
-	const uint32_t direction = requested_direction ? requested_direction : static_cast<uint32_t>(a->unknown_20);
+	const uint32_t direction = requested_direction ? requested_direction : static_cast<uint32_t>(a->playing_direction);
 	const uint32_t frame = requested_frame == -1 ? static_cast<uint32_t>(a->frame) : static_cast<uint32_t>(requested_frame);
 	FlcPlayer* player = &a->player;
 	UnitTypeArt* art = a->art();

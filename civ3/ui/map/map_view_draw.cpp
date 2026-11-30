@@ -107,17 +107,17 @@ void map_view_update(MapView* self) {
 	minimap_draw(&self->terrain, self->width, self->height);
 	const auto bounds = [&](Surface* surface) {
 		JglSurface* jgl = jgl_of(surface);
-		return jgl ? jgl->bounds() : nullptr;
+		return jgl ? jgl->bounds_rect() : nullptr;
 	};
 	engine::surface_copy_same_rect(&self->terrain, &self->shaded, bounds(shaded));
 	const uint32_t grey = 0x80001ce7u;
 	const auto surface_width = [&] {
 		JglSurface* jgl = jgl_of(shaded);
-		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
 		JglSurface* jgl = jgl_of(shaded);
-		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	const int32_t w = surface_width();
 	const int32_t count = surface_height() * w;
@@ -263,7 +263,7 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	self->place[1] = nav[1] + dy;
 	self->place[2] = int32_t{nav[2]};
 	self->place[3] = int32_t{nav[3]};
-	self->target = &civ3::the_main_gui().form.surface;
+	self->target = &civ3::the_main_gui();
 	self->shown = &self->territory;
 	if (Point16* points = self->points) {
 		crt::operator_delete(points);
@@ -323,17 +323,17 @@ void map_view_make_surfaces(MapView* self) {
 	minimap_draw(&self->terrain, self->width, self->height);
 	const auto bounds = [&](Surface* surface) {
 		JglSurface* jgl = jgl_of(surface);
-		return jgl ? jgl->bounds() : nullptr;
+		return jgl ? jgl->bounds_rect() : nullptr;
 	};
 	engine::surface_copy_same_rect(&self->terrain, &self->shaded, bounds(shaded));
 	const uint32_t grey = 0x80001ce7u;
 	const auto surface_width = [&] {
 		JglSurface* jgl = jgl_of(shaded);
-		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
 		JglSurface* jgl = jgl_of(shaded);
-		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	const int32_t w = surface_width();
 	const int32_t count = surface_height() * w;
@@ -398,11 +398,11 @@ void map_view_draw_city(MapView* self, MapViewTile* tile) {
 	Surface* territory = &self->territory;
 	const auto surface_width = [&] {
 		JglSurface* jgl = jgl_of(territory);
-		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
 		JglSurface* jgl = jgl_of(territory);
-		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	for (int32_t row = (self->tile_pixels >> 4) - r + py; row < self->height; ++row) {
 		if (row > (self->tile_pixels >> 4) + py + r) break;
@@ -446,11 +446,11 @@ void replay_mark_city(MapView* self, int32_t tx, int32_t ty) {
 	Surface* territory = &self->territory;
 	const auto surface_width = [&] {
 		JglSurface* jgl = jgl_of(territory);
-		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
 		JglSurface* jgl = jgl_of(territory);
-		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	for (int32_t row = (self->tile_pixels >> 4) - r + py; row <= (self->tile_pixels >> 4) + py + r; ++row)
 		for (int32_t col = (self->tile_pixels >> 2) - r + px; col <= (self->tile_pixels >> 2) + px + r; ++col) {
@@ -510,7 +510,7 @@ bool map_view_draw(MapView* self, Surface* target, UiRect* box, uint32_t flags) 
 	Game* game = &the_game();
 	if (civ3::net::is_multiplayer()) game->debug_bits &= ~network_cleared;
 	const bool whole = (game->debug_bits & reveal_all) == reveal_all || (flags & map_view_draw_whole);
-	engine::surface_copy_area(whole ? civ3::cast<Surface*>(self->shown) : &self->drawn, target, 0, 0, static_cast<uint32_t>(self->place[0]), static_cast<uint32_t>(self->place[1]), static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height));
+	engine::surface_copy_area(whole ? static_cast<Surface*>(self->shown) : &self->drawn, target, 0, 0, static_cast<uint32_t>(self->place[0]), static_cast<uint32_t>(self->place[1]), static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height));
 	if (!(flags & map_view_no_view_box)) map_view_draw_view_box(self);
 	self->laid_out = 0;
 	return laid_out;
@@ -615,8 +615,8 @@ void navigator_toggle(MapView* self) {
 	uint16_t* const to = jgl_of_drawn() ? jgl_of_drawn()->bits16() : nullptr;
 	JglSurface* shown = jgl_of(self->shown);
 	uint16_t* const from = shown ? shown->bits16() : nullptr;
-	const uint32_t w = jgl_of_drawn() ? jgl_of_drawn()->width() : 0;
-	const uint32_t h = jgl_of_drawn() ? jgl_of_drawn()->height() : 0;
+	const uint32_t w = jgl_of_drawn() ? jgl_of_drawn()->get_width() : 0;
+	const uint32_t h = jgl_of_drawn() ? jgl_of_drawn()->get_height() : 0;
 	// Each pixel drawn (lit, not 0) takes the shown surface's. The original
 	// counts down from w * h before it tests the count, as a do-while: its
 	// surfaces are the view's, which its lay-out made at its size

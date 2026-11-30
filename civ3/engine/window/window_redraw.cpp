@@ -22,8 +22,8 @@ void write(UiRect* r, const platform::Rect& v) {
 // The form's surface's clip (its jgl surface's slot 0xd4), which a shown
 // form has: window_create fails without its surface.
 UiRect* clip(Form* form) {
-	WindowSurface* surface = civ3::cast<WindowSurface*>(form->surface.jgl_surface);
-	return surface ? surface->bounds() : nullptr;
+	WindowSurface* surface = civ3::cast<WindowSurface*>(form->jgl_surface);
+	return surface ? surface->bounds_rect() : nullptr;
 }
 
 } // namespace
@@ -43,7 +43,7 @@ void form_redraw(Window* window, int32_t x, int32_t y, int32_t width, int32_t he
 // The form's rectangle, or all of its surface's clip, drawn again.
 uint32_t window_redraw_rect(Form* form, UiRect* rect, uint32_t) {
 	UiRect* r = rect ? rect : clip(form);
-	form_redraw(civ3::cast<Window*>(form), r->left, r->top, r->right - r->left, r->bottom - r->top, 0);
+	form_redraw(static_cast<Window*>(form), r->left, r->top, r->right - r->left, r->bottom - r->top, 0);
 	return 0;
 }
 
@@ -52,20 +52,20 @@ uint32_t window_redraw_rect(Form* form, UiRect* rect, uint32_t) {
 void window_present(Form* form, uint32_t) {
 	UiRect* first = clip(form);
 	UiRect* second = clip(form);
-	form_redraw(civ3::cast<Window*>(form), 0, 0, second->right - second->left, first->bottom - first->top, 0);
+	form_redraw(static_cast<Window*>(form), 0, 0, second->right - second->left, first->bottom - first->top, 0);
 }
 
 // A shown form's surface clip, moved to the screen, presented by jgl
 // (slot 0x30). A form without a jgl surface leaves the rectangle unset in
 // the original; a shown form always has one (window_create).
 uint32_t window_blit(Form* form) {
-	Window* window = civ3::cast<Window*>(form);
+	Window* window = static_cast<Window*>(form);
 	if (!window_shown(window)) return 0;
 
 	UiRect r_storage{};
 	UiRect* r = &r_storage;
 	write(r, {});
-	if (WindowSurface* surface = civ3::cast<WindowSurface*>(form->surface.jgl_surface)) surface->get_bounds(r);
+	if (WindowSurface* surface = civ3::cast<WindowSurface*>(form->jgl_surface)) surface->get_bounds(r);
 	int32_t y_storage{};
 	int32_t x_storage{};
 	int32_t& x = x_storage, &y = y_storage;
@@ -111,7 +111,7 @@ void windows_redraw(UiRect* rect, Window*) {
 		Window* window = window_drawing_order()[i];
 		if (!window_shown(window)) continue;
 		if (window->style & Window::child) window->paint_frame(rect, -1);
-		civ3::cast<Window*>(window->routing_root)->paint_surface(rect);
+		static_cast<Window*>(window->routing_root)->paint_surface(rect);
 	}
 	if (!window_cursor_sprite()) return;
 	const int32_t cx = window_cursor_x(), cy = window_cursor_y();

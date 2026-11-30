@@ -34,7 +34,7 @@ constexpr uint32_t no_double_click = 0x200;
 // kept as the one that holds the pointer (the alternate's if `alternate`).
 void press(Window* window, uint32_t alternate) {
 	civ3::engine::window_register(window);
-	if (Window* parent = civ3::cast<Window*>(window->parent)) parent->focus(civ3::cast<Window*>(window));
+	if (Window* parent = static_cast<Window*>(window->parent)) parent->focus(static_cast<Window*>(window));
 	WindowSystemState* state = &window_system();
 	(alternate ? state->secondary_hovered_window : state->hovered_window) = window;
 	(alternate ? state->hovered_window : state->secondary_hovered_window) = nullptr;
@@ -89,7 +89,7 @@ uint32_t key_sequence_differs(const char* text, int32_t n) {
 void window_character(Window* window, uint8_t ch) {
 	*typed_key_cursor() = ch;
 	if (!key_sequence_differs(::source_literals::str_mdebug.ptr(), 6)) {
-		Window* debug = civ3::cast<Window*>(debug_window());
+		Window* debug = static_cast<Window*>(&debug_window());
 		if (window_shown(debug)) ui::window_close(debug);
 		else ui::window_open(debug, 0);
 	}
@@ -116,7 +116,7 @@ void window_route_move(Window* window, uint32_t x, uint32_t y, uint32_t alternat
 	if ((window->flags & 0x200000) || (window->style & 8)) return;
 	if (alternate) {
 		window->alternate_mouse_move(x, y);
-		if (WindowEventHook* hook(window->event_hooks[15]); hook) hook->notify();
+		if (SoundProxy* hook(window->event_hooks[15]); hook) hook->play();
 		return;
 	}
 	window_system().handling = window;
@@ -134,7 +134,7 @@ void window_route_move(Window* window, uint32_t x, uint32_t y, uint32_t alternat
 		ui::region_map_hide_tip(regions);
 	}
 	if (!handled) window->mouse_move(x, y);
-	if (WindowEventHook* hook(window->event_hooks[2]); hook) hook->notify();
+	if (SoundProxy* hook(window->event_hooks[2]); hook) hook->play();
 }
 
 // The left button pressed on the window (a double click first where
@@ -148,7 +148,7 @@ void window_route_left_down(Window* window, uint32_t twice, uint32_t x, uint32_t
 	if (twice && !(window->flags & no_double_click))
 		window_left_double_click(window, x, y, alternate);
 	if (window->has_drawing_surface()) {
-		civ3::Surface* surface = &civ3::cast<civ3::Form*>(window)->surface;
+		civ3::Surface* surface = static_cast<civ3::Surface*>(static_cast<civ3::Form*>(window));
 		uint32_t index{};
 		RegionMap* links = &surface->link_spots;
 		if (civ3::ui::region_map_at(links, static_cast<int32_t>(x), static_cast<int32_t>(y), &index, nullptr) >= 0) {
@@ -196,7 +196,7 @@ Window* engine_input_target() {
 	WindowSystemState* state = &window_system();
 	Window* target = state->modal_window;
 	if (target) {
-		if (popup_running()) target = &(*popup_running()).form.window;
+		if (popup_running()) target = &(*popup_running());
 	} else {
 		target = state->keyboard_focus;
 		if (!target) target = state->fallback_input;

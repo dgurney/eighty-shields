@@ -121,7 +121,7 @@ namespace {
 uint32_t centre(civ3::UnitTypeArt* info, uint32_t animation_kind, bool vertical) {
 	civ3::Flc* flc = info->flcs.items<civ3::Flc*>()[static_cast<int32_t>(animation_kind)];
 	if (!flc) return 0;
-	civ3::Sprite* sprite = &flc->player.sprite;
+	civ3::Sprite* sprite = &flc->sprite;
 	const int32_t trimmed = vertical ? sprite->trimmed_height : sprite->trimmed_width;
 	const int32_t whole = vertical ? sprite->height : sprite->width;
 	const int32_t origin = vertical ? sprite->origin_y : sprite->origin_x;
@@ -148,7 +148,7 @@ uint32_t civ3::engine::animation_load_sounds(Animation* animation) {
 		void* const block = crt::operator_new(sizeof(SoundProxy));
 		SoundProxy* sound = civ3::cast<SoundProxy*>(block);
 		if (sound) sound = sound_amb_construct(sound);
-		if (sound->open_amb_file(civ3::cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
+		if (static_cast<civ3::SoundAmb*>(sound)->open_amb_file(civ3::cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
 			sound->delete_sound(1);
 			continue;
 		}

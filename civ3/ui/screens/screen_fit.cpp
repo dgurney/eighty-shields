@@ -70,7 +70,7 @@ template <class Box> void shift_box(Box box, int32_t dx, int32_t dy) {
 // the form, which a fresh start never asks of these (the diplomacy screen's
 // paint draws a partner who is not there).
 void resize(Form* form, uint32_t width, uint32_t height) {
-	Window* window = &form->window;
+	Window* window = form;
 	window->area_right = window->area_left + static_cast<int32_t>(width);
 	window->area_bottom = window->area_top + static_cast<int32_t>(height);
 	window->initial_area.right = window->area_right;
@@ -84,9 +84,9 @@ void fit_advisors(AdvisorsForm* advisors) {
 	const int32_t left = advisors->area_left, top = advisors->area_top;
 	advisors_place_area(advisors);
 	const int32_t dx = advisors->area_left - left, dy = advisors->area_top - top;
-	shift(&advisors->form.window, dx, dy);
+	shift(advisors, dx, dy);
 	for (uint32_t k = 0; k < 8; ++k)
-		if (Form* screen{civ3::cast<Form*>(advisors->screens[k])}) shift(&screen->window, dx, dy);
+		if (Form* screen{static_cast<Form*>(advisors->screens[k])}) shift(screen, dx, dy);
 	MilitaryAdvisor* military = &the_military_advisor();
 	military->screen_left = military->screen_left + dx;
 	military->screen_top = military->screen_top + dy;
@@ -97,16 +97,16 @@ void fit_advisors(AdvisorsForm* advisors) {
 // buttons and tips, placed by its background's, moved with them.
 void fit_city_form(CityForm* city, std::pair<int32_t, int32_t> block_before, std::pair<int32_t, int32_t> before,
                    uint32_t width, uint32_t height) {
-	resize(&city->form, width, height);
+	resize(city, width, height);
 	city_form_place_boxes(city);
 	const auto [block_x, block_y] = centred_block_corner();
-	shift(civ3::cast<Window*>(city->units_scroll_bar), block_x - block_before.first, block_y - block_before.second);
+	shift(static_cast<Window*>(&city->units_scroll_bar), block_x - block_before.first, block_y - block_before.second);
 	const auto [x, y] = city_form_background_corner(city);
 	const int32_t dx = x - before.first, dy = y - before.second;
-	shift(&city->queue_window.window, dx, dy);
+	shift(&city->queue_window, dx, dy);
 	const auto button = [&](Button* b, auto box) {
 		shift_box(box, dx, dy);
-		if (civ3::cast<Window*>(b)->style & Window::made) shift(civ3::cast<Window*>(b), dx, dy);
+		if (static_cast<Window*>(b)->style & Window::made) shift(static_cast<Window*>(b), dx, dy);
 	};
 	button(&city->previous_button, city->previous_box);
 	button(&city->next_button, city->next_box);
@@ -137,14 +137,14 @@ void fit_main_gui(MainGui* gui, uint32_t width, uint32_t height) {
 	UiRect* map_box = civ3::cast<UiRect*>(gui->boxes[0]);
 	const int32_t map_x = map_box->left, map_y = map_box->top;
 	main_gui_place_boxes(gui);
-	resize(&gui->form, width, height);
+	resize(gui, width, height);
 	main_gui_clear(gui);
 	main_gui_remake_command_buttons(gui);
-	shift(civ3::cast<Window*>(gui->map_button), map_box->left - map_x, map_box->top - map_y);
+	shift(static_cast<Window*>(&gui->map_button), map_box->left - map_x, map_box->top - map_y);
 	const int32_t dx = gui->status_left - status_x, dy = gui->status_top - status_y;
-	for (uint32_t k = 0; k < 6; ++k) shift(civ3::cast<Window*>(gui->screen_buttons[k]), dx, dy);
-	shift(civ3::cast<Window*>(gui->button_ff44), dx, dy);
-	for (uint32_t k = 0; k < 8; ++k) shift(civ3::cast<Window*>(gui->navigator_buttons[k]), dx, dy);
+	for (uint32_t k = 0; k < 6; ++k) shift(static_cast<Window*>(&gui->screen_buttons[k]), dx, dy);
+	shift(static_cast<Window*>(&gui->button_ff44), dx, dy);
+	for (uint32_t k = 0; k < 8; ++k) shift(static_cast<Window*>(&gui->navigator_buttons[k]), dx, dy);
 	const uint8_t expanded = gui->players_expanded, hovered = gui->toggle_hovered;
 	main_gui_lay_out_players_panel(gui);
 	gui->players_expanded = expanded;
@@ -173,14 +173,14 @@ void fit_screens(uint32_t width, uint32_t height) {
 	// renderer then takes the form's new surface, as main_screen_init does.
 	engine::window_graphics()->place_window(0, 0, width, height);
 	engine::opengl_init(&the_line_renderer(), screen->surface());
-	popup_set_owner(civ3::cast<Window*>(screen), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height));
+	popup_set_owner(static_cast<Window*>(screen), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height));
 	resize(&screen->turn_window, width, height);
 	turn_window_restyle(screen);
 	Map* map = &the_scenario().map;
-	map_renderer_init(civ3::cast<MapRenderer*>(map->renderer), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), map);
+	map_renderer_init(static_cast<MapRenderer*>(&map->renderer), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), map);
 	fit_advisors(&the_advisors());
 	fit_city_form(&the_city_form(), block_before, city_before, width, height);
-	resize(&the_diplomacy_form().form, width, height);
+	resize(&the_diplomacy_form(), width, height);
 }
 
 } // namespace
@@ -190,7 +190,7 @@ void screen_fit_at_menu() {
 	const std::optional<platform::display::Size> size = platform::display::refit();
 	if (!size) return;
 	fit_screens(size->width, size->height);
-	MainGui* gui = civ3::cast<MainGui*>(the_main_screen().main_gui);
+	MainGui* gui = static_cast<MainGui*>(&the_main_screen().main_gui);
 	if (gui->boxes_placed) main_gui_place_boxes(gui);
 	engine::windows_update();
 	main_menu_style();
@@ -200,8 +200,8 @@ void screen_fit_at_menu() {
 void screen_fit_on_map() {
 	if (!platform::display::fit_wanted()) return;
 	MainScreen* screen = &the_main_screen();
-	if (engine::window_system().modal_count != 0 || engine::engine_input_target() != civ3::cast<Window*>(screen) ||
-	    engine::window_shown(civ3::cast<Window*>(the_city_form())) || engine::engine_pump_mask() != 0 || quit_game() != 0)
+	if (engine::window_system().modal_count != 0 || engine::engine_input_target() != static_cast<Window*>(screen) ||
+	    engine::window_shown(static_cast<Window*>(&the_city_form())) || engine::engine_pump_mask() != 0 || quit_game() != 0)
 		return;
 	const std::optional<platform::display::Size> size = platform::display::refit();
 	if (!size) return;
@@ -210,7 +210,7 @@ void screen_fit_on_map() {
 	const int32_t middle_x = screen->scroll_x + the_scenario().screen_width / 2;
 	const int32_t middle_y = screen->scroll_y + the_scenario().screen_height / 2;
 	fit_screens(size->width, size->height);
-	MainGui* gui = civ3::cast<MainGui*>(screen->main_gui);
+	MainGui* gui = static_cast<MainGui*>(&screen->main_gui);
 	fit_main_gui(gui, size->width, size->height);
 	engine::windows_update();
 	// The map and the interface drawn again, as main_screen_debug_start
@@ -218,7 +218,7 @@ void screen_fit_on_map() {
 	main_screen_scroll_to(screen, middle_x - static_cast<int32_t>(size->width) / 2, middle_y - static_cast<int32_t>(size->height) / 2, 0, 1);
 	request_redraw();
 	civ3::cast<Animator*>(screen->animator)->map_redraw = 1;
-	civ3::cast<Window*>(gui)->refresh();
+	static_cast<Window*>(gui)->refresh();
 }
 
 } // namespace civ3::ui

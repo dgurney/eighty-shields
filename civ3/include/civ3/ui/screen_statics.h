@@ -16,8 +16,13 @@
 
 namespace civ3::ui {
 
-struct RightClickMenu {
-	ContextMenu menu;
+struct RightClickMenu : ContextMenu {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void delete_owned(uint32_t) override;
 	int32_t first_visible;
 	int32_t direction;
 	uint8_t split;
@@ -26,21 +31,41 @@ struct RightClickMenu {
 	int32_t first;
 	int32_t page_size;
 	uint8_t arrow_shown;
-	CIV3_FIELDS(menu, first_visible, direction, split, last, first, page_size, arrow_shown)
+	CIV3_FIELDS(first_visible, direction, split, last, first, page_size, arrow_shown)
 };
 
-struct UnusedForm {
-	Form form;
+struct UnusedForm : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	void menu_to_screen(int32_t*, int32_t*) override;
+	void advisor_screen_made() override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void delete_owned(uint32_t) override;
 	uint8_t pad0[0xc];
 	Sprite sprite;
-	CIV3_FIELDS(form, sprite)
+	CIV3_FIELDS(sprite)
 };
 
-struct TileInfo {
-	Form form;
+struct TileInfo : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	Sprite background;
 	Button close_button;
-	CIV3_FIELDS(form, background, close_button)
+	CIV3_FIELDS(background, close_button)
 };
 
 using WonderMovie = civ3::WonderSplash;

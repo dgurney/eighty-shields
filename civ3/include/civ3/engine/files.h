@@ -2,7 +2,6 @@
 
 
 #include "civ3/guest/global.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/guest/override.h"
@@ -19,7 +18,9 @@ namespace civ3 {
 // time into a buffer of its own. The game has one global reader
 // (`text_reader`), which the thunks use, and makes others on the stack.
 struct TextReader {
-	vptr vtable;                       // 0x000, TextReader's virtual methods
+	// Its vtable: TextReader's virtual methods
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	FixedString<0x104> name;           // 0x004, the file's name as open was given it, ".txt" added
 	FixedString<0x104> path;           // 0x108, where the search path found it
 	char* next;                  // 0x20c, where the field reader goes on in the line
@@ -38,7 +39,9 @@ struct TextReader {
 // key after it in the arena's buffer. Nothing in the game fills them, so
 // their counts stay 0.
 struct TextIndex {
-	vptr vtable;                       // 0x000, TextIndex's virtual methods
+	// Its vtable: TextIndex's virtual methods
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	FixedString<0x104> name;           // 0x004
 	int32_t count;                     // 0x108, the keys
 	Arena arena;                // 0x10c, its buffer at 0x114
@@ -52,8 +55,10 @@ inline constexpr uint32_t TextIndex::size = sizeof(TextIndex);
 
 // The string pool, an arena that keeps copies of strings, 0x1c bytes; the
 // game's one is text_buffer, which holds the labels.
-struct StringPool {
-	Arena arena;                // 0x00, a string pool extends the arena
+struct StringPool : Arena {
+	// The arena base: 0x00, a string pool extends the arena
+	const Arena& arena() const { return *this; }
+	Vtable class_vtable() const override;
 	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
 	CIV3_FIELDS(arena, filled)
 };
@@ -63,12 +68,14 @@ struct StringPool {
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.
 struct MappedFile {
-	vptr vtable;                       // 0x00, its slot 0 the scalar deleting destructor
+	// Its vtable: its slot 0 the scalar deleting destructor
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint8_t* view;               // 0x04, the file's bytes, or null
 	uint32_t handle;                   // 0x08, the file's, INVALID_HANDLE_VALUE (-1) while none is open
 	uint32_t file_size;                // 0x10, the file's when it was opened
 	CIV3_FIELDS(vtable, view, handle, file_size)
-	CIV3_VIRTUAL(delete_file, 0, uint32_t(uint32_t))
+	virtual uint32_t delete_file(uint32_t);
 
 	// open(path, sequential): non-zero for a file read from start to end,
 	// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS, a hint

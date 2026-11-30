@@ -5,10 +5,11 @@
 
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
+#include "jgl/rect.h"
 
 namespace civ3 {
 
-struct UiRect;
+using UiRect = jgl::Rect;
 struct UnitArt;
 
 // WinMain's arguments (the instance, the previous one, the command line and

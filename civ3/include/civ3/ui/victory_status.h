@@ -24,16 +24,30 @@ namespace civ3 {
 // victory_status_picker_vtable): a picker with the screen it is in and which
 // of the two it is. Only the first, the pages', is ever made (the set-up's
 // picker_create); the second's fields keep the static object's zeros.
-struct VictoryStatusPicker {
-	Picker picker;              // 0x0000
+struct VictoryStatusPicker : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
 	struct VictoryStatus* screen; // 0x34bc, the screen, which the set-up gives the first
 	int32_t which;                     // 0x34c0, 0 for the pages' (the set-up's), 1 for the axis's
-	CIV3_FIELDS(picker, screen, which)
+	CIV3_FIELDS(screen, which)
 };
 
 // The screen (0x8a18 bytes, constructor victory_status_construct).
-struct VictoryStatus {
-	Form form;                  // 0x0000
+struct VictoryStatus : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	// Its fonts (the set-up's font_get): of 24 points, of 14 bold [guess:
 	// style 1], of 14 of style 5, of 12, and the graph's, of 10 (8 for the
 	// replay's screen, whose set-up asks for the small one).
@@ -64,7 +78,7 @@ struct VictoryStatus {
 	uint8_t game_over;                 // 0x208d
 	uint8_t pad0[2];
 	VictoryStatusPicker pickers[2]; // 0x2090
-	CIV3_FIELDS(form, title_font, label_font, heading_font, text_font, graph_font, status_art, histograph_art, axis,
+	CIV3_FIELDS(title_font, label_font, heading_font, text_font, graph_font, status_art, histograph_art, axis,
 	            page, range_from, range_to, key_after, scroll, scroll_bar, close_button, turn_scores, game_over,
 	            pickers)
 

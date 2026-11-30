@@ -46,11 +46,11 @@ public:
 	void transparent() { engine::surface_set_transparent(surface_, 0xfd, 0xff); }
 	int32_t width() const {
 		JglSurface* jgl(surface_->jgl_surface);
-		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	}
 	int32_t height() const {
 		JglSurface* jgl(surface_->jgl_surface);
-		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
+		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	}
 	void cut(Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flag) {
 		engine::sprite_from_surface(sprite, surface_, x, y, w, h, 1, flag);

@@ -11,7 +11,8 @@
 namespace civ3 {
 
 struct Arena {
-	vptr vtable;                   // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint8_t flags;                     // 0x04, Arena::fixed
 	uint8_t pad0[0x08 - 0x05];
 	uint8_t* buffer;             // 0x08, from malloc

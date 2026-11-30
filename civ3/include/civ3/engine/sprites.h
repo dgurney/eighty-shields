@@ -48,12 +48,10 @@ void palette_list_free_item(PaletteList* list, civ3::PaletteListItem* item);
 
 uint32_t palette_list_add(PaletteList* list, uint32_t id);
 
-PaletteList* palette_list_construct(PaletteList* list, uint32_t construct_base);
+PaletteList* palette_list_construct(PaletteList* list);
 
-PaletteListNode* palette_list_node_construct(PaletteListNode* node, uint32_t construct_base);
-PaletteListItem* palette_list_item_construct(PaletteListItem* item, uint32_t construct_base);
-void palette_list_destruct(ArenaVirtualBase* base);
-PaletteList* palette_list_delete(ArenaVirtualBase* base, uint32_t flags);
+void palette_list_destruct(PaletteList* list);
+PaletteList* palette_list_delete(PaletteList* list, uint32_t flags);
 
 } // namespace civ3::engine
 

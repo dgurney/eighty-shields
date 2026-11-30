@@ -59,7 +59,7 @@ void main_screen_new_game(MainScreen* self) {
 	char* const source = paths::scenario_resolve(&the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
 	path.assign(cstr::view(source));
 	civ3::engine::pump_messages_idle();
-	engine::form_clear(civ3::cast<Form*>(self), 0x80000000u);
+	engine::form_clear(static_cast<Form*>(self), 0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
 	if (!graphics->switch_mode(0x280, 0x1e0)) {
@@ -71,7 +71,7 @@ void main_screen_new_game(MainScreen* self) {
 		void* const device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
 		engine::movie_player_play(movie, path.ptr(), (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
-	engine::form_clear(civ3::cast<Form*>(self), 0x80000000u);
+	engine::form_clear(static_cast<Form*>(self), 0x80000000u);
 	key_swallowed() = 0;
 	civ3::engine::movie_player_destruct(movie);
 }
@@ -88,7 +88,7 @@ void main_screen_debug_start(MainScreen* self) {
 		game->debug_bits &= ~8u;
 	civ3::ui::request_redraw();
 	civ3::cast<Animator*>(self->animator)->map_redraw = 1;
-	civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+	static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 	// The screen player's score and its civilization's names marked.
 	const int32_t p = civ3::the_main_screen().screen_player;
 	player(p)->score = 0;

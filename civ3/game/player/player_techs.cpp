@@ -161,7 +161,6 @@ void unlock_technology(Player* p, int32_t t, uint32_t researched_arg, uint32_t s
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const auto finish = [&] {
 		popup.drop_picture(picture);
-		picture->vtable = CIV3_VTABLE(sprite_vtable);
 		civ3::engine::sprite_release(picture);
 	};
 	if (t < 0) return finish();

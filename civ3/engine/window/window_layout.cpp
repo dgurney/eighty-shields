@@ -17,7 +17,7 @@ uint32_t area_height(civ3::Window* w) {
 	return static_cast<uint32_t>(w->area_bottom) - static_cast<uint32_t>(w->area_top);
 }
 JglSurface* bar_surface(Window* bar) {
-	return drawing_surface(&civ3::cast<Form*>(bar)->surface);
+	return drawing_surface(static_cast<civ3::Surface*>(static_cast<Form*>(bar)));
 }
 
 } // namespace
@@ -31,7 +31,7 @@ JglSurface* bar_surface(Window* bar) {
 // their argument slots, where slot 0x54 changes them.
 uint32_t window_resize(Form* form, int32_t input_width, int32_t input_height, uint32_t input_client, uint32_t input_result) {
 
-	Window* window = &form->window;
+	Window* window = form;
 	int32_t& width = input_width, &height = input_height;
 	uint32_t& client = input_client;
 	window->adjust_resize(&width, &height, &client);
@@ -52,7 +52,7 @@ uint32_t window_resize(Form* form, int32_t input_width, int32_t input_height, ui
 	surface_creating() = 1;
 	const uint32_t depth = window->flags >> 28 & 8;
 	const int32_t w = width, h = height;
-	const uint32_t result = surface_init(&form->surface, static_cast<uint32_t>(w), static_cast<uint32_t>(h), input_result, 0, depth, 0);
+	const uint32_t result = surface_init(form, static_cast<uint32_t>(w), static_cast<uint32_t>(h), input_result, 0, depth, 0);
 	surface_creating() = 0;
 	if (result) return result;
 	return window_resize_base(window, w, h, 1, 0);
@@ -67,7 +67,7 @@ void window_place_caption_buttons(civ3::Window* window) {
 	if (Window* button = window->caption_buttons[2]) {
 		civ3::engine::window_move(button, x, margin);
 		JglSurface* surface = bar_surface(window->caption_buttons[2]);
-		x += 0xfffffffdu - (surface ? surface->width() : 0);
+		x += 0xfffffffdu - (surface ? surface->get_width() : 0);
 	}
 	if (Window* button = window->caption_buttons[1]) civ3::engine::window_move(button, x, margin);
 	if (Window* button = window->caption_buttons[0]) civ3::engine::window_move(button, x, margin);
@@ -111,7 +111,7 @@ uint32_t window_resize_base(Window* window, int32_t input_width, int32_t input_h
 	window->draw_frame();
 	debug_trace();
 	window_update_clip(window, &window->clip_area);
-	if (window->routing_root != window) civ3::cast<Window*>(window->routing_root)->resize(width, height, 0, 0);
+	if (window->routing_root != window) static_cast<Window*>(window->routing_root)->resize(width, height, 0, 0);
 	window_fit(window, area_width(window), area_height(window));
 	if (WindowGraphics* graphics = window_graphics()) graphics->invalidate_window(nullptr);
 	window->paint();
@@ -129,21 +129,21 @@ void window_fit(Window* window, uint32_t width, uint32_t height) {
 			civ3::engine::window_move(v, area_width(window), 0);
 			uint32_t bar_height = area_height(window);
 			if (Window* hbar = window->scroll_h) {
-				if (JglSurface* surface = bar_surface(hbar)) bar_height -= surface->height();
+				if (JglSurface* surface = bar_surface(hbar)) bar_height -= surface->get_height();
 			}
 			JglSurface* surface = bar_surface(window->scroll_v);
-			const uint32_t bar_width = surface ? surface->width() : 0;
-			civ3::cast<Window*>(window->scroll_v)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
+			const uint32_t bar_width = surface ? surface->get_width() : 0;
+			static_cast<Window*>(window->scroll_v)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
 		if (Window* hbar = window->scroll_h) {
 			civ3::engine::window_move(hbar, 0, area_height(window));
 			JglSurface* surface = bar_surface(window->scroll_h);
-			const uint32_t bar_height = surface ? surface->height() : 0;
+			const uint32_t bar_height = surface ? surface->get_height() : 0;
 			uint32_t bar_width = area_width(window);
 			if (Window* v = window->scroll_v) {
-				if (JglSurface* vertical = bar_surface(v)) bar_width -= vertical->width();
+				if (JglSurface* vertical = bar_surface(v)) bar_width -= vertical->get_width();
 			}
-			civ3::cast<Window*>(window->scroll_h)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
+			static_cast<Window*>(window->scroll_h)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
 	}
 	if (const civ3::Code<void(uint32_t, uint32_t)> resized = window->resize_callback) resized(width, height);

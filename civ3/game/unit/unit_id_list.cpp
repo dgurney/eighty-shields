@@ -17,7 +17,7 @@ int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before) {
 		UnitIdNode* at(civ3::cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
 		if (!at) return at;
 		UnitIdNode* n = at;
-		n->vtable = CIV3_VTABLE(unit_id_node_vtable);
+		new (n) civ3::UnitIdNode;
 		n->id = id;
 		n->next = nullptr;
 		n->prev = nullptr;
@@ -50,7 +50,7 @@ int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* afte
 		UnitIdNode* at(civ3::cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
 		if (!at) return at;
 		UnitIdNode* n = at;
-		n->vtable = CIV3_VTABLE(unit_id_node_vtable);
+		new (n) civ3::UnitIdNode;
 		n->id = id;
 		n->next = nullptr;
 		n->prev = nullptr;
@@ -84,7 +84,7 @@ int32_t civ3::game::unit_id_list_append(UnitIdList* list, int32_t id) {
 	UnitIdNode* at(civ3::cast<UnitIdNode*>(civ3::crt::operator_new(sizeof(UnitIdNode))));
 	if (at) {
 		UnitIdNode* n = at;
-		n->vtable = CIV3_VTABLE(unit_id_node_vtable);
+		new (n) civ3::UnitIdNode;
 		n->id = id;
 		n->next = nullptr;
 		n->prev = nullptr;
@@ -101,13 +101,11 @@ int32_t civ3::game::unit_id_list_append(UnitIdList* list, int32_t id) {
 }
 
 civ3::UnitIdNode* civ3::game::unit_id_node_delete(UnitIdNode* node, uint32_t flags) {
-	node->vtable = CIV3_VTABLE(unit_id_node_vtable);
 	if (flags & 1) civ3::crt::operator_delete(node);
 	return node;
 }
 
 civ3::UnitIdList* civ3::game::unit_id_list_delete(UnitIdList* list, uint32_t flags) {
-	list->vtable = CIV3_VTABLE(unit_ids_vtable);
 	for (UnitIdNode* cur = list->first; cur;) {
 		UnitIdNode* next = cur->next;
 		cur->delete_with(1);

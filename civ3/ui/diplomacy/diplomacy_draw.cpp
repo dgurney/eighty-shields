@@ -254,9 +254,9 @@ void diplomacy_form_draw(DiplomacyForm* self) {
 	// Cleared to the colour its jgl surface gives (slot 0xc0), or 0xff
 	// without one.
 	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	civ3::engine::form_clear(civ3::cast<civ3::Form*>(self), jgl_surface ? jgl_surface->clear_colour() : 0xff);
+	civ3::engine::form_clear(static_cast<civ3::Form*>(self), jgl_surface ? jgl_surface->get_clear_colour() : 0xff);
 	const auto copy_leader = [&] {
-		if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(self)))
+		if (civ3::engine::window_shown(static_cast<civ3::Window*>(self)))
 			civ3::engine::surface_copy_at(&self->leader_surface, surface, 0x19b, 0x3b);
 	};
 	if (with_person(self)) {

@@ -46,13 +46,10 @@ int32_t swap(NameList* self, int32_t a, int32_t b) {
 	return 1;
 }
 
-template <class V> void delete_through_base(V* object) {
-	civ3::virtual_base<ArenaVirtualBase*>(&object->vbtable, 1)->destroy(1u);
-}
+} // namespace
 
 void* delete_arena_object(void* object, ArenaVirtualBase* base, uint32_t flags, bool may_be_null) {
 	Arena* arena = base->arena;
-	base->vtable = CIV3_VTABLE(arena_object_vtable);
 	object_arena() = arena;
 	if ((flags & 1) && (object || !may_be_null)) {
 		if (!arena) crt::free(object);
@@ -61,71 +58,32 @@ void* delete_arena_object(void* object, ArenaVirtualBase* base, uint32_t flags, 
 	return object;
 }
 
-ArenaVirtualBase* virtual_base(NameList* self) {
-	return civ3::virtual_base<ArenaVirtualBase*>(&self->vbtable, 1);
-}
-
-void set_base_vtables(NameList* self, Vtable table = CIV3_VTABLE(name_list_base_vtable), Vtable base = CIV3_VTABLE(name_list_base_vbase_vtable)) {
-	self->vtable = table;
-	virtual_base(self)->vtable = base;
-}
-
-void* delete_list_base(ArenaVirtualBase* base, uint32_t flags, Vtable vtable, Vtable vbase_vtable) {
-	NameList* self = civ3::containing<NameList*>(base, NameList::base_size);
-	set_base_vtables(self, vtable, vbase_vtable);
-	name_list_clear(self);
-	self->index = 0;
-	return delete_arena_object(self, base, flags, true);
-}
-
-} // namespace
-
-void name_list_clear(NameList* self) {
-	if (!self->first) return;
-	for (int32_t i = 0; i < self->count; ++i) {
-		NameNode* node(self->first);
-		self->cursor = node->next;
-		NameItem* item = node->item;
-		self->free_item(item);
-		if (item) delete_through_base(item);
-		civ3::cast<NameNode*>(self->first)->item = nullptr;
-		if (self->first) delete_through_base(civ3::cast<NameNode*>(self->first));
-		self->first = self->cursor;
-	}
-	self->first = 0;
-	self->index = 0;
-	self->count = 0;
-}
+void name_list_clear(NameList* self) { self->clear(); }
 
 // 0x00401540
 void name_list_remove_cursor(NameList* self) {
 	if (!self->first) return;
 	NameNode* at = self->at_cursor();
-	civ3::cast<NameNode*>(at->next)->prev = at->prev;
-	civ3::cast<NameNode*>(at->prev)->next = at->next;
+	at->next->prev = at->prev;
+	at->prev->next = at->next;
 	NameNode* node = self->at_cursor();
 	if (node == self->first) self->first = node->next;
 	self->cursor = node->next;
 	NameItem* item = node->item;
 	self->free_item(item);
-	if (item) delete_through_base(item);
+	if (item) item->destroy(1);
 	node->item = nullptr;
-	delete_through_base(node);
+	node->destroy(1);
 	const int32_t count = self->count - 1;
 	self->count = count;
 	if (count == 0) self->first = 0;
 	if (self->index > count - 1) self->index = count - 1;
 }
 
-NameList* name_list_base_construct(NameList* self, int32_t complete) {
-	if (complete) {
-		self->vbtable = CIV3_VTABLE(name_list_base_vbtable);
-		ArenaVirtualBase* base = civ3::member_at<ArenaVirtualBase*>(self, NameList::base_size);
-		base->vtable = CIV3_VTABLE(arena_object_vtable);
-		base->arena = object_arena();
-		object_arena() = nullptr;
-	}
-	set_base_vtables(self);
+NameList* name_list_construct(NameList* self) {
+	new (self) NameList;
+	self->base_arena() = object_arena();
+	object_arena() = nullptr;
 	self->first = 0;
 	self->cursor = 0;
 	self->count = 0;
@@ -134,36 +92,16 @@ NameList* name_list_base_construct(NameList* self, int32_t complete) {
 	return self;
 }
 
-void name_list_base_destruct(NameList* self) {
-	set_base_vtables(self);
-	name_list_clear(self);
+void name_list_destruct(NameList* self) {
+	self->clear();
 	self->index = 0;
-}
-
-NameList* name_list_construct(NameList* self, int32_t complete) {
-	if (complete) {
-		self->vbtable = CIV3_VTABLE(name_list_vbtable);
-		self->base_vtable = CIV3_VTABLE(arena_object_vtable);
-		self->base_arena = object_arena();
-		object_arena() = nullptr;
-	}
-	ArenaVirtualBase* base = virtual_base(self);
-	self->vtable = CIV3_VTABLE(name_list_base_vtable);
-	base->vtable = CIV3_VTABLE(name_list_base_vbase_vtable);
-	self->first = 0;
-	self->cursor = 0;
-	self->count = 0;
+	self->clear(true);
 	self->index = 0;
-	self->arena = 0;
-	self->vtable = CIV3_VTABLE(name_list_vtable);
-	base->vtable = CIV3_VTABLE(name_list_vbase_vtable);
-	return self;
 }
 
 void name_list_destruct_base(NameList* self) {
-	arena_list_destruct(&self->base_vtable);
-	self->base_vtable = CIV3_VTABLE(arena_object_vtable);
-	object_arena() = self->base_arena;
+	name_list_destruct(self);
+	object_arena() = self->base_arena();
 }
 
 int32_t name_list_count(NameList* self) { return self->count; }
@@ -247,7 +185,7 @@ void name_list_sort(NameList* self, int32_t mode) {
 	}
 }
 
-int32_t name_list_fill_item(NameList* self, NameItem* item) {
+uint32_t name_list_fill_item(NameList* self, NameItem* item) {
 	if (self->name) {
 		const uint32_t size = static_cast<uint32_t>(std::strlen((civ3::cast<const char*>(self->name)))) + 1;
 		void* const copy = self->arena ? engine::arena_alloc(civ3::cast<Arena*>(self->arena), static_cast<int32_t>(size))
@@ -268,67 +206,21 @@ void name_list_free_item(NameList* self, NameItem* item) {
 	}
 }
 
-uint32_t name_list_add(NameList* self, int32_t id) {
-	return list_template::add(reinterpret_cast<list_template::Links*>(self), static_cast<uint32_t>(id),
-	                          sizeof(NameItem), CIV3_VTABLE(name_item_vbtable), CIV3_VTABLE(name_item_vtable));
-}
+uint32_t name_list_add(NameList* self, int32_t id) { return list_template::add(self, static_cast<uint32_t>(id)); }
 
-uint32_t picture_list_add(NameList* self, uint32_t id) {
-	return list_template::add(reinterpret_cast<list_template::Links*>(self), id, sizeof(PictureItem),
-	                          CIV3_VTABLE(picture_item_vbtable), CIV3_VTABLE(picture_item_vtable));
-}
+uint32_t picture_list_add(PictureList* self, uint32_t id) { return list_template::add(self, id); }
 
-void name_list_virtual_base_destruct(void* base) {
-	name_list_base_destruct(civ3::cast<NameList*>((static_cast<uint8_t*>(base) - static_cast<int32_t>(NameList::base_size))));
-}
+void* arena_object_delete(ArenaVirtualBase* self, uint32_t flags) { return delete_arena_object(self, self, flags, false); }
 
-void* name_list_base_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_list_base(base, flags, CIV3_VTABLE(name_list_base_vtable), CIV3_VTABLE(name_list_base_vbase_vtable));
-}
+void* name_item_delete(NameItem* self, uint32_t flags) { return delete_arena_object(self, self, flags, true); }
 
-void* palette_list_base_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_list_base(base, flags, CIV3_VTABLE(palette_list_base_vtable), CIV3_VTABLE(palette_list_base_virtual_vtable));
-}
+void* picture_item_delete(PictureItem* self, uint32_t flags) { return delete_arena_object(self, self, flags, true); }
 
-void* name_list_base2_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_list_base(base, flags, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
-}
+void* palette_item_delete(PaletteListItem* self, uint32_t flags) { return delete_arena_object(self, self, flags, true); }
 
-void* arena_object_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_arena_object(base, base, flags, false);
-}
-
-void* name_node_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_arena_object(NameNode::from_arena_base(base), base, flags, true);
-}
-
-void* name_item_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_arena_object(NameItem::from_arena_base(base), base, flags, true);
-}
-
-void* palette_item_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_arena_object(PaletteListItem::from_arena_base(base), base, flags, true);
-}
-
-void* picture_item_delete(ArenaVirtualBase* base, uint32_t flags) {
-	return delete_arena_object(civ3::containing<PictureItem*>(base, offsetof(PictureItem, base)), base, flags, true);
-}
-
-void arena_list_destruct(void* arena_base) {
-	NameList* list = NameList::from_arena_base(civ3::cast<ArenaVirtualBase*>(arena_base));
-	list->vtable = CIV3_VTABLE(name_list_vtable);
-	virtual_base(list)->vtable = CIV3_VTABLE(name_list_vbase_vtable);
-	name_list_clear(list);
-	list->index = 0;
-	set_base_vtables(list);
-	name_list_clear(list);
-	list->index = 0;
-}
-
-void* name_list_vbase_delete(ArenaVirtualBase* base, uint32_t flags) {
-	void* const list = reinterpret_cast<void*>(NameList::from_arena_base(base));
-	arena_list_destruct(base);
-	return delete_arena_object(list, base, flags, true);
+void* name_list_vbase_delete(NameList* self, uint32_t flags) {
+	name_list_destruct(self);
+	return delete_arena_object(self, self, flags, true);
 }
 
 } // namespace civ3::ui

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
@@ -25,7 +24,8 @@ static_assert(offsetof(GovernmentRelation, resistance_modifier) == 0x08);
 static_assert(sizeof(GovernmentRelation) == 0x0c);
 
 struct Government {
-	vptr vtable;                   // 0x000, globals::government_vtable
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint32_t relations_borrowed;       // 0x004, `relations` is not this record's to free
 	uint32_t unread;                   // 0x008, the record's length, then what is left of it
 	int32_t is_default;                // 0x00c, the scenario's default government is the last with it set
@@ -78,7 +78,7 @@ struct Government {
 	static constexpr uint32_t slot_count = 1;
 	// The deleting destructor's flags for an array that is freed.
 	static constexpr uint32_t delete_array = 3;
-	CIV3_VIRTUAL(delete_records, deleting_destructor, void*(uint32_t))
+	virtual void* delete_records(uint32_t);
 };
 
 namespace government {

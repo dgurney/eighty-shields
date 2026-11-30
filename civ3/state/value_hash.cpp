@@ -108,7 +108,12 @@ void visit(Hasher& h, const ReplayTurn& v);
 void visit(Hasher& h, const ReplayEntry& v);
 void visit(Hasher& h, const Replay& v);
 
-template <class V> concept walked = requires(Hasher& h, const V& v) { visit(h, v); };
+// A type with a walk of its own: one for exactly it, not for a base (a
+// class derived from DataIO is walked by its own fields, its base among them).
+template <class V> concept walked = requires { static_cast<void (*)(Hasher&, const V&)>(&visit); };
+// The class whose fields a class has: itself, or the base it takes them
+// from where it adds none.
+template <class V> using fields_class = std::remove_pointer_t<decltype(std::declval<const V&>().civ3_fields_class())>;
 
 class Hasher {
 public:
@@ -287,6 +292,7 @@ private:
 	}
 	template <class V> requires(detail::plain_class<V>) void any(const V& v) {
 		if constexpr (walked<V>) visit(*this, v);
+		else if constexpr (!std::is_same_v<fields_class<V>, V>) any(static_cast<const fields_class<V>&>(v));
 		else fields(v);
 	}
 
@@ -466,7 +472,7 @@ void visit(Hasher& h, const Tile& t) {
 void visit(Hasher& h, const MapJob& j) { h.fields(j); }
 void visit(Hasher& h, const Map& m) {
 	h.fields(m, {"tiles", "renderer"});
-	h("renderer", m.renderer.surface.vtable);
+	h("renderer", m.renderer.surface_vtable());
 
 	h.group("tiles", [&] {
 		for (uint32_t i = 0; i < m.tile_count; ++i) {
@@ -715,13 +721,13 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	// Back removes the golden-age row from the event list (0x0058f950).
 	// Track the list contents' count while Summary Replay is open.
 	ReplayScreen& replay = the_replay_screen();
-	if (replay.form.window.style & Window::open_style)
+	if (replay.style & Window::open_style)
 		h("summary_replay_event_count", replay.events.base()->rows.count);
 
 	// Reopening the lobby's Filters screen loads the checked boxes and
 	// ping cap that Apply kept (0x0047d580, 0x0047b850).
 	const MpFilters& filters = the_mp_filters();
-	if (filters.form.window.style & Window::open_style) {
+	if (filters.style & Window::open_style) {
 		h("mp_filter_boxes", filters.checked);
 		h("mp_filter_ping", filters.ping);
 	}

@@ -32,8 +32,8 @@ int32_t resource_place(int32_t r) {
 } // namespace
 
 CivilopediaMadeEntry* civilopedia_worker_job_construct(CivilopediaMadeEntry* self, int32_t index, uint8_t made) {
-	CivilopediaEntry* e = &self->entry;
-	e->vtable = CIV3_VTABLE(civilopedia_worker_job_vtable);
+	CivilopediaEntry* e = self;
+	new (self) CivilopediaWorkerJob;
 	e->allowed = 0;
 	e->allowed_count = 0;
 	self->made = made;
@@ -68,8 +68,7 @@ CivilopediaMadeEntry* civilopedia_worker_job_delete(CivilopediaMadeEntry* self, 
 }
 
 void civilopedia_worker_job_destruct(CivilopediaMadeEntry* self) {
-	CivilopediaEntry* e = &self->entry;
-	e->vtable = CIV3_VTABLE(civilopedia_worker_job_vtable);
+	CivilopediaEntry* e = self;
 	free_texts(e);
 	free_allowed(e);
 	// Its own record freed, and then once more, by when it is none.
@@ -81,7 +80,6 @@ void civilopedia_worker_job_destruct(CivilopediaMadeEntry* self) {
 			self->record_at = nullptr;
 		}
 	}
-	e->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
 }
 
 void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
@@ -93,7 +91,7 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
 	Page page(depth);
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	if (!self->made) self->record_at = &civ3::the_scenario().worker_jobs[e->record];
 	page.head(e, 0x80000200);
 	page.blue_links();
@@ -138,19 +136,19 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 
 void civilopedia_worker_job_link(CivilopediaMadeEntry* self) {
 	const auto job = [&] { return static_cast<biq::WorkerJob*>(self->record_at); };
-	allow_by(&self->entry, CivilopediaEntry::tech, job()->required_tech);
+	allow_by(self, CivilopediaEntry::tech, job()->required_tech);
 	for (uint32_t k = 0; k < 2; ++k) {
 		const int32_t r = job()->required_resources[k];
 		if (r == -1) return;
 		if (resource_place(r) == -1) continue;
-		allow(&self->entry, resource_place(r));
+		allow(self, resource_place(r));
 	}
 }
 
 void civilopedia_worker_job_picture(CivilopediaMadeEntry* self, int32_t x, int32_t y) {
 	// The picture's surface and the sprite cut of it, where the original's
 	// frame has them; the calls go below them.
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	Surface picture_storage{};
 	Surface* picture = &picture_storage;
 	Sprite cut_storage{};
@@ -167,7 +165,7 @@ void civilopedia_worker_job_picture(CivilopediaMadeEntry* self, int32_t x, int32
 }
 
 void civilopedia_worker_job_icon(CivilopediaMadeEntry* self, int32_t x, int32_t y, Form* form) {
-	CivilopediaEntry* e = &self->entry;
+	CivilopediaEntry* e = self;
 	Surface picture_storage{};
 	Surface* picture = &picture_storage;
 	Sprite cut_storage{};

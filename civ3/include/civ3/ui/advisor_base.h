@@ -8,10 +8,27 @@
 
 namespace civ3 {
 
-struct Advisor {
+struct Advisor : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	void menu_to_screen(int32_t*, int32_t*) override;
+	void advisor_screen_made() override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void delete_owned(uint32_t) override;
+	virtual void free_art();
+	virtual int32_t kind();
+	virtual uint8_t may_close();
+	virtual uint8_t show_self();
+	virtual void load_art();
 
-	Form form;                  // 0x000
 	uint32_t faded_at;                 // 0x574, timestamp of last fade step
 	int32_t fade;                      // 0x578, text brightness (steps of 0x33, up to 0xff)
 	uint8_t fading;                    // 0x57c, set 5s after speaking
@@ -20,19 +37,10 @@ struct Advisor {
 	uint32_t said_at;                  // 0x5ac, timestamp of last spoken line
 	uint32_t unknown_5b0;              // 0x5b0
 	int32_t mouse_away;                // 0x5b4, 0 over word box, -1 after leaving
-	CIV3_VIRTUAL(free_art, 0x180, void())
-	CIV3_FIELDS(form, faded_at, fade, fading, sprite, said_at, unknown_5b0, mouse_away)
+	CIV3_FIELDS(faded_at, fade, fading, sprite, said_at, unknown_5b0, mouse_away)
 
 	// Vtable slot returning the advisor index (6 for none).
 	static constexpr uint32_t kind_slot = 0x170;
-	CIV3_VIRTUAL(kind, kind_slot, int32_t())
-	CIV3_VIRTUAL(may_close, 0x178, uint8_t())
-	CIV3_VIRTUAL(show_self, 0x17c, uint8_t())
-	CIV3_VIRTUAL(poll_screen, 0x118, void())
-	CIV3_VIRTUAL(load_art, 0x188, void())
-	CIV3_VIRTUAL(pass_event, 0x64, void(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(left_down, 0x74, void(int32_t, int32_t))
-	CIV3_VIRTUAL(right_up, 0x80, void(int32_t, int32_t))
 };
 
 namespace ui {

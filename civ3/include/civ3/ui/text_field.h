@@ -5,7 +5,6 @@
 // setters but the text's setter.
 #pragma once
 
-#include "civ3/guest/virtual.h"
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
@@ -21,10 +20,23 @@ namespace civ3 {
 // with a vertical scroll bar for its lines, its text in a buffer of the heap
 // that its limit's setter makes (its limit and a byte), its colours and
 // frame, and its caret and selection as offsets into its text.
-struct TextField {
+struct TextField : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void advance_focus() override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	ScrollBar scroll_bar;       // 0x0574
 	int8_t* text;                // 0x1934, or null for a field without one
 	// Whether its text or caret changed since it was painted, which its
@@ -48,15 +60,12 @@ struct TextField {
 	int32_t caret;                     // 0x196c, the text's length as its text is set
 	int32_t blink;                     // 0x1970, whether the blinking caret is shown
 	EngineTimer blink_timer;    // 0x1974, which blinks the caret
-	CIV3_FIELDS(form, scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,
+	CIV3_FIELDS(scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,
 	            frame_light, frame_dark, frame_width, padding, modifiers, flags, selection, caret, blink, blink_timer)
 
-	Vtable& vtable() { return form.window.vtable; }
 	static constexpr uint32_t redraw = 0x124;
-	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
-	CIV3_VIRTUAL(redraw_field, redraw, uint32_t())
 	// Its form's surface, and its scroll bar (a ScrollBar).
-	static const uint32_t surface_at, scroll_at;
+	static const uint32_t scroll_at;
 	static const uint32_t size;
 
 	enum Flag : uint32_t {
@@ -68,7 +77,6 @@ struct TextField {
 	};
 	enum Modifier : uint32_t { shift = 0x1, control = 0x2 };
 };
-inline constexpr uint32_t TextField::surface_at = offsetof(Form, surface);
 inline constexpr uint32_t TextField::scroll_at = offsetof(TextField, scroll_bar);
 inline constexpr uint32_t TextField::size = sizeof(TextField);
 

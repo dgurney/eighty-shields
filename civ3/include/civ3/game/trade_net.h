@@ -37,7 +37,8 @@ static_assert(offsetof(PathStep, next) == 0xe);
 static_assert(sizeof(PathStep) == 0x10);
 
 struct TradeNet {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t map_width;                 // 0x04
 	int32_t key_x;                     // 0x08, cached keep_arrays search key
 	int32_t key_y;                     // 0x0c

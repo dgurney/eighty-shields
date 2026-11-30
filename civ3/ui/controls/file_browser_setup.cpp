@@ -70,7 +70,6 @@ uint32_t destroy_icon(const Icon& icon) {
 	const uint8_t old = guard;
 	if (old & icon.bit) return 0u;
 	guard = old | icon.bit;
-	icon.sprite().vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(&icon.sprite());
 	return 0u;
 }
@@ -93,12 +92,12 @@ void clear_strings(FileBrowser* self) {
 } // namespace
 
 FileBrowser* file_browser_construct(FileBrowser* self) {
+	new (self) FileBrowser;
 	civ3::engine::sprite_construct(&self->sprite);
 	button_construct(&self->ok_button);
 	button_construct(&self->cancel_button);
 	civ3::ui::text_field_construct(&self->field);
 	civ3::ui::list_box_construct(&self->list, 1);
-	self->vtable = CIV3_VTABLE(file_browser_vtable);
 	clear_strings(self);
 	self->window = 0;
 	self->list_window = 0;
@@ -106,8 +105,8 @@ FileBrowser* file_browser_construct(FileBrowser* self) {
 }
 
 void file_browser_close(FileBrowser* self) {
-	self->ok_button.control.form.window.reset();
-	self->cancel_button.control.form.window.reset();
+	self->ok_button.reset();
+	self->cancel_button.reset();
 	civ3::ui::text_field_destroy(&self->field);
 	list_box_clear(&self->list);
 	clear_strings(self);
@@ -203,7 +202,7 @@ bool file_browser_hides(FileBrowser* self, const char* name) {
 
 uint32_t file_browser_cancel(FileBrowser* self) {
 	self->state = FileBrowser::cancelled;
-	return civ3::cast<::civ3::Window*>(self->window)->end_modal();
+	return static_cast<::civ3::Window*>(self->window)->end_modal();
 }
 
 void file_browser_ok(FileBrowser* self, uint32_t) { file_browser_accept(self); }
@@ -258,7 +257,7 @@ void civ3::ui::file_browser_row_icon(Form* form, uint32_t kind, uint32_t, int32_
 	Sprite* icon = sprite;
 	const int32_t left = civ3::file_browser_folder_icon().width / 4 + x;
 	const int32_t top = (height - icon->height) / 2 + y;
-	engine::sprite_draw(icon, form ? &form->surface : nullptr, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+	engine::sprite_draw(icon, form ? form : nullptr, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 }
 // The game's file window's row callback: the browser's while the window is open.
 void civ3::ui::file_window_row_icon(Form* form, uint32_t kind, uint32_t row, int32_t x, int32_t y, int32_t height) {
@@ -304,7 +303,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 	const auto [fx, fy, fw, fh] = place(&self->field_rect);
 	ui::text_field_create(field, fx, fy, fw, fh, parent, 0);
 	ui::text_field_set_limit(field, 0x104);
-	civ3::cast<Window*>(field)->open(0);
+	static_cast<Window*>(field)->open(0);
 	const auto button = [&](Button* button, int32_t id, UiRect* rect) {
 		const auto [x, y, w, h] = place(rect);
 		return static_cast<uint32_t>(ui::button_create(button, nullptr, id, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), parent, 0u));
@@ -323,7 +322,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 		return done(e);
 	// The rows' text starts one and a half file icons in.
 	self->list.base()->text_indent = civ3::file_browser_file_icon().width * 3 / 2;
-	self->list.row_draw() = code_of<&file_browser_row_icon>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	self->list.row_draw = code_of<&file_browser_row_icon>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 	// The original makes a hidden LISTBOX window here, which it only keeps
 	// (list_window) and destroys on closing; it fails only where that window
 	// cannot be made.

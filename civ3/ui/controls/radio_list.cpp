@@ -25,25 +25,13 @@ CIV3_GLOBAL_INIT(radio_list_defaults, radio_list_defaults, RadioListDefaults,
                    global_ptr<&civ3::engine::text_sprites>() + 2},
                   source_literals::str_mouseoverleft.ptr()});
 
-// The shared virtual bases retain their own positions when this list is
-// a base of the popup choices.
-void set_vtables(RadioList* self) {
-	Form* form = self->window();
-	ListBoxBase* part = self->base();
-	form->window.vfptr() = CIV3_VTABLE(radio_list_form_vtable);
-	form->surface.vfptr() = CIV3_VTABLE(radio_list_surface_vtable);
-	part->vfptr() = CIV3_VTABLE(radio_list_part_vtable);
-	civ3::vtordisp(form) = static_cast<int32_t>(civ3::raw_bytes(form) - civ3::raw_bytes(self->fixed_form()));
-	civ3::vtordisp(part) = static_cast<int32_t>(civ3::raw_bytes(part) - civ3::raw_bytes(self->fixed_part()));
-}
-
 void reset_fields(RadioList* self) {
 	RadioListDefaults* defaults = &radio_list_defaults();
-	self->on_row() = nullptr;
-	self->on_choice() = nullptr;
-	self->images()[1] = defaults->images[1];
-	self->images()[2] = defaults->images[2];
-	self->images()[0] = defaults->images[0];
+	self->on_row = nullptr;
+	self->on_choice = nullptr;
+	self->images[1] = defaults->images[1];
+	self->images[2] = defaults->images[2];
+	self->images[0] = defaults->images[0];
 }
 
 // Both attach paths OR 0x100000 into their own fourth argument's slot
@@ -58,16 +46,19 @@ uint32_t make_window(ListBoxBase* part, Form* form, Window* parent, int32_t x, i
 } // namespace
 
 RadioList* radio_list_construct(RadioList* self, uint32_t most_derived) {
+	// Where it is the most derived class: its class, through which its
+	// virtual bases are found, its virtual bases, then its class again over
+	// them. A derived class's constructor makes them and its own.
 	if (most_derived) {
-		self->vbtable() = CIV3_VTABLE(radio_list_vbtable);
+		new (self) RadioList;
 		engine::form_construct(self->fixed_form());
 		list_part_construct(self->fixed_part());
+		new (self) RadioList;
 	}
-	set_vtables(self);
 	reset_fields(self);
-	self->sound() = radio_list_defaults().sound;
-	self->hover_color() = self->base()->text_colors[0];
-	self->chosen_color() = self->base()->text_colors[0];
+	self->sound = radio_list_defaults().sound;
+	self->hover_color = self->base()->text_colors[0];
+	self->chosen_color = self->base()->text_colors[0];
 	return self;
 }
 
@@ -92,7 +83,7 @@ uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t 
 	check_box_measure(self);
 	if (const uint32_t error = make_window(self->base(), self->window(), parent, x, y, flags)) return error;
 	ListBoxBase* base = self->base();
-	Surface* surface = &self->window()->surface;
+	Surface* surface = self->window();
 	const auto set_style = [&]<auto SetStyle>(uint32_t index) {
 		SetStyle(surface, base->text_colors[static_cast<int32_t>(index)], base->shadow_colors[static_cast<int32_t>(index)], base->shadow_dx[static_cast<int32_t>(index)], base->shadow_dy[static_cast<int32_t>(index)]);
 	};
@@ -106,15 +97,15 @@ uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t 
 // These entries take the form, which is 0x28 bytes into the radio list.
 uint32_t radio_list_chosen(Form* form, int32_t, int32_t) {
 	RadioList* self = RadioList::from_form(form);
-	engine::window_handling() = civ3::cast<Window*>(self->window()->window.parent);
-	const Code<uint32_t(int32_t)> callback = self->on_choice().as<uint32_t(int32_t)>();
+	engine::window_handling() = static_cast<Window*>(self->window()->parent);
+	const Code<uint32_t(int32_t)> callback = self->on_choice.as<uint32_t(int32_t)>();
 	if (!callback) return 0;
 	const int32_t id = list_box_selected_id(self->base());
 	return callback(id);
 }
 
 uint32_t radio_list_refresh(Form* form, uint32_t) {
-	return RadioList::from_form(form)->window()->window.refresh();
+	return RadioList::from_form(form)->window()->refresh();
 }
 
 uint32_t radio_list_forget_hover(Form* form, int32_t, int32_t) {
@@ -122,12 +113,11 @@ uint32_t radio_list_forget_hover(Form* form, int32_t, int32_t) {
 	ListBoxBase* part = self->base();
 	part->hovered_row = -1;
 	part->unknown_f8 = -1;
-	return self->window()->window.refresh();
+	return self->window()->refresh();
 }
 
 void radio_list_destruct(Form* form) {
 	RadioList* self = RadioList::from_form(form);
-	set_vtables(self);
 	radio_list_reset(self);
 }
 
@@ -152,53 +142,53 @@ namespace civ3::ui {
 
 // The form and list-part thunks undo the construction displacement of their virtual base.
 RadioList* radio_list_delete(Form* form, uint32_t flags) {
-	return delete_radio_list(civ3::adjusted_this(form), flags);
+	return delete_radio_list(form, flags);
 }
 
 RadioList* radio_list_surface_delete(Surface* surface, uint32_t flags) {
 	Form* form = Form::from_surface(surface);
-	return delete_radio_list(civ3::adjusted_this(form), flags);
+	return delete_radio_list(form, flags);
 }
 
 RadioList* radio_list_part_delete(ListBoxBase* part, uint32_t flags) {
-	Form* form = RadioList::from_part(civ3::adjusted_this(part))->fixed_form();
+	Form* form = RadioList::from_part(part)->fixed_form();
 	return delete_radio_list(form, flags);
 }
 
 uint32_t radio_list_slot_58(Form* form) {
-	return radio_list_paint(civ3::adjusted_this(form));
+	return radio_list_paint(form);
 }
 
 uint32_t radio_list_slot_6c(Form* form, int32_t x, int32_t y) {
-	return radio_list_mouse_move(civ3::adjusted_this(form), x, y);
+	return radio_list_mouse_move(form, x, y);
 }
 
 uint32_t radio_list_slot_70(Form* form, int32_t x, int32_t y) {
-	return radio_list_forget_hover(civ3::adjusted_this(form), x, y);
+	return radio_list_forget_hover(form, x, y);
 }
 
 uint32_t radio_list_slot_78(Form* form, int32_t x, int32_t y) {
-	return radio_list_mouse_down(civ3::adjusted_this(form), x, y);
+	return radio_list_mouse_down(form, x, y);
 }
 
 uint32_t radio_list_slot_90(Form* form, uint32_t key) {
-	return radio_list_key_down(civ3::adjusted_this(form), key);
+	return radio_list_key_down(form, key);
 }
 
 uint32_t radio_list_slot_98(Form* form, int32_t x, int32_t y) {
-	return radio_list_chosen(civ3::adjusted_this(form), x, y);
+	return radio_list_chosen(form, x, y);
 }
 
 uint32_t radio_list_slot_f0(Form* form, uint32_t state) {
-	return radio_list_refresh(civ3::adjusted_this(form), state);
+	return radio_list_refresh(form, state);
 }
 
 uint32_t radio_list_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags) {
-	return radio_list_attach(civ3::adjusted_this(part), parent, x, y, flags);
+	return radio_list_attach(part, parent, x, y, flags);
 }
 
 uint32_t radio_list_part_paint(ListBoxBase* part) {
-	Form* form = RadioList::from_part(civ3::adjusted_this(part))->fixed_form();
+	Form* form = RadioList::from_part(part)->fixed_form();
 	return radio_list_paint(form);
 }
 

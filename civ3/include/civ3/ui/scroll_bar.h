@@ -8,8 +8,21 @@
 // The engine scrollbar, including its two arrow buttons.
 namespace civ3 {
 
-struct ScrollBar {
-	Form form;                  // 0x000
+struct ScrollBar : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	uint32_t button_repeated(int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	void resized(uint32_t, uint32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void delete_owned(uint32_t) override;
 	uint32_t background;               // 0x574
 	int32_t id;                        // 0x578
 	int32_t border;                    // 0x57c, -1 without the inset
@@ -35,7 +48,7 @@ struct ScrollBar {
 	Button last;                // 0xce4
 	Code<void(uint32_t, uint32_t)> on_change;                // 0x13b8, cdecl (id, value), or null
 	Code<void(uint32_t, uint32_t)> on_drag;
-	CIV3_FIELDS(form, background, id, border, minimum, maximum, reversed, position, arrow_repeat_interval, arrow_repeats_per_second,
+	CIV3_FIELDS(background, id, border, minimum, maximum, reversed, position, arrow_repeat_interval, arrow_repeats_per_second,
 	            repeating, drag, page, repeat_direction, initial_delay, thumb, repeat_delay, button_size,
 	            settings, pointer_entered, colors, first, last, on_change, on_drag)
 };

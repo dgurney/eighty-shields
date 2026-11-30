@@ -54,10 +54,29 @@ struct UnitRows {
 };
 
 // The screen's two type lists and the state shared by input and drawing.
-struct MilitaryAdvisor {
+struct MilitaryAdvisor : Advisor {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	uint32_t frame_extent() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t kind() override;
+	uint8_t may_close() override;
+	uint8_t show_self() override;
 
-	Advisor advisor;
 	UnitRows our_rows;          // 0x05b8
 	UnitRows shown_rows;        // 0x05d4
 	Unit* first_leader;          // 0x05f0
@@ -127,8 +146,8 @@ struct MilitaryAdvisor {
 	uint8_t closing;                   // 0x28d35, returned by military_advisor_closing
 	uint8_t pad4[2];
 	int32_t unknown_28d38;             // 0x28d38, set to 4 while the player menu is open
-	Form* form() { return &advisor.form; }
-	CIV3_FIELDS(advisor, our_rows, shown_rows, first_leader, leader_count, section_labels, button_text, unknown_34b0, hovered_unit, sounded_unit, hovered_city, sounded_city, shown_player,
+	Form* form() { return this; }
+	CIV3_FIELDS(our_rows, shown_rows, first_leader, leader_count, section_labels, button_text, unknown_34b0, hovered_unit, sounded_unit, hovered_city, sounded_city, shown_player,
 	            first_type_row, type_row_count, first_city_row, city_row_count, screen_left, screen_top,
 	            chooser_pointed_at, chooser_highlighted, our_cities, shown_cities, pointed_tab, highlighted_tab,
 	            caption_font, map_view, close_button, row_columns, panel_columns, our_city_buttons, our_city_scrolls, shown_city_buttons, shown_city_scrolls, our_type_buttons, our_type_scrolls, shown_type_buttons, shown_type_scrolls,

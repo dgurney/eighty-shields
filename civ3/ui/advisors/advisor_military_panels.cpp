@@ -45,7 +45,7 @@ void set_position(MilitaryAdvisor* self, int32_t id, uint32_t v) {
 	} else {
 		screen->panel_columns[id - 20] = position;
 	}
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 } // namespace
@@ -54,7 +54,7 @@ void military_advisor_scroll_tracked(MilitaryAdvisor* self, int32_t id, uint32_t
 void military_advisor_scroll_set(MilitaryAdvisor* self, int32_t id, uint32_t v) { set_position(self, id, v); }
 
 void military_advisor_draw_panel_headings(MilitaryAdvisor* self) {
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xa);
 	const auto centered = [&](uint32_t x, uint32_t w) {
 		civ3::engine::surface_draw_text_centered_in(surface, font, civ3::temp_str().ptr(), x, 0x294, w, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
@@ -86,7 +86,7 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 	// The four palettes, where the original's frame has them.
 
 	MilitaryAdvisor* screen = self;
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xa);
 	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
 	const auto race_owner = [&](Unit* u) {
@@ -159,9 +159,9 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 			civ3::ui::scroll_bar_set_range(bar, 0, range);
 			panel->range = range;
 			civ3::ui::scroll_bar_set_position(bar, panel->page);
-			if (!civ3::engine::window_shown(civ3::cast<Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
+			if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 		} else {
-			civ3::cast<Window*>(bar)->close();
+			static_cast<Window*>(bar)->close();
 			panel->range = 0;
 		}
 	}

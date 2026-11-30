@@ -56,7 +56,7 @@ uint32_t civ3::engine::engine_start(const char* path, const char* title, uint32_
 	civ3::the_jgl() = civ3::cast<civ3::JglObject*>(jgl);
 	if (!jgl) return 0x19;
 	if (flags & jgl_window) {
-		const uint32_t result = jgl->initialize(&civ3::engine::window_event_sink(), title, &civ3::engine::screen_surface(), resource);
+		const uint32_t result = jgl->initialize(&civ3::engine::window_event_sink(), title, civ3::cast<jgl::EngineSurface*>(&civ3::engine::screen_surface()), resource);
 		if (result) {
 			civ3::engine::engine_shutdown();
 			return result;
@@ -127,7 +127,6 @@ civ3::Sprite* civ3::engine::engine_cursor_sprite_construct() {
 void civ3::engine::engine_cursor_sprite_destroy() {
 	const uint8_t guard = engine_cursor_sprite_guard();
 	if (guard & 1) return;
-	engine_cursor_sprite().vtable = CIV3_VTABLE(sprite_vtable);
 	engine_cursor_sprite_guard() = guard | 1;
 	sprite_release(&engine_cursor_sprite());
 }

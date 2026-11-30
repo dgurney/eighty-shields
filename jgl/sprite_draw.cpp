@@ -13,6 +13,7 @@
 // differences). Nor do they keep the scale's two ratios that the originals
 // store there as floats, which only their scaled paths read.
 
+#include "civ3/engine/flc.h"
 #include "civ3/engine/rectangle.h"
 #include "jgl/state.h"
 #include "jgl/blit.h"
@@ -86,7 +87,7 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 		if (palette) {
 			palette = civ3::cast<Palette*>(surface->get_palette());
 		} else if (PaletteHolder* holder = global_palette_holder()) {
-			palette = holder->palette;
+			palette = holder->jgl_palette;
 		}
 		if (palette) {
 			// The table of the surface's format, which is RGB555 (SurfaceFormat).
@@ -161,7 +162,7 @@ uint32_t draw_8_to_16_with(Sprite* sprite, Surface* surface, int32_t x, int32_t 
 	// The sprite's palette, or the global holder's, which the original
 	// takes without asking whether there is a holder.
 	Palette* palette = sprite->palette;
-	if (!palette) palette = global_palette_holder()->palette;
+	if (!palette) palette = global_palette_holder()->jgl_palette;
 	if (!palette) {
 		surface->unlock(1);
 		return no_palette;

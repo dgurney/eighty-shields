@@ -3,64 +3,33 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/regions.h"
 
 namespace civ3::engine {
 
-struct WindowEventSink;
+// jgl's graphics system and surfaces, as the windows use them.
+using WindowGraphics = jgl::Graphsy;
+using WindowSurface = jgl::Surface;
 
-struct WindowGraphics {
-	static constexpr bool partial = true;
-	vptr vtable;
-	CIV3_VIRTUAL(initialize, 0x04, uint32_t(WindowEventSink*, const char*, Surface*, uint32_t))
-	CIV3_VIRTUAL(shutdown, 0x08, void())
-	CIV3_VIRTUAL(release, 0x0c, void())
-	CIV3_VIRTUAL(start, 0x10, uint32_t())
-	// graphsy_window at 0x1003be80 is slot 0x20.
-	CIV3_VIRTUAL(window_handle, 0x20, uint32_t())
-	CIV3_VIRTUAL(instance, jgl_object::instance, uint32_t())
-	CIV3_VIRTUAL(switch_mode, 0x6c, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(restore_mode, 0x70, uint32_t())
-	CIV3_VIRTUAL(set_mode, 0x58, uint32_t(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(set_mode_refresh, 0x5c, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(keep_mode, 0x60, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(width, 0xa8, uint32_t())
-	CIV3_VIRTUAL(height, 0xac, uint32_t())
-	// The message pump entries at 0x1003d430–0x1003d8a0.
-	CIV3_VIRTUAL(pump_frame, 0x124, uint32_t())
-	CIV3_VIRTUAL(pump_message, 0x128, uint32_t())
-	CIV3_VIRTUAL(pump_other, 0x12c, uint32_t())
-	CIV3_VIRTUAL(pump_paint, 0x130, uint32_t())
-	CIV3_VIRTUAL(pump_key, 0x134, uint32_t())
-	CIV3_VIRTUAL(pump_mouse, 0x13c, uint32_t())
-	CIV3_VIRTUAL(discard_keys, 0x148, void())
-	CIV3_VIRTUAL(discard_mouse, 0x14c, void())
-	CIV3_VIRTUAL(pump_timers, 0x150, uint32_t())
-	CIV3_VIRTUAL(present, 0xa4, void(UiRect*))
-	// SetWindowPos, ScreenToClient, and GetWindowRect in the graphics vtable.
-	CIV3_VIRTUAL(place_window, 0x28, void(uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(screen_to_client, 0x2c, void(int32_t*, int32_t*))
-	CIV3_VIRTUAL(window_rect, 0x38, void(UiRect*))
-	CIV3_VIRTUAL(invalidate_window, 0x30, uint32_t(UiRect*))
-};
-
-struct WindowEventSink {
-	static constexpr bool partial = true;
-	vptr vtable;
+// The window's event sink, which jgl's window procedure calls.
+struct WindowEventSink : jgl::EventSink {
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	uint32_t size(uint32_t width, uint32_t height) override;
+	uint32_t paint(jgl::Rect* area) override;
+	uint32_t hit_test(int32_t x, int32_t y) override;
+	uint32_t key(uint32_t key, uint32_t down) override;
+	uint32_t character(uint32_t character) override;
+	uint32_t mouse_move(int32_t x, int32_t y) override;
+	uint32_t wheel(int32_t delta, int32_t x, int32_t y) override;
+	uint32_t left_down(uint32_t twice, int32_t x, int32_t y) override;
+	uint32_t left_up(int32_t x, int32_t y) override;
+	uint32_t right_down(uint32_t twice, int32_t x, int32_t y) override;
+	uint32_t right_up(int32_t x, int32_t y) override;
+	uint32_t activate(uint32_t state, uint32_t minimized) override;
+	uint32_t timer(void* timer) override;
+	uint32_t network() override;
 	CIV3_FIELDS(vtable)
-};
-
-struct WindowSurface {
-	static constexpr bool partial = true;
-	vptr vtable;
-	// jgl's surface_get_bounds and surface_bounds are adjacent slots.
-	CIV3_VIRTUAL(get_bounds, 0xd0, void(UiRect*))
-	CIV3_VIRTUAL(bounds, 0xd4, UiRect*())
-	CIV3_VIRTUAL(width, 0xd8, uint32_t())
-	CIV3_VIRTUAL(height, 0xdc, uint32_t())
-	CIV3_VIRTUAL(get_clip, 0xc8, uint32_t(UiRect*))
-	CIV3_VIRTUAL(clear_colour, 0xc0, uint32_t())
 };
 
 } // namespace civ3::engine

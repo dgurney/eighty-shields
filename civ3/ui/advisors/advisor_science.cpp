@@ -28,9 +28,9 @@ void show_arrows(S* self) {
 		else
 			arrow->close();
 	};
-	show(civ3::cast<Window*>(self->back_arrow()), self->first != 0);
-	show(civ3::cast<Window*>(self->next_arrow()), self->first + 8 < self->count);
-	self->form()->window.refresh();
+	show(static_cast<Window*>(self->back_arrow()), self->first != 0);
+	show(static_cast<Window*>(self->next_arrow()), self->first + 8 < self->count);
+	self->form()->refresh();
 }
 
 } // namespace
@@ -40,7 +40,7 @@ void science_advisor_click(Advisor* self, int32_t x, int32_t y) { advisor_click(
 int32_t science_advisor_key(S* self, int32_t, int32_t key) {
 	const bool back = key == 0x25 || key == 0x64;
 	if (!back && key != 0x27 && key != 0x66) return 0;
-	if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>((back ? self->back_arrow() : self->next_arrow())))) return 1;
+	if (!civ3::engine::window_shown(static_cast<civ3::Window*>((back ? self->back_arrow() : self->next_arrow())))) return 1;
 	self->first = static_cast<int16_t>(self->first + (back ? -1 : 1));
 	show_arrows(self);
 	return 1;
@@ -53,7 +53,7 @@ void science_advisor_button(S* self, int32_t id) {
 }
 
 void science_advisor_reset(S* self) {
-	Advisor* base = civ3::cast<Advisor*>(self);
+	Advisor* base = static_cast<Advisor*>(self);
 	const auto font = [&](uint32_t size, uint32_t style) { return civ3::ui::font_get(size, style); };
 	base->said_at = 0;
 	base->faded_at = 0;
@@ -79,8 +79,8 @@ void science_advisor_reset(S* self) {
 		Button* arrow = &self->arrows[k];
 		char* const text = self->arrow_texts[static_cast<int32_t>(2 * k)].ptr();
 		button_create(arrow, static_cast<const char*>(text), static_cast<int32_t>(k), self->arrow_places[static_cast<int32_t>(2 * k)], self->arrow_places[static_cast<int32_t>(2 * k + 1)], 0xf, 0x14, self, 0u);
-		civ3::engine::surface_set_font(&arrow->control.form.surface, civ3::cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
-		arrow->control.form.window.refresh();
+		civ3::engine::surface_set_font(arrow, civ3::cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
+		arrow->refresh();
 		button_set_tooltip(arrow, civ3::cast<const char*>(self->arrow_texts[static_cast<int32_t>(2 * k + 1)].ptr()));
 	}
 }
@@ -90,9 +90,9 @@ void science_advisor_reset(S* self) {
 // and at 0x25cc clear (4), the words at 0x25dc clear and the 16 dwords at
 // 0x25e0 none.
 ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self) {
-	construct_advisor_base(civ3::cast<Advisor*>(self));
+	construct_advisor_base(static_cast<Advisor*>(self));
 	crt::eh_vector_constructor_iterator(&self->arrows, Button::size, 2, code_of<&button_construct>(), code_of<&button_destruct>());
-	set_form_vtables(self->form(), CIV3_VTABLE(science_advisor_vtable), CIV3_VTABLE(science_advisor_part_vtable));
+	new (self->form()) civ3::ScienceAdvisor;
 	for (uint32_t k = 0; k < std::size(self->player_texts); ++k) self->player_texts[k][0] = 0;
 	for (uint32_t k = 0; k < std::size(self->colors); ++k) self->colors[k] = 0xffffffffu;
 	for (uint32_t k = 0; k < std::size(self->arrow_places); ++k) self->arrow_places[k] = 0;
@@ -103,7 +103,7 @@ ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self) {
 }
 void science_advisor_destruct(ScienceAdvisor* self) {
 	crt::eh_vector_destructor_iterator(&self->arrows, Button::size, 2, code_of<&button_destruct>());
-	destruct_advisor_base(civ3::cast<Advisor*>(self));
+	destruct_advisor_base(static_cast<Advisor*>(self));
 }
 
 S* science_advisor_delete(S* self, uint32_t flags) {
@@ -118,19 +118,19 @@ S* science_advisor_surface_delete(Surface* surface, uint32_t flags) {
 
 void science_advisor_draw(S* self) {
 	Form* form = self->form();
-	Surface* surface = &form->surface;
-	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(form->surface.jgl_surface);
-	engine::form_clear(form, jgl_surface ? jgl_surface->clear_colour() : 0xffu);
+	Surface* surface = form;
+	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(form->jgl_surface);
+	engine::form_clear(form, jgl_surface ? jgl_surface->get_clear_colour() : 0xffu);
 	const int32_t width = (form_width(form) - 0x14) / 8;
 	// Asked and not used.
-	if (form->surface.jgl_surface) civ3::cast<::civ3::JglSurface*>(form->surface.jgl_surface)->height();
+	if (form->jgl_surface) civ3::cast<::civ3::JglSurface*>(form->jgl_surface)->get_height();
 	int32_t x = width + 9;
 	for (int32_t column = 0; column < 7; ++column, x += width)
 		for (int32_t twice = 0; twice < 2; ++twice) {
 			const int32_t bottom = form_height(form) - 1;
 			civ3::engine::surface_vline(surface, static_cast<uint32_t>(x), 0, static_cast<uint32_t>(bottom), self->colors[0]);
 		}
-	advisor_draw(civ3::cast<Advisor*>(self));
+	advisor_draw(static_cast<Advisor*>(self));
 }
 
 } // namespace civ3::ui

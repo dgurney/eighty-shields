@@ -187,8 +187,8 @@ namespace civ3::date {
 // leaves eax the year.
 uint32_t construct(Date* d) {
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	d->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_date.get()), true);
-	d->io.set_block(d, date_block);
+	d->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_date.get()), true);
+	d->set_block(d, date_block);
 	d->text[0] = 0;
 	d->unit = setup->base_time_unit;
 	d->month = setup->start_month - 1;
@@ -226,26 +226,19 @@ uint32_t set_turn_weeks(Date* d, uint32_t turn) {
 
 } // namespace civ3::date
 
+// A date: its DataIO, then the time scale's start.
+civ3::Date::Date() { civ3::date::construct(this); }
+
 // The text of the game's date into `out` (format_current(out)): a date of
 // the frame's, at the start, brought to the game's turn by its unit, then
 // formatted and destructed. The date stays at the original's place in the
 // frame, which its calls take.
 uint32_t civ3::game::date_format_current(char* out) {
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	Date d_storage{};
+	Date d_storage;
 	Date* d = &d_storage;
 	const int32_t turn = civ3::the_game().turn;
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(d));
-	d->io.vtable = CIV3_VTABLE(date_vtable);
-	d->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_date.get()), true);
-	d->io.set_block(d, civ3::date_block);
 	const int32_t month = setup->start_month, year = setup->start_year;
-	d->unit = setup->base_time_unit;
-	d->text[0] = 0;
-	d->month = month - 1;
-	d->week = setup->start_week - 1;
-	d->year = year;
-	d->unknown_6c = 1;
 	switch (int32_t{d->unit}) {
 	case Date::years: d->year = static_cast<int32_t>(static_cast<uint32_t>(civ3::date::units_at_turn(d, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(year)); break;
 	case Date::months: {
@@ -268,21 +261,21 @@ uint32_t civ3::game::date_append_text() { return date_format_current(civ3::temp_
 // bytes of the record's (the block is 0x54) without its size, and returns
 // the record's size with the header.
 uint32_t civ3::game::date_record_size(Date* d) {
-	d->io.set_block(d, civ3::date_block);
-	return civ3::engine::dataio_record_size(&d->io);
+	d->set_block(d, civ3::date_block);
+	return civ3::engine::dataio_record_size(d);
 }
 
 uint32_t civ3::game::date_write(Date* d, void* bytes) {
-	return write_saved_record(&d->io, d, civ3::date_block, civ3::raw_bytes(bytes));
+	return write_saved_record(d, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
 uint32_t civ3::game::date_read(Date* d, void* bytes) {
-	return read_saved_record(&d->io, d, civ3::date_block, civ3::raw_bytes(bytes));
+	return read_saved_record(d, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
 uint32_t civ3::game::date_copy_record(Date* d, const void* record) {
 	constexpr uint32_t copied = 0x50;
-	civ3::DataIO* io = &d->io;
+	civ3::DataIO* io = d;
 	if (io->size <= 0 || !io->block_begin) return 0;
 	const civ3::RecordHeader header = civ3::load<civ3::RecordHeader>(civ3::raw_bytes(record));
 	if (io->fourcc != header.fourcc) {

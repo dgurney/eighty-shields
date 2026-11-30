@@ -85,8 +85,8 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 	uint8_t& allocator = allocator_storage;
 	MilitaryAdvisor* screen = self;
 	civ3::engine::form_construct(screen->form());
-	civ3::engine::sprite_construct(&civ3::cast<Advisor*>(self)->sprite);
-	set_form_vtables(screen->form(), CIV3_VTABLE(advisor_vtable), CIV3_VTABLE(advisor_part_vtable));
+	civ3::engine::sprite_construct(&static_cast<Advisor*>(self)->sprite);
+	new (screen->form()) civ3::Advisor;
 	// The original's allocators are a byte of its frame that nothing set: an
 	// empty class's, which nothing reads; the rewrite's are 0.
 	allocator = 0;
@@ -135,7 +135,7 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 		crt::eh_vector_constructor_iterator(&screen->row_bars[k], uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[k]), ::civ3::code_of<&civ3::ui::scroll_bar_construct>(), ::civ3::code_of<&civ3::ui::scroll_bar_destruct>());
 	for (uint32_t k = 0; k < std::size(screen->capture_bars); ++k)
 		civ3::ui::scroll_bar_construct(&screen->capture_bars[k]);
-	set_form_vtables(screen->form(), CIV3_VTABLE(military_advisor_vtable), CIV3_VTABLE(military_advisor_part_vtable));
+	new (screen->form()) civ3::ui::MilitaryAdvisor;
 	screen->leader_count = 0;
 	screen->first_leader = nullptr;
 	// Both tables emptied and made anew, as many rows as the unit types: the
@@ -160,11 +160,11 @@ namespace {
 
 // A scroll bar's destructor inlined with both its buttons' called.
 void destruct_bar_calling(ScrollBar* bar) {
-	set_form_vtables(&bar->form, CIV3_VTABLE(scroll_bar_vtable), CIV3_VTABLE(scroll_bar_part_vtable));
+	new (bar) civ3::ScrollBar;
 	civ3::ui::scroll_bar_reset(bar);
 	destruct_button(&bar->last);
 	destruct_button(&bar->first);
-	civ3::engine::form_destruct(&bar->form);
+	civ3::engine::form_destruct(bar);
 }
 
 } // namespace
@@ -173,7 +173,7 @@ void destruct_bar_calling(ScrollBar* bar) {
 // original inlines them.
 void military_advisor_destruct(MilitaryAdvisor* self) {
 	MilitaryAdvisor* screen = self;
-	set_form_vtables(screen->form(), CIV3_VTABLE(military_advisor_vtable), CIV3_VTABLE(military_advisor_part_vtable));
+	new (screen->form()) civ3::ui::MilitaryAdvisor;
 	destruct_scroll_bar(&screen->capture_bars[3]);
 	destruct_scroll_bar(&screen->capture_bars[2]);
 	destruct_bar_calling(&screen->capture_bars[1]);
@@ -195,7 +195,7 @@ void military_advisor_destruct(MilitaryAdvisor* self) {
 	button_destruct(&screen->close_button);
 	civ3::ui::unit_rows_free(&screen->shown_rows);
 	civ3::ui::unit_rows_free(&screen->our_rows);
-	destruct_sprite(&civ3::cast<Advisor*>(self)->sprite);
+	destruct_sprite(&static_cast<Advisor*>(self)->sprite);
 	civ3::engine::form_destruct(screen->form());
 }
 
@@ -210,7 +210,7 @@ MilitaryAdvisor* military_advisor_delete(MilitaryAdvisor* self, int32_t flags) {
 }
 
 MilitaryAdvisor* military_advisor_surface_delete(Surface* surface, int32_t flags) {
-	return military_advisor_delete(civ3::cast<MilitaryAdvisor*>(Form::from_surface(surface)), flags);
+	return military_advisor_delete(static_cast<MilitaryAdvisor*>(Form::from_surface(surface)), flags);
 }
 
 } // namespace civ3::ui

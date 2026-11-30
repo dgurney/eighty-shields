@@ -102,8 +102,8 @@ void cut(Sprite* to, Surface* surface, int32_t x, int32_t y, int32_t w, int32_t 
 
 void copy_whole(Sprite* to, Surface* surface) {
 	JglSurface* jgl(surface->jgl_surface);
-	const int32_t h = jgl ? static_cast<int32_t>(jgl->height()) : 0;
-	const int32_t w = jgl ? static_cast<int32_t>(civ3::cast<JglSurface*>(surface->jgl_surface)->width()) : 0;
+	const int32_t h = jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
+	const int32_t w = jgl ? static_cast<int32_t>(civ3::cast<JglSurface*>(surface->jgl_surface)->get_width()) : 0;
 	engine::sprite_copy_surface(to, surface, 0, 0, w, h, 1, 1);
 }
 
@@ -191,7 +191,6 @@ void citizen_art_load_texts(CitizenArt* self) {
 			copy_art_line(self->unhappiness_reasons[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
 	}
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	engine::text_reader_base_destruct(reader);
 }
 
@@ -241,7 +240,6 @@ void advisors_load_texts(AdvisorsForm* self) {
 		read_lines(reader, file, ::source_literals::str_advisor_moods.ptr(), self->mood_names);
 		engine::text_reader_close(reader);
 	}
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	engine::text_reader_base_destruct(reader);
 }
 
@@ -293,7 +291,7 @@ void advisors_load(AdvisorsForm* self) {
 void advisors_load_all(AdvisorsForm* self) {
 	advisors_load(self);
 	for (uint32_t k = 0; k < 8; ++k)
-		if (Advisor* screen = civ3::cast<Advisor*>(self->screens[k])) screen->load_art();
+		if (Advisor* screen = static_cast<Advisor*>(self->screens[k])) screen->load_art();
 }
 
 // Rebuild resource/tech tables; a count of 0 frees the old buffer without clearing its pointer.

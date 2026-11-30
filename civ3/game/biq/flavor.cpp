@@ -245,12 +245,12 @@ void read(Flavor* f, CrtFile* file) {
 namespace flavors {
 
 Flavors* construct(Flavors* f) {
+	new (f) Flavors;
 	f->flavors.allocator = 0;
 
 	f->flavors.first = 0;
 	f->flavors.last = 0;
 	f->flavors.end = 0;
-	f->vtable = CIV3_VTABLE(flavors_vtable);
 	reset(f);
 	return f;
 }
@@ -258,7 +258,6 @@ Flavors* construct(Flavors* f) {
 // The reset first, which leaves as many flavours as its count, then each
 // flavour's relations freed, then the vector's block.
 void destruct(Flavors* f) {
-	f->vtable = CIV3_VTABLE(flavors_vtable);
 	reset(f);
 	FlavorVector* v = &f->flavors;
 	for (Flavor* at = v->first; at != v->last; ++at) destroy(at);

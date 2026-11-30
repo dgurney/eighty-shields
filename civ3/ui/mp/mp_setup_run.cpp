@@ -77,15 +77,15 @@ char* set_text(MpSession* self, const char* text) {
 // inline it: the rows emptied, no row selected, and the list's top and
 // lines back to 0.
 void clear_choices(MpSetupSlot* slot) {
-	ListBox* list = slot->picker.drop()->box();
+	ListBox* list = slot->drop()->box();
 	name_list_clear(&list->base()->rows);
 	list->base()->selected = 0;
-	list->top() = 0;
-	list->lines() = 0;
+	list->top = 0;
+	list->lines = 0;
 }
 
 void add(MpSetupSlot* slot, char* text, int32_t id) {
-	civ3::ui::picker_add(&slot->picker, text, id);
+	civ3::ui::picker_add(slot, text, id);
 }
 
 // The record of the local machine (1 to 8) as mp_local_player_slot finds
@@ -118,9 +118,9 @@ void mp_session_load_art(MpSession* self) {
 	read(::source_literals::str_mp_setup_background.ptr(), 2);
 	int32_t width = 0, height = 0;
 	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) {
-		height = static_cast<int32_t>(jgl->height());
+		height = static_cast<int32_t>(jgl->get_height());
 		if (engine::WindowSurface* again = civ3::cast<engine::WindowSurface*>(surface->jgl_surface))
-			width = static_cast<int32_t>(again->width());
+			width = static_cast<int32_t>(again->get_width());
 	}
 	cut(&self->background, 0, 0, width, height);
 	civ3::engine::surface_release(surface);
@@ -174,7 +174,7 @@ void make_ready_buttons(MpSession* self) {
 		Button* button = &self->ready_buttons[k];
 		button_create(button, static_cast<const char*>(nullptr), k, 0x3a7, 0x9c + MpSession::row_height * (k - 1), 0x18, 0x17, self, 0u);
 		for (uint32_t s = 0; s < 3; ++s) button->images[s] = &self->ready_sprites[s];
-		civ3::cast<::civ3::Window*>(button)->close();
+		static_cast<::civ3::Window*>(button)->close();
 	}
 }
 
@@ -200,11 +200,11 @@ void mp_session_fill_civs(MpSession* self) {
 		}
 		set_text(self, civ3::labels::get(0x478));
 		add(slot, self->text.ptr(), civ);
-		civ3::ui::picker_create(&slot->picker, 0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, civ3::cast<civ3::Window*>(self), 0);
-		civ3::engine::surface_set_font(&slot->picker.field.form.surface, font(0xe), nullptr, nullptr, nullptr);
+		civ3::ui::picker_create(slot, 0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, static_cast<civ3::Window*>(self), 0);
+		civ3::engine::surface_set_font(&slot->field, font(0xe), nullptr, nullptr, nullptr);
 		slot->id = MpSetupSlot::first_civ + k;
 		// The rows' cursor on random's (the civilizations' count), inlined.
-		NameList* rows = &slot->picker.drop()->box()->base()->rows;
+		NameList* rows = &slot->drop()->box()->base()->rows;
 		if (NameNode* first = rows->first) {
 			rows->index = 0;
 			rows->cursor = first;
@@ -256,8 +256,8 @@ void mp_session_fill_settings(MpSession* self) {
 	}
 	for (int32_t k = 0; k < 11; ++k) {
 		MpSetupSlot* slot = setting(k);
-		civ3::ui::picker_create(&slot->picker, 0x2c, 0xaa + 0x2d * k, 0x112, 0x96, civ3::cast<civ3::Window*>(self), 0);
-		civ3::engine::surface_set_font(&slot->picker.field.form.surface, font(0xe), nullptr, nullptr, nullptr);
+		civ3::ui::picker_create(slot, 0x2c, 0xaa + 0x2d * k, 0x112, 0x96, static_cast<civ3::Window*>(self), 0);
+		civ3::engine::surface_set_font(&slot->field, font(0xe), nullptr, nullptr, nullptr);
 		slot->id = k;
 		civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(slot));
 	}
@@ -267,7 +267,7 @@ void mp_session_fill_settings(MpSession* self) {
 }
 
 void mp_session_fill_players(MpSession* self, int32_t) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = static_cast<Surface*>(self);
 	const auto width = [&](const char* text) {
 		return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text));
 	};
@@ -303,8 +303,8 @@ void mp_session_fill_players(MpSession* self, int32_t) {
 			}
 			add(slot, self->text.ptr(), mp_player::person);
 		}
-		civ3::ui::picker_create(&slot->picker, 0x194, 0x78 + MpSession::row_height * k, 0x111, 0x82, civ3::cast<civ3::Window*>(self), 0);
-		civ3::engine::surface_set_font(&slot->picker.field.form.surface, font(0xe), nullptr, nullptr, nullptr);
+		civ3::ui::picker_create(slot, 0x194, 0x78 + MpSession::row_height * k, 0x111, 0x82, static_cast<civ3::Window*>(self), 0);
+		civ3::engine::surface_set_font(&slot->field, font(0xe), nullptr, nullptr, nullptr);
 		slot->id = MpSetupSlot::first_player + k;
 		civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(slot));
 		civ3::ui::picker_select(civ3::cast<civ3::Picker*>(slot), record->kind);
@@ -360,29 +360,29 @@ uint8_t mp_session_set_up(MpSession* self) {
 	// The chat's field across the foot of the screen, in the RGB555 colours
 	// that the original picks after asking jgl (IsRGB565, pcx.h).
 	TextField* field = &self->chat_field;
-	civ3::ui::text_field_create(field, 0x2c, 0x2d6, 0x376, 0x18, civ3::cast<civ3::Window*>(self), 0);
+	civ3::ui::text_field_create(field, 0x2c, 0x2d6, 0x376, 0x18, static_cast<civ3::Window*>(self), 0);
 	text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
 	civ3::ui::text_field_set_limit(field, 0x104);
-	Surface* field_surface = &field->form.surface;
+	Surface* field_surface = field;
 	field->background = static_cast<int32_t>(0x80007fdbu);
 	civ3::engine::surface_set_style0(field_surface, 0x80000000u, ~0u, 2, 2);
 	field->frame_dark = static_cast<int32_t>(0x800056b2u);
 	field->frame_light = static_cast<int32_t>(0x800056b2u);
 	field->selected_text = static_cast<int32_t>(0x80000000u);
 	field->selected_background = static_cast<int32_t>(0x80005b36u);
-	civ3::cast<::civ3::Window*>(field)->set_focus(1);
+	static_cast<::civ3::Window*>(field)->set_focus(1);
 	field->padding = 4;
 	civ3::engine::surface_set_font(field_surface, font(0x10), nullptr, nullptr, nullptr);
-	civ3::cast<::civ3::Window*>(field)->open(0);
-	civ3::cast<::civ3::Window*>(field)->refresh();
+	static_cast<::civ3::Window*>(field)->open(0);
+	static_cast<::civ3::Window*>(field)->refresh();
 	// The messages' and the rules' scroll bars.
-	civ3::ui::scroll_bar_create(&self->messages_bar, 0x3d0, 0x260, 0x16, 0x5e, civ3::cast<civ3::Window*>(self), 0, 0);
-	civ3::cast<::civ3::Window*>(self->messages_bar)->close();
+	civ3::ui::scroll_bar_create(&self->messages_bar, 0x3d0, 0x260, 0x16, 0x5e, static_cast<civ3::Window*>(self), 0, 0);
+	static_cast<::civ3::Window*>(&self->messages_bar)->close();
 	self->rules_scroll = 0;
-	civ3::ui::scroll_bar_create(&self->rules_bar, 0x3d0, 0x1c6, 0x16, 0x82, civ3::cast<civ3::Window*>(self), 1, 0);
+	civ3::ui::scroll_bar_create(&self->rules_bar, 0x3d0, 0x1c6, 0x16, 0x82, static_cast<civ3::Window*>(self), 1, 0);
 	scroll_bar_set_range(&self->rules_bar, 0, 4);
 	scroll_bar_set_position(&self->rules_bar, self->rules_scroll);
-	civ3::cast<::civ3::Window*>(self->rules_bar)->open(0);
+	static_cast<::civ3::Window*>(&self->rules_bar)->open(0);
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
 		self->owes_files[k] = 0;
 		mp_player::record(k)->player = k;
@@ -402,10 +402,10 @@ uint8_t mp_session_set_up(MpSession* self) {
 	const int32_t w = self->limits_sprites[0].width, h = self->limits_sprites[0].height;
 	button_create(limits, static_cast<const char*>(civ3::labels::get(0x8c)), 0x10, 0x7d, 0x299, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) limits->images[k] = &self->limits_sprites[k];
-	civ3::engine::surface_set_font(&limits->control.form.surface, font(0xe), nullptr, nullptr, nullptr);
-	civ3::cast<::civ3::Window*>(limits)->refresh();
-	civ3::cast<::civ3::Window*>(limits)->close();
-	civ3::cast<::civ3::Window*>(limits)->open(0);
+	civ3::engine::surface_set_font(limits, font(0xe), nullptr, nullptr, nullptr);
+	static_cast<::civ3::Window*>(limits)->refresh();
+	static_cast<::civ3::Window*>(limits)->close();
+	static_cast<::civ3::Window*>(limits)->open(0);
 	// The host's rules: the new game's, or the scenario's where it has rules
 	// or victory conditions of its own, the victory's bits apart.
 	if (civ3::net::is_multiplayer_host()) {
@@ -440,12 +440,9 @@ uint8_t mp_session_set_up(MpSession* self) {
 			GamePopup popup_storage{};
 			GamePopup* popup = &popup_storage;
 			construct_game_popup(popup);
-			// This call selects the base table even when the popup has a derived vtable.
-			using ReadScript = Code<int32_t(Popup*, const char*, const char*, int32_t, uint32_t, uint32_t, uint32_t)>;
-			const ReadScript read_script = civ3::class_method<int32_t(Popup*, const char*, const char*, int32_t, uint32_t,
-			                                                          uint32_t, uint32_t)>(CIV3_VTABLE(popup_vtable), Popup::text_slot);
-			read_script(&popup->popup, script_path().ptr(), ::civ3::source_literals::str_mp_connect_failed.ptr(), -1, 0, 0, 0);
-			popup_show(civ3::cast<Popup*>(popup), 0, 0);
+			// The game popup's own slot, called explicitly rather than virtually.
+			popup->GamePopup::set_script_text(script_path().ptr(), ::civ3::source_literals::str_mp_connect_failed.ptr(), -1, 0, 0, 0);
+			popup_show(static_cast<Popup*>(popup), 0, 0);
 			forget();
 			game_popup_destruct(popup);
 			return 0;
@@ -466,7 +463,7 @@ uint8_t mp_session_set_up(MpSession* self) {
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &advisor_close_sprites()[k];
 	set_text(self, civ3::labels::get(0x6f0));
 	button_set_tooltip(close, civ3::cast<const char*>(self->text.ptr()));
-	civ3::cast<::civ3::Window*>(close)->close();
+	static_cast<::civ3::Window*>(close)->close();
 	return 1;
 }
 
@@ -474,7 +471,7 @@ uint8_t mp_session_reset(MpSession* self) {
 	mp_session_load_art(self);
 	const int32_t x = (civ3::the_scenario().screen_width - 0x400) / 2;
 	const int32_t y = (civ3::the_scenario().screen_height - 0x300) / 2;
-	civ3::engine::window_create(civ3::cast<civ3::Form*>(self), x, y, 0x400, 0x300, nullptr, 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_create(static_cast<civ3::Form*>(self), x, y, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	if (!mp_session_set_up(self)) return 0;
 	if (civ3::net::is_multiplayer_host()) mp_session_fill_settings(self);
 	if (civ3::net::is_multiplayer_host()) make_ready_buttons(self);
@@ -492,7 +489,7 @@ int32_t mp_session_run(MpSession* self) {
 	mp_session_load_art(self);
 	const int32_t y = (civ3::the_scenario().screen_height - 0x300) / 2;
 	const int32_t x = (civ3::the_scenario().screen_width - 0x400) / 2;
-	civ3::engine::window_create(civ3::cast<civ3::Form*>(self), x, y, 0x400, 0x300, nullptr, 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_create(static_cast<civ3::Form*>(self), x, y, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	if (!mp_session_set_up(self)) return self->result;
 	if (civ3::net::is_multiplayer_host()) {
 		mp_session_fill_settings(self);
@@ -508,15 +505,17 @@ int32_t mp_session_run(MpSession* self) {
 	if (mode >= 1 && mode <= 3) {
 		MpSetupSlot* slot = &self->settings[MpSetupSlot::game_mode];
 		civ3::ui::picker_select(civ3::cast<civ3::Picker*>(slot), mode);
-		civ3::cast<::civ3::Window*>(slot)->close();
-		if (mode == 2) civ3::cast<::civ3::Window*>(self->players[2])->close();
+		// The original calls slot 0x08 of the pickers' vtables as a
+		// window's close: their choice's notice.
+		slot->choice_changed();
+		if (mode == 2) self->players[2].choice_changed();
 	}
-	window_open(&self->form.window, 0u);
-	civ3::cast<::civ3::Window*>(self)->open(0);
-	civ3::cast<::civ3::Window*>(self->close_button)->open(0);
+	window_open(self, 0u);
+	static_cast<::civ3::Window*>(self)->open(0);
+	static_cast<::civ3::Window*>(&self->close_button)->open(0);
 	civ3::ui::close_popups(false);
-	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
-	civ3::cast<::civ3::Window*>(self)->close();
+	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
+	static_cast<::civ3::Window*>(self)->close();
 	civ3::engine::sprite_release(&self->background);
 	the_new_game().rules = mp_setup::the_mp_setup().rules & ~0x20000u;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;

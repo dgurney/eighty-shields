@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/biq/unit_type.h"
@@ -26,8 +25,15 @@ struct Scenario;
 // the unit: a std::vector<int> that the constructor and a read reset to ten
 // free slots (-1), and its count, which the record saves with the ids after
 // it.
-struct UnitEscorters {
-	DataIO io;                  // 0x00, "IDLS": its record is 0x1c to 0x23, then `count` ids
+struct UnitEscorters : DataIO {
+	// The DataIO base: 0x00, "IDLS": its record is 0x1c to 0x23, then `count` ids
+	const DataIO& io() const { return *this; }
+	UnitEscorters();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t unknown_1c;                // 0x1c, 1 from the constructor; saved
 	int32_t count;                     // 0x20, the ids saved: the vector's size as reset
 	biq::IntVector ids;                // 0x24, one unit id per slot, -1 for a free slot
@@ -47,9 +53,40 @@ struct UnitEscorters {
 // what its memory held before.
 struct UnitBattle;
 
-struct Unit {
-	DataIO io;                  // 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
-	vptr item_vtable;              // 0x01c, the list item's: the unit list points here
+struct UnitBase : DataIO, IdItem {
+	// The DataIO base: 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
+	const DataIO& io() const { return *this; }
+	UnitBase();
+	Vtable dataio_class() const override;
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
+	virtual void ai_pillage(int32_t, int32_t);
+	virtual void set_target(int32_t, int32_t);
+	virtual int32_t adjacent_sea();
+	virtual int32_t ai_site_value(int32_t, int32_t, City*);
+	virtual int32_t ai_target_value(Unit*);
+	virtual int32_t ai_tile_value(int32_t, int32_t);
+	virtual void ai_upgrade();
+	virtual uint8_t carry_out_orders();
+	virtual void clear_orders();
+	virtual uint8_t escorter_here();
+	virtual int32_t escorts_needed();
+	virtual void escorts_with_it(uint8_t*, uint8_t*);
+	virtual uint8_t has_enough_escorts();
+	virtual uint8_t has_strong_escorts(Unit*);
+	virtual uint8_t is_enemy_of_player(int32_t, uint32_t);
+	virtual uint8_t is_enemy_of_unit(Unit*, bool);
+	virtual void standing_orders(int32_t);
+	virtual int32_t step(int32_t, bool);
+	virtual void take_turn();
+	virtual uint8_t takes_aboard(Unit*);
+	virtual int32_t teleport(int32_t, int32_t, Unit*);
+	// The list-item base: 0x01c, where the unit list points
+	Vtable item_vtable() const { return item_class(); }
 	int32_t id;                        // 0x020, its index in the unit list
 	int32_t x;                         // 0x024
 	int32_t y;                         // 0x028
@@ -195,9 +232,9 @@ struct Unit {
 	enum Slot : uint32_t {
 		scalar_deleting_destructor = 0x00, // (flags)
 		serialize = 0x04,                  // (write, bytes)
-		write = 0x08,                      // (bytes) -> bytes written
-		read = 0x0c,                       // (bytes) -> bytes read
-		record_size = 0x10,                // () -> bytes
+		write_slot = 0x08,                      // (bytes) -> bytes written
+		read_slot = 0x0c,                       // (bytes) -> bytes read
+		record_size_slot = 0x10,                // () -> bytes
 		escorts_needed_slot = 0x14,             // () -> how many escorters it wants
 		escort_worth = 0x18,               // () -> its worth to escort: cost and passengers over defence
 		escort_strength = 0x1c,            // () -> its strength as an escort: defence and air defence
@@ -224,28 +261,37 @@ struct Unit {
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
-	CIV3_VIRTUAL(ai_pillage, ai_pillage_at_slot, void(int32_t, int32_t))
-	CIV3_VIRTUAL(set_target, set_target_slot, void(int32_t, int32_t))
-	CIV3_VIRTUAL(adjacent_sea, adjacent_sea_slot, int32_t())
-	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, City*))
-	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(Unit*))
-	CIV3_VIRTUAL(ai_tile_value, ai_tile_value_slot, int32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(ai_upgrade, ai_upgrade_slot, void())
-	CIV3_VIRTUAL(carry_out_orders, carry_out_orders_slot, uint8_t())
-	CIV3_VIRTUAL(clear_orders, clear_orders_slot, void())
-	CIV3_VIRTUAL(escorter_here, escorter_here_slot, uint8_t())
-	CIV3_VIRTUAL(escorts_needed, escorts_needed_slot, int32_t())
-	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(uint8_t*, uint8_t*))
-	CIV3_VIRTUAL(has_enough_escorts, has_enough_escorts_slot, uint8_t())
-	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(Unit*))
 	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
-	CIV3_VIRTUAL(is_enemy_of_player, is_enemy_of_player_slot, uint8_t(int32_t, uint32_t))
-	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(Unit*, bool))
-	CIV3_VIRTUAL(standing_orders, standing_orders_slot, void(int32_t))
-	CIV3_VIRTUAL(step, step_slot, int32_t(int32_t, bool))
-	CIV3_VIRTUAL(take_turn, take_turn_slot, void())
-	CIV3_VIRTUAL(takes_aboard, takes_aboard_slot, uint8_t(Unit*))
-	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, Unit*))
+
+};
+
+struct Unit : UnitBase {
+	Vtable item_class() const override;
+	void delete_with(uint32_t flags) override;
+	Unit();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	void ai_pillage(int32_t, int32_t) override;
+	void set_target(int32_t, int32_t) override;
+	int32_t adjacent_sea() override;
+	int32_t ai_site_value(int32_t, int32_t, City*) override;
+	int32_t ai_target_value(Unit*) override;
+	int32_t ai_tile_value(int32_t, int32_t) override;
+	void ai_upgrade() override;
+	uint8_t carry_out_orders() override;
+	void clear_orders() override;
+	uint8_t escorter_here() override;
+	int32_t escorts_needed() override;
+	void escorts_with_it(uint8_t*, uint8_t*) override;
+	uint8_t has_enough_escorts() override;
+	uint8_t has_strong_escorts(Unit*) override;
+	uint8_t is_enemy_of_player(int32_t, uint32_t) override;
+	uint8_t is_enemy_of_unit(Unit*, bool) override;
+	void standing_orders(int32_t) override;
+	int32_t step(int32_t, bool) override;
+	void take_turn() override;
+	uint8_t takes_aboard(Unit*) override;
+	int32_t teleport(int32_t, int32_t, Unit*) override;
 };
 // this pointer (0x005b2820 and 0x005b2800).
 struct UnitBattle {
@@ -272,7 +318,10 @@ static_assert(offsetof(TileUnitSlot, unit) == 0x4);
 static_assert(sizeof(TileUnitSlot) == 0x8);
 
 struct TileUnits {
-	vptr vtable;                       // 0x00
+	// Its vtable's one slot, its scalar deleting destructor, is called by
+	// nothing.
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	TileUnitSlot* slots;         // 0x04, `capacity` of them, or null
 	int32_t free_head;                 // 0x08
 	int32_t free_count;                // 0x0c

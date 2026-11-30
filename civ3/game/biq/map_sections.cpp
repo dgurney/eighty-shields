@@ -103,10 +103,9 @@ void civ3::biq::read_continents(Scenario*, CrtFile* file) {
 	// The local landmass, the tag and the count are in the frame, and the
 	// calls below them.
 
-	Continent local_storage{};
+	Continent local_storage;
 	Continent* local = &local_storage;
 	uint32_t count{};
-	civ3::continent::construct(local);
 	read_header(file, result_storage, count);
 	Map* map = &the_map();
 	const int32_t kept = map->largest_sea;
@@ -118,7 +117,6 @@ void civ3::biq::read_continents(Scenario*, CrtFile* file) {
 		civ3::map::add_continent(map, local);
 	}
 	civ3::map::finish_continents(map);
-	local->item_vtable = CIV3_VTABLE(list_item_vtable);
-	engine::dataio_destruct(&local->io);
+	engine::dataio_destruct(local);
 }
 

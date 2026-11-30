@@ -66,11 +66,11 @@ int32_t rival_player_bit(int32_t k) {
 	switch (k - Player::count) {
 	case 0: return static_cast<uint8_t>(saved_search_folder()[0x14]);
 	case 1: return static_cast<uint8_t>(g->texts[6][0xa4]);
-	case 2: return g->general_pickers[0].picker()->popup.popup.form.window.clip_area.right;
-	case 3: return g->general_pickers[0].picker()->field.form.window.frame_dark;
+	case 2: return g->general_pickers[0].popup.clip_area.right;
+	case 3: return g->general_pickers[0].field.frame_dark;
 	default: {
-		const auto callback = g->general_pickers[1].picker()->popup.popup.cancel_button
-		                          .control.form.window.input_callbacks[0];
+		const auto callback = g->general_pickers[1].popup.cancel_button
+		                          .input_callbacks[0];
 		return callback ? int32_t(function_identities().at(callback.target()) & 31) : 0;
 	}
 	}
@@ -182,7 +182,7 @@ void victory_status_draw_domination(VictoryStatus* self, int32_t* y_at, int32_t 
 	// The buffer of its numbers, in the original's frame; the calls below.
 	constexpr uint32_t depth = 0x258;
 	civ3::FixedString<0x100> w_storage{};
-	Writer w{depth, &self->form.surface, w_storage.ptr()};
+	Writer w{depth, self, w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
 	int32_t people[entry_count] = {}, land[entry_count] = {};
 	int32_t all_people = 0, all_land = 0, mine = 0;
@@ -258,7 +258,7 @@ void victory_status_draw_culture(VictoryStatus* self, int32_t* y_at, int32_t lin
 	int32_t& y = (*y_at);
 	constexpr uint32_t depth = 0x2c8;
 	civ3::FixedString<0x100> w_storage{};
-	Writer w{depth, &self->form.surface, w_storage.ptr()};
+	Writer w{depth, self, w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
 	const bool alliances = alliances_win();
 	int32_t culture[entry_count] = {};
@@ -348,7 +348,7 @@ void draw_conditions(VictoryStatus* self) {
 	int32_t values_storage[entry_count]{};
 	const Values values = values_storage;
 	civ3::FixedString<0x100> w_storage{};
-	Writer w{depth, &self->form.surface, w_storage.ptr()};
+	Writer w{depth, self, w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
 	Player* own = civ3::player(sp);
 	const bool alliances = alliances_win();
@@ -546,19 +546,19 @@ void victory_status_draw(VictoryStatus* self) {
 	ScrollBar* bar = &self->scroll_bar;
 	const bool scrolls = victory_status_scrolls() != 0;
 	if (self->page == VictoryStatus::status) {
-		if (scrolls) civ3::cast<::civ3::Window*>(bar)->close();
+		if (scrolls) static_cast<::civ3::Window*>(bar)->close();
 		draw_conditions(self);
 		return;
 	}
-	if (scrolls) civ3::cast<::civ3::Window*>(bar)->open(0);
-	Writer w{depth, &self->form.surface, 0};
+	if (scrolls) static_cast<::civ3::Window*>(bar)->open(0);
+	Writer w{depth, self, 0};
 	const int32_t left = centred(civ3::the_scenario().screen_width, self->histograph_art.width);
 	const int32_t top = centred(civ3::the_scenario().screen_height, self->histograph_art.height);
 	engine::sprite_draw(&self->histograph_art, w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 	if (char* const t = w.text(label::histograph)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
 	if (char* const t = w.text(label::histograph_score))
 		engine::surface_draw_text_centered_at_with_font(w.surface, self->title_font, t, static_cast<uint32_t>(left + 0x369), static_cast<uint32_t>(top + 0x15), static_cast<uint32_t>(std::strlen(t)));
-	histograph_draw_graph(self, self->range_from, self->range_to, civ3::cast<Surface*>(w.surface), 0x8e, 0x5f, 0x25b, 0x23b, false);
+	histograph_draw_graph(self, self->range_from, self->range_to, static_cast<Surface*>(w.surface), 0x8e, 0x5f, 0x25b, 0x23b, false);
 	DrawingFont* default_font(0);
 	engine::surface_set_font(w.surface, self->text_font, default_font, default_font, default_font);
 
@@ -591,7 +591,7 @@ void victory_status_draw(VictoryStatus* self) {
 			x = 0x96;
 		}
 		const uint32_t colour = players::civ_color(pl);
-		engine::window_fill_rect(&self->form, static_cast<uint32_t>(x + left), static_cast<uint32_t>(y + top), static_cast<uint32_t>(box), static_cast<uint32_t>(height), colour);
+		engine::window_fill_rect(self, static_cast<uint32_t>(x + left), static_cast<uint32_t>(y + top), static_cast<uint32_t>(box), static_cast<uint32_t>(height), colour);
 		// The original asks the colour again and leaves it.
 		players::civ_color(pl);
 		engine::surface_set_style0(w.surface, players::text_color(pl), ~0u, 2, 2);
@@ -602,7 +602,7 @@ void victory_status_draw(VictoryStatus* self) {
 	if (self->page == VictoryStatus::victory_points) histograph_draw_points_side(self);
 	else histograph_draw_side(self);
 	w.label_plain(label::show, left + 0x96, top + 0x2a2);
-	if (engine::window_shown(civ3::cast<Window*>(bar))) civ3::cast<::civ3::Window*>(bar)->refresh();
+	if (engine::window_shown(static_cast<Window*>(bar))) static_cast<::civ3::Window*>(bar)->refresh();
 }
 
 } // namespace civ3::ui

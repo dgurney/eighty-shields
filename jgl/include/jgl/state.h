@@ -8,8 +8,10 @@
 
 namespace jgl {
 
-// One object, zero-filled before the game starts; each member is named after
-// its original symbol and registered under its address.
+// One object, zero-filled before the game starts and never constructed as a
+// whole (the start-up constructs its members where the original does);
+// each member is named after its original symbol and registered under its
+// address.
 struct JglState {
 	// 1 while the fonts' measuring context is open (graphsy slots 0xb8 to 0xbc),
 	// where the original keeps that context, a memory DC.
@@ -27,7 +29,8 @@ struct JglState {
 	int32_t sprite_scale_y;
 	int32_t sprite_scale_unit;
 };
-inline JglState jgl_state;
+inline ::civ3::detail::Unconstructed<JglState> jgl_state_storage;
+inline JglState& jgl_state = jgl_state_storage.value;
 
 JGL_SHARED(fonts_measuring, jgl_state, fonts_measuring, uint32_t);
 JGL_SHARED(graphsy_object, jgl_state, graphsy, Graphsy*);

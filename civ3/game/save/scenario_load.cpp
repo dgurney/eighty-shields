@@ -45,6 +45,7 @@ CIV3_STRING(str_fdt_prefs, "FDTPrefs");
 
 namespace {
 using civ3::Scenario;
+using civ3::ScenarioBase;
 
 constexpr uint32_t none = 0xffffffffu;
 // The cursor while the scenario loads.
@@ -58,7 +59,7 @@ constexpr uint32_t leader_size = static_cast<uint32_t>(sizeof(civ3::biq::Leader)
 // The scenario's sections emptied, in the original's order, each by its
 // resize to 0.
 namespace biq = civ3::biq;
-void empty_rules_sections(Scenario* s) {
+void empty_rules_sections(ScenarioBase* s) {
 	biq::resize_buildings(s, 0);
 	biq::resize_citizens(s, 0);
 	biq::resize_cultures(s, 0);
@@ -76,7 +77,7 @@ void empty_rules_sections(Scenario* s) {
 	biq::resize_world_sizes(s, 0);
 }
 
-void empty_map_sections(Scenario* s) {
+void empty_map_sections(ScenarioBase* s) {
 	biq::resize_start_locations(s, 0);
 	biq::resize_cities(s, 0);
 	biq::resize_units(s, 0);
@@ -127,7 +128,7 @@ void after_load(Scenario* s, bool current, uint32_t* mask) {
 
 namespace civ3::scenario {
 
-void set_up(Scenario* s) {
+void set_up(ScenarioBase* s) {
 	s->old_format = 0;
 	paths::scenario_set_folder(s, civ3::cast<const char*>(::civ3::image_strings::ansi_empty.ptr()));
 	s->biq_size = 0;
@@ -159,7 +160,7 @@ void set_up(Scenario* s) {
 	s->rules_kind = 0;
 }
 
-void renew_flavors(Scenario* s) {
+void renew_flavors(ScenarioBase* s) {
 	if (biq::Flavors* old = s->flavors) (void)old->delete_with(1);
 	biq::Flavors* made = static_cast<biq::Flavors*>(crt::operator_new(sizeof(biq::Flavors)));
 	if (made) made = biq::flavors::construct(made);
@@ -167,7 +168,7 @@ void renew_flavors(Scenario* s) {
 }
 
 uint32_t record_size(Scenario* s) {
-	s->io.set_block(s, scenario_block);
+	s->set_block(s, scenario_block);
 	return civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(s)) + s->biq_size;
 }
 

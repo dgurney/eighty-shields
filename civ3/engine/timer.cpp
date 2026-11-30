@@ -46,7 +46,7 @@ void post_tick(EngineTimer* timer) {
 } // namespace
 
 civ3::EngineTimer* timer_construct(civ3::EngineTimer* timer) {
-	timer->vtable = CIV3_VTABLE(timer_vtable);
+	new (timer) civ3::EngineTimer;
 	timer->direct_callback = nullptr;
 	timer->flags = 0;
 	timer->id = 0;
@@ -68,7 +68,6 @@ EngineTimer* timer_delete(EngineTimer* timer, uint32_t flags) {
 }
 
 uint32_t timer_destruct(EngineTimer* timer) {
-	timer->vtable = CIV3_VTABLE(timer_vtable);
 	return timer_reset(timer);
 }
 

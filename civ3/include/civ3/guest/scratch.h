@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace civ3 {
@@ -30,14 +31,22 @@ private:
 // A few screen layouts exceed the Windows thread stack limit.
 template <class V> class ScratchView {
 public:
-	ScratchView() : object_(std::make_unique<V>()) {}
+	ScratchView() : object_(new V()) {}
 	V* view() const { return object_.get(); }
 	operator V*() const { return view(); }
 	V* operator->() const { return view(); }
 	V* ptr() const { return view(); }
 
 private:
-	std::unique_ptr<V> object_;
+	// The game's classes have no virtual destructors: the object is ended as
+	// its own class, where its destructor does anything.
+	struct Destroy {
+		void operator()(V* v) const {
+			if constexpr (!std::is_trivially_destructible_v<V>) v->~V();
+			::operator delete(v);
+		}
+	};
+	std::unique_ptr<V, Destroy> object_;
 };
 
 class ScratchString {

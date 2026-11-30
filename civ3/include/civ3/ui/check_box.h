@@ -10,36 +10,35 @@
 // base().selected() stores the checked rows as a bitmask.
 namespace civ3 {
 
-struct CheckBoxFields {
-	vptr vbtable;                       // 0x00, Form at 0x20, ListBoxBase at 0x598
+struct CheckBox : virtual Form, virtual ListBoxBase {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 	int32_t cursor_row;                 // 0x04
 	Code<uint32_t(uint32_t)> on_change; // 0x08, receives checked-row bitmask
 	Code<uint32_t(uint32_t)> on_choose; // 0x0c, receives checked-row bitmask
 	Sprite* images[3];            // 0x10, unchecked, hovered, checked
-	CIV3_FIELDS(vbtable, cursor_row, on_change, on_choose, images)
-};
+	CIV3_FIELDS(cursor_row, on_change, on_choose, images)
 
-struct CheckBox {
-	CheckBoxFields control;
-	intptr_t form_displacement;
-	Form complete_form;          // 0x20
-	intptr_t part_displacement;
-	ListBoxBase complete_list;   // 0x598
-	CIV3_FIELDS(control, complete_form, complete_list)
-	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vbtable, cursor_row, on_change, on_choose, images)
+	Form* fixed_form() { return this; }
+	ListBoxBase* fixed_part() { return this; }
+	static CheckBox* from_form(Form* form) { return dynamic_cast<CheckBox*>(form); }
+	static CheckBox* from_part(ListBoxBase* part) { return dynamic_cast<CheckBox*>(part); }
 
-	static const uint32_t form_at, base_at;
-	Form* fixed_form() const { return civ3::member_at<Form*>(*this, form_at); }
-	ListBoxBase* fixed_part() const { return civ3::member_at<ListBoxBase*>(*this, base_at); }
-	static CheckBox* from_form(Form* form) { return civ3::containing<CheckBox*>(form, form_at); }
-	static CheckBox* from_part(ListBoxBase* part) { return civ3::containing<CheckBox*>(part, base_at); }
-
-	Form* window() { return civ3::virtual_base<Form*>(&vbtable(), 1); }
-	ListBoxBase* base() { return civ3::virtual_base<ListBoxBase*>(&vbtable(), 2); }
+	Form* window() { return this; }
+	ListBoxBase* base() { return this; }
 	bool any_checked() { return base()->selected != 0; }
 };
-inline constexpr uint32_t CheckBox::form_at = offsetof(CheckBox, complete_form);
-inline constexpr uint32_t CheckBox::base_at = offsetof(CheckBox, complete_list);
 
 namespace ui {
 

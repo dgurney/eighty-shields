@@ -30,7 +30,7 @@ CivilopediaEntry* civilopedia_government_delete(CivilopediaEntry* self, uint32_t
 }
 
 void civilopedia_government_destruct(CivilopediaEntry* self) {
-	destruct(self, CIV3_VTABLE(civilopedia_government_vtable));
+	destruct(self);
 }
 
 void civilopedia_government_page(CivilopediaEntry* self) {
@@ -116,7 +116,7 @@ void civilopedia_government_picture(CivilopediaEntry* self, int32_t x, int32_t y
 	} else if (const int32_t tech = government(self)->required_tech; tech != -1) {
 		// Its tech's picture.
 		civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(other_sprite));
-		civ3::ui::tech_picture(&the_tech_tree().advisor.form, tech, civ3::cast<civ3::Sprite*>(other_sprite));
+		civ3::ui::tech_picture(the_tech_tree().form(), tech, civ3::cast<civ3::Sprite*>(other_sprite));
 		draw(other_sprite);
 		civ3::engine::sprite_release(civ3::cast<civ3::Sprite*>(other_sprite));
 		end_sprite(other_sprite);

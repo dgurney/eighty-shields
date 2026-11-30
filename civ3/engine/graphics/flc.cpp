@@ -20,6 +20,7 @@
 #include "civ3/guest/global.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/files.h"
+#include "civ3/engine/list_template.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
@@ -32,10 +33,9 @@ using civ3::FlcHeader;
 using civ3::FlcPlayer;
 using civ3::Palette;
 
-// What the constructor sets after the player's constructor: the FLC's
-// vtable, and its fields cleared.
+// What the constructor sets after the player's constructor and the FLC's
+// vtable: its fields cleared.
 void clear(Flc* flc) {
-	flc->player.vtable = CIV3_VTABLE(flc_vtable);
 	flc->load_flags = 0;
 	flc->file = nullptr;
 	flc->owned_6c = nullptr;
@@ -203,66 +203,44 @@ void delete_palette(civ3::Palette* palette) {
 // cannot be made ends it there.
 void add_list_palette() {
 	PaletteList* list = &civ3::the_palette_list();
-	auto arena = [&]() -> auto& { return list->arena ? *list->arena : *list->base_arena(); };
-	auto allocate = [&](uint32_t size) { return civ3::engine::arena_new(size, &arena()); };
-	auto make_node = [&] {
-		void* const block = allocate(PaletteListNode::size);
-		return block ? civ3::engine::palette_list_node_construct(civ3::cast<PaletteListNode*>(block), 1)
-		             : nullptr;
-	};
-	auto make_item = [&] {
-		civ3::PaletteListItem* block(civ3::cast<civ3::PaletteListItem*>(allocate(sizeof(civ3::PaletteListItem))));
-		return block ? civ3::engine::palette_list_item_construct(block, 1) : nullptr;
-	};
-	auto fill_item = [&](civ3::PaletteListItem* item) { list->make_item_palette(item); };
+	auto arena = [&] { return list->arena ? list->arena : list->base_arena(); };
+	auto make_node = [&] { return civ3::list_template::make<PaletteListNode>(arena()); };
+	auto make_item = [&] { return civ3::list_template::make<civ3::PaletteListItem>(arena()); };
+	auto fill_item = [&](civ3::PaletteListItem* item) { list->fill_item(item); };
 	auto counted = [&] {
-		list->last = list->count;
+		list->index = list->count;
 		list->count = list->count + 1;
 	};
 
 	list->made = nullptr;
 	if (!list->count) {
-		PaletteListNode* head = nullptr;
-		if (list->arena) {
-			// The node's constructor inlined, but for its call with 1.
-			head = civ3::cast<PaletteListNode*>(civ3::engine::arena_new(PaletteListNode::size, list->arena));
-			if (head) {
-				PaletteListNode* n = head;
-				n->vbtable = CIV3_VTABLE(palette_node_vbtable);
-				n->base_vtable = CIV3_VTABLE(arena_object_vtable);
-				n->base_arena = civ3::object_arena();
-				civ3::object_arena() = nullptr;
-				civ3::virtual_base<civ3::ArenaVirtualBase*>(&n->vbtable, 1)->vtable = CIV3_VTABLE(palette_node_virtual_vtable);
-			}
-		} else {
-			head = make_node();
-		}
-		list->head = head;
+		PaletteListNode* head = make_node();
+		list->first = head;
 		if (!head) return;
-		head->key = 0;
-		list->head->next = list->head;
-		list->head->prev = list->head;
-		list->head->item = make_item();
-		if (civ3::PaletteListItem* item = list->head->item) {
+		head->id = 0;
+		list->first->next = list->first;
+		list->first->prev = list->first;
+		list->first->item = make_item();
+		if (civ3::PaletteListItem* item = list->first->item) {
 			fill_item(item);
-			list->current = list->head;
+			list->cursor = list->first;
 			counted();
 		}
 		return;
 	}
 	// The new node after the head's previous one, the tail, and before the
 	// head, each link read again as the original does.
-	list->head->prev->next = make_node();
-	PaletteListNode* tail = list->head->prev;
+	list->first->prev->next = make_node();
+	PaletteListNode* tail = list->first->prev;
 	PaletteListNode* added = tail->next;
 	if (!added) return;
 	added->prev = tail;
-	list->head->prev->next->next = list->head;
-	list->head->prev = list->head->prev->next;
-	list->current = list->head->prev;
-	list->current->key = 0;
-	list->current->item = make_item();
-	if (civ3::PaletteListItem* item = list->current->item) {
+	list->first->prev->next->next = list->first;
+	list->first->prev = list->first->prev->next;
+	list->cursor = list->first->prev;
+	list->cursor->id = 0;
+	list->cursor->item = make_item();
+	if (civ3::PaletteListItem* item = list->cursor->item) {
 		fill_item(item);
 		counted();
 	}
@@ -272,7 +250,8 @@ void add_list_palette() {
 
 // The constructor: the player's, then the FLC's fields cleared.
 civ3::Flc* civ3::engine::flc_construct(civ3::Flc* flc) {
-	civ3::engine::flc_player_construct(civ3::cast<civ3::FlcPlayer*>(flc));
+	civ3::engine::flc_player_construct(flc);
+	new (flc) civ3::Flc;
 	clear(flc);
 	return flc;
 }
@@ -336,11 +315,8 @@ void civ3::engine::flc_close(civ3::Flc* flc) {
 // FLC player's, inlined (flc_player_destruct, civ3/engine/animation_ends.cpp):
 // the player's vtable and release and its sprite.
 void civ3::engine::flc_destruct(civ3::FlcPlayer* player) {
-	player->vtable = CIV3_VTABLE(flc_vtable);
 	civ3::engine::flc_close(civ3::cast<civ3::Flc*>(player));
-	player->vtable = CIV3_VTABLE(flc_player_vtable);
 	civ3::engine::flc_player_release(player);
-	player->sprite.vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(&player->sprite);
 }
 // The deleting destructor (0x004c8cf0): the destructor, then the FLC freed
@@ -614,7 +590,7 @@ uint32_t civ3::engine::flc_color(civ3::Flc* flc, FlcChunk* chunk) {
 uint32_t civ3::engine::flc_delta_flc(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
 	auto width = [&]() -> int32_t { return static_cast<int32_t>(flc->header->width); };
 	const uint8_t* p = reinterpret_cast<const uint8_t*>(chunk) + static_cast<int32_t>(FlcChunk::data);
-	uint8_t* line = civ3::drawing_sprite(target)->pixels();
+	uint8_t* line = civ3::drawing_sprite(target)->pixel_data();
 
 	uint16_t lines = civ3::load<uint16_t>(civ3::raw_bytes(p));
 	p += 2;
@@ -657,10 +633,10 @@ uint32_t civ3::engine::flc_delta_flc(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcP
 // black(chunk, player, target): the sprite's width times height of pixels
 // cleared, with memset inlined; it asks for the height first.
 uint32_t civ3::engine::flc_black(civ3::Flc*, FlcChunk*, civ3::FlcPlayer*, civ3::Sprite* target) {
-	uint8_t* const pixels = civ3::drawing_sprite(target)->pixels();
+	uint8_t* const pixels = civ3::drawing_sprite(target)->pixel_data();
 	civ3::JglSprite* sprite = target->jgl_sprite;
-	const uint32_t height = sprite->height();
-	fill(civ3::raw_bytes(pixels), 0, height * sprite->width());
+	const uint32_t height = sprite->get_height();
+	fill(civ3::raw_bytes(pixels), 0, height * sprite->get_width());
 	civ3::drawing_sprite(target)->written(1);
 	return 0;
 }
@@ -671,7 +647,7 @@ uint32_t civ3::engine::flc_black(civ3::Flc*, FlcChunk*, civ3::FlcPlayer*, civ3::
 // sprite's pitch. The copies and fills are inlined.
 uint32_t civ3::engine::flc_byte_run(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
 	const uint8_t* p = reinterpret_cast<const uint8_t*>(chunk) + static_cast<int32_t>(FlcChunk::data);
-	uint8_t* dst = civ3::drawing_sprite(target)->pixels();
+	uint8_t* dst = civ3::drawing_sprite(target)->pixel_data();
 
 	for (uint32_t lines = flc->header->height; lines; --lines) {
 		uint32_t left = flc->header->width;
@@ -703,10 +679,10 @@ uint32_t civ3::engine::flc_byte_run(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPl
 // sprite's width times height of pixels, with memcpy inlined; it asks for
 // the height first.
 uint32_t civ3::engine::flc_fli_copy(civ3::Flc*, FlcChunk* chunk, civ3::FlcPlayer*, civ3::Sprite* target) {
-	uint8_t* const pixels = civ3::drawing_sprite(target)->pixels();
+	uint8_t* const pixels = civ3::drawing_sprite(target)->pixel_data();
 	civ3::JglSprite* sprite = target->jgl_sprite;
-	const uint32_t height = sprite->height();
-	civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(chunk) + FlcChunk::data, height * sprite->width());
+	const uint32_t height = sprite->get_height();
+	civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(chunk) + FlcChunk::data, height * sprite->get_width());
 	civ3::drawing_sprite(target)->written(1);
 	return 0;
 }

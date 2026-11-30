@@ -61,10 +61,22 @@ struct ContextMenuDrawHooks {
 	CIV3_FIELDS(item, menu)
 };
 
-struct ContextMenu {
+struct ContextMenu : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t close() override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+	void right_released(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	uint32_t style;                    // 0x0574, ContextMenu::from_right
 	MenuItem items[0x100];      // 0x0578
 	int32_t unknown_2178;              // 0x2178
@@ -84,9 +96,8 @@ struct ContextMenu {
 	// cdecl draw hooks initialized from menu_hooks.
 	ContextMenuItemDrawHook item_hook; // 0x21ac
 	ContextMenuDrawHook draw_hook;     // 0x21b0
-	CIV3_FIELDS(form, style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,
+	CIV3_FIELDS(style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,
 	            dirty, icon_scale_x, icon_scale_y, icon_scale, item_hook, draw_hook)
-	CIV3_VIRTUAL(mouse_released, 0x7c, uint32_t(int32_t, int32_t))
 
 	static constexpr int32_t capacity = 0x100;
 	static constexpr uint32_t from_right = 0x2;

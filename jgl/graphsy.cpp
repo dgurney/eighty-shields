@@ -1,6 +1,8 @@
 // jgl.dll library object (graphsy): window lifecycle, display modes, Present,
 // object factories, font measuring context, and global palette.
 
+#include "civ3/engine/pcx.h"
+#include "civ3/engine/flc.h"
 #include "jgl/crt.h"
 #include "jgl/state.h"
 #include "jgl/object.h"
@@ -126,7 +128,7 @@ jgl::Graphsy* jgl::graphsy::get_object() {
 // The constructor (0x1003b2e0): no window and no screen yet, and no
 // copy-data callback. +0x13c it leaves.
 jgl::Graphsy* jgl::graphsy::construct(Graphsy* self) {
-	self->vtable = JGL_VTABLE(graphsy_base_vtable);
+	new (self) GraphsyBase;
 	jgl::graphsy::clear_copy_data(&self->desktop_mode);
 	// The original's debug heap fills both DEVMODEAs with 0xcd (0x1004e1c0),
 	// whose dmSize declares no DEVMODEA's size until EnumDisplaySettingsA
@@ -140,7 +142,7 @@ jgl::Graphsy* jgl::graphsy::construct(Graphsy* self) {
 	self->instance = 0;
 	self->window = 0;
 	self->screen = nullptr;
-	self->vtable = JGL_VTABLE(graphsy_vtable);
+	new (self) Graphsy;
 	return self;
 }
 
@@ -153,9 +155,7 @@ void* jgl::graphsy::clear_copy_data(void* self) {
 
 // The destructor (0x1003b380) and slot 0x00, which frees it for bit 0 of
 // `flags` (0x1003b360).
-void jgl::graphsy::destruct(Graphsy* self) {
-	self->vtable = JGL_VTABLE(graphsy_base_vtable);
-}
+void jgl::graphsy::destruct(Graphsy*) {}
 
 jgl::Graphsy* jgl::graphsy::delete_object(Graphsy* self, uint32_t flags) {
 	jgl::graphsy::destruct(self);
@@ -375,7 +375,7 @@ jgl::Palette* jgl::graphsy::new_palette(Graphsy*, PaletteHolder* holder) {
 }
 
 jgl::Surface* jgl::graphsy::new_surface(Graphsy*, EngineSurface* holder, uint32_t) {
-	Surface* memory = civ3::cast<Surface*>(jgl::crt::operator_new(sizeof(Surface)));
+	Surface* memory = static_cast<Surface*>(jgl::crt::operator_new(sizeof(Surface)));
 	return memory ? jgl::surface::construct(memory, holder) : memory;
 }
 
@@ -395,9 +395,9 @@ void jgl::graphsy::delete_graphics_object(Graphsy*, Object* object) {
 // global palette. Each copy to the window pays its modelled cost
 // (platform::surface::present).
 uint32_t jgl::graphsy::present(Graphsy* self, Rect* rect) {
-	Surface* surface = self->screen->surface;
+	Surface* surface = self->screen->jgl_surface;
 	const uint32_t source = surface->hold_dc();
-	surface->set_palette(global_palette_holder()->palette);
+	surface->set_palette(global_palette_holder()->jgl_palette);
 	if (rect) {
 		const platform::Rect bounds = read_rect(surface->bounds_rect());
 		const platform::Rect area = read_rect(rect).intersect(bounds);
@@ -474,8 +474,8 @@ uint32_t jgl::graphsy::release_palette(Graphsy*) { return jgl::graphsy::release_
 uint32_t jgl::graphsy::set_global_palette(PaletteHolder* first, PaletteHolder* second) {
 	jgl::graphsy::release_global_palette();
 	jgl::global_palette_made() = 1;
-	first->create_palette();
-	second->create_palette();
+	first->make_palette();
+	second->make_palette();
 	global_palette_second_holder() = second;
 	global_palette_holder() = first;
 	return 0;

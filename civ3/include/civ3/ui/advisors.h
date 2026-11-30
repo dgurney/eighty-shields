@@ -22,7 +22,10 @@ namespace civ3 {
 struct AdvisorWords {
 	static constexpr bool partial = true;
 
-	vptr vtable;                       // 0x000
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	FixedString<0x100> trade_word;     // 0x004, the foreign advisor's word on trade with the diplomacy screen's other party
 	int32_t kind;                      // 0x104, the foreign advisor's next word's kind on the diplomacy screen, 0 to 10
 	FixedString<0x100> words[6];       // 0x108

@@ -45,7 +45,7 @@ int32_t* civ3::biq::resource::construct(Resource* r) {
 // allocation fails). The count is set whatever happens. Returns what the
 // original leaves in eax: the last constructor's, or what the allocation or
 // the free left.
-void civ3::biq::resources_resize(Scenario* s, int32_t count) {
+void civ3::biq::resources_resize(ScenarioBase* s, int32_t count) {
 	civ3::biq::resize_records<resource::construct>(s->resources, s->resource_count, count);
 }
 

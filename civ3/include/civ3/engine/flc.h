@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/guest/override.h"
-#include "civ3/guest/virtual.h"
+#include "civ3/engine/arena_list.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/native.h"
@@ -11,7 +11,24 @@
 // Units, leaderheads' backgrounds and other animated art are FLC files,
 // Autodesk's FLIC format with Civ3's fields in the header's reserved bytes:
 // the frames are in rows of `directions`, each `frames_per_direction` long.
+#include "jgl/object.h"
+#include "jgl/sprite.h"
+
 namespace civ3 {
+
+using JglSprite = jgl::Sprite;
+using JglPalette = jgl::Palette;
+using JglSurface = jgl::Surface;
+
+// What an FLC's close and a palette's release delete through slot 0 of its
+// vtable, or an FLC's close through slot 3. Nothing of the game makes one,
+// so nothing more of its class is known.
+struct FlcAttachment {
+	virtual uint32_t delete_owned_object(uint32_t) = 0;
+	virtual void unknown_04() = 0;
+	virtual void unknown_08() = 0;
+	virtual uint32_t delete_drawable_attachment(uint32_t) = 0;
+};
 
 // The file's header, 128 bytes, as Autodesk's FLC has it up to oframe2 and
 // Civ3 fills the reserved bytes after it.
@@ -114,8 +131,9 @@ static_assert(sizeof(FlcChunk) == 0x08);
 // A sprite of the engine's, 0x2c bytes, which holds one of jgl's sprites:
 // the decoder writes the frames into it.
 struct Sprite {
-	vptr vtable;                       // 0x00
-	struct JglSprite* jgl_sprite; // 0x04, JglSprite's slots below
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	JglSprite* jgl_sprite; // 0x04, JglSprite's slots below
 	int8_t* path;                // 0x08, a deferred PCX file, or null
 	struct Palette* palette;     // 0x0c, owned, or null
 	int32_t trimmed_width;             // 0x10, without the transparent edges a capture trims (sprite_capture8)
@@ -125,11 +143,8 @@ struct Sprite {
 	int32_t origin_x;                  // 0x20, added to a draw's destination
 	int32_t origin_y;                  // 0x24
 	uint32_t flags;                    // 0x28, sprite's creation flags
-	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
+	virtual void delete_with(uint32_t);
 	CIV3_FIELDS(vtable, jgl_sprite, path, palette, trimmed_width, trimmed_height, width, height, origin_x, origin_y, flags)
-	CIV3_VIRTUAL(delete_vector, 0, void*(uint32_t))
-
-	CIV3_VIRTUAL(scalar_deleting_destructor, 0x00, void(uint32_t))
 
 	// The size of one, as the players' caches have them in an array.
 	static const uint32_t size;
@@ -160,46 +175,11 @@ inline constexpr uint32_t width = 0x30;    // ()
 inline constexpr uint32_t height = 0x34;   // ()
 } // namespace jgl_sprite
 
-struct FlcMediaObject {
-	vptr vtable;
-	CIV3_FIELDS(vtable)
-};
 
-struct JglSurface;
-struct JglPalette;
 
-struct JglSprite : FlcMediaObject {
-	// The surfaces and palettes are pointers: their views are only declared
-	// here, and a named virtual method's signature takes complete types.
-	CIV3_VIRTUAL(load, 0x04, uint32_t(const uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(copy, 0x0c, void(JglSprite*))
-	CIV3_VIRTUAL(set_palette, 0x10, void(JglPalette*))
-	CIV3_VIRTUAL(palette, jgl_sprite::palette, JglPalette*())
-	CIV3_VIRTUAL(set_key, 0x18, void(uint32_t))
-	CIV3_VIRTUAL(draw, 0x44, uint32_t(JglSurface*, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(draw_alpha, 0x50, uint32_t(JglSprite*, JglSurface*, JglSurface*, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(draw_masked, 0x58, uint32_t(JglSprite*, JglSurface*, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(draw_direct, 0x5c, uint32_t(JglSurface*, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(draw_keyed, 0x74, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(draw_shaded, 0x7c, uint32_t(JglSurface*, uint32_t, uint32_t, const uint16_t*, JglPalette*))
-	CIV3_VIRTUAL(draw_filtered, 0x84, uint32_t(JglSurface*, uint32_t, uint32_t, const uint8_t*, JglPalette*))
-	CIV3_VIRTUAL(draw_blended_scaled, 0x88, uint32_t(JglSurface*, JglSurface*, uint32_t, uint32_t,
-	                                                uint32_t, uint32_t, uint32_t, const uint8_t*, JglPalette*))
-	CIV3_VIRTUAL(draw_blended, 0x8c, uint32_t(JglSurface*, JglSurface*, uint32_t, uint32_t, const uint8_t*, JglPalette*))
-	CIV3_VIRTUAL(draw_tinted, 0x94, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t, JglPalette*, uint32_t))
-	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, uint8_t*())
-	CIV3_VIRTUAL(pitch, jgl_sprite::pitch, uint32_t())
-	CIV3_VIRTUAL(written, jgl_sprite::written, uint32_t(uint32_t))
-	CIV3_VIRTUAL(width, jgl_sprite::width, uint32_t())
-	CIV3_VIRTUAL(height, jgl_sprite::height, uint32_t())
-};
 
 inline JglSprite* drawing_sprite(Sprite* sprite) { return sprite->jgl_sprite; }
 
-struct FlcAttachment : FlcMediaObject {
-	CIV3_VIRTUAL(delete_owned_object, 0, uint32_t(uint32_t))
-	CIV3_VIRTUAL(delete_drawable_attachment, 0x0c, uint32_t(uint32_t))
-};
 
 struct Flc;
 
@@ -208,7 +188,8 @@ struct Flc;
 // the other; with the cache, the first frame of each direction is a sprite
 // of its own, which the frame's chunks are copied from instead.
 struct FlcPlayer {
-	vptr vtable;                       // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	Flc* flc;                    // 0x04, or null
 	Sprite sprite;              // 0x08
 	Sprite* cache;               // 0x34, Sprites, one a direction, or null
@@ -216,14 +197,14 @@ struct FlcPlayer {
 	int32_t frame;                     // 0x3c, the last frame decoded, in the direction's cycle
 	int32_t direction;                 // 0x40, -1 for none yet
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
-
+	virtual void delete_with(uint32_t);
 };
 
 // The engine's palette (0x005fbfa0), 0x58 bytes, which holds one of
 // jgl's once its slot 0 has made it.
 struct PaletteEffect {
 	int32_t index;
-	struct FlcAttachment* object;
+	FlcAttachment* object;
 	uint8_t active;
 	uint8_t running;
 	uint8_t pad[2];
@@ -237,7 +218,9 @@ struct PaletteEffect {
 // Original PaletteEffect* size = 16.
 
 struct Palette {
-	vptr vtable;                       // 0x00, slot 0 (): makes `jgl_palette`
+	// Its vtable: slot 0 (): makes `jgl_palette`
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	JglPalette* jgl_palette;     // 0x04, or null
 	PaletteEffect effects[5];   // 0x08, palette animations
 	CIV3_FIELDS(vtable, jgl_palette, effects)
@@ -247,15 +230,18 @@ struct Palette {
 	// (buffer, first, count), with three bytes an entry.
 	static constexpr uint32_t make = 0x00;
 	static constexpr uint32_t jgl_get = 0x10, jgl_set = 0x14;
-	CIV3_VIRTUAL(make_palette, make, uint32_t())
+	virtual uint32_t make_palette();
 	static constexpr uint32_t entries = 0x100;
 };
 inline constexpr uint32_t Palette::size = sizeof(Palette);
 
 // The FLC (vtable 0x0066a634), 0x84 bytes: the file in memory, which
 // plays itself as its player, and the tables of its frames.
-struct Flc {
-	FlcPlayer player;           // 0x00
+struct Flc : FlcPlayer {
+	// The player base: 0x00.
+	const FlcPlayer& player() const { return *this; }
+	Vtable class_vtable() const override;
+	void delete_with(uint32_t flags) override;
 	uint8_t* data;               // 0x44, the file's bytes, the mapped file's or a copy
 	uint8_t** directions;  // 0x48, each direction's first frame
 	uint8_t** frames;      // 0x4c, the other frames, direction by direction
@@ -265,19 +251,18 @@ struct Flc {
 	// Objects that close deletes, which the decoder never makes: through
 	// slot 0 of their vtables (0x5c, 0x60), the palette's destructor (0x64,
 	// 0x68) or slot 3 (0x6c, 0x70).
-	struct FlcAttachment* owned_5c; // 0x5c
-	struct FlcAttachment* owned_60; // 0x60
+	FlcAttachment* owned_5c; // 0x5c
+	FlcAttachment* owned_60; // 0x60
 	Palette* owned_64;           // 0x64
 	Palette* owned_68;           // 0x68
-	struct FlcAttachment* owned_6c; // 0x6c
-	struct FlcAttachment* owned_70; // 0x70
+	FlcAttachment* owned_6c; // 0x6c
+	FlcAttachment* owned_70; // 0x70
 	Palette* palette;            // 0x74, that the colour chunks load, or null
 	Palette* own_palette;        // 0x78, one the FLC made for itself
 	uint32_t file_size;                // 0x7c
 	uint32_t pad0;                     // 0x80
 	CIV3_FIELDS(player, data, directions, frames, load_flags, file, header, owned_5c, owned_60, owned_64, owned_68,
 	            owned_6c, owned_70, palette, own_palette, file_size)
-	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 
 	// open's and load's flags: keep a copy of the file rather than its view
 	// (`copy`), and give the player a cache of each direction's first frame
@@ -299,61 +284,33 @@ struct Flc {
 	};
 };
 
-// The virtual base of the objects that an arena can hold (the palette list,
-// its nodes and its items): its vtable and the arena it was made in.
-struct ArenaVirtualBase {
-	vptr vtable;                       // 0x00
-	Arena* arena;                // 0x04
-	CIV3_FIELDS(vtable, arena)
-
-	// (flags): the scalar deleting destructor.
-	CIV3_VIRTUAL(destroy, 0x00, void(uint32_t))
-};
-// Original ArenaVirtualBase* size = 8.
-
-// The engine's palette list (0x00caade8): a list template's instance, whose
-// `add` makes a node and an item and has the list's slot 0 fill the item,
-// which leaves the palette in `made`. The compiler inlined `add` into open.
-struct PaletteListItem;
-
-struct PaletteList {
-	vptr vtable;                       // 0x00, slot 0 (item): makes its palette into `made`
-	vptr vbtable;                      // 0x04, [1] is the virtual base's offset from here
-	struct PaletteListNode* head; // 0x08, a PaletteListNode
-	struct PaletteListNode* current; // 0x0c
-	int32_t count;                     // 0x10
-	int32_t last;                      // 0x14, the index of the last one added
-	Arena* arena;                // 0x18, that the nodes and items are made in, or null
-	Palette* made;               // 0x1c, the palette the last add made
-	ArenaVirtualBase arena_base; // 0x20 in the complete list
-	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
-	CIV3_VIRTUAL(make_item_palette, 0, uint32_t(PaletteListItem*))
-
-	// The list's virtual base, at the offset from the vbptr that the
-	// vbtable's second entry gives, and its arena, which nodes and items are
-	// made in when the list has none of its own.
-	ArenaVirtualBase* base() const { return civ3::virtual_base<ArenaVirtualBase*>(&vbtable, 1); }
-	Arena*& base_arena() { return base()->arena; }
-	// The complete constructor and deleting destructor use this fixed base.
-	ArenaVirtualBase* complete_base() const { return civ3::member_at<ArenaVirtualBase*>(*this, offsetof(PaletteList, arena_base)); }
-	static PaletteList* from_base(ArenaVirtualBase* base) { return civ3::containing<PaletteList*>(base, offsetof(PaletteList, arena_base)); }
-	CIV3_VIRTUAL(free_item, 4, void(PaletteListItem*))
+// An item of the palette list: the palette its fill made.
+struct PaletteListItem : virtual ArenaVirtualBase {
+	Vtable class_vtable() const override;
+	void destroy(uint32_t flags) override;
+	Palette* palette;
+	CIV3_FIELDS(vtable, palette)
 };
 
-// A node of the list, 0x1c bytes, in a circle through `next` and `prev`.
-struct PaletteListNode {
-	vptr vbtable;                      // 0x00
-	uint32_t key;                      // 0x04, add's argument: 0
-	PaletteListItem* item;       // 0x08
-	struct PaletteListNode* next; // 0x0c
-	struct PaletteListNode* prev; // 0x10
-	vptr base_vtable;                  // 0x14, the virtual base
-	Arena* base_arena;           // 0x18
-	CIV3_FIELDS(vbtable, key, item, next, prev, base_vtable, base_arena)
+using PaletteListNode = ArenaListNode<PaletteListItem>;
 
-	static const uint32_t size;
+// The engine's palette list (0x00caade8), whose add makes a node and an
+// item and has the list's slot 0 fill the item, which leaves the palette in
+// `made`. The compiler inlined `add` into open.
+struct PaletteList : ArenaList<PaletteListItem> {
+	Vtable list_class() const override;
+	Vtable class_vtable() const override;
+	void destroy(uint32_t flags) override;
+	uint32_t fill_item(PaletteListItem* item) override;
+	void free_item(PaletteListItem* item) override;
+	Palette* made; // the palette the last add made
+	CIV3_FIELDS(vtable, first, cursor, count, index, arena, made)
 };
-inline constexpr uint32_t PaletteListNode::size = sizeof(PaletteListNode);
+
+template <> Vtable ArenaList<PaletteListItem>::list_class() const;
+template <> Vtable ArenaList<PaletteListItem>::class_vtable() const;
+extern template struct ArenaListNode<PaletteListItem>;
+extern template struct ArenaList<PaletteListItem>;
 
 } // namespace civ3
 

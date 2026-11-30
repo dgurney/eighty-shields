@@ -20,7 +20,6 @@ uint32_t destroy(uint32_t index, uint8_t bit) {
 	if (old & bit) return 0;
 	destructed_sprites() = old | bit;
 	civ3::Sprite* sprite = &civ3::engine::engine_check_box_sprites()[static_cast<int32_t>(index)];
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	return (civ3::engine::sprite_release(sprite), 0u);
 }
 }

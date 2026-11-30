@@ -2,10 +2,10 @@
 // (Window + Surface), which the interface's controls and screens derive from.
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/regions.h"
 #include "civ3/engine/window_graphics.h"
+#include "civ3/engine/window_hooks.h"
 #include "civ3/engine/timer.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
@@ -13,13 +13,16 @@
 #include "civ3/guest/view.h"
 #include "civ3/engine/drawing.h"
 
+#include <memory>
+
 namespace civ3 {
 
 struct ScrollBar;
 
 // Circular linked list of child controls owned by a Window.
 struct ControlList {
-	vptr vtable;                   // 0x00
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	struct ControlNode* first;   // 0x04
 	struct ControlNode* cursor;  // 0x08
 	int32_t count;                     // 0x0c
@@ -31,12 +34,109 @@ struct ControlList {
 };
 
 // Base UI window (0x274 bytes); geometry in screen pixels.
-struct Window {
-	vptr vtable;                       // 0x000
-	uint8_t pad0[0x00c - 0x004];
-	void* opened_hook;           // 0x00c, notified at slot 0x1c on open
-	void* closed_hook;           // 0x010, notified at slot 0x1c on close
-	struct WindowEventHook* event_hooks[34]; // 0x014
+struct Window : WindowHooks {
+	Vtable class_vtable() const override;
+	// The supplied companion receives the window being created at slot 0x170.
+	virtual uint32_t attach_window(Window*);
+	virtual Window* inherited_scroll_bar();
+	virtual Window* detach_scroll_bar(Window*);
+	void delete_instance(uint32_t) override;
+	virtual uint32_t is_running_modal();
+	virtual uint32_t input_wheel(int32_t, int32_t, int32_t);
+	virtual uint32_t input_move(int32_t, int32_t, uint32_t);
+	virtual void input_leave(int32_t, int32_t);
+	virtual void input_key(uint32_t, uint32_t);
+	virtual uint32_t input_character(uint32_t);
+	virtual void input_left_down(uint32_t, int32_t, int32_t, uint32_t);
+	virtual uint32_t input_left_up(int32_t, int32_t, uint32_t);
+	virtual void input_right_down(uint32_t, int32_t, int32_t, uint32_t);
+	virtual uint32_t input_right_up(int32_t, int32_t, uint32_t);
+	virtual int32_t hit_frame(int32_t, int32_t);
+	// Button input notifies its parent with the control ID.
+	virtual void button_hovered(int32_t, uint32_t);
+	virtual uint32_t button_repeated(int32_t);
+	virtual void button_released(int32_t);
+	virtual void button_pressed(int32_t);
+	virtual void button_state(int32_t, int32_t);
+	virtual uint32_t draw_button_text(Window*, const char*, int32_t);
+	virtual void menu_to_screen(int32_t*, int32_t*);
+	virtual void advisor_screen_made();
+	virtual uint32_t invoke_button(int32_t);
+	virtual void advance_focus();
+	virtual uint32_t region_mouse_move(uint32_t, uint32_t, UiRect*);
+	virtual void mouse_move(uint32_t, uint32_t);
+	virtual void alternate_mouse_move(uint32_t, uint32_t);
+	virtual uint32_t follow_number_link(uint32_t, int32_t);
+	virtual uint32_t follow_name_link(uint32_t, const char*);
+	virtual uint32_t release_key(uint32_t);
+	virtual uint32_t press_key(uint32_t);
+	// The file window creates its bar (0x004a0940); the base answers zero.
+	virtual ScrollBar* make_scroll_bar();
+	// The base returns its argument (0x004115f0), the file window zero.
+	virtual uint32_t translate_control_value(uint32_t);
+	// A parent may paint a child's background (check_box_paint).
+	virtual uint32_t draw_control_background(Window*);
+	virtual uint32_t draw_control_row(Window*, int32_t, uint32_t, UiRect*);
+	// Window input routes these slots with the pointer's client coordinates.
+	virtual uint32_t left_button_up(int32_t, int32_t);
+	virtual uint32_t left_button_down(int32_t, int32_t);
+	virtual uint32_t left_double_click(int32_t, int32_t);
+	// list_box_scroll reads a signed operation and position at slot 0xe8.
+	virtual uint32_t scroll_tracked(int32_t, int32_t);
+	virtual uint32_t scroll_moved(int32_t, int32_t);
+	// list_box_select_row reports the selected ID, then the ID and notice flag.
+	virtual void list_selection_notice(int32_t, uint32_t);
+	virtual void list_selection(int32_t);
+	virtual void list_row_notice(int32_t, uint32_t);
+	virtual void list_row_chosen(int32_t);
+	virtual void adjust_resize(int32_t*, int32_t*, uint32_t*);
+	virtual void resized(uint32_t, uint32_t);
+	virtual uint32_t has_drawing_surface();
+	virtual void draw_frame();
+	virtual void draw_frame_surfaces(int32_t);
+	virtual void present_frame_part(Surface*, int32_t);
+	virtual void paint_surface(UiRect*);
+	virtual void paint_frame(UiRect*, int32_t);
+	virtual uint32_t close();
+	virtual void closing();
+	virtual uint32_t end_modal();
+	virtual void focus(Window*);
+	virtual uint32_t key_down(uint32_t, int32_t);
+	virtual uint32_t open(uint32_t);
+	virtual void opening();
+	virtual void paint();
+	virtual uint32_t present();
+	virtual uint32_t refresh();
+	virtual void released();
+	virtual void reset();
+	virtual uint32_t resize(int32_t, int32_t, uint32_t, uint32_t);
+	virtual int32_t run(uint32_t, uint32_t, uint32_t);
+	// Modal loop overload taking (flags, poll_callback, companion_window).
+	virtual int32_t run_polled(uint32_t, Code<uint32_t()>, Window*);
+	virtual void set_focus(uint32_t);
+	// The size conversions at 0x00606430 and 0x00606500 use this extent.
+	virtual uint32_t frame_extent();
+	virtual uint32_t region_left_double_click(uint32_t, uint32_t, UiRect*);
+	virtual void alternate_left_double_click(uint32_t, uint32_t);
+	virtual uint32_t region_right_double_click(uint32_t, uint32_t, UiRect*);
+	virtual void right_double_click(uint32_t, uint32_t);
+	virtual void alternate_right_double_click(uint32_t, uint32_t);
+	virtual uint32_t region_left_up(uint32_t, uint32_t, UiRect*);
+	virtual void alternate_left_up(uint32_t, uint32_t);
+	virtual uint32_t region_left_down(uint32_t, uint32_t, UiRect*);
+	virtual void alternate_left_down(uint32_t, uint32_t);
+	virtual uint32_t region_left_released(uint32_t, uint32_t, UiRect*);
+	virtual uint32_t left_released(int32_t, int32_t);
+	virtual void alternate_left_released(uint32_t, uint32_t);
+	virtual uint32_t region_right_up(uint32_t, uint32_t, UiRect*);
+	virtual void right_up(uint32_t, uint32_t);
+	virtual void alternate_right_up(uint32_t, uint32_t);
+	virtual uint32_t region_right_down(uint32_t, uint32_t, UiRect*);
+	virtual void right_down(uint32_t, uint32_t);
+	virtual void alternate_right_down(uint32_t, uint32_t);
+	virtual uint32_t region_right_released(uint32_t, uint32_t, UiRect*);
+	virtual void right_released(uint32_t, uint32_t);
+	virtual void alternate_right_released(uint32_t, uint32_t);
 	uint32_t flags;                    // 0x09c
 	uint32_t style;                    // 0x0a0, Window::Style
 	uint32_t blit_alpha;               // 0x0a4, also used by hit testing
@@ -102,8 +202,7 @@ struct Window {
 	uint32_t unknown_268;              // 0x268
 	Window* scroll_v;            // 0x26c
 	Window* scroll_h;            // 0x270
-	Vtable& vfptr() { return vtable; }
-	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
+	CIV3_FIELDS(vtable, hook4, hook8, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
 	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
 	            blit_alpha, blit_filter, blit_shade, routing_root, routing_related, frame_surfaces, companion, caption_buttons,
@@ -141,120 +240,60 @@ struct Window {
 		focus_slot = 0x130,
 		reset_slot = 0x170,
 	};
-	// The supplied companion receives the window being created at slot 0x170.
-	CIV3_VIRTUAL(attach_window, 0x170, uint32_t(Window*))
-	CIV3_VIRTUAL(inherited_scroll_bar, 0x18, Window*())
-	CIV3_VIRTUAL(detach_scroll_bar, 0x1c, Window*(Window*))
-	CIV3_VIRTUAL(delete_instance, 0, void(uint32_t))
-	CIV3_VIRTUAL(is_running_modal, 0x118, uint32_t())
-	CIV3_VIRTUAL(input_wheel, 0x64, uint32_t(int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(input_move, 0x68, uint32_t(int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(input_leave, 0x70, void(int32_t, int32_t))
-	CIV3_VIRTUAL(input_key, 0x148, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(input_character, 0x14c, uint32_t(uint32_t))
-	CIV3_VIRTUAL(input_left_down, 0x150, void(uint32_t, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(input_left_up, 0x154, uint32_t(int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(input_right_down, 0x158, void(uint32_t, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(input_right_up, 0x15c, uint32_t(int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(hit_frame, 0x144, int32_t(int32_t, int32_t))
-	// Button input notifies its parent with the control ID.
-	CIV3_VIRTUAL(button_hovered, 0xc4, void(int32_t, uint32_t))
-	CIV3_VIRTUAL(button_repeated, 0xc8, uint32_t(int32_t))
-	CIV3_VIRTUAL(button_released, 0xcc, void(int32_t))
-	CIV3_VIRTUAL(button_pressed, 0xd0, void(int32_t))
-	CIV3_VIRTUAL(button_state, 0xd8, void(int32_t, int32_t))
-	CIV3_VIRTUAL(draw_button_text, 0x14, uint32_t(Window*, const char*, int32_t))
-	CIV3_VIRTUAL(menu_to_screen, 0x180, void(int32_t*, int32_t*))
-	CIV3_VIRTUAL(advisor_screen_made, 0x184, void())
-	CIV3_VIRTUAL(invoke_button, 0xd4, void(int32_t))
-	CIV3_VIRTUAL(advance_focus, 0x12c, void())
-	CIV3_VIRTUAL(region_mouse_move, 0x50, uint32_t(uint32_t, uint32_t, UiRect*))
-	CIV3_VIRTUAL(mouse_move, 0x6c, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(alternate_mouse_move, 0xa0, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(follow_number_link, 0x160, uint32_t(uint32_t, int32_t))
-	CIV3_VIRTUAL(follow_name_link, 0x164, uint32_t(uint32_t, const char*))
-	CIV3_VIRTUAL(release_key, 0x94, uint32_t(uint32_t))
-	CIV3_VIRTUAL(press_key, 0x90, uint32_t(uint32_t))
-	// The file window creates its bar (0x004a0940); the base answers zero.
-	CIV3_VIRTUAL(make_scroll_bar, 0x20, ScrollBar*())
-	// The base returns its argument (0x004115f0), the file window zero.
-	CIV3_VIRTUAL(translate_control_value, 0x24, uint32_t(uint32_t))
-	// A parent may paint a child's background (check_box_paint).
-	CIV3_VIRTUAL(draw_control_background, 0x28, uint32_t(Window*))
-	CIV3_VIRTUAL(draw_control_row, 0x2c, uint32_t(Window*, int32_t, uint32_t, UiRect*))
-	// Window input routes these slots with the pointer's client coordinates.
-	CIV3_VIRTUAL(left_button_up, 0x74, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(left_button_down, 0x78, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(left_double_click, 0x98, uint32_t(int32_t, int32_t))
-	// list_box_scroll reads a signed operation and position at slot 0xe8.
-	CIV3_VIRTUAL(scroll_tracked, 0xe4, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(scroll, 0xe8, uint32_t(int32_t, int32_t))
-	// list_box_select_row reports the selected ID, then the ID and notice flag.
-	CIV3_VIRTUAL(list_selection_notice, 0x100, void(int32_t, uint32_t))
-	CIV3_VIRTUAL(list_selection, 0x104, void(int32_t))
-	CIV3_VIRTUAL(list_row_notice, 0x108, void(int32_t, uint32_t))
-	CIV3_VIRTUAL(list_row_chosen, 0x10c, void(int32_t))
-	CIV3_VIRTUAL(adjust_resize, 0x54, void(int32_t*, int32_t*, uint32_t*))
-	CIV3_VIRTUAL(resized, 0x5c, void(uint32_t, uint32_t))
-	CIV3_VIRTUAL(has_drawing_surface, 0x120, uint32_t())
-	CIV3_VIRTUAL(draw_frame, 0x134, void())
-	CIV3_VIRTUAL(draw_frame_surfaces, 0x138, void(int32_t))
-	CIV3_VIRTUAL(present_frame_part, 0x11c, void(Surface*, int32_t))
-	CIV3_VIRTUAL(paint_surface, 0x13c, void(UiRect*))
-	CIV3_VIRTUAL(paint_frame, 0x140, void(UiRect*, int32_t))
 
 	enum Open : uint32_t {
 		no_paint = 0x1,
 		no_fit = 0x2,
 		no_register = 0x4,
 	};
-	CIV3_VIRTUAL(close, close_slot, uint32_t())
-	CIV3_VIRTUAL(closing, closing_slot, void())
-	CIV3_VIRTUAL(end_modal, end_modal_slot, uint32_t())
-	CIV3_VIRTUAL(focus, focus_slot, void(Window*))
-	CIV3_VIRTUAL(key_down, key_down_slot, uint32_t(uint32_t, int32_t))
-	CIV3_VIRTUAL(open, open_slot, uint32_t(uint32_t))
-	CIV3_VIRTUAL(opening, opening_slot, void())
-	CIV3_VIRTUAL(paint, paint_slot, void())
-	CIV3_VIRTUAL(present, present_slot, uint32_t())
-	CIV3_VIRTUAL(refresh, refresh_slot, uint32_t())
-	CIV3_VIRTUAL(released, released_slot, void())
-	CIV3_VIRTUAL(reset, reset_slot, void())
-	CIV3_VIRTUAL(resize, resize_slot, uint32_t(int32_t, int32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(run, run_slot, int32_t(uint32_t, uint32_t, uint32_t))
-	// Modal loop overload taking (flags, poll_callback, companion_window).
-	CIV3_VIRTUAL(run_polled, run_slot, int32_t(uint32_t, Code<uint32_t()>, Window*))
-	CIV3_VIRTUAL(set_focus, set_focus_slot, void(uint32_t))
 };
 
 // Window with an engine Surface (0x574 bytes, constructor 0x00601e20).
-struct Form {
-	Window window;              // 0x000
-	Surface surface;            // 0x274
+struct Form : Window, Surface {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t follow_number_link(uint32_t, int32_t) override;
+	uint32_t follow_name_link(uint32_t, const char*) override;
+	uint32_t has_drawing_surface() override;
+	void draw_frame() override;
+	void draw_frame_surfaces(int32_t) override;
+	void paint_surface(UiRect*) override;
+	uint32_t present() override;
+	uint32_t refresh() override;
+	uint32_t resize(int32_t, int32_t, uint32_t, uint32_t) override;
+	virtual void draw_caption(const char*, Surface*);
+	Window* delegate_window() override;
+	void delete_owned(uint32_t) override;
 	Sprite* frame_sprites[15];   // 0x52c, corners, edges, and caption controls
 	Surface* background_surface; // 0x568
 	Code<void(struct Form*, const char*, Surface*)> background_hook; // 0x56c, cdecl
 	Code<void()> draw_hook;            // 0x570, thiscall, called before paint on refresh
-	CIV3_FIELDS(window, surface, frame_sprites, background_surface, background_hook, draw_hook)
-	CIV3_VIRTUAL(draw_caption, 0x168, void(const char*, Surface*))
+	CIV3_FIELDS(vtable, hook4, hook8, opened_hook, closed_hook, event_hooks, frame_sprites, background_surface,
+	            background_hook, draw_hook)
 
-	static const uint32_t surface_at;
-
-	static Form* from_surface(Surface* surface) {
-		return civ3::containing<Form*>(surface, surface_at);
-	}
-
-	// Adjusts a virtual-base Form subobject pointer via its preceding vtordisp.
-	static Form* of_vtordisp(Form* self) { return civ3::adjusted_this(self); }
+	// The form whose surface `surface` is.
+	static Form* from_surface(Surface* surface) { return static_cast<Form*>(surface); }
 };
-inline constexpr uint32_t Form::surface_at = offsetof(Form, surface);
+
+// A window in the host's storage, zeroed as the original's frame or heap is
+// where it was made, freed once its own destructor has ended it: the
+// windows' classes have no virtual destructor to delete them through.
+template <class T> struct WindowStorage {
+	void operator()(T* window) const {
+		window->T::~T();
+		::operator delete(window);
+	}
+};
+template <class T> using OwnedWindow = std::unique_ptr<T, WindowStorage<T>>;
+template <class T> OwnedWindow<T> make_owned_window() { return OwnedWindow<T>(new T()); }
 
 } // namespace civ3
 
 namespace civ3::engine {
 uint32_t window_set_cursor_image(Window* window, Sprite* image, int32_t x, int32_t y);
 uint32_t window_shown(civ3::Window* window);
-template <class V> inline bool is_window_shown(V* screen) { return window_shown(civ3::cast<Window*>(screen)) != 0; }
+template <class V> inline bool is_window_shown(V* screen) { return window_shown(static_cast<Window*>(screen)) != 0; }
 void window_to_screen(Window* window, int32_t* x, int32_t* y);
 void window_set_border(Window* window, int32_t border);
 void window_invalidate(civ3::Window* window, civ3::UiRect* rect);

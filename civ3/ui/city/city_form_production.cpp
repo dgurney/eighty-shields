@@ -72,13 +72,12 @@ namespace {
 CIV3_LITERAL(turns_never, int32_t, 9999);
 
 // The surface of a form, or none for none, as the casts compile to.
-Surface* surface_of(Form* form) { return form ? civ3::cast<Surface*>(form->surface) : nullptr; }
+Surface* surface_of(Form* form) { return form ? static_cast<Surface*>(&*form) : nullptr; }
 
 // The jgl surface of a form's surface, which its size is asked of.
 JglSurface* jgl_of(Surface* surface) { return civ3::cast<JglSurface*>(surface->jgl_surface); }
 
-// A list's virtual bases, by its vbtable from its vbptr: its form and its
-// list part.
+// A list's virtual bases: its form and its list part.
 Form* list_form(TaggedListBox* list) { return list->box()->window(); }
 ListBoxBase* list_part(TaggedListBox* list) { return list->box()->base(); }
 
@@ -116,15 +115,15 @@ void set_list_fonts(ListBoxBase* part) {
 constexpr uint32_t chosen_color = 0x800001d7u;
 
 // The production queue's window's surface.
-Surface* queue_surface(CityForm* self) { return &self->queue_window.surface; }
+Surface* queue_surface(CityForm* self) { return &self->queue_window; }
 
 // A text of the queue's title drawn centred into its window's surface.
 void draw_queue_title(CityForm* self, DrawingFont* font, char* title) {
-	Surface* surface = &self->queue_window.surface;
+	Surface* surface = &self->queue_window;
 	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
 	// The original reads the rectangle without a test, as the queue's window
 	// always has a jgl surface.
-	UiRect* rect = jgl ? jgl->bounds() : nullptr;
+	UiRect* rect = jgl ? jgl->bounds_rect() : nullptr;
 	if (!title) return;
 	const int32_t width = rect->right - rect->left;
 	civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(title));
@@ -132,7 +131,7 @@ void draw_queue_title(CityForm* self, DrawingFont* font, char* title) {
 
 // The queue's bar drawn below its list.
 void draw_queue_bar(CityForm* self) {
-	const int32_t bottom = list_form(&self->queue_list)->window.area_bottom;
+	const int32_t bottom = list_form(&self->queue_list)->area_bottom;
 	civ3::engine::sprite_draw(&self->queue_bar, queue_surface(self), 3, static_cast<uint32_t>(bottom + 0xa), nullptr);
 }
 
@@ -154,12 +153,12 @@ void city_form_button(CityForm* self, int32_t id) {
 	    (civ3::net::is_multiplayer() || !(static_cast<uint8_t>(static_cast<uint32_t>(civ3::game::has_debug_bit(&the_game(), 4))) != 0)) &&
 	    id != CityForm::close_id && id != CityForm::city_view_id)
 		return;
-	const auto redraw = [&] { civ3::cast<::civ3::Window*>(self)->refresh(); };
+	const auto redraw = [&] { static_cast<::civ3::Window*>(self)->refresh(); };
 	switch (id) {
 	case CityForm::production_id:
 		if (self->list_shown) {
 			civ3::game::play_sound_effect(8);
-			civ3::cast<::civ3::Window*>(self->queue_window)->close();
+			static_cast<::civ3::Window*>(&self->queue_window)->close();
 			city_form_close_production(self);
 			city_form_close_queue(self);
 		} else {
@@ -208,7 +207,7 @@ void city_form_button(CityForm* self, int32_t id) {
 		// The strategic resources the city has, with the player's count of
 		// each (its spare copies and this one), as a popup of pictures, ten
 		// rows a column.
-		Popup* popup = civ3::cast<Popup*>(get_popup_form());
+		Popup* popup = static_cast<Popup*>(get_popup_form());
 		civ3::ui::popup_clear_choices(popup, 0, 0);
 		civ3::ui::popup_set_position(popup, Popup::keep, 0x28);
 		civ3::ui::popup_set_title(popup, self->section_labels[CityForm::resources_label]);
@@ -282,7 +281,7 @@ uint32_t city_form_draw_production_text(Form* form, int32_t, int32_t, UiRect* bo
 	// past the left.
 	const int32_t half = (box->right - box->left) / 2;
 	rect->right = half;
-	Surface* surface = &form->surface;
+	Surface* surface = form;
 	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, line.ptr()));
 	if (width < half - rect->left)
 		civ3::set_rect(rect, civ3::get_rect(rect).inflated(0, static_cast<uint32_t>(-12)));
@@ -303,9 +302,9 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	const auto jgl = [&] { return jgl_of(queue_surface(self)); };
-	const int32_t height = jgl() ? static_cast<int32_t>(civ3::cast<civ3::engine::WindowSurface*>(jgl())->height()) : 0;
-	const int32_t bottom = height - list_form(&self->queue_list)->window.area_bottom - 0x1e;
-	const int32_t width = jgl() ? static_cast<int32_t>(civ3::cast<civ3::engine::WindowSurface*>(jgl())->width()) : 0;
+	const int32_t height = jgl() ? static_cast<int32_t>(civ3::cast<civ3::engine::WindowSurface*>(jgl())->get_height()) : 0;
+	const int32_t bottom = height - list_form(&self->queue_list)->area_bottom - 0x1e;
+	const int32_t width = jgl() ? static_cast<int32_t>(civ3::cast<civ3::engine::WindowSurface*>(jgl())->get_width()) : 0;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = width - 10;
@@ -330,9 +329,9 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	list->count = 0;
 	tagged_list_box_set_rect(list, rect, 0u);
 	ListBox* box = list->box();
-	box->selecting() = 1;
-	box->row_draw() = ::civ3::code_of<&civ3::ui::city_form_draw_production_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
-	box->draw_entire_row() = ::civ3::code_of<&civ3::ui::city_form_draw_production_text>();
+	box->selecting = 1;
+	box->row_draw = ::civ3::code_of<&civ3::ui::city_form_draw_production_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	box->draw_entire_row = ::civ3::code_of<&civ3::ui::city_form_draw_production_text>();
 	ListBoxBase* part = list_part(list);
 	part->unknown_4c = 0x2a;
 	set_list_fonts(part);
@@ -340,16 +339,16 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	const uint32_t chosen = 0x80004210u;
 	civ3::ui::list_set_selected_text_style(part, static_cast<int32_t>(chosen), -1, 1, 1);
 	civ3::ui::list_set_alternate_text_style(part, static_cast<int32_t>(0x80000000u), -1, 1, 1);
-	box->unknown_18() = static_cast<int32_t>(chosen_color);
-	box->unknown_40() = 0;
-	box->row_color() = ~0u;
-	box->unknown_20() = 0;
+	box->unknown_18 = static_cast<int32_t>(chosen_color);
+	box->unknown_40 = 0;
+	box->row_color = ~0u;
+	box->unknown_20 = 0;
 	part->unknown_b8 = 0;
 	part->text_indent = 0x20;
 	part->gap = 0;
 	part->height = rect->bottom - rect->top;
-	box->on_select() = ::civ3::code_of<&civ3::ui::city_form_production_choose>();
-	list_form(list)->window.flags |= list_flag_80000 | ListBox::scrolls_down;
+	box->on_select = ::civ3::code_of<&civ3::ui::city_form_production_choose>();
+	list_form(list)->flags |= list_flag_80000 | ListBox::scrolls_down;
 	const auto add = [&](int32_t id, uint32_t type, uint32_t value) {
 		char* const text = city_form_order_text(self, id, 1, static_cast<int32_t>(type));
 		if (!text) return;
@@ -406,11 +405,11 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	for (int32_t b = 0; b < building_count(); ++b)
 		if (buildings[b].spaceship_part != -1) add_building(b);
 	// Attached to the queue's window, beside the queue; nothing chosen.
-	const int32_t top = list_form(&self->queue_list)->window.area_bottom + 0x14;
-	part->attach_to(&self->queue_window.window, 5, top, 0x20);
+	const int32_t top = list_form(&self->queue_list)->area_bottom + 0x14;
+	part->attach_to(&self->queue_window, 5, top, 0x20);
 	list_box_select_row(list->box(), -1, 1);
-	list_form(list)->window.flags |= list_flag_80000;
-	civ3::cast<::civ3::Window*>(list_form(list))->open(0);
+	list_form(list)->flags |= list_flag_80000;
+	static_cast<::civ3::Window*>(list_form(list))->open(0);
 	self->list_shown = 1;
 }
 
@@ -422,7 +421,7 @@ void city_form_queue_fill(CityForm* self) {
 	const int32_t count = city()->queue_count;
 	const int32_t more = count != City::queue_capacity ? 1 : 0;
 	JglSurface* jgl = jgl_of(queue_surface(self));
-	const int32_t width = jgl ? static_cast<int32_t>(jgl->width()) : 0;
+	const int32_t width = jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = width - 10;
@@ -435,7 +434,7 @@ void city_form_queue_fill(CityForm* self) {
 	list->count = 0;
 	tagged_list_box_set_rect(list, rect, 0u);
 	ListBox* box = list->box();
-	box->selecting() = 1;
+	box->selecting = 1;
 	ListBoxBase* part = list_part(list);
 	part->unknown_4c = queue_row_height;
 	set_list_fonts(part);
@@ -444,10 +443,10 @@ void city_form_queue_fill(CityForm* self) {
 	civ3::ui::list_set_alternate_text_style(part, static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	part->height = rect->bottom - rect->top;
 	const uint32_t chosen = chosen_color;
-	box->unknown_40() = 0;
-	box->unknown_18() = static_cast<int32_t>(chosen);
-	box->row_color() = ~0u;
-	box->unknown_20() = 0;
+	box->unknown_40 = 0;
+	box->unknown_18 = static_cast<int32_t>(chosen);
+	box->row_color = ~0u;
+	box->unknown_20 = 0;
 	part->unknown_b8 = 0;
 	part->text_indent = 8;
 	part->gap = 0;
@@ -470,7 +469,7 @@ void city_form_queue_fill(CityForm* self) {
 		}
 		tagged_list_box_add(list, civ3::cast<const char*>(civ3::temp_str().ptr()), k, 0u, 0u);
 	}
-	part->attach_to(&self->queue_window.window, 5, 0x20, 0x20);
+	part->attach_to(&self->queue_window, 5, 0x20, 0x20);
 	if (city()->queue_count == 0) city()->queue_row = 0;
 	const int32_t rows = part->rows.count;
 	if (city()->queue_row > rows) {
@@ -479,11 +478,11 @@ void city_form_queue_fill(CityForm* self) {
 	} else {
 		list_box_select_row(list->box(), city()->queue_row, 1);
 	}
-	box->on_select() = ::civ3::code_of<&civ3::ui::city_form_queue_choose>().as<void(int32_t)>();
-	list_form(list)->window.flags |= list_flag_80000;
+	box->on_select = ::civ3::code_of<&civ3::ui::city_form_queue_choose>().as<void(int32_t)>();
+	list_form(list)->flags |= list_flag_80000;
 	self->queue_shown = 1;
-	civ3::cast<::civ3::Window*>(list_form(list))->open(0);
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(list_form(list))->open(0);
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void city_form_queue_open(CityForm* self) {
@@ -491,11 +490,11 @@ void city_form_queue_open(CityForm* self) {
 	civ3::engine::sprite_draw(&self->queue_box, queue_surface(self), 0, 0, nullptr);
 	DrawingFont* font = civ3::ui::font_get(0xa, 1);
 	draw_queue_title(self, font, self->queue_texts[0]);
-	civ3::cast<::civ3::Window*>(window)->open(0);
+	static_cast<::civ3::Window*>(window)->open(0);
 	if (!self->queue_shown) city_form_queue_fill(self);
 	city_form_production_open(self, 1u);
 	draw_queue_bar(self);
-	civ3::cast<::civ3::Window*>(window)->present();
+	static_cast<::civ3::Window*>(window)->present();
 }
 
 void city_list_relabel(TaggedListBox* self, uint32_t alternate) {
@@ -527,26 +526,26 @@ uint32_t city_form_key_up_down(CityForm* self, uint32_t key, uint32_t down) {
 			shift = held;
 			city_list_relabel(&self->production_list, alternate);
 			city_form_list_refresh(&self->production_list);
-			civ3::cast<::civ3::Window*>(list_form(&self->production_list))->close();
-			civ3::cast<::civ3::Window*>(list_form(&self->queue_list))->close();
+			static_cast<::civ3::Window*>(list_form(&self->production_list))->close();
+			static_cast<::civ3::Window*>(list_form(&self->queue_list))->close();
 			civ3::engine::sprite_draw(&self->queue_box, queue_surface(self), 0, 0, nullptr);
 			DrawingFont* font = civ3::ui::font_get(0xa, 1);
 			const uint32_t color = color_held ? 0x80007c00u : 0x80000000u;
 			civ3::engine::surface_set_style0(queue_surface(self), color, ~0u, 2, 2);
 			draw_queue_title(self, font, title);
-			civ3::cast<::civ3::Window*>(list_form(&self->production_list))->open(0);
-			civ3::cast<::civ3::Window*>(list_form(&self->queue_list))->open(0);
+			static_cast<::civ3::Window*>(list_form(&self->production_list))->open(0);
+			static_cast<::civ3::Window*>(list_form(&self->queue_list))->open(0);
 			draw_queue_bar(self);
 		};
-		if ((key & shift_key) && civ3::engine::window_shown(civ3::cast<civ3::Window*>(window)) && !shift) {
+		if ((key & shift_key) && civ3::engine::window_shown(static_cast<civ3::Window*>(window)) && !shift) {
 			if (down) relabel(true, 0, 1, self->queue_texts[1]);
-		} else if (!down && shift && civ3::engine::window_shown(civ3::cast<civ3::Window*>(window))) {
+		} else if (!down && shift && civ3::engine::window_shown(static_cast<civ3::Window*>(window))) {
 			relabel(false, 1, 0, self->queue_texts[0]);
 		}
 		if (!civ3::net::is_multiplayer() && the_tutorial().on)
 			civ3::ui::tutorial_key_check();
 	}
-	return civ3::engine::window_route_key(civ3::cast<civ3::Window*>(self), key, down);
+	return civ3::engine::window_route_key(static_cast<civ3::Window*>(self), key, down);
 }
 
 void city_form_wheel(CityForm* self, int32_t delta, int32_t x, int32_t y) {
@@ -560,12 +559,12 @@ void city_form_wheel(CityForm* self, int32_t delta, int32_t x, int32_t y) {
 		if (self->first_unit_row >= self->units_rows) return;
 		++self->first_unit_row;
 	}
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void city_form_units_scroll(CityForm* self, int32_t, int32_t position) {
 	self->first_unit_row = position;
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 char* city_form_order_text(CityForm* self, int32_t id, int32_t use_stored, int32_t type) {

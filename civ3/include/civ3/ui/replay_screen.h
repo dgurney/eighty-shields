@@ -22,17 +22,26 @@
 
 namespace civ3 {
 
-struct ReplayScreen {
+struct ReplayScreen : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	Sprite background;          // 0x0574, Art\Replay\replay_background.pcx
 	// The buttons' pictures, Art\Replay\replay_nav.pcx's: by button
 	// (ReplayScreen::Place's order of the pictures, buttons_at) its three
 	// states, plain, under the mouse and on (playing's), a sprite each.
 	Sprite buttons[15];         // 0x05a0
 	Sprite progress;            // 0x0834, Art\Replay\replay_progressbar.pcx
-	Picker picker;    // 0x0860, a Picker of the histograph's measures, vtable replay_picker_vtable
+	ReplayPicker picker; // 0x0860, a picker of the histograph's measures
 	// The turn shown, a turn of the replay log, or none until the screen
 	// next finds the log's first (replay_first_turn_caught_up).
 	ReplayTurn* turn;            // 0x3d1c
@@ -55,7 +64,7 @@ struct ReplayScreen {
 	uint8_t playing;                   // 0x51df, play steps a turn each half second
 	Window* popup_form;          // 0x51e0, get_popup_form's
 	MapView view;               // 0x51e4, laid out at 426 by 202 (0x0058cbd1)
-	CIV3_FIELDS(form, background, buttons, progress, picker, turn, events, exit, locate, rects, left, top, hovered, tipped,
+	CIV3_FIELDS(background, buttons, progress, picker, turn, events, exit, locate, rects, left, top, hovered, tipped,
 	            stepped_at, rows, popup_at, popup_open, drawn, closing, playing, popup_form, view)
 
 	Picker* the_picker() { return &picker; }

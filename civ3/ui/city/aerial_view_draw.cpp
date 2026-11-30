@@ -115,14 +115,14 @@ namespace {
 // The drawing calls, each `depth` below the caller's esp, under the locals
 // of its frame.
 void draw(AerialView* self, Sprite* sprite, int32_t x, int32_t y) {
-	civ3::engine::sprite_draw(sprite, &self->form.surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	civ3::engine::sprite_draw(sprite, self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 void draw_direct(AerialView* self, Sprite* sprite, int32_t x, int32_t y) {
-	civ3::engine::sprite_draw_direct(sprite, &self->form.surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
+	civ3::engine::sprite_draw_direct(sprite, self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 }
 // A shadow, through the shade tables.
 void draw_shadow(AerialView* self, Sprite* sprite, int32_t x, int32_t y) {
-	civ3::engine::sprite_draw_filtered(sprite, &self->form.surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::the_scenario().explosion_palette, nullptr);
+	civ3::engine::sprite_draw_filtered(sprite, self, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::the_scenario().explosion_palette, nullptr);
 }
 // The building's index in the hit map's pixels.
 void draw_hit(AerialView* self, Sprite* sprite, int32_t x, int32_t y, int32_t b) {

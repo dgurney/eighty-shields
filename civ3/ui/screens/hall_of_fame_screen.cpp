@@ -112,11 +112,11 @@ void draw_temp_with(Surface* surface, DrawingFont* with, int32_t x, int32_t y) {
 	civ3::engine::surface_draw_text_at(surface, with, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
 }
 
-void refresh(HallOfFame* self) { civ3::cast<::civ3::Window*>(self)->refresh(); }
+void refresh(HallOfFame* self) { static_cast<::civ3::Window*>(self)->refresh(); }
 // The form closed as its button, its key and its corner close it.
 void close(HallOfFame* self) {
-	civ3::cast<::civ3::Window*>(self)->end_modal();
-	civ3::cast<::civ3::Window*>(self)->close();
+	static_cast<::civ3::Window*>(self)->end_modal();
+	static_cast<::civ3::Window*>(self)->close();
 }
 
 // The nodes of a list from its first, counted with its cursor, which ends
@@ -199,11 +199,11 @@ bool hall_set_up(HallOfFame* self) {
 	civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
 	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1, 1);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
-	civ3::engine::window_create(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>((sw - width) / 2), static_cast<uint32_t>((sh - height) / 2), static_cast<uint32_t>(width), static_cast<uint32_t>(height), nullptr, 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
-	civ3::engine::window_set_host(civ3::cast<civ3::Window*>(self));
-	civ3::engine::window_show(civ3::cast<civ3::Window*>(self));
-	civ3::engine::window_set_host(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
-	civ3::engine::window_show(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
+	civ3::engine::window_create(static_cast<civ3::Form*>(self), static_cast<uint32_t>((sw - width) / 2), static_cast<uint32_t>((sh - height) / 2), static_cast<uint32_t>(width), static_cast<uint32_t>(height), nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_set_host(static_cast<civ3::Window*>(self));
+	civ3::engine::window_show(static_cast<civ3::Window*>(self));
+	civ3::engine::window_set_host(static_cast<civ3::Window*>(&civ3::the_main_screen()));
+	civ3::engine::window_show(static_cast<civ3::Window*>(&civ3::the_main_screen()));
 	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) (*civ3::cast<uint8_t*>(label(self, k))) = 0;
 	civ3::engine::text_reader_init(reader, HallOfFame::label_size);
 	const char* const labels_file(::civ3::image_strings::labels_file());
@@ -223,7 +223,7 @@ bool hall_set_up(HallOfFame* self) {
 	button->images[0] = close_sprite;
 	button->images[1] = &close_button_sprites()[1];
 	button->images[2] = &close_button_sprites()[2];
-	Surface* part = &self->form.surface;
+	Surface* part = self;
 	for (int32_t k = 0; k < civilization_count() - 1; ++k) {
 		HallRect* box = &self->civilizations[k];
 		box->left = civilization_x(k);
@@ -252,7 +252,6 @@ bool hall_set_up(HallOfFame* self) {
 	self->column = 0;
 	self->reversed = 0;
 	scores_read(self);
-	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 	civ3::engine::surface_destruct(surface);
 	return true;
@@ -260,25 +259,25 @@ bool hall_set_up(HallOfFame* self) {
 
 void hall_show(HallOfFame* self) {
 	hall_set_up(self);
-	ui::window_open(civ3::cast<Window*>(self), 0u);
+	ui::window_open(static_cast<Window*>(self), 0u);
 	civ3::ui::close_popups(0);
-	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
+	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 }
 
 void hall_draw(HallOfFame* self) {
-	Surface* surface = self ? civ3::cast<Surface*>(self->form.surface) : nullptr;
+	Surface* surface = self ? static_cast<Surface*>(&*self) : nullptr;
 	civ3::engine::opengl_init(&the_line_renderer(), surface);
-	civ3::engine::form_clear(civ3::cast<civ3::Form*>(self), white);
+	civ3::engine::form_clear(static_cast<civ3::Form*>(self), white);
 	civ3::engine::sprite_draw(&self->background, surface, 0, 0, nullptr);
 	hall_draw_title(self);
 	hall_draw_civilizations(self);
 	hall_draw_table(self);
 	// The original's tail jump to the button's draw.
-	civ3::cast<::civ3::Window*>(self->button)->refresh();
+	static_cast<::civ3::Window*>(&self->button)->refresh();
 }
 
 void hall_draw_title(HallOfFame* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	civ3::Clip rect_storage{};
 	civ3::Clip* rect = &rect_storage;
 	set_font(surface, font(0x18));
@@ -298,7 +297,7 @@ void hall_draw_title(HallOfFame* self) {
 }
 
 void hall_draw_civilizations(HallOfFame* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	to_temp(label(self, HallOfFame::civilizations_head));
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	style(surface, black);
@@ -318,7 +317,7 @@ void hall_draw_civilizations(HallOfFame* self) {
 }
 
 void hall_draw_table(HallOfFame* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	LineRenderer* gl = &the_line_renderer();
 	hall_draw_heads(self);
 	DrawingFont* rows_font = font(0xc);
@@ -362,7 +361,7 @@ void hall_draw_table(HallOfFame* self) {
 }
 
 void hall_draw_heads(HallOfFame* self) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	// A font asked for and not used.
 	font(0xc, 4);
 	style(surface, chosen_color);
@@ -391,7 +390,7 @@ void hall_fill_shown(HallOfFame* self) {
 	shown->cursor = shown->first;
 	while (shown->cursor) {
 		shown->cursor = shown->cursor->next;
-		if (HighScore* first = civ3::cast<HighScore*>(shown->first)) first->delete_instance(1);
+		if (HighScore* first = shown->first) first->delete_with(1);
 		shown->first = shown->cursor;
 	}
 	const auto checked = [&] {
@@ -420,7 +419,7 @@ void hall_fill_shown(HallOfFame* self) {
 void scores_insert(HighScoreList* list, HighScore* from) {
 	HighScore* node = civ3::cast<HighScore*>(crt::operator_new(uint32_t{sizeof(HighScore)}));
 	if (node) {
-		node->vtable = CIV3_VTABLE(high_score_vtable);
+		new (node) HighScore;
 		node->name.assign(from->name.view());
 		node->race = from->race;
 		node->victory = from->victory;
@@ -542,7 +541,7 @@ void hall_left_down(HallOfFame* self, int32_t x, int32_t y) {
 	if (self->close_box.contains(x, y)) {
 		civ3::game::play_sound_effect(1);
 		close(self);
-		civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
+		civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 		return;
 	}
 	if (!self->check_box.contains(x, y)) return;
@@ -556,17 +555,15 @@ void hall_left_down(HallOfFame* self, int32_t x, int32_t y) {
 }
 
 HighScore* score_delete(HighScore* self, uint8_t flags) {
-	self->vtable = CIV3_VTABLE(high_score_vtable);
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
 HighScoreList* score_list_delete(HighScoreList* self, uint8_t flags) {
-	self->vtable = CIV3_VTABLE(high_score_list_vtable);
 	self->cursor = self->first;
 	while (self->cursor) {
 		self->cursor = self->cursor->next;
-		if (HighScore* first = civ3::cast<HighScore*>(self->first)) first->delete_instance(1);
+		if (HighScore* first = self->first) first->delete_with(1);
 		self->first = self->cursor;
 	}
 	if (flags & 1) crt::operator_delete(self);
@@ -682,7 +679,7 @@ void civ3::hall_of_fame::scores_read(HallOfFame* hall) {
 	constexpr uint32_t reading = 0x248;
 
 	HighScore* entry = &entry_storage;
-	entry->vtable = CIV3_VTABLE(high_score_vtable);
+	new (entry) HighScore;
 	entry->name[0] = 0;
 	entry->race = -1;
 	entry->score = -1;
@@ -695,7 +692,7 @@ void civ3::hall_of_fame::scores_read(HallOfFame* hall) {
 		list->cursor = list->first;
 		while (list->cursor) {
 			list->cursor = list->cursor->next;
-			if (list->first) list->first->delete_instance(1u);
+			if (list->first) list->first->delete_with(1u);
 			list->first = list->cursor;
 		}
 	}

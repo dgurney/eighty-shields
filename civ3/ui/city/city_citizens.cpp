@@ -117,8 +117,8 @@ void set_kind(Citizen* z, int32_t t) {
 // governor, a game popup at `at` (CANCELGOVCITIZENS): its choice.
 int32_t ask_governor(GamePopup* popup) {
 	construct_game_popup(popup);
-	popup->popup.set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
-	const int32_t chosen = popup_show(&popup->popup, 0, 0);
+	popup->set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
+	const int32_t chosen = popup_show(popup, 0, 0);
 	destroy_game_popup(popup);
 	return chosen;
 }
@@ -171,8 +171,8 @@ bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, 
 		GamePopup popup_storage{};
 		GamePopup* popup = &popup_storage;
 		construct_game_popup(popup);
-		popup->popup.set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
-		if (popup_show(&popup->popup, 0, 0) == 1) {
+		popup->set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
+		if (popup_show(popup, 0, 0) == 1) {
 			destroy_game_popup(popup);
 			return false;
 		}
@@ -222,7 +222,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
 	};
 	context_menu_construct(menu);
-	Popup* popup = civ3::cast<Popup*>(get_popup_form());
+	Popup* popup = static_cast<Popup*>(get_popup_form());
 	context_menu_create(menu, nullptr);
 	int32_t items = 0;
 	if (offer && citizen->status == 0) {

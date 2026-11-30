@@ -28,7 +28,7 @@ using civ3::NameList;
 // idiv's quotient, which traps as the original's does.
 
 ListBox* box_of(Form* form) { return ListBox::from_form(form); }
-civ3::Surface* surface_of(ListBox* b) { return &b->window()->surface; }
+civ3::Surface* surface_of(ListBox* b) { return b->window(); }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the
 // original's inlined seek: false, the cursor perhaps on the first, where
@@ -70,7 +70,7 @@ bool row_at(ListBox* b, int32_t x, int32_t y, int32_t& row) {
 		return true;
 	}
 	NameList* rows = &p->rows;
-	seek(rows, b->top() - 1);
+	seek(rows, b->top - 1);
 	int32_t k = 0;
 	for (int32_t left = rows->count; left > 0; --left) {
 		if (below < 0) break;
@@ -86,16 +86,16 @@ bool row_at(ListBox* b, int32_t x, int32_t y, int32_t& row) {
 
 // A row drawn by the box's own vtable, its place among those shown first.
 void draw_row(ListBox* b, int32_t row) {
-	civ3::list_box_shown_row() = row - b->top();
+	civ3::list_box_shown_row() = row - b->top;
 	b->draw_row(row);
 }
 
 void blit(ListBox* b) { civ3::engine::window_blit(b->window()); }
 
-civ3::Form* parent_of(ListBox* b) { return b->window()->window.parent; }
+civ3::Form* parent_of(ListBox* b) { return b->window()->parent; }
 
 void dispatch_to_parent(ListBox* b) {
-	civ3::engine::window_handling() = civ3::cast<civ3::Window*>(parent_of(b));
+	civ3::engine::window_handling() = static_cast<civ3::Window*>(parent_of(b));
 }
 
 uint32_t selected_id(ListBox* b) { return static_cast<uint32_t>(civ3::ui::list_box_selected_id(b->base())); }
@@ -118,11 +118,11 @@ uint32_t civ3::ui::list_box_mouse_move(Form* self, int32_t x, int32_t y) {
 	ListBoxBase* p = b->base();
 	if (p->rows.count == 0) return 0;
 	const int32_t old = p->hovered_row;
-	b->mouse_x() = x;
-	b->mouse_y() = y;
+	b->mouse_x = x;
+	b->mouse_y = y;
 	int32_t k;
 	if (!row_at(b, x, y, k)) return 0;
-	const int32_t row = b->top() + k;
+	const int32_t row = b->top + k;
 	if (row >= p->rows.count) return 0;
 	if (row == p->selected) {
 		if (p->hovered_row == -1) return 0;
@@ -130,11 +130,11 @@ uint32_t civ3::ui::list_box_mouse_move(Form* self, int32_t x, int32_t y) {
 		draw_row(b, old);
 	} else {
 		p->hovered_row = row;
-		if (b->look() & 1) civ3::ui::list_box_select_row(b, row, 1);
+		if (b->look & 1) civ3::ui::list_box_select_row(b, row, 1);
 		if (p->hovered_row == old) return 0;
 		if (old != -1) draw_row(b, old);
 		draw_row(b, p->hovered_row);
-		if (civ3::engine::feedback_on()) civ3::engine::feedback_play(b->unknown_44());
+		if (civ3::engine::feedback_on()) civ3::engine::feedback_play(b->unknown_44);
 	}
 	blit(b);
 	return 0;
@@ -149,15 +149,15 @@ uint32_t civ3::ui::list_box_mouse_down(Form* self, int32_t x, int32_t y) {
 	ListBoxBase* p = b->base();
 	dispatch_to_parent(b);
 	if (p->rows.count == 0) return 0;
-	b->mouse_x() = x;
-	b->mouse_y() = y;
+	b->mouse_x = x;
+	b->mouse_y = y;
 	int32_t k;
 	if (!row_at(b, x, y, k)) return 0;
-	if (k >= b->shown()) return 0;
-	const int32_t row = b->top() + k;
+	if (k >= b->shown) return 0;
+	const int32_t row = b->top + k;
 	NameList* rows = &p->rows;
 	if (row >= rows->count) return 0;
-	if (b->unknown_0c() && row != p->selected) {
+	if (b->unknown_0c && row != p->selected) {
 		if (!platform::input::is_key_down(platform::input::Key::control)) {
 			seek(rows, -1);
 			mark_next(rows, rows->count > 0 ? rows->count : 0, 0);
@@ -178,7 +178,7 @@ uint32_t civ3::ui::list_box_mouse_down(Form* self, int32_t x, int32_t y) {
 	}
 	civ3::ui::list_box_select_row(b, row, 1);
 	if (p->flags & ListBoxBase::tells_parent)
-		if (civ3::Window* parent = civ3::cast<Window*>(parent_of(b))) parent->invoke_button(-1);
+		if (civ3::Window* parent = static_cast<Window*>(parent_of(b))) parent->invoke_button(-1);
 	return 0;
 }
 // The paint (0x006182b0): the rows that fit counted from the top (a box of
@@ -190,44 +190,44 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 	ListBox* b = box_of(self);
 	ListBoxBase* p = b->base();
 	Form* form = b->window();
-	civ3::Window* parent = civ3::cast<Window*>(parent_of(b));
+	civ3::Window* parent = static_cast<Window*>(parent_of(b));
 	if (!parent) return 0;
 	civ3::engine::window_handling() = parent;
 	NameList* rows = &p->rows;
-	if (p->columns == 1 && b->top() >= 0) {
-		b->shown() = 0;
-		seek(rows, b->top());
+	if (p->columns == 1 && b->top >= 0) {
+		b->shown = 0;
+		seek(rows, b->top);
 		int32_t lines = 0;
 		if (p->column_rows > 0)
-			for (int32_t k = 0; b->top() + k < rows->count;) {
+			for (int32_t k = 0; b->top + k < rows->count;) {
 				lines += cursor_lines(rows);
 				rows->advance();
-				b->shown() = b->shown() + 1;
+				b->shown = b->shown + 1;
 				++k;
 				if (lines >= p->column_rows) break;
 			}
 	}
 	civ3::Surface* surface = surface_of(b);
-	if (civ3::JglSurface* jgl(form->surface.jgl_surface); jgl) jgl->reset_clip();
-	const civ3::ListRowBackground draw_background = b->draw_row_background();
+	if (civ3::JglSurface* jgl(form->jgl_surface); jgl) jgl->reset_clip();
+	const civ3::ListRowBackground draw_background = b->draw_row_background;
 	if (!(draw_background && draw_background(form, 0, 0, nullptr)) &&
-		!parent->draw_control_background(&form->window)) {
-		civ3::JglSurface* jgl(form->surface.jgl_surface);
-		if (b->frame()) {
-			civ3::Clip* area = jgl ? jgl->bounds() : nullptr;
-			civ3::engine::surface_draw_sprite_frame(surface, area, civ3::cast<civ3::SurfaceFrame*>(b->frame()));
-		} else if ((form->window.flags & 0x80000) && form->window.parent) {
-			const uint32_t height = jgl ? static_cast<uint32_t>(jgl->height()) : 0;
-			const uint32_t width = form->surface.jgl_surface ? civ3::cast<::civ3::JglSurface*>(form->surface.jgl_surface)->width() : 0;
-			civ3::engine::surface_copy_area(&civ3::cast<Form*>(form->window.parent)->surface, surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
+		!parent->draw_control_background(form)) {
+		civ3::JglSurface* jgl(form->jgl_surface);
+		if (b->frame) {
+			civ3::Clip* area = jgl ? jgl->bounds_rect() : nullptr;
+			civ3::engine::surface_draw_sprite_frame(surface, area, civ3::cast<civ3::SurfaceFrame*>(b->frame));
+		} else if ((form->flags & 0x80000) && form->parent) {
+			const uint32_t height = jgl ? static_cast<uint32_t>(jgl->get_height()) : 0;
+			const uint32_t width = form->jgl_surface ? civ3::cast<::civ3::JglSurface*>(form->jgl_surface)->get_width() : 0;
+			civ3::engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(form->parent)), surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
 		} else {
 			civ3::engine::form_clear(form, p->background);
 		}
 	}
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
-	if (civ3::JglSurface* jgl(form->surface.jgl_surface); jgl)
-		jgl->copy_bounds(civ3::cast<civ3::Clip*>(rect));
+	if (civ3::JglSurface* jgl(form->jgl_surface); jgl)
+		jgl->get_bounds(civ3::cast<civ3::Clip*>(rect));
 	for (int32_t k = 0; k < p->unknown_b8; ++k) {
 		civ3::engine::surface_draw_frame_rect(surface, civ3::cast<civ3::Clip*>(rect), p->frame_colors[0], p->frame_colors[1]);
 		rect->left = rect->left + 1;
@@ -236,16 +236,16 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 		rect->bottom = rect->bottom - 1;
 	}
 	if (rows->count == 0) return 0;
-	seek(rows, b->top() - 1);
+	seek(rows, b->top - 1);
 	civ3::list_box_shown_row() = 0;
 	for (int32_t column = 0; column < p->columns; ++column) {
 		int32_t lines = 0;
 		if (p->column_rows <= 0) continue;
 		do {
-			b->draw_row(b->top() + civ3::list_box_shown_row());
+			b->draw_row(b->top + civ3::list_box_shown_row());
 			const int32_t next = civ3::list_box_shown_row() + 1;
 			civ3::list_box_shown_row() = next;
-			if (next == rows->count - b->top()) break;
+			if (next == rows->count - b->top) break;
 			lines += cursor_lines(rows);
 		} while (lines < p->column_rows);
 	}
@@ -265,14 +265,14 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	NameList* rows = &p->rows;
 	dispatch_to_parent(b);
 	const int32_t count = rows->count;
-	b->mouse_x() = -1;
-	b->mouse_y() = -1;
+	b->mouse_x = -1;
+	b->mouse_y = -1;
 	int32_t columns = civ3::checked_div(count, p->column_rows, "list_box_key_down");
 	if (p->column_rows * columns < count) ++columns;
-	const int32_t last_shown = b->shown() + b->top() - 1;
+	const int32_t last_shown = b->shown + b->top - 1;
 	if (p->selected == -1) p->selected = 0;
-	const int32_t old_top = b->top(), old = p->selected;
-	const int32_t top = b->top(), shown = b->shown(), cr = p->column_rows;
+	const int32_t old_top = b->top, old = p->selected;
+	const int32_t top = b->top, shown = b->shown, cr = p->column_rows;
 	switch (key) {
 	case 0x26: // VK_UP
 	case 0x68: // VK_NUMPAD8
@@ -281,16 +281,16 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 		// A box of columns scrolls back by the rows shown (the original's
 		// jump into the Left key's code keeps them where that has the
 		// column's rows).
-		if (shown < count && p->selected < top) b->top() = p->columns != 1 ? top - shown : p->selected;
+		if (shown < count && p->selected < top) b->top = p->columns != 1 ? top - shown : p->selected;
 		break;
 	case 0x28: // VK_DOWN
 	case 0x62: // VK_NUMPAD2
 		if (shown < count) {
 			if (p->columns == 1) {
-				if ((old + 1 > cr + top - 1 || old == count - 1) && top < count - 1) b->top() = top + 1;
+				if ((old + 1 > cr + top - 1 || old == count - 1) && top < count - 1) b->top = top + 1;
 			} else {
-				if (old + 1 > last_shown && cr + top <= count - 1) b->top() = top + shown;
-				if (p->selected == count - 1 && b->top() < cr * (columns - 1)) b->top() = shown + b->top();
+				if (old + 1 > last_shown && cr + top <= count - 1) b->top = top + shown;
+				if (p->selected == count - 1 && b->top < cr * (columns - 1)) b->top = shown + b->top;
 			}
 		}
 		if (p->selected < count - 1) p->selected = p->selected + 1;
@@ -299,17 +299,17 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	case 0x64: // VK_NUMPAD4
 		if (p->columns == 1) return 0;
 		if (old >= cr) p->selected = old - cr;
-		if (shown < count && p->selected < top) b->top() = top - p->column_rows;
+		if (shown < count && p->selected < top) b->top = top - p->column_rows;
 		break;
 	case 0x27: // VK_RIGHT
 	case 0x66: // VK_NUMPAD6
 		if (p->columns == 1) return 0;
 		if (shown < count) {
 			if (old >= (p->columns - 1) * cr + top) {
-				if (top + cr <= count - 1) b->top() = top + cr;
+				if (top + cr <= count - 1) b->top = top + cr;
 			} else {
 				const int32_t before_last = (columns - 1) * cr;
-				if (old >= top + before_last && top < before_last) b->top() = top + cr;
+				if (old >= top + before_last && top < before_last) b->top = top + cr;
 			}
 		}
 		if (p->selected < (columns - 1) * p->column_rows) p->selected = p->selected + p->column_rows;
@@ -338,17 +338,17 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	}
 	}
 	const int32_t selected = p->selected;
-	if (selected < b->top() || selected >= b->shown() + b->top()) b->top() = selected;
+	if (selected < b->top || selected >= b->shown + b->top) b->top = selected;
 	Form* form = b->window();
-	civ3::engine::window_scroll_v_to(civ3::cast<civ3::Window*>(form), b->top());
-	civ3::engine::window_scroll_h_to(&form->window, civ3::checked_div(b->top(), p->columns, "list_box_key_down"));
-	if (const civ3::Code<void(int32_t)> on_select(b->on_select()); on_select) on_select(static_cast<int32_t>(selected_id(b)));
-	if (civ3::Window* parent = civ3::cast<Window*>(parent_of(b))) parent->list_selection(static_cast<int32_t>(selected_id(b)));
-	if (civ3::Window* parent = civ3::cast<Window*>(parent_of(b)))
-		if (civ3::WindowEventHook* hook = parent->event_hooks[32]; hook) hook->notify();
-	if (b->top() != old_top) {
+	civ3::engine::window_scroll_v_to(static_cast<civ3::Window*>(form), b->top);
+	civ3::engine::window_scroll_h_to(form, civ3::checked_div(b->top, p->columns, "list_box_key_down"));
+	if (const civ3::Code<void(int32_t)> on_select(b->on_select); on_select) on_select(static_cast<int32_t>(selected_id(b)));
+	if (civ3::Window* parent = static_cast<Window*>(parent_of(b))) parent->list_selection(static_cast<int32_t>(selected_id(b)));
+	if (civ3::Window* parent = static_cast<Window*>(parent_of(b)))
+		if (civ3::SoundProxy* hook = parent->event_hooks[32]; hook) hook->play();
+	if (b->top != old_top) {
 		p->hovered_row = -1;
-		civ3::cast<::civ3::Window*>(form)->refresh();
+		static_cast<::civ3::Window*>(form)->refresh();
 		return 1;
 	}
 	if (old != p->selected) {

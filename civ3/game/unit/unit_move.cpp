@@ -617,7 +617,7 @@ void move(Unit* u, int32_t x, int32_t y) {
 			civ3::palaces::earn_upgrade(&civ3::the_palaces()[u->owner], palace_camp);
 		if (civ3::game::the_interface().screen_player() == u->owner && a->holds_art) {
 			a->queued_kind = kind_9;
-			a->direction = a->unknown_20;
+			a->direction = a->playing_direction;
 		}
 	}
 	if (civ3::map::tile_at(u->x, u->y)->has_goody_hut(0) && u->owner != 0)

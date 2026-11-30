@@ -449,21 +449,10 @@ MapBuilding* building_at(int32_t x, int32_t y, IdList* list) {
 // tile, and placed. The list's calls are 0x1c below the entry esp.
 MapBuilding* add_victory_location(Map*, int32_t x, int32_t y, int32_t id) {
 	IdList* list = &the_victory_location_list();
-	const bool given = id >= 0;
 	MapBuilding* obj = civ3::cast<MapBuilding*>(id_list::insert(list, id, [&]() -> void* {
 		MapBuilding* mem(civ3::cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
 		if (!mem) return nullptr;
-		MapBuilding* building = mem;
-		if (!given) return game::victory_location_construct(building);
-		DataIO* io = &building->io;
-		engine::dataio_construct(io);
-		building->item_vtable = CIV3_VTABLE(list_item_vtable);
-		io->vtable = CIV3_VTABLE(victory_location_vtable);
-		building->item_vtable = CIV3_VTABLE(victory_location_item_vtable);
-		building->owner_word = -1;
-		io->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_vloc.get()), true);
-		io->set_block(mem, map_building_block);
-		return mem;
+		return game::victory_location_construct(mem);
 	}));
 	if (!obj) return nullptr;
 	the_game().victory_location_count += 1;

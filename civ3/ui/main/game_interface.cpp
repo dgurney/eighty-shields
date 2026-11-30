@@ -80,7 +80,7 @@ namespace civ3::game {
 // the interface's, or one of the rule's own, which only its storage here
 // stands for (zeroed, as the original's frame is where it is constructed).
 struct PopupForm {
-	std::unique_ptr<GamePopup> own;
+	OwnedWindow<GamePopup> own;
 	::civ3::Popup* popup;
 };
 
@@ -120,8 +120,8 @@ public:
 		MainScreen* s = &the_main_screen();
 		return {s->screen_tile_left, s->screen_tile_top, s->screen_tile_right, s->screen_tile_bottom};
 	}
-	Unit* selected_unit() override { return civ3::cast<Unit*>(the_main_screen().current_unit); }
-	bool shown(Screen screen) override { return engine::window_shown(&form(screen)->window) != 0; }
+	Unit* selected_unit() override { return civ3::cast<Unit*>(the_main_screen().current_unit_holder.current_unit); }
+	bool shown(Screen screen) override { return engine::window_shown(form(screen)) != 0; }
 	City* aerial_city() override { return civ3::cast<City*>(the_aerial_view().city); }
 
 	// ---------------------------------------------------- popups and screens
@@ -129,18 +129,18 @@ public:
 	const char* popup_script() override { return script_path().ptr(); }
 	PopupForm* popup_open(PopupKind kind) override {
 		switch (kind) {
-		case PopupKind::shared: return new PopupForm{nullptr, civ3::cast<::civ3::Popup*>(get_popup_form())};
+		case PopupKind::shared: return new PopupForm{nullptr, static_cast<::civ3::Popup*>(get_popup_form())};
 		case PopupKind::own:
 		case PopupKind::own_slot: {
-			auto storage = std::make_unique<GamePopup>();
+			auto storage = make_owned_window<GamePopup>();
 			GamePopup* popup = &(*storage);
 			if (kind == PopupKind::own) construct_game_popup(popup);
-			return new PopupForm{std::move(storage), &popup->popup};
+			return new PopupForm{std::move(storage), popup};
 		}
-		case PopupKind::telepad: return new PopupForm{nullptr, &telepad_popup().popup};
-		case PopupKind::stealth_target: return new PopupForm{nullptr, &stealth_target_popup().popup};
-		case PopupKind::unit_selection: return new PopupForm{nullptr, &unit_selection_popup().popup};
-		case PopupKind::tutorial_lesson: return new PopupForm{nullptr, &the_tutorial_screen().lesson_popup.popup};
+		case PopupKind::telepad: return new PopupForm{nullptr, &telepad_popup()};
+		case PopupKind::stealth_target: return new PopupForm{nullptr, &stealth_target_popup()};
+		case PopupKind::unit_selection: return new PopupForm{nullptr, &unit_selection_popup()};
+		case PopupKind::tutorial_lesson: return new PopupForm{nullptr, &the_tutorial_screen().lesson_popup};
 		}
 		return nullptr;
 	}
@@ -156,14 +156,14 @@ public:
 		return ui::popup_add_choice(form->popup->choices(), text, value);
 	}
 	void popup_add_field(PopupForm* form, const char* label, const char* text, int32_t size) override {
-		text_field_group_add(&form->popup->choices_storage.text_fields, label, text, static_cast<uint32_t>(size));
+		text_field_group_add(form->popup->choices_storage.text_fields(), label, text, static_cast<uint32_t>(size));
 	}
 	char* popup_entered(PopupForm*) override { return snippet_state::entered_text()[0].ptr(); }
 	void popup_title(PopupForm* form, const char* text) override { popup_set_title(form->popup, text); }
 	void popup_add_flags(PopupForm* form, uint32_t flags) override { form->popup->flags |= flags; }
 	void popup_place(PopupForm* form) override {
 		::civ3::Popup* p = form->popup;
-		engine::window_move(&civ3::cast<GamePopup*>(p)->head.window, static_cast<uint32_t>(p->want_x), static_cast<uint32_t>(p->want_y));
+		engine::window_move(&static_cast<GamePopup*>(p)->head, static_cast<uint32_t>(p->want_x), static_cast<uint32_t>(p->want_y));
 	}
 	void popup_sprite_picture(PopupForm* form, Sprite* picture, int32_t id) override {
 		ChoiceGrid* grid = form->popup->picture_grid();
@@ -174,19 +174,19 @@ public:
 	void tech_picture(int32_t tech, Sprite* sprite) override { ui::tech_picture(the_tech_tree().form(), tech, sprite); }
 	void large_scroll_bars() override { scroll_bar_defaults_large(); }
 	void research_menu_open() override {
-		research_menu_ = std::make_unique<ContextMenu>();
+		research_menu_ = make_owned_window<ContextMenu>();
 		context_menu_construct(&(*research_menu_));
 	}
 	void research_list_open() override {
-		research_list_ = std::make_unique<Picker>();
+		research_list_ = std::make_unique<CivilopediaPicker>();
 		Picker* list = research_list();
 		picker_construct(list);
-		list->vtable = CIV3_VTABLE(picker_vtable);
+		new (&*research_list_) CivilopediaPicker;
 	}
 	void research_menu_create() override { context_menu_create(&(*research_menu_), nullptr); }
 	void research_list_first(const char* text, int32_t link) override {
 		Picker* list = research_list();
-		picker_set_parent(list, civ3::cast<Window*>(&the_main_screen()));
+		picker_set_parent(list, static_cast<Window*>(&the_main_screen()));
 		picker_add(list, text, link);
 		picker_select(list, link);
 		scroll_bar_defaults_small();
@@ -232,14 +232,14 @@ public:
 	void choose_build_end() override { production_done_end(); }
 	void wonder_movie(int32_t building, City* city) override { wonder_movie_play(&the_wonder_splash(), building, city); }
 	void needs_improvement(City* city, int32_t building) override { main_screen_needs_improvement(&the_main_screen(), city, building); }
-	bool in_diplomacy() override { return the_diplomacy_form().open != 0; }
+	bool in_diplomacy() override { return the_diplomacy_form().is_open != 0; }
 	void new_government_available(int32_t tech) override { main_screen_new_government_available(&the_main_screen(), tech); }
 	void era_splash(int32_t era) override { era_splash_show(&the_era_splash(), era); }
 	void palace_view(Palace* palace) override { palace_view_show(&the_palace_view(), palace); }
 	int32_t palace_view_parts() override { return the_palace_view().most_parts; }
 	void end_screens(int32_t kind, int32_t winner) override { end_screens_show(kind, winner); }
 	void file_window_open() override {
-		file_window_ = std::make_unique<FileWindow>();
+		file_window_ = make_owned_window<FileWindow>();
 		file_window_construct(file_window());
 	}
 	void file_window_create(uint32_t caption) override { file_window_create_titled(file_window(), caption); }
@@ -248,7 +248,7 @@ public:
 		file_browser_add_extension(&file_window()->browser, extension);
 	}
 	char* file_window_choose(bool save) override { return save ? file_window_save(file_window()) : file_window_load(file_window()); }
-	void file_window_reset() override { engine::form_reset(civ3::cast<Form*>(file_window())); }
+	void file_window_reset() override { engine::form_reset(static_cast<Form*>(file_window())); }
 	void file_window_close(game::FileWindowEnd how) override {
 		switch (how) {
 		case game::FileWindowEnd::cancelled: file_window_destruct_cancelled(file_window()); break;
@@ -270,7 +270,7 @@ public:
 		message_log_progress(&the_main_gui(), 1, nullptr);
 	}
 	void player_setup_open() override {
-		player_setup_ = std::make_unique<PlayerSetup>();
+		player_setup_ = make_owned_window<PlayerSetup>();
 		player_setup_screen_construct(&(*player_setup_));
 	}
 	int32_t player_setup_run(int32_t* civ_out, int32_t* civs, CustomLeader* leader, bool new_game) override {
@@ -323,7 +323,6 @@ public:
 	// The renderer's teardown as the map's destructor inlines it.
 	void free_map_renderer(Map* map) override {
 		MapRenderer* renderer = cast<MapRenderer*>(map->renderer);
-		renderer->vtable() = CIV3_VTABLE(map_renderer_vtable);
 		map_renderer_free_resource_sprites(renderer);
 		destroy_map_renderer_sprites(renderer);
 	}
@@ -338,9 +337,9 @@ public:
 		if (city_form_open()) city_form_refresh(&the_city_form());
 	}
 	void city_drafted() override {
-		if (engine::window_shown(civ3::cast<Window*>(the_city_form()))) city_form_after_draft(&the_city_form());
+		if (engine::window_shown(static_cast<Window*>(&the_city_form()))) city_form_after_draft(&the_city_form());
 	}
-	void spaceship_changed(bool locked) override { spaceship_screen_update(&the_spaceship_screen().form, locked); }
+	void spaceship_changed(bool locked) override { spaceship_screen_update(&the_spaceship_screen(), locked); }
 	bool show_tile(int32_t x, int32_t y) override { return main_screen_show_tile(&the_main_screen(), x, y) != 0; }
 	void center_on(int32_t x, int32_t y, int32_t force, bool always) override { main_screen_center_on(&the_main_screen(), x, y, 0, force, always); }
 	void scroll_back() override {
@@ -405,10 +404,10 @@ public:
 	void history_book_start() override { ui::history_book_start(&the_history_book()); }
 	void show_main_screen(int32_t x, int32_t y) override {
 		MainScreen* s = &the_main_screen();
-		window_open(&s->turn_window.window, 0);
-		engine::form_clear(civ3::cast<Form*>(s), window_hidden);
+		window_open(&s->turn_window, 0);
+		engine::form_clear(static_cast<Form*>(s), window_hidden);
 		main_gui_start(&the_main_gui());
-		Unit* selected(s->current_unit);
+		Unit* selected(s->current_unit_holder.current_unit);
 		if (selected) main_screen_center_on(s, selected->x, selected->y, 0, 0, 0);
 		else main_screen_center_on(s, x, y, 0, 0, 0);
 	}
@@ -423,7 +422,7 @@ public:
 	void history_book(int32_t era) override { history_book_turn(&the_history_book(), era); }
 	void hide_main() override {
 		MainScreen* s = &the_main_screen();
-		engine::form_clear(civ3::cast<Form*>(s), window_hidden);
+		engine::form_clear(static_cast<Form*>(s), window_hidden);
 		engine::form_clear(&s->turn_window, window_hidden);
 		main_gui_close(&the_main_gui(), 0);
 	}
@@ -432,15 +431,15 @@ public:
 	// panels, and the log, opened or (the first time) refreshed.
 	void show_turn_screens() override {
 		map_view_update(&map_view());
-		window_refresh(civ3::cast<Form*>(the_main_screen()));
+		window_refresh(static_cast<Form*>(&the_main_screen()));
 		for (Form* panel : {&turn_panel_1(), &turn_panel_2(), &turn_panel_3()})
-			panel->window.open(0);
+			panel->open(0);
 		uint8_t& log_shown = the_main_screen().main_gui_open();
 		if (!log_shown) {
 			log_shown = 1;
-			civ3::cast<Window*>(the_main_gui())->refresh();
+			static_cast<Window*>(&the_main_gui())->refresh();
 		} else {
-			window_open(civ3::cast<Window*>(the_main_gui()), 0);
+			window_open(static_cast<Window*>(&the_main_gui()), 0);
 		}
 	}
 	void end_human_turn() override { main_screen_end_human_turn(&the_main_screen()); }
@@ -455,10 +454,10 @@ public:
 	void leave_main() override {
 		main_gui_close(&the_main_gui(), 1);
 		Form* turn_window = &the_main_screen().turn_window;
-		engine::WindowSurface* surface = civ3::cast<engine::WindowSurface*>(turn_window->surface.jgl_surface);
-		const uint32_t state = surface ? surface->clear_colour() : 0xffu;
+		engine::WindowSurface* surface = civ3::cast<engine::WindowSurface*>(turn_window->jgl_surface);
+		const uint32_t state = surface ? surface->get_clear_colour() : 0xffu;
 		engine::form_clear(turn_window, state);
-		window_close(&the_main_screen().turn_window.window);
+		window_close(&the_main_screen().turn_window);
 	}
 
 	DataIO* console_record() override { return &civ3::console_record(); }
@@ -483,7 +482,7 @@ public:
 	void reset_palace_view() override { palace_view_reset(&the_palace_view()); }
 	void set_popup_script(const char* path) override { script_set_path(path); }
 	void scenario_screen_open(int32_t scenarios) override {
-		scenario_screen_ = std::make_unique<ScenarioScreen>();
+		scenario_screen_ = make_owned_window<ScenarioScreen>();
 		scenario_screen_construct(&(*scenario_screen_), scenarios);
 	}
 	char* scenario_screen_run() override {
@@ -518,28 +517,28 @@ public:
 
 private:
 	// The research's context menu and list of techs while it chooses.
-	std::unique_ptr<ContextMenu> research_menu_;
-	std::unique_ptr<Picker> research_list_;
+	OwnedWindow<ContextMenu> research_menu_;
+	std::unique_ptr<CivilopediaPicker> research_list_;
 	Picker* research_list() const { return &(*research_list_); }
 	// The player setup screen while a new game has it open.
-	std::unique_ptr<PlayerSetup> player_setup_;
+	OwnedWindow<PlayerSetup> player_setup_;
 	// The file window while a Save or Load dialog has it open.
-	std::unique_ptr<FileWindow> file_window_;
+	OwnedWindow<FileWindow> file_window_;
 	FileWindow* file_window() const { return &(*file_window_); }
 	// The scenario screen while a load has it open.
-	std::unique_ptr<ScenarioScreen> scenario_screen_;
+	OwnedWindow<ScenarioScreen> scenario_screen_;
 
 	// Each screen's form, whose window is its first part.
 	static Form* form(Screen screen) {
 		switch (screen) {
-		case Screen::main: return civ3::cast<Form*>(the_main_screen());
-		case Screen::main_gui: return civ3::cast<Form*>(the_main_gui());
-		case Screen::city: return civ3::cast<Form*>(the_city_form());
-		case Screen::diplomacy: return civ3::cast<Form*>(the_diplomacy_form());
-		case Screen::advisors: return civ3::cast<Form*>(the_advisors());
-		case Screen::aerial: return &the_aerial_view().form;
-		case Screen::spaceship: return &the_spaceship_screen().form;
-		case Screen::popup: return civ3::cast<Form*>(civ3::cast<::civ3::Popup*>(get_popup_form()));
+		case Screen::main: return static_cast<Form*>(&the_main_screen());
+		case Screen::main_gui: return static_cast<Form*>(&the_main_gui());
+		case Screen::city: return static_cast<Form*>(&the_city_form());
+		case Screen::diplomacy: return static_cast<Form*>(&the_diplomacy_form());
+		case Screen::advisors: return static_cast<Form*>(&the_advisors());
+		case Screen::aerial: return &the_aerial_view();
+		case Screen::spaceship: return &the_spaceship_screen();
+		case Screen::popup: return static_cast<Form*>(static_cast<::civ3::Popup*>(get_popup_form()));
 		case Screen::busy_cursor: return cast<Form*>(the_main_screen().cursor_object());
 		}
 		return nullptr;
@@ -596,7 +595,7 @@ void GameInterface::load_scenario_art(bool keep) {
 // interface's, as the original lets go of them.
 void GameInterface::free_scenario_art() {
 	advisors_free_art(&the_advisors());
-	engine::form_reset(&the_palace_view().form);
+	engine::form_reset(&the_palace_view());
 	civilopedia_clear(&the_civilopedia());
 	engine::text_labels_free();
 	engine::string_pool_clear(&the_text_buffer());

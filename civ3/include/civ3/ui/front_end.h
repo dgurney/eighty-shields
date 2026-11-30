@@ -20,10 +20,18 @@ struct CampaignScreen;
 // world_setup_vtable and, of its surface, world_setup_surface_vtable),
 // which main_menu_new_game makes on its stack: its art, its controls and
 // its choices, by the screen's buttons.
-struct WorldSetup {
+struct WorldSetup : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	// Its fonts: the title's (24), the headings' (14) and the choices' (14).
 	DrawingFont* title_font;     // 0x0574
 	DrawingFont* heading_font;   // 0x0578
@@ -58,7 +66,7 @@ struct WorldSetup {
 	int32_t result;                    // 0x3c30, -1 cancelled
 	FixedString<0x100> ok_tip;         // 0x3c34
 	FixedString<0x100> back_tip;       // 0x3d34
-	CIV3_FIELDS(form, title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,
+	CIV3_FIELDS(title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,
 	            climate_pictures, climate_buttons, temperature_pictures, temperature_buttons, age_pictures, age_buttons, seed_field, ok_button,
 	            back_button, hit_map, world_size, barbarian_activity, ocean_coverage, landmass, aridity,
 	            temperature, age, hovered, result, ok_tip, back_tip)

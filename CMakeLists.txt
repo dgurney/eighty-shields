@@ -431,13 +431,21 @@ option(CIV3_COVERAGE "Count calls of the hand-written functions" OFF)
 # there has hidden a bug that only one host's build compiles (an is_dir
 # that called itself in the POSIX build).
 option(CIV3_WERROR "Fail the build on warnings in hand-written code" ON)
-set(CIV3_WARNINGS -Wall -Wextra)
+# The game's classes are polymorphic, and their saved fields and pointers
+# into them are found by offsetof, which GCC and Clang give for classes
+# without virtual bases.
+set(CIV3_WARNINGS -Wall -Wextra $<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>)
 if(CIV3_WERROR)
 	list(APPEND CIV3_WARNINGS -Werror)
 endif()
 # Native symbols and proven wait tokens live in civ3/include/civ3/guest/symbols.h
 # and jgl/include/jgl/symbols.h. No game binaries or codegen are needed to configure.
 
+# The original's constructors leave fields as they were: GCC must not drop
+# the stores before a constructor runs as dead.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-lifetime-dse>)
+endif()
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
 # in all modes, and it would change the game's x87 arithmetic and the
 # rasterised map lines.
@@ -539,7 +547,7 @@ function(game_executable name)
 endfunction()
 game_executable(Civ3Remaster)
 target_sources(Civ3Remaster PRIVATE src/game_start.cpp)
-target_include_directories(Civ3Remaster PRIVATE civ3/include)
+target_include_directories(Civ3Remaster PRIVATE civ3/include jgl/include)
 foreach(module civ3 jgl)
 	file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${module}/*.cpp")
 	list(FILTER sources EXCLUDE REGEX "/${module}/(state|test)/")

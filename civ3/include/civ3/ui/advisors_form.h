@@ -9,10 +9,22 @@
 // advisors' screens and the tabs that choose among them.
 namespace civ3 {
 
-struct AdvisorsForm {
+struct AdvisorsForm : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t close() override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	struct Advisor* screens[8];  // 0x0574, by index, six and two empty places
 	FixedString<0x104> tab_names[7];   // 0x0594, the tabs' names, and the word after them
 	FixedString<0x104> mood_names[4];  // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
@@ -40,7 +52,7 @@ struct AdvisorsForm {
 	Button dismiss_button;     // 0x2a8c
 	Sprite advisor_pictures[96]; // 0x3160, by advisor, era and mood
 	MapView advisor_map;        // 0x41e0
-	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
+	CIV3_FIELDS(screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
 	            loaded_labels, current, hovered, mood, key_after, plain_font, bold_font, area_left, area_top, area_right,
 	            area_bottom, background_sprites, tab_sprites, close_pictures, dismiss_button, advisor_pictures, advisor_map)
 
@@ -54,7 +66,7 @@ struct AdvisorsForm {
 	// A screen's slots: whether it may close, whether it shows itself when
 	// chosen, a poll, a key, the mouse's, and one the form passes on.
 	static constexpr uint32_t can_close = 0x178, shows_itself = 0x17c, poll = 0x118, key = 0x8c;
-	static constexpr uint32_t mouse_move = 0x6c, mouse_down = 0x74, mouse_up = 0x80, passed_on = 0x64;
+	static constexpr uint32_t mouse_move_slot = 0x6c, mouse_down_slot = 0x74, mouse_up_slot = 0x80, passed_on_slot = 0x64;
 	// A screen's slot that makes it anew (advisor_reset's, Advisor's 0x184),
 	// which the form's start-up calls once it has given it its place.
 	static constexpr uint32_t screen_made = 0x184;

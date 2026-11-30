@@ -15,10 +15,15 @@
 
 namespace civ3 {
 
-struct Tutorial {
+struct Tutorial : DataIO {
 	static constexpr bool partial = true;
 
-	DataIO io;                  // 0x0000, "TUTR"
+	// The DataIO base: 0x0000, "TUTR"
+	const DataIO& io() const { return *this; }
+	Tutorial();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
 	uint8_t on;                        // 0x001c, it runs, its texts loaded (the global tutorial_on)
 	uint8_t city_lessons_given;        // 0x001d, set by the city screen's lessons
 	uint8_t pad0[0x20 - 0x1e];

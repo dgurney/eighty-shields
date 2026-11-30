@@ -21,8 +21,27 @@ struct TechRow {
 	CIV3_FIELDS(off_chart, hovered, goal, units, order, player, rows, tech)
 };
 
-struct TechTree {
-	Advisor advisor;
+struct TechTree : Advisor {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	void menu_to_screen(int32_t*, int32_t*) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+	void free_art() override;
+	int32_t kind() override;
+	uint8_t may_close() override;
+	uint8_t show_self() override;
+	void load_art() override;
 	uint8_t stole;
 	FixedString<0x104> labels[4];
 	FixedString<0x400> tip;
@@ -42,8 +61,8 @@ struct TechTree {
 	Sprite nav_sprites[7], boxes[64];
 	TechRow* rows;
 	Ring* ring;
-	Form* form() { return &advisor.form; }
-	CIV3_FIELDS(advisor, stole, labels, tip, art_paths, target_city, era, era_buttons,
+	Form* form() { return this; }
+	CIV3_FIELDS(stole, labels, tip, art_paths, target_city, era, era_buttons,
 	            close, fonts, shown_player, hover_colour, hovered, queued, colours, thief, player, icons, nav_sprites,
 	            boxes, rows, ring)
 

@@ -32,16 +32,16 @@ void write(UiRect* r, const platform::Rect& v) {
 
 int32_t width(Surface* surface) {
 	JglSurface* drawing = drawing_surface(surface);
-	return drawing ? static_cast<int32_t>(drawing->width()) : 0;
+	return drawing ? static_cast<int32_t>(drawing->get_width()) : 0;
 }
 int32_t height(Surface* surface) {
 	JglSurface* drawing = drawing_surface(surface);
-	return drawing ? static_cast<int32_t>(drawing->height()) : 0;
+	return drawing ? static_cast<int32_t>(drawing->get_height()) : 0;
 }
 
 UiRect* clip(Surface* surface) {
 	WindowSurface* drawing = civ3::cast<WindowSurface*>(surface->jgl_surface);
-	return drawing ? drawing->bounds() : nullptr;
+	return drawing ? drawing->bounds_rect() : nullptr;
 }
 
 void lock_screen() {
@@ -69,7 +69,7 @@ void tile(Surface* surface, Sprite* sprite, int32_t x, int32_t y, int32_t w, int
 }
 void clear(Surface* surface) {
 	WindowSurface* drawing = civ3::cast<WindowSurface*>(surface->jgl_surface);
-	surface_clear(surface, drawing ? drawing->clear_colour() : 0xff);
+	surface_clear(surface, drawing ? drawing->get_clear_colour() : 0xff);
 }
 bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 
@@ -80,7 +80,7 @@ bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 // its surface (window_create fails without it), whose clip the original
 // passes to IntersectRect unchecked.
 void form_blit_rect(Form* form, UiRect* rectangle) {
-	if (!window_shown(&form->window)) return;
+	if (!window_shown(form)) return;
 	if (!rectangle) {
 		window_blit(form);
 		return;
@@ -88,9 +88,9 @@ void form_blit_rect(Form* form, UiRect* rectangle) {
 
 	UiRect r_storage{};
 	UiRect* r = &r_storage;
-	WindowSurface* drawing = civ3::cast<WindowSurface*>(form->surface.jgl_surface);
+	WindowSurface* drawing = civ3::cast<WindowSurface*>(form->jgl_surface);
 	if (!drawing) return;
-	const platform::Rect cut = read(rectangle).intersect(read(drawing->bounds()));
+	const platform::Rect cut = read(rectangle).intersect(read(drawing->bounds_rect()));
 	write(r, cut);
 	if (cut.empty()) return;
 	int32_t y_storage{};
@@ -98,7 +98,7 @@ void form_blit_rect(Form* form, UiRect* rectangle) {
 	int32_t& x = x_storage, &y = y_storage;
 	x = 0;
 	y = 0;
-	window_to_screen(&form->window, &x, &y);
+	window_to_screen(form, &x, &y);
 	const int32_t dx = x, dy = y;
 	write(r, {static_cast<int32_t>(static_cast<uint32_t>(cut.left) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.top) + static_cast<uint32_t>(dy)), static_cast<int32_t>(static_cast<uint32_t>(cut.right) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.bottom) + static_cast<uint32_t>(dy))});
 	window_graphics()->invalidate_window(r);
@@ -110,7 +110,7 @@ void form_blit_rect(Form* form, UiRect* rectangle) {
 // rectangle it is given is unused. The original would draw into the
 // surface at ui_defaults+0x14 instead where one is set, which nothing sets.
 void form_draw_to_screen(Form* form, UiRect*) {
-	Window* w = &form->window;
+	Window* w = form;
 	lock_screen();
 
 	UiRect r_storage{};
@@ -125,7 +125,7 @@ void form_draw_to_screen(Form* form, UiRect*) {
 	py = 0;
 	window_to_screen(w, &px, &py);
 	const uint32_t x = static_cast<uint32_t>(px), y = static_cast<uint32_t>(py);
-	Surface* surface = &form->surface;
+	Surface* surface = form;
 	if (w->flags & 0x1000000) {
 		const uint32_t alpha = w->blit_alpha, filter = w->blit_filter, shade = w->blit_shade;
 		if (alpha) surface_copy_blended(surface, screen, x, y, alpha);
@@ -145,8 +145,8 @@ void form_draw_to_screen(Form* form, UiRect*) {
 // the surface's clip and refreshed where shown (0x124).
 uint32_t form_resize_surface(Form* form, uint32_t how, uint32_t wd, uint32_t ht) {
 	if (how == 1) return 1;
-	Window* w = &form->window;
-	Surface* surface = &form->surface;
+	Window* w = form;
+	Surface* surface = form;
 	if (!wd || !ht) {
 		wd = static_cast<uint32_t>(width(surface));
 		ht = static_cast<uint32_t>(height(surface));
@@ -176,7 +176,7 @@ uint32_t form_resize_surface(Form* form, uint32_t how, uint32_t wd, uint32_t ht)
 // its title through the background hook and slot 0x168, each given to slot
 // 0x11c; any other draws the window's frame (window_draw_frame_parts).
 uint32_t form_draw_frame_parts(Form* form, int32_t which) {
-	Window* w = &form->window;
+	Window* w = form;
 	if (!(w->style & Window::child)) return 0u;
 	lock_screen();
 	const bool title = (w->flags & titled) && !(w->flags & untitled);

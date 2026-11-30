@@ -82,7 +82,7 @@ void window_hooks_reset(WindowHooks* hooks) {
 }
 
 WindowHooks* window_hooks_construct(WindowHooks* hooks) {
-	hooks->vtable = CIV3_VTABLE(window_hooks_vtable);
+	new (hooks) civ3::WindowHooks;
 	window_hooks_reset(hooks);
 	return hooks;
 }
@@ -182,12 +182,12 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 		controls->index = 0;
 		controls->cursor = controls->first;
 	}
-	window->parent = civ3::cast<Form*>(parent);
+	window->parent = static_cast<Form*>(parent);
 	return 0;
 }
 
 void window_unregister_control(Window* window) {
-	Window* parent = civ3::cast<Window*>(window->parent);
+	Window* parent = static_cast<Window*>(window->parent);
 	if (!parent) return;
 	civ3::ControlList* controls = &parent->controls;
 	if (!controls->first) return;
@@ -213,7 +213,6 @@ void window_unregister_control(Window* window) {
 }
 
 void control_list_destruct(ControlList* controls) {
-	controls->vtable = CIV3_VTABLE(control_list_vtable);
 	ui::clear_control_list(controls);
 }
 
@@ -225,7 +224,7 @@ ControlList* control_list_delete(ControlList* controls, uint32_t flags) {
 
 void window_focus_next(Window* window) {
 	if (!window->parent) return;
-	civ3::ControlList* controls = &civ3::cast<civ3::Window*>(window->parent)->controls;
+	civ3::ControlList* controls = &static_cast<civ3::Window*>(window->parent)->controls;
 	if (controls->count <= 1) return;
 	civ3::ui::set_focus_lost(selected(controls));
 	for (int32_t i = 0; i < controls->count; ++i) {
@@ -238,7 +237,7 @@ void window_focus_next(Window* window) {
 	}
 	if (selected(controls) != focus_lost()) {
 		window->set_focus(0);
-		civ3::ControlList* after = &civ3::cast<civ3::Window*>(window->parent)->controls;
+		civ3::ControlList* after = &static_cast<civ3::Window*>(window->parent)->controls;
 		Window* focused = selected(after);
 		if (after->first && focused) focused->set_focus(1);
 	}

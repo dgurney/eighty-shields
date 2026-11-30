@@ -114,7 +114,7 @@ void popup_load_art() {
 			cut(art, picture, x, 8, 0x20, 0x20);
 			engine::sprite_draw(picture, background, 0, 0, nullptr);
 			JglSprite* frame_corner(piece(top_left)->jgl_sprite);
-			JglPalette* palette = frame_corner->palette();
+			JglPalette* palette = frame_corner->get_palette();
 			civ3::cast<JglSurface*>(background->jgl_surface)->set_palette(palette);
 			SurfaceFrame* table = &control_styles()[k];
 			for (uint32_t p = 0; p < 4; ++p) table->corners[p] = piece(static_cast<Piece>(p));
@@ -127,7 +127,6 @@ void popup_load_art() {
 				table->background = background;
 			}
 			table->key = 0xfd;
-			picture->vtable = CIV3_VTABLE(sprite_vtable);
 			engine::sprite_release(picture);
 		}
 		art.release();
@@ -247,7 +246,7 @@ void cursors_load_art() {
 }
 
 void animator_load_cursor(Animator* self) {
-	engine::unit_art_load_animation(&the_unit_art(), ::source_literals::str_cursor_ini.ptr(), &self->marker, 0, ~0u, 1, true);
+	engine::unit_art_load_animation(&the_unit_art(), ::source_literals::str_cursor_ini.ptr(), &self->marker.value, 0, ~0u, 1, true);
 }
 
 void popup_paint_background(Window* window, const char* text, Surface* surface) {

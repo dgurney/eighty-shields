@@ -33,8 +33,10 @@ struct ButtonArt {
 	CIV3_FIELDS(state_fills, piece_sprites)
 };
 
-// One object, zero-filled before the game starts; each member is named after
-// its original symbol and registered under its address.
+// One object, zero-filled before the game starts and never constructed as a
+// whole (the start-up constructs its members where the original does);
+// each member is named after its original symbol and registered under its
+// address.
 struct EngineState {
 	SnippetLink text_param_links[snippet_state::text_count];
 	SnippetList text_param_lists[snippet_state::text_count];
@@ -116,7 +118,8 @@ struct EngineState {
 	Palette* text_palette;
 	uint32_t instance_mutex;
 };
-inline EngineState engine_state;
+inline detail::Unconstructed<EngineState> engine_state_storage;
+inline EngineState& engine_state = engine_state_storage.value;
 
 CIV3_SHARED(text_param_links, engine_state, text_param_links, SnippetLink[snippet_state::text_count]);
 CIV3_SHARED(text_param_lists, engine_state, text_param_lists, SnippetList[snippet_state::text_count]);

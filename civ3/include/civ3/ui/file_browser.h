@@ -20,7 +20,10 @@ static_assert(sizeof(FileBrowserSettings) == 0x44);
 
 // File browser state (0x34bc bytes).
 struct FileBrowser {
-	vptr vtable;                       // 0x000
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	uint32_t flags;                    // 0x004, FileBrowser::Flag
 	Sprite sprite;              // 0x008
 	FixedString<0x104> folder;         // 0x034, previous directory for rollback

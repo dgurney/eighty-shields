@@ -5,13 +5,17 @@
 
 namespace civ3::ui {
 
-struct GameMenu {
+struct GameMenu : GamePopup {
 	static constexpr bool partial = true;
-	GamePopup popup;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void delete_owned(uint32_t) override;
 	int32_t screen;
 	uint32_t flags;
 	DrawingFont* fonts[3];
-	CIV3_FIELDS(popup, screen, flags, fonts)
+	CIV3_FIELDS(screen, flags, fonts)
 };
 
 GamePopup* game_menu_construct(GamePopup* self);

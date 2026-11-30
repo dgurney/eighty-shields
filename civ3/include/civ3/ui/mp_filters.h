@@ -17,15 +17,24 @@
 namespace civ3 {
 
 // The screen (vtables 0x00666ce0 and, of its surface, 0x00666cc8).
-struct MpFilters {
-	Form form;                  // 0x0000
+struct MpFilters : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Sprite background;          // 0x0574, art\Multiplayer\x_filters background.pcx
 	Button ok_button;           // 0x05a0
 	Button cancel_button;       // 0x0c74
 	// The ping's picker (its vtable 0x00666e50: its open's sound and the
 	// choice kept as the ping, slot 8), and a dword of its class, 0 from
 	// the constructor and the set-up.
-	Picker ping_picker;         // 0x1348
+	MpFiltersPicker ping_picker;         // 0x1348
 	int32_t ping_picker_unknown;       // 0x4804
 	FixedString<0x104> ok_tip;         // 0x4808, the OK button's tooltip, "OK"
 	FixedString<0x104> cancel_tip;     // 0x490c, the Cancel button's, "Cancel"
@@ -39,7 +48,7 @@ struct MpFilters {
 	int32_t ping;                      // 0x4b10
 	// The box under the pointer, or -1 for none.
 	int32_t hovered;                   // 0x4b14
-	CIV3_FIELDS(form, background, ok_button, cancel_button, ping_picker, ping_picker_unknown, ok_tip, cancel_tip, boxes,
+	CIV3_FIELDS(background, ok_button, cancel_button, ping_picker, ping_picker_unknown, ok_tip, cancel_tip, boxes,
 	            checked, ping, hovered)
 
 	// The boxes, by their index in `boxes` and `checked`, and the bit of

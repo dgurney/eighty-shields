@@ -110,7 +110,7 @@ uint8_t main_screen_show_tile(MainScreen* self, int32_t x, int32_t y) {
 
 void main_screen_center_on(MainScreen* self, int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always) {
 	// Not under the city screen of a network game, unless asked.
-	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(the_city_form())) && static_cast<uint8_t>(civ3::net::is_multiplayer()) &&
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(&the_city_form())) && static_cast<uint8_t>(civ3::net::is_multiplayer()) &&
 	    !always)
 		return;
 	// A tile off the diagonal grid is taken for the one beside it.
@@ -139,7 +139,7 @@ void main_screen_scroll_to(MainScreen* self, int32_t px, int32_t py, int32_t, ui
 	// Kept on the map, but under the city screen: round it where it wraps,
 	// else within half a tile of its edges (or, with the flag 4 [guess: no
 	// poles], from 0 to its edge).
-	if (!the_city_form().open) {
+	if (!the_city_form().is_open) {
 		if (!(map->wrap_flags & Map::wraps_x)) {
 			const int32_t last = left - right + map_width;
 			const int32_t edge = tile_width() / 2;
@@ -219,7 +219,7 @@ void main_screen_reset_units(MainScreen* self) {
 	UnitIdList* list = &self->selectable;
 	for (UnitIdNode* node = list->first; node;) {
 		UnitIdNode* next = node->next;
-		node->delete_node(1);
+		node->delete_with(1);
 		node = civ3::cast<UnitIdNode*>(next);
 	}
 	list->first = 0;
@@ -229,7 +229,7 @@ void main_screen_reset_units(MainScreen* self) {
 
 void main_screen_preferences(MainScreen* self) {
 	civ3::ui::preferences_run(&the_audio_preferences());
-	if (self->main_gui_open()) civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+	if (self->main_gui_open()) static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 }
 
 // The map scrolled where the pointer is within 16 pixels of the map's edge
@@ -248,7 +248,7 @@ void main_screen_edge_scroll(MainScreen* self) {
 	int32_t height_storage{};
 	int32_t width_storage{};
 	int32_t& width = width_storage, &height = height_storage;
-	Window* screen = civ3::cast<Window*>(self);
+	Window* screen = static_cast<Window*>(self);
 	engine::window_from_pointer(screen, &px, &py);
 	engine::window_to_screen(screen, &px, &py);
 	UiRect* rect = &screen_map_rect();
@@ -300,7 +300,7 @@ void input_tick() {
 	const int64_t frequency = platform::timer::frequency();
 	input_clock_now() = platform::timer::counter();
 	const auto waiting = [&] { return turn_waiting() && !modal_open(); };
-	if (waiting() && !civ3::the_main_screen().current_unit) blink_tick(frequency, civ3::cast<Window*>(civ3::the_main_gui()));
+	if (waiting() && !civ3::the_main_screen().current_unit_holder.current_unit) blink_tick(frequency, static_cast<Window*>(&civ3::the_main_gui()));
 	civ3::game::map_music_poll();
 	civ3::ui::animator_run(&civ3::the_animator());
 	if (waiting()) main_screen_edge_scroll(&the_main_screen());
@@ -309,8 +309,8 @@ void input_tick() {
 void main_screen_mp_tick(MainScreen* self) {
 	const int64_t frequency = platform::timer::frequency();
 	input_clock_now() = platform::timer::counter();
-	if (self->turn_waiting && !self->current_unit && !modal_open())
-		blink_tick(frequency, civ3::cast<Window*>(self->main_gui));
+	if (self->turn_waiting && !self->current_unit_holder.current_unit && !modal_open())
+		blink_tick(frequency, static_cast<Window*>(&self->main_gui));
 	civ3::game::map_music_poll();
 	civ3::ui::animator_run(civ3::cast<civ3::Animator*>(self->animator));
 }

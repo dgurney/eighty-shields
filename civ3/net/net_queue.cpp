@@ -52,19 +52,16 @@ MessageHead* message_of(QueueNode* node) { return node->message; }
 
 } // namespace
 
-NetQueue* queue_construct(NetQueue* q) {
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(q));
-	q->io.vtable = CIV3_VTABLE(net_queue_vtable);
-	q->io.fourcc = fourcc("NETQ");
-	q->head = 0;
-	q->cursor = 0;
-	return q;
+// The queue: its DataIO, "NETQ" and no messages.
+NetQueue::NetQueue() {
+	fourcc = civ3::fourcc("NETQ");
+	head = 0;
+	cursor = 0;
 }
 
-void queue_destruct(NetQueue* q) {
-	q->io.vtable = CIV3_VTABLE(net_queue_vtable);
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(q));
-}
+NetQueue* queue_construct(NetQueue* q) { return new (q) NetQueue; }
+
+void queue_destruct(NetQueue* q) { civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(q)); }
 
 NetQueue* queue_delete(NetQueue* q, uint32_t flags) {
 	queue_destruct(q);

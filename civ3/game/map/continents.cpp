@@ -85,19 +85,18 @@ void copy_landmass(Continent* to, Continent* from) {
 
 } // namespace
 
+// A continent: its DataIO and list-item bases, land, no tiles, "CONT" and
+// its block.
+civ3::Continent::Continent() {
+	is_land = 1;
+	tile_count = 0;
+	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cont.get()), true);
+	set_block(this, civ3::continent_block);
+}
+
 namespace civ3::continent {
 
-Continent* construct(Continent* self) {
-	civ3::engine::dataio_construct(&self->io);
-	self->item_vtable = CIV3_VTABLE(list_item_vtable);
-	self->io.vtable = CIV3_VTABLE(continent_vtable);
-	self->item_vtable = CIV3_VTABLE(continent_item_vtable);
-	self->is_land = 1;
-	self->tile_count = 0;
-	self->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cont.get()), true);
-	self->io.set_block(self, civ3::continent_block);
-	return self;
-}
+Continent* construct(Continent* self) { return new (self) Continent; }
 
 void reset(Continent* self, int32_t water) {
 	self->is_land = water == 0 ? 1 : 0;
@@ -124,8 +123,7 @@ int32_t read(Continent* self, CrtFile* file) {
 namespace civ3::map_object {
 
 void destruct(Continent* self) {
-	self->item_vtable = CIV3_VTABLE(list_item_vtable);
-	civ3::engine::dataio_destruct(&self->io);
+	civ3::engine::dataio_destruct(self);
 }
 
 Continent* scalar_deleting_destructor(Continent* self, uint32_t flags) {
@@ -155,7 +153,7 @@ Continent* item_delete(IdItem* item, uint32_t flags) {
 }
 
 int32_t record_size(Continent* self) {
-	return static_cast<int32_t>(civ3::engine::dataio_record_size(&self->io));
+	return static_cast<int32_t>(civ3::engine::dataio_record_size(self));
 }
 
 } // namespace civ3::map_object
@@ -208,7 +206,7 @@ Continent* landmass_list_add(IdList* list, int32_t* id_out) {
 
 void make_continents(Map* map, int32_t count) {
 	if (map->continents) {
-		map->continents->delete_vector(delete_array);
+		map->continents->delete_this(delete_array);
 		map->continents = 0;
 	}
 	map->stored_continent_count = static_cast<uint16_t>(count);
@@ -299,7 +297,7 @@ void reorder_continents(Map* map, int32_t* order) {
 		copy_landmass(&map->continents[i], &copies[order[i]]);
 		if (map->largest_sea == -1 && !map->continents[i].is_land) map->largest_sea = i;
 	}
-	if (copy) copy->delete_vector(delete_array);
+	if (copy) copy->delete_this(delete_array);
 }
 
 } // namespace civ3::map

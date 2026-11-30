@@ -118,18 +118,15 @@ int32_t ranked() {
 // list empty at none) and the index within it.
 void remove_line(NameList* list) {
 	NameNode* node = list->at_cursor();
-	civ3::cast<NameNode*>(node->next)->prev = node->prev;
-	civ3::cast<NameNode*>(node->prev)->next = node->next;
+	node->next->prev = node->prev;
+	node->prev->next = node->next;
 	if (list->cursor == list->first) list->first = node->next;
 	list->cursor = node->next;
-	NameItem* item = civ3::cast<NameItem*>(node->item);
+	NameItem* item = node->item;
 	list->free_item(item);
-	const auto delete_through_base = [&](auto* object) {
-		civ3::virtual_base<ArenaVirtualBase*>(&object->vbtable, 1)->destroy(1);
-	};
-	if (item) delete_through_base(item);
+	if (item) item->destroy(1);
 	node->item = nullptr;
-	delete_through_base(node);
+	node->destroy(1);
 	list->count -= 1;
 	if (list->count == 0) list->first = 0;
 	if (list->index > list->count - 1) list->index = list->count - 1;
@@ -183,7 +180,6 @@ int32_t history_book_load_art(HistoryBook* self) {
 	Scenario* scenario = &civ3::the_scenario();
 	char* const text = paths::scenario_resolve(scenario, civ3::cast<const char*>(::source_literals::str_great_books_path.ptr()), true);
 	const auto finish = [&](int32_t result) {
-		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 		civ3::engine::surface_destruct(surface);
 		return result;
@@ -220,12 +216,9 @@ int32_t history_book_load_art(HistoryBook* self) {
 }
 
 int32_t history_book_years(HistoryBook* self) {
-	Date now_storage{};
+	Date now_storage;
 	Date* now = &now_storage;
 	const int32_t turn = the_game().turn;
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(now));
-	now->io.vtable = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(now);
 	date::set_turn(now, turn);
 	const int32_t year = now->year ? int32_t{now->year} : 1;
 	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(self->year));
@@ -239,16 +232,13 @@ void history_book_turn(HistoryBook* self, int32_t era) {
 }
 
 void history_book_start(HistoryBook* self) {
-	Date date_storage{};
+	Date date_storage;
 	Date* date = &date_storage;
 	const int32_t turn = the_game().turn;
-	civ3::engine::dataio_construct(&date->io);
-	date->io.vtable = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(date);
 	date::set_turn(date, turn);
 	self->year = date->year ? int32_t{date->year} : 1;
 	self->started |= 1;
-	civ3::engine::dataio_destruct(&date->io);
+	civ3::engine::dataio_destruct(date);
 }
 
 int32_t history_book_show(HistoryBook* self) {
@@ -271,7 +261,7 @@ int32_t history_book_show(HistoryBook* self) {
 	for (; shown < ranked(); ++shown)
 		if (char* const text = lines[shown])
 			civ3::engine::text_param_string(static_cast<uint32_t>(shown + 2), text, none, none);
-	Popup* popup = &self->popup.popup;
+	Popup* popup = self;
 	char* const script =
 	    paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_great_books_script.ptr()), true);
 	popup_form_set_text(popup, static_cast<const char*>(script), civ3::cast<const char*>(::source_literals::str_great_history_book.ptr()), -1, nullptr, 0u, nullptr);
@@ -284,14 +274,14 @@ int32_t history_book_show(HistoryBook* self) {
 	for (int32_t k = 8 - shown; k > 0; --k)
 		if (texts->first) remove_line(texts);
 	popup->picture = &self->picture;
-	popup->form.window.title_indent = self->picture.width;
+	popup->title_indent = self->picture.width;
 	popup_show(popup, 0, 0);
 	history_book_free_lines(self, lines);
-	Date date_storage{};
+	Date date_storage;
 	Date* date = &date_storage;
 	civ3::game::date_construct_turn(date, static_cast<uint32_t>(the_game().turn));
 	self->year = date->year ? int32_t{date->year} : 1;
-	civ3::engine::dataio_destruct(&date->io);
+	civ3::engine::dataio_destruct(date);
 	return 0;
 }
 

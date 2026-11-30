@@ -79,7 +79,7 @@ void show_mode_cursor(MainScreen* self, int32_t mode, int32_t x, int32_t y) {
 		if (mode == self->mode) return;
 		if (mode == 5) {
 			self->mode_5 = 1;
-			engine::window_set_cursor_image(civ3::cast<Window*>(self), &screen_cursor_sprites()[mode], x, y);
+			engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[mode], x, y);
 			civ3::engine::cursor_update();
 			return;
 		}
@@ -87,9 +87,9 @@ void show_mode_cursor(MainScreen* self, int32_t mode, int32_t x, int32_t y) {
 	self->mode = mode;
 	self->mode_5 = 0;
 	if (mode)
-		engine::window_set_cursor_image(civ3::cast<Window*>(self), &screen_cursor_sprites()[mode], x, y);
+		engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[mode], x, y);
 	else
-		civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), MainScreen::mode_7f00);
+		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
 	civ3::engine::cursor_update();
 }
 
@@ -115,7 +115,7 @@ void enter_mode_range(MainScreen* self, int32_t mode, int32_t range, int32_t x, 
 	map_range() = range;
 	map_range_x() = x;
 	map_range_y() = y;
-	civ3::cast<::civ3::Window*>(self)->refresh();
+	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 } // namespace
@@ -135,7 +135,7 @@ void main_screen_mode_reset(MainScreen* self) {
 	if (self->mode) {
 		self->mode = 0;
 		self->mode_5 = 0;
-		civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), MainScreen::mode_7f00);
+		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
 		civ3::engine::cursor_update();
 	}
 	self->unknown_4ed4 = -1;
@@ -151,7 +151,7 @@ void main_screen_mode_reset(MainScreen* self) {
 		if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 	}
 	map_range_shown() = 0;
-	if (range_shown) civ3::cast<::civ3::Window*>(self)->refresh();
+	if (range_shown) static_cast<::civ3::Window*>(self)->refresh();
 }
 
 uint8_t main_screen_mode_target(MainScreen* self, int32_t x, int32_t y) {
@@ -165,7 +165,7 @@ uint8_t main_screen_mode_target(MainScreen* self, int32_t x, int32_t y) {
 		self->goto_shown = 1;
 		return 1;
 	}
-	Unit* u(self->current_unit);
+	Unit* u(self->current_unit_holder.current_unit);
 	if (!u) {
 		self->goto_shown = 0;
 		return 0;
@@ -199,7 +199,7 @@ void main_screen_mode_path(MainScreen* self) {
 	if (!self->goto_shown) {
 		if (!self->mode_5 && self->mode != 5) {
 			self->mode_5 = 1;
-			engine::window_set_cursor_image(civ3::cast<Window*>(self), &screen_cursor_sprites()[5], hot_x(5), hot_y(5));
+			engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[5], hot_x(5), hot_y(5));
 			civ3::engine::cursor_update();
 		}
 		return;
@@ -208,9 +208,9 @@ void main_screen_mode_path(MainScreen* self) {
 	if (self->mode_5 && mode != 5) {
 		self->mode_5 = 0;
 		if (mode)
-			engine::window_set_cursor_image(civ3::cast<Window*>(self), &screen_cursor_sprites()[mode], hot_x(mode), hot_y(mode));
+			engine::window_set_cursor_image(static_cast<Window*>(self), &screen_cursor_sprites()[mode], hot_x(mode), hot_y(mode));
 		else
-			civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), MainScreen::mode_7f00);
+			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), MainScreen::mode_7f00);
 		civ3::engine::cursor_update();
 	}
 	if (self->mode == 1 || self->mode == 0x12) return;
@@ -225,7 +225,7 @@ void main_screen_mode_path(MainScreen* self) {
 	int32_t& sx = sx_storage, &sy = sy_storage;
 	civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tile_x, &tile_y);
 	main_screen_tile_to_point(self, tile_x, tile_y, &sx, &sy);
-	Surface* surface = &self->turn_window.surface;
+	Surface* surface = &self->turn_window;
 	const uint32_t scale = civ3::the_scenario().map_zoomed ? 2 : 1;
 	civ3::engine::sprite_draw_scaled(&art_assets::worked_elsewhere_sprite(), surface, static_cast<uint32_t>(sx), static_cast<uint32_t>(sy), 1, 1, scale, nullptr);
 }
@@ -260,7 +260,7 @@ void main_screen_irrigate(MainScreen* self, Unit* u) {
 	if (civ3::ui::main_screen_tile_on_screen(self, u->x, u->y, 0, 0) &&
 	    u->animation.holds_art) {
 		u->animation.queued_kind = 0xf;
-		u->animation.direction = u->animation.unknown_20;
+		u->animation.direction = u->animation.playing_direction;
 	}
 	units::set_state(u, 3);
 	if (u->owner == self->screen_player) civ3::game::map_music_next_track();
@@ -411,7 +411,7 @@ void main_screen_go_to_city(MainScreen* self, Unit* u) {
 void main_screen_rename_unit(MainScreen* self, Unit* u) {
 	if (!units::can_perform_command(u, 0x40010000)) return;
 	civ3::ui::main_screen_name_unit(self, u, 0);
-	civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+	static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 }
 
 } // namespace civ3::ui

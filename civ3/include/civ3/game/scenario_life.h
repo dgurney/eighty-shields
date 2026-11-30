@@ -29,15 +29,6 @@ void construct_job(MapJob* job, int32_t index);
 // The map the tiles' methods ask (globals::tile_map, 0x005ea600). It gives
 // the map back.
 Map* set_tile_map(Map* map);
-// The map's base built (0x005f3a80): every world setting 1 and the world's
-// size 2, no tiles, regions or resource counts, a 100 by 100 map, a
-// civilization distance of 1 and 8 civilizations (each through clamp_int to
-// the setup's bounds), the wrap flags 5, no start locations, the worker
-// jobs' records, and the tiles' map set to it. It gives it back.
-Map* construct_base(Map* map);
-// The map built (0x005d8990): its base, its DataIO ("WRLD"), its list of
-// landmasses empty, its renderer and no landmasses. It gives it back.
-Map* construct(Map* map);
 } // namespace map
 
 namespace scenario {
@@ -46,11 +37,6 @@ int32_t static_init();
 void static_destroy();
 // VER#'s title (0x0059b5a0), as strncpy keeps its first 63 bytes.
 void set_title(BiqVersion* version, const char* title);
-// The BIQ data built (0x00593f40): its DataIO ("BIC "), no sections loaded,
-// an empty VER# of version 12.8, GAME and RULE built, the scenario's
-// temporary files removed, no folder, file, path or rules file, every
-// section's array null, and then reset by scenario_set_up. It gives it back.
-Scenario* construct_base(Scenario* s);
 // The global object built (0x004c92d0): the BIQ data, the battle and the
 // map, the whole object's vtable and no explosions' palette. It gives it
 // back.

@@ -4,7 +4,6 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,11 +14,12 @@ namespace jgl {
 // The objects' fields from 0x04 on are their own classes' (the base
 // constructor and destructor touch none of them).
 struct Object {
+	virtual civ3::Vtable class_vtable() const;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	virtual uint32_t delete_object(uint32_t);
 	static constexpr bool partial = true;
 
-	civ3::vptr vtable;
 	CIV3_FIELDS(vtable)
-	CIV3_VIRTUAL(delete_object, 0x00, uint32_t(uint32_t))
 };
 // Original Object* size = 4.
 
@@ -27,7 +27,9 @@ struct ObjectNode;
 
 // A node of the list (0x14 bytes, from jgl's operator new).
 struct ObjectNode {
-	civ3::vptr vtable; // 1 slot: its scalar deleting destructor
+	virtual civ3::Vtable class_vtable() const;
+	civ3::Vtable vtable() const { return class_vtable(); }
+	virtual uint32_t delete_object(uint32_t);
 	ObjectNode* prev;
 	ObjectNode* next;
 	Object* object;
@@ -36,12 +38,12 @@ struct ObjectNode {
 	uint8_t flag;
 	uint8_t pad_11[3];
 	CIV3_FIELDS(vtable, prev, next, object, flag)
-	CIV3_VIRTUAL(delete_object, 0x00, uint32_t(uint32_t))
 };
 
-// The list (0x1c bytes, a static of jgl's .data).
+// The list (0x1c bytes, a static of jgl's .data). Its first word is its
+// vtable (0x10068218), whose one slot is its scalar deleting destructor:
+// nothing calls it, and the port leaves the static's constructor out.
 struct ObjectList {
-	civ3::vptr vtable; // 1 slot: its scalar deleting destructor
 	// The object of the node at the cursor and that node's flag: the add
 	// sets them to the new node's, and the base destructor to those of the
 	// node before the one it removes. Only object_list_delete_all reads the
@@ -55,7 +57,7 @@ struct ObjectList {
 	// Cleared by the list's destructors (0x10001440 and the exit's
 	// 0x10001290); nothing else writes or reads it.
 	uint32_t unknown_18;
-	CIV3_FIELDS(vtable, current, current_flag, count, head, cursor, unknown_18)
+	CIV3_FIELDS(current, current_flag, count, head, cursor, unknown_18)
 };
 
 namespace object {

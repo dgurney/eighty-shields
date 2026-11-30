@@ -482,7 +482,6 @@ void begin_turn(Player* p) {
 	TripleList deal_b_storage{};
 	TripleList* deal_b = &deal_b_storage;
 	for (TripleList* deal : {deal_b, deal_a}) {
-		deal->vtable = CIV3_VTABLE(triple_list_vtable);
 		deal->count = 0;
 		deal->head = nullptr;
 		deal->tail = nullptr;
@@ -570,7 +569,6 @@ void begin_turn(Player* p) {
 		p->expire_deals();
 	}
 	for (TripleList* deal : {deal_a, deal_b}) {
-		deal->vtable = CIV3_VTABLE(triple_list_vtable);
 		for (TripleNode* at = deal->head; at;) {
 			TripleNode* node(at);
 			TripleNode* next = node->next;

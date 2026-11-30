@@ -98,14 +98,7 @@ bool make_tiles(Map* map, Tile** tiles) {
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
 		Tile* made = nullptr;
 		if (Tile* block{civ3::cast<Tile*>(crt::operator_new(sizeof(Tile)))}) {
-			Tile* t = block;
-			civ3::game::tile_base_construct(t);
-			civ3::engine::dataio_construct(&t->io);
-			t->vtable = CIV3_VTABLE(tile_vtable);
-			t->io.vtable = CIV3_VTABLE(tile_dataio_vtable);
-			t->effect = nullptr;
-			t->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
-			made = t;
+			made = new (block) Tile;
 		}
 		failed |= !made;
 		tiles[i] = made;
@@ -120,7 +113,7 @@ uint32_t base_make_tiles(Map* map, Tile** tiles) {
 		for (uint32_t i = 0; i < map->tile_count; ++i) {
 			Tile* made = nullptr;
 			if (Tile* block{civ3::cast<Tile*>(crt::operator_new(sizeof(Tile)))})
-				made = civ3::game::tile_base_construct(block);
+				made = static_cast<Tile*>(new (block) TileBase);
 			tiles[i] = made;
 			failed |= !made;
 		}

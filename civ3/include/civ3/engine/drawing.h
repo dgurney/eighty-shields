@@ -21,14 +21,10 @@ struct BitmapInfo {
 };
 static_assert(offsetof(BitmapInfo, colors) == 40);
 
-struct JglFont : JglObject {
-	CIV3_VIRTUAL(create_file, 4, uint32_t(const char*, const char*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(create, 8, uint32_t(const char*, uint32_t, uint32_t))
-	CIV3_VIRTUAL(text_width, 0x10, uint32_t(const char*, uint32_t))
-};
 
 struct DrawingFont {
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	JglFont* jgl_font;
 	int32_t extra_height;              // -1 uses line_height, otherwise baseline_height + this
 	int32_t line_height;               // tmHeight + tmExternalLeading
@@ -36,7 +32,7 @@ struct DrawingFont {
 	int32_t internal_leading;
 	int32_t ascent;
 	int32_t descent;
-	CIV3_VIRTUAL(delete_fonts, 0, void(uint32_t))
+	virtual void delete_fonts(uint32_t);
 	CIV3_FIELDS(vtable, jgl_font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
 };
 // Original DrawingFont.jgl_font = 4.
@@ -46,25 +42,11 @@ struct DrawingFont {
 
 } // namespace civ3
 
-namespace civ3 {
-
-struct PaletteListItem {
-	vptr vbtable;
-	Palette* palette;
-	ArenaVirtualBase base;
-	static PaletteListItem* from_arena_base(ArenaVirtualBase* base) {
-		return civ3::containing<PaletteListItem*>(base, static_cast<uint32_t>(offsetof(PaletteListItem, base)));
-	}
-	CIV3_FIELDS(vbtable,palette,base)
-};
-// Original PaletteListItem.palette = 4.
-// Original PaletteListItem.base = 8.
-
-} // namespace civ3
 
 namespace civ3 {
 struct DrawingFontTable {
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t count;
 	int32_t step;
 	int32_t maximum;
@@ -77,7 +59,8 @@ struct DrawingFontTable {
 
 namespace civ3 {
 struct LineRenderer {
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint8_t nt_dib_order, active;
 	uint8_t pad[2];
 	uint32_t context;
@@ -92,7 +75,8 @@ struct LineRenderer {
 namespace platform::movie { struct Playback; }
 namespace civ3 {
 struct MoviePlayer {
-	vptr vtable;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint32_t window;
 	platform::movie::Playback* playback;
 	CIV3_FIELDS(vtable, window)

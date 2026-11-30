@@ -21,7 +21,7 @@ namespace civ3::net {
 
 namespace {
 
-Unit* current_unit() { return civ3::the_main_screen().current_unit; }
+Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.current_unit; }
 
 } // namespace
 

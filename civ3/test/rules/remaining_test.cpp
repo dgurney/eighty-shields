@@ -78,7 +78,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		h.queue_input(steps);
 		const int32_t result = ui::popup_show(popup, 0, 0);
 		return Record().add("result", result).add("selected", grid->part()->selected)
-		       .add("shown", engine::window_shown(&popup->form.window) != 0);
+		       .add("shown", engine::window_shown(popup) != 0);
 	};
 	h.check("choice_grid_layout", "0x00614e20", "opened", run("key RETURN"));
 	UiRect* second = &regions->entries[1].rect;

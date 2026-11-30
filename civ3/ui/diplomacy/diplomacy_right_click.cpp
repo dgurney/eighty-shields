@@ -40,14 +40,14 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 
 	uint32_t id_at{};
 	civ3::FixedString<0x50> digits{};
-	Popup* popup = civ3::cast<Popup*>(civ3::ui::get_popup_form());
+	Popup* popup = static_cast<Popup*>(civ3::ui::get_popup_form());
 	Civilopedia* pedia = &the_civilopedia();
-	const auto paint = [&] { civ3::cast<::civ3::Window*>(self)->paint(); };
+	const auto paint = [&] { static_cast<::civ3::Window*>(self)->paint(); };
 	const auto person = [&] { return (the_game().human_players & (1u << (player(self->other)->id & 31))) != 0; };
 	const auto trading = [&] { return self->mode == 2 && self->trade_state == 1; };
 	// The rows that `pixels` are, in the screen's font.
 	const auto rows = [&](int32_t pixels) {
-		const auto height = static_cast<int32_t>(civ3::engine::surface_line_height(&self->form.surface));
+		const auto height = static_cast<int32_t>(civ3::engine::surface_line_height(self));
 		if (height == 0 || (height == -1 && pixels == INT32_MIN)) divide_error("diplomacy_form_right_click");
 		return pixels / height;
 	};

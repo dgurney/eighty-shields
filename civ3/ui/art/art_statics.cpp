@@ -41,7 +41,6 @@ uint32_t sprite(Sprite* object, uint32_t (*destroy)()) {
 }
 // These initializers' matching destructors inline the sprite destructor.
 uint32_t sprite_destroy(Sprite* object) {
-	object->vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(object);
 	return 0u;
 }

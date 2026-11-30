@@ -76,16 +76,12 @@ void civ3::ui::unread_spaceship_ready_colors_initialize() {
 // constructor sets, and the destructor, which only puts the class's vtable
 // back.
 uint32_t civ3::ui::advisor_words_initialize() {
-	civ3::the_advisor_words().vtable = CIV3_VTABLE(advisor_words_vtable);
+	new (&civ3::the_advisor_words()) AdvisorWords;
 	return at_exit<&advisor_words_destroy>();
 }
-void civ3::ui::advisor_words_destroy() {
-	civ3::the_advisor_words().vtable = CIV3_VTABLE(advisor_words_vtable);
-	return;
-}
+void civ3::ui::advisor_words_destroy() { return; }
 // The advisors' words' scalar deleting destructor, slot 0 of their vtable.
 civ3::AdvisorWords* civ3::ui::advisor_words_delete(AdvisorWords* self, uint32_t flags) {
-	self->vtable = CIV3_VTABLE(advisor_words_vtable);
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
@@ -102,14 +98,13 @@ void civ3::ui::cursor_sprites_destroy() {
 // The constructor at 0x004ac290 builds the 0x208 sprites and empties the
 // two cached paths that the art loaders check.
 civ3::CitizenArt* civ3::ui::citizen_art_construct(CitizenArt* self) {
+	new (self) CitizenArt;
 	civ3::crt::eh_vector_constructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
-	self->vtable = CIV3_VTABLE(citizen_art_vtable);
 	self->heads_file[0] = 0;
 	self->texts_file[0] = 0;
 	return self;
 }
 void civ3::ui::citizen_art_destruct(CitizenArt* self) {
-	self->vtable = CIV3_VTABLE(citizen_art_vtable);
 	civ3::crt::eh_vector_destructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, code_of<&engine::sprite_destruct>());
 	return;
 }
@@ -149,6 +144,6 @@ civ3::CampaignScreen* civ3::ui::campaign_screen_delete(CampaignScreen* self, uin
 	return self;
 }
 civ3::CampaignScreen* civ3::ui::campaign_screen_part_delete(Surface* part, uint32_t flags) {
-	return campaign_screen_delete(civ3::cast<CampaignScreen*>(Form::from_surface(part)), flags);
+	return campaign_screen_delete(static_cast<CampaignScreen*>(Form::from_surface(part)), flags);
 }
 

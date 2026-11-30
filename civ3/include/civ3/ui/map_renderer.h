@@ -3,7 +3,6 @@
 // of 73 slots.
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/map.h"
@@ -14,7 +13,74 @@ namespace civ3 {
 struct Surface;
 
 struct MapRenderer : MapRendererStorage {
-	Vtable& vtable() { return surface()->vfptr(); }
+	Vtable surface_class() const override;
+	void delete_owned(uint32_t) override;
+	virtual void border(int32_t, int32_t, bool, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void camp(int32_t, Surface*, int32_t, int32_t);
+	virtual uint8_t clean_map();
+	virtual void draw_area(int32_t, int32_t, int32_t, Surface*, int32_t*, int32_t, int32_t);
+	virtual void draw_info_tile(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void load_images();
+	virtual void draw_screen(int32_t, Surface*, int32_t*);
+	virtual void flood_plains(int32_t, Surface*, int32_t, int32_t);
+	virtual void mine(Surface*, int32_t, int32_t);
+	virtual void railroads_picture(int32_t, Surface*, int32_t, int32_t);
+	virtual void rivers_picture(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void roads_picture(int32_t, Surface*, int32_t, int32_t);
+	virtual void tiles(int32_t, int32_t, int32_t, Surface*, int32_t*, int32_t, int32_t, uint32_t);
+	virtual void toggle_grid();
+	virtual void volcano(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_city_and_victory(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_resources(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_irrigation(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_buildings(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_pollution(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_railroads(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_roads(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_airfield(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_city_image(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_colony(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_fortress(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_barricade(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_outpost(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_radar(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_victory_point(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_layer_10000(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_forests(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_territory(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_yields(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_grid_outline(Surface*, int32_t, int32_t, int32_t, int32_t);
+	virtual void draw_range_outline(Surface*, int32_t, int32_t, int32_t, int32_t);
+	virtual void draw_mountains(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_rivers(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_terrain(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_units(int32_t, Surface*, int32_t, int32_t, int32_t, int32_t);
+	virtual void draw_fog(int32_t, Surface*, int32_t, int32_t, int32_t, int32_t);
+	virtual void draw_tile(int32_t, int32_t, int32_t, Surface*, uint32_t, int32_t, int32_t, uint32_t);
+	virtual void draw_terrain_images(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t, uint32_t);
+	virtual void draw_forests_large(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_forests_pines(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_forests_small(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_hills(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_mountains_picture(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_jungles_small(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_jungles_large(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_marsh_small(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_marsh_large(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_irrigation_picture(int32_t, int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_polar_icecaps(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_goody_hut(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_pollution_picture(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_craters(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_ruins(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_landmark_terrain(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_yields_flood_plain(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_yields_tundra(int32_t, Surface*, int32_t, int32_t);
+	virtual void draw_yields_desert(int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_yields_plains(int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_yields_grassland(int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_yields_shield_grassland(int32_t, Surface*, int32_t, int32_t, uint32_t);
+	virtual void draw_resource_icon(int32_t, int32_t, int32_t, int32_t, Surface*, int32_t, int32_t);
 	CIV3_FIELDS(grid, range_shown, grid_color, unknown_2c4, range_color, unknown_2cc, range, range_x, range_y, flags, map_at,
 	            city, unknown_3e98, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites,
 	            cached_art_paths, cached_river_paths, cached_terrain_paths, camp_sprite, mine_sprite,
@@ -29,7 +95,7 @@ struct MapRenderer : MapRendererStorage {
 	            landmark_mountains, landmark_large_forests, landmark_small_forests, landmark_pines, landmark_hills,
 	            landmark_terrain_sprites)
 
-	Surface* surface() const { return civ3::cast<Surface*>(this); }
+	Surface* surface() { return this; }
 	Clip* area() const { return civ3::cast<Clip*>(&area_left); }
 	Map* map() const { return map_at; }
 
@@ -113,72 +179,6 @@ struct MapRenderer : MapRendererStorage {
 	// an odd x + y take the first four and those of an even one the rest
 	// [guess: the two halves of a tile's diamond].
 	static constexpr uint32_t odd_layers = 0xfffe000f, even_layers = 0xfffffff0;
-	CIV3_VIRTUAL(border, border_slot, void(int32_t, int32_t, bool, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(camp, camp_slot, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(clean_map, clean_map_slot, uint8_t())
-	CIV3_VIRTUAL(draw_area, draw_area_slot, void(int32_t, int32_t, int32_t, Surface*, int32_t*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_info_tile, draw_info_tile_slot, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(load_images, load_images_slot, void())
-	CIV3_VIRTUAL(draw_screen, draw_screen_slot, void(int32_t, Surface*, int32_t*))
-	CIV3_VIRTUAL(flood_plains, flood_plains_slot, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(mine, mine_slot, void(Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(railroads_picture, railroads_picture_slot, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(rivers_picture, rivers_picture_slot, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(roads_picture, roads_picture_slot, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(tiles, tiles_slot, void(int32_t, int32_t, int32_t, Surface*, int32_t*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(toggle_grid, toggle_grid_slot, void())
-	CIV3_VIRTUAL(volcano, volcano_slot, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_city_and_victory, city_and_victory, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_resources, resources, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_irrigation, irrigation, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_buildings, buildings, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_pollution, pollution, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_railroads, railroads, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_roads, roads, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_airfield, airfield, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_city_image, city_image, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_colony, colony, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_fortress, fortress, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_barricade, barricade, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_outpost, outpost, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_radar, radar, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_victory_point, victory_point, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_layer_10000, layer_10000, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_forests, forests, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_territory, territory, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_yields, tnt, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_grid_outline, grid_outline, void(Surface*, int32_t, int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_range_outline, range_outline, void(Surface*, int32_t, int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_mountains, mountains, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_rivers, rivers, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_terrain, terrain, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_units, units, void(int32_t, Surface*, int32_t, int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_fog, fog, void(int32_t, Surface*, int32_t, int32_t, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_tile, tile, void(int32_t, int32_t, int32_t, Surface*, uint32_t, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_terrain_images, terrain_images, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(draw_forests_large, forests_large, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_forests_pines, forests_pines, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_forests_small, forests_small, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_hills, hills, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_mountains_picture, mountains_picture, void(int32_t, int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_jungles_small, jungles_small, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_jungles_large, jungles_large, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_marsh_small, marsh_small, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_marsh_large, marsh_large, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_irrigation_picture, irrigation_picture, void(int32_t, int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_polar_icecaps, polar_icecaps, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_goody_hut, goody_hut, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_pollution_picture, pollution_picture, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_craters, craters, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_ruins, ruins, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_landmark_terrain, landmark_terrain, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_yields_flood_plain, yields_flood_plain, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_yields_tundra, yields_tundra, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(draw_yields_desert, yields_desert, void(int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_yields_plains, yields_plains, void(int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_yields_grassland, yields_grassland, void(int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_yields_shield_grassland, yields_shield_grassland, void(int32_t, Surface*, int32_t, int32_t, uint32_t))
-	CIV3_VIRTUAL(draw_resource_icon, resource_icon, void(int32_t, int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
 };
 inline constexpr uint32_t MapRenderer::jgl_surface_at = offsetof(Surface, jgl_surface);
 inline constexpr uint32_t MapRenderer::area_at = offsetof(MapRendererStorage, area_left);

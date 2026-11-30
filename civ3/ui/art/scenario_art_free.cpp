@@ -21,9 +21,9 @@ void civ3::ui::advisors_free_art(AdvisorsForm* advisors) {
 		Advisor* screen = advisors->screens[i];
 		if (!screen) continue;
 		screen->free_art();
-		engine::form_reset(&(*advisors->screens[i]).form);
+		engine::form_reset(&(*advisors->screens[i]));
 	}
-	engine::window_reset(&advisors->form.window);
+	engine::window_reset(advisors);
 }
 
 void civ3::ui::main_screen_save_scroll_speed(MainScreen* screen) {
@@ -44,7 +44,7 @@ void civ3::ui::interface_art_free() {
 	improvement_art_free();
 	// The vector deleting destructor's flags: an array (2), freed (1).
 	if (Sprite* icons = civ3::the_unit_icons()) {
-		(void)icons->delete_vector(3);
+		(void)icons->delete_with(3);
 		civ3::the_unit_icons() = nullptr;
 	}
 }

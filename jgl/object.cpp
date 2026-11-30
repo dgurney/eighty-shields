@@ -14,7 +14,7 @@ JGL_GLOBAL(the_object_list, object_list, ObjectList);
 } // namespace
 
 Object* construct(Object* self) {
-	self->vtable = JGL_VTABLE(object_vtable);
+	new (self) Object;
 	list_add(&the_object_list(), self, uint8_t{0});
 	return self;
 }
@@ -23,7 +23,6 @@ Object* construct(Object* self) {
 // found leaves the cursor's node to be taken out in its place; and with a
 // single node in the ring, that node goes whichever object it holds.
 void destruct(Object* self) {
-	self->vtable = JGL_VTABLE(object_vtable);
 	ObjectList* list = &the_object_list();
 	ObjectNode* head(list->head);
 	if (!head) return;
@@ -68,7 +67,7 @@ void destruct(Object* self) {
 ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag) {
 	ObjectNode* node = civ3::cast<ObjectNode*>(jgl::crt::operator_new(node_size));
 	if (node) {
-		node->vtable = JGL_VTABLE(object_node_vtable);
+		new (node) ObjectNode;
 		node->object = object;
 		node->flag = flag;
 	}

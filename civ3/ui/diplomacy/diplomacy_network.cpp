@@ -151,7 +151,7 @@ void diplomacy_form_receive_put(DiplomacyForm* self, int32_t from, int32_t categ
 		const int32_t side = from == civ3::screen_player() ? self->other : civ3::screen_player();
 		diplomacy_form_offer_one(self, category, sub, amount, items, side);
 	}
-	self->form.window.paint();
+	self->paint();
 }
 
 void diplomacy_form_receive_clear(DiplomacyForm* self, int32_t from) {
@@ -189,7 +189,7 @@ void diplomacy_form_receive_clear(DiplomacyForm* self, int32_t from) {
 	else self->first_our_offer = 0;
 	diplomacy_form_assemble_tradable_items(self);
 	diplomacy_form_reset_our_message_choices(self);
-	self->form.window.paint();
+	self->paint();
 }
 
 void diplomacy_form_receive_withdraw(DiplomacyForm* self, int32_t from, int32_t category, int32_t sub, int32_t amount, int32_t index) {

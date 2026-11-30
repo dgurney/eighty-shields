@@ -23,10 +23,10 @@ bool handle_window_close() {
 	MainScreen* screen = &civ3::the_main_screen();
 	if (!screen->turn_waiting && !civ3::net::is_multiplayer()) return true;
 	if (civ3::engine::engine_pump_mask()) return true;
-	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(&the_city_form()))) return true;
-	if (civ3::engine::engine_input_target() != civ3::cast<civ3::Window*>(screen)) return true;
-	civ3::cast<civ3::Window*>(screen)->refresh();
-	civ3::cast<civ3::Window*>(screen->main_gui)->refresh();
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(&the_city_form()))) return true;
+	if (civ3::engine::engine_input_target() != static_cast<civ3::Window*>(screen)) return true;
+	static_cast<civ3::Window*>(screen)->refresh();
+	static_cast<civ3::Window*>(&screen->main_gui)->refresh();
 	civ3::ui::main_screen_cancel(screen);
 	return true;
 }

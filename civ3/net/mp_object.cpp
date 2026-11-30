@@ -22,6 +22,30 @@
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
+// The peer object: its DataIO and its queue, no attacks and no offers, no
+// step, clock or game type, no turn timer, "PEER" and its block, no battle.
+civ3::MpObject::MpObject() {
+	MpObject* self = this;
+	UnitIdList* attacks = &self->attacks;
+	attacks->first = 0;
+	attacks->last = 0;
+	attacks->count = 0;
+	for (TripleList* list : {&self->pending_deal.our_offers, &self->pending_deal.their_offers}) {
+		list->head = nullptr;
+		list->tail = nullptr;
+		list->count = 0;
+	}
+	self->step = 0;
+	self->clock = 0;
+	self->game_type = 0;
+	self->turn_timer = -1;
+	self->progress_from = 0;
+	self->progress_to = 0;
+	self->fourcc = civ3::fourcc("PEER");
+	self->set_block(self, civ3::mp_object_block);
+	self->battle_tiles = nullptr;
+}
+
 namespace civ3::net {
 
 namespace {
@@ -47,7 +71,7 @@ void empty_list(UnitIdList* list) {
 	for (UnitIdNode* node = list->first; node;) {
 		UnitIdNode* item = node;
 		UnitIdNode* next = item->next;
-		item->delete_node(1);
+		item->delete_with(1);
 		node = civ3::cast<UnitIdNode*>(next);
 	}
 	list->first = 0;
@@ -57,41 +81,13 @@ void empty_list(UnitIdList* list) {
 
 } // namespace
 
-MpObject* construct(MpObject* self) {
-	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(self));
-	queue_construct(&self->queue);
-	UnitIdList* attacks = &self->attacks;
-	attacks->vtable = CIV3_VTABLE(unit_ids_vtable);
-	attacks->first = 0;
-	attacks->last = 0;
-	attacks->count = 0;
-	for (TripleList* list : {&self->pending_deal.our_offers, &self->pending_deal.their_offers}) {
-		list->vtable = CIV3_VTABLE(triple_list_vtable);
-		list->head = nullptr;
-		list->tail = nullptr;
-		list->count = 0;
-	}
-	self->io.vtable = CIV3_VTABLE(mp_object_vtable);
-	self->step = 0;
-	self->clock = 0;
-	self->game_type = 0;
-	self->turn_timer = -1;
-	self->progress_from = 0;
-	self->progress_to = 0;
-	self->io.fourcc = fourcc("PEER");
-	self->io.set_block(self, civ3::mp_object_block);
-	self->battle_tiles = nullptr;
-	return self;
-}
+MpObject* construct(MpObject* self) { return new (self) MpObject; }
 
 void destruct(MpObject* self) {
-	self->io.vtable = CIV3_VTABLE(mp_object_vtable);
 	if (self->battle_tiles) crt::operator_delete(static_cast<void*>(self->battle_tiles));
 	for (TripleList* list : {&self->pending_deal.their_offers, &self->pending_deal.our_offers}) {
-		list->vtable = CIV3_VTABLE(triple_list_vtable);
 		empty_list(list);
 	}
-	self->attacks.vtable = CIV3_VTABLE(unit_ids_vtable);
 	empty_list(&self->attacks);
 	queue_destruct(&self->queue);
 	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(self));

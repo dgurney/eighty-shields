@@ -128,7 +128,7 @@ Window* window_at_pointer(int32_t* px, int32_t* py) {
 			if (found) break;
 		}
 	}
-	if (found && !state->pointer_in_frame) found = civ3::cast<Window*>(found->routing_root);
+	if (found && !state->pointer_in_frame) found = static_cast<Window*>(found->routing_root);
 	return found;
 }
 
@@ -194,13 +194,13 @@ Window* window_hit_test(Window* w, int32_t* px, int32_t* py) {
 				const int32_t at_y = y();
 				uint32_t p;
 				if (at_y < top) {
-					p = pixel(civ3::cast<Surface*>(w->frame_surfaces[0]), x(), at_y);
+					p = pixel(static_cast<Surface*>(w->frame_surfaces[0]), x(), at_y);
 				} else if (at_y > w->bottom - w->top - bottom) {
-					p = pixel(civ3::cast<Surface*>(w->frame_surfaces[3]), x(), w->top - w->bottom + at_y + bottom);
+					p = pixel(static_cast<Surface*>(w->frame_surfaces[3]), x(), w->top - w->bottom + at_y + bottom);
 				} else if (x() < w->frame_top) {
-					p = pixel(civ3::cast<Surface*>(w->frame_surfaces[2]), x(), at_y - top);
+					p = pixel(static_cast<Surface*>(w->frame_surfaces[2]), x(), at_y - top);
 				} else {
-					p = pixel(civ3::cast<Surface*>(w->frame_surfaces[1]), w->frame_top - w->right + w->left + x(), at_y - top);
+					p = pixel(static_cast<Surface*>(w->frame_surfaces[1]), w->frame_top - w->right + w->left + x(), at_y - top);
 				}
 				if (p == key()) {
 					move(0 - w->left, 0 - w->top);
@@ -216,7 +216,7 @@ Window* window_hit_test(Window* w, int32_t* px, int32_t* py) {
 	if (Window* r = over(false)) return r;
 	if (w->flags & 2) return restore();
 	if (!w->has_drawing_surface() || !(w->flags & 0x1000000) || (w->flags & 0x100)) return w;
-	const uint32_t p = pixel(&civ3::cast<Form*>(w)->surface, x(), y());
+	const uint32_t p = pixel(static_cast<civ3::Surface*>(static_cast<Form*>(w)), x(), y());
 	if (p == key()) return restore();
 	if (!w->blit_alpha || p) return w;
 	return restore();
@@ -281,10 +281,10 @@ void window_cursor_update(Window* window, uint32_t present, int32_t x, int32_t y
 				Surface* pending = &pending_surface();
 				JglSurface* before = drawing_surface(pending);
 				const uint32_t cw = window_cursor_width(), ch = window_cursor_height();
-				bool same = static_cast<uint32_t>(before ? before->width() : 0) == cw;
+				bool same = static_cast<uint32_t>(before ? before->get_width() : 0) == cw;
 				if (same) {
 					JglSurface* again = drawing_surface(pending);
-					same = static_cast<uint32_t>(again ? again->height() : 0) == ch;
+					same = static_cast<uint32_t>(again ? again->get_height() : 0) == ch;
 				}
 				if (!same)
 					surface_init(pending, window_cursor_width(), window_cursor_height(), 0, 1, 0, 0);

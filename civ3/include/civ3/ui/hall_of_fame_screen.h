@@ -11,7 +11,6 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
 
@@ -20,10 +19,19 @@ namespace civ3 {
 // The Campaigns screen (globals::campaign_screen, 0x009b9c40; vtables
 // campaign_screen_vtable and campaign_screen_part_vtable), as far as its
 // functions read and write it.
-struct CampaignScreen {
+struct CampaignScreen : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void list_row_chosen(int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x0000
 	Sprite background;          // 0x0574
 	Button exit_button;         // 0x05a0
 	Button hall_of_fame_button; // 0x0c74
@@ -33,7 +41,7 @@ struct CampaignScreen {
 	uint8_t pad1[3];
 	int32_t result;                    // 0x1aa4, the show's: 1 where Next closed it
 	FixedString<0x104> next_path;      // 0x1aa8, campaign_path: the next campaign's file, which Next plays
-	CIV3_FIELDS(form, background, exit_button, hall_of_fame_button, next_images, next_button,
+	CIV3_FIELDS(background, exit_button, hall_of_fame_button, next_images, next_button,
 	            show_next, result, next_path)
 
 	int32_t& width() { return background.width; }
@@ -45,7 +53,10 @@ struct CampaignScreen {
 
 // A high score as the Hall of Fame keeps it, 0x11c bytes, in a list by score.
 struct HighScore {
-	vptr vtable;                       // 0x000, globals::high_score_vtable
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	FixedString<0x100> name;           // 0x004, the leader's, '_' for each space in the file
 	int32_t race;                      // 0x104
 	int32_t score;                     // 0x108
@@ -54,14 +65,16 @@ struct HighScore {
 	int32_t won;                       // 0x114, 1 for a win of the player's
 	struct HighScore* next;      // 0x118, the next HighScore, or 0
 	CIV3_FIELDS(vtable, name, race, score, difficulty, victory, won, next)
-	CIV3_VIRTUAL(delete_instance, 0, void(uint32_t))
 };
 
 // The Hall of Fame's lists of high scores (0x00b2c678 + 0x252c): all of
 // them, by score, and the table's (HallOfFame::shown), which the read
 // empties too. Each is a vtable, its first node and a cursor.
 struct HighScoreList {
-	vptr vtable;                       // 0x0, globals::high_score_list_vtable
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	HighScore* first;            // 0x4
 	HighScore* cursor;           // 0x8
 	CIV3_FIELDS(vtable, first, cursor)
@@ -90,8 +103,19 @@ static_assert(sizeof(HallRect) == 0x10);
 // touches, and its table's choices: the civilizations shown (a box each,
 // for the RACE records after the barbarians'), the column it is sorted by
 // and which way, and what the mouse is over.
-struct HallOfFame {
-	Form form;                  // 0x0000
+struct HallOfFame : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	// The labels: the title (0), the civilizations' heading (1), the rank's
 	// suffix (5), the kinds of a game's end (7 on), the heads of the table
 	// (13, the rank's, then 14 to 18: the score, the name, the civilization,
@@ -130,7 +154,7 @@ struct HallOfFame {
 	uint8_t all_checked;               // 0x3bc0, the check box's state
 	uint8_t cleared;                   // 0x3bc1, 1 once the check box unchecked them all
 	uint8_t pad1[2];
-	CIV3_FIELDS(form, labels, background, unused_1e00, unused_1e2c, button, scores, shown, scroll_bar, civilizations,
+	CIV3_FIELDS(labels, background, unused_1e00, unused_1e2c, button, scores, shown, scroll_bar, civilizations,
 	            heads, check_box, unknown_3b64, close_box, unknown_3b84, checked_at, hovered, last_hovered, reversed,
 	            column, shown_civilizations, all_checked, cleared)
 

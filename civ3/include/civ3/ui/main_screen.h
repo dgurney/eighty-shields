@@ -28,7 +28,10 @@ namespace civ3 {
 // above a tile, shown from shown_at for `duration` milliseconds of
 // timeGetTime's, and drawn by the animator while it is in its messages.
 struct MapMessage {
-	vptr vtable;                       // 0x000, map_message_vtable
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
 	uint8_t waiting;                   // 0x004, set for its first second, which a waiting show waits out
 	uint8_t pad0a[0x8 - 0x5];
 	DrawingFont* font;           // 0x008, the font its text is drawn in
@@ -80,13 +83,20 @@ struct MenuUnitItems {
 };
 
 
-// The selected unit and its deleting-destructor table.
+// The selected unit, in an object of its own.
 struct CurrentUnitHolder {
-	vptr vtable;
-	uint32_t current_unit;
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
+	// (flags): the scalar deleting destructor.
+	virtual void delete_with(uint32_t flags);
+	Unit* current_unit;          // the selected unit, or null
 	CIV3_FIELDS(vtable, current_unit)
 };
-// Original CurrentUnitHolder* size = 8.
+
+namespace ui {
+// Its scalar deleting destructor, slot 0 of its vtable.
+CurrentUnitHolder* current_unit_holder_delete(CurrentUnitHolder* self, uint32_t flags);
+} // namespace ui
 
 
 // The redraw list holds four-byte places in an MSVC 6 vector.
@@ -133,11 +143,11 @@ static_assert(sizeof(RightClickScroll) == 0x1c);
 // A unit command's button on the main screen's interface (C3X's
 // Command_Button), 0x6dc bytes: a button, the command it issues and the
 // index of its text among the interface's command texts.
-struct CommandButton {
-	Button button;              // 0x000
+// A command's button: a button, of the button's class, with its command.
+struct CommandButton : Button {
 	uint32_t command;                  // 0x6d4, UnitType::Actions' word and bit
 	int32_t text;                      // 0x6d8
-	CIV3_FIELDS(button, command, text)
+	CIV3_FIELDS(command, text)
 };
 
 
@@ -147,10 +157,21 @@ struct CommandButton {
 // as its hand-written methods read it.
 using NoticeAction = Code<void(int32_t)>;
 
-struct MainGui {
+struct MainGui : Form {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	void paint() override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 
-	Form form;                  // 0x00000
 	// The notice it shows without waiting (main_gui_show_notice): the popup,
 	// set as it shows, and what it runs [guess: on a click], 0 or a
 	// function.
@@ -287,7 +308,7 @@ struct MainGui {
 	EngineTimer second_timer;   // 0x16cb0
 	NoticeAction notice_action;            // 0x16ce0
 	CommandButton command_buttons[42]; // 0x16ce4
-	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, menu_tooltip, civilopedia_tooltip, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, menu_tooltip, civilopedia_tooltip, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
 	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, end_turn_alerts, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, end_turn_picture, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
@@ -317,14 +338,37 @@ struct MainGui {
 };
 
 
-struct MainScreen {
-	static constexpr bool partial = true;
+// The main screen's CNSL record (main_screen_cnsl_vtable), whose methods
+// take the screen from it.
+struct ConsoleRecord : DataIO {
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t record_size() override;
+};
 
-	Form form;
-	DataIO cnsl;                // 0x0574, the record "CNSL" that a save holds
+struct MainScreen : Form {
+	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void input_key(uint32_t, uint32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	uint32_t left_released(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+
+	// Constructed where the original constructs it, not with its owner,
+	// which sets its fields after.
+	detail::Unconstructed<ConsoleRecord> cnsl; // 0x0574, the record "CNSL" that a save holds
 	MapMessage map_messages[50]; // 0x0590
-	vptr current_unit_holder_vtable;   // 0x4d70
-	Unit* current_unit;          // 0x4d74, the selected unit, or null
+	CurrentUnitHolder current_unit_holder; // 0x4d70
 	// A click's: set by a double click, so that the left button's press it
 	// ends takes no other action; what the click came on, the part of a
 	// city's box (main_screen_city_box_at's, -1 for none), its city and
@@ -412,7 +456,7 @@ struct MainScreen {
 	int32_t mouse_x;                   // 0x2e1b0
 	int32_t mouse_y;                   // 0x2e1b4
 	Animator animator;          // 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h, animator_at)
-	CIV3_FIELDS(form, cnsl, map_messages, current_unit_holder_vtable, current_unit, double_clicked, clicked_city, clicked_box_part,
+	CIV3_FIELDS(cnsl, map_messages, current_unit_holder, double_clicked, clicked_city, clicked_box_part,
 	            clicked_unit, click_timer, scroll_speed, screen_player, site_unit, site_x, site_y, site_sides,
 	            units_listed, left_held, hold_timer, dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom,
 	            dragging, drag, unknown_4e94, joining, joining_ctrl, scroll_x, scroll_y, debug_player,
@@ -420,8 +464,7 @@ struct MainScreen {
 	            ambient_sound, blink, mode, mode_5, unknown_4ed4, turn_window, main_gui, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown, city_site_drawn,
 	            mouse_x, mouse_y, animator)
-	Vtable& vtable() { return form.window.vtable; }
-	Surface* surface() { return &form.surface; }
+	Surface* surface() { return this; }
 	uint8_t& cursor_busy_flag() { return main_gui.progress_open; }
 	uint8_t& main_gui_open() { return main_gui.open; }
 	int32_t& main_gui_units_control() { return main_gui.units_control; }
@@ -431,7 +474,7 @@ struct MainScreen {
 	uint32_t& cursor_handle() { return main_gui.saved_cursor; }
 	MapView* map_view() { return &main_gui.navigator; }
 	uint32_t& map_view_flags() { return main_gui.refresh_flags(); }
-	Popup* game_popup() { return &main_gui.notice_window.popup; }
+	Popup* game_popup() { return &main_gui.notice_window; }
 	ProgressWindow* cursor_object() { return &main_gui.progress; }
 	int32_t (&main_gui_map_box())[4] { return main_gui.boxes[0]; }
 

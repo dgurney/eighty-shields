@@ -57,7 +57,7 @@ uint32_t ring_index(int32_t start, int32_t i) { return static_cast<uint32_t>((st
 // locals.
 TripleList* frame_list(TripleList* at) {
 	TripleList* l = at;
-	l->vtable = CIV3_VTABLE(triple_list_vtable);
+	new (l) civ3::TripleList;
 	l->count = 0;
 	l->head = nullptr;
 	l->tail = nullptr;
@@ -78,7 +78,7 @@ void fill_list(TripleList* l, int32_t* items) {
 		if (kind < 0) break;
 		TripleNode* n = civ3::cast<TripleNode*>(civ3::crt::operator_new(uint32_t{sizeof(TripleNode)}));
 		if (n) {
-			n->vtable = CIV3_VTABLE(triple_node_vtable);
+			new (n) civ3::TripleNode;
 			n->next = 0;
 			n->prev = 0;
 			n->item[0] = kind;
@@ -109,11 +109,11 @@ void delete_nodes(TripleNode* first) {
 } // namespace
 
 Ring* goals_message_ring(GoalsMessage* message, Ring* out) {
+	new (out) Ring;
 	out->changed = message->changed;
 	out->start = message->start;
 	out->count = message->count;
 	for (uint32_t k = 0; k < 256; ++k) out->items[k] = message->items[k];
-	out->vtable = CIV3_VTABLE(ring_vtable);
 	return out;
 }
 
@@ -151,7 +151,7 @@ void receive_end_deals(MpObject* self, EndDealsMessage* message) {
 	const int32_t a = message->player, b = message->other;
 	players::end_deal_item(player(a), b, 0, 0, 0);
 	players::end_deal_item(player(b), a, 0, 0, 0);
-	if (!civ3::engine::window_shown(civ3::cast<civ3::Window*>(the_diplomacy_form()))) return;
+	if (!civ3::engine::window_shown(static_cast<civ3::Window*>(&the_diplomacy_form()))) return;
 	const int32_t screen = civ3::the_main_screen().screen_player;
 	if (message->player != screen && message->other != screen) return;
 	end_meeting(self);

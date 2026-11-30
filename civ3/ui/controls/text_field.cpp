@@ -27,17 +27,7 @@ CIV3_GLOBAL(default_group_state, text_field_group_default_84, uint32_t);
 void caret_to_end(TextField* self) {
 	self->selection = 0;
 	self->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(self->text))));
-	self->redraw_field();
-}
-
-void set_vtables(TextFieldGroup* self) {
-	Form* form = self->form();
-	ListBoxBase* part = self->part();
-	form->window.vtable = CIV3_VTABLE(text_field_group_form_vtable);
-	form->surface.vtable = CIV3_VTABLE(text_field_group_surface_vtable);
-	part->vtable = CIV3_VTABLE(text_field_group_part_vtable);
-	civ3::vtordisp(form) = static_cast<int32_t>(civ3::raw_bytes(form) - civ3::raw_bytes(self->fixed_form()));
-	civ3::vtordisp(part) = static_cast<int32_t>(civ3::raw_bytes(part) - civ3::raw_bytes(self->fixed_part()));
+	self->refresh();
 }
 
 void style(Surface* surface, ListBoxBase* part) {
@@ -92,7 +82,7 @@ int32_t control_list_has(ControlList* self, TextField* control) {
 	self->index = 0;
 	self->cursor = self->first;
 	for (int32_t k = 0; k < self->count; ++k) {
-		if (civ3::cast<ControlNode*>(self->cursor)->control == civ3::cast<Window*>(control)) return 1;
+		if (civ3::cast<ControlNode*>(self->cursor)->control == static_cast<Window*>(control)) return 1;
 		self->index += 1;
 		self->cursor = civ3::cast<ControlNode*>(self->cursor)->next;
 	}
@@ -103,12 +93,15 @@ void surface_set_markup(Surface* self, uint32_t markup) { self->markup = markup;
 
 // 0x0061f460
 TextFieldGroup* text_field_group_construct(TextFieldGroup* self, uint32_t most_derived) {
+	// Where it is the most derived class: its class, through which its
+	// virtual bases are found, its virtual bases, then its class again over
+	// them. A derived class's constructor makes them and its own.
 	if (most_derived) {
-		self->vbtable = CIV3_VTABLE(text_field_group_vbtable);
+		new (self) TextFieldGroup;
 		engine::form_construct(self->fixed_form());
 		list_part_construct(self->fixed_part());
+		new (self) TextFieldGroup;
 	}
-	set_vtables(self);
 	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
 		self->fields[k] = nullptr;
 		self->labels[k] = nullptr;
@@ -121,7 +114,7 @@ TextFieldGroup* text_field_group_construct(TextFieldGroup* self, uint32_t most_d
 void text_field_group_reset(TextFieldGroup* self) {
 	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
 		if (TextField* field = self->fields[k]; field) {
-			field->delete_with(1u);
+			field->delete_instance(1u);
 			self->fields[k] = nullptr;
 			self->limits[k] = default_limit;
 		}
@@ -136,7 +129,6 @@ void text_field_group_reset(TextFieldGroup* self) {
 
 void text_field_group_destruct(Form* form) {
 	TextFieldGroup* self = TextFieldGroup::from_form(form);
-	set_vtables(self);
 	text_field_group_reset(self);
 }
 
@@ -166,7 +158,7 @@ uint32_t text_field_group_layout(TextFieldGroup* self) {
 	ListBoxBase* part = self->part();
 	NameList* list = &part->rows;
 	if (!list->count) return 7;
-	Surface* surface = &self->form()->surface;
+	Surface* surface = self->form();
 	style(surface, part);
 	part->column_rows = list->count < part->most_column_rows ? list->count : part->most_column_rows;
 	seek_last(list);
@@ -215,7 +207,7 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 	if (!(parent->flags & 0x1000)) flags |= 0x100000;
 	if (const uint32_t error = engine::window_create(form, static_cast<int32_t>(static_cast<uint32_t>(x)), static_cast<int32_t>(static_cast<uint32_t>(y)), static_cast<int32_t>(static_cast<uint32_t>(part->window_width)), static_cast<int32_t>(static_cast<uint32_t>(part->window_height)), nullptr, flags, parent, nullptr, nullptr))
 		return error;
-	style(&form->surface, part);
+	style(form, part);
 	const int32_t name_width = self->widest_name, gap = part->gap;
 	const int32_t left0 = part->text_indent + 2 * gap + name_width, right0 = part->text_indent + part->column_width;
 	const int32_t top0 = gap >> 1, bottom0 = part->row_height - gap + (gap >> 1);
@@ -225,16 +217,16 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 		const int32_t left = left0 + across, right = right0 + across;
 		int32_t top = top0, bottom = bottom0;
 		for (int32_t col = 0; col < part->column_rows; ++col, ++k) {
-			if (TextField* old = self->fields[static_cast<int32_t>(k)]; old) old->delete_with(1u);
-			TextField* field = civ3::cast<TextField*>(crt::operator_new(TextField::size));
+			if (TextField* old = self->fields[static_cast<int32_t>(k)]; old) old->delete_instance(1u);
+			TextField* field = static_cast<TextField*>(crt::operator_new(TextField::size));
 			if (field) field = text_field_construct(field);
 			self->fields[static_cast<int32_t>(k)] = field;
 			if (!field) return 4;
-			if (const uint32_t error = text_field_create(field, static_cast<uint32_t>(left), static_cast<uint32_t>(top), right - left, static_cast<uint32_t>(bottom - top), civ3::cast<Window*>(form), 1))
+			if (const uint32_t error = text_field_create(field, static_cast<uint32_t>(left), static_cast<uint32_t>(top), right - left, static_cast<uint32_t>(bottom - top), static_cast<Window*>(form), 1))
 				return error;
 			if (part->flags & 0x1000) field->flags |= TextField::masked;
-			Form* input = civ3::cast<Form*>(field);
-			Surface* surface = &input->surface;
+			Form* input = static_cast<Form*>(field);
+			Surface* surface = input;
 			engine::surface_set_style0(surface, static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
 			engine::surface_set_font(surface, civ3::cast<DrawingFont*>(part->fonts[0]), civ3::cast<DrawingFont*>(part->fonts[1]), civ3::cast<DrawingFont*>(part->fonts[2]), nullptr);
 			text_field_set_limit(field, self->limits[static_cast<int32_t>(k)]);
@@ -246,8 +238,8 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 			field->padding = part->margin;
 			field->selection = 0;
 			field->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(field->text))));
-			field->redraw_field();
-			input->window.open(0);
+			field->refresh();
+			input->open(0);
 			top += part->row_height;
 			bottom += part->row_height;
 		}
@@ -260,14 +252,14 @@ void text_field_group_paint(Form* entry) {
 	TextFieldGroup* self = TextFieldGroup::from_form(entry);
 	Form* form = self->form();
 	ListBoxBase* part = self->part();
-	Form* parent = form->window.parent;
+	Form* parent = form->parent;
 	if (!parent) return;
-	engine::window_handling() = civ3::cast<Window*>(parent);
-	Surface* surface = &form->surface;
-	JglSurface* jgl = drawing_surface(&form->surface);
-	const uint32_t h = jgl ? static_cast<uint32_t>(jgl->height()) : 0;
-	const uint32_t w = jgl ? static_cast<uint32_t>(jgl->width()) : 0;
-	engine::surface_copy_area(&parent->surface, surface, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, w, h);
+	engine::window_handling() = static_cast<Window*>(parent);
+	Surface* surface = form;
+	JglSurface* jgl = drawing_surface(form);
+	const uint32_t h = jgl ? static_cast<uint32_t>(jgl->get_height()) : 0;
+	const uint32_t w = jgl ? static_cast<uint32_t>(jgl->get_width()) : 0;
+	engine::surface_copy_area(parent, surface, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, w, h);
 	const int32_t left0 = part->text_indent + part->margin, right0 = part->column_width + left0;
 	const int32_t top0 = part->gap >> 1, bottom0 = part->row_height - part->gap + top0;
 	NameList* list = &part->rows;

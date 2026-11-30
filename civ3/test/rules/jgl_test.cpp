@@ -61,8 +61,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const uint32_t* const format = engine::screen_pixel_format();
 	h.check("screen_pixel_format", "0x0062f2d0", "icon_format", Record().add("format", (*format)));
 	h.check("blank_file_icon", Record().add("status", status).add("outer_width", icon->width)
-	        .add("outer_height", icon->height).add("width", drawable->width())
-	        .add("height", drawable->height()).add("pitch", drawable->pitch()));
+	        .add("outer_height", icon->height).add("width", drawable->get_width())
+	        .add("height", drawable->get_height()).add("pitch", drawable->get_pitch()));
 	engine::sprite_destruct(icon);
 }
 
@@ -202,8 +202,8 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const TestSprite source{}, alpha{};
 	jgl::Sprite* sprite = source.view(), *mask = alpha.view();
 	jgl::PaletteHolder* holder = jgl::global_palette_holder();
-	h.require(holder && holder->palette, "Graphsy has an initialized global palette");
-	jgl::Palette* palette = holder->palette;
+	h.require(holder && holder->jgl_palette, "Graphsy has an initialized global palette");
+	jgl::Palette* palette = holder->jgl_palette;
 	const ScratchString indices(std::string_view("\x80\xfe\xff\x40", 4));
 	const ScratchString mask_bytes(std::string_view("\x80\xff\x00\x00", 4));
 	h.require(sprite->create(civ3::cast<const uint8_t*>(indices.ptr()), 4, 1, 8, 0, palette) == 0,
@@ -285,8 +285,8 @@ CIV3_RULE_TEST("jgl", "sprite_object_make_16", "0x10009f50", test_rgb555_sprite)
 void test_rgb565_table(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	jgl::PaletteHolder* holder = jgl::global_palette_holder();
-	h.require(holder && holder->palette, "Graphsy has an initialized global palette");
-	jgl::Palette* palette = holder->palette;
+	h.require(holder && holder->jgl_palette, "Graphsy has an initialized global palette");
+	jgl::Palette* palette = holder->jgl_palette;
 	// The RGB565 lookup comes through slot 0x1c (0x1003d420). Use the live
 	// palette, which has separate RGB555 and RGB565 tables (0x1003d190).
 	auto&& rgb565 = (palette->rgb565_table());
@@ -426,9 +426,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.require(engine::sprite_create8(sprite, width, height) == 0,
 	          "The animation has an indexed sprite");
 	JglSprite* drawable = drawing_sprite(sprite);
-	h.require(drawable && drawable->width() == width && drawable->height() == height &&
-	          drawable->pitch() == width, "The four-pixel rows are contiguous");
-	auto&& pixels = (drawable->pixels());
+	h.require(drawable && drawable->get_width() == width && drawable->get_height() == height &&
+	          drawable->get_pitch() == width, "The four-pixel rows are contiguous");
+	auto&& pixels = (drawable->pixel_data());
 	for (uint32_t i = 0; i < width * height; ++i) pixels[i] = static_cast<uint8_t>(i + 1);
 	const auto indices = [&] {
 		constexpr char digits[] = "0123456789abcdef";

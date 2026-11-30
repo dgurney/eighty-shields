@@ -115,7 +115,7 @@ int32_t context_menu_add_separator(ContextMenu* self, int32_t id) {
 }
 
 int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag) {
-	Form* form = &self->form;
+	Form* form = self;
 	self->run_flag = flag;
 	if (self->dirty) {
 		const int32_t margin = context_menu_margin();
@@ -126,7 +126,7 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 		const int32_t height = self->rows * row + 2 * border;
 		if (width != form_width(form) || height != form_height(form)) {
 			if (width > 1 && (width & 1)) --width;
-			civ3::engine::window_resize(civ3::cast<civ3::Form*>(self), width, height, 0, 0);
+			civ3::engine::window_resize(static_cast<civ3::Form*>(self), width, height, 0, 0);
 		}
 		self->dirty = 0;
 	}
@@ -141,7 +141,7 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 		const int32_t h = form_height(form);
 		return screen_height() < y + h;
 	};
-	if (!form->window.parent) {
+	if (!form->parent) {
 		++x;
 		++y;
 		if (too_wide()) x -= form_width(form);
@@ -162,24 +162,24 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 	}
 	menu_hover()[0] = 0;
 	menu_hover()[1] = 0;
-	civ3::engine::window_move(civ3::cast<civ3::Window*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
-	const bool own = !form->window.parent;
+	civ3::engine::window_move(static_cast<civ3::Window*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	const bool own = !form->parent;
 	engine::WindowSystemState* input = &engine::window_system();
 	if (own && !input->input_holder) {
-		input->input_holder = civ3::cast<civ3::Window*>(self);
+		input->input_holder = static_cast<civ3::Window*>(self);
 		input->secondary_input_holder = nullptr;
 	}
 	open_context_menu() = self;
-	civ3::cast<::civ3::Window*>(self)->run(1, static_cast<uint32_t>(flag), 0);
+	static_cast<::civ3::Window*>(self)->run(1, static_cast<uint32_t>(flag), 0);
 	open_context_menu() = nullptr;
 	if (own) {
 		if (civ3::same_place(input->input_holder, self)) {
 			input->input_holder = nullptr;
-			civ3::cast<::civ3::Window*>(self)->released();
+			static_cast<::civ3::Window*>(self)->released();
 		}
 		if (civ3::same_place(input->secondary_input_holder, self)) input->secondary_input_holder = nullptr;
 	}
-	civ3::ui::window_close(civ3::cast<civ3::Window*>(self));
+	civ3::ui::window_close(static_cast<civ3::Window*>(self));
 	const int32_t chosen = self->chosen;
 	if (chosen != -1 && self->owner) {
 		if (!(self->items[chosen].flags & MenuItem::submenu)) {

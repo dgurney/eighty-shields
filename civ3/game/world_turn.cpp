@@ -261,14 +261,11 @@ void catch_plague(City* city) {
 	biq::GameSetup* setup = &the_scenario().game_setup;
 	if (!plague->infected) {
 		const int32_t turn = the_game().turn;
-		Date d_storage{};
+		Date d_storage;
 		Date* d = &d_storage;
-		civ3::engine::dataio_construct(&d->io);
-		d->io.vtable = CIV3_VTABLE(date_vtable);
-		civ3::date::construct(d);
 		date::set_turn(d, turn);
 		plague->year = d->year == 0 ? 1 : d->year;
-		civ3::engine::dataio_destruct(&d->io);
+		civ3::engine::dataio_destruct(d);
 	}
 	plague->infected = 1;
 	plague->losses = plague->losses + 1;
@@ -330,12 +327,9 @@ void plague() {
 	if (civ3::net::is_multiplayer() || !setup->permit_plagues) return;
 	Plague* p = &the_game().plague;
 	if (p->occurrences >= setup->plague_max_occurrences) return;
-	Date now_storage{};
+	Date now_storage;
 	Date* now = &now_storage;
 	const int32_t turn = the_game().turn;
-	civ3::engine::dataio_construct(&now->io);
-	now->io.vtable = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(now);
 	date::set_turn(now, turn);
 	const auto spread = [&] {
 		const int32_t s =
@@ -367,7 +361,7 @@ void plague() {
 			setup->plague_earliest_start = spread() + year_of(now->year) + grace;
 		}
 	}
-	civ3::engine::dataio_destruct(&now->io);
+	civ3::engine::dataio_destruct(now);
 }
 
 // Every fifth turn, a luxury or strategic resource on a tile that its owner
@@ -486,12 +480,9 @@ void climate() {
 	Game* game = &the_game();
 	Map* map = &the_map();
 	if (!civ3::net::is_multiplayer()) {
-		Date now_storage{};
+		Date now_storage;
 		Date* now = &now_storage;
 		const int32_t turn = game->turn;
-		civ3::engine::dataio_construct(&now->io);
-		now->io.vtable = CIV3_VTABLE(date_vtable);
-		civ3::date::construct(now);
 		date::set_turn(now, turn);
 		Date* last = &game->date;
 		if (last->unit != now->unit) civ3::date::construct(last);
@@ -580,7 +571,7 @@ void climate() {
 			}
 		}
 		if (years > 1 || years < 0) {
-			engine::dataio_assign(&last->io, &now->io);
+			engine::dataio_assign(last, now);
 			last->text = now->text;
 			last->unit = now->unit;
 			last->month = now->month;
@@ -588,7 +579,7 @@ void climate() {
 			last->year = now->year;
 			last->unknown_6c = now->unknown_6c;
 		}
-		civ3::engine::dataio_destruct(&now->io);
+		civ3::engine::dataio_destruct(now);
 	}
 	int32_t pollution = 0;
 	each_city([&](City* city) { pollution = pollution + cities::total_pollution(city); });

@@ -88,9 +88,9 @@ void main_screen_production_menu(MainScreen* self, City* city, int32_t sx, int32
 	int32_t& px = px_storage, &py = sx_slot_storage;
 	py = sy;
 	px = sx;
-	ContextMenu* menu = &the_right_click_menu().menu;
+	ContextMenu* menu = &the_right_click_menu();
 	city_production_menu(city, menu);
-	engine::window_to_screen(civ3::cast<Window*>(self), &px, &py);
+	engine::window_to_screen(static_cast<Window*>(self), &px, &py);
 	if (menu->count > 0x16) civ3::ui::context_menu_split(menu, 0, menu->count - 1, 0x16);
 	context_menu_open(menu, px, py, 0);
 	const int32_t chosen = context_menu_chosen(menu);

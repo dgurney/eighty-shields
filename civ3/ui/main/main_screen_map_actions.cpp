@@ -121,7 +121,7 @@ void main_screen_right_click_tile(MainScreen* self, int32_t x, int32_t y, int32_
 	else if (own_city || known_unit)
 		main_screen_open_right_click_menu(self, x, y, sx, sy);
 	else
-		open_tile_info(civ3::cast<Form*>(the_tile_info()), sx, sy, self->screen_player);
+		open_tile_info(static_cast<Form*>(&the_tile_info()), sx, sy, self->screen_player);
 	right_click_scroll().reset();
 }
 
@@ -132,7 +132,7 @@ void main_screen_debug_key(MainScreen* self) {
 	int32_t tile_x_storage{};
 	int32_t player_at_storage{};
 	int32_t& player_at = player_at_storage, &tile_x = tile_x_storage;
-	Popup* p = civ3::cast<Popup*>(popup);
+	Popup* p = static_cast<Popup*>(popup);
 	ui::construct_game_popup(popup);
 	player_at = self->screen_player;
 	// A choice of each name of a table, the one of `chosen` selected.
@@ -172,7 +172,7 @@ void main_screen_debug_key(MainScreen* self) {
 			continue;
 		}
 		case 3:
-			civ3::ui::popup_clear_choices(civ3::cast<civ3::Popup*>(popup), 0, 0);
+			civ3::ui::popup_clear_choices(static_cast<civ3::Popup*>(popup), 0, 0);
 			popup_player_list() = 6;
 			choose_from(reinterpret_cast<const char*>(civ3::the_scenario().experience) + 4, 0x2c, 4,
 			            debug_unit_experience());
@@ -187,7 +187,7 @@ void main_screen_debug_key(MainScreen* self) {
 		if (self->mode != create_unit) {
 			self->mode = create_unit;
 			self->mode_5 = 0;
-			engine::window_set_cursor_image(civ3::cast<Window*>(self), &editor_cursor_images()[0], cursor_images_hot_x(), cursor_images_hot_y());
+			engine::window_set_cursor_image(static_cast<Window*>(self), &editor_cursor_images()[0], cursor_images_hot_x(), cursor_images_hot_y());
 			civ3::engine::cursor_update();
 		}
 		self->unknown_4ed4 = -1;
@@ -203,16 +203,16 @@ void main_screen_debug_key(MainScreen* self) {
 // 0x004e6db0
 void main_screen_perform_action(MainScreen* self, int32_t mode, int32_t x, int32_t y) {
 	Unit* pad_storage{};
-	const auto id = [&] { return static_cast<uint32_t>(civ3::cast<Unit*>(self->current_unit)->id); };
-	const auto cur = [&] { return civ3::cast<Unit*>(self->current_unit); };
-	if (self->current_unit) {
+	const auto id = [&] { return static_cast<uint32_t>(civ3::cast<Unit*>(self->current_unit_holder.current_unit)->id); };
+	const auto cur = [&] { return civ3::cast<Unit*>(self->current_unit_holder.current_unit); };
+	if (self->current_unit_holder.current_unit) {
 		bool done = true;
 		switch (mode) {
 		case 1: {
 			const int32_t n = civ3::map::neighbor_index(&the_map(), cur()->x, cur()->y, x, y, 9);
 			if (n == -1) {
 				if (civ3::net::is_multiplayer()) {
-					net::send_goto(&the_mp_object(), civ3::cast<Unit*>(self->current_unit), x, y);
+					net::send_goto(&the_mp_object(), civ3::cast<Unit*>(self->current_unit_holder.current_unit), x, y);
 				} else {
 					Unit* u = cur();
 					units::set_state(u, 0x10);
@@ -220,9 +220,9 @@ void main_screen_perform_action(MainScreen* self, int32_t mode, int32_t x, int32
 					u->goto_y = y;
 				}
 			} else if (civ3::net::is_multiplayer()) {
-				net::send_battle(&the_mp_object(), civ3::cast<Unit*>(civ3::the_main_screen().current_unit), n);
+				net::send_battle(&the_mp_object(), civ3::cast<Unit*>(civ3::the_main_screen().current_unit_holder.current_unit), n);
 			} else {
-				civ3::ui::main_screen_move_unit(self, civ3::cast<civ3::Unit*>(self->current_unit), n, 0);
+				civ3::ui::main_screen_move_unit(self, civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), n, 0);
 			}
 			break;
 		}
@@ -233,16 +233,16 @@ void main_screen_perform_action(MainScreen* self, int32_t mode, int32_t x, int32
 		case 2: case 3: case 14: {
 			const uint32_t kind = mode == 2 ? 0x11 : mode == 3 ? 0x12 : 0x13;
 			if (civ3::net::is_multiplayer()) net::send_unit_target(&the_mp_object(), id(), x, y, kind);
-			else civ3::ui::main_screen_unit_target(self, civ3::cast<civ3::Unit*>(self->current_unit), x, y, static_cast<int32_t>(kind));
+			else civ3::ui::main_screen_unit_target(self, civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y, static_cast<int32_t>(kind));
 			break;
 		}
 		case 6:
 			if (civ3::net::is_multiplayer()) net::send_bombard(&the_mp_object(), id(), x, y, 0);
-			else civ3::units::bombard(civ3::cast<civ3::Unit*>(self->current_unit), x, y);
+			else civ3::units::bombard(civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y);
 			break;
 		case 7:
 			if (civ3::net::is_multiplayer()) net::send_air_action(&the_mp_object(), id(), x, y, 1);
-			else civ3::units::bombard(civ3::cast<civ3::Unit*>(self->current_unit), x, y);
+			else civ3::units::bombard(civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y);
 			break;
 		case 8: case 9: case 10: case 11:
 			if (civ3::net::is_multiplayer()) {
@@ -259,13 +259,13 @@ void main_screen_perform_action(MainScreen* self, int32_t mode, int32_t x, int32
 			break;
 		case 15:
 			if (civ3::net::is_multiplayer()) net::send_bombard(&the_mp_object(), id(), x, y, 1);
-			else civ3::ui::main_screen_unit_action(self, civ3::cast<civ3::Unit*>(self->current_unit), x, y, 0x1f);
+			else civ3::ui::main_screen_unit_action(self, civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y, 0x1f);
 			break;
 		case 16: case 17:
 			if (civ3::net::is_multiplayer())
 				net::send_air_action(&the_mp_object(), id(), x, y, mode - 10);
 			else
-				civ3::ui::main_screen_unit_action(self, civ3::cast<civ3::Unit*>(self->current_unit), x, y, mode == 16 ? 0x20 : 0x21);
+				civ3::ui::main_screen_unit_action(self, civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y, mode == 16 ? 0x20 : 0x21);
 			break;
 		case 18: case 19:
 			if (civ3::net::is_multiplayer())
@@ -282,16 +282,16 @@ void main_screen_perform_action(MainScreen* self, int32_t mode, int32_t x, int32
 			pad = nullptr;
 			if (!units::find_telepad(cur(), x, y, true, &pad)) break;
 			if (civ3::net::is_multiplayer())
-				net::send_teleport(&the_mp_object(), civ3::cast<Unit*>(self->current_unit), pad, x, y);
+				net::send_teleport(&the_mp_object(), civ3::cast<Unit*>(self->current_unit_holder.current_unit), pad, x, y);
 			else
-				civ3::units::teleport_by(civ3::cast<civ3::Unit*>(self->current_unit), pad, x, y);
+				civ3::units::teleport_by(civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), pad, x, y);
 			break;
 		}
 		default:
 			done = false;
 		}
 		if (done) {
-			civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+			static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 			return;
 		}
 	}
@@ -328,7 +328,7 @@ void main_screen_perform_action(MainScreen* self, int32_t mode, int32_t x, int32
 		return;
 	}
 	civ3::the_animator().keep_cursor = 1;
-	civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
+	static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 }
 
 // 0x004e8850
@@ -338,10 +338,10 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 	MenuUnitItem* blank = &blank_storage;
 	civ3::FixedString<4> digits{};
 	GamePopup rename_popup_storage{};
-	Popup* rename_popup = &rename_popup_storage.popup;
+	Popup* rename_popup = &rename_popup_storage;
 	GamePopup abandon_popup_storage{};
-	Popup* abandon_popup = &abandon_popup_storage.popup;
-	ContextMenu* menu = &the_right_click_menu().menu;
+	Popup* abandon_popup = &abandon_popup_storage;
+	ContextMenu* menu = &the_right_click_menu();
 	Game* game = &the_game();
 	IdList* units = &the_unit_list();
 	MenuUnitItems* items = &the_menu_unit_items();
@@ -576,7 +576,7 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 		const auto unit_id = [&] { return static_cast<uint32_t>(unit->id); };
 		switch (id) {
 		case -2: case -1: break;
-		case 1: open_tile_info(civ3::cast<Form*>(the_tile_info()), sx, sy, self->screen_player); break;
+		case 1: open_tile_info(static_cast<Form*>(&the_tile_info()), sx, sy, self->screen_player); break;
 		case 2:
 			if (civ3::net::is_multiplayer()) net::send_wake_all(&the_mp_object(), unit_id());
 			else civ3::ui::main_screen_wake_all(self, static_cast<int32_t>(unit_id()));
@@ -592,7 +592,7 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 		case 5: civ3::cities::zoom_to(city, 0); break;
 		case 6: {
 			char* const name = city->name.ptr();
-			ui::construct_game_popup(civ3::cast<GamePopup*>(rename_popup));
+			ui::construct_game_popup(static_cast<GamePopup*>(rename_popup));
 			for (;;) {
 				civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 				rename_popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_rename_city.ptr(), 0x17, name, 0x44, 0);
@@ -616,9 +616,9 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 			} else {
 				// lstrcpynA's: at most 23 bytes and a NUL.
 				city->name.assign_capped(snippet_state::entered_text()[0].data(), 0x18);
-				civ3::cast<Window*>(self)->refresh();
+				static_cast<Window*>(self)->refresh();
 			}
-			ui::destroy_game_popup(civ3::cast<GamePopup*>(rename_popup));
+			ui::destroy_game_popup(static_cast<GamePopup*>(rename_popup));
 			break;
 		}
 		case 7:
@@ -647,7 +647,7 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 			if (self->mode_5 || self->mode != mode) {
 				self->mode = mode;
 				self->mode_5 = 0;
-				engine::window_set_cursor_image(civ3::cast<Window*>(self), &editor_cursor_images()[id == 14 ? 8 : 9], 0, 0);
+				engine::window_set_cursor_image(static_cast<Window*>(self), &editor_cursor_images()[id == 14 ? 8 : 9], 0, 0);
 				civ3::engine::cursor_update();
 			}
 			break;
@@ -663,13 +663,13 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 		case 17: civ3::cities::set_landmass_rally(city, static_cast<int32_t>(none), static_cast<int32_t>(none)); break;
 		case 18: {
 			char* const name = city->name.ptr();
-			ui::construct_game_popup(civ3::cast<GamePopup*>(abandon_popup));
+			ui::construct_game_popup(static_cast<GamePopup*>(abandon_popup));
 			civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 			abandon_popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_confirm_abandon_city.ptr(), none, 0, Popup::cancel, 0);
 			if (!static_cast<uint32_t>(civ3::ui::popup_show(abandon_popup, 0, 0))) {
 				if (civ3::net::is_multiplayer()) {
 					// The other players are told, with the city's size's level.
-					Popup* form = civ3::cast<Popup*>(civ3::ui::get_popup_form());
+					Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 					civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 					const int32_t size = city->population.size;
 					const auto max_size = [&](uint32_t k) {
@@ -684,7 +684,7 @@ void main_screen_open_right_click_menu(MainScreen* self, int32_t x, int32_t y, i
 					civ3::ui::main_screen_abandon_city(self, city->id, self->screen_player);
 				}
 			}
-			ui::game_popup_destruct(civ3::cast<GamePopup*>(abandon_popup));
+			ui::game_popup_destruct(static_cast<GamePopup*>(abandon_popup));
 			break;
 		}
 		default: {
@@ -727,10 +727,10 @@ void open_tile_info(Form* self, int32_t sx, int32_t sy, int32_t player) {
 	int32_t commerce{};
 	civ3::FixedString<4> digits{};
 	int32_t& at_x = sx_slot_storage, &at_y = sy_slot_storage;
-	TileInfo* info = civ3::cast<TileInfo*>(self);
+	TileInfo* info = static_cast<TileInfo*>(self);
 	Sprite* sprite = &info->background;
 	Button* button = &info->close_button;
-	Surface* box = &info->form.surface;
+	Surface* box = info;
 	civ3::engine::surface_construct(art);
 	char* const path = civ3::paths::scenario_resolve(&the_scenario(), ::source_literals::str_tile_info_pcx.ptr(), true);
 	civ3::engine::pcx_read(art, path, nullptr, 0, 0x100, 2);
@@ -753,14 +753,14 @@ int32_t left = at_x - ((the_map().zoomed() ? 0x40 : 0x80) >> 1);
 	if (top + 0xad > height) top = height - 0xad;
 	at_x = left;
 	at_y = top;
-	civ3::engine::window_create(self, left, top, 0x100, 0xad, ::civ3::source_literals::str_none.ptr(), 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_create(self, left, top, 0x100, 0xad, ::civ3::source_literals::str_none.ptr(), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	engine::form_clear(self, 0x80000000u);
 	// The close button, of the sprites' size, at the top right.
 	const uint32_t bw = close_button_sprites()[0].width;
 	const uint32_t bh = close_button_sprites()[0].height;
 	button_create(button, nullptr, 0xa, 0xf6 - (static_cast<int32_t>(bw)), 0xa, static_cast<int32_t>(bw), static_cast<int32_t>(bh), self, 0);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &close_button_sprites()[k];
-	civ3::cast<Window*>(button)->close();
+	static_cast<Window*>(button)->close();
 	Map* map = &the_map();
 	const auto tile = [&] {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
@@ -858,20 +858,19 @@ Game* game = &the_game();
 		engine::surface_draw_text_in(box, temp_str().ptr(), w, 0, 0x1e, 0xf, static_cast<int32_t>(n));
 	}
 	close_popups(false);
-	civ3::cast<::civ3::Window*>(self)->open(0);
-	civ3::cast<Window*>(button)->open(0);
-	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
+	static_cast<::civ3::Window*>(self)->open(0);
+	static_cast<Window*>(button)->open(0);
+	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 	civ3::engine::surface_destruct(art);
 }
 
 int32_t main_screen_choose_player(MainScreen*, int32_t chosen, int32_t first) {
 	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage.popup;
-	construct_game_popup(civ3::cast<GamePopup*>(popup));
+	Popup* popup = &popup_storage;
+	construct_game_popup(static_cast<GamePopup*>(popup));
 	popup_player_list() = 6;
-	const auto set_text = class_method<int32_t(Popup*, const char*, const char*, int32_t,
-	                                           uint32_t, uint32_t, uint32_t)>(CIV3_VTABLE(popup_vtable), Popup::text_slot);
-	set_text(popup, script_path().ptr(), ::source_literals::str_editor_who.ptr(), -1, 0, 0x40, 0);
+	// The game popup's own slot, called explicitly.
+	static_cast<GamePopup*>(popup)->GamePopup::set_script_text(script_path().ptr(), ::source_literals::str_editor_who.ptr(), -1, 0, 0x40, 0);
 	Game* game = &the_game();
 	for (int32_t p = first; p < static_cast<int32_t>(Player::count); ++p) {
 		Player* who = player(p);
@@ -882,7 +881,7 @@ int32_t main_screen_choose_player(MainScreen*, int32_t chosen, int32_t first) {
 	if (chosen >= 0) popup->preset = chosen;
 	const int32_t picked = civ3::ui::popup_show(popup, 0, 0);
 	popup_player_list() = 0;
-	game_popup_destruct(civ3::cast<GamePopup*>(popup));
+	game_popup_destruct(static_cast<GamePopup*>(popup));
 	return picked;
 }
 

@@ -84,7 +84,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	if (civ3::units::has_ability(self, static_cast<int32_t>(civ3::biq::UnitType::army)) &&
 	    self->army_top_defender != -1) {
 		x += zoomed ? 20 : 40;
-		if (a->kind == 3 && a->unknown_20 == 2) y += zoomed ? -10 : -20;
+		if (a->kind == 3 && a->playing_direction == 2) y += zoomed ? -10 : -20;
 	} else if (army && army->moving) {
 		x = army->animation.x;
 		y = army->animation.y;
@@ -108,7 +108,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 		const bool z = static_cast<uint8_t>(the_map().zoomed()) != 0;
 		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
 	};
-	if (civ3::the_main_screen().current_unit == self || (the_game().preferences & 0x800) || army) {
+	if (civ3::the_main_screen().current_unit_holder.current_unit == self || (the_game().preferences & 0x800) || army) {
 		const int32_t w = tile_size(true), h2 = tile_size(false) / 2, w2 = tile_size(true) / 2, h = tile_size(false);
 		tile_rect->left = x - w2;
 		tile_rect->top = y - h2;
@@ -196,7 +196,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(self->y) + ((static_cast<uint32_t>(self->x) & 0xffff) >> 1)) & 0xffff;
 		return static_cast<uint8_t>(tile::has_city(map::tile(map, index))) != 0;
 	};
-	Unit* current = civ3::the_main_screen().current_unit;
+	Unit* current = civ3::the_main_screen().current_unit_holder.current_unit;
 	if (!(the_game().preferences & units_on_cities) && on_city() && current != self && !self->unknown_24e) {
 		if (!a->holds_art) return;
 		if (a->kind < 3 || a->kind > 6) return;
@@ -212,7 +212,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 		else
 			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(x - (w >> 2)), static_cast<uint32_t>(y - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
 	}
-	if (civ3::the_main_screen().current_unit == self) {
+	if (civ3::the_main_screen().current_unit_holder.current_unit == self) {
 		civ3::ui::animator_draw_marker(&civ3::the_animator(), x, y);
 		if (static_cast<uint8_t>(units::can_perform_command(self, build_city)) && a->kind == 1)
 			civ3::ui::main_screen_draw_city_site(&civ3::the_main_screen());
@@ -271,7 +271,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	ty -= dy;
 	y -= dy;
 	x = x - dx + (zoomed ? 20 : 40);
-	if (a->kind == 3 && a->unknown_20 == 2) y += zoomed ? -10 : -20;
+	if (a->kind == 3 && a->playing_direction == 2) y += zoomed ? -10 : -20;
 	int32_t owner = self->owner;
 	if ((debug_bits() & reveal_all) != reveal_all) {
 		const auto screen_player = civ3::the_main_screen().screen_player;
@@ -298,7 +298,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(self->y) + ((static_cast<uint32_t>(self->x) & 0xffff) >> 1)) & 0xffff;
 		return static_cast<uint8_t>(tile::has_city(map::tile(map, index))) != 0;
 	};
-	if (!(the_game().preferences & units_on_cities) && on_city() && civ3::the_main_screen().current_unit != self &&
+	if (!(the_game().preferences & units_on_cities) && on_city() && civ3::the_main_screen().current_unit_holder.current_unit != self &&
 	    (a->kind < 3 || a->kind > 6))
 		return;
 	if ((the_game().preferences & unit_ovals) && !on_city()) {
@@ -310,7 +310,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 		else
 			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(tx - (w >> 2)), static_cast<uint32_t>(ty - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
 	}
-	if (civ3::the_main_screen().current_unit == self)
+	if (civ3::the_main_screen().current_unit_holder.current_unit == self)
 		civ3::ui::animator_draw_marker(&civ3::the_animator(), tx, ty);
 	// The army's frame and then its defender's, each its size asked anew
 	// for each half, drawn blended onto `surface`, with the screen's under it

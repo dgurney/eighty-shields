@@ -12,7 +12,7 @@ namespace civ3::engine {
 namespace {
 
 Form* form_of(ListBoxBase* entry) {
-	return TextFieldGroup::from_part(civ3::adjusted_this(entry))->fixed_form();
+	return TextFieldGroup::from_part(entry)->fixed_form();
 }
 
 TextFieldGroup* destroy(Form* form, uint32_t flags) {
@@ -30,18 +30,18 @@ TextFieldGroup* destroy(Form* form, uint32_t flags) {
 void text_field_set_focus(Form* form, uint32_t has_focus) {
 	TextFieldGroup* group = TextFieldGroup::from_form(form);
 	if (has_focus) {
-		if (TextField* first = group->fields[0]) civ3::cast<Window*>(first)->set_focus(has_focus);
+		if (TextField* first = group->fields[0]) static_cast<Window*>(first)->set_focus(has_focus);
 		return;
 	}
 	for (uint32_t i = 0; i < TextFieldGroup::count; ++i) {
-		if (TextField* field = group->fields[i]) civ3::cast<Window*>(field)->set_focus(0);
+		if (TextField* field = group->fields[i]) static_cast<Window*>(field)->set_focus(0);
 	}
 }
 
 // 0x006201f0 advances the selected control of the virtual form's list
 // when it has one, otherwise the ordinary window focus.
 void text_field_focus_next(Form* form) {
-	Window* window = &TextFieldGroup::from_form(form)->form()->window;
+	Window* window = TextFieldGroup::from_form(form)->form();
 	ControlList* controls = &window->controls;
 	if (controls->count && controls->first) {
 		Window* selected(civ3::cast<ControlNode*>(controls->cursor)->control);
@@ -54,11 +54,11 @@ void text_field_focus_next(Form* form) {
 }
 
 TextFieldGroup* text_field_delete(Form* entry, uint32_t flags) {
-	return destroy(civ3::adjusted_this(entry), flags);
+	return destroy(entry, flags);
 }
 
 TextFieldGroup* text_field_surface_delete(Surface* entry, uint32_t flags) {
-	return destroy(civ3::adjusted_this(Form::from_surface(entry)), flags);
+	return destroy(Form::from_surface(entry), flags);
 }
 
 TextFieldGroup* text_field_button_delete(ListBoxBase* entry, uint32_t flags) {
@@ -66,7 +66,7 @@ TextFieldGroup* text_field_button_delete(ListBoxBase* entry, uint32_t flags) {
 }
 
 void text_field_paint_thunk(Form* entry) {
-	ui::text_field_group_paint(civ3::adjusted_this(entry));
+	ui::text_field_group_paint(entry);
 }
 
 void text_field_button_paint_thunk(ListBoxBase* entry) {
@@ -74,15 +74,15 @@ void text_field_button_paint_thunk(ListBoxBase* entry) {
 }
 
 void text_field_set_focus_thunk(Form* entry, uint32_t has_focus) {
-	text_field_set_focus(civ3::adjusted_this(entry), has_focus);
+	text_field_set_focus(entry, has_focus);
 }
 
 void text_field_focus_next_thunk(Form* entry) {
-	text_field_focus_next(civ3::adjusted_this(entry));
+	text_field_focus_next(entry);
 }
 
 uint32_t text_field_make_thunk(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t flags) {
-	return ui::text_field_group_make(civ3::adjusted_this(entry), parent, x, y, flags);
+	return ui::text_field_group_make(entry, parent, x, y, flags);
 }
 
 } // namespace civ3::engine

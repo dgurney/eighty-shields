@@ -434,25 +434,8 @@ Citizen* add_to(IdList* list, int32_t* id) {
 	Citizen* z = civ3::cast<Citizen*>(crt::operator_new(citizen_size));
 	civ3::IdItem* item = nullptr;
 	if (z) {
-		civ3::engine::dataio_construct(&z->io);
-		z->list_item.vtable = CIV3_VTABLE(list_item_vtable);
-		z->io.vtable = CIV3_VTABLE(citizen_vtable);
-		z->list_item.vtable = CIV3_VTABLE(citizen_item_vtable);
-		z->status = 0;
-		z->tile = 0;
-		z->tip[0] = 0;
-		z->mood = Citizen::content;
-		z->unknown_12c = 0;
-		z->race_turn = 0;
-		z->city_id = -1;
-		z->index = -1;
-		z->worker_type = 0;
-		z->race = 0;
-		z->owner_race = -1;
-		z->owner_turn = -1;
-		z->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_ctzn.get()), true);
-		z->io.set_block(z, civ3::citizen_block);
-		item = &z->list_item;
+		new (z) Citizen;
+		item = z;
 	}
 	list->slots[at].item = item;
 	list->slots[at].next_free = -1;

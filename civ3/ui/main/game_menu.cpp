@@ -49,7 +49,7 @@ constexpr int32_t map_menu = 0, main_menu = 7;
 constexpr uint32_t escape = 0x1b, escape_flag = 0x80;
 
 uint32_t choose(Popup* self, int32_t item) {
-	self->form.window.close();
+	self->close();
 	self->result = item;
 	return 1;
 }
@@ -65,11 +65,10 @@ void set_list_fonts(GameMenu* menu, Popup* popup) {
 } // namespace
 
 civ3::GamePopup* civ3::ui::game_menu_construct(civ3::GamePopup* self) {
-	civ3::ui::popup_construct(&self->popup);
+	civ3::ui::popup_construct(self);
 	civ3::engine::form_construct(&self->head);
 	self->with_advisor = 0;
-	self->popup.form.window.vfptr() = CIV3_VTABLE(game_menu_vtable);
-	self->popup.form.surface.vtable = CIV3_VTABLE(game_menu_part_vtable);
+	new (self) civ3::ui::GameMenu;
 	return self;
 }
 
@@ -85,11 +84,11 @@ civ3::GamePopup* civ3::ui::game_menu_delete(GamePopup* self, uint32_t flags) {
 }
 
 civ3::GamePopup* civ3::ui::game_menu_part_delete(Surface* part, uint32_t flags) {
-	return game_menu_delete(civ3::cast<GamePopup*>(Form::from_surface(part)), flags);
+	return game_menu_delete(static_cast<GamePopup*>(Form::from_surface(part)), flags);
 }
 
 uint32_t civ3::ui::game_menu_key(GameMenu* self, uint32_t ch, uint32_t vk) {
-	Popup* popup = &self->popup.popup;
+	Popup* popup = self;
 	const int32_t screen = self->screen;
 	uint32_t& flags = self->flags;
 	if (vk == escape && screen != main_menu) flags = flags & ~escape_flag;
@@ -111,7 +110,7 @@ uint32_t civ3::ui::game_menu_key(GameMenu* self, uint32_t ch, uint32_t vk) {
 		case 'N': return choose(popup, 2);
 		case 'P': return choose(popup, 3);
 		case 'Q': {
-			popup->form.window.close();
+			popup->close();
 			const uint32_t bit = 1u << (static_cast<uint32_t>(screen) & 31);
 			popup->result = 6;
 			flags = flags | bit;
@@ -126,7 +125,7 @@ uint32_t civ3::ui::game_menu_key(GameMenu* self, uint32_t ch, uint32_t vk) {
 }
 
 uint32_t civ3::ui::game_menu_show_map(GameMenu* self) {
-	Popup* popup = &self->popup.popup;
+	Popup* popup = self;
 	self->screen = map_menu;
 	const auto label = text_labels()[the_scenario().map_zoomed ? 0x1f4 : 0x1f5];
 	char* const title = engine::text_buffer_check_ptr(&the_text_buffer(), static_cast<const char*>(label));
@@ -139,9 +138,9 @@ uint32_t civ3::ui::game_menu_show_map(GameMenu* self) {
 	switch (item) {
 	case 0:
 		civ3::the_map_renderer().toggle_grid();
-		return (civ3::ui::window_refresh(civ3::cast<civ3::Form*>(screen)), 0u);
+		return (civ3::ui::window_refresh(static_cast<civ3::Form*>(screen)), 0u);
 	case 1:
-		if (civ3::Unit* unit = civ3::cast<Unit*>(civ3::the_main_screen().current_unit)) {
+		if (civ3::Unit* unit = civ3::cast<Unit*>(civ3::the_main_screen().current_unit_holder.current_unit)) {
 			civ3::Unit* u = unit;
 			return (civ3::ui::main_screen_center_on(screen, u->x, u->y, 0, 0, 0), 0u);
 		}
@@ -159,7 +158,7 @@ uint32_t civ3::ui::game_menu_show_map(GameMenu* self) {
 }
 
 uint32_t civ3::ui::game_menu_show(GameMenu* self) {
-	Popup* popup = &self->popup.popup;
+	Popup* popup = self;
 	self->screen = main_menu;
 	self->flags = 0;
 	popup->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_gmenu_main.ptr(), -1, 0, 0x40, 0);
@@ -171,7 +170,7 @@ switch (item) {
 	case 0: return game_menu_show_map(self);
 	case 1:
 		if (civ3::net::is_multiplayer() || game->is_offline_mp) {
-			Popup* no_load = civ3::cast<Popup*>(get_popup_form());
+			Popup* no_load = static_cast<Popup*>(get_popup_form());
 			no_load->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_mp_no_load.ptr(), -1, 0, 0x4000, 0);
 			return static_cast<uint32_t>(popup_show(no_load, 0, 0));
 		}

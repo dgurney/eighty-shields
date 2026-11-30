@@ -22,8 +22,10 @@ namespace civ3 {
 // A picker of the screen's other players (constructor
 // player_setup_picker_construct, vtable player_setup_picker_vtable): which
 // player it is and where the screen made it.
-struct PlayerSetupPicker {
-	Picker picker;              // 0x0000
+struct PlayerSetupPicker : Picker {
+	Vtable class_vtable() const override;
+	uint32_t open_choices() override;
+	void choice_changed() override;
 	struct PlayerSetup* screen;  // 0x34bc, the screen it is on
 	int32_t player;                    // 0x34c0, the other player's index, from 0 (the second player)
 	int32_t unknown_34c4;              // 0x34c4
@@ -31,14 +33,23 @@ struct PlayerSetupPicker {
 	int32_t y;                         // 0x34cc
 	int32_t width;                     // 0x34d0
 	int32_t height;                    // 0x34d4, 100
-	CIV3_FIELDS(picker, screen, player, unknown_34c4, x, y, width, height)
+	CIV3_FIELDS(screen, player, unknown_34c4, x, y, width, height)
 
 	static const uint32_t size;
 };
 inline constexpr uint32_t PlayerSetupPicker::size = sizeof(PlayerSetupPicker);
 
-struct PlayerSetup {
-	Form form;                  // 0x00000
+struct PlayerSetup : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	uint32_t leader_time;              // 0x00574, timeGetTime of the leader's last frame
 	FixedString<0x100> ok_tip;         // 0x00578
 	FixedString<0x100> back_tip;       // 0x00678
@@ -78,7 +89,7 @@ struct PlayerSetup {
 	// fixes, a bit each.
 	uint8_t* free_civs;          // 0x6ca2c
 	uint32_t fixed_players;            // 0x6ca30
-	CIV3_FIELDS(form, leader_time, ok_tip, back_tip, leader_surface, leader, title_font, heading_font, text_font,
+	CIV3_FIELDS(leader_time, ok_tip, back_tip, leader_surface, leader, title_font, heading_font, text_font,
 	            background, leader_frame, description_box, custom_leader_buttons, ok_button, back_button,
 	            description_button, limits_button, hit_map, civilization, rules, difficulty, aggression, turn_limit,
 	            unknown_2e2c, victory, civs, hovered, open_picker, custom_leader, pickers, result, free_civs,

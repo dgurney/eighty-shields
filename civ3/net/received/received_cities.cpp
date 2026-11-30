@@ -63,7 +63,7 @@ void receive_rate_change(MpObject*, RateChangeMessage* message) {
 	if (p != civ3::the_main_screen().screen_player) return;
 	if (!civ3::engine::is_window_shown(&the_domestic_advisor())) return;
 	civ3::game::play_sound_effect(sound);
-	if (civ3::engine::is_window_shown(&the_domestic_advisor())) ui::window_refresh(civ3::cast<Form*>(the_domestic_advisor()));
+	if (civ3::engine::is_window_shown(&the_domestic_advisor())) ui::window_refresh(static_cast<Form*>(&the_domestic_advisor()));
 }
 
 void receive_city_owner(MpObject*, CityOwnerMessage* message) {
@@ -86,7 +86,7 @@ void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
 	cities::recompute_food_and_yields(city);
 	City* home = find_city(cities, citizen->city_id);
 	if (!home || home->owner != civ3::the_main_screen().screen_player) return;
-	Form* form = civ3::cast<Form*>(the_city_form());
+	Form* form = static_cast<Form*>(&the_city_form());
 	if (civ3::engine::is_window_shown(form)) ui::window_refresh(form);
 }
 

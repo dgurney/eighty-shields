@@ -11,12 +11,18 @@
 
 namespace civ3 {
 
-struct MpObject {
+struct MpObject : DataIO {
 	static constexpr bool partial = true;
 
 	// "PEER": its block is the steps' fields, 0x20 to 0x34 (the constructor,
 	// 0x00468100).
-	DataIO io;                  // 0x00
+	// The DataIO base: 0x00
+	const DataIO& io() const { return *this; }
+	MpObject();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	// Whether mp_local_player_slot (0x00495ab0) finds this machine's player
 	// by its DirectPlay id among the players' records rather than taking the
 	// screen player [what: who sets it; mp_setup_screen clears it,

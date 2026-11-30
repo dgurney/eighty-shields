@@ -61,7 +61,7 @@ void append(std::string_view text) {
 } // namespace
 
 void main_screen_disorder_report(MainScreen* self, City* city, uint8_t deferred) {
-	Popup* form = civ3::cast<Popup*>(get_popup_form());
+	Popup* form = static_cast<Popup*>(get_popup_form());
 	if (!(city->status & 1) || self->screen_player != city->owner) return;
 	// A network game's report is the host's to ask for.
 	if (civ3::net::is_multiplayer()) {
@@ -116,17 +116,17 @@ void main_screen_other_unit(MainScreen* self, Unit* u, uint8_t no_ask) {
 	// The popup that offers to talk to its player, but with `no_ask`.
 	if (!no_ask) {
 		civ3::GamePopup popup_storage{};
-		Popup* popup = &popup_storage.popup;
-		construct_game_popup(civ3::cast<GamePopup*>(popup));
+		Popup* popup = &popup_storage;
+		construct_game_popup(static_cast<GamePopup*>(popup));
 		engine::text_param_string(0, civ3::cast<const char*>(players::civ_adjective(player(u->owner))), -1, -1);
 		char* const type = civ3::the_scenario().unit_types[u->type].name.ptr();
 		civ3::engine::text_param_string(1, type, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_enemy_unit_doubleclick.ptr(), none, 0, 0, 0);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) == 1) {
-			game_popup_destruct(civ3::cast<GamePopup*>(popup));
+			game_popup_destruct(static_cast<GamePopup*>(popup));
 			return;
 		}
-		destroy_game_popup(civ3::cast<GamePopup*>(popup));
+		destroy_game_popup(static_cast<GamePopup*>(popup));
 	}
 	diplomacy_form_do_diplomacy(&the_diplomacy_form(), -1, 0, u->owner, uint8_t{1}, uint8_t{0}, uint8_t{0}, nullptr, nullptr);
 }
@@ -148,8 +148,8 @@ void main_screen_name_unit(MainScreen*, Unit* u, uint8_t leader) {
 		civ3::engine::text_param_string(0, offered.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		key = ::source_literals::str_rename_unit.ptr();
 	}
-	popup->popup.set_script_text(civ3::script_path().ptr(), key, 0x38, offered.ptr(), 0x44, 0);
-	if (!static_cast<uint32_t>(civ3::ui::popup_show(&popup->popup, 0, 0))) {
+	popup->set_script_text(civ3::script_path().ptr(), key, 0x38, offered.ptr(), 0x44, 0);
+	if (!static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 		if (civ3::net::is_multiplayer()) {
 			net::send_unit_name(&the_mp_object(), u->id, civ3::cast<const char*>(snippet_state::entered_text()[0].ptr()));
 		} else {

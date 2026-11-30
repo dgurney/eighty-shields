@@ -7,10 +7,22 @@
 
 namespace civ3 {
 
-struct ScienceAdvisor {
+struct ScienceAdvisor : Advisor {
 	static constexpr bool partial = true;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	uint32_t attach_window(Window*) override;
+	void delete_instance(uint32_t) override;
+	void advisor_screen_made() override;
+	uint32_t invoke_button(int32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void reset() override;
+	void delete_owned(uint32_t) override;
+	int32_t kind() override;
+	uint8_t show_self() override;
 
-	Advisor advisor;
 	FixedString<0x104> player_texts[14]; // 0x05b8
 	FixedString<0x104> arrow_texts[4]; // 0x13f0, text and tooltip per arrow
 	Button arrows[2];           // 0x1800, next and back
@@ -22,8 +34,8 @@ struct ScienceAdvisor {
 	int16_t first;                     // 0x25dc, first visible player
 	int16_t count;                     // 0x25de
 	int32_t players[16];               // 0x25e0, -1 when empty
-	Form* form() { return &advisor.form; }
-	CIV3_FIELDS(advisor, player_texts, arrow_texts, arrows, font, small_font, bold_font, colors, arrow_places, first, count,
+	Form* form() { return this; }
+	CIV3_FIELDS(player_texts, arrow_texts, arrows, font, small_font, bold_font, colors, arrow_places, first, count,
 	            players)
 
 	Button* next_arrow() { return &arrows[0]; }

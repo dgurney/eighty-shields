@@ -12,8 +12,20 @@
 // are a name list.
 namespace civ3 {
 
-struct RadioListFields {
-	vptr vbtable;                      // 0x00, radio_list_vbtable: the form at 0x28, the list's part at 0x5a0
+struct RadioList : virtual Form, virtual ListBoxBase {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 	// Its pictures, radio_list_defaults' first three words: a row not
 	// chosen, the chosen row and the row under the mouse.
 	Sprite* images[3];           // 0x04
@@ -24,30 +36,17 @@ struct RadioListFields {
 	int32_t hover_color;               // 0x18
 	int32_t chosen_color;              // 0x1c
 	const char* sound;           // 0x20, the mouse's moving onto a row's, radio_list_defaults' fourth word
-	CIV3_FIELDS(vbtable, images, on_row, on_choice, hover_color, chosen_color, sound)
+	CIV3_FIELDS(images, on_row, on_choice, hover_color, chosen_color, sound)
+
+	Form* fixed_form() { return this; }
+	ListBoxBase* fixed_part() { return this; }
+	static RadioList* from_form(Form* form) { return dynamic_cast<RadioList*>(form); }
+	static RadioList* from_part(ListBoxBase* part) { return dynamic_cast<RadioList*>(part); }
+
+	// The virtual bases.
+	Form* window() { return this; }
+	ListBoxBase* base() { return this; }
 };
-
-struct RadioList {
-	RadioListFields control;
-	intptr_t form_displacement;
-	Form complete_form;         // 0x28, the form in a complete RadioList
-	intptr_t part_displacement;
-	ListBoxBase complete_list; // 0x5a0, the list part in a complete RadioList
-	CIV3_FIELDS(control, complete_form, complete_list)
-	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vbtable, images, on_row, on_choice, hover_color, chosen_color, sound)
-
-	static const uint32_t form_at, base_at;
-	Form* fixed_form() const { return civ3::member_at<Form*>(*this, form_at); }
-	ListBoxBase* fixed_part() const { return civ3::member_at<ListBoxBase*>(*this, base_at); }
-	static RadioList* from_form(Form* form) { return civ3::containing<RadioList*>(form, form_at); }
-	static RadioList* from_part(ListBoxBase* part) { return civ3::containing<RadioList*>(part, base_at); }
-
-	// The virtual bases, which the vbtable's entries place.
-	Form* window() { return civ3::virtual_base<Form*>(&vbtable(), 1); }
-	ListBoxBase* base() { return civ3::virtual_base<ListBoxBase*>(&vbtable(), 2); }
-};
-inline constexpr uint32_t RadioList::form_at = offsetof(RadioList, complete_form);
-inline constexpr uint32_t RadioList::base_at = offsetof(RadioList, complete_list);
 
 struct RadioListDefaults {
 	Sprite* images[3];

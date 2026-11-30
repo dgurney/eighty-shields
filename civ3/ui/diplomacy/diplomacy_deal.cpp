@@ -80,7 +80,7 @@ void say(DiplomacyForm* self, int32_t message, int32_t arg) {
 // The same for the words that either party may say, each line wrapped by
 // itself.
 void say_any(DiplomacyForm* self, int32_t message, int32_t arg) {
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 	civ3::ui::diplomacy_form_print_any_message(self, message, arg);
 	int32_t lines = 0;
@@ -210,7 +210,7 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 		diplomacy_form_reset_our_message_choices(self);
 		leader_art_mood_up(&self->leader);
 	}
-	window_refresh(civ3::cast<Form*>(civ3::the_main_gui()));
+	window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 }
 
 void diplomacy_form_propose_deal(DiplomacyForm* self, int32_t how) {

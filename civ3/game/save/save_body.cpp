@@ -148,7 +148,7 @@ struct Records {
 		for (int32_t i = 0; i < count; ++i) {
 			Object* block = civ3::cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
 			Object* object = block ? make(block) : nullptr;
-			if (!add(object->io.read(here()))) return false;
+			if (!add(object->read(here()))) return false;
 			civ3::id_list::put(list, object->id, object);
 			each(object);
 		}
@@ -233,12 +233,12 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	Game* game = &the_game();
 	const auto world = [&] { return r.serialize(&the_map().world_record); };
 	if (!write) civ3::game::deferred_deletions_flush();
-	if (!r.serialize(&the_scenario().io)) return 0;
+	if (!r.serialize(&the_scenario())) return 0;
 	if (write)
 		game->save_nonce = nonce(civ3::crt::rand());
 	else
 		r.progress();
-	if (!r.serialize(&game->io)) return 0;
+	if (!r.serialize(game)) return 0;
 	r.progress();
 	if (!r.serialize(civ3::game::the_interface().console_record())) return 0;
 	r.progress();
@@ -248,7 +248,7 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	}
 	for (uint32_t i = 0; i < Player::count; ++i) {
 		Player* p = player(i);
-		if (!r.serialize(&p->io)) return 0;
+		if (!r.serialize(p)) return 0;
 		fix_unit_count(p);
 	}
 	r.progress();
@@ -266,16 +266,10 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		empty_units();
 		const auto place = [&](Unit* unit) { place_unit(unit, selected); };
 		const auto make_unit = [&](Unit* unit) {
-			units::construct_base(unit);
-			unit->io.vtable = CIV3_VTABLE(unit_vtable);
-			unit->item_vtable = CIV3_VTABLE(unit_item_vtable);
-			return unit;
+			return new (unit) Unit;
 		};
 		const auto make_city = [&](City* city) {
-			game::city_base_construct(city);
-			city->io.vtable = CIV3_VTABLE(city_vtable);
-			city->item_vtable = CIV3_VTABLE(city_item_vtable);
-			return city;
+			return new (city) City;
 		};
 		if (!r.read_list<Unit>(&the_unit_list(), game->unit_count, make_unit, place) ||
 		    !r.read_list<City>(&the_city_list(), game->city_count, make_city) ||
@@ -321,14 +315,14 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	}
 	if (!r.serialize(civ3::game::the_interface().foreign_advisor_record())) return 0;
 	r.progress();
-	if (!r.serialize(&the_replay().io)) return 0;
+	if (!r.serialize(&the_replay())) return 0;
 	r.progress();
 	const bool network = save_minor() >= first_minor_with_network;
-	if (network && !r.add(the_mp_object().queue.io.serialize_record(write, r.here())))
+	if (network && !r.add(the_mp_object().queue.serialize_record(write, r.here())))
 		return 0;
 	r.progress();
 	if (network) {
-		const uint32_t n = civ3::engine::dataio_serialize(&the_mp_object().io, static_cast<bool>(write), r.here());
+		const uint32_t n = civ3::engine::dataio_serialize(&the_mp_object(), static_cast<bool>(write), r.here());
 		if (!n) return 0;
 		if (!write) {
 			int32_t& rewound = civ3::the_mp_object().step;
@@ -396,7 +390,6 @@ uint32_t civ3::tutorial::load(Tutorial* self) {
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
 	const auto destruct = [&]() {
-		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 	};
 	if (self->on) {

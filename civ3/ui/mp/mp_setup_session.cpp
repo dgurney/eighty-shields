@@ -60,22 +60,22 @@ void destruct_slots(MpSetupSlot* first, int32_t count) {
 // caret's timer and its scroll bar's (whose buttons' destructors it
 // calls), and its form's.
 void destruct_text_field(TextField* field) {
-	set_form_vtables(civ3::cast<civ3::Form*>(field), CIV3_VTABLE(edit_field_vtable), CIV3_VTABLE(edit_field_surface_vtable));
+	new (static_cast<civ3::Form*>(field)) civ3::TextField;
 	civ3::ui::text_field_destroy(field);
 	civ3::engine::timer_destruct(&field->blink_timer);
 	ScrollBar* bar = &field->scroll_bar;
-	set_form_vtables(civ3::cast<civ3::Form*>(bar), CIV3_VTABLE(scroll_bar_vtable), CIV3_VTABLE(scroll_bar_part_vtable));
+	new (static_cast<civ3::Form*>(bar)) civ3::ScrollBar;
 	civ3::ui::scroll_bar_reset(bar);
 	destruct_button(&bar->last);
 	destruct_button(&bar->first);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(bar));
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(field));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(bar));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
 }
 
 } // namespace
 
 MpSession* mp_session_construct(MpSession* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	construct_sprites(&self->limits_sprites[0]);
 	construct_button(&self->limits_button);
 	construct_slots(&self->settings[0], 11);
@@ -91,12 +91,12 @@ MpSession* mp_session_construct(MpSession* self) {
 	civ3::ui::text_field_construct(&self->chat_field);
 	construct_scroll_bar(&self->messages_bar);
 	construct_scroll_bar(&self->rules_bar);
-	set_form_vtables(civ3::cast<civ3::Form*>(self), CIV3_VTABLE(mp_session_vtable), CIV3_VTABLE(mp_session_surface_vtable));
+	new (static_cast<civ3::Form*>(self)) civ3::MpSession;
 	return self;
 }
 
 void mp_session_destruct(MpSession* self) {
-	set_form_vtables(civ3::cast<civ3::Form*>(self), CIV3_VTABLE(mp_session_vtable), CIV3_VTABLE(mp_session_surface_vtable));
+	new (static_cast<civ3::Form*>(self)) civ3::MpSession;
 	destruct_scroll_bar(&self->rules_bar);
 	destruct_scroll_bar(&self->messages_bar);
 	destruct_text_field(&self->chat_field);
@@ -112,7 +112,7 @@ void mp_session_destruct(MpSession* self) {
 	destruct_slots(&self->settings[0], 11);
 	button_destruct(&self->limits_button);
 	destruct_sprites(&self->limits_sprites[0]);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 MpSession* mp_session_delete(MpSession* self, int32_t flags) {
@@ -122,18 +122,17 @@ MpSession* mp_session_delete(MpSession* self, int32_t flags) {
 }
 
 MpSession* mp_session_delete_from_surface(Surface* surface, int32_t flags) {
-	return mp_session_delete(civ3::cast<MpSession*>(Form::from_surface(surface)), flags);
+	return mp_session_delete(static_cast<MpSession*>(Form::from_surface(surface)), flags);
 }
 
 MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self) {
 	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(self));
-	self->picker.vtable = CIV3_VTABLE(mp_setup_slot_vtable);
+	new (self) MpSetupSlot;
 	self->id = 0;
 	return self;
 }
 
 void mp_setup_slot_destruct(MpSetupSlot* self) {
-	self->picker.vtable = CIV3_VTABLE(mp_setup_slot_vtable);
 	self->id = 0;
 	civ3::ui::picker_destruct(civ3::cast<civ3::Picker*>(self));
 }

@@ -293,7 +293,10 @@ CIV3_STRING(str_invalid_vector_subscript, "invalid vector<T> subscript");
 CIV3_LITERAL(out_of_range_throw_info, uint32_t[4], {0, 0x00426170u, 0, 0x0067413cu});
 
 struct VectorRangeError {
-	civ3::vptr vtable;
+	// out_of_range_vtable (0x00666a7c), whose slots nothing reaches before
+	// the process ends.
+	virtual civ3::Vtable class_vtable() const { return CIV3_VTABLE(out_of_range_vtable); }
+	civ3::Vtable vtable() const { return class_vtable(); }
 	uint8_t exception_base[8];
 	civ3::CxxString message;
 	CIV3_FIELDS(vtable, message)
@@ -321,7 +324,6 @@ struct VectorRangeError {
 	message->allocator = text->allocator;
 	civ3::cxx_string::tidy(message, 0u);
 	civ3::cxx_string::assign(message, text, 0u, 0xffffffffu);
-	error->vtable = CIV3_VTABLE(out_of_range_vtable);
 	civ3::uncaught_throw_at(thrown, "std::out_of_range",
 		str_invalid_vector_subscript.get());
 }

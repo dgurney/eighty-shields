@@ -5,10 +5,10 @@
 namespace civ3 {
 struct City;
 struct Map;
-struct MapRendererStorage {
+struct MapRendererStorage : Surface {
 	static constexpr bool partial = true;
 
-	Surface surface;            // 0x000, the base surface with the map renderer's methods
+
 	int32_t grid;                      // 0x2b8, the map's grid shown (C3X's MapGrid_Flag)
 	int32_t range_shown;               // 0x2bc, a mode's range around a tile shown (C3X's b_Action_Mode)
 	uint32_t grid_color;               // 0x2c0
@@ -89,6 +89,6 @@ struct MapRendererStorage {
 	Sprite landmark_pines[12]; // 0x18cd4
 	Sprite landmark_hills[16]; // 0x18ee4
 	Sprite landmark_terrain_sprites[729]; // 0x191a4
-	CIV3_FIELDS(surface)
+
 };
 } // namespace civ3

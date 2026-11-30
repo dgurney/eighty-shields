@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
@@ -24,8 +23,16 @@ namespace civ3 {
 
 // A campaign's entry, a DataIO of three blocks, "GMRC" each: +0x1c, +0x20 to
 // +0x13f and +0x140 to +0x347.
-struct CampaignEntry {
-	DataIO io;                  // 0x000, "GMRC", globals::campaign_entry_vtable
+struct CampaignEntry : DataIO {
+	// The DataIO base: 0x000, "GMRC", globals::campaign_entry_vtable
+	const DataIO& io() const { return *this; }
+	CampaignEntry();
+	CampaignEntry(const CampaignEntry& src);
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	// Its format: 1 or more where its record holds the names (campaign_entry_read).
 	int32_t version;                   // 0x01c, 1 from clear
 	FixedString<0x104> name;           // 0x020, the scenario's file name without its folder and extension
@@ -43,8 +50,6 @@ struct CampaignEntry {
 	CIV3_SAVE_FIELDS((version, 0x1c, 0x4), (name, 0x20, 0x104), (campaign, 0x124, 0x4), (score, 0x128, 0x4),
 	                 (unknown_12c, 0x12c, 0x4), (civilization, 0x130, 0x4), (difficulty, 0x134, 0x4), (victory, 0x138, 0x4),
 	                 (race, 0x13c, 0x4), (civilization_name, 0x140, 0x104), (difficulty_name, 0x244, 0x104))
-
-	CIV3_VIRTUAL(delete_instance, DataIO::scalar_deleting_destructor, void(uint32_t))
 
 	static const uint32_t size;
 	// The score of an entry not won yet.
@@ -76,8 +81,15 @@ struct CampaignEntries {
 
 // The record, 0x34 bytes: a DataIO of two blocks, "CMRC" each, +0x1c and
 // +0x20, then its entries' records.
-struct CampaignRecord {
-	DataIO io;                  // 0x00, "CMRC", globals::campaign_record_vtable
+struct CampaignRecord : DataIO {
+	// The DataIO base: 0x00, "CMRC", globals::campaign_record_vtable
+	const DataIO& io() const { return *this; }
+	CampaignRecord();
+	Vtable dataio_class() const override;
+	DataIO* delete_this(uint32_t) override;
+	uint32_t write(void*) override;
+	uint32_t read(void*) override;
+	uint32_t record_size() override;
 	int32_t unknown_1c;                // 0x1c, 0 from clear
 	int32_t count;                     // 0x20, the entries in use
 	CampaignEntries entries;    // 0x24

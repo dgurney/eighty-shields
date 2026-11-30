@@ -10,8 +10,20 @@
 
 namespace civ3::ui {
 
-struct WondersScreen {
-	Form form;
+struct WondersScreen : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void delete_owned(uint32_t) override;
 	Sprite background, row_back, row_front;
 	ScrollBar scroll;
 	UiRect boxes[6];
@@ -21,7 +33,7 @@ struct WondersScreen {
 	uint8_t hand;
 	uint8_t pad[3];
 	Button close_button;
-	CIV3_FIELDS(form, background, row_back, row_front, scroll, boxes, labels, top, count, shown, kept_key, hand, close_button)
+	CIV3_FIELDS(background, row_back, row_front, scroll, boxes, labels, top, count, shown, kept_key, hand, close_button)
 };
 // Original WondersScreen.background = 0x574.
 // Original WondersScreen.row_back = 0x5a0.

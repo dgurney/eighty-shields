@@ -267,8 +267,9 @@ void animate_cruise_missile(Unit* u, int32_t x, int32_t y) {
 }
 
 void animate_sdi(Unit* u, int32_t x, int32_t y) {
-	Animation effect_storage{};
-	Animation* effect = &effect_storage;
+	// Zeroed storage, which animation_construct builds where the original does.
+	alignas(Animation) uint8_t effect_bytes[sizeof(Animation)]{};
+	Animation* effect = reinterpret_cast<Animation*>(effect_bytes);
 	int32_t center_x = (civ3::game::the_interface().screen_tiles().left + civ3::game::the_interface().screen_tiles().right) / 2;
 	const int32_t center_y = (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
 	if ((center_x & 1) != (center_y & 1)) center_x += (center_y & 1) ? 1 : -1;
@@ -495,8 +496,9 @@ void animate_strike_flight(Unit* u, int32_t x, int32_t y, int32_t direction, Ani
 
 // 0x005ca860: Animate an air strike flyover and hit effect on (x, y).
 void animate_strike(Unit* u, int32_t x, int32_t y) {
-	Animation effect_storage{};
-	Animation* effect = &effect_storage;
+	// Zeroed storage, which animation_construct builds where the original does.
+	alignas(Animation) uint8_t effect_bytes[sizeof(Animation)]{};
+	Animation* effect = reinterpret_cast<Animation*>(effect_bytes);
 	// The original's path is MAX_PATH bytes. The INI's path names the unit
 	// icons' folder line twice, and a line is up to TextReader::line_max - 1
 	// bytes, so this one holds Art\Units\, both, \, .INI and the NUL.
@@ -713,8 +715,9 @@ void animate_nuke_blast(Unit* u, int32_t x, int32_t y) {
 
 // 0x005cb2a0: Animate a SAM interception on (x, y).
 void animate_interception(Unit* u, int32_t x, int32_t y) {
-	Animation effect_storage{};
-	Animation* effect = &effect_storage;
+	// Zeroed storage, which animation_construct builds where the original does.
+	alignas(Animation) uint8_t effect_bytes[sizeof(Animation)]{};
+	Animation* effect = reinterpret_cast<Animation*>(effect_bytes);
 	int32_t offset_a{}, offset_b_storage{};
 	int32_t& offset_b = offset_b_storage;
 	int32_t step_dx{}, step_dy_storage{};

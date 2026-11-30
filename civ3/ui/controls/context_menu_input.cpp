@@ -22,11 +22,11 @@ namespace {
 using civ3::ContextMenu;
 using civ3::MenuItem;
 
-civ3::Surface* surface_of(ContextMenu* self) { return &self->form.surface; }
+civ3::Surface* surface_of(ContextMenu* self) { return self; }
 
 void surface_rect(ContextMenu* self, civ3::UiRect* rect) {
-	if (civ3::JglSurface* jgl = civ3::drawing_surface(&self->form.surface); jgl)
-		jgl->copy_bounds(civ3::cast<civ3::Clip*>(rect));
+	if (civ3::JglSurface* jgl = civ3::drawing_surface(self); jgl)
+		jgl->get_bounds(civ3::cast<civ3::Clip*>(rect));
 }
 
 int32_t row_height_after(ContextMenu* self) {
@@ -119,14 +119,14 @@ void civ3::ui::context_menu_draw_item(ContextMenu* self, int32_t index, uint32_t
 	const int32_t top = rect->top + border;
 	rect->top = top + height * row;
 	rect->bottom = top + height + height * row;
-	if (blit) civ3::engine::form_blit_rect(civ3::cast<civ3::Form*>(self), rect);
+	if (blit) civ3::engine::form_blit_rect(static_cast<civ3::Form*>(self), rect);
 	int8_t* const key = item->key;
 	int8_t* const after = item->after_bar;
 	int8_t* const text = item->text;
 	if (const ContextMenuItemDrawHook hook = self->item_hook; hook)
-		hook(civ3::cast<ContextMenu*>(self), chosen ? 1u : 0u, rect);
+		hook(static_cast<ContextMenu*>(self), chosen ? 1u : 0u, rect);
 	else
-		civ3::engine::form_fill_area(civ3::cast<civ3::Form*>(self), rect, static_cast<uint32_t>(chosen ? civ3::the_context_menu_selection_colors().background
+		civ3::engine::form_fill_area(static_cast<civ3::Form*>(self), rect, static_cast<uint32_t>(chosen ? civ3::the_context_menu_selection_colors().background
 			                 : civ3::the_context_menu_colors().background));
 	civ3::Surface* surface = surface_of(self);
 	if (flags & MenuItem::checked) {
@@ -166,7 +166,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu* self, int32_t index, uint32_t
 		civ3::engine::surface_draw_text_left_in_rect(surface, civ3::cast<const char*>(text), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen((civ3::cast<const char*>(text)))));
 	if (key) {
 		const int32_t inner = rect->bottom - rect->top;
-		const uint32_t color = static_cast<uint32_t>(self->form.surface.text_colors[0]);
+		const uint32_t color = static_cast<uint32_t>(self->text_colors[0]);
 		const int32_t internal_leading = context_menu_font()->internal_leading;
 		const int32_t key_width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(key), 1u));
 		const int32_t y = rect->bottom - (inner - height) / 2 - internal_leading;
@@ -190,11 +190,11 @@ void civ3::ui::context_menu_draw(civ3::ContextMenu* self) {
 	self->item_hook = hooks->item;
 	self->draw_hook = hooks->menu;
 	if (const ContextMenuDrawHook hook = self->draw_hook; hook) {
-		hook(civ3::cast<ContextMenu*>(self));
+		hook(static_cast<ContextMenu*>(self));
 	} else {
-		civ3::engine::form_clear(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>(civ3::the_context_menu_colors().background));
+		civ3::engine::form_clear(static_cast<civ3::Form*>(self), static_cast<uint32_t>(civ3::the_context_menu_colors().background));
 		for (int32_t k = 0; k < civ3::context_menu_border(); ++k) {
-			civ3::engine::surface_draw_frame_rect(&self->form.surface, civ3::cast<civ3::Clip*>(rect), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_light), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_dark));
+			civ3::engine::surface_draw_frame_rect(self, civ3::cast<civ3::Clip*>(rect), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_light), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_dark));
 			rect->left = rect->left + 1;
 			rect->top = rect->top + 1;
 			rect->right = rect->right - 1;
@@ -217,20 +217,20 @@ void civ3::ui::context_menu_hover(ContextMenu* self, int32_t, int32_t y) {
 uint32_t civ3::ui::context_menu_mouse_move(ContextMenu* self, int32_t x, int32_t y) {
 	int32_t x_slot_storage = x;
 	int32_t y_slot_storage = y;
-	JglSurface* jgl = drawing_surface(&self->form.surface);
-	Clip* area = jgl ? jgl->bounds() : nullptr;
+	JglSurface* jgl = drawing_surface(self);
+	Clip* area = jgl ? jgl->bounds_rect() : nullptr;
 	if (civ3::ui::rect_contains(x, y, civ3::cast<UiRect*>(area))) {
 		hover(self, y);
 		return 0u;
 	}
 	if (self->chosen != -1) {
 		self->chosen = -1;
-		civ3::cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	if (self->owner) {
 
 		int32_t& at_x = x_slot_storage, &at_y = y_slot_storage;
-		civ3::engine::window_to_screen(&self->form.window, &at_x, &at_y);
+		civ3::engine::window_to_screen(self, &at_x, &at_y);
 		menu_bar_hover(civ3::cast<MenuBar*>(self->owner), at_x, at_y);
 		return 0u;
 	}
@@ -242,12 +242,12 @@ uint32_t civ3::ui::context_menu_mouse_down(ContextMenu* self, int32_t x, int32_t
 	surface_rect(self, rect);
 	uint32_t result = civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	if (result) return result;
-	civ3::cast<::civ3::Window*>(self)->close();
+	static_cast<::civ3::Window*>(self)->close();
 	result = civ3::engine::game_prepare_screens();
 	self->chosen = -1;
 	if (civ3::Window* owner = self->owner) {
 		civ3::Window* bar = owner;
-		civ3::Window* own = &self->form.window;
+		civ3::Window* own = self;
 		const int32_t at_y = own->area_top - bar->area_top + y;
 		const int32_t at_x = own->area_left - bar->area_left + x;
 		result = bar->left_button_down(at_x, at_y);
@@ -265,20 +265,20 @@ uint32_t civ3::ui::context_menu_mouse_up(ContextMenu* self, int32_t x, int32_t y
 	self->chosen = row;
 	self->chosen = item_at_row(self, row);
 	const int32_t k = self->chosen;
-	if (k == -1) return self->form.window.refresh();
+	if (k == -1) return self->refresh();
 	if (k < ContextMenu::capacity && k >= 0 && self->items[k].id == -2) {
 		if (const Code<uint32_t(int32_t, void*)> hook = self->hook; hook) {
 			if (hook(-2, self))
-				return self->form.window.refresh();
+				return self->refresh();
 		}
 	}
-	return civ3::cast<::civ3::Window*>(self)->close();
+	return static_cast<::civ3::Window*>(self)->close();
 }
 uint32_t civ3::ui::context_menu_right_down(ContextMenu* self, int32_t x, int32_t y) {
-	return self->form.window.left_button_down(x, y);
+	return self->left_button_down(x, y);
 }
 uint32_t civ3::ui::context_menu_right_up(ContextMenu* self, int32_t x, int32_t y) {
-	return self->mouse_released(x, y);
+	return self->left_released(x, y);
 }
 
 uint32_t civ3::ui::context_menu_key_down(ContextMenu* self, int32_t ch, uint32_t key) {
@@ -292,11 +292,11 @@ uint32_t civ3::ui::context_menu_key_down(ContextMenu* self, int32_t ch, uint32_t
 	};
 	switch (key) {
 	case 0x0d:
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 		return 1;
 	case 0x1b:
 		self->chosen = -1;
-		civ3::cast<::civ3::Window*>(self)->end_modal();
+		static_cast<::civ3::Window*>(self)->end_modal();
 		return 1;
 	case 0x26:
 	case 0x68: {
@@ -331,12 +331,12 @@ uint32_t civ3::ui::context_menu_key_down(ContextMenu* self, int32_t ch, uint32_t
 		const int32_t letter = item->key[0];
 		if (letter == upper || letter == lower) {
 			self->chosen = k;
-			civ3::cast<::civ3::Window*>(self)->refresh();
-			civ3::cast<::civ3::Window*>(self)->end_modal();
+			static_cast<::civ3::Window*>(self)->refresh();
+			static_cast<::civ3::Window*>(self)->end_modal();
 			return 1;
 		}
 	}
-	if (Window* parent = civ3::cast<Window*>(self->form.window.parent))
+	if (Window* parent = static_cast<Window*>(self->parent))
 		parent->key_down(static_cast<uint32_t>(ch), static_cast<int32_t>(key_slot));
 	return 0;
 }

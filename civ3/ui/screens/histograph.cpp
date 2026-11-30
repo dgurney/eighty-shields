@@ -199,7 +199,7 @@ void histograph_draw_row(VictoryStatus* self, int32_t x, int32_t y, int32_t widt
 		done = static_cast<float>(sum);
 		const double v = (sum / static_cast<double>(shares)) * static_cast<double>(width);
 		const int32_t to = civ3::ftol(v + 0.5);
-		civ3::engine::surface_fill(civ3::cast<civ3::Surface*>(surface), static_cast<uint32_t>(from + x), static_cast<uint32_t>(y), static_cast<uint32_t>(to - from), 1, colours[p]);
+		civ3::engine::surface_fill(static_cast<civ3::Surface*>(surface), static_cast<uint32_t>(from + x), static_cast<uint32_t>(y), static_cast<uint32_t>(to - from), 1, colours[p]);
 		from = to;
 	}
 }
@@ -207,11 +207,11 @@ void histograph_draw_row(VictoryStatus* self, int32_t x, int32_t y, int32_t widt
 void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surface* surface, int32_t x, int32_t y, int32_t width, int32_t rows, bool plain) {
 	// The two dates' objects, in the original's frame, which is aligned to 8
 	// bytes; the calls below them.
-	Date first_date_storage{};
+	Date first_date_storage;
 	Date* first_date = &first_date_storage;
-	Date last_date_storage{};
+	Date last_date_storage;
 	Date* last_date = &last_date_storage;
-	Surface* own = &self->form.surface;
+	Surface* own = self;
 	// The rows' step through the span: the span over the rows less one.
 	const float step = static_cast<float>(static_cast<double>(to - from) / static_cast<double>(rows - 1));
 	int32_t left = centred(civ3::the_scenario().screen_width, self->histograph_art.width);
@@ -235,15 +235,13 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 	}
 	const auto date_of = [&](Date* d, int32_t turn) {
 		temp_clear();
-		civ3::engine::dataio_construct(&d->io);
-		d->io.vtable = CIV3_VTABLE(date_vtable);
-		date::construct(d);
+		new (d) Date;
 		date::set_turn(d, turn);
 		civ3::game::date_format(civ3::temp_str().ptr(), d);
 	};
 	date_of(first_date, t->turn);
 	if (!plain)
-		civ3::engine::surface_draw_text_right(civ3::cast<civ3::Surface*>(surface), civ3::temp_str().ptr(), static_cast<uint32_t>(left + x - 10), static_cast<uint32_t>(top + y + 6), static_cast<uint32_t>(civ3::temp_str().size()));
+		civ3::engine::surface_draw_text_right(static_cast<civ3::Surface*>(surface), civ3::temp_str().ptr(), static_cast<uint32_t>(left + x - 10), static_cast<uint32_t>(top + y + 6), static_cast<uint32_t>(civ3::temp_str().size()));
 
 	// Each row: its place in the span, the turn it starts in (`row_turn`),
 	// and how much of it is that turn's and how much the next's.
@@ -296,7 +294,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 		if (civ3::the_scenario().game_setup.base_time_unit == 0 && !plain && (k & 0x3f) == 0x3f) {
 			// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and takes the same colour
 			// whatever it answers (civ3/include/civ3/engine/pcx.h, jgl_object).
-			civ3::engine::window_fill_rect(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>(row_x), static_cast<uint32_t>(row_y), static_cast<uint32_t>(width), 1, black);
+			civ3::engine::window_fill_rect(static_cast<civ3::Form*>(self), static_cast<uint32_t>(row_x), static_cast<uint32_t>(row_y), static_cast<uint32_t>(width), 1, black);
 			temp_clear();
 			int32_t year;
 			if (self->axis == VictoryStatus::years) {
@@ -321,8 +319,8 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 		const int32_t h = self->graph_font->baseline_height;
 		civ3::engine::surface_draw_text_right(own, civ3::temp_str().ptr(), static_cast<uint32_t>(left + x - 10), static_cast<uint32_t>(top - h + y + 0x237), static_cast<uint32_t>(civ3::temp_str().size()));
 	}
-	civ3::engine::dataio_destruct(&last_date->io);
-	civ3::engine::dataio_destruct(&first_date->io);
+	civ3::engine::dataio_destruct(last_date);
+	civ3::engine::dataio_destruct(first_date);
 }
 
 void histograph_draw_side(VictoryStatus* self) {
@@ -334,7 +332,7 @@ void histograph_draw_side(VictoryStatus* self) {
 	int32_t happy{};
 	Rank ranks_storage[32]{};
 	Ranks ranks = ranks_storage;
-	Surface* s = &self->form.surface;
+	Surface* s = self;
 	const int32_t sp = civ3::screen_player();
 	const bool alliances = alliances_win();
 	const int32_t own_alliance = alliances ? alliance_of(civ3::player(sp)->race) : 0;
@@ -449,7 +447,7 @@ void histograph_draw_side(VictoryStatus* self) {
 void histograph_draw_points_side(VictoryStatus* self) {
 	Rank ranks_storage[32]{};
 	Ranks ranks = ranks_storage;
-	Surface* s = &self->form.surface;
+	Surface* s = self;
 	const bool alliances = alliances_win();
 	const int32_t top = centred(civ3::the_scenario().screen_height, self->histograph_art.height);
 	const int32_t left = centred(civ3::the_scenario().screen_width, self->histograph_art.width);

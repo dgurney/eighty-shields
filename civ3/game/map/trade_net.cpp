@@ -80,7 +80,6 @@ void free_arrays(TradeNet* net) {
 }
 
 TradeNet* scalar_deleting_destructor(TradeNet* net, uint32_t flags) {
-	net->vtable = CIV3_VTABLE(trade_net_vtable);
 	civ3::trade_net::free_arrays(net);
 	if (flags & 1) crt::operator_delete(net);
 	return net;
@@ -89,7 +88,6 @@ TradeNet* scalar_deleting_destructor(TradeNet* net, uint32_t flags) {
 // The path finder holds nothing to release: its destructor only puts its
 // vtable back.
 PathFinder* path_finder_scalar_deleting_destructor(PathFinder* finder, uint32_t flags) {
-	finder->vtable = CIV3_VTABLE(path_finder_vtable);
 	if (flags & 1) crt::operator_delete(finder);
 	return finder;
 }

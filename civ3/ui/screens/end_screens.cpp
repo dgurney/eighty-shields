@@ -54,7 +54,6 @@ void destruct_array(Item (&items)[N]) {
 }
 
 void destruct_member(civ3::Sprite* sprite) {
-	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }
 
@@ -64,28 +63,27 @@ void destruct_victory_screen(civ3::VictoryScreen* screen) {
 		destruct_member(sprite);
 	destruct_array<&civ3::engine::sprite_destruct>(screen->leader_pictures);
 	destruct_member(&screen->picture);
-	civ3::engine::form_destruct(&screen->form);
+	civ3::engine::form_destruct(screen);
 }
 
 void show_rank_view() {
 	using namespace civ3::engine;
 	civ3::RankView view_storage{};
 	civ3::RankView* view = &view_storage;
-	form_construct(&view->form);
+	form_construct(view);
 	sprite_construct(&view->background);
 	construct_array<&sprite_construct, &sprite_destruct>(view->banners);
 	construct_array<&sprite_construct, &sprite_destruct>(view->bulbs);
 	construct_array<&flc_construct, &flc_destruct>(view->flcs);
 	construct_array<&flc_player_construct, &flc_player_destruct>(view->players);
-	view->form.window.vtable = CIV3_VTABLE(rank_view_vtable);
-	view->form.surface.vtable = CIV3_VTABLE(rank_view_part_vtable);
+	new (view) civ3::RankView;
 	civ3::ui::rank_view_show(view);
 	destruct_array<&flc_player_destruct>(view->players);
 	destruct_array<&flc_destruct>(view->flcs);
 	destruct_array<&sprite_destruct>(view->bulbs);
 	destruct_array<&sprite_destruct>(view->banners);
 	destruct_member(&view->background);
-	form_destruct(&view->form);
+	form_destruct(view);
 }
 
 void add_campaign_win(Game* game) {
@@ -131,13 +129,12 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	Game* game = &civ3::the_game();
 	civ3::VictoryScreen screen_storage{};
 	civ3::VictoryScreen* screen = &screen_storage;
-	civ3::engine::form_construct(&screen->form);
+	civ3::engine::form_construct(screen);
 	civ3::engine::sprite_construct(&screen->picture);
 	construct_array<&civ3::engine::sprite_construct, &civ3::engine::sprite_destruct>(screen->leader_pictures);
 	for (civ3::Sprite* sprite : {&screen->loved, &screen->bubble_bottom, &screen->bubble_middle, &screen->bubble_top})
 		civ3::engine::sprite_construct(sprite);
-	screen->form.window.vtable = CIV3_VTABLE(victory_screen_vtable);
-	screen->form.surface.vtable = CIV3_VTABLE(victory_screen_part_vtable);
+	new (screen) civ3::VictoryScreen;
 	civ3::ui::victory_screen_show(screen, kind, winner);
 	civ3::ui::replay_screen_show(&the_replay_screen());
 	civ3::ui::demographics_show(&the_demographics());
@@ -170,7 +167,7 @@ void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y) {
 		if (self->hovered == -1) return;
 		self->hovered = -1;
 	}
-	self->form.window.refresh();
+	self->refresh();
 }
 
 void victory_screen_click(VictoryScreen* self, int32_t x, int32_t y) {
@@ -199,7 +196,7 @@ VictoryScreen* victory_screen_delete(VictoryScreen* self, uint32_t flags) {
 	return self;
 }
 VictoryScreen* victory_screen_part_delete(Surface* surface, uint32_t flags) {
-	return victory_screen_delete(civ3::cast<VictoryScreen*>(Form::from_surface(surface)), flags);
+	return victory_screen_delete(static_cast<VictoryScreen*>(Form::from_surface(surface)), flags);
 }
 
 } // namespace civ3::ui

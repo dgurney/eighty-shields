@@ -5,7 +5,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/global.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"

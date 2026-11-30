@@ -3,15 +3,21 @@
 #include "civ3/guest/code.h"
 #include "platform/audio.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/word.h"
 
 // Sound proxy and mixer structures.
 namespace civ3 {
 
-struct SoundProxy {
-	vptr vtable;
+struct SoundBase {
+	SoundBase();
+	// The sound library's objects, whose fields start at 0.
+	struct Library {};
+	explicit SoundBase(Library)
+	    : volume(), pan(), properties(), loop(), delay(), fade_time(), channel(), inner(), flags(), previous(), next(),
+	      filename(), type(), wave_flags(), pitch(), frequency(), length(), played_at() {}
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	int32_t volume;
 	int32_t pan;
 	uint32_t properties[9];
@@ -33,27 +39,68 @@ struct SoundProxy {
 	CIV3_FIELDS(vtable, volume, pan, properties, loop, delay, fade_time, channel, inner,
 	            flags, previous, next, filename, type, wave_flags, pitch, frequency, length, played_at)
 	uint8_t& wave_flags_byte() { return *reinterpret_cast<uint8_t*>(&wave_flags); }
-	CIV3_VIRTUAL(delete_sound, 0x00, void(uint32_t))
-	CIV3_VIRTUAL(open_amb_file, 0xc4, uint32_t(const char*, uint32_t))
-	CIV3_VIRTUAL(open_wave_file, 0x90, uint32_t(const char*, uint32_t))
-	CIV3_VIRTUAL(set_fade_duration, 0x04, uint32_t(uint32_t))
-	CIV3_VIRTUAL(load, 0x10, uint32_t(const char*))
-	CIV3_VIRTUAL(unload, 0x14, uint32_t())
-	CIV3_VIRTUAL(play, 0x1c, uint32_t())
-	CIV3_VIRTUAL(stop, 0x20, uint32_t())
-	CIV3_VIRTUAL(start_fade, 0x28, uint32_t())
-	CIV3_VIRTUAL(set_volume, 0x40, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_loop, 0x48, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_fade_up_duration, 0x54, uint32_t(uint32_t))
-	CIV3_VIRTUAL(is_looping, 0x58, uint32_t())
-	CIV3_VIRTUAL(is_playing, 0x5c, uint32_t())
-	CIV3_VIRTUAL(playback_flags, 0x70, uint32_t())
-	CIV3_VIRTUAL(sound_type, 0x78, uint32_t())
-	CIV3_VIRTUAL(link_loaded_sound, 0x7c, uint32_t())
-	CIV3_VIRTUAL(unlink_loaded_sound, 0x80, uint32_t())
-	CIV3_VIRTUAL(prepare_open, 0x88, uint32_t(const char*, uint32_t))
-	CIV3_VIRTUAL(set_external_position, 0x130, uint32_t(uint32_t))
-	CIV3_VIRTUAL(finish_open, 0x8c, uint32_t())
+	virtual void delete_sound(uint32_t);
+	virtual uint32_t set_fade_duration(uint32_t);
+};
+
+struct SoundProxy : SoundBase {
+	SoundProxy();
+	explicit SoundProxy(Library l) : SoundBase(l) {}
+	Vtable class_vtable() const override;
+	void delete_sound(uint32_t) override;
+	uint32_t set_fade_duration(uint32_t) override;
+	virtual uint32_t load(const char*);
+	virtual uint32_t unload();
+	virtual uint32_t play();
+	virtual uint32_t stop();
+	virtual uint32_t start_fade();
+	virtual uint32_t fade(uint32_t, uint32_t, uint32_t);
+	virtual uint32_t set_volume(uint32_t);
+	virtual uint32_t set_loop(uint32_t);
+	virtual uint32_t set_fade_up_duration(uint32_t);
+	virtual uint32_t is_looping();
+	virtual uint32_t is_playing();
+	virtual uint32_t playback_flags();
+	virtual uint32_t sound_type();
+	virtual uint32_t link_loaded_sound();
+	virtual uint32_t unlink_loaded_sound();
+};
+
+struct SoundWave : SoundProxy {
+	SoundWave();
+	Vtable class_vtable() const override;
+	void delete_sound(uint32_t) override;
+	virtual uint32_t open_wave_file(const char*, uint32_t);
+	uint32_t load(const char*) override;
+	uint32_t unload() override;
+	uint32_t play() override;
+	uint32_t set_volume(uint32_t) override;
+	uint32_t is_playing() override;
+	uint32_t playback_flags() override;
+	virtual uint32_t prepare_open(const char*, uint32_t);
+	virtual uint32_t finish_open();
+};
+
+struct SoundStream : SoundProxy {
+	SoundStream();
+	Vtable class_vtable() const override;
+	void delete_sound(uint32_t) override;
+	virtual uint32_t open_amb_file(const char*, uint32_t);
+	uint32_t load(const char*) override;
+	uint32_t unload() override;
+	uint32_t play() override;
+	uint32_t set_volume(uint32_t) override;
+	uint32_t playback_flags() override;
+	virtual uint32_t set_external_position(uint32_t);
+};
+
+struct SoundAmb : SoundStream {
+	SoundAmb();
+	Vtable class_vtable() const override;
+	void delete_sound(uint32_t) override;
+	uint32_t open_amb_file(const char*, uint32_t) override;
+	uint32_t load(const char*) override;
+	uint32_t unload() override;
 };
 
 struct SoundMember {
@@ -64,21 +111,30 @@ struct SoundMember {
 };
 // Original SoundMember* size = 12.
 
-struct SoundChannel {
+// A mixer channel: its state, then its list of members, an object of its
+// own at 0x08 (sound_member_vtable, whose one slot nothing reaches).
+struct SoundChannelState {
 	uint8_t enabled;
 	uint8_t paused;
 	uint16_t reserved;
 	uint32_t volume;
-	vptr vtable;
+};
+struct SoundMemberList {
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	SoundMember* first;
 	SoundMember* last;
 	SoundMember* cursor;
 	int32_t count;
+};
+struct SoundChannel : SoundChannelState, SoundMemberList {
 	CIV3_FIELDS(enabled, paused, volume, vtable, first, last, cursor, count)
 };
 
 struct SoundDevice {
-	vptr vtable;
+	SoundDevice();
+	virtual Vtable class_vtable() const;
+	Vtable vtable() const { return class_vtable(); }
 	uint32_t device_id;
 	uint32_t volume;
 	uint32_t reserved_c;
@@ -90,32 +146,60 @@ struct SoundDevice {
 	SoundChannel channels[16];
 	CIV3_FIELDS(vtable, device_id, volume, reserved_c, reserved_10, device, reserved_18, reserved_1c, reserved_20, channels)
 	SoundChannel* channel(uint32_t i) { return &channels[static_cast<int32_t>(i)]; }
-	CIV3_VIRTUAL(create_device, 0x04, uint32_t(uint32_t))
-	CIV3_VIRTUAL(delete_device, 0x08, uint32_t())
-	CIV3_VIRTUAL(initialize_device, 0x10, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(shutdown_device, 0x14, uint32_t())
-	CIV3_VIRTUAL(direct_sound, 0x74, void*())
+	virtual uint32_t create_device(uint32_t);
+	virtual uint32_t delete_device();
+	virtual uint32_t initialize_device(uint32_t, uint32_t);
+	virtual uint32_t shutdown_device();
+};
+
+struct SoundWaveManager : SoundDevice {
+	SoundWaveManager();
+	Vtable class_vtable() const override;
+	uint32_t create_device(uint32_t) override;
+	uint32_t delete_device() override;
+	uint32_t initialize_device(uint32_t, uint32_t) override;
+	uint32_t shutdown_device() override;
+	virtual void* direct_sound();
+};
+
+struct SoundMidiManager : SoundDevice {
+	SoundMidiManager();
+	Vtable class_vtable() const override;
+	uint32_t initialize_device(uint32_t, uint32_t) override;
+	uint32_t shutdown_device() override;
+};
+
+struct SoundInputManager : SoundDevice {
+	SoundInputManager();
+	Vtable class_vtable() const override;
+	uint32_t initialize_device(uint32_t, uint32_t) override;
+	uint32_t shutdown_device() override;
 };
 
 } // namespace civ3
 
 namespace civ3 {
-struct SoundPlaylist {
-	SoundProxy sound;
+// The sound library's playlist, map music: a proxy's slots and its own
+// after them, which the library's object implements.
+struct SoundPlaylist : SoundProxy {
+	explicit SoundPlaylist(Library l) : SoundProxy(l), tracks() {}
 	char* tracks[40];
 	CIV3_FIELDS(tracks)
 	// The sound library's playlist methods the game calls on map music.
-	CIV3_VIRTUAL(fade, 0x34, uint32_t(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(queue_track, 0x84, uint32_t(uint32_t))
-	CIV3_VIRTUAL(is_busy, 0x88, uint8_t())
-	CIV3_VIRTUAL(set_music_volume, 0x8c, uint32_t(uint32_t))
+	virtual uint32_t queue_track(uint32_t index) = 0;
+	virtual uint8_t is_busy() = 0;
+	virtual uint32_t set_music_volume(uint32_t volume) = 0;
 };
 
 } // namespace civ3
 
 namespace civ3 {
-struct SoundPlaylistProxy {
-	SoundProxy wave;
+struct SoundPlaylistProxy : SoundWave {
+	SoundPlaylistProxy();
+	Vtable class_vtable() const override;
+	void delete_sound(uint32_t) override;
+	// The wave base.
+	const SoundBase& wave() const { return *this; }
 	char* tracks[40];
 	uint32_t count;
 	CIV3_FIELDS(wave, tracks, count)

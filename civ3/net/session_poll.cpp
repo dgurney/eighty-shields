@@ -112,7 +112,7 @@ void send_due(MpSession* self) {
 void start(MpSession* self) {
 	self->result = started;
 	if (ui::get_popup_form() && civ3::engine::is_window_shown(ui::get_popup_form()))
-		civ3::cast<::civ3::Window*>(ui::get_popup_form())->close();
+		static_cast<::civ3::Window*>(ui::get_popup_form())->close();
 	mp_setup::MpSetup* s = &mp_setup::the_mp_setup();
 	Game* game = &the_game();
 	game->ai_patrol = static_cast<uint8_t>(s->ai_patrol);
@@ -121,7 +121,7 @@ void start(MpSession* self) {
 		game->is_pbem = 0;
 	}
 	if (s->game_kind == mp_setup::tournament) s->ocean_coverage = 4;
-	civ3::cast<::civ3::Window*>(self)->end_modal();
+	static_cast<::civ3::Window*>(self)->end_modal();
 }
 
 // The countdown: cancelled by a person at a machine who is not ready, else
@@ -167,7 +167,7 @@ int32_t session_poll(MpSession* self) {
 		once |= 1;
 		last_check = now();
 	}
-	civ3::engine::surface_reset_links(&civ3::cast<Form*>(self)->surface);
+	civ3::engine::surface_reset_links(static_cast<civ3::Surface*>(static_cast<Form*>(self)));
 	if (static_cast<uint8_t>(civ3::net::departures_handle())) return 1;
 	// The widgets of the slots from 2 that a machine holds, shown again on
 	// the host.
@@ -184,7 +184,7 @@ int32_t session_poll(MpSession* self) {
 	last_check = now();
 	if (self->redraw && civ3::engine::is_window_shown(self)) {
 		self->redraw = 0;
-		civ3::cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	if (now() - self->opened_at > send_ms) send_due(self);
 	if (mp_player::local_slot() > 0) {

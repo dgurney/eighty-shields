@@ -54,7 +54,7 @@ template <> struct Layout<DataIO> {
 	using L = DataIO;
 	static constexpr size_t size = 0x1c;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(last_error, 0x4), MEMBER(fourcc, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(last_error, 0x4), MEMBER(fourcc, 0x8),
 		MEMBER(size, 0xc), MEMBER(reserved, 0x10), MEMBER(block_begin, 0x14),
 		MEMBER(block_end, 0x18),
 	};
@@ -64,7 +64,7 @@ template <> struct Layout<Tile> {
 	using L = Tile;
 	static constexpr size_t size = 0xdc;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(rivers, 0x4), MEMBER(territory, 0x5),
+		{0, 0x0, &offset<Vtable>}, MEMBER(rivers, 0x4), MEMBER(territory, 0x5),
 		MEMBER(unknown_06, 0x6), MEMBER(resource, 0x8), MEMBER(unit, 0xc),
 		MEMBER(art, 0x10), MEMBER(old_flags, 0x14), MEMBER(barbarian_tribe, 0x18),
 		MEMBER(city, 0x1a), MEMBER(building, 0x1c), MEMBER(landmass, 0x1e),
@@ -90,7 +90,7 @@ template <> struct Layout<UnitEscorters> {
 	using L = UnitEscorters;
 	static constexpr size_t size = 0x34;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(unknown_1c, 0x1c), MEMBER(count, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(unknown_1c, 0x1c), MEMBER(count, 0x20),
 		MEMBER(ids, 0x24),
 	};
 };
@@ -99,23 +99,36 @@ template <> struct Layout<FlcPlayer> {
 	using L = FlcPlayer;
 	static constexpr size_t size = 0x44;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(flc, 0x4), MEMBER(sprite, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(flc, 0x4), MEMBER(sprite, 0x8),
 		MEMBER(cache, 0x34), MEMBER(chunk, 0x38), MEMBER(frame, 0x3c),
 		MEMBER(direction, 0x40),
 	};
 };
 
+template <> struct Layout<DwordList> {
+	using L = DwordList;
+	static constexpr size_t size = 0x10;
+	static constexpr Member members[]{
+		{0, 0x0, &offset<Vtable>}, MEMBER(array, 0x4), MEMBER(capacity, 0x8), MEMBER(count, 0xc),
+	};
+};
+// Each kind of list has the list's layout.
+template <> struct Embedded<AnimationList> { using type = DwordList; };
+template <> struct Embedded<UnitArtFlcs> { using type = DwordList; };
+template <> struct Embedded<UnitArtSounds> { using type = DwordList; };
+template <> struct Embedded<UnitArtLengths> { using type = DwordList; };
+template <> struct Embedded<UnitArtCounts> { using type = DwordList; };
+
 template <> struct Layout<Animation> {
 	using L = Animation;
 	static constexpr size_t size = 0x188;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(summary_vtable, 0x4), MEMBER(direction, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(direction, 0x8),
 		MEMBER(queued_kind, 0xc), MEMBER(tile_x, 0x10), MEMBER(tile_y, 0x14),
-		MEMBER(x, 0x18), MEMBER(y, 0x1c), MEMBER(unknown_20, 0x20),
+		MEMBER(x, 0x18), MEMBER(y, 0x1c), MEMBER(playing_direction, 0x20),
 		MEMBER(kind, 0x24), MEMBER(to_x, 0x28), MEMBER(to_y, 0x2c),
-		MEMBER(summary_unknown_2c, 0x30), MEMBER(base_unknown_34, 0x34), MEMBER(base_unknown_38, 0x38),
-		MEMBER(base_unknown_3c, 0x3c), MEMBER(base_unknown_40, 0x40), MEMBER(list_vtable, 0x44),
-		MEMBER(list_array, 0x48), MEMBER(list_capacity, 0x4c), MEMBER(list_count, 0x50),
+		MEMBER(unknown_2c, 0x30), MEMBER(base_unknown_34, 0x34), MEMBER(base_unknown_38, 0x38),
+		MEMBER(base_unknown_3c, 0x3c), MEMBER(base_unknown_40, 0x40), MEMBER(list, 0x44),
 		MEMBER(unknown_54, 0x54), MEMBER(player, 0x58), MEMBER(player2, 0x9c),
 		MEMBER(unknown_e0, 0xe0), MEMBER(info, 0xe4), MEMBER(sound_id, 0xe8),
 		MEMBER(pending, 0xec), MEMBER(frame_time, 0xf0), MEMBER(move_x, 0xf4),
@@ -134,7 +147,7 @@ template <> struct Layout<Unit> {
 	using L = Unit;
 	static constexpr size_t size = 0x404;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(item_vtable, 0x1c), MEMBER(id, 0x20),
+		{0, 0x0, &offset<DataIO>}, {IdSlot::item_base, 0x1c, &offset<IdItem>}, MEMBER(id, 0x20),
 		MEMBER(x, 0x24), MEMBER(y, 0x28), MEMBER(previous_x, 0x2c),
 		MEMBER(previous_y, 0x30), MEMBER(owner, 0x34), MEMBER(race, 0x38),
 		MEMBER(barbarian_tribe, 0x3c), MEMBER(type, 0x40), MEMBER(experience, 0x44),
@@ -163,7 +176,7 @@ template <> struct Layout<CityBuildings> {
 	using L = CityBuildings;
 	static constexpr size_t size = 0x24;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(entries, 0x1c), MEMBER(count, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(entries, 0x1c), MEMBER(count, 0x20),
 	};
 };
 
@@ -171,16 +184,27 @@ template <> struct Layout<IdList> {
 	using L = IdList;
 	static constexpr size_t size = 0x18;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(slots, 0x4), MEMBER(free_head, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(slots, 0x4), MEMBER(free_head, 0x8),
 		MEMBER(free_count, 0xc), MEMBER(last, 0x10), MEMBER(capacity, 0x14),
 	};
 };
+// Each kind of list has the list's layout.
+template <> struct Embedded<CitizensList> { using type = IdList; };
+template <> struct Embedded<LandmassList> { using type = IdList; };
+template <> struct Embedded<CityIdList> { using type = IdList; };
+template <> struct Embedded<ColonyIdList> { using type = IdList; };
+template <> struct Embedded<AirbaseIdList> { using type = IdList; };
+template <> struct Embedded<RadarTowerIdList> { using type = IdList; };
+template <> struct Embedded<OutpostIdList> { using type = IdList; };
+template <> struct Embedded<VictoryLocationIdList> { using type = IdList; };
+template <> struct Embedded<UnitList> { using type = IdList; };
+template <> struct Embedded<DeferredDeletions> { using type = IdList; };
 
 template <> struct Layout<CityPopulation> {
 	using L = CityPopulation;
 	static constexpr size_t size = 0x24;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(specialists, 0x1c), MEMBER(size, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(specialists, 0x1c), MEMBER(size, 0x20),
 	};
 };
 
@@ -188,7 +212,7 @@ template <> struct Layout<Bitmap> {
 	using L = Bitmap;
 	static constexpr size_t size = 0x44;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(bits, 0x1c), MEMBER(bit_count, 0x3c),
+		{0, 0x0, &offset<DataIO>}, MEMBER(bits, 0x1c), MEMBER(bit_count, 0x3c),
 		MEMBER(byte_count, 0x40),
 	};
 };
@@ -197,7 +221,7 @@ template <> struct Layout<Date> {
 	using L = Date;
 	static constexpr size_t size = 0x70;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(text, 0x1c), MEMBER(unit, 0x5c),
+		{0, 0x0, &offset<DataIO>}, MEMBER(text, 0x1c), MEMBER(unit, 0x5c),
 		MEMBER(month, 0x60), MEMBER(week, 0x64), MEMBER(year, 0x68),
 		MEMBER(unknown_6c, 0x6c),
 	};
@@ -207,7 +231,7 @@ template <> struct Layout<CityCtpg> {
 	using L = CityCtpg;
 	static constexpr size_t size = 0x30;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(unknown_1c, 0x1c), MEMBER(unknown_20, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(unknown_1c, 0x1c), MEMBER(unknown_20, 0x20),
 		MEMBER(year, 0x24), MEMBER(infected, 0x28), MEMBER(losses, 0x2c),
 	};
 };
@@ -216,7 +240,7 @@ template <> struct Layout<City> {
 	using L = City;
 	static constexpr size_t size = 0x544;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(item_vtable, 0x1c), MEMBER(id, 0x20),
+		{0, 0x0, &offset<DataIO>}, {IdSlot::item_base, 0x1c, &offset<IdItem>}, MEMBER(id, 0x20),
 		MEMBER(x, 0x24), MEMBER(y, 0x26), MEMBER(owner, 0x28),
 		MEMBER(unknown_29, 0x29), MEMBER(upkeep, 0x2c), MEMBER(status, 0x30),
 		MEMBER(governor, 0x34), MEMBER(build_never, 0x38), MEMBER(build_often, 0x3c),
@@ -243,7 +267,7 @@ template <> struct Layout<IdItem> {
 	using L = IdItem;
 	static constexpr size_t size = 0x4;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0),
+		{0, 0x0, &offset<Vtable>},
 	};
 };
 
@@ -251,7 +275,7 @@ template <> struct Layout<Citizen> {
 	using L = Citizen;
 	static constexpr size_t size = 0x14c;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(list_item, 0x1c), MEMBER(status, 0x20),
+		{0, 0x0, &offset<DataIO>}, {IdSlot::item_base, 0x1c, &offset<IdItem>}, MEMBER(status, 0x20),
 		MEMBER(tile, 0x21), MEMBER(tip, 0x22), MEMBER(mood, 0x128),
 		MEMBER(unknown_12c, 0x12c), MEMBER(race_turn, 0x130), MEMBER(city_id, 0x134),
 		MEMBER(index, 0x138), MEMBER(worker_type, 0x13c), MEMBER(race, 0x140),
@@ -263,7 +287,7 @@ template <> struct Layout<TripleList> {
 	using L = TripleList;
 	static constexpr size_t size = 0x10;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(count, 0x4), MEMBER(head, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(count, 0x4), MEMBER(head, 0x8),
 		MEMBER(tail, 0xc),
 	};
 };
@@ -272,7 +296,7 @@ template <> struct Layout<Culture> {
 	using L = Culture;
 	static constexpr size_t size = 0x2c;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(level, 0x1c), MEMBER(total, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(level, 0x1c), MEMBER(total, 0x20),
 		MEMBER(per_turn, 0x24), MEMBER(owner, 0x28),
 	};
 };
@@ -281,7 +305,7 @@ template <> struct Layout<Espionage> {
 	using L = Espionage;
 	static constexpr size_t size = 0x3c;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(owner, 0x1c), MEMBER(chance, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(owner, 0x1c), MEMBER(chance, 0x20),
 		MEMBER(unknown_21, 0x21), MEMBER(mission, 0x24), MEMBER(kind, 0x28),
 		MEMBER(city, 0x2c), MEMBER(city_owner, 0x30), MEMBER(unknown_34, 0x34),
 		MEMBER(cost, 0x38),
@@ -292,7 +316,7 @@ template <> struct Layout<Ring> {
 	using L = Ring;
 	static constexpr size_t size = 0x410;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(changed, 0x4), MEMBER(start, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(changed, 0x4), MEMBER(start, 0x8),
 		MEMBER(count, 0xc), MEMBER(items, 0x10),
 	};
 };
@@ -301,7 +325,7 @@ template <> struct Layout<PlayerHash> {
 	using L = PlayerHash;
 	static constexpr size_t size = 0x14;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(buckets, 0x4), MEMBER(count, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(buckets, 0x4), MEMBER(count, 0x8),
 		MEMBER(bucket_count, 0xc), MEMBER(mask, 0x10),
 	};
 };
@@ -310,7 +334,7 @@ template <> struct Layout<Player> {
 	using L = Player;
 	static constexpr size_t size = 0x20e4;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(id, 0x1c), MEMBER(race, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(id, 0x1c), MEMBER(race, 0x20),
 		MEMBER(unknown_24, 0x24), MEMBER(unknown_28, 0x28), MEMBER(capital, 0x2c),
 		MEMBER(difficulty, 0x30), MEMBER(government_timer, 0x34), MEMBER(next_military_leader, 0x38),
 		MEMBER(golden_age_end, 0x3c), MEMBER(flags, 0x40), MEMBER(gold_key, 0x44),
@@ -383,7 +407,7 @@ template <> struct Layout<biq::Rules> {
 	using L = biq::Rules;
 	static constexpr size_t size = 0x138;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(unread, 0x4), MEMBER(city_level_names, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(unread, 0x4), MEMBER(city_level_names, 0x8),
 		MEMBER(spaceship_parts, 0x68), MEMBER(advanced_barbarian, 0x6c), MEMBER(basic_barbarian, 0x70),
 		MEMBER(barbarian_sea_unit, 0x74), MEMBER(cities_per_army, 0x78), MEMBER(riot_chance, 0x7c),
 		MEMBER(draft_turn_penalty, 0x80), MEMBER(shield_cost_in_gold, 0x84), MEMBER(fortress_defence_bonus, 0x88),
@@ -418,7 +442,7 @@ template <> struct Layout<Map> {
 	using L = Map;
 	static constexpr size_t size = 0x238;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(world, 0x4), MEMBER(landmass_regions, 0x38),
+		{0, 0x0, &offset<Vtable>}, MEMBER(world, 0x4), MEMBER(landmass_regions, 0x38),
 		MEMBER(tile_regions, 0x3c), MEMBER(tile_count, 0x40), MEMBER(jobs, 0x44),
 		MEMBER(tiles, 0x148), MEMBER(resource_counts, 0x14c), MEMBER(largest_sea, 0x150),
 		MEMBER(height, 0x154), MEMBER(civ_distance, 0x158), MEMBER(civ_count, 0x15c),
@@ -433,7 +457,7 @@ template <> struct Layout<Scenario> {
 	using L = Scenario;
 	static constexpr size_t size = 0x409c;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(rules_kind, 0x1c), MEMBER(default_rules_kind, 0x1d),
+		{0, 0x0, &offset<DataIO>}, MEMBER(rules_kind, 0x1c), MEMBER(default_rules_kind, 0x1d),
 		MEMBER(loaded, 0x1e), MEMBER(rules_file, 0x1f), MEMBER(biq_size, 0x124),
 		MEMBER(path, 0x128), MEMBER(file, 0x22c), MEMBER(path_changed, 0x330),
 		MEMBER(unknown_331, 0x331), MEMBER(from_saved_game, 0x332), MEMBER(civ3_folder, 0x333),
@@ -465,7 +489,7 @@ template <> struct Layout<Plague> {
 	using L = Plague;
 	static constexpr size_t size = 0x108;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(unknown_1c, 0x1c), MEMBER(occurrences, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(unknown_1c, 0x1c), MEMBER(occurrences, 0x20),
 		MEMBER(unknown_24, 0x24), MEMBER(start, 0x28), MEMBER(checked, 0x98),
 	};
 };
@@ -474,7 +498,7 @@ template <> struct Layout<Game> {
 	using L = Game;
 	static constexpr size_t size = 0x518;
 	static constexpr Member members[]{
-		MEMBER(io, 0x0), MEMBER(save_nonce, 0x1c), MEMBER(preferences, 0x20),
+		{0, 0x0, &offset<DataIO>}, MEMBER(save_nonce, 0x1c), MEMBER(preferences, 0x20),
 		MEMBER(flags, 0x24), MEMBER(debug_bits, 0x28), MEMBER(difficulty, 0x2c),
 		MEMBER(unknown_030, 0x30), MEMBER(unit_count, 0x34), MEMBER(city_count, 0x38),
 		MEMBER(colony_count, 0x3c), MEMBER(nuclear_events, 0x40), MEMBER(warming_level, 0x44),
@@ -514,7 +538,7 @@ template <> struct Layout<biq::Civilization> {
 	using L = biq::Civilization;
 	static constexpr size_t size = 0x974;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(city_names_borrowed, 0x4), MEMBER(military_leaders_borrowed, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(city_names_borrowed, 0x4), MEMBER(military_leaders_borrowed, 0x8),
 		MEMBER(scientific_leaders_borrowed, 0xc), MEMBER(unread, 0x10), MEMBER(city_names, 0x14),
 		MEMBER(military_leaders, 0x18), MEMBER(leader_name, 0x1c), MEMBER(leader_title, 0x3c),
 		MEMBER(civilopedia, 0x54), MEMBER(adjective, 0x74), MEMBER(name, 0x9c),
@@ -534,7 +558,7 @@ template <> struct Layout<biq::Government> {
 	using L = biq::Government;
 	static constexpr size_t size = 0x1e8;
 	static constexpr Member members[]{
-		MEMBER(vtable, 0x0), MEMBER(relations_borrowed, 0x4), MEMBER(unread, 0x8),
+		{0, 0x0, &offset<Vtable>}, MEMBER(relations_borrowed, 0x4), MEMBER(unread, 0x8),
 		MEMBER(is_default, 0xc), MEMBER(is_transition, 0x10), MEMBER(requires_maintenance, 0x14),
 		MEMBER(unknown_18, 0x18), MEMBER(tile_penalty, 0x1c), MEMBER(trade_bonus, 0x20),
 		MEMBER(xenophobic, 0x24), MEMBER(force_resettlement, 0x28), MEMBER(name, 0x2c),

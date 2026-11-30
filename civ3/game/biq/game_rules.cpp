@@ -199,7 +199,6 @@ uint32_t civ3::game::biq_rules_reset(civ3::biq::Rules* r) {
 // what the original leaves: the last delete's result, or 0 without the
 // spaceship parts.
 uint32_t civ3::game::biq_rules_destruct(civ3::biq::Rules* r) {
-	r->vtable = CIV3_VTABLE(rules_vtable);
 	if (civ3::biq::CultureLevelName* names = r->culture_level_names) civ3::crt::operator_delete(names);
 	r->culture_level_names = nullptr;
 	r->culture_level_count = 0;
@@ -215,7 +214,6 @@ uint32_t civ3::game::biq_rules_destruct(civ3::biq::Rules* r) {
 // The vtable's scalar deleting destructor(flags): the destructor's work, and
 // the object deleted if bit 0 is set. Returns the object.
 civ3::biq::Rules* civ3::game::biq_rules_scalar_deleting_destructor(civ3::biq::Rules* r, const uint32_t flags) {
-	r->vtable = CIV3_VTABLE(rules_vtable);
 	if (civ3::biq::CultureLevelName* names = r->culture_level_names) civ3::crt::operator_delete(names);
 	r->culture_level_names = nullptr;
 	r->culture_level_count = 0;

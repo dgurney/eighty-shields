@@ -199,7 +199,7 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 		// (jgl/include/jgl/surface.h, SurfaceFormat), so the table is RGB555's.
 		if (const auto graphics = civ3::drawing_surface(surface)) graphics->format();
 		const auto graphics_palette = civ3::drawing_palette(palette);
-		const uint16_t* const table = graphics_palette ? graphics_palette->lut555() : nullptr;
+		const uint16_t* const table = graphics_palette ? graphics_palette->rgb555_table() : nullptr;
 		data = past_prefix(::source_literals::pcx_magic16.get(), data);
 		PcxHeader* h = copy_header(header_at, data);
 		if (!readable(h, to)) return 3;
@@ -217,7 +217,7 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 			    civ3::engine::fill16(at, word, n);
 		    }, [&] {
 			    const auto current = civ3::drawing_surface(surface);
-			    return current ? current->pitch() : 0;
+			    return current ? current->get_pitch() : 0;
 		    });
 		if (const auto current = civ3::drawing_surface(surface)) current->unlock(1);
 		if (to) civ3::engine::palette_assign(to, palette);
@@ -252,7 +252,7 @@ uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t s
 	if (!dst) return 7;
 	decode_runs(bytes_past(data, PcxHeader::size), dst, line, line * height, first, 1, [&](uint8_t* at, uint32_t b, uint32_t n) { std::memset(civ3::raw_bytes(at), static_cast<int>(b), n); }, [&] {
 		    const auto current = civ3::drawing_surface(surface);
-		    return current ? current->pitch() : 0;
+		    return current ? current->get_pitch() : 0;
 	    });
 	if (const auto current = civ3::drawing_surface(surface)) current->unlock(1);
 	if (!palette) return 0;
@@ -287,7 +287,7 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 	auto graphics = [&] { return civ3::drawing_surface(surface); };
 	auto clip = [&] {
 		const auto current = graphics();
-		return current ? current->clip() : nullptr;
+		return current ? current->clip_rect() : nullptr;
 	};
 	Clip* r = clip();
 	if (static_cast<int32_t>(across) < axis.lo(r)) return;
@@ -302,7 +302,7 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 				// (jgl/include/jgl/surface.h, SurfaceFormat).
 				if (const auto current = graphics()) current->format();
 				const auto colors = civ3::drawing_palette(palette);
-				const uint16_t* const table = colors ? colors->lut555() : nullptr;
+				const uint16_t* const table = colors ? colors->rgb555_table() : nullptr;
 				colour = civ3::load<uint16_t>(civ3::raw_bytes(civ3::cast<const uint8_t*>(table) + static_cast<int32_t>(2 * (colour & 0xFF))));
 			}
 		}
@@ -325,7 +325,7 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 	uint32_t step = words ? 4 : 2;
 	if (down) {
 		const auto current = graphics();
-		const uint32_t pitch = current ? current->pitch() : 0;
+		const uint32_t pitch = current ? current->get_pitch() : 0;
 		step = pitch << (words ? 2 : 1);
 	}
 	dotted(p, b - a + 1, step, colour, words);

@@ -46,13 +46,13 @@ int32_t seconds_since(MpJoining* self) {
 }
 
 void end(MpJoining* self) {
-	civ3::cast<::civ3::Window*>(self)->close();
-	civ3::cast<::civ3::Window*>(self)->end_modal();
+	static_cast<::civ3::Window*>(self)->close();
+	static_cast<::civ3::Window*>(self)->end_modal();
 }
 
 void open_and_run(MpJoining* self) {
-	window_open(civ3::cast<Window*>(self), 0u);
-	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
+	window_open(static_cast<Window*>(self), 0u);
+	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 }
 
 // Retry on timeout (via the global, 0x0047b018 / 0x0047af62); cancel otherwise.
@@ -69,21 +69,19 @@ template <class Again> uint8_t settle(MpJoining* self, Again again) {
 } // namespace
 
 MpJoining* mp_joining_construct(MpJoining* self) {
-	civ3::engine::form_construct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	button_construct(&self->cancel_button);
 	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
-	self->form.window.vtable = CIV3_VTABLE(mp_joining_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(mp_joining_surface_vtable);
+	new (self) civ3::MpJoining;
 	self->attempts = 0;
 	return self;
 }
 
 void mp_joining_destruct(MpJoining* self) {
-	self->form.window.vtable = CIV3_VTABLE(mp_joining_vtable);
-	self->form.surface.vtable = CIV3_VTABLE(mp_joining_surface_vtable);
+	new (self) civ3::MpJoining;
 	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	button_destruct(&self->cancel_button);
-	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
+	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
 void mp_joining_setup(MpJoining* self) {
@@ -97,7 +95,7 @@ void mp_joining_setup(MpJoining* self) {
 	rect->top = top;
 	rect->right = left + width;
 	rect->bottom = top + height;
-	civ3::engine::window_set_rect(&self->form, rect, nullptr, 0x1000020, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_set_rect(self, rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::surface_construct(surface);
 	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
@@ -111,10 +109,10 @@ void mp_joining_setup(MpJoining* self) {
 	button_create(button, static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
-	civ3::engine::surface_set_font(&button->control.form.surface, font, nullptr, nullptr, nullptr);
-	civ3::cast<::civ3::Window*>(button)->refresh();
-	civ3::cast<::civ3::Window*>(button)->close();
-	civ3::cast<::civ3::Window*>(button)->open(0);
+	civ3::engine::surface_set_font(button, font, nullptr, nullptr, nullptr);
+	static_cast<::civ3::Window*>(button)->refresh();
+	static_cast<::civ3::Window*>(button)->close();
+	static_cast<::civ3::Window*>(button)->open(0);
 	self->seconds = 0;
 	self->started = platform::timer::milliseconds();
 	self->connected = 1;
@@ -143,9 +141,9 @@ uint8_t mp_joining_run_address(MpJoining* self, const char* player, uint32_t ip)
 
 void mp_joining_draw(MpJoining* self) {
 	civ3::FixedString<0x104> line{};
-	Surface* surface = &self->form.surface;
+	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds()) : nullptr;
+	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds_rect()) : nullptr;
 	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
 	line[0] = 0;
 	line.assign(cstr::view((civ3::labels::get(labels::connecting_to_game))));
@@ -180,7 +178,7 @@ void mp_joining_on_button(MpJoining* self, int32_t id) {
 int32_t mp_joining_poll(MpJoining* self) {
 	if (seconds_since(self) != self->seconds) {
 		self->seconds = seconds_since(self);
-		civ3::cast<::civ3::Window*>(self)->refresh();
+		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	const bool timed_out = self->seconds == MpJoining::timeout;
 	if (timed_out || self->connect <= 0) {
@@ -198,7 +196,7 @@ MpJoining* mp_joining_delete(MpJoining* self, int32_t flags) {
 }
 
 MpJoining* mp_joining_delete_from_surface(Surface* surface, int32_t flags) {
-	return mp_joining_delete(civ3::cast<MpJoining*>(Form::from_surface(surface)), flags);
+	return mp_joining_delete(static_cast<MpJoining*>(Form::from_surface(surface)), flags);
 }
 
 int32_t mp_joining_static_initialize() {

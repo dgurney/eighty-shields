@@ -51,7 +51,7 @@ constexpr ArrayField arrays[] = {&HistoryTurn::players, &HistoryTurn::power, &Hi
 HistoryTurn* new_turn() {
 	HistoryTurn* t = civ3::cast<HistoryTurn*>(civ3::crt::operator_new(sizeof(HistoryTurn)));
 	if (!t) return t;
-	t->vtable = CIV3_VTABLE(history_turn_vtable);
+	new (t) civ3::HistoryTurn;
 	t->next = nullptr;
 	t->players = nullptr;
 	t->power = nullptr;
@@ -84,7 +84,7 @@ namespace civ3::history {
 int32_t write(History* h, uint8_t* record) {
 	uint8_t* const bytes = civ3::raw_bytes(record);
 	HistoryTurn* t = h->first;
-	civ3::store(bytes, Header{h->io.fourcc, h->turn_count, h->players});
+	civ3::store(bytes, Header{h->fourcc, h->turn_count, h->players});
 	uint32_t at = header;
 	for (int32_t i = 0; i < h->turn_count; ++i) {
 		civ3::store(bytes + at, TurnHeader{t->turn, t->year, t->count});

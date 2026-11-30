@@ -5,6 +5,8 @@
 // through them.
 
 #include "civ3/engine/dataio.h"
+#include "civ3/game/object_lifetimes.h"
+#include "civ3/guest/vtable.h"
 #include "platform/log.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/saved_fields.h"
@@ -60,7 +62,7 @@ bool transfer_block(DataIO* io, const civ3::SavedRange<V>& range, uint8_t* paylo
 }
 
 bool transfer_object_fields(DataIO* io, uint8_t* payload, uint32_t count, bool writing) {
-	const civ3::Vtable table = io->vtable;
+	const civ3::Vtable table = io->vtable();
 	if (table == CIV3_VTABLE(main_screen_cnsl_vtable)) {
 		civ3::ui::console_fields(io, {payload, count, writing});
 		return true;
@@ -102,17 +104,22 @@ bool transfer_object_fields(DataIO* io, uint8_t* payload, uint32_t count, bool w
 
 } // namespace
 
-// The constructor: no block, and the FOURCC "XXXX", which the derived
-// classes' constructors replace. It leaves last_error alone.
-civ3::DataIO* civ3::engine::dataio_construct(DataIO* io) {
-	io->vtable = CIV3_VTABLE(dataio_vtable);
-	io->block_begin = 0;
-	io->block_end = 0;
-	io->size = 0;
-	io->reserved = 0;
-	io->fourcc = civ3::fourcc("XXXX");
-	return io;
+civ3::DataIO::DataIO() {
+	block_begin = 0;
+	block_end = 0;
+	size = 0;
+	reserved = 0;
+	fourcc = civ3::fourcc("XXXX");
 }
+civ3::Vtable civ3::DataIO::dataio_class() const { return CIV3_VTABLE(dataio_vtable); }
+civ3::DataIO* civ3::DataIO::delete_this(uint32_t flags) { return civ3::game::dataio_delete(this, flags); }
+uint32_t civ3::DataIO::serialize_record(bool to_bytes, void* bytes) { return engine::dataio_serialize(this, to_bytes, bytes); }
+uint32_t civ3::DataIO::write(void* bytes) { return engine::dataio_write(this, bytes); }
+uint32_t civ3::DataIO::read(void* bytes) { return engine::dataio_read(this, bytes); }
+uint32_t civ3::DataIO::record_size() {
+	civ3::detail::vtable_purecall_trap("dataio_vtable", DataIO::record_size_slot, "_purecall");
+}
+civ3::DataIO* civ3::engine::dataio_construct(DataIO* io) { return new (io) DataIO; }
 // operator=: the other's fields after the vtable. `this`.
 DataIO* civ3::engine::dataio_assign(DataIO* io, DataIO* other) {
 	io->last_error = other->last_error;
@@ -125,9 +132,7 @@ DataIO* civ3::engine::dataio_assign(DataIO* io, DataIO* other) {
 }
 // The destructor, which only puts the base's vtable back; eax is the
 // caller's.
-void civ3::engine::dataio_destruct(DataIO* io) {
-	io->vtable = CIV3_VTABLE(dataio_vtable);
-}
+void civ3::engine::dataio_destruct(DataIO* io) { io->DataIO::~DataIO(); }
 // set_block(begin, last, last_size): the block from `begin` to the end of the
 // field at `last`, which is `last_size` bytes. 0, or 1 without a change when
 // an argument is 0 or `begin` is above `last` (compared signed).

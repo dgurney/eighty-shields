@@ -2,7 +2,6 @@
 
 #include "civ3/game/interface.h"
 
-#include "civ3/guest/virtual.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
@@ -22,13 +21,63 @@
 // that shows a city, its tiles, citizens, production and improvements.
 namespace civ3 {
 
+struct CityProductionButton : Button {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+};
+
+struct CityList : TaggedListBox {
+	Vtable list_box_class() const override;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	void delete_instance(uint32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
+};
+
+struct ProductionList : CityList {
+	Vtable list_box_class() const override;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+};
+
+struct ImprovementsList : CityList {
+	Vtable list_box_class() const override;
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	void right_up(uint32_t, uint32_t) override;
+	void right_down(uint32_t, uint32_t) override;
+};
+
 // The screen (constructor city_form_construct, 0x00416170), 0x9a08 bytes:
 // a form, its controls and their art, its three lists and the production
 // queue's window.
-struct CityForm {
+struct CityForm : Form {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	void delete_instance(uint32_t) override;
+	uint32_t is_running_modal() override;
+	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
+	void input_key(uint32_t, uint32_t) override;
+	uint32_t invoke_button(int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
+	uint32_t scroll_tracked(int32_t, int32_t) override;
+	uint32_t scroll_moved(int32_t, int32_t) override;
+	uint32_t key_down(uint32_t, int32_t) override;
+	void paint() override;
+	void right_up(uint32_t, uint32_t) override;
+	void delete_owned(uint32_t) override;
 	// The form, whose window's map of regions (Window::regions) is the
 	// screen's map of the mouse's regions.
-	Form form;                  // 0x0000, its vtable city_form_vtable, its surface's city_form_surface_vtable
 	// The paths of the pictures of `City Screen` and of Text\labels.txt
 	// (the 18th) as it read them last, whose art it reads anew where the
 	// scenario resolves another (C3X's City_Screen_FileNames): the second
@@ -40,7 +89,7 @@ struct CityForm {
 	uint8_t list_shown;                // 0x19c5, the production list's being shown
 	uint8_t pad0[0x19cc - 0x19c6];
 	uint8_t queue_shown;               // 0x19cc, the production queue's being shown
-	uint8_t open;                      // 0x19cd, set while it shows a city
+	uint8_t is_open;                   // 0x19cd, set while it shows a city
 	// Shift held as an order of the production list was chosen
 	// (city_form_production_choose, 0x0041bee0): the order goes into the
 	// queue at its chosen row instead of being the city's.
@@ -67,7 +116,7 @@ struct CityForm {
 	// Its buttons, whose ids (Control::id) the button handler tells apart
 	// (CityForm::ButtonId): the production's of a class of its own
 	// (city_production_button_vtable), which draws the production's picture.
-	Button production_button;   // 0x19f0
+	CityProductionButton production_button; // 0x19f0
 	Button city_view_button;    // 0x20c4
 	Button close_button;        // 0x2798
 	Button next_button;         // 0x2e6c
@@ -168,9 +217,9 @@ struct CityForm {
 	// Its lists (TaggedListBox, each of a class of its own): the production
 	// list of what the city can build, the production queue and the
 	// improvements' list.
-	TaggedListBox production_list; // 0x7c7c
-	TaggedListBox queue_list;   // 0x8364
-	TaggedListBox improvements_list; // 0x8a4c
+	ProductionList production_list; // 0x7c7c
+	CityList queue_list;        // 0x8364
+	ImprovementsList improvements_list; // 0x8a4c
 	Form queue_window;          // 0x9134, the production queue's
 	uint8_t pad2[0x96ac - 0x96a8];
 	// The units in the city: the first of their rows shown (cleared as it
@@ -190,7 +239,9 @@ struct CityForm {
 	int32_t hover_region;              // 0x96c0
 	uint8_t cursor_set;                // 0x96c4
 	uint8_t pad4[0x96c8 - 0x96c5];
-	Animation unit_animation;   // 0x96c8, of the unit it builds
+	// Constructed where the original constructs it, not with its owner:
+	// its class's constructor draws from the game's random numbers.
+	detail::Unconstructed<Animation> unit_animation; // 0x96c8, of the unit it builds
 	// Text\labels.txt's lines (blocks of the heap): the screen's labels, the
 	// city's name's, the culture's, the queue's and the garrison's sections,
 	// and a copy of a line.
@@ -203,7 +254,7 @@ struct CityForm {
 	uint8_t pad5[0x99d8 - 0x98d4];
 	int32_t unknown_99d8;              // 0x99d8, -1 as the mouse's cursor is put back; no code of the exe reads it
 	Sprite queue_base;          // 0x99dc, City Screen\queuebase.pcx
-	CIV3_FIELDS(form, paths, unknown_19c4, list_shown, queue_shown, open, adding_to_queue, yields_dirty, unknown_19d0,
+	CIV3_FIELDS(paths, unknown_19c4, list_shown, queue_shown, is_open, adding_to_queue, yields_dirty, unknown_19d0,
 	            era, art_era, culture_group, art_culture_group, opener, hover_tile, city, production_button,
 	            city_view_button, close_button, next_button, previous_button, hurry_button, draft_button,
 	            governor_button, resources_button, background, hurry_pictures, governor_pictures, draft_pictures,
@@ -302,8 +353,7 @@ struct CityForm {
 		scroll_units_slot = 0xe8,
 	};
 
-	Window* window() { return &form.window; }
-	CIV3_VIRTUAL(scroll_units, scroll_units_slot, void(int32_t, int32_t))
+	Window* window() { return this; }
 };
 inline constexpr uint32_t CityForm::size = sizeof(CityForm);
 
@@ -423,7 +473,7 @@ inline void recolour_icon(Palette* palette, Sprite* icon, uint8_t* colours) {
 	if (JglPalette* source = drawing_palette(palette)) source->get_entries(colours, first, count);
 	if (!icon) return;
 	if (JglSprite* sprite = drawing_sprite(icon)) {
-		JglPalette* target(sprite->palette());
+		JglPalette* target(sprite->get_palette());
 		target->set_entries(colours, first, count);
 	}
 }
