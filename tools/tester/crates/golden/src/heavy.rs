@@ -254,11 +254,11 @@ fn lineage(all: &[Proc], pid: i32) -> Vec<i32> {
 }
 
 /// The processes of the runs that `holders` hold or wait for the lock for: their
-/// descendants and those whose environment names one of them (CIV3R_HEAVY_OWNER,
+/// descendants and those whose environment names one of `owners` (CIV3R_HEAVY_OWNER,
 /// which a process keeps when it leaves the holder's tree, by setsid or because its
 /// parent ended), and the descendants of those; never one of `spared`.
-fn run_of(all: &[Proc], holders: &[i32], spared: &[i32]) -> Vec<i32> {
-    let mut run: Vec<i32> = all.iter().filter(|p| p.owner.is_some_and(|o| holders.contains(&o))).map(|p| p.pid).collect();
+fn run_of(all: &[Proc], holders: &[i32], owners: &[i32], spared: &[i32]) -> Vec<i32> {
+    let mut run: Vec<i32> = all.iter().filter(|p| p.owner.is_some_and(|o| owners.contains(&o))).map(|p| p.pid).collect();
     let mut grew = true;
     while grew {
         grew = false;
@@ -277,16 +277,17 @@ fn run_of(all: &[Proc], holders: &[i32], spared: &[i32]) -> Vec<i32> {
 /// traps, among them tools/tests/container.sh's removal of its container.
 const GRACE: Duration = Duration::from_secs(5);
 
-/// Ends the runs of `holders` (`run_of`), and the holders with them when
-/// `with_holders`: SIGTERM to each process, then SIGKILL to what is left after
-/// `GRACE`. Each process is signalled by itself, never by its process group or
-/// session, which an agent's shell may share with the agent.
-fn end_runs(holders: &[i32], with_holders: bool) {
+/// Ends the runs of `holders` (`run_of`, with the processes whose environment
+/// names one of `owners`), and the holders with them when `with_holders`:
+/// SIGTERM to each process, then SIGKILL to what is left after `GRACE`. Each
+/// process is signalled by itself, never by its process group or session, which
+/// an agent's shell may share with the agent.
+fn end_runs(holders: &[i32], owners: &[i32], with_holders: bool) {
     let me = unsafe { libc::getpid() };
     let targets = || {
         let all = processes();
         let spared = lineage(&all, me);
-        let mut t = run_of(&all, holders, &spared);
+        let mut t = run_of(&all, holders, owners, &spared);
         if with_holders {
             t.extend(holders.iter().filter(|h| !spared.contains(h) && all.iter().any(|p| p.pid == **h)));
         }
@@ -312,10 +313,16 @@ fn end_runs(holders: &[i32], with_holders: bool) {
 }
 
 /// Ends the processes and everything they started, as `golden stop --now` ends
-/// a run: for `golden gate`, whose jobs stop once one of them fails.
+/// a run: for `golden gate`, whose jobs stop once one of them fails. What the
+/// jobs started names this process, the lock's holder, as its owner, and leaves
+/// their tree where its parent ends first (ctest's tests, a verify's games):
+/// those are ended too, or one that outlives the gate keeps the lock's
+/// descriptor, and the next heavy run waits for it.
 pub fn end_processes(pids: &[i32]) {
     if !pids.is_empty() {
-        end_runs(pids, true);
+        let mut owners = pids.to_vec();
+        owners.push(unsafe { libc::getpid() });
+        end_runs(pids, &owners, true);
     }
 }
 
@@ -556,7 +563,7 @@ fn end(what: &str, why: &str) -> ! {
     ENDED_RUN.store(true, Ordering::SeqCst);
     let me = unsafe { libc::getpid() };
     let all = processes();
-    let mut run = run_of(&all, &[me], &[]);
+    let mut run = run_of(&all, &[me], &[me], &[]);
     run.push(me);
     let (mine, others): (Vec<&Proc>, Vec<&Proc>) = all.iter().partition(|p| run.contains(&p.pid));
     let mut others = others;
@@ -568,7 +575,7 @@ fn end(what: &str, why: &str) -> ! {
         mine.len(),
         largest.join(", ")
     );
-    end_runs(&[me], false);
+    end_runs(&[me], &[me], false);
     clean_up();
     forget_me();
     use std::io::Write;
@@ -696,7 +703,7 @@ pub fn stop(now: bool) -> i32 {
     println!("{}", drain_message(draining().as_deref()));
     if now {
         let pids: Vec<i32> = all.iter().map(|e| e.pid).collect();
-        end_runs(&pids, true);
+        end_runs(&pids, &pids, true);
         for e in &all {
             println!("ended: {}", e.line());
         }
@@ -921,13 +928,35 @@ mod tests {
             proc(200, 1, Some(300)), // another run's
             proc(201, 10, None),
         ];
-        let mut run = run_of(&all, &[100], &[]);
+        let mut run = run_of(&all, &[100], &[100], &[]);
         run.sort();
         assert_eq!(run, [101, 102, 103, 104, 105]);
-        let mut spared = run_of(&all, &[100], &[102]);
+        let mut spared = run_of(&all, &[100], &[100], &[102]);
         spared.sort();
         assert_eq!(spared, [101, 103, 104, 105]);
         assert_eq!(lineage(&all, 102), [102, 101, 100, 10]);
+    }
+
+    /// A gate's jobs' processes name the gate, whose lock they hold, and leave
+    /// the job's tree when their parent ends first.
+    #[test]
+    fn a_gate_ends_what_its_jobs_left_behind() {
+        let all = [
+            proc(1, 0, None),
+            proc(100, 1, None),        // the gate, which holds the lock
+            proc(110, 100, Some(100)), // a job: ctest
+            proc(111, 110, Some(100)), // its test
+            proc(112, 1, Some(100)),   // a test its ctest left when it ended
+            proc(113, 112, Some(100)), // that test's game
+            proc(120, 100, Some(100)), // another job, still running
+            proc(200, 1, Some(300)),   // another run's
+        ];
+        let mut jobs = run_of(&all, &[110], &[110], &[100]);
+        jobs.sort();
+        assert_eq!(jobs, [111]);
+        let mut left = run_of(&all, &[110], &[110, 100], &[100]);
+        left.sort();
+        assert_eq!(left, [111, 112, 113, 120]);
     }
 
     const MEMINFO: &str = "MemTotal:       65011712 kB\nMemFree:         8000000 kB\nMemAvailable:   52000000 kB\nBuffers:            1234 kB\nSwapTotal:       7340028 kB\n";
