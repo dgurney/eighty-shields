@@ -971,10 +971,16 @@ void TechTree::count_rows() {
 		// player may build, the buildings it allows, the thirteen worker
 		// jobs it allows and the buildings it makes obsolete.
 		int32_t n = 0;
-		for (int32_t u = 0; u < civ3::the_scenario().unit_type_count; ++u) {
-			if (types[u].base_type != -1) continue;
+		// A tree built before it has a player (load_art's build, player
+		// none) counts no unit types. The original reads the race of the
+		// record before the players array there; show() counts again for its
+		// player before describe and draw_icons read the counts.
+		if (tree->player != ~0u) {
 			Player* shown = civ3::player(tree->player);
-			if (shown->may_build_unit_type(u, 0) && types[u].required_tech == t) ++n;
+			for (int32_t u = 0; u < civ3::the_scenario().unit_type_count; ++u) {
+				if (types[u].base_type != -1) continue;
+				if (shown->may_build_unit_type(u, 0) && types[u].required_tech == t) ++n;
+			}
 		}
 		const int32_t built = civ3::the_scenario().building_count;
 		for (int32_t b = 0; b < built; ++b)

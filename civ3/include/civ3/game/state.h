@@ -226,10 +226,9 @@ namespace civ3 {
 
 inline City* find_city(int32_t id) { return find_city(&the_city_list(), id); }
 
-// A player by index as the original's 32-bit address arithmetic has it: -1
-// (none, as in a tech tree built before it has a player) is the record
-// before the array.
-inline Player* player(uint32_t i) { return std::data(the_players()) + static_cast<int32_t>(i); }
+// A player by index, 0 to 31. Where the original indexes past the array
+// (-1, 32), its caller reads what the original finds there by name.
+inline Player* player(uint32_t i) { return &the_players()[i]; }
 
 inline Unit* find_unit(int32_t id) { return find_unit(&the_unit_list(), id); }
 

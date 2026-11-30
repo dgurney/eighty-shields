@@ -843,7 +843,10 @@ void civ3::Unit::ai_naval_transport() {
 							if (map::tile_at(x, y)->get_landmass() != land || !coast(x, y)) return;
 							const int32_t holder = map::holder_at(x, y, -1, true);
 							bool allowed = false;
-							if ((the_game().flags & 0x20000) && civ3::player(u->owner)->race != 0) {
+							// The original reads the holder's race before it tests for
+							// none (-1), from the record before the players array; for
+							// an unheld tile the test below never reads `allowed`.
+							if (holder != -1 && (the_game().flags & 0x20000) && civ3::player(u->owner)->race != 0) {
 								biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 								const int32_t theirs = setup->civ_alliance(civ3::player(holder)->race);
 								allowed = setup->civ_alliance(civ3::player(u->owner)->race) == theirs;

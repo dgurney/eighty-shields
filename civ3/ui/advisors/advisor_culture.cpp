@@ -852,12 +852,16 @@ uint32_t pick(uint32_t count) {
 void param_text(uint32_t index, char* text) { civ3::engine::text_param_string(index, text, -1, -1); }
 int32_t screen_player_id() { return civ3::the_main_screen().screen_player; }
 // Players 1 to 32 as the original's loop walks them: its 32 is past the
-// last, an id read from the bytes after the players and a contact from the
-// first of the screen player's treaties, which follow its contacts.
+// last. Its id is what the original reads after the players, the 32nd
+// record's 0x1c at 0x00a94b34: bytes 0x14 to 0x17 of saved_search_folder
+// (0x00a94b20). Its contact is the first of the screen player's treaties,
+// which follow its contacts.
 bool met_in_game(uint32_t p) {
 	const int32_t me = screen_player_id();
 	if (static_cast<int32_t>(p) == me) return false;
-	const int32_t id = player(p)->id;
+	const int32_t id = p < Player::count
+		? player(p)->id
+		: civ3::load<int32_t>(reinterpret_cast<const uint8_t*>(civ3::saved_search_folder().ptr()) + 0x14);
 	if (!(the_game().player_bits & (1u << (id & 31)))) return false;
 	Player* mine = player(static_cast<uint32_t>(me));
 	const uint32_t contact = p < Player::count ? mine->contact[p] : mine->treaties[p - Player::count];
