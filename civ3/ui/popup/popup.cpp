@@ -534,8 +534,10 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 	if (!(self->flags & (Popup::hidden | Popup::not_now)) && own_frame) {
 		++ui::popup_depth();
 		popup_running() = self;
-		ran = static_cast<int32_t>(
-			static_cast<::civ3::Window*>(self->owner ? self->owner : static_cast<Window*>(self))->run(run_flag, static_cast<uint32_t>(a), 0));
+		// From `this`, which cannot be null: GCC's sanitizer build takes the
+		// null test of converting `self` for a value that may be unset.
+		Window* const runner = self->owner ? self->owner : static_cast<Window*>(this);
+		ran = static_cast<int32_t>(runner->run(run_flag, static_cast<uint32_t>(a), 0));
 		popup_running() = running;
 		ui::popup_last_place()[0] = window->left;
 		ui::popup_last_place()[1] = window->top;

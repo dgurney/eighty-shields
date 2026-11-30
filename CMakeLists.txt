@@ -492,6 +492,12 @@ endif()
 set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
 if(CIV3_SANITIZER STREQUAL "address-undefined")
 	list(APPEND CIV3_GAME_FLAGS -fno-sanitize=signed-integer-overflow)
+	# The game reaches objects as the original does: before a placement new
+	# gives them their class, in zero-filled storage, and through the
+	# original's own casts to a class the object does not have.
+	# GCC's UBSan checks each such use against the object's class (vptr);
+	# Clang's -fsanitize=undefined has no such check.
+	list(APPEND CIV3_GAME_FLAGS -fno-sanitize=vptr)
 endif()
 add_library(platform_host STATIC platform/host/log.cpp platform/host/process.cpp)
 target_include_directories(platform_host PUBLIC platform/include)
