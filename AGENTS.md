@@ -68,7 +68,7 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 |---|---|---|
 | macOS (Apple silicon) | Homebrew deps (`README.md`) | `CIV3R_CONTROL` socket paths max 103 bytes; use a relative path |
 | Windows (VS Dev PowerShell) | `cmake --preset windows`, `cmake --build --preset windows`, or `.\run.ps1` | `game_gog` as a junction (`README.md`, "Windows") |
-| iOS / iPadOS (Mac + Xcode) | `./run.sh --ios` (`--ios-sim`, `IOS_DEVICE`); `./deploy-ios.sh` installs only | `--release` builds the release app (`ios-release`, macOS PGO) |
+| iOS / iPadOS (Mac + Xcode) | `./run.sh --ios` (`--ios-sim`, `IOS_DEVICE`); `./deploy-ios.sh` installs only | `--release` builds the release app (`ios-release`) |
 
 ## Conventions
 

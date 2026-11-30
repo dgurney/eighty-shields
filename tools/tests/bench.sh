@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Times the game's own work in golden-master sessions, for comparing builds'
-# runtime speed (the CIV3_RELEASE choice in CMakeLists.txt was made with it).
+# runtime speed.
 # Each session plays headless and deterministic, as the golden master plays
 # it, one at a time and RUNS times (5 by default), so that the runs don't
 # share the CPUs. It prints each session's median wall and user CPU seconds,
@@ -10,7 +10,7 @@
 #
 # The virtual clock of deterministic mode stands in for presentation waits,
 # so the wall time measures the game's work.
-# Needs CIV3_DIR: the install the build was made from. BENCH_KEEP=1 keeps the
+# CIV3_DIR points to the game install. BENCH_KEEP=1 keeps the
 # sessions' overlays and logs, in the folder it names.
 {
 set -euo pipefail

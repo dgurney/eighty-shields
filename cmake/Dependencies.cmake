@@ -90,7 +90,7 @@ endif()
 # platform backend and the SDL_GPU and SDL_Renderer backends the presenters
 # draw it with. Off by default in CIV3_RELEASE builds; pass
 # -DCIV3_DEBUG_OVERLAY=ON to include it there.
-if(civ3_release_build)
+if(CIV3_RELEASE)
 	set(civ3_debug_overlay_default OFF)
 else()
 	set(civ3_debug_overlay_default ON)

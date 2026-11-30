@@ -37,7 +37,7 @@ if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-# Installation data for gameplay, rule tests, packaging and PGO training.
+# Installation data for gameplay, rule tests, and packaging.
 # Building Civ3Remaster itself needs no game files.
 set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game_gog" CACHE PATH "Civilization III Complete install directory")
 
@@ -90,20 +90,7 @@ else()
 	set(CIV3_CACHE_ROOT "$ENV{HOME}/.cache/civ3-remaster")
 endif()
 
-# The release build's options, whose use is below. ccache is for development,
-# and a release build never compiles through it: GCC finds no counts for a
-# function in an object compiled through it with a profile (its relative
-# paths), and LTO and every new profile change every object.
-option(CIV3_RELEASE "Optimise for the game's speed at the cost of build time (-O3, LTO, and PGO unless CIV3_PGO is off)" OFF)
-option(CIV3_PGO "In a release build, profile-guided optimisation from a profile that the build records" ON)
-# The instrumented build that a release build makes in pgo-instrumented/ to
-# record its profile, not for setting by hand.
-option(CIV3_PGO_GENERATE "Instrument the build to record the release build's profile" OFF)
-mark_as_advanced(CIV3_PGO_GENERATE)
-set(civ3_release_build FALSE)
-if(CIV3_RELEASE OR CIV3_PGO_GENERATE)
-	set(civ3_release_build TRUE)
-endif()
+option(CIV3_RELEASE "Optimise for the game's speed at the cost of build time (-O3 and LTO)" OFF)
 
 # ccache, where it is installed, with paths relative to the build directory:
 # the objects of checkouts and build directories at the same inputs are the
@@ -111,33 +98,10 @@ endif()
 # from ccache instead of compiling them. CCACHE_BASEDIR makes the paths in
 # the compiler's arguments relative, and the prefix maps those in the
 # objects' debug information.
-# On by default except in a release build, which fails with it on rather than
-# leave it out unasked: an existing build directory's CIV3_CCACHE stays on.
-if(civ3_release_build)
-	set(civ3_ccache_default OFF)
-else()
-	set(civ3_ccache_default ON)
-endif()
-option(CIV3_CCACHE "Compile through ccache where it is installed (development builds only)" ${civ3_ccache_default})
+option(CIV3_CCACHE "Compile through ccache where it is installed" ON)
 find_program(CCACHE ccache)
-if(civ3_release_build)
-	if(CIV3_CCACHE)
-		message(FATAL_ERROR "CIV3_CCACHE is for development builds: a release build "
-			"(CIV3_RELEASE, CIV3_PGO_GENERATE) needs -DCIV3_CCACHE=OFF")
-	endif()
-	# Nor through a launcher given by hand or a compiler that is ccache's
-	# wrapper (a ccache directory on PATH).
-	foreach(lang C CXX)
-		get_filename_component(compiler "${CMAKE_${lang}_COMPILER}" REALPATH)
-		if("${CMAKE_${lang}_COMPILER_LAUNCHER};$ENV{CMAKE_${lang}_COMPILER_LAUNCHER};${compiler}" MATCHES "ccache")
-			message(FATAL_ERROR "A release build doesn't compile through ccache, which ${lang}'s compiler "
-				"(${CMAKE_${lang}_COMPILER}) or launcher (CMAKE_${lang}_COMPILER_LAUNCHER) does: "
-				"configure with the compiler itself and no launcher")
-		endif()
-	endforeach()
-endif()
 include(cmake/BuildSlots.cmake)
-if(NOT civ3_release_build AND CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
+if(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 	set(ccache_base "${CMAKE_SOURCE_DIR}")
 	cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
 	while(NOT under)
@@ -208,48 +172,8 @@ endif()
 
 include(cmake/Dependencies.cmake)
 
-# The release build: longer builds for a faster game. CIV3_RELEASE compiles the
-# game's code (hand-written and platform, not the libraries
-# of Dependencies.cmake) at -O3 with link-time optimisation, and with CIV3_PGO
-# with profile-guided optimisation: the build makes an instrumented build of
-# the same code in pgo-instrumented/, plays some of the golden master's
-# sessions with it (tools/pgo-train.sh), and compiles every object with the
-# profile they leave. A change to the code builds the instrumented game again,
-# records the profile again, and so compiles every object again.
-#
-# What each part gives, measured on Linux x86-64 (GCC 16, Clang 23) with
-# tools/tests/bench.sh: its sessions' wall seconds, the benchmark save's AI
-# turns and the doomstacked war, which the training sessions leave out. Each
-# PGO build here was trained on the six sessions of the AI's turns, battles
-# and the end of a game alone. Every build played the same game (the same
-# hashes, and the whole golden master's for the release).
-#
-#                    GCC                 Clang
-#                    benchmark  doom     benchmark  doom
-#   -O2 (default)    9.25       9.03     4.70       7.92
-#   -O3              8.08       8.12     4.66       7.81
-#   LTO              7.66       8.68     4.73       7.70
-#   PGO              8.42       7.65     3.68       7.15
-#   -O3 LTO          5.26       7.60     4.57       7.71
-#   -O3 PGO          6.21       7.06     3.71       7.07
-#   LTO PGO          6.75       6.85     3.54       7.03
-#   -O3 LTO PGO      3.83       6.67     3.51       7.00
-#
-# GCC needs all three; Clang gains most from the profile, and -O3 with LTO
-# add a little to it. The release, trained on tools/pgo-train.sh's sessions,
-# against the default build (RelWithDebInfo), with hugeworld's map generation
-# too:
-#
-#                    GCC                          Clang
-#                    benchmark  doom  hugeworld   benchmark  doom  hugeworld
-#   default          9.24       9.07  0.94        4.77       7.85  0.81
-#   release          3.78       6.53  0.64        3.59       7.08  0.61
-#
-# The cost, on 24 CPUs: a release build from scratch takes about 140 s with
-# GCC and 105 s with Clang, where the default build takes 37 s and 23 s (two
-# builds, and the instrumented game playing the sessions). After a change,
-# the instrumented build, the sessions and every object of the release run
-# again, as the profile is of the code that changed.
+# Optimise the game and platform code after adding third-party dependencies,
+# so those libraries keep their own build settings.
 if(CIV3_RELEASE)
 	add_compile_options(-O3)
 	include(CheckIPOSupported)
@@ -259,173 +183,8 @@ if(CIV3_RELEASE)
 	endif()
 	set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
 endif()
-if(CIV3_RELEASE AND CIV3_PGO AND NOT CIV3_PGO_GENERATE)
-	set(civ3_pgo_use TRUE)
-else()
-	set(civ3_pgo_use FALSE)
-endif()
-if(civ3_pgo_use OR CIV3_PGO_GENERATE)
-	# The instrumented game runs on the build's host and writes its profile at
-	# exit, which platform/host/process.cpp does for GCC on Linux and for Clang;
-	# its sessions are played with bash.
-	#
-	# An iOS build built on a Mac records its profile with a macOS build: the
-	# instrumented build gets none of the iOS presets' settings (the system, its
-	# SDK and deployment target), so it builds for the Mac with the same Apple
-	# Clang. Both are arm64, and the code is the same but for a few platform
-	# functions (haptic_ios.mm, SDL's own platform code), whose counts aren't in
-	# the profile and which compile without it.
-	if((CMAKE_CROSSCOMPILING AND NOT (IOS AND CMAKE_HOST_APPLE)) OR CMAKE_HOST_WIN32
-			OR NOT (CMAKE_CXX_COMPILER_ID MATCHES "Clang"
-				OR (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")))
-		message(FATAL_ERROR "The release build's profile-guided optimisation needs Clang, or GCC on "
-			"Linux, building for the machine it runs on (or for iOS on a Mac), not Windows: "
-			"configure with -DCIV3_PGO=OFF")
-	endif()
-endif()
-if(CIV3_PGO_GENERATE)
-	# The instrumented executable writes its profile where it was built, under
-	# pgo/, and platform/host/process.cpp writes it before process_exit's _Exit.
-	set(civ3_pgo_dir "${CMAKE_BINARY_DIR}/pgo")
-	add_compile_definitions(CIV3_PGO_GENERATE)
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-		# Counters without atomics: a race between the game's threads costs a
-		# count, while atomic ones make the instrumented sessions slower.
-		add_compile_options("-fprofile-generate=${civ3_pgo_dir}" -fprofile-update=single)
-		add_link_options("-fprofile-generate=${civ3_pgo_dir}" -Wl,-u,__gcov_dump)
-	else()
-		add_compile_options("-fprofile-generate=${civ3_pgo_dir}")
-		add_link_options("-fprofile-generate=${civ3_pgo_dir}")
-		if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-			add_link_options(-Wl,-u,__llvm_profile_write_file)
-		endif()
-	endif()
-endif()
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND (civ3_pgo_use OR CIV3_PGO_GENERATE))
-	# GCC names a function's counts after its object's path, which the prefix
-	# makes relative to the build directory: the instrumented build and the
-	# release are in different ones.
-	add_compile_options("-fprofile-prefix-path=${CMAKE_BINARY_DIR}")
-endif()
-if(civ3_pgo_use)
-	set(civ3_pgo_build "${CMAKE_BINARY_DIR}/pgo-instrumented")
-	set(civ3_pgo_stamp "${CMAKE_BINARY_DIR}/pgo-profile.stamp")
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-		set(civ3_pgo_profile "${CMAKE_BINARY_DIR}/pgo-profile")
-		set(civ3_profdata "")
-	else()
-		set(civ3_pgo_profile "${CMAKE_BINARY_DIR}/pgo-profile.profdata")
-		# Clang's raw profiles are merged by the llvm-profdata of its version:
-		# beside the compiler, else on PATH, else Xcode's.
-		get_filename_component(compiler "${CMAKE_CXX_COMPILER}" REALPATH)
-		get_filename_component(compiler_dir "${compiler}" DIRECTORY)
-		find_program(CIV3_LLVM_PROFDATA llvm-profdata HINTS "${compiler_dir}")
-		if(NOT CIV3_LLVM_PROFDATA AND APPLE)
-			execute_process(COMMAND xcrun -f llvm-profdata OUTPUT_VARIABLE xcrun_profdata
-				OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-			if(xcrun_profdata)
-				set(CIV3_LLVM_PROFDATA "${xcrun_profdata}" CACHE FILEPATH "" FORCE)
-			endif()
-		endif()
-		if(NOT CIV3_LLVM_PROFDATA)
-			message(FATAL_ERROR "The release build's profile-guided optimisation with Clang needs LLVM's "
-				"llvm-profdata (or -DCIV3_PGO=OFF)")
-		endif()
-		set(civ3_profdata "${CIV3_LLVM_PROFDATA}")
-	endif()
 
-	# The instrumented build has this build's settings: its compiler and flags,
-	# its options and where its libraries come from.
-	set(civ3_pgo_args "")
-	get_cmake_property(cache_vars CACHE_VARIABLES)
-	foreach(v ${cache_vars})
-		if(v MATCHES "^(CIV3_.*|CMAKE_(C|CXX|OBJCXX)_(COMPILER|FLAGS(_[A-Z]+)?)|CMAKE_BUILD_TYPE|CMAKE_TOOLCHAIN_FILE|CMAKE_PREFIX_PATH|CMAKE_MAKE_PROGRAM|FETCHCONTENT_.*|VCPKG_.*|.*_DIR)$"
-				AND NOT v MATCHES "^(CIV3_RELEASE|CIV3_PGO|CIV3_PGO_GENERATE|CIV3_CCACHE|CIV3_LLVM_PROFDATA)$"
-				AND NOT v MATCHES "^(CMAKE_.*_DIR|.*_BINARY_DIR|.*_SOURCE_DIR)$")
-			get_property(type CACHE "${v}" PROPERTY TYPE)
-			if(type STREQUAL "INTERNAL" OR type STREQUAL "STATIC")
-				continue()
-			endif()
-			# Not this build's own folders, such as FetchContent's: the
-			# instrumented build has its own.
-			cmake_path(IS_PREFIX CMAKE_BINARY_DIR "${${v}}" NORMALIZE in_build)
-			if(in_build)
-				continue()
-			endif()
-			list(APPEND civ3_pgo_args "-D${v}:${type}=${${v}}")
-		endif()
-	endforeach()
-	include(ExternalProject)
-	ExternalProject_Add(civ3_pgo_instrumented
-		SOURCE_DIR "${CMAKE_SOURCE_DIR}"
-		BINARY_DIR "${civ3_pgo_build}"
-		PREFIX "${CMAKE_BINARY_DIR}/pgo-instrumented-steps"
-		CMAKE_GENERATOR "${CMAKE_GENERATOR}"
-		CMAKE_CACHE_ARGS ${civ3_pgo_args} -DCIV3_RELEASE:BOOL=ON -DCIV3_PGO:BOOL=OFF
-			-DCIV3_PGO_GENERATE:BOOL=ON -DCIV3_CCACHE:BOOL=OFF
-		BUILD_COMMAND "${CMAKE_COMMAND}" --build "${civ3_pgo_build}" --target Civ3Remaster
-		BUILD_ALWAYS ON
-		BUILD_BYPRODUCTS "${civ3_pgo_build}/Civ3Remaster${CMAKE_EXECUTABLE_SUFFIX}"
-		INSTALL_COMMAND ""
-		USES_TERMINAL_CONFIGURE ON
-		USES_TERMINAL_BUILD ON)
-	add_custom_command(OUTPUT "${civ3_pgo_stamp}"
-		COMMAND "${CMAKE_COMMAND}" -E env "CIV3_DIR=${CIV3_DIR}"
-			bash "${CMAKE_SOURCE_DIR}/tools/pgo-train.sh" "${civ3_pgo_build}" "${civ3_pgo_profile}" ${civ3_profdata}
-		COMMAND "${CMAKE_COMMAND}" -E touch "${civ3_pgo_stamp}"
-		DEPENDS civ3_pgo_instrumented "${civ3_pgo_build}/Civ3Remaster${CMAKE_EXECUTABLE_SUFFIX}"
-			"${CMAKE_SOURCE_DIR}/tools/pgo-train.sh" "${CMAKE_SOURCE_DIR}/tools/tests/bench.sh"
-			"${CMAKE_SOURCE_DIR}/tools/tests/golden-sessions.txt"
-		COMMENT "Recording the release build's profile with the instrumented game"
-		USES_TERMINAL
-		VERBATIM)
-	add_custom_target(civ3_pgo_profile DEPENDS "${civ3_pgo_stamp}")
-
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-		# -fprofile-partial-training: what the sessions don't run keeps its
-		# usual optimisation instead of being optimised for size.
-		add_compile_options("-fprofile-use=${civ3_pgo_profile}" -fprofile-partial-training
-			-Wno-missing-profile)
-		add_link_options("-fprofile-use=${civ3_pgo_profile}" -fprofile-partial-training)
-	else()
-		add_compile_options("-fprofile-use=${civ3_pgo_profile}" -Wno-profile-instr-unprofiled)
-		add_link_options("-fprofile-use=${civ3_pgo_profile}")
-		if(APPLE)
-			# An inline or template function that the objects inline into
-			# differently before instrumenting it (civ3::detail::Native's
-			# direct, a std::vector's destructor) has a different hash in
-			# each object, and the profile has the counts of one. LLVM drops
-			# the others' and skips the warning for functions in a comdat,
-			# which is where ELF puts them; Mach-O has no comdats, so on macOS
-			# every such function warns, and -Werror fails the build. The
-			# profile is always recorded from the same code, so a mismatch
-			# here is only ever that.
-			add_compile_options("SHELL:-mllvm -no-pgo-warn-mismatch")
-		endif()
-	endif()
-	# Every object is compiled from the profile: each target waits for it, and
-	# each source compiles again when it changes. At the end of this file, when
-	# all its targets are there.
-	function(civ3_pgo_depend)
-		get_property(targets DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY BUILDSYSTEM_TARGETS)
-		foreach(t ${targets})
-			get_target_property(type ${t} TYPE)
-			if(NOT type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
-				continue()
-			endif()
-			add_dependencies(${t} civ3_pgo_profile)
-			get_target_property(sources ${t} SOURCES)
-			list(FILTER sources EXCLUDE REGEX "\\$<")
-			if(sources)
-				set_property(SOURCE ${sources} APPEND PROPERTY OBJECT_DEPENDS "${civ3_pgo_stamp}")
-			endif()
-		endforeach()
-	endfunction()
-	cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL civ3_pgo_depend)
-endif()
-
-# Coverage: every function counts its calls, which CIV3R_COVERAGE=<file> writes
-# at exit for measuring which code the golden master's sessions run.
+# Coverage records which game functions the golden master's sessions run.
 option(CIV3_COVERAGE "Count calls of the hand-written functions" OFF)
 # The warnings of the hand-written code, which fail the build: a warning
 # there has hidden a bug that only one host's build compiles (an is_dir
@@ -582,15 +341,16 @@ target_link_libraries(valuehash PRIVATE platform)
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
 if(CIV3_COVERAGE)
+	target_compile_definitions(platform_host PRIVATE CIV3_COVERAGE)
 	if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		target_link_options(platform_host INTERFACE -fprofile-instr-generate)
 		foreach(t handwritten_civ3 handwritten_jgl)
 			target_compile_options(${t} PRIVATE -fprofile-instr-generate -fcoverage-mapping)
-			target_link_options(${t} INTERFACE -fprofile-instr-generate)
 		endforeach()
 	elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		target_link_options(platform_host INTERFACE --coverage)
 		foreach(t handwritten_civ3 handwritten_jgl)
 			target_compile_options(${t} PRIVATE --coverage)
-			target_link_options(${t} INTERFACE --coverage)
 		endforeach()
 	else()
 		message(FATAL_ERROR "CIV3_COVERAGE requires Clang or GCC")
