@@ -18,45 +18,35 @@ struct Unit;
 namespace civ3 {
 
 // The common list-item base at IdList::item_base.
-struct IdItemLayout {
+struct IdItem {
 	vptr vtable;
-};
-
-struct IdItem : View<IdItem, IdItemLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable)
 	enum Slot : uint32_t { deleting_destructor_slot = 0 };
 	CIV3_VIRTUAL(delete_with, deleting_destructor_slot, void(uint32_t))
 };
 
 // A slot: in use with next_free -1, else the next free slot or -1.
-struct IdSlotLayout {
+struct IdSlot {
 	int32_t next_free;                 // 0x0
-	gaddr<IdItem> item;                // 0x4, the object's list-item base, or 0
-};
-struct IdSlot : View<IdSlot, IdSlotLayout> {
-	using View::View;
+	IdItem* item;                // 0x4, the object's list-item base, or 0
 	CIV3_FIELDS(next_free, item)
 
 	// The common base's offset in every object an IdList holds.
-	static constexpr uint32_t item_base = sizeof(DataIOLayout);
+	static constexpr uint32_t item_base = sizeof(DataIO);
 	gaddr<void> object_address() const {
-		const Ptr<IdItem> base = item();
-		return base ? (base.get().as<uint8_t>() - static_cast<int32_t>(item_base)).as<void>() : nullptr;
+		IdItem* base = item;
+		return base ? gaddr<void>(static_cast<void*>(reinterpret_cast<uint8_t*>(base) - static_cast<int32_t>(item_base))) : nullptr;
 	}
 };
 
 // The list.
-struct IdListLayout {
+struct IdList {
 	vptr vtable;                       // 0x00, one slot: the scalar deleting destructor
-	gaddr<IdSlot> slots;               // 0x04, `capacity` of them, or null
+	IdSlot* slots;               // 0x04, `capacity` of them, or null
 	int32_t free_head;                 // 0x08, the first free slot below `last`, or -1
 	int32_t free_count;                // 0x0c
 	int32_t last;                      // 0x10, the highest slot in use, or -1
 	int32_t capacity;                  // 0x14
-};
-struct IdList : View<IdList, IdListLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity)
 
 	// Where the objects' list-item base is, whose address a slot holds.
@@ -66,32 +56,32 @@ struct IdList : View<IdList, IdListLayout> {
 	// and inlined at hundreds of places): none without slots, below 0, above
 	// `last` or in an empty slot.
 	gaddr<void> object(int32_t id) const {
-		if (!slots().get() || id < 0 || id > last()) return nullptr;
-		return slots()[static_cast<uint32_t>(id)].object_address();
+		if (!slots || id < 0 || id > last) return nullptr;
+		return slots[id].object_address();
 	}
 };
 
 namespace id_list {
 
 // The game's lookup (0x00437870): IdList::object.
-gaddr<void> object(IdList list, int32_t id);
+gaddr<void> object(IdList* list, int32_t id);
 
 // The list made of `capacity` free slots, its objects handed to the
 // deferred deletion and its old slots given back first.
-void reset(IdList list, int32_t capacity);
+void reset(IdList* list, int32_t capacity);
 
 // Its capacity doubled: the slots copied into new ones, the rest free and
 // empty, the old given back.
-void grow(IdList list);
+void grow(IdList* list);
 
 // Every slot emptied, its object deleted (its vtable's slot 0, with 1) or,
 // where `deferred`, handed to the deferred deletion; no free list.
-void clear(IdList list, bool deferred);
+void clear(IdList* list, bool deferred);
 
 // An object's list-item base put in the list that deferred_deletions_flush deletes
 // later (deferred_deletions): in a free slot, else after the last, the list
 // made at its first use and grown where it is full. None for null.
-void deferred_delete(gaddr<IdItem> item);
+void deferred_delete(IdItem* item);
 
 // An object put in the list as the game's makers inline the list's insert
 // (the airbases', radar towers' and outposts' and a player's new city): at
@@ -101,14 +91,14 @@ void deferred_delete(gaddr<IdItem> item);
 // `last` that holds the base's address alone (an object at 0) has it
 // handed to the deferred deletion. The list's calls are `depth` below
 // c.esp.
-gaddr<void> insert(IdList list, int32_t& id, const std::function<gaddr<void>()>& make);
+gaddr<void> insert(IdList* list, int32_t& id, const std::function<gaddr<void>()>& make);
 // An object put in the list at `id`, as insert does for an id and the
 // save's reader inlines it for each object it reads (civ3/game/save_body.cpp):
 // the list's slots made where it has none; where the slot is at or below
 // `last` and holds an item, that item handed to the deferred deletion and
 // the object put in its place; else the list grown to hold `id`, the slots
 // between its last and `id` made free, and the slot taken off the free list.
-void put(IdList list, int32_t id, gaddr<void> obj);
+void put(IdList* list, int32_t id, gaddr<void> obj);
 
 } // namespace id_list
 

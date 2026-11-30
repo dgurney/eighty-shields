@@ -19,7 +19,7 @@ template <class T> constexpr size_t size() {
 	if constexpr (std::is_array_v<T>) return std::extent_v<T> * size<std::remove_extent_t<T>>();
 	else if constexpr (!std::is_same_v<T, E>) return size<E>();
 	else if constexpr (requires { Layout<T>::size; }) return Layout<T>::size;
-	else if constexpr (detail::is_gaddr_v<T> || std::is_same_v<T, Vtable> || requires { T::guest_word; }) return 4;
+	else if constexpr (detail::is_gaddr_v<T> || std::is_pointer_v<T> || std::is_same_v<T, Vtable> || requires { T::guest_word; }) return 4;
 	else return sizeof(T);
 }
 template <class T> uint32_t offset(size_t native);
@@ -51,8 +51,8 @@ template <class T> uint32_t offset(size_t native) {
 
 #define MEMBER(name, position) {offsetof(L, name), position, &offset<decltype(L::name)>}
 
-template <> struct Layout<DataIOLayout> {
-	using L = DataIOLayout;
+template <> struct Layout<DataIO> {
+	using L = DataIO;
 	static constexpr size_t size = 0x1c;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(last_error, 0x4), MEMBER(fourcc, 0x8),
@@ -61,8 +61,8 @@ template <> struct Layout<DataIOLayout> {
 	};
 };
 
-template <> struct Layout<TileLayout> {
-	using L = TileLayout;
+template <> struct Layout<Tile> {
+	using L = Tile;
 	static constexpr size_t size = 0xdc;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(rivers, 0x4), MEMBER(territory, 0x5),
@@ -78,8 +78,8 @@ template <> struct Layout<TileLayout> {
 	};
 };
 
-template <> struct Layout<biq::IntVectorLayout> {
-	using L = biq::IntVectorLayout;
+template <> struct Layout<biq::IntVector> {
+	using L = biq::IntVector;
 	static constexpr size_t size = 0x10;
 	static constexpr Member members[]{
 		MEMBER(allocator, 0x0), MEMBER(first, 0x4), MEMBER(last, 0x8),
@@ -87,8 +87,8 @@ template <> struct Layout<biq::IntVectorLayout> {
 	};
 };
 
-template <> struct Layout<UnitEscortersLayout> {
-	using L = UnitEscortersLayout;
+template <> struct Layout<UnitEscorters> {
+	using L = UnitEscorters;
 	static constexpr size_t size = 0x34;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(unknown_1c, 0x1c), MEMBER(count, 0x20),
@@ -96,8 +96,8 @@ template <> struct Layout<UnitEscortersLayout> {
 	};
 };
 
-template <> struct Layout<FlcPlayerLayout> {
-	using L = FlcPlayerLayout;
+template <> struct Layout<FlcPlayer> {
+	using L = FlcPlayer;
 	static constexpr size_t size = 0x44;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(flc, 0x4), MEMBER(sprite, 0x8),
@@ -106,8 +106,8 @@ template <> struct Layout<FlcPlayerLayout> {
 	};
 };
 
-template <> struct Layout<AnimationLayout> {
-	using L = AnimationLayout;
+template <> struct Layout<Animation> {
+	using L = Animation;
 	static constexpr size_t size = 0x188;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(summary_vtable, 0x4), MEMBER(direction, 0x8),
@@ -131,8 +131,8 @@ template <> struct Layout<AnimationLayout> {
 	};
 };
 
-template <> struct Layout<UnitLayout> {
-	using L = UnitLayout;
+template <> struct Layout<Unit> {
+	using L = Unit;
 	static constexpr size_t size = 0x404;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(item_vtable, 0x1c), MEMBER(id, 0x20),
@@ -160,16 +160,16 @@ template <> struct Layout<UnitLayout> {
 	};
 };
 
-template <> struct Layout<CityBuildingsLayout> {
-	using L = CityBuildingsLayout;
+template <> struct Layout<CityBuildings> {
+	using L = CityBuildings;
 	static constexpr size_t size = 0x24;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(entries, 0x1c), MEMBER(count, 0x20),
 	};
 };
 
-template <> struct Layout<IdListLayout> {
-	using L = IdListLayout;
+template <> struct Layout<IdList> {
+	using L = IdList;
 	static constexpr size_t size = 0x18;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(slots, 0x4), MEMBER(free_head, 0x8),
@@ -177,16 +177,16 @@ template <> struct Layout<IdListLayout> {
 	};
 };
 
-template <> struct Layout<CityPopulationLayout> {
-	using L = CityPopulationLayout;
+template <> struct Layout<CityPopulation> {
+	using L = CityPopulation;
 	static constexpr size_t size = 0x24;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(specialists, 0x1c), MEMBER(size, 0x20),
 	};
 };
 
-template <> struct Layout<BitmapLayout> {
-	using L = BitmapLayout;
+template <> struct Layout<Bitmap> {
+	using L = Bitmap;
 	static constexpr size_t size = 0x44;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(bits, 0x1c), MEMBER(bit_count, 0x3c),
@@ -194,8 +194,8 @@ template <> struct Layout<BitmapLayout> {
 	};
 };
 
-template <> struct Layout<DateLayout> {
-	using L = DateLayout;
+template <> struct Layout<Date> {
+	using L = Date;
 	static constexpr size_t size = 0x70;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(text, 0x1c), MEMBER(unit, 0x5c),
@@ -204,8 +204,8 @@ template <> struct Layout<DateLayout> {
 	};
 };
 
-template <> struct Layout<CityCtpgLayout> {
-	using L = CityCtpgLayout;
+template <> struct Layout<CityCtpg> {
+	using L = CityCtpg;
 	static constexpr size_t size = 0x30;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(unknown_1c, 0x1c), MEMBER(unknown_20, 0x20),
@@ -213,8 +213,8 @@ template <> struct Layout<CityCtpgLayout> {
 	};
 };
 
-template <> struct Layout<CityLayout> {
-	using L = CityLayout;
+template <> struct Layout<City> {
+	using L = City;
 	static constexpr size_t size = 0x544;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(item_vtable, 0x1c), MEMBER(id, 0x20),
@@ -240,16 +240,16 @@ template <> struct Layout<CityLayout> {
 	};
 };
 
-template <> struct Layout<IdItemLayout> {
-	using L = IdItemLayout;
+template <> struct Layout<IdItem> {
+	using L = IdItem;
 	static constexpr size_t size = 0x4;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0),
 	};
 };
 
-template <> struct Layout<CitizenLayout> {
-	using L = CitizenLayout;
+template <> struct Layout<Citizen> {
+	using L = Citizen;
 	static constexpr size_t size = 0x14c;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(list_item, 0x1c), MEMBER(status, 0x20),
@@ -260,8 +260,8 @@ template <> struct Layout<CitizenLayout> {
 	};
 };
 
-template <> struct Layout<TripleListLayout> {
-	using L = TripleListLayout;
+template <> struct Layout<TripleList> {
+	using L = TripleList;
 	static constexpr size_t size = 0x10;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(count, 0x4), MEMBER(head, 0x8),
@@ -269,8 +269,8 @@ template <> struct Layout<TripleListLayout> {
 	};
 };
 
-template <> struct Layout<CultureLayout> {
-	using L = CultureLayout;
+template <> struct Layout<Culture> {
+	using L = Culture;
 	static constexpr size_t size = 0x2c;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(level, 0x1c), MEMBER(total, 0x20),
@@ -278,8 +278,8 @@ template <> struct Layout<CultureLayout> {
 	};
 };
 
-template <> struct Layout<EspionageLayout> {
-	using L = EspionageLayout;
+template <> struct Layout<Espionage> {
+	using L = Espionage;
 	static constexpr size_t size = 0x3c;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(owner, 0x1c), MEMBER(chance, 0x20),
@@ -289,8 +289,8 @@ template <> struct Layout<EspionageLayout> {
 	};
 };
 
-template <> struct Layout<RingLayout> {
-	using L = RingLayout;
+template <> struct Layout<Ring> {
+	using L = Ring;
 	static constexpr size_t size = 0x410;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(changed, 0x4), MEMBER(start, 0x8),
@@ -298,8 +298,8 @@ template <> struct Layout<RingLayout> {
 	};
 };
 
-template <> struct Layout<PlayerHashLayout> {
-	using L = PlayerHashLayout;
+template <> struct Layout<PlayerHash> {
+	using L = PlayerHash;
 	static constexpr size_t size = 0x14;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(buckets, 0x4), MEMBER(count, 0x8),
@@ -307,8 +307,8 @@ template <> struct Layout<PlayerHashLayout> {
 	};
 };
 
-template <> struct Layout<PlayerLayout> {
-	using L = PlayerLayout;
+template <> struct Layout<Player> {
+	using L = Player;
 	static constexpr size_t size = 0x20e4;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(id, 0x1c), MEMBER(race, 0x20),
@@ -353,8 +353,8 @@ template <> struct Layout<PlayerLayout> {
 	};
 };
 
-template <> struct Layout<biq::GameSetupLayout> {
-	using L = biq::GameSetupLayout;
+template <> struct Layout<biq::GameSetup> {
+	using L = biq::GameSetup;
 	static constexpr size_t size = 0x3100;
 	static constexpr Member members[]{
 		MEMBER(use_default_rules, 0x0), MEMBER(default_victory_conditions, 0x4), MEMBER(playable_civs, 0x8),
@@ -380,8 +380,8 @@ template <> struct Layout<biq::GameSetupLayout> {
 	};
 };
 
-template <> struct Layout<biq::RulesLayout> {
-	using L = biq::RulesLayout;
+template <> struct Layout<biq::Rules> {
+	using L = biq::Rules;
 	static constexpr size_t size = 0x138;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(unread, 0x4), MEMBER(city_level_names, 0x8),
@@ -404,8 +404,8 @@ template <> struct Layout<biq::RulesLayout> {
 	};
 };
 
-template <> struct Layout<FighterLayout> {
-	using L = FighterLayout;
+template <> struct Layout<Fighter> {
+	using L = Fighter;
 	static constexpr size_t size = 0x24;
 	static constexpr Member members[]{
 		MEMBER(attacker, 0x0), MEMBER(defender, 0x4), MEMBER(defender_may_retreat, 0x8),
@@ -415,8 +415,8 @@ template <> struct Layout<FighterLayout> {
 	};
 };
 
-template <> struct Layout<MapLayout> {
-	using L = MapLayout;
+template <> struct Layout<Map> {
+	using L = Map;
 	static constexpr size_t size = 0x238;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(world, 0x4), MEMBER(landmass_regions, 0x38),
@@ -430,8 +430,8 @@ template <> struct Layout<MapLayout> {
 	};
 };
 
-template <> struct Layout<ScenarioLayout> {
-	using L = ScenarioLayout;
+template <> struct Layout<Scenario> {
+	using L = Scenario;
 	static constexpr size_t size = 0x409c;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(rules_kind, 0x1c), MEMBER(default_rules_kind, 0x1d),
@@ -462,8 +462,8 @@ template <> struct Layout<ScenarioLayout> {
 	};
 };
 
-template <> struct Layout<PlagueLayout> {
-	using L = PlagueLayout;
+template <> struct Layout<Plague> {
+	using L = Plague;
 	static constexpr size_t size = 0x108;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(unknown_1c, 0x1c), MEMBER(occurrences, 0x20),
@@ -471,8 +471,8 @@ template <> struct Layout<PlagueLayout> {
 	};
 };
 
-template <> struct Layout<GameLayout> {
-	using L = GameLayout;
+template <> struct Layout<Game> {
+	using L = Game;
 	static constexpr size_t size = 0x518;
 	static constexpr Member members[]{
 		MEMBER(io, 0x0), MEMBER(save_nonce, 0x1c), MEMBER(preferences, 0x20),
@@ -499,8 +499,8 @@ template <> struct Layout<GameLayout> {
 	};
 };
 
-template <> struct Layout<biq::CityLayout> {
-	using L = biq::CityLayout;
+template <> struct Layout<biq::City> {
+	using L = biq::City;
 	static constexpr size_t size = 0x48;
 	static constexpr Member members[]{
 		MEMBER(has_walls, 0x0), MEMBER(has_palace, 0x1), MEMBER(name, 0x2),
@@ -511,8 +511,8 @@ template <> struct Layout<biq::CityLayout> {
 	};
 };
 
-template <> struct Layout<biq::CivilizationLayout> {
-	using L = biq::CivilizationLayout;
+template <> struct Layout<biq::Civilization> {
+	using L = biq::Civilization;
 	static constexpr size_t size = 0x974;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(city_names_borrowed, 0x4), MEMBER(military_leaders_borrowed, 0x8),
@@ -531,8 +531,8 @@ template <> struct Layout<biq::CivilizationLayout> {
 	};
 };
 
-template <> struct Layout<biq::GovernmentLayout> {
-	using L = biq::GovernmentLayout;
+template <> struct Layout<biq::Government> {
+	using L = biq::Government;
 	static constexpr size_t size = 0x1e8;
 	static constexpr Member members[]{
 		MEMBER(vtable, 0x0), MEMBER(relations_borrowed, 0x4), MEMBER(unread, 0x8),
@@ -550,8 +550,8 @@ template <> struct Layout<biq::GovernmentLayout> {
 	};
 };
 
-template <> struct Layout<biq::LeaderLayout> {
-	using L = biq::LeaderLayout;
+template <> struct Layout<biq::Leader> {
+	using L = biq::Leader;
 	static constexpr size_t size = 0x6c;
 	static constexpr Member members[]{
 		MEMBER(unread, 0x0), MEMBER(custom_civ_data, 0x4), MEMBER(human, 0x8),
@@ -563,16 +563,16 @@ template <> struct Layout<biq::LeaderLayout> {
 	};
 };
 
-template <> struct Layout<biq::IntListLayout> {
-	using L = biq::IntListLayout;
+template <> struct Layout<biq::IntList> {
+	using L = biq::IntList;
 	static constexpr size_t size = 0x18;
 	static constexpr Member members[]{
 		MEMBER(unknown_0, 0x0), MEMBER(count, 0x4), MEMBER(items, 0x8),
 	};
 };
 
-template <> struct Layout<biq::UnitTypeLayout> {
-	using L = biq::UnitTypeLayout;
+template <> struct Layout<biq::UnitType> {
+	using L = biq::UnitType;
 	static constexpr size_t size = 0x138;
 	static constexpr Member members[]{
 		MEMBER(unread, 0x0), MEMBER(zone_of_control, 0x4), MEMBER(name, 0x8),
@@ -592,8 +592,8 @@ template <> struct Layout<biq::UnitTypeLayout> {
 	};
 };
 
-template <> struct Layout<biq::TerrainLayout> {
-	using L = biq::TerrainLayout;
+template <> struct Layout<biq::Terrain> {
+	using L = biq::Terrain;
 	static constexpr size_t size = 0xf0;
 	static constexpr Member members[]{
 		MEMBER(resource_bits_borrowed, 0x0), MEMBER(unread, 0x4), MEMBER(resource_bits, 0x8),

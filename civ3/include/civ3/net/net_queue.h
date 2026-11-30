@@ -28,28 +28,22 @@ namespace civ3::net {
 
 struct QueueNode;
 
-struct QueueNodeLayout {
-	gaddr<MessageHead> message;        // 0x00
-	gaddr<QueueNode> next;             // 0x04, none at the queue's end
-};
-struct QueueNode : View<QueueNode, QueueNodeLayout> {
-	using View::View;
+struct QueueNode {
+	MessageHead* message;        // 0x00
+	QueueNode* next;             // 0x04, none at the queue's end
 	CIV3_FIELDS(message, next)
 };
 
-struct NetQueueLayout {
-	embed<DataIO> io;                  // 0x00, "NETQ"
-	gaddr<QueueNode> head;             // 0x1c
+struct NetQueue {
+	DataIO io;                  // 0x00, "NETQ"
+	QueueNode* head;             // 0x1c
 	// Where the methods last left their walk of the queue: the node that
 	// net_queue_next_of_kind finds and net_queue_current reads.
-	gaddr<QueueNode> cursor;           // 0x20
-};
-struct NetQueue : View<NetQueue, NetQueueLayout> {
-	using View::View;
+	QueueNode* cursor;           // 0x20
 	CIV3_FIELDS(io, head, cursor)
 
 	// A node's bytes, which operator new allocates.
-	static constexpr uint32_t node_size = sizeof(QueueNodeLayout);
+	static constexpr uint32_t node_size = sizeof(QueueNode);
 	// The bytes of a saved queue's count, before its messages.
 	static constexpr uint32_t count_size = 4;
 };
@@ -57,20 +51,20 @@ struct NetQueue : View<NetQueue, NetQueueLayout> {
 // (0x00483fb0, net_queue_construct) The DataIO "NETQ" (0x00685248), its
 // vtable the queue's (0x006672fc), with no nodes and no cursor. Its eax is
 // the queue.
-NetQueue queue_construct(NetQueue q);
+NetQueue* queue_construct(NetQueue* q);
 // (0x00484000, net_queue_destruct) The queue's vtable put back, then the
 // DataIO's end, which puts the base's back. The nodes stay allocated: no
 // caller clears the queue first (the network object's destructor,
 // 0x00468210, and the end of its static object, 0x004680f0). Its eax is
 // the caller's, as the DataIO's end leaves it.
-void queue_destruct(NetQueue q);
+void queue_destruct(NetQueue* q);
 // (0x00483fe0, net_queue_delete) The vtable's slot 0, the scalar deleting
 // destructor: the destructor, then the queue freed where bit 0 of `flags`
 // is set. Its eax is the queue.
-NetQueue queue_delete(NetQueue q, uint32_t flags);
+NetQueue* queue_delete(NetQueue* q, uint32_t flags);
 // (0x00484010, net_queue_clear) Every node freed, the queue left empty;
 // their messages are not freed, and leak.
-void queue_clear(NetQueue q);
+void queue_clear(NetQueue* q);
 // (0x00484040, net_queue_add) `message` kept in its place: after those due
 // at an earlier step (the head's due_step), of those due at the same step
 // after those sent earlier in theirs (`time`), then by kind, then by sender.
@@ -85,31 +79,31 @@ void queue_clear(NetQueue q);
 // the original's paths leave there: the new message, the new node where the
 // queue was empty, the old first node where a message goes before it by its
 // sender, or the new message's sender.
-Word queue_add(NetQueue q, MessageHead message);
+Word queue_add(NetQueue* q, MessageHead* message);
 // (0x00484260, net_queue_take) The first message if it is due at `step`,
 // its node freed, else none (0); the caller releases the message
 // (0x0046911c). Those before it that were due at an earlier step are dropped
 // on the way, their nodes freed and their messages neither handled nor
 // freed; a node without a message stops the walk.
-MessageHead queue_take(NetQueue q, uint32_t step);
+MessageHead* queue_take(NetQueue* q, uint32_t step);
 // (0x004842e0, net_queue_read) The queue read from `bytes`, as queue_write
 // wrote it: the count, then the messages one after another, each copied
 // into a block of its own, the old nodes left as they are. It returns the
 // bytes read: 4 for a count of none, which leaves the queue as it was. A
 // message whose block cannot be had ends the read (OutputDebugStringA of
 // 0x00685250's text) with the bytes before it.
-uint32_t queue_read(NetQueue q, gaddr<const void> bytes);
+uint32_t queue_read(NetQueue* q, gaddr<const void> bytes);
 // (0x00484420, net_queue_write) The count, then each message that a save
 // keeps (queue_saves), whole, to `bytes`; it returns the bytes written.
-uint32_t queue_write(NetQueue q, gaddr<void> bytes);
+uint32_t queue_write(NetQueue* q, gaddr<void> bytes);
 // (0x00484520, net_queue_record_size) The bytes queue_write writes.
-uint32_t queue_record_size(NetQueue q);
+uint32_t queue_record_size(NetQueue* q);
 // (0x00484580, net_queue_next_of_kind) The cursor moved on to the next node
 // whose message is of `kind`, or to the queue's end; its eax that message,
 // or none.
-MessageHead queue_next_of_kind(NetQueue q, MessageKind kind);
+MessageHead* queue_next_of_kind(NetQueue* q, MessageKind kind);
 // (0x004845b0, net_queue_current) The cursor's message, or none.
-gaddr<MessageHead> queue_current(NetQueue q);
+MessageHead* queue_current(NetQueue* q);
 
 } // namespace civ3::net
 

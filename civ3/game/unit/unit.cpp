@@ -61,55 +61,55 @@ uint32_t oldest_end() { return civ3::save_minor() ? 1 : 0; }
 // The base's constructor: the DataIO, the list item, the escorters (reset to
 // ten free slots), the animation, then the vtables, the FOURCC "UNIT" and the
 // fields of the base's own. The game's fields keep what the memory held.
-civ3::Unit civ3::units::construct_base(Unit u) {
-	const UnitEscorters e = u.escorters();
-	civ3::engine::dataio_construct(u.as<civ3::DataIO>());
-	u.item_vtable() = CIV3_VTABLE(list_item_vtable);
-	civ3::engine::dataio_construct(e.as<civ3::DataIO>());
-	e.first().set(0);
+civ3::Unit* civ3::units::construct_base(Unit* u) {
+	UnitEscorters* e = &u->escorters;
+	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(u));
+	u->item_vtable = CIV3_VTABLE(list_item_vtable);
+	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(e));
+	e->first() = 0;
 	// The vector's allocator, an empty class's byte that nothing reads, is 0
 	// (the original copies the top byte of a local of its frame that
 	// nothing writes).
-	e.allocator() = 0;
+	e->allocator() = 0;
 
-	e.last().set(0);
-	e.end().set(0);
-	e.io().vtable() = CIV3_VTABLE(unit_escorters_vtable);
-	e.io().fourcc() =
+	e->last() = 0;
+	e->end() = 0;
+	e->io.vtable = CIV3_VTABLE(unit_escorters_vtable);
+	e->io.fourcc =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_idls.get()), true);
 	escorters_reset(e);
-	e.unknown_1c() = 1;
-	u.unknown_22c() = 0;
-	u.unknown_240() = 0;
-	u.attack_direction() = -1;
-	u.unknown_23c() = 0;
-	u.opponent() = -1;
-	u.attack_target_x() = 0;
-	u.attack_target_y() = 0;
-	u.unknown_244() = 0;
-	civ3::engine::animation_construct(u.animation());
-	u.io().vtable() = CIV3_VTABLE(unit_base_vtable);
-	u.item_vtable() = CIV3_VTABLE(unit_base_item_vtable);
-	u.io().fourcc() =
+	e->unknown_1c = 1;
+	u->unknown_22c = 0;
+	u->unknown_240 = 0;
+	u->attack_direction = -1;
+	u->unknown_23c = 0;
+	u->opponent = -1;
+	u->attack_target_x = 0;
+	u->attack_target_y = 0;
+	u->unknown_244 = 0;
+	civ3::engine::animation_construct(&u->animation);
+	u->io.vtable = CIV3_VTABLE(unit_base_vtable);
+	u->item_vtable = CIV3_VTABLE(unit_base_item_vtable);
+	u->io.fourcc =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_unit.get()), true);
 	// The block of the records of the save formats 0x13 to 0x17, which write
 	// and read set again.
-	u.io().set_block(u, record_to_unknown_1ed);
-	u.unknown_1ed() = 0;
-	u.unknown_24c() = 0;
-	u.unknown_24d() = 0;
-	u.unknown_24e() = 0;
-	u.unknown_24f() = 0;
-	u.unknown_250() = 0;
-	u.group_move() = 0;
-	u.captive_type() = -1;
-	u.captive_race() = -1;
-	u.attack_target_holder() = -1;
-	u.bombard_x() = -1;
-	u.bombard_y() = -1;
-	u.network_ready() = 1;
-	u.record_version() = Unit::current_record_version;
-	u.spent() = 0;
+	u->io.set_block(u, record_to_unknown_1ed);
+	u->unknown_1ed = 0;
+	u->unknown_24c = 0;
+	u->unknown_24d = 0;
+	u->unknown_24e = 0;
+	u->unknown_24f = 0;
+	u->unknown_250 = 0;
+	u->group_move = 0;
+	u->captive_type = -1;
+	u->captive_race = -1;
+	u->attack_target_holder = -1;
+	u->bombard_x = -1;
+	u->bombard_y = -1;
+	u->network_ready = 1;
+	u->record_version = Unit::current_record_version;
+	u->spent = 0;
 	return u;
 }
 
@@ -117,28 +117,28 @@ civ3::Unit civ3::units::construct_base(Unit u) {
 // then the unit's vtables. The base writes 0 for the escorters'
 // allocator, which nothing reads, where the original copies a byte of its
 // frame that nothing writes.
-civ3::Unit civ3::units::construct(Unit u) {
+civ3::Unit* civ3::units::construct(Unit* u) {
 	construct_base(u);
-	u.io().vtable() = CIV3_VTABLE(unit_vtable);
-	u.item_vtable() = CIV3_VTABLE(unit_item_vtable);
+	u->io.vtable = CIV3_VTABLE(unit_vtable);
+	u->item_vtable = CIV3_VTABLE(unit_item_vtable);
 	return u;
 }
 
 // The record's size: the UNIT record's, and the escorters', through their
 // vtable.
-uint32_t civ3::units::record_size(Unit u) {
-	u.io().set_block(u, record);
-	const uint32_t n = civ3::engine::dataio_record_size(u.as<civ3::DataIO>());
-	return n + u.escorters().io().record_size();
+uint32_t civ3::units::record_size(Unit* u) {
+	u->io.set_block(u, record);
+	const uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(u));
+	return n + u->escorters.io.record_size();
 }
 
 // write(bytes): the UNIT record, of today's version, then the escorters'
 // after it, even after a failed write. Returns the bytes written.
-uint32_t civ3::units::write(Unit u, gaddr<void> output) {
+uint32_t civ3::units::write(Unit* u, gaddr<void> output) {
 	uint8_t* const bytes = civ3::raw_bytes(output);
-	u.record_version() = Unit::current_record_version;
-	const uint32_t n = civ3::write_saved_record(u.io(), u, record, bytes);
-	return n + u.escorters().io().write(output + static_cast<int32_t>(n));
+	u->record_version = Unit::current_record_version;
+	const uint32_t n = civ3::write_saved_record(&u->io, u, record, bytes);
+	return n + u->escorters.io.write(output + static_cast<int32_t>(n));
 }
 
 // read(bytes): the units it was escorted by are let go and its escorters
@@ -147,51 +147,51 @@ uint32_t civ3::units::write(Unit u, gaddr<void> output) {
 // escorts nothing. The older ones' escorter, old_escorter, is added again.
 // Returns the bytes read; for the oldest records, their first record's size
 // and the bytes copied after it, whatever the record's read gives.
-uint32_t civ3::units::read(Unit u, gaddr<const void> input) {
-	const UnitEscorters e = u.escorters();
+uint32_t civ3::units::read(Unit* u, gaddr<const void> input) {
+	UnitEscorters* e = &u->escorters;
 	const uint8_t* const bytes = civ3::raw_bytes(input);
-	const civ3::IdList units = civ3::the_unit_list();
+	civ3::IdList* units = &civ3::the_unit_list();
 	uint32_t i = 0;
 	for (;;) {
-		const gaddr<int32_t> first = e.first().get();
+		const gaddr<int32_t> first = e->first();
 		if (!first) break;
 		// The size as the original takes it, which a vector whose last is
 		// below its first makes huge.
-		const uint32_t size = static_cast<uint32_t>(static_cast<int32_t>(e.last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2);
+		const uint32_t size = static_cast<uint32_t>(static_cast<int32_t>(e->last().as<uint8_t>() - first.as<uint8_t>()) >> 2);
 		if (i >= size) break;
-		const int32_t id = e.first()[i];
+		const int32_t id = e->first()[static_cast<int32_t>(i)];
 		if (id != -1)
-			if (const Unit escorter = civ3::find_unit(units, id))
+			if (Unit* escorter = civ3::find_unit(units, id))
 				civ3::units::set_escortee(escorter, static_cast<int32_t>(0xFFFFFFFFu));
 		++i;
 	}
 	escorters_reset(e);
 	const int32_t major = civ3::save_major();
 	if (major >= first_major_with_escorters) {
-		const uint32_t n = civ3::read_saved_record(u.io(), u, record, bytes);
-		if (u.record_version() < Unit::current_record_version) {
-			u.old_escorter() = -1;
-			u.escortee() = -1;
+		const uint32_t n = civ3::read_saved_record(&u->io, u, record, bytes);
+		if (u->record_version < Unit::current_record_version) {
+			u->old_escorter = -1;
+			u->escortee = -1;
 			return n;
 		}
-		return n + e.io().read((input + static_cast<int32_t>(n)).as<void>());
+		return n + e->io.read((input + static_cast<int32_t>(n)).as<void>());
 	}
 	if (major >= first_major_as_one_record) {
-		const uint32_t n = civ3::read_saved_record(u.io(), u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race, bytes);
-		if (major < first_major_with_unknown_1ed) u.unknown_1ed() = 0;
-		civ3::units::add_escorter(u, u.old_escorter().get());
+		const uint32_t n = civ3::read_saved_record(&u->io, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race, bytes);
+		if (major < first_major_with_unknown_1ed) u->unknown_1ed = 0;
+		civ3::units::add_escorter(u, u->old_escorter);
 		return n;
 	}
 	// The oldest: a record of the first fields, then the rest copied as it
 	// is, its size the block's.
-	civ3::read_saved_record(u.io(), u, oldest_record, bytes);
-	uint32_t n = civ3::engine::dataio_record_size(u.as<civ3::DataIO>());
+	civ3::read_saved_record(&u->io, u, oldest_record, bytes);
+	uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(u));
 	// Copies the range from bytes + n, by the block's size, and adds that
 	// size to n.
 	const auto copy = [&](const Range& r) {
-		u.io().set_block(u, r);
-		civ3::copy_saved(u, r, bytes + n, civ3::engine::dataio_size(u.as<civ3::DataIO>()));
-		n += civ3::engine::dataio_size(u.as<civ3::DataIO>());
+		u->io.set_block(u, r);
+		civ3::copy_saved(u, r, bytes + n, civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(u)));
+		n += civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(u));
 	};
 	if (major >= first_major_with_long_path) {
 		copy(oldest_goto[oldest_end()]);
@@ -199,7 +199,7 @@ uint32_t civ3::units::read(Unit u, gaddr<const void> input) {
 		copy(oldest_goto_and_short_path);
 		copy(oldest_path_length[oldest_end()]);
 	}
-	civ3::units::add_escorter(u, u.old_escorter().get());
+	civ3::units::add_escorter(u, u->old_escorter);
 	return n;
 }
 
@@ -207,50 +207,50 @@ namespace civ3::tile_units {
 
 // The walks of a tile's units call it for the tile's `unit` and go on
 // through `next` with copies of it inlined, until a unit of -1: no_unit's.
-int32_t get(TileUnits list, int32_t slot, gaddr<int32_t> next) {
-	if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-		const TileUnitSlot s = list.slots()[static_cast<uint32_t>(slot)];
-		if (next) deref(next) = s.next();
-		return s.unit();
+int32_t get(TileUnits* list, int32_t slot, gaddr<int32_t> next) {
+	if (list->slots && slot >= 0 && slot <= list->last) {
+		TileUnitSlot* s = &list->slots[slot];
+		if (next) deref(next) = s->next;
+		return s->unit;
 	}
 	if (next) deref(next) = -1;
-	return list.no_unit();
+	return list->no_unit;
 }
 
-void enter(Unit u, Tile t) {
-	const TileUnits list = the_tile_units();
-	const int32_t id = u.id();
-	const auto first = static_cast<int32_t>(t.get_unit());
-	if (!list.slots().get()) {
-		t.unit() = -1;
+void enter(Unit* u, Tile* t) {
+	TileUnits* list = &the_tile_units();
+	const int32_t id = u->id;
+	const auto first = static_cast<int32_t>(t->get_unit());
+	if (!list->slots) {
+		t->unit = -1;
 		return;
 	}
-	if (list.last() == list.capacity() - 1 && list.free_count() == 0) {
-		const int32_t old = list.capacity();
-		list.capacity() = old * 2;
-		const auto slots = crt::operator_new(static_cast<uint32_t>(list.capacity()) * sizeof(TileUnitSlotLayout)).as<TileUnitSlot>();
-		std::memmove(civ3::raw_bytes(slots), civ3::raw_bytes(list.slots().get()), static_cast<uint32_t>(old) * sizeof(TileUnitSlotLayout));
-		crt::operator_delete(list.slots().get());
-		list.slots() = slots;
-		for (int32_t i = old; i < list.capacity(); ++i) {
-			list.slots()[i].next() = -1;
+	if (list->last == list->capacity - 1 && list->free_count == 0) {
+		const int32_t old = list->capacity;
+		list->capacity = old * 2;
+		const auto slots = civ3::cast<TileUnitSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(TileUnitSlot)));
+		std::memmove(civ3::raw_bytes(slots), civ3::raw_bytes(list->slots), static_cast<uint32_t>(old) * sizeof(TileUnitSlot));
+		crt::operator_delete(list->slots);
+		list->slots = slots;
+		for (int32_t i = old; i < list->capacity; ++i) {
+			list->slots[i].next = -1;
 			// Unused tail slots past last() are never read by the game, but
 			// value_hash walks all capacity() slots.
-			list.slots()[i].unit() = 0;
+			list->slots[i].unit = 0;
 		}
 	}
 	int32_t slot;
-	if (list.free_count() > 0) {
-		slot = list.free_head();
-		list.free_head() = list.slots()[slot].next();
-		list.free_count() -= 1;
+	if (list->free_count > 0) {
+		slot = list->free_head;
+		list->free_head = list->slots[slot].next;
+		list->free_count -= 1;
 	} else {
-		slot = list.last() == -1 ? 0 : list.last() + 1;
-		list.last() = slot;
+		slot = list->last == -1 ? 0 : list->last + 1;
+		list->last = slot;
 	}
-	list.slots()[slot].next() = first;
-	list.slots()[slot].unit() = id;
-	t.unit() = slot;
+	list->slots[slot].next = first;
+	list->slots[slot].unit = id;
+	t->unit = slot;
 }
 
 } // namespace civ3::tile_units

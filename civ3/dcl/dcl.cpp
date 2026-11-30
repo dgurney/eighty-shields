@@ -212,19 +212,19 @@ uint32_t shr(uint32_t value, uint32_t bits) { return value >> (bits & 31); }
 
 // Each pair is indexed by its hash. The counting sort leaves each bucket's
 // offsets in ascending order so find_rep can advance past older candidates.
-uint32_t hash_pair(const ImplodeWork& w, uint32_t pos) {
-	return w.window()[pos] * 4 + w.window()[pos + 1] * 5;
+uint32_t hash_pair(ImplodeWork* w, uint32_t pos) {
+	return w->window[pos] * 4 + w->window[pos + 1] * 5;
 }
 
-void sort_buffer(const ImplodeWork& w, uint32_t begin, uint32_t end) {
-	const Array<Field<uint16_t>, 0x900> buckets = w.pair_index();
-	std::memset(civ3::raw_bytes(buckets.ptr()), 0, 0x900 * sizeof(uint16_t));
+void sort_buffer(ImplodeWork* w, uint32_t begin, uint32_t end) {
+	uint16_t (&buckets)[0x900] = w->pair_index;
+	std::memset(buckets, 0, 0x900 * sizeof(uint16_t));
 	uint32_t pos = begin;
 	do {
 		++buckets[hash_pair(w, pos++)];
 	} while (pos < end);
 	uint16_t sum = 0;
-	for (uint32_t k = 0; k < buckets.count; ++k) {
+	for (uint32_t k = 0; k < std::size(buckets); ++k) {
 		sum += buckets[k];
 		buckets[k] = sum;
 	}
@@ -233,26 +233,26 @@ void sort_buffer(const ImplodeWork& w, uint32_t begin, uint32_t end) {
 		const uint32_t hash = hash_pair(w, pos);
 		const uint16_t slot = buckets[hash] - 1;
 		buckets[hash] = slot;
-		w.pair_offsets()[slot] = pos;
+		w->pair_offsets[slot] = pos;
 	} while (pos-- > begin);
 }
 
 // Returns longest prior match length in [2, max_rep] (0 if none) and sets w.distance = dist - 1.
 // Matches longer than 10 are extended across later candidates using KMP failure links in w.next.
-uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
-	const Array<Field<uint8_t>, 0x2204> window = w.window();
-	const Array<Field<uint16_t>, 0x2204> offsets = w.pair_offsets();
-	const Array<Field<int16_t>, max_rep> next = w.next();
+uint32_t find_rep(ImplodeWork* w, uint32_t input) {
+	uint8_t (&window)[0x2204] = w->window;
+	uint16_t (&offsets)[0x2204] = w->pair_offsets;
+	int16_t (&next)[max_rep] = w->next;
 	const uint32_t before = input - 1;
 	uint32_t best = 1;
-	const Field<uint16_t> hash_slot = w.pair_index()[hash_pair(w, input)];
+	uint16_t& hash_slot = w->pair_index[hash_pair(w, input)];
 	// Candidates older than the dictionary are skipped for good.
-	const uint32_t oldest = input + 1 - w.dict_size();
+	const uint32_t oldest = input + 1 - w->dict_size;
 	uint32_t index = hash_slot;
 	if (offsets[index] < oldest) {
 		do ++index;
 		while (offsets[index] < oldest);
-		hash_slot.set(index);
+		hash_slot = index;
 	}
 
 	uint32_t cand = offsets[index];
@@ -263,7 +263,7 @@ uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 			int32_t len = 2;
 			while (window[cand + len] == window[input + len] && ++len < static_cast<int32_t>(max_rep)) {}
 			if (len >= static_cast<int32_t>(best)) {
-				w.distance() = input - cand - 1;
+				w->distance = input - cand - 1;
 				best = static_cast<uint32_t>(len);
 				if (len > 10) break;
 			}
@@ -324,7 +324,7 @@ uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 		while (window[input + matched] == window[cand_end] && ++matched < static_cast<int32_t>(max_rep))
 			++cand_end;
 		if (matched < static_cast<int32_t>(best)) continue;
-		w.distance() = input - at - 1;
+		w->distance = input - at - 1;
 		if (matched <= static_cast<int32_t>(best)) continue;
 		best = static_cast<uint32_t>(matched);
 		if (best == max_rep) return best;
@@ -332,71 +332,71 @@ uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 	}
 }
 
-void flush_buf(const ImplodeWork& w) {
+void flush_buf(ImplodeWork* w) {
 	civ3::storage_t<uint32_t> count_storage{};
 	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 	count.set(0x800);
-	w.write_buf()(w.out_buf().ptr().as<const uint8_t>(), count.ptr().as<const uint32_t>(), w.param().get());
-	const uint32_t bytes = w.out_bytes() - 0x800;
-	const uint8_t first = w.out_buf()[0x800];
-	const uint8_t partial = w.out_buf()[0x800 + bytes];
-	w.out_bytes() = bytes;
-	std::memset(civ3::raw_bytes(w.out_buf().ptr()), 0, 0x802);
-	if (w.out_bytes()) w.out_buf()[0] = first;
-	if (w.out_bits()) w.out_buf()[w.out_bytes()] = partial;
+	w->write_buf(w->out_buf, count.ptr().as<const uint32_t>(), w->param);
+	const uint32_t bytes = w->out_bytes - 0x800;
+	const uint8_t first = w->out_buf[0x800];
+	const uint8_t partial = w->out_buf[0x800 + bytes];
+	w->out_bytes = bytes;
+	std::memset(w->out_buf, 0, 0x802);
+	if (w->out_bytes) w->out_buf[0] = first;
+	if (w->out_bits) w->out_buf[w->out_bytes] = partial;
 }
 
-void output_bits(const ImplodeWork& w, uint32_t nbits, uint32_t code) {
+void output_bits(ImplodeWork* w, uint32_t nbits, uint32_t code) {
 	if (nbits > 8) {
 		output_bits(w, 8, code);
 		nbits -= 8;
 		code >>= 8;
 	}
-	const uint32_t old_bits = w.out_bits();
-	const uint32_t pos = w.out_bytes();
-	w.out_buf()[pos] |= shl(code & 0xff, old_bits);
+	const uint32_t old_bits = w->out_bits;
+	const uint32_t pos = w->out_bytes;
+	w->out_buf[pos] |= shl(code & 0xff, old_bits);
 	const uint32_t total = old_bits + nbits;
-	w.out_bits() = total;
+	w->out_bits = total;
 	if (total > 8) {
-		const uint32_t next = w.out_bytes() + 1;
-		w.out_bytes() = next;
-		w.out_buf()[next] = shr(code, 8 - (old_bits & 0xff));
-		w.out_bits() &= 7;
+		const uint32_t next = w->out_bytes + 1;
+		w->out_bytes = next;
+		w->out_buf[next] = shr(code, 8 - (old_bits & 0xff));
+		w->out_bits &= 7;
 	} else {
-		w.out_bits() = total & 7;
-		if (!(total & 7)) ++w.out_bytes();
+		w->out_bits = total & 7;
+		if (!(total & 7)) ++w->out_bytes;
 	}
-	if (w.out_bytes() >= 0x800) flush_buf(w);
+	if (w->out_bytes >= 0x800) flush_buf(w);
 }
 
-void output_code(const ImplodeWork& w, uint32_t code) {
-	output_bits(w, w.code_bits()[code], w.codes()[code]);
+void output_code(ImplodeWork* w, uint32_t code) {
+	output_bits(w, w->code_bits[code], w->codes[code]);
 }
 
-void output_end(const ImplodeWork& w) {
+void output_end(ImplodeWork* w) {
 	output_code(w, dcl::end_of_data);
-	if (w.out_bits()) ++w.out_bytes();
-	w.write_buf()(w.out_buf().ptr().as<const uint8_t>(), w.out_bytes().ptr().as<const uint32_t>(), w.param().get());
+	if (w->out_bits) ++w->out_bytes;
+	w->write_buf(w->out_buf, &w->out_bytes, w->param);
 }
 
-void write_cmp_data(const ImplodeWork& w) {
+void write_cmp_data(ImplodeWork* w) {
 	civ3::storage_t<uint32_t> to_read_storage{};
 	const Local<uint32_t> to_read = civ3::local_view<uint32_t>(to_read_storage);
 	uint32_t phase = 0;
 	bool ended = false;
-	w.out_buf()[0] = w.mode();
-	uint32_t pos = w.dict_size() + max_rep;
-	w.out_buf()[1] = w.dict_bits();
-	w.out_bytes() = 2;
-	std::memset(civ3::raw_bytes(w.out_buf().ptr()) + 2, 0, 0x800);
-	w.out_bits() = 0;
-	uint8_t* const window = civ3::raw_bytes(w.window().ptr());
+	w->out_buf[0] = w->mode;
+	uint32_t pos = w->dict_size + max_rep;
+	w->out_buf[1] = w->dict_bits;
+	w->out_bytes = 2;
+	std::memset(w->out_buf + 2, 0, 0x800);
+	w->out_bits = 0;
+	uint8_t* const window = w->window;
 	for (;;) {
 		uint32_t remaining = 0x1000;
 		uint32_t read = 0;
 		do {
 			to_read.set(remaining);
-			const uint32_t got = w.read_buf()(w.window().ptr() + static_cast<int32_t>(w.dict_size() + read + max_rep), to_read.ptr().as<const uint32_t>(), w.param().get());
+			const uint32_t got = w->read_buf(w->window + static_cast<int32_t>(w->dict_size + read + max_rep), to_read.ptr().as<const uint32_t>(), w->param);
 			if (!got) {
 				if (!read && !phase) return output_end(w);
 				ended = true;
@@ -405,11 +405,11 @@ void write_cmp_data(const ImplodeWork& w) {
 			read += got;
 			remaining -= got;
 		} while (remaining);
-		const uint32_t dict = w.dict_size();
+		const uint32_t dict = w->dict_size;
 		const uint32_t end = read + dict + (ended ? max_rep : 0);
 		if (phase == 0) {
 			sort_buffer(w, pos, end + 1);
-			phase = w.dict_size() == 0x1000 ? 1 : 2;
+			phase = w->dict_size == 0x1000 ? 1 : 2;
 		} else if (phase == 1) {
 			sort_buffer(w, pos - dict + max_rep, end + 1);
 			++phase;
@@ -421,132 +421,132 @@ void write_cmp_data(const ImplodeWork& w) {
 			bool literal = !len;
 			while (!literal) {
 				// At this distance two literals use fewer bits.
-				if (len == 2 && w.distance() >= 0x100) {
+				if (len == 2 && w->distance >= 0x100) {
 					literal = true;
 					break;
 				}
 				if (ended && pos + len > end) {
 					len = end - pos;
-					literal = len < 2 || (len == 2 && w.distance() >= 0x100);
+					literal = len < 2 || (len == 2 && w->distance >= 0x100);
 					break;
 				}
 				if (len >= 8 || pos + 1 >= end) break;
-				const uint32_t distance = w.distance();
+				const uint32_t distance = w->distance;
 				const uint32_t saved_len = len;
 				len = find_rep(w, pos + 1);
 				if (saved_len >= len || (saved_len + 1 >= len && distance <= 0x80)) {
 					len = saved_len;
-					w.distance() = distance;
+					w->distance = distance;
 					break;
 				}
-				output_code(w, w.window()[pos++]);
+				output_code(w, w->window[pos++]);
 				literal = !len;
 			}
 			if (literal) {
-				output_code(w, w.window()[pos++]);
+				output_code(w, w->window[pos++]);
 				continue;
 			}
 			output_code(w, len + length_code_base);
-			const uint32_t bits = len == 2 ? 2u : w.dict_bits();
-			const uint32_t high = shr(w.distance(), bits);
-			output_bits(w, w.dist_bits()[high], w.dist_codes()[high]);
-			const uint32_t mask = len == 2 ? 3u : w.dict_mask();
-			const uint32_t low_bits = len == 2 ? 2u : w.dict_bits();
+			const uint32_t bits = len == 2 ? 2u : w->dict_bits;
+			const uint32_t high = shr(w->distance, bits);
+			output_bits(w, w->dist_bits[high], w->dist_codes[high]);
+			const uint32_t mask = len == 2 ? 3u : w->dict_mask;
+			const uint32_t low_bits = len == 2 ? 2u : w->dict_bits;
 			pos += len;
-			output_bits(w, low_bits, mask & w.distance());
+			output_bits(w, low_bits, mask & w->distance);
 		}
 		if (ended) break;
 		pos -= 0x1000;
-		std::memmove(window, window + 0x1000, w.dict_size() + max_rep);
+		std::memmove(window, window + 0x1000, w->dict_size + max_rep);
 	}
 	output_end(w);
 }
 
-bool waste_bits(const ExplodeWork& w, uint32_t nbits) {
-	const uint32_t extra = w.extra_bits();
+bool waste_bits(ExplodeWork* w, uint32_t nbits) {
+	const uint32_t extra = w->extra_bits;
 	if (extra >= nbits) {
-		w.extra_bits() = extra - nbits;
-		w.bit_buf() = shr(w.bit_buf(), nbits);
+		w->extra_bits = extra - nbits;
+		w->bit_buf = shr(w->bit_buf, nbits);
 		return false;
 	}
-	w.bit_buf() = shr(w.bit_buf(), extra);
-	if (w.in_pos() == w.in_bytes()) {
-		w.in_pos() = 0x800;
-		const uint32_t got = w.read_buf()(w.in_buf().ptr().as<uint8_t>(), w.in_pos().ptr().as<const uint32_t>(), w.param().get());
-		w.in_bytes() = got;
+	w->bit_buf = shr(w->bit_buf, extra);
+	if (w->in_pos == w->in_bytes) {
+		w->in_pos = 0x800;
+		const uint32_t got = w->read_buf(w->in_buf, &w->in_pos, w->param);
+		w->in_bytes = got;
 		if (!got) return true;
-		w.in_pos() = 0;
+		w->in_pos = 0;
 	}
-	const uint32_t pos = w.in_pos();
-	uint32_t bits = w.in_buf()[pos] << 8;
-	w.in_pos() = pos + 1;
-	bits |= w.bit_buf();
-	const uint32_t now = w.extra_bits();
-	w.bit_buf() = bits;
-	w.bit_buf() = shr(bits, nbits - now);
-	w.extra_bits() = now - nbits + 8;
+	const uint32_t pos = w->in_pos;
+	uint32_t bits = w->in_buf[pos] << 8;
+	w->in_pos = pos + 1;
+	bits |= w->bit_buf;
+	const uint32_t now = w->extra_bits;
+	w->bit_buf = bits;
+	w->bit_buf = shr(bits, nbits - now);
+	w->extra_bits = now - nbits + 8;
 	return false;
 }
 
-uint32_t decode_lit(const ExplodeWork& w) {
-	if (w.bit_buf() & 1) {
+uint32_t decode_lit(ExplodeWork* w) {
+	if (w->bit_buf & 1) {
 		if (waste_bits(w, 1)) return dcl::decode_error;
-		const uint32_t group = w.length_codes()[w.bit_buf() & 0xff];
-		if (waste_bits(w, w.len_bits()[group])) return dcl::decode_error;
-		const uint32_t extra = w.ex_len_bits()[group];
+		const uint32_t group = w->length_codes[w->bit_buf & 0xff];
+		if (waste_bits(w, w->len_bits[group])) return dcl::decode_error;
+		const uint32_t extra = w->ex_len_bits[group];
 		if (!extra) return group + 0x100;
-		const uint32_t offset = (shl(1, extra) - 1) & w.bit_buf();
+		const uint32_t offset = (shl(1, extra) - 1) & w->bit_buf;
 		// The input may end right after the end code's extra bits.
 		if (waste_bits(w, extra) && group + offset != 0x10e) return dcl::decode_error;
-		return w.len_base()[group] + offset + 0x100;
+		return w->len_base[group] + offset + 0x100;
 	}
 	if (waste_bits(w, 1)) return dcl::decode_error;
-	const uint32_t low = w.bit_buf() & 0xff;
-	if (w.mode() == dcl::binary) return waste_bits(w, 8) ? dcl::decode_error : low;
+	const uint32_t low = w->bit_buf & 0xff;
+	if (w->mode == dcl::binary) return waste_bits(w, 8) ? dcl::decode_error : low;
 	uint32_t literal;
 	if (!low) {
 		if (waste_bits(w, 8)) return dcl::decode_error;
-		literal = w.ascii_codes_8()[w.bit_buf() & 0xff];
+		literal = w->ascii_codes_8[w->bit_buf & 0xff];
 	} else {
-		literal = w.ascii_codes()[low];
+		literal = w->ascii_codes[low];
 		if (literal == 0xff) {
 			if (low & 0x3f) {
 				if (waste_bits(w, 4)) return dcl::decode_error;
-				literal = w.ascii_codes_4()[w.bit_buf() & 0xff];
+				literal = w->ascii_codes_4[w->bit_buf & 0xff];
 			} else {
 				if (waste_bits(w, 6)) return dcl::decode_error;
-				literal = w.ascii_codes_6()[w.bit_buf() & 0x7f];
+				literal = w->ascii_codes_6[w->bit_buf & 0x7f];
 			}
 		}
 	}
-	return waste_bits(w, w.ascii_bits()[literal]) ? dcl::decode_error : literal;
+	return waste_bits(w, w->ascii_bits[literal]) ? dcl::decode_error : literal;
 }
 
-uint32_t decode_dist(const ExplodeWork& w, uint32_t length) {
-	const uint32_t high = w.dist_pos_codes()[w.bit_buf() & 0xff];
-	if (waste_bits(w, w.dist_bits()[high])) return 0;
-	const uint32_t low_bits = length == 2 ? 2u : w.dict_bits();
-	const uint32_t mask = length == 2 ? 3u : w.dict_mask();
-	const uint32_t distance = shl(high, low_bits) | (w.bit_buf() & mask);
+uint32_t decode_dist(ExplodeWork* w, uint32_t length) {
+	const uint32_t high = w->dist_pos_codes[w->bit_buf & 0xff];
+	if (waste_bits(w, w->dist_bits[high])) return 0;
+	const uint32_t low_bits = length == 2 ? 2u : w->dict_bits;
+	const uint32_t mask = length == 2 ? 3u : w->dict_mask;
+	const uint32_t distance = shl(high, low_bits) | (w->bit_buf & mask);
 	return waste_bits(w, low_bits) ? 0 : distance + 1;
 }
 
-uint32_t expand(const ExplodeWork& w) {
+uint32_t expand(ExplodeWork* w) {
 
 	civ3::storage_t<uint32_t> count_storage{};
 	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 	civ3::storage_t<uint32_t> last_storage{};
 	const Local<uint32_t> last = civ3::local_view<uint32_t>(last_storage);
-	uint8_t* const output = civ3::raw_bytes(w.out_buf().ptr());
-	const gaddr<uint8_t> block = w.out_buf().ptr() + 0x1000;
-	w.out_pos() = 0x1000;
+	uint8_t* const output = w->out_buf;
+	const gaddr<uint8_t> block = w->out_buf + 0x1000;
+	w->out_pos = 0x1000;
 	uint32_t literal;
 	for (;;) {
 		literal = decode_lit(w);
 		if (literal >= dcl::end_of_data) break;
 		if (literal < 0x100) {
-			w.out_buf()[w.out_pos()] = literal;
-			++w.out_pos();
+			w->out_buf[w->out_pos] = literal;
+			++w->out_pos;
 		} else {
 			const uint32_t length = literal - length_code_base;
 			const uint32_t distance = decode_dist(w, length);
@@ -554,21 +554,21 @@ uint32_t expand(const ExplodeWork& w) {
 				literal = dcl::decode_error;
 				break;
 			}
-			const uint32_t pos = w.out_pos();
-			w.out_pos() = pos + length;
+			const uint32_t pos = w->out_pos;
+			w->out_pos = pos + length;
 			// A repetition can be longer than its distance.
 			for (uint32_t i = 0; i < length; ++i)
-				w.out_buf()[pos + i] = w.out_buf()[pos + i - distance];
+				w->out_buf[pos + i] = w->out_buf[pos + i - distance];
 		}
-		if (w.out_pos() >= 0x2000) {
+		if (w->out_pos >= 0x2000) {
 			count.set(0x1000);
-			w.write_buf()(block, count.ptr().as<const uint32_t>(), w.param().get());
-			std::memmove(output, output + 0x1000, w.out_pos() - 0x1000);
-			w.out_pos() -= 0x1000;
+			w->write_buf(block, count.ptr().as<const uint32_t>(), w->param);
+			std::memmove(output, output + 0x1000, w->out_pos - 0x1000);
+			w->out_pos -= 0x1000;
 		}
 	}
-	last.set(w.out_pos() - 0x1000);
-	w.write_buf()(block, last.ptr().as<const uint32_t>(), w.param().get());
+	last.set(w->out_pos - 0x1000);
+	w->write_buf(block, last.ptr().as<const uint32_t>(), w->param);
 	return literal;
 }
 
@@ -586,26 +586,26 @@ void gen_decode_tabs(uint8_t* table, const uint8_t (&bits)[N], const uint8_t (&c
 		fill_decode_table(table, codes[i], 0x100, bits[i], i);
 }
 
-void gen_asc_tabs(const ExplodeWork& w) {
+void gen_asc_tabs(ExplodeWork* w) {
 	for (uint32_t ch = 0x100; ch-- > 0;) {
-		uint32_t bits = w.ascii_bits()[ch];
+		uint32_t bits = w->ascii_bits[ch];
 		const uint32_t code = explode_ascii_codes.get()[ch];
 		if (bits <= 8) {
-			fill_decode_table(civ3::raw_bytes(w.ascii_codes().ptr()), code, 0x100, bits, ch);
+			fill_decode_table(w->ascii_codes, code, 0x100, bits, ch);
 		} else if (!(code & 0xff)) {
 			bits -= 8;
-			w.ascii_bits()[ch] = bits;
-			fill_decode_table(civ3::raw_bytes(w.ascii_codes_8().ptr()), code >> 8, 0x100, bits & 0xff, ch);
+			w->ascii_bits[ch] = bits;
+			fill_decode_table(w->ascii_codes_8, code >> 8, 0x100, bits & 0xff, ch);
 		} else {
-			w.ascii_codes()[code & 0xff] = 0xff;
+			w->ascii_codes[code & 0xff] = 0xff;
 			if (code & 0x3f) {
 				bits -= 4;
-				w.ascii_bits()[ch] = bits;
-				fill_decode_table(civ3::raw_bytes(w.ascii_codes_4().ptr()), code >> 4, 0x100, bits & 0xff, ch);
+				w->ascii_bits[ch] = bits;
+				fill_decode_table(w->ascii_codes_4, code >> 4, 0x100, bits & 0xff, ch);
 			} else {
 				bits -= 6;
-				w.ascii_bits()[ch] = bits;
-				fill_decode_table(civ3::raw_bytes(w.ascii_codes_6().ptr()), code >> 6, 0x80, bits & 0xff, ch);
+				w->ascii_bits[ch] = bits;
+				fill_decode_table(w->ascii_codes_6, code >> 6, 0x80, bits & 0xff, ch);
 			}
 		}
 	}
@@ -626,23 +626,23 @@ uint32_t civ3::dcl::crc32(gaddr<const uint8_t> buffer, gaddr<const uint32_t> siz
 	return crc;
 }
 
-uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork w, gaddr<Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {
-	w.read_buf() = read;
-	w.write_buf() = write;
-	w.dict_size() = deref(dict_size);
-	w.mode() = deref(mode);
-	w.param().set(param);
+uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork* w, gaddr<Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {
+	w->read_buf = read;
+	w->write_buf = write;
+	w->dict_size = deref(dict_size);
+	w->mode = deref(mode);
+	w->param = param;
 
-	w.dict_bits() = 4;
-	w.dict_mask() = 0xf;
+	w->dict_bits = 4;
+	w->dict_mask = 0xf;
 	switch (deref(dict_size)) {
 	case 0x1000:
-		++w.dict_bits();
-		w.dict_mask() |= 0x20;
+		++w->dict_bits;
+		w->dict_mask |= 0x20;
 		[[fallthrough]];
 	case 0x800:
-		++w.dict_bits();
-		w.dict_mask() |= 0x10;
+		++w->dict_bits;
+		w->dict_mask |= 0x10;
 		[[fallthrough]];
 	case 0x400:
 		break;
@@ -653,14 +653,14 @@ uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork w, gaddr<Param> 
 	switch (deref(mode)) {
 	case binary:
 		for (; i < 0x100; ++i) {
-			w.code_bits()[i] = 9;
-			w.codes()[i] = 2 * i;
+			w->code_bits[i] = 9;
+			w->codes[i] = 2 * i;
 		}
 		break;
 	case ascii:
 		for (; i < 0x100; ++i) {
-			w.code_bits()[i] = implode_ascii_bits.get()[i] + 1;
-			w.codes()[i] = 2 * implode_ascii_codes.get()[i];
+			w->code_bits[i] = implode_ascii_bits.get()[i] + 1;
+			w->codes[i] = 2 * implode_ascii_codes.get()[i];
 		}
 		break;
 	default:
@@ -673,49 +673,49 @@ uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork w, gaddr<Param> 
 		const uint32_t code = implode_len_codes.get()[k];
 		const uint32_t group = shl(1, extra);
 		for (uint32_t offset = 0; offset < group; ++offset, ++i) {
-			w.code_bits()[i] = extra + bits;
-			w.codes()[i] = shl(offset, bits & 0xff) | code << 1 | 1;
+			w->code_bits[i] = extra + bits;
+			w->codes[i] = shl(offset, bits & 0xff) | code << 1 | 1;
 		}
 	}
-	std::memmove(civ3::raw_bytes(w.dist_codes().ptr()), implode_dist_codes.get(), sizeof(implode_dist_codes.get()));
-	std::memmove(civ3::raw_bytes(w.dist_bits().ptr()), implode_dist_bits.get(), sizeof(implode_dist_bits.get()));
+	std::memmove(w->dist_codes, implode_dist_codes.get(), sizeof(implode_dist_codes.get()));
+	std::memmove(w->dist_bits, implode_dist_bits.get(), sizeof(implode_dist_bits.get()));
 	write_cmp_data(w);
 	return ok;
 }
 
-uint32_t civ3::dcl::explode(Read read, Write write, ExplodeWork w, gaddr<Param> param) {
-	w.read_buf() = read;
-	w.write_buf() = write;
-	w.param().set(param);
+uint32_t civ3::dcl::explode(Read read, Write write, ExplodeWork* w, gaddr<Param> param) {
+	w->read_buf = read;
+	w->write_buf = write;
+	w->param = param;
 
-	w.in_pos() = 0x800;
-	const uint32_t got = w.read_buf()(w.in_buf().ptr().as<uint8_t>(), w.in_pos().ptr().as<const uint32_t>(), w.param().get());
-	w.in_bytes() = got;
+	w->in_pos = 0x800;
+	const uint32_t got = w->read_buf(w->in_buf, &w->in_pos, w->param);
+	w->in_bytes = got;
 	if (got <= 4) return bad_data;
-	w.mode() = w.in_buf()[0];
-	w.dict_bits() = w.in_buf()[1];
-	w.bit_buf() = w.in_buf()[2];
-	w.extra_bits() = 0;
-	w.in_pos() = 3;
-	const uint32_t dict_bits = w.dict_bits();
+	w->mode = w->in_buf[0];
+	w->dict_bits = w->in_buf[1];
+	w->bit_buf = w->in_buf[2];
+	w->extra_bits = 0;
+	w->in_pos = 3;
+	const uint32_t dict_bits = w->dict_bits;
 	if (dict_bits < 4 || dict_bits > 6) return invalid_dictsize;
-	w.dict_mask() = 0xffffu >> (16 - dict_bits);
-	switch (w.mode()) {
+	w->dict_mask = 0xffffu >> (16 - dict_bits);
+	switch (w->mode) {
 	case binary:
 		break;
 	case ascii:
-		std::memmove(civ3::raw_bytes(w.ascii_bits().ptr()), explode_ascii_bits.get(), sizeof(explode_ascii_bits.get()));
+		std::memmove(w->ascii_bits, explode_ascii_bits.get(), sizeof(explode_ascii_bits.get()));
 		gen_asc_tabs(w);
 		break;
 	default:
 		return invalid_mode;
 	}
-	std::memmove(civ3::raw_bytes(w.len_bits().ptr()), explode_len_bits.get(), sizeof(explode_len_bits.get()));
-	gen_decode_tabs(civ3::raw_bytes(w.length_codes().ptr()), explode_len_bits.get(), explode_len_codes.get());
-	std::memmove(civ3::raw_bytes(w.ex_len_bits().ptr()), explode_ex_len_bits.get(), sizeof(explode_ex_len_bits.get()));
-	std::memmove(civ3::raw_bytes(w.len_base().ptr()), explode_len_base.get(), sizeof(explode_len_base.get()));
-	std::memmove(civ3::raw_bytes(w.dist_bits().ptr()), explode_dist_bits.get(), sizeof(explode_dist_bits.get()));
-	gen_decode_tabs(civ3::raw_bytes(w.dist_pos_codes().ptr()), explode_dist_bits.get(), explode_dist_codes.get());
+	std::memmove(w->len_bits, explode_len_bits.get(), sizeof(explode_len_bits.get()));
+	gen_decode_tabs(w->length_codes, explode_len_bits.get(), explode_len_codes.get());
+	std::memmove(w->ex_len_bits, explode_ex_len_bits.get(), sizeof(explode_ex_len_bits.get()));
+	std::memmove(w->len_base, explode_len_base.get(), sizeof(explode_len_base.get()));
+	std::memmove(w->dist_bits, explode_dist_bits.get(), sizeof(explode_dist_bits.get()));
+	gen_decode_tabs(w->dist_pos_codes, explode_dist_bits.get(), explode_dist_codes.get());
 	return expand(w) == decode_error ? aborted : ok;
 }
 

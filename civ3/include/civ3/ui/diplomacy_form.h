@@ -19,16 +19,13 @@ namespace civ3 {
 
 // An item of one of the screen's lists of what can be traded (C3X's
 // TradableItem).
-struct TradableItemLayout {
+struct TradableItem {
 	gaddr<int8_t> label;               // 0x00, its name, where the list has one
 	uint8_t ours;                      // 0x04, the player has it to trade
 	uint8_t ours_tradable;             // 0x05, and can trade it
 	uint8_t theirs;                    // 0x06, the same of the other party
 	uint8_t theirs_tradable;           // 0x07
 	uint32_t offered;                  // 0x08, the sides that have it on the table: 1 they, 2 we
-};
-struct TradableItem : View<TradableItem, TradableItemLayout> {
-	using View::View;
 	CIV3_FIELDS(label, ours, ours_tradable, theirs, theirs_tradable, offered)
 
 	// The original uses -1 to request the item's generated name. A null
@@ -41,16 +38,16 @@ struct TradableItem : View<TradableItem, TradableItemLayout> {
 	// The original passes the four adjacent availability bytes as a dword
 	// to diplomacy_form_print_tradable_item_name.
 	uint32_t availability() const {
-		return uint32_t{ours()} | (uint32_t{ours_tradable()} << 8) |
-		       (uint32_t{theirs()} << 16) | (uint32_t{theirs_tradable()} << 24);
+		return uint32_t{ours} | (uint32_t{ours_tradable} << 8) |
+		       (uint32_t{theirs} << 16) | (uint32_t{theirs_tradable} << 24);
 	}
 };
 
 // The screen, as far as its hand-written methods read it.
-struct DiplomacyFormLayout {
+struct DiplomacyForm {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
+	Form form;                  // 0x0000
 	// The paths its pictures and words were read from last (Path), which a
 	// load reads again only where the scenario resolves them otherwise.
 	FixedString<0x104> paths[9];       // 0x0574
@@ -115,48 +112,44 @@ struct DiplomacyFormLayout {
 	uint8_t pad9[0xf80 - 0xf7d];
 	// The offers on the table by player (C3X's TradeOfferList; an offer is a
 	// kind, an id and an amount): theirs and ours.
-	embed<TripleList> their_offers[32]; // 0x0f80
-	embed<TripleList> our_offers[32];  // 0x1180
-	embed<TripleList> our_choices;     // 0x1380, what the player can say: a message, its argument and the lines it takes
+	TripleList their_offers[32]; // 0x0f80
+	TripleList our_offers[32];  // 0x1180
+	TripleList our_choices;     // 0x1380, what the player can say: a message, its argument and the lines it takes
 	// The other party's words: the message, its argument and the lines it
 	// takes.
 	int32_t their_message;             // 0x1390
 	int32_t their_message_arg;         // 0x1394
 	int32_t their_message_lines;       // 0x1398
-	gaddr<TradableItem> categories;    // 0x139c, the categories' names, 11
+	TradableItem* categories;    // 0x139c, the categories' names, 11
 	// Each category's items (C3X's tradable_diplo_agreements to
 	// tradable_units); the cities' and the units' are 0x200 and 0x2000 by
 	// id, each with -1 for its label from the start-up.
-	gaddr<TradableItem> items[11];     // 0x13a0
+	TradableItem* items[11];     // 0x13a0
 	gaddr<int8_t> moods[5];            // 0x13cc, the names of the AI's moods (C3X's attitudes)
-	embed<RegionMap> boxes;            // 0x13e0, its 16 boxes that the mouse is told in (Box)
+	RegionMap boxes;            // 0x13e0, its 16 boxes that the mouse is told in (Box)
 	// Its pictures (C3X's names): the screen's by what it shows, the lists'
 	// arrows and the categories' icons.
-	embed<Sprite> talk_art;            // 0x1440, talk_offer_img
-	embed<Sprite> proposal_art;        // 0x146c, consider_img
-	embed<Sprite> trade_art;           // 0x1498, counter_img
-	embed<Sprite> up_arrow;            // 0x14c4
-	embed<Sprite> down_arrow;          // 0x14f0
-	embed<Sprite> person_art;          // 0x151c, MPcounter_img
-	embed<Sprite> expanded_icons[11];  // 0x1548, large_icons
-	embed<Sprite> icons[11];           // 0x172c, small_icons
-	embed<Sprite> advice_box;          // 0x1910, diplowinbox_img
-	embed<Surface> leader_surface;     // 0x193c, which the leader's art is drawn into
-	embed<LeaderArt> leader;           // 0x1bf4, the other party's animated head
+	Sprite talk_art;            // 0x1440, talk_offer_img
+	Sprite proposal_art;        // 0x146c, consider_img
+	Sprite trade_art;           // 0x1498, counter_img
+	Sprite up_arrow;            // 0x14c4
+	Sprite down_arrow;          // 0x14f0
+	Sprite person_art;          // 0x151c, MPcounter_img
+	Sprite expanded_icons[11];  // 0x1548, large_icons
+	Sprite icons[11];           // 0x172c, small_icons
+	Sprite advice_box;          // 0x1910, diplowinbox_img
+	Surface leader_surface;     // 0x193c, which the leader's art is drawn into
+	LeaderArt leader;           // 0x1bf4, the other party's animated head
 	// A network game's expressions [guess: of the player's leader head]: the
 	// one chosen and the one under the mouse (-1 for none), of happy (0),
 	// neutral and angry.
 	int32_t expression;                // 0x2068
 	int32_t hovered_expression;        // 0x206c
-	embed<TextField> chat;             // 0x2070, the network chat
-};
-struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
-	using View::View;
-
+	TextField chat;             // 0x2070, the network chat
 	// Its deleting thunk enters through the fixed form surface base.
-	static DiplomacyForm from_surface(Surface surface) {
-		constexpr uint32_t surface_offset = offsetof(DiplomacyFormLayout, form) + offsetof(FormLayout, surface);
-		return civ3::containing<DiplomacyForm>(surface, surface_offset);
+	static DiplomacyForm* from_surface(Surface* surface) {
+		constexpr uint32_t surface_offset = offsetof(DiplomacyForm, form) + offsetof(Form, surface);
+		return civ3::containing<DiplomacyForm*>(surface, surface_offset);
 	}
 
 	CIV3_FIELDS(form, paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
@@ -230,28 +223,33 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):
 	// theirs and ours.
-	static constexpr uint32_t their_offers_at = offsetof(Layout, their_offers), our_offers_at = offsetof(Layout, our_offers), offer_list_size = sizeof(TripleListLayout);
+	static const uint32_t their_offers_at, our_offers_at, offer_list_size;
 	// The text field of a network game's chat [guess] (0x2070).
-	static constexpr uint32_t chat_at = offsetof(Layout, chat);
+	static const uint32_t chat_at;
 	// The player's choices of what to say (0x1380, a list of items of a
 	// message, its argument and the lines it takes).
-	static constexpr uint32_t our_choices_at = offsetof(Layout, our_choices);
+	static const uint32_t our_choices_at;
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
 	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
 	CIV3_VIRTUAL(leave, leave_slot, void(uint8_t))
 };
+inline constexpr uint32_t DiplomacyForm::their_offers_at = offsetof(DiplomacyForm, their_offers);
+inline constexpr uint32_t DiplomacyForm::our_offers_at = offsetof(DiplomacyForm, our_offers);
+inline constexpr uint32_t DiplomacyForm::offer_list_size = sizeof(TripleList);
+inline constexpr uint32_t DiplomacyForm::chat_at = offsetof(DiplomacyForm, chat);
+inline constexpr uint32_t DiplomacyForm::our_choices_at = offsetof(DiplomacyForm, our_choices);
 
 namespace ui {
 
-DiplomacyForm diplomacy_form_construct(DiplomacyForm self);
-uint32_t diplomacy_form_destruct(DiplomacyForm self);
+DiplomacyForm* diplomacy_form_construct(DiplomacyForm* self);
+uint32_t diplomacy_form_destruct(DiplomacyForm* self);
 
 // The other party's words (0x005161c0, C3X's
 // DiploForm_set_their_message) in the text buffer, in the screen's font of
 // size 0xe: the AI's line for a message below 0x35, the others' for the
 // rest; it returns the lines they take at `width`.
-int32_t diplomacy_form_set_their_message(DiplomacyForm self, int32_t message, int32_t arg, int32_t width);
+int32_t diplomacy_form_set_their_message(DiplomacyForm* self, int32_t message, int32_t arg, int32_t width);
 
 // The screen closed (0x0050d830, C3X's DiploForm_close): the
 // two parties' deals in progress ended (sent in a network game), the war
@@ -260,7 +258,7 @@ int32_t diplomacy_form_set_their_message(DiplomacyForm self, int32_t message, in
 // game with a person on the other side, the chat field emptied; unless
 // its mode is 2, the offers of both sides deleted; then the window closed
 // and the message log refreshed.
-void diplomacy_form_close(DiplomacyForm self);
+void diplomacy_form_close(DiplomacyForm* self);
 
 // The player's choices of what to say anew (0x00516260,
 // C3X's DiploForm_reset_our_message_choices), each with the lines its text
@@ -270,7 +268,7 @@ void diplomacy_form_close(DiplomacyForm self);
 // has not yet asked about, the AI's answer; otherwise the foreign
 // advisor's word, the screen's sound (0x13) and the time it opened; and
 // the AI's mood.
-void diplomacy_form_reset_our_message_choices(DiplomacyForm self);
+void diplomacy_form_reset_our_message_choices(DiplomacyForm* self);
 
 // One side's list of what it can trade (0x00518aa0, C3X's
 // DiploForm_draw_tradeable_items), ours for `whose` 2, theirs else, in the
@@ -282,7 +280,7 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm self);
 // spare), grey where they cannot be traded or the trade ended, the selected
 // row coloured; until the list's room, less the chat's lines in a network
 // game with a person, is full.
-void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose);
+void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose);
 
 // What each side can trade assembled (0x0050ec10, C3X's
 // DiploForm_assemble_tradable_items): of the 11 categories (the treaties,
@@ -296,7 +294,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose);
 // trade and starts over), gold beyond a treasury taken off, and in a
 // hotseat game an offer unlike the deals the two keep clears their flags
 // of each other.
-void diplomacy_form_assemble_tradable_items(DiplomacyForm self);
+void diplomacy_form_assemble_tradable_items(DiplomacyForm* self);
 
 // The AI's words (0x00510730): for each of its 53 messages,
 // the names (the two players', a third's), offers, unit or city the words
@@ -305,13 +303,13 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self);
 // the players' power [guess] and the other's mood; its messages so far
 // pick the line in its group, which becomes temp_str (and the section's
 // name after it, with a debugging flag [guess] outside a network game).
-void diplomacy_form_print_ai_message(DiplomacyForm self, int32_t message, int32_t arg);
+void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32_t arg);
 
 // The player's words (0x005157e0), the messages from 0x35: the name of the
 // other's leader, the offers of a side or a city where the words take one
 // as their parameter, and their section of Text\diplomacy.txt, read as the
 // AI's are.
-void diplomacy_form_print_message(DiplomacyForm self, int32_t message, int32_t arg);
+void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t arg);
 
 // The words of a section of Text\diplomacy.txt in temp_str, for the two
 // functions above, whose frames have the section's name 0x100 below their
@@ -326,30 +324,30 @@ constexpr uint32_t words_depth = 0x118;
 // six items' texts (deal_item_text), without peace's (kind 0, item 0) where
 // `skip_peace`, joined by commas and the label "and": "a and b", "a, b, and
 // c". The text is built in the frame's 0x100 bytes below the entry esp.
-void diplomacy_form_param_offers(DiplomacyForm self, uint32_t index, TripleList list, uint8_t skip_peace);
+void diplomacy_form_param_offers(DiplomacyForm* self, uint32_t index, TripleList* list, uint8_t skip_peace);
 
 // The other party's words or the player's by the message (0x005161a0):
 // the AI's below 0x35, the player's from it.
-void diplomacy_form_print_any_message(DiplomacyForm self, int32_t message, int32_t arg);
+void diplomacy_form_print_any_message(DiplomacyForm* self, int32_t message, int32_t arg);
 
 // The next line of `text` that fits in `width` (0x0050ea50), or none for no
 // text: the surface's wrapping from the text's start, with the width's own
 // argument slot for the wrapping to write its line's width back to.
-gaddr<const char> surface_wrap_line(Surface surface, gaddr<const char> text, int32_t width);
-void diplomacy_form_print_section(DiplomacyForm self, const FixedString<0x100>& section);
+gaddr<const char> surface_wrap_line(Surface* surface, gaddr<const char> text, int32_t width);
+void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>& section);
 
 // The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
 // its attitude toward the player, within 20 and 80, then by what it makes
 // of the offers on the table (20 more for those it accepts, none, 10 or 20
 // less by how far it is from that), within 0 and 100.
-void diplomacy_form_ai_mood(DiplomacyForm self);
+void diplomacy_form_ai_mood(DiplomacyForm* self);
 
 // The foreign advisor's word on the trade (0x00517b70): emptied, then the
 // AI's answer to the offers on the table said from the script's section of
 // that answer (accepted, or rejected weakly, neutrally or strongly), or
 // for any other answer the total rejection's lines with script_line_skip.
 // The words then stay their longer time, from now.
-void diplomacy_form_ai_answer(DiplomacyForm self);
+void diplomacy_form_ai_answer(DiplomacyForm* self);
 
 // The screen opened with a player (0x00505f40, C3X's
 // DiploForm_do_diplomacy): a war the player starts confirmed first (and
@@ -359,7 +357,7 @@ void diplomacy_form_ai_answer(DiplomacyForm self);
 // civ the AI talks of chosen by a random draw among those it knows. Then
 // the window runs until it closes, its outcome becomes the result, and in
 // a network game the relation sent.
-void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t arg, int32_t civ, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList our_offers, TripleList their_offers);
+void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t arg, int32_t civ, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList* our_offers, TripleList* their_offers);
 
 } // namespace ui
 } // namespace civ3

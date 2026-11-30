@@ -16,67 +16,53 @@ namespace civ3 {
 // An MSVC vbtable, which an object with a virtual base points to (its
 // vbptr): the vbptr's offset back to the object's start and the virtual
 // base's offset from the vbptr.
-struct VbtableLayout {
+struct Vbtable {
 	int32_t own;                       // 0x0, 0 for the lists, their nodes and items, whose vbptr is their first dword
 	int32_t base;                      // 0x4
-};
-static_assert(offsetof(VbtableLayout, base) == 0x4);
-static_assert(sizeof(VbtableLayout) == 0x8);
-
-struct Vbtable : View<Vbtable, VbtableLayout> {
-	using View::View;
 	CIV3_FIELDS(own, base)
 };
+static_assert(offsetof(Vbtable, base) == 0x4);
+static_assert(sizeof(Vbtable) == 0x8);
 
 // A name list's item, 0x18 bytes: its virtual base at +0x10, whose slot 0
 // deletes the item.
-struct NameItemLayout {
+struct NameItem {
 	vptr vbtable;                      // 0x00, globals::name_item_vbtable: [1] is the base's offset, 0x10
 	gaddr<int8_t> name;                // 0x04, a copy of the list's `name`
 	uint32_t unknown_8;                // 0x08, the list's unknown_20
 	uint32_t tag;                      // 0x0c, the list's tag
 	vptr base_vtable;                  // 0x10, globals::name_item_vtable
-	gaddr<Arena> base_arena;           // 0x14
-};
-struct NameItem : View<NameItem, NameItemLayout> {
-	using View::View;
-	static NameItem from_arena_base(ArenaVirtualBase base) {
-		return civ3::containing<NameItem>(base, static_cast<uint32_t>(offsetof(NameItemLayout, base_vtable)));
+	Arena* base_arena;           // 0x14
+	static NameItem* from_arena_base(ArenaVirtualBase* base) {
+		return civ3::containing<NameItem*>(base, static_cast<uint32_t>(offsetof(NameItem, base_vtable)));
 	}
 	CIV3_FIELDS(vbtable, name, unknown_8, tag, base_vtable, base_arena)
 };
 
 // The choice grid reads its picture through NameItem::name. The list's
 // deleting destructor (0x00402230) receives the virtual base at original +0x18.
-struct PictureItemLayout {
+struct PictureItem {
 	vptr vbtable;
-	gaddr<struct Sprite> picture;
+	struct Sprite* picture;
 	gaddr<char> text;
 	uint32_t kind;
 	uint32_t values[2];
-	embed<ArenaVirtualBase> base;
-};
-
-struct PictureItem : View<PictureItem, PictureItemLayout> {
-	using View::View;
+	ArenaVirtualBase base;
 	CIV3_FIELDS(vbtable, picture, text, kind, values, base)
 };
 
 // A node, 0x1c bytes, in a circle through `next` and `prev`; its virtual
 // base at +0x14, whose slot 0 deletes the node.
-struct NameNodeLayout {
+struct NameNode {
 	vptr vbtable;                      // 0x00, globals::name_node_vbtable: [1] is the base's offset, 0x14
 	int32_t id;                        // 0x04, add's argument
-	gaddr<NameItem> item;              // 0x08
-	gaddr<struct NameNode> next;       // 0x0c
-	gaddr<struct NameNode> prev;       // 0x10
+	NameItem* item;              // 0x08
+	struct NameNode* next;       // 0x0c
+	struct NameNode* prev;       // 0x10
 	vptr base_vtable;                  // 0x14, globals::name_node_vtable
-	gaddr<Arena> base_arena;           // 0x18
-};
-struct NameNode : View<NameNode, NameNodeLayout> {
-	using View::View;
-	static NameNode from_arena_base(ArenaVirtualBase base) {
-		return civ3::containing<NameNode>(base, static_cast<uint32_t>(offsetof(NameNodeLayout, base_vtable)));
+	Arena* base_arena;           // 0x18
+	static NameNode* from_arena_base(ArenaVirtualBase* base) {
+		return civ3::containing<NameNode*>(base, static_cast<uint32_t>(offsetof(NameNode, base_vtable)));
 	}
 	CIV3_FIELDS(vbtable, id, item, next, prev, base_vtable, base_arena)
 };
@@ -85,120 +71,118 @@ struct NameNode : View<NameNode, NameNodeLayout> {
 // with the id it is given and an item, which the list's slot 0 fills with
 // `name` (copied), unknown_20 and `tag`, and appends it; slot 4 frees an
 // item's name. Its virtual base at +0x28.
-struct NameListLayout {
+struct NameList {
 	vptr vtable;                       // 0x00, globals::name_list_vtable
 	vptr vbtable;                      // 0x04
-	gaddr<NameNode> first;             // 0x08, a NameNode, or 0
-	gaddr<NameNode> cursor;            // 0x0c
+	NameNode* first;             // 0x08, a NameNode, or 0
+	NameNode* cursor;            // 0x0c
 	int32_t count;                     // 0x10
 	int32_t index;                     // 0x14, the cursor's
-	gaddr<Arena> arena;                // 0x18, that the nodes and items are made in, or 0
+	Arena* arena;                // 0x18, that the nodes and items are made in, or 0
 	gaddr<int8_t> name;                // 0x1c, what add's item takes
 	Word unknown_20;                   // 0x20
 	uint32_t tag;                      // 0x24
 	vptr base_vtable;                  // 0x28
-	gaddr<Arena> base_arena;           // 0x2c
-};
-struct NameList : View<NameList, NameListLayout> {
-	using View::View;
-	static NameList from_arena_base(ArenaVirtualBase base) {
-		return civ3::containing<NameList>(base, static_cast<uint32_t>(offsetof(NameListLayout, base_vtable)));
+	Arena* base_arena;           // 0x2c
+	static NameList* from_arena_base(ArenaVirtualBase* base) {
+		return civ3::containing<NameList*>(base, static_cast<uint32_t>(offsetof(NameList, base_vtable)));
 	}
 	CIV3_FIELDS(vtable, vbtable, first, cursor, count, index, arena, name, unknown_20, tag, base_vtable, base_arena)
-	CIV3_VIRTUAL(free_item, 4, void(NameItem))
+	CIV3_VIRTUAL(free_item, 4, void(NameItem*))
 
 	// The base class (name_list_base_construct) ends here: a complete one
 	// has its virtual base, an arena object, at this offset, where the list
 	// has its staged fields.
-	static constexpr uint32_t base_size = offsetof(Layout, name);
-	gaddr<void> base_entry() const { return name().ptr(); }
+	static const uint32_t base_size;
+	gaddr<void> base_entry() { return &name; }
 
-	NameNode at_cursor() const { return at_address<NameNode>(cursor().get()); }
+	NameNode* at_cursor() { return civ3::cast<NameNode*>(cursor); }
 	// The cursor's item (name_list_current), which a list with nodes has.
-	NameItem current() const { return *at_cursor().item(); }
+	NameItem* current() { return &*at_cursor()->item; }
 	// The cursor at the first node, where the list has one.
-	void rewind() const {
-		if (count() - 1 >= 0) {
-			index() = 0;
-			cursor() = first().get();
+	void rewind() {
+		if (count - 1 >= 0) {
+			index = 0;
+			cursor = first;
 		}
 	}
 	// The cursor at the next node, its index back to 0 past the last
 	// (name_list_next).
-	void advance() const {
-		if (!first()) return;
-		cursor() = at_cursor().next().get();
-		index() += 1;
-		if (index() == count()) index() = 0;
+	void advance() {
+		if (!first) return;
+		cursor = at_cursor()->next;
+		index += 1;
+		if (index == count) index = 0;
 	}
 };
+inline constexpr uint32_t NameList::base_size = offsetof(NameList, name);
 
 namespace ui {
 
 // The constructor, with `complete` set for a complete object: then also its
 // vbtable and the arena object of its virtual base, which takes the arena
 // of the object being made (object_arena, then cleared). Its `this`.
-NameList name_list_construct(NameList self, int32_t complete);
+NameList* name_list_construct(NameList* self, int32_t complete);
 
 // The clear: each node's item given to the list's slot 4 (its free), then
 // each item and node deleted through its virtual base; the list then
 // empty. A list with no first node is left as it is.
-void name_list_clear(NameList self);
+void name_list_clear(NameList* self);
 
 // The cursor's node taken out: its item given to the list's slot 4 and
 // deleted, the node deleted, the cursor on to the next node.
-void name_list_remove_cursor(NameList self);
+void name_list_remove_cursor(NameList* self);
 
 // The base class's constructor (the list's fields but the staged ones,
 // and the base's vtables), with `complete` set for a complete object: then
 // also its vbtable and the arena object of its virtual base (at base_size),
 // which takes object_arena, then cleared. Its `this`.
-NameList name_list_base_construct(NameList self, int32_t complete);
+NameList* name_list_base_construct(NameList* self, int32_t complete);
 
 // The base's destructor: the base's vtables, the clear, and the index 0.
-void name_list_base_destruct(NameList self);
+void name_list_base_destruct(NameList* self);
 
 // The destructor of its virtual base's arena object (popup_list_destruct):
 // the arena list's, then the object's vtable, and the arena it held made
 // the one being deleted (object_arena).
-void name_list_destruct_base(NameList self);
+void name_list_destruct_base(NameList* self);
 
 // The count.
-int32_t name_list_count(NameList self);
+int32_t name_list_count(NameList* self);
 
 // The cursor at index `at` (from the end for a negative one), with the
 // index of its node: 1, or 0 where the list is too short.
-int32_t name_list_seek(NameList self, int32_t at);
+int32_t name_list_seek(NameList* self, int32_t at);
 
 // The cursor on to the next node (back to index 0 past the last), and that
 // node's item; none for an empty list.
-gaddr<NameItem> name_list_next(NameList self);
+NameItem* name_list_next(NameList* self);
 
 // The cursor's id, or 0 for an empty list.
-int32_t name_list_cursor_id(NameList self);
+int32_t name_list_cursor_id(NameList* self);
 
 // The cursor's name, or none for an empty list.
-gaddr<char> name_list_cursor_name(NameList self);
+gaddr<char> name_list_cursor_name(NameList* self);
 
 // An item of `name`, `value`'s id, `unknown_20` and `tag` added, as the
 // staged fields take it: add's result. Inlined in the original: add is
 // called from `depth` bytes below c.esp, below the caller's frame
 // (civ3::call_at).
-int32_t name_list_add_named(NameList self, gaddr<const char> name, int32_t id, uint32_t unknown_20, uint32_t tag);
+int32_t name_list_add_named(NameList* self, gaddr<const char> name, int32_t id, uint32_t unknown_20, uint32_t tag);
 
 // The list sorted by name, a selection sort that swaps nodes' places
 // (name_list_swap): without case for `mode` 1, else by strcmp.
-void name_list_sort(NameList self, int32_t mode);
+void name_list_sort(NameList* self, int32_t mode);
 
 // The vtable's slots: the item's fill from the staged fields (its name a
 // copy, in the list's arena if it has one; 4 if none is made), and the free
 // of an item's name where the list has no arena.
-int32_t name_list_fill_item(NameList self, NameItem item);
-void name_list_free_item(NameList self, NameItem item);
+int32_t name_list_fill_item(NameList* self, NameItem* item);
+void name_list_free_item(NameList* self, NameItem* item);
 
-uint32_t name_list_add(NameList self, int32_t id);
+uint32_t name_list_add(NameList* self, int32_t id);
 
-uint32_t name_list_add_first(NameList list, gaddr<const char> text, int32_t id, uint32_t metadata, uint32_t tag);
+uint32_t name_list_add_first(NameList* list, gaddr<const char> text, int32_t id, uint32_t metadata, uint32_t tag);
 
 } // namespace ui
 } // namespace civ3
@@ -213,16 +197,16 @@ void name_list_virtual_base_destruct(gaddr<void> base);
 
 namespace civ3::ui {
 
-gaddr<void> name_list_base_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> palette_list_base_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> name_list_base2_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> name_list_base_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> palette_list_base_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> name_list_base2_delete(ArenaVirtualBase* base, uint32_t flags);
 
-uint32_t picture_list_add(NameList self, uint32_t id);
-gaddr<void> arena_object_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> name_node_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> name_item_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> palette_item_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> picture_item_delete(ArenaVirtualBase base, uint32_t flags);
-gaddr<void> name_list_vbase_delete(ArenaVirtualBase base, uint32_t flags);
+uint32_t picture_list_add(NameList* self, uint32_t id);
+gaddr<void> arena_object_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> name_node_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> name_item_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> palette_item_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> picture_item_delete(ArenaVirtualBase* base, uint32_t flags);
+gaddr<void> name_list_vbase_delete(ArenaVirtualBase* base, uint32_t flags);
 
 } // namespace civ3::ui

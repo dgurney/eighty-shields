@@ -16,7 +16,7 @@ namespace civ3::biq {
 // 0x1a72, unknown_1b90 and eruption_period late, and a format before 11.19
 // stops after search_folders. The playable civilizations' two arrays are the
 // count's, through set_playable_civ_count.
-struct GameSetupLayout {
+struct GameSetup {
 	int32_t use_default_rules;         // 0x0000, 1 from reset
 	int32_t default_victory_conditions; // 0x0004, 1 from reset
 	gaddr<int32_t> playable_civs;      // 0x0008, RACE indices: new int[playable_civ_count], -1 at first
@@ -76,9 +76,6 @@ struct GameSetupLayout {
 	int32_t mp_base_time;              // 0x30f4, 24 from reset
 	int32_t mp_city_time;              // 0x30f8, 3 from reset
 	int32_t mp_unit_time;              // 0x30fc, 1 from reset
-};
-struct GameSetup : View<GameSetup, GameSetupLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("GAME");
 	CIV3_FIELDS(use_default_rules, default_victory_conditions, playable_civs, civ_alliances, playable_civ_count,
 	            rules, place_captured_units, auto_place_kings, auto_place_victory_locations, debug_mode,
@@ -100,39 +97,35 @@ struct GameSetup : View<GameSetup, GameSetupLayout> {
 
 namespace game_setup {
 
-uint32_t set_playable_civ_count(GameSetup g, uint32_t count);
-uint32_t destruct(GameSetup g);
-uint32_t reset(GameSetup g);
-int32_t read(GameSetup g, gaddr<CrtFile> file, uint32_t version_bits);
+uint32_t set_playable_civ_count(GameSetup* g, uint32_t count);
+uint32_t destruct(GameSetup* g);
+uint32_t reset(GameSetup* g);
+int32_t read(GameSetup* g, gaddr<CrtFile> file, uint32_t version_bits);
 
 // The alliance of a playable civilization (a RACE record's index): its
 // entry in civ_alliances, 0 for one that is not playable.
-int32_t civ_alliance(GameSetup g, int32_t civ);
+int32_t civ_alliance(GameSetup* g, int32_t civ);
 
 // Whether any playable civilization is in an alliance (an entry of
 // civ_alliances not 0).
-bool has_alliances(GameSetup g);
+bool has_alliances(GameSetup* g);
 
 // Whether a civilization (a RACE record's index) may be played: one of the
 // playable civilizations, or any where the list is empty.
-bool is_playable(GameSetup g, int32_t civ);
+bool is_playable(GameSetup* g, int32_t civ);
 
 // write(file): the record's length and fields (writer.h), as the reader
 // reads the newer format. Returns fseek's result.
-int32_t write(GameSetup g, gaddr<CrtFile> file);
+int32_t write(GameSetup* g, gaddr<CrtFile> file);
 
 } // namespace game_setup
 
 // A culture level's name in the RULE record, 64 bytes each.
-struct CultureLevelNameLayout {
+struct CultureLevelName {
 	FixedString<64> text;
-};
-static_assert(sizeof(CultureLevelNameLayout) == 0x40);
-
-struct CultureLevelName : View<CultureLevelName, CultureLevelNameLayout> {
-	using View::View;
 	CIV3_FIELDS(text)
 };
+static_assert(sizeof(CultureLevelName) == 0x40);
 
 // The RULE section's object, the scenario's at 0x3cdc: a class with a
 // one-slot vtable, the scalar deleting destructor. Its fields are as in the
@@ -140,7 +133,7 @@ struct CultureLevelName : View<CultureLevelName, CultureLevelNameLayout> {
 // spaceship_parts, and culture_level_count, before culture_level_names.
 // Reset clamps most counts and percentages to ranges, which the editor's
 // setters use [guess]; the reader does not.
-struct RulesLayout {
+struct Rules {
 	vptr vtable;                   // 0x000
 	uint32_t unread;                   // 0x004, of the record's length, the bytes not read
 	FixedString<32> city_level_names[3]; // 0x008, town, city and metropolis
@@ -182,7 +175,7 @@ struct RulesLayout {
 	int32_t city_level_defence_bonus[3]; // 0x0f4
 	int32_t city_level_max_size[3];    // 0x100, the metropolis's 1000 in conquests.biq
 	int32_t fortification_defence_bonus; // 0x10c
-	gaddr<CultureLevelName> culture_level_names; // 0x110, new char[culture_level_count * 64]
+	CultureLevelName* culture_level_names; // 0x110, new char[culture_level_count * 64]
 	int32_t border_expansion_multiplier; // 0x114
 	int32_t culture_level_count;       // 0x118
 	int32_t border_factor;             // 0x11c
@@ -192,9 +185,6 @@ struct RulesLayout {
 	int32_t min_research_turns;        // 0x12c
 	int32_t flag_unit;                 // 0x130, a PRTO index
 	int32_t upgrade_cost;              // 0x134
-};
-struct Rules : View<Rules, RulesLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("RULE");
 	CIV3_FIELDS(vtable, unread, city_level_names, spaceship_parts, advanced_barbarian, basic_barbarian,
 	            barbarian_sea_unit, cities_per_army, riot_chance, draft_turn_penalty, shield_cost_in_gold,
@@ -218,15 +208,15 @@ struct Rules : View<Rules, RulesLayout> {
 
 namespace rules {
 
-int32_t read(Rules r, gaddr<CrtFile> f);
+int32_t read(Rules* r, gaddr<CrtFile> f);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Rules r, gaddr<CrtFile> file);
+int32_t write(Rules* r, gaddr<CrtFile> file);
 // The culture level of a total of culture points: the first level i whose
 // border_expansion_multiplier << i is not below it, else the last
 // (culture_level_count - 1, 0 for none).
-int32_t culture_level(Rules r, int32_t points);
+int32_t culture_level(Rules* r, int32_t points);
 
 } // namespace rules
 
@@ -234,9 +224,9 @@ int32_t culture_level(Rules r, int32_t points);
 
 namespace civ3::game {
 
-civ3::biq::GameSetup biq_game_setup_construct(civ3::biq::GameSetup g);
-uint32_t biq_rules_reset(civ3::biq::Rules r);
-uint32_t biq_rules_destruct(civ3::biq::Rules r);
-civ3::biq::Rules biq_rules_scalar_deleting_destructor(civ3::biq::Rules r, uint32_t flags);
+civ3::biq::GameSetup* biq_game_setup_construct(civ3::biq::GameSetup* g);
+uint32_t biq_rules_reset(civ3::biq::Rules* r);
+uint32_t biq_rules_destruct(civ3::biq::Rules* r);
+civ3::biq::Rules* biq_rules_scalar_deleting_destructor(civ3::biq::Rules* r, uint32_t flags);
 
 } // namespace civ3::game

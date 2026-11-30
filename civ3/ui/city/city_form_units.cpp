@@ -67,39 +67,39 @@ namespace {
 
 // The player's city, or another's for anyone outside a network game with
 // the debug bits' 4, which a network game clears.
-bool controls(City city) {
-	if (city.owner() == static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) return true;
+bool controls(City* city) {
+	if (city->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player)) return true;
 	if (civ3::net::is_multiplayer()) return false;
-	Game game = the_game();
-	if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
-	return (game.debug_bits() & 4) == 4;
+	Game* game = &the_game();
+	if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
+	return (game->debug_bits & 4) == 4;
 }
 
-Form list_form(TaggedListBox list) { return list.box().window(); }
+Form* list_form(TaggedListBox* list) { return list->box()->window(); }
 
 void open_pedia(gaddr<const char> key) {
 	civ3::engine::tooltip_hide();
-	civilopedia_open(the_civilopedia(), key, uint8_t{1});
+	civilopedia_open(&the_civilopedia(), key, uint8_t{1});
 }
 
-template <size_t N> bool in_rect(uint32_t, Array<Field<int32_t>, N> rect, int32_t x, int32_t y) {
+template <size_t N> bool in_rect(uint32_t, int32_t (&rect)[N], int32_t x, int32_t y) {
 	static_assert(N == 4);
-	return civ3::get_rect(rect.ptr()).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	return civ3::get_rect(&rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
-bool in_rect(uint32_t, UiRect rect, int32_t x, int32_t y) {
+bool in_rect(uint32_t, UiRect* rect, int32_t x, int32_t y) {
 	return civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 
 // The network message `M` made in the original's frame and sent, with the
 // fields `fill` writes past its head, where the connection is up: its kind
 // is none of the few that go out in any state of it.
-template <class M, class F> void send(MpObject self, F fill) {
-	constexpr uint32_t size = sizeof(typename M::Layout);
-	typename M::Layout storage{};
-	const M message = local_view<M>(storage);
-	net::message_make(message.template as<net::MessageHead>(), M::kind, size, 0u, int32_t{net::to_all});
+template <class M, class F> void send(MpObject* self, F fill) {
+	constexpr uint32_t size = sizeof(M);
+	M storage{};
+	M* message = local_view<M>(storage);
+	net::message_make(civ3::cast<net::MessageHead*>(message), M::kind, size, 0u, int32_t{net::to_all});
 	fill(message);
-	if (self.started()) civ3::net::message_send(static_cast<int32_t>(0), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(8));
+	if (self->started()) civ3::net::message_send(static_cast<int32_t>(0), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(8));
 }
 
 // The commands of the units' menu, as unit_can_perform_command and
@@ -123,62 +123,62 @@ enum ImprovementItem : int32_t {
 
 } // namespace
 
-void mp_send_work_tile(MpObject self, City city, int32_t index) {
-	const City cy = city;
-	const int32_t id = cy.id();
-	const uint32_t owner = cy.owner();
-	send<MpWorkTile>(self, [&](MpWorkTile m) {
-		m.owner() = owner;
-		m.index() = index;
-		m.city() = id;
+void mp_send_work_tile(MpObject* self, City* city, int32_t index) {
+	City* cy = city;
+	const int32_t id = cy->id;
+	const uint32_t owner = cy->owner;
+	send<MpWorkTile>(self, [&](MpWorkTile* m) {
+		m->owner = owner;
+		m->index = index;
+		m->city = id;
 	});
 }
 
-void mp_send_sell_improvement(MpObject self, int32_t city, int32_t building, uint32_t flag) {
-	send<MpSellImprovement>(self, [&](MpSellImprovement m) {
-		m.city() = city;
-		m.building() = building;
-		m.flag() = static_cast<uint8_t>(flag);
+void mp_send_sell_improvement(MpObject* self, int32_t city, int32_t building, uint32_t flag) {
+	send<MpSellImprovement>(self, [&](MpSellImprovement* m) {
+		m->city = city;
+		m->building = building;
+		m->flag = static_cast<uint8_t>(flag);
 	});
 }
 
-void mp_send_clear_queue(MpObject self, int32_t city) {
-	send<MpClearQueue>(self, [&](MpClearQueue m) { m.city() = city; });
+void mp_send_clear_queue(MpObject* self, int32_t city) {
+	send<MpClearQueue>(self, [&](MpClearQueue* m) { m->city = city; });
 }
 
-bool city_form_click_tile(CityForm self, int32_t x, int32_t y) {
+bool city_form_click_tile(CityForm* self, int32_t x, int32_t y) {
 	// The tile under the mouse, locals whose addresses the original passes
 	// on.
 
 	civ3::storage_t<int32_t> tile_y_storage{};
 	civ3::storage_t<int32_t> tile_x_storage{};
 	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	const auto city = [&] { return City(self.city()); };
+	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	// The player's city, or another's with the debug bits' 8; a network
 	// game clears the bits' 4 and 8 first.
-	if (city().owner() != static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) {
-		Game game = the_game();
-		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
-		if ((game.debug_bits() & 8) != 8) return false;
+	if (city()->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player)) {
+		Game* game = &the_game();
+		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
+		if ((game->debug_bits & 8) != 8) return false;
 	}
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(civ3::the_main_screen(), x, y, tile_x.ptr(), tile_y.ptr())))
+	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), x, y, tile_x.ptr(), tile_y.ptr())))
 		return false;
-	const Map map = the_map();
+	Map* map = &the_map();
 	const int32_t tx = tile_x.get(), ty = tile_y.get();
-	if (tx < 0 || tx >= map.width() || ty < 0 || ty >= map.height()) return false;
-	const int32_t k = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::neighbor_index(the_map(), int32_t{city().x()}, int32_t{city().y()}, tx, ty, 0x15)));
+	if (tx < 0 || tx >= map->width || ty < 0 || ty >= map->height) return false;
+	const int32_t k = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::neighbor_index(&the_map(), int32_t{city()->x}, int32_t{city()->y}, tx, ty, 0x15)));
 	if (k >= 0x15 || k < 0) return false;
 	if (civ3::net::is_multiplayer()) {
-		mp_send_work_tile(the_mp_object(), *self.city(), k);
+		mp_send_work_tile(&the_mp_object(), self->city, k);
 		return true;
 	}
 	civ3::game::play_sound_effect(0xa);
 	city_toggle_tile(city(), k);
-	self.as<::civ3::Window>().refresh();
+	civ3::cast<::civ3::Window*>(self)->refresh();
 	return true;
 }
 
-void city_form_left_up(CityForm self, int32_t x, int32_t y) {
+void city_form_left_up(CityForm* self, int32_t x, int32_t y) {
 	// The pointer's place on the screen, locals whose addresses the
 	// original passes on (and whose results it does not read).
 	constexpr uint32_t depth = 0x18;
@@ -186,60 +186,60 @@ void city_form_left_up(CityForm self, int32_t x, int32_t y) {
 	civ3::storage_t<int32_t> screen_y_storage{};
 	civ3::storage_t<int32_t> screen_x_storage{};
 	Local<int32_t> screen_x = civ3::local_view<int32_t>(screen_x_storage), screen_y = civ3::local_view<int32_t>(screen_y_storage);
-	if (!controls(City(self.city()))) return;
-	const auto redraw = [&] { self.as<::civ3::Window>().refresh(); };
+	if (!controls(civ3::cast<City*>(self->city))) return;
+	const auto redraw = [&] { civ3::cast<::civ3::Window*>(self)->refresh(); };
 	const auto close_queue = [&] {
-		list_form(self.queue_list()).as<::civ3::Window>().close();
-		self.queue_shown() = 0;
+		civ3::cast<::civ3::Window*>(list_form(&self->queue_list))->close();
+		self->queue_shown = 0;
 		redraw();
 	};
-	self.queue_window().as<::civ3::Window>().close();
-	if (self.list_shown()) {
-		const TaggedListBox list = self.production_list();
-		if (const gaddr<uint32_t> values = list.values()) crt::operator_delete(values);
-		list.values() = nullptr;
-		list_box_clear(list.box());
-		self.list_shown() = 0;
-		if (civ3::engine::window_shown(list_form(self.queue_list()).as<civ3::Window>()) && self.queue_shown()) close_queue();
+	civ3::cast<::civ3::Window*>(self->queue_window)->close();
+	if (self->list_shown) {
+		TaggedListBox* list = &self->production_list;
+		if (const gaddr<uint32_t> values = list->values) crt::operator_delete(values);
+		list->values = nullptr;
+		list_box_clear(list->box());
+		self->list_shown = 0;
+		if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(list_form(&self->queue_list))) && self->queue_shown) close_queue();
 	}
-	if (self.queue_shown()) close_queue();
+	if (self->queue_shown) close_queue();
 	civ3::engine::tooltip_hide();
 	screen_x = x;
 	screen_y = y;
-	civ3::engine::window_to_screen(self.as<civ3::Window>(), screen_x.ptr(), screen_y.ptr());
+	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(self), screen_x.ptr(), screen_y.ptr());
 	if (city_form_click_tile(self, x, y)) return;
-	const civ3::Array<civ3::Field<int32_t>, 4> box = self.citizens_box();
+	auto& box = self->citizens_box;
 	if (!in_rect(depth, box, x, y)) return;
-	const int32_t index = city_citizen_at(City(self.city()), x, y, civ3::cast<UiRect>(box));
-	const City city(self.city());
-	const Citizen citizen(city.citizens().object(index).as<Citizen>());
+	const int32_t index = city_citizen_at(civ3::cast<City*>(self->city), x, y, civ3::cast<UiRect*>(box));
+	City* city(self->city);
+	Citizen* citizen(civ3::cast<Citizen*>(city->citizens.object(index)));
 	if (!citizen) return;
-	city_cycle_specialist_type(city, x, y, citizen, self.as<Window>());
+	city_cycle_specialist_type(city, x, y, citizen, civ3::cast<Window*>(self));
 	city_form_citizen_tip(self, x, y, true, true);
 }
 
-void city_form_right_click(CityForm self, int32_t x, int32_t y) {
+void city_form_right_click(CityForm* self, int32_t x, int32_t y) {
 	// The rectangle of a part of the screen tested and the region's
 	// detail, locals whose addresses the original passes on.
 	constexpr uint32_t depth = 0x28;
-	civ3::storage_t<UiRect> rect_storage{};
-	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect rect_storage{};
+	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
 	civ3::storage_t<uint32_t> detail_storage{};
 	const gaddr<uint32_t> detail = civ3::local_view<uint32_t>(detail_storage).ptr();
-	const auto city = [&] { return City(self.city()); };
+	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	if (!controls(city())) return;
 	civ3::engine::tooltip_hide();
 	// The screen's middle's offset, where its parts are drawn.
-	const int32_t left = (civ3::the_scenario().screen_width() - self.background().width()) / 2;
-	const int32_t top = (civ3::the_scenario().screen_height() - self.background().height()) / 2;
-	const int32_t region = region_map_at(self.window().regions(), x, y, detail, gaddr<uint32_t>(nullptr));
+	const int32_t left = (civ3::the_scenario().screen_width - self->background.width) / 2;
+	const int32_t top = (civ3::the_scenario().screen_height - self->background.height) / 2;
+	const int32_t region = region_map_at(&self->window()->regions, x, y, detail, gaddr<uint32_t>(nullptr));
 	const auto pedia = [&](gaddr<const char> key) { open_pedia(key); };
 	switch (region) {
 	case 3:
-		if (city().yields()[1]) return pedia(::source_literals::str_gcon_corruption.ptr());
+		if (city()->yields[1]) return pedia(::source_literals::str_gcon_corruption.ptr());
 		break;
 	case 7:
-		if (city().yields()[2]) return pedia(::source_literals::str_gcon_corruption.ptr());
+		if (city()->yields[2]) return pedia(::source_literals::str_gcon_corruption.ptr());
 		break;
 	case 8: return pedia(::civ3::source_literals::str_gcon_food.ptr());
 	case 9: return pedia(::civ3::source_literals::str_gcon_shields.ptr());
@@ -248,25 +248,25 @@ void city_form_right_click(CityForm self, int32_t x, int32_t y) {
 	case 12: return pedia(::civ3::source_literals::str_gcon_happy_faces.ptr());
 	default: break;
 	}
-	const civ3::Array<civ3::Field<int32_t>, 4> citizens = self.citizens_box();
+	auto& citizens = self->citizens_box;
 	if (in_rect(depth, citizens, x, y)) {
-		const uint32_t index = static_cast<uint32_t>(city_citizen_at(City(self.city()), x, y, civ3::cast<UiRect>(citizens)));
-		id_list::object(city().citizens(), static_cast<int32_t>(index));
+		const uint32_t index = static_cast<uint32_t>(city_citizen_at(civ3::cast<City*>(self->city), x, y, civ3::cast<UiRect*>(citizens)));
+		id_list::object(&city()->citizens, static_cast<int32_t>(index));
 		return pedia(::source_literals::str_gcon_moods.ptr());
 	}
-	if (in_rect(depth, self.units_box(), x, y)) {
+	if (in_rect(depth, self->units_box, x, y)) {
 		const int32_t row = city_form_unit_row_at(self, x, y);
 		if (row >= 0) {
-			city_form_unit_menu(self, x, y, self.first_unit_row() + row);
+			city_form_unit_menu(self, x, y, self->first_unit_row + row);
 			return;
 		}
 	}
-	if (in_rect(depth, self.culture_box(), x, y)) pedia(::civ3::source_literals::str_gcon_culture.ptr());
+	if (in_rect(depth, self->culture_box, x, y)) pedia(::civ3::source_literals::str_gcon_culture.ptr());
 	const auto box = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
-		rect.left() = l;
-		rect.top() = t;
-		rect.right() = r;
-		rect.bottom() = b;
+		rect->left = l;
+		rect->top = t;
+		rect->right = r;
+		rect->bottom = b;
 		return in_rect(depth, rect, x, y);
 	};
 	if (box(left, top, left + 0x12e, top + 0x57)) return pedia(::civ3::source_literals::str_gcon_resources_strategic.ptr());
@@ -274,43 +274,43 @@ void city_form_right_click(CityForm self, int32_t x, int32_t y) {
 		if (x > left + 0xd6 && x < left + 0x10e) return pedia(::civ3::source_literals::str_gcon_happy_faces.ptr());
 		return pedia(::civ3::source_literals::str_gcon_resources_luxury.ptr());
 	}
-	if (box(self.commerce_box()[0], self.commerce_box()[1], left + 0x300, self.units_box()[1]))
+	if (box(self->commerce_box[0], self->commerce_box[1], left + 0x300, self->units_box[1]))
 		return pedia(::civ3::source_literals::str_gcon_commerce.ptr());
 	if (box(left + 0x11a, top + 0x1fe, left + 0x38e, top + 0x22c)) return pedia(::civ3::source_literals::str_gcon_shields.ptr());
 	if (box(left + 0x11a, top + 0x22e, left + 0x383, top + 0x25c)) return pedia(::civ3::source_literals::str_gcon_food.ptr());
 	if (box(left + 0x9b, top + 0x2cb, left + 0x118, top + 0x2ff)) return pedia(::source_literals::str_gcon_pollution.ptr());
-	if (in_rect(depth, self.hurry_box(), x, y)) pedia(::source_literals::str_gcon_hurry_production.ptr());
+	if (in_rect(depth, self->hurry_box, x, y)) pedia(::source_literals::str_gcon_hurry_production.ptr());
 }
 
-void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row) {
+void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 	// The context menu and the slot of the units' walk on the tile, locals
 	// whose addresses the original passes on.
-	civ3::storage_t<ContextMenu> menu_storage{};
-	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
+	ContextMenu menu_storage{};
+	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
 	civ3::storage_t<int32_t> slot_storage{};
 	Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
-	const auto city = [&] { return City(self.city()); };
+	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	context_menu_construct(menu);
 	get_popup_form();
-	const int32_t units = map::count_units_at(int32_t{city().x()}, int32_t{city().y()}, 0u, -1, -1, -1);
+	const int32_t units = map::count_units_at(int32_t{city()->x}, int32_t{city()->y}, 0u, -1, -1, -1);
 	if (units == 0 || row > units - 1) {
 		context_menu_destruct(menu);
 		return;
 	}
 	// The unit of the row: the tile's `row`th unit of the list, or where the
 	// walk finds none, the slot it ends on taken for one.
-	const Map map = the_map();
-	const int32_t cx = city().x(), cy = city().y();
-	Unit unit(0);
+	Map* map = &the_map();
+	const int32_t cx = city()->x, cy = city()->y;
+	Unit* unit(0);
 	bool found = false;
 	if (map::in_bounds(map, cx, cy)) {
-		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(cy) + ((static_cast<uint32_t>(cx) & 0xffff) >> 1)) & 0xffff);
-		const Tile tile = map::tile(map, index);
-		const uint32_t first = static_cast<uint32_t>(tile.get_unit());
-		int32_t id = tile_units::get(the_tile_units(), static_cast<int32_t>(first), slot.ptr());
+		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(cy) + ((static_cast<uint32_t>(cx) & 0xffff) >> 1)) & 0xffff);
+		Tile* tile = map::tile(map, index);
+		const uint32_t first = static_cast<uint32_t>(tile->get_unit());
+		int32_t id = tile_units::get(&the_tile_units(), static_cast<int32_t>(first), slot.ptr());
 		int32_t k = 0;
 		while (id != -1) {
-			const Unit object = Unit(the_unit_list().object(id).as<Unit>());
+			Unit* object = civ3::cast<Unit*>(the_unit_list().object(id));
 			if (object) {
 				if (k == row) {
 					unit = object;
@@ -319,40 +319,40 @@ void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row) {
 				}
 				++k;
 			}
-			const TileUnits list = the_tile_units();
+			TileUnits* list = &the_tile_units();
 			const int32_t at = slot.get();
-			if (list.slots() && at >= 0 && at <= list.last()) {
-				slot = list.slots()[at].next();
-				id = list.slots()[at].unit();
+			if (list->slots && at >= 0 && at <= list->last) {
+				slot = list->slots[at].next;
+				id = list->slots[at].unit;
 			} else {
 				slot = -1;
-				id = list.no_unit();
+				id = list->no_unit;
 			}
 		}
 	}
-	if (!found) unit = civ3::Word(slot.get()).view<Unit>();
+	if (!found) unit = civ3::Word(slot.get()).view<Unit*>();
 	context_menu_create(menu, nullptr);
 	if (!units::containing_army(unit)) {
 		bool any = false;
 		int32_t items = 0;
 		const auto add = [&](int32_t id, gaddr<char> text) {
-			context_menu_add_item(menu, id, text.as<int8_t>(), false, Sprite::none());
+			context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
 		};
 		const auto can = [&](uint32_t command) { return units::can_perform_command(unit, command); };
 		// Woken where it sleeps or fortifies or is not the unit chosen;
 		// fortified; disbanded; upgraded, named with its new type.
-		if (unit.state() != 0 || civ3::the_main_screen().current_unit().get() != unit) {
-			add(wake, self.garrison_texts()[1]);
+		if (unit->state != 0 || civ3::the_main_screen().current_unit != unit) {
+			add(wake, self->garrison_texts[1]);
 			any = true;
 			items = 1;
 		}
-		if (unit.state() != 1 && can(fortify_command)) {
-			add(fortify, self.garrison_texts()[2]);
+		if (unit->state != 1 && can(fortify_command)) {
+			add(fortify, self->garrison_texts[2]);
 			any = true;
 			++items;
 		}
 		if (can(disband_command)) {
-			add(disband, self.garrison_texts()[3]);
+			add(disband, self->garrison_texts[3]);
 			any = true;
 			++items;
 		}
@@ -362,10 +362,10 @@ void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row) {
 				civ3::temp_str().append(cstr::view(chars(text)));
 			};
 			civ3::temp_str()[0] = 0;
-			append(self.garrison_texts()[4].get());
+			append(self->garrison_texts[4]);
 			append(::civ3::source_literals::str_space.ptr());
 			const int32_t type = static_cast<int32_t>(static_cast<uint32_t>(civ3::units::upgrade_type(unit)));
-			append(civ3::the_scenario().unit_types()[type].name().ptr());
+			append(civ3::the_scenario().unit_types[type].name.ptr());
 			add(upgrade, civ3::temp_str().ptr());
 			++items;
 		}
@@ -374,36 +374,36 @@ void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row) {
 			const int32_t chosen = context_menu_chosen(menu);
 			if (chosen < ContextMenu::capacity && chosen >= 0) {
 				const auto issue = [&](uint32_t command) {
-					main_screen_issue_command(the_main_screen(), command, unit);
+					main_screen_issue_command(&the_main_screen(), command, unit);
 				};
-				switch (menu.items()[chosen].id()) {
+				switch (menu->items[chosen].id) {
 				case wake:
 					if (civ3::net::is_multiplayer())
-						net::unit_wake(the_mp_object(), unit);
+						net::unit_wake(&the_mp_object(), unit);
 					else
 						civ3::units::select(unit);
 					break;
 				case fortify:
 					if (civ3::net::is_multiplayer())
-						net::send_unit_command(the_mp_object(), unit.id(), fortify_command);
+						net::send_unit_command(&the_mp_object(), unit->id, fortify_command);
 					else
 						issue(fortify_command);
 					break;
 				case disband:
 					if (civ3::net::is_multiplayer()) {
-						if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::ui::main_screen_confirm_disband(civ3::the_main_screen(), unit))) != 0))
-							net::send_unit_command(the_mp_object(), unit.id(), disband_command);
+						if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::ui::main_screen_confirm_disband(&civ3::the_main_screen(), unit))) != 0))
+							net::send_unit_command(&the_mp_object(), unit->id, disband_command);
 					} else {
 						issue(disband_command);
 						// Its rows back to the first, as the scroll bar's change
 						// to 0 would.
-						self.scroll_units(0, 0);
+						self->scroll_units(0, 0);
 					}
 					break;
 				case upgrade:
 					if (civ3::net::is_multiplayer()) {
-						if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::ui::main_screen_confirm_upgrade(civ3::the_main_screen(), unit))) != 0))
-							net::send_unit_command(the_mp_object(), unit.id(), upgrade_command);
+						if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::ui::main_screen_confirm_upgrade(&civ3::the_main_screen(), unit))) != 0))
+							net::send_unit_command(&the_mp_object(), unit->id, upgrade_command);
 					} else {
 						issue(upgrade_command);
 					}
@@ -414,28 +414,28 @@ void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row) {
 			}
 		}
 	}
-	self.as<::civ3::Window>().paint();
+	civ3::cast<::civ3::Window*>(self)->paint();
 	context_menu_destruct(menu);
 }
 
-void city_form_improvement_popup(CityForm self, int32_t building) {
+void city_form_improvement_popup(CityForm* self, int32_t building) {
 	// The context menu, the popup of the sale's question and the pointer's
 	// place, locals whose addresses the original passes on.
-	civ3::storage_t<ContextMenu> menu_storage{};
-	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
+	ContextMenu menu_storage{};
+	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
 
 	civ3::storage_t<int32_t> pointer_y_storage{};
 	civ3::storage_t<int32_t> pointer_x_storage{};
 	const Local<int32_t> pointer_x = civ3::local_view<int32_t>(pointer_x_storage), pointer_y = civ3::local_view<int32_t>(pointer_y_storage);
-	civ3::storage_t<GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup popup_storage{};
+	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
 	const auto label = [&](uint32_t offset) {
-		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)].get());
+		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
 	const auto add = [&](int32_t id, gaddr<char> text) {
-		context_menu_add_item(menu, id, text.as<int8_t>(), false, Sprite::none());
+		context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
 	};
-	const Civilopedia pedia = the_civilopedia();
+	Civilopedia* pedia = &the_civilopedia();
 	// A choice of "Civilopedia: <name>", the name the improvement's or the
 	// Civilopedia entry's of a key.
 	const auto pedia_choice = [&](int32_t id, gaddr<const char> name) {
@@ -444,42 +444,42 @@ void city_form_improvement_popup(CityForm self, int32_t building) {
 	};
 	const auto entry_name = [&](gaddr<const char> key) {
 		civ3::temp_str()[0] = 0;
-		const int32_t entry = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::civilopedia_find_key(the_civilopedia(), key)));
+		const int32_t entry = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::civilopedia_find_key(&the_civilopedia(), key)));
 		// The entries' array of pointers.
-		const CivilopediaEntry e = pedia.entry(entry);
+		CivilopediaEntry* e = pedia->entry(entry);
 		return civilopedia_entry_name(e);
 	};
 	context_menu_construct(menu);
 	context_menu_create(menu, nullptr);
 	const uint32_t b = static_cast<uint32_t>(building);
-	if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::has_unprotected_improvement(civ3::City(self.city()), static_cast<int32_t>(b)))) != 0)) add(sell, label(labels::sell));
-	const auto record = [&] { return civ3::the_scenario().buildings()[b]; };
+	if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::has_unprotected_improvement(civ3::cast<civ3::City*>(self->city), static_cast<int32_t>(b)))) != 0)) add(sell, label(labels::sell));
+	const auto record = [&]() -> auto& { return civ3::the_scenario().buildings[b]; };
 	civ3::temp_str()[0] = 0;
-	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_s_colon_s.ptr(), civ3::crt::string_arg(label(labels::civilopedia)), civ3::crt::string_arg(record().name().ptr()));
+	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_s_colon_s.ptr(), civ3::crt::string_arg(label(labels::civilopedia)), civ3::crt::string_arg(record().name.ptr()));
 	add(improvement_entry, civ3::temp_str().ptr());
-	if (record().happy_all_cities() > 0 || record().happy() > 0)
+	if (record().happy_all_cities > 0 || record().happy > 0)
 		pedia_choice(happy_faces_entry, entry_name(::civ3::source_literals::str_gcon_happy_faces.ptr()));
-	if (record().maintenance() > 0) pedia_choice(maintenance_entry, entry_name(::civ3::source_literals::str_gcon_maintenance.ptr()));
-	if (record().culture() > 0) pedia_choice(culture_entry, entry_name(::civ3::source_literals::str_gcon_culture.ptr()));
-	civ3::engine::window_from_pointer(self.as<civ3::Window>(), pointer_x.ptr(), pointer_y.ptr());
+	if (record().maintenance > 0) pedia_choice(maintenance_entry, entry_name(::civ3::source_literals::str_gcon_maintenance.ptr()));
+	if (record().culture > 0) pedia_choice(culture_entry, entry_name(::civ3::source_literals::str_gcon_culture.ptr()));
+	civ3::engine::window_from_pointer(civ3::cast<civ3::Window*>(self), pointer_x.ptr(), pointer_y.ptr());
 	context_menu_open(menu, pointer_x.get(), pointer_y.get(), 0);
 	const int32_t chosen = context_menu_chosen(menu);
 	if (chosen < ContextMenu::capacity && chosen >= 0) {
-		switch (menu.items()[chosen].id()) {
+		switch (menu->items[chosen].id) {
 		case sell: {
 			// Its sale, when the player answers the question's first choice.
 			construct_game_popup(popup);
-			const int32_t gold = cities::improvement_gold(City(self.city()), b);
+			const int32_t gold = cities::improvement_gold(civ3::cast<City*>(self->city), b);
 			engine::text_param_int(0, gold);
-			const int32_t shields = cities::improvement_shields(City(self.city()), b);
+			const int32_t shields = cities::improvement_shields(civ3::cast<City*>(self->city), b);
 			engine::text_param_int(1, shields);
-			popup.as<Popup>().set_script_text(civ3::script_path().ptr(), ::source_literals::str_improvement_scrap.ptr(), -1, 0, 0, 0);
-			if (popup_show(popup.popup(), 0, 0) == 0) {
+			civ3::cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_improvement_scrap.ptr(), -1, 0, 0, 0);
+			if (popup_show(&popup->popup, 0, 0) == 0) {
 				if (civ3::net::is_multiplayer())
-					mp_send_sell_improvement(the_mp_object(), City(self.city()).id(), building, 1u);
+					mp_send_sell_improvement(&the_mp_object(), civ3::cast<City*>(self->city)->id, building, 1u);
 				else
-					cities::sell_improvement(City(self.city()), building, 1u);
-				self.as<::civ3::Window>().refresh();
+					cities::sell_improvement(civ3::cast<City*>(self->city), building, 1u);
+				civ3::cast<::civ3::Window*>(self)->refresh();
 			}
 			game_popup_destruct(popup);
 			break;
@@ -507,40 +507,40 @@ namespace {
 // The player's city, or another's outside a network game with the debug
 // bits' 4, of the city the screen shows.
 bool controls_shown() {
-	const civ3::City city(civ3::the_city_form().city().get());
-	if (city.owner() == static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) return true;
+	civ3::City* city(civ3::the_city_form().city);
+	if (city->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player)) return true;
 	if (civ3::net::is_multiplayer()) return false;
-	civ3::Game game = civ3::the_game();
-	if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
-	return (game.debug_bits() & 4) == 4;
+	civ3::Game* game = &civ3::the_game();
+	if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
+	return (game->debug_bits & 4) == 4;
 }
 
 } // namespace
 
 // The improvements list's click (its form's slot 0x80, `this` its form): the
 // popup of the row's improvement.
-void civ3::ui::improvements_list_click(const Form form, uint32_t, uint32_t) {
+void civ3::ui::improvements_list_click(Form* form, uint32_t, uint32_t) {
 	if (!controls_shown()) return;
-	const civ3::TaggedListBox list = civ3::containing<civ3::TaggedListBox>(form, civ3::TaggedListBox::form_at);
-	const int32_t id = civ3::ui::list_box_selected_id(list.box().base());
-	civ3::ui::city_form_improvement_popup(civ3::the_city_form(), id);
+	civ3::TaggedListBox* list = civ3::containing<civ3::TaggedListBox*>(form, civ3::TaggedListBox::form_at);
+	const int32_t id = civ3::ui::list_box_selected_id(list->box()->base());
+	civ3::ui::city_form_improvement_popup(&civ3::the_city_form(), id);
 	return;
 }
 // The production button's right click (its slot 0x80): its tip at once,
 // then the Civilopedia's entry of what the city builds.
-uint32_t civ3::ui::city_production_button_right_click(Button button, uint32_t x, uint32_t y) {
+uint32_t civ3::ui::city_production_button_right_click(Button* button, uint32_t x, uint32_t y) {
 	if (!controls_shown()) return 0u;
-	civ3::ui::button_show_tip_now(button.as<civ3::Control>(), static_cast<int32_t>(x), static_cast<int32_t>(y));
-	const civ3::City city(civ3::the_city_form().city().get());
-	const civ3::CityOrder order = city.order();
-	const civ3::Civilopedia pedia = civ3::the_civilopedia();
-	if (order.type() == civ3::City::improvement) {
-		const gaddr<char> key = civ3::the_scenario().buildings()[static_cast<uint32_t>(order.id())].civilopedia().ptr();
+	civ3::ui::button_show_tip_now(civ3::cast<civ3::Control*>(button), static_cast<int32_t>(x), static_cast<int32_t>(y));
+	civ3::City* city(civ3::the_city_form().city);
+	civ3::CityOrder* order = &city->order;
+	civ3::Civilopedia* pedia = &civ3::the_civilopedia();
+	if (order->type == civ3::City::improvement) {
+		const gaddr<char> key = civ3::the_scenario().buildings[static_cast<uint32_t>(order->id)].civilopedia.ptr();
 		civ3::ui::civilopedia_open(pedia, key, uint8_t{1});
 		return 0u;
 	}
-	if (order.type() == civ3::City::unit) {
-		const gaddr<char> key = civ3::the_scenario().unit_types()[static_cast<uint32_t>(order.id())].civilopedia_entry().ptr();
+	if (order->type == civ3::City::unit) {
+		const gaddr<char> key = civ3::the_scenario().unit_types[static_cast<uint32_t>(order->id)].civilopedia_entry.ptr();
 		civ3::ui::civilopedia_open(pedia, key, uint8_t{1});
 		return 0u;
 	}

@@ -8,8 +8,8 @@
 #include "civ3/guest/override.h"
 
 uint32_t civ3::engine::engine_radio_sprites_shutdown() {
-	const civ3::Array<civ3::Sprite, 3> sprites = engine_check_box_sprites();
-	civ3::engine::sprite_release(sprites[0]);
-	civ3::engine::sprite_release(sprites[2]);
-	return (civ3::engine::sprite_release(sprites[1]), 0u);
+	auto& sprites = engine_check_box_sprites();
+	civ3::engine::sprite_release(&sprites[0]);
+	civ3::engine::sprite_release(&sprites[2]);
+	return (civ3::engine::sprite_release(&sprites[1]), 0u);
 }

@@ -51,17 +51,17 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 // records 0 to 3.
 constexpr int32_t regular = 1, veteran = 2, most_experienced = 3;
 
-bool on_screen(const City& city) {
-	return int32_t{city.owner()} == civ3::game::the_interface().screen_player();
+bool on_screen(City* city) {
+	return int32_t{city->owner} == civ3::game::the_interface().screen_player();
 }
 // Whether the city has a building, not obsolete for its owner, of the flag.
-bool has_with(const City& city, uint32_t flag) {
+bool has_with(City* city, uint32_t flag) {
 	bool found = false;
-	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
+	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		if (!civ3::cities::has_improvement(city, b, true)) continue;
-		if (!(civ3::scenario::building(b).flags() & flag)) continue;
-		const int32_t tech = civ3::scenario::building(b).obsolete_by();
-		if (tech < 0 || !civ3::players::has_tech(civ3::player(city.owner()), tech)) found = true;
+		if (!(civ3::scenario::building(b)->flags & flag)) continue;
+		const int32_t tech = civ3::scenario::building(b)->obsolete_by;
+		if (tech < 0 || !civ3::players::has_tech(civ3::player(city->owner), tech)) found = true;
 	}
 	return found;
 }
@@ -72,9 +72,9 @@ namespace civ3::cities {
 
 // A veteran of a building for its class, a regular else; a type of no class
 // of the three is regular.
-int32_t unit_experience(City city, gaddr<UnitType> type) {
+int32_t unit_experience(City* city, UnitType* type) {
 	uint32_t flag;
-	switch (UnitType(type).unit_class()) {
+	switch (type->unit_class) {
 	case 0: flag = Building::veteran_land_units; break;
 	case 1: flag = Building::veteran_sea_units; break;
 	case 2: flag = Building::veteran_air_units; break;
@@ -87,23 +87,23 @@ int32_t unit_experience(City city, gaddr<UnitType> type) {
 // difficulty's quelled citizens, ask the first resisting citizen again
 // whether it resists; the screen's player hears how many stopped where some
 // still resist.
-void quell_resistance(City city) {
-	const IdList zs = city.citizens();
+void quell_resistance(City* city) {
+	IdList* zs = &city->citizens;
 	int32_t resisting = 0;
-	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const Citizen z(zs.object(i).as<Citizen>());
-		if (z && z.status()) ++resisting;
+	for (int32_t i = 0; i <= zs->last; ++i) {
+		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		if (z && z->status) ++resisting;
 	}
-	const int32_t per_unit = civ3::the_scenario().difficulties()[
-		civ3::player(city.owner()).difficulty()].quelled_citizens();
-	const int32_t units = map::count_units_at(int32_t{city.x()}, int32_t{city.y()}, quelling_units, -1, 0, -1);
+	const int32_t per_unit = civ3::the_scenario().difficulties[
+		civ3::player(city->owner)->difficulty].quelled_citizens;
+	const int32_t units = map::count_units_at(int32_t{city->x}, int32_t{city->y}, quelling_units, -1, 0, -1);
 	const auto tries = static_cast<int32_t>(static_cast<uint32_t>(units) * static_cast<uint32_t>(per_unit));
 	int32_t ended = 0;
 	for (int32_t k = 0; k < tries; ++k) {
 		if (resisting <= 0) return;
-		for (int32_t i = 0; i <= zs.last(); ++i) {
-			const Citizen z(zs.object(i).as<Citizen>());
-			if (!z || !z.status()) continue;
+		for (int32_t i = 0; i <= zs->last; ++i) {
+			Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+			if (!z || !z->status) continue;
 			if (!citizens::update_resistance(z, false)) {
 				--resisting;
 				++ended;
@@ -113,44 +113,44 @@ void quell_resistance(City city) {
 	}
 	if (resisting <= 0 || ended <= 0 || !on_screen(city)) return;
 	civ3::engine::text_param_int(0, ended);
-	civ3::game::the_interface().map_message(city.x(), city.y(), ::source_literals::str_resistancequelled.ptr(), static_cast<int32_t>(message_pause));
+	civ3::game::the_interface().map_message(city->x, city->y, ::source_literals::str_resistancequelled.ptr(), static_cast<int32_t>(message_pause));
 }
 
 // Each building it has, not obsolete, that makes a unit counts its timer up
 // to its frequency, then makes the unit where the city has the building's
 // resources, of the experience of the city's buildings, which the screen's
 // player hears of.
-void produce_units(City city) {
-	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
+void produce_units(City* city) {
+	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		if (!has_improvement(city, b, true)) continue;
-		const int32_t tech = civ3::scenario::building(b).obsolete_by();
-		if (tech >= 0 && players::has_tech(player(city.owner()), tech)) continue;
-		const Building bldg = civ3::scenario::building(b);
-		if (!(bldg.flags() & Building::produces_unit)) continue;
-		Field<int32_t> timer = city.timers()[b];
-		if (timer < bldg.unit_frequency() - 1) {
+		const int32_t tech = civ3::scenario::building(b)->obsolete_by;
+		if (tech >= 0 && players::has_tech(player(city->owner), tech)) continue;
+		Building* bldg = civ3::scenario::building(b);
+		if (!(bldg->flags & Building::produces_unit)) continue;
+		int32_t& timer = city->timers()[b];
+		if (timer < bldg->unit_frequency - 1) {
 			timer += 1;
 			continue;
 		}
-		const int32_t type = bldg.unit_produced();
+		const int32_t type = bldg->unit_produced;
 		if (type == -1) continue;
 		bool has = true;
 		for (uint32_t k = 0; k < 2 && has; ++k) {
-			const int32_t r = bldg.required_resources()[k];
+			const int32_t r = bldg->required_resources[k];
 			if (r != -1 && !has_resource(city, r)) has = false;
 		}
 		if (!has) continue;
 		timer = 0;
-		const Unit u = civ3::players::spawn_unit(player(city.owner()), type, city.x(), city.y(), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+		Unit* u = civ3::players::spawn_unit(player(city->owner), type, city->x, city->y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 		if (!u) continue;
-		const auto record = civ3::the_scenario().unit_types()[type];
-		const int32_t level = unit_experience(city, record.ptr().as<UnitType>());
-		u.experience() = level < 0 ? 0 : level > most_experienced ? most_experienced : level;
+		auto& record = civ3::the_scenario().unit_types[type];
+		const int32_t level = unit_experience(city, &record);
+		u->experience = level < 0 ? 0 : level > most_experienced ? most_experienced : level;
 		if (!on_screen(city)) continue;
-		civ3::engine::text_param_string(0, bldg.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::engine::text_param_string(2, record.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::game::the_interface().map_message(city.x(), city.y(), ::source_literals::str_bldg_prods_unit.ptr(), static_cast<int32_t>(message_pause));
+		civ3::engine::text_param_string(0, bldg->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(2, record.name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::game::the_interface().map_message(city->x, city->y, ::source_literals::str_bldg_prods_unit.ptr(), static_cast<int32_t>(message_pause));
 	}
 }
 
@@ -160,33 +160,33 @@ void produce_units(City city) {
 // 0x24 3 [guess: as set_state's end of orders sets 1], nothing queued; with
 // `random_start`, from a frame at random below the attack's count. The
 // third argument is not read. The calls are below its two pushes.
-void animation_setup(City city, int32_t kind, bool random_start, uint32_t) {
+void animation_setup(City* city, int32_t kind, bool random_start, uint32_t) {
 	constexpr int32_t facing = 5;
-	const Animation a = city.animation();
-	if (a.holds_art() && city.animation_id()) {
-		engine::unit_animation_release(the_unit_art(), a);
-		city.animation_id() = 0;
+	Animation* a = &city->animation;
+	if (a->holds_art && city->animation_id) {
+		engine::unit_animation_release(&the_unit_art(), a);
+		city->animation_id = 0;
 	}
-	city.animation_id() = kind;
-	animations::load_effect(the_unit_art(), a, kind);
-	a.tile_x() = city.x();
-	a.tile_y() = city.y();
+	city->animation_id = kind;
+	animations::load_effect(&the_unit_art(), a, kind);
+	a->tile_x = city->x;
+	a->tile_y = city->y;
 	// The map's pixels of the tile, halved as the original divides them.
 	const auto px = [](int32_t v, int shift) { return static_cast<int32_t>(static_cast<uint32_t>(v) << shift) / 2; };
-	engine::animation_set_position(a, px(city.x(), 7), px(city.y(), 6));
-	animations::set_target(a, px(city.x(), 7), px(city.y(), 6));
-	a.direction() = facing;
+	engine::animation_set_position(a, px(city->x, 7), px(city->y, 6));
+	animations::set_target(a, px(city->x, 7), px(city->y, 6));
+	a->direction = facing;
 	if (!random_start) return;
-	a.kind() = Animation::attack;
-	const int32_t frames = animations::art_frame_count(a.info().get().as<civ3::UnitTypeArt>(), int32_t{Animation::attack});
+	a->kind = Animation::attack;
+	const int32_t frames = animations::art_frame_count(civ3::cast<civ3::UnitTypeArt*>(a->info), int32_t{Animation::attack});
 	const auto drawn = static_cast<int32_t>(civ3::crt::rand());
 	// The count is the art's info's (art_frame_count), which nothing here
 	// keeps above 0; the original divides in the guest.
 	if (frames == 0) civ3::divide_error("city_animation_setup");
-	a.frame() = drawn % frames;
+	a->frame = drawn % frames;
 	// The original clears it through a 4-byte setter that the linker folded
 	// with method_set_dword_at_8 (0x00403cc0), of the object at its 4.
-	a.queued_kind() = 0;
+	a->queued_kind = 0;
 }
 
 // Its turn (C3X's City_do_upkeep): its citizens put to work, its culture
@@ -201,35 +201,35 @@ void animation_setup(City city, int32_t kind, bool random_start, uint32_t) {
 // plague's animation released where the plague is over; the aerial view
 // redrawn where it shows the city; and the city screen opened where a popup
 // asked to zoom to it.
-void do_upkeep(City city) {
+void do_upkeep(City* city) {
 	// Its status bit that the upkeep clears [what: not known], and the
 	// plague's animation.
 	constexpr uint32_t status_4 = 4;
 	constexpr int32_t plague_animation = 0xb;
 	zoom_to_city() = 0;
-	city.assign_citizens(0);
+	city->assign_citizens(0);
 	if (culture_flip(city)) return;
-	city.status() &= ~status_4;
-	city.teleports() = 0;
-	city.draft_count() = 0;
-	const auto count_down = [](auto f) {
+	city->status &= ~status_4;
+	city->teleports = 0;
+	city->draft_count = 0;
+	const auto count_down = [](auto& f) {
 		if (f > 0) f = f - 1;
 	};
-	count_down(city.draft_unhappy_turns());
-	count_down(city.rush_unhappy_turns());
-	count_down(city.propaganda_unhappy());
+	count_down(city->draft_unhappy_turns);
+	count_down(city->rush_unhappy_turns);
+	count_down(city->propaganda_unhappy);
 	produce_units(city);
-	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
-		if (!(civ3::scenario::building(b).characteristics() & Building::small_wonder)) continue;
-		if (civ3::player(city.owner()).small_wonders_announced()[b]) continue;
+	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
+		if (!(civ3::scenario::building(b)->characteristics & Building::small_wonder)) continue;
+		if (civ3::player(city->owner)->small_wonders_announced[b]) continue;
 		if (!can_build_improvement(city, b, 1u)) continue;
-		civ3::player(city.owner()).small_wonders_announced()[b] = 1;
+		civ3::player(city->owner)->small_wonders_announced[b] = 1;
 		if (!on_screen(city) || static_cast<uint8_t>(civ3::net::is_multiplayer())) continue;
-		civ3::engine::text_param_string(0, civ3::scenario::building(b).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(0, civ3::scenario::building(b)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::game::the_interface().notice(::source_literals::str_summary_new_small_wonder.ptr(), civ3::game::NoticeAction::none);
 	}
-	for (int32_t i = 0; i <= city.citizens().last(); ++i) {
-		const Citizen z{city.citizens().object(i).as<Citizen>()};
+	for (int32_t i = 0; i <= city->citizens.last; ++i) {
+		Citizen* z{civ3::cast<Citizen*>(city->citizens.object(i))};
 		if (z) citizens::assimilate(z);
 	}
 	quell_resistance(city);
@@ -238,32 +238,32 @@ void do_upkeep(City city) {
 	meltdown(city);
 	disorder(city);
 	celebration(city);
-	if (city.status() & City::civil_disorder) {
-		city.yields()[City::food_eaten] = city.tile_yields()[0];
+	if (city->status & City::civil_disorder) {
+		city->yields[City::food_eaten] = city->tile_yields[0];
 	} else {
 		const int32_t resisting = resisting_citizens(city, -1);
-		city.yields()[City::food_eaten] = static_cast<int32_t>(static_cast<uint32_t>(city.population().size() - resisting) *
-		                                                       static_cast<uint32_t>(civ3::the_scenario().rules().food_per_citizen()));
+		city->yields[City::food_eaten] = static_cast<int32_t>(static_cast<uint32_t>(city->population.size - resisting) *
+		                                                       static_cast<uint32_t>(civ3::the_scenario().rules.food_per_citizen));
 	}
-	city.yields()[City::food_surplus] = static_cast<int32_t>(static_cast<uint32_t>(city.tile_yields()[0]) - static_cast<uint32_t>(city.yields()[City::food_eaten]));
+	city->yields[City::food_surplus] = static_cast<int32_t>(static_cast<uint32_t>(city->tile_yields[0]) - static_cast<uint32_t>(city->yields[City::food_eaten]));
 	recompute_production(city);
 	recompute_commerce(city);
 	recompute_happiness(city);
 	grow(city);
-	if (city.population().size() == 0) return;
-	const int32_t id = civ3::player(city.owner()).id();
-	if (!(civ3::the_game().human_players() & 1u << (static_cast<uint32_t>(id) & 31))) {
-		city.sell_replaced();
-		city.ai_manage();
+	if (city->population.size == 0) return;
+	const int32_t id = civ3::player(city->owner)->id;
+	if (!(civ3::the_game().human_players & 1u << (static_cast<uint32_t>(id) & 31))) {
+		city->sell_replaced();
+		city->ai_manage();
 	}
 	do_production(city);
-	if (city.population().size() == 0) return;
+	if (city->population.size == 0) return;
 	update_culture(city);
-	if (!city.ctpg().infected() && city.animation_id() == plague_animation) {
-		engine::unit_animation_release(the_unit_art(), city.animation());
-		city.animation_id() = 0;
+	if (!city->ctpg.infected && city->animation_id == plague_animation) {
+		engine::unit_animation_release(&the_unit_art(), &city->animation);
+		city->animation_id = 0;
 	}
-	if (civ3::game::the_interface().aerial_city() == city && !civ3::the_scenario().game_setup().unknown_1a72().get())
+	if (civ3::game::the_interface().aerial_city() == city && !civ3::the_scenario().game_setup.unknown_1a72)
 		civ3::game::the_interface().refresh(civ3::game::Screen::aerial);
 	if (civ3::zoom_to_city())
 		civ3::game::the_interface().open_city(city, 0);

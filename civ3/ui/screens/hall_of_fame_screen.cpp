@@ -86,47 +86,47 @@ constexpr int32_t check_x = 0x26e, check_y = 0x62, check_label_x = 0x282, check_
 constexpr uint32_t black = 0x80000000u, white = 0x80007fffu, hovered_color = 0x80005960u, chosen_color = 0x800001d7u;
 
 // The label `k`'s text.
-gaddr<char> label(const HallOfFame& self, uint32_t k) { return self.labels()[k].ptr(); }
+gaddr<char> label(HallOfFame* self, uint32_t k) { return self->labels[static_cast<int32_t>(k)].ptr(); }
 
 // A civilization's (RACE record's) name for the screen, its noun, and for
 // the order, its name.
-int32_t civilization_count() { return civ3::the_scenario().civilization_count(); }
+int32_t civilization_count() { return civ3::the_scenario().civilization_count; }
 
 // The originals' strcpy into temp_str, and strcat onto it.
 void to_temp(gaddr<char> src) { civ3::temp_str().assign(cstr::view(chars(src))); }
 
-void style(Surface surface, uint32_t color) {
+void style(Surface* surface, uint32_t color) {
 	civ3::engine::surface_set_style0(surface, color, 0xffffffffu, 2, 2);
 }
-void set_font(Surface surface, DrawingFont font) {
-	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
+void set_font(Surface* surface, DrawingFont* font) {
+	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
 }
-DrawingFont font(uint32_t size, uint32_t style_bits = 0) {
+DrawingFont* font(uint32_t size, uint32_t style_bits = 0) {
 	return civ3::ui::font_get(static_cast<int32_t>(size), static_cast<int32_t>(style_bits));
 }
 // temp_str drawn at (x, y), in the surface's font or in `with`.
-void draw_temp(Surface surface, int32_t x, int32_t y) {
+void draw_temp(Surface* surface, int32_t x, int32_t y) {
 	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
 }
-void draw_temp_with(Surface surface, DrawingFont with, int32_t x, int32_t y) {
+void draw_temp_with(Surface* surface, DrawingFont* with, int32_t x, int32_t y) {
 	civ3::engine::surface_draw_text_at(surface, with, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(civ3::temp_str().size()));
 }
 
-void refresh(const HallOfFame& self) { self.as<::civ3::Window>().refresh(); }
+void refresh(HallOfFame* self) { civ3::cast<::civ3::Window*>(self)->refresh(); }
 // The form closed as its button, its key and its corner close it.
-void close(const HallOfFame& self) {
-	self.as<::civ3::Window>().end_modal();
-	self.as<::civ3::Window>().close();
+void close(HallOfFame* self) {
+	civ3::cast<::civ3::Window*>(self)->end_modal();
+	civ3::cast<::civ3::Window*>(self)->close();
 }
 
 // The nodes of a list from its first, counted with its cursor, which ends
 // at none.
-int32_t count_nodes(const HighScoreList& list) {
+int32_t count_nodes(HighScoreList* list) {
 	int32_t n = 0;
-	list.cursor().set(list.first().get());
-	while (list.cursor()) {
+	list->cursor = list->first;
+	while (list->cursor) {
 		++n;
-		list.cursor().set(list.cursor()->next());
+		list->cursor = list->cursor->next;
 	}
 	return n;
 }
@@ -151,62 +151,62 @@ enum class Column { score, name, civilization, difficulty, victory };
 int32_t order(Column column, gaddr<const void> a_at, gaddr<const void> b_at) {
 	civ3::FixedString<0x48> first{};
 	civ3::FixedString<0x48> second{};
-	const HighScore a = *deref(a_at.as<const gaddr<HighScore>>());
-	const auto b = [&] { return HighScore(*deref(b_at.as<const gaddr<HighScore>>())); };
+	HighScore* a = &*deref(a_at.as<HighScore*>());
+	const auto b = [&]() -> HighScore* { return deref(b_at.as<HighScore*>()); };
 	const auto by_text = [&](auto text_of) {
 		ui::spell_out_umlauts(first.ptr(), gaddr<const char>(text_of(a)));
 		ui::spell_out_umlauts(second.ptr(), gaddr<const char>(text_of(b())));
 		return compare_text(first.data(), second.data());
 	};
 	switch (column) {
-	case Column::score: return sign(b().score(), a.score());
+	case Column::score: return sign(b()->score, a->score);
 	case Column::difficulty:
-		if (const int32_t r = sign(b().difficulty(), a.difficulty())) return r;
-		return sign(b().score(), a.score());
+		if (const int32_t r = sign(b()->difficulty, a->difficulty)) return r;
+		return sign(b()->score, a->score);
 	case Column::name:
-		if (const int32_t r = by_text([](const HighScore& s) { return s.name().ptr(); })) return r;
-		return sign(b().score(), a.score());
+		if (const int32_t r = by_text([](HighScore* s) { return s->name.ptr(); })) return r;
+		return sign(b()->score, a->score);
 	case Column::civilization:
-		if (const int32_t r = by_text([&](const HighScore& s) {
-			    return civ3::scenario::civilization(s.race()).get_name();
+		if (const int32_t r = by_text([&](HighScore* s) {
+			    return civ3::scenario::civilization(s->race)->get_name();
 		    }))
 			return r;
-		return sign(b().score(), a.score());
+		return sign(b()->score, a->score);
 	case Column::victory:
-		if (const int32_t r = by_text([&](const HighScore& s) {
-			    return label(the_hall_of_fame(), HallOfFame::first_victory + static_cast<uint32_t>(s.victory()));
+		if (const int32_t r = by_text([&](HighScore* s) {
+			    return label(&the_hall_of_fame(), HallOfFame::first_victory + static_cast<uint32_t>(s->victory));
 		    }))
 			return r;
-		if (const int32_t r = sign(a.won(), b().won())) return r;
-		return sign(b().score(), a.score());
+		if (const int32_t r = sign(a->won, b()->won)) return r;
+		return sign(b()->score, a->score);
 	}
 	return 0;
 }
 
 } // namespace
 
-bool hall_set_up(HallOfFame self) {
+bool hall_set_up(HallOfFame* self) {
 
-	civ3::storage_t<Surface> surface_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	const Scenario scenario = the_scenario();
+	Surface surface_storage{};
+	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	Scenario* scenario = &the_scenario();
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	const gaddr<char> art =
 	    paths::scenario_resolve(scenario, ::source_literals::str_hall_of_fame_background.ptr().as<const char>(), true);
-	civ3::engine::pcx_read(surface, art, civ3::Palette::none(), 0, 0x100, 2);
-	civ3::engine::sprite_from_surface(self.background(), surface, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1, 1);
-	const int32_t sw = civ3::the_scenario().screen_width(), sh = civ3::the_scenario().screen_height();
-	civ3::engine::window_create(self.as<civ3::Form>(), static_cast<uint32_t>((sw - width) / 2), static_cast<uint32_t>((sh - height) / 2), static_cast<uint32_t>(width), static_cast<uint32_t>(height), nullptr, 0x20, civ3::the_main_screen().as<civ3::Window>(), civ3::Window(0), engine::WindowFrameMetrics(0));
-	civ3::engine::window_set_host(self.as<civ3::Window>());
-	civ3::engine::window_show(self.as<civ3::Window>());
-	civ3::engine::window_set_host(civ3::the_main_screen().as<civ3::Window>());
-	civ3::engine::window_show(civ3::the_main_screen().as<civ3::Window>());
+	civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
+	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1, 1);
+	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
+	civ3::engine::window_create(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>((sw - width) / 2), static_cast<uint32_t>((sh - height) / 2), static_cast<uint32_t>(width), static_cast<uint32_t>(height), nullptr, 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_set_host(civ3::cast<civ3::Window*>(self));
+	civ3::engine::window_show(civ3::cast<civ3::Window*>(self));
+	civ3::engine::window_set_host(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
+	civ3::engine::window_show(civ3::cast<civ3::Window*>(civ3::the_main_screen()));
 	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) deref(label(self, k).as<uint8_t>()) = 0;
 	civ3::engine::text_reader_init(reader, HallOfFame::label_size);
-	const gaddr<const char> labels_file(::civ3::image_strings::labels_file().get());
+	const gaddr<const char> labels_file(::civ3::image_strings::labels_file());
 	const gaddr<char> labels = paths::scenario_resolve(scenario, labels_file, true);
 	if (civ3::engine::text_reader_open(reader, labels, ::source_literals::str_hall_of_fame_win.ptr()) == 0)
 		for (uint32_t k = 0; k < HallOfFame::label_count; ++k) {
@@ -215,90 +215,90 @@ bool hall_set_up(HallOfFame self) {
 		}
 	civ3::engine::text_reader_close(reader);
 	civ3::engine::surface_release(surface);
-	self.all_checked() = 0;
-	self.cleared() = 0;
-	const Button button = self.button();
-	const Sprite close_sprite = close_button_sprites()[0];
-	ui::button_create(button, gaddr<const char>(nullptr), 0, button_x, button_y, int32_t{close_sprite.width()}, int32_t{close_sprite.height()}, self.ptr(), 0u);
-	button.images()[0] = close_sprite;
-	button.images()[1] = close_button_sprites()[1];
-	button.images()[2] = close_button_sprites()[2];
-	const Surface part = self.form().surface();
+	self->all_checked = 0;
+	self->cleared = 0;
+	Button* button = &self->button;
+	Sprite* close_sprite = &close_button_sprites()[0];
+	ui::button_create(button, gaddr<const char>(nullptr), 0, button_x, button_y, int32_t{close_sprite->width}, int32_t{close_sprite->height}, self, 0u);
+	button->images[0] = close_sprite;
+	button->images[1] = &close_button_sprites()[1];
+	button->images[2] = &close_button_sprites()[2];
+	Surface* part = &self->form.surface;
 	for (int32_t k = 0; k < civilization_count() - 1; ++k) {
-		const HallRect box = self.civilizations()[k];
-		box.left() = civilization_x(k);
-		const gaddr<const char> name = (civ3::scenario::civilization(k + 1)).get_noun();
-		box.right() = static_cast<int32_t>(civ3::engine::surface_text_width(part, name)) + box.left();
-		box.top() = civilization_y(k);
-		box.bottom() = civilization_y(k) + civilizations_row;
+		HallRect* box = &self->civilizations[k];
+		box->left = civilization_x(k);
+		const gaddr<const char> name = (civ3::scenario::civilization(k + 1))->get_noun();
+		box->right = static_cast<int32_t>(civ3::engine::surface_text_width(part, name)) + box->left;
+		box->top = civilization_y(k);
+		box->bottom = civilization_y(k) + civilizations_row;
 	}
 	for (uint32_t k = 0; k < HallOfFame::head_count; ++k) {
 		const int32_t h = static_cast<int32_t>(civ3::engine::surface_baseline_height(part));
 		const int32_t w = static_cast<int32_t>(civ3::engine::surface_text_width(part, label(self, HallOfFame::first_head + k)));
-		const HallRect head = self.heads()[k];
-		head.left() = head_x[k];
-		head.top() = heads_y;
-		head.right() = w + head_x[k];
-		head.bottom() = h + heads_y;
+		HallRect* head = &self->heads[k];
+		head->left = head_x[k];
+		head->top = heads_y;
+		head->right = w + head_x[k];
+		head->bottom = h + heads_y;
 	}
-	const auto set = [](const HallRect& r, int32_t left, int32_t top, int32_t right, int32_t bottom) {
-		r.left() = left;
-		r.right() = right;
-		r.top() = top;
-		r.bottom() = bottom;
+	const auto set = [](HallRect* r, int32_t left, int32_t top, int32_t right, int32_t bottom) {
+		r->left = left;
+		r->right = right;
+		r->top = top;
+		r->bottom = bottom;
 	};
-	set(self.check_box(), check_x, check_y, 0x27e, 0x72);
-	set(self.close_box(), 0x2da, 0x16, 0x34c, 0x66);
-	self.column() = 0;
-	self.reversed() = 0;
+	set(&self->check_box, check_x, check_y, 0x27e, 0x72);
+	set(&self->close_box, 0x2da, 0x16, 0x34c, 0x66);
+	self->column = 0;
+	self->reversed = 0;
 	scores_read(self);
-	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 	civ3::engine::surface_destruct(surface);
 	return true;
 }
 
-void hall_show(HallOfFame self) {
+void hall_show(HallOfFame* self) {
 	hall_set_up(self);
-	ui::window_open(self.as<Window>(), 0u);
+	ui::window_open(civ3::cast<Window*>(self), 0u);
 	civ3::ui::close_popups(0);
-	self.as<::civ3::Window>().run(0, 0, 0);
+	civ3::cast<::civ3::Window*>(self)->run(0, 0, 0);
 }
 
-void hall_draw(HallOfFame self) {
-	const Surface surface = self ? Surface(self.form().surface()) : Surface::none();
-	civ3::engine::opengl_init(the_line_renderer(), surface);
-	civ3::engine::form_clear(self.as<civ3::Form>(), white);
-	civ3::engine::sprite_draw(self.background(), surface, 0, 0, civ3::Palette(0));
+void hall_draw(HallOfFame* self) {
+	Surface* surface = self ? civ3::cast<Surface*>(self->form.surface) : nullptr;
+	civ3::engine::opengl_init(&the_line_renderer(), surface);
+	civ3::engine::form_clear(civ3::cast<civ3::Form*>(self), white);
+	civ3::engine::sprite_draw(&self->background, surface, 0, 0, nullptr);
 	hall_draw_title(self);
 	hall_draw_civilizations(self);
 	hall_draw_table(self);
 	// The original's tail jump to the button's draw.
-	self.button().as<::civ3::Window>().refresh();
+	civ3::cast<::civ3::Window*>(self->button)->refresh();
 }
 
-void hall_draw_title(HallOfFame self) {
-	const Surface surface = self.form().surface();
-	civ3::storage_t<civ3::Clip> rect_storage{};
-	const civ3::Clip rect = civ3::local_view<civ3::Clip>(rect_storage);
+void hall_draw_title(HallOfFame* self) {
+	Surface* surface = &self->form.surface;
+	civ3::Clip rect_storage{};
+	civ3::Clip* rect = civ3::local_view<civ3::Clip>(rect_storage);
 	set_font(surface, font(0x18));
 	style(surface, black);
 	to_temp(label(self, HallOfFame::title));
-	rect.left() = 0xf7;
-	rect.top() = 0x1a;
-	rect.right() = 0x309;
-	rect.bottom() = 0x34;
+	rect->left = 0xf7;
+	rect->top = 0x1a;
+	rect->right = 0x309;
+	rect->bottom = 0x34;
 	civ3::engine::text_spread(civ3::temp_str().ptr(), HallOfFame::label_size, 0x20, 2);
 	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect, static_cast<uint32_t>(civ3::temp_str().size()));
-	const Sprite check = check_box_sprites()[self.all_checked() ? 2 : 0];
-	civ3::engine::sprite_draw(check, surface, static_cast<uint32_t>(check_x), static_cast<uint32_t>(check_y), civ3::Palette(0));
+	Sprite* check = &check_box_sprites()[self->all_checked ? 2 : 0];
+	civ3::engine::sprite_draw(check, surface, static_cast<uint32_t>(check_x), static_cast<uint32_t>(check_y), nullptr);
 	style(surface, black);
 	to_temp(label(self, HallOfFame::check_box_label));
 	draw_temp_with(surface, font(0xc), check_label_x, check_label_y);
 }
 
-void hall_draw_civilizations(HallOfFame self) {
-	const Surface surface = self.form().surface();
+void hall_draw_civilizations(HallOfFame* self) {
+	Surface* surface = &self->form.surface;
 	to_temp(label(self, HallOfFame::civilizations_head));
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	style(surface, black);
@@ -307,70 +307,70 @@ void hall_draw_civilizations(HallOfFame self) {
 	style(surface, black);
 	set_font(surface, font(0xc));
 	for (int32_t k = 0; k < civilization_count() - 1; ++k) {
-		const uint32_t color = self.hovered() == k                      ? hovered_color
-		                       : self.shown_civilizations()[k] != 0 ? chosen_color
+		const uint32_t color = self->hovered == k                      ? hovered_color
+		                       : self->shown_civilizations[k] != 0 ? chosen_color
 		                                                                 : black;
 		style(surface, color);
 		civ3::temp_str()[0] = 0;
-		civ3::temp_append((civ3::scenario::civilization(k + 1)).get_noun());
+		civ3::temp_append((civ3::scenario::civilization(k + 1))->get_noun());
 		draw_temp(surface, civilization_x(k), civilization_y(k));
 	}
 }
 
-void hall_draw_table(HallOfFame self) {
-	const Surface surface = self.form().surface();
-	const LineRenderer gl = the_line_renderer();
+void hall_draw_table(HallOfFame* self) {
+	Surface* surface = &self->form.surface;
+	LineRenderer* gl = &the_line_renderer();
 	hall_draw_heads(self);
-	const DrawingFont rows_font = font(0xc);
+	DrawingFont* rows_font = font(0xc);
 	hall_fill_shown(self);
-	const HighScoreList shown = self.shown();
+	HighScoreList* shown = &self->shown;
 	int32_t rows = count_nodes(shown);
 	if (rows < most_rows) rows = count_nodes(shown);
 	else rows = most_rows;
 	set_font(surface, rows_font);
-	shown.cursor().set(shown.first().get());
+	shown->cursor = shown->first;
 	int32_t y = first_row;
-	for (int32_t rank = 1; rank < rows + 1; ++rank, y += row_step, shown.cursor().set(shown.cursor()->next())) {
-		const HighScore s = *shown.cursor();
-		if (s.race() >= civilization_count()) continue;
+	for (int32_t rank = 1; rank < rows + 1; ++rank, y += row_step, shown->cursor = shown->cursor->next) {
+		HighScore* s = &*shown->cursor;
+		if (s->race >= civilization_count()) continue;
 		civ3::engine::opengl_set_opacity(gl, 0x80);
 		civ3::engine::opengl_set_line_width(gl, 6);
-		const biq::Civilization civ = civ3::scenario::civilization(s.race());
-		civ3::engine::opengl_set_color(gl, biq::civilization::civ_color(civ, int32_t{civ.unique_colour()}));
+		biq::Civilization* civ = civ3::scenario::civilization(s->race);
+		civ3::engine::opengl_set_color(gl, biq::civilization::civ_color(civ, int32_t{civ->unique_colour}));
 		for (const int32_t below : {-6, 0, 6, 0xc})
 			civ3::engine::opengl_draw_line(gl, 0xb2, static_cast<uint32_t>(y + below), 0x34a, static_cast<uint32_t>(y + below));
 		const int32_t text_y = y - 3;
 		crt::write_decimal(civ3::temp_str().ptr().as<char>(), rank);
 		civ3::temp_append(label(self, HallOfFame::rank_suffix));
 		draw_temp_with(surface, rows_font, rank_x, text_y);
-		crt::write_decimal(civ3::temp_str().ptr().as<char>(), s.score());
+		crt::write_decimal(civ3::temp_str().ptr().as<char>(), s->score);
 		draw_temp_with(surface, rows_font, head_x[0], text_y);
-		to_temp(s.name().ptr());
+		to_temp(s->name.ptr());
 		civ3::engine::surface_draw_wrapped_at(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(head_x[1]), static_cast<uint32_t>(text_y), static_cast<uint32_t>(name_width));
 		civ3::temp_str()[0] = 0;
-		civ3::temp_append(civ.get_noun());
+		civ3::temp_append(civ->get_noun());
 		draw_temp_with(surface, rows_font, head_x[2], text_y);
-		to_temp(civ3::the_scenario().difficulties()[s.difficulty()].name().ptr());
+		to_temp(civ3::the_scenario().difficulties[s->difficulty].name.ptr());
 		draw_temp_with(surface, rows_font, head_x[3], text_y);
-		to_temp(label(self, HallOfFame::first_victory + static_cast<uint32_t>(s.victory())));
-		if (s.won() == 0 || s.won() == 1) {
+		to_temp(label(self, HallOfFame::first_victory + static_cast<uint32_t>(s->victory)));
+		if (s->won == 0 || s->won == 1) {
 			civ3::temp_append(::civ3::source_literals::str_space.ptr());
-			civ3::temp_append(label(self, s.won() ? HallOfFame::win : HallOfFame::loss));
+			civ3::temp_append(label(self, s->won ? HallOfFame::win : HallOfFame::loss));
 		}
 		draw_temp_with(surface, rows_font, head_x[4], text_y);
 	}
 }
 
-void hall_draw_heads(HallOfFame self) {
-	const Surface surface = self.form().surface();
+void hall_draw_heads(HallOfFame* self) {
+	Surface* surface = &self->form.surface;
 	// A font asked for and not used.
 	font(0xc, 4);
 	style(surface, chosen_color);
 	to_temp(label(self, HallOfFame::rank_head));
 	draw_temp(surface, rank_x, heads_y);
 	for (uint32_t k = 0; k < HallOfFame::head_count; ++k) {
-		const bool hovered = self.hovered() == HallOfFame::head(static_cast<int32_t>(k));
-		const bool chosen = self.column() == static_cast<int32_t>(k);
+		const bool hovered = self->hovered == HallOfFame::head(static_cast<int32_t>(k));
+		const bool chosen = self->column == static_cast<int32_t>(k);
 		uint32_t color;
 		if (k < 3) color = hovered ? hovered_color : chosen ? chosen_color : black;
 		else if (hovered) color = civ3::engine::color_from_rgb(0xb4, 0x5e, 0);
@@ -384,80 +384,80 @@ void hall_draw_heads(HallOfFame self) {
 	style(surface, civ3::engine::color_from_rgb(0, 0, 0));
 }
 
-void hall_fill_shown(HallOfFame self) {
-	const HighScoreList scores = self.scores(), shown = self.shown();
+void hall_fill_shown(HallOfFame* self) {
+	HighScoreList* scores = &self->scores, *shown = &self->shown;
 	int32_t n = count_nodes(scores);
-	scores.cursor().set(scores.first().get());
-	shown.cursor().set(shown.first().get());
-	while (shown.cursor()) {
-		shown.cursor().set(shown.cursor()->next());
-		if (const HighScore first = HighScore(shown.first().get())) first.delete_instance(1);
-		shown.first().set(shown.cursor().get());
+	scores->cursor = scores->first;
+	shown->cursor = shown->first;
+	while (shown->cursor) {
+		shown->cursor = shown->cursor->next;
+		if (HighScore* first = civ3::cast<HighScore*>(shown->first)) first->delete_instance(1);
+		shown->first = shown->cursor;
 	}
 	const auto checked = [&] {
 		int32_t k = 0;
 		for (uint32_t i = 0; i < 32; ++i)
-			if (self.shown_civilizations()[i]) ++k;
+			if (self->shown_civilizations[i]) ++k;
 		return k;
 	};
 	if (checked() != 0 && checked() != 32) {
 		// Each score of a civilization checked: box k is RACE record k + 1's.
 		for (; n > 0; --n) {
 			for (int32_t k = 0; k < 32; ++k)
-				if (k + 1 == scores.cursor()->race() && self.shown_civilizations()[k])
-					scores_insert(shown, *scores.cursor());
-			scores.cursor().set(scores.cursor()->next());
+				if (k + 1 == scores->cursor->race && self->shown_civilizations[k])
+					scores_insert(shown, scores->cursor);
+			scores->cursor = scores->cursor->next;
 		}
 	} else {
 		for (; n > 0; --n) {
-			scores_insert(shown, *scores.cursor());
-			scores.cursor().set(scores.cursor()->next());
+			scores_insert(shown, scores->cursor);
+			scores->cursor = scores->cursor->next;
 		}
 	}
-	scores_sort(shown, int32_t{self.column()}, int32_t{self.reversed()});
+	scores_sort(shown, int32_t{self->column}, int32_t{self->reversed});
 }
 
-void scores_insert(HighScoreList list, HighScore from) {
-	const HighScore node = HighScore(crt::operator_new(uint32_t{sizeof(HighScoreLayout)}).as<HighScore>());
+void scores_insert(HighScoreList* list, HighScore* from) {
+	HighScore* node = civ3::cast<HighScore*>(crt::operator_new(uint32_t{sizeof(HighScore)}));
 	if (node) {
-		node.vtable() = CIV3_VTABLE(high_score_vtable);
-		node.name().assign(from.name().view());
-		node.race() = from.race().get();
-		node.victory() = from.victory().get();
-		node.score() = from.score().get();
-		node.difficulty() = from.difficulty().get();
-		node.won() = from.won().get();
-		node.next() = 0;
+		node->vtable = CIV3_VTABLE(high_score_vtable);
+		node->name.assign(from->name.view());
+		node->race = from->race;
+		node->victory = from->victory;
+		node->score = from->score;
+		node->difficulty = from->difficulty;
+		node->won = from->won;
+		node->next = 0;
 	}
-	if (!list.first()) {
-		list.first().set(node);
+	if (!list->first) {
+		list->first = node;
 		return;
 	}
 	// The place before the first of a score not above the new one's.
-	HighScore before = HighScore::none();
-	list.cursor().set(list.first().get());
+	HighScore* before = nullptr;
+	list->cursor = list->first;
 	do {
-		if (list.cursor()->score() <= node.score()) break;
-		before = *list.cursor();
-		list.cursor().set(list.cursor()->next());
-	} while (list.cursor());
+		if (list->cursor->score <= node->score) break;
+		before = list->cursor;
+		list->cursor = list->cursor->next;
+	} while (list->cursor);
 	if (!before) {
-		node.next() = list.cursor().get();
-		list.first().set(node);
+		node->next = list->cursor;
+		list->first = node;
 		return;
 	}
-	if (list.cursor()) node.next() = list.cursor().get();
-	before.next() = node;
+	if (list->cursor) node->next = list->cursor;
+	before->next = node;
 }
 
-void scores_sort(HighScoreList list, int32_t column, int32_t reversed) {
+void scores_sort(HighScoreList* list, int32_t column, int32_t reversed) {
 	int32_t n = 0;
-	if (!list.first()) return;
-	for (HighScore s = *list.first(); s; s = *s.next()) ++n;
+	if (!list->first) return;
+	for (HighScore* s = &*list->first; s; s = s->next) ++n;
 	if (n <= 0) return;
-	const gaddr<gaddr<HighScore>> nodes = crt::operator_new(static_cast<uint32_t>(n) * sizeof(gaddr<HighScore>)).as<gaddr<HighScore>>();
+	const gaddr<HighScore*> nodes = crt::operator_new(static_cast<uint32_t>(n) * sizeof(HighScore*)).as<HighScore*>();
 	int32_t k = 0;
-	for (HighScore s = *list.first(); s; s = *s.next()) deref(nodes.plus(k++)) = s;
+	for (HighScore* s = &*list->first; s; s = s->next) deref(nodes.plus(k++)) = s;
 	const crt::SortCompare orders[5][2] = {
 	    {crt::SortCompare(code_of<&order_score>()), crt::SortCompare(code_of<&order_score_reverse>())},
 	    {crt::SortCompare(code_of<&order_name>()), crt::SortCompare(code_of<&order_name_reverse>())},
@@ -465,111 +465,111 @@ void scores_sort(HighScoreList list, int32_t column, int32_t reversed) {
 	    {crt::SortCompare(code_of<&order_difficulty>()), crt::SortCompare(code_of<&order_difficulty_reverse>())},
 	    {crt::SortCompare(code_of<&order_victory>()), crt::SortCompare(code_of<&order_victory_reverse>())},
 	};
-	if (static_cast<uint32_t>(column) <= 4) crt::qsort(nodes, static_cast<uint32_t>(k), sizeof(gaddr<HighScore>), orders[column][reversed != 0]);
-	HighScore last = *deref(nodes);
-	list.first().set(last);
-	list.cursor().set(last);
+	if (static_cast<uint32_t>(column) <= 4) crt::qsort(nodes, static_cast<uint32_t>(k), sizeof(HighScore*), orders[column][reversed != 0]);
+	HighScore* last = &*deref(nodes);
+	list->first = last;
+	list->cursor = last;
 	for (int32_t i = 1; i < k; ++i) {
-		last.next() = deref(nodes.plus(i)).get();
-		last = *deref(nodes.plus(i));
+		last->next = deref(nodes.plus(i));
+		last = deref(nodes.plus(i));
 	}
-	last.next() = nullptr;
+	last->next = nullptr;
 	crt::operator_delete(nodes);
 }
 
-uint32_t hall_tick(HallOfFame self) {
-	if (self.all_checked() || self.cleared()) refresh(self);
+uint32_t hall_tick(HallOfFame* self) {
+	if (self->all_checked || self->cleared) refresh(self);
 	return 1;
 }
 
-void hall_command(HallOfFame self, int32_t) { close(self); }
+void hall_command(HallOfFame* self, int32_t) { close(self); }
 
-void hall_mouse_move(HallOfFame self, int32_t x, int32_t y) {
+void hall_mouse_move(HallOfFame* self, int32_t x, int32_t y) {
 	bool over = false;
 	// The mouse over `what`: whether that is new.
 	const auto hover = [&](int32_t what) {
-		self.hovered() = what;
+		self->hovered = what;
 		over = true;
-		if (self.last_hovered() == what) return false;
-		self.last_hovered() = what;
+		if (self->last_hovered == what) return false;
+		self->last_hovered = what;
 		return true;
 	};
 	for (int32_t k = 0; k < 32; ++k) {
-		if (self.civilizations()[k].contains(x, y) && hover(k)) {
+		if (self->civilizations[k].contains(x, y) && hover(k)) {
 			if (civ3::engine::feedback_on()) civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 			refresh(self);
 		}
 		const int32_t head = HallOfFame::head(k);
-		if (head > HallOfFame::head(5) && self.heads()[k].contains(x, y) && hover(head)) {
+		if (head > HallOfFame::head(5) && self->heads[k].contains(x, y) && hover(head)) {
 			if (civ3::engine::feedback_on()) civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 			refresh(self);
 		}
 	}
 	if (!over) {
-		self.hovered() = HallOfFame::nothing;
-		if (self.last_hovered() != HallOfFame::nothing) {
-			self.last_hovered() = HallOfFame::nothing;
+		self->hovered = HallOfFame::nothing;
+		if (self->last_hovered != HallOfFame::nothing) {
+			self->last_hovered = HallOfFame::nothing;
 			refresh(self);
 		}
 	}
 }
 
-void hall_left_down(HallOfFame self, int32_t x, int32_t y) {
+void hall_left_down(HallOfFame* self, int32_t x, int32_t y) {
 	for (int32_t k = 0; k < 32; ++k) {
-		if (self.civilizations()[k].contains(x, y)) {
+		if (self->civilizations[k].contains(x, y)) {
 			civ3::game::play_sound_effect(0x19);
-			Field<uint8_t> checked = self.shown_civilizations()[k];
+			uint8_t& checked = self->shown_civilizations[k];
 			checked = static_cast<uint8_t>(checked == 0);
 			// The check box's state, meant to say whether every box is
 			// checked: the original tests the box clicked, once for each
 			// civilization (0x0053fe30 to 0x0053fe49), so it ends as that
 			// box's.
-			self.all_checked() = 1;
+			self->all_checked = 1;
 			for (int32_t i = 0; i < civilization_count(); ++i)
-				if (!checked) self.all_checked() = 0;
+				if (!checked) self->all_checked = 0;
 			refresh(self);
-		} else if (k < 5 && self.heads()[k].contains(x, y)) {
-			if (self.column() == k) {
-				self.reversed() = self.reversed() == 0;
+		} else if (k < 5 && self->heads[k].contains(x, y)) {
+			if (self->column == k) {
+				self->reversed = self->reversed == 0;
 			} else {
-				self.column() = k;
-				self.reversed() = 0;
+				self->column = k;
+				self->reversed = 0;
 			}
 			civ3::game::play_sound_effect(0x19);
 			refresh(self);
 		}
 	}
-	if (self.close_box().contains(x, y)) {
+	if (self->close_box.contains(x, y)) {
 		civ3::game::play_sound_effect(1);
 		close(self);
-		civ3::engine::form_reset(self.as<civ3::Form>());
+		civ3::engine::form_reset(civ3::cast<civ3::Form*>(self));
 		return;
 	}
-	if (!self.check_box().contains(x, y)) return;
+	if (!self->check_box.contains(x, y)) return;
 	civ3::game::play_sound_effect(0xd);
-	const bool all = self.all_checked() != 0;
-	std::memset(raw_bytes(self.shown_civilizations().ptr()), all ? 0 : 1, 32);
-	self.cleared() = all ? 1 : 0;
-	self.all_checked() = all ? 0 : 1;
-	self.checked_at() = platform::timer::milliseconds();
+	const bool all = self->all_checked != 0;
+	std::memset(raw_bytes(&self->shown_civilizations), all ? 0 : 1, 32);
+	self->cleared = all ? 1 : 0;
+	self->all_checked = all ? 0 : 1;
+	self->checked_at = platform::timer::milliseconds();
 	refresh(self);
 }
 
-HighScore score_delete(HighScore self, uint8_t flags) {
-	self.vtable() = CIV3_VTABLE(high_score_vtable);
-	if (flags & 1) crt::operator_delete(self.ptr());
+HighScore* score_delete(HighScore* self, uint8_t flags) {
+	self->vtable = CIV3_VTABLE(high_score_vtable);
+	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-HighScoreList score_list_delete(HighScoreList self, uint8_t flags) {
-	self.vtable() = CIV3_VTABLE(high_score_list_vtable);
-	self.cursor().set(self.first().get());
-	while (self.cursor()) {
-		self.cursor().set(self.cursor()->next());
-		if (const HighScore first = HighScore(self.first().get())) first.delete_instance(1);
-		self.first().set(self.cursor().get());
+HighScoreList* score_list_delete(HighScoreList* self, uint8_t flags) {
+	self->vtable = CIV3_VTABLE(high_score_list_vtable);
+	self->cursor = self->first;
+	while (self->cursor) {
+		self->cursor = self->cursor->next;
+		if (HighScore* first = civ3::cast<HighScore*>(self->first)) first->delete_instance(1);
+		self->first = self->cursor;
 	}
-	if (flags & 1) crt::operator_delete(self.ptr());
+	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
@@ -590,7 +590,7 @@ int32_t order_victory_reverse(gaddr<const void> a, gaddr<const void> b) { return
 
 namespace civ3::ui {
 
-uint32_t surface_draw_string(Surface self, gaddr<const char> text, int32_t x, int32_t y) {
+uint32_t surface_draw_string(Surface* self, gaddr<const char> text, int32_t x, int32_t y) {
 	if (!text) return static_cast<uint32_t>(x);
 	return civ3::engine::surface_draw_text(self, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(chars(text))));
 }
@@ -671,8 +671,8 @@ void read_score(uint32_t depth, gaddr<civ3::CrtFile> f, civ3::FixedString<0x104>
 
 } // namespace
 
-void civ3::hall_of_fame::scores_read(HallOfFame hall) {
-	civ3::storage_t<HighScore> entry_storage{};
+void civ3::hall_of_fame::scores_read(HallOfFame* hall) {
+	HighScore entry_storage{};
 	civ3::FixedString<0x104> name_storage{};
 	civ3::storage_t<int32_t> race_storage{};
 	civ3::storage_t<int32_t> score_storage{};
@@ -683,22 +683,22 @@ void civ3::hall_of_fame::scores_read(HallOfFame hall) {
 	// file is open.
 	constexpr uint32_t reading = 0x248;
 
-	const HighScore entry = civ3::local_view<HighScore>(entry_storage);
-	entry.vtable() = CIV3_VTABLE(high_score_vtable);
-	entry.name()[0] = 0;
-	entry.race() = -1;
-	entry.score() = -1;
-	entry.difficulty() = -1;
-	entry.victory() = -1;
-	entry.won() = -1;
-	entry.next() = 0;
+	HighScore* entry = civ3::local_view<HighScore>(entry_storage);
+	entry->vtable = CIV3_VTABLE(high_score_vtable);
+	entry->name[0] = 0;
+	entry->race = -1;
+	entry->score = -1;
+	entry->difficulty = -1;
+	entry->victory = -1;
+	entry->won = -1;
+	entry->next = 0;
 	// Both lists emptied, each node deleted through its vtable.
-	for (const HighScoreList list : {hall.scores(), hall.shown()}) {
-		list.cursor().set(list.first().get());
-		while (list.cursor()) {
-			list.cursor().set(list.cursor()->next());
-			if (list.first()) list.first()->delete_instance(1u);
-			list.first().set(list.cursor().get());
+	for (HighScoreList* list : {&hall->scores, &hall->shown}) {
+		list->cursor = list->first;
+		while (list->cursor) {
+			list->cursor = list->cursor->next;
+			if (list->first) list->first->delete_instance(1u);
+			list->first = list->cursor;
 		}
 	}
 	const gaddr<CrtFile> f =
@@ -717,13 +717,13 @@ void civ3::hall_of_fame::scores_read(HallOfFame hall) {
 		name_storage.assign(decoded);
 		// strcpy of the name's up to 0x103 bytes into the entry's 0x100: a
 		// longer name's last bytes and NUL fall on race, which is set next.
-		if (decoded.size() < entry.name().capacity) entry.name().assign(decoded);
-		else std::memcpy(entry.name().data(), decoded.data(), entry.name().capacity);
-		entry.race() = race.get();
-		entry.score() = score.get();
-		entry.difficulty() = difficulty.get();
-		entry.victory() = victory.get();
-		entry.won() = won.get();
-		scores_insert(hall.scores(), entry);
+		if (decoded.size() < entry->name.capacity) entry->name.assign(decoded);
+		else std::memcpy(entry->name.data(), decoded.data(), entry->name.capacity);
+		entry->race = race.get();
+		entry->score = score.get();
+		entry->difficulty = difficulty.get();
+		entry->victory = victory.get();
+		entry->won = won.get();
+		scores_insert(&hall->scores, entry);
 	} while (!crt::at_eof(f));
 }

@@ -7,16 +7,13 @@
 
 namespace civ3::biq {
 
-struct EspionageLayout {
+struct Espionage {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	FixedString<128> description;      // 0x04, the prompt: "Choose the civilization for your embassy"
 	FixedString<64> name;              // 0x84
 	FixedString<32> civilopedia_entry; // 0xc4
 	int32_t performed_by;              // 0xe4, bits: 1 diplomats, 2 spies (an agent's kind, espionage_can_run)
 	int32_t base_cost;                 // 0xe8
-};
-struct Espionage : View<Espionage, EspionageLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("ESPN");
 	CIV3_FIELDS(unread, description, name, civilopedia_entry, performed_by, base_cost)
 
@@ -27,11 +24,11 @@ struct Espionage : View<Espionage, EspionageLayout> {
 
 namespace espionage {
 
-int32_t read(Espionage r, gaddr<CrtFile> file);
+int32_t read(Espionage* r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Espionage r, gaddr<CrtFile> file);
+int32_t write(Espionage* r, gaddr<CrtFile> file);
 
 } // namespace espionage
 

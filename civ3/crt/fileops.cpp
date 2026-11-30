@@ -40,14 +40,14 @@ std::optional<file::Search>* live(int32_t search) {
 	return i < g_searches.size() && g_searches[i] ? &g_searches[i] : nullptr;
 }
 
-void fill(FindData data, const file::Entry& e) {
+void fill(FindData* data, const file::Entry& e) {
 	const uint32_t attrib = file::windows_attributes(e.directory, e.read_only);
-	data.attrib() = attrib == file_attribute_normal ? 0 : attrib;
-	data.time_create() = timet(e.created);
-	data.time_access() = timet(e.accessed);
-	data.time_write() = timet(e.written);
-	data.size() = static_cast<uint32_t>(e.size);
-	data.name().assign(e.name);
+	data->attrib = attrib == file_attribute_normal ? 0 : attrib;
+	data->time_create = timet(e.created);
+	data->time_access = timet(e.accessed);
+	data->time_write = timet(e.written);
+	data->size = static_cast<uint32_t>(e.size);
+	data->name.assign(e.name);
 }
 
 } // namespace
@@ -75,7 +75,7 @@ int32_t civ3::crt::rename(gaddr<const char> from, gaddr<const char> to) {
 	return file::rename(civ3::chars(from), civ3::chars(to)) == file::Error::none ? 0 : -1;
 }
 
-int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData data) {
+int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData* data) {
 	file::Found f = file::find_first(civ3::chars(pattern));
 	if (f.error != file::Error::none) return -1;
 	fill(data, f.entry);
@@ -85,7 +85,7 @@ int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData data) {
 	return static_cast<int32_t>(it - g_searches.begin());
 }
 
-int32_t civ3::crt::_findnext(int32_t search, FindData data) {
+int32_t civ3::crt::_findnext(int32_t search, FindData* data) {
 	std::optional<file::Search>* s = live(search);
 	file::Entry e;
 	if (!s || !file::find_next(**s, e)) return -1;

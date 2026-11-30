@@ -16,44 +16,36 @@ namespace civ3::net {
 // mp_fight and the animations pass 0 or the queued entry's player, and
 // mp_despawn the killer], and the flags that the handler passes
 // unit_despawn (0x0046f8b0's case, 0x004700af to 0x004700c9).
-struct DespawnMessageLayout {
-	embed<MessageHead> head;           // 0x00
+struct DespawnMessage {
+	MessageHead head;           // 0x00
 	int32_t unit;                      // 0x30
 	int32_t player;                    // 0x34
 	uint8_t count_loss;                // 0x38
 	uint8_t lose_aircraft_passengers;  // 0x39
 	uint8_t keep_landmass;             // 0x3a
 	uint8_t keep_landmass_too;         // 0x3b
-};
-static_assert(offsetof(DespawnMessageLayout, count_loss) == 0x38);
-static_assert(offsetof(DespawnMessageLayout, keep_landmass_too) == 0x3b);
-static_assert(sizeof(DespawnMessageLayout) == 0x3c);
-
-struct DespawnMessage : View<DespawnMessage, DespawnMessageLayout> {
-	using View::View;
 	CIV3_FIELDS(head, unit, player, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too)
 	static constexpr MessageKind kind = MessageKind::despawn;
 };
+static_assert(offsetof(DespawnMessage, count_loss) == 0x38);
+static_assert(offsetof(DespawnMessage, keep_landmass_too) == 0x3b);
+static_assert(sizeof(DespawnMessage) == 0x3c);
 
 // A unit's move into the tile it won toward (kind 0x5c, the constructor
 // 0x0047aaa0's): the screen player that sends it, the unit, the direction
 // and the place it moves from.
-struct CaptureMessageLayout {
-	embed<MessageHead> head;           // 0x00
+struct CaptureMessage {
+	MessageHead head;           // 0x00
 	int32_t player;                    // 0x30
 	int32_t unit;                      // 0x34
 	int32_t direction;                 // 0x38
 	int32_t x;                         // 0x3c
 	int32_t y;                         // 0x40
-};
-static_assert(offsetof(CaptureMessageLayout, y) == 0x40);
-static_assert(sizeof(CaptureMessageLayout) == 0x44);
-
-struct CaptureMessage : View<CaptureMessage, CaptureMessageLayout> {
-	using View::View;
 	CIV3_FIELDS(head, player, unit, direction, x, y)
 	static constexpr MessageKind kind = MessageKind::capture;
 };
+static_assert(offsetof(CaptureMessage, y) == 0x40);
+static_assert(sizeof(CaptureMessage) == 0x44);
 
 // (0x00469b70, mp_fight) The battles of the waiting attacks, once a step
 // unless `again`: none while the animations play or without the buffer of
@@ -65,7 +57,7 @@ struct CaptureMessage : View<CaptureMessage, CaptureMessageLayout> {
 // battle ends, the living are sent as moved and the dead as despawned by the
 // machines that play them. Whether a battle was fought; true where the
 // battles could not run at all.
-bool fight_attacks(MpObject self, bool again);
+bool fight_attacks(MpObject* self, bool again);
 // (0x0046bf10, mp_play_animations) The queued animations and moves played in
 // the order of their times, while the network object's `animating` holds off
 // the cities' events: first the main screen's network tick and the waiting
@@ -76,7 +68,7 @@ bool fight_attacks(MpObject self, bool again);
 // tile's centre, or of another animation than none or idle, slides back
 // there (unit_animate_battle_move, 0x0046cd74). A move queued meanwhile
 // starts both queues again.
-void play_animations(MpObject self);
+void play_animations(MpObject* self);
 
 } // namespace civ3::net
 

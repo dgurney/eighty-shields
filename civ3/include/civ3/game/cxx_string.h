@@ -10,22 +10,19 @@
 
 namespace civ3 {
 
-struct CxxStringLayout {
+struct CxxString {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad0[3];
 	gaddr<char> text;                  // 0x04, null for none
 	uint32_t size;                     // 0x08
 	uint32_t capacity;                 // 0x0c
-};
-struct CxxString : View<CxxString, CxxStringLayout> {
-	using View::View;
 	CIV3_FIELDS(allocator, text, size, capacity)
 };
 
 namespace cxx_string {
-CxxString assign(CxxString s, CxxString from, uint32_t at, uint32_t size);
-void tidy(CxxString s, uint32_t built);
-uint32_t grow(CxxString s, uint32_t size, uint32_t trim);
+CxxString* assign(CxxString* s, CxxString* from, uint32_t at, uint32_t size);
+void tidy(CxxString* s, uint32_t built);
+uint32_t grow(CxxString* s, uint32_t size, uint32_t trim);
 }
 
 } // namespace civ3

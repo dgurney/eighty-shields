@@ -11,47 +11,47 @@ uint32_t civ3::engine::engine_zero() { return 0; }
 uint32_t civ3::engine::engine_method_zero() { return 0; }
 uint32_t civ3::engine::debug_trace() { return 0; }
 uint32_t civ3::engine::biq_record_destruct() { return 0; }
-uint32_t civ3::engine::sound_fade_parameters(civ3::SoundProxy self, uint32_t target_volume, uint32_t start_volume, uint32_t duration) {
-	const civ3::SoundProxy inner = *self.inner();
+uint32_t civ3::engine::sound_fade_parameters(civ3::SoundProxy* self, uint32_t target_volume, uint32_t start_volume, uint32_t duration) {
+	civ3::SoundProxy* inner = &*self->inner;
 	return inner ? civ3::engine::library_sound(inner).fade(target_volume, start_volume, duration) : 0;
 }
-uint32_t civ3::engine::sound_amb_open(civ3::SoundProxy sound, gaddr<const char> filename, uint32_t flags) {
-	if (flags & 1) sound.wave_flags() |= 2;
-	return sound.load(filename);
+uint32_t civ3::engine::sound_amb_open(civ3::SoundProxy* sound, gaddr<const char> filename, uint32_t flags) {
+	if (flags & 1) sound->wave_flags |= 2;
+	return sound->load(filename);
 }
-uint32_t civ3::engine::sound_amb_release(SoundProxy self) {
+uint32_t civ3::engine::sound_amb_release(SoundProxy* self) {
 	civ3::engine::sound_proxy_unload(self);
 	return 0;
 }
-uint32_t civ3::engine::sound_stream_set_external_position(civ3::SoundProxy self, uint32_t position) {
-	const civ3::SoundProxy inner = *self.inner();
+uint32_t civ3::engine::sound_stream_set_external_position(civ3::SoundProxy* self, uint32_t position) {
+	civ3::SoundProxy* inner = &*self->inner;
 	if (inner) civ3::engine::library_sound(inner).set_frame(position);
 	return 0;
 }
-uint32_t civ3::engine::sound_input_device_shutdown(const civ3::SoundDevice device) {
+uint32_t civ3::engine::sound_input_device_shutdown(civ3::SoundDevice* device) {
 	namespace audio = platform::audio;
-	if (device.device().get() != audio::Device::none) {
-		audio::shutdown_device(device.device().get());
-		audio::delete_device(device.device().get());
-		device.device() = audio::Device::none;
+	if (device->device != audio::Device::none) {
+		audio::shutdown_device(device->device);
+		audio::delete_device(device->device);
+		device->device = audio::Device::none;
 	}
 	return 0;
 }
-civ3::SoundPlaylistProxy civ3::engine::sound_playlist_proxy_construct(const civ3::SoundPlaylistProxy playlist) {
-	civ3::engine::sound_wave_construct(playlist.as<civ3::SoundProxy>());
-	playlist.wave().vtable() = CIV3_VTABLE(sound_playlist_proxy_vtable);
-	for (uint32_t i = 0; i < 40; ++i) playlist.tracks()[i] = nullptr;
-	playlist.count() = 0;
+civ3::SoundPlaylistProxy* civ3::engine::sound_playlist_proxy_construct(civ3::SoundPlaylistProxy* playlist) {
+	civ3::engine::sound_wave_construct(civ3::cast<civ3::SoundProxy*>(playlist));
+	playlist->wave.vtable = CIV3_VTABLE(sound_playlist_proxy_vtable);
+	for (uint32_t i = 0; i < 40; ++i) playlist->tracks[i] = nullptr;
+	playlist->count = 0;
 	return playlist;
 }
-uint32_t civ3::engine::sound_playlist_proxy_destroy(const civ3::SoundPlaylistProxy playlist) {
-	playlist.wave().vtable() = CIV3_VTABLE(sound_playlist_proxy_vtable);
+uint32_t civ3::engine::sound_playlist_proxy_destroy(civ3::SoundPlaylistProxy* playlist) {
+	playlist->wave.vtable = CIV3_VTABLE(sound_playlist_proxy_vtable);
 	for (uint32_t i = 0; i < 40; ++i) {
-		const gaddr<char> track = playlist.tracks()[i];
+		const gaddr<char> track = playlist->tracks[i];
 		if (track) {
 			civ3::crt::operator_delete(track);
-			playlist.tracks()[i] = nullptr;
+			playlist->tracks[i] = nullptr;
 		}
 	}
-	return civ3::engine::sound_wave_destroy(playlist.as<civ3::SoundProxy>());
+	return civ3::engine::sound_wave_destroy(civ3::cast<civ3::SoundProxy*>(playlist));
 }

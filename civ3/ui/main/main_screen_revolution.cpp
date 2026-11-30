@@ -46,10 +46,10 @@ void text_param(uint32_t i, civ3::gaddr<char> text) {
 }
 // The popup's picture: the government's tech's, kept in the popup unless
 // it has one of its own.
-void show_picture(civ3::Popup popup, civ3::Sprite picture, int32_t t) {
-	const civ3::ChoiceGrid grid = popup.picture_grid();
-	popup.unknown_13d8() = grid.pictures().count() == 0 ? picture.ptr() : civ3::gaddr<civ3::Sprite>(nullptr);
-	civ3::ui::popup_picture_set(grid, picture.ptr(), nullptr, t);
+void show_picture(civ3::Popup* popup, civ3::Sprite* picture, int32_t t) {
+	civ3::ChoiceGrid* grid = popup->picture_grid();
+	popup->unknown_13d8 = grid->pictures.count == 0 ? picture : nullptr;
+	civ3::ui::popup_picture_set(grid, picture, nullptr, t);
 }
 // Not to be shown in a network game's AI turn.
 uint32_t popup_flag() { return civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u; }
@@ -62,30 +62,30 @@ namespace civ3::ui {
 // government the tech allows: the offer of a revolution
 // (NEW_GOVERNMENT_AVAILABLE) with its civilopedia entry, until it is
 // answered; the second answer starts one.
-void main_screen_new_government_available(MainScreen screen, int32_t t) {
-	const auto who = [&] { return screen.screen_player().get(); };
-	const Popup popup{civ3::ui::get_popup_form()};
+void main_screen_new_government_available(MainScreen* screen, int32_t t) {
+	const auto who = [&] { return screen->screen_player; };
+	Popup* popup{civ3::ui::get_popup_form()};
 	if (civ3::net::is_multiplayer()) {
-		const civ3::MpObject deferred_owner = civ3::the_mp_object();
-		deferred_owner.deferred_popup() = pending_government;
-		deferred_owner.deferred_args()[0] = t;
-		for (uint32_t k = 2; k < 5; ++k) deferred_owner.deferred_args()[k - 1] = static_cast<int32_t>(none);
+		civ3::MpObject* deferred_owner = &civ3::the_mp_object();
+		deferred_owner->deferred_popup = pending_government;
+		deferred_owner->deferred_args[0] = t;
+		for (uint32_t k = 2; k < 5; ++k) deferred_owner->deferred_args[static_cast<int32_t>(k - 1)] = static_cast<int32_t>(none);
 		return;
 	}
-	for (int32_t g = 0; g < the_scenario().government_count(); ++g) {
+	for (int32_t g = 0; g < the_scenario().government_count; ++g) {
 		if (civ3::net::is_multiplayer()) return;
-		if (civ3::scenario::government(g).required_tech() != t) continue;
-		const int32_t gov = player(who()).government();
+		if (civ3::scenario::government(g)->required_tech != t) continue;
+		const int32_t gov = player(who())->government;
 		const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(player(who())));
-		text_param(0, civ3::biq::government::leader_title(leader_titles().ptr(), gov, static_cast<int32_t>(gender)));
-		text_param(2, civ3::scenario::government(player(who()).government()).name().ptr());
-		const gaddr<char> name = civ3::scenario::government(g).name().ptr();
-		engine::text_param_link(0, name, ui::civilopedia_link(the_civilopedia(), g, static_cast<int32_t>(link_government)));
-		popup.set_script_text(script_path().ptr(), ::civ3::source_literals::str_new_government_available.ptr(), -1, 0, 0, 0);
-		show_picture(popup, tech_icons()[t], t);
+		text_param(0, civ3::biq::government::leader_title(&leader_titles(), gov, static_cast<int32_t>(gender)));
+		text_param(2, civ3::scenario::government(player(who())->government)->name.ptr());
+		const gaddr<char> name = civ3::scenario::government(g)->name.ptr();
+		engine::text_param_link(0, name, ui::civilopedia_link(&the_civilopedia(), g, static_cast<int32_t>(link_government)));
+		popup->set_script_text(script_path().ptr(), ::civ3::source_literals::str_new_government_available.ptr(), -1, 0, 0, 0);
+		show_picture(popup, &tech_icons()[t], t);
 		int32_t answer;
 		while ((answer = civ3::ui::popup_show(popup, 0, 0)) == 0)
-			civ3::ui::civilopedia_open(civ3::the_civilopedia(), civ3::scenario::government(g).civilopedia().ptr(), 1);
+			civ3::ui::civilopedia_open(&civ3::the_civilopedia(), civ3::scenario::government(g)->civilopedia.ptr(), 1);
 		if (answer == 1) players::start_revolution(player(who()));
 	}
 }
@@ -96,13 +96,13 @@ void main_screen_new_government_available(MainScreen screen, int32_t t) {
 // it knows, its own among them), else confirmed on a popup on the stack,
 // through the network in a network game. The popup's text is set through
 // its vtable's slot, read from the vtable the original stores.
-void main_screen_confirm_revolution(MainScreen screen) {
-	civ3::storage_t<GamePopup> popup_local_storage{};
-	const GamePopup popup_local = civ3::local_view<GamePopup>(popup_local_storage);
-	const auto who = [&] { return screen.screen_player().get(); };
-	const Popup popup{civ3::ui::get_popup_form()};
-	const Scenario scenario = the_scenario();
-	if (scenario.transition_government() == player(who()).government()) {
+void main_screen_confirm_revolution(MainScreen* screen) {
+	GamePopup popup_local_storage{};
+	GamePopup* popup_local = civ3::local_view<GamePopup>(popup_local_storage);
+	const auto who = [&] { return screen->screen_player; };
+	Popup* popup{civ3::ui::get_popup_form()};
+	Scenario* scenario = &the_scenario();
+	if (scenario->transition_government == player(who())->government) {
 		engine::text_param_string(0, players::civ_noun(player(who())).as<const char>(), -1, -1);
 		const uint32_t flag = popup_flag();
 		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::source_literals::str_already_revolting.ptr(), static_cast<int32_t>(none), nullptr, flag, nullptr);
@@ -110,21 +110,21 @@ void main_screen_confirm_revolution(MainScreen screen) {
 		return;
 	}
 	int32_t open = 0;
-	for (int32_t g = 0; g < scenario.government_count(); ++g)
-		if (g != scenario.transition_government() &&
-		    players::has_tech(player(who()), civ3::scenario::government(g).required_tech()))
+	for (int32_t g = 0; g < scenario->government_count; ++g)
+		if (g != scenario->transition_government &&
+		    players::has_tech(player(who()), civ3::scenario::government(g)->required_tech))
 			++open;
 	if (open <= 1) {
 		const uint32_t flag = popup_flag();
-		popup.set_script_text(civ3::script_path().ptr(), ::source_literals::str_revolution_not_available.ptr(), -1, 0, flag, 0);
+		popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_revolution_not_available.ptr(), -1, 0, flag, 0);
 		civ3::ui::popup_show(popup, 0, 0);
 		return;
 	}
 	civ3::ui::construct_game_popup(popup_local);
-	net::set_base_script_text(popup_local.popup(), ::source_literals::str_confirm_revolution.ptr());
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup_local.popup(), 0, 0)) == 0) {
+	net::set_base_script_text(&popup_local->popup, ::source_literals::str_confirm_revolution.ptr());
+	if (static_cast<uint32_t>(civ3::ui::popup_show(&popup_local->popup, 0, 0)) == 0) {
 		if (civ3::net::is_multiplayer())
-			net::start_revolution(the_mp_object(), who());
+			net::start_revolution(&the_mp_object(), who());
 		else
 			players::start_revolution(player(who()));
 	}

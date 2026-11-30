@@ -36,21 +36,21 @@ using civ3::biq::Building;
 
 constexpr int32_t catastrophic = 4;
 
-int32_t points(const City& city, int32_t b) {
-	return civ3::culture::building_points(civ3::player(city.owner()).culture(), b, city);
+int32_t points(City* city, int32_t b) {
+	return civ3::culture::building_points(&civ3::player(city->owner)->culture, b, city);
 }
 
-bool earns(const City& city, int32_t b) {
+bool earns(City* city, int32_t b) {
 	if (!civ3::cities::has_improvement(city, b, true)) return false;
-	return !civ3::cities::improvement_obsolete(city, b) || (civ3::scenario::building(b).characteristics() & Building::wonder);
+	return !civ3::cities::improvement_obsolete(city, b) || (civ3::scenario::building(b)->characteristics & Building::wonder);
 }
 
-void add_income(const City& city) {
-	city.culture_income() = 0;
-	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
+void add_income(City* city) {
+	city->culture_income = 0;
+	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		if (!earns(city, b)) continue;
-		const int32_t income = city.culture_income();
-		city.culture_income() = std::max<int32_t>(points(city, b) + income, 0);
+		const int32_t income = city->culture_income;
+		city->culture_income = std::max<int32_t>(points(city, b) + income, 0);
 	}
 }
 
@@ -58,15 +58,15 @@ void add_income(const City& city) {
 
 namespace civ3::cities {
 
-void recompute_culture_income(City city) { add_income(city); }
+void recompute_culture_income(City* city) { add_income(city); }
 
-void update_culture(City city) {
+void update_culture(City* city) {
 	add_income(city);
-	const biq::Government gov = civ3::the_scenario().governments()[
-		civ3::player(city.owner()).government()];
-	if (gov.corruption() == catastrophic) return;
-	if (gov.xenophobic()) {
-		const uint32_t race = static_cast<uint32_t>(civ3::player(city.owner()).race());
+	biq::Government* gov = &civ3::the_scenario().governments[
+		civ3::player(city->owner)->government];
+	if (gov->corruption == catastrophic) return;
+	if (gov->xenophobic) {
+		const uint32_t race = static_cast<uint32_t>(civ3::player(city->owner)->race);
 		const int32_t natives = civ3::cities::count_citizens_of_race(city, static_cast<int32_t>(race));
 		const int32_t citizens = civ3::cities::citizen_count(city);
 		if (citizens > 0) {
@@ -74,50 +74,50 @@ void update_culture(City city) {
 			if (share < static_cast<double>(::civ3::source_literals::float_0_51.get())) return;
 		}
 	}
-	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
+	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		if (!earns(city, b)) continue;
-		const int32_t culture = city.buildings().entries()[b].culture();
+		const int32_t culture = city->buildings.entries[b].culture;
 		const int32_t earned = points(city, b);
-		city.buildings().entries()[b].culture() = earned + culture;
+		city->buildings.entries[b].culture = earned + culture;
 	}
-	city.culture()[city.owner()] = std::max<int32_t>(city.culture()[city.owner()] + city.culture_income(), 0);
+	city->culture[city->owner] = std::max<int32_t>(city->culture[city->owner] + city->culture_income, 0);
 	civ3::cities::recompute_cultural_level(city, false, false, false);
 }
 
-void recompute_cultural_level(City city, bool force, bool quiet, bool keep_borders) {
+void recompute_cultural_level(City* city, bool force, bool quiet, bool keep_borders) {
 	constexpr uint32_t none = 0xFFFFFFFFu;
 	constexpr uint32_t borders_told = 8;
 	constexpr int32_t most_levels = 6;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
-	const int32_t factor = civ3::the_scenario().rules().border_factor();
+	const int32_t factor = civ3::the_scenario().rules.border_factor;
 	int32_t level = 1;
 	for (int32_t needed = factor; level < most_levels; ++level, needed = static_cast<int32_t>(static_cast<uint32_t>(needed) * static_cast<uint32_t>(factor)))
-		if (city.culture()[city.owner()] < needed) break;
-	const int32_t old = city.culture_level();
+		if (city->culture[city->owner] < needed) break;
+	const int32_t old = city->culture_level;
 	if (!force && level == old) return;
-	city.culture_level() = level;
-	const auto x = static_cast<uint32_t>(int32_t{city.x()}), y = static_cast<uint32_t>(int32_t{city.y()});
+	city->culture_level = level;
+	const auto x = static_cast<uint32_t>(int32_t{city->x}), y = static_cast<uint32_t>(int32_t{city->y});
 	if (!keep_borders) {
-		territory::recompute_borders(the_map());
+		territory::recompute_borders(&the_map());
 		civ3::game::the_interface().refresh_map(static_cast<int32_t>(x), static_cast<int32_t>(y), level);
 	}
-	if (old <= 2 && level <= 2) city.assign_citizens(1);
+	if (old <= 2 && level <= 2) city->assign_citizens(1);
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	const auto message = [&](gaddr<const char> key) {
 		civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
-	if (!force && !quiet && int32_t{city.owner()} == screen) {
+	if (!force && !quiet && int32_t{city->owner} == screen) {
 		if (level > old) {
-			Field<uint32_t> flags = civ3::player(screen).flags();
+			uint32_t& flags = civ3::player(screen)->flags;
 			if ((flags & borders_told) || static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 				message(::source_literals::str_culture_border.ptr());
 			} else {
-				const uint8_t own = city.owner();
-				const int32_t government = civ3::player(own).government();
+				const uint8_t own = city->owner;
+				const int32_t government = civ3::player(own)->government;
 				const int32_t gender = civ3::players::leader_gender(player(own));
-				const gaddr<char> title = civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender));
+				const gaddr<char> title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
 				civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
-				civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+				civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 				const uint32_t networked = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? 0x4000u : 0u;
 				popup.text(::source_literals::str_culture_border_verbose.ptr(), -1, nullptr, networked);
 				popup.show();
@@ -141,33 +141,33 @@ int32_t opinion(gaddr<void>, int32_t mine, int32_t theirs) {
 	                   static_cast<double>(theirs) +
 	                   static_cast<double>(::civ3::source_literals::float_half.get());
 	const int32_t ratio = civ3::ftol(pct);
-	const Scenario s = the_scenario();
+	Scenario* s = &the_scenario();
 	int32_t best = -1;
-	for (int32_t i = 0; i < s.culture_count(); ++i) {
-		const int32_t r = s.cultures()[i].ratio_percent();
-		if (best != -1 && r <= s.cultures()[best].ratio_percent()) continue;
+	for (int32_t i = 0; i < s->culture_count; ++i) {
+		const int32_t r = s->cultures[i].ratio_percent;
+		if (best != -1 && r <= s->cultures[best].ratio_percent) continue;
 		if (ratio >= r) best = i;
 	}
 	if (best != -1) return best;
-	best = s.lowest_culture_ratio_index();
+	best = s->lowest_culture_ratio_index;
 	return best == -1 ? 0 : best;
 }
 
-void add_turn(Culture self) {
-	const int32_t p = self.owner();
-	const biq::Government gov = civ3::the_scenario().governments()[
-		civ3::player(p).government()];
-	if (gov.corruption() == catastrophic) return;
-	self.per_turn() = 0;
-	const IdList cities = the_city_list();
-	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City city = find_city(cities, i);
-		if (city && int32_t{city.owner()} == p) self.per_turn() = self.per_turn() + city.culture_income();
+void add_turn(Culture* self) {
+	const int32_t p = self->owner;
+	biq::Government* gov = &civ3::the_scenario().governments[
+		civ3::player(p)->government];
+	if (gov->corruption == catastrophic) return;
+	self->per_turn = 0;
+	IdList* cities = &the_city_list();
+	for (int32_t i = 0; i <= cities->last; ++i) {
+		City* city = find_city(cities, i);
+		if (city && int32_t{city->owner} == p) self->per_turn = self->per_turn + city->culture_income;
 	}
-	self.per_turn() = std::max<int32_t>(self.per_turn(), 0);
-	const int32_t total = self.total() + self.per_turn();
-	self.total() = total < 0 ? 0 : total;
-	self.level() = biq::rules::culture_level(the_scenario().rules(), self.total());
+	self->per_turn = std::max<int32_t>(self->per_turn, 0);
+	const int32_t total = self->total + self->per_turn;
+	self->total = total < 0 ? 0 : total;
+	self->level = biq::rules::culture_level(&the_scenario().rules, self->total);
 }
 
 } // namespace civ3::culture

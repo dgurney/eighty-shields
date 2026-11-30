@@ -33,31 +33,31 @@ uint32_t method_first_argument(uint32_t argument) { return argument; }
 gaddr<void> method_this(gaddr<void> self) { return self; }
 
 // The form is recovered from its embedded surface.
-Form method_this_from_surface(Surface self) { return Form::from_surface(self); }
+Form* method_this_from_surface(Surface* self) { return Form::from_surface(self); }
 
-gaddr<int8_t> method_dword_at_4(AnimationInfo self) { return self.path().get(); }
+gaddr<int8_t> method_dword_at_4(AnimationInfo* self) { return self->path; }
 Word method_dword_at_8(gaddr<void> self) {
-	const Tile tile(self.as<Tile>());
-	if (tile.vtable() == CIV3_VTABLE(tile_vtable) || tile.vtable() == CIV3_VTABLE(tile_base_vtable))
-		return tile.resource().get();
-	return AnimationInfo(self.as<AnimationInfo>()).palette().get();
+	Tile* tile(civ3::cast<Tile*>(self));
+	if (tile->vtable == CIV3_VTABLE(tile_vtable) || tile->vtable == CIV3_VTABLE(tile_base_vtable))
+		return tile->resource;
+	return civ3::cast<AnimationInfo*>(self)->palette;
 }
-gaddr<SoundProxy> method_dword_at_0x48(SoundProxy self) { return self.previous().get(); }
-gaddr<SoundProxy> method_dword_at_0x4c(SoundProxy self) { return self.next().get(); }
-gaddr<const char> method_address_of_0x74(biq::Civilization self) { return self.adjective().ptr(); }
+SoundProxy* method_dword_at_0x48(SoundProxy* self) { return self->previous; }
+SoundProxy* method_dword_at_0x4c(SoundProxy* self) { return self->next; }
+gaddr<const char> method_address_of_0x74(biq::Civilization* self) { return self->adjective.ptr(); }
 
-uint32_t method_dword_at_0x20_1(AnimationInfo self, uint32_t) { return self.unknown_20(); }
-uint32_t method_dword_at_0x24_1(AnimationInfo self, uint32_t) { return self.unknown_24(); }
+uint32_t method_dword_at_0x20_1(AnimationInfo* self, uint32_t) { return self->unknown_20; }
+uint32_t method_dword_at_0x24_1(AnimationInfo* self, uint32_t) { return self->unknown_24; }
 
-uint32_t surface_slot_init(Surface self, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags) {
+uint32_t surface_slot_init(Surface* self, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags) {
 	return engine::surface_init(self, width, height, bits, flags, 0, 0);
 }
-uint32_t surface_slot_create(Surface self, uint32_t width, uint32_t height, uint32_t bits) {
+uint32_t surface_slot_create(Surface* self, uint32_t width, uint32_t height, uint32_t bits) {
 	return engine::surface_create(self, width, height, bits);
 }
-uint32_t surface_slot_release(Surface self) { return engine::surface_release(self); }
+uint32_t surface_slot_release(Surface* self) { return engine::surface_release(self); }
 
-uint32_t form_slot_present(Form self) {
+uint32_t form_slot_present(Form* self) {
 	engine::window_present(self, 0);
 	return 0u;
 }

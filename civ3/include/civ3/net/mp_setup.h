@@ -69,7 +69,7 @@ enum Type : int32_t { hotseat = 3, email = 4 };
 // is cancelled (0x0048570c).
 enum Kind : int32_t { new_map = 0, scenario = 1, saved_game = 2, tournament = 3 };
 
-struct MpSetupLayout {
+struct MpSetup {
 	int32_t game_type;                 // 0x000, globals::mp_game_type, a Type
 	int32_t game_kind;                 // 0x004, globals::mp_game_kind, a Kind
 	// The rules' kind that the session's description gives its game
@@ -121,34 +121,30 @@ struct MpSetupLayout {
 	int32_t victory[11];               // 0x35c
 	int32_t gold_for_capture;          // 0x388
 	int32_t aggression;                // 0x38c
-};
-static_assert(offsetof(MpSetupLayout, game_kind) == 0x004);
-static_assert(offsetof(MpSetupLayout, aridity) == 0x00c);
-static_assert(offsetof(MpSetupLayout, world_size) == 0x024);
-static_assert(offsetof(MpSetupLayout, seed) == 0x028);
-static_assert(offsetof(MpSetupLayout, rules_file) == 0x02c);
-static_assert(offsetof(MpSetupLayout, load_path) == 0x130);
-static_assert(offsetof(MpSetupLayout, rules) == 0x230);
-static_assert(offsetof(MpSetupLayout, turn_timer) == 0x234);
-static_assert(offsetof(MpSetupLayout, machine_count) == 0x238);
-static_assert(offsetof(MpSetupLayout, session_address) == 0x23c);
-static_assert(offsetof(MpSetupLayout, difficulty) == 0x33c);
-static_assert(offsetof(MpSetupLayout, turn_limit) == 0x340);
-static_assert(offsetof(MpSetupLayout, time_limit) == 0x348);
-static_assert(offsetof(MpSetupLayout, ai_patrol) == 0x34c);
-static_assert(offsetof(MpSetupLayout, version_major) == 0x350);
-static_assert(offsetof(MpSetupLayout, version_letter) == 0x358);
-static_assert(offsetof(MpSetupLayout, victory) == 0x35c);
-static_assert(offsetof(MpSetupLayout, gold_for_capture) == 0x388);
-static_assert(offsetof(MpSetupLayout, aggression) == 0x38c);
-static_assert(sizeof(MpSetupLayout) == 0x390);
-
-struct MpSetup : View<MpSetup, MpSetupLayout> {
-	using View::View;
 	CIV3_FIELDS(game_type, game_kind, game_rules, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
 	            rules_file, load_path, rules, turn_timer, machine_count, session_address, difficulty, turn_limit, victory_points,
 	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
 };
+static_assert(offsetof(MpSetup, game_kind) == 0x004);
+static_assert(offsetof(MpSetup, aridity) == 0x00c);
+static_assert(offsetof(MpSetup, world_size) == 0x024);
+static_assert(offsetof(MpSetup, seed) == 0x028);
+static_assert(offsetof(MpSetup, rules_file) == 0x02c);
+static_assert(offsetof(MpSetup, load_path) == 0x130);
+static_assert(offsetof(MpSetup, rules) == 0x230);
+static_assert(offsetof(MpSetup, turn_timer) == 0x234);
+static_assert(offsetof(MpSetup, machine_count) == 0x238);
+static_assert(offsetof(MpSetup, session_address) == 0x23c);
+static_assert(offsetof(MpSetup, difficulty) == 0x33c);
+static_assert(offsetof(MpSetup, turn_limit) == 0x340);
+static_assert(offsetof(MpSetup, time_limit) == 0x348);
+static_assert(offsetof(MpSetup, ai_patrol) == 0x34c);
+static_assert(offsetof(MpSetup, version_major) == 0x350);
+static_assert(offsetof(MpSetup, version_letter) == 0x358);
+static_assert(offsetof(MpSetup, victory) == 0x35c);
+static_assert(offsetof(MpSetup, gold_for_capture) == 0x388);
+static_assert(offsetof(MpSetup, aggression) == 0x38c);
+static_assert(sizeof(MpSetup) == 0x390);
 
 } // namespace mp_setup
 } // namespace civ3

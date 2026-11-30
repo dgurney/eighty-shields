@@ -129,7 +129,7 @@ ExpectedFile load_expected(const fs::path& file) {
 // Runs WinMain's pre-loop initialization through scenario_start_up and
 // game_prepare_{start,screens}, stopping before world::game_loop.
 void init_engine_and_scenario() {
-	civ3::the_game().random().state() = 1;
+	civ3::the_game().random.state = 1;
 	civ3::crt::srand(1u);
 	civ3::unknown_0074cf90() |= 4;
 	civ3::flavors::read_prefs();
@@ -142,24 +142,24 @@ void init_engine_and_scenario() {
 	    civ3::engine::engine_start(jgl_dll.ptr(), title.ptr(), start_flags, icon);
 	if (failed) throw std::runtime_error("engine_start failed");
 
-	const uint32_t mode_failed = civ3::engine::window_graphics().set_mode(1024, 768, 16);
+	const uint32_t mode_failed = civ3::engine::window_graphics()->set_mode(1024, 768, 16);
 	if (mode_failed) throw std::runtime_error("window_graphics::set_mode failed");
 
-	civ3::text_palette().set(civ3::the_static_palette());
+	civ3::text_palette() = &civ3::the_static_palette();
 	civ3::color_key() = 0x80007c1fu;
-	civ3::engine::window_graphics().start();
+	civ3::engine::window_graphics()->start();
 
 	civ3::ScratchView<civ3::UiRect> rect;
-	rect->left() = 0;
-	rect->top() = 0;
-	rect->right() = 1024;
-	rect->bottom() = 768;
-	civ3::unit_art::set_up(civ3::the_unit_art(), rect.view());
+	rect->left = 0;
+	rect->top = 0;
+	rect->right = 1024;
+	rect->bottom = 768;
+	civ3::unit_art::set_up(&civ3::the_unit_art(), rect.view());
 	civ3::game::save_version_reset();
 
-	const civ3::Scenario s = civ3::the_scenario();
-	s.screen_width() = 1024;
-	s.screen_height() = 768;
+	civ3::Scenario* s = &civ3::the_scenario();
+	s->screen_width = 1024;
+	s->screen_height = 768;
 	if (civ3::game::scenario_start_up(s)) throw std::runtime_error("scenario_start_up failed");
 	civ3::game::game_prepare_start();
 	civ3::engine::game_prepare_screens();
@@ -190,11 +190,11 @@ public:
 		// Allocate MapView tile records and surfaces just as load_game_dialog
 		// does after loading, so rules that refresh territory borders (city
 		// capture, culture expansion, founding, razing) have valid map views.
-		civ3::ui::map_view_lay_out(civ3::map_view(), 160, 120, uint8_t{0});
+		civ3::ui::map_view_lay_out(&civ3::map_view(), 160, 120, uint8_t{0});
 	}
 
-	void set_game_rng(uint32_t seed) override { civ3::the_game().random().state() = seed; }
-	uint32_t game_rng() override { return civ3::the_game().random().state().get(); }
+	void set_game_rng(uint32_t seed) override { civ3::the_game().random.state = seed; }
+	uint32_t game_rng() override { return civ3::the_game().random.state; }
 
 	// Every modal loop starts with game_prepare_screens (0x00626a20, from
 	// window_run_modal at 0x00605400), whose pump_discard_keys drops input

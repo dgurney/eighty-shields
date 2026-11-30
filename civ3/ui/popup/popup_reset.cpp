@@ -25,60 +25,60 @@ constexpr uint32_t owner_size_flags = ListBoxBase::fixed_height | ListBoxBase::f
 
 // The popup shown in its owner: its choices' height and spacing and its
 // place the owner's, its choices' flags 1 and 2 set.
-void place_in_owner(Popup self) {
-	popup_set_choice_height(self, self.owner_width());
-	popup_set_choice_spacing(self, self.owner_height());
-	popup_set_position(self, self.owner_x(), self.owner_y());
-	self.choices_part().flags() |= owner_size_flags;
+void place_in_owner(Popup* self) {
+	popup_set_choice_height(self, self->owner_width);
+	popup_set_choice_spacing(self, self->owner_height);
+	popup_set_position(self, self->owner_x, self->owner_y);
+	self->choices_part()->flags |= owner_size_flags;
 }
 
-void reset_button_art(Popup self) {
-	const ButtonArt art = popup_button_art();
-	for (uint32_t k = 0; k < 3; ++k) self.button_art().state_fills()[k] = art.state_fills()[k].get();
+void reset_button_art(Popup* self) {
+	ButtonArt* art = &popup_button_art();
+	for (uint32_t k = 0; k < 3; ++k) self->button_art.state_fills[k] = art->state_fills[k];
 	for (uint32_t kind = 0; kind < 9; ++kind)
 		for (uint32_t k = 0; k < 3; ++k)
-			self.button_art().piece_sprites()[kind][k] = art.piece_sprites()[kind][k].get();
+			self->button_art.piece_sprites[kind][k] = art->piece_sprites[kind][k];
 }
 
 // The look that a popup whose byte 0x574 is set keeps (its fonts, its
 // text's and its buttons' styles and settings, and three words of its
 // sprite's), as the image and the startup's setters left them.
-void reset_look(Popup self) {
-	const PopupDefaults defaults = popup_defaults();
+void reset_look(Popup* self) {
+	PopupDefaults* defaults = &popup_defaults();
 	// The second word from the first's place, unlike the constructor's.
-	self.unknown_1fdc()[0] = defaults.unknown_1fdc()[0].get();
-	self.unknown_1fdc()[1] = defaults.unknown_1fdc()[0].get();
-	self.unknown_1fdc()[2] = defaults.unknown_1fdc()[2].get();
+	self->unknown_1fdc[0] = defaults->unknown_1fdc[0];
+	self->unknown_1fdc[1] = defaults->unknown_1fdc[0];
+	self->unknown_1fdc[2] = defaults->unknown_1fdc[2];
 	for (uint32_t k = 0; k < 4; ++k) {
-		self.fonts()[k] = popup_fonts()[k].get();
-		self.text_colors()[k] = defaults.text_colors()[k].get();
-		self.shadow_colors()[k] = defaults.text_shadow_colors()[k].get();
-		self.shadow_dx()[k] = defaults.text_shadow_dx()[k].get();
-		self.shadow_dy()[k] = defaults.text_shadow_dy()[k].get();
+		self->fonts[k] = popup_fonts()[k];
+		self->text_colors[k] = defaults->text_colors[k];
+		self->shadow_colors[k] = defaults->text_shadow_colors[k];
+		self->shadow_dx[k] = defaults->text_shadow_dx[k];
+		self->shadow_dy[k] = defaults->text_shadow_dy[k];
 	}
-	for (uint32_t k = 0; k < 3; ++k) self.unknown_2038()[k] = 0;
+	for (uint32_t k = 0; k < 3; ++k) self->unknown_2038[k] = 0;
 	for (uint32_t k = 0; k < 3; ++k) {
-		self.button_fonts()[k] = popup_button_fonts()[k].get();
-		self.button_text_colors()[k] = defaults.button_text_colors()[k].value().get();
-		self.button_shadow_colors()[k] = defaults.button_shadow_colors()[k].get();
-		self.button_shadow_dx()[k] = defaults.button_shadow_dx()[k].get();
-		self.button_shadow_dy()[k] = defaults.button_shadow_dy()[k].get();
+		self->button_fonts[k] = popup_button_fonts()[k];
+		self->button_text_colors[k] = defaults->button_text_colors[k].value;
+		self->button_shadow_colors[k] = defaults->button_shadow_colors[k];
+		self->button_shadow_dx[k] = defaults->button_shadow_dx[k];
+		self->button_shadow_dy[k] = defaults->button_shadow_dy[k];
 	}
-	for (uint32_t k = 0; k < 3; ++k) self.button_settings()[k] = defaults.button_settings()[k].get();
-	self.button_settings()[3] = popup_button_settings()[0].get();
-	self.button_settings()[4] = popup_button_settings()[1].get();
-	for (uint32_t k = 3; k-- > 0;) self.unknown_13dc()[k] = popup_13dc()[k].get();
+	for (uint32_t k = 0; k < 3; ++k) self->button_settings[k] = defaults->button_settings[k];
+	self->button_settings[3] = popup_button_settings()[0];
+	self->button_settings[4] = popup_button_settings()[1];
+	for (uint32_t k = 3; k-- > 0;) self->unknown_13dc[static_cast<int32_t>(k)] = popup_13dc()[static_cast<int32_t>(k)];
 }
 
-void free_text(Ptr<Field<int8_t>> text) {
+void free_text(gaddr<int8_t>& text) {
 	if (!text) return;
-	crt::free(gaddr<void>(text.get()));
+	crt::free(gaddr<void>(text));
 	text = nullptr;
 }
 
-void delete_text(Ptr<Field<int8_t>> text) {
+void delete_text(gaddr<int8_t>& text) {
 	if (!text) return;
-	crt::operator_delete(gaddr<void>(text.get()));
+	crt::operator_delete(gaddr<void>(text));
 	text = nullptr;
 }
 
@@ -88,87 +88,87 @@ void delete_text(Ptr<Field<int8_t>> text) {
 // texts freed, its members and lists emptied, its buttons and place reset
 // and its look and owner the defaults'. A popup whose byte 0x574 is set
 // keeps its sprite and its look.
-void popup_reset(Popup self) {
-	self.reset_contents();
-	self.style() = popup_style().get();
-	self.choices_hook() = popup_choices_hook().get();
-	std::memmove(raw_bytes(self.choices_shown().ptr()), raw_bytes(popup_choices_shown().ptr()), sizeof(PopupSound::Layout));
-	std::memmove(raw_bytes(self.choices_hidden().ptr()), raw_bytes(popup_choices_hidden().ptr()), sizeof(PopupSound::Layout));
-	free_text(self.ok_text());
-	free_text(self.cancel_text());
-	delete_text(self.ok_tooltip());
-	delete_text(self.cancel_tooltip());
-	self.frame().set(self.form());
+void popup_reset(Popup* self) {
+	self->reset_contents();
+	self->style = popup_style();
+	self->choices_hook = popup_choices_hook().get();
+	std::memmove(raw_bytes(&self->choices_shown), raw_bytes(&popup_choices_shown()), sizeof(PopupSound));
+	std::memmove(raw_bytes(&self->choices_hidden), raw_bytes(&popup_choices_hidden()), sizeof(PopupSound));
+	free_text(self->ok_text);
+	free_text(self->cancel_text);
+	delete_text(self->ok_tooltip);
+	delete_text(self->cancel_tooltip);
+	self->frame = &self->form;
 	reset_button_art(self);
 	for (uint32_t k = 0; k < 3; ++k) {
-		self.ok_pictures()[k] = popup_button_images()[0][k].get();
-		self.cancel_pictures()[k] = popup_button_images()[1][k].get();
+		self->ok_pictures[k] = popup_button_images()[0][k];
+		self->cancel_pictures[k] = popup_button_images()[1][k];
 	}
-	const PopupChoicesStorage choices = self.choices_storage();
-	list_box_clear(choices.list_box());
-	civ3::ui::check_box_reset(choices.check_box());
-	civ3::ui::radio_list_reset(choices.radio_list());
-	civ3::ui::choice_grid_reset(self.picture_grid());
-	civ3::ui::text_field_group_reset(choices.text_fields());
-	engine::form_reset(self.form());
-	self.script_button_count() = 0;
-	const bool keep_look = self.unknown_574() != 0;
+	PopupChoicesStorage* choices = &self->choices_storage;
+	list_box_clear(choices->list_box());
+	civ3::ui::check_box_reset(choices->check_box());
+	civ3::ui::radio_list_reset(choices->radio_list());
+	civ3::ui::choice_grid_reset(self->picture_grid());
+	civ3::ui::text_field_group_reset(&choices->text_fields);
+	engine::form_reset(&self->form);
+	self->script_button_count = 0;
+	const bool keep_look = self->unknown_574 != 0;
 	if (!keep_look) {
-		engine::sprite_release(self.picture_sprite());
-		self.picture() = nullptr;
-		self.unknown_13d8() = nullptr;
+		engine::sprite_release(&self->picture_sprite);
+		self->picture = nullptr;
+		self->unknown_13d8 = nullptr;
 	}
-	self.result() = 0;
-	self.preset() = -1;
-	if (self.title()) {
-		crt::free(self.title().get());
-		self.title() = nullptr;
+	self->result = 0;
+	self->preset = -1;
+	if (self->title) {
+		crt::free(self->title);
+		self->title = nullptr;
 	}
-	self.unknown_1460() = 0;
-	self.text_style() = -1;
-	self.ok_button().control().form().window().reset();
-	self.cancel_button().control().form().window().reset();
-	for (const NameList list : {self.texts(), self.script_button_labels()}) name_list_clear_inline(list);
+	self->unknown_1460 = 0;
+	self->text_style = -1;
+	self->ok_button.control.form.window.reset();
+	self->cancel_button.control.form.window.reset();
+	for (NameList* list : {&self->texts, &self->script_button_labels}) name_list_clear_inline(list);
 	for (uint32_t k = 0; k < 8; ++k) {
-		if (const Ptr<Button> button = self.choice_buttons()[k]) {
-			button->control().form().window().delete_instance(1);
-			self.choice_buttons()[k] = nullptr;
+		if (Button*& button = self->choice_buttons[k]) {
+			button->control.form.window.delete_instance(1);
+			self->choice_buttons[k] = nullptr;
 		}
 	}
 	// The last two the other way round, as in the constructor.
 	for (uint32_t k = 0; k < 4; ++k)
-		self.text_margins()[k] = popup_text_margins()[k < 2 ? k : 5 - k].get();
-	self.text_flags()[0] = popup_text_flags()[0].get();
-	self.text_flags()[1] = popup_text_flags()[1].get();
-	self.want_x() = Popup::centred;
-	self.want_y() = Popup::centred;
-	self.unknown_1f88() = 0;
-	self.x() = 0;
-	self.y() = 0;
-	self.width() = 0;
-	self.height() = 0;
-	for (uint32_t k = 0; k < 2; ++k) self.unknown_1f9c()[k] = 0;
-	self.button_width() = 0;
-	self.button_height() = 0;
-	for (uint32_t k = 0; k < 3; ++k) self.unknown_1fac()[k] = 0;
-	self.button_bottom() = 0;
-	self.button_gap() = 0;
-	self.unknown_1fc0() = 0;
-	self.unknown_1fc4() = 0;
-	for (uint32_t k = 0; k < 2; ++k) self.unknown_1fc8()[k] = 0;
-	self.flags() = 0;
-	self.unknown_1f84() = 0;
-	self.unknown_1fd8() = 0;
+		self->text_margins[k] = popup_text_margins()[static_cast<int32_t>(k < 2 ? k : 5 - k)];
+	self->text_flags[0] = popup_text_flags()[0];
+	self->text_flags[1] = popup_text_flags()[1];
+	self->want_x = Popup::centred;
+	self->want_y = Popup::centred;
+	self->unknown_1f88 = 0;
+	self->x = 0;
+	self->y = 0;
+	self->width = 0;
+	self->height = 0;
+	for (uint32_t k = 0; k < 2; ++k) self->unknown_1f9c[k] = 0;
+	self->button_width = 0;
+	self->button_height = 0;
+	for (uint32_t k = 0; k < 3; ++k) self->unknown_1fac[k] = 0;
+	self->button_bottom = 0;
+	self->button_gap = 0;
+	self->unknown_1fc0 = 0;
+	self->unknown_1fc4 = 0;
+	for (uint32_t k = 0; k < 2; ++k) self->unknown_1fc8[k] = 0;
+	self->flags = 0;
+	self->unknown_1f84 = 0;
+	self->unknown_1fd8 = 0;
 	if (!keep_look) reset_look(self);
-	self.default_parent().set(popup_parent().get());
-	self.button_setting_5fc() = popup_defaults().button_setting_5fc().value().get();
-	self.owner().set(popup_owner().window().get());
-	self.owner_x() = static_cast<int32_t>(popup_owner().x().get());
-	self.owner_y() = static_cast<int32_t>(popup_owner().y().get());
-	self.owner_width() = static_cast<int32_t>(popup_owner_size()[0].get());
-	self.owner_height() = static_cast<int32_t>(popup_owner_size()[1].get());
-	if (self.owner()) place_in_owner(self);
-	engine::arena_reset(self.choices_arena());
+	self->default_parent = popup_parent();
+	self->button_setting_5fc = popup_defaults().button_setting_5fc.value;
+	self->owner = popup_owner().window;
+	self->owner_x = static_cast<int32_t>(popup_owner().x);
+	self->owner_y = static_cast<int32_t>(popup_owner().y);
+	self->owner_width = static_cast<int32_t>(popup_owner_size()[0]);
+	self->owner_height = static_cast<int32_t>(popup_owner_size()[1]);
+	if (self->owner) place_in_owner(self);
+	engine::arena_reset(&self->choices_arena);
 }
 
 // The start of a popup's filling (popup_clear_choices): the reset, then its
@@ -176,40 +176,40 @@ void popup_reset(Popup self) {
 // lists' and choices' arena of `bytes` (none, the heap, for 0, or with the
 // flag 0x40000): 0, or 4 if the arena cannot have them. Every caller
 // passes 0 bytes. Without the flag 0x100000 it is not shown in its owner.
-uint32_t popup_clear_choices(Popup self, uint32_t flags, int32_t bytes) {
+uint32_t popup_clear_choices(Popup* self, uint32_t flags, int32_t bytes) {
 	popup_reset(self);
-	if (!(flags & Popup::in_owner)) self.owner() = 0;
-	const PopupChoicesStorage choices = self.choices_storage();
+	if (!(flags & Popup::in_owner)) self->owner = 0;
+	PopupChoicesStorage* choices = &self->choices_storage;
 	const uint32_t kind = flags & 1 ? PopupChoicesStorage::check_kind :
 	                      flags & 2 ? PopupChoicesStorage::list_kind :
 	                      flags & 4 ? PopupChoicesStorage::text_kind : PopupChoicesStorage::radio_kind;
-	choices.kind() = kind;
-	const Arena arena = self.choices_arena();
+	choices->kind = kind;
+	Arena* arena = &self->choices_arena;
 	if (bytes && engine::arena_resize(arena, static_cast<uint32_t>(bytes))) return 4;
 	if (bytes && !(flags & 0x40000)) {
-		for (const NameList list : {self.texts(), self.script_button_labels()}) {
+		for (NameList* list : {&self->texts, &self->script_button_labels}) {
 			name_list_clear(list);
-			list.index() = 0;
-			list.arena() = arena;
+			list->index = 0;
+			list->arena = arena;
 		}
-		popup_choices_set_arena(choices, arena.ptr().as<Arena>());
+		popup_choices_set_arena(choices, civ3::cast<Arena*>(arena));
 	} else {
-		for (const NameList list : {self.texts(), self.script_button_labels()}) {
+		for (NameList* list : {&self->texts, &self->script_button_labels}) {
 			name_list_clear_inline(list);
-			list.arena() = 0;
+			list->arena = 0;
 		}
 		popup_choices_set_allocation(choices, 0);
 	}
-	self.flags() = flags;
-	if (!self.owner()) {
-		self.choices_part().flags() &= ~owner_size_flags;
+	self->flags = flags;
+	if (!self->owner) {
+		self->choices_part()->flags &= ~owner_size_flags;
 		popup_set_position(self, Popup::centred, Popup::centred);
 	} else {
 		place_in_owner(self);
 	}
 	if (flags & 0x1000) popup_set_position(self, Popup::centred, Popup::centred);
-	region_map_reset(self.table(), 10);
-	self.begin_contents();
+	region_map_reset(&self->table, 10);
+	self->begin_contents();
 	return 0;
 }
 
@@ -223,22 +223,22 @@ uint32_t popup_clear_choices(Popup self, uint32_t flags, int32_t bytes) {
 
 void civ3::ui::close_popups(bool force) {
 	if (!net::is_multiplayer() && !force) return;
-	const auto shown = [&](Window window) {
+	const auto shown = [&](Window* window) {
 		return engine::window_shown(window) != 0;
 	};
-	const auto close = [&](Popup popup) {
-		if (shown(popup.form().window()) && (popup.flags() & Popup::not_now))
+	const auto close = [&](Popup* popup) {
+		if (shown(&popup->form.window) && (popup->flags & Popup::not_now))
 			popup_reset(popup);
 	};
-	close(civ3::the_popup_form().popup());
+	close(&civ3::the_popup_form().popup);
 	close(the_main_screen().game_popup());
-	close(civ3::the_notice_popup().popup().popup());
-	if (civ3::popup_running()) close(*civ3::popup_running());
-	const Form tile_info = civ3::the_tile_info().form();
-	if (shown(tile_info.window())) engine::form_reset(tile_info);
-	const Ptr<Popup> mp = civ3::mp_popup();
-	if (mp && shown(mp->form().window())) {
-		popup_reset(*mp);
-		mp.set(0);
+	close(&civ3::the_notice_popup().popup.popup);
+	if (civ3::popup_running()) close(civ3::popup_running());
+	Form* tile_info = &civ3::the_tile_info().form;
+	if (shown(&tile_info->window)) engine::form_reset(tile_info);
+	Popup*& mp = civ3::mp_popup();
+	if (mp && shown(&mp->form.window)) {
+		popup_reset(mp);
+		mp = 0;
 	}
 }

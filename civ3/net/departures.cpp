@@ -45,7 +45,7 @@ constexpr uint32_t label_left_offset = 0x70;
 constexpr uint32_t reply_steps = 100;
 constexpr uint32_t reply_players = 9;
 
-uint32_t slot_id(uint32_t k) { return mp_setup::slot_words()[0][k].get(); }
+uint32_t slot_id(uint32_t k) { return mp_setup::slot_words()[0][static_cast<int32_t>(k)]; }
 
 // The first slot whose id is `id` emptied: its name, its id and its word
 // (0x00495e9c, 0x00495ec2).
@@ -62,33 +62,38 @@ void clear_first(uint32_t id) {
 // A game's departure of the player of record `r` (0x00495c49); false where
 // it was this machine's player, whose game ends, its slot left as it is.
 bool left_game(int32_t r) {
-	mp_setup::the_mp_setup().machine_count() = mp_setup::the_mp_setup().machine_count().get() - 1;
-	if (layer_is_host() && static_cast<int32_t>(mp_setup::the_mp_setup().game_type().get()) == 1 &&
-	    static_cast<int32_t>(the_mp_object().turn_player().get()) == r)
-		turn_end_received(the_mp_players(), MessageHead(0));
-	const mp_player::Record record = mp_player::record(static_cast<uint32_t>(r));
-	if (the_game().player_bits() & 1u << (civ3::player(static_cast<uint32_t>(record.player().get())).id() & 0x1f))
-		send_check_elimination(the_mp_object(), record.player().get());
-	if (record.player() == civ3::the_main_screen().screen_player().get()) {
+	mp_setup::the_mp_setup().machine_count = mp_setup::the_mp_setup().machine_count - 1;
+	if (layer_is_host() && static_cast<int32_t>(mp_setup::the_mp_setup().game_type) == 1 &&
+	    static_cast<int32_t>(the_mp_object().turn_player) == r)
+		turn_end_received(&the_mp_players(), nullptr);
+	mp_player::Record* record = mp_player::record(static_cast<uint32_t>(r));
+	if (the_game().player_bits & 1u << (civ3::player(static_cast<uint32_t>(record->player))->id & 0x1f))
+		send_check_elimination(&the_mp_object(), record->player);
+	if (record->player == civ3::the_main_screen().screen_player) {
 		quit_game() = 1;
 		net_globals::back_to_menu() = 1;
 		return false;
 	}
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().append(record.name().view());
+	civ3::temp_str().append(record->name.view());
 	civ3::temp_str().append(civ3::chars(::civ3::source_literals::str_space.ptr()));
-	const gaddr<const char> label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)].get();
-	civ3::temp_str().append(civ3::chars(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label)));
-	ui::message_log_add(civ3::the_main_gui(), civ3::temp_str().ptr().as<const char>(), 0, 0);
-	record.reset();
-	const uint32_t p = static_cast<uint32_t>(slot_of_player(the_mp_object(), r));
-	const MpObject mp = the_mp_object();
+	const gaddr<const char> label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)];
+	civ3::temp_str().append(civ3::chars(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label)));
+	ui::message_log_add(&civ3::the_main_gui(), civ3::temp_str().ptr().as<const char>(), 0, 0);
+	record->reset();
+	// The record was just reset, so no machine has the player and its slot
+	// is the one past the last (9): the last step's replies are then one past
+	// each array, as the original's, the first of draw_kept, the go time
+	// and the first of the draws, and its dropped flag the padding after.
+	const uint32_t p = static_cast<uint32_t>(slot_of_player(&the_mp_object(), r));
+	MpObject* mp = &the_mp_object();
 	for (uint32_t step = 0; step < reply_steps; ++step) {
-		mp.go_replied()[step * reply_players + p] = 0;
-		mp.draws()[step * reply_players + p] = -1;
-		mp.go_replied_at()[step * reply_players + p] = 0;
+		const int32_t at = static_cast<int32_t>(step * reply_players + p);
+		*(std::data(mp->go_replied) + at) = 0;
+		*(std::data(mp->draws) + at) = -1;
+		*(std::data(mp->go_replied_at) + at) = 0;
 	}
-	mp.dropped()[p] = 0;
+	*(std::data(mp->dropped) + static_cast<int32_t>(p)) = 0;
 	return true;
 }
 
@@ -98,12 +103,12 @@ uint8_t departures_handle() {
 	for (uint32_t k = 0; k < slots; ++k) {
 		const uint32_t id = slot_id(k);
 		if (!id) continue;
-		if (!the_mp_object().running()) {
+		if (!the_mp_object().running) {
 			// The setup's: the record with the id, or record 1 where it has
 			// none (the host's, whose machine left first).
 			for (int32_t r = 1; r <= static_cast<int32_t>(mp_player::machines); ++r) {
 				if (mp_player::id_of(r) != id && !(r == 1 && mp_player::id_of(1) == 0)) continue;
-				session_remove_player(the_mp_session(), r);
+				session_remove_player(&the_mp_session(), r);
 				clear_first(slot_id(k));
 				return 1;
 			}
@@ -111,8 +116,8 @@ uint8_t departures_handle() {
 		}
 		const char* name = mp_setup::slot_names()[k].data();
 		for (int32_t r = 1; r <= game_records; ++r) {
-			const mp_player::Record record = mp_player::record(static_cast<uint32_t>(r));
-			if (std::strcmp(record.name().data(), name) != 0 && record.id() != id) continue;
+			mp_player::Record* record = mp_player::record(static_cast<uint32_t>(r));
+			if (std::strcmp(record->name.data(), name) != 0 && record->id != id) continue;
 			if (left_game(r)) clear_first(slot_id(k));
 			return 1;
 		}

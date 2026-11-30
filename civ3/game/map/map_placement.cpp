@@ -39,24 +39,24 @@ namespace map = civ3::map;
 int32_t half_of(int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) - static_cast<uint32_t>(v >> 31)) >> 1; }
 
 // The tiles' methods that the checks ask, through the tile's vtable.
-int32_t landmass_of(Tile t) {
-	return static_cast<int16_t>(t.get_landmass());
+int32_t landmass_of(Tile* t) {
+	return static_cast<int16_t>(t->get_landmass());
 }
-int32_t resource_of(Tile t) {
-	return static_cast<int32_t>(t.get_resource());
+int32_t resource_of(Tile* t) {
+	return static_cast<int32_t>(t->get_resource());
 }
 // tile_has_units: a unit's id on it.
-bool has_units(Tile t) {
-	return static_cast<int32_t>(t.get_unit()) != -1;
+bool has_units(Tile* t) {
+	return static_cast<int32_t>(t->get_unit()) != -1;
 }
-void give_resource(Tile t, int32_t good) {
-	t.set_resource(good);
+void give_resource(Tile* t, int32_t good) {
+	t->set_resource(good);
 }
-Tile tile_at_xy(Map map, int32_t x, int32_t y) {
+Tile* tile_at_xy(Map* map, int32_t x, int32_t y) {
 	return map::tile_xy(map, x, y);
 }
 // The landmass of an index, as the map's slot 0x84 gives it.
-Continent continent(Map map, int32_t index) { return map.continents()[index]; }
+Continent* continent(Map* map, int32_t index) { return &map->continents[index]; }
 
 // The map's lookup of the scenario's records (slot 0x8c): the record of an
 // index, written to `out`, or for -1 the section's count.
@@ -65,16 +65,16 @@ using RecordSlot = civ3::proxy_t<gaddr<void>>;
 // A struct's member, so that the call's lookup does not take the slot's
 // type's namespaces, which a pointer field's of void cannot give.
 struct Records {
-	template <class R> static R get(Map map, uint32_t tag, int32_t index, const RecordSlot& out) {
-		map.scenario_record(tag, index, out.ptr());
-		return R(out.get().as<R>());
+	template <class R> static R* get(Map* map, uint32_t tag, int32_t index, RecordSlot out) {
+		map->scenario_record(tag, index, &out);
+		return static_cast<R*>(out);
 	}
 };
-int32_t record_count(Map map, uint32_t tag) {
-	return static_cast<int32_t>(map.scenario_record(tag, static_cast<int32_t>(~0u), nullptr));
+int32_t record_count(Map* map, uint32_t tag) {
+	return static_cast<int32_t>(map->scenario_record(tag, static_cast<int32_t>(~0u), nullptr));
 }
 
-int32_t draw(Random rng, uint32_t limit) {
+int32_t draw(Random* rng, uint32_t limit) {
 	return civ3::random::draw(rng, limit) & 0xffff;
 }
 
@@ -83,27 +83,27 @@ int32_t draw(Random rng, uint32_t limit) {
 using Place = civ3::map::TileCoords;
 // The place (x + dx, y + dy), wrapped once where the map wraps that way, and
 // whether it is on the map; the original inlines it.
-bool neighbor(Map map, int32_t x, int32_t y, int32_t dx, int32_t dy, Place& to) {
-	const uint32_t wraps = map.wrap_flags();
+bool neighbor(Map* map, int32_t x, int32_t y, int32_t dx, int32_t dy, Place& to) {
+	const uint32_t wraps = map->wrap_flags;
 	int32_t nx = x + dx, ny = y + dy;
 	if (wraps & Map::wraps_x) {
-		const int32_t width = map.width();
+		const int32_t width = map->width;
 		if (nx < 0) nx = width + nx;
 		else if (nx >= width) nx = nx - width;
 	}
 	if (wraps & Map::wraps_y) {
-		const int32_t height = map.height();
+		const int32_t height = map->height;
 		if (ny < 0) ny = height + ny;
 		else if (ny >= height) ny = ny - height;
 	}
 	to = {nx, ny};
-	return nx >= 0 && nx < map.width() && ny >= 0 && ny < map.height();
+	return nx >= 0 && nx < map->width && ny >= 0 && ny < map->height;
 }
 // x wrapped once where the map wraps east to west, inline as the original
 // has it.
-int32_t wrap_x_once(Map map, int32_t x) {
-	if (!(map.wrap_flags() & Map::wraps_x)) return x;
-	return x < 0 ? map.width() + x : x >= map.width() ? x - map.width() : x;
+int32_t wrap_x_once(Map* map, int32_t x) {
+	if (!(map->wrap_flags & Map::wraps_x)) return x;
+	return x < 0 ? map->width + x : x >= map->width ? x - map->width : x;
 }
 
 // The offset of the n-th tile around one (neighbor_offset), through the
@@ -115,20 +115,20 @@ Place offset_of(int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
 
 // The tiles' indices in a block of dwords, shuffled: each in turn swapped
 // with one drawn from it to the last.
-void shuffle(Map map, Random rng, gaddr<uint32_t> order) {
-	for (uint32_t i = 0; i < map.tile_count(); ++i) civ3::elements(order)[i] = i;
-	for (uint32_t i = 0; i < map.tile_count(); ++i) {
-		const uint32_t j = static_cast<uint32_t>(draw(rng, map.tile_count() - i)) + i;
+void shuffle(Map* map, Random* rng, gaddr<uint32_t> order) {
+	for (uint32_t i = 0; i < map->tile_count; ++i) civ3::elements(order)[i] = i;
+	for (uint32_t i = 0; i < map->tile_count; ++i) {
+		const uint32_t j = static_cast<uint32_t>(draw(rng, map->tile_count - i)) + i;
 		if (j == i) continue;
-		swap(civ3::elements(order)[i], civ3::elements(order)[j]);
+		swap(civ3::elements(order)[i], civ3::elements(order)[static_cast<int32_t>(j)]);
 	}
 }
 
 // The start locations: the map's 32 dwords from 0x16c, read and written by
 // address, as the original indexes them past the 32 for a civ_count above
 // 31.
-Field<int32_t> start_location(const Map& map, int32_t slot) {
-	return map.start_locations()[slot];
+int32_t& start_location(Map* map, int32_t slot) {
+	return map->start_locations[slot];
 }
 
 constexpr uint32_t good_tag = biq::Resource::tag, terrain_tag = biq::Terrain::tag;
@@ -149,21 +149,21 @@ namespace civ3::map {
 // in the x argument's slot (dx) and 4 below the entry esp (dy), in slots of
 // their own (the original keeps the record in x's slot and the offsets 8
 // and 4 below): the slots are the function's, which its `ret` pops.
-int32_t city_site_blocked(Map map, int32_t x, int32_t y, int32_t player, bool check_city) {
+int32_t city_site_blocked(Map* map, int32_t x, int32_t y, int32_t player, bool check_city) {
 	civ3::storage_t<gaddr<void>> terrain_at_storage{};
 	int32_t x_slot_storage = x;
 	RecordSlot terrain_at = civ3::local_view<gaddr<void>>(terrain_at_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(x_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
-	const Tile here = tile_at_xy(map, x, y);
+	Tile* here = tile_at_xy(map, x, y);
 	if (check_city && tile::has_city(here)) return site_taken;
-	if (here.has_building() &&
-	    static_cast<int32_t>(here.building_owner()) != player)
+	if (here->has_building() &&
+	    static_cast<int32_t>(here->building_owner()) != player)
 		return site_taken;
-	if (here.has_camp(0)) return site_taken;
-	const int32_t terrain = static_cast<int32_t>(here.terrain_type());
-	const biq::Terrain rule = Records::get<biq::Terrain>(map, terrain_tag, terrain, terrain_at);
-	if (!rule.allow_cities()) return here.is_water() ? site_water : site_terrain;
+	if (here->has_camp(0)) return site_taken;
+	const int32_t terrain = static_cast<int32_t>(here->terrain_type());
+	biq::Terrain* rule = Records::get<biq::Terrain>(map, terrain_tag, terrain, terrain_at);
+	if (!rule->allow_cities) return here->is_water() ? site_water : site_terrain;
 	for (int32_t n = 1; n < 9; ++n) {
 		const Place d = offset_of(n, dx, dy);
 		Place q;
@@ -176,17 +176,17 @@ int32_t city_site_blocked(Map map, int32_t x, int32_t y, int32_t player, bool ch
 // The reaches are of the map's size, k = (width + height) / 2: no territory
 // within (2 min(k / 100, 4) + 3)^2 tiles (the tile itself among them),
 // no camp within (2 min(k / 25, 4) + 5)^2, each division towards zero.
-bool camp_site_ok(Map map, int32_t x, int32_t y) {
+bool camp_site_ok(Map* map, int32_t x, int32_t y) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
-	const Tile here = tile_at_xy(map, x, y);
-	if (here.is_water() || here.has_goody_hut(0) ||
-	    here.has_feature_19() || tile::has_city(here) ||
+	Tile* here = tile_at_xy(map, x, y);
+	if (here->is_water() || here->has_goody_hut(0) ||
+	    here->has_feature_19() || tile::has_city(here) ||
 	    tile::has_colony(here) || has_units(here))
 		return false;
-	if (continent(map, landmass_of(here)).tile_count() < camp_landmass) return false;
-	const int32_t k = half_of(map.width() + map.height());
+	if (continent(map, landmass_of(here))->tile_count < camp_landmass) return false;
+	const int32_t k = half_of(map->width + map->height);
 	const int32_t near = std::min(k / 100, 4) * 2 + 3, far = std::min(k / 25, 4) * 2 + 5;
 	const int32_t territory_reach = near * near, camp_reach = far * far;
 	for (int32_t n = 0; n < camp_reach; ++n) {
@@ -194,28 +194,28 @@ bool camp_site_ok(Map map, int32_t x, int32_t y) {
 		Place q;
 		if (!neighbor(map, x, y, d.x, d.y, q)) continue;
 		if (n < territory_reach &&
-		    static_cast<uint8_t>(tile_at_xy(map, q.x, q.y).get_territory()))
+		    static_cast<uint8_t>(tile_at_xy(map, q.x, q.y)->get_territory()))
 			return false;
-		if (tile_at_xy(map, q.x, q.y).has_camp(0)) return false;
+		if (tile_at_xy(map, q.x, q.y)->has_camp(0)) return false;
 	}
 	return true;
 }
 
 // The original keeps dx in the x argument's slot and dy 4 below the entry
 // esp.
-bool hut_site_ok(Map map, int32_t x, int32_t y) {
+bool hut_site_ok(Map* map, int32_t x, int32_t y) {
 	int32_t x_slot_storage = x;
 	civ3::storage_t<int32_t> dy_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(x_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
-	const Tile here = tile_at_xy(map, x, y);
-	if (here.is_water() || here.has_feature_19() ||
-	    here.has_camp(0) || tile::has_city(here) ||
+	Tile* here = tile_at_xy(map, x, y);
+	if (here->is_water() || here->has_feature_19() ||
+	    here->has_camp(0) || tile::has_city(here) ||
 	    tile::has_colony(here) || has_units(here) || resource_of(here) != -1)
 		return false;
 	for (int32_t n = 0; n < 49; ++n) {
 		const Place d = offset_of(n, dx, dy);
 		Place q;
-		if (neighbor(map, x, y, d.x, d.y, q) && tile_at_xy(map, q.x, q.y).has_goody_hut(0))
+		if (neighbor(map, x, y, d.x, d.y, q) && tile_at_xy(map, q.x, q.y)->has_goody_hut(0))
 			return false;
 	}
 	return true;
@@ -225,7 +225,7 @@ bool hut_site_ok(Map map, int32_t x, int32_t y) {
 // another's) and the TERR record the lookup writes, the offsets, and the
 // flag of a site ruled out, a byte in the `early` argument's slot, which the
 // function's `ret` pops.
-bool resource_site_ok(Map map, int32_t x, int32_t y, int32_t good, uint8_t early) {
+bool resource_site_ok(Map* map, int32_t x, int32_t y, int32_t good, uint8_t early) {
 	civ3::storage_t<uint8_t> result_storage{};
 	uint8_t early_slot_storage = early;
 	civ3::storage_t<gaddr<void>> good_at_storage{};
@@ -241,25 +241,25 @@ bool resource_site_ok(Map map, int32_t x, int32_t y, int32_t good, uint8_t early
 	civ3::storage_t<int32_t> reach_storage{};
 	civ3::Local<int32_t> reach = civ3::local_view<int32_t>(reach_storage), landmass = civ3::local_view<int32_t>(landmass_storage);
 	civ3::Local<uint8_t> result = civ3::local_view<uint8_t>(result_storage), ruled_out = civ3::local_view<uint8_t>(early_slot_storage);
-	const auto resource = [&](int32_t index, const RecordSlot& slot) {
+	const auto resource = [&](int32_t index, RecordSlot slot) {
 		return Records::get<biq::Resource>(map, good_tag, index, slot);
 	};
 	landmass = landmass_of(tile_at_xy(map, x, y));
-	const biq::Resource rule = resource(good, good_at);
+	biq::Resource* rule = resource(good, good_at);
 	if (biq::resource::is_luxury(rule)) {
-		const Continent land = map.continent(landmass);
-		if (land.tile_count() < (early ? start_landmass : small_start_landmass)) return false;
+		Continent* land = map->continent(landmass);
+		if (land->tile_count < (early ? start_landmass : small_start_landmass)) return false;
 	}
 	result = 0;
-	const int32_t terrain = static_cast<int32_t>(tile_at_xy(map, x, y).terrain_type());
-	const biq::Terrain ground = Records::get<biq::Terrain>(map, terrain_tag, terrain, terrain_at);
+	const int32_t terrain = static_cast<int32_t>(tile_at_xy(map, x, y)->terrain_type());
+	biq::Terrain* ground = Records::get<biq::Terrain>(map, terrain_tag, terrain, terrain_at);
 	if (!biq::terrain::has_resource_bits(ground))
 		game::terrain_set_resource_count(ground, record_count(map, good_tag), true);
-	if (!(ground.resource_bits()[good >> 3] & (1u << (good & 7)))) return result;
+	if (!(ground->resource_bits[good >> 3] & (1u << (good & 7)))) return result;
 	if (resource_of(tile_at_xy(map, x, y)) != -1) return result;
-	if (tile_at_xy(map, x, y).has_feature_16()) return result;
+	if (tile_at_xy(map, x, y)->has_feature_16()) return result;
 	if (biq::resource::is_tradable(rule)) {
-		const int32_t k = std::min(half_of(map.width() + map.height()) / 50, 4) * 2 + 5;
+		const int32_t k = std::min(half_of(map->width + map->height) / 50, 4) * 2 + 5;
 		reach = k * k;
 	} else {
 		reach = 9;
@@ -283,13 +283,13 @@ bool resource_site_ok(Map map, int32_t x, int32_t y, int32_t good, uint8_t early
 		if (ruled_out) return result;
 	}
 	result = 1;
-	if (!tile_at_xy(map, x, y).is_water()) return result;
+	if (!tile_at_xy(map, x, y)->is_water()) return result;
 	// On water, land among the 20 tiles around.
 	bool all_water = true;
 	for (int32_t n = 1; n < 21 && all_water; ++n) {
 		const Place d = offset_of(n, dx, dy);
 		Place q;
-		if (neighbor(map, x, y, d.x, d.y, q) && !tile_at_xy(map, q.x, q.y).is_water())
+		if (neighbor(map, x, y, d.x, d.y, q) && !tile_at_xy(map, q.x, q.y)->is_water())
 			all_water = false;
 	}
 	result = all_water ? 0 : 1;
@@ -302,15 +302,15 @@ namespace {
 // GOOD and TERR records the lookup writes, and the offsets of a cluster's
 // tile and of the tiles around that.
 struct Resources {
-		const Map map;
-	civ3::storage_t<Random> rng_storage{};
+		Map* map;
+	Random rng_storage{};
 	civ3::storage_t<gaddr<void>> good_at_storage{};
 	civ3::storage_t<gaddr<void>> terrain_at_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	civ3::storage_t<int32_t> dx_value{};
 	civ3::storage_t<int32_t> dx_value_2{};
 	civ3::storage_t<int32_t> dx_value_3{};
-	const Random rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = civ3::local_view<Random>(rng_storage);
 	RecordSlot good_at = civ3::local_view<gaddr<void>>(good_at_storage);
 	RecordSlot terrain_at = civ3::local_view<gaddr<void>>(terrain_at_storage);
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dx_value).ptr(), dx2 = civ3::local_view<int32_t>(dx_value_2).ptr(), dy2 = civ3::local_view<int32_t>(dx_value_3).ptr();
@@ -324,9 +324,9 @@ struct Resources {
 		int32_t n = 0;
 		for (int32_t t = 0; t < terrains; ++t) {
 			terrain_at = 0;
-			const biq::Terrain rule = Records::get<biq::Terrain>(map, terrain_tag, t, terrain_at);
+			biq::Terrain* rule = Records::get<biq::Terrain>(map, terrain_tag, t, terrain_at);
 			if (!rule) continue;
-			if (!(rule.resource_bits()[good >> 3] & (1u << (good & 7)))) continue;
+			if (!(rule->resource_bits[good >> 3] & (1u << (good & 7)))) continue;
 			++n;
 			if (t >= water_terrains) n += 4;
 		}
@@ -336,13 +336,13 @@ struct Resources {
 	// drawn for 0) of the map's civ_count, in percent; halved for a share
 	// of 1 or less, three quarters for 2 or 3 (the x87's product,
 	// truncated), at least 1, or 2 for a share of 4 and more.
-	int32_t count(biq::Resource r, int32_t good, int32_t& n) {
-		int32_t ratio = r.appearance_ratio();
+	int32_t count(biq::Resource* r, int32_t good, int32_t& n) {
+		int32_t ratio = r->appearance_ratio;
 		if (ratio == 0) {
 			const int32_t a = draw(rng, 26);
 			ratio = a + draw(rng, 26) + 50;
 		}
-		int32_t k = (map.civ_count() * ratio) / 100;
+		int32_t k = (map->civ_count * ratio) / 100;
 		n = share(good);
 		if (n == 0) return k;
 		int32_t least = 1;
@@ -353,13 +353,13 @@ struct Resources {
 		}
 		return least > k ? least : k;
 	}
-	Place at(uint32_t i) { return civ3::map::tile_coords(map, civ3::elements(order)[i].get(), "map_place_resources"); }
+	Place at(uint32_t i) { return civ3::map::tile_coords(map, civ3::elements(order)[static_cast<int32_t>(i)].get(), "map_place_resources"); }
 	bool accepts(int32_t x, int32_t y, int32_t good, bool early) {
-		return static_cast<uint8_t>(map.resource_site_ok(static_cast<uint32_t>(x) & 0xffff, static_cast<uint32_t>(y) & 0xffff, static_cast<uint32_t>(good), early ? 1u : 0u)) != 0;
+		return static_cast<uint8_t>(map->resource_site_ok(static_cast<uint32_t>(x) & 0xffff, static_cast<uint32_t>(y) & 0xffff, static_cast<uint32_t>(good), early ? 1u : 0u)) != 0;
 	}
 	void put(int32_t x, int32_t y, int32_t good) {
 		give_resource(tile_at_xy(map, x, y), good);
-		++map.resource_counts()[good];
+		++map->resource_counts[good];
 		++total;
 	}
 	// The first tile in the shuffled order from the first that `wants`, its
@@ -369,7 +369,7 @@ struct Resources {
 			p = at(static_cast<uint32_t>(i));
 			++i;
 			if (wants(p)) return true;
-			if (i >= int32_t{map.tile_count()}) return false;
+			if (i >= int32_t{map->tile_count}) return false;
 		}
 	}
 
@@ -380,8 +380,8 @@ struct Resources {
 	// fewer than 3 of the luxury around it that the check accepts. A round
 	// that finds no tile counts as one.
 	void luxury(int32_t good, int32_t count, gaddr<int32_t> landmasses) {
-		Field<int32_t> home = civ3::elements(landmasses)[good];
-		const int32_t early_end = static_cast<int32_t>((map.tile_count() & 0xffff) << 1) / 3;
+		auto&& home = civ3::elements(landmasses)[good];
+		const int32_t early_end = static_cast<int32_t>((map->tile_count & 0xffff) << 1) / 3;
 		int32_t placed = 0;
 		do {
 			Place p;
@@ -408,7 +408,7 @@ struct Resources {
 							if (civ3::map::in_bounds(map, rx, ry) && resource_of(tile_at_xy(map, rx, ry)) == good)
 								++same;
 						}
-						if (same >= 3 || !static_cast<uint8_t>(map.resource_site_ok(static_cast<uint32_t>(q.x), static_cast<uint32_t>(q.y), static_cast<uint32_t>(good), i < early_end ? 1u : 0u)))
+						if (same >= 3 || !static_cast<uint8_t>(map->resource_site_ok(static_cast<uint32_t>(q.x), static_cast<uint32_t>(q.y), static_cast<uint32_t>(good), i < early_end ? 1u : 0u)))
 							continue;
 						put(q.x, q.y, good);
 						++placed;
@@ -446,69 +446,69 @@ struct Resources {
 // are no GOOD records, which the original never allocated: then it frees
 // what its local holds, which nothing set (what earlier code left at 0x2c
 // below the entry esp), and so is read where the original has it.
-void place_resources(Map map, int32_t multiplier) {
+void place_resources(Map* map, int32_t multiplier) {
 	Resources r{map};
 	const int32_t goods = record_count(map, good_tag);
 	civ3::storage_t<gaddr<int32_t>> landmasses_storage{};
-	gaddr<int32_t> landmasses = civ3::local_view<gaddr<int32_t>>(landmasses_storage).get();
+	gaddr<int32_t> landmasses = civ3::local_view<gaddr<int32_t>>(landmasses_storage);
 	if (goods > 0) {
 		landmasses = crt::operator_new(static_cast<uint32_t>(goods) * 4).as<int32_t>();
 		for (int32_t g = 0; g < goods; ++g) civ3::elements(landmasses)[g] = static_cast<int32_t>(~0u);
 	}
-	r.order = crt::operator_new(uint32_t{map.tile_count()} * 4).as<uint32_t>();
-	r.rng.state() = (map.seed() + 0x180e3) * multiplier;
+	r.order = crt::operator_new(uint32_t{map->tile_count} * 4).as<uint32_t>();
+	r.rng->state = (map->seed + 0x180e3) * multiplier;
 	shuffle(map, r.rng, r.order);
-	for (int32_t g = 0; g < goods; ++g) map.resource_counts()[g] = 0;
+	for (int32_t g = 0; g < goods; ++g) map->resource_counts[g] = 0;
 
 	const auto resource = [&](int32_t g) { return Records::get<biq::Resource>(map, good_tag, g, r.good_at); };
 	for (int32_t g = 0; g < goods; ++g) {
-		const biq::Resource rec = resource(g);
-		if (rec.type() != biq::Resource::luxury) continue;
+		biq::Resource* rec = resource(g);
+		if (rec->type != biq::Resource::luxury) continue;
 		int32_t share;
 		const int32_t count = r.count(rec, g, share);
 		if (share != 0 && count > 0) r.luxury(g, count, landmasses);
 	}
-	map.progress();
+	map->progress();
 	// The count starts again with the strategic resources: the bonus
 	// resources' rounds end at one per 32 tiles of the two kinds after the
 	// luxuries.
 	r.total = 0;
 	for (int32_t g = 0; g < goods; ++g) {
-		const biq::Resource rec = resource(g);
-		if (rec.type() != biq::Resource::strategic) continue;
+		biq::Resource* rec = resource(g);
+		if (rec->type != biq::Resource::strategic) continue;
 		int32_t share;
 		const int32_t count = r.count(rec, g, share);
 		if (share != 0 && count > 0) r.strategic(g, count);
 	}
-	map.progress();
+	map->progress();
 	if (goods > 0) {
 		int32_t before;
 		do {
 			before = r.total;
 			for (int32_t g = 0; g < goods; ++g) {
-				const int32_t type = resource(g).type();
+				const int32_t type = resource(g)->type;
 				if (type != biq::Resource::luxury && type != biq::Resource::strategic) r.bonus(g);
 			}
-		} while (r.total != before && r.total < int32_t{map.tile_count() >> 5});
+		} while (r.total != before && r.total < int32_t{map->tile_count >> 5});
 	}
-	map.progress();
+	map->progress();
 	crt::operator_delete(landmasses);
 	crt::operator_delete(r.order);
 }
 
 // The generator is at 4 below the entry esp (8 in the original's frame).
-void place_huts(Map map, int32_t multiplier) {
-	civ3::storage_t<Random> rng_storage{};
-	const Random rng = civ3::local_view<Random>(rng_storage);
-	rng.state() = (map.seed() + 0x8ace) * multiplier;
-	if (map.world().barbarian_activity() == -1) return;
-	for (int32_t i = 0; i < int32_t{map.tile_count() >> 5}; ++i) {
-		const uint32_t index = static_cast<uint32_t>(draw(rng, map.tile_count()));
+void place_huts(Map* map, int32_t multiplier) {
+	Random rng_storage{};
+	Random* rng = civ3::local_view<Random>(rng_storage);
+	rng->state = (map->seed + 0x8ace) * multiplier;
+	if (map->world.barbarian_activity == -1) return;
+	for (int32_t i = 0; i < int32_t{map->tile_count >> 5}; ++i) {
+		const uint32_t index = static_cast<uint32_t>(draw(rng, map->tile_count));
 		const Place p = civ3::map::tile_coords(map, index, "map_place_huts");
 		if (!static_cast<uint8_t>(
-		        map.hut_site_ok(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff)))
+		        map->hut_site_ok(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff)))
 			continue;
-		civ3::map::tile_unchecked(map, static_cast<int32_t>(index)).set_flags(static_cast<int32_t>(Tile::overlays), Tile::goody_hut, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
+		civ3::map::tile_unchecked(map, static_cast<int32_t>(index))->set_flags(static_cast<int32_t>(Tile::overlays), Tile::goody_hut, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
 	}
 }
 
@@ -518,15 +518,15 @@ namespace {
 // coordinates' low words: the larger of the distances across and down (the
 // short way round where the map wraps) less half of half their sum less the
 // smaller, plus one, each half towards zero.
-int32_t start_distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+int32_t start_distance(Map* map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
 	const auto across = [](int32_t a, int32_t b, bool wraps, int32_t size) {
 		int32_t d = civ3::wrapping_abs((a & 0xffff) - (b & 0xffff));
 		if (wraps && d > half_of(size)) d = size - d;
 		return civ3::wrapping_abs(d);
 	};
-	const uint32_t wraps = map.wrap_flags();
-	const int32_t dx = across(x1, x2, wraps & Map::wraps_x, map.width());
-	const int32_t dy = across(y1, y2, wraps & Map::wraps_y, map.height());
+	const uint32_t wraps = map->wrap_flags;
+	const int32_t dx = across(x1, x2, wraps & Map::wraps_x, map->width);
+	const int32_t dy = across(y1, y2, wraps & Map::wraps_y, map->height);
 	const int32_t big = dx > dy ? dx : dy, small = dx < dy ? dx : dy;
 	return big - half_of(half_of(dy + dx) - small + 1);
 }
@@ -542,9 +542,9 @@ int32_t start_distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) 
 // and a site's value above 0 until pass 7. The tiles on the first and last
 // rows are never sites. The generator and the GOOD record are 0x44 and 8
 // below the entry esp.
-void place_start_locations(Map map, bool reset, int32_t seed_offset, int32_t middle_slot, bool group_landmasses, int32_t coastal) {
-	civ3::storage_t<Random> rng_storage{};
-	const Random rng = civ3::local_view<Random>(rng_storage);
+void place_start_locations(Map* map, bool reset, int32_t seed_offset, int32_t middle_slot, bool group_landmasses, int32_t coastal) {
+	Random rng_storage{};
+	Random* rng = civ3::local_view<Random>(rng_storage);
 	civ3::storage_t<gaddr<void>> good_at_storage{};
 	RecordSlot good_at = civ3::local_view<gaddr<void>>(good_at_storage);
 	const auto words = [&](gaddr<int32_t> block, int32_t i) { return civ3::elements(block)[i]; };
@@ -559,8 +559,8 @@ void place_start_locations(Map map, bool reset, int32_t seed_offset, int32_t mid
 	}
 	int32_t luxury_kinds = 0;
 	for (int32_t g = 0; g < record_count(map, good_tag); ++g) {
-		if (Records::get<biq::Resource>(map, good_tag, g, good_at).type() != biq::Resource::luxury) continue;
-		for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
+		if (Records::get<biq::Resource>(map, good_tag, g, good_at)->type != biq::Resource::luxury) continue;
+		for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
 			if (resource_of(civ3::map::tile_unchecked(map, t)) != g) continue;
 			++words(luxuries, landmass_of(civ3::map::tile_unchecked(map, t)));
 			++luxury_kinds;
@@ -568,9 +568,9 @@ void place_start_locations(Map map, bool reset, int32_t seed_offset, int32_t mid
 		}
 	}
 
-	const gaddr<uint32_t> order = crt::operator_new(uint32_t{map.tile_count()} * 4).as<uint32_t>();
-	const gaddr<int32_t> values = crt::operator_new(uint32_t{map.tile_count()} * 4).as<int32_t>();
-	rng.state() = static_cast<uint32_t>(map.seed() + seed_offset + 0x16062);
+	const gaddr<uint32_t> order = crt::operator_new(uint32_t{map->tile_count} * 4).as<uint32_t>();
+	const gaddr<int32_t> values = crt::operator_new(uint32_t{map->tile_count} * 4).as<int32_t>();
+	rng->state = static_cast<uint32_t>(map->seed + seed_offset + 0x16062);
 	// The next start's number in the order of placing, from 1.
 	int32_t next = 1;
 	if (reset) {
@@ -580,51 +580,51 @@ void place_start_locations(Map map, bool reset, int32_t seed_offset, int32_t mid
 		}
 	} else {
 		start_location(map, 0) = -1;
-		for (int32_t s = 1; s <= map.civ_count(); ++s)
+		for (int32_t s = 1; s <= map->civ_count; ++s)
 			if (start_location(map, s) != -1) ++next;
 		for (int k = 0; k < 4; ++k) random::step(rng);
 	}
 	shuffle(map, rng, order);
-	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
+	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const Place p = civ3::map::tile_coords(map, civ3::elements(order)[i].get(), "map_place_start_locations");
 		words(values, i) = static_cast<int32_t>(
-			map.evaluate_site(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff));
+			map->evaluate_site(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff));
 	}
-	engine::sort_by_values(map.tile_count(), order, values, true);
+	engine::sort_by_values(map->tile_count, order, values, true);
 
 	// The first slot without a start, where placed starts go.
 	int32_t slot = 1;
-	while (slot <= map.civ_count() && start_location(map, slot) != -1) ++slot;
+	while (slot <= map->civ_count && start_location(map, slot) != -1) ++slot;
 	int32_t placed = 0;
 	for (int32_t pass = 0; pass < 8; ++pass) {
-		for (int32_t i = 0; next <= map.civ_count() && i < int32_t{map.tile_count()}; ++i) {
+		for (int32_t i = 0; next <= map->civ_count && i < int32_t{map->tile_count}; ++i) {
 			const uint32_t index = civ3::elements(order)[i].get();
 			const Place p = civ3::map::tile_coords(map, index, "map_place_start_locations");
 			if (pass < 4 && placed < coastal) {
 				const int32_t sea = civ3::map::largest_adjacent_sea(map, static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
-				if (sea == -1 || continent(map, sea).tile_count() <= coastal_sea) continue;
+				if (sea == -1 || continent(map, sea)->tile_count <= coastal_sea) continue;
 			}
 			const int32_t row = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
-			if (row == 0 || row >= map.height() - 1) continue;
+			if (row == 0 || row >= map->height - 1) continue;
 			const auto tile = [&] { return civ3::map::tile_unchecked(map, static_cast<int32_t>(index)); };
-			if (tile().has_feature_19() || tile().is_water() ||
-			    tile().has_goody_hut(0) || tile::has_city(tile()) ||
+			if (tile()->has_feature_19() || tile()->is_water() ||
+			    tile()->has_goody_hut(0) || tile::has_city(tile()) ||
 			    tile::has_colony(tile()) || has_units(tile()) ||
-			    tile().has_camp(0))
+			    tile()->has_camp(0))
 				continue;
 			const int32_t landmass = landmass_of(tile_at_xy(map, p.x, p.y));
 			if (pass < 1 && next <= luxury_kinds && words(luxuries, landmass) <= words(starts, landmass)) continue;
-			if (continent(map, landmass).tile_count() < start_landmass &&
-			    (pass < 2 || continent(map, landmass).tile_count() < small_start_landmass) && pass < 5)
+			if (continent(map, landmass)->tile_count < start_landmass &&
+			    (pass < 2 || continent(map, landmass)->tile_count < small_start_landmass) && pass < 5)
 				continue;
 			if (pass < 7 && words(values, i) <= 0) continue;
 			bool apart = true;
-			for (int32_t s = 1; s <= map.civ_count(); ++s) {
+			for (int32_t s = 1; s <= map->civ_count; ++s) {
 				const int32_t other = start_location(map, s);
 				if (other == -1) continue;
 				const Place o = civ3::map::tile_coords(map, static_cast<uint32_t>(other), "map_place_start_locations");
 				if (landmass_of(tile_at_xy(map, o.x, o.y)) != landmass) continue;
-				const int32_t least = pass < 3 ? int32_t{map.civ_distance()} : half_of(map.civ_distance());
+				const int32_t least = pass < 3 ? int32_t{map->civ_distance} : half_of(map->civ_distance);
 				if (start_distance(map, p.x, p.y, o.x, o.y) <= least) {
 					apart = false;
 					break;
@@ -632,17 +632,17 @@ void place_start_locations(Map map, bool reset, int32_t seed_offset, int32_t mid
 			}
 			if (pass < 6 && !apart) continue;
 			start_location(map, slot) = static_cast<int32_t>(index);
-			tile().set_flags(static_cast<int32_t>(Tile::features), feature_start, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
+			tile()->set_flags(static_cast<int32_t>(Tile::features), feature_start, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
 			++words(starts, landmass);
 			++next;
 			++placed;
-			if (slot <= map.civ_count())
-				while (start_location(map, slot) != -1 && ++slot <= map.civ_count()) {}
+			if (slot <= map->civ_count)
+				while (start_location(map, slot) != -1 && ++slot <= map->civ_count) {}
 		}
 	}
 
 	if (reset) {
-		rng.state() = rng.state() + static_cast<uint32_t>(seed_offset);
+		rng->state = rng->state + static_cast<uint32_t>(seed_offset);
 		for (int32_t s = 1; s < next; ++s) {
 			const int32_t j =
 				s == middle_slot ? (next * 2 - 2) / 3 + 1 : draw(rng, static_cast<uint32_t>(next - s)) + s;
@@ -658,11 +658,11 @@ void place_start_locations(Map map, bool reset, int32_t seed_offset, int32_t mid
 		const auto tile_of = [&](int32_t s) { return civ3::map::tile_unchecked(map, start_location(map, s)); };
 		for (int32_t s = 2; s < next; ++s) {
 			for (int32_t m = s; m < next; ++m) {
-				const Tile t = tile_of(m), before = tile_of(s - 1);
+				Tile* t = tile_of(m), *before = tile_of(s - 1);
 				if (static_cast<int16_t>(landmass_of(t)) == static_cast<int16_t>(landmass_of(before)))
 					continue;
 				for (int32_t r = m + 1; r < next; ++r) {
-					const Tile u = tile_of(r), b = tile_of(s - 1);
+					Tile* u = tile_of(r), *b = tile_of(s - 1);
 					if (static_cast<int16_t>(landmass_of(u)) != static_cast<int16_t>(landmass_of(b)))
 						continue;
 					const int32_t a = start_location(map, m), v = start_location(map, r);

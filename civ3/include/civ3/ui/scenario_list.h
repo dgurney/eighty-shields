@@ -27,23 +27,20 @@ constexpr uint32_t tag_civ3 = 0x20434942;        // "BIC "
 // The scenario screen (0x0059cc90 constructs it on the stack of whoever
 // opens it, with `scenarios`), as far as the list's functions read and
 // write it.
-struct ScenarioScreenLayout {
+struct ScenarioScreen {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
-	gaddr<Sprite> frame[9];            // 0x0574, the list box's frame: the corners, the edges and the middle
+	Form form;                  // 0x0000
+	Sprite* frame[9];            // 0x0574, the list box's frame: the corners, the edges and the middle
 	int32_t unknown_598;               // 0x0598, 7
-	embed<Surface> preview;            // 0x059c
+	Surface preview;            // 0x059c
 	FixedString<0x104> path;           // 0x0854, the chosen scenario's file
 	FixedString<0x104> labels[11];      // 0x0958, SCENARIO_WINDOW_LABELS
 	int32_t previewed;                 // 0x1484, 1 once the chosen file has loaded for its description, 2 with its map's picture
-	embed<Button> close_button;        // 0x1488
-	embed<Button> ok_button;           // 0x1b5c
-	embed<ListBox> list;               // 0x2230
+	Button close_button;        // 0x1488
+	Button ok_button;           // 0x1b5c
+	ListBox list;               // 0x2230
 	int32_t scenarios;                 // 0x2908, 0 for Conquests!' folder, else the Scenarios folders
-};
-struct ScenarioScreen : View<ScenarioScreen, ScenarioScreenLayout> {
-	using View::View;
 	CIV3_FIELDS(form, frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)
 
 	static constexpr uint32_t redraw = 0x124, show = 0x128;
@@ -58,19 +55,19 @@ namespace scenario_list {
 // second, each tagged with its folder's game; then each list sorted by
 // name, without case. The lists are empty, as the screen's destructor
 // leaves them.
-void fill(ScenarioScreen screen);
+void fill(ScenarioScreen* screen);
 // The first BIQ file of Conquests!' folder whose name has `name` in it,
 // listed into a static list of its own: the path into the screen's `path`
 // and true; else the list emptied and false. The list keeps what it found,
 // and a later search lists the folder after it again.
-bool find(ScenarioScreen screen, gaddr<const char> name);
+bool find(ScenarioScreen* screen, gaddr<const char> name);
 // The list box set up and given the lists' files, and the scenario of
-// conquests.ini's Latest Scenario selected, or the first file listed.
-void show(ScenarioScreen screen);
+// conquests.ini's Latest Scenario* selected, or the first file listed.
+void show(ScenarioScreen* screen);
 // The list box's choice of the file `id`: its path into the screen's
 // `path`, and where the scenario loads for its description, the screen
 // shows it.
-void choose(ScenarioScreen screen, int32_t id);
+void choose(ScenarioScreen* screen, int32_t id);
 
 } // namespace scenario_list
 

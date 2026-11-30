@@ -16,56 +16,47 @@ using civ3::gaddr;
 // The base: its vtable alone, whose slot 0 is the scalar deleting destructor.
 // The objects' fields from 0x04 on are their own classes' (the base
 // constructor and destructor touch none of them).
-struct ObjectLayout {
+struct Object {
 	static constexpr bool partial = true;
 
 	civ3::vptr vtable;
-};
-// Original ObjectLayout size = 4.
-struct Object : civ3::View<Object, ObjectLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable)
 	CIV3_VIRTUAL(delete_object, 0x00, uint32_t(uint32_t))
 };
+// Original Object* size = 4.
 
 struct ObjectNode;
 
 // A node of the list (0x14 bytes, from jgl's operator new).
-struct ObjectNodeLayout {
+struct ObjectNode {
 	civ3::vptr vtable; // 1 slot: its scalar deleting destructor
-	civ3::gaddr<ObjectNode> prev;
-	civ3::gaddr<ObjectNode> next;
-	civ3::gaddr<Object> object;
+	ObjectNode* prev;
+	ObjectNode* next;
+	Object* object;
 	// What the list's add is given, 0 from the base constructor, its only
 	// caller. Nothing reads it but the copies into the list's current_flag.
 	uint8_t flag;
 	uint8_t pad_11[3];
-};
-struct ObjectNode : civ3::View<ObjectNode, ObjectNodeLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, prev, next, object, flag)
 	CIV3_VIRTUAL(delete_object, 0x00, uint32_t(uint32_t))
 };
 
 // The list (0x1c bytes, a static of jgl's .data).
-struct ObjectListLayout {
+struct ObjectList {
 	civ3::vptr vtable; // 1 slot: its scalar deleting destructor
 	// The object of the node at the cursor and that node's flag: the add
 	// sets them to the new node's, and the base destructor to those of the
 	// node before the one it removes. Only object_list_delete_all reads the
 	// object; nothing reads the flag.
-	civ3::gaddr<Object> current;
+	Object* current;
 	uint8_t current_flag;
 	uint8_t pad_09[3];
 	int32_t count;
-	civ3::gaddr<ObjectNode> head;
-	civ3::gaddr<ObjectNode> cursor; // the node last added, or before the one last removed
+	ObjectNode* head;
+	ObjectNode* cursor; // the node last added, or before the one last removed
 	// Cleared by the list's destructors (0x10001440 and the exit's
 	// 0x10001290); nothing else writes or reads it.
 	uint32_t unknown_18;
-};
-struct ObjectList : civ3::View<ObjectList, ObjectListLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, current, current_flag, count, head, cursor, unknown_18)
 };
 
@@ -73,15 +64,15 @@ namespace object {
 
 // The base constructor (0x10001310): the base's vtable, and the object added
 // to the list.
-Object construct(Object self);
+Object* construct(Object* self);
 
 // The base destructor (0x10001350): the base's vtable, and the object's node
 // taken out of the list and deleted.
-void destruct(Object self);
+void destruct(Object* self);
 
 // The list's add (0x100014b0): a new node of `object` at the ring's end,
 // which becomes the cursor. Returns the node.
-civ3::gaddr<ObjectNode> list_add(ObjectList list, Object object, uint8_t flag);
+ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag);
 
 // Deletes each object of the list in turn (0x10001410, which graphsy's
 // slot 0x0c calls), through its own scalar deleting destructor, until none
@@ -89,7 +80,7 @@ civ3::gaddr<ObjectNode> list_add(ObjectList list, Object object, uint8_t flag);
 int32_t list_delete_all();
 
 // The node's scalar deleting destructor (0x10001530).
-ObjectNode node_scalar_deleting_destructor(ObjectNode node, uint32_t flags);
+ObjectNode* node_scalar_deleting_destructor(ObjectNode* node, uint32_t flags);
 
 } // namespace object
 

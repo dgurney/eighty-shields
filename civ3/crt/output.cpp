@@ -41,16 +41,13 @@ CIV3_GLOBAL_INIT(null_string, __nullstring, gaddr<const char>, str_null.ptr());
 CIV3_GLOBAL_INIT(null_wide_string, __wnullstring, gaddr<const uint16_t>, str_wnull.ptr());
 CIV3_GLOBAL_INIT(character_types, _pctype, gaddr<const uint16_t>, civ3::crt::_ctype.ptr().plus(1));
 
-struct CountedStringLayout {
+struct CountedString {
 	uint16_t length;
 	uint16_t capacity;
 	gaddr<const char> buffer;
-};
-// Original CountedStringLayout.buffer = 4.
-struct CountedString : civ3::View<CountedString, CountedStringLayout> {
-	using View::View;
 	CIV3_FIELDS(length, capacity, buffer)
 };
+// Original CountedString.buffer = 4.
 
 uint32_t sx8(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(v))); }
 uint32_t sx16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
@@ -381,12 +378,12 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			text = static_cast<const uint8_t*>(args.pointer());
 			const uint8_t* p;
 			if (flags & (fl_long | fl_widechar)) {
-				if (!text) text = civ3::raw_bytes(null_wide_string().get());
+				if (!text) text = civ3::raw_bytes(null_wide_string());
 				bufferiswide = true;
 				for (p = text; max-- && civ3::load<uint16_t>(p); p += 2) {}
 				textlen = static_cast<uint32_t>((p - text) >> 1);
 			} else {
-				if (!text) text = civ3::raw_bytes(null_string().get());
+				if (!text) text = civ3::raw_bytes(null_string());
 				for (p = text; max-- && *p; p += 1) {}
 				textlen = static_cast<uint32_t>(p - text);
 			}
@@ -415,19 +412,19 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 		case 'Z': {
 			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
 			// the buffer).
-			const CountedString counted = civ3::detail::Backing::at_storage<CountedString>(args.pointer());
-			const gaddr<const char> s = counted ? counted.buffer().get() : 0;
+			CountedString* counted = civ3::cast<CountedString*>(args.pointer());
+			const gaddr<const char> s = counted ? counted->buffer : 0;
 			if (!s) {
-				text = civ3::raw_bytes(null_string().get());
+				text = civ3::raw_bytes(null_string());
 				textlen = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(text)));
 			} else if (flags & fl_widechar) {
 				text = civ3::raw_bytes(s);
-				textlen = sx16(counted.length().get()) >> 1;
+				textlen = sx16(counted->length) >> 1;
 				bufferiswide = true;
 			} else {
 				bufferiswide = false;
 				text = civ3::raw_bytes(s);
-				textlen = sx16(counted.length().get());
+				textlen = sx16(counted->length);
 			}
 			break;
 		}
@@ -572,7 +569,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 
 	normal_char:
 		bufferiswide = false;
-		if (civ3::load<uint16_t>(civ3::raw_bytes(character_types().get()) + 2 * uint32_t{ch}) & 0x8000) {
+		if (civ3::load<uint16_t>(civ3::raw_bytes(character_types()) + 2 * uint32_t{ch}) & 0x8000) {
 			// A lead byte: it and the next character are written as they are.
 			write_char(ch);
 			ch = *format++;

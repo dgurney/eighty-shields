@@ -13,8 +13,8 @@
 namespace civ3 {
 
 // A date of the game's calendar, a record of its own (DATE).
-struct DateLayout {
-	embed<DataIO> io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
+struct Date {
+	DataIO io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
 	// Its text, which its format (date_format) writes and reads as a string;
 	// empty from its construction, whose bytes past the NUL are the heap's.
 	FixedString<0x40> text;            // 0x1c
@@ -23,9 +23,6 @@ struct DateLayout {
 	int32_t week;                      // 0x64
 	int32_t year;                      // 0x68, -4000 for 4000 BC: the set-up's (0x005ee9b6), which a city's CTPG takes
 	int32_t unknown_6c;                // 0x6c, 1 from the construction
-};
-struct Date : View<Date, DateLayout> {
-	using View::View;
 	CIV3_FIELDS(io, text, unit, month, week, year, unknown_6c)
 	CIV3_SAVE_FIELDS((text, 0x1c, 0x40), (unit, 0x5c, 0x4), (month, 0x60, 0x4), (week, 0x64, 0x4), (year, 0x68, 0x4),
 	                 (unknown_6c, 0x6c, 0x4))
@@ -46,16 +43,13 @@ inline constexpr SavedRange<Date> date_block = CIV3_SAVED(Date, text, unknown_6c
 
 // The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
 // two dates (civ3/game/world_turn.cpp).
-struct PlagueLayout {
-	embed<DataIO> io;                  // 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
+struct Plague {
+	DataIO io;                  // 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
 	int32_t unknown_1c;                // 0x01c
 	int32_t occurrences;               // 0x020, 0 from the constructor: the plagues that have ended
 	int32_t unknown_24;                // 0x024, 0 from the constructor
-	embed<Date> start;                 // 0x028, the date the plague came
-	embed<Date> checked;               // 0x098, the date of the last turn that looked for it
-};
-struct Plague : View<Plague, PlagueLayout> {
-	using View::View;
+	Date start;                 // 0x028, the date the plague came
+	Date checked;               // 0x098, the date of the last turn that looked for it
 	CIV3_FIELDS(io, unknown_1c, occurrences, unknown_24, start, checked)
 	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (occurrences, 0x20, 0x4), (unknown_24, 0x24, 0x4))
 };
@@ -64,8 +58,8 @@ struct Plague : View<Plague, PlagueLayout> {
 // record holds 0x1c to 0x36b, then the arrays from 0x4f0 on and the records
 // and fields after its block. The names from 0x20 to 0x339 that no other
 // source gives are C3X's.
-struct GameLayout {
-	embed<DataIO> io;                  // 0x000, "GAME"
+struct Game {
+	DataIO io;                  // 0x000, "GAME"
 	int32_t save_nonce;                // 0x01c, rand() % 1024, set as each save starts
 	uint32_t preferences;              // 0x020, the new-game setup's are or'ed into it as the setup is read
 	uint32_t flags;                    // 0x024, Game::keep_random_state; the setup's rules at a new game
@@ -82,7 +76,7 @@ struct GameLayout {
 	int32_t un_countdown;              // 0x050, the turns to the United Nations' next election: from 10 down to 0
 	int32_t turn;                      // 0x054, from 0
 	int32_t unknown_058;               // 0x058
-	embed<Random> random;              // 0x05c, the game's random number generator
+	Random random;              // 0x05c, the game's random number generator
 	int32_t unknown_060;               // 0x060
 	uint32_t human_players;            // 0x064, a bit per player played by a person
 	uint32_t player_bits;              // 0x068, a bit per player in the game
@@ -116,8 +110,8 @@ struct GameLayout {
 	int32_t record_version;            // 0x33c, of the GAME record: 5 as written
 	int32_t unknown_340[11];           // 0x340, the setup's victory conditions at a new game, in its order
 	int32_t gold_for_capture;          // 0x36c, the setup's gold for capturing a flag unit; a record of its own from record version 4
-	embed<Date> date;                  // 0x370
-	embed<Plague> plague;              // 0x3e0, a record of its own from record version 3
+	Date date;                  // 0x370
+	Plague plague;              // 0x3e0, a record of its own from record version 3
 	int32_t aggression;                // 0x4e8, the setup's at a new game (0x00581791); 2 from the constructor; a record of its own from record version 5
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
 	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
@@ -136,9 +130,6 @@ struct GameLayout {
 	gaddr<int32_t> tech_kinds;         // 0x510, one per TECH record
 	uint8_t ai_patrol;                 // 0x514, 1 from the constructor; the AI patrols unless the ini has NoAIPatrol
 	uint8_t pad0[0x518 - 0x515];
-};
-struct Game : View<Game, GameLayout> {
-	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
 	            colony_count, nuclear_events, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
 	            human_players, player_bits, races, barbarian_tribes_in_use, players_by_rank, unknown_13c, continent_count, last_player,
@@ -217,7 +208,7 @@ struct Game : View<Game, GameLayout> {
 // declared up to the last field the preferences read. The names after
 // "Actual" are the map's settings as they were made, as WorldCharacteristics
 // has them.
-struct NewGameLayout {
+struct NewGame {
 	int32_t top_menu;                  // 0x000, "Top Menu"
 	uint32_t preferences;              // 0x004, "Preferences": bits of Game::preferences
 	int32_t difficulty;                // 0x008, "Difficulty"
@@ -273,62 +264,6 @@ struct NewGameLayout {
 	int32_t seafaring;                 // 0x260, "Seafaring"
 
 	static constexpr bool partial = true;
-};
-static_assert(offsetof(NewGameLayout, preferences) == 0x004);
-static_assert(offsetof(NewGameLayout, difficulty) == 0x008);
-static_assert(offsetof(NewGameLayout, rules) == 0x00c);
-static_assert(offsetof(NewGameLayout, factions) == 0x010);
-static_assert(offsetof(NewGameLayout, turn_limit) == 0x08c);
-static_assert(offsetof(NewGameLayout, victory_point_limit) == 0x090);
-static_assert(offsetof(NewGameLayout, cities_to_eliminate) == 0x094);
-static_assert(offsetof(NewGameLayout, one_city_culture) == 0x098);
-static_assert(offsetof(NewGameLayout, all_cities_culture) == 0x09c);
-static_assert(offsetof(NewGameLayout, domination_terrain) == 0x0a0);
-static_assert(offsetof(NewGameLayout, domination_population) == 0x0a4);
-static_assert(offsetof(NewGameLayout, points_wonders) == 0x0a8);
-static_assert(offsetof(NewGameLayout, points_kills) == 0x0ac);
-static_assert(offsetof(NewGameLayout, points_advances) == 0x0b0);
-static_assert(offsetof(NewGameLayout, points_cities) == 0x0b4);
-static_assert(offsetof(NewGameLayout, points_locations) == 0x0b8);
-static_assert(offsetof(NewGameLayout, points_princess) == 0x0bc);
-static_assert(offsetof(NewGameLayout, gold_for_capture) == 0x0c0);
-static_assert(offsetof(NewGameLayout, aggression) == 0x0c4);
-static_assert(offsetof(NewGameLayout, main_volume) == 0x0c8);
-static_assert(offsetof(NewGameLayout, sound_volume) == 0x0cc);
-static_assert(offsetof(NewGameLayout, music_volume) == 0x0d0);
-static_assert(offsetof(NewGameLayout, clean_map) == 0x0d4);
-static_assert(offsetof(NewGameLayout, governor) == 0x0d8);
-static_assert(offsetof(NewGameLayout, governor_never) == 0x0dc);
-static_assert(offsetof(NewGameLayout, governor_often) == 0x0e0);
-static_assert(offsetof(NewGameLayout, leader_name) == 0x0e4);
-static_assert(offsetof(NewGameLayout, leader_title) == 0x104);
-static_assert(offsetof(NewGameLayout, formal_name) == 0x11c);
-static_assert(offsetof(NewGameLayout, noun) == 0x144);
-static_assert(offsetof(NewGameLayout, adjective) == 0x16c);
-static_assert(offsetof(NewGameLayout, gender) == 0x194);
-static_assert(offsetof(NewGameLayout, unknown_198) == 0x198);
-static_assert(offsetof(NewGameLayout, aridity) == 0x19c);
-static_assert(offsetof(NewGameLayout, barbarian_activity) == 0x1a0);
-static_assert(offsetof(NewGameLayout, landmass) == 0x1a4);
-static_assert(offsetof(NewGameLayout, ocean_coverage) == 0x1a8);
-static_assert(offsetof(NewGameLayout, temperature) == 0x1ac);
-static_assert(offsetof(NewGameLayout, age) == 0x1b0);
-static_assert(offsetof(NewGameLayout, world_size) == 0x1b4);
-static_assert(offsetof(NewGameLayout, seed) == 0x1b8);
-static_assert(offsetof(NewGameLayout, seed_name) == 0x1bc);
-static_assert(offsetof(NewGameLayout, final_aridity) == 0x1c8);
-static_assert(offsetof(NewGameLayout, final_barbarian_activity) == 0x1cc);
-static_assert(offsetof(NewGameLayout, final_landmass) == 0x1d0);
-static_assert(offsetof(NewGameLayout, final_ocean_coverage) == 0x1d4);
-static_assert(offsetof(NewGameLayout, final_temperature) == 0x1d8);
-static_assert(offsetof(NewGameLayout, final_age) == 0x1dc);
-static_assert(offsetof(NewGameLayout, final_world_size) == 0x1e0);
-static_assert(offsetof(NewGameLayout, final_civs) == 0x1e4);
-static_assert(offsetof(NewGameLayout, seafaring) == 0x260);
-static_assert(sizeof(NewGameLayout) == 0x264);
-
-struct NewGame : View<NewGame, NewGameLayout> {
-	using View::View;
 	CIV3_FIELDS(top_menu, preferences, difficulty, rules, factions, turn_limit, victory_point_limit,
 	            cities_to_eliminate, one_city_culture, all_cities_culture, domination_terrain,
 	            domination_population, points_wonders, points_kills, points_advances, points_cities,
@@ -339,65 +274,117 @@ struct NewGame : View<NewGame, NewGameLayout> {
 	            final_barbarian_activity, final_landmass, final_ocean_coverage, final_temperature, final_age,
 	            final_world_size, final_civs, seafaring)
 };
+static_assert(offsetof(NewGame, preferences) == 0x004);
+static_assert(offsetof(NewGame, difficulty) == 0x008);
+static_assert(offsetof(NewGame, rules) == 0x00c);
+static_assert(offsetof(NewGame, factions) == 0x010);
+static_assert(offsetof(NewGame, turn_limit) == 0x08c);
+static_assert(offsetof(NewGame, victory_point_limit) == 0x090);
+static_assert(offsetof(NewGame, cities_to_eliminate) == 0x094);
+static_assert(offsetof(NewGame, one_city_culture) == 0x098);
+static_assert(offsetof(NewGame, all_cities_culture) == 0x09c);
+static_assert(offsetof(NewGame, domination_terrain) == 0x0a0);
+static_assert(offsetof(NewGame, domination_population) == 0x0a4);
+static_assert(offsetof(NewGame, points_wonders) == 0x0a8);
+static_assert(offsetof(NewGame, points_kills) == 0x0ac);
+static_assert(offsetof(NewGame, points_advances) == 0x0b0);
+static_assert(offsetof(NewGame, points_cities) == 0x0b4);
+static_assert(offsetof(NewGame, points_locations) == 0x0b8);
+static_assert(offsetof(NewGame, points_princess) == 0x0bc);
+static_assert(offsetof(NewGame, gold_for_capture) == 0x0c0);
+static_assert(offsetof(NewGame, aggression) == 0x0c4);
+static_assert(offsetof(NewGame, main_volume) == 0x0c8);
+static_assert(offsetof(NewGame, sound_volume) == 0x0cc);
+static_assert(offsetof(NewGame, music_volume) == 0x0d0);
+static_assert(offsetof(NewGame, clean_map) == 0x0d4);
+static_assert(offsetof(NewGame, governor) == 0x0d8);
+static_assert(offsetof(NewGame, governor_never) == 0x0dc);
+static_assert(offsetof(NewGame, governor_often) == 0x0e0);
+static_assert(offsetof(NewGame, leader_name) == 0x0e4);
+static_assert(offsetof(NewGame, leader_title) == 0x104);
+static_assert(offsetof(NewGame, formal_name) == 0x11c);
+static_assert(offsetof(NewGame, noun) == 0x144);
+static_assert(offsetof(NewGame, adjective) == 0x16c);
+static_assert(offsetof(NewGame, gender) == 0x194);
+static_assert(offsetof(NewGame, unknown_198) == 0x198);
+static_assert(offsetof(NewGame, aridity) == 0x19c);
+static_assert(offsetof(NewGame, barbarian_activity) == 0x1a0);
+static_assert(offsetof(NewGame, landmass) == 0x1a4);
+static_assert(offsetof(NewGame, ocean_coverage) == 0x1a8);
+static_assert(offsetof(NewGame, temperature) == 0x1ac);
+static_assert(offsetof(NewGame, age) == 0x1b0);
+static_assert(offsetof(NewGame, world_size) == 0x1b4);
+static_assert(offsetof(NewGame, seed) == 0x1b8);
+static_assert(offsetof(NewGame, seed_name) == 0x1bc);
+static_assert(offsetof(NewGame, final_aridity) == 0x1c8);
+static_assert(offsetof(NewGame, final_barbarian_activity) == 0x1cc);
+static_assert(offsetof(NewGame, final_landmass) == 0x1d0);
+static_assert(offsetof(NewGame, final_ocean_coverage) == 0x1d4);
+static_assert(offsetof(NewGame, final_temperature) == 0x1d8);
+static_assert(offsetof(NewGame, final_age) == 0x1dc);
+static_assert(offsetof(NewGame, final_world_size) == 0x1e0);
+static_assert(offsetof(NewGame, final_civs) == 0x1e4);
+static_assert(offsetof(NewGame, seafaring) == 0x260);
+static_assert(sizeof(NewGame) == 0x264);
 
 namespace game {
 
 // The id of the city that has a wonder, by its BLDG record's index; the
 // callers look it up in the city list.
-int32_t wonder_city(Game g, int32_t building);
+int32_t wonder_city(Game* g, int32_t building);
 // The turn of a year, of a game of years: -1 for one before the start or a
 // game of months or weeks; within a part of the time scale its years over
 // that part's per turn, without the turns of the parts before, as the
 // original has it (cdecl).
 int32_t year_to_turn(int32_t year);
 // Their setters: the city's id, and the byte of whether it is built.
-void set_wonder_city(Game g, int32_t building, int32_t city);
-void set_wonder_built(Game g, int32_t building, uint8_t built);
+void set_wonder_city(Game* g, int32_t building, int32_t city);
+void set_wonder_built(Game* g, int32_t building, uint8_t built);
 // Whether a wonder is built, by its BLDG record's index (the original reads
 // the byte without checking the index).
-uint8_t wonder_built(Game g, int32_t building);
+uint8_t wonder_built(Game* g, int32_t building);
 // The kinds of game set-up (thiscall on the game, which it does not read):
 // bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
 // its own (not the default rules that it loaded).
-bool has_setup_kind(Game unread, uint8_t kinds);
+bool has_setup_kind(Game* unread, uint8_t kinds);
 
 // Whether the debug bits hold all of `bits`; in a network game the cheats'
 // bits 4 and 8 are cleared first (0x00427310).
-bool has_debug_bit(Game self, uint32_t bits);
+bool has_debug_bit(Game* self, uint32_t bits);
 // The game's preferences for a unit of a class: without the battles'
 // animations and the like for an air unit (class 2) in a network game.
-uint32_t preferences_for(Game g, int32_t unit_class);
+uint32_t preferences_for(Game* g, int32_t unit_class);
 // The AI players' negotiations of a turn (thiscall on the game, which it
 // does not read): each AI player in the game, from one that the turn moves
 // on, negotiates with all.
-void ai_diplomacy(Game unread);
+void ai_diplomacy(Game* unread);
 // The AI's trade rate of the game's difficulty.
-int32_t ai_trade_margin(Game g);
+int32_t ai_trade_margin(Game* g);
 
 // The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
 // (vtable 0x0066cb04), its write, read and size, which return the record's
 // bytes; and the allocations of its arrays that the read makes after
 // freeing them, of `count` continents (which it sets) and of the TECH and
 // BLDG records' counts, unfilled.
-int32_t write(Game g, gaddr<uint8_t> bytes);
-int32_t read(Game g, gaddr<const uint8_t> bytes);
-int32_t record_size(Game g);
-void allocate_continents(Game g, int32_t count);
-void allocate_tech_array(Game g);
-void allocate_wonder_arrays(Game g);
+int32_t write(Game* g, gaddr<uint8_t> bytes);
+int32_t read(Game* g, gaddr<const uint8_t> bytes);
+int32_t record_size(Game* g);
+void allocate_continents(Game* g, int32_t count);
+void allocate_tech_array(Game* g);
+void allocate_wonder_arrays(Game* g);
 // The arrays freed and made anew for the scenario's counts: by tech, the
 // wonders' (as none), the kinds of builds' (with their kinds filled), and
 // the allocation and the free of those.
-void reset_tech_array(Game g);
-void reset_wonder_arrays(Game g);
-void reset_building_arrays(Game g);
-void allocate_kind_arrays(Game g);
-void free_kind_arrays(Game g);
+void reset_tech_array(Game* g);
+void reset_wonder_arrays(Game* g);
+void reset_building_arrays(Game* g);
+void allocate_kind_arrays(Game* g);
+void free_kind_arrays(Game* g);
 // The kinds of builds that a BLDG, a PRTO or a TECH record is
 // (civ3/game/build_kinds.cpp), those its often counts for with `often`.
-int32_t building_kinds(Game g, int32_t building, bool often);
-int32_t unit_type_kinds(Game g, int32_t type, bool often);
-int32_t tech_kinds(Game g, int32_t tech);
+int32_t building_kinds(Game* g, int32_t building, bool often);
+int32_t unit_type_kinds(Game* g, int32_t type, bool often);
+int32_t tech_kinds(Game* g, int32_t tech);
 
 // How a city's founding date compares with another's, as the original's
 // comparisons of them go (corruption's distance to the capital, the claims of
@@ -406,20 +393,20 @@ int32_t tech_kinds(Game g, int32_t tech);
 // where it means less, so a date of the same year is earlier there, and any
 // unit but the three is later.
 enum class Order { earlier, same, later };
-Order compare_founding(const Date& a, const Date& b);
+Order compare_founding(Date* a, Date* b);
 
 } // namespace game
 
 // A turn's date: its year, and its month or week, by the GAME section's
 // time scale (civ3/game/turn_loop.cpp).
 namespace date {
-void set_turn(Date d, int32_t turn);
+void set_turn(Date* d, int32_t turn);
 // A date reset to the time scale's start (its year in eax), and the time
 // units `turn` turns come to (civ3/game/dates.cpp).
-uint32_t construct(Date d);
-int32_t units_at_turn(Date unread, uint32_t turn);
+uint32_t construct(Date* d);
+int32_t units_at_turn(Date* unread, uint32_t turn);
 // The date at `turn` of a scale of weeks: its week and year; the week from 1.
-uint32_t set_turn_weeks(Date d, uint32_t turn);
+uint32_t set_turn_weeks(Date* d, uint32_t turn);
 } // namespace date
 
 // The world's turn (civ3/game/world_turn.cpp), cdecl: the plague, the
@@ -436,7 +423,7 @@ void volcano_lava(int32_t x, int32_t y);
 void interturn();
 void mark_culture_leaders();
 // The players' power ranking [guess: its use] (thiscall on the game).
-void power_ranking(Game game);
+void power_ranking(Game* game);
 // The people's turns (hotseat and play by email's too), and the game's loop
 // of starts and turns (`mode` 0 a new game, else a loaded one's, 0x521 for
 // none [guess]).
@@ -448,12 +435,12 @@ void game_loop(int32_t mode);
 
 namespace civ3::game {
 
-uint32_t plague_record_size(civ3::Plague p);
-void plague_destruct(civ3::Plague p);
+uint32_t plague_record_size(civ3::Plague* p);
+void plague_destruct(civ3::Plague* p);
 
-uint32_t plague_read(Plague p, gaddr<void> bytes);
-uint32_t plague_write(Plague p, gaddr<void> bytes);
-Plague plague_delete(Plague p, uint32_t flags);
+uint32_t plague_read(Plague* p, gaddr<void> bytes);
+uint32_t plague_write(Plague* p, gaddr<void> bytes);
+Plague* plague_delete(Plague* p, uint32_t flags);
 
 } // namespace civ3::game
 
@@ -461,7 +448,7 @@ namespace civ3::game {
 
 void save_version_reset();
 void game_start_single();
-void append_trait_name(biq::Flavors flavors, int32_t trait);
+void append_trait_name(biq::Flavors* flavors, int32_t trait);
 
 } // namespace civ3::game
 

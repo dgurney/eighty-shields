@@ -50,14 +50,14 @@ struct ImageObject {
 	uint32_t identity;
 	uint32_t (*offset)(size_t);
 };
-template <class T, class V> ImageObject image_object(V v, uint32_t id) {
-	return {inspect::address(v), sizeof(T), id, &original::offset<T>};
+template <class T> ImageObject image_object(const T& object, uint32_t id) {
+	return {inspect::address(&object), sizeof(T), id, &original::offset<T>};
 }
 std::optional<uint32_t> image_symbol(inspect::Address address) {
 	static const ImageObject objects[] = {
-		image_object<GameLayout>(the_game(), globals::game),
-		image_object<ScenarioLayout>(the_scenario(), globals::scenario),
-		image_object<PlayerLayout[Player::count]>(the_players(), globals::players),
+		image_object(the_game(), globals::game),
+		image_object(the_scenario(), globals::scenario),
+		image_object(the_players(), globals::players),
 	};
 	for (const auto& object : objects) {
 		const auto delta = reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(object.first);
@@ -108,7 +108,6 @@ void visit(Hasher& h, const ReplayTurn& v);
 void visit(Hasher& h, const ReplayEntry& v);
 void visit(Hasher& h, const Replay& v);
 
-template <class V> concept view = requires { typename V::Layout; };
 template <class V> concept walked = requires(Hasher& h, const V& v) { visit(h, v); };
 
 class Hasher {
@@ -154,22 +153,26 @@ public:
 		if (skipped != skip.size()) platform::fatal("value hash: an excluded field is missing");
 	}
 
-	template <class P> void array(const char* name, const Ptr<P>& p, int64_t count) {
+	// An array or a vector that an object points to.
+	template <class T> void array(const char* name, T* p, int64_t count) {
 		const Path path(*this, name);
-		const size_t bytes = count > 0 ? static_cast<size_t>(count) * elem_size<P> : 0;
-		inspect::Address a = inspect::address(p.get());
+		const size_t bytes = count > 0 ? static_cast<size_t>(count) * sizeof(T) : 0;
+		inspect::Address a = inspect::address(p);
 		if (!bytes || !inspect::readable(a, bytes)) {
 			pointer(a);
 			return;
 		}
-		for (int64_t i = 0; i < count; ++i) at(i, p[static_cast<uint32_t>(i)]);
+		for (int64_t i = 0; i < count; ++i) at(i, p[i]);
 	}
-	template <class P> void vector(const char* name, const Ptr<P>& first, const Ptr<P>& last) {
-		inspect::Address a = inspect::address(first.get()), b = inspect::address(last.get());
-		array(name, first, a && !std::less<inspect::Address>{}(b, a) ? (b - a) / elem_size<P> : 0);
+	template <class T> void array(const char* name, gaddr<T> p, int64_t count) {
+		array(name, static_cast<T*>(p), count);
+	}
+	template <class T> void vector(const char* name, gaddr<T> first, gaddr<T> last) {
+		inspect::Address a = inspect::address(first), b = inspect::address(last);
+		array(name, first, a && !std::less<inspect::Address>{}(b, a) ? (b - a) / static_cast<int64_t>(sizeof(T)) : 0);
 	}
 
-	template <class P> void string(const char* name, const Ptr<P>& f) { string_at(name, inspect::address(f.get())); }
+	void string(const char* name, gaddr<char> f) { string_at(name, inspect::address(f)); }
 	void string_at(const char* name, inspect::Address a) {
 		const Path path(*this, name);
 		if (!a || !inspect::readable(a, 1)) {
@@ -199,16 +202,16 @@ public:
 		leaf('b', n, text);
 	}
 
-	template <class P> void pointer(const char* name, const Ptr<P>& f) {
+	template <class T> void pointer(const char* name, const T* f) {
 		const Path path(*this, name);
-		pointer(inspect::address(f.get()));
+		pointer(inspect::address(f));
 	}
 	// A pointer the game may leave behind after its object is freed: only
 	// whether it is set. What a freed address holds next is the heap's
 	// business, so resolving it would make the hash follow the heap's layout.
-	template <class P> void left_behind(const char* name, const Ptr<P>& f) {
+	template <class T> void left_behind(const char* name, const T* f) {
 		const Path path(*this, name);
-		if (!f.get()) return leaf('p', 0, "null");
+		if (!f) return leaf('p', 0, "null");
 		++elsewhere_;
 		leaf('p', 3, "elsewhere");
 	}
@@ -239,17 +242,18 @@ private:
 	};
 
 	// Hash raw representation bytes so float NaNs keep their exact bit pattern.
-	template <class T> void any(const Field<T>& f) {
-		if constexpr (std::is_floating_point_v<T>) {
-			const auto bits = f.bits().get();
-			mix(&bits, sizeof(bits));
-		} else {
-			const T value = f.get();
-			mix(&value, sizeof(value));
-		}
+	template <class T> requires(std::is_arithmetic_v<T> || std::is_enum_v<T>) void any(const T& v) {
+		mix(&v, sizeof(v));
+		if constexpr (std::is_floating_point_v<T>) scalar_leaf(float_value(v));
+		else scalar_leaf(v);
+	}
+	template <class T> void any(const Float<T>& f) {
+		mix(&f.stored, sizeof(f.stored));
+		scalar_leaf(static_cast<T>(f));
+	}
+	template <class T> void scalar_leaf(const T v) {
 		char text[48] = {};
 		if (dump_) {
-			const T v = f.get();
 			if constexpr (std::is_floating_point_v<T>) {
 				std::snprintf(text, sizeof text, "%.17g", static_cast<double>(v));
 			} else if constexpr (std::is_enum_v<T>) {
@@ -262,9 +266,10 @@ private:
 		}
 		leaf('i', sizeof(T), text);
 	}
-	template <class P> void any(const Ptr<P>& p) { pointer(inspect::address(p.get())); }
-	template <class P, size_t N> void any(const Array<P, N>& a) {
-		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[static_cast<uint32_t>(i)]);
+	template <class T> void any(T* const& p) { pointer(inspect::address(p)); }
+	template <class T> void any(const gaddr<T>& p) { pointer(inspect::address(p)); }
+	template <class T, size_t N> void any(const T (&a)[N]) {
+		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[i]);
 	}
 	template <size_t N> void any(const civ3::FixedString<N>& t) {
 		const std::string_view s = t.view();
@@ -272,10 +277,10 @@ private:
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
 	// Hash vtable and function pointers by their original image address.
-	void any(const VptrField& f) { image_word(f.get() ? f.get().table()->identity : 0); }
-	template <class Sig> void any(const CodeField<Sig>& f) { image_word(f.get() ? function_identities().at(f.get().target()) : 0); }
-	void any(const WordField& f) {
-		const auto word = f.get().bits();
+	void any(const Vtable& v) { image_word(v ? v.table()->identity : 0); }
+	template <class Sig> void any(const Code<Sig>& c) { image_word(c ? function_identities().at(c.target()) : 0); }
+	void any(const Word& w) {
+		const auto word = w.bits();
 		image_word(image_symbol(reinterpret_cast<inspect::Address>(word)).value_or(static_cast<uint32_t>(word)));
 	}
 	void image_word(uint32_t value) {
@@ -284,7 +289,7 @@ private:
 		if (dump_) std::snprintf(text, sizeof(text), "%#x", value);
 		leaf('i', sizeof(value), text);
 	}
-	template <view V> void any(const V& v) {
+	template <class V> requires(detail::plain_class<V>) void any(const V& v) {
 		if constexpr (walked<V>) visit(*this, v);
 		else fields(v);
 	}
@@ -357,42 +362,42 @@ private:
 
 // An MSVC 6 std::vector's allocator is an empty class's byte, copied from
 // the stack where the vector is made: not the game's.
-void visit(Hasher& h, const biq::IntVector& v) { h.vector("items", v.first(), v.last()); }
+void visit(Hasher& h, const biq::IntVector& v) { h.vector("items", v.first, v.last); }
 // The records' bit sets and formats, which the readers read from the file.
 void visit(Hasher& h, const biq::Building& v) { h.fields(v); }
 void visit(Hasher& h, const biq::Government& v) {
 	h.fields(v, {"relations"});
-	h.array("relations", v.relations(), v.relation_count());
+	h.array("relations", v.relations, v.relation_count);
 }
 void visit(Hasher& h, const biq::Civilization& v) {
 	h.fields(v, {"city_names", "military_leaders", "scientific_leaders"});
-	h.array("city_names", v.city_names(), v.city_name_count());
-	h.array("military_leaders", v.military_leaders(), v.military_leader_count());
-	h.array("scientific_leaders", v.scientific_leaders(), v.scientific_leader_count());
+	h.array("city_names", v.city_names, v.city_name_count);
+	h.array("military_leaders", v.military_leaders, v.military_leader_count);
+	h.array("scientific_leaders", v.scientific_leaders, v.scientific_leader_count);
 }
 void visit(Hasher& h, const biq::City& v) {
 	h.fields(v, {"buildings"});
-	h.array("buildings", v.buildings(), v.building_count());
+	h.array("buildings", v.buildings, v.building_count);
 }
 void visit(Hasher& h, const biq::Leader& v) {
 	h.fields(v, {"start_units", "start_techs"});
-	h.array("start_units", v.start_units(), v.start_unit_count());
-	h.array("start_techs", v.start_techs(), v.start_tech_count());
+	h.array("start_units", v.start_units, v.start_unit_count);
+	h.array("start_techs", v.start_techs, v.start_tech_count);
 }
 void visit(Hasher& h, const biq::GameSetup& v) {
 	h.fields(v, {"playable_civs", "civ_alliances"});
-	h.array("playable_civs", v.playable_civs(), v.playable_civ_count());
-	h.array("civ_alliances", v.civ_alliances(), v.playable_civ_count());
+	h.array("playable_civs", v.playable_civs, v.playable_civ_count);
+	h.array("civ_alliances", v.civ_alliances, v.playable_civ_count);
 }
 void visit(Hasher& h, const biq::Rules& v) {
 	h.fields(v, {"spaceship_parts", "culture_level_names"});
-	h.array("spaceship_parts", v.spaceship_parts(), v.spaceship_part_count());
-	h.array("culture_level_names", v.culture_level_names(), v.culture_level_count());
+	h.array("spaceship_parts", v.spaceship_parts, v.spaceship_part_count);
+	h.array("culture_level_names", v.culture_level_names, v.culture_level_count);
 }
 void visit(Hasher& h, const biq::Tech& v) { h.fields(v); }
 void visit(Hasher& h, const biq::Terrain& v) {
 	h.fields(v, {"resource_bits"});
-	h.array("resource_bits", v.resource_bits(), (static_cast<int64_t>(v.resource_count()) + 7) / 8);
+	h.array("resource_bits", v.resource_bits, (static_cast<int64_t>(v.resource_count) + 7) / 8);
 }
 void visit(Hasher& h, const biq::UnitType& v) {
 	h.fields(v);
@@ -402,26 +407,26 @@ void visit(Hasher& h, const Scenario& s) {
 	h.fields(s, {"buildings", "citizens", "cities", "colonies", "cultures", "difficulties", "eras", "espionage",
 	             "experience", "civilizations", "resources", "governments", "leaders", "unit_types",
 	             "start_locations", "techs", "worker_jobs", "terrains", "units", "world_sizes"});
-	h.array("buildings", s.buildings(), s.building_count());
-	h.array("citizens", s.citizens(), s.citizen_count());
-	h.array("cities", s.cities(), s.city_count());
-	h.array("colonies", s.colonies(), s.colony_count());
-	h.array("cultures", s.cultures(), s.culture_count());
-	h.array("difficulties", s.difficulties(), s.difficulty_count());
-	h.array("eras", s.eras(), s.era_count());
-	h.array("espionage", s.espionage(), s.espionage_count());
-	h.array("experience", s.experience(), s.experience_count());
-	h.array("civilizations", s.civilizations(), s.civilization_count());
-	h.array("resources", s.resources(), s.resource_count());
-	h.array("governments", s.governments(), s.government_count());
-	h.array("leaders", s.leaders(), s.leader_count());
-	h.array("unit_types", s.unit_types(), s.unit_type_count());
-	h.array("start_locations", s.start_locations(), s.start_location_count());
-	h.array("techs", s.techs(), s.tech_count());
-	h.array("worker_jobs", s.worker_jobs(), s.worker_job_count());
-	h.array("terrains", s.terrains(), s.terrain_count());
-	h.array("units", s.units(), s.unit_count());
-	h.array("world_sizes", s.world_sizes(), s.world_size_count());
+	h.array("buildings", s.buildings, s.building_count);
+	h.array("citizens", s.citizens, s.citizen_count);
+	h.array("cities", s.cities, s.city_count);
+	h.array("colonies", s.colonies, s.colony_count);
+	h.array("cultures", s.cultures, s.culture_count);
+	h.array("difficulties", s.difficulties, s.difficulty_count);
+	h.array("eras", s.eras, s.era_count);
+	h.array("espionage", s.espionage, s.espionage_count);
+	h.array("experience", s.experience, s.experience_count);
+	h.array("civilizations", s.civilizations, s.civilization_count);
+	h.array("resources", s.resources, s.resource_count);
+	h.array("governments", s.governments, s.government_count);
+	h.array("leaders", s.leaders, s.leader_count);
+	h.array("unit_types", s.unit_types, s.unit_type_count);
+	h.array("start_locations", s.start_locations, s.start_location_count);
+	h.array("techs", s.techs, s.tech_count);
+	h.array("worker_jobs", s.worker_jobs, s.worker_job_count);
+	h.array("terrains", s.terrains, s.terrain_count);
+	h.array("units", s.units, s.unit_count);
+	h.array("world_sizes", s.world_sizes, s.world_size_count);
 }
 
 // Skip unset fields left uninitialized by constructors (e.g. DataIO::last_error).
@@ -433,8 +438,8 @@ void visit(Hasher& h, const Random& v) { h.fields(v); }
 // its attacker and defender in the record, and nothing clears them when those
 // units die or another game is loaded: they then point at freed units.
 void visit(Hasher& h, const Fighter& v) {
-	h.left_behind("attacker", v.attacker());
-	h.left_behind("defender", v.defender());
+	h.left_behind("attacker", v.attacker);
+	h.left_behind("defender", v.defender);
 	h.fields(v, {"attacker", "defender"});
 }
 
@@ -446,31 +451,31 @@ void visit(Hasher& h, const Date& v) { h.fields(v, {"text", "unknown_6c"}); }
 void visit(Hasher& h, const Game& g) {
 	h.fields(g, {"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "building_kinds",
 	          "building_kinds_often", "unit_type_kinds", "unit_type_kinds_often", "tech_kinds"});
-	h.array("per_continent", g.per_continent(), g.continent_count());
-	h.array("per_tech_1", g.per_tech_1(), h.tech_count);
-	h.array("wonder_cities", g.wonder_cities(), h.building_count);
-	h.array("wonders_built", g.wonders_built(), h.building_count);
-	h.array("building_kinds", g.building_kinds(), h.building_count);
-	h.array("building_kinds_often", g.building_kinds_often(), h.building_count);
-	h.array("unit_type_kinds", g.unit_type_kinds(), h.unit_type_count);
-	h.array("unit_type_kinds_often", g.unit_type_kinds_often(), h.unit_type_count);
-	h.array("tech_kinds", g.tech_kinds(), h.tech_count);
+	h.array("per_continent", g.per_continent, g.continent_count);
+	h.array("per_tech_1", g.per_tech_1, h.tech_count);
+	h.array("wonder_cities", g.wonder_cities, h.building_count);
+	h.array("wonders_built", g.wonders_built, h.building_count);
+	h.array("building_kinds", g.building_kinds, h.building_count);
+	h.array("building_kinds_often", g.building_kinds_often, h.building_count);
+	h.array("unit_type_kinds", g.unit_type_kinds, h.unit_type_count);
+	h.array("unit_type_kinds_often", g.unit_type_kinds_often, h.unit_type_count);
+	h.array("tech_kinds", g.tech_kinds, h.tech_count);
 }
 
 // The map and its tiles. A tile's `effect` is an animation's address.
 void visit(Hasher& h, const Tile& t) {
 	h.fields(t, {"effect", "unknown_06", "unknown_21"});
-	h.pointer("effect", t.effect());
+	h.pointer("effect", t.effect);
 }
 void visit(Hasher& h, const MapJob& j) { h.fields(j); }
 void visit(Hasher& h, const Map& m) {
 	h.fields(m, {"tiles", "renderer"});
-	h("renderer", m.renderer().surface().vfptr());
+	h("renderer", m.renderer.surface.vtable);
 
 	h.group("tiles", [&] {
-		for (uint32_t i = 0; i < m.tile_count(); ++i) {
-			const Ptr<Tile> t = m.tiles()[i];
-			if (t && inspect::readable(inspect::address(t.get()), sizeof(TileLayout))) h.at(i, *t);
+		for (uint32_t i = 0; i < m.tile_count; ++i) {
+			const Tile* t = m.tiles[i];
+			if (t && inspect::readable(inspect::address(t), sizeof(Tile))) h.at(i, *t);
 			else h.at(i, t);
 		}
 	});
@@ -479,12 +484,12 @@ void visit(Hasher& h, const Map& m) {
 // The lists by id: a slot's `item` is its object's list-item base, which
 // resolves to the object, hashed apart.
 void visit(Hasher& h, const IdSlot& s) {
-	h("next_free", s.next_free());
-	h.pointer("item", s.item());
+	h("next_free", s.next_free);
+	h.pointer("item", s.item);
 }
 void visit(Hasher& h, const IdList& l) {
 	h.fields(l, {"slots"});
-	h.array("slots", l.slots(), l.capacity());
+	h.array("slots", l.slots, l.capacity);
 }
 
 // Skip uninitialized playback fields (0x00402270), FLC players, and sound handles.
@@ -495,33 +500,33 @@ void visit(Hasher& h, const Animation& a) {
 
 void visit(Hasher& h, const UnitEscorters& v) {
 	h.fields(v, {"ids"});
-	const biq::IntVector ids = v.ids();
-	h.vector("ids", ids.first(), ids.last());
+	const biq::IntVector* ids = &v.ids;
+	h.vector("ids", ids->first, ids->last);
 }
 // The go-to's path is its first path_length directions, of which it takes
 // the last next; where the unit was drawn is not the game's.
 void visit(Hasher& h, const Unit& u) {
 	h.fields(u, {"path", "unknown_1cc", "screen_rect", "unknown_26c"});
-	const int32_t n = u.path_length();
+	const int32_t n = u.path_length;
 	h.group("path", [&] {
-		for (int32_t i = 0; i < n && i < static_cast<int32_t>(decltype(u.path())::count); ++i) h.at(i, u.path()[i]);
+		for (int32_t i = 0; i < n && i < static_cast<int32_t>(std::size(u.path)); ++i) h.at(i, u.path[i]);
 	});
 }
 
 void visit(Hasher& h, const CityBuildings& b) {
 	h.fields(b, {"entries"});
-	h.array("entries", b.entries(), b.count());
+	h.array("entries", b.entries, b.count);
 }
 void visit(Hasher& h, const CityOrder& o) { h.fields(o); }
 void visit(Hasher& h, const City& c) {
 	h.fields(c, {"timer_vector", "unknown_29", "old_founding_year",
 	          "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports"});
-	const biq::IntVector timers = c.timer_vector();
-	h.vector("timers", timers.first(), timers.last());
-	const IdList citizens = c.citizens();
+	const biq::IntVector* timers = &c.timer_vector;
+	h.vector("timers", timers->first, timers->last);
+	const IdList& citizens = c.citizens;
 	h.group("citizen_objects", [&] {
-		for (int32_t id = 0; id <= citizens.last(); ++id)
-			if (inspect::Address a = inspect::address(citizens.object(id))) h.at(id, inspect::object<Citizen>(a));
+		for (int32_t id = 0; id <= citizens.last; ++id)
+			if (inspect::Address a = inspect::address(citizens.object(id))) h.at(id, *inspect::object<Citizen*>(a));
 	});
 }
 
@@ -530,17 +535,17 @@ void visit(Hasher& h, const City& c) {
 void visit(Hasher& h, const TripleList& l) {
 	h.fields(l, {"head", "tail"});
 	h.group("nodes", [&] {
-		inspect::Address a = inspect::address(l.head().get());
-		for (int32_t i = 0; i < l.count() && a && inspect::readable(a, sizeof(TripleNodeLayout)); ++i) {
-			const TripleNode n = inspect::object<TripleNode>(a);
-			h.at(i, n.item());
-			a = inspect::address(n.next().get());
+		inspect::Address a = inspect::address(l.head);
+		for (int32_t i = 0; i < l.count && a && inspect::readable(a, sizeof(TripleNode)); ++i) {
+			const TripleNode* n = inspect::object<TripleNode*>(a);
+			h.at(i, n->item);
+			a = inspect::address(n->next);
 		}
 	});
 }
 void visit(Hasher& h, const PlayerHash& v) {
 	h.fields(v, {"buckets"});
-	h.pointer("buckets", v.buckets());
+	h.pointer("buckets", v.buckets);
 }
 void visit(Hasher& h, const Culture& v) { h.fields(v); }
 void visit(Hasher& h, const Player& p) {
@@ -548,29 +553,29 @@ void visit(Hasher& h, const Player& p) {
 	             "units_ordered", "unit_weights", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
 	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources"});
 	// Not allocated, the arrays' pointers are whatever they were.
-	if (p.arrays_allocated()) {
-		h.array("building_counts", p.building_counts(), h.building_count);
-		h.array("improvements_ordered", p.improvements_ordered(), h.building_count);
-		h.array("improvement_weights", p.improvement_weights(), h.building_count);
-		h.array("small_wonder_cities", p.small_wonder_cities(), h.building_count);
-		h.array("small_wonders_announced", p.small_wonders_announced(), h.building_count);
-		h.array("unit_type_counts", p.unit_type_counts(), h.unit_type_count);
-		h.array("units_ordered", p.units_ordered(), h.unit_type_count);
-		h.array("unit_weights", p.unit_weights(), h.unit_type_count);
-		h.array("spaceship_parts", p.spaceship_parts(), h.spaceship_part_count);
-		h.array("unknown_1614", p.unknown_1614(), static_cast<int64_t>(h.resource_count) * Player::count * 3);
-		h.array("spare_resources", p.spare_resources(), h.resource_count);
+	if (p.arrays_allocated) {
+		h.array("building_counts", p.building_counts, h.building_count);
+		h.array("improvements_ordered", p.improvements_ordered, h.building_count);
+		h.array("improvement_weights", p.improvement_weights, h.building_count);
+		h.array("small_wonder_cities", p.small_wonder_cities, h.building_count);
+		h.array("small_wonders_announced", p.small_wonders_announced, h.building_count);
+		h.array("unit_type_counts", p.unit_type_counts, h.unit_type_count);
+		h.array("units_ordered", p.units_ordered, h.unit_type_count);
+		h.array("unit_weights", p.unit_weights, h.unit_type_count);
+		h.array("spaceship_parts", p.spaceship_parts, h.spaceship_part_count);
+		h.array("unknown_1614", p.unknown_1614, static_cast<int64_t>(h.resource_count) * Player::count * 3);
+		h.array("spare_resources", p.spare_resources, h.resource_count);
 	}
-	h.array("unknown_1600", p.unknown_1600(), p.landmass_count());
-	h.array("unknown_1604", p.unknown_1604(), p.landmass_count());
-	h.array("unknown_1608", p.unknown_1608(), p.landmass_count());
-	h.array("unknown_160c", p.unknown_160c(), p.landmass_count());
-	h.array("cities_on_landmass", p.cities_on_landmass(), p.landmass_count());
+	h.array("unknown_1600", p.unknown_1600, p.landmass_count);
+	h.array("unknown_1604", p.unknown_1604, p.landmass_count);
+	h.array("unknown_1608", p.unknown_1608, p.landmass_count);
+	h.array("unknown_160c", p.unknown_160c, p.landmass_count);
+	h.array("cities_on_landmass", p.cities_on_landmass, p.landmass_count);
 }
 
 void visit(Hasher& h, const TileUnits& l) {
 	h.fields(l, {"slots"});
-	h.array("slots", l.slots(), l.capacity());
+	h.array("slots", l.slots, l.capacity);
 }
 
 // The searches' key, the kept arrays from the first search with flag 1
@@ -580,14 +585,14 @@ void visit(Hasher& h, const PathStep& s) { h.fields(s); }
 void visit(Hasher& h, const TradeNet& t) {
 	h.fields(t, {"key_unit", "per_tile", "kept_steps", "kept_frontier", "steps", "frontier", "count",
 	             "connections"});
-	h.pointer("key_unit", t.key_unit());
-	if (t.kept_count()) {
-		h.array("kept_steps", t.kept_steps(), h.tile_count);
-		h.array("kept_frontier", t.kept_frontier(), h.tile_count);
+	h.pointer("key_unit", t.key_unit);
+	if (t.kept_count) {
+		h.array("kept_steps", t.kept_steps, h.tile_count);
+		h.array("kept_frontier", t.kept_frontier, h.tile_count);
 	}
 	h.group("connections", [&] {
-		for (uint32_t i = 0; i < decltype(t.connections())::count; ++i)
-			h.bytes(i, inspect::address(t.connections()[i]), sizeof(TradeNetLayout::connections[0]));
+		for (uint32_t i = 0; i < std::size(t.connections); ++i)
+			h.bytes(i, inspect::address(t.connections[i]), sizeof(TradeNet::connections[0]));
 	});
 }
 
@@ -595,94 +600,94 @@ void visit(Hasher& h, const TradeNet& t) {
 // constructors copy from their frames or arguments are left out.
 template <class V> void std_list(Hasher& h, const char* name, inspect::Address head, int32_t count) {
 	h.group(name, [&] {
-		if (!head || !inspect::readable(head, sizeof(ListNodeLayout))) return;
-		inspect::Address a = inspect::address(inspect::object<ListNode>(head).next().get());
-		for (int32_t i = 0; i < count && a != head && inspect::readable(a, sizeof(ListNodeLayout)); ++i) {
-			const ListNode node = inspect::object<ListNode>(a);
-			inspect::Address item = inspect::address(node.value().get());
-			if (item && inspect::readable(item, sizeof(typename V::Layout))) h.at(i, inspect::object<V>(item));
-			else h.at(i, node.value());
-			a = inspect::address(node.next().get());
+		if (!head || !inspect::readable(head, sizeof(ListNode))) return;
+		inspect::Address a = inspect::address(inspect::object<ListNode*>(head)->next);
+		for (int32_t i = 0; i < count && a != head && inspect::readable(a, sizeof(ListNode)); ++i) {
+			const ListNode* node = inspect::object<ListNode*>(a);
+			inspect::Address item = inspect::address(node->value);
+			if (item && inspect::readable(item, sizeof(V))) h.at(i, *inspect::object<V*>(item));
+			else h.at(i, node->value);
+			a = inspect::address(node->next);
 		}
 	});
 }
 void visit(Hasher& h, const ReplayEntry& e) {
 	h.fields(e, {"text"});
-	h.string("text", e.text());
+	h.string("text", e.text);
 }
 void visit(Hasher& h, const ReplayTurn& t) {
 	h.fields(t, {"entries_allocator", "entries", "cursor"});
-	std_list<ReplayEntry>(h, "entries", inspect::address(t.entries().get()), t.entry_count());
+	std_list<ReplayEntry>(h, "entries", inspect::address(t.entries), t.entry_count);
 }
 void visit(Hasher& h, const Replay& r) {
 	h.fields(r, {"turns_allocator", "turns", "cursor"});
-	std_list<ReplayTurn>(h, "turns", inspect::address(r.turns().get()), r.turn_count());
+	std_list<ReplayTurn>(h, "turns", inspect::address(r.turns), r.turn_count);
 }
 
 // The scenario's records, by section, as objects that pointers resolve to.
-template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, int32_t count) {
+template <class V> void sections(Hasher& h, const char* kind, V* p, int32_t count) {
 	if (!p) return;
-	for (int32_t i = 0; i < count; ++i) h.object<typename V::Layout>(kind, -1, i, inspect::address(p.get()) + i * elem_size<V>);
+	for (int32_t i = 0; i < count; ++i) h.object<V>(kind, -1, i, inspect::address(p) + i * sizeof(V));
 }
 
 void walk(Hasher& h) {
-	const Scenario scenario = the_scenario();
-	const Map map = scenario.map();
-	const IdList units = the_unit_list(), cities = the_city_list();
+	const Scenario& scenario = the_scenario();
+	const Map& map = scenario.map;
+	const IdList& units = the_unit_list(), &cities = the_city_list();
 
-	h.building_count = scenario.building_count();
-	h.unit_type_count = scenario.unit_type_count();
-	h.resource_count = scenario.resource_count();
-	h.spaceship_part_count = scenario.rules().spaceship_part_count();
-	h.tech_count = scenario.tech_count();
-	h.tile_count = map.tile_count();
+	h.building_count = scenario.building_count;
+	h.unit_type_count = scenario.unit_type_count;
+	h.resource_count = scenario.resource_count;
+	h.spaceship_part_count = scenario.rules.spaceship_part_count;
+	h.tech_count = scenario.tech_count;
+	h.tile_count = map.tile_count;
 
 	// The objects, first: a pointer resolves to one that is hashed later.
-	for (uint32_t i = 0; i < map.tile_count() && map.tiles().get(); ++i)
-		h.object<TileLayout>("tile", -1, static_cast<int32_t>(i), inspect::address(map.tiles()[i].get()));
-	for (int32_t id = 0; id <= units.last(); ++id)
-		h.object<UnitLayout>("unit", -1, id, inspect::address(units.object(id)));
-	for (int32_t id = 0; id <= cities.last(); ++id) {
+	for (uint32_t i = 0; i < map.tile_count && map.tiles; ++i)
+		h.object<Tile>("tile", -1, static_cast<int32_t>(i), inspect::address(map.tiles[i]));
+	for (int32_t id = 0; id <= units.last; ++id)
+		h.object<Unit>("unit", -1, id, inspect::address(units.object(id)));
+	for (int32_t id = 0; id <= cities.last; ++id) {
 		inspect::Address a = inspect::address(cities.object(id));
-		h.object<CityLayout>("city", -1, id, a);
+		h.object<City>("city", -1, id, a);
 		if (!a) continue;
-		const IdList citizens = inspect::object<City>(a).citizens();
-		for (int32_t k = 0; k <= citizens.last(); ++k)
-			h.object<CitizenLayout>("citizen", id, k, inspect::address(citizens.object(k)));
+		const IdList& citizens = inspect::object<City*>(a)->citizens;
+		for (int32_t k = 0; k <= citizens.last; ++k)
+			h.object<Citizen>("citizen", id, k, inspect::address(citizens.object(k)));
 	}
-	sections(h, "BLDG", scenario.buildings(), scenario.building_count());
-	sections(h, "CTZN", scenario.citizens(), scenario.citizen_count());
-	sections(h, "CITY", scenario.cities(), scenario.city_count());
-	sections(h, "CLNY", scenario.colonies(), scenario.colony_count());
-	sections(h, "CULT", scenario.cultures(), scenario.culture_count());
-	sections(h, "DIFF", scenario.difficulties(), scenario.difficulty_count());
-	sections(h, "ERAS", scenario.eras(), scenario.era_count());
-	sections(h, "ESPN", scenario.espionage(), scenario.espionage_count());
-	sections(h, "EXPR", scenario.experience(), scenario.experience_count());
-	sections(h, "RACE", scenario.civilizations(), scenario.civilization_count());
-	sections(h, "GOOD", scenario.resources(), scenario.resource_count());
-	sections(h, "GOVT", scenario.governments(), scenario.government_count());
-	sections(h, "LEAD", scenario.leaders(), scenario.leader_count());
-	sections(h, "PRTO", scenario.unit_types(), scenario.unit_type_count());
-	sections(h, "SLOC", scenario.start_locations(), scenario.start_location_count());
-	sections(h, "TECH", scenario.techs(), scenario.tech_count());
-	sections(h, "TFRM", scenario.worker_jobs(), scenario.worker_job_count());
-	sections(h, "TERR", scenario.terrains(), scenario.terrain_count());
-	sections(h, "UNIT", scenario.units(), scenario.unit_count());
-	sections(h, "WSIZ", scenario.world_sizes(), scenario.world_size_count());
+	sections(h, "BLDG", scenario.buildings, scenario.building_count);
+	sections(h, "CTZN", scenario.citizens, scenario.citizen_count);
+	sections(h, "CITY", scenario.cities, scenario.city_count);
+	sections(h, "CLNY", scenario.colonies, scenario.colony_count);
+	sections(h, "CULT", scenario.cultures, scenario.culture_count);
+	sections(h, "DIFF", scenario.difficulties, scenario.difficulty_count);
+	sections(h, "ERAS", scenario.eras, scenario.era_count);
+	sections(h, "ESPN", scenario.espionage, scenario.espionage_count);
+	sections(h, "EXPR", scenario.experience, scenario.experience_count);
+	sections(h, "RACE", scenario.civilizations, scenario.civilization_count);
+	sections(h, "GOOD", scenario.resources, scenario.resource_count);
+	sections(h, "GOVT", scenario.governments, scenario.government_count);
+	sections(h, "LEAD", scenario.leaders, scenario.leader_count);
+	sections(h, "PRTO", scenario.unit_types, scenario.unit_type_count);
+	sections(h, "SLOC", scenario.start_locations, scenario.start_location_count);
+	sections(h, "TECH", scenario.techs, scenario.tech_count);
+	sections(h, "TFRM", scenario.worker_jobs, scenario.worker_job_count);
+	sections(h, "TERR", scenario.terrains, scenario.terrain_count);
+	sections(h, "UNIT", scenario.units, scenario.unit_count);
+	sections(h, "WSIZ", scenario.world_sizes, scenario.world_size_count);
 
 	h("game", the_game());
 	h("scenario", scenario);
 	h("players", the_players());
 	h("unit_list", units);
 	h.group("units", [&] {
-		for (int32_t id = 0; id <= units.last(); ++id)
-			if (inspect::Address a = inspect::address(units.object(id))) h.at(id, inspect::object<Unit>(a));
+		for (int32_t id = 0; id <= units.last; ++id)
+			if (inspect::Address a = inspect::address(units.object(id))) h.at(id, *inspect::object<Unit*>(a));
 	});
 	h("city_list", cities);
 	h.group("cities", [&] {
-		for (int32_t id = 0; id <= cities.last(); ++id)
-			if (inspect::Address a = inspect::address(cities.object(id))) h.at(id, inspect::object<City>(a));
+		for (int32_t id = 0; id <= cities.last; ++id)
+			if (inspect::Address a = inspect::address(cities.object(id))) h.at(id, *inspect::object<City*>(a));
 	});
 	h("tile_units", the_tile_units());
 	h("trade_net", the_trade_net());
@@ -698,31 +703,31 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	if (const char* chat = std::getenv("CIV3R_HASH_CHAT"); chat && *chat) {
 		// Multiplayer replays can check the text delivered to the chat log
 		// (0x00554050) without hashing its fonts or when it was drawn.
-		const MainGui gui = the_main_gui();
-		const uint32_t count = gui.message_from().count;
-		const uint32_t first = gui.next_message();
+		const MainGui& gui = the_main_gui();
+		const uint32_t count = std::size(gui.message_from);
+		const uint32_t first = gui.next_message;
 		h.group("received_chat", [&] {
 			for (uint32_t i = 0; i < count; ++i) {
 				const uint32_t slot = (first + i) % count;
-				const int32_t sender = gui.message_from()[slot];
+				const int32_t sender = gui.message_from[static_cast<int32_t>(slot)];
 				if (sender <= 0 || sender >= 32) continue;
-				h("sender", gui.message_from()[slot]);
-				h("text", gui.messages()[slot]);
+				h("sender", gui.message_from[static_cast<int32_t>(slot)]);
+				h("text", gui.messages[static_cast<int32_t>(slot)]);
 			}
 		});
 	}
 	// Back removes the golden-age row from the event list (0x0058f950).
 	// Track the list contents' count while Summary Replay is open.
-	const ReplayScreen replay = the_replay_screen();
-	if (replay.form().window().style() & Window::open_style)
-		h("summary_replay_event_count", replay.events().base().rows().count());
+	ReplayScreen& replay = the_replay_screen();
+	if (replay.form.window.style & Window::open_style)
+		h("summary_replay_event_count", replay.events.base()->rows.count);
 
 	// Reopening the lobby's Filters screen loads the checked boxes and
 	// ping cap that Apply kept (0x0047d580, 0x0047b850).
-	const MpFilters filters = the_mp_filters();
-	if (filters.form().window().style() & Window::open_style) {
-		h("mp_filter_boxes", filters.checked());
-		h("mp_filter_ping", filters.ping());
+	const MpFilters& filters = the_mp_filters();
+	if (filters.form.window.style & Window::open_style) {
+		h("mp_filter_boxes", filters.checked);
+		h("mp_filter_ping", filters.ping);
 	}
 	elsewhere = h.elsewhere();
 	return h.value();

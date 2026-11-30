@@ -5,10 +5,10 @@
 
 namespace civ3::engine {
 
-void window_frame_set_defaults(gaddr<const gaddr<Sprite>> source) {
+void window_frame_set_defaults(gaddr<Sprite*> source) {
 	if (!source) return;
-	const Array<Ptr<Sprite>, 0> input = civ3::elements(source);
-	const Array<Ptr<Sprite>, 11> output = window_frame_defaults();
+	auto&& input = civ3::elements(source);
+	auto& output = window_frame_defaults();
 	// Keep the assignment order as well as the permutation: callers pass
 	// a guest array and a later load can observe an earlier aliased store.
 	output[0] = input[0];

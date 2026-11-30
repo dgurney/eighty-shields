@@ -40,7 +40,7 @@ uint32_t civ3::ui::game_shutdown() {
 	civ3::engine::feedback_shutdown();
 	civ3::engine::sound_shutdown();
 	civ3::engine::engine_shutdown();
-	if (civ3::instance_mutex().get()) {
+	if (civ3::instance_mutex()) {
 		platform::process::release_instance_lock();
 		return 1;
 	}
@@ -52,29 +52,29 @@ uint32_t civ3::ui::game_shutdown() {
 // fatal error's label as a line after it; the popup shown, the game shut
 // down, and the process ended with `code`.
 uint32_t civ3::ui::error_message(gaddr<const char> key, int32_t code) {
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
+	civ3::GamePopup popup_storage{};
+	civ3::GamePopup* popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	civ3::ui::construct_game_popup(popup);
 	if (civ3::net::is_multiplayer()) {
 		const int32_t word_slot = net::local_player_slot();
-		const uint32_t word = civ3::mp_player::player_records()[word_slot].id();
+		const uint32_t word = civ3::mp_player::player_records()[word_slot].id;
 		const int32_t name_slot = net::local_player_slot();
-		const civ3::mp_player::Record named = civ3::mp_player::player_records()[name_slot];
+		civ3::mp_player::Record* named = &civ3::mp_player::player_records()[name_slot];
 		for (uint32_t k = 0; k < mp_setup::slots; ++k) {
 			if (mp_setup::slot_words()[0][k]) continue;
-			mp_setup::slot_names()[k].assign(named.name().view());
+			mp_setup::slot_names()[k].assign(named->name.view());
 			mp_setup::slot_words()[0][k] = word;
 			mp_setup::slot_words()[1][k] = 0;
 			break;
 		}
 	}
-	popup.popup().set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
+	popup->popup.set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
 	civ3::temp_str()[0] = 0;
-	const gaddr<const char> label = civ3::text_labels()[label_fatal / ::civ3::labels::original_pointer_size].get();
-	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label);
+	const gaddr<const char> label = civ3::text_labels()[static_cast<int32_t>(label_fatal / ::civ3::labels::original_pointer_size)];
+	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
 	civ3::temp_str().assign(cstr::view(chars(text)));
-	civ3::ui::popup_add_text(popup.as<civ3::Popup>(), civ3::temp_str().ptr(), false);
-	civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0);
+	civ3::ui::popup_add_text(civ3::cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
+	civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0);
 	civ3::ui::game_shutdown();
 	civ3::crt::exit(static_cast<uint32_t>(code));
 	return 0;

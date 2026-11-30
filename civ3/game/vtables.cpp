@@ -35,7 +35,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/game/path_finder.h"
 
-namespace civ3::map_object { Continent item_delete(IdItem item, uint32_t flags); }
+namespace civ3::map_object { Continent* item_delete(IdItem* item, uint32_t flags); }
 
 namespace civ3::vtables {
 

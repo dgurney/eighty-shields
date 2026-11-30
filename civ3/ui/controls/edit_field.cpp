@@ -23,64 +23,64 @@ using civ3::TextField;
 // The field's limit set to `limit` characters: a new buffer of the limit
 // and a byte, where the old one's first min(old limit, limit) + 1 bytes are
 // copied (cutting a longer text without its NUL) before it is freed.
-civ3::Word civ3::ui::text_field_set_limit(TextField f, uint32_t limit) {
-	const uint32_t old_limit = f.length();
+civ3::Word civ3::ui::text_field_set_limit(TextField* f, uint32_t limit) {
+	const uint32_t old_limit = f->length;
 	if (limit == old_limit) return limit;
-	const gaddr<int8_t> old = f.text().get();
-	f.length() = limit;
+	const gaddr<int8_t> old = f->text;
+	f->length = limit;
 	const civ3::gaddr<void> buffer = civ3::crt::malloc(limit + 1);
-	f.text().set(buffer.as<int8_t>());
+	f->text = buffer.as<int8_t>();
 	civ3::chars(buffer.as<char>())[0] = 0;
 	if (!old) {
-		civ3::chars(f.text().get().as<char>())[0] = 0;
-		return f.text().get();
+		civ3::chars(f->text.as<char>())[0] = 0;
+		return f->text;
 	}
-	const uint32_t kept = static_cast<int32_t>(old_limit) < static_cast<int32_t>(f.length().get())
-	                          ? old_limit : f.length().get();
-	civ3::copy_forward(civ3::raw_bytes(f.text().get()), civ3::raw_bytes(old), kept + 1);
+	const uint32_t kept = static_cast<int32_t>(old_limit) < static_cast<int32_t>(f->length)
+	                          ? old_limit : f->length;
+	civ3::copy_forward(civ3::raw_bytes(f->text), civ3::raw_bytes(old), kept + 1);
 	return civ3::crt::free(old);
 }
 // The index, from the first line shown, of the line of `starts` (`count`
 // of them, pointers into the text, ascending) that the text's `offset` is
 // in, less one: the first start past it, counted from 0.
-int32_t civ3::ui::text_field_line_at(TextField f, int32_t offset, gaddr<gaddr<const char>> lines, int32_t count) {
-	const gaddr<int8_t> at = f.text().get() + static_cast<uint32_t>(offset);
+int32_t civ3::ui::text_field_line_at(TextField* f, int32_t offset, gaddr<gaddr<const char>> lines, int32_t count) {
+	const gaddr<int8_t> at = f->text + offset;
 	const auto starts = elements(lines);
 	int32_t k = 0;
-	while (k < count && starts[static_cast<uint32_t>(k)].get() <= at.as<const char>()) ++k;
-	return k - f.scroll_bar().position() - 1;
+	while (k < count && starts[k] <= at.as<const char>()) ++k;
+	return k - f->scroll_bar.position - 1;
 }
 // The field redrawn, for its vtable's slot that takes two arguments.
-uint32_t civ3::ui::text_field_redraw_2(TextField self, uint32_t, uint32_t) {
-	return self.redraw_field();
+uint32_t civ3::ui::text_field_redraw_2(TextField* self, uint32_t, uint32_t) {
+	return self->redraw_field();
 }
 // Its caret's timer: the blink turned over and the field redrawn.
-uint32_t civ3::ui::text_field_blink(TextField field) {
-	field.blink() = field.blink() == 0;
-	return field.redraw_field();
+uint32_t civ3::ui::text_field_blink(TextField* field) {
+	field->blink = field->blink == 0;
+	return field->redraw_field();
 }
 // The text of the group's field `index`, or 0 for none.
-civ3::gaddr<const char> civ3::ui::text_field_group_text(TextFieldGroup self, uint32_t index) {
-	const gaddr<TextField> field = self.fields()[index].get();
-	return field ? TextField(field).text().get().as<const char>() : gaddr<const char>{};
+civ3::gaddr<const char> civ3::ui::text_field_group_text(TextFieldGroup* self, uint32_t index) {
+	TextField* field = self->fields[static_cast<int32_t>(index)];
+	return field ? civ3::cast<TextField*>(field)->text.as<const char>() : gaddr<const char>{};
 }
 // The limit of every field of the group.
-uint32_t civ3::ui::text_field_group_set_limits(TextFieldGroup self, uint32_t limit) {
-	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) self.limits()[k] = limit;
+uint32_t civ3::ui::text_field_group_set_limits(TextFieldGroup* self, uint32_t limit) {
+	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) self->limits[k] = limit;
 	return limit;
 }
 // The label of the group's field `index`: a copy of `text`, or (`text`
 // null) the old one emptied. 0, or 4 where the copy's block is not had.
-uint32_t civ3::ui::text_field_group_set_label(TextFieldGroup self, gaddr<const char> text, uint32_t index) {
-	const proxy_t<gaddr<const char>> slot = self.labels()[index];
+uint32_t civ3::ui::text_field_group_set_label(TextFieldGroup* self, gaddr<const char> text, uint32_t index) {
+	gaddr<const char>& slot = self->labels[static_cast<int32_t>(index)];
 	if (!text) {
-		if (slot) civ3::chars(slot.get().as<char>())[0] = 0;
+		if (slot) civ3::chars(slot.as<char>())[0] = 0;
 		return 0;
 	}
-	if (slot) crt::free(slot.get().as<void>());
+	if (slot) crt::free(slot.as<void>());
 	const uint32_t bytes = static_cast<uint32_t>(std::strlen(civ3::chars(text))) + 1;
 	const gaddr<void> label = crt::malloc(bytes);
-	slot.set(label.as<const char>());
+	slot = label.as<const char>();
 	if (!label) return 4;
 	civ3::copy_forward(civ3::raw_bytes(label), civ3::raw_bytes(text), bytes);
 	return 0;
@@ -91,23 +91,23 @@ namespace {
 
 // Its colours, frame and padding from the interface's defaults, and the
 // rest of its state cleared, as its constructor and destructor leave them.
-void defaults(TextField f) {
-	const civ3::edit_field::EditFieldStyle style = civ3::edit_field::the_edit_field_style();
-	const civ3::edit_field::EditFieldColors colors = civ3::edit_field::the_edit_field_colors();
-	f.frame_light() = colors.frame_light().get();
-	f.frame_dark() = colors.frame_dark().get();
-	f.frame_width() = style.frame_width().get();
-	f.padding() = style.padding().get();
-	f.background() = style.background().get();
-	f.selected_text() = style.selected_text().get();
-	f.selected_background() = style.selected_background().get();
-	f.modifiers() = 0;
-	f.selection() = 0;
-	f.caret() = 0;
-	f.blink() = 0;
-	f.first_shown() = 0;
-	f.flags() = 0;
-	f.changed() = 0;
+void defaults(TextField* f) {
+	const civ3::edit_field::EditFieldStyle& style = civ3::edit_field::the_edit_field_style();
+	const civ3::edit_field::EditFieldColors& colors = civ3::edit_field::the_edit_field_colors();
+	f->frame_light = colors.frame_light;
+	f->frame_dark = colors.frame_dark;
+	f->frame_width = style.frame_width;
+	f->padding = style.padding;
+	f->background = style.background;
+	f->selected_text = style.selected_text;
+	f->selected_background = style.selected_background;
+	f->modifiers = 0;
+	f->selection = 0;
+	f->caret = 0;
+	f->blink = 0;
+	f->first_shown = 0;
+	f->flags = 0;
+	f->changed = 0;
 }
 
 // The system's I-beam cursor.
@@ -124,85 +124,85 @@ constexpr uint32_t no_parent = 3;
 
 // The constructor (0x00623700): the form's, its scroll bar's and its caret
 // timer's, then its vtables, no text and the defaults.
-civ3::TextField civ3::ui::text_field_construct(const civ3::TextField f) {
-	civ3::engine::form_construct(f.as<civ3::Form>());
-	civ3::ui::scroll_bar_construct(f.scroll_bar());
-	civ3::engine::timer_construct(f.blink_timer());
-	f.vtable() = CIV3_VTABLE(edit_field_vtable);
-	f.form().surface().vtable() = CIV3_VTABLE(edit_field_surface_vtable);
-	f.text().set(0);
-	f.length() = 0;
+civ3::TextField* civ3::ui::text_field_construct(civ3::TextField* f) {
+	civ3::engine::form_construct(civ3::cast<civ3::Form*>(f));
+	civ3::ui::scroll_bar_construct(&f->scroll_bar);
+	civ3::engine::timer_construct(&f->blink_timer);
+	f->vtable() = CIV3_VTABLE(edit_field_vtable);
+	f->form.surface.vtable = CIV3_VTABLE(edit_field_surface_vtable);
+	f->text = 0;
+	f->length = 0;
 	defaults(f);
 	return f;
 }
 // Its text freed and its state the constructor's again (0x006237f0), its
 // timer reset and the form's cursor refreshed.
-uint32_t civ3::ui::text_field_destroy(const civ3::TextField f) {
-	if (const gaddr<int8_t> text = f.text().get()) {
+uint32_t civ3::ui::text_field_destroy(civ3::TextField* f) {
+	if (const gaddr<int8_t> text = f->text) {
 		civ3::crt::free(civ3::gaddr<void>(text));
-		f.text().set(0);
+		f->text = 0;
 	}
-	f.length() = 0;
+	f->length = 0;
 	defaults(f);
-	civ3::engine::timer_reset(f.blink_timer());
-	return civ3::engine::form_reset(f.as<civ3::Form>());
+	civ3::engine::timer_reset(&f->blink_timer);
+	return civ3::engine::form_reset(civ3::cast<civ3::Form*>(f));
 }
 // Its making (0x006238b0) at (x, y) of `width` by `height` in `parent`,
 // `tab_out` its flag of that name: 3 without a parent, else the window's
 // making's error or 0. An odd width above 1 is made one less. It starts
 // with a limit of 10, its surface's markup off, its text style the
 // defaults', the I-beam, its caret at its text's end and its blink's timer.
-uint32_t civ3::ui::text_field_create(const civ3::TextField f, const uint32_t x, const uint32_t y, int32_t width, const uint32_t height, const civ3::Window parent, const uint32_t tab_out) {
+uint32_t civ3::ui::text_field_create(civ3::TextField* f, const uint32_t x, const uint32_t y, int32_t width, const uint32_t height, civ3::Window* parent, const uint32_t tab_out) {
 	civ3::ui::text_field_destroy(f);
 	if (!parent) return no_parent;
 	civ3::ui::text_field_set_limit(f, 10);
-	const uint32_t window_style = (parent.flags() & parent_flag) ? style_in_flagged : style;
+	const uint32_t window_style = (parent->flags & parent_flag) ? style_in_flagged : style;
 	if (width > 1 && (width & 1)) --width;
-	if (const uint32_t error = civ3::engine::window_create(f.as<civ3::Form>(), static_cast<int32_t>(x), static_cast<int32_t>(y), width, static_cast<int32_t>(height), nullptr, window_style, parent, civ3::Window::none(), civ3::engine::WindowFrameMetrics::none()))
+	if (const uint32_t error = civ3::engine::window_create(civ3::cast<civ3::Form*>(f), static_cast<int32_t>(x), static_cast<int32_t>(y), width, static_cast<int32_t>(height), nullptr, window_style, parent, nullptr, nullptr))
 		return error;
-	civ3::ui::surface_set_markup(f.form().surface(), 0);
-	const edit_field::EditFieldStyle styles = civ3::edit_field::the_edit_field_style();
-	const edit_field::EditFieldColors colors = civ3::edit_field::the_edit_field_colors();
-	civ3::engine::surface_set_style0(f.form().surface(), static_cast<uint32_t>(colors.text().get()), static_cast<uint32_t>(styles.text_shadow().get()), static_cast<uint32_t>(styles.shadow_dx().get()), static_cast<uint32_t>(styles.shadow_dy().get()));
-	civ3::engine::window_set_cursor(f.as<civ3::Window>(), static_cast<int32_t>(ibeam));
-	f.selection() = 0;
-	f.caret() = static_cast<int32_t>(std::strlen(civ3::chars(f.text().get().as<char>())));
-	f.redraw_field();
-	civ3::engine::timer_configure_callback(f.blink_timer(), civ3::timer_callback<&text_field_blink>(), f, blink_interval, blink_resolution);
-	f.redraw_field();
-	if (tab_out) f.flags() |= TextField::tab_out;
-	else f.flags() &= ~TextField::tab_out;
+	civ3::ui::surface_set_markup(&f->form.surface, 0);
+	const edit_field::EditFieldStyle& styles = civ3::edit_field::the_edit_field_style();
+	const edit_field::EditFieldColors& colors = civ3::edit_field::the_edit_field_colors();
+	civ3::engine::surface_set_style0(&f->form.surface, static_cast<uint32_t>(colors.text), static_cast<uint32_t>(styles.text_shadow), static_cast<uint32_t>(styles.shadow_dx), static_cast<uint32_t>(styles.shadow_dy));
+	civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(f), static_cast<int32_t>(ibeam));
+	f->selection = 0;
+	f->caret = static_cast<int32_t>(std::strlen(civ3::chars(f->text.as<char>())));
+	f->redraw_field();
+	civ3::engine::timer_configure_callback(&f->blink_timer, civ3::timer_callback<&text_field_blink>(), f, blink_interval, blink_resolution);
+	f->redraw_field();
+	if (tab_out) f->flags |= TextField::tab_out;
+	else f->flags &= ~TextField::tab_out;
 	return 0;
 }
 // Its slot 0xf0 (0x00625890), as it takes (`has`) or loses the focus: its
 // caret's blink started, or stopped and hidden; redrawn.
-void civ3::ui::edit_field_set_focus(TextField f, uint32_t has_focus) {
+void civ3::ui::edit_field_set_focus(TextField* f, uint32_t has_focus) {
 	if (has_focus) {
-		civ3::engine::timer_start_periodic(f.blink_timer());
+		civ3::engine::timer_start_periodic(&f->blink_timer);
 	} else {
-		civ3::engine::timer_stop(f.blink_timer());
-		f.blink() = 0;
+		civ3::engine::timer_stop(&f->blink_timer);
+		f->blink = 0;
 	}
-	f.redraw_field();
+	f->redraw_field();
 }
 // Whether it has the focus (0x00625f30), as 0 or 1.
-bool civ3::ui::edit_field_focused(TextField f) {
-	return engine::window_is_focused(f.form().window()) != 0;
+bool civ3::ui::edit_field_focused(TextField* f) {
+	return engine::window_is_focused(&f->form.window) != 0;
 }
 // Its Tab (slot 0x12c, 0x00625ed0): the focus to the next control of its
 // parent, but for a field that goes on in its parent's parent from the
 // parent's last control, whose parent's list starts again at its first and
 // which moves the focus from the parent; nothing without a parent.
-uint32_t civ3::ui::edit_field_focus_next(const civ3::TextField f) {
-	const civ3::Window parent = f.as<civ3::Window>().parent()->as<Window>();
+uint32_t civ3::ui::edit_field_focus_next(civ3::TextField* f) {
+	civ3::Window* parent = civ3::cast<civ3::Window*>(civ3::cast<Window*>(f)->parent);
 	if (!parent) return 0;
-	civ3::Window from = f.form().window();
-	if (f.flags() & TextField::tab_out) {
-		const civ3::ControlList controls = parent.controls();
-		if (controls.index() == controls.count() - 1) {
-			if (controls.count() - 1 >= 0) {
-				controls.index() = 0;
-				controls.cursor() = controls.first().get();
+	civ3::Window* from = &f->form.window;
+	if (f->flags & TextField::tab_out) {
+		civ3::ControlList* controls = &parent->controls;
+		if (controls->index == controls->count - 1) {
+			if (controls->count - 1 >= 0) {
+				controls->index = 0;
+				controls->cursor = controls->first;
 			}
 			from = parent;
 		}
@@ -211,18 +211,18 @@ uint32_t civ3::ui::edit_field_focus_next(const civ3::TextField f) {
 }
 // The edit field's destructor (0x00483df0) and its scalar deleting destructors
 // for the window (0x00483f00) and surface (0x00483f20) vtables.
-uint32_t civ3::ui::text_field_destruct(const civ3::TextField self) {
-	civ3::ui::set_form_vtables(self.form(), CIV3_VTABLE(edit_field_vtable), CIV3_VTABLE(edit_field_surface_vtable));
+uint32_t civ3::ui::text_field_destruct(civ3::TextField* self) {
+	civ3::ui::set_form_vtables(&self->form, CIV3_VTABLE(edit_field_vtable), CIV3_VTABLE(edit_field_surface_vtable));
 	civ3::ui::text_field_destroy(self);
-	civ3::engine::timer_destruct(self.blink_timer());
-	civ3::ui::destruct_scroll_bar(self.scroll_bar());
-	return civ3::engine::form_destruct(self.as<civ3::Form>());
+	civ3::engine::timer_destruct(&self->blink_timer);
+	civ3::ui::destruct_scroll_bar(&self->scroll_bar);
+	return civ3::engine::form_destruct(civ3::cast<civ3::Form*>(self));
 }
-civ3::TextField civ3::ui::edit_field_delete(TextField field, uint32_t flags) {
+civ3::TextField* civ3::ui::edit_field_delete(TextField* field, uint32_t flags) {
 	text_field_destruct(field);
-	if (flags & 1) crt::operator_delete(field.ptr());
+	if (flags & 1) crt::operator_delete(field);
 	return field;
 }
-civ3::TextField civ3::ui::edit_field_surface_delete(Surface surface, uint32_t flags) {
-	return edit_field_delete(Form::from_surface(surface).as<TextField>(), flags);
+civ3::TextField* civ3::ui::edit_field_surface_delete(Surface* surface, uint32_t flags) {
+	return edit_field_delete(civ3::cast<TextField*>(Form::from_surface(surface)), flags);
 }

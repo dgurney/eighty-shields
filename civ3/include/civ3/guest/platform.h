@@ -21,13 +21,9 @@ template <class T> gaddr<T> pointer_from_host(const void* pointer) {
 	return detail::Backing::pointer_to<gaddr<T>>(pointer);
 }
 
-template <class V> V native_view(typename V::Layout& object) {
-	return detail::Backing::at_storage<V>(&object);
-}
+template <class V> V* native_view(V& object) { return &object; }
 
 // The object returned as the user pointer of a host callback.
-template <class V> V view_from_host(const void* user) {
-	return detail::Backing::at_storage<V>(const_cast<void*>(user));
-}
+template <class V> V* view_from_host(const void* user) { return static_cast<V*>(const_cast<void*>(user)); }
 
 } // namespace civ3

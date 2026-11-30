@@ -94,32 +94,32 @@ inline constexpr uint32_t debug_see_all = 4;
 // Whether the scenario's alliances win together (its alliances, and their
 // victory's kind not 0).
 inline bool alliances_win() {
-	return biq::game_setup::has_alliances(civ3::the_scenario().game_setup()) &&
-	       civ3::the_scenario().game_setup().alliance_victory_type() != 0;
+	return biq::game_setup::has_alliances(&civ3::the_scenario().game_setup) &&
+	       civ3::the_scenario().game_setup.alliance_victory_type != 0;
 }
 inline int32_t alliance_of(int32_t race) {
-	return biq::game_setup::civ_alliance(civ3::the_scenario().game_setup(), race);
+	return biq::game_setup::civ_alliance(&civ3::the_scenario().game_setup, race);
 }
 // An alliance's name (the scenario's GAME record's).
 inline gaddr<char> alliance_name(int32_t alliance) {
-	return civ3::the_scenario().game_setup().alliance_names()[alliance].ptr();
+	return civ3::the_scenario().game_setup.alliance_names[alliance].ptr();
 }
 
 // Whether the screen shows the player: all of them where the debug bit is
 // set outside a network game (the original's inlined game_has_debug_bit,
 // which asks is_multiplayer again and clears the network's bits), or once
 // the game is over, else the screen's player and those it has met.
-inline bool shown(VictoryStatus self, int32_t p) {
-	if (!civ3::net::is_multiplayer() && game::has_debug_bit(the_game(), debug_see_all)) return true;
-	const int32_t sp = civ3::screen_player().get();
-	return self.game_over() || p == sp || (civ3::player(sp).contact()[p] & 1);
+inline bool shown(VictoryStatus* self, int32_t p) {
+	if (!civ3::net::is_multiplayer() && game::has_debug_bit(&the_game(), debug_see_all)) return true;
+	const int32_t sp = civ3::screen_player();
+	return self->game_over || p == sp || (civ3::player(sp)->contact[p] & 1);
 }
 
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
 // start, or none).
 inline gaddr<char> label_text(uint32_t offset) {
-	const gaddr<const char> line = text_labels()[offset / ::civ3::labels::original_pointer_size].get();
-	return engine::text_buffer_check_ptr(the_text_buffer(), line);
+	const gaddr<const char> line = text_labels()[static_cast<int32_t>(offset / ::civ3::labels::original_pointer_size)];
+	return engine::text_buffer_check_ptr(&the_text_buffer(), line);
 }
 
 } // namespace civ3::ui::victory_text

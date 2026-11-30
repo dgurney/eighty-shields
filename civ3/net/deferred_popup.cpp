@@ -79,44 +79,44 @@ constexpr uint32_t population_limit_off = 0x400000;
 // The size of a sprite of the tech icons' array (Sprite).
 
 struct Shower {
-		MpObject self;
-	GamePopup popup;
+		MpObject* self;
+	GamePopup* popup;
 
-	Popup form() const { return popup.as<Popup>(); }
-	City city(int32_t id) const { return City(the_city_list().object(id).as<City>()); }
+	Popup* form() const { return civ3::cast<Popup*>(popup); }
+	City* city(int32_t id) const { return civ3::cast<City*>(the_city_list().object(id)); }
 	void param(uint32_t i, gaddr<char> text) { civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); }
 	void link(uint32_t i, gaddr<char> text, int32_t link) { civ3::engine::text_param_link(i, text, link); }
 	// The text of the script's key, through the popup's vtable's slot.
 	void text(gaddr<const char> key, uint32_t flags = 0) {
-		popup.as<::civ3::Popup>().set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
+		civ3::cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 	}
 	int32_t show() { return ui::popup_show(form(), 0, 0); }
 	// The leader's title of a player's government.
 	void title(uint32_t i, int32_t player_index) {
-		const Player p = player(player_index);
-		const int32_t government = p.government();
+		Player* p = player(player_index);
+		const int32_t government = p->government;
 		const int32_t gender = players::leader_gender(p);
-		param(i, biq::government::leader_title(civ3::leader_titles().ptr(), government, gender));
+		param(i, biq::government::leader_title(&civ3::leader_titles(), government, gender));
 	}
 	gaddr<char> building_name(int32_t b) const {
-		return civ3::the_scenario().buildings()[b].name().ptr();
+		return civ3::the_scenario().buildings[b].name.ptr();
 	}
 	gaddr<char> unit_type_name(int32_t t) const {
-		return civ3::the_scenario().unit_types()[t].name().ptr();
+		return civ3::the_scenario().unit_types[t].name.ptr();
 	}
-	biq::Government government(int32_t g) const { return civ3::the_scenario().governments()[g]; }
+	biq::Government* government(int32_t g) const { return &civ3::the_scenario().governments[g]; }
 	int32_t building_link(int32_t b) {
 		const int32_t kind = static_cast<int32_t>(biq::building::civilopedia_kind(static_cast<uint32_t>(b)));
-		return ui::civilopedia_link(the_civilopedia(), b, kind);
+		return ui::civilopedia_link(&the_civilopedia(), b, kind);
 	}
 	// Sent through mp_send_to_all of the network object, or with its test
 	// inlined.
-	void send(MessageHead m) { send_message_to_all(the_mp_object(), m); }
-	void send_inlined(MessageHead m) { send_to_all(the_mp_object(), m); }
+	void send(MessageHead* m) { send_message_to_all(&the_mp_object(), m); }
+	void send_inlined(MessageHead* m) { send_to_all(&the_mp_object(), m); }
 
 	void show_espionage();
 	void show_change_government();
-	void show_meltdown(City city);
+	void show_meltdown(City* city);
 	void show_wonder_change();
 	void show_maintenance_short();
 	void show_new_governments();
@@ -124,127 +124,120 @@ struct Shower {
 	void show_population_limit();
 	void show_un_vote();
 	void show_diplomacy();
-	void show_convert_city(bool wonder, City city);
+	void show_convert_city(bool wonder, City* city);
 };
 
 // A message of a player's dword (kinds 0x2a, 0x2b, 0x2c) and of four dwords
 // (0x0f, 0x36, 0x4e), and a city's capture (0x6c): the layouts that their
 // handlers read.
-struct OneMessageLayout {
-	embed<MessageHead> head;           // 0x00
+struct OneMessage {
+	MessageHead head;           // 0x00
 	int32_t value;                     // 0x30
-};
-static_assert(sizeof(OneMessageLayout) == 0x34);
-struct OneMessage : View<OneMessage, OneMessageLayout> {
-	using View::View;
 	CIV3_FIELDS(head, value)
 };
-struct TwoMessageLayout {
-	embed<MessageHead> head;           // 0x00
+static_assert(sizeof(OneMessage) == 0x34);
+
+struct TwoMessage {
+	MessageHead head;           // 0x00
 	int32_t first;                     // 0x30
 	int32_t second;                    // 0x34
-};
-static_assert(sizeof(TwoMessageLayout) == 0x38);
-struct TwoMessage : View<TwoMessage, TwoMessageLayout> {
-	using View::View;
 	CIV3_FIELDS(head, first, second)
 };
-struct FourMessageLayout {
-	embed<MessageHead> head;           // 0x00
+static_assert(sizeof(TwoMessage) == 0x38);
+
+struct FourMessage {
+	MessageHead head;           // 0x00
 	int32_t values[4];                 // 0x30
-};
-static_assert(sizeof(FourMessageLayout) == 0x40);
-struct FourMessage : View<FourMessage, FourMessageLayout> {
-	using View::View;
 	CIV3_FIELDS(head, values)
 };
+static_assert(sizeof(FourMessage) == 0x40);
 
 void Shower::show_espionage() {
 	ui::popup_form_set_text(form(), civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_writing.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
-	if (show() == 0) ui::espionage_screen_open(the_espionage_screen(), -1);
+	if (show() == 0) ui::espionage_screen_open(&the_espionage_screen(), -1);
 }
 
 void Shower::show_change_government() {
 	ui::popup_form_set_text(form(), civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_change_government.ptr().as<const char>(), -1, nullptr, 0x40u, nullptr);
-	const Scenario s = the_scenario();
+	Scenario* s = &the_scenario();
 	int32_t offered = 0;
-	for (int32_t g = 0; g < s.government_count(); ++g) {
-		if (g == s.transition_government()) continue;
-		const Player p = player(civ3::screen_player());
-		if (!players::has_tech(p, government(g).required_tech().get())) continue;
-		ui::popup_add_choice(popup.popup().choices(), government(g).name().ptr().as<const char>(), g);
+	for (int32_t g = 0; g < s->government_count; ++g) {
+		if (g == s->transition_government) continue;
+		Player* p = player(civ3::screen_player());
+		if (!players::has_tech(p, government(g)->required_tech)) continue;
+		ui::popup_add_choice(popup->popup.choices(), government(g)->name.ptr().as<const char>(), g);
 		++offered;
 	}
 	if (!offered) return;
 	const int32_t chosen = show();
 	if (chosen < 0) return;
-	TwoMessage::Layout storage{};
-	const TwoMessage m = make_message<TwoMessage>(storage, MessageKind::government);
-	m.first() = civ3::screen_player();
-	m.second() = chosen;
-	send_message_to_all(self, m.head());
+	TwoMessage storage{};
+	TwoMessage* m = make_message<TwoMessage>(storage, MessageKind::government);
+	m->first = civ3::screen_player();
+	m->second = chosen;
+	send_message_to_all(self, &m->head);
 }
 
-void Shower::show_meltdown(City city) {
-	param(0, city.name().ptr());
+void Shower::show_meltdown(City* city) {
+	param(0, city->name.ptr());
 	text(::civ3::source_literals::str_meltdown.ptr());
 	if (show() == 1) cities::zoom_to(city, 0);
 }
 
 void Shower::show_wonder_change() {
-	const int32_t kind = self.deferred_args()[1], was = self.deferred_args()[0];
-	const int32_t wonder = self.deferred_args()[2];
-	const City city = this->city(self.deferred_args()[3]);
+	const int32_t kind = self->deferred_args[1], was = self->deferred_args[0];
+	const int32_t wonder = self->deferred_args[2];
+	City* city = this->city(self->deferred_args[3]);
 	if (!city) return;
-	param(0, city.name().ptr());
+	param(0, city->name.ptr());
 	link(0, building_name(wonder), building_link(wonder));
 	if (kind == order_building)
 		link(1, building_name(was), building_link(was));
 	else if (kind == order_unit)
 		link(1, unit_type_name(was),
-		     ui::civilopedia_link(the_civilopedia(), was, link_unit_type));
+		     ui::civilopedia_link(&the_civilopedia(), was, link_unit_type));
 	text(::civ3::source_literals::str_wonderchange.ptr());
 	if (show() == 0) cities::zoom_to(city, 0);
 }
 
 void Shower::show_maintenance_short() {
-	const int32_t building = self.deferred_args()[0];
-	const City city = this->city(self.deferred_args()[1]);
+	const int32_t building = self->deferred_args[0];
+	City* city = this->city(self->deferred_args[1]);
 	if (!city) return;
 	param(0, building_name(building));
-	param(1, city.name().ptr());
+	param(1, city->name.ptr());
 	text(::civ3::source_literals::str_maintshort.ptr());
 	if (show() == 1)
-		ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_treasury.ptr(), uint8_t{1});
+		ui::civilopedia_open(&the_civilopedia(), ::civ3::source_literals::str_gcon_treasury.ptr(), uint8_t{1});
 }
 
 // Each government that the tech makes available, a popup of its own.
 void Shower::show_new_governments() {
-	const int32_t tech = self.deferred_args()[0];
-	const Scenario s = the_scenario();
-	for (int32_t g = 0; g < s.government_count(); ++g) {
-		if (government(g).required_tech() != tech) continue;
+	const int32_t tech = self->deferred_args[0];
+	Scenario* s = &the_scenario();
+	for (int32_t g = 0; g < s->government_count; ++g) {
+		if (government(g)->required_tech != tech) continue;
 		title(0, civ3::screen_player());
-		const int32_t current = player(civ3::screen_player()).government();
-		param(2, government(current).name().ptr());
-		link(0, government(g).name().ptr(),
-		     ui::civilopedia_link(the_civilopedia(), g, link_government));
+		const int32_t current = player(civ3::screen_player())->government;
+		param(2, government(current)->name.ptr());
+		link(0, government(g)->name.ptr(),
+		     ui::civilopedia_link(&the_civilopedia(), g, link_government));
 		text(::civ3::source_literals::str_new_government_available.ptr());
 		// The popup's picture: the tech's icon, kept unless it has one of
 		// its own.
-		const gaddr<Sprite> icon = civ3::tech_icons()[tech].ptr();
-		const ChoiceGrid grid = form().picture_grid();
-		form().unknown_13d8() = grid.pictures().count() == 0 ? icon : gaddr<Sprite>(nullptr);
+		Sprite* icon = &civ3::tech_icons()[tech];
+		ChoiceGrid* grid = form()->picture_grid();
+		form()->unknown_13d8 = grid->pictures.count == 0 ? icon : static_cast<Sprite*>(nullptr);
 		ui::popup_picture_set(grid, icon, gaddr<const char>(nullptr), tech);
 		const int32_t answer = show();
 		if (answer == 0) {
-			ui::civilopedia_open(the_civilopedia(), government(g).civilopedia().ptr(), uint8_t{1});
+			ui::civilopedia_open(&the_civilopedia(), government(g)->civilopedia.ptr(), uint8_t{1});
 		} else if (answer == 1) {
 			const int32_t screen = civ3::screen_player();
-			OneMessage::Layout storage{};
-			const OneMessage m = make_message<OneMessage>(storage, MessageKind::start_revolution);
-			m.value() = screen;
-			send(m.head());
+			OneMessage storage{};
+			OneMessage* m = make_message<OneMessage>(storage, MessageKind::start_revolution);
+			m->value = screen;
+			send(&m->head);
 		}
 	}
 }
@@ -256,24 +249,24 @@ void append(std::string_view s) {
 }
 
 void Shower::show_disorder() {
-	const City city = this->city(self.deferred_args()[1]);
+	City* city = this->city(self->deferred_args[1]);
 	if (!city) return;
 	title(0, civ3::screen_player());
-	param(1, city.name().ptr());
+	param(1, city->name.ptr());
 	const bool entertainers = cities::can_add_specialist(city, false);
 	civ3::temp_str()[0] = 0;
 	append(entertainers ? "DISORDER_REPORT_ENTERTAINERS" : "DISORDER_REPORT");
 	const int32_t war =
-	    int32_t{city.unhappiness()[City::unhappy_aggression]} + int32_t{city.unhappiness()[City::unhappy_war_weariness]};
+	    int32_t{city->unhappiness[City::unhappy_aggression]} + int32_t{city->unhappiness[City::unhappy_war_weariness]};
 	if (war > 0 && war >= cities::citizens_in_mood(city, 2) / 2) append("_WAR");
 	text(civ3::temp_str().ptr());
 	switch (show()) {
 	case 1: {
-		const int32_t id = city.id();
-		OneMessage::Layout storage{};
-		const OneMessage m = make_message<OneMessage>(storage, MessageKind::city_restore_order);
-		m.value() = id;
-		send(m.head());
+		const int32_t id = city->id;
+		OneMessage storage{};
+		OneMessage* m = make_message<OneMessage>(storage, MessageKind::city_restore_order);
+		m->value = id;
+		send(&m->head);
 		break;
 	}
 	case 2: cities::zoom_to(city, 0); break;
@@ -282,14 +275,14 @@ void Shower::show_disorder() {
 }
 
 void Shower::show_population_limit() {
-	const int32_t building = self.deferred_args()[0];
-	const City city = this->city(self.deferred_args()[1]);
+	const int32_t building = self->deferred_args[0];
+	City* city = this->city(self->deferred_args[1]);
 	if (!city || !cities::can_build_improvement(city, building, 1u)) return;
-	const int32_t order = city.order().id(), kind = city.order().type();
+	const int32_t order = city->order.id, kind = city->order.type;
 	if (cities::queue_has(city, order_building, building)) return;
 	if (kind == order_building && order == building) return;
 	title(0, civ3::screen_player());
-	param(1, city.name().ptr());
+	param(1, city->name.ptr());
 	param(2, building_name(building));
 	if (kind == order_building) param(3, building_name(order));
 	else if (kind == order_unit) param(3, unit_type_name(order));
@@ -297,29 +290,29 @@ void Shower::show_population_limit() {
 	switch (show()) {
 	case 0:
 		if (cities::confirm_production_switch(city, order_building, building)) {
-			const uint8_t owner = city.owner();
-			const int32_t id = city.id();
-			FourMessage::Layout storage{};
-			const FourMessage m = make_message<FourMessage>(storage, MessageKind::production);
-			m.values()[0] = owner;
-			m.values()[3] = 1;
-			m.values()[1] = building;
-			m.values()[2] = id;
-			send(m.head());
+			const uint8_t owner = city->owner;
+			const int32_t id = city->id;
+			FourMessage storage{};
+			FourMessage* m = make_message<FourMessage>(storage, MessageKind::production);
+			m->values[0] = owner;
+			m->values[3] = 1;
+			m->values[1] = building;
+			m->values[2] = id;
+			send(&m->head);
 		}
 		break;
 	case 1: {
-		FourMessage::Layout storage{};
-		const FourMessage m = make_message<FourMessage>(storage, MessageKind::queue_add);
-		m.values()[0] = city.id();
-		m.values()[3] = 1;
-		m.values()[2] = building;
-		m.values()[1] = 0;
-		send(m.head());
+		FourMessage storage{};
+		FourMessage* m = make_message<FourMessage>(storage, MessageKind::queue_add);
+		m->values[0] = city->id;
+		m->values[3] = 1;
+		m->values[2] = building;
+		m->values[1] = 0;
+		send(&m->head);
 		break;
 	}
 	case 3:
-		the_game().preferences() |= population_limit_off;
+		the_game().preferences |= population_limit_off;
 		prefs::write_setup();
 		break;
 	default: break;
@@ -328,13 +321,13 @@ void Shower::show_population_limit() {
 
 void Shower::show_un_vote() {
 	// The popup vtable's slot, called directly.
-	set_base_script_text(popup.popup(), ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
+	set_base_script_text(&popup->popup, ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
 	if (show() == 0) un_election(self);
-	self.unknown_213f() = 0;
+	self->unknown_213f = 0;
 }
 
 void Shower::show_diplomacy() {
-	const int32_t other = self.deferred_args()[2];
+	const int32_t other = self->deferred_args[2];
 	param(0, players::civ_noun(player(other)));
 	param(1, players::civ_formal_name(player(civ3::screen_player())));
 	civ3::engine::text_param_int(0, civ3::screen_player());
@@ -344,45 +337,45 @@ void Shower::show_diplomacy() {
 
 // A city that converts to the screen player, with a wonder or not: its
 // relation raised, or the city captured.
-void Shower::show_convert_city(bool wonder, City city) {
-	const int32_t from = self.deferred_args()[1], to = self.deferred_args()[2];
+void Shower::show_convert_city(bool wonder, City* city) {
+	const int32_t from = self->deferred_args[1], to = self->deferred_args[2];
 	title(0, from);
-	param(1, city.name().ptr());
+	param(1, city->name.ptr());
 	text(wonder ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr() : ::civ3::source_literals::str_we_convert_city.ptr());
 	if (show() == 1) {
-		const int32_t relation = player(to).relations()[from][converted_relation];
-		FourMessage::Layout storage{};
-		const FourMessage m = make_message<FourMessage>(storage, MessageKind::relation);
-		m.values()[0] = to;
-		m.values()[1] = from;
-		m.values()[2] = converted_relation;
-		m.values()[3] = static_cast<int32_t>(static_cast<uint32_t>(relation) + 1);
-		send_inlined(m.head());
+		const int32_t relation = player(to)->relations[from][converted_relation];
+		FourMessage storage{};
+		FourMessage* m = make_message<FourMessage>(storage, MessageKind::relation);
+		m->values[0] = to;
+		m->values[1] = from;
+		m->values[2] = converted_relation;
+		m->values[3] = static_cast<int32_t>(static_cast<uint32_t>(relation) + 1);
+		send_inlined(&m->head);
 	} else {
-		const int32_t id = city.id(), screen = civ3::screen_player();
-		TwoMessage::Layout storage{};
-		const TwoMessage m = make_message<TwoMessage>(storage, MessageKind::capture_city);
-		m.first() = screen;
-		m.second() = id;
-		send_inlined(m.head());
+		const int32_t id = city->id, screen = civ3::screen_player();
+		TwoMessage storage{};
+		TwoMessage* m = make_message<TwoMessage>(storage, MessageKind::capture_city);
+		m->first = screen;
+		m->second = id;
+		send_inlined(&m->head);
 	}
 }
 
 } // namespace
 
-void show_deferred_popup(MpObject self) {
-	if (self.unknown_2128()) return;
+void show_deferred_popup(MpObject* self) {
+	if (self->unknown_2128) return;
 	if (!screens_free(self, true, true)) return;
-	self.unknown_2128() = 1;
-	if (!self.deferred_popup()) {
-		self.deferred_popup() = 0;
+	self->unknown_2128 = 1;
+	if (!self->deferred_popup) {
+		self->deferred_popup = 0;
 		return;
 	}
-	civ3::storage_t<GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup popup_storage{};
+	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(popup);
 	Shower s{self, popup};
-	const uint32_t kinds = self.deferred_popup();
+	const uint32_t kinds = self->deferred_popup;
 	// The kinds whose city is gone end with the popup destroyed by its
 	// destructor's call, as the original's early returns do.
 	const auto gone = [&] {
@@ -390,53 +383,53 @@ void show_deferred_popup(MpObject self) {
 		return;
 	};
 	if (kinds & espionage) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_espionage();
 	} else if (kinds & change_government) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_change_government();
 	} else if (kinds & city_flag) {
-		self.deferred_popup() = 0;
-		if (!s.city(self.deferred_args()[0])) return gone();
-		const Player p = player(civ3::screen_player());
-		p.flags() = p.flags() | 0x10;
+		self->deferred_popup = 0;
+		if (!s.city(self->deferred_args[0])) return gone();
+		Player* p = player(civ3::screen_player());
+		p->flags = p->flags | 0x10;
 	} else if (kinds & meltdown) {
-		self.deferred_popup() = 0;
-		const City city = s.city(self.deferred_args()[0]);
+		self->deferred_popup = 0;
+		City* city = s.city(self->deferred_args[0]);
 		if (!city) return gone();
 		s.show_meltdown(city);
 	} else if (kinds & wonder_change) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_wonder_change();
 	} else if (kinds & maintenance_short) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_maintenance_short();
 	} else if (kinds & new_government) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_new_governments();
 	} else if (kinds & disorder) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_disorder();
 	} else if (kinds & population_limit) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_population_limit();
 	} else if (kinds & un_vote) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_un_vote();
 	} else if (kinds & diplomacy) {
-		self.deferred_popup() = 0;
+		self->deferred_popup = 0;
 		s.show_diplomacy();
 	} else if (kinds & convert_city_wonder) {
-		self.deferred_popup() = 0;
-		const City city = s.city(self.deferred_args()[0]);
+		self->deferred_popup = 0;
+		City* city = s.city(self->deferred_args[0]);
 		if (city) s.show_convert_city(true, city);
 	} else if (kinds & convert_city) {
-		self.deferred_popup() = 0;
-		const City city = s.city(self.deferred_args()[0]);
+		self->deferred_popup = 0;
+		City* city = s.city(self->deferred_args[0]);
 		if (city) s.show_convert_city(false, city);
 	}
 	ui::game_popup_destruct(popup);
-	self.deferred_popup() = 0;
+	self->deferred_popup = 0;
 }
 
 } // namespace civ3::net

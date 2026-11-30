@@ -9,11 +9,11 @@
 // advisors' screens and the tabs that choose among them.
 namespace civ3 {
 
-struct AdvisorsFormLayout {
+struct AdvisorsForm {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
-	gaddr<struct Advisor> screens[8];  // 0x0574, by index, six and two empty places
+	Form form;                  // 0x0000
+	struct Advisor* screens[8];  // 0x0574, by index, six and two empty places
 	FixedString<0x104> tab_names[7];   // 0x0594, the tabs' names, and the word after them
 	FixedString<0x104> mood_names[4];  // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
 	FixedString<0x104> tip;            // 0x10c0, the hovered tab's tooltip
@@ -26,23 +26,20 @@ struct AdvisorsFormLayout {
 	int32_t hovered;                   // 0x2514, the tab under the mouse, or -1
 	int32_t mood;                      // 0x2518, of the advisor's picture [guess]
 	int32_t key_after;                 // 0x251c, a key to send on after it closes
-	gaddr<DrawingFont> plain_font;     // 0x2520, of size 10, from its start-up
-	gaddr<DrawingFont> bold_font;      // 0x2524
+	DrawingFont* plain_font;     // 0x2520, of size 10, from its start-up
+	DrawingFont* bold_font;      // 0x2524
 	// Its place on the screen, 1024 by 768 in the screen's middle, which its
 	// screens take as theirs.
 	int32_t area_left;                 // 0x2528
 	int32_t area_top;                  // 0x252c
 	int32_t area_right;                // 0x2530
 	int32_t area_bottom;               // 0x2534
-	embed<Sprite> background_sprites[10]; // 0x2538
-	embed<Sprite> tab_sprites[6][3];    // 0x26f0, plain, hovered and selected
-	embed<Sprite> close_pictures[3];  // 0x2a08
-	embed<Button> dismiss_button;     // 0x2a8c
-	embed<Sprite> advisor_pictures[96]; // 0x3160, by advisor, era and mood
-	embed<MapView> advisor_map;        // 0x41e0
-};
-struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
-	using View::View;
+	Sprite background_sprites[10]; // 0x2538
+	Sprite tab_sprites[6][3];    // 0x26f0, plain, hovered and selected
+	Sprite close_pictures[3];  // 0x2a08
+	Button dismiss_button;     // 0x2a8c
+	Sprite advisor_pictures[96]; // 0x3160, by advisor, era and mood
+	MapView advisor_map;        // 0x41e0
 	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
 	            loaded_labels, current, hovered, mood, key_after, plain_font, bold_font, area_left, area_top, area_right,
 	            area_bottom, background_sprites, tab_sprites, close_pictures, dismiss_button, advisor_pictures, advisor_map)
@@ -51,7 +48,7 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	// box's), a tab's three (plain, hovered, shown) and the advisors'
 	// pictures, by advisor, era and mood.
 	static constexpr uint32_t backgrounds = 0x2538, word_box_sprite = 0x26c4, tabs = 0x26f0, pictures = 0x3160;
-	static constexpr uint32_t sprite_size = sizeof(SpriteLayout);
+	static constexpr uint32_t sprite_size = sizeof(Sprite);
 	// Its other members, as its destructor ends them.
 	static constexpr uint32_t close_sprites = 0x2a08, close_button = 0x2a8c, map_view = 0x41e0;
 	// A screen's slots: whether it may close, whether it shows itself when
@@ -79,62 +76,62 @@ namespace ui {
 
 // The screen shown refreshed, and shown if it asks to be; the science
 // advisor's (5) refreshed once more through its own slot.
-void advisors_refresh(AdvisorsForm self);
+void advisors_refresh(AdvisorsForm* self);
 
 // Whether the screen shown agrees to close; it is closed if so, and the
 // map told to redraw (the global map_redraw).
-bool advisors_can_close(AdvisorsForm self);
+bool advisors_can_close(AdvisorsForm* self);
 
 // A poll of the window (slot 0x118): the network's, then the screen's,
 // but for screen 6, which has none.
-int32_t advisors_poll(AdvisorsForm self);
+int32_t advisors_poll(AdvisorsForm* self);
 
 // A key (slot 0x8c): the screen's first; Return and Escape close the form,
 // F1 to F6 choose a tab, F7 to F11 close it and leave the key to be sent on
 // to the main screen. Always 1.
-int32_t advisors_key(AdvisorsForm self, int32_t character, int32_t key);
+int32_t advisors_key(AdvisorsForm* self, int32_t character, int32_t key);
 
 // The mouse (slots 0x74, 0x6c and 0x80): a left release chooses the tab under it,
 // a move lights it, and each goes on to the screen, in its coordinates.
-void advisors_left_up(AdvisorsForm self, int32_t x, int32_t y);
-void advisors_mouse_move(AdvisorsForm self, int32_t x, int32_t y);
-void advisors_right_up(AdvisorsForm self, int32_t x, int32_t y);
+void advisors_left_up(AdvisorsForm* self, int32_t x, int32_t y);
+void advisors_mouse_move(AdvisorsForm* self, int32_t x, int32_t y);
+void advisors_right_up(AdvisorsForm* self, int32_t x, int32_t y);
 
 // The tab under the mouse lit with its tooltip, the last one put back.
 // Whether there is one.
-bool advisors_hover_tabs(AdvisorsForm self, int32_t x, int32_t y);
+bool advisors_hover_tabs(AdvisorsForm* self, int32_t x, int32_t y);
 
 // The form drawn (slot 0x58): the background of the screen, the advisor's
 // picture, the tabs and the screen.
-void advisors_draw(AdvisorsForm self);
+void advisors_draw(AdvisorsForm* self);
 
 // The form's button (slot 0xd4): its first closes the form.
-void advisors_button(AdvisorsForm self, int32_t id);
+void advisors_button(AdvisorsForm* self, int32_t id);
 
 // Slot 0x64, for a screen that is shown.
-void advisors_pass_on(AdvisorsForm self, uint32_t a, uint32_t b, uint32_t d);
+void advisors_pass_on(AdvisorsForm* self, uint32_t a, uint32_t b, uint32_t d);
 
 // Its close (slot 8), where the screen agrees.
-void advisors_close(AdvisorsForm self);
+void advisors_close(AdvisorsForm* self);
 
 // The advisor `which` chosen, and the form opened, run till it closes where
 // it is not shown; a key left for the main screen then posted to it.
-void advisors_open(AdvisorsForm self, int32_t which);
+void advisors_open(AdvisorsForm* self, int32_t which);
 
 // Its constructor, destructor, deleting destructor (slot 0) and that one's
 // thunk for the form's surface.
-AdvisorsForm advisors_construct(AdvisorsForm self);
-void advisors_destruct(AdvisorsForm self);
-AdvisorsForm advisors_delete(AdvisorsForm self, uint32_t flags);
-AdvisorsForm advisors_surface_delete(Surface surface, uint32_t flags);
+AdvisorsForm* advisors_construct(AdvisorsForm* self);
+void advisors_destruct(AdvisorsForm* self);
+AdvisorsForm* advisors_delete(AdvisorsForm* self, uint32_t flags);
+AdvisorsForm* advisors_surface_delete(Surface* surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
 
-uint32_t map_view_tile_destruct(MapViewTile record);
-MapView map_view_construct(MapView view);
-void map_view_destruct(MapView view);
+uint32_t map_view_tile_destruct(MapViewTile* record);
+MapView* map_view_construct(MapView* view);
+void map_view_destruct(MapView* view);
 
 } // namespace civ3::ui

@@ -34,7 +34,7 @@
 #include "civ3/ui/main_gui.h"
 #include "civ3/ui/screen_statics.h"
 
-namespace civ3::ui { CurrentUnitHolder current_unit_holder_delete(CurrentUnitHolder self, uint32_t flags); }
+namespace civ3::ui { CurrentUnitHolder* current_unit_holder_delete(CurrentUnitHolder* self, uint32_t flags); }
 
 namespace civ3::vtables {
 

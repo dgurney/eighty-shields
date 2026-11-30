@@ -79,249 +79,249 @@ constexpr int32_t most_hp = 9999;
 constexpr uint32_t units_lost = 17;
 
 
-int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player()).id(); }
-civ3::gaddr<char> name_of(const Unit& u) {
-	return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
+int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player())->id; }
+civ3::gaddr<char> name_of(Unit* u) {
+	return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr();
 }
 
-bool has(const Unit& u, int32_t ability) {
+bool has(Unit* u, int32_t ability) {
 	return civ3::units::has_ability(u, ability);
 }
 bool type_has(int32_t type, int32_t ability) {
 	return civ3::biq::unit_type::has_ability(civ3::scenario::unit_type(type), ability);
 }
 int32_t draw(uint32_t limit) {
-	return civ3::random::draw(civ3::the_game().random(), limit) & 0xffff;
+	return civ3::random::draw(&civ3::the_game().random, limit) & 0xffff;
 }
 void text_param(civ3::gaddr<char> text) {
 	civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-void play_death(const Unit& u) {
+void play_death(Unit* u) {
 	civ3::game::the_interface().set_animating(true);
 	civ3::game::the_interface().play_unit(u, static_cast<int32_t>(kind_death), 0);
 	civ3::game::the_interface().set_animating(false);
 }
-void queue_death(const Unit& u) {
+void queue_death(Unit* u) {
 	const uint32_t now = platform::timer::milliseconds();
-	civ3::mp::queue_animation(u.id(), kind_death, 0, now);
+	civ3::mp::queue_animation(u->id, kind_death, 0, now);
 }
-int32_t hp_left(const Unit& u) {
-	const int32_t left = civ3::units::max_hit_points(u) - u.damage();
+int32_t hp_left(Unit* u) {
+	const int32_t left = civ3::units::max_hit_points(u) - u->damage;
 	return left < 0 ? 0 : left > most_hp ? most_hp : left;
 }
-void redraw_if_explored(const Unit& u) {
-	if (civ3::map::tile_at(u.x(), u.y()).explored() & civ3::bit(screen_id()))
+void redraw_if_explored(Unit* u) {
+	if (civ3::map::tile_at(u->x, u->y)->explored & civ3::bit(screen_id()))
 		civ3::game::the_interface().redraw_map();
 }
-void add_shields(const City& city, int32_t sum) {
+void add_shields(City* city, int32_t sum) {
 	const auto cost = [&] { return civ3::cities::order_cost(city); };
-	city.shields() = sum < cost() ? sum : cost();
+	city->shields = sum < cost() ? sum : cost();
 }
 
-void destroy(const IntVector& v) {
-	civ3::crt::operator_delete(civ3::gaddr<void>(v.first().get()));
-	v.first().set(0);
-	v.last().set(0);
-	v.end().set(0);
+void destroy(IntVector* v) {
+	civ3::crt::operator_delete(civ3::gaddr<void>(v->first));
+	v->first = 0;
+	v->last = 0;
+	v->end = 0;
 }
 
 } // namespace
 
 namespace civ3::cities {
 
-bool not_capped_or_starving(City city) {
+bool not_capped_or_starving(City* city) {
 	if (civ3::cities::requires_improvement_to_grow(city) != -1) return false;
-	return city.yields()[City::food_surplus] >= 0;
+	return city->yields[City::food_surplus] >= 0;
 }
 
 } // namespace civ3::cities
 
 namespace civ3::units {
 
-Unit upgrade(Unit u, bool free) {
+Unit* upgrade(Unit* u, bool free) {
 	if (!free) {
-		const Player p = civ3::player(u.owner());
+		Player* p = civ3::player(u->owner);
 		const int32_t cost = upgrade_cost(u);
-		civ3::players::set_treasury(civ3::player(u.owner()), p.gold_rest() + p.gold_key() - cost);
+		civ3::players::set_treasury(civ3::player(u->owner), p->gold_rest + p->gold_key - cost);
 	}
-	const int32_t x = u.x(), y = u.y();
-	const City city = map::city_at(x, y);
-	const uint32_t type = city ? static_cast<uint32_t>(civ3::cities::upgrade_type(city, u.type())) : none;
-	const Unit made = civ3::players::spawn_unit(civ3::player(u.owner()), static_cast<int32_t>(type), x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	const int32_t x = u->x, y = u->y;
+	City* city = map::city_at(x, y);
+	const uint32_t type = city ? static_cast<uint32_t>(civ3::cities::upgrade_type(city, u->type)) : none;
+	Unit* made = civ3::players::spawn_unit(civ3::player(u->owner), static_cast<int32_t>(type), x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	if (made) {
-		if (u.state() == fortified) {
+		if (u->state == fortified) {
 			civ3::units::set_state(made, 0);
-			if (made.animation().holds_art()) {
-				made.animation().direction() = 3;
-				made.animation().queued_kind() = upgrade_kind;
+			if (made->animation.holds_art) {
+				made->animation.direction = 3;
+				made->animation.queued_kind = upgrade_kind;
 			}
 			civ3::units::set_state(made, fortified);
 		}
-		gaddr<char> from = u.name().ptr(), to = made.name().ptr();
+		gaddr<char> from = u->name.ptr(), to = made->name.ptr();
 		civ3::cstr::copy(civ3::chars(to), civ3::chars(from));
-		const int32_t level = u.experience();
-		made.experience() = level < 0 ? 0 : level > most_experience ? most_experience : level;
-		made.race() = u.race();
-		made.moves_used() = max_move_points(made);
+		const int32_t level = u->experience;
+		made->experience = level < 0 ? 0 : level > most_experience ? most_experience : level;
+		made->race = u->race;
+		made->moves_used = max_move_points(made);
 	}
-	const IdList units = the_unit_list();
-	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit v{units.object(i).as<Unit>()};
-		if (!v || v.container() != u.id()) continue;
+	IdList* units = &the_unit_list();
+	for (int32_t i = 0; i <= units->last; ++i) {
+		Unit* v{civ3::cast<Unit*>(units->object(i))};
+		if (!v || v->container != u->id) continue;
 		civ3::units::disembark(v, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		if (!made || !can_load(made, v)) continue;
-		v.container() = made.id();
+		v->container = made->id;
 		civ3::units::set_state(v, fortified);
-		if (type_has(made.type(), UnitType::army)) civ3::units::load_into_army(made, v);
+		if (type_has(made->type, UnitType::army)) civ3::units::load_into_army(made, v);
 	}
 	despawn(u, 0, false, false, false, false, true, false);
 	return made;
 }
 
-void disband(Unit u) {
+void disband(Unit* u) {
 	if (civ3::net::is_multiplayer() && hp_left(u) == 0) return;
-	const City city = map::city_at(u.x(), u.y());
+	City* city = map::city_at(u->x, u->y);
 	if (city && static_cast<uint8_t>(civ3::cities::can_take_outside_shields(city, 0))) {
 		const auto cost = static_cast<int32_t>(
-			static_cast<uint32_t>(civ3::players::unit_cost(civ3::player(u.owner()), u.type(), false)));
+			static_cast<uint32_t>(civ3::players::unit_cost(civ3::player(u->owner), u->type, false)));
 		const int32_t shields = cost / 4;
 		if (shields > 0) {
-			city.status() |= outside_shields;
-			add_shields(city, shields + city.shields());
-			if (u.owner() == civ3::game::the_interface().screen_player()) {
+			city->status |= outside_shields;
+			add_shields(city, shields + city->shields);
+			if (u->owner == civ3::game::the_interface().screen_player()) {
 				text_param(name_of(u));
 				civ3::engine::text_param_int(0, shields);
-				civ3::game::the_interface().map_message(u.x(), u.y(), ::source_literals::str_disband_shields.ptr(), 0);
+				civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_disband_shields.ptr(), 0);
 				civ3::game::the_interface().redraw_map();
 			}
 		}
 	}
-	const bool watched = civ3::game::preferences_for(civ3::the_game(), civ3::scenario::unit_type(u.type()).unit_class()) &
+	const bool watched = civ3::game::preferences_for(&civ3::the_game(), civ3::scenario::unit_type(u->type)->unit_class) &
 	                     watch_deaths;
 	if (watched || civ3::net::is_multiplayer()) {
-		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(u.owner()).id()))
+		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(u->owner)->id))
 			queue_death(u);
 		else if (!civ3::net::is_multiplayer())
 			play_death(u);
 	}
-	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(u.owner()).id())) {
-		if (civ3::net::is_multiplayer()) u.damage() = std::max<int32_t>(max_hit_points(u), 0);
+	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(u->owner)->id)) {
+		if (civ3::net::is_multiplayer()) u->damage = std::max<int32_t>(max_hit_points(u), 0);
 		return;
 	}
 	despawn(u, 0, true, false, false, false, false, false);
 }
 
-int32_t sacrifice_culture(Unit u) {
+int32_t sacrifice_culture(Unit* u) {
 	constexpr uint32_t doubles_sacrifice = 0x20000000;
-	const int32_t cost = players::unit_cost(civ3::player(u.owner()), u.type(), false);
+	const int32_t cost = players::unit_cost(civ3::player(u->owner), u->type, false);
 	int32_t culture = static_cast<int32_t>(static_cast<uint32_t>(cost) * static_cast<uint32_t>(::source_literals::sacrifice_culture_rate.get())) / 10;
-	const City city = map::city_at(u.x(), u.y());
+	City* city = map::city_at(u->x, u->y);
 	if (!city) return culture;
-	const biq::Government gov = civ3::the_scenario().governments()[
-		civ3::player(city.owner()).government()];
-	if (gov.xenophobic()) {
+	biq::Government* gov = &civ3::the_scenario().governments[
+		civ3::player(city->owner)->government];
+	if (gov->xenophobic) {
 		const double share = cities::nationals_share(city);
 		if (share < static_cast<double>(::civ3::source_literals::float_0_51.get())) return 0;
 	}
-	for (int32_t b = 0; b < civ3::the_scenario().building_count(); ++b) {
+	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		if (!cities::has_improvement(city, b, true)) continue;
 		if (cities::improvement_obsolete(city, b)) continue;
-		if (civ3::the_scenario().buildings()[b].flags() & doubles_sacrifice)
+		if (civ3::the_scenario().buildings[b].flags & doubles_sacrifice)
 			culture = static_cast<int32_t>(static_cast<uint32_t>(culture) * 2);
 	}
 	return culture;
 }
 
-bool sacrifice(Unit u) {
+bool sacrifice(Unit* u) {
 	civ3::FixedString<260> name{};
-	if (u.owner() == 0 || has(u, UnitType::flag_unit) || hp_left(u) == 0) return false;
-	if (!players::knows_tech_with_flags(civ3::player(u.owner()), sacrifice_tech)) return false;
-	if (civ3::player(u.owner()).race() == u.race()) return false;
-	if (!map::city_at(u.x(), u.y())) return false;
-	const int32_t x = u.x(), y = u.y(), owner = u.owner();
-	const City city = map::city_at(x, y);
+	if (u->owner == 0 || has(u, UnitType::flag_unit) || hp_left(u) == 0) return false;
+	if (!players::knows_tech_with_flags(civ3::player(u->owner), sacrifice_tech)) return false;
+	if (civ3::player(u->owner)->race == u->race) return false;
+	if (!map::city_at(u->x, u->y)) return false;
+	const int32_t x = u->x, y = u->y, owner = u->owner;
+	City* city = map::city_at(x, y);
 	const auto worth = static_cast<int32_t>(sacrifice_culture(u));
 	// Capped at the one-city cultural victory threshold.
-	const int32_t most = the_game().unknown_340()[1];
-	int32_t culture = worth + city.culture()[city.owner()];
+	const int32_t most = the_game().unknown_340[1];
+	int32_t culture = worth + city->culture[city->owner];
 	if (culture >= most) culture = most;
-	const bool watched = civ3::game::preferences_for(civ3::the_game(), civ3::scenario::unit_type(u.type()).unit_class()) &
+	const bool watched = civ3::game::preferences_for(&civ3::the_game(), civ3::scenario::unit_type(u->type)->unit_class) &
 	                     watch_deaths;
 	if (watched || civ3::net::is_multiplayer()) {
-		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(owner).id()))
+		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(owner)->id))
 			queue_death(u);
 		else if (!civ3::net::is_multiplayer())
 			play_death(u);
 	}
 	name.assign(civ3::chars(name_of(u)));
-	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(owner).id())) {
-		if (civ3::net::is_multiplayer()) u.damage() = std::max<int32_t>(max_hit_points(u), 0);
+	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(owner)->id)) {
+		if (civ3::net::is_multiplayer()) u->damage = std::max<int32_t>(max_hit_points(u), 0);
 	} else {
 		despawn(u, 0, true, false, false, false, false, false);
 	}
-	city.culture()[city.owner()] = std::max<int32_t>(culture, 0);
+	city->culture[city->owner] = std::max<int32_t>(culture, 0);
 	civ3::cities::recompute_cultural_level(city, false, false, false);
-	culture::add(civ3::player(owner).culture(), worth);
+	culture::add(&civ3::player(owner)->culture, worth);
 	if (civ3::game::the_interface().screen_player() == owner) {
 		civ3::engine::text_param_string(0, name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_int(1, worth);
-		civ3::engine::text_param_string(2, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(2, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::game::the_interface().map_message(x, y, ::source_literals::str_sacrifice_report.ptr(), 1);
 	}
 	return true;
 }
 
-void join_city(Unit u, City city) {
-	for (int32_t k = 0; k < civ3::scenario::unit_type(u.type()).population_cost(); ++k)
+void join_city(Unit* u, City* city) {
+	for (int32_t k = 0; k < civ3::scenario::unit_type(u->type)->population_cost; ++k)
 		if (civ3::cities::requires_improvement_to_grow(city) == -1)
-			civ3::cities::add_population(city, 1, u.race());
+			civ3::cities::add_population(city, 1, u->race);
 	if (civ3::game::the_interface().unit_on_screen(u, 0, 0))
 		redraw_if_explored(u);
 	despawn(u, 0, false, false, false, false, false, false);
 }
 
-void hurry_production(Unit u) {
-	if (const City city = map::city_at(u.x(), u.y())) {
-		city.status() |= outside_shields;
+void hurry_production(Unit* u) {
+	if (City* city = map::city_at(u->x, u->y)) {
+		city->status |= outside_shields;
 		const auto cost = [&] { return civ3::cities::order_cost(city); };
 		const int32_t first = cost();
-		city.shields() = first < cost() ? first : cost();
-		if (int32_t{city.owner()} == civ3::game::the_interface().screen_player()) civ3::game::the_interface().redraw_map();
+		city->shields = first < cost() ? first : cost();
+		if (int32_t{city->owner} == civ3::game::the_interface().screen_player()) civ3::game::the_interface().redraw_map();
 	}
 	despawn(u, 0, true, false, false, false, false, false);
 }
 
 // Original quirk: compares unit id against screen player index.
-void start_science_age(Unit u) {
-	if (map::city_at(u.x(), u.y())) {
-		players::set_science_age(civ3::player(u.owner()), true);
-		if (u.id() == civ3::game::the_interface().screen_player())
+void start_science_age(Unit* u) {
+	if (map::city_at(u->x, u->y)) {
+		players::set_science_age(civ3::player(u->owner), true);
+		if (u->id == civ3::game::the_interface().screen_player())
 			civ3::game::the_interface().notice(::civ3::source_literals::str_summary_golden_age.ptr(), civ3::game::NoticeAction::none);
 	}
 	despawn(u, 0, true, false, false, false, false, false);
 }
 
-Unit form_army(Unit u) {
-	const Unit made = civ3::players::spawn_unit(civ3::player(u.owner()), the_scenario().rules().build_army_unit(), u.x(), u.y(), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
-	if (made) made.race() = u.race();
+Unit* form_army(Unit* u) {
+	Unit* made = civ3::players::spawn_unit(civ3::player(u->owner), the_scenario().rules.build_army_unit, u->x, u->y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	if (made) made->race = u->race;
 	despawn(u, 0, false, false, false, false, false, false);
 	return made;
 }
 
-void load_into_army(Unit army, Unit u) {
-	if (army.moves_used() <= u.moves_used()) army.moves_used() = u.moves_used();
-	army.damage() = std::max<int32_t>(u.damage() + army.damage(), 0);
-	const bool attacked = (u.status() & has_attacked) != 0;
-	u.moves_used() = 0;
-	u.damage() = 0;
-	if (attacked) army.status() |= has_attacked;
-	army.army_size() += 1;
-	const Unit top = find_unit(the_unit_list(), army.army_top_defender());
+void load_into_army(Unit* army, Unit* u) {
+	if (army->moves_used <= u->moves_used) army->moves_used = u->moves_used;
+	army->damage = std::max<int32_t>(u->damage + army->damage, 0);
+	const bool attacked = (u->status & has_attacked) != 0;
+	u->moves_used = 0;
+	u->damage = 0;
+	if (attacked) army->status |= has_attacked;
+	army->army_size += 1;
+	Unit* top = find_unit(&the_unit_list(), army->army_top_defender);
 	if (!top) {
-		army.army_top_defender() = u.id();
+		army->army_top_defender = u->id;
 		return;
 	}
-	const auto fortification = [&](const Unit& v) {
+	const auto fortification = [&](Unit* v) {
 		return civ3::units::fortification_bonus(v);
 	};
 	const int32_t top_hp = hp_left(top);
@@ -329,44 +329,44 @@ void load_into_army(Unit army, Unit u) {
 		((fortification(top) + 100) * defence_strength(top) * top_hp) / 100;
 	const int32_t hp = hp_left(u);
 	int32_t bonus = 0;
-	if (const Unit holder = containing_army(u)) {
+	if (Unit* holder = containing_army(u)) {
 		bonus = fortification(holder);
-	} else if (civ3::scenario::unit_type(u.type()).unit_class() == land &&
-	           !(map::tile_at(u.x(), u.y()).is_water() != 0) && u.state() == fortified &&
+	} else if (civ3::scenario::unit_type(u->type)->unit_class == land &&
+	           !(map::tile_at(u->x, u->y)->is_water() != 0) && u->state == fortified &&
 	           civ3::units::moves_left(u) > 0) {
-		bonus = civ3::the_scenario().rules().fortification_defence_bonus();
+		bonus = civ3::the_scenario().rules.fortification_defence_bonus;
 	}
 	const int32_t strength = (defence_strength(u) * (bonus + 100) * hp) / 100;
-	if (fighter::prefer_defender(the_fighter(), u, strength, top, top_strength, true))
-		army.army_top_defender() = u.id();
+	if (fighter::prefer_defender(&the_fighter(), u, strength, top, top_strength, true))
+		army->army_top_defender = u->id;
 }
 
-bool can_heal_at(Unit u, int32_t x, int32_t y) {
-	if (civ3::scenario::unit_type(u.type()).unit_class() == sea && (civ3::map::tile_at(x, y).is_water() != 0)) return false;
+bool can_heal_at(Unit* u, int32_t x, int32_t y) {
+	if (civ3::scenario::unit_type(u->type)->unit_class == sea && (civ3::map::tile_at(x, y)->is_water() != 0)) return false;
 	const int32_t holder = map::holder_at(x, y, -1, true);
-	if (holder != -1 && holder != u.owner()) return false;
-	const int32_t territory = static_cast<uint8_t>(civ3::map::tile_at(x, y).get_territory());
-	if (territory == 0 || territory == u.owner()) return true;
-	if (type_has(u.type(), UnitType::army)) return true;
-	if (const Unit holding{the_unit_list().object(u.container()).as<Unit>()}; holding && has(holding, UnitType::army))
+	if (holder != -1 && holder != u->owner) return false;
+	const int32_t territory = static_cast<uint8_t>(civ3::map::tile_at(x, y)->get_territory());
+	if (territory == 0 || territory == u->owner) return true;
+	if (type_has(u->type, UnitType::army)) return true;
+	if (Unit* holding{civ3::cast<Unit*>(the_unit_list().object(u->container))}; holding && has(holding, UnitType::army))
 		return true;
-	if (civ3::player(u.owner()).treaties()[territory] & 2) return true;
-	return players::count_wonders_with_small_flag(civ3::player(u.owner()), heals, City{0}) > 0;
+	if (civ3::player(u->owner)->treaties[territory] & 2) return true;
+	return players::count_wonders_with_small_flag(civ3::player(u->owner), heals, nullptr) > 0;
 }
 
-void heal(Unit u) {
+void heal(Unit* u) {
 	if (civ3::net::is_multiplayer() &&
-	    static_cast<uint8_t>(net::unit_busy(the_mp_object(), u.id())))
+	    static_cast<uint8_t>(net::unit_busy(&the_mp_object(), u->id)))
 		return;
 	const bool bonus = has(u, UnitType::army) &&
-	                   players::count_wonders_with_small_flag(civ3::player(u.owner()), heals, City{0}) > 0;
+	                   players::count_wonders_with_small_flag(civ3::player(u->owner), heals, nullptr) > 0;
 	int32_t hp = has(u, UnitType::army)
 	                 ? max_hit_points(u)
-	                 : civ3::the_scenario().experience()[3].base_hit_points();
+	                 : civ3::the_scenario().experience[3].base_hit_points;
 	hp = hp - 1;
-	const auto healed = [&](int32_t amount) { u.damage() = std::max<int32_t>(u.damage() - amount, 0); };
-	if (const City city = map::city_at(u.x(), u.y())) {
-		const int32_t cls = civ3::scenario::unit_type(u.type()).unit_class();
+	const auto healed = [&](int32_t amount) { u->damage = std::max<int32_t>(u->damage - amount, 0); };
+	if (City* city = map::city_at(u->x, u->y)) {
+		const int32_t cls = civ3::scenario::unit_type(u->type)->unit_class;
 		const uint32_t building = cls == land ? heals_land : cls == sea ? heals_sea : cls == air ? heals_air : 0;
 		if (building &&
 		    civ3::cities::count_improvements_with_flag(city, building) > 0) {
@@ -381,247 +381,247 @@ void heal(Unit u) {
 		return;
 	}
 	const int32_t territory =
-		static_cast<uint8_t>(civ3::map::tile_at(u.x(), u.y()).get_territory());
-	if (territory != 0 && territory != u.owner() && !(civ3::player(u.owner()).treaties()[territory] & 2))
+		static_cast<uint8_t>(civ3::map::tile_at(u->x, u->y)->get_territory());
+	if (territory != 0 && territory != u->owner && !(civ3::player(u->owner)->treaties[territory] & 2))
 		healed(bonus ? hp / 3 : hp / 4);
 	else
 		healed(bonus ? hp / 2 : hp / 3);
 }
 
-void wake(Unit u) {
-	const bool sight = civ3::scenario::unit_type(u.type()).unit_class() == sea && (u.state() == fortified || u.state() == air_superiority);
-	u.clear_orders();
+void wake(Unit* u) {
+	const bool sight = civ3::scenario::unit_type(u->type)->unit_class == sea && (u->state == fortified || u->state == air_superiority);
+	u->clear_orders();
 	if (sight) civ3::units::update_sight(u, false, false, true);
 }
 
-void start_turn(Unit u) {
-	u.unknown_1ed() = 0;
+void start_turn(Unit* u) {
+	u->unknown_1ed = 0;
 	const auto lost = [&](gaddr<const char> key, bool show_tile) {
-		if (u.owner() == civ3::game::the_interface().screen_player()) {
+		if (u->owner == civ3::game::the_interface().screen_player()) {
 			if (civ3::net::is_multiplayer()) {
 				queue_death(u);
 			} else {
 				if (show_tile)
-					civ3::game::the_interface().show_tile(u.x(), u.y());
+					civ3::game::the_interface().show_tile(u->x, u->y);
 				text_param(name_of(u));
-				civ3::game::the_interface().map_message(u.x(), u.y(), key, 1);
+				civ3::game::the_interface().map_message(u->x, u->y, key, 1);
 				play_death(u);
 			}
 		}
 		if (!civ3::net::is_multiplayer()) despawn(u, 0, true, false, false, false, false, false);
 	};
 	const auto terrain = [&] {
-		return static_cast<int32_t>(civ3::map::tile_at(u.x(), u.y()).terrain_type());
+		return static_cast<int32_t>(civ3::map::tile_at(u->x, u->y)->terrain_type());
 	};
-	if (u.container() == -1) {
+	if (u->container == -1) {
 		const auto at_risk = [&] {
-			const Player p = civ3::player(u.owner());
+			Player* p = civ3::player(u->owner);
 			if (has(u, UnitType::sinks_at_sea) && !players::knows_tech_with_flags(p, safe_at_sea) &&
-			    players::count_wonders_with_flag(p, safe_ships, City{0}) == 0 &&
+			    players::count_wonders_with_flag(p, safe_ships, nullptr) == 0 &&
 			    terrain() == sea_terrain)
 				return true;
 			return has(u, UnitType::sinks_in_ocean) && !players::knows_tech_with_flags(p, safe_in_ocean) &&
 			       terrain() == ocean;
 		};
 		if (at_risk()) {
-			const auto civ = civ3::the_scenario().civilizations()[
-				civ3::player(u.owner()).race()];
+			auto& civ = civ3::the_scenario().civilizations[
+				civ3::player(u->owner)->race];
 			const bool trait = static_cast<uint8_t>(civ.has_trait(sailors)) != 0;
 			if (draw(trait ? ship_loss_trait : ship_loss) == 0) {
 				lost(::source_literals::str_ship_sunk.ptr(), true);
 				return;
 			}
 		}
-		if (civ3::scenario::unit_type(u.type()).population_cost() == 0 && u.state() == fortified && terrain() == jungle &&
+		if (civ3::scenario::unit_type(u->type)->population_cost == 0 && u->state == fortified && terrain() == jungle &&
 		    draw(jungle_loss) == 0) {
 			lost(::source_literals::str_jungle_disease.ptr(), false);
 			return;
 		}
 	}
-	if (u.damage() > 0 && (u.moves_used() == 0 || (u.status() & healed_moving)) &&
-	    can_heal_at(u, u.x(), u.y())) {
+	if (u->damage > 0 && (u->moves_used == 0 || (u->status & healed_moving)) &&
+	    can_heal_at(u, u->x, u->y)) {
 		heal(u);
-		if (civ3::game::player_is_human(civ3::player(u.owner()).id()) && !civ3::net::is_multiplayer() && u.damage() == 0 && u.state() == fortified &&
-		    u.container() == -1) {
-			if (civ3::scenario::unit_type(u.type()).unit_class() != land ||
-			    (!(map::tile_at(u.x(), u.y()).is_water() != 0) &&
-			     !tile::has_city(civ3::map::tile_at(u.x(), u.y())) &&
-			     !tile::has_colony(civ3::map::tile_at(u.x(), u.y()))))
+		if (civ3::game::player_is_human(civ3::player(u->owner)->id) && !civ3::net::is_multiplayer() && u->damage == 0 && u->state == fortified &&
+		    u->container == -1) {
+			if (civ3::scenario::unit_type(u->type)->unit_class != land ||
+			    (!(map::tile_at(u->x, u->y)->is_water() != 0) &&
+			     !tile::has_city(civ3::map::tile_at(u->x, u->y)) &&
+			     !tile::has_colony(civ3::map::tile_at(u->x, u->y))))
 				wake(u);
 		}
 	}
-	if (civ3::scenario::unit_type(u.type()).unit_class() == sea && (u.state() == fortified || u.state() == air_superiority))
+	if (civ3::scenario::unit_type(u->type)->unit_class == sea && (u->state == fortified || u->state == air_superiority))
 		civ3::units::update_sight(u, false, false, true);
-	if (u.status() & recon_out) clear_air_recon(u);
-	u.moves_used() = 0;
-	u.status() &= ~turn_bits;
+	if (u->status & recon_out) clear_air_recon(u);
+	u->moves_used = 0;
+	u->status &= ~turn_bits;
 }
 
-void despawn(Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass, bool keep_landmass_too, bool quiet, bool flag_home) {
-	const Game game = the_game();
+void despawn(Unit* u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass, bool keep_landmass_too, bool quiet, bool flag_home) {
+	Game* game = &the_game();
 	if (civ3::net::is_multiplayer() &&
-	    static_cast<uint8_t>(net::holds_unit(the_mp_object(), u)))
-		net::forget_unit(the_mp_object(), u.id());
+	    static_cast<uint8_t>(net::holds_unit(&the_mp_object(), u)))
+		net::forget_unit(&the_mp_object(), u->id);
 	const auto landmass = static_cast<int16_t>(
-		map::tile_at(u.x(), u.y()).get_landmass());
-	const int32_t id = u.id(), owner = u.owner(), type = u.type();
+		map::tile_at(u->x, u->y)->get_landmass());
+	const int32_t id = u->id, owner = u->owner, type = u->type;
 	const bool is_king = has(u, UnitType::king);
 	has(u, UnitType::flag_unit);
 	const auto replay = [&](uint32_t kind, int32_t who, gaddr<char> what) {
-		civ3::replay::add(civ3::the_replay(), static_cast<uint8_t>(kind), who, u.x(), u.y(), what, 0);
+		civ3::replay::add(&civ3::the_replay(), static_cast<uint8_t>(kind), who, u->x, u->y, what, 0);
 	};
-	if (!quiet && is_king && (game.flags() & king_games)) replay(replay_king, u.owner(), name_of(u));
-	if (u.moving()) {
+	if (!quiet && is_king && (game->flags & king_games)) replay(replay_king, u->owner, name_of(u));
+	if (u->moving) {
 		civ3::game::the_interface().drop_moving(u);
-		u.moving() = 0;
+		u->moving = 0;
 	}
-	if (u.group_move()) civ3::units::leave_group(u);
+	if (u->group_move) civ3::units::leave_group(u);
 	const auto race_player = [&](int32_t race) {
-		const auto civ = civ3::the_scenario().civilizations()[race];
-		return int32_t{static_cast<int8_t>(civ3::biq::civilization::player(civ))};
+		auto& civ = civ3::the_scenario().civilizations[race];
+		return int32_t{static_cast<int8_t>(civ3::biq::civilization::player(&civ))};
 	};
 	if (count_loss) {
-		const auto rp = civ3::biq::civilization::player(civ3::the_scenario().civilizations()[u.race()]);
-		if (rp != u.owner()) civ3::player(rp).relations()[u.owner()][units_lost] += 1;
+		const auto rp = civ3::biq::civilization::player(&civ3::the_scenario().civilizations[u->race]);
+		if (rp != u->owner) civ3::player(rp)->relations[u->owner][static_cast<int32_t>(units_lost)] += 1;
 	}
 
-	if (game.flags() & flag_games) {
-		const bool captured_elsewhere = civ3::the_scenario().game_setup().capture_any_flag() && killer != 0 &&
+	if (game->flags & flag_games) {
+		const bool captured_elsewhere = civ3::the_scenario().game_setup.capture_any_flag && killer != 0 &&
 		                                killer != owner;
-		if (u.captive_race() != -1) {
+		if (u->captive_race != -1) {
 			const auto home = [&] {
-				const int32_t to = u.captive_race() == -1 ? -1 : race_player(u.captive_race());
-				civ3::replay::add(civ3::the_replay(), static_cast<uint8_t>(replay_flag), to, u.x(), u.y(), nullptr, 0);
-				const int16_t captive = u.captive_type();
-				const int32_t at = u.captive_race() == -1 ? -1 : race_player(u.captive_race());
+				const int32_t to = u->captive_race == -1 ? -1 : race_player(u->captive_race);
+				civ3::replay::add(&civ3::the_replay(), static_cast<uint8_t>(replay_flag), to, u->x, u->y, nullptr, 0);
+				const int16_t captive = u->captive_type;
+				const int32_t at = u->captive_race == -1 ? -1 : race_player(u->captive_race);
 				civ3::players::spawn_at_capital(civ3::player(at), int32_t{captive});
 			};
-			if ((civ3::map::tile_at(u.x(), u.y()).is_water() != 0)) {
+			if ((civ3::map::tile_at(u->x, u->y)->is_water() != 0)) {
 				if (!captured_elsewhere) home();
-			} else if (flag_home || civ3::player(owner).id() == 0) {
+			} else if (flag_home || civ3::player(owner)->id == 0) {
 				home();
 			} else {
-				const Unit made = civ3::players::spawn_unit(civ3::player(owner), int32_t{u.captive_type()}, u.x(), u.y(), static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, static_cast<int32_t>(none));
-				if (made) made.race() = u.captive_race();
+				Unit* made = civ3::players::spawn_unit(civ3::player(owner), int32_t{u->captive_type}, u->x, u->y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, static_cast<int32_t>(none));
+				if (made) made->race = u->captive_race;
 			}
 		} else if (has(u, UnitType::flag_unit) && flag_home && !captured_elsewhere) {
-			const int32_t race = u.race();
+			const int32_t race = u->race;
 			replay(replay_flag, race, 0);
-			civ3::players::spawn_at_capital(civ3::player(race), u.type());
+			civ3::players::spawn_at_capital(civ3::player(race), u->type);
 		}
 	}
 	civ3::game::the_interface().forget_unit(u);
-	u.damage() = std::max<int32_t>(max_hit_points(u), 0);
+	u->damage = std::max<int32_t>(max_hit_points(u), 0);
 	civ3::units::set_escortee(u, static_cast<int32_t>(none));
-	if ((game.flags() & kill_score_games) && killer != 0 && killer != owner) {
-		const int32_t rate = game.unknown_340()[6];
-		civ3::player(killer).victory_points()[0] +=
-			civ3::scenario::unit_type(u.type()).shield_cost() / 10 * rate;
-		civ3::player(killer).unknown_15b8()[1] +=
-			civ3::scenario::unit_type(u.type()).shield_cost() / 10 * rate;
+	if ((game->flags & kill_score_games) && killer != 0 && killer != owner) {
+		const int32_t rate = game->unknown_340[6];
+		civ3::player(killer)->victory_points[0] +=
+			civ3::scenario::unit_type(u->type)->shield_cost / 10 * rate;
+		civ3::player(killer)->unknown_15b8[1] +=
+			civ3::scenario::unit_type(u->type)->shield_cost / 10 * rate;
 	}
 
-	const IdList units = the_unit_list();
-	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit v{units.object(i).as<Unit>()};
+	IdList* units = &the_unit_list();
+	for (int32_t i = 0; i <= units->last; ++i) {
+		Unit* v{civ3::cast<Unit*>(units->object(i))};
 		if (!v) continue;
-		if (v.escortee() == id) civ3::units::set_escortee(v, static_cast<int32_t>(none));
-		if (v.container() != id) continue;
-		const int32_t cls = civ3::scenario::unit_type(u.type()).unit_class();
+		if (v->escortee == id) civ3::units::set_escortee(v, static_cast<int32_t>(none));
+		if (v->container != id) continue;
+		const int32_t cls = civ3::scenario::unit_type(u->type)->unit_class;
 		if (has(u, UnitType::army) || (cls == air && lose_aircraft_passengers) ||
-		    (cls == sea && (civ3::map::tile_at(u.x(), u.y()).is_water() != 0)))
+		    (cls == sea && (civ3::map::tile_at(u->x, u->y)->is_water() != 0)))
 			despawn(v, killer, false, false, false, false, false, false);
 		else
 			civ3::units::disembark(v, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	}
 	civ3::units::move(u, static_cast<int32_t>(none), static_cast<int32_t>(none));
 
-	game.unit_count() -= 1;
-	civ3::player(owner).unit_count() -= 1;
-	const auto bombards = [&] { return civ3::scenario::unit_type(u.type()).bombard_strength() > 0; };
+	game->unit_count -= 1;
+	civ3::player(owner)->unit_count -= 1;
+	const auto bombards = [&] { return civ3::scenario::unit_type(u->type)->bombard_strength > 0; };
 	const bool is_military = [&] {
 		if (attack_strength(u) > 0 || defence_strength(u) > 0) return true;
 		if (bombards() && !has(u, UnitType::cruise_missile)) return true;
 		const int32_t of_army = army_type(u);
-		if (type_has(u.type(), UnitType::nuclear)) return true;
+		if (type_has(u->type, UnitType::nuclear)) return true;
 		if (of_army != -1 && type_has(of_army, UnitType::nuclear)) return true;
 		return bombards() && has(u, UnitType::cruise_missile);
 	}();
-	if (is_military) civ3::player(owner).military_unit_count() -= 1;
-	const Player p = civ3::player(owner);
+	if (is_military) civ3::player(owner)->military_unit_count -= 1;
+	Player* p = civ3::player(owner);
 	players::unit_type_lost(p, type, 1);
-	Field<int16_t> count = p.unit_type_counts()[type];
+	int16_t& count = p->unit_type_counts[type];
 	if (count) {
 		count -= 1;
 		if (type_has(type, UnitType::army)) {
-			Field<int16_t> armies = p.army_count();
+			int16_t& armies = p->army_count;
 			armies = static_cast<int16_t>(std::max<int32_t>(int32_t{armies} - 1, 0));
 		}
 	}
 	civ3::game::the_interface().forget_unit(u);
-	civ3::engine::unit_animation_release(civ3::the_unit_art(), u.animation());
-	u.unknown_1dc() = 0;
-	if (units.slots().get() && id >= 0 && id <= units.last() && units.slots()[id].item()) {
-		civ3::id_list::deferred_delete(units.slots()[id].item());
-		units.slots()[id].item() = 0;
-		units.slots()[id].next_free() = units.free_head();
-		units.free_head() = id;
-		units.free_count() += 1;
+	civ3::engine::unit_animation_release(&civ3::the_unit_art(), &u->animation);
+	u->unknown_1dc = 0;
+	if (units->slots && id >= 0 && id <= units->last && units->slots[id].item) {
+		civ3::id_list::deferred_delete(units->slots[id].item);
+		units->slots[id].item = 0;
+		units->slots[id].next_free = units->free_head;
+		units->free_head = id;
+		units->free_count += 1;
 	}
 	if (civ3::game::the_interface().selected_unit() == u)
-		civ3::game::the_interface().select_unit(civ3::Unit::none(), 0);
+		civ3::game::the_interface().select_unit(nullptr, 0);
 	if (!keep_landmass && !keep_landmass_too && !quiet) {
-		const bool regicide = is_king && (game.flags() & regicide_landmass);
+		const bool regicide = is_king && (game->flags & regicide_landmass);
 		players::check_elimination(p, int32_t{landmass}, killer, regicide);
 	}
 }
 
-void leave_group(Unit u) {
+void leave_group(Unit* u) {
 	civ3::storage_t<int32_t> local_storage{};
 	civ3::Local<int32_t> local = civ3::local_view<int32_t>(local_storage);
-	const UnitEscorters e = u.escorters();
-	const civ3::biq::IntVector ids = e.ids();
+	UnitEscorters* e = &u->escorters;
+	civ3::biq::IntVector* ids = &e->ids;
 	const auto size = [&] { return civ3::int_vector::size(ids); };
 	const auto first_escorter = [&] {
 		return civ3::find_unit(escorters_next(e, local.ptr(), true));
 	};
 	for (uint32_t i = 0; i < size(); ++i) {
-		if (e.first()[i].get() == -1) continue;
-		if (const Unit v = first_escorter()) set_escortee(v, u.escortee());
+		if (e->first()[static_cast<int32_t>(i)] == -1) continue;
+		if (Unit* v = first_escorter()) set_escortee(v, u->escortee);
 		break;
 	}
-	if (u.escortee() == -1) {
-		if (const Unit v = first_escorter()) {
-			const int32_t gx = u.goto_x(), gy = u.goto_y();
+	if (u->escortee == -1) {
+		if (Unit* v = first_escorter()) {
+			const int32_t gx = u->goto_x, gy = u->goto_y;
 			set_state(v, Unit::go_to);
-			v.goto_x() = gx;
-			v.goto_y() = gy;
+			v->goto_x = gx;
+			v->goto_y = gy;
 		}
 	}
-	for (uint32_t i = 0; e.first().get() && i < (static_cast<uint32_t>(static_cast<int32_t>(e.last().get().as<uint8_t>() - e.first().get().as<uint8_t>()) >> 2)); ++i) {
-		const int32_t id = e.first()[i].get();
+	for (uint32_t i = 0; e->first() && i < (static_cast<uint32_t>(static_cast<int32_t>(e->last().as<uint8_t>() - e->first().as<uint8_t>()) >> 2)); ++i) {
+		const int32_t id = e->first()[static_cast<int32_t>(i)];
 		if (id == -1) continue;
-		if (const Unit v = civ3::find_unit(id)) set_escortee(v, -1);
+		if (Unit* v = civ3::find_unit(id)) set_escortee(v, -1);
 	}
 	local = 0;
 	civ3::int_vector::resize_entry(ids, 10, local.ptr());
-	for (uint32_t i = 0; i < 10; ++i) e.first()[i].set(static_cast<int32_t>(0xFFFFFFFFu));
-	e.count() = e.first().get() ? static_cast<int32_t>(static_cast<int32_t>(e.last().get().as<uint8_t>() - e.first().get().as<uint8_t>()) >> 2) : 0;
+	for (uint32_t i = 0; i < 10; ++i) e->first()[i] = static_cast<int32_t>(0xFFFFFFFFu);
+	e->count = e->first() ? static_cast<int32_t>(static_cast<int32_t>(e->last().as<uint8_t>() - e->first().as<uint8_t>()) >> 2) : 0;
 	set_escortee(u, -1);
-	u.group_move() = 0;
+	u->group_move = 0;
 	set_state(u, Unit::no_orders);
 }
 
-IntVector int_vector_construct(IntVector v, gaddr<const uint8_t> allocator) {
+IntVector* int_vector_construct(IntVector* v, gaddr<const uint8_t> allocator) {
 	(void)allocator;
-	v.allocator() = 0;
-	v.first().set(0);
-	v.last().set(0);
-	v.end().set(0);
+	v->allocator = 0;
+	v->first = 0;
+	v->last = 0;
+	v->end = 0;
 	return v;
 }
 
-uint32_t int_vector_destruct(IntVector v) {
+uint32_t int_vector_destruct(IntVector* v) {
 	destroy(v);
 	return 0;
 }
@@ -635,23 +635,23 @@ void flak_units_construct() {
 
 namespace civ3::culture {
 
-int32_t add(Culture self, int32_t n) {
-	const int32_t total = static_cast<int32_t>(static_cast<uint32_t>(self.total()) + static_cast<uint32_t>(n));
-	self.total() = total < 0 ? 0 : total;
-	return self.total();
+int32_t add(Culture* self, int32_t n) {
+	const int32_t total = static_cast<int32_t>(static_cast<uint32_t>(self->total) + static_cast<uint32_t>(n));
+	self->total = total < 0 ? 0 : total;
+	return self->total;
 }
 
 } // namespace civ3::culture
 
 namespace civ3::game {
 
-void unit_set_moving(const civ3::Unit u, const uint8_t moving) {
-	if (!u.moving() && moving) {
+void unit_set_moving(civ3::Unit* u, const uint8_t moving) {
+	if (!u->moving && moving) {
 		civ3::game::the_interface().add_moving(u);
-	} else if (u.moving() && !moving) {
+	} else if (u->moving && !moving) {
 		civ3::game::the_interface().drop_moving(u);
 	}
-	u.moving() = moving;
+	u->moving = moving;
 }
 
 uint32_t flak_units_destroy() {
@@ -659,7 +659,7 @@ uint32_t flak_units_destroy() {
 	return 0;
 }
 uint32_t stealth_target_candidates_destroy() {
-	destroy(civ3::stealth_target_candidates());
+	destroy(&civ3::stealth_target_candidates());
 	return 0;
 }
 

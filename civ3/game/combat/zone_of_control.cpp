@@ -42,79 +42,79 @@ constexpr uint32_t coastal_fire_sound = 0x11;
 constexpr uint32_t unseen_wait = 500;
 constexpr int32_t neighbours = 8;
 
-int32_t class_of(const Unit& u) { return civ3::scenario::unit_type(u.type()).unit_class(); }
+int32_t class_of(Unit* u) { return civ3::scenario::unit_type(u->type)->unit_class; }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 
-bool has(const Unit& u, int32_t ability) { return civ3::units::has_ability(u, ability); }
-int32_t attack(const Unit& u) { return civ3::units::attack_strength(u); }
+bool has(Unit* u, int32_t ability) { return civ3::units::has_ability(u, ability); }
+int32_t attack(Unit* u) { return civ3::units::attack_strength(u); }
 
 // Its bombard strength, but none for a cruise missile.
-int32_t bombard(const Unit& u) {
-	const int32_t b = civ3::scenario::unit_type(u.type()).bombard_strength();
+int32_t bombard(Unit* u) {
+	const int32_t b = civ3::scenario::unit_type(u->type)->bombard_strength;
 	return b > 0 && !has(u, UnitType::cruise_missile) ? b : 0;
 }
 
 // Whether a unit exerts a zone of control: one with an attack or a bombard
 // in an army, in a fortress or, of a land unit, in a town with defences;
 // else one whose type has the flag.
-bool exerts(const Unit& u) {
+bool exerts(Unit* u) {
 	if (attack(u) > 0 || bombard(u) > 0) {
 		if (civ3::units::containing_army(u)) return true;
-		const Tile t = civ3::map::tile_at(u.x(), u.y());
-		if (static_cast<uint8_t>(t.has_fortress(0))) return true;
-		const City city = civ3::map::city_at(u.x(), u.y());
+		Tile* t = civ3::map::tile_at(u->x, u->y);
+		if (static_cast<uint8_t>(t->has_fortress(0))) return true;
+		City* city = civ3::map::city_at(u->x, u->y);
 		if (city && class_of(u) == UnitType::land &&
 		    static_cast<uint8_t>(civ3::cities::is_walled_town(city)))
 			return true;
 	}
-	return civ3::scenario::unit_type(u.type()).zone_of_control() != 0;
+	return civ3::scenario::unit_type(u->type)->zone_of_control != 0;
 }
 
 // The strength of its free attack: the greater of its attack and its
 // bombard.
-int32_t strength(const Unit& u) {
+int32_t strength(Unit* u) {
 	const int32_t b = bombard(u), a = attack(u);
 	return a > b ? a : b;
 }
 
-bool is_enemy(int32_t player, const Unit& u) {
+bool is_enemy(int32_t player, Unit* u) {
 	return civ3::players::is_enemy_unit(civ3::player(static_cast<uint32_t>(player)), u);
 }
-bool sees(const Unit& u, int32_t player) { return civ3::units::is_visible_to(u, player, 1); }
+bool sees(Unit* u, int32_t player) { return civ3::units::is_visible_to(u, player, 1); }
 
 uint32_t ticks() { return platform::timer::milliseconds(); }
 
 // The animation of the unit that attacks, facing the unit it attacks: its
 // fortify animation first where it has one and is not fortified, then its
 // attack, played here or sent to the other players of a network game.
-void animate(civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_x, int32_t to_y, int32_t facing) {
+void animate(civ3::Fighter* f, Unit* by, Unit* u, int32_t to_x, int32_t to_y, int32_t facing) {
 	if (!civ3::net::is_multiplayer())
 		civ3::game::the_interface().show_tile(to_x, to_y);
 	civ3::game::the_interface().run_animations();
-	const Animation a = by.animation();
-	a.direction() = facing;
+	Animation* a = &by->animation;
+	a->direction = facing;
 	if (!civ3::fighter::shows_battle(f, by, u, true)) {
 		if (!civ3::net::is_multiplayer()) civ3::game::the_interface().wait(static_cast<int32_t>(unseen_wait), 0);
 		return;
 	}
 	civ3::game::the_interface().set_animating(true);
-	if (by.state() != fortified &&
-	    static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::UnitTypeArt(a.info().get().as<civ3::UnitTypeArt>()), Animation::fortify))) {
+	if (by->state != fortified &&
+	    static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::cast<civ3::UnitTypeArt*>(a->info), Animation::fortify))) {
 		if (civ3::net::is_multiplayer()) {
 			const uint32_t tick = ticks();
-			civ3::mp::queue_animation(by.id(), Animation::fortify, -1, tick);
+			civ3::mp::queue_animation(by->id, Animation::fortify, -1, tick);
 		} else {
 			civ3::game::the_interface().play_unit(by, static_cast<int32_t>(Animation::fortify), 0);
 		}
 	}
 	if (civ3::net::is_multiplayer()) {
 		const uint32_t tick = ticks();
-		civ3::net::queue_animation(civ3::the_mp_object(), by, Animation::attack, -1, uint8_t{1}, -1, -1, -1, uint8_t{0}, tick, -1);
+		civ3::net::queue_animation(&civ3::the_mp_object(), by, Animation::attack, -1, uint8_t{1}, -1, -1, -1, uint8_t{0}, tick, -1);
 	} else {
 		civ3::game::the_interface().play_unit(by, static_cast<int32_t>(Animation::attack), 0);
 		civ3::game::the_interface().set_animating(false);
-		a.queued_kind() = Animation::idle;
+		a->queued_kind = Animation::idle;
 	}
 }
 
@@ -122,68 +122,68 @@ void animate(civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_x, int32
 
 namespace civ3::fighter {
 
-void apply_zone_of_control(Fighter f, Unit u, int32_t from_x, int32_t from_y, int32_t to_x, int32_t to_y) {
+void apply_zone_of_control(Fighter* f, Unit* u, int32_t from_x, int32_t from_y, int32_t to_x, int32_t to_y) {
 	if (units::defence_strength(u) <= 0) return;
 	const int32_t unit_class = class_of(u);
 	const auto hit_points = [&]() {
-		const int32_t left = units::max_hit_points(u) - u.damage();
+		const int32_t left = units::max_hit_points(u) - u->damage;
 		return civ3::clamp_int(left, 0, 9999);
 	};
 	if (unit_class == biq::UnitType::land && hit_points() <= 1) return;
 	if (unit_class == biq::UnitType::sea && hit_points() <= 1) return;
 
-	const Map map = the_map();
+	Map* map = &the_map();
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	civ3::storage_t<int32_t> s_storage{};
 	const units::Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
-	const IdList units = the_unit_list();
+	IdList* units = &the_unit_list();
 	int32_t best = 0;
-	City best_city{0};
-	Unit best_unit{0};
+	City* best_city = nullptr;
+	Unit* best_unit = nullptr;
 	int32_t facing = 0;
 	for (int32_t n = 1; n <= neighbours; ++n) {
 		map::neighbor_offset(n, dx.ptr(), dy.ptr());
 		const int32_t x = map::wrap_x(map, from_x + dx.get());
 		const int32_t y = map::wrap_y(map, from_y + dy.get());
-		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
+		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		const int32_t apart = map::distance_x(map, x, to_x) + map::distance_y(map, y, to_y);
 		if (apart / 2 != 1) continue;
 		// A sea unit meets the ships of the water and the coastal cities
 		// around it, a land unit the land units of the land.
 		const int32_t mover = class_of(u);
 		if (mover == biq::UnitType::sea) {
-			const Tile t = civ3::map::tile_at(x, y);
-			if (!static_cast<uint8_t>(t.is_water()) &&
+			Tile* t = civ3::map::tile_at(x, y);
+			if (!static_cast<uint8_t>(t->is_water()) &&
 			    !tile::has_city(t))
 				continue;
-			if (const City city = map::city_at(x, y)) {
-				const int32_t owner = city.owner();
+			if (City* city = map::city_at(x, y)) {
+				const int32_t owner = city->owner;
 				if (sees(u, owner) && is_enemy(owner, u)) {
 					const auto naval = cities::naval_power(city);
 					if (naval > best) {
 						best = naval;
 						best_city = city;
-						best_unit = Unit{0};
+						best_unit = nullptr;
 						facing = 0;
 					}
 				}
 			}
 		} else if (mover != biq::UnitType::land ||
-		           static_cast<uint8_t>(civ3::map::tile_at(x, y).is_water())) {
+		           static_cast<uint8_t>(civ3::map::tile_at(x, y)->is_water())) {
 			continue;
 		}
 		if (!map::in_bounds(map, x, y)) continue;
 		for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
-			const Unit v = find_unit(units, id);
+			Unit* v = find_unit(units, id);
 			if (!v || class_of(v) != mover || !exerts(v)) continue;
-			if (!sees(u, v.owner()) || !is_enemy(v.owner(), u)) continue;
+			if (!sees(u, v->owner) || !is_enemy(v->owner, u)) continue;
 			const int32_t hit = strength(v);
 			if (hit > best) {
 				best = hit;
-				best_city = City{0};
+				best_city = nullptr;
 				best_unit = v;
 				facing = ::civ3::source_literals::path_opposite.get()[static_cast<uint32_t>(n)];
 			}
@@ -199,19 +199,19 @@ void apply_zone_of_control(Fighter f, Unit u, int32_t from_x, int32_t from_y, in
 	if (total == 0 || (scaled == INT32_MIN && total == -1)) divide_error("fighter_apply_zone_of_control");
 	int32_t chance = scaled / total;
 	chance = chance < 1 ? 1 : chance > 0x3ff ? 0x3ff : chance;
-	if ((random::draw(the_game().random(), 0x400) & 0xFFFF) < chance) return;
+	if ((random::draw(&the_game().random, 0x400) & 0xFFFF) < chance) return;
 
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (best_city) {
-		if (best_city.owner() == screen || u.owner() == screen) civ3::game::play_sound_effect(coastal_fire_sound);
-	} else if (best_unit && best_unit.animation().holds_art() &&
+		if (best_city->owner == screen || u->owner == screen) civ3::game::play_sound_effect(coastal_fire_sound);
+	} else if (best_unit && best_unit->animation.holds_art &&
 	           shows_battle(f, best_unit, u, false)) {
 		animate(f, best_unit, u, to_x, to_y, facing);
 	}
 	// A hit point, as the original adds it: a damage that would wrap past
 	// the largest is 0.
-	const int32_t damage = u.damage() + 1;
-	u.damage() = damage < 0 ? 0 : damage;
+	const int32_t damage = u->damage + 1;
+	u->damage = damage < 0 ? 0 : damage;
 }
 
 } // namespace civ3::fighter

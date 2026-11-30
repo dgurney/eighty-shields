@@ -28,15 +28,15 @@ constexpr int32_t any = -1;
 constexpr uint32_t barbarians = 0;
 
 // The tile at (x, y), as tile_at computes its index: the original inlines it.
-Tile tile(const civ3::Map& map, uint32_t x, uint32_t y) {
-	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * y + ((x & 0xFFFF) >> 1)) & 0xFFFF;
+Tile* tile(civ3::Map* map, uint32_t x, uint32_t y) {
+	const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * y + ((x & 0xFFFF) >> 1)) & 0xFFFF;
 	return civ3::map::tile(map, static_cast<int32_t>(index));
 }
 
-int16_t landmass(const Tile& t) { return static_cast<int16_t>(t.get_landmass()); }
+int16_t landmass(Tile* t) { return static_cast<int16_t>(t->get_landmass()); }
 
-bool has_camp(const Tile& t, uint32_t player) {
-	return static_cast<uint8_t>(t.has_camp(player)) != 0;
+bool has_camp(Tile* t, uint32_t player) {
+	return static_cast<uint8_t>(t->has_camp(player)) != 0;
 }
 
 // What a scan holds still: its arguments but the centre, and what it reads of
@@ -44,8 +44,8 @@ bool has_camp(const Tile& t, uint32_t player) {
 // the player's id, bit and humanity each round; nothing in its loop writes
 // them.
 struct Scan {
-	Player p;
-	Map map;
+	Player* p;
+	Map* map;
 	bool by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units;
 	int32_t width, height;
 	bool wraps_x, wraps_y;
@@ -53,31 +53,31 @@ struct Scan {
 	bool human;
 };
 
-Scan scan_of(Player p, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units) {
-	const Map map = civ3::the_map();
-	const uint32_t id = static_cast<uint32_t>(p.id().get());
+Scan scan_of(Player* p, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units) {
+	Map* map = &civ3::the_map();
+	const uint32_t id = static_cast<uint32_t>(p->id);
 	const uint32_t bit = 1u << (id & 31);
-	const bool human = civ3::the_game().human_players() & bit;
-	return Scan{p, map, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units, map.width(), map.height(),
-	            (map.wrap_flags() & Map::wraps_x) != 0, (map.wrap_flags() & Map::wraps_y) != 0, id, bit, human};
+	const bool human = civ3::the_game().human_players & bit;
+	return Scan{p, map, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units, map->width, map->height,
+	            (map->wrap_flags & Map::wraps_x) != 0, (map->wrap_flags & Map::wraps_y) != 0, id, bit, human};
 }
 
 // Whether the tile at (nx, ny), on the map and on the centre's landmass, holds
 // an enemy the scan takes: the loop's body after its landmass test, which
 // depends on nothing of the centre.
 bool verdict(const Scan& s, uint32_t nx, uint32_t ny) {
-	const Map& map = s.map;
+	Map* map = s.map;
 	const uint32_t id = s.id, bit = s.bit;
-	if (s.human && !(tile(map, nx, ny).explored() & bit)) return false;
+	if (s.human && !(tile(map, nx, ny)->explored & bit)) return false;
 	uint32_t owner;
 	bool in_sight = !s.human;
 	const auto x_at = static_cast<int32_t>(nx), y_at = static_cast<int32_t>(ny);
 	if (s.human) {
 		// The tile's sight, from tile_at's calls.
-		const uint32_t v0 = tile(map, nx, ny).visible()[0];
-		const uint32_t v1 = civ3::map::tile_at(x_at, y_at).visible()[1];
-		const uint32_t v2 = civ3::map::tile_at(x_at, y_at).visible()[2];
-		in_sight = (v0 | v1 | v2 | civ3::map::tile_at(x_at, y_at).visible_by_recon()) & bit;
+		const uint32_t v0 = tile(map, nx, ny)->visible[0];
+		const uint32_t v1 = civ3::map::tile_at(x_at, y_at)->visible[1];
+		const uint32_t v2 = civ3::map::tile_at(x_at, y_at)->visible[2];
+		in_sight = (v0 | v1 | v2 | civ3::map::tile_at(x_at, y_at)->visible_by_recon) & bit;
 	}
 	if (in_sight) {
 		const auto player = static_cast<int32_t>(id);
@@ -94,8 +94,8 @@ bool verdict(const Scan& s, uint32_t nx, uint32_t ny) {
 		}
 	}
 	if (owner == id) return false;
-	if (s.at_war_only && !s.p.at_war()[owner]) return false;
-	if (s.at_peace_only && s.p.at_war()[owner]) return false;
+	if (s.at_war_only && !s.p->at_war[static_cast<int32_t>(owner)]) return false;
+	if (s.at_peace_only && s.p->at_war[static_cast<int32_t>(owner)]) return false;
 	if (!s.with_barbarians && owner == barbarians) return false;
 	if (s.camps_need_units && owner == barbarians && has_camp(tile(map, nx, ny), barbarians) &&
 	    civ3::map::count_units_at(x_at, y_at, barbarians, any, any, any) <= 1)
@@ -112,7 +112,7 @@ uint32_t scan_in_full(const Scan& s, uint32_t x, uint32_t y, int32_t neighbours,
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	const Map& map = s.map;
+	Map* map = s.map;
 	if (found) civ3::deref(found) = 0;
 	const int16_t home = landmass(tile(map, x, y));
 	int32_t i = 1;
@@ -122,8 +122,8 @@ uint32_t scan_in_full(const Scan& s, uint32_t x, uint32_t y, int32_t neighbours,
 			civ3::map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx.get()))));
 		const auto ny = static_cast<uint32_t>(
 			civ3::map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy.get()))));
-		if (static_cast<int32_t>(nx) < 0 || static_cast<int32_t>(nx) >= map.width() || static_cast<int32_t>(ny) < 0 ||
-		    static_cast<int32_t>(ny) >= map.height())
+		if (static_cast<int32_t>(nx) < 0 || static_cast<int32_t>(nx) >= map->width || static_cast<int32_t>(ny) < 0 ||
+		    static_cast<int32_t>(ny) >= map->height)
 			continue;
 		if (landmass(tile(map, nx, ny)) != home) continue;
 		if (!verdict(s, nx, ny)) continue;
@@ -156,7 +156,7 @@ const std::array<Offset, tabled_offsets>& offsets() {
 	return table;
 }
 
-uint32_t key_flags(const Scan& s) {
+uint32_t key_flags(Scan& s) {
 	return uint32_t{s.by_sight} | uint32_t{s.at_war_only} << 1 | uint32_t{s.at_peace_only} << 2 |
 	       uint32_t{s.with_barbarians} << 3 | uint32_t{s.camps_need_units} << 4;
 }
@@ -164,8 +164,8 @@ uint32_t key_flags(const Scan& s) {
 // The scan with the memo: a centre seen before in this search answers as it
 // did; a new one walks its neighbours in the original's order, each tile's
 // landmass and verdict asked once per search. `found` is always written.
-uint32_t scan_remembered(EnemyScanMemo& m, const Scan& s, uint32_t x, uint32_t y, int32_t neighbours, int32_t& found) {
-	const EnemyScanMemo::Key key{&s.p.native(), key_flags(s), neighbours};
+uint32_t scan_remembered(EnemyScanMemo& m, Scan& s, uint32_t x, uint32_t y, int32_t neighbours, int32_t& found) {
+	const EnemyScanMemo::Key key{s.p, key_flags(s), neighbours};
 	if (m.key != key) m.restart(key);
 	const auto on_map = [&](uint32_t px, uint32_t py) {
 		return static_cast<int32_t>(px) >= 0 && static_cast<int32_t>(px) < s.width && static_cast<int32_t>(py) >= 0 &&
@@ -306,8 +306,8 @@ EnemyScanMemo::Scope::~Scope() {
 	installed = previous;
 }
 
-uint32_t find_enemy_near_memo(Player p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
-	const Scan s = scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units);
+uint32_t find_enemy_near_memo(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
+	Scan s = scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units);
 	if (!installed) return scan_in_full(s, x, y, neighbours, found);
 	int32_t remembered_found;
 	const uint32_t word = scan_remembered(*installed, s, x, y, neighbours, remembered_found);
@@ -328,7 +328,7 @@ uint32_t find_enemy_near_memo(Player p, uint32_t x, uint32_t y, bool by_sight, b
 // Scan the first `neighbours` tiles around (x, y) on the same landmass for a qualifying enemy
 // (0x00449810). Returns 1 if found (writing its index to `found`), else 0 in the low byte (high
 // bytes preserve loop counter).
-uint32_t find_enemy_near(Player p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
+uint32_t find_enemy_near(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
 	return scan_in_full(scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units), x, y, neighbours, found);
 }
 

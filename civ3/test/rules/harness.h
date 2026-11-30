@@ -27,15 +27,15 @@ public:
 
 	~RuleEdits() {
 		for (auto edit = saved_.rbegin(); edit != saved_.rend(); ++edit)
-			edit->first.set(edit->second);
+			*edit->first = edit->second;
 	}
-	void set(Field<T> field, T value) {
-		saved_.emplace_back(field, field.get());
-		field.set(value);
+	void set(T& field, T value) {
+		saved_.emplace_back(&field, field);
+		field = value;
 	}
 
 private:
-	std::vector<std::pair<Field<T>, T>> saved_;
+	std::vector<std::pair<T*, T>> saved_;
 };
 
 // Plain-text key=value output builder for a single test case.

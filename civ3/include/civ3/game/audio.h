@@ -8,28 +8,23 @@
 // Music, interface sounds, and the sound settings.
 namespace civ3 {
 
-struct MusicTrackLayout {
+struct MusicTrack {
 	FixedString<24> name;
 	int32_t introduction_count;
-};
-static_assert(offsetof(MusicTrackLayout, introduction_count) == 0x18);
-static_assert(sizeof(MusicTrackLayout) == 0x1c);
-struct MusicTrack : View<MusicTrack, MusicTrackLayout> {
-	using View::View;
 	CIV3_FIELDS(name, introduction_count)
 };
-struct AudioEventLayout {
+static_assert(offsetof(MusicTrack, introduction_count) == 0x18);
+static_assert(sizeof(MusicTrack) == 0x1c);
+
+struct AudioEvent {
 	static constexpr bool partial = true;
 	uint8_t pad[0x104];
 	int32_t sound;
 	int32_t enabled;
-};
-static_assert(offsetof(AudioEventLayout, sound) == 0x104);
-static_assert(offsetof(AudioEventLayout, enabled) == 0x108);
-struct AudioEvent : View<AudioEvent, AudioEventLayout> {
-	using View::View;
 	CIV3_FIELDS(sound, enabled)
 };
+static_assert(offsetof(AudioEvent, sound) == 0x104);
+static_assert(offsetof(AudioEvent, enabled) == 0x108);
 
 namespace game {
 uint32_t play_sound_effect(uint32_t effect);
@@ -48,7 +43,7 @@ uint32_t map_music_next_track();
 uint32_t map_music_poll();
 uint32_t interface_sound_load(gaddr<uint16_t> system);
 void play_city_sound(uint32_t index);
-uint32_t unit_sound_event(AudioEvent event);
+uint32_t unit_sound_event(AudioEvent* event);
 uint32_t ok_click_sound_play();
 uint32_t button_hover_sound_play();
 uint32_t sound_set_up(gaddr<uint16_t> system);

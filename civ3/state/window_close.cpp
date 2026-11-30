@@ -18,15 +18,15 @@ namespace {
 
 // Returns true if the close was handled or ignored, false to exit at once.
 bool handle_window_close() {
-	if (civ3::main_menu_shown().get() || no_game_running().get()) return false;
-	if (quit_game().get() || main_screen_input_disabled().get()) return true;
-	const MainScreen screen = civ3::the_main_screen();
-	if (!screen.turn_waiting() && !civ3::net::is_multiplayer()) return true;
-	if (civ3::engine::engine_pump_mask().get()) return true;
-	if (civ3::engine::window_shown(the_city_form().as<civ3::Window>())) return true;
-	if (civ3::engine::engine_input_target() != screen.as<civ3::Window>()) return true;
-	screen.as<civ3::Window>().refresh();
-	civ3::cast<civ3::Window>(screen.main_gui()).refresh();
+	if (civ3::main_menu_shown() || no_game_running()) return false;
+	if (quit_game() || main_screen_input_disabled()) return true;
+	MainScreen* screen = &civ3::the_main_screen();
+	if (!screen->turn_waiting && !civ3::net::is_multiplayer()) return true;
+	if (civ3::engine::engine_pump_mask()) return true;
+	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(&the_city_form()))) return true;
+	if (civ3::engine::engine_input_target() != civ3::cast<civ3::Window*>(screen)) return true;
+	civ3::cast<civ3::Window*>(screen)->refresh();
+	civ3::cast<civ3::Window*>(screen->main_gui)->refresh();
 	civ3::ui::main_screen_cancel(screen);
 	return true;
 }

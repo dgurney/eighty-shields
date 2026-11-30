@@ -19,15 +19,15 @@ namespace civ3::biq {
 // the records' constructor and destructor. The array pointer and count
 // fields belong to the scenario. Returns what the original
 // leaves in eax.
-template <class V>
-uint32_t resize_array(Ptr<V> array, Field<int32_t> count_field, int32_t count, crt::ElementFunction construct, crt::ElementFunction destruct) {
-	constexpr uint32_t size = elem_size<V>;
-	constexpr uint32_t header = std::max(alignof(typename V::Layout), sizeof(uint32_t));
+template <class V, class Count>
+uint32_t resize_array(V*& array, Count&& count_field, int32_t count, crt::ElementFunction construct, crt::ElementFunction destruct) {
+	constexpr uint32_t size = sizeof(V);
+	constexpr uint32_t header = std::max(alignof(V), sizeof(uint32_t));
 	// The array's pointer, which is null where no old array is freed.
 	uint32_t result = 0;
-	if (const gaddr<uint8_t> old = array.get().template as<uint8_t>()) {
-		crt::eh_vector_destructor_iterator(old, size, deref((old - header).template as<uint32_t>()).get(), destruct);
-		result = crt::operator_delete(old - header).integer();
+	if (const gaddr<uint8_t> old = reinterpret_cast<uint8_t*>(array)) {
+		crt::eh_vector_destructor_iterator(old, size, deref((old - static_cast<int32_t>(header)).template as<uint32_t>()).get(), destruct);
+		result = crt::operator_delete(old - static_cast<int32_t>(header)).integer();
 	}
 	array = nullptr;
 	if (count > 0) {
@@ -38,8 +38,8 @@ uint32_t resize_array(Ptr<V> array, Field<int32_t> count_field, int32_t count, c
 		result = 0;
 		if (block) {
 			deref(block.template as<uint32_t>()) = static_cast<uint32_t>(count);
-			result = crt::eh_vector_constructor_iterator(block + header, size, count, construct, destruct);
-			array.set((block + header).template as<layout_t<V>>());
+			result = crt::eh_vector_constructor_iterator(block + static_cast<int32_t>(header), size, count, construct, destruct);
+			array = static_cast<V*>(block + static_cast<int32_t>(header));
 		}
 	}
 	count_field = count;
@@ -51,17 +51,16 @@ uint32_t resize_array(Ptr<V> array, Field<int32_t> count_field, int32_t count, c
 // records, each set up by `init` (thiscall) in a loop of the original's, in
 // an array without its count (none for 0 or less, or if the allocation
 // fails).
-template <auto init, class V>
-void resize_records(Ptr<V> array, Field<int32_t> count_field, int32_t count) {
-	if (array) crt::operator_delete(array.get());
+template <auto init, class V, class Count>
+void resize_records(V*& array, Count&& count_field, int32_t count) {
+	if (array) crt::operator_delete(array);
 	array = nullptr;
 	if (count > 0) {
-		const gaddr<layout_t<V>> block = crt::operator_new(static_cast<uint32_t>(count) * elem_size<V>)
-		                                     .template as<layout_t<V>>();
+		V* const block = static_cast<V*>(crt::operator_new(static_cast<uint32_t>(count) * sizeof(V)));
 		// The original keeps the block in its argument's slot, for its unwind.
 		if (block)
-			for (int32_t k = 0; k < count; ++k) init(V(block.plus(k)));
-		array.set(block);
+			for (int32_t k = 0; k < count; ++k) init(block + k);
+		array = block;
 	}
 	count_field = count;
 }

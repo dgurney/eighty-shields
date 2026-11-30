@@ -10,7 +10,7 @@
 
 namespace civ3 {
 
-struct ArenaLayout {
+struct Arena {
 	vptr vtable;                   // 0x00
 	uint8_t flags;                     // 0x04, Arena::fixed
 	uint8_t pad0[0x08 - 0x05];
@@ -18,9 +18,6 @@ struct ArenaLayout {
 	gaddr<uint8_t> next;               // 0x0c, where the next allocation starts
 	int32_t size;                      // 0x10, the buffer's bytes
 	int32_t free;                      // 0x14, the bytes from next to the buffer's end
-};
-struct Arena : View<Arena, ArenaLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, flags, buffer, next, size, free)
 
 	// The arena does not grow: an allocation that does not fit fails.
@@ -34,17 +31,17 @@ struct Arena : View<Arena, ArenaLayout> {
 // arena that cannot take it ends the process ("out of heap space in new
 // function"). It leaves the arena in object_arena, for the constructor to
 // keep in the object, or 0 for malloc's block.
-gaddr<void> new_in_arena(uint32_t size, Arena arena);
+gaddr<void> new_in_arena(uint32_t size, Arena* arena);
 
 namespace engine {
 
-gaddr<uint8_t> arena_alloc(Arena arena, int32_t size);
-gaddr<void> arena_new(uint32_t size, Arena arena);
+gaddr<uint8_t> arena_alloc(Arena* arena, int32_t size);
+gaddr<void> arena_new(uint32_t size, Arena* arena);
 
-Arena arena_construct(Arena self);
-void arena_reset(Arena self);
-void arena_destruct(Arena self);
-uint32_t arena_resize(Arena self, uint32_t size);
+Arena* arena_construct(Arena* self);
+void arena_reset(Arena* self);
+void arena_destruct(Arena* self);
+uint32_t arena_resize(Arena* self, uint32_t size);
 
 } // namespace engine
 

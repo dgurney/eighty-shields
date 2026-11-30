@@ -120,7 +120,7 @@ std::string le32(uint32_t v) {
 // keys the rule tests' overlay starts with, so no earlier case's keys stay.
 constexpr std::string_view ini_head = "[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n";
 
-std::string prefs_path() { return std::string(civ3::chars(civ3::image_strings::prefs_file().get())); }
+std::string prefs_path() { return std::string(civ3::chars(civ3::image_strings::prefs_file())); }
 
 void test_prefs_reads(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
@@ -174,12 +174,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const std::string ini = prefs_path();
 	const KeptFile kept(ini);
 	h.require(write_file(ini, ini_head), "The preferences file can be written");
-	const Game game = the_game();
-	const NewGame setup = the_new_game();
-	const uint32_t game_preferences = game.preferences();
+	Game* game = &the_game();
+	NewGame* setup = &the_new_game();
+	const uint32_t game_preferences = game->preferences;
 	// The setup's own differ from the game's: the options screen changes
 	// the game's (preferences 0x00585xxx keys of the in-game options).
-	setup.preferences() = game_preferences ^ 0x00000101u;
+	setup->preferences = game_preferences ^ 0x00000101u;
 	prefs::write_setup();
 	const GameFile written = read_file(ini);
 	h.require(written.found, "The setup was written");
@@ -190,7 +190,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	    : written.bytes.substr(preferences_at + 13, written.bytes.find('\r', preferences_at) - preferences_at - 13);
 	h.check("prefs_write_setup", "0x00587090", "game_preferences", Record()
 	        .add("format_first", format_at != std::string::npos && format_at < difficulty_at)
-	        .add("setup_is_game", setup.preferences().get() == game_preferences)
+	        .add("setup_is_game", setup->preferences == game_preferences)
 	        .add("preferences", preferences).add("file_hash", fnv1a(written.bytes)).hex("game", game_preferences));
 }
 
@@ -209,8 +209,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString bytes(0x40);
 	uint8_t* const b = raw_bytes(bytes.mut_ptr());
 	const ScratchView<DataIO> storage{};
-	const DataIO io = engine::dataio_construct(storage.view());
-	io.fourcc() = 0x54494e55; // "UNIT"
+	DataIO* io = engine::dataio_construct(storage.view());
+	io->fourcc = 0x54494e55; // "UNIT"
 	const auto fill = [&](uint32_t fourcc, uint32_t recorded) {
 		for (uint32_t i = 0; i < 0x40; ++i) b[i] = static_cast<uint8_t>(0x80 + i);
 		store(b, fourcc);
@@ -218,7 +218,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	};
 	const auto record = [&](uint32_t result, uint32_t block_at) {
 		Record r;
-		r.add("result", result).add("error", io.last_error().get());
+		r.add("result", result).add("error", io->last_error);
 		std::string block;
 		for (uint32_t i = 0; i < size + 2; ++i) block += std::to_string(b[block_at + i]) + ",";
 		return r.add("block", block);
@@ -227,13 +227,13 @@ h.load_save("saves/rome_multiplayer.SAV");
 		engine::dataio_set_block(io, (bytes.ptr() + static_cast<int32_t>(at)).as<void>(), (bytes.ptr() + static_cast<int32_t>(at + size - 4)).as<void>(), 4u);
 	};
 	set_block(0x20);
-	io.last_error() = 0;
+	io->last_error = 0;
 	fill(0x54494e56, size); // "VNIT": its low byte differs
 	h.check("other_fourcc", record(engine::dataio_read(io, bytes.mut_ptr().as<void>()), 0x20));
-	io.last_error() = 0;
+	io->last_error = 0;
 	fill(0x55494e55, size); // "UNIU": only its high byte differs
 	h.check("other_fourcc_high_byte", record(engine::dataio_read(io, bytes.mut_ptr().as<void>()), 0x20));
-	io.last_error() = 0;
+	io->last_error = 0;
 	fill(0x54494e55, size + 1);
 	h.check("longer_by_one", record(engine::dataio_read(io, bytes.mut_ptr().as<void>()), 0x20));
 	fill(0x54494e55, size + 8);
@@ -308,10 +308,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// which repeat an eleven-letter text twice before the third: implode
 	// takes the first repetition of exactly that length it finds.
 	{
-		const Player p = player(static_cast<uint32_t>(the_main_screen().screen_player().get()));
-		p.custom_leader_name().assign_padded("Rule Harbor1");
-		p.custom_leader_title().assign_padded("Rule Harbor2");
-		p.custom_formal_name().assign_padded("The Rule Harbor3");
+		Player* p = player(static_cast<uint32_t>(the_main_screen().screen_player));
+		p->custom_leader_name.assign_padded("Rule Harbor1");
+		p->custom_leader_title.assign_padded("Rule Harbor2");
+		p->custom_formal_name.assign_padded("The Rule Harbor3");
 		const std::string game_packed = R"(Saves\RuleTest\rule-dcl.SAV)";
 		// The network game's GUID, which a save of one keeps.
 		const ScratchString out(game_packed), guid("0123456789abcdef");
@@ -358,7 +358,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchView<TempFile> temp{};
 		save::temp_file_construct(temp.view());
 		const gaddr<const char> r = save::decompress_file(temp.view(), cut.ptr(), out.ptr());
-		const std::string temp_name(temp->name().view());
+		const std::string temp_name(temp->name.view());
 		const GameFile left = read_file(temp_name);
 		save::temp_file_destruct(temp.view());
 		h.check("explode", "0x00649400", "cut_short", Record().add("to_path", r == cut.ptr())
@@ -395,16 +395,16 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.require(write_file(path, std::string(0x123, 'M')), "The file can be written");
 	const ScratchString name(path);
 	const ScratchView<MappedFile> storage{};
-	const MappedFile file = engine::mapped_file_construct(storage.view());
+	MappedFile* file = engine::mapped_file_construct(storage.view());
 	const gaddr<uint8_t> view = engine::mapped_file_open(file, name.ptr(), 1u);
 	h.require(view != 0, "The file maps");
-	const uint32_t first_handle = file.handle();
-	const uint32_t size = file.file_size();
+	const uint32_t first_handle = file->handle;
+	const uint32_t size = file->file_size;
 	const uint8_t first_byte = *raw_bytes(view);
 	engine::mapped_file_close(file);
-	const uint32_t closed_handle = file.handle();
+	const uint32_t closed_handle = file->handle;
 	h.require(engine::mapped_file_open(file, name.ptr(), 1u) != 0, "The file maps again");
-	const uint32_t second_handle = file.handle();
+	const uint32_t second_handle = file->handle;
 	engine::mapped_file_close(file);
 	h.check("mapped_file_open", "0x0062aee0", "existing", Record().add("size", size).add("first_byte", first_byte));
 	h.check("mapped_file_close", "0x0062b0c0", "reopened", Record().add("same_handle", second_handle == first_handle)
@@ -433,7 +433,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.require(write_file(path, "temporary"), "The temporary file can be written");
 	const ScratchView<TempFile> temp{};
 	save::temp_file_construct(temp.view());
-	temp->name().assign_padded(path);
+	temp->name.assign_padded(path);
 	save::temp_file_destruct(temp.view());
 	const bool removed = !exists(path);
 	remove_file(path);
@@ -476,16 +476,16 @@ h.load_save("saves/rome_multiplayer.SAV");
 	GameFile plain = read_file(R"(Saves\RuleTest\rule-plain.SAV)");
 	if (!plain.found) plain = read_file(R"(Saves\RuleTest\test.SAV)");
 	remove_file(R"(Saves\RuleTest\rule-plain.SAV)");
-	const uint32_t header_bytes = sizeof(SaveHeader::Layout);
+	const uint32_t header_bytes = sizeof(SaveHeader);
 	h.require(plain.found && plain.bytes.substr(0, 4) == "CIV3" && plain.bytes.size() > header_bytes,
 	          "The saved game decompresses");
 	for (const int32_t minor : {1, 2}) {
 		h.require(write_file(path, save_header(0x18, minor, "") + plain.bytes.substr(header_bytes)),
 		          "The saved game can be written");
 		const int32_t r = save::load_game(name.ptr());
-		save::scenario_clear_loaded(the_scenario());
+		save::scenario_clear_loaded(&the_scenario());
 		h.check("load_game", "0x005920e0", "minor_" + std::to_string(minor), Record().add("result", r)
-		        .add("turn", the_game().turn().get()));
+		        .add("turn", the_game().turn));
 	}
 	const ScratchString id(guid);
 	for (const int32_t minor : {6, 7}) {
@@ -504,19 +504,19 @@ void test_save_play_time(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const std::string path = R"(Saves\RuleTest\rule-play-time.SAV)";
 	const ScratchString name(path);
-	const Game game = the_game();
-	const uint32_t before = game.play_time();
+	Game* game = &the_game();
+	const uint32_t before = game->play_time;
 	const uint32_t first = save::save_game(name.ptr(), false, gaddr<const uint8_t>(nullptr));
-	const uint32_t after_first = game.play_time();
+	const uint32_t after_first = game->play_time;
 	// The tick count of the last save ahead of the clock, as after a save
 	// on a machine whose clock has wrapped round since.
-	game.ticks_at_save() = 0xffffffffu;
+	game->ticks_at_save = 0xffffffffu;
 	const uint32_t second = save::save_game(name.ptr(), false, gaddr<const uint8_t>(nullptr));
-	const uint32_t after_second = game.play_time();
+	const uint32_t after_second = game->play_time;
 	// The second save adds the ticks from 0xffffffff to its own stamp, which
 	// is wherever the clock is after the cases before: what it adds beyond
 	// the stamp is what the rule decides.
-	const uint32_t stamp = game.ticks_at_save();
+	const uint32_t stamp = game->ticks_at_save;
 	const GameFile written = read_file(path);
 	remove_file(path);
 	h.check("save_game", "0x00591bb0", "two_saves", Record().add("written", first != 0 && second != 0)
@@ -536,18 +536,18 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const std::string path = "HighScores.cv3";
 	const KeptFile kept(path);
 	h.require(write_file(path, "Abe_Lincoln 2 1200 3 1 1\r\n"), "The high scores can be written");
-	const Player p = player(static_cast<uint32_t>(the_main_screen().screen_player().get()));
+	Player* p = player(static_cast<uint32_t>(the_main_screen().screen_player));
 	// A custom leader's name of the new game's screen.
-	p.custom_leader_name().assign_padded("Gaius Julius");
+	p->custom_leader_name.assign_padded("Gaius Julius");
 	const ScratchView<HallOfFame> hall{};
-	hall_of_fame::scores_write(hall.view().ptr(), 3, 1);
+	hall_of_fame::scores_write(hall.view(), 3, 1);
 	const GameFile written = read_file(path);
 	hall_of_fame::scores_read(hall.view());
 	std::string names;
 	int32_t n = 0;
-	for (HighScore e = *hall->scores().first(); e; e = *e.next()) {
-		const HighScore s = e;
-		names += std::string(s.name().view()) + "/" + std::to_string(s.score().get()) + ";";
+	for (HighScore* e = &*hall->scores.first; e; e = e->next) {
+		HighScore* s = e;
+		names += std::string(s->name.view()) + "/" + std::to_string(s->score) + ";";
 		++n;
 	}
 	h.check("high_scores_write", "0x00540710", "spaced_leader", Record()
@@ -577,7 +577,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// to, and a scenario of the install to open.
 	const auto choose = [&](const char* function, const char* address, bool save, std::string_view guest) {
 		const ScratchView<FileDialog> storage{};
-		const FileDialog dialog = file_dialog::construct(storage.view());
+		FileDialog* dialog = file_dialog::construct(storage.view());
 		file_dialog::set_title(dialog, title.ptr());
 		file_dialog::set_extension(dialog, extension.ptr());
 		file_dialog::add_filter(dialog, pattern.ptr(), description.ptr());
@@ -586,8 +586,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 		                                : file_dialog::open(dialog, true, 1u);
 		h.check(function, address, "chosen_name", Record().add("chosen", chosen != 0)
 		        .add("result", chosen ? std::string_view(chars(chosen)) : std::string_view())
-		        .add("is_title", chosen == dialog.title().ptr())
-		        .add("title", dialog.title().view()).add("file", dialog.file().view()));
+		        .add("is_title", chosen == dialog->title.ptr())
+		        .add("title", dialog->title.view()).add("file", dialog->file.view()));
 		file_dialog::destruct(dialog);
 	};
 	choose("file_dialog_save", "0x0062e250", true, R"(C:\Civ3\Conquests\Saves\RuleTest\Rule Dialog.SAV)");
@@ -622,12 +622,12 @@ CIV3_RULE_TEST("files", "save_game_dialog", "0x00592c50", test_save_dialog);
 
 // ------------------------------------------------------------ the campaign record
 
-std::string campaign_entries(const CampaignRecord record) {
-	std::string s = "count=" + std::to_string(record.count().get()) + " size=" + std::to_string(record.size()) + ":";
-	for (int32_t i = 0; i < record.count(); ++i) {
-		const CampaignEntry e = record.entry(i);
-		s += std::string(e.name().view()) + "/" + std::to_string(e.score().get()) + "/" +
-		     std::to_string(e.campaign().get()) + ";";
+std::string campaign_entries(CampaignRecord* record) {
+	std::string s = "count=" + std::to_string(record->count) + " size=" + std::to_string(record->size()) + ":";
+	for (int32_t i = 0; i < record->count; ++i) {
+		CampaignEntry* e = record->entry(i);
+		s += std::string(e->name.view()) + "/" + std::to_string(e->score) + "/" +
+		     std::to_string(e->campaign) + ";";
 	}
 		return s;
 }
@@ -645,7 +645,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	                                               R"(Conquests\8 Napoleonic Europe Copy.biq)"};
 	for (const char* copy : copies) h.require(write_file(copy, "BICQ"), "The copy can be written");
 	remove_file(file);
-	const CampaignRecord record = civ3::the_campaign_record();
+	CampaignRecord* record = &civ3::the_campaign_record();
 	hall_of_fame::record_reload(record);
 	const GameFile made = read_file(file);
 	h.check("campaign_record_create", "0x004a9050", "eleven_campaign_files", Record()
@@ -666,17 +666,17 @@ CIV3_RULE_TEST("files", "campaign_record_create", "0x004a9050", test_campaign_re
 // another one (the Adler-32 of the missing file is 1).
 void test_find_folder(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const Scenario s = the_scenario();
-	const std::string path(s.path().view()), file(s.file().view());
-	const uint8_t changed = s.path_changed();
+	Scenario* s = &the_scenario();
+	const std::string path(s->path.view()), file(s->file.view());
+	const uint8_t changed = s->path_changed;
 	const ScratchString moved(R"(C:\Civ3\Conquests\Moved\Cheaper Upgrades.biq)");
 	h.require(exists(R"(Scenarios\Cheaper Upgrades.biq)"), "The install has the scenario");
 	paths::scenario_find_folder(s, moved.ptr());
 	h.check("scenario_find_folder", "0x00597fe0", "other_file_of_its_name", Record()
-	        .add("path", s.path().view()).add("file", s.file().view()).add("changed", s.path_changed().get()));
-	s.path().assign_padded(path);
-	s.file().assign_padded(file);
-	s.path_changed() = changed;
+	        .add("path", s->path.view()).add("file", s->file.view()).add("changed", s->path_changed));
+	s->path.assign_padded(path);
+	s->file.assign_padded(file);
+	s->path_changed = changed;
 }
 
 CIV3_RULE_TEST("files", "scenario_find_folder", "0x00597fe0", test_find_folder);
@@ -684,7 +684,7 @@ CIV3_RULE_TEST("files", "scenario_find_folder", "0x00597fe0", test_find_folder);
 // The game's exit removes the scenario's two temporary files (0x0059a240).
 void test_remove_temp_files(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const std::string in(civ3::chars(civ3::image_strings::bic_in_tmp_name().get())), out(civ3::chars(civ3::image_strings::bic_out_tmp_name().get()));
+	const std::string in(civ3::chars(civ3::image_strings::bic_in_tmp_name())), out(civ3::chars(civ3::image_strings::bic_out_tmp_name()));
 	h.require(write_file(in, "BICQ") && write_file(out, "BICQ"), "The temporary files can be written");
 	biq::remove_temp_files();
 	h.check("scenario_remove_temp_files", "0x0059a240", "both_there", Record()
@@ -725,8 +725,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 		biq::read_version(v.view(), f);
 		crt::fclose(f);
 		h.check("biq_version_read", "0x005e8180", "length_" + std::to_string(length), Record()
-		        .add("unknown_4", v->unknown_4().get()).add("unknown_8", v->unknown_8().get())
-		        .add("major", v->major().get()).add("minor", v->minor().get()).add("unread", v->unread().get()));
+		        .add("unknown_4", v->unknown_4).add("unknown_8", v->unknown_8)
+		        .add("major", v->major).add("minor", v->minor).add("unread", v->unread));
 	}
 	remove_file(path);
 }
@@ -737,45 +737,45 @@ CIV3_RULE_TEST("files", "biq_version_read", "0x005e8180", test_version_read);
 // put back after a case's load.
 class KeptScenario {
 public:
-	explicit KeptScenario() : s_(the_scenario()), w_(the_map().world()) {
-		const BiqVersion v = s_.version();
-		version_ = {v.unread(), v.unknown_4(), v.unknown_8(), v.major(), v.minor()};
-		title_ = v.title().view();
-		description_ = v.description().view();
-		old_format_ = s_.old_format();
-		biq_size_ = s_.biq_size();
-		load_path_ = s_.load_path().view();
-		for (uint32_t k = 0; k < 5; ++k) sections_.push_back(s_.sections_loaded()[k]);
-		for (const Field<int32_t>& f : world_fields()) world_.push_back(f.get());
+	explicit KeptScenario() : s_(&the_scenario()), w_(&the_map().world) {
+		BiqVersion* v = &s_->version;
+		version_ = {v->unread, v->unknown_4, v->unknown_8, v->major, v->minor};
+		title_ = v->title.view();
+		description_ = v->description.view();
+		old_format_ = s_->old_format;
+		biq_size_ = s_->biq_size;
+		load_path_ = s_->load_path.view();
+		for (uint32_t k = 0; k < 5; ++k) sections_.push_back(s_->sections_loaded[k]);
+		for (const int32_t* f : world_fields()) world_.push_back(*f);
 	}
 	~KeptScenario() {
-		const BiqVersion v = s_.version();
-		v.unread() = version_[0];
-		v.unknown_4() = version_[1];
-		v.unknown_8() = version_[2];
-		v.major() = version_[3];
-		v.minor() = version_[4];
-		v.title().assign_padded(title_);
-		v.description().assign_padded(description_);
-		s_.old_format() = old_format_;
-		s_.biq_size() = biq_size_;
-		s_.load_path().assign_padded(load_path_);
-		for (uint32_t k = 0; k < 5; ++k) s_.sections_loaded()[k] = sections_[k];
-		const std::vector<Field<int32_t>> fields = world_fields();
-		for (size_t k = 0; k < fields.size(); ++k) fields[k].set(world_[k]);
+		BiqVersion* v = &s_->version;
+		v->unread = version_[0];
+		v->unknown_4 = version_[1];
+		v->unknown_8 = version_[2];
+		v->major = version_[3];
+		v->minor = version_[4];
+		v->title.assign_padded(title_);
+		v->description.assign_padded(description_);
+		s_->old_format = old_format_;
+		s_->biq_size = biq_size_;
+		s_->load_path.assign_padded(load_path_);
+		for (uint32_t k = 0; k < 5; ++k) s_->sections_loaded[k] = sections_[k];
+		const std::vector<int32_t*> fields = world_fields();
+		for (size_t k = 0; k < fields.size(); ++k) *fields[k] = world_[k];
 	}
 	KeptScenario(const KeptScenario&) = delete;
 	KeptScenario& operator=(const KeptScenario&) = delete;
 
-	std::vector<Field<int32_t>> world_fields() const {
-		return {w_.aridity(), w_.final_aridity(), w_.chosen_barbarian_activity(), w_.barbarian_activity(),
-		        w_.landmass(), w_.final_landmass(), w_.ocean_coverage(), w_.final_ocean_coverage(),
-		        w_.temperature(), w_.final_temperature(), w_.age(), w_.final_age(), w_.world_size()};
+	std::vector<int32_t*> world_fields() const {
+		return {&w_->aridity, &w_->final_aridity, &w_->chosen_barbarian_activity, &w_->barbarian_activity,
+		        &w_->landmass, &w_->final_landmass, &w_->ocean_coverage, &w_->final_ocean_coverage,
+		        &w_->temperature, &w_->final_temperature, &w_->age, &w_->final_age, &w_->world_size};
 	}
 
 private:
-	Scenario s_;
-	WorldCharacteristics w_;
+	Scenario* s_;
+	WorldCharacteristics* w_;
 	std::vector<uint32_t> version_;
 	std::string title_, description_;
 	uint8_t old_format_;
@@ -792,7 +792,7 @@ private:
 void test_load_file(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const KeptScenario kept;
-	const Scenario s = the_scenario();
+	Scenario* s = &the_scenario();
 	const std::string path = R"(Saves\RuleTest\rule-load.biq)";
 	const ScratchString name(path);
 	Scratch<uint32_t> none(0);
@@ -806,7 +806,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const uint32_t major : {12u, 13u}) {
 		const int32_t r = load("BICQ" + version_section(major, 8, "Rule Version"), 0, 0);
 		h.check("scenario_load_file", "0x00594290", "major_" + std::to_string(major), Record().add("result", r)
-		        .add("major", s.version().major().get()).add("title", s.version().title().view()));
+		        .add("major", s->version.major).add("title", s->version.title.view()));
 	}
 	{
 		// A CULT section that the mask does not want, of one record of 4
@@ -814,17 +814,17 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const std::string cult = "CULT" + le32(1) + le32(0) + le32(1) + le32(4) + le32(0x12345678);
 		const int32_t r = load("BICQ" + version_section(3, 0, "First") + cult + version_section(3, 0, "Second"), 0, 0);
 		h.check("scenario_load_file", "0x00594290", "old_culture_skipped", Record().add("result", r)
-		        .add("major", s.version().major().get()).add("title", s.version().title().view()));
+		        .add("major", s->version.major).add("title", s->version.title.view()));
 	}
 	{
 		// The twelve settings and no size.
 		std::string wchr = "WCHR" + le32(1) + le32(48);
 		for (uint32_t k = 0; k < 12; ++k) wchr += le32(k % 3);
 		const int32_t r = load("BICQ" + version_section(12, 8, "World") + wchr, 0, 0xffffffffu);
-		const WorldCharacteristics w = the_map().world();
+		WorldCharacteristics* w = &the_map().world;
 		h.check("scenario_read_world_characteristics", "0x00596ef0", "without_size", Record().add("result", r)
-		        .add("aridity", w.aridity().get()).add("final_age", w.final_age().get())
-		        .add("world_size", w.world_size().get()));
+		        .add("aridity", w->aridity).add("final_age", w->final_age)
+		        .add("world_size", w->world_size));
 	}
 	(void)none;
 	remove_file(path);
@@ -834,15 +834,15 @@ CIV3_RULE_TEST("files", "scenario_load_file", "0x00594290", test_load_file);
 
 // ------------------------------------------------------------ the scenario lists
 
-std::string list_names(const NameList list) {
+std::string list_names(NameList* list) {
 	std::string s;
-	list.rewind();
-	for (int32_t i = 0; i < list.count(); ++i) {
-		if (list.first()) {
-			s += std::string(chars(list.current().name().get().as<char>())) + "#" +
-			     std::to_string(list.at_cursor().id().get()) + ";";
+	list->rewind();
+	for (int32_t i = 0; i < list->count; ++i) {
+		if (list->first) {
+			s += std::string(chars(list->current()->name.as<char>())) + "#" +
+			     std::to_string(list->at_cursor()->id) + ";";
 		}
-		list.advance();
+		list->advance();
 	}
 	return s;
 }
@@ -863,25 +863,25 @@ h.load_save("saves/rome_multiplayer.SAV");
 	crt::_mkdir(folder.ptr());
 	{
 		const ScratchView<ScenarioScreen> storage{};
-		const ScenarioScreen screen = ui::scenario_screen_construct(storage.view(), 1);
+		ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 1);
 		ui::scenario_screen_load_labels(screen);
 		ui::scenario_screen_load_art(screen);
 		scenario_list::fill(screen);
 		// The second list's files of the player, and how many it has.
-		const std::string bix = list_names(civ3::scenario_bix_files());
+		const std::string bix = list_names(&civ3::scenario_bix_files());
 		std::string players;
 		for (size_t at = bix.find("Rule "); at != std::string::npos; at = bix.find("Rule ", at + 1))
 			players += bix.substr(at, bix.find(';', at) - at) + ";";
-		const Record lists = Record().add("biq", list_names(civ3::scenario_biq_files()))
-		                         .add("bix_count", civ3::scenario_bix_files().count().get()).add("bix_players", players);
+		const Record lists = Record().add("biq", list_names(&civ3::scenario_biq_files()))
+		                         .add("bix_count", civ3::scenario_bix_files().count).add("bix_players", players);
 		h.check("scenario_lists_fill", "0x0059dd50", "players_files", lists);
-		const Scenario s = the_scenario();
-		engine::window_create(screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u, Window::none(), Window::none(), engine::WindowFrameMetrics::none());
+		Scenario* s = &the_scenario();
+		engine::window_create(&screen->form, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		ui::scenario_screen_make_buttons(screen);
 		scenario_list::show(screen);
 		h.check("scenario_screen_list", "0x0059d220", "latest_in_other_case", Record()
-		        .add("rows", screen.list().base().rows().count().get())
-		        .add("selected", screen.list().base().selected().get()).add("path", screen.path().view()));
+		        .add("rows", screen->list.base()->rows.count)
+		        .add("selected", screen->list.base()->selected).add("path", screen->path.view()));
 		ui::scenario_screen_end(screen);
 		ui::scenario_screen_destruct(screen);
 	}
@@ -889,16 +889,16 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// without scenario files leaves them: no row to select.
 	{
 		const ScratchView<ScenarioScreen> storage{};
-		const ScenarioScreen screen = ui::scenario_screen_construct(storage.view(), 0);
+		ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 0);
 		ui::scenario_screen_load_labels(screen);
 		ui::scenario_screen_load_art(screen);
-		const Scenario s = the_scenario();
-		engine::window_create(screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u, Window(0), Window(0), engine::WindowFrameMetrics(0));
+		Scenario* s = &the_scenario();
+		engine::window_create(&screen->form, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		ui::scenario_screen_make_buttons(screen);
 		scenario_list::show(screen);
 		h.check("scenario_screen_list", "0x0059d220", "no_files", Record()
-		        .add("rows", screen.list().base().rows().count().get())
-		        .add("selected", screen.list().base().selected().get()).add("path", screen.path().view()));
+		        .add("rows", screen->list.base()->rows.count)
+		        .add("selected", screen->list.base()->selected).add("path", screen->path.view()));
 		ui::scenario_screen_end(screen);
 		ui::scenario_screen_destruct(screen);
 	}
@@ -915,11 +915,11 @@ CIV3_RULE_TEST("files", "scenario_lists_fill", "0x0059dd50", test_scenario_lists
 void test_conquests_find(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<ScenarioScreen> storage{};
-	const ScenarioScreen screen = ui::scenario_screen_construct(storage.view(), 0);
+	ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 0);
 	const auto find = [&](const char* case_name, std::string_view name) {
 		const ScratchString text(name);
 		const bool found = scenario_list::find(screen, text.ptr());
-		h.check(case_name, Record().add("found", found).add("path", screen.path().view()));
+		h.check(case_name, Record().add("found", found).add("path", screen->path.view()));
 	};
 	find("first", "Fall of Rome");
 	const std::string added = R"(Conquests\0 Rule Fall of Rome.biq)";
@@ -950,15 +950,15 @@ CIV3_RULE_TEST("files", "min_install", "0x0054c8c0", test_min_install);
 // (terrain_write, 0x005e8ef0).
 void test_write_rules(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const Scenario s = the_scenario();
+	Scenario* s = &the_scenario();
 	// load_sequence passes this five-word mask when it reloads just the rules.
-	const decltype(ScenarioLayout::sections_loaded) sections = {UINT32_MAX};
+	const decltype(Scenario::sections_loaded) sections = {UINT32_MAX};
 	const ScratchString rules(R"(C:\Civ3\civ3mod.bic)");
 	h.require(scenario::reload(s, rules.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
 	          "The installed Civ3 rules load");
 	const auto unknowns = [&] {
 		std::string v;
-		for (int32_t i = 0; i < s.terrain_count(); ++i) v += std::to_string(s.terrains()[static_cast<uint32_t>(i)].unknown_80().get()) + ",";
+		for (int32_t i = 0; i < s->terrain_count; ++i) v += std::to_string(s->terrains[static_cast<uint32_t>(i)].unknown_80) + ",";
 		return v;
 	};
 	const std::string before = unknowns();
@@ -982,7 +982,7 @@ CIV3_RULE_TEST("files", "terrain_write", "0x005e8ef0", test_write_rules);
 // name, so the empty file of the failed explosion stays.
 void test_load_sequence(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const Scenario s = the_scenario();
+	Scenario* s = &the_scenario();
 	const std::string path = R"(Saves\RuleTest\Rule Long.biq)";
 	std::string record = le32(0x2d0) + le32(0) + le32(0) + le32(12) + le32(8) + std::string(640, 'D');
 	std::string title = "Rule Long";
@@ -999,7 +999,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const std::string& temp : temps) remove_file(temp);
 	remove_file(path);
 	h.check("scenario_load_sequence", "0x0059ab50", "description_fills_record", Record().add("result", r)
-	        .add("temp_left", left).add("terrains", s.terrain_count()));
+	        .add("temp_left", left).add("terrains", s->terrain_count));
 }
 
 CIV3_RULE_TEST("files", "scenario_load_sequence", "0x0059ab50", test_load_sequence);
@@ -1012,11 +1012,11 @@ CIV3_RULE_TEST("files", "scenario_load_sequence", "0x0059ab50", test_load_sequen
 void test_surface_init(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<Surface> storage{};
-	const Surface s = engine::surface_construct(storage.view());
+	Surface* s = engine::surface_construct(storage.view());
 	const uint32_t first = engine::surface_init(s, 0x80u, 0x80u, 0u, 1u, 0u, 0u);
-	const uint32_t given = s.jgl_flags();
+	const uint32_t given = s->jgl_flags;
 	const uint32_t second = engine::surface_init(s, 0x20u, 0x20u, 0u, 0u, 0u, 0u);
-	const uint32_t kept = s.jgl_flags();
+	const uint32_t kept = s->jgl_flags;
 	engine::surface_destruct(s);
 	h.check("flags_1_then_0", Record().add("first", first).add("given", given).add("second", second)
 	        .add("kept", kept));
@@ -1031,16 +1031,16 @@ CIV3_RULE_TEST("files", "surface_init", "0x005fc710", test_surface_init);
 // one, and the player takes the first.
 void test_start_embassy(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
-	const int32_t me = the_main_screen().screen_player();
-	const Player persia = player(static_cast<uint32_t>(me));
-	const Espionage diplomat = persia.espionage()[0];
+	const int32_t me = the_main_screen().screen_player;
+	Player* persia = player(static_cast<uint32_t>(me));
+	Espionage* diplomat = &persia->espionage[0];
 	h.set_game_rng(0x2468ace0);
 	h.set_crt_rng(0x2468ace0);
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
-	const bool started = espionage::start_embassy(diplomat, me, gaddr<EspionageChoice>{});
+	const bool started = espionage::start_embassy(diplomat, me, nullptr);
 	std::string embassies;
 	for (uint32_t j = 1; j < Player::count; ++j)
-		embassies += std::to_string(persia.contact()[j].get()) + ",";
+		embassies += std::to_string(persia->contact[j]) + ",";
 	h.check("first_choice", Record().add("me", me).add("started", started).add("contact", embassies)
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 }

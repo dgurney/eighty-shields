@@ -24,15 +24,15 @@ int32_t span(bool wraps, int32_t size, int32_t a, int32_t b) {
 
 namespace civ3::map {
 
-Tile tile_unchecked(Map map, int32_t index) { return *map.tiles()[static_cast<uint32_t>(index)]; }
+Tile* tile_unchecked(Map* map, int32_t index) { return &*map->tiles[index]; }
 
 // The original computes tile_at's index and calls the next slot.
-Tile tile_xy(Map map, int32_t x, int32_t y) {
-	return map.tile_unchecked(tile_index(map, x, y));
+Tile* tile_xy(Map* map, int32_t x, int32_t y) {
+	return map->tile_unchecked(tile_index(map, x, y));
 }
 
 // Unchecked.
-Continent continent_at(Map map, int32_t index) { return map.continents()[static_cast<uint32_t>(index)]; }
+Continent* continent_at(Map* map, int32_t index) { return &map->continents[index]; }
 
 // Ring r is the 8r tiles r moves away, a diamond whose corners are 2r
 // north, east, south and west, (0, -2r), (2r, 0), (0, 2r) and (-2r, 0). Its
@@ -79,12 +79,12 @@ void neighbor_offset(int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
 	if (p == r8) return set(0 - r2, 0);
 }
 
-int32_t distance_x(Map map, int32_t x1, int32_t x2) {
-	return span(map.wrap_flags() & Map::wraps_x, map.width(), x1, x2);
+int32_t distance_x(Map* map, int32_t x1, int32_t x2) {
+	return span(map->wrap_flags & Map::wraps_x, map->width, x1, x2);
 }
 
-int32_t distance_y(Map map, int32_t y1, int32_t y2) {
-	return span(map.wrap_flags() & Map::wraps_y, map.height(), y1, y2);
+int32_t distance_y(Map* map, int32_t y1, int32_t y2) {
+	return span(map->wrap_flags & Map::wraps_y, map->height, y1, y2);
 }
 
 // A move goes one tile diagonally, which is 1 along both x and y, or 2 along
@@ -93,31 +93,31 @@ int32_t distance_y(Map map, int32_t y1, int32_t y2) {
 // smaller, give or take the rounding of the original's halvings (towards
 // zero). Each difference is made positive again after the wrap, which only
 // a negative size leaves negative.
-int32_t distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-	const uint32_t wraps = map.wrap_flags();
-	const int32_t dx = civ3::wrapping_abs(span(wraps & Map::wraps_x, map.width(), x1, x2));
-	const int32_t dy = civ3::wrapping_abs(span(wraps & Map::wraps_y, map.height(), y1, y2));
+int32_t distance(Map* map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	const uint32_t wraps = map->wrap_flags;
+	const int32_t dx = civ3::wrapping_abs(span(wraps & Map::wraps_x, map->width, x1, x2));
+	const int32_t dy = civ3::wrapping_abs(span(wraps & Map::wraps_y, map->height, y1, y2));
 	const int32_t longer = dx > dy ? dx : dy, shorter = dx < dy ? dx : dy;
 	return longer - ((dx + dy) / 2 - shorter + 1) / 2;
 }
 
 // Half the sum of the two distances, each the short way round where the map
 // wraps that way; the sum wraps, and halves towards zero.
-int32_t distance_sum(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-	const uint32_t wraps = map.wrap_flags();
-	return (span(wraps & Map::wraps_x, map.width(), x1, x2) + span(wraps & Map::wraps_y, map.height(), y1, y2)) / 2;
+int32_t distance_sum(Map* map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	const uint32_t wraps = map->wrap_flags;
+	return (span(wraps & Map::wraps_x, map->width, x1, x2) + span(wraps & Map::wraps_y, map->height, y1, y2)) / 2;
 }
 
 // The offset taken the shorter way round, whether or not the map wraps
 // that way, then its number among the first `limit`.
-int32_t neighbor_index(Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit) {
+int32_t neighbor_index(Map* map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit) {
 	const auto around = [](int32_t d, int32_t size) {
 		if (d > size / 2) return d - size;
 		if (d < -(size / 2)) return d + size;
 		return d;
 	};
-	const int32_t dx = around(x2 - x, map.width());
-	const int32_t dy = around(y2 - y, map.height());
+	const int32_t dx = around(x2 - x, map->width);
+	const int32_t dy = around(y2 - y, map->height);
 	return neighbor_index_of_offset(dx, dy, limit);
 }
 
@@ -125,14 +125,14 @@ int32_t neighbor_index(Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, in
 // x by the map's width and y by its height less one, as the original
 // divides them. Answers 1 for a place off the map, which writes nothing.
 int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height) {
-	const Map map = the_map();
-	const uint32_t wraps = map.wrap_flags();
-	x = civ3::map::wrap_coord(x, map.width(), wraps & Map::wraps_x);
-	y = civ3::map::wrap_coord(y, map.height(), wraps & Map::wraps_y);
+	Map* map = &the_map();
+	const uint32_t wraps = map->wrap_flags;
+	x = civ3::map::wrap_coord(x, map->width, wraps & Map::wraps_x);
+	y = civ3::map::wrap_coord(y, map->height, wraps & Map::wraps_y);
 	if (!in_bounds(map, x, y)) return 1;
-	civ3::deref(out_x) = (x * width) / map.width();
+	civ3::deref(out_x) = (x * width) / map->width;
 	// A map of one row divides by zero, as the original's idiv does.
-	const int32_t rows = map.height() - 1;
+	const int32_t rows = map->height - 1;
 	if (!rows) civ3::divide_error("map_minimap_place");
 	civ3::deref(out_y) = (y * height) / rows;
 	return 0;
@@ -146,9 +146,9 @@ int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t>
 // first quotient in width's slot, which no caller reads; it reads the
 // results back from their pointers, as this does.
 int32_t minimap_tile(int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y) {
-	const Map map = the_map();
-	const int32_t across = map.width() * px * height;
-	const int32_t down = (map.height() - 1) * py * width;
+	Map* map = &the_map();
+	const int32_t across = map->width * px * height;
+	const int32_t down = (map->height - 1) * py * width;
 	const int32_t d = width * height * 2;
 	const int32_t half = d / 2;
 	if (!d) civ3::divide_error("map_minimap_tile");
@@ -161,35 +161,35 @@ int32_t minimap_tile(int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t
 	const int32_t b = quotient(down + across + half, rem_y);
 	civ3::deref(out_x) = b + a;
 	civ3::deref(out_y) = b - a;
-	if (civ3::deref(out_x).get() >= map.width()) civ3::deref(out_x) = civ3::deref(out_x).get() - map.width();
+	if (civ3::deref(out_x).get() >= map->width) civ3::deref(out_x) = civ3::deref(out_x).get() - map->width;
 	if (rem_x && civ3::deref(rem_x).get() < 0) civ3::deref(rem_x) = civ3::deref(rem_x).get() + d;
 	if (rem_y && civ3::deref(rem_y).get() < 0) civ3::deref(rem_y) = civ3::deref(rem_y).get() + d;
 	const int32_t x = civ3::deref(out_x).get(), y = civ3::deref(out_y).get();
-	return x >= 0 && x < map.width() && y >= 0 && y < map.height() ? 0 : 1;
+	return x >= 0 && x < map->width && y >= 0 && y < map->height ? 0 : 1;
 }
 
 // The unit the tile units' list holds first at (x, y), its next in `next`
 // where that is not null; -1 off the map, which writes nothing.
 int32_t first_unit_at(int32_t x, int32_t y, gaddr<int32_t> next) {
-	const Map map = the_map();
+	Map* map = &the_map();
 	if (!in_bounds(map, x, y)) return -1;
-	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
+	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	const Tile t = tile(map, static_cast<int32_t>(index));
-	const auto unit = static_cast<int32_t>(t.get_unit());
-	return tile_units::get(the_tile_units(), unit, next);
+	Tile* t = tile(map, static_cast<int32_t>(index));
+	const auto unit = static_cast<int32_t>(t->get_unit());
+	return tile_units::get(&the_tile_units(), unit, next);
 }
 
 // The original inlines tile_at, after checking the bounds, and the city
 // list's lookup.
-City city_at(int32_t x, int32_t y) {
-	const Map map = the_map();
-	if (!in_bounds(map, x, y)) return City::none();
-	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
+City* city_at(int32_t x, int32_t y) {
+	Map* map = &the_map();
+	if (!in_bounds(map, x, y)) return nullptr;
+	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	const Tile t = tile(map, static_cast<int32_t>(index));
-	const int16_t id = static_cast<int16_t>(t.get_city());
-	return find_city(the_city_list(), id);
+	Tile* t = tile(map, static_cast<int32_t>(index));
+	const int16_t id = static_cast<int16_t>(t->get_city());
+	return find_city(&the_city_list(), id);
 }
 
 } // namespace civ3::map

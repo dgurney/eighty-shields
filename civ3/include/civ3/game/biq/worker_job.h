@@ -8,7 +8,7 @@
 
 namespace civ3::biq {
 
-struct WorkerJobLayout {
+struct WorkerJob {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	FixedString<32> name;              // 0x04
 	FixedString<32> civilopedia_entry; // 0x24
@@ -16,17 +16,6 @@ struct WorkerJobLayout {
 	int32_t required_tech;             // 0x48, a TECH index or -1
 	int32_t required_resources[2];     // 0x4c, GOOD indices or -1, one field of the reader's
 	FixedString<32> order;             // 0x54
-};
-static_assert(offsetof(WorkerJobLayout, name) == 0x04);
-static_assert(offsetof(WorkerJobLayout, civilopedia_entry) == 0x24);
-static_assert(offsetof(WorkerJobLayout, turns) == 0x44);
-static_assert(offsetof(WorkerJobLayout, required_tech) == 0x48);
-static_assert(offsetof(WorkerJobLayout, required_resources) == 0x4c);
-static_assert(offsetof(WorkerJobLayout, order) == 0x54);
-static_assert(sizeof(WorkerJobLayout) == 0x74);
-
-struct WorkerJob : View<WorkerJob, WorkerJobLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("TFRM");
 	CIV3_FIELDS(unread, name, civilopedia_entry, turns, required_tech, required_resources, order)
 
@@ -40,15 +29,22 @@ struct WorkerJob : View<WorkerJob, WorkerJobLayout> {
 		airfield, radar_tower, outpost, barricade,
 	};
 };
+static_assert(offsetof(WorkerJob, name) == 0x04);
+static_assert(offsetof(WorkerJob, civilopedia_entry) == 0x24);
+static_assert(offsetof(WorkerJob, turns) == 0x44);
+static_assert(offsetof(WorkerJob, required_tech) == 0x48);
+static_assert(offsetof(WorkerJob, required_resources) == 0x4c);
+static_assert(offsetof(WorkerJob, order) == 0x54);
+static_assert(sizeof(WorkerJob) == 0x74);
 
 namespace worker_job {
 
-WorkerJob construct(WorkerJob r);
-int32_t read(WorkerJob r, gaddr<CrtFile> file);
+WorkerJob* construct(WorkerJob* r);
+int32_t read(WorkerJob* r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(WorkerJob r, gaddr<CrtFile> file);
+int32_t write(WorkerJob* r, gaddr<CrtFile> file);
 
 } // namespace worker_job
 

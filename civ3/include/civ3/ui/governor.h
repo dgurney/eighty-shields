@@ -26,30 +26,27 @@ namespace civ3 {
 // governor_picker_vtable): a picker that knows which of the dialog's rows
 // and columns it is, whose open (slot 0) and choice (slot 8) are the
 // dialog's.
-struct GovernorPickerLayout {
-	embed<Picker> base;              // 0x0000, the Picker
+struct GovernorPicker {
+	Picker base;              // 0x0000, the Picker
 	// The control's id: of the General tab's choices 0 to 6 and of their
 	// cities 7 to 13, of the Production tab's choices 14 to 28 and of their
 	// cities 29 to 43; 0 from the constructor.
 	int32_t id;                        // 0x34bc
-};
-
-struct GovernorPicker : View<GovernorPicker, GovernorPickerLayout> {
-	using View::View;
 	CIV3_FIELDS(base, id)
 
-	Picker picker() const { return as<Picker>(); }
+	Picker* picker() const { return civ3::cast<Picker*>(this); }
 
-	static constexpr uint32_t size = sizeof(GovernorPickerLayout);
+	static const uint32_t size;
 };
+inline constexpr uint32_t GovernorPicker::size = sizeof(GovernorPicker);
 
 // The dialog (constructor 0x0053ab00, vtables 0x0066ce90 and, of its
 // surface, 0x0066ce78), 0x943d8 bytes: the global `governor`, whose dialog
 // only the city screen and the main screen open.
-struct GovernorLayout {
-	embed<Form> form;                  // 0x00000
-	embed<CheckBox> defaults_box;      // 0x00574, "Default Setting for New Cities"
-	embed<Sprite> sprite_c08;          // 0x00c08, which the constructor constructs and nothing draws
+struct Governor {
+	Form form;                  // 0x00000
+	CheckBox defaults_box;      // 0x00574, "Default Setting for New Cities"
+	Sprite sprite_c08;          // 0x00c08, which the constructor constructs and nothing draws
 	int32_t city;                      // 0x00c34, the city's id (governor_city), which the callers set
 	// The tab under the pointer (Tab, or 0 for none) and the one the last
 	// refresh was asked for; the button under it (Button) and the OK and
@@ -64,8 +61,8 @@ struct GovernorLayout {
 	// The General tab's pickers, by row: the choices in 0 to 6 and their
 	// cities in 7 to 13; and the Production tab's, the choices in 0 to 14
 	// and their cities in 15 to 29.
-	embed<GovernorPicker> general_pickers[14];     // 0x031e4
-	embed<GovernorPicker> production_pickers[30];  // 0x31464
+	GovernorPicker general_pickers[14];     // 0x031e4
+	GovernorPicker production_pickers[30];  // 0x31464
 	// What each shows: the General tab's 0 No or 1 Yes, the Production
 	// tab's 0 Never, 1 Sometimes or 2 Often, and their cities' Scope.
 	int32_t general[14];               // 0x942e4
@@ -73,13 +70,10 @@ struct GovernorLayout {
 	int32_t open_picker;               // 0x94394, the id of the picker shown open, or -1
 	// Where the tabs' names and the buttons are, their right and bottom
 	// edges inside.
-	embed<UiRect> general_tab_rect;    // 0x94398
-	embed<UiRect> production_tab_rect; // 0x943a8
-	embed<UiRect> ok_rect;             // 0x943b8
-	embed<UiRect> close_rect;          // 0x943c8
-};
-struct Governor : View<Governor, GovernorLayout> {
-	using View::View;
+	UiRect general_tab_rect;    // 0x94398
+	UiRect production_tab_rect; // 0x943a8
+	UiRect ok_rect;             // 0x943b8
+	UiRect close_rect;          // 0x943c8
 	CIV3_FIELDS(form, defaults_box, sprite_c08, city, hover_tab, hover_tab_shown, hover_button, ok_sprite, close_sprite,
 	            texts, tab, general_pickers, production_pickers, general, production, open_picker, general_tab_rect,
 	            production_tab_rect, ok_rect, close_rect)
@@ -111,68 +105,68 @@ namespace ui {
 // destructor for an unwinding, which the game never does), then its
 // vtables. Its `this`. The static constructor (0x0053aad0) constructs the
 // global `governor` with it and gives atexit its destructor (0x0053aaf0).
-Governor governor_construct(Governor self);
+Governor* governor_construct(Governor* self);
 // Its destructor (0x0053b6b0): its vtables, its pickers' destructors, the
 // last first, its sprite's, its check box's, then its form's.
-void governor_destruct(Governor self);
+void governor_destruct(Governor* self);
 // The picker open closed (0x0053dff0), and none open; the callers call it
 // only where one is (open_picker is not -1), the ids of the pickers being
 // 0 to 43.
-void governor_close_picker(Governor self);
+void governor_close_picker(Governor* self);
 // The dialog's picker's constructor (0x0053e0a0): the picker's, then its
 // vtable, and its id 0. Its `this`.
-GovernorPicker governor_picker_construct(GovernorPicker self);
+GovernorPicker* governor_picker_construct(GovernorPicker* self);
 
 // governor_open (0x0053b5c0): the dialog set up for its city, opened and
 // run, the popups closed first.
-void governor_open(Governor self);
+void governor_open(Governor* self);
 // Its set-up (0x0053abe0): the background read and let go, its window, its
 // texts from labels.txt, its buttons' places, the city's settings, its
 // pickers made, each showing its setting, and the check box.
-void governor_setup(Governor self);
+void governor_setup(Governor* self);
 // The city's settings read into the pickers' (0x0053c1a0): its governor's
 // bits, and for each kind of build Never, Often or Sometimes; the cities
 // columns this city.
-void governor_read_city(Governor self);
+void governor_read_city(Governor* self);
 // The settings applied (0x0053c820) to the city `city_id` of `player` and
 // to the cities their columns name, then to the new game's defaults where
 // the check box is checked and the player is the person on the screen.
 // `general` and `production` are the arrays the dialog's pickers show
 // (governor's; a network message's copy for a city of another person).
-void governor_apply(Governor self, int32_t city_id, int32_t player, gaddr<int32_t> general, gaddr<int32_t> production);
+void governor_apply(Governor* self, int32_t city_id, int32_t player, gaddr<int32_t> general, gaddr<int32_t> production);
 // The dialog drawn (slot 0x58): the frame, the title and tabs, the rows'
 // names and the buttons, and its pickers shown.
-void governor_draw(Governor self);
+void governor_draw(Governor* self);
 // The title and the tabs' names drawn (0x0053b780), and the tabs' places
 // kept for the pointer.
-void governor_draw_tabs(Governor self);
+void governor_draw_tabs(Governor* self);
 // The rows' names of the tab shown drawn (0x0053bf30), the check box
 // refreshed and its text drawn.
-void governor_draw_labels(Governor self);
+void governor_draw_labels(Governor* self);
 // The pickers of the tab shown (0x0053de60): every one's field closed, then
 // those of the tab reset to their settings.
-void governor_show_pickers(Governor self);
+void governor_show_pickers(Governor* self);
 // The pointer moved (slot 0x6c): the tab and the button under it.
-void governor_on_move(Governor self, int32_t x, int32_t y);
+void governor_on_move(Governor* self, int32_t x, int32_t y);
 // The left button (slot 0x74): the open picker closed, a tab chosen, or OK
 // or close pressed.
-void governor_on_left(Governor self, int32_t x, int32_t y);
+void governor_on_left(Governor* self, int32_t x, int32_t y);
 // A key (slot 0x8c): RETURN applies the settings and closes, ESC closes.
-int32_t governor_on_key(Governor self, int32_t character, int32_t key);
+int32_t governor_on_key(Governor* self, int32_t character, int32_t key);
 // A picker opened (its slot 0): the one open before closed, its drop
 // list's frame drawn; picker_open's result.
-uint32_t governor_picker_open(GovernorPicker self);
+uint32_t governor_picker_open(GovernorPicker* self);
 // A picker's choice made (its slot 8): the setting it shows, the dialog
 // refreshed and no picker open.
-void governor_picker_chosen(GovernorPicker self);
+void governor_picker_chosen(GovernorPicker* self);
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
 
-Governor governor_delete(Governor self, uint32_t flags);
-Governor governor_base_delete(Surface surface, uint32_t flags);
+Governor* governor_delete(Governor* self, uint32_t flags);
+Governor* governor_base_delete(Surface* surface, uint32_t flags);
 uint32_t governor_static_initialize();
 void governor_static_destroy();
 

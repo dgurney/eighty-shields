@@ -57,34 +57,34 @@ enum Achievement : uint32_t {
 	at_peace = 0x80000000,           // a treaty of bit 0 or 2 with one (palace_earn_upgrade)
 };
 
-civ3::biq::Resource good_at(int32_t g) {
-	return civ3::the_scenario().resources()[g];
+civ3::biq::Resource* good_at(int32_t g) {
+	return &civ3::the_scenario().resources[g];
 }
 
 } // namespace
 
 namespace civ3::palaces {
 
-int32_t stage(Palace self) {
-	const uint32_t built = self.built();
+int32_t stage(Palace* self) {
+	const uint32_t built = self->built;
 	// Places 1 to 16; the original tests them one by one from 16 down.
 	constexpr uint32_t all = 0x1fffe;
 	if ((built & all) == all) return 3;
 	constexpr uint32_t some = 1u << 3 | 1u << 4 | 1u << 7 | 1u << 8 | 1u << 11 | 1u << 14;
 	if (built & some) return 2;
 	// The original adds them as the machine's integers wrap.
-	const int32_t earned = static_cast<int32_t>(static_cast<uint32_t>(self.levels_to_build().get()) +
-	                                            static_cast<uint32_t>(self.levels_built().get()));
+	const int32_t earned = static_cast<int32_t>(static_cast<uint32_t>(self->levels_to_build) +
+	                                            static_cast<uint32_t>(self->levels_built));
 	return earned > 0 ? 1 : 0;
 }
 
 // A level earned for achievement `a` (a bit), once, and while the levels
 // built and to build are fewer than 32.
-void earn_upgrade(Palace self, uint32_t a) {
-	if (self.achievements() & a) return;
-	if (self.levels_built() + self.levels_to_build() >= most_levels) return;
-	self.levels_to_build() = self.levels_to_build() + 1;
-	self.achievements() = self.achievements() | a;
+void earn_upgrade(Palace* self, uint32_t a) {
+	if (self->achievements & a) return;
+	if (self->levels_built + self->levels_to_build >= most_levels) return;
+	self->levels_to_build = self->levels_to_build + 1;
+	self->achievements = self->achievements | a;
 }
 
 // The levels a player's achievements earn its palace at its turn, each
@@ -94,35 +94,35 @@ void earn_upgrade(Palace self, uint32_t a) {
 // (imported, and in the capital), sizes, level and status, and the others'
 // sizes and status, their levels and their wonders. The original keeps the
 // count of a resource's holders in the player's argument slot.
-void add_levels(Palace self, int32_t player) {
+void add_levels(Palace* self, int32_t player) {
 	int32_t player_slot_storage = player;
 	Local<int32_t> slot = civ3::local_view<int32_t>(player_slot_storage);
-	const Player p = civ3::player(player);
+	Player* p = civ3::player(player);
 	const auto earn = [&](uint32_t a) { earn_upgrade(self, a); };
 	const auto earn_call = [&](uint32_t a) { earn_upgrade(self, a); };
 
 	if (players::gnp(p) > 500) earn(rich);
-	const int32_t culture = p.culture().total();
+	const int32_t culture = p->culture.total;
 	if (culture >= 5000) earn(culture_5000);
 	if (culture >= 10000) earn(culture_10000);
 
 	int32_t cities = 0, great = 0, level_2 = 0, level_3 = 0, level_4 = 0;
 	bool all_celebrate = true;
-	const IdList list = the_city_list();
-	for (int32_t id = 0; id <= list.last(); ++id) {
-		const City city(list.object(id).as<City>());
-		if (!city || int32_t{city.owner()} != player) continue;
+	IdList* list = &the_city_list();
+	for (int32_t id = 0; id <= list->last; ++id) {
+		City* city(civ3::cast<City*>(list->object(id)));
+		if (!city || int32_t{city->owner} != player) continue;
 		++cities;
-		const int32_t size = city.population().size(), level = city.culture_level();
-		const auto capital_of = [&] { return city.id() == civ3::player(city.owner()).capital(); };
-		const bool celebrating = (city.status() & City::celebrating) != 0;
+		const int32_t size = city->population.size, level = city->culture_level;
+		const auto capital_of = [&] { return city->id == civ3::player(city->owner)->capital; };
+		const bool celebrating = (city->status & City::celebrating) != 0;
 		if (capital_of()) {
 			bool luxuries = true, has_luxuries = true, strategics = true, has_strategics = true;
-			for (int32_t g = 0; g < civ3::the_scenario().resource_count(); ++g) {
+			for (int32_t g = 0; g < civ3::the_scenario().resource_count; ++g) {
 				const bool luxury = static_cast<uint8_t>(civ3::biq::resource::is_luxury(good_at(g))) != 0;
 				if (!luxury && !static_cast<uint8_t>(civ3::biq::resource::is_strategic(good_at(g)))) continue;
 				if (!players::imports_resource(p, g)) (luxury ? luxuries : strategics) = false;
-				if (!(city.resources() & civ3::bit(g))) (luxury ? has_luxuries : has_strategics) = false;
+				if (!(city->resources & civ3::bit(g))) (luxury ? has_luxuries : has_strategics) = false;
 			}
 			if (luxuries) earn(capital_luxuries);
 			if (has_luxuries) earn(capital_has_luxuries);
@@ -143,74 +143,74 @@ void add_levels(Palace self, int32_t player) {
 		if (level >= 3) ++level_3;
 		if (level >= 4) ++level_4;
 		int32_t wonders = 0;
-		for (int32_t b = 0; b < civ3::the_scenario().building_count(); ++b) {
+		for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 			if (!cities::has_improvement(city, b, true)) continue;
-			const uint32_t kind = civ3::the_scenario().buildings()[b].characteristics();
+			const uint32_t kind = civ3::the_scenario().buildings[b].characteristics;
 			if ((kind & biq::Building::wonder) == biq::Building::wonder) ++wonders, ++great;
 			else if ((kind & biq::Building::small_wonder) == biq::Building::small_wonder) ++wonders;
 		}
 		if (wonders >= 5) earn(capital_of() ? capital_wonders : city_wonders);
 	}
-	if (cities >= 2 && p.difficulty() == 2) earn(culture_10000);
+	if (cities >= 2 && p->difficulty == 2) earn(culture_10000);
 	if (great > 10) earn(many_wonders);
 	if (all_celebrate && cities > 5) earn(all_celebrating);
 	if (level_2 > 20) earn(cities_level_2);
 	if (level_3 > 10) earn(cities_level_3);
 	if (level_4 > 10) earn(cities_level_4);
-	if (p.tiles_discovered() ==
-	    int32_t{the_map().tile_count()})
+	if (p->tiles_discovered ==
+	    int32_t{the_map().tile_count})
 		earn(world_discovered);
 
 	for (int32_t q = 0; q < int32_t{Player::count}; ++q) {
-		const int32_t id = civ3::player(q).id();
-		if (!(the_game().player_bits() & civ3::bit(id)) || q == player || id == 0) continue;
-		const uint32_t treaty = p.treaties()[q].get();
+		const int32_t id = civ3::player(q)->id;
+		if (!(the_game().player_bits & civ3::bit(id)) || q == player || id == 0) continue;
+		const uint32_t treaty = p->treaties[q];
 		if ((treaty & 4) || (treaty & 1)) earn_call(at_peace);
-		if (p.alliances()[q]) earn_call(allied);
+		if (p->alliances[q]) earn_call(allied);
 	}
 
-	for (int32_t g = 0; g < civ3::the_scenario().resource_count(); ++g) {
+	for (int32_t g = 0; g < civ3::the_scenario().resource_count; ++g) {
 		if (!civ3::biq::resource::is_tradable(good_at(g))) continue;
 		slot = 0;
 		if (players::count_resource_spare(p, g) != 0) continue;
 		if (players::imports_resource(p, g)) slot = 1;
-		slot = static_cast<int32_t>(static_cast<uint32_t>(slot) + p.spare_resources()[g].get());
+		slot = static_cast<int32_t>(static_cast<uint32_t>(slot) + p->spare_resources[g]);
 		if (players::count_resource_offers(p, g) != 0) {
 			for (int32_t q = 0; q < int32_t{Player::count}; ++q) {
-				if (!civ3::game::player_in_game(civ3::player(q).id())) continue;
-				if (p.unknown_1614()[static_cast<uint32_t>(g * 32 + q) * 3]) slot = slot + 1;
+				if (!civ3::game::player_in_game(civ3::player(q)->id)) continue;
+				if (p->unknown_1614[static_cast<int32_t>(static_cast<uint32_t>(g * 32 + q) * 3)]) slot = slot + 1;
 			}
 		}
 		const int32_t held = slot;
-		if (held != 0 && held == map::resource_count(the_map(), g)) earn_call(resource_cornered);
+		if (held != 0 && held == map::resource_count(&the_map(), g)) earn_call(resource_cornered);
 	}
 }
 
-void upgrade(Palace self) {
-	self.levels_offered() = static_cast<int32_t>(static_cast<uint32_t>(self.levels_to_build().get()) +
-	                                             static_cast<uint32_t>(self.levels_built().get()));
+void upgrade(Palace* self) {
+	self->levels_offered = static_cast<int32_t>(static_cast<uint32_t>(self->levels_to_build) +
+	                                             static_cast<uint32_t>(self->levels_built));
 }
 
-bool can_upgrade(Palace self) {
+bool can_upgrade(Palace* self) {
 	// The original adds them as the machine's integers wrap.
-	const int32_t earned = static_cast<int32_t>(static_cast<uint32_t>(self.levels_to_build().get()) +
-	                                            static_cast<uint32_t>(self.levels_built().get()));
-	if (self.levels_offered() >= earned) return false;
+	const int32_t earned = static_cast<int32_t>(static_cast<uint32_t>(self->levels_to_build) +
+	                                            static_cast<uint32_t>(self->levels_built));
+	if (self->levels_offered >= earned) return false;
 	// The view's places, the most parts of a style its last load read, but
 	// at least 17: they are 0 until it first loads (palace_view_init,
 	// 0x0057b524), and the game's Text\PalaceView.txt has 17 of each style.
 	constexpr int32_t least_places = 0x11;
 	int32_t places = civ3::game::the_interface().palace_view_parts();
 	if (places <= least_places) places = least_places;
-	return self.levels_offered() < places;
+	return self->levels_offered < places;
 }
 
-void reset(Palace self) {
-	self.achievements() = 0;
-	for (uint32_t k = 0; k < Palace::count; ++k) self.parts()[k] = -1;
-	self.levels_built() = 0;
-	self.levels_to_build() = 0;
-	self.built() = 0;
+void reset(Palace* self) {
+	self->achievements = 0;
+	for (uint32_t k = 0; k < Palace::count; ++k) self->parts[k] = -1;
+	self->levels_built = 0;
+	self->levels_to_build = 0;
+	self->built = 0;
 }
 
 } // namespace civ3::palaces

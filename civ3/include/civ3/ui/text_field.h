@@ -21,11 +21,11 @@ namespace civ3 {
 // with a vertical scroll bar for its lines, its text in a buffer of the heap
 // that its limit's setter makes (its limit and a byte), its colours and
 // frame, and its caret and selection as offsets into its text.
-struct TextFieldLayout {
+struct TextField {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
-	embed<ScrollBar> scroll_bar;       // 0x0574
+	Form form;                  // 0x0000
+	ScrollBar scroll_bar;       // 0x0574
 	gaddr<int8_t> text;                // 0x1934, or null for a field without one
 	// Whether its text or caret changed since it was painted, which its
 	// paint clears: it scrolls the caret's line into view only then.
@@ -47,20 +47,17 @@ struct TextFieldLayout {
 	int32_t selection;                 // 0x1968, where the selection starts, the caret where there is none
 	int32_t caret;                     // 0x196c, the text's length as its text is set
 	int32_t blink;                     // 0x1970, whether the blinking caret is shown
-	embed<EngineTimer> blink_timer;    // 0x1974, which blinks the caret
-};
-struct TextField : View<TextField, TextFieldLayout> {
-	using View::View;
+	EngineTimer blink_timer;    // 0x1974, which blinks the caret
 	CIV3_FIELDS(form, scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,
 	            frame_light, frame_dark, frame_width, padding, modifiers, flags, selection, caret, blink, blink_timer)
 
-	VptrField vtable() const { return form().window().vtable(); }
+	Vtable& vtable() { return form.window.vtable; }
 	static constexpr uint32_t redraw = 0x124;
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	CIV3_VIRTUAL(redraw_field, redraw, uint32_t())
 	// Its form's surface, and its scroll bar (a ScrollBar).
-	static constexpr uint32_t surface_at = offsetof(FormLayout, surface), scroll_at = offsetof(Layout, scroll_bar);
-	static constexpr uint32_t size = sizeof(TextFieldLayout);
+	static const uint32_t surface_at, scroll_at;
+	static const uint32_t size;
 
 	enum Flag : uint32_t {
 		// Tab from its parent's last control goes on in the parent's own
@@ -71,6 +68,9 @@ struct TextField : View<TextField, TextFieldLayout> {
 	};
 	enum Modifier : uint32_t { shift = 0x1, control = 0x2 };
 };
+inline constexpr uint32_t TextField::surface_at = offsetof(Form, surface);
+inline constexpr uint32_t TextField::scroll_at = offsetof(TextField, scroll_bar);
+inline constexpr uint32_t TextField::size = sizeof(TextField);
 
 namespace ui {
 
@@ -78,27 +78,27 @@ namespace ui {
 // left alone; otherwise the text, cut (in the caller's string, a character
 // at a time from its end) to the field's length, is copied into it, the
 // caret put at its end and the field redrawn.
-void text_field_set_text(TextField self, gaddr<int8_t> text);
+void text_field_set_text(TextField* self, gaddr<int8_t> text);
 
 // The caret at the text's end and the field redrawn, inlined in the
 // original: the redraw is called from `depth` bytes below c.esp, below the
 // caller's frame (civ3::call_at).
-void text_field_caret_to_end(TextField self);
+void text_field_caret_to_end(TextField* self);
 
 // The field's text.
-gaddr<int8_t> text_field_text(TextField self);
+gaddr<int8_t> text_field_text(TextField* self);
 
 // The control the list's cursor is on, or none for an
 // empty list.
-gaddr<Window> control_list_current(ControlList self);
+Window* control_list_current(ControlList* self);
 
 // Whether `control` is in the list, the cursor on it
 // (past the end without it).
-int32_t control_list_has(ControlList self, TextField control);
+int32_t control_list_has(ControlList* self, TextField* control);
 
 // The surface's markup: whether its text is read with
 // it.
-void surface_set_markup(Surface self, uint32_t markup);
+void surface_set_markup(Surface* self, uint32_t markup);
 
 } // namespace ui
 } // namespace civ3

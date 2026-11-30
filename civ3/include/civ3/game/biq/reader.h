@@ -39,7 +39,10 @@ public:
 		return true;
 	}
 
-	template <class F> bool field(const F& f) { return field(f.ptr(), elem_size<F>); }
+	template <class F> bool field(F&& f) {
+		if constexpr (requires { f.ptr(); }) return field(f.ptr(), elem_size<std::remove_cvref_t<F>>);
+		else return field(&f, sizeof(f));
+	}
 	template <size_t N> bool field(FixedString<N>& f) { return field(f.ptr(), N); }
 
 	void read(gaddr<void> at, uint32_t size) {

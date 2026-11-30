@@ -14,7 +14,7 @@ namespace civ3::mp {
 // The two queues' arrays, in the network object from 0x2268 (mp_object's
 // queues_at) to its meetings: an entry's fields at the same index of each.
 inline constexpr uint32_t queue_entries = 0x2000;
-struct QueuesLayout {
+struct Queues {
 	// The queue of animations, by the order they play in (queue_animation).
 	uint8_t started[queue_entries];    // 0x00000 (mp_object+0x2268), set as it is taken
 	int32_t unit[queue_entries];       // 0x02000, the unit's id, or -1 for none
@@ -44,22 +44,18 @@ struct QueuesLayout {
 	uint8_t moves_changed;               // 0x70000, set by a move queued, cleared as the animations start
 	uint8_t pad[3];
 	int32_t other[queue_entries];        // 0x70004, an action 6's other unit's id
-};
-static_assert(offsetof(QueuesLayout, unit) == 0x4268 - 0x2268);
-static_assert(offsetof(QueuesLayout, action) == 0x20268 - 0x2268);
-static_assert(offsetof(QueuesLayout, time) == 0x3a268 - 0x2268);
-static_assert(offsetof(QueuesLayout, move_unit) == 0x44268 - 0x2268);
-static_assert(offsetof(QueuesLayout, move_time) == 0x6a268 - 0x2268);
-static_assert(offsetof(QueuesLayout, moves_changed) == 0x72268 - 0x2268);
-static_assert(offsetof(QueuesLayout, other) == 0x7226c - 0x2268);
-static_assert(sizeof(QueuesLayout) == 0x7a26c - 0x2268);
-
-struct Queues : View<Queues, QueuesLayout> {
-	using View::View;
 	CIV3_FIELDS(started, unit, kind, player, played, flag_b, action, by, facing, byte_38268, time, move_started,
 	            move_unit, move_x, move_y, move_step, move_follow, move_fast, move_done, move_time, moves_changed, other)
 	static constexpr uint32_t at = 0x2268;
 };
+static_assert(offsetof(Queues, unit) == 0x4268 - 0x2268);
+static_assert(offsetof(Queues, action) == 0x20268 - 0x2268);
+static_assert(offsetof(Queues, time) == 0x3a268 - 0x2268);
+static_assert(offsetof(Queues, move_unit) == 0x44268 - 0x2268);
+static_assert(offsetof(Queues, move_time) == 0x6a268 - 0x2268);
+static_assert(offsetof(Queues, moves_changed) == 0x72268 - 0x2268);
+static_assert(offsetof(Queues, other) == 0x7226c - 0x2268);
+static_assert(sizeof(Queues) == 0x7a26c - 0x2268);
 
 // Queues an animation of a kind of the unit of an id, for a player, at a
 // time: before the first entry not yet started that is later, else after the

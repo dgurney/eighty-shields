@@ -25,7 +25,7 @@ using civ3::Random;
 using civ3::Tile;
 using civ3::WorldCharacteristics;
 
-int32_t draw(Random rng, uint32_t limit) {
+int32_t draw(Random* rng, uint32_t limit) {
 	return civ3::random::draw(rng, limit);
 }
 
@@ -35,18 +35,18 @@ constexpr int32_t cells_x = 129, cells_y = 65;
 // The last row and column of a noise map, for the next level of its fill
 // and its reads: the first and last rows 0 (low_poles) or the last a copy of
 // the first (wraps_y), and the last column a copy of the first (wraps_x).
-void fix_edges(NoiseMap n) {
-	const NoiseMap::Cells cells = n.cells();
-	if (n.flags() & NoiseMap::low_poles) {
+void fix_edges(NoiseMap* n) {
+	NoiseMap::Cells cells = n->cells;
+	if (n->flags & NoiseMap::low_poles) {
 		for (uint32_t x = 0; x < cells_x; ++x) {
 			cells[x][0] = 0;
 			cells[x][cells_y - 1] = 0;
 		}
-	} else if (n.flags() & NoiseMap::wraps_y) {
-		for (uint32_t x = 0; x < cells_x; ++x) cells[x][cells_y - 1] = cells[x][0].get();
+	} else if (n->flags & NoiseMap::wraps_y) {
+		for (uint32_t x = 0; x < cells_x; ++x) cells[x][cells_y - 1] = cells[x][0];
 	}
-	if (n.flags() & NoiseMap::wraps_x)
-		for (uint32_t y = 0; y < cells_y; ++y) cells[cells_x - 1][y] = cells[0][y].get();
+	if (n->flags & NoiseMap::wraps_x)
+		for (uint32_t y = 0; y < cells_y; ++y) cells[cells_x - 1][y] = cells[0][y];
 }
 
 // A cell's x wrapped once around the 128 columns.
@@ -58,21 +58,21 @@ int32_t wrap_column(int32_t x) { return x < 0 ? x + 128 : x >= 128 ? x - 128 : x
 using Place = civ3::map::TileCoords;
 // The place (x + dx, y + dy), wrapped once where the map wraps that way, in
 // `to`, and whether it is on the map; the original inlines it.
-bool neighbor(Map map, int32_t x, int32_t y, int32_t dx, int32_t dy, Place& to) {
-	const uint32_t wraps = map.wrap_flags();
+bool neighbor(Map* map, int32_t x, int32_t y, int32_t dx, int32_t dy, Place& to) {
+	const uint32_t wraps = map->wrap_flags;
 	int32_t nx = x + dx, ny = y + dy;
 	if (wraps & Map::wraps_x) {
-		const int32_t width = map.width();
+		const int32_t width = map->width;
 		if (nx < 0) nx = width + nx;
 		else if (nx >= width) nx = nx - width;
 	}
 	if (wraps & Map::wraps_y) {
-		const int32_t height = map.height();
+		const int32_t height = map->height;
 		if (ny < 0) ny = height + ny;
 		else if (ny >= height) ny = ny - height;
 	}
 	to = {nx, ny};
-	return nx >= 0 && nx < map.width() && ny >= 0 && ny < map.height();
+	return nx >= 0 && nx < map->width && ny >= 0 && ny < map->height;
 }
 
 // The offset of the n-th tile around one (neighbor_offset), through the
@@ -82,16 +82,16 @@ Place offset_of(int32_t n, civ3::Local<int32_t> dx_at, civ3::Local<int32_t> dy_a
 	return {dx_at.get(), dy_at.get()};
 }
 
-Tile tile_at_xy(Map map, int32_t x, int32_t y) {
+Tile* tile_at_xy(Map* map, int32_t x, int32_t y) {
 	return civ3::map::tile_xy(map, x, y);
 }
-int32_t terrain_of(Tile t) {
-	return static_cast<int32_t>(t.terrain_type());
+int32_t terrain_of(Tile* t) {
+	return static_cast<int32_t>(t->terrain_type());
 }
 // The terrain set at the tile, which tells the map's display nothing (x and
 // y -1).
-void set_terrain(Tile t, int32_t terrain) {
-	t.set_terrain_at(terrain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+void set_terrain(Tile* t, int32_t terrain) {
+	t->set_terrain_at(terrain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 
 // The terrain types that the generation's steps set.
@@ -109,23 +109,23 @@ namespace civ3::noise {
 // or the four at their corners (in both), plus a random offset of half the
 // range of the level above's, clamped to a byte. The draws are row by row
 // of x, level by level.
-int32_t fill(NoiseMap n, int32_t width, int32_t height, int32_t frequency, uint32_t flags, int32_t seed, NoiseMap carve_by) {
-	n.width() = width;
-	n.height() = height;
-	n.flags() = flags;
-	n.random().state() = seed ? static_cast<uint32_t>(seed) : platform::timer::milliseconds();
-	n.scale_x() = 128.0 / static_cast<double>(n.width().get());
-	n.scale_y() = 64.0 / static_cast<double>(n.height().get());
+int32_t fill(NoiseMap* n, int32_t width, int32_t height, int32_t frequency, uint32_t flags, int32_t seed, NoiseMap* carve_by) {
+	n->width = width;
+	n->height = height;
+	n->flags = flags;
+	n->random.state = seed ? static_cast<uint32_t>(seed) : platform::timer::milliseconds();
+	n->scale_x = 128.0 / static_cast<double>(n->width);
+	n->scale_y = 64.0 / static_cast<double>(n->height);
 	// The coarsest level, whose cells are 2^level apart. The original tests
 	// the subtraction's sign, which wraps for a frequency near INT32_MIN.
 	const int32_t from = 6 - frequency;
 	const int32_t coarsest = from < 0 ? 0 : from > 6 ? 6 : from;
-	random::step(n.random());
-	const NoiseMap::Cells cells = n.cells();
+	random::step(&n->random);
+	NoiseMap::Cells cells = n->cells;
 	for (int32_t level = coarsest; level >= 0; --level) {
 		fix_edges(n);
 		// The last column and row are drawn too where the noise doesn't wrap.
-		const uint32_t f = n.flags();
+		const uint32_t f = n->flags;
 		const int32_t across = (0x80 >> level) + static_cast<int32_t>(~f & 1);
 		const int32_t down = (0x40 >> level) + static_cast<int32_t>(~f >> 1 & 1);
 		// The offset's range: 2^(8 - steps) at `steps` levels below the
@@ -135,7 +135,7 @@ int32_t fill(NoiseMap n, int32_t width, int32_t height, int32_t frequency, uint3
 			for (int32_t j = 0; j < down; ++j) {
 				const uint32_t x = static_cast<uint32_t>(i) << level, y = static_cast<uint32_t>(j) << level;
 				if (level == coarsest) {
-					cells[x][y] = static_cast<uint8_t>(draw(n.random(), 0x100));
+					cells[static_cast<int32_t>(x)][static_cast<int32_t>(y)] = static_cast<uint8_t>(draw(&n->random, 0x100));
 					continue;
 				}
 				const uint32_t x0 = static_cast<uint32_t>(i - 1) << level, x1 = static_cast<uint32_t>(i + 1) << level;
@@ -143,16 +143,16 @@ int32_t fill(NoiseMap n, int32_t width, int32_t height, int32_t frequency, uint3
 				int32_t v;
 				if (i & 1) {
 					if (j & 1)
-						v = (cells[x1][y1] + cells[x0][y1] + cells[x1][y0] + cells[x0][y0]) >> 2;
+						v = (cells[static_cast<int32_t>(x1)][static_cast<int32_t>(y1)] + cells[static_cast<int32_t>(x0)][static_cast<int32_t>(y1)] + cells[static_cast<int32_t>(x1)][static_cast<int32_t>(y0)] + cells[static_cast<int32_t>(x0)][static_cast<int32_t>(y0)]) >> 2;
 					else
-						v = (cells[x0][y] + cells[x1][y]) >> 1;
+						v = (cells[static_cast<int32_t>(x0)][static_cast<int32_t>(y)] + cells[static_cast<int32_t>(x1)][static_cast<int32_t>(y)]) >> 1;
 				} else if (j & 1) {
-					v = (cells[x][y0] + cells[x][y1]) >> 1;
+					v = (cells[static_cast<int32_t>(x)][static_cast<int32_t>(y0)] + cells[static_cast<int32_t>(x)][static_cast<int32_t>(y1)]) >> 1;
 				} else {
 					continue;
 				}
-				v += (draw(n.random(), 1u << range) & 0xffff) - (1 << (range - 1));
-				cells[x][y] = static_cast<uint8_t>(v < 0 ? 0 : v > 0xff ? 0xff : v);
+				v += (draw(&n->random, 1u << range) & 0xffff) - (1 << (range - 1));
+				cells[static_cast<int32_t>(x)][static_cast<int32_t>(y)] = static_cast<uint8_t>(v < 0 ? 0 : v > 0xff ? 0xff : v);
 			}
 		}
 	}
@@ -164,41 +164,41 @@ int32_t fill(NoiseMap n, int32_t width, int32_t height, int32_t frequency, uint3
 // The bands fade a cell i columns from the seam to i / 16 of it (plus 16 -
 // i, out of 16, in the second band), so that the seam's cells are 0. Each
 // seam's column is read again for each cell of its band.
-void carve(NoiseMap n, NoiseMap by) {
-	const NoiseMap::Cells cells = n.cells();
+void carve(NoiseMap* n, NoiseMap* by) {
+	NoiseMap::Cells cells = n->cells;
 	const auto fade = [&](int32_t x, uint32_t y, int32_t i, int32_t bias) {
-		Field<uint8_t> cell = cells[x][y];
+		auto&& cell = cells[x][static_cast<int32_t>(y)];
 		cell = static_cast<uint8_t>((cell * i + bias) / 16);
 	};
 	for (uint32_t y = 0; y < cells_y; ++y) {
 		for (int32_t i = 0; i < 16; ++i) {
-			const int32_t seam = (by.cells()[96][y] - 128) / 8;
+			const int32_t seam = (by->cells[96][y] - 128) / 8;
 			const int32_t east = wrap_column(seam + i), west = wrap_column(seam - i);
 			fade(east, y, i, 0);
 			fade(west, y, i, 0);
-			if (n.flags() & NoiseMap::two_seams) {
-				const int32_t middle = (by.cells()[32][y] - 128) / 4 + 64;
+			if (n->flags & NoiseMap::two_seams) {
+				const int32_t middle = (by->cells[32][y] - 128) / 4 + 64;
 				const int32_t right = wrap_column(middle + i), left = wrap_column(middle - i);
 				fade(right, y, i, 16 - i);
 				fade(left, y, i, 16 - i);
 			}
 		}
 	}
-	for (uint32_t y = 0; y < cells_y; ++y) cells[cells_x - 1][y] = cells[0][y].get();
+	for (uint32_t y = 0; y < cells_y; ++y) cells[cells_x - 1][y] = cells[0][y];
 }
 
 // The tile's place in the grid, (x * scale_x, y * scale_y), truncated, gives
 // the cell, and the fractions the weights of it and the three after it,
 // summed in the original's order.
-int32_t at(NoiseMap n, int32_t x, int32_t y) {
-	const double fx = static_cast<double>(x) * n.scale_x();
+int32_t at(NoiseMap* n, int32_t x, int32_t y) {
+	const double fx = static_cast<double>(x) * n->scale_x;
 	const int32_t ix = civ3::ftol(fx);
-	const double fy = static_cast<double>(y) * n.scale_y();
+	const double fy = static_cast<double>(y) * n->scale_y;
 	const int32_t iy = civ3::ftol(fy);
 	const double rx = fx - static_cast<double>(ix), ry = fy - static_cast<double>(iy);
 	const double sx = 1.0 - rx, sy = 1.0 - ry;
-	const NoiseMap::Cells cells = n.cells();
-	const auto cell = [&](int32_t cx, int32_t cy) { return static_cast<double>(cells[cx][cy].get()); };
+	NoiseMap::Cells cells = n->cells;
+	const auto cell = [&](int32_t cx, int32_t cy) { return static_cast<double>(cells[cx][cy]); };
 	const auto term = [&](double v, double a, double b) { return v * a * b; };
 	double sum = term(cell(ix, iy), sx, sy);
 	sum += term(cell(ix + 1, iy), sy, rx);
@@ -206,19 +206,19 @@ int32_t at(NoiseMap n, int32_t x, int32_t y) {
 	sum += term(cell(ix + 1, iy + 1), ry, rx);
 	int32_t v = civ3::ftol(sum);
 	v = v < 0 ? 0 : v > 0xff ? 0xff : v;
-	if (n.flags() & NoiseMap::percent) v = (v & 0xff) * 100 >> 8;
+	if (n->flags & NoiseMap::percent) v = (v & 0xff) * 100 >> 8;
 	return v;
 }
 
 // A bisection of the bytes from percent * 255 / 100 between 0 and 255, by
 // the share of the cells below the guess (in whole percent, rounded down),
 // until the guess comes back to its lower bound.
-int32_t threshold(NoiseMap n, uint8_t percent) {
+int32_t threshold(NoiseMap* n, uint8_t percent) {
 	const uint32_t want = percent > 100 ? 100 : percent;
 	int32_t result = static_cast<int32_t>(want * 255 / 100);
 	uint8_t guess = static_cast<uint8_t>(result);
 	if (!guess) return result;
-	const NoiseMap::Cells cells = n.cells();
+	NoiseMap::Cells cells = n->cells;
 	uint8_t low = 0, high = 0xff;
 	do {
 		uint32_t below = 0;
@@ -244,7 +244,7 @@ namespace civ3::map {
 // The terrains 14 to 23, a base terrain with a feature (a grassland's bit
 // 16 [guess: a bonus grassland's shield], snow-capped mountains and a pine
 // forest) or a landmark.
-void reset_terrain(Map map, int32_t terrain, bool renumber) {
+void reset_terrain(Map* map, int32_t terrain, bool renumber) {
 	uint32_t features = 0;
 	bool landmark = false;
 	switch (terrain) {
@@ -260,17 +260,17 @@ void reset_terrain(Map map, int32_t terrain, bool renumber) {
 	case 23: terrain = Tile::sea, landmark = true; break;
 	default: break;
 	}
-	map.unknown_164() = 0;
-	map.seed() = 0;
-	for (uint32_t i = 0; i < map.tile_count(); ++i) {
-		const Tile t = tile_unchecked(map, static_cast<int32_t>(i));
-		t.reset(terrain);
-		if (landmark) t.set_landmark(true);
-		if (features) t.set_flags(static_cast<int32_t>(Tile::features), features, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+	map->unknown_164 = 0;
+	map->seed = 0;
+	for (uint32_t i = 0; i < map->tile_count; ++i) {
+		Tile* t = tile_unchecked(map, static_cast<int32_t>(i));
+		t->reset(terrain);
+		if (landmark) t->set_landmark(true);
+		if (features) t->set_flags(static_cast<int32_t>(Tile::features), features, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	}
 	if (renumber) {
-		map.find_landmasses();
-		map.fix_terrain();
+		map->find_landmasses();
+		map->fix_terrain();
 	}
 }
 
@@ -279,23 +279,23 @@ void reset_terrain(Map map, int32_t terrain, bool renumber) {
 // values: the ocean coverage (which may be 4, 40% water, though the screen
 // offers 0 to 2), the climate, the age, the landmass, the temperature and the
 // barbarians (-1, none, to 3, raging).
-void finalize_settings(Map map) {
-	civ3::storage_t<Random> rng_storage{};
-	const Random rng = civ3::local_view<Random>(rng_storage);
-	rng.state() = static_cast<uint32_t>(map.seed()) + 0xcc98;
+void finalize_settings(Map* map) {
+	Random rng_storage{};
+	Random* rng = civ3::local_view<Random>(rng_storage);
+	rng->state = static_cast<uint32_t>(map->seed) + 0xcc98;
 	for (int k = 0; k < 3; ++k) random::step(rng);
-	const WorldCharacteristics w = map.world();
+	WorldCharacteristics* w = &map->world;
 	const auto chosen = [&](int32_t v) {
 		return v == WorldCharacteristics::random_choice ? draw(rng, static_cast<uint32_t>(v)) & 0xffff : v;
 	};
 	const auto clamp = [](int32_t v, int32_t low, int32_t high) { return v < low ? low : v > high ? high : v; };
-	w.final_ocean_coverage() = clamp(chosen(w.ocean_coverage()), 0, 4);
-	w.final_aridity() = clamp(chosen(w.aridity()), 0, 2);
-	w.final_age() = clamp(chosen(w.age()), 0, 2);
-	w.final_landmass() = clamp(chosen(w.landmass()), 0, 2);
-	w.final_temperature() = clamp(chosen(w.temperature()), 0, 2);
-	const int32_t barbarians = w.chosen_barbarian_activity();
-	w.barbarian_activity() = clamp(barbarians == WorldCharacteristics::random_barbarians
+	w->final_ocean_coverage = clamp(chosen(w->ocean_coverage), 0, 4);
+	w->final_aridity = clamp(chosen(w->aridity), 0, 2);
+	w->final_age = clamp(chosen(w->age), 0, 2);
+	w->final_landmass = clamp(chosen(w->landmass), 0, 2);
+	w->final_temperature = clamp(chosen(w->temperature), 0, 2);
+	const int32_t barbarians = w->chosen_barbarian_activity;
+	w->barbarian_activity = clamp(barbarians == WorldCharacteristics::random_barbarians
 	                                   ? (draw(rng, 5) & 0xffff) - 1
 	                                   : barbarians,
 	                               -1, 3);
@@ -312,45 +312,45 @@ void finalize_settings(Map map) {
 // is more than half the largest; continents' second is more than two thirds
 // of the largest and the third is no land or less than a quarter of the
 // largest; a pangaea's second is no land or less than an eighth of it.
-void make_land(Map map) {
+void make_land(Map* map) {
 	// The noise maps and the generator at the original's places, the
 	// neighbours' offsets in the frame, and the calls below them.
-	civ3::storage_t<NoiseMap> detail_storage{};
-	civ3::storage_t<NoiseMap> seams_storage{};
-	civ3::storage_t<NoiseMap> land_storage{};
-	const NoiseMap land = civ3::local_view<NoiseMap>(land_storage), seams = civ3::local_view<NoiseMap>(seams_storage), detail = civ3::local_view<NoiseMap>(detail_storage);
-	civ3::storage_t<Random> rng_storage{};
-	const Random rng = civ3::local_view<Random>(rng_storage);
+	NoiseMap detail_storage{};
+	NoiseMap seams_storage{};
+	NoiseMap land_storage{};
+	NoiseMap* land = civ3::local_view<NoiseMap>(land_storage), *seams = civ3::local_view<NoiseMap>(seams_storage), *detail = civ3::local_view<NoiseMap>(detail_storage);
+	Random rng_storage{};
+	Random* rng = civ3::local_view<Random>(rng_storage);
 	civ3::storage_t<int32_t> dx_at_storage{};
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 
-	const WorldCharacteristics w = map.world();
+	WorldCharacteristics* w = &map->world;
 	// The percentiles of the land's and the sea's cuts: 82 and 67 for 80%
 	// water and so on.
 	int32_t land_percent, sea_percent;
-	switch (w.final_ocean_coverage()) {
+	switch (w->final_ocean_coverage) {
 	case 0: land_percent = 0x52, sea_percent = 0x43; break;
 	case 1: land_percent = 0x48, sea_percent = 0x39; break;
 	case 4: land_percent = 0x2a, sea_percent = 0x1b; break;
 	default: land_percent = 0x3e, sea_percent = 0x2f; break;
 	}
-	rng.state() = static_cast<uint32_t>(map.seed()) + 0xcc98;
+	rng->state = static_cast<uint32_t>(map->seed) + 0xcc98;
 	random::step(rng);
 	random::step(rng);
-	const uint32_t wraps_y = map.wrap_flags() & Map::wraps_y;
+	const uint32_t wraps_y = map->wrap_flags & Map::wraps_y;
 	uint32_t flags = NoiseMap::wraps_x | (wraps_y ? NoiseMap::wraps_y : NoiseMap::low_poles);
-	if (w.final_landmass() == WorldCharacteristics::continents) flags |= NoiseMap::two_seams;
+	if (w->final_landmass == WorldCharacteristics::continents) flags |= NoiseMap::two_seams;
 
-	const auto fill = [&](NoiseMap n, int32_t frequency, uint32_t f, uint32_t seed, NoiseMap carve_by) {
-		noise::fill(n, map.width().get(), map.height().get(), frequency, f, static_cast<int32_t>(seed), carve_by);
+	const auto fill = [&](NoiseMap* n, int32_t frequency, uint32_t f, uint32_t seed, NoiseMap* carve_by) {
+		noise::fill(n, map->width, map->height, frequency, f, static_cast<int32_t>(seed), carve_by);
 	};
 	const auto value = [&](int32_t x, int32_t y) { return noise::at(land, x, y) & 0xff; };
 	const auto threshold = [&](int32_t percent) {
 		return noise::threshold(land, static_cast<uint8_t>(percent)) & 0xff;
 	};
-	const NoiseMap none(0);
+	NoiseMap* none(0);
 	// The noise maps drawn so far, which offset each one's seed by 113.
 	uint32_t maps = 0;
 	int32_t rounds = 0;
@@ -359,8 +359,8 @@ void make_land(Map map) {
 		++rounds;
 		int32_t high_cut, land_cut, sea_cut;
 		for (;;) {
-			const uint32_t offset = maps * 113, seed = static_cast<uint32_t>(map.seed()) + offset;
-			const int32_t landmass = w.final_landmass();
+			const uint32_t offset = maps * 113, seed = static_cast<uint32_t>(map->seed) + offset;
+			const int32_t landmass = w->final_landmass;
 			if (landmass == WorldCharacteristics::archipelago) {
 				fill(land, 3, flags, ~seed, none);
 			} else {
@@ -368,7 +368,8 @@ void make_land(Map map) {
 				if (landmass == WorldCharacteristics::continents) {
 					fill(land, 2, flags, ~seed, seams);
 					fill(detail, 3, flags, seed, seams);
-					const NoiseMap::Cells a = land.cells(), b = detail.cells();
+					NoiseMap::Cells a = land->cells;
+	NoiseMap::Cells b = detail->cells;
 					for (uint32_t x = 0; x < cells_x; ++x)
 						for (uint32_t y = 0; y < cells_y; ++y) a[x][y] = static_cast<uint8_t>((b[x][y] + a[x][y]) / 2);
 				} else {
@@ -384,7 +385,7 @@ void make_land(Map map) {
 				break;
 		}
 
-		for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
+		for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 			const Place p = civ3::map::tile_coords(map, static_cast<uint32_t>(i), "map_make_land");
 			const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 			int32_t terrain = -1;
@@ -405,11 +406,11 @@ void make_land(Map map) {
 			if (terrain >= 0) set_terrain(civ3::map::tile_unchecked(map, i), terrain);
 		}
 
-		map.find_landmasses();
+		map->find_landmasses();
 		const int32_t count = continent_count(map);
-		const auto size = [&](uint32_t k) { return map.continents()[k].tile_count().get(); };
-		const auto is_land = [&](uint32_t k) { return map.continents()[k].is_land() != 0; };
-		switch (w.final_landmass()) {
+		const auto size = [&](uint32_t k) { return map->continents[static_cast<int32_t>(k)].tile_count; };
+		const auto is_land = [&](uint32_t k) { return map->continents[static_cast<int32_t>(k)].is_land != 0; };
+		switch (w->final_landmass) {
 		case WorldCharacteristics::archipelago:
 			done = count > 2 && is_land(2) && size(0) < size(2) * 2;
 			break;
@@ -428,31 +429,31 @@ void make_land(Map map) {
 // tile, k = (width + height) / 100 and at most 4 (halved, then divided by
 // 50, each towards zero). A tile within it of the first landmass's is set
 // again for each such tile. Then the landmasses are found again.
-void separate_continents(Map map) {
+void separate_continents(Map* map) {
 	civ3::storage_t<int32_t> dx_at_storage{};
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
-	const int32_t k = (map.height() + map.width()) / 2 / 50;
+	const int32_t k = (map->height + map->width) / 2 / 50;
 	const int32_t side = (k > 4 ? 4 : k) * 2 + 5;
 	const int32_t reach = side * side;
-	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
+	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const Place p = civ3::map::tile_coords(map, static_cast<uint32_t>(i), "map_separate_continents");
-		if (tile_at_xy(map, p.x, p.y).get_landmass() != 1 || reach <= 1) continue;
+		if (tile_at_xy(map, p.x, p.y)->get_landmass() != 1 || reach <= 1) continue;
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 		for (int32_t n = 1; n < reach; ++n) {
 			const Place d = offset_of(n, dx_at, dy_at);
 			Place q;
-			if (neighbor(map, x, y, d.x, d.y, q) && tile_at_xy(map, q.x, q.y).get_landmass() == 0)
+			if (neighbor(map, x, y, d.x, d.y, q) && tile_at_xy(map, q.x, q.y)->get_landmass() == 0)
 				set_terrain(civ3::map::tile_unchecked(map, i), sea);
 		}
 	}
-	map.find_landmasses();
+	map->find_landmasses();
 }
 
 // Each pass looks at the 8 neighbours until one answers, in the tiles'
 // order, so that a tile made coast is coast to the tiles after it.
-void make_coasts(Map map) {
+void make_coasts(Map* map) {
 	civ3::storage_t<int32_t> dx_at_storage{};
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
@@ -467,18 +468,18 @@ void make_coasts(Map map) {
 		}
 		return false;
 	};
-	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
+	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		const int32_t index = static_cast<int32_t>(i & 0xffff);
-		if (!(civ3::map::tile_unchecked(map, index).is_water() != 0)) continue;
-		if (any_neighbor(index, [&](Tile t) { return !(t.is_water() != 0); }))
+		if (!(civ3::map::tile_unchecked(map, index)->is_water() != 0)) continue;
+		if (any_neighbor(index, [&](Tile* t) { return !(t->is_water() != 0); }))
 			set_terrain(civ3::map::tile_unchecked(map, index), coast);
 	}
-	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
+	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		const int32_t index = static_cast<int32_t>(i & 0xffff);
 		if (terrain_of(civ3::map::tile_unchecked(map, index)) != ocean) continue;
-		if (!any_neighbor(index, [&](Tile t) { return terrain_of(t) == coast; })) continue;
-		const Tile t = civ3::map::tile_unchecked(map, index);
-		if (!(t.get_features() & feature_deep)) set_terrain(t, sea);
+		if (!any_neighbor(index, [&](Tile* t) { return terrain_of(t) == coast; })) continue;
+		Tile* t = civ3::map::tile_unchecked(map, index);
+		if (!(t->get_features() & feature_deep)) set_terrain(t, sea);
 	}
 }
 
@@ -488,11 +489,11 @@ void make_coasts(Map map) {
 // (1, -1), (1, 1), (-1, 1), (-1, -1)), the land's through the eight. Each
 // landmass is a local CONT record that the map's list copies, by its index
 // in the list at the walk's start, and its count of tiles.
-void find_landmasses(Map map) {
+void find_landmasses(Map* map) {
 	// The local landmass and the offsets of neighbor_offset are in the frame
 	// (at the original's places), and the calls below them.
-	civ3::storage_t<Continent> local_storage{};
-	const Continent local = civ3::local_view<Continent>(local_storage);
+	Continent local_storage{};
+	Continent* local = civ3::local_view<Continent>(local_storage);
 	civ3::storage_t<int32_t> dx_at_storage{};
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
@@ -500,29 +501,29 @@ void find_landmasses(Map map) {
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
 	civ3::continent::construct(local);
-	const gaddr<uint16_t> queue = crt::operator_new(static_cast<uint32_t>(map.tile_count()) * 2).as<uint16_t>();
-	map.clear_continents();
-	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i)
-		civ3::map::tile_unchecked(map, static_cast<int32_t>(i & 0xffff)).set_landmass(0xffffffff);
+	const gaddr<uint16_t> queue = crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2).as<uint16_t>();
+	map->clear_continents();
+	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i)
+		civ3::map::tile_unchecked(map, static_cast<int32_t>(i & 0xffff))->set_landmass(0xffffffff);
 
-	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
+	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		const int32_t start = static_cast<int32_t>(i & 0xffff);
-		if (civ3::map::tile_unchecked(map, start).get_landmass() != -1) continue;
+		if (civ3::map::tile_unchecked(map, start)->get_landmass() != -1) continue;
 		const uint32_t water = static_cast<uint8_t>(
-			civ3::map::tile_unchecked(map, start).is_water());
+			civ3::map::tile_unchecked(map, start)->is_water());
 		const int32_t id = continent_count(map);
 		civ3::continent::reset(local, static_cast<int32_t>(water));
-		civ3::map::tile_unchecked(map, start).set_landmass(static_cast<uint32_t>(id));
-		++local.tile_count();
+		civ3::map::tile_unchecked(map, start)->set_landmass(static_cast<uint32_t>(id));
+		++local->tile_count;
 		uint32_t head = 0, tail = 1;
 		civ3::elements(queue)[0] = static_cast<uint16_t>(i);
 		const auto join = [&](const Place& q) {
-			const Tile t = tile_at_xy(map, q.x, q.y);
-			if ((t.is_water() != 0) != (water != 0) || t.get_landmass() == static_cast<int16_t>(id)) return;
-			const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(q.y) + ((static_cast<uint32_t>(q.x) & 0xffff) >> 1)) & 0xffff;
+			Tile* t = tile_at_xy(map, q.x, q.y);
+			if ((t->is_water() != 0) != (water != 0) || t->get_landmass() == static_cast<int16_t>(id)) return;
+			const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(q.y) + ((static_cast<uint32_t>(q.x) & 0xffff) >> 1)) & 0xffff;
 			civ3::elements(queue)[(tail & 0xffff)] = static_cast<uint16_t>(index);
-			civ3::map::tile_unchecked(map, static_cast<int32_t>(index)).set_landmass(static_cast<uint32_t>(id));
-			++local.tile_count();
+			civ3::map::tile_unchecked(map, static_cast<int32_t>(index))->set_landmass(static_cast<uint32_t>(id));
+			++local->tile_count;
 			++tail;
 		};
 		do {
@@ -540,12 +541,12 @@ void find_landmasses(Map map) {
 				}
 			}
 		} while (static_cast<uint16_t>(tail) > static_cast<uint16_t>(head));
-		map.add_continent(local);
+		map->add_continent(local);
 	}
-	map.finish_sorted_continents();
+	map->finish_sorted_continents();
 	crt::operator_delete(queue.as<void>());
-	local.item_vtable() = CIV3_VTABLE(list_item_vtable);
-	engine::dataio_destruct(local.io());
+	local->item_vtable = CIV3_VTABLE(list_item_vtable);
+	engine::dataio_destruct(&local->io);
 }
 
 } // namespace civ3::map

@@ -48,10 +48,10 @@ using civ3::DataIO;
 // city's improvements can still point at another CityBuildings' count.
 // Resolve the fields relative to that block's first member.
 template <class V>
-bool transfer_block(DataIO io, const civ3::SavedRange<V>& range, uint8_t* payload, uint32_t count, bool writing) {
-	const V owner = civ3::cast<V>(io.block_begin().get() - static_cast<int32_t>(range.native_first));
+bool transfer_block(DataIO* io, const civ3::SavedRange<V>& range, uint8_t* payload, uint32_t count, bool writing) {
+	V* owner = civ3::cast<V*>(io->block_begin - static_cast<int32_t>(range.native_first));
 	if (writing) std::memset(payload, 0, count);
-	civ3::detail::visit_saved_fields(owner, range.first, range.first + count, payload,
+	civ3::detail::visit_saved_fields(*owner, range.first, range.first + count, payload,
 		[writing](uint8_t* field, uint8_t* file, uint32_t size) {
 			if (writing) std::memmove(file, field, size);
 			else std::memmove(field, file, size);
@@ -59,8 +59,8 @@ bool transfer_block(DataIO io, const civ3::SavedRange<V>& range, uint8_t* payloa
 	return true;
 }
 
-bool transfer_object_fields(DataIO io, uint8_t* payload, uint32_t count, bool writing) {
-	const civ3::Vtable table = io.vtable();
+bool transfer_object_fields(DataIO* io, uint8_t* payload, uint32_t count, bool writing) {
+	const civ3::Vtable table = io->vtable;
 	if (table == CIV3_VTABLE(main_screen_cnsl_vtable)) {
 		civ3::ui::console_fields(io, {payload, count, writing});
 		return true;
@@ -90,13 +90,13 @@ bool transfer_object_fields(DataIO io, uint8_t* payload, uint32_t count, bool wr
 	    table != CIV3_VTABLE(radar_tower_vtable) && table != CIV3_VTABLE(victory_location_vtable)) return false;
 	// Placement writes full dwords. In particular, victory_location_construct
 	// (0x005dbce0) initializes the holder to dword -1.
-	const civ3::MapBuilding building = io.as<civ3::MapBuilding>();
+	civ3::MapBuilding* building = civ3::cast<civ3::MapBuilding*>(io);
 	const civ3::SavedFields fields(payload, count, writing);
-	fields.scalar(0, building.id());
-	fields.scalar(4, building.x_word());
-	fields.scalar(8, building.y_word());
-	fields.scalar(12, building.owner_word());
-	if (airbase) fields.scalar(16, building.airlifted());
+	fields.scalar(0, building->id);
+	fields.scalar(4, building->x_word);
+	fields.scalar(8, building->y_word);
+	fields.scalar(12, building->owner_word);
+	if (airbase) fields.scalar(16, building->airlifted);
 	return true;
 }
 
@@ -104,58 +104,58 @@ bool transfer_object_fields(DataIO io, uint8_t* payload, uint32_t count, bool wr
 
 // The constructor: no block, and the FOURCC "XXXX", which the derived
 // classes' constructors replace. It leaves last_error alone.
-civ3::DataIO civ3::engine::dataio_construct(const DataIO io) {
-	io.vtable() = CIV3_VTABLE(dataio_vtable);
-	io.block_begin().set(0);
-	io.block_end().set(0);
-	io.size() = 0;
-	io.reserved() = 0;
-	io.fourcc() = civ3::fourcc("XXXX");
+civ3::DataIO* civ3::engine::dataio_construct(DataIO* io) {
+	io->vtable = CIV3_VTABLE(dataio_vtable);
+	io->block_begin = 0;
+	io->block_end = 0;
+	io->size = 0;
+	io->reserved = 0;
+	io->fourcc = civ3::fourcc("XXXX");
 	return io;
 }
 // operator=: the other's fields after the vtable. `this`.
-DataIO civ3::engine::dataio_assign(DataIO io, DataIO other) {
-	io.last_error() = other.last_error().get();
-	io.fourcc() = other.fourcc().get();
-	io.size() = other.size().get();
-	io.reserved() = other.reserved().get();
-	io.block_begin().set(other.block_begin().get());
-	io.block_end().set(other.block_end().get());
+DataIO* civ3::engine::dataio_assign(DataIO* io, DataIO* other) {
+	io->last_error = other->last_error;
+	io->fourcc = other->fourcc;
+	io->size = other->size;
+	io->reserved = other->reserved;
+	io->block_begin = other->block_begin;
+	io->block_end = other->block_end;
 	return io;
 }
 // The destructor, which only puts the base's vtable back; eax is the
 // caller's.
-void civ3::engine::dataio_destruct(DataIO io) {
-	io.vtable() = CIV3_VTABLE(dataio_vtable);
+void civ3::engine::dataio_destruct(DataIO* io) {
+	io->vtable = CIV3_VTABLE(dataio_vtable);
 }
 // set_block(begin, last, last_size): the block from `begin` to the end of the
 // field at `last`, which is `last_size` bytes. 0, or 1 without a change when
 // an argument is 0 or `begin` is above `last` (compared signed).
-uint32_t civ3::engine::dataio_set_block(DataIO io, gaddr<void> first, gaddr<void> end, uint32_t last_size) {
+uint32_t civ3::engine::dataio_set_block(DataIO* io, gaddr<void> first, gaddr<void> end, uint32_t last_size) {
 	const gaddr<void> begin = first, last = end;
 	if (!begin || !last || !last_size || civ3::above_signed(begin, last)) return 1;
-	io.block_end().set(last.as<uint8_t>());
-	io.block_begin().set(begin.as<uint8_t>());
-	io.size() = static_cast<int32_t>(static_cast<uint32_t>(last.as<uint8_t>() - begin.as<uint8_t>()) + last_size);
+	io->block_end = last.as<uint8_t>();
+	io->block_begin = begin.as<uint8_t>();
+	io->size = static_cast<int32_t>(static_cast<uint32_t>(last.as<uint8_t>() - begin.as<uint8_t>()) + last_size);
 	return 0;
 }
 // serialize(write, bytes): the record written at `bytes` if the low byte of
 // `write` is not 0, else read from there, through the vtable.
-uint32_t civ3::engine::dataio_serialize(DataIO io, bool write, gaddr<void> bytes) {
-	return write ? io.write(bytes) : io.read(bytes);
+uint32_t civ3::engine::dataio_serialize(DataIO* io, bool write, gaddr<void> bytes) {
+	return write ? io->write(bytes) : io->read(bytes);
 }
 // write(bytes): the record at `bytes`, its FOURCC, its size and the block,
 // and its size with the header; 0 without a block or with a size below 1.
 // Each field is read again after the writes before it, as the original reads
 // it, for a record that overlaps the object.
-uint32_t civ3::engine::dataio_write(const civ3::DataIO io, gaddr<void> bytes) {
-	if (io.size() <= 0 || !io.block_begin().get()) return 0;
+uint32_t civ3::engine::dataio_write(civ3::DataIO* io, gaddr<void> bytes) {
+	if (io->size <= 0 || !io->block_begin) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
-	store(record + offsetof(RecordHeader, fourcc), io.fourcc().get());
-	store(record + offsetof(RecordHeader, size), io.size().get());
-	const uint32_t n = static_cast<uint32_t>(io.size().get());
+	store(record + offsetof(RecordHeader, fourcc), io->fourcc);
+	store(record + offsetof(RecordHeader, size), io->size);
+	const uint32_t n = static_cast<uint32_t>(io->size);
 	if (!transfer_object_fields(io, record + DataIO::header, n, true))
-		civ3::copy_forward(record + DataIO::header, civ3::raw_bytes(io.block_begin().get()), n);
+		civ3::copy_forward(record + DataIO::header, civ3::raw_bytes(io->block_begin), n);
 #if defined(__clang__)
 #if __has_feature(memory_sanitizer)
 	// DataIO writes fixed records that carry unset fields zero-filled by
@@ -164,11 +164,11 @@ uint32_t civ3::engine::dataio_write(const civ3::DataIO io, gaddr<void> bytes) {
 	__msan_unpoison(record + DataIO::header, n);
 #endif
 #endif
-	return static_cast<uint32_t>(io.size().get()) + DataIO::header;
+	return static_cast<uint32_t>(io->size) + DataIO::header;
 }
-std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO io, const uint8_t* record) {
+std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO* io, const uint8_t* record) {
 	const RecordHeader header = load<RecordHeader>(record);
-	if (io.fourcc() == header.fourcc) {
+	if (io->fourcc == header.fourcc) {
 		const int32_t size = header.size;
 		// dataio_read's signed minimum at 0x004fcbf1 gives rep movsd at
 		// 0x004fcbff a near-4 GiB copy for a negative length and faults.
@@ -186,10 +186,10 @@ std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO io, const uint8
 // (dataio_fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
 // below 1 or with another FOURCC. A negative size in the record faults, as
 // in the original.
-uint32_t civ3::engine::dataio_read(const civ3::DataIO io, gaddr<void> bytes) {
-	const int32_t size = io.size();
+uint32_t civ3::engine::dataio_read(civ3::DataIO* io, gaddr<void> bytes) {
+	const int32_t size = io->size;
 	if (size <= 0) return 0;
-	const gaddr<uint8_t> block = io.block_begin().get();
+	const gaddr<uint8_t> block = io->block_begin;
 	if (!block) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
 	const auto recorded = dataio_payload_size(io, record);
@@ -203,7 +203,7 @@ uint32_t civ3::engine::dataio_read(const civ3::DataIO io, gaddr<void> bytes) {
 // <FOURCC>" in a message box. The error is `code`, or past_end when it is 0;
 // without has_code it is system. Any error but past_end and out_of_sync is
 // shown as a system error. Returns MessageBoxA's result.
-uint32_t civ3::engine::dataio_fail(DataIO io, uint32_t has_code, uint32_t code) {
+uint32_t civ3::engine::dataio_fail(DataIO* io, uint32_t has_code, uint32_t code) {
 	const uint32_t error = !has_code ? static_cast<uint32_t>(DataIO::system)
 	                       : code    ? code
 	                                 : static_cast<uint32_t>(DataIO::past_end);
@@ -212,20 +212,20 @@ uint32_t civ3::engine::dataio_fail(DataIO io, uint32_t has_code, uint32_t code) 
 	char name[5]{};
 	char text_buffer[256]{};
 	const auto text = pointer_from_host<char>(text_buffer);
-	const uint32_t fourcc = io.fourcc();
+	const uint32_t fourcc = io->fourcc;
 	std::memcpy(name, &fourcc, sizeof(fourcc));
 	const gaddr<const char> format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr()
 	                        : error == DataIO::out_of_sync ? ::source_literals::str_out_of_sync.ptr()
 	                                                       : ::source_literals::str_system_error.ptr();
 	civ3::crt::format(text.as<char>(), format, civ3::crt::string_arg(pointer_from_host<const char>(name)));
-	io.last_error() = static_cast<int32_t>(error);
+	io->last_error = static_cast<int32_t>(error);
 	return static_cast<uint32_t>(platform::dialog::message(civ3::host_text(text), civ3::host_text(::source_literals::str_dataio_error.ptr())));
 }
 // The record's size with its header (the vtable's record_size in the classes
 // with one block).
-uint32_t civ3::engine::dataio_record_size(DataIO io) {
-	return static_cast<uint32_t>(io.size().get()) + DataIO::header;
+uint32_t civ3::engine::dataio_record_size(DataIO* io) {
+	return static_cast<uint32_t>(io->size) + DataIO::header;
 }
 // The block's size. The linker shares its code with another class's method,
 // whose vtables hold it.
-uint32_t civ3::engine::dataio_size(DataIO io) { return static_cast<uint32_t>(io.size().get()); }
+uint32_t civ3::engine::dataio_size(DataIO* io) { return static_cast<uint32_t>(io->size); }

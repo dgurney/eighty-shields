@@ -39,9 +39,9 @@ using civ3::biq::Flavor;
 using civ3::biq::Flavors;
 using civ3::biq::FlavorVector;
 using civ3::biq::IntVector;
-constexpr uint32_t flavor_size = sizeof(Flavor::Layout);
+constexpr uint32_t flavor_size = sizeof(Flavor);
 // The bytes of a flavour's name.
-constexpr uint32_t name_size = sizeof(Flavor::Layout::name);
+constexpr uint32_t name_size = sizeof(Flavor::name);
 // The labels of the seven default flavours' names, from the labels'
 // 0x13d.
 constexpr uint32_t first_name_label = 0x13d;
@@ -55,27 +55,28 @@ constexpr int32_t no_affinity = 50, full_affinity = 100;
 CIV3_LITERAL(throw_info_int, uint32_t, 0);
 
 // The flavours from `first` to `last`, by their count.
-int32_t count_of(gaddr<Flavor> first, gaddr<Flavor> last) {
-	return (last.as<uint8_t>() - first.as<uint8_t>()) / static_cast<int32_t>(flavor_size);
+int32_t count_of(Flavor* first, Flavor* last) {
+	return static_cast<int32_t>(reinterpret_cast<const uint8_t*>(last) - reinterpret_cast<const uint8_t*>(first)) /
+	       static_cast<int32_t>(flavor_size);
 }
 // A vector of ints' size, as the original counts it.
-uint32_t int_count(const IntVector& v) {
-	return v.first() ? static_cast<uint32_t>((v.last().get().as<uint8_t>() - v.first().get().as<uint8_t>()) >> 2) : 0;
+uint32_t int_count(IntVector* v) {
+	return v->first ? static_cast<uint32_t>((v->last.as<uint8_t>() - v->first.as<uint8_t>()) >> 2) : 0;
 }
 
 // The flavours, as the original counts them (a signed division), which it
 // compares unsigned.
-uint32_t vector_size(const FlavorVector& v) {
-	if (!v.first()) return 0;
-	return static_cast<uint32_t>(count_of(v.first().get(), v.last().get()));
+uint32_t vector_size(FlavorVector* v) {
+	if (!v->first) return 0;
+	return static_cast<uint32_t>(count_of(v->first, v->last));
 }
 
 // The relations made `n`, new ones copies of the int at `zero`, through
 // the vector's insert where it is short, called `depth` below the frame.
-void resize_relations(const IntVector& v, uint32_t n, gaddr<int32_t> zero) {
+void resize_relations(IntVector* v, uint32_t n, gaddr<int32_t> zero) {
 	const uint32_t size = int_count(v);
-	if (size < n) civ3::int_vector::insert(v, v.last().get(), n - size, zero);
-	else if (v.first() && n < size) v.last().set(v.first().get().plus(static_cast<int32_t>(n)));
+	if (size < n) civ3::int_vector::insert(v, v->last, n - size, zero);
+	else if (v->first && n < size) v->last = v->first.plus(static_cast<int32_t>(n));
 }
 
 // The readers' throw on a version not 1, of the int at `at`: the game never
@@ -95,58 +96,58 @@ void resize_relations(const IntVector& v, uint32_t n, gaddr<int32_t> zero) {
 // default flavour that the write, the reset and the read make in their
 // frames, where the original's is a byte of the frame that nothing set and
 // the rewrite's is 0.
-void construct_copy(Flavor t, Flavor f) {
+void construct_copy(Flavor* t, Flavor* f) {
 	if (!t) return;
-	t.version() = f.version().get();
-	t.name() = f.name();
-	t.relation_count() = f.relation_count().get();
-	t.relations().allocator() = f.relations().allocator().get();
+	t->version = f->version;
+	t->name = f->name;
+	t->relation_count = f->relation_count;
+	t->relations.allocator = f->relations.allocator;
 
-	const int32_t n = f.relations().first()
-	                      ? (f.relations().last().get().as<uint8_t>() - f.relations().first().get().as<uint8_t>()) >> 2
+	const int32_t n = f->relations.first
+	                      ? (f->relations.last.as<uint8_t>() - f->relations.first.as<uint8_t>()) >> 2
 	                      : 0;
 	gaddr<int32_t> at = civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4).as<int32_t>();
-	t.relations().first().set(at);
-	for (gaddr<int32_t> k = f.relations().first().get(); k != f.relations().last().get(); k = k.plus(1), at = at.plus(1))
+	t->relations.first = at;
+	for (gaddr<int32_t> k = f->relations.first; k != f->relations.last; k = k.plus(1), at = at.plus(1))
 		if (at) civ3::deref(at) = civ3::deref(k).get();
-	t.relations().last().set(at);
-	t.relations().end().set(at);
+	t->relations.last = at;
+	t->relations.end = at;
 }
-void assign(Flavor t, Flavor f) {
-	t.version() = f.version().get();
-	t.name() = f.name();
-	t.relation_count() = f.relation_count().get();
-	civ3::int_vector::assign(t.relations(), f.relations());
+void assign(Flavor* t, Flavor* f) {
+	t->version = f->version;
+	t->name = f->name;
+	t->relation_count = f->relation_count;
+	civ3::int_vector::assign(&t->relations, &f->relations);
 }
 // The flavour's destructor: its relations' block freed.
-void destroy(Flavor at) {
-	const IntVector r = at.relations();
-	civ3::crt::operator_delete(r.first().get());
-	r.first().set(nullptr);
-	r.last().set(nullptr);
-	r.end().set(nullptr);
+void destroy(Flavor* at) {
+	IntVector* r = &at->relations;
+	civ3::crt::operator_delete(r->first);
+	r->first = nullptr;
+	r->last = nullptr;
+	r->end = nullptr;
 }
-void destroy_range(gaddr<Flavor> first, gaddr<Flavor> last) {
-	for (; first != last; first = first.plus(1)) destroy(Flavor(first));
+void destroy_range(Flavor* first, Flavor* last) {
+	for (; first != last; ++first) destroy(first);
 }
-gaddr<Flavor> construct_range(gaddr<Flavor> first, gaddr<Flavor> last, gaddr<Flavor> to) {
-	for (; first != last; first = first.plus(1), to = to.plus(1)) construct_copy(Flavor(to), Flavor(first));
+Flavor* construct_range(Flavor* first, Flavor* last, Flavor* to) {
+	for (; first != last; ++first, ++to) construct_copy(to, first);
 	return to;
 }
-void construct_n(gaddr<Flavor> to, uint32_t n, Flavor value) {
-	for (; n; --n, to = to.plus(1)) construct_copy(Flavor(to), value);
+void construct_n(Flavor* to, uint32_t n, Flavor* value) {
+	for (; n; --n, ++to) construct_copy(to, value);
 }
-void fill(gaddr<Flavor> first, gaddr<Flavor> last, Flavor value) {
-	for (; first != last; first = first.plus(1)) assign(Flavor(first), value);
+void fill(Flavor* first, Flavor* last, Flavor* value) {
+	for (; first != last; ++first) assign(first, value);
 }
 
 // The vector made `count` flavours, as the reset and the read make it:
 // copies of `value` added at its end, or those past `count` erased.
-void resize_flavors(const FlavorVector& v, uint32_t count, const Flavor& value) {
+void resize_flavors(FlavorVector* v, uint32_t count, Flavor* value) {
 	const uint32_t size = vector_size(v);
-	if (size < count) civ3::biq::flavors::vector_insert(v, v.last().get(), count - size, value);
-	else if (v.first() && size > count)
-		civ3::biq::flavors::vector_erase(v, v.first().get().plus(static_cast<int32_t>(count)), v.last().get());
+	if (size < count) civ3::biq::flavors::vector_insert(v, v->last, count - size, value);
+	else if (v->first && size > count)
+		civ3::biq::flavors::vector_erase(v, v->first + count, v->last);
 }
 
 // The reset's frame below its entry, and its default flavour's and its 0's
@@ -168,46 +169,46 @@ constexpr uint32_t flavor_read_frame = 0x14;
 // relation_count, and `relation_count` ints from its vector's start,
 // whatever the vector holds, as PRTO's lists are written (all with
 // `fwrite(x, size, 1)`).
-void civ3::biq::flavors::write(Flavors f, gaddr<CrtFile> file) {
+void civ3::biq::flavors::write(Flavors* f, gaddr<CrtFile> file) {
 	// The default flavour and the 0 its relations' resize takes, whose
 	// addresses go to the vectors' methods, are in the frame, and the calls
 	// below them. Its allocator, an empty class's byte that nothing reads,
 	// is 0 (the original copies an uninitialised byte of its frame, which
 	// the insert copies to the new flavours).
 
-	civ3::storage_t<Flavor> value_storage{};
-	const Flavor value = civ3::local_view<Flavor>(value_storage);
+	Flavor value_storage{};
+	Flavor* value = &value_storage;
 	civ3::storage_t<uint32_t> zero_storage{};
 	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	const auto put = [&](gaddr<const void> at, uint32_t size) { crt::fwrite(at, size, 1u, file); };
-	put(f.version().ptr(), 4);
-	put(f.count().ptr(), 4);
-	const civ3::biq::IntVector relations = value.relations();
-	relations.allocator() = 0;
+	put(&f->version, 4);
+	put(&f->count, 4);
+	civ3::biq::IntVector* relations = &value->relations;
+	relations->allocator = 0;
 
-	relations.first().set(nullptr);
-	relations.last().set(nullptr);
-	relations.end().set(nullptr);
-	value.version() = Flavors::current_version;
-	value.name().assign_padded("");
-	value.relation_count() = Flavors::default_relation_count;
+	relations->first = nullptr;
+	relations->last = nullptr;
+	relations->end = nullptr;
+	value->version = Flavors::current_version;
+	value->name.assign_padded("");
+	value->relation_count = Flavors::default_relation_count;
 	zero = 0;
 	civ3::int_vector::resize_entry(relations, static_cast<uint32_t>(Flavors::default_relation_count), zero.ptr());
-	const uint32_t count = static_cast<uint32_t>(f.count().get());
-	const FlavorVector v = f.flavors();
+	const uint32_t count = static_cast<uint32_t>(f->count);
+	FlavorVector* v = &f->flavors;
 	const uint32_t size = vector_size(v);
 	if (size < count)
-		vector_insert(v, v.last().get(), count - size, value);
-	else if (v.first() && count < size)
-		vector_erase(v, v.first().get().plus(static_cast<int32_t>(count)), v.last().get());
-	crt::operator_delete(relations.first().get());
-	for (int32_t i = 0; i < f.count(); ++i) {
-		const Flavor flavor = f.flavors().first()[static_cast<uint32_t>(i)];
-		put(flavor.version().ptr(), 4);
-		put(flavor.name().ptr(), sizeof(Flavor::Layout::name));
-		put(flavor.relation_count().ptr(), 4);
-		for (int32_t j = 0; j < flavor.relation_count(); ++j)
-			put(flavor.relations().first()[static_cast<uint32_t>(j)].ptr(), 4);
+		vector_insert(v, v->last, count - size, value);
+	else if (v->first && count < size)
+		vector_erase(v, v->first + count, v->last);
+	crt::operator_delete(relations->first);
+	for (int32_t i = 0; i < f->count; ++i) {
+		Flavor* flavor = &f->flavors.first[i];
+		put(&flavor->version, 4);
+		put(flavor->name.ptr(), sizeof(Flavor::name));
+		put(&flavor->relation_count, 4);
+		for (int32_t j = 0; j < flavor->relation_count; ++j)
+			put(&flavor->relations.first[j], 4);
 	}
 }
 
@@ -215,31 +216,31 @@ namespace civ3::biq {
 
 namespace flavor {
 
-void read(Flavor f, gaddr<CrtFile> file) {
+void read(Flavor* f, gaddr<CrtFile> file) {
 	civ3::storage_t<uint32_t> result_storage{};
 	// The int that the inserts copy and the reads read into.
 	const uint32_t depth = flavor_read_frame;
 
 	civ3::storage_t<int32_t> slot_storage{};
 	Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
-	f.version() = Flavors::current_version;
-	f.name().assign_padded("");
-	f.relation_count() = Flavors::default_relation_count;
+	f->version = Flavors::current_version;
+	f->name.assign_padded("");
+	f->relation_count = Flavors::default_relation_count;
 	slot = 0;
-	resize_relations(f.relations(), static_cast<uint32_t>(Flavors::default_relation_count), slot.ptr());
+	resize_relations(&f->relations, static_cast<uint32_t>(Flavors::default_relation_count), slot.ptr());
 	const auto get = [&](gaddr<void> at, uint32_t size) { crt::fread(at, size, 1u, file); };
-	get(f.version().ptr(), 4);
+	get(&f->version, 4);
 	// The original throws its argument's slot, which it has made the int.
-	if (f.version() != Flavors::current_version) throw_int_at(depth, DiagnosticSite::flavor_version_throw, civ3::local_view<uint32_t>(result_storage).ptr(), 1);
-	get(f.name().ptr(), name_size);
-	get(f.relation_count().ptr(), 4);
+	if (f->version != Flavors::current_version) throw_int_at(depth, DiagnosticSite::flavor_version_throw, civ3::local_view<uint32_t>(result_storage).ptr(), 1);
+	get(f->name.ptr(), name_size);
+	get(&f->relation_count, 4);
 	slot = 0;
-	resize_relations(f.relations(), static_cast<uint32_t>(f.relation_count()), slot.ptr());
+	resize_relations(&f->relations, static_cast<uint32_t>(f->relation_count), slot.ptr());
 	// Each relation through the slot, which a short read leaves as it was:
 	// the last relation read, or 0.
-	for (int32_t i = 0; i < f.relation_count(); ++i) {
+	for (int32_t i = 0; i < f->relation_count; ++i) {
 		get(slot.ptr(), 4);
-		f.relations().first()[i] = slot.get();
+		f->relations.first[i] = slot.get();
 	}
 }
 
@@ -247,33 +248,33 @@ void read(Flavor f, gaddr<CrtFile> file) {
 
 namespace flavors {
 
-Flavors construct(Flavors f) {
-	f.flavors().allocator() = 0;
+Flavors* construct(Flavors* f) {
+	f->flavors.allocator = 0;
 
-	f.flavors().first().set(0);
-	f.flavors().last().set(0);
-	f.flavors().end().set(0);
-	f.vtable() = CIV3_VTABLE(flavors_vtable);
+	f->flavors.first = 0;
+	f->flavors.last = 0;
+	f->flavors.end = 0;
+	f->vtable = CIV3_VTABLE(flavors_vtable);
 	reset(f);
 	return f;
 }
 
 // The reset first, which leaves as many flavours as its count, then each
 // flavour's relations freed, then the vector's block.
-void destruct(Flavors f) {
-	f.vtable() = CIV3_VTABLE(flavors_vtable);
+void destruct(Flavors* f) {
+	f->vtable = CIV3_VTABLE(flavors_vtable);
 	reset(f);
-	const FlavorVector v = f.flavors();
-	for (gaddr<Flavor> at = v.first().get(); at != v.last().get(); at = at.plus(1)) destroy(Flavor(at));
-	crt::operator_delete(v.first().get());
-	v.first().set(0);
-	v.last().set(0);
-	v.end().set(0);
+	FlavorVector* v = &f->flavors;
+	for (Flavor* at = v->first; at != v->last; ++at) destroy(at);
+	crt::operator_delete(v->first);
+	v->first = 0;
+	v->last = 0;
+	v->end = 0;
 }
 
-Flavors scalar_deleting_destructor(Flavors f, uint32_t flags) {
+Flavors* scalar_deleting_destructor(Flavors* f, uint32_t flags) {
 	destruct(f);
-	if (flags & 1) crt::operator_delete(f.ptr());
+	if (flags & 1) crt::operator_delete(f);
 	return f;
 }
 
@@ -281,37 +282,37 @@ Flavors scalar_deleting_destructor(Flavors f, uint32_t flags) {
 // name, seven relations of 0); each flavour's relations made as many as
 // the count, 100 to itself and 50 to each other; and, once the labels are
 // loaded, the seven names from them, cut to 254 bytes.
-void reset(Flavors f) {
+void reset(Flavors* f) {
 	civ3::storage_t<uint8_t> result_storage{};
 
-	civ3::storage_t<Flavor> value_storage{};
-	const Flavor value = civ3::local_view<Flavor>(value_storage);
+	Flavor value_storage{};
+	Flavor* value = &value_storage;
 	civ3::storage_t<uint32_t> zero_storage{};
 	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
-	f.version() = Flavors::current_version;
-	f.count() = Flavors::default_relation_count;
+	f->version = Flavors::current_version;
+	f->count = Flavors::default_relation_count;
 	// The relations' constructor takes its allocator from the frame's byte
 	// below the 0.
-	units::int_vector_construct(value.relations(), civ3::local_view<uint8_t>(result_storage).ptr().as<const uint8_t>());
+	units::int_vector_construct(&value->relations, civ3::local_view<uint8_t>(result_storage).ptr().as<const uint8_t>());
 	flavor::set_defaults(value);
-	resize_flavors(f.flavors(), static_cast<uint32_t>(f.count()), value);
-	units::int_vector_destruct(value.relations());
-	for (int32_t i = 0; i < f.count(); ++i) {
-		const Flavor flavor = f.flavors().first()[i];
-		flavor.relation_count() = f.count().get();
+	resize_flavors(&f->flavors, static_cast<uint32_t>(f->count), value);
+	units::int_vector_destruct(&value->relations);
+	for (int32_t i = 0; i < f->count; ++i) {
+		Flavor* flavor = &f->flavors.first[i];
+		flavor->relation_count = f->count;
 		zero = 0;
-		int_vector::resize_entry(flavor.relations(), static_cast<uint32_t>(f.count()), zero.ptr());
-		for (int32_t j = 0; j < f.count(); ++j)
-			flavor.relations().first()[j] = i == j ? own_relation : other_relation;
+		int_vector::resize_entry(&flavor->relations, static_cast<uint32_t>(f->count), zero.ptr());
+		for (int32_t j = 0; j < f->count; ++j)
+			flavor->relations.first[j] = i == j ? own_relation : other_relation;
 	}
-	const StringPool labels = the_text_buffer();
-	if (!labels.filled()) return;
+	StringPool* labels = &the_text_buffer();
+	if (!labels->filled) return;
 	for (uint32_t k = 0; k < static_cast<uint32_t>(Flavors::default_relation_count); ++k) {
-		const gaddr<const char> label = text_labels()[first_name_label + k].get();
+		const gaddr<const char> label = text_labels()[static_cast<int32_t>(first_name_label + k)];
 		const gaddr<char> text = engine::text_buffer_check_ptr(labels, gaddr<const char>(label));
-		const Flavor flavor = f.flavors().first()[k];
-		flavor.name().assign_padded("");
-		flavor.name().assign_n(civ3::chars(text), name_size - 2);
+		Flavor* flavor = &f->flavors.first[k];
+		flavor->name.assign_padded("");
+		flavor->name.assign_n(civ3::chars(text), name_size - 2);
 	}
 }
 
@@ -319,36 +320,36 @@ void reset(Flavors f) {
 // as many flavours, copies of a default one (version 1, no name, seven
 // relations of 0); then each flavour's relations made as many as the count
 // before its read.
-void read(Flavors f, gaddr<CrtFile> file) {
+void read(Flavors* f, gaddr<CrtFile> file) {
 	civ3::storage_t<uint32_t> result_storage{};
 	reset(f);
 
-	civ3::storage_t<Flavor> value_storage{};
-	const Flavor value = civ3::local_view<Flavor>(value_storage);
+	Flavor value_storage{};
+	Flavor* value = &value_storage;
 	civ3::storage_t<uint32_t> zero_storage{};
 	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	const auto get = [&](gaddr<int32_t> at) { crt::fread(gaddr<void>(at), 4u, 1u, file); };
-	get(f.version().ptr());
-	if (f.version() != Flavors::current_version)
+	get(&f->version);
+	if (f->version != Flavors::current_version)
 		throw_int_at(read_frame, DiagnosticSite::flavors_version_throw, civ3::local_view<uint32_t>(result_storage).ptr(), 0);
-	get(f.count().ptr());
-	value.version() = Flavors::current_version;
-	value.name().assign_padded("");
-	value.relation_count() = Flavors::default_relation_count;
-	value.relations().allocator() = 0;
-	value.relations().first().set(0);
-	value.relations().last().set(nullptr);
-	value.relations().end().set(nullptr);
+	get(&f->count);
+	value->version = Flavors::current_version;
+	value->name.assign_padded("");
+	value->relation_count = Flavors::default_relation_count;
+	value->relations.allocator = 0;
+	value->relations.first = 0;
+	value->relations.last = nullptr;
+	value->relations.end = nullptr;
 	zero = 0;
-	int_vector::resize_entry(value.relations(), static_cast<uint32_t>(Flavors::default_relation_count), zero.ptr());
-	resize_flavors(f.flavors(), static_cast<uint32_t>(f.count()), value);
-	crt::operator_delete(value.relations().first().get());
-	for (int32_t i = 0; i < f.count(); ++i) {
-		const Flavor flavor = f.flavors().first()[i];
+	int_vector::resize_entry(&value->relations, static_cast<uint32_t>(Flavors::default_relation_count), zero.ptr());
+	resize_flavors(&f->flavors, static_cast<uint32_t>(f->count), value);
+	crt::operator_delete(value->relations.first);
+	for (int32_t i = 0; i < f->count; ++i) {
+		Flavor* flavor = &f->flavors.first[i];
 		civ3::storage_t<int32_t> relations_zero_storage{};
 		Local<int32_t> relations_zero = civ3::local_view<int32_t>(relations_zero_storage);
 		relations_zero = 0;
-		resize_relations(flavor.relations(), static_cast<uint32_t>(f.count()), relations_zero.ptr());
+		resize_relations(&flavor->relations, static_cast<uint32_t>(f->count), relations_zero.ptr());
 		flavor::read(flavor, file);
 	}
 }
@@ -357,13 +358,13 @@ void read(Flavors f, gaddr<CrtFile> file) {
 // (a bit per flavour, of the flavours' count, the shift's count taken mod
 // 32), 50 where there is none, and 100 at once for a relation of 100 or
 // more.
-int32_t affinity(Flavors f, uint32_t ours, uint32_t theirs) {
+int32_t affinity(Flavors* f, uint32_t ours, uint32_t theirs) {
 	int32_t sum = no_affinity, n = 0;
-	for (int32_t i = 0; i < f.count(); ++i) {
+	for (int32_t i = 0; i < f->count; ++i) {
 		if (!(ours & (1u << (static_cast<uint32_t>(i) & 31)))) continue;
-		for (int32_t j = 0; j < f.count(); ++j) {
+		for (int32_t j = 0; j < f->count; ++j) {
 			if (!(theirs & (1u << (static_cast<uint32_t>(j) & 31)))) continue;
-			const int32_t r = f.flavors().first()[i].relations().first()[j];
+			const int32_t r = f->flavors.first[i].relations.first[j];
 			if (r >= full_affinity) return full_affinity;
 			sum = n ? sum + r : r;
 			++n;
@@ -377,50 +378,50 @@ int32_t affinity(Flavors f, uint32_t ours, uint32_t theirs) {
 // pos, the n copies and those after it built there, the old ones destroyed
 // and their block freed; else the flavours moved up by n and the copies
 // assigned and built where the move leaves room.
-void vector_insert(FlavorVector v, gaddr<Flavor> pos, uint32_t n, Flavor value) {
-	const gaddr<Flavor> last = v.last().get();
+void vector_insert(FlavorVector* v, Flavor* pos, uint32_t n, Flavor* value) {
+	Flavor* last = v->last;
 	const int32_t count = static_cast<int32_t>(n);
-	if (static_cast<uint32_t>(count_of(last, v.end().get())) < n) {
-		const gaddr<Flavor> first = v.first().get();
+	if (static_cast<uint32_t>(count_of(last, v->end)) < n) {
+		Flavor* first = v->first;
 		const uint32_t old = first ? static_cast<uint32_t>(count_of(first, last)) : 0;
 		const int32_t total = static_cast<int32_t>((first && n < old ? old : n) + old);
-		const gaddr<Flavor> block = crt::operator_new(static_cast<uint32_t>(total < 0 ? 0 : total) * flavor_size).as<Flavor>();
-		gaddr<Flavor> to = construct_range(first, pos, block);
+		Flavor* block = static_cast<Flavor*>(crt::operator_new(static_cast<uint32_t>(total < 0 ? 0 : total) * flavor_size));
+		Flavor* to = construct_range(first, pos, block);
 		construct_n(to, n, value);
-		to = to.plus(count);
-		construct_range(pos, v.last().get(), to);
-		destroy_range(v.first().get(), v.last().get());
-		crt::operator_delete(v.first().get());
-		v.end().set(block.plus(total));
+		to += count;
+		construct_range(pos, v->last, to);
+		destroy_range(v->first, v->last);
+		crt::operator_delete(v->first);
+		v->end = block + total;
 		const uint32_t kept = vector_size(v);
-		v.first().set(block);
-		v.last().set(block.plus(static_cast<int32_t>(n + kept)));
+		v->first = block;
+		v->last = block + static_cast<int32_t>(n + kept);
 	} else if (static_cast<uint32_t>(count_of(pos, last)) < n) {
-		construct_range(pos, last, pos.plus(count));
-		const gaddr<Flavor> after = v.last().get();
+		construct_range(pos, last, pos + count);
+		Flavor* after = v->last;
 		construct_n(after, n - static_cast<uint32_t>(count_of(pos, after)), value);
-		fill(pos, v.last().get(), value);
-		v.last().set(v.last().get().plus(count));
+		fill(pos, v->last, value);
+		v->last += count;
 	} else if (n) {
-		construct_range(last.plus(-count), last, last);
-		for (gaddr<Flavor> from = v.last().get().plus(-count), to = v.last().get(); from != pos;) {
-			from = from.plus(-1);
-			to = to.plus(-1);
-			assign(Flavor(to), Flavor(from));
+		construct_range(last - count, last, last);
+		for (Flavor *from = v->last - count, *to = v->last; from != pos;) {
+			--from;
+			--to;
+			assign(to, from);
 		}
-		fill(pos, pos.plus(count), value);
-		v.last().set(v.last().get().plus(count));
+		fill(pos, pos + count, value);
+		v->last += count;
 	}
 }
 
 // erase(first, last): the flavours after the range moved down over it,
 // those it leaves at the end destroyed. Returns `first`.
-gaddr<Flavor> vector_erase(FlavorVector v, gaddr<Flavor> first, gaddr<Flavor> last) {
-	gaddr<Flavor> to = first;
-	for (gaddr<Flavor> from = last; from != v.last().get(); from = from.plus(1), to = to.plus(1))
-		assign(Flavor(to), Flavor(from));
-	destroy_range(to, v.last().get());
-	v.last().set(to);
+Flavor* vector_erase(FlavorVector* v, Flavor* first, Flavor* last) {
+	Flavor* to = first;
+	for (Flavor* from = last; from != v->last; ++from, ++to)
+		assign(to, from);
+	destroy_range(to, v->last);
+	v->last = to;
 	return first;
 }
 
@@ -430,27 +431,27 @@ gaddr<Flavor> vector_erase(FlavorVector v, gaddr<Flavor> first, gaddr<Flavor> la
 
 // A flavour's defaults: version 1, no name, and its relations made the default
 // count of 0s, by the vector's resize (inlined), from a 0 of the frame.
-uint32_t civ3::biq::flavor::set_defaults(Flavor f) {
-	f.version() = Flavors::current_version;
-	f.name().assign_padded("");
-	f.relation_count() = Flavors::default_relation_count;
+uint32_t civ3::biq::flavor::set_defaults(Flavor* f) {
+	f->version = Flavors::current_version;
+	f->name.assign_padded("");
+	f->relation_count = Flavors::default_relation_count;
 	civ3::storage_t<uint32_t> zero_storage{};
 	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	zero = 0;
-	civ3::int_vector::resize(f.relations(), static_cast<uint32_t>(Flavors::default_relation_count), zero.ptr());
+	civ3::int_vector::resize(&f->relations, static_cast<uint32_t>(Flavors::default_relation_count), zero.ptr());
 	return 0u;
 }
 
 // Its destructor: the relations' block given back, the vector emptied.
-uint32_t civ3::biq::flavor::destruct(Flavor f) {
-	const civ3::biq::IntVector relations = f.relations();
-	civ3::crt::operator_delete(relations.first().get());
-	relations.first().set(nullptr);
-	relations.last().set(nullptr);
-	relations.end().set(nullptr);
+uint32_t civ3::biq::flavor::destruct(Flavor* f) {
+	civ3::biq::IntVector* relations = &f->relations;
+	civ3::crt::operator_delete(relations->first);
+	relations->first = nullptr;
+	relations->last = nullptr;
+	relations->end = nullptr;
 	return 0;
 }
 
 // The flavours' vector's size.
-uint32_t civ3::biq::flavors::size(FlavorVector v) { return vector_size(v); }
+uint32_t civ3::biq::flavors::size(FlavorVector* v) { return vector_size(v); }
 

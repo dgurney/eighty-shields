@@ -27,7 +27,7 @@ namespace unit_art {
 // the float 0.033 [guess: a frame's time, a 30th of a second], and its
 // tables, lists and dimmed colours made.
 // The rectangle of the screen that WinMain passes is not read. 0.
-uint32_t set_up(UnitArt art, UiRect screen);
+uint32_t set_up(UnitArt* art, UiRect* screen);
 // By action and direction, the action whose animation plays and the
 // direction it is drawn facing, and the directions mirrored (0x00406cf0).
 void init_tables();

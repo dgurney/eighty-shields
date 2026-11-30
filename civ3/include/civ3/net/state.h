@@ -26,15 +26,15 @@ struct NetworkState {
 	uint32_t mp_enum_interval;
 	uint32_t mp_layer_started;
 	uint8_t mp_tech_flags[0x200];
-	storage_t<net::MessageDeque> mp_received;
-	storage_t<net::HostList> mp_hosts;
-	storage_t<net::MpAbandons> mp_abandons;
-	storage_t<MpObject> mp_object;
-	storage_t<MpPlayers> mp_players_state;
+	net::MessageDeque mp_received;
+	net::HostList mp_hosts;
+	net::MpAbandons mp_abandons;
+	MpObject mp_object;
+	MpPlayers mp_players_state;
 	FixedString<0x104> mp_slot_names[mp_setup::slots];
 	uint32_t mp_slot_words[2][mp_setup::slots];
-	storage_t<mp_setup::MpSetup> mp_setup;
-	embed<mp_player::Record> mp_player_record_base[mp_player::count];
+	mp_setup::MpSetup mp_setup;
+	mp_player::Record mp_player_record_base[mp_player::count];
 	gaddr<const char> mp_remark_group;
 	// The network layer's transitions coordinate with the UI's modal loops.
 	uint8_t back_to_menu;
@@ -72,17 +72,17 @@ CIV3_SHARED(the_mp_abandons, network_state, mp_abandons, MpAbandons);
 namespace civ3 {
 
 CIV3_SHARED(the_mp_object, network_state, mp_object, MpObject);
-CIV3_GLOBAL_PART(mp_animation_queues, mp_animation_queues, mp::Queues, &(the_mp_object().native().animation_queues));
-CIV3_GLOBAL_PART(mp_attacks, mp_attacks, UnitIdList, &(the_mp_object().native().attacks));
-CIV3_GLOBAL_PART(mp_city_flags, mp_city_flags, uint8_t[0x200], &(the_mp_object().native().city_flags));
-CIV3_GLOBAL_PART(mp_meetings, mp_meetings, net::MpMeetings, &(the_mp_object().native().meetings));
-CIV3_GLOBAL_PART(mp_paused, mp_paused, uint8_t, &(the_mp_object().native().paused));
-CIV3_GLOBAL_PART(mp_pending_deal, mp_pending_deal, net::MpPendingDeal, &(the_mp_object().native().pending_deal));
-CIV3_GLOBAL_PART(mp_player_marks, mp_player_marks, uint8_t[9], &(the_mp_object().native().player_marks));
-CIV3_GLOBAL_PART(mp_running, mp_running, uint8_t, &(the_mp_object().native().running));
-CIV3_GLOBAL_PART(mp_turn_done, mp_turn_done, uint8_t[9], &(the_mp_object().native().turn_done));
-CIV3_GLOBAL_PART(mp_turn_player, mp_turn_player, int32_t, &(the_mp_object().native().turn_player));
-CIV3_GLOBAL_PART(mp_waiting, mp_waiting, uint8_t, &(the_mp_object().native().waiting));
+CIV3_GLOBAL_PART(mp_animation_queues, mp_animation_queues, mp::Queues, &(the_mp_object().animation_queues));
+CIV3_GLOBAL_PART(mp_attacks, mp_attacks, UnitIdList, &(the_mp_object().attacks));
+CIV3_GLOBAL_PART(mp_city_flags, mp_city_flags, uint8_t[0x200], &(the_mp_object().city_flags));
+CIV3_GLOBAL_PART(mp_meetings, mp_meetings, net::MpMeetings, &(the_mp_object().meetings));
+CIV3_GLOBAL_PART(mp_paused, mp_paused, uint8_t, &(the_mp_object().paused));
+CIV3_GLOBAL_PART(mp_pending_deal, mp_pending_deal, net::MpPendingDeal, &(the_mp_object().pending_deal));
+CIV3_GLOBAL_PART(mp_player_marks, mp_player_marks, uint8_t[9], &(the_mp_object().player_marks));
+CIV3_GLOBAL_PART(mp_running, mp_running, uint8_t, &(the_mp_object().running));
+CIV3_GLOBAL_PART(mp_turn_done, mp_turn_done, uint8_t[9], &(the_mp_object().turn_done));
+CIV3_GLOBAL_PART(mp_turn_player, mp_turn_player, int32_t, &(the_mp_object().turn_player));
+CIV3_GLOBAL_PART(mp_waiting, mp_waiting, uint8_t, &(the_mp_object().waiting));
 CIV3_SHARED(the_mp_players, network_state, mp_players_state, MpPlayers);
 
 } // namespace civ3
@@ -92,14 +92,14 @@ namespace civ3::mp_setup {
 CIV3_SHARED(slot_names, network_state, mp_slot_names, FixedString<0x104>[slots]);
 CIV3_SHARED(slot_words, network_state, mp_slot_words, uint32_t[2][slots]);
 CIV3_SHARED(the_mp_setup, network_state, mp_setup, MpSetup);
-CIV3_GLOBAL_PART(mp_load_path, mp_load_path, int8_t, &(the_mp_setup().native().load_path));
-CIV3_GLOBAL_PART(mp_session_address, mp_session_address, FixedString<0x100>, &(the_mp_setup().native().session_address));
+CIV3_GLOBAL_PART(mp_load_path, mp_load_path, int8_t, &(the_mp_setup().load_path));
+CIV3_GLOBAL_PART(mp_session_address, mp_session_address, FixedString<0x100>, &(the_mp_setup().session_address));
 
 } // namespace civ3::mp_setup
 
 namespace civ3::mp_player {
 
-CIV3_SHARED(player_records, network_state, mp_player_record_base, embed<Record>[count]);
+CIV3_SHARED(player_records, network_state, mp_player_record_base, Record[count]);
 
 } // namespace civ3::mp_player
 
@@ -131,27 +131,27 @@ inline void clear_slots() {
 // carries and a record's name holds, puts its NUL on the next slot's name,
 // or past the last slot's on the low byte of slot_words' first word.
 inline void slot_name_set(uint32_t k, std::string_view name) {
-	FixedString<0x104>& to = slot_names()[k];
+	FixedString<0x104>& to = slot_names()[static_cast<int32_t>(k)];
 	if (name.size() < to.capacity) {
 		to.assign(name);
 		return;
 	}
 	to.assign_n(name, to.capacity);
 	if (k + 1 < slots)
-		slot_names()[k + 1][0] = 0;
+		slot_names()[static_cast<int32_t>(k + 1)][0] = 0;
 	else
-		slot_words()[0][0] = slot_words()[0][0].get() & ~0xffu;
+		slot_words()[0][0] = slot_words()[0][0] & ~0xffu;
 }
 } // namespace civ3::mp_setup
 
 namespace civ3::mp_player {
 
-inline Record record(uint32_t k) { return player_records()[k]; }
+inline Record* record(uint32_t k) { return &player_records()[static_cast<int32_t>(k)]; }
 
 // The machine's DirectPlay id, the player it plays and its setup slot.
-inline uint32_t id_of(int32_t k) { return record(static_cast<uint32_t>(k)).id(); }
-inline int32_t player_of(int32_t k) { return record(static_cast<uint32_t>(k)).player(); }
-inline int32_t slot_of(int32_t k) { return record(static_cast<uint32_t>(k)).slot(); }
+inline uint32_t id_of(int32_t k) { return record(static_cast<uint32_t>(k))->id; }
+inline int32_t player_of(int32_t k) { return record(static_cast<uint32_t>(k))->player; }
+inline int32_t slot_of(int32_t k) { return record(static_cast<uint32_t>(k))->slot; }
 
 // The record (1 to 8) of the machine that plays `player`: the first with
 // the player and an id, or 9, past them, where none has both (the senders'
@@ -159,8 +159,8 @@ inline int32_t slot_of(int32_t k) { return record(static_cast<uint32_t>(k)).slot
 inline int32_t machine_of(int32_t player) {
 	uint32_t k = 1;
 	for (; k <= machines; ++k) {
-		const Record candidate = record(k);
-		if (candidate.player() == player && candidate.id()) break;
+		Record* candidate = record(k);
+		if (candidate->player == player && candidate->id) break;
 	}
 	return static_cast<int32_t>(k);
 }
@@ -171,10 +171,10 @@ inline int32_t machine_of(int32_t player) {
 // machine's (the network layer's getter of globals::mp_local_id, 0x0049a340,
 // which each step of the loop calls), or 0.
 inline int32_t local_slot() {
-	if (!the_mp_object().unknown_1c()) return game::the_interface().screen_player();
-	const uint32_t local = net::mp_local_id().get();
+	if (!the_mp_object().unknown_1c) return game::the_interface().screen_player();
+	const uint32_t local = net::mp_local_id();
 	for (uint32_t k = 1; k <= machines; ++k)
-		if (record(k).id() == local) return static_cast<int32_t>(k);
+		if (record(k)->id == local) return static_cast<int32_t>(k);
 	return 0;
 }
 
@@ -183,8 +183,8 @@ inline int32_t local_slot() {
 namespace civ3::net {
 
 // Parts of the multiplayer object.
-inline MpMeetings the_meetings() { return the_mp_object().meetings(); }
-inline MpPendingDeal the_pending_deal() { return the_mp_object().pending_deal(); }
+inline MpMeetings* the_meetings() { return &the_mp_object().meetings; }
+inline MpPendingDeal* the_pending_deal() { return &the_mp_object().pending_deal; }
 
 } // namespace civ3::net
 

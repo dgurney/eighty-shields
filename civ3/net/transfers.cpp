@@ -63,16 +63,16 @@ namespace civ3::net {
 
 namespace {
 
-gaddr<const char> save_temp() { return image_strings::mp_save_temp_name().get(); }
-gaddr<const char> rules_temp() { return image_strings::mp_rules_temp_name().get(); }
-gaddr<const char> scenario_temp() { return image_strings::mp_scenario_temp_name().get(); }
+gaddr<const char> save_temp() { return image_strings::mp_save_temp_name(); }
+gaddr<const char> rules_temp() { return image_strings::mp_rules_temp_name(); }
+gaddr<const char> scenario_temp() { return image_strings::mp_scenario_temp_name(); }
 
 // The senders' temporary file of the compressor, where each original's frame
 // has it, and the depths each calls decompress and compress from.
 
 // The file at `name` compressed from `path` (decompressed first, as a saved
 // game is) through a temporary file, and opened for reading.
-gaddr<CrtFile> compress_to(TempFile temp, gaddr<const char> path, gaddr<const char> name) {
+gaddr<CrtFile> compress_to(TempFile* temp, gaddr<const char> path, gaddr<const char> name) {
 	crt::remove(name);
 	const gaddr<const char> file = save::decompress_file(temp, path, name);
 	save::compress_file(temp, file, name);
@@ -92,16 +92,16 @@ gaddr<CrtFile> write_file(gaddr<const char> name, gaddr<const uint8_t> data, uin
 
 // A label's text, as text_buffer_check_ptr gives it.
 gaddr<char> label(uint32_t offset) {
-	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)].get();
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), line);
+	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)];
+	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line);
 }
 
 // The log's line of a label in the session's black (the originals' ask of
 // jgl's IsRGB565 before it answers 0: every surface is RGB555).
-void log_label(MpSession self, uint32_t offset) {
-	self.text()[0] = 0;
-	self.text().append(civ3::chars(label(offset)));
-	session_add_line(self, self.text().ptr().as<const char>(), MpSession::log_black);
+void log_label(MpSession* self, uint32_t offset) {
+	self->text[0] = 0;
+	self->text.append(civ3::chars(label(offset)));
+	session_add_line(self, self->text.ptr().as<const char>(), MpSession::log_black);
 }
 
 // The scenario loaded from `path` with the mask the originals give a
@@ -109,17 +109,17 @@ void log_label(MpSession self, uint32_t offset) {
 // caller's frame at `mask_at`.
 int32_t load_scenario(gaddr<const char> path, gaddr<const char> folder, std::initializer_list<uint32_t> mask) {
 	civ3::storage_t<uint32_t[5]> words_storage{};
-	const Array<Field<uint32_t>, 5> words = civ3::local_view<uint32_t[5]>(words_storage);
+	auto&& words = civ3::local_view<uint32_t[5]>(words_storage);
 	uint32_t k = 0;
-	for (const uint32_t word : mask) words[k++] = word;
-	return scenario::load(the_scenario(), path, folder, words.ptr().as<const uint32_t>(), 0u);
+	for (const uint32_t word : mask) words[static_cast<int32_t>(k++)] = word;
+	return scenario::load(&the_scenario(), path, folder, words.ptr().as<const uint32_t>(), 0u);
 }
 
 } // namespace
 
-void send_save_file(MpSession self, int32_t to, gaddr<const char> path) {
-	civ3::storage_t<TempFile> temp_storage{};
-	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
+void send_save_file(MpSession* self, int32_t to, gaddr<const char> path) {
+	TempFile temp_storage{};
+	TempFile* temp = civ3::local_view<TempFile>(temp_storage);
 	save::temp_file_construct(temp);
 	const gaddr<CrtFile> stream = compress_to(temp, path, save_temp());
 	if (stream) {
@@ -127,121 +127,121 @@ void send_save_file(MpSession self, int32_t to, gaddr<const char> path) {
 		// The head made in a block of its own, which then grows to the
 		// message's size: a failed allocation of the head faults the original
 		// (0x004933c1), as no game's heap does.
-		const MessageHead head = MessageHead(crt::operator_new(head_size).as<MessageHead>());
+		MessageHead* head = civ3::cast<MessageHead*>(crt::operator_new(head_size));
 		message_make(head, MessageKind::setup_save, size + head_size, 0u, int32_t{to_all});
-		const SetupSaveMessage message = SetupSaveMessage(crt::realloc(head.ptr(), head.size().get()).as<SetupSaveMessage>());
-		crt::fread(message.data().ptr(), 1u, size, stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
-		crt::operator_delete(message.ptr());
+		SetupSaveMessage* message = civ3::cast<SetupSaveMessage*>(crt::realloc(head, head->size));
+		crt::fread(&message->data, 1u, size, stream);
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		crt::operator_delete(message);
 		crt::fclose(stream);
 	}
 	crt::remove(save_temp());
-	self.ready()[mp_player::local_slot()] = 1;
+	self->ready[mp_player::local_slot()] = 1;
 	save::temp_file_destruct(temp);
 }
 
 void send_rules_file(int32_t to) {
-	civ3::storage_t<TempFile> temp_storage{};
-	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
+	TempFile temp_storage{};
+	TempFile* temp = civ3::local_view<TempFile>(temp_storage);
 	save::temp_file_construct(temp);
 	// civ3F.bix for a scenario of the Fantasy rules, else conquests.biq.
-	const gaddr<const char> rules = civ3::the_scenario().rules_kind().get() == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr()
+	const gaddr<const char> rules = civ3::the_scenario().rules_kind == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr()
 	                                                                           : ::civ3::source_literals::str_conquests_biq.ptr();
 	const gaddr<CrtFile> stream =
 		compress_to(temp, gaddr<const char>(rules), rules_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
-		const RulesFileMessage message = RulesFileMessage(crt::operator_new(size + RulesFileMessage::extra).as<RulesFileMessage>());
+		RulesFileMessage* message = civ3::cast<RulesFileMessage*>(crt::operator_new(size + RulesFileMessage::extra));
 		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
 		// the original writes the message unchecked, faulting at address 0.
 		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
-		std::memset(civ3::raw_bytes(message.ptr()), 0, RulesFileMessage::extra);
-		civ3::raw_bytes(message.data().ptr())[size] = 0;
-		message.defaults() = game::has_setup_kind(the_game(), uint8_t{2}) ? 0 : 1;
-		message.head().size() = size + RulesFileMessage::extra;
-		message.head().kind() = MessageKind::rules_file;
-		message.size() = size;
-		crt::fread(message.data().ptr(), 1u, size, stream);
+		std::memset(civ3::raw_bytes(message), 0, RulesFileMessage::extra);
+		civ3::raw_bytes(&message->data)[size] = 0;
+		message->defaults = game::has_setup_kind(&the_game(), uint8_t{2}) ? 0 : 1;
+		message->head.size = size + RulesFileMessage::extra;
+		message->head.kind = MessageKind::rules_file;
+		message->size = size;
+		crt::fread(&message->data, 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
-		crt::operator_delete(message.ptr());
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		crt::operator_delete(message);
 	}
 	save::temp_file_destruct(temp);
 }
 
-void send_scenario_file(MpSession self, int32_t to) {
-	civ3::storage_t<TempFile> temp_storage{};
-	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
+void send_scenario_file(MpSession* self, int32_t to) {
+	TempFile temp_storage{};
+	TempFile* temp = civ3::local_view<TempFile>(temp_storage);
 	save::temp_file_construct(temp);
 	const gaddr<CrtFile> stream =
-		compress_to(temp, the_scenario().file().ptr().as<const char>(), scenario_temp());
+		compress_to(temp, the_scenario().file.ptr().as<const char>(), scenario_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
-		const ScenarioFileMessage message = ScenarioFileMessage(crt::operator_new(size + ScenarioFileMessage::extra).as<ScenarioFileMessage>());
+		ScenarioFileMessage* message = civ3::cast<ScenarioFileMessage*>(crt::operator_new(size + ScenarioFileMessage::extra));
 		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
 		// the original writes the message unchecked, faulting at address 0.
 		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
-		std::memset(civ3::raw_bytes(message.ptr()), 0, ScenarioFileMessage::extra);
-		civ3::raw_bytes(message.data().ptr())[size] = 0;
-		message.head().kind() = MessageKind::scenario_file;
+		std::memset(civ3::raw_bytes(message), 0, ScenarioFileMessage::extra);
+		civ3::raw_bytes(&message->data)[size] = 0;
+		message->head.kind = MessageKind::scenario_file;
 		// lstrcpynA's copy (0x104).
-		message.path().assign_capped(the_scenario().file().data(), 0x104);
-		message.size() = size;
-		message.head().size() = size + ScenarioFileMessage::extra;
-		crt::fread(message.data().ptr(), 1u, size, stream);
+		message->path.assign_capped(the_scenario().file.data(), 0x104);
+		message->size = size;
+		message->head.size = size + ScenarioFileMessage::extra;
+		crt::fread(&message->data, 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
-		crt::operator_delete(message.ptr());
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		crt::operator_delete(message);
 	}
-	self.ready()[mp_player::local_slot()] = 1;
+	self->ready[mp_player::local_slot()] = 1;
 	crt::remove(scenario_temp());
 	save::temp_file_destruct(temp);
 }
 
-void receive_rules_file(MpSession self, gaddr<const uint8_t> data, uint32_t size, int32_t defaults) {
+void receive_rules_file(MpSession* self, gaddr<const uint8_t> data, uint32_t size, int32_t defaults) {
 	// The scenario's load's mask, where the original's frame has it.
 	if (!write_file(rules_temp(), data, size)) return;
 	if (defaults == 0) {
 		log_label(self, labels::receiving_custom_rules);
 		load_scenario(rules_temp(), gaddr<const char>(nullptr), {~0u, 0, 0, 0, 0});
-		self.custom_rules() = 1;
+		self->custom_rules = 1;
 		return;
 	}
-	if (!game::has_setup_kind(the_game(), uint8_t{2})) return;
+	if (!game::has_setup_kind(&the_game(), uint8_t{2})) return;
 	log_label(self, labels::receiving_default_rules);
-	scenario::load_default(the_scenario(), false);
-	self.custom_rules() = 0;
+	scenario::load_default(&the_scenario(), false);
+	self->custom_rules = 0;
 }
 
-void receive_scenario_file(MpSession self, gaddr<const uint8_t> data, uint32_t size, gaddr<const char> path) {
+void receive_scenario_file(MpSession* self, gaddr<const uint8_t> data, uint32_t size, gaddr<const char> path) {
 	// The log's line, where the original's frame has it.
 	civ3::FixedString<0x104> line{};
 	crt::remove(scenario_temp());
 	if (!write_file(scenario_temp(), data, size)) return;
-	if (self.custom_rules()) {
-		const Scenario s = the_scenario();
+	if (self->custom_rules) {
+		Scenario* s = &the_scenario();
 		if (const gaddr<const char> rules = rules_temp(); rules)
-			s.rules_file().assign_capped(civ3::chars(rules), 0x104);
+			s->rules_file.assign_capped(civ3::chars(rules), 0x104);
 		else
-			s.rules_file()[0] = 0;
+			s->rules_file[0] = 0;
 	}
 	load_scenario(scenario_temp(), path, {~0u, ~0u, ~0u, ~0u, ~0u});
 	// "Scenario: <its file>".
 	line.assign(civ3::chars(label(labels::scenario)));
 	line.append(civ3::chars(::civ3::source_literals::str_colon_space.ptr()));
-	line.append(the_scenario().file().view());
+	line.append(the_scenario().file.view());
 	session_add_line(self, line.ptr(), 0u);
-	self.sends_scenario() = 1;
-	self.from_save() = 0;
+	self->sends_scenario = 1;
+	self->from_save = 0;
 }
 
-void receive_save_file(MpSession self, gaddr<const uint8_t> data, uint32_t size) {
-	const bool had_no_setup = !game::has_setup_kind(the_game(), uint8_t{2});
-	const uint32_t preferences = the_game().preferences();
+void receive_save_file(MpSession* self, gaddr<const uint8_t> data, uint32_t size) {
+	const bool had_no_setup = !game::has_setup_kind(&the_game(), uint8_t{2});
+	const uint32_t preferences = the_game().preferences;
 	const gaddr<const char> name(::source_literals::str_mp_save_tmp.ptr());
 	crt::remove(name);
 	// The original writes through the stream unchecked (0x00493a79), which a
@@ -251,12 +251,12 @@ void receive_save_file(MpSession self, gaddr<const uint8_t> data, uint32_t size)
 	crt::fclose(stream);
 	close_setup_pickers(self);
 	save::load_game_dialog(name.as<char>());
-	self.redraw() = 1;
-	const bool has_no_setup = !game::has_setup_kind(the_game(), uint8_t{2});
-	if (had_no_setup && has_no_setup && !civ3::net::is_multiplayer_host()) scenario::load_default(the_scenario(), false);
-	the_game().preferences() = preferences;
-	self.sends_scenario() = 0;
-	self.from_save() = 1;
+	self->redraw = 1;
+	const bool has_no_setup = !game::has_setup_kind(&the_game(), uint8_t{2});
+	if (had_no_setup && has_no_setup && !civ3::net::is_multiplayer_host()) scenario::load_default(&the_scenario(), false);
+	the_game().preferences = preferences;
+	self->sends_scenario = 0;
+	self->from_save = 1;
 	crt::remove(name);
 }
 
@@ -291,25 +291,25 @@ bool scenario_file_is_tournament() {
 	return false;
 }
 
-void scenario_write_temp(Scenario self, gaddr<const char> path) {
+void scenario_write_temp(Scenario* self, gaddr<const char> path) {
 	// The writer's mask, where the original's frame has it: the LEAD records
 	// left out (its first word clear) where the scenario loaded default rules
 	// of its own kind.
 	civ3::storage_t<uint32_t[5]> mask_storage{};
-	const Array<Field<uint32_t>, 5> mask = civ3::local_view<uint32_t[5]>(mask_storage);
-	const bool own_rules = self.loaded() && self.rules_kind() && self.default_rules_kind() == self.rules_kind();
+	auto&& mask = civ3::local_view<uint32_t[5]>(mask_storage);
+	const bool own_rules = self->loaded && self->rules_kind && self->default_rules_kind == self->rules_kind;
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
-	const gaddr<const char> to = path && civ3::chars(path)[0] ? path : image_strings::bic_out_tmp_name().get();
+	const gaddr<const char> to = path && civ3::chars(path)[0] ? path : image_strings::bic_out_tmp_name();
 	biq::write_file(self, to, mask.ptr().as<uint32_t>());
 }
 
-void scenario_load_temp(Scenario self, gaddr<const char> path) {
+void scenario_load_temp(Scenario* self, gaddr<const char> path) {
 	civ3::storage_t<uint32_t[5]> mask_storage{};
-	const Array<Field<uint32_t>, 5> mask = civ3::local_view<uint32_t[5]>(mask_storage);
+	auto&& mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
-	const gaddr<const char> from = path && civ3::chars(path)[0] ? path : image_strings::bic_in_tmp_name().get();
+	const gaddr<const char> from = path && civ3::chars(path)[0] ? path : image_strings::bic_in_tmp_name();
 	scenario::load(self, from, gaddr<const char>(nullptr), mask.ptr().as<const uint32_t>(), 0u);
 }
 

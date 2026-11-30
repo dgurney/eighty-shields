@@ -26,10 +26,10 @@ public:
 	Art& operator=(const Art&) = delete;
 	~Art() { engine::surface_destruct(surface_); }
 
-	Surface surface() const { return surface_; }
-	Surface surface_view() const { return surface_; }
+	Surface* surface() { return surface_; }
+	Surface* surface_view() { return surface_; }
 	gaddr<char> resolve(gaddr<const char> name) const {
-		return paths::scenario_resolve(the_scenario(), name, true);
+		return paths::scenario_resolve(&the_scenario(), name, true);
 	}
 
 	// Keep the new path for the next call, without writing past its terminator.
@@ -39,27 +39,27 @@ public:
 		cstr::copy(chars(loaded), cstr::view(chars(path)));
 		return true;
 	}
-	uint32_t read(gaddr<char> path) const {
-		return engine::pcx_read(surface_, path, civ3::Palette::none(), 0, 0x100, 2);
+	uint32_t read(gaddr<char> path) {
+		return engine::pcx_read(surface_, path, nullptr, 0, 0x100, 2);
 	}
 
-	void transparent() const { engine::surface_set_transparent(surface_, 0xfd, 0xff); }
+	void transparent() { engine::surface_set_transparent(surface_, 0xfd, 0xff); }
 	int32_t width() const {
-		const JglSurface jgl(surface_.jgl_surface());
-		return jgl ? static_cast<int32_t>(jgl.width()) : 0;
+		JglSurface* jgl(surface_->jgl_surface);
+		return jgl ? static_cast<int32_t>(jgl->width()) : 0;
 	}
 	int32_t height() const {
-		const JglSurface jgl(surface_.jgl_surface());
-		return jgl ? static_cast<int32_t>(jgl.height()) : 0;
+		JglSurface* jgl(surface_->jgl_surface);
+		return jgl ? static_cast<int32_t>(jgl->height()) : 0;
 	}
-	void cut(Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flag) const {
+	void cut(Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flag) {
 		engine::sprite_from_surface(sprite, surface_, x, y, w, h, 1, flag);
 	}
-	void release() const { engine::surface_release(surface_); }
+	void release() { engine::surface_release(surface_); }
 
 private:
-	Surface::Layout storage_{};
-	Surface surface_;
+	Surface storage_{};
+	Surface* surface_;
 };
 
 } // namespace civ3::ui

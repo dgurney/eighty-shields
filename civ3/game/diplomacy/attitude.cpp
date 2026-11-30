@@ -67,28 +67,28 @@ constexpr int32_t affinity_whole = 100, affinity_high = 60, affinity_low = 30;
 enum Way : int32_t { linear = 0, square = 1, cubic = 2, steps = 3 };
 
 // Another player's relation of index k toward `toward`.
-Field<int32_t> their_relation(int32_t q, int32_t toward, uint32_t k) {
-	return civ3::player(q).relations()[toward][k];
+int32_t& their_relation(int32_t q, int32_t toward, uint32_t k) {
+	return civ3::player(q)->relations[toward][static_cast<int32_t>(k)];
 }
 int32_t aggression(int32_t race) {
-	return static_cast<int32_t>(civ3::scenario::civilization(race).effective_aggression());
+	return static_cast<int32_t>(civ3::scenario::civilization(race)->effective_aggression());
 }
 int32_t draw(int32_t limit) {
-	return civ3::random::draw(civ3::the_game().random(), static_cast<uint32_t>(limit)) & 0xFFFF;
+	return civ3::random::draw(&civ3::the_game().random, static_cast<uint32_t>(limit)) & 0xFFFF;
 }
 // Its lead in aggression suffered from other over the other's from it.
-int32_t aggression_lead(Player p, int32_t other) {
-	return static_cast<int32_t>(static_cast<uint32_t>(p.relations()[other][r_aggression]) -
-	                            static_cast<uint32_t>(their_relation(other, p.id(), r_aggression)));
+int32_t aggression_lead(Player* p, int32_t other) {
+	return static_cast<int32_t>(static_cast<uint32_t>(p->relations[other][static_cast<int32_t>(r_aggression)]) -
+	                            static_cast<uint32_t>(their_relation(other, p->id, r_aggression)));
 }
 // Half of the map's height and width together, truncated.
 int32_t half_map() {
-	const Map map = civ3::the_map();
-	return (map.height() + map.width()) / 2;
+	Map* map = &civ3::the_map();
+	return (map->height + map->width) / 2;
 }
 // A slot of the player's that answers a value of two arguments.
-int32_t mood(Player p, int32_t other) {
-	return static_cast<int32_t>(p.mood_toward(other, 0));
+int32_t mood(Player* p, int32_t other) {
+	return static_cast<int32_t>(p->mood_toward(other, 0));
 }
 
 } // namespace
@@ -129,9 +129,9 @@ int32_t by_affinity(int32_t affinity, int32_t value, bool toward) {
 
 namespace civ3::players {
 
-int32_t attitude_toward(Player p, int32_t other, bool alone) {
-	const auto r = [&](uint32_t k) { return int32_t{p.relations()[other][k]}; };
-	int32_t s = aggression(p.race());
+int32_t attitude_toward(Player* p, int32_t other, bool alone) {
+	const auto r = [&](uint32_t k) { return int32_t{p->relations[other][static_cast<int32_t>(k)]}; };
+	int32_t s = aggression(p->race);
 	s = s + r(0) * 4;
 	s = s + std::min<int32_t>(r(r_deals_broken) * 4, 8);
 	s = s + std::min<int32_t>(r(2) * 8, 16);
@@ -146,73 +146,73 @@ int32_t attitude_toward(Player p, int32_t other, bool alone) {
 	const int32_t f15 = std::min<int32_t>(r(15), 10);
 	s = s + (static_cast<int32_t>(static_cast<uint32_t>(r(16) * 16) + static_cast<uint32_t>(r(r_threats)) + static_cast<uint32_t>(r(r_units_lost)) - static_cast<uint32_t>(f15)));
 	// Its units of the other's race.
-	const IdList units = the_unit_list();
-	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit u = find_unit(units, i);
-		if (u && u.owner() == p.id() && u.race() == civ3::player(other).race()) ++s;
+	IdList* units = &the_unit_list();
+	for (int32_t i = 0; i <= units->last; ++i) {
+		Unit* u = find_unit(units, i);
+		if (u && u->owner == p->id && u->race == civ3::player(other)->race) ++s;
 	}
 	// The other's alliances and embargoes against it.
-	if (civ3::player(other).alliances()[p.id()] != 0) s = s + 10;
-	if (civ3::player(other).embargoes()[p.id()] != 0)
-		s = s + (p.at_war()[other] ? 2 : 10);
-	const bool war = p.at_war()[other] != 0;
-	if (war || (p.contact()[other] & contact_threat)) s = s + 5;
-	else if (p.contact()[other] & contact_present) ++s;
+	if (civ3::player(other)->alliances[p->id] != 0) s = s + 10;
+	if (civ3::player(other)->embargoes[p->id] != 0)
+		s = s + (p->at_war[other] ? 2 : 10);
+	const bool war = p->at_war[other] != 0;
+	if (war || (p->contact[other] & contact_threat)) s = s + 5;
+	else if (p->contact[other] & contact_present) ++s;
 	// Their governments, against its own and its race's favourite and
 	// shunned.
-	const int32_t government = civ3::player(other).government();
-	const biq::Civilization civ = civ3::scenario::civilization(p.race());
-	if (government != p.government()) s = s + (government == civ.shunned_government() ? 5 : 1);
-	else if (government == civ.favourite_government()) s = s - 5;
+	const int32_t government = civ3::player(other)->government;
+	biq::Civilization* civ = civ3::scenario::civilization(p->race);
+	if (government != p->government) s = s + (government == civ->shunned_government ? 5 : 1);
+	else if (government == civ->favourite_government) s = s - 5;
 	// Their culture: far below its own half, or above twice its own.
-	const int32_t theirs = civ3::player(other).culture().total();
-	if (theirs < p.culture().total() / 2) ++s;
-	else if (theirs > p.culture().total() * 2) --s;
-	if (p.embassy()[other]) s = s + (war ? 1 : -2);
-	if (civ3::scenario::civilization(civ3::player(other).race()).culture_group() == civ.culture_group()) --s;
+	const int32_t theirs = civ3::player(other)->culture.total;
+	if (theirs < p->culture.total / 2) ++s;
+	else if (theirs > p->culture.total * 2) --s;
+	if (p->embassy[other]) s = s + (war ? 1 : -2);
+	if (civ3::scenario::civilization(civ3::player(other)->race)->culture_group == civ->culture_group) --s;
 	if (trades_resource_with(p, other)) s = s - 5;
-	const uint32_t treaty = p.treaties()[other];
+	const uint32_t treaty = p->treaties[other];
 	if ((treaty & treaty_4) || (treaty & treaty_pact)) s = s - 10;
 	if (treaty & treaty_passage) s = s - 5;
 	s = s - alliances_with_count(p, other) * 2;
 	// The wars it shares with the other, by the other's aggression suffered
 	// from those it fights, and the embargoes of the other's against them.
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (!civ3::game::player_in_game(civ3::player(q).id()) || !p.at_war()[q]) continue;
-		if (civ3::player(other).at_war()[q]) {
+		if (!civ3::game::player_in_game(civ3::player(q)->id) || !p->at_war[q]) continue;
+		if (civ3::player(other)->at_war[q]) {
 			s = static_cast<int32_t>(static_cast<uint32_t>(s) - static_cast<uint32_t>(std::min<int32_t>(their_relation(q, other, r_aggression_now), 1)));
 			s = s + (static_cast<int32_t>(static_cast<uint32_t>(-3) - static_cast<uint32_t>(std::min<int32_t>(their_relation(q, other, 4), 2))));
 			s = static_cast<int32_t>(static_cast<uint32_t>(s) - static_cast<uint32_t>(std::min<int32_t>(their_relation(q, other, 5), 4)));
 			s = static_cast<int32_t>(static_cast<uint32_t>(s) - static_cast<uint32_t>(std::min<int32_t>(their_relation(q, other, r_aggression), 5)));
-		} else if (civ3::player(other).embargoes()[q] != 0) {
+		} else if (civ3::player(other)->embargoes[q] != 0) {
 			s = s - 2;
 		}
 	}
-	int32_t total = diplomacy::by_affinity(static_cast<int32_t>(p.compare_races(other)), s, false);
+	int32_t total = diplomacy::by_affinity(static_cast<int32_t>(p->compare_races(other)), s, false);
 	// What the players it has contact with think of the other, by its
 	// affinity with each.
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (q == p.id() || q == other || q > the_game().last_player()) continue;
-		if (p.at_war()[q] && civ3::game::player_in_game(civ3::player(q).id())) continue;
-		if (!(p.contact()[q] & Player::has_contact)) continue;
+		if (q == p->id || q == other || q > the_game().last_player) continue;
+		if (p->at_war[q] && civ3::game::player_in_game(civ3::player(q)->id)) continue;
+		if (!(p->contact[q] & Player::has_contact)) continue;
 		int32_t v = std::min<int32_t>(their_relation(q, other, 0), 2);
 		v = v + std::min<int32_t>(their_relation(q, other, r_deals_broken), 2);
 		v = v + std::min<int32_t>(their_relation(q, other, 2), 3);
 		v = v + std::min<int32_t>(their_relation(q, other, r_sneak_attacks), 1);
 		v = v + std::min<int32_t>(their_relation(q, other, 16), 8);
 		v = std::min<int32_t>(their_relation(q, other, r_units_lost), 1) + v;
-		const auto affinity = static_cast<int32_t>(p.compare_races(q));
+		const auto affinity = static_cast<int32_t>(p->compare_races(q));
 		total = total + diplomacy::by_affinity(affinity, v, false);
 	}
-	if (total < 0 && p.at_war()[other]) total = 0;
-	if (!alone && total < 0 && civ3::player(other).unknown_24() > p.unknown_24()) total /= 2;
+	if (total < 0 && p->at_war[other]) total = 0;
+	if (!alone && total < 0 && civ3::player(other)->unknown_24 > p->unknown_24) total /= 2;
 	const int32_t hi = half_map(), lo = -hi;
 	if (hi < lo || total < lo) return lo;
 	return total > hi ? hi : total;
 }
 
-int32_t mood_toward(Player p, int32_t other, int32_t alone) {
-	const auto attitude = p.attitude_toward(other, alone);
+int32_t mood_toward(Player* p, int32_t other, int32_t alone) {
+	const auto attitude = p->attitude_toward(other, alone);
 	const int32_t half = half_map();
 	if (attitude < -half / 10) return 0;
 	if (attitude > half / 10) return mood_hostile;
@@ -220,83 +220,83 @@ int32_t mood_toward(Player p, int32_t other, int32_t alone) {
 	return attitude > 0 ? 3 : 2;
 }
 
-int32_t compare_races(Player p, int32_t other) {
-	const uint32_t ours = civ3::scenario::civilization(p.race()).flavours();
-	const uint32_t theirs = civ3::scenario::civilization(civ3::player(other).race()).flavours();
-	return civ3::biq::flavors::affinity(civ3::biq::Flavors(the_scenario().flavors().get()), ours, theirs);
+int32_t compare_races(Player* p, int32_t other) {
+	const uint32_t ours = civ3::scenario::civilization(p->race)->flavours;
+	const uint32_t theirs = civ3::scenario::civilization(civ3::player(other)->race)->flavours;
+	return civ3::biq::flavors::affinity(the_scenario().flavors, ours, theirs);
 }
 
-int32_t relation_score(Player p, int32_t other) {
-	const int32_t sum = p.relations()[other][0] + their_relation(other, p.id(), 0) + 1;
+int32_t relation_score(Player* p, int32_t other) {
+	const int32_t sum = p->relations[other][0] + their_relation(other, p->id, 0) + 1;
 	return sum / 2 * 8;
 }
 
-int32_t eight(Player) { return 8; }
+int32_t eight(Player*) { return 8; }
 
-bool would_meet_with(Player p, int32_t other) {
-	if (!p.at_war()[other]) return true;
-	const int32_t wait = p.unknown_bb0()[other];
+bool would_meet_with(Player* p, int32_t other) {
+	if (!p->at_war[other]) return true;
+	const int32_t wait = p->unknown_bb0[other];
 	if (wait == 0) return true;
 	if (wait >= no_meeting_wait) return false;
-	const int32_t cities = p.city_count() < 1 ? 1 : p.city_count();
+	const int32_t cities = p->city_count < 1 ? 1 : p->city_count;
 	return aggression_lead(p, other) / cities >= wait;
 }
 
-bool would_yield_to_demand(Player p, int32_t other, int32_t amount) {
+bool would_yield_to_demand(Player* p, int32_t other, int32_t amount) {
 	if (mood(p, other) == mood_hostile) return false;
-	Field<int32_t> grudge = p.unknown_c30()[other];
+	int32_t& grudge = p->unknown_c30[other];
 	if (grudge <= static_cast<int32_t>(0u - static_cast<uint32_t>(amount))) return false;
 	grudge = grudge + amount;
 	return true;
 }
 
-bool roll_to_declare_war(Player p, int32_t other) {
-	const auto government = civ3::the_scenario().governments()[p.government()];
-	int32_t s = aggression(p.race());
-	const int32_t weariness = government.war_weariness();
+bool roll_to_declare_war(Player* p, int32_t other) {
+	auto& government = civ3::the_scenario().governments[p->government];
+	int32_t s = aggression(p->race);
+	const int32_t weariness = government.war_weariness;
 	if (weariness == 2) s = s - 2;
 	else if (weariness == 1) --s;
 	switch (mood(p, other)) {
-	case 0: s = s + (static_cast<int32_t>(1u - static_cast<uint32_t>(std::popcount(the_game().player_bits().get())))); break;
+	case 0: s = s + (static_cast<int32_t>(1u - static_cast<uint32_t>(std::popcount(the_game().player_bits)))); break;
 	case 1: --s; break;
 	case 3: ++s; break;
-	case mood_hostile: s = s + std::popcount(the_game().player_bits().get()) - 1; break;
+	case mood_hostile: s = s + std::popcount(the_game().player_bits) - 1; break;
 	default: break;
 	}
 	const int32_t lead = aggression_lead(p, other);
-	if (lead > 0) s = static_cast<int32_t>(static_cast<uint32_t>(s) - static_cast<uint32_t>(lead / (p.city_count() < 1 ? 1 : p.city_count())));
-	const int32_t their_rank = civ3::player(other).unknown_24();
+	if (lead > 0) s = static_cast<int32_t>(static_cast<uint32_t>(s) - static_cast<uint32_t>(lead / (p->city_count < 1 ? 1 : p->city_count)));
+	const int32_t their_rank = civ3::player(other)->unknown_24;
 	if (civ3::net::is_multiplayer() == 0)
 		s = s + draw(static_cast<int32_t>(static_cast<uint32_t>(rank_top) - static_cast<uint32_t>(their_rank)));
 	else
 		s = s + (static_cast<int32_t>(static_cast<uint32_t>(rank_top) - static_cast<uint32_t>(their_rank / 2)));
-	return s >= static_cast<int32_t>(static_cast<uint32_t>(rank_top) - static_cast<uint32_t>(p.unknown_24()));
+	return s >= static_cast<int32_t>(static_cast<uint32_t>(rank_top) - static_cast<uint32_t>(p->unknown_24));
 }
 
-bool cannot_plot_war_against(Player p, int32_t other) {
-	if (p.unknown_bb0()[other] > 0) return true;
-	const uint32_t treaty = p.treaties()[other];
+bool cannot_plot_war_against(Player* p, int32_t other) {
+	if (p->unknown_bb0[other] > 0) return true;
+	const uint32_t treaty = p->treaties[other];
 	if (treaty & treaty_4) return true;
-	if (civ3::game::player_is_human(civ3::player(other).id()) && civ3::player(other).unknown_24() == rank_strongest) return false;
+	if (civ3::game::player_is_human(civ3::player(other)->id) && civ3::player(other)->unknown_24 == rank_strongest) return false;
 	int32_t odds = 1;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (civ3::game::player_in_game(civ3::player(q).id()) && p.at_war()[q] && civ3::player(other).at_war()[q]) odds = odds + 2;
+		if (civ3::game::player_in_game(civ3::player(q)->id) && p->at_war[q] && civ3::player(other)->at_war[q]) odds = odds + 2;
 	if (treaty & treaty_pact) odds = odds + 2;
 	odds = odds + alliances_with_count(p, other) * 2;
 	return draw(odds) != 0;
 }
 
-int32_t war_target_value(Player p, int32_t other) {
-	int32_t v = (static_cast<int32_t>(static_cast<uint32_t>(std::popcount(the_game().player_bits().get())) +
-	                                       static_cast<uint32_t>(civ3::player(other).unknown_24()) - static_cast<uint32_t>(rank_top))) * 2;
+int32_t war_target_value(Player* p, int32_t other) {
+	int32_t v = (static_cast<int32_t>(static_cast<uint32_t>(std::popcount(the_game().player_bits)) +
+	                                       static_cast<uint32_t>(civ3::player(other)->unknown_24) - static_cast<uint32_t>(rank_top))) * 2;
 	// The other's city nearest its capital: the closer, the better.
-	if (const City capital{the_city_list().object(p.capital()).as<City>()}) {
-		const Map map = the_map();
+	if (City* capital{civ3::cast<City*>(the_city_list().object(p->capital))}) {
+		Map* map = &the_map();
 		const int32_t index = static_cast<int32_t>(
-			(static_cast<uint32_t>((map.width() >> 1) * int32_t{capital.y()})
-		     + (static_cast<uint32_t>(static_cast<uint16_t>(capital.x())) >> 1)) & 0xFFFF);
-		const auto landmass = static_cast<int16_t>(map::tile(map, index).get_landmass());
-		civ3::map::nearest_city(int32_t{capital.x()}, int32_t{capital.y()}, other, int32_t{landmass}, static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), civ3::City(0));
+			(static_cast<uint32_t>((map->width >> 1) * int32_t{capital->y})
+		     + (static_cast<uint32_t>(static_cast<uint16_t>(capital->x)) >> 1)) & 0xFFFF);
+		const auto landmass = static_cast<int16_t>(map::tile(map, index)->get_landmass());
+		civ3::map::nearest_city(int32_t{capital->x}, int32_t{capital->y}, other, int32_t{landmass}, static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), nullptr);
 		// The value find_nearest_city leaves.
 		const int32_t found = civ3::map::nearest_city_distance();
 		if (found == 0) divide_error("player_war_target_value");
@@ -310,46 +310,46 @@ int32_t war_target_value(Player p, int32_t other) {
 	default: break;
 	}
 	// Its military units per city: the fewer, the better.
-	const int32_t cities = civ3::player(other).city_count();
+	const int32_t cities = civ3::player(other)->city_count;
 	const auto by_strategy = [&](uint32_t k) {
-		return int32_t{civ3::player(other).units_by_strategy()[k]};
+		return int32_t{civ3::player(other)->units_by_strategy[static_cast<int32_t>(k)]};
 	};
 	const int32_t units = (by_strategy(1) + by_strategy(0)) / (cities < 1 ? 1 : cities);
 	if (units == 0) v = v + 4;
 	else if (units == 1) v = v + 2;
 	else if (units == 2) v = v + 1;
-	if (civ3::player(other).government() == the_scenario().transition_government()) ++v;
+	if (civ3::player(other)->government == the_scenario().transition_government) ++v;
 	// The strongest, with twice the points of the second.
-	if (civ3::game::player_is_human(civ3::player(other).id()) && civ3::player(other).unknown_24() == rank_strongest) {
-		const int32_t second = the_game().players_by_rank()[rank_strongest - 1];
-		if (civ3::player(other).unknown_28() > civ3::player(second).unknown_28() * 2)
+	if (civ3::game::player_is_human(civ3::player(other)->id) && civ3::player(other)->unknown_24 == rank_strongest) {
+		const int32_t second = the_game().players_by_rank[rank_strongest - 1];
+		if (civ3::player(other)->unknown_28 > civ3::player(second)->unknown_28 * 2)
 			v = v + v;
 	}
 	if (trades_resource_with(p, other)) v = (v * 3) / 4;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (civ3::game::player_in_game(civ3::player(q).id()) && p.at_war()[q] && civ3::player(other).at_war()[q]) v = (v * 2) / 3;
+		if (civ3::game::player_in_game(civ3::player(q)->id) && p->at_war[q] && civ3::player(other)->at_war[q]) v = (v * 2) / 3;
 	if (!shares_landmass(p, other)) v /= 2;
 	if (pact_count(civ3::player(other)) > 0) v /= 2;
-	const uint32_t treaty = p.treaties()[other];
+	const uint32_t treaty = p->treaties[other];
 	if ((treaty & treaty_4) || (treaty & treaty_pact)) v /= 2;
 	v /= alliances_with_count(p, other) + 1;
 	const int32_t lead = aggression_lead(p, other);
 	if (lead <= 0) return v;
-	const int32_t per_city = lead / (p.city_count() < 1 ? 1 : p.city_count());
+	const int32_t per_city = lead / (p->city_count < 1 ? 1 : p->city_count);
 	return v / (per_city + 1);
 }
 
-void choose_war(Player p) {
+void choose_war(Player* p) {
 	int32_t best = 0, target = -1;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (!civ3::game::player_in_game(civ3::player(q).id()) || q == p.id() || p.at_war()[q] || !(p.contact()[q] & Player::has_contact)) continue;
+		if (!civ3::game::player_in_game(civ3::player(q)->id) || q == p->id || p->at_war[q] || !(p->contact[q] & Player::has_contact)) continue;
 		if (cannot_plot_war_against(p, q)) continue;
 		const int32_t v = war_target_value(p, q);
 		if (v > best) best = v, target = q;
 	}
 	if (target == -1) return;
-	p.contact()[target] |= contact_war_plotted;
-	p.recompute_landmasses(true);
+	p->contact[target] |= contact_war_plotted;
+	p->recompute_landmasses(true);
 }
 
 } // namespace civ3::players

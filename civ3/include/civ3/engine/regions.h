@@ -10,54 +10,45 @@ namespace civ3 {
 struct Window;
 struct DrawingFont;
 
-struct UiRectLayout {
+struct UiRect {
 	int32_t left, top, right, bottom;
-};
-static_assert(offsetof(UiRectLayout, left) == 0);
-static_assert(offsetof(UiRectLayout, top) == 4);
-static_assert(offsetof(UiRectLayout, right) == 8);
-static_assert(offsetof(UiRectLayout, bottom) == 12);
-static_assert(sizeof(UiRectLayout) == 16);
-
-struct UiRect : View<UiRect, UiRectLayout> {
-	using View::View;
 	CIV3_FIELDS(left, top, right, bottom)
 };
+static_assert(offsetof(UiRect, left) == 0);
+static_assert(offsetof(UiRect, top) == 4);
+static_assert(offsetof(UiRect, right) == 8);
+static_assert(offsetof(UiRect, bottom) == 12);
+static_assert(sizeof(UiRect) == 16);
 
-struct RegionEntryLayout {
+struct RegionEntry {
 	vptr vtable;                       // 0x00
-	embed<UiRect> rect;                // 0x04, right and bottom excluded
+	UiRect rect;                // 0x04, right and bottom excluded
 	int32_t detail;                    // 0x14
 	int32_t id;                        // 0x18
 	gaddr<int8_t> tooltip;               // 0x1c, owned; null when none
-};
-// Original RegionEntryLayout.rect = 4.
-struct RegionEntry : View<RegionEntry, RegionEntryLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
-	using View::View;
 	CIV3_FIELDS(vtable, rect, detail, id, tooltip)
 };
+// Original RegionEntry.rect = 4.
 
-struct RegionMapLayout {
+struct RegionMap {
 	vptr vtable;                       // 0x00
 	int32_t hover_id, hover_detail;    // 0x04
-	gaddr<struct Window> owner;        // 0x0c, the window whose tooltips it shows, set by hover
-	gaddr<DrawingFont> font;           // 0x10, the tooltips', or 0 for the default
+	struct Window* owner;        // 0x0c, the window whose tooltips it shows, set by hover
+	DrawingFont* font;           // 0x10, the tooltips', or 0 for the default
 	uint32_t unused_14;                // 0x14
 	int32_t color;                     // 0x18
 	uint32_t background;               // 0x1c
-	embed<EngineTimer> timer;          // 0x20
-	gaddr<RegionEntry> entries;        // 0x50
+	EngineTimer timer;          // 0x20
+	RegionEntry* entries;        // 0x50
 	int32_t capacity;                  // 0x54, grows by ten
 	int32_t count;                     // 0x58
 	uint32_t hover_delay;              // 0x5c, milliseconds
-};
-// Original RegionMapLayout.hover_id = 4.
-struct RegionMap : View<RegionMap, RegionMapLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, hover_id, hover_detail, owner, font, unused_14, color, background,
 	            timer, entries, capacity, count, hover_delay)
-	static constexpr uint32_t timer_at = offsetof(Layout, timer);
+	static const uint32_t timer_at;
 };
+inline constexpr uint32_t RegionMap::timer_at = offsetof(RegionMap, timer);
+// Original RegionMap.hover_id = 4.
 
 } // namespace civ3

@@ -43,40 +43,40 @@ namespace {
 
 constexpr uint32_t none = 0xffffffffu;
 
-gaddr<char> name_of(Unit u) { return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
+gaddr<char> name_of(Unit* u) { return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr(); }
 
-void set_text(Popup popup, gaddr<const char> key) {
-	popup.set_script_text(civ3::script_path().ptr(), key, none, 0, 0, 0);
+void set_text(Popup* popup, gaddr<const char> key) {
+	popup->set_script_text(civ3::script_path().ptr(), key, none, 0, 0, 0);
 }
 
 } // namespace
 
-void main_screen_fortify(MainScreen self, Unit u) {
+void main_screen_fortify(MainScreen* self, Unit* u) {
 	constexpr int32_t fortify_kind = 7, facing = 3;
-	const Animation a = u.animation();
-	if (!civ3::ui::main_screen_tile_on_screen(self, u.x(), u.y(), 0, 0)) {
-		if (a.holds_art()) {
-			a.direction() = facing;
-			a.queued_kind() = fortify_kind;
+	Animation* a = &u->animation;
+	if (!civ3::ui::main_screen_tile_on_screen(self, u->x, u->y, 0, 0)) {
+		if (a->holds_art) {
+			a->direction = facing;
+			a->queued_kind = fortify_kind;
 		}
-	} else if (a.holds_art()) {
-		a.direction() = facing;
+	} else if (a->holds_art) {
+		a->direction = facing;
 		if (!civ3::net::is_multiplayer()) {
-			u.unknown_1dc() = 1;
-			civ3::ui::animator_play_unit(civ3::cast<civ3::Animator>(self.animator()), u, fortify_kind, 0);
-			u.unknown_1dc() = 0;
+			u->unknown_1dc = 1;
+			civ3::ui::animator_play_unit(civ3::cast<civ3::Animator*>(self->animator), u, fortify_kind, 0);
+			u->unknown_1dc = 0;
 		} else {
 			// Other players see it via the multiplayer animation queue.
-			mp::queue_animation(u.id(), fortify_kind, -1, platform::timer::milliseconds());
+			mp::queue_animation(u->id, fortify_kind, -1, platform::timer::milliseconds());
 		}
 	}
 	units::set_state(u, Unit::fortified);
 }
 
-uint8_t main_screen_confirm_disband(MainScreen self, Unit u) {
-	if (u.owner() != self.screen_player()) return 0;
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
+uint8_t main_screen_confirm_disband(MainScreen* self, Unit* u) {
+	if (u->owner != self->screen_player) return 0;
+	civ3::GamePopup popup_storage{};
+	GamePopup* popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	construct_game_popup(popup);
 	civ3::engine::text_param_string(0, name_of(u), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	// Combat, bombard, and ability-0x10 units use DISBAND; others use DISBAND_NONCOM.
@@ -84,61 +84,61 @@ uint8_t main_screen_confirm_disband(MainScreen self, Unit u) {
 		const auto has = [&](int32_t ability) { return units::has_ability(u, ability); };
 		if (units::attack_strength(u) > 0 || units::defence_strength(u) > 0)
 			return ::source_literals::str_disband.ptr();
-		if (civ3::scenario::unit_type(u.type()).bombard_strength() > 0 && !has(3)) return ::source_literals::str_disband.ptr();
+		if (civ3::scenario::unit_type(u->type)->bombard_strength > 0 && !has(3)) return ::source_literals::str_disband.ptr();
 		if (has(0x10)) return ::source_literals::str_disband.ptr();
-		if (civ3::scenario::unit_type(u.type()).bombard_strength() > 0 && has(3)) return ::source_literals::str_disband.ptr();
+		if (civ3::scenario::unit_type(u->type)->bombard_strength > 0 && has(3)) return ::source_literals::str_disband.ptr();
 		return ::source_literals::str_disband_noncom.ptr();
 	};
-	set_text(popup.as<Popup>(), key());
-	const bool chosen = static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 0;
+	set_text(civ3::cast<Popup*>(popup), key());
+	const bool chosen = static_cast<uint32_t>(civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0)) == 0;
 	game_popup_destruct(popup);
 	return chosen;
 }
 
-uint8_t main_screen_confirm_sacrifice(MainScreen self, Unit u) {
-	if (u.owner() != self.screen_player()) return 0;
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
+uint8_t main_screen_confirm_sacrifice(MainScreen* self, Unit* u) {
+	if (u->owner != self->screen_player) return 0;
+	civ3::GamePopup popup_storage{};
+	GamePopup* popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	construct_game_popup(popup);
 	civ3::game::play_sound_effect(0x31);
 	civ3::engine::text_param_string(0, name_of(u), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	engine::text_param_int(1, units::sacrifice_culture(u));
-	set_text(popup.as<Popup>(), ::source_literals::str_sacrifice.ptr());
-	const bool chosen = static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 0;
+	set_text(civ3::cast<Popup*>(popup), ::source_literals::str_sacrifice.ptr());
+	const bool chosen = static_cast<uint32_t>(civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0)) == 0;
 	civ3::game::play_sound_effect(chosen ? 0x33u : 0x32u);
 	game_popup_destruct(popup);
 	return chosen;
 }
 
-uint8_t main_screen_confirm_upgrade(MainScreen, Unit u) {
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
-	construct_game_popup(popup.as<GamePopup>());
-	civ3::engine::text_param_string(0, civ3::scenario::unit_type(u.type()).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+uint8_t main_screen_confirm_upgrade(MainScreen*, Unit* u) {
+	civ3::GamePopup popup_storage{};
+	Popup* popup = &civ3::local_view<civ3::GamePopup>(popup_storage)->popup;
+	construct_game_popup(civ3::cast<GamePopup*>(popup));
+	civ3::engine::text_param_string(0, civ3::scenario::unit_type(u->type)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const int32_t to = units::upgrade_type(u);
-	civ3::engine::text_param_string(1, civ3::scenario::unit_type(to).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+	civ3::engine::text_param_string(1, civ3::scenario::unit_type(to)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	engine::text_param_int(0, units::upgrade_cost(u));
 	set_text(popup, ::source_literals::str_upgrade.ptr());
 	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) == 1) {
-		game_popup_destruct(popup.as<GamePopup>());
+		game_popup_destruct(civ3::cast<GamePopup*>(popup));
 		return 0;
 	}
-	game_popup_destruct(popup.as<GamePopup>());
+	game_popup_destruct(civ3::cast<GamePopup*>(popup));
 	return 1;
 }
 
-void main_screen_found_city(MainScreen self) {
+void main_screen_found_city(MainScreen* self) {
 	civ3::FixedString<0x104> offered{};
 	civ3::FixedString<0x100> name{};
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
+	civ3::GamePopup popup_storage{};
+	GamePopup* popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	name[0] = 0;
-	const Unit u(self.current_unit());
-	if (u.owner() == self.screen_player()) {
+	Unit* u(self->current_unit);
+	if (u->owner == self->screen_player) {
 		construct_game_popup(popup);
 		for (;;) {
-			const Popup form = Popup(get_popup_form());
-			players::next_city_name(player(self.screen_player()), offered.ptr(), City::none());
+			Popup* form = civ3::cast<Popup*>(get_popup_form());
+			players::next_city_name(player(self->screen_player), offered.ptr(), nullptr);
 			if (civ3::net::is_multiplayer()) {
 				// Multiplayer automatically uses the suggested city name.
 				snippet_state::entered_text()[0].assign(offered.view());
@@ -153,31 +153,31 @@ void main_screen_found_city(MainScreen self) {
 			civ3::engine::string_trim(name.ptr());
 			// Reject empty or duplicate city names.
 			bool ok = name[0] != 0;
-			const IdList cities = the_city_list();
-			for (int32_t id = 0; ok && id <= cities.last(); ++id) {
-				const City city = find_city(cities, id);
-				if (city && city.name().view() == name.view()) ok = false;
+			IdList* cities = &the_city_list();
+			for (int32_t id = 0; ok && id <= cities->last; ++id) {
+				City* city = find_city(cities, id);
+				if (city && city->name.view() == name.view()) ok = false;
 			}
 			if (ok) break;
-			set_text(popup.as<Popup>(), ::civ3::source_literals::str_bad_city_name.ptr());
-			civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0);
+			set_text(civ3::cast<Popup*>(popup), ::civ3::source_literals::str_bad_city_name.ptr());
+			civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0);
 		}
 		destroy_game_popup(popup);
 	}
-	const City city = units::found_city(u, gaddr<const char>(name.ptr()), -1);
+	City* city = units::found_city(u, gaddr<const char>(name.ptr()), -1);
 	if (!city) return;
 	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
-	civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+	civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const MainScreen screen = the_main_screen();
-	main_screen_map_message(screen, int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_settlement_founded.ptr().as<const char>(), 1);
+	MainScreen* screen = &the_main_screen();
+	main_screen_map_message(screen, int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr().as<const char>(), 1);
 	cities::zoom_to(city, 0);
-	if (!civ3::ui::main_screen_tile_on_screen(screen, city.x(), city.y(), 0, 0))
+	if (!civ3::ui::main_screen_tile_on_screen(screen, city->x, city->y, 0, 0))
 		return;
-	const Tile tile = map::tile_at(city.x(), city.y());
-	const uint32_t seer = static_cast<uint32_t>(player(civ3::the_main_screen().screen_player()).id());
-	if (tile.explored() & 1u << (seer & 31)) civ3::the_animator().map_redraw() = 1;
+	Tile* tile = map::tile_at(city->x, city->y);
+	const uint32_t seer = static_cast<uint32_t>(player(civ3::the_main_screen().screen_player)->id);
+	if (tile->explored & 1u << (seer & 31)) civ3::the_animator().map_redraw = 1;
 }
 
 } // namespace civ3::ui

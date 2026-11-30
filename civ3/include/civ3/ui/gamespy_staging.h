@@ -18,60 +18,55 @@ namespace civ3 {
 
 // A picker of the room's (vtable 0x00667848), with a dword of its class, 0
 // from its constructor and destructor.
-struct GamespyPickerLayout {
-	embed<Picker> picker;              // 0x0000
+struct GamespyPicker {
+	Picker picker;              // 0x0000
 	int32_t unknown_34bc;              // 0x34bc
-};
-struct GamespyPicker : View<GamespyPicker, GamespyPickerLayout> {
-	using View::View;
 	CIV3_FIELDS(picker, unknown_34bc)
 
-	static constexpr uint32_t size = sizeof(GamespyPickerLayout);
+	static const uint32_t size;
 };
+inline constexpr uint32_t GamespyPicker::size = sizeof(GamespyPicker);
 
 // The room (vtables 0x006676d8 and, of its surface, 0x006676c0), as far as
 // its constructor and destructor make and end it.
-struct GamespyStagingLayout {
+struct GamespyStaging {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
-	embed<Button> button;              // 0x0574
-	embed<Sprite> sprite_c48;          // 0x0c48
-	embed<Sprite> sprites_c74[3];      // 0x0c74
-	embed<Sprite> sprites_cf8[3];      // 0x0cf8
-	embed<Sprite> sprites_d7c[3];      // 0x0d7c
-	embed<Sprite> sprite_e00;          // 0x0e00
-	embed<GamespyPicker> pickers[2];   // 0x0e2c
+	Form form;                  // 0x0000
+	Button button;              // 0x0574
+	Sprite sprite_c48;          // 0x0c48
+	Sprite sprites_c74[3];      // 0x0c74
+	Sprite sprites_cf8[3];      // 0x0cf8
+	Sprite sprites_d7c[3];      // 0x0d7c
+	Sprite sprite_e00;          // 0x0e00
+	GamespyPicker pickers[2];   // 0x0e2c
 	uint8_t chat_field[TextField::size]; // 0x77ac, a TextField
-	embed<ScrollBar> scroll;            // 0x9150, a ScrollBar
-	embed<Button> buttons[8];          // 0xa510
-};
-struct GamespyStaging : View<GamespyStaging, GamespyStagingLayout> {
-	using View::View;
+	ScrollBar scroll;            // 0x9150, a ScrollBar
+	Button buttons[8];          // 0xa510
 	CIV3_FIELDS(form, button, sprite_c48, sprites_c74, sprites_cf8, sprites_d7c, sprite_e00, pickers, chat_field, scroll,
 	            buttons)
 
-	TextField chat_text() const { return member_at<TextField>(static_cast<uint32_t>(offsetof(GamespyStagingLayout, chat_field))); }
-	ScrollBar scroll_bar() const { return member_at<ScrollBar>(static_cast<uint32_t>(offsetof(GamespyStagingLayout, scroll))); }
+	TextField* chat_text() const { return civ3::member_at<TextField*>(*this, static_cast<uint32_t>(offsetof(GamespyStaging, chat_field))); }
+	ScrollBar* scroll_bar() const { return civ3::member_at<ScrollBar*>(*this, static_cast<uint32_t>(offsetof(GamespyStaging, scroll))); }
 };
 
 namespace ui {
 
 // A picker's constructor (0x00496880) and destructor (0x004968a0): the
 // picker's, its class's vtable and its dword.
-GamespyPicker gamespy_picker_construct(GamespyPicker self);
-void gamespy_picker_destruct(GamespyPicker self);
+GamespyPicker* gamespy_picker_construct(GamespyPicker* self);
+void gamespy_picker_destruct(GamespyPicker* self);
 // The room's constructor (0x00496740): its form's, its buttons', its
 // sprites', its pickers', its chat's field and its scroll bar, then its
 // vtables. Its `this`.
-GamespyStaging gamespy_staging_construct(GamespyStaging self);
+GamespyStaging* gamespy_staging_construct(GamespyStaging* self);
 // The destructor (0x004968e0): the same, back.
-void gamespy_staging_destruct(GamespyStaging self);
+void gamespy_staging_destruct(GamespyStaging* self);
 // The deleting destructor (its vtable's slot 0, 0x004968c0) and the same
 // from its surface's (0x004997e0), and the static constructor (0x00496720)
 // and destructor (0x00496b70) of the global.
-GamespyStaging gamespy_staging_delete(GamespyStaging self, int32_t flags);
-GamespyStaging gamespy_staging_delete_from_surface(Surface surface, int32_t flags);
+GamespyStaging* gamespy_staging_delete(GamespyStaging* self, int32_t flags);
+GamespyStaging* gamespy_staging_delete_from_surface(Surface* surface, int32_t flags);
 int32_t gamespy_staging_static_initialize();
 void gamespy_staging_static_destroy();
 

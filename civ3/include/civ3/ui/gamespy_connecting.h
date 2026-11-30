@@ -16,11 +16,11 @@ namespace civ3 {
 
 // The popup (vtables 0x0066ccf0 and, of its surface, 0x0066ccdc), 0xcec
 // bytes.
-struct GamespyConnectingLayout {
-	embed<Form> form;                  // 0x000
-	embed<Button> cancel_button;       // 0x574
-	embed<Sprite> cancel_sprites[3];   // 0xc48, the button's images
-	embed<UiRect> rect;                // 0xccc, the popup's place, centred on the screen
+struct GamespyConnecting {
+	Form form;                  // 0x000
+	Button cancel_button;       // 0x574
+	Sprite cancel_sprites[3];   // 0xc48, the button's images
+	UiRect rect;                // 0xccc, the popup's place, centred on the screen
 	uint32_t started;                  // 0xcdc, timeGetTime's as it was set up
 	int32_t seconds;                   // 0xce0, the seconds since, as the last poll counted them
 	// Whether it connected (the connect's callback's success, 0 on a
@@ -29,9 +29,6 @@ struct GamespyConnectingLayout {
 	uint8_t answered;                  // 0xce5
 	uint8_t pad_ce6[2];
 	int32_t success;                   // 0xce8, the callback's
-};
-struct GamespyConnecting : View<GamespyConnecting, GamespyConnectingLayout> {
-	using View::View;
 	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, started, seconds, connected, answered, success)
 
 	// The seconds it waits for the connect.
@@ -44,39 +41,39 @@ namespace ui {
 // then its vtables. Its `this`. The static constructor (0x0053a130)
 // constructs the global with it and gives atexit its destructor
 // (0x0053a150).
-GamespyConnecting gamespy_connecting_construct(GamespyConnecting self);
+GamespyConnecting* gamespy_connecting_construct(GamespyConnecting* self);
 // The destructor (0x0053a200): its vtables, its sprites', its button's
 // (inlined: its vtables, its members' and its base's) and its form's.
-void gamespy_connecting_destruct(GamespyConnecting self);
+void gamespy_connecting_destruct(GamespyConnecting* self);
 // The set-up (0x0053a2a0): its window, centred on the screen over the main
 // screen; the cancel button's images from the Civilopedia's description
 // box, the button "Cancel" below the text; and the clock started, nothing
 // answered yet.
-void gamespy_connecting_setup(GamespyConnecting self);
+void gamespy_connecting_setup(GamespyConnecting* self);
 // The connect run (0x0053a490), from the lobby with the player's `nick`:
 // the popup set up, the peer's connect started (gamespy_connecting_answer
 // its callback), and the popup opened and run unless the callback came
 // already. Whether it connected.
-uint8_t gamespy_connecting_run(GamespyConnecting self, gaddr<const char> nick);
+uint8_t gamespy_connecting_run(GamespyConnecting* self, gaddr<const char> nick);
 // The connect's callback (0x0053a4f0), whose `peer` and `param` it does
 // not read: the answer kept, and the popup closed and its modal loop left.
 void gamespy_connecting_answer(uint32_t peer, int32_t success, gaddr<void> param);
 
 // The popup drawn (slot 0x58): its frame, its text and the seconds left.
-void gamespy_connecting_draw(GamespyConnecting self);
+void gamespy_connecting_draw(GamespyConnecting* self);
 // A key (slot 0x8c): ESC cancels. 1.
-int32_t gamespy_connecting_on_key(GamespyConnecting self, int32_t unused, int32_t key);
+int32_t gamespy_connecting_on_key(GamespyConnecting* self, int32_t unused, int32_t key);
 // A button's press (slot 0xd4): the popup ended, cancelled where it is the
 // cancel button's (0).
-void gamespy_connecting_on_button(GamespyConnecting self, int32_t id);
+void gamespy_connecting_on_button(GamespyConnecting* self, int32_t id);
 // A poll (slot 0x118): the peer's think, the seconds counted and drawn
 // when they change, and the popup closed once the peer is connected or
 // the time is up. 1.
-int32_t gamespy_connecting_poll(GamespyConnecting self);
+int32_t gamespy_connecting_poll(GamespyConnecting* self);
 
-GamespyConnecting gamespy_connecting_delete(GamespyConnecting self, uint32_t flags);
+GamespyConnecting* gamespy_connecting_delete(GamespyConnecting* self, uint32_t flags);
 
-GamespyConnecting gamespy_connecting_base_delete(Surface base, uint32_t flags);
+GamespyConnecting* gamespy_connecting_base_delete(Surface* base, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

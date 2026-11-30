@@ -94,7 +94,7 @@
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/screen_statics.h"
 
-namespace civ3::engine { Arena arena_delete(Arena self, uint32_t flags); }
+namespace civ3::engine { Arena* arena_delete(Arena* self, uint32_t flags); }
 
 namespace civ3::vtables {
 

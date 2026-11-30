@@ -73,11 +73,11 @@ int32_t percent_of(int32_t percent, int32_t total) { return static_cast<int32_t>
 int32_t majority(uint32_t bits) { return (std::popcount(bits) - 1) / 2; }
 
 int32_t alliance_of_race(int32_t race) {
-	return civ3::biq::game_setup::civ_alliance(civ3::the_scenario().game_setup(), race);
+	return civ3::biq::game_setup::civ_alliance(&civ3::the_scenario().game_setup, race);
 }
-int32_t alliance_of(const Player& p) { return alliance_of_race(p.race()); }
-bool allied(bool alliances, const Player& p) {
-	return alliances && civ3::game::player_in_game(p.id()) && alliance_of(p) != 0;
+int32_t alliance_of(Player* p) { return alliance_of_race(p->race); }
+bool allied(bool alliances, Player* p) {
+	return alliances && civ3::game::player_in_game(p->id) && alliance_of(p) != 0;
 }
 
 struct AllianceSums {
@@ -89,8 +89,8 @@ struct AllianceSums {
 	}
 };
 
-int32_t add_score(int32_t sum, const Player& p) {
-	return civ3::ftol(static_cast<double>(sum) + static_cast<double>(p.score().get()));
+int32_t add_score(int32_t sum, Player* p) {
+	return civ3::ftol(static_cast<double>(sum) + static_cast<double>(p->score));
 }
 
 
@@ -120,13 +120,13 @@ bool ask_game_over() {
 void show_results(Popup& popup, gaddr<int32_t> votes) {
 	set_text(popup, ::civ3::source_literals::str_diplo_victory_vote_results.ptr());
 	for (int32_t p = 1; p < player_count; ++p) {
-		const Player pl = civ3::player(p);
-		if (!civ3::game::player_in_game(pl.id())) continue;
+		Player* pl = civ3::player(p);
+		if (!civ3::game::player_in_game(pl->id)) continue;
 		civ3::temp_str()[0] = 0;
 		civ3::temp_append(::civ3::source_literals::str_caret.ptr());
 		civ3::temp_append(civ3::players::leader_name(pl));
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
-		const int32_t choice = elements(votes)[static_cast<uint32_t>(p)];
+		const int32_t choice = elements(votes)[p];
 		if (choice == 0) {
 			civ3::temp_append(civ3::labels::get(civ3::labels::abstains));
 		} else {
@@ -141,15 +141,15 @@ void show_results(Popup& popup, gaddr<int32_t> votes) {
 }
 
 void count_votes(gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
-	const Game game = civ3::the_game();
+	Game* game = &civ3::the_game();
 	for (int32_t p = 1; p < player_count; ++p) {
-		if (!civ3::game::player_in_game(civ3::player(p).id()) || !elements(candidates)[static_cast<uint32_t>(p)].get()) continue;
+		if (!civ3::game::player_in_game(civ3::player(p)->id) || !elements(candidates)[p].get()) continue;
 		int32_t n = 0;
 		for (int32_t q = 1; q < player_count; ++q)
-			if (civ3::game::player_in_game(civ3::player(q).id()) && elements(votes)[static_cast<uint32_t>(q)] == p) ++n;
-		if (n > majority(game.player_bits())) {
-			game.end_kind() = Game::end_diplomatic;
-			game.winner() = p;
+			if (civ3::game::player_in_game(civ3::player(q)->id) && elements(votes)[q] == p) ++n;
+		if (n > majority(game->player_bits)) {
+			game->end_kind = Game::end_diplomatic;
+			game->winner = p;
 			return;
 		}
 	}
@@ -163,37 +163,37 @@ void tell_no_winner(Popup& popup) {
 void add_ballot(Popup& popup, gaddr<uint8_t> candidates) {
 	popup.add_choice(civ3::labels::get(civ3::labels::abstain), 0);
 	for (int32_t q = 1; q < player_count; ++q) {
-		const Player pl = civ3::player(q);
-		if (civ3::game::player_in_game(pl.id()) && elements(candidates)[static_cast<uint32_t>(q)].get())
+		Player* pl = civ3::player(q);
+		if (civ3::game::player_in_game(pl->id) && elements(candidates)[q].get())
 			popup.add_choice(civ3::players::leader_name(pl), q);
 	}
 }
 
 struct Check {
-	Game game;
+	Game* game;
 	bool alliances;
 	const int32_t* land;
 	const int32_t* people;
 	int32_t total_land, total_people;
 	Popup& form;
 
-	bool open() const { return game.end_kind() == Game::end_none; }
-	void end(int32_t kind, int32_t winner) const {
-		game.end_kind() = kind;
-		game.winner() = winner;
+	bool open() { return game->end_kind == Game::end_none; }
+	void end(int32_t kind, int32_t winner) {
+		game->end_kind = kind;
+		game->winner = winner;
 	}
-	int32_t alliance(const Player& p) const { return alliance_of(p); }
+	int32_t alliance(Player* p) { return alliance_of(p); }
 
-	void victory_points() const {
-		const int32_t limit = game.victory_point_limit();
+	void victory_points() {
+		const int32_t limit = game->victory_point_limit;
 		if (alliances) {
 			AllianceSums s;
 			for (int32_t p = 1; p < player_count; ++p) {
-				const Player pl = civ3::player(p);
-				if (!civ3::game::player_in_game(pl.id())) continue;
+				Player* pl = civ3::player(p);
+				if (!civ3::game::player_in_game(pl->id)) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
-				s.sum[a] = s.sum[a] + pl.victory_points()[0];
+				s.sum[a] = s.sum[a] + pl->victory_points[0];
 				s.add(a, p);
 			}
 			for (int32_t a = 1; a < alliance_count; ++a) {
@@ -204,31 +204,31 @@ struct Check {
 			}
 		}
 		for (int32_t p = 0; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
+			Player* pl = civ3::player(p);
 			if (allied(alliances, pl)) continue;
-			if (pl.victory_points()[0] >= limit) {
+			if (pl->victory_points[0] >= limit) {
 				end(Game::end_victory_points, p);
 				return;
 			}
 		}
 	}
 
-	void conquest() const {
-		const uint32_t bits = game.player_bits();
+	void conquest() {
+		const uint32_t bits = game->player_bits;
 		if (std::popcount(bits) == 2) {
 			for (int32_t p = 1; p < player_count; ++p) {
-				if (civ3::game::player_in_game(civ3::player(p).id())) {
+				if (civ3::game::player_in_game(civ3::player(p)->id)) {
 					end(Game::end_conquest, p);
 					return;
 				}
 			}
 			return;
 		}
-		if (!civ3::biq::game_setup::has_alliances(civ3::the_scenario().game_setup())) return;
+		if (!civ3::biq::game_setup::has_alliances(&civ3::the_scenario().game_setup)) return;
 		int32_t only = -1, last = 0;
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (!civ3::game::player_in_game(pl.id())) continue;
+			Player* pl = civ3::player(p);
+			if (!civ3::game::player_in_game(pl->id)) continue;
 			const int32_t a = alliance(pl);
 			last = p;
 			if (a == 0) return;
@@ -237,19 +237,19 @@ struct Check {
 		}
 		if (only <= 0) return;
 		const int32_t screen = civ3::game::the_interface().screen_player();
-		end(Game::end_conquest, civ3::game::player_in_game(civ3::player(screen).id()) ? screen : last);
+		end(Game::end_conquest, civ3::game::player_in_game(civ3::player(screen)->id) ? screen : last);
 	}
 
-	void space_race() const {
-		const int32_t parts = civ3::the_scenario().rules().spaceship_part_count();
+	void space_race() {
+		const int32_t parts = civ3::the_scenario().rules.spaceship_part_count;
 		if (parts <= 0) return;
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (!civ3::game::player_in_game(pl.id())) continue;
-			const civ3::Ptr<civ3::Field<int32_t>> needed = civ3::the_scenario().rules().spaceship_parts();
+			Player* pl = civ3::player(p);
+			if (!civ3::game::player_in_game(pl->id)) continue;
+			const gaddr<int32_t> needed = civ3::the_scenario().rules.spaceship_parts;
 			int32_t j = 0;
 			for (; j < parts; ++j) {
-				const int32_t have = pl.spaceship_parts()[j];
+				const int32_t have = pl->spaceship_parts[j];
 				if (have < needed[j]) break;
 			}
 			if (j == parts) {
@@ -259,25 +259,25 @@ struct Check {
 		}
 	}
 
-	void wonders() const {
+	void wonders() {
 		uint8_t all = 1;
-		for (int32_t b = 0; b < civ3::the_scenario().building_count(); ++b) {
-			const civ3::biq::Building building = civ3::the_scenario().buildings()[b];
-			if (building.characteristics() & civ3::biq::Building::wonder)
-				all &= civ3::game::wonder_built(civ3::the_game(), b);
+		for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
+			civ3::biq::Building* building = &civ3::the_scenario().buildings[b];
+			if (building->characteristics & civ3::biq::Building::wonder)
+				all &= civ3::game::wonder_built(&civ3::the_game(), b);
 		}
 		if (!all) return;
 		int32_t winner = 0;
 		float best = 0.0f;
-		const auto points = [&] { return (game.flags() & point_games) != 0; };
+		const auto points = [&] { return (game->flags & point_games) != 0; };
 		if (alliances) {
 			AllianceSums s;
 			for (int32_t p = 1; p < player_count; ++p) {
-				const Player pl = civ3::player(p);
-				if (!civ3::game::player_in_game(pl.id())) continue;
+				Player* pl = civ3::player(p);
+				if (!civ3::game::player_in_game(pl->id)) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
-				s.sum[a] = points() ? s.sum[a] + pl.victory_points()[0] : add_score(s.sum[a], pl);
+				s.sum[a] = points() ? s.sum[a] + pl->victory_points[0] : add_score(s.sum[a], pl);
 				s.add(a, p);
 			}
 			for (int32_t a = 1; a < alliance_count; ++a) {
@@ -288,14 +288,14 @@ struct Check {
 			}
 		}
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (allied(alliances, pl) || !civ3::game::player_in_game(pl.id())) continue;
+			Player* pl = civ3::player(p);
+			if (allied(alliances, pl) || !civ3::game::player_in_game(pl->id)) continue;
 			if (points()) {
-				const int32_t vp = pl.victory_points()[0];
+				const int32_t vp = pl->victory_points[0];
 				if (!(static_cast<double>(vp) > best)) continue;
 				best = static_cast<float>(static_cast<double>(vp));
 			} else {
-				const float sc = pl.score();
+				const float sc = pl->score;
 				if (!(static_cast<double>(sc) > best)) continue;
 				best = sc;
 			}
@@ -304,14 +304,14 @@ struct Check {
 		end(Game::end_wonders, winner);
 	}
 
-	void domination() const {
-		const auto land_limit = [&] { return percent_of(game.unknown_340()[domination_land], total_land); };
-		const auto people_limit = [&] { return percent_of(game.unknown_340()[domination_population], total_people); };
+	void domination() {
+		const auto land_limit = [&] { return percent_of(game->unknown_340[static_cast<int32_t>(domination_land)], total_land); };
+		const auto people_limit = [&] { return percent_of(game->unknown_340[static_cast<int32_t>(domination_population)], total_people); };
 		if (alliances) {
 			AllianceSums lands, peoples;
 			for (int32_t p = 1; p < player_count; ++p) {
-				const Player pl = civ3::player(p);
-				if (!civ3::game::player_in_game(pl.id())) continue;
+				Player* pl = civ3::player(p);
+				if (!civ3::game::player_in_game(pl->id)) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
 				lands.sum[a] = lands.sum[a] + land[p];
@@ -321,7 +321,7 @@ struct Check {
 			for (int32_t a = 1; a < alliance_count; ++a) {
 				if (lands.sum[a] <= land_limit() || peoples.sum[a] <= people_limit()) continue;
 				const int32_t screen = civ3::game::the_interface().screen_player();
-				const int32_t race = civ3::player(screen).race();
+				const int32_t race = civ3::player(screen)->race;
 				if (alliance_of_race(race) == a) lands.winner[a] = civ3::game::the_interface().screen_player();
 				end(Game::end_domination, lands.winner[a]);
 				break;
@@ -329,8 +329,8 @@ struct Check {
 		}
 		if (!open()) return;
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (allied(alliances, pl) || !civ3::game::player_in_game(pl.id())) continue;
+			Player* pl = civ3::player(p);
+			if (allied(alliances, pl) || !civ3::game::player_in_game(pl->id)) continue;
 			if (land[p] > land_limit() && people[p] > people_limit()) {
 				end(Game::end_domination, p);
 				return;
@@ -338,26 +338,26 @@ struct Check {
 		}
 	}
 
-	void culture() const {
-		const int32_t needed = game.unknown_340()[city_culture_to_win];
-		const IdList cities = civ3::the_city_list();
-		for (int32_t id = 0; id <= cities.last(); ++id) {
-			const City city(cities.object(id).as<City>());
-			if (city && city.culture()[city.owner()] >= needed) {
-				end(Game::end_culture, city.owner());
+	void culture() {
+		const int32_t needed = game->unknown_340[static_cast<int32_t>(city_culture_to_win)];
+		IdList* cities = &civ3::the_city_list();
+		for (int32_t id = 0; id <= cities->last; ++id) {
+			City* city(civ3::cast<City*>(cities->object(id)));
+			if (city && city->culture[city->owner] >= needed) {
+				end(Game::end_culture, city->owner);
 				break;
 			}
 		}
 		if (!open()) return;
-		const auto to_win = [&] { return civ3::score::culture_to_win(civ3::the_game()); };
+		const auto to_win = [&] { return civ3::score::culture_to_win(&civ3::the_game()); };
 		if (alliances) {
 			AllianceSums s;
 			for (int32_t p = 1; p < player_count; ++p) {
-				const Player pl = civ3::player(p);
-				if (!civ3::game::player_in_game(pl.id())) continue;
+				Player* pl = civ3::player(p);
+				if (!civ3::game::player_in_game(pl->id)) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
-				s.sum[a] = s.sum[a] + pl.culture().total();
+				s.sum[a] = s.sum[a] + pl->culture.total;
 				s.add(a, p);
 			}
 			for (int32_t a = 1; a < alliance_count; ++a) {
@@ -373,14 +373,14 @@ struct Check {
 			}
 		}
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (!civ3::game::player_in_game(pl.id()) || allied(alliances, pl)) continue;
-			const int32_t mine = pl.culture().total();
+			Player* pl = civ3::player(p);
+			if (!civ3::game::player_in_game(pl->id) || allied(alliances, pl)) continue;
+			const int32_t mine = pl->culture.total;
 			if (mine < to_win()) continue;
 			bool twice = true;
 			for (int32_t q = 1; q < player_count; ++q) {
-				const Player other = civ3::player(q);
-				if (civ3::game::player_in_game(other.id()) && q != p && other.culture().total() > mine / 2) twice = false;
+				Player* other = civ3::player(q);
+				if (civ3::game::player_in_game(other->id) && q != p && other->culture.total > mine / 2) twice = false;
 			}
 			if (twice) {
 				end(Game::end_culture, p);
@@ -389,50 +389,50 @@ struct Check {
 		}
 	}
 
-	void united_nations() const {
+	void united_nations() {
 		civ3::storage_t<uint8_t[Player::count]> candidates_storage{};
-		const civ3::Array<Field<uint8_t>, Player::count> candidates = civ3::local_view<uint8_t[Player::count]>(candidates_storage);
+		auto&& candidates = civ3::local_view<uint8_t[Player::count]>(candidates_storage);
 		civ3::storage_t<int32_t[Player::count]> votes_storage{};
-		const civ3::Array<Field<int32_t>, Player::count> votes = civ3::local_view<int32_t[Player::count]>(votes_storage);
+		auto&& votes = civ3::local_view<int32_t[Player::count]>(votes_storage);
 		for (uint32_t k = 0; k < Player::count; ++k) {
 			votes[k] = 0;
 			candidates[k] = 0;
 		}
 		int32_t owner = -1, count = 0;
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (!civ3::game::player_in_game(pl.id())) continue;
-			if (civ3::players::count_wonders_with_flag(pl, united_nations_flag, City(0))) {
+			Player* pl = civ3::player(p);
+			if (!civ3::game::player_in_game(pl->id)) continue;
+			if (civ3::players::count_wonders_with_flag(pl, united_nations_flag, nullptr)) {
 				owner = p;
 			} else if (land[p] <= total_land / 4 && people[p] <= total_people / 4) {
 				continue;
 			}
 			candidates[p] = 1;
 			++count;
-			game.un_candidates()[p] = 1;
+			game->un_candidates[p] = 1;
 		}
 		if (owner == -1) return;
-		if (game.un_countdown() > 0) {
+		if (game->un_countdown > 0) {
 			if (civ3::net::is_multiplayer()) {
-				Field<int32_t> last = un_last_turn();
-				if (last.get() == game.turn()) return;
-				last = game.turn();
+				auto&& last = un_last_turn();
+				if (last == game->turn) return;
+				last = game->turn;
 			}
-			game.un_countdown() -= 1;
+			game->un_countdown -= 1;
 			return;
 		}
-		game.un_countdown() = election_turns;
+		game->un_countdown = election_turns;
 		// The owner's question and the vote are built in one frame slot of
 		// the original's, the vote over what the question left.
 		Popup popup(PopupKind::own_slot);
 		bool accepted;
-		if (civ3::game::player_is_human(civ3::player(owner).id())) {
+		if (civ3::game::player_is_human(civ3::player(owner)->id)) {
 			if (owner == civ3::game::the_interface().screen_player()) {
 				if (civ3::net::is_multiplayer()) {
-					const civ3::MpObject deferred_owner = civ3::the_mp_object();
-					deferred_owner.deferred_popup() = pending_un_vote;
-					for (uint32_t k = 1; k < 5; ++k) deferred_owner.deferred_args()[k - 1] = static_cast<int32_t>(none);
-					civ3::the_mp_object().unknown_213f() = 1;
+					civ3::MpObject* deferred_owner = &civ3::the_mp_object();
+					deferred_owner->deferred_popup = pending_un_vote;
+					for (uint32_t k = 1; k < 5; ++k) deferred_owner->deferred_args[static_cast<int32_t>(k - 1)] = static_cast<int32_t>(none);
+					civ3::the_mp_object().unknown_213f = 1;
 					accepted = false;
 				} else {
 					popup.open();
@@ -441,21 +441,21 @@ struct Check {
 					popup.end(PopupEnd::destroy);
 				}
 			} else {
-				accepted = !civ3::net::is_multiplayer() && !game.is_offline_mp();
+				accepted = !civ3::net::is_multiplayer() && !game->is_offline_mp;
 			}
 		} else {
 			accepted = civ3::victory::accepts_election(civ3::player(owner));
 		}
-		game.un_accepted() = accepted;
-		game.un_owner() = owner;
-		if (game.is_offline_mp()) {
+		game->un_accepted = accepted;
+		game->un_owner = owner;
+		if (game->is_offline_mp) {
 			civ3::victory::hotseat_vote(civ3::game::the_interface().screen_player());
 			accepted = false;
 		}
 		if (civ3::net::is_multiplayer()) {
-			if (accepted && !civ3::game::player_is_human(civ3::player(owner).id()) &&
+			if (accepted && !civ3::game::player_is_human(civ3::player(owner)->id) &&
 			    civ3::net::is_multiplayer_host())
-				civ3::net::un_election(civ3::the_mp_object());
+				civ3::net::un_election(&civ3::the_mp_object());
 			return;
 		}
 		if (!accepted) return;
@@ -463,19 +463,19 @@ struct Check {
 		if (count == 1) {
 			int32_t most = 0, other = -1;
 			for (int32_t p = 1; p < player_count; ++p) {
-				if (civ3::game::player_in_game(civ3::player(p).id()) && !candidates[p] && people[p] > most) {
+				if (civ3::game::player_in_game(civ3::player(p)->id) && !candidates[p] && people[p] > most) {
 					most = people[p];
 					other = p;
 				}
 			}
 			if (other != -1) {
 				candidates[other] = 1;
-				game.un_candidates()[other] = 1;
+				game->un_candidates[other] = 1;
 			}
 		}
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (!civ3::game::player_in_game(pl.id())) continue;
+			Player* pl = civ3::player(p);
+			if (!civ3::game::player_in_game(pl->id)) continue;
 			if (p != civ3::game::the_interface().screen_player()) {
 				civ3::victory::vote(pl, candidates.ptr(), votes.ptr());
 				continue;
@@ -485,9 +485,9 @@ struct Check {
 			add_ballot(popup, candidates.ptr());
 			const int32_t choice = popup.show();
 			votes[p] = choice;
-			game.un_votes()[p] = choice;
+			game->un_votes[p] = choice;
 			civ3::game::the_interface().popup_player_list(0);
-			game.un_voted()[civ3::game::the_interface().screen_player()] = 1;
+			game->un_voted[civ3::game::the_interface().screen_player()] = 1;
 		}
 		show_results(popup, votes.ptr());
 		count_votes(candidates.ptr(), votes.ptr());
@@ -496,13 +496,13 @@ struct Check {
 	}
 
 	void warn_of_turn_limit() const {
-		const int32_t limit = game.turn_limit();
-		if (turn_limit_warned().get() || game.turn() != limit - warning_turns) return;
+		const int32_t limit = game->turn_limit;
+		if (turn_limit_warned() || game->turn != limit - warning_turns) return;
 		civ3::temp_str()[0] = 0;
-		civ3::storage_t<civ3::Date> date_storage{};
-		const civ3::Date date = civ3::local_view<civ3::Date>(date_storage);
-		civ3::engine::dataio_construct(date.as<civ3::DataIO>());
-		date.io().vtable() = CIV3_VTABLE(date_vtable);
+		civ3::Date date_storage{};
+		civ3::Date* date = civ3::local_view<civ3::Date>(date_storage);
+		civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
+		date->io.vtable = CIV3_VTABLE(date_vtable);
 		civ3::date::construct(date);
 		civ3::date::set_turn(date, limit);
 		civ3::game::date_format(civ3::temp_str().ptr(), date);
@@ -511,26 +511,26 @@ struct Check {
 		set_text(form, ::source_literals::str_retire_warning.ptr(), flags);
 		form.show();
 		turn_limit_warned() = 1;
-		civ3::engine::dataio_destruct(date.as<civ3::DataIO>());
+		civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(date));
 	}
 
-	bool score() const {
-		if (game.turn() != game.turn_limit()) {
-			if (!civ3::net::is_multiplayer() || game.time_limit() == 0) return false;
-			const civ3::MpObject mp = civ3::the_mp_object();
-			Field<int32_t> clock = mp.clock();
-			Field<uint32_t> last = mp.clock_started();
-			if (last.get() != 0) {
-				if (!mp.paused()) {
+	bool score() {
+		if (game->turn != game->turn_limit) {
+			if (!civ3::net::is_multiplayer() || game->time_limit == 0) return false;
+			civ3::MpObject* mp = &civ3::the_mp_object();
+			int32_t& clock = mp->clock;
+			uint32_t& last = mp->clock_started;
+			if (last != 0) {
+				if (!mp->paused) {
 					const uint32_t now = platform::timer::milliseconds();
-					clock += static_cast<int32_t>(now - last.get());
+					clock += static_cast<int32_t>(now - last);
 				}
 				last = platform::timer::milliseconds();
 			}
-			if (static_cast<uint32_t>(clock) < game.time_limit()) return false;
+			if (static_cast<uint32_t>(clock) < game->time_limit) return false;
 		}
-		if (civ3::net::is_multiplayer() && !civ3::the_mp_object().end_requested()) {
-			if (civ3::net::is_multiplayer()) civ3::net::request_end(civ3::the_mp_object());
+		if (civ3::net::is_multiplayer() && !civ3::the_mp_object().end_requested) {
+			if (civ3::net::is_multiplayer()) civ3::net::request_end(&civ3::the_mp_object());
 			return false;
 		}
 		float best = 0.0f;
@@ -538,13 +538,13 @@ struct Check {
 		uint32_t tied = 0;
 		if (alliances) {
 			AllianceSums s;
-			const bool points = (game.flags() & point_games) != 0;
+			const bool points = (game->flags & point_games) != 0;
 			for (int32_t p = 1; p < player_count; ++p) {
-				const Player pl = civ3::player(p);
-				if (!civ3::game::player_in_game(pl.id())) continue;
+				Player* pl = civ3::player(p);
+				if (!civ3::game::player_in_game(pl->id)) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
-				s.sum[a] = points ? s.sum[a] + pl.victory_points()[0] : add_score(s.sum[a], pl);
+				s.sum[a] = points ? s.sum[a] + pl->victory_points[0] : add_score(s.sum[a], pl);
 				s.add(a, p);
 			}
 			for (int32_t a = 1; a < alliance_count; ++a) {
@@ -562,13 +562,13 @@ struct Check {
 			}
 		}
 		for (int32_t p = 1; p < player_count; ++p) {
-			const Player pl = civ3::player(p);
-			if (allied(alliances, pl) || !civ3::game::player_in_game(pl.id())) continue;
-			if (const float sc = pl.score(); static_cast<double>(sc) > best) {
+			Player* pl = civ3::player(p);
+			if (allied(alliances, pl) || !civ3::game::player_in_game(pl->id)) continue;
+			if (const float sc = pl->score; static_cast<double>(sc) > best) {
 				by_score = p;
 				best = sc;
 			}
-			const int32_t vp = pl.victory_points()[0];
+			const int32_t vp = pl->victory_points[0];
 			if (most > 0 && vp == most) {
 				tied |= 1u << static_cast<uint32_t>(p);
 			} else if (vp > most) {
@@ -577,23 +577,23 @@ struct Check {
 				tied = 1u << static_cast<uint32_t>(p);
 			}
 		}
-		game.end_kind() = Game::end_score;
+		game->end_kind = Game::end_score;
 		if (most <= 0) {
-			game.winner() = by_score;
+			game->winner = by_score;
 		} else if (!(tied & (tied - 1))) {
-			game.winner() = by_points;
+			game->winner = by_points;
 		} else {
 			int32_t winner = 0;
 			double best_tied = 0.0;
 			for (int32_t p = 1; p < player_count; ++p) {
-				const Player pl = civ3::player(p);
-				if (!civ3::game::player_in_game(pl.id()) || !(tied & (1u << static_cast<uint32_t>(p)))) continue;
-				const double s = static_cast<double>(pl.score().get());
+				Player* pl = civ3::player(p);
+				if (!civ3::game::player_in_game(pl->id) || !(tied & (1u << static_cast<uint32_t>(p)))) continue;
+				const double s = static_cast<double>(pl->score);
 				if (!(best_tied < s)) continue;
 				best_tied = s;
 				winner = p;
 			}
-			game.winner() = winner;
+			game->winner = winner;
 		}
 		return true;
 	}
@@ -604,45 +604,45 @@ struct Check {
 namespace civ3::victory {
 
 bool check(bool from_network) {
-	const Game game = the_game();
+	Game* game = &the_game();
 	const bool network_game = civ3::net::is_multiplayer();
-	if (civ3::net::is_multiplayer() && civ3::the_mp_object().unknown_213f() && !from_network) return false;
+	if (civ3::net::is_multiplayer() && civ3::the_mp_object().unknown_213f && !from_network) return false;
 	civ3::game::Popup form(PopupKind::shared);
 	if (quit_game() != 0) return true;
-	if (game.end_kind() != Game::end_none) return false;
+	if (game->end_kind != Game::end_none) return false;
 
 	// Oversized buffer matches original layout where territory byte indexes land[0..255].
 	int32_t counts[0x40 + 0x100] = {};
 	int32_t* const people = counts;
 	int32_t* const land = counts + 0x40;
 	int32_t total_land = 0, total_people = 0;
-	const Map map = the_map();
-	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
-		const Tile t = map::tile(map, i);
-		if (static_cast<uint8_t>(t.is_water()) && static_cast<int32_t>(t.terrain_type()) != lake)
+	Map* map = &the_map();
+	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
+		Tile* t = map::tile(map, i);
+		if (static_cast<uint8_t>(t->is_water()) && static_cast<int32_t>(t->terrain_type()) != lake)
 			continue;
-		++land[static_cast<uint32_t>(t.get_territory()) & 0xFF];
+		++land[static_cast<uint32_t>(t->get_territory()) & 0xFF];
 		++total_land;
 	}
-	const IdList cities = the_city_list();
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city(cities.object(id).as<City>());
+	IdList* cities = &the_city_list();
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city(civ3::cast<City*>(cities->object(id)));
 		if (!city) continue;
-		const int32_t citizens = city.population().size();
-		people[city.owner()] = people[city.owner()] + citizens;
+		const int32_t citizens = city->population.size;
+		people[city->owner] = people[city->owner] + citizens;
 		total_people = total_people + citizens;
 	}
-	const bool alliances = biq::game_setup::has_alliances(civ3::the_scenario().game_setup()) &&
-	                       civ3::the_scenario().game_setup().alliance_victory_type() != 0;
-	const Check k{game, alliances, land, people, total_land, total_people, form};
+	const bool alliances = biq::game_setup::has_alliances(&civ3::the_scenario().game_setup) &&
+	                       civ3::the_scenario().game_setup.alliance_victory_type != 0;
+	Check k{game, alliances, land, people, total_land, total_people, form};
 
-	if ((game.flags() & point_games) && k.open()) k.victory_points();
-	if ((game.flags() & allows_conquest) && k.open()) k.conquest();
-	if ((game.flags() & allows_space_race) && k.open()) k.space_race();
-	if ((game.flags() & allows_wonders) && k.open()) k.wonders();
-	if ((game.flags() & allows_domination) && k.open()) k.domination();
-	if ((game.flags() & allows_culture) && k.open()) k.culture();
-	if ((game.flags() & allows_diplomatic) && !(civ3::net::is_multiplayer() && civ3::the_mp_object().unknown_213f()) && k.open())
+	if ((game->flags & point_games) && k.open()) k.victory_points();
+	if ((game->flags & allows_conquest) && k.open()) k.conquest();
+	if ((game->flags & allows_space_race) && k.open()) k.space_race();
+	if ((game->flags & allows_wonders) && k.open()) k.wonders();
+	if ((game->flags & allows_domination) && k.open()) k.domination();
+	if ((game->flags & allows_culture) && k.open()) k.culture();
+	if ((game->flags & allows_diplomatic) && !(civ3::net::is_multiplayer() && civ3::the_mp_object().unknown_213f) && k.open())
 		k.united_nations();
 	if (k.open()) {
 		k.warn_of_turn_limit();
@@ -650,13 +650,13 @@ bool check(bool from_network) {
 	}
 	if (k.open()) return false;
 
-	const int32_t kind = game.end_kind();
-	if (kind == Game::end_space_race && game.winner() == civ3::game::the_interface().screen_player() && !civ3::net::is_multiplayer()) {
+	const int32_t kind = game->end_kind;
+	if (kind == Game::end_space_race && game->winner == civ3::game::the_interface().screen_player() && !civ3::net::is_multiplayer()) {
 		civ3::game::the_interface().spaceship_changed(true);
 		civ3::game::the_interface().victory_movie(true);
 	}
 	if (civ3::net::is_multiplayer()) civ3::net::close();
-	end(int32_t{game.end_kind()}, int32_t{game.winner()});
+	end(int32_t{game->end_kind}, int32_t{game->winner});
 	turn_limit_warned() = 0;
 	if (civ3::net::is_multiplayer() || network_game) {
 		civ3::net::net_globals::back_to_menu() = 1;
@@ -667,80 +667,80 @@ bool check(bool from_network) {
 }
 
 void hotseat_vote(int32_t player) {
-	const Game game = the_game();
+	Game* game = &the_game();
 	civ3::game::Popup popup(PopupKind::own);
-	if (!civ3::game::player_is_human(civ3::player(player).id()) || !game.un_accepted() || !game.is_offline_mp() || game.un_voted()[player]) {
+	if (!civ3::game::player_is_human(civ3::player(player)->id) || !game->un_accepted || !game->is_offline_mp || game->un_voted[player]) {
 		popup.end(PopupEnd::destroy);
 		return;
 	}
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	for (int32_t q = 1; q < player_count; ++q) {
-		if (!civ3::game::player_in_game(civ3::player(q).id()) || q != screen) continue;
+		if (!civ3::game::player_in_game(civ3::player(q)->id) || q != screen) continue;
 		civ3::game::the_interface().popup_player_list(6);
 		set_text(popup, ::civ3::source_literals::str_diplo_victory_vote.ptr());
-		add_ballot(popup, game.un_candidates().ptr());
-		const int32_t before = game.un_votes()[q];
+		add_ballot(popup, game->un_candidates);
+		const int32_t before = game->un_votes[q];
 		const int32_t choice = popup.show();
 		civ3::game::the_interface().popup_player_list(0);
-		game.un_votes()[q] = choice + before;
-		game.un_voted()[civ3::game::the_interface().screen_player()] = 1;
+		game->un_votes[q] = choice + before;
+		game->un_voted[civ3::game::the_interface().screen_player()] = 1;
 	}
 
 	civ3::storage_t<uint8_t[Player::count]> candidates_storage{};
-	const Array<Field<uint8_t>, Player::count> candidates = civ3::local_view<uint8_t[Player::count]>(candidates_storage);
+	auto&& candidates = civ3::local_view<uint8_t[Player::count]>(candidates_storage);
 	civ3::storage_t<int32_t[Player::count]> votes_storage{};
-	const Array<Field<int32_t>, Player::count> votes = civ3::local_view<int32_t[Player::count]>(votes_storage);
+	auto&& votes = civ3::local_view<int32_t[Player::count]>(votes_storage);
 	for (uint32_t k = 0; k < Player::count; ++k) {
-		candidates[k] = game.un_candidates()[k];
-		votes[k] = game.un_votes()[k].get();
+		candidates[k] = game->un_candidates[k];
+		votes[k] = game->un_votes[k];
 	}
 	int32_t voted = 0, people = 0;
 	for (uint32_t k = 0; k < Player::count; ++k) {
-		if (game.un_voted()[k]) ++voted;
-		const int32_t id = civ3::player(k).id();
+		if (game->un_voted[k]) ++voted;
+		const int32_t id = civ3::player(k)->id;
 		if (civ3::game::player_in_game(id) && civ3::game::player_is_human(id)) ++people;
 	}
 	if (voted >= people) {
 		for (int32_t q = 1; q < player_count; ++q) {
-			const Player pl = civ3::player(q);
-			if (civ3::game::player_in_game(pl.id()) && !civ3::game::player_is_human(pl.id())) vote(pl, candidates.ptr(), votes.ptr());
+			Player* pl = civ3::player(q);
+			if (civ3::game::player_in_game(pl->id) && !civ3::game::player_is_human(pl->id)) vote(pl, candidates.ptr(), votes.ptr());
 		}
 		show_results(popup, votes.ptr());
 		count_votes(candidates.ptr(), votes.ptr());
-		if (game.end_kind() == Game::end_none) tell_no_winner(popup);
-		if (game.end_kind() != Game::end_none) {
-			end(int32_t{game.end_kind()}, int32_t{game.winner()});
+		if (game->end_kind == Game::end_none) tell_no_winner(popup);
+		if (game->end_kind != Game::end_none) {
+			end(int32_t{game->end_kind}, int32_t{game->winner});
 			ask_game_over();
 		}
 	}
 	popup.end(PopupEnd::destruct);
 }
 
-bool accepts_election(Player p) {
+bool accepts_election(Player* p) {
 	int32_t friends = 1;
 	for (int32_t q = 1; q < player_count; ++q) {
-		const Player other = civ3::player(q);
-		if (!civ3::game::player_in_game(other.id()) || q == p.id()) continue;
-		if (players::mood_toward(other, p.id(), 1) == 0) ++friends;
+		Player* other = civ3::player(q);
+		if (!civ3::game::player_in_game(other->id) || q == p->id) continue;
+		if (players::mood_toward(other, p->id, 1) == 0) ++friends;
 	}
-	return friends > majority(the_game().player_bits());
+	return friends > majority(the_game().player_bits);
 }
 
-void vote(Player p, gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
+void vote(Player* p, gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
 	int32_t lowest = 0, choice = 0;
 	for (int32_t q = 1; q < player_count; ++q) {
-		if (!civ3::game::player_in_game(civ3::player(q).id()) || !elements(candidates)[static_cast<uint32_t>(q)].get()) continue;
-		if (q == p.id()) {
-			elements(votes)[static_cast<uint32_t>(p.id())] = q;
+		if (!civ3::game::player_in_game(civ3::player(q)->id) || !elements(candidates)[q].get()) continue;
+		if (q == p->id) {
+			elements(votes)[p->id] = q;
 			return;
 		}
-		const int32_t attitude = static_cast<int32_t>(p.attitude_toward(q, true));
+		const int32_t attitude = static_cast<int32_t>(p->attitude_toward(q, true));
 		if (attitude < lowest) {
 			lowest = attitude;
 			choice = q;
 		}
 	}
-	elements(votes)[static_cast<uint32_t>(p.id())] = choice;
+	elements(votes)[p->id] = choice;
 }
 
 } // namespace civ3::victory

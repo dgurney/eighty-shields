@@ -54,7 +54,7 @@ gaddr<char> text_spread(gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
 uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> values, bool descending) {
 	const auto index_data = elements(indices);
 	const auto value_data = elements(values);
-	const auto value = [&](int32_t i) { return static_cast<uint32_t>(value_data[static_cast<uint32_t>(i)].get()); };
+	const auto value = [&](int32_t i) { return static_cast<uint32_t>(value_data[i].get()); };
 	uint32_t least = 0x7fffffff, most = 0x80000000;
 	for (int32_t i = 0; i < count; ++i)
 		if (static_cast<int32_t>(value(i)) < static_cast<int32_t>(least)) least = value(i);
@@ -62,7 +62,7 @@ uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> v
 		if (static_cast<int32_t>(value(i)) > static_cast<int32_t>(most)) most = value(i);
 	int32_t last = count - 1;
 	const auto span = static_cast<int32_t>(most - least);
-	const auto swap = [](auto a, auto b) {
+	const auto swap = [](auto&& a, auto&& b) {
 		a = b.get() ^ a.get();
 		b = b.get() ^ a.get();
 		a = a.get() ^ b.get();
@@ -75,8 +75,8 @@ uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> v
 		do {
 			if (value(i) == target) {
 				if (i != last) {
-					swap(value_data[static_cast<uint32_t>(i)], value_data[static_cast<uint32_t>(last)]);
-					swap(index_data[static_cast<uint32_t>(i)], index_data[static_cast<uint32_t>(last)]);
+					swap(value_data[i], value_data[last]);
+					swap(index_data[i], index_data[last]);
 				}
 				--last;
 			} else {

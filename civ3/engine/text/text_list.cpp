@@ -10,25 +10,25 @@
 
 #include <cstring>
 
-uint32_t civ3::engine::text_list_fill_item(const civ3::NameList list, const civ3::PictureItem item) {
-	item.picture() = list.name().get().as<civ3::Sprite>();
-	const civ3::gaddr<const char> source = list.unknown_20().get().pointer<const char>();
-	if (!source) item.text() = nullptr;
+uint32_t civ3::engine::text_list_fill_item(civ3::NameList* list, civ3::PictureItem* item) {
+	item->picture = civ3::cast<civ3::Sprite*>(list->name);
+	const civ3::gaddr<const char> source = list->unknown_20.pointer<const char>();
+	if (!source) item->text = nullptr;
 	else {
 		const uint32_t length = static_cast<uint32_t>(std::strlen(civ3::chars(source))) + 1;
-		const civ3::Arena arena = *list.arena();
+		civ3::Arena* arena = &*list->arena;
 		const civ3::gaddr<void> buffer = arena ? arena_alloc(arena, static_cast<int32_t>(length)) :
 			civ3::crt::malloc(length);
-		item.text() = buffer.as<char>();
+		item->text = buffer.as<char>();
 		if (!buffer) return 4;
 		std::memcpy(civ3::raw_bytes(buffer), civ3::chars(source), length);
 	}
-	item.kind() = list.tag().get();
+	item->kind = list->tag;
 	return 0;
 }
-uint32_t civ3::engine::text_list_free_item(civ3::NameList list, civ3::PictureItem item) {
-	if (!list.arena()) {
-		const civ3::gaddr<char> text = item.text();
+uint32_t civ3::engine::text_list_free_item(civ3::NameList* list, civ3::PictureItem* item) {
+	if (!list->arena) {
+		const civ3::gaddr<char> text = item->text;
 		if (text) civ3::crt::free(text);
 	}
 	return 0;

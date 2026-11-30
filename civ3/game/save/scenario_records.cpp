@@ -24,18 +24,18 @@ constexpr uint32_t fourcc(const char (&s)[5]) {
 }
 
 // A record array is selected by its BIQ tag. Both accessors follow the
-// Scenario fields, so record counts and their stride stay with the layout.
+// Scenario* fields, so record counts and their stride stay with the layout.
 struct Section {
 	uint32_t tag;
-	int32_t (*count)(Scenario);
-	gaddr<void> (*record)(Scenario, uint32_t index);
+	int32_t (*count)(Scenario*);
+	gaddr<void> (*record)(Scenario*, uint32_t index);
 };
 
 template <auto Count, auto Records>
 constexpr Section section(uint32_t tag) {
 	return {tag,
-		[](Scenario scenario) { return static_cast<int32_t>((scenario.*Count)().get()); },
-		[](Scenario scenario, uint32_t index) -> gaddr<void> { return (scenario.*Records)()[index].ptr(); }};
+		[](Scenario* scenario) { return static_cast<int32_t>(scenario->*Count); },
+		[](Scenario* scenario, uint32_t index) -> gaddr<void> { return &(scenario->*Records)[index]; }};
 }
 
 constexpr Section sections[] = {
@@ -65,12 +65,12 @@ constexpr Section sections[] = {
 // scenario, WCHR and WMAP the map's.
 struct Single {
 	uint32_t tag;
-	gaddr<void> (*record)(Scenario);
+	gaddr<void> (*record)(Scenario*);
 };
 constexpr Single singles[] = {
-	{fourcc("VER#"), [](Scenario scenario) -> gaddr<void> { return scenario.version().ptr(); }},
-	{fourcc("GAME"), [](Scenario scenario) -> gaddr<void> { return scenario.game_setup().ptr(); }},
-	{fourcc("RULE"), [](Scenario scenario) -> gaddr<void> { return scenario.rules().ptr(); }},
+	{fourcc("VER#"), [](Scenario* scenario) -> gaddr<void> { return &scenario->version; }},
+	{fourcc("GAME"), [](Scenario* scenario) -> gaddr<void> { return &scenario->game_setup; }},
+	{fourcc("RULE"), [](Scenario* scenario) -> gaddr<void> { return &scenario->rules; }},
 };
 
 } // namespace
@@ -81,10 +81,10 @@ namespace civ3::scenario {
 // index past the count, and none for any index below 0 (a count's ask), the
 // single records' too. TILE's are the map's tiles (their pointers), CONT's
 // its landmasses, of the map's count of them; an unknown tag's count is -1.
-int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
+int32_t record(Scenario* s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
 	int32_t count = -1;
 	gaddr<void> found = nullptr;
-	const Map map = the_map();
+	Map* map = &the_map();
 	const auto pick = [&](int32_t n, auto at) {
 		count = n;
 		if (index <= -1 || !out) return;
@@ -100,12 +100,12 @@ int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) 
 		}
 	if (tag == fourcc("WCHR") || tag == fourcc("WMAP")) {
 		count = 1;
-		found = map.ptr();
+		found = map;
 	}
 	if (tag == fourcc("TILE"))
-		pick(int32_t{map.tile_count()}, [&]() -> gaddr<void> { return map.tiles()[index].get(); });
+		pick(int32_t{map->tile_count}, [&]() -> gaddr<void> { return map->tiles[index]; });
 	if (tag == fourcc("CONT"))
-		pick(continent_count(map), [&]() -> gaddr<void> { return map.continents()[index].ptr(); });
+		pick(continent_count(map), [&]() -> gaddr<void> { return &map->continents[index]; });
 	if (out) civ3::deref(out) = index <= -1 ? gaddr<void>(nullptr) : found;
 	return count;
 }
@@ -113,28 +113,28 @@ int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) 
 // The array made anew of one more record (new[], each constructed), the old
 // records copied into it and the old array destroyed and deleted, then
 // `from` copied last.
-void add_start_location(Scenario s, gaddr<biq::StartLocation> from) {
-	constexpr uint32_t header = crt::array_header_size<biq::StartLocationLayout>;
-	constexpr uint32_t size = sizeof(biq::StartLocationLayout);
-	const int32_t n = s.start_location_count() + 1;
+void add_start_location(Scenario* s, biq::StartLocation* from) {
+	constexpr uint32_t header = crt::array_header_size<biq::StartLocation>;
+	constexpr uint32_t size = sizeof(biq::StartLocation);
+	const int32_t n = s->start_location_count + 1;
 	// The array follows its count, the dword its block begins with.
 	gaddr<uint8_t> array = nullptr;
 	if (const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(n) * size + header)) {
-		crt::ArrayHeader(block.as<crt::ArrayHeader>()).count() = n;
-		array = block.as<uint8_t>() + header;
+		civ3::cast<crt::ArrayHeader*>(block.as<crt::ArrayHeader>())->count = n;
+		array = block.as<uint8_t>() + static_cast<int32_t>(header);
 		crt::eh_vector_constructor_iterator(array, size, n, code_of<&game::biq_start_location_construct>(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 	}
-	for (int32_t i = 0; i < s.start_location_count(); ++i)
-		std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(i) * size, civ3::raw_bytes(s.start_locations()[i].ptr()), size);
-	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
-		const gaddr<uint8_t> old_block = old.as<uint8_t>() - header;
-		crt::eh_vector_destructor_iterator(old, size, crt::array_header<biq::StartLocationLayout>(old).count(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+	for (int32_t i = 0; i < s->start_location_count; ++i)
+		std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(i) * size, civ3::raw_bytes(&s->start_locations[i]), size);
+	if (biq::StartLocation* old = s->start_locations) {
+		const gaddr<uint8_t> old_block = reinterpret_cast<uint8_t*>(old) - header;
+		crt::eh_vector_destructor_iterator(old, size, crt::array_header<biq::StartLocation>(old)->count, code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 		crt::operator_delete(old_block);
-		s.start_locations().set(nullptr);
+		s->start_locations = nullptr;
 	}
-	std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(s.start_location_count()) * size, civ3::raw_bytes(from), size);
-	s.start_locations().set(array.as<biq::StartLocation>());
-	s.start_location_count() += 1;
+	std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(s->start_location_count) * size, civ3::raw_bytes(from), size);
+	s->start_locations = static_cast<biq::StartLocation*>(array);
+	s->start_location_count += 1;
 }
 
 } // namespace civ3::scenario

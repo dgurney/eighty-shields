@@ -58,71 +58,71 @@ constexpr std::initializer_list<Kinds> job_adds = {{0x4, 0x100}, {0x8, 0x80}, {0
 
 constexpr uint32_t map_jobs = 13;
 
-bool happy(const civ3::biq::Building& b) { return b.happy() > 0 || b.happy_all_cities() > 0; }
+bool happy(civ3::biq::Building* b) { return b->happy > 0 || b->happy_all_cities > 0; }
 
 } // namespace
 
 namespace civ3::game {
 
 // Recursively includes kinds from buildings gained free in every city or on the continent.
-int32_t building_kinds(Game g, int32_t building, bool often) {
-	const Scenario s = the_scenario();
-	const biq::Building b = s.buildings()[static_cast<uint32_t>(building)];
+int32_t building_kinds(Game* g, int32_t building, bool often) {
+	Scenario* s = &the_scenario();
+	biq::Building* b = &s->buildings[static_cast<uint32_t>(building)];
 	int32_t k = 0;
-	if (b.gain_in_every_city() != -1) k = building_kinds(g, b.gain_in_every_city().get(), often);
-	if (b.gain_on_continent() != -1) k |= building_kinds(g, b.gain_on_continent().get(), often);
-	k |= of(b.flags(), often, building_flags);
-	k |= of(b.wonder_flags(), often, wonder_flags);
-	k |= of(b.small_wonder_flags(), often, small_wonder_flags);
-	if (b.spaceship_part() != -1 && often) k |= 0x2480;
-	if (b.bombard_defence() > 0 || b.defence_bonus() > 0) k |= 0x2;
-	if (b.naval_bombard_defence() > 0 || b.naval_power() > 0) k |= 0x22;
-	if (b.air_power() > 0) k |= 0x42;
-	if (b.culture() > 0) k |= 0x4000;
-	if (b.production() > 0) k |= 0x100;
+	if (b->gain_in_every_city != -1) k = building_kinds(g, b->gain_in_every_city, often);
+	if (b->gain_on_continent != -1) k |= building_kinds(g, b->gain_on_continent, often);
+	k |= of(b->flags, often, building_flags);
+	k |= of(b->wonder_flags, often, wonder_flags);
+	k |= of(b->small_wonder_flags, often, small_wonder_flags);
+	if (b->spaceship_part != -1 && often) k |= 0x2480;
+	if (b->bombard_defence > 0 || b->defence_bonus > 0) k |= 0x2;
+	if (b->naval_bombard_defence > 0 || b->naval_power > 0) k |= 0x22;
+	if (b->air_power > 0) k |= 0x42;
+	if (b->culture > 0) k |= 0x4000;
+	if (b->production > 0) k |= 0x100;
 	if (happy(b)) k |= 0x200;
-	if (b.doubles_happiness_of() != -1 && happy(s.buildings()[static_cast<uint32_t>(b.doubles_happiness_of().get())]))
+	if (b->doubles_happiness_of != -1 && happy(&s->buildings[b->doubles_happiness_of]))
 		k |= 0x200;
 	return k;
 }
 
-int32_t unit_type_kinds(Game, int32_t type, bool often) {
-	return of(the_scenario().unit_types()[static_cast<uint32_t>(type)].ai_strategies(), often, unit_strategies);
+int32_t unit_type_kinds(Game*, int32_t type, bool often) {
+	return of(the_scenario().unit_types[static_cast<uint32_t>(type)].ai_strategies, often, unit_strategies);
 }
 
-int32_t tech_kinds(Game g, int32_t tech) {
-	const Scenario s = the_scenario();
-	int32_t k = of(s.techs()[static_cast<uint32_t>(tech)].flags(), false, tech_flags);
-	const Map map = the_map();
+int32_t tech_kinds(Game* g, int32_t tech) {
+	Scenario* s = &the_scenario();
+	int32_t k = of(s->techs[static_cast<uint32_t>(tech)].flags, false, tech_flags);
+	Map* map = &the_map();
 	for (uint32_t j = 0; j < map_jobs; ++j)
-		if (s.worker_jobs()[j].required_tech() == tech) k |= of(map.jobs()[j].adds(), false, job_adds);
-	for (int32_t i = 0; i < s.resource_count(); ++i) {
-		const biq::Resource r = s.resources()[static_cast<uint32_t>(i)];
-		if (r.required_tech() != tech) continue;
+		if (s->worker_jobs[j].required_tech == tech) k |= of(map->jobs[j].adds, false, job_adds);
+	for (int32_t i = 0; i < s->resource_count; ++i) {
+		biq::Resource* r = &s->resources[static_cast<uint32_t>(i)];
+		if (r->required_tech != tech) continue;
 		if (biq::resource::is_tradable(r)) k |= 0x1000;
 		if (biq::resource::is_strategic(r)) k |= 0x100;
 		if (biq::resource::is_luxury(r)) k |= 0x200;
 	}
-	const int32_t types = s.unit_type_count();
+	const int32_t types = s->unit_type_count;
 	for (int32_t i = 0; i < types; ++i)
-		if (s.unit_types()[static_cast<uint32_t>(i)].required_tech() == tech) k |= unit_type_kinds(g, i, true);
-	const int32_t governments = s.government_count();
+		if (s->unit_types[static_cast<uint32_t>(i)].required_tech == tech) k |= unit_type_kinds(g, i, true);
+	const int32_t governments = s->government_count;
 	for (int32_t i = 0; i < governments; ++i) {
-		const biq::Government gov = s.governments()[static_cast<uint32_t>(i)];
-		if (gov.required_tech() != tech) continue;
-		if (gov.tile_penalty() == 0) k |= 0xf80;
-		if (gov.trade_bonus() != 0) k |= 0xe00;
+		biq::Government* gov = &s->governments[static_cast<uint32_t>(i)];
+		if (gov->required_tech != tech) continue;
+		if (gov->tile_penalty == 0) k |= 0xf80;
+		if (gov->trade_bonus != 0) k |= 0xe00;
 	}
-	const int32_t buildings = s.building_count();
+	const int32_t buildings = s->building_count;
 	for (int32_t i = 0; i < buildings; ++i)
-		if (s.buildings()[static_cast<uint32_t>(i)].required_tech() == tech) k |= building_kinds(g, i, true);
-	const int32_t citizens = s.citizen_count();
+		if (s->buildings[static_cast<uint32_t>(i)].required_tech == tech) k |= building_kinds(g, i, true);
+	const int32_t citizens = s->citizen_count;
 	for (int32_t i = 0; i < citizens; ++i) {
-		const biq::Citizen z = s.citizens()[static_cast<uint32_t>(i)];
-		if (z.required_tech() != tech) continue;
-		if (z.luxury() != 0) k |= 0x200;
-		if (z.research() != 0) k |= 0x400;
-		if (z.tax() != 0) k |= 0x800;
+		biq::Citizen* z = &s->citizens[static_cast<uint32_t>(i)];
+		if (z->required_tech != tech) continue;
+		if (z->luxury != 0) k |= 0x200;
+		if (z->research != 0) k |= 0x400;
+		if (z->tax != 0) k |= 0x800;
 	}
 	return k;
 }

@@ -9,7 +9,7 @@
 
 namespace civ3::biq {
 
-struct CitizenLayout {
+struct Citizen {
 	uint32_t unread;                   // 0x00, the record's length, then what is left of it
 	int32_t is_default;                // 0x04, the scenario's default_citizen is the last with it set
 	FixedString<32> name;              // 0x08
@@ -21,9 +21,6 @@ struct CitizenLayout {
 	int32_t tax;                       // 0x74
 	int32_t corruption;                // 0x78
 	int32_t construction;              // 0x7c
-};
-struct Citizen : View<Citizen, CitizenLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("CTZN");
 	CIV3_FIELDS(unread, is_default, name, civilopedia, plural, required_tech, luxury, research, tax, corruption,
 	            construction)
@@ -31,12 +28,12 @@ struct Citizen : View<Citizen, CitizenLayout> {
 
 namespace citizen {
 
-Citizen construct(Citizen z);
-int32_t read(Citizen z, gaddr<CrtFile> file);
+Citizen* construct(Citizen* z);
+int32_t read(Citizen* z, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Citizen z, gaddr<CrtFile> file);
+int32_t write(Citizen* z, gaddr<CrtFile> file);
 
 } // namespace citizen
 

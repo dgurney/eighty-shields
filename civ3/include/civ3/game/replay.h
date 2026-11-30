@@ -11,43 +11,34 @@
 namespace civ3 {
 
 // A node of an MSVC 6 std::list, whose head is a node without a value.
-struct ListNodeLayout {
-	gaddr<struct ListNode> next;       // 0x0
-	gaddr<struct ListNode> prev;       // 0x4
+struct ListNode {
+	struct ListNode* next;       // 0x0
+	struct ListNode* prev;       // 0x4
 	gaddr<void> value;                 // 0x8, the item's address
-};
-struct ListNode : View<ListNode, ListNodeLayout> {
-	using View::View;
 	CIV3_FIELDS(next, prev, value)
 };
 
 // The iterator stores the current node, including the list's sentinel.
-struct PtrListIteratorLayout {
-	gaddr<ListNode> node;
-};
-// Original PtrListIteratorLayout size = 4.
-struct PtrListIterator : View<PtrListIterator, PtrListIteratorLayout> {
-	using View::View;
+struct PtrListIterator {
+	ListNode* node;
 	CIV3_FIELDS(node)
 };
+// Original PtrListIterator* size = 4.
 
 // An MSVC 6 std::list as the ptr_list helpers take it: its allocator, which
 // is empty and takes a byte, its head node and its size.
-struct PtrListLayout {
+struct PtrList {
 	uint8_t allocator;                 // 0x0
 	uint8_t pad0[3];
-	gaddr<ListNode> head;              // 0x4
+	ListNode* head;              // 0x4
 	int32_t size;                      // 0x8
-};
-struct PtrList : View<PtrList, PtrListLayout> {
-	using View::View;
 	CIV3_FIELDS(allocator, head, size)
 };
 
 // An entry, `new 0x28`: its record is 0x1c to 0x25, which takes in the
 // padding and the text's address's low half, then the text.
-struct ReplayEntryLayout {
-	embed<DataIO> io;                  // 0x00, "RPLE"
+struct ReplayEntry {
+	DataIO io;                  // 0x00, "RPLE"
 	uint8_t kind;                      // 0x1c, Replay::Kind
 	uint8_t player;                    // 0x1d, whom it happened to (a city's owner, a location's holder)
 	int16_t x;                         // 0x1e
@@ -55,43 +46,34 @@ struct ReplayEntryLayout {
 	uint8_t other;                     // 0x22, a second player (territory's: the old owner), 0 for most
 	uint8_t pad0;
 	gaddr<char> text;                  // 0x24, the text's copy, or 0
-};
-struct ReplayEntry : View<ReplayEntry, ReplayEntryLayout> {
-	using View::View;
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
 	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
 };
 
 // A turn, `new 0x34`: its record is 0x1c to 0x20, then the count and the
 // entries.
-struct ReplayTurnLayout {
-	embed<DataIO> io;                  // 0x00, "RPLT"
+struct ReplayTurn {
+	DataIO io;                  // 0x00, "RPLT"
 	int32_t turn;                      // 0x1c
 	uint8_t unknown_20;                // 0x20, 1 when made
 	uint8_t pad0[3];
 	uint8_t entries_allocator;         // 0x24, the list's empty allocator: a byte the constructor copies from its frame or its argument
 	uint8_t pad1[3];
-	gaddr<ListNode> entries;           // 0x28, the list's head node
+	ListNode* entries;           // 0x28, the list's head node
 	int32_t entry_count;               // 0x2c
-	gaddr<ListNode> cursor;            // 0x30, the node the write or read is at
-};
-struct ReplayTurn : View<ReplayTurn, ReplayTurnLayout> {
-	using View::View;
+	ListNode* cursor;            // 0x30, the node the write or read is at
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
 	CIV3_SAVE_FIELDS((turn, 0x1c, 0x4), (unknown_20, 0x20, 0x1))
 	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
 };
 
-struct ReplayLayout {
-	embed<DataIO> io;                  // 0x00, "RPLS"
+struct Replay {
+	DataIO io;                  // 0x00, "RPLS"
 	uint8_t turns_allocator;           // 0x1c, as a turn's entries_allocator
 	uint8_t pad0[3];
-	gaddr<ListNode> turns;             // 0x20, the list's head node
+	ListNode* turns;             // 0x20, the list's head node
 	int32_t turn_count;                // 0x24
-	gaddr<ListNode> cursor;            // 0x28
-};
-struct Replay : View<Replay, ReplayLayout> {
-	using View::View;
+	ListNode* cursor;            // 0x28
 	CIV3_FIELDS(io, turns_allocator, turns, turn_count, cursor)
 
 	// The kinds of entry, as the adders' callers give them.
@@ -107,40 +89,40 @@ namespace replay {
 
 // The log's constructor (with its first turn, 0) and destructor (which
 // empties it by the clear first, which adds a first turn again).
-Replay construct(Replay r);
-void destruct(Replay r);
+Replay* construct(Replay* r);
+void destruct(Replay* r);
 // An entry for now: first a turn for each turn since the last one's, then
 // the entry, with a copy of `text` where it is not null.
-void add(Replay r, uint8_t kind, int32_t player, int32_t x, int32_t y, gaddr<const char> text, uint8_t other);
+void add(Replay* r, uint8_t kind, int32_t player, int32_t x, int32_t y, gaddr<const char> text, uint8_t other);
 // The records' write, read and size (the DataIO vtable's slots 8, 0xc and
 // 0x10): the bytes written or read, 0 where a nested record's is not above 0.
-int32_t write(Replay r, gaddr<uint8_t> bytes);
-int32_t read(Replay r, gaddr<uint8_t> bytes);
-int32_t size(Replay r);
-int32_t write_turn(ReplayTurn t, gaddr<uint8_t> bytes);
-int32_t read_turn(ReplayTurn t, gaddr<uint8_t> bytes);
-int32_t turn_size(ReplayTurn t);
-int32_t write_entry(ReplayEntry e, gaddr<uint8_t> bytes);
-int32_t read_entry(ReplayEntry e, gaddr<uint8_t> bytes);
-int32_t entry_size(ReplayEntry e);
+int32_t write(Replay* r, gaddr<uint8_t> bytes);
+int32_t read(Replay* r, gaddr<uint8_t> bytes);
+int32_t size(Replay* r);
+int32_t write_turn(ReplayTurn* t, gaddr<uint8_t> bytes);
+int32_t read_turn(ReplayTurn* t, gaddr<uint8_t> bytes);
+int32_t turn_size(ReplayTurn* t);
+int32_t write_entry(ReplayEntry* e, gaddr<uint8_t> bytes);
+int32_t read_entry(ReplayEntry* e, gaddr<uint8_t> bytes);
+int32_t entry_size(ReplayEntry* e);
 // The log emptied and given a first turn again, that add, and the turn's and
 // the entry's destructors.
-void clear(Replay r);
-void add_first_turn(Replay r);
+void clear(Replay* r);
+void add_first_turn(Replay* r);
 // The turns up to the game's added, and that with the cursor set at the
 // first turn, whose turn it returns.
-void catch_up(Replay r);
-ReplayTurn first_turn_caught_up(Replay r, gaddr<const void> unused);
+void catch_up(Replay* r);
+ReplayTurn* first_turn_caught_up(Replay* r, gaddr<const void> unused);
 // The cursor's moves through the turns, which the replay screen steps by:
 // on to the next turn and back to the previous (each that turn, or none
 // past the last or at the first), the number of the cursor's turn, and the
 // turns caught up to the game's with the last one's number.
-ReplayTurn next_turn(Replay r);
-ReplayTurn previous_turn(Replay r);
-int32_t cursor_turn_number(Replay r);
-int32_t last_turn_number(Replay r);
-void destruct_turn(ReplayTurn t);
-uint32_t destruct_entry(ReplayEntry e);
+ReplayTurn* next_turn(Replay* r);
+ReplayTurn* previous_turn(Replay* r);
+int32_t cursor_turn_number(Replay* r);
+int32_t last_turn_number(Replay* r);
+void destruct_turn(ReplayTurn* t);
+uint32_t destruct_entry(ReplayEntry* e);
 
 } // namespace replay
 
@@ -148,15 +130,15 @@ uint32_t destruct_entry(ReplayEntry e);
 
 namespace civ3::game {
 
-PtrListIterator ptr_list_begin(PtrList list, PtrListIterator out);
-PtrListIterator ptr_list_erase(PtrList list, PtrListIterator out, ListNode node);
-PtrListIterator ptr_list_next(PtrListIterator iterator, PtrListIterator out, int32_t unused);
-PtrListIterator ptr_list_insert(PtrList list, PtrListIterator out, ListNode where, gaddr<const uint32_t> value);
+PtrListIterator* ptr_list_begin(PtrList* list, PtrListIterator* out);
+PtrListIterator* ptr_list_erase(PtrList* list, PtrListIterator* out, ListNode* node);
+PtrListIterator* ptr_list_next(PtrListIterator* iterator, PtrListIterator* out, int32_t unused);
+PtrListIterator* ptr_list_insert(PtrList* list, PtrListIterator* out, ListNode* where, gaddr<const uint32_t> value);
 
-Replay replay_delete(Replay self, uint32_t flags);
+Replay* replay_delete(Replay* self, uint32_t flags);
 
-ReplayTurn replay_turn_delete(ReplayTurn self, uint32_t flags);
+ReplayTurn* replay_turn_delete(ReplayTurn* self, uint32_t flags);
 
-ReplayEntry replay_entry_delete(ReplayEntry self, uint32_t flags);
+ReplayEntry* replay_entry_delete(ReplayEntry* self, uint32_t flags);
 
 } // namespace civ3::game

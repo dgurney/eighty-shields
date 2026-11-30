@@ -93,30 +93,27 @@ using PlayerId = uint32_t;
 // ---------------------------------------------------------------- the queue of received messages
 
 // A deque element, and a block of them, which the deque's map points to.
-using MessagePointer = gaddr<MessageHead>;
+using MessagePointer = MessageHead*;
 using MessageBlock = gaddr<MessagePointer>;
 
 // A std::deque<MessageHead*>'s iterator, as MSVC 6 lays it out: the block
 // it is in, the block's end, the element, and the block's place in the map.
-struct DequeIteratorLayout {
+struct DequeIterator {
 	MessageBlock first;                // 0x00
 	MessageBlock last;                 // 0x04
 	MessageBlock next;                 // 0x08
 	gaddr<MessageBlock> node;          // 0x0c
-};
-struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
-	using View::View;
 	CIV3_FIELDS(first, last, next, node)
 
 	// The iterator at `next` of the block whose place in the map is `node`
 	// (0x0049ca10).
-	void set(MessageBlock to, gaddr<MessageBlock> at) const {
-		first() = deref(at).get();
-		last() = deref(at).get().plus(block_size);
-		next() = to;
-		node() = at;
+	void set(MessageBlock to, gaddr<MessageBlock> at) {
+		first = deref(at);
+		last = deref(at).plus(block_size);
+		next = to;
+		node = at;
 	}
-	void clear() const { first() = nullptr, last() = nullptr, next() = nullptr, node() = nullptr; }
+	void clear() { first = nullptr, last = nullptr, next = nullptr, node = nullptr; }
 
 	// A block of the deque: 0x400 pointers.
 	static constexpr int32_t block_size = 0x400;
@@ -126,18 +123,15 @@ struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 // The layer's queue of the messages that came (globals::mp_received), a
 // std::deque<MessageHead*> that the handler appends each received message
 // to and the poll takes them from (0x0049b100).
-struct MessageDequeLayout {
+struct MessageDeque {
 	// An empty class's byte, which nothing reads (0x0049b030).
 	uint8_t allocator;                 // 0x00
 	uint8_t pad0[3];
-	embed<DequeIterator> begin;        // 0x04
-	embed<DequeIterator> end;          // 0x14
+	DequeIterator begin;        // 0x04
+	DequeIterator end;          // 0x14
 	gaddr<MessageBlock> map;           // 0x24
 	uint32_t map_size;                 // 0x28
 	uint32_t size;                     // 0x2c, globals::mp_received_count
-};
-struct MessageDeque : View<MessageDeque, MessageDequeLayout> {
-	using View::View;
 	CIV3_FIELDS(allocator, begin, end, map, map_size, size)
 };
 
@@ -147,7 +141,7 @@ struct MessageDeque : View<MessageDeque, MessageDequeLayout> {
 // host's entry keeps a copy, whose pointers are of no session of this
 // machine's (the original's point into DirectPlay's message, freed as its
 // handler returns), so nothing reads them.
-struct SessionDescriptionLayout {
+struct SessionDescription {
 	uint32_t size;                     // 0x00, 0x48
 	uint32_t flags;                    // 0x04
 	uint8_t instance[16];              // 0x08, the session's GUID
@@ -160,19 +154,15 @@ struct SessionDescriptionLayout {
 	uint32_t reserved_size;            // 0x3c
 	uint32_t application_reserved;     // 0x40
 	uint32_t application_reserved_size; // 0x44
-};
-static_assert(offsetof(SessionDescriptionLayout, instance) == 0x08);
-static_assert(offsetof(SessionDescriptionLayout, max_players) == 0x28);
-static_assert(sizeof(SessionDescriptionLayout) == 0x48);
-
-struct SessionDescription : View<SessionDescription, SessionDescriptionLayout> {
-	using View::View;
 	CIV3_FIELDS(size, flags, instance, application, max_players, players, name, password, reserved, reserved_size,
 	            application_reserved, application_reserved_size)
 };
+static_assert(offsetof(SessionDescription, instance) == 0x08);
+static_assert(offsetof(SessionDescription, max_players) == 0x28);
+static_assert(sizeof(SessionDescription) == 0x48);
 
 // A host that a search found (0x0049b680), with the host's answer after it.
-struct HostEntryLayout {
+struct HostEntry {
 	// GetTickCount's when its last answer came; 0 for one whose answer
 	// changed size, which the next expiry drops.
 	uint32_t found_at;                 // 0x00
@@ -183,35 +173,26 @@ struct HostEntryLayout {
 	// The host's address, an IDirectPlay8Address in the original; 0 in the
 	// rewrite, which keeps it on the host's side (layer.cpp's hosts).
 	uint32_t address;                  // 0x50
-	embed<SessionDescription> description; // 0x54
-};
-struct HostEntry : View<HostEntry, HostEntryLayout> {
-	using View::View;
+	SessionDescription description; // 0x54
 	CIV3_FIELDS(found_at, round_trip, name, reply, reply_size, address, description)
 };
 
 struct HostNode;
 
 // A std::list<HostEntry*>'s node.
-struct HostNodeLayout {
-	gaddr<HostNode> next;              // 0x00
-	gaddr<HostNode> prev;              // 0x04
-	gaddr<HostEntry> entry;            // 0x08
-};
-struct HostNode : View<HostNode, HostNodeLayout> {
-	using View::View;
+struct HostNode {
+	HostNode* next;              // 0x00
+	HostNode* prev;              // 0x04
+	HostEntry* entry;            // 0x08
 	CIV3_FIELDS(next, prev, entry)
 };
 
 // The hosts found (globals::mp_hosts), a std::list<HostEntry*>.
-struct HostListLayout {
+struct HostList {
 	uint8_t allocator;                 // 0x00, an empty class's byte (0x0049b441)
 	uint8_t pad0[3];
-	gaddr<HostNode> head;              // 0x04, the list's sentinel
+	HostNode* head;              // 0x04, the list's sentinel
 	uint32_t size;                     // 0x08
-};
-struct HostList : View<HostList, HostListLayout> {
-	using View::View;
 	CIV3_FIELDS(allocator, head, size)
 };
 
@@ -248,18 +229,18 @@ uint8_t departures_handle();
 // (0x0047b470, mp_message_next) The next message that came, taken from the
 // queue, or with `peek` left in it; none where the queue is empty
 // (0x0049b100, inlined).
-gaddr<MessageHead> message_next(uint8_t peek);
+MessageHead* message_next(uint8_t peek);
 // (0x0047b480, mp_message_return) A received message's buffer given back
 // (0x0049b270, inlined); 0, or the session's error.
-uint32_t message_return(gaddr<MessageHead> message);
+uint32_t message_return(MessageHead* message);
 // (0x0047b490, mp_message_send) `message` sent to `to` (net::Destination
 // or a record 1 to 8) with `flags`: its head's sender, destination and
 // addressee set, then the layer's send. The original's HRESULT, which no
 // caller reads, is not kept.
-void message_send(int32_t to, MessageHead message, uint32_t flags);
+void message_send(int32_t to, MessageHead* message, uint32_t flags);
 // (0x0049b290, mp_layer_send) `message` sent to its head's addressee with
 // its head's flags: the head's sequence and time set first.
-void layer_send(MessageHead message);
+void layer_send(MessageHead* message);
 
 // (0x0047b530, mp_layer_is_multiplayer) and (0x0047b550,
 // mp_layer_is_host): the network interface's jumps to is_multiplayer and
@@ -342,7 +323,7 @@ uint32_t voice_transmit_start();
 
 // The queue's append of a received message (0x0049c640, inlined), and its
 // take (0x0049b100), which layer.cpp's handler and close share.
-void received_push(MessageHead message);
+void received_push(MessageHead* message);
 // The queue's first element dropped, its block freed where it was its last
 // and the map where it was the queue's (mp_close's loop, 0x00499a93).
 void received_drop_front();
@@ -356,10 +337,10 @@ void hosts_clear();
 // The hosts' entry `index` from the first, none past the last, under the
 // list's lock, with the layer's remark of it (0x0049ae76, 0x0049b580,
 // 0x0049b5f0).
-HostEntry host_at(int32_t index);
+HostEntry* host_at(int32_t index);
 // The address of the found host whose entry is `entry` forgotten, as the
 // original releases the entry's IDirectPlay8Address (layer.cpp).
-void forget_host(HostEntry entry);
+void forget_host(HostEntry* entry);
 
 } // namespace civ3::net
 

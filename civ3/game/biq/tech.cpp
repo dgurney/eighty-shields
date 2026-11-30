@@ -26,42 +26,42 @@ using civ3::biq::Tech;
 // "Tech Name", no key, no era and no prerequisites. The icon, flavours and
 // format are left as they are. Returns the address of the prerequisites,
 // which the original's stores leave in eax.
-civ3::gaddr<int32_t> civ3::biq::tech::init(Tech t) {
-	t.unread() = 0;
-	t.name().assign_padded(::source_literals::str_tech_name.get());
-	t.civilopedia().assign_padded("");
-	t.cost() = 0;
-	t.era() = -1;
-	t.x() = 0;
-	t.y() = 0;
-	t.flags() = 0;
-	for (uint32_t k = 0; k < 4; ++k) t.prerequisites()[k] = -1;
-	return t.prerequisites().ptr();
+civ3::gaddr<int32_t> civ3::biq::tech::init(Tech* t) {
+	t->unread = 0;
+	t->name.assign_padded(::source_literals::str_tech_name.get());
+	t->civilopedia.assign_padded("");
+	t->cost = 0;
+	t->era = -1;
+	t->x = 0;
+	t->y = 0;
+	t->flags = 0;
+	for (uint32_t k = 0; k < 4; ++k) t->prerequisites[k] = -1;
+	return t->prerequisites;
 }
 
 // read(file): the record, a format of 0 converted (its flavours were in bits
 // 10 to 16), and the rest skipped. Flavours that are not read are 0, and so
 // is a format. Returns fseek's result.
-int32_t civ3::biq::tech::read(Tech t, gaddr<CrtFile> file) {
+int32_t civ3::biq::tech::read(Tech* t, gaddr<CrtFile> file) {
 	civ3::storage_t<uint32_t> result_storage{};
-	civ3::biq::RecordReader r(file, t.unread().ptr());
+	civ3::biq::RecordReader r(file, &t->unread);
 	r.read_length();
-	r.field(t.name().ptr(), 0x20) && r.field(t.civilopedia().ptr(), 0x20);
-	r.field(t.cost().ptr(), 4) && r.field(t.era().ptr(), 4) && r.field(t.icon().ptr(), 4) && r.field(t.x().ptr(), 4) &&
-		r.field(t.y().ptr(), 4);
-	r.field(t.prerequisites().ptr(), 0x10);
-	if (!(r.field(t.flags().ptr(), 4) && r.field(t.flavours().ptr(), 4))) t.flavours() = 0;
-	if (!r.field(t.format().ptr(), 4)) t.format() = 0;
-	if (t.format() == 0) {
-		const uint32_t old = t.flavours();
+	r.field(t->name.ptr(), 0x20) && r.field(t->civilopedia.ptr(), 0x20);
+	r.field(&t->cost, 4) && r.field(&t->era, 4) && r.field(&t->icon, 4) && r.field(&t->x, 4) &&
+		r.field(&t->y, 4);
+	r.field(&t->prerequisites, 0x10);
+	if (!(r.field(&t->flags, 4) && r.field(&t->flavours, 4))) t->flavours = 0;
+	if (!r.field(&t->format, 4)) t->format = 0;
+	if (t->format == 0) {
+		const uint32_t old = t->flavours;
 		// The original keeps them in its argument's slot.
 		civ3::local_view<uint32_t>(result_storage) = old;
 		if (old & Tech::old_flavours) {
-			t.flavours() = 0;
+			t->flavours = 0;
 			for (uint32_t bit = 10; bit <= 16; ++bit)
-				if (old & 1u << bit) t.flavours() |= 1u << (bit - 10);
+				if (old & 1u << bit) t->flavours |= 1u << (bit - 10);
 		}
-		t.format() = Tech::current_format;
+		t->format = Tech::current_format;
 	}
 	return r.finish();
 }
@@ -70,16 +70,16 @@ int32_t civ3::biq::tech::read(Tech t, gaddr<CrtFile> file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-void civ3::biq::resize_techs(Scenario s, int32_t count) {
-	civ3::biq::resize_records<tech::init>(s.techs(), s.tech_count(), count);
+void civ3::biq::resize_techs(Scenario* s, int32_t count) {
+	civ3::biq::resize_records<tech::init>(s->techs, s->tech_count, count);
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.
-int32_t civ3::biq::tech::write(Tech t, gaddr<CrtFile> file) {
+int32_t civ3::biq::tech::write(Tech* t, gaddr<CrtFile> file) {
 	RecordWriter w(file);
-	w.fields(t.name(), t.civilopedia(), t.cost(), t.era(), t.icon(), t.x(), t.y(), t.prerequisites(), t.flags(),
-	         t.flavours(), t.format());
+	w.fields(t->name, t->civilopedia, t->cost, t->era, t->icon, t->x, t->y, t->prerequisites, t->flags,
+	         t->flavours, t->format);
 	return w.finish();
 }
 

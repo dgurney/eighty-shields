@@ -29,21 +29,21 @@ using civ3::FileWindow;
 
 // Its first steps, which every inlining has: its vtables, and its form reset
 // (0x004a0640, a jmp to form_reset).
-void destruct_window_start(FileWindow window) {
-	window.form().window().vtable() = CIV3_VTABLE(file_window_vtable);
-	window.form().surface().vtable() = CIV3_VTABLE(file_window_surface_vtable);
-	civ3::engine::form_reset(window.as<civ3::Form>());
+void destruct_window_start(FileWindow* window) {
+	window->form.window.vtable = CIV3_VTABLE(file_window_vtable);
+	window->form.surface.vtable = CIV3_VTABLE(file_window_surface_vtable);
+	civ3::engine::form_reset(civ3::cast<civ3::Form*>(window));
 }
 
 // A scroll bar, inlined whole: its vtables and reset, its buttons, then its
 // form's part.
-void destruct_scroll_bar(civ3::ScrollBar bar) {
-	bar.form().window().vtable() = CIV3_VTABLE(scroll_bar_vtable);
-	bar.form().surface().vtable() = CIV3_VTABLE(scroll_bar_part_vtable);
+void destruct_scroll_bar(civ3::ScrollBar* bar) {
+	bar->form.window.vtable = CIV3_VTABLE(scroll_bar_vtable);
+	bar->form.surface.vtable = CIV3_VTABLE(scroll_bar_part_vtable);
 	civ3::ui::scroll_bar_reset(bar);
-	civ3::ui::button_destruct(bar.last());
-	civ3::ui::button_destruct(bar.first());
-	civ3::engine::form_destruct(bar.as<civ3::Form>());
+	civ3::ui::button_destruct(&bar->last);
+	civ3::ui::button_destruct(&bar->first);
+	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(bar));
 }
 
 // The browser's list box's parts (its virtual bases, list_box.h): its form,
@@ -52,24 +52,24 @@ void destruct_scroll_bar(civ3::ScrollBar bar) {
 
 // The browser inlined as far as its text field: its vtable and close, its
 // list box's parts.
-void destruct_browser_start(civ3::FileBrowser browser) {
-	browser.vtable() = CIV3_VTABLE(file_browser_vtable);
+void destruct_browser_start(civ3::FileBrowser* browser) {
+	browser->vtable = CIV3_VTABLE(file_browser_vtable);
 	civ3::ui::file_browser_close(browser);
-	const civ3::ListBox list = browser.list();
-	civ3::ui::list_box_destruct(list.standalone_form());
-	civ3::ui::list_part_destruct(list.member_at<civ3::ListBoxBase>(civ3::ListBox::base_at));
-	civ3::engine::form_destruct(list.standalone_form());
+	civ3::ListBox* list = &browser->list;
+	civ3::ui::list_box_destruct(&list->standalone_form);
+	civ3::ui::list_part_destruct(civ3::member_at<civ3::ListBoxBase*>(list, civ3::ListBox::base_at));
+	civ3::engine::form_destruct(&list->standalone_form);
 }
 
 // The browser's sprite, the last of its parts.
-void destruct_browser_sprite(civ3::FileBrowser browser) {
-	const civ3::Sprite sprite = browser.member_at<civ3::Sprite>(civ3::FileBrowser::sprite_at);
-	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
+void destruct_browser_sprite(civ3::FileBrowser* browser) {
+	civ3::Sprite* sprite = civ3::member_at<civ3::Sprite*>(browser, civ3::FileBrowser::sprite_at);
+	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }
 
 // The text field's scroll bar, after its form.
-constexpr uint32_t field_scroll_bar_at = sizeof(civ3::FormLayout);
+constexpr uint32_t field_scroll_bar_at = sizeof(civ3::Form);
 
 } // namespace
 
@@ -77,62 +77,62 @@ namespace civ3::ui {
 
 // The window as the load's cancel leaves it: the scroll bar's and the
 // browser's destructors called.
-void file_window_destruct_cancelled(FileWindow window) {
+void file_window_destruct_cancelled(FileWindow* window) {
 	destruct_window_start(window);
-	civ3::ui::scroll_bar_destruct(window.scroll_bar());
-	civ3::ui::file_browser_destruct(window.browser());
-	civ3::engine::form_destruct(window.as<civ3::Form>());
+	civ3::ui::scroll_bar_destruct(&window->scroll_bar);
+	civ3::ui::file_browser_destruct(&window->browser);
+	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(window));
 }
 
 // As the Save dialog leaves it: the scroll bar inlined, and the browser as far
 // as its text field, whose destructor and its buttons' it calls.
-void file_window_destruct_saved(FileWindow window) {
+void file_window_destruct_saved(FileWindow* window) {
 	destruct_window_start(window);
-	destruct_scroll_bar(window.scroll_bar());
-	const civ3::FileBrowser browser = window.browser();
+	destruct_scroll_bar(&window->scroll_bar);
+	civ3::FileBrowser* browser = &window->browser;
 	destruct_browser_start(browser);
-	civ3::ui::text_field_destruct(browser.member_at<civ3::TextField>(civ3::FileBrowser::field_at));
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::cancel_at));
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::ok_at));
+	civ3::ui::text_field_destruct(civ3::member_at<civ3::TextField*>(browser, civ3::FileBrowser::field_at));
+	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::cancel_at));
+	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::ok_at));
 	destruct_browser_sprite(browser);
-	civ3::engine::form_destruct(window.as<civ3::Form>());
+	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(window));
 }
 
 // As the load leaves it after a load: everything inlined.
-void file_window_destruct_loaded(FileWindow window) {
+void file_window_destruct_loaded(FileWindow* window) {
 	destruct_window_start(window);
-	destruct_scroll_bar(window.scroll_bar());
-	const civ3::FileBrowser browser = window.browser();
+	destruct_scroll_bar(&window->scroll_bar);
+	civ3::FileBrowser* browser = &window->browser;
 	destruct_browser_start(browser);
-	const civ3::TextField field = browser.field();
-	const civ3::Form form = field.as<civ3::Form>();
-	form.window().vtable() = CIV3_VTABLE(edit_field_vtable);
-	form.surface().vtable() = CIV3_VTABLE(edit_field_surface_vtable);
+	civ3::TextField* field = &browser->field;
+	civ3::Form* form = civ3::cast<civ3::Form*>(field);
+	form->window.vtable = CIV3_VTABLE(edit_field_vtable);
+	form->surface.vtable = CIV3_VTABLE(edit_field_surface_vtable);
 	civ3::ui::text_field_destroy(field);
-	civ3::engine::timer_destruct(field.blink_timer());
-	destruct_scroll_bar(field.member_at<civ3::ScrollBar>(field_scroll_bar_at));
-	civ3::engine::form_destruct(field.as<civ3::Form>());
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::cancel_at));
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::ok_at));
+	civ3::engine::timer_destruct(&field->blink_timer);
+	destruct_scroll_bar(civ3::member_at<civ3::ScrollBar*>(field, field_scroll_bar_at));
+	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(field));
+	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::cancel_at));
+	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::ok_at));
 	destruct_browser_sprite(browser);
-	civ3::engine::form_destruct(window.as<civ3::Form>());
+	civ3::engine::form_destruct(civ3::cast<civ3::Form*>(window));
 }
 
 // The window made over the main screen, with its caption: at most 0xff
 // bytes of the label at `caption` and a NUL, as lstrcpynA copies.
-void file_window_create_titled(FileWindow window, uint32_t caption) {
+void file_window_create_titled(FileWindow* window, uint32_t caption) {
 	file_window_create(window);
-	window.title().assign_capped(chars(labels::get(caption)), sizeof(FileWindowLayout::title));
+	window->title.assign_capped(chars(labels::get(caption)), sizeof(FileWindow::title));
 }
 
-gaddr<char> file_window_save(FileWindow self) {
+gaddr<char> file_window_save(FileWindow* self) {
 	open_file_window() = self;
-	return file_browser_save(self.browser());
+	return file_browser_save(&self->browser);
 }
 
-gaddr<char> file_window_load(FileWindow self) {
+gaddr<char> file_window_load(FileWindow* self) {
 	open_file_window() = self;
-	return file_browser_load(self.browser());
+	return file_browser_load(&self->browser);
 }
 
 } // namespace civ3::ui

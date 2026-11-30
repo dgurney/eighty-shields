@@ -20,33 +20,33 @@ struct CampaignScreen;
 // world_setup_vtable and, of its surface, world_setup_surface_vtable),
 // which main_menu_new_game makes on its stack: its art, its controls and
 // its choices, by the screen's buttons.
-struct WorldSetupLayout {
+struct WorldSetup {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
+	Form form;                  // 0x0000
 	// Its fonts: the title's (24), the headings' (14) and the choices' (14).
-	gaddr<DrawingFont> title_font;     // 0x0574
-	gaddr<DrawingFont> heading_font;   // 0x0578
-	gaddr<DrawingFont> choice_font;    // 0x057c
-	embed<Sprite> background;          // 0x0580
+	DrawingFont* title_font;     // 0x0574
+	DrawingFont* heading_font;   // 0x0578
+	DrawingFont* choice_font;    // 0x057c
+	Sprite background;          // 0x0580
 	// The large pictures of each choice and its buttons, plain, under the
 	// mouse and chosen, of the landmass and water's nine (by water across
 	// and landmass down) and of the climates', temperatures' and ages'
 	// three.
-	embed<Sprite> landmass_pictures[9]; // 0x05ac
-	embed<Sprite> landmass_buttons[27]; // 0x0738
-	embed<Sprite> climate_pictures[3]; // 0x0bdc
-	embed<Sprite> climate_buttons[9];  // 0x0c60
-	embed<Sprite> temperature_pictures[3]; // 0x0dec
-	embed<Sprite> temperature_buttons[9]; // 0x0e70
-	embed<Sprite> age_pictures[3];     // 0x0ffc
-	embed<Sprite> age_buttons[9];      // 0x1080
-	embed<TextField> seed_field;        // 0x120c, the seed's field
-	embed<Button> ok_button;           // 0x2bb0, Continue (0)
-	embed<Button> back_button;         // 0x3284, Back (-1)
+	Sprite landmass_pictures[9]; // 0x05ac
+	Sprite landmass_buttons[27]; // 0x0738
+	Sprite climate_pictures[3]; // 0x0bdc
+	Sprite climate_buttons[9];  // 0x0c60
+	Sprite temperature_pictures[3]; // 0x0dec
+	Sprite temperature_buttons[9]; // 0x0e70
+	Sprite age_pictures[3];     // 0x0ffc
+	Sprite age_buttons[9];      // 0x1080
+	TextField seed_field;        // 0x120c, the seed's field
+	Button ok_button;           // 0x2bb0, Continue (0)
+	Button back_button;         // 0x3284, Back (-1)
 	// Its hit map, a surface whose pixels are the spots of its choices
 	// (255 off them).
-	embed<Surface> hit_map;            // 0x3958
+	Surface hit_map;            // 0x3958
 	int32_t world_size;                // 0x3c10, 5 random
 	int32_t barbarian_activity;        // 0x3c14, one above the setting's (0 none)
 	int32_t ocean_coverage;            // 0x3c18
@@ -58,15 +58,12 @@ struct WorldSetupLayout {
 	int32_t result;                    // 0x3c30, -1 cancelled
 	FixedString<0x100> ok_tip;         // 0x3c34
 	FixedString<0x100> back_tip;       // 0x3d34
-};
-struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
-	using View::View;
 	CIV3_FIELDS(form, title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,
 	            climate_pictures, climate_buttons, temperature_pictures, temperature_buttons, age_pictures, age_buttons, seed_field, ok_button,
 	            back_button, hit_map, world_size, barbarian_activity, ocean_coverage, landmass, aridity,
 	            temperature, age, hovered, result, ok_tip, back_tip)
 
-	TextField seed() const { return seed_field(); }
+	TextField* seed() { return &seed_field; }
 
 	// The hit map's spots: the world sizes (5 random), the barbarians'
 	// activities, the landmass and water's nine and random, then the
@@ -86,7 +83,7 @@ namespace ui {
 
 // Whether the Conquests screen's choice can be played: its scenario's
 // file (campaign_path, at its 0x1aa8) opens for reading.
-bool campaign_chosen(CampaignScreen self);
+bool campaign_chosen(CampaignScreen* self);
 
 // Formats version_line as "<version>[ - <remark>][ (remaster <commit>)]" and
 // returns its length.
@@ -128,7 +125,7 @@ void title_load_art();
 // civilizations listed; its Continue, Back, Description and Game Limits
 // buttons; a scenario's human leader [guess] and turn limit; and the
 // chosen civilization's leader animated.
-void player_setup_load_art(PlayerSetup self, uint8_t new_game);
+void player_setup_load_art(PlayerSetup* self, uint8_t new_game);
 
 // The world setup screen's art (0x005dcf70): the pictures of
 // art\worldsetup cut (the background, by whose size the window is put in
@@ -139,7 +136,7 @@ void player_setup_load_art(PlayerSetup self, uint8_t new_game);
 // last game's actual ones for a new game, `new_game`); its Continue and
 // Back buttons; and the seed's field, its colours by the screen's pixel
 // format. The world is not read.
-void world_setup_load_art(WorldSetup self, WorldCharacteristics world, uint8_t new_game);
+void world_setup_load_art(WorldSetup* self, WorldCharacteristics* world, uint8_t new_game);
 
 // The world setup screen run (0x005dcd50): its art and window
 // for `world` (world_setup_load_art, `new_game`: a new game's rather than
@@ -149,7 +146,7 @@ void world_setup_load_art(WorldSetup self, WorldCharacteristics world, uint8_t n
 // of it (h * 33 + c); a random world size (5) drawn from rand; and each
 // choice, clamped, made the world's. Its art released; it returns its
 // result (-1 cancelled).
-int32_t world_setup_run(WorldSetup self, WorldCharacteristics world, uint8_t new_game);
+int32_t world_setup_run(WorldSetup* self, WorldCharacteristics* world, uint8_t new_game);
 
 // The world setup screen's life: its constructor (its form, its sprites,
 // its seed's field, its two buttons and its hit map), its destructor, its
@@ -158,11 +155,11 @@ int32_t world_setup_run(WorldSetup self, WorldCharacteristics world, uint8_t new
 // (its hit map and its sprites, the climate's and the temperature's
 // buttons but their first state's three released three times each and the
 // other states' not at all; its cursor refreshed).
-WorldSetup world_setup_construct(WorldSetup self);
-void world_setup_destruct(WorldSetup self);
-WorldSetup world_setup_delete(WorldSetup self, int32_t flags);
-WorldSetup world_setup_delete_from_surface(Surface surface, int32_t flags);
-uint32_t world_setup_release_art(WorldSetup self);
+WorldSetup* world_setup_construct(WorldSetup* self);
+void world_setup_destruct(WorldSetup* self);
+WorldSetup* world_setup_delete(WorldSetup* self, int32_t flags);
+WorldSetup* world_setup_delete_from_surface(Surface* surface, int32_t flags);
+uint32_t world_setup_release_art(WorldSetup* self);
 
 // The screen drawn (slot 0x58): its background and title, its choices
 // (the landmass and water, the barbarians, the world sizes, the
@@ -170,13 +167,13 @@ uint32_t world_setup_release_art(WorldSetup self);
 // Each choice draws its heading, its large picture where it has one, its
 // buttons, each plain, under the mouse or chosen, with its text, and its
 // spots on the hit map.
-void world_setup_draw(WorldSetup self);
-void world_setup_draw_sizes(WorldSetup self);
-void world_setup_draw_barbarians(WorldSetup self);
-void world_setup_draw_landmass(WorldSetup self);
-void world_setup_draw_climate(WorldSetup self);
-void world_setup_draw_temperature(WorldSetup self);
-void world_setup_draw_age(WorldSetup self);
+void world_setup_draw(WorldSetup* self);
+void world_setup_draw_sizes(WorldSetup* self);
+void world_setup_draw_barbarians(WorldSetup* self);
+void world_setup_draw_landmass(WorldSetup* self);
+void world_setup_draw_climate(WorldSetup* self);
+void world_setup_draw_temperature(WorldSetup* self);
+void world_setup_draw_age(WorldSetup* self);
 
 // The world setup screen's input (its vtable's 0x6c, 0x74, 0x8c and 0xd4):
 // the spot under the mouse kept, with the sound of a new one; a click's
@@ -185,10 +182,10 @@ void world_setup_draw_age(WorldSetup self);
 // and a chosen one after a random one makes them the middle); Return
 // accepts (0) and Escape cancels (-1), as do the Continue (0) and Back (-1)
 // buttons, each with its sound, closing the screen.
-void world_setup_mouse_move(WorldSetup self, int32_t x, int32_t y);
-void world_setup_left_up(WorldSetup self, int32_t x, int32_t y);
-uint32_t world_setup_key(WorldSetup self, int32_t character, int32_t key);
-void world_setup_command(WorldSetup self, int32_t id);
+void world_setup_mouse_move(WorldSetup* self, int32_t x, int32_t y);
+void world_setup_left_up(WorldSetup* self, int32_t x, int32_t y);
+uint32_t world_setup_key(WorldSetup* self, int32_t character, int32_t key);
+void world_setup_command(WorldSetup* self, int32_t id);
 
 // A new game from the main menu (0x0054ea40), of `mode` (0 a
 // new game, 1, 3 a scenario's, 2 a quick start): the first two, and a

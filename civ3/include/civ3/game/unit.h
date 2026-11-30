@@ -26,20 +26,17 @@ struct Scenario;
 // the unit: a std::vector<int> that the constructor and a read reset to ten
 // free slots (-1), and its count, which the record saves with the ids after
 // it.
-struct UnitEscortersLayout {
-	embed<DataIO> io;                  // 0x00, "IDLS": its record is 0x1c to 0x23, then `count` ids
+struct UnitEscorters {
+	DataIO io;                  // 0x00, "IDLS": its record is 0x1c to 0x23, then `count` ids
 	int32_t unknown_1c;                // 0x1c, 1 from the constructor; saved
 	int32_t count;                     // 0x20, the ids saved: the vector's size as reset
-	embed<biq::IntVector> ids;          // 0x24, one unit id per slot, -1 for a free slot
-};
-struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
-	using View::View;
+	biq::IntVector ids;                // 0x24, one unit id per slot, -1 for a free slot
 	CIV3_FIELDS(io, unknown_1c, count, ids)
 	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (count, 0x20, 0x4))
-	Field<uint8_t> allocator() const { return ids().allocator(); }
-	Ptr<Field<int32_t>> first() const { return ids().first(); }
-	Ptr<Field<int32_t>> last() const { return ids().last(); }
-	Ptr<Field<int32_t>> end() const { return ids().end(); }
+	uint8_t& allocator() { return ids.allocator; }
+	gaddr<int32_t>& first() { return ids.first; }
+	gaddr<int32_t>& last() { return ids.last; }
+	gaddr<int32_t>& end() { return ids.end; }
 };
 
 // A unit: a class whose base derives from DataIO, at 0, and from a class of
@@ -48,8 +45,10 @@ struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 // The constructor writes none of the game's fields, which the spawning code
 // sets (init, 0x005bb9e0), nor clears them: a unit made in a session saves
 // what its memory held before.
-struct UnitLayout {
-	embed<DataIO> io;                  // 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
+struct UnitBattle;
+
+struct Unit {
+	DataIO io;                  // 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
 	vptr item_vtable;              // 0x01c, the list item's: the unit list points here
 	int32_t id;                        // 0x020, its index in the unit list
 	int32_t x;                         // 0x024
@@ -100,7 +99,7 @@ struct UnitLayout {
 	uint8_t pad4[0x1f0 - 0x1ee];
 	int32_t record_version;            // 0x1f0, the UNIT record's: Unit::current_record_version
 	int32_t leader_kind;               // 0x1f4, a great leader's kind: Unit::LeaderKind, 0 for none
-	embed<UnitEscorters> escorters;    // 0x1f8, "IDLS"
+	UnitEscorters escorters;    // 0x1f8, "IDLS"
 	int32_t unknown_22c;               // 0x22c, 0 from the constructor; not saved
 	int32_t attack_direction;          // 0x230, set when an attack is queued (0x005b62d3, 0x0047a498)
 	int32_t attack_target_x;           // 0x234, the queued attack's target (0x005b62df)
@@ -122,23 +121,7 @@ struct UnitLayout {
 	uint8_t pad7[0x25c - 0x25a];
 	int32_t screen_rect[4];            // 0x25c, nothing of the constructor's [guess: where it was last drawn]
 	int32_t unknown_26c[4];            // 0x26c, from init
-	embed<Animation> animation;        // 0x27c
-};
-// this pointer (0x005b2820 and 0x005b2800).
-struct UnitBattleLayout {
-	uint8_t other_state[0x1c];
-	int32_t opponent;
-};
-static_assert(offsetof(UnitBattleLayout, opponent) ==
-              offsetof(UnitLayout, opponent) - offsetof(UnitLayout, unknown_22c));
-
-struct UnitBattle : View<UnitBattle, UnitBattleLayout> {
-	using View::View;
-	CIV3_FIELDS(opponent)
-};
-
-struct Unit : View<Unit, UnitLayout> {
-	using View::View;
+	Animation animation;        // 0x27c
 	CIV3_FIELDS(io, item_vtable, id, x, y, previous_x, previous_y, owner, race, barbarian_tribe, type, experience,
 	            status, damage, moves_used, job_progress, job, selected, moving, container, state, automated,
 	            recon_x, recon_y, name, goto_x, goto_y, target_x, target_y, path, path_length, escortee, ai_city,
@@ -159,7 +142,7 @@ struct Unit : View<Unit, UnitLayout> {
 	                 (group_move, 0x1e8, 0x1), (captive_type, 0x1ea, 0x2), (captive_race, 0x1ec, 0x1),
 	                 (unknown_1ed, 0x1ed, 0x1), (record_version, 0x1f0, 0x4), (leader_kind, 0x1f4, 0x4))
 
-	UnitBattle battle() const { return civ3::cast<UnitBattle>(unknown_22c()); }
+	UnitBattle* battle() const { return civ3::cast<UnitBattle*>(&unknown_22c); }
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
@@ -244,8 +227,8 @@ struct Unit : View<Unit, UnitLayout> {
 	CIV3_VIRTUAL(ai_pillage, ai_pillage_at_slot, void(int32_t, int32_t))
 	CIV3_VIRTUAL(set_target, set_target_slot, void(int32_t, int32_t))
 	CIV3_VIRTUAL(adjacent_sea, adjacent_sea_slot, int32_t())
-	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, City))
-	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(Unit))
+	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, City*))
+	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(Unit*))
 	CIV3_VIRTUAL(ai_tile_value, ai_tile_value_slot, int32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(ai_upgrade, ai_upgrade_slot, void())
 	CIV3_VIRTUAL(carry_out_orders, carry_out_orders_slot, uint8_t())
@@ -254,47 +237,48 @@ struct Unit : View<Unit, UnitLayout> {
 	CIV3_VIRTUAL(escorts_needed, escorts_needed_slot, int32_t())
 	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(gaddr<uint8_t>, gaddr<uint8_t>))
 	CIV3_VIRTUAL(has_enough_escorts, has_enough_escorts_slot, uint8_t())
-	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(Unit))
+	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(Unit*))
 	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
 	CIV3_VIRTUAL(is_enemy_of_player, is_enemy_of_player_slot, uint8_t(int32_t, uint32_t))
-	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(Unit, bool))
+	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(Unit*, bool))
 	CIV3_VIRTUAL(standing_orders, standing_orders_slot, void(int32_t))
 	CIV3_VIRTUAL(step, step_slot, int32_t(int32_t, bool))
 	CIV3_VIRTUAL(take_turn, take_turn_slot, void())
-	CIV3_VIRTUAL(takes_aboard, takes_aboard_slot, uint8_t(Unit))
-	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, Unit))
+	CIV3_VIRTUAL(takes_aboard, takes_aboard_slot, uint8_t(Unit*))
+	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, Unit*))
 };
+// this pointer (0x005b2820 and 0x005b2800).
+struct UnitBattle {
+	uint8_t other_state[0x1c];
+	int32_t opponent;
+	CIV3_FIELDS(opponent)
+};
+static_assert(offsetof(UnitBattle, opponent) ==
+              offsetof(Unit, opponent) - offsetof(Unit, unknown_22c));
 
-// Original UnitLayout.item_vtable = IdList::item_base.
-inline Unit find_unit(const IdList& units, int32_t id) { return units.at_address<Unit>(units.object(id)); }
+// Original Unit.item_vtable = IdList::item_base.
+inline Unit* find_unit(IdList* units, int32_t id) { return civ3::cast<Unit*>(units->object(id)); }
 
 // The units on each tile (C3X's TileUnits): a static list by id
 // (0x00a52dd4) laid out as an IdList, but whose slots hold
 // values. A tile's `unit` is the slot of its first unit, and each slot the
 // next one's, so a tile's units are a chain.
-struct TileUnitSlotLayout {
+struct TileUnitSlot {
 	int32_t next;                      // 0x0, the tile's next unit's slot, or -1
 	int32_t unit;                      // 0x4, a unit's id
-};
-static_assert(offsetof(TileUnitSlotLayout, unit) == 0x4);
-static_assert(sizeof(TileUnitSlotLayout) == 0x8);
-
-struct TileUnitSlot : View<TileUnitSlot, TileUnitSlotLayout> {
-	using View::View;
 	CIV3_FIELDS(next, unit)
 };
+static_assert(offsetof(TileUnitSlot, unit) == 0x4);
+static_assert(sizeof(TileUnitSlot) == 0x8);
 
-struct TileUnitsLayout {
+struct TileUnits {
 	vptr vtable;                       // 0x00
-	gaddr<TileUnitSlot> slots;         // 0x04, `capacity` of them, or null
+	TileUnitSlot* slots;         // 0x04, `capacity` of them, or null
 	int32_t free_head;                 // 0x08
 	int32_t free_count;                // 0x0c
 	int32_t last;                      // 0x10
 	int32_t capacity;                  // 0x14
 	int32_t no_unit;                   // 0x18, the id a lookup outside the slots gives: -1
-};
-struct TileUnits : View<TileUnits, TileUnitsLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
 };
 
@@ -303,39 +287,35 @@ namespace tile_units {
 // The unit in a slot, and in `next` the slot of the tile's next unit, or -1
 // with no_unit for a slot outside the slots. A slot within them is taken as
 // it is, in use or not.
-int32_t get(TileUnits list, int32_t slot, gaddr<int32_t> next);
+int32_t get(TileUnits* list, int32_t slot, gaddr<int32_t> next);
 // The unit put first on the tile's chain (the tile's get_unit, then `unit`):
 // in a free slot, or a new one after the last, the list grown where it is
 // full; a list without slots leaves the tile with none (-1). A move's
 // arrival and the save's reader inline it.
-void enter(Unit u, Tile t);
+void enter(Unit* u, Tile* t);
 
 } // namespace tile_units
 
 // What unit_holders_at finds of a tile, in a structure its callers keep in
 // their frames.
-struct TileHoldersLayout {
+struct TileHolders {
 	int32_t x;                         // 0x00
 	int32_t y;                         // 0x04
 	int32_t occupier;                  // 0x08, the player whose units are there, or -1
 	int32_t owner;                     // 0x0c, the owner of its city, colony or barbarian camp (0), or -1
 	int32_t holder;                    // 0x10, the owner if there is one, else the occupier
-};
-static_assert(offsetof(TileHoldersLayout, occupier) == 0x08);
-static_assert(offsetof(TileHoldersLayout, owner) == 0x0c);
-static_assert(offsetof(TileHoldersLayout, holder) == 0x10);
-static_assert(sizeof(TileHoldersLayout) == 0x14);
-
-struct TileHolders : View<TileHolders, TileHoldersLayout> {
-	using View::View;
 	CIV3_FIELDS(x, y, occupier, owner, holder)
 };
+static_assert(offsetof(TileHolders, occupier) == 0x08);
+static_assert(offsetof(TileHolders, owner) == 0x0c);
+static_assert(offsetof(TileHolders, holder) == 0x10);
+static_assert(sizeof(TileHolders) == 0x14);
 
 // Its escorters and the unit's destructors (civ3/game/unit_escorters.cpp).
 namespace units {
 
-bool type_art_path(Scenario s, int32_t type, int32_t era, gaddr<char> output, int32_t player);
-bool animation_path(Scenario s, Unit u, int32_t era, gaddr<char> output, int32_t player);
+bool type_art_path(Scenario* s, int32_t type, int32_t era, gaddr<char> output, int32_t player);
+bool animation_path(Scenario* s, Unit* u, int32_t era, gaddr<char> output, int32_t player);
 
 // The escorters' record of ids: an id added once, in the first free slot
 // or one more (whether it was added); reset to ten free slots; the next id
@@ -343,43 +323,43 @@ bool animation_path(Scenario s, Unit u, int32_t era, gaddr<char> output, int32_t
 // at `cursor`, -1 at the end; and the vtable's destructor, delete, size,
 // read and write of the record (IDLS: unknown_1c and the count, then the
 // ids).
-bool escorters_add(UnitEscorters e, int32_t id);
-void escorters_reset(UnitEscorters e);
-int32_t escorters_next(UnitEscorters e, gaddr<int32_t> cursor, bool restart);
+bool escorters_add(UnitEscorters* e, int32_t id);
+void escorters_reset(UnitEscorters* e);
+int32_t escorters_next(UnitEscorters* e, gaddr<int32_t> cursor, bool restart);
 // Whether a slot of them holds an id.
-bool escorters_any(UnitEscorters e);
-void escorters_destruct(UnitEscorters e);
-UnitEscorters escorters_delete(UnitEscorters e, int32_t flags);
-uint32_t escorters_record_size(UnitEscorters e);
-uint32_t escorters_read(UnitEscorters e, gaddr<uint8_t> bytes);
-uint32_t escorters_write(UnitEscorters e, gaddr<uint8_t> bytes);
+bool escorters_any(UnitEscorters* e);
+void escorters_destruct(UnitEscorters* e);
+UnitEscorters* escorters_delete(UnitEscorters* e, int32_t flags);
+uint32_t escorters_record_size(UnitEscorters* e);
+uint32_t escorters_read(UnitEscorters* e, gaddr<uint8_t> bytes);
+uint32_t escorters_write(UnitEscorters* e, gaddr<uint8_t> bytes);
 // Whether a unit escorts it.
-bool has_escorters(Unit u);
+bool has_escorters(Unit* u);
 // The unit `id` added to its escorters, where it wants more or the new one
 // is nearer than its farthest, which it lets go and fortifies; whether it
 // was.
-bool add_escorter(Unit u, int32_t id);
+bool add_escorter(Unit* u, int32_t id);
 // It escorts the unit `id` (-1 for none) where that one takes it, and
 // leaves its escortee's escorters before.
-void set_escortee(Unit u, int32_t id);
+void set_escortee(Unit* u, int32_t id);
 // Its escorters let go, and their record reset.
-void release_escorters(Unit u);
+void release_escorters(Unit* u);
 // The destructors of the unit and of its base, which the animator and the
 // unit's art forget and whose escorters' record goes with it, and the
 // vtables' scalar deleting destructors, the base item's for its list item.
-void base_destruct(Unit u);
-Unit base_delete(Unit u, int32_t flags);
-Unit base_delete_from_item(IdItem item, int32_t flags);
-void destruct(Unit u);
-Unit delete_unit(Unit u, int32_t flags);
+void base_destruct(Unit* u);
+Unit* base_delete(Unit* u, int32_t flags);
+Unit* base_delete_from_item(IdItem* item, int32_t flags);
+void destruct(Unit* u);
+Unit* delete_unit(Unit* u, int32_t flags);
 
 // The units' static objects (civ3/game/unit_statics.cpp): an int vector made
 // empty, its allocator 0 (an empty class's byte that nothing reads, which
 // the original copies from the byte at `allocator`), and destroyed, its storage
 // freed (the advisors' rows of units are such vectors); and the flak list of
 // four slots of 0.
-biq::IntVector int_vector_construct(biq::IntVector v, gaddr<const uint8_t> allocator);
-uint32_t int_vector_destruct(biq::IntVector v);
+biq::IntVector* int_vector_construct(biq::IntVector* v, gaddr<const uint8_t> allocator);
+uint32_t int_vector_destruct(biq::IntVector* v);
 void flak_units_construct();
 
 } // namespace units
@@ -388,16 +368,16 @@ void flak_units_construct();
 // them.
 namespace units {
 
-int32_t adjacent_sea(Unit u);
-bool is_enemy_of_player(Unit u, int32_t player, bool by_contact);
-bool is_enemy_of_unit(Unit u, Unit other, bool by_contact);
-void ai_upgrade(Unit u);
-void set_target(Unit u, int32_t x, int32_t y);
-bool escorter_here(Unit u);
-void clear_orders(Unit u);
-int32_t ai_target_value(Unit u, Unit target);
-int32_t ai_site_value(Unit u, int32_t x, int32_t y, uint32_t city);
-int32_t ai_tile_value(Unit u, int32_t x, int32_t y);
+int32_t adjacent_sea(Unit* u);
+bool is_enemy_of_player(Unit* u, int32_t player, bool by_contact);
+bool is_enemy_of_unit(Unit* u, Unit* other, bool by_contact);
+void ai_upgrade(Unit* u);
+void set_target(Unit* u, int32_t x, int32_t y);
+bool escorter_here(Unit* u);
+void clear_orders(Unit* u);
+int32_t ai_target_value(Unit* u, Unit* target);
+int32_t ai_site_value(Unit* u, int32_t x, int32_t y, uint32_t city);
+int32_t ai_tile_value(Unit* u, int32_t x, int32_t y);
 
 } // namespace units
 
@@ -408,89 +388,89 @@ namespace units {
 
 // Whether it has an ability: its type has it, or the type of the units in it
 // if it is an army of one type (army_type), but for the army ability itself.
-bool has_ability(Unit u, int32_t ability);
+bool has_ability(Unit* u, int32_t ability);
 // Whether it is military by its abilities: 0x10, or 3 with a bombard
 // strength (civ3/game/player_choices.cpp).
-bool has_military_ability(Unit u);
+bool has_military_ability(Unit* u);
 // Whether it moves onto a terrain at the cost of a road: its type's byte of
 // ignore_movement_cost for it as it is, or with the army's type 0 or 1.
-uint8_t ignores_movement_cost(Unit u, int32_t terrain);
+uint8_t ignores_movement_cost(Unit* u, int32_t terrain);
 // The type of the units in it if it is an army on the map and they are all
 // of one type, else -1.
-int32_t army_type(Unit u);
+int32_t army_type(Unit* u);
 // The army it is in, or none.
-Unit containing_army(Unit u);
+Unit* containing_army(Unit* u);
 // The id of the unit it escorts, or -1.
-int32_t escortee(Unit u);
+int32_t escortee(Unit* u);
 // Its escorters: how many there are (those on its tile by `here`); the
 // next one's id after the slot in `walk`, which it moves there (from the
 // start by `first`), -1 with `walk` -1 after the last; and whether `id` is
 // one.
-int32_t escorter_count(Unit u, bool here);
-int32_t next_escorter(Unit u, gaddr<int32_t> walk, bool first);
-bool has_escorter(Unit u, int32_t id);
+int32_t escorter_count(Unit* u, bool here);
+int32_t next_escorter(Unit* u, gaddr<int32_t> walk, bool first);
+bool has_escorter(Unit* u, int32_t id);
 // Its type's shield cost, or a tenth of it by `tenth`.
-int32_t shield_cost(Unit u, bool tenth);
+int32_t shield_cost(Unit* u, bool tenth);
 // Whether it may teleport: in no army or transport, and its type able to.
-bool may_teleport(Unit u);
+bool may_teleport(Unit* u);
 // Whether its owner knows a tech that allows precision strikes.
-bool can_precision_strike(Unit u);
+bool can_precision_strike(Unit* u);
 // Its move points for a turn: its type's for its owner, or an army's, the
 // fewest of its units' and a move more.
-int32_t max_move_points(Unit u);
+int32_t max_move_points(Unit* u);
 // Its hit points at full health: of its experience level, or an army's, the
 // sum of its units', with its type's bonus, and at least 1.
-int32_t max_hit_points(Unit u);
-inline int32_t hit_points_left(Unit u) {
+int32_t max_hit_points(Unit* u);
+inline int32_t hit_points_left(Unit* u) {
 	return clamp_int(
-		static_cast<int32_t>(static_cast<uint32_t>(max_hit_points(u)) - static_cast<uint32_t>(u.damage().get())),
+		static_cast<int32_t>(static_cast<uint32_t>(max_hit_points(u)) - static_cast<uint32_t>(u->damage)),
 		0, 9999);
 }
 // Its attack and defence strengths: its type's, or an army's, the mean of
 // its units' rounded; a unit's own defence is halved where unknown_1ed is set.
-int32_t attack_strength(Unit u);
-int32_t defence_strength(Unit u);
+int32_t attack_strength(Unit* u);
+int32_t defence_strength(Unit* u);
 // Whether it sees (x, y): a sea unit in state 1 (fortified) or 0xf sees the
 // water of its landmass up to 3 away; within 2 a unit with radar sees the
 // tile, the others as the line of sight of their tile shows (its
 // sight_mask, a bit per tile of the 25 around it).
-bool can_see_tile(Unit u, int32_t x, int32_t y);
+bool can_see_tile(Unit* u, int32_t x, int32_t y);
 // Whether a player sees it: its own, the army it is in that it sees, one not
 // invisible, an ally of the scenario's alliances, one with the owner's
 // military map, or one with a unit near it that detects the invisible and
 // sees its tile. The last argument is passed on only to the army's.
-bool is_visible_to(Unit u, int32_t player, uint32_t unused);
+bool is_visible_to(Unit* u, int32_t player, uint32_t unused);
 // Its owner as a player sees it: the barbarians (0) for a unit of hidden
 // nationality that is not the player's, unless the player is -1 or the
 // barbarians themselves.
-int32_t owner_seen_by(Unit u, int32_t player);
+int32_t owner_seen_by(Unit* u, int32_t player);
 // What the army it is, or is in, adds to its attack or with `defending` its
 // defence in a battle: a sixth of its units' sum, rounded down; 0 for one
 // that is no army's, off the map or of an army without units there.
-int32_t army_bonus(Unit u, bool defending);
+int32_t army_bonus(Unit* u, bool defending);
 // The defence bonus of a fortified land unit (the rules'
 // fortification_defence_bonus): of the outermost army it is in, or its own,
 // fortified (Unit::fortified) with moves left on land; else 0.
-int32_t fortification_bonus(Unit u);
+int32_t fortification_bonus(Unit* u);
 // Its moves left this turn: its move points less those used, 0 to 9999.
-int32_t moves_left(Unit u);
+int32_t moves_left(Unit* u);
 // Whether it is a great leader (ability 0x13), or an army of them.
-bool is_leader(Unit u);
+bool is_leader(Unit* u);
 // Whether it is at (x, y).
-bool is_at(Unit u, int32_t x, int32_t y);
+bool is_at(Unit* u, int32_t x, int32_t y);
 // Whether a player has the military map of its owner (Player::military_map).
-bool owner_on_military_map_of(Unit u, int32_t player);
+bool owner_on_military_map_of(Unit* u, int32_t player);
 // Whether the player at the screen can still move it: a person's, not
 // automated, without orders, with moves left and not in a group's move.
-bool can_move(Unit u);
+bool can_move(Unit* u);
 // Its turn given up: a damaged unit that has not moved rests (it heals),
 // and its moves are used.
-void skip_turn(Unit u);
+void skip_turn(Unit* u);
 // The type it upgrades to in the city on its tile (city_upgrade_type), or -1
 // outside a city.
-int32_t upgrade_type(Unit u);
+int32_t upgrade_type(Unit* u);
 // map::count_units_at on its tile, 0 for no unit.
-int32_t count_at(Unit u, uint32_t filter, int32_t a, int32_t b, int32_t d);
+int32_t count_at(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d);
 
 // Moving between tiles and transport (civ3/game/unit_moves.cpp).
 //
@@ -502,125 +482,125 @@ int32_t count_at(Unit u, uint32_t filter, int32_t a, int32_t b, int32_t d);
 // unit's terrain it cannot land on. With `transport`, a land unit may board
 // a transport on the water and a sea unit go where what it carries can
 // disembark.
-int32_t can_pass_between(Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport);
+int32_t can_pass_between(Unit* u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport);
 // Why it cannot step to the neighbouring tile in a direction (neighbor_offset's
 // index), 0 if it can: 2 without moves left, 3, 5, 7 and 6 against units or a
 // city it cannot attack, 4 a city a sea or air unit attacks, 8 after an attack
 // without blitz, 9 and 0xa into the territory of a player it is at peace with,
 // 0xc, 0xd, 0xf and 0x11 for can_pass_between's 1 to 4, 0x10 off the map.
 // `amphibious` lets an amphibious unit that has attacked attack from the sea.
-int32_t can_move_to_adjacent_tile(Unit u, int32_t direction, bool amphibious);
+int32_t can_move_to_adjacent_tile(Unit* u, int32_t direction, bool amphibious);
 // The same of a teleport to (x, y) (0x005c40e0): without the direction, the
 // amphibious attack, a city's hidden nationality and its 0x0a.
-int32_t can_teleport_to(Unit u, int32_t x, int32_t y);
+int32_t can_teleport_to(Unit* u, int32_t x, int32_t y);
 // The units it can carry: its type's capacity, one more for an army of an
 // owner with a small wonder of flag 4.
-int32_t capacity(Unit u);
+int32_t capacity(Unit* u);
 // The units it carries, and those they carry: the units on its tile whose
 // container it is, each with its own; 0 off the map.
-int32_t carried_count(Unit u);
+int32_t carried_count(Unit* u);
 // Who holds (x, y) for it, in `out`: the place, the player whose units are
 // there (occupier_at, for its owner), the owner of the city, colony or
 // barbarian camp (0) there, and the first of those that is not -1, each -1
 // for none. 1 off the map, with only the place, else 0.
-int32_t holders_at(Unit u, gaddr<TileHolders> out, int32_t x, int32_t y);
+int32_t holders_at(Unit* u, TileHolders* out, int32_t x, int32_t y);
 // And of the n-th tile around the unit's.
-int32_t holders_toward(Unit u, int32_t n, gaddr<TileHolders> out);
+int32_t holders_toward(Unit* u, int32_t n, TileHolders* out);
 // Whether a terrain stops it: impassable, or impassable to wheeled units and
 // it, or its army's type, is one.
-bool terrain_impassable(Unit u, int32_t terrain);
+bool terrain_impassable(Unit* u, int32_t terrain);
 // Whether it can attack from a transport onto the land: an amphibious unit
 // with an attack, that has not attacked yet, has blitz, or `again` allows it.
-bool can_attack_ashore(Unit u, bool again);
+bool can_attack_ashore(Unit* u, bool again);
 // Whether `passenger` can board it, a transport of the same owner on the
 // passenger's tile: room for it and what it carries, its class against the
 // transport's restrictions (aircraft, foot units, tactical missiles), an army
 // only into an army.
-bool can_load(Unit transport, Unit passenger);
+bool can_load(Unit* transport, Unit* passenger);
 // A transport on (x, y) that it can board, or none: the first, or with `ask`
 // for the player at the screen the one the player picks among several.
-Unit select_transport(Unit u, int32_t x, int32_t y, bool ask);
+Unit* select_transport(Unit* u, int32_t x, int32_t y, bool ask);
 // Whether one of the units it carries can go ashore at (x, y): one with moves
 // left onto passable terrain, a tile no one holds or its owner's, or an
 // amphibious unit's attack; a carrier of aircraft only into a city.
-bool can_disembark_anything(Unit u, int32_t x, int32_t y);
+bool can_disembark_anything(Unit* u, int32_t x, int32_t y);
 // Adds a direction to the end of its path (civ3/game/path_search.cpp),
 // dropping the first where the path is full.
-void add_path_step(Unit u, int8_t direction);
+void add_path_step(Unit* u, int8_t direction);
 // Its automatic bombardment of bombard_x, bombard_y (civ3/game/bombard.cpp):
 // of a target it may bombard there, held by no one or by an enemy, else it
 // gives up its orders.
-void auto_bombard(Unit u);
+void auto_bombard(Unit* u);
 // The unit of an army that fights its next round
 // (civ3/game/combat_units.cpp): of an army that has lost `damage`
 // hit points of its own and its units' in the battle, the best by attack
 // (`attacking`'s low byte) or defence and hit points of those whose shares
 // of the damage are spent, after the army's own; the unit itself for one
 // that is no army.
-Unit army_fighter(Unit u, int32_t damage, uint32_t attacking);
+Unit* army_fighter(Unit* u, int32_t damage, uint32_t attacking);
 // Its retreat from a battle (civ3/game/combat_units.cpp): to the neighbour
 // in a direction, or one either side of it, that is land, without a hut,
 // that it may step to and no one else holds; with the move's animation where
 // the screen player sees it. Whether it found one.
-bool retreat(Unit u, int32_t direction);
+bool retreat(Unit* u, int32_t direction);
 
 // The commands (civ3/game/unit_commands.cpp).
 //
 // Whether it can carry out a command now (UnitType::Actions: the word in the
 // top 4 bits, the action's bit below): moves left, its type's bit of the
 // action, on the map, and the action's own test.
-bool can_perform_command(Unit u, uint32_t command);
+bool can_perform_command(Unit* u, uint32_t command);
 // Whether it can upgrade in the city it is in (not in an army; the type it
 // upgrades to buildable there, with gold enough and the improvement its
 // class needs), and what it costs: none outside such a city.
-bool can_upgrade(Unit u);
-int32_t upgrade_cost(Unit u);
+bool can_upgrade(Unit* u);
+int32_t upgrade_cost(Unit* u);
 // Whether it can free a captive on its tile (a unit of ability 0xd), being
 // none itself.
-bool can_rescue_captive(Unit u);
+bool can_rescue_captive(Unit* u);
 // Its rescue of that captive: the first in the unit list it can free,
 // whose race and type it then carries, and which goes; the screen player of
 // the captive's race hears of it in a capture-the-flag game.
-void rescue_captive(Unit u);
+void rescue_captive(Unit* u);
 // Whether a great leader can hurry what `city` builds (none for the city it
 // is in); a strict hurry also refuses an ordinary improvement that costs
 // less than the leader's least.
-bool can_hurry_production(Unit u, City city, bool strict);
+bool can_hurry_production(Unit* u, City* city, bool strict);
 // Whether it can be airlifted, and can airdrop, from where it is.
-bool can_airlift(Unit u);
-bool can_airdrop(Unit u);
+bool can_airlift(Unit* u);
+bool can_airdrop(Unit* u);
 // Whether (x, y) is a target of its airdrop, its airlift, its precision
 // strike or its rebase, and whether it is in its rebase's range.
-bool check_airdrop_target(Unit u, int32_t x, int32_t y);
-bool check_airlift_target(Unit u, int32_t x, int32_t y);
-bool check_precision_strike_target(Unit u, int32_t x, int32_t y);
-bool in_rebase_range(Unit u, int32_t x, int32_t y);
-bool check_rebase_target(Unit u, int32_t x, int32_t y);
+bool check_airdrop_target(Unit* u, int32_t x, int32_t y);
+bool check_airlift_target(Unit* u, int32_t x, int32_t y);
+bool check_precision_strike_target(Unit* u, int32_t x, int32_t y);
+bool in_rebase_range(Unit* u, int32_t x, int32_t y);
+bool check_rebase_target(Unit* u, int32_t x, int32_t y);
 // The telepads: one on (x, y) that it can
 // use (the unit telepad in `out`, none for a city's), with `ask` the one the
 // player at the screen picks; the place of the telepad its AI likes best
 // and whether it can use it; and whether `telepad` can carry `traveller`.
-bool find_telepad(Unit u, int32_t x, int32_t y, bool ask, gaddr<gaddr<Unit>> out);
+bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, gaddr<Unit*> out);
 // Whether the teleport's mode may pick (x, y).
-bool check_teleport_target(Unit u, int32_t x, int32_t y);
-bool find_teleport_target(Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
-bool can_carry_by_telepad(Unit telepad, Unit traveller);
+bool check_teleport_target(Unit* u, int32_t x, int32_t y);
+bool find_teleport_target(Unit* u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
+bool can_carry_by_telepad(Unit* telepad, Unit* traveller);
 // Its teleport (the vtable's teleport) to (x, y) on the map, by `telepad`
 // (none for a city's) where the telepad's type's range reaches it.
-void teleport_by(Unit u, Unit telepad, int32_t x, int32_t y);
+void teleport_by(Unit* u, Unit* telepad, int32_t x, int32_t y);
 // Whether its owner can build a railroad at (x, y): the job's tech and its
 // resources there.
-bool can_build_railroad_at(Unit u, int32_t x, int32_t y);
+bool can_build_railroad_at(Unit* u, int32_t x, int32_t y);
 // Whether its attack may pick `target` among the defenders: one of its
 // type's stealth targets, attacked from land or by an amphibious unit.
-bool can_stealth_attack(Unit u, Unit target);
+bool can_stealth_attack(Unit* u, Unit* target);
 // The target of its stealth attack on (x, y), of the player's units there
 // that it may attack so, in `out`: none for a type without the stealth
 // attack, a city there that stops one, or fewer than two to choose from
 // (without `ask`, whether there are two); else the one the screen player
 // picks by name outside a network game, or the one its AI values most
 // (slot ai_target_value), a king at once. Whether it chose one.
-bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<gaddr<Unit>> out);
+bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<Unit*> out);
 
 // Its moves (civ3/game/unit_move.cpp).
 //
@@ -628,100 +608,100 @@ bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool as
 // cleared; without moves left outside a transport, orders other than none
 // and 0x1f to 0x21 become 0x22, which leaves the rest. Ending a go-to the
 // screen player watches ends its group's, and runs the effects' animation.
-void set_state(Unit u, int32_t state);
+void set_state(Unit* u, int32_t state);
 // The direction of its path's next step (neighbor_offset's), taken off the
 // end of `path`, or 0 for none, and for a person's unit none where the step
 // costs -1 (trade_net::movement_cost's terrain alone).
-uint8_t pop_next_move(Unit u);
+uint8_t pop_next_move(Unit* u);
 // What an attack on, or a step into, the units of another player (above
 // 0) brings: its owner's declaration of war on the player, unless it has
 // hidden nationality or is a person's in a network game, and in the
 // player's territory the declarations of the player's allies of treaty
 // bits 1 or 4 on its owner; and the player's count of its owner's
 // aggressions (relations' incidents) one more but for hidden nationality.
-void may_declare_war(Unit u, int32_t player, bool in_territory);
+void may_declare_war(Unit* u, int32_t player, bool in_territory);
 // Whether its owner may make war on a player: never against a treaty of bit
 // 4 (an alliance [guess]; with `tell`, the screen player hears of it,
 // NOALLIANCE_AGGRESSION), without asking for hidden nationality, no player,
 // its own, a war already or an owner not at the screen, else as the screen
 // player answers DECLARE_WAR (and a network game hears of it).
-bool confirm_war(Unit u, int32_t player, bool tell);
-bool check_bombard_target(Unit u, int32_t x, int32_t y);
-bool prepare_bombard(Unit u, int32_t x, int32_t y);
-int32_t bombard_direction(Unit u, int32_t x, int32_t y);
-void bombard(Unit u, int32_t x, int32_t y);
-void cruise_missile(Unit u, int32_t x, int32_t y);
-bool prepare_nuke(Unit u, int32_t x, int32_t y);
-void nuke(Unit u, int32_t x, int32_t y);
-void nuke_intercepted(Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims);
-void nuke_blast(Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims);
-void score_kill(Unit u, Unit loser, bool advancing);
+bool confirm_war(Unit* u, int32_t player, bool tell);
+bool check_bombard_target(Unit* u, int32_t x, int32_t y);
+bool prepare_bombard(Unit* u, int32_t x, int32_t y);
+int32_t bombard_direction(Unit* u, int32_t x, int32_t y);
+void bombard(Unit* u, int32_t x, int32_t y);
+void cruise_missile(Unit* u, int32_t x, int32_t y);
+bool prepare_nuke(Unit* u, int32_t x, int32_t y);
+void nuke(Unit* u, int32_t x, int32_t y);
+void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims);
+void nuke_blast(Unit* u, int32_t x, int32_t y, gaddr<uint8_t> victims);
+void score_kill(Unit* u, Unit* loser, bool advancing);
 // The strike's unit's sight taken back from around (x, y), where no unit
 // of its owner's sees the tiles any more (civ3/game/strike_animations.cpp).
-void update_strike_sight(Unit u, int32_t x, int32_t y);
+void update_strike_sight(Unit* u, int32_t x, int32_t y);
 // A strike's flight's step toward `direction`, which queues the effect's hit
 // on the way, and a strike's animation on (x, y): its effect, the unit's
 // flight in, and its sight taken back (civ3/game/strike_animations.cpp).
-void animate_strike_flight(Unit u, int32_t x, int32_t y, int32_t direction, Animation effect, bool follow);
-void animate_strike(Unit u, int32_t x, int32_t y);
+void animate_strike_flight(Unit* u, int32_t x, int32_t y, int32_t direction, Animation* effect, bool follow);
+void animate_strike(Unit* u, int32_t x, int32_t y);
 // A bombardment's effect on (x, y), a hit's or a miss's.
-void bombard_animation(Unit u, int32_t x, int32_t y, bool hit);
+void bombard_animation(Unit* u, int32_t x, int32_t y, bool hit);
 // A nuke's blast on (x, y): its drop and death, or a strike's animation.
-void animate_nuke_blast(Unit u, int32_t x, int32_t y);
+void animate_nuke_blast(Unit* u, int32_t x, int32_t y);
 // An interception's animation on (x, y): the SAM's effect and the unit's
 // flight in to its death.
-void animate_interception(Unit u, int32_t x, int32_t y);
+void animate_interception(Unit* u, int32_t x, int32_t y);
 // Air combat's animation on (x, y) of the unit and its interceptor, which
 // won where `won`.
-void animate_air_combat(Unit u, int32_t x, int32_t y, Unit interceptor, bool won);
-void animate_nuke_launch(Unit u);
+void animate_air_combat(Unit* u, int32_t x, int32_t y, Unit* interceptor, bool won);
+void animate_nuke_launch(Unit* u);
 // A bombarder's attack facing a direction, and the unit's readiness in a
 // network game, which queues a fortified unit's fortifying
 // (civ3/game/fight_animations.cpp).
-void play_attack_animation(Unit u, int32_t direction);
-void set_network_ready(Unit u, bool ready);
-void animate_cruise_missile(Unit u, int32_t x, int32_t y);
-void animate_sdi(Unit u, int32_t x, int32_t y);
-void animate_air_drop(Unit u, int32_t x, int32_t y);
-void animate_paradrop(Unit u, int32_t x, int32_t y);
+void play_attack_animation(Unit* u, int32_t direction);
+void set_network_ready(Unit* u, bool ready);
+void animate_cruise_missile(Unit* u, int32_t x, int32_t y);
+void animate_sdi(Unit* u, int32_t x, int32_t y);
+void animate_air_drop(Unit* u, int32_t x, int32_t y);
+void animate_paradrop(Unit* u, int32_t x, int32_t y);
 // A battle's slide to the tile (x, y) in `steps` steps of `ms` milliseconds,
 // and a step's animation from (x, y) toward `direction`: the animator's
 // with `follow`, else the slide's, quicker where `fast`
 // (civ3/game/move_animations.cpp).
-void animate_battle_move(Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms);
-void animate_move(Unit u, int32_t x, int32_t y, int32_t direction, uint8_t follow, uint8_t fast);
+void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t ms);
+void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t follow, uint8_t fast);
 // Two units' steps together, each from its (x, y) toward its direction with
 // its follow, the air combat's.
-void animate_moves_together(Unit u, Unit other, int32_t x, int32_t y, int32_t other_x, int32_t other_y, int32_t direction, int32_t other_direction, bool follow, bool other_follow);
-int32_t after_win(Unit u, int32_t x, int32_t y, int32_t victim);
+void animate_moves_together(Unit* u, Unit* other, int32_t x, int32_t y, int32_t other_x, int32_t other_y, int32_t direction, int32_t other_direction, bool follow, bool other_follow);
+int32_t after_win(Unit* u, int32_t x, int32_t y, int32_t victim);
 // Its owner's sight of the 49 tiles within 3 of it, by what it sees
 // (can_see_tile): added around it, outside a transport, and for each tile
 // its owner sees but it does not, around it or with `from_previous` around
 // where it came from, taken away where no other unit of the owner's within
 // 3 sees it. `hiding` takes away instead what it sees around it. `redraw`
 // marks the screen player's sight as changed.
-void update_sight(Unit u, bool hiding, bool from_previous, bool redraw);
+void update_sight(Unit* u, bool hiding, bool from_previous, bool redraw);
 // Its attack on (x, y), of the player holding it, in a direction: may_declare_war,
 // a barbarian tribe's first attack reported to the screen player, then the
 // battle (fighter::fight) against the target its stealth attack picks. 1 for
 // a network game's battle, which it sends; what unit_after_win gives a won
 // battle; 3 for a lost one it lives through and 0 for its death.
-int32_t attack(Unit u, int32_t x, int32_t y, int32_t player, int32_t direction);
+int32_t attack(Unit* u, int32_t x, int32_t y, int32_t player, int32_t direction);
 // Its move onto (x, y) (C3X's Unit_move): its tile's units' list, its place
 // and previous place, the units it carries, its transport left, the cities
 // whose areas it leaves and enters, and what it takes there: an enemy's
 // colony, airfield, radar tower or outpost, a barbarian camp, a goody hut,
 // a flag brought home; then its sight.
-void move(Unit u, int32_t x, int32_t y);
+void move(Unit* u, int32_t x, int32_t y);
 // A new unit's fields (civ3/game/unit_spawn.cpp): its id, type and owner,
 // the owner's race, a barbarian's tribe (0x4b where it has none), no place,
 // no orders, no escorters (those it had let go), and its state 0; on a
 // waiting turn the screen player's unit joins the main screen's units that
 // cycle, after the one the cycle is on.
-void init(Unit u, int32_t id, int32_t type, int32_t owner, int32_t tribe);
-void set_leader_kind(Unit u, int32_t kind);
+void init(Unit* u, int32_t id, int32_t type, int32_t owner, int32_t tribe);
+void set_leader_kind(Unit* u, int32_t kind);
 // Whether it is a scientific leader (its type's ability 0x13 and its kind).
-bool is_scientific_leader(Unit u);
+bool is_scientific_leader(Unit* u);
 // Its step to the neighbouring tile in a direction (C3X's
 // Unit_move_to_adjacent_tile, which slot 0x4c calls): 0 if it moved, 1 if not, 10
 // against an ally of the scenario's alliances or while a network game
@@ -731,7 +711,7 @@ bool is_scientific_leader(Unit u);
 // step's cost, the screen player's animation of it and a city taken. With
 // `fast`, the step costs at least a move point, and needs the game's
 // ai_patrol.
-int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask);
+int32_t step(Unit* u, int32_t direction, bool fast, uint32_t unused, bool no_ask);
 // Its teleport to (x, y) by a telepad, or by the city there for none
 // (0x005c44e0): as the step's, but onto land only, without an attack, the
 // zone of control only from land, all its moves spent, the screen's start
@@ -739,7 +719,7 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 // telepad a hit point down or the city's teleport counted. 0 if it moved,
 // 1 if not (none where the telepad or city cannot carry it), 10 while a
 // network game holds it, or a ship's setting down of what it carries.
-int32_t teleport(Unit u, int32_t x, int32_t y, Unit telepad);
+int32_t teleport(Unit* u, int32_t x, int32_t y, Unit* telepad);
 // The vtable's step (slot 0x4c) and teleport (slot 0x50): for the screen
 // player outside a network game, the check of the move
 // (can_move_to_adjacent_tile, can_teleport_to), a war confirmed with the
@@ -747,40 +727,40 @@ int32_t teleport(Unit u, int32_t x, int32_t y, Unit telepad);
 // attacks harder, by its hit points, and has moves left goes first (for a
 // teleport, where the city or telepad takes it), and the unit after it
 // unless it fails. A fast step needs the game's ai_patrol.
-int32_t escorted_step(Unit u, int32_t direction, bool fast);
-int32_t escorted_teleport(Unit u, int32_t x, int32_t y, Unit telepad);
+int32_t escorted_step(Unit* u, int32_t direction, bool fast);
+int32_t escorted_teleport(Unit* u, int32_t x, int32_t y, Unit* telepad);
 
 // What it shows (civ3/game/unit_screens.cpp): its selection by the
 // screen's player, and its type's icon (cdecl: the type, the player and a
 // flag of 2 for a scientific leader's).
-void select(Unit u);
+void select(Unit* u);
 // Its waking where nothing holds it: selected for the screen's player.
-void activate(Unit u);
+void activate(Unit* u);
 int32_t icon_index(int32_t type, int32_t player, uint32_t flags);
 
 // Its orders (civ3/game/unit_orders.cpp): the vtable's turn (take_turn),
 // standing orders and carrying out of its orders (whether it has no hit
 // points left), the orders' handlers, and the vtable's has_strong_escorts.
-void take_turn(Unit u);
-void standing_orders(Unit u, int32_t pass);
-bool carry_out_orders(Unit u);
-bool has_strong_escorts(Unit u, Unit other);
-void go_to(Unit u);
-void group_turn(Unit u);
-void road_to_tile(Unit u);
-void colony_turn(Unit u);
+void take_turn(Unit* u);
+void standing_orders(Unit* u, int32_t pass);
+bool carry_out_orders(Unit* u);
+bool has_strong_escorts(Unit* u, Unit* other);
+void go_to(Unit* u);
+void group_turn(Unit* u);
+void road_to_tile(Unit* u);
+void colony_turn(Unit* u);
 // A colony of its owner's built at its place, and the unit gone.
-void build_colony(Unit u);
-void auto_irrigate(Unit u);
-void auto_trade_routes(Unit u);
-void auto_clear_forest(Unit u);
-void auto_clear_swamp(Unit u);
-void auto_clear_pollution(Unit u);
-void auto_city_tiles(Unit u);
-void go_heal(Unit u);
-void explore(Unit u);
-void flee(Unit u);
-void raid(Unit u);
+void build_colony(Unit* u);
+void auto_irrigate(Unit* u);
+void auto_trade_routes(Unit* u);
+void auto_clear_forest(Unit* u);
+void auto_clear_swamp(Unit* u);
+void auto_clear_pollution(Unit* u);
+void auto_city_tiles(Unit* u);
+void go_heal(Unit* u);
+void explore(Unit* u);
+void flee(Unit* u);
+void raid(Unit* u);
 
 // What it takes off a tile (civ3/game/unit_finds.cpp): whether it can
 // pillage (x, y), having not attacked or with blitz, of a tile without a
@@ -788,8 +768,8 @@ void raid(Unit u);
 // with `bombard` its bombard where the roll wins, of the player's: one kind
 // of improvement off it; and the units of `player` on (x, y) its battle's
 // win captures or destroys, whether none were.
-bool can_pillage(Unit u, int32_t x, int32_t y);
-void destroy_tile_improvements(Unit u, bool bombard, int32_t x, int32_t y, int32_t player);
+bool can_pillage(Unit* u, int32_t x, int32_t y);
+void destroy_tile_improvements(Unit* u, bool bombard, int32_t x, int32_t y, int32_t player);
 // Its pillage of (x, y), or with `bombard` its bombard of a tile without
 // units (unit_attack_tile): none of a city or colony; war on the tile's
 // owner confirmed and declared, or outside anyone's territory an incident
@@ -797,20 +777,20 @@ void destroy_tile_improvements(Unit u, bool bombard, int32_t x, int32_t y, int32
 // over it and its animation, or the attack's where the screen player sees
 // it; the attack and its moves; then the tile's improvements destroyed (a
 // network game's host sends it), or with none only the animation.
-void attack_tile(Unit u, int32_t x, int32_t y, bool bombard);
-uint8_t capture_units(Unit u, int32_t x, int32_t y, int32_t player);
+void attack_tile(Unit* u, int32_t x, int32_t y, bool bombard);
+uint8_t capture_units(Unit* u, int32_t x, int32_t y, int32_t player);
 
 // A worker's jobs (civ3/game/worker_jobs.cpp): its rate of work, at least 1,
 // the same for every job; the turns left of a job at its tile, with the work
 // of the units there on it; a turn of work, which once the units' work
 // reaches the job's cost carries the job out; and the end of the airfield's,
 // radar tower's and outpost's jobs, the building made and the worker gone.
-int32_t job_rate(Unit u, int32_t job);
-int32_t job_turns_left(Unit u, int32_t job);
-void work_simple_job(Unit u, int32_t job);
-void build_airfield(Unit u);
-void build_radar_tower(Unit u);
-void build_outpost(Unit u);
+int32_t job_rate(Unit* u, int32_t job);
+int32_t job_turns_left(Unit* u, int32_t job);
+void work_simple_job(Unit* u, int32_t job);
+void build_airfield(Unit* u);
+void build_radar_tower(Unit* u);
+void build_outpost(Unit* u);
 
 // Its transport and air missions (civ3/game/unit_air.cpp): boarding a
 // transport (or an army that carries it), leaving it for (x, y), a
@@ -819,18 +799,18 @@ void build_outpost(Unit u);
 // landing; an airlift, a rebase, an air recon and its end, a precision
 // strike on a city; and whether an aircraft flying over (x, y) is
 // intercepted, by SAMs, flak or fighters.
-void load(Unit u, Unit transport);
-void disembark(Unit u, int32_t x, int32_t y);
-int32_t disembark_passengers(Unit t, int32_t x, int32_t y);
-void airdrop(Unit u, int32_t x, int32_t y);
-void airdrop_passengers(Unit u, int32_t x, int32_t y);
-void land_airdrop(Unit u, int32_t x, int32_t y);
-void airlift(Unit u, int32_t x, int32_t y);
-void rebase(Unit u, int32_t x, int32_t y);
-void air_recon(Unit u, int32_t x, int32_t y);
-void clear_air_recon(Unit u);
-void precision_strike(Unit u, int32_t x, int32_t y);
-bool try_flying_over_tile(Unit u, int32_t x, int32_t y);
+void load(Unit* u, Unit* transport);
+void disembark(Unit* u, int32_t x, int32_t y);
+int32_t disembark_passengers(Unit* t, int32_t x, int32_t y);
+void airdrop(Unit* u, int32_t x, int32_t y);
+void airdrop_passengers(Unit* u, int32_t x, int32_t y);
+void land_airdrop(Unit* u, int32_t x, int32_t y);
+void airlift(Unit* u, int32_t x, int32_t y);
+void rebase(Unit* u, int32_t x, int32_t y);
+void air_recon(Unit* u, int32_t x, int32_t y);
+void clear_air_recon(Unit* u);
+void precision_strike(Unit* u, int32_t x, int32_t y);
+bool try_flying_over_tile(Unit* u, int32_t x, int32_t y);
 
 // Its life beyond its moves (civ3/game/unit_life.cpp): its upgrade (paid but
 // for a free one), the new unit or none; disbanding, joining a city, a great
@@ -841,10 +821,10 @@ bool try_flying_over_tile(Unit u, int32_t x, int32_t y);
 // aircraft's passengers, and without a landmass update (`keep_landmass`,
 // `keep_landmass_too`) or that and a king's replay (`quiet`); a flag taken
 // home.
-Unit upgrade(Unit u, bool free);
-void disband(Unit u);
+Unit* upgrade(Unit* u, bool free);
+void disband(Unit* u);
 // The culture its sacrifice gives the city it stands in.
-int32_t sacrifice_culture(Unit u);
+int32_t sacrifice_culture(Unit* u);
 // Its sacrifice in the city it stands in (of a race not its owner's, a
 // unit not a flag's, with hit points left, of an owner but the barbarians
 // who knows a tech of flag 0x100000): the city's culture for its owner
@@ -853,27 +833,27 @@ int32_t sacrifice_culture(Unit u);
 // network game, whose unit stays at full hit points; others go), the
 // owner's culture more by the same and the screen player told
 // SACRIFICE_REPORT. Whether it was.
-bool sacrifice(Unit u);
-void join_city(Unit u, City city);
-void hurry_production(Unit u);
-void start_science_age(Unit u);
-Unit form_army(Unit u);
-void load_into_army(Unit army, Unit u);
-bool can_heal_at(Unit u, int32_t x, int32_t y);
-void heal(Unit u);
-void wake(Unit u);
-void start_turn(Unit u);
+bool sacrifice(Unit* u);
+void join_city(Unit* u, City* city);
+void hurry_production(Unit* u);
+void start_science_age(Unit* u);
+Unit* form_army(Unit* u);
+void load_into_army(Unit* army, Unit* u);
+bool can_heal_at(Unit* u, int32_t x, int32_t y);
+void heal(Unit* u);
+void wake(Unit* u);
+void start_turn(Unit* u);
 // It leaves the group it moves with: its first escorter escorts its
 // escortee instead, or takes over its go-to where it led; its escorters let
 // go, and it stands without orders.
-void leave_group(Unit u);
-void despawn(Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass, bool keep_landmass_too, bool quiet, bool flag_home);
+void leave_group(Unit* u);
+void despawn(Unit* u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass, bool keep_landmass_too, bool quiet, bool flag_home);
 // Its founding of a city at its place (civ3/game/city_founding.cpp), named
 // `name` (none for its owner's next name), at `id` (-1 for any): shown where
 // the screen player sees it, a war with the territory's owner where it may
 // bring one, its owner's new city, which it leaves the game for; for none,
 // the message of too many cities to its owner on the screen.
-City found_city(Unit u, gaddr<const char> name, int32_t id);
+City* found_city(Unit* u, gaddr<const char> name, int32_t id);
 
 } // namespace units
 
@@ -882,11 +862,11 @@ namespace cities {
 // Whether a city grows: it needs no improvement to (C3X's
 // is_not_pop_capped_or_starving), and its field at 0x250 is not below 0
 // [guess: its food].
-bool not_capped_or_starving(City city);
+bool not_capped_or_starving(City* city);
 // Whether a unit can teleport from it: by an improvement it has, not
 // obsolete for its owner, that the unit's type lists as a telepad
 // (Building::unit_telepad), once a turn (City::teleports).
-bool can_teleport(City city, Unit u);
+bool can_teleport(City* city, Unit* u);
 
 } // namespace cities
 
@@ -896,20 +876,20 @@ namespace biq::unit_type {
 // points, and for a sea unit of a player (not the barbarians) a move more for
 // each of its wonders that add one or two, and one for a seafaring
 // civilization.
-int32_t max_move_points(UnitType t, int32_t owner);
+int32_t max_move_points(UnitType* t, int32_t owner);
 
 } // namespace biq::unit_type
 
 namespace units {
 
-Unit construct_base(Unit u);
-Unit construct(Unit u);
-uint32_t record_size(Unit u);
-uint32_t write(Unit u, gaddr<void> output);
-uint32_t read(Unit u, gaddr<const void> input);
+Unit* construct_base(Unit* u);
+Unit* construct(Unit* u);
+uint32_t record_size(Unit* u);
+uint32_t write(Unit* u, gaddr<void> output);
+uint32_t read(Unit* u, gaddr<const void> input);
 
-int32_t set_opponent(UnitBattle battle, Unit other);
-Unit opponent(UnitBattle battle);
+int32_t set_opponent(UnitBattle* battle, Unit* other);
+Unit* opponent(UnitBattle* battle);
 
 } // namespace units
 
@@ -917,7 +897,7 @@ Unit opponent(UnitBattle battle);
 
 namespace civ3::game {
 
-void unit_set_moving(civ3::Unit u, uint8_t moving);
+void unit_set_moving(civ3::Unit* u, uint8_t moving);
 
 } // namespace civ3::game
 

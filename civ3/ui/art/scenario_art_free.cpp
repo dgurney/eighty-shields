@@ -12,22 +12,22 @@
 #include "civ3/ui/scenario_art_free.h"
 #include "civ3/ui/state.h"
 
-void civ3::ui::advisors_free_art(AdvisorsForm advisors) {
-	const Array<Sprite, 96> pictures = advisors.advisor_pictures();
-	const Array<Sprite, 10> backgrounds = advisors.background_sprites();
-	for (uint32_t i = 0; i < pictures.count; ++i) engine::sprite_release(pictures[i]);
-	for (uint32_t i = 0; i < backgrounds.count; ++i) engine::sprite_release(backgrounds[i]);
+void civ3::ui::advisors_free_art(AdvisorsForm* advisors) {
+	auto& pictures = advisors->advisor_pictures;
+	auto& backgrounds = advisors->background_sprites;
+	for (uint32_t i = 0; i < std::size(pictures); ++i) engine::sprite_release(&pictures[i]);
+	for (uint32_t i = 0; i < std::size(backgrounds); ++i) engine::sprite_release(&backgrounds[i]);
 	for (uint32_t i = 0; i < 8; ++i) {
-		const Advisor screen = *advisors.screens()[i];
+		Advisor* screen = &*advisors->screens[i];
 		if (!screen) continue;
-		screen.free_art();
-		engine::form_reset((*advisors.screens()[i]).form());
+		screen->free_art();
+		engine::form_reset(&(*advisors->screens[i]).form);
 	}
-	engine::window_reset(advisors.form().window());
+	engine::window_reset(&advisors->form.window);
 }
 
-void civ3::ui::main_screen_save_scroll_speed(MainScreen screen) {
-	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr().as<const char>(), static_cast<uint32_t>(screen.scroll_speed()), 0);
+void civ3::ui::main_screen_save_scroll_speed(MainScreen* screen) {
+	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr().as<const char>(), static_cast<uint32_t>(screen->scroll_speed), 0);
 }
 
 void civ3::ui::combo_art_free() {
@@ -43,8 +43,8 @@ namespace {
 void civ3::ui::interface_art_free() {
 	improvement_art_free();
 	// The vector deleting destructor's flags: an array (2), freed (1).
-	if (const Sprite icons = *civ3::the_unit_icons()) {
-		(void)icons.delete_vector(3);
+	if (Sprite* icons = &*civ3::the_unit_icons()) {
+		(void)icons->delete_vector(3);
 		civ3::the_unit_icons() = nullptr;
 	}
 }

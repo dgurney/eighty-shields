@@ -24,13 +24,9 @@ namespace civ3::net::screens {
 using NoticePopupView = NoticePopup;
 
 // Parts of the larger UI objects touched by the network screen transitions.
-struct MenuScrollLayout {
+struct MenuScroll {
 	uint8_t before_paged[8]; // mp_key_down tests the scroll object's byte at offset 8.
 	uint8_t paged;
-};
-
-struct MenuScroll : View<MenuScroll, MenuScrollLayout> {
-	using View::View;
 	CIV3_FIELDS(paged)
 };
 

@@ -17,9 +17,8 @@ namespace civ3 {
 
 // Keep the callee's private copy when the original passes an aggregate by value.
 template <class V> struct by_value {
-	explicit by_value(V source) : data(source.native()), in(detail::Backing::at_storage<V>(&data)) {}
-	by_value(const by_value& other) : by_value(other.in) {}
-	typename V::Layout data;
+	explicit by_value(const V* source) { std::memcpy(static_cast<void*>(&in), source, sizeof(V)); }
+	by_value(const by_value& other) : by_value(&other.in) {}
 	V in;
 };
 
@@ -32,11 +31,12 @@ template <class T> struct is_by_value : std::false_type {};
 template <class V> struct is_by_value<by_value<V>> : std::true_type {};
 
 template <class T> concept guest_word = requires { requires T::guest_word; };
-template <class T> concept dword_param = view<T> || is_gaddr<T>::value || guest_word<T> ||
+template <class T> concept dword_param = view<T> || is_gaddr<T>::value || std::is_pointer_v<T> || guest_word<T> ||
 	std::is_enum_v<T> || (std::is_integral_v<T> && sizeof(T) <= 4);
 
 template <class T> uintptr_t slot_value(T v) {
 	if constexpr (view<T>) return v ? reinterpret_cast<uintptr_t>(&v.native()) : 0;
+	else if constexpr (std::is_pointer_v<T>) return reinterpret_cast<uintptr_t>(v);
 	else if constexpr (is_gaddr<T>::value)
 		return reinterpret_cast<uintptr_t>(Backing::pointer(v));
 	else if constexpr (requires { v.target(); }) return reinterpret_cast<uintptr_t>(v.target());
@@ -50,6 +50,7 @@ template <class T> T slot_argument(uintptr_t value) {
 	// Unit::is_enemy_of_player receives the full has_city word where only the low byte is set.
 	if constexpr (std::is_same_v<T, bool>) return static_cast<uint8_t>(value) != 0;
 	else if constexpr (view<T>) return Backing::at_storage<T>(reinterpret_cast<void*>(value));
+	else if constexpr (std::is_pointer_v<T>) return reinterpret_cast<T>(value);
 	else if constexpr (is_gaddr<T>::value)
 		return Backing::pointer_to<T>(reinterpret_cast<void*>(value));
 	else if constexpr (is_by_value<T>::value) return T(slot_argument<decltype(T::in)>(value));

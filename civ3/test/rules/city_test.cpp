@@ -32,18 +32,18 @@ constexpr uint32_t seed = 0x13579bdf;
 
 void test_celebration(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const IdList cities = the_city_list();
-	const City niagara = find_city(cities, 9), chondote = find_city(cities, 171);
-	h.require(niagara && niagara.name().view() == "Niagara Falls" && chondote && chondote.name().view() == "New Chondote",
+	IdList* cities = &the_city_list();
+	City* niagara = find_city(cities, 9), *chondote = find_city(cities, 171);
+	h.require(niagara && niagara->name.view() == "Niagara Falls" && chondote && chondote->name.view() == "New Chondote",
 	          "Both saved Iroquois cities exist");
-	const auto celebrate = [&](const char* name, City city) {
-		const bool before = city.status().get() & City::celebrating;
+	const auto celebrate = [&](const char* name, City* city) {
+		const bool before = city->status & City::celebrating;
 		const int32_t unhappy = cities::citizens_in_mood(city, int32_t{Citizen::unhappy});
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		cities::celebration(city);
-		h.check(name, Record().add("population", city.population().size().get()).add("unhappy", unhappy)
-		        .add("before", before).add("after", (city.status().get() & City::celebrating) != 0)
+		h.check(name, Record().add("population", city->population.size).add("unhappy", unhappy)
+		        .add("before", before).add("after", (city->status & City::celebrating) != 0)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	celebrate("starts", chondote);
@@ -57,21 +57,21 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 
 void test_civil_disorder(Harness& h) {
 h.load_save("saves/iroquois_democracy_war_weary.SAV");
-	const City city = find_city(the_city_list(), 3);
-	h.require(city && city.name().view() == "Tenochtitlan", "The unrest fixture has Tenochtitlan");
+	City* city = find_city(&the_city_list(), 3);
+	h.require(city && city->name.view() == "Tenochtitlan", "The unrest fixture has Tenochtitlan");
 	const int32_t unhappy = cities::citizens_in_mood(city, int32_t{Citizen::unhappy});
 	const auto disorder = [&](const char* name, uint32_t draw_seed) {
-		const bool before = city.status().get() & City::civil_disorder;
+		const bool before = city->status & City::civil_disorder;
 		h.set_game_rng(draw_seed);
 		h.set_crt_rng(seed);
 		cities::disorder(city);
-		h.check(name, Record().add("before", before).add("after", (city.status().get() & City::civil_disorder) != 0)
+		h.check(name, Record().add("before", before).add("after", (city->status & City::civil_disorder) != 0)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	disorder("unhappy_outnumber_happy", seed);
 	// 0x004bdff0 draws for damage only in ongoing disorder. This seed's
 	// first draw in 100 is 61 (random_int), above this scenario's chance.
-	h.require(the_scenario().rules().riot_chance() <= 61, "The ongoing disorder roll spares buildings");
+	h.require(the_scenario().rules.riot_chance <= 61, "The ongoing disorder roll spares buildings");
 	disorder("ongoing_disorder", 0x10000);
 	// Positive content faces move unhappy citizens to content before the
 	// upkeep checks disorder again (city_yields.cpp, recompute_happiness).
@@ -82,27 +82,27 @@ h.load_save("saves/iroquois_democracy_war_weary.SAV");
 
 void test_disorder_damage(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const IdList cities = the_city_list();
-	const City niagara = find_city(cities, 9);
-	h.require(niagara && niagara.name().view() == "Niagara Falls", "The rival's Niagara Falls exists");
-	const City capital = find_city(cities, player(niagara.owner()).capital());
-	h.require(capital && capital.id() != niagara.id(), "The rival has a separate capital");
-	const Scenario scenario = the_scenario();
+	IdList* cities = &the_city_list();
+	City* niagara = find_city(cities, 9);
+	h.require(niagara && niagara->name.view() == "Niagara Falls", "The rival's Niagara Falls exists");
+	City* capital = find_city(cities, player(niagara->owner)->capital);
+	h.require(capital && capital->id != niagara->id, "The rival has a separate capital");
+	Scenario* scenario = &the_scenario();
 	// A custom RULE record can set a 100 percent riot chance, the upper
 	// bound set by biq_rules_reset (0x005e7020).
 	RuleEdits<int32_t> rules;
-	rules.set(scenario.rules().riot_chance(), 100);
-	for (const City city : {niagara, capital}) {
+	rules.set(scenario->rules.riot_chance, 100);
+	for (City* city : {niagara, capital}) {
 		// Unhappiness can move happy citizens straight to unhappy
 		// (city_yields.cpp, recompute_happiness, spread).
-		const int32_t changed = cities::change_moods(city, city.population().size().get(), int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
+		const int32_t changed = cities::change_moods(city, city->population.size, int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
 		h.require(changed > 0, "The riot fixture's residents become unhappy");
 		h.set_game_rng(seed);
 		cities::disorder(city);
 		cities::celebration(city);
-		h.require(city.status().get() & City::civil_disorder, "The city is in ongoing disorder");
+		h.require(city->status & City::civil_disorder, "The city is in ongoing disorder");
 		std::vector<int32_t> before;
-		for (int32_t id = 0; id < scenario.building_count(); ++id) {
+		for (int32_t id = 0; id < scenario->building_count; ++id) {
 			if (cities::has_improvement(city, id, false)) before.push_back(id);
 		}
 		// 0x004bdff0 rolls for damage before excluding the capital. Only
@@ -116,58 +116,58 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			if (!lost.empty()) lost += ',';
 			lost += std::to_string(id);
 		}
-		h.check(city.id() == capital.id() ? "capital_spared" : "ordinary_city_damage",
-		        Record().add("city", city.name().view()).add("improvements_before", static_cast<uint64_t>(before.size()))
+		h.check(city->id == capital->id ? "capital_spared" : "ordinary_city_damage",
+		        Record().add("city", city->name.view()).add("improvements_before", static_cast<uint64_t>(before.size()))
 		        .add("lost", lost.empty() ? "none" : lost).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
 
 void test_city_disease(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const City city = find_city(the_city_list(), 9);
-	h.require(city && city.name().view() == "Niagara Falls" && city.owner() != 1 &&
-	          city.population().size() >= 4 && !city.diseased(), "The saved rival city can lose three citizens");
-	city.assign_citizens(0);
-	const Map map = the_map();
-	const Scenario scenario = the_scenario();
+	City* city = find_city(&the_city_list(), 9);
+	h.require(city && city->name.view() == "Niagara Falls" && city->owner != 1 &&
+	          city->population.size >= 4 && !city->diseased, "The saved rival city can lose three citizens");
+	city->assign_citizens(0);
+	Map* map = &the_map();
+	Scenario* scenario = &the_scenario();
 	Scratch<int32_t> dx, dy;
 	int32_t exposed = -1;
 	for (int32_t index = 0; index <= 20 && exposed == -1; ++index) {
 		map::neighbor_offset(index, dx.ptr(), dy.ptr());
-		const int32_t x = map::wrap_x(map, city.x() + dx.get());
-		const int32_t y = map::wrap_y(map, city.y() + dy.get());
+		const int32_t x = map::wrap_x(map, city->x + dx.get());
+		const int32_t y = map::wrap_y(map, city->y + dy.get());
 		if (!map::in_bounds(map, x, y)) continue;
-		const Tile tile = map::tile_at(x, y);
-		if (!tile.is_water() && tile.city_area() == city.id()) exposed = tile.terrain_type();
+		Tile* tile = map::tile_at(x, y);
+		if (!tile->is_water() && tile->city_area == city->id) exposed = tile->terrain_type();
 	}
-	h.require(exposed >= 0 && exposed < scenario.terrain_count(), "The city is working a land tile with a terrain record");
+	h.require(exposed >= 0 && exposed < scenario->terrain_count, "The city is working a land tile with a terrain record");
 	// A scenario's TERR record supplies the flag and strength
 	// (0x005e9300). Start with disease disabled on the whole map.
 	RuleEdits<uint32_t> flags;
-	for (int32_t id = 0; id < scenario.terrain_count(); ++id) {
-		const biq::Terrain terrain = scenario.terrains()[id];
-		flags.set(terrain.flags(), terrain.flags() & ~(biq::Terrain::causes_disease | biq::Terrain::disease_cured));
+	for (int32_t id = 0; id < scenario->terrain_count; ++id) {
+		biq::Terrain* terrain = &scenario->terrains[id];
+		flags.set(terrain->flags, terrain->flags & ~(biq::Terrain::causes_disease | biq::Terrain::disease_cured));
 	}
-	const biq::Terrain terrain = scenario.terrains()[exposed];
+	biq::Terrain* terrain = &scenario->terrains[exposed];
 	const auto turn = [&](const char* name, uint32_t rng) {
-		const int32_t before = city.population().size();
+		const int32_t before = city->population.size;
 		h.set_game_rng(rng);
 		h.set_crt_rng(seed);
 		cities::disease(city);
-		h.check(name, Record().add("population_lost", before - city.population().size())
-		        .add("diseased", city.diseased().get()).add("kind", city.disease_kind().get())
+		h.check(name, Record().add("population_lost", before - city->population.size)
+		        .add("diseased", city->diseased).add("kind", city->disease_kind)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	turn("no_disease_terrain", 0);
-	terrain.flags() |= biq::Terrain::causes_disease | biq::Terrain::disease_cured;
+	terrain->flags |= biq::Terrain::causes_disease | biq::Terrain::disease_cured;
 	RuleEdits<int32_t> strengths;
-	strengths.set(terrain.disease_strength(), biq::Terrain::default_disease_strength);
-	h.require(players::has_tech(player(city.owner()), 8), "The city has the cure read by 0x004b45a0");
+	strengths.set(terrain->disease_strength, biq::Terrain::default_disease_strength);
+	h.require(players::has_tech(player(city->owner), 8), "The city has the cure read by 0x004b45a0");
 	turn("technology_cures_terrain", 0);
-	terrain.flags() &= ~biq::Terrain::disease_cured;
-	terrain.disease_strength() = 0;
+	terrain->flags &= ~biq::Terrain::disease_cured;
+	terrain->disease_strength = 0;
 	turn("zero_strength", 0);
-	terrain.disease_strength() = biq::Terrain::default_disease_strength;
+	terrain->disease_strength = biq::Terrain::default_disease_strength;
 	turn("exposed_roll_misses", 0x10000);
 	// Zero hits the first exposure. On later turns population removal
 	// takes the first draw (0x004ba230). The next draw in 128 is 1
@@ -180,17 +180,17 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 void test_city_meltdown(Harness& h) {
 const auto attempt = [&](const char* name, bool disorder, bool has_plant, uint32_t rng) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
-		const City city = find_city(the_city_list(), 9);
-		h.require(city && city.name().view() == "Niagara Falls" && city.owner() != 1 &&
-		          city.population().size() > 3 && !(city.status() & City::civil_disorder),
+		City* city = find_city(&the_city_list(), 9);
+		h.require(city && city->name.view() == "Niagara Falls" && city->owner != 1 &&
+		          city->population.size > 3 && !(city->status & City::civil_disorder),
 		          "The rival city starts out of disorder");
-		const Game game = the_game();
-		const Scenario scenario = the_scenario();
-		const Map map = the_map();
+		Game* game = &the_game();
+		Scenario* scenario = &the_scenario();
+		Map* map = &the_map();
 		int32_t plant = -1;
-		for (int32_t index = 0; index < scenario.building_count(); ++index) {
-			const biq::Building building = scenario.buildings()[index];
-			if (building.name().view() == "Nuclear Plant") plant = index;
+		for (int32_t index = 0; index < scenario->building_count; ++index) {
+			biq::Building* building = &scenario->buildings[index];
+			if (building->name.view() == "Nuclear Plant") plant = index;
 		}
 		h.require(plant >= 0, "The stock nuclear plant is available");
 		// The City Form's debug B command adds improvements via
@@ -198,32 +198,32 @@ const auto attempt = [&](const char* name, bool disorder, bool has_plant, uint32
 		// citizens to unhappy before the civil disorder check.
 		if (has_plant) cities::add_or_remove_improvement(city, plant, 1u, 1u);
 		if (disorder) {
-			cities::change_moods(city, city.population().size().get(), int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
+			cities::change_moods(city, city->population.size, int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
 			cities::disorder(city);
-			h.require((city.status() & City::civil_disorder) != 0, "The rival city enters civil disorder");
+			h.require((city->status & City::civil_disorder) != 0, "The rival city enters civil disorder");
 		}
 		const auto pollution = [&] {
 			uint32_t mask = 0;
 			Scratch<int32_t> dx, dy;
 			for (int32_t index = 1; index <= 8; ++index) {
 				map::neighbor_offset(index, dx.ptr(), dy.ptr());
-				const int32_t x = map::wrap_x(map, city.x() + dx.get());
-				const int32_t y = map::wrap_y(map, city.y() + dy.get());
+				const int32_t x = map::wrap_x(map, city->x + dx.get());
+				const int32_t y = map::wrap_y(map, city->y + dy.get());
 				if (!map::in_bounds(map, x, y)) continue;
-				const Tile tile = map::tile_at(x, y);
+				Tile* tile = map::tile_at(x, y);
 				if (tile::has_pollution(tile, 0u)) mask |= 1u << index;
 			}
 			return mask;
 		};
-		const int32_t population = city.population().size(), events = game.nuclear_events();
+		const int32_t population = city->population.size, events = game->nuclear_events;
 		const uint32_t polluted = pollution();
 		h.set_game_rng(rng);
 		h.set_crt_rng(seed);
 		// The city upkeep routine reaches 0x004b4970 after considering
 		// civil disorder. Its roll of 0 melts a plant and 61 spares it.
 		cities::meltdown(city);
-		h.check(name, Record().add("population_lost", population - city.population().size())
-		        .add("events", game.nuclear_events() - events).hex("new_pollution", pollution() & ~polluted)
+		h.check(name, Record().add("population_lost", population - city->population.size)
+		        .add("events", game->nuclear_events - events).hex("new_pollution", pollution() & ~polluted)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	attempt("in_order", false, true, 0);
@@ -247,26 +247,26 @@ struct Case {
 	};
 	for (const Case& sample : cases) {
 		h.load_save("saves/rome_multiplayer.SAV");
-		const City city = map::city_at(29, 55);
-		h.require(city && city.name().view() == "Madrid" && city.owner() != 1, "Madrid is controlled by a rival");
-		const Player owner = player(city.owner());
-		const Scenario scenario = the_scenario();
+		City* city = map::city_at(29, 55);
+		h.require(city && city->name.view() == "Madrid" && city->owner != 1, "Madrid is controlled by a rival");
+		Player* owner = player(city->owner);
+		Scenario* scenario = &the_scenario();
 		int32_t factory = -1, barracks = -1, rifle = -1;
-		for (int32_t id = 0; id < scenario.building_count(); ++id) {
-			const biq::Building building = scenario.buildings()[id];
-			if (building.name().view() == "Factory") factory = id;
-			if (building.name().view() == "Barracks") barracks = id;
+		for (int32_t id = 0; id < scenario->building_count; ++id) {
+			biq::Building* building = &scenario->buildings[id];
+			if (building->name.view() == "Factory") factory = id;
+			if (building->name.view() == "Barracks") barracks = id;
 		}
-		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
-			if (scenario.unit_types()[id].name().view() == "Rifleman") rifle = id;
+		for (int32_t id = 0; id < scenario->unit_type_count; ++id) {
+			if (scenario->unit_types[id].name.view() == "Rifleman") rifle = id;
 		}
 		h.require(factory >= 0 && barracks >= 0 && rifle >= 0, "The stock buildings and unit exist");
 		// The BIQ's BLDG record (0x005dff40) accepts a unit type,
 		// production frequency, required resources, and obsolete advance.
-		const biq::Building maker = scenario.buildings()[factory];
+		biq::Building* maker = &scenario->buildings[factory];
 		int32_t needed_resource = -1;
 		if (sample.blocked) {
-			for (int32_t id = 0; id < scenario.resource_count(); ++id) {
+			for (int32_t id = 0; id < scenario->resource_count; ++id) {
 				if (cities::has_resource(city, id)) continue;
 				needed_resource = id;
 				break;
@@ -275,7 +275,7 @@ struct Case {
 		}
 		int32_t obsolete_by = -1;
 		if (sample.obsolete) {
-			for (int32_t id = 0; id < scenario.tech_count(); ++id) {
+			for (int32_t id = 0; id < scenario->tech_count; ++id) {
 				if (!players::has_tech(owner, id)) continue;
 				obsolete_by = id;
 				break;
@@ -283,42 +283,42 @@ struct Case {
 			h.require(obsolete_by >= 0, "Madrid's owner has the obsoleting advance");
 		}
 		RuleEdits<uint32_t> flags;
-		flags.set(maker.flags(), maker.flags() | biq::Building::produces_unit);
+		flags.set(maker->flags, maker->flags | biq::Building::produces_unit);
 		RuleEdits<int32_t> rules;
-		rules.set(maker.unit_produced(), rifle);
-		rules.set(maker.unit_frequency(), 2);
-		rules.set(maker.required_resources()[0], needed_resource);
-		rules.set(maker.required_resources()[1], -1);
-		rules.set(maker.obsolete_by(), obsolete_by);
+		rules.set(maker->unit_produced, rifle);
+		rules.set(maker->unit_frequency, 2);
+		rules.set(maker->required_resources[0], needed_resource);
+		rules.set(maker->required_resources[1], -1);
+		rules.set(maker->obsolete_by, obsolete_by);
 		// The City Form's original B command calls 0x0041f6d0 so a
 		// scenario can start with these improvements already present.
 		cities::add_or_remove_improvement(city, factory, 1u, 1u);
 		cities::add_or_remove_improvement(city, barracks, uint32_t{sample.veteran}, 1u);
-		h.require(city.timers()[factory] == 0, "The new improving building's timer is zero");
-		const gaddr<biq::UnitType> type = scenario.unit_types()[rifle].ptr();
+		h.require(city->timers()[factory] == 0, "The new improving building's timer is zero");
+		biq::UnitType* type = &scenario->unit_types[rifle];
 		const int32_t training = cities::unit_experience(city, type);
-		const IdList units = the_unit_list();
-		std::vector<bool> existing(static_cast<size_t>(units.last() + 1));
-		for (int32_t id = 0; id <= units.last(); ++id) existing[id] = units.object(id) != 0;
+		IdList* units = &the_unit_list();
+		std::vector<bool> existing(static_cast<size_t>(units->last + 1));
+		for (int32_t id = 0; id <= units->last; ++id) existing[id] = units->object(id) != 0;
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		// Upkeep produces a unit on the second call only when the
 		// building is current and Madrid has any needed resources.
 		cities::produce_units(city);
-		const int32_t first_timer = city.timers()[factory];
+		const int32_t first_timer = city->timers()[factory];
 		const uint32_t first_rng = h.game_rng();
 		cities::produce_units(city);
 		int32_t produced = 0, experience = -1;
-		for (int32_t id = 0; id <= units.last(); ++id) {
+		for (int32_t id = 0; id <= units->last; ++id) {
 			if (static_cast<size_t>(id) < existing.size() && existing[id]) continue;
-			const Unit unit = find_unit(units, id);
-			if (!unit || unit.owner() != owner.id() || unit.type() != rifle ||
-			    unit.x() != city.x() || unit.y() != city.y()) continue;
+			Unit* unit = find_unit(units, id);
+			if (!unit || unit->owner != owner->id || unit->type != rifle ||
+			    unit->x != city->x || unit->y != city->y) continue;
 			++produced;
-			experience = unit.experience();
+			experience = unit->experience;
 		}
 		h.check(sample.name, Record().add("training", training).add("first_timer", first_timer)
-		        .add("last_timer", city.timers()[factory].get()).add("produced", produced)
+		        .add("last_timer", city->timers()[factory]).add("produced", produced)
 		        .add("experience", experience).hex("first_rng", first_rng)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
@@ -326,28 +326,28 @@ struct Case {
 
 void test_border_claims(Harness& h) {
 h.load_save("saves/rome_borders_buildings.SAV");
-	const Map map = the_map();
-	const City veii = map::city_at(50, 58);
-	const City washington = map::city_at(48, 56);
-	h.require(veii && washington && veii.name().view() == "Veii" && washington.name().view() == "Washington",
+	Map* map = &the_map();
+	City* veii = map::city_at(50, 58);
+	City* washington = map::city_at(48, 56);
+	h.require(veii && washington && veii->name.view() == "Veii" && washington->name.view() == "Washington",
 	          "The saved Veii and Washington occupy their original tiles");
 
 	// territory_stronger_claim compares the cities' own culture before
 	// consulting their founding dates and their owners' total culture.
 	h.set_game_rng(seed);
-	const City first = territory::stronger_claim(map, veii, washington);
-	const City reversed = territory::stronger_claim(map, washington, veii);
-	h.check("rival_cities", Record().add("veii_culture", veii.culture()[veii.owner().get()].get())
-	        .add("washington_culture", washington.culture()[washington.owner().get()].get())
-	        .add("winner", first.name().view()).add("reversed", reversed.name().view()).hex("rng", h.game_rng()));
+	City* first = territory::stronger_claim(map, veii, washington);
+	City* reversed = territory::stronger_claim(map, washington, veii);
+	h.check("rival_cities", Record().add("veii_culture", veii->culture[veii->owner])
+	        .add("washington_culture", washington->culture[washington->owner])
+	        .add("winner", first->name.view()).add("reversed", reversed->name.view()).hex("rng", h.game_rng()));
 
 	const auto claimant = [&](const char* name, int32_t x, int32_t y) {
 		h.set_game_rng(seed);
 		h.check("territory_claimant_at", "0x005d4290", name, Record().add("x", x).add("y", y)
 		        .add("owner", territory::claimant_at(map, x, y)).hex("rng", h.game_rng()));
 	};
-	claimant("veii_center", veii.x(), veii.y());
-	claimant("washington_center", washington.x(), washington.y());
+	claimant("veii_center", veii->x, veii->y);
+	claimant("washington_center", washington->x, washington->y);
 
 	// The fallback at 0x005d4290 scans the first nine offsets around
 	// the queried tile. (48,58) borders both cities and holds neither.
@@ -371,18 +371,18 @@ h.load_save("saves/rome_city_wonders.SAV");
 	                     Case{"less", 20, 100}, Case{"more", 200, 100},
 	                     Case{"fraction", 199, 200}}) {
 		h.set_game_rng(seed);
-		const int32_t result = culture::opinion(civ3::culture::opinion_receiver().ptr(), c.mine, c.theirs);
+		const int32_t result = culture::opinion(&civ3::culture::opinion_receiver(), c.mine, c.theirs);
 		h.check(c.name, Record().add("opinion", result).hex("rng", h.game_rng()));
 	}
 }
 
 void test_growth_limit(Harness& h) {
 h.load_save("saves/iroquois_growth_limit.SAV");
-	const IdList list = the_city_list();
-	City city = City::none();
-	for (int32_t i = 0; i <= list.last(); ++i) {
-		const City c = find_city(list, i);
-		if (c && c.name().view() == "Pamplona") {
+	IdList* list = &the_city_list();
+	City* city = nullptr;
+	for (int32_t i = 0; i <= list->last; ++i) {
+		City* c = find_city(list, i);
+		if (c && c->name.view() == "Pamplona") {
 			city = c;
 			break;
 		}
@@ -392,88 +392,88 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 	h.require(required >= 0, "Pamplona has reached its Aqueduct limit");
 	// City growth checks the report preference before showing the dialog
 	// (city_growth.cpp, city_grow). This is the same setting its dialog offers.
-	the_game().preferences() |= 0x400000;
+	the_game().preferences |= 0x400000;
 	h.set_game_rng(seed);
-	const int32_t initial_size = city.population().size();
-	const int32_t initial_food = city.food();
+	const int32_t initial_size = city->population.size;
+	const int32_t initial_food = city->food;
 	cities::grow(city);
 	h.check("aqueduct_required", Record().add("initial_size", initial_size)
 	        .add("initial_food", initial_food).add("needed", required)
-	        .add("size", city.population().size().get()).add("food", city.food().get())
+	        .add("size", city->population.size).add("food", city->food)
 	        .hex("rng", h.game_rng()));
 
 	cities::add_or_remove_improvement(city, required, 1u, 1u);
 	h.require(cities::requires_improvement_to_grow(city) == -1, "Aqueduct lifts the growth limit");
 	h.set_game_rng(seed);
 	cities::grow(city);
-	h.check("aqueduct_built", Record().add("size", city.population().size().get())
-	        .add("food", city.food().get()).hex("rng", h.game_rng()));
+	h.check("aqueduct_built", Record().add("size", city->population.size)
+	        .add("food", city->food).hex("rng", h.game_rng()));
 }
 
 void test_starvation(Harness& h) {
 h.load_save("saves/iroquois_growth_limit.SAV");
-	const IdList cities = the_city_list();
+	IdList* cities = &the_city_list();
 	for (const char* name : {"Carthage", "Oea"}) {
-		City city = City::none();
-		for (int32_t id = 0; id <= cities.last(); ++id) {
-			const City candidate = find_city(cities, id);
-			if (candidate && candidate.name().view() == name) {
+		City* city = nullptr;
+		for (int32_t id = 0; id <= cities->last; ++id) {
+			City* candidate = find_city(cities, id);
+			if (candidate && candidate->name.view() == name) {
 				city = candidate;
 				break;
 			}
 		}
-		h.require(city && city.owner() == 1 && city.population().size() > 1, "The saved Iroquois city can lose a citizen");
-		const IdList citizens = city.citizens();
+		h.require(city && city->owner == 1 && city->population.size > 1, "The saved Iroquois city can lose a citizen");
+		IdList* citizens = &city->citizens;
 		// Clicking a worked tile while the governor is disabled creates a
 		// specialist and recomputes food (city_toggle_tile, 0x004bb950).
-		game::city_set_governor(city, city.governor().get() & ~1u);
-		const int32_t stored = city.food();
-		for (int32_t index = 0; index <= citizens.last(); ++index) {
-			const Citizen citizen = find_citizen(citizens, index);
-			if (!citizen || citizen.tile() <= 0) continue;
-			ui::city_toggle_tile(city, citizen.tile());
-			const int32_t surplus = city.yields()[City::food_surplus];
+		game::city_set_governor(city, city->governor & ~1u);
+		const int32_t stored = city->food;
+		for (int32_t index = 0; index <= citizens->last; ++index) {
+			Citizen* citizen = find_citizen(citizens, index);
+			if (!citizen || citizen->tile <= 0) continue;
+			ui::city_toggle_tile(city, citizen->tile);
+			const int32_t surplus = city->yields[City::food_surplus];
 			if (surplus < 0 && stored + surplus <= 0) break;
 		}
-		const int32_t surplus = city.yields()[City::food_surplus];
+		const int32_t surplus = city->yields[City::food_surplus];
 		const bool loses_citizen = stored + surplus < 0;
 		h.require(surplus < 0 && stored + surplus <= 0, "Working fewer tiles depletes the stored food");
-		const int32_t size = city.population().size();
+		const int32_t size = city->population.size;
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		// Growth adds this turn's surplus before testing for starvation
 		// (city_grow, 0x004b2030).
 		cities::grow(city);
 		h.check(loses_citizen ? "loses_citizen" : "uses_last_stored_food",
-		        Record().add("city", city.name().view()).add("before", size).add("stored", stored)
-		        .add("surplus", surplus).add("after", city.population().size().get()).add("food", city.food().get())
+		        Record().add("city", city->name.view()).add("before", size).add("stored", stored)
+		        .add("surplus", surplus).add("after", city->population.size).add("food", city->food)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
 
 void test_city_costs(Harness& h) {
 h.load_save("saves/rome_city_wonders.SAV");
-	const IdList list = the_city_list();
+	IdList* list = &the_city_list();
 	int32_t count = 0;
-	for (int32_t i = 0; i <= list.last(); ++i) {
-		const City city = find_city(list, i);
+	for (int32_t i = 0; i <= list->last; ++i) {
+		City* city = find_city(list, i);
 		if (!city) continue;
 		const std::string name = "city_" + std::to_string(i);
 		h.set_game_rng(seed);
 		const int32_t population = cities::pollution_from_population(city);
 		const int32_t buildings = cities::pollution_from_buildings(city);
 		h.check("city_pollution_from_population", "0x004b1a50", name,
-		        Record().add("size", city.population().size().get()).add("population_pollution", population)
+		        Record().add("size", city->population.size).add("population_pollution", population)
 		        .add("building_pollution", buildings).hex("rng", h.game_rng()));
 		// This is the AI city-turn caller's reason (ai_city_slots.cpp).
 		h.set_game_rng(seed);
 		const int32_t citizens = cities::hurry_citizens(city, 0);
 		h.check("city_hurry_citizens", "0x004b5190", name,
-		        Record().add("owner", city.owner().get()).add("order_type", city.order().type().get())
-		        .add("order_id", city.order().id().get()).add("citizens", citizens).hex("rng", h.game_rng()));
+		        Record().add("owner", city->owner).add("order_type", city->order.type)
+		        .add("order_id", city->order.id).add("citizens", citizens).hex("rng", h.game_rng()));
 		// The result for other cities is decided without a confirmation
 		// dialog (city_hurry.cpp, city_can_hurry).
-		if (city.owner() != 1) {
+		if (city->owner != 1) {
 			h.set_game_rng(seed);
 			const bool can_hurry = cities::can_hurry(city, 0);
 			h.check("city_can_hurry", "0x004b5290", name,
@@ -484,7 +484,7 @@ h.load_save("saves/rome_city_wonders.SAV");
 		h.set_game_rng(seed);
 		cities::recompute_culture_income(city);
 		h.check("city_recompute_culture_income", "0x004b0b70", name,
-		        Record().add("culture_income", city.culture_income().get()).hex("rng", h.game_rng()));
+		        Record().add("culture_income", city->culture_income).hex("rng", h.game_rng()));
 		++count;
 	}
 	h.require(count > 0, "Saved cities present");
@@ -492,11 +492,11 @@ h.load_save("saves/rome_city_wonders.SAV");
 
 void test_yields_and_moods(Harness& h) {
 h.load_save("saves/iroquois_growth_limit.SAV");
-	const IdList cities = the_city_list();
+	IdList* cities = &the_city_list();
 	int32_t checked = 0;
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city = find_city(cities, id);
-		if (!city || city.owner() != 1) continue;
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city = find_city(cities, id);
+		if (!city || city->owner != 1) continue;
 		h.set_game_rng(seed);
 		cities::recompute_yields_and_happiness(city);
 		// Both yields and citizen moods decide the city's next turn
@@ -505,15 +505,15 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 		const int32_t content = cities::citizens_in_mood(city, int32_t{Citizen::content});
 		const int32_t unhappy = cities::citizens_in_mood(city, int32_t{Citizen::unhappy});
 		const std::string name = "city_" + std::to_string(id);
-		h.check(name, Record().add("food", city.yields()[City::food_surplus].get())
-		        .add("shields", city.yields()[City::shields_net].get())
-		        .add("tax", city.yields()[City::tax].get()).add("science", city.yields()[City::science].get())
-		        .add("luxury", city.yields()[City::luxury].get())
+		h.check(name, Record().add("food", city->yields[City::food_surplus])
+		        .add("shields", city->yields[City::shields_net])
+		        .add("tax", city->yields[City::tax]).add("science", city->yields[City::science])
+		        .add("luxury", city->yields[City::luxury])
 		        .add("happy", happy).add("content", content).add("unhappy", unhappy).hex("rng", h.game_rng()));
 		// The shield and commerce routines hand the gross tile yield
 		// to city_compute_corrupted_yield with their own reduction flags.
 		h.set_game_rng(seed);
-		const int32_t commerce = city.tile_yields()[2];
+		const int32_t commerce = city->tile_yields[2];
 		const int32_t normal = cities::corrupted_yield(city, commerce, false);
 		const int32_t reduced = cities::corrupted_yield(city, commerce, true);
 		h.check("city_compute_corrupted_yield", "0x004b1190", name, Record()
@@ -525,23 +525,23 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 
 void test_pollution_placement(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const IdList cities = the_city_list();
-	const Map map = the_map();
+	IdList* cities = &the_city_list();
+	Map* map = &the_map();
 	struct Area {
 		int32_t land = 0, polluted = 0;
 		int32_t polluted_x = -1, polluted_y = -1;
 	};
-	const auto worked_area = [&](City city) {
+	const auto worked_area = [&](City* city) {
 		Area result;
 		Scratch<int32_t> dx, dy;
 		for (int32_t n = 1; n <= 20; ++n) {
 			map::neighbor_offset(n, dx.ptr(), dy.ptr());
-			const int32_t x = map::wrap_x(map, city.x() + dx.get());
-			const int32_t y = map::wrap_y(map, city.y() + dy.get());
+			const int32_t x = map::wrap_x(map, city->x + dx.get());
+			const int32_t y = map::wrap_y(map, city->y + dy.get());
 			if (!map::in_bounds(map, x, y)) continue;
-			const Tile tile = map::tile_at(x, y);
-			if (tile.is_water()) continue;
-			if (tile.city_area() == city.id()) ++result.land;
+			Tile* tile = map::tile_at(x, y);
+			if (tile->is_water()) continue;
+			if (tile->city_area == city->id) ++result.land;
 			// Setting pollution stops the citizen from working this tile
 			// and reassigns citizens (tile_methods.cpp, tile_set_flags).
 			if (tile::has_pollution(tile, 0u)) {
@@ -552,16 +552,16 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		}
 		return result;
 	};
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city = find_city(cities, id);
-		if (!city || city.owner() <= 1) continue;
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city = find_city(cities, id);
+		if (!city || city->owner <= 1) continue;
 		const int32_t chance = cities::total_pollution(city);
 		// city_spawn_pollution uses one draw in 100 and only draws a tile
 		// on a hit. random_int gives 61 from 0x10000 and 0 from zero.
 		if (chance <= 0 || chance > 61) continue;
 		// City upkeep assigns citizens before rolling pollution. This
 		// gives its worked tiles the city ID that the original checks.
-		city.assign_citizens(0);
+		city->assign_citizens(0);
 		const Area before = worked_area(city);
 		if (before.land == 0 || before.polluted != 0) continue;
 		struct Attempt {
@@ -572,12 +572,12 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			h.set_game_rng(attempt.seed);
 			cities::spawn_pollution(city);
 			const Area after = worked_area(city);
-			h.check(attempt.name, Record().add("population", city.population().size().get())
+			h.check(attempt.name, Record().add("population", city->population.size)
 			        .add("chance", chance).add("polluted_tiles", after.polluted)
 			        .add("x", after.polluted_x).add("y", after.polluted_y).hex("rng", h.game_rng()));
 			// The automated worker checks this city slot before looking
 			// for a tile to clean (city_ai_has_polluted_tile, 0x00435340).
-			const bool needs_cleanup = city.has_polluted_tile() != 0;
+			const bool needs_cleanup = city->has_polluted_tile() != 0;
 			h.check("city_ai_has_polluted_tile", "0x00435340", attempt.name,
 			        Record().add("needs_cleanup", needs_cleanup).hex("rng", h.game_rng()));
 		}
@@ -588,14 +588,14 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 
 void test_citizen_nationality(Harness& h) {
 h.load_save("saves/rome_city_fate.SAV");
-	const IdList cities = the_city_list();
+	IdList* cities = &the_city_list();
 	bool all_nationals = false, all_foreign = false;
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city = find_city(cities, id);
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city = find_city(cities, id);
 		if (!city) continue;
-		const int32_t race = player(city.owner()).race();
+		const int32_t race = player(city->owner)->race;
 		const int32_t nationals = cities::count_citizens_of_race(city, race);
-		const int32_t population = city.population().size();
+		const int32_t population = city->population.size;
 		const bool only_nationals = nationals == population && !all_nationals;
 		const bool only_foreign = nationals == 0 && !all_foreign;
 		if (population < 1 || (!only_nationals && !only_foreign)) continue;
@@ -612,7 +612,7 @@ h.load_save("saves/rome_city_fate.SAV");
 			cities::add_population(city, 1, -1);
 			h.set_game_rng(seed);
 			const double mixed = cities::nationals_share(city);
-			h.check("grow_one_national", Record().add("population", city.population().size().get())
+			h.check("grow_one_national", Record().add("population", city->population.size)
 			        .add("share_bits", std::bit_cast<uint64_t>(mixed)).hex("rng", h.game_rng()));
 		}
 		all_nationals |= only_nationals;
@@ -624,22 +624,22 @@ h.load_save("saves/rome_city_fate.SAV");
 
 void test_production_estimates(Harness& h) {
 h.load_save("saves/rome_city_fate.SAV");
-	const IdList cities = the_city_list();
+	IdList* cities = &the_city_list();
 	bool improvement = false, unit = false, no_output = false;
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city = find_city(cities, id);
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city = find_city(cities, id);
 		if (!city) continue;
-		const int32_t type = city.order().type(), order = city.order().id();
+		const int32_t type = city->order.type, order = city->order.id;
 		if (type != City::improvement && type != City::unit) continue;
-		const int32_t shields = city.yields()[City::shields_net];
+		const int32_t shields = city->yields[City::shields_net];
 		const char* name;
 		if (shields <= 0 && !no_output) {
 			name = "no_shield_income";
 			no_output = true;
-		} else if (shields > 0 && city.shields() > 0 && type == City::improvement && !improvement) {
+		} else if (shields > 0 && city->shields > 0 && type == City::improvement && !improvement) {
 			name = "improvement_with_stored_shields";
 			improvement = true;
-		} else if (shields > 0 && city.shields() > 0 && type == City::unit && !unit) {
+		} else if (shields > 0 && city->shields > 0 && type == City::unit && !unit) {
 			name = "unit_with_stored_shields";
 			unit = true;
 		} else {
@@ -650,7 +650,7 @@ h.load_save("saves/rome_city_fate.SAV");
 		h.set_game_rng(seed);
 		const int32_t full = cities::turns_to_build(city, type, order, false);
 		const int32_t remaining = cities::turns_to_build(city, type, order, true);
-		h.check(name, Record().add("rate", shields).add("stored", city.shields().get())
+		h.check(name, Record().add("rate", shields).add("stored", city->shields)
 		        .add("full", full).add("remaining", remaining).hex("rng", h.game_rng()));
 	}
 	h.require(improvement && unit, "Saved cities have started improvements and units");
@@ -658,13 +658,13 @@ h.load_save("saves/rome_city_fate.SAV");
 
 void test_draft(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
-	const IdList cities = the_city_list();
-	const IdList units = the_unit_list();
-	const Citizen any = Citizen::none();
-	City eligible = City::none(), ineligible = City::none();
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city = find_city(cities, id);
-		if (!city || city.owner() != 1) continue;
+	IdList* cities = &the_city_list();
+	IdList* units = &the_unit_list();
+	Citizen* any = nullptr;
+	City* eligible = nullptr, *ineligible = nullptr;
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city = find_city(cities, id);
+		if (!city || city->owner != 1) continue;
 		h.set_game_rng(seed);
 		if (cities::can_draft(city, any)) {
 			if (!eligible) eligible = city;
@@ -677,37 +677,37 @@ h.load_save("saves/xerxes_espionage.SAV");
 	h.set_game_rng(seed);
 	const bool rejected = cities::draft(ineligible);
 	h.check("city_draft", "0x004b4f70", "ineligible_city",
-	        Record().add("drafted", rejected).add("size", ineligible.population().size().get())
-	            .add("draft_count", ineligible.draft_count().get()).hex("rng", h.game_rng()));
+	        Record().add("drafted", rejected).add("size", ineligible->population.size)
+	            .add("draft_count", ineligible->draft_count).hex("rng", h.game_rng()));
 
 	// The cityscreen replay drafts from this save. city_draft creates
 	// an experience-zero unit before consuming a citizen of the city
 	// owner's race and adding draft unhappiness (0x004b4f70).
 	h.set_game_rng(seed);
-	const int32_t next_id = units.free_count() > 0 ? units.free_head().get() : units.last().get() + 1;
-	const int32_t before_size = eligible.population().size();
-	const int32_t before_drafts = eligible.draft_count(), before_unhappy = eligible.draft_unhappy_turns();
+	const int32_t next_id = units->free_count > 0 ? units->free_head : units->last + 1;
+	const int32_t before_size = eligible->population.size;
+	const int32_t before_drafts = eligible->draft_count, before_unhappy = eligible->draft_unhappy_turns;
 	const bool drafted = cities::draft(eligible);
-	const Unit conscript = find_unit(units, next_id);
+	Unit* conscript = find_unit(units, next_id);
 	h.require(drafted && conscript, "The eligible city creates a conscript");
 	h.check("city_draft", "0x004b4f70", "eligible_city",
-	        Record().add("unit_type", conscript.type().get()).add("experience", conscript.experience().get())
-	            .add("in_city", conscript.x() == eligible.x() && conscript.y() == eligible.y())
-	            .add("population_change", eligible.population().size().get() - before_size)
-	            .add("draft_change", eligible.draft_count().get() - before_drafts)
-	            .add("unhappy_change", eligible.draft_unhappy_turns().get() - before_unhappy).hex("rng", h.game_rng()));
+	        Record().add("unit_type", conscript->type).add("experience", conscript->experience)
+	            .add("in_city", conscript->x == eligible->x && conscript->y == eligible->y)
+	            .add("population_change", eligible->population.size - before_size)
+	            .add("draft_change", eligible->draft_count - before_drafts)
+	            .add("unhappy_change", eligible->draft_unhappy_turns - before_unhappy).hex("rng", h.game_rng()));
 	h.check("after_draft", Record().add("eligible", cities::can_draft(eligible, any))
-	        .add("draft_count", eligible.draft_count().get()).hex("rng", h.game_rng()));
+	        .add("draft_count", eligible->draft_count).hex("rng", h.game_rng()));
 }
 
 void test_hurry_price(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
-	const IdList cities = the_city_list();
+	IdList* cities = &the_city_list();
 	bool human = false, rival = false;
-	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city = find_city(cities, id);
-		if (!city || city.owner() <= 0) continue;
-		const bool person = (the_game().human_players() & (1u << city.owner())) != 0;
+	for (int32_t id = 0; id <= cities->last; ++id) {
+		City* city = find_city(cities, id);
+		if (!city || city->owner <= 0) continue;
+		const bool person = (the_game().human_players & (1u << city->owner)) != 0;
 		if (person ? human : rival) continue;
 		// City pay-hurry computes four gold per remaining shield. The AI
 		// discounts that cost by the rush reason (0x004b50a0, 0x004b5ca0).
@@ -743,20 +743,20 @@ using biq::Government;
 	};
 	for (const Case& sample : cases) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
-		const City city = find_city(the_city_list(), 9);
-		h.require(city && city.name().view() == "Niagara Falls" && city.population().size() >= 4 &&
-		          !(the_game().human_players() & (1u << city.owner())) && !(city.status() & City::civil_disorder),
+		City* city = find_city(&the_city_list(), 9);
+		h.require(city && city->name.view() == "Niagara Falls" && city->population.size >= 4 &&
+		          !(the_game().human_players & (1u << city->owner)) && !(city->status & City::civil_disorder),
 		          "The saved AI city is large enough and starts out of disorder");
-		const Player owner = player(city.owner());
-		const Scenario scenario = the_scenario();
-		const Government government = scenario.governments()[static_cast<uint32_t>(owner.government().get())];
+		Player* owner = player(city->owner);
+		Scenario* scenario = &the_scenario();
+		Government* government = &scenario->governments[static_cast<uint32_t>(owner->government)];
 		// The GOVT record allows all three settings (0x005e3e80).
 		RuleEdits<int32_t> rules;
-		rules.set(government.hurrying(), sample.method);
+		rules.set(government->hurrying, sample.method);
 		int32_t order = -1;
-		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
-			const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
-			if (type.population_cost() || type.defence() < 1 || type.unit_class() != biq::UnitType::land) continue;
+		for (int32_t id = 0; id < scenario->unit_type_count; ++id) {
+			biq::UnitType* type = &scenario->unit_types[static_cast<uint32_t>(id)];
+			if (type->population_cost || type->defence < 1 || type->unit_class != biq::UnitType::land) continue;
 			if (!cities::can_build_unit(city, id, true, 0, false)) continue;
 			if (players::unit_cost(owner, id, false) < 2) continue;
 			order = id;
@@ -770,21 +770,21 @@ using biq::Government;
 		cities::set_shields(city, cost - 1);
 		players::set_treasury(owner, sample.treasury);
 		if (sample.disorder) {
-			cities::change_moods(city, city.population().size().get(), int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
+			cities::change_moods(city, city->population.size, int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
 			cities::disorder(city);
-			h.require((city.status() & City::civil_disorder) != 0, "The city enters civil disorder");
+			h.require((city->status & City::civil_disorder) != 0, "The city enters civil disorder");
 		}
-		const int32_t population = city.population().size(), penalty = city.rush_unhappy_turns();
+		const int32_t population = city->population.size, penalty = city->rush_unhappy_turns;
 		h.set_game_rng(0x7fedcba9);
 		h.set_crt_rng(0x7fedcba9);
 		// The AI city-turn path uses the same check and payment as
 		// city_hurry (0x004b6010), with no screen-player confirmation.
 		const bool allowed = cities::can_hurry(city, 0);
 		cities::hurry(city, 0);
-		h.check(sample.name, Record().add("eligible", allowed).add("shields_left", cost - city.shields())
-		        .add("gold_spent", sample.treasury - (owner.gold_key() + owner.gold_rest()))
-		        .add("citizens_spent", population - city.population().size())
-		        .add("unhappy_turns", city.rush_unhappy_turns() - penalty)
+		h.check(sample.name, Record().add("eligible", allowed).add("shields_left", cost - city->shields)
+		        .add("gold_spent", sample.treasury - (owner->gold_key + owner->gold_rest))
+		        .add("citizens_spent", population - city->population.size)
+		        .add("unhappy_turns", city->rush_unhappy_turns - penalty)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
@@ -798,33 +798,33 @@ struct Attempt {
 	for (const Attempt& attempt : {Attempt{"protected_after_capture", 0, 1},
 	                               Attempt{"roll_misses", 0x10000, 0}, Attempt{"roll_transfers", 0, 0}}) {
 		h.load_save("saves/rome_city_fate.SAV");
-		const IdList cities = the_city_list();
-		City city = City::none();
-		for (int32_t id = 0; id <= cities.last(); ++id) {
-			const City candidate = find_city(cities, id);
-			if (candidate && candidate.name().view() == "Antium") {
+		IdList* cities = &the_city_list();
+		City* city = nullptr;
+		for (int32_t id = 0; id <= cities->last; ++id) {
+			City* candidate = find_city(cities, id);
+			if (candidate && candidate->name.view() == "Antium") {
 				city = candidate;
 				break;
 			}
 		}
-		h.require(city && city.owner() > 1 && city.flip_grace() == 0,
+		h.require(city && city->owner > 1 && city->flip_grace == 0,
 		          "The saved Antium has lost its conversion grace");
-		const int32_t owner = city.owner();
+		const int32_t owner = city->owner;
 		for (uint32_t id = 2; id < Player::count; ++id) {
-			if (id != static_cast<uint32_t>(owner) && (the_game().player_bits() & (1u << id))) {
-				the_main_screen().screen_player() = static_cast<int32_t>(id);
+			if (id != static_cast<uint32_t>(owner) && (the_game().player_bits & (1u << id))) {
+				the_main_screen().screen_player = static_cast<int32_t>(id);
 				break;
 			}
 		}
-		h.require(the_main_screen().screen_player() != 1 && the_main_screen().screen_player() != owner,
+		h.require(the_main_screen().screen_player != 1 && the_main_screen().screen_player != owner,
 		          "The visible player is neither party to Antium's conversion");
 		// A city taken by force receives one protected turn (0x00563410).
 		// Antium's Roman citizens give Rome a claim after grace expires.
 		cities::set_flip_grace(city, attempt.grace);
 		h.set_game_rng(attempt.seed);
 		const bool converted = cities::culture_flip(city);
-		h.check(attempt.name, Record().add("converted", converted).add("owner", city.owner().get())
-		        .add("grace", city.flip_grace().get()).hex("rng", h.game_rng()));
+		h.check(attempt.name, Record().add("converted", converted).add("owner", city->owner)
+		        .add("grace", city->flip_grace).hex("rng", h.game_rng()));
 	}
 }
 
@@ -839,26 +839,26 @@ struct Case {
 	                            Case{"improvement_completed", City::improvement, true}}) {
 		h.load_save(example.kind == City::unit ? "saves/benchmark_civ3complete.SAV"
 		                                      : "saves/rome_borders_buildings.SAV");
-		const City city = find_city(the_city_list(), 2);
+		City* city = find_city(&the_city_list(), 2);
 		h.require(static_cast<bool>(city), "The saved rival city is present");
-		const Player owner = player(city.owner());
-		const Scenario scenario = the_scenario();
-		const int32_t rate = city.yields()[City::shields_net];
+		Player* owner = player(city->owner);
+		Scenario* scenario = &the_scenario();
+		const int32_t rate = city->yields[City::shields_net];
 		int32_t order = -1;
 		if (example.kind == City::unit) {
-			for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
-				const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
-				if (type.population_cost() || type.defence() < 1 || type.unit_class() != biq::UnitType::land) continue;
+			for (int32_t id = 0; id < scenario->unit_type_count; ++id) {
+				biq::UnitType* type = &scenario->unit_types[static_cast<uint32_t>(id)];
+				if (type->population_cost || type->defence < 1 || type->unit_class != biq::UnitType::land) continue;
 				if (!cities::can_build_unit(city, id, true, 0, false)) continue;
 				if (players::unit_cost(owner, id, false) <= rate) continue;
 				order = id;
 				break;
 			}
 		} else {
-			for (int32_t id = 0; id < scenario.building_count(); ++id) {
-				const biq::Building building = scenario.buildings()[static_cast<uint32_t>(id)];
-				if (building.characteristics() & (biq::Building::wonder | biq::Building::small_wonder)) continue;
-				if (building.spaceship_part() >= 0 || cities::has_improvement(city, id, true)) continue;
+			for (int32_t id = 0; id < scenario->building_count; ++id) {
+				biq::Building* building = &scenario->buildings[static_cast<uint32_t>(id)];
+				if (building->characteristics & (biq::Building::wonder | biq::Building::small_wonder)) continue;
+				if (building->spaceship_part >= 0 || cities::has_improvement(city, id, true)) continue;
 				if (!cities::can_build_improvement(city, id, 1u)) continue;
 				order = id;
 				break;
@@ -872,15 +872,15 @@ struct Case {
 		// the current order (0x004b9950). Start one turn short or empty.
 		cities::set_shields(city, example.finish ? cost - rate : 0);
 		const bool unit = example.kind == City::unit;
-		const int32_t before = unit ? owner.unit_type_counts()[static_cast<uint32_t>(order)].get() : 0;
+		const int32_t before = unit ? owner->unit_type_counts[order] : 0;
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		cities::do_production(city);
-		const int32_t completed = unit ? owner.unit_type_counts()[static_cast<uint32_t>(order)].get() - before
+		const int32_t completed = unit ? owner->unit_type_counts[order] - before
 		                               : cities::has_improvement(city, order, true);
 		h.check(example.name, Record().add("order", order).add("rate", rate).add("cost", cost).add("completed", completed)
-		        .add("shields", city.shields().get()).add("next_type", city.order().type().get())
-		        .add("next_order", city.order().id().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		        .add("shields", city->shields).add("next_type", city->order.type)
+		        .add("next_order", city->order.id).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
 
@@ -888,34 +888,34 @@ void test_colony_orders(Harness& h) {
 constexpr int32_t from_x = 51, from_y = 51, to_x = 50, to_y = 50;
 	for (const bool blocked : {false, true}) {
 		h.load_save("saves/rome_worker_jobs.SAV");
-		const Map map = the_map();
-		const Player rome = player(1);
-		const Tile target = map::tile_at(to_x, to_y);
-		const IdList units = the_unit_list();
-		Unit builder = Unit::none();
-		for (int32_t id = 0; id <= units.last(); ++id) {
-			const Unit unit = find_unit(units, id);
-			if (!unit || unit.owner() != rome.id() || unit.x() != to_x || unit.y() != to_y) continue;
-			if (the_scenario().unit_types()[unit.type().get()].name().view() != "Worker") continue;
+		Map* map = &the_map();
+		Player* rome = player(1);
+		Tile* target = map::tile_at(to_x, to_y);
+		IdList* units = &the_unit_list();
+		Unit* builder = nullptr;
+		for (int32_t id = 0; id <= units->last; ++id) {
+			Unit* unit = find_unit(units, id);
+			if (!unit || unit->owner != rome->id || unit->x != to_x || unit->y != to_y) continue;
+			if (the_scenario().unit_types[unit->type].name.view() != "Worker") continue;
 			builder = unit;
 			break;
 		}
-		h.require(builder && map::colony_blocked(map, to_x, to_y, rome.id()) == 0,
+		h.require(builder && map::colony_blocked(map, to_x, to_y, rome->id) == 0,
 		          "Rome has a worker on a legal colony site");
 		// The debug unit creator uses this spawn (0x004e6cb0).
-		const Unit worker = players::spawn_unit(rome, builder.type(), from_x, from_y, -1, -1, 0, 0, -1);
+		Unit* worker = players::spawn_unit(rome, builder->type, from_x, from_y, -1, -1, 0, 0, -1);
 		h.require(static_cast<bool>(worker), "Another worker starts next to the resource");
 		// The main screen sets a colony route to another tile (0x004e3100).
-		ui::main_screen_unit_target(the_main_screen(), worker, to_x, to_y, int32_t{Unit::colony});
-		h.require(worker.state() == Unit::colony, "The second worker has the colony route order");
+		ui::main_screen_unit_target(&the_main_screen(), worker, to_x, to_y, int32_t{Unit::colony});
+		h.require(worker->state == Unit::colony, "The second worker has the colony route order");
 		if (blocked) units::build_colony(builder);
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		units::colony_turn(worker);
 		h.check(blocked ? "target_colonized_first" : "route_to_open_site", Record()
 		        .add("from_x", from_x).add("from_y", from_y).add("to_x", to_x).add("to_y", to_y)
-		        .add("x", worker.x().get()).add("y", worker.y().get()).add("state", worker.state().get())
-		        .add("job", worker.job().get()).add("colony", tile::has_colony(target))
+		        .add("x", worker->x).add("y", worker->y).add("state", worker->state)
+		        .add("job", worker->job).add("colony", tile::has_colony(target))
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
@@ -923,13 +923,13 @@ constexpr int32_t from_x = 51, from_y = 51, to_x = 50, to_y = 50;
 void test_recycling_sale(Harness& h) {
 for (const bool nearly_complete : {false, true}) {
 		h.load_save("saves/rome_multiplayer.SAV");
-		const City city = map::city_at(50, 58);
-		h.require(city && city.name().view() == "Veii" && city.order().type() == City::unit,
+		City* city = map::city_at(50, 58);
+		h.require(city && city->name.view() == "Veii" && city->order.type == City::unit,
 		          "Veii is producing a unit");
-		const Scenario scenario = the_scenario();
+		Scenario* scenario = &the_scenario();
 		int32_t temple = -1;
-		for (int32_t id = 0; id < scenario.building_count(); ++id) {
-			if (scenario.buildings()[id].name().view() == "Temple") {
+		for (int32_t id = 0; id < scenario->building_count; ++id) {
+			if (scenario->buildings[id].name.view() == "Temple") {
 				temple = id;
 				break;
 			}
@@ -939,9 +939,9 @@ for (const bool nearly_complete : {false, true}) {
 		const int32_t order_cost = cities::order_cost(city);
 		const int32_t sale_shields = cities::improvement_shields(city, temple);
 		h.require(sale_shields > 1 && order_cost > sale_shields, "The sale adds shields to this order");
-		const Player owner = player(city.owner());
-		const int32_t before_gold = owner.gold_key() + owner.gold_rest();
-		const uint32_t before_status = city.status();
+		Player* owner = player(city->owner);
+		const int32_t before_gold = owner->gold_key + owner->gold_rest;
+		const uint32_t before_status = city->status;
 		// The original sale adds production up to the current order's
 		// cost and marks the sale when it adds shields (0x004b3400).
 		const int32_t before_shields = nearly_complete ? order_cost - 1 : 0;
@@ -950,9 +950,9 @@ for (const bool nearly_complete : {false, true}) {
 		cities::sell_improvement(city, temple, 1u);
 		h.check(nearly_complete ? "caps_sale_at_order_cost" : "recycles_into_current_order", Record()
 		        .add("order_cost", order_cost).add("sale_shields", sale_shields)
-		        .add("before_shields", before_shields).add("after_shields", city.shields().get())
-		        .add("gold_gain", owner.gold_key() + owner.gold_rest() - before_gold)
-		        .hex("before_status", before_status).hex("after_status", city.status().get())
+		        .add("before_shields", before_shields).add("after_shields", city->shields)
+		        .add("gold_gain", owner->gold_key + owner->gold_rest - before_gold)
+		        .hex("before_status", before_status).hex("after_status", city->status)
 		        .add("temple_remaining", cities::has_improvement(city, temple, false)).hex("rng", h.game_rng()));
 	}
 }
@@ -983,21 +983,21 @@ CIV3_RULE_TEST("city", "city_produce_units", "0x004be730", test_unit_buildings);
 
 void test_wonder_golden_age(Harness& h) {
 h.load_save("saves/rome_golden_ages.SAV");
-	const Game game = the_game();
-	const Scenario scenario = the_scenario();
-	const IdList cities = the_city_list();
-	const Player romans = player(the_main_screen().screen_player());
-	const City rome = find_city(cities, romans.capital());
-	const Player americans = player(5);
-	const City washington = find_city(cities, americans.capital());
-	h.require(rome && rome.name().view() == "Rome" &&
-	          washington && washington.name().view() == "Washington" && americans.golden_age_end() == -1,
+	Game* game = &the_game();
+	Scenario* scenario = &the_scenario();
+	IdList* cities = &the_city_list();
+	Player* romans = player(the_main_screen().screen_player);
+	City* rome = find_city(cities, romans->capital);
+	Player* americans = player(5);
+	City* washington = find_city(cities, americans->capital);
+	h.require(rome && rome->name.view() == "Rome" &&
+	          washington && washington->name.view() == "Washington" && americans->golden_age_end == -1,
 	          "The saved Americans have never had a golden age");
 
 	const auto wonder_id = [&](std::string_view name) {
-		for (int32_t b = 0; b < scenario.building_count(); ++b) {
-			const biq::Building building = scenario.buildings()[b];
-			if ((building.characteristics() & biq::Building::wonder) && building.name().view() == name) return b;
+		for (int32_t b = 0; b < scenario->building_count; ++b) {
+			biq::Building* building = &scenario->buildings[b];
+			if ((building->characteristics & biq::Building::wonder) && building->name.view() == name) return b;
 		}
 		return -1;
 	};
@@ -1005,7 +1005,7 @@ h.load_save("saves/rome_golden_ages.SAV");
 	const int32_t pyramids = wonder_id("The Pyramids");
 	const int32_t lighthouse = wonder_id("The Great Lighthouse");
 	h.require(colossus >= 0 && pyramids >= 0 && lighthouse >= 0 &&
-	          game::wonder_city(game, colossus) == rome.id() &&
+	          game::wonder_city(game, colossus) == rome->id &&
 	          game::wonder_city(game, pyramids) == -1 &&
 	          game::wonder_city(game, lighthouse) == -1,
 	          "Rome owns the Colossus, and both American wonders are unbuilt");
@@ -1017,22 +1017,22 @@ h.load_save("saves/rome_golden_ages.SAV");
 	// 0x0055c9a0 checks ownership before counting a wonder's traits.
 	cities::add_or_remove_improvement(washington, pyramids, 1u, 1u);
 	h.check("rival_wonder_does_not_complete_traits", Record()
-	        .add("american_wonder", scenario.buildings()[pyramids].name().view())
-	        .add("age_ends", americans.golden_age_end().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	        .add("american_wonder", scenario->buildings[pyramids].name.view())
+	        .add("age_ends", americans->golden_age_end).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 
 	cities::add_or_remove_improvement(washington, lighthouse, 1u, 1u);
 	h.check("owned_wonders_complete_traits", Record()
-	        .add("american_wonder", scenario.buildings()[lighthouse].name().view())
-	        .add("turn", game.turn().get()).add("age_ends", americans.golden_age_end().get())
+	        .add("american_wonder", scenario->buildings[lighthouse].name.view())
+	        .add("turn", game->turn).add("age_ends", americans->golden_age_end)
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 
 	// 0x0055c9a0 returns before appending another golden-age replay event
 	// if the player has already begun an age.
-	const Replay replay = the_replay();
+	Replay* replay = &the_replay();
 	const int32_t replay_size = replay::size(replay);
 	players::wonder_golden_age(americans);
 	h.check("active_age_keeps_its_end", Record()
-	        .add("age_ends", americans.golden_age_end().get())
+	        .add("age_ends", americans->golden_age_end)
 	        .add("replay_unchanged", replay::size(replay) == replay_size)
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 }

@@ -15,7 +15,7 @@ uint32_t engine_start(gaddr<const char> path, gaddr<const char> title, uint32_t 
 uint32_t engine_shutdown();
 uint32_t engine_cursor_metrics();
 void engine_cursor_sprite_release();
-Sprite engine_cursor_sprite_construct();
+Sprite* engine_cursor_sprite_construct();
 void engine_cursor_sprite_destroy();
 uint32_t engine_cursor_sprite_at_exit();
 uint32_t engine_cursor_sprite_init();
@@ -25,7 +25,7 @@ uint32_t engine_cursor_sprite_init();
 namespace civ3::engine {
 
 uint32_t sprite_temporary_initialize();
-Surface sprite_temporary_construct();
+Surface* sprite_temporary_construct();
 uint32_t sprite_temporary_register();
 void sprite_temporary_destroy();
 void unread_dword_initialize();
@@ -52,11 +52,11 @@ uint32_t feedback_stop(gaddr<const char> name);
 namespace civ3::engine {
 
 uint32_t engine_release_jgl();
-WindowGraphics engine_load_jgl(gaddr<const char> path);
+WindowGraphics* engine_load_jgl(gaddr<const char> path);
 uint32_t engine_ui_shutdown();
 
 // The current root for engine input (window_show, 0x00607260).
 uint32_t engine_ui_init();
-void window_show(civ3::Window window);
+void window_show(civ3::Window* window);
 
 } // namespace civ3::engine

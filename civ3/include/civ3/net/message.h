@@ -187,7 +187,7 @@ enum Destination : int32_t {
 // head's `send_flags` and passes on to SendTo (0x0049b290): DPNSEND_GUARANTEED.
 inline constexpr uint32_t guaranteed = 8;
 
-struct MessageHeadLayout {
+struct MessageHead {
 	// The message's size in bytes, head included (0x0049aff0 takes 0 for
 	// 0x28, which mp_message_make makes 0x30, the head alone).
 	uint32_t size;                     // 0x00
@@ -215,19 +215,15 @@ struct MessageHeadLayout {
 	uint32_t label;                    // 0x24
 	uint32_t due_step;                 // 0x28
 	uint32_t time;                     // 0x2c
-};
-static_assert(offsetof(MessageHeadLayout, kind) == 0x04);
-static_assert(offsetof(MessageHeadLayout, to) == 0x0c);
-static_assert(offsetof(MessageHeadLayout, to_id) == 0x1c);
-static_assert(offsetof(MessageHeadLayout, due_step) == 0x28);
-static_assert(sizeof(MessageHeadLayout) == 0x30);
-
-struct MessageHead : View<MessageHead, MessageHeadLayout> {
-	using View::View;
 	CIV3_FIELDS(size, kind, send_flags, to, from, sequence, sent_at, to_id, buffer, label, due_step, time)
 };
+static_assert(offsetof(MessageHead, kind) == 0x04);
+static_assert(offsetof(MessageHead, to) == 0x0c);
+static_assert(offsetof(MessageHead, to_id) == 0x1c);
+static_assert(offsetof(MessageHead, due_step) == 0x28);
+static_assert(sizeof(MessageHead) == 0x30);
 
-inline constexpr uint32_t head_size = sizeof(MessageHeadLayout);
+inline constexpr uint32_t head_size = sizeof(MessageHead);
 
 // (0x0047b420, mp_message_make) The head of the message at `message` made for
 // `kind` and `size` (0 for the head alone): its flags and destination as
@@ -236,7 +232,7 @@ inline constexpr uint32_t head_size = sizeof(MessageHeadLayout);
 // its due step and time from the network object; then `message` (the
 // network layer's 0x0049aff0, and 0x0046f640 and 0x0046f650 on mp_object,
 // inlined).
-MessageHead message_make(MessageHead message, MessageKind kind, uint32_t size, uint32_t flags, int32_t to);
+MessageHead* message_make(MessageHead* message, MessageKind kind, uint32_t size, uint32_t flags, int32_t to);
 
 } // namespace civ3::net
 

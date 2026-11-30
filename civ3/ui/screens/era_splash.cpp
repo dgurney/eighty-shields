@@ -63,9 +63,9 @@ constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 // The fade's step and its end, and the next picture's share's bounds.
 constexpr double fade_step = 0.0625, fade_end = 0.0, share_most = 0.9375;
 
-void delete_sprite(Ptr<Sprite> picture) {
-	if (const Sprite sprite = *picture) {
-		sprite.delete_with(1u);
+void delete_sprite(Sprite*& picture) {
+	if (Sprite* sprite = &*picture) {
+		sprite->delete_with(1u);
 		picture = nullptr;
 	}
 }
@@ -75,72 +75,72 @@ void delete_sprite(Ptr<Sprite> picture) {
 // global splash's pictures go and it closes.
 void take(bool advisor) {
 	if (advisor) {
-		const Player p = player(the_main_screen().screen_player());
+		Player* p = player(the_main_screen().screen_player);
 		const int32_t tech = players::era_free_tech(p, true);
-		const Player again = player(the_main_screen().screen_player());
+		Player* again = player(the_main_screen().screen_player);
 		players::set_research(again, tech);
-		civ3::ui::advisors_open(the_advisors(), static_cast<int32_t>(science_advisor));
+		civ3::ui::advisors_open(&the_advisors(), static_cast<int32_t>(science_advisor));
 	}
-	const EraSplash g = the_era_splash();
-	delete_sprite(g.next_picture());
-	delete_sprite(g.picture());
-	g.form().window().close();
-	g.form().window().end_modal();
+	EraSplash* g = &the_era_splash();
+	delete_sprite(g->next_picture);
+	delete_sprite(g->picture);
+	g->form.window.close();
+	g->form.window.end_modal();
 }
 void take_and_clear(bool advisor) {
 	take(advisor);
-	civ3::engine::form_reset(the_era_splash().form());
+	civ3::engine::form_reset(&the_era_splash().form);
 }
-bool advisor_chosen(EraSplash self) {
-	const RadioList list = self.choices();
-	return static_cast<uint32_t>(civ3::ui::list_box_selected_id(list.base())) == 0;
+bool advisor_chosen(EraSplash* self) {
+	RadioList* list = &self->choices;
+	return static_cast<uint32_t>(civ3::ui::list_box_selected_id(list->base())) == 0;
 }
 
 // A picture read into the surface and copied into a new sprite, put at
 // `at`; whether it was read.
-bool picture(Surface surface, gaddr<const char> name, Ptr<Sprite> at) {
-	const gaddr<char> path = paths::scenario_resolve(the_scenario(), name, true);
-	if (engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 1)) return false;
-	const Sprite sprite = Sprite(crt::operator_new(sizeof(SpriteLayout)).as<Sprite>());
+bool picture(Surface* surface, gaddr<const char> name, Sprite*& at) {
+	const gaddr<char> path = paths::scenario_resolve(&the_scenario(), name, true);
+	if (engine::pcx_read(surface, path, nullptr, 0, 0x100, 1)) return false;
+	Sprite* sprite = civ3::cast<Sprite*>(crt::operator_new(sizeof(Sprite)));
 	at = sprite ? engine::sprite_construct(sprite) : sprite;
 	int32_t w = 0, h = 0;
-	if (const JglSurface drawing(surface.jgl_surface()); drawing) {
-		h = drawing.height();
-		if (const JglSurface again(surface.jgl_surface()); again) w = again.width();
+	if (JglSurface* drawing(surface->jgl_surface); drawing) {
+		h = drawing->height();
+		if (JglSurface* again(surface->jgl_surface); again) w = again->width();
 	}
-	engine::sprite_copy_surface(*at, surface, 0, 0, w, h, 1, 1);
+	engine::sprite_copy_surface(&*at, surface, 0, 0, w, h, 1, 1);
 	return true;
 }
 
 } // namespace
 
-void era_splash_show(EraSplash self, int32_t era) {
+void era_splash_show(EraSplash* self, int32_t era) {
 
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	civ3::storage_t<Surface> surface_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	Surface surface_storage{};
+	Surface* surface = civ3::local_view<Surface>(surface_storage);
 	civ3::FixedString<0x104> name{};
 	civ3::FixedString<0x104> first_path{};
 	civ3::FixedString<16> number{};
 	engine::text_reader_construct(reader);
 	engine::surface_construct(surface);
-	self.era() = era - 1;
-	self.faded() = 0;
-	self.alpha() = 1.0f;
-	const int32_t sw = civ3::the_scenario().screen_width(), sh = civ3::the_scenario().screen_height();
-	civ3::engine::window_create(self.form(), (sw - 0x29e) / 2, (sh - 0x280) / 2, 0x29e, 0x280, nullptr, 0x1000020, civ3::the_main_screen().as<civ3::Window>(), civ3::Window(0), civ3::engine::WindowFrameMetrics(0));
-	const Surface canvas = self.form().surface();
-	const JglSurface drawing(canvas.jgl_surface());
-	const Clip bounds = drawing ? drawing.bounds() : Clip(0);
-	engine::surface_draw_sprite_frame(canvas, bounds, the_popup_frame());
+	self->era = era - 1;
+	self->faded = 0;
+	self->alpha = 1.0f;
+	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
+	civ3::engine::window_create(&self->form, (sw - 0x29e) / 2, (sh - 0x280) / 2, 0x29e, 0x280, nullptr, 0x1000020, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	Surface* canvas = &self->form.surface;
+	JglSurface* drawing(canvas->jgl_surface);
+	Clip* bounds = drawing ? drawing->bounds() : nullptr;
+	engine::surface_draw_sprite_frame(canvas, bounds, &the_popup_frame());
 	engine::text_reader_init(reader, 0x820);
 
-	const Scenario scenario = the_scenario();
+	Scenario* scenario = &the_scenario();
 	const auto key_of = [&](int32_t k) {
 		name[0] = 0;
 		name.assign(::source_literals::str_era_splash_prefix.get());
-		name.append(scenario.eras()[k].civilopedia_entry().view());
+		name.append(scenario->eras[k].civilopedia_entry.view());
 	};
 	const auto icons = [&] {
 		return paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true).as<const char>();
@@ -150,8 +150,8 @@ void era_splash_show(EraSplash self, int32_t era) {
 		name.assign_capped(chars(engine::text_reader_read_line(reader)), 0x104);
 	};
 	key_of(era - 1);
-	self.next_picture() = nullptr;
-	self.picture() = nullptr;
+	self->next_picture = nullptr;
+	self->picture = nullptr;
 	const gaddr<const char> first = icons();
 	if (engine::text_reader_open(reader, first, name.ptr())) {
 		engine::text_param_string(0, icons(), -1, -1);
@@ -160,32 +160,32 @@ void era_splash_show(EraSplash self, int32_t era) {
 	} else {
 		read_name();
 		first_path.assign_capped(name.data(), 0x104);
-		picture(surface, name.ptr(), self.picture());
+		picture(surface, name.ptr(), self->picture);
 		bool next = false;
-		if (era < scenario.era_count()) {
+		if (era < scenario->era_count) {
 			key_of(era);
 			if (!engine::text_reader_open(reader, icons(), name.ptr())) {
 				read_name();
-				next = picture(surface, name.ptr(), self.next_picture());
+				next = picture(surface, name.ptr(), self->next_picture);
 			}
 		}
 		if (!next) {
 			// Use the current era's picture again when the next one is unavailable.
 			name[0] = 0;
 			name.assign_capped(first_path.data(), 0x104);
-			picture(surface, name.ptr(), self.next_picture());
+			picture(surface, name.ptr(), self->next_picture);
 		}
 	}
 
 	// The text: the screen player's title and era, the script's
 	// TECH_NEW_ERA1 or 2.
-	const int32_t s = civ3::the_main_screen().screen_player();
-	const Player p = player(s);
-	const int32_t gov = p.government();
+	const int32_t s = civ3::the_main_screen().screen_player;
+	Player* p = player(s);
+	const int32_t gov = p->government;
 	const int32_t gender = players::leader_gender(p);
-	const gaddr<char> title = biq::government::leader_title(leader_titles().ptr(), gov, gender);
+	const gaddr<char> title = biq::government::leader_title(&leader_titles(), gov, gender);
 	engine::text_param_string(0u, title.as<const char>(), -1, -1);
-	const int32_t own_era = player(the_main_screen().screen_player()).era();
+	const int32_t own_era = player(the_main_screen().screen_player)->era;
 	const gaddr<char> era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
 	engine::text_param_string(1u, era_name.as<const char>(), -1, -1);
 	temp_str()[0] = 0;
@@ -193,162 +193,162 @@ void era_splash_show(EraSplash self, int32_t era) {
 	const int32_t r = static_cast<int32_t>(crt::rand()) % 2;
 	crt::write_decimal(number.ptr(), (r & 0xffff) + 1);
 	temp_str().append(number.view());
-	const gaddr<const char> script = paths::scenario_resolve(scenario, civ3::image_strings::script_file().get(), true).as<const char>();
+	const gaddr<const char> script = paths::scenario_resolve(scenario, civ3::image_strings::script_file(), true).as<const char>();
 	if (!engine::text_reader_open(reader, script, temp_str().ptr())) {
 		read_name();
 		temp_str()[0] = 0;
 	}
 	engine::process_text_snippet(name.ptr(), temp_str().ptr());
-	self.text()[0] = 0;
-	self.text().assign(temp_str().view());
+	self->text[0] = 0;
+	self->text.assign(temp_str().view());
 
 	// The choices: the science advisor's label and the other's.
-	const RadioList list = self.choices();
+	RadioList* list = &self->choices;
 	ui::radio_list_reset(list);
-	ui::list_part_set_bounds(list.base(), 0xf, 0x22b, 0x118, 0x50, 0);
+	ui::list_part_set_bounds(list->base(), 0xf, 0x22b, 0x118, 0x50, 0);
 	const auto label = [&](uint32_t at) {
 		civ3::temp_str()[0] = 0;
-		const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), gaddr<const char>(text_labels()[at / 4].get()));
+		const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), gaddr<const char>(text_labels()[static_cast<int32_t>(at / 4)]));
 		civ3::temp_str().assign(cstr::view(chars(text)));
 	};
 	label(0x2c0);
-	civ3::ui::choice_list_add(list.base(), civ3::temp_str().ptr(), 0);
+	civ3::ui::choice_list_add(list->base(), civ3::temp_str().ptr(), 0);
 	label(0x2bc);
-	civ3::ui::choice_list_add(list.base(), civ3::temp_str().ptr(), 1);
-	const Array<Sprite, 3> radio_sprites = radio_button_sprites();
-	list.images()[0] = radio_sprites[0];
-	list.images()[1] = radio_sprites[2];
-	list.images()[2] = radio_sprites[1];
-	civ3::ui::list_part_select_id(list.base(), 1);
-	list.on_choice() = civ3::code_of<&era_splash_answer>();
-	list.base().attach_to(self.form().window(), 0xf, 0x22b, 0x20);
-	list.window().window().close();
+	civ3::ui::choice_list_add(list->base(), civ3::temp_str().ptr(), 1);
+	auto& radio_sprites = radio_button_sprites();
+	list->images()[0] = &radio_sprites[0];
+	list->images()[1] = &radio_sprites[2];
+	list->images()[2] = &radio_sprites[1];
+	civ3::ui::list_part_select_id(list->base(), 1);
+	list->on_choice() = civ3::code_of<&era_splash_answer>();
+	list->base()->attach_to(&self->form.window, 0xf, 0x22b, 0x20);
+	list->window()->window.close();
 
 	// The buttons, OK (0) and close (1), with their sprites.
-	const auto button = [&](Button control, int32_t id, int32_t x, const Array<Sprite, 3>& sprites) {
-		const Sprite normal = sprites[0];
-		ui::button_create(control, gaddr<const char>(nullptr), id, x, 0x262, normal.width(), normal.height(), self.ptr(), 0);
-		for (uint32_t i = 0; i < 3; ++i) control.images()[i] = sprites[i];
-		control.control().form().window().close();
+	const auto button = [&](Button* control, int32_t id, int32_t x, Sprite (&sprites)[3]) {
+		Sprite* normal = &sprites[0];
+		ui::button_create(control, gaddr<const char>(nullptr), id, x, 0x262, normal->width, normal->height, self, 0);
+		for (uint32_t i = 0; i < 3; ++i) control->images[i] = &sprites[i];
+		control->control.form.window.close();
 	};
-	button(self.ok(), 0, 0x26c, ok_button_sprites());
-	button(self.close(), 1, 0x285, close_button_sprites());
+	button(&self->ok, 0, 0x26c, ok_button_sprites());
+	button(&self->close, 1, 0x285, close_button_sprites());
 
-	self.last_step() = platform::timer::milliseconds();
-	self.opened() = platform::timer::milliseconds();
+	self->last_step = platform::timer::milliseconds();
+	self->opened = platform::timer::milliseconds();
 	civ3::game::play_sound_effect(0x28);
-	civ3::ui::window_open(self.form().window(), 0);
-	self.ok().control().form().window().open(0u);
-	self.close().control().form().window().open(0u);
-	list.window().window().open(0u);
+	civ3::ui::window_open(&self->form.window, 0);
+	self->ok.control.form.window.open(0u);
+	self->close.control.form.window.open(0u);
+	list->window()->window.open(0u);
 	ui::close_popups(false);
-	self.form().window().run(0, 0, 0);
+	self->form.window.run(0, 0, 0);
 	civ3::engine::surface_destruct(surface);
-	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 }
 
-void era_splash_draw(EraSplash self) {
-	const Surface surface = self.form().surface();
-	const JglSurface drawing(surface.jgl_surface());
-	const Clip bounds = drawing ? drawing.bounds() : Clip(0);
-	engine::surface_draw_sprite_frame(surface, bounds, the_popup_frame());
-	if (self.picture() && platform::timer::milliseconds() - self.opened() < EraSplash::hold_ms)
-		civ3::engine::sprite_draw_direct(*self.picture(), surface, 0xf, 0xf, civ3::Palette(0));
-	if (self.faded() != 1 && self.picture() && self.next_picture()) {
-		civ3::engine::sprite_draw(*self.picture(), surface, 0xf, 0xf, civ3::Palette(0));
+void era_splash_draw(EraSplash* self) {
+	Surface* surface = &self->form.surface;
+	JglSurface* drawing(surface->jgl_surface);
+	Clip* bounds = drawing ? drawing->bounds() : nullptr;
+	engine::surface_draw_sprite_frame(surface, bounds, &the_popup_frame());
+	if (self->picture && platform::timer::milliseconds() - self->opened < EraSplash::hold_ms)
+		civ3::engine::sprite_draw_direct(&*self->picture, surface, 0xf, 0xf, nullptr);
+	if (self->faded != 1 && self->picture && self->next_picture) {
+		civ3::engine::sprite_draw(&*self->picture, surface, 0xf, 0xf, nullptr);
 		// The next picture's share, 1 less the era's, held to its bounds.
-		double share = 1.0 - static_cast<double>(self.alpha().get());
+		double share = 1.0 - static_cast<double>(self->alpha);
 		if (!(share_most < share)) {
 			if (share <= fade_end || std::isnan(share)) share = fade_end;
 		} else {
 			share = share_most;
 		}
 		const float tint = static_cast<float>(share);
-		civ3::engine::sprite_draw_tinted(*self.next_picture(), surface, 0xf, 0xf, std::bit_cast<uint32_t>(tint), civ3::Palette(0), 0);
-	} else if (self.next_picture()) {
-		civ3::engine::sprite_draw_direct(*self.next_picture(), surface, 0xf, 0xf, civ3::Palette(0));
+		civ3::engine::sprite_draw_tinted(&*self->next_picture, surface, 0xf, 0xf, std::bit_cast<uint32_t>(tint), nullptr, 0);
+	} else if (self->next_picture) {
+		civ3::engine::sprite_draw_direct(&*self->next_picture, surface, 0xf, 0xf, nullptr);
 	}
-	const DrawingFont font = civ3::ui::font_get(0x10, 0);
-	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
-	engine::surface_draw_wrapped_at(surface, self.text().ptr().as<const char>(), 0xf, 0x1fe, 0x280);
+	DrawingFont* font = civ3::ui::font_get(0x10, 0);
+	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
+	engine::surface_draw_wrapped_at(surface, self->text.ptr().as<const char>(), 0xf, 0x1fe, 0x280);
 }
 
-uint32_t era_splash_key(EraSplash self, int32_t, int32_t key) {
+uint32_t era_splash_key(EraSplash* self, int32_t, int32_t key) {
 	if (key == key_escape) {
-		delete_sprite(self.next_picture());
-		delete_sprite(self.picture());
-		self.form().window().close();
-		self.form().window().end_modal();
-		civ3::engine::form_reset(self.form());
+		delete_sprite(self->next_picture);
+		delete_sprite(self->picture);
+		self->form.window.close();
+		self->form.window.end_modal();
+		civ3::engine::form_reset(&self->form);
 	} else if (key == key_return) {
 		take_and_clear(advisor_chosen(self));
 	}
 	return 1;
 }
 
-void era_splash_command(EraSplash self, int32_t id) {
-	if (id == 1) civ3::ui::list_part_select_id(self.choices().base(), 1);
+void era_splash_command(EraSplash* self, int32_t id) {
+	if (id == 1) civ3::ui::list_part_select_id(self->choices.base(), 1);
 	take_and_clear(advisor_chosen(self));
 }
 
-uint32_t era_splash_tick(EraSplash self) {
+uint32_t era_splash_tick(EraSplash* self) {
 	civ3::net::poll();
-	if (platform::timer::milliseconds() - self.opened() <= EraSplash::hold_ms || self.faded() == 1) return 1;
-	if (platform::timer::milliseconds() - self.last_step() <= EraSplash::step_ms) return 1;
-	const double alpha = static_cast<double>(self.alpha().get()) - fade_step;
-	self.alpha() = static_cast<float>(alpha);
+	if (platform::timer::milliseconds() - self->opened <= EraSplash::hold_ms || self->faded == 1) return 1;
+	if (platform::timer::milliseconds() - self->last_step <= EraSplash::step_ms) return 1;
+	const double alpha = static_cast<double>(self->alpha) - fade_step;
+	self->alpha = static_cast<float>(alpha);
 	if (alpha == fade_end) {
-		self.alpha() = 1.0f;
-		self.faded() = self.faded() + 1;
+		self->alpha = 1.0f;
+		self->faded = self->faded + 1;
 	}
-	self.form().window().refresh();
-	self.last_step() = platform::timer::milliseconds();
+	self->form.window.refresh();
+	self->last_step = platform::timer::milliseconds();
 	return 1;
 }
 
 void era_splash_answer(int32_t choice) {
 	take(choice == 0);
-	civ3::engine::form_reset(the_era_splash().form());
+	civ3::engine::form_reset(&the_era_splash().form);
 }
 
 } // namespace civ3::ui
 
 // The splash's constructor: its form, its choices and its two buttons, the
 // vtables of its window and surface, and no pictures.
-civ3::EraSplash civ3::ui::era_splash_construct(const civ3::EraSplash self) {
-	civ3::engine::form_construct(self.form());
-	civ3::ui::radio_list_construct(self.choices(), 1);
-	civ3::ui::button_construct(self.ok());
-	civ3::ui::button_construct(self.close());
-	self.form().window().vtable() = CIV3_VTABLE(era_splash_vtable);
-	self.form().surface().vtable() = CIV3_VTABLE(era_splash_part_vtable);
-	self.picture() = nullptr;
-	self.next_picture() = nullptr;
+civ3::EraSplash* civ3::ui::era_splash_construct(civ3::EraSplash* self) {
+	civ3::engine::form_construct(&self->form);
+	civ3::ui::radio_list_construct(&self->choices, 1);
+	civ3::ui::button_construct(&self->ok);
+	civ3::ui::button_construct(&self->close);
+	self->form.window.vtable = CIV3_VTABLE(era_splash_vtable);
+	self->form.surface.vtable = CIV3_VTABLE(era_splash_part_vtable);
+	self->picture = nullptr;
+	self->next_picture = nullptr;
 	return self;
 }
 // Its destructor (0x00522f50): its vtables, its buttons (their destructors
 // inlined, the last first), then its choices' (the radio list's own, its
 // list part's and its form's) and its form.
-uint32_t civ3::ui::era_splash_destruct(const civ3::EraSplash self) {
-	self.form().window().vtable() = CIV3_VTABLE(era_splash_vtable);
-	self.form().surface().vtable() = CIV3_VTABLE(era_splash_part_vtable);
-	for (const Button button : {self.close(), self.ok()})
+uint32_t civ3::ui::era_splash_destruct(civ3::EraSplash* self) {
+	self->form.window.vtable = CIV3_VTABLE(era_splash_vtable);
+	self->form.surface.vtable = CIV3_VTABLE(era_splash_part_vtable);
+	for (Button* button : {&self->close, &self->ok})
 		civ3::ui::button_destruct(button);
-	const RadioList choices = self.choices();
-	civ3::ui::radio_list_destruct(choices.complete_form());
-	civ3::ui::list_part_destruct(choices.complete_list());
-	civ3::engine::form_destruct(choices.complete_form());
-	return civ3::engine::form_destruct(self.form());
+	RadioList* choices = &self->choices;
+	civ3::ui::radio_list_destruct(&choices->complete_form);
+	civ3::ui::list_part_destruct(&choices->complete_list);
+	civ3::engine::form_destruct(&choices->complete_form);
+	return civ3::engine::form_destruct(&self->form);
 }
 // Its scalar deleting destructor, slot 0 of its vtable, and the same from
 // its surface's (slot 0xc), which `this` 0x274 into the form is.
-civ3::EraSplash civ3::ui::era_splash_delete(EraSplash self, uint32_t flags) {
+civ3::EraSplash* civ3::ui::era_splash_delete(EraSplash* self, uint32_t flags) {
 	era_splash_destruct(self);
-	if (flags & 1) civ3::crt::operator_delete(self.ptr());
+	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
-civ3::EraSplash civ3::ui::era_splash_delete_from_surface(Surface surface, uint32_t flags) {
-	return era_splash_delete(Form::from_surface(surface).as<EraSplash>(), flags);
+civ3::EraSplash* civ3::ui::era_splash_delete_from_surface(Surface* surface, uint32_t flags) {
+	return era_splash_delete(civ3::cast<EraSplash*>(Form::from_surface(surface)), flags);
 }
 

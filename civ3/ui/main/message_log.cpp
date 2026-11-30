@@ -31,87 +31,87 @@ constexpr int32_t messages_kept = 12;
 // the thirteenth, which no message is put in. The colour is RGB555's white:
 // the original asks jgl's IsRGB565 (slot 0xb4), which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
-void message_log_add(MainGui self, gaddr<const char> text, int32_t x, int32_t y) {
-	const int32_t last = self.next_message() - 1 < 0 ? 12 : self.next_message() - 1;
-	const gaddr<char> previous = self.messages()[last].ptr();
+void message_log_add(MainGui* self, gaddr<const char> text, int32_t x, int32_t y) {
+	const int32_t last = self->next_message - 1 < 0 ? 12 : self->next_message - 1;
+	const gaddr<char> previous = self->messages[last].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t a = deref((previous + k).as<uint8_t>()).get();
-		if (a != deref((text + k).as<uint8_t>()).get()) break;
+		const uint8_t a = deref((previous + static_cast<int32_t>(k)).as<uint8_t>()).get();
+		if (a != deref((text + static_cast<int32_t>(k)).as<uint8_t>()).get()) break;
 		if (!a) return;
 	}
 	for (uint32_t k = messages_kept - 1; k > 0; --k) {
-		self.message_x()[k] = int32_t{self.message_x()[k - 1]};
-		self.message_y()[k] = int32_t{self.message_y()[k - 1]};
+		self->message_x[static_cast<int32_t>(k)] = int32_t{self->message_x[static_cast<int32_t>(k - 1)]};
+		self->message_y[static_cast<int32_t>(k)] = int32_t{self->message_y[static_cast<int32_t>(k - 1)]};
 	}
-	self.message_x()[0] = x;
-	const uint32_t slot = static_cast<uint32_t>(self.next_message());
-	self.message_y()[0] = y;
-	platform::cp1252::copy_bounded(civ3::host_buffer(self.messages()[slot].ptr()), civ3::host_text(text), 0x100);
-	self.message_from()[self.next_message()] = static_cast<int32_t>(0x80007fffu);
-	self.message_time()[self.next_message()] = platform::timer::milliseconds();
-	self.next_message() += 1;
-	if (self.next_message() >= messages_kept) self.next_message() = 0;
-	self.jump_at() = 0;
-	self.as<::civ3::Window>().refresh();
+	self->message_x[0] = x;
+	const uint32_t slot = static_cast<uint32_t>(self->next_message);
+	self->message_y[0] = y;
+	platform::cp1252::copy_bounded(civ3::host_buffer(self->messages[static_cast<int32_t>(slot)].ptr()), civ3::host_text(text), 0x100);
+	self->message_from[self->next_message] = static_cast<int32_t>(0x80007fffu);
+	self->message_time[self->next_message] = platform::timer::milliseconds();
+	self->next_message += 1;
+	if (self->next_message >= messages_kept) self->next_message = 0;
+	self->jump_at = 0;
+	civ3::cast<::civ3::Window*>(self)->refresh();
 }
 
-void message_log_add_chat(MainGui self, gaddr<const char> text, int32_t player) {
-	const gaddr<char> to = self.messages()[self.next_message()].ptr();
+void message_log_add_chat(MainGui* self, gaddr<const char> text, int32_t player) {
+	const gaddr<char> to = self->messages[self->next_message].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t b = deref((text + k).as<uint8_t>()).get();
-		deref((to + k).as<uint8_t>()) = b;
+		const uint8_t b = deref((text + static_cast<int32_t>(k)).as<uint8_t>()).get();
+		deref((to + static_cast<int32_t>(k)).as<uint8_t>()) = b;
 		if (!b) break;
 	}
-	self.message_from()[self.next_message()] = player;
-	self.message_time()[self.next_message()] = platform::timer::milliseconds();
-	self.next_message() += 1;
-	if (self.next_message() >= messages_kept) self.next_message() = 0;
-	self.as<::civ3::Window>().refresh();
+	self->message_from[self->next_message] = player;
+	self->message_time[self->next_message] = platform::timer::milliseconds();
+	self->next_message += 1;
+	if (self->next_message >= messages_kept) self->next_message = 0;
+	civ3::cast<::civ3::Window*>(self)->refresh();
 }
 
 // (0x005541f0) The main screen centred on the place of the message the jump
 // is at, the newest again past the twelfth or a place off the map, and the
 // jump on to the next.
-void message_log_jump(MainGui self) {
-	const Map map = the_map();
+void message_log_jump(MainGui* self) {
+	Map* map = &the_map();
 	const auto on_map = [&] {
-		const int32_t x = self.message_x()[self.jump_at()], y = self.message_y()[self.jump_at()];
-		return x >= 0 && x < map.width() && y >= 0 && y < map.height();
+		const int32_t x = self->message_x[self->jump_at], y = self->message_y[self->jump_at];
+		return x >= 0 && x < map->width && y >= 0 && y < map->height;
 	};
-	if (self.jump_at() >= messages_kept) self.jump_at() = 0;
-	if (!on_map()) self.jump_at() = 0;
+	if (self->jump_at >= messages_kept) self->jump_at = 0;
+	if (!on_map()) self->jump_at = 0;
 	if (on_map())
-		main_screen_center_on(the_main_screen(), int32_t{self.message_x()[self.jump_at()]}, int32_t{self.message_y()[self.jump_at()]}, 0, 0, uint8_t{0});
-	self.jump_at() += 1;
+		main_screen_center_on(&the_main_screen(), int32_t{self->message_x[self->jump_at]}, int32_t{self->message_y[self->jump_at]}, 0, 0, uint8_t{0});
+	self->jump_at += 1;
 }
 
 // (0x00558700) Its progress window stepped (progress_window_step) where it
 // shows.
-void message_log_progress(MainGui self, uint32_t step, gaddr<const char> text) {
-	if (self.progress_open()) civ3::engine::progress_window_step(self.progress(), step, text);
+void message_log_progress(MainGui* self, uint32_t step, gaddr<const char> text) {
+	if (self->progress_open) civ3::engine::progress_window_step(&self->progress, step, text);
 }
 
 // (0x00558650) Its progress window opened (main_gui_open_progress) for
 // `steps`: over the second of its `boxes` where `where` is 0, else (as all
 // its callers pass 1) in the screen's middle, 200 by 24 pixels, its text
 // in `font` (every caller passes none).
-void message_log_begin_progress(MainGui self, uint32_t steps, int32_t where, DrawingFont font) {
-	civ3::storage_t<UiRect> box_storage{};
-	const UiRect box = civ3::local_view<UiRect>(box_storage);
-	const auto at = [&](uint32_t k) { return int32_t{self.boxes()[1][k]}; };
+void message_log_begin_progress(MainGui* self, uint32_t steps, int32_t where, DrawingFont* font) {
+	UiRect box_storage{};
+	UiRect* box = civ3::local_view<UiRect>(box_storage);
+	const auto at = [&](uint32_t k) { return int32_t{self->boxes[1][static_cast<int32_t>(k)]}; };
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
-		box.left() = left;
-		box.top() = top;
-		box.right() = right;
-		box.bottom() = bottom;
+		box->left = left;
+		box->top = top;
+		box->right = right;
+		box->bottom = bottom;
 	};
 	if (where == 0) {
 		put(at(0), at(1), at(2) - at(0) + at(0), at(1) + 0x18);
 	} else if (where == 1) {
-		const engine::WindowGraphics jgl = engine::window_graphics();
-		const auto height = static_cast<int32_t>(jgl.height());
+		engine::WindowGraphics* jgl = engine::window_graphics();
+		const auto height = static_cast<int32_t>(jgl->height());
 		const int32_t top = height / 2 - 0x18;
-		const auto width = static_cast<int32_t>(jgl.width());
+		const auto width = static_cast<int32_t>(jgl->width());
 		const int32_t left = width / 2 - 0x64;
 		put(left, top, left + 0xc8, top + 0x18);
 	}

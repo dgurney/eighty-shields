@@ -16,17 +16,13 @@ namespace civ3::net {
 // By the AI's id, whether it asks for a meeting (bytes), and from 0xc the
 // meeting's kind (dwords, which the bytes past 12 players overlap): the
 // meeting (MeetingKind).
-struct MpMeetingsLayout {
+struct MpMeetings {
 	uint8_t asked[0xc];                // 0x00
 	int32_t kinds[32];                 // 0x0c
-};
-static_assert(offsetof(MpMeetingsLayout, kinds) == 0x0c);
-static_assert(sizeof(MpMeetingsLayout) == 0x8c);
-
-struct MpMeetings : View<MpMeetings, MpMeetingsLayout> {
-	using View::View;
 	CIV3_FIELDS(asked, kinds)
 };
+static_assert(offsetof(MpMeetings, kinds) == 0x0c);
+static_assert(sizeof(MpMeetings) == 0x8c);
 
 // The kinds of a meeting: the AI's own (player_hold_meeting), its threat to
 // the person's units in its land (player_ai_threaten_intruder) and its
@@ -36,7 +32,7 @@ enum class MeetingKind : int32_t { meeting = 0, threat = 1, warning = 2 };
 // An AI's deal offered to this machine's person (one at a time): its
 // diplomacy screen's message, argument and the AI, three flags, and the
 // deal's two lists of items.
-struct MpPendingDealLayout {
+struct MpPendingDeal {
 	uint8_t open;                      // 0x00
 	uint8_t pad0[3];
 	int32_t message;                   // 0x04
@@ -46,11 +42,8 @@ struct MpPendingDealLayout {
 	uint8_t meeting;                   // 0x11
 	uint8_t their_proposal;            // 0x12
 	uint8_t pad1;
-	embed<TripleList> our_offers;      // 0x14
-	embed<TripleList> their_offers;    // 0x24
-};
-struct MpPendingDeal : View<MpPendingDeal, MpPendingDealLayout> {
-	using View::View;
+	TripleList our_offers;      // 0x14
+	TripleList their_offers;    // 0x24
 	CIV3_FIELDS(open, message, arg, civ, no_audience, meeting, their_proposal, our_offers, their_offers)
 };
 

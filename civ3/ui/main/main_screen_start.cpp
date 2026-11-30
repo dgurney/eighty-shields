@@ -44,56 +44,56 @@ CIV3_STRING(str_play_intro, "PlayIntro");
 
 namespace civ3::ui {
 
-void main_screen_new_game(MainScreen self) {
+void main_screen_new_game(MainScreen* self) {
 	if (mp_join_pending()) return;
 	if (prefs::read_int(::source_literals::str_play_intro.ptr().as<const char>(), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 
-	MoviePlayer::Layout playback{};
-	const MoviePlayer movie = civ3::native_view<MoviePlayer>(playback);
+	MoviePlayer playback{};
+	MoviePlayer* movie = civ3::native_view<MoviePlayer>(playback);
 	civ3::FixedString<0x110> path{};
-	const engine::WindowGraphics graphics = engine::window_graphics();
+	engine::WindowGraphics* graphics = engine::window_graphics();
 	civ3::engine::movie_player_construct(movie);
-	movie.window() = graphics.window_handle();
-	const gaddr<char> source = paths::scenario_resolve(the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
+	movie->window = graphics->window_handle();
+	const gaddr<char> source = paths::scenario_resolve(&the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
 	path.assign(cstr::view(chars(source)));
 	civ3::engine::pump_messages_idle();
-	engine::form_clear(self.as<Form>(), 0x80000000u);
+	engine::form_clear(civ3::cast<Form*>(self), 0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
-	if (!graphics.switch_mode(0x280, 0x1e0)) {
-		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(the_sound_wave_manager());
+	if (!graphics->switch_mode(0x280, 0x1e0)) {
+		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
 		engine::movie_player_play(movie, path.ptr(), 0, 0x3c, device);
-		graphics.restore_mode();
+		graphics->restore_mode();
 	} else {
-		const int32_t height = civ3::the_scenario().screen_height(), width = civ3::the_scenario().screen_width();
-		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(the_sound_wave_manager());
+		const int32_t height = civ3::the_scenario().screen_height, width = civ3::the_scenario().screen_width;
+		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
 		engine::movie_player_play(movie, path.ptr(), (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
-	engine::form_clear(self.as<Form>(), 0x80000000u);
+	engine::form_clear(civ3::cast<Form*>(self), 0x80000000u);
 	key_swallowed() = 0;
 	civ3::engine::movie_player_destruct(movie);
 }
 
-void main_screen_debug_start(MainScreen self) {
+void main_screen_debug_start(MainScreen* self) {
 	// The debug mode's show-all bit (4) toggled, its copy (8) set to it,
 	// neither in a network game.
-	const Game game = the_game();
-	game.debug_bits() ^= 4;
-	if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0xcu;
-	if ((game.debug_bits() & 4) == 4)
-		game.debug_bits() |= 8;
+	Game* game = &the_game();
+	game->debug_bits ^= 4;
+	if (civ3::net::is_multiplayer()) game->debug_bits &= ~0xcu;
+	if ((game->debug_bits & 4) == 4)
+		game->debug_bits |= 8;
 	else
-		game.debug_bits() &= ~8u;
+		game->debug_bits &= ~8u;
 	civ3::ui::request_redraw();
-	civ3::cast<Animator>(self.animator()).map_redraw() = 1;
-	civ3::cast<::civ3::Window>(self.main_gui()).refresh();
+	civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+	civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
 	// The screen player's score and its civilization's names marked.
-	const int32_t p = civ3::the_main_screen().screen_player();
-	player(p).score() = 0;
-	const auto civilization = [&] {
-		return civ3::the_scenario().civilizations()[player(civ3::the_main_screen().screen_player()).race()];
+	const int32_t p = civ3::the_main_screen().screen_player;
+	player(p)->score = 0;
+	const auto civilization = [&]() -> auto& {
+		return civ3::the_scenario().civilizations[player(civ3::the_main_screen().screen_player)->race];
 	};
 	const std::string_view debug = "DEBUG";
 	// Each of the 0x28-byte names NUL-padded after the mark.
@@ -101,57 +101,57 @@ void main_screen_debug_start(MainScreen self) {
 		name.assign_n(debug, 0x27);
 		name[0x27] = 0;
 	};
-	mark(civilization().name());
-	mark(civilization().adjective());
-	mark(civilization().noun());
+	mark(civilization().name);
+	mark(civilization().adjective);
+	mark(civilization().noun);
 }
 
-void main_screen_start_turns(MainScreen self) {
+void main_screen_start_turns(MainScreen* self) {
 	main_screen_scroll_to(self, 0, 0, 0, uint8_t{0});
-	self.city_font_size() = 0xa;
-	self.map_font_size() = 0xc;
-	self.city_font() = civ3::ui::font_get(0xa, 0).ptr();
-	self.map_font() = civ3::ui::font_get(0xc, 2).ptr();
+	self->city_font_size = 0xa;
+	self->map_font_size = 0xc;
+	self->city_font = civ3::ui::font_get(0xa, 0);
+	self->map_font = civ3::ui::font_get(0xc, 2);
 	// The map's messages: their font and white, RGB555's, with the flag
 	// 0x80000000.
 	for (uint32_t k = 0; k < 50; ++k) {
-		const MapMessage m = self.map_messages()[k];
-		const DrawingFont font = civ3::ui::font_get(0xa, 0);
-		m.flags() = 0x80000000;
-		m.back_color() = -1;
-		m.font() = font.ptr();
-		m.color() = 0x80007fffu;
+		MapMessage* m = &self->map_messages[k];
+		DrawingFont* font = civ3::ui::font_get(0xa, 0);
+		m->flags = 0x80000000;
+		m->back_color = -1;
+		m->font = font;
+		m->color = 0x80007fffu;
 	}
 }
 
-uint8_t main_screen_watches_unit_at(MainScreen self, int32_t x, int32_t y, Unit u) {
+uint8_t main_screen_watches_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* u) {
 	// What the screen player sees of the tile: by its units, cities and
 	// other means, and by air reconnaissance.
-	const Tile t = map::tile_at(x, y);
-	const uint32_t seen = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
-	const uint32_t id = static_cast<uint32_t>(player(self.screen_player()).id());
-	return (seen & 1u << (id & 31)) || u.owner() == self.screen_player();
+	Tile* t = map::tile_at(x, y);
+	const uint32_t seen = t->visible[0] | t->visible[1] | t->visible[2] | t->visible_by_recon;
+	const uint32_t id = static_cast<uint32_t>(player(self->screen_player)->id);
+	return (seen & 1u << (id & 31)) || u->owner == self->screen_player;
 }
 
-uint8_t main_screen_hides_unit(MainScreen self, Unit u) {
+uint8_t main_screen_hides_unit(MainScreen* self, Unit* u) {
 	// The debug mode's show-all hides nothing outside a network game.
 	if (!civ3::net::is_multiplayer()) {
-		const Game game = the_game();
-		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0xcu;
-		if ((game.debug_bits() & 4) == 4) return 0;
+		Game* game = &the_game();
+		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0xcu;
+		if ((game->debug_bits & 4) == 4) return 0;
 	}
-	const int32_t screen = self.screen_player();
-	if (u.owner() == screen) return 0;
-	if (player(screen).contact()[u.owner()] >> 6 & 1) return 0;
+	const int32_t screen = self->screen_player;
+	if (u->owner == screen) return 0;
+	if (player(screen)->contact[u->owner] >> 6 & 1) return 0;
 	if (!units::is_visible_to(u, screen, true)) return 1;
-	const Map map = the_map();
-	if (u.x() < 0 || u.x() >= map.width() || u.y() < 0 || u.y() >= map.height()) return 1;
-	if (tile::has_city(map::tile_at(u.x(), u.y()))) return 1;
+	Map* map = &the_map();
+	if (u->x < 0 || u->x >= map->width || u->y < 0 || u->y >= map->height) return 1;
+	if (tile::has_city(map::tile_at(u->x, u->y))) return 1;
 	// One in no transport or army shows, and one in an army that is in none;
 	// one in a transport, or in an army in one, does not.
-	if (u.container() == -1) return 0;
-	const Unit army = units::containing_army(u);
-	if (army && army.container() == -1) return 0;
+	if (u->container == -1) return 0;
+	Unit* army = units::containing_army(u);
+	if (army && army->container == -1) return 0;
 	return 1;
 }
 

@@ -45,26 +45,26 @@ constexpr int32_t tab_stop = 30;
 // The colour set as the text's: with bit 31 an RGB555 colour, otherwise a
 // palette index. The original asks jgl's IsRGB565 (slot 0xb4) for each
 // component, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-void set_colour(JglSurface jgl, int32_t colour) {
+void set_colour(JglSurface* jgl, int32_t colour) {
 	if (colour >= 0) {
-		jgl.set_text_index(static_cast<uint32_t>(colour));
+		jgl->set_text_index(static_cast<uint32_t>(colour));
 		return;
 	}
 	const uint32_t green = colour >> 2 & 0xf8;
 	const uint32_t red = colour >> 7 & 0xf8;
-	jgl.set_text_rgb(red, green, static_cast<uint32_t>(colour) << 3 & 0xff);
+	jgl->set_text_rgb(red, green, static_cast<uint32_t>(colour) << 3 & 0xff);
 }
 
-int32_t line_height(DrawingFont font) {
-	return font.extra_height() >= 0
-		? static_cast<int32_t>(static_cast<uint32_t>(font.baseline_height()) + static_cast<uint32_t>(font.extra_height()))
-		: font.line_height().get();
+int32_t line_height(DrawingFont* font) {
+	return font->extra_height >= 0
+		? static_cast<int32_t>(static_cast<uint32_t>(font->baseline_height) + static_cast<uint32_t>(font->extra_height))
+		: font->line_height;
 }
 
 // A style's font, or the first style's where it has none; either may be null.
-civ3::DrawingFont font_or_first(Surface surface, uint32_t style) {
-	const civ3::DrawingFont font = *surface.fonts()[style];
-	return font ? font : *surface.fonts()[0];
+civ3::DrawingFont* font_or_first(Surface* surface, uint32_t style) {
+	civ3::DrawingFont* font = surface->fonts[static_cast<int32_t>(style)];
+	return font ? font : surface->fonts[0];
 }
 
 } // namespace
@@ -91,13 +91,13 @@ civ3::DrawingFont font_or_first(Surface surface, uint32_t style) {
 // jgl surface has 16 bits. Its pieces go through a local of 0x104 bytes,
 // which a longer piece runs past into its return address; this one makes
 // room for any.
-uint32_t civ3::engine::surface_draw_plain_text(Surface surface, gaddr<const char> input_text, int32_t x, int32_t y, int32_t count) {
+uint32_t civ3::engine::surface_draw_plain_text(Surface* surface, gaddr<const char> input_text, int32_t x, int32_t y, int32_t count) {
 	using DrawHook = Code<uint32_t(gaddr<const char>, int32_t, int32_t, int32_t)>;
-	if (const DrawHook hook = surface.draw_text_hook(); hook) {
+	if (const DrawHook hook = surface->draw_text_hook; hook) {
 		if (const uint32_t drawn = hook(input_text, x, y, count))
 			return drawn;
 	}
-	const JglSurface jgl = drawing_surface(surface);
+	JglSurface* jgl = drawing_surface(surface);
 	if (!count || !jgl) return static_cast<uint32_t>(x);
 	gaddr<const char> text = input_text;
 	const gaddr<void> copy = civ3::crt::malloc(static_cast<uint32_t>(count));
@@ -105,31 +105,31 @@ uint32_t civ3::engine::surface_draw_plain_text(Surface surface, gaddr<const char
 		std::memcpy(civ3::raw_bytes(copy), civ3::chars(input_text), static_cast<uint32_t>(count));
 		text = copy.as<const char>();
 	}
-	const bool sixteen_bits = jgl.format().bits() == 16;
+	const bool sixteen_bits = jgl->format()->bits == 16;
 
 	uint32_t font_style = 0, colour_style = 0;
-	if (!surface.markup()) {
-		y += surface.fonts()[0]->baseline_height().get();
+	if (!surface->markup) {
+		y += surface->fonts[0]->baseline_height;
 	} else {
-		const uint32_t style = surface.draw_style();
-		if (surface.fonts()[style]) font_style = style;
-		if (surface.text_colors()[style] != -1) colour_style = style;
+		const uint32_t style = surface->draw_style;
+		if (surface->fonts[static_cast<int32_t>(style)]) font_style = style;
+		if (surface->text_colors[static_cast<int32_t>(style)] != -1) colour_style = style;
 		int32_t baseline = 0;
 		for (uint32_t i = 0; i < 3; ++i) {
-			if (const DrawingFont font = *surface.fonts()[i]) baseline = std::max(baseline, font.baseline_height().get());
+			if (DrawingFont* font = &*surface->fonts[i]) baseline = std::max(baseline, font->baseline_height);
 		}
 		y += baseline;
 	}
-	const auto font = [&] { return *surface.fonts()[font_style]; };
-	const DrawingFont selected = font();
-	jgl.select_font(selected ? selected.jgl_font().ptr() : nullptr);
+	const auto font = [&]() -> auto& { return *surface->fonts[static_cast<int32_t>(font_style)]; };
+	DrawingFont* selected = &font();
+	jgl->select_font(selected ? &selected->jgl_font : nullptr);
 
-	const int32_t shadow = surface.shadow_colors()[colour_style];
+	const int32_t shadow = surface->shadow_colors[static_cast<int32_t>(colour_style)];
 	if (shadow != -1 && !(sixteen_bits && shadow == 0xff)) {
 		set_colour(jgl, shadow);
-		jgl.text_out(static_cast<uint32_t>(x) + static_cast<uint32_t>(surface.shadow_dx()[colour_style]), static_cast<uint32_t>(y) + static_cast<uint32_t>(surface.shadow_dy()[colour_style]), text, count);
+		jgl->text_out(static_cast<uint32_t>(x) + static_cast<uint32_t>(surface->shadow_dx[static_cast<int32_t>(colour_style)]), static_cast<uint32_t>(y) + static_cast<uint32_t>(surface->shadow_dy[static_cast<int32_t>(colour_style)]), text, count);
 	}
-	set_colour(jgl, surface.text_colors()[colour_style]);
+	set_colour(jgl, surface->text_colors[static_cast<int32_t>(colour_style)]);
 
 	int32_t pen = x;
 	int32_t start = 0;
@@ -138,15 +138,15 @@ uint32_t civ3::engine::surface_draw_plain_text(Surface surface, gaddr<const char
 		if (!end && civ3::chars(text)[i] != '\t') continue;
 		const uint32_t length = static_cast<uint32_t>(i - start);
 		const gaddr<const char> piece = text + start;
-		jgl.text_out(pen, y, piece, length);
-		pen += static_cast<int32_t>(civ3::engine::font_text_width_n(font(), piece, static_cast<int32_t>(length)));
+		jgl->text_out(pen, y, piece, length);
+		pen += static_cast<int32_t>(civ3::engine::font_text_width_n(&font(), piece, static_cast<int32_t>(length)));
 		if (!end) pen += tab_stop - pen % tab_stop;
 		start = i + 1;
 	}
-	jgl.deselect_font();
+	jgl->deselect_font();
 	if (copy) civ3::crt::free(copy);
 	return static_cast<uint32_t>(x) +
-		civ3::engine::font_text_width_n(font(), input_text, count);
+		civ3::engine::font_text_width_n(&font(), input_text, count);
 }
 // render_text_run(text, x, y, count): `count` bytes of text drawn from x with
 // their top at y, read with the surface's markup where it has it (each
@@ -170,14 +170,14 @@ uint32_t civ3::engine::surface_draw_plain_text(Surface surface, gaddr<const char
 // `$DROPLINK` with no link counted yet writes the dword before the targets
 // (the links' spots' last) and the last target. A drop-down still at its
 // end when the run ends stays so, and the next run starts in it.
-uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char> input_text, int32_t x, int32_t y, int32_t remaining) {
-	if (!surface.markup()) return surface_draw_plain_text(surface, input_text, x, y, remaining);
+uint32_t civ3::engine::surface_render_text_run(Surface* surface, gaddr<const char> input_text, int32_t x, int32_t y, int32_t remaining) {
+	if (!surface->markup) return surface_draw_plain_text(surface, input_text, x, y, remaining);
 	const gaddr<const char> text = input_text;
 	// The scans lower the count in the original's argument slot.
 	uint32_t count_storage = static_cast<uint32_t>(remaining);
 	const Local<uint32_t> count = local_view<uint32_t>(count_storage);
 	const auto dropdown_list = [&] {
-		return *civ3::text_param_lists()[static_cast<uint32_t>(surface.dropdown().get())].picker();
+		return civ3::cast<Picker*>(civ3::text_param_lists()[surface->dropdown].picker);
 	};
 	const auto draw = [&](gaddr<const char> from, gaddr<const char> to, int32_t at_x) {
 		return static_cast<int32_t>(surface_draw_plain_text(surface, from, at_x, y, to - from));
@@ -185,41 +185,41 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 	// What follows a piece drawn from `from` to `to`: its drop-down spots and
 	// arrow, or its link's spot.
 	const auto mark = [&](int32_t from, int32_t& to) {
-		if (surface.draw_dropdown() && to - from > 0) {
-			const DrawingFont font = font_or_first(surface, surface.draw_style());
+		if (surface->draw_dropdown && to - from > 0) {
+			DrawingFont* font = font_or_first(surface, surface->draw_style);
 			if (font)
-				surface_add_dropdown_spot(surface, surface.dropdown(), 1, from, y, to - from, line_height(font));
-			if (surface.draw_dropdown() != 2) return;
-			surface.draw_dropdown() = 0;
-			const Sprite arrow = *surface.dropdown_arrow();
+				surface_add_dropdown_spot(surface, surface->dropdown, 1, from, y, to - from, line_height(font));
+			if (surface->draw_dropdown != 2) return;
+			surface->draw_dropdown = 0;
+			Sprite* arrow = &*surface->dropdown_arrow;
 			if (!font || !arrow || dropdown_list()) return;
-			sprite_draw(arrow, surface, to, y, Palette::none());
+			sprite_draw(arrow, surface, to, y, nullptr);
 			const int32_t left = to;
-			to = static_cast<int32_t>(static_cast<uint32_t>(to) + static_cast<uint32_t>(arrow.width().get()));
-			surface_add_dropdown_spot(surface, surface.dropdown(), 0, left, y, to - left, line_height(font));
-		} else if (surface.draw_style() == 3 && static_cast<int32_t>(surface.link_count()) < 0x28) {
-			const DrawingFont font = font_or_first(surface, 3);
+			to = static_cast<int32_t>(static_cast<uint32_t>(to) + static_cast<uint32_t>(arrow->width));
+			surface_add_dropdown_spot(surface, surface->dropdown, 0, left, y, to - left, line_height(font));
+		} else if (surface->draw_style == 3 && static_cast<int32_t>(surface->link_count) < 0x28) {
+			DrawingFont* font = font_or_first(surface, 3);
 			if (!font) return;
-			civ3::ui::region_map_add(surface.link_spots(), static_cast<int32_t>(surface.link_count() - 1), 0, from, y, to - from, line_height(font), civ3::gaddr<const char>(nullptr));
+			civ3::ui::region_map_add(&surface->link_spots, static_cast<int32_t>(surface->link_count - 1), 0, from, y, to - from, line_height(font), civ3::gaddr<const char>(nullptr));
 		}
 	};
 
 	// Where the original reads past the text's end (below), the run ends
 	// there: what follows is not the game's.
-	const gaddr<const char> end = text + static_cast<uint32_t>(std::strlen(civ3::chars(text)));
+	const gaddr<const char> end = text + static_cast<int32_t>(std::strlen(civ3::chars(text)));
 	// `from`: where this pass's piece starts, which is marked, or none.
 	const auto ended = [&](const int32_t* from) {
 		if (from) mark(*from, x);
-		surface.draw_dropdown() = 0;
-		surface.tag() = 0;
+		surface->draw_dropdown = 0;
+		surface->tag = 0;
 		return static_cast<uint32_t>(x);
 	};
 
 	gaddr<const char> start = text;
 	for (;;) {
 		const auto scan = [&] {
-			if (surface.draw_dropdown() == 1) return text_scan_dropdown_boundary(start, count.ptr());
-			if (surface.draw_style() == 3) return text_scan_link_boundary(start, count.ptr());
+			if (surface->draw_dropdown == 1) return text_scan_dropdown_boundary(start, count.ptr());
+			if (surface->draw_style == 3) return text_scan_link_boundary(start, count.ptr());
 			return text_scan_draw_boundary(start, count.ptr());
 		};
 		gaddr<const char> at;
@@ -250,29 +250,29 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 		// The mark: the style after it, and the tag or drop-down it opens.
 		const char* mark_text = civ3::chars(at);
 		const uint8_t ch = static_cast<uint8_t>(*mark_text);
-		uint32_t next = surface.draw_style();
+		uint32_t next = surface->draw_style;
 		bool literal = false;
 		switch (ch) {
-		case '=': surface.tag() = 2; break;
+		case '=': surface->tag = 2; break;
 		case '$':
 			if (!std::strncmp(mark_text, "$LINK<", 6)) {
-				surface.link_count() += 1;
-				surface.tag() = 1;
+				surface->link_count += 1;
+				surface->tag = 1;
 				next = 3;
-				if (static_cast<int32_t>(surface.link_count()) > 0x28)
+				if (static_cast<int32_t>(surface->link_count) > 0x28)
 					platform::dialog::message(civ3::host_text(::source_literals::str_links_limit.ptr()), civ3::host_text(::civ3::source_literals::str_warning.ptr()));
 			} else if (!std::strncmp(mark_text, "$DROPDOWN", 9)) {
-				surface.draw_dropdown() = 1;
+				surface->draw_dropdown = 1;
 			} else if (!std::strncmp(mark_text, "$DROPLINK", 9)) {
-				surface.draw_dropdown() = 1;
+				surface->draw_dropdown = 1;
 				next = 3;
 			} else {
 				literal = true;
 			}
 			break;
 		case '~':
-			if (surface.draw_dropdown() == 1) {
-				surface.draw_dropdown() = 2;
+			if (surface->draw_dropdown == 1) {
+				surface->draw_dropdown = 2;
 				next = 0;
 			} else {
 				literal = true;
@@ -295,16 +295,16 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 		}
 
 		const int32_t from = x;
-		if (surface.draw_dropdown() == 2) {
-			if (dropdown_list() && surface.delegate_window()) {
-				surface.delegate_window();
-				const Picker picker = dropdown_list();
+		if (surface->draw_dropdown == 2) {
+			if (dropdown_list() && surface->delegate_window()) {
+				surface->delegate_window();
+				Picker* picker = dropdown_list();
 				const gaddr<const char> name = ui::picker_selected_text(picker);
 				const int32_t width =
 					std::max<int32_t>(static_cast<int32_t>(surface_text_width(surface, name)) + 30, 200);
-				ui::picker_create(picker, x, y, width, 0x138, Window(surface.delegate_window().as<Window>()), 7);
-				const DrawingFont none = DrawingFont::none();
-				surface_set_font(picker.field().form().surface(), *surface.fonts()[surface.draw_style()], none, none, none);
+				ui::picker_create(picker, x, y, width, 0x138, civ3::cast<Window*>(surface->delegate_window()), 7);
+				DrawingFont* none = nullptr;
+				surface_set_font(&picker->field.form.surface, surface->fonts[surface->draw_style], none, none, none);
 				ui::picker_reset(dropdown_list());
 				x = static_cast<int32_t>(static_cast<uint32_t>(x) + ui::picker_field_width(picker));
 			}
@@ -315,17 +315,17 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 		// Past the mark: the rest of `$LINK<` or `$DROPDOWN` and the
 		// drop-down's digit (read after each mark while in one), and a
 		// link's target, which ends the link.
-		const uint32_t tag = surface.tag();
+		const uint32_t tag = surface->tag;
 		if (tag == 1) {
 			at += 5;
 			remaining -= 5;
-		} else if (surface.draw_dropdown() == 1) {
+		} else if (surface->draw_dropdown == 1) {
 			at += 9;
 			remaining -= 9;
 			// A mark inside a drop-down's label skips nine bytes too, which
 			// can pass the text's end.
 			if (at > end) return ended(&from);
-			surface.dropdown() = static_cast<int8_t>(static_cast<uint8_t>(civ3::chars(at)[0])) - '0';
+			surface->dropdown = static_cast<int8_t>(static_cast<uint8_t>(civ3::chars(at)[0])) - '0';
 		}
 		if (at >= end) return ended(&from);
 		start = at + 1;
@@ -333,19 +333,19 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 			const char* target_data = civ3::chars(start);
 			if (const char* close = std::strchr(target_data, '>')) {
 				const gaddr<const char> end = start + static_cast<int32_t>(close - target_data);
-				const uint32_t links = surface.link_count();
+				const uint32_t links = surface->link_count;
 				if (static_cast<int32_t>(links) < 0x28) {
 					// The index is the count less one: the arrays' dword before their first is 0x110's.
-					const Field<int32_t> target = surface.link_targets()[links - 1];
-					const civ3::proxy_t<civ3::gaddr<char>> name_at = surface.link_names()[links - 1];
+					int32_t& target = surface->link_targets[static_cast<int32_t>(links - 1)];
+					civ3::gaddr<char>& name_at = surface->link_names[static_cast<int32_t>(links - 1)];
 					const auto first = static_cast<uint8_t>(target_data[0]);
 					if (first >= '0' && first <= '9') {
-						target.set(civ3::crt::read_decimal(start));
+						target = civ3::crt::read_decimal(start);
 					} else {
 						const uint32_t length = static_cast<uint32_t>(end - start);
-						target.set(-1);
+						target = -1;
 						const civ3::gaddr<void> name = civ3::crt::malloc(length + 1);
-						name_at.set(name.as<char>());
+						name_at = name.as<char>();
 						if (name) {
 							char* const copied = civ3::chars(name.as<char>());
 							std::memcpy(copied, target_data, length);
@@ -357,11 +357,11 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 				start = end + 1;
 			}
 			next = 0;
-			surface.tag() = 0;
+			surface->tag = 0;
 		}
 
 		mark(from, x);
 		--remaining;
-		surface.draw_style() = next;
+		surface->draw_style = next;
 	}
 }

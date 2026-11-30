@@ -15,51 +15,24 @@ namespace jgl {
 using civ3::gaddr;
 
 // A PALETTEENTRY.
-struct PaletteEntryLayout {
+struct PaletteEntry {
 	uint8_t red, green, blue, flags;
-};
-static_assert(sizeof(PaletteEntryLayout) == 4);
-
-struct PaletteEntry : civ3::View<PaletteEntry, PaletteEntryLayout> {
-	using View::View;
 	CIV3_FIELDS(red, green, blue, flags)
 };
+static_assert(sizeof(PaletteEntry) == 4);
 
 struct Palette;
 
 // Exe palette wrapper: slot 0 creates the jgl Palette stored at +4.
-struct PaletteHolderLayout {
+struct PaletteHolder {
 	static constexpr bool partial = true;
 	civ3::vptr vtable;
-	civ3::gaddr<Palette> palette;
-};
-// Original PaletteHolderLayout.palette = 4.
-struct PaletteHolder : civ3::View<PaletteHolder, PaletteHolderLayout> {
-	using View::View;
+	Palette* palette;
 	CIV3_FIELDS(vtable, palette)
 	CIV3_VIRTUAL(create_palette, 0x00, uint32_t())
 };
+// Original PaletteHolder.palette = 4.
 
-struct PaletteLayout {
-	civ3::vptr vtable;
-	uint32_t unknown_04; // the constructor leaves it
-	// The LOGPALETTE that CreatePalette is given (0x1003d220).
-	uint16_t version;
-	uint16_t count;
-	civ3::embed<PaletteEntry> entries[256];
-	// Each entry as an RGB555 and as an RGB565 pixel.
-	uint16_t rgb555[256];
-	uint16_t rgb565[256];
-	// What the constructor is given (graphsy slot 0x78's argument).
-	civ3::gaddr<PaletteHolder> holder;
-	// A new number whenever the entries change (0x1003cfb0), and the number
-	// the tables were built for.
-	uint32_t serial;
-	uint32_t tables_serial;
-	// The QueryPerformanceCounter value the serial number is made from.
-	uint32_t counter_low;
-	uint32_t counter_high;
-};
 namespace palette_slot {
 inline constexpr uint32_t invalidate = 0x08; // (): no serial number
 inline constexpr uint32_t rgb555 = 0x18; // (): the address of its rgb555 table
@@ -67,8 +40,25 @@ inline constexpr uint32_t rgb565 = 0x1c; // (): the address of its rgb565 table
 inline constexpr uint32_t entry_rgb = 0x20; // (index): the address of jgl's triple of its red, green and blue
 } // namespace palette_slot
 
-struct Palette : civ3::View<Palette, PaletteLayout> {
-	using View::View;
+struct Palette {
+	civ3::vptr vtable;
+	uint32_t unknown_04; // the constructor leaves it
+	// The LOGPALETTE that CreatePalette is given (0x1003d220).
+	uint16_t version;
+	uint16_t count;
+	PaletteEntry entries[256];
+	// Each entry as an RGB555 and as an RGB565 pixel.
+	uint16_t rgb555[256];
+	uint16_t rgb565[256];
+	// What the constructor is given (graphsy slot 0x78's argument).
+	PaletteHolder* holder;
+	// A new number whenever the entries change (0x1003cfb0), and the number
+	// the tables were built for.
+	uint32_t serial;
+	uint32_t tables_serial;
+	// The QueryPerformanceCounter value the serial number is made from.
+	uint32_t counter_low;
+	uint32_t counter_high;
 	CIV3_FIELDS(vtable, unknown_04, version, count, entries, rgb555, rgb565, holder, serial, tables_serial,
 	            counter_low, counter_high)
 	CIV3_VIRTUAL(invalidate, palette_slot::invalidate, uint32_t())
@@ -76,7 +66,6 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	CIV3_VIRTUAL(rgb565_table, palette_slot::rgb565, civ3::gaddr<uint16_t>())
 	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, civ3::gaddr<uint8_t>(uint32_t))
 };
-
 // An RGBQUAD: blue first, as the system palette gives its colours.
 struct Rgbquad {
 	uint8_t blue;
@@ -100,18 +89,18 @@ JGL_LITERAL(system_colours_last, Rgbquad[10],
 
 namespace palette {
 uint32_t random_below(civ3::gaddr<uint32_t> seed, uint32_t n);
-uint32_t renew(Palette palette);
+uint32_t renew(Palette* palette);
 
 // Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
 // into `quads`, each reserved byte 0.
-void colour_table(Palette palette, civ3::gaddr<uint32_t> quads);
+void colour_table(Palette* palette, civ3::gaddr<uint32_t> quads);
 
 } // namespace palette
 
 } // namespace jgl
 
 namespace jgl::palette {
-Palette construct(Palette self, PaletteHolder holder);
-void destruct(Palette self);
+Palette* construct(Palette* self, PaletteHolder* holder);
+void destruct(Palette* self);
 }
 

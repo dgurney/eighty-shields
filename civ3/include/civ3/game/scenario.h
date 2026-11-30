@@ -33,7 +33,7 @@ namespace civ3 {
 
 // The VER# record, the first of a BIQ file, which the loader reads into the
 // scenario as it is in the file from its length on.
-struct BiqVersionLayout {
+struct BiqVersion {
 	uint32_t unread;                   // 0x000, of the record's length, the bytes not read
 	uint32_t unknown_4;                // 0x004
 	uint32_t unknown_8;                // 0x008
@@ -41,43 +41,35 @@ struct BiqVersionLayout {
 	uint32_t minor;                    // 0x010
 	FixedString<640> description;      // 0x014
 	FixedString<64> title;             // 0x294
-};
-static_assert(offsetof(BiqVersionLayout, unknown_4) == 0x004);
-static_assert(offsetof(BiqVersionLayout, unknown_8) == 0x008);
-static_assert(offsetof(BiqVersionLayout, major) == 0x00c);
-static_assert(offsetof(BiqVersionLayout, minor) == 0x010);
-static_assert(offsetof(BiqVersionLayout, description) == 0x014);
-static_assert(offsetof(BiqVersionLayout, title) == 0x294);
-static_assert(sizeof(BiqVersionLayout) == 0x2d4);
-
-struct BiqVersion : View<BiqVersion, BiqVersionLayout> {
-	using View::View;
 	CIV3_FIELDS(unread, unknown_4, unknown_8, major, minor, description, title)
 };
+static_assert(offsetof(BiqVersion, unknown_4) == 0x004);
+static_assert(offsetof(BiqVersion, unknown_8) == 0x008);
+static_assert(offsetof(BiqVersion, major) == 0x00c);
+static_assert(offsetof(BiqVersion, minor) == 0x010);
+static_assert(offsetof(BiqVersion, description) == 0x014);
+static_assert(offsetof(BiqVersion, title) == 0x294);
+static_assert(sizeof(BiqVersion) == 0x2d4);
 
 // The start of a BIQ file (after DCL decompression), where it is in guest
 // memory: a saved game's copy, or the scenario writer's file mapped. The
 // loader reads it field by field with fread.
-struct BiqHeaderLayout {
+struct BiqHeader {
 	uint32_t magic;                    // 0x00, Scenario::magic_bic, magic_bicx or magic_bicq
 	uint32_t section;                  // 0x04, "VER#"
 	int32_t count;                     // 0x08, 1
 	uint32_t length;                   // 0x0c, the record's: 0x2d0
 	uint8_t version_fields[0x2d0];     // 0x10, BiqVersion from its unknown_4 on
-};
-static_assert(offsetof(BiqHeaderLayout, section) == 0x04);
-static_assert(offsetof(BiqHeaderLayout, count) == 0x08);
-static_assert(offsetof(BiqHeaderLayout, length) == 0x0c);
-static_assert(offsetof(BiqHeaderLayout, version_fields) == 0x10);
-static_assert(sizeof(BiqHeaderLayout) == 0x2e0);
-
-struct BiqHeader : View<BiqHeader, BiqHeaderLayout> {
-	using View::View;
 	CIV3_FIELDS(magic, section, count, length)
 
 	// The record as the scenario keeps it: from the length on, it is the same.
-	BiqVersion version() const { return member_at<BiqVersion>(static_cast<uint32_t>(offsetof(Layout, length))); }
+	BiqVersion* version() const { return civ3::member_at<BiqVersion*>(*this, static_cast<uint32_t>(offsetof(BiqHeader, length))); }
 };
+static_assert(offsetof(BiqHeader, section) == 0x04);
+static_assert(offsetof(BiqHeader, count) == 0x08);
+static_assert(offsetof(BiqHeader, length) == 0x0c);
+static_assert(offsetof(BiqHeader, version_fields) == 0x10);
+static_assert(sizeof(BiqHeader) == 0x2e0);
 
 // The scenario object, 0x24f68 to 0x24f88 bytes. Its fields are declared up
 // to the start of the map, which it holds to its end. The section counts are
@@ -87,10 +79,10 @@ struct BiqHeader : View<BiqHeader, BiqHeaderLayout> {
 // at its start as they read the fields (a field only while enough is left),
 // GOVT's, TERR's and RACE's further in, and those of the map's sections and
 // GAME's in their file's argument slot.
-struct ScenarioLayout {
+struct Scenario {
 	static constexpr bool partial = true;
 
-	embed<DataIO> io;                  // 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
+	DataIO io;                  // 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
 	uint8_t rules_kind;                // 0x001c, the default rules it has: 1 conquests.biq's, 2 civ3F.bix's, 0 others
 	uint8_t default_rules_kind;        // 0x001d, the rules_kind of the default rules the load sequence loaded last
 	uint8_t loaded;                    // 0x001e, the last load sequence's load succeeded
@@ -137,32 +129,32 @@ struct ScenarioLayout {
 	int32_t unit_count;                // 0x08c0, UNIT
 	int32_t world_size_count;          // 0x08c4, WSIZ
 	int32_t transition_government;     // 0x08c8, the last GOVT record that is_transition, else -1
-	embed<BiqVersion> version;         // 0x08cc, VER#
+	BiqVersion version;         // 0x08cc, VER#
 	uint8_t old_format;                // 0x0ba0, a version before 12.03, or 12 terrains
 	uint8_t pad6[0xba4 - 0xba1];
-	gaddr<biq::Building> buildings;    // 0x0ba4
-	gaddr<biq::Citizen> citizens;      // 0x0ba8
-	gaddr<biq::City> cities;           // 0x0bac
-	gaddr<biq::Colony> colonies;       // 0x0bb0
-	gaddr<biq::Culture> cultures;      // 0x0bb4
-	gaddr<biq::Difficulty> difficulties; // 0x0bb8
-	gaddr<biq::Era> eras;              // 0x0bbc
-	gaddr<biq::Espionage> espionage;   // 0x0bc0
-	gaddr<biq::Experience> experience; // 0x0bc4
-	embed<biq::GameSetup> game_setup;  // 0x0bc8, GAME
-	gaddr<biq::Civilization> civilizations; // 0x3cc8
-	gaddr<biq::Resource> resources;    // 0x3ccc
-	gaddr<biq::Government> governments; // 0x3cd0
-	gaddr<biq::Leader> leaders;        // 0x3cd4
-	gaddr<biq::UnitType> unit_types;   // 0x3cd8
-	embed<biq::Rules> rules;           // 0x3cdc, RULE
-	gaddr<biq::StartLocation> start_locations; // 0x3e14
-	gaddr<biq::Tech> techs;            // 0x3e18
-	gaddr<biq::WorkerJob> worker_jobs; // 0x3e1c
-	gaddr<biq::Terrain> terrains;      // 0x3e20
-	gaddr<biq::Unit> units;            // 0x3e24
-	gaddr<biq::WorldSize> world_sizes; // 0x3e28
-	gaddr<biq::Flavors> flavors;       // 0x3e2c, the FLAV section's object
+	biq::Building* buildings;          // 0x0ba4
+	biq::Citizen* citizens;            // 0x0ba8
+	biq::City* cities;                 // 0x0bac
+	biq::Colony* colonies;             // 0x0bb0
+	biq::Culture* cultures;            // 0x0bb4
+	biq::Difficulty* difficulties;     // 0x0bb8
+	biq::Era* eras;                    // 0x0bbc
+	biq::Espionage* espionage;         // 0x0bc0
+	biq::Experience* experience;       // 0x0bc4
+	biq::GameSetup game_setup;         // 0x0bc8, GAME
+	biq::Civilization* civilizations;  // 0x3cc8
+	biq::Resource* resources;          // 0x3ccc
+	biq::Government* governments;      // 0x3cd0
+	biq::Leader* leaders;              // 0x3cd4
+	biq::UnitType* unit_types;         // 0x3cd8
+	biq::Rules rules;                  // 0x3cdc, RULE
+	biq::StartLocation* start_locations; // 0x3e14
+	biq::Tech* techs;                  // 0x3e18
+	biq::WorkerJob* worker_jobs;       // 0x3e1c
+	biq::Terrain* terrains;            // 0x3e20
+	biq::Unit* units;                  // 0x3e24
+	biq::WorldSize* world_sizes;       // 0x3e28
+	biq::Flavors* flavors;             // 0x3e2c, the FLAV section's object
 	// The game's own, after the BIQ data (0x0000 to 0x3e2f, whose base
 	// class has vtable 0x0066a654; the whole object's is 0x0066a63c).
 	int32_t screen_width;              // 0x3e30, the run's arguments (scenario::run)
@@ -170,12 +162,8 @@ struct ScenarioLayout {
 	uint8_t map_zoomed;                // 0x3e38, from the preferences' MapZoom
 	uint8_t pad7[0x3e3c - 0x3e39];
 	gaddr<uint8_t> explosion_palette;  // 0x3e3c, Art\ExplosionPalette.pcx's palette, which the interface's art loads
-	embed<Fighter> fighter;            // 0x3e40, the battle (civ3/include/civ3/game/fighter.h)
-	embed<Map> map;                    // 0x3e64
-};
-
-struct Scenario : View<Scenario, ScenarioLayout> {
-	using View::View;
+	Fighter fighter;            // 0x3e40, the battle (civ3/include/civ3/game/fighter.h)
+	Map map;                    // 0x3e64
 	CIV3_FIELDS(io, rules_kind, default_rules_kind, loaded, rules_file, biq_size, path, file, path_changed,
 	            unknown_331, from_saved_game, civ3_folder, ptw_folder, load_path, found, sections_loaded,
 	            default_citizen, lowest_culture_ratio, lowest_culture_ratio_index, default_government,
@@ -201,28 +189,28 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
 
 namespace biq {
-gaddr<char> researcher_name(Scenario s, uint32_t index);
-void resources_resize(Scenario s, int32_t count);
-uint32_t terrains_resize(Scenario s, int32_t count);
-uint32_t unit_types_resize(Scenario s, int32_t count);
-void resize_buildings(Scenario s, int32_t count);
-uint32_t resize_cities(Scenario s, int32_t count);
-void resize_citizens(Scenario s, int32_t count);
-uint32_t resize_civilizations(Scenario s, int32_t count);
-uint32_t resize_colonies(Scenario s, int32_t count);
-Word resize_cultures(Scenario s, int32_t count);
-Word resize_difficulties(Scenario s, int32_t count);
-Word resize_eras(Scenario s, int32_t count);
-Word resize_espionage(Scenario s, int32_t count);
-Word resize_experience(Scenario s, int32_t count);
-Word resize_governments(Scenario s, int32_t count);
-uint32_t resize_leaders(Scenario s, int32_t count);
-uint32_t resize_start_locations(Scenario s, int32_t count);
-void resize_techs(Scenario s, int32_t count);
-uint32_t resize_units(Scenario s, int32_t count);
-Word resize_worker_jobs(Scenario s, int32_t count);
-Word resize_world_sizes(Scenario s, int32_t count);
-void find_lowest_culture_ratio(Scenario s);
+gaddr<char> researcher_name(Scenario* s, uint32_t index);
+void resources_resize(Scenario* s, int32_t count);
+uint32_t terrains_resize(Scenario* s, int32_t count);
+uint32_t unit_types_resize(Scenario* s, int32_t count);
+void resize_buildings(Scenario* s, int32_t count);
+uint32_t resize_cities(Scenario* s, int32_t count);
+void resize_citizens(Scenario* s, int32_t count);
+uint32_t resize_civilizations(Scenario* s, int32_t count);
+uint32_t resize_colonies(Scenario* s, int32_t count);
+Word resize_cultures(Scenario* s, int32_t count);
+Word resize_difficulties(Scenario* s, int32_t count);
+Word resize_eras(Scenario* s, int32_t count);
+Word resize_espionage(Scenario* s, int32_t count);
+Word resize_experience(Scenario* s, int32_t count);
+Word resize_governments(Scenario* s, int32_t count);
+uint32_t resize_leaders(Scenario* s, int32_t count);
+uint32_t resize_start_locations(Scenario* s, int32_t count);
+void resize_techs(Scenario* s, int32_t count);
+uint32_t resize_units(Scenario* s, int32_t count);
+Word resize_worker_jobs(Scenario* s, int32_t count);
+Word resize_world_sizes(Scenario* s, int32_t count);
+void find_lowest_culture_ratio(Scenario* s);
 }
 
 // Also in the tester, which keeps every address of the image at its

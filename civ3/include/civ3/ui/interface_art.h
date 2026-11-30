@@ -20,23 +20,21 @@ namespace civ3 {
 // era and by culture group for one per culture group; each string is
 // operator new's. A record no entry has, or whose entry is of none of the
 // kinds, keeps the constructor's -1s and null arrays.
-struct ImprovementArtLayout {
+struct ImprovementArt {
 	int32_t kind;                      // 0x00, single, by_era or by_culture; -1 none
 	int32_t number;                    // 0x04
 	int32_t unknown_08;                // 0x08, -1; 0 for a single picture [what: not known]
-	embed<Sprite> sprite;              // 0x0c
+	Sprite sprite;              // 0x0c
 	gaddr<gaddr<char>> small;          // 0x38
 	gaddr<gaddr<char>> large;          // 0x3c
-};
-struct ImprovementArt : View<ImprovementArt, ImprovementArtLayout> {
-	using View::View;
 	CIV3_FIELDS(kind, number, unknown_08, sprite, small, large)
 
-	static constexpr uint32_t size = sizeof(ImprovementArtLayout);
+	static const uint32_t size;
 	static constexpr int32_t single = 0, by_era = 1, by_culture = 2;
 	// The pictures of each by_culture record: one per culture group.
 	static constexpr uint32_t cultures = 5;
 };
+inline constexpr uint32_t ImprovementArt::size = sizeof(ImprovementArt);
 
 namespace ui {
 
@@ -91,30 +89,30 @@ void improvement_art_load(gaddr<const char> file);
 // unknown_08 -1, and for the three kinds its arrays of names of one, of the
 // scenario's eras and of the culture groups, null; an era's array is
 // allocated only where the scenario has eras.
-void improvement_art_init(ImprovementArt self, int32_t kind, int32_t number);
+void improvement_art_init(ImprovementArt* self, int32_t kind, int32_t number);
 // Its destructor (0x0054bac0): the names of its kind's arrays freed (one, the
 // scenario's eras' or the culture groups'), the arrays, then its sprite.
-void improvement_art_destruct(ImprovementArt self);
+void improvement_art_destruct(ImprovementArt* self);
 
 // A record's icon for `player` (0x0054bde0): the picture its path for the
 // player's era or culture group names (improvement_art_path), the large
 // one of 128 by 128 or the small one of 32 by 32, cut into its sprite,
 // which it returns. The surface it is read into is at its place in the
 // original's frame.
-Sprite improvement_art_load_icon(ImprovementArt self, int32_t player, bool large);
+Sprite* improvement_art_load_icon(ImprovementArt* self, int32_t player, bool large);
 // The path of an improvement's picture for a player (0x0054bcc0), its large
 // one with `large`: the empty text where it has none.
-gaddr<const char> improvement_art_path(ImprovementArt self, int32_t player, bool large);
+gaddr<const char> improvement_art_path(ImprovementArt* self, int32_t player, bool large);
 
 // The main screen's interface's art (0x00556670): Text\labels.txt's
 // #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of
 // art\interface and art\multiplayer it cuts into its sprites, each read
 // only where the scenario resolves it to another path than the one it read
 // last, but the game's end's and the console's buttons, read each time.
-void main_gui_load_art(MainGui self);
+void main_gui_load_art(MainGui* self);
 // The sprite of a worker job's (a TFRM record's) command button
 // (0x00558720), or none past the thirteen.
-Sprite main_gui_job_icon(MainGui self, int32_t job);
+Sprite* main_gui_job_icon(MainGui* self, int32_t job);
 
 } // namespace ui
 } // namespace civ3
@@ -128,6 +126,6 @@ void font_table_static_destroy();
 
 namespace civ3::ui {
 
-civ3::ImprovementArt improvement_art_construct(civ3::ImprovementArt art);
+civ3::ImprovementArt* improvement_art_construct(civ3::ImprovementArt* art);
 
 } // namespace civ3::ui

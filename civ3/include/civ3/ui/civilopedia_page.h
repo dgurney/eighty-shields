@@ -48,104 +48,104 @@ constexpr uint32_t black = 0x80000000, blue = 0x8000001f;
 constexpr uint32_t title_font = 1, heading_font = 2, text_font = 3;
 
 // A record's entry's record.
-inline proxy_t<gaddr<void>> record_at(CivilopediaEntry self) {
-	return civ3::cast<proxy_t<gaddr<void>>>(self.as<CivilopediaRecordEntry>().record_at());
+inline gaddr<void>& record_at(CivilopediaEntry* self) {
+	return civ3::cast<proxy_t<gaddr<void>>>(&civ3::cast<CivilopediaRecordEntry*>(self)->record_at);
 }
 
 // The domestic advisor's icons of a tile's yields, which the pages show
 // beside their numbers.
-inline Sprite commerce_icon() { return domestic_icons()[1]; }
-inline Sprite shield_icon() { return domestic_icons()[3]; }
-inline Sprite food_icon() { return domestic_icons()[5]; }
+inline Sprite* commerce_icon() { return &domestic_icons()[1]; }
+inline Sprite* shield_icon() { return &domestic_icons()[3]; }
+inline Sprite* food_icon() { return &domestic_icons()[5]; }
 
 // A resource's kind, as its entry's: asked of its record, a luxury first.
-inline int32_t resource_kind(biq::Resource r) {
+inline int32_t resource_kind(biq::Resource* r) {
 	if (civ3::biq::resource::is_luxury(r)) return CivilopediaEntry::luxury_resource;
 	return static_cast<uint8_t>(civ3::biq::resource::is_strategic(r)) ? CivilopediaEntry::strategic_resource
 	                                                                                      : CivilopediaEntry::bonus_resource;
 }
 
-inline biq::Resource resource(int32_t r) {
-	return the_scenario().resources()[r];
+inline biq::Resource* resource(int32_t r) {
+	return &the_scenario().resources[r];
 }
 
 // A page being drawn on the form's surface. Its calls go below `depth`,
 // under what its builder keeps in its frame.
 struct Page {
 		uint32_t depth;
-	Civilopedia pedia;
-	Surface surface;
+	Civilopedia* pedia;
+	Surface* surface;
 
 	Page(uint32_t below)
-	    : depth(below), pedia(the_civilopedia()), surface(pedia.form().surface()) {}
+	    : depth(below), pedia(&the_civilopedia()), surface(&pedia->form.surface) {}
 
-	Ptr<DrawingFont> font(uint32_t k) const { return pedia.fonts()[k]; }
-	int32_t baseline(uint32_t k) const { return font(k)->baseline_height(); }
-	uint32_t length(gaddr<char> text) const { return static_cast<uint32_t>(std::strlen(chars(text))); }
+	DrawingFont* font(uint32_t k) const { return pedia->fonts[static_cast<int32_t>(k)]; }
+	int32_t baseline(uint32_t k) const { return font(k)->baseline_height; }
+	uint32_t length(gaddr<char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); }
 
-	gaddr<char> label(uint32_t offset) const {
-		return civ3::engine::text_buffer_check_ptr(the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
+	gaddr<char> label(uint32_t offset) {
+		return civ3::engine::text_buffer_check_ptr(&the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	}
 	// The pages' colours are RGB555's: the originals ask jgl's IsRGB565
 	// (slot 0xb4) for each, even for black and for one of both formats,
 	// which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	void text_colour(uint32_t rgb) const {
+	void text_colour(uint32_t rgb) {
 		engine::surface_set_style0(surface, rgb, ~0u, 2, 2);
 	}
-	void link_colour(uint32_t rgb) const {
+	void link_colour(uint32_t rgb) {
 		engine::surface_set_style1(surface, rgb, ~0u, 2, 2);
 	}
 	// The text's font and its three styles.
-	void text_fonts() const {
+	void text_fonts() {
 		const uint32_t first = text_font;
-		civ3::engine::surface_set_font(surface, *font(first), *font(first + 1), *font(first + 2), *font(first + 3));
+		civ3::engine::surface_set_font(surface, font(first), font(first + 1), font(first + 2), font(first + 3));
 	}
 	// Blue links (the colour made from its parts) in the text's fonts.
-	void blue_links() const {
+	void blue_links() {
 		link_colour(engine::color_from_rgb(0, 0, 0xff));
 		text_fonts();
 	}
 	// The same, the colour as it is.
-	void plain_blue_links() const {
+	void plain_blue_links() {
 		link_colour(blue);
 		text_fonts();
 	}
 
-	void draw_sprite(Sprite sprite, int32_t x, int32_t y) const {
-		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette(0));
+	void draw_sprite(Sprite* sprite, int32_t x, int32_t y) {
+		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	}
 	// One of the pages' cover-ups, over what the page has nothing of.
-	void cover(uint32_t k) const { draw_sprite(civilopedia_covers()[k], -0xac, -0xb); }
+	void cover(uint32_t k) { draw_sprite(&civilopedia_covers()[static_cast<int32_t>(k)], -0xac, -0xb); }
 	// A text in a font, and in the surface's, where there is one.
-	void text_in(DrawingFont f, gaddr<char> text, int32_t x, int32_t y) const {
+	void text_in(DrawingFont* f, gaddr<char> text, int32_t x, int32_t y) {
 		if (text)
 			engine::surface_draw_text_at(surface, f, gaddr<const char>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
 	}
-	void text(gaddr<char> text, int32_t x, int32_t y) const {
+	void text(gaddr<char> text, int32_t x, int32_t y) {
 		if (text)
 			engine::surface_draw_text(surface, gaddr<const char>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
 	}
-	void text_right(gaddr<char> text, int32_t x, int32_t y) const {
+	void text_right(gaddr<char> text, int32_t x, int32_t y) {
 		engine::surface_draw_text_right(surface, gaddr<const char>(text), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(length(text)));
 	}
 	// A text on one line of a width from (x, y): the y after it.
-	int32_t fitted(gaddr<char> text, int32_t x, int32_t y, int32_t width) const {
+	int32_t fitted(gaddr<char> text, int32_t x, int32_t y, int32_t width) {
 		return static_cast<int32_t>(engine::surface_draw_text_fit(surface, gaddr<const char>(text), x, y, width));
 	}
-	int32_t text_width(gaddr<char> text) const {
+	int32_t text_width(gaddr<char> text) {
 		return static_cast<int32_t>(engine::surface_text_width(surface, gaddr<const char>(text)));
 	}
 	// A text wrapped to a width from (x, y): the y after it.
-	int32_t wrapped(gaddr<char> text, int32_t x, int32_t y, int32_t width) const {
+	int32_t wrapped(gaddr<char> text, int32_t x, int32_t y, int32_t width) {
 		return static_cast<int32_t>(engine::surface_draw_wrapped_at(surface, gaddr<const char>(text), x, y, width));
 	}
 	// An entry's paragraphs down the page from (x, y): each wrapped, or
 	// fitted where it starts with '^', without it unless `keep_caret`. The y
 	// after them.
-	int32_t paragraphs_from(int32_t x, int32_t y, proxy_t<gaddr<gaddr<const char>>> lines, Field<int32_t> count,
-	                        bool keep_caret) const {
+	int32_t paragraphs_from(int32_t x, int32_t y, gaddr<gaddr<const char>> lines, int32_t& count,
+	                        bool keep_caret) {
 		for (int32_t i = 0; i < count; ++i) {
-			const gaddr<const char> line = lines[i].get();
+			const gaddr<const char> line = lines[i];
 			const bool caret = static_cast<uint8_t>(chars(line)[0]) == '^';
 			const gaddr<const char> text = caret && !keep_caret ? line + 1 : line;
 			y = caret ? fitted(text.as<char>(), x, y, 0x1a3) : wrapped(text.as<char>(), x, y, 0x1a3);
@@ -153,65 +153,65 @@ struct Page {
 		return y;
 	}
 	// The same from the page's top.
-	void paragraphs(proxy_t<gaddr<gaddr<const char>>> lines, Field<int32_t> count, bool keep_caret = false,
-	                int32_t x = 0x36) const {
+	void paragraphs(gaddr<gaddr<const char>> lines, int32_t& count, bool keep_caret = false,
+	                int32_t x = 0x36) {
 		paragraphs_from(x, 0x77, lines, count, keep_caret);
 	}
 
 	// "<label>: <number>".
-	void format_number(uint32_t label_offset, int32_t v) const {
+	void format_number(uint32_t label_offset, int32_t v) {
 		civ3::temp_str()[0] = 0;
 		const gaddr<const char> name = label(label_offset);
 		civ3::crt::format(civ3::temp_str().ptr(), str_label_number.ptr(), civ3::crt::string_arg(name), static_cast<int32_t>(static_cast<uint32_t>(v)));
 	}
 	// "<label>: " and a link named after the entry at `place`.
-	void format_link(uint32_t label_offset, int32_t place) const {
+	void format_link(uint32_t label_offset, int32_t place) {
 		civ3::temp_str()[0] = 0;
 		const gaddr<const char> name = label(label_offset);
-		civ3::crt::format(civ3::temp_str().ptr(), str_label_link.ptr(), civ3::crt::string_arg(name), civ3::crt::string_arg(pedia.entry(place).name().ptr()), static_cast<int32_t>(static_cast<uint32_t>(place)));
+		civ3::crt::format(civ3::temp_str().ptr(), str_label_link.ptr(), civ3::crt::string_arg(name), civ3::crt::string_arg(pedia->entry(place)->name.ptr()), static_cast<int32_t>(static_cast<uint32_t>(place)));
 	}
 	// An icon after temp_str's text, which starts at `x`, in the middle of
 	// a line of the text's font at `y`.
-	void icon_after_text(Sprite icon, int32_t x, int32_t y) const {
-		const int32_t at = baseline(text_font) / 2 - icon.height() / 2 + y;
+	void icon_after_text(Sprite* icon, int32_t x, int32_t y) {
+		const int32_t at = baseline(text_font) / 2 - icon->height / 2 + y;
 		draw_sprite(icon, text_width(civ3::temp_str().ptr()) + x, at);
 	}
 
 	// The entry at `place` shown as a link at (x, y), its small picture and
 	// its name, in a style of civilopedia_entry_draw_link's.
-	void draw_link(int32_t place, int32_t x, int32_t y, int32_t style = 0) const {
-		civilopedia_entry_draw_link(pedia.entry(place), x, y, style);
+	void draw_link(int32_t place, int32_t x, int32_t y, int32_t style = 0) {
+		civilopedia_entry_draw_link(pedia->entry(place), x, y, style);
 	}
 	// The picture's place made a link to the entry, one more of the
 	// surface's. The page takes a link more than the surface has targets
 	// for (0x28), so its last target is written over the first link's name.
-	void add_link(int32_t place, int32_t x, int32_t y) const {
-		if (static_cast<int32_t>(surface.link_count()) > 0x28) {
+	void add_link(int32_t place, int32_t x, int32_t y) {
+		if (static_cast<int32_t>(surface->link_count) > 0x28) {
 			platform::dialog::message(civ3::host_text(str_links_limit.ptr()), civ3::host_text(civ3::source_literals::str_warning.ptr()));
 			return;
 		}
-		surface.link_targets()[surface.link_count()] = place;
-		region_map_add(surface.link_spots(), static_cast<int32_t>(surface.link_count()), 0, x, y, 0x24, 0x24, gaddr<const char>(nullptr));
-		++surface.link_count();
+		surface->link_targets[surface->link_count] = place;
+		region_map_add(&surface->link_spots, static_cast<int32_t>(surface->link_count), 0, x, y, 0x24, 0x24, gaddr<const char>(nullptr));
+		++surface->link_count;
 	}
-	void link_at(int32_t place, int32_t x, int32_t y, int32_t style = 0) const {
+	void link_at(int32_t place, int32_t x, int32_t y, int32_t style = 0) {
 		draw_link(place, x, y, style);
 		add_link(place, x, y);
 	}
 
 	// The bar of the entry's kind, and its name on it at `y` in the title's
 	// colour.
-	void bar(CivilopediaEntry self) const { draw_sprite(pedia.bars()[self.kind()], 0x1a, 0x3c); }
-	void title(CivilopediaEntry self, uint32_t colour, int32_t y) const {
+	void bar(CivilopediaEntry* self) { draw_sprite(&pedia->bars[self->kind], 0x1a, 0x3c); }
+	void title(CivilopediaEntry* self, uint32_t colour, int32_t y) {
 		text_colour(colour);
-		text_in(*font(title_font), self.name().ptr(), 0x33, y);
+		text_in(font(title_font), self->name.ptr(), 0x33, y);
 		text_colour(black);
 	}
 	// The page's head: the bar, the entry's large picture and its name at
 	// `name_y`.
-	void head(CivilopediaEntry self, uint32_t colour, int32_t name_y = 0x43) const {
+	void head(CivilopediaEntry* self, uint32_t colour, int32_t name_y = 0x43) {
 		bar(self);
-		self.draw_picture(0x20a, 0x30);
+		self->draw_picture(0x20a, 0x30);
 		title(self, colour, name_y);
 	}
 
@@ -219,9 +219,9 @@ struct Page {
 	// yet (-1): the key's section, without its first line for a kind of 0,
 	// and DESC_<key>'s. `reader` and `key` are the builder's frame's text
 	// reader and buffer for the key.
-	void read_texts(CivilopediaEntry self, TextReader reader, gaddr<char> key) const {
-		if (self.line_count() != -1 && self.more_count() != -1) return;
-		const gaddr<char> file = pedia.texts().ptr();
+	void read_texts(CivilopediaEntry* self, TextReader* reader, gaddr<char> key) const {
+		if (self->line_count != -1 && self->more_count != -1) return;
+		const gaddr<char> file = pedia->texts.ptr();
 		const auto read = [&](gaddr<char> section, gaddr<gaddr<gaddr<const char>>> lines, gaddr<int32_t> count,
 		                      bool skip_first) {
 			civilopedia_entry_read_text(gaddr<const char>(file), gaddr<const char>(section), reader, lines.as<uint32_t>(), count, skip_first);
@@ -229,20 +229,20 @@ struct Page {
 		civ3::engine::text_reader_construct(reader);
 		engine::text_reader_init(reader, 0x400);
 		civ3::engine::text_reader_open(reader, file, gaddr<const char>(nullptr));
-		if (self.line_count() == -1) read(self.key().ptr(), self.lines().ptr(), self.line_count().ptr(), self.kind() == 0);
-		if (self.more_count() == -1) {
+		if (self->line_count == -1) read(self->key.ptr(), &self->lines, &self->line_count, self->kind == 0);
+		if (self->more_count == -1) {
 			std::memmove(chars(key), "DESC_", 6);
-			cstr::copy(chars(key) + 5, self.key().view());
-			read(key, self.more_lines().ptr(), self.more_count().ptr(), false);
+			cstr::copy(chars(key) + 5, self->key.view());
+			read(key, &self->more_lines, &self->more_count, false);
 		}
-		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 	}
 	// Whether none of the text's lines has something to show: a printable
 	// character that is no mark of the text's.
-	bool blank(CivilopediaEntry self) const {
-		for (int32_t i = 0; i < self.line_count(); ++i) {
-			const gaddr<const char> line = self.lines()[i].get();
+	bool blank(CivilopediaEntry* self) {
+		for (int32_t i = 0; i < self->line_count; ++i) {
+			const gaddr<const char> line = self->lines[i];
 			if (!line) continue;
 			const uint32_t n = length(line.as<char>());
 			for (uint32_t k = 0; k < n; ++k) {
@@ -253,7 +253,7 @@ struct Page {
 		return true;
 	}
 	// Whether the page shows the second text rather than the entry's facts.
-	static bool describes(CivilopediaEntry self) { return self.shown_more() && self.more_count() != 0; }
+	static bool describes(CivilopediaEntry* self) { return self->shown_more && self->more_count != 0; }
 };
 
 // The frame of a page's builder: its text reader and, 0x40 or 0x50 bytes
@@ -261,18 +261,18 @@ struct Page {
 constexpr uint32_t reader_at = 0x228;
 
 // `self` put first in the list of what the entry at `place` allows.
-inline void allow(CivilopediaEntry self, int32_t place) {
-	const CivilopediaEntry needed = the_civilopedia().entry(place);
-	const int32_t mine = self.place();
-	const CivilopediaAllowed added = CivilopediaAllowed(crt::operator_new(sizeof(CivilopediaAllowed::Layout)).as<CivilopediaAllowed>());
-	added.entry() = mine;
-	added.next().set(needed.allowed().get());
-	needed.allowed().set(added);
-	++needed.allowed_count();
+inline void allow(CivilopediaEntry* self, int32_t place) {
+	CivilopediaEntry* needed = the_civilopedia().entry(place);
+	const int32_t mine = self->place;
+	CivilopediaAllowed* added = civ3::cast<CivilopediaAllowed*>(crt::operator_new(sizeof(CivilopediaAllowed)));
+	added->entry = mine;
+	added->next = needed->allowed;
+	needed->allowed = added;
+	++needed->allowed_count;
 }
 // The same in the list of a kind's `index`th record's entry, where the
 // record is one (not -1) and has an entry.
-inline void allow_by(CivilopediaEntry self, int32_t kind, int32_t index) {
+inline void allow_by(CivilopediaEntry* self, int32_t kind, int32_t index) {
 	if (index == -1) return;
 	const int32_t place = the_civilopedia().link(kind, index);
 	if (place != -1) allow(self, place);
@@ -280,31 +280,31 @@ inline void allow_by(CivilopediaEntry self, int32_t kind, int32_t index) {
 
 // An entry's lines and their arrays freed, its text's then its second
 // text's.
-inline void free_texts(CivilopediaEntry self) {
+inline void free_texts(CivilopediaEntry* self) {
 	const auto free = [&](gaddr<const void> block) { crt::operator_delete(block.as<void>()); };
-	const auto free_paragraphs = [&](proxy_t<gaddr<gaddr<const char>>> lines, Field<int32_t> count) {
+	const auto free_paragraphs = [&](gaddr<gaddr<const char>>& lines, int32_t& count) {
 		if (!lines) return;
-		for (int32_t i = 0; i < count; ++i) free(lines[i].get());
-		free(lines.get());
+		for (int32_t i = 0; i < count; ++i) free(lines[i]);
+		free(lines);
 		lines = nullptr;
 	};
-	free_paragraphs(self.lines(), self.line_count());
-	free_paragraphs(self.more_lines(), self.more_count());
+	free_paragraphs(self->lines, self->line_count);
+	free_paragraphs(self->more_lines, self->more_count);
 }
 // Its list of what it allows freed.
-inline void free_allowed(CivilopediaEntry self) {
-	while (const CivilopediaAllowed first = *self.allowed()) {
-		self.allowed().set(first.next().get());
-		crt::operator_delete(first.ptr());
+inline void free_allowed(CivilopediaEntry* self) {
+	while (CivilopediaAllowed* first = &*self->allowed) {
+		self->allowed = first->next;
+		crt::operator_delete(first);
 	}
 }
 // An entry's end: its texts and its list of what it allows freed; `vtable`
 // its class's while it does, then the base's.
-inline void destruct(CivilopediaEntry self, Vtable vtable) {
-	self.vtable() = vtable;
+inline void destruct(CivilopediaEntry* self, Vtable vtable) {
+	self->vtable = vtable;
 	free_texts(self);
 	free_allowed(self);
-	self.vtable() = CIV3_VTABLE(civilopedia_entry_vtable);
+	self->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
 }
 
 // The frame of a picture's drawing: the surface its file is read into and
@@ -314,68 +314,68 @@ constexpr uint32_t icon_depth = 0x300;
 
 // A picture file read whole into `sprite` through `surface`: its height
 // asked first, none without the surface's jgl surface.
-inline void cut_whole(Surface surface, Sprite sprite, gaddr<const char> name) {
-	const gaddr<char> path = paths::scenario_resolve(the_scenario(), name, true);
-	civ3::engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 1);
-	const auto jgl = [&] { return engine::WindowSurface(surface.jgl_surface().get().as<engine::WindowSurface>()); };
-	const uint32_t height = jgl() ? jgl().height() : 0;
-	const uint32_t width = jgl() ? jgl().width() : 0;
+inline void cut_whole(Surface* surface, Sprite* sprite, gaddr<const char> name) {
+	const gaddr<char> path = paths::scenario_resolve(&the_scenario(), name, true);
+	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
+	const auto jgl = [&] { return civ3::cast<engine::WindowSurface*>(surface->jgl_surface); };
+	const uint32_t height = jgl() ? jgl()->height() : 0;
+	const uint32_t width = jgl() ? jgl()->width() : 0;
 	engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 }
 
 // The frame's sprite's end as the compiler wrote it for one that is a
 // local: its class's vtable back, then its release.
-inline void end_sprite(Sprite sprite) {
-	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
+inline void end_sprite(Sprite* sprite) {
+	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }
 
 // A picture file drawn whole at (x, y) of `target`, read through a surface
 // of `side` pixels square.
-inline void draw_file_sized(gaddr<const char> name, uint32_t side, Surface target, int32_t x, int32_t y) {
-	Surface::Layout surface_storage{};
-	const Surface surface = local_view<Surface>(surface_storage);
-	Sprite::Layout sprite_storage{};
-	const Sprite sprite = local_view<Sprite>(sprite_storage);
+inline void draw_file_sized(gaddr<const char> name, uint32_t side, Surface* target, int32_t x, int32_t y) {
+	Surface surface_storage{};
+	Surface* surface = local_view<Surface>(surface_storage);
+	Sprite sprite_storage{};
+	Sprite* sprite = local_view<Sprite>(sprite_storage);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(sprite);
 	civ3::engine::surface_init(surface, side, side, 0, 1, 0, 0);
 	cut_whole(surface, sprite, name);
-	civ3::engine::sprite_draw(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette(0));
+	civ3::engine::sprite_draw(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	civ3::engine::surface_release(surface);
 	civ3::engine::sprite_release(sprite);
 	end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);
 }
-inline void draw_file(gaddr<const char> name, Surface target, int32_t x, int32_t y) {
+inline void draw_file(gaddr<const char> name, Surface* target, int32_t x, int32_t y) {
 	draw_file_sized(name, 0x80, target, x, y);
 }
 
 // A sprite drawn to a square of `size` at (x, y) of `target`, scaled from
 // the longer of its sides.
-inline void draw_scaled(Sprite sprite, Surface target, int32_t x, int32_t y, uint32_t size) {
-	const int32_t height = sprite.height(), width = sprite.width();
-	engine::sprite_draw_scaled(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), size, size, static_cast<uint32_t>(std::max(height, width)), Palette(0));
+inline void draw_scaled(Sprite* sprite, Surface* target, int32_t x, int32_t y, uint32_t size) {
+	const int32_t height = sprite->height, width = sprite->width;
+	engine::sprite_draw_scaled(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), size, size, static_cast<uint32_t>(std::max(height, width)), nullptr);
 }
 
 // The form's surface, where the large pictures go, and a window's (none
 // of none), where the small ones go.
-inline Surface form_surface() { return the_civilopedia().form().surface(); }
+inline Surface* form_surface() { return &the_civilopedia().form.surface; }
 // A null form taken as a surface is the null surface.
-inline Surface window_surface(Form window) { return window ? window.surface() : window.as<Surface>(); }
+inline Surface* window_surface(Form* window) { return window ? &window->surface : civ3::cast<Surface*>(window); }
 
 // The square behind a small picture, in an RGB555 colour: the originals ask
 // jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
-inline void small_ground(Form window, int32_t x, int32_t y, uint32_t colour) {
+inline void small_ground(Form* window, int32_t x, int32_t y, uint32_t colour) {
 	engine::window_fill_rect(window, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, colour);
 }
 
 // An entry deleted: destructed by its class's `Destruct`, and freed where
 // `flags` say so.
-template <auto Destruct> CivilopediaEntry delete_entry(CivilopediaEntry self, uint32_t flags) {
+template <auto Destruct> CivilopediaEntry* delete_entry(CivilopediaEntry* self, uint32_t flags) {
 	Destruct(self);
-	if (flags & 1) crt::operator_delete(self.ptr());
+	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 

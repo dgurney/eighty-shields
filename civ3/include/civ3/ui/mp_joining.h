@@ -16,11 +16,11 @@
 namespace civ3 {
 
 // The popup (vtables 0x00666b50 and, of its surface, 0x00666b3c).
-struct MpJoiningLayout {
-	embed<Form> form;                  // 0x000
-	embed<Button> cancel_button;       // 0x574
-	embed<Sprite> cancel_sprites[3];   // 0xc48, the button's images
-	embed<UiRect> rect;                // 0xccc, the popup's place, centred on the screen
+struct MpJoining {
+	Form form;                  // 0x000
+	Button cancel_button;       // 0x574
+	Sprite cancel_sprites[3];   // 0xc48, the button's images
+	UiRect rect;                // 0xccc, the popup's place, centred on the screen
 	// The connect's state as the network layer gives it: above 0 while it
 	// goes on (the poll asks again, 0x0047b2b2), 0 once it connected and an
 	// error below 0 (DirectPlay's HRESULTs, 0x0049ad80).
@@ -37,9 +37,6 @@ struct MpJoiningLayout {
 	uint8_t connected;                 // 0xcec
 	uint8_t cancelled;                 // 0xced
 	uint8_t pad_cee[2];
-};
-struct MpJoining : View<MpJoining, MpJoiningLayout> {
-	using View::View;
 	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, connect, started, seconds, attempts, connected, cancelled)
 
 	// The seconds it waits for the connect.
@@ -52,43 +49,43 @@ namespace ui {
 // its vtables and no join tried. Its `this`. The static constructor
 // (0x0047aae0) constructs the global with it and gives atexit its
 // destructor (0x0047ab00).
-MpJoining mp_joining_construct(MpJoining self);
+MpJoining* mp_joining_construct(MpJoining* self);
 // The destructor (0x0047abb0): its vtables, its sprites', its button's
 // (inlined: its vtables, its members' and its base's) and its form's.
-void mp_joining_destruct(MpJoining self);
+void mp_joining_destruct(MpJoining* self);
 // The set-up (0x0047ac50): its window, centred on the screen over the main
 // screen; the cancel button's images from the Civilopedia's description
 // box, the button "Cancel" below the text; the clock started, connected
 // until it is not and nothing cancelled.
-void mp_joining_setup(MpJoining self);
+void mp_joining_setup(MpJoining* self);
 // The join of the lobby's game `game` (0x0047ae40), as `player`: the
 // players' records cleared, the network layer's join started, and the
 // popup set up and run. Whether it connected.
-uint8_t mp_joining_run_listed(MpJoining self, gaddr<const char> player, int32_t game);
+uint8_t mp_joining_run_listed(MpJoining* self, gaddr<const char> player, int32_t game);
 // The join of the session at the IPv4 address `ip` (0x0047afa0, its bytes
 // in order from the lowest), as `player`: the same, with the joins tried; a
 // join that neither connected nor was cancelled is called off and tried
 // again, a cancelled one called off. Whether it connected.
-uint8_t mp_joining_run_address(MpJoining self, gaddr<const char> player, uint32_t ip);
+uint8_t mp_joining_run_address(MpJoining* self, gaddr<const char> player, uint32_t ip);
 
 // The popup drawn (slot 0x58): its frame, its text and the seconds left.
-void mp_joining_draw(MpJoining self);
+void mp_joining_draw(MpJoining* self);
 // A key (slot 0x8c): ESC cancels. 1.
-int32_t mp_joining_on_key(MpJoining self, int32_t unused, int32_t key);
+int32_t mp_joining_on_key(MpJoining* self, int32_t unused, int32_t key);
 // A button's press (slot 0xd4): the popup ended, cancelled where it is the
 // cancel button's (0).
-void mp_joining_on_button(MpJoining self, int32_t id);
+void mp_joining_on_button(MpJoining* self, int32_t id);
 // A poll (slot 0x118): the seconds counted and drawn when they change; the
 // popup closed, not connected, once the time is up or the connect failed,
 // and connected once it did; then the network layer asked again while the
 // connect goes on. 1.
-int32_t mp_joining_poll(MpJoining self);
+int32_t mp_joining_poll(MpJoining* self);
 
 // The deleting destructor (its vtable's slot 0): the destructor, and the
 // memory freed where `flags` has 1. Its `this`. The same from its surface's
 // vtable (0x00666b3c, slot 0xc), the object 0x274 before the surface.
-MpJoining mp_joining_delete(MpJoining self, int32_t flags);
-MpJoining mp_joining_delete_from_surface(Surface surface, int32_t flags);
+MpJoining* mp_joining_delete(MpJoining* self, int32_t flags);
+MpJoining* mp_joining_delete_from_surface(Surface* surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

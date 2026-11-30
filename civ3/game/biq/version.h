@@ -12,9 +12,9 @@ namespace civ3::biq {
 class Version {
 public:
 	// Minor (as an unsigned dword) * 0.01f + major (signed).
-	explicit Version(const Scenario& s)
-	    : unrounded_(static_cast<double>(static_cast<int64_t>(s.version().minor().get())) * static_cast<double>(0.01f) +
-	                 static_cast<double>(static_cast<int32_t>(s.version().major().get()))),
+	explicit Version(Scenario* s)
+	    : unrounded_(static_cast<double>(static_cast<int64_t>(s->version.minor)) * static_cast<double>(0.01f) +
+	                 static_cast<double>(static_cast<int32_t>(s->version.major))),
 	      rounded_(static_cast<float>(unrounded_)) {}
 
 	// The version a caller computed, as a float (the GAME reader's argument).

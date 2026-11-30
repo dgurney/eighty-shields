@@ -7,18 +7,18 @@
 namespace civ3::engine {
 
 // 0x006033e0 confines the pointer only while the captured window's host has focus.
-uint32_t window_capture(Window window, UiRect requested) {
-	const UiRect bounds = capture_bounds();
+uint32_t window_capture(Window* window, UiRect* requested) {
+	UiRect* bounds = &capture_bounds();
 	if (requested) {
-		bounds.left() = requested.left();
-		bounds.top() = requested.top();
-		bounds.right() = requested.right();
-		bounds.bottom() = requested.bottom();
+		bounds->left = requested->left;
+		bounds->top = requested->top;
+		bounds->right = requested->right;
+		bounds->bottom = requested->bottom;
 	} else {
-		bounds.left() = window.area_left();
-		bounds.top() = window.area_top();
-		bounds.right() = window.area_right();
-		bounds.bottom() = window.area_bottom();
+		bounds->left = window->area_left;
+		bounds->top = window->area_top;
+		bounds->right = window->area_right;
+		bounds->bottom = window->area_bottom;
 		window_invalidate(window, bounds);
 	}
 	captured_window() = window;
@@ -28,8 +28,8 @@ uint32_t window_capture(Window window, UiRect requested) {
 	return platform::window::has_focus() ? platform::input::confine_cursor(true) : 0;
 }
 
-void window_release_capture(Window window) {
-	if (*captured_window() == window) {
+void window_release_capture(Window* window) {
+	if (captured_window() == window) {
 		platform::input::confine_cursor(false);
 		captured_window() = nullptr;
 	}

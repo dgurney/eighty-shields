@@ -30,14 +30,14 @@ private:
 // A few screen layouts exceed the Windows thread stack limit.
 template <class V> class ScratchView {
 public:
-	ScratchView() : object_(std::make_unique<typename V::Layout>()) {}
-	V view() const { return detail::Backing::at_storage<V>(object_.get()); }
-	operator V() const { return view(); }
-	V operator->() const { return view(); }
-	gaddr<V> ptr() const { return view().ptr(); }
+	ScratchView() : object_(std::make_unique<V>()) {}
+	V* view() const { return object_.get(); }
+	operator V*() const { return view(); }
+	V* operator->() const { return view(); }
+	V* ptr() const { return view(); }
 
 private:
-	std::unique_ptr<typename V::Layout> object_;
+	std::unique_ptr<V> object_;
 };
 
 class ScratchString {

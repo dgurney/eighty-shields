@@ -15,67 +15,67 @@ namespace {
 
 using namespace civ3;
 
-uint32_t surface(Surface object, uint32_t (*destroy)()) {
+uint32_t surface(Surface* object, uint32_t (*destroy)()) {
 	engine::surface_construct(object);
 	return platform::lifetime::on_exit(destroy);
 }
-uint32_t surface_destroy(Surface object) {
+uint32_t surface_destroy(Surface* object) {
 	engine::surface_destruct(object);
 	return 0u;
 }
 
 template <size_t N>
-uint32_t surfaces(Array<Surface, N> array, uint32_t (*destroy)()) {
-	crt::eh_vector_constructor_iterator(array.ptr(), Surface::size, N, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
+uint32_t surfaces(Surface (&array)[N], uint32_t (*destroy)()) {
+	crt::eh_vector_constructor_iterator(&array, Surface::size, N, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
 	return platform::lifetime::on_exit(destroy);
 }
 template <size_t N>
-uint32_t surfaces_destroy(Array<Surface, N> array) {
-	crt::eh_vector_destructor_iterator(array.ptr(), Surface::size, N, code_of<&engine::surface_destruct>());
+uint32_t surfaces_destroy(Surface (&array)[N]) {
+	crt::eh_vector_destructor_iterator(&array, Surface::size, N, code_of<&engine::surface_destruct>());
 	return 0;
 }
 
-uint32_t sprite(Sprite object, uint32_t (*destroy)()) {
+uint32_t sprite(Sprite* object, uint32_t (*destroy)()) {
 	engine::sprite_construct(object);
 	return platform::lifetime::on_exit(destroy);
 }
 // These initializers' matching destructors inline the sprite destructor.
-uint32_t sprite_destroy(Sprite object) {
-	object.vtable() = CIV3_VTABLE(sprite_vtable);
+uint32_t sprite_destroy(Sprite* object) {
+	object->vtable = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(object);
 	return 0u;
 }
 
 template <size_t N>
-uint32_t sprites(Array<Sprite, N> array, uint32_t (*destroy)()) {
-	crt::eh_vector_constructor_iterator(array.ptr(), Sprite::size, N, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+uint32_t sprites(Sprite (&array)[N], uint32_t (*destroy)()) {
+	crt::eh_vector_constructor_iterator(&array, Sprite::size, N, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 	return platform::lifetime::on_exit(destroy);
 }
 template <size_t N>
-uint32_t sprites_destroy(Array<Sprite, N> array) {
-	crt::eh_vector_destructor_iterator(array.ptr(), Sprite::size, N, code_of<&engine::sprite_destruct>());
+uint32_t sprites_destroy(Sprite (&array)[N]) {
+	crt::eh_vector_destructor_iterator(&array, Sprite::size, N, code_of<&engine::sprite_destruct>());
 	return 0;
 }
 
 } // namespace
 
 uint32_t civ3::ui::popup_border_centre_surface_initialize() {
-	return surface(civ3::art_assets::popup_border_centre_surface(), &popup_border_centre_surface_destroy);
+	return surface(&civ3::art_assets::popup_border_centre_surface(), &popup_border_centre_surface_destroy);
 }
 uint32_t civ3::ui::popup_border_centre_surface_destroy() {
-	return surface_destroy(civ3::art_assets::popup_border_centre_surface());
+	return surface_destroy(&civ3::art_assets::popup_border_centre_surface());
 }
 uint32_t civ3::ui::progress_frame_background_initialize() {
-	return surface(civ3::art_assets::progress_frame_background(), &progress_frame_background_destroy);
+	return surface(&civ3::art_assets::progress_frame_background(), &progress_frame_background_destroy);
 }
 uint32_t civ3::ui::progress_frame_background_destroy() {
-	return surface_destroy(civ3::art_assets::progress_frame_background());
+	return surface_destroy(&civ3::art_assets::progress_frame_background());
 }
 uint32_t civ3::ui::popup_background_surface_initialize() {
-	return surface(civ3::art_assets::popup_background_surface(), &popup_background_surface_destroy);
+	return surface(&civ3::art_assets::popup_background_surface(), &popup_background_surface_destroy);
 }
 uint32_t civ3::ui::popup_background_surface_destroy() {
-	return surface_destroy(civ3::art_assets::popup_background_surface());
+	return surface_destroy(&civ3::art_assets::popup_background_surface());
 }
 uint32_t civ3::ui::control_style_backgrounds_initialize() {
 	return surfaces(civ3::art_assets::control_style_backgrounds(), &control_style_backgrounds_destroy);
@@ -84,208 +84,208 @@ uint32_t civ3::ui::control_style_backgrounds_destroy() {
 	return surfaces_destroy(civ3::art_assets::control_style_backgrounds());
 }
 uint32_t civ3::ui::foreign_deals_sprite_initialize() {
-	return sprite(civ3::art_assets::foreign_deals_sprite(), &foreign_deals_sprite_destroy);
+	return sprite(&civ3::art_assets::foreign_deals_sprite(), &foreign_deals_sprite_destroy);
 }
 uint32_t civ3::ui::foreign_deals_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::foreign_deals_sprite());
+	return sprite_destroy(&civ3::art_assets::foreign_deals_sprite());
 }
 uint32_t civ3::ui::exit_box_sprite_initialize() {
-	return sprite(civ3::art_assets::exit_box_sprite(), &exit_box_sprite_destroy);
+	return sprite(&civ3::art_assets::exit_box_sprite(), &exit_box_sprite_destroy);
 }
 uint32_t civ3::ui::exit_box_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::exit_box_sprite());
+	return sprite_destroy(&civ3::art_assets::exit_box_sprite());
 }
 uint32_t civ3::ui::harbour_icon_initialize() {
-	return sprite(civ3::art_assets::harbour_icon(), &harbour_icon_destroy);
+	return sprite(&civ3::art_assets::harbour_icon(), &harbour_icon_destroy);
 }
 uint32_t civ3::ui::harbour_icon_destroy() {
-	return sprite_destroy(civ3::art_assets::harbour_icon());
+	return sprite_destroy(&civ3::art_assets::harbour_icon());
 }
 uint32_t civ3::ui::airport_icon_initialize() {
-	return sprite(civ3::art_assets::airport_icon(), &airport_icon_destroy);
+	return sprite(&civ3::art_assets::airport_icon(), &airport_icon_destroy);
 }
 uint32_t civ3::ui::airport_icon_destroy() {
-	return sprite_destroy(civ3::art_assets::airport_icon());
+	return sprite_destroy(&civ3::art_assets::airport_icon());
 }
 uint32_t civ3::ui::barracks_icon_initialize() {
-	return sprite(civ3::art_assets::barracks_icon(), &barracks_icon_destroy);
+	return sprite(&civ3::art_assets::barracks_icon(), &barracks_icon_destroy);
 }
 uint32_t civ3::ui::barracks_icon_destroy() {
-	return sprite_destroy(civ3::art_assets::barracks_icon());
+	return sprite_destroy(&civ3::art_assets::barracks_icon());
 }
 uint32_t civ3::ui::unit_oval_sprite_initialize() {
-	return sprite(civ3::art_assets::unit_oval_sprite(), &unit_oval_sprite_destroy);
+	return sprite(&civ3::art_assets::unit_oval_sprite(), &unit_oval_sprite_destroy);
 }
 uint32_t civ3::ui::unit_oval_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::unit_oval_sprite());
+	return sprite_destroy(&civ3::art_assets::unit_oval_sprite());
 }
 uint32_t civ3::ui::unit_oval_zoomed_out_sprite_initialize() {
-	return sprite(civ3::art_assets::unit_oval_zoomed_out_sprite(), &unit_oval_zoomed_out_sprite_destroy);
+	return sprite(&civ3::art_assets::unit_oval_zoomed_out_sprite(), &unit_oval_zoomed_out_sprite_destroy);
 }
 uint32_t civ3::ui::unit_oval_zoomed_out_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::unit_oval_zoomed_out_sprite());
+	return sprite_destroy(&civ3::art_assets::unit_oval_zoomed_out_sprite());
 }
 uint32_t civ3::ui::domestic_gold_icon_initialize() {
-	return sprite(civ3::art_assets::domestic_gold_icon(), &domestic_gold_icon_destroy);
+	return sprite(&civ3::art_assets::domestic_gold_icon(), &domestic_gold_icon_destroy);
 }
 uint32_t civ3::ui::domestic_gold_icon_destroy() {
-	return sprite_destroy(civ3::art_assets::domestic_gold_icon());
+	return sprite_destroy(&civ3::art_assets::domestic_gold_icon());
 }
 uint32_t civ3::ui::popup_border_bottom_initialize() {
-	return sprite(civ3::art_assets::popup_border_bottom(), &popup_border_bottom_destroy);
+	return sprite(&civ3::art_assets::popup_border_bottom(), &popup_border_bottom_destroy);
 }
 uint32_t civ3::ui::popup_border_bottom_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_bottom());
+	return sprite_destroy(&civ3::art_assets::popup_border_bottom());
 }
 uint32_t civ3::ui::popup_border_bottom_left_initialize() {
-	return sprite(civ3::art_assets::popup_border_bottom_left(), &popup_border_bottom_left_destroy);
+	return sprite(&civ3::art_assets::popup_border_bottom_left(), &popup_border_bottom_left_destroy);
 }
 uint32_t civ3::ui::popup_border_bottom_left_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_bottom_left());
+	return sprite_destroy(&civ3::art_assets::popup_border_bottom_left());
 }
 uint32_t civ3::ui::popup_border_bottom_right_initialize() {
-	return sprite(civ3::art_assets::popup_border_bottom_right(), &popup_border_bottom_right_destroy);
+	return sprite(&civ3::art_assets::popup_border_bottom_right(), &popup_border_bottom_right_destroy);
 }
 uint32_t civ3::ui::popup_border_bottom_right_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_bottom_right());
+	return sprite_destroy(&civ3::art_assets::popup_border_bottom_right());
 }
 uint32_t civ3::ui::popup_border_left_initialize() {
-	return sprite(civ3::art_assets::popup_border_left(), &popup_border_left_destroy);
+	return sprite(&civ3::art_assets::popup_border_left(), &popup_border_left_destroy);
 }
 uint32_t civ3::ui::popup_border_left_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_left());
+	return sprite_destroy(&civ3::art_assets::popup_border_left());
 }
 uint32_t civ3::ui::popup_border_right_initialize() {
-	return sprite(civ3::art_assets::popup_border_right(), &popup_border_right_destroy);
+	return sprite(&civ3::art_assets::popup_border_right(), &popup_border_right_destroy);
 }
 uint32_t civ3::ui::popup_border_right_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_right());
+	return sprite_destroy(&civ3::art_assets::popup_border_right());
 }
 uint32_t civ3::ui::popup_border_top_initialize() {
-	return sprite(civ3::art_assets::popup_border_top(), &popup_border_top_destroy);
+	return sprite(&civ3::art_assets::popup_border_top(), &popup_border_top_destroy);
 }
 uint32_t civ3::ui::popup_border_top_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_top());
+	return sprite_destroy(&civ3::art_assets::popup_border_top());
 }
 uint32_t civ3::ui::popup_border_top_left_initialize() {
-	return sprite(civ3::art_assets::popup_border_top_left(), &popup_border_top_left_destroy);
+	return sprite(&civ3::art_assets::popup_border_top_left(), &popup_border_top_left_destroy);
 }
 uint32_t civ3::ui::popup_border_top_left_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_top_left());
+	return sprite_destroy(&civ3::art_assets::popup_border_top_left());
 }
 uint32_t civ3::ui::popup_border_top_right_initialize() {
-	return sprite(civ3::art_assets::popup_border_top_right(), &popup_border_top_right_destroy);
+	return sprite(&civ3::art_assets::popup_border_top_right(), &popup_border_top_right_destroy);
 }
 uint32_t civ3::ui::popup_border_top_right_destroy() {
-	return sprite_destroy(civ3::art_assets::popup_border_top_right());
+	return sprite_destroy(&civ3::art_assets::popup_border_top_right());
 }
 uint32_t civ3::ui::progress_border_bottom_initialize() {
-	return sprite(civ3::art_assets::progress_border_bottom(), &progress_border_bottom_destroy);
+	return sprite(&civ3::art_assets::progress_border_bottom(), &progress_border_bottom_destroy);
 }
 uint32_t civ3::ui::progress_border_bottom_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_bottom());
+	return sprite_destroy(&civ3::art_assets::progress_border_bottom());
 }
 uint32_t civ3::ui::progress_border_bottom_left_initialize() {
-	return sprite(civ3::art_assets::progress_border_bottom_left(), &progress_border_bottom_left_destroy);
+	return sprite(&civ3::art_assets::progress_border_bottom_left(), &progress_border_bottom_left_destroy);
 }
 uint32_t civ3::ui::progress_border_bottom_left_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_bottom_left());
+	return sprite_destroy(&civ3::art_assets::progress_border_bottom_left());
 }
 uint32_t civ3::ui::progress_border_bottom_right_initialize() {
-	return sprite(civ3::art_assets::progress_border_bottom_right(), &progress_border_bottom_right_destroy);
+	return sprite(&civ3::art_assets::progress_border_bottom_right(), &progress_border_bottom_right_destroy);
 }
 uint32_t civ3::ui::progress_border_bottom_right_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_bottom_right());
+	return sprite_destroy(&civ3::art_assets::progress_border_bottom_right());
 }
 uint32_t civ3::ui::progress_border_top_initialize() {
-	return sprite(civ3::art_assets::progress_border_top(), &progress_border_top_destroy);
+	return sprite(&civ3::art_assets::progress_border_top(), &progress_border_top_destroy);
 }
 uint32_t civ3::ui::progress_border_top_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_top());
+	return sprite_destroy(&civ3::art_assets::progress_border_top());
 }
 uint32_t civ3::ui::progress_border_left_initialize() {
-	return sprite(civ3::art_assets::progress_border_left(), &progress_border_left_destroy);
+	return sprite(&civ3::art_assets::progress_border_left(), &progress_border_left_destroy);
 }
 uint32_t civ3::ui::progress_border_left_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_left());
+	return sprite_destroy(&civ3::art_assets::progress_border_left());
 }
 uint32_t civ3::ui::progress_border_right_initialize() {
-	return sprite(civ3::art_assets::progress_border_right(), &progress_border_right_destroy);
+	return sprite(&civ3::art_assets::progress_border_right(), &progress_border_right_destroy);
 }
 uint32_t civ3::ui::progress_border_right_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_right());
+	return sprite_destroy(&civ3::art_assets::progress_border_right());
 }
 uint32_t civ3::ui::progress_border_top_left_initialize() {
-	return sprite(civ3::art_assets::progress_border_top_left(), &progress_border_top_left_destroy);
+	return sprite(&civ3::art_assets::progress_border_top_left(), &progress_border_top_left_destroy);
 }
 uint32_t civ3::ui::progress_border_top_left_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_top_left());
+	return sprite_destroy(&civ3::art_assets::progress_border_top_left());
 }
 uint32_t civ3::ui::progress_border_top_right_initialize() {
-	return sprite(civ3::art_assets::progress_border_top_right(), &progress_border_top_right_destroy);
+	return sprite(&civ3::art_assets::progress_border_top_right(), &progress_border_top_right_destroy);
 }
 uint32_t civ3::ui::progress_border_top_right_destroy() {
-	return sprite_destroy(civ3::art_assets::progress_border_top_right());
+	return sprite_destroy(&civ3::art_assets::progress_border_top_right());
 }
 uint32_t civ3::ui::scroll_track_sprite_initialize() {
-	return sprite(scroll_track_sprite(), &scroll_track_sprite_destroy);
+	return sprite(&scroll_track_sprite(), &scroll_track_sprite_destroy);
 }
 uint32_t civ3::ui::scroll_track_sprite_destroy() {
-	return sprite_destroy(scroll_track_sprite());
+	return sprite_destroy(&scroll_track_sprite());
 }
 uint32_t civ3::ui::slider_track_sprite_initialize() {
-	return sprite(civ3::art_assets::slider_track_sprite(), &slider_track_sprite_destroy);
+	return sprite(&civ3::art_assets::slider_track_sprite(), &slider_track_sprite_destroy);
 }
 uint32_t civ3::ui::slider_track_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::slider_track_sprite());
+	return sprite_destroy(&civ3::art_assets::slider_track_sprite());
 }
 uint32_t civ3::ui::small_scroll_track_sprite_initialize() {
-	return sprite(small_scroll_track_sprite(), &small_scroll_track_sprite_destroy);
+	return sprite(&small_scroll_track_sprite(), &small_scroll_track_sprite_destroy);
 }
 uint32_t civ3::ui::small_scroll_track_sprite_destroy() {
-	return sprite_destroy(small_scroll_track_sprite());
+	return sprite_destroy(&small_scroll_track_sprite());
 }
 uint32_t civ3::ui::list_bar_sprite_initialize() {
-	return sprite(civ3::art_assets::list_bar_sprite(), &list_bar_sprite_destroy);
+	return sprite(&civ3::art_assets::list_bar_sprite(), &list_bar_sprite_destroy);
 }
 uint32_t civ3::ui::list_bar_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::list_bar_sprite());
+	return sprite_destroy(&civ3::art_assets::list_bar_sprite());
 }
 uint32_t civ3::ui::scroll_thumb_sprite_initialize() {
-	return sprite(scroll_thumb_sprite(), &scroll_thumb_sprite_destroy);
+	return sprite(&scroll_thumb_sprite(), &scroll_thumb_sprite_destroy);
 }
 uint32_t civ3::ui::scroll_thumb_sprite_destroy() {
-	return sprite_destroy(scroll_thumb_sprite());
+	return sprite_destroy(&scroll_thumb_sprite());
 }
 uint32_t civ3::ui::small_scroll_thumb_sprite_initialize() {
-	return sprite(small_scroll_thumb_sprite(), &small_scroll_thumb_sprite_destroy);
+	return sprite(&small_scroll_thumb_sprite(), &small_scroll_thumb_sprite_destroy);
 }
 uint32_t civ3::ui::small_scroll_thumb_sprite_destroy() {
-	return sprite_destroy(small_scroll_thumb_sprite());
+	return sprite_destroy(&small_scroll_thumb_sprite());
 }
 uint32_t civ3::ui::worked_elsewhere_sprite_initialize() {
-	return sprite(civ3::art_assets::worked_elsewhere_sprite(), &worked_elsewhere_sprite_destroy);
+	return sprite(&civ3::art_assets::worked_elsewhere_sprite(), &worked_elsewhere_sprite_destroy);
 }
 uint32_t civ3::ui::worked_elsewhere_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::worked_elsewhere_sprite());
+	return sprite_destroy(&civ3::art_assets::worked_elsewhere_sprite());
 }
 uint32_t civ3::ui::title_background_sprite_initialize() {
-	return sprite(title_background_sprite(), &title_background_sprite_destroy);
+	return sprite(&title_background_sprite(), &title_background_sprite_destroy);
 }
 uint32_t civ3::ui::title_background_sprite_destroy() {
-	return sprite_destroy(title_background_sprite());
+	return sprite_destroy(&title_background_sprite());
 }
 uint32_t civ3::ui::foreign_trade_tab_sprite_initialize() {
-	return sprite(civ3::art_assets::foreign_trade_tab_sprite(), &foreign_trade_tab_sprite_destroy);
+	return sprite(&civ3::art_assets::foreign_trade_tab_sprite(), &foreign_trade_tab_sprite_destroy);
 }
 uint32_t civ3::ui::foreign_trade_tab_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::foreign_trade_tab_sprite());
+	return sprite_destroy(&civ3::art_assets::foreign_trade_tab_sprite());
 }
 uint32_t civ3::ui::foreign_tab_sprite_initialize() {
-	return sprite(civ3::art_assets::foreign_tab_sprite(), &foreign_tab_sprite_destroy);
+	return sprite(&civ3::art_assets::foreign_tab_sprite(), &foreign_tab_sprite_destroy);
 }
 uint32_t civ3::ui::foreign_tab_sprite_destroy() {
-	return sprite_destroy(civ3::art_assets::foreign_tab_sprite());
+	return sprite_destroy(&civ3::art_assets::foreign_tab_sprite());
 }
 uint32_t civ3::ui::advisor_button_sprites_initialize() {
 	return sprites(civ3::art_assets::advisor_button_sprites(), &advisor_button_sprites_destroy);

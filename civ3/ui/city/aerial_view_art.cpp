@@ -130,14 +130,14 @@ namespace {
 // The work of one loader: its surface and its buffer for a path, where the
 // original's frame has them (the calls go below its frame), on the view.
 struct Loader {
-		AerialView self;
+		AerialView* self;
 	uint32_t depth;
-	Surface::Layout surface_storage{};
+	Surface surface_storage{};
 	civ3::FixedString<0x104> path_storage{};
-	Surface surface;  // a Surface, constructed by the loader
+	Surface* surface;  // a Surface, constructed by the loader
 	gaddr<char> path; // a path built here, where one is
 
-	Loader(AerialView view, uint32_t frame)
+	Loader(AerialView* view, uint32_t frame)
 	    : self(view), depth(frame), surface(local_view<Surface>(surface_storage)), path(path_storage.ptr()) {
 		civ3::engine::surface_construct(surface);
 	}
@@ -150,14 +150,14 @@ struct Loader {
 	// file ends the game): whether it was read.
 	bool read(gaddr<const char> name, bool fatal = false) {
 		const gaddr<char> file =
-		    paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(name), fatal)
+		    paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(name), fatal)
 		        ;
-		return civ3::engine::pcx_read(surface, file, civ3::Palette::none(), 0, 0x100, 1) == 0;
+		return civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1) == 0;
 	}
 	// The same through the view's forwarders, as the later sheets read.
 	bool read_forwarded(gaddr<const char> name) {
 		const gaddr<char> file =
-		    aerial_view_resolve(the_scenario(), gaddr<const char>(name), 0u);
+		    aerial_view_resolve(&the_scenario(), gaddr<const char>(name), 0u);
 		return aerial_view_pcx_read(surface, gaddr<const char>(file), 0, 0x100, 1) == 0;
 	}
 	// A path of the folder and the name, built in the buffer.
@@ -169,31 +169,31 @@ struct Loader {
 		return path;
 	}
 
-	void copy(Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
+	void copy(Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 		civ3::engine::sprite_copy_surface(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
 	}
-	void cut(Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
+	void cut(Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 		civ3::engine::sprite_from_surface(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1, 1);
 	}
 	// The whole picture (its jgl surface's height, slot 0xdc, asked first,
 	// then its width; none without one).
-	void copy_whole(Sprite sprite) {
+	void copy_whole(Sprite* sprite) {
 		int32_t w = 0, h = 0;
-		if (const JglSurface jgl = *surface.jgl_surface()) {
-			h = jgl.height();
-			if (const JglSurface again = *surface.jgl_surface()) w = again.width();
+		if (JglSurface* jgl = &*surface->jgl_surface) {
+			h = jgl->height();
+			if (JglSurface* again = &*surface->jgl_surface) w = again->width();
 		}
 		copy(sprite, 0, 0, w, h);
 	}
 };
 
 // A sprite made in a block of the heap, or none.
-Sprite new_sprite() {
-	const Sprite sprite = civ3::cast<Sprite>(crt::operator_new(Sprite::size));
-	return sprite ? civ3::engine::sprite_construct(sprite) : Sprite::none();
+Sprite* new_sprite() {
+	Sprite* sprite = civ3::cast<Sprite*>(crt::operator_new(Sprite::size));
+	return sprite ? civ3::engine::sprite_construct(sprite) : nullptr;
 }
 // The sprite of a slot, made where it is none.
-void ensure(Ptr<Sprite> slot) {
+void ensure(Sprite*& slot) {
 	if (!slot) slot = new_sprite();
 }
 
@@ -210,8 +210,8 @@ enum class Cut { first_copied, each_copied };
 // Of the buildings' pictures or their shadows.
 enum class Into { pictures, shadows };
 
-Ptr<Sprite> building_slot(AerialView self, Into into, int32_t b) {
-	return into == Into::pictures ? self.building_sprites()[b] : self.building_shadows()[b];
+Sprite*& building_slot(AerialView* self, Into into, int32_t b) {
+	return into == Into::pictures ? self->building_sprites[b] : self->building_shadows[b];
 }
 
 // Each cell's art claimed by its building (aerial_view_claim_art, as the
@@ -221,7 +221,7 @@ void cut_cells(Loader& l, std::span<const Cell> cells, Into into, Cut how) {
 	for (const Cell& cell : cells) {
 		const int32_t b = building_of(l.self, cell.art);
 		if (!aerial_view_claim_art(l.self, b, cell.art)) continue;
-		const Sprite sprite = *building_slot(l.self, into, b);
+		Sprite* sprite = &*building_slot(l.self, into, b);
 		if (first || how == Cut::each_copied) l.copy(sprite, cell.x, cell.y, cell.w, cell.h);
 		else l.cut(sprite, cell.x, cell.y, cell.w, cell.h);
 		first = false;
@@ -229,7 +229,7 @@ void cut_cells(Loader& l, std::span<const Cell> cells, Into into, Cut how) {
 }
 
 // Whether the city has any of the arts.
-bool any_art(AerialView self, std::span<const Cell> cells) {
+bool any_art(AerialView* self, std::span<const Cell> cells) {
 	for (const Cell& cell : cells)
 		if (has_art(self, cell.art)) return true;
 	return false;
@@ -255,13 +255,13 @@ void forwarded_sheet(Loader& l, gaddr<const char> name, gaddr<const char> shadow
 // its art's: the original's constant).
 void single(Loader& l, int32_t art, gaddr<const char> name, gaddr<const char> shadow, int32_t w, int32_t h, int32_t slot = -1) {
 	const int32_t b = building_of(l.self, art);
-	if (l.self.art_taken()[b] && b != art && l.self.art_of()[b] != art) return;
+	if (l.self->art_taken[b] && b != art && l.self->art_of[b] != art) return;
 	if (!city_has(l.self, b)) return;
-	l.self.art_of()[b] = art;
-	l.self.art_taken()[b] = 1;
+	l.self->art_of[b] = art;
+	l.self->art_taken[b] = 1;
 	const int32_t at = slot < 0 ? b : slot;
-	if (l.read(name)) l.copy(*l.self.building_sprites()[at], 0, 0, w, h);
-	if (l.read(shadow)) l.copy(*l.self.building_shadows()[at], 0, 0, w, h);
+	if (l.read(name)) l.copy(&*l.self->building_sprites[at], 0, 0, w, h);
+	if (l.read(shadow)) l.copy(&*l.self->building_shadows[at], 0, 0, w, h);
 }
 
 // The cultures' folder suffixes (Civilization::culture_group: American,
@@ -270,36 +270,36 @@ constexpr std::string_view culture_names[5] = {"AMR", "EUR", "ROM", "MEA", "FEA"
 
 } // namespace
 
-int32_t aerial_view_pcx_read(Surface surface, gaddr<const char> path, int32_t first, int32_t count, int32_t flags) {
-	return static_cast<int32_t>(civ3::engine::pcx_read(surface, path, civ3::Palette::none(), static_cast<uint32_t>(first), static_cast<uint32_t>(count), static_cast<uint32_t>(flags)));
+int32_t aerial_view_pcx_read(Surface* surface, gaddr<const char> path, int32_t first, int32_t count, int32_t flags) {
+	return static_cast<int32_t>(civ3::engine::pcx_read(surface, path, nullptr, static_cast<uint32_t>(first), static_cast<uint32_t>(count), static_cast<uint32_t>(flags)));
 }
 
-gaddr<char> aerial_view_resolve(Scenario scenario, gaddr<const char> name, uint32_t fatal) {
+gaddr<char> aerial_view_resolve(Scenario* scenario, gaddr<const char> name, uint32_t fatal) {
 	return paths::scenario_resolve(scenario, name, static_cast<uint8_t>(fatal) != 0);
 }
 
-void aerial_view_load_terrain(AerialView self) {
+void aerial_view_load_terrain(AerialView* self) {
 	Loader l(self, 0x35c);
-	const int32_t water = self.water();
+	const int32_t water = self->water;
 	if (water <= AerialView::inland) {
 		civ3::engine::surface_destruct(l.surface);
 		return;
 	}
 	// The terrain's folder of its pictures by water (the terrain is one of
 	// the four: the site's reading set it).
-	const int32_t terrain = self.terrain();
+	const int32_t terrain = self->terrain;
 	constexpr std::string_view letters = "GDTP";
 	std::string folder = "art\\city view\\Backgrounds\\";
 	folder += letters[terrain];
 	folder += "-H2O-";
-	const auto part = [&](uint32_t k) { return self.terrain_sprites()[terrain][k]; };
+	const auto part = [&](uint32_t k) -> auto& { return self->terrain_sprites[terrain][static_cast<int32_t>(k)]; };
 	enum : uint32_t { river_front, river_back, no_river, coast_right, coast_back, island_left, harbor };
 	const auto load = [&](std::string_view name, uint32_t k) {
 		const gaddr<char> file = l.build(folder, name);
 		const gaddr<char> resolved =
-		    paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(file), true);
-		civ3::engine::pcx_read(l.surface, resolved, civ3::Palette::none(), 0, 0x100, 1);
-		l.copy_whole(part(k));
+		    paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(file), true);
+		civ3::engine::pcx_read(l.surface, resolved, nullptr, 0, 0x100, 1);
+		l.copy_whole(&part(k));
 	};
 	const bool flood_plain = water == AerialView::flood_plain || water == AerialView::flood_plain + AerialView::water_trade;
 	load(flood_plain ? "RiverFore-FP.pcx" : "RiverFore.pcx", river_front);
@@ -316,32 +316,32 @@ void aerial_view_load_terrain(AerialView self) {
 	l.finish();
 }
 
-int32_t aerial_view_load_background(AerialView self, int32_t, uint8_t keep_roads) {
+int32_t aerial_view_load_background(AerialView* self, int32_t, uint8_t keep_roads) {
 	// Two surfaces, where the original's frame has them; the second is only
 	// made and released.
 	Loader l(self, 0x58c);
-	civ3::storage_t<Surface> unused_storage{};
-	const Surface unused = civ3::local_view<Surface>(unused_storage);
+	Surface unused_storage{};
+	Surface* unused = civ3::local_view<Surface>(unused_storage);
 	civ3::engine::surface_construct(unused);
-	const int32_t layout = self.layout();
+	const int32_t layout = self->layout;
 	// The pictures by terrain, from plains' back to grassland's, each of the
 	// three sizes (aerial_view_background_paths), and their loaded flags by
 	// terrain and size.
-	const int32_t terrain = self.terrain();
+	const int32_t terrain = self->terrain;
 	if (terrain >= 0 && terrain < 4) {
 		const int32_t size = layout == 0 ? 0 : layout == 1 ? 1 : 2;
 		constexpr uint32_t path_size = 0x24;
-		l.read(background_paths().ptr() + path_size * static_cast<uint32_t>(3 * (3 - terrain) + size), true);
-		self.backgrounds_loaded()[3 * terrain + size] = 1;
+		l.read(background_paths().ptr() + static_cast<int32_t>(path_size * static_cast<uint32_t>(3 * (3 - terrain) + size)), true);
+		self->backgrounds_loaded[3 * terrain + size] = 1;
 	}
-	l.copy_whole(self.background());
+	l.copy_whole(&self->background);
 	if (!keep_roads) {
 		// No road but around the houses', parks' and towers' lots, then the
 		// main road's corners: both where it may turn (an even row, or an
 		// odd corner), else the left one open and the right one closed.
-		Array<Field<int32_t>, 14 * 18> roads = self.roads();
+		auto& roads = self->roads;
 		for (uint32_t k = 0; k < 14 * 18; ++k) roads[k] = -1;
-		const auto corner = [&](int32_t row, int32_t column) { return roads[row * 18 + column]; };
+		const auto corner = [&](int32_t row, int32_t column) -> auto& { return roads[row * 18 + column]; };
 		for (int32_t row = 0; row < AerialView::rows; ++row) {
 			for (int32_t column = 0; column < AerialView::columns; ++column) {
 				const int32_t what = lot(self, row, column);
@@ -373,13 +373,13 @@ int32_t aerial_view_load_background(AerialView self, int32_t, uint8_t keep_roads
 	return layout;
 }
 
-void aerial_view_load_roads(AerialView self) {
+void aerial_view_load_roads(AerialView* self) {
 	Loader l(self, 0x2dc);
-	for (uint32_t k = 0; k < 18; ++k) ensure(self.road_sprites()[k]);
+	for (uint32_t k = 0; k < 18; ++k) ensure(self->road_sprites[k]);
 	// The sheet of the city's era (the ancient era's without a city), and
 	// its row of the terrain.
 	int32_t y = 1;
-	if (!self.city().get()) {
+	if (!self->city) {
 		l.read(::source_literals::str_city_view_roads_anc.ptr(), true);
 	} else {
 		const gaddr<const char> sheets[4] = {::source_literals::str_city_view_roads_anc.ptr(), ::source_literals::str_city_view_roads_ren.ptr(),
@@ -387,7 +387,7 @@ void aerial_view_load_roads(AerialView self) {
 		const int32_t era = owner_era(self);
 		if (era >= 0 && era < 4) l.read(sheets[era], true);
 		constexpr int32_t rows[4] = {1, 0xdb, 0x1b5, 0x28f};
-		const int32_t terrain = self.terrain();
+		const int32_t terrain = self->terrain;
 		y = terrain >= 0 && terrain < 4 ? rows[terrain] : 1;
 	}
 	// The cells in the sheet's order: the roads by their ways less one,
@@ -395,68 +395,68 @@ void aerial_view_load_roads(AerialView self) {
 	constexpr uint32_t order[18] = {14, 9, 4, 7, 3, 1, 0, 8, 11, 5, 2, 12, 13, 6, 10, 15, 16, 17};
 	for (uint32_t k = 0; k < 18; ++k) {
 		const int32_t x = 1 + 0x4c * static_cast<int32_t>(k % 9), at_y = k < 9 ? y : y + 0x6d;
-		const Sprite sprite = *self.road_sprites()[order[k]];
+		Sprite* sprite = &*self->road_sprites[static_cast<int32_t>(order[k])];
 		if (k == 0) l.copy(sprite, x, at_y, 0x4b, 0x6c);
 		else l.cut(sprite, x, at_y, 0x4b, 0x6c);
 	}
 	l.finish();
 }
 
-void aerial_view_load_buildings(AerialView self) {
+void aerial_view_load_buildings(AerialView* self) {
 	constexpr uint32_t depth = 0x3e0;
 	// The towers' storeys of the industrial and modern eras, by the plan's
 	// size (counted again for each, as the original does).
 	const auto low_towers = [&] {
-		const int32_t era = self.era(), layout = self.layout();
+		const int32_t era = self->era, layout = self->layout;
 		if (era == 2) return layout == 0 ? 1 : layout == 1 ? 2 : 4;
 		if (era == 3) return layout == 0 ? 2 : layout == 1 ? 3 : 6;
 		return 0;
 	};
 	const auto high_towers = [&] {
-		if (self.era() < 3) return 0;
-		const int32_t layout = self.layout();
+		if (self->era < 3) return 0;
+		const int32_t layout = self->layout;
 		return layout == 0 ? 1 : layout == 1 ? 2 : 4;
 	};
 	for (uint32_t k = 0; static_cast<int32_t>(k) < low_towers(); ++k) {
-		ensure(self.low_tower_sprites()[k]);
-		ensure(self.low_tower_shadows()[k]);
+		ensure(self->low_tower_sprites[static_cast<int32_t>(k)]);
+		ensure(self->low_tower_shadows[static_cast<int32_t>(k)]);
 	}
 	for (uint32_t k = 0; static_cast<int32_t>(k) < high_towers(); ++k) {
-		ensure(self.high_tower_sprites()[k]);
-		ensure(self.high_tower_shadows()[k]);
+		ensure(self->high_tower_sprites[static_cast<int32_t>(k)]);
+		ensure(self->high_tower_shadows[static_cast<int32_t>(k)]);
 	}
 	for (uint32_t k = 0; k < 8; ++k) {
-		ensure(self.plot_sprites()[k]);
-		ensure(self.plot_shadows()[k]);
+		ensure(self->plot_sprites[k]);
+		ensure(self->plot_shadows[k]);
 	}
 	// Every building's picture made anew (the old ones are kept nowhere),
 	// and no art taken.
 	for (uint32_t k = 0; k < static_cast<uint32_t>(AerialView::art_slots); ++k) {
-		self.building_sprites()[k] = new_sprite();
-		self.building_shadows()[k] = new_sprite();
-		self.art_taken()[k] = 0;
-		self.art_of()[k] = AerialView::no_art;
+		self->building_sprites[k] = new_sprite();
+		self->building_shadows[k] = new_sprite();
+		self->art_taken[k] = 0;
+		self->art_of[k] = AerialView::no_art;
 	}
 	for (uint32_t k = 0; k < 12; ++k) {
-		ensure(self.house_sprites()[k]);
-		ensure(self.house_shadows()[k]);
+		ensure(self->house_sprites[k]);
+		ensure(self->house_shadows[k]);
 	}
-	for (uint32_t k = 0; k < 14; ++k) ensure(self.pieces()[k]);
+	for (uint32_t k = 0; k < 14; ++k) ensure(self->pieces[k]);
 
 	Loader l(self, depth);
 	// The houses of the culture, in the era's row.
 	{
-		const int32_t y = self.era() * 0x6d + 1;
-		const int32_t culture = self.culture();
+		const int32_t y = self->era * 0x6d + 1;
+		const int32_t culture = self->culture;
 		const std::string_view folder = "art\\city view\\Miscellaneous\\FILLER-";
-		const auto houses = [&](std::string_view suffix, Array<Ptr<Sprite>, 12> sprites) {
+		const auto houses = [&](std::string_view suffix, Sprite* (&sprites)[12]) {
 			std::string name;
 			if (culture >= 0 && culture < 5) name = std::string(culture_names[culture]) + std::string(suffix);
 			if (!l.read(l.build(folder, name))) return;
-			for (uint32_t k = 0; k < 12; ++k) l.copy(*sprites[k], 1 + 0x4c * static_cast<int32_t>(k), y, 0x4b, 0x6c);
+			for (uint32_t k = 0; k < 12; ++k) l.copy(&*sprites[k], 1 + 0x4c * static_cast<int32_t>(k), y, 0x4b, 0x6c);
 		};
-		houses(".pcx", self.house_sprites());
-		houses("_sh.pcx", self.house_shadows());
+		houses(".pcx", self->house_sprites);
+		houses("_sh.pcx", self->house_shadows);
 	}
 	// The Conquests' buildings, each of a sheet of its own.
 	single(l, 0x4a, ::source_literals::str_city_view_x_internet.ptr(), ::source_literals::str_city_view_x_internet_shadow.ptr(), 0x4b, 0x6c);
@@ -467,7 +467,7 @@ void aerial_view_load_buildings(AerialView self) {
 
 	// The improvements of the ages, in the era's column.
 	{
-		const int32_t x = self.era() * 0x4c + 1;
+		const int32_t x = self->era * 0x4c + 1;
 		const Cell cells[] = {{0xf, x, 1, 0x4b, 0x6c},     {0xd, x, 0x6e, 0x4b, 0x6c},  {2, x, 0xdb, 0x4b, 0x6c},
 		                      {6, x, 0x148, 0x4b, 0x6c},   {5, x, 0x1b5, 0x4b, 0x6c},   {9, x, 0x222, 0x4b, 0x6c},
 		                      {0x13, x, 0x28f, 0x4b, 0x6c}, {0x1c, x, 0x2fc, 0x4b, 0x6c}, {0x10, x, 0x369, 0x4b, 0x6c},
@@ -497,7 +497,7 @@ void aerial_view_load_buildings(AerialView self) {
 	}
 	// The second age's: two columns, wider, in the era's.
 	{
-		const int32_t x = self.era() * 0x73 + 1;
+		const int32_t x = self->era * 0x73 + 1;
 		const Cell up[] = {{1, x, 1, 0x70, 0x6c}, {4, x, 0x6e, 0x70, 0x6c}};
 		sheet(l, ::source_literals::str_city_view_imp_ages2_up.ptr(), ::source_literals::str_city_view_imp_ages2_up_sh.ptr(), up);
 		const Cell down[] = {{0x37, x, 1, 0x70, 0x7c}, {0x3b, x, 0x7e, 0x70, 0x7c}};
@@ -509,13 +509,13 @@ void aerial_view_load_buildings(AerialView self) {
 	{
 		const int32_t b = building_of(self, 0x22);
 		if (aerial_view_claim_art(self, b, 0x22)) {
-			if (l.read_forwarded(::source_literals::str_city_view_won_ages3.ptr())) l.copy(*self.building_sprites()[b], 1, 1, 0x96, 0x8c);
-			if (l.read_forwarded(::source_literals::str_city_view_won_ages3_sh.ptr())) l.copy(*self.building_shadows()[b], 1, 1, 0x96, 0x8c);
+			if (l.read_forwarded(::source_literals::str_city_view_won_ages3.ptr())) l.copy(&*self->building_sprites[b], 1, 1, 0x96, 0x8c);
+			if (l.read_forwarded(::source_literals::str_city_view_won_ages3_sh.ptr())) l.copy(&*self->building_shadows[b], 1, 1, 0x96, 0x8c);
 		}
 	}
 	// The fourth age's, wider again, in the era's column.
 	{
-		const int32_t x = self.era() * 0x9a + 1;
+		const int32_t x = self->era * 0x9a + 1;
 		const Cell improvements[] = {{0xc, x, 1, 0x96, 0x7c}, {0xb, x, 0x7e, 0x96, 0x7c}};
 		forwarded_sheet(l, ::source_literals::str_city_view_imp_ages4.ptr(), ::source_literals::str_city_view_imp_ages4_sh.ptr(), improvements);
 		const Cell wonders[] = {{0x2c, x, 1, 0x96, 0x7c}, {0x2a, x, 0x7e, 0x96, 0x7c}};
@@ -526,20 +526,20 @@ void aerial_view_load_buildings(AerialView self) {
 		constexpr Cell plots[8] = {{0, 1, 1, 0x4b, 0x6c},      {0, 0x4d, 1, 0x72, 0x6c},  {0, 0xc0, 1, 0x96, 0x6c},
 		                           {0, 1, 0x6e, 0x72, 0x7c},   {0, 0x74, 0x6e, 0x96, 0x7c}, {0, 1, 0xeb, 0x96, 0x8c},
 		                           {0, 1, 0x178, 0x7c, 0x36},  {0, 0x7d, 0x178, 0x7c, 0x36}};
-		const auto cut_plots = [&](Array<Ptr<Sprite>, 8> sprites) {
+		const auto cut_plots = [&](Sprite* (&sprites)[8]) {
 			for (uint32_t k = 0; k < 8; ++k) {
 				const Cell& p = plots[k];
-				if (k == 0) l.copy(*sprites[k], p.x, p.y, p.w, p.h);
-				else l.cut(*sprites[k], p.x, p.y, p.w, p.h);
+				if (k == 0) l.copy(&*sprites[k], p.x, p.y, p.w, p.h);
+				else l.cut(&*sprites[k], p.x, p.y, p.w, p.h);
 			}
 		};
-		if (l.read_forwarded(::source_literals::str_city_view_ruins.ptr())) cut_plots(self.plot_sprites());
-		if (l.read_forwarded(::source_literals::str_city_view_ruins_sh.ptr())) cut_plots(self.plot_shadows());
+		if (l.read_forwarded(::source_literals::str_city_view_ruins.ptr())) cut_plots(self->plot_sprites);
+		if (l.read_forwarded(::source_literals::str_city_view_ruins_sh.ptr())) cut_plots(self->plot_shadows);
 	}
 	aerial_view_load_harbor_towers(self);
 	aerial_view_load_walls(self);
 	aerial_view_load_wonders(self);
-	if (self.culture() > -1) aerial_view_load_cultures(self);
+	if (self->culture > -1) aerial_view_load_cultures(self);
 	l.finish();
 }
 
@@ -551,23 +551,23 @@ namespace {
 void whole_single(Loader& l, int32_t art, gaddr<const char> name, gaddr<const char> shadow) {
 	const int32_t b = building_of(l.self, art);
 	if (!aerial_view_claim_art(l.self, b, art)) return;
-	if (l.read(name)) l.copy_whole(*l.self.building_sprites()[b]);
-	if (l.read(shadow)) l.copy_whole(*l.self.building_shadows()[b]);
+	if (l.read(name)) l.copy_whole(&*l.self->building_sprites[b]);
+	if (l.read(shadow)) l.copy_whole(&*l.self->building_shadows[b]);
 }
 
 // The walls' pieces, whole, by their place among AerialView::pieces.
 void whole_piece(Loader& l, gaddr<const char> name, uint32_t k) {
-	if (l.read(name)) l.copy_whole(*l.self.pieces()[k]);
+	if (l.read(name)) l.copy_whole(&*l.self->pieces[static_cast<int32_t>(k)]);
 }
 
 // The city's owner's palace's stage (0 to 3): palace_stage, called directly.
-int32_t owner_palace_stage(AerialView self) {
-	return palaces::stage(the_palaces()[uint32_t{self.city()->owner()}]);
+int32_t owner_palace_stage(AerialView* self) {
+	return palaces::stage(&the_palaces()[static_cast<int32_t>(uint32_t{self->city->owner})]);
 }
 
 } // namespace
 
-void aerial_view_load_walls(AerialView self) {
+void aerial_view_load_walls(AerialView* self) {
 	Loader l(self, 0x2d8);
 	whole_single(l, 0x1a, ::source_literals::str_city_view_imp_offshore.ptr(), ::source_literals::str_city_view_imp_offshore_sh.ptr());
 	whole_single(l, 0x21, ::source_literals::str_city_view_won_lhalex.ptr(), ::source_literals::str_city_view_won_lhalex_sh.ptr());
@@ -577,8 +577,8 @@ void aerial_view_load_walls(AerialView self) {
 	// The walls' shadow without the coastal fortress, where the city lacks
 	// its art, into the walls' shadow (building 7's), made where it is none.
 	const auto walls_shadow = [&] {
-		ensure(self.building_shadows()[7]);
-		l.copy_whole(*self.building_shadows()[7]);
+		ensure(self->building_shadows[7]);
+		l.copy_whole(&*self->building_shadows[7]);
 	};
 	if (l.read(::source_literals::str_city_view_wall0_nofort_sh.ptr()) && !has_art(self, 0x17)) walls_shadow();
 	whole_piece(l, ::source_literals::str_city_view_wall0_noharb_sh.ptr(), 4);
@@ -589,19 +589,19 @@ void aerial_view_load_walls(AerialView self) {
 	l.finish();
 }
 
-void aerial_view_load_harbor_towers(AerialView self) {
+void aerial_view_load_harbor_towers(AerialView* self) {
 	Loader l(self, 0x3e0);
 	// The era's tag of the pictures' names.
 	constexpr std::string_view tags[4] = {"ANC", "REN", "IND", "MOD"};
-	const int32_t era = self.era();
+	const int32_t era = self->era;
 	std::string tag(era == -1 ? tags[0] : tags[era]);
 	// The harbour, where it is claimed.
 	{
 		const int32_t b = building_of(self, 0x19);
 		if (aerial_view_claim_art(self, b, 0x19)) {
 			const std::string name = std::string("art\\city view\\Buildings\\IMP-Harbor-") + std::string(tag);
-			if (l.read(l.build(name, ".pcx"))) l.copy_whole(*self.building_sprites()[b]);
-			if (l.read(l.build(name, "_Sh.pcx"))) l.copy_whole(*self.building_shadows()[b]);
+			if (l.read(l.build(name, ".pcx"))) l.copy_whole(&*self->building_sprites[b]);
+			if (l.read(l.build(name, "_Sh.pcx"))) l.copy_whole(&*self->building_shadows[b]);
 		}
 	}
 	// The towers, the city's variants of them (City::variants for the lower
@@ -616,9 +616,9 @@ void aerial_view_load_harbor_towers(AerialView self) {
 		if (!l.read(l.build(std::string(folder) + tag, suffix))) return;
 		uint32_t k = 0;
 		for (; static_cast<int32_t>(k) < count(); ++k) {
-			const int32_t x = variants[k] * 0x4c + 1;
-			if (k == 0) l.copy(*sprites[k], x, 1, 0x4b, h);
-			else l.cut(*sprites[k], x, 1, 0x4b, h);
+			const int32_t x = variants[static_cast<int32_t>(k)] * 0x4c + 1;
+			if (k == 0) l.copy(&*sprites[static_cast<int32_t>(k)], x, 1, 0x4b, h);
+			else l.cut(&*sprites[static_cast<int32_t>(k)], x, 1, 0x4b, h);
 		}
 		if (counts_in_tag) {
 			char bytes[5] = {char(k), char(k >> 8), char(k >> 16), char(k >> 24), 0};
@@ -626,35 +626,35 @@ void aerial_view_load_harbor_towers(AerialView self) {
 		}
 	};
 	const auto low = [&] {
-		const int32_t e = self.era(), layout = self.layout();
+		const int32_t e = self->era, layout = self->layout;
 		if (e == 2) return layout == 0 ? 1 : layout == 1 ? 2 : 4;
 		if (e == 3) return layout == 0 ? 2 : layout == 1 ? 3 : 6;
 		return 0;
 	};
 	const auto high = [&] {
-		if (self.era() < 3) return 0;
-		const int32_t layout = self.layout();
+		if (self->era < 3) return 0;
+		const int32_t layout = self->layout;
 		return layout == 0 ? 1 : layout == 1 ? 2 : 4;
 	};
-	const City city = *self.city();
+	City* city = &*self->city;
 	// (The upper storeys' variants are the first four of the six.)
-	const Array<Field<int32_t>, 4> upper = city.variants_too();
-	if (self.era() > 1) {
-		towers("art\\city view\\Miscellaneous\\Filler-HIGH-", ".pcx", low, city.variants(), self.low_tower_sprites(), 0xd8);
-		towers("art\\city view\\Miscellaneous\\Filler-HIGH-", "_Sh.pcx", low, city.variants(), self.low_tower_shadows(), 0xd8);
+	auto& upper = city->variants_too;
+	if (self->era > 1) {
+		towers("art\\city view\\Miscellaneous\\Filler-HIGH-", ".pcx", low, city->variants, self->low_tower_sprites, 0xd8);
+		towers("art\\city view\\Miscellaneous\\Filler-HIGH-", "_Sh.pcx", low, city->variants, self->low_tower_shadows, 0xd8);
 	}
-	if (self.era() > 2) {
-		towers("art\\city view\\Miscellaneous\\Filler-SKY-", ".pcx", high, upper, self.high_tower_sprites(), 0x144, true);
-		towers("art\\city view\\Miscellaneous\\Filler-SKY-", "_Sh.pcx", high, upper, self.high_tower_shadows(), 0x144);
+	if (self->era > 2) {
+		towers("art\\city view\\Miscellaneous\\Filler-SKY-", ".pcx", high, upper, self->high_tower_sprites, 0x144, true);
+		towers("art\\city view\\Miscellaneous\\Filler-SKY-", "_Sh.pcx", high, upper, self->high_tower_shadows, 0x144);
 	}
 	l.finish();
 }
 
-void aerial_view_load_wonders(AerialView self) {
+void aerial_view_load_wonders(AerialView* self) {
 	Loader l(self, 0x3e0);
 	// The terrain's tag of the pictures' names (grassland's for one of none).
 	constexpr std::string_view tags[4] = {"G.pcx", "D.pcx", "T.pcx", "P.pcx"};
-	const int32_t terrain = self.terrain();
+	const int32_t terrain = self->terrain;
 	const std::string_view tag = terrain >= 0 && terrain < 4 ? tags[terrain] : tags[0];
 	const std::string_view buildings = "art\\city view\\Buildings\\";
 	// A wonder claimed: its picture of the terrain, then its shadow's
@@ -663,17 +663,17 @@ void aerial_view_load_wonders(AerialView self) {
 		const int32_t b = building_of(self, art);
 		if (!aerial_view_claim_art(self, b, art)) return;
 		const auto picture = [&] {
-			if (l.read(l.build(std::string(buildings) + std::string(name), tag))) l.copy_whole(*self.building_sprites()[b]);
+			if (l.read(l.build(std::string(buildings) + std::string(name), tag))) l.copy_whole(&*self->building_sprites[b]);
 		};
 		const auto shade = [&] {
-			if (shadow && l.read(shadow)) l.copy_whole(*self.building_shadows()[b]);
+			if (shadow && l.read(shadow)) l.copy_whole(&*self->building_shadows[b]);
 		};
 		if (shadow_first) shade();
 		picture();
 		if (!shadow_first) shade();
 	};
 	wonder(0x35, "WON-SETI-", 0);
-	if (self.era() < 3) wonder(8, "IMP-Aqueduct-ANC-", ::source_literals::str_city_view_imp_aqueduct_anc_sh.ptr(), true);
+	if (self->era < 3) wonder(8, "IMP-Aqueduct-ANC-", ::source_literals::str_city_view_imp_aqueduct_anc_sh.ptr(), true);
 	else wonder(8, "IMP-Aqueduct-MOD-", ::source_literals::str_city_view_imp_aqueduct_mod_sh.ptr(), true);
 	wonder(0x18, "IMP-PlantSolar-", ::source_literals::str_city_view_imp_plantsolar_sh.ptr());
 	wonder(0x11, "IMP-PlantHydro-", ::source_literals::str_city_view_imp_planthydro_sh.ptr());
@@ -682,10 +682,10 @@ void aerial_view_load_wonders(AerialView self) {
 	{
 		const int32_t b = building_of(self, 0x1b);
 		if (aerial_view_claim_art(self, b, 0x1b)) {
-			const bool industrial = player(civ3::the_main_screen().screen_player().get()).era() < 3;
+			const bool industrial = player(civ3::the_main_screen().screen_player)->era < 3;
 			const std::string name = std::string(buildings) + (industrial ? "IMP-Airport-IND" : "IMP-Airport-MOD");
-			if (l.read(l.build(name + "-", tag))) l.copy_whole(*self.building_sprites()[b]);
-			if (l.read(l.build(name, "_Sh.pcx"))) l.copy_whole(*self.building_shadows()[b]);
+			if (l.read(l.build(name + "-", tag))) l.copy_whole(&*self->building_sprites[b]);
+			if (l.read(l.build(name, "_Sh.pcx"))) l.copy_whole(&*self->building_shadows[b]);
 		}
 	}
 	wonder(0x3a, "SWON-Pentagon-", ::source_literals::str_city_view_swon_pentagon_sh.ptr());
@@ -699,19 +699,19 @@ void aerial_view_load_wonders(AerialView self) {
 	wonder(0x28, "WON-SolarSys-", ::source_literals::str_city_view_won_solarsys_sh.ptr());
 	wonder(0x24, "WON-GreatWall-", 0);
 	// The trees by the walls, of the terrain, made where they are none.
-	ensure(self.pieces()[2]);
-	ensure(self.pieces()[3]);
+	ensure(self->pieces[2]);
+	ensure(self->pieces[3]);
 	constexpr std::string_view letters[4] = {"G", "D", "T", "P"};
 	const std::string trees =
 	    std::string("art\\city view\\City Walls\\Wall5SML-") + std::string(terrain >= 0 && terrain < 4 ? letters[terrain] : letters[0]);
-	if (l.read(l.build(trees, "Tree_Sh.pcx"))) l.copy_whole(*self.pieces()[3]);
-	if (l.read(l.build(trees, "Tree.pcx"))) l.copy_whole(*self.pieces()[2]);
+	if (l.read(l.build(trees, "Tree_Sh.pcx"))) l.copy_whole(&*self->pieces[3]);
+	if (l.read(l.build(trees, "Tree.pcx"))) l.copy_whole(&*self->pieces[2]);
 	l.finish();
 }
 
-void aerial_view_load_cultures(AerialView self) {
+void aerial_view_load_cultures(AerialView* self) {
 	Loader l(self, 0x4e8);
-	const int32_t culture = self.culture();
+	const int32_t culture = self->culture;
 	// Whether it is one of the five that have names. Its caller passes any
 	// culture above -1 (0x0040cf53), and a scenario's RACE record may give
 	// another, unchecked: the original then names the palace's and the
@@ -724,8 +724,8 @@ void aerial_view_load_cultures(AerialView self) {
 		sheet(l, ::source_literals::str_city_view_imp_cultures1.ptr(), ::source_literals::str_city_view_imp_cultures1_sh.ptr(), cells);
 		const int32_t b = building_of(self, 0x27);
 		if (aerial_view_claim_art(self, b, 0x27)) {
-			if (l.read(::source_literals::str_city_view_won_cultures1.ptr())) l.copy(*self.building_sprites()[b], x, 1, 0x4b, 0x6c);
-			if (l.read(::source_literals::str_city_view_won_cultures1_sh.ptr())) l.copy(*self.building_shadows()[b], x, 1, 0x4b, 0x6c);
+			if (l.read(::source_literals::str_city_view_won_cultures1.ptr())) l.copy(&*self->building_sprites[b], x, 1, 0x4b, 0x6c);
+			if (l.read(::source_literals::str_city_view_won_cultures1_sh.ptr())) l.copy(&*self->building_shadows[b], x, 1, 0x4b, 0x6c);
 		}
 	}
 	{
@@ -733,8 +733,8 @@ void aerial_view_load_cultures(AerialView self) {
 		const auto one = [&](int32_t art, gaddr<const char> name, gaddr<const char> shadow, int32_t h) {
 			const int32_t b = building_of(self, art);
 			if (!aerial_view_claim_art(self, b, art)) return;
-			if (l.read(name)) l.copy(*self.building_sprites()[b], x, 1, 0x70, h);
-			if (l.read(shadow)) l.copy(*self.building_shadows()[b], x, 1, 0x70, h);
+			if (l.read(name)) l.copy(&*self->building_sprites[b], x, 1, 0x70, h);
+			if (l.read(shadow)) l.copy(&*self->building_shadows[b], x, 1, 0x70, h);
 		};
 		one(0x26, ::source_literals::str_city_view_won_cultures2_up.ptr(), ::source_literals::str_city_view_won_cultures2_up_sh.ptr(), 0x6c);
 		one(0x31, ::source_literals::str_city_view_won_cultures2_down.ptr(), ::source_literals::str_city_view_won_cultures2_down_sh.ptr(), 0x7c);
@@ -743,11 +743,11 @@ void aerial_view_load_cultures(AerialView self) {
 	// stage of the owner's palace: the cave before it has one.
 	if (has_art(self, 0)) {
 		const auto palace = [&](Into into) {
-			const auto slot = [&](int32_t b) -> Sprite { return *building_slot(self, into, b); };
+			const auto slot = [&](int32_t b) -> Sprite* { return &*building_slot(self, into, b); };
 			return std::pair{slot(0), slot(0x4e)};
 		};
 		if (owner_palace_stage(self) < 1) {
-			if (self.building_sprites()[0] && self.building_sprites()[0x4e]) {
+			if (self->building_sprites[0] && self->building_sprites[0x4e]) {
 				if (l.read(::source_literals::str_city_view_imp_palace_cave.ptr())) {
 					const auto [first, second] = palace(Into::pictures);
 					l.copy(first, 1, 1, 0x96, 0x6c);
@@ -778,8 +778,8 @@ void aerial_view_load_cultures(AerialView self) {
 		const int32_t x = culture * 0x9a + 1;
 		const int32_t b = building_of(self, 0x38);
 		if (aerial_view_claim_art(self, b, 0x38)) {
-			if (l.read(::source_literals::str_city_view_swon_cultures4.ptr())) l.copy(*self.building_sprites()[b], x, 1, 0x96, 0x7c);
-			if (l.read(::source_literals::str_city_view_swon_cultures4_sh.ptr())) l.copy(*self.building_shadows()[b], x, 1, 0x96, 0x7c);
+			if (l.read(::source_literals::str_city_view_swon_cultures4.ptr())) l.copy(&*self->building_sprites[b], x, 1, 0x96, 0x7c);
+			if (l.read(::source_literals::str_city_view_swon_cultures4_sh.ptr())) l.copy(&*self->building_shadows[b], x, 1, 0x96, 0x7c);
 		}
 		const Cell cells[] = {{0x2b, x, 1, 0x96, 0x7c}, {0x29, x, 0x7e, 0x96, 0x7c}};
 		sheet(l, ::source_literals::str_city_view_won_cultures4.ptr(), ::source_literals::str_city_view_won_cultures4_sh.ptr(), cells);
@@ -790,7 +790,7 @@ void aerial_view_load_cultures(AerialView self) {
 		constexpr std::string_view parts[9] = {"0-Harb_Sh.pcx", "1-SML.pcx",    "1-SMLold.pcx", "2-Fort.pcx", "2-NOFort.pcx",
 		                                       "3-Harb.pcx",    "3-NOHarb.pcx", "4-SML.pcx",    "4-SMLold.pcx"};
 		for (uint32_t k = 0; k < 9; ++k)
-			if (l.read(l.build(folder, parts[k]))) l.copy_whole(*self.pieces()[5 + k]);
+			if (l.read(l.build(folder, parts[k]))) l.copy_whole(&*self->pieces[static_cast<int32_t>(5 + k)]);
 	}
 	l.finish();
 }

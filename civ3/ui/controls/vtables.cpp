@@ -29,7 +29,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/radio_list.h"
 
-namespace civ3::engine { ControlList control_list_delete(ControlList controls, uint32_t flags); }
+namespace civ3::engine { ControlList* control_list_delete(ControlList* controls, uint32_t flags); }
 
 namespace civ3::vtables {
 
@@ -118,35 +118,35 @@ CIV3_VTABLE_DEF(choice_grid_surface_vtable,
 	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
 );
 
-CIV3_VBTABLE_DEF(name_list_base_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameListLayout, name)) - static_cast<int32_t>(sizeof(vptr))); // 0x006653cc
+CIV3_VBTABLE_DEF(name_list_base_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameList, name)) - static_cast<int32_t>(sizeof(vptr))); // 0x006653cc
 
-CIV3_VBTABLE_DEF(name_item_vbtable, 0, static_cast<int32_t>(offsetof(NameItemLayout, base_vtable))); // 0x006653d8
+CIV3_VBTABLE_DEF(name_item_vbtable, 0, static_cast<int32_t>(offsetof(NameItem, base_vtable))); // 0x006653d8
 
-CIV3_VBTABLE_DEF(name_node_vbtable, 0, static_cast<int32_t>(offsetof(NameNodeLayout, base_vtable))); // 0x006653e4
+CIV3_VBTABLE_DEF(name_node_vbtable, 0, static_cast<int32_t>(offsetof(NameNode, base_vtable))); // 0x006653e4
 
-CIV3_VBTABLE_DEF(palette_item_vbtable, 0, static_cast<int32_t>(offsetof(PaletteListItemLayout, base))); // 0x00665418
+CIV3_VBTABLE_DEF(palette_item_vbtable, 0, static_cast<int32_t>(offsetof(PaletteListItem, base))); // 0x00665418
 
-CIV3_VBTABLE_DEF(picture_item_vbtable, 0, offsetof(PictureItemLayout, base)); // 0x00665430
+CIV3_VBTABLE_DEF(picture_item_vbtable, 0, offsetof(PictureItem, base)); // 0x00665430
 
 CIV3_VBTABLE_DEF(tagged_list_box_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x0066674c
 
-CIV3_VBTABLE_DEF(name_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameListLayout, base_vtable)) - static_cast<int32_t>(sizeof(vptr))); // 0x0066b550
+CIV3_VBTABLE_DEF(name_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameList, base_vtable)) - static_cast<int32_t>(sizeof(vptr))); // 0x0066b550
 
-CIV3_VBTABLE_DEF(palette_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(PaletteListLayout, arena_base)) - static_cast<int32_t>(offsetof(PaletteListLayout, vbtable))); // 0x006711c0
+CIV3_VBTABLE_DEF(palette_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(PaletteList, arena_base)) - static_cast<int32_t>(offsetof(PaletteList, vbtable))); // 0x006711c0
 
-CIV3_VBTABLE_DEF(choice_grid_names_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameListLayout, base_vtable)) - static_cast<int32_t>(sizeof(vptr))); // 0x006718ac
+CIV3_VBTABLE_DEF(choice_grid_names_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameList, base_vtable)) - static_cast<int32_t>(sizeof(vptr))); // 0x006718ac
 
 CIV3_VBTABLE_DEF(choice_grid_vbtable, 0, static_cast<int32_t>(ChoiceGrid::form_at), static_cast<int32_t>(ChoiceGrid::part_at)); // 0x006718b4
 
 CIV3_VBTABLE_DEF(list_box_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(ListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(ListBox::base_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00671a5c
 
-CIV3_VBTABLE_DEF(popup_choices_field_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, text_fields)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, text_fields))); // 0x00671a6c
+CIV3_VBTABLE_DEF(popup_choices_field_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, text_fields)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, text_fields))); // 0x00671a6c
 
-CIV3_VBTABLE_DEF(popup_choices_grid_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, grid)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, grid))); // 0x00671a78
+CIV3_VBTABLE_DEF(popup_choices_grid_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, grid)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, grid))); // 0x00671a78
 
-CIV3_VBTABLE_DEF(popup_choices_check_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, check)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, check))); // 0x00671a84
+CIV3_VBTABLE_DEF(popup_choices_check_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, check)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, check))); // 0x00671a84
 
-CIV3_VBTABLE_DEF(popup_choices_radio_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, radio)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, radio))); // 0x00671a90
+CIV3_VBTABLE_DEF(popup_choices_radio_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, radio)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorage, radio))); // 0x00671a90
 
 CIV3_VBTABLE_DEF(popup_choices_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00671a9c
 

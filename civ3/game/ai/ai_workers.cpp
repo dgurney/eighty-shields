@@ -100,16 +100,16 @@ constexpr uint32_t path_go = 1, path_road = 0x21, path_route = 0x41;
 // [guess: the person's "don't change terrain"].
 constexpr uint32_t status_keep_terrain = 1u << 4;
 
-bool human(int32_t q) { return civ3::game::player_is_human(civ3::player(q).id()); }
-bool in_map(const Map map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
+bool human(int32_t q) { return civ3::game::player_is_human(civ3::player(q)->id); }
+bool in_map(const Map* map, int32_t x, int32_t y) { return x >= 0 && x < map->width && y >= 0 && y < map->height; }
 // The value the original pushes for a worker's freedom to change terrain:
 // the unit's status shifted right by 4 with its low byte 1 where bit 4 is
 // clear, else 0; its callees test the low byte.
-uint32_t terrain_flag(Unit u) {
-	const uint32_t s = u.status() >> 4;
+uint32_t terrain_flag(Unit* u) {
+	const uint32_t s = u->status >> 4;
 	return (s & 0xFFFFFF00u) | ((~s) & 1);
 }
-int32_t terrain_kind(Tile t) { return static_cast<int32_t>(t.terrain_type()); }
+int32_t terrain_kind(Tile* t) { return static_cast<int32_t>(t->terrain_type()); }
 
 } // namespace
 
@@ -120,12 +120,12 @@ namespace civ3::cities {
 // commerce, its best of irrigation and mining and its road, and grassland's
 // extra shield from feature 16) beats what it yields now (as the tile's methods give it),
 // or equals it with more food and irrigation; else where it doubles it.
-bool terraform_pays(City, int32_t x, int32_t y, int32_t kind, int32_t to, bool exact) {
-	const Map map = the_map();
+bool terraform_pays(City*, int32_t x, int32_t y, int32_t kind, int32_t to, bool exact) {
+	Map* map = &the_map();
 	const int32_t index = civ3::map::tile_index(map, x, y);
 	const auto tile = [&] { return map::tile(map, index); };
-	const Tile t = tile();
-	int32_t grassland_shield = kind == Tile::grassland && static_cast<uint8_t>(tile().has_feature_16()) ? 1 : 0;
+	Tile* t = tile();
+	int32_t grassland_shield = kind == Tile::grassland && static_cast<uint8_t>(tile()->has_feature_16()) ? 1 : 0;
 	const int32_t mining = civ3::tile::mining_bonus(t);
 	int32_t best;
 	if (tile::irrigation_bonus(t) > mining) best = tile::irrigation_bonus(t);
@@ -135,16 +135,16 @@ bool terraform_pays(City, int32_t x, int32_t y, int32_t kind, int32_t to, bool e
 	int32_t sum = civ3::tile::base_shields(t) + best;
 	sum = sum + now;
 	now = civ3::tile::base_food(t) + sum + grassland_shield;
-	grassland_shield = to == Tile::grassland && static_cast<uint8_t>(tile().has_feature_16()) ? 1 : 0;
-	const biq::Terrain r = civ3::scenario::terrain(to);
-	const int32_t irrigation = r.irrigation_bonus();
-	const int32_t better = irrigation > r.mining_bonus() ? irrigation : r.mining_bonus();
-	const int32_t after = r.commerce() + r.shields() + r.road_bonus() + r.food() + better + grassland_shield;
+	grassland_shield = to == Tile::grassland && static_cast<uint8_t>(tile()->has_feature_16()) ? 1 : 0;
+	biq::Terrain* r = civ3::scenario::terrain(to);
+	const int32_t irrigation = r->irrigation_bonus;
+	const int32_t better = irrigation > r->mining_bonus ? irrigation : r->mining_bonus;
+	const int32_t after = r->commerce + r->shields + r->road_bonus + r->food + better + grassland_shield;
 	if (!exact) return after >= now * 2;
 	if (after > now) return true;
 	if (after != now) return false;
-	const biq::Terrain was = civ3::scenario::terrain(kind);
-	return r.food() + irrigation > was.food() + was.irrigation_bonus();
+	biq::Terrain* was = civ3::scenario::terrain(kind);
+	return r->food + irrigation > was->food + was->irrigation_bonus;
 }
 
 // Whether irrigating (x, y) pays more than mining it, for the city's
@@ -153,15 +153,15 @@ bool terraform_pays(City, int32_t x, int32_t y, int32_t kind, int32_t to, bool e
 // where they are equal, by its mine or irrigation, the government's tile
 // penalty, the food that a citizen eats and the tile's diagonal neighbours,
 // whose own choice on a tile of even y it asks again. `kind` is not read.
-bool prefers_irrigation(City city, int32_t x, int32_t y, int32_t kind, uint32_t exact) {
+bool prefers_irrigation(City* city, int32_t x, int32_t y, int32_t kind, uint32_t exact) {
 	(void)kind;
-	const Map map = the_map();
-	const Tile t = civ3::map::tile_at(map, x, y);
+	Map* map = &the_map();
+	Tile* t = civ3::map::tile_at(map, x, y);
 	int32_t irrigation = civ3::ftol(static_cast<double>(tile::irrigation_bonus(t)) *
 	                                static_cast<double>(::source_literals::float_4_irrigation.get()));
 	int32_t food_extra = irrigation;
-	const uint8_t owner = city.owner();
-	if (!static_cast<uint8_t>(t.has_irrigation(0)) &&
+	const uint8_t owner = city->owner;
+	if (!static_cast<uint8_t>(t->has_irrigation(0)) &&
 	    !players::can_do_worker_job(civ3::player(owner), job_irrigate, x, y, false))
 		food_extra = 0, irrigation = 0;
 	const int32_t mining =
@@ -170,34 +170,34 @@ bool prefers_irrigation(City city, int32_t x, int32_t y, int32_t kind, uint32_t 
 	if (irrigation <= 0) return false;
 	if (irrigation > mining) return true;
 	if (irrigation != mining) return false;
-	if (static_cast<uint8_t>(t.has_mine(0))) return false;
-	if (static_cast<uint8_t>(t.has_irrigation(0))) return true;
-	const int32_t resource = static_cast<int32_t>(t.get_resource());
+	if (static_cast<uint8_t>(t->has_mine(0))) return false;
+	if (static_cast<uint8_t>(t->has_irrigation(0))) return true;
+	const int32_t resource = static_cast<int32_t>(t->get_resource());
 	int32_t food = civ3::tile::base_food(t);
-	if (resource != -1) food = food + civ3::scenario::resource(resource).food();
+	if (resource != -1) food = food + civ3::scenario::resource(resource)->food;
 	int32_t shields = civ3::tile::base_shields(t);
-	if (resource != -1) shields = shields + civ3::scenario::resource(resource).shields();
+	if (resource != -1) shields = shields + civ3::scenario::resource(resource)->shields;
 	if (terrain_kind(civ3::map::tile_at(map, x, y)) == Tile::grassland &&
-	    static_cast<uint8_t>(civ3::map::tile_at(map, x, y).has_feature_16()))
+	    static_cast<uint8_t>(civ3::map::tile_at(map, x, y)->has_feature_16()))
 		++shields;
-	const int32_t government = civ3::player(int32_t{city.owner()}).government();
-	if (civ3::the_scenario().governments()[government].tile_penalty() != 0 && food <= 2 &&
+	const int32_t government = civ3::player(int32_t{city->owner})->government;
+	if (civ3::the_scenario().governments[government].tile_penalty != 0 && food <= 2 &&
 	    food + food_extra > 2) {
 		if (shields > 2) return false;
 		if (shields + mining <= 2) return false;
 	}
-	const int32_t eaten = civ3::the_scenario().rules().food_per_citizen();
+	const int32_t eaten = civ3::the_scenario().rules.food_per_citizen;
 	if (food > eaten) return false;
 	if (food < eaten) return true;
 	if (shields > 1 || (y & 1)) return true;
 	int32_t agree = 0;
-	const bool wraps_x = map.wrap_flags() & Map::wraps_x, wraps_y = map.wrap_flags() & Map::wraps_y;
+	const bool wraps_x = map->wrap_flags & Map::wraps_x, wraps_y = map->wrap_flags & Map::wraps_y;
 	for (uint32_t k = 0; k < 4; ++k) {
-		const int32_t nx = civ3::map::wrap_coord(::civ3::source_literals::diagonal_dx.get()[k] + x, map.width(), wraps_x);
-		const int32_t ny = civ3::map::wrap_coord(::civ3::source_literals::diagonal_dy.get()[k] + y, map.height(), wraps_y);
+		const int32_t nx = civ3::map::wrap_coord(::civ3::source_literals::diagonal_dx.get()[k] + x, map->width, wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(::civ3::source_literals::diagonal_dy.get()[k] + y, map->height, wraps_y);
 		if (!in_map(map, nx, ny)) continue;
 		int32_t there = terrain_kind(civ3::map::tile_at(map, nx, ny));
-		const int32_t to = static_cast<int32_t>(civ3::map::tile_at(map, nx, ny).terrain_rule_70());
+		const int32_t to = static_cast<int32_t>(civ3::map::tile_at(map, nx, ny)->terrain_rule_70());
 		if (to != -1 && terraform_pays(city, nx, ny, there, to, static_cast<uint8_t>(exact) != 0)) there = to;
 		if (prefers_irrigation(city, nx, ny, there, exact)) ++agree;
 	}
@@ -210,55 +210,55 @@ bool prefers_irrigation(City city, int32_t x, int32_t y, int32_t kind, uint32_t 
 // change of terrain that pays, a road, a railroad, and irrigation or a mine
 // by prefers_irrigation, a draw of 1 in 3 where it can do either and has
 // neither.
-int32_t instruct_worker(City city, int32_t x, int32_t y, uint32_t exact, Unit unit) {
-	const uint32_t actions = unit ? civ3::scenario::unit_type(unit.type()).actions()[biq::UnitType::worker_actions] : ~0u;
+int32_t instruct_worker(City* city, int32_t x, int32_t y, uint32_t exact, Unit* unit) {
+	const uint32_t actions = unit ? civ3::scenario::unit_type(unit->type)->actions[biq::UnitType::worker_actions] : ~0u;
 	const auto can = [&](uint32_t a) { return (actions & a) != 0; };
-	const Map map = the_map();
+	Map* map = &the_map();
 	const auto tile = [&] { return civ3::map::tile_at(map, x, y); };
-	if (static_cast<uint8_t>(tile().is_water())) return 0;
+	if (static_cast<uint8_t>(tile()->is_water())) return 0;
 	if (tile::has_city(tile())) return 0;
-	if (civ3::map::neighbor_index(civ3::the_map(), int32_t{city.x()}, int32_t{city.y()}, x, y, area) == -1)
+	if (civ3::map::neighbor_index(&civ3::the_map(), int32_t{city->x}, int32_t{city->y}, x, y, area) == -1)
 		return 0;
-	if (static_cast<uint8_t>(tile().get_territory()) != city.owner()) return 0;
-	const int32_t owner = city.owner();
-	const auto job = [&](int32_t j) { return players::can_do_worker_job(civ3::player(int32_t{city.owner()}), j, x, y, false); };
+	if (static_cast<uint8_t>(tile()->get_territory()) != city->owner) return 0;
+	const int32_t owner = city->owner;
+	const auto job = [&](int32_t j) { return players::can_do_worker_job(civ3::player(int32_t{city->owner}), j, x, y, false); };
 	if (!human(owner) && can(can_radar_tower)) {
 		bool skip = false;
 		if (owner >= 0 && owner < 32 &&
-		    (civ3::map::tile_at(map, int32_t{city.x()}, int32_t{city.y()}).radar_cover() & civ3::bit(owner)))
+		    (civ3::map::tile_at(map, int32_t{city->x}, int32_t{city->y})->radar_cover & civ3::bit(owner)))
 			skip = true;
-		else if (static_cast<uint8_t>(tile().has_building()))
+		else if (static_cast<uint8_t>(tile()->has_building()))
 			skip = true;
-		else if (int32_t o = city.owner(); o >= 0 && o < 32 && (tile().radar_cover() & civ3::bit(o)))
+		else if (int32_t o = city->owner; o >= 0 && o < 32 && (tile()->radar_cover & civ3::bit(o)))
 			skip = true;
 		if (!skip && job(job_radar_tower)) return job_state(job_radar_tower);
 	}
-	if (can(can_clean) && static_cast<uint8_t>(tile().has_pollution_or_craters(0)) && job(job_clean))
+	if (can(can_clean) && static_cast<uint8_t>(tile()->has_pollution_or_craters(0)) && job(job_clean))
 		return job_state(job_clean);
 	const int32_t kind = terrain_kind(tile());
-	const int32_t to = static_cast<int32_t>(tile().terrain_rule_70());
+	const int32_t to = static_cast<int32_t>(tile()->terrain_rule_70());
 	if (to != -1 && terraform_pays(city, x, y, kind, to, static_cast<uint8_t>(exact) != 0)) {
 		bool may;
 		if (kind == Tile::forest) may = can(can_clear_forest);
 		else if (kind >= Tile::jungle && kind <= Tile::marsh) may = can(can_clear_wetlands);
 		else may = !unit;
-		const int32_t change = civ3::scenario::terrain(kind).worker_job();
+		const int32_t change = civ3::scenario::terrain(kind)->worker_job;
 		if (job(change) && may) return job_state(change);
 	}
 	if (job(job_road) && can(can_road)) return job_state(job_road);
 	if (job(job_railroad) && can(can_railroad)) return job_state(job_railroad);
-	const Tile t = tile();
+	Tile* t = tile();
 	const bool irrigable = job(job_irrigate) && can(can_irrigate);
 	const bool minable = job(job_mine) && can(can_mine);
-	const bool irrigated = static_cast<uint8_t>(t.has_irrigation(0)) != 0;
-	const bool mined = static_cast<uint8_t>(t.has_mine(0)) != 0;
+	const bool irrigated = static_cast<uint8_t>(t->has_irrigation(0)) != 0;
+	const bool mined = static_cast<uint8_t>(t->has_mine(0)) != 0;
 	// Without `exact` it leaves a tile irrigated or mined as it is.
 	if (!static_cast<uint8_t>(exact) && (irrigated || mined)) return 0;
 	if ((irrigable || irrigated) && (minable || mined)) {
 		if (prefers_irrigation(city, x, y, kind, exact)) return irrigated ? 0 : job_state(job_irrigate);
 		return mined ? 0 : job_state(job_mine);
 	}
-	const int32_t draw = random::draw(the_game().random(), 3) & 0xFFFF;
+	const int32_t draw = random::draw(&the_game().random, 3) & 0xFFFF;
 	if (irrigable) {
 		if ((draw & 1) || !minable) return job_state(job_irrigate);
 		return job_state(job_mine);
@@ -273,49 +273,49 @@ int32_t instruct_worker(City city, int32_t x, int32_t y, uint32_t exact, Unit un
 // and road (map's values of them) and, for an airfield, the defence its
 // terrain gives over the radar towers near it; irrigation away from fresh
 // water counts twice where the owner may irrigate so.
-int32_t best_worker_tile(City city, Unit unit, uint32_t exact) {
+int32_t best_worker_tile(City* city, Unit* unit, uint32_t exact) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
-	const Map map = the_map();
-	const int32_t owner = city.owner();
-	civ3::map::tile_at(map, int32_t{city.x()}, int32_t{city.y()}).get_landmass();
+	Map* map = &the_map();
+	const int32_t owner = city->owner;
+	civ3::map::tile_at(map, int32_t{city->x}, int32_t{city->y})->get_landmass();
 	int32_t best = 0, choice = 0;
 	for (int32_t i = 1; i < area; ++i) {
 		map::neighbor_offset(i, dx, dy);
-		const int32_t x = map::wrap_x(map, int32_t{city.x()} + civ3::deref(dx));
-		const int32_t y = map::wrap_y(map, int32_t{city.y()} + civ3::deref(dy));
-		const Player p = civ3::player(int32_t{city.owner()});
-		if (unit && !(unit.x() == x && unit.y() == y) && !(unit.goto_x() == x && unit.goto_y() == y) &&
+		const int32_t x = map::wrap_x(map, int32_t{city->x} + civ3::deref(dx));
+		const int32_t y = map::wrap_y(map, int32_t{city->y} + civ3::deref(dy));
+		Player* p = civ3::player(int32_t{city->owner});
+		if (unit && !(unit->x == x && unit->y == y) && !(unit->goto_x == x && unit->goto_y == y) &&
 		    players::workers_at(p, x, y) > 1)
 			continue;
-		if (static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(int32_t{city.owner()}), static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, true, false, true, false, scan_worker, gaddr<int32_t>(nullptr))))
+		if (static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(int32_t{city->owner}), static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, true, false, true, false, scan_worker, gaddr<int32_t>(nullptr))))
 			continue;
-		const int32_t job = static_cast<int32_t>(city.instruct_worker(x, y, exact, unit));
+		const int32_t job = static_cast<int32_t>(city->instruct_worker(x, y, exact, unit));
 		if (job == 0) continue;
 		if (job == job_state(job_clean)) return i;
 		const int32_t index = civ3::map::tile_index(map, x, y);
 		int32_t kind = terrain_kind(map::tile(map, index));
-		const int32_t to = static_cast<int32_t>(map::tile(map, index).terrain_rule_70());
+		const int32_t to = static_cast<int32_t>(map::tile(map, index)->terrain_rule_70());
 		if (to != -1 && terraform_pays(city, x, y, kind, to, static_cast<uint8_t>(exact) != 0)) kind = to;
 		const bool irrigate = prefers_irrigation(city, x, y, kind, exact);
 		const bool mine = !irrigate && tile::mining_bonus(map::tile(map, index)) > 0;
 		int32_t v = 0;
 		if (job == job_state(job_radar_tower)) {
-			int32_t defence = civ3::scenario::terrain(kind).defence_bonus() + 1000;
-			if (static_cast<uint8_t>(map::tile(map, index).has_river()))
-				defence = defence + civ3::the_scenario().rules().river_defence_bonus();
+			int32_t defence = civ3::scenario::terrain(kind)->defence_bonus + 1000;
+			if (static_cast<uint8_t>(map::tile(map, index)->has_river()))
+				defence = defence + civ3::the_scenario().rules.river_defence_bonus;
 			int32_t radars = 1;
-			const bool wraps_x = map.wrap_flags() & Map::wraps_x, wraps_y = map.wrap_flags() & Map::wraps_y;
+			const bool wraps_x = map->wrap_flags & Map::wraps_x, wraps_y = map->wrap_flags & Map::wraps_y;
 			for (int32_t k = 0; k < 0x51; ++k) {
 				map::neighbor_offset(k, dx, dy);
-				const int32_t rx = civ3::map::wrap_coord(x + civ3::deref(dx), map.width(), wraps_x);
-				const int32_t ry = civ3::map::wrap_coord(y + civ3::deref(dy), map.height(), wraps_y);
+				const int32_t rx = civ3::map::wrap_coord(x + civ3::deref(dx), map->width, wraps_x);
+				const int32_t ry = civ3::map::wrap_coord(y + civ3::deref(dy), map->height, wraps_y);
 				if (!in_map(map, rx, ry)) continue;
-				const Tile r = civ3::map::tile_at(map, rx, ry);
-				if (!static_cast<uint8_t>(r.has_radar(0))) continue;
-				if (static_cast<int32_t>(civ3::map::tile_at(map, rx, ry).building_owner()) !=
-				    int32_t{city.owner()})
+				Tile* r = civ3::map::tile_at(map, rx, ry);
+				if (!static_cast<uint8_t>(r->has_radar(0))) continue;
+				if (static_cast<int32_t>(civ3::map::tile_at(map, rx, ry)->building_owner()) !=
+				    int32_t{city->owner})
 					continue;
 				radars = radars + (k < 0x31 ? 4 : 1);
 			}
@@ -331,9 +331,9 @@ int32_t best_worker_tile(City city, Unit unit, uint32_t exact) {
 		v = weighted(shields, ::source_literals::float_4_mining, ::civ3::source_literals::float_1_1, v);
 		const int32_t commerce = map::commerce_yield_at(map, x, y, kind, owner, 1, city);
 		v = weighted(commerce, ::source_literals::float_1_commerce, 1.0f, v);
-		if (irrigate && !static_cast<uint8_t>(civ3::map::near_fresh_water(civ3::the_map(), int32_t{city.x()}, int32_t{city.y()}, true))) {
-			if (civ3::map::near_fresh_water(civ3::the_map(), x, y, true) ||
-			    players::knows_tech_with_flags(civ3::player(int32_t{city.owner()}), tech_flag_irrigation))
+		if (irrigate && !static_cast<uint8_t>(civ3::map::near_fresh_water(&civ3::the_map(), int32_t{city->x}, int32_t{city->y}, true))) {
+			if (civ3::map::near_fresh_water(&civ3::the_map(), x, y, true) ||
+			    players::knows_tech_with_flags(civ3::player(int32_t{city->owner}), tech_flag_irrigation))
 				v = v + v;
 		}
 		if (v > best) best = v, choice = i;
@@ -347,15 +347,15 @@ namespace civ3::players {
 
 // Its terraformers on (x, y) or bound for it by the go-to (states 0x10 and
 // 0x16 to 0x19).
-int32_t workers_at(Player p, int32_t x, int32_t y) {
-	const IdList list = the_unit_list();
+int32_t workers_at(Player* p, int32_t x, int32_t y) {
+	IdList* list = &the_unit_list();
 	int32_t n = 0;
-	for (int32_t i = 0; i <= list.last(); ++i) {
-		const Unit u = find_unit(list, i);
-		if (!u || u.owner() != p.id() || !(civ3::scenario::unit_type(u.type()).ai_strategies() & (1u << 12))) continue;
-		const int32_t s = u.state();
-		if ((u.x() == x && u.y() == y) ||
-		    ((s == state_goto || s == 0x16 || s == 0x17 || s == 0x18 || s == 0x19) && u.goto_x() == x && u.goto_y() == y))
+	for (int32_t i = 0; i <= list->last; ++i) {
+		Unit* u = find_unit(list, i);
+		if (!u || u->owner != p->id || !(civ3::scenario::unit_type(u->type)->ai_strategies & (1u << 12))) continue;
+		const int32_t s = u->state;
+		if ((u->x == x && u->y == y) ||
+		    ((s == state_goto || s == 0x16 || s == 0x17 || s == 0x18 || s == 0x19) && u->goto_x == x && u->goto_y == y))
 			++n;
 	}
 	return n;
@@ -363,17 +363,17 @@ int32_t workers_at(Player p, int32_t x, int32_t y) {
 
 // Its terraformers, or units of worker action 2 [guess: road], building a
 // route to (x, y) (states 0x11 to 0x13 and 0x15).
-int32_t route_workers_to(Player p, int32_t x, int32_t y) {
-	const IdList list = the_unit_list();
+int32_t route_workers_to(Player* p, int32_t x, int32_t y) {
+	IdList* list = &the_unit_list();
 	int32_t n = 0;
-	for (int32_t i = 0; i <= list.last(); ++i) {
-		const Unit u = find_unit(list, i);
-		if (!u || u.owner() != p.id()) continue;
-		const biq::UnitType t = civ3::scenario::unit_type(u.type());
-		if (!(t.ai_strategies() & (1u << 12)) && !(t.actions()[2] & can_road)) continue;
-		const int32_t s = u.state();
+	for (int32_t i = 0; i <= list->last; ++i) {
+		Unit* u = find_unit(list, i);
+		if (!u || u->owner != p->id) continue;
+		biq::UnitType* t = civ3::scenario::unit_type(u->type);
+		if (!(t->ai_strategies & (1u << 12)) && !(t->actions[2] & can_road)) continue;
+		const int32_t s = u->state;
 		if ((s == state_road_to || s == state_railroad_to || s == state_road_to_strategic || s == 0x15) &&
-		    u.goto_x() == x && u.goto_y() == y)
+		    u->goto_x == x && u->goto_y == y)
 			++n;
 	}
 	return n;
@@ -381,18 +381,18 @@ int32_t route_workers_to(Player p, int32_t x, int32_t y) {
 
 // Its terraformers building a road or railroad (states 0x11, 0x12, 0x15)
 // to a city of `owner` on the landmass.
-int32_t route_workers_to_city_on(Player p, uint32_t owner, int32_t landmass) {
-	const IdList list = the_unit_list();
-	const Map map = the_map();
+int32_t route_workers_to_city_on(Player* p, uint32_t owner, int32_t landmass) {
+	IdList* list = &the_unit_list();
+	Map* map = &the_map();
 	int32_t n = 0;
-	for (int32_t i = 0; i <= list.last(); ++i) {
-		const Unit u = find_unit(list, i);
-		if (!u || u.owner() != p.id() || !(civ3::scenario::unit_type(u.type()).ai_strategies() & (1u << 12))) continue;
-		const int32_t s = u.state();
+	for (int32_t i = 0; i <= list->last; ++i) {
+		Unit* u = find_unit(list, i);
+		if (!u || u->owner != p->id || !(civ3::scenario::unit_type(u->type)->ai_strategies & (1u << 12))) continue;
+		const int32_t s = u->state;
 		if (s != state_road_to && s != state_railroad_to && s != 0x15) continue;
-		const City city = map::city_at(u.goto_x(), u.goto_y());
-		if (!city || static_cast<uint32_t>(city.owner()) != owner) continue;
-		if (int32_t{civ3::map::tile_at(map, int32_t{city.x()}, int32_t{city.y()}).get_landmass()} == landmass) ++n;
+		City* city = map::city_at(u->goto_x, u->goto_y);
+		if (!city || static_cast<uint32_t>(city->owner) != owner) continue;
+		if (int32_t{civ3::map::tile_at(map, int32_t{city->x}, int32_t{city->y})->get_landmass()} == landmass) ++n;
 	}
 	return n;
 }
@@ -417,37 +417,37 @@ namespace civ3::units {
 // near; a road to a tradable resource; staying; a barricade [guess] where
 // the land has feature 23 and units; a road or railroad on any tile; and
 // last to go to its city and join it (an AI's), or to fortify.
-void ai_move_terraformer(Unit u) {
+void ai_move_terraformer(Unit* u) {
 	civ3::storage_t<int32_t> length_storage{};
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), length = civ3::local_view<int32_t>(length_storage).ptr();
-	const Map map = the_map();
-	const TradeNet net = civ3::the_trade_net();
-	const int32_t owner = u.owner();
-	const Player p = civ3::player(owner);
-	const int16_t home = map::tile_at(u.x(), u.y()).get_landmass();
+	Map* map = &the_map();
+	TradeNet* net = &civ3::the_trade_net();
+	const int32_t owner = u->owner;
+	Player* p = civ3::player(owner);
+	const int16_t home = map::tile_at(u->x, u->y)->get_landmass();
 	const auto escortee_none = [&] { civ3::units::set_escortee(u, -1); };
 	const auto state = [&](int32_t s) { set_state(u, s); };
-	const auto orders = [&] { return static_cast<uint8_t>(u.carry_out_orders()) != 0; };
+	const auto orders = [&] { return static_cast<uint8_t>(u->carry_out_orders()) != 0; };
 	const auto path = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t flags, gaddr<int32_t> len) {
 		return trade_net::set_unit_path(net, x0, y0, x1, y1, u, owner, flags, len);
 	};
 	const auto from_unit = [&](int32_t x1, int32_t y1, uint32_t flags, gaddr<int32_t> len) {
-		return path(u.x(), u.y(), x1, y1, flags, len);
+		return path(u->x, u->y, x1, y1, flags, len);
 	};
-	const auto at = [&](int32_t x, int32_t y) { return u.x() == x && u.y() == y; };
+	const auto at = [&](int32_t x, int32_t y) { return u->x == x && u->y == y; };
 	const auto tile = [&](int32_t x, int32_t y) { return civ3::map::tile_at(map, x, y); };
 	const auto territory = [&](int32_t x, int32_t y) {
-		return static_cast<uint8_t>(tile(x, y).get_territory()) == static_cast<uint32_t>(u.owner());
+		return static_cast<uint8_t>(tile(x, y)->get_territory()) == static_cast<uint32_t>(u->owner);
 	};
 	const auto go_to = [&](int32_t x, int32_t y) {
 		escortee_none();
 		state(state_goto);
-		u.goto_x() = x, u.goto_y() = y;
+		u->goto_x = x, u->goto_y = y;
 	};
 	const auto job_tech = [&](int32_t job) {
-		return players::has_tech(p, civ3::the_scenario().worker_jobs()[job].required_tech());
+		return players::has_tech(p, civ3::the_scenario().worker_jobs[job].required_tech);
 	};
 	const auto job_resources = [&](int32_t job, int32_t x, int32_t y) {
 		return players::has_resources_for_job(p, job, x, y);
@@ -455,34 +455,34 @@ void ai_move_terraformer(Unit u) {
 	const auto job_here = [&](int32_t job, int32_t x, int32_t y) {
 		return players::can_do_worker_job(p, job, x, y, false);
 	};
-	const auto connected = [&](City city, int32_t x, int32_t y) {
-		return static_cast<uint8_t>(civ3::trade_net::tile_connected(civ3::the_trade_net(), city, x, y)) != 0;
+	const auto connected = [&](City* city, int32_t x, int32_t y) {
+		return static_cast<uint8_t>(civ3::trade_net::tile_connected(&civ3::the_trade_net(), city, x, y)) != 0;
 	};
 	const auto neighbour = [&](int32_t n, int32_t x, int32_t y, int32_t& nx, int32_t& ny) {
 		map::neighbor_offset(n, dx, dy);
-		nx = civ3::map::wrap_coord(civ3::deref(dx) + x, map.width(), map.wrap_flags() & Map::wraps_x);
-		ny = civ3::map::wrap_coord(civ3::deref(dy) + y, map.height(), map.wrap_flags() & Map::wraps_y);
+		nx = civ3::map::wrap_coord(civ3::deref(dx) + x, map->width, map->wrap_flags & Map::wraps_x);
+		ny = civ3::map::wrap_coord(civ3::deref(dy) + y, map->height, map->wrap_flags & Map::wraps_y);
 	};
 	const auto visible_resource = [&](int32_t x, int32_t y) {
-		return civ3::tile::resource_visible_to(tile(x, y), u.owner());
+		return civ3::tile::resource_visible_to(tile(x, y), u->owner);
 	};
-	const auto may_road = [&](City city, bool rail_too) {
-		const int32_t cx = city.x(), cy = city.y();
+	const auto may_road = [&](City* city, bool rail_too) {
+		const int32_t cx = city->x, cy = city->y;
 		if (job_tech(job_road) && job_resources(job_road, cx, cy)) return true;
 		return rail_too && job_tech(job_railroad) && job_resources(job_railroad, cx, cy);
 	};
-	const auto rail_or_road = [&](City city) {
-		return job_tech(job_railroad) && job_resources(job_railroad, int32_t{city.x()}, int32_t{city.y()}) ? state_railroad_to : state_road_to;
+	const auto rail_or_road = [&](City* city) {
+		return job_tech(job_railroad) && job_resources(job_railroad, int32_t{city->x}, int32_t{city->y}) ? state_railroad_to : state_road_to;
 	};
 	// A scan of the map's tiles of its landmass.
 	const auto each_tile = [&](auto&& visit) {
-		const int32_t count = static_cast<uint16_t>(map.tile_count());
+		const int32_t count = static_cast<uint16_t>(map->tile_count);
 		for (int32_t i = 0; i < count; ++i) {
-			const int32_t half = map.width() >> 1;
+			const int32_t half = map->width >> 1;
 			if (half == 0) divide_error("unit_ai_move_terraformer");
 			const int32_t y = static_cast<int32_t>(static_cast<int64_t>(i) / half);
 			const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
-			if (tile(x, y).get_landmass() != home) continue;
+			if (tile(x, y)->get_landmass() != home) continue;
 			if (visit(x, y)) break;
 		}
 	};
@@ -493,10 +493,10 @@ void ai_move_terraformer(Unit u) {
 	// rest of ecx, which the scan does not read.
 	const bool defends = has_ability(u, biq::UnitType::hidden_nationality);
 	const bool without = !defends;
-	if (static_cast<uint8_t>(civ3::players::find_enemy_near(p, static_cast<uint32_t>(u.x()), static_cast<uint32_t>(u.y()), true, without, false, true, false, scan_worker, gaddr<int32_t>(nullptr)))) {
-		if (!human(owner) && !territory(u.x(), u.y())) {
-			civ3::map::nearest_city(u.x(), u.y(), u.owner(), int32_t{home}, -1, -1, civ3::City(0));
-			const int32_t reach = u.race() != civ3::player(u.owner()).race() ? 4 : 6;
+	if (static_cast<uint8_t>(civ3::players::find_enemy_near(p, static_cast<uint32_t>(u->x), static_cast<uint32_t>(u->y), true, without, false, true, false, scan_worker, gaddr<int32_t>(nullptr)))) {
+		if (!human(owner) && !territory(u->x, u->y)) {
+			civ3::map::nearest_city(u->x, u->y, u->owner, int32_t{home}, -1, -1, nullptr);
+			const int32_t reach = u->race != civ3::player(u->owner)->race ? 4 : 6;
 			if (civ3::map::nearest_city_steps() > reach) {
 				disband(u);
 				return;
@@ -504,22 +504,22 @@ void ai_move_terraformer(Unit u) {
 		}
 		civ3::units::set_escortee(u, -1);
 		state(state_wait);
-		if (orders() || u.state() != 0) {
-			u.ai_city() = -1;
+		if (orders() || u->state != 0) {
+			u->ai_city = -1;
 			return;
 		}
-		u.ai_city() = -1;
+		u->ai_city = -1;
 		escortee_none();
 		state(state_fortify);
 		return;
 	}
-	City city{the_city_list().object(u.ai_city()).as<City>()};
+	City* city{civ3::cast<City*>(the_city_list().object(u->ai_city))};
 	if (!city) {
-		city = (civ3::map::nearest_city(u.x(), u.y(), u.owner(), int32_t{home}, -1, -1, civ3::City(0)));
+		city = (civ3::map::nearest_city(u->x, u->y, u->owner, int32_t{home}, -1, -1, nullptr));
 		if (!city) {
-			u.ai_city() = -1;
-			if (human(owner) || civ3::player(u.owner()).city_count() < 1) {
-				u.ai_city() = -1;
+			u->ai_city = -1;
+			if (human(owner) || civ3::player(u->owner)->city_count < 1) {
+				u->ai_city = -1;
 				escortee_none();
 				state(state_fortify);
 				return;
@@ -528,26 +528,26 @@ void ai_move_terraformer(Unit u) {
 			return;
 		}
 	}
-	const auto cx = [&] { return int32_t{city.x()}; };
-	const auto cy = [&] { return int32_t{city.y()}; };
+	const auto cx = [&] { return int32_t{city->x}; };
+	const auto cy = [&] { return int32_t{city->y}; };
 	int32_t best = 9999, bx = -1, by = -1;
 
 	// A road from the city to a tradable resource it lacks in its reach.
 	const auto reach = [&] {
-		const int32_t side = city.culture_level() * 2 + 1;
+		const int32_t side = city->culture_level * 2 + 1;
 		return side * side;
 	};
 	for (int32_t i = 1; i < reach(); ++i) {
 		map::neighbor_offset(i, dx, dy);
-		const int32_t wx = map::wrap_x(map, int32_t{city.x()} + civ3::deref(dx));
-		const int32_t wy = map::wrap_y(map, int32_t{city.y()} + civ3::deref(dy));
+		const int32_t wx = map::wrap_x(map, int32_t{city->x} + civ3::deref(dx));
+		const int32_t wy = map::wrap_y(map, int32_t{city->y} + civ3::deref(dy));
 		const int32_t x = wx & 0xFFFF, y = wy & 0xFFFF;
 		if (!map::in_bounds(map, x, y)) continue;
-		if (map::tile_at(x, y).get_landmass() != home) continue;
-		if (static_cast<uint8_t>(civ3::map::tile_at(map, wx, wy).get_territory()) != static_cast<uint32_t>(u.owner()))
+		if (map::tile_at(x, y)->get_landmass() != home) continue;
+		if (static_cast<uint8_t>(civ3::map::tile_at(map, wx, wy)->get_territory()) != static_cast<uint32_t>(u->owner))
 			continue;
 		if (connected(city, x, y)) continue;
-		const int32_t r = tile::resource_visible_to(civ3::map::tile_at(map, wx, wy), u.owner());
+		const int32_t r = tile::resource_visible_to(civ3::map::tile_at(map, wx, wy), u->owner);
 		if (r == -1 || !biq::resource::is_tradable(civ3::scenario::resource(r)) || cities::has_resource(city, r)) continue;
 		if (players::route_workers_to(p, x, y) != 0) continue;
 		if (path(cx(), cy(), x, y, path_road, length) > 0 && civ3::deref(length) < best)
@@ -559,22 +559,22 @@ void ai_move_terraformer(Unit u) {
 			    ((job_tech(job_road) && job_resources(job_road, bx, by)) || (job_tech(job_railroad) && job_resources(job_railroad, bx, by))) &&
 			    from_unit(cx(), cy(), path_route, gaddr<int32_t>(nullptr)) > 0) {
 				const int32_t s = job_tech(job_railroad) && job_resources(job_railroad, bx, by) ? state_railroad_to : state_road_to;
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				escortee_none();
 				state(s);
-				u.goto_x() = cx(), u.goto_y() = cy();
+				u->goto_x = cx(), u->goto_y = cy();
 				return;
 			}
-			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
+			if (connected(city, u->x, u->y) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
 				const int32_t s = rail_or_road(city);
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				escortee_none();
 				state(s);
-				u.goto_x() = bx, u.goto_y() = by;
+				u->goto_x = bx, u->goto_y = by;
 				return;
 			}
 			if (!civ3::net::is_multiplayer() && from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				go_to(cx(), cy());
 				return;
 			}
@@ -584,52 +584,52 @@ void ai_move_terraformer(Unit u) {
 	// Irrigation toward water for a city short of food, where irrigation
 	// needs water and the worker may change terrain.
 	if (!players::knows_tech_with_flags(p, tech_flag_irrigation) &&
-	    city.yields()[City::food_surplus] < food_surplus_low && cities::requires_improvement_to_grow(city) == -1 &&
-	    !static_cast<uint8_t>(civ3::map::near_fresh_water(civ3::the_map(), cx(), cy(), true)) &&
-	    !(u.status() & status_keep_terrain)) {
-		const int32_t was = u.ai_city();
-		u.ai_city() = city.id();
+	    city->yields[City::food_surplus] < food_surplus_low && cities::requires_improvement_to_grow(city) == -1 &&
+	    !static_cast<uint8_t>(civ3::map::near_fresh_water(&civ3::the_map(), cx(), cy(), true)) &&
+	    !(u->status & status_keep_terrain)) {
+		const int32_t was = u->ai_city;
+		u->ai_city = city->id;
 		escortee_none();
 		state(state_irrigate_to);
-		if (orders() || u.state() != 0) return;
-		u.ai_city() = was;
+		if (orders() || u->state != 0) return;
+		u->ai_city = was;
 	}
-	if (static_cast<uint8_t>(city.has_polluted_tile())) {
+	if (static_cast<uint8_t>(city->has_polluted_tile())) {
 		escortee_none();
 		state(state_stay);
-		if (orders() || u.state() != 0) {
-			u.ai_city() = -1;
+		if (orders() || u->state != 0) {
+			u->ai_city = -1;
 			return;
 		}
 	}
 
 	// The city's best tile, unless it is a free one of no pollution that
 	// the city cannot work yet.
-	const int32_t mine = city.best_worker_tile(u, terrain_flag(u));
+	const int32_t mine = city->best_worker_tile(u, terrain_flag(u));
 	bool skip = false;
 	if (mine != 0) {
 		map::neighbor_offset(mine, dx, dy);
-		const int32_t wx = map::wrap_x(map, int32_t{city.x()} + civ3::deref(dx));
-		const int32_t wy = map::wrap_y(map, int32_t{city.y()} + civ3::deref(dy));
+		const int32_t wx = map::wrap_x(map, int32_t{city->x} + civ3::deref(dx));
+		const int32_t wy = map::wrap_y(map, int32_t{city->y} + civ3::deref(dy));
 		const int32_t x = wx & 0xFFFF, y = wy & 0xFFFF;
-		if (x < map.width() && y < map.height()) {
+		if (x < map->width && y < map->height) {
 			const int32_t index = civ3::map::tile_index(map, wx, wy);
-			if (map::tile(map, index).city_area() == -1 &&
-			    !static_cast<uint8_t>(map::tile(map, index).has_pollution_or_craters(0))) {
-				const int32_t size = city.population().size(), id = city.id();
-				const int32_t capital = civ3::player(int32_t{city.owner()}).capital();
-				const int32_t workable = city.tiles_without_jobs(terrain_flag(u));
+			if (map::tile(map, index)->city_area == -1 &&
+			    !static_cast<uint8_t>(map::tile(map, index)->has_pollution_or_craters(0))) {
+				const int32_t size = city->population.size, id = city->id;
+				const int32_t capital = civ3::player(int32_t{city->owner})->capital;
+				const int32_t workable = city->tiles_without_jobs(terrain_flag(u));
 				if ((id == capital ? 1 : 0) + 1 + size < workable) skip = true;
 			}
 			if (!skip) {
 				if (at(x, y)) {
-					u.ai_city() = city.id();
+					u->ai_city = city->id;
 					escortee_none();
-					state(city.instruct_worker(u.x(), u.y(), terrain_flag(u), Unit::none()));
+					state(city->instruct_worker(u->x, u->y, terrain_flag(u), nullptr));
 					return;
 				}
 				if (from_unit(x, y, path_go, gaddr<int32_t>(nullptr)) > 0) {
-					u.ai_city() = city.id();
+					u->ai_city = city->id;
 					go_to(x, y);
 					return;
 				}
@@ -653,16 +653,16 @@ void ai_move_terraformer(Unit u) {
 		return false;
 	});
 	if (in_map(map, bx, by) && may_road(city, true)) {
-		if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
+		if (connected(city, u->x, u->y) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
 			const int32_t s = job_tech(job_railroad) && job_resources(job_railroad, cx(), cy()) ? state_railroad_to : state_road_to;
-			u.ai_city() = -1;
+			u->ai_city = -1;
 			escortee_none();
 			state(s);
-			u.goto_x() = bx, u.goto_y() = by;
+			u->goto_x = bx, u->goto_y = by;
 			return;
 		}
 		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
-			u.ai_city() = city.id();
+			u->ai_city = city->id;
 			go_to(cx(), cy());
 			return;
 		}
@@ -672,52 +672,52 @@ void ai_move_terraformer(Unit u) {
 	// connected to its own, else to a foreign one at peace whose capital is
 	// not connected to its owner's.
 	best = 9999;
-	City target{0};
-	const IdList cities = the_city_list();
-	const auto connected_city = [&](City a) {
-		return int32_t{civ3::map::tile_at(map, int32_t{a.x()}, int32_t{a.y()}).connected_city()[u.owner()]};
+	City* target = nullptr;
+	IdList* cities = &the_city_list();
+	const auto connected_city = [&](City* a) {
+		return int32_t{civ3::map::tile_at(map, int32_t{a->x}, int32_t{a->y})->connected_city[u->owner]};
 	};
-	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City other = find_city(cities, i);
+	for (int32_t i = 0; i <= cities->last; ++i) {
+		City* other = find_city(cities, i);
 		if (!other) continue;
-		if (civ3::map::tile_at(map, int32_t{other.x()}, int32_t{other.y()}).get_landmass() != home) continue;
-		if (other == city || other.owner() != static_cast<uint32_t>(u.owner())) continue;
+		if (civ3::map::tile_at(map, int32_t{other->x}, int32_t{other->y})->get_landmass() != home) continue;
+		if (other == city || other->owner != static_cast<uint32_t>(u->owner)) continue;
 		if (connected_city(city) == connected_city(other)) continue;
-		if (players::route_workers_to(p, int32_t{other.x()}, int32_t{other.y()}) != 0) continue;
-		if (path(cx(), cy(), int32_t{other.x()}, int32_t{other.y()}, path_road, length) > 0 && civ3::deref(length) < best)
+		if (players::route_workers_to(p, int32_t{other->x}, int32_t{other->y}) != 0) continue;
+		if (path(cx(), cy(), int32_t{other->x}, int32_t{other->y}, path_road, length) > 0 && civ3::deref(length) < best)
 			best = civ3::deref(length), target = other;
 	}
 	if (!target) {
-		for (int32_t i = 0; i <= cities.last(); ++i) {
-			const City other = find_city(cities, i);
+		for (int32_t i = 0; i <= cities->last; ++i) {
+			City* other = find_city(cities, i);
 			if (!other) continue;
-			if (civ3::map::tile_at(map, int32_t{other.x()}, int32_t{other.y()}).get_landmass() != home) continue;
-			if (other == city || other.owner() == static_cast<uint32_t>(u.owner())) continue;
+			if (civ3::map::tile_at(map, int32_t{other->x}, int32_t{other->y})->get_landmass() != home) continue;
+			if (other == city || other->owner == static_cast<uint32_t>(u->owner)) continue;
 			if (connected_city(city) == connected_city(other)) continue;
 			if (!civ3::cities::reaches_capital(city)) continue;
 			if (!civ3::cities::reaches_capital(other)) continue;
-			const uint32_t theirs = other.owner();
-			if (civ3::player(u.owner()).at_war()[theirs]) continue;
-			if (civ3::player(u.owner()).contact()[theirs] & 0x20) continue;
-			const City a{cities.object(civ3::player(static_cast<int32_t>(theirs)).capital()).as<City>()};
-			const City b{cities.object(civ3::player(u.owner()).capital()).as<City>()};
+			const uint32_t theirs = other->owner;
+			if (civ3::player(u->owner)->at_war[static_cast<int32_t>(theirs)]) continue;
+			if (civ3::player(u->owner)->contact[static_cast<int32_t>(theirs)] & 0x20) continue;
+			City* a{civ3::cast<City*>(cities->object(civ3::player(static_cast<int32_t>(theirs))->capital))};
+			City* b{civ3::cast<City*>(cities->object(civ3::player(u->owner)->capital))};
 			if (trade_net::connected(net, b, a, -1)) continue;
 			if (players::route_workers_to_city_on(p, theirs, int32_t{home}) != 0) continue;
-			if (path(cx(), cy(), int32_t{other.x()}, int32_t{other.y()}, path_route, length) > 0 && civ3::deref(length) < best)
+			if (path(cx(), cy(), int32_t{other->x}, int32_t{other->y}, path_route, length) > 0 && civ3::deref(length) < best)
 				best = civ3::deref(length), target = other;
 		}
 	}
 	if (target && may_road(city, true)) {
-		if (connected(city, u.x(), u.y()) && from_unit(int32_t{target.x()}, int32_t{target.y()}, path_route, gaddr<int32_t>(nullptr)) > 0) {
+		if (connected(city, u->x, u->y) && from_unit(int32_t{target->x}, int32_t{target->y}, path_route, gaddr<int32_t>(nullptr)) > 0) {
 			const int32_t s = job_tech(job_railroad) && job_resources(job_railroad, cx(), cy()) ? state_railroad_to : state_road_to;
-			u.ai_city() = -1;
+			u->ai_city = -1;
 			escortee_none();
 			state(s);
-			u.goto_x() = int32_t{target.x()}, u.goto_y() = int32_t{target.y()};
+			u->goto_x = int32_t{target->x}, u->goto_y = int32_t{target->y};
 			return;
 		}
 		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
-			u.ai_city() = city.id();
+			u->ai_city = city->id;
 			go_to(cx(), cy());
 			return;
 		}
@@ -726,35 +726,35 @@ void ai_move_terraformer(Unit u) {
 	// The best tile of another of its owner's cities with fewer than three
 	// units of its own.
 	best = 9999, bx = -1, by = -1;
-	target = City{0};
-	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City other = find_city(cities, i);
-		if (!other || other.owner() != static_cast<uint32_t>(u.owner())) continue;
-		if (civ3::map::tile_at(map, int32_t{other.x()}, int32_t{other.y()}).get_landmass() != home) continue;
+	target = nullptr;
+	for (int32_t i = 0; i <= cities->last; ++i) {
+		City* other = find_city(cities, i);
+		if (!other || other->owner != static_cast<uint32_t>(u->owner)) continue;
+		if (civ3::map::tile_at(map, int32_t{other->x}, int32_t{other->y})->get_landmass() != home) continue;
 		if (other == city) continue;
-		if (static_cast<int32_t>(other.supported_units()) >= 3) continue;
-		const int32_t n = other.best_worker_tile(u, terrain_flag(u));
+		if (static_cast<int32_t>(other->supported_units()) >= 3) continue;
+		const int32_t n = other->best_worker_tile(u, terrain_flag(u));
 		if (n == 0) continue;
 		map::neighbor_offset(n, dx, dy);
-		const int32_t wx = map::wrap_x(map, int32_t{other.x()} + civ3::deref(dx));
-		const int32_t wy = map::wrap_y(map, int32_t{other.y()} + civ3::deref(dy));
+		const int32_t wx = map::wrap_x(map, int32_t{other->x} + civ3::deref(dx));
+		const int32_t wy = map::wrap_y(map, int32_t{other->y} + civ3::deref(dy));
 		const int32_t x = wx & 0xFFFF, y = wy & 0xFFFF;
-		if (x >= map.width() || y >= map.height()) continue;
+		if (x >= map->width || y >= map->height) continue;
 		if (mine != 0) {
 			const int32_t index = civ3::map::tile_index(map, wx, wy);
-			if (map::tile(map, index).city_area() == -1 &&
-			    !static_cast<uint8_t>(map::tile(map, index).has_pollution_or_craters(0))) {
-				const int32_t size = other.population().size();
-				if (size <= other.tiles_without_jobs(terrain_flag(u))) continue;
+			if (map::tile(map, index)->city_area == -1 &&
+			    !static_cast<uint8_t>(map::tile(map, index)->has_pollution_or_craters(0))) {
+				const int32_t size = other->population.size;
+				if (size <= other->tiles_without_jobs(terrain_flag(u))) continue;
 			}
 		}
 		if (from_unit(x, y, path_road, length) <= 0) continue;
-		const int32_t len = ((static_cast<int32_t>(other.supported_units())) + 1) * civ3::deref(length);
+		const int32_t len = ((static_cast<int32_t>(other->supported_units())) + 1) * civ3::deref(length);
 		civ3::deref(length) = len;
 		if (len < best) bx = x, by = y, best = len, target = other;
 	}
 	if (target) {
-		u.ai_city() = target.id();
+		u->ai_city = target->id;
 		go_to(bx, by);
 		return;
 	}
@@ -762,14 +762,14 @@ void ai_move_terraformer(Unit u) {
 	// For an AI with more cities on the landmass, a road to a strategic
 	// resource its city lacks.
 	const auto on_landmass = [&] {
-		return civ3::player(u.owner()).cities_on_landmass()[int32_t{home}];
+		return civ3::player(u->owner)->cities_on_landmass[int32_t{home}];
 	};
 	if (!human(owner) && on_landmass() > 1 && static_cast<uint8_t>(civ3::cities::reaches_capital(city))) {
 		best = 9999, bx = -1, by = -1;
 		each_tile([&](int32_t x, int32_t y) {
-			if (tile(x, y).get_features() & (1u << 17)) return false;
+			if (tile(x, y)->get_features() & (1u << 17)) return false;
 			const int32_t tx = x & 0xFFFF, ty = y & 0xFFFF;
-			if (static_cast<uint32_t>(civ3::map::colony_blocked(civ3::the_map(), tx, ty, u.owner())) != 0) return false;
+			if (static_cast<uint32_t>(civ3::map::colony_blocked(&civ3::the_map(), tx, ty, u->owner)) != 0) return false;
 			const int32_t r = visible_resource(x, y);
 			if (r == -1 || !biq::resource::is_strategic(civ3::scenario::resource(r)) || cities::has_resource(city, r)) return false;
 			if (players::route_workers_to(p, tx, ty) != 0) return false;
@@ -780,15 +780,15 @@ void ai_move_terraformer(Unit u) {
 		if (in_map(map, bx, by) &&
 		    ((job_tech(job_road) && job_resources(job_road, cx(), cy())) ||
 		     static_cast<uint8_t>(civ3::units::can_build_railroad_at(u, cx(), cy())))) {
-			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
-				u.ai_city() = city.id();
+			if (connected(city, u->x, u->y) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
+				u->ai_city = city->id;
 				escortee_none();
 				state(state_road_to_strategic);
-				u.goto_x() = bx, u.goto_y() = by;
+				u->goto_x = bx, u->goto_y = by;
 				return;
 			}
 			if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				go_to(cx(), cy());
 				return;
 			}
@@ -798,20 +798,20 @@ void ai_move_terraformer(Unit u) {
 	// Its city's best tile again, where its owner has one city or the city
 	// few units.
 	if (mine != 0 &&
-	    (civ3::player(u.owner()).city_count() == 1 ||
-	     static_cast<int32_t>(city.supported_units()) < (u.ai_city() == city.id() ? 1 : 0) + 3)) {
+	    (civ3::player(u->owner)->city_count == 1 ||
+	     static_cast<int32_t>(city->supported_units()) < (u->ai_city == city->id ? 1 : 0) + 3)) {
 		int32_t nx, ny;
-		neighbour(mine, int32_t{city.x()}, int32_t{city.y()}, nx, ny);
+		neighbour(mine, int32_t{city->x}, int32_t{city->y}, nx, ny);
 		const int32_t x = nx & 0xFFFF, y = ny & 0xFFFF;
-		if (x < map.width() && y < map.height()) {
+		if (x < map->width && y < map->height) {
 			if (at(x, y)) {
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				escortee_none();
-				state(city.instruct_worker(u.x(), u.y(), terrain_flag(u), Unit::none()));
+				state(city->instruct_worker(u->x, u->y, terrain_flag(u), nullptr));
 				return;
 			}
 			if (from_unit(x, y, path_go, gaddr<int32_t>(nullptr)) > 0) {
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				go_to(x, y);
 				return;
 			}
@@ -825,16 +825,16 @@ void ai_move_terraformer(Unit u) {
 		best = 9999, bx = -1, by = -1;
 		each_tile([&](int32_t x, int32_t y) {
 			if (!territory(x, y)) return false;
-			if (static_cast<uint8_t>(tile(x, y).has_building())) return false;
-			const int32_t o = u.owner();
-			if (o >= 0 && o <= 31 && (tile(x, y).radar_cover() & civ3::bit(o))) return false;
+			if (static_cast<uint8_t>(tile(x, y)->has_building())) return false;
+			const int32_t o = u->owner;
+			if (o >= 0 && o <= 31 && (tile(x, y)->radar_cover & civ3::bit(o))) return false;
 			const int32_t tx = x & 0xFFFF, ty = y & 0xFFFF;
 			if (!job_here(job_radar_tower, tx, ty)) return false;
 			if (!at(tx, ty) && players::workers_at(p, tx, ty) != 0) return false;
-			const Tile t = tile(x, y);
+			Tile* t = tile(x, y);
 			int32_t defence = tile::defence_bonus(t) + 1000;
-			if (static_cast<uint8_t>(t.has_river()))
-				defence = defence + civ3::the_scenario().rules().river_defence_bonus();
+			if (static_cast<uint8_t>(t->has_river()))
+				defence = defence + civ3::the_scenario().rules.river_defence_bonus;
 			for (int32_t k = 1; k < 9; ++k) {
 				int32_t nx, ny;
 				neighbour(k, tx, ty, nx, ny);
@@ -845,8 +845,8 @@ void ai_move_terraformer(Unit u) {
 				int32_t nx, ny;
 				neighbour(k, tx, ty, nx, ny);
 				if (!in_map(map, nx, ny)) continue;
-				if (!static_cast<uint8_t>(tile(nx, ny).has_radar(0))) continue;
-				if (static_cast<int32_t>(tile(nx, ny).building_owner()) == u.owner())
+				if (!static_cast<uint8_t>(tile(nx, ny)->has_radar(0))) continue;
+				if (static_cast<int32_t>(tile(nx, ny)->building_owner()) == u->owner)
 					radars = radars + (k < 0x31 ? 4 : 1);
 			}
 			const int32_t v = civ3::checked_div(defence, radars, "unit_ai_move_terraformer");
@@ -860,7 +860,7 @@ void ai_move_terraformer(Unit u) {
 			return false;
 		});
 		if (in_map(map, bx, by)) {
-			u.ai_city() = -1;
+			u->ai_city = -1;
 			if (at(bx, by)) {
 				escortee_none();
 				state(job_state(job_radar_tower));
@@ -876,9 +876,9 @@ void ai_move_terraformer(Unit u) {
 	if (!human(owner) && on_landmass() > 1 && static_cast<uint8_t>(civ3::cities::reaches_capital(city))) {
 		best = 9999, bx = -1, by = -1;
 		each_tile([&](int32_t x, int32_t y) {
-			if (tile(x, y).get_features() & (1u << 17)) return false;
+			if (tile(x, y)->get_features() & (1u << 17)) return false;
 			const int32_t tx = x & 0xFFFF, ty = y & 0xFFFF;
-			if (static_cast<uint32_t>(civ3::map::colony_blocked(civ3::the_map(), tx, ty, u.owner())) != 0) return false;
+			if (static_cast<uint32_t>(civ3::map::colony_blocked(&civ3::the_map(), tx, ty, u->owner)) != 0) return false;
 			const int32_t r = visible_resource(x, y);
 			if (r == -1 || !biq::resource::is_tradable(civ3::scenario::resource(r))) return false;
 			if (players::route_workers_to(p, tx, ty) != 0) return false;
@@ -888,15 +888,15 @@ void ai_move_terraformer(Unit u) {
 			return false;
 		});
 		if (in_map(map, bx, by) && may_road(city, true)) {
-			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
-				u.ai_city() = city.id();
+			if (connected(city, u->x, u->y) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
+				u->ai_city = city->id;
 				escortee_none();
 				state(state_road_to_strategic);
-				u.goto_x() = bx, u.goto_y() = by;
+				u->goto_x = bx, u->goto_y = by;
 				return;
 			}
 			if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
-				u.ai_city() = city.id();
+				u->ai_city = city->id;
 				go_to(cx(), cy());
 				return;
 			}
@@ -905,18 +905,18 @@ void ai_move_terraformer(Unit u) {
 
 	escortee_none();
 	state(state_stay);
-	if (orders() || u.state() != 0) {
-		u.ai_city() = -1;
+	if (orders() || u->state != 0) {
+		u->ai_city = -1;
 		return;
 	}
 
 	// A barricade [guess] on its land of feature 23 where units stand, or a
 	// fortress, the nearest, less where workers are at work already.
-	const uint32_t worker_actions = civ3::scenario::unit_type(u.type()).actions()[2];
+	const uint32_t worker_actions = civ3::scenario::unit_type(u->type)->actions[2];
 	best = 9999, bx = -1, by = -1;
 	each_tile([&](int32_t x, int32_t y) {
 		if (!territory(x, y)) return false;
-		if (!static_cast<uint8_t>(tile(x, y).is_chokepoint())) return false;
+		if (!static_cast<uint8_t>(tile(x, y)->is_chokepoint())) return false;
 		const int32_t tx = x & 0xFFFF, ty = y & 0xFFFF;
 		if (map::count_units_at(tx, ty, 3, 1, -1, -1) == 0) return false;
 		if (!at(tx, ty) && players::workers_at(p, tx, ty) >= 2) return false;
@@ -935,14 +935,14 @@ void ai_move_terraformer(Unit u) {
 		return false;
 	});
 	if (in_map(map, bx, by)) {
-		u.ai_city() = -1;
+		u->ai_city = -1;
 		escortee_none();
 		if (!at(bx, by)) {
 			state(state_goto);
-			u.goto_y() = by, u.goto_x() = bx;
+			u->goto_y = by, u->goto_x = bx;
 			return;
 		}
-		if (job_here(job_barricade, bx, by) && (civ3::scenario::unit_type(u.type()).actions()[2] & can_barricade)) state(job_state(job_barricade));
+		if (job_here(job_barricade, bx, by) && (civ3::scenario::unit_type(u->type)->actions[2] & can_barricade)) state(job_state(job_barricade));
 		else state(job_state(job_fortress));
 		return;
 	}
@@ -972,12 +972,12 @@ void ai_move_terraformer(Unit u) {
 	if (in_map(map, bx, by)) {
 		if (at(bx, by)) {
 			const bool rail = job_here(job_railroad, last_x & 0xFFFF, last_y & 0xFFFF);
-			u.ai_city() = -1;
+			u->ai_city = -1;
 			escortee_none();
 			state(rail ? job_state(job_railroad) : job_state(job_road));
 			return;
 		}
-		u.ai_city() = -1;
+		u->ai_city = -1;
 		go_to(bx, by);
 		return;
 	}
@@ -993,20 +993,20 @@ void ai_move_terraformer(Unit u) {
 			disband(u);
 			return;
 		}
-		u.ai_city() = -1;
+		u->ai_city = -1;
 	} else {
 		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
-			u.ai_city() = city.id();
+			u->ai_city = city->id;
 			go_to(cx(), cy());
 			return;
 		}
 		escortee_none();
 		state(state_wait);
-		if (orders() || u.state() != 0) {
-			u.ai_city() = -1;
+		if (orders() || u->state != 0) {
+			u->ai_city = -1;
 			return;
 		}
-		u.ai_city() = -1;
+		u->ai_city = -1;
 	}
 	escortee_none();
 	state(state_fortify);

@@ -55,9 +55,9 @@ constexpr uint32_t quelling_units = 4;
 // A city's distance from another, as the original inlines it: the larger
 // of the axes' distances less half the rest, rounded up, which is about the
 // diagonal moves' count.
-int32_t distance(const Map& map, const City& a, const City& b) {
-	const int32_t dx = civ3::wrapping_abs(civ3::map::distance_x(map, a.x(), b.x()));
-	const int32_t dy = civ3::wrapping_abs(civ3::map::distance_y(map, a.y(), b.y()));
+int32_t distance(Map* map, City* a, City* b) {
+	const int32_t dx = civ3::wrapping_abs(civ3::map::distance_x(map, a->x, b->x));
+	const int32_t dy = civ3::wrapping_abs(civ3::map::distance_y(map, a->y, b->y));
 	const int32_t most = dx > dy ? dx : dy, least = dx < dy ? dx : dy;
 	return most - ((dy + dx) / 2 - least + 1) / 2;
 }
@@ -67,49 +67,49 @@ int32_t distance(const Map& map, const City& a, const City& b) {
 namespace civ3::cities {
 
 // neighbor_offset's offsets are at -0xc and -8.
-bool culture_flip(City city) {
+bool culture_flip(City* city) {
 
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	if (city.flip_grace() > 0) {
-		city.flip_grace() -= 1;
+	if (city->flip_grace > 0) {
+		city->flip_grace -= 1;
 		return false;
 	}
-	const Game game = the_game();
-	if (!(game.flags() & Game::cultural_conversions)) return false;
-	const int32_t capital_id = player(city.owner()).capital();
-	if (city.id() == capital_id) return false;
-	const City capital = find_city(the_city_list(), capital_id);
-	const Map map = the_map();
+	Game* game = &the_game();
+	if (!(game->flags & Game::cultural_conversions)) return false;
+	const int32_t capital_id = player(city->owner)->capital;
+	if (city->id == capital_id) return false;
+	City* capital = find_city(&the_city_list(), capital_id);
+	Map* map = &the_map();
 
 	for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
-		const Player p = player(k);
-		if (!(game.player_bits() & civ3::bit(p.id())) || k == int32_t{city.owner()}) continue;
+		Player* p = player(k);
+		if (!(game->player_bits & civ3::bit(p->id)) || k == int32_t{city->owner}) continue;
 
 		// Its claim: the city's citizens of its race, those of them that
 		// resist (any race's for -1, as the inlined count has it), and the
 		// tiles around in its territory but two.
-		const IdList citizens = city.citizens();
+		IdList* citizens = &city->citizens;
 		int32_t nationals = 0, resisting = 0;
-		const int32_t race = p.race();
-		for (int32_t i = 0; i <= citizens.last(); ++i) {
-			const Citizen z(citizens.object(i).as<Citizen>());
-			if (z && z.race() == race) ++nationals;
+		const int32_t race = p->race;
+		for (int32_t i = 0; i <= citizens->last; ++i) {
+			Citizen* z(civ3::cast<Citizen*>(citizens->object(i)));
+			if (z && z->race == race) ++nationals;
 		}
-		for (int32_t i = 0; i <= citizens.last(); ++i) {
-			const Citizen z(citizens.object(i).as<Citizen>());
-			if (z && z.status() && (race == -1 || z.race() == race)) ++resisting;
+		for (int32_t i = 0; i <= citizens->last; ++i) {
+			Citizen* z(civ3::cast<Citizen*>(citizens->object(i)));
+			if (z && z->status && (race == -1 || z->race == race)) ++resisting;
 		}
 		int32_t territory = 0;
 		for (int32_t n = 1; n < area_tiles; ++n) {
 			map::neighbor_offset(n, dx.ptr(), dy.ptr());
-			const int32_t x = map::wrap_x(map, city.x() + dx);
-			const int32_t y = map::wrap_y(map, city.y() + dy);
+			const int32_t x = map::wrap_x(map, city->x + dx);
+			const int32_t y = map::wrap_y(map, city->y + dy);
 			if (!map::in_bounds(map, x, y)) continue;
-			const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
-			const Tile t = map::tile(map, index);
-			if (t.get_territory() == static_cast<uint32_t>(k)) ++territory;
+			const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
+			Tile* t = map::tile(map, index);
+			if (t->get_territory() == static_cast<uint32_t>(k)) ++territory;
 		}
 		const int32_t beyond = territory - free_tiles;
 		int32_t claim = (beyond < 0 ? 0 : beyond) + resisting + nationals;
@@ -121,20 +121,20 @@ bool culture_flip(City city) {
 		// Doubled in disorder and where its culture in the city is above the
 		// owner's, scaled by the two players' culture, halved in a
 		// celebration, and less the people the units there quell.
-		const uint32_t status = city.status();
+		const uint32_t status = city->status;
 		if (status & City::civil_disorder) claim = claim + claim;
-		const int32_t owner = city.owner();
-		if (city.culture()[k] > city.culture()[owner]) claim = claim + claim;
-		const int32_t ours = player(owner).culture().total() + 1;
-		const int32_t theirs = p.culture().total() + 1;
+		const int32_t owner = city->owner;
+		if (city->culture[k] > city->culture[owner]) claim = claim + claim;
+		const int32_t ours = player(owner)->culture.total + 1;
+		const int32_t theirs = p->culture.total + 1;
 		claim = theirs > ours * most_culture ? claim * most_culture : civ3::checked_div(theirs * claim, ours, "city_culture_flip");
 		if (status & City::celebrating) claim /= 2;
 		// The original counts the units twice, for its test and for the
 		// difference.
 		const auto quelled = [&] {
-			const int32_t level = player(city.owner()).difficulty();
-			const int32_t each = the_scenario().difficulties()[level].quelled_citizens();
-			return map::count_units_at(city.x(), city.y(), quelling_units, -1, 0, -1) * each;
+			const int32_t level = player(city->owner)->difficulty;
+			const int32_t each = the_scenario().difficulties[level].quelled_citizens;
+			return map::count_units_at(city->x, city->y, quelling_units, -1, 0, -1) * each;
 		};
 		if (claim - quelled() < 0) continue;
 		claim = claim - quelled();
@@ -146,7 +146,7 @@ bool culture_flip(City city) {
 		// 1.4 times as much (truncated) while the owner's turns of the loss
 		// of its capital last.
 		int32_t limit = plain_limit;
-		const City theirs_capital = find_city(the_city_list(), p.capital());
+		City* theirs_capital = find_city(&the_city_list(), p->capital);
 		if (capital && theirs_capital) {
 			const int32_t far = distance(map, city, theirs_capital) * distance_scale;
 			limit = civ3::checked_div(far, distance(map, city, capital), "city_culture_flip");
@@ -155,11 +155,11 @@ bool culture_flip(City city) {
 			else if (limit > most_limit)
 				limit = most_limit;
 		}
-		if (players::capital_loss_turns(player(int32_t{city.owner()}), k))
+		if (players::capital_loss_turns(player(int32_t{city->owner}), k))
 			claim = civ3::ftol(static_cast<double>(claim) * static_cast<double>(civ3::source_literals::float_1_4.get()));
-		if ((random::draw(game.random(), static_cast<uint32_t>(limit)) & 0xffff) >= claim) continue;
-		players::capture_city(p, city, Unit{0}, true, true);
-		if (int32_t{city.owner()} == k) return true;
+		if ((random::draw(&game->random, static_cast<uint32_t>(limit)) & 0xffff) >= claim) continue;
+		players::capture_city(p, city, nullptr, true, true);
+		if (int32_t{city->owner} == k) return true;
 	}
 	return false;
 }
@@ -168,8 +168,8 @@ bool culture_flip(City city) {
 
 namespace civ3::players {
 
-int32_t capital_loss_turns(Player p, int32_t other) {
-	return other == p.id() ? 0 : p.capital_loss_turns().get();
+int32_t capital_loss_turns(Player* p, int32_t other) {
+	return other == p->id ? 0 : p->capital_loss_turns;
 }
 
 } // namespace civ3::players

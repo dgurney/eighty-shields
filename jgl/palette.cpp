@@ -10,17 +10,17 @@
 #include "civ3/raw.h"
 
 namespace jgl::palette {
-uint32_t update_tables(Palette self);
-void destruct(Palette self);
-Palette delete_object(Palette self, uint32_t flags);
-uint32_t invalidate(Palette self);
-uint32_t reset(Palette self);
-uint32_t animate(Palette self);
-uint32_t get_entries(Palette self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count);
-uint32_t set_entries(Palette self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count);
-civ3::gaddr<uint16_t> rgb555_table(Palette self);
-civ3::gaddr<uint16_t> rgb565_table(Palette self);
-civ3::gaddr<uint8_t> entry_rgb(Palette self, uint32_t index);
+uint32_t update_tables(Palette* self);
+void destruct(Palette* self);
+Palette* delete_object(Palette* self, uint32_t flags);
+uint32_t invalidate(Palette* self);
+uint32_t reset(Palette* self);
+uint32_t animate(Palette* self);
+uint32_t get_entries(Palette* self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count);
+uint32_t set_entries(Palette* self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count);
+civ3::gaddr<uint16_t> rgb555_table(Palette* self);
+civ3::gaddr<uint16_t> rgb565_table(Palette* self);
+civ3::gaddr<uint8_t> entry_rgb(Palette* self, uint32_t index);
 }
 
 namespace {
@@ -37,11 +37,11 @@ constexpr uint8_t no_collapse = 4;
 constexpr uint8_t reserved_no_collapse = 5;
 constexpr uint8_t explicit_index = 2;
 
-void set(PaletteEntry e, uint8_t red, uint8_t green, uint8_t blue, uint8_t flags) {
-	e.red() = red;
-	e.green() = green;
-	e.blue() = blue;
-	e.flags() = flags;
+void set(PaletteEntry* e, uint8_t red, uint8_t green, uint8_t blue, uint8_t flags) {
+	e->red = red;
+	e->green = green;
+	e->blue = blue;
+	e->flags = flags;
 }
 
 } // namespace
@@ -49,16 +49,16 @@ void set(PaletteEntry e, uint8_t red, uint8_t green, uint8_t blue, uint8_t flags
 // Rebuilds the tables of 16-bit pixels from the entries, unless they were
 // built for the palette's serial number already: the top five bits of red,
 // green and blue (the top six of green for RGB565).
-uint32_t jgl::palette::update_tables(Palette self) {
-	const Palette palette = self;
-	const uint32_t serial = palette.serial();
-	if (palette.tables_serial() == serial) return 0;
-	palette.tables_serial() = serial;
+uint32_t jgl::palette::update_tables(Palette* self) {
+	Palette* palette = self;
+	const uint32_t serial = palette->serial;
+	if (palette->tables_serial == serial) return 0;
+	palette->tables_serial = serial;
 	for (uint32_t i = 0; i < 256; ++i) {
-		const PaletteEntry e = palette.entries()[i];
-		const uint32_t red = e.red(), green = e.green(), blue = e.blue();
-		palette.rgb555()[i] = static_cast<uint16_t>((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3);
-		palette.rgb565()[i] = static_cast<uint16_t>((red >> 3) << 11 | (green >> 2) << 5 | blue >> 3);
+		PaletteEntry* e = &palette->entries[i];
+		const uint32_t red = e->red, green = e->green, blue = e->blue;
+		palette->rgb555[i] = static_cast<uint16_t>((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3);
+		palette->rgb565[i] = static_cast<uint16_t>((red >> 3) << 11 | (green >> 2) << 5 | blue >> 3);
 	}
 	return 0;
 }
@@ -90,20 +90,20 @@ uint32_t random_below(civ3::gaddr<uint32_t> seed, uint32_t n) {
 // its tables rebuilt: drawn from the performance counter, whose query
 // advances the deterministic mode's virtual clock, so it is called as the
 // original calls it, once for each change. Never 0.
-uint32_t renew(Palette palette) {
+uint32_t renew(Palette* palette) {
 	// The seed is the original's local, which the draw steps in place.
 	civ3::storage_t<uint32_t> seed_storage{};
 	civ3::Local<uint32_t> seed = civ3::local_view<uint32_t>(seed_storage);
-	palette.serial() = 0;
+	palette->serial = 0;
 	const uint64_t ticks = static_cast<uint64_t>(platform::timer::counter());
-	palette.counter_low() = static_cast<uint32_t>(ticks);
-	palette.counter_high() = static_cast<uint32_t>(ticks >> 32);
-	seed = palette.counter_low().get();
-	if (palette.serial() == 0) {
+	palette->counter_low = static_cast<uint32_t>(ticks);
+	palette->counter_high = static_cast<uint32_t>(ticks >> 32);
+	seed = palette->counter_low;
+	if (palette->serial == 0) {
 		uint32_t serial;
 		do {
 			serial = random_below(seed.ptr(), 0xffffu) & 0xffff;
-			palette.serial() = serial;
+			palette->serial = serial;
 		} while (serial == 0);
 	}
 	return jgl::palette::update_tables(palette);
@@ -113,41 +113,41 @@ uint32_t renew(Palette palette) {
 
 // The constructor (0x1003cee0, of graphsy slot 0x78): of `holder`'s, with no
 // entries and no serial number.
-Palette jgl::palette::construct(Palette self, PaletteHolder holder) {
-	const Palette palette = self;
-	jgl::object::construct(palette.as<Object>());
-	palette.vtable() = JGL_VTABLE(palette_vtable);
-	palette.holder() = holder;
-	palette.version() = 0;
-	palette.count() = 0;
-	palette.serial() = 0;
-	palette.tables_serial() = 0;
+Palette* jgl::palette::construct(Palette* self, PaletteHolder* holder) {
+	Palette* palette = self;
+	jgl::object::construct(civ3::cast<Object*>(palette));
+	palette->vtable = JGL_VTABLE(palette_vtable);
+	palette->holder = holder;
+	palette->version = 0;
+	palette->count = 0;
+	palette->serial = 0;
+	palette->tables_serial = 0;
 	return palette;
 }
 
 // The destructor: the holder's pointer to it cleared, then the base's. The
 // original stores its abstract base's vtable (0x1006895c) before the base's
 // destructor, which stores its own over it before anything reads it.
-void jgl::palette::destruct(Palette self) {
-	const Palette palette = self;
-	palette.vtable() = JGL_VTABLE(palette_vtable);
-	if (const PaletteHolder holder = *palette.holder()) holder.palette() = nullptr;
+void jgl::palette::destruct(Palette* self) {
+	Palette* palette = self;
+	palette->vtable = JGL_VTABLE(palette_vtable);
+	if (PaletteHolder* holder = &*palette->holder) holder->palette = nullptr;
 	jgl::palette::invalidate(palette);
-	jgl::object::destruct(palette.as<Object>());
+	jgl::object::destruct(civ3::cast<Object*>(palette));
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
-Palette jgl::palette::delete_object(Palette self, uint32_t flags) {
+Palette* jgl::palette::delete_object(Palette* self, uint32_t flags) {
 	jgl::palette::destruct(self);
-	if (flags & 1) jgl::crt::operator_delete(self.ptr());
+	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }
 
 // Slot 0x08: no serial number, so that the next tables are built afresh.
-uint32_t jgl::palette::invalidate(Palette self) {
-	const Palette palette = self;
-	palette.serial() = 0;
-	palette.tables_serial() = 0;
+uint32_t jgl::palette::invalidate(Palette* self) {
+	Palette* palette = self;
+	palette->serial = 0;
+	palette->tables_serial = 0;
 	return 0;
 }
 
@@ -155,21 +155,21 @@ uint32_t jgl::palette::invalidate(Palette self) {
 // twenty colours bracket: those (the first and last ten, swapped from the
 // system's RGBQUADs), a grey ramp in between, and in entries 8, 9, 246 and
 // 247 the explicit system indices that the original writes over them.
-uint32_t jgl::palette::reset(Palette self) {
-	const Palette palette = self;
-	palette.invalidate();
+uint32_t jgl::palette::reset(Palette* self) {
+	Palette* palette = self;
+	palette->invalidate();
 	for (uint32_t k = 0; k < 10; ++k) {
 		const jgl::Rgbquad first = jgl::system_colours_first.get()[k], last = jgl::system_colours_last.get()[k];
-		set(palette.entries()[k], first.red, first.green, first.blue, no_collapse);
-		set(palette.entries()[246 + k], last.red, last.green, last.blue, no_collapse);
+		set(&palette->entries[k], first.red, first.green, first.blue, no_collapse);
+		set(&palette->entries[static_cast<int32_t>(246 + k)], last.red, last.green, last.blue, no_collapse);
 	}
 	for (uint32_t i = 10; i < 246; ++i) {
 		const uint8_t v = static_cast<uint8_t>(i);
-		set(palette.entries()[i], v, v, v, reserved_no_collapse);
+		set(&palette->entries[i], v, v, v, reserved_no_collapse);
 	}
 	for (uint32_t k = 0; k < 2; ++k) {
-		set(palette.entries()[8 + k], static_cast<uint8_t>(8 + k), 0, 0, explicit_index);
-		set(palette.entries()[246 + k], static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
+		set(&palette->entries[static_cast<int32_t>(8 + k)], static_cast<uint8_t>(8 + k), 0, 0, explicit_index);
+		set(&palette->entries[static_cast<int32_t>(246 + k)], static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
 	}
 	jgl::palette::renew(palette);
 	return 0;
@@ -179,57 +179,57 @@ uint32_t jgl::palette::reset(Palette self) {
 // these, where there is one (graphsy's, 0x1003d220): 1, AnimatePalette's
 // success, or 0 for none. Windows palettes change no pixel of the game's
 // 16-bit display.
-uint32_t jgl::palette::animate(Palette) { return global_palette_made(); }
+uint32_t jgl::palette::animate(Palette*) { return global_palette_made(); }
 
 // Slot 0x10: `count` entries from `first` copied out as RGB triples.
-uint32_t jgl::palette::get_entries(Palette self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count) {
-	const Palette palette = self;
+uint32_t jgl::palette::get_entries(Palette* self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count) {
+	Palette* palette = self;
 	for (int32_t n = count, k = 0; n > 0; --n, ++k, out += 3) {
-		const PaletteEntry e = palette.entries()[first + static_cast<uint32_t>(k)];
+		PaletteEntry* e = &palette->entries[static_cast<int32_t>(first + static_cast<uint32_t>(k))];
 		uint8_t* const triple = civ3::raw_bytes(out);
-		triple[0] = e.red().get();
-		triple[1] = e.green().get();
-		triple[2] = e.blue().get();
+		triple[0] = e->red;
+		triple[1] = e->green;
+		triple[2] = e->blue;
 	}
 	return 0;
 }
 
 // Slot 0x14: `count` entries from `first` set from RGB triples, and a new
 // serial number.
-uint32_t jgl::palette::set_entries(Palette self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count) {
-	const Palette palette = self;
+uint32_t jgl::palette::set_entries(Palette* self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count) {
+	Palette* palette = self;
 	for (int32_t n = count, k = 0; n > 0; --n, ++k, in += 3) {
-		const PaletteEntry e = palette.entries()[first + static_cast<uint32_t>(k)];
+		PaletteEntry* e = &palette->entries[static_cast<int32_t>(first + static_cast<uint32_t>(k))];
 		const uint8_t* const triple = civ3::raw_bytes(in);
-		e.red() = triple[0];
-		e.green() = triple[1];
-		e.blue() = triple[2];
+		e->red = triple[0];
+		e->green = triple[1];
+		e->blue = triple[2];
 	}
 	jgl::palette::renew(palette);
 	return 0;
 }
 
 // Slots 0x18 and 0x1c: the tables of 16-bit pixels.
-civ3::gaddr<uint16_t> jgl::palette::rgb555_table(Palette self) { return self.rgb555().ptr(); }
-civ3::gaddr<uint16_t> jgl::palette::rgb565_table(Palette self) { return self.rgb565().ptr(); }
+civ3::gaddr<uint16_t> jgl::palette::rgb555_table(Palette* self) { return self->rgb555; }
+civ3::gaddr<uint16_t> jgl::palette::rgb565_table(Palette* self) { return self->rgb565; }
 
 // Slot 0x20: an entry's red, green and blue, in jgl's static triple, which
 // the caller reads through the address it returns.
-civ3::gaddr<uint8_t> jgl::palette::entry_rgb(Palette self, uint32_t index) {
-	const PaletteEntry e = self.entries()[index];
-	const civ3::Array<civ3::Field<uint8_t>, 3> rgb = rgb_result();
-	rgb[0] = e.red().get();
-	rgb[1] = e.green().get();
-	rgb[2] = e.blue().get();
-	return rgb.ptr();
+civ3::gaddr<uint8_t> jgl::palette::entry_rgb(Palette* self, uint32_t index) {
+	PaletteEntry* e = &self->entries[static_cast<int32_t>(index)];
+	auto&& rgb = rgb_result();
+	rgb[0] = e->red;
+	rgb[1] = e->green;
+	rgb[2] = e->blue;
+	return rgb;
 }
 
 // Each entry's red, green and blue as an RGBQUAD's (blue, green, red, 0).
-void jgl::palette::colour_table(Palette palette, civ3::gaddr<uint32_t> quads) {
+void jgl::palette::colour_table(Palette* palette, civ3::gaddr<uint32_t> quads) {
 	for (uint32_t i = 0; i < 256; ++i) {
-		const PaletteEntry e = palette.entries()[i];
-		const uint32_t quad = static_cast<uint32_t>(e.blue()) | static_cast<uint32_t>(e.green()) << 8 |
-		                      static_cast<uint32_t>(e.red()) << 16;
+		PaletteEntry* e = &palette->entries[i];
+		const uint32_t quad = static_cast<uint32_t>(e->blue) | static_cast<uint32_t>(e->green) << 8 |
+		                      static_cast<uint32_t>(e->red) << 16;
 		civ3::store<uint32_t>(civ3::raw_bytes(quads) + 4 * i, quad);
 	}
 }

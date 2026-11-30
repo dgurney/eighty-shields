@@ -11,12 +11,12 @@
 
 namespace civ3 {
 
-struct MpObjectLayout {
+struct MpObject {
 	static constexpr bool partial = true;
 
 	// "PEER": its block is the steps' fields, 0x20 to 0x34 (the constructor,
 	// 0x00468100).
-	embed<DataIO> io;                  // 0x00
+	DataIO io;                  // 0x00
 	// Whether mp_local_player_slot (0x00495ab0) finds this machine's player
 	// by its DirectPlay id among the players' records rather than taking the
 	// screen player [what: who sets it; mp_setup_screen clears it,
@@ -156,11 +156,11 @@ struct MpObjectLayout {
 	uint8_t end_requested;             // 0x216b
 	// The messages held until their step (net/net_queue.h); a client's go
 	// clears it where it holds any (0x00468e41).
-	embed<net::NetQueue> queue;        // 0x216c
+	net::NetQueue queue;        // 0x216c
 	// The units whose attacks the other players' messages have queued
 	// (globals::mp_attacks, a UnitIdList: civ3/include/civ3/game/unit_id_list.h),
 	// which mp_fight fights.
-	embed<UnitIdList> attacks;         // 0x2190
+	UnitIdList attacks;         // 0x2190
 	int32_t we_have_not_accepted;      // 0x21a0, globals::mp_we_have_not_accepted
 	int32_t they_have_not_accepted;    // 0x21a4, globals::mp_they_have_not_accepted
 	// A network game's election of the United Nations: by player, its vote
@@ -171,15 +171,12 @@ struct MpObjectLayout {
 	int32_t un_votes[32];              // 0x21a8
 	uint8_t un_voted[32];              // 0x2228
 	uint8_t un_candidates[32];         // 0x2248
-	embed<mp::Queues> animation_queues;
-	embed<net::MpMeetings> meetings;
+	mp::Queues animation_queues;
+	net::MpMeetings meetings;
 	uint8_t pad_pending_deal[0x7a3a0 - 0x7a2f8];
-	embed<net::MpPendingDeal> pending_deal;
+	net::MpPendingDeal pending_deal;
 	uint8_t pad_city_flags[0x7bdd4 - 0x7a3d4];
 	uint8_t city_flags[0x200];
-};
-struct MpObject : View<MpObject, MpObjectLayout> {
-	using View::View;
 	CIV3_FIELDS(io, unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,
 	            dropped, go_replied_at, draws, go_at, step_began, latency, latency_step, steps_since_reset, clock_started,
 	            most_idle_units, most_cities, weighed_step, interval, elimination_step, end_turn_step, unknown_2128,
@@ -204,7 +201,7 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 	// The kinds of deferred_popup that keep an AI's pending deal from
 	// opening the diplomacy screen (0x0046eb3a) [what: which popup].
 	static constexpr uint32_t deferred_400 = 0x400;
-	bool started() const { return steps_since_reset() > start_steps; }
+	bool started() const { return steps_since_reset > start_steps; }
 };
 
 inline constexpr SavedRange<MpObject> mp_object_block = CIV3_SAVED(MpObject, step, progress_to);
@@ -217,18 +214,14 @@ namespace civ3::net {
 // mp_abandons, the network object's from 0x7a3d4): a city's id or -1, the
 // steps left before the turn's step abandons it (0x00476330), and the player
 // that asked.
-struct MpAbandonsLayout {
+struct MpAbandons {
 	int32_t city[0x200];               // 0x0000
 	int32_t steps[0x200];              // 0x0800
 	int32_t player[0x200];             // 0x1000
-};
-static_assert(offsetof(MpAbandonsLayout, steps) == 0x800);
-static_assert(sizeof(MpAbandonsLayout) == 0x1800);
-
-struct MpAbandons : View<MpAbandons, MpAbandonsLayout> {
-	using View::View;
 	CIV3_FIELDS(city, steps, player)
 	static constexpr uint32_t count = 0x200;
 };
+static_assert(offsetof(MpAbandons, steps) == 0x800);
+static_assert(sizeof(MpAbandons) == 0x1800);
 
 } // namespace civ3::net

@@ -13,7 +13,7 @@ uint32_t attach(uint32_t, uint32_t, uint32_t);
 void jgl::initialize_display_lists() {
 	static std::once_flag initialized;
 	std::call_once(initialized, [&] {
-		the_display_modes().growth() = 1;
+		the_display_modes().growth = 1;
 	});
 }
 

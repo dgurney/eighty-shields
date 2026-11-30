@@ -36,53 +36,53 @@ namespace civ3 {
 // One object, zero-filled before the game starts; each member is named after
 // its original symbol and registered under its address.
 struct GameState {
-	float flavor_tech_base_portion;
+	Float<float> flavor_tech_base_portion;
 	int32_t date_calendar;
-	float flavor_relation_portion;
+	Float<float> flavor_relation_portion;
 	int32_t flavor_relation_type;
-	storage_t<IdList> deferred_deletions;
+	IdList deferred_deletions;
 	// The object leader_title is called on, which it never reads; its users
 	// take it as a byte or as a dword, so it spans the dword.
 	uint32_t leader_titles;
 	// The lava flows' vector (LavaFlows over it in the world's turn).
 	storage_t<biq::IntVector> lava;
 	int32_t tech_trade_flavor_min;
-	gaddr<SoundProxy> map_music;
+	SoundProxy* map_music;
 	// The game's cities by id (a static object, not the game's).
-	storage_t<IdList> city_list;
+	IdList city_list;
 	uint8_t zoom_to_city;
-	storage_t<Game> game;
-	storage_t<NewGame> new_game;
-	storage_t<CampaignRecord> campaign_record;
+	Game game;
+	NewGame new_game;
+	CampaignRecord campaign_record;
 	gaddr<gaddr<const char>> text_labels;
 	// The tile the map lookups return for an index outside the map.
-	storage_t<Tile> dummy_tile;
-	gaddr<Map> tile_map;
-	embed<Palace> palaces[Palace::count];
-	storage_t<PathFinder> path_finder;
+	Tile dummy_tile;
+	Map* tile_map;
+	Palace palaces[Palace::count];
+	PathFinder path_finder;
 	// The 32 players, constructed in place by a static initialiser.
-	embed<Player> players[Player::count];
-	storage_t<Replay> replay;
+	Player players[Player::count];
+	Replay replay;
 	// Where the loader keeps the header's fields: the format of the saved game
 	// last loaded (the writer sets the current one), and the game's GUID.
 	int32_t save_major;
 	int32_t save_minor;
 	uint8_t save_guid[16];
-	storage_t<Scenario> scenario;
-	storage_t<History> history;
+	Scenario scenario;
+	History history;
 	int32_t tile_record_version;
-	storage_t<IdList> airbase_list;
-	storage_t<IdList> colony_list;
-	storage_t<IdList> radar_tower_list;
-	storage_t<IdList> victory_location_list;
-	storage_t<IdList> outpost_list;
-	gaddr<TileEffect> tile_effects;
-	storage_t<TradeNet> trade_net;
-	storage_t<Tutorial> tutorial;
+	IdList airbase_list;
+	IdList colony_list;
+	IdList radar_tower_list;
+	IdList victory_location_list;
+	IdList outpost_list;
+	TileEffect* tile_effects;
+	TradeNet trade_net;
+	Tutorial tutorial;
 	// The unit list, a static object (`Game+0x828`): an IdList of the units by id.
-	storage_t<IdList> unit_list;
-	storage_t<TileUnits> tile_units;
-	gaddr<struct Unit> flak_units[flak_slots];
+	IdList unit_list;
+	TileUnits tile_units;
+	struct Unit* flak_units[flak_slots];
 	storage_t<biq::IntVector> stealth_target_candidates;
 	uint16_t sound_system;
 	uint32_t remarks_on;
@@ -99,13 +99,13 @@ struct GameState {
 	// spans the dword.
 	uint32_t unknown_00a2a7e8;
 	gaddr<const char> prefs_file;
-	embed<SoundProxy> interface_sounds[63];
-	storage_t<SoundProxy> menu_music;
-	storage_t<SoundProxy> credits_music;
-	storage_t<SoundProxy> diplomacy_music;
-	storage_t<SoundProxy> button_hover_sound;
+	SoundProxy interface_sounds[63];
+	SoundProxy menu_music;
+	SoundProxy credits_music;
+	SoundProxy diplomacy_music;
+	SoundProxy button_hover_sound;
 	Code<void(gaddr<void>, uint32_t)> popup_choices_hook;
-	storage_t<EngineTimer> input_timer;
+	EngineTimer input_timer;
 	storage_t<biq::IntVector> replay_city_tiles;
 	uint32_t no_game_running;
 	int32_t quit_game;
@@ -116,43 +116,43 @@ struct GameState {
 };
 inline GameState game_state;
 
-CIV3_SHARED_INIT(flavor_tech_base_portion, game_state, flavor_tech_base_portion, float, 0x1.3333340000000p-2f);
+CIV3_SHARED_INIT(flavor_tech_base_portion, game_state, flavor_tech_base_portion, Float<float>, 0x1.3333340000000p-2f);
 CIV3_SHARED(date_calendar, game_state, date_calendar, int32_t);
-CIV3_SHARED_INIT(flavor_relation_portion, game_state, flavor_relation_portion, float, 0x1.cccccc0000000p-1f);
+CIV3_SHARED_INIT(flavor_relation_portion, game_state, flavor_relation_portion, Float<float>, 0x1.cccccc0000000p-1f);
 CIV3_SHARED(flavor_relation_type, game_state, flavor_relation_type, int32_t);
 CIV3_SHARED(the_deferred_deletions, game_state, deferred_deletions, civ3::IdList);
 CIV3_SHARED(leader_titles, game_state, leader_titles, uint32_t);
 CIV3_SHARED(the_lava, game_state, lava, biq::IntVector);
-CIV3_SHARED(map_music, game_state, map_music, gaddr<SoundProxy>);
+CIV3_SHARED(map_music, game_state, map_music, SoundProxy*);
 CIV3_SHARED(the_city_list, game_state, city_list, IdList);
 CIV3_SHARED(zoom_to_city, game_state, zoom_to_city, uint8_t);
 CIV3_SHARED(the_game, game_state, game, Game);
-CIV3_GLOBAL_PART(ai_patrol, ai_patrol, uint8_t, &(the_game().native().ai_patrol));
+CIV3_GLOBAL_PART(ai_patrol, ai_patrol, uint8_t, &(the_game().ai_patrol));
 CIV3_SHARED(the_new_game, game_state, new_game, NewGame);
-CIV3_GLOBAL_PART(clean_map, clean_map, uint32_t, &(the_new_game().native().clean_map));
-CIV3_GLOBAL_PART(main_volume_setting, main_volume, int32_t, &(the_new_game().native().main_volume));
-CIV3_GLOBAL_PART(music_volume_setting, music_volume, int32_t, &(the_new_game().native().music_volume));
-CIV3_GLOBAL_PART(sound_volume_setting, sound_volume, int32_t, &(the_new_game().native().sound_volume));
+CIV3_GLOBAL_PART(clean_map, clean_map, uint32_t, &(the_new_game().clean_map));
+CIV3_GLOBAL_PART(main_volume_setting, main_volume, int32_t, &(the_new_game().main_volume));
+CIV3_GLOBAL_PART(music_volume_setting, music_volume, int32_t, &(the_new_game().music_volume));
+CIV3_GLOBAL_PART(sound_volume_setting, sound_volume, int32_t, &(the_new_game().sound_volume));
 CIV3_SHARED(the_campaign_record, game_state, campaign_record, CampaignRecord);
 CIV3_SHARED(text_labels, game_state, text_labels, gaddr<gaddr<const char>>);
 CIV3_SHARED(dummy_tile, game_state, dummy_tile, Tile);
-CIV3_SHARED(tile_map, game_state, tile_map, gaddr<Map>);
-CIV3_SHARED(the_palaces, game_state, palaces, embed<Palace>[Palace::count]);
+CIV3_SHARED(tile_map, game_state, tile_map, Map*);
+CIV3_SHARED(the_palaces, game_state, palaces, Palace[Palace::count]);
 CIV3_SHARED(the_path_finder, game_state, path_finder, PathFinder);
-CIV3_SHARED(the_players, game_state, players, embed<Player>[Player::count]);
+CIV3_SHARED(the_players, game_state, players, Player[Player::count]);
 CIV3_SHARED(the_replay, game_state, replay, Replay);
 CIV3_SHARED(save_major, game_state, save_major, int32_t);
 CIV3_SHARED(save_minor, game_state, save_minor, int32_t);
 CIV3_SHARED(save_guid, game_state, save_guid, uint8_t[16]);
 CIV3_SHARED(the_scenario, game_state, scenario, Scenario);
-CIV3_GLOBAL_PART(city_level_max_sizes, scenario_city_level_max_size, int32_t[3], &(the_scenario().native().rules.value.city_level_max_size));
-CIV3_GLOBAL_PART(scenario_sections_loaded, scenario_map_sections_loaded, uint32_t, &(the_scenario().native().sections_loaded[1]));
-CIV3_GLOBAL_PART(explosion_shade_tables, explosion_shade_tables, gaddr<uint8_t>, &(the_scenario().native().explosion_palette));
-CIV3_GLOBAL_PART(the_fighter, fighter, Fighter, &(the_scenario().native().fighter));
+CIV3_GLOBAL_PART(city_level_max_sizes, scenario_city_level_max_size, int32_t[3], &(the_scenario().rules.city_level_max_size));
+CIV3_GLOBAL_PART(scenario_sections_loaded, scenario_map_sections_loaded, uint32_t, &(the_scenario().sections_loaded[1]));
+CIV3_GLOBAL_PART(explosion_shade_tables, explosion_shade_tables, gaddr<uint8_t>, &(the_scenario().explosion_palette));
+CIV3_GLOBAL_PART(the_fighter, fighter, Fighter, &(the_scenario().fighter));
 // The game's map.
-CIV3_GLOBAL_PART(the_map, map, Map, &(the_scenario().native().map));
-CIV3_GLOBAL_PART(scenario_file_path, scenario_file, FixedString<0x104>, &(the_scenario().native().file));
-CIV3_GLOBAL_PART(scenario_rules_choice, scenario_rules_choice, uint8_t[3], &(the_scenario().native().rules_kind));
+CIV3_GLOBAL_PART(the_map, map, Map, &(the_scenario().map));
+CIV3_GLOBAL_PART(scenario_file_path, scenario_file, FixedString<0x104>, &(the_scenario().file));
+CIV3_GLOBAL_PART(scenario_rules_choice, scenario_rules_choice, uint8_t[3], &(the_scenario().rules_kind));
 CIV3_SHARED(the_history, game_state, history, History);
 CIV3_SHARED(tile_record_version, game_state, tile_record_version, int32_t);
 CIV3_SHARED(the_airbase_list, game_state, airbase_list, IdList);
@@ -160,14 +160,14 @@ CIV3_SHARED(the_colony_list, game_state, colony_list, IdList);
 CIV3_SHARED(the_radar_tower_list, game_state, radar_tower_list, IdList);
 CIV3_SHARED(the_victory_location_list, game_state, victory_location_list, IdList);
 CIV3_SHARED(the_outpost_list, game_state, outpost_list, IdList);
-CIV3_SHARED(tile_effects, game_state, tile_effects, gaddr<TileEffect>);
+CIV3_SHARED(tile_effects, game_state, tile_effects, TileEffect*);
 CIV3_SHARED(the_trade_net, game_state, trade_net, TradeNet);
 CIV3_SHARED(the_tutorial, game_state, tutorial, Tutorial);
-CIV3_GLOBAL_PART(achievement_city_tries, achievement_city_tries, int32_t, &(the_tutorial().native().given[5]));
-CIV3_GLOBAL_PART(tutorial_on, tutorial_on, uint8_t, &(the_tutorial().native().on));
+CIV3_GLOBAL_PART(achievement_city_tries, achievement_city_tries, int32_t, &(the_tutorial().given[5]));
+CIV3_GLOBAL_PART(tutorial_on, tutorial_on, uint8_t, &(the_tutorial().on));
 CIV3_SHARED(the_unit_list, game_state, unit_list, IdList);
 CIV3_SHARED(the_tile_units, game_state, tile_units, TileUnits);
-CIV3_SHARED(flak_units, game_state, flak_units, gaddr<struct Unit>[flak_slots]);
+CIV3_SHARED(flak_units, game_state, flak_units, struct Unit*[flak_slots]);
 CIV3_SHARED(stealth_target_candidates, game_state, stealth_target_candidates, biq::IntVector);
 
 } // namespace civ3
@@ -212,24 +212,27 @@ CIV3_SHARED(opinion_receiver, game_state, unknown_00a2a7e8, uint32_t);
 
 namespace civ3 {
 
-inline City find_city(int32_t id) { return find_city(the_city_list(), id); }
+inline City* find_city(int32_t id) { return find_city(&the_city_list(), id); }
 
-inline Player player(uint32_t i) { return the_players()[i]; }
+// A player by index as the original's 32-bit address arithmetic has it: -1
+// (none, as in a tech tree built before it has a player) is the record
+// before the array.
+inline Player* player(uint32_t i) { return std::data(the_players()) + static_cast<int32_t>(i); }
 
-inline Unit find_unit(int32_t id) { return find_unit(the_unit_list(), id); }
+inline Unit* find_unit(int32_t id) { return find_unit(&the_unit_list(), id); }
 
 } // namespace civ3
 
 namespace civ3::game {
 
-inline bool player_in_game(int32_t id) { return (the_game().player_bits() & bit(id)) != 0; }
+inline bool player_in_game(int32_t id) { return (the_game().player_bits & bit(id)) != 0; }
 
-inline bool player_is_human(int32_t id) { return (the_game().human_players() & bit(id)) != 0; }
+inline bool player_is_human(int32_t id) { return (the_game().human_players & bit(id)) != 0; }
 
 template <class... Args>
 uint32_t print_main_remark(int32_t level, gaddr<const char> format, Args... args) {
 	if (!remarks_on() || (level && !remark_groups_enabled())) return 0;
-	return print_remark(image_strings::remark_group_main().get(), level, format, args...);
+	return print_remark(image_strings::remark_group_main(), level, format, args...);
 }
 
 } // namespace civ3::game
@@ -237,7 +240,7 @@ uint32_t print_main_remark(int32_t level, gaddr<const char> format, Args... args
 namespace civ3::labels {
 
 inline gaddr<char> get(uint32_t offset) {
-	return engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[offset / original_pointer_size].get());
+	return engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(offset / original_pointer_size)]);
 }
 
 } // namespace civ3::labels
@@ -249,33 +252,33 @@ namespace civ3::map {
 // (map_tile 0x005d16a0, map_wrap_x 0x00426c00, map_in_bounds 0x00426bd0)
 // are inline because the path search's enemy scans call them for every tile
 // they inspect.
-inline Tile tile(const Map& map, int32_t index) {
-	if (!map.tiles() || index < 0) return dummy_tile();
-	if (index >= map.tile_count()) return dummy_tile();
-	return *map.tiles()[static_cast<uint32_t>(index)];
+inline Tile* tile(Map* map, int32_t index) {
+	if (!map->tiles || index < 0) return &dummy_tile();
+	if (index >= map->tile_count) return &dummy_tile();
+	return &*map->tiles[index];
 }
 
 // The tile at (x, y) on a specific map, or on the game's.
-inline Tile tile_at(const Map& map, int32_t x, int32_t y) { return tile(map, tile_index(map, x, y)); }
-inline Tile tile_at(int32_t x, int32_t y) { return tile_at(the_map(), x, y); }
+inline Tile* tile_at(Map* map, int32_t x, int32_t y) { return tile(map, tile_index(map, x, y)); }
+inline Tile* tile_at(int32_t x, int32_t y) { return tile_at(&the_map(), x, y); }
 
 } // namespace civ3::map
 
 namespace civ3::scenario {
 
-inline biq::Building building(int32_t i) { return the_scenario().buildings()[static_cast<uint32_t>(i)]; }
+inline biq::Building* building(int32_t i) { return &the_scenario().buildings[static_cast<uint32_t>(i)]; }
 
-inline biq::Civilization civilization(int32_t i) { return the_scenario().civilizations()[static_cast<uint32_t>(i)]; }
+inline biq::Civilization* civilization(int32_t i) { return &the_scenario().civilizations[static_cast<uint32_t>(i)]; }
 
-inline biq::Government government(int32_t i) { return the_scenario().governments()[static_cast<uint32_t>(i)]; }
+inline biq::Government* government(int32_t i) { return &the_scenario().governments[static_cast<uint32_t>(i)]; }
 
-inline biq::Resource resource(int32_t i) { return the_scenario().resources()[static_cast<uint32_t>(i)]; }
+inline biq::Resource* resource(int32_t i) { return &the_scenario().resources[static_cast<uint32_t>(i)]; }
 
-inline biq::Tech tech(int32_t i) { return the_scenario().techs()[static_cast<uint32_t>(i)]; }
+inline biq::Tech* tech(int32_t i) { return &the_scenario().techs[static_cast<uint32_t>(i)]; }
 
-inline biq::Terrain terrain(int32_t i) { return the_scenario().terrains()[static_cast<uint32_t>(i)]; }
+inline biq::Terrain* terrain(int32_t i) { return &the_scenario().terrains[static_cast<uint32_t>(i)]; }
 
-inline biq::UnitType unit_type(int32_t i) { return the_scenario().unit_types()[static_cast<uint32_t>(i)]; }
+inline biq::UnitType* unit_type(int32_t i) { return &the_scenario().unit_types[static_cast<uint32_t>(i)]; }
 
 } // namespace civ3::scenario
 
@@ -289,12 +292,12 @@ namespace civ3::units {
 struct Stack {
 	gaddr<int32_t> next;
 
-	int32_t first(const Tile& t) const {
-		const auto slot = t.get_unit();
-		return tile_units::get(the_tile_units(), slot, next);
+	int32_t first(Tile* t) const {
+		const auto slot = t->get_unit();
+		return tile_units::get(&the_tile_units(), slot, next);
 	}
 	int32_t after() const {
-		return tile_units::get(the_tile_units(), deref(next).get(), next);
+		return tile_units::get(&the_tile_units(), deref(next).get(), next);
 	}
 };
 
@@ -302,7 +305,7 @@ struct Stack {
 
 
 namespace civ3 {
-CIV3_SHARED(interface_sounds, game_state, interface_sounds, embed<SoundProxy>[63]);
+CIV3_SHARED(interface_sounds, game_state, interface_sounds, SoundProxy[63]);
 } // namespace civ3
 
 namespace civ3 {

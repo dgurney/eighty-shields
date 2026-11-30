@@ -14,34 +14,28 @@ namespace civ3::biq {
 // MSVC 6's std::vector<int>: its allocator, which is empty and takes a byte,
 // and the start, end and capacity of its block of ints, all null when it has
 // none.
-struct IntVectorLayout {
+struct IntVector {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad0[3];
 	gaddr<int32_t> first;              // 0x04
 	gaddr<int32_t> last;               // 0x08
 	gaddr<int32_t> end;                // 0x0c
-};
-struct IntVector : View<IntVector, IntVectorLayout> {
-	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
 };
 
 // A list of a unit type's record, as the file has it: a field of its own,
 // then the count and the ints, which the vector holds.
-struct IntListLayout {
+struct IntList {
 	int32_t unknown_0;                 // 0x00, 1 in every record of conquests.biq
 	int32_t count;                     // 0x04
-	embed<IntVector> items;            // 0x08
-};
-struct IntList : View<IntList, IntListLayout> {
-	using View::View;
+	IntVector items;                   // 0x08
 	CIV3_FIELDS(unknown_0, count, items)
 };
 
 // A unit type. What the movement cost and the path search read of it:
 // `movement`, `unit_class`, `abilities`, `ai_strategies` (the workers' and
 // the settlers' bits) and `ignore_movement_cost`.
-struct UnitTypeLayout {
+struct UnitType {
 	uint32_t unread;                   // 0x000, of the record's length, the bytes not read
 	int32_t zone_of_control;           // 0x004, 1 for the units that exert one
 	FixedString<32> name;              // 0x008
@@ -75,18 +69,15 @@ struct UnitTypeLayout {
 	int32_t requires_support;          // 0x0d0
 	int32_t cost_format;               // 0x0d4, UnitType::current_cost_format: older ones count in tens
 	int32_t telepad_range;             // 0x0d8, the tiles, in x and y, a telepad of the type carries over
-	embed<IntList> unit_telepads;      // 0x0dc
+	IntList unit_telepads;             // 0x0dc
 	int32_t enslave_results_in;        // 0x0f4, a PRTO record's index, or -1
-	embed<IntList> stealth_targets;    // 0x0f8, PRTO records' indexes
-	embed<IntList> building_telepads;  // 0x110
+	IntList stealth_targets;           // 0x0f8, PRTO records' indexes
+	IntList building_telepads;         // 0x110
 	uint8_t creates_craters;           // 0x128
 	uint8_t pad1[3];
-	float worker_strength;             // 0x12c
+	Float<float> worker_strength;      // 0x12c
 	uint32_t more_abilities;           // 0x130, has_ability's from 32 on
 	int32_t air_defence;               // 0x134
-};
-struct UnitType : View<UnitType, UnitTypeLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("PRTO");
 	CIV3_FIELDS(unread, zone_of_control, name, civilopedia_entry, bombard_strength, bombard_range, capacity,
 	            shield_cost, defence, icon, attack, operational_range, population_cost, rate_of_fire, movement,
@@ -148,27 +139,27 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 
 namespace unit_type {
 
-int32_t read(UnitType t, gaddr<CrtFile> stream, uint32_t version_bits);
+int32_t read(UnitType* t, gaddr<CrtFile> stream, uint32_t version_bits);
 
 // Whether it has an ability: bit `ability` of `abilities`, from 32 on of
 // `more_abilities`, the shift's count taken modulo 32.
-bool has_ability(UnitType t, int32_t ability);
+bool has_ability(UnitType* t, int32_t ability);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(UnitType t, gaddr<CrtFile> file);
+int32_t write(UnitType* t, gaddr<CrtFile> file);
 // Whether it has an action (civ3/game/unit_commands.cpp): its bit in the
 // word of `actions` that the top 4 bits give, read at that index unchecked.
-bool has_action(UnitType t, uint32_t action);
+bool has_action(UnitType* t, uint32_t action);
 
 } // namespace unit_type
 
 namespace int_list {
 
-Word read(IntList list, gaddr<CrtFile> stream, gaddr<uint32_t> unread);
+Word read(IntList* list, gaddr<CrtFile> stream, gaddr<uint32_t> unread);
 
 // Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
-bool contains(IntList l, int32_t v);
+bool contains(IntList* l, int32_t v);
 
 } // namespace int_list
 
@@ -176,11 +167,11 @@ bool contains(IntList l, int32_t v);
 
 namespace civ3::game {
 
-gaddr<int32_t> int_list_reset(civ3::biq::IntList list);
-civ3::biq::UnitType unit_type_construct(civ3::biq::UnitType t);
-uint32_t unit_type_destruct(civ3::biq::UnitType t);
-uint32_t unit_type_upgrade_actions(civ3::biq::UnitType t);
+gaddr<int32_t> int_list_reset(civ3::biq::IntList* list);
+civ3::biq::UnitType* unit_type_construct(civ3::biq::UnitType* t);
+uint32_t unit_type_destruct(civ3::biq::UnitType* t);
+uint32_t unit_type_upgrade_actions(civ3::biq::UnitType* t);
 
-Word unit_type_reset(civ3::biq::UnitType t);
+Word unit_type_reset(civ3::biq::UnitType* t);
 
 } // namespace civ3::game

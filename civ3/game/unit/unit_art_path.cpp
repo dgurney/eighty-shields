@@ -61,7 +61,7 @@ using civ3::biq::UnitType;
 // January, the Leprechaun on 17 March, the Zombie on 31 October and Santa
 // on 25 December; 0 on other days.
 civ3::gaddr<const char> holiday_folder(uint16_t month, uint16_t day) {
-	const auto folder = [](uint32_t k) { return civ3::image_strings::holiday_unit_folders()[k].get(); };
+	const auto folder = [](uint32_t k) { return civ3::image_strings::holiday_unit_folders()[static_cast<int32_t>(k)]; };
 	switch (month) {
 	case 1: return day == 8 ? folder(0) : nullptr;
 	case 3: return day == 17 ? folder(3) : nullptr;
@@ -92,10 +92,10 @@ void ini_path(civ3::gaddr<char> out, civ3::gaddr<const char> folder) {
 // era was found. Where neither entry is, an error says so and `out` keeps
 // the second key. The text file is closed only where its line was read,
 // and after a holiday's folder too.
-bool civ3::units::type_art_path(Scenario s, int32_t type, int32_t era, gaddr<char> output, int32_t) {
+bool civ3::units::type_art_path(Scenario* s, int32_t type, int32_t era, gaddr<char> output, int32_t) {
 	// The calls go below the frame, which has the time at 0x10 below the
 	// entry esp.
-	const UnitType t = s.unit_types()[type];
+	UnitType* t = &s->unit_types[type];
 	const gaddr<char> out_at = output;
 	namespace unit_type = civ3::biq::unit_type;
 	civ3::gaddr<const char> folder = nullptr;
@@ -112,11 +112,11 @@ bool civ3::units::type_art_path(Scenario s, int32_t type, int32_t era, gaddr<cha
 		const civ3::gaddr<char> file = civ3::paths::scenario_resolve(s, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 		const auto key = [&] {
 			civ3::cstr::copy(civ3::chars(out_at), civ3::chars(::source_literals::str_anim_name.ptr()));
-			civ3::cstr::append(civ3::chars(out_at), t.civilopedia_entry());
+			civ3::cstr::append(civ3::chars(out_at), t->civilopedia_entry);
 		};
 		key();
 		civ3::cstr::append(civ3::chars(out_at), civ3::chars(::civ3::source_literals::str_pedia_separator.ptr()));
-		civ3::cstr::append(civ3::chars(out_at), s.eras()[era].civilopedia_entry());
+		civ3::cstr::append(civ3::chars(out_at), s->eras[era].civilopedia_entry);
 		if (!civ3::engine::text_open(file, out_at)) {
 			found = true;
 			folder = civ3::engine::text_read_line();
@@ -144,8 +144,8 @@ bool civ3::units::type_art_path(Scenario s, int32_t type, int32_t era, gaddr<cha
 // whose people is not its owner's, a slave's (_SLAVE_<era>, else _SLAVE),
 // where their line is there. Whether an entry of the era was found: only
 // those of the era say so. The icons' file is resolved again for each.
-bool civ3::units::animation_path(Scenario s, Unit u, int32_t era, gaddr<char> output, int32_t) {
-	const UnitType t = s.unit_types()[u.type()];
+bool civ3::units::animation_path(Scenario* s, Unit* u, int32_t era, gaddr<char> output, int32_t) {
+	UnitType* t = &s->unit_types[u->type];
 	const gaddr<char> out_at = output;
 	namespace unit_type = civ3::biq::unit_type;
 	civ3::gaddr<const char> folder = nullptr;
@@ -164,12 +164,12 @@ bool civ3::units::animation_path(Scenario s, Unit u, int32_t era, gaddr<char> ou
 		};
 		const auto key = [&](gaddr<const char> suffix) {
 			civ3::cstr::copy(civ3::chars(out_at), civ3::chars(::source_literals::str_anim_name.ptr()));
-			civ3::cstr::append(civ3::chars(out_at), t.civilopedia_entry());
+			civ3::cstr::append(civ3::chars(out_at), t->civilopedia_entry);
 			if (suffix) civ3::cstr::append(civ3::chars(out_at), civ3::chars(suffix));
 		};
 		const auto with_era = [&](gaddr<const char> suffix) {
 			key(suffix);
-			civ3::cstr::append(civ3::chars(out_at), s.eras()[era].civilopedia_entry());
+			civ3::cstr::append(civ3::chars(out_at), s->eras[era].civilopedia_entry);
 		};
 		const auto open = [&](civ3::gaddr<char> file) { return static_cast<uint32_t>(civ3::engine::text_open(file, out_at)) == 0; };
 		const auto line = [&] { return civ3::engine::text_read_line(); };
@@ -187,7 +187,7 @@ bool civ3::units::animation_path(Scenario s, Unit u, int32_t era, gaddr<char> ou
 		};
 		if (civ3::units::is_scientific_leader(u))
 			variant(::source_literals::str_anim_scientific_era.ptr(), ::civ3::source_literals::str_unit_icon_scientific.ptr());
-		if (!folder && u.race() != civ3::player(static_cast<uint32_t>(u.owner().get())).race())
+		if (!folder && u->race != civ3::player(static_cast<uint32_t>(u->owner))->race)
 			variant(::source_literals::str_anim_slave_era.ptr(), ::source_literals::str_anim_slave.ptr());
 		if (!folder) {
 			const civ3::gaddr<char> file = icons();

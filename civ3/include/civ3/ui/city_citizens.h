@@ -19,7 +19,7 @@ namespace civ3::ui {
 // first let go of by its worker (its yields recomputed) where it has no
 // specialists, else its specialists reset; then its citizens set to work
 // the tile.
-void city_toggle_tile(City self, int32_t index);
+void city_toggle_tile(City* self, int32_t index);
 
 // A specialist's kind cycled (0x004bed80; the pointer's place unused, the
 // citizen and the form shown): nothing for a citizen of the default kind.
@@ -30,7 +30,7 @@ void city_toggle_tile(City self, int32_t index);
 // the food its citizens eat (less the resisting ones), its yields and
 // happiness recomputed, and the form refreshed. Whether a kind was found,
 // which no caller reads.
-bool city_cycle_specialist_type(City self, int32_t x, int32_t y, Citizen citizen, Window form);
+bool city_cycle_specialist_type(City* self, int32_t x, int32_t y, Citizen* citizen, Window* form);
 
 // A citizen's menu (0x004bf080; the pointer's place, the citizen and
 // whether to offer its conversion), on the popup form: its conversion to a
@@ -45,7 +45,7 @@ bool city_cycle_specialist_type(City self, int32_t x, int32_t y, Citizen citizen
 // yields and happiness recomputed), the citizen made the specialist, and
 // the citizen's tile taken by the first worker without one (the city's
 // yields recomputed).
-void city_citizen_menu(City self, int32_t x, int32_t y, Citizen citizen, bool offer);
+void city_citizen_menu(City* self, int32_t x, int32_t y, Citizen* citizen, bool offer);
 
 // A city's production menu (0x004b6050), which the main screen opens on a
 // city into `menu`: the city's order first, then the units it can build, by
@@ -58,18 +58,18 @@ void city_citizen_menu(City self, int32_t x, int32_t y, Citizen citizen, bool of
 // colours, or an improvement's of the city screen. The rows are those of
 // the city screen's production list (city_form_production_open), but for
 // the order, which comes first here.
-void city_production_menu(City self, ContextMenu menu);
+void city_production_menu(City* self, ContextMenu* menu);
 
 // The same items without icons in `picker` (0x004b74d0), the order chosen:
 // the choices of the production-done popup (city_show_production_done).
 // A city with no order (the AI's choice for one that can build none of
 // what it looks at: ai_set_production) chooses none, where the original
 // passes picker_select an unset stack local.
-void city_production_picker(City self, Picker picker);
+void city_production_picker(City* self, Picker* picker);
 
 // A citizen's tip (0x004abce0): its kind's name and its nation's in the
 // citizens' art's template of its mood, or a specialist's.
-void citizen_set_tip(Citizen z);
+void citizen_set_tip(Citizen* z);
 
 } // namespace civ3::ui
 

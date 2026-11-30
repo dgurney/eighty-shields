@@ -7,17 +7,13 @@
 // Text substitution records that the popups and the drawing code share.
 namespace civ3 {
 
-struct SnippetLinkLayout {
+struct SnippetLink {
 	FixedString<0x104> text;
 	int32_t target;
-};
-static_assert(offsetof(SnippetLinkLayout, target) == 0x104);
-static_assert(sizeof(SnippetLinkLayout) == 0x108);
-
-struct SnippetLink : View<SnippetLink, SnippetLinkLayout> {
-	using View::View;
 	CIV3_FIELDS(text, target)
 };
+static_assert(offsetof(SnippetLink, target) == 0x104);
+static_assert(sizeof(SnippetLink) == 0x108);
 
 struct Picker;
 using SnippetPicker = Picker;
@@ -28,25 +24,19 @@ namespace civ3 {
 
 struct ContextMenu;
 
-struct SnippetChoiceLayout {
-	gaddr<ContextMenu> menu;
+struct SnippetChoice {
+	ContextMenu* menu;
 	int32_t id;
-};
-// Original SnippetChoiceLayout size = 8.
-struct SnippetChoice : View<SnippetChoice, SnippetChoiceLayout> {
-	using View::View;
 	CIV3_FIELDS(menu, id)
 };
+// Original SnippetChoice* size = 8.
 
-struct SnippetListLayout {
+struct SnippetList {
 	gaddr<SnippetPicker> picker;
 	int32_t target;
-};
-// Original SnippetListLayout size = 8.
-struct SnippetList : View<SnippetList, SnippetListLayout> {
-	using View::View;
 	CIV3_FIELDS(picker, target)
 };
+// Original SnippetList* size = 8.
 
 namespace snippet_state {
 

@@ -27,16 +27,16 @@ CIV3_STRING(str_air_interceptor_destroyed, "AIRINTERCEPTORDESTROYED");
 
 using civ3::Unit;
 
-bool hit(Unit u) {
-	const int32_t damage = static_cast<int32_t>(static_cast<uint32_t>(u.damage()) + 1);
-	u.damage() = damage < 0 ? 0 : damage;
+bool hit(Unit* u) {
+	const int32_t damage = static_cast<int32_t>(static_cast<uint32_t>(u->damage) + 1);
+	u->damage = damage < 0 ? 0 : damage;
 	const int32_t maximum = civ3::units::max_hit_points(u);
-	return static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u.damage())) <= 0;
+	return static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u->damage)) <= 0;
 }
 
-int32_t hit_points(Unit u) {
+int32_t hit_points(Unit* u) {
 	const int32_t maximum = civ3::units::max_hit_points(u);
-	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u.damage().get()));
+	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u->damage));
 	return std::clamp(left, 0, 9999);
 }
 
@@ -61,35 +61,35 @@ int32_t series(int32_t hits, int32_t losses, int32_t chance) {
 
 namespace civ3::fighter {
 
-void finish_air_combat(Fighter, Unit interceptor, Unit bomber, int32_t, int32_t, bool won) {
+void finish_air_combat(Fighter*, Unit* interceptor, Unit* bomber, int32_t, int32_t, bool won) {
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	civ3::gaddr<const char> message = nullptr;
-	Unit shown = interceptor;
-	if (interceptor.owner() == screen) {
+	Unit* shown = interceptor;
+	if (interceptor->owner == screen) {
 		message = won ? ::source_literals::str_air_intercept_success.ptr() : ::source_literals::str_air_intercept_failure.ptr();
-	} else if (bomber.owner() == screen) {
+	} else if (bomber->owner == screen) {
 		shown = bomber;
 		message = won ? ::source_literals::str_air_intercepted.ptr() : ::source_literals::str_air_interceptor_destroyed.ptr();
 	}
 	if (message)
-		civ3::game::the_interface().map_message(shown.x(), shown.y(), message, 0);
-	const Unit winner = won ? interceptor : bomber;
-	const Unit loser = won ? bomber : interceptor;
+		civ3::game::the_interface().map_message(shown->x, shown->y, message, 0);
+	Unit* winner = won ? interceptor : bomber;
+	Unit* loser = won ? bomber : interceptor;
 	units::score_kill(winner, loser, false);
 	if (civ3::net::is_multiplayer())
-		net::despawn(the_mp_object(), loser.id(), winner.owner(), 0, 1, 0, 0);
+		net::despawn(&the_mp_object(), loser->id, winner->owner, 0, 1, 0, 0);
 	else
-		civ3::units::despawn(loser, winner.owner(), false, true, false, false, false, false);
+		civ3::units::despawn(loser, winner->owner, false, true, false, false, false, false);
 }
 
-void air_combat(Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y) {
+void air_combat(Fighter* f, Unit* interceptor, Unit* bomber, int32_t x, int32_t y) {
 	if (units::attack_strength(interceptor) == 0 &&
 	    units::defence_strength(bomber) == 0)
 		return;
 	bool won;
 	for (;;) {
 		const int32_t chance = odds(f, interceptor, bomber, false, true);
-		const int32_t roll = random::draw(the_game().random(), 1024u);
+		const int32_t roll = random::draw(&the_game().random, 1024u);
 		if (roll < chance) {
 			if (hit(interceptor)) { won = false; break; }
 		} else if (hit(bomber)) {
@@ -103,31 +103,31 @@ void air_combat(Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y) 
 		finish_air_combat(f, interceptor, bomber, x, y, won);
 		return;
 	}
-	const int32_t owner = interceptor.owner();
+	const int32_t owner = interceptor->owner;
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (owner != screen) {
 		if (!civ3::net::is_multiplayer_host()) return;
-		const uint32_t id = civ3::player(owner).id();
-		if (the_game().human_players() & (1u << (id & 31))) return;
+		const uint32_t id = civ3::player(owner)->id;
+		if (the_game().human_players & (1u << (id & 31))) return;
 	}
-	net::send_unit_action(the_mp_object(), interceptor.id(), 0, ~0u, won, 6, x, y, 0, bomber.id());
+	net::send_unit_action(&the_mp_object(), interceptor->id, 0, ~0u, won, 6, x, y, 0, bomber->id);
 }
 
-int32_t eval_tile_vulnerability(Fighter f, Unit attacker, int32_t x, int32_t y) {
-	f.attack_direction() = -1;
-	f.attacker_x() = attacker.x();
-	f.attacker_y() = attacker.y();
-	f.defender_x() = x;
-	f.defender_y() = y;
-	f.attacker() = attacker;
-	const Unit defender = choose_defender(f, x, y);
-	f.defender() = defender;
+int32_t eval_tile_vulnerability(Fighter* f, Unit* attacker, int32_t x, int32_t y) {
+	f->attack_direction = -1;
+	f->attacker_x = attacker->x;
+	f->attacker_y = attacker->y;
+	f->defender_x = x;
+	f->defender_y = y;
+	f->attacker = attacker;
+	Unit* defender = choose_defender(f, x, y);
+	f->defender = defender;
 	if (!defender) return 1024;
 
 	int32_t defending = hit_points(defender);
 	int32_t attacking = hit_points(attacker);
 	const int32_t chance = odds(f, attacker, defender, false, false);
-	const Unit bombarder = defensive_bombarder(f, attacker, defender);
+	Unit* bombarder = defensive_bombarder(f, attacker, defender);
 	const int32_t bombard_damage = bombarder &&
 	                                     1024 - odds(f, bombarder, attacker, true, true) >= 512
 	                                 ? 1 : 0;

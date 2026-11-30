@@ -52,7 +52,7 @@ enum Kind : int32_t { open = 0, closed = 1, ai = 2, person = 3, remote = 4 };
 
 // The record as the constructor makes it (0x00484830): no id, the texts
 // empty, the slot and the civilization none (-1), the leader the first.
-struct RecordLayout {
+struct Record {
 	uint32_t id;                       // 0x000, the machine's DirectPlay id, 0 for none
 	FixedString<0x104> name;           // 0x004, the leader's name
 	FixedString<0x104> formal_name;    // 0x108
@@ -74,48 +74,44 @@ struct RecordLayout {
 	// (0x00490933) [what: which preference].
 	uint8_t repeat_unit_production;    // 0x638
 	uint8_t pad1[size - 0x639];
-};
-static_assert(offsetof(RecordLayout, name) == 0x004);
-static_assert(offsetof(RecordLayout, title) == 0x414);
-static_assert(offsetof(RecordLayout, gender) == 0x518);
-static_assert(offsetof(RecordLayout, unknown_51c) == 0x51c);
-static_assert(offsetof(RecordLayout, slot) == 0x620);
-static_assert(offsetof(RecordLayout, ready) == 0x624);
-static_assert(offsetof(RecordLayout, unknown_628) == 0x628);
-static_assert(offsetof(RecordLayout, civ) == 0x62c);
-static_assert(offsetof(RecordLayout, player) == 0x630);
-static_assert(offsetof(RecordLayout, kind) == 0x634);
-static_assert(offsetof(RecordLayout, repeat_unit_production) == 0x638);
-static_assert(sizeof(RecordLayout) == size);
-static_assert(offsetof(RecordLayout, player) - offsetof(RecordLayout, name) == player_at);
-
-struct Record : View<Record, RecordLayout> {
-	using View::View;
 	CIV3_FIELDS(id, name, formal_name, noun, adjective, title, gender, unknown_51c, slot, ready, unknown_628, civ,
 	            player, kind, repeat_unit_production)
 
 	// The constructor's fields (0x00484830), which a record emptied takes too
 	// (0x004916c1, 0x0049170b).
-	void reset() const {
-		id() = 0;
-		name()[0] = 0;
-		formal_name()[0] = 0;
-		noun()[0] = 0;
-		adjective()[0] = 0;
-		title()[0] = 0;
-		gender() = 0;
-		unknown_51c()[0] = 0;
-		slot() = -1;
-		ready() = 0;
-		unknown_628() = 2;
-		civ() = -1;
-		kind() = open;
-		player() = 1;
-		repeat_unit_production() = 0;
+	void reset() {
+		id = 0;
+		name[0] = 0;
+		formal_name[0] = 0;
+		noun[0] = 0;
+		adjective[0] = 0;
+		title[0] = 0;
+		gender = 0;
+		unknown_51c[0] = 0;
+		slot = -1;
+		ready = 0;
+		unknown_628 = 2;
+		civ = -1;
+		kind = open;
+		player = 1;
+		repeat_unit_production = 0;
 	}
 	// A person plays it, at a machine of the session or at the host's.
-	bool human() const { return kind() == remote || kind() == person; }
+	bool human() const { return kind == remote || kind == person; }
 };
+static_assert(offsetof(Record, name) == 0x004);
+static_assert(offsetof(Record, title) == 0x414);
+static_assert(offsetof(Record, gender) == 0x518);
+static_assert(offsetof(Record, unknown_51c) == 0x51c);
+static_assert(offsetof(Record, slot) == 0x620);
+static_assert(offsetof(Record, ready) == 0x624);
+static_assert(offsetof(Record, unknown_628) == 0x628);
+static_assert(offsetof(Record, civ) == 0x62c);
+static_assert(offsetof(Record, player) == 0x630);
+static_assert(offsetof(Record, kind) == 0x634);
+static_assert(offsetof(Record, repeat_unit_production) == 0x638);
+static_assert(sizeof(Record) == size);
+static_assert(offsetof(Record, player) - offsetof(Record, name) == player_at);
 
 } // namespace civ3::mp_player
 
@@ -123,7 +119,7 @@ namespace civ3::net {
 
 // The record's constructor (0x00484830), which the setup's message of a
 // record makes one in its frame with (0x0048fb69).
-void player_record_reset(mp_player::Record self);
+void player_record_reset(mp_player::Record* self);
 
 } // namespace civ3::net
 

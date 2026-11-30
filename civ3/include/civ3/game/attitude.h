@@ -7,18 +7,18 @@
 namespace civ3::players {
 
 // Weighted attitude toward `other` (higher is more hostile; `alone` skips halving against stronger players).
-int32_t attitude_toward(Player p, int32_t other, bool alone);
+int32_t attitude_toward(Player* p, int32_t other, bool alone);
 // Mood level 0..4 (gracious to furious), bucketed from attitude against map size.
-int32_t mood_toward(Player p, int32_t other, int32_t alone);
-int32_t compare_races(Player p, int32_t other);
-int32_t relation_score(Player p, int32_t other);
-int32_t eight(Player p);
-bool would_meet_with(Player p, int32_t other);
-bool would_yield_to_demand(Player p, int32_t other, int32_t amount);
-bool roll_to_declare_war(Player p, int32_t other);
-bool cannot_plot_war_against(Player p, int32_t other);
-int32_t war_target_value(Player p, int32_t other);
-void choose_war(Player p);
+int32_t mood_toward(Player* p, int32_t other, int32_t alone);
+int32_t compare_races(Player* p, int32_t other);
+int32_t relation_score(Player* p, int32_t other);
+int32_t eight(Player* p);
+bool would_meet_with(Player* p, int32_t other);
+bool would_yield_to_demand(Player* p, int32_t other, int32_t amount);
+bool roll_to_declare_war(Player* p, int32_t other);
+bool cannot_plot_war_against(Player* p, int32_t other);
+int32_t war_target_value(Player* p, int32_t other);
+void choose_war(Player* p);
 
 } // namespace civ3::players
 

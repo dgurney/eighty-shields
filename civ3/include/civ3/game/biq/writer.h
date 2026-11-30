@@ -25,7 +25,11 @@ public:
 
 	void field(gaddr<const void> at, uint32_t size) { written_ += crt::fwrite(at, 1u, size, f_); }
 
-	template <class... F> void fields(const F&... f) { (field(f.ptr(), elem_size<F>), ...); }
+	template <class F> void one_field(const F& f) {
+		if constexpr (requires { f.ptr(); }) field(f.ptr(), elem_size<F>);
+		else field(&f, sizeof(F));
+	}
+	template <class... F> void fields(const F&... f) { (one_field(f), ...); }
 
 	uint32_t written() const { return written_; }
 

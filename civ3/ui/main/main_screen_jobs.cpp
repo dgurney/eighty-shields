@@ -27,25 +27,25 @@ namespace {
 
 // The worker job's tech (TFRM's 3: a road, 4: a railroad).
 int32_t job_tech(int32_t job) {
-	return civ3::the_scenario().worker_jobs()[job].required_tech();
+	return civ3::the_scenario().worker_jobs[job].required_tech;
 }
 
 } // namespace
 
-void main_screen_job_to_tile(MainScreen self, Unit u, int32_t mode) {
+void main_screen_job_to_tile(MainScreen* self, Unit* u, int32_t mode) {
 	civ3::storage_t<int32_t> tile_y_storage{};
 	int32_t mode_slot_storage = mode;
 	get_popup_form();
 	if (!u) return;
 	// A worker by the AI's strategy (bit 12) does every job; else the road's
 	// and railroad's by the type's worker actions.
-	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
-	const bool worker = type.ai_strategies() >> 12 & 1;
-	const uint32_t actions = type.actions()[biq::UnitType::worker_actions];
+	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
+	const bool worker = type->ai_strategies >> 12 & 1;
+	const uint32_t actions = type->actions[biq::UnitType::worker_actions];
 	const bool railroad = worker || (actions >> 3 & 1), road = worker || (actions >> 2 & 1);
 	if (!railroad && !road && !worker) return;
-	const Player owner = player(u.owner());
-	const int32_t x = u.x(), y = u.y();
+	Player* owner = player(u->owner);
+	const int32_t x = u->x, y = u->y;
 	const auto can = [&](int32_t job) {
 		return players::has_tech(owner, job_tech(job)) && players::has_resources_for_job(owner, job, x, y);
 	};
@@ -65,21 +65,21 @@ void main_screen_job_to_tile(MainScreen self, Unit u, int32_t mode) {
 	} else {
 		return;
 	}
-	if (self.mode() != cursor)
-		main_screen_mode_cursor(self, cursor, cursor_hot_x()[cursor].get(), cursor_hot_y()[cursor].get());
-	self.unknown_4ed4() = -1;
+	if (self->mode != cursor)
+		main_screen_mode_cursor(self, cursor, cursor_hot_x()[cursor], cursor_hot_y()[cursor]);
+	self->unknown_4ed4 = -1;
 	// The tile under the mouse, which the callee writes into the argument
 	// slots, where the original has them: x in `mode`'s, y in `u`'s. The
 	// target is set only where it is off the map, where the callee answers 1.
 
 	const Local<int32_t> tile_x = civ3::local_view<int32_t>(mode_slot_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	if (!static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr())))
+	if (!static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, tile_x.ptr(), tile_y.ptr())))
 		return;
 	civ3::ui::main_screen_mode_target(self, tile_x.get(), tile_y.get());
-	if (self.mode() && self.mode() != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
+	if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 }
 
-void main_screen_production_menu(MainScreen self, City city, int32_t sx, int32_t sy) {
+void main_screen_production_menu(MainScreen* self, City* city, int32_t sx, int32_t sy) {
 	int32_t sx_slot_storage = sx;
 	// The point turned into the screen's, which the callee writes where the
 	// original has it: x below the return address, y in `sx`'s slot.
@@ -88,26 +88,26 @@ void main_screen_production_menu(MainScreen self, City city, int32_t sx, int32_t
 	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(sx_slot_storage);
 	py = sy;
 	px = sx;
-	const ContextMenu menu = the_right_click_menu().menu();
+	ContextMenu* menu = &the_right_click_menu().menu;
 	city_production_menu(city, menu);
-	engine::window_to_screen(self.as<Window>(), px.ptr(), py.ptr());
-	if (menu.count() > 0x16) civ3::ui::context_menu_split(menu, 0, menu.count() - 1, 0x16);
+	engine::window_to_screen(civ3::cast<Window*>(self), px.ptr(), py.ptr());
+	if (menu->count > 0x16) civ3::ui::context_menu_split(menu, 0, menu->count - 1, 0x16);
 	context_menu_open(menu, px.get(), py.get(), 0);
 	const int32_t chosen = context_menu_chosen(menu);
-	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu.items()[chosen].id().get() : -1;
+	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu->items[chosen].id : -1;
 	right_click_scroll().reset();
 	if (id < 0) return;
 	// The item's link: a unit type's (kind 9, order kind 2) or an
 	// improvement's (1).
-	const Civilopedia pedia = the_civilopedia();
+	Civilopedia* pedia = &the_civilopedia();
 	const int32_t record = civilopedia_link_record(pedia, id);
 	const int32_t kind = civilopedia_link_kind(pedia, id) != 9 ? 1 : 2;
 	if (civ3::net::is_multiplayer()) {
-		net::send_production(the_mp_object(), city, kind, record);
+		net::send_production(&the_mp_object(), city, kind, record);
 		return;
 	}
 	cities::set_production(city, kind, record, 1u);
-	civ3::cast<Animator>(self.animator()).map_redraw() = 1;
+	civ3::cast<Animator*>(self->animator)->map_redraw = 1;
 }
 
 } // namespace civ3::ui

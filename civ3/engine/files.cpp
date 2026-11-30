@@ -45,7 +45,7 @@ CIV3_GLOBAL(search_strings, search_paths, uint8_t[0x400]);
 // and the game's folder.
 enum class SearchString : uint32_t { last = 0x000, folder = 0x100, buffer = 0x200, base = 0x300, strings_end = 0x400 };
 
-char* search_string(SearchString at) { return reinterpret_cast<char*>(civ3::raw_bytes(search_strings().ptr())) + static_cast<uint32_t>(at); }
+char* search_string(SearchString at) { return reinterpret_cast<char*>(civ3::raw_bytes(&search_strings())) + static_cast<uint32_t>(at); }
 
 // strcat as the compiler inlines it, onto the string at `to` in the search
 // strings: the source's length, then the copy, forwards, of it and its NUL,
@@ -74,7 +74,7 @@ bool exists(gaddr<const char> path) {
 	return file::attributes(civ3::chars(path)).error == file::Error::none;
 }
 
-bool at_eof(const TextReader reader) { return crt::at_eof(reader.stream().get()); }
+bool at_eof(const TextReader* reader) { return crt::at_eof(reader->stream); }
 
 // MSVC copies forward one byte at a time, including for overlapping strings.
 // Its trim_start returns the source position after reading the terminator.
@@ -94,57 +94,57 @@ gaddr<char> copy_string(gaddr<char> dest, gaddr<char> src) {
 
 // ------------------------------------------------------------ mapped files
 
-civ3::MappedFile civ3::engine::mapped_file_construct(MappedFile file) {
-	file.vtable() = CIV3_VTABLE(mapped_file_vtable);
-	file.view() = nullptr;
-	file.handle() = invalid_handle;
+civ3::MappedFile* civ3::engine::mapped_file_construct(MappedFile* file) {
+	file->vtable = CIV3_VTABLE(mapped_file_vtable);
+	file->view = nullptr;
+	file->handle = invalid_handle;
 	return file;
 }
 
-void civ3::engine::mapped_file_destruct(MappedFile file) {
-	file.vtable() = CIV3_VTABLE(mapped_file_vtable);
+void civ3::engine::mapped_file_destruct(MappedFile* file) {
+	file->vtable = CIV3_VTABLE(mapped_file_vtable);
 	mapped_file_close(file);
 }
 
 // The deleting destructor (its vtable's slot 0): destroyed, and freed for
 // flag 1.
-MappedFile civ3::engine::mapped_file_delete(MappedFile file, uint32_t flags) {
+MappedFile* civ3::engine::mapped_file_delete(MappedFile* file, uint32_t flags) {
 	civ3::engine::mapped_file_destruct(file);
-	if (flags & 1) civ3::crt::operator_delete(file.ptr());
+	if (flags & 1) civ3::crt::operator_delete(file);
 	return file;
 }
 
 // open(path, sequential): what it had closed, the file found along the
 // search path (or `path` itself) opened and mapped.
-civ3::gaddr<uint8_t> civ3::engine::mapped_file_open(MappedFile file, gaddr<const char> path, uint32_t) {
+civ3::gaddr<uint8_t> civ3::engine::mapped_file_open(MappedFile* file, gaddr<const char> path, uint32_t) {
 	mapped_file_close(file);
 	const gaddr<char> found = search_path_find(path);
 	const file::Opened f = file::open(civ3::chars(found ? gaddr<const char>(found) : path), file::reading, file::Disposition::open_existing);
 	if (f.error != file::Error::none) return 0u;
-	file.handle() = f.handle;
+	file->handle = f.handle;
 	const file::View v = file::map(f.handle, false);
 	if (v.error != file::Error::none) {
 		mapped_file_close(file);
 		return 0u;
 	}
 	const civ3::gaddr<uint8_t> view = civ3::pointer_from_host<uint8_t>(v.data);
-	file.view().set(view);
+	file->view = view;
 	// The original asks GetFileSize: -1 where it fails.
 	const file::Position p = file::size(f.handle);
-	file.file_size() = p.error == file::Error::none ? static_cast<uint32_t>(p.offset) : 0xffffffff;
+	file->file_size = p.error == file::Error::none ? static_cast<uint32_t>(p.offset) : 0xffffffff;
 	return view;
 }
 
 // create(path, size, sequential): the file made, `size` bytes long, and
 // mapped for writing, its view zeroed.
 // The size is kept before the file is made.
-civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(MappedFile file, gaddr<const char> path, uint32_t size, uint32_t) {
+civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(MappedFile* file, gaddr<const char> path, uint32_t size, uint32_t) {
 	mapped_file_close(file);
-	file.file_size() = size;
+	file->file_size = size;
 	const file::Opened f =
 		file::open(civ3::chars(path), file::reading | file::writing, file::Disposition::create_empty);
 	if (f.error != file::Error::none) return 0u;
-	file.handle() = f.handle;
+	file->handle = f.handle;
 	// The original sets the end of the file at the size, whether that works
 	// or not, and maps what the file then holds.
 	const auto fail = [&] {
@@ -159,31 +159,31 @@ civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(MappedFile file, gaddr<con
 	const file::View v = file::map(f.handle, true);
 	if (v.error != file::Error::none) return fail();
 	const civ3::gaddr<uint8_t> view = civ3::pointer_from_host<uint8_t>(v.data);
-	file.view().set(view);
+	file->view = view;
 	std::memset(civ3::raw_bytes(view), 0, size);
 	return view;
 }
 
 // The view unmapped (and written back, if it was made by create), and the
 // file closed.
-void civ3::engine::mapped_file_close(MappedFile file) {
-	if (const gaddr<uint8_t> view = file.view().get()) {
+void civ3::engine::mapped_file_close(MappedFile* file) {
+	if (const gaddr<uint8_t> view = file->view) {
 		file::unmap(civ3::raw_bytes(view));
-		file.view() = nullptr;
+		file->view = nullptr;
 	}
-	if (file.handle() == invalid_handle) return;
-	file::close(file.handle());
-	file.handle() = invalid_handle;
+	if (file->handle == invalid_handle) return;
+	file::close(file->handle);
+	file->handle = invalid_handle;
 }
 
 // The reader's constructor: no file, its name empty.
-civ3::TextReader civ3::engine::text_reader_construct(const civ3::TextReader reader) {
-	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
-	reader.name()[0] = 0;
-	reader.next() = nullptr;
-	reader.stream() = nullptr;
-	reader.line() = nullptr;
-	reader.field() = nullptr;
+civ3::TextReader* civ3::engine::text_reader_construct(civ3::TextReader* reader) {
+	reader->vtable = CIV3_VTABLE(text_reader_vtable);
+	reader->name[0] = 0;
+	reader->next = nullptr;
+	reader->stream = nullptr;
+	reader->line = nullptr;
+	reader->field = nullptr;
 	return reader;
 }
 // ------------------------------------------------------------ strings
@@ -259,36 +259,36 @@ gaddr<CrtFile> civ3::engine::search_path_fopen(gaddr<const char> name, gaddr<con
 
 // The first failed read yields an empty line. Once EOF is already set the
 // result is null. Neither case advances the field cursor.
-civ3::gaddr<char> civ3::engine::text_reader_read_line(TextReader reader) {
-	const gaddr<char> line = reader.line().get();
+civ3::gaddr<char> civ3::engine::text_reader_read_line(TextReader* reader) {
+	const gaddr<char> line = reader->line;
 	if (at_eof(reader)) {
 		civ3::chars(line)[0] = 0;
 		return nullptr;
 	}
-	if (!crt::fgets(line, TextReader::line_max, reader.stream().get())) {
+	if (!crt::fgets(line, TextReader::line_max, reader->stream)) {
 		civ3::chars(line)[0] = 0;
 		return line;
 	}
 	string_strip_newline(line);
 	string_trim(line);
-	reader.next().set(line);
+	reader->next = line;
 	return line;
 }
-int32_t civ3::engine::text_reader_close(TextReader reader) {
-	const gaddr<CrtFile> stream = reader.stream().get();
+int32_t civ3::engine::text_reader_close(TextReader* reader) {
+	const gaddr<CrtFile> stream = reader->stream;
 	if (!stream) return 0;
 	const int32_t status = crt::fclose(stream);
-	reader.stream() = nullptr;
+	reader->stream = nullptr;
 	return status;
 }
 // Reuse a reader whose name matches the requested prefix. An already open
 // file or a known index offset permits one rewind. The last line at EOF is
 // compared as read, before any trimming.
-bool civ3::engine::text_reader_open(TextReader reader, gaddr<const char> name, gaddr<const char> key) {
+bool civ3::engine::text_reader_open(TextReader* reader, gaddr<const char> name, gaddr<const char> key) {
 	FixedString<0x50> key_buffer{};
-	FixedString<0x104>& own_name = reader.name();
+	FixedString<0x104>& own_name = reader->name;
 	const bool other_name = name && !crt::starts_ignoring_case(name, own_name.ptr(), static_cast<uint32_t>(std::strlen(civ3::chars(name))));
-	bool may_rewind = !other_name && reader.stream();
+	bool may_rewind = !other_name && reader->stream;
 	if (!may_rewind) {
 		if (other_name) {
 			own_name.assign(civ3::chars(name));
@@ -296,12 +296,12 @@ bool civ3::engine::text_reader_open(TextReader reader, gaddr<const char> name, g
 			text_reader_close(reader);
 		}
 		const gaddr<CrtFile> stream = search_path_fopen(own_name.ptr(), ::source_literals::str_rt.ptr());
-		reader.stream().set(stream);
+		reader->stream = stream;
 		if (!stream) return true;
 		// Where it was found, which with a folder and a name of over 0x103
 		// characters together would run on past `path` over the reader's
 		// pointers, whose host values no text reproduces.
-		reader.path().assign(search_string(SearchString::buffer));
+		reader->path.assign(search_string(SearchString::buffer));
 	}
 	if (!key) return false;
 
@@ -310,11 +310,11 @@ bool civ3::engine::text_reader_open(TextReader reader, gaddr<const char> name, g
 	const int32_t offset = text_index_find(own_name.ptr(), key);
 	if (offset >= 0) {
 		debug_trace();
-		crt::fseek(reader.stream().get(), offset, 0);
+		crt::fseek(reader->stream, offset, 0);
 		may_rewind = true;
 	}
-	const auto stream = [&] { return gaddr<CrtFile>(reader.stream().get()); };
-	const gaddr<char> line = reader.line().get();
+	const auto stream = [&] { return gaddr<CrtFile>(reader->stream); };
+	const gaddr<char> line = reader->line;
 	for (;;) {
 		if (at_eof(reader)) {
 			if (!may_rewind) return true;
@@ -331,12 +331,12 @@ bool civ3::engine::text_reader_open(TextReader reader, gaddr<const char> name, g
 		}
 		if (crt::same_ignoring_case(key_buffer.ptr(), line)) break;
 	}
-	reader.next().set(line);
+	reader->next = line;
 	return false;
 }
 bool civ3::engine::text_open(gaddr<const char> name, gaddr<const char> key) {
-	return text_reader_open(the_text_reader(), name, key);
+	return text_reader_open(&the_text_reader(), name, key);
 }
 gaddr<char> civ3::engine::text_read_line() {
-	return text_reader_read_line(the_text_reader());
+	return text_reader_read_line(&the_text_reader());
 }

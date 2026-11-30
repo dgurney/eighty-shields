@@ -10,7 +10,7 @@
 
 namespace civ3::biq {
 
-struct ResourceLayout {
+struct Resource {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	FixedString<24> name;              // 0x04
 	FixedString<32> civilopedia_entry; // 0x1c
@@ -22,41 +22,37 @@ struct ResourceLayout {
 	int32_t food;                      // 0x50
 	int32_t shields;                   // 0x54
 	int32_t commerce;                  // 0x58
-};
-static_assert(offsetof(ResourceLayout, name) == 0x04);
-static_assert(offsetof(ResourceLayout, civilopedia_entry) == 0x1c);
-static_assert(offsetof(ResourceLayout, type) == 0x3c);
-static_assert(offsetof(ResourceLayout, appearance_ratio) == 0x40);
-static_assert(offsetof(ResourceLayout, disappearance_probability) == 0x44);
-static_assert(offsetof(ResourceLayout, icon) == 0x48);
-static_assert(offsetof(ResourceLayout, required_tech) == 0x4c);
-static_assert(offsetof(ResourceLayout, food) == 0x50);
-static_assert(offsetof(ResourceLayout, shields) == 0x54);
-static_assert(offsetof(ResourceLayout, commerce) == 0x58);
-static_assert(sizeof(ResourceLayout) == 0x5c);
-
-struct Resource : View<Resource, ResourceLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("GOOD");
 	CIV3_FIELDS(unread, name, civilopedia_entry, type, appearance_ratio, disappearance_probability, icon,
 	            required_tech, food, shields, commerce)
 
 	enum Type : int32_t { bonus = 0, luxury = 1, strategic = 2 };
 };
+static_assert(offsetof(Resource, name) == 0x04);
+static_assert(offsetof(Resource, civilopedia_entry) == 0x1c);
+static_assert(offsetof(Resource, type) == 0x3c);
+static_assert(offsetof(Resource, appearance_ratio) == 0x40);
+static_assert(offsetof(Resource, disappearance_probability) == 0x44);
+static_assert(offsetof(Resource, icon) == 0x48);
+static_assert(offsetof(Resource, required_tech) == 0x4c);
+static_assert(offsetof(Resource, food) == 0x50);
+static_assert(offsetof(Resource, shields) == 0x54);
+static_assert(offsetof(Resource, commerce) == 0x58);
+static_assert(sizeof(Resource) == 0x5c);
 
 namespace resource {
 
-gaddr<int32_t> construct(Resource r);
-int32_t read(Resource r, gaddr<CrtFile> file);
+gaddr<int32_t> construct(Resource* r);
+int32_t read(Resource* r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Resource r, gaddr<CrtFile> file);
+int32_t write(Resource* r, gaddr<CrtFile> file);
 // Its type: a luxury or a strategic resource is one that trades, a bonus
 // one does not.
-bool is_tradable(Resource r);
-bool is_luxury(Resource r);
-bool is_strategic(Resource r);
+bool is_tradable(Resource* r);
+bool is_luxury(Resource* r);
+bool is_strategic(Resource* r);
 
 } // namespace resource
 

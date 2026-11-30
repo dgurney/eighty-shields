@@ -24,23 +24,35 @@ namespace detail {
 template <class T> struct global_proxy {
 	using type = proxy_t<T>;
 };
+// A global scalar or address is the variable itself: its storage is a T
+// of its own.
+template <class T> requires(std::is_arithmetic_v<T> || std::is_enum_v<T>) struct global_proxy<T> {
+	using type = T&;
+};
+template <class V> struct global_proxy<gaddr<V>> {
+	using type = gaddr<V>&;
+};
+template <class T> requires(std::is_array_v<T> && (std::is_arithmetic_v<std::remove_all_extents_t<T>> ||
+                                                    std::is_enum_v<std::remove_all_extents_t<T>>))
+struct global_proxy<T> {
+	using type = T&;
+};
 template <class T> requires requires { typename T::Layout; } struct global_proxy<T> {
 	using type = T;
-};
-
-template <class T> struct global_storage {
-	using type = T;
-};
-template <class T> requires requires { typename T::Layout; } struct global_storage<T> {
-	using type = typename T::Layout;
 };
 
 } // namespace detail
 
 template <class T> using global_t = typename detail::global_proxy<T>::type;
-template <class T> using storage_t = typename detail::global_storage<T>::type;
 
-template <auto Accessor> auto global_ptr() { return Accessor().ptr(); }
+// The address of a global: a proxy's place, an array's first element, or
+// the object.
+template <auto Accessor> auto global_ptr() {
+	decltype(auto) g = Accessor();
+	if constexpr (requires { g.ptr(); }) return g.ptr();
+	else if constexpr (std::is_array_v<std::remove_reference_t<decltype(g)>>) return &g[0];
+	else return &g;
+}
 
 } // namespace civ3
 

@@ -32,20 +32,20 @@ uint32_t at_exit() {
 }
 
 template <auto Construct, auto Destroy, class Object>
-uint32_t construct_global(Object object) {
-	Construct(object);
+uint32_t construct_global(Object& object) {
+	Construct(&object);
 	return at_exit<Destroy>();
 }
 
 // The deleting destructors free the object when bit 0 is set.
-template <class V> void delete_if(V self, uint32_t flags) {
-	if (flags & 1) civ3::crt::operator_delete(self.ptr());
+template <class V> void delete_if(V* self, uint32_t flags) {
+	if (flags & 1) civ3::crt::operator_delete(self);
 }
 
 
 CIV3_GLOBAL(unread_spaceship_colors, unread_spaceship_colors, int32_t[2][3]);
 
-void color(const civ3::Array<civ3::Field<int32_t>, 3>& rgb, int32_t r, int32_t g, int32_t b) {
+void color(int32_t (&rgb)[3], int32_t r, int32_t g, int32_t b) {
 	rgb[0] = r;
 	rgb[1] = g;
 	rgb[2] = b;
@@ -76,49 +76,49 @@ void civ3::ui::unread_spaceship_ready_colors_initialize() {
 // constructor sets, and the destructor, which only puts the class's vtable
 // back.
 uint32_t civ3::ui::advisor_words_initialize() {
-	civ3::the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
+	civ3::the_advisor_words().vtable = CIV3_VTABLE(advisor_words_vtable);
 	return at_exit<&advisor_words_destroy>();
 }
 void civ3::ui::advisor_words_destroy() {
-	civ3::the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
+	civ3::the_advisor_words().vtable = CIV3_VTABLE(advisor_words_vtable);
 	return;
 }
 // The advisors' words' scalar deleting destructor, slot 0 of their vtable.
-civ3::AdvisorWords civ3::ui::advisor_words_delete(AdvisorWords self, uint32_t flags) {
-	self.vtable() = CIV3_VTABLE(advisor_words_vtable);
-	if (flags & 1) civ3::crt::operator_delete(self.ptr());
+civ3::AdvisorWords* civ3::ui::advisor_words_delete(AdvisorWords* self, uint32_t flags) {
+	self->vtable = CIV3_VTABLE(advisor_words_vtable);
+	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
 // The cursor's sprites, each element's constructor and destructor through
 // the C runtime's iterators.
 uint32_t civ3::ui::cursor_sprites_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(civ3::screen_cursor_sprites().ptr(), sizeof(Sprite::Layout), 23, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 	return at_exit<&cursor_sprites_destroy>();
 }
 void civ3::ui::cursor_sprites_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(civ3::screen_cursor_sprites().ptr(), sizeof(Sprite::Layout), 23, code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, code_of<&engine::sprite_destruct>());
 	return;
 }
 // The constructor at 0x004ac290 builds the 0x208 sprites and empties the
 // two cached paths that the art loaders check.
-civ3::CitizenArt civ3::ui::citizen_art_construct(CitizenArt self) {
-	civ3::crt::eh_vector_constructor_iterator(self.sprites().ptr(), sizeof(Sprite::Layout), CitizenArt::sprite_count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
-	self.vtable() = CIV3_VTABLE(citizen_art_vtable);
-	self.heads_file()[0] = 0;
-	self.texts_file()[0] = 0;
+civ3::CitizenArt* civ3::ui::citizen_art_construct(CitizenArt* self) {
+	civ3::crt::eh_vector_constructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	self->vtable = CIV3_VTABLE(citizen_art_vtable);
+	self->heads_file[0] = 0;
+	self->texts_file[0] = 0;
 	return self;
 }
-void civ3::ui::citizen_art_destruct(CitizenArt self) {
-	self.vtable() = CIV3_VTABLE(citizen_art_vtable);
-	civ3::crt::eh_vector_destructor_iterator(self.sprites().ptr(), sizeof(Sprite::Layout), CitizenArt::sprite_count, code_of<&engine::sprite_destruct>());
+void civ3::ui::citizen_art_destruct(CitizenArt* self) {
+	self->vtable = CIV3_VTABLE(citizen_art_vtable);
+	civ3::crt::eh_vector_destructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, code_of<&engine::sprite_destruct>());
 	return;
 }
-civ3::CitizenArt civ3::ui::citizen_art_delete(CitizenArt self, uint32_t flags) {
+civ3::CitizenArt* civ3::ui::citizen_art_delete(CitizenArt* self, uint32_t flags) {
 	citizen_art_destruct(self);
 	delete_if(self, flags);
 	return self;
 }
-uint32_t civ3::ui::citizen_art_destroy() { return (civ3::ui::citizen_art_destruct(civ3::the_citizen_art()), 0u); }
+uint32_t civ3::ui::citizen_art_destroy() { return (civ3::ui::citizen_art_destruct(&civ3::the_citizen_art()), 0u); }
 uint32_t civ3::ui::citizen_art_initialize() {
 	return construct_global<&citizen_art_construct, &citizen_art_destroy>(civ3::the_citizen_art());
 }
@@ -126,13 +126,13 @@ uint32_t civ3::ui::victory_status_initialize() {
 	return construct_global<&ui::victory_status_construct, &victory_status_destroy>(civ3::the_victory_status());
 }
 void civ3::ui::victory_status_destroy() {
-	civ3::ui::victory_status_destruct(civ3::the_victory_status());
+	civ3::ui::victory_status_destruct(&civ3::the_victory_status());
 	return;
 }
 uint32_t civ3::ui::preferences_initialize() {
 	return construct_global<&civ3::ui::preferences_construct, &preferences_destroy>(civ3::the_audio_preferences());
 }
-uint32_t civ3::ui::preferences_destroy() { return civ3::ui::preferences_destruct(civ3::the_audio_preferences()); }
+uint32_t civ3::ui::preferences_destroy() { return civ3::ui::preferences_destruct(&civ3::the_audio_preferences()); }
 // A network game's join: no name, nothing to connect to (the empty string
 // appended to what the loader left, zeros), not direct and not pending.
 void civ3::ui::mp_join_initialize() {
@@ -143,12 +143,12 @@ void civ3::ui::mp_join_initialize() {
 }
 // The campaign screen's deleting destructor, and its form part's (0x274
 // into it).
-civ3::CampaignScreen civ3::ui::campaign_screen_delete(CampaignScreen self, uint32_t flags) {
+civ3::CampaignScreen* civ3::ui::campaign_screen_delete(CampaignScreen* self, uint32_t flags) {
 	hall_of_fame::screen_destruct(self);
 	delete_if(self, flags);
 	return self;
 }
-civ3::CampaignScreen civ3::ui::campaign_screen_part_delete(Surface part, uint32_t flags) {
-	return campaign_screen_delete(Form::from_surface(part).as<CampaignScreen>(), flags);
+civ3::CampaignScreen* civ3::ui::campaign_screen_part_delete(Surface* part, uint32_t flags) {
+	return campaign_screen_delete(civ3::cast<CampaignScreen*>(Form::from_surface(part)), flags);
 }
 

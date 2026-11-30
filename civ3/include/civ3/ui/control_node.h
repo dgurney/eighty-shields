@@ -3,16 +3,14 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
-struct ControlNodeLayout {
+struct ControlNode {
 	uint8_t pad0[4];
-	gaddr<Window> control;
+	Window* control;
 	gaddr<void> allocation;
-	gaddr<struct ControlNode> next;
-	gaddr<struct ControlNode> previous;
+	struct ControlNode* next;
+	struct ControlNode* previous;
 	uint8_t pad1[8];
-};
-struct ControlNode : View<ControlNode, ControlNodeLayout> {
-	using View::View;
 	CIV3_FIELDS(control, allocation, next, previous)
 };
+
 } // namespace civ3

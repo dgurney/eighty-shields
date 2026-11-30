@@ -14,21 +14,17 @@
 namespace civ3::biq {
 
 // What a government's record says of each government, by its index.
-struct GovernmentRelationLayout {
+struct GovernmentRelation {
 	int32_t unknown_0;                 // 0x00 [guess: the BIQ's "can bribe"]; 0xcdcdcdcd in conquests.biq
 	int32_t bribery_modifier;          // 0x04
 	int32_t resistance_modifier;       // 0x08
-};
-static_assert(offsetof(GovernmentRelationLayout, bribery_modifier) == 0x04);
-static_assert(offsetof(GovernmentRelationLayout, resistance_modifier) == 0x08);
-static_assert(sizeof(GovernmentRelationLayout) == 0x0c);
-
-struct GovernmentRelation : View<GovernmentRelation, GovernmentRelationLayout> {
-	using View::View;
 	CIV3_FIELDS(unknown_0, bribery_modifier, resistance_modifier)
 };
+static_assert(offsetof(GovernmentRelation, bribery_modifier) == 0x04);
+static_assert(offsetof(GovernmentRelation, resistance_modifier) == 0x08);
+static_assert(sizeof(GovernmentRelation) == 0x0c);
 
-struct GovernmentLayout {
+struct Government {
 	vptr vtable;                   // 0x000, globals::government_vtable
 	uint32_t relations_borrowed;       // 0x004, `relations` is not this record's to free
 	uint32_t unread;                   // 0x008, the record's length, then what is left of it
@@ -47,7 +43,7 @@ struct GovernmentLayout {
 	int32_t immune_to;                 // 0x190, or -1
 	int32_t diplomat_level;            // 0x194
 	int32_t spy_level;                 // 0x198
-	gaddr<GovernmentRelation> relations; // 0x19c, relation_count of them, or null
+	GovernmentRelation* relations;     // 0x19c, relation_count of them, or null
 	int32_t hurrying;                  // 0x1a0, Government::Hurrying
 	int32_t assimilation;              // 0x1a4
 	int32_t draft_limit;               // 0x1a8
@@ -64,9 +60,6 @@ struct GovernmentLayout {
 	int32_t free_units_per_metropolis; // 0x1dc
 	int32_t unit_cost;                 // 0x1e0
 	int32_t war_weariness;             // 0x1e4
-};
-struct Government : View<Government, GovernmentLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("GOVT");
 	// How a city rushes its order (city_can_hurry): not at all, with its
 	// citizens, or with gold.
@@ -90,11 +83,11 @@ struct Government : View<Government, GovernmentLayout> {
 
 namespace government {
 
-int32_t read(Government g, gaddr<CrtFile> file);
+int32_t read(Government* g, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Government g, gaddr<CrtFile> file);
+int32_t write(Government* g, gaddr<CrtFile> file);
 // A ruler's title of government `gov` for a leader of `gender` (0 or 1),
 // one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
 // object it does not read.
@@ -106,11 +99,11 @@ gaddr<char> leader_title(gaddr<const void> unread, int32_t gov, int32_t gender);
 
 namespace civ3::game {
 
-civ3::biq::Government biq_government_construct(civ3::biq::Government g);
-uint32_t biq_government_destruct(civ3::biq::Government g);
+civ3::biq::Government* biq_government_construct(civ3::biq::Government* g);
+uint32_t biq_government_destruct(civ3::biq::Government* g);
 
-gaddr<void> biq_government_delete(civ3::biq::Government g, uint32_t flags);
+gaddr<void> biq_government_delete(civ3::biq::Government* g, uint32_t flags);
 
-uint32_t biq_government_set_relations(civ3::biq::Government g, uint32_t count, uint32_t allocate_flag);
+uint32_t biq_government_set_relations(civ3::biq::Government* g, uint32_t count, uint32_t allocate_flag);
 
 } // namespace civ3::game

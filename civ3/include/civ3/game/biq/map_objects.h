@@ -15,7 +15,7 @@ namespace civ3::biq {
 
 // A city of the scenario: its buildings are an array of the count's,
 // allocated by the setter (or the reader's copy of it), -1 at first.
-struct CityLayout {
+struct City {
 	uint8_t has_walls;                 // 0x00
 	uint8_t has_palace;                // 0x01
 	FixedString<24> name;              // 0x02
@@ -31,54 +31,43 @@ struct CityLayout {
 	int32_t city_level;                // 0x3c [guess: town, city or metropolis]
 	int32_t border_level;              // 0x40, 1 from reset
 	int32_t use_auto_name;             // 0x44
-};
-struct City : View<City, CityLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("CITY");
 	CIV3_FIELDS(has_walls, has_palace, name, owner_type, buildings, culture, building_count, owner, size, x, y,
 	            city_level, border_level, use_auto_name)
 };
 
 // A colony, airfield, radar tower or outpost of the scenario.
-struct ColonyLayout {
+struct Colony {
 	int32_t owner_type;                // 0x00, 2 from reset [guess: a civilization's]
 	int32_t owner;                     // 0x04
 	int32_t x;                         // 0x08, -1 from reset
 	int32_t y;                         // 0x0c, -1 from reset
 	int32_t improvement;               // 0x10 [guess: colony, airfield, radar tower or outpost]
-};
-static_assert(offsetof(ColonyLayout, owner) == 0x04);
-static_assert(offsetof(ColonyLayout, x) == 0x08);
-static_assert(offsetof(ColonyLayout, y) == 0x0c);
-static_assert(offsetof(ColonyLayout, improvement) == 0x10);
-static_assert(sizeof(ColonyLayout) == 0x14);
-
-struct Colony : View<Colony, ColonyLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("CLNY");
 	CIV3_FIELDS(owner_type, owner, x, y, improvement)
 };
+static_assert(offsetof(Colony, owner) == 0x04);
+static_assert(offsetof(Colony, x) == 0x08);
+static_assert(offsetof(Colony, y) == 0x0c);
+static_assert(offsetof(Colony, improvement) == 0x10);
+static_assert(sizeof(Colony) == 0x14);
 
 // A player's starting location.
-struct StartLocationLayout {
+struct StartLocation {
 	int32_t owner_type;                // 0x00, 0 from reset
 	int32_t owner;                     // 0x04
 	int32_t x;                         // 0x08, -1 from reset
 	int32_t y;                         // 0x0c, -1 from reset
-};
-static_assert(offsetof(StartLocationLayout, owner) == 0x04);
-static_assert(offsetof(StartLocationLayout, x) == 0x08);
-static_assert(offsetof(StartLocationLayout, y) == 0x0c);
-static_assert(sizeof(StartLocationLayout) == 0x10);
-
-struct StartLocation : View<StartLocation, StartLocationLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("SLOC");
 	CIV3_FIELDS(owner_type, owner, x, y)
 };
+static_assert(offsetof(StartLocation, owner) == 0x04);
+static_assert(offsetof(StartLocation, x) == 0x08);
+static_assert(offsetof(StartLocation, y) == 0x0c);
+static_assert(sizeof(StartLocation) == 0x10);
 
 // A unit of the scenario.
-struct UnitLayout {
+struct Unit {
 	FixedString<32> name;              // 0x00, the name of a file before 11.07, which its reader moves to custom_name
 	int32_t owner_type;                // 0x20, 1 from reset
 	int32_t experience;                // 0x24, an EXPR index, 1 from reset
@@ -90,9 +79,6 @@ struct UnitLayout {
 	FixedString<57> custom_name;       // 0x3c
 	uint8_t pad0[0x78 - 0x75];
 	int32_t use_civ_king;              // 0x78
-};
-struct Unit : View<Unit, UnitLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("UNIT");
 	CIV3_FIELDS(name, owner_type, experience, owner, unit_type, ai_strategy, x, y, custom_name, use_civ_king)
 
@@ -103,43 +89,43 @@ struct Unit : View<Unit, UnitLayout> {
 // Each write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 namespace city {
-int32_t read(City r, gaddr<CrtFile> file);
+int32_t read(City* r, gaddr<CrtFile> file);
 // The buildings where the count is not 0 and the city has them, count * 4
 // bytes (wrapping).
-int32_t write(City r, gaddr<CrtFile> file);
+int32_t write(City* r, gaddr<CrtFile> file);
 // Whether the city's buildings hold the BLDG index.
-bool has_building(City r, int32_t building);
+bool has_building(City* r, int32_t building);
 } // namespace city
 
 namespace colony {
-int32_t read(Colony r, gaddr<CrtFile> file);
-int32_t write(Colony r, gaddr<CrtFile> file);
+int32_t read(Colony* r, gaddr<CrtFile> file);
+int32_t write(Colony* r, gaddr<CrtFile> file);
 } // namespace colony
 
 namespace start_location {
-int32_t read(StartLocation r, gaddr<CrtFile> file);
-int32_t write(StartLocation r, gaddr<CrtFile> file);
+int32_t read(StartLocation* r, gaddr<CrtFile> file);
+int32_t write(StartLocation* r, gaddr<CrtFile> file);
 } // namespace start_location
 
 namespace unit {
-int32_t read(Unit r, gaddr<CrtFile> file);
-int32_t write(Unit r, gaddr<CrtFile> file);
+int32_t read(Unit* r, gaddr<CrtFile> file);
+int32_t write(Unit* r, gaddr<CrtFile> file);
 } // namespace unit
 
 } // namespace civ3::biq
 
 namespace civ3::game {
 
-uint32_t biq_city_reset(civ3::biq::City r);
-uint32_t biq_city_set_building_count(civ3::biq::City r, uint32_t n);
-civ3::biq::City biq_city_construct(civ3::biq::City r);
-uint32_t biq_colony_reset(civ3::biq::Colony r);
-civ3::biq::Colony biq_colony_construct(civ3::biq::Colony r);
-uint32_t biq_start_location_reset(civ3::biq::StartLocation r);
-civ3::biq::StartLocation biq_start_location_construct(civ3::biq::StartLocation r);
-gaddr<char> biq_unit_reset(civ3::biq::Unit r);
-civ3::biq::Unit biq_unit_construct(civ3::biq::Unit r);
+uint32_t biq_city_reset(civ3::biq::City* r);
+uint32_t biq_city_set_building_count(civ3::biq::City* r, uint32_t n);
+civ3::biq::City* biq_city_construct(civ3::biq::City* r);
+uint32_t biq_colony_reset(civ3::biq::Colony* r);
+civ3::biq::Colony* biq_colony_construct(civ3::biq::Colony* r);
+uint32_t biq_start_location_reset(civ3::biq::StartLocation* r);
+civ3::biq::StartLocation* biq_start_location_construct(civ3::biq::StartLocation* r);
+gaddr<char> biq_unit_reset(civ3::biq::Unit* r);
+civ3::biq::Unit* biq_unit_construct(civ3::biq::Unit* r);
 
-uint32_t biq_city_destruct(civ3::biq::City r);
+uint32_t biq_city_destruct(civ3::biq::City* r);
 
 } // namespace civ3::game

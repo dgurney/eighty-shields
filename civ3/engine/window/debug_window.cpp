@@ -15,42 +15,42 @@
 namespace civ3::engine {
 namespace {
 
-void set_vtables(DebugWindow self) {
-	self.form().window().vtable() = CIV3_VTABLE(debug_window_vtable);
-	self.form().surface().vtable() = CIV3_VTABLE(debug_window_surface_vtable);
+void set_vtables(DebugWindow* self) {
+	self->form.window.vtable = CIV3_VTABLE(debug_window_vtable);
+	self->form.surface.vtable = CIV3_VTABLE(debug_window_surface_vtable);
 }
 
 } // namespace
 
-DebugWindow debug_window_construct(DebugWindow self) {
-	form_construct(self.form());
-	font_construct(self.font());
-	timer_construct(self.timer());
+DebugWindow* debug_window_construct(DebugWindow* self) {
+	form_construct(&self->form);
+	font_construct(&self->font);
+	timer_construct(&self->timer);
 	set_vtables(self);
-	self.pending() = 0;
+	self->pending = 0;
 	return self;
 }
 
-void debug_window_reset(DebugWindow self) { self.pending() = 0; }
+void debug_window_reset(DebugWindow* self) { self->pending = 0; }
 
-void debug_window_destruct(DebugWindow self) {
+void debug_window_destruct(DebugWindow* self) {
 	set_vtables(self);
 	debug_window_reset(self);
-	timer_destruct(self.timer());
-	self.font().vtable() = CIV3_VTABLE(font_vtable);
-	font_release(self.font());
-	form_destruct(self.form());
+	timer_destruct(&self->timer);
+	self->font.vtable = CIV3_VTABLE(font_vtable);
+	font_release(&self->font);
+	form_destruct(&self->form);
 }
 
-DebugWindow debug_window_delete(DebugWindow self, uint32_t flags) {
+DebugWindow* debug_window_delete(DebugWindow* self, uint32_t flags) {
 	debug_window_destruct(self);
-	if (flags & 1) crt::operator_delete(self.ptr());
+	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
 // The surface's deleting destructor jumps to the window's with the same flag.
-DebugWindow debug_window_surface_delete(Surface surface, uint32_t flags) {
-	return debug_window_delete(Form::from_surface(surface).as<DebugWindow>(), flags);
+DebugWindow* debug_window_surface_delete(Surface* surface, uint32_t flags) {
+	return debug_window_delete(civ3::cast<DebugWindow*>(Form::from_surface(surface)), flags);
 }
 
 uint32_t debug_window_initialize() {
@@ -58,15 +58,15 @@ uint32_t debug_window_initialize() {
 	return debug_window_register();
 }
 
-DebugWindow debug_window_construct_static() {
-	return debug_window_construct(debug_window());
+DebugWindow* debug_window_construct_static() {
+	return debug_window_construct(&debug_window());
 }
 
 uint32_t debug_window_register() {
 	return platform::lifetime::on_exit(&debug_window_destroy);
 }
 
-void debug_window_destroy() { debug_window_destruct(debug_window()); }
+void debug_window_destroy() { debug_window_destruct(&debug_window()); }
 
 } // namespace civ3::engine
 

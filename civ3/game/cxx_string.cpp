@@ -29,58 +29,58 @@ constexpr uint32_t max_size = 0xfffffffd;
 // The count of a block that is shared no more.
 constexpr uint8_t frozen = 0xff;
 
-civ3::Field<uint8_t> sharers(gaddr<char> text) { return civ3::deref((text - 1).as<uint8_t>()); }
+uint8_t& sharers(gaddr<char> text) { return *reinterpret_cast<uint8_t*>(civ3::raw_bytes(text) - 1); }
 
-bool shared(const CxxString s) {
-	const gaddr<char> text = s.text().get();
+bool shared(CxxString* s) {
+	const gaddr<char> text = s->text;
 	return text && sharers(text) != 0 && sharers(text) != frozen;
 }
 
 // The string's hold on its block let go: one sharer fewer, or the block
 // freed where no other string shares it.
-void release(const CxxString s) {
-	const gaddr<char> text = s.text().get();
+void release(CxxString* s) {
+	const gaddr<char> text = s->text;
 	if (!text) return;
-	civ3::Field<uint8_t> n = sharers(text);
+	uint8_t& n = sharers(text);
 	if (n == 0 || n == frozen) civ3::crt::operator_delete(text - 1);
 	else --n;
 }
 
-void clear(const CxxString s) {
-	s.text() = nullptr;
-	s.size() = 0;
-	s.capacity() = 0;
+void clear(CxxString* s) {
+	s->text = nullptr;
+	s->size = 0;
+	s->capacity = 0;
 }
 
 // _Copy(n): a block of its own for n characters, rounded up to 31 past a
 // multiple of 32, with as much of the old text as it holds.
-void copy(const CxxString s, uint32_t n) {
+void copy(CxxString* s, uint32_t n) {
 	uint32_t room = n | 0x1f;
 	if (room > max_size) room = n;
 	const int32_t bytes = static_cast<int32_t>(room + 2);
 	const civ3::gaddr<void> block = civ3::crt::operator_new(static_cast<uint32_t>(std::max(bytes, 0)));
-	const uint32_t kept = std::min(s.size().get(), room);
-	if (kept) std::memmove(civ3::raw_bytes(block + 1), civ3::chars(s.text().get()), kept);
+	const uint32_t kept = std::min(s->size, room);
+	if (kept) std::memmove(civ3::raw_bytes(block + 1), civ3::chars(s->text), kept);
 	release(s);
 	civ3::raw_bytes(block)[0] = 0;
-	s.text().set((block + 1).as<char>());
-	s.capacity() = room;
-	s.size() = kept;
-	civ3::chars(s.text().get())[kept] = 0;
+	s->text = (block + 1).as<char>();
+	s->capacity = room;
+	s->size = kept;
+	civ3::chars(s->text)[kept] = 0;
 }
 
 // _Grow(n, trim): room for n characters, whether there is some. An empty
 // string lets go of its block where `trim`, else keeps it, empty; a
 // shared one takes a block of its own; `trim` takes a new block for one
 // past 31 characters.
-bool grow(const CxxString s, uint32_t n, bool trim) {
+bool grow(CxxString* s, uint32_t n, bool trim) {
 	// The original's debug trace of a length past max_size does nothing.
 	if (shared(s)) {
 		if (n) {
 			copy(s, n);
 			return true;
 		}
-		--sharers(s.text().get());
+		--sharers(s->text);
 		clear(s);
 		return false;
 	}
@@ -88,13 +88,13 @@ bool grow(const CxxString s, uint32_t n, bool trim) {
 		if (trim) {
 			release(s);
 			clear(s);
-		} else if (s.text()) {
-			s.size() = 0;
-			civ3::chars(s.text().get())[0] = 0;
+		} else if (s->text) {
+			s->size = 0;
+			civ3::chars(s->text)[0] = 0;
 		}
 		return false;
 	}
-	const uint32_t capacity = s.capacity().get();
+	const uint32_t capacity = s->capacity;
 	if (trim && (capacity > 0x1f || capacity < n)) {
 		release(s);
 		clear(s);
@@ -105,22 +105,22 @@ bool grow(const CxxString s, uint32_t n, bool trim) {
 	return true;
 }
 
-void set_size(const CxxString s, uint32_t n) {
-	s.size() = n;
-	civ3::chars(s.text().get())[n] = 0;
+void set_size(CxxString* s, uint32_t n) {
+	s->size = n;
+	civ3::chars(s->text)[n] = 0;
 }
 
 // _Split: a shared text copied into a block of the string's own, up to
 // its first NUL.
-void split(const CxxString s) {
+void split(CxxString* s) {
 	if (!shared(s)) return;
-	const gaddr<char> old = s.text().get();
+	const gaddr<char> old = s->text;
 	--sharers(old);
 	clear(s);
 	const uint32_t n = static_cast<uint32_t>(civ3::cstr::view(civ3::chars(old)).size());
 	if (!n) return;
 	copy(s, n);
-	std::memmove(civ3::chars(s.text().get()), civ3::chars(old), n);
+	std::memmove(civ3::chars(s->text), civ3::chars(old), n);
 	set_size(s, n);
 }
 
@@ -132,10 +132,10 @@ void split(const CxxString s) {
 
 // erase(at, n) of a string of its own, n within it: the rest moved down
 // and the length cut, where it has room for it.
-void erase(const CxxString s, uint32_t at, uint32_t n) {
+void erase(CxxString* s, uint32_t at, uint32_t n) {
 	if (!n) return;
-	char* const text = civ3::chars(s.text().get());
-	const uint32_t size = s.size();
+	char* const text = civ3::chars(s->text);
+	const uint32_t size = s->size;
 	std::memmove(text + at, text + at + n, size - at - n);
 	if (grow(s, size - n, false)) set_size(s, size - n);
 }
@@ -146,27 +146,27 @@ void erase(const CxxString s, uint32_t at, uint32_t n) {
 // (as many as it has). Where they are all of `from`'s and its block can
 // take another sharer, the string shares it; from itself, it is cut to
 // them.
-CxxString civ3::cxx_string::assign(CxxString s, CxxString from, uint32_t at, uint32_t size) {
-	if (from.size() < at) throw_length();
-	const uint32_t n = std::min(size, from.size().get() - at);
+CxxString* civ3::cxx_string::assign(CxxString* s, CxxString* from, uint32_t at, uint32_t size) {
+	if (from->size < at) throw_length();
+	const uint32_t n = std::min(size, from->size - at);
 	if (s == from) {
-		if (s.size() < at + n) throw_length();
+		if (s->size < at + n) throw_length();
 		split(s);
-		erase(s, at + n, s.size().get() - (at + n));
+		erase(s, at + n, s->size - (at + n));
 		split(s);
-		erase(s, 0, std::min(at, s.size().get()));
+		erase(s, 0, std::min(at, s->size));
 		return s;
 	}
-	if (n && n == from.size() && sharers(from.text().get()) < frozen - 1) {
+	if (n && n == from->size && sharers(from->text) < frozen - 1) {
 		release(s);
-		s.text() = from.text();
-		s.size() = from.size();
-		s.capacity() = from.capacity();
-		++sharers(from.text().get());
+		s->text = from->text;
+		s->size = from->size;
+		s->capacity = from->capacity;
+		++sharers(from->text);
 		return s;
 	}
 	if (grow(s, n, true)) {
-		std::memmove(civ3::chars(s.text().get()), civ3::chars(from.text().get()) + at, n);
+		std::memmove(civ3::chars(s->text), civ3::chars(from->text) + at, n);
 		set_size(s, n);
 	}
 	return s;
@@ -174,12 +174,12 @@ CxxString civ3::cxx_string::assign(CxxString s, CxxString from, uint32_t at, uin
 
 // _Tidy(built): the string emptied, letting go of its block where `built`
 // (else its fields are taken for unset).
-void civ3::cxx_string::tidy(CxxString s, uint32_t built) {
+void civ3::cxx_string::tidy(CxxString* s, uint32_t built) {
 	if (built & 0xff) release(s);
 	clear(s);
 }
 
-uint32_t civ3::cxx_string::grow(CxxString s, uint32_t size, uint32_t trim) {
+uint32_t civ3::cxx_string::grow(CxxString* s, uint32_t size, uint32_t trim) {
 	return ::grow(s, size, trim & 0xff);
 }
 

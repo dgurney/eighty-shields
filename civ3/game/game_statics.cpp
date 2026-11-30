@@ -67,21 +67,21 @@ uint32_t at_exit() {
 }
 
 template <auto Construct, auto Destroy, class Object>
-uint32_t construct_global(Object object) {
-	Construct(object);
+uint32_t construct_global(Object& object) {
+	Construct(&object);
 	return at_exit<Destroy>();
 }
 
 CIV3_GLOBAL(deferred_deletions_destroyed, deferred_deletions_destroyed, uint8_t);
 
 // A list by id as its constructor leaves it: empty, with no slots.
-template <class List> void empty_id_list(List l, civ3::Vtable vtable) {
-	l.vtable() = vtable;
-	l.slots().set(0);
-	l.free_head() = -1;
-	l.free_count() = 0;
-	l.last() = -1;
-	l.capacity() = 0;
+template <class List> void empty_id_list(List* l, civ3::Vtable vtable) {
+	l->vtable = vtable;
+	l->slots = 0;
+	l->free_head = -1;
+	l->free_count = 0;
+	l->last = -1;
+	l->capacity = 0;
 }
 
 } // namespace
@@ -89,75 +89,75 @@ template <class List> void empty_id_list(List l, civ3::Vtable vtable) {
 // The saved game's GUID starts as GUID_NULL. The copy goes through eax, ecx
 // and edx, which no caller reads.
 void civ3::game::save_guid_initialize() {
-	std::memcpy(civ3::raw_bytes(save_guid().ptr()), civ3::raw_bytes(::source_literals::guid_null.ptr()), 16);
+	std::memcpy(civ3::raw_bytes(&save_guid()), civ3::raw_bytes(::source_literals::guid_null.ptr()), 16);
 	return;
 }
 // The game's lists by id, empty, each with the destructor that frees its
 // slots.
 uint32_t civ3::game::city_list_initialize() {
-	empty_id_list(the_city_list(), CIV3_VTABLE(city_id_list_vtable));
+	empty_id_list(&the_city_list(), CIV3_VTABLE(city_id_list_vtable));
 	return at_exit<&city_list_destroy>();
 }
 uint32_t civ3::game::colony_list_initialize() {
-	empty_id_list(civ3::the_colony_list(), CIV3_VTABLE(colony_id_list_vtable));
+	empty_id_list(&civ3::the_colony_list(), CIV3_VTABLE(colony_id_list_vtable));
 	return at_exit<&colony_list_destroy>();
 }
 uint32_t civ3::game::airbase_list_initialize() {
-	empty_id_list(civ3::the_airbase_list(), CIV3_VTABLE(airbase_id_list_vtable));
+	empty_id_list(&civ3::the_airbase_list(), CIV3_VTABLE(airbase_id_list_vtable));
 	return at_exit<&airbase_list_destroy>();
 }
 uint32_t civ3::game::radar_tower_list_initialize() {
-	empty_id_list(civ3::the_radar_tower_list(), CIV3_VTABLE(radar_tower_id_list_vtable));
+	empty_id_list(&civ3::the_radar_tower_list(), CIV3_VTABLE(radar_tower_id_list_vtable));
 	return at_exit<&radar_tower_list_destroy>();
 }
 uint32_t civ3::game::outpost_list_initialize() {
-	empty_id_list(civ3::the_outpost_list(), CIV3_VTABLE(outpost_id_list_vtable));
+	empty_id_list(&civ3::the_outpost_list(), CIV3_VTABLE(outpost_id_list_vtable));
 	return at_exit<&outpost_list_destroy>();
 }
 uint32_t civ3::game::victory_location_list_initialize() {
-	empty_id_list(the_victory_location_list(), CIV3_VTABLE(victory_location_id_list_vtable));
+	empty_id_list(&the_victory_location_list(), CIV3_VTABLE(victory_location_id_list_vtable));
 	return at_exit<&victory_location_list_destroy>();
 }
 uint32_t civ3::game::unit_list_initialize() {
-	empty_id_list(the_unit_list(), CIV3_VTABLE(unit_id_list_vtable));
+	empty_id_list(&the_unit_list(), CIV3_VTABLE(unit_id_list_vtable));
 	return at_exit<&unit_list_destroy>();
 }
 uint32_t civ3::game::deferred_deletions_initialize() {
-	empty_id_list(the_deferred_deletions(), CIV3_VTABLE(deferred_deletions_vtable));
+	empty_id_list(&the_deferred_deletions(), CIV3_VTABLE(deferred_deletions_vtable));
 	return at_exit<&deferred_deletions_destroy>();
 }
 // The deferred deletions' destructor, guarded by a bit of its own as the
 // scenario screen's statics' are (screen_statics.cpp): the list's vtable
 // and its slots freed.
 void civ3::game::deferred_deletions_destroy() {
-	const uint8_t done = deferred_deletions_destroyed().get();
+	const uint8_t done = deferred_deletions_destroyed();
 	if (done & 1) return;
-	const civ3::IdList l = the_deferred_deletions();
-	l.vtable() = CIV3_VTABLE(deferred_deletions_vtable);
+	civ3::IdList* l = &the_deferred_deletions();
+	l->vtable = CIV3_VTABLE(deferred_deletions_vtable);
 	deferred_deletions_destroyed() = static_cast<uint8_t>(done | 1);
-	if (const gaddr<civ3::IdSlot> slots = l.slots().get()) {
+	if (civ3::IdSlot* slots = l->slots) {
 		civ3::crt::operator_delete(civ3::gaddr<void>(slots));
-		l.slots().set(0);
+		l->slots = 0;
 	}
 	return;
 }
 // The deferred deletions' list's scalar deleting destructor, slot 0 of its
 // vtable: its vtable, its slots freed, and itself where the flags say.
-civ3::IdList civ3::game::deferred_deletions_delete(IdList l, uint32_t flags) {
-	l.vtable() = CIV3_VTABLE(deferred_deletions_vtable);
-	if (const gaddr<civ3::IdSlot> slots = l.slots().get()) {
+civ3::IdList* civ3::game::deferred_deletions_delete(IdList* l, uint32_t flags) {
+	l->vtable = CIV3_VTABLE(deferred_deletions_vtable);
+	if (civ3::IdSlot* slots = l->slots) {
 		civ3::crt::operator_delete(civ3::gaddr<void>(slots));
-		l.slots().set(0);
+		l->slots = 0;
 	}
-	if (flags & 1) civ3::crt::operator_delete(l.ptr());
+	if (flags & 1) civ3::crt::operator_delete(l);
 	return l;
 }
 // The tiles' chains of units: a list by id too, with the id that a lookup
 // outside its slots gives, 0 until the game's start sets it to -1.
 uint32_t civ3::game::tile_units_initialize() {
-	const civ3::TileUnits l = civ3::the_tile_units();
+	civ3::TileUnits* l = &civ3::the_tile_units();
 	empty_id_list(l, CIV3_VTABLE(tile_units_vtable));
-	l.no_unit() = 0;
+	l->no_unit = 0;
 	return at_exit<&tile_units_destroy>();
 }
 // A global whose destructor is empty, which atexit is given all the same.
@@ -167,64 +167,64 @@ void civ3::game::trivial_static_destroy() { return; }
 // sets, its dword at 0x18, which nothing else writes, and its
 // building flags.
 uint32_t civ3::game::path_finder_initialize() {
-	const PathFinder finder = the_path_finder();
-	finder.vtable() = CIV3_VTABLE(path_finder_vtable);
-	finder.ability() = 0;
-	finder.improvement_flags() = 0;
+	PathFinder* finder = &the_path_finder();
+	finder->vtable = CIV3_VTABLE(path_finder_vtable);
+	finder->ability = 0;
+	finder->improvement_flags = 0;
 	return at_exit<&path_finder_destroy>();
 }
 // Its destructor, which only puts the class's vtable back.
 void civ3::game::path_finder_destroy() {
-	the_path_finder().vtable() = CIV3_VTABLE(path_finder_vtable);
+	the_path_finder().vtable = CIV3_VTABLE(path_finder_vtable);
 	return;
 }
 // The trade network without its arrays: their pointers null.
 uint32_t civ3::game::trade_net_initialize() {
-	const civ3::TradeNet net = civ3::the_trade_net();
-	net.vtable() = CIV3_VTABLE(trade_net_vtable);
-	net.per_tile().set(0);
-	net.kept_steps().set(0);
-	net.kept_frontier().set(0);
-	net.steps().set(0);
-	net.frontier().set(0);
+	civ3::TradeNet* net = &civ3::the_trade_net();
+	net->vtable = CIV3_VTABLE(trade_net_vtable);
+	net->per_tile = 0;
+	net->kept_steps = 0;
+	net->kept_frontier = 0;
+	net->steps = 0;
+	net->frontier = 0;
 	return at_exit<&trade_net_destroy>();
 }
 // The stealth attack's candidates (unit_choose_stealth_target), an empty
 // vector. Its allocator, an empty class's byte that nothing reads, is 0
 // (the original copies the top byte of the dword that `push ecx` reserves).
 uint32_t civ3::game::stealth_target_candidates_initialize() {
-	const civ3::biq::IntVector v = civ3::stealth_target_candidates();
-	v.allocator() = 0;
+	civ3::biq::IntVector* v = &civ3::stealth_target_candidates();
+	v->allocator = 0;
 
-	v.first().set(0);
-	v.last().set(0);
-	v.end().set(0);
+	v->first = 0;
+	v->last = 0;
+	v->end = 0;
 	return at_exit<&stealth_target_candidates_destroy>();
 }
 // The arrays of objects, through the C runtime's array iterators.
 uint32_t civ3::game::players_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(the_players().ptr(), sizeof(Player::Layout), Player::count, code_of<&player_construct>(), code_of<&players::destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&the_players(), sizeof(Player), Player::count, code_of<&player_construct>(), code_of<&players::destruct>());
 	return at_exit<&players_destroy>();
 }
 uint32_t civ3::game::palaces_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(civ3::the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&palace_construct>(), code_of<&dataio_only_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&civ3::the_palaces(), sizeof(Palace), Palace::count, code_of<&palace_construct>(), code_of<&dataio_only_destruct>());
 	return at_exit<&palaces_destroy>();
 }
 // That destructor, which exit calls: the 32 palaces' DataIO parts.
 void civ3::game::palaces_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(civ3::the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&dataio_only_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&civ3::the_palaces(), sizeof(Palace), Palace::count, code_of<&dataio_only_destruct>());
 	return;
 }
 // The destructor of the classes whose own destructor is DataIO's alone (the
 // palaces' and others' that the linker folded into one).
-void civ3::game::dataio_only_destruct(DataIO self) {
+void civ3::game::dataio_only_destruct(DataIO* self) {
 	engine::dataio_destruct(self);
 }
 // The scalar deleting destructor shared by the palace's vtable and three
 // other classes' (0x004ac3d0).
-civ3::DataIO civ3::game::dataio_only_delete(DataIO self, uint32_t flags) {
+civ3::DataIO* civ3::game::dataio_only_delete(DataIO* self, uint32_t flags) {
 	dataio_only_destruct(self);
-	if (flags & 1) crt::operator_delete(self.ptr());
+	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 namespace {
@@ -243,16 +243,16 @@ CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
 uint32_t civ3::game::remark_groups_initialize() {
 	remark_groups_enabled() = 0;
 	remark_parse_command_line(command_line());
-	const uint32_t result = print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), 0u, ::civ3::image_strings::remark_group_main().get());
+	const uint32_t result = print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), 0u, ::civ3::image_strings::remark_group_main());
 	remark_return_address() = 0;
 	return result;
 }
 civ3::gaddr<const char> civ3::game::command_line() { return civ3::pointer_from_host<const char>(""); }
 
 // A date in place: its DataIO, the date's vtable and its reset.
-void construct_date(const civ3::Date& d) {
-	civ3::engine::dataio_construct(d.as<civ3::DataIO>());
-	d.io().vtable() = CIV3_VTABLE(date_vtable);
+void construct_date(civ3::Date* d) {
+	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(d));
+	d->io.vtable = CIV3_VTABLE(date_vtable);
 	civ3::date::construct(d);
 }
 
@@ -277,7 +277,7 @@ uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<c
 	uint8_t line_storage[0x400]{};
 	const uint32_t count = remark_group_count();
 	uint32_t index = 0;
-	while (index < count && remark_group_names()[index].get() != group) ++index;
+	while (index < count && remark_group_names()[static_cast<int32_t>(index)] != group) ++index;
 	if (index == count) {
 		const std::array words{crt::format_argument(group)};
 		output_remark(::source_literals::str_remark_group_not_found.ptr(), crt::FormatArguments(words));
@@ -329,7 +329,7 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 		if (next != ':') continue;
 		const uint32_t count = remark_group_count();
 		for (uint32_t i = 0; i < count; ++i) {
-			const char* const name = civ3::chars(remark_group_names()[i].get());
+			const char* const name = civ3::chars(remark_group_names()[i]);
 			uint32_t s = p, t = 0;
 			while (const int8_t ch = static_cast<int8_t>(command[s])) {
 				const int8_t other = static_cast<int8_t>(name[t]);
@@ -349,149 +349,149 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 // the plague's two dates, then its FOURCCs, the arrays none, the rules'
 // defaults of a new game's set-up and the United Nations' election none.
 // The original resets the dates and clears the plague's two dwords twice.
-civ3::Game civ3::game::game_base_construct(const civ3::Game g) {
-	civ3::engine::dataio_construct(g.as<civ3::DataIO>());
-	g.random().state() = 0;
-	construct_date(g.date());
-	const civ3::Plague plague = g.plague();
-	civ3::engine::dataio_construct(plague.as<civ3::DataIO>());
-	construct_date(plague.start());
-	construct_date(plague.checked());
-	plague.io().vtable() = CIV3_VTABLE(plague_vtable);
-	plague.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_plgi.get()), true);
+civ3::Game* civ3::game::game_base_construct(civ3::Game* g) {
+	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(g));
+	g->random.state = 0;
+	construct_date(&g->date);
+	civ3::Plague* plague = &g->plague;
+	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(plague));
+	construct_date(&plague->start);
+	construct_date(&plague->checked);
+	plague->io.vtable = CIV3_VTABLE(plague_vtable);
+	plague->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_plgi.get()), true);
 	const auto reset_plague = [&] {
-		civ3::date::construct(plague.checked());
-		civ3::date::construct(plague.start());
-		plague.occurrences() = 0;
-		plague.unknown_1c() = 0;
+		civ3::date::construct(&plague->checked);
+		civ3::date::construct(&plague->start);
+		plague->occurrences = 0;
+		plague->unknown_1c = 0;
 	};
 	reset_plague();
-	g.io().vtable() = CIV3_VTABLE(game_base_vtable);
-	g.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_game_fourcc.get()), true);
-	g.ai_patrol() = 1;
-	g.per_continent().set(0);
-	g.per_tech_1().set(0);
-	g.wonder_cities().set(0);
-	g.wonders_built().set(0);
-	g.building_kinds().set(0);
-	g.building_kinds_often().set(0);
-	g.unit_type_kinds().set(0);
-	g.unit_type_kinds_often().set(0);
-	g.tech_kinds().set(0);
-	g.last_player() = 0;
-	g.continent_count() = 0;
-	g.airbase_count() = 0;
-	g.victory_location_count() = 0;
-	g.unknown_340()[3] = 0x42;
-	g.unknown_340()[4] = 0x42;
-	g.record_version() = 5;
-	g.unknown_340()[7] = 5;
-	g.radar_tower_count() = 0;
-	g.outpost_count() = 0;
-	g.unknown_158() = 0;
-	g.is_offline_mp() = 0;
-	g.is_pbem() = 0;
-	g.password()[0] = 0;
-	g.time_limit() = 0;
-	g.victory_point_limit() = 50000;
-	g.turn_limit() = 540;
-	g.play_time() = 0;
-	g.unknown_340()[0] = 1;
-	g.unknown_340()[1] = 20000;
-	g.unknown_340()[2] = 100000;
-	g.unknown_340()[5] = 10;
-	g.unknown_340()[6] = 10;
-	g.unknown_340()[8] = 100;
-	g.unknown_340()[9] = 25;
-	g.unknown_340()[10] = 1000;
-	g.gold_for_capture() = 0;
-	g.aggression() = 2;
-	civ3::date::construct(g.date());
+	g->io.vtable = CIV3_VTABLE(game_base_vtable);
+	g->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_game_fourcc.get()), true);
+	g->ai_patrol = 1;
+	g->per_continent = 0;
+	g->per_tech_1 = 0;
+	g->wonder_cities = 0;
+	g->wonders_built = 0;
+	g->building_kinds = 0;
+	g->building_kinds_often = 0;
+	g->unit_type_kinds = 0;
+	g->unit_type_kinds_often = 0;
+	g->tech_kinds = 0;
+	g->last_player = 0;
+	g->continent_count = 0;
+	g->airbase_count = 0;
+	g->victory_location_count = 0;
+	g->unknown_340[3] = 0x42;
+	g->unknown_340[4] = 0x42;
+	g->record_version = 5;
+	g->unknown_340[7] = 5;
+	g->radar_tower_count = 0;
+	g->outpost_count = 0;
+	g->unknown_158 = 0;
+	g->is_offline_mp = 0;
+	g->is_pbem = 0;
+	g->password[0] = 0;
+	g->time_limit = 0;
+	g->victory_point_limit = 50000;
+	g->turn_limit = 540;
+	g->play_time = 0;
+	g->unknown_340[0] = 1;
+	g->unknown_340[1] = 20000;
+	g->unknown_340[2] = 100000;
+	g->unknown_340[5] = 10;
+	g->unknown_340[6] = 10;
+	g->unknown_340[8] = 100;
+	g->unknown_340[9] = 25;
+	g->unknown_340[10] = 1000;
+	g->gold_for_capture = 0;
+	g->aggression = 2;
+	civ3::date::construct(&g->date);
 	reset_plague();
-	g.un_owner() = -1;
-	g.un_accepted() = 0;
+	g->un_owner = -1;
+	g->un_accepted = 0;
 	for (uint32_t i = 0; i < 32; ++i) {
-		g.un_voted()[i] = 0;
-		g.un_votes()[i] = 0;
-		g.un_candidates()[i] = 0;
+		g->un_voted[i] = 0;
+		g->un_votes[i] = 0;
+		g->un_candidates[i] = 0;
 	}
 	return g;
 }
 // The history (score.h's History): its DataIO, no turns, no players, "HIST";
 // and its clear, each turn deleted (slot 0 with 1) from the first.
-civ3::History civ3::game::history_construct(History h) {
-	engine::dataio_construct(h.io());
-	h.io().vtable() = CIV3_VTABLE(history_vtable);
-	h.first() = nullptr;
-	h.last() = nullptr;
-	h.turn_count() = 0;
-	h.players() = 0;
-	h.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_hist.get()), true);
+civ3::History* civ3::game::history_construct(History* h) {
+	engine::dataio_construct(&h->io);
+	h->io.vtable = CIV3_VTABLE(history_vtable);
+	h->first = nullptr;
+	h->last = nullptr;
+	h->turn_count = 0;
+	h->players = 0;
+	h->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_hist.get()), true);
 	return h;
 }
-void civ3::game::history_clear(History h) {
-	h.turn_count() = 0;
-	h.players() = 0;
-	while (const HistoryTurn first = *h.first()) {
-		const gaddr<civ3::HistoryTurn> next = first.next().get();
-		first.delete_with(1);
-		h.first().set(next);
+void civ3::game::history_clear(History* h) {
+	h->turn_count = 0;
+	h->players = 0;
+	while (HistoryTurn* first = &*h->first) {
+		civ3::HistoryTurn* next = first->next;
+		first->delete_with(1);
+		h->first = next;
 	}
-	h.last() = nullptr;
+	h->last = nullptr;
 }
 // Its destructor at the exit (history_destroy's): its vtable, the clear
 // inlined, then its DataIO's; and its scalar deleting destructor (slot 0).
-void civ3::game::history_destruct(const civ3::History h) {
-	h.io().vtable() = CIV3_VTABLE(history_vtable);
+void civ3::game::history_destruct(civ3::History* h) {
+	h->io.vtable = CIV3_VTABLE(history_vtable);
 	history_clear(h);
-	engine::dataio_destruct(h.io());
+	engine::dataio_destruct(&h->io);
 }
-civ3::History civ3::game::history_delete(History self, uint32_t flags) {
+civ3::History* civ3::game::history_delete(History* self, uint32_t flags) {
 	civ3::game::history_destruct(self);
-	if (flags & 1) civ3::crt::operator_delete(self.ptr());
+	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
 // Scalar deleting destructor of a HistoryTurn (0x00541d10).
-civ3::HistoryTurn civ3::game::history_turn_delete(HistoryTurn t, uint32_t flags) {
-	t.vtable() = CIV3_VTABLE(history_turn_vtable);
-	for (const civ3::gaddr<int32_t> p : {t.players().get(), t.power().get(), t.scores().get(), t.cultures().get(),
-	                         t.victory_points().get()}) {
+civ3::HistoryTurn* civ3::game::history_turn_delete(HistoryTurn* t, uint32_t flags) {
+	t->vtable = CIV3_VTABLE(history_turn_vtable);
+	for (const civ3::gaddr<int32_t> p : {t->players, t->power, t->scores, t->cultures,
+	                         t->victory_points}) {
 		if (p) civ3::crt::operator_delete(p);
 	}
-	if (flags & 1) civ3::crt::operator_delete(t.ptr());
+	if (flags & 1) civ3::crt::operator_delete(t);
 	return t;
 }
 // A palace (palace.h's Palace), an element of the players' array: its
 // DataIO, no levels to build, "PalV", its block from its achievements to
 // those levels.
-civ3::Palace civ3::game::palace_construct(const civ3::Palace p) {
-	civ3::engine::dataio_construct(p.as<civ3::DataIO>());
-	p.io().vtable() = CIV3_VTABLE(palace_vtable);
-	p.levels_to_build() = 0;
-	p.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_palv.get()), true);
-	p.io().set_block(p, civ3::palace_block);
+civ3::Palace* civ3::game::palace_construct(civ3::Palace* p) {
+	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(p));
+	p->io.vtable = CIV3_VTABLE(palace_vtable);
+	p->levels_to_build = 0;
+	p->io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_palv.get()), true);
+	p->io.set_block(p, civ3::palace_block);
 	return p;
 }
 // The game, its base's constructor's object with the game's own vtable.
-civ3::Game civ3::game::game_construct(Game self) {
+civ3::Game* civ3::game::game_construct(Game* self) {
 	civ3::game::game_base_construct(self);
-	self.io().vtable() = CIV3_VTABLE(game_vtable);
+	self->io.vtable = CIV3_VTABLE(game_vtable);
 	return self;
 }
 // An int vector with no storage. The allocator, an empty class's byte
 // that nothing reads, is 0 (the original takes the byte at esp+3 after its
 // `push ecx`: the top byte of `this`).
-civ3::biq::IntVector civ3::game::int_vector_construct_empty(const civ3::biq::IntVector v) {
-	v.allocator() = 0;
+civ3::biq::IntVector* civ3::game::int_vector_construct_empty(civ3::biq::IntVector* v) {
+	v->allocator = 0;
 
-	v.first().set(0);
-	v.last().set(0);
-	v.end().set(0);
+	v->first = 0;
+	v->last = 0;
+	v->end = 0;
 	return v;
 }
 // The objects constructed by their classes' constructors.
 uint32_t civ3::game::unit_art_initialize() {
-	engine::unit_art_construct(civ3::the_unit_art());
+	engine::unit_art_construct(&civ3::the_unit_art());
 	return at_exit<&engine::unit_art_destroy>();
 }
 uint32_t civ3::game::input_timer_initialize() {
@@ -523,33 +523,33 @@ uint32_t civ3::game::dummy_tile_initialize() {
 	return construct_global<&tile_construct, &dummy_tile_destroy>(dummy_tile());
 }
 uint32_t civ3::game::campaign_record_initialize() {
-	civ3::hall_of_fame::record_construct(civ3::the_campaign_record());
+	civ3::hall_of_fame::record_construct(&civ3::the_campaign_record());
 	return at_exit<&campaign_record_destroy>();
 }
 uint32_t civ3::game::replay_initialize() {
-	civ3::replay::construct(civ3::the_replay());
+	civ3::replay::construct(&civ3::the_replay());
 	return at_exit<&replay_destroy>();
 }
 // Their destroyers, each its class's destructor on its global.
-uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct(civ3::input_timer()); }
-uint32_t civ3::game::lava_destroy() { return civ3::units::int_vector_destruct(civ3::the_lava()); }
-void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(civ3::the_campaign_record()); }
-void civ3::game::history_destroy() { history_destruct(the_history()); }
-void civ3::game::static_palette_destroy() { engine::palette_destruct(civ3::the_static_palette()); }
+uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct(&civ3::input_timer()); }
+uint32_t civ3::game::lava_destroy() { return civ3::units::int_vector_destruct(&civ3::the_lava()); }
+void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(&civ3::the_campaign_record()); }
+void civ3::game::history_destroy() { history_destruct(&the_history()); }
+void civ3::game::static_palette_destroy() { engine::palette_destruct(&civ3::the_static_palette()); }
 uint32_t civ3::game::replay_city_tiles_destroy() {
-	return civ3::units::int_vector_destruct(civ3::the_replay_city_tiles());
+	return civ3::units::int_vector_destruct(&civ3::the_replay_city_tiles());
 }
 void civ3::game::replay_destroy() {
-	civ3::replay::destruct(civ3::the_replay());
+	civ3::replay::destruct(&civ3::the_replay());
 	return;
 }
 void civ3::game::dummy_tile_destroy() {
-	civ3::tile::destruct(dummy_tile());
+	civ3::tile::destruct(&dummy_tile());
 	return;
 }
 // The trade network's destructor, inlined: its own vtable, then its arrays
 // freed.
 void civ3::game::trade_net_destroy() {
-	civ3::the_trade_net().vtable() = CIV3_VTABLE(trade_net_vtable);
-	trade_net::free_arrays(the_trade_net());
+	civ3::the_trade_net().vtable = CIV3_VTABLE(trade_net_vtable);
+	trade_net::free_arrays(&the_trade_net());
 }

@@ -9,7 +9,7 @@
 #include "civ3/raw.h"
 
 namespace {
-CIV3_GLOBAL(legacy_default_font, legacy_font_default, civ3::gaddr<civ3::DrawingFont>);
+CIV3_GLOBAL(legacy_default_font, legacy_font_default, civ3::DrawingFont*);
 
 uint8_t first_byte(civ3::gaddr<const char> text) { return static_cast<uint8_t>(civ3::chars(text)[0]); }
 
@@ -70,16 +70,16 @@ void civ3::engine::fill16(gaddr<uint8_t> dest, const uint16_t word, const uint32
 	for (int32_t i=0;i<pairs;++i,dest+=4) civ3::store<uint32_t>(civ3::raw_bytes(dest), pair);
 	return;
 }
-void civ3::engine::font_set_default(DrawingFont font) {
+void civ3::engine::font_set_default(DrawingFont* font) {
 	legacy_default_font() = font;
 }
 // Sets a rectangle from origin (x, y) and size (w, h), returning its address
 // (0x0048bdc0).
-civ3::UiRect civ3::engine::rect_set(UiRect r, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
-	r.left() = static_cast<int32_t>(x);
-	r.top() = static_cast<int32_t>(y);
-	r.right() = static_cast<int32_t>(x + width);
-	r.bottom() = static_cast<int32_t>(y + height);
+civ3::UiRect* civ3::engine::rect_set(UiRect* r, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+	r->left = static_cast<int32_t>(x);
+	r->top = static_cast<int32_t>(y);
+	r->right = static_cast<int32_t>(x + width);
+	r->bottom = static_cast<int32_t>(y + height);
 	return r;
 }
 // Packs 8-bit RGB channels into a high-bit-tagged RGB565 or RGB555 pixel

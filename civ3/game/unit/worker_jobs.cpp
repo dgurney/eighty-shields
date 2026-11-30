@@ -97,24 +97,24 @@ constexpr uint32_t outside_shields = 0x10;
 // The map's vtable slot that redraws it [guess: what it does].
 
 
-int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player()).id(); }
-WorkerJob job_of(int32_t j) { return civ3::the_scenario().worker_jobs()[j]; }
-MapJob map_job(int32_t j) { return civ3::the_map().jobs()[j]; }
+int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player())->id; }
+WorkerJob* job_of(int32_t j) { return &civ3::the_scenario().worker_jobs[j]; }
+MapJob* map_job(int32_t j) { return &civ3::the_map().jobs[j]; }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 // The same where the original inlines map::tile too.
-Tile tile_inline(int32_t x, int32_t y) {
-	const Map map = civ3::the_map();
+Tile* tile_inline(int32_t x, int32_t y) {
+	Map* map = &civ3::the_map();
 	const int32_t index = civ3::map::tile_index(map, x, y);
-	if (!map.tiles().get() || index >= int32_t{map.tile_count()}) return civ3::dummy_tile();
-	return {map.tiles()[index].get()};
+	if (!map->tiles || index >= int32_t{map->tile_count}) return &civ3::dummy_tile();
+	return map->tiles[index];
 }
 // x and y wrapped once where the map wraps that way, as the original
 // inlines wrap_x and wrap_y.
 
 // The units on (x, y), by the original's walk of the tile's units.
 template <class F> void walk(gaddr<int32_t> next, int32_t x, int32_t y, F&& each) {
-	if (!civ3::map::in_bounds(civ3::the_map(), x, y)) return;
+	if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) return;
 	const Stack units{next};
 	for (int32_t id = units.first(civ3::map::tile_at(x, y)); id != -1;
 	     id = units.after())
@@ -127,10 +127,10 @@ void text_param(gaddr<char> text) {
 
 // Whether the screen player has explored (x, y) where the unit is on the
 // screen: then the map is redrawn.
-void redraw_if_seen(const Unit& u, int32_t x, int32_t y) {
+void redraw_if_seen(Unit* u, int32_t x, int32_t y) {
 	if (!civ3::game::the_interface().unit_on_screen(u, 0, 0))
 		return;
-	if (civ3::map::tile_at(x, y).explored() & civ3::bit(screen_id()))
+	if (civ3::map::tile_at(x, y)->explored & civ3::bit(screen_id()))
 		civ3::game::the_interface().redraw_map();
 }
 
@@ -141,22 +141,22 @@ namespace civ3::units {
 // The rate is a float of the frame's: the government's rate, half again for
 // a civilization of fast workers, stored as a float before the rest of the
 // arithmetic.
-int32_t job_rate(Unit u, int32_t) {
-	const int32_t owner = u.owner();
-	const auto government = civ3::the_scenario().governments()[
-		civ3::player(owner).government()];
-	float rate = static_cast<float>(static_cast<double>(government.worker_rate()));
-	const auto civ = civ3::the_scenario().civilizations()[
-		civ3::player(owner).race()];
+int32_t job_rate(Unit* u, int32_t) {
+	const int32_t owner = u->owner;
+	auto& government = civ3::the_scenario().governments[
+		civ3::player(owner)->government];
+	float rate = static_cast<float>(static_cast<double>(government.worker_rate));
+	auto& civ = civ3::the_scenario().civilizations[
+		civ3::player(owner)->race];
 	if (static_cast<uint8_t>(civ.has_trait(fast_workers)))
 		rate = static_cast<float>(static_cast<double>(rate) * static_cast<double>(::civ3::source_literals::float_1_5.get()));
 	const bool doubled = players::knows_tech_with_flags(civ3::player(owner), double_work);
 	double work = static_cast<double>(rate);
 	if (doubled) work += work;
-	if (civ3::player(owner).race() != u.race())
+	if (civ3::player(owner)->race != u->race)
 		work *= static_cast<double>(::civ3::source_literals::float_half.get());
-	const auto type = civ3::the_scenario().unit_types()[u.type()];
-	const int32_t v = civ3::ftol(work * static_cast<double>(type.worker_strength().get()));
+	auto& type = civ3::the_scenario().unit_types[u->type];
+	const int32_t v = civ3::ftol(work * static_cast<double>(type.worker_strength));
 	return v < 1 ? 1 : v;
 }
 
@@ -164,21 +164,21 @@ int32_t job_rate(Unit u, int32_t) {
 // the work done and the work of this turn of each unit there on the job
 // with moves left, over the units' rates: the turns, rounded up, and one
 // more. The walk's next slot is 0xc below the entry esp.
-int32_t job_turns_left(Unit u, int32_t job) {
+int32_t job_turns_left(Unit* u, int32_t job) {
 	civ3::storage_t<int32_t> next_storage{};
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-	const int32_t cost = tile::movement_cost(civ3::map::tile_at(u.x(), u.y()));
-	int32_t left = job_of(map_job(job).worker_job()).turns() * cost;
-	const auto moves_left = [&](const Unit& v) {
-		const int32_t used = v.moves_used();
+	const int32_t cost = tile::movement_cost(civ3::map::tile_at(u->x, u->y));
+	int32_t left = job_of(map_job(job)->worker_job)->turns * cost;
+	const auto moves_left = [&](Unit* v) {
+		const int32_t used = v->moves_used;
 		return units::max_move_points(v) - used > 0;
 	};
 	int32_t rates = units::job_rate(u, job);
 	if (moves_left(u)) left = left - rates;
-	walk(next.ptr(), u.x(), u.y(), [&](int32_t id) {
-		const Unit v = civ3::find_unit(id);
-		if (!v || v.job() != job) return;
-		left = left - v.job_progress();
+	walk(next.ptr(), u->x, u->y, [&](int32_t id) {
+		Unit* v = civ3::find_unit(id);
+		if (!v || v->job != job) return;
+		left = left - v->job_progress;
 		if (v == u) return;
 		const int32_t rate = units::job_rate(v, job);
 		rates = rates + rate;
@@ -191,22 +191,22 @@ int32_t job_turns_left(Unit u, int32_t job) {
 // The frame's locals: the walks' next slot, 0x24 below the entry esp (0x28
 // in the original's, whose frame is 4 bytes deeper), and neighbor_offset's offsets
 // at 8 and 4 below it.
-void work_simple_job(Unit u, int32_t job) {
+void work_simple_job(Unit* u, int32_t job) {
 	civ3::storage_t<int32_t> next_storage{};
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	const int32_t x = u.x(), y = u.y(), owner = u.owner();
-	const auto stop = [&](const Unit& v) { civ3::units::set_state(v, 0); };
+	const int32_t x = u->x, y = u->y, owner = u->owner;
+	const auto stop = [&](Unit* v) { civ3::units::set_state(v, 0); };
 	if (tile::has_city(civ3::map::tile_at(x, y))) {
 		stop(u);
 		return;
 	}
-	const Game game = the_game();
+	Game* game = &the_game();
 	// A computer's worker, or an automated one, stops for enemies near.
-	if (!(game.human_players() & civ3::bit(civ3::player(owner).id())) || u.automated()) {
+	if (!(game->human_players & civ3::bit(civ3::player(owner)->id)) || u->automated) {
 		const bool other = !units::has_ability(u, biq::UnitType::hidden_nationality);
 		if (static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(owner), static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, (static_cast<uint8_t>(other) != 0), false, true, false, static_cast<int32_t>(enemies_kind), nullptr))) {
 			stop(u);
@@ -214,126 +214,126 @@ void work_simple_job(Unit u, int32_t job) {
 		}
 	}
 
-	const Tile t = civ3::map::tile_at(x, y);
+	Tile* t = civ3::map::tile_at(x, y);
 	const int32_t movement = tile::movement_cost(t);
-	const int32_t cost = job_of(map_job(job).worker_job()).turns() * movement;
-	t.terrain_type();
-	const int32_t progress = u.job_progress();
-	u.job_progress() = units::job_rate(u, job) + progress;
-	u.job() = job;
-	u.moves_used() = units::max_move_points(u);
-	if (game.player_bits() & civ3::bit(screen_id()))
-		civ3::engine::unit_set_worker_animation(civ3::the_unit_art(), u, static_cast<uint32_t>(job));
+	const int32_t cost = job_of(map_job(job)->worker_job)->turns * movement;
+	t->terrain_type();
+	const int32_t progress = u->job_progress;
+	u->job_progress = units::job_rate(u, job) + progress;
+	u->job = job;
+	u->moves_used = units::max_move_points(u);
+	if (game->player_bits & civ3::bit(screen_id()))
+		civ3::engine::unit_set_worker_animation(&civ3::the_unit_art(), u, static_cast<uint32_t>(job));
 
 	int32_t done = 0;
-	walk(next.ptr(), u.x(), u.y(), [&](int32_t id) {
-		const Unit v = civ3::find_unit(id);
-		if (v && v.job() == job) done = done + v.job_progress();
+	walk(next.ptr(), u->x, u->y, [&](int32_t id) {
+		Unit* v = civ3::find_unit(id);
+		if (v && v->job == job) done = done + v->job_progress;
 	});
 	if (done < cost) return;
 	// The job is done: the units on it are free of it, and those with its
 	// orders stop.
-	walk(next.ptr(), u.x(), u.y(), [&](int32_t id) {
-		const Unit v = civ3::find_unit(id);
+	walk(next.ptr(), u->x, u->y, [&](int32_t id) {
+		Unit* v = civ3::find_unit(id);
 		if (!v) return;
-		if (v.job() == job) {
-			v.job_progress() = 0;
-			v.job() = -1;
+		if (v->job == job) {
+			v->job_progress = 0;
+			v->job = -1;
 		}
-		if (v.state() == job + job_states) stop(v);
+		if (v->state == job + job_states) stop(v);
 	});
 
-	const bool was_forest = static_cast<int32_t>(t.terrain_type()) == forest;
-	uint32_t removes = map_job(job).removes();
-	const uint32_t adds = map_job(job).adds();
-	if (civ3::scenario::terrain(static_cast<int32_t>(t.terrain_type())).worker_job() == job) {
-		if (job == Job::plant_forest && static_cast<int32_t>(t.base_terrain()) == tundra)
-			t.set_flags(features, pine_bit, -1, -1);
-		const uint32_t to = t.terrain_rule_70();
-		map::change_tile_terrain(the_map(), static_cast<int32_t>(to), x, y);
+	const bool was_forest = static_cast<int32_t>(t->terrain_type()) == forest;
+	uint32_t removes = map_job(job)->removes;
+	const uint32_t adds = map_job(job)->adds;
+	if (civ3::scenario::terrain(static_cast<int32_t>(t->terrain_type()))->worker_job == job) {
+		if (job == Job::plant_forest && static_cast<int32_t>(t->base_terrain()) == tundra)
+			t->set_flags(features, pine_bit, -1, -1);
+		const uint32_t to = t->terrain_rule_70();
+		map::change_tile_terrain(&the_map(), static_cast<int32_t>(to), x, y);
 	}
 	// A fortress or barricade takes the place of an airfield, radar tower
 	// or outpost.
 	if ((job == Job::fortress || job == Job::barricade) &&
-	    static_cast<uint8_t>(t.has_building())) {
-		if (t.has_airfield(0)) {
-			const auto id = static_cast<int16_t>(t.get_building());
-			if (const MapBuilding b = civ3::the_airbase_list().at_address<MapBuilding>(civ3::the_airbase_list().object(id)))
+	    static_cast<uint8_t>(t->has_building())) {
+		if (t->has_airfield(0)) {
+			const auto id = static_cast<int16_t>(t->get_building());
+			if (MapBuilding* b = civ3::cast<MapBuilding*>(civ3::the_airbase_list().object(id)))
 				civ3::buildings::remove_airbase(b, true);
 		}
-		if (t.has_radar(0))
-			civ3::map::remove_radar_tower(civ3::the_map(), x, y);
-		if (t.has_outpost(0))
-			civ3::map::remove_outpost(civ3::the_map(), x, y);
+		if (t->has_radar(0))
+			civ3::map::remove_radar_tower(&civ3::the_map(), x, y);
+		if (t->has_outpost(0))
+			civ3::map::remove_outpost(&civ3::the_map(), x, y);
 	}
 	if (job >= Job::plant_forest && job <= Job::clear_wetlands &&
-	    static_cast<uint8_t>(t.is_landmark()))
-		t.set_landmark(0);
+	    static_cast<uint8_t>(t->is_landmark()))
+		t->set_landmark(0);
 	switch (job) {
 	case Job::mine: case Job::irrigation: case Job::fortress: case Job::barricade: case Job::road:
 	case Job::railroad: case Job::plant_forest: case Job::airfield: case Job::radar_tower: case Job::outpost:
-		t.set_unknown_24(0);
+		t->set_unknown_24(0);
 		break;
 	default:
 		break;
 	}
-	if (job == Job::clear_damage && !t.has_pollution(0) && t.has_craters(0))
+	if (job == Job::clear_damage && !t->has_pollution(0) && t->has_craters(0))
 		removes |= craters_bit;
-	t.clear_flags(0, removes, x, y);
+	t->clear_flags(0, removes, x, y);
 	tile::set_flags_by(civ3::map::tile_at(x, y), 0, adds, x, y, u);
 
 	// A forest's first harvest gives its shields to a city of the owner's
 	// near that takes them.
-	if (was_forest && static_cast<int32_t>(t.terrain_type()) != forest &&
-	    !(t.get_features() & harvested_bit)) {
-		const Map map = the_map();
-		City city{0};
+	if (was_forest && static_cast<int32_t>(t->terrain_type()) != forest &&
+	    !(t->get_features() & harvested_bit)) {
+		Map* map = &the_map();
+		City* city = nullptr;
 		for (int32_t k = 1; k < harvest_tiles; ++k) {
 			map::neighbor_offset(k, dx.ptr(), dy.ptr());
-			const int32_t nx = civ3::map::wrap_coord(x + dx.get(), map.width(), map.wrap_flags() & Map::wraps_x);
-			const int32_t ny = civ3::map::wrap_coord(y + dy.get(), map.height(), map.wrap_flags() & Map::wraps_y);
+			const int32_t nx = civ3::map::wrap_coord(x + dx.get(), map->width, map->wrap_flags & Map::wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(y + dy.get(), map->height, map->wrap_flags & Map::wraps_y);
 			if (!civ3::map::in_bounds(map, nx, ny)) continue;
-			const City near = map::city_at(nx, ny);
-			if (near && near.owner() == owner &&
+			City* near = map::city_at(nx, ny);
+			if (near && near->owner == owner &&
 			    static_cast<uint8_t>(civ3::cities::can_take_outside_shields(near, 0))) {
 				city = near;
 				break;
 			}
 		}
-		const int32_t shields = civ3::the_scenario().rules().forest_shields();
+		const int32_t shields = civ3::the_scenario().rules.forest_shields;
 		if (city && shields > 0) {
-			city.status() |= outside_shields;
-			const int32_t sum = civ3::the_scenario().rules().forest_shields() + city.shields();
+			city->status |= outside_shields;
+			const int32_t sum = civ3::the_scenario().rules.forest_shields + city->shields;
 			const auto order_cost = [&] { return civ3::cities::order_cost(city); };
-			city.shields() = sum < order_cost() ? sum : order_cost();
+			city->shields = sum < order_cost() ? sum : order_cost();
 			if (owner == civ3::game::the_interface().screen_player()) {
-				text_param(city.name().ptr());
-				civ3::engine::text_param_int(0, static_cast<int32_t>(civ3::the_scenario().rules().forest_shields()));
+				text_param(city->name.ptr());
+				civ3::engine::text_param_int(0, static_cast<int32_t>(civ3::the_scenario().rules.forest_shields));
 				civ3::game::the_interface().map_message(x, y, ::source_literals::str_harvest_forest.ptr(), 1);
 			}
 		}
-		t.set_flags(features, harvested_bit, -1, -1);
+		t->set_flags(features, harvested_bit, -1, -1);
 	}
 	redraw_if_seen(u, x, y);
-	civ3::engine::unit_clear_worker_animation(civ3::the_unit_art(), u);
+	civ3::engine::unit_clear_worker_animation(&civ3::the_unit_art(), u);
 }
 
 // The worker's player's new building at its place, then the worker gone.
-void build_airfield(Unit u) {
-	civ3::buildings::add_airbase(civ3::player(u.owner()), u.x(), u.y(), static_cast<int32_t>(none), true);
-	redraw_if_seen(u, u.x(), u.y());
+void build_airfield(Unit* u) {
+	civ3::buildings::add_airbase(civ3::player(u->owner), u->x, u->y, static_cast<int32_t>(none), true);
+	redraw_if_seen(u, u->x, u->y);
 	civ3::units::despawn(u, 0, true, false, false, false, false, false);
 }
 
-void build_radar_tower(Unit u) {
-	civ3::buildings::add_radar_tower(civ3::player(u.owner()), u.x(), u.y(), static_cast<int32_t>(none));
-	redraw_if_seen(u, u.x(), u.y());
+void build_radar_tower(Unit* u) {
+	civ3::buildings::add_radar_tower(civ3::player(u->owner), u->x, u->y, static_cast<int32_t>(none));
+	redraw_if_seen(u, u->x, u->y);
 	civ3::units::despawn(u, 0, true, false, false, false, false, false);
 }
 
-void build_outpost(Unit u) {
-	civ3::buildings::add_outpost(civ3::player(u.owner()), u.x(), u.y(), static_cast<int32_t>(none));
-	redraw_if_seen(u, u.x(), u.y());
+void build_outpost(Unit* u) {
+	civ3::buildings::add_outpost(civ3::player(u->owner), u->x, u->y, static_cast<int32_t>(none));
+	redraw_if_seen(u, u->x, u->y);
 	civ3::units::despawn(u, 0, true, false, false, false, false, false);
 }
 
@@ -341,17 +341,17 @@ void build_outpost(Unit u) {
 
 namespace civ3::players {
 
-bool has_resources_for_job(Player p, int32_t job, int32_t x, int32_t y) {
+bool has_resources_for_job(Player* p, int32_t job, int32_t x, int32_t y) {
 	if (job == Job::road) return true;
-	const IdList cities = civ3::the_city_list();
+	IdList* cities = &civ3::the_city_list();
 	for (uint32_t k = 0; k < 2; ++k) {
-		if (job_of(job).required_resources()[k] == -1) continue;
+		if (job_of(job)->required_resources[k] == -1) continue;
 		bool found = false;
-		for (int32_t i = 0; !found && i <= cities.last(); ++i) {
-			const City city{cities.object(i).as<City>()};
-			if (!city || int32_t{city.owner()} != p.id()) continue;
-			found = static_cast<uint8_t>(civ3::trade_net::tile_connected(civ3::the_trade_net(), city, x, y)) &&
-			        cities::has_resource(city, job_of(job).required_resources()[k]);
+		for (int32_t i = 0; !found && i <= cities->last; ++i) {
+			City* city{civ3::cast<City*>(cities->object(i))};
+			if (!city || int32_t{city->owner} != p->id) continue;
+			found = static_cast<uint8_t>(civ3::trade_net::tile_connected(&civ3::the_trade_net(), city, x, y)) &&
+			        cities::has_resource(city, job_of(job)->required_resources[k]);
 		}
 		if (!found) return false;
 	}
@@ -359,33 +359,33 @@ bool has_resources_for_job(Player p, int32_t job, int32_t x, int32_t y) {
 }
 
 // The popup form is the game's, which the original looks up first.
-bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
+bool can_do_worker_job(Player* p, int32_t job, int32_t x, int32_t y, bool ask) {
 	civ3::game::Popup form(civ3::game::PopupKind::shared);
 	const auto tile = [&] { return civ3::map::tile_at(x, y); };
-	const auto territory = [&] { return static_cast<uint8_t>(tile().get_territory()); };
-	const auto terrain = [&] { return civ3::scenario::terrain(static_cast<int32_t>(tile().terrain_type())); };
+	const auto territory = [&] { return static_cast<uint8_t>(tile()->get_territory()); };
+	const auto terrain = [&] { return civ3::scenario::terrain(static_cast<int32_t>(tile()->terrain_type())); };
 	switch (job) {
 	case Job::airfield:
 	case Job::outpost:
-		if (territory() && int32_t{territory()} != p.id()) return false;
-		if (!(job == Job::airfield ? terrain().allow_airfields() : terrain().allow_outposts())) return false;
+		if (territory() && int32_t{territory()} != p->id) return false;
+		if (!(job == Job::airfield ? terrain()->allow_airfields : terrain()->allow_outposts)) return false;
 		break;
 	case Job::radar_tower:
-		if (int32_t{territory()} != p.id() || !terrain().allow_radar_towers()) return false;
+		if (int32_t{territory()} != p->id || !terrain()->allow_radar_towers) return false;
 		break;
 	case Job::mine:
 		if (!static_cast<uint32_t>(civ3::tile::mining_bonus(tile()))) return false;
 		break;
 	case Job::irrigation: {
 		if (!tile::irrigation_bonus(tile())) return false;
-		if (civ3::map::near_fresh_water(civ3::the_map(), x, y, true))
+		if (civ3::map::near_fresh_water(&civ3::the_map(), x, y, true))
 			break;
 		// Away from fresh water, a tech of the player's must carry it.
-		const int32_t techs = civ3::the_scenario().tech_count();
+		const int32_t techs = civ3::the_scenario().tech_count;
 		bool known = false;
 		for (int32_t t = 0; !known && t < techs; ++t)
-			known = (civ3::the_scenario().techs()[t].flags() & irrigation_anywhere) &&
-			        (the_game().per_tech_1()[t] & civ3::bit(p.id()));
+			known = (civ3::the_scenario().techs[t].flags & irrigation_anywhere) &&
+			        (the_game().per_tech_1[t] & civ3::bit(p->id));
 		if (!known) return false;
 		break;
 	}
@@ -394,14 +394,14 @@ bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
 		if (!static_cast<uint32_t>(civ3::tile::road_bonus(tile()))) return false;
 		break;
 	case Job::clear_damage:
-		if (!tile().has_pollution_or_craters(0)) return false;
+		if (!tile()->has_pollution_or_craters(0)) return false;
 		break;
 	case Job::fortress:
-		if (!terrain().allow_forts()) return false;
+		if (!terrain()->allow_forts) return false;
 		break;
 	case Job::barricade:
-		if (!terrain().allow_forts() || !tile().has_fortress(0) ||
-		    tile().has_barricade(0))
+		if (!terrain()->allow_forts || !tile()->has_fortress(0) ||
+		    tile()->has_barricade(0))
 			return false;
 		break;
 	default:
@@ -410,22 +410,22 @@ bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
 
 	if (tile::has_city(tile())) return false;
 	// The tech count itself, as an index, counts as one not known.
-	const int32_t tech = job_of(job).required_tech();
-	if (tech != -1 && (tech == civ3::the_scenario().tech_count() ||
-	                   !(the_game().per_tech_1()[tech] & civ3::bit(p.id()))))
+	const int32_t tech = job_of(job)->required_tech;
+	if (tech != -1 && (tech == civ3::the_scenario().tech_count ||
+	                   !(the_game().per_tech_1[tech] & civ3::bit(p->id))))
 		return false;
-	const auto overlays = [&] { return tile().get_overlays(0); };
-	if (overlays() & map_job(job).adds()) return false;
-	const uint32_t needs = map_job(job).needs();
+	const auto overlays = [&] { return tile()->get_overlays(0); };
+	if (overlays() & map_job(job)->adds) return false;
+	const uint32_t needs = map_job(job)->needs;
 	if ((overlays() & needs) != needs) return false;
-	if (map_job(job).changes_terrain() != -1) {
+	if (map_job(job)->changes_terrain != -1) {
 		const uint8_t holder = territory();
-		if (int32_t{holder} != p.id() && holder != 0) return false;
-		if (terrain().worker_job() != job) return false;
+		if (int32_t{holder} != p->id && holder != 0) return false;
+		if (terrain()->worker_job != job) return false;
 	}
 	if (!civ3::players::has_resources_for_job(p, job, x, y))
 		return false;
-	if (civ3::net::is_multiplayer() || !ask || civ3::game::the_interface().screen_player() != p.id()) return true;
+	if (civ3::net::is_multiplayer() || !ask || civ3::game::the_interface().screen_player() != p->id) return true;
 
 	// The screen player confirms the improvements the job replaces, each
 	// job's that adds one of them, or a building by a colony.
@@ -433,19 +433,19 @@ bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
 		form.text(::source_literals::str_mimimi.ptr(), none, nullptr, 0);
 		return static_cast<uint32_t>(form.show()) != 0;
 	};
-	const uint32_t removes = map_job(job).removes();
+	const uint32_t removes = map_job(job)->removes;
 	if (const uint32_t replaced = overlays() & removes) {
 		for (int32_t j = 0; j < WorkerJob::count; ++j) {
-			if (!(map_job(j).adds() & replaced)) continue;
-			text_param(job_of(j).name().ptr());
+			if (!(map_job(j)->adds & replaced)) continue;
+			text_param(job_of(j)->name.ptr());
 			if (!confirmed()) return false;
 		}
 		return true;
 	}
 	if (!tile::has_colony(tile())) return true;
 	if (job != Job::airfield && job != Job::radar_tower && job != Job::outpost) return true;
-	const gaddr<const char> label = civ3::text_labels()[civ3::labels::colony / 4].get();
-	text_param(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label));
+	const gaddr<const char> label = civ3::text_labels()[civ3::labels::colony / 4];
+	text_param(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
 	return confirmed();
 }
 
@@ -453,13 +453,13 @@ bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
 
 namespace civ3::tile {
 
-void set_flags_by(Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y, Unit u) {
+void set_flags_by(Tile* t, int32_t kind, uint32_t mask, int32_t x, int32_t y, Unit* u) {
 	if (kind == 0) {
 		if (mask & airfield_bit) units::build_airfield(u);
 		if (mask & outpost_bit) units::build_outpost(u);
 		if (mask & radar_bit) units::build_radar_tower(u);
 	}
-	t.set_flags(kind, mask, x, y);
+	t->set_flags(kind, mask, x, y);
 }
 
 } // namespace civ3::tile
@@ -469,14 +469,14 @@ namespace civ3::map {
 // The corners' tiles by i: x + i / 2 - i % 2 and y + (i + 1) / 2 - 1. The
 // original counts the base terrains in an array of 14 on its frame, which a
 // base terrain of 14 or 15, of no TERR record, would run past.
-int32_t corner_base_terrains(Map m, int32_t x, int32_t y) {
+int32_t corner_base_terrains(Map* m, int32_t x, int32_t y) {
 	int32_t counts[16] = {};
 	for (int32_t i = 0; i < 4; ++i) {
 		const int32_t cx = x + i / 2 - (i & 1), cy = y + (i + 1) / 2 - 1;
 		int32_t base = coast;
 		if (civ3::map::in_bounds(m, cx, cy)) {
-			const Tile t = m.tile_xy(cx, cy);
-			base = static_cast<int32_t>(t.base_terrain());
+			Tile* t = m->tile_xy(cx, cy);
+			base = static_cast<int32_t>(t->base_terrain());
 		}
 		counts[static_cast<uint32_t>(base) & 15] += 1;
 	}
@@ -490,35 +490,35 @@ int32_t corner_base_terrains(Map m, int32_t x, int32_t y) {
 // of the game's map; the neighbours' wrap and bounds are of `m`'s.
 // neighbor_offset's offsets are the frame's locals at 0xc and 8 below the
 // entry esp.
-void change_tile_terrain(Map m, int32_t terrain, int32_t x, int32_t y) {
+void change_tile_terrain(Map* m, int32_t terrain, int32_t x, int32_t y) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	const int32_t old_base = tile_inline(x, y).base_terrain();
-	const int32_t old_terrain = civ3::map::tile_at(x, y).terrain_type();
-	tile_inline(x, y).set_terrain_at(terrain, x, y);
-	if (civ3::map::tile_at(x, y).base_terrain() == old_base) return;
+	const int32_t old_base = tile_inline(x, y)->base_terrain();
+	const int32_t old_terrain = civ3::map::tile_at(x, y)->terrain_type();
+	tile_inline(x, y)->set_terrain_at(terrain, x, y);
+	if (civ3::map::tile_at(x, y)->base_terrain() == old_base) return;
 	bool kept = true;
 	for (int32_t k = 0; kept && k < 4; ++k)
 		kept = corner_base_terrains(m, x + k / 2 - (k & 1), y + (k + 1) / 2 - 1) >= 4;
 	if (!kept) {
-		civ3::map::tile_at(x, y).set_terrain_at(old_terrain, x, y);
+		civ3::map::tile_at(x, y)->set_terrain_at(old_terrain, x, y);
 		return;
 	}
 	const auto neighbours = [&](bool set) {
 		for (int32_t k = 1; k < 9; ++k) {
 			neighbor_offset(k, dx.ptr(), dy.ptr());
-			const int32_t nx = civ3::map::wrap_coord(dx.get() + x, m.width(), m.wrap_flags() & Map::wraps_x);
-			const int32_t ny = civ3::map::wrap_coord(dy.get() + y, m.height(), m.wrap_flags() & Map::wraps_y);
+			const int32_t nx = civ3::map::wrap_coord(dx.get() + x, m->width, m->wrap_flags & Map::wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(dy.get() + y, m->height, m->wrap_flags & Map::wraps_y);
 			if (!civ3::map::in_bounds(m, nx, ny)) continue;
-			const Tile neighbor = civ3::map::tile_at(nx, ny);
-			if (set) neighbor.set_flags(features, redraw_bit, -1, -1);
-			else neighbor.clear_flags(features, redraw_bit, -1, -1);
+			Tile* neighbor = civ3::map::tile_at(nx, ny);
+			if (set) neighbor->set_flags(features, redraw_bit, -1, -1);
+			else neighbor->clear_flags(features, redraw_bit, -1, -1);
 		}
 	};
 	neighbours(true);
-	m.fix_terrain();
+	m->fix_terrain();
 	neighbours(false);
 }
 

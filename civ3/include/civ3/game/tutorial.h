@@ -15,10 +15,10 @@
 
 namespace civ3 {
 
-struct TutorialLayout {
+struct Tutorial {
 	static constexpr bool partial = true;
 
-	embed<DataIO> io;                  // 0x0000, "TUTR"
+	DataIO io;                  // 0x0000, "TUTR"
 	uint8_t on;                        // 0x001c, it runs, its texts loaded (the global tutorial_on)
 	uint8_t city_lessons_given;        // 0x001d, set by the city screen's lessons
 	uint8_t pad0[0x20 - 0x1e];
@@ -26,9 +26,6 @@ struct TutorialLayout {
 	// (Tutorial::Lesson).
 	int32_t given[22];                 // 0x0020
 	gaddr<char> texts[4];              // 0x2784 in the original, operator new's blocks of the four texts, or null
-};
-struct Tutorial : View<Tutorial, TutorialLayout> {
-	using View::View;
 	CIV3_FIELDS(io, on, city_lessons_given, given, texts)
 	CIV3_SAVE_FIELDS((on, 0x1c, 0x1), (city_lessons_given, 0x1d, 0x1), (given, 0x20, 0x58))
 
@@ -51,36 +48,36 @@ namespace tutorial {
 
 // Where it runs: its texts freed (null after) and it stopped, as
 // set_on(false) does; nothing where it does not.
-void unload(Tutorial self);
+void unload(Tutorial* self);
 
 // (0x005b0b50) Its texts loaded where it does not run yet: the four lines
 // after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
 // the name), each in a block of its own, and it running; 1 where the file
 // or the key is missing, which leaves it as it was, else 0.
-uint32_t load(Tutorial self);
+uint32_t load(Tutorial* self);
 
 // It started (its texts loaded, load's result) where it does not
 // run yet, or stopped (unload), as the preferences' check box and the
 // game's start and load ask (0x005b0b00); 0 but for the load.
-uint32_t set_on(Tutorial self, bool on);
+uint32_t set_on(Tutorial* self, bool on);
 
 // Its lesson of a city in disorder (0x005b1830, civ3/game/city_disorder.cpp).
-bool disorder_lesson(Tutorial self, City city);
+bool disorder_lesson(Tutorial* self, City* city);
 
 // The lessons of the selected unit and their helpers
 // (civ3/game/tutorial_lessons.cpp).
-void show_lesson(Tutorial self, gaddr<const char> lesson_key, uint32_t flags);
-void unit_lessons(Tutorial self);
-bool city_site_lesson(Tutorial self, Unit u);
-bool irrigate_lesson(Tutorial self, Unit u);
-bool mine_lesson(Tutorial self, Unit u);
-bool road_lesson(Tutorial self, Unit u);
-bool luxury_lesson(Tutorial self, Unit u);
-bool one_city_lesson(Tutorial self, Unit u);
-int32_t unit_type_needing(Tutorial unread, int32_t resource);
-int32_t city_site_kind(Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other);
-int32_t strategic_resource_near(Tutorial unread, Unit u);
-int32_t luxury_near(Tutorial unread, Unit u);
+void show_lesson(Tutorial* self, gaddr<const char> lesson_key, uint32_t flags);
+void unit_lessons(Tutorial* self);
+bool city_site_lesson(Tutorial* self, Unit* u);
+bool irrigate_lesson(Tutorial* self, Unit* u);
+bool mine_lesson(Tutorial* self, Unit* u);
+bool road_lesson(Tutorial* self, Unit* u);
+bool luxury_lesson(Tutorial* self, Unit* u);
+bool one_city_lesson(Tutorial* self, Unit* u);
+int32_t unit_type_needing(Tutorial* unread, int32_t resource);
+int32_t city_site_kind(Tutorial* self, gaddr<int32_t> site, gaddr<int32_t> other);
+int32_t strategic_resource_near(Tutorial* unread, Unit* u);
+int32_t luxury_near(Tutorial* unread, Unit* u);
 
 } // namespace tutorial
 } // namespace civ3

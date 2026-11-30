@@ -125,68 +125,68 @@ void copy_line(gaddr<char> to, gaddr<const char> from, uint32_t n) {
 }
 
 // The advisor's sound and word when shown, with its fade reset.
-void announce(Advisor self, uint32_t sound) {
-	if (self.kind() == 6) return;
+void announce(Advisor* self, uint32_t sound) {
+	if (self->kind() == 6) return;
 	civ3::game::play_sound_effect(sound);
-	self.said_at() = platform::timer::milliseconds();
-	self.fading() = 0;
-	advisor_advice(the_advisor_words(), self.kind());
+	self->said_at = platform::timer::milliseconds();
+	self->fading = 0;
+	advisor_advice(&the_advisor_words(), self->kind());
 }
 
 // A section of Text\labels.txt, where it opens, read a line at a time
 // into the destination label buffers.
 template <size_t N>
-void read_section(TextReader reader, gaddr<const char> name, Array<civ3::FixedString<0x104>&, N> lines, uint32_t count = N) {
-	const gaddr<char> labels = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::labels_file().get()), true);
+void read_section(TextReader* reader, gaddr<const char> name, civ3::FixedString<0x104> (&lines)[N], uint32_t count = N) {
+	const gaddr<char> labels = paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::labels_file()), true);
 	if (civ3::engine::text_reader_open(reader, labels, name)) return;
 	for (uint32_t k = 0; k < count; ++k)
 		copy_line(lines[k].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
 }
 
-void destruct_reader(TextReader reader) {
-	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+void destruct_reader(TextReader* reader) {
+	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 }
 
 // A button shown (its slot 4, with 0) or hidden (8).
 // The control is a button, a check box's form or a scroll bar: a window at
 // its start.
-template <class Control> void show_button(Control button, bool shown) {
-	const Window window = button.template as<Window>();
+template <class Control> void show_button(Control* button, bool shown) {
+	Window* window = civ3::cast<Window*>(button);
 	if (shown)
-		window.open(0);
+		window->open(0);
 	else
-		window.close();
+		window->close();
 }
 
 // A picture read where the scenario resolves `name`, of the palette's
 // `mode`.
-void read_picture(Surface surface, gaddr<const char> name, uint32_t mode) {
+void read_picture(Surface* surface, gaddr<const char> name, uint32_t mode) {
 	const gaddr<char> path =
-	    paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(name), true);
-	civ3::engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, mode);
+	    paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(name), true);
+	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, mode);
 }
 
 // A sprite made in a block of the heap, or none.
-Sprite new_sprite() {
+Sprite* new_sprite() {
 	const gaddr<void> block = crt::operator_new(Sprite::size);
-	return block ? civ3::engine::sprite_construct(Sprite(block.as<Sprite>())) : Sprite::none();
+	return block ? civ3::engine::sprite_construct(civ3::cast<Sprite*>(block)) : nullptr;
 }
 
 // An array of three sprites in a block of the heap (its count before it),
 // or none.
-gaddr<Sprite> new_sprites() {
+Sprite* new_sprites() {
 	const gaddr<void> block = crt::operator_new(3 * Sprite::size + civ3::SpriteArray::header_size);
 	if (!block) return nullptr;
-	civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(3);
-	const gaddr<Sprite> sprites = (block.as<uint8_t>() + civ3::SpriteArray::header_size).as<Sprite>();
+	civ3::cast<civ3::crt::ArrayHeader*>(block.as<civ3::crt::ArrayHeader>())->count = static_cast<int32_t>(3);
+	Sprite* sprites = civ3::cast<Sprite*>((block.as<uint8_t>() + static_cast<int32_t>(civ3::SpriteArray::header_size)));
 	crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	return sprites;
 }
 
 } // namespace
 
-void advisors_evaluate(AdvisorsForm self, gaddr<char> line, gaddr<int32_t> advisor, gaddr<int32_t> mood) {
+void advisors_evaluate(AdvisorsForm* self, gaddr<char> line, gaddr<int32_t> advisor, gaddr<int32_t> mood) {
 	// Its frame's 0xc bytes and four registers saved.
 	if (advisor) deref(advisor) = 0;
 	if (mood) deref(mood) = 0;
@@ -195,37 +195,37 @@ void advisors_evaluate(AdvisorsForm self, gaddr<char> line, gaddr<int32_t> advis
 	// aside: the line past it and its spaces, its index kept at `out`.
 	const auto match = [&](auto names, int32_t count, bool& found, gaddr<int32_t> out) {
 		for (int32_t k = 0; line && !found && k < count; ++k) {
-			const FixedString<260>& text = names[static_cast<uint32_t>(k)];
+			const FixedString<260>& text = names[k];
 			const auto n = static_cast<uint32_t>(std::strlen(text.data()));
 			if (!crt::starts_ignoring_case(line, text.ptr(), n)) continue;
 			found = true;
-			line += n;
+			line += static_cast<int32_t>(n);
 			civ3::engine::string_trim_start(line);
 			if (out) deref(out) = k;
 		}
 	};
 	for (int32_t pass = 0; line && !(named && moody) && pass < 2; ++pass) {
-		match(self.tab_names(), 6, named, advisor);
-		match(self.mood_names(), 4, moody, mood);
+		match(self->tab_names, 6, named, advisor);
+		match(self->mood_names, 4, moody, mood);
 	}
 }
 
-void advisor_say(AdvisorWords self, int32_t other) {
-	the_advisors().mood() = 0;
-	self.trade_word()[0] = 0;
+void advisor_say(AdvisorWords* self, int32_t other) {
+	the_advisors().mood = 0;
+	self->trade_word[0] = 0;
 	do {
-		if (++self.kind() > 10) self.kind() = 0;
-	} while (!foreign_advisor_word(self, self.trade_word().ptr(), other));
+		if (++self->kind > 10) self->kind = 0;
+	} while (!foreign_advisor_word(self, self->trade_word.ptr(), other));
 }
 
-void advisor_say_key(AdvisorWords self, int32_t advisor, gaddr<const char> name) {
+void advisor_say_key(AdvisorWords* self, int32_t advisor, gaddr<const char> name) {
 	if (advisor == 6) return;
-	const gaddr<char> word = self.words()[advisor].ptr();
-	self.words()[advisor][0] = 0;
-	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
+	const gaddr<char> word = self->words[advisor].ptr();
+	self->words[advisor][0] = 0;
+	const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
-	civ3::engine::process_text_snippet(prefs_value().get(), word);
+	civ3::engine::process_text_snippet(prefs_value(), word);
 }
 
 // The section `name` of the script, read where it opens, its lines (past
@@ -235,23 +235,23 @@ void advisor_say_key(AdvisorWords self, int32_t advisor, gaddr<const char> name)
 // result (at `value_at`, its first at `other_at`), with the line's parse
 // position at `line_at`. Whether the section opened.
 bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<char>> line_at, gaddr<int32_t> other_at, gaddr<int32_t> value_at) {
-	const global_t<gaddr<char>> parse = prefs_value();
-	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
+	gaddr<char>& parse = prefs_value();
+	const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file()), true);
 	if (civ3::engine::text_open(script, name)) return false;
 	civ3::engine::text_read_line();
 	for (;;) {
-		if (chars(parse.get())[0] == '#') parse.set(parse.get() + 1);
-		deref(line_at) = parse.get().as<char>();
+		if (chars(parse)[0] == '#') parse = parse + 1;
+		deref(line_at) = parse.as<char>();
 		const auto kind = civ3::ui::script_line_condition(line_at);
 		if (kind == -1) {
-			civ3::engine::process_text_snippet(parse.get(), into);
+			civ3::engine::process_text_snippet(parse, into);
 			return true;
 		}
 		if (kind == 0) {
-			civ3::ui::advisors_evaluate(the_advisors(), deref(line_at).get(), other_at, value_at);
-			the_advisors().mood() = deref(value_at).get();
+			civ3::ui::advisors_evaluate(&the_advisors(), deref(line_at), other_at, value_at);
+			the_advisors().mood = deref(value_at).get();
 		}
-		parse.set(parse.get() - 1);
+		parse = parse - 1;
 		civ3::engine::text_read_line();
 	}
 }
@@ -259,46 +259,46 @@ bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<ch
 // The section `name` of the script, its lines (past a leading '#')
 // skipped while script_line_skip says so, the next one's text made `into`.
 void advisor_say_skipping(gaddr<const void>, gaddr<const char> name, gaddr<char> into) {
-	const global_t<gaddr<char>> parse = prefs_value();
-	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
+	gaddr<char>& parse = prefs_value();
+	const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
 	const auto line = [&] {
-		if (chars(parse.get())[0] == '#') parse.set(parse.get() + 1);
-		return parse.get();
+		if (chars(parse)[0] == '#') parse = parse + 1;
+		return parse;
 	};
 	while (static_cast<uint8_t>(script_line_skip(line().as<char>()))) {
-		parse.set(parse.get() - 1);
+		parse = parse - 1;
 		civ3::engine::text_read_line();
 	}
-	civ3::engine::process_text_snippet(parse.get(), into);
+	civ3::engine::process_text_snippet(parse, into);
 }
 
 namespace {
 
-biq::Civilization player_civilization(int32_t player_id) {
-	return the_scenario().civilizations()[player(player_id).race()];
+biq::Civilization* player_civilization(int32_t player_id) {
+	return &the_scenario().civilizations[player(player_id)->race];
 }
 
 } // namespace
 
-bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
+bool foreign_advisor_word(AdvisorWords* self, gaddr<char> text, int32_t other) {
 	// The scripts' parse position and their conditions' results, and a
 	// pronoun's buffer, where the original's frame has them; the calls go
 	// below it.
 
 	civ3::storage_t<gaddr<char>> line_at_storage{};
-	const gaddr<gaddr<char>> line_at = civ3::local_view<gaddr<char>>(line_at_storage).ptr();
+	const gaddr<gaddr<char>> line_at = &civ3::local_view<gaddr<char>>(line_at_storage);
 	civ3::storage_t<int32_t> value_at_storage{};
 	civ3::storage_t<int32_t> other_at_storage{};
 	const gaddr<int32_t> other_at = civ3::local_view<int32_t>(other_at_storage).ptr(), value_at = civ3::local_view<int32_t>(value_at_storage).ptr();
 	civ3::FixedString<0xa> pronoun_storage{};
 	const gaddr<char> pronoun = pronoun_storage.ptr();
-	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
+	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	const auto param = [&](uint32_t index, gaddr<char> s) { civ3::engine::text_param_string(index, s, -1, -1); };
 	const auto adjective = [&](int32_t p) { return civ3::players::civ_adjective(player(p)); };
 	const auto skipping = [&](gaddr<const char> name) {
-		advisor_say_skipping(self.ptr(), name, text);
+		advisor_say_skipping(self, name, text);
 		return true;
 	};
 	const auto script = [&](gaddr<const char> name) {
@@ -318,11 +318,11 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		param(0, adjective(other));
 		return conditions ? script(name) : skipping(name);
 	};
-	const Player them = player(other);
-	switch (self.kind()) {
+	Player* them = player(other);
+	switch (self->kind) {
 	case 0: // a player not met, one who broke its word, or one who betrayed
-		if (!(player(me()).contact()[other] & 1)) return skipping(::source_literals::str_dipl_foreign_have_not_met.ptr());
-		if (player(me()).relations()[other][1] > 0) {
+		if (!(player(me())->contact[other] & 1)) return skipping(::source_literals::str_dipl_foreign_have_not_met.ptr());
+		if (player(me())->relations[other][1] > 0) {
 			param(0, civ3::players::leader_name(them));
 			// The possessive is written into the pronoun's buffer.
 			civ3::players::leader_possessive(them, pronoun, 0xa);
@@ -343,10 +343,10 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		int32_t count = 0;
 		const int32_t way = static_cast<int32_t>(civ3::crt::rand()) % 3;
 		const int32_t from = way == 1 ? other : me(), to = way == 1 ? me() : other;
-		const auto goods = [&] { return civ3::the_scenario().resource_count().get(); };
+		const auto goods = [&] { return civ3::the_scenario().resource_count; };
 		const auto amount = [&](int32_t g) {
 			return static_cast<int32_t>(
-			    civ3::ui::trade_net_resource_amount(the_trade_advisor(), g, from, to));
+			    civ3::ui::trade_net_resource_amount(&the_trade_advisor(), g, from, to));
 		};
 		if (goods() <= 0) return false;
 		for (int32_t g = 0; g < goods(); ++g)
@@ -354,7 +354,7 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		if (!count) return false;
 		int32_t pick = static_cast<int32_t>(civ3::crt::rand()) % count;
 		const auto good_name = [&](int32_t g) {
-			return civ3::the_scenario().resources()[g].name().ptr();
+			return civ3::the_scenario().resources[g].name.ptr();
 		};
 		if (goods() <= 0) return false;
 		for (int32_t g = 0; g < goods(); ++g) {
@@ -379,53 +379,53 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		return false;
 	}
 	case 2: // the two militaries
-		return compare(player(me()).military_unit_count(), them.military_unit_count(), 4, 3, 2, 3,
+		return compare(player(me())->military_unit_count, them->military_unit_count, 4, 3, 2, 3,
 		               ::source_literals::str_dipl_military_more.ptr(), ::source_literals::str_dipl_military_less.ptr(), ::source_literals::str_dipl_military_equal.ptr(),
 		               false);
 	case 3: // the two sciences [guess: their technologies' counts]
-		return compare(player(me()).tech_count(), them.tech_count(), 5, 4, 3, 4, ::source_literals::str_dipl_science_more.ptr(),
+		return compare(player(me())->tech_count, them->tech_count, 5, 4, 3, 4, ::source_literals::str_dipl_science_more.ptr(),
 		               ::source_literals::str_dipl_science_less.ptr(), ::source_literals::str_dipl_science_equal.ptr(), true);
 	case 4: // the two cultures
-		param(0, civ3::ui::culture_compare_text(culture::opinion_receiver().ptr(), them.culture().total(), player(me()).culture().total()));
+		param(0, civ3::ui::culture_compare_text(&culture::opinion_receiver(), them->culture.total, player(me())->culture.total));
 		param(1, adjective(other));
 		return script(::source_literals::str_dipl_cultural.ptr());
 	case 5: { // the other's best unit
 		const auto best = civ3::players::best_unit(them);
 		if (best == -1) return false;
 		param(0, adjective(other));
-		param(1, civ3::the_scenario().unit_types()[best].name().ptr());
+		param(1, civ3::the_scenario().unit_types[best].name.ptr());
 		return script(::source_literals::str_dipl_best_unit.ptr());
 	}
 	case 6: // its acts of aggression, at peace
-		if (player(me()).at_war()[other]) return false;
-		if (player(me()).relations()[other][5] <= 0) return false;
+		if (player(me())->at_war[other]) return false;
+		if (player(me())->relations[other][5] <= 0) return false;
 		param(0, adjective(other));
 		return script(::source_literals::str_dipl_act_of_aggression.ptr());
 	case 7: { // the other's culture against the player's, with the
 		      // condition's value turned over (0 and 2 swapped) and 0 unless
 		      // the player's is below three quarters of the other's
-		param(0, civ3::ui::culture_compare_text(culture::opinion_receiver().ptr(), player(me()).culture().total(), them.culture().total()));
+		param(0, civ3::ui::culture_compare_text(&culture::opinion_receiver(), player(me())->culture.total, them->culture.total));
 		param(1, adjective(other));
 		advisor_say_script(::source_literals::str_dipl_their_cultural.ptr(), text, line_at, other_at, value_at);
-		Field<int32_t> value = the_advisors().mood();
-		if (value.get() == 0)
+		int32_t& value = the_advisors().mood;
+		if (value == 0)
 			value = 2;
-		else if (value.get() == 2)
+		else if (value == 2)
 			value = 0;
-		if (static_cast<int32_t>(static_cast<uint32_t>(player(me()).culture().total()) * 4) >=
-		    static_cast<int32_t>(static_cast<uint32_t>(them.culture().total()) * 3))
+		if (static_cast<int32_t>(static_cast<uint32_t>(player(me())->culture.total) * 4) >=
+		    static_cast<int32_t>(static_cast<uint32_t>(them->culture.total) * 3))
 			value = 0;
 		return true;
 	}
 	case 8: // the other's science
-		return compare(player(me()).tech_count(), them.tech_count(), 5, 4, 3, 4,
+		return compare(player(me())->tech_count, them->tech_count, 5, 4, 3, 4,
 		               ::source_literals::str_dipl_their_science_less.ptr(), ::source_literals::str_dipl_their_science_more.ptr(),
 		               ::source_literals::str_dipl_their_science_equal.ptr(), true);
 	case 9: { // the player's best unit, which the other fears
 		const auto best = civ3::players::best_unit(player(me()));
 		if (best == -1) return false;
 		param(0, adjective(other));
-		param(1, civ3::the_scenario().unit_types()[best].name().ptr());
+		param(1, civ3::the_scenario().unit_types[best].name.ptr());
 		return script(::source_literals::str_dipl_fear.ptr());
 	}
 	default:
@@ -433,42 +433,42 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 	}
 }
 
-bool advisor_quip(AdvisorWords self, int32_t advisor) {
+bool advisor_quip(AdvisorWords* self, int32_t advisor) {
 	// The locals, where the original's frame has them: the city the
 	// military quip saw last [guess] (read before it is set, as the
 	// original does), the scripts' parse position and their conditions'
 	// results.
 	int32_t other = 0, value = 0;
-	civ3::storage_t<gaddr<City>> last_city_storage{};
-	Ptr<City> last_city = civ3::local_view<gaddr<City>>(last_city_storage);
+	civ3::storage_t<City*> last_city_storage{};
+	auto&& last_city = civ3::local_view<City*>(last_city_storage);
 	civ3::storage_t<gaddr<char>> line_at_storage{};
-	const gaddr<gaddr<char>> line_at = civ3::local_view<gaddr<char>>(line_at_storage).ptr();
-	const auto words = [&](int32_t k) { return self.words()[k].ptr(); };
+	gaddr<gaddr<char>> line_at = &civ3::local_view<gaddr<char>>(line_at_storage);
+	const auto words = [&](int32_t k) { return self->words[k].ptr(); };
 	const auto rand = [&] { return static_cast<int32_t>(civ3::crt::rand()); };
-	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
+	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	// One time in 500.
 	if (static_cast<int16_t>(rand() % 500) != 0) return false;
 	bool said = false;
 	// The quips, from one of eight by rand, then each after it, until one is
 	// said; the eighth (0), the advisor's angry default, always is.
 	int32_t quip = (rand() % 8) & 0xffff;
-	City city = *last_city;
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
-	const auto met = [&](int32_t p) { return (player(me()).contact()[p] & 1) != 0; };
-	const IdList cities = the_city_list();
+	City* city = &*last_city;
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
+	const auto met = [&](int32_t p) { return (player(me())->contact[p] & 1) != 0; };
+	IdList* cities = &the_city_list();
 	for (;;) {
 		switch (quip) {
 		case 1: { // asleep: between 23 and 6 o'clock
 			const int hour = platform::timer::local_time().fields.tm_hour;
 			if (hour >= 0x17 || hour <= 6) {
-				advisor_say_skipping(self.ptr(), ::source_literals::str_quip_timesleep.ptr(), words(advisor));
+				advisor_say_skipping(self, ::source_literals::str_quip_timesleep.ptr(), words(advisor));
 				said = true;
 			}
 			break;
 		}
 		case 2: // the cultural advisor's mystery
 			if (advisor != 4) break;
-			advisor_say_skipping(self.ptr(), ::source_literals::str_quip_mysterious.ptr(), words(4));
+			advisor_say_skipping(self, ::source_literals::str_quip_mysterious.ptr(), words(4));
 			said = true;
 			break;
 		case 3: // the foreign advisor on another civilization the player has met
@@ -476,9 +476,9 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 			for (int32_t p = (rand() % 32) & 0xffff, k = 0; !said && k < 32; ++k) {
 				p = (p + 1) % 32;
 				if (!in_game(p) || p == me() || p == 0 || !met(p)) continue;
-				civ3::engine::text_param_string(0, player_civilization(me()).get_name(), -1, -1);
-				civ3::engine::text_param_string(1, player_civilization(p).get_name(), -1, -1);
-				advisor_say_skipping(self.ptr(), ::source_literals::str_quip_goodevil.ptr(), words(3));
+				civ3::engine::text_param_string(0, player_civilization(me())->get_name(), -1, -1);
+				civ3::engine::text_param_string(1, player_civilization(p)->get_name(), -1, -1);
+				advisor_say_skipping(self, ::source_literals::str_quip_goodevil.ptr(), words(3));
 				said = true;
 			}
 			break;
@@ -486,17 +486,17 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 		          // the player's cities has, and is not obsolete for the last
 		          // city seen
 			if (advisor != 2) break;
-			const auto buildings = civ3::the_scenario().buildings();
-			for (int32_t b = 0; !said && b < civ3::the_scenario().building_count().get(); ++b) {
+			const auto buildings = civ3::the_scenario().buildings;
+			for (int32_t b = 0; !said && b < civ3::the_scenario().building_count; ++b) {
 				if (city && cities::improvement_obsolete(city, b)) continue;
-				const biq::Building rec = buildings[b];
-				if (!(rec.wonder_flags() & 0x100)) continue;
-				if ((rec.characteristics() & 4) == 4) {
-					if (civ3::game::wonder_built(the_game(), b)) said = true;
-				} else if ((rec.characteristics() & 8) == 8) {
-					for (int32_t id = 0; id <= cities.last(); ++id) {
-						city = cities.at_address<City>(cities.object(id));
-						if (city && city.owner() == static_cast<uint32_t>(me()) &&
+				biq::Building* rec = &buildings[b];
+				if (!(rec->wonder_flags & 0x100)) continue;
+				if ((rec->characteristics & 4) == 4) {
+					if (civ3::game::wonder_built(&the_game(), b)) said = true;
+				} else if ((rec->characteristics & 8) == 8) {
+					for (int32_t id = 0; id <= cities->last; ++id) {
+						city = civ3::cast<City*>(cities->object(id));
+						if (city && city->owner == static_cast<uint32_t>(me()) &&
 						    cities::has_improvement(city, b, true))
 							said = true;
 					}
@@ -508,10 +508,10 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 		}
 		case 5: // the domestic advisor on a city of the player's in disorder
 			if (advisor != 0) break;
-			for (int32_t id = 0; !said && id <= cities.last(); ++id) {
-				city = cities.at_address<City>(cities.object(id));
-				if (!city || city.owner() != static_cast<uint32_t>(me()) || !(city.status() & 1)) continue;
-				civ3::engine::text_param_string(0, city.name().ptr(), -1, -1);
+			for (int32_t id = 0; !said && id <= cities->last; ++id) {
+				city = civ3::cast<City*>(cities->object(id));
+				if (!city || city->owner != static_cast<uint32_t>(me()) || !(city->status & 1)) continue;
+				civ3::engine::text_param_string(0, city->name.ptr(), -1, -1);
 				advisor_say_script(::source_literals::str_quip_disordernews.ptr(), words(0), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 				said = true;
 			}
@@ -527,7 +527,7 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 			said = true;
 			break;
 		default: // an advisor's default, on the player's civilization
-			civ3::engine::text_param_string(0, player_civilization(me()).get_leader_title_text(), -1, -1);
+			civ3::engine::text_param_string(0, player_civilization(me())->get_leader_title_text(), -1, -1);
 			advisor_say_script(::source_literals::str_quip_advisorranddef.ptr(), words(advisor), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 			said = true;
 			break;
@@ -538,30 +538,32 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 	}
 }
 
-void advisor_advice(AdvisorWords self, int32_t advisor) {
+void advisor_advice(AdvisorWords* self, int32_t advisor) {
 	civ3::storage_t<gaddr<char>> line_at_storage{};
 	if (advisor == 6) return;
 	// The line's parse position and the condition's two results [guess],
 	// where the original's frame has them (the first in the argument's
 	// slot, which thiscall pops); the calls go below it.
 
-	const auto line_at = civ3::local_view<gaddr<char>>(line_at_storage);
+	gaddr<char>& line_at = civ3::local_view<gaddr<char>>(line_at_storage);
 	civ3::storage_t<int32_t> other_at_storage{};
 	civ3::storage_t<int32_t> value_at_storage{};
 	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
-	FixedString<0x100>& word = self.words()[advisor];
+	FixedString<0x100>& word = self->words[advisor];
+	// Every advisor's kind is 0 to 6, but GCC's bounds check finds a path
+	// with a seventh and refuses the plain subscript.
+	int32_t& said = *(std::data(self->said) + advisor);
 	const gaddr<char> text = word.ptr();
 	word[0] = 0;
-	the_advisors().mood() = 0;
+	the_advisors().mood = 0;
 	// How many of each advisor's words it says before starting over.
 	static constexpr int32_t limits[] = {5, 6, 4, 1, 6, 3};
-	const auto prefs = civ3::prefs_value();
+	gaddr<char>& prefs = civ3::prefs_value();
 	for (;;) {
 		if (advisor_quip(self, advisor)) return;
-		Field<int32_t> said = self.said()[advisor];
-		said = said.get() + 1;
+		said = said + 1;
 		const bool known = advisor >= 0 && advisor <= 5;
-		if (said.get() > (known ? limits[advisor] : 0)) said = 0;
+		if (said > (known ? limits[advisor] : 0)) said = 0;
 		if (!known) return;
 		bool done;
 		if (advisor != 3) {
@@ -576,30 +578,30 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 			// The foreign advisor: a word of its own where one waits; else,
 			// the first time round, its text of the player's rank, or the
 			// line of FOREIGNADVICERANK in the script whose condition holds.
-			if (const uint32_t pending = static_cast<uint32_t>(civ3::ui::foreign_advisor_first_spoken(the_foreign_advisor()))) {
-				foreign_advice_text(the_foreign_advisor().as<Advisor>(), static_cast<int32_t>(pending), foreign_advisor_next_word_kind(the_foreign_advisor()));
+			if (const uint32_t pending = static_cast<uint32_t>(civ3::ui::foreign_advisor_first_spoken(&the_foreign_advisor()))) {
+				foreign_advice_text(civ3::cast<Advisor*>(the_foreign_advisor()), static_cast<int32_t>(pending), foreign_advisor_next_word_kind(&the_foreign_advisor()));
 				return;
 			}
 			done = false;
-			if (!self.said()[3]) {
+			if (!self->said[3]) {
 				done = true;
-				if (!civ3::ui::foreign_advice_text(the_foreign_advisor().as<Advisor>(), -1, 0)) {
-					const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
+				if (!civ3::ui::foreign_advice_text(civ3::cast<Advisor*>(the_foreign_advisor()), -1, 0)) {
+					const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file()), true);
 					if (!civ3::engine::text_open(script, ::source_literals::str_foreign_advice_rank.ptr())) {
 						civ3::engine::text_read_line();
 						for (;;) {
-							if (chars(prefs.get())[0] == '#') prefs.set(prefs.get() + 1);
-							line_at.set(prefs.get().as<char>());
-							const auto kind = civ3::ui::script_line_condition(line_at.ptr().as<gaddr<char>>());
+							if (chars(prefs)[0] == '#') prefs = prefs + 1;
+							line_at = prefs.as<char>();
+							const auto kind = civ3::ui::script_line_condition(reinterpret_cast<gaddr<char>*>(&line_at));
 							if (kind == -1) {
-								civ3::engine::process_text_snippet(prefs.get(), text);
+								civ3::engine::process_text_snippet(prefs, text);
 								break;
 							}
 							if (kind == 0) {
-								civ3::ui::advisors_evaluate(the_advisors(), line_at.get(), other_at.ptr(), value_at.ptr());
-								the_advisors().mood() = value_at.get();
+								civ3::ui::advisors_evaluate(&the_advisors(), line_at, other_at.ptr(), value_at.ptr());
+								the_advisors().mood = value_at.get();
 							}
-							prefs.set(prefs.get() - 1);
+							prefs = prefs - 1;
 							civ3::engine::text_read_line();
 						}
 					}
@@ -610,244 +612,244 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 	}
 }
 
-bool trade_advisor_show(Advisor self) {
+bool trade_advisor_show(Advisor* self) {
 	// The text reader, where the original's frame has it; the calls go
 	// below it.
-	const TradeAdvisor screen = self.as<TradeAdvisor>();
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	TradeAdvisor* screen = civ3::cast<TradeAdvisor*>(self);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::engine::text_reader_construct(reader);
 	civ3::engine::text_reader_init(reader, 0x104);
-	read_section(reader, ::source_literals::str_trade_advisor.ptr(), screen.labels());
-	read_section(reader, ::source_literals::str_trade_advisor_buttons.ptr(), screen.button_text());
+	read_section(reader, ::source_literals::str_trade_advisor.ptr(), screen->labels);
+	read_section(reader, ::source_literals::str_trade_advisor_buttons.ptr(), screen->button_text);
 	announce(self, 0x15);
-	self.kind();
-	screen.close().control().form().window().open(0);
-	const bool shown = screen.busy().get() == 0;
+	self->kind();
+	screen->close.control.form.window.open(0);
+	const bool shown = screen->busy == 0;
 	destruct_reader(reader);
 	return shown;
 }
 
-bool science_advisor_show(Advisor self) {
+bool science_advisor_show(Advisor* self) {
 	// The text reader, where the original's frame has it; the calls go
 	// below it.
-	const ScienceAdvisor screen = self.as<ScienceAdvisor>();
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	ScienceAdvisor* screen = civ3::cast<ScienceAdvisor*>(self);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::engine::text_reader_construct(reader);
 	civ3::engine::text_reader_init(reader, 0x104);
-	read_section(reader, ::source_literals::str_soren_advisor.ptr(), screen.player_texts());
-	read_section(reader, ::source_literals::str_soren_advisor_buttons.ptr(), screen.arrow_texts());
+	read_section(reader, ::source_literals::str_soren_advisor.ptr(), screen->player_texts);
+	read_section(reader, ::source_literals::str_soren_advisor_buttons.ptr(), screen->arrow_texts);
 	civ3::engine::text_reader_close(reader);
 	announce(self, 0x15);
-	self.kind();
+	self->kind();
 	// The other players in the game, whose pages its arrows turn [guess]:
 	// the first shown (0x25dc) and their list (0x25e0, as many as 0x25de).
-	Field<int16_t> first = screen.first(), count = screen.count();
+	int16_t &first = screen->first, &count = screen->count;
 	first = 0;
 	count = 0;
-	const int32_t me = civ3::the_main_screen().screen_player().get();
+	const int32_t me = civ3::the_main_screen().screen_player;
 	for (int32_t p = 1; p < 32; ++p) {
-		if (!(the_game().player_bits() & (1u << (player(p).id() & 31))) || p == me) continue;
+		if (!(the_game().player_bits & (1u << (player(p)->id & 31))) || p == me) continue;
 		// Reset fills 16 dwords, but the active list holds 32 halfwords.
-		elements(screen.players().ptr().as<int16_t>())[count.get()] = static_cast<int16_t>(p);
-		count = static_cast<int16_t>(count.get() + 1);
+		reinterpret_cast<int16_t*>(&screen->players)[count] = static_cast<int16_t>(p);
+		count = static_cast<int16_t>(count + 1);
 	}
-	show_button(screen.back_arrow(), first.get() != 0);
-	show_button(screen.next_arrow(), first.get() + 8 < count.get());
+	show_button(screen->back_arrow(), first != 0);
+	show_button(screen->next_arrow(), first + 8 < count);
 	destruct_reader(reader);
 	return true;
 }
 
-bool culture_advisor_show(Advisor self) {
+bool culture_advisor_show(Advisor* self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 
-	const CultureAdvisor screen = self.as<CultureAdvisor>();
-	civ3::storage_t<Surface> surface_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	CultureAdvisor* screen = civ3::cast<CultureAdvisor*>(self);
+	Surface surface_storage{};
+	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
-	civ3::ui::map_view_redraw_tiles(civ3::MapView(screen.map().get()), 0);
-	civ3::ui::map_view_update(civ3::MapView(screen.map().get()));
+	civ3::ui::map_view_redraw_tiles(civ3::cast<civ3::MapView*>(screen->map), 0);
+	civ3::ui::map_view_update(civ3::cast<civ3::MapView*>(screen->map));
 	announce(self, 0x15);
-	self.kind();
+	self->kind();
 	// Its labels and art, unless it has them (0x31c9): the city view's
 	// button's three pictures (an array of the heap, 0x5c3c), the arrow's
 	// dot (0x5c34) and the meter (0x5c38).
-	if (!screen.keeps_art().get()) {
+	if (!screen->keeps_art) {
 		civ3::engine::text_reader_init(reader, 0x104);
-		read_section(reader, ::source_literals::str_culture_advisor.ptr(), screen.labels());
-		read_section(reader, ::source_literals::str_culture_advisor_buttons.ptr(), screen.button_text());
-		screen.view_icons() = new_sprites();
+		read_section(reader, ::source_literals::str_culture_advisor.ptr(), screen->labels);
+		read_section(reader, ::source_literals::str_culture_advisor_buttons.ptr(), screen->button_text);
+		screen->view_icons = new_sprites();
 		read_picture(surface, ::source_literals::str_art_advisor_cityview_icon.ptr(), 2);
 		for (int32_t k = 0, x = 1; x < 0x70; ++k, x += 0x25)
-			civ3::engine::sprite_from_surface(screen.city_view_sprites()[k], surface, x, 1, 0x24, 0x1a, 1, 1);
-		screen.arrow() = new_sprite();
+			civ3::engine::sprite_from_surface(&screen->city_view_sprites()[k], surface, x, 1, 0x24, 0x1a, 1, 1);
+		screen->arrow = new_sprite();
 		read_picture(surface, ::source_literals::str_art_arrowdot.ptr(), 1);
-		civ3::engine::sprite_copy_surface(civ3::Sprite(screen.arrow().get()), surface, 0, 0, 0x32, 0xd, 1, 1);
-		screen.meter() = new_sprite();
+		civ3::engine::sprite_copy_surface(civ3::cast<civ3::Sprite*>(screen->arrow), surface, 0, 0, 0x32, 0xd, 1, 1);
+		screen->meter = new_sprite();
 		read_picture(surface, ::source_literals::str_art_cultureometer.ptr(), 1);
-		civ3::engine::sprite_copy_surface(civ3::Sprite(screen.meter().get()), surface, 1, 1, 0x49, 0xd, 1, 1);
+		civ3::engine::sprite_copy_surface(civ3::cast<civ3::Sprite*>(screen->meter), surface, 1, 1, 0x49, 0xd, 1, 1);
 		civ3::engine::surface_release(surface);
 	}
 	// The city view's button, made anew with its pictures and hidden, shown
 	// but in the game set-up's 0x1a72; and the other button (0x53f0) shown.
-	const Button city_view = screen.view_button();
-	button_create(city_view, gaddr<const char>(nullptr), 0, 0x38e, 0xfd, 0x24, 0x1a, self.ptr(), 0u);
-	const Array<Sprite, 3> icons = screen.city_view_sprites();
-	for (uint32_t k = 0; k < icons.count; ++k) city_view.images()[k] = icons[k];
+	Button* city_view = &screen->view_button;
+	button_create(city_view, gaddr<const char>(nullptr), 0, 0x38e, 0xfd, 0x24, 0x1a, self, 0u);
+	Sprite* icons = screen->city_view_sprites();
+	for (uint32_t k = 0; k < 3; ++k) city_view->images[k] = &icons[k];
 	show_button(city_view, false);
-	show_button(screen.close_button(), true);
-	show_button(city_view, !civ3::the_scenario().game_setup().unknown_1a72());
-	const bool shown = screen.keeps_art().get() == 0;
+	show_button(&screen->close_button, true);
+	show_button(city_view, !civ3::the_scenario().game_setup.unknown_1a72);
+	const bool shown = screen->keeps_art == 0;
 	destruct_reader(reader);
 	civ3::engine::surface_destruct(surface);
 	return shown;
 }
 
-bool domestic_advisor_show(Advisor self) {
+bool domestic_advisor_show(Advisor* self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 
-	const DomesticAdvisor screen = self.as<DomesticAdvisor>();
-	civ3::storage_t<Surface> surface_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	DomesticAdvisor* screen = civ3::cast<DomesticAdvisor*>(self);
+	Surface surface_storage{};
+	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	announce(self, 0x15);
-	self.kind();
+	self->kind();
 	// Its labels and art, unless it has them (0x7c04): the plus's and the
 	// minus's three pictures each (arrays of the heap, 0x59cc and 0x59c8),
 	// and the three buttons' (0x459c, from one picture read anew for each).
-	if (!screen.keeps_art().get()) {
+	if (!screen->keeps_art) {
 		civ3::engine::text_reader_init(reader, 0x104);
-		read_section(reader, ::source_literals::str_domestic_advisor.ptr(), screen.labels());
+		read_section(reader, ::source_literals::str_domestic_advisor.ptr(), screen->labels);
 		civ3::engine::text_reader_close(reader);
-		screen.plus_art().set(new_sprites());
-		screen.minus_art().set(new_sprites());
+		screen->plus_art = new_sprites();
+		screen->minus_art = new_sprites();
 		read_picture(surface, ::source_literals::str_art_domestic_plusminus.ptr(), 2);
 		for (int32_t k = 0, x = 1; x < 0x25; ++k, x += 0xc) {
-			civ3::engine::sprite_from_surface(screen.plus_art()[k], surface, x, 2, 0xc, 6, 1, 1);
-			civ3::engine::sprite_from_surface(screen.minus_art()[k], surface, x, 9, 0xc, 0xc, 1, 1);
+			civ3::engine::sprite_from_surface(&screen->plus_art[k], surface, x, 2, 0xc, 6, 1, 1);
+			civ3::engine::sprite_from_surface(&screen->minus_art[k], surface, x, 9, 0xc, 0xc, 1, 1);
 		}
 		civ3::engine::surface_release(surface);
 		for (uint32_t k = 0, y = 0; y < 0x4e; ++k, y += 0x1a) {
-			const Ptr<Sprite> icon = screen.button_art()[k];
-			icon.set(new_sprite());
+			Sprite*& icon = screen->button_art[static_cast<int32_t>(k)];
+			icon = new_sprite();
 			read_picture(surface, ::source_literals::str_art_domestic_button.ptr(), 2);
-			civ3::engine::sprite_from_surface(*icon, surface, 0, static_cast<int32_t>(y), 0x92, 0x1a, 1, 1);
+			civ3::engine::sprite_from_surface(&*icon, surface, 0, static_cast<int32_t>(y), 0x92, 0x1a, 1, 1);
 			civ3::engine::surface_release(surface);
 		}
 	}
-	civ3::ui::domestic_advisor_arrange(self.as<civ3::Form>());
+	civ3::ui::domestic_advisor_arrange(civ3::cast<civ3::Form*>(self));
 	for (const uint32_t index : {0u, 2u, 1u, 3u, 4u})
-		show_button((index < 4 ? screen.arrows()[index] : screen.close_button()), true);
-	const bool shown = screen.keeps_art().get() == 0;
+		show_button(&(index < 4 ? screen->arrows[index] : screen->close_button), true);
+	const bool shown = screen->keeps_art == 0;
 	destruct_reader(reader);
 	civ3::engine::surface_destruct(surface);
 	return shown;
 }
 
-bool military_advisor_show(Advisor self) {
+bool military_advisor_show(Advisor* self) {
 	civ3::storage_t<uint8_t> allocator_storage{};
 	// The picture's surface, the text reader, and a row and its allocator's
 	// byte, where the original's frame has them; the calls go below it.
 
-	const MilitaryAdvisor military = self.as<MilitaryAdvisor>();
-	civ3::storage_t<Surface> surface_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	civ3::storage_t<UnitRow> row_storage{};
-	const UnitRow row = civ3::local_view<UnitRow>(row_storage);
+	MilitaryAdvisor* military = civ3::cast<MilitaryAdvisor*>(self);
+	Surface surface_storage{};
+	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	UnitRow row_storage{};
+	UnitRow* row = civ3::local_view<UnitRow>(row_storage);
 	const auto allocator = civ3::local_view<uint8_t>(allocator_storage);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	// The navigation's three arrows.
 	read_picture(surface, ::source_literals::str_art_military_nav.ptr(), 2);
 	for (uint32_t k = 0; k < 3; ++k)
-		civ3::engine::sprite_from_surface(military.navigation()[k], surface, static_cast<int32_t>(0xc * k), 0xc, 0xc, 0x15, 1, 1);
+		civ3::engine::sprite_from_surface(&military->navigation[k], surface, static_cast<int32_t>(0xc * k), 0xc, 0xc, 0x15, 1, 1);
 	civ3::engine::text_reader_init(reader, 0x104);
-	read_section(reader, ::source_literals::str_military_advisor.ptr(), military.section_labels());
-	read_section(reader, ::source_literals::str_military_advisor_buttons.ptr(), military.button_text());
-	civ3::ui::map_view_redraw_tiles(*military.map_view(), 0);
-	civ3::ui::map_view_update(*military.map_view());
+	read_section(reader, ::source_literals::str_military_advisor.ptr(), military->section_labels);
+	read_section(reader, ::source_literals::str_military_advisor_buttons.ptr(), military->button_text);
+	civ3::ui::map_view_redraw_tiles(&*military->map_view, 0);
+	civ3::ui::map_view_update(&*military->map_view);
 	// The player it shows (0x35c4): kept while in the game, else the first
 	// other player in it that the player has met, or any outside a network
 	// game with the debug bits' 4.
-	Field<int32_t> shown = military.shown_player();
-	military.unknown_28d38() = 2;
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
-	if (shown.get() != -1 && !in_game(shown.get())) shown = -1;
-	if (shown.get() == -1) {
+	int32_t& shown = military->shown_player;
+	military->unknown_28d38 = 2;
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
+	if (shown != -1 && !in_game(shown)) shown = -1;
+	if (shown == -1) {
 		const auto debug = [&] {
-			Game game = the_game();
-			if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
-			return (game.debug_bits() & 4) == 4;
+			Game* game = &the_game();
+			if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
+			return (game->debug_bits & 4) == 4;
 		};
 		for (int32_t p = 1; p < 32; ++p) {
-			const int32_t me = civ3::the_main_screen().screen_player().get();
+			const int32_t me = civ3::the_main_screen().screen_player;
 			if (!in_game(p) || p == me) continue;
-			if ((player(me).contact()[p] & 1) || (!civ3::net::is_multiplayer() && debug())) {
+			if ((player(me)->contact[p] & 1) || (!civ3::net::is_multiplayer() && debug())) {
 				shown = p;
 				break;
 			}
 		}
 	}
-	civ3::ui::military_advisor_arrange(self.as<MilitaryAdvisor>());
+	civ3::ui::military_advisor_arrange(civ3::cast<MilitaryAdvisor*>(self));
 	announce(self, 0x15);
-	self.kind();
-	show_button(military.close_button(), true);
-	military.leader_count() = 0;
-	military.first_leader() = nullptr;
+	self->kind();
+	show_button(&military->close_button, true);
+	military->leader_count = 0;
+	military->first_leader = nullptr;
 	// Its two tables of the unit types, emptied and made a row per type
 	// anew.
-	for (const UnitRows rows : {military.our_rows(), military.shown_rows()}) {
-		const gaddr<UnitRow> first = rows.first().get(), last = rows.last().get();
-		rows.row_count() = 0;
-		rows.player() = -1;
+	for (UnitRows* rows : {&military->our_rows, &military->shown_rows}) {
+		UnitRow* first = rows->first, *last = rows->last;
+		rows->row_count = 0;
+		rows->player = -1;
 		civ3::ui::unit_rows_erase(rows, first, last);
-		civ3::units::int_vector_construct(row.as<civ3::biq::IntVector>(), allocator.ptr());
+		civ3::units::int_vector_construct(civ3::cast<civ3::biq::IntVector*>(row), allocator.ptr());
 		civ3::ui::unit_row_reset(row);
-		civ3::ui::unit_rows_resize(rows, static_cast<uint32_t>(civ3::the_scenario().unit_type_count().get()), row);
-		civ3::units::int_vector_destruct(row.as<civ3::biq::IntVector>());
-		rows.listed() = 0;
+		civ3::ui::unit_rows_resize(rows, static_cast<uint32_t>(civ3::the_scenario().unit_type_count), row);
+		civ3::units::int_vector_destruct(civ3::cast<civ3::biq::IntVector*>(row));
+		rows->listed = 0;
 	}
-	const bool result = military.closing().get() == 0;
+	const bool result = military->closing == 0;
 	destruct_reader(reader);
 	civ3::engine::surface_destruct(surface);
 	return result;
 }
 
-bool foreign_advisor_show(Advisor self) {
+bool foreign_advisor_show(Advisor* self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 
-	const ForeignAdvisor screen = self.as<ForeignAdvisor>();
-	civ3::storage_t<Surface> surface_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	ForeignAdvisor* screen = civ3::cast<ForeignAdvisor*>(self);
+	Surface surface_storage{};
+	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	// Its labels and art, unless it has them (0x37f0): the leader's
 	// highlight, twice (0x35f4, 0x35f8), from one picture read anew.
-	if (!screen.in_diplomacy().get()) {
+	if (!screen->in_diplomacy) {
 		civ3::engine::text_reader_init(reader, 0x104);
-		read_section(reader, ::source_literals::str_foreign_advisor.ptr(), screen.labels(), 0x2c);
-		const gaddr<char> labels = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::labels_file().get()), true);
+		read_section(reader, ::source_literals::str_foreign_advisor.ptr(), screen->labels, 0x2c);
+		const gaddr<char> labels = paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::labels_file()), true);
 		if (!civ3::engine::text_reader_open(reader, labels, ::source_literals::str_foreign_advisor_buttons.ptr())) {
-			copy_line(screen.labels()[44].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
-			copy_line(screen.labels()[45].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
+			copy_line(screen->labels[44].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
+			copy_line(screen->labels[45].ptr(), civ3::engine::text_reader_read_line(reader), 0x104);
 		}
 		civ3::engine::text_reader_close(reader);
-		for (const auto& [highlight, x] : {std::pair{screen.highlight(), 0x80}, std::pair{screen.highlight_hover(), 1}}) {
-			highlight.set(new_sprite());
+		for (const auto& [highlight, x] : {std::pair{&screen->highlight, 0x80}, std::pair{&screen->highlight_hover, 1}}) {
+			*highlight = new_sprite();
 			read_picture(surface, ::source_literals::str_art_leader_highlight.ptr(), 1);
 			civ3::engine::sprite_copy_surface(*highlight, surface, x, 1, 0x7e, 0x7e, 1, 1);
 		}
@@ -856,19 +858,19 @@ bool foreign_advisor_show(Advisor self) {
 	// Its button (0x38f0) made anew in its box (0x38e0) with the advisors'
 	// button's pictures, its font of size 0xc, its text and tooltip, and
 	// hidden.
-	screen.deals_scroll() = 0;
-	const UiRect box = screen.more_civs_box();
-	box.left() = 0x50;
-	box.top() = 0x64;
-	box.right() = 0xe4;
-	box.bottom() = 0x7e;
-	const Button button = screen.more_civs_button();
-	button_create(button, gaddr<const char>(nullptr), 0x16, box.left().get(), box.top().get(), box.right().get() - box.left().get(), box.bottom().get() - box.top().get(), self.ptr(), 0u);
-	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = civ3::art_assets::advisor_button_sprites()[k];
-	civ3::engine::surface_set_font(button.control().form().surface(), civ3::ui::font_get(0xc, 0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
-	button.as<Window>().refresh();
-	button_set_text(button.control(), screen.labels()[44].ptr().as<const char>());
-	button_set_tooltip(button, screen.labels()[45].ptr().as<const char>());
+	screen->deals_scroll = 0;
+	UiRect* box = &screen->more_civs_box;
+	box->left = 0x50;
+	box->top = 0x64;
+	box->right = 0xe4;
+	box->bottom = 0x7e;
+	Button* button = &screen->more_civs_button;
+	button_create(button, gaddr<const char>(nullptr), 0x16, box->left, box->top, box->right - box->left, box->bottom - box->top, self, 0u);
+	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &civ3::art_assets::advisor_button_sprites()[k];
+	civ3::engine::surface_set_font(&button->control.form.surface, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
+	civ3::cast<Window*>(button)->refresh();
+	button_set_text(&button->control, screen->labels[44].ptr().as<const char>());
+	button_set_tooltip(button, screen->labels[45].ptr().as<const char>());
 	show_button(button, false);
 
 	// The players it compares (0x5d8, eight, -1 for none), each with two
@@ -877,27 +879,27 @@ bool foreign_advisor_show(Advisor self) {
 	// the game or not met dropped, and those listed twice; the flags of the
 	// empty places cleared; and, where a player met is not listed, the
 	// empty places filled with those, in order.
-	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
-	const ForeignRecord record = screen.record();
-	const auto slot = [&](uint32_t k) { return record.compared()[k]; };
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
-	const auto met = [&](int32_t p) { return (player(me()).contact()[p] & 1) != 0; };
-	if (const int32_t first = slot(0).get(); first != -1 && first != me()) {
+	const auto me = [&] { return civ3::the_main_screen().screen_player; };
+	ForeignRecord* record = &screen->record;
+	const auto slot = [&](uint32_t k) -> auto& { return record->compared[static_cast<int32_t>(k)]; };
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
+	const auto met = [&](int32_t p) { return (player(me())->contact[p] & 1) != 0; };
+	if (const int32_t first = slot(0); first != -1 && first != me()) {
 		for (uint32_t k = 0; k < 8; ++k) {
-			if (slot(k).get() != me()) continue;
+			if (slot(k) != me()) continue;
 			slot(k) = first;
-			record.compared_flags()[k] = record.compared_flags()[0].get();
-			screen.spoken()[k] = screen.spoken()[0].get();
+			record->compared_flags[k] = record->compared_flags[0];
+			screen->spoken[k] = screen->spoken[0];
 			break;
 		}
 	}
 	slot(0) = me();
 	for (uint32_t k = 0; k < 8; ++k) {
-		const int32_t p = slot(k).get();
+		const int32_t p = slot(k);
 		if (p < 0 || !in_game(p) || (!met(p) && p != me())) slot(k) = -1;
 	}
 	for (uint32_t k = 0, seen = 0; k < 8; ++k) {
-		const int32_t p = slot(k).get();
+		const int32_t p = slot(k);
 		if (p == -1) continue;
 		const uint32_t bit = 1u << (p & 31);
 		if (seen & bit)
@@ -906,18 +908,18 @@ bool foreign_advisor_show(Advisor self) {
 			seen |= bit;
 	}
 	for (uint32_t k = 0; k < 8; ++k) {
-		const int32_t p = slot(k).get();
+		const int32_t p = slot(k);
 		if (p != -1) {
 			if (in_game(p)) continue;
 			slot(k) = -1;
 		}
-		record.compared_flags()[k] = 0;
-		screen.spoken()[k] = 0;
+		record->compared_flags[k] = 0;
+		screen->spoken[k] = 0;
 	}
-	const auto listable = [&](int32_t p) { return in_game(p) && player(p).id() != 0 && p != me() && met(p); };
+	const auto listable = [&](int32_t p) { return in_game(p) && player(p)->id != 0 && p != me() && met(p); };
 	const auto listed = [&](int32_t p) {
 		for (uint32_t k = 0; k < 8; ++k)
-			if (slot(k).get() == p) return true;
+			if (slot(k) == p) return true;
 		return false;
 	};
 	bool complete = true;
@@ -927,7 +929,7 @@ bool foreign_advisor_show(Advisor self) {
 		for (int32_t p = 0; p < 32; ++p) {
 			if (!listable(p) || listed(p)) continue;
 			for (uint32_t k = 0; k < 8; ++k)
-				if (slot(k).get() == -1) {
+				if (slot(k) == -1) {
 					slot(k) = p;
 					break;
 				}
@@ -940,23 +942,23 @@ bool foreign_advisor_show(Advisor self) {
 	for (const auto& g : groups) {
 		uint32_t index = 0;
 		for (int32_t y = 0x149; y < g.end; y += 0x21, ++index) {
-			const CheckBox checkbox = screen.check_boxes()[g.first + index];
+			CheckBox* checkbox = &screen->check_boxes[static_cast<int32_t>(g.first + index)];
 			civ3::ui::check_box_reset(checkbox);
-			civ3::ui::list_part_set_bounds(checkbox.base(), 0x2e9, y, 0x1c, 0x23, 0);
+			civ3::ui::list_part_set_bounds(checkbox->base(), 0x2e9, y, 0x1c, 0x23, 0);
 			civ3::ui::check_box_set_text(checkbox, ::civ3::source_literals::str_none.ptr(), 0, 1);
-			checkbox.base().attach_to(screen.form().window(), 0x2e9, y, 0x1000120);
-			show_button(checkbox.window(), record.mode().get() == g.mode);
-			civ3::ui::check_box_set_checked(checkbox, g.mode == 0 ? record.mode_0_boxes()[index].get() : record.mode_1_boxes()[index].get());
+			checkbox->base()->attach_to(&screen->form()->window, 0x2e9, y, 0x1000120);
+			show_button(checkbox->window(), record->mode == g.mode);
+			civ3::ui::check_box_set_checked(checkbox, g.mode == 0 ? record->mode_0_boxes[static_cast<int32_t>(index)] : record->mode_1_boxes[static_cast<int32_t>(index)]);
 		}
 	}
-	const ScrollBar bar = screen.deals_bar();
-	civ3::ui::scroll_bar_create(bar, 0x3bd, 0x155, 0x14, 0xb2, self.ptr().as<Window>(), 0, 0);
+	ScrollBar* bar = &screen->deals_bar;
+	civ3::ui::scroll_bar_create(bar, 0x3bd, 0x155, 0x14, 0xb2, civ3::cast<Window*>(self), 0, 0);
 	show_button(bar, false);
 	announce(self, 0x15);
-	self.kind();
-	foreign_advisor_arrange(self.as<ForeignAdvisor>());
-	self.as<Window>().refresh();
-	const bool result = screen.in_diplomacy().get() == 0;
+	self->kind();
+	foreign_advisor_arrange(civ3::cast<ForeignAdvisor*>(self));
+	civ3::cast<Window*>(self)->refresh();
+	const bool result = screen->in_diplomacy == 0;
 	destruct_reader(reader);
 	civ3::engine::surface_destruct(surface);
 	return result;

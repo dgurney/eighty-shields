@@ -16,7 +16,7 @@ namespace civ3 {
 namespace fighter {
 // The battle cleared (0x004a0ea0): no units, no animations, no directions,
 // and every place -1. It gives it back.
-Fighter construct(Fighter f);
+Fighter* construct(Fighter* f);
 } // namespace fighter
 
 namespace map {
@@ -25,19 +25,19 @@ namespace map {
 // changes to (Tile::forest for clearing a jungle or a marsh, Tile::any for
 // clearing a forest or a jungle's), as biq::WorkerJob::Job numbers the jobs.
 // Its callers read nothing of eax, which the original leaves at the index.
-void construct_job(MapJob job, int32_t index);
+void construct_job(MapJob* job, int32_t index);
 // The map the tiles' methods ask (globals::tile_map, 0x005ea600). It gives
 // the map back.
-Map set_tile_map(Map map);
+Map* set_tile_map(Map* map);
 // The map's base built (0x005f3a80): every world setting 1 and the world's
 // size 2, no tiles, regions or resource counts, a 100 by 100 map, a
 // civilization distance of 1 and 8 civilizations (each through clamp_int to
 // the setup's bounds), the wrap flags 5, no start locations, the worker
 // jobs' records, and the tiles' map set to it. It gives it back.
-Map construct_base(Map map);
+Map* construct_base(Map* map);
 // The map built (0x005d8990): its base, its DataIO ("WRLD"), its list of
 // landmasses empty, its renderer and no landmasses. It gives it back.
-Map construct(Map map);
+Map* construct(Map* map);
 } // namespace map
 
 namespace scenario {
@@ -45,41 +45,41 @@ namespace scenario {
 int32_t static_init();
 void static_destroy();
 // VER#'s title (0x0059b5a0), as strncpy keeps its first 63 bytes.
-void set_title(BiqVersion version, gaddr<const char> title);
+void set_title(BiqVersion* version, gaddr<const char> title);
 // The BIQ data built (0x00593f40): its DataIO ("BIC "), no sections loaded,
 // an empty VER# of version 12.8, GAME and RULE built, the scenario's
 // temporary files removed, no folder, file, path or rules file, every
 // section's array null, and then reset by scenario_set_up. It gives it back.
-Scenario construct_base(Scenario s);
+Scenario* construct_base(Scenario* s);
 // The global object built (0x004c92d0): the BIQ data, the battle and the
 // map, the whole object's vtable and no explosions' palette. It gives it
 // back.
-Scenario construct(Scenario s);
+Scenario* construct(Scenario* s);
 // Its destructor (0x004c9500), which only the game's own exit reaches
 // (static_destroy, through atexit): the map's renderer, landmasses, DataIO
 // and base, then the BIQ data's reset, its temporary files removed, RULE's
 // and GAME's ends and its DataIO's.
-void destruct(Scenario s);
+void destruct(Scenario* s);
 // The BIQ data's destructor (0x004c9340), which the destructor inlines: the
 // BIQ data's reset, its temporary files removed, RULE's and GAME's ends and
 // its DataIO's; and the deleting destructors of the BIQ data (0x004c94c0)
 // and of the whole object (0x004c94e0), slot 0 of their vtables.
-void base_destruct(Scenario s);
-Scenario base_delete(Scenario s, uint32_t flags);
-Scenario scalar_deleting_destructor(Scenario s, uint32_t flags);
+void base_destruct(Scenario* s);
+Scenario* base_delete(Scenario* s, uint32_t flags);
+Scenario* scalar_deleting_destructor(Scenario* s, uint32_t flags);
 // The game's run (0x004c9170), WinMain's once the engine is up: the screen's
 // size kept, the start-up (scenario_start_up) and, unless it failed, the
 // game's loop from `quick_start`; then the interface's art and texts freed,
 // the main screen's scroll speed saved, the map emptied and the explosions'
 // palette freed.
-void run(Scenario s, int32_t width, int32_t height, int32_t quick_start);
+void run(Scenario* s, int32_t width, int32_t height, int32_t quick_start);
 // A section's record by its tag and index (civ3/game/scenario_records.cpp):
 // its address to `out` (none past the count or for an index below 0), and
 // the section's count (1 for a section of one record, -1 for an unknown
 // tag).
-int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out);
+int32_t record(Scenario* s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out);
 // A start location added at the end of the scenario's, a copy of `from`.
-void add_start_location(Scenario s, gaddr<biq::StartLocation> from);
+void add_start_location(Scenario* s, biq::StartLocation* from);
 } // namespace scenario
 
 } // namespace civ3

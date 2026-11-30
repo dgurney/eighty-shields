@@ -20,8 +20,8 @@ public:
 
 	template <size_t N> TextSpill& into(FixedString<N>& field) { return into(field.data(), N); }
 	// A number's bytes as the text reaches them, the rest of it kept.
-	template <class T> TextSpill& into(Field<T> field) {
-		T value = field.get();
+	template <class T> TextSpill& into(T& field) {
+		T value = field;
 		char bytes[sizeof(T)];
 		std::memcpy(bytes, &value, sizeof(T));
 		into(bytes, sizeof(T));

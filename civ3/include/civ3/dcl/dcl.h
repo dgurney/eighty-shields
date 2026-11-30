@@ -30,7 +30,7 @@ using Write = Code<uint32_t(gaddr<const uint8_t>, gaddr<const uint32_t>, gaddr<d
 // it, and the matches are found through a hash of each pair of bytes:
 // pair_offsets holds the window offsets of the pairs, grouped by hash, and
 // pair_index the start of each hash's group.
-struct ImplodeWorkLayout {
+struct ImplodeWork {
 	uint32_t distance;                 // 0x0000, of find_rep's match, less one
 	uint32_t out_bytes;                // 0x0004, the whole bytes in out_buf
 	uint32_t out_bits;                 // 0x0008, the bits in the byte after them
@@ -53,9 +53,6 @@ struct ImplodeWorkLayout {
 	uint8_t out_buf[0x802];            // 0x1fca
 	uint8_t window[0x2204];            // 0x27cc, the dictionary, then the data read
 	uint16_t pair_offsets[0x2204];     // 0x49d0, window offsets
-};
-struct ImplodeWork : View<ImplodeWork, ImplodeWorkLayout> {
-	using View::View;
 	CIV3_FIELDS(distance, out_bytes, out_bits, dict_bits, dict_mask, mode, dict_size, dist_bits, dist_codes,
 	            code_bits, codes, param, read_buf, write_buf, next, pair_index, out_buf, window, pair_offsets)
 };
@@ -63,7 +60,7 @@ struct ImplodeWork : View<ImplodeWork, ImplodeWorkLayout> {
 // explode's work buffer, 0x3134 bytes. The decoding tables take the low
 // bits of the bit buffer (the next bits of the input, least significant
 // first) to the code they start.
-struct ExplodeWorkLayout {
+struct ExplodeWork {
 	uint32_t pad0;                     // 0x0000
 	uint32_t mode;                     // 0x0004, dcl::binary or dcl::ascii
 	uint32_t out_pos;                  // 0x0008, in out_buf
@@ -89,9 +86,6 @@ struct ExplodeWorkLayout {
 	uint8_t len_bits[0x10];            // 0x30f4
 	uint8_t ex_len_bits[0x10];         // 0x3104, the extra bits of each length code
 	uint16_t len_base[0x10];           // 0x3114
-};
-struct ExplodeWork : View<ExplodeWork, ExplodeWorkLayout> {
-	using View::View;
 	CIV3_FIELDS(mode, out_pos, dict_bits, dict_mask, bit_buf, extra_bits, in_pos, in_bytes, param, read_buf,
 	            write_buf, out_buf, in_buf, dist_pos_codes, length_codes, ascii_codes, ascii_codes_4, ascii_codes_6,
 	            ascii_codes_8, ascii_bits, dist_bits, len_bits, ex_len_bits, len_base)
@@ -100,7 +94,7 @@ struct ExplodeWork : View<ExplodeWork, ExplodeWorkLayout> {
 } // namespace civ3
 
 namespace civ3::dcl {
-uint32_t implode(Read read, Write write, ImplodeWork work, gaddr<dcl::Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size);
-uint32_t explode(Read read, Write write, ExplodeWork work, gaddr<dcl::Param> param);
+uint32_t implode(Read read, Write write, ImplodeWork* work, gaddr<dcl::Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size);
+uint32_t explode(Read read, Write write, ExplodeWork* work, gaddr<dcl::Param> param);
 } // namespace civ3::dcl
 

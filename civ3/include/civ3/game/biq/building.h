@@ -9,7 +9,7 @@
 
 namespace civ3::biq {
 
-struct BuildingLayout {
+struct Building {
 	uint32_t unread;                   // 0x000, the record's length, then what is left of it
 	FixedString<64> description;       // 0x004
 	FixedString<32> name;              // 0x044
@@ -48,48 +48,6 @@ struct BuildingLayout {
 	int32_t format;                    // 0x104, the record's: Building::current_format once read
 	int32_t unit_produced;             // 0x108, a PRTO record, or -1
 	int32_t unit_frequency;            // 0x10c
-};
-static_assert(offsetof(BuildingLayout, description) == 0x004);
-static_assert(offsetof(BuildingLayout, name) == 0x044);
-static_assert(offsetof(BuildingLayout, civilopedia) == 0x064);
-static_assert(offsetof(BuildingLayout, doubles_happiness_of) == 0x084);
-static_assert(offsetof(BuildingLayout, gain_in_every_city) == 0x088);
-static_assert(offsetof(BuildingLayout, gain_on_continent) == 0x08c);
-static_assert(offsetof(BuildingLayout, required_building) == 0x090);
-static_assert(offsetof(BuildingLayout, cost) == 0x094);
-static_assert(offsetof(BuildingLayout, culture) == 0x098);
-static_assert(offsetof(BuildingLayout, bombard_defence) == 0x09c);
-static_assert(offsetof(BuildingLayout, naval_bombard_defence) == 0x0a0);
-static_assert(offsetof(BuildingLayout, defence_bonus) == 0x0a4);
-static_assert(offsetof(BuildingLayout, naval_defence_bonus) == 0x0a8);
-static_assert(offsetof(BuildingLayout, maintenance) == 0x0ac);
-static_assert(offsetof(BuildingLayout, happy_all_cities) == 0x0b0);
-static_assert(offsetof(BuildingLayout, happy) == 0x0b4);
-static_assert(offsetof(BuildingLayout, unhappy_all_cities) == 0x0b8);
-static_assert(offsetof(BuildingLayout, unhappy) == 0x0bc);
-static_assert(offsetof(BuildingLayout, required_building_count) == 0x0c0);
-static_assert(offsetof(BuildingLayout, air_power) == 0x0c4);
-static_assert(offsetof(BuildingLayout, naval_power) == 0x0c8);
-static_assert(offsetof(BuildingLayout, pollution) == 0x0cc);
-static_assert(offsetof(BuildingLayout, production) == 0x0d0);
-static_assert(offsetof(BuildingLayout, required_government) == 0x0d4);
-static_assert(offsetof(BuildingLayout, spaceship_part) == 0x0d8);
-static_assert(offsetof(BuildingLayout, required_tech) == 0x0dc);
-static_assert(offsetof(BuildingLayout, obsolete_by) == 0x0e0);
-static_assert(offsetof(BuildingLayout, required_resources) == 0x0e4);
-static_assert(offsetof(BuildingLayout, flags) == 0x0ec);
-static_assert(offsetof(BuildingLayout, characteristics) == 0x0f0);
-static_assert(offsetof(BuildingLayout, small_wonder_flags) == 0x0f4);
-static_assert(offsetof(BuildingLayout, wonder_flags) == 0x0f8);
-static_assert(offsetof(BuildingLayout, armies_required) == 0x0fc);
-static_assert(offsetof(BuildingLayout, flavours) == 0x100);
-static_assert(offsetof(BuildingLayout, format) == 0x104);
-static_assert(offsetof(BuildingLayout, unit_produced) == 0x108);
-static_assert(offsetof(BuildingLayout, unit_frequency) == 0x10c);
-static_assert(sizeof(BuildingLayout) == 0x110);
-
-struct Building : View<Building, BuildingLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("BLDG");
 	CIV3_FIELDS(unread, description, name, civilopedia, doubles_happiness_of, gain_in_every_city, gain_on_continent,
 	            required_building, cost, culture, bombard_defence, naval_bombard_defence, defence_bonus,
@@ -180,17 +138,55 @@ struct Building : View<Building, BuildingLayout> {
 	// treasury_earns_5_percent).
 	static constexpr uint32_t treasury_interest = 1u << 3;
 };
+static_assert(offsetof(Building, description) == 0x004);
+static_assert(offsetof(Building, name) == 0x044);
+static_assert(offsetof(Building, civilopedia) == 0x064);
+static_assert(offsetof(Building, doubles_happiness_of) == 0x084);
+static_assert(offsetof(Building, gain_in_every_city) == 0x088);
+static_assert(offsetof(Building, gain_on_continent) == 0x08c);
+static_assert(offsetof(Building, required_building) == 0x090);
+static_assert(offsetof(Building, cost) == 0x094);
+static_assert(offsetof(Building, culture) == 0x098);
+static_assert(offsetof(Building, bombard_defence) == 0x09c);
+static_assert(offsetof(Building, naval_bombard_defence) == 0x0a0);
+static_assert(offsetof(Building, defence_bonus) == 0x0a4);
+static_assert(offsetof(Building, naval_defence_bonus) == 0x0a8);
+static_assert(offsetof(Building, maintenance) == 0x0ac);
+static_assert(offsetof(Building, happy_all_cities) == 0x0b0);
+static_assert(offsetof(Building, happy) == 0x0b4);
+static_assert(offsetof(Building, unhappy_all_cities) == 0x0b8);
+static_assert(offsetof(Building, unhappy) == 0x0bc);
+static_assert(offsetof(Building, required_building_count) == 0x0c0);
+static_assert(offsetof(Building, air_power) == 0x0c4);
+static_assert(offsetof(Building, naval_power) == 0x0c8);
+static_assert(offsetof(Building, pollution) == 0x0cc);
+static_assert(offsetof(Building, production) == 0x0d0);
+static_assert(offsetof(Building, required_government) == 0x0d4);
+static_assert(offsetof(Building, spaceship_part) == 0x0d8);
+static_assert(offsetof(Building, required_tech) == 0x0dc);
+static_assert(offsetof(Building, obsolete_by) == 0x0e0);
+static_assert(offsetof(Building, required_resources) == 0x0e4);
+static_assert(offsetof(Building, flags) == 0x0ec);
+static_assert(offsetof(Building, characteristics) == 0x0f0);
+static_assert(offsetof(Building, small_wonder_flags) == 0x0f4);
+static_assert(offsetof(Building, wonder_flags) == 0x0f8);
+static_assert(offsetof(Building, armies_required) == 0x0fc);
+static_assert(offsetof(Building, flavours) == 0x100);
+static_assert(offsetof(Building, format) == 0x104);
+static_assert(offsetof(Building, unit_produced) == 0x108);
+static_assert(offsetof(Building, unit_frequency) == 0x10c);
+static_assert(sizeof(Building) == 0x110);
 
 namespace building {
 
 uint32_t civilopedia_kind(uint32_t index);
 
-uint32_t init(Building b);
-int32_t read(Building b, gaddr<CrtFile> file);
+uint32_t init(Building* b);
+int32_t read(Building* b, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Building b, gaddr<CrtFile> file);
+int32_t write(Building* b, gaddr<CrtFile> file);
 
 } // namespace building
 

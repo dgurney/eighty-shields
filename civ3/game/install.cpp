@@ -2,7 +2,7 @@
 // (civ3/include/civ3/game/install.h).
 //
 // The original reads Min_Install under HKLM\SOFTWARE\Infogrames
-// Interactive\Civilization III, which only a CD install sets; where it is
+// Interactive\Civilization* III, which only a CD install sets; where it is
 // set, the victory movies and the era music are looked for on a CD, found by
 // a scan of the drives (0x0054c950). The GOG install does not set it, and
 // the remaster is never a minimal install, so nothing reaches the scan,
@@ -53,7 +53,7 @@ bool civ3::install::startup_init() {
 		crt::_mkdir(folder);
 	civ3::no_game_running() = 1;
 	const gaddr<char> version =
-		paths::scenario_resolve(the_scenario(), ::civ3::source_literals::str_version_txt.ptr(), true);
+		paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_version_txt.ptr(), true);
 	civ3::engine::text_open(version, ::source_literals::str_language_key.ptr());
 	civ3::engine::text_read_line();
 	const uint32_t language = civ3::engine::text_read_number();

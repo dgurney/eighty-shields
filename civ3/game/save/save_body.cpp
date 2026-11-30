@@ -81,15 +81,15 @@ using civ3::Unit;
 // A list emptied as the original inlines id_list_clear(0): its free list and
 // last cleared, then where it has slots each one freed and its object, if
 // any, deleted through its item (the item's scalar deleting destructor).
-void clear(const IdList& list) {
-	list.free_head() = -1;
-	list.free_count() = 0;
-	list.last() = -1;
-	if (!list.slots().get()) return;
-	for (int32_t i = 0; i < list.capacity(); ++i) {
-		list.slots()[i].next_free() = -1;
-		if (const civ3::IdItem item(list.slots()[i].item()); item) item.delete_with(1);
-		list.slots()[i].item() = 0;
+void clear(IdList* list) {
+	list->free_head = -1;
+	list->free_count = 0;
+	list->last = -1;
+	if (!list->slots) return;
+	for (int32_t i = 0; i < list->capacity; ++i) {
+		list->slots[i].next_free = -1;
+		if (civ3::IdItem* item(list->slots[i].item); item) item->delete_with(1);
+		list->slots[i].item = 0;
 	}
 }
 
@@ -124,7 +124,7 @@ struct Records {
 		return n != 0;
 	}
 	// DataIO's serialize(write, bytes) of a static object.
-	bool serialize(DataIO record) {
+	bool serialize(DataIO* record) {
 		return add(civ3::engine::dataio_serialize(record, write, here()));
 	}
 	// The message log's progress bar, a step of a load's.
@@ -133,10 +133,10 @@ struct Records {
 	}
 	// Each object of a list by id written (its vtable's write), by its slots
 	// in turn as far as its last, which each write could change.
-	bool write_list(IdList list) {
-		for (int32_t id = 0; id <= list.last(); ++id)
-			if (const DataIO object = list.at_address<DataIO>(list.object(id)))
-				if (!add(object.write(here()))) return false;
+	bool write_list(IdList* list) {
+		for (int32_t id = 0; id <= list->last; ++id)
+			if (DataIO* object = civ3::cast<DataIO*>(list->object(id)))
+				if (!add(object->write(here()))) return false;
 		return true;
 	}
 	// `count` objects read into a list (emptied before): each one allocated
@@ -144,27 +144,27 @@ struct Records {
 	// vtable the original then calls through), read (its vtable's read) and
 	// put in the list at the id its record gives; `each` then sees it.
 	template <class Object, class Make, class Each>
-	bool read_list(IdList list, const civ3::Field<int32_t>& count, Make make, Each each) {
+	bool read_list(IdList* list, int32_t& count, Make make, Each each) {
 		for (int32_t i = 0; i < count; ++i) {
-			const Object block(civ3::crt::operator_new(sizeof(typename Object::Layout)).template as<Object>());
-			const Object object = block ? make(block) : Object::none();
-			if (!add(object.io().read(here()))) return false;
-			civ3::id_list::put(list, object.id(), object.ptr());
+			Object* block = civ3::cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
+			Object* object = block ? make(block) : nullptr;
+			if (!add(object->io.read(here()))) return false;
+			civ3::id_list::put(list, object->id, object);
 			each(object);
 		}
 		progress();
 		return true;
 	}
 	// The same into a list emptied first.
-	template <class Object, class Make> bool read_list(IdList list, const civ3::Field<int32_t>& count, Make make) {
+	template <class Object, class Make> bool read_list(IdList* list, int32_t& count, Make make) {
 		clear(list);
-		return read_list<Object>(list, count, make, [](Object) {});
+		return read_list<Object>(list, count, make, [](Object*) {});
 	}
 };
 
 // A constructor that returns the object.
 template <auto Construct> auto constructed() {
-	return [](civ3::MapBuilding building) { return Construct(building); };
+	return [](civ3::MapBuilding* building) { return Construct(building); };
 }
 
 // GAME's save_nonce from rand(): its remainder by 1024 as the original's
@@ -173,72 +173,72 @@ int32_t nonce(uint32_t r) { return (static_cast<int32_t>(r) % 1024) & 0xffff; }
 
 // A player's unit count, which a corrupt save leaves below 0, given to the
 // game's count and cleared, with the debug string.
-void fix_unit_count(const Player& p) {
-	if (p.unit_count() >= 0) return;
+void fix_unit_count(Player* p) {
+	if (p->unit_count >= 0) return;
 	platform::process::debug_output(civ3::host_text(::source_literals::str_fixing_corrupt_save.ptr()));
-	const int32_t n = p.unit_count();
-	p.unit_count() = 0;
-	civ3::the_game().unit_count() += n < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n;
+	const int32_t n = p->unit_count;
+	p->unit_count = 0;
+	civ3::the_game().unit_count += n < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n;
 }
 
 // A unit just read: on its tile's chain, its animation's art loaded, its
 // animation placed on its tile where it has holds_art set, and its state
 // moved to the current numbering in an older save.
-void place_unit(const Unit& u, Unit& selected) {
-	const civ3::Map map = civ3::the_map();
+void place_unit(Unit* u, Unit*& selected) {
+	civ3::Map* map = &civ3::the_map();
 	// The tile's index as map_tile_at computes it; the original asks
 	// map_tile for it twice, once for get_unit and once for the field.
-	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
-	const uint32_t index = (half_width * static_cast<uint32_t>(u.y()) + ((static_cast<uint32_t>(u.x()) & 0xffff) >> 1)) & 0xffff;
-	const civ3::Tile tile = civ3::map::tile(map, static_cast<int32_t>(index));
+	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
+	const uint32_t index = (half_width * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xffff) >> 1)) & 0xffff;
+	civ3::Tile* tile = civ3::map::tile(map, static_cast<int32_t>(index));
 	civ3::tile_units::enter(u, tile);
-	const int32_t owner = u.owner();
-	civ3::units::animation_path(civ3::the_scenario(), u, civ3::player(owner).era(), civ3::temp_str().ptr(), owner);
-	const civ3::Animation a = u.animation();
-	civ3::engine::unit_art_load_animation(civ3::the_unit_art(), civ3::temp_str().ptr(), a, u.owner(), 0xffffffff, 1, true);
-	if (a.holds_art()) {
-		const int32_t x = u.x(), y = u.y();
-		a.tile_y() = y;
-		a.tile_x() = x;
+	const int32_t owner = u->owner;
+	civ3::units::animation_path(&civ3::the_scenario(), u, civ3::player(owner)->era, civ3::temp_str().ptr(), owner);
+	civ3::Animation* a = &u->animation;
+	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), civ3::temp_str().ptr(), a, u->owner, 0xffffffff, 1, true);
+	if (a->holds_art) {
+		const int32_t x = u->x, y = u->y;
+		a->tile_y = y;
+		a->tile_x = x;
 		civ3::engine::animation_set_position(a, static_cast<int32_t>(static_cast<uint32_t>(x) << pixels_x_shift) / 2, static_cast<int32_t>(static_cast<uint32_t>(y) << pixels_y_shift) / 2);
 		civ3::engine::animation_hold_position(a);
-		a.object().set(u.ptr());
+		a->object = u;
 	}
-	if (civ3::save_minor() < first_minor_with_new_states && u.state() >= first_moved_state)
-		u.state() += moved_states_by;
-	if (u.selected()) selected = u;
+	if (civ3::save_minor() < first_minor_with_new_states && u->state >= first_moved_state)
+		u->state += moved_states_by;
+	if (u->selected) selected = u;
 }
 
 // The units emptied before the load's: the animator's, the unit list's and
 // the tiles' chains (whose slots the original takes as there).
 void empty_units() {
 	civ3::game::the_interface().reset_animations();
-	clear(civ3::the_unit_list());
-	const civ3::TileUnits chains = civ3::the_tile_units();
-	chains.free_head() = -1;
-	chains.free_count() = 0;
-	chains.last() = -1;
-	for (int32_t i = 0; i < chains.capacity(); ++i) {
-		chains.slots()[i].next() = -1;
-		chains.slots()[i].unit() = 0;
+	clear(&civ3::the_unit_list());
+	civ3::TileUnits* chains = &civ3::the_tile_units();
+	chains->free_head = -1;
+	chains->free_count = 0;
+	chains->last = -1;
+	for (int32_t i = 0; i < chains->capacity; ++i) {
+		chains->slots[i].next = -1;
+		chains->slots[i].unit = 0;
 	}
 	civ3::game::deferred_deletions_flush();
-	civ3::game::the_interface().select_unit(Unit::none(), 0u);
+	civ3::game::the_interface().select_unit(nullptr, 0u);
 }
 
 } // namespace
 
 uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	Records r{at, write};
-	const Game game = the_game();
-	const auto world = [&] { return r.serialize(the_map().world_record()); };
+	Game* game = &the_game();
+	const auto world = [&] { return r.serialize(&the_map().world_record); };
 	if (!write) civ3::game::deferred_deletions_flush();
-	if (!r.serialize(the_scenario().io())) return 0;
+	if (!r.serialize(&the_scenario().io)) return 0;
 	if (write)
-		game.save_nonce() = nonce(civ3::crt::rand());
+		game->save_nonce = nonce(civ3::crt::rand());
 	else
 		r.progress();
-	if (!r.serialize(game.io())) return 0;
+	if (!r.serialize(&game->io)) return 0;
 	r.progress();
 	if (!r.serialize(civ3::game::the_interface().console_record())) return 0;
 	r.progress();
@@ -247,8 +247,8 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		r.progress();
 	}
 	for (uint32_t i = 0; i < Player::count; ++i) {
-		const Player p = player(i);
-		if (!r.serialize(p.io())) return 0;
+		Player* p = player(i);
+		if (!r.serialize(&p->io)) return 0;
 		fix_unit_count(p);
 	}
 	r.progress();
@@ -256,30 +256,30 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		if (!world()) return 0;
 		r.progress();
 	}
-	Unit selected = Unit::none();
+	Unit* selected = nullptr;
 	if (write) {
-		if (!r.write_list(the_unit_list()) || !r.write_list(the_city_list()) ||
-		    !r.write_list(civ3::the_colony_list()))
+		if (!r.write_list(&the_unit_list()) || !r.write_list(&the_city_list()) ||
+		    !r.write_list(&civ3::the_colony_list()))
 			return 0;
 	} else {
 		// The units' list is emptied with the animator's and the tiles' chains.
 		empty_units();
-		const auto place = [&](Unit unit) { place_unit(unit, selected); };
-		const auto make_unit = [&](Unit unit) {
+		const auto place = [&](Unit* unit) { place_unit(unit, selected); };
+		const auto make_unit = [&](Unit* unit) {
 			units::construct_base(unit);
-			unit.io().vtable() = CIV3_VTABLE(unit_vtable);
-			unit.item_vtable() = CIV3_VTABLE(unit_item_vtable);
+			unit->io.vtable = CIV3_VTABLE(unit_vtable);
+			unit->item_vtable = CIV3_VTABLE(unit_item_vtable);
 			return unit;
 		};
-		const auto make_city = [&](City city) {
+		const auto make_city = [&](City* city) {
 			game::city_base_construct(city);
-			city.io().vtable() = CIV3_VTABLE(city_vtable);
-			city.item_vtable() = CIV3_VTABLE(city_item_vtable);
+			city->io.vtable = CIV3_VTABLE(city_vtable);
+			city->item_vtable = CIV3_VTABLE(city_item_vtable);
 			return city;
 		};
-		if (!r.read_list<Unit>(the_unit_list(), game.unit_count(), make_unit, place) ||
-		    !r.read_list<City>(the_city_list(), game.city_count(), make_city) ||
-		    !r.read_list<MapBuilding>(civ3::the_colony_list(), game.colony_count(),
+		if (!r.read_list<Unit>(&the_unit_list(), game->unit_count, make_unit, place) ||
+		    !r.read_list<City>(&the_city_list(), game->city_count, make_city) ||
+		    !r.read_list<MapBuilding>(&civ3::the_colony_list(), game->colony_count,
 		                 constructed<game::colony_construct>()))
 			return 0;
 	}
@@ -295,25 +295,25 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		}
 	}
 	for (uint32_t i = 0; i < Palace::count; ++i) {
-		const Palace p = civ3::the_palaces()[i];
+		Palace* p = &civ3::the_palaces()[i];
 		if (!write) civ3::palaces::reset(p);
-		const DataIO record = p.as<DataIO>();
+		DataIO* record = civ3::cast<DataIO*>(p);
 		if (!r.add(write ? engine::dataio_write(record, r.here())
 		                 : engine::dataio_read(record, r.here()))) return 0;
 	}
-	const Tutorial tutorial = the_tutorial();
+	Tutorial* tutorial = &the_tutorial();
 	if (write) {
-		if (!r.add(static_cast<uint32_t>(history::write(civ3::the_history(), r.here())))) return 0;
-		if (!r.add(civ3::engine::dataio_write(tutorial.as<civ3::DataIO>(), r.here()))) return 0;
+		if (!r.add(static_cast<uint32_t>(history::write(&civ3::the_history(), r.here())))) return 0;
+		if (!r.add(civ3::engine::dataio_write(civ3::cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
 	} else {
 		civ3::game::the_interface().reset_palace_view();
 		r.progress();
-		civ3::game::history_clear(civ3::the_history());
-		if (!r.add(static_cast<uint32_t>(history::read(civ3::the_history(), r.here())))) return 0;
+		civ3::game::history_clear(&civ3::the_history());
+		if (!r.add(static_cast<uint32_t>(history::read(&civ3::the_history(), r.here())))) return 0;
 		r.progress();
-		if (!civ3::net::is_multiplayer() && tutorial.on()) tutorial::unload(tutorial);
-		if (!r.add(civ3::engine::dataio_read(tutorial.as<civ3::DataIO>(), r.here()))) return 0;
-		if (!civ3::net::is_multiplayer() && tutorial.on()) {
+		if (!civ3::net::is_multiplayer() && tutorial->on) tutorial::unload(tutorial);
+		if (!r.add(civ3::engine::dataio_read(civ3::cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
+		if (!civ3::net::is_multiplayer() && tutorial->on) {
 			tutorial::set_on(tutorial, false);
 			tutorial::load(tutorial);
 		}
@@ -321,34 +321,34 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	}
 	if (!r.serialize(civ3::game::the_interface().foreign_advisor_record())) return 0;
 	r.progress();
-	if (!r.serialize(the_replay().io())) return 0;
+	if (!r.serialize(&the_replay().io)) return 0;
 	r.progress();
 	const bool network = save_minor() >= first_minor_with_network;
-	if (network && !r.add(the_mp_object().queue().io().serialize_record(write, r.here())))
+	if (network && !r.add(the_mp_object().queue.io.serialize_record(write, r.here())))
 		return 0;
 	r.progress();
 	if (network) {
-		const uint32_t n = civ3::engine::dataio_serialize(the_mp_object().io(), static_cast<bool>(write), r.here());
+		const uint32_t n = civ3::engine::dataio_serialize(&the_mp_object().io, static_cast<bool>(write), r.here());
 		if (!n) return 0;
 		if (!write) {
-			Field<int32_t> rewound = civ3::the_mp_object().step();
+			int32_t& rewound = civ3::the_mp_object().step;
 			const auto v = static_cast<int32_t>(static_cast<uint32_t>(rewound) - mp_load_rewind);
 			rewound = v < 0 ? 0 : v;
 		}
 		r.add(n);
 	}
 	if (write)
-		return r.write_list(civ3::the_airbase_list()) && r.write_list(the_victory_location_list()) &&
-		               r.write_list(civ3::the_radar_tower_list()) && r.write_list(civ3::the_outpost_list())
+		return r.write_list(&civ3::the_airbase_list()) && r.write_list(&the_victory_location_list()) &&
+		               r.write_list(&civ3::the_radar_tower_list()) && r.write_list(&civ3::the_outpost_list())
 		           ? r.total
 		           : 0;
 	r.progress();
-	if (!r.read_list<MapBuilding>(civ3::the_airbase_list(), game.airbase_count(), constructed<game::airfield_construct>()) ||
-	    !r.read_list<MapBuilding>(the_victory_location_list(), game.victory_location_count(),
+	if (!r.read_list<MapBuilding>(&civ3::the_airbase_list(), game->airbase_count, constructed<game::airfield_construct>()) ||
+	    !r.read_list<MapBuilding>(&the_victory_location_list(), game->victory_location_count,
 	                 constructed<game::victory_location_construct>()) ||
-	    !r.read_list<MapBuilding>(civ3::the_radar_tower_list(), game.radar_tower_count(),
+	    !r.read_list<MapBuilding>(&civ3::the_radar_tower_list(), game->radar_tower_count,
 	                 constructed<game::radar_tower_construct>()) ||
-	    !r.read_list<MapBuilding>(civ3::the_outpost_list(), game.outpost_count(),
+	    !r.read_list<MapBuilding>(&civ3::the_outpost_list(), game->outpost_count,
 	                 constructed<game::outpost_construct>()))
 		return 0;
 	civ3::game::Interface& ui = civ3::game::the_interface();
@@ -356,55 +356,55 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	rebuild_trade_network();
 	ui.reset_screens();
 	r.progress();
-	if (!(game.flags() & Game::keep_random_state)) game.random().state() = platform::timer::milliseconds();
+	if (!(game->flags & Game::keep_random_state)) game->random.state = platform::timer::milliseconds();
 	if (selected) ui.select_unit(selected, 0u);
 	return r.total;
 }
 
 void civ3::save::rebuild_trade_network() {
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_building_trade_network.ptr()));
-	const Game game = the_game();
-	const auto in_game = [&](const Player& p) { return (game.player_bits() & (1u << (static_cast<uint32_t>(p.id()) & 31))) != 0; };
+	Game* game = &the_game();
+	const auto in_game = [&](Player* p) { return (game->player_bits & (1u << (static_cast<uint32_t>(p->id) & 31))) != 0; };
 	// Players 1 to 31: the barbarians have no network.
 	for (uint32_t i = 1; i < Player::count; ++i)
-		if (const Player p = player(i); in_game(p)) civ3::players::recompute_auto_improvements(p);
+		if (Player* p = player(i); in_game(p)) civ3::players::recompute_auto_improvements(p);
 	for (uint32_t i = 1; i < Player::count; ++i)
 		if (in_game(player(i)))
-			civ3::trade_net::recompute_player_connections(civ3::the_trade_net(), static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
-	civ3::trade_net::recompute_resources(civ3::the_trade_net(), true);
+			civ3::trade_net::recompute_player_connections(&civ3::the_trade_net(), static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
+	civ3::trade_net::recompute_resources(&civ3::the_trade_net(), true);
 }
 
-void civ3::tutorial::unload(Tutorial self) {
-	if (!self.on()) return;
+void civ3::tutorial::unload(Tutorial* self) {
+	if (!self->on) return;
 	for (uint32_t k = 0; k < 4; ++k) {
-		crt::operator_delete(self.texts()[k].get());
-		self.texts()[k] = 0;
+		crt::operator_delete(self->texts[k]);
+		self->texts[k] = 0;
 	}
-	self.on() = 0;
+	self->on = 0;
 }
 
-uint32_t civ3::tutorial::set_on(Tutorial self, bool on) {
-	if (on) return self.on() ? 0 : load(self);
+uint32_t civ3::tutorial::set_on(Tutorial* self, bool on) {
+	if (on) return self->on ? 0 : load(self);
 	unload(self);
 	return 0;
 }
 
-uint32_t civ3::tutorial::load(Tutorial self) {
+uint32_t civ3::tutorial::load(Tutorial* self) {
 	// The reader is a local of the original's frame, below its saved ebx;
 	// the reads go on below the three registers more it saves.
-	civ3::storage_t<TextReader> reader_storage{};
-	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader reader_storage{};
+	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::engine::text_reader_construct(reader);
 	const auto destruct = [&]() {
-		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 	};
-	if (self.on()) {
+	if (self->on) {
 		destruct();
 		return 0;
 	}
 	civ3::engine::text_reader_init(reader, 0x104);
-	const gaddr<char> path = paths::scenario_resolve(the_scenario(), ::civ3::image_strings::tutorial_file().get(), true);
+	const gaddr<char> path = paths::scenario_resolve(&the_scenario(), ::civ3::image_strings::tutorial_file(), true);
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, path, ::source_literals::str_variables.ptr())) != 0) {
 		destruct();
 		return 1;
@@ -413,11 +413,11 @@ uint32_t civ3::tutorial::load(Tutorial self) {
 		const char* const line = civ3::chars(engine::text_reader_read_line(reader));
 		const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
 		const civ3::gaddr<char> text = crt::operator_new(size).as<char>();
-		self.texts()[k] = text;
+		self->texts[k] = text;
 		std::memmove(civ3::chars(text), line, size);
 	}
 	civ3::engine::text_reader_close(reader);
-	self.on() = 1;
+	self->on = 1;
 	destruct();
 	return 0;
 }

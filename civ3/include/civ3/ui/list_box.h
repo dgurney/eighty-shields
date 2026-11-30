@@ -24,10 +24,10 @@ namespace civ3 {
 // box (list_part_set_bounds, list_part_set_fonts and list_set_normal_text_style take
 // it), and its rows. Its reset (list_part_reset) empties the rows and
 // sets the rest from its defaults.
-struct ListBoxBaseLayout {
+struct ListBoxBase {
 	vptr vtable;                       // 0x00, slot 4 attaches the box (list_box_attach)
-	embed<Arena> arena;                // 0x04, the rows' own, of allocation_bytes
-	gaddr<Arena> external_arena;       // 0x1c, an arena of the owner's for the rows (list_part_set_arena)
+	Arena arena;                // 0x04, the rows' own, of allocation_bytes
+	Arena* external_arena;       // 0x1c, an arena of the owner's for the rows (list_part_set_arena)
 	int32_t allocation_bytes;          // 0x20, the rows' arena's size; 0 for the heap, -1 for none set
 	// Its look (Look): which of its size it keeps and whether it tells its
 	// parent of a choice; 3 once its bounds are set.
@@ -61,8 +61,8 @@ struct ListBoxBaseLayout {
 	int32_t row_height;                // 0x6c
 	uint32_t background;               // 0x70, the colour the list box fills its window with (form_clear)
 	// The text's three fonts and styles, as the box's surface takes them
-	// (SurfaceLayout's).
-	gaddr<DrawingFont> fonts[3];       // 0x74
+	// (Surface's).
+	DrawingFont* fonts[3];       // 0x74
 	int32_t text_colors[3];            // 0x80
 	int32_t shadow_colors[3];          // 0x8c
 	int32_t shadow_dx[3];              // 0x98
@@ -73,14 +73,11 @@ struct ListBoxBaseLayout {
 	int32_t focus_color;               // 0xbc, of the dotted frame around the chosen row, or -1 for none
 	// The rows: each a name list's item of its text, whose node's id is
 	// the row's, and whose tag is its height in lines.
-	embed<NameList> rows;              // 0xc0
+	NameList rows;              // 0xc0
 	int32_t selected;                  // 0xf0, the selected row, or -1
 	int32_t hovered_row;               // 0xf4, written by mouse move (0x00618e3b), -1 for none
 	int32_t unknown_f8;                // 0xf8, the radio list's row the mouse was last over
-};
-struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
-	using View::View;
-	VptrField vfptr() const { return vtable(); }
+	Vtable& vfptr() { return vtable; }
 	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, top_margin,
 	            unknown_40, margin, gap, unknown_4c, column_count, most_column_rows, columns, column_rows,
 	            window_width, window_height, column_width, row_height, background, fonts, text_colors, shadow_colors,
@@ -95,16 +92,16 @@ struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	};
 
 	static constexpr uint32_t attach = 0x4;
-	CIV3_VIRTUAL(attach_to, attach, int32_t(Window, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(attach_to, attach, int32_t(Window*, int32_t, int32_t, uint32_t))
 
 	// The rows a step of the scroll bar moves by: a column's.
-	int32_t step() const { return columns() > 1 ? column_rows() : 1; }
+	int32_t step() const { return columns > 1 ? column_rows : 1; }
 };
 
 // A list box's callbacks of its rows, as it calls them.
-using ListRowDraw = Code<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>;
-using ListRowText = Code<uint32_t(Form, int32_t, int32_t, UiRect, gaddr<const char>)>;
-using ListRowBackground = Code<uint32_t(Form, int32_t, int32_t, UiRect)>;
+using ListRowDraw = Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>;
+using ListRowText = Code<uint32_t(Form*, int32_t, int32_t, UiRect*, gaddr<const char>)>;
+using ListRowBackground = Code<uint32_t(Form*, int32_t, int32_t, UiRect*)>;
 
 // The list box (constructor 0x00615ce0), 0x6d8 bytes with its
 // virtual bases: the form at 0x64 and the list's part at 0x5dc, which its
@@ -115,12 +112,12 @@ using ListRowBackground = Code<uint32_t(Form, int32_t, int32_t, UiRect)>;
 template <class Control> struct CompleteListControl {
 	Control control;
 	intptr_t form_displacement;
-	embed<Form> form;
+	Form form;
 	intptr_t part_displacement;
-	embed<ListBoxBase> part;
+	ListBoxBase part;
 };
 
-struct ListBoxFieldsLayout {
+struct ListBoxFields {
 	vptr vtable;                       // 0x00
 	vptr vbtable;                      // 0x04
 	uint8_t look;                      // 0x08, bit 0: the row under the mouse is selected
@@ -142,7 +139,7 @@ struct ListBoxFieldsLayout {
 	int32_t unknown_3c;                // 0x3c
 	int32_t unknown_40;                // 0x40, 0 from the scenario screen
 	gaddr<const char> unknown_44;      // 0x44, the sound of the mouse onto a row (a text)
-	gaddr<struct SurfaceFrame> frame;  // 0x48, nine sprites, the frame's pieces
+	struct SurfaceFrame* frame;  // 0x48, nine sprites, the frame's pieces
 	// The callbacks, cdecl, as the box calls them; one that reads fewer of
 	// the arguments is stored cast to them (Code::as), as the original's C
 	// casts store it.
@@ -153,21 +150,15 @@ struct ListBoxFieldsLayout {
 	Code<void(int32_t)> on_chosen;     // 0x5c, chosen row's id (0x006187e0), or null
 	// Fixed bases of a complete ListBox, used during teardown. Derived
 	// controls place their bases separately.
-};
-struct ListBoxFields : View<ListBoxFields, ListBoxFieldsLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y, top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row, draw_row_background, on_select, on_chosen)
 };
 
-struct ListBoxLayout {
-	embed<ListBoxFields> control;
+struct ListBox {
+	ListBoxFields control;
 	intptr_t form_displacement;
-	embed<Form> standalone_form;
+	Form standalone_form;
 	intptr_t part_displacement;
-	embed<ListBoxBase> standalone_part;
-};
-struct ListBox : View<ListBox, ListBoxLayout> {
-	using View::View;
+	ListBoxBase standalone_part;
 	// Slot zero reaches list_box_draw_row (0x00617540) on ListBox and DropList.
 	CIV3_VIRTUAL(draw_row, 0x00, void(int32_t))
 	CIV3_FIELDS(control, standalone_form, standalone_part)
@@ -177,9 +168,9 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	// `this` of the form's slots' bodies (civ3/ui/list_box_form.cpp), which a
 	// derived class's thunks give them at the same place from the box, and
 	// the attach's.
-	static constexpr uint32_t form_at = offsetof(Layout, standalone_form), base_at = offsetof(Layout, standalone_part);
-	static ListBox from_form(Form form) { return civ3::containing<ListBox>(form, form_at); }
-	static ListBox from_part(ListBoxBase part) { return civ3::containing<ListBox>(part, base_at); }
+	static const uint32_t form_at, base_at;
+	static ListBox* from_form(Form* form) { return civ3::containing<ListBox*>(form, form_at); }
+	static ListBox* from_part(ListBoxBase* part) { return civ3::containing<ListBox*>(part, base_at); }
 
 	// The window's flags (Window::flags) that the attach sets: the scroll
 	// bars, and the bits it adds.
@@ -194,119 +185,114 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	};
 
 	// The virtual bases, which the vbtable's entries place from the vbptr.
-	Form window() const { return vbtable().virtual_base<Form>(1); }
-	ListBoxBase base() const { return vbtable().virtual_base<ListBoxBase>(2); }
+	Form* window() { return civ3::virtual_base<Form*>(&vbtable(), 1); }
+	ListBoxBase* base() { return civ3::virtual_base<ListBoxBase*>(&vbtable(), 2); }
 };
+inline constexpr uint32_t ListBox::form_at = offsetof(ListBox, standalone_form);
+inline constexpr uint32_t ListBox::base_at = offsetof(ListBox, standalone_part);
 
-struct ListBoxLookLayout {
+struct ListBoxLook {
 	int32_t frame_light, frame_width, selected_text;
 	uint32_t selected_fill;
-};
-static_assert(offsetof(ListBoxLookLayout, frame_width) == 4);
-static_assert(offsetof(ListBoxLookLayout, selected_text) == 8);
-static_assert(offsetof(ListBoxLookLayout, selected_fill) == 0xc);
-static_assert(sizeof(ListBoxLookLayout) == 0x10);
-struct ListBoxLook : View<ListBoxLook, ListBoxLookLayout> {
-	using View::View;
 	CIV3_FIELDS(frame_light, frame_width, selected_text, selected_fill)
 };
+static_assert(offsetof(ListBoxLook, frame_width) == 4);
+static_assert(offsetof(ListBoxLook, selected_text) == 8);
+static_assert(offsetof(ListBoxLook, selected_fill) == 0xc);
+static_assert(sizeof(ListBoxLook) == 0x10);
 
-struct ListBoxSettingsLayout {
+struct ListBoxSettings {
 	int32_t frame_dark, selected_tint_percent;
 	gaddr<const char> hover_sound;
-};
-// Original ListBoxSettingsLayout.selected_tint_percent = 4.
-// Original ListBoxSettingsLayout.hover_sound = 8.
-struct ListBoxSettings : View<ListBoxSettings, ListBoxSettingsLayout> {
-	using View::View;
 	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
 };
+// Original ListBoxSettings.selected_tint_percent = 4.
+// Original ListBoxSettings.hover_sound = 8.
 
 // A list box that keeps a value of each row (constructor
 // tagged_list_box_construct), 0x6e8 bytes: the list box's own fields
 // (ListBox, whose vbtable places its form at 0x74 and its list's part at
 // 0x5ec here), then its own.
-struct TaggedListBoxLayout {
-	embed<ListBoxFields> list_box;            // 0x000
+struct TaggedListBox {
+	ListBoxFields list_box;            // 0x000
 	gaddr<uint32_t> values;            // 0x060, each row's value, of the heap, `capacity` of them
 	int32_t count;                     // 0x064, the rows added
 	int32_t capacity;                  // 0x068
-	gaddr<struct CityForm> parent;     // 0x06c, the form it is shown in
+	struct CityForm* parent;     // 0x06c, the form it is shown in
 	intptr_t form_displacement;         // 0x070
-	embed<Form> fixed_form;            // 0x074
+	Form fixed_form;            // 0x074
 	intptr_t part_displacement;         // 0x5e8
-	embed<ListBoxBase> fixed_part;     // 0x5ec
-};
-struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
-	using View::View;
+	ListBoxBase fixed_part;     // 0x5ec
 	CIV3_FIELDS(values, count, capacity, parent, fixed_form, fixed_part)
 
-	ListBox box() const { return as<ListBox>(); }
+	ListBox* box() const { return civ3::cast<ListBox*>(this); }
 
 	// Where its form is, as its constructor's vbtable places it (the list
 	// box's own fields and the tagged list box's, then the form's vtordisp
 	// at 0x70): what its form's slots are given as `this`.
-	static constexpr uint32_t form_at = offsetof(TaggedListBoxLayout, fixed_form);
+	static const uint32_t form_at;
 	// And its list part, after the form and its vtordisp at 0x5e8: what
 	// the part's slots are given.
-	static constexpr uint32_t part_at = offsetof(TaggedListBoxLayout, fixed_part);
+	static const uint32_t part_at;
 
 	// From the fixed base address after any construction displacement was applied.
-	static TaggedListBox from_form(Form form) { return civ3::containing<TaggedListBox>(form, form_at); }
-	static TaggedListBox from_part(ListBoxBase part) { return civ3::containing<TaggedListBox>(part, part_at); }
+	static TaggedListBox* from_form(Form* form) { return civ3::containing<TaggedListBox*>(form, form_at); }
+	static TaggedListBox* from_part(ListBoxBase* part) { return civ3::containing<TaggedListBox*>(part, part_at); }
 };
+inline constexpr uint32_t TaggedListBox::form_at = offsetof(TaggedListBox, fixed_form);
+inline constexpr uint32_t TaggedListBox::part_at = offsetof(TaggedListBox, fixed_part);
 
 namespace ui {
 
-uint32_t list_box_paint(Form self);
-uint32_t list_box_mouse_move(Form self, int32_t x, int32_t y);
-uint32_t list_box_mouse_down(Form self, int32_t x, int32_t y);
-uint32_t list_box_key_down(Form self, uint32_t key);
+uint32_t list_box_paint(Form* self);
+uint32_t list_box_mouse_move(Form* self, int32_t x, int32_t y);
+uint32_t list_box_mouse_down(Form* self, int32_t x, int32_t y);
+uint32_t list_box_key_down(Form* self, uint32_t key);
 
 // Its constructor (0x00423500): its virtual bases (its form and its list
 // part, with its vbtable) where it is the most derived class, the list
 // box's own fields, its vtables, and no rows' values or parent.
-TaggedListBox tagged_list_box_form_delete(Form self, uint32_t flags);
-TaggedListBox tagged_list_box_surface_delete(Surface self, uint32_t flags);
-TaggedListBox tagged_list_box_part_delete(ListBoxBase self, uint32_t flags);
-uint32_t tagged_list_box_slot_84(Form self, uint32_t x, uint32_t y);
+TaggedListBox* tagged_list_box_form_delete(Form* self, uint32_t flags);
+TaggedListBox* tagged_list_box_surface_delete(Surface* self, uint32_t flags);
+TaggedListBox* tagged_list_box_part_delete(ListBoxBase* self, uint32_t flags);
+uint32_t tagged_list_box_slot_84(Form* self, uint32_t x, uint32_t y);
 
-TaggedListBox tagged_list_box_construct(TaggedListBox self, uint32_t most_derived);
+TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_derived);
 
 // Its destructor (0x004235e0), entered at its form: its vtables put back,
 // its rows' values freed, then the list box's destructor.
-void tagged_list_box_destruct(Form form);
+void tagged_list_box_destruct(Form* form);
 
 // Its rows' values freed (0x00427570).
-void tagged_list_box_clear_values(TaggedListBox self);
+void tagged_list_box_clear_values(TaggedListBox* self);
 
 // Set up for `capacity` rows in `parent` (0x00423660): its values' array
 // made where it has none, the box emptied and placed at `rect`.
-void tagged_list_box_set_up(TaggedListBox self, gaddr<void> rect, int32_t capacity, gaddr<void> parent);
+void tagged_list_box_set_up(TaggedListBox* self, gaddr<void> rect, int32_t capacity, gaddr<void> parent);
 
 // A row of `text` and `id` added, of one line (0x00423750), where there is
 // room: `value` kept for it, and `tag` given to its item.
-void tagged_list_box_add(TaggedListBox self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag);
+void tagged_list_box_add(TaggedListBox* self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag);
 
 // A row of `text` and `id` added (0x00618a10): its height the
 // lines its text wraps to in the box's width, but 1 for a `single` one (a
 // byte's worth) and where nothing is left of the width, added to the
 // box's lines either way. The rows' add's result, or 3 without a text.
-int32_t list_box_add(ListBox self, gaddr<const char> text, int32_t id, uint32_t single);
+int32_t list_box_add(ListBox* self, gaddr<const char> text, int32_t id, uint32_t single);
 
 // The row whose text is `text` but for its case (0x006188c0),
 // or -1 (also for no text or no rows); the rows' cursor back where it was.
-int32_t list_box_find(ListBox self, gaddr<const char> text);
+int32_t list_box_find(ListBox* self, gaddr<const char> text);
 
 // The box emptied (0x00615e80): the cursor's refresh, the
 // list's part reset and the box's fields from their defaults.
-void list_box_clear(ListBox self);
-void list_box_draw_row(ListBox box, int32_t row);
-uint32_t list_box_draw(ListBox self);
+void list_box_clear(ListBox* self);
+void list_box_draw_row(ListBox* box, int32_t row);
+uint32_t list_box_draw(ListBox* self);
 
 // The row of `id` selected (0x00615f20), or none where no row
 // has it, the parent told.
-void list_box_select(ListBox self, int32_t id);
+void list_box_select(ListBox* self, int32_t id);
 
 // Row `row` selected, or none for a negative one (0x00615fa0):
 // unless it is selected already (and the box is not
@@ -314,14 +300,14 @@ void list_box_select(ListBox self, int32_t id);
 // id, the parent told where `notify` asks (its slots 0x104 with the id and
 // 0x100 with the id and list_box_notice, and slot 0x1c of what it holds at
 // 0x94), and the box redrawn.
-void list_box_select_row(ListBox self, int32_t row, int32_t notify);
+void list_box_select_row(ListBox* self, int32_t row, int32_t notify);
 
 // The box drawn anew (0x00618af0): where its rows no longer
 // fit as they did, attached again (whose error it returns), its first row
 // selected (or none, where none was) and the input let go; otherwise the
 // selected row selected again. Then its scroll bars' ranges, its callback
 // and its parent told of the selected row. 0.
-int32_t list_box_refresh(ListBox self);
+int32_t list_box_refresh(ListBox* self);
 
 // The box made in `parent` at (`x`, `y`) with `flags` (ListBox::Flag), a
 // method of the list's part (its slot 4; 0x00616720): its
@@ -329,18 +315,18 @@ int32_t list_box_refresh(ListBox self);
 // other errors end it), the window made, its scroll bars set up and
 // scrolled to show the selected row, and its surface's fonts and styles. 3
 // without a parent, else 0 or an error.
-int32_t list_box_attach(ListBoxBase self, Window parent, int32_t x, int32_t y, uint32_t flags);
+int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y, uint32_t flags);
 
 // The attach at the list's place, inlined in the original: attach is called
 // from `depth` bytes below c.esp, below the caller's frame (civ3::call_at).
-int32_t list_box_set_up(ListBox self, Window parent, uint32_t flags);
+int32_t list_box_set_up(ListBox* self, Window* parent, uint32_t flags);
 
 // The selected row, and its id or that of row `row`
 // (0x0060c900, 0x0060c9e0), 0 for no rows; the
 // rows' cursor on it.
-int32_t list_box_selected(ListBoxBase self);
-int32_t list_box_selected_id(ListBoxBase self);
-int32_t list_box_id_at(ListBoxBase self, int32_t row);
+int32_t list_box_selected(ListBoxBase* self);
+int32_t list_box_selected_id(ListBoxBase* self);
+int32_t list_box_id_at(ListBoxBase* self, int32_t row);
 
 // The list box's methods of its form's part (civ3/ui/list_box_form.cpp),
 // `form` where a list box's own class has its form (ListBox::form_at from
@@ -350,64 +336,64 @@ int32_t list_box_id_at(ListBoxBase self, int32_t row);
 // 0x74); the form's slots 0x78 and 0x98 with list_box_notice set; the
 // form's slot 0xe8; the scroll bar's notice (`how` -2 a column, -1 a row);
 // a row chosen (the callback and the parent told); and the wheel.
-void list_box_destruct(Form form);
-ListBox list_box_delete(Form form, uint32_t flags);
-gaddr<ScrollBar> control_parent_slot_20(Form form);
-uint32_t control_parent_slot_24(Form form, uint32_t value);
-void list_box_forget_hover(Form form, uint32_t, uint32_t);
-void list_box_parent_slot_74(Form form, uint32_t x, uint32_t y);
-uint32_t list_box_notice_78(Form form, uint32_t x, uint32_t y);
-uint32_t list_box_notice_98(Form form, uint32_t x, uint32_t y);
-uint32_t list_box_form_slot_e8(Form form, uint32_t how, uint32_t value);
-void list_box_scroll(Form form, int32_t how, int32_t value);
-void list_box_chosen(Form form, uint32_t, uint32_t);
-void list_box_wheel(Form form, int32_t delta, uint32_t, uint32_t);
+void list_box_destruct(Form* form);
+ListBox* list_box_delete(Form* form, uint32_t flags);
+ScrollBar* control_parent_slot_20(Form* form);
+uint32_t control_parent_slot_24(Form* form, uint32_t value);
+void list_box_forget_hover(Form* form, uint32_t, uint32_t);
+void list_box_parent_slot_74(Form* form, uint32_t x, uint32_t y);
+uint32_t list_box_notice_78(Form* form, uint32_t x, uint32_t y);
+uint32_t list_box_notice_98(Form* form, uint32_t x, uint32_t y);
+uint32_t list_box_form_slot_e8(Form* form, uint32_t how, uint32_t value);
+void list_box_scroll(Form* form, int32_t how, int32_t value);
+void list_box_chosen(Form* form, uint32_t, uint32_t);
+void list_box_wheel(Form* form, int32_t delta, uint32_t, uint32_t);
 
 // The name list's cursor on its next node, and that node's name, or none
 // for no node.
-gaddr<char> name_list_next_name(NameList self);
+gaddr<char> name_list_next_name(NameList* self);
 
 // The cursor on the node of `id`: 1, or 0 with it past
 // the last where none has it.
-int32_t name_list_find_id(NameList self, int32_t id);
+int32_t name_list_find_id(NameList* self, int32_t id);
 
-uint32_t list_part_set_fonts(ListBoxBase self, DrawingFont main, DrawingFont selected, DrawingFont alternate);
-void list_set_normal_text_style(ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
-void list_set_selected_text_style(ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
-void list_set_alternate_text_style(ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
-uint32_t control_set_default_fonts(DrawingFont main, gaddr<DrawingFont> selected, gaddr<DrawingFont> alternate);
+uint32_t list_part_set_fonts(ListBoxBase* self, DrawingFont* main, DrawingFont* selected, DrawingFont* alternate);
+void list_set_normal_text_style(ListBoxBase* self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+void list_set_selected_text_style(ListBoxBase* self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+void list_set_alternate_text_style(ListBoxBase* self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+uint32_t control_set_default_fonts(DrawingFont* main, DrawingFont* selected, DrawingFont* alternate);
 void list_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int32_t dy, int32_t style);
-void list_part_select_id(ListBoxBase self, int32_t id);
-int32_t list_part_find_id(ListBoxBase self, int32_t id);
+void list_part_select_id(ListBoxBase* self, int32_t id);
+int32_t list_part_find_id(ListBoxBase* self, int32_t id);
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
-civ3::ListBox list_box_construct(ListBox self, uint32_t most_derived);
+civ3::ListBox* list_box_construct(ListBox* self, uint32_t most_derived);
 } // namespace civ3::ui
 
 namespace civ3::ui {
 
-ListBox list_box_delete_thunk(Form form, uint32_t flags);
-ListBox list_box_surface_delete(Surface surface, uint32_t flags);
-ListBox list_box_part_delete(ListBoxBase part, uint32_t flags);
-gaddr<ScrollBar> list_box_slot_18(Form form);
-uint32_t list_box_slot_1c(Form form, uint32_t value);
-uint32_t list_box_slot_58(Form form);
-void list_box_slot_64(Form form, int32_t delta, int32_t x, int32_t y);
-uint32_t list_box_slot_6c(Form form, int32_t x, int32_t y);
-void list_box_slot_70(Form form, int32_t x, int32_t y);
-void list_box_slot_74(Form form, int32_t x, int32_t y);
-uint32_t list_box_slot_78(Form form, int32_t x, int32_t y);
-uint32_t list_box_slot_84(Form form, int32_t x, int32_t y);
-uint32_t list_box_slot_90(Form form, uint32_t key);
-void list_box_slot_98(Form form, int32_t x, int32_t y);
-uint32_t list_box_slot_9c(Form form, int32_t x, int32_t y);
-uint32_t list_box_slot_e4(Form form, int32_t how, int32_t value);
-void list_box_slot_e8(Form form, int32_t how, int32_t value);
-uint32_t list_box_slot_f0(Form, uint32_t state);
-int32_t list_box_part_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
-uint32_t list_box_part_paint(ListBoxBase part);
+ListBox* list_box_delete_thunk(Form* form, uint32_t flags);
+ListBox* list_box_surface_delete(Surface* surface, uint32_t flags);
+ListBox* list_box_part_delete(ListBoxBase* part, uint32_t flags);
+ScrollBar* list_box_slot_18(Form* form);
+uint32_t list_box_slot_1c(Form* form, uint32_t value);
+uint32_t list_box_slot_58(Form* form);
+void list_box_slot_64(Form* form, int32_t delta, int32_t x, int32_t y);
+uint32_t list_box_slot_6c(Form* form, int32_t x, int32_t y);
+void list_box_slot_70(Form* form, int32_t x, int32_t y);
+void list_box_slot_74(Form* form, int32_t x, int32_t y);
+uint32_t list_box_slot_78(Form* form, int32_t x, int32_t y);
+uint32_t list_box_slot_84(Form* form, int32_t x, int32_t y);
+uint32_t list_box_slot_90(Form* form, uint32_t key);
+void list_box_slot_98(Form* form, int32_t x, int32_t y);
+uint32_t list_box_slot_9c(Form* form, int32_t x, int32_t y);
+uint32_t list_box_slot_e4(Form* form, int32_t how, int32_t value);
+void list_box_slot_e8(Form* form, int32_t how, int32_t value);
+uint32_t list_box_slot_f0(Form*, uint32_t state);
+int32_t list_box_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t list_box_part_paint(ListBoxBase* part);
 
 } // namespace civ3::ui

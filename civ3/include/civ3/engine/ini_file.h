@@ -7,7 +7,7 @@
 
 namespace civ3 {
 
-struct IniFileLayout {
+struct IniFile {
 	static constexpr bool partial = true;
 
 	vptr vtable;                       // 0x000
@@ -15,10 +15,7 @@ struct IniFileLayout {
 	gaddr<char> name;                  // 0x008, the file's name, or null
 	FixedString<0x200> path;           // 0x00c, the folder, '\' and the name, as path() made it last
 	FixedString<0x40> section;         // 0x20c
-	embed<TextReader> reader;          // 0x24c
-};
-struct IniFile : View<IniFile, IniFileLayout> {
-	using View::View;
+	TextReader reader;          // 0x24c
 	CIV3_FIELDS(vtable, folder, name, path, section, reader)
 };
 
@@ -26,23 +23,23 @@ namespace ini_file {
 
 // Builds `path` from folder and name (defaulting folder to current directory); returns false if
 // name or section is missing.
-bool path(IniFile file);
+bool path(IniFile* file);
 
 // Splits `path` at its last '\' into heap-allocated folder and name (0x00427590).
-void set_path(IniFile file, gaddr<char> path);
+void set_path(IniFile* file, gaddr<char> path);
 
 // 0x00427a80
-void destruct(IniFile file);
+void destruct(IniFile* file);
 // 0x004279e0
-IniFile scalar_deleting_destructor(IniFile file, uint32_t flags);
+IniFile* scalar_deleting_destructor(IniFile* file, uint32_t flags);
 
-IniFile construct(IniFile, gaddr<char> path);
-void set_section(IniFile, gaddr<const char> name);
-int32_t profile_int(IniFile, gaddr<const char> section, gaddr<const char> key, int32_t fallback, gaddr<const char> path);
-uint32_t profile_string(IniFile, gaddr<const char> section, gaddr<const char> key, gaddr<const char> fallback, gaddr<char> output, uint32_t unused_size, gaddr<const char> path);
-uint32_t read_int(IniFile, gaddr<const char> key, gaddr<int32_t> output, int32_t fallback);
-uint32_t read_float(IniFile, gaddr<const char> key, gaddr<float> output, uint32_t fallback_bits);
-uint32_t read_string(IniFile, gaddr<const char> key, gaddr<char> output, gaddr<const char> fallback);
+IniFile* construct(IniFile*, gaddr<char> path);
+void set_section(IniFile*, gaddr<const char> name);
+int32_t profile_int(IniFile*, gaddr<const char> section, gaddr<const char> key, int32_t fallback, gaddr<const char> path);
+uint32_t profile_string(IniFile*, gaddr<const char> section, gaddr<const char> key, gaddr<const char> fallback, gaddr<char> output, uint32_t unused_size, gaddr<const char> path);
+uint32_t read_int(IniFile*, gaddr<const char> key, gaddr<int32_t> output, int32_t fallback);
+uint32_t read_float(IniFile*, gaddr<const char> key, gaddr<float> output, uint32_t fallback_bits);
+uint32_t read_string(IniFile*, gaddr<const char> key, gaddr<char> output, gaddr<const char> fallback);
 
 } // namespace ini_file
 

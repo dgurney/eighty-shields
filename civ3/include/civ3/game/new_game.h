@@ -15,7 +15,7 @@ namespace civ3 {
 // NewGame's 0xe4 to 0x19b, the conquests.ini keys from CustomLeaderName on,
 // and a player's 0x10fc to 0x11b3, where the start copies it. The setup
 // passes it to the start by value.
-struct CustomLeaderLayout {
+struct CustomLeader {
 	FixedString<0x20> leader_name;     // 0x00
 	FixedString<0x18> leader_title;    // 0x20
 	FixedString<0x28> formal_name;     // 0x38
@@ -23,19 +23,15 @@ struct CustomLeaderLayout {
 	FixedString<0x28> adjective;       // 0x88
 	int32_t gender;                    // 0xb0
 	int32_t unknown_b4;                // 0xb4, NewGame's unknown_198
-};
-static_assert(offsetof(CustomLeaderLayout, leader_title) == 0x20);
-static_assert(offsetof(CustomLeaderLayout, formal_name) == 0x38);
-static_assert(offsetof(CustomLeaderLayout, noun) == 0x60);
-static_assert(offsetof(CustomLeaderLayout, adjective) == 0x88);
-static_assert(offsetof(CustomLeaderLayout, gender) == 0xb0);
-static_assert(offsetof(CustomLeaderLayout, unknown_b4) == 0xb4);
-static_assert(sizeof(CustomLeaderLayout) == 0xb8);
-
-struct CustomLeader : View<CustomLeader, CustomLeaderLayout> {
-	using View::View;
 	CIV3_FIELDS(leader_name, leader_title, formal_name, noun, adjective, gender, unknown_b4)
 };
+static_assert(offsetof(CustomLeader, leader_title) == 0x20);
+static_assert(offsetof(CustomLeader, formal_name) == 0x38);
+static_assert(offsetof(CustomLeader, noun) == 0x60);
+static_assert(offsetof(CustomLeader, adjective) == 0x88);
+static_assert(offsetof(CustomLeader, gender) == 0xb0);
+static_assert(offsetof(CustomLeader, unknown_b4) == 0xb4);
+static_assert(sizeof(CustomLeader) == 0xb8);
 
 namespace game {
 
@@ -67,7 +63,7 @@ namespace players {
 // A player's start (0x00567c80): its arrays freed, its fields
 // reset, its units, cities and colonies removed, then, for a civilization
 // (`race` not -1), its government, techs, treasury and first units.
-void start(Player p, int32_t race);
+void start(Player* p, int32_t race);
 
 } // namespace players
 
@@ -79,15 +75,15 @@ namespace map {
 // multiplayer or hotseat game, whose start locations are spread out;
 // `seafaring`: the players whose civilization is seafaring, whose start
 // locations are on the coast.
-void generate(Map map, int32_t seed, bool several_people, int32_t seafaring);
+void generate(Map* map, int32_t seed, bool several_people, int32_t seafaring);
 // A generated map (0x005d16f0): under the busy cursor, the map
 // generated from `seed` (timeGetTime() for 0), its chokepoints marked, the
 // tiles refreshed and the game's array per landmass sized.
-void generate_world(Map map, int32_t seed, int32_t seafaring);
+void generate_world(Map* map, int32_t seed, int32_t seafaring);
 // The chokepoints (0x005d3100): bit 23 of the features
 // (Tile::chokepoint) of each tile without which its landmass would fall
 // apart into parts of more than 25 tiles.
-void mark_chokepoints(Map map);
+void mark_chokepoints(Map* map);
 
 } // namespace map
 

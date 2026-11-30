@@ -45,9 +45,9 @@ using namespace civ3::rule_test;
 // with a resource of the scenario's list.
 void test_resource_sections(Harness& h) {
 h.load_save("saves/iroquois_growth_limit.SAV");
-	const Scenario s = the_scenario();
-	h.require(s.resource_count() > 0, "The scenario has resources");
-	for (int32_t good = 0; good < s.resource_count(); ++good) {
+	Scenario* s = &the_scenario();
+	h.require(s->resource_count > 0, "The scenario has resources");
+	for (int32_t good = 0; good < s->resource_count; ++good) {
 		const int32_t section = ui::resource_pedia_section(good);
 		h.check("resource_" + std::to_string(good), Record().add("section", section));
 	}
@@ -65,7 +65,7 @@ for (const char* save : {"saves/iroquois_growth_limit.SAV", "saves/persia_before
 		const std::string name = std::string(save).substr(6, std::string(save).size() - 10);
 		const int32_t me = 1;
 		for (int32_t other = 1; other < static_cast<int32_t>(Player::count); ++other) {
-			if (other == me || !(the_game().player_bits() & (1u << other))) continue;
+			if (other == me || !(the_game().player_bits & (1u << other))) continue;
 			const bool shared = ui::player_capitals_share_landmass(player(me), other);
 			h.check(name + "_player_" + std::to_string(other), Record().add("shared", shared));
 		}
@@ -80,14 +80,14 @@ CIV3_RULE_TEST("ui_lists", "player_capitals_share_landmass", "0x00501390", test_
 void test_campaign_chosen(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<CampaignScreen> storage{};
-	const CampaignScreen screen = hall_of_fame::screen_construct(storage.view());
+	CampaignScreen* screen = hall_of_fame::screen_construct(storage.view());
 	for (const auto& [case_name, campaign] : {std::pair{"mesopotamia", "1 Mesopotamia"},
 	                                          std::pair{"wwii_in_the_pacific", "9 WWII in the Pacific"}}) {
 		const ScratchString name(campaign);
 		const bool found = hall_of_fame::screen_find_next(screen, name.ptr());
 		h.require(found, "Conquests' folder has the campaign's file");
 		const bool chosen = ui::campaign_chosen(screen);
-		h.check(case_name, Record().add("chosen", chosen).add("path", screen.next_path().view()));
+		h.check(case_name, Record().add("chosen", chosen).add("path", screen->next_path.view()));
 	}
 	hall_of_fame::screen_destruct(screen);
 }
@@ -99,28 +99,28 @@ CIV3_RULE_TEST("ui_lists", "campaign_chosen", "0x004aaa40", test_campaign_chosen
 // a key (slot 0x8c) or a button press (slot 0xd4).
 void test_gamespy_connecting(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const GamespyConnecting self = the_gamespy_connecting();
-	const Window window = self.as<Window>();
+	GamespyConnecting* self = &the_gamespy_connecting();
+	Window* window = civ3::cast<Window*>(self);
 	const auto show = [&] {
 		ui::gamespy_connecting_setup(self);
 		ui::window_open(window, 0u);
 		h.require(engine::window_shown(window), "The connecting window is shown");
 	};
 	const auto record = [&] {
-		return Record().add("connected", self.connected().get()).add("shown", engine::window_shown(window));
+		return Record().add("connected", self->connected).add("shown", engine::window_shown(window));
 	};
 	for (const auto& [name, key] : {std::pair{"escape", 0x1b}, std::pair{"return", 0x0d}, std::pair{"letter_a", int{'a'}}}) {
 		show();
 		const int32_t result = ui::gamespy_connecting_on_key(self, 0, key);
 		h.check(name, record().add("result", result));
-		window.close();
+		window->close();
 	}
 	// The window's one button is its cancel button, id 0 (button_create in
 	// gamespy_connecting_setup, 0x0053a2a0).
 	show();
 	ui::gamespy_connecting_on_button(self, 0);
 	h.check("gamespy_connecting_on_button", "0x0053a760", "cancel_button", record());
-	window.close();
+	window->close();
 }
 
 CIV3_RULE_TEST("ui_lists", "gamespy_connecting_on_key", "0x0053a730", test_gamespy_connecting);
@@ -137,23 +137,23 @@ CIV3_RULE_TEST("ui_lists", "gamespy_connecting_on_key", "0x0053a730", test_games
 struct ScenarioList {
 	Harness& h;
 		ScratchView<ScenarioScreen> storage;
-	ScenarioScreen screen;
-	ListBox list;
+	ScenarioScreen* screen;
+	ListBox* list;
 
 	explicit ScenarioList(Harness& harness)
 	    : h(harness), storage(),
-	      screen(ui::scenario_screen_construct(storage.view(), 1)), list(screen.list()) {
+	      screen(ui::scenario_screen_construct(storage.view(), 1)), list(&screen->list) {
 		ui::scenario_screen_load_labels(screen);
 		ui::scenario_screen_load_art(screen);
 		scenario_list::fill(screen);
-		const Scenario s = the_scenario();
-		engine::window_create(screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u, Window::none(), Window::none(), engine::WindowFrameMetrics::none());
+		Scenario* s = &the_scenario();
+		engine::window_create(&screen->form, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
 		ui::scenario_screen_make_buttons(screen);
 		scenario_list::show(screen);
-		ui::window_open(screen.form().window(), 0u);
-		list.window().window().open(0);
-		screen.ok_button().control().form().window().open(0);
-		screen.close_button().control().form().window().open(0);
+		ui::window_open(&screen->form.window, 0u);
+		list->window()->window.open(0);
+		screen->ok_button.control.form.window.open(0);
+		screen->close_button.control.form.window.open(0);
 	}
 	~ScenarioList() {
 		ui::scenario_screen_end(screen);
@@ -163,19 +163,19 @@ struct ScenarioList {
 	ScenarioList& operator=(const ScenarioList&) = delete;
 
 	// A point inside the shown row `k`, in the list's own coordinates.
-	int32_t row_y(int32_t k) const {
-		const ListBoxBase p = list.base();
-		return p.top_margin() + k * (p.row_height() + p.gap()) + p.row_height() / 2;
+	int32_t row_y(int32_t k) {
+		ListBoxBase* p = list->base();
+		return p->top_margin + k * (p->row_height + p->gap) + p->row_height / 2;
 	}
-	int32_t row_x() const { return list.base().margin() + 4; }
+	int32_t row_x() { return list->base()->margin + 4; }
 
-	Record record() const {
-		const ListBoxBase p = list.base();
-		return Record().add("rows", p.rows().count().get()).add("top", list.top().get())
-		       .add("selected", p.selected().get()).add("hovered", p.hovered_row().get())
-		       .add("notice", list_box_notice().get()).add("path", screen.path().view())
-		       .add("previewed", screen.previewed().get())
-		       .add("shown", engine::window_shown(screen.form().window()));
+	Record record() {
+		ListBoxBase* p = list->base();
+		return Record().add("rows", p->rows.count).add("top", list->top())
+		       .add("selected", p->selected).add("hovered", p->hovered_row)
+		       .add("notice", list_box_notice()).add("path", screen->path.view())
+		       .add("previewed", screen->previewed)
+		       .add("shown", engine::window_shown(&screen->form.window));
 	}
 };
 
@@ -183,8 +183,8 @@ void test_scenario_list_input(Harness& h) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	{
 		ScenarioList s(h);
-		const Form form = s.list.window();
-		h.require(s.list.base().rows().count() > s.list.shown(),
+		Form* form = s.list->window();
+		h.require(s.list->base()->rows.count > s.list->shown(),
 		          "The Scenarios folders list more files than the list shows");
 		h.check("opened", s.record());
 		const auto wheel = [&](int32_t delta) { ui::list_box_slot_64(form, delta, s.row_x(), s.row_y(0)); };
@@ -205,18 +205,18 @@ void test_scenario_list_input(Harness& h) {
 	// reads no result of slot 0x84 (0x00605dfc) or 0x9c (0x006059ec).
 	{
 		ScenarioList s(h);
-		ui::list_box_slot_84(s.list.window(), s.row_x(), s.row_y(2));
+		ui::list_box_slot_84(s.list->window(), s.row_x(), s.row_y(2));
 		h.check("list_box_slot_84", "0x00619090", "right_press_row_2", s.record());
 	}
 	{
 		ScenarioList s(h);
-		ui::list_box_slot_84(s.list.window(), s.row_x(), s.list.base().top_margin() - 1);
+		ui::list_box_slot_84(s.list->window(), s.row_x(), s.list->base()->top_margin - 1);
 		h.check("list_box_slot_84", "0x00619090", "right_press_above_rows", s.record());
 	}
 	// A right double click chooses the row, as a left one does.
 	{
 		ScenarioList s(h);
-		ui::list_box_slot_9c(s.list.window(), s.row_x(), s.row_y(1));
+		ui::list_box_slot_9c(s.list->window(), s.row_x(), s.row_y(1));
 		const Record chosen = s.record();
 		h.check("list_box_slot_9c", "0x006190c0", "right_double_click_row_1", chosen);
 		h.check("list_box_notice_98", "0x006187a0", "list_box_right_double_click", chosen);
@@ -231,45 +231,45 @@ CIV3_RULE_TEST("ui_lists", "list_box_slot_64", "0x00619040", test_scenario_list_
 // its field's slot 0xd4).
 struct VictoryPages {
 	Harness& h;
-		VictoryStatus screen;
-	Picker picker;
-	DropList drop;
+	VictoryStatus* screen;
+	Picker* picker;
+	DropList* drop;
 
 	explicit VictoryPages(Harness& harness)
-	    : h(harness), screen(civ3::the_victory_status()),
-	      picker(screen.pickers()[0].picker()), drop(picker.drop().as<DropList>()) {
+	    : h(harness), screen(&civ3::the_victory_status()),
+	      picker(&screen->pickers[0].picker), drop(civ3::cast<DropList*>(picker->drop())) {
 		ui::victory_status_set_up(screen, false);
-		const History history = civ3::the_history();
-		h.require(history.first() && history.last(), "The saved game has a history range");
-		screen.range_from() = history.first()->turn();
-		screen.range_to() = history.last()->turn();
-		ui::window_open(screen.form().window(), 0u);
+		History* history = &civ3::the_history();
+		h.require(history->first && history->last, "The saved game has a history range");
+		screen->range_from = history->first->turn;
+		screen->range_to = history->last->turn;
+		ui::window_open(&screen->form.window, 0u);
 		ui::victory_status_draw(screen);
-		ui::picker_field_toggle(picker.field(), 0u);
-		h.require(engine::window_shown(drop.window().window()), "The pages' drop list is open");
+		ui::picker_field_toggle(&picker->field, 0u);
+		h.require(engine::window_shown(&drop->window()->window), "The pages' drop list is open");
 	}
 	~VictoryPages() {
-		if (picker.flags() & Picker::open) ui::picker_close(picker);
-		screen.form().window().close();
+		if (picker->flags & Picker::open) ui::picker_close(picker);
+		screen->form.window.close();
 	}
 	VictoryPages(const VictoryPages&) = delete;
 	VictoryPages& operator=(const VictoryPages&) = delete;
 
-	Form form() const { return drop.window(); }
-	int32_t row_y(int32_t k) const {
-		const ListBoxBase p = drop.base();
-		return p.top_margin() + k * (p.row_height() + p.gap()) + p.row_height() / 2;
+	Form* form() { return drop->window(); }
+	int32_t row_y(int32_t k) {
+		ListBoxBase* p = drop->base();
+		return p->top_margin + k * (p->row_height + p->gap) + p->row_height / 2;
 	}
-	int32_t row_x() const { return drop.base().margin() + 4; }
+	int32_t row_x() { return drop->base()->margin + 4; }
 
-	Record record() const {
-		const ListBox box = drop.box();
-		const ListBoxBase p = drop.base();
-		return Record().add("rows", p.rows().count().get()).add("top", box.top().get())
-		       .add("selected", p.selected().get()).add("hovered", p.hovered_row().get())
-		       .add("open", (picker.flags() & Picker::open) != 0).add("chosen", picker.chosen().get())
-		       .add("page", screen.page().get())
-		       .add("drop_shown", engine::window_shown(drop.window().window()));
+	Record record() {
+		ListBox* box = drop->box();
+		ListBoxBase* p = drop->base();
+		return Record().add("rows", p->rows.count).add("top", box->top())
+		       .add("selected", p->selected).add("hovered", p->hovered_row)
+		       .add("open", (picker->flags & Picker::open) != 0).add("chosen", picker->chosen)
+		       .add("page", screen->page)
+		       .add("drop_shown", engine::window_shown(&drop->window()->window));
 	}
 };
 
@@ -279,7 +279,7 @@ void test_drop_list_input(Harness& h) {
 		VictoryPages v(h);
 		// Its four pages fit the list, which has no scroll bar
 		// (ListBox::scrolls_down unset), so the wheel moves nothing.
-		h.require(v.drop.box().shown() == v.drop.base().rows().count(), "The pages' list shows every page");
+		h.require(v.drop->box()->shown() == v.drop->base()->rows.count, "The pages' list shows every page");
 		h.check("opened", v.record());
 		ui::drop_list_slot_64(v.form(), -120, v.row_x(), v.row_y(0));
 		h.check("wheel_down_without_scroll_bar", v.record());
@@ -288,7 +288,7 @@ void test_drop_list_input(Harness& h) {
 		// A right press selects the row under it.
 		ui::drop_list_slot_84(v.form(), v.row_x(), v.row_y(2));
 		h.check("drop_list_slot_84", "0x006222d0", "right_press_row_2", v.record());
-		ui::drop_list_slot_84(v.form(), v.row_x(), v.drop.base().top_margin() - 1);
+		ui::drop_list_slot_84(v.form(), v.row_x(), v.drop->base()->top_margin - 1);
 		h.check("drop_list_slot_84", "0x006222d0", "right_press_above_rows", v.record());
 	}
 	// A double click on an item the press selected chooses it: the list
@@ -319,46 +319,47 @@ CIV3_RULE_TEST("ui_lists", "drop_list_slot_64", "0x00622280", test_drop_list_inp
 // network but the end of deals that a withdrawn peace sends.
 struct NetworkMeeting {
 	Harness& h;
-		DiplomacyForm form;
+	DiplomacyForm* form;
 	int32_t me, other;
-	Field<net::LayerState> phase;
+	net::LayerState& phase;
 	net::LayerState previous;
 
 	// The network layer joined, as a joining machine's is (0x0049ac9f
 	// writes the phase).
 	NetworkMeeting(Harness& harness, int32_t with)
-	    : h(harness), form(civ3::the_diplomacy_form()),
-	      me(the_main_screen().screen_player().get()), other(with),
+	    : h(harness), form(&civ3::the_diplomacy_form()),
+	      me(the_main_screen().screen_player), other(with),
 	      phase(net::multiplayer_state()), previous(phase) {
 		phase = net::layer_joined;
-		form.other() = other;
-		form.mode() = 2;
-		triple_list::clear(form.their_offers()[static_cast<uint32_t>(other)]);
-		triple_list::clear(form.our_offers()[static_cast<uint32_t>(other)]);
+		form->other = other;
+		form->mode = 2;
+		triple_list::clear(&form->their_offers[other]);
+		triple_list::clear(&form->our_offers[other]);
 		ui::diplomacy_form_assemble_tradable_items(form);
 	}
 	~NetworkMeeting() { phase = previous; }
 	NetworkMeeting(const NetworkMeeting&) = delete;
 	NetworkMeeting& operator=(const NetworkMeeting&) = delete;
-	void put(int32_t from, int32_t category, int32_t sub, int32_t amount) const {
+	void put(int32_t from, int32_t category, int32_t sub, int32_t amount) {
 		ui::diplomacy_form_receive_put(form, from, category, sub, amount);
 	}
 	Record record() const {
 		Record r;
 		r.add("me", me).add("other", other);
-		for (const auto& [name, list] : {std::pair{"theirs", form.their_offers()[static_cast<uint32_t>(other)]},
-		                                 std::pair{"ours", form.our_offers()[static_cast<uint32_t>(other)]}}) {
+		using Offers = std::pair<const char*, const TripleList*>;
+		for (const auto& [name, list] : {Offers{"theirs", &form->their_offers[other]},
+		                                 Offers{"ours", &form->our_offers[other]}}) {
 			std::string items;
-			for (TripleNode n = *list.head(); n; n = *n.next()) {
+			for (TripleNode* n = list->head; n; n = n->next) {
 				if (!items.empty()) items += ',';
-				items += std::to_string(n.item()[0].get()) + ':' + std::to_string(n.item()[1].get()) + ':' +
-				         std::to_string(n.item()[2].get());
+				items += std::to_string(n->item[0]) + ':' + std::to_string(n->item[1]) + ':' +
+				         std::to_string(n->item[2]);
 			}
-			r.add(std::string(name) + "_count", list.count().get()).add(name, items.empty() ? "-" : items);
+			r.add(std::string(name) + "_count", list->count).add(name, items.empty() ? "-" : items);
 		}
 		for (uint32_t k = 0; k < DiplomacyForm::category_count; ++k)
-			r.add("counts_" + std::to_string(k), std::to_string(form.our_counts()[k].get()) + '/' +
-			                                      std::to_string(form.their_counts()[k].get()));
+			r.add("counts_" + std::to_string(k), std::to_string(form->our_counts[k]) + '/' +
+			                                      std::to_string(form->their_counts[k]));
 		return r;
 	}
 };
@@ -371,11 +372,11 @@ int32_t meeting_other(Harness& h) {
 h.load_save("saves/hotseat_vikings_3400bc.SAV");
 	h.set_game_rng(seed);
 	h.set_crt_rng(seed);
-	const Game game = the_game();
-	const int32_t me = the_main_screen().screen_player().get();
+	Game* game = &the_game();
+	const int32_t me = the_main_screen().screen_player;
 	int32_t other = -1;
 	for (int32_t p = 1; p < static_cast<int32_t>(Player::count); ++p)
-		if (p != me && (game.human_players() & (1u << p)) && (game.player_bits() & (1u << p))) other = p;
+		if (p != me && (game->human_players & (1u << p)) && (game->player_bits & (1u << p))) other = p;
 	h.require(other != -1, "The game has a second person");
 	return other;
 }
@@ -388,7 +389,7 @@ void test_network_offers(Harness& h) {
 	{
 		const int32_t other = meeting_other(h);
 		NetworkMeeting m(h, other);
-		h.require(player(m.me).at_war()[static_cast<uint32_t>(other)] != 0, "The two are at war");
+		h.require(player(m.me)->at_war[other] != 0, "The two are at war");
 		m.put(m.me, C::treaties, 0, 0);
 		h.check("diplomacy_form_receive_put", "0x0051bb60", "peace_put", m.record());
 		ui::diplomacy_form_receive_withdraw(m.form, other, C::treaties, 0, 0, 0);
@@ -401,13 +402,13 @@ void test_network_offers(Harness& h) {
 	// for each message.
 	const auto at_peace = [&](auto&& act) {
 		const int32_t other = meeting_other(h);
-players::make_peace(player(the_main_screen().screen_player().get()), other);
+players::make_peace(player(the_main_screen().screen_player), other);
 		NetworkMeeting m(h, other);
-		const Scenario s = the_scenario();
+		Scenario* s = &the_scenario();
 		int32_t tech = -1;
-		for (int32_t t = 0; t < s.tech_count() && tech == -1; ++t) {
-			const TradableItem item(m.form.items()[C::technologies].get().plus(t));
-			if (item.ours_tradable() && !item.theirs()) tech = t;
+		for (int32_t t = 0; t < s->tech_count && tech == -1; ++t) {
+			TradableItem* item((m.form->items[C::technologies] + t));
+			if (item->ours_tradable && !item->theirs) tech = t;
 		}
 		h.require(tech != -1, "The screen player has a technology to offer");
 		m.put(m.me, C::gold, 0, 10);
@@ -432,12 +433,12 @@ players::make_peace(player(the_main_screen().screen_player().get()), other);
 	});
 	at_peace([&](NetworkMeeting& m, int32_t) {
 		ui::diplomacy_form_receive_clear(m.form, m.me);
-		h.check("screen_player_clears", m.record().add("first_their_offer", m.form.first_their_offer().get())
+		h.check("screen_player_clears", m.record().add("first_their_offer", m.form->first_their_offer)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	});
 	at_peace([&](NetworkMeeting& m, int32_t) {
 		ui::diplomacy_form_receive_clear(m.form, m.other);
-		h.check("other_clears", m.record().add("first_our_offer", m.form.first_our_offer().get())
+		h.check("other_clears", m.record().add("first_our_offer", m.form->first_our_offer)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	});
 }
@@ -451,16 +452,16 @@ void test_network_clear_deal(Harness& h) {
 	using C = DiplomacyForm::Category;
 	for (const auto& [name, meeting] : {std::pair{"without_meeting", 0}, std::pair{"in_meeting", 1}}) {
 		const int32_t other = meeting_other(h);
-players::make_peace(player(the_main_screen().screen_player().get()), other);
+players::make_peace(player(the_main_screen().screen_player), other);
 		NetworkMeeting m(h, other);
 		m.put(m.me, C::gold, 0, 10);
 		m.put(other, C::gold, 0, 5);
-		m.form.meeting() = meeting;
+		m.form->meeting = meeting;
 		ui::diplomacy_form_clear_deal(m.form);
-		const Record r = m.record().add("meeting", m.form.meeting().get())
-		                     .add("their_proposal", m.form.their_proposal().get())
-		                     .add("first_their_offer", m.form.first_their_offer().get())
-		                     .add("drawn", m.form.drawn().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
+		const Record r = m.record().add("meeting", m.form->meeting)
+		                     .add("their_proposal", m.form->their_proposal)
+		                     .add("first_their_offer", m.form->first_their_offer)
+		                     .add("drawn", m.form->drawn).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
 		h.check(name, r);
 	}
 }
@@ -475,30 +476,30 @@ CIV3_RULE_TEST("ui_lists", "diplomacy_form_clear_deal", "0x0051c6b0", test_netwo
 // where that is more), then moved to the click.
 struct CitizenMenu {
 		ScratchView<ContextMenu> storage;
-	ContextMenu menu;
+	ContextMenu* menu;
 
 	explicit CitizenMenu() : storage(), menu(storage.view()) {
 		ui::context_menu_construct(menu);
 		ui::context_menu_create(menu, nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {
-			const gaddr<char> text = engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[label / 4].get());
-			ui::context_menu_add_item(menu, id, text.as<int8_t>(), false, civ3::Sprite::none());
+			const gaddr<char> text = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(label / 4)]);
+			ui::context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
 		}
-		const int32_t margin = context_menu_margin().get(), border = context_menu_border().get();
-		const DrawingFont font = *context_menu_font();
-		const int32_t font_line = font.extra_height() >= 0 ? font.baseline_height() + font.extra_height()
-		                                                   : font.line_height().get();
-		const int32_t row = font_line > menu.row_height() ? font_line : menu.row_height().get();
-		int32_t width = menu.text_width() + 2 * margin + 2 * border;
+		const int32_t margin = context_menu_margin(), border = context_menu_border();
+		DrawingFont* font = &*context_menu_font();
+		const int32_t font_line = font->extra_height >= 0 ? font->baseline_height + font->extra_height
+		                                                   : font->line_height;
+		const int32_t row = font_line > menu->row_height ? font_line : menu->row_height;
+		int32_t width = menu->text_width + 2 * margin + 2 * border;
 		if (width > 1 && (width & 1)) --width;
-		engine::window_resize(menu.form(), width, menu.rows() * row + 2 * border, 0u, 0u);
-		menu.dirty() = 0;
-		menu.chosen() = -1;
-		engine::window_move(menu.as<Window>(), 300u, 200u);
-		menu.as<Window>().open(0);
+		engine::window_resize(&menu->form, width, menu->rows * row + 2 * border, 0u, 0u);
+		menu->dirty = 0;
+		menu->chosen = -1;
+		engine::window_move(civ3::cast<Window*>(menu), 300u, 200u);
+		civ3::cast<Window*>(menu)->open(0);
 	}
 	~CitizenMenu() {
-		ui::window_close(menu.as<Window>());
+		ui::window_close(civ3::cast<Window*>(menu));
 		ui::context_menu_destruct(menu);
 	}
 	CitizenMenu(const CitizenMenu&) = delete;
@@ -506,15 +507,15 @@ struct CitizenMenu {
 
 	// A point in the menu's own coordinates inside item row `k`.
 	int32_t row_y(int32_t k) const {
-		const DrawingFont font = *context_menu_font();
-		const int32_t line = font.extra_height() >= 0 ? font.baseline_height() + font.extra_height()
-		                                              : font.line_height().get();
-		const int32_t row = line > menu.row_height() ? line : menu.row_height().get();
-		return context_menu_border().get() + k * row + row / 2;
+		DrawingFont* font = &*context_menu_font();
+		const int32_t line = font->extra_height >= 0 ? font->baseline_height + font->extra_height
+		                                              : font->line_height;
+		const int32_t row = line > menu->row_height ? line : menu->row_height;
+		return context_menu_border() + k * row + row / 2;
 	}
 	Record record() const {
-		return Record().add("rows", menu.rows().get()).add("chosen", menu.chosen().get())
-		       .add("shown", engine::window_shown(menu.as<Window>()));
+		return Record().add("rows", menu->rows).add("chosen", menu->chosen)
+		       .add("shown", engine::window_shown(civ3::cast<Window*>(menu)));
 	}
 };
 
@@ -548,27 +549,27 @@ CIV3_RULE_TEST("ui_lists", "context_menu_right_down", "0x0061a930", test_context
 // (city_form_vtable 0x006658b0).
 void test_city_lists(Harness& h) {
 	h.load_save("saves/iroquois_wonders.SAV");
-const CityForm form = civ3::the_city_form();
-	const Player p = player(1);
-	const City city(the_city_list().object(p.capital()).as<City>());
+CityForm* form = &civ3::the_city_form();
+	Player* p = player(1);
+	City* city(civ3::cast<City*>(the_city_list().object(p->capital)));
 	h.require(static_cast<bool>(city), "The player has a capital");
 	// city_form_show opens the screen's window before its first draw.
-	form.city() = city;
-	const Window screen = form.as<Window>();
-	screen.open(0);
+	form->city = city;
+	Window* screen = civ3::cast<Window*>(form);
+	screen->open(0);
 	ui::city_form_fill_improvements(form);
-	const TaggedListBox list = form.improvements_list();
-	const ListBox box = list.box();
-	const Form base = box.window();
-	h.require(box.base().rows().count() > 1, "The capital has several improvements");
-	const ListBoxBase part = box.base();
-	const auto row_y = [&](int32_t k) { return part.top_margin() + k * (part.row_height() + part.gap()) + part.row_height() / 2; };
-	const int32_t x = part.margin() + 4;
+	TaggedListBox* list = &form->improvements_list;
+	ListBox* box = list->box();
+	Form* base = box->window();
+	h.require(box->base()->rows.count > 1, "The capital has several improvements");
+	ListBoxBase* part = box->base();
+	const auto row_y = [&](int32_t k) { return part->top_margin + k * (part->row_height + part->gap) + part->row_height / 2; };
+	const int32_t x = part->margin + 4;
 	const auto record = [&] {
-		return Record().add("rows", part.rows().count().get()).add("top", box.top().get())
-		       .add("selected", part.selected().get()).add("hovered", part.hovered_row().get())
-		       .add("notice", list_box_notice().get())
-		       .add("shown", engine::window_shown(box.window().window()));
+		return Record().add("rows", part->rows.count).add("top", box->top())
+		       .add("selected", part->selected).add("hovered", part->hovered_row)
+		       .add("notice", list_box_notice())
+		       .add("shown", engine::window_shown(&box->window()->window));
 	};
 	h.check("filled", record());
 	// A release of the left button over the list does nothing.
@@ -581,9 +582,9 @@ const CityForm form = civ3::the_city_form();
 	h.check("tagged_list_box_slot_98", "0x00427010", "left_double_click_row_1", record());
 	ui::tagged_list_box_slot_9c(base, static_cast<uint32_t>(x), static_cast<uint32_t>(row_y(0)));
 	h.check("tagged_list_box_slot_9c", "0x00427020", "right_double_click_row_0", record());
-	box.window().window().close();
-	screen.close();
-	form.city() = 0;
+	box->window()->window.close();
+	screen->close();
+	form->city = 0;
 }
 
 CIV3_RULE_TEST("ui_lists", "tagged_list_box_slot_98", "0x00427010", test_city_lists);

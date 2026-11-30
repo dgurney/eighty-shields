@@ -30,8 +30,8 @@ bool civ3::net::is_single_player() { return !is_multiplayer(); }
 
 namespace civ3::net {
 
-void player_record_reset(mp_player::Record self) {
-		self.reset();
+void player_record_reset(mp_player::Record* self) {
+		self->reset();
 }
 
 } // namespace civ3::net

@@ -23,7 +23,7 @@ namespace {
 
 // The slots each list by id starts with.
 constexpr int32_t list_capacity = 100;
-constexpr uint32_t list_bytes = list_capacity * sizeof(IdSlotLayout);
+constexpr uint32_t list_bytes = list_capacity * sizeof(IdSlot);
 // The key that, held at start-up, leaves the sound off.
 constexpr platform::input::Key vk_shift = platform::input::Key::shift;
 
@@ -32,58 +32,58 @@ constexpr platform::input::Key vk_shift = platform::input::Key::shift;
 // none in use and none free. The static constructors leave each list
 // without slots (0x00537c14 and the others), and nothing else runs before
 // the start-up, which runs once, so the old ones are never there.
-void make_anew(IdList list) {
-	if (list.slots().get()) {
+void make_anew(IdList* list) {
+	if (list->slots) {
 		id_list::clear(list, true);
-		crt::operator_delete(gaddr<void>(list.slots().get()));
-		list.slots().set(0);
+		crt::operator_delete(gaddr<void>(list->slots));
+		list->slots = 0;
 	}
-	list.capacity() = list_capacity;
-	list.slots().set(crt::operator_new(list_bytes).as<civ3::IdSlot>());
-	list.free_head() = -1;
-	list.free_count() = 0;
-	list.last() = -1;
-	for (int32_t k = 0; k < list.capacity(); ++k) {
-		list.slots()[k].next_free() = -1;
-		list.slots()[k].item() = 0;
+	list->capacity = list_capacity;
+	list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(list_bytes));
+	list->free_head = -1;
+	list->free_count = 0;
+	list->last = -1;
+	for (int32_t k = 0; k < list->capacity; ++k) {
+		list->slots[k].next_free = -1;
+		list->slots[k].item = 0;
 	}
 }
 
 } // namespace
 
-bool scenario_start_up(Scenario self) {
+bool scenario_start_up(Scenario* self) {
 	if (install::startup_init()) return true;
 	prefs::read_setup(0);
-	self.map_zoomed() = prefs::read_int(::civ3::source_literals::str_map_zoom.ptr().as<const char>(), 0, 0) != 0;
+	self->map_zoomed = prefs::read_int(::civ3::source_literals::str_map_zoom.ptr().as<const char>(), 0, 0) != 0;
 	if (!platform::input::is_key_down(vk_shift) &&
 	    prefs::read_int(::civ3::source_literals::str_no_sound.ptr().as<const char>(), 0, 0) == 0)
-		sound_set_up(sound_system().ptr().as<uint16_t>());
+		sound_set_up(reinterpret_cast<uint16_t*>(&sound_system()));
 	game::the_interface().start_up_screens(self);
-	make_anew(the_unit_list());
+	make_anew(&the_unit_list());
 	// The tiles' units, whose slots hold values rather than objects.
-	const TileUnits tile_units = the_tile_units();
-	if (tile_units.slots().get()) crt::operator_delete(gaddr<void>(tile_units.slots().get()));
-	tile_units.capacity() = list_capacity;
-	tile_units.no_unit() = -1;
-	tile_units.slots().set(crt::operator_new(list_capacity * sizeof(TileUnitSlotLayout)).as<civ3::TileUnitSlot>());
+	TileUnits* tile_units = &the_tile_units();
+	if (tile_units->slots) crt::operator_delete(gaddr<void>(tile_units->slots));
+	tile_units->capacity = list_capacity;
+	tile_units->no_unit = -1;
+	tile_units->slots = civ3::cast<civ3::TileUnitSlot*>(crt::operator_new(list_capacity * sizeof(TileUnitSlot)));
 	tile_units_reset(tile_units);
-	for (const IdList& list : {the_city_list(), the_colony_list(), the_airbase_list(), the_radar_tower_list()})
+	for (IdList* list : {&the_city_list(), &the_colony_list(), &the_airbase_list(), &the_radar_tower_list()})
 		make_anew(list);
-	civ3::id_list::reset(the_outpost_list(), list_capacity);
-	civ3::id_list::reset(the_victory_location_list(), list_capacity);
+	civ3::id_list::reset(&the_outpost_list(), list_capacity);
+	civ3::id_list::reset(&the_victory_location_list(), list_capacity);
 	game::the_interface().start_up_advisor_words();
-	for (uint32_t p = 0; p < Player::count; ++p) player(p).id() = static_cast<int32_t>(p);
-	biq::flavors::reset(*self.flavors());
+	for (uint32_t p = 0; p < Player::count; ++p) player(p)->id = static_cast<int32_t>(p);
+	biq::flavors::reset(&*self->flavors);
 	return false;
 }
 
-void tile_units_reset(TileUnits self) {
-	self.free_head() = -1;
-	self.free_count() = 0;
-	self.last() = -1;
-	for (int32_t k = 0; k < self.capacity(); ++k) {
-		self.slots()[k].next() = -1;
-		self.slots()[k].unit() = 0;
+void tile_units_reset(TileUnits* self) {
+	self->free_head = -1;
+	self->free_count = 0;
+	self->last = -1;
+	for (int32_t k = 0; k < self->capacity; ++k) {
+		self->slots[k].next = -1;
+		self->slots[k].unit = 0;
 	}
 }
 

@@ -11,13 +11,13 @@
 
 namespace civ3 {
 
-struct LeaderArtLayout {
+struct LeaderArt {
 	vptr vtable;                       // 0x000, slot 0 the deleting destructor
-	embed<Surface> surface;            // 0x004, which nothing draws to
-	embed<Flc> forward;                // 0x2bc, the animation towards its last frame
-	embed<FlcPlayer> forward_player;   // 0x340, which decodes its frames
-	embed<Flc> backward;               // 0x384, the same frames in the other order
-	embed<FlcPlayer> backward_player;  // 0x408
+	Surface surface;            // 0x004, which nothing draws to
+	Flc forward;                // 0x2bc, the animation towards its last frame
+	FlcPlayer forward_player;   // 0x340, which decodes its frames
+	Flc backward;               // 0x384, the same frames in the other order
+	FlcPlayer backward_player;  // 0x408
 	uint32_t elapsed;                  // 0x44c, the milliseconds since the last step
 	// The frames the head sways between, around the mood's frame.
 	int32_t low;                       // 0x450
@@ -31,9 +31,6 @@ struct LeaderArtLayout {
 	uint8_t forward_shown;             // 0x46c, the forward animation's sprite is the one to draw
 	uint8_t pad1[3];
 	int32_t frame_count;               // 0x470
-};
-struct LeaderArt : View<LeaderArt, LeaderArtLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, surface, forward, forward_player, backward, backward_player, elapsed, low, high, pending_mood,
 	            reacting, hold, target, frame, forward_shown, frame_count)
 };
@@ -42,54 +39,54 @@ namespace ui {
 
 // The constructor (0x004c8050): its surface, animations and their players
 // constructed.
-LeaderArt leader_art_construct(LeaderArt self);
+LeaderArt* leader_art_construct(LeaderArt* self);
 // The deleting destructor (0x004c80d0), the vtable's slot 0.
-LeaderArt leader_art_delete(LeaderArt self, int32_t flags);
+LeaderArt* leader_art_delete(LeaderArt* self, int32_t flags);
 // The destructor (0x004c80f0): the players and animations, the backward
 // ones first, then the surface.
-void leader_art_destruct(LeaderArt self);
+void leader_art_destruct(LeaderArt* self);
 // A leader's two animations opened (0x004c8220) and the head put at the
 // middle frame, facing forward, both players showing it: `who` is a
 // civilization if `is_civilization`, else a player, whose civilization and
 // era pick the files; `era` other than -1 picks the era's files of the
 // civilization `who`.
-int32_t leader_art_load(LeaderArt self, int32_t who, bool is_civilization, int32_t era);
+int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int32_t era);
 // The head moved on by the time since `since` and drawn to `surface`
 // (0x004c8400); it returns the time now, for the next call.
-uint32_t leader_art_draw(LeaderArt self, uint32_t since, Surface surface);
+uint32_t leader_art_draw(LeaderArt* self, uint32_t since, Surface* surface);
 // The names of a leader's forward and backward animations (0x004c8470),
 // in the RACE record, by leader_art_load's arguments.
-int32_t leader_art_files(LeaderArt self, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
+int32_t leader_art_files(LeaderArt* self, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
                          bool is_civilization, int32_t era);
 // The time since the last step forgotten (0x004c8590).
-int32_t leader_art_reset(LeaderArt self);
+int32_t leader_art_reset(LeaderArt* self);
 // `ms` more passed (0x004c85a0): once more than a step's time has (100,
 // or 50 while the target is over 10 frames away), a step. A head at its
 // target first counts down a reaction's hold and goes back to the pending
 // mood, then picks a new target by a random draw: from an end of its sway
 // to around the middle, else to either end. Then the frame moves one
 // towards the target and its side's player decodes it.
-int32_t leader_art_advance(LeaderArt self, int32_t ms);
+int32_t leader_art_advance(LeaderArt* self, int32_t ms);
 // The head's mood (0x004c8880), 0 to 100: its target is the frame as far
 // from the last as the mood is from 0 (kept 4% from either end), and it
 // sways up to 5 frames around it.
-void leader_art_set_mood(LeaderArt self, int32_t mood);
+void leader_art_set_mood(LeaderArt* self, int32_t mood);
 // Both animations closed (0x004c8980).
-void leader_art_close(LeaderArt self);
+void leader_art_close(LeaderArt* self);
 // A reaction (0x004c89a0, 0x004c8ad0), unless one is under way: the
 // target moved a tenth of the animation towards its start (the mood up)
 // or its end (down), to go back to where it was after four rests.
-void leader_art_mood_up(LeaderArt self);
-void leader_art_mood_down(LeaderArt self);
+void leader_art_mood_up(LeaderArt* self);
+void leader_art_mood_down(LeaderArt* self);
 // The frame the head may rest at for `frame` (0x004c8c00): `frame`, but
 // the nearest outside for one in the stretches 5 to 15, 15 to 25, 75 to 85
 // and 95 to 105 [guess: where the expression changes].
-int32_t leader_art_rest_frame(LeaderArt self, int32_t frame);
+int32_t leader_art_rest_frame(LeaderArt* self, int32_t frame);
 // The sway's ends (0x004c8d10, 0x004c8d40): the low one not below 0,
 // the high one not past the last frame, each moving the other where they
 // would cross.
-void leader_art_set_low(LeaderArt self, int32_t frame);
-void leader_art_set_high(LeaderArt self, int32_t frame);
+void leader_art_set_low(LeaderArt* self, int32_t frame);
+void leader_art_set_high(LeaderArt* self, int32_t frame);
 
 } // namespace ui
 } // namespace civ3

@@ -17,7 +17,8 @@ namespace detail {
 // type, or any view or pointer for an untyped pointer.
 template <class From, class To> concept erases =
 	std::is_same_v<From, To> ||
-	((std::is_same_v<To, gaddr<void>> || std::is_same_v<To, gaddr<const void>>) && (view<From> || is_gaddr<From>::value));
+	((std::is_same_v<To, gaddr<void>> || std::is_same_v<To, gaddr<const void>>) &&
+	 (view<From> || is_gaddr<From>::value || std::is_pointer_v<From>));
 } // namespace detail
 
 template <class Sig> struct Code;

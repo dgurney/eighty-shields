@@ -6,6 +6,6 @@
 namespace civ3::map {
 
 // Recomputes the 25-tile line-of-sight mask around (x, y).
-void refresh_tile(Map map, int32_t x, int32_t y);
+void refresh_tile(Map* map, int32_t x, int32_t y);
 
 } // namespace civ3::map

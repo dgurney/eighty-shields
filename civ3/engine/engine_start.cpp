@@ -52,11 +52,11 @@ enum Flag : uint32_t {
 // 0, or the failing step's code (0x19 without jgl).
 uint32_t civ3::engine::engine_start(gaddr<const char> path, gaddr<const char> title, uint32_t flags, uint32_t resource) {
 	engine_start_flags() = flags;
-	const civ3::engine::WindowGraphics jgl = civ3::engine::engine_load_jgl(path);
-	civ3::the_jgl() = jgl.ptr().as<civ3::JglObject>();
+	civ3::engine::WindowGraphics* jgl = civ3::engine::engine_load_jgl(path);
+	civ3::the_jgl() = civ3::cast<civ3::JglObject*>(jgl);
 	if (!jgl) return 0x19;
 	if (flags & jgl_window) {
-		const uint32_t result = jgl.initialize(civ3::engine::window_event_sink(), title, civ3::engine::screen_surface(), resource);
+		const uint32_t result = jgl->initialize(&civ3::engine::window_event_sink(), title, &civ3::engine::screen_surface(), resource);
 		if (result) {
 			civ3::engine::engine_shutdown();
 			return result;
@@ -67,17 +67,17 @@ uint32_t civ3::engine::engine_start(gaddr<const char> path, gaddr<const char> ti
 	}
 	if (flags & palettes) {
 		palette_manager_init();
-		default_palette() = primary_palette();
-		civ3::engine::palette_make(primary_palette());
-		civ3::engine::palette_present(primary_palette());
+		default_palette() = &primary_palette();
+		civ3::engine::palette_make(&primary_palette());
+		civ3::engine::palette_present(&primary_palette());
 	}
 	if (flags & Flag::engine_state) {
 		if (const uint32_t result = engine_zero()) return result;
 	}
 	if (flags & fonts) {
-		if (const uint32_t result = civ3::engine::fonts_initialize(civ3::global_font())) return result;
-		ui::button_set_default_fonts(civ3::global_font(), gaddr<DrawingFont>{}, gaddr<DrawingFont>{});
-		civ3::window_resources().title_font() = default_font().get();
+		if (const uint32_t result = civ3::engine::fonts_initialize(&civ3::global_font())) return result;
+		ui::button_set_default_fonts(&civ3::global_font(), nullptr, nullptr);
+		civ3::window_resources().title_font = default_font();
 	}
 	if (flags & file_labels) {
 		if (const uint32_t result = civ3::engine::file_window_title_load()) return result;
@@ -104,7 +104,7 @@ uint32_t civ3::engine::engine_shutdown() {
 	civ3::engine::debug_trace();
 	civ3::engine::engine_ui_shutdown();
 	civ3::engine::palette_manager_shutdown();
-	string_pool_clear(civ3::the_text_buffer());
+	string_pool_clear(&civ3::the_text_buffer());
 	return civ3::engine::engine_release_jgl();
 }
 // 0x006340d0: the system cursor's width and height (GetSystemMetrics(13)
@@ -117,19 +117,19 @@ uint32_t civ3::engine::engine_cursor_metrics() {
 // The cursor's static sprite: constructed by the C runtime's initializers,
 // with its release registered at exit; released at shutdown too.
 void civ3::engine::engine_cursor_sprite_release() {
-	civ3::engine::sprite_release(engine_cursor_sprite());
+	civ3::engine::sprite_release(&engine_cursor_sprite());
 }
-civ3::Sprite civ3::engine::engine_cursor_sprite_construct() {
-	return civ3::engine::sprite_construct(engine_cursor_sprite());
+civ3::Sprite* civ3::engine::engine_cursor_sprite_construct() {
+	return civ3::engine::sprite_construct(&engine_cursor_sprite());
 }
 // Its destructor, run once at exit: the sprite's vtable put back, then the
 // release.
 void civ3::engine::engine_cursor_sprite_destroy() {
 	const uint8_t guard = engine_cursor_sprite_guard();
 	if (guard & 1) return;
-	engine_cursor_sprite().vtable() = CIV3_VTABLE(sprite_vtable);
+	engine_cursor_sprite().vtable = CIV3_VTABLE(sprite_vtable);
 	engine_cursor_sprite_guard() = guard | 1;
-	sprite_release(engine_cursor_sprite());
+	sprite_release(&engine_cursor_sprite());
 }
 uint32_t civ3::engine::engine_cursor_sprite_at_exit() {
 	return platform::lifetime::on_exit(&engine_cursor_sprite_destroy);

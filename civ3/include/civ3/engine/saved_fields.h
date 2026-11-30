@@ -22,17 +22,18 @@ public:
 		if (writing_) std::memset(payload_, 0, size_);
 	}
 
-	template <class T> void scalar(uint32_t offset, Field<T> field) const {
+	template <class T> requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)
+	void scalar(uint32_t offset, T& field) const {
 		if (offset >= size_) return;
 		const uint32_t count = std::min<uint32_t>(sizeof(T), size_ - offset);
 		if (writing_) {
-			const T value = field.get();
+			const T value = load_value(field);
 			std::memcpy(payload_ + offset, &value, count);
 		} else {
 			T value{};
-			if (count < sizeof(T)) value = field.get();
+			if (count < sizeof(T)) value = load_value(field);
 			std::memcpy(&value, payload_ + offset, count);
-			field.set(value);
+			field = store_value(value);
 		}
 	}
 
@@ -50,29 +51,35 @@ public:
 	}
 
 	// A mixed-kind slot whose value in this record is a packed tile.
-	void word(uint32_t offset, WordField field) const {
+	void word(uint32_t offset, Word& field) const {
 		if (offset >= size_) return;
-		uint32_t value = field.get().integer();
+		uint32_t value = field.integer();
 		if (writing_) saved_word(offset, value);
 		else {
 			std::memcpy(&value, payload_ + offset, std::min<uint32_t>(4, size_ - offset));
-			field.set(value);
+			field = Word(value);
 		}
 	}
 
 private:
+	template <class T> static T load_value(T v) {
+		if constexpr (std::is_floating_point_v<T>) return float_value(v);
+		else return v;
+	}
+	template <class T> static T store_value(T v) { return load_value(v); }
+
 	uint8_t* payload_;
 	uint32_t size_;
 	bool writing_;
 };
 
 template <class V>
-uint32_t write_saved_record(DataIO io, const V& object, const SavedRange<V>& range, uint8_t* record) {
-	io.set_block(object, range);
-	store(record, RecordHeader{io.fourcc().get(), static_cast<int32_t>(range.size())});
+uint32_t write_saved_record(DataIO* io, const V* object, const SavedRange<V>& range, uint8_t* record) {
+	io->set_block(object, range);
+	store(record, RecordHeader{io->fourcc, static_cast<int32_t>(range.size())});
 	uint8_t* const payload = record + DataIO::header;
 	std::memset(payload, 0, range.size());
-	detail::visit_saved_fields(object, range.first, range.first + range.size(), payload,
+	detail::visit_saved_fields(*object, range.first, range.first + range.size(), payload,
 		[](const uint8_t* field, uint8_t* output, uint32_t n) { std::memmove(output, field, n); });
 #if defined(__clang__)
 #if __has_feature(memory_sanitizer)
@@ -85,8 +92,8 @@ uint32_t write_saved_record(DataIO io, const V& object, const SavedRange<V>& ran
 }
 
 template <class V>
-uint32_t read_saved_record(DataIO io, const V& object, const SavedRange<V>& range, const uint8_t* record) {
-	io.set_block(object, range);
+uint32_t read_saved_record(DataIO* io, const V* object, const SavedRange<V>& range, const uint8_t* record) {
+	io->set_block(object, range);
 	const auto recorded = engine::dataio_payload_size(io, record);
 	if (!recorded) return 0;
 	copy_saved(object, range, record + DataIO::header, std::min(*recorded, range.size()));

@@ -25,27 +25,27 @@ using namespace civ3::rule_test;
 constexpr uint32_t kSeed = 0x12345678u;
 constexpr uint32_t kUnitAttacked = 0x04u;
 
-Unit find_first_unit(auto predicate) {
-	const IdList list = the_unit_list();
-	for (int32_t id = 0; id <= list.last(); ++id) {
-		const Unit u = find_unit(list, id);
+Unit* find_first_unit(auto predicate) {
+	IdList* list = &the_unit_list();
+	for (int32_t id = 0; id <= list->last; ++id) {
+		Unit* u = find_unit(list, id);
 		if (u && predicate(u)) return u;
 	}
-	return Unit::none();
+	return nullptr;
 }
 
-City find_first_city(auto predicate) {
-	const IdList list = the_city_list();
-	for (int32_t id = 0; id <= list.last(); ++id) {
-		const City city = find_city(list, id);
+City* find_first_city(auto predicate) {
+	IdList* list = &the_city_list();
+	for (int32_t id = 0; id <= list->last; ++id) {
+		City* city = find_city(list, id);
 		if (city && predicate(city)) return city;
 	}
-	return City::none();
+	return nullptr;
 }
 
-void record_odds(Harness& h, std::string_view name, Unit attacker, Unit defender, bool bombarding, bool ignore_bonuses) {
+void record_odds(Harness& h, std::string_view name, Unit* attacker, Unit* defender, bool bombarding, bool ignore_bonuses) {
 h.set_game_rng(kSeed);
-	const int32_t result = fighter::odds(the_fighter(), attacker, defender, bombarding, ignore_bonuses);
+	const int32_t result = fighter::odds(&the_fighter(), attacker, defender, bombarding, ignore_bonuses);
 	h.check(name, Record().add("odds", result).hex("rng", h.game_rng()));
 }
 
@@ -53,18 +53,18 @@ void test_fighter_odds_pilot(Harness& h) {
 // 1. Ground combat, bombardment, fortification, city walls,
 	//    river crossing, and ignore_bonuses on huns_fall_of_rome_battles.SAV.
 	h.load_save("saves/huns_fall_of_rome_battles.SAV");
-	const Scenario s = the_scenario();
+	Scenario* s = &the_scenario();
 
-	const Unit catapult = find_first_unit([&](Unit u) {
-		return u.owner() == 1 && s.unit_types()[static_cast<uint32_t>(u.type().get())].bombard_strength() > 0;
+	Unit* catapult = find_first_unit([&](Unit* u) {
+		return u->owner == 1 && s->unit_types[static_cast<uint32_t>(u->type)].bombard_strength > 0;
 	});
-	const Unit marauder = find_first_unit([&](Unit u) {
-		const biq::UnitType t = s.unit_types()[static_cast<uint32_t>(u.type().get())];
-		return u.owner() == 1 && t.attack() > 0 && t.bombard_strength() == 0;
+	Unit* marauder = find_first_unit([&](Unit* u) {
+		biq::UnitType* t = &s->unit_types[static_cast<uint32_t>(u->type)];
+		return u->owner == 1 && t->attack > 0 && t->bombard_strength == 0;
 	});
-	const Unit city_defender = find_first_unit([&](Unit u) {
-		if (u.owner() <= 1) return false;
-		const Tile t = map::tile_at(u.x(), u.y());
+	Unit* city_defender = find_first_unit([&](Unit* u) {
+		if (u->owner <= 1) return false;
+		Tile* t = map::tile_at(u->x, u->y);
 		return tile::has_city(t) && units::defence_strength(u) > 0;
 	});
 	h.require(static_cast<bool>(catapult), "Huns catapult present");
@@ -77,18 +77,18 @@ void test_fighter_odds_pilot(Harness& h) {
 	record_odds(h, "catapult_bombard_ignore_bonuses", catapult, city_defender, true, true);
 
 	// Fortification bonus requires moves_left > 0 on land.
-	const int32_t saved_state = city_defender.state();
-	const int32_t saved_moves = city_defender.moves_used();
-	city_defender.state() = Unit::fortified;
-	city_defender.moves_used() = 0;
+	const int32_t saved_state = city_defender->state;
+	const int32_t saved_moves = city_defender->moves_used;
+	city_defender->state = Unit::fortified;
+	city_defender->moves_used = 0;
 	record_odds(h, "fortified_with_moves", marauder, city_defender, false, false);
-	city_defender.moves_used() = units::max_move_points(city_defender);
+	city_defender->moves_used = units::max_move_points(city_defender);
 	record_odds(h, "fortified_no_moves", marauder, city_defender, false, false);
-	city_defender.state() = 0;
-	city_defender.moves_used() = 0;
+	city_defender->state = 0;
+	city_defender->moves_used = 0;
 	record_odds(h, "unfortified_in_city", marauder, city_defender, false, false);
-	city_defender.state() = saved_state;
-	city_defender.moves_used() = saved_moves;
+	city_defender->state = saved_state;
+	city_defender->moves_used = saved_moves;
 
 	// River crossing defence bonus: find a land defender tile (rx2, ry2) that has
 	// one adjacent land tile (rx1, ry1) strictly across a river
@@ -96,13 +96,13 @@ void test_fighter_odds_pilot(Harness& h) {
 	// and another adjacent land tile (sx, sy) with NO river crossing
 	// (river_defence_bonus(sx, sy, rx2, ry2) == river_defence_bonus(-1, -1, rx2, ry2)).
 	// Move units via units::move so tile unit chains stay valid.
-	const Map map = the_map();
+	Map* map = &the_map();
 	int32_t rx1 = -1, ry1 = -1, rx2 = -1, ry2 = -1, sx = -1, sy = -1;
 	Scratch<int32_t> dx, dy;
-	for (int32_t y = 0; y < map.height() && rx1 < 0; ++y) {
-		for (int32_t x = (y & 1); x < map.width() && rx1 < 0; x += 2) {
-			const Tile t2 = map::tile_at(x, y);
-			if (t2.is_water() || tile::has_city(t2)) continue;
+	for (int32_t y = 0; y < map->height && rx1 < 0; ++y) {
+		for (int32_t x = (y & 1); x < map->width && rx1 < 0; x += 2) {
+			Tile* t2 = map::tile_at(x, y);
+			if (t2->is_water() || tile::has_city(t2)) continue;
 			const int32_t terrain_only = map::river_defence_bonus(-1, -1, x, y);
 			int32_t across_x = -1, across_y = -1, same_x = -1, same_y = -1;
 			for (int32_t dir = 1; dir <= 8; ++dir) {
@@ -110,8 +110,8 @@ void test_fighter_odds_pilot(Harness& h) {
 				const int32_t nx = x + dx.get();
 				const int32_t ny = y + dy.get();
 				if (!map::in_bounds(map, nx, ny)) continue;
-				const Tile t1 = map::tile_at(nx, ny);
-				if (t1.is_water() || tile::has_city(t1)) continue;
+				Tile* t1 = map::tile_at(nx, ny);
+				if (t1->is_water() || tile::has_city(t1)) continue;
 				const int32_t bonus = map::river_defence_bonus(nx, ny, x, y);
 				if (bonus > terrain_only && across_x < 0) {
 					across_x = nx;
@@ -133,7 +133,7 @@ void test_fighter_odds_pilot(Harness& h) {
 	}
 	h.require(rx1 >= 0 && sx >= 0, "Land tile with both river-crossing and same-side neighbours found");
 	units::move(city_defender, rx2, ry2);
-	city_defender.state() = 0;
+	city_defender->state = 0;
 	units::move(marauder, sx, sy);
 	record_odds(h, "same_side_no_river", marauder, city_defender, false, false);
 	units::move(marauder, rx1, ry1);
@@ -144,45 +144,45 @@ void test_fighter_odds_pilot(Harness& h) {
 
 	// 2. Amphibious attack bonus on huns_amphibious_marauder.SAV (water -> land).
 	h.load_save("saves/huns_amphibious_marauder.SAV");
-	const Unit amphib = find_first_unit([&](Unit u) {
-		return u.owner() == 1 && units::has_ability(u, biq::UnitType::amphibious) &&
-		       map::tile_at(u.x(), u.y()).is_water();
+	Unit* amphib = find_first_unit([&](Unit* u) {
+		return u->owner == 1 && units::has_ability(u, biq::UnitType::amphibious) &&
+		       map::tile_at(u->x, u->y)->is_water();
 	});
-	const Unit shore_def = find_first_unit([&](Unit u) {
-		return u.owner() > 1 && !map::tile_at(u.x(), u.y()).is_water() &&
+	Unit* shore_def = find_first_unit([&](Unit* u) {
+		return u->owner > 1 && !map::tile_at(u->x, u->y)->is_water() &&
 		       units::defence_strength(u) > 0;
 	});
 	h.require(static_cast<bool>(amphib), "Amphibious marauder on water present");
 	h.require(static_cast<bool>(shore_def), "Land defender present");
 
 	// Fresh amphibious attack (+25% attack bonus).
-	amphib.status() = amphib.status() & ~kUnitAttacked;
+	amphib->status = amphib->status & ~kUnitAttacked;
 	record_odds(h, "amphibious_fresh", amphib, shore_def, false, false);
 	// Already attacked with blitz ability (keeps +25% bonus).
-	amphib.status() = amphib.status() | kUnitAttacked;
+	amphib->status = amphib->status | kUnitAttacked;
 	record_odds(h, "amphibious_attacked_with_blitz", amphib, shore_def, false, false);
 	// Already attacked without blitz ability (loses +25% bonus).
-	const biq::UnitType amphib_type = the_scenario().unit_types()[static_cast<uint32_t>(amphib.type().get())];
-	const uint32_t saved_abilities = amphib_type.abilities();
-	amphib_type.abilities() = saved_abilities & ~(1u << biq::UnitType::blitz);
+	biq::UnitType* amphib_type = &the_scenario().unit_types[static_cast<uint32_t>(amphib->type)];
+	const uint32_t saved_abilities = amphib_type->abilities;
+	amphib_type->abilities = saved_abilities & ~(1u << biq::UnitType::blitz);
 	record_odds(h, "amphibious_attacked_no_blitz", amphib, shore_def, false, false);
-	amphib_type.abilities() = saved_abilities;
+	amphib_type->abilities = saved_abilities;
 
 	// 3. Barbarian combat bonus & Great Wall wonder on rome_city_wonders.SAV.
 	//    Rome (player 1) owns Caesarea (with the Great Wall) in this save;
 	//    find a barbarian unit (owner 0), a Roman unit (owner 1), and another
 	//    civ's unit (owner > 1) without the Great Wall.
 	h.load_save("saves/rome_city_wonders.SAV");
-	const Unit barb = find_first_unit([&](Unit u) {
-		return u.owner() == 0 && units::attack_strength(u) > 0 &&
+	Unit* barb = find_first_unit([&](Unit* u) {
+		return u->owner == 0 && units::attack_strength(u) > 0 &&
 		       units::defence_strength(u) > 0;
 	});
-	const Unit roman = find_first_unit([&](Unit u) {
-		return u.owner() == 1 && units::attack_strength(u) > 0 &&
+	Unit* roman = find_first_unit([&](Unit* u) {
+		return u->owner == 1 && units::attack_strength(u) > 0 &&
 		       units::defence_strength(u) > 0;
 	});
-	const Unit aztec = find_first_unit([&](Unit u) {
-		return u.owner() > 1 && units::attack_strength(u) > 0 &&
+	Unit* aztec = find_first_unit([&](Unit* u) {
+		return u->owner > 1 && units::attack_strength(u) > 0 &&
 		       units::defence_strength(u) > 0;
 	});
 	h.require(static_cast<bool>(barb), "Barbarian unit present");
@@ -196,8 +196,8 @@ void test_fighter_odds_pilot(Harness& h) {
 	record_odds(h, "barbarian_vs_aztec_no_wall", barb, aztec, false, false);
 
 	// Clamping to 1 (0 defence) in normal ground combat.
-	const Unit worker = find_first_unit([&](Unit u) {
-		return u.owner() == 1 && units::defence_strength(u) == 0;
+	Unit* worker = find_first_unit([&](Unit* u) {
+		return u->owner == 1 && units::defence_strength(u) == 0;
 	});
 	h.require(static_cast<bool>(worker), "Zero-defence worker present");
 	record_odds(h, "clamp_min_zero_defence", aztec, worker, false, false);
@@ -205,25 +205,25 @@ void test_fighter_odds_pilot(Harness& h) {
 	// 4. Air interception (the production caller of bombarding=false, ignore_bonuses=true:
 	//    civ3/game/air_combat.cpp:77) on rome_air_missile_strikes.SAV.
 	h.load_save("saves/rome_air_missile_strikes.SAV");
-	const Unit jet = find_first_unit([&](Unit u) {
-		const biq::UnitType t = the_scenario().unit_types()[static_cast<uint32_t>(u.type().get())];
-		return u.owner() > 1 && t.unit_class() == biq::UnitType::air && t.attack() > 0;
+	Unit* jet = find_first_unit([&](Unit* u) {
+		biq::UnitType* t = &the_scenario().unit_types[static_cast<uint32_t>(u->type)];
+		return u->owner > 1 && t->unit_class == biq::UnitType::air && t->attack > 0;
 	});
-	const Unit bomber = find_first_unit([&](Unit u) {
-		const biq::UnitType t = the_scenario().unit_types()[static_cast<uint32_t>(u.type().get())];
-		return u.owner() == 1 && t.unit_class() == biq::UnitType::air && t.bombard_strength() > 0;
+	Unit* bomber = find_first_unit([&](Unit* u) {
+		biq::UnitType* t = &the_scenario().unit_types[static_cast<uint32_t>(u->type)];
+		return u->owner == 1 && t->unit_class == biq::UnitType::air && t->bombard_strength > 0;
 	});
 	h.require(static_cast<bool>(jet) && static_cast<bool>(bomber), "Interceptor and bomber present");
 	record_odds(h, "air_interception_ignore_bonuses", jet, bomber, false, true);
 
 	// 5. Containing army bonus and army fortification on rome_unit_actions.SAV.
 	h.load_save("saves/rome_unit_actions.SAV");
-	Unit strongest = Unit::none();
+	Unit* strongest = nullptr;
 	int32_t best_atk = 0;
-	const IdList ulist = the_unit_list();
-	for (int32_t id = 0; id <= ulist.last(); ++id) {
-		const Unit u = find_unit(ulist, id);
-		if (!u || u.owner() != 1 || u.container() != -1 || units::has_ability(u, biq::UnitType::army))
+	IdList* ulist = &the_unit_list();
+	for (int32_t id = 0; id <= ulist->last; ++id) {
+		Unit* u = find_unit(ulist, id);
+		if (!u || u->owner != 1 || u->container != -1 || units::has_ability(u, biq::UnitType::army))
 			continue;
 		const int32_t atk = units::attack_strength(u);
 		const int32_t def = units::defence_strength(u);
@@ -232,34 +232,34 @@ void test_fighter_odds_pilot(Harness& h) {
 			strongest = u;
 		}
 	}
-	const Unit enemy_u = find_first_unit([&](Unit u) {
-		return u.owner() > 1 && units::attack_strength(u) > 0 &&
+	Unit* enemy_u = find_first_unit([&](Unit* u) {
+		return u->owner > 1 && units::attack_strength(u) > 0 &&
 		       units::defence_strength(u) > 0;
 	});
 	h.require(static_cast<bool>(strongest), "Roman combat unit present");
 	h.require(static_cast<bool>(enemy_u), "Enemy combat unit present");
 	// Baseline before entering an army, unfortified.
-	strongest.state() = 0;
-	strongest.moves_used() = 0;
+	strongest->state = 0;
+	strongest->moves_used = 0;
 	record_odds(h, "before_army_attack", strongest, enemy_u, false, false);
 	record_odds(h, "before_army_defence", enemy_u, strongest, false, false);
 
-	const int32_t army_type = the_scenario().rules().build_army_unit();
-	const Unit army = players::spawn_unit(player(1), army_type, strongest.x(), strongest.y(), -1, -1, 1, 0, -1);
+	const int32_t army_type = the_scenario().rules.build_army_unit;
+	Unit* army = players::spawn_unit(player(1), army_type, strongest->x, strongest->y, -1, -1, 1, 0, -1);
 	h.require(static_cast<bool>(army), "Spawned army unit");
 	units::load(strongest, army);
 	// Load enough companions on the same tile so total attack >= 6 (army_bonus = floor(sum/6) > 0).
 	for (int32_t sum = best_atk; sum < 6; sum += best_atk) {
-		const Unit ally = players::spawn_unit(player(1), strongest.type(), strongest.x(), strongest.y(), -1, -1, 1, 0, -1);
+		Unit* ally = players::spawn_unit(player(1), strongest->type, strongest->x, strongest->y, -1, -1, 1, 0, -1);
 		h.require(static_cast<bool>(ally), "Spawned army companion unit");
 		units::load(ally, army);
 	}
-	army.state() = 0;
-	army.moves_used() = 0;
+	army->state = 0;
+	army->moves_used = 0;
 	record_odds(h, "in_army_attack", strongest, enemy_u, false, false);
 	record_odds(h, "in_army_unfortified_defence", enemy_u, strongest, false, false);
-	army.state() = Unit::fortified;
-	army.moves_used() = 0;
+	army->state = Unit::fortified;
+	army->moves_used = 0;
 	record_odds(h, "in_army_fortified_defence", enemy_u, strongest, false, false);
 }
 
@@ -268,30 +268,30 @@ void test_radar_odds(Harness& h) {
 	// tower's placement populated the radar footprint (radar_tower_place,
 	// civ3/game/map_buildings.cpp), which fighter_odds reads on the target.
 	h.load_save("saves/rome_borders_buildings.SAV");
-	const Scenario scenario = the_scenario();
+	Scenario* scenario = &the_scenario();
 	int32_t warrior = -1;
-	for (int32_t i = 0; i < scenario.unit_type_count(); ++i) {
-		if (scenario.unit_types()[static_cast<uint32_t>(i)].name().view() == "Warrior") {
+	for (int32_t i = 0; i < scenario->unit_type_count; ++i) {
+		if (scenario->unit_types[static_cast<uint32_t>(i)].name.view() == "Warrior") {
 			warrior = i;
 			break;
 		}
 	}
 	h.require(warrior >= 0, "Scenario has Warriors");
-	const Map map = the_map();
+	Map* map = &the_map();
 	Scratch<int32_t> dx, dy;
-	for (int32_t y = 0; y < map.height(); ++y) {
-		for (int32_t x = y & 1; x < map.width(); x += 2) {
-			const Tile target = map::tile_at(x, y);
-			if (!(target.radar_cover() & (1u << 1)) || target.is_water() ||
-			    tile::has_city(target) || target.unit() != -1) continue;
+	for (int32_t y = 0; y < map->height; ++y) {
+		for (int32_t x = y & 1; x < map->width; x += 2) {
+			Tile* target = map::tile_at(x, y);
+			if (!(target->radar_cover & (1u << 1)) || target->is_water() ||
+			    tile::has_city(target) || target->unit != -1) continue;
 			for (int32_t d = 1; d <= 8; ++d) {
 				map::neighbor_offset(d, dx.ptr(), dy.ptr());
 				const int32_t nx = x + dx.get(), ny = y + dy.get();
 				if (!map::in_bounds(map, nx, ny)) continue;
-				const Tile origin = map::tile_at(nx, ny);
-				if (origin.is_water() || origin.unit() != -1 || tile::has_city(origin)) continue;
-				const Unit attacker = players::spawn_unit(player(1), warrior, nx, ny, -1, -1, 1, 0, -1);
-				const Unit defender = players::spawn_unit(player(5), warrior, x, y, -1, -1, 1, 0, -1);
+				Tile* origin = map::tile_at(nx, ny);
+				if (origin->is_water() || origin->unit != -1 || tile::has_city(origin)) continue;
+				Unit* attacker = players::spawn_unit(player(1), warrior, nx, ny, -1, -1, 1, 0, -1);
+				Unit* defender = players::spawn_unit(player(5), warrior, x, y, -1, -1, 1, 0, -1);
 				h.require(attacker && defender, "Warriors placed in two adjacent field positions");
 				record_odds(h, "attacker_radar_cover", attacker, defender, false, false);
 				return;

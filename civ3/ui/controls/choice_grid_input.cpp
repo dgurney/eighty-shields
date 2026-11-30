@@ -9,84 +9,84 @@ namespace {
 using civ3::ChoiceGrid;
 using civ3::ListBoxBase;
 
-ChoiceGrid grid_of(civ3::Form self) { return ChoiceGrid::from_form(self); }
+ChoiceGrid* grid_of(civ3::Form* self) { return ChoiceGrid::from_form(self); }
 
-int32_t picture_at(ChoiceGrid grid, int32_t x, int32_t y, civ3::Local<uint32_t> id) {
-	return civ3::ui::region_map_at(grid.regions(), x, y, id.ptr(), civ3::gaddr<uint32_t>(nullptr));
+int32_t picture_at(ChoiceGrid* grid, int32_t x, int32_t y, civ3::Local<uint32_t> id) {
+	return civ3::ui::region_map_at(&grid->regions, x, y, id.ptr(), civ3::gaddr<uint32_t>(nullptr));
 }
 
-uint32_t redraw_selection(ChoiceGrid grid, uint32_t old) {
-	const ChoiceGrid self = grid;
+uint32_t redraw_selection(ChoiceGrid* grid, uint32_t old) {
+	ChoiceGrid* self = grid;
 	civ3::ui::choice_grid_draw_item(self, static_cast<int32_t>(old));
-	civ3::ui::choice_grid_draw_item(self, self.part().selected().get());
-	return self.form().window().present();
+	civ3::ui::choice_grid_draw_item(self, self->part()->selected);
+	return self->form()->window.present();
 }
 
-uint32_t press(ChoiceGrid grid, int32_t x, int32_t y, uint32_t handler) {
+uint32_t press(ChoiceGrid* grid, int32_t x, int32_t y, uint32_t handler) {
 	civ3::storage_t<uint32_t> id_slot_storage = static_cast<uint32_t>(x);
 	const civ3::Local<uint32_t> id_slot = civ3::local_view<uint32_t>(id_slot_storage);
 	const int32_t at = picture_at(grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
-	const civ3::Code<uint32_t(uint32_t)> on_press = grid.press_handlers()[handler];
+	const civ3::Code<uint32_t(uint32_t)> on_press = grid->press_handlers[static_cast<int32_t>(handler)];
 	return on_press ? on_press(id_slot.get()) : 0;
 }
 
 } // namespace
 
-civ3::Word civ3::ui::choice_grid_paint(Form input) {
-	const ChoiceGrid grid = grid_of(input);
-	const civ3::Form form = grid.form();
-	const Form parent = *form.window().parent();
+civ3::Word civ3::ui::choice_grid_paint(Form* input) {
+	ChoiceGrid* grid = grid_of(input);
+	civ3::Form* form = grid->form();
+	Form* parent = &*form->window.parent;
 	// Matches original eax return value when parent is null.
-	if (!parent) return form.ptr().as<uint8_t>() + static_cast<int32_t>(ChoiceGrid::form_at);
+	if (!parent) return reinterpret_cast<uint8_t*>(form) + static_cast<int32_t>(ChoiceGrid::form_at);
 	uint32_t height = 0, width = 0;
-	if (const JglSurface jgl = drawing_surface(form.surface()); jgl) height = static_cast<uint32_t>(jgl.height());
-	if (const JglSurface jgl = drawing_surface(form.surface()); jgl) width = static_cast<uint32_t>(jgl.width());
-	const ListBoxBase part = grid.part();
-	civ3::engine::surface_copy_area(parent.surface(), form.surface(), static_cast<uint32_t>(part.x().get()), static_cast<uint32_t>(part.y().get()), 0, 0, width, height);
-	const ChoiceGrid self = grid;
-	for (int32_t i = 0; i < self.pictures().count().get(); ++i)
+	if (JglSurface* jgl = drawing_surface(&form->surface); jgl) height = static_cast<uint32_t>(jgl->height());
+	if (JglSurface* jgl = drawing_surface(&form->surface); jgl) width = static_cast<uint32_t>(jgl->width());
+	ListBoxBase* part = grid->part();
+	civ3::engine::surface_copy_area(&parent->surface, &form->surface, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, width, height);
+	ChoiceGrid* self = grid;
+	for (int32_t i = 0; i < self->pictures.count; ++i)
 		civ3::ui::choice_grid_draw_item(self, i);
-	return static_cast<uint32_t>(grid.pictures().count().get());
+	return static_cast<uint32_t>(grid->pictures.count);
 }
-uint32_t civ3::ui::choice_grid_select_at(Form input, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_select_at(Form* input, int32_t x, int32_t y) {
 	civ3::storage_t<uint32_t> id_slot_storage = static_cast<uint32_t>(y);
-	const ChoiceGrid grid = grid_of(input);
+	ChoiceGrid* grid = grid_of(input);
 
 	const civ3::Local<uint32_t> id_slot = civ3::local_view<uint32_t>(id_slot_storage);
 	const int32_t at = picture_at(grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
 	const uint32_t id = id_slot.get();
-	if (const civ3::Code<uint32_t(uint32_t)> select = grid.select_picture(); select) select(id);
-	const ListBoxBase part = grid.part();
-	const uint32_t old = static_cast<uint32_t>(part.selected().get());
+	if (const civ3::Code<uint32_t(uint32_t)> select = grid->select_picture; select) select(id);
+	ListBoxBase* part = grid->part();
+	const uint32_t old = static_cast<uint32_t>(part->selected);
 	const uint32_t index = static_cast<uint32_t>(civ3::ui::choice_grid_find(grid, static_cast<int32_t>(id_slot.get())));
-	grid.part().selected() = static_cast<int32_t>(index);
+	grid->part()->selected = static_cast<int32_t>(index);
 	return redraw_selection(grid, old);
 }
-uint32_t civ3::ui::choice_grid_press_78(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_78(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 0);
 }
-uint32_t civ3::ui::choice_grid_press_7c(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_7c(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 1);
 }
-uint32_t civ3::ui::choice_grid_press_80(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_80(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 2);
 }
-uint32_t civ3::ui::choice_grid_press_84(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_84(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 3);
 }
-uint32_t civ3::ui::choice_grid_press_88(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_88(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 4);
 }
-uint32_t civ3::ui::choice_grid_press_98(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_98(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 5);
 }
-uint32_t civ3::ui::choice_grid_press_9c(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_press_9c(Form* self, int32_t x, int32_t y) {
 	return press(grid_of(self), x, y, 6);
 }
-uint32_t civ3::ui::choice_grid_key(Form input, uint32_t key) {
-	const ChoiceGrid grid = grid_of(input);
+uint32_t civ3::ui::choice_grid_key(Form* input, uint32_t key) {
+	ChoiceGrid* grid = grid_of(input);
 	enum Move { left, up, right, down, other };
 	Move move = other;
 	switch (key) {
@@ -96,32 +96,32 @@ uint32_t civ3::ui::choice_grid_key(Form input, uint32_t key) {
 	case 0x28: case 0x62: move = down; break;
 	default: return 0;
 	}
-	const ListBoxBase part = grid.part();
-	const int32_t sel = part.selected().get();
+	ListBoxBase* part = grid->part();
+	const int32_t sel = part->selected;
 	switch (move) {
 	case up:
 		if (sel == 0) return 1;
-		part.selected() = sel - 1;
+		part->selected = sel - 1;
 		break;
 	case down:
-		if (sel == grid.pictures().count().get() - 1) return 1;
-		part.selected() = sel + 1;
+		if (sel == grid->pictures.count - 1) return 1;
+		part->selected = sel + 1;
 		break;
 	case left: {
-		if (part.columns().get() == 1) return 1;
-		const int32_t per = part.column_rows().get();
+		if (part->columns == 1) return 1;
+		const int32_t per = part->column_rows;
 		if (sel < per) return 1;
-		part.selected() = sel - per;
+		part->selected = sel - per;
 		break;
 	}
 	case right: {
-		const int32_t cols = part.columns().get();
+		const int32_t cols = part->columns;
 		if (cols == 1) return 1;
-		const int32_t per = part.column_rows().get();
+		const int32_t per = part->column_rows;
 		if (sel >= (cols - 1) * per) return 1;
-		part.selected() = per + sel;
-		if (part.selected().get() > grid.pictures().count().get() - 1) {
-			part.selected() = sel;
+		part->selected = per + sel;
+		if (part->selected > grid->pictures.count - 1) {
+			part->selected = sel;
 			return 1;
 		}
 		break;
@@ -131,49 +131,49 @@ uint32_t civ3::ui::choice_grid_key(Form input, uint32_t key) {
 	redraw_selection(grid, static_cast<uint32_t>(sel));
 	return 1;
 }
-uint32_t civ3::ui::choice_grid_refresh(Form input, uint32_t) {
-	return grid_of(input).form().window().refresh();
+uint32_t civ3::ui::choice_grid_refresh(Form* input, uint32_t) {
+	return grid_of(input)->form()->window.refresh();
 }
 uint32_t civ3::ui::engine_noop_2(gaddr<const void>, uint32_t, uint32_t) { return 0u; }
 namespace {
-civ3::Form form_thunk(civ3::Form self) { return civ3::Form::of_vtordisp(self); }
+civ3::Form* form_thunk(civ3::Form* self) { return civ3::Form::of_vtordisp(self); }
 } // namespace
-civ3::Word civ3::ui::choice_grid_slot_58(Form self) {
+civ3::Word civ3::ui::choice_grid_slot_58(Form* self) {
 	return choice_grid_paint(form_thunk(self));
 }
-uint32_t civ3::ui::choice_grid_slot_6c(Form self, uint32_t x, uint32_t y) {
-	return civ3::ui::engine_noop_2(form_thunk(self).ptr(), x, y);
+uint32_t civ3::ui::choice_grid_slot_6c(Form* self, uint32_t x, uint32_t y) {
+	return civ3::ui::engine_noop_2(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_74(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_74(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_select_at(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_78(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_78(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_78(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_7c(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_7c(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_7c(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_80(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_80(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_80(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_84(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_84(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_84(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_88(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_88(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_88(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_90(Form self, uint32_t key) {
+uint32_t civ3::ui::choice_grid_slot_90(Form* self, uint32_t key) {
 	return civ3::ui::choice_grid_key(form_thunk(self), key);
 }
-uint32_t civ3::ui::choice_grid_slot_98(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_98(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_98(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_9c(Form self, int32_t x, int32_t y) {
+uint32_t civ3::ui::choice_grid_slot_9c(Form* self, int32_t x, int32_t y) {
 	return civ3::ui::choice_grid_press_9c(form_thunk(self), x, y);
 }
-uint32_t civ3::ui::choice_grid_slot_f0(Form self, uint32_t has_focus) {
+uint32_t civ3::ui::choice_grid_slot_f0(Form* self, uint32_t has_focus) {
 	return civ3::ui::choice_grid_refresh(form_thunk(self), has_focus);
 }
-civ3::Word civ3::ui::choice_grid_part_paint(ListBoxBase self) {
-	return choice_grid_paint(ChoiceGrid::from_part(self.adjusted_this()).fixed_form());
+civ3::Word civ3::ui::choice_grid_part_paint(ListBoxBase* self) {
+	return choice_grid_paint(ChoiceGrid::from_part(civ3::adjusted_this(self))->fixed_form());
 }

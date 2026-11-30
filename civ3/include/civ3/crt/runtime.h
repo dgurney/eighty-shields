@@ -16,25 +16,21 @@ struct CrtFile;
 // What _findfirst and _findnext give of a file, `struct _finddata_t`: its
 // attributes (0 for FILE_ATTRIBUTE_NORMAL), times as time_t (-1 for none
 // that can be one) and size.
-struct FindDataLayout {
+struct FindData {
 	uint32_t attrib;                   // 0x000
 	int32_t time_create;               // 0x004
 	int32_t time_access;               // 0x008
 	int32_t time_write;                // 0x00c
 	uint32_t size;                     // 0x010
 	FixedString<260> name;             // 0x014
-};
-static_assert(offsetof(FindDataLayout, time_create) == 0x004);
-static_assert(offsetof(FindDataLayout, time_access) == 0x008);
-static_assert(offsetof(FindDataLayout, time_write) == 0x00c);
-static_assert(offsetof(FindDataLayout, size) == 0x010);
-static_assert(offsetof(FindDataLayout, name) == 0x014);
-static_assert(sizeof(FindDataLayout) == 0x118);
-
-struct FindData : View<FindData, FindDataLayout> {
-	using View::View;
 	CIV3_FIELDS(attrib, time_create, time_access, time_write, size, name)
 };
+static_assert(offsetof(FindData, time_create) == 0x004);
+static_assert(offsetof(FindData, time_access) == 0x008);
+static_assert(offsetof(FindData, time_write) == 0x00c);
+static_assert(offsetof(FindData, size) == 0x010);
+static_assert(offsetof(FindData, name) == 0x014);
+static_assert(sizeof(FindData) == 0x118);
 
 namespace crt {
 
@@ -71,8 +67,8 @@ int32_t rename(gaddr<const char> from, gaddr<const char> to);
 int32_t _access(gaddr<const char> path, int32_t mode);
 int32_t _chmod(gaddr<const char> path, int32_t mode);
 int32_t _mkdir(gaddr<const char> path);
-int32_t _findfirst(gaddr<const char> pattern, FindData data);
-int32_t _findnext(int32_t search, FindData data);
+int32_t _findfirst(gaddr<const char> pattern, FindData* data);
+int32_t _findnext(int32_t search, FindData* data);
 int32_t _findclose(int32_t search);
 
 // Thread-local MSVC 6 LCG state (exposed for value hashing).
@@ -93,18 +89,17 @@ void eh_vector_destructor_iterator(gaddr<void> array, uint32_t size, int32_t cou
 
 // new[] of elements with a destructor keeps their count in a header before
 // them, padded to the elements' alignment.
-struct ArrayHeaderLayout {
+struct ArrayHeader {
 	int32_t count;
-};
-struct ArrayHeader : View<ArrayHeader, ArrayHeaderLayout> {
-	using View::View;
 	CIV3_FIELDS(count)
 };
+
 template <class Layout> inline constexpr uint32_t array_header_size = alignof(Layout) > sizeof(int32_t) ? alignof(Layout) : sizeof(int32_t);
 // The header of an array that new[] made, from its first element.
-template <class Layout, class V> ArrayHeader array_header(gaddr<V> array) {
-	return ArrayHeader((array.template as<uint8_t>() - static_cast<int32_t>(array_header_size<Layout>)).template as<ArrayHeader>());
+template <class Layout, class V> ArrayHeader* array_header(gaddr<V> array) {
+	return static_cast<ArrayHeader*>(array.template as<uint8_t>() - static_cast<int32_t>(array_header_size<Layout>));
 }
+template <class Layout, class V> ArrayHeader* array_header(V* array) { return array_header<Layout>(gaddr<V>(array)); }
 
 } // namespace crt
 

@@ -63,24 +63,24 @@ constexpr uint32_t language_mixed_case = 2;
 // case where `upper`.
 void label_to_temp(uint32_t at, bool upper) {
 	civ3::temp_str()[0] = 0;
-	const proxy_t<gaddr<gaddr<const char>>> labels = civ3::text_labels();
-	const civ3::gaddr<char> s = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), labels[at / ::civ3::labels::original_pointer_size].get());
+	const gaddr<gaddr<const char>> labels = civ3::text_labels();
+	const civ3::gaddr<char> s = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), labels[static_cast<int32_t>(at / ::civ3::labels::original_pointer_size)]);
 	civ3::temp_str().assign(civ3::chars(s));
 	if (upper) platform::cp1252::uppercase(civ3::host_buffer(civ3::temp_str().ptr()));
 }
 
 // A font of the font table, of a size and a style (bits: 1 bold, 2 italic,
 // 4 underlined).
-civ3::DrawingFont font(uint32_t size, uint32_t style) {
-	return civ3::engine::font_table_get(civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(style));
+civ3::DrawingFont* font(uint32_t size, uint32_t style) {
+	return civ3::engine::font_table_get(&civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(style));
 }
 
 // The fonts' slots (globals::fonts), by their index.
 void set_font(uint32_t slot, uint32_t size, uint32_t style) {
-	civ3::the_fonts()[slot].set(font(size, style));
+	civ3::the_fonts()[static_cast<int32_t>(slot)] = font(size, style);
 }
 
-gaddr<civ3::DrawingFont> slot_font(uint32_t slot) { return civ3::the_fonts()[slot].get(); }
+civ3::DrawingFont* slot_font(uint32_t slot) { return civ3::the_fonts()[static_cast<int32_t>(slot)]; }
 
 // The fonts the start-up makes, in its order: the slots of four sizes, each
 // plain, italic, bold and underlined, and of the 12-pixel fonts.
@@ -96,7 +96,7 @@ constexpr Made twelve[] = {{3, 12, 0}, {2, 12, 2}, {1, 12, 1}, {0, 12, 4}};
 } // namespace
 
 void civ3::ui::interface_start_up() {
-	label_to_temp(civ3::labels::cancel, civ3::language().get() != language_mixed_case);
+	label_to_temp(civ3::labels::cancel, civ3::language() != language_mixed_case);
 	civ3::ui::popup_set_cancel_text(civ3::temp_str().ptr());
 	label_to_temp(civ3::labels::ok, true);
 	civ3::ui::popup_set_ok_text(civ3::temp_str().ptr());
@@ -106,11 +106,11 @@ void civ3::ui::interface_start_up() {
 
 void civ3::ui::fonts_init() {
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().assign(civ3::chars(civ3::image_strings::script_file().get()));
-	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), civ3::temp_str().ptr(), true);
+	civ3::temp_str().assign(civ3::chars(civ3::image_strings::script_file()));
+	const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), civ3::temp_str().ptr(), true);
 	civ3::ui::script_set_path(script);
 	civ3::ui::popup_text_flags()[0] = 0xb;
-	const DrawingFont main = *civ3::default_font();
+	DrawingFont* main = &*civ3::default_font();
 	civ3::ui::control_set_default_fonts(main, nullptr, nullptr);
 	ui::popup_set_heading_fonts(main, nullptr, nullptr);
 	ui::popup_set_default_fonts(main, nullptr, nullptr, nullptr);
@@ -118,48 +118,48 @@ void civ3::ui::fonts_init() {
 	crt::_chmod(::source_literals::str_lsans_fot.ptr().as<const char>(), 0x180);
 	crt::remove(::source_literals::str_lsans_fot.ptr().as<const char>());
 	constexpr uint32_t smallest = 6, largest = 42, flags = 1;
-	const uint32_t error = engine::font_table_create(civ3::font_table(), ::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
+	const uint32_t error = engine::font_table_create(&civ3::font_table(), ::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
 	if (error) {
 		civ3::engine::text_param_int(0, static_cast<int32_t>(error));
 		civ3::ui::error_message(::source_literals::str_font_error.ptr(), static_cast<int32_t>(error));
 	}
-	civ3::default_font().set(font(16, 0));
+	civ3::default_font() = font(16, 0);
 	for (const Made& m : sixteen) set_font(m.slot, m.size, m.style);
 	// Three of them are smaller on an 800-pixel screen.
-	const uint32_t size = static_cast<uint32_t>(civ3::the_scenario().screen_width().get()) == 800 ? 12 : 16;
+	const uint32_t size = static_cast<uint32_t>(civ3::the_scenario().screen_width) == 800 ? 12 : 16;
 	set_font(8, size, 0);
 	set_font(7, size, 2);
 	set_font(6, size, 1);
 	for (const Made& m : twelve) set_font(m.slot, m.size, m.style);
-	const DrawingFont first = font(16, 0), second = font(16, 0), third = font(16, 0);
-	ui::button_set_default_fonts(second, first.ptr(), third.ptr());
-	civ3::engine::window_system().tooltip_font().set(slot_font(3));
+	DrawingFont* first = font(16, 0), *second = font(16, 0), *third = font(16, 0);
+	ui::button_set_default_fonts(second, first, third);
+	civ3::engine::window_system().tooltip_font = slot_font(3);
 	// White, with the colour key's flag. The colours are RGB555's: the
 	// original asks jgl's IsRGB565 (slot 0xb4) for each, which answers 0
 	// (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::engine::window_system().tooltip_background() = 0x80007fff;
+	civ3::engine::window_system().tooltip_background = 0x80007fff;
 	civ3::text_back_color() = 0x80000000;
 	set_font(5, 24, 0);
 	set_font(4, 20, 1);
 	civ3::ui::popup_text_flags()[0] = 0xf;
-	engine::font_set_default(DrawingFont(slot_font(8)));
-	civ3::context_menu_font().set(font(14, 0));
-	engine::window_frame_set_defaults(civ3::engine::window_frame_initial().ptr());
-	civ3::window_resources().title_font().set(slot_font(5));
-	const civ3::edit_field::EditFieldStyle style = civ3::edit_field::the_edit_field_style();
-	const civ3::edit_field::EditFieldColors frame = civ3::edit_field::the_edit_field_colors();
-	style.background() = 0xff;
-	frame.frame_light() = 0xff;
-	frame.frame_dark() = 0xff;
-	style.frame_width() = 0;
-	style.padding() = 0;
-	frame.text() = 0;
-	style.text_shadow() = 0xffffffff;
-	style.shadow_dx() = 1;
-	style.shadow_dy() = 1;
-	style.selected_text() = 0xff;
+	engine::font_set_default(civ3::cast<DrawingFont*>(slot_font(8)));
+	civ3::context_menu_font() = font(14, 0);
+	engine::window_frame_set_defaults(civ3::engine::window_frame_initial());
+	civ3::window_resources().title_font = slot_font(5);
+	civ3::edit_field::EditFieldStyle& style = civ3::edit_field::the_edit_field_style();
+	civ3::edit_field::EditFieldColors& frame = civ3::edit_field::the_edit_field_colors();
+	style.background = 0xff;
+	frame.frame_light = 0xff;
+	frame.frame_dark = 0xff;
+	style.frame_width = 0;
+	style.padding = 0;
+	frame.text = 0;
+	style.text_shadow = 0xffffffff;
+	style.shadow_dx = 1;
+	style.shadow_dy = 1;
+	style.selected_text = 0xff;
 	// Grey.
-	style.selected_background() = 0x80004210;
+	style.selected_background = 0x80004210;
 	civ3::ui::ui_styles_init();
 }
 

@@ -7,7 +7,7 @@
 
 namespace civ3 {
 
-struct PathFinderLayout {
+struct PathFinder {
 	vptr vtable;                       // 0x00
 	int32_t unit;                      // 0x04, searching unit id
 	int32_t range;                     // 0x08, searches (2 * range + 1)^2 tiles
@@ -18,9 +18,6 @@ struct PathFinderLayout {
 	uint32_t improvement_flags;        // 0x1c, required flags for PathFinder::with_improvement
 	uint32_t kinds;                    // 0x20, PathFinder::Kind
 	uint32_t relations;                // 0x24, PathFinder::Relation
-};
-struct PathFinder : View<PathFinder, PathFinderLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, unit, range, x, y, player, ability, improvement_flags, kinds, relations)
 
 	enum Kind : uint32_t {
@@ -43,17 +40,17 @@ struct PathFinder : View<PathFinder, PathFinderLayout> {
 
 namespace path_finder {
 
-int32_t find(PathFinder f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
-bool in_range(PathFinder f, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
-int32_t find_unit(PathFinder f);
-int32_t find_city(PathFinder f);
-int32_t find_tile(PathFinder f, uint32_t overlays, bool known_only);
+int32_t find(PathFinder* f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
+bool in_range(PathFinder* f, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
+int32_t find_unit(PathFinder* f);
+int32_t find_city(PathFinder* f);
+int32_t find_tile(PathFinder* f, uint32_t overlays, bool known_only);
 
 } // namespace path_finder
 
 namespace units {
 
-bool bombard_may_hit(Unit u, bool lethal_land, bool lethal_sea);
+bool bombard_may_hit(Unit* u, bool lethal_land, bool lethal_sea);
 
 } // namespace units
 

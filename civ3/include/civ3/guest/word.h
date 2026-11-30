@@ -16,8 +16,8 @@ public:
 	template <class T> requires(std::is_integral_v<T> || std::is_enum_v<T>)
 	constexpr Word(T v) : addr(static_cast<uint32_t>(v)) {}
 	template <class X>
-		requires(detail::is_gaddr_v<X> || requires { typename X::Layout; } || requires { X::guest_word; } ||
-	             std::is_same_v<X, Vtable>)
+		requires(detail::is_gaddr_v<X> || std::is_pointer_v<X> || requires { typename X::Layout; } ||
+	             requires { X::guest_word; } || std::is_same_v<X, Vtable>)
 	Word(const X& p) {
 		if constexpr (requires { p.target(); }) addr = reinterpret_cast<uintptr_t>(p.target());
 		else if constexpr (std::is_same_v<X, Vtable>) addr = reinterpret_cast<uintptr_t>(p.table());

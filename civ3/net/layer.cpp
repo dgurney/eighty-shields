@@ -72,7 +72,7 @@ CIV3_GLOBAL(voice_players, voice_players, uint32_t[8]);
 CIV3_GLOBAL(voice_player_count, voice_player_count, uint32_t);
 CIV3_GLOBAL(voice_ready, voice_ready, uint8_t);
 
-int32_t state() { return static_cast<int32_t>(multiplayer_state().get()); }
+int32_t state() { return static_cast<int32_t>(multiplayer_state()); }
 void set_state(LayerState s) { multiplayer_state() = s; }
 
 // The HRESULT that DirectPlay's Connect gives for what the platform's join
@@ -160,7 +160,7 @@ public:
 	std::map<uint32_t, gaddr<void>> buffers;
 	// The found hosts' addresses, by their entries (the entries' own field
 	// holds the original's address object).
-	std::map<gaddr<HostEntry>, pn::Address> found;
+	std::map<HostEntry*, pn::Address> found;
 
 	void event(const pn::Event& e) override;
 	Answer join_query(std::span<const uint8_t> data) override;
@@ -269,7 +269,7 @@ void Session::event(const pn::Event& e) {
 	case pn::Event::Kind::host_migrated:
 		trace_value(e.player);
 		mp_host_id() = e.player;
-		if (e.player == mp_local_id().get()) set_state(layer_host);
+		if (e.player == mp_local_id()) set_state(layer_host);
 		break;
 	case pn::Event::Kind::session_ended:
 		// DPNMSG_TERMINATE_SESSION, which the original's handler ignores: the
@@ -291,7 +291,7 @@ void Session::created(pn::Player p) {
 	std::string name = text(info->name);
 	const gaddr<char> at = pointer_from_host<char>(name.data());
 	net_globals::players_lock().lock();
-	session_add_player(the_mp_session(), at, p);
+	session_add_player(&the_mp_session(), at, p);
 	net_globals::players_lock().unlock();
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
@@ -321,14 +321,14 @@ void Session::destroyed(pn::Player p, pn::Reason reason) {
 // block holds a whole head at least, which the handler writes into.
 void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 	const uint32_t size = std::max<uint32_t>(static_cast<uint32_t>(data.size()), head_size);
-	const MessageHead block = civ3::view_from_host<MessageHead>(platform::heap::allocate(size));
-	if (!data.empty()) std::memmove(civ3::raw_bytes(block.ptr()), data.data(), data.size());
+	MessageHead* block = civ3::view_from_host<MessageHead>(platform::heap::allocate(size));
+	if (!data.empty()) std::memmove(civ3::raw_bytes(block), data.data(), data.size());
 	const uint32_t handle = next_buffer++;
-	buffers[handle] = block.ptr();
-	const MessageHead m = block;
-	m.to_id() = p;
-	m.buffer() = handle;
-	m.label() = contexts[p];
+	buffers[handle] = block;
+	MessageHead* m = block;
+	m->to_id = p;
+	m->buffer = handle;
+	m->label = contexts[p];
 	net_globals::received_lock().lock();
 	received_push(block);
 	net_globals::received_lock().unlock();
@@ -342,54 +342,54 @@ void Session::host_found(const pn::Event& e) {
 	const std::string name = text(d.name);
 	const uint32_t at = platform::timer::milliseconds();
 	const uint32_t size = static_cast<uint32_t>(e.data.size());
-	const auto describe = [&](HostEntry entry) {
-		entry.found_at() = at;
-		entry.round_trip() = e.found.round_trip_ms;
-		const SessionDescription copy = entry.description();
-		copy.size() = sizeof(SessionDescriptionLayout);
-		copy.flags() = d.migrate_host ? session_migrate_host : 0;
-		for (uint32_t k = 0; k < 16; ++k) copy.instance()[k] = d.instance[k], copy.application()[k] = d.application[k];
-		copy.max_players() = d.max_players;
-		copy.players() = d.players;
-		copy.name() = 0;
-		copy.password() = 0;
-		copy.reserved() = 0;
-		copy.reserved_size() = static_cast<uint32_t>(d.reserved.size());
-		copy.application_reserved() = 0;
-		copy.application_reserved_size() = static_cast<uint32_t>(d.application_reserved.size());
+	const auto describe = [&](HostEntry* entry) {
+		entry->found_at = at;
+		entry->round_trip = e.found.round_trip_ms;
+		SessionDescription* copy = &entry->description;
+		copy->size = sizeof(SessionDescription);
+		copy->flags = d.migrate_host ? session_migrate_host : 0;
+		for (uint32_t k = 0; k < 16; ++k) copy->instance[k] = d.instance[k], copy->application[k] = d.application[k];
+		copy->max_players = d.max_players;
+		copy->players = d.players;
+		copy->name = 0;
+		copy->password = 0;
+		copy->reserved = 0;
+		copy->reserved_size = static_cast<uint32_t>(d.reserved.size());
+		copy->application_reserved = 0;
+		copy->application_reserved_size = static_cast<uint32_t>(d.application_reserved.size());
 		// lstrcpynA's of 0x40.
-		entry.name().assign_capped(name.c_str(), 0x40);
-		if (size) std::memmove(civ3::raw_bytes(entry.reply().get()), e.data.data(), size);
+		entry->name.assign_capped(name.c_str(), 0x40);
+		if (size) std::memmove(civ3::raw_bytes(entry->reply), e.data.data(), size);
 	};
 	net_globals::hosts_lock().lock();
-	const HostList hosts = the_host_list();
-	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
-		const HostEntry entry = *n.entry();
+	HostList* hosts = &the_host_list();
+	for (HostNode* n = &*hosts->head->next; n != hosts->head; n = n->next) {
+		HostEntry* entry = &*n->entry;
 		bool same = true;
-		for (uint32_t k = 0; k < 16 && same; ++k) same = entry.description().instance()[k] == d.instance[k];
+		for (uint32_t k = 0; k < 16 && same; ++k) same = entry->description.instance[k] == d.instance[k];
 		if (!same) continue;
-		if (entry.reply_size() == size) {
+		if (entry->reply_size == size) {
 			describe(entry);
 			net_globals::hosts_lock().unlock();
 			return;
 		}
-		entry.found_at() = 0;
+		entry->found_at = 0;
 		break;
 	}
-	const HostEntry entry = HostEntry(crt::operator_new(size + sizeof(HostEntryLayout)).as<HostEntry>());
-	entry.address() = 0;
-	entry.reply().set(entry.ptr().as<uint8_t>() + static_cast<int32_t>(sizeof(HostEntryLayout)));
-	entry.reply_size() = size;
+	HostEntry* entry = civ3::cast<HostEntry*>(crt::operator_new(size + sizeof(HostEntry)));
+	entry->address = 0;
+	entry->reply = reinterpret_cast<uint8_t*>(entry) + static_cast<int32_t>(sizeof(HostEntry));
+	entry->reply_size = size;
 	describe(entry);
-	found[entry.ptr()] = e.found.host;
-	const HostNode head = *hosts.head();
-	const HostNode node = HostNode(crt::operator_new(sizeof(HostNodeLayout)).as<HostNode>());
-	node.next().set(head);
-	node.prev().set(head.prev().get() ? head.prev().get() : node.ptr());
-	head.prev().set(node);
-	node.prev()->next().set(node);
-	node.entry().set(entry);
-	hosts.size() += 1;
+	found[entry] = e.found.host;
+	HostNode* head = &*hosts->head;
+	HostNode* node = civ3::cast<HostNode*>(crt::operator_new(sizeof(HostNode)));
+	node->next = head;
+	node->prev = head->prev ? head->prev : node;
+	head->prev = node;
+	node->prev->next = node;
+	node->entry = entry;
+	hosts->size += 1;
 	net_globals::hosts_lock().unlock();
 }
 
@@ -399,7 +399,7 @@ void Session::host_found(const pn::Event& e) {
 // not welcome. Reject connect data shorter than 8 bytes instead of reading
 // past the buffer.
 pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
-	if (!the_mp_object().unknown_1c()) return {};
+	if (!the_mp_object().unknown_1c) return {};
 	const std::vector<uint8_t> ours = guest_bytes(::source_literals::str_mp_join_data.ptr(), 8);
 	const bool game = data.size() >= ours.size() && std::equal(ours.begin(), ours.end(), data.begin());
 	return {game, guest_text(game ? ::source_literals::str_mp_join_welcome.ptr() : ::source_literals::str_mp_join_refusal.ptr())};
@@ -409,14 +409,14 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 // description (mp_set_search_reply's), where the network object finds
 // machines' players.
 pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
-	if (!the_mp_object().unknown_1c()) return {};
-	const gaddr<uint8_t> reply = mp_search_reply().get();
-	return {true, reply ? guest_bytes(reply, mp_search_reply_size().get()) : std::vector<uint8_t>{}};
+	if (!the_mp_object().unknown_1c) return {};
+	const gaddr<uint8_t> reply = mp_search_reply();
+	return {true, reply ? guest_bytes(reply, mp_search_reply_size()) : std::vector<uint8_t>{}};
 }
 
 } // namespace
 
-void forget_host(HostEntry entry) { session().found.erase(entry.ptr()); }
+void forget_host(HostEntry* entry) { session().found.erase(entry); }
 
 // ---------------------------------------------------------------- the start and the close
 
@@ -458,12 +458,12 @@ uint32_t close() {
 	Session& s = session();
 	if (state() == layer_none) return hr::not_started;
 	if (!s.started) return hr::no_interface;
-	const uint32_t alive = platform::timer::milliseconds() - mp_layer_started().get();
+	const uint32_t alive = platform::timer::milliseconds() - mp_layer_started();
 	remark(1, ::source_literals::str_mp_time_alive.ptr(), {alive});
-	remark(1, ::source_literals::str_mp_receive_calls.ptr(), {mp_messages_received().get()});
-	remark(1, ::source_literals::str_mp_receive_bytes.ptr(), {mp_bytes_received().get()});
-	remark(1, ::source_literals::str_mp_send_calls.ptr(), {mp_messages_sent().get()});
-	remark(1, ::source_literals::str_mp_send_bytes.ptr(), {mp_bytes_sent().get()});
+	remark(1, ::source_literals::str_mp_receive_calls.ptr(), {mp_messages_received()});
+	remark(1, ::source_literals::str_mp_receive_bytes.ptr(), {mp_bytes_received()});
+	remark(1, ::source_literals::str_mp_send_calls.ptr(), {mp_messages_sent()});
+	remark(1, ::source_literals::str_mp_send_bytes.ptr(), {mp_bytes_sent()});
 	set_state(layer_closing);
 	// The voice's stop (0x0049c580), which has nothing to stop. The peer's
 	// Close: the session left, every player's departure handled before it
@@ -478,7 +478,7 @@ uint32_t close() {
 	s.found.clear();
 	net_globals::hosts_lock().unlock();
 	net_globals::received_lock().lock();
-	while (the_received_messages().size()) received_drop_front();
+	while (the_received_messages().size) received_drop_front();
 	net_globals::received_lock().unlock();
 	// The peer's release, with the buffers of the messages that came.
 	s.host_address.reset();
@@ -493,7 +493,7 @@ uint32_t close() {
 	mp_messages_sent() = 0;
 	mp_bytes_sent() = 0;
 	mp_layer_started() = platform::timer::milliseconds();
-	mp_search_reply().set(0);
+	mp_search_reply() = 0;
 	mp_search_reply_size() = 0;
 	return 0;
 }
@@ -523,11 +523,11 @@ void set_player_name(gaddr<const char> name) {
 
 uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait) {
 	Session& s = session();
-	const HostEntry entry = host_at(index);
+	HostEntry* entry = host_at(index);
 	if (!entry) return hr::invalid_address;
-	const int32_t kept = static_cast<int32_t>(host_kept_intervals * mp_enum_interval().get());
-	if (static_cast<int32_t>(platform::timer::milliseconds() - entry.found_at()) > kept) return hr::invalid_address;
-	const auto it = s.found.find(entry.ptr());
+	const int32_t kept = static_cast<int32_t>(host_kept_intervals * mp_enum_interval());
+	if (static_cast<int32_t>(platform::timer::milliseconds() - entry->found_at) > kept) return hr::invalid_address;
+	const auto it = s.found.find(entry);
 	if (it == s.found.end()) return hr::invalid_address;
 	s.host_address = it->second;
 	return join(name, wait);
@@ -548,8 +548,8 @@ uint32_t connect_ip(gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t a
 }
 
 uint32_t join_complete() {
-	if (mp_join_result().get() == 0) session_begun();
-	return mp_join_result().get();
+	if (mp_join_result() == 0) session_begun();
+	return mp_join_result();
 }
 
 uint32_t cancel_connect() {
@@ -560,33 +560,33 @@ uint32_t cancel_connect() {
 
 // ---------------------------------------------------------------- the messages
 
-void layer_send(MessageHead message) {
-	const uint32_t size = message.size();
-	const uint32_t sent = mp_messages_sent().get() + 1;
+void layer_send(MessageHead* message) {
+	const uint32_t size = message->size;
+	const uint32_t sent = mp_messages_sent() + 1;
 	mp_messages_sent() = sent;
-	mp_bytes_sent() = mp_bytes_sent().get() + message.size();
-	message.sequence() = sent;
-	message.sent_at() = platform::timer::milliseconds() - mp_layer_started().get();
+	mp_bytes_sent() = mp_bytes_sent() + message->size;
+	message->sequence = sent;
+	message->sent_at = platform::timer::milliseconds() - mp_layer_started();
 	// DPNSEND_NOLOOPBACK of the head's flags. Its DPNSEND_SYNC (0x80000000)
 	// changed only the HRESULT, which no caller reads.
 	constexpr uint32_t no_loopback = 0x20;
-	const bool loopback = !(message.send_flags() & no_loopback);
-	const pn::Result r = session().started ? pn::send(message.to_id(), guest_bytes(message.ptr(), size), loopback) : pn::Result::not_started;
+	const bool loopback = !(message->send_flags & no_loopback);
+	const pn::Result r = session().started ? pn::send(message->to_id, guest_bytes(message, size), loopback) : pn::Result::not_started;
 	if (r == pn::Result::ok || r == pn::Result::pending) {
 		// The original's statistics of the session's players every ten
 		// seconds, where the remarks of level 3 print, were DirectPlay's
 		// (GetSendQueueInfo, GetConnectionInfo).
 		remark_on(3);
-		const uint32_t at = message.sent_at();
-		remark(3, ::source_literals::str_mp_sent.ptr(), {message.sequence(), at / 1000, at % 1000, static_cast<uint32_t>(static_cast<int32_t>(message.kind().get())),
-		                                    static_cast<uint32_t>(message.to()), message.size()});
+		const uint32_t at = message->sent_at;
+		remark(3, ::source_literals::str_mp_sent.ptr(), {message->sequence, at / 1000, at % 1000, static_cast<uint32_t>(static_cast<int32_t>(message->kind)),
+		                                    static_cast<uint32_t>(message->to), message->size});
 	}
 }
 
-uint32_t message_return(gaddr<MessageHead> message) {
+uint32_t message_return(MessageHead* message) {
 	Session& s = session();
 	if (!s.started) return hr::uninitialized;
-	const auto it = s.buffers.find(MessageHead(message).buffer());
+	const auto it = s.buffers.find(civ3::cast<MessageHead*>(message)->buffer);
 	if (it == s.buffers.end()) return hr::invalid_handle;
 	platform::heap::release(civ3::host_buffer(it->second));
 	s.buffers.erase(it);

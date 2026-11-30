@@ -36,27 +36,27 @@ enum Greeting : int32_t { greet_meeting = 0, greet_threat = 1, greet_warning = 2
 
 // A list emptied as the original inlines it: each node deleted (its slot 0
 // with 1), the next read first, then its head, tail and count cleared.
-void empty(const TripleList& l) {
-	for (civ3::TripleNode node = *l.head(); node;) {
-		const civ3::TripleNode next = *node.next();
-		node.delete_with(1u);
+void empty(TripleList* l) {
+	for (civ3::TripleNode* node = &*l->head; node;) {
+		civ3::TripleNode* next = &*node->next;
+		node->delete_with(1u);
 		node = next;
 	}
-	l.head().set(0);
-	l.tail().set(0);
-	l.count() = 0;
+	l->head = 0;
+	l->tail = 0;
+	l->count = 0;
 }
 
-void append(const TripleList& l, int32_t kind, int32_t sub, int32_t amount) {
+void append(TripleList* l, int32_t kind, int32_t sub, int32_t amount) {
 	civ3::triple_list::append(l, kind, sub, amount);
 }
-void prepend(const TripleList& l, int32_t kind, int32_t sub, int32_t amount) {
+void prepend(TripleList* l, int32_t kind, int32_t sub, int32_t amount) {
 	civ3::triple_list::prepend(l, kind, sub, amount);
 }
 
 // What the AI makes of the other's value of a deal (players::ai_adjust_value),
 // with the offer's two flags, their low bytes.
-int32_t adjusted(const Player& p, int32_t q, int32_t value, uint32_t flag, uint32_t one) {
+int32_t adjusted(Player* p, int32_t q, int32_t value, uint32_t flag, uint32_t one) {
 	return civ3::players::ai_adjust_value(p, q, value, (flag & 0xFF) != 0, (one & 0xFF) != 0);
 }
 
@@ -64,15 +64,15 @@ int32_t adjusted(const Player& p, int32_t q, int32_t value, uint32_t flag, uint3
 // deal `can` allows, whose value to p less the other's (adjusted) is the
 // least above none; -1 for none.
 template <class Can, class Value>
-int32_t third_player(const Player& p, int32_t q, uint32_t flag, uint32_t one, Can can, Value value) {
+int32_t third_player(Player* p, int32_t q, uint32_t flag, uint32_t one, Can can, Value value) {
 	int32_t best = no_value, third = -1;
 	for (int32_t k = 1; k < int32_t{Player::count}; ++k) {
-		if (k == p.id() || k == q || !civ3::game::player_in_game(civ3::player(k).id())) continue;
-		if (!p.at_war()[k] || civ3::player(q).at_war()[k]) continue;
-		if (!(civ3::player(q).contact()[k] & Player::has_contact)) continue;
+		if (k == p->id || k == q || !civ3::game::player_in_game(civ3::player(k)->id)) continue;
+		if (!p->at_war[k] || civ3::player(q)->at_war[k]) continue;
+		if (!(civ3::player(q)->contact[k] & Player::has_contact)) continue;
 		if (!can(k)) continue;
 		const int32_t ours = value(p, q, k);
-		const int32_t d = static_cast<int32_t>(static_cast<uint32_t>(ours) - static_cast<uint32_t>(adjusted(p, q, value(civ3::player(q), p.id(), k), flag, one)));
+		const int32_t d = static_cast<int32_t>(static_cast<uint32_t>(ours) - static_cast<uint32_t>(adjusted(p, q, value(civ3::player(q), p->id, k), flag, one)));
 		if (d > 0 && d < best) {
 			best = d;
 			third = k;
@@ -83,8 +83,8 @@ int32_t third_player(const Player& p, int32_t q, uint32_t flag, uint32_t one, Ca
 
 // A right of passage put first on both lists, where neither side's third
 // player turns on it and p may sign one with q.
-void add_passage(const Player& p, int32_t q, const TripleList& theirs, const TripleList& ours) {
-	if (civ3::players::third_of_relation_3(civ3::player(q), p.id()) != -1) return;
+void add_passage(Player* p, int32_t q, TripleList* theirs, TripleList* ours) {
+	if (civ3::players::third_of_relation_3(civ3::player(q), p->id) != -1) return;
 	if (!civ3::players::can_sign_passage(p, q, 0)) return;
 	prepend(ours, item_treaty, passage, 0);
 	prepend(theirs, item_treaty, passage, 0);
@@ -99,7 +99,7 @@ namespace civ3::players {
 // (adjusted) is more, not below it; the pact (and a right of passage) put on
 // both lists, `theirs` taking the gold a turn. The original keeps the values
 // and the gold in its own argument slots, which add_gold takes.
-bool ai_offer_pact(Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one) {
+bool ai_offer_pact(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one) {
 	civ3::storage_t<int32_t> need_storage = static_cast<int32_t>(flag);
 	civ3::storage_t<int32_t> gold_storage = static_cast<int32_t>(one);
 	int32_t q_slot_storage = q;
@@ -107,10 +107,10 @@ bool ai_offer_pact(Player p, TripleList theirs, TripleList ours, int32_t q, uint
 	const Local<int32_t> have = civ3::local_view<int32_t>(q_slot_storage);
 	const Local<int32_t> need = civ3::local_view<int32_t>(need_storage);
 	const Local<int32_t> gold = civ3::local_view<int32_t>(gold_storage);
-	if (third_of_relation_2(civ3::player(q), p.id()) != -1) return false;
+	if (third_of_relation_2(civ3::player(q), p->id) != -1) return false;
 	if (!can_sign_pact(p, q, false)) return false;
 	have.set(pact_value(p, q));
-	const int32_t value = pact_value(civ3::player(q), p.id());
+	const int32_t value = pact_value(civ3::player(q), p->id);
 	const int32_t wanted = adjusted(p, q, value, flag, one);
 	need.set(wanted);
 	gold.set(0);
@@ -131,9 +131,9 @@ bool ai_offer_pact(Player p, TripleList theirs, TripleList ours, int32_t q, uint
 // An alliance with q against the third player third_player picks, into
 // `third`; with lists to put it on, the alliance on both (and a right of
 // passage).
-bool ai_offer_alliance(Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third) {
-	if (third_of_relation_2(civ3::player(q), p.id()) != -1) return false;
-	const int32_t k = third_player(p, q, flag, one, [&](int32_t e) { return can_sign_alliance(p, q, e, false); }, [&](const Player& a, int32_t b, int32_t e) { return alliance_value(a, b, e); });
+bool ai_offer_alliance(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third) {
+	if (third_of_relation_2(civ3::player(q), p->id) != -1) return false;
+	const int32_t k = third_player(p, q, flag, one, [&](int32_t e) { return can_sign_alliance(p, q, e, false); }, [&](Player* a, int32_t b, int32_t e) { return alliance_value(a, b, e); });
 	if (k == -1) return false;
 	if (!theirs || !ours || !third) return true;
 	empty(theirs);
@@ -146,8 +146,8 @@ bool ai_offer_alliance(Player p, TripleList theirs, TripleList ours, int32_t q, 
 }
 
 // An embargo with q against a third player, likewise, without the passage.
-bool ai_offer_embargo(Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third) {
-	const int32_t k = third_player(p, q, flag, one, [&](int32_t e) { return can_sign_embargo(p, q, e, false); }, [&](const Player& a, int32_t b, int32_t e) { return embargo_value(a, b, e); });
+bool ai_offer_embargo(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third) {
+	const int32_t k = third_player(p, q, flag, one, [&](int32_t e) { return can_sign_embargo(p, q, e, false); }, [&](Player* a, int32_t b, int32_t e) { return embargo_value(a, b, e); });
 	if (k == -1) return false;
 	if (!theirs || !ours || !third) return true;
 	empty(theirs);
@@ -159,31 +159,31 @@ bool ai_offer_embargo(Player p, TripleList theirs, TripleList ours, int32_t q, u
 }
 
 // A greeting of `kind` from the AI `from` for a person (none for an AI).
-void queue_ai_contact(Player p, int32_t from, int32_t kind) {
-	if (civ3::game::player_is_human(civ3::player(from).id())) return;
-	p.contact_waiting()[from] = 1;
-	p.contact_kind()[from] = kind;
+void queue_ai_contact(Player* p, int32_t from, int32_t kind) {
+	if (civ3::game::player_is_human(civ3::player(from)->id)) return;
+	p->contact_waiting[from] = 1;
+	p->contact_kind[from] = kind;
 }
 
 // A deal from the AI `from` for a person, where none waits from it yet: the
 // diplomacy screen's message, argument and flags, and its offers copied from
 // `ours` and `theirs` (none for null) into the lists kept for it.
-void queue_ai_deal(Player p, int32_t message, int32_t arg, int32_t from, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList ours, TripleList theirs) {
-	if (from < 0 || from >= int32_t{Player::count} || p.deal_waiting()[from]) return;
-	p.deal_waiting()[from] = 1;
-	p.deal_message()[from] = message;
-	p.deal_arg()[from] = arg;
-	p.deal_from()[from] = from;
-	p.deal_no_audience()[from] = no_audience;
-	p.deal_meeting()[from] = meeting;
-	p.deal_their_proposal()[from] = their_proposal;
-	const TripleList kept_ours = p.lists_1ed0()[from], kept_theirs = p.hotseat_offers()[from];
+void queue_ai_deal(Player* p, int32_t message, int32_t arg, int32_t from, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList* ours, TripleList* theirs) {
+	if (from < 0 || from >= int32_t{Player::count} || p->deal_waiting[from]) return;
+	p->deal_waiting[from] = 1;
+	p->deal_message[from] = message;
+	p->deal_arg[from] = arg;
+	p->deal_from[from] = from;
+	p->deal_no_audience[from] = no_audience;
+	p->deal_meeting[from] = meeting;
+	p->deal_their_proposal[from] = their_proposal;
+	TripleList* kept_ours = &p->lists_1ed0[from], *kept_theirs = &p->hotseat_offers[from];
 	empty(kept_ours);
 	empty(kept_theirs);
-	const auto copy = [&](const TripleList& from_list, const TripleList& to) {
+	const auto copy = [&](TripleList* from_list, TripleList* to) {
 		if (!from_list) return;
-		for (civ3::TripleNode n = *from_list.head(); n; n = *n.next())
-			append(to, n.item()[0], n.item()[1], n.item()[2]);
+		for (civ3::TripleNode* n = &*from_list->head; n; n = n->next)
+			append(to, n->item[0], n->item[1], n->item[2]);
 	};
 	copy(ours, kept_ours);
 	copy(theirs, kept_theirs);
@@ -191,34 +191,34 @@ void queue_ai_deal(Player p, int32_t message, int32_t arg, int32_t from, uint8_t
 
 // The greeting `from` keeps for it, where `from` is in the game: a meeting, a
 // threat or a warning toward it, then none.
-void ai_greet(Player p, int32_t from) {
-	if (!p.contact_waiting()[from] || !civ3::game::player_in_game(civ3::player(from).id())) return;
-	switch (int32_t{p.contact_kind()[from]}) {
-	case greet_meeting: hold_meeting(civ3::player(from), p.id(), true); break;
-	case greet_threat: threaten_intruder(civ3::player(from), p.id()); break;
-	case greet_warning: warn_intruder(civ3::player(from), p.id()); break;
+void ai_greet(Player* p, int32_t from) {
+	if (!p->contact_waiting[from] || !civ3::game::player_in_game(civ3::player(from)->id)) return;
+	switch (int32_t{p->contact_kind[from]}) {
+	case greet_meeting: hold_meeting(civ3::player(from), p->id, true); break;
+	case greet_threat: threaten_intruder(civ3::player(from), p->id); break;
+	case greet_warning: warn_intruder(civ3::player(from), p->id); break;
 	default: break;
 	}
-	p.contact_waiting()[from] = 0;
-	p.contact_kind()[from] = -1;
+	p->contact_waiting[from] = 0;
+	p->contact_kind[from] = -1;
 }
 
 // The deal `from` keeps for it, where `from` is in the game: the diplomacy
 // screen opened with it and its offers (none for empty lists), then the
 // deal and its lists none.
-void ai_propose(Player p, int32_t from) {
-	if (!p.deal_waiting()[from] || !civ3::game::player_in_game(civ3::player(from).id())) return;
-	const TripleList kept_theirs = p.hotseat_offers()[from], kept_ours = p.lists_1ed0()[from];
-	const TripleList theirs = kept_theirs.head() ? kept_theirs : TripleList::none();
-	const TripleList ours = kept_ours.head() ? kept_ours : TripleList::none();
-	civ3::game::the_interface().diplomacy(p.deal_message()[from].get(), p.deal_arg()[from].get(), p.deal_from()[from].get(), p.deal_no_audience()[from].get(), p.deal_meeting()[from].get(), p.deal_their_proposal()[from].get(), ours, theirs);
-	p.deal_waiting()[from] = 0;
-	p.deal_message()[from] = -1;
-	p.deal_arg()[from] = -1;
-	p.deal_from()[from] = -1;
-	p.deal_no_audience()[from] = 0;
-	p.deal_meeting()[from] = 0;
-	p.deal_their_proposal()[from] = 0;
+void ai_propose(Player* p, int32_t from) {
+	if (!p->deal_waiting[from] || !civ3::game::player_in_game(civ3::player(from)->id)) return;
+	TripleList* kept_theirs = &p->hotseat_offers[from], *kept_ours = &p->lists_1ed0[from];
+	TripleList* theirs = kept_theirs->head ? kept_theirs : nullptr;
+	TripleList* ours = kept_ours->head ? kept_ours : nullptr;
+	civ3::game::the_interface().diplomacy(p->deal_message[from], p->deal_arg[from], p->deal_from[from], p->deal_no_audience[from], p->deal_meeting[from], p->deal_their_proposal[from], ours, theirs);
+	p->deal_waiting[from] = 0;
+	p->deal_message[from] = -1;
+	p->deal_arg[from] = -1;
+	p->deal_from[from] = -1;
+	p->deal_no_audience[from] = 0;
+	p->deal_meeting[from] = 0;
+	p->deal_their_proposal[from] = 0;
 	empty(kept_theirs);
 	empty(kept_ours);
 }

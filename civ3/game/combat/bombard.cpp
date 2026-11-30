@@ -83,7 +83,7 @@ int32_t chance_of(int32_t bombard, int32_t defence, const char* fn) {
 	return chance < 1 ? 1 : chance > 0x3ff ? 0x3ff : chance;
 }
 
-int32_t draw(uint32_t limit) { return civ3::random::draw(civ3::the_game().random(), limit); }
+int32_t draw(uint32_t limit) { return civ3::random::draw(&civ3::the_game().random, limit); }
 // Whether the bombarder wins a round against a defence of that chance.
 bool wins(int32_t chance) { return draw(0x400) >= chance; }
 // Whether it wins one of `rounds`.
@@ -94,7 +94,7 @@ bool wins_one(int32_t chance, int32_t rounds) {
 }
 
 uint32_t screen_bit() {
-	const uint32_t id = civ3::player(static_cast<uint32_t>(civ3::game::the_interface().screen_player())).id();
+	const uint32_t id = civ3::player(static_cast<uint32_t>(civ3::game::the_interface().screen_player()))->id;
 	return 1u << (id & 31);
 }
 
@@ -102,7 +102,7 @@ uint32_t screen_bit() {
 void aggression(int32_t attacker, int32_t victim) {
 	civ3::players::count_aggression(civ3::player(attacker), victim, 1);
 }
-void animate(const Unit& u, int32_t x, int32_t y, bool hit) {
+void animate(Unit* u, int32_t x, int32_t y, bool hit) {
 	civ3::units::bombard_animation(u, x, y, hit);
 }
 void message(int32_t x, int32_t y, gaddr<const char> key) {
@@ -114,16 +114,16 @@ bool on_screen(int32_t x, int32_t y) {
 }
 // The screen redraws a tile the screen player has explored [guess: what the
 // flag does].
-void mark_seen(const civ3::Tile& t) {
-	if (t.explored() & screen_bit()) civ3::game::the_interface().redraw_map();
+void mark_seen(civ3::Tile* t) {
+	if (t->explored & screen_bit()) civ3::game::the_interface().redraw_map();
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 
 // The failure of a bombard, told to its owner, or to the victim for one
 // that is not its own.
-gaddr<const char> failed_key(const Unit& u, bool own) {
-	const bool air = civ3::scenario::unit_type(u.type()).unit_class() == UnitType::air;
+gaddr<const char> failed_key(Unit* u, bool own) {
+	const bool air = civ3::scenario::unit_type(u->type)->unit_class == UnitType::air;
 	return own ? (air ? ::civ3::source_literals::str_bomb_failed.ptr() : ::civ3::source_literals::str_bombard_failed.ptr())
 	           : (air ? ::civ3::source_literals::str_their_bomb_failed.ptr() : ::civ3::source_literals::str_their_bombard_failed.ptr());
 }
@@ -132,121 +132,121 @@ gaddr<const char> failed_key(const Unit& u, bool own) {
 
 namespace civ3::fighter {
 
-bool bombard_roll(Fighter, Unit u, int32_t x, int32_t y) {
+bool bombard_roll(Fighter*, Unit* u, int32_t x, int32_t y) {
 	if (!u) return false;
-	const UnitType t = civ3::scenario::unit_type(u.type());
-	if (t.bombard_strength() == 0) return false;
-	const int32_t chance = chance_of(t.bombard_strength(), defence_of(x, y, 16), "fighter_bombard_roll");
-	return wins_one(chance, t.rate_of_fire());
+	UnitType* t = civ3::scenario::unit_type(u->type);
+	if (t->bombard_strength == 0) return false;
+	const int32_t chance = chance_of(t->bombard_strength, defence_of(x, y, 16), "fighter_bombard_roll");
+	return wins_one(chance, t->rate_of_fire);
 }
 
-bool collateral_damage(Fighter f, Unit attacker, Unit defender) {
-	if (const City city = map::city_at(defender.x(), defender.y()))
+bool collateral_damage(Fighter* f, Unit* attacker, Unit* defender) {
+	if (City* city = map::city_at(defender->x, defender->y))
 		return bombard_city(f, attacker, city, target_buildings, 1);
-	const int32_t x = defender.x(), y = defender.y();
+	const int32_t x = defender->x, y = defender->y;
 	if (!civ3::units::can_pillage(attacker, x, y))
 		return false;
 	const int32_t chance =
-		chance_of(civ3::scenario::unit_type(attacker.type()).bombard_strength(), defence_of(x, y, 16), "fighter_collateral_damage");
+		chance_of(civ3::scenario::unit_type(attacker->type)->bombard_strength, defence_of(x, y, 16), "fighter_collateral_damage");
 	if (!wins(chance)) return false;
-	civ3::units::destroy_tile_improvements(attacker, false, x, y, attacker.owner().get());
+	civ3::units::destroy_tile_improvements(attacker, false, x, y, attacker->owner);
 	return true;
 }
 
-bool bombard_city(Fighter, Unit u, City city, int32_t kind, int32_t min_rate) {
-	const UnitType t = civ3::scenario::unit_type(u.type());
-	const int32_t rounds = t.rate_of_fire() > min_rate ? t.rate_of_fire() : min_rate;
+bool bombard_city(Fighter*, Unit* u, City* city, int32_t kind, int32_t min_rate) {
+	UnitType* t = civ3::scenario::unit_type(u->type);
+	const int32_t rounds = t->rate_of_fire > min_rate ? t->rate_of_fire : min_rate;
 	if (kind == population) {
-		if (city.population().size() > 1) {
-			const int32_t base = civ3::the_scenario().rules().citizen_defence_bonus();
+		if (city->population.size > 1) {
+			const int32_t base = civ3::the_scenario().rules.citizen_defence_bonus;
 			const int32_t chance =
-				chance_of(t.bombard_strength(), defence_of(city.x(), city.y(), base), "fighter_bombard_city");
+				chance_of(t->bombard_strength, defence_of(city->x, city->y, base), "fighter_bombard_city");
 			if (wins_one(chance, rounds)) {
-				aggression(u.owner(), city.owner());
+				aggression(u->owner, city->owner);
 				civ3::cities::remove_population(city, 1, -1, false);
-				if (!civ3::net::is_multiplayer()) animate(u, city.x(), city.y(), true);
+				if (!civ3::net::is_multiplayer()) animate(u, city->x, city->y, true);
 				const int32_t screen = civ3::game::the_interface().screen_player();
-				if (u.owner() == screen || city.owner() == screen) {
-					text_param(0, city.name().ptr());
-					message(city.x(), city.y(), ::source_literals::str_pop_destroyed.ptr());
+				if (u->owner == screen || city->owner == screen) {
+					text_param(0, city->name.ptr());
+					message(city->x, city->y, ::source_literals::str_pop_destroyed.ptr());
 				}
-				if (on_screen(city.x(), city.y())) mark_seen(map::tile_at(city.x(), city.y()));
+				if (on_screen(city->x, city->y)) mark_seen(map::tile_at(city->x, city->y));
 				return true;
 			}
 		}
-		if (!civ3::net::is_multiplayer()) animate(u, city.x(), city.y(), false);
+		if (!civ3::net::is_multiplayer()) animate(u, city->x, city->y, false);
 		const int32_t screen = civ3::game::the_interface().screen_player();
-		if (u.owner() != screen && city.owner() != screen) return true;
-		message(city.x(), city.y(), failed_key(u, u.owner() == screen));
+		if (u->owner != screen && city->owner != screen) return true;
+		message(city->x, city->y, failed_key(u, u->owner == screen));
 		return true;
 	}
 	if (kind != target_buildings) return false;
-	const int32_t base = civ3::the_scenario().rules().building_defence_bonus();
-	const int32_t chance = chance_of(t.bombard_strength(), defence_of(city.x(), city.y(), base), "fighter_bombard_city");
+	const int32_t base = civ3::the_scenario().rules.building_defence_bonus;
+	const int32_t chance = chance_of(t->bombard_strength, defence_of(city->x, city->y, base), "fighter_bombard_city");
 	if (wins_one(chance, rounds)) {
 		bool destroyed = false;
-		if (civ3::cities::destroy_building(city, u.owner().get())) {
-			aggression(u.owner(), city.owner());
+		if (civ3::cities::destroy_building(city, u->owner)) {
+			aggression(u->owner, city->owner);
 			destroyed = true;
-			animate(u, city.x(), city.y(), true);
+			animate(u, city->x, city->y, true);
 		}
-		if (on_screen(city.x(), city.y())) mark_seen(civ3::map::tile_at(city.x(), city.y()));
+		if (on_screen(city->x, city->y)) mark_seen(civ3::map::tile_at(city->x, city->y));
 		if (destroyed) return true;
 	}
-	animate(u, city.x(), city.y(), false);
-	if (u.owner() != civ3::game::the_interface().screen_player()) return true;
-	if (civ3::scenario::unit_type(u.type()).actions()[1] & collateral_damage_action) return true;
-	message(city.x(), city.y(), failed_key(u, true));
+	animate(u, city->x, city->y, false);
+	if (u->owner != civ3::game::the_interface().screen_player()) return true;
+	if (civ3::scenario::unit_type(u->type)->actions[1] & collateral_damage_action) return true;
+	message(city->x, city->y, failed_key(u, true));
 	return true;
 }
 
-void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
+void bombard_tile(Fighter* f, Unit* u, int32_t direction, int32_t x, int32_t y) {
 	civ3::storage_t<uint8_t> nothing_destroyed_storage{};
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	map::neighbor_offset(direction, dx, dy);
 	const int32_t step_x = civ3::deref(dx), step_y = civ3::deref(dy);
-	if (civ3::net::is_multiplayer() && net::check_current_combat(the_mp_object(), x, y)) {
+	if (civ3::net::is_multiplayer() && net::check_current_combat(&the_mp_object(), x, y)) {
 		civ3::temp_str()[0] = 0;
 
-		const gaddr<const char> notice = engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[labels::bombard_in_combat / 4].get());
+		const gaddr<const char> notice = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[labels::bombard_in_combat / 4]);
 		temp_str().assign(civ3::chars(notice));
 		civ3::game::the_interface().log(civ3::temp_str().ptr(), x, y);
 		return;
 	}
 	if (x == neighbour && y == neighbour) {
-		x = map::wrap_x(the_map(), u.x() + step_x);
-		y = map::wrap_y(the_map(), u.y() + step_y);
+		x = map::wrap_x(&the_map(), u->x + step_x);
+		y = map::wrap_y(&the_map(), u->y + step_y);
 	}
-	const City city = map::city_at(x, y);
+	City* city = map::city_at(x, y);
 	civ3::Local<uint8_t> nothing_destroyed = civ3::local_view<uint8_t>(nothing_destroyed_storage);
 	if (city) {
 		nothing_destroyed = 0;
-		const int32_t cls = civ3::scenario::unit_type(u.type()).unit_class();
+		const int32_t cls = civ3::scenario::unit_type(u->type)->unit_class;
 		if (cls == UnitType::land || cls == UnitType::sea) {
-			const int32_t bonus = tile_bonus(city.x(), city.y());
+			const int32_t bonus = tile_bonus(city->x, city->y);
 			const int32_t strength = cls == UnitType::land ? cities::bombard_defence(city)
 			                                               : cities::naval_bombard_defence(city);
 			const int32_t defence = (strength * (bonus + 100)) / 100;
 			if (defence > 0) {
-				const int32_t chance = chance_of(civ3::scenario::unit_type(u.type()).bombard_strength(), defence, "fighter_bombard_tile");
-				if (!wins_one(chance, civ3::scenario::unit_type(u.type()).rate_of_fire())) {
+				const int32_t chance = chance_of(civ3::scenario::unit_type(u->type)->bombard_strength, defence, "fighter_bombard_tile");
+				if (!wins_one(chance, civ3::scenario::unit_type(u->type)->rate_of_fire)) {
 					animate(u, x, y, false);
 					return;
 				}
-				aggression(u.owner(), city.owner());
+				aggression(u->owner, city->owner);
 				const int32_t building = cls == UnitType::land
 					? cities::bombard_building(city, nothing_destroyed.ptr())
 					: cities::naval_bombard_building(city, nothing_destroyed.ptr());
 				animate(u, x, y, true);
 				if (!nothing_destroyed.get()) {
 					const int32_t screen = civ3::game::the_interface().screen_player();
-					if (u.owner() == screen || city.owner() == screen) {
-						text_param(0, city.name().ptr());
-						const biq::Building record = civ3::the_scenario().buildings()[static_cast<uint32_t>(building)];
-						text_param(1, record.name().ptr());
-						message(city.x(), city.y(), ::civ3::source_literals::str_facility_destroyed.ptr());
+					if (u->owner == screen || city->owner == screen) {
+						text_param(0, city->name.ptr());
+						biq::Building* record = &civ3::the_scenario().buildings[static_cast<uint32_t>(building)];
+						text_param(1, record->name.ptr());
+						message(city->x, city->y, ::civ3::source_literals::str_facility_destroyed.ptr());
 					}
 					return;
 				}
@@ -260,7 +260,7 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 
 	const bool sea_lethal = units::has_ability(u, UnitType::lethal_sea);
 	const bool land_lethal = units::has_ability(u, UnitType::lethal_land);
-	const Unit d = bombard_defender(f, u, x, y, u.owner(), land_lethal, sea_lethal);
+	Unit* d = bombard_defender(f, u, x, y, u->owner, land_lethal, sea_lethal);
 	if (!d) {
 		if (city)
 			bombard_city(f, u, city, draw(2), 0);
@@ -269,10 +269,10 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 		return;
 	}
 	const bool shows = shows_battle(f, u, d, false);
-	if (d.state() != Unit::fortified && d.state() != kept_state) civ3::units::set_state(d, 0);
+	if (d->state != Unit::fortified && d->state != kept_state) civ3::units::set_state(d, 0);
 	int32_t chance = odds(f, u, d, true, false);
 	if (shows) {
-		d.unknown_1dc() = 1;
+		d->unknown_1dc = 1;
 		civ3::game::the_interface().set_animating(false);
 		if (!civ3::net::is_multiplayer())
 			civ3::game::the_interface().show_tile(x, y);
@@ -284,22 +284,22 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 	}
 	// A ship in a city defends at half the odds, (chance + 1) * 0.5 as the
 	// original's x87 code truncates it.
-	if (city && civ3::scenario::unit_type(d.type()).unit_class() == UnitType::sea) chance = (chance + 1) / 2;
+	if (city && civ3::scenario::unit_type(d->type)->unit_class == UnitType::sea) chance = (chance + 1) / 2;
 
 	bool hit = false, killed = false;
-	for (int32_t round = 0; round < civ3::scenario::unit_type(u.type()).rate_of_fire(); ++round) {
+	for (int32_t round = 0; round < civ3::scenario::unit_type(u->type)->rate_of_fire; ++round) {
 		if (!wins(chance)) continue;
-		const int32_t damage = d.damage() + 1;
-		d.damage() = damage < 0 ? 0 : damage;
+		const int32_t damage = d->damage + 1;
+		d->damage = damage < 0 ? 0 : damage;
 		hit = true;
 		animate(u, x, y, true);
 		if (shows && !civ3::net::is_multiplayer()) civ3::game::the_interface().wait(static_cast<int32_t>(hit_pause), 0);
-		const int32_t left = units::max_hit_points(d) - d.damage();
+		const int32_t left = units::max_hit_points(d) - d->damage;
 		if (left == 1) {
-			aggression(u.owner(), d.owner());
+			aggression(u->owner, d->owner);
 			// A defender without a defence, or one the bombarder is not lethal
 			// against, keeps its last hit point.
-			const int32_t cls = civ3::scenario::unit_type(d.type()).unit_class();
+			const int32_t cls = civ3::scenario::unit_type(d->type)->unit_class;
 			if (units::defence_strength(d) <= 0 || (cls == UnitType::land && !land_lethal) ||
 			    (cls == UnitType::sea && !sea_lethal))
 				break;
@@ -311,56 +311,56 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 	if (killed) {
 		if (shows && shows_battle(f, u, d, true)) {
 			if (civ3::net::is_multiplayer())
-				mp::queue_animation(d.id(), death_animation, u.owner(), platform::timer::milliseconds());
+				mp::queue_animation(d->id, death_animation, u->owner, platform::timer::milliseconds());
 			else
 				civ3::game::the_interface().play_unit(d, static_cast<int32_t>(death_animation), 0);
 		}
 		units::score_kill(u, d, false);
 		if (civ3::net::is_multiplayer())
-			net::despawn(the_mp_object(), d.id(), u.owner(), 0, 0, 0, 0);
+			net::despawn(&the_mp_object(), d->id, u->owner, 0, 0, 0, 0);
 		else
-			civ3::units::despawn(d, u.owner().get(), false, false, false, false, false, false);
+			civ3::units::despawn(d, u->owner, false, false, false, false, false, false);
 	}
 	// The despawned defender's memory is read and written all the same.
 	if (hit) {
 		const int32_t screen = civ3::game::the_interface().screen_player();
-		if (u.owner() == screen || d.owner() == screen) {
-			const bool air = civ3::scenario::unit_type(u.type()).unit_class() == UnitType::air, own = u.owner() == screen;
+		if (u->owner == screen || d->owner == screen) {
+			const bool air = civ3::scenario::unit_type(u->type)->unit_class == UnitType::air, own = u->owner == screen;
 			message(x, y, own ? (air ? ::source_literals::str_unit_bomb_succeeded.ptr() : ::source_literals::str_unit_bombard_succeeded.ptr())
 			            : (air ? ::source_literals::str_their_unit_bomb_succeeded.ptr() : ::source_literals::str_their_unit_bombard_succeeded.ptr()));
 		}
 	} else {
 		animate(u, x, y, false);
 		const int32_t screen = civ3::game::the_interface().screen_player();
-		if (u.owner() == screen || d.owner() == screen) message(x, y, failed_key(u, u.owner() == screen));
+		if (u->owner == screen || d->owner == screen) message(x, y, failed_key(u, u->owner == screen));
 	}
 	if (shows) {
-		d.unknown_1dc() = 0;
+		d->unknown_1dc = 0;
 		civ3::game::the_interface().set_animating(false);
 	}
 }
 
-void missile_bombard(Fighter f, Unit u, int32_t direction) {
+void missile_bombard(Fighter* f, Unit* u, int32_t direction) {
 
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	map::neighbor_offset(direction, dx.ptr(), dy.ptr());
-	const int32_t x = map::wrap_x(the_map(), u.x() + dx);
-	const int32_t y = map::wrap_y(the_map(), u.y() + dy);
-	const Unit d = bombard_defender(f, u, x, y, u.owner(), true, true);
+	const int32_t x = map::wrap_x(&the_map(), u->x + dx);
+	const int32_t y = map::wrap_y(&the_map(), u->y + dy);
+	Unit* d = bombard_defender(f, u, x, y, u->owner, true, true);
 	if (!d) {
-		if (const City city = map::city_at(x, y)) {
+		if (City* city = map::city_at(x, y)) {
 			const int32_t kind = draw(2);
 			bombard_city(f, u, city, kind, 0);
 		}
 	} else {
 		const bool shows = shows_battle(f, u, d, false);
-		if (d.state() != Unit::fortified && d.state() != kept_state)
+		if (d->state != Unit::fortified && d->state != kept_state)
 			civ3::units::set_state(d, 0);
 		const int32_t chance = odds(f, u, d, true, false);
 		if (shows) {
-			d.unknown_1dc() = 1;
+			d->unknown_1dc = 1;
 			civ3::game::the_interface().set_animating(true);
 			if (!civ3::net::is_multiplayer())
 				civ3::game::the_interface().show_tile(x, y);
@@ -370,19 +370,19 @@ void missile_bombard(Fighter f, Unit u, int32_t direction) {
 		// odds always returns 1..1023: the original's separate zero-odds
 		// removal path cannot run.
 		bool hit = false, killed = false;
-		for (int32_t round = 0; round < civ3::scenario::unit_type(u.type()).rate_of_fire(); ++round) {
+		for (int32_t round = 0; round < civ3::scenario::unit_type(u->type)->rate_of_fire; ++round) {
 			if (!wins(chance)) continue;
 			if (shows) {
 				civ3::game::the_interface().run_animations();
 				if (!civ3::net::is_multiplayer()) civ3::game::the_interface().wait(static_cast<int32_t>(start_pause), 0);
 			}
-			const int32_t damage = d.damage() + 1;
-			d.damage() = damage < 0 ? 0 : damage;
+			const int32_t damage = d->damage + 1;
+			d->damage = damage < 0 ? 0 : damage;
 			hit = true;
 			if (!civ3::net::is_multiplayer()) animate(u, x, y, true);
 			if (shows && !civ3::net::is_multiplayer()) civ3::game::the_interface().wait(200, 0);
-			if (units::max_hit_points(d) - d.damage() <= 0) {
-				aggression(u.owner(), d.owner());
+			if (units::max_hit_points(d) - d->damage <= 0) {
+				aggression(u->owner, d->owner);
 				killed = true;
 				break;
 			}
@@ -390,37 +390,37 @@ void missile_bombard(Fighter f, Unit u, int32_t direction) {
 		if (killed) {
 			if (shows && shows_battle(f, u, d, true)) {
 				if (civ3::net::is_multiplayer())
-					mp::queue_animation(d.id(), death_animation, u.owner(), platform::timer::milliseconds());
+					mp::queue_animation(d->id, death_animation, u->owner, platform::timer::milliseconds());
 				else
 					civ3::game::the_interface().play_unit(d, static_cast<int32_t>(death_animation), 0);
 			}
 			if (civ3::net::is_multiplayer())
-				net::despawn(the_mp_object(), d.id(), u.owner(), 0, 0, 0, 0);
+				net::despawn(&the_mp_object(), d->id, u->owner, 0, 0, 0, 0);
 			else
-				civ3::units::despawn(d, u.owner().get(), false, false, false, false, false, false);
+				civ3::units::despawn(d, u->owner, false, false, false, false, false, false);
 		} else if (!hit && !civ3::net::is_multiplayer()) {
 			animate(u, x, y, false);
 		}
 		if (shows) {
-			d.unknown_1dc() = 0;
+			d->unknown_1dc = 0;
 			civ3::game::the_interface().set_animating(true);
 		}
 	}
 	if (civ3::net::is_multiplayer())
-		net::despawn(the_mp_object(), u.id(), 0, 0, 0, 0, 0);
+		net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
 	else
 		civ3::units::despawn(u, 0, false, false, false, false, false, false);
 }
 
-void special_bombard(Fighter f, Unit u, int32_t direction) {
+void special_bombard(Fighter* f, Unit* u, int32_t direction) {
 	int32_t direction_slot_storage = direction;
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	map::neighbor_offset(direction, dx, dy);
-	const int32_t x = map::wrap_x(the_map(), u.x() + civ3::deref(dx));
-	const int32_t y = map::wrap_y(the_map(), u.y() + civ3::deref(dy));
-	if (const City city = map::city_at(x, y)) {
+	const int32_t x = map::wrap_x(&the_map(), u->x + civ3::deref(dx));
+	const int32_t y = map::wrap_y(&the_map(), u->y + civ3::deref(dy));
+	if (City* city = map::city_at(x, y)) {
 		if (!cities::takes_special_bombard(city)) {
 			animate(u, x, y, false);
 			return;
@@ -430,17 +430,17 @@ void special_bombard(Fighter f, Unit u, int32_t direction) {
 	}
 	const units::Stack stack{civ3::local_view<int32_t>(direction_slot_storage).ptr()};
 	const auto first = [&] {
-		return map::in_bounds(the_map(), x, y)
+		return map::in_bounds(&the_map(), x, y)
 		           ? stack.first(map::tile_at(x, y)) : -1;
 	};
-	const auto target = [&](Unit d) {
+	const auto target = [&](Unit* d) {
 		return d && !units::containing_army(d) &&
-		       civ3::scenario::unit_type(d.type()).unit_class() == UnitType::land &&
-		       units::is_visible_to(d, u.owner(), 1);
+		       civ3::scenario::unit_type(d->type)->unit_class == UnitType::land &&
+		       units::is_visible_to(d, u->owner, 1);
 	};
-	Unit defender{0};
+	Unit* defender = nullptr;
 	for (int32_t slot = first(); slot != -1; slot = stack.after()) {
-		const Unit d = find_unit(the_unit_list(), slot);
+		Unit* d = find_unit(&the_unit_list(), slot);
 		if (!target(d)) continue;
 		// These discarded queries include moves_left's civilization callback.
 		civ3::units::fortification_bonus(d);
@@ -449,12 +449,12 @@ void special_bombard(Fighter f, Unit u, int32_t direction) {
 	if (!defender) return;
 	shows_battle(f, u, defender, false);
 	for (int32_t slot = first(); slot != -1; slot = stack.after()) {
-		const Unit d = find_unit(the_unit_list(), slot);
+		Unit* d = find_unit(&the_unit_list(), slot);
 		if (!target(d)) continue;
 		civ3::units::fortification_bonus(d);
 		const int32_t chance = odds(f, u, d, true, false);
-		for (int32_t round = 0; round < civ3::scenario::unit_type(u.type()).rate_of_fire(); ++round)
-			if (wins(chance)) d.unknown_1ed() = 1;
+		for (int32_t round = 0; round < civ3::scenario::unit_type(u->type)->rate_of_fire; ++round)
+			if (wins(chance)) d->unknown_1ed = 1;
 	}
 }
 
@@ -462,15 +462,15 @@ void special_bombard(Fighter f, Unit u, int32_t direction) {
 
 namespace civ3::units {
 
-void auto_bombard(Unit u) {
+void auto_bombard(Unit* u) {
 	// Held by no one, the tile's territory counts, a byte: the original's
 	// test of -1 after it never passes.
-	int32_t holder = map::holder_at(u.bombard_x(), u.bombard_y(), -1, true);
+	int32_t holder = map::holder_at(u->bombard_x, u->bombard_y, -1, true);
 	if (holder == -1)
-		holder = static_cast<uint8_t>(civ3::map::tile_at(u.bombard_x(), u.bombard_y()).get_territory());
-	const int32_t x = u.bombard_x(), y = u.bombard_y();
+		holder = static_cast<uint8_t>(civ3::map::tile_at(u->bombard_x, u->bombard_y)->get_territory());
+	const int32_t x = u->bombard_x, y = u->bombard_y;
 	if (units::check_bombard_target(u, x, y) &&
-	    civ3::player(static_cast<uint32_t>(u.owner().get())).at_war()[static_cast<uint32_t>(holder)]) {
+	    civ3::player(static_cast<uint32_t>(u->owner))->at_war[holder]) {
 		units::bombard(u, x, y);
 		return;
 	}

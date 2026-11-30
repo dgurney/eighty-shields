@@ -10,26 +10,22 @@
 namespace civ3::biq {
 
 // A kind of unit a player starts with, and how many.
-struct StartUnitLayout {
+struct StartUnit {
 	int32_t count;                     // 0x0, 1 from the setter
 	int32_t unit_type;                 // 0x4, a PRTO index, -1 from the setter
-};
-static_assert(offsetof(StartUnitLayout, unit_type) == 0x4);
-static_assert(sizeof(StartUnitLayout) == 0x8);
-
-struct StartUnit : View<StartUnit, StartUnitLayout> {
-	using View::View;
 	CIV3_FIELDS(count, unit_type)
 };
+static_assert(offsetof(StartUnit, unit_type) == 0x4);
+static_assert(sizeof(StartUnit) == 0x8);
 
 // The arrays are their counts', allocated by the setters (or the reader's
 // copies of them), and freed by the destructor. Reset leaves `unread`.
-struct LeaderLayout {
+struct Leader {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	int32_t custom_civ_data;           // 0x04
 	int32_t human;                     // 0x08, reset's argument
 	FixedString<40> name;              // 0x0c, one field of the reader's; reset clears 40 bytes
-	gaddr<StartUnit> start_units;      // 0x34, new StartUnit[start_unit_count]
+	StartUnit* start_units;            // 0x34, new StartUnit[start_unit_count]
 	int32_t gender;                    // 0x38
 	gaddr<int32_t> start_techs;        // 0x3c, TECH indices: new int[start_tech_count], -1 at first
 	int32_t difficulty;                // 0x40, a DIFF index, or -2 [guess: the game's]
@@ -44,9 +40,6 @@ struct LeaderLayout {
 	int32_t unknown_64;                // 0x64, 1 from reset, 0 before the reader reads it; below 1, difficulty 6 is -2
 	uint8_t start_embassies;           // 0x68, 0 where the record ends before it
 	uint8_t pad0[0x6c - 0x69];
-};
-struct Leader : View<Leader, LeaderLayout> {
-	using View::View;
 	static constexpr uint32_t tag = fourcc("LEAD");
 	CIV3_FIELDS(unread, custom_civ_data, human, name, start_units, gender, start_techs, difficulty, initial_era,
 	            start_cash, government, start_tech_count, start_unit_count, civ, color, skip_first_turn, unknown_64,
@@ -61,11 +54,11 @@ struct Leader : View<Leader, LeaderLayout> {
 
 namespace leader {
 
-int32_t read(Leader r, gaddr<CrtFile> f);
+int32_t read(Leader* r, gaddr<CrtFile> f);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Leader r, gaddr<CrtFile> file);
+int32_t write(Leader* r, gaddr<CrtFile> file);
 
 } // namespace leader
 
@@ -73,14 +66,14 @@ int32_t write(Leader r, gaddr<CrtFile> file);
 
 namespace civ3::game {
 
-uint32_t biq_leader_reset(civ3::biq::Leader r, uint32_t human);
-uint32_t biq_leader_set_start_tech_count(civ3::biq::Leader r, uint32_t n);
-uint32_t biq_leader_set_start_unit_count(civ3::biq::Leader r, uint32_t n);
-civ3::biq::Leader biq_leader_construct(civ3::biq::Leader r);
-uint32_t biq_leader_destruct(civ3::biq::Leader r);
+uint32_t biq_leader_reset(civ3::biq::Leader* r, uint32_t human);
+uint32_t biq_leader_set_start_tech_count(civ3::biq::Leader* r, uint32_t n);
+uint32_t biq_leader_set_start_unit_count(civ3::biq::Leader* r, uint32_t n);
+civ3::biq::Leader* biq_leader_construct(civ3::biq::Leader* r);
+uint32_t biq_leader_destruct(civ3::biq::Leader* r);
 
-gaddr<civ3::biq::StartUnit> biq_leader_set_start_unit(civ3::biq::Leader r, uint32_t index, int32_t type, int32_t count);
+civ3::biq::StartUnit* biq_leader_set_start_unit(civ3::biq::Leader* r, uint32_t index, int32_t type, int32_t count);
 
-civ3::biq::Leader biq_leader_assign(civ3::biq::Leader r, civ3::biq::Leader o);
+civ3::biq::Leader* biq_leader_assign(civ3::biq::Leader* r, civ3::biq::Leader* o);
 
 } // namespace civ3::game

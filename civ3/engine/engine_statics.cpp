@@ -29,52 +29,38 @@ using civ3::gaddr;
 struct DirectDraw;
 struct DirectDrawSurface;
 
-struct DirectDrawTableLayout {
+struct DirectDrawTable {
 	uint32_t before_release[2];
-	Code<uint32_t(gaddr<DirectDraw>)> release;
+	Code<uint32_t(DirectDraw*)> release;
 	uint32_t before_restore_display_mode[16];
-	Code<int32_t(gaddr<DirectDraw>)> restore_display_mode;
-};
-// Original DirectDrawTableLayout.release = 0x08.
-// Original DirectDrawTableLayout.restore_display_mode = 0x4c.
-struct DirectDrawTable : civ3::View<DirectDrawTable, DirectDrawTableLayout> {
-	using View::View;
+	Code<int32_t(DirectDraw*)> restore_display_mode;
 	CIV3_FIELDS(release, restore_display_mode)
 };
+// Original DirectDrawTable.release = 0x08.
+// Original DirectDrawTable.restore_display_mode = 0x4c.
 
-struct DirectDrawSurfaceTableLayout {
+struct DirectDrawSurfaceTable {
 	uint32_t before_set_clipper[32];
-	Code<int32_t(gaddr<DirectDrawSurface>, gaddr<void>)> set_clipper;
-};
-// Original DirectDrawSurfaceTableLayout.set_clipper = 0x80.
-struct DirectDrawSurfaceTable : civ3::View<DirectDrawSurfaceTable, DirectDrawSurfaceTableLayout> {
-	using View::View;
+	Code<int32_t(DirectDrawSurface*, gaddr<void>)> set_clipper;
 	CIV3_FIELDS(set_clipper)
 };
+// Original DirectDrawSurfaceTable.set_clipper = 0x80.
 
-struct DirectDrawLayout {
-	gaddr<DirectDrawTable> methods;
-};
-
-struct DirectDraw : civ3::View<DirectDraw, DirectDrawLayout> {
-	using View::View;
+struct DirectDraw {
+	DirectDrawTable* methods;
 	CIV3_FIELDS(methods)
 };
 
-struct DirectDrawSurfaceLayout {
-	gaddr<DirectDrawSurfaceTable> methods;
-};
-
-struct DirectDrawSurface : civ3::View<DirectDrawSurface, DirectDrawSurfaceLayout> {
-	using View::View;
+struct DirectDrawSurface {
+	DirectDrawSurfaceTable* methods;
 	CIV3_FIELDS(methods)
 };
 
 CIV3_GLOBAL(temporary_destructed, sprite_temporary_destructed, uint8_t);
 CIV3_GLOBAL(unread_dword, unread_dword, uint32_t);
 CIV3_GLOBAL(screen_bits, screen_bits, uint32_t);
-CIV3_GLOBAL(draw_device, direct_draw, gaddr<DirectDraw>);
-CIV3_GLOBAL(draw_surface, direct_draw_surface, gaddr<DirectDrawSurface>);
+CIV3_GLOBAL(draw_device, direct_draw, DirectDraw*);
+CIV3_GLOBAL(draw_surface, direct_draw_surface, DirectDrawSurface*);
 CIV3_GLOBAL(draw_clipper, direct_draw_clipper, gaddr<void>);
 CIV3_GLOBAL(file_window_title, file_window_title, gaddr<char>);
 
@@ -87,18 +73,18 @@ uint32_t civ3::engine::sprite_temporary_initialize() {
 	civ3::engine::sprite_temporary_construct();
 	return civ3::engine::sprite_temporary_register();
 }
-civ3::Surface civ3::engine::sprite_temporary_construct() {
-	return surface_construct(civ3::sprite_temporary_surface());
+civ3::Surface* civ3::engine::sprite_temporary_construct() {
+	return surface_construct(&civ3::sprite_temporary_surface());
 }
 uint32_t civ3::engine::sprite_temporary_register() {
 	return platform::lifetime::on_exit(&sprite_temporary_destroy);
 }
 void civ3::engine::sprite_temporary_destroy() {
-	const Field<uint8_t> guard = temporary_destructed();
-	const uint8_t old = guard.get();
+	auto&& guard = temporary_destructed();
+	const uint8_t old = guard;
 	if (old & 1) return;
-	guard.set(old | 1);
-	surface_destruct(civ3::sprite_temporary_surface());
+	guard = old | 1;
+	surface_destruct(&civ3::sprite_temporary_surface());
 }
 // A static constructor's: a dword that nothing else writes or reads.
 void civ3::engine::unread_dword_initialize() {
@@ -109,7 +95,7 @@ void civ3::engine::unread_dword_initialize() {
 // sprite_create_screen only reads through that pointer (0x005f8c1d), so it
 // keeps the loader's 0 and screen_depth answers 8 in every game.
 gaddr<const uint32_t> civ3::engine::screen_pixel_format() {
-	return screen_bits().ptr();
+	return &screen_bits();
 }
 uint32_t civ3::engine::screen_depth() {
 	const uint32_t bits = screen_bits();
@@ -120,21 +106,21 @@ uint32_t civ3::engine::screen_depth() {
 // is a COM interface, its methods stdcall with the interface first.
 void civ3::engine::direct_draw_shutdown() {
 	direct_draw_release_clipper();
-	if (const DirectDraw draw = *draw_device()) {
-		draw.methods()->restore_display_mode()(draw.ptr());
-		const DirectDraw again = *draw_device();
-		again.methods()->release()(again.ptr());
+	if (DirectDraw* draw = &*draw_device()) {
+		draw->methods->restore_display_mode(draw);
+		DirectDraw* again = &*draw_device();
+		again->methods->release(again);
 		draw_device() = nullptr;
 	}
 	draw_surface() = nullptr;
 	debug_trace();
 }
 void civ3::engine::direct_draw_release_clipper() {
-	const DirectDrawSurface surface = *draw_surface();
+	DirectDrawSurface* surface = &*draw_surface();
 	if (!surface) return;
-	const gaddr<void> clipper = draw_clipper().get();
+	const gaddr<void> clipper = draw_clipper();
 	if (!clipper) return;
-	surface.methods()->set_clipper()(surface.ptr(), clipper);
+	surface->methods->set_clipper(surface, clipper);
 	draw_clipper() = nullptr;
 }
 // The file window's title: the first line of jackal.txt's #FILEWIN, in a
@@ -148,13 +134,13 @@ uint32_t civ3::engine::file_window_title_load() {
 	file_window_title_free();
 	const uint32_t size = static_cast<uint32_t>(std::strlen(chars(line))) + 1;
 	const gaddr<char> block = crt::malloc(size).as<char>();
-	file_window_title().set(block);
+	file_window_title() = block;
 	if (!block) return 4;
 	std::memcpy(chars(block), chars(line), size);
 	return 0;
 }
 void civ3::engine::file_window_title_free() {
-	const gaddr<char> title = file_window_title().get();
+	const gaddr<char> title = file_window_title();
 	if (!title) return;
 	crt::free(title.as<void>());
 	file_window_title() = nullptr;

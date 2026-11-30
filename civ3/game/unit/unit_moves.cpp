@@ -54,8 +54,8 @@ constexpr int32_t most_moves = 9999;
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 
-int32_t terrain_type(const Tile& t) {
-	return static_cast<int32_t>(t.terrain_type());
+int32_t terrain_type(Tile* t) {
+	return static_cast<int32_t>(t->terrain_type());
 }
 
 bool type_has(int32_t type, uint32_t ability) {
@@ -64,25 +64,25 @@ bool type_has(int32_t type, uint32_t ability) {
 // What the original inlines of has_ability: the unit's type's ability, or the
 // type of its army's units (army_type, which the caller asks), for every
 // ability.
-bool type_or_army_has(const Unit& u, int32_t of_army, uint32_t ability) {
-	if (type_has(u.type(), ability)) return true;
+bool type_or_army_has(Unit* u, int32_t of_army, uint32_t ability) {
+	if (type_has(u->type, ability)) return true;
 	return of_army != no_type && type_has(of_army, ability);
 }
 
-bool ability_of(const Unit& u, uint32_t ability) {
+bool ability_of(Unit* u, uint32_t ability) {
 	return civ3::units::has_ability(u, static_cast<int32_t>(ability));
 }
-int32_t army_type_of(const Unit& u) { return civ3::units::army_type(u); }
-int32_t attack_of(const Unit& u) {
+int32_t army_type_of(Unit* u) { return civ3::units::army_type(u); }
+int32_t attack_of(Unit* u) {
 	return civ3::units::attack_strength(u);
 }
-int32_t defence_of(const Unit& u) {
+int32_t defence_of(Unit* u) {
 	return civ3::units::defence_strength(u);
 }
 
 // Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
 // 9999) gives them.
-int32_t inlined_moves_left(const Unit& u, int32_t used) {
+int32_t inlined_moves_left(Unit* u, int32_t used) {
 	const auto v = static_cast<int32_t>(static_cast<uint32_t>(civ3::units::max_move_points(u)) -
 	                                    static_cast<uint32_t>(used));
 	return v < 0 ? 0 : v > most_moves ? most_moves : v;
@@ -90,7 +90,7 @@ int32_t inlined_moves_left(const Unit& u, int32_t used) {
 
 // The room left on a transport: its capacity less what it carries, asked in
 // the original's order.
-int32_t room(const Unit& t) {
+int32_t room(Unit* t) {
 	const auto has = static_cast<uint32_t>(civ3::units::capacity(t));
 	const auto used = static_cast<uint32_t>(civ3::units::carried_count(t));
 	return static_cast<int32_t>(has - used);
@@ -114,98 +114,98 @@ void append(civ3::gaddr<const char> s) {
 
 namespace civ3::units {
 
-int32_t capacity(Unit u) {
-	const int32_t of_type = civ3::scenario::unit_type(u.type()).capacity();
+int32_t capacity(Unit* u) {
+	const int32_t of_type = civ3::scenario::unit_type(u->type)->capacity;
 	if (!ability_of(u, UnitType::army)) return of_type;
-	const Player p = player(static_cast<uint32_t>(u.owner().get()));
-	if (players::count_wonders_with_small_flag(p, carries_one_more, City(0)) <= 0) return of_type;
-	return civ3::scenario::unit_type(u.type()).capacity() + 1;
+	Player* p = player(static_cast<uint32_t>(u->owner));
+	if (players::count_wonders_with_small_flag(p, carries_one_more, nullptr) <= 0) return of_type;
+	return civ3::scenario::unit_type(u->type)->capacity + 1;
 }
 
 // The walk's next slot is a local 8 below the entry esp, as in the
 // original's frame.
-int32_t carried_count(Unit u) {
-	const Map map = the_map();
-	const int32_t x = u.x(), y = u.y();
+int32_t carried_count(Unit* u) {
+	Map* map = &the_map();
+	const int32_t x = u->x, y = u->y;
 	if (!map::in_bounds(map, x, y)) return 0;
 	civ3::storage_t<int32_t> s_storage{};
 	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
-	const IdList units = the_unit_list();
+	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t slot = s.first(civ3::map::tile_at(map, x, y)); slot != -1; slot = s.after()) {
-		const Unit v = find_unit(units, slot);
-		if (v && v.container() == u.id()) n += carried_count(v) + 1;
+		Unit* v = find_unit(units, slot);
+		if (v && v->container == u->id) n += carried_count(v) + 1;
 	}
 	return n;
 }
 
-int32_t holders_at(Unit u, gaddr<TileHolders> out, int32_t x, int32_t y) {
-	const TileHolders h = TileHolders(out);
-	h.x() = x;
-	h.y() = y;
-	h.occupier() = -1;
-	h.owner() = -1;
-	h.holder() = -1;
-	const Map map = the_map();
+int32_t holders_at(Unit* u, TileHolders* out, int32_t x, int32_t y) {
+	TileHolders* h = civ3::cast<TileHolders*>(out);
+	h->x = x;
+	h->y = y;
+	h->occupier = -1;
+	h->owner = -1;
+	h->holder = -1;
+	Map* map = &the_map();
 	if (!civ3::map::in_bounds(map, x, y)) return 1;
-	h.occupier() = map::occupier_at(x, y, u.owner(), false);
-	if (tile::has_city(civ3::map::tile_at(map, h.x(), h.y()))) {
-		h.owner() = map::city_owner_at(h.x(), h.y());
-	} else if (static_cast<uint8_t>(civ3::map::tile_at(map, h.x(), h.y()).has_building())) {
-		h.owner() = map::building_owner_at(h.x(), h.y());
+	h->occupier = map::occupier_at(x, y, u->owner, false);
+	if (tile::has_city(civ3::map::tile_at(map, h->x, h->y))) {
+		h->owner = map::city_owner_at(h->x, h->y);
+	} else if (static_cast<uint8_t>(civ3::map::tile_at(map, h->x, h->y)->has_building())) {
+		h->owner = map::building_owner_at(h->x, h->y);
 	} else {
-		const bool camp = static_cast<uint8_t>(civ3::map::tile_at(map, h.x(), h.y()).has_camp(0));
-		h.owner() = camp ? 0 : -1;
+		const bool camp = static_cast<uint8_t>(civ3::map::tile_at(map, h->x, h->y)->has_camp(0));
+		h->owner = camp ? 0 : -1;
 	}
-	h.holder() = h.owner() != -1 ? h.owner() : h.occupier();
+	h->holder = h->owner != -1 ? h->owner : h->occupier;
 	return 0;
 }
 
 // What unit_holders_at finds of the n-th tile around the unit's, wrapped
 // where the map wraps. The offsets go into a local and n's slot.
-int32_t holders_toward(Unit u, int32_t n, gaddr<TileHolders> out) {
+int32_t holders_toward(Unit* u, int32_t n, TileHolders* out) {
 	int32_t n_slot_storage = n;
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(n_slot_storage).ptr();
-	const int32_t ux = u.x(), uy = u.y();
+	const int32_t ux = u->x, uy = u->y;
 	map::neighbor_offset(n, dx, dy);
-	const Map map = the_map();
-	const uint32_t wraps = map.wrap_flags() & 0xff;
-	int32_t y = map::wrap_coord(civ3::deref(dy) + uy, map.height(), wraps & Map::wraps_y);
-	int32_t x = map::wrap_coord(civ3::deref(dx) + ux, map.width(), wraps & Map::wraps_x);
+	Map* map = &the_map();
+	const uint32_t wraps = map->wrap_flags & 0xff;
+	int32_t y = map::wrap_coord(civ3::deref(dy) + uy, map->height, wraps & Map::wraps_y);
+	int32_t x = map::wrap_coord(civ3::deref(dx) + ux, map->width, wraps & Map::wraps_x);
 	return holders_at(u, out, x, y);
 }
 
-bool terrain_impassable(Unit u, int32_t terrain) {
-	const Terrain t = civ3::scenario::terrain(terrain);
-	if (t.impassable()) return true;
+bool terrain_impassable(Unit* u, int32_t terrain) {
+	Terrain* t = civ3::scenario::terrain(terrain);
+	if (t->impassable) return true;
 	const int32_t of_army = army_type_of(u);
-	return type_or_army_has(u, of_army, UnitType::wheeled) && t.impassable_by_wheeled();
+	return type_or_army_has(u, of_army, UnitType::wheeled) && t->impassable_by_wheeled;
 }
 
 // The original asks army_type again for blitz.
-bool can_attack_ashore(Unit u, bool again) {
+bool can_attack_ashore(Unit* u, bool again) {
 	if (!type_or_army_has(u, army_type_of(u), UnitType::amphibious)) return false;
 	if (attack_of(u) <= 0) return false;
-	if (!(u.status() & has_attacked)) return true;
+	if (!(u->status & has_attacked)) return true;
 	if (type_or_army_has(u, army_type_of(u), UnitType::blitz)) return true;
 	return again;
 }
 
 // The corners' offsets are the locals at the top of the frame, above `this`
 // as in the original's.
-int32_t can_pass_between(Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport) {
+int32_t can_pass_between(Unit* u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	const int32_t owner = u.owner();
+	const int32_t owner = u->owner;
 	if (map::city_owner_at(to_x, to_y) == owner) return 0;
-	const int32_t cls = civ3::scenario::unit_type(u.type()).unit_class();
+	const int32_t cls = civ3::scenario::unit_type(u->type)->unit_class;
 	if (cls == UnitType::air) return 0;
-	const Map map = the_map();
+	Map* map = &the_map();
 	if (cls == UnitType::sea) {
-		if ((civ3::map::tile_at(map, x, y).is_water() != 0) && (civ3::map::tile_at(map, to_x, to_y).is_water() != 0)) {
+		if ((civ3::map::tile_at(map, x, y)->is_water() != 0) && (civ3::map::tile_at(map, to_x, to_y)->is_water() != 0)) {
 			const auto n = civ3::map::neighbor_index(map, x, y, to_x, to_y, 9);
 			if (n == 2 || n == 4 || n == 6 || n == 8) {
 				// The two tiles a diagonal step passes between: the
@@ -219,30 +219,30 @@ int32_t can_pass_between(Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_
 				const auto [ax, ay] = corner(n + 6);
 				const auto [bx, by] = corner(n);
 				const auto water_at = [&](int32_t cx, int32_t cy) {
-					return civ3::map::in_bounds(map, cx, cy) && (civ3::map::tile_at(map, cx, cy).is_water() != 0);
+					return civ3::map::in_bounds(map, cx, cy) && (civ3::map::tile_at(map, cx, cy)->is_water() != 0);
 				};
 				if (!water_at(ax, ay) && !water_at(bx, by)) return 2;
 			}
 		}
 		if (!transport || !can_disembark_anything(u, to_x, to_y)) {
-			if (!(civ3::map::tile_at(map, to_x, to_y).is_water() != 0)) return 2;
+			if (!(civ3::map::tile_at(map, to_x, to_y)->is_water() != 0)) return 2;
 		}
-		const Terrain t = civ3::scenario::terrain(terrain_type(civ3::map::tile_at(map, to_x, to_y)));
-		if (!t.impassable()) {
-			if (!ability_of(u, UnitType::wheeled) || !t.impassable_by_wheeled()) return 0;
+		Terrain* t = civ3::scenario::terrain(terrain_type(civ3::map::tile_at(map, to_x, to_y)));
+		if (!t->impassable) {
+			if (!ability_of(u, UnitType::wheeled) || !t->impassable_by_wheeled) return 0;
 		}
 		return 4;
 	}
-	if ((civ3::map::tile_at(map, to_x, to_y).is_water() != 0)) {
+	if ((civ3::map::tile_at(map, to_x, to_y)->is_water() != 0)) {
 		if (!select_transport(u, to_x, to_y, false) || !transport) return 3;
 	}
-	const Terrain t = civ3::scenario::terrain(terrain_type(civ3::map::tile_at(map, to_x, to_y)));
-	if (!t.impassable()) {
+	Terrain* t = civ3::scenario::terrain(terrain_type(civ3::map::tile_at(map, to_x, to_y)));
+	if (!t->impassable) {
 		const int32_t of_army = army_type_of(u);
-		if (!type_or_army_has(u, of_army, UnitType::wheeled) || !t.impassable_by_wheeled()) return 0;
+		if (!type_or_army_has(u, of_army, UnitType::wheeled) || !t->impassable_by_wheeled) return 0;
 	}
 	const auto road = [&](int32_t tx, int32_t ty) {
-		return static_cast<uint8_t>(civ3::map::tile_at(map, tx, ty).has_road(0));
+		return static_cast<uint8_t>(civ3::map::tile_at(map, tx, ty)->has_road(0));
 	};
 	if (road(to_x, to_y) && road(x, y)) return 0;
 	return 1;
@@ -252,40 +252,40 @@ int32_t can_pass_between(Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_
 // tile in the direction (its place, the player whose units are there, the
 // owner of its city, colony or camp, and the first of those), dy in the
 // direction's argument slot, and the walk's next slot in the last argument's.
-int32_t can_move_to_adjacent_tile(Unit u, int32_t direction, bool amphibious_attack) {
+int32_t can_move_to_adjacent_tile(Unit* u, int32_t direction, bool amphibious_attack) {
 	civ3::storage_t<int32_t> flag_slot_storage = static_cast<int32_t>(amphibious_attack);
 	int32_t direction_slot_storage = direction;
 	const civ3::Local<int32_t> dir_slot = civ3::local_view<int32_t>(direction_slot_storage);
 	const civ3::Local<int32_t> flag_slot = civ3::local_view<int32_t>(flag_slot_storage);
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<TileHolders> found_storage{};
-	const TileHolders found = civ3::local_view<TileHolders>(found_storage);
-	const Map map = the_map();
-	const int32_t owner = u.owner();
+	TileHolders found_storage{};
+	TileHolders* found = civ3::local_view<TileHolders>(found_storage);
+	Map* map = &the_map();
+	const int32_t owner = u->owner;
 	map::neighbor_offset(direction, dx.ptr(), dir_slot.ptr());
-	const int32_t nx = map::wrap_x(map, u.x() + dx.get());
-	const int32_t ny = map::wrap_y(map, u.y() + dir_slot.get());
-	if (holders_at(u, found.ptr(), nx, ny) == 1)
+	const int32_t nx = map::wrap_x(map, u->x + dx.get());
+	const int32_t ny = map::wrap_y(map, u->y + dir_slot.get());
+	if (holders_at(u, found, nx, ny) == 1)
 		return 0x10;
-	const auto water = static_cast<uint8_t>(map::tile_at(u.x(), u.y()).is_water());
-	if (inlined_moves_left(u, u.moves_used()) == 0) return 2;
+	const auto water = static_cast<uint8_t>(map::tile_at(u->x, u->y)->is_water());
+	if (inlined_moves_left(u, u->moves_used) == 0) return 2;
 	const auto has = [&](uint32_t ability) { return ability_of(u, ability); };
 	const auto attack = [&] { return attack_of(u); };
-	const auto attacked = [&] { return (u.status() & has_attacked) && !has(UnitType::blitz); };
+	const auto attacked = [&] { return (u->status & has_attacked) && !has(UnitType::blitz); };
 	// Whether its type or its army's has hidden nationality.
 	const auto hidden = [&] { return type_or_army_has(u, army_type_of(u), UnitType::hidden_nationality); };
-	const auto peaceful = [&](int32_t other) { return other > 0 && other != owner && !civ3::player(owner).is_at_war_with(other); };
-	const bool land = civ3::scenario::unit_type(u.type()).unit_class() == UnitType::land;
-	const int32_t holder = found.owner();
+	const auto peaceful = [&](int32_t other) { return other > 0 && other != owner && !civ3::player(owner)->is_at_war_with(other); };
+	const bool land = civ3::scenario::unit_type(u->type)->unit_class == UnitType::land;
+	const int32_t holder = found->owner;
 	if (holder != -1 && holder != owner) {
 		if (attack() == 0) return 3;
 		if (!land) return 4;
 		if (water) {
 			if (!has(UnitType::amphibious) || attack() <= 0) return 5;
-			if ((u.status() & has_attacked) && !has(UnitType::blitz) && !amphibious_attack) return 5;
+			if ((u->status & has_attacked) && !has(UnitType::blitz) && !amphibious_attack) return 5;
 		}
-		const bool city = tile::has_city(civ3::map::tile_at(map, found.x(), found.y()));
+		const bool city = tile::has_city(civ3::map::tile_at(map, found->x, found->y));
 		if (attacked()) {
 			if (city || !hidden()) return 8;
 		}
@@ -294,60 +294,60 @@ int32_t can_move_to_adjacent_tile(Unit u, int32_t direction, bool amphibious_att
 			if (peaceful(holder)) return 0x0a;
 		}
 	}
-	const int32_t occupier = found.occupier();
+	const int32_t occupier = found->occupier;
 	if (occupier != -1 && occupier != owner) {
 		if (attack() == 0) return 7;
 		bool walk = false, done = false;
 		if (land && water) {
 			if (has(UnitType::amphibious) && attack() > 0) {
-				if (!(u.status() & has_attacked)) done = true;
+				if (!(u->status & has_attacked)) done = true;
 				else if (!has(UnitType::blitz)) walk = true;
 			} else {
 				walk = true;
 			}
 		}
 		if (walk) {
-			const IdList units = the_unit_list();
+			IdList* units = &the_unit_list();
 			const auto next = [&](int32_t slot) {
-				return tile_units::get(the_tile_units(), slot, flag_slot.ptr().as<int32_t>());
+				return tile_units::get(&the_tile_units(), slot, flag_slot.ptr().as<int32_t>());
 			};
-			for (auto slot = civ3::map::first_unit_at(found.x(), found.y(), flag_slot.ptr());
+			for (auto slot = civ3::map::first_unit_at(found->x, found->y, flag_slot.ptr());
 			     slot != -1; slot = next(static_cast<int32_t>(flag_slot.get()))) {
-				const Unit v{(id_list::object(units, slot)).as<Unit>()};
-				if (v && v.owner() != owner && defence_of(v) > 0) return 6;
+				Unit* v{civ3::cast<Unit*>((id_list::object(units, slot)))};
+				if (v && v->owner != owner && defence_of(v) > 0) return 6;
 			}
 		}
 		if (!done && attacked()) return 8;
 	}
-	switch (can_pass_between(u, u.x(), u.y(), found.x(), found.y(), true)) {
+	switch (can_pass_between(u, u->x, u->y, found->x, found->y, true)) {
 	case 1: return 0x0c;
 	case 2: return 0x0d;
 	case 3: return 0x0f;
 	case 4: return 0x11;
 	default: break;
 	}
-	const int32_t first = found.holder();
+	const int32_t first = found->holder;
 	if (hidden()) return 0;
 	return peaceful(first) ? 9 : 0;
 }
 
 // The frame: what unit_holders_at finds of (x, y), 0x14 below the entry
 // esp, and the walk of its units' next slot in y's argument slot.
-int32_t can_teleport_to(Unit u, int32_t x, int32_t y) {
+int32_t can_teleport_to(Unit* u, int32_t x, int32_t y) {
 	int32_t y_slot_storage = y;
-	civ3::TileHoldersLayout holders{};
-	const TileHolders h = civ3::native_view<TileHolders>(holders);
+	civ3::TileHolders holders{};
+	TileHolders* h = civ3::native_view<TileHolders>(holders);
 	const civ3::Local<int32_t> y_slot = civ3::local_view<int32_t>(y_slot_storage);
-	const Map map = the_map();
-	const int32_t owner = u.owner();
-	if (holders_at(u, h.ptr(), x, y) == 1) return 0x10;
-	const bool water = (civ3::map::tile_at(map, u.x(), u.y()).is_water() != 0);
-	if (inlined_moves_left(u, u.moves_used()) == 0) return 2;
+	Map* map = &the_map();
+	const int32_t owner = u->owner;
+	if (holders_at(u, h, x, y) == 1) return 0x10;
+	const bool water = (civ3::map::tile_at(map, u->x, u->y)->is_water() != 0);
+	if (inlined_moves_left(u, u->moves_used) == 0) return 2;
 	const auto has = [&](uint32_t ability) { return ability_of(u, ability); };
 	const auto attack = [&] { return attack_of(u); };
-	const bool attacked = (u.status() & has_attacked) != 0;
-	const bool land = civ3::scenario::unit_type(u.type()).unit_class() == UnitType::land;
-	if (h.owner() != -1 && h.owner() != owner) {
+	const bool attacked = (u->status & has_attacked) != 0;
+	const bool land = civ3::scenario::unit_type(u->type)->unit_class == UnitType::land;
+	if (h->owner != -1 && h->owner != owner) {
 		if (attack() == 0) return 3;
 		if (!land) return 4;
 		if (water) {
@@ -356,7 +356,7 @@ int32_t can_teleport_to(Unit u, int32_t x, int32_t y) {
 		}
 		if (attacked && !has(UnitType::blitz)) return 8;
 	}
-	if (h.occupier() != -1 && h.occupier() != owner) {
+	if (h->occupier != -1 && h->occupier != owner) {
 		if (attack() == 0) return 7;
 		bool walk = false, landing = false;
 		if (land && water) {
@@ -367,17 +367,17 @@ int32_t can_teleport_to(Unit u, int32_t x, int32_t y) {
 				walk = true;
 			}
 		}
-		if (walk && map::in_bounds(map, h.x(), h.y())) {
-			const IdList units = the_unit_list();
+		if (walk && map::in_bounds(map, h->x, h->y)) {
+			IdList* units = &the_unit_list();
 			const Stack s{y_slot.ptr()};
-			for (int32_t slot = s.first(map::tile_at(h.x(), h.y())); slot != -1; slot = s.after()) {
-				const Unit v{(id_list::object(units, slot)).as<Unit>()};
-				if (v && v.owner() != owner && defence_of(v) > 0) return 6;
+			for (int32_t slot = s.first(map::tile_at(h->x, h->y)); slot != -1; slot = s.after()) {
+				Unit* v{civ3::cast<Unit*>((id_list::object(units, slot)))};
+				if (v && v->owner != owner && defence_of(v) > 0) return 6;
 			}
 		}
 		if (!landing && attacked && !type_or_army_has(u, army_type_of(u), UnitType::blitz)) return 8;
 	}
-	switch (can_pass_between(u, u.x(), u.y(), h.x(), h.y(), true)) {
+	switch (can_pass_between(u, u->x, u->y, h->x, h->y, true)) {
 	case 1: return 0x0c;
 	case 2: return 0x0d;
 	case 3: return 0x0f;
@@ -385,25 +385,25 @@ int32_t can_teleport_to(Unit u, int32_t x, int32_t y) {
 	default: break;
 	}
 	if (type_or_army_has(u, army_type_of(u), UnitType::hidden_nationality)) return 0;
-	const int32_t first = h.holder();
-	return first > 0 && first != owner && !civ3::player(owner).is_at_war_with(first) ? 9 : 0;
+	const int32_t first = h->holder;
+	return first > 0 && first != owner && !civ3::player(owner)->is_at_war_with(first) ? 9 : 0;
 }
 
 // The walk of an army's units keeps its next slot in the passenger's
 // argument slot.
-bool can_load(Unit t, Unit p) {
+bool can_load(Unit* t, Unit* p) {
 	civ3::storage_t<int32_t> p_slot_storage{};
 	const civ3::Local<int32_t> p_slot = civ3::local_view<int32_t>(p_slot_storage);
-	const auto has = [&](const Unit& u, uint32_t ability) { return ability_of(u, ability); };
+	const auto has = [&](Unit* u, uint32_t ability) { return ability_of(u, ability); };
 	if (p == t) return false;
 	if (room(t) < 0) return false;
 	if (room(t) <= 0) return false;
-	if (t.container() != -1) return false;
-	const UnitType pt = civ3::scenario::unit_type(p.type());
-	int32_t carries = pt.capacity();
+	if (t->container != -1) return false;
+	UnitType* pt = civ3::scenario::unit_type(p->type);
+	int32_t carries = pt->capacity;
 	if (has(p, UnitType::army)) {
-		const Player owner = player(static_cast<uint32_t>(p.owner().get()));
-		if (players::count_wonders_with_small_flag(owner, carries_one_more, City{0}) > 0)
+		Player* owner = player(static_cast<uint32_t>(p->owner));
+		if (players::count_wonders_with_small_flag(owner, carries_one_more, nullptr) > 0)
 			carries = static_cast<int32_t>(static_cast<uint32_t>(carries) + 1);
 	}
 	if (carries != 0) {
@@ -412,27 +412,27 @@ bool can_load(Unit t, Unit p) {
 		if (left < 0) left = 0;
 		else left = room(t);
 		uint32_t n = 0;
-		const IdList units = the_unit_list();
-		for (auto slot = civ3::map::first_unit_at(p.x().get(), p.y().get(), p_slot.ptr());
-		     slot != -1; slot = tile_units::get(the_tile_units(), p_slot.get(), p_slot.ptr())) {
-			const Unit v{(id_list::object(units, slot)).as<Unit>()};
-			if (v && v.container() == p.id()) n += 1 + static_cast<uint32_t>(carried_count(v));
+		IdList* units = &the_unit_list();
+		for (auto slot = civ3::map::first_unit_at(p->x, p->y, p_slot.ptr());
+		     slot != -1; slot = tile_units::get(&the_tile_units(), p_slot.get(), p_slot.ptr())) {
+			Unit* v{civ3::cast<Unit*>((id_list::object(units, slot)))};
+			if (v && v->container == p->id) n += 1 + static_cast<uint32_t>(carried_count(v));
 		}
 		if (left < static_cast<int32_t>(n + 1)) return false;
 	}
-	const int32_t p_class = pt.unit_class();
-	const auto type_or_army = [&](const Unit& u, uint32_t ability) {
+	const int32_t p_class = pt->unit_class;
+	const auto type_or_army = [&](Unit* u, uint32_t ability) {
 		return type_or_army_has(u, army_type_of(u), ability);
 	};
-	const UnitType tt = civ3::scenario::unit_type(t.type());
+	UnitType* tt = civ3::scenario::unit_type(t->type);
 	if (p_class != (type_or_army(t, UnitType::carries_only_aircraft) ? UnitType::air : UnitType::land)) return false;
-	if (has(t, UnitType::army) && pt.unit_class() != tt.unit_class()) return false;
+	if (has(t, UnitType::army) && pt->unit_class != tt->unit_class) return false;
 	if (has(t, UnitType::army)) {
 		if (attack_of(p) <= 0) return false;
 		if (defence_of(p) <= 0) return false;
 	}
 	if (type_or_army(t, UnitType::carries_only_foot_units)) {
-		if (pt.unit_class() != UnitType::land || !has(p, UnitType::foot_unit)) return false;
+		if (pt->unit_class != UnitType::land || !has(p, UnitType::foot_unit)) return false;
 	}
 	if (type_or_army(t, UnitType::carries_only_tactical_missiles) && !type_or_army(p, UnitType::tactical_missile)) return false;
 	if (has(p, UnitType::tactical_missile) && !has(t, UnitType::carries_only_tactical_missiles)) return false;
@@ -440,82 +440,82 @@ bool can_load(Unit t, Unit p) {
 }
 
 // The frame: the walk's next slot, and above it the free room's text.
-Unit select_transport(Unit u, int32_t x, int32_t y, bool ask) {
+Unit* select_transport(Unit* u, int32_t x, int32_t y, bool ask) {
 	civ3::game::Popup popup(civ3::game::PopupKind::unit_selection);
 	civ3::storage_t<int32_t> next_storage{};
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	civ3::storage_t<int32_t> number_storage{};
 	const civ3::Local<int32_t> number = civ3::local_view<int32_t>(number_storage);
-	const int32_t owner = u.owner();
+	const int32_t owner = u->owner;
 	const auto at_screen = [&] { return civ3::game::the_interface().screen_player() == owner; };
 	if (ask && at_screen())
 		popup.text(::source_literals::str_select_transport.ptr(), static_cast<int32_t>(0xFFFFFFFFu), nullptr, civ3::game::Popup::cancel);
-	const Map map = the_map();
-	if (!map::in_bounds(map, x, y)) return Unit::none();
+	Map* map = &the_map();
+	if (!map::in_bounds(map, x, y)) return nullptr;
 	const Stack s{next.ptr()};
 	int32_t slot = s.first(map::tile_at(x, y));
-	if (slot == -1) return Unit::none();
-	const IdList units = the_unit_list();
+	if (slot == -1) return nullptr;
+	IdList* units = &the_unit_list();
 	uint32_t found = 0;
-	Unit first(0);
+	Unit* first(0);
 	do {
-		const Unit v = find_unit(units, slot);
-		if (v && v.owner() == owner && can_load(v, u)) {
+		Unit* v = find_unit(units, slot);
+		if (v && v->owner == owner && can_load(v, u)) {
 			++found;
 			if (!ask) return v;
 			if (found == 1) first = v;
 			if (at_screen()) {
 				civ3::temp_str()[0] = 0;
-				const UnitType vt = civ3::scenario::unit_type(v.type());
-				append(v.name()[0] ? v.name().ptr() : vt.name().ptr());
+				UnitType* vt = civ3::scenario::unit_type(v->type);
+				append(v->name[0] ? v->name.ptr() : vt->name.ptr());
 				append(::civ3::source_literals::str_space.ptr());
 				append(::civ3::source_literals::str_open_paren.ptr());
 
-				append(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::space_available / 4].get()));
+				append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::space_available / 4]));
 				append(::civ3::source_literals::str_space.ptr());
 				int32_t left = room(v);
 				left = left >= 0 ? room(v) : 0;
 				civ3::crt::write_decimal(number.ptr().as<char>(), left);
 				append(number.ptr().as<const char>());
 				append(::civ3::source_literals::str_close_paren.ptr());
-				popup.add_choice(civ3::temp_str().ptr(), v.id().get());
+				popup.add_choice(civ3::temp_str().ptr(), v->id);
 			}
 		}
 		slot = s.after();
 	} while (slot != -1);
-	if (found == 0) return Unit::none();
+	if (found == 0) return nullptr;
 	if (found == 1 || !at_screen()) return first;
 	const auto choice = popup.show();
 	return find_unit(units, choice);
 }
 
 // The walk of its tile's units keeps its next slot in x's argument slot.
-bool can_disembark_anything(Unit u, int32_t x, int32_t y) {
+bool can_disembark_anything(Unit* u, int32_t x, int32_t y) {
 	int32_t x_slot_storage = x;
 	const civ3::Local<int32_t> x_slot = civ3::local_view<int32_t>(x_slot_storage);
-	const Map map = the_map();
+	Map* map = &the_map();
 	if (civ3::map::in_bounds(map, x, y)) {
 		if (type_or_army_has(u, army_type_of(u), UnitType::carries_only_aircraft) &&
 		    !tile::has_city(civ3::map::tile_at(map, x, y)))
 			return false;
 	}
-	if (!map::in_bounds(map, u.x(), u.y())) return false;
+	if (!map::in_bounds(map, u->x, u->y)) return false;
 	const Stack s{x_slot.ptr()};
-	const IdList units = the_unit_list();
-	for (int32_t slot = s.first(civ3::map::tile_at(map, u.x(), u.y())); slot != -1; slot = s.after()) {
-		const Unit v = find_unit(units, slot);
-		if (!v || v.container() != u.id()) continue;
+	IdList* units = &the_unit_list();
+	for (int32_t slot = s.first(civ3::map::tile_at(map, u->x, u->y)); slot != -1; slot = s.after()) {
+		Unit* v = find_unit(units, slot);
+		if (!v || v->container != u->id) continue;
 		if (!map::in_bounds(map, x, y)) return true;
-		if (v.x() == x && v.y() == y) return true;
-		const Terrain t = civ3::scenario::terrain(terrain_type(civ3::map::tile_at(map, x, y)));
-		if (t.impassable()) continue;
-		if (ability_of(v, UnitType::wheeled) && t.impassable_by_wheeled()) continue;
-		if (inlined_moves_left(v, v.moves_used()) <= 0) continue;
+		if (v->x == x && v->y == y) return true;
+		Terrain* t = civ3::scenario::terrain(terrain_type(civ3::map::tile_at(map, x, y)));
+		if (t->impassable) continue;
+		if (ability_of(v, UnitType::wheeled) && t->impassable_by_wheeled) continue;
+		if (inlined_moves_left(v, v->moves_used) <= 0) continue;
 		const int32_t holder = map::holder_at(x, y, -1, true);
-		if (holder == -1 || holder == v.owner()) return true;
+		if (holder == -1 || holder == v->owner) return true;
 		if (!ability_of(v, UnitType::amphibious)) continue;
 		if (attack_of(v) <= 0) continue;
-		if (!(v.status() & has_attacked)) return true;
+		if (!(v->status & has_attacked)) return true;
 		if (ability_of(v, UnitType::blitz)) return true;
 	}
 	return false;

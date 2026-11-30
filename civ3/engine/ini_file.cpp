@@ -43,52 +43,52 @@ civ3::gaddr<char> copy_string(std::string_view text) {
 
 } // namespace
 
-void civ3::ini_file::set_path(IniFile file, gaddr<char> path) {
+void civ3::ini_file::set_path(IniFile* file, gaddr<char> path) {
 	if (!path) return;
-	if (file.name().get()) crt::operator_delete(gaddr<void>(file.name().get()));
+	if (file->name) crt::operator_delete(gaddr<void>(file->name));
 	char* const input = chars(path);
 	const size_t slash = std::string_view(input).rfind('\\');
 	if (slash == std::string_view::npos) {
-		file.name().set(copy_string(input));
+		file->name = copy_string(input);
 		return;
 	}
 	input[slash] = 0;
-	if (file.folder().get()) crt::operator_delete(gaddr<void>(file.folder().get()));
-	file.folder().set(copy_string(input));
+	if (file->folder) crt::operator_delete(gaddr<void>(file->folder));
+	file->folder = copy_string(input);
 	input[slash] = '\\';
-	file.name().set(copy_string(input + slash + 1));
+	file->name = copy_string(input + slash + 1);
 }
 
 // The folder and the name come from one path of at most 0x103 characters
 // (the art loader's resolved name), so the joined path, which the original
 // lets run one byte into `section`, always fits.
-bool civ3::ini_file::path(IniFile file) {
-	if (!file.folder().get()) {
+bool civ3::ini_file::path(IniFile* file) {
+	if (!file->folder) {
 		constexpr std::string_view folder = platform::vfs::kGameFolder;
-		file.folder().set(copy_string(folder));
+		file->folder = copy_string(folder);
 	}
-	if (!file.folder().get() || !file.name().get() || !file.section()[0]) return false;
-	const std::string folder(chars(file.folder().get()));
-	const std::string name(chars(file.name().get()));
-	file.path().assign(folder);
-	if (folder.size() + name.size() + 1 > sizeof(IniFileLayout::path)) return false;
-	file.path().assign(folder + "\\" + name);
+	if (!file->folder || !file->name || !file->section[0]) return false;
+	const std::string folder(chars(file->folder));
+	const std::string name(chars(file->name));
+	file->path.assign(folder);
+	if (folder.size() + name.size() + 1 > sizeof(IniFile::path)) return false;
+	file->path.assign(folder + "\\" + name);
 	return true;
 }
 
-void civ3::ini_file::destruct(IniFile file) {
-	file.vtable() = CIV3_VTABLE(ini_file_vtable);
-	for (const gaddr<char> block : {file.folder().get(), file.name().get()})
+void civ3::ini_file::destruct(IniFile* file) {
+	file->vtable = CIV3_VTABLE(ini_file_vtable);
+	for (const gaddr<char> block : {file->folder, file->name})
 		if (block) crt::operator_delete(block);
-	const TextReader reader = file.reader();
+	TextReader* reader = &file->reader;
 	engine::text_reader_close(reader);
-	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	reader->vtable = CIV3_VTABLE(text_reader_vtable);
 	engine::text_reader_base_destruct(reader);
 }
 
-civ3::IniFile civ3::ini_file::scalar_deleting_destructor(IniFile file, uint32_t flags) {
+civ3::IniFile* civ3::ini_file::scalar_deleting_destructor(IniFile* file, uint32_t flags) {
 	destruct(file);
-	if (flags & 1) crt::operator_delete(file.ptr());
+	if (flags & 1) crt::operator_delete(file);
 	return file;
 }
 
@@ -103,14 +103,14 @@ civ3::IniFile civ3::ini_file::scalar_deleting_destructor(IniFile file, uint32_t 
 
 namespace {
 
-bool at_end(civ3::TextReader reader) { return civ3::crt::at_eof(reader.stream().get()); }
+bool at_end(civ3::TextReader* reader) { return civ3::crt::at_eof(reader->stream); }
 
-void rewind_stream(civ3::TextReader reader) {
-	civ3::crt::rewind(civ3::gaddr<civ3::CrtFile>(reader.stream().get()));
+void rewind_stream(civ3::TextReader* reader) {
+	civ3::crt::rewind(civ3::gaddr<civ3::CrtFile>(reader->stream));
 }
 
 // The first matching key's line after the section header, or null.
-civ3::gaddr<char> find_key(civ3::TextReader reader, std::string_view section, std::string_view key, civ3::gaddr<const char> path) {
+civ3::gaddr<char> find_key(civ3::TextReader* reader, std::string_view section, std::string_view key, civ3::gaddr<const char> path) {
 	using namespace civ3;
 	engine::text_reader_open(reader, path, gaddr<const char>{});
 	const std::string header = "[" + std::string(section) + "]";
@@ -145,9 +145,9 @@ civ3::gaddr<char> find_key(civ3::TextReader reader, std::string_view section, st
 // local of the original's frame, or `default` where the key is not found.
 // Where sscanf reads no number the original returns whatever the stack local
 // held; return `fallback` instead, as for a missing key.
-int32_t civ3::ini_file::profile_int(IniFile file, gaddr<const char> section, gaddr<const char> key, int32_t fallback, gaddr<const char> path) {
+int32_t civ3::ini_file::profile_int(IniFile* file, gaddr<const char> section, gaddr<const char> key, int32_t fallback, gaddr<const char> path) {
 	const std::string_view name = chars(key);
-	const gaddr<char> line = find_key(file.reader(), chars(section), name, path);
+	const gaddr<char> line = find_key(&file->reader, chars(section), name, path);
 	if (!line) return fallback;
 	namespace scan = civ3::crt::scan;
 	scan::Text text{(line + static_cast<int32_t>(name.size())).as<const uint8_t>()};
@@ -164,10 +164,10 @@ int32_t civ3::ini_file::profile_int(IniFile file, gaddr<const char> section, gad
 // into `buffer` (whose size it heeds not: a line is at most the reader's
 // 0x104 bytes, and the callers' buffers are 0x200), and its length; else
 // `default` copied there, and 0.
-uint32_t civ3::ini_file::profile_string(IniFile file, gaddr<const char> section, gaddr<const char> key, gaddr<const char> fallback, gaddr<char> output, uint32_t, gaddr<const char> path) {
+uint32_t civ3::ini_file::profile_string(IniFile* file, gaddr<const char> section, gaddr<const char> key, gaddr<const char> fallback, gaddr<char> output, uint32_t, gaddr<const char> path) {
 	const std::string_view name = chars(key);
 	char* const buffer = chars(output);
-	const gaddr<char> line = find_key(file.reader(), chars(section), name, path);
+	const gaddr<char> line = find_key(&file->reader, chars(section), name, path);
 	if (!line) {
 		cstr::copy(buffer, chars(fallback));
 		return 0;
@@ -182,8 +182,8 @@ uint32_t civ3::ini_file::profile_string(IniFile file, gaddr<const char> section,
 }
 // The game's sections are all literals shorter than the 64 characters the
 // original takes, whose NUL would go into the reader's first byte.
-void civ3::ini_file::set_section(IniFile file, gaddr<const char> name) {
-	if (name && std::strlen(chars(name)) <= 0x40) file.section().assign(chars(name));
+void civ3::ini_file::set_section(IniFile* file, gaddr<const char> name) {
+	if (name && std::strlen(chars(name)) <= 0x40) file->section.assign(chars(name));
 }
 namespace {
 // The value of a key of the section as a string, where the file has it:
@@ -194,10 +194,10 @@ struct Value {
 	bool read;
 	bool error;
 };
-Value read_value(civ3::IniFile file, civ3::gaddr<const char> key, civ3::FixedString<0x200>& buffer) {
+Value read_value(civ3::IniFile* file, civ3::gaddr<const char> key, civ3::FixedString<0x200>& buffer) {
 	using namespace civ3;
 	if (!key || !ini_file::path(file)) return {false, false};
-	if (!ini_file::profile_string(file, file.section().ptr(), key, ::source_literals::str_cini_error.ptr(), buffer.ptr(), 0x200, file.path().ptr()))
+	if (!ini_file::profile_string(file, file->section.ptr(), key, ::source_literals::str_cini_error.ptr(), buffer.ptr(), 0x200, file->path.ptr()))
 		return {false, false};
 	const bool error = buffer.view() == "CINIError";
 	return {!error, error};
@@ -208,10 +208,10 @@ Value read_value(civ3::IniFile file, civ3::gaddr<const char> key, civ3::FixedStr
 // read_int(key, out, default) (0x004276a0): the key's number, in `out` and
 // true; `default` and false where the file has no such key, or its number is
 // -1 (profile_int's default). The bool in al, over what eax held.
-uint32_t civ3::ini_file::read_int(IniFile file, gaddr<const char> key, gaddr<int32_t> output, int32_t fallback) {
+uint32_t civ3::ini_file::read_int(IniFile* file, gaddr<const char> key, gaddr<int32_t> output, int32_t fallback) {
 	Local<int32_t> out = deref(output);
 	if (key && path(file)) {
-		const int32_t value = profile_int(file, file.section().ptr(), key, -1, file.path().ptr());
+		const int32_t value = profile_int(file, file->section.ptr(), key, -1, file->path.ptr());
 		out = value;
 		if (value != -1) return (static_cast<uint32_t>(value) & ~0xffu) | 1;
 	}
@@ -222,7 +222,7 @@ uint32_t civ3::ini_file::read_int(IniFile file, gaddr<const char> key, gaddr<int
 // into `out` (the original's from a copy of the string in its frame, which
 // nothing reads after), as a float, and true; else `default`, as the x87
 // loads and stores it, and false.
-uint32_t civ3::ini_file::read_float(IniFile file, gaddr<const char> key, gaddr<float> output, uint32_t fallback_bits) {
+uint32_t civ3::ini_file::read_float(IniFile* file, gaddr<const char> key, gaddr<float> output, uint32_t fallback_bits) {
 	FixedString<0x200> buffer{};
 	Local<float> out = deref(output);
 	if (read_value(file, key, buffer).read) {
@@ -236,7 +236,7 @@ uint32_t civ3::ini_file::read_float(IniFile file, gaddr<const char> key, gaddr<f
 // true; else `default` copied there (over "CINIError" where the file gives
 // that), and false. Its callers all pass a default (str_none); the
 // original copies "NULL" to address 0 for a null one.
-uint32_t civ3::ini_file::read_string(IniFile file, gaddr<const char> key, gaddr<char> output, gaddr<const char> fallback) {
+uint32_t civ3::ini_file::read_string(IniFile* file, gaddr<const char> key, gaddr<char> output, gaddr<const char> fallback) {
 	FixedString<0x200> buffer{};
 	char* const out = chars(output);
 	const Value value = read_value(file, key, buffer);
@@ -250,14 +250,14 @@ uint32_t civ3::ini_file::read_string(IniFile file, gaddr<const char> key, gaddr<
 }
 // The constructor (0x00427a00): its text reader made and given a line of
 // 0x104, no folder, name, path or section, then its path set.
-civ3::IniFile civ3::ini_file::construct(IniFile file, gaddr<char> path) {
-	engine::text_reader_construct(file.reader());
-	file.vtable() = CIV3_VTABLE(ini_file_vtable);
-	engine::text_reader_init(file.reader(), 0x104);
-	file.folder() = nullptr;
-	file.name() = nullptr;
-	file.section()[0] = 0;
-	file.path()[0] = 0;
+civ3::IniFile* civ3::ini_file::construct(IniFile* file, gaddr<char> path) {
+	engine::text_reader_construct(&file->reader);
+	file->vtable = CIV3_VTABLE(ini_file_vtable);
+	engine::text_reader_init(&file->reader, 0x104);
+	file->folder = nullptr;
+	file->name = nullptr;
+	file->section[0] = 0;
+	file->path[0] = 0;
 	set_path(file, path);
 	return file;
 }

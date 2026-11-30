@@ -16,46 +16,36 @@ namespace civ3 {
 
 // A historian or a title: its text (a block of operator new, or none) and
 // whether a book has used it (history_book_entry_construct: none, 0).
-struct HistoryBookEntryLayout {
+struct HistoryBookEntry {
 	gaddr<char> text;                  // 0x0
 	uint8_t used;                      // 0x4
 	uint8_t pad0[3];
-};
-struct HistoryBookEntry : View<HistoryBookEntry, HistoryBookEntryLayout> {
-	using View::View;
 	CIV3_FIELDS(text, used)
 };
 
 // A civilization's place in a ranking (the pages' qsort array): its player
 // index and the measure.
-struct HistoryRankLayout {
+struct HistoryRank {
 	int32_t player;                    // 0x0, 1 to 31
 	int32_t value;                     // 0x4
-};
-static_assert(offsetof(HistoryRankLayout, value) == 0x4);
-static_assert(sizeof(HistoryRankLayout) == 0x8);
-
-struct HistoryRank : View<HistoryRank, HistoryRankLayout> {
-	using View::View;
 	CIV3_FIELDS(player, value)
 };
+static_assert(offsetof(HistoryRank, value) == 0x4);
+static_assert(sizeof(HistoryRank) == 0x8);
 
 // The book (constructor history_book_construct, vtables history_book_vtable
 // and history_book_part_vtable), 0x2990 bytes.
-struct HistoryBookLayout {
-	embed<GamePopup> popup;            // 0x0000, whose layout is the game popup's whole size
+struct HistoryBook {
+	GamePopup popup;            // 0x0000, whose layout is the game popup's whole size
 	uint8_t started;                   // 0x26b4, bit 0 once a game has started (history_book_start)
 	uint8_t pad0[3];
-	embed<HistoryBookEntry> historians[11]; // 0x26b8, HISTORIAN's lines
-	embed<HistoryBookEntry> titles[5]; // 0x2710, BOOK_TITLE's lines, a page's each
+	HistoryBookEntry historians[11]; // 0x26b8, HISTORIAN's lines
+	HistoryBookEntry titles[5]; // 0x2710, BOOK_TITLE's lines, a page's each
 	gaddr<char> ranks[8];              // 0x2738, HISTORY_RANK's lines (blocks of operator new, or none)
 	int32_t year;                      // 0x2758, the date's year when the book last came, 1 for the year 0
-	embed<Sprite> picture;             // 0x275c, menuPedia.pcx's part, beside the text
+	Sprite picture;             // 0x275c, menuPedia.pcx's part, beside the text
 	FixedString<0x104> picture_path;   // 0x2788, the picture's file as last read
 	FixedString<0x104> text_path;      // 0x288c, Great Books.txt's as last read
-};
-struct HistoryBook : View<HistoryBook, HistoryBookLayout> {
-	using View::View;
 	CIV3_FIELDS(popup, started, historians, titles, ranks, year, picture, picture_path, text_path)
 
 	static constexpr uint32_t historian_count = 11, title_count = 5, rank_count = 8;
@@ -69,36 +59,36 @@ namespace ui {
 // missing: HISTORIAN, with nothing freed; BOOK_TITLE or HISTORY_RANK, with
 // the historians' and titles' texts freed. Else the picture read where its
 // file is not the one last read, and 0.
-int32_t history_book_load_art(HistoryBook self);
+int32_t history_book_load_art(HistoryBook* self);
 // At a game's start (game_loop): the year of the turn's date (1 for the
 // year 0), from which the book's years count, and the book's start bit.
-void history_book_start(HistoryBook self);
+void history_book_start(HistoryBook* self);
 // The years from the book's last showing (HistoryBook::year) to now's
 // date's (0 is 1), on a date that is a local below the entry esp
 // (thiscall on the book).
-int32_t history_book_years(HistoryBook self);
+int32_t history_book_years(HistoryBook* self);
 // The book of a turn: every 1000 years before the screen player's era 2,
 // every 500 from it.
-void history_book_turn(HistoryBook self, int32_t era);
+void history_book_turn(HistoryBook* self, int32_t era);
 // The book shown, once a game has started (else 4): a historian and a page
 // (a draw each, the next one unused from it), the page's ranks of the
 // civilizations as texts 2 up of the script's GREAT_HISTORY_BOOK, its
 // lines past the players' (as many as are in the game less one, at most
 // eight) dropped, the picture beside it, and the year of now. 0.
-int32_t history_book_show(HistoryBook self);
+int32_t history_book_show(HistoryBook* self);
 // The pages' texts in `lines` (eight) freed.
-void history_book_free_lines(HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_free_lines(HistoryBook* self, gaddr<gaddr<char>> lines);
 // qsort's order of the ranks (cdecl): the greater value first.
-int32_t history_book_compare_ranks(HistoryRank a, HistoryRank b);
+int32_t history_book_compare_ranks(HistoryRank* a, HistoryRank* b);
 // The pages: the civilizations in the game (but the barbarians) ranked by
 // the page's measure, and for the first eight a text of a new block in
 // `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by
 // techs known, by happiness and by cities.
-void history_book_rank_wealth(HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_power(HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_techs(HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_happiness(HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_cities(HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_wealth(HistoryBook* self, gaddr<gaddr<char>> lines);
+void history_book_rank_power(HistoryBook* self, gaddr<gaddr<char>> lines);
+void history_book_rank_techs(HistoryBook* self, gaddr<gaddr<char>> lines);
+void history_book_rank_happiness(HistoryBook* self, gaddr<gaddr<char>> lines);
+void history_book_rank_cities(HistoryBook* self, gaddr<gaddr<char>> lines);
 
 } // namespace ui
 

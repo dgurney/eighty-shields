@@ -17,14 +17,14 @@
 namespace civ3 {
 
 // Clickable Form base for buttons (0x630 bytes, constructor 0x0060ad90).
-struct ControlLayout {
-	embed<Form> form;                  // 0x000
+struct Control {
+	Form form;                  // 0x000
 	int32_t unknown_574;               // 0x574
 	int32_t unknown_578;               // 0x578
-	embed<EngineTimer> hover_timer;    // 0x57c, tooltip delay timer
+	EngineTimer hover_timer;    // 0x57c, tooltip delay timer
 	int32_t repeat_delay;              // 0x5ac, ms before held press repeats (-1 = none)
 	int32_t repeat_interval;           // 0x5b0, ms between repeats
-	embed<EngineTimer> repeat_timer;   // 0x5b4
+	EngineTimer repeat_timer;   // 0x5b4
 	int32_t hovered;                   // 0x5e4
 	int32_t id;                        // 0x5e8
 	uint32_t unknown_5ec, unknown_5f0; // 0x5ec, defaults from 0x0073000c
@@ -43,33 +43,28 @@ struct ControlLayout {
 	uint32_t quiet;                    // 0x624, suppresses click/press notifications
 	Code<void(int32_t)> click_callback; // 0x628, cdecl (id)
 	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id)
-};
-struct Control : View<Control, ControlLayout> {
-	using View::View;
 	CIV3_FIELDS(form, unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
 	            unknown_5ec, unknown_5f0, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c,
 	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
 };
 
+
 // Push/toggle button (0x6d4 bytes, constructor 0x00609f50).
-struct ButtonLayout {
-	embed<Control> control;            // 0x000
+struct Button {
+	Control control;            // 0x000
 	int32_t unknown_630;               // 0x630
 	int32_t unknown_634;               // 0x634
 	gaddr<int8_t> sound;               // 0x638
 	int32_t unknown_63c[3];            // 0x63c
-	gaddr<struct SurfaceFrame> state_fills[3]; // 0x648, drawn via 0x00600640
-	gaddr<Sprite> images[3];           // 0x654, normal, hovered, pressed
-	gaddr<Sprite> alpha;               // 0x660
-	gaddr<Surface> unknown_664;        // 0x664
-	gaddr<Sprite> piece_sprites[9][3]; // 0x668, 9 frame pieces by state
-};
-struct Button : View<Button, ButtonLayout> {
-	using View::View;
+	struct SurfaceFrame* state_fills[3]; // 0x648, drawn via 0x00600640
+	Sprite* images[3];           // 0x654, normal, hovered, pressed
+	Sprite* alpha;               // 0x660
+	Surface* unknown_664;        // 0x664
+	Sprite* piece_sprites[9][3]; // 0x668, 9 frame pieces by state
 	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, state_fills, images, alpha, unknown_664,
 	            piece_sprites)
 
-	static constexpr uint32_t size = sizeof(ButtonLayout);
+	static const uint32_t size;
 	static constexpr uint32_t style = 0x220, toggle_style = 0x8000, made_style = 0x1000000;
 
 	enum Error : int32_t {
@@ -78,71 +73,73 @@ struct Button : View<Button, ButtonLayout> {
 		out_of_memory = 4,
 	};
 };
+inline constexpr uint32_t Button::size = sizeof(Button);
+
 
 
 namespace ui {
 
-void window_open(Window self, uint32_t how);
-void window_close(Window self);
-void window_end_modal(Window self);
-void window_refresh(Form self);
-void window_focus(Window self, Window control);
+void window_open(Window* self, uint32_t how);
+void window_close(Window* self);
+void window_end_modal(Window* self);
+void window_refresh(Form* self);
+void window_focus(Window* self, Window* control);
 
 // Updates focus_lost and tracks write count so FileBrowser distinguishes newly lost focus.
-void set_focus_lost(Window control);
+void set_focus_lost(Window* control);
 uint64_t focus_lost_writes();
 
-inline int32_t form_width(const Form& f) {
-	const JglSurface surface(f.surface().jgl_surface());
-	return surface ? surface.width() : 0;
+inline int32_t form_width(Form* f) {
+	JglSurface* surface(f->surface.jgl_surface);
+	return surface ? surface->width() : 0;
 }
-inline int32_t form_height(const Form& f) {
-	const JglSurface surface(f.surface().jgl_surface());
-	return surface ? surface.height() : 0;
+inline int32_t form_height(Form* f) {
+	JglSurface* surface(f->surface.jgl_surface);
+	return surface ? surface->height() : 0;
 }
 // The screen's size as jgl's graphics object has it, 0 without one.
 int32_t screen_width();
 int32_t screen_height();
 
-Button button_construct(Button self);
-void button_destruct(Button self);
-int32_t button_create(Button self, gaddr<const char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle);
-int32_t button_set_tooltip(Button self, gaddr<const char> text);
+Button* button_construct(Button* self);
+void button_destruct(Button* self);
+int32_t button_create(Button* self, gaddr<const char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle);
+int32_t button_set_tooltip(Button* self, gaddr<const char> text);
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
 
-Button button_delete(Button self, uint32_t flags);
-Button button_surface_delete(Surface surface, uint32_t flags);
+Button* button_delete(Button* self, uint32_t flags);
+Button* button_surface_delete(Surface* surface, uint32_t flags);
 int32_t button_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int32_t dy);
-uint32_t button_set_default_fonts(DrawingFont main, gaddr<DrawingFont> hover, gaddr<DrawingFont> pressed);
-civ3::Control control_construct(civ3::Control self);
-uint32_t control_reset(civ3::Control self);
-uint32_t button_base_destruct(civ3::Control self);
+uint32_t button_set_default_fonts(DrawingFont* main, DrawingFont* hover, DrawingFont* pressed);
+civ3::Control* control_construct(civ3::Control* self);
+uint32_t control_reset(civ3::Control* self);
+uint32_t button_base_destruct(civ3::Control* self);
 void control_static_init();
-void button_press(civ3::Control self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-void button_release(civ3::Control self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void button_press(civ3::Control* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void button_release(civ3::Control* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
 uint32_t control_ignore(uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-void button_click(civ3::Control self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-void control_set_state(civ3::Control self, int32_t value);
-uint32_t control_close(civ3::Control control);
+void button_click(civ3::Control* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void control_set_state(civ3::Control* self, int32_t value);
+uint32_t control_close(civ3::Control* control);
 
-Control control_delete(Control self, uint32_t flags);
-Control control_part_delete(Surface surface, uint32_t flags);
-uint32_t button_set_text(Control self, gaddr<const char> text);
-uint32_t control_refresh1(Control self, uint32_t);
-uint32_t button_timer(uint32_t event, Control receiver);
-uint32_t button_draw(Button self);
-uint32_t button_mouse_move(Button self, int32_t x, int32_t y);
-uint32_t button_mouse_leave(Control self, int32_t x, int32_t y);
-uint32_t button_forward_held(Control self, int32_t x, int32_t y);
-uint32_t button_drag(Control self, int32_t x, int32_t y);
-uint32_t button_show_tip_now(Control self, int32_t, int32_t);
-uint32_t button_timer_event(Control self, uint32_t event);
-uint32_t button_set_text_style0(Control self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
-uint32_t button_set_text_style1(Control self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
-uint32_t button_set_text_style2(Control self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+Control* control_delete(Control* self, uint32_t flags);
+Control* control_part_delete(Surface* surface, uint32_t flags);
+uint32_t button_set_text(Control* self, gaddr<const char> text);
+uint32_t control_refresh1(Control* self, uint32_t);
+uint32_t button_timer(uint32_t event, Control* receiver);
+uint32_t button_draw(Button* self);
+uint32_t button_mouse_move(Button* self, int32_t x, int32_t y);
+uint32_t button_mouse_leave(Control* self, int32_t x, int32_t y);
+uint32_t button_forward_held(Control* self, int32_t x, int32_t y);
+uint32_t button_drag(Control* self, int32_t x, int32_t y);
+uint32_t button_show_tip_now(Control* self, int32_t, int32_t);
+uint32_t button_timer_event(Control* self, uint32_t event);
+uint32_t button_set_text_style0(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+uint32_t button_set_text_style1(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+uint32_t button_set_text_style2(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
 
 } // namespace civ3::ui

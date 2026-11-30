@@ -22,31 +22,6 @@ namespace sprite_flag {
 inline constexpr uint32_t trimmed = 0x1;
 } // namespace sprite_flag
 
-struct SpriteLayout {
-	civ3::vptr vtable;
-	uint32_t unknown_04; // the constructor leaves it
-	uint32_t unknown_08;
-	// Where its holder keeps it, which the destructor clears.
-	civ3::gaddr<civ3::gaddr<struct Sprite>> holder;
-	// The palette its 8-bit pixels index, or null for the global palette
-	// holder's (jgl::globals::global_palette_holder).
-	civ3::gaddr<Palette> palette;
-	civ3::gaddr<uint8_t> pixels;
-	uint32_t flags;
-	civ3::gaddr<void> runs; // a trimmed sprite's rows' runs
-	int32_t bits;           // 8 or 16
-	int32_t bytes;          // of its pixels
-	// A 16-bit sprite's key colour, which its draw leaves the surface's pixels
-	// under (its low 16 bits): a palette index where it is 0 or more, which
-	// each draw first turns into that index's pixel, a 16-bit value that is
-	// again an index for the next. Its shaded draw (sprite::draw_shaded_16)
-	// sets it to the index 0xff and reads it no more.
-	int32_t key;
-	int32_t pitch; // in pixels
-	int32_t width;
-	int32_t height;
-	uint8_t lock[0x18]; // a CRITICAL_SECTION
-};
 namespace sprite_slot {
 inline constexpr uint32_t create = 0x04;   // (pixels, width, height, bits, flag, palette)
 inline constexpr uint32_t free = 0x08;        // (): its pixels freed
@@ -69,79 +44,100 @@ inline constexpr uint32_t draw_blended_scaled = 0x88;
 inline constexpr uint32_t draw_blended = 0x8c; // (under, onto, x, y, shades, palette or null)
 } // namespace sprite_slot
 
-struct Sprite : civ3::View<Sprite, SpriteLayout> {
-	using View::View;
+struct Sprite {
+	civ3::vptr vtable;
+	uint32_t unknown_04; // the constructor leaves it
+	uint32_t unknown_08;
+	// Where its holder keeps it, which the destructor clears.
+	civ3::gaddr<struct Sprite*> holder;
+	// The palette its 8-bit pixels index, or null for the global palette
+	// holder's (jgl::globals::global_palette_holder).
+	Palette* palette;
+	civ3::gaddr<uint8_t> pixels;
+	uint32_t flags;
+	civ3::gaddr<void> runs; // a trimmed sprite's rows' runs
+	int32_t bits;           // 8 or 16
+	int32_t bytes;          // of its pixels
+	// A 16-bit sprite's key colour, which its draw leaves the surface's pixels
+	// under (its low 16 bits): a palette index where it is 0 or more, which
+	// each draw first turns into that index's pixel, a 16-bit value that is
+	// again an index for the next. Its shaded draw (sprite::draw_shaded_16)
+	// sets it to the index 0xff and reads it no more.
+	int32_t key;
+	int32_t pitch; // in pixels
+	int32_t width;
+	int32_t height;
+	uint8_t lock[0x18]; // a CRITICAL_SECTION
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
 	            height, lock)
-	CIV3_VIRTUAL(create, sprite_slot::create, uint32_t(civ3::gaddr<const uint8_t>, uint32_t, uint32_t, uint32_t, uint32_t, Palette))
+	CIV3_VIRTUAL(create, sprite_slot::create, uint32_t(civ3::gaddr<const uint8_t>, uint32_t, uint32_t, uint32_t, uint32_t, Palette*))
 	CIV3_VIRTUAL(release_pixels, sprite_slot::free, uint32_t())
-	CIV3_VIRTUAL(copy_from, sprite_slot::copy, Sprite(Sprite))
-	CIV3_VIRTUAL(set_palette, sprite_slot::set_palette, uint32_t(Palette))
+	CIV3_VIRTUAL(copy_from, sprite_slot::copy, Sprite*(Sprite*))
+	CIV3_VIRTUAL(set_palette, sprite_slot::set_palette, uint32_t(Palette*))
 	CIV3_VIRTUAL(pixel_data, sprite_slot::pixels, civ3::gaddr<uint8_t>())
 	CIV3_VIRTUAL(written, sprite_slot::written, void(uint32_t))
 	CIV3_VIRTUAL(bit_depth, sprite_slot::bits, uint32_t())
 };
-
 namespace sprite {
 
-Sprite construct(Sprite self, civ3::gaddr<civ3::gaddr<struct Sprite>> holder);
-void destruct(Sprite self);
+Sprite* construct(Sprite* self, civ3::gaddr<struct Sprite*> holder);
+void destruct(Sprite* self);
 
 // Sprite slot 0x44: draws the sprite onto `surface` with its top left
 // corner at (x, y), with `palette` for its own if not null.
-uint32_t draw(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
+uint32_t draw(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* palette);
 
 // Sprite slot 0x5c, which draws the 8-bit sprites' index 0xfe too.
-uint32_t draw_direct(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
+uint32_t draw_direct(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* palette);
 
 // The draws of each kind of sprite onto a surface, which draw() and
 // draw_direct() pick.
-uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_direct_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_direct_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y);
+uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
+uint32_t draw_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
+uint32_t draw_direct_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
+uint32_t draw_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
+uint32_t draw_direct_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
 
 // An 8-bit sprite's shape onto an 8-bit surface in one palette index (sprite
 // slot 0x74's draw of 8-bit sprites onto 8-bit surfaces): `colour` where the
 // sprite has an index below 0xfe.
-uint32_t draw_keyed_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, uint8_t colour);
+uint32_t draw_keyed_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint8_t colour);
 
 // Sprite slot 0x50: blend sprite with `under` onto `onto` via 8-bit `alpha` sprite.
-uint32_t draw_alpha(Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
-uint32_t draw_alpha_8_to_16(Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x, int32_t y);
+uint32_t draw_alpha(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y, Palette* palette);
+uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y);
 
 // Sprite slot 0x58: blend sprite onto 16-bit surface via 8-bit `mask` sprite.
-uint32_t draw_masked(Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
+uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, int32_t y, Palette* palette);
 
 // Sprite slots 0x8c and 0x88: indices >= 0xe0 select levels from `shades` over `onto` (or `under` where keyed).
-uint32_t draw_blended(Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, civ3::gaddr<Palette> palette);
-uint32_t draw_blended_scaled(Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, civ3::gaddr<const uint16_t> shades, civ3::gaddr<Palette> palette);
-uint32_t draw_blended_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, Surface onto);
-uint32_t draw_blended_scaled_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y, int32_t scale, int32_t unit, civ3::gaddr<const uint16_t> shades, Surface onto);
+uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, Palette* palette);
+uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, civ3::gaddr<const uint16_t> shades, Palette* palette);
+uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, Surface* onto);
+uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, civ3::gaddr<const uint16_t> shades, Surface* onto);
 
 // Sprite slot 0x74: draw 8-bit sprite pixels (< 0xfe) in a single colour.
-uint32_t draw_keyed(Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour, civ3::gaddr<Palette> palette);
+uint32_t draw_keyed(Sprite* sprite, Surface* surface, int32_t x, int32_t y, int32_t colour, Palette* palette);
 
 // Sprite slots 0x7c and 0x84: map sprite pixels through `table` against the 16-bit surface pixel.
-uint32_t draw_shaded(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
-uint32_t draw_filtered(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
+uint32_t draw_shaded(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, Palette* palette);
+uint32_t draw_filtered(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, Palette* palette);
 
-uint32_t draw_keyed_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour);
-uint32_t draw_shaded_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
-uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
-uint32_t draw_filtered_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
+uint32_t draw_keyed_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, int32_t colour);
+uint32_t draw_shaded_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
+uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
+uint32_t draw_filtered_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
 // Slot 0x84 for 16-bit sprites (0x1000aa40): no-op.
-uint32_t draw_unsupported_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
+uint32_t draw_unsupported_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
 
 // Sprite slot 0x94: draw 8-bit sprite translucently onto 16-bit RGB555 surface.
 // `level_bits` is a float in [0, 1]; non-zero low byte of `skip_last_eight` skips 0xf8..0xfe too.
-uint32_t draw_translucent(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t level_bits, civ3::gaddr<Palette> palette, uint32_t skip_last_eight);
+uint32_t draw_translucent(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_t level_bits, Palette* palette, uint32_t skip_last_eight);
 
 // An 8-bit sprite onto a 16-bit RGB555 surface, each pixel `Sixteenths` of
 // the sprite's and the rest the surface's (jgl.dll has one function for each).
 template <uint32_t Sixteenths>
-uint32_t draw_translucent_555(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t skip_last_eight);
+uint32_t draw_translucent_555(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_t skip_last_eight);
 
 } // namespace sprite
 

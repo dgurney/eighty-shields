@@ -6,18 +6,15 @@
 
 namespace civ3 {
 
-struct DemographicsLayout {
-	embed<Form> form;                  // 0x0000
-	gaddr<Sprite> background;          // 0x0574
+struct Demographics {
+	Form form;                  // 0x0000
+	Sprite* background;          // 0x0574
 	FixedString<0x104> labels[25];     // 0x0578, Text\labels.txt #DEMO_WIN
 	int32_t best_cities[5];            // 0x1edc, top five city ids, or -1
-	float values[13];                  // 0x1ef0
+	Float<float> values[13];           // 0x1ef0
 	int32_t ranks[13];                 // 0x1f24, or -1 if unranked
 	int32_t key_after;                 // 0x1f58, closing key to forward
-	embed<Button> exit;                // 0x1f5c
-};
-struct Demographics : View<Demographics, DemographicsLayout> {
-	using View::View;
+	Button exit;                // 0x1f5c
 	CIV3_FIELDS(form, background, labels, best_cities, values, ranks, key_after, exit)
 
 	enum Label : uint32_t {
@@ -29,39 +26,39 @@ struct Demographics : View<Demographics, DemographicsLayout> {
 
 namespace ui {
 
-double demographics_approval(Demographics self, gaddr<int32_t> rank);
-double demographics_population(Demographics self, gaddr<int32_t> rank);
-double demographics_gnp(Demographics self, gaddr<int32_t> rank);
-double demographics_goods(Demographics self, gaddr<int32_t> rank);
-double demographics_land(Demographics self, gaddr<int32_t> rank);
-double demographics_literacy(Demographics self, gaddr<int32_t> rank);
-double demographics_disease(Demographics self, gaddr<int32_t> rank);
-double demographics_pollution(Demographics self, gaddr<int32_t> rank);
-double demographics_life_expectancy(Demographics self, gaddr<int32_t> rank);
-double demographics_family_size(Demographics self, gaddr<int32_t> rank);
-double demographics_military(Demographics self, gaddr<int32_t> rank);
-double demographics_income(Demographics self, gaddr<int32_t> rank);
-double demographics_productivity(Demographics self, gaddr<int32_t> rank);
+double demographics_approval(Demographics* self, gaddr<int32_t> rank);
+double demographics_population(Demographics* self, gaddr<int32_t> rank);
+double demographics_gnp(Demographics* self, gaddr<int32_t> rank);
+double demographics_goods(Demographics* self, gaddr<int32_t> rank);
+double demographics_land(Demographics* self, gaddr<int32_t> rank);
+double demographics_literacy(Demographics* self, gaddr<int32_t> rank);
+double demographics_disease(Demographics* self, gaddr<int32_t> rank);
+double demographics_pollution(Demographics* self, gaddr<int32_t> rank);
+double demographics_life_expectancy(Demographics* self, gaddr<int32_t> rank);
+double demographics_family_size(Demographics* self, gaddr<int32_t> rank);
+double demographics_military(Demographics* self, gaddr<int32_t> rank);
+double demographics_income(Demographics* self, gaddr<int32_t> rank);
+double demographics_productivity(Demographics* self, gaddr<int32_t> rank);
 
-void demographics_reckon(Demographics self);
+void demographics_reckon(Demographics* self);
 
-void demographics_draw(Demographics self);
-void demographics_draw_headings(Demographics self);
-void demographics_draw_cities(Demographics self);
-void demographics_draw_statistics(Demographics self);
+void demographics_draw(Demographics* self);
+void demographics_draw_headings(Demographics* self);
+void demographics_draw_cities(Demographics* self);
+void demographics_draw_statistics(Demographics* self);
 
-int32_t demographics_key(Demographics self, int32_t character, int32_t key);
-void demographics_button(Demographics self, int32_t id);
+int32_t demographics_key(Demographics* self, int32_t character, int32_t key);
+void demographics_button(Demographics* self, int32_t id);
 
 // 0x004fd3f0
-void demographics_rank_cities(Demographics self);
+void demographics_rank_cities(Demographics* self);
 // 0x004fd030
-void demographics_show(Demographics self);
+void demographics_show(Demographics* self);
 
-Demographics demographics_construct(Demographics self);
-void demographics_destruct(Demographics self);
-Demographics demographics_delete(Demographics self, uint32_t flags);
-Demographics demographics_surface_delete(Surface surface, uint32_t flags);
+Demographics* demographics_construct(Demographics* self);
+void demographics_destruct(Demographics* self);
+Demographics* demographics_delete(Demographics* self, uint32_t flags);
+Demographics* demographics_surface_delete(Surface* surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

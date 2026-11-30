@@ -36,54 +36,54 @@ using namespace civ3::rule_test;
 // pairs.
 void test_resource_grid_double_click(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const int32_t me = the_main_screen().screen_player().get();
-	const Scenario scenario = the_scenario();
-	City city(0);
+	const int32_t me = the_main_screen().screen_player;
+	Scenario* scenario = &the_scenario();
+	City* city(0);
 	int32_t most = 0;
-	const auto strategic = [&](City at) {
+	const auto strategic = [&](City* at) {
 		int32_t n = 0;
-		for (int32_t g = 0; g < scenario.resource_count().get(); ++g)
+		for (int32_t g = 0; g < scenario->resource_count; ++g)
 			if (cities::has_resource(at, g) &&
-			    biq::resource::is_strategic(scenario.resources()[static_cast<uint32_t>(g)]))
+			    biq::resource::is_strategic(&scenario->resources[static_cast<uint32_t>(g)]))
 				++n;
 		return n;
 	};
-	for (int32_t id = 0; id <= the_city_list().last().get(); ++id) {
-		const City at(the_city_list().object(id).as<City>());
-		if (!at || at.owner().get() != static_cast<uint32_t>(me)) continue;
+	for (int32_t id = 0; id <= the_city_list().last; ++id) {
+		City* at(civ3::cast<City*>(the_city_list().object(id)));
+		if (!at || at->owner != static_cast<uint32_t>(me)) continue;
 		if (const int32_t n = strategic(at); n > most) {
 			most = n;
 			city = at;
 		}
 	}
 	h.require(most >= 2, "A city of the player's has two strategic resources or more");
-	const Popup popup(ui::get_popup_form());
-	const ChoiceGrid grid = popup.picture_grid();
-	const RegionMap regions = grid.regions();
+	Popup* popup(ui::get_popup_form());
+	ChoiceGrid* grid = popup->picture_grid();
+	RegionMap* regions = &grid->regions;
 	const auto run = [&](const std::string& steps) {
 		ui::popup_clear_choices(popup, 0u, 0);
 		ui::popup_set_position(popup, Popup::keep, 0x28);
-		ui::popup_set_title(popup, gaddr<const char>(civ3::the_city_form().section_labels()[CityForm::resources_label].get()));
-		popup.choices_part().most_column_rows() = 10;
-		for (int32_t g = scenario.resource_count().get() - 1; g >= 0; --g) {
-			const biq::Resource good = scenario.resources()[static_cast<uint32_t>(g)];
+		ui::popup_set_title(popup, gaddr<const char>(civ3::the_city_form().section_labels[CityForm::resources_label]));
+		popup->choices_part()->most_column_rows = 10;
+		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
+			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];
 			if (!cities::has_resource(city, g) || !biq::resource::is_strategic(good)) continue;
-			const std::string caption = std::string(good.name().view()) + ": " +
-			                            std::to_string(player(static_cast<uint32_t>(me)).spare_resources()[static_cast<uint32_t>(g)] + 1);
+			const std::string caption = std::string(good->name.view()) + ": " +
+			                            std::to_string(player(static_cast<uint32_t>(me))->spare_resources[g] + 1);
 			const ScratchString text(caption);
-			const civ3::Sprite sprite = ui::map_renderer_resource_sprite(civ3::the_map_renderer(), good.icon().get(), false);
-			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? gaddr<Sprite>(nullptr) : sprite.ptr();
-			ui::popup_picture_set(popup.picture_grid(), sprite.ptr(), text.ptr(), g);
+			civ3::Sprite* sprite = ui::map_renderer_resource_sprite(&civ3::the_map_renderer(), good->icon, false);
+			popup->unknown_13d8 = popup->picture_grid()->pictures.count ? nullptr : sprite;
+			ui::popup_picture_set(popup->picture_grid(), sprite, text.ptr(), g);
 		}
 		h.queue_input(steps);
 		const int32_t result = ui::popup_show(popup, 0, 0);
-		return Record().add("result", result).add("selected", grid.part().selected().get())
-		       .add("shown", engine::window_shown(popup.form().window()) != 0);
+		return Record().add("result", result).add("selected", grid->part()->selected)
+		       .add("shown", engine::window_shown(&popup->form.window) != 0);
 	};
 	h.check("choice_grid_layout", "0x00614e20", "opened", run("key RETURN"));
-	const UiRect second = regions.entries()[1].rect();
-	const Scratch<int32_t> sx((second.left().get() + second.right().get()) / 2), sy((second.top().get() + second.bottom().get()) / 2);
-	engine::window_to_screen(popup.choices_window(), sx.ptr(), sy.ptr());
+	UiRect* second = &regions->entries[1].rect;
+	const Scratch<int32_t> sx((second->left + second->right) / 2), sy((second->top + second->bottom) / 2);
+	engine::window_to_screen(popup->choices_window(), sx.ptr(), sy.ptr());
 	const std::string at = std::to_string(sx.get()) + " " + std::to_string(sy.get());
 	h.check("left_double_click_second", run("click " + at + "; click " + at + "; key RETURN").add("at", at));
 	h.check("choice_grid_press_9c", "0x00615780", "right_double_click_second",
@@ -101,34 +101,34 @@ CIV3_RULE_TEST("remaining", "choice_grid_press_98", "0x00615740", test_resource_
 // citizen and shows it with no terrain (call 0x004b463b, the label
 // "Terrain"), then draws its recovery.
 void test_disease_popup(Harness& h) {
-const auto record = [&](City city, int32_t size, uint32_t seed) {
-		const int32_t me = the_main_screen().screen_player();
-		return Record().add("city", city.id().get()).add("seed", seed).add("size_before", size)
-		       .add("size", city.population().size().get()).add("diseased", city.diseased().get())
-		       .add("kind", city.disease_kind().get()).hex("flags", player(static_cast<uint32_t>(me)).flags().get())
-		       .add("zoom", civ3::zoom_to_city().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
+const auto record = [&](City* city, int32_t size, uint32_t seed) {
+		const int32_t me = the_main_screen().screen_player;
+		return Record().add("city", city->id).add("seed", seed).add("size_before", size)
+		       .add("size", city->population.size).add("diseased", city->diseased)
+		       .add("kind", city->disease_kind).hex("flags", player(static_cast<uint32_t>(me))->flags)
+		       .add("zoom", civ3::zoom_to_city()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
 	};
 	const auto largest = [&](int32_t me) {
-		City city(0);
-		for (int32_t id = 0; id <= the_city_list().last().get(); ++id) {
-			const City at(the_city_list().object(id).as<City>());
-			if (!at || at.owner().get() != static_cast<uint32_t>(me)) continue;
-			if (!city || at.population().size() > city.population().size()) city = at;
+		City* city(0);
+		for (int32_t id = 0; id <= the_city_list().last; ++id) {
+			City* at(civ3::cast<City*>(the_city_list().object(id)));
+			if (!at || at->owner != static_cast<uint32_t>(me)) continue;
+			if (!city || at->population.size > city->population.size) city = at;
 		}
 		return city;
 	};
 	const auto diseased = [&](const char* name, const char* steps) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
-		const City city = largest(the_main_screen().screen_player().get());
-		h.require(city && city.population().size() > 1, "The player has a city of more than one citizen");
-		city.diseased() = 1;
-		city.disease_kind() = 3;
-		Field<uint32_t> flags = player(static_cast<uint32_t>(the_main_screen().screen_player().get())).flags();
+		City* city = largest(the_main_screen().screen_player);
+		h.require(city && city->population.size > 1, "The player has a city of more than one citizen");
+		city->diseased = 1;
+		city->disease_kind = 3;
+		uint32_t& flags = player(static_cast<uint32_t>(the_main_screen().screen_player))->flags;
 		flags = flags & ~0x10u;
 		civ3::zoom_to_city() = 0;
 		h.set_game_rng(0x2468);
 		h.set_crt_rng(0x2468);
-		const int32_t size = city.population().size();
+		const int32_t size = city->population.size;
 		h.queue_input(steps);
 		cities::disease(city);
 		h.check(name, record(city, size, 0x2468));
@@ -147,23 +147,23 @@ CIV3_RULE_TEST("remaining", "city_disease_popup", "0x004b40d0", test_disease_pop
 // range and refreshes the map.
 void test_end_mode(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const MainScreen screen = the_main_screen();
+	MainScreen* screen = &the_main_screen();
 	const auto record = [&](int32_t result) {
-		return Record().add("result", result).add("mode", screen.mode().get()).add("mode_5", screen.mode_5().get())
-		       .add("target", screen.unknown_4ed4().get()).add("range_shown", civ3::map_range_shown().get());
+		return Record().add("result", result).add("mode", screen->mode).add("mode_5", screen->mode_5)
+		       .add("target", screen->unknown_4ed4).add("range_shown", civ3::map_range_shown());
 	};
 	h.check("no_mode", record(ui::main_screen_end_mode(screen)));
 	ui::main_screen_set_mode(screen, 0xa, -1);
 	h.check("rebase_mode_entered", record(0));
 	h.check("rebase_mode", record(ui::main_screen_end_mode(screen)));
-	const IdList units = the_unit_list();
-	const int32_t me = screen.screen_player();
-	for (int32_t id = 0; id <= units.last() && screen.mode() != 0xf; ++id) {
-		const Unit u = find_unit(units, id);
-		if (u && u.owner() == me && the_scenario().unit_types()[static_cast<uint32_t>(u.type().get())].bombard_range() > 0)
+	IdList* units = &the_unit_list();
+	const int32_t me = screen->screen_player;
+	for (int32_t id = 0; id <= units->last && screen->mode != 0xf; ++id) {
+		Unit* u = find_unit(units, id);
+		if (u && u->owner == me && the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_range > 0)
 			ui::main_screen_auto_bombard(screen, u);
 	}
-	h.require(screen.mode() == 0xf, "A unit of the player's can bombard");
+	h.require(screen->mode == 0xf, "A unit of the player's can bombard");
 	h.check("bombard_mode_entered", record(0));
 	h.check("bombard_mode", record(ui::main_screen_end_mode(screen)));
 }

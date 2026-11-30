@@ -48,10 +48,10 @@ std::string_view text(gaddr<const char> a) { return civ3::cstr::view(civ3::chars
 // strcpy's: the bytes and the NUL.
 void put(gaddr<char> to, std::string_view s) { civ3::cstr::copy(civ3::chars(to), s); }
 
-std::string_view file() { return text(::civ3::image_strings::prefs_file().get()); }
-std::string_view section() { return text(::civ3::image_strings::prefs_section().get()); }
+std::string_view file() { return text(::civ3::image_strings::prefs_file()); }
+std::string_view section() { return text(::civ3::image_strings::prefs_section()); }
 std::string_view format_key() { return text(::source_literals::prefs_format_key.ptr()); }
-gaddr<char> value_buffer() { return civ3::prefs_value().get(); }
+gaddr<char> value_buffer() { return civ3::prefs_value(); }
 
 // GetPrivateProfileStringA's into the value buffer of its 0x100 bytes: the
 // key's value, or the default without the spaces at its end, cut to 0xff
@@ -66,9 +66,9 @@ void profile_string(std::string_view key, std::string_view def) {
 
 // The reader's line, its next reset to it, as the originals leave them.
 gaddr<char> line() {
-	const civ3::TextReader reader = civ3::the_text_reader();
-	reader.next().set(reader.line().get());
-	return reader.line().get();
+	civ3::TextReader* reader = &civ3::the_text_reader();
+	reader->next = reader->line;
+	return reader->line;
 }
 
 // atoi's in the C locale: white space, a sign and the digits, wrapping.
@@ -139,26 +139,26 @@ struct Key {
 	Kind kind;
 	int32_t value = 0;
 	uint32_t count = 1;
-	uint32_t (*load_number)(NewGame, uint32_t) = nullptr;
-	void (*store_number)(NewGame, uint32_t, uint32_t) = nullptr;
-	int32_t (*world_default)(WorldCharacteristics) = nullptr;
+	uint32_t (*load_number)(NewGame*, uint32_t) = nullptr;
+	void (*store_number)(NewGame*, uint32_t, uint32_t) = nullptr;
+	int32_t (*world_default)(WorldCharacteristics*) = nullptr;
 	gaddr<const char> default_text{};
-	gaddr<const char> (*load_text)(NewGame) = nullptr;
-	void (*store_text)(NewGame, std::string_view) = nullptr;
+	gaddr<const char> (*load_text)(NewGame*) = nullptr;
+	void (*store_text)(NewGame*, std::string_view) = nullptr;
 };
 
 template <auto Member>
-auto number_field(NewGame setup, uint32_t i) {
-	if constexpr (requires { (setup.*Member)()[i]; }) return (setup.*Member)()[i];
-	else return (setup.*Member)();
+auto& number_field(NewGame* setup, uint32_t i) {
+	if constexpr (std::is_array_v<std::remove_reference_t<decltype(setup->*Member)>>) return (setup->*Member)[static_cast<int32_t>(i)];
+	else return setup->*Member;
 }
 
 template <auto Member>
 constexpr Key number_key(std::string_view name, int32_t value, uint32_t count = 1, Kind kind = Kind::number) {
 	return {name, kind, value, count,
-		[](NewGame setup, uint32_t i) { return static_cast<uint32_t>(number_field<Member>(setup, i).get()); },
-		[](NewGame setup, uint32_t i, uint32_t bits) {
-			using Value = decltype(number_field<Member>(setup, i).get());
+		[](NewGame* setup, uint32_t i) { return static_cast<uint32_t>(number_field<Member>(setup, i)); },
+		[](NewGame* setup, uint32_t i, uint32_t bits) {
+			using Value = std::remove_cvref_t<decltype(number_field<Member>(setup, i))>;
 			number_field<Member>(setup, i) = static_cast<Value>(bits);
 		}};
 }
@@ -166,7 +166,7 @@ constexpr Key number_key(std::string_view name, int32_t value, uint32_t count = 
 template <auto Member, auto World>
 constexpr Key setting_key(std::string_view name) {
 	Key key = number_key<Member>(name, 0);
-	key.world_default = [](WorldCharacteristics world) { return static_cast<int32_t>((world.*World)().get()); };
+	key.world_default = [](WorldCharacteristics* world) { return static_cast<int32_t>(world->*World); };
 	return key;
 }
 
@@ -178,10 +178,10 @@ constexpr Key bits_key(std::string_view name, uint32_t value) {
 template <auto Member, bool FullLength = false>
 constexpr Key text_key(std::string_view name, gaddr<const char> value) {
 	return {.name = name, .kind = Kind::text, .default_text = value,
-		.load_text = [](NewGame setup) { return gaddr<const char>((setup.*Member)().ptr()); },
-		.store_text = [](NewGame setup, std::string_view text) {
-			if constexpr (FullLength) (setup.*Member)().assign_n(text, sizeof((setup.*Member)()));
-			else (setup.*Member)().assign_padded(text);
+		.load_text = [](NewGame* setup) { return gaddr<const char>((setup->*Member).ptr()); },
+		.store_text = [](NewGame* setup, std::string_view text) {
+			if constexpr (FullLength) (setup->*Member).assign_n(text, sizeof(setup->*Member));
+			else (setup->*Member).assign_padded(text);
 		}};
 }
 
@@ -250,12 +250,12 @@ std::string key_name(const Key& k, uint32_t i) {
 	return name;
 }
 
-void read_key(NewGame setup, const Key& k, int32_t reset) {
+void read_key(NewGame* setup, const Key& k, int32_t reset) {
 	for (uint32_t i = 0; i < k.count; ++i) {
 		const std::string key = key_name(k, i);
 		switch (k.kind) {
 		case Kind::number: {
-			const int32_t def = k.world_default ? k.world_default(civ3::the_map().world()) : k.value;
+			const int32_t def = k.world_default ? k.world_default(&civ3::the_map().world) : k.value;
 			read_number(key, def, reset);
 			k.store_number(setup, i, civ3::engine::text_read_number());
 			break;
@@ -274,7 +274,7 @@ void read_key(NewGame setup, const Key& k, int32_t reset) {
 	}
 }
 
-void write_key(NewGame setup, const Key& k) {
+void write_key(NewGame* setup, const Key& k) {
 	for (uint32_t i = 0; i < k.count; ++i) {
 		const std::string key = key_name(k, i);
 		if (k.kind == Kind::text) write_text(key, text(k.load_text(setup)));
@@ -307,18 +307,18 @@ int32_t civ3::prefs::read_and_write_int(gaddr<const char> key, int32_t value) {
 }
 
 void civ3::prefs::read_setup(int32_t reset) {
-	const NewGame setup = the_new_game();
+	NewGame* setup = &the_new_game();
 	for (const Key& k : head) read_key(setup, k, reset);
 	// The file's format, whatever `reset`: the top menu of a file of
 	// format 1 is one more.
-	if (read_number(format_key(), 2, 0) == 1) setup.top_menu() += 1;
+	if (read_number(format_key(), 2, 0) == 1) setup->top_menu += 1;
 	for (const Key& k : keys) read_key(setup, k, reset);
-	the_game().preferences() |= setup.preferences();
+	the_game().preferences |= setup->preferences;
 }
 
 void civ3::prefs::write_setup() {
-	const NewGame setup = the_new_game();
-	setup.preferences() = the_game().preferences();
+	NewGame* setup = &the_new_game();
+	setup->preferences = the_game().preferences;
 	write_number(format_key(), 2, 0);
 	for (const Key& k : head) write_key(setup, k);
 	for (const Key& k : keys) write_key(setup, k);

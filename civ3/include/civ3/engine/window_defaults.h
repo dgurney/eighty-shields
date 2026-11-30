@@ -6,19 +6,17 @@
 
 namespace civ3 {
 
-struct WindowResourceDefaultsLayout {
-	gaddr<struct Sprite> background_sprite;
-	gaddr<struct DrawingFont> title_font;
+struct WindowResourceDefaults {
+	struct Sprite* background_sprite;
+	struct DrawingFont* title_font;
 	uint32_t title_color, frame_dark;
-};
-// Original WindowResourceDefaultsLayout.title_font = 4.
-// Original WindowResourceDefaultsLayout.frame_dark = 12.
-// Original WindowResourceDefaultsLayout size = 16.
-struct WindowResourceDefaults : View<WindowResourceDefaults, WindowResourceDefaultsLayout> {
-	using View::View;
 	CIV3_FIELDS(background_sprite, title_font, title_color, frame_dark)
 };
-struct WindowFrameDefaultsLayout {
+// Original WindowResourceDefaults.title_font = 4.
+// Original WindowResourceDefaults.frame_dark = 12.
+// Original WindowResourceDefaults* size = 16.
+
+struct WindowFrameDefaults {
 	uint32_t background_color;
 	int32_t title_height;
 	int32_t title_colors[3];
@@ -26,17 +24,14 @@ struct WindowFrameDefaultsLayout {
 	int32_t bottom_border;
 	uint32_t frame_light;
 	int32_t margin;
-};
-static_assert(offsetof(WindowFrameDefaultsLayout, title_height) == 4);
-static_assert(offsetof(WindowFrameDefaultsLayout, title_colors) == 8);
-static_assert(offsetof(WindowFrameDefaultsLayout, border) == 0x14);
-static_assert(offsetof(WindowFrameDefaultsLayout, bottom_border) == 0x18);
-static_assert(offsetof(WindowFrameDefaultsLayout, frame_light) == 0x1c);
-static_assert(offsetof(WindowFrameDefaultsLayout, margin) == 0x20);
-static_assert(sizeof(WindowFrameDefaultsLayout) == 0x24);
-struct WindowFrameDefaults : View<WindowFrameDefaults, WindowFrameDefaultsLayout> {
-	using View::View;
 	CIV3_FIELDS(background_color, title_height, title_colors, border, bottom_border, frame_light, margin)
 };
+static_assert(offsetof(WindowFrameDefaults, title_height) == 4);
+static_assert(offsetof(WindowFrameDefaults, title_colors) == 8);
+static_assert(offsetof(WindowFrameDefaults, border) == 0x14);
+static_assert(offsetof(WindowFrameDefaults, bottom_border) == 0x18);
+static_assert(offsetof(WindowFrameDefaults, frame_light) == 0x1c);
+static_assert(offsetof(WindowFrameDefaults, margin) == 0x20);
+static_assert(sizeof(WindowFrameDefaults) == 0x24);
 
 } // namespace civ3

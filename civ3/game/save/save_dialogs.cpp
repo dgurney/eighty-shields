@@ -70,13 +70,13 @@ constexpr uint32_t none = 0xffffffff;
 constexpr uint32_t path_size = 0x100;
 
 // The save files' extension, "SAV".
-std::string extension() { return text(::civ3::image_strings::save_extension().get()); }
+std::string extension() { return text(::civ3::image_strings::save_extension()); }
 
 // A label (labels.h), checked in the text buffer as every reader of one
 // checks it.
 civ3::gaddr<char> label(uint32_t offset) {
-	const gaddr<const char> at = civ3::text_labels()[offset / sizeof(uint32_t)].get();
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), at);
+	const gaddr<const char> at = civ3::text_labels()[offset / sizeof(uint32_t)];
+	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), at);
 }
 
 // Whether the Windows file box shows instead of the file window: conquests.ini's
@@ -100,14 +100,14 @@ void popup_text(civ3::game::Popup& popup, gaddr<const char> key) {
 }
 
 // The dialog and the window as both make them.
-void construct(FileDialog dialog) {
+void construct(FileDialog* dialog) {
 	civ3::file_dialog::construct(dialog);
 	the_ui().file_window_open();
 }
 
 // The window and the dialog as the load's cancel, the save and the load
 // leave them.
-void destruct(FileWindowEnd how, FileDialog dialog) {
+void destruct(FileWindowEnd how, FileDialog* dialog) {
 	the_ui().file_window_close(how);
 	civ3::file_dialog::destruct(dialog);
 }
@@ -133,7 +133,7 @@ bool window_can_show() {
 // The screen player's name of a kind (its leader's, its civilization's noun),
 // appended to the temporary string.
 template <auto Name> void add_player_text() {
-	const civ3::Player p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
+	civ3::Player* p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
 	const gaddr<char> name = Name(p);
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + text(name));
 }
@@ -141,8 +141,8 @@ template <auto Name> void add_player_text() {
 } // namespace
 
 int32_t civ3::save::save_file_dialog(gaddr<char> out, uint32_t) {
-	civ3::storage_t<FileDialog> dialog_storage{};
-	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
+	FileDialog dialog_storage{};
+	FileDialog* dialog = civ3::local_view<FileDialog>(dialog_storage);
 	construct(dialog);
 	if (window_can_show()) the_ui().file_window_create(save_game_label);
 	// The name it starts with: saves\<leader> of the <civilization>, <date>.SAV.
@@ -157,7 +157,7 @@ int32_t civ3::save::save_file_dialog(gaddr<char> out, uint32_t) {
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + "." + extension());
 	file_dialog::set_title(dialog, civ3::temp_str().ptr());
 	the_ui().file_window_set_file(civ3::temp_str().ptr());
-	file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension().get());
+	file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension());
 	civ3::FixedString<path_size> scratch_storage{};
 	const gaddr<char> scratch = scratch_storage.ptr();
 	put(scratch, "*." + extension());
@@ -219,11 +219,11 @@ void loaded_texts() {
 	put(civ3::temp_str().ptr(), text(date) + " ");
 	civ3::game::date_append_text();
 	civ3::engine::text_param_string(4, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const int32_t difficulty = civ3::the_game().difficulty();
-	const gaddr<char> name = civ3::the_scenario().difficulties()[difficulty].name().ptr();
+	const int32_t difficulty = civ3::the_game().difficulty;
+	const gaddr<char> name = civ3::the_scenario().difficulties[difficulty].name.ptr();
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const auto add_name = [&]<auto Name>(uint32_t slot) {
-		const civ3::Player p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
+		civ3::Player* p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
 		const gaddr<char> name = Name(p);
 		civ3::engine::text_param_string(slot, name.as<const char>(), -1, -1);
 	};
@@ -235,8 +235,8 @@ void loaded_texts() {
 } // namespace
 
 int32_t civ3::save::load_game_dialog(gaddr<char> path) {
-	civ3::storage_t<FileDialog> dialog_storage{};
-	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
+	FileDialog dialog_storage{};
+	FileDialog* dialog = civ3::local_view<FileDialog>(dialog_storage);
 	civ3::FixedString<path_size> chosen_storage{};
 	const gaddr<char> chosen = chosen_storage.ptr();
 	construct(dialog);
@@ -260,7 +260,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		put_at_most(chosen, prefs::read_string(::civ3::source_literals::str_latest_save.ptr(), fallback, 0), path_size);
 		if (!chosen_storage[0]) put(chosen, text(fallback));
 		file_dialog::set_title(dialog, chosen);
-		file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension().get());
+		file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension());
 		file_dialog::add_filter(dialog, filter, label(save_files_label));
 		put(fallback, "." + ext);
 		the_ui().file_window_set_file(chosen);
@@ -288,7 +288,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		folder_before = text(civ3::saved_search_folder().ptr());
 		const bool network = civ3::net::is_multiplayer();
 		if (network && !civ3::mp_running()) {
-			put(civ3::mp_setup::mp_load_path().ptr().as<char>(), name);
+			put(reinterpret_cast<char*>(&civ3::mp_setup::mp_load_path()), name);
 			civ3::game::the_interface().send_session_setup();
 			put(path, name);
 		}
@@ -298,7 +298,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	if (civ3::net::is_multiplayer() && (!civ3::net::is_multiplayer_host() || given())) put(chosen, text(path));
 	if (civ3::net::is_multiplayer() && civ3::net::is_multiplayer_host()) {
 		put(path, text(chosen));
-		put(civ3::mp_setup::the_mp_setup().load_path().ptr().as<char>(), text(path));
+		put(civ3::mp_setup::the_mp_setup().load_path.ptr().as<char>(), text(path));
 	}
 	the_ui().progress_begin(load_steps);
 	const int32_t r = load_game(chosen);
@@ -312,7 +312,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		civ3::saved_search_folder()[0] = 0;
 	}
 	if (r != loaded) {
-		scenario_clear_loaded(the_scenario());
+		scenario_clear_loaded(&the_scenario());
 		civ3::engine::text_param_string(0, chosen, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_int(0, r);
 		put(civ3::temp_str().ptr(), failure_key(r));
@@ -347,8 +347,8 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 
 // ------------------------------------------------------------ small helpers
 
-void civ3::save::scenario_clear_loaded(Scenario self) {
-		self.loaded() = 0;
+void civ3::save::scenario_clear_loaded(Scenario* self) {
+		self->loaded = 0;
 }
 
 int32_t civ3::save::save_read_magic(gaddr<char> to, gaddr<const char> from) {

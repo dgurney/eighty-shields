@@ -8,24 +8,12 @@
 
 namespace civ3::engine {
 
-struct WindowGraphicsLayout {
+struct WindowEventSink;
+
+struct WindowGraphics {
 	static constexpr bool partial = true;
 	vptr vtable;
-};
-
-struct WindowEventSinkLayout {
-	static constexpr bool partial = true;
-	vptr vtable;
-};
-
-struct WindowEventSink : View<WindowEventSink, WindowEventSinkLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable)
-};
-
-struct WindowGraphics : View<WindowGraphics, WindowGraphicsLayout> {
-	using View::View;
-	CIV3_VIRTUAL(initialize, 0x04, uint32_t(WindowEventSink, gaddr<const char>, Surface, uint32_t))
+	CIV3_VIRTUAL(initialize, 0x04, uint32_t(WindowEventSink*, gaddr<const char>, Surface*, uint32_t))
 	CIV3_VIRTUAL(shutdown, 0x08, void())
 	CIV3_VIRTUAL(release, 0x0c, void())
 	CIV3_VIRTUAL(start, 0x10, uint32_t())
@@ -49,27 +37,29 @@ struct WindowGraphics : View<WindowGraphics, WindowGraphicsLayout> {
 	CIV3_VIRTUAL(discard_keys, 0x148, void())
 	CIV3_VIRTUAL(discard_mouse, 0x14c, void())
 	CIV3_VIRTUAL(pump_timers, 0x150, uint32_t())
-	CIV3_VIRTUAL(present, 0xa4, void(UiRect))
+	CIV3_VIRTUAL(present, 0xa4, void(UiRect*))
 	// SetWindowPos, ScreenToClient, and GetWindowRect in the graphics vtable.
 	CIV3_VIRTUAL(place_window, 0x28, void(uint32_t, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(screen_to_client, 0x2c, void(gaddr<int32_t>, gaddr<int32_t>))
-	CIV3_VIRTUAL(window_rect, 0x38, void(UiRect))
-	CIV3_VIRTUAL(invalidate_window, 0x30, uint32_t(UiRect))
+	CIV3_VIRTUAL(window_rect, 0x38, void(UiRect*))
+	CIV3_VIRTUAL(invalidate_window, 0x30, uint32_t(UiRect*))
 };
 
-struct WindowSurfaceLayout {
+struct WindowEventSink {
 	static constexpr bool partial = true;
 	vptr vtable;
+	CIV3_FIELDS(vtable)
 };
 
-struct WindowSurface : View<WindowSurface, WindowSurfaceLayout> {
-	using View::View;
+struct WindowSurface {
+	static constexpr bool partial = true;
+	vptr vtable;
 	// jgl's surface_get_bounds and surface_bounds are adjacent slots.
-	CIV3_VIRTUAL(get_bounds, 0xd0, void(UiRect))
-	CIV3_VIRTUAL(bounds, 0xd4, UiRect())
+	CIV3_VIRTUAL(get_bounds, 0xd0, void(UiRect*))
+	CIV3_VIRTUAL(bounds, 0xd4, UiRect*())
 	CIV3_VIRTUAL(width, 0xd8, uint32_t())
 	CIV3_VIRTUAL(height, 0xdc, uint32_t())
-	CIV3_VIRTUAL(get_clip, 0xc8, uint32_t(UiRect))
+	CIV3_VIRTUAL(get_clip, 0xc8, uint32_t(UiRect*))
 	CIV3_VIRTUAL(clear_colour, 0xc0, uint32_t())
 };
 

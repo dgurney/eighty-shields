@@ -39,215 +39,215 @@ civ3::crt::ElementFunction record_destruct() {
 
 // CULT: each record nameless, a ratio of 1 to 1, 100 percent. Returns the
 // array, or 0, or the old one's delete's result if it allocates none.
-civ3::Word civ3::biq::resize_cultures(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_cultures(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.cultures().get());
-	s.cultures() = nullptr;
+	civ3::Word result = free_array(s->cultures);
+	s->cultures = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::Culture> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Culture>).as<biq::Culture>();
+		civ3::biq::Culture* array = static_cast<biq::Culture*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Culture>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Culture r(array.plus(static_cast<int32_t>(i)));
-				r.unread() = 0;
-				r.name().assign_padded("");
-				r.propaganda_chance() = 0;
-				r.ratio_numerator() = 1;
-				r.ratio_denominator() = 1;
-				r.ratio_percent() = 100;
-				r.initial_resistance_chance() = 0;
-				r.continued_resistance_chance() = 0;
+				biq::Culture* r = array + i;
+				r->unread = 0;
+				r->name.assign_padded("");
+				r->propaganda_chance = 0;
+				r->ratio_numerator = 1;
+				r->ratio_denominator = 1;
+				r->ratio_percent = 100;
+				r->initial_resistance_chance = 0;
+				r->continued_resistance_chance = 0;
 			}
 		}
-		s.cultures().set(array);
+		s->cultures = array;
 	}
-	s.culture_count() = static_cast<int32_t>(n);
+	s->culture_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // DIFF: each record nameless and of no effect but a cost factor, quelled
 // citizens of 1 and the percentages 100. Returns as CULT's.
-civ3::Word civ3::biq::resize_difficulties(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_difficulties(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.difficulties().get());
-	s.difficulties() = nullptr;
+	civ3::Word result = free_array(s->difficulties);
+	s->difficulties = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::Difficulty> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Difficulty>).as<biq::Difficulty>();
+		civ3::biq::Difficulty* array = static_cast<biq::Difficulty*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Difficulty>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Difficulty r(array.plus(static_cast<int32_t>(i)));
-				r.unread() = 0;
-				r.name().assign_padded("");
-				r.content_citizens() = 0;
-				r.max_government_transition() = 0;
-				r.ai_defensive_start_units() = 0;
-				r.ai_offensive_start_units() = 0;
-				r.extra_start_unit_1() = 0;
-				r.extra_start_unit_2() = 0;
-				r.additional_free_support() = 0;
-				r.bonus_per_city() = 0;
-				r.barbarian_attack_bonus() = 0;
-				r.cost_factor() = 1;
-				r.optimal_cities_percent() = 100;
-				r.ai_trade_rate() = 100;
-				r.corruption_percent() = 100;
-				r.quelled_citizens() = 1;
+				biq::Difficulty* r = array + i;
+				r->unread = 0;
+				r->name.assign_padded("");
+				r->content_citizens = 0;
+				r->max_government_transition = 0;
+				r->ai_defensive_start_units = 0;
+				r->ai_offensive_start_units = 0;
+				r->extra_start_unit_1 = 0;
+				r->extra_start_unit_2 = 0;
+				r->additional_free_support = 0;
+				r->bonus_per_city = 0;
+				r->barbarian_attack_bonus = 0;
+				r->cost_factor = 1;
+				r->optimal_cities_percent = 100;
+				r->ai_trade_rate = 100;
+				r->corruption_percent = 100;
+				r->quelled_citizens = 1;
 			}
 		}
-		s.difficulties().set(array);
+		s->difficulties = array;
 	}
-	s.difficulty_count() = static_cast<int32_t>(n);
+	s->difficulty_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // ERAS: each record nameless, its researchers cleared, and unknown_108 1.
 // Returns as CULT's.
-civ3::Word civ3::biq::resize_eras(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_eras(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.eras().get());
-	s.eras() = nullptr;
+	civ3::Word result = free_array(s->eras);
+	s->eras = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::Era> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Era>).as<biq::Era>();
+		civ3::biq::Era* array = static_cast<biq::Era*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Era>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Era r(array.plus(static_cast<int32_t>(i)));
-				r.unread() = 0;
-				r.unknown_108() = 1;
-				r.name().assign_padded("");
-				r.civilopedia_entry().assign_padded("");
+				biq::Era* r = array + i;
+				r->unread = 0;
+				r->unknown_108 = 1;
+				r->name.assign_padded("");
+				r->civilopedia_entry.assign_padded("");
 				biq::era::clear_researchers(r);
 			}
 		}
-		s.eras().set(array);
+		s->eras = array;
 	}
-	s.era_count() = static_cast<int32_t>(n);
+	s->era_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // ESPN: each record without text, performed by none and free. Returns the
 // last record's civilopedia entry, as its strncpy leaves it, or as CULT's
 // without records.
-civ3::Word civ3::biq::resize_espionage(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_espionage(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.espionage().get());
-	s.espionage() = nullptr;
+	civ3::Word result = free_array(s->espionage);
+	s->espionage = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::Espionage> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Espionage>).as<biq::Espionage>();
+		civ3::biq::Espionage* array = static_cast<biq::Espionage*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Espionage>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Espionage r(array.plus(static_cast<int32_t>(i)));
-				r.unread() = 0;
-				r.description().assign_padded("");
-				r.name().assign_padded("");
-				r.civilopedia_entry().assign_padded("");
-				result = r.civilopedia_entry().ptr();
-				r.performed_by() = 0;
-				r.base_cost() = 0;
+				biq::Espionage* r = array + i;
+				r->unread = 0;
+				r->description.assign_padded("");
+				r->name.assign_padded("");
+				r->civilopedia_entry.assign_padded("");
+				result = r->civilopedia_entry.ptr();
+				r->performed_by = 0;
+				r->base_cost = 0;
 			}
 		}
-		s.espionage().set(array);
+		s->espionage = array;
 	}
-	s.espionage_count() = static_cast<int32_t>(n);
+	s->espionage_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // EXPR: each record nameless, of 1 hit point and no retreat bonus. Returns
 // as ESPN's, the last record's name.
-civ3::Word civ3::biq::resize_experience(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_experience(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.experience().get());
-	s.experience() = nullptr;
+	civ3::Word result = free_array(s->experience);
+	s->experience = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::Experience> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Experience>).as<biq::Experience>();
+		civ3::biq::Experience* array = static_cast<biq::Experience*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Experience>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Experience r(array.plus(static_cast<int32_t>(i)));
-				r.unread() = 0;
-				r.name().assign_padded("");
-				result = r.name().ptr();
-				r.base_hit_points() = 1;
-				r.retreat_bonus() = 0;
+				biq::Experience* r = array + i;
+				r->unread = 0;
+				r->name.assign_padded("");
+				result = r->name.ptr();
+				r->base_hit_points = 1;
+				r->retreat_bonus = 0;
 			}
 		}
-		s.experience().set(array);
+		s->experience = array;
 	}
-	s.experience_count() = static_cast<int32_t>(n);
+	s->experience_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // TFRM: each record by its constructor. Returns the last record, as the
 // constructor leaves it, or as CULT's without records.
-civ3::Word civ3::biq::resize_worker_jobs(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_worker_jobs(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.worker_jobs().get());
-	s.worker_jobs() = nullptr;
+	civ3::Word result = free_array(s->worker_jobs);
+	s->worker_jobs = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::WorkerJob> array = civ3::crt::operator_new(n * civ3::elem_size<biq::WorkerJob>).as<biq::WorkerJob>();
+		civ3::biq::WorkerJob* array = static_cast<biq::WorkerJob*>(civ3::crt::operator_new(n * civ3::elem_size<biq::WorkerJob>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::WorkerJob r(array.plus(static_cast<int32_t>(i)));
-				result = biq::worker_job::construct(r).ptr();
+				biq::WorkerJob* r = array + i;
+				result = biq::worker_job::construct(r);
 			}
 		}
-		s.worker_jobs().set(array);
+		s->worker_jobs = array;
 	}
-	s.worker_job_count() = static_cast<int32_t>(n);
+	s->worker_job_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // WSIZ: each record nameless, 100 by 100 for 8 civilizations 1 apart, 16
 // cities and a tech rate of 1000. Returns as CULT's.
-civ3::Word civ3::biq::resize_world_sizes(Scenario s, int32_t count) {
+civ3::Word civ3::biq::resize_world_sizes(Scenario* s, int32_t count) {
 	const uint32_t n = static_cast<uint32_t>(count);
-	civ3::Word result = free_array(s.world_sizes().get());
-	s.world_sizes() = nullptr;
+	civ3::Word result = free_array(s->world_sizes);
+	s->world_sizes = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<biq::WorldSize> array = civ3::crt::operator_new(n * civ3::elem_size<biq::WorldSize>).as<biq::WorldSize>();
+		civ3::biq::WorldSize* array = static_cast<biq::WorldSize*>(civ3::crt::operator_new(n * civ3::elem_size<biq::WorldSize>));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::WorldSize r(array.plus(static_cast<int32_t>(i)));
-				r.unread() = 0;
-				r.optimal_cities() = 16;
-				r.tech_rate() = 1000;
-				r.name().assign_padded("");
-				r.height() = 100;
-				r.civ_distance() = 1;
-				r.civ_count() = 8;
-				r.width() = 100;
+				biq::WorldSize* r = array + i;
+				r->unread = 0;
+				r->optimal_cities = 16;
+				r->tech_rate = 1000;
+				r->name.assign_padded("");
+				r->height = 100;
+				r->civ_distance = 1;
+				r->civ_count = 8;
+				r->width = 100;
 			}
 		}
-		s.world_sizes().set(array);
+		s->world_sizes = array;
 	}
-	s.world_size_count() = static_cast<int32_t>(n);
+	s->world_size_count = static_cast<int32_t>(n);
 	return result;
 }
 
 // CITY, CLNY, LEAD, SLOC and UNIT: the records destroyed and constructed by
 // the array iterators (biq::resize_array); CLNY's, SLOC's and UNIT's
 // destructor is an empty function.
-uint32_t civ3::biq::resize_cities(Scenario s, int32_t count) {
-	return biq::resize_array(s.cities(), s.city_count(), count, civ3::code_of<&civ3::game::biq_city_construct>(), civ3::code_of<&civ3::game::biq_city_destruct>());
+uint32_t civ3::biq::resize_cities(Scenario* s, int32_t count) {
+	return biq::resize_array(s->cities, s->city_count, count, civ3::code_of<&civ3::game::biq_city_construct>(), civ3::code_of<&civ3::game::biq_city_destruct>());
 }
 
-uint32_t civ3::biq::resize_colonies(Scenario s, int32_t count) {
-	return biq::resize_array(s.colonies(), s.colony_count(), count, civ3::code_of<&civ3::game::biq_colony_construct>(), record_destruct());
+uint32_t civ3::biq::resize_colonies(Scenario* s, int32_t count) {
+	return biq::resize_array(s->colonies, s->colony_count, count, civ3::code_of<&civ3::game::biq_colony_construct>(), record_destruct());
 }
 
-uint32_t civ3::biq::resize_leaders(Scenario s, int32_t count) {
-	return biq::resize_array(s.leaders(), s.leader_count(), count, civ3::code_of<&civ3::game::biq_leader_construct>(), civ3::code_of<&civ3::game::biq_leader_destruct>());
+uint32_t civ3::biq::resize_leaders(Scenario* s, int32_t count) {
+	return biq::resize_array(s->leaders, s->leader_count, count, civ3::code_of<&civ3::game::biq_leader_construct>(), civ3::code_of<&civ3::game::biq_leader_destruct>());
 }
 
-uint32_t civ3::biq::resize_start_locations(Scenario s, int32_t count) {
-	return biq::resize_array(s.start_locations(), s.start_location_count(), count, civ3::code_of<&civ3::game::biq_start_location_construct>(), record_destruct());
+uint32_t civ3::biq::resize_start_locations(Scenario* s, int32_t count) {
+	return biq::resize_array(s->start_locations, s->start_location_count, count, civ3::code_of<&civ3::game::biq_start_location_construct>(), record_destruct());
 }
 
-uint32_t civ3::biq::resize_units(Scenario s, int32_t count) {
-	return biq::resize_array(s.units(), s.unit_count(), count, civ3::code_of<&civ3::game::biq_unit_construct>(), record_destruct());
+uint32_t civ3::biq::resize_units(Scenario* s, int32_t count) {
+	return biq::resize_array(s->units, s->unit_count, count, civ3::code_of<&civ3::game::biq_unit_construct>(), record_destruct());
 }
 

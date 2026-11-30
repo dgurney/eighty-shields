@@ -13,63 +13,56 @@ namespace civ3 {
 
 // A point of two words, x then y: a map view's pixel (MapView::points) or
 // a tile's place on the map (the main screen's list to redraw, map_list).
-struct Point16Layout {
+struct Point16 {
 	uint16_t x;                        // 0x00
 	uint16_t y;                        // 0x02
-};
-static_assert(offsetof(Point16Layout, y) == 0x02);
-static_assert(sizeof(Point16Layout) == 0x04);
-
-struct Point16 : View<Point16, Point16Layout> {
-	using View::View;
 	CIV3_FIELDS(x, y)
 };
+static_assert(offsetof(Point16, y) == 0x02);
+static_assert(sizeof(Point16) == 0x04);
 
 // A tile's record in a map view: its place on the map and the view's
 // pixels that show it, a vector of the addresses of their points (x and y
 // words, in MapView::points), and whether they are to be drawn anew.
-struct MapViewTileLayout {
+struct MapViewTile {
 	uint16_t x;                        // 0x00
 	uint16_t y;                        // 0x02
 	uint8_t allocator;                 // 0x04, the vector's
 	uint8_t allocator_padding[3];
-	gaddr<gaddr<Point16>> first;       // 0x08
-	gaddr<gaddr<Point16>> last;        // 0x0c
-	gaddr<gaddr<Point16>> end;         // 0x10
+	gaddr<Point16*> first;       // 0x08
+	gaddr<Point16*> last;        // 0x0c
+	gaddr<Point16*> end;         // 0x10
 	uint8_t dirty;                     // 0x14
 	uint8_t pad0[0x18 - 0x15];
-};
-struct MapViewTile : View<MapViewTile, MapViewTileLayout> {
-	using View::View;
 	CIV3_FIELDS(x, y, allocator, first, last, end, dirty)
 };
 
-struct MapViewTileArrayLayout {
+struct MapViewTileArray {
 	int32_t count;
-	embed<MapViewTile> first;
+	MapViewTile first;
 };
-inline constexpr uint32_t tile_array_header = offsetof(MapViewTileArrayLayout, first);
+inline constexpr uint32_t tile_array_header = offsetof(MapViewTileArray, first);
 
 // A map view: its surfaces of the terrain (minimap_draw's), of the
 // territory over it, of the terrain shaded and the one drawn on the
 // screen, the one shown (one of its own), its pixels' points and its
 // tiles' records, and its size in pixels.
-struct MapViewLayout {
+struct MapView {
 	// The surface it is drawn on, the main interface's (map_view_lay_out
 	// sets it, for the advisors' view too).
-	gaddr<Surface> target;             // 0x00
-	gaddr<Surface> shown;              // 0x04, the surface whose pixels are drawn: one of its own
+	Surface* target;             // 0x00
+	Surface* shown;              // 0x04, the surface whose pixels are drawn: one of its own
 	// Its place on the target: the navigator's box (main_gui.h's), its left
 	// or its top moved in by half the margin its map's shape leaves (its
 	// right and bottom the box's).
 	int32_t place[4];                  // 0x08, left, top, right, bottom
-	embed<Surface> terrain;            // 0x18, a Surface
-	embed<Surface> territory;          // 0x2d0, a Surface
-	embed<Surface> shaded;             // 0x588, a Surface
-	gaddr<Point16> points;            // 0x840, by pixel (row by row): its x and y words
+	Surface terrain;            // 0x18, a Surface
+	Surface territory;          // 0x2d0, a Surface
+	Surface shaded;             // 0x588, a Surface
+	Point16* points;            // 0x840, by pixel (row by row): its x and y words
 	// By map tile (row by row, every place of the map's width), new[]'s
 	// with its count the dword before it.
-	gaddr<MapViewTile> tiles;    // 0x844
+	MapViewTile* tiles;    // 0x844
 	int32_t tile_pixels;               // 0x848, its width over the map's: the pixels across of a tile
 	// The map's width over its height, whole (map_view_lay_out's), and the
 	// size it was laid out at, of which its own (width, height) is the
@@ -77,51 +70,48 @@ struct MapViewLayout {
 	int32_t aspect;                    // 0x84c
 	int32_t box_width;                 // 0x850
 	int32_t box_height;                // 0x854
-	embed<Surface> drawn;              // 0x858, a Surface
+	Surface drawn;              // 0x858, a Surface
 	int32_t width;                     // 0xb10
 	int32_t height;                    // 0xb14
 	int32_t laid_out;                  // 0xb18, 1 once map_view_lay_out ran
-};
-struct MapView : View<MapView, MapViewLayout> {
-	using View::View;
 	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,
 	            width, height, laid_out)
 };
 
 namespace ui {
 
-uint32_t map_view_tint_land(MapView self, Surface target, MapViewTile tile, int32_t colour);
-uint32_t minimap_draw(Surface surface, int32_t width, int32_t height);
+uint32_t map_view_tint_land(MapView* self, Surface* target, MapViewTile* tile, int32_t colour);
+uint32_t minimap_draw(Surface* surface, int32_t width, int32_t height);
 
 // The view drawn anew: its terrain, shaded half toward grey, the territory
 // over it, its pixels listed by the tiles they show, and its tiles drawn.
-void map_view_update(MapView self);
+void map_view_update(MapView* self);
 // Its tiles that the screen's player has explored drawn: all, or those to
 // be drawn anew.
-void map_view_redraw_tiles(MapView self, uint8_t all);
+void map_view_redraw_tiles(MapView* self, uint8_t all);
 // The territory of the tiles within 2 * `level` of (x, y) drawn anew.
-void map_view_refresh(MapView self, int32_t x, int32_t y, int32_t level);
+void map_view_refresh(MapView* self, int32_t x, int32_t y, int32_t level);
 // The main screen centred on the tile at a pixel of the view, if any.
-void map_view_click(MapView self, int32_t x, int32_t y);
+void map_view_click(MapView* self, int32_t x, int32_t y);
 // The view laid out at `width` by `height` (the navigator's box's size
 // where either is negative), its shape the map's, in the navigator's box:
 // its points, its tile records, its surfaces and pixels made, and with
 // `draw` its territory and tiles drawn.
-void map_view_lay_out(MapView self, int32_t width, int32_t height, uint8_t draw);
+void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw);
 // (0x005784c0) Its four surfaces made at its size and its pixels listed by
 // their tiles: as map_view_update, but for the territory and the tiles.
-void map_view_make_surfaces(MapView self);
+void map_view_make_surfaces(MapView* self);
 // (0x005784a0) A tile record made: its vector empty, its allocator 0.
-MapViewTile map_view_tile_construct(MapViewTile self);
+MapViewTile* map_view_tile_construct(MapViewTile* self);
 // A city's mark at its tile's place: a square of white pixels on the
 // territory's surface, copied to the drawn one where the territory shows.
-void map_view_draw_city(MapView self, MapViewTile tile);
+void map_view_draw_city(MapView* self, MapViewTile* tile);
 // A city's mark on the replay's map view at tile (tx, ty): as
 // map_view_draw_city, looking up the tile record from its coordinates and
 // checking every pixel of the square against the territory surface's size.
-void replay_mark_city(MapView self, int32_t tx, int32_t ty);
+void replay_mark_city(MapView* self, int32_t tx, int32_t ty);
 // The owned tiles' territory drawn in their owners' colours.
-void map_view_draw_territory(MapView self);
+void map_view_draw_territory(MapView* self);
 
 // What map_view_draw is asked: no box of the main screen's view, and the
 // surface shown whole rather than its explored tiles.
@@ -135,18 +125,18 @@ inline constexpr uint32_t map_view_no_view_box = 0x1, map_view_draw_whole = 0x10
 // surface whole; and but with map_view_no_view_box, the box of the main
 // screen's view drawn over it. Whether it had been laid out, which the
 // draw clears.
-bool map_view_draw(MapView self, Surface target, UiRect box, uint32_t flags);
+bool map_view_draw(MapView* self, Surface* target, UiRect* box, uint32_t flags);
 // (0x00579fb0) The box of the main screen's view (its tiles from
 // screen_tile_left to screen_tile_bottom) drawn in white on the view's target,
 // its corners' tiles wrapped onto the map, in two or four parts where the
 // view runs across the map's edge; nothing where a corner is off the map.
-void map_view_draw_view_box(MapView self);
+void map_view_draw_view_box(MapView* self);
 // (0x00579f00) The other of its terrain and its territory shown, and the
 // drawn surface's lit pixels (those not 0) taken from it anew.
-void navigator_toggle(MapView self);
+void navigator_toggle(MapView* self);
 // (0x00553780) The rectangle made smaller by dx at its sides and dy above and
 // below.
-void rect_deflate(UiRect rect, int32_t dx, int32_t dy);
+void rect_deflate(UiRect* rect, int32_t dx, int32_t dy);
 
 } // namespace ui
 

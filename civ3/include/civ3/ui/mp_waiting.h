@@ -17,19 +17,16 @@
 namespace civ3 {
 
 // The popup (vtables 0x00666e78 and, of its surface, 0x00666e60).
-struct MpWaitingLayout {
-	embed<Form> form;                  // 0x000
-	embed<Button> drop_button;         // 0x574
-	embed<Sprite> drop_sprites[3];     // 0xc48, the button's images
+struct MpWaiting {
+	Form form;                  // 0x000
+	Button drop_button;         // 0x574
+	Sprite drop_sprites[3];     // 0xc48, the button's images
 	// The player it waits on, which its run sets (0x0047db07), or -1 for
 	// all of them.
 	int32_t player;                    // 0xccc
-	embed<UiRect> rect;                // 0xcd0, the popup's place
+	UiRect rect;                // 0xcd0, the popup's place
 	uint32_t started;                  // 0xce0, timeGetTime's as it was set up
 	int32_t seconds;                   // 0xce4, the seconds since, as the last poll counted them
-};
-struct MpWaiting : View<MpWaiting, MpWaitingLayout> {
-	using View::View;
 	CIV3_FIELDS(form, drop_button, drop_sprites, player, rect, started, seconds)
 
 	// The seconds it waits, and those after which it offers to drop the
@@ -40,28 +37,27 @@ struct MpWaiting : View<MpWaiting, MpWaitingLayout> {
 };
 
 
+
 // The dialog that waits for a machine that has not replied
 // (globals::mp_wait_dialog), a form: its Drop Player button and the
 // button's three pictures, cut from the Civilopedia's description box
 // (mp_wait_dialog_build), the player it waits for, its rectangle and when it
 // opened.
-struct MpWaitDialogLayout {
+struct MpWaitDialog {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x000
-	embed<Button> drop;                // 0x574
-	embed<Sprite> drop_images[3];      // 0xc48
+	Form form;                  // 0x000
+	Button drop;                // 0x574
+	Sprite drop_images[3];      // 0xc48
 	// The player waited for, -1 for every one (mp_wait_dialog_open), for
 	// whom alone the dialog has its button.
 	int32_t player;                    // 0xccc
 	int32_t rect[4];                   // 0xcd0, its left, top, right and bottom
 	uint32_t opened_at;                // 0xce0, timeGetTime's
 	int32_t unknown_ce4;               // 0xce4, cleared as it is built [what: who reads it]
-};
-struct MpWaitDialog : View<MpWaitDialog, MpWaitDialogLayout> {
-	using View::View;
 	CIV3_FIELDS(form, drop, drop_images, player, rect, opened_at, unknown_ce4)
 };
+
 
 
 namespace ui {
@@ -70,29 +66,29 @@ namespace ui {
 // then its vtables. Its `this`. The static constructor (0x0047d7d0)
 // constructs the global with it and gives atexit its destructor
 // (0x0047d7f0).
-MpWaiting mp_waiting_construct(MpWaiting self);
+MpWaiting* mp_waiting_construct(MpWaiting* self);
 // The destructor (0x0047d8a0): its vtables, its sprites', its button's
 // (inlined: its vtables, its members' and its base's) and its form's.
-void mp_waiting_destruct(MpWaiting self);
+void mp_waiting_destruct(MpWaiting* self);
 // The popup drawn (slot 0x58): its frame, whom it waits on, cut to its
 // width with "..." where it is wider, and the seconds left.
-void mp_waiting_draw(MpWaiting self);
+void mp_waiting_draw(MpWaiting* self);
 // A key (slot 0x8c), which it ignores. 1.
-int32_t mp_waiting_on_key(MpWaiting self, int32_t unused, int32_t key);
+int32_t mp_waiting_on_key(MpWaiting* self, int32_t unused, int32_t key);
 // A button's press (slot 0xd4): the drop button's (0) drops the player;
 // any ends the popup.
-void mp_waiting_on_button(MpWaiting self, int32_t id);
+void mp_waiting_on_button(MpWaiting* self, int32_t id);
 // A poll (slot 0x118): the network game's poll, the seconds counted and
 // drawn when they change, the drop button shown after half a minute where
 // it waits on one player, and the player dropped and the popup ended at a
 // minute. 1.
-int32_t mp_waiting_poll(MpWaiting self);
+int32_t mp_waiting_poll(MpWaiting* self);
 
 // The deleting destructor (its vtable's slot 0): the destructor, and the
 // memory freed where `flags` has 1. Its `this`. The same from its surface's
 // vtable (0x00666e60, slot 0xc), the object 0x274 before the surface.
-MpWaiting mp_waiting_delete(MpWaiting self, int32_t flags);
-MpWaiting mp_waiting_delete_from_surface(Surface surface, int32_t flags);
+MpWaiting* mp_waiting_delete(MpWaiting* self, int32_t flags);
+MpWaiting* mp_waiting_delete_from_surface(Surface* surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

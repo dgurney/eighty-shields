@@ -127,8 +127,8 @@ public:
 	// A sprite of the rule's own as its grid's picture under `id`, kept as
 	// the popup's picture where it has none yet; that picture dropped where
 	// it is the sprite, before the sprite goes.
-	void sprite_picture(Sprite picture, int32_t id);
-	void drop_picture(Sprite picture);
+	void sprite_picture(Sprite* picture, int32_t id);
+	void drop_picture(Sprite* picture);
 	// Its flags joined by `flags`; its advisor's head moved to where the
 	// popup wants to be.
 	void add_flags(uint32_t flags);
@@ -160,14 +160,14 @@ public:
 	virtual void set_screen_player(int32_t player) = 0;
 	// Whether the main screen shows a tile, a unit, within a margin of tiles.
 	virtual bool tile_on_screen(int32_t x, int32_t y, int32_t margin_x, int32_t margin_y) = 0;
-	virtual bool unit_on_screen(Unit u, int32_t margin_x, int32_t margin_y) = 0;
+	virtual bool unit_on_screen(Unit* u, int32_t margin_x, int32_t margin_y) = 0;
 	// Whether the screen player would see `u` at (x, y).
-	virtual bool watches(int32_t x, int32_t y, Unit u) = 0;
+	virtual bool watches(int32_t x, int32_t y, Unit* u) = 0;
 	virtual ScreenTiles screen_tiles() = 0;
-	virtual Unit selected_unit() = 0;
+	virtual Unit* selected_unit() = 0;
 	virtual bool shown(Screen screen) = 0;
 	// The city that the city view shows.
-	virtual City aerial_city() = 0;
+	virtual City* aerial_city() = 0;
 
 	// ---------------------------------------------------- popups and screens
 
@@ -182,11 +182,11 @@ public:
 	virtual gaddr<char> popup_entered(PopupForm* form) = 0;
 	virtual void popup_title(PopupForm* form, gaddr<const char> text) = 0;
 	virtual void popup_add_flags(PopupForm* form, uint32_t flags) = 0;
-	virtual void popup_sprite_picture(PopupForm* form, Sprite picture, int32_t id) = 0;
-	virtual void popup_drop_picture(PopupForm* form, Sprite picture) = 0;
+	virtual void popup_sprite_picture(PopupForm* form, Sprite* picture, int32_t id) = 0;
+	virtual void popup_drop_picture(PopupForm* form, Sprite* picture) = 0;
 	// A tech's picture drawn into a sprite of the rule's own, as the tech
 	// tree draws it.
-	virtual void tech_picture(int32_t tech, Sprite sprite) = 0;
+	virtual void tech_picture(int32_t tech, Sprite* sprite) = 0;
 	// The scroll bars' default size, large, as a popup with a list sets it.
 	virtual void large_scroll_bars() = 0;
 	// The research's choice of the next tech, on the research's stack: its
@@ -218,25 +218,25 @@ public:
 	// A civilopedia link that a popup's text shows: its parameter.
 	virtual int32_t civilopedia_link(int32_t record, int32_t kind) = 0;
 	virtual void open_civilopedia(gaddr<const char> key, bool remember) = 0;
-	virtual void open_city(City city, int32_t opener) = 0;
+	virtual void open_city(City* city, int32_t opener) = 0;
 	virtual void open_advisor(int32_t advisor) = 0;
 	virtual void open_espionage(int32_t row) = 0;
 	// The audience with `civ` and what it settles on the two offers.
 	// The flags go as bytes: an AI's queued deal keeps whatever it was given.
 	virtual void diplomacy(int32_t message, int32_t arg, int32_t civ, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal,
-	                       TripleList our_offers, TripleList their_offers) = 0;
+	                       TripleList* our_offers, TripleList* their_offers) = 0;
 	// Asks a name of a leader or unit.
-	virtual void name_unit(Unit u, bool leader) = 0;
-	virtual int32_t confirm_population_unit(int32_t type, City city) = 0;
+	virtual void name_unit(Unit* u, bool leader) = 0;
+	virtual int32_t confirm_population_unit(int32_t type, City* city) = 0;
 	// The popup of a city's build (type, id) done and its picker of the next
 	// build: the popup's answer and the build chosen. The popup and picker
 	// last until choose_build_end, after the city takes the choice.
-	virtual BuildChoice choose_build(City city, int32_t type, int32_t id) = 0;
+	virtual BuildChoice choose_build(City* city, int32_t type, int32_t id) = 0;
 	virtual void choose_build_end() = 0;
-	virtual void wonder_movie(int32_t building, City city) = 0;
+	virtual void wonder_movie(int32_t building, City* city) = 0;
 	// The popup that a city needs `building` to grow, which may change what
 	// it builds; in a network game the request of it.
-	virtual void needs_improvement(City city, int32_t building) = 0;
+	virtual void needs_improvement(City* city, int32_t building) = 0;
 	// Whether the diplomacy screen is open.
 	virtual bool in_diplomacy() = 0;
 	virtual void era_splash(int32_t era) = 0;
@@ -244,7 +244,7 @@ public:
 	// allows (NEW_GOVERNMENT_AVAILABLE); in a network game its pending
 	// message.
 	virtual void new_government_available(int32_t tech) = 0;
-	virtual void palace_view(Palace palace) = 0;
+	virtual void palace_view(Palace* palace) = 0;
 	// The palace view's places of a style: the most parts its last load
 	// read, 0 until it first loads.
 	virtual int32_t palace_view_parts() = 0;
@@ -255,7 +255,7 @@ public:
 	// done (1) or cancelled, its civilization chosen into `civ_out`, the
 	// others' into `civs` and the custom leader into `leader`; ended.
 	virtual void player_setup_open() = 0;
-	virtual int32_t player_setup_run(gaddr<int32_t> civ_out, gaddr<int32_t> civs, gaddr<CustomLeaderLayout> leader, bool new_game) = 0;
+	virtual int32_t player_setup_run(gaddr<int32_t> civ_out, gaddr<int32_t> civs, CustomLeader* leader, bool new_game) = 0;
 	virtual void player_setup_close() = 0;
 	// The file window of the Save and Load dialogs, on their stacks: made;
 	// made over the main screen with a caption label's text; its file and
@@ -289,7 +289,7 @@ public:
 	virtual void wonder_started(int32_t player, int32_t building) = 0;
 	virtual void log(gaddr<const char> text, int32_t x, int32_t y) = 0;
 	virtual void hut_message(int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind, Word value, int32_t extra) = 0;
-	virtual void disorder_report(City city, bool deferred) = 0;
+	virtual void disorder_report(City* city, bool deferred) = 0;
 	virtual void civ_destroyed(int32_t dead, int32_t killer) = 0;
 	// The steps of a long task (a load, a map's generation, a game's start):
 	// a task that starts where no busy cursor is up (busy) begins the
@@ -311,13 +311,13 @@ public:
 	// The map view's refresh flags or'ed with `bits` (1 its next draw).
 	virtual void refresh_map_view(uint32_t bits) = 0;
 	// A tile's animated effect taken off the animator as the tile goes.
-	virtual void remove_tile_effect(TileEffect effect) = 0;
+	virtual void remove_tile_effect(TileEffect* effect) = 0;
 	// A map's renderer's sprites freed as the map is destructed.
-	virtual void free_map_renderer(Map map) = 0;
+	virtual void free_map_renderer(Map* map) = 0;
 	// The renderer the map record holds, constructed with the map and
 	// destructed with the scenario.
-	virtual void construct_map_renderer(Map map) = 0;
-	virtual void destruct_map_renderer(Map map) = 0;
+	virtual void construct_map_renderer(Map* map) = 0;
+	virtual void destruct_map_renderer(Map* map) = 0;
 	virtual void redraw_tile(int32_t x, int32_t y) = 0;
 	virtual void redraw_explored_tile(int32_t x, int32_t y) = 0;
 	virtual void draw_tile(int32_t x, int32_t y) = 0;
@@ -334,20 +334,20 @@ public:
 	// The main screen scrolled to where it was kept scrolled (a load's
 	// view where no unit is selected), forced.
 	virtual void scroll_back() = 0;
-	virtual void select_unit(Unit unit, uint32_t regroup) = 0;
+	virtual void select_unit(Unit* unit, uint32_t regroup) = 0;
 	// A new unit of `owner` put in the screen's cycle of units to select,
 	// while the screen player's turn waits and it is the owner.
 	virtual void new_selectable_unit(int32_t owner, int32_t id) = 0;
 
 	// ----------------------------------------------------------- animations
 
-	virtual void play_unit(Unit u, int32_t kind, bool pump) = 0;
+	virtual void play_unit(Unit* u, int32_t kind, bool pump) = 0;
 	virtual void run_animations() = 0;
 	virtual void wait(int32_t ms, bool pump) = 0;
 	virtual void collect_units() = 0;
-	virtual int32_t add_moving(Unit u) = 0;
-	virtual void drop_moving(Unit u) = 0;
-	virtual void forget_unit(Unit u) = 0;
+	virtual int32_t add_moving(Unit* u) = 0;
+	virtual void drop_moving(Unit* u) = 0;
+	virtual void forget_unit(Unit* u) = 0;
 	virtual void set_animating(bool on) = 0;
 	virtual bool animating() = 0;
 	virtual void show_battle(bool on) = 0;
@@ -355,8 +355,8 @@ public:
 	virtual void end_shown_battle() = 0;
 	// The units and effects that a strike's animation draws, and their lists
 	// emptied.
-	virtual void add_battle_unit(Unit u) = 0;
-	virtual void add_battle_effect(Animation effect) = 0;
+	virtual void add_battle_unit(Unit* u) = 0;
+	virtual void add_battle_effect(Animation* effect) = 0;
 	virtual void clear_battle_units() = 0;
 	virtual void clear_battle_effects() = 0;
 	// The animations still moving; one step of them drawn; the moves that
@@ -410,8 +410,8 @@ public:
 	// The interface's records that a saved game holds (the main screen's
 	// CNSL, the foreign advisor's FAXX), and whether a load is being resumed
 	// (the main screen's loading).
-	virtual DataIO console_record() = 0;
-	virtual DataIO foreign_advisor_record() = 0;
+	virtual DataIO* console_record() = 0;
+	virtual DataIO* foreign_advisor_record() = 0;
 	virtual bool loading() = 0;
 	virtual void set_loading(bool loading) = 0;
 	// The science advisor's tree set to show what a spy stole: the thief and
@@ -433,7 +433,7 @@ public:
 	virtual void start_fonts() = 0;
 	// The screens made at the scenario's start-up, and later the advisors'
 	// words.
-	virtual void start_up_screens(Scenario scenario) = 0;
+	virtual void start_up_screens(Scenario* scenario) = 0;
 	virtual void start_up_advisor_words() = 0;
 	// A scenario's art and texts read, each with its step of the load's
 	// progress; `keep` keeps the civilopedia's entries.

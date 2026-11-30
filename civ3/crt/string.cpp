@@ -29,12 +29,12 @@ civ3::gaddr<char> civ3::crt::strncpy_msvc(gaddr<char> dst, gaddr<const char> src
 	uint8_t* const out = civ3::raw_bytes(dst);
 	uint32_t s = 0, d = 0;
 	if (!n) return dst;
-	for (; civ3::pointer_bits(src + s, 3); ++s) {
+	for (; civ3::pointer_bits(src + static_cast<int32_t>(s), 3); ++s) {
 		const uint8_t b = in[s];
 		out[d++] = b;
 		if (!--n) return dst;
 		if (!b) {
-			for (; civ3::pointer_bits(dst + d, 3); --n) {
+			for (; civ3::pointer_bits(dst + static_cast<int32_t>(d), 3); --n) {
 				out[d++] = 0;
 				if (n == 1) return dst;
 			}

@@ -12,6 +12,6 @@
 
 namespace civ3::units::ai_movement {
 
-inline bool strategy(int32_t type, int32_t s) { return (civ3::scenario::unit_type(type).ai_strategies() & civ3::bit(s)) != 0; }
+inline bool strategy(int32_t type, int32_t s) { return (civ3::scenario::unit_type(type)->ai_strategies & civ3::bit(s)) != 0; }
 
 } // namespace civ3::units::ai_movement

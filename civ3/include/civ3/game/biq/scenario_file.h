@@ -29,27 +29,27 @@ namespace civ3::biq {
 // error box for each result but 0 and 1; the scenario's GAME name from the
 // file's name for those. The loader's result, or 5 where a file of default
 // rules has none.
-int32_t load_sequence(Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask);
+int32_t load_sequence(Scenario* s, gaddr<const char> path, gaddr<const uint32_t> mask);
 
 // The loader (path, mask): the file at `path` read into the scenario, the
 // sections that the mask has (and VER#) by their readers, each other one
 // skipped by its records' lengths. 0, or 2 for a file shorter than its
 // magic, 3 for one too large, 4 for a bad magic, 6 where it cannot be
 // opened and 7 for a major version outside 2 to 12, which ends the reading.
-int32_t load_file(Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask);
+int32_t load_file(Scenario* s, gaddr<const char> path, gaddr<const uint32_t> mask);
 
 // VER#'s record reset: none of it read, the version 12.8, an empty
 // description and title (unknown_4 is left as it is).
-void reset_version(BiqVersion version);
+void reset_version(BiqVersion* version);
 
 // VER#'s record from `file`: its length, then each field while what is left
 // of it holds the field (after the first, with exactly 4 left, the major
 // version rather than the next field), and a seek past the rest.
-void read_version(BiqVersion version, gaddr<CrtFile> file);
+void read_version(BiqVersion* version, gaddr<CrtFile> file);
 
 // The Adler-32 of the file at `path` (paths::file_adler32), which the load
 // sequence compares with conquests.mb's.
-uint32_t file_adler32(Scenario s, gaddr<const char> path);
+uint32_t file_adler32(Scenario* s, gaddr<const char> path);
 
 // The writer (path, mask): the file at `path` written anew, "BICQ", VER#
 // with the version 12.8, then the sections that the mask has, in the
@@ -57,36 +57,36 @@ uint32_t file_adler32(Scenario s, gaddr<const char> path);
 // cleared where the scenario has no LEAD records or no human player. 0, or 6
 // where the file cannot be opened. Only the mask's first three words are
 // read.
-int32_t write_file(Scenario s, gaddr<const char> path, gaddr<uint32_t> mask);
+int32_t write_file(Scenario* s, gaddr<const char> path, gaddr<uint32_t> mask);
 
 // VER#'s record to `file`: its length, its fields after it, and then the
 // length again, at its place, as the sum of what fwrite wrote of them
 // (writer.h). Returns fseek's result.
-int32_t write_version(BiqVersion version, gaddr<CrtFile> file);
+int32_t write_version(BiqVersion* version, gaddr<CrtFile> file);
 
 // The "BIC " record's write (bytes): the record of the scenario's 0x124 to
 // 0x32f (biq_size, the folder and the file) at `bytes`, the BIQ data after it
 // (save_to_stream), then the record again, with biq_size the data's. The
 // bytes of both, or 0 where the record cannot be written.
-uint32_t write_bic_record(Scenario s, gaddr<uint8_t> bytes);
+uint32_t write_bic_record(Scenario* s, gaddr<uint8_t> bytes);
 
 // The "BIC " record's read (bytes): the record at `bytes`, then the BIQ data
 // after it loaded (load_from_stream), with path_changed whether the folder
 // differs from the one before, without case. The default rules' kind stays
 // where the record was whole and the scenario had one, or where the load
 // loaded the default rules again, and is 0 otherwise. The bytes of both.
-uint32_t read_bic_record(Scenario s, gaddr<const uint8_t> bytes);
+uint32_t read_bic_record(Scenario* s, gaddr<const uint8_t> bytes);
 
 // The scenario written to bic__out.tmp (the rules, unless the default rules
 // are those the scenario loaded last, GAME and LEAD), and biq_size bytes of
 // the file copied to `to`. biq_size, or 0 where the file cannot be written,
 // opened or mapped.
-uint32_t save_to_stream(Scenario s, gaddr<uint8_t> to);
+uint32_t save_to_stream(Scenario* s, gaddr<uint8_t> to);
 
 // biq_size bytes from `from` written to bic__in_.tmp, which the scenario
 // loader then loads with the same mask, unknown_331 set. biq_size, or 0
 // where the file cannot be made at that size or mapped, or the loader fails.
-uint32_t load_from_stream(Scenario s, gaddr<const uint8_t> from);
+uint32_t load_from_stream(Scenario* s, gaddr<const uint8_t> from);
 
 // bic__in_.tmp and bic__out.tmp removed: the scenario's destructor's, at
 // the game's exit.

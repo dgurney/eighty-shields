@@ -32,42 +32,42 @@ uint32_t now() { return platform::timer::milliseconds(); }
 
 bool on_word_box(int32_t x, int32_t y) { return x >= 0x32c && x <= 0x3ea && y >= 0x75 && y <= 0xef; }
 
-void say_next(Advisor self) { advisor_advice(the_advisor_words(), self.kind()); }
+void say_next(Advisor* self) { advisor_advice(&the_advisor_words(), self->kind()); }
 
 } // namespace
 
-gaddr<char> advisor_word(AdvisorWords self, int32_t advisor) {
-	return advisor == 6 ? 0 : self.words()[static_cast<uint32_t>(advisor)].ptr();
+gaddr<char> advisor_word(AdvisorWords* self, int32_t advisor) {
+	return advisor == 6 ? 0 : self->words[advisor].ptr();
 }
 
-void advisor_click(Advisor self, int32_t x, int32_t y) {
-	if (self.kind() == 6 || !on_word_box(x, y)) return;
+void advisor_click(Advisor* self, int32_t x, int32_t y) {
+	if (self->kind() == 6 || !on_word_box(x, y)) return;
 	civ3::game::play_sound_effect(0x13);
-	self.said_at() = now();
-	self.fading() = 0;
+	self->said_at = now();
+	self->fading = 0;
 	// Its callers read the upper parts of edx, its vtable where nothing below
 	// leaves another (kept.toml).
 	say_next(self);
-	self.fading() = 0;
-	self.as<::civ3::Window>().refresh();
-	window_refresh(the_advisors().form());
+	self->fading = 0;
+	civ3::cast<::civ3::Window*>(self)->refresh();
+	window_refresh(&the_advisors().form);
 }
 
-void advisor_mouse_move(Advisor self, int32_t x, int32_t y) {
-	advisors_hover_tabs(the_advisors(), x, y);
-	if (!engine::feedback_on() || self.kind() == 6) return;
+void advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
+	advisors_hover_tabs(&the_advisors(), x, y);
+	if (!engine::feedback_on() || self->kind() == 6) return;
 	if (!on_word_box(x, y)) {
-		if (!self.mouse_away()) self.mouse_away() = -1;
+		if (!self->mouse_away) self->mouse_away = -1;
 		return;
 	}
-	if (!self.mouse_away()) return;
-	self.mouse_away() = 0;
+	if (!self->mouse_away) return;
+	self->mouse_away = 0;
 	if (engine::feedback_on()) engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 }
 
-void advisor_draw(Advisor self) {
-	if (self.kind() == 6) return;
-	const Surface surface = self.form().surface();
+void advisor_draw(Advisor* self) {
+	if (self->kind() == 6) return;
+	Surface* surface = &self->form.surface;
 	const gaddr<const char> text = civ3::temp_str().ptr();
 	const auto font = [&](uint32_t style) { return civ3::ui::font_get(0xc, style); };
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
@@ -75,83 +75,83 @@ void advisor_draw(Advisor self) {
 		civ3::temp_str()[0] = 0;
 		civ3::temp_str().assign(cstr::view(chars(text)));
 	};
-	civ3::engine::sprite_draw(the_advisors().background_sprites()[9], surface, 0x324, 0x6c, civ3::Palette::none());
-	const DrawingFont bold = font(2), italic = font(1), plain = font(0);
-	civ3::engine::surface_set_font(surface, plain, italic, bold, civ3::DrawingFont::none());
-	if (!self.fading()) self.fade() = 0;
+	civ3::engine::sprite_draw(&the_advisors().background_sprites[9], surface, 0x324, 0x6c, nullptr);
+	DrawingFont* bold = font(2), *italic = font(1), *plain = font(0);
+	civ3::engine::surface_set_font(surface, plain, italic, bold, nullptr);
+	if (!self->fading) self->fade = 0;
 	// The fade's grey, RGB555's, with a solid colour's top bit: the original
 	// asks jgl's IsRGB565 (slot 0xb4) for it and for each colour after, even
 	// black, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	const uint32_t grey = static_cast<uint8_t>(self.fade());
+	const uint32_t grey = static_cast<uint8_t>(self->fade);
 	style(((grey >> 3 | 0xffe00000u) << 5 | grey >> 3) << 5 | grey >> 3);
-	append_to_temp(advisor_word(the_advisor_words(), self.kind()));
+	append_to_temp(advisor_word(&the_advisor_words(), self->kind()));
 	civ3::engine::surface_draw_wrapped_at(surface, text, 0x32c, 0x75, 0xbe);
 
 	// "More" in bold red, against the box's right.
 	style(0x80007c00u);
-	civ3::engine::surface_set_font(surface, font(2), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
-	append_to_temp(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[label_more / sizeof(uint32_t)].get()));
+	civ3::engine::surface_set_font(surface, font(2), nullptr, nullptr, nullptr);
+	append_to_temp(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[label_more / sizeof(uint32_t)]));
 	const uint32_t width = civ3::engine::surface_text_width(surface, text);
 	civ3::engine::surface_draw_text(surface, text, 0x3e6 - width, 0xdf, static_cast<int32_t>(civ3::temp_str().size()));
-	civ3::engine::surface_set_font(surface, font(0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
+	civ3::engine::surface_set_font(surface, font(0), nullptr, nullptr, nullptr);
 	style(0x80000000u);
 }
 
-int32_t advisor_poll(Advisor self) {
+int32_t advisor_poll(Advisor* self) {
 	civ3::net::poll();
-	if (now() - self.faded_at() > 0x32 && self.fading()) {
-		const int32_t fade = self.fade() + 0x33;
-		self.fade() = fade > 0xff ? 0xff : fade;
+	if (now() - self->faded_at > 0x32 && self->fading) {
+		const int32_t fade = self->fade + 0x33;
+		self->fade = fade > 0xff ? 0xff : fade;
 		if (fade >= 0xff) {
-			self.fading() = 0;
-			self.fade() = 0;
+			self->fading = 0;
+			self->fade = 0;
 			say_next(self);
-			self.said_at() = now();
+			self->said_at = now();
 			civ3::game::play_sound_effect(0x13);
-			self.as<::civ3::Window>().refresh();
-			window_refresh(the_advisors().form());
+			civ3::cast<::civ3::Window*>(self)->refresh();
+			window_refresh(&the_advisors().form);
 		} else {
-			self.as<::civ3::Window>().refresh();
+			civ3::cast<::civ3::Window*>(self)->refresh();
 		}
-		self.faded_at() = now();
+		self->faded_at = now();
 	}
-	if (now() - self.said_at() > 0x1388 && !self.fading()) {
-		self.fading() = 1;
-		self.faded_at() = now();
+	if (now() - self->said_at > 0x1388 && !self->fading) {
+		self->fading = 1;
+		self->faded_at = now();
 	}
 	return 1;
 }
 
-int32_t advisor_poll_jump(Advisor self) { return advisor_poll(self); }
+int32_t advisor_poll_jump(Advisor* self) { return advisor_poll(self); }
 
-bool advisor_shows_itself(Advisor self) {
-	if (self.kind() != 6) {
+bool advisor_shows_itself(Advisor* self) {
+	if (self->kind() != 6) {
 		civ3::game::play_sound_effect(0x15);
-		self.said_at() = now();
-		self.fading() = 0;
+		self->said_at = now();
+		self->fading = 0;
 		say_next(self);
 	}
-	return self.kind() != 6;
+	return self->kind() != 6;
 }
 
-void advisor_reset(Advisor self) {
-	self.said_at() = 0;
-	self.faded_at() = 0;
-	self.fade() = 0;
-	self.fading() = 0;
+void advisor_reset(Advisor* self) {
+	self->said_at = 0;
+	self->faded_at = 0;
+	self->fade = 0;
+	self->fading = 0;
 }
 
 // 0x004fc730
-void advisor_destruct(Advisor self) { destruct_advisor_base(self.as<Advisor>()); }
+void advisor_destruct(Advisor* self) { destruct_advisor_base(civ3::cast<Advisor*>(self)); }
 
-Advisor advisor_delete(Advisor self, uint32_t flags) {
+Advisor* advisor_delete(Advisor* self, uint32_t flags) {
 	advisor_destruct(self);
-	if (flags & 1) crt::operator_delete(self.ptr());
+	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-Advisor advisor_surface_delete(Surface surface, uint32_t flags) {
-	return advisor_delete(Form::from_surface(surface).as<Advisor>(), flags);
+Advisor* advisor_surface_delete(Surface* surface, uint32_t flags) {
+	return advisor_delete(civ3::cast<Advisor*>(Form::from_surface(surface)), flags);
 }
 
 bool advisor_may_close(uint32_t) { return true; }

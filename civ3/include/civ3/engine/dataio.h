@@ -17,7 +17,7 @@
 namespace civ3 {
 struct DataIO;
 namespace engine {
-uint32_t dataio_set_block(DataIO io, gaddr<void> begin, gaddr<void> last, uint32_t last_size);
+uint32_t dataio_set_block(DataIO* io, gaddr<void> begin, gaddr<void> last, uint32_t last_size);
 }
 }
 namespace civ3 {
@@ -52,6 +52,13 @@ template <class V> struct saved_kind<embed<V>> {
 	static constexpr bool pointer = false, embedded = true;
 	using view = V;
 };
+template <class T> struct saved_kind<T*> {
+	static constexpr bool pointer = true, embedded = false;
+};
+template <plain_class T> struct saved_kind<T> {
+	static constexpr bool pointer = false, embedded = true;
+	using view = T;
+};
 
 template <class V> constexpr void check_saved(uint32_t begin, uint32_t end);
 
@@ -77,8 +84,8 @@ template <class T> constexpr void check_saved_bytes(uint32_t from, uint32_t to) 
 
 // Check every named field that intersects the stored block.
 template <class V> constexpr void check_saved(uint32_t begin, uint32_t end) {
-	if (end > sizeof(typename V::Layout)) saved_range_runs_past_its_layout();
-	V::for_each_layout_field([&]<class T>(std::type_identity<T>, std::string_view name, uint32_t at) {
+	if (end > sizeof(storage_t<V>)) saved_range_runs_past_its_layout();
+	V::template for_each_layout_field<storage_t<V>>([&]<class T>(std::type_identity<T>, std::string_view name, uint32_t at) {
 		const uint32_t field_end = at + static_cast<uint32_t>(sizeof(T));
 		if (field_end <= begin || at >= end) return;
 		if (name.ends_with("vtable")) saved_range_holds_a_vtable_word();
@@ -90,7 +97,7 @@ template <class V> constexpr void check_saved(uint32_t begin, uint32_t end) {
 
 template <class V> consteval uint32_t saved_offset(uint32_t native) {
 	uint32_t file = UINT32_MAX;
-	V::for_each_save_field([&](auto, uint32_t member, uint32_t offset, uint32_t size) {
+	V::template for_each_save_field<storage_t<V>>([&](auto, uint32_t member, uint32_t offset, uint32_t size) {
 		if (native >= member && native - member < size) file = offset + (native - member);
 	});
 	if (file == UINT32_MAX) detail::saved_range_runs_past_its_layout();
@@ -112,25 +119,26 @@ consteval SavedRange<V> saved(uint32_t first, uint32_t last, uint32_t last_size)
 // The native offset is computed from the member. Embedded fixed-layout
 // records are visited recursively so their alignment gaps are never copied.
 #define CIV3_SAVE_FIELDS(...)                                                        \
-	template <class F> static constexpr void for_each_save_field(F&& f) {             \
+	template <class Self, class F> static constexpr void for_each_save_field(F&& f) { \
 		CIV3_FOR_EACH(CIV3_VISIT_SAVE_FIELD, __VA_ARGS__)                              \
 	}
 #define CIV3_VISIT_SAVE_FIELD(spec) CIV3_VISIT_SAVE_MEMBER spec
 #define CIV3_VISIT_SAVE_MEMBER(member, at, width)                                     \
-	static_assert(sizeof(Layout::member) == (width));                                 \
-	f(std::type_identity<decltype(Layout::member)>{},                                 \
-	  static_cast<uint32_t>(offsetof(Layout, member)), uint32_t{at}, uint32_t{width});
+	static_assert(sizeof(Self::member) == (width));                                   \
+	f(std::type_identity<decltype(Self::member)>{},                                   \
+	  static_cast<uint32_t>(offsetof(Self, member)), uint32_t{at}, uint32_t{width});
 
 // The saved range of view V's fields from `first` to `last`, all of it; with
 // CIV3_SAVED_TO, to the end of `last_size` bytes at the field `last`, which
 // is the original's block where it saves part of a field or runs past it.
 // `last` can name an element (`yields[9]`).
 #define CIV3_SAVED(V, first, last)                                                                      \
-	::civ3::saved<V>(static_cast<uint32_t>(offsetof(V::Layout, first)),                                \
-	                 static_cast<uint32_t>(offsetof(V::Layout, last)), static_cast<uint32_t>(sizeof(V::Layout::last)))
+	::civ3::saved<V>(static_cast<uint32_t>(offsetof(::civ3::storage_t<V>, first)),                     \
+	                 static_cast<uint32_t>(offsetof(::civ3::storage_t<V>, last)),                      \
+	                 static_cast<uint32_t>(sizeof(::civ3::storage_t<V>::last)))
 #define CIV3_SAVED_TO(V, first, last, last_size)                                                        \
-	::civ3::saved<V>(static_cast<uint32_t>(offsetof(V::Layout, first)),                                \
-	                 static_cast<uint32_t>(offsetof(V::Layout, last)), static_cast<uint32_t>(last_size))
+	::civ3::saved<V>(static_cast<uint32_t>(offsetof(::civ3::storage_t<V>, first)),                     \
+	                 static_cast<uint32_t>(offsetof(::civ3::storage_t<V>, last)), static_cast<uint32_t>(last_size))
 
 namespace civ3 {
 
@@ -141,7 +149,7 @@ struct RecordHeader {
 };
 static_assert(sizeof(RecordHeader) == 8);
 
-struct DataIOLayout {
+struct DataIO {
 	vptr vtable;                       // 0x00
 	int32_t last_error;                // 0x04, DataIO::Error; the constructor leaves it
 	uint32_t fourcc;                   // 0x08, the record's
@@ -149,9 +157,6 @@ struct DataIOLayout {
 	int32_t reserved;                  // 0x10, zeroed by the constructor; no function of the base uses it
 	gaddr<uint8_t> block_begin;        // 0x14, the block's first field
 	gaddr<uint8_t> block_end;          // 0x18, its last field (not past it)
-};
-struct DataIO : View<DataIO, DataIOLayout> {
-	using View::View;
 	CIV3_FIELDS(vtable, last_error, fourcc, size, reserved, block_begin, block_end)
 
 	// What last_error says went wrong, as the "DataIO Error" message box
@@ -173,10 +178,10 @@ struct DataIO : View<DataIO, DataIOLayout> {
 	// MMIO_TOUPPER, which the FOURCCs are made with.
 	static constexpr uint32_t mmio_toupper = 0x10;
 
-	template <class V> void set_block(const V& object, const SavedRange<V>& r) const {
-		const gaddr<uint8_t> range = object.ptr().template as<uint8_t>();
-		engine::dataio_set_block(*this, range + static_cast<int32_t>(r.native_first), range + static_cast<int32_t>(r.native_last), r.last_size);
-		size() = static_cast<int32_t>(r.size());
+	template <class V> void set_block(const V* object, const SavedRange<V>& r) {
+		const gaddr<uint8_t> range = civ3::detail::Backing::pointer(object);
+		engine::dataio_set_block(this, range + static_cast<int32_t>(r.native_first), range + static_cast<int32_t>(r.native_last), r.last_size);
+		size = static_cast<int32_t>(r.size());
 	}
 	CIV3_VIRTUAL(serialize_record, serialize, uint32_t(bool, gaddr<void>))
 	// Writes the object's record at `bytes`, or reads it from there.
@@ -209,7 +214,8 @@ void visit_saved_field(uint8_t* field, uint32_t first, uint32_t end, P payload, 
 		}
 	} else if constexpr (saved_kind<T>::embedded) {
 		using V = typename saved_kind<T>::view;
-		visit_saved_fields(detail::Backing::at_storage<V>(field), first, end, payload, transfer);
+		if constexpr (plain_class<V>) visit_saved_fields(*reinterpret_cast<V*>(field), first, end, payload, transfer);
+		else visit_saved_fields(detail::Backing::at_storage<V>(field), first, end, payload, transfer);
 	} else {
 		transfer(field + first, payload, end - first);
 	}
@@ -221,12 +227,12 @@ void visit_saved_fields(const V& object, uint32_t first, uint32_t end, P payload
 		const uint32_t begin = std::max(first, at);
 		const uint32_t stop = std::min(end, at + width);
 		if (begin < stop)
-			visit_saved_field<T>(raw_bytes(object.ptr()) + member, begin - at, stop - at, payload + (begin - first), transfer);
+			visit_saved_field<T>(detail::Backing::pointer(object) + member, begin - at, stop - at, payload + (begin - first), transfer);
 	};
-	if constexpr (requires { V::for_each_save_field(visit); }) {
-		V::for_each_save_field(visit);
+	if constexpr (requires { V::template for_each_save_field<storage_t<V>>(visit); }) {
+		V::template for_each_save_field<storage_t<V>>(visit);
 	} else {
-		V::for_each_layout_field([&]<class T>(std::type_identity<T> type, std::string_view, uint32_t at) {
+		V::template for_each_layout_field<storage_t<V>>([&]<class T>(std::type_identity<T> type, std::string_view, uint32_t at) {
 			visit(type, at, at, sizeof(T));
 		});
 	}
@@ -236,8 +242,8 @@ void visit_saved_fields(const V& object, uint32_t first, uint32_t end, P payload
 
 // UNIT and LEAD saves before their single-block formats carry additional
 // headerless ranges after the record. Only their declared fields are read.
-template <class V> void copy_saved(const V& object, const SavedRange<V>& r, const uint8_t* from, uint32_t n) {
-	detail::visit_saved_fields(object, r.first, r.first + n, from,
+template <class V> void copy_saved(const V* object, const SavedRange<V>& r, const uint8_t* from, uint32_t n) {
+	detail::visit_saved_fields(*object, r.first, r.first + n, from,
 		[](uint8_t* field, const uint8_t* payload, uint32_t count) { std::memmove(field, payload, count); });
 }
 
@@ -245,16 +251,16 @@ template <class V> void copy_saved(const V& object, const SavedRange<V>& r, cons
 
 namespace civ3::engine {
 
-civ3::DataIO dataio_construct(civ3::DataIO io);
-uint32_t dataio_write(civ3::DataIO io, gaddr<void> bytes);
-std::optional<uint32_t> dataio_payload_size(DataIO io, const uint8_t* record);
-uint32_t dataio_read(civ3::DataIO io, gaddr<void> bytes);
+civ3::DataIO* dataio_construct(civ3::DataIO* io);
+uint32_t dataio_write(civ3::DataIO* io, gaddr<void> bytes);
+std::optional<uint32_t> dataio_payload_size(DataIO* io, const uint8_t* record);
+uint32_t dataio_read(civ3::DataIO* io, gaddr<void> bytes);
 
-DataIO dataio_assign(DataIO io, DataIO other);
-void dataio_destruct(DataIO io);
-uint32_t dataio_serialize(DataIO io, bool write, gaddr<void> bytes);
-uint32_t dataio_fail(DataIO io, uint32_t has_code, uint32_t code);
-uint32_t dataio_record_size(DataIO io);
-uint32_t dataio_size(DataIO io);
+DataIO* dataio_assign(DataIO* io, DataIO* other);
+void dataio_destruct(DataIO* io);
+uint32_t dataio_serialize(DataIO* io, bool write, gaddr<void> bytes);
+uint32_t dataio_fail(DataIO* io, uint32_t has_code, uint32_t code);
+uint32_t dataio_record_size(DataIO* io);
+uint32_t dataio_size(DataIO* io);
 
 } // namespace civ3::engine
