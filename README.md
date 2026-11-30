@@ -56,7 +56,7 @@ ninja -C build
 ```
 
 SDL3 is built from source when no system package is found; FFmpeg (Bink
-decoders only), miniaudio, ENet, Dear ImGui, and TLSF always are. FFmpeg is
+decoders only), miniaudio, ENet, and Dear ImGui always are. FFmpeg is
 cached in `~/.cache/civ3-remaster/` (`$XDG_CACHE_HOME`, or
 `-DCIV3_CACHE_DIR`) and objects go through ccache when installed, in its
 `ccache/` directory (`-DCIV3_CCACHE=OFF` disables it), so multiple build

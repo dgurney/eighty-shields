@@ -1,8 +1,8 @@
 # Reads of heap memory nothing wrote
 
-The platform allocates guest heap blocks with TLSF; the C runtime's native
-adapters call it directly (`civ3/crt/heap.cpp`), as jgl.dll's do on a heap
-of its own (`jgl/crt.cpp`). The audit below checks what
+The platform allocates guest heap blocks with the host allocator (zeroed
+blocks from `calloc`, with their sizes kept outside them); the C runtime's native
+adapters call it directly (`civ3/crt/heap.cpp`), as jgl.dll's do (`jgl/crt.cpp`). The audit below checks what
 the game reads of reused memory, rather than requiring a particular layout.
 This finds those reads in the code that runs: the heap audit
 (`docs/ARCHITECTURE.md`, "Testing aids") over
@@ -249,8 +249,8 @@ the audit ran, the HLE's of a DEVMODEA record's size and of the global
 palette's LOGPALETTE, which the platform no longer reads.
 
 In the hand-written build jgl's code takes nothing of the debug heap: its
-four functions are the platform's (jgl/crt.cpp), on a TLSF heap of its own,
-whose blocks are
+four functions are the platform's (jgl/crt.cpp), on the same zeroed
+allocator, whose blocks are
 zeros until written, so that every such read takes nothing set
 (docs/re/departures.md, "jgl.dll's new blocks"); the constructor gives a new
 surface's `colours_serial` a value that no palette's serial number is, as

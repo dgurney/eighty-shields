@@ -1,7 +1,7 @@
 # Third-party libraries. SDL3 comes from the system when it is new enough,
 # otherwise from a pinned source build; FreeType from the system (from a
-# pinned source build for iOS); TLSF,
-# miniaudio and FFmpeg (cmake/FFmpeg.cmake) are always built from pinned
+# pinned source build for iOS); miniaudio
+# and FFmpeg (cmake/FFmpeg.cmake) are always built from pinned
 # sources.
 include(FetchContent)
 

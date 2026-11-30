@@ -49,7 +49,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
 | `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, and PNG/PCX library (`include/jgl/`, `crt.cpp`, `start.cpp`). |
-| `platform/` | Host services on SDL3, SDL_GPU, FreeType, miniaudio, FFmpeg, ENet, Dear ImGui, and TLSF: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
+| `platform/` | Host services on SDL3, SDL_GPU, FreeType, miniaudio, FFmpeg, ENet, and Dear ImGui: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
@@ -281,7 +281,7 @@ Every buffer has the type of what it holds:
   (`civ3/include/civ3/crt/strings.h`, `scan.h`, `format.h`). Compatibility
   implementations live in `civ3/crt/` and `jgl/crt.cpp` only where the
   platform needs them or an MSVC 6 quirk affects game state or files:
-  - TLSF-backed heaps (`platform/heap.h`, zero-initialized on allocation);
+  - heaps on the host allocator (`platform/heap.h`, zero-initialized on allocation);
   - `rand`/`srand` sequence (`civ3/crt/rand.cpp`) and `qsort` tie-breaking
     order (`civ3/crt/qsort.cpp`);
   - unbounded/runtime format strings (`civ3/crt/output.cpp`, used for
