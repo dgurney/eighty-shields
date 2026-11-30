@@ -110,7 +110,7 @@ void animate(civ3::Fighter* f, Unit* by, Unit* u, int32_t to_x, int32_t to_y, in
 	}
 	if (civ3::net::is_multiplayer()) {
 		const uint32_t tick = ticks();
-		civ3::net::queue_animation(&civ3::the_mp_object(), by, Animation::attack, -1, uint8_t{1}, -1, -1, -1, uint8_t{0}, tick, -1);
+		civ3::the_mp_object().MpObject::queue_animation(by, Animation::attack, -1, uint8_t{1}, -1, -1, -1, uint8_t{0}, tick, -1);
 	} else {
 		civ3::game::the_interface().play_unit(by, static_cast<int32_t>(Animation::attack), 0);
 		civ3::game::the_interface().set_animating(false);
@@ -193,7 +193,7 @@ void civ3::Fighter::apply_zone_of_control(Unit* u, int32_t from_x, int32_t from_
 	const int32_t defence = u->defence_strength();
 	const int32_t total = (static_cast<int32_t>(static_cast<uint32_t>(defence) << 4)) + best;
 	const auto scaled = static_cast<int32_t>(static_cast<uint32_t>(defence) << 14);
-	if (total == 0 || (scaled == INT32_MIN && total == -1)) divide_error("fighter_apply_zone_of_control");
+	if (total == 0 || (scaled == INT32_MIN && total == -1)) divide_error("Fighter::apply_zone_of_control");
 	int32_t chance = scaled / total;
 	chance = chance < 1 ? 1 : chance > 0x3ff ? 0x3ff : chance;
 	if ((the_game().random.draw(0x400) & 0xFFFF) < chance) return;

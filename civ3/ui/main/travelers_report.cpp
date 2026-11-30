@@ -49,7 +49,7 @@ void summary_open_culture_advisor(int32_t closed) {
 	if (!closed) civ3::the_advisors().open_advisor(static_cast<int32_t>(culture_advisor));
 }
 
-// The same of a civilization destroyed (main_screen_civ_destroyed's): the
+// The same of a civilization destroyed (MainScreen::civ_destroyed's): the
 // foreign advisor.
 void summary_open_foreign_advisor(int32_t closed) {
 	if (!closed) civ3::the_advisors().open_advisor(static_cast<int32_t>(foreign_advisor));

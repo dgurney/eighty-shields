@@ -152,7 +152,7 @@ uint32_t civ3::ProgressWindow::paint_progress() {
 	if (window->label.empty()) {
 		const int32_t steps = window->steps;
 		const int32_t share = window->steps_done * 100;
-		if (!steps || (share == INT32_MIN && steps == -1)) divide_error("progress_window_paint");
+		if (!steps || (share == INT32_MIN && steps == -1)) divide_error("ProgressWindow::paint_progress");
 		crt::format(percent.ptr(), ::source_literals::str_percent_format.ptr(), share / steps);
 		text = percent.ptr();
 	}

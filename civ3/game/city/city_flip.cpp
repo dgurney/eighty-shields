@@ -126,7 +126,7 @@ bool civ3::City::culture_flip() {
 		if (city->culture[k] > city->culture[owner]) claim = claim + claim;
 		const int32_t ours = player(owner)->culture.total + 1;
 		const int32_t theirs = p->culture.total + 1;
-		claim = theirs > ours * most_culture ? claim * most_culture : civ3::checked_div(theirs * claim, ours, "city_culture_flip");
+		claim = theirs > ours * most_culture ? claim * most_culture : civ3::checked_div(theirs * claim, ours, "City::culture_flip");
 		if (status & City::celebrating) claim /= 2;
 		// The original counts the units twice, for its test and for the
 		// difference.
@@ -148,7 +148,7 @@ bool civ3::City::culture_flip() {
 		City* theirs_capital = find_city(&the_city_list(), p->capital);
 		if (capital && theirs_capital) {
 			const int32_t far = distance(map, city, theirs_capital) * distance_scale;
-			limit = civ3::checked_div(far, distance(map, city, capital), "city_culture_flip");
+			limit = civ3::checked_div(far, distance(map, city, capital), "City::culture_flip");
 			if (limit < least_limit)
 				limit = least_limit;
 			else if (limit > most_limit)

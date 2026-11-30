@@ -102,7 +102,7 @@ struct CultureAdvisor : Advisor {
 	void list_cities();
 	void header_click(int32_t x, int32_t y, bool shift);
 	void sort();
-	// The words' tests (culture_advisor_advice).
+	// The words' tests (AdvisorWords::culture_advice).
 	bool opinion_advice();
 	bool wonder_advice();
 	bool improvement_advice();

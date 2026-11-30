@@ -264,7 +264,7 @@ int32_t civ3::Unit::ai_nuke_value(City* city, uint32_t checked) {
 		});
 	}
 	if (civ3::player(owner)->count_wonders_with_small_flag(0x40, nullptr) > 0) value /= 2;
-	return civ3::checked_div(value, citizens_of_race(city, u->owner) + 1, "unit_ai_nuke_value");
+	return civ3::checked_div(value, citizens_of_race(city, u->owner) + 1, "Unit::ai_nuke_value");
 }
 
 // The cruise missiles' move function (strategy bit 5): it strikes the tile
@@ -351,7 +351,7 @@ int32_t civ3::Unit::ai_airdrop_value(int32_t x, int32_t y) {
 	int32_t value = 0;
 	int32_t* const homes = civ3::player(u->owner)->unknown_1608;
 	if (City* home{static_cast<City*>(the_city_list().object(homes[land]))}; home) {
-		value = civ3::checked_div(0x400, map->distance(x, y, home->x, home->y), "unit_ai_airdrop_value");
+		value = civ3::checked_div(0x400, map->distance(x, y, home->x, home->y), "Unit::ai_airdrop_value");
 		int32_t dy_storage{};
 		int32_t dx_storage{};
 		int32_t* const dx = &dx_storage, *dy = &dy_storage;
@@ -561,7 +561,7 @@ void civ3::Unit::ai_air_defence() {
 		const int32_t danger = threat(x, y) + 1;
 		const bool here = u->x == x && u->y == y;
 		const int32_t guards = map::count_units_at(x, y, 2, 7, -1, -1);
-		const int32_t value = civ3::checked_div(danger, guards + (here ? 0 : 1), "unit_ai_air_defence");
+		const int32_t value = civ3::checked_div(danger, guards + (here ? 0 : 1), "Unit::ai_air_defence");
 		if (value > best) best = value, tx = x, ty = y;
 	};
 	IdList* cities = &the_city_list();
@@ -599,7 +599,7 @@ void civ3::Unit::ai_air_defence() {
 	const auto [x, y] = best_in_range(u->x, u->y, [&] { return civ3::scenario::unit_type(u->type)->operational_range; }, [&](int32_t bx, int32_t by) {
 		    const int32_t value = u->ai_bombard_value(bx, by, 1u);
 		    const int32_t danger = u->ai_air_danger_at(bx, by);
-		    return civ3::checked_div(value, danger + 1, "unit_ai_air_defence");
+		    return civ3::checked_div(value, danger + 1, "Unit::ai_air_defence");
 	    });
 	if (x == -1) return units::air_guard(u);
 	units::strike(u, x, y);
@@ -634,7 +634,7 @@ void civ3::Unit::ai_air_bombard() {
 			if (!map->in_bounds(x, y)) continue;
 			const int32_t value = u->ai_bombard_value(x, y, 1u);
 			const int32_t danger = u->ai_air_danger_at(x, y);
-			const int32_t v = civ3::checked_div(value, danger + 1, "unit_ai_air_bombard");
+			const int32_t v = civ3::checked_div(value, danger + 1, "Unit::ai_air_bombard");
 			if (v > best) best = v, bx = x, by = y;
 		}
 	}

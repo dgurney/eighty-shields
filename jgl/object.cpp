@@ -15,15 +15,18 @@ JGL_GLOBAL(the_object_list, object_list, ObjectList);
 
 Object* construct(Object* self) {
 	new (self) Object;
-	list_add(&the_object_list(), self, uint8_t{0});
+	the_object_list().ObjectList::add(self, uint8_t{0});
 	return self;
 }
+
+} // namespace jgl::object
 
 // The node of `self` is looked for from the head backwards. One that is not
 // found leaves the cursor's node to be taken out in its place; and with a
 // single node in the ring, that node goes whichever object it holds.
-void destruct(Object* self) {
-	ObjectList* list = &the_object_list();
+void jgl::Object::destruct() {
+	Object* self = this;
+	ObjectList* list = &object::the_object_list();
 	ObjectNode* head(list->head);
 	if (!head) return;
 	ObjectNode* node = head;
@@ -64,8 +67,9 @@ void destruct(Object* self) {
 // The original takes the new node for there even where operator new gives
 // none, and so would write through null; its debug heap gives none only
 // when the process is out of memory.
-ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag) {
-	ObjectNode* node = static_cast<ObjectNode*>(jgl::crt::operator_new(node_size));
+jgl::ObjectNode* jgl::ObjectList::add(Object* object, uint8_t flag) {
+	ObjectList* list = this;
+	ObjectNode* node = static_cast<ObjectNode*>(jgl::crt::operator_new(object::node_size));
 	if (node) {
 		new (node) ObjectNode;
 		node->object = object;
@@ -88,6 +92,8 @@ ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag) {
 	return node;
 }
 
+namespace jgl::object {
+
 // Each object's destructor takes its node out, which moves `current` to the
 // object before it. The original tests the object it read last for null
 // before each call, and reads it again only after one: with none there and
@@ -105,13 +111,14 @@ int32_t list_delete_all() {
 	}
 }
 
+} // namespace jgl::object
+
 // The node's vtable, which the original sets again first, is its own already.
-ObjectNode* node_scalar_deleting_destructor(ObjectNode* node, uint32_t flags) {
+jgl::ObjectNode* jgl::ObjectNode::scalar_deleting_destructor(uint32_t flags) {
+	ObjectNode* node = this;
 	node->next = nullptr;
 	node->prev = nullptr;
 	if (flags & 1) jgl::crt::operator_delete(node);
 	return node;
 }
-
-} // namespace jgl::object
 

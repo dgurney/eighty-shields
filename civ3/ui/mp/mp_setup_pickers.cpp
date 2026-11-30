@@ -543,7 +543,7 @@ void civ3::MpSetupSlot::choice_changed() {
 	const auto reset_game = [&] {
 		civ3::the_scenario().load_default(false);
 		game::reset();
-		civ3::net::reset(&civ3::the_mp_object());
+		civ3::the_mp_object().MpObject::reset();
 	};
 	const auto clamp_civs = [&] {
 		civ3::the_map().civ_count = civ3::clamp_int(8, 1, 0x1f);
@@ -601,7 +601,7 @@ void civ3::MpSetupSlot::choice_changed() {
 	game->game_rules = choice;
 	if (choice == 1 || choice == 3) {
 		// A scenario, or the tournament's.
-		civ3::net::reset(&civ3::the_mp_object());
+		civ3::the_mp_object().MpObject::reset();
 		const char* const file = choice == 1 ? ::civ3::source_literals::str_none.ptr() : ::source_literals::str_mp_tournament.ptr();
 		const uint8_t loaded = static_cast<uint8_t>(screen->load_scenario(file));
 		if (choice == 1 && !loaded) {
@@ -698,7 +698,7 @@ void civ3::MpSetupSlot::choice_changed() {
 		static_cast<civ3::net::MpSession*>(screen)->send_player(k, 0);
 		uint8_t guid[16];
 		for (uint32_t w = 0; w < std::size(guid); ++w) guid[w] = save_guid()[w];
-		net::message_make(&request->head, net::MessageKind::save_query, uint32_t{sizeof(net::SaveQueryMessage)}, 0u, 0);
+		request->head.MessageHead::make(net::MessageKind::save_query, uint32_t{sizeof(net::SaveQueryMessage)}, 0u, 0);
 		request->path.assign(path.view());
 		for (uint32_t w = 0; w < std::size(guid); ++w) request->guid[w] = guid[w];
 		civ3::net::message_send(k, reinterpret_cast<civ3::net::MessageHead*>(request), net::guaranteed);

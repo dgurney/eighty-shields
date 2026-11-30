@@ -124,16 +124,19 @@ void message_send(int32_t to, MessageHead* message, uint32_t flags) {
 	case to_self: message->to_id = mp_local_id(); break;
 	default: message->to_id = mp_player::id_of(to);
 	}
-	layer_send(message);
+	message->MessageHead::send();
 }
 
 // ---------------------------------------------------------------- the queue of received messages
+
+} // namespace civ3::net
 
 // MSVC 6's deque<T*>::push_back (0x0049c640): a block of 0x400 pointers made
 // where the last is full, and the map of the blocks made, or grown to twice
 // the blocks it holds where the last block's place is its last
 // (0x0049c990).
-void received_push(MessageHead* message) {
+void civ3::net::MessageHead::push_received() {
+	MessageHead* message = this;
 	MessageDeque* q = &the_received_messages();
 	DequeIterator* begin = &q->begin, *end = &q->end;
 	// The map grown to `count` places, the old blocks' places from a quarter
@@ -197,6 +200,8 @@ void received_push(MessageHead* message) {
 	if (slot) (*slot) = message;
 	q->size += 1;
 }
+
+namespace civ3::net {
 
 // MSVC 6's deque<T*>::pop_front, as the take (0x0049b16b) and mp_close
 // (0x00499a93) inline it: the block freed once the first has left it, and
@@ -306,7 +311,7 @@ void hosts_expire() {
 		HostEntry* e = node->entry;
 		if (static_cast<int32_t>(platform::timer::milliseconds() - e->found_at) > kept) {
 			if (e) {
-				forget_host(e);
+				e->HostEntry::forget();
 				civ3::crt::operator_delete(e);
 			}
 			n = node->next;

@@ -12,11 +12,12 @@ struct RulesHeader {
 	uint8_t loaded;
 	FixedString<0x104> file;
 	CIV3_FIELDS(kind, default_kind, loaded, file)
+
+	const char* file_name(bool own);
 };
 static_assert(offsetof(RulesHeader, file) == 3);
 
 void set_all_sections(uint32_t* mask);
-const char* rules_file_name(RulesHeader* header, bool own);
 
 // The scripts' path (0x0054d380).
 void set_script_path();

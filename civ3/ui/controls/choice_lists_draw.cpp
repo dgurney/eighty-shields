@@ -51,7 +51,7 @@ bool seek(NameList* rows, int32_t at) {
 	return true;
 }
 
-// Line count stored in NameItem::unknown_8 by radio_list_measure.
+// Line count stored in NameItem::unknown_8 by RadioList::measure.
 int32_t cursor_lines(NameList* rows) { return rows->first ? static_cast<int32_t>(rows->current()->unknown_8) : 0; }
 
 int32_t line_height(Surface* surface) {

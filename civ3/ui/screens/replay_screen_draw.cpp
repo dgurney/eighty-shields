@@ -56,7 +56,7 @@ Replay* the_replay() { return &civ3::the_replay(); }
 // before each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat):
 // black, and the progress bar's part still to come, a dark blue.
 constexpr uint32_t black = 0x80000000u, progress_left = 0x80005a94u;
-// The map view's drawing's flags (map_view_draw's).
+// The map view's drawing's flags (MapView::draw's).
 constexpr uint32_t map_view_flags = 0x11;
 // The histograph's place and size, and the last argument the graph is
 // drawn with.
@@ -251,7 +251,7 @@ void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 			MapView* view = &self->view;
 			map::minimap_place(int32_t{uint16_t(entry->x)}, int32_t{uint16_t(entry->y)}, &px, &py, view->width, view->height);
 			// The view's picture is centred in its box across or down, as the
-			// map's shape leaves it (map_view_lay_out's aspect).
+			// map's shape leaves it (MapView::lay_out's aspect).
 			int32_t dx = 0, dy = 0;
 			const int32_t aspect = view->aspect;
 			if (aspect > 1) dy = (view->box_height - view->height) / 2;

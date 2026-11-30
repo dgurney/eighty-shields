@@ -55,6 +55,19 @@ struct TempFile {
 
 	// The names compress and decompress try, save0.tmp to save4.tmp.
 	static constexpr int32_t names = 5;
+
+	// compress(path, out): the file `path` imploded (binary, a 4 KiB dictionary)
+	// into the first of save0.tmp to save4.tmp that can be made, which then
+	// takes the place of `out`, or of `path` without one. implode's result, or
+	// 6 where a file cannot be opened or the work buffer allocated, which leaves
+	// the files as they are.
+	uint32_t compress_file(const char* path, const char* out);
+	// decompress(path, out): `path` exploded the same way; the file to read
+	// what it holds from: `out`, which the temporary file then replaces, or the
+	// temporary file without one; `path` itself where it cannot be exploded, as
+	// a file the game wrote uncompressed cannot.
+	const char* decompress_file(const char* path, const char* out);
+	void destruct();
 };
 static_assert(sizeof(TempFile) == 0x400);
 
@@ -79,21 +92,9 @@ namespace save {
 uint32_t dcl_read_file(uint8_t* buffer, const uint32_t* size, dcl::Param* param);
 uint32_t dcl_write_file(const uint8_t* buffer, const uint32_t* size, dcl::Param* param);
 
-// compress(path, out): the file `path` imploded (binary, a 4 KiB dictionary)
-// into the first of save0.tmp to save4.tmp that can be made, which then
-// takes the place of `out`, or of `path` without one. implode's result, or
-// 6 where a file cannot be opened or the work buffer allocated, which leaves
-// the files as they are.
-uint32_t compress_file(TempFile* temp, const char* path, const char* out);
-// decompress(path, out): `path` exploded the same way; the file to read
-// what it holds from: `out`, which the temporary file then replaces, or the
-// temporary file without one; `path` itself where it cannot be exploded, as
-// a file the game wrote uncompressed cannot.
-const char* decompress_file(TempFile* temp, const char* path, const char* out);
 // The temporary file made, its bytes zeroed; and deleted, if it has a name
 // and is there.
 TempFile* temp_file_construct(TempFile* temp);
-void temp_file_destruct(TempFile* temp);
 
 // The bytes a saved game of the game's state takes at most: the header's,
 // each object's records' (DataIO's record_size, vtable slot 4) and 0x100.

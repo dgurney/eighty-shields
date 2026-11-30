@@ -171,7 +171,7 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 			int32_t best = 0, best_x = -1, best_y = -1;
 			for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 				const int32_t half = map->width >> 1;
-				const int32_t row = civ3::checked_div(i & 0xffff, half, "player_check_elimination");
+				const int32_t row = civ3::checked_div(i & 0xffff, half, "Player::check_elimination");
 				const int32_t x = (row & 1) + ((i & 0xffff) - row * half) * 2;
 				Tile* t = map->tile_at(x, row);
 				if (static_cast<int16_t>(t->get_landmass()) != landmass) continue;
@@ -301,7 +301,7 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 	if (civ3::net::is_multiplayer()) {
 		for (uint32_t k = 0; k < mp_players; ++k)
 			if (mp_player::record(k + 1)->player == p->id)
-				net::drop_player(&the_mp_object(), k + 1);
+				the_mp_object().MpObject::drop_player(k + 1);
 	}
 	return true;
 }

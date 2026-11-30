@@ -174,7 +174,7 @@ uint32_t civ3::AudioPreferences::close_prefs() {
 				else game->preferences &= ~flag;
 				if (civ3::net::is_multiplayer() && flag == Game::repeat_unit_production &&
 				    civ3::mp_running())
-					civ3::net::send_preferences(&civ3::the_mp_object(), static_cast<uint32_t>(civ3::the_main_screen().screen_player), checked);
+					civ3::the_mp_object().MpObject::send_preferences(static_cast<uint32_t>(civ3::the_main_screen().screen_player), checked);
 			} else if (flag == 0xfffffffeu)
 				civ3::the_tutorial().set_on(prefs->box(i)->any_checked());
 		}

@@ -132,8 +132,8 @@ void barbarians(Player* p) {
 	int32_t camps = 0;
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const int32_t half = map->width >> 1;
-		const int32_t y = civ3::checked_div(i & 0xFFFF, half, "player_do_production_phase");
-		const int32_t x = (y & 1) + civ3::checked_rem(i & 0xFFFF, half, "player_do_production_phase") * 2;
+		const int32_t y = civ3::checked_div(i & 0xFFFF, half, "Player::do_production_phase");
+		const int32_t x = (y & 1) + civ3::checked_rem(i & 0xFFFF, half, "Player::do_production_phase") * 2;
 		const uint32_t half_x = (static_cast<uint32_t>(x) & 0xFFFF) >> 1;
 		if (!static_cast<uint8_t>(camp_tile(y, half_x)->has_camp(0)))
 			continue;

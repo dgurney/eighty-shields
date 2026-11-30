@@ -631,7 +631,7 @@ void civ3::AdvisorWords::advice(int32_t advisor) {
 // lines of 0x104 bytes at 0x5b8, and #TRADE_ADVISOR_BUTTONS, 4 at 0x1d14)
 // read from Text\labels.txt where it opens; where the screen's slot 0x170
 // says another advisor than 6, its sound (0x15), the time it opened
-// (0x5ac) and the advisor's word on it (advisor_advice, by that slot's
+// (0x5ac) and the advisor's word on it (AdvisorWords::advice, by that slot's
 // advisor); its button (0x22e8) shown. It returns whether 0x22e5 is 0.
 uint8_t civ3::TradeAdvisor::show_self() {
 	Advisor* self = this;

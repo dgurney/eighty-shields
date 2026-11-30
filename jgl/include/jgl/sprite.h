@@ -92,62 +92,62 @@ struct Sprite : Object {
 	uint8_t lock[0x18]; // a CRITICAL_SECTION
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
 	            height, lock)
+
+	void destruct();
+	// Sprite slot 0x44: draws the sprite onto `surface` with its top left
+	// corner at (x, y), with `palette` for its own if not null.
+	uint32_t do_draw(Surface* surface, int32_t x, int32_t y, Palette* palette);
+	// Sprite slot 0x5c, which draws the 8-bit sprites' index 0xfe too.
+	uint32_t do_draw_direct(Surface* surface, int32_t x, int32_t y, Palette* palette);
+	// The draws of each kind of sprite onto a surface, which draw() and
+	// draw_direct() pick.
+	uint32_t draw_16(Surface* surface, int32_t x, int32_t y);
+	uint32_t draw_8_to_16(Surface* surface, int32_t x, int32_t y);
+	uint32_t draw_direct_8_to_16(Surface* surface, int32_t x, int32_t y);
+	uint32_t draw_8_to_8(Surface* surface, int32_t x, int32_t y);
+	uint32_t draw_direct_8_to_8(Surface* surface, int32_t x, int32_t y);
+	// An 8-bit sprite's shape onto an 8-bit surface in one palette index (sprite
+	// slot 0x74's draw of 8-bit sprites onto 8-bit surfaces): `colour` where the
+	// sprite has an index below 0xfe.
+	uint32_t draw_keyed_8_to_8(Surface* surface, int32_t x, int32_t y, uint8_t colour);
+	// Sprite slot 0x50: blend sprite with `under` onto `onto` via 8-bit `alpha` sprite.
+	uint32_t do_draw_alpha(Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y, Palette* palette);
+	uint32_t draw_alpha_8_to_16(Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y);
+	// Sprite slot 0x58: blend sprite onto 16-bit surface via 8-bit `mask` sprite.
+	uint32_t do_draw_masked(Sprite* mask, Surface* surface, int32_t x, int32_t y, Palette* palette);
+	// Sprite slots 0x8c and 0x88: indices >= 0xe0 select levels from `shades` over `onto` (or `under` where keyed).
+	uint32_t do_draw_blended(Surface* under, Surface* onto, int32_t x, int32_t y, const uint16_t* shades, Palette* palette);
+	uint32_t do_draw_blended_scaled(Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, const uint16_t* shades, Palette* palette);
+	uint32_t draw_blended_8_to_16(Surface* under, int32_t x, int32_t y, const uint16_t* shades, Surface* onto);
+	uint32_t draw_blended_scaled_8_to_16(Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, const uint16_t* shades, Surface* onto);
+	// Sprite slot 0x74: draw 8-bit sprite pixels (< 0xfe) in a single colour.
+	uint32_t do_draw_keyed(Surface* surface, int32_t x, int32_t y, int32_t colour, Palette* palette);
+	// Sprite slots 0x7c and 0x84: map sprite pixels through `table` against the 16-bit surface pixel.
+	uint32_t do_draw_shaded(Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette);
+	uint32_t do_draw_filtered(Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette);
+	uint32_t draw_keyed_8_to_16(Surface* surface, int32_t x, int32_t y, int32_t colour);
+	uint32_t draw_shaded_8_to_16(Surface* surface, int32_t x, int32_t y, const uint16_t* table);
+	uint32_t draw_shaded_16(Surface* surface, int32_t x, int32_t y, const uint16_t* table);
+	uint32_t draw_filtered_8_to_16(Surface* surface, int32_t x, int32_t y, const uint16_t* table);
+	// Slot 0x84 for 16-bit sprites (0x1000aa40): no-op.
+	uint32_t draw_unsupported_16(Surface* surface, int32_t x, int32_t y, const uint16_t* table);
+	// Sprite slot 0x94: draw 8-bit sprite translucently onto 16-bit RGB555 surface.
+	// `level_bits` is a float in [0, 1]; non-zero low byte of `skip_last_eight` skips 0xf8..0xfe too.
+	uint32_t draw_translucent(Surface* surface, int32_t x, int32_t y, uint32_t level_bits, Palette* palette, uint32_t skip_last_eight);
+
+	int32_t do_bit_depth();
+	Sprite* copy(Sprite* from);
+	Sprite* do_delete_object(uint32_t flags);
+	jgl::Palette* do_get_palette();
+	int32_t do_height();
+	int32_t do_pitch();
+	int32_t do_set_key(int32_t key);
+	jgl::Palette* do_set_palette(Palette* palette);
+	int32_t do_width();
 };
 namespace sprite {
 
 Sprite* construct(Sprite* self, struct Sprite** holder);
-void destruct(Sprite* self);
-
-// Sprite slot 0x44: draws the sprite onto `surface` with its top left
-// corner at (x, y), with `palette` for its own if not null.
-uint32_t draw(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* palette);
-
-// Sprite slot 0x5c, which draws the 8-bit sprites' index 0xfe too.
-uint32_t draw_direct(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* palette);
-
-// The draws of each kind of sprite onto a surface, which draw() and
-// draw_direct() pick.
-uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
-uint32_t draw_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
-uint32_t draw_direct_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
-uint32_t draw_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
-uint32_t draw_direct_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y);
-
-// An 8-bit sprite's shape onto an 8-bit surface in one palette index (sprite
-// slot 0x74's draw of 8-bit sprites onto 8-bit surfaces): `colour` where the
-// sprite has an index below 0xfe.
-uint32_t draw_keyed_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint8_t colour);
-
-// Sprite slot 0x50: blend sprite with `under` onto `onto` via 8-bit `alpha` sprite.
-uint32_t draw_alpha(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y, Palette* palette);
-uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y);
-
-// Sprite slot 0x58: blend sprite onto 16-bit surface via 8-bit `mask` sprite.
-uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, int32_t y, Palette* palette);
-
-// Sprite slots 0x8c and 0x88: indices >= 0xe0 select levels from `shades` over `onto` (or `under` where keyed).
-uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, const uint16_t* shades, Palette* palette);
-uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, const uint16_t* shades, Palette* palette);
-uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, const uint16_t* shades, Surface* onto);
-uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, const uint16_t* shades, Surface* onto);
-
-// Sprite slot 0x74: draw 8-bit sprite pixels (< 0xfe) in a single colour.
-uint32_t draw_keyed(Sprite* sprite, Surface* surface, int32_t x, int32_t y, int32_t colour, Palette* palette);
-
-// Sprite slots 0x7c and 0x84: map sprite pixels through `table` against the 16-bit surface pixel.
-uint32_t draw_shaded(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette);
-uint32_t draw_filtered(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette);
-
-uint32_t draw_keyed_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, int32_t colour);
-uint32_t draw_shaded_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table);
-uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table);
-uint32_t draw_filtered_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table);
-// Slot 0x84 for 16-bit sprites (0x1000aa40): no-op.
-uint32_t draw_unsupported_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table);
-
-// Sprite slot 0x94: draw 8-bit sprite translucently onto 16-bit RGB555 surface.
-// `level_bits` is a float in [0, 1]; non-zero low byte of `skip_last_eight` skips 0xf8..0xfe too.
-uint32_t draw_translucent(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_t level_bits, Palette* palette, uint32_t skip_last_eight);
 
 // An 8-bit sprite onto a 16-bit RGB555 surface, each pixel `Sixteenths` of
 // the sprite's and the rest the surface's (jgl.dll has one function for each).

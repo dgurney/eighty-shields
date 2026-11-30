@@ -5,7 +5,7 @@
 // territory's surface, a channel at a time in RGB555: the originals ask
 // jgl's IsRGB565 (slot 0xb4) before each channel and the colour, which
 // answers 0 (jgl/include/jgl/surface.h, SurfaceFormat), as
-// map_view_tint_land does (civ3/ui/advisors_map_view.cpp).
+// MapView::tint_land does (civ3/ui/advisors_map_view.cpp).
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/drawing.h"
@@ -107,7 +107,7 @@ void civ3::MapView::mark_razed_city(int32_t tx, int32_t ty, uint32_t) {
 	// its path past the scaling, which would leave the place unset, is left
 	// out: the lay-out gives every record its own x below the map's width
 	// and y below its height (0x00578411, 0x00578428), as for
-	// replay_mark_city.
+	// MapView::mark_city.
 	const int32_t px = x * width / map->width, py = y * height / (map->height - 1);
 	const int32_t left = (self->tile_pixels >> 2) - r + px, top = (self->tile_pixels >> 4) - r + py;
 	Surface* territory = &self->territory;

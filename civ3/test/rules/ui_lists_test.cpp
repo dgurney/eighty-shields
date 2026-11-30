@@ -56,7 +56,7 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 CIV3_RULE_TEST("ui_lists", "resource_pedia_section", "0x004c9820", test_resource_sections);
 
 // The foreign advisor's trade advice compares the two capitals' landmasses
-// (diplomacy_form_advise_trade's call at 0x00518139), for every other
+// (DiplomacyForm::advise_trade's call at 0x00518139), for every other
 // civilization of the game.
 void test_capital_landmass(Harness& h) {
 for (const char* save : {"saves/iroquois_growth_limit.SAV", "saves/persia_before_first_city.SAV",
@@ -76,7 +76,7 @@ CIV3_RULE_TEST("ui_lists", "player_capitals_share_landmass", "0x00501390", test_
 
 // Main menu item 6 shows the campaign screen; its paint looks up the next
 // campaign's file into next_path (campaign_screen_find_next), and Next
-// leads to campaign_chosen (0x00550479), which opens that file.
+// leads to CampaignScreen::chosen (0x00550479), which opens that file.
 void test_campaign_chosen(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<CampaignScreen> storage{};
@@ -95,7 +95,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 CIV3_RULE_TEST("ui_lists", "campaign_chosen", "0x004aaa40", test_campaign_chosen);
 
 // The GameSpy connecting window, set up and opened as
-// gamespy_connecting_run does before its modal run (0x0053a490), then given
+// GamespyConnecting::run_screen does before its modal run (0x0053a490), then given
 // a key (slot 0x8c) or a button press (slot 0xd4).
 void test_gamespy_connecting(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
@@ -116,7 +116,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		window->close();
 	}
 	// The window's one button is its cancel button, id 0 (Button::create_button in
-	// gamespy_connecting_setup, 0x0053a2a0).
+	// GamespyConnecting::setup, 0x0053a2a0).
 	show();
 	self->on_button(0);
 	h.check("gamespy_connecting_on_button", "0x0053a760", "cancel_button", record());
@@ -201,7 +201,7 @@ void test_scenario_list_input(Harness& h) {
 	}
 	// A right press selects the row under it, as a left one does, with
 	// the notice set while it runs; the list tells its parent, whose OK
-	// closes the screen (scenario_screen_button). The window's dispatch
+	// closes the screen (ScenarioScreen::button). The window's dispatch
 	// reads no result of slot 0x84 (0x00605dfc) or 0x9c (0x006059ec).
 	{
 		ScenarioList s(h);
@@ -227,7 +227,7 @@ CIV3_RULE_TEST("ui_lists", "list_box_slot_64", "0x00619040", test_scenario_list_
 
 // The victory status screen (F8) set up and opened as the scenario
 // group's ranking case does, then its pages' picker (a drop list, the
-// DropList table 0x00671fa8) opened by its button (picker_field_toggle,
+// DropList table 0x00671fa8) opened by its button (PickerField::toggle,
 // its field's slot 0xd4).
 struct VictoryPages {
 	Harness& h;
@@ -313,7 +313,7 @@ CIV3_RULE_TEST("ui_lists", "drop_list_slot_64", "0x00622280", test_drop_list_inp
 
 // A meeting of two people in a network game: the diplomacy screen with
 // the other person, and the offers each puts on the table as the received
-// messages of kind 0x24 put them (diplomacy_form_receive_put, which the
+// messages of kind 0x24 put them (DiplomacyForm::receive_put, which the
 // directip replay records). Then a received clear or withdraw. The two
 // people are those of the hotseat save; the receivers read nothing of the
 // network but the end of deals that a withdrawn peace sends.
@@ -383,7 +383,7 @@ h.load_save("saves/hotseat_vikings_3400bc.SAV");
 
 void test_network_offers(Harness& h) {
 	using C = DiplomacyForm::Category;
-	// At war only peace can be offered (diplomacy_form_assemble_tradable_items).
+	// At war only peace can be offered (DiplomacyForm::assemble_tradable_items).
 	// Peace put on the table, then taken back by the other person: a mutual
 	// offer withdrawn, which for peace ends the two parties' deals.
 	{
@@ -445,9 +445,9 @@ player(the_main_screen().screen_player)->make_peace(other);
 
 CIV3_RULE_TEST("ui_lists", "diplomacy_form_receive_clear", "0x0051bc80", test_network_offers);
 
-// Kind 0x5e (mp_send_clear_deal, sent by diplomacy_form_send_deal at
+// Kind 0x5e (mp_send_clear_deal, sent by DiplomacyForm::send_deal at
 // 0x0051c3cf) arrives while a diplomacy screen is open with a table, in a
-// meeting or not (diplomacy_form_do_diplomacy's argument).
+// meeting or not (DiplomacyForm::do_diplomacy's argument).
 void test_network_clear_deal(Harness& h) {
 	using C = DiplomacyForm::Category;
 	for (const auto& [name, meeting] : {std::pair{"without_meeting", 0}, std::pair{"in_meeting", 1}}) {

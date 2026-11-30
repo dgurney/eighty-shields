@@ -64,7 +64,7 @@ void move_to(Unit* u, int32_t x, int32_t y) {
 }
 
 // The handler of a kind, which takes the message as its view.
-template <auto Fn, class M> void hand(MpObject* self, MessageHead* m) { Fn(self, reinterpret_cast<M*>(m)); }
+template <auto Fn, class M> void hand(MpObject* self, MessageHead* m) { (self->*Fn)(reinterpret_cast<M*>(m)); }
 
 // The frame's locals whose addresses the switch passes on: the save's path
 // 0x17c below the entry esp (its `sub esp, 0x1c8` and four pushes), and the
@@ -100,114 +100,117 @@ void end_audience(MpObject* self) {
 
 } // namespace
 
-void handle_message(MpObject* self, MessageHead* m) {
-	civ3::FixedString<save_path_room> path{};
+} // namespace civ3::net
+
+void civ3::MpObject::handle_message(net::MessageHead* m) {
+	MpObject* self = this;
+	civ3::FixedString<net::save_path_room> path{};
 	switch (m->kind) {
-	case MessageKind::build_city: hand<receive_found_city, FoundCityMessage>(self, m); return;
-	case MessageKind::step: receive_step(self, m); return;
-	case MessageKind::battle: hand<receive_battle, BattleMessage>(self, m); return;
-	case MessageKind::unit_moved: {
-		Unit* u = civ3::find_unit(reinterpret_cast<UnitMovedMessage*>(m)->unit);
+	case net::MessageKind::build_city: net::hand<&MpObject::receive_found_city, net::FoundCityMessage>(self, m); return;
+	case net::MessageKind::step: self->MpObject::receive_step(m); return;
+	case net::MessageKind::battle: net::hand<&MpObject::receive_battle, net::BattleMessage>(self, m); return;
+	case net::MessageKind::unit_moved: {
+		Unit* u = civ3::find_unit(reinterpret_cast<net::UnitMovedMessage*>(m)->unit);
 		if (!u || u->battle()->get_opponent() != 0) return;
 		u->start_turn();
 		u->take_turn();
 		if (u->damage > 0 && mp_setup::the_mp_setup().game_type == 2 && !u->group_move)
-			send_unit_moved(self, u, 0);
+			self->MpObject::send_unit_moved(u, 0);
 		return;
 	}
-	case MessageKind::production: hand<receive_production, ProductionMessage>(self, m); return;
-	case MessageKind::unit_command: hand<receive_unit_command, UnitCommandMessage>(self, m); return;
-	case MessageKind::unit: hand<receive_unit, UnitMessage>(self, m); return;
-	case MessageKind::goals: hand<receive_goals, GoalsMessage>(self, m); return;
-	case MessageKind::work_tile: {
-		WorkTileMessage* w = reinterpret_cast<WorkTileMessage*>(m);
+	case net::MessageKind::production: net::hand<&MpObject::receive_production, net::ProductionMessage>(self, m); return;
+	case net::MessageKind::unit_command: net::hand<&MpObject::receive_unit_command, net::UnitCommandMessage>(self, m); return;
+	case net::MessageKind::unit: net::hand<&MpObject::receive_unit, net::UnitMessage>(self, m); return;
+	case net::MessageKind::goals: net::hand<&MpObject::receive_goals, net::GoalsMessage>(self, m); return;
+	case net::MessageKind::work_tile: {
+		net::WorkTileMessage* w = reinterpret_cast<net::WorkTileMessage*>(m);
 		City* city = civ3::find_city(w->city);
 		if (!city) return;
 		ui::city_toggle_tile(city, w->tile);
 		if (city->owner != civ3::the_main_screen().screen_player) return;
-		refresh_city_form();
+		net::refresh_city_form();
 		return;
 	}
-	case MessageKind::unit_wake: hand<receive_unit_wake, UnitWakeMessage>(self, m); return;
-	case MessageKind::go_to: hand<receive_go_to, GoToMessage>(self, m); return;
-	case MessageKind::rate_change: hand<receive_rate_change, RateChangeMessage>(self, m); return;
-	case MessageKind::queue_set: hand<receive_queue_set, QueueSetMessage>(self, m); return;
-	case MessageKind::city_name: {
-		CityNameMessage* n = reinterpret_cast<CityNameMessage*>(m);
+	case net::MessageKind::unit_wake: net::hand<&MpObject::receive_unit_wake, net::UnitWakeMessage>(self, m); return;
+	case net::MessageKind::go_to: net::hand<&MpObject::receive_go_to, net::GoToMessage>(self, m); return;
+	case net::MessageKind::rate_change: net::hand<&MpObject::receive_rate_change, net::RateChangeMessage>(self, m); return;
+	case net::MessageKind::queue_set: net::hand<&MpObject::receive_queue_set, net::QueueSetMessage>(self, m); return;
+	case net::MessageKind::city_name: {
+		net::CityNameMessage* n = reinterpret_cast<net::CityNameMessage*>(m);
 		City* city = civ3::find_city(n->city);
 		if (!city) return;
 		// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
-		city->name.assign_capped(n->name.data(), city_name_copied);
+		city->name.assign_capped(n->name.data(), net::city_name_copied);
 		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
 		return;
 	}
-	case MessageKind::unit_set_state: hand<receive_unit_set_state, UnitSetStateMessage>(self, m); return;
-	case MessageKind::hurry: {
-		HurryMessage* h = reinterpret_cast<HurryMessage*>(m);
+	case net::MessageKind::unit_set_state: net::hand<&MpObject::receive_unit_set_state, net::UnitSetStateMessage>(self, m); return;
+	case net::MessageKind::hurry: {
+		net::HurryMessage* h = reinterpret_cast<net::HurryMessage*>(m);
 		City* city = civ3::find_city(h->city);
 		if (!city) return;
 		city->pay_hurry(h->reason);
-		refresh_city_form();
+		net::refresh_city_form();
 		return;
 	}
-	case MessageKind::specialist_type: hand<receive_specialist_type, SpecialistTypeMessage>(self, m); return;
-	case MessageKind::end_audience: end_audience(self); return;
-	case MessageKind::accept_deal: hand<receive_accept_deal, AcceptDealMessage>(self, m); return;
-	case MessageKind::offer: hand<receive_offer, OfferMessage>(self, m); return;
-	case MessageKind::deal: hand<receive_deal, DealMessage>(self, m); return;
-	case MessageKind::espionage: hand<receive_espionage, EspionageMessage>(self, m); return;
-	case MessageKind::unit_target: hand<receive_unit_target, UnitTargetMessage>(self, m); return;
-	case MessageKind::unit_order: hand<receive_unit_order, BombardTileMessage>(self, m); return;
-	case MessageKind::save_game: {
-		SaveGameMessage* s = reinterpret_cast<SaveGameMessage*>(m);
-		save_path(path, s->name.view());
+	case net::MessageKind::specialist_type: net::hand<&MpObject::receive_specialist_type, net::SpecialistTypeMessage>(self, m); return;
+	case net::MessageKind::end_audience: net::end_audience(self); return;
+	case net::MessageKind::accept_deal: net::hand<&MpObject::receive_accept_deal, net::AcceptDealMessage>(self, m); return;
+	case net::MessageKind::offer: net::hand<&MpObject::receive_offer, net::OfferMessage>(self, m); return;
+	case net::MessageKind::deal: net::hand<&MpObject::receive_deal, net::DealMessage>(self, m); return;
+	case net::MessageKind::espionage: net::hand<&MpObject::receive_espionage, net::EspionageMessage>(self, m); return;
+	case net::MessageKind::unit_target: net::hand<&MpObject::receive_unit_target, net::UnitTargetMessage>(self, m); return;
+	case net::MessageKind::unit_order: net::hand<&MpObject::receive_unit_order, net::BombardTileMessage>(self, m); return;
+	case net::MessageKind::save_game: {
+		net::SaveGameMessage* s = reinterpret_cast<net::SaveGameMessage*>(m);
+		net::save_path(path, s->name.view());
 		save::save_game(path.ptr(), true, reinterpret_cast<const uint8_t*>(&s->guid));
 		return;
 	}
-	case MessageKind::start_revolution:
-		player(reinterpret_cast<StartRevolutionMessage*>(m)->player)->start_revolution();
+	case net::MessageKind::start_revolution:
+		player(reinterpret_cast<net::StartRevolutionMessage*>(m)->player)->start_revolution();
 		return;
-	case MessageKind::government: {
-		GovernmentMessage* g = reinterpret_cast<GovernmentMessage*>(m);
+	case net::MessageKind::government: {
+		net::GovernmentMessage* g = reinterpret_cast<net::GovernmentMessage*>(m);
 		player(g->player)->set_government(g->government);
 		return;
 	}
-	case MessageKind::city_restore_order:
-		if (City* city = civ3::find_city(reinterpret_cast<CityRestoreOrderMessage*>(m)->city)) city->restore_order();
+	case net::MessageKind::city_restore_order:
+		if (City* city = civ3::find_city(reinterpret_cast<net::CityRestoreOrderMessage*>(m)->city)) city->restore_order();
 		return;
-	case MessageKind::city_citizens: hand<receive_city_citizens, CityCitizensMessage>(self, m); return;
-	case MessageKind::city: {
-		City* city = civ3::find_city(reinterpret_cast<CityMessage*>(m)->city);
+	case net::MessageKind::city_citizens: net::hand<&MpObject::receive_city_citizens, net::CityCitizensMessage>(self, m); return;
+	case net::MessageKind::city: {
+		City* city = civ3::find_city(reinterpret_cast<net::CityMessage*>(m)->city);
 		if (!city) return;
 		city->do_upkeep();
 		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
-		send_city(self, city->id, 0);
+		self->MpObject::send_city(city->id, 0);
 		return;
 	}
-	case MessageKind::upgrade_all: {
-		UpgradeAllMessage* u = reinterpret_cast<UpgradeAllMessage*>(m);
+	case net::MessageKind::upgrade_all: {
+		net::UpgradeAllMessage* u = reinterpret_cast<net::UpgradeAllMessage*>(m);
 		civ3::net::player_upgrade_all(player(u->player), u->unit_type);
 		return;
 	}
-	case MessageKind::mobilization: {
-		MobilizationMessage* v = reinterpret_cast<MobilizationMessage*>(m);
+	case net::MessageKind::mobilization: {
+		net::MobilizationMessage* v = reinterpret_cast<net::MobilizationMessage*>(m);
 		Player* p = player(v->player);
 		p->mobilized = v->mobilized;
 		p->recompute_gains();
 		return;
 	}
-	case MessageKind::join: hand<receive_join, JoinMessage>(self, m); return;
-	case MessageKind::leave_group: {
-		LeaveGroupMessage* l = reinterpret_cast<LeaveGroupMessage*>(m);
+	case net::MessageKind::join: net::hand<&MpObject::receive_join, net::JoinMessage>(self, m); return;
+	case net::MessageKind::leave_group: {
+		net::LeaveGroupMessage* l = reinterpret_cast<net::LeaveGroupMessage*>(m);
 		Unit* u = civ3::find_unit(l->unit);
 		if (!u || !u->group_move) return;
-		move_to(u, l->x, l->y);
+		net::move_to(u, l->x, l->y);
 		u->leave_group();
 		return;
 	}
-	case MessageKind::governor: {
-		GovernorMessage* g = reinterpret_cast<GovernorMessage*>(m);
-		// Its two arrays copied into the frame, as governor_apply takes them.
+	case net::MessageKind::governor: {
+		net::GovernorMessage* g = reinterpret_cast<net::GovernorMessage*>(m);
+		// Its two arrays copied into the frame, as Governor::apply takes them.
 		int32_t general_storage[14]{};
 		auto&& general = general_storage;
 		int32_t production_storage[30]{};
@@ -217,77 +220,77 @@ void handle_message(MpObject* self, MessageHead* m) {
 		the_governor().apply(g->city, g->player, static_cast<int32_t*>(general), static_cast<int32_t*>(production));
 		return;
 	}
-	case MessageKind::air_action: hand<receive_air_action, AirActionMessage>(self, m); return;
-	case MessageKind::relation: {
-		RelationMessage* r = reinterpret_cast<RelationMessage*>(m);
+	case net::MessageKind::air_action: net::hand<&MpObject::receive_air_action, net::AirActionMessage>(self, m); return;
+	case net::MessageKind::relation: {
+		net::RelationMessage* r = reinterpret_cast<net::RelationMessage*>(m);
 		player(r->from)->set_relation(static_cast<uint32_t>(r->to), static_cast<uint32_t>(r->which), r->value);
 		return;
 	}
-	case MessageKind::end_deals: hand<receive_end_deals, EndDealsMessage>(self, m); return;
-	case MessageKind::war: {
-		WarMessage* w = reinterpret_cast<WarMessage*>(m);
+	case net::MessageKind::end_deals: net::hand<&MpObject::receive_end_deals, net::EndDealsMessage>(self, m); return;
+	case net::MessageKind::war: {
+		net::WarMessage* w = reinterpret_cast<net::WarMessage*>(m);
 		player(w->player)->declare_war(w->other, 0);
 		return;
 	}
-	case MessageKind::bounce_trespassers: {
-		BounceTrespassersMessage* b = reinterpret_cast<BounceTrespassersMessage*>(m);
+	case net::MessageKind::bounce_trespassers: {
+		net::BounceTrespassersMessage* b = reinterpret_cast<net::BounceTrespassersMessage*>(m);
 		player(b->player)->bounce_trespassers(b->other);
 		player(b->other)->unknown_db0[b->player] = 0;
 		return;
 	}
-	case MessageKind::create_unit: {
-		CreateUnitMessage* u = reinterpret_cast<CreateUnitMessage*>(m);
+	case net::MessageKind::create_unit: {
+		net::CreateUnitMessage* u = reinterpret_cast<net::CreateUnitMessage*>(m);
 		MainScreen* screen = &the_main_screen();
 		screen->set_debug_unit(u->player, u->type, u->experience);
 		screen->create_unit(u->x, u->y);
 		keep_cursor() = 1;
 		return;
 	}
-	case MessageKind::unit_action: {
-		UnitActionMessage* a = reinterpret_cast<UnitActionMessage*>(m);
+	case net::MessageKind::unit_action: {
+		net::UnitActionMessage* a = reinterpret_cast<net::UnitActionMessage*>(m);
 		Unit* u = civ3::find_unit(a->unit);
 		if (!u) return;
 		const uint32_t now = platform::timer::milliseconds();
-		queue_animation(self, u, a->unknown_34, a->other, a->flag, a->action, a->x, a->y, a->flag_b, now, a->target);
+		self->MpObject::queue_animation(u, a->unknown_34, a->other, a->flag, a->action, a->x, a->y, a->flag_b, now, a->target);
 		return;
 	}
-	case MessageKind::step_delay: {
+	case net::MessageKind::step_delay: {
 		const int32_t type = mp_setup::the_mp_setup().game_type;
-		const int32_t who = reinterpret_cast<StepDelayMessage*>(m)->player;
+		const int32_t who = reinterpret_cast<net::StepDelayMessage*>(m)->player;
 		if (type == 1) {
 			const int32_t step = self->step;
 			the_mp_object().turn_player = who;
 			self->progress_from = step;
-			const int32_t interval = civ3::net::step_interval(self, 0);
+			const int32_t interval = self->MpObject::step_interval(0);
 			self->progress_to = static_cast<int32_t>(static_cast<uint32_t>(step) + static_cast<uint32_t>(interval) * 2);
 		} else if (type == 0) {
 			the_mp_object().turn_done[who] = 1;
 		}
 		return;
 	}
-	case MessageKind::despawn: {
-		DespawnMessage* x = reinterpret_cast<DespawnMessage*>(m);
+	case net::MessageKind::despawn: {
+		net::DespawnMessage* x = reinterpret_cast<net::DespawnMessage*>(m);
 		Unit* u = civ3::find_unit(x->unit);
 		if (!u || !the_map().in_bounds(u->x, u->y)) return;
-		forget_unit(self, u->id);
+		self->MpObject::forget_unit(u->id);
 		u->despawn(x->player, x->count_loss != 0, x->lose_aircraft_passengers != 0, x->keep_landmass != 0, x->keep_landmass_too != 0, false, false);
 		return;
 	}
-	case MessageKind::abandon_city: hand<receive_abandon_city, AbandonCityMessage>(self, m); return;
-	case MessageKind::fortify_all: {
-		FortifyAllMessage* f = reinterpret_cast<FortifyAllMessage*>(m);
-		if (Unit* u = civ3::find_unit(f->unit)) move_to(u, f->x, f->y);
+	case net::MessageKind::abandon_city: net::hand<&MpObject::receive_abandon_city, net::AbandonCityMessage>(self, m); return;
+	case net::MessageKind::fortify_all: {
+		net::FortifyAllMessage* f = reinterpret_cast<net::FortifyAllMessage*>(m);
+		if (Unit* u = civ3::find_unit(f->unit)) net::move_to(u, f->x, f->y);
 		the_main_screen().fortify_all(f->unit);
 		return;
 	}
-	case MessageKind::wake_all: {
-		WakeAllMessage* w = reinterpret_cast<WakeAllMessage*>(m);
-		if (Unit* u = civ3::find_unit(w->unit)) move_to(u, w->x, w->y);
+	case net::MessageKind::wake_all: {
+		net::WakeAllMessage* w = reinterpret_cast<net::WakeAllMessage*>(m);
+		if (Unit* u = civ3::find_unit(w->unit)) net::move_to(u, w->x, w->y);
 		the_main_screen().wake_all(w->unit);
 		return;
 	}
-	case MessageKind::unit_name: {
-		UnitNameMessage* n = reinterpret_cast<UnitNameMessage*>(m);
+	case net::MessageKind::unit_name: {
+		net::UnitNameMessage* n = reinterpret_cast<net::UnitNameMessage*>(m);
 		Unit* u = civ3::find_unit(n->unit);
 		if (!u) return;
 		// The sender's rename field takes 0x38 characters.
@@ -295,8 +298,8 @@ void handle_message(MpObject* self, MessageHead* m) {
 		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
 		return;
 	}
-	case MessageKind::city_rally: {
-		CityRallyMessage* r = reinterpret_cast<CityRallyMessage*>(m);
+	case net::MessageKind::city_rally: {
+		net::CityRallyMessage* r = reinterpret_cast<net::CityRallyMessage*>(m);
 		City* city = civ3::find_city(r->city);
 		if (!city) return;
 		// The tile's words, sign-extended (0x004701df, 0x004701ea).
@@ -304,57 +307,55 @@ void handle_message(MpObject* self, MessageHead* m) {
 		city->rally_y = int32_t{static_cast<int16_t>(r->y)};
 		return;
 	}
-	case MessageKind::sell_improvement: {
-		SellImprovementMessage* s = reinterpret_cast<SellImprovementMessage*>(m);
+	case net::MessageKind::sell_improvement: {
+		net::SellImprovementMessage* s = reinterpret_cast<net::SellImprovementMessage*>(m);
 		if (City* city = civ3::find_city(s->city))
 			city->sell_improvement(s->building, uint32_t{s->set_status});
 		return;
 	}
-	case MessageKind::defensive_bombard: hand<receive_defensive_bombard, DefensiveBombardMessage>(self, m); return;
-	case MessageKind::nuke: hand<receive_nuke, NukeMessage>(self, m); return;
-	case MessageKind::missile_tile: hand<receive_missile_tile, MissileTileMessage>(self, m); return;
-	case MessageKind::missile_bombard: {
-		MissileBombardMessage* b = reinterpret_cast<MissileBombardMessage*>(m);
+	case net::MessageKind::defensive_bombard: net::hand<&MpObject::receive_defensive_bombard, net::DefensiveBombardMessage>(self, m); return;
+	case net::MessageKind::nuke: net::hand<&MpObject::receive_nuke, net::NukeMessage>(self, m); return;
+	case net::MessageKind::missile_tile: net::hand<&MpObject::receive_missile_tile, net::MissileTileMessage>(self, m); return;
+	case net::MessageKind::missile_bombard: {
+		net::MissileBombardMessage* b = reinterpret_cast<net::MissileBombardMessage*>(m);
 		if (Unit* u = civ3::find_unit(b->unit)) the_fighter().missile_bombard(u, b->direction);
 		return;
 	}
-	case MessageKind::interception: hand<receive_interception, InterceptionMessage>(self, m); return;
-	case MessageKind::intercepted: hand<receive_intercepted, InterceptedMessage>(self, m); return;
-	case MessageKind::air_bombard: hand<receive_air_bombard, AirBombardMessage>(self, m); return;
-	case MessageKind::airdrop: hand<receive_airdrop, AirdropMessage>(self, m); return;
-	case MessageKind::queue_add: hand<receive_queue_add, QueueAddMessage>(self, m); return;
-	case MessageKind::expression: hand<receive_expression, ExpressionMessage>(self, m); return;
-	case MessageKind::clear_queue: hand<receive_clear_queue, ClearQueueMessage>(self, m); return;
-	case MessageKind::preferences: hand<receive_preferences, PreferencesMessage>(self, m); return;
-	case MessageKind::un_election: hand<receive_un_election, UnElectionMessage>(self, m); return;
-	case MessageKind::un_vote: hand<receive_un_vote, UnVoteMessage>(self, m); return;
-	case MessageKind::wake_transported: hand<receive_wake_transported, WakeTransportedMessage>(self, m); return;
-	case MessageKind::run_game: hand<receive_run_game, RunGameMessage>(self, m); return;
-	case MessageKind::city_owner: hand<receive_city_owner, CityOwnerMessage>(self, m); return;
-	case MessageKind::interval: self->interval = reinterpret_cast<IntervalMessage*>(m)->interval; return;
-	case MessageKind::research: hand<receive_research, ResearchMessage>(self, m); return;
-	case MessageKind::capture: hand<receive_capture, CaptureMessage>(self, m); return;
-	case MessageKind::unlock_technology: hand<receive_unlock_technology, UnlockTechnologyMessage>(self, m); return;
-	case MessageKind::clear_deal: receive_clear_deal(self, m); return;
-	case MessageKind::check_elimination: hand<receive_check_elimination, CheckEliminationMessage>(self, m); return;
-	case MessageKind::diplomacy: hand<receive_diplomacy, DiplomacyMessage>(self, m); return;
-	case MessageKind::pillage: hand<receive_pillage, PillageMessage>(self, m); return;
-	case MessageKind::palace: hand<receive_palace, PalaceMessage>(self, m); return;
-	case MessageKind::unit_experience: hand<receive_unit_experience, UnitExperienceMessage>(self, m); return;
-	case MessageKind::unit_status: hand<receive_unit_status, UnitStatusMessage>(self, m); return;
-	case MessageKind::spaceship_choice: hand<receive_spaceship_choice, SpaceshipChoiceMessage>(self, m); return;
-	case MessageKind::attack: hand<receive_attack, AttackMessage>(self, m); return;
-	case MessageKind::end_deal_item: hand<receive_end_deal_item, EndDealItemMessage>(self, m); return;
-	case MessageKind::request_end: receive_request_end(self, m); return;
-	case MessageKind::capture_city: hand<receive_capture_city, CaptureCityMessage>(self, m); return;
-	case MessageKind::contacts: hand<receive_contacts, ContactsMessage>(self, m); return;
-	case MessageKind::teleport: civ3::engine::engine_noop_argument(m); return;
-	case MessageKind::landmass_rally: hand<receive_landmass_rally, LandmassRallyMessage>(self, m); return;
-	case MessageKind::alliance_peace: hand<receive_alliance_peace, AlliancePeaceMessage>(self, m); return;
-	case MessageKind::rebase: hand<receive_rebase, RebaseMessage>(self, m); return;
+	case net::MessageKind::interception: net::hand<&MpObject::receive_interception, net::InterceptionMessage>(self, m); return;
+	case net::MessageKind::intercepted: net::hand<&MpObject::receive_intercepted, net::InterceptedMessage>(self, m); return;
+	case net::MessageKind::air_bombard: net::hand<&MpObject::receive_air_bombard, net::AirBombardMessage>(self, m); return;
+	case net::MessageKind::airdrop: net::hand<&MpObject::receive_airdrop, net::AirdropMessage>(self, m); return;
+	case net::MessageKind::queue_add: net::hand<&MpObject::receive_queue_add, net::QueueAddMessage>(self, m); return;
+	case net::MessageKind::expression: net::hand<&MpObject::receive_expression, net::ExpressionMessage>(self, m); return;
+	case net::MessageKind::clear_queue: net::hand<&MpObject::receive_clear_queue, net::ClearQueueMessage>(self, m); return;
+	case net::MessageKind::preferences: net::hand<&MpObject::receive_preferences, net::PreferencesMessage>(self, m); return;
+	case net::MessageKind::un_election: net::hand<&MpObject::receive_un_election, net::UnElectionMessage>(self, m); return;
+	case net::MessageKind::un_vote: net::hand<&MpObject::receive_un_vote, net::UnVoteMessage>(self, m); return;
+	case net::MessageKind::wake_transported: net::hand<&MpObject::receive_wake_transported, net::WakeTransportedMessage>(self, m); return;
+	case net::MessageKind::run_game: net::hand<&MpObject::receive_run_game, net::RunGameMessage>(self, m); return;
+	case net::MessageKind::city_owner: net::hand<&MpObject::receive_city_owner, net::CityOwnerMessage>(self, m); return;
+	case net::MessageKind::interval: self->interval = reinterpret_cast<net::IntervalMessage*>(m)->interval; return;
+	case net::MessageKind::research: net::hand<&MpObject::receive_research, net::ResearchMessage>(self, m); return;
+	case net::MessageKind::capture: net::hand<&MpObject::receive_capture, net::CaptureMessage>(self, m); return;
+	case net::MessageKind::unlock_technology: net::hand<&MpObject::receive_unlock_technology, net::UnlockTechnologyMessage>(self, m); return;
+	case net::MessageKind::clear_deal: self->MpObject::receive_clear_deal(m); return;
+	case net::MessageKind::check_elimination: net::hand<&MpObject::receive_check_elimination, net::CheckEliminationMessage>(self, m); return;
+	case net::MessageKind::diplomacy: net::hand<&MpObject::receive_diplomacy, net::DiplomacyMessage>(self, m); return;
+	case net::MessageKind::pillage: net::hand<&MpObject::receive_pillage, net::PillageMessage>(self, m); return;
+	case net::MessageKind::palace: net::hand<&MpObject::receive_palace, net::PalaceMessage>(self, m); return;
+	case net::MessageKind::unit_experience: net::hand<&MpObject::receive_unit_experience, net::UnitExperienceMessage>(self, m); return;
+	case net::MessageKind::unit_status: net::hand<&MpObject::receive_unit_status, net::UnitStatusMessage>(self, m); return;
+	case net::MessageKind::spaceship_choice: net::hand<&MpObject::receive_spaceship_choice, net::SpaceshipChoiceMessage>(self, m); return;
+	case net::MessageKind::attack: net::hand<&MpObject::receive_attack, net::AttackMessage>(self, m); return;
+	case net::MessageKind::end_deal_item: net::hand<&MpObject::receive_end_deal_item, net::EndDealItemMessage>(self, m); return;
+	case net::MessageKind::request_end: self->MpObject::receive_request_end(m); return;
+	case net::MessageKind::capture_city: net::hand<&MpObject::receive_capture_city, net::CaptureCityMessage>(self, m); return;
+	case net::MessageKind::contacts: net::hand<&MpObject::receive_contacts, net::ContactsMessage>(self, m); return;
+	case net::MessageKind::teleport: civ3::engine::engine_noop_argument(m); return;
+	case net::MessageKind::landmass_rally: net::hand<&MpObject::receive_landmass_rally, net::LandmassRallyMessage>(self, m); return;
+	case net::MessageKind::alliance_peace: net::hand<&MpObject::receive_alliance_peace, net::AlliancePeaceMessage>(self, m); return;
+	case net::MessageKind::rebase: net::hand<&MpObject::receive_rebase, net::RebaseMessage>(self, m); return;
 	default: return;
 	}
 }
-
-} // namespace civ3::net
 

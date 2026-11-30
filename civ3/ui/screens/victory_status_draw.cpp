@@ -44,7 +44,7 @@ CIV3_GLOBAL(victory_row_count, victory_status_count, int32_t);
 
 using namespace victory_text;
 
-// The colour of the text, black, with no shadow (surface_set_style0's).
+// The colour of the text, black, with no shadow (Surface::set_style0's).
 constexpr uint32_t black = 0x80000000u;
 
 // The background's place: the screen's middle less the art's, each halved

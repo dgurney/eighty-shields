@@ -935,7 +935,7 @@ void mp_send_spaceship_choice(MpObject* self, int32_t city, int32_t from, int32_
 	constexpr uint32_t depth = 0x48;
 	net::SpaceshipChoiceMessage message_storage{};
 	net::SpaceshipChoiceMessage* message = &message_storage;
-	net::message_make(&message->head, net::SpaceshipChoiceMessage::kind, depth, 0u, int32_t{net::to_all});
+	message->head.MessageHead::make(net::SpaceshipChoiceMessage::kind, depth, 0u, int32_t{net::to_all});
 	message->city = city;
 	message->other = from;
 	message->entry = slot;

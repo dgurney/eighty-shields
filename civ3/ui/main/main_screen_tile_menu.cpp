@@ -56,7 +56,7 @@ Unit* container_of(Unit* u) { return find_unit(&the_unit_list(), u->container); 
 // a battle goes on at its tile.
 bool in_battle(Unit* u) {
 	if (find_unit(&the_unit_list(), u->opponent)) return true;
-	return net::check_current_combat(&the_mp_object(), u->x, u->y);
+	return the_mp_object().MpObject::check_current_combat(u->x, u->y);
 }
 
 // The units of a tile walked from its first, the walk's cursor at `next`,
@@ -118,7 +118,7 @@ void civ3::MainScreen::wake_all(int32_t of) {
 			if (!u->state || u->container != -1) return true;
 			if (ui::in_battle(u)) return false;
 			u->activate();
-			net::send_unit_moved(&the_mp_object(), u, u->id + ui::moved_code);
+			the_mp_object().MpObject::send_unit_moved(u, u->id + ui::moved_code);
 		} else if (u->owner == self->screen_player && u->state && u->container == -1) {
 			u->select();
 		}
@@ -143,9 +143,9 @@ void civ3::MainScreen::fortify_all(int32_t of) {
 			// The animation's time, taken with -1 already pushed as its last
 			// argument, as the original has it.
 			const uint32_t now = platform::timer::milliseconds();
-			net::queue_animation(&the_mp_object(), u, ui::fortify_animation, -1, uint8_t{0}, -1, -1, -1, uint8_t{0}, now, -1);
+			the_mp_object().MpObject::queue_animation(u, ui::fortify_animation, -1, uint8_t{0}, -1, -1, -1, uint8_t{0}, now, -1);
 			u->set_state(ui::fortified);
-			net::send_unit_moved(&the_mp_object(), u, u->id + ui::moved_code);
+			the_mp_object().MpObject::send_unit_moved(u, u->id + ui::moved_code);
 			if (u == civ3::the_main_screen().current_unit_holder.current_unit)
 				civ3::the_main_screen().select_unit(nullptr, 0);
 		} else if (u->owner == self->screen_player && u->state == ui::no_orders) {

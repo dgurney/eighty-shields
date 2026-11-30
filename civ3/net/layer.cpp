@@ -329,7 +329,7 @@ void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 	m->buffer = handle;
 	m->label = contexts[p];
 	net_globals::received_lock().lock();
-	received_push(block);
+	block->MessageHead::push_received();
 	net_globals::received_lock().unlock();
 }
 
@@ -415,7 +415,14 @@ pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 
 } // namespace
 
-void forget_host(HostEntry* entry) { session().found.erase(entry); }
+} // namespace civ3::net
+
+void civ3::net::HostEntry::forget() {
+	HostEntry* entry = this;
+	session().found.erase(entry);
+}
+
+namespace civ3::net {
 
 // ---------------------------------------------------------------- the start and the close
 
@@ -559,7 +566,10 @@ uint32_t cancel_connect() {
 
 // ---------------------------------------------------------------- the messages
 
-void layer_send(MessageHead* message) {
+} // namespace civ3::net
+
+void civ3::net::MessageHead::send() {
+	MessageHead* message = this;
 	const uint32_t size = message->size;
 	const uint32_t sent = mp_messages_sent() + 1;
 	mp_messages_sent() = sent;
@@ -582,7 +592,8 @@ void layer_send(MessageHead* message) {
 	}
 }
 
-uint32_t message_return(MessageHead* message) {
+uint32_t civ3::net::MessageHead::give_back() {
+	MessageHead* message = this;
 	Session& s = session();
 	if (!s.started) return hr::uninitialized;
 	const auto it = s.buffers.find(static_cast<MessageHead*>(message)->buffer);
@@ -591,6 +602,4 @@ uint32_t message_return(MessageHead* message) {
 	s.buffers.erase(it);
 	return 0;
 }
-
-} // namespace civ3::net
 

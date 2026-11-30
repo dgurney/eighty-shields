@@ -190,7 +190,7 @@ struct TileBase {
 	// Clearing a road clears the railroad too.
 	virtual void clear_flags(int32_t, uint32_t, int32_t, int32_t);
 	virtual int32_t get_art();
-	// The renderer forwards the whole result to the camp slot (map_renderer_draw_buildings).
+	// The renderer forwards the whole result to the camp slot (MapRenderer::draw_buildings).
 	virtual uint32_t get_barbarian_tribe();
 	virtual int16_t get_building();
 	// city_dword forwards the upper bytes with its answer in al (ai_units.cpp).
@@ -559,10 +559,6 @@ struct MapBase {
 	static constexpr uint32_t wraps_x = 1u << 0;
 	static constexpr uint32_t wraps_y = 1u << 1;
 
-	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
-	// past the fields above, the global map_renderer of the scenario's
-	// map.
-
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {
 		// (count) -> bool in al: the map's tiles made for `count`
@@ -709,6 +705,9 @@ struct Map : MapBase, WorldRecord {
 	LandmassList landmasses;    // 0x218
 	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
 	uint8_t pad5[0x234 - 0x232];
+	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
+	// past the fields above, the global map_renderer of the scenario's
+	// map.
 	MapRendererStorage renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
 	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
 	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,

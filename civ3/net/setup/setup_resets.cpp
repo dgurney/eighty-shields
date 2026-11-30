@@ -12,9 +12,8 @@
 #include "platform/timer.h"
 #include "civ3/game/state.h"
 
-namespace civ3::net {
-
-void reset_players(MpPlayers* self) {
+void civ3::MpPlayers::reset() {
+	MpPlayers* self = this;
 	self->gos = 0;
 	self->unknown_04 = -1;
 	self->unknown_08 = -1;
@@ -26,8 +25,6 @@ void reset_players(MpPlayers* self) {
 	// (0x00467d20).
 	for (uint32_t k = 0; k < 9; ++k) self->turn_ended[k] = 0;
 }
-
-} // namespace civ3::net
 
 void civ3::MpSession::clear_player_records() {
 	for (uint32_t k = 0; k < mp_player::all; ++k) mp_player::record(k)->reset();

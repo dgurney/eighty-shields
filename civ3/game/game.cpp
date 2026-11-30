@@ -114,11 +114,11 @@ void civ3::Game::ai_diplomacy() {
 	Game* g = &the_game();
 	int32_t last = g->last_player;
 	const int32_t turn = g->turn;
-	if (last == 0 || (turn == INT32_MIN && last == -1)) divide_error("game_ai_diplomacy");
+	if (last == 0 || (turn == INT32_MIN && last == -1)) divide_error("Game::ai_diplomacy");
 	const int32_t start = turn % last;
 	for (int32_t i = 0; i < last; ++i) {
 		const int32_t sum = static_cast<int32_t>(static_cast<uint32_t>(i) + static_cast<uint32_t>(start));
-		if (sum == INT32_MIN && last == -1) divide_error("game_ai_diplomacy");
+		if (sum == INT32_MIN && last == -1) divide_error("Game::ai_diplomacy");
 		Player* p = &the_players()[sum % last + 1];
 		const uint32_t bit = 1u << (static_cast<uint32_t>(p->id) & 31);
 		if ((g->player_bits & bit) && !(g->human_players & bit)) {

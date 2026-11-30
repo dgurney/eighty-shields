@@ -627,7 +627,7 @@ void civ3::game::game_start_single() {
 		if (!has_trait(t)) continue;
 		civ3::temp_append(::civ3::source_literals::str_link_open.ptr());
 		any_trait = true;
-		append_trait_name(civ3::the_scenario().flavors, t);
+		civ3::the_scenario().flavors->Flavors::append_trait_name(t);
 		civ3::temp_append(::civ3::source_literals::str_link_equals.ptr());
 		civ3::temp_append(::source_literals::str_gcon_strengths.ptr());
 		civ3::temp_append(::civ3::source_literals::str_link_close.ptr());
@@ -725,7 +725,7 @@ void civ3::game::save_version_reset() {
 // append_trait_name(trait): the trait's name (its label, through the text
 // buffer's check) appended to the temporary string. Its callers' ecx is
 // the scenario's flavours, which it does not read.
-void civ3::game::append_trait_name(biq::Flavors*, int32_t trait) {
+void civ3::biq::Flavors::append_trait_name(int32_t trait) {
 	const uint32_t label = civ3::labels::traits / sizeof(uint32_t) + static_cast<uint32_t>(trait);
 	civ3::temp_append(civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>(label)]));
 }

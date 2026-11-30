@@ -75,7 +75,7 @@ void civ3::Fighter::finish_air_combat(Unit* interceptor, Unit* bomber, int32_t, 
 	Unit* loser = won ? bomber : interceptor;
 	winner->score_kill(loser, false);
 	if (civ3::net::is_multiplayer())
-		net::despawn(&the_mp_object(), loser->id, winner->owner, 0, 1, 0, 0);
+		the_mp_object().MpObject::despawn(loser->id, winner->owner, 0, 1, 0, 0);
 	else
 		loser->despawn(winner->owner, false, true, false, false, false, false);
 }
@@ -109,7 +109,7 @@ void civ3::Fighter::air_combat(Unit* interceptor, Unit* bomber, int32_t x, int32
 		const uint32_t id = civ3::player(owner)->id;
 		if (the_game().human_players & (1u << (id & 31))) return;
 	}
-	net::send_unit_action(&the_mp_object(), interceptor->id, 0, ~0u, won, 6, x, y, 0, bomber->id);
+	the_mp_object().MpObject::send_unit_action(interceptor->id, 0, ~0u, won, 6, x, y, 0, bomber->id);
 }
 
 int32_t civ3::Fighter::eval_tile_vulnerability(Unit* attacker, int32_t x, int32_t y) {

@@ -314,7 +314,7 @@ void civ3::Espionage::steal_tech() {
 			static_cast<uint32_t>(civ3::player(e->owner)->best_tech_from(victim)));
 		if (tech == -1) return;
 		if (civ3::net::is_multiplayer())
-			net::unlock_technology(&the_mp_object(), e->owner, tech, 0, 1, 1);
+			the_mp_object().MpObject::unlock_technology(e->owner, tech, 0, 1, 1);
 		else
 			civ3::player(e->owner)->unlock_technology(tech, 0, 1, 1);
 		return;
@@ -413,7 +413,7 @@ void civ3::Espionage::steal_plans() {
 		key_exposed(e, plans_exposed, exposed);
 		const int32_t victim = city->owner;
 		if (civ3::net::is_multiplayer() && (civ3::game::player_is_human(civ3::player(e->owner)->id) || civ3::game::player_is_human(civ3::player(victim)->id)))
-			net::send_diplomacy(&the_mp_object(), e->owner, victim, mp_contact_plans, 0);
+			the_mp_object().MpObject::send_diplomacy(e->owner, victim, mp_contact_plans, 0);
 		else
 			civ3::player(e->owner)->contact[victim] |= contact_plans;
 	} else if (e->owner == civ3::game::the_interface().screen_player()) {
@@ -464,7 +464,7 @@ void civ3::Espionage::spread_propaganda() {
 		if (draw(percent) < chance) ++won;
 	}
 	const int32_t size = city->population.size;
-	if (size == 0 || (won * 100 == INT32_MIN && size == -1)) divide_error("espionage_spread_propaganda");
+	if (size == 0 || (won * 100 == INT32_MIN && size == -1)) divide_error("Espionage::spread_propaganda");
 	const bool captured = (won * 100) / size >= propaganda_share;
 	const auto unhappy = [&] {
 		city->propaganda_unhappy = city->propaganda_unhappy > won ? int32_t{city->propaganda_unhappy} : won;

@@ -48,7 +48,7 @@ inline constexpr uint32_t tile_array_header = offsetof(MapViewTileArray, first);
 // screen, the one shown (one of its own), its pixels' points and its
 // tiles' records, and its size in pixels.
 struct MapView {
-	// The surface it is drawn on, the main interface's (map_view_lay_out
+	// The surface it is drawn on, the main interface's (MapView::lay_out
 	// sets it, for the advisors' view too).
 	Surface* target;             // 0x00
 	Surface* shown;              // 0x04, the surface whose pixels are drawn: one of its own
@@ -64,7 +64,7 @@ struct MapView {
 	// with its count the dword before it.
 	MapViewTile* tiles;    // 0x844
 	int32_t tile_pixels;               // 0x848, its width over the map's: the pixels across of a tile
-	// The map's width over its height, whole (map_view_lay_out's), and the
+	// The map's width over its height, whole (MapView::lay_out's), and the
 	// size it was laid out at, of which its own (width, height) is the
 	// part the map's shape fills.
 	int32_t aspect;                    // 0x84c
@@ -73,7 +73,7 @@ struct MapView {
 	Surface drawn;              // 0x858, a Surface
 	int32_t width;                     // 0xb10
 	int32_t height;                    // 0xb14
-	int32_t laid_out;                  // 0xb18, 1 once map_view_lay_out ran
+	int32_t laid_out;                  // 0xb18, 1 once MapView::lay_out ran
 	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,
 	            width, height, laid_out)
 
@@ -96,13 +96,13 @@ struct MapView {
 	// `draw` its territory and tiles drawn.
 	void lay_out(int32_t width, int32_t height, uint8_t draw);
 	// (0x005784c0) Its four surfaces made at its size and its pixels listed by
-	// their tiles: as map_view_update, but for the territory and the tiles.
+	// their tiles: as MapView::update, but for the territory and the tiles.
 	void make_surfaces();
 	// A city's mark at its tile's place: a square of white pixels on the
 	// territory's surface, copied to the drawn one where the territory shows.
 	void draw_city(MapViewTile* tile);
 	// A city's mark on the replay's map view at tile (tx, ty): as
-	// map_view_draw_city, looking up the tile record from its coordinates and
+	// MapView::draw_city, looking up the tile record from its coordinates and
 	// checking every pixel of the square against the territory surface's size.
 	void mark_city(int32_t tx, int32_t ty);
 	// The owned tiles' territory drawn in their owners' colours.
@@ -110,7 +110,7 @@ struct MapView {
 	// (0x0057ad70) The view put on `target` in `box`, its left or top moved in
 	// by half the margin its map's shape leaves (its place): where it was laid
 	// out since it was last drawn, the tiles of the main screen's list to redraw
-	// (map_list) that are dirty presented as map_view_redraw_tiles presents
+	// (map_list) that are dirty presented as MapView::redraw_tiles presents
 	// them; its explored tiles (the drawn surface) copied there, or with
 	// map_view_draw_whole or the debug bit that shows everything its shown
 	// surface whole; and but with map_view_no_view_box, the box of the main
@@ -143,7 +143,7 @@ uint32_t minimap_draw(Surface* surface, int32_t width, int32_t height);
 // (0x005784a0) A tile record made: its vector empty, its allocator 0.
 MapViewTile* map_view_tile_construct(MapViewTile* self);
 
-// What map_view_draw is asked: no box of the main screen's view, and the
+// What MapView::draw is asked: no box of the main screen's view, and the
 // surface shown whole rather than its explored tiles.
 inline constexpr uint32_t map_view_no_view_box = 0x1, map_view_draw_whole = 0x10;
 // (0x00553780) The rectangle made smaller by dx at its sides and dy above and

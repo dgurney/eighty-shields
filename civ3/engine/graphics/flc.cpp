@@ -68,7 +68,7 @@ bool direction_of(FlcHeader* header, int32_t& direction, int32_t& frame) {
 			if (mask & 1u << (i & 31)) ++below;
 		direction = below;
 	} else {
-		if (!header->directions) civ3::divide_error("flc_decode_frame");
+		if (!header->directions) civ3::divide_error("Flc::decode_frame");
 		direction %= static_cast<int32_t>(header->directions);
 	}
 	return true;
@@ -502,7 +502,7 @@ civ3::Sprite* civ3::Flc::decode_frame(uint32_t direction_index, uint32_t frame_i
 	if (!flc->header) return nullptr;
 	FlcHeader* header = flc->header;
 	if (!direction_of(header, direction, frame)) return nullptr;
-	if (!header->frames_per_direction) civ3::divide_error("flc_decode_frame");
+	if (!header->frames_per_direction) civ3::divide_error("Flc::decode_frame");
 	const int32_t wanted = frame % static_cast<int32_t>(header->frames_per_direction);
 	if (player->direction != direction) {
 		player->direction = direction;

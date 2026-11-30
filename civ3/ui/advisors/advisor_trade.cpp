@@ -1143,7 +1143,7 @@ void civ3::TradeAdvisor::destruct() {
 	ui::destruct_advisor_base(static_cast<Advisor*>(self));
 }
 
-// The trade advisor's words' parameters (trade_advisor_advice): each counts
+// The trade advisor's words' parameters (AdvisorWords::trade_advice): each counts
 // what it speaks of, and of those names the one that rand picks (among the
 // count's low 16 bits). Their `this` is the trade advisor, which they do
 // not read.

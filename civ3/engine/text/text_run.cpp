@@ -151,7 +151,7 @@ uint32_t civ3::Surface::draw_plain_text(const char* input_text, int32_t x, int32
 // their top at y, read with the surface's markup where it has it (each
 // plain piece by draw_plain_text); the x after it.
 //
-// The marks are those that measuring (surface_text_width_n) reads, and
+// The marks are those that measuring (Surface::text_width_n) reads, and
 // drawing keeps what they mark besides: each `$LINK<` counts a link (past
 // 0x28, a warning box), whose target after `=` up to `>` is kept as a
 // number where it starts with a digit, else as a name copied into the heap,

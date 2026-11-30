@@ -115,7 +115,7 @@ inline bool shown(VictoryStatus* self, int32_t p) {
 	return self->game_over || p == sp || (civ3::player(sp)->contact[p] & 1);
 }
 
-// A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
+// A label's text, as StringPool::check_ptr gives it (the buffer's own, its
 // start, or none).
 inline char* label_text(uint32_t offset) {
 	const char* const line = text_labels()[static_cast<int32_t>(offset / ::civ3::labels::original_pointer_size)];

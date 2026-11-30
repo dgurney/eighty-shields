@@ -26,7 +26,9 @@ namespace {
 
 } // namespace
 
-void receive_rate_change(MpObject*, RateChangeMessage* message) {
+} // namespace civ3::net
+
+void civ3::MpObject::receive_rate_change(net::RateChangeMessage* message) {
 	const int32_t p = message->player;
 	Player* pl = player(p);
 	// The rate moved and the other of luxury and science, by their index
@@ -66,7 +68,7 @@ void receive_rate_change(MpObject*, RateChangeMessage* message) {
 	if (civ3::engine::is_window_shown(&the_domestic_advisor())) ui::window_refresh(static_cast<Form*>(&the_domestic_advisor()));
 }
 
-void receive_city_owner(MpObject*, CityOwnerMessage* message) {
+void civ3::MpObject::receive_city_owner(net::CityOwnerMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
 	if (!city || city->owner != message->owner) return;
 	city->set_governor(message->governor);
@@ -74,7 +76,7 @@ void receive_city_owner(MpObject*, CityOwnerMessage* message) {
 	city->set_build_often(message->build_often);
 }
 
-void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
+void civ3::MpObject::receive_specialist_type(net::SpecialistTypeMessage* message) {
 	IdList* cities = &the_city_list();
 	City* city = find_city(cities, message->city);
 	if (!city) return;
@@ -90,12 +92,10 @@ void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
 	if (civ3::engine::is_window_shown(form)) ui::window_refresh(form);
 }
 
-void receive_expression(MpObject*, ExpressionMessage* message) {
+void civ3::MpObject::receive_expression(net::ExpressionMessage* message) {
 	DiplomacyForm* form = &the_diplomacy_form();
 	if (civ3::engine::is_window_shown(form)) form->set_expression(message->expression);
 }
-
-} // namespace civ3::net
 
 void civ3::DiplomacyForm::set_expression(int32_t expression) {
 	DiplomacyForm* self = this;

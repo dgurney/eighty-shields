@@ -537,23 +537,23 @@ namespace {
 // it is map music (map_music, map_music_previous) and a member of mixer
 // channel 0, where the mixer's handlers dispatch on proxies and the playlist
 // alike. The original's dispatches on it reach these slots and no others:
-//   +0x10 load: sound_mixer_enable's member walk (0x005f9380).
-//   +0x1c play: map_music_next_track (0x00535d80), preferences_music (0x00588ec0).
-//   +0x20 stop: sound_mixer_pause (0x005f93f0), sound_mixer_disable
-//     (0x005f9480), sound_playlist_clear (0x005fb100), the victory screens
+//   +0x10 load: SoundDevice::mixer_enable's member walk (0x005f9380).
+//   +0x1c play: map_music_next_track (0x00535d80), AudioPreferences::enable_music (0x00588ec0).
+//   +0x20 stop: SoundDevice::mixer_pause (0x005f93f0), SoundDevice::mixer_disable
+//     (0x005f9480), SoundPlaylist::clear (0x005fb100), the victory screens
 //     (0x004dfe30, 0x004e0130) and main_screen_cycle_keys (0x004f0e60).
 //   +0x28 start_fade: initialize_map_music on the old playlist (0x00536080).
-//   +0x34 fade: diplomacy_form_open (0x00505bb0), diplomacy_form_leave
+//   +0x34 fade: DiplomacyForm::open_form (0x00505bb0), DiplomacyForm::leave
 //     (0x00505da0), the victory movie (0x004e2820).
 //   +0x5c is_playing: map_music_next_track on map_music_previous.
-//   +0x78 type: the type test of sound_mixer_add (0x005f9200),
-//     sound_mixer_set_volume (0x005f9300) and sound_mixer_disable.
+//   +0x78 type: the type test of SoundDevice::mixer_add (0x005f9200),
+//     SoundDevice::mixer_set_volume (0x005f9300) and SoundDevice::mixer_disable.
 //   +0x84 queue_track: initialize_map_music, map_music_next_track.
 //   +0x88 is_busy: map_music_poll (0x00535ea0).
-//   +0x8c set_music_volume: sound_playlist_set_volume (0x005fb030), which
+//   +0x8c set_music_volume: SoundProxy::playlist_set_volume (0x005fb030), which
 //     the mixer calls for a type-8 member.
 // Every other dispatch on a sound has a proxy receiver: the loaded list that
-// sound_shutdown walks is filled only by sound_mark_live, a proxy method.
+// sound_shutdown walks is filled only by SoundProxy::link_loaded_sound, a proxy method.
 namespace civ3::engine::library_playlist {
 uint32_t load(SoundProxy* self, const char* filename) { return self->library_sound().load(civ3::host_text(filename)); }
 uint32_t play(SoundProxy* self) { return self->library_sound().play(); }

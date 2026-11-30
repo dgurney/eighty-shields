@@ -38,7 +38,7 @@ struct MapRendererStorage : Surface {
 	// The resources' pictures (Art\resources.pcx) and their shadows
 	// (Art\resources_shadows.pcx), cells of the heap's arrays of sprites
 	// (0x2c bytes each) by a GOOD record's icon, or null
-	// (map_renderer_load_images).
+	// (MapRenderer::load_images).
 	Sprite* resource_sprites;         // 0x3eac
 	Sprite* resource_shadow_sprites;  // 0x3eb0
 	Sprite camp_sprite; // 0x3eb4

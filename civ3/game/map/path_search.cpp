@@ -452,7 +452,7 @@ int32_t civ3::TradeNet::set_unit_path(int32_t x, int32_t y, int32_t to_x, int32_
 		PathStep* current = item(k);
 		const uint32_t here = current->link;
 		const int32_t half = net->map_width / 2;
-		if (half == 0) civ3::divide_error("trade_net_set_unit_path");
+		if (half == 0) civ3::divide_error("TradeNet::set_unit_path");
 		const int32_t cy = static_cast<int32_t>(here) / half;
 		const int32_t cx = (cy & 1) + static_cast<int32_t>(here) % half * 2;
 		PathStep* at = step(here);

@@ -243,13 +243,13 @@ int32_t civ3::Player::tech_cost(int32_t t, bool full) {
 				++knowers;
 		}
 		const int32_t share = (std::popcount(uint32_t{the_game().player_bits}) * 7 - 7) / 4;
-		base = civ3::checked_div((share - knowers) * raw, share, "player_tech_cost");
+		base = civ3::checked_div((share - knowers) * raw, share, "Player::tech_cost");
 	}
 	const int32_t size = the_map().world.world_size;
 	const int32_t rate = civ3::the_scenario().world_sizes[size].tech_rate;
 	int32_t factor = game_difficulty()->cost_factor;
 	if (factor > most_factor) factor = most_factor;
-	const int32_t cost = civ3::checked_div(rate * base, factor * 10, "player_tech_cost");
+	const int32_t cost = civ3::checked_div(rate * base, factor * 10, "Player::tech_cost");
 	return cost <= 1 ? 1 : cost;
 }
 
@@ -300,7 +300,7 @@ int32_t civ3::Player::turns_to_research(int32_t t, bool left) {
 	int32_t cost = p->research_cost(t, false);
 	if (left && p->research == t) cost = cost - p->research_bulbs;
 	if (cost <= 0) return 1;
-	int32_t turns = civ3::checked_div(cost, sci, "player_research_turns");
+	int32_t turns = civ3::checked_div(cost, sci, "Player::turns_to_research");
 	if (sci * turns < cost) ++turns;
 	return turns < 1 ? 1 : turns;
 }
@@ -334,7 +334,7 @@ void civ3::Player::advance_research() {
 			if (t == -1) t = static_cast<int32_t>(p->choose_research(1));
 			if (t != -1) {
 				if (civ3::net::is_multiplayer())
-					net::unlock_technology(&the_mp_object(), p->id, t, 1, 1, 1);
+					the_mp_object().MpObject::unlock_technology(p->id, t, 1, 1, 1);
 				else
 					p->unlock_technology(t, 1, 1, 1);
 			}
@@ -349,7 +349,7 @@ void civ3::Player::advance_research() {
 		p->research_turns = 0;
 	}
 	if (civ3::net::is_multiplayer() && p->id == civ3::game::the_interface().screen_player())
-		net::send_research(&the_mp_object(), p->research);
+		the_mp_object().MpObject::send_research(p->research);
 }
 
 // With the Great Library, each tech of its era or before that it lacks and
@@ -386,7 +386,7 @@ void civ3::Player::update_great_library() {
 			p->acquired_tech = t;
 		}
 		if (civ3::net::is_multiplayer())
-			net::unlock_technology(&the_mp_object(), p->id, t, 0, p->research == t ? 1u : 0u, 1);
+			the_mp_object().MpObject::unlock_technology(p->id, t, 0, p->research == t ? 1u : 0u, 1);
 		else
 			p->unlock_technology(t, 0, p->research == t ? 1u : 0u, 1);
 	}

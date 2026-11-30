@@ -185,7 +185,7 @@ bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, 
 		const int32_t t = static_cast<int32_t>(static_cast<uint32_t>(citizen->worker_type) + static_cast<uint32_t>(k) + 1) % kinds;
 		if (t == default_citizen() || !can_be(city, t)) continue;
 		if (civ3::net::is_multiplayer()) {
-			net::send_specialist_type(&the_mp_object(), citizen->index, city->id, t);
+			the_mp_object().MpObject::send_specialist_type(citizen->index, city->id, t);
 			return true;
 		}
 		citizen->worker_type = t;
@@ -240,7 +240,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	const int32_t chosen = row < ContextMenu::capacity && row >= 0 ? menu->items[row].id : -1;
 	if (chosen == draft) {
 		if (civ3::net::is_multiplayer())
-			net::send_city_citizens(&the_mp_object(), city->id, ~0u, ~0u, ~0u, 0);
+			the_mp_object().MpObject::send_city_citizens(city->id, ~0u, ~0u, ~0u, 0);
 		else
 			city->draft();
 		return done();
@@ -256,7 +256,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	if (kind < 0) return done();
 	if (is_specialist(citizen)) {
 		if (civ3::net::is_multiplayer()) {
-			net::send_city_citizens(&the_mp_object(), city->id, kind, citizen->index, ~0u, 1);
+			the_mp_object().MpObject::send_city_citizens(city->id, kind, citizen->index, ~0u, 1);
 			return done();
 		}
 		set_kind(citizen, kind);
@@ -269,13 +269,13 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	const bool network = civ3::net::is_multiplayer();
 	if (worker == citizen) {
 		if (network)
-			net::send_city_citizens(&the_mp_object(), city->id, kind, ~0u, worker->index, 0);
+			the_mp_object().MpObject::send_city_citizens(city->id, kind, ~0u, worker->index, 0);
 		else
 			city->make_specialist(worker, kind);
 		return done();
 	}
 	if (network) {
-		net::send_city_citizens(&the_mp_object(), city->id, kind, citizen->index, worker->index, 0);
+		the_mp_object().MpObject::send_city_citizens(city->id, kind, citizen->index, worker->index, 0);
 		return done();
 	}
 	const int32_t freed = int32_t{citizen->tile};

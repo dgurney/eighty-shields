@@ -67,7 +67,7 @@ struct AdvisorsForm : Form {
 	// chosen, a poll, a key, the mouse's, and one the form passes on.
 	static constexpr uint32_t can_close = 0x178, shows_itself = 0x17c, poll = 0x118, key = 0x8c;
 	static constexpr uint32_t mouse_move_slot = 0x6c, mouse_down_slot = 0x74, mouse_up_slot = 0x80, passed_on_slot = 0x64;
-	// A screen's slot that makes it anew (advisor_reset's, Advisor's 0x184),
+	// A screen's slot that makes it anew (Advisor::advisor_screen_made's, Advisor's 0x184),
 	// which the form's start-up calls once it has given it its place.
 	static constexpr uint32_t screen_made = 0x184;
 	// A screen's slot that loads its own art, after the form's

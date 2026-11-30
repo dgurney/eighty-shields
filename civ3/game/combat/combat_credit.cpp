@@ -58,7 +58,7 @@ bool at_loser(Unit* loser, bool advancing) {
 }
 void status(Unit* u, uint32_t flag) {
 	if (!civ3::net::is_multiplayer()) u->status |= flag;
-	else if (civ3::net::is_multiplayer_host()) civ3::net::send_unit_status(&civ3::the_mp_object(), u->id, flag);
+	else if (civ3::net::is_multiplayer_host()) civ3::the_mp_object().MpObject::send_unit_status(u->id, flag);
 }
 Unit* spawn(Unit* u, int32_t type, int32_t x, int32_t y, bool leader, int32_t race) {
 	return civ3::player(u->owner)->spawn_unit(type, x, y, -1, -1, 1, static_cast<int32_t>(leader), race);
@@ -101,7 +101,7 @@ void civ3::Unit::score_kill(Unit* loser, bool advancing) {
 					}
 				}
 			} else if (civ3::net::is_multiplayer_host()) {
-				net::send_unit_experience(&the_mp_object(), u->id, experience + 1);
+				the_mp_object().MpObject::send_unit_experience(u->id, experience + 1);
 			}
 		} else {
 			::status(u, 2);

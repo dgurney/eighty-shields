@@ -97,7 +97,7 @@ void set_relation(int32_t from, int32_t to, uint32_t which, int32_t add) {
 	const auto count = [&] () -> int32_t& { return player(from)->relations[to][static_cast<int32_t>(which)]; };
 	const int32_t value = static_cast<int32_t>(static_cast<uint32_t>(count()) + static_cast<uint32_t>(add));
 	if (civ3::net::is_multiplayer())
-		net::send_relation(&the_mp_object(), from, to, which, value);
+		the_mp_object().MpObject::send_relation(from, to, which, value);
 	else
 		count() = value;
 }
@@ -178,7 +178,7 @@ void civ3::DiplomacyForm::accept_deal(bool counted) {
 		};
 		copy(theirs, their_copy);
 		copy(ours, our_copy);
-		net::send_deal(&the_mp_object(), civ3::screen_player(), other(), &their_copy[0][0], &our_copy[0][0]);
+		the_mp_object().MpObject::send_deal(civ3::screen_player(), other(), &their_copy[0][0], &our_copy[0][0]);
 	} else {
 		player(civ3::screen_player())->apply_trade(other(), theirs, ours);
 		player(other())->apply_trade(civ3::screen_player(), ours, theirs);
@@ -201,7 +201,7 @@ void civ3::DiplomacyForm::accept_deal(bool counted) {
 	if (self->meeting) {
 		self->meeting = 0;
 		if (civ3::net::is_multiplayer()) {
-			net::send_end_deals(&the_mp_object(), civ3::screen_player(), other());
+			the_mp_object().MpObject::send_end_deals(civ3::screen_player(), other());
 		} else {
 			player(civ3::screen_player())->end_deal_item(other(), 0, 0, 0);
 			player(other())->end_deal_item(civ3::screen_player(), 0, 0, 0);
@@ -320,7 +320,7 @@ void mp_send_alliance_peace(MpObject* self, int32_t from, int32_t to) {
 	constexpr uint32_t size = sizeof(net::TwoPlayersMessage);
 	net::AlliancePeaceMessage message_storage{};
 	net::AlliancePeaceMessage* message = &message_storage;
-	net::message_make(&message->head, net::AlliancePeaceMessage::kind, size, 0u, int32_t{net::to_all});
+	message->head.MessageHead::make(net::AlliancePeaceMessage::kind, size, 0u, int32_t{net::to_all});
 	message->player = from;
 	message->other = to;
 	if (self->steps_since_reset > 2) net::message_send(0, &message->head, 8u);

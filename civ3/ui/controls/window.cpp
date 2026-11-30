@@ -137,7 +137,7 @@ void window_refresh(Form* self) {
 	if (!static_cast<civ3::Window*>(self)->Window::shown()) return;
 	w->state |= Window::painting;
 	engine::window_system().handling = static_cast<Window*>(self);
-	// The original leaves in ecx what window_shown left there: the hook
+	// The original leaves in ecx what Window::shown left there: the hook
 	// takes no `this`.
 	if (const auto hook = self->draw_hook) hook();
 	static_cast<::civ3::Window*>(self)->paint();

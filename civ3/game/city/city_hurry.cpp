@@ -170,7 +170,7 @@ int32_t civ3::City::hurry_price(int32_t n, int32_t kind, int32_t reason) {
 	case 5: factor = 5; break;
 	default: break;
 	}
-	const int32_t scaled = civ3::checked_div(factor * n, the_game().difficulty + 3, "city_hurry_price");
+	const int32_t scaled = civ3::checked_div(factor * n, the_game().difficulty + 3, "City::hurry_price");
 	if (scaled >= n) return n;
 	if (scaled < 1 && kind == static_cast<int32_t>(price_citizens)) return n > 0 ? 1 : 0;
 	return scaled;
@@ -380,7 +380,7 @@ void civ3::City::hurry(int32_t reason) {
 	City* city = this;
 	if (!city->can_hurry(reason)) return;
 	if (civ3::net::is_multiplayer())
-		net::send_hurry(&the_mp_object(), city->id, reason);
+		the_mp_object().MpObject::send_hurry(city->id, reason);
 	else
 		city->pay_hurry(reason);
 }

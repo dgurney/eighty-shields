@@ -51,7 +51,7 @@ constexpr uint32_t titled = 0x10, untitled = 0x400000;
 // window's coordinates: the windows that hold the pointer first (the
 // hovered ones, then those that hold the input; one that has closed is
 // forgotten), then the modal window and its companion, or else the roots,
-// front first, by window_hit_test. A window found in its frame is
+// front first, by Window::hit_test. A window found in its frame is
 // answered as itself, one found in its client area as its drawing owner.
 Window* window_at_pointer(int32_t* px, int32_t* py) {
 	WindowSystemState* state = &window_system();

@@ -107,7 +107,7 @@ void civ3::MainScreen::production_menu(City* city, int32_t sx, int32_t sy) {
 	const int32_t record = pedia->link_record(id);
 	const int32_t kind = pedia->link_kind(id) != 9 ? 1 : 2;
 	if (civ3::net::is_multiplayer()) {
-		net::send_production(&the_mp_object(), city, kind, record);
+		the_mp_object().MpObject::send_production(city, kind, record);
 		return;
 	}
 	city->set_production(kind, record, 1u);

@@ -95,7 +95,7 @@ struct WorldSetup : Form {
 	// format. The world is not read.
 	void load_art(WorldCharacteristics* world, uint8_t new_game);
 	// The world setup screen run (0x005dcd50): its art and window
-	// for `world` (world_setup_load_art, `new_game`: a new game's rather than
+	// for `world` (WorldSetup::load_art, `new_game`: a new game's rather than
 	// a scenario's), opened, run; then its choices kept in the new game's
 	// settings (conquests.ini's World*): the seed's text copied (10 bytes) and
 	// its number, or, for a text with anything but zeroes that is none, a hash

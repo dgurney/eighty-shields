@@ -135,6 +135,10 @@ struct SetupRecordsMessage {
 	mp_player::Record records[mp_player::records]; // 0x030
 	CIV3_FIELDS(head, records)
 	static constexpr MessageKind kind = MessageKind::setup_records;
+
+	// (0x004966f0, SetupRecordsMessage::copy_record) Record `k` of the message copied to
+	// `out`, which it returns.
+	mp_player::Record* copy_record(mp_player::Record* out, int32_t k);
 };
 static_assert(offsetof(SetupRecordsMessage, records) == 0x30);
 static_assert(sizeof(SetupRecordsMessage) == 0x384c);
@@ -163,10 +167,6 @@ struct SaveReplyMessage {
 };
 static_assert(offsetof(SaveReplyMessage, missing) == 0x34);
 static_assert(sizeof(SaveReplyMessage) == 0x38);
-
-// (0x004966f0, setup_records_copy) Record `k` of the message copied to
-// `out`, which it returns.
-mp_player::Record* setup_records_copy(SetupRecordsMessage* self, mp_player::Record* out, int32_t k);
 
 } // namespace civ3::net
 

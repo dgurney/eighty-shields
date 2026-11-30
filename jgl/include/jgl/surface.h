@@ -180,6 +180,35 @@ struct Surface : Object {
 	            green_mask, blue_mask, width, height, pitch, clip, bounds, unknown_64, unknown_74, unknown_75,
 	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
+
+	void destruct();
+	Surface* scalar_deleting_destructor(uint32_t flags);
+	// Slot 0x04: make its drawing surface, top down (terminates on failure).
+	uint32_t do_create(int32_t width, int32_t height, int32_t bits, uint32_t flags);
+	// Slot 0x2c's body: decrement the DC hold count.
+	int32_t do_release_dc(int32_t count);
+	// Slot 0x38: draw 8-bit surface onto `onto` only where `onto` matches `key`.
+	uint32_t draw_behind(Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
+	uint32_t draw_behind_8_to_16(Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
+	uint32_t draw_behind_8_to_8(Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
+	// Slots 0xa8..0xb8: font selection, text color, and text on the drawing surface.
+	uint32_t do_select_font(Font** font);
+	uint32_t do_deselect_font();
+	uint32_t text_index(uint16_t index);
+	uint32_t text_rgb(uint8_t red, uint8_t green, uint8_t blue);
+	uint32_t do_text_out(int32_t x, int32_t y, const char* text, int32_t length);
+
+	Rect* do_bounds();
+	Rect* do_clip();
+	uint32_t draw(Surface* onto, int32_t x, int32_t y);
+	SurfaceFormat* do_format();
+	Rect* do_get_bounds(Rect* out);
+	Rect* do_get_clip(Rect* out);
+	int32_t do_height();
+	Palette* do_palette();
+	int32_t do_pitch();
+	int32_t do_unlock(int32_t count);
+	int32_t do_width();
 };
 
 // Surface lifecycle and the operations on its drawing surface (shared with the exe's blits and lines).
@@ -187,38 +216,6 @@ namespace surface {
 
 // Constructor (0x100015f0), destructor (0x10001710), scalar deleting dtor (0x100015d0).
 Surface* construct(Surface* self, EngineSurface* holder);
-void destruct(Surface* self);
-Surface* scalar_deleting_destructor(Surface* self, uint32_t flags);
-
-// Slot 0x04: make its drawing surface, top down (terminates on failure).
-uint32_t create(Surface* self, int32_t width, int32_t height, int32_t bits, uint32_t flags);
-// Slot 0x08: delete its drawing surface.
-uint32_t destroy(Surface* self);
-
-// Slots 0x28 and 0x2c: increment/decrement DC hold count.
-uint32_t hold_dc(Surface* self);
-int32_t release_dc(Surface* self, int32_t count);
-
-// Slot 0x34: intersect `rect` with bounds and clip the drawing surface to it.
-uint32_t set_clip(Surface* self, Rect* rect);
-
-// Slot 0x38: draw 8-bit surface onto `onto` only where `onto` matches `key`.
-uint32_t draw_behind(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
-uint32_t draw_behind_8_to_16(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
-uint32_t draw_behind_8_to_8(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
-
-// Slot 0x40: StretchBlt `from` onto `onto`'s `to`.
-uint32_t stretch_to(Surface* self, Surface* onto, Rect* from, Rect* to);
-
-// Slots 0xa8..0xb8: font selection, text color, and text on the drawing surface.
-uint32_t select_font(Surface* self, Font** font);
-uint32_t deselect_font(Surface* self);
-uint32_t text_index(Surface* self, uint16_t index);
-uint32_t text_rgb(Surface* self, uint8_t red, uint8_t green, uint8_t blue);
-uint32_t text_out(Surface* self, int32_t x, int32_t y, const char* text, int32_t length);
-
-// Slot 0xec: update palette and the drawing surface's colour table when serial changes.
-uint32_t set_palette(Surface* self, Palette* palette);
 
 } // namespace surface
 

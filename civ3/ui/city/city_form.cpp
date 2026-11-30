@@ -1499,7 +1499,7 @@ void civ3::CityForm::paint() {
 		cost = owner()->unit_cost(id, false);
 	}
 	const auto shields = city->shields_toward_order();
-	if (cost_factor == 0 || (cost_factor == -1 && cost == INT32_MIN)) divide_error("city_form_draw");
+	if (cost_factor == 0 || (cost_factor == -1 && cost == INT32_MIN)) divide_error("CityForm::paint");
 	stock(4, reinterpret_cast<UiRect*>(self->shields_stock_box), cost / cost_factor, cost_factor, shields, cost);
 }
 

@@ -359,7 +359,7 @@ bool civ3::Unit::can_heal_at(int32_t x, int32_t y) {
 void civ3::Unit::heal_turn() {
 	Unit* u = this;
 	if (civ3::net::is_multiplayer() &&
-	    static_cast<uint8_t>(net::unit_busy(&the_mp_object(), u->id)))
+	    static_cast<uint8_t>(the_mp_object().MpObject::unit_busy(u->id)))
 		return;
 	const bool bonus = has(u, UnitType::army) &&
 	                   civ3::player(u->owner)->count_wonders_with_small_flag(heals, nullptr) > 0;
@@ -466,8 +466,8 @@ void civ3::Unit::despawn(int32_t killer, bool count_loss, bool lose_aircraft_pas
 	Unit* u = this;
 	Game* game = &the_game();
 	if (civ3::net::is_multiplayer() &&
-	    static_cast<uint8_t>(net::holds_unit(&the_mp_object(), u)))
-		net::forget_unit(&the_mp_object(), u->id);
+	    static_cast<uint8_t>(the_mp_object().MpObject::holds_unit(u)))
+		the_mp_object().MpObject::forget_unit(u->id);
 	const auto landmass = static_cast<int16_t>(
 		map::tile_at(u->x, u->y)->get_landmass());
 	const int32_t id = u->id, owner = u->owner, type = u->type;

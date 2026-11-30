@@ -95,9 +95,5 @@ struct ScenarioScreen : Form {
 	uint32_t destruct();
 };
 
-namespace scenario_list {
-
-} // namespace scenario_list
-
 } // namespace civ3
 

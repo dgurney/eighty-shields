@@ -99,21 +99,26 @@ Surface* construct(Surface* self, EngineSurface* holder) {
 	return self;
 }
 
-void destruct(Surface* self) {
+} // namespace jgl::surface
+
+void jgl::Surface::destruct() {
+	Surface* self = this;
 	// The holder's jgl_surface (the engine surface's +4).
 	if (EngineSurface* holder = self->holder) holder->jgl_surface = nullptr;
-	destroy(self);
-	object::destruct(self);
+	self->Surface::destroy();
+	self->Object::destruct();
 }
 
-Surface* scalar_deleting_destructor(Surface* self, uint32_t flags) {
-	destruct(self);
+jgl::Surface* jgl::Surface::scalar_deleting_destructor(uint32_t flags) {
+	Surface* self = this;
+	self->Surface::destruct();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }
 
-uint32_t create(Surface* self, int32_t width, int32_t height, int32_t bits, uint32_t) {
-	if (width < 0 || height < 0) return bad_argument;
+uint32_t jgl::Surface::do_create(int32_t width, int32_t height, int32_t bits, uint32_t) {
+	Surface* self = this;
+	if (width < 0 || height < 0) return surface::bad_argument;
 	if (width == self->width && height == self->height && (self->bits == bits || bits == 0)) return 0;
 	self->destroy();
 	if (bits == 0) {
@@ -136,7 +141,7 @@ uint32_t create(Surface* self, int32_t width, int32_t height, int32_t bits, uint
 	if (!made.surface) {
 		// The original formats the system's message into its frame's 0x400
 		// bytes, which nothing shows; then the program ends.
-		platform::dialog::message(civ3::host_text(str_draw_buffer_failed.ptr()), civ3::host_text(str_fatal_error.ptr()), platform::dialog::Buttons::ok, platform::dialog::Icon::warning);
+		platform::dialog::message(civ3::host_text(jgl::surface::str_draw_buffer_failed.ptr()), civ3::host_text(jgl::surface::str_fatal_error.ptr()), platform::dialog::Buttons::ok, platform::dialog::Icon::warning);
 		jgl::crt::exit(4);
 	}
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,
@@ -147,7 +152,7 @@ uint32_t create(Surface* self, int32_t width, int32_t height, int32_t bits, uint
 	case 16: self->pitch = static_cast<int32_t>((w + 1) & ~1u); break;
 	case 24: self->pitch = static_cast<int32_t>(w + (w & 1)); break;
 	case 32: self->pitch = width; break;
-	default: return bad_bits;
+	default: return surface::bad_bits;
 	}
 	self->width = width;
 	self->height = height;
@@ -168,9 +173,11 @@ uint32_t create(Surface* self, int32_t width, int32_t height, int32_t bits, uint
 	return 0;
 }
 
-// 1 where its clip was not its bounds, as the original returns whether
-// DeleteObject deleted the clip's region.
-uint32_t destroy(Surface* self) {
+// Slot 0x08: delete its drawing surface. 1 where its clip was not its
+// bounds, as the original returns whether DeleteObject deleted the clip's
+// region.
+uint32_t jgl::Surface::destroy() {
+	Surface* self = this;
 	if (const uint32_t dc = self->dc) {
 		self->dc_holds = 0;
 		self->locks = 0;
@@ -183,14 +190,17 @@ uint32_t destroy(Surface* self) {
 	return 1;
 }
 
-uint32_t hold_dc(Surface* self) {
+// Slot 0x28: increment the DC hold count.
+uint32_t jgl::Surface::hold_dc() {
+	Surface* self = this;
 	const uint32_t dc = self->dc;
 	self->dc_held = dc;
 	++self->dc_holds;
 	return dc;
 }
 
-int32_t release_dc(Surface* self, int32_t count) {
+int32_t jgl::Surface::do_release_dc(int32_t count) {
+	Surface* self = this;
 	const int32_t left = self->dc_holds - count;
 	self->dc_holds = left;
 	if (left <= 0) {
@@ -200,8 +210,10 @@ int32_t release_dc(Surface* self, int32_t count) {
 	return left;
 }
 
-uint32_t set_clip(Surface* self, Rect* rect) {
-	if (!rect) return bad_argument;
+// Slot 0x34: intersect `rect` with bounds and clip the drawing surface to it.
+uint32_t jgl::Surface::set_clip(Rect* rect) {
+	Surface* self = this;
+	if (!rect) return surface::bad_argument;
 	// A copy of it where the original's frame has it, as it may be the clip
 	// itself, which IntersectRect writes.
 	Rect copy_storage{};
@@ -211,7 +223,7 @@ uint32_t set_clip(Surface* self, Rect* rect) {
 	copy->right = rect->right;
 	copy->bottom = rect->bottom;
 	Rect* clip = &self->clip, *bounds = &self->bounds;
-	if (civ3::set_rect(clip, civ3::get_rect(bounds).intersect(civ3::get_rect(copy))).empty()) return failed;
+	if (civ3::set_rect(clip, civ3::get_rect(bounds).intersect(civ3::get_rect(copy))).empty()) return surface::failed;
 	if (const uint32_t dc = self->hold_dc()) {
 		// The original deletes the old clip region and selects a new one, or
 		// none where the clip is the bounds.
@@ -228,13 +240,16 @@ uint32_t set_clip(Surface* self, Rect* rect) {
 }
 
 // The original asks `onto` for its format before it tests it for null.
-uint32_t draw_behind(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key) {
-	if (self->format()->bits != 8) return bad_bits;
+uint32_t jgl::Surface::draw_behind(Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key) {
+	Surface* self = this;
+	if (self->format()->bits != 8) return surface::bad_bits;
 	const int32_t bits = onto->format()->bits;
-	if (bits == 8) return draw_behind_8_to_8(self, onto, x, y, to_x, to_y, width, height, key);
-	if (bits == 16) return draw_behind_8_to_16(self, onto, x, y, to_x, to_y, width, height, key);
-	return bad_bits;
+	if (bits == 8) return self->Surface::draw_behind_8_to_8(onto, x, y, to_x, to_y, width, height, key);
+	if (bits == 16) return self->Surface::draw_behind_8_to_16(onto, x, y, to_x, to_y, width, height, key);
+	return surface::bad_bits;
 }
+
+namespace jgl::surface {
 
 namespace {
 
@@ -281,22 +296,25 @@ bool place(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int
 
 } // namespace
 
+} // namespace jgl::surface
+
 // Where `self`'s pixel is null, `onto` is left locked.
-uint32_t draw_behind_8_to_16(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key) {
-	if (!onto) return bad_argument;
-	Placed p;
+uint32_t jgl::Surface::draw_behind_8_to_16(Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key) {
+	Surface* self = this;
+	if (!onto) return surface::bad_argument;
+	surface::Placed p;
 	if (!place(self, onto, x, y, to_x, to_y, width, height, 0x18, p)) return 0;
 	// Its own palette, or the global holder's, which the original takes
 	// without asking whether there is a holder.
 	Palette* palette = self->palette;
 	if (!palette) palette = global_palette_holder()->jgl_palette;
-	if (!palette) return missing;
+	if (!palette) return surface::missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
 	uint16_t* const table = palette->rgb555_table();
 	uint8_t* to = reinterpret_cast<uint8_t*>(onto->pixel16(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)));
-	if (!to) return bad_argument;
+	if (!to) return surface::bad_argument;
 	uint8_t* from = self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y));
-	if (!from) return bad_argument;
+	if (!from) return surface::bad_argument;
 	const uint32_t to_pitch = onto->get_pitch();
 	const uint32_t from_pitch = self->get_pitch();
 	// IntersectRect left a rectangle that is not empty.
@@ -315,14 +333,15 @@ uint32_t draw_behind_8_to_16(Surface* self, Surface* onto, int32_t x, int32_t y,
 }
 
 // As draw_behind_8_to_16, with the key's index and the pixels themselves.
-uint32_t draw_behind_8_to_8(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key) {
-	if (!onto) return bad_argument;
-	Placed p;
+uint32_t jgl::Surface::draw_behind_8_to_8(Surface* onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key) {
+	Surface* self = this;
+	if (!onto) return surface::bad_argument;
+	surface::Placed p;
 	if (!place(self, onto, x, y, to_x, to_y, width, height, 0x2c, p)) return 0;
 	uint8_t* to = onto->pixel8(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top));
-	if (!to) return bad_argument;
+	if (!to) return surface::bad_argument;
 	uint8_t* from = self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y));
-	if (!from) return bad_argument;
+	if (!from) return surface::bad_argument;
 	const uint32_t to_pitch = onto->get_pitch();
 	const uint32_t from_pitch = self->get_pitch();
 	const uint32_t rows = static_cast<uint32_t>(p.bottom - p.top), columns = static_cast<uint32_t>(p.right - p.left);
@@ -339,14 +358,15 @@ uint32_t draw_behind_8_to_8(Surface* self, Surface* onto, int32_t x, int32_t y, 
 	return 0;
 }
 
-uint32_t stretch_to(Surface* self, Surface* onto, Rect* from, Rect* to) {
-	if (!onto || !from || !to) return missing;
+uint32_t jgl::Surface::copy_rects(Surface* onto, Rect* from, Rect* to) {
+	Surface* self = this;
+	if (!onto || !from || !to) return surface::missing;
 	const uint32_t onto_dc = onto->hold_dc();
-	if (!onto_dc) return not_held;
+	if (!onto_dc) return surface::not_held;
 	const uint32_t dc = self->hold_dc();
 	if (!dc) {
 		onto->release_dc(1);
-		return not_held;
+		return surface::not_held;
 	}
 	platform::surface::blit(onto_dc, {to->left, to->top, to->right, to->bottom}, dc, {from->left, from->top, from->right, from->bottom});
 	onto->release_dc(1);
@@ -356,7 +376,8 @@ uint32_t stretch_to(Surface* self, Surface* onto, Rect* from, Rect* to) {
 
 // The jgl font's platform font is its +0x18; the original reads it after it
 // holds the DC.
-uint32_t select_font(Surface* self, Font** font) {
+uint32_t jgl::Surface::do_select_font(Font** font) {
+	Surface* self = this;
 	const uint32_t dc = self->hold_dc();
 	const uint32_t selected = (*font)->font;
 	platform::surface::set_font(dc, selected);
@@ -365,7 +386,8 @@ uint32_t select_font(Surface* self, Font** font) {
 }
 
 // The original selects the stock SYSTEM_FONT.
-uint32_t deselect_font(Surface* self) {
+uint32_t jgl::Surface::do_deselect_font() {
+	Surface* self = this;
 	const uint32_t dc = self->hold_dc();
 	platform::surface::set_font(dc, platform::text::system_font());
 	self->release_dc(1);
@@ -373,14 +395,16 @@ uint32_t deselect_font(Surface* self) {
 }
 
 // A colour of the colour table's index (the original's DIBINDEX COLORREF).
-uint32_t text_index(Surface* self, uint16_t index) {
+uint32_t jgl::Surface::text_index(uint16_t index) {
+	Surface* self = this;
 	const uint32_t dc = self->hold_dc();
 	platform::surface::set_text_color(dc, {.indexed = true, .index = index});
 	self->release_dc(1);
 	return 0;
 }
 
-uint32_t text_rgb(Surface* self, uint8_t red, uint8_t green, uint8_t blue) {
+uint32_t jgl::Surface::text_rgb(uint8_t red, uint8_t green, uint8_t blue) {
+	Surface* self = this;
 	const uint32_t dc = self->hold_dc();
 	platform::surface::set_text_color(dc, {.red = red, .green = green, .blue = blue});
 	self->release_dc(1);
@@ -389,7 +413,8 @@ uint32_t text_rgb(Surface* self, uint8_t red, uint8_t green, uint8_t blue) {
 
 // The text's baseline at y, over what is there: create's TA_BASELINE and
 // TRANSPARENT in the original.
-uint32_t text_out(Surface* self, int32_t x, int32_t y, const char* text, int32_t length) {
+uint32_t jgl::Surface::do_text_out(int32_t x, int32_t y, const char* text, int32_t length) {
+	Surface* self = this;
 	const uint32_t dc = self->hold_dc();
 	platform::surface::draw_text(dc, x, y, std::string_view(civ3::host_text(text), static_cast<uint32_t>(length)));
 	self->release_dc(1);
@@ -400,7 +425,8 @@ uint32_t text_out(Surface* self, int32_t x, int32_t y, const char* text, int32_t
 // bytes), and the colour table set (SetDIBColorTable's) is that of the DC
 // that hold_dc left in dc_held. Without a palette eax is left as it was; with colours already of
 // its serial number it is that number, and where the DC is not held 0.
-uint32_t set_palette(Surface* self, Palette* palette) {
+uint32_t jgl::Surface::set_palette(Palette* palette) {
+	Surface* self = this;
 	if (!palette) return 0u;
 	self->palette = palette;
 	const uint32_t serial = palette->serial;
@@ -408,10 +434,9 @@ uint32_t set_palette(Surface* self, Palette* palette) {
 	self->colours_serial = serial;
 	uint32_t quads_storage[256]{};
 	auto&& quads = quads_storage;
-	jgl::palette::colour_table(palette, quads);
+	palette->Palette::colour_table(quads);
 	if (!self->hold_dc()) return 0;
 	platform::surface::set_palette(self->dc_held, quads_storage);
 	return self->release_dc(1);
 }
 
-} // namespace jgl::surface

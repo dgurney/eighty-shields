@@ -256,10 +256,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 CIV3_RULE_TEST("engine", "flavors_read", "0x0052d2c0", test_flavor_counts);
 
 // The Histograph's ranking page shows its scroll bar (0x00545950, as in
-// the scenario group's victory_status_wheel case). A press held on its
+// the scenario group's VictoryStatus::wheel case). A press held on its
 // down arrow starts the arrow's repeat at its delay (Control::press, a
 // window timer); the first tick, event 1, restarts it at the repeat
-// interval through timer_set_method (0x0060b9ea in Button::timer_event);
+// interval through EngineTimer::set_method (0x0060b9ea in Button::timer_event);
 // later ticks press the arrow again (slot 0x78).
 void test_scroll_arrow_repeat(Harness& h) {
 h.load_save("saves/middle_ages_histograph.SAV");
@@ -298,11 +298,11 @@ h.load_save("saves/middle_ages_histograph.SAV");
 CIV3_RULE_TEST("engine", "button_timer_event", "0x0060b900", test_scroll_arrow_repeat);
 
 // Sound Effects ticked again in a cancelled Preferences dialog
-// (preferences_close, 0x00588536) disables mixer channel 1. With effects
+// (AudioPreferences::close_prefs, 0x00588536) disables mixer channel 1. With effects
 // off at start-up the channel is disabled (0x005375ff); ticking the box
-// enables it. sound_mixer_disable (0x005f9480) unloads each member through
+// enables it. SoundDevice::mixer_disable (0x005f9480) unloads each member through
 // slot 0x14 (0x005f94d0). The animations' AMBs that it would release
-// (sound_amb_release) are not members here: the rule runner's AMB opens
+// (SoundAmb::unload) are not members here: the rule runner's AMB opens
 // do not leave one in the channel, so its members are the game's waves.
 void test_effects_channel_off(Harness& h) {
 h.load_save("saves/pacific_kamikaze.SAV");
@@ -328,10 +328,10 @@ h.load_save("saves/pacific_kamikaze.SAV");
 CIV3_RULE_TEST("engine", "sound_mixer_disable", "0x005f9480", test_effects_channel_off);
 
 // A popup without an owner is made with window style 1 (framed, popup.cpp's
-// popup_show), so a press on its frame hits its caption: popup_hit_test
-// (0x00613871) asks window_hit_frame (0x00608770), which answers 2;
-// engine_sink_left_down (0x0063049c) starts the drag, and each move goes to
-// window_drag (0x0063032c) until the release. Escape then cancels it.
+// popup_show), so a press on its frame hits its caption: Popup::hit_test
+// (0x00613871) asks Window::hit_frame (0x00608770), which answers 2;
+// WindowEventSink::left_down (0x0063049c) starts the drag, and each move goes to
+// Window::drag (0x0063032c) until the release. Escape then cancels it.
 void test_popup_drag(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	Popup* popup(ui::get_popup_form());
@@ -351,9 +351,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 
 CIV3_RULE_TEST("engine", "window_hit_frame", "0x00608770", test_popup_drag);
 
-// A travelers' report (main_screen_wonder_started, 0x004dd514) shows its
+// A travelers' report (MainScreen::wonder_started, 0x004dd514) shows its
 // summary as a notice with the Culture Advisor's action (0x00585a10) and
-// saves the text parameters (main_gui_show_notice, 0x0055661d); Escape
+// saves the text parameters (MainGui::show_notice, 0x0055661d); Escape
 // ends the notice's loop. A popup between fills the parameters again. The
 // players' panel's click (0x00555cc0) restores them (text_params_restore,
 // 0x00555d52) only where the notice's advisor (MainGui+0x57c) is below 6

@@ -51,7 +51,7 @@ void civ3::DiplomacyForm::right_click(int32_t x, int32_t y) {
 	// The rows that `pixels` are, in the screen's font.
 	const auto rows = [&](int32_t pixels) {
 		const auto height = static_cast<int32_t>(self->Surface::line_height());
-		if (height == 0 || (height == -1 && pixels == INT32_MIN)) divide_error("diplomacy_form_right_click");
+		if (height == 0 || (height == -1 && pixels == INT32_MIN)) divide_error("DiplomacyForm::right_click");
 		return pixels / height;
 	};
 	const auto open = [&](const char* key) { pedia->open_entry(key, uint8_t{1}); };

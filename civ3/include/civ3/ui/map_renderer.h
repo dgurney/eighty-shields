@@ -104,7 +104,7 @@ struct MapRenderer : MapRendererStorage {
 	// tile's place on it; the pictures' slots the surface, the place and
 	// what to draw.
 	enum Slot : uint32_t {
-		clean_map_slot = 0x014,             // 5 () -> bool in al: the clean map is shown (map_renderer_clean_map)
+		clean_map_slot = 0x014,             // 5 () -> bool in al: the clean map is shown (MapRenderer::shows_clean_map)
 		terrain = 0x018,               // 6 (x, y, surface, px, py, neighbours)
 		city_and_victory = 0x01c,      // 7 (player, x, y, surface, px, py)
 		forests = 0x020,               // 8 (x, y, surface, px, py)
@@ -169,7 +169,7 @@ struct MapRenderer : MapRendererStorage {
 		yields_tundra = 0x100,         // 64 (picture, surface, px, py)
 		victory_point = 0x108,         // 66 (player, x, y, surface, px, py)
 		draw_info_tile_slot = 0x118,  // 70 (player, px, py, surface, x, y)
-		load_images_slot = 0x120,     // 72 (): map_renderer_load_images
+		load_images_slot = 0x120,     // 72 (): MapRenderer::load_images
 		draw_screen_slot = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
 	};
 	// Where the renderer's own surface (it derives from one) keeps its jgl
@@ -181,7 +181,7 @@ struct MapRenderer : MapRendererStorage {
 
 	// The map's renderer (0x004c3080): a surface of `width` by `height` at 16
 	// bits, its place on the screen from (left, top), the map it draws
-	// (map_renderer_set_map, its slot 0x114), and its 0x3e94 cleared.
+	// (MapRenderer::set_map, its slot 0x114), and its 0x3e94 cleared.
 	void init(int32_t left, int32_t top, int32_t width, int32_t height, Map* map);
 
 	// The sprite of a resource's icon, or of its shadow where `shadow` is set;
@@ -260,7 +260,7 @@ MapRenderer* map_renderer_base_construct(MapRenderer* self);
 // The slots that draw one of the renderer's pictures (C3X's names by slot
 // number), at (px, py) on `surface`, scaled by map_zoomed, each where the
 // original reads it: the picture's index and the cuts it indexes
-// (map_renderer_load_images) are the callers'. The arguments the original
+// (MapRenderer::load_images) are the callers'. The arguments the original
 // takes and does not read are kept for its stack.
 
 // The renderer made (0x004c2980): its base, its sprites and arrays of

@@ -20,7 +20,7 @@ void write(UiRect* r, const platform::Rect& v) {
 }
 
 // The form's surface's clip (its jgl surface's slot 0xd4), which a shown
-// form has: window_create fails without its surface.
+// form has: Form::create fails without its surface.
 UiRect* clip(Form* form) {
 	WindowSurface* surface = static_cast<WindowSurface*>(form->jgl_surface);
 	return surface ? surface->bounds_rect() : nullptr;
@@ -62,7 +62,7 @@ void civ3::Form::present_window(uint32_t) {
 
 // A shown form's surface clip, moved to the screen, presented by jgl
 // (slot 0x30). A form without a jgl surface leaves the rectangle unset in
-// the original; a shown form always has one (window_create).
+// the original; a shown form always has one (Form::create).
 uint32_t civ3::Form::blit() {
 	Form* form = this;
 	Window* window = static_cast<Window*>(form);

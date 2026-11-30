@@ -8,9 +8,6 @@
 namespace civ3 {
 namespace ui {
 
-// The deleting destructors of the form (0x00504670, slot 0x0) and of its
-// surface's part (0x0051c990, the form's 0x274).
-
 // The deleting destructors of the screen's own copy of the TripleList's
 // class, the player's choices: a node's (0x0051c8d0), and the list's
 // (0x0051c8f0), which deletes its nodes.

@@ -68,6 +68,17 @@ struct Palette : Object {
 	uint32_t counter_high;
 	CIV3_FIELDS(vtable, unknown_04, version, count, entries, rgb555, rgb565, holder, serial, tables_serial,
 	            counter_low, counter_high)
+
+	uint32_t renew();
+	// Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
+	// into `quads`, each reserved byte 0.
+	void colour_table(uint32_t* quads);
+
+	uint32_t do_animate();
+	Palette* do_delete_object(uint32_t flags);
+	uint32_t do_get_entries(uint8_t* out, uint32_t first, int32_t count);
+	uint32_t do_reset();
+	uint32_t do_set_entries(const uint8_t* in, uint32_t first, int32_t count);
 };
 // An RGBQUAD: blue first, as the system palette gives its colours.
 struct Rgbquad {
@@ -92,11 +103,6 @@ JGL_LITERAL(system_colours_last, Rgbquad[10],
 
 namespace palette {
 uint32_t random_below(uint32_t* seed, uint32_t n);
-uint32_t renew(Palette* palette);
-
-// Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
-// into `quads`, each reserved byte 0.
-void colour_table(Palette* palette, uint32_t* quads);
 
 } // namespace palette
 

@@ -55,7 +55,7 @@ uint32_t engine_release_jgl();
 WindowGraphics* engine_load_jgl(const char* path);
 uint32_t engine_ui_shutdown();
 
-// The current root for engine input (window_show, 0x00607260).
+// The current root for engine input (Window::show, 0x00607260).
 uint32_t engine_ui_init();
 
 } // namespace civ3::engine

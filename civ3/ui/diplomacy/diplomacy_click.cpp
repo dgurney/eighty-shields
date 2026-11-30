@@ -282,7 +282,7 @@ struct Click {
 	void raise_relation(uint32_t which) {
 		if (multiplayer()) {
 			const int32_t count = theirs()->relations[me()][static_cast<int32_t>(which)];
-			net::send_relation(&the_mp_object(), other(), me(), which, count + 1);
+			the_mp_object().MpObject::send_relation(other(), me(), which, count + 1);
 		} else {
 			theirs()->relations[me()][static_cast<int32_t>(which)] += 1;
 		}
@@ -291,7 +291,7 @@ struct Click {
 	// The other declares war on the player, and the screen closes.
 	void war_by_them() {
 		if (multiplayer())
-			net::send_war(&the_mp_object(), other(), me());
+			the_mp_object().MpObject::send_war(other(), me());
 		else
 			theirs()->declare_war(me(), 0);
 		close();
@@ -631,7 +631,7 @@ struct Click {
 		popup->GamePopup::destruct();
 		if (answer != War::confirmed || (theirs()->treaties[me()] & 4)) return;
 		if (multiplayer())
-			net::send_war(&the_mp_object(), me(), other());
+			the_mp_object().MpObject::send_war(me(), other());
 		else
 			mine()->declare_war(other(), int32_t{self->outcome == 1});
 		close();
@@ -667,12 +667,12 @@ struct Click {
 		for (TripleNode* at = choices->head; at; at = at->next)
 			lines += at->item[2];
 		const uint32_t above = 3 * static_cast<uint32_t>(line_height()) + static_cast<uint32_t>(choices_top()) + 0x15e;
-		const int32_t row = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(y) - above), line_height(), "diplomacy_form_handle_left_click");
+		const int32_t row = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(y) - above), line_height(), "DiplomacyForm::left_click");
 		// The choices end at the ninth row.
 		const uint32_t three = 3 * static_cast<uint32_t>(line_height());
 		const uint32_t two = three - static_cast<uint32_t>(line_height());
 		const uint32_t room = 3 * (two + static_cast<uint32_t>(line_height()));
-		int32_t end = civ3::checked_div(static_cast<int32_t>(room), line_height(), "diplomacy_form_handle_left_click") - lines;
+		int32_t end = civ3::checked_div(static_cast<int32_t>(room), line_height(), "DiplomacyForm::left_click") - lines;
 		for (TripleNode* at = choices->head; at; at = at->next) {
 			TripleNode* choice = at;
 			const int32_t start = end;
@@ -747,7 +747,7 @@ struct Click {
 		// A person's own list is theirs to offer from.
 		if (person() && !ours) return;
 		const int32_t first = ours ? self->first_ours : self->first_theirs;
-		int32_t row = civ3::checked_div(y - 0xe4, line_height(), "diplomacy_form_handle_left_click") + first;
+		int32_t row = civ3::checked_div(y - 0xe4, line_height(), "DiplomacyForm::left_click") + first;
 		for (int32_t k = 0; k < DiplomacyForm::category_count; ++k) {
 			if (!is_open(ours, k)) continue;
 			if (row == 0) return click_category(ours, k);
@@ -900,7 +900,7 @@ struct Click {
 
 	// One of the other's offers taken off the table.
 	void take_back_theirs() {
-		const int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "diplomacy_form_handle_left_click") + self->first_their_offer;
+		const int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "DiplomacyForm::left_click") + self->first_their_offer;
 		if (row >= their_offers()->count) return;
 		TripleNode* offer = offer_at(their_offers(), row);
 		const int32_t kind = offer->item[0], id = offer->item[1];
@@ -928,7 +928,7 @@ struct Click {
 
 	// One of the player's.
 	void take_back_ours() {
-		const int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "diplomacy_form_handle_left_click") + self->first_our_offer;
+		const int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "DiplomacyForm::left_click") + self->first_our_offer;
 		if (row >= our_offers()->count) return;
 		TripleNode* offer = offer_at(our_offers(), row);
 		const int32_t kind = offer->item[0], id = offer->item[1];
@@ -988,7 +988,7 @@ struct Click {
 		const bool network = multiplayer();
 		const uint32_t kind = static_cast<uint32_t>(item->item[0]), id = static_cast<uint32_t>(item->item[1]), amount = static_cast<uint32_t>(item->item[2]);
 		if (network)
-			net::send_end_deal_item(&the_mp_object(), by, with, kind, id, amount);
+			the_mp_object().MpObject::send_end_deal_item(by, with, kind, id, amount);
 		else
 			player(by)->end_deal_item(with, static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
 	}
@@ -1017,7 +1017,7 @@ struct Click {
 			break;
 		}
 		if (multiplayer()) {
-			net::send_end_deals(&the_mp_object(), me(), other());
+			the_mp_object().MpObject::send_end_deals(me(), other());
 			return;
 		}
 		TripleNode* theirs_item = theirs()->lists[me()].remove(theirs_head);
@@ -1054,7 +1054,7 @@ struct Click {
 		sound(0x15);
 		if (x < 0x13c || x > 0x2ce || !on_table_rows()) return;
 		construct_game_popup(deals_popup);
-		int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "diplomacy_form_handle_left_click") + self->first_deal;
+		int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "DiplomacyForm::left_click") + self->first_deal;
 		TripleNode* theirs_head(theirs()->lists[me()].head);
 		TripleNode* ours_head(mine()->lists[other()].head);
 		while (theirs_head && ours_head) {
@@ -1121,14 +1121,14 @@ struct Click {
 		const int32_t pixels = room(0x182, 0x193);
 		int32_t& first = ours ? self->first_ours : self->first_theirs;
 		const int32_t now = first;
-		below -= civ3::checked_div(pixels, line_height(), "diplomacy_form_handle_left_click");
+		below -= civ3::checked_div(pixels, line_height(), "DiplomacyForm::left_click");
 		if (now < below) first = now + 1;
 	}
 
 	// The table's rows scrolled down while offers are left below its room.
 	void scroll_offers_down(int32_t& first, TripleList* offers) {
 		const int32_t now = first;
-		const int32_t shown = civ3::checked_div(0x50, line_height(), "diplomacy_form_handle_left_click");
+		const int32_t shown = civ3::checked_div(0x50, line_height(), "DiplomacyForm::left_click");
 		const int32_t below = static_cast<int32_t>(static_cast<uint32_t>(offers->get_count())) - shown;
 		if (now < below) first = now + 1;
 	}
@@ -1192,7 +1192,7 @@ struct Click {
 		if (game_is_offline_mp(&the_game()))
 			close();
 		else
-			net::send_end_audience(&the_mp_object(), other(), 1);
+			the_mp_object().MpObject::send_end_audience(other(), 1);
 		return false;
 	}
 
@@ -1239,7 +1239,7 @@ struct Click {
 			} else {
 				const int32_t below = deals_rows();
 				const int32_t now = self->first_deal;
-				if (now < below - civ3::checked_div(0x50, line_height(), "diplomacy_form_handle_left_click")) self->first_deal = now + 1;
+				if (now < below - civ3::checked_div(0x50, line_height(), "DiplomacyForm::left_click")) self->first_deal = now + 1;
 			}
 			break;
 		case DiplomacyForm::advisor_head_box: box_advisors(); break;
@@ -1281,10 +1281,10 @@ struct Click {
 		if (x < 0x31c || x >= static_cast<int32_t>(static_cast<uint32_t>(sprite_width(radio)) + 0x31c)) return;
 		if (y >= 0x286 || y < static_cast<int32_t>(0x280 - 3 * static_cast<uint32_t>(sprite_height(radio)))) return;
 		const uint32_t from_top = static_cast<uint32_t>(y) + 3 * static_cast<uint32_t>(sprite_height(radio)) - 0x280;
-		const int32_t chosen = civ3::checked_div(static_cast<int32_t>(from_top), static_cast<int32_t>(static_cast<uint32_t>(sprite_height(radio)) + 2), "diplomacy_form_handle_left_click");
+		const int32_t chosen = civ3::checked_div(static_cast<int32_t>(from_top), static_cast<int32_t>(static_cast<uint32_t>(sprite_height(radio)) + 2), "DiplomacyForm::left_click");
 		self->hovered_expression = chosen;
 		self->expression = chosen;
-		net::send_expression(&the_mp_object(), civ3::screen_player(), other(), chosen);
+		the_mp_object().MpObject::send_expression(civ3::screen_player(), other(), chosen);
 	}
 };
 

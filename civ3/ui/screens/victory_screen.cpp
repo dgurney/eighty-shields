@@ -171,7 +171,7 @@ void draw_tinted(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_
 }
 int32_t rand_mod(int32_t n) {
 	const int32_t r = static_cast<int32_t>(civ3::crt::rand());
-	if (!n || (r == INT32_MIN && n == -1)) divide_error("victory_screen_draw");
+	if (!n || (r == INT32_MIN && n == -1)) divide_error("VictoryScreen::paint");
 	return r % n;
 }
 
@@ -249,7 +249,7 @@ Remarks remarks_of(VictoryScreen* self, int32_t p) {
 	// To the screen player's defeat. The original adds more by the kind of
 	// the defeat here (0x005ced8a to 0x005ceea3: a diplomatic, a cultural, a
 	// conquest's or a score's), but tests the screen's kind, which is 7 in
-	// every defeat (victory_screen_show, 0x005ce830), so they never come.
+	// every defeat (VictoryScreen::show, 0x005ce830), so they never come.
 	r.add(labels::remarks_defeat, 10);
 	if (!in_game(p)) r.repeat(who->destroyed_by == civ3::screen_player() ? labels::remark_killed_off : labels::remark_together, 4);
 	return r;
@@ -257,7 +257,7 @@ Remarks remarks_of(VictoryScreen* self, int32_t p) {
 
 // The draw's still at the reading `reading` (platform::window::Still): the
 // reading until which its remark's part stays the same, from its compares of
-// the reading with the remark's times, all signed (victory_screen_draw,
+// the reading with the remark's times, all signed (VictoryScreen::paint,
 // 0x005cea75, 0x005cf0ba, 0x005cf0c8, 0x005cf2a4), whose sums wrap as its leas
 // do. None at a new remark and while the remark fades; the rest of the draw
 // does not change with the time. None too after the round whose draw made the

@@ -82,7 +82,7 @@ void play(Animation* a, int32_t kind, int32_t direction) {
 
 } // namespace
 
-// animation_play(kind, direction) (0x004026a0): the kind started in the
+// Animation::play(kind, direction) (0x004026a0): the kind started in the
 // direction, unless the one it plays may not be cut short yet (an attack but
 // for another attack, a fortify but for 0 or itself, an idle or a fidget but
 // for 1, while it has frames left and is not moving, flying or dying); an
@@ -351,7 +351,7 @@ uint32_t civ3::Animation::update(uint32_t seconds_bits) {
 	a->kind = art_has(a, a->queued_kind) ? a->queued_kind : int32_t{Animation::idle};
 	return 0;
 }
-// animation_decode_frame(direction, frame) (0x00402620): its first player
+// Animation::decode_frame(direction, frame) (0x00402620): its first player
 // attached to its art's FLC of its kind (to the idle one, telling the
 // debugger, where that fails) and its frame decoded, of the direction (its
 // own where 0) and the frame (its own where -1) by the directions' row of
@@ -368,7 +368,7 @@ civ3::Sprite* civ3::Animation::decode_frame(uint32_t requested_direction, int32_
 	}
 	return player->FlcPlayer::decode(civ3::unit_art_mirror()[static_cast<int32_t>(direction - 1)], frame, nullptr);
 }
-// animation_draw_extra(surface, x, y, half) (0x00403120): an animation that
+// Animation::draw_extra(surface, x, y, half) (0x00403120): an animation that
 // holds its art drawn on `surface` at its place less (x, y), halved where
 // the map is zoomed out and `half` asks: with an art of version 0 its second
 // player's frame shaded with the dimmed colours, then its first's; else its

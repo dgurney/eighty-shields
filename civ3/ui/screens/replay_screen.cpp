@@ -272,7 +272,7 @@ void civ3::ReplayScreen::set_up() {
 	engine::tooltip_hide();
 	self->background.draw(self, 0, 0, nullptr);
 	// The location check box, checked, of no text: "Show event location"
-	// is drawn beside it (replay_screen_draw).
+	// is drawn beside it (ReplayScreen::paint).
 	CheckBox* box = &self->locate;
 	box->reset_control();
 	civ3::ui::list_part_set_bounds(box->base(), 0x217, 0x1b6, 0x10, 0x10, 0);

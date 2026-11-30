@@ -141,7 +141,7 @@ void civ3::engine::surface_destruct(civ3::Surface* s) {
 }
 // release(): the jgl surface destroyed through jgl's object (whose
 // destructor clears `jgl_surface`), the own palette deleted unless
-// surface_create is making a jgl surface, the links' names freed, and the
+// Surface::create is making a jgl surface, the links' names freed, and the
 // fields cleared, but for `jgl_flags`, the table's and those only the
 // constructor clears. The palette's deleting destructor and the heap's free
 // are inlined. Returns the -1 that the original's fields take.
@@ -273,7 +273,7 @@ uint32_t civ3::Surface::pixel_width() {
 	if (!surface->jgl_surface) return 0;
 	return drawing_surface(surface)->get_width();
 }
-// surface_bits16(): its jgl surface's 16-bit pixels (bits16, a tail call),
+// Surface::bits16(): its jgl surface's 16-bit pixels (bits16, a tail call),
 // or null for a surface without one.
 uint16_t* civ3::Surface::bits16() {
 	Surface* surface = this;

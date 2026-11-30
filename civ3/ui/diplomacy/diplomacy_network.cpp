@@ -128,7 +128,7 @@ void civ3::DiplomacyForm::withdraw_mutual(int32_t category, int32_t sub, int32_t
 	++self->our_counts[category];
 	++self->their_counts[category];
 	if (category == DiplomacyForm::treaties && sub == 0) {
-		net::send_end_deals(&the_mp_object(), civ3::screen_player(), self->other);
+		the_mp_object().MpObject::send_end_deals(civ3::screen_player(), self->other);
 		return;
 	}
 	// The other side's offers like it deleted, then the offer, of `from`'s
@@ -248,8 +248,8 @@ void civ3::DiplomacyForm::send_deal() {
 	copy(ui::their_offers(self), theirs);
 	copy(ui::our_offers(self), ours);
 	const int32_t other = self->other;
-	net::send_deal(&the_mp_object(), civ3::screen_player(), other, &theirs[0][0], &ours[0][0]);
-	net::send_clear_deal(&the_mp_object(), self->other);
+	the_mp_object().MpObject::send_deal(civ3::screen_player(), other, &theirs[0][0], &ours[0][0]);
+	the_mp_object().MpObject::send_clear_deal(self->other);
 }
 
 void civ3::DiplomacyForm::clear_deal() {
@@ -261,7 +261,7 @@ void civ3::DiplomacyForm::clear_deal() {
 		self->meeting = 0;
 		const int32_t other = self->other, screen = civ3::screen_player();
 		if (civ3::net::is_multiplayer()) {
-			net::send_end_deals(&the_mp_object(), screen, other);
+			the_mp_object().MpObject::send_end_deals(screen, other);
 		} else {
 			player(screen)->end_deal_item(other, 0, 0, 0);
 			player(self->other)->end_deal_item(civ3::screen_player(), 0, 0, 0);

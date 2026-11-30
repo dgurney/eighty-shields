@@ -334,12 +334,12 @@ void MilitaryAdvisor::unit_menu(int32_t x, int32_t y, Unit* unit) {
 			const int32_t rate = the_scenario().rules.road_movement_rate, used = u->moves_used;
 			const int32_t max = unit->max_move_points();
 			const int32_t left = civ3::clamp_int(max - used, 0, 0x270f);
-			if (rate == 0) divide_error("military_advisor_unit_menu");
+			if (rate == 0) divide_error("MilitaryAdvisor::unit_menu");
 			text_add_number((left + rate - 1) / rate);
 			text_add(::civ3::source_literals::str_slash.ptr());
 			const int32_t rate2 = the_scenario().rules.road_movement_rate;
 			const int32_t most = unit->max_move_points();
-			if (rate2 == 0) divide_error("military_advisor_unit_menu");
+			if (rate2 == 0) divide_error("MilitaryAdvisor::unit_menu");
 			text_add_number(most / rate2);
 			menu->add_item(0, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 			if (can(8)) menu->add_item(2, reinterpret_cast<int8_t*>(self->labels()[15].ptr()), false, nullptr);
@@ -379,13 +379,13 @@ void MilitaryAdvisor::unit_menu(int32_t x, int32_t y, Unit* unit) {
 	const int32_t action = chosen >= 0 && chosen < 0x100 ? menu->items[chosen].id : -1;
 	const auto mp = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto send = [&](uint32_t command) {
-		net::send_unit_command(&the_mp_object(), static_cast<uint32_t>(unit->id), command);
+		the_mp_object().MpObject::send_unit_command(static_cast<uint32_t>(unit->id), command);
 	};
 	switch (action) {
 	case 0:
 		close_advisors();
 		if (mp()) {
-			net::unit_wake(&the_mp_object(), unit);
+			the_mp_object().MpObject::unit_wake(unit);
 		} else {
 			unit->select();
 			center_on(unit);

@@ -1,7 +1,7 @@
 // GameSpy's staging room (the global `gamespy_staging`): the screen where an
 // Internet game's players gathered in GameSpy's room before its session. The
 // lobby opens it only for the Internet's games that GameSpy lists and hosts
-// (mp_lobby_run's results 1 and 3), which the dropped SDK never gives
+// (MpLobby::run_screen's results 1 and 3), which the dropped SDK never gives
 // (civ3/libs/gamespy.cpp), so all of it but its object's making and end is
 // unreachable and left out.
 #pragma once

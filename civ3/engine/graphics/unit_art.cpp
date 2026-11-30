@@ -350,7 +350,7 @@ void let_go(civ3::UnitArt* units, civ3::Animation* a) {
 
 } // namespace
 
-// unit_animation_release(animation) (0x00406200): its hold on its art let go.
+// UnitArt::release_animation(animation) (0x00406200): its hold on its art let go.
 void civ3::UnitArt::release_animation(Animation* a) {
 	UnitArt* units = this;
 	let_go(units, a);
@@ -380,7 +380,7 @@ void civ3::UnitArt::refresh() {
 	}
 	return;
 }
-// unit_art_load_animation(path, animation, player, flags, unused, sounds)
+// UnitArt::load_animation(path, animation, player, flags, unused, sounds)
 // (0x004062a0): the animation's old art let go; the unit type's art of the
 // INI at `path` (as the scenario resolves it), the loaded one of that path
 // (out of the released list, where it was, with its countdown ended) or one
@@ -430,7 +430,7 @@ void civ3::UnitArt::load_animation(const char* path, Animation* a, int32_t playe
 	a->holds_art = 1;
 	if (sounds) a->load_sounds();
 }
-// unit_set_worker_animation(unit, job) (0x004068e0, `this` the units' art,
+// UnitArt::set_worker_animation(unit, job) (0x004068e0, `this` the units' art,
 // which it reads not): the animation kind of a worker's job (worker_kind,
 // the jump table at 0x00406984), which the unit's animation plays from a
 // random frame of the C runtime's rand where it plays another; a unit whose
@@ -460,17 +460,17 @@ uint32_t civ3::UnitArt::set_worker_animation(Unit* u, uint32_t job) {
 	a->kind = kind;
 	const int32_t frames = static_cast<civ3::UnitTypeArt*>(a->info)->frame_count(kind);
 	const int32_t r = static_cast<int32_t>(civ3::crt::rand());
-	if (frames == 0) civ3::divide_error("unit_set_worker_animation");
+	if (frames == 0) civ3::divide_error("UnitArt::set_worker_animation");
 	a->frame = r % frames;
 	a->queued_kind = 0;
 	return 0;
 }
 
-// unit_clear_worker_animation(unit) (0x004069c0): the idle kind queued.
+// UnitArt::clear_worker_animation(unit) (0x004069c0): the idle kind queued.
 void civ3::UnitArt::clear_worker_animation(Unit* u) {
 	u->animation.queued_kind = Animation::idle;
 }
-// unit_refresh_art(unit) (0x00406b40): where the scenario gives the unit
+// UnitArt::refresh_unit(unit) (0x00406b40): where the scenario gives the unit
 // another animation's INI for its owner's era than its art's, the unit's hold
 // on its art let go and the other loaded, with its sounds.
 void civ3::UnitArt::refresh_unit(Unit* u) {
@@ -486,13 +486,13 @@ void civ3::UnitArt::refresh_unit(Unit* u) {
 	let_go(units, a);
 	units->load_animation(static_cast<const char*>(path), a, u->owner, 0xffffffffu, 1, true);
 }
-// animations_step(seconds, units, count, animations) (0x00405fc0): the step's
+// UnitArt::step_animations(seconds, units, count, animations) (0x00405fc0): the step's
 // seconds (the default step's for more than half a second, as the x87's
 // compare leaves its condition codes), then the animator's marker, each unit
 // of `units` with an id and its art held, an army's best defender where the
 // unit is an army that is not dead (its id dropped where the list has no
 // such unit holding its art) and each animation of the vector that holds its
-// art, each stepped by its slot 4 (animation_update).
+// art, each stepped by its slot 4 (Animation::update).
 void civ3::UnitArt::step_animations(uint32_t seconds_bits, Unit** list, int32_t count, PointerVector* vector) {
 	UnitArt* units = this;
 	const double seconds = static_cast<double>(std::bit_cast<float>(seconds_bits));
@@ -588,7 +588,7 @@ void civ3::engine::player_reset_unit_animations(const int32_t player) {
 // The units' animations after a load (0x0058ff50): a fortified unit whose
 // art has the fortify kind and that is in no army plays it from its last
 // frame; another, with a job, of a type with the workers' AI strategy (bit
-// 12), plays its job's (unit_set_worker_animation).
+// 12), plays its job's (UnitArt::set_worker_animation).
 void civ3::engine::units_set_animations() {
 	civ3::IdList* ids = &civ3::the_unit_list();
 	for (int32_t id = 0; id <= ids->last; ++id) {
@@ -687,7 +687,7 @@ uint32_t civ3::UnitTypeArt::finish() {
 // name (with its second one where the version is 0), or one loaded now; each
 // kind's frame's seconds (the FLC's milliseconds a frame, by 0.001, or 0
 // without its FLC); and each kind's sound: none, an AMB's path kept for the
-// animation's load (animation_load_sounds), or a WAV loaded and added to the
+// animation's load (Animation::load_sounds), or a WAV loaded and added to the
 // sound mixer. Then its extent. 0.
 uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 	UnitTypeArt* art = this;
@@ -782,7 +782,7 @@ uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 		if (flc->data) {
 			FlcHeader* header = flc->header;
 			const uint32_t frames = header->frames_per_direction;
-			if (!frames) civ3::divide_error("unit_type_art_read_ini");
+			if (!frames) civ3::divide_error("UnitTypeArt::read_ini");
 			ms = header->direction_ms / frames;
 		}
 		const float length =

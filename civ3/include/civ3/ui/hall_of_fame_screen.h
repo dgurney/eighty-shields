@@ -269,7 +269,7 @@ int32_t order_victory_reverse(const void* a, const void* b);
 
 namespace ui {
 
-// A text drawn at (x, y) in the surface's font (surface_draw_text): its
+// A text drawn at (x, y) in the surface's font (Surface::draw_text): its
 // result, or x for none.
 uint32_t surface_draw_string(Surface* self, const char* text, int32_t x, int32_t y);
 // `from` copied to `to` (cdecl) with the German letters spelt out (ß, ä, ö

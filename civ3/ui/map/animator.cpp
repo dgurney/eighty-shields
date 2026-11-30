@@ -473,7 +473,7 @@ civ3::TileEffect* civ3::Animator::remove_animation(TileEffect* effect, uint8_t f
 	if (TileEffect* prev = e->prev) prev->next = next;
 	if (tile_effects() == effect) tile_effects() = next;
 	civ3::the_unit_art().release_animation(&e->animation);
-	engine::tile_effect_destruct(e);
+	e->TileEffect::destruct();
 	civ3::crt::operator_delete(effect);
 	return next;
 }

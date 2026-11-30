@@ -145,14 +145,11 @@ void civ3::MpSession::take_save_players() {
 	if (any) self->owes_record[mp_player::local_slot()] = 1;
 }
 
-namespace civ3::net {
-
-mp_player::Record* setup_records_copy(SetupRecordsMessage* self, mp_player::Record* out, int32_t k) {
+civ3::mp_player::Record* civ3::net::SetupRecordsMessage::copy_record(mp_player::Record* out, int32_t k) {
+	SetupRecordsMessage* self = this;
 	std::memmove(civ3::raw_bytes(out), civ3::raw_bytes(&self->records[k]), mp_player::size);
 	return out;
 }
-
-} // namespace civ3::net
 
 void civ3::MpSession::remove_player(int32_t slot) {
 	MpSession* self = this;

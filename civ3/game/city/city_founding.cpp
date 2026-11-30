@@ -243,7 +243,7 @@ City* civ3::Player::create_city(int32_t x, int32_t y, int32_t race, int32_t id, 
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner == p->id || u->x != x || u->y != y) continue;
 		if (civ3::net::is_multiplayer())
-			net::despawn(&the_mp_object(), u->id, p->id, 0, 0, 0, 1);
+			the_mp_object().MpObject::despawn(u->id, p->id, 0, 0, 0, 1);
 		else
 			u->despawn(p->id, false, false, false, true, false, false);
 	}
@@ -299,7 +299,7 @@ void civ3::Player::name_next_city(char* name, City* city) {
 		if (count == 0) {
 			append(std::to_string(n / 2 + 1));
 		} else {
-			const int32_t k = civ3::checked_rem(n, count, "player_next_city_name"), round = civ3::checked_div(n, count, "player_next_city_name");
+			const int32_t k = civ3::checked_rem(n, count, "Player::name_next_city"), round = civ3::checked_div(n, count, "Player::name_next_city");
 			char* const listed = civ_of(p->race)->city_names[k].text.ptr();
 			// An odd round's names are new: Neo-Tokyo, else "New" and the
 			// name, but for a name that starts with it.
@@ -341,7 +341,7 @@ void civ3::Player::name_next_city(char* name, City* city) {
 			if (!name[0] || same_name(other->name.ptr(), name)) unique = false;
 		}
 	}
-	p->next_city_name = civ3::checked_rem(n, civ_of(p->race)->city_name_count, "player_next_city_name");
+	p->next_city_name = civ3::checked_rem(n, civ_of(p->race)->city_name_count, "Player::name_next_city");
 }
 
 // neighbor_offset's offsets are in the name's argument slot and in the slot

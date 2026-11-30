@@ -5,7 +5,7 @@
 // culture or victory points over the history's turns
 // (civ3/ui/histograph.cpp); its slots, its set-up and its show
 // (civ3/ui/victory_status.cpp). The replay's screen draws its graph with
-// the same object (histograph_draw_graph, 0x0058e2c4).
+// the same object (VictoryStatus::draw_graph, 0x0058e2c4).
 #pragma once
 
 #include "civ3/engine/drawing.h"
@@ -23,7 +23,7 @@ namespace civ3 {
 // Its pickers (victory_status_picker_construct, vtable
 // victory_status_picker_vtable): a picker with the screen it is in and which
 // of the two it is. Only the first, the pages', is ever made (the set-up's
-// picker_create); the second's fields keep the static object's zeros.
+// Picker::create); the second's fields keep the static object's zeros.
 struct VictoryStatusPicker : Picker {
 	Vtable class_vtable() const override;
 	uint32_t open_choices() override;

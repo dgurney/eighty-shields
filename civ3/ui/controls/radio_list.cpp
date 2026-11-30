@@ -34,7 +34,7 @@ void reset_fields(RadioList* self) {
 }
 
 // Both attach paths OR 0x100000 into their own fourth argument's slot
-// (0x0061c965 and 0x0061e011), then pass the resulting flags to window_create.
+// (0x0061c965 and 0x0061e011), then pass the resulting flags to Form::create.
 uint32_t make_window(ListBoxBase* part, Form* form, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	part->x = x;
 	part->y = y;

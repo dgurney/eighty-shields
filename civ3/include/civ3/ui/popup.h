@@ -184,7 +184,7 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	uint32_t set_arena(Arena* arena);
 };
 
-// The sound stored for each popup transition by popup_read_script
+// The sound stored for each popup transition by Popup::load_script
 // (0x00610df0). The shown and hidden callbacks receive the whole record.
 struct PopupSound {
 	FixedString<0x104> file;
@@ -235,13 +235,13 @@ struct Popup : Form {
 	virtual void begin_contents();
 	virtual uint32_t read_directive(char*);
 	virtual int32_t set_script_text(const char*, const char*, int32_t, Word, uint32_t, uint32_t);
-	// The same slot with its arguments typed as popup_read_script takes
+	// The same slot with its arguments typed as Popup::load_script takes
 	// them: the script, its section, the default choice, a text field's
 	// default text, the flags and the frame.
 	virtual int32_t read_script(const char*, const char*, int32_t, const char*, uint32_t, Window*);
 	uint8_t unknown_574;               // 0x0574, 0 from the constructor
 	uint8_t pad0[3];                   // 0x0575
-	// What its script reader (its slot 0x170, popup_read_script) was given:
+	// What its script reader (its slot 0x170, Popup::load_script) was given:
 	// a text field's default text, the script's path and section, the
 	// default choice, the flags and the frame.
 	const char* script_text;              // 0x0578
@@ -252,13 +252,13 @@ struct Popup : Form {
 	Window* script_frame;             // 0x058c
 	// The window the popup is shown in, or null for one of its own: the
 	// popup's defaults' (popup_owner), which a popup without a window of
-	// its own cannot keep (window_shown) [guess: the advisors' screen].
+	// its own cannot keep (Window::shown) [guess: the advisors' screen].
 	Window* owner;               // 0x0590
 	int32_t owner_x;                   // 0x0594
 	int32_t owner_y;                   // 0x0598
 	int32_t owner_width;               // 0x059c
 	int32_t owner_height;              // 0x05a0
-	Arena choices_arena;        // 0x05a4, reset by popup_reset and resized by popup_clear_choices
+	Arena choices_arena;        // 0x05a4, reset by Popup::reset_popup and resized by Popup::clear_choices
 	// The window that the popup is laid out in: itself, as the
 	// constructor sets it.
 	Form* frame;                 // 0x05bc
@@ -306,7 +306,7 @@ struct Popup : Form {
 	int32_t unknown_1fc4;              // 0x1fc4
 	int32_t unknown_1fc8[2];           // 0x1fc8
 	// Where it is shown: a place, centred (Popup::centred), or from the
-	// right or bottom if negative; 0x2000 keeps it (popup_set_position).
+	// right or bottom if negative; 0x2000 keeps it (Popup::set_position).
 	int32_t want_x;                    // 0x1fd0, 0x1000 from the constructor
 	int32_t want_y;                    // 0x1fd4, 0x1000 from the constructor
 	int32_t unknown_1fd8;              // 0x1fd8
@@ -362,13 +362,13 @@ struct Popup : Form {
 	Form* drawing_frame() const { return static_cast<Form*>(frame); }
 	Window* choices_window() { return choices_storage.virtual_form(); }
 	CheckBox* choices_check_box() { return choices_storage.check_box(); }
-	// Its text from a script's entry (popup_set_text_key, popup_form_set_text):
+	// Its text from a script's entry (Popup::set_text_key, Popup::form_set_text):
 	// its vtable's slot, thiscall (script, key, a, b, flags, c).
 	static constexpr uint32_t text_slot = 0x170;
 	// The picture grid of its choices, popup_picture_set's `this`.
 	ChoiceGrid* picture_grid() { return choices_storage.grid(); }
 	// `want_x` and `want_y`: centred, and kept as they are by
-	// popup_set_position.
+	// Popup::set_position.
 	static constexpr int32_t centred = 0x1000, keep = 0x2000;
 
 	// `flags`: what the rules' popups ask of it.
@@ -444,7 +444,7 @@ struct Popup : Form {
 inline constexpr uint32_t Popup::size = sizeof(Popup);
 
 // The game's popup form (popup_form; C3X's Popup_Form), a popup with an
-// advisor beside its text, 0x26b4 bytes, as far as popup_begin_showing
+// advisor beside its text, 0x26b4 bytes, as far as GamePopup::begin_showing
 // reads it.
 struct GamePopup : Popup {
 	static constexpr bool partial = true;

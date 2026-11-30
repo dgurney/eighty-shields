@@ -25,5 +25,4 @@ void players_destroy();
 civ3::Word game_destroy();
 uint32_t opengl_renderer_destroy();
 
-uint32_t player_hash_too_full(PlayerHash* self);
 } // namespace civ3::game

@@ -28,7 +28,7 @@ namespace {
 using civ3::FileWindow;
 
 // Its first steps, which every inlining has: its vtables, and its form reset
-// (0x004a0640, a jmp to form_reset).
+// (0x004a0640, a jmp to Form::reset_form).
 void destruct_window_start(FileWindow* window) {
 	new (window) civ3::FileWindow;
 	static_cast<civ3::Form*>(window)->Form::reset_form();

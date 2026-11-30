@@ -61,27 +61,30 @@ void unit_turn(Unit* u) {
 
 } // namespace
 
-void receive_step(MpObject* self, MessageHead*) {
-	ContactsMessage m_value{};
-	const auto fight = [&] { return fight_attacks(self, true); };
+} // namespace civ3::net
+
+void civ3::MpObject::receive_step(net::MessageHead*) {
+	MpObject* self = this;
+	net::ContactsMessage m_value{};
+	const auto fight = [&] { return self->MpObject::fight_attacks(true); };
 	if (fight())
 		for (int32_t k = 0; k < 500 && fight(); ++k) {}
-	take_occupied_cities(self);
+	self->MpObject::take_occupied_cities();
 	the_mp_object().waiting = 1;
 	if (civ3::net::is_multiplayer_host()) {
-		const int32_t interval = step_interval_of(self, false);
-		IntervalMessage m_storage{};
-		IntervalMessage* m = &m_storage;
-		message_make(&m->head, MessageKind::interval, uint32_t{sizeof(IntervalMessage)}, 0u, 0);
+		const int32_t interval = self->MpObject::step_interval_of(false);
+		net::IntervalMessage m_storage{};
+		net::IntervalMessage* m = &m_storage;
+		m->head.MessageHead::make(net::MessageKind::interval, uint32_t{sizeof(net::IntervalMessage)}, 0u, 0);
 		m->interval = interval;
-		civ3::net::send_message_to_all(self, reinterpret_cast<civ3::net::MessageHead*>(m));
+		self->MpObject::send_message_to_all(reinterpret_cast<civ3::net::MessageHead*>(m));
 	}
-	send_step(self, 0);
+	self->MpObject::send_step(0);
 	// The turns done of the players' machines, nine bytes.
 	std::memset(civ3::raw_bytes(&the_mp_object().turn_done), 0, 9);
-	MpAbandons* abandons = &the_mp_abandons();
+	net::MpAbandons* abandons = &net::the_mp_abandons();
 	IdList* cities = &the_city_list();
-	for (uint32_t k = 0; k < MpAbandons::count; ++k) {
+	for (uint32_t k = 0; k < net::MpAbandons::count; ++k) {
 		const int32_t id = abandons->city[k];
 		if (id == -1) continue;
 		City* city = find_city(cities, id);
@@ -107,17 +110,17 @@ void receive_step(MpObject* self, MessageHead*) {
 	}
 	IdList* units = &the_unit_list();
 	Game* game = &the_game();
-	if (game_type() != 2) {
+	if (net::game_type() != 2) {
 		for (int32_t k = 0; k <= units->last; ++k) {
 			Unit* u = find_unit(units, k);
 			if (!u || !civ3::the_map().in_bounds(u->x, u->y)) continue;
-			if (!(game->human_players & bit_of(player(u->owner)))) continue;
-			unit_turn(u);
+			if (!(game->human_players & net::bit_of(player(u->owner)))) continue;
+			net::unit_turn(u);
 		}
 		for (uint32_t p = 0; p < 32; ++p) {
 			Player* pl = player(p);
 			self->run_sent[p] = 0;
-			const uint32_t bit = bit_of(pl);
+			const uint32_t bit = net::bit_of(pl);
 			if ((game->player_bits & bit) && (game->human_players & bit)) pl->begin_turn();
 		}
 		world::interturn();
@@ -125,11 +128,11 @@ void receive_step(MpObject* self, MessageHead*) {
 		for (int32_t k = 0; k <= units->last; ++k) {
 			Unit* u = find_unit(units, k);
 			if (!u || player(u->owner)->id != 0 || !civ3::the_map().in_bounds(u->x, u->y)) continue;
-			unit_turn(u);
+			net::unit_turn(u);
 		}
 		for (uint32_t p = 0; p < 32; ++p) {
 			Player* pl = player(p);
-			const uint32_t bit = bit_of(pl);
+			const uint32_t bit = net::bit_of(pl);
 			if (!(game->player_bits & bit)) continue;
 			if (pl->id != 0 && !(game->human_players & bit)) continue;
 			pl->do_production_phase();
@@ -137,7 +140,7 @@ void receive_step(MpObject* self, MessageHead*) {
 		}
 		if (!quit_game()) {
 			game->ai_diplomacy();
-			world_turn();
+			net::world_turn();
 		}
 		the_trade_net().recompute_resources(false);
 	}
@@ -145,19 +148,19 @@ void receive_step(MpObject* self, MessageHead*) {
 		for (int32_t k = 0; k <= units->last; ++k) {
 			Unit* u = find_unit(units, k);
 			if (!u) continue;
-			if (civ3::net::moves_held(self, u->id)) continue;
+			if (self->MpObject::moves_held(u->id)) continue;
 			const int32_t used = u->moves_used;
 			if (u->max_move_points() - used > 0) continue;
-			send_unit_moved(self, u, 0);
+			self->MpObject::send_unit_moved(u, 0);
 		}
 	}
 	if (civ3::net::is_multiplayer_host()) {
-		ContactsMessage* m = &m_value;
-		message_make(&m->head, MessageKind::contacts, uint32_t{sizeof(ContactsMessage)}, 0u, 0);
+		net::ContactsMessage* m = &m_value;
+		m->head.MessageHead::make(net::MessageKind::contacts, uint32_t{sizeof(net::ContactsMessage)}, 0u, 0);
 		for (uint32_t p = 0; p < 32; ++p)
 			for (uint32_t k = 0; k < 32; ++k) m->contact[p][k] = player(p)->contact[k];
 		if (self->started() || sent_before_start(m->head.kind))
-			message_send(int32_t{to_all}, &m->head, static_cast<uint32_t>(guaranteed));
+			message_send(int32_t{net::to_all}, &m->head, static_cast<uint32_t>(net::guaranteed));
 	}
 	save::autosave();
 	civ3::game::deferred_deletions_flush();
@@ -166,13 +169,14 @@ void receive_step(MpObject* self, MessageHead*) {
 	the_mp_object().waiting = 0;
 	self->progress_from = step;
 	const int32_t interval = mp_setup::the_mp_setup().turn_timer != -1 ? self->interval : -1;
-	self->progress_to = static_cast<int32_t>(static_cast<uint32_t>((game_type() != 2 ? 1 : 0) + 1) * static_cast<uint32_t>(interval) + static_cast<uint32_t>(step));
+	self->progress_to = static_cast<int32_t>(static_cast<uint32_t>((net::game_type() != 2 ? 1 : 0) + 1) * static_cast<uint32_t>(interval) + static_cast<uint32_t>(step));
 }
 
-int32_t step_interval_of(MpObject* self, bool set) {
+int32_t civ3::MpObject::step_interval_of(bool set) {
+	MpObject* self = this;
 	biq::GameSetup* rules = &the_scenario().game_setup;
 	const int32_t base = rules->mp_base_time;
-	civ3::net::weigh_players(self);
+	self->MpObject::weigh_players();
 	// The original's arithmetic, which wraps.
 	const uint32_t units = static_cast<uint32_t>(self->most_idle_units) * static_cast<uint32_t>(rules->mp_unit_time);
 	const uint32_t cities = static_cast<uint32_t>(self->most_cities) * static_cast<uint32_t>(rules->mp_city_time);
@@ -181,12 +185,12 @@ int32_t step_interval_of(MpObject* self, bool set) {
 	if (timer == 0) v = static_cast<int32_t>(static_cast<uint32_t>(v) * 2);
 	else if (timer == 2) v = static_cast<int32_t>(static_cast<uint32_t>(v / 4) * 3);
 	v = static_cast<int32_t>(static_cast<uint32_t>(v) * 2);
-	if (game_type() == 2) v /= 2;
+	if (net::game_type() == 2) v /= 2;
 	if (set) self->interval = v;
 	return v;
 }
 
-void take_occupied_cities(MpObject*) {
+void civ3::MpObject::take_occupied_cities() {
 	// The tile's next unit's slot of its chain, the frame's local at 0x10
 	// below the entry esp, which tile_units_get writes; the calls go below.
 	int32_t next{};
@@ -234,6 +238,8 @@ void take_occupied_cities(MpObject*) {
 		if (!owners && taker > 0) player(taker)->capture_city(city, by, true, false);
 	}
 }
+
+namespace civ3::net {
 
 void world_turn() {
 	world::plague();

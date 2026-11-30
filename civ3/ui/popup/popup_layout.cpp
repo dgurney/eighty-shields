@@ -112,7 +112,7 @@ uint32_t civ3::Popup::prepare() {
 		Sprite* p = picture;
 		const int32_t gap = lines->count ? self->button_gap : 0;
 		const int32_t num = self->unknown_1fdc[0], den = self->unknown_1fdc[1];
-		if (!den) divide_error("popup_prepare");
+		if (!den) divide_error("Popup::prepare");
 		self->unknown_1fac[1] = (p->trimmed_width * num) / den + self->button_bottom + gap;
 		self->unknown_1fac[2] = (p->trimmed_height * num) / den;
 	} else {
@@ -343,7 +343,7 @@ void civ3::Popup::draw_text() {
 		ui::popup_drawing() = self;
 		Sprite* p = picture;
 		Surface* surface = self->frame ? self->drawing_frame() : nullptr;
-		if (!den) divide_error("popup_draw_text");
+		if (!den) divide_error("Popup::draw_text");
 		const int32_t py = y - (p->origin_y * num) / den;
 		const int32_t px = x - (p->origin_x * num) / den;
 		p->draw(surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);

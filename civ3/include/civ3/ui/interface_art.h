@@ -6,7 +6,7 @@
 #include "civ3/guest/view.h"
 
 // The art and texts the interface loads at the start, and again after a
-// scenario loads (0x0059a760 calls interface_load_art and main_gui_load_art
+// scenario loads (0x0059a760 calls interface_load_art and MainGui::load_art
 // for both): the popups' and title's, the explosions' shade tables, the
 // controls' and cursors', the cities', units' and advisors' pictures, the
 // buildings' Civilopedia icons and the main screen's interface's.

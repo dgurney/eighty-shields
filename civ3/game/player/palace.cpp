@@ -199,7 +199,7 @@ bool civ3::Palace::can_upgrade() {
 	                                            static_cast<uint32_t>(self->levels_built));
 	if (self->levels_offered >= earned) return false;
 	// The view's places, the most parts of a style its last load read, but
-	// at least 17: they are 0 until it first loads (palace_view_init,
+	// at least 17: they are 0 until it first loads (PalaceView::init,
 	// 0x0057b524), and the game's Text\PalaceView.txt has 17 of each style.
 	constexpr int32_t least_places = 0x11;
 	int32_t places = civ3::game::the_interface().palace_view_parts();

@@ -53,12 +53,5 @@ void setup_take_difficulty();
 
 // ---------------------------------------------------------------- the game
 
-// (0x00468690, mp_restart) The network object's steps, messages, turn and
-// queues reset for a resynchronisation's saved game.
-void mp_restart(MpObject* self);
-// (0x00478eb0, mp_apply_resynch) A resynchronisation's saved game loaded,
-// this machine's rules, screen player and preferences kept around it.
-void apply_resynch(MpObject* self, ResynchMessage* message);
-
 } // namespace civ3::net
 

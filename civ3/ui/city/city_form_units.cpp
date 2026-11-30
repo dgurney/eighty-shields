@@ -97,13 +97,13 @@ template <class M, class F> void send(MpObject* self, F fill) {
 	constexpr uint32_t size = sizeof(M);
 	M storage{};
 	M* message = &storage;
-	net::message_make(reinterpret_cast<net::MessageHead*>(message), M::kind, size, 0u, int32_t{net::to_all});
+	(reinterpret_cast<net::MessageHead*>(message))->MessageHead::make(M::kind, size, 0u, int32_t{net::to_all});
 	fill(message);
 	if (self->started()) civ3::net::message_send(static_cast<int32_t>(0), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(8));
 }
 
 // The commands of the units' menu, as unit_can_perform_command and
-// main_screen_issue_command take them (UnitType::Actions' word in the top
+// MainScreen::issue_command take them (UnitType::Actions' word in the top
 // 4 bits, the action's bit below): fortify and disband, of the orders, and
 // upgrade, of the special actions.
 constexpr uint32_t fortify_command = 4, disband_command = 8, upgrade_command = 0x10000100;
@@ -386,20 +386,20 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 				switch (menu->items[chosen].id) {
 				case ui::wake:
 					if (civ3::net::is_multiplayer())
-						net::unit_wake(&the_mp_object(), unit);
+						the_mp_object().MpObject::unit_wake(unit);
 					else
 						unit->select();
 					break;
 				case ui::fortify:
 					if (civ3::net::is_multiplayer())
-						net::send_unit_command(&the_mp_object(), unit->id, ui::fortify_command);
+						the_mp_object().MpObject::send_unit_command(unit->id, ui::fortify_command);
 					else
 						issue(ui::fortify_command);
 					break;
 				case ui::disband:
 					if (civ3::net::is_multiplayer()) {
 						if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::the_main_screen().confirm_disband(unit))) != 0))
-							net::send_unit_command(&the_mp_object(), unit->id, ui::disband_command);
+							the_mp_object().MpObject::send_unit_command(unit->id, ui::disband_command);
 					} else {
 						issue(ui::disband_command);
 						// Its rows back to the first, as the scroll bar's change
@@ -410,7 +410,7 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 				case ui::upgrade:
 					if (civ3::net::is_multiplayer()) {
 						if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::the_main_screen().confirm_upgrade(unit))) != 0))
-							net::send_unit_command(&the_mp_object(), unit->id, ui::upgrade_command);
+							the_mp_object().MpObject::send_unit_command(unit->id, ui::upgrade_command);
 					} else {
 						issue(ui::upgrade_command);
 					}

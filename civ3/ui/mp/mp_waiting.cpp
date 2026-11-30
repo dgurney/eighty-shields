@@ -47,7 +47,7 @@ int32_t seconds_since(MpWaiting* self) {
 // for all; then the popup ended.
 void drop(MpWaiting* self) {
 	const int32_t player = self->player == -1 ? civ3::the_main_screen().screen_player : self->player;
-	net::send_drop_player(&civ3::the_mp_object(), player);
+	civ3::the_mp_object().MpObject::send_drop_player(player);
 }
 
 void end(MpWaiting* self) {

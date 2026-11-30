@@ -182,7 +182,7 @@ City* civ3::Player::city_for_message(int32_t landmass, int32_t* tribe) {
 	Map* map = &the_map();
 	for (uint32_t i = 0; i < (static_cast<uint32_t>(map->tile_count) & 0xFFFF); ++i) {
 		const int32_t half = map->width >> 1;
-		const int32_t y = civ3::checked_div(static_cast<int32_t>(i), half, "player_city_for_message");
+		const int32_t y = civ3::checked_div(static_cast<int32_t>(i), half, "Player::city_for_message");
 		const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(y & 1) + static_cast<uint32_t>(static_cast<int32_t>(i) % half) * 2);
 		if (landmass != -1 && civ3::map::tile_at(x, y)->get_landmass() != landmass) continue;
 		if (!civ3::map::tile_at(x, y)->has_camp(0u)) continue;
@@ -235,7 +235,7 @@ int32_t civ3::Player::ai_propaganda_target(int32_t target) {
 		const int32_t ours = city->count_citizens_of_race(p->race);
 		int32_t v = static_cast<int32_t>(static_cast<uint32_t>(city->population.size) + static_cast<uint32_t>(ours));
 		civ3::map::nearest_city(int32_t{city->x}, int32_t{city->y}, p->id, static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
-		v = civ3::checked_div(v * 1000, map::nearest_city_distance(), "player_ai_propaganda_target");
+		v = civ3::checked_div(v * 1000, map::nearest_city_distance(), "Player::ai_propaganda_target");
 		const int32_t units =
 		    civ3::map::count_units_at(int32_t{city->x}, int32_t{city->y}, 4, static_cast<int32_t>(none), 0, static_cast<int32_t>(none));
 		if (units == 0) v = (v * 3) / 2;

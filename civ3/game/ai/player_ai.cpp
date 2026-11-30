@@ -325,7 +325,7 @@ int32_t civ3::Player::tech_value(int32_t tech, bool ai, bool noise) {
 		if (!ai) {
 			v = v + p->tech_cost(tech, true);
 		} else {
-			v = v + civ3::checked_div(0x100, p->turns_to_research(tech, true), "player_ai_tech_value");
+			v = v + civ3::checked_div(0x100, p->turns_to_research(tech, true), "Player::tech_value");
 			// A network game draws no noise; the second test is never false
 			// after the first.
 			if (noise && !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
@@ -368,7 +368,7 @@ int32_t civ3::Player::tech_value(int32_t tech, bool ai, bool noise) {
 				const int32_t now = p->research_bulbs;
 				left = p->tech_cost(tech, true) - now;
 			}
-			v = civ3::checked_div(left * v, p->tech_cost(tech, true), "player_ai_tech_value");
+			v = civ3::checked_div(left * v, p->tech_cost(tech, true), "Player::tech_value");
 		}
 		result = (v * 2) / 3;
 	}
@@ -418,7 +418,7 @@ int32_t civ3::Player::map_value(int32_t other, bool own_territory) {
 	if (count == 0) return 0;
 	for (int32_t i = 0; i < count; ++i) {
 		const int32_t half = map->width >> 1;
-		if (half == 0) divide_error("player_ai_map_value");
+		if (half == 0) divide_error("Player::map_value");
 		const int32_t y = static_cast<int32_t>(static_cast<int64_t>(i) / half);
 		const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
 		const auto at = [&] {

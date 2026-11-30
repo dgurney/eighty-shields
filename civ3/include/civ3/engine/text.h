@@ -71,21 +71,9 @@ int32_t script_keyword(char** cursor);
 
 namespace civ3::engine {
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
 char* text_change_case(char* text, int32_t how);
 char* text_spread(char* text, uint32_t unused, uint8_t fill, uint32_t gap);
 uint32_t sort_by_values(int32_t count, uint32_t* indices, int32_t* values, bool descending);
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
 
 } // namespace civ3::engine
 

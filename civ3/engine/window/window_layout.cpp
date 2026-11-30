@@ -84,7 +84,7 @@ void civ3::Window::place_caption_buttons() {
 // it, and the frame is drawn (slot 0x134). Then the clip, the drawing
 // owner's resize (slot 0x0c) where it is another window, the fit, jgl's
 // blit and the paint (slot 0x58). The original keeps the three in their
-// argument slots, as `window_resize` does.
+// argument slots, as `Form::resize` does.
 uint32_t civ3::Window::resize(int32_t input_width, int32_t input_height, uint32_t input_client, uint32_t) {
 	Window* window = this;
 

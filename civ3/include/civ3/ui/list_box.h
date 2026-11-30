@@ -60,7 +60,7 @@ struct ListBoxBase {
 	// A column's width and a row's height, which the measures set.
 	int32_t column_width;              // 0x68
 	int32_t row_height;                // 0x6c
-	uint32_t background;               // 0x70, the colour the list box fills its window with (form_clear)
+	uint32_t background;               // 0x70, the colour the list box fills its window with (Form::clear)
 	// The text's three fonts and styles, as the box's surface takes them
 	// (Surface's).
 	DrawingFont* fonts[3];       // 0x74

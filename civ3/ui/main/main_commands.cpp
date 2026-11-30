@@ -57,7 +57,7 @@ uint8_t civ3::MainScreen::issue_command(uint32_t command, Unit* u) {
 	}
 	if (civ3::net::is_multiplayer() &&
 	    (find_unit(&the_unit_list(), u->opponent) ||
-	     net::check_current_combat(&the_mp_object(), u->x, u->y)))
+	     the_mp_object().MpObject::check_current_combat(u->x, u->y)))
 		return 0;
 	if (!u->can_perform_command(command)) return 0;
 	const auto can = [&](uint32_t cmd) { return u->can_perform_command(cmd); };

@@ -613,7 +613,7 @@ bool civ3::City::has_unprotected_improvement(int32_t b) {
 int32_t civ3::City::improvement_gold(int32_t b) {
 	City* city = this;
 	const int32_t cost = improvement_cost(city, b);
-	return civ3::checked_div(cost, civ3::the_scenario().rules.shield_cost_in_gold, "city_improvement_gold");
+	return civ3::checked_div(cost, civ3::the_scenario().rules.shield_cost_in_gold, "City::improvement_gold");
 }
 
 int32_t civ3::City::improvement_shields(int32_t b) {
@@ -664,7 +664,7 @@ int32_t civ3::City::wealth_income() {
 	}
 	const int32_t shields = city->yields[City::shields_net];
 	if (per > shields) return 1;
-	return civ3::checked_div(shields, per, "city_wealth_income");
+	return civ3::checked_div(shields, per, "City::wealth_income");
 }
 
 int32_t civ3::City::bombard_defence() {

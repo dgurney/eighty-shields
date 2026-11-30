@@ -74,7 +74,7 @@ struct UnitArtPalettes : DwordList {
 	void delete_with(uint32_t flags) override;
 };
 
-// The receiver of animation_complete (0x00403c70) and animation_arrive
+// The receiver of AnimationSummary::complete (0x00403c70) and AnimationSummary::arrive
 // (0x00403ca0), the animation's base at its second vtable word.
 struct AnimationSummary {
 	AnimationSummary();
@@ -109,7 +109,7 @@ struct AnimationBase : AnimationSummary {
 	Vtable vtable() const { return class_vtable(); }
 	Vtable summary_vtable() const { return AnimationSummary::vtable(); }
 	virtual uint32_t update(uint32_t);
-	int32_t base_unknown_34;           // 0x034, -1 from the base's constructor; unit_art_load_animation's 4th argument
+	int32_t base_unknown_34;           // 0x034, -1 from the base's constructor; UnitArt::load_animation's 4th argument
 	uint32_t base_unknown_38;          // 0x038, 0 from it
 	uint32_t base_unknown_3c;          // 0x03c, 0 from it
 	uint8_t base_unknown_40;           // 0x040, 1 from it
@@ -131,7 +131,7 @@ struct AnimationBase : AnimationSummary {
 	int32_t rest_kind;                 // 0x108, the kind it goes back to (2 from the constructor) [guess]
 	uint32_t unknown_10c;              // 0x10c
 	uint8_t holds_last_frame;          // 0x110, it stays at its kind's last frame (a death's, a fortification's)
-	uint8_t holds_art;                 // 0x111, it holds one of its art's users (unit_art_load_animation); the zone of control animates only a unit with it set
+	uint8_t holds_art;                 // 0x111, it holds one of its art's users (UnitArt::load_animation); the zone of control animates only a unit with it set
 	uint8_t pad111[2];
 	int32_t last_kind;                 // 0x114, the kind and direction its step played last, and those that
 	int32_t next_kind;                 // 0x118, unit_art_actions and unit_art_directions give after them
@@ -141,7 +141,7 @@ struct AnimationBase : AnimationSummary {
 	uint8_t restarted;                 // 0x125, its kind was set again to the one it played
 	uint8_t started;                   // 0x126, set by a kind's start [guess]
 	uint8_t pad126;
-	int32_t race;                      // 0x128, its owner's race, which unit_art_load_animation sets
+	int32_t race;                      // 0x128, its owner's race, which UnitArt::load_animation sets
 	int32_t unknown_12c;               // 0x12c, 0 from the animator's reset at a load
 	Float<float> idle_countdown;       // 0x130, the seconds to an idle unit's next fidget: 90 to 190 [guess]
 	void* object;                // 0x134, the unit that holds it: 0 from the constructor, set as a unit is made (0x00569a06) and as a load places it
@@ -165,7 +165,7 @@ struct AnimationBase : AnimationSummary {
 	};
 
 	// Its FLC players, the first's sprite its frame (0x004e45e0 draws it).
-	// Its summary (animation_arrive's and animation_complete's `this`).
+	// Its summary (AnimationSummary::arrive's and AnimationSummary::complete's `this`).
 	AnimationSummary* summary() const { return const_cast<AnimationBase*>(this); }
 	UnitTypeArt* art() const { return static_cast<UnitTypeArt*>(info); }
 	void set_pending_bits(uint32_t bits) { pending.stored = std::bit_cast<float>(bits); }
@@ -181,7 +181,7 @@ struct Animation : AnimationBase {
 
 	void set_position(int32_t x, int32_t y);
 	// Where it goes (0x00403a70): to_x and to_y of the map's pixels at (x, y),
-	// as animation_set_position puts x and y: 64 and 32 more.
+	// as Animation::set_position puts x and y: 64 and 32 more.
 	void set_target(int32_t x, int32_t y);
 	void set_race(int32_t race);
 	uint32_t set_info(UnitTypeArt*);
@@ -212,7 +212,7 @@ struct AnimationInfoBase {
 	int8_t* path;                // 0x04, the INI's path, or null; the destructor frees it
 	Palette* palette;            // 0x08, the palette of the art's last FLC loaded (its own_palette)
 	int32_t unknown_0c;                // 0x0c, -1 from the constructor
-	int32_t width;                     // 0x10, a unit type's art's: the largest of its FLCs' frames (unit_type_art_finish)
+	int32_t width;                     // 0x10, a unit type's art's: the largest of its FLCs' frames (UnitTypeArt::finish)
 	int32_t height;                    // 0x14
 	int32_t trimmed_width;             // 0x18, the largest of their frames trimmed
 	int32_t trimmed_height;            // 0x1c
@@ -284,14 +284,6 @@ struct UnitTypeArt : AnimationInfo {
 	uint32_t load_flc(const char* path, uint32_t flags);
 	uint32_t finish();
 };
-
-namespace engine {
-
-} // namespace engine
-
-namespace animations {
-
-} // namespace animations
 
 } // namespace civ3
 

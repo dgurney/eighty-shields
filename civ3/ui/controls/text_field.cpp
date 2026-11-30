@@ -199,16 +199,16 @@ uint32_t civ3::TextFieldGroup::layout() {
 	part->row_height = static_cast<int32_t>(surface->Surface::line_height()) + part->gap;
 	if ((part->flags & 2) && part->width) {
 		part->window_width = part->width;
-		part->columns = civ3::checked_div(part->width, part->column_width, "text_field_layout");
+		part->columns = civ3::checked_div(part->width, part->column_width, "TextFieldGroup::layout");
 	} else {
 		const int32_t cells = part->column_width * part->column_count;
 		part->window_width = part->width > cells ? part->width : cells;
-		part->column_width = civ3::checked_div(part->window_width, part->column_count, "text_field_layout");
+		part->column_width = civ3::checked_div(part->window_width, part->column_count, "TextFieldGroup::layout");
 		part->columns = part->column_count;
 	}
 	if ((part->flags & 1) && part->height) {
 		part->window_height = part->height;
-		part->column_rows = civ3::checked_div(part->height, part->row_height, "text_field_layout");
+		part->column_rows = civ3::checked_div(part->height, part->row_height, "TextFieldGroup::layout");
 		return 0;
 	}
 	part->window_height = part->row_height * part->column_rows + part->gap;

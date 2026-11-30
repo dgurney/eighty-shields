@@ -7,9 +7,8 @@
 
 #include "platform/timer.h"
 
-namespace civ3::net {
-
-MessageHead* message_make(MessageHead* message, MessageKind kind, uint32_t size, uint32_t flags, int32_t to) {
+civ3::net::MessageHead* civ3::net::MessageHead::make(MessageKind kind, uint32_t size, uint32_t flags, int32_t to) {
+	MessageHead* message = this;
 	// The layer's part (0x0049aff0): the size, 0 taken for 0x28 there and
 	// then for the head alone here (0x0047b443); the dwords that
 	// mp_message_send and the layer's send fill are left.
@@ -27,6 +26,4 @@ MessageHead* message_make(MessageHead* message, MessageKind kind, uint32_t size,
 	message->time = platform::timer::milliseconds() - mp->step_began;
 	return message;
 }
-
-} // namespace civ3::net
 

@@ -40,7 +40,7 @@ MapViewTile* record(MapView* self, int32_t x, int32_t y) {
 	return &self->tiles[the_map().width * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 }
 
-// map_view_make_surfaces and map_view_update insert each point at the front.
+// MapView::make_surfaces and MapView::update insert each point at the front.
 void prepend_point(MapViewTile* tile, Point16* point) {
 	auto first = tile->first;
 	const int32_t count = first ? static_cast<int32_t>(tile->last - first) : 0;
@@ -227,7 +227,7 @@ void civ3::MapView::click(int32_t input_x, int32_t input_y) {
 // moved by half what the shape leaves. Its target the interface's surface,
 // the territory shown; its points made anew and set; its tile records
 // destroyed and made anew (new[]'s), each its tile's place and dirty; its
-// pixels a tile; its surfaces made (map_view_make_surfaces), and with
+// pixels a tile; its surfaces made (MapView::make_surfaces), and with
 // `draw` its territory and tiles drawn.
 void civ3::MapView::lay_out(int32_t width, int32_t height, uint8_t draw) {
 	MapView* self = this;
@@ -313,7 +313,7 @@ void civ3::MapView::lay_out(int32_t width, int32_t height, uint8_t draw) {
 	self->redraw_tiles(0);
 }
 
-// (0x005784c0) Its four surfaces made at its size (surface_init, 16 bits),
+// (0x005784c0) Its four surfaces made at its size (Surface::init, 16 bits),
 // its terrain drawn (minimap_draw) and copied to the shaded surface, each of
 // whose pixels goes halfway to a grey (0x1ce7), that copied to the
 // territory's, the drawn surface cleared, and each of its pixels listed
@@ -438,7 +438,7 @@ void civ3::MapView::draw_city(MapViewTile* tile) {
 // view's tile record for (tx, ty), its place wrapped (map_wrap_x, map_wrap_y)
 // and scaled to the view, and a square of 2 * r + 1 white pixels (RGB555
 // 0x7fff) around it on the territory's surface, copied to the drawn one where
-// the territory shows. Unlike map_view_draw_city, the loops do not stop at
+// the territory shows. Unlike MapView::draw_city, the loops do not stop at
 // the view's width and height and instead test each pixel against the
 // territory surface's size.
 void civ3::MapView::mark_city(int32_t tx, int32_t ty) {
@@ -482,7 +482,7 @@ void civ3::MapView::mark_city(int32_t tx, int32_t ty) {
 
 // (0x00579e20) Of each tile of the map (those of an even x + y), owned by
 // a player (its territory 1 to 31): its pixels on the territory's surface
-// in the owner's colour (map_view_tint_land).
+// in the owner's colour (MapView::tint_land).
 void civ3::MapView::draw_territory() {
 	MapView* self = this;
 	Map* map = &the_map();
@@ -539,8 +539,8 @@ bool civ3::MapView::draw(Surface* target, UiRect* box, uint32_t flags) {
 void civ3::MapView::draw_view_box() {
 	MapView* self = this;
 	// Its locals that the original passes on: the box's rectangle (to
-	// surface_draw_frame_rect) and the target's clip, which its jgl surface
-	// copies out and surface_set_clip puts back.
+	// Surface::draw_frame_rect) and the target's clip, which its jgl surface
+	// copies out and Surface::set_clip puts back.
 
 	Clip clip_storage{};
 	Clip box_storage{};
@@ -642,7 +642,7 @@ void civ3::MapView::toggle_navigator() {
 	// Each pixel drawn (lit, not 0) takes the shown surface's. The original
 	// counts down from w * h before it tests the count, as a do-while: its
 	// surfaces are the view's, which its lay-out made at its size
-	// (map_view_make_surfaces), so the count is never 0.
+	// (MapView::make_surfaces), so the count is never 0.
 	uint32_t n = h * w;
 	int32_t at = 0;
 	do {

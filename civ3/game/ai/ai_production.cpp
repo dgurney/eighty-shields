@@ -689,7 +689,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	const uint32_t sw = e->small_wonder_flags;
 	if (sw & 1) v = v + owner->military_unit_count / 8;
 	if ((sw & 2) && tiles_of(land) >= 0x4b)
-		v = v + civ3::checked_div(owner->city_count, the_scenario().rules.cities_per_army, "city_ai_choose_production") * 8;
+		v = v + civ3::checked_div(owner->city_count, the_scenario().rules.cities_per_army, "City::choose_production") * 8;
 	if (sw & 4) {
 		if (owner->count_wonders_with_small_flag(2, nullptr) > 0) v = v + 4;
 		v = v + owner->units_by_strategy[4] * 4;
@@ -732,7 +732,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	v = v + (city->tile_yields[1] - city->yields[City::shield_waste]) * e->production * 2;
 	v = happiness_value(v, e, effective);
 	if (civ3::game::player_is_human(owner->id))
-		v = v + civ3::checked_div(owner->improvement_weights[effective], owner->city_count * 2, "city_ai_choose_production");
+		v = v + civ3::checked_div(owner->improvement_weights[effective], owner->city_count * 2, "City::choose_production");
 
 	if (r->gain_in_every_city != -1) {
 		const int32_t half = owner->city_count / 2;
@@ -812,7 +812,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 				const int32_t res = r->required_resources[k];
 				if (res != -1 && !city->has_resource(res)) has = false;
 			}
-			v = v + civ3::checked_div(has ? worth * 8 : worth, every, "city_ai_choose_production");
+			v = v + civ3::checked_div(has ? worth * 8 : worth, every, "City::choose_production");
 		}
 	}
 	return v;
@@ -848,14 +848,14 @@ int32_t Choice::unit_value(int32_t t) {
 	// Its moves over the road's rate, which an ability 4 type's are not.
 	const auto moves = [&] {
 		const int32_t per = has(4) ? 1 : the_scenario().rules.road_movement_rate;
-		return civ3::checked_div(biq::unit_type::max_move_points(r, own), per, "city_ai_choose_production");
+		return civ3::checked_div(r->UnitType::max_move_points(own), per, "City::choose_production");
 	};
 	const auto road_moves = [&] {
-		const int32_t points = biq::unit_type::max_move_points(r, own);
-		return civ3::checked_div(points, the_scenario().rules.road_movement_rate, "city_ai_choose_production");
+		const int32_t points = r->UnitType::max_move_points(own);
+		return civ3::checked_div(points, the_scenario().rules.road_movement_rate, "City::choose_production");
 	};
 	const auto per = [&](int32_t num, int32_t of, int32_t best) {
-		return civ3::checked_div(num * of, best, "city_ai_choose_production");
+		return civ3::checked_div(num * of, best, "City::choose_production");
 	};
 	const auto biggest = [&] { return r->attack > r->movement ? r->attack : r->movement; };
 	const auto army = [&](int32_t k, int32_t w) {
@@ -1072,7 +1072,7 @@ int32_t Choice::unit_value(int32_t t) {
 		v = 0;
 	}
 	if (civ3::game::player_is_human(owner->id) && !static_cast<uint8_t>(civ3::net::is_multiplayer()))
-		v = v + civ3::checked_div(owner->unit_weights[t], owner->city_count * 2, "city_ai_choose_production");
+		v = v + civ3::checked_div(owner->unit_weights[t], owner->city_count * 2, "City::choose_production");
 	{
 		const auto left = [&] {
 			const int32_t l = owner->unit_cost(t, false) - city->shields;

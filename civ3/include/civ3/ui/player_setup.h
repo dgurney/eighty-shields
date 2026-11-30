@@ -119,7 +119,7 @@ struct PlayerSetup : Form {
 	// second player's first) and the custom leader `leader`: its art for a new
 	// game's or a scenario's settings, opened and run with its leader animated
 	// (player_setup_animate); the scenario's players put in their places
-	// (player_setup_place_players); then its choices kept in the game and the
+	// (PlayerSetup::place_players); then its choices kept in the game and the
 	// new game's settings, the player's civilization at `civ_out`, the leader
 	// copied back, and its art let go of. 1 where it was accepted, else -1.
 	int32_t run_setup(int32_t* civ_out, int32_t* civs, CustomLeader* leader, uint8_t new_game);

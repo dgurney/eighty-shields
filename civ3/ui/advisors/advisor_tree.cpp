@@ -668,7 +668,7 @@ void TechTree::click(int32_t x, int32_t y) {
 			thief->acquired_tech = static_cast<int32_t>(tech);
 		}
 		if (civ3::net::is_multiplayer())
-			net::unlock_technology(&the_mp_object(), index, tech, 0, 1, 1);
+			the_mp_object().MpObject::unlock_technology(index, tech, 0, 1, 1);
 		else
 			thief->unlock_technology(static_cast<int32_t>(tech), 0, 1, 1);
 	}
@@ -855,7 +855,7 @@ void mp_send_goals(MpObject* self, int32_t p) {
 	net::GoalsMessage message_storage{};
 	net::GoalsMessage* message = &message_storage;
 	Ring* ring = &civ3::player(p)->research_goals;
-	net::message_make(&message->head, net::GoalsMessage::kind, uint32_t{sizeof(net::GoalsMessage)}, 0u, int32_t{net::to_all});
+	message->head.MessageHead::make(net::GoalsMessage::kind, uint32_t{sizeof(net::GoalsMessage)}, 0u, int32_t{net::to_all});
 	message->player = p;
 	message->ring_type = civ3::globals::ring_vtable;
 	message->changed = 1;

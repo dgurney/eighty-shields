@@ -143,7 +143,7 @@ void civ3::DiplomacyForm::close_form() {
 	if (self->meeting) self->end_meeting();
 	if (self->outcome == 5) {
 		if (civ3::net::is_multiplayer())
-			net::send_war(&the_mp_object(), me(), self->other);
+			the_mp_object().MpObject::send_war(me(), self->other);
 		else
 			player(me())->declare_war(self->other, 0);
 	} else if (self->outcome == 1) {
@@ -152,14 +152,14 @@ void civ3::DiplomacyForm::close_form() {
 		};
 		if (civ3::net::is_multiplayer()) {
 			const int32_t n = offended();
-			net::send_relation(&the_mp_object(), self->other, me(), 8, n + 1);
+			the_mp_object().MpObject::send_relation(self->other, me(), 8, n + 1);
 		} else {
 			offended() = offended() + 1;
 		}
 		if (civ3::net::is_multiplayer()) the_mp_object().online_rand_noise = 1;
 		if (player(self->other)->roll_to_declare_war(me())) {
 			if (civ3::net::is_multiplayer())
-				net::send_war(&the_mp_object(), self->other, me());
+				the_mp_object().MpObject::send_war(self->other, me());
 			else
 				player(self->other)->declare_war(me(), 0);
 		}
@@ -410,7 +410,7 @@ void civ3::DiplomacyForm::draw_tradeable_items(int32_t whose) {
 		self->up_arrow.draw(surface, static_cast<uint32_t>(arrows_x), 0x236, nullptr);
 	{
 		const int32_t full = room(0x182, 0x193), height = line_height();
-		if (height == 0 || (height == -1 && full == INT32_MIN)) divide_error("diplomacy_form_draw_tradeable_items");
+		if (height == 0 || (height == -1 && full == INT32_MIN)) divide_error("DiplomacyForm::draw_tradeable_items");
 		rows -= full / height;
 		if (first() < rows) self->down_arrow.draw(surface, static_cast<uint32_t>(arrows_x), 0x24e, nullptr);
 	}
@@ -937,14 +937,14 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 	}
 	// The meeting.
 	if (civ3::net::is_multiplayer() && person(other()) && no_audience) {
-		net::send_audience(&the_mp_object(), me(), other());
+		the_mp_object().MpObject::send_audience(me(), other());
 		return;
 	}
 	player(me())->make_contact(other(), false);
 	// The other's flag of a meeting with the player [guess], cleared.
 	if (player(other())->contact[me()] & 2) {
 		if (civ3::net::is_multiplayer())
-			net::send_diplomacy(&the_mp_object(), other(), me(), 2, 1);
+			the_mp_object().MpObject::send_diplomacy(other(), me(), 2, 1);
 		else
 			player(other())->contact[me()] = player(other())->contact[me()] & ~2u;
 		if (message == -1 && !person(other())) {
@@ -956,7 +956,7 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 	if (!person(other()) || !civ3::net::is_multiplayer()) static_cast<Window*>(chat)->close();
 	if (civ3::net::is_multiplayer() && person(other()))
 		chat->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
-	if (civ3::net::is_multiplayer()) net::pump(&the_mp_object());
+	if (civ3::net::is_multiplayer()) the_mp_object().MpObject::pump();
 	const auto theirs_list = [&] {
 		return &self->their_offers[other()];
 	};
@@ -1132,7 +1132,7 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 		// Its offence counted.
 		if (civ3::net::is_multiplayer()) {
 			const int32_t n = player(me())->relations[other()][6];
-			net::send_relation(&the_mp_object(), me(), other(), 6, n + 1);
+			the_mp_object().MpObject::send_relation(me(), other(), 6, n + 1);
 		} else {
 			player(me())->relations[other()][6] = player(me())->relations[other()][6] + 1;
 		}

@@ -503,7 +503,7 @@ void civ3::Map::place_scenario_city(int32_t player, int32_t civ, biq::City* reco
 		p->create_city(record->x, record->y, civ, -1, chosen, false);
 	if (!city) return;
 	if (civ3::net::is_multiplayer())
-		net::send_city(&the_mp_object(), city->id, 0);
+		the_mp_object().MpObject::send_city(city->id, 0);
 	if (record->size > 1) city->add_population(record->size - 1, -1);
 	const int32_t culture = record->culture;
 	city->culture[city->owner] = culture > 0 ? culture : 0;

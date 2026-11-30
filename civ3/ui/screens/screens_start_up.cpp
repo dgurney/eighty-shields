@@ -56,7 +56,7 @@ int32_t top_margin() { return (the_screen_height() - 0x300) / 2; }
 // before each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 
-// window_create's flags of a window drawn in its parent [guess], and of the
+// Form::create's flags of a window drawn in its parent [guess], and of the
 // main screen's child form.
 constexpr uint32_t child_flags = 0x1000020, main_child_flags = 0x1000022;
 // The jgl surface's slot that gives the colour a form is cleared with

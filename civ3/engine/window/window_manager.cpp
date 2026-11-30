@@ -126,7 +126,7 @@ namespace civ3::engine {
 // exit's destruction of open roots, engine_windows.rs's SHUTDOWN_REACHED),
 // the original passes a rectangle it never set; this one passes an empty
 // one. Only the roots being destroyed get that clip, and nothing draws them
-// again: every presentation goes through jgl (window_blit's slot 0x30).
+// again: every presentation goes through jgl (Form::blit's slot 0x30).
 void windows_refresh_clips() {
 	UiRect screen_storage{};
 	UiRect* screen = &screen_storage;

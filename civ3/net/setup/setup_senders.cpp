@@ -176,13 +176,13 @@ void civ3::MpSession::add_player(const char* name, uint32_t id) {
 		// machine itself through the layer, past mp_message_send.
 		net::MessageHead head_storage{};
 		net::MessageHead* head = &head_storage;
-		message_make(head, net::MessageKind{0}, 0u, 0u, int32_t{net::to_all});
+		head->MessageHead::make(net::MessageKind{0}, 0u, 0u, int32_t{net::to_all});
 		head->kind = net::MessageKind::setup_full;
 		head->from = 1;
 		head->to = net::to_host;
 		head->send_flags = 0;
 		head->to_id = id;
-		civ3::net::layer_send(head);
+		head->MessageHead::send();
 		civ3::session_lock().unlock();
 		return;
 	}

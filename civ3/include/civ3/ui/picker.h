@@ -10,7 +10,7 @@
 // The picker (constructor `picker_construct`, 0x006208a0): a drop-down
 // choice, its current choice shown in a field with a button beside it, which
 // opens either a popup of the choices (where it has a parent,
-// picker_set_parent) or its own drop list, a list box. The game's screens
+// Picker::set_parent) or its own drop list, a list box. The game's screens
 // make them for their choices of a civilization, a difficulty, a map size
 // and the like.
 namespace civ3 {
@@ -59,8 +59,8 @@ struct Picker {
 	uint8_t flags;                     // 0x0005, Picker::Flag
 	uint8_t pad0[0x8 - 0x6];
 	int32_t origin_x, origin_y;        // 0x0008, where the picker was made
-	int32_t button_width;              // 0x0010, the width passed to picker_place
-	int32_t list_height;               // 0x0014, the height passed to picker_place
+	int32_t button_width;              // 0x0010, the width passed to Picker::place
+	int32_t list_height;               // 0x0014, the height passed to Picker::place
 	int32_t drop_offset;               // 0x0018, the button height below the field
 	int32_t chosen;                    // 0x001c, the id of the choice shown, -1 from the constructor
 	int32_t unknown_20;                // 0x0020, 0 from the constructor
@@ -72,8 +72,8 @@ struct Picker {
 	// right end [guess], picker_topbar's where none is given.
 	Sprite* field_sprites[3];     // 0x3494
 	Sprite* button_sprites[3];   // 0x34a0, the button's three states'
-	Window* window;              // 0x34ac, the window it is made in (picker_create's), 0 from the constructor
-	Window* parent;               // 0x34b0, the window its popup opens over, from picker_set_parent
+	Window* window;              // 0x34ac, the window it is made in (Picker::create's), 0 from the constructor
+	Window* parent;               // 0x34b0, the window its popup opens over, from Picker::set_parent
 	DrawingFont* list_font;       // 0x34b4, assigned to the drop list when present
 	int32_t unknown_34b8;              // 0x34b8, 0 from the constructor
 	CIV3_FIELDS(vtable, enabled, flags, origin_x, origin_y, button_width, list_height, drop_offset, chosen, unknown_20, popup, field, button,

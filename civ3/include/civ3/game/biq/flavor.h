@@ -68,6 +68,8 @@ struct Flavors {
 	// The affinity of two sets of flavours, a bit each: the mean of their
 	// relations, 50 for none.
 	int32_t affinity(uint32_t ours, uint32_t theirs);
+
+	void append_trait_name(int32_t trait);
 };
 
 namespace flavors {

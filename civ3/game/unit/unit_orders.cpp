@@ -140,7 +140,7 @@ void civ3::Unit::group_turn() {
 				e->moves_used = e->max_move_points();
 			}
 			if (civ3::net::is_multiplayer() && !moving)
-				net::send_unit_moved(&the_mp_object(), e, e == u ? e->id + moved_id_mark : 0);
+				the_mp_object().MpObject::send_unit_moved(e, e == u ? e->id + moved_id_mark : 0);
 			e = e->has_escorters() ? find_unit(units, e->next_escorter(&cursor, true)) : nullptr;
 			if (leaving) leaving->leave_group();
 		}

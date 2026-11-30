@@ -32,8 +32,6 @@ namespace scenario {
 
 int32_t static_init();
 void static_destroy();
-// VER#'s title (0x0059b5a0), as strncpy keeps its first 63 bytes.
-void set_title(BiqVersion* version, const char* title);
 // The global object built (0x004c92d0): the BIQ data, the battle and the
 // map, the whole object's vtable and no explosions' palette. It gives it
 // back.

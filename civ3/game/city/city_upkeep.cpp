@@ -181,9 +181,9 @@ void civ3::City::animation_setup(int32_t kind, bool random_start, uint32_t) {
 	a->kind = Animation::attack;
 	const int32_t frames = static_cast<civ3::UnitTypeArt*>(a->info)->frame_count(int32_t{Animation::attack});
 	const auto drawn = static_cast<int32_t>(civ3::crt::rand());
-	// The count is the art's info's (art_frame_count), which nothing here
+	// The count is the art's info's (UnitTypeArt::frame_count), which nothing here
 	// keeps above 0; the original divides in the guest.
-	if (frames == 0) civ3::divide_error("city_animation_setup");
+	if (frames == 0) civ3::divide_error("City::animation_setup");
 	a->frame = drawn % frames;
 	// The original clears it through a 4-byte setter that the linker folded
 	// with method_set_dword_at_8 (0x00403cc0), of the object at its 4.

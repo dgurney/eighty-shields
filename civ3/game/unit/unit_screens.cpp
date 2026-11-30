@@ -74,7 +74,7 @@ void civ3::Unit::select() {
 		if (choice != 0) return;
 	}
 	if (civ3::net::is_multiplayer()) {
-		net::unit_wake(&the_mp_object(), u);
+		the_mp_object().MpObject::unit_wake(u);
 		return;
 	}
 	if (u->group_move) u->leave_group();

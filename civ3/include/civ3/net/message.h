@@ -34,7 +34,7 @@ enum class MessageKind : uint32_t {
 	// (0x0048b7e0) passes on while no game runs.
 	setup_player = 0x01,          // mp_send_player (0x0048fb30, 0x66c bytes); mp_session_handle (0x00490400) puts it in its slot
 	setup_game = 0x02,            // mp_send_game_setup (0x0048fa60, 0x3c0 bytes); mp_session_handle takes the host's setup
-	setup_countdown = 0x03,       // mp_session_left_up at Launch (0x0048cd16); mp_session_handle ("Close Window Received") starts the game's countdown of ten seconds
+	setup_countdown = 0x03,       // MpSession::left_up at Launch (0x0048cd16); mp_session_handle ("Close Window Received") starts the game's countdown of ten seconds
 	setup_chat = 0x04,            // mp_session_add_player (0x004917c0), mp_session_player_left (0x00491be0), mp_session_send_chat (0x00492c10), 0x138 bytes; mp_session_handle adds the line to the log
 	setup_leave = 0x05,           // mp_session_player_left (0x34 bytes); mp_session_handle empties the slot (mp_session_remove_player)
 	setup_save = 0x06,            // mp_send_save_file (0x00493300, the file's size + 0x30); mp_session_handle loads it (mp_receive_save_file)
@@ -63,10 +63,10 @@ enum class MessageKind : uint32_t {
 	hurry = 0x1c,                 // mp_send_hurry (0x00472270); 0x0046f8b0's case (0x004b5ca0)
 	latency = 0x1d,               // 0x0046ebf0 on the host; 0x00468b70 adds its ms to mp_object+0x2058, kept within 50..500 [guess: the step's delay]
 	specialist_type = 0x1e,       // mp_send_specialist_type (0x00472340); 0x00477620
-	chat = 0x1f,                  // 0x00472410 (MP_DIALOG) and diplomacy_form_send_chat (0x0051c590); 0x00468b70 (message_log_add_chat)
+	chat = 0x1f,                  // 0x00472410 (MP_DIALOG) and DiplomacyForm::send_chat (0x0051c590); 0x00468b70 (MainGui::log_add_chat)
 	audience = 0x20,              // mp_send_audience (0x004726a0); 0x00477740 (MP_DIPLOCONTACT)
 	audience_reply = 0x21,        // 0x00477740; 0x00477a30 (MP_DIPLOREJECT, MP_DIPLO_BUSY)
-	end_audience = 0x22,          // mp_send_end_audience (0x004728b0) and 0x00477a30; 0x0046f8b0's case (diplomacy_form_leave)
+	end_audience = 0x22,          // mp_send_end_audience (0x004728b0) and 0x00477a30; 0x0046f8b0's case (DiplomacyForm::leave)
 	accept_deal = 0x23,           // mp_send_accept_deal (0x00472940); 0x00477c70
 	offer = 0x24,                 // mp_send_offer (0x004729c0); 0x00477df0
 	deal = 0x25,                  // mp_send_deal (0x00472a90, 0x3998 bytes); 0x00477e90 (player_apply_trade)
@@ -83,7 +83,7 @@ enum class MessageKind : uint32_t {
 	mobilization = 0x30,          // mp_send_mobilization (0x00473450); 0x0046f8b0's case (player_recompute_gains)
 	join = 0x31,                  // mp_send_join (0x00473520); 0x004784d0
 	leave_group = 0x32,           // mp_send_leave_group (0x004736b0); 0x0046f8b0's case
-	governor = 0x33,              // mp_send_governor (0x004737c0); 0x0046f8b0's case (governor_apply)
+	governor = 0x33,              // mp_send_governor (0x004737c0); 0x0046f8b0's case (Governor::apply)
 	air_action = 0x34,            // mp_send_air_action (0x004738f0); 0x004785c0
 	relation = 0x36,              // mp_send_relation (0x00473b50) and 0x0046cf40; 0x0046f8b0's case (player_set_relation)
 	end_deals = 0x37,             // mp_send_end_deals (0x00473c30); 0x00478710
@@ -94,7 +94,7 @@ enum class MessageKind : uint32_t {
 	step_delay = 0x3c,            // mp_send_step_delay (0x00474080, from the host's 0x00467d50 and 0x00468080); 0x0046f8b0's case [guess]
 	despawn = 0x3d,               // mp_despawn (0x00474140), mp_fight (0x00469b70), 0x0047aa60; 0x0046f8b0's case
 	abandon_city = 0x3e,          // mp_send_abandon_city (0x004742b0); 0x004787e0
-	fortify_all = 0x3f,           // mp_send_fortify_all (0x004743d0); 0x0046f8b0's case (main_screen_fortify_all)
+	fortify_all = 0x3f,           // mp_send_fortify_all (0x004743d0); 0x0046f8b0's case (MainScreen::fortify_all)
 	wake_all = 0x40,              // mp_send_wake_all (0x00474510); 0x0046f8b0's case
 	unit_name = 0x41,             // mp_send_unit_name (0x00474650); 0x0046f8b0's case
 	city_rally = 0x42,            // mp_send_city_rally (0x00474720); 0x0046f8b0's case
@@ -216,6 +216,25 @@ struct MessageHead {
 	uint32_t due_step;                 // 0x28
 	uint32_t time;                     // 0x2c
 	CIV3_FIELDS(size, kind, send_flags, to, from, sequence, sent_at, to_id, buffer, label, due_step, time)
+
+	// (0x0047b480, mp_message_return) A received message's buffer given back
+	// (0x0049b270, inlined); 0, or the session's error.
+	uint32_t give_back();
+	// (0x0049b290, mp_layer_send) `message` sent to its head's addressee with
+	// its head's flags: the head's sequence and time set first.
+	void send();
+	// The queue's append of a received message (0x0049c640, inlined), and its
+	// take (0x0049b100), which layer.cpp's handler and close share.
+	void push_received();
+
+	// (0x0047b420, mp_message_make) The head of the message at `message` made for
+	// `kind` and `size` (0 for the head alone): its flags and destination as
+	// given, which mp_message_send overwrites, its sender, its addressee, its
+	// buffer and its label cleared, the sequence and the time left as they are, and
+	// its due step and time from the network object; then `message` (the
+	// network layer's 0x0049aff0, and 0x0046f640 and 0x0046f650 on mp_object,
+	// inlined).
+	MessageHead* make(MessageKind kind, uint32_t size, uint32_t flags, int32_t to);
 };
 static_assert(offsetof(MessageHead, kind) == 0x04);
 static_assert(offsetof(MessageHead, to) == 0x0c);
@@ -224,15 +243,6 @@ static_assert(offsetof(MessageHead, due_step) == 0x28);
 static_assert(sizeof(MessageHead) == 0x30);
 
 inline constexpr uint32_t head_size = sizeof(MessageHead);
-
-// (0x0047b420, mp_message_make) The head of the message at `message` made for
-// `kind` and `size` (0 for the head alone): its flags and destination as
-// given, which mp_message_send overwrites, its sender, its addressee, its
-// buffer and its label cleared, the sequence and the time left as they are, and
-// its due step and time from the network object; then `message` (the
-// network layer's 0x0049aff0, and 0x0046f640 and 0x0046f650 on mp_object,
-// inlined).
-MessageHead* message_make(MessageHead* message, MessageKind kind, uint32_t size, uint32_t flags, int32_t to);
 
 } // namespace civ3::net
 

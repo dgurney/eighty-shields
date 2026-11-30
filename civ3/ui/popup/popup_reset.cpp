@@ -174,7 +174,7 @@ void civ3::Popup::reset_popup() {
 	self->choices_arena.Arena::reset();
 }
 
-// The start of a popup's filling (popup_clear_choices): the reset, then its
+// The start of a popup's filling (Popup::clear_choices): the reset, then its
 // flags (Popup's), the kind of its choices from flags 1, 2 and 4, and its
 // lists' and choices' arena of `bytes` (none, the heap, for 0, or with the
 // flag 0x40000): 0, or 4 if the arena cannot have them. Every caller

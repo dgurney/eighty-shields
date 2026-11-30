@@ -89,14 +89,14 @@ void civ3::MainGui::log_jump() {
 	self->jump_at += 1;
 }
 
-// (0x00558700) Its progress window stepped (progress_window_step) where it
+// (0x00558700) Its progress window stepped (ProgressWindow::step) where it
 // shows.
 void civ3::MainGui::log_progress(uint32_t step, const char* text) {
 	MainGui* self = this;
 	if (self->progress_open) self->progress.step(step, text);
 }
 
-// (0x00558650) Its progress window opened (main_gui_open_progress) for
+// (0x00558650) Its progress window opened (MainGui::open_progress) for
 // `steps`: over the second of its `boxes` where `where` is 0, else (as all
 // its callers pass 1) in the screen's middle, 200 by 24 pixels, its text
 // in `font` (every caller passes none).

@@ -367,7 +367,8 @@ void civ3::scenario::set_all_sections(uint32_t* mask) {
 	const auto words = mask;
 	for (uint32_t k = 0; k < mask_words; ++k) words[k] = none;
 }
-const char* civ3::scenario::rules_file_name(RulesHeader* header, bool own) {
+const char* civ3::scenario::RulesHeader::file_name(bool own) {
+	RulesHeader* header = this;
 	if (own && header->file[0]) return static_cast<const char*>(header->file.ptr());
 	return header->kind == 2 ? source_literals::str_civ3f_bix.ptr() : source_literals::str_conquests_biq.ptr();
 }

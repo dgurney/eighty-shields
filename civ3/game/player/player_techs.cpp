@@ -132,7 +132,7 @@ char* unit_name(Unit* u) {
 // A tech to a player, by the network in a network game but for `local`.
 void give(Player* p, int32_t t, uint32_t researched, uint32_t silent, uint32_t era_check, bool local) {
 	if (civ3::net::is_multiplayer() && !local)
-		civ3::net::unlock_technology(&civ3::the_mp_object(), p->id, t, researched, silent, era_check);
+		civ3::the_mp_object().MpObject::unlock_technology(p->id, t, researched, silent, era_check);
 	else
 		p->unlock_technology(t, researched, silent, era_check);
 }
@@ -242,7 +242,7 @@ void civ3::Player::unlock_technology(int32_t t, uint32_t researched_arg, uint32_
 			p->research_turns = 0;
 		}
 		if (civ3::net::is_multiplayer() && p->id == civ3::game::the_interface().screen_player())
-			net::send_research(&the_mp_object(), p->research);
+			the_mp_object().MpObject::send_research(p->research);
 	}
 	// What the screen's player hears of, but while the diplomacy screen is
 	// open.
@@ -468,8 +468,8 @@ void civ3::Player::barbarian_uprising() {
 	};
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const int32_t half = map->width >> 1;
-		const int32_t y = civ3::checked_div(i & 0xFFFF, half, "player_barbarian_uprising");
-		const int32_t x = (y & 1) + civ3::checked_rem(i & 0xFFFF, half, "player_barbarian_uprising") * 2;
+		const int32_t y = civ3::checked_div(i & 0xFFFF, half, "Player::barbarian_uprising");
+		const int32_t x = (y & 1) + civ3::checked_rem(i & 0xFFFF, half, "Player::barbarian_uprising") * 2;
 		if (!static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_camp(0))) continue;
 		++erupted;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;

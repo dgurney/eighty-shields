@@ -41,18 +41,8 @@ void debug_window_destroy();
 
 namespace civ3::engine {
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
 civ3::Form* form_construct(civ3::Form* form);
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-} // namespace civ3::engine
-
-namespace civ3::engine {
 } // namespace civ3::engine
 
 namespace civ3::engine {
@@ -123,11 +113,7 @@ uint32_t engine_primary_mouse_down();
 
 namespace civ3::engine {
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-// The optional three dimensions read by window_create_base (0x00603e20).
+// The optional three dimensions read by Window::create_base (0x00603e20).
 struct WindowFrameMetrics {
 	int32_t title_height;
 	int32_t border;
@@ -140,27 +126,7 @@ static_assert(sizeof(WindowFrameMetrics) == 0xc);
 
 namespace civ3::engine {
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
 uint32_t window_present_pending();
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
 
 } // namespace civ3::engine
 
@@ -180,10 +146,6 @@ void windows_refresh_clips();
 
 namespace civ3::engine {
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
 civ3::Window* window_at_pointer(int32_t* x, int32_t* y);
 // These take a window that may be none.
 void window_set_host(civ3::Window* window);
@@ -191,10 +153,6 @@ void window_register_root(civ3::Window* window);
 void window_unregister_root(civ3::Window* window);
 void window_raise_root(civ3::Window* window);
 void window_cursor_update(civ3::Window* window, uint32_t present, int32_t x, int32_t y);
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
 
 } // namespace civ3::engine
 
@@ -208,10 +166,6 @@ namespace civ3::engine {
 
 uint32_t key_sequence_differs(const char* text, int32_t n);
 Window* engine_input_target();
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
 
 } // namespace civ3::engine
 

@@ -6,7 +6,3 @@
 #include "civ3/engine/frame_sprites.h"
 #include "civ3/guest/override.h"
 
-namespace civ3::art_assets {
-
-
-} // namespace civ3::art_assets

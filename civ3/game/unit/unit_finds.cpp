@@ -209,7 +209,7 @@ int32_t cities_each() {
 	Game* game = &civ3::the_game();
 	const int32_t total = game->city_count;
 	const int32_t players = civ3::game::count_bits(game->player_bits);
-	if (players == 1 || (total == INT32_MIN && players == 0)) civ3::divide_error("player_hut_outcome");
+	if (players == 1 || (total == INT32_MIN && players == 0)) civ3::divide_error("Player::hut_outcome");
 	return total / (players - 1);
 }
 
@@ -306,10 +306,10 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 			}
 			City* made = p->create_city(x, y, -1, -1, static_cast<const char*>(nullptr), true);
 			if (civ3::net::is_multiplayer()) {
-				net::send_city(&the_mp_object(), made->id, 0);
+				the_mp_object().MpObject::send_city(made->id, 0);
 				if (int32_t{made->owner} == civ3::game::the_interface().screen_player()) {
-					net::send_city_owner(&the_mp_object(), made->id, civ3::game::the_interface().screen_player());
-					net::send_city_name(&the_mp_object(), made, made->name.ptr());
+					the_mp_object().MpObject::send_city_owner(made->id, civ3::game::the_interface().screen_player());
+					the_mp_object().MpObject::send_city_name(made, made->name.ptr());
 				}
 			}
 			if (!made) {
@@ -406,7 +406,7 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 			const int32_t tribe = hut_tribe(p);
 			civ3::game::the_interface().hut_message(p->id, static_cast<int32_t>(at), static_cast<int32_t>(up), tribe, static_cast<int32_t>(tech), tech_of(best)->name.ptr(), best);
 			if (civ3::net::is_multiplayer())
-				net::unlock_technology(&the_mp_object(), p->id, best, 0, 1, 1);
+				the_mp_object().MpObject::unlock_technology(p->id, best, 0, 1, 1);
 			else
 				p->unlock_technology(best, 0, 1, 1);
 			(*done) = 1;
@@ -675,7 +675,7 @@ void civ3::Unit::attack_tile(int32_t x, int32_t y, bool bombard) {
 		return;
 	}
 	if (civ3::net::is_multiplayer_host())
-		net::send_pillage(&the_mp_object(), u->id, bombard, x, y, territory);
+		the_mp_object().MpObject::send_pillage(u->id, bombard, x, y, territory);
 }
 
 // The walk's next slot is a local of the frame, at 0x20 below the entry
@@ -877,7 +877,7 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 					mp_city_flags()[listed->id] = 0;
 			}
 			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(x - u->x, y - u->y));
-			net::send_capture(&the_mp_object(), u, facing);
+			the_mp_object().MpObject::send_capture(u, facing);
 			nothing_captured = 0;
 		}
 	}

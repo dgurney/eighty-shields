@@ -74,6 +74,9 @@ struct Font : FontBase, Object {
 	// needs no font resource, so nothing sets it but the constructor.
 	char* resource;
 	CIV3_FIELDS(vtable, holder, object, unknown_0c, unknown_10, flags, font, unknown_1c, resource)
+
+	Font* do_delete_object(uint32_t flags);
+	int32_t do_text_width(const char* text, uint32_t length);
 };
 } // namespace jgl
 

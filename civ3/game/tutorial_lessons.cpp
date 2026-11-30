@@ -187,8 +187,8 @@ void civ3::Tutorial::unit_lessons() {
 	Unit* u = civ3::game::the_interface().selected_unit();
 	if (!u) return;
 	civ3::game::Popup own_popup(civ3::game::PopupKind::tutorial_lesson);
-	// The first lessons' own showing: their text by popup_set_text_key (or
-	// for the first military unit popup_form_set_text, the same slot), the
+	// The first lessons' own showing: their text by Popup::set_text_key (or
+	// for the first military unit Popup::form_set_text, the same slot), the
 	// lesson's flag and the popup shown.
 	const auto first = [&](int32_t lesson) {
 		if (self->on) {

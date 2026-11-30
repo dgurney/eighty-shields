@@ -176,13 +176,13 @@ void civ3::MainGui::button_press(int32_t button) {
 		}
 		if (command == 8) {
 			if (screen->confirm_disband(unit))
-				net::send_unit_command(&the_mp_object(), unit->id, command);
+				the_mp_object().MpObject::send_unit_command(unit->id, command);
 		} else if (command == 0x20000002) {
-			net::queue_build_city(&the_mp_object());
+			the_mp_object().MpObject::queue_build_city();
 		} else if (command == 2) {
-			net::unit_wait(&the_mp_object());
+			the_mp_object().MpObject::unit_wait();
 		} else {
-			net::send_unit_command(&the_mp_object(), unit->id, command);
+			the_mp_object().MpObject::send_unit_command(unit->id, command);
 		}
 		return;
 	}
@@ -471,7 +471,7 @@ void civ3::MainGui::click_status_panel(int32_t x, int32_t y) {
 				self->image(41)->draw_for_hud(self->image(44), civ3::the_main_screen().surface(), self, static_cast<uint32_t>(self->status_left), static_cast<uint32_t>(middle()), nullptr);
 			screen->select_unit(nullptr, 0u);
 			if (sent || civ3::net::is_multiplayer())
-				net::send_end_turn(&the_mp_object());
+				the_mp_object().MpObject::send_end_turn();
 			else
 				screen->turn_waiting = 0;
 		};
@@ -515,10 +515,10 @@ void civ3::MainGui::click_status_panel(int32_t x, int32_t y) {
 	const int32_t shown = carried() + 1, span = right - left;
 	int32_t step = width;
 	if (shown > 1 && shown * width > span) {
-		const int32_t fit = civ3::checked_div(span - width, shown - 1, "main_gui_click_status_panel");
+		const int32_t fit = civ3::checked_div(span - width, shown - 1, "MainGui::click_status_panel");
 		step = width < 1 ? 1 : fit < 1 ? 1 : fit > width ? width : fit;
 	}
-	int32_t k = civ3::checked_div(x - left, step, "main_gui_click_status_panel");
+	int32_t k = civ3::checked_div(x - left, step, "MainGui::click_status_panel");
 	if (k == carried() + 1) --k;
 	Map* map = &the_map();
 	if (!map->in_bounds(unit->x, unit->y)) return;
@@ -607,7 +607,7 @@ void civ3::MainGui::draw_passengers() {
 // middle to 0x1b and twice the 12-point font's baseline height above its
 // bottom: `unit` drawn still where its animation has its 0x111, else the selected
 // unit's icon centred in the box; after the units it carries
-// (main_gui_draw_passengers), where it carries any.
+// (MainGui::draw_passengers), where it carries any.
 void civ3::MainGui::draw_unit_picture(Unit* unit) {
 	MainGui* self = this;
 	// The box, where the original's frame has it, as its address is passed
@@ -658,7 +658,7 @@ void civ3::MainGui::unit_strengths(char* text, Unit* unit) {
 		// original's idiv traps.
 		const int32_t rate = civ3::the_scenario().rules.road_movement_rate;
 		const auto whole = [&](int32_t points) {
-			if (rate == 0 || (points == INT32_MIN && rate == -1)) divide_error("main_gui_unit_strengths");
+			if (rate == 0 || (points == INT32_MIN && rate == -1)) divide_error("MainGui::unit_strengths");
 			return points / rate;
 		};
 		s += "." + std::to_string(whole(rate - 1 + left));
@@ -887,14 +887,14 @@ void civ3::MainGui::draw_players_panel() {
 
 // (0x00554860) The status panel's unit and turn box: the panel (from 10
 // above its top) cleared; with the interface open, its frame (picture
-// 54, its alpha 55), the buttons (main_gui_open_buttons) and the global
+// 54, its alpha 55), the buttons (MainGui::open_buttons) and the global
 // warming's picture (237 to 239 by its level). With a unit selected, the
-// unit's picture (main_gui_draw_unit_picture) of the unit the picture is
+// unit's picture (MainGui::draw_unit_picture) of the unit the picture is
 // of (picture_unit, else the selected one), and its lines in the 12-point
 // font: its name (its own, else its type's) with its nation's formal name
 // in brackets where it is not its owner's; its experience, with "*" where
 // it made a leader and "!!!" where it holds a captive, where it has an
-// attack or a defence; its strengths (main_gui_unit_strengths); and the
+// attack or a defence; its strengths (MainGui::unit_strengths); and the
 // city or terrain (or landmark) of its tile on the map; and the box's
 // picture 39. Without one, the end of the turn's line: "Please wait..."
 // (picture 39), or where the turn waits for its end (the game's debug
@@ -1337,7 +1337,7 @@ civ3::UiRect* panel_box(civ3::MainGui* self) {
 // Its panel's box filled with its surface's clear colour (0xff without a
 // jgl surface); and its command buttons set up again where it is open or
 // the first byte of the seventh dword of interface_box_layout's record 1
-// + its mode (not read by main_gui_place_boxes) is set [what: not known].
+// + its mode (not read by MainGui::place_boxes) is set [what: not known].
 void clear_panel(civ3::MainGui* self) {
 	civ3::MainGui* gui = self;
 	civ3::engine::WindowSurface* jgl = static_cast<civ3::engine::WindowSurface*>(gui->jgl_surface);
@@ -1370,8 +1370,8 @@ void quiet(civ3::MainGui* gui) {
 
 // Its slot 0x74 (0x00557f00), the left button let go at (x, y): unknown_587
 // cleared; nothing on the panel's box or on its box 5; the status panel's
-// click (main_gui_click_status_panel) on the status panel, whose top is
-// taken 0x14 higher; the players' panel's click (main_gui_click_players_panel) on that.
+// click (MainGui::click_status_panel) on the status panel, whose top is
+// taken 0x14 higher; the players' panel's click (MainGui::click_players_panel) on that.
 void civ3::MainGui::left_up(int32_t x, int32_t y) {
 	MainGui* gui = this;
 	civ3::MainGui* self = gui;
@@ -1599,7 +1599,7 @@ civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
 	gui->units_control = 0;
 	gui->notice = 0;
 	// Its art's paths as loaded, so that its load reads every picture
-	// anew (main_gui_load_art).
+	// anew (MainGui::load_art).
 	for (uint32_t k = 0; k < 4; ++k) gui->loaded_cycle_buttons[k][0] = 0;
 	for (uint32_t k = 0; k < 2; ++k) gui->loaded_next_turn[k][0] = 0;
 	gui->loaded_global_warming[0] = 0;
@@ -1842,7 +1842,7 @@ void civ3::MainGui::click_players_panel(int32_t x, int32_t y) {
 // (0x00555ed0) A click at (x, y) on its navigator: within the navigator's
 // box less the margins the map's shape leaves (above and below a map wider
 // than high, at the sides of one higher than wide), unknown_587 set and the
-// navigator's view clicked (map_view_click) at the point within it.
+// navigator's view clicked (MapView::click) at the point within it.
 void civ3::MainGui::click_map(int32_t x, int32_t y) {
 	MainGui* gui = this;
 	civ3::MapView* view = &gui->navigator;
@@ -1858,7 +1858,7 @@ void civ3::MainGui::click_map(int32_t x, int32_t y) {
 	view->click(x - left, y - top);
 }
 // Its slot 0x78 (0x00557fe0), the left button pressed at (x, y): the map's
-// click (main_gui_click_map) on the map's box.
+// click (MainGui::click_map) on the map's box.
 void civ3::MainGui::left_down(int32_t x, int32_t y) {
 	MainGui* gui = this;
 	civ3::MainGui* self = gui;
@@ -1870,7 +1870,7 @@ void civ3::MainGui::left_down(int32_t x, int32_t y) {
 // unknown_587 cleared. The original goes on to compare (x, y) with the map's
 // and the panel's boxes and, on the panel's, writes the box's top over its x
 // argument, which its `ret` pops: nothing reads that slot after (its one
-// caller, window_right_up's pointer_event in civ3/engine/window_input.cpp, is
+// caller, Window::dispatch_right_up's pointer_event in civ3/engine/window_input.cpp, is
 // hand-written; kept.toml lists no frame bytes), so the rewrite stops here.
 void civ3::MainGui::right_up(uint32_t, uint32_t) {
 	MainGui* gui = this;
@@ -1954,7 +1954,7 @@ void civ3::MainGui::move(int32_t x, int32_t y) {
 // map's less 0x1a at the sides and 0xc above and below (and a pixel lower),
 // a frame of its size at (x + 0x1a, y + 0xc) filled black, the lines that
 // end the map's shape (above and below a map wider than high, at the sides
-// of one higher than wide) in yellow, the navigator (map_view_draw, with
+// of one higher than wide) in yellow, the navigator (MapView::draw, with
 // `a`) in it and its border's sprites over it, the map's button opened and
 // the players' panel drawn; the sight drawn again where the navigator asks.
 void civ3::MainGui::draw_navigator(Surface* surface, int32_t x, int32_t y, uint32_t mode, uint8_t redraw) {
@@ -2013,7 +2013,7 @@ void civ3::MainGui::clear_panel() {
 // unit's id kept (and the picture's unit forgotten where it changed), the
 // menu's buttons opened, its animation and players' panel drawn in a network
 // game or a hotseat one, the unit box drawn, the panel cleared (as
-// main_gui_clear_panel) and the navigator drawn in the map's box.
+// MainGui::clear_panel) and the navigator drawn in the map's box.
 void civ3::MainGui::paint() {
 	MainGui* gui = this;
 	civ3::MainGui* self = gui;

@@ -119,7 +119,7 @@ void civ3::MapMessage::show(int32_t x, int32_t y, const char* key, uint8_t wait)
 				engine::pump_frame();
 				// Inside a masked drain of the queue (the diplomacy screen's
 				// pump_messages_idle, 0x0051b270) the timer's ticks are
-				// dropped (engine_sink_timer), and nothing the loop handles
+				// dropped (WindowEventSink::on_timer), and nothing the loop handles
 				// clears the mask, so the original waits forever. End the first
 				// second here once its duration elapses, as the timer tick would.
 				if (engine::engine_pump_mask() &&

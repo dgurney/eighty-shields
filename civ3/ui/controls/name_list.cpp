@@ -242,10 +242,6 @@ uint32_t civ3::PictureList::add(uint32_t id) {
 	return list_template::add(self, id);
 }
 
-namespace civ3::ui {
-
-} // namespace civ3::ui
-
 void civ3::ArenaVirtualBase::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, false); }
 
 void civ3::NameItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }

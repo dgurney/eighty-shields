@@ -44,6 +44,24 @@ struct MpPlayers {
 	// (0x00467ee8).
 	uint8_t turn_ended[9];             // 0x1c
 	CIV3_FIELDS(gos, unknown_04, unknown_08, unknown_0c, started_at, turn_player, turn_begun, turn_ended)
+
+	// (0x00467d50, mp_host_poll) On the host, while the game runs: in a game of
+	// kind 1, the next human player's turn begun (a turn's begin to its
+	// machine) and past the last the step; in a game of kind 0, the step once
+	// every machine's turn has ended.
+	void host_poll();
+	// (0x00467f00, mp_host_go) A go received by the host: once every machine's
+	// has come, the host's own go reply, the step started and its interval
+	// weighed; then the animator's moves played.
+	void host_go();
+	// (0x00468080, mp_turn_end_received) A turn's end received: in a game of
+	// kind 1 the next player's turn, in one of kind 0 the player's end marked
+	// and its delay sent, unless a diplomacy is under way.
+	void turn_end_received(net::MessageHead* message);
+
+	// (0x00467d20, mp_reset_players) No gos, no turn begun (turn_player -1 and
+	// turn_begun -2, so that the first player's is begun) and none ended.
+	void reset();
 };
 static_assert(offsetof(MpPlayers, unknown_04) == 0x04);
 static_assert(offsetof(MpPlayers, started_at) == 0x10);
@@ -57,35 +75,9 @@ struct MpWaitDialog;
 namespace net {
 
 // (0x00495a70, mp_poll) In a network game: the layer's receive, the host's
-// part (host_poll) and the messages (session_poll), then a step of the
+// part (host_poll) and the messages (MpSession::poll), then a step of the
 // message pump.
 void poll();
-// (0x00468b70, mp_game_poll) The network object's poll: each message the
-// layer has received acted on by its kind, the session's at once and the
-// others held until their step; then the animations and the cities' events
-// that the messages queued, the AI's meetings and the pending diplomacy,
-// and the players' panel; once every machine's go reply of the step has
-// come, the held messages of the step handled and the step's battles
-// fought; and once the step's delay has passed, the next step: this
-// machine's go reply, the turn's end where it has come, the step moved on.
-void game_poll(MpObject* self);
-// (0x0046cf40, mp_show_deferred_popup) The popup that waits for the screens
-// to be free (MpObject::deferred_popup), shown once a poll (unknown_2128)
-// on a game popup of its own, by its kind's bit, the lowest first but the
-// convert-city kinds' 0x1000 before 0x800: a spy's report, the choice of a
-// government after a revolution, a meltdown, a wonder built elsewhere, a
-// building sold for want of gold, a government made available, a city's
-// disorder (DISORDER_REPORT), a city's growth that needs a building, the
-// United Nations' vote, an AI's pending deal and a city that converts; and
-// what the person chooses sent to the other machines. A kind whose city is
-// gone shows nothing.
-void show_deferred_popup(MpObject* self);
-// (0x0046e900, mp_check_replies) Whether the go replies of the step before
-// last have come from every machine; on the way, each machine whose reply
-// has not come for 5 s (60 s in the steps after a turn's begin) marked as
-// dropped and the wait dialog opened for it, or for all where more than one
-// has not replied.
-bool check_replies(MpObject* self);
 // (0x0047db00, mp_wait_dialog_open) The wait dialog (globals::mp_wait_dialog)
 // for the player (-1 for every one), built (0x0047d940) and opened.
 void wait_dialog_open(MpWaitDialog* self, int32_t player);
@@ -97,34 +89,6 @@ void wait_dialog_close(MpWaitDialog* self);
 // Player button made, centred above its bottom, and drawn; then its time of
 // opening.
 void wait_dialog_build(MpWaitDialog* self);
-// (0x0046f020, mp_check_draws) A go reply's draw of `step` from `player`'s
-// machine: the first of the step kept; each other machine's kept draw of the
-// step that differs from it ends the game's run, the host saving the game to
-// Saves\resynch.sav for the others first (MP_RESYNCH) and a client waiting
-// for it (MP_CLIENT_RESYNCH); then the draw kept as the player's.
-void check_draws(MpObject* self, int32_t step, int32_t draw, int32_t player);
-// (0x0046bd40, mp_hold_meetings) Once the screens are free, the first AI
-// of the players 1 to 8 whom no person plays that asks this machine's
-// person for a meeting has it (MpMeetings), its ask cleared.
-void hold_meetings(MpObject* self);
-// (0x0046eb30, mp_open_pending_diplomacy) Once the screens are free and no
-// deferred popup of kind 0x400 waits, an AI's pending deal opens the
-// diplomacy screen (MpPendingDeal), and is cleared.
-void open_pending_diplomacy(MpObject* self);
-// (0x00477740, mp_audience_received) An audience asked of this machine's
-// person: refused where it was refused for twenty turns, the diplomacy
-// screen is open or the screens are busy, else asked (MP_DIPLOCONTACT); the
-// answer sent to the asker's machine, and where it was met the diplomacy
-// screen opened with the asker.
-void audience_received(MpObject* self, AudienceMessage* message);
-// (0x00477a30, mp_audience_reply_received) An audience's answer: where it
-// was met, the diplomacy screen opened with the asked, or where it cannot
-// open the audience's end sent; else the refusal shown.
-void audience_reply_received(MpObject* self, AudienceReplyMessage* message);
-// (0x00478c60, mp_pause_received) A pause or its end: the clock stopped or
-// started again, who did it logged (with the pauses left where two or more
-// persons play), and the game's pause turned over.
-void pause_received(MpObject* self, PauseMessage* message);
 // (0x0056af00, player_upgrade_all) Every unit of the player's of `type`
 // that can upgrade upgraded (unit_upgrade, paid), the main screen's selected
 // unit selected again as the upgraded one where it is the screen player's
@@ -132,38 +96,6 @@ void pause_received(MpObject* self, PauseMessage* message);
 // (0x0046f8b0's case) and the main screen's upgrade of all of a type
 // (0x0056aae0) in a network game.
 void player_upgrade_all(Player* self, int32_t type);
-// (0x0046ebf0, mp_send_latency) The host's answer to a go reply of another
-// machine: the steps' delay of the machine that is ahead of the host's own
-// latest reply lengthened, or of every machine shortened where one is behind;
-// and every machine's shortened once more where nine steps have passed since.
-void send_latency(MpObject* self, GoReplyMessage* reply);
-// (0x00467d50, mp_host_poll) On the host, while the game runs: in a game of
-// kind 1, the next human player's turn begun (a turn's begin to its
-// machine) and past the last the step; in a game of kind 0, the step once
-// every machine's turn has ended.
-void host_poll(MpPlayers* self);
-// (0x00467f00, mp_host_go) A go received by the host: once every machine's
-// has come, the host's own go reply, the step started and its interval
-// weighed; then the animator's moves played.
-void host_go(MpPlayers* self);
-// (0x00468080, mp_turn_end_received) A turn's end received: in a game of
-// kind 1 the next player's turn, in one of kind 0 the player's end marked
-// and its delay sent, unless a diplomacy is under way.
-void turn_end_received(MpPlayers* self, MessageHead* message);
-// (0x00468ad0, mp_send_to_all) The message sent to every player once the
-// game's first steps have run, or at once where its kind is one of the
-// session's (net::send_to_all, which the senders inline).
-void send_message_to_all(MpObject* self, MessageHead* message);
-// (0x0046f670, mp_weigh_players) Once a step: the most units without orders
-// and the most cities that any player has, the interval's factors.
-void weigh_players(MpObject* self);
-// (0x0046f7b0, mp_step_interval) The steps' interval, or -1 where the
-// setup's timer (globals::mp_turn_timer) is -1. Its argument is unread.
-int32_t step_interval(MpObject* self, int32_t unused);
-// (0x0046f4d0, mp_send_world) When the host or client begins a Turnless
-// game (type 2), send the step unless the queue holds one, then every
-// human player's units and cities.
-void send_world(MpObject* self);
 
 } // namespace net
 } // namespace civ3

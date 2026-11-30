@@ -245,7 +245,7 @@ uint32_t civ3::ScrollBar::thumb_rect(civ3::UiRect* rect) {
 		const int32_t across = ::size(self, width_slot) > ::size(self, height_slot);
 		const int32_t length = ::size(self, across ? width_slot : height_slot);
 		if (self->maximum != self->minimum)
-			offset += civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(self->position - self->minimum) * static_cast<uint32_t>(length + track)), self->maximum - self->minimum, "scroll_bar_thumb_rect");
+			offset += civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(self->position - self->minimum) * static_cast<uint32_t>(length + track)), self->maximum - self->minimum, "ScrollBar::thumb_rect");
 		if (across) {
 			rect->left += offset;
 			rect->right += offset;
@@ -365,7 +365,7 @@ void civ3::ScrollBar::move(int32_t input_px, int32_t input_py) {
 		if (self->border != -1) --p;
 		place = p;
 		const int32_t low = self->minimum, high = self->maximum;
-		self->position = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(p - (w >> 1)) * static_cast<uint32_t>(high - low)), track, "scroll_bar_mouse_move") + low;
+		self->position = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(p - (w >> 1)) * static_cast<uint32_t>(high - low)), track, "ScrollBar::move") + low;
 		self->drag = p;
 		const int32_t pos = self->position;
 		self->position = low > (high < pos ? high : pos) ? low : (high < pos ? high : pos);
@@ -498,7 +498,7 @@ uint32_t civ3::ScrollBar::arrow_repeat(uint32_t arrow) {
 	::refresh(self);
 	const uint32_t elapsed = platform::timer::milliseconds() - start;
 	const uint32_t rate = self->arrow_repeats_per_second;
-	if (!rate) civ3::divide_error("scroll_bar_arrow_repeat");
+	if (!rate) civ3::divide_error("ScrollBar::arrow_repeat");
 	const uint32_t wait = 1000 / rate;
 	if (elapsed < wait) platform::timer::sleep(wait - elapsed);
 	return 1;

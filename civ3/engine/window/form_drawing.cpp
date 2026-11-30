@@ -78,7 +78,7 @@ bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 
 // A rectangle of a shown form (none: all of it), cut to its surface's clip,
 // given to jgl (slot 0x30) at its place on the screen. A shown form has
-// its surface (window_create fails without it), whose clip the original
+// its surface (Form::create fails without it), whose clip the original
 // passes to IntersectRect unchecked.
 void civ3::Form::blit_rect(UiRect* rectangle) {
 	Form* form = this;
@@ -178,7 +178,7 @@ uint32_t civ3::Form::resize_surface(uint32_t how, uint32_t wd, uint32_t ht) {
 // left): a framed form of flag 0x10000000 draws its frame's surfaces from
 // its sprites (corners drawn, edges tiled between them), the top's with
 // its title through the background hook and slot 0x168, each given to slot
-// 0x11c; any other draws the window's frame (window_draw_frame_parts).
+// 0x11c; any other draws the window's frame (Window::draw_frame_surfaces).
 uint32_t civ3::Form::draw_frame_parts(int32_t which) {
 	Form* form = this;
 	Window* w = form;

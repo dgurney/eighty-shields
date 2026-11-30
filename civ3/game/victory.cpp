@@ -451,7 +451,7 @@ struct Check {
 		if (civ3::net::is_multiplayer()) {
 			if (accepted && !civ3::game::player_is_human(civ3::player(owner)->id) &&
 			    civ3::net::is_multiplayer_host())
-				civ3::net::un_election(&civ3::the_mp_object());
+				civ3::the_mp_object().MpObject::un_election();
 			return;
 		}
 		if (!accepted) return;
@@ -523,7 +523,7 @@ struct Check {
 			if (static_cast<uint32_t>(clock) < game->time_limit) return false;
 		}
 		if (civ3::net::is_multiplayer() && !civ3::the_mp_object().end_requested) {
-			if (civ3::net::is_multiplayer()) civ3::net::request_end(&civ3::the_mp_object());
+			if (civ3::net::is_multiplayer()) civ3::the_mp_object().MpObject::request_end();
 			return false;
 		}
 		float best = 0.0f;

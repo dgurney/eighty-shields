@@ -25,47 +25,65 @@ Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.curren
 
 } // namespace
 
-int32_t due_step(MpObject* self) { return static_cast<int32_t>(static_cast<uint32_t>(self->step) + 2); }
+} // namespace civ3::net
 
-uint32_t step_time(MpObject* self) { return platform::timer::milliseconds() - self->step_began; }
+int32_t civ3::MpObject::due_step() {
+	MpObject* self = this;
+	return static_cast<int32_t>(static_cast<uint32_t>(self->step) + 2);
+}
 
-bool moves_held(MpObject*, int32_t) { return false; }
+uint32_t civ3::MpObject::step_time() {
+	MpObject* self = this;
+	return platform::timer::milliseconds() - self->step_began;
+}
 
-bool holds_unit(MpObject*, Unit* unit) { return mp::animation_queued(unit->id); }
+bool civ3::MpObject::moves_held(int32_t) {
+	return false;
+}
 
-void forget_unit(MpObject*, int32_t unit) { mp::forget_unit(unit); }
+bool civ3::MpObject::holds_unit(Unit* unit) {
+	return mp::animation_queued(unit->id);
+}
 
-void queue_build_city(MpObject* self) {
+void civ3::MpObject::forget_unit(int32_t unit) {
+	mp::forget_unit(unit);
+}
+
+void civ3::MpObject::queue_build_city() {
+	MpObject* self = this;
 	// The animation's kind, a city's founding [guess], and the command.
 	constexpr int32_t build_city_animation = 0xc;
 	constexpr uint32_t build_city_command = 0x20000002;
-	if (!may_act(self) || self->paused || self->steps_since_reset <= 3) return;
-	if (mp::animation_queued(current_unit()->id)) return;
-	if (!current_unit()->can_perform_command(build_city_command)) return;
+	if (!net::may_act(self) || self->paused || self->steps_since_reset <= 3) return;
+	if (mp::animation_queued(net::current_unit()->id)) return;
+	if (!net::current_unit()->can_perform_command(build_city_command)) return;
 	const uint32_t now = platform::timer::milliseconds();
-	Unit* unit = current_unit();
+	Unit* unit = net::current_unit();
 	if (!unit) return;
 	mp::queue_entry(unit->id, build_city_animation, -1, 0, 0, ~0u, ~0u, 0, now, ~0u);
 }
 
-void queue_animation(MpObject*, Unit* unit, int32_t kind, int32_t player, uint8_t flag_b, int32_t apart, int32_t by, int32_t facing, uint8_t flag_c, uint32_t time, int32_t last) {
+void civ3::MpObject::queue_animation(Unit* unit, int32_t kind, int32_t player, uint8_t flag_b, int32_t apart, int32_t by, int32_t facing, uint8_t flag_c, uint32_t time, int32_t last) {
 	if (!unit) return;
 	mp::queue_entry(unit->id, kind, player, flag_b, static_cast<uint32_t>(apart), static_cast<uint32_t>(by), static_cast<uint32_t>(facing), flag_c, time, static_cast<uint32_t>(last));
 }
 
-int32_t unit_busy(MpObject*, int32_t unit) {
+int32_t civ3::MpObject::unit_busy(int32_t unit) {
 	Unit* u = find_unit(&the_unit_list(), unit);
 	return u && !u->network_ready ? 1 : 0;
 }
 
-int32_t slot_of_player(MpObject*, int32_t player) { return mp_player::machine_of(player); }
-
-void drop_player(MpObject*, int32_t record) {
-	mp_player::Record* dropped = mp_player::record(static_cast<uint32_t>(record));
-	slot_add(dropped->name.ptr(), dropped->id, 1u);
+int32_t civ3::MpObject::slot_of_player(int32_t player) {
+	return mp_player::machine_of(player);
 }
 
-void queue_remove(NetQueue* q) {
+void civ3::MpObject::drop_player(int32_t record) {
+	mp_player::Record* dropped = mp_player::record(static_cast<uint32_t>(record));
+	net::slot_add(dropped->name.ptr(), dropped->id, 1u);
+}
+
+void civ3::net::NetQueue::remove() {
+	NetQueue* q = this;
 	QueueNode* current = q->cursor;
 	if (!current) return;
 	QueueNode* first = q->head;
@@ -81,33 +99,32 @@ void queue_remove(NetQueue* q) {
 	q->cursor = before;
 }
 
-void forget_city(MpObject* self, int32_t city) {
-	NetQueue* queue = &self->queue;
+void civ3::MpObject::forget_city(int32_t city) {
+	MpObject* self = this;
+	net::NetQueue* queue = &self->queue;
 	queue->cursor = queue->head;
 	// The walk starts past the first message: net_queue_next_of_kind before
 	// each test.
-	if (queue_current(queue)) {
+	if (queue->NetQueue::current()) {
 		for (;;) {
-			queue_next_of_kind(queue, MessageKind::city);
-			MessageHead* at(queue_current(queue));
+			queue->NetQueue::next_of_kind(net::MessageKind::city);
+			net::MessageHead* at(queue->NetQueue::current());
 			if (!at) break;
-			MessageHead* message = at;
-			if (message->kind != MessageKind::city || reinterpret_cast<CityMessage*>(at)->city != city) continue;
+			net::MessageHead* message = at;
+			if (message->kind != net::MessageKind::city || reinterpret_cast<net::CityMessage*>(at)->city != city) continue;
 			// The interval as the global's (0x0046f82f), the same object.
-			const int32_t interval = setup_timer() == -1 ? -1 : the_mp_object().interval;
+			const int32_t interval = net::setup_timer() == -1 ? -1 : the_mp_object().interval;
 			// Compared unsigned (0x0046f83d), as the original does.
 			if (static_cast<uint32_t>(self->step) + static_cast<uint32_t>(interval) <= message->due_step) continue;
-			queue_remove(queue);
+			queue->NetQueue::remove();
 		}
 	}
-	MpAbandons* abandons = &the_mp_abandons();
-	for (uint32_t k = 0; k < MpAbandons::count; ++k) {
+	net::MpAbandons* abandons = &net::the_mp_abandons();
+	for (uint32_t k = 0; k < net::MpAbandons::count; ++k) {
 		if (abandons->city[k] != city) continue;
 		abandons->city[k] = -1;
 		abandons->player[k] = -1;
 		abandons->steps[k] = -1;
 	}
 }
-
-} // namespace civ3::net
 

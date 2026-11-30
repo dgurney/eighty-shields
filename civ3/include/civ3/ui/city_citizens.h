@@ -64,7 +64,7 @@ void city_production_menu(City* self, ContextMenu* menu);
 // the choices of the production-done popup (city_show_production_done).
 // A city with no order (the AI's choice for one that can build none of
 // what it looks at: ai_set_production) chooses none, where the original
-// passes picker_select an unset stack local.
+// passes Picker::select an unset stack local.
 void city_production_picker(City* self, Picker* picker);
 
 // A citizen's tip (0x004abce0): its kind's name and its nation's in the

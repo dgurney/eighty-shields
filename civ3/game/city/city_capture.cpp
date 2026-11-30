@@ -185,7 +185,7 @@ const char* tribe_name(Unit* u) {
 }
 
 // The popup's text (the original reaches its text slot through the
-// virtual method, popup_form_set_text or popup_set_text_key alike), and its
+// virtual method, Popup::form_set_text or Popup::set_text_key alike), and its
 // show.
 void popup_text(civ3::game::Popup& popup, const char* key) {
 	const uint32_t flag = network();
@@ -280,7 +280,7 @@ bool civ3::Player::capture_city(City* city, Unit* u, bool involuntary, bool conv
 			}
 		} else {
 			// The gold of a city of its owner's: at least 1 of what there is.
-			int32_t taken = civ3::checked_div(owner_gold(), civ3::player(owner)->city_count, "player_capture_city");
+			int32_t taken = civ3::checked_div(owner_gold(), civ3::player(owner)->city_count, "Player::capture_city");
 			if (taken == 0) taken = owner_gold() > 1 ? 1 : owner_gold();
 			civ3::players::split_treasury(civ3::player(owner)->gold_key, civ3::player(owner)->gold_rest, owner_gold() - taken);
 			if (owner == civ3::game::the_interface().screen_player()) {
@@ -318,7 +318,7 @@ bool civ3::Player::capture_city(City* city, Unit* u, bool involuntary, bool conv
 	if (civ3::net::is_multiplayer()) {
 		City* listed(static_cast<City*>(id_list::object(&the_city_list(), city->id)));
 		if (listed) mp_city_flags()[listed->id] = 1;
-		net::forget_city(&the_mp_object(), city->id);
+		the_mp_object().MpObject::forget_city(city->id);
 	}
 
 	if (converted) {
@@ -385,7 +385,7 @@ bool civ3::Player::capture_city(City* city, Unit* u, bool involuntary, bool conv
 	if (civ3::player(owner)->city_count == 1) {
 		taken = loser->treasury();
 	} else {
-		taken = civ3::checked_div(loser->treasury(), civ3::player(owner)->city_count, "player_capture_city");
+		taken = civ3::checked_div(loser->treasury(), civ3::player(owner)->city_count, "Player::capture_city");
 		const int32_t at = city->size_level();
 		if (at == town)
 			taken /= 2;
@@ -597,7 +597,7 @@ bool civ3::Player::do_capture_city(City* city, bool involuntary, bool converted)
 		if (u->x == city->x && u->y == city->y)
 			u->despawn(owner, false, false, false, false, false, false);
 	}
-	if (civ3::net::is_multiplayer()) net::send_city(&the_mp_object(), city->id, 0);
+	if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_city(city->id, 0);
 
 	// The taker's first city is its capital, with the palace.
 	if (p->city_count == 1) {
@@ -643,7 +643,7 @@ bool civ3::Player::do_capture_city(City* city, bool involuntary, bool converted)
 	// Its governor, a network game's person's left to the network.
 	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(city->owner)->id)) {
 		if (int32_t{city->owner} == civ3::game::the_interface().screen_player())
-			net::send_city_owner(&the_mp_object(), city->id, civ3::game::the_interface().screen_player());
+			the_mp_object().MpObject::send_city_owner(city->id, civ3::game::the_interface().screen_player());
 	} else {
 		city->set_default_governor();
 	}

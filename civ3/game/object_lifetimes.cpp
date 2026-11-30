@@ -391,7 +391,8 @@ civ3::DataIO* civ3::Espionage::delete_this(uint32_t flags) {
 // The table's fill: too full for more than half its buckets' count of
 // keys, too sparse past 64 buckets for fewer than a sixteenth of them; and
 // a key's bucket, by the mask of the buckets' count less one.
-uint32_t civ3::game::player_hash_too_full(PlayerHash* self) {
+uint32_t civ3::PlayerHash::too_full() {
+	PlayerHash* self = this;
 	const uint32_t twice = 2 * static_cast<uint32_t>(self->count);
 	const bool full = static_cast<int32_t>(twice) > self->bucket_count;
 	return (twice & ~0xffu) | static_cast<uint32_t>(full);

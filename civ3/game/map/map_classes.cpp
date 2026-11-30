@@ -19,7 +19,7 @@
 civ3::Vtable civ3::TileBase::class_vtable() const { return CIV3_VTABLE(tile_base_vtable); }
 // The slot is a function the animation info's palette shares (method_dword_at_8).
 int32_t civ3::TileBase::get_resource() { return resource; }
-// The slot is DataIO's size getter, folded with it (dataio_size).
+// The slot is DataIO's size getter, folded with it (DataIO::block_size).
 int32_t civ3::TileBase::get_unit() { return unit; }
 
 // tile_vtable, 0x006701c8

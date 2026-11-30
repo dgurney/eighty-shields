@@ -134,7 +134,7 @@ bool sends_for(Unit* u) {
 	return civ3::net::is_multiplayer_host() && !civ3::game::player_is_human(civ3::player(u->owner)->id);
 }
 void unit_action(Unit* u, uint32_t kind, int32_t x, int32_t y) {
-	civ3::net::send_unit_action(&civ3::the_mp_object(), u->id, 0, none, 0, kind, x, y, 0, none);
+	civ3::the_mp_object().MpObject::send_unit_action(u->id, 0, none, 0, kind, x, y, 0, none);
 }
 // The game's debug bit of showing others' fights, which a network game
 // clears first.
@@ -215,11 +215,11 @@ int32_t civ3::Unit::disembark_passengers(int32_t x, int32_t y) {
 				Unit* v = find_unit(units, id);
 				if (!v || v->container != t->id) continue;
 				if (civ3::net::is_multiplayer() &&
-				    static_cast<uint8_t>(net::unit_busy(&the_mp_object(), v->id)))
+				    static_cast<uint8_t>(the_mp_object().MpObject::unit_busy(v->id)))
 					stop = true;
 				else
 					v->disembark(x, y);
-				if (civ3::net::is_multiplayer()) net::send_unit_moved(&the_mp_object(), v, 0);
+				if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_unit_moved(v, 0);
 			}
 		}
 	};
@@ -341,7 +341,7 @@ void civ3::Unit::land_airdrop(int32_t x, int32_t y) {
 	const auto fail = [&] {
 		if (u->owner == civ3::game::the_interface().screen_player()) message(::source_literals::str_airdrop_failed.ptr());
 		if (civ3::net::is_multiplayer())
-			net::despawn(&the_mp_object(), u->id, 0, 1, 0, 0, 0);
+			the_mp_object().MpObject::despawn(u->id, 0, 1, 0, 0, 0);
 		else
 			u->despawn(0, true, false, false, false, false, false);
 	};
@@ -393,7 +393,7 @@ void civ3::Unit::rebase(int32_t x, int32_t y) {
 	if (!carrier) return;
 	if (civ3::net::is_multiplayer()) {
 		if (u->owner != civ3::game::the_interface().screen_player() && (civ3::game::player_is_human(civ3::player(u->owner)->id) || !civ3::net::is_multiplayer_host())) return;
-		net::send_rebase(&the_mp_object(), u->id, carrier->id);
+		the_mp_object().MpObject::send_rebase(u->id, carrier->id);
 		return;
 	}
 	u->container = carrier->id;
@@ -508,7 +508,7 @@ bool civ3::Unit::try_flying_over_tile(int32_t x, int32_t y) {
 		if (u->owner == civ3::game::the_interface().screen_player())
 			civ3::game::the_interface().map_message(x, y, key, 0);
 		if (civ3::net::is_multiplayer())
-			net::despawn(&the_mp_object(), u->id, 0, 0, 1, 0, 0);
+			the_mp_object().MpObject::despawn(u->id, 0, 0, 1, 0, 0);
 		else
 			u->despawn(0, false, true, false, false, false, false);
 		return true;
@@ -576,7 +576,7 @@ bool civ3::Unit::try_flying_over_tile(int32_t x, int32_t y) {
 		v->set_state(0);
 		if (civ3::net::is_multiplayer()) {
 			if (sends_for(u))
-				net::send_interception(&the_mp_object(), v->id, u->id, x, y);
+				the_mp_object().MpObject::send_interception(v->id, u->id, x, y);
 			return true;
 		}
 		the_fighter().air_combat(v, u, x, y);

@@ -188,16 +188,14 @@ civ3::Vtable civ3::History::dataio_class() const { return CIV3_VTABLE(history_vt
 
 // mp_object_vtable, 0x00666b18
 civ3::Vtable civ3::MpObject::dataio_class() const { return CIV3_VTABLE(mp_object_vtable); }
-civ3::DataIO* civ3::MpObject::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::net::delete_object(this, a0)); }
-uint32_t civ3::MpObject::read(void* a0) { return static_cast<uint32_t>(civ3::net::read(this, static_cast<civ3::CrtFile*>(a0))); }
+civ3::DataIO* civ3::MpObject::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(delete_object(a0)); }
+uint32_t civ3::MpObject::read(void* a0) { return static_cast<uint32_t>(read_file(static_cast<civ3::CrtFile*>(a0))); }
 uint32_t civ3::MpObject::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
 
 // net_queue_vtable, 0x006672fc
 civ3::Vtable civ3::net::NetQueue::dataio_class() const { return CIV3_VTABLE(net_queue_vtable); }
-civ3::DataIO* civ3::net::NetQueue::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::net::queue_delete(this, a0)); }
-uint32_t civ3::net::NetQueue::write(void* a0) { return civ3::net::queue_write(this, a0); }
-uint32_t civ3::net::NetQueue::read(void* a0) { return civ3::net::queue_read(this, static_cast<const void*>(a0)); }
-uint32_t civ3::net::NetQueue::record_size() { return civ3::net::queue_record_size(this); }
+civ3::DataIO* civ3::net::NetQueue::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(delete_queue(a0)); }
+uint32_t civ3::net::NetQueue::read(void* a0) { return read_bytes(static_cast<const void*>(a0)); }
 
 // palace_vtable, 0x0066e268
 civ3::Vtable civ3::Palace::dataio_class() const { return CIV3_VTABLE(palace_vtable); }

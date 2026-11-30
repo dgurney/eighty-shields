@@ -1,7 +1,7 @@
 // The main screen's ends (civ3/include/civ3/ui/main_screen.h): its
 // constructor, which the game's static initialisers run
 // (main_screen_initialize), and at the game's exit (main_screen_destroy,
-// main_screen_delete) its destructor, the main interface's, the animator's
+// MainScreen::delete_instance) its destructor, the main interface's, the animator's
 // and those of its members that have their own code: the map's messages,
 // the interface's command buttons, the redraw list's points and the
 // progress window's. Each member goes in the reverse of its construction,
@@ -30,7 +30,7 @@
 namespace {
 
 // CNSL file words in GOG 1.22, from the timer constructor (0x00620500)
-// and main_screen_left_down. These values belong to the 32-bit file format.
+// and MainScreen::left_down. These values belong to the 32-bit file format.
 constexpr uint32_t gog_timer_vtable_word = 0x00671f94;
 constexpr uint32_t gog_hold_method_word = 0x004ee6b0;
 constexpr uint32_t gog_main_screen_word = 0x009f8700;
@@ -75,7 +75,7 @@ void free_vector(civ3::PointerVector* vector) {
 } // namespace
 
 // The main interface's destructor (0x004edf50): its vtables, its command
-// buttons reset (main_gui_reset_commands), its popup reset where it has
+// buttons reset (MainGui::reset_commands), its popup reset where it has
 // one, then its members from the last.
 void civ3::MainGui::destruct() {
 	MainGui* self = this;
@@ -145,7 +145,7 @@ void civ3::Animator::destruct() {
 }
 // The CNSL block at the main screen spans 0x4dbc..0x4e9f.
 // Its timer uses the screen as its first argument and a packed tile as
-// its second (main_screen_left_down). Saved process addresses and timer
+// its second (MainScreen::left_down). Saved process addresses and timer
 // ids cannot identify live callbacks or timers after a load.
 void civ3::ui::console_fields(DataIO* io, const civ3::SavedFields& fields) {
 	const auto screen = civ3::MainScreen::from_cnsl(io);
@@ -187,7 +187,7 @@ void civ3::ui::console_fields(DataIO* io, const civ3::SavedFields& fields) {
 // the map's 50 messages, the unit holder (its vtable, no unit), two timers,
 // the turn's window, the interface, the selectable units' list (empty), the
 // turn's timer, the redraw list (empty) and the animator; then its
-// vtables, no unit selected (main_screen_select_unit), its fields set, the
+// vtables, no unit selected (MainScreen::select_unit), its fields set, the
 // selectable units' nodes deleted (there are none) and the CNSL record's
 // fourcc and block, its 0x4dbc to 0x4e98.
 civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {

@@ -395,7 +395,7 @@ void civ3::City::sell_improvement(int32_t building_id, uint32_t set_status) {
 	};
 
 	// The gold: its cost over the RULE's shield cost in gold.
-	const int32_t gold = civ3::checked_div(cost(building_id), civ3::the_scenario().rules.shield_cost_in_gold, "city_sell_improvement");
+	const int32_t gold = civ3::checked_div(cost(building_id), civ3::the_scenario().rules.shield_cost_in_gold, "City::sell_improvement");
 	owner()->set_treasury(owner()->gold_rest + owner()->gold_key + gold);
 
 	// With a tech of the flag, a quarter of its cost goes into the production
@@ -510,7 +510,7 @@ void civ3::City::despawn_sea_and_air_units(int32_t player) {
 		const int32_t kind = civ3::scenario::unit_type(u->type)->unit_class;
 		if (kind != air && kind != sea) continue;
 		if (civ3::net::is_multiplayer())
-			net::despawn(&the_mp_object(), u->id, player, 0, 0, 0, 0);
+			the_mp_object().MpObject::despawn(u->id, player, 0, 0, 0, 0);
 		else
 			u->despawn(player, false, false, false, false, false, false);
 	}

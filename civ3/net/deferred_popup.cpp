@@ -59,8 +59,8 @@ enum Deferred : uint32_t {
 	wonder_change = 0x10,      // a city's wonder built elsewhere
 	maintenance_short = 0x20,  // a building sold for want of gold (city_raze.cpp)
 	new_government = 0x40,     // a government that a tech makes available
-	disorder = 0x80,           // a city's disorder (main_screen_disorder_report)
-	population_limit = 0x100,  // a city's growth that needs a building (main_screen_needs_improvement)
+	disorder = 0x80,           // a city's disorder (MainScreen::disorder_report)
+	population_limit = 0x100,  // a city's growth that needs a building (MainScreen::needs_improvement)
 	un_vote = 0x200,           // the United Nations' vote
 	diplomacy = 0x400,         // an AI's pending deal (mp_open_pending_diplomacy)
 	convert_city = 0x800,      // a city that converts to the screen player
@@ -111,7 +111,7 @@ struct Shower {
 	}
 	// Sent through mp_send_to_all of the network object, or with its test
 	// inlined.
-	void send(MessageHead* m) { send_message_to_all(&the_mp_object(), m); }
+	void send(MessageHead* m) { the_mp_object().MpObject::send_message_to_all(m); }
 	void send_inlined(MessageHead* m) { send_to_all(&the_mp_object(), m); }
 
 	void show_espionage();
@@ -175,7 +175,7 @@ void Shower::show_change_government() {
 	TwoMessage* m = make_message<TwoMessage>(storage, MessageKind::government);
 	m->first = civ3::screen_player();
 	m->second = chosen;
-	send_message_to_all(self, &m->head);
+	self->MpObject::send_message_to_all(&m->head);
 }
 
 void Shower::show_meltdown(City* city) {
@@ -242,7 +242,7 @@ void Shower::show_new_governments() {
 	}
 }
 
-// The script's key of a disorder's report, as main_screen_disorder_report
+// The script's key of a disorder's report, as MainScreen::disorder_report
 // builds it in temp_str.
 void append(std::string_view s) {
 	civ3::temp_str().append(s);
@@ -322,7 +322,7 @@ void Shower::show_population_limit() {
 void Shower::show_un_vote() {
 	// The popup vtable's slot, called directly.
 	set_base_script_text(popup, ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
-	if (show() == 0) un_election(self);
+	if (show() == 0) self->MpObject::un_election();
 	self->unknown_213f = 0;
 }
 
@@ -332,7 +332,7 @@ void Shower::show_diplomacy() {
 	param(1, player(civ3::screen_player())->civ_formal_name());
 	civ3::engine::text_param_int(0, civ3::screen_player());
 	text(::civ3::source_literals::str_confirm_diplomacy.ptr());
-	if (show() == 0) open_pending_diplomacy(self);
+	if (show() == 0) self->MpObject::open_pending_diplomacy();
 }
 
 // A city that converts to the screen player, with a wonder or not: its
@@ -363,9 +363,12 @@ void Shower::show_convert_city(bool wonder, City* city) {
 
 } // namespace
 
-void show_deferred_popup(MpObject* self) {
+} // namespace civ3::net
+
+void civ3::MpObject::show_deferred_popup() {
+	MpObject* self = this;
 	if (self->unknown_2128) return;
-	if (!screens_free(self, true, true)) return;
+	if (!self->MpObject::screens_free(true, true)) return;
 	self->unknown_2128 = 1;
 	if (!self->deferred_popup) {
 		self->deferred_popup = 0;
@@ -374,7 +377,7 @@ void show_deferred_popup(MpObject* self) {
 	GamePopup popup_storage{};
 	GamePopup* popup = &popup_storage;
 	ui::construct_game_popup(popup);
-	Shower s{self, popup};
+	net::Shower s{self, popup};
 	const uint32_t kinds = self->deferred_popup;
 	// The kinds whose city is gone end with the popup destroyed by its
 	// destructor's call, as the original's early returns do.
@@ -382,48 +385,48 @@ void show_deferred_popup(MpObject* self) {
 		ui::destroy_game_popup(popup);
 		return;
 	};
-	if (kinds & espionage) {
+	if (kinds & net::espionage) {
 		self->deferred_popup = 0;
 		s.show_espionage();
-	} else if (kinds & change_government) {
+	} else if (kinds & net::change_government) {
 		self->deferred_popup = 0;
 		s.show_change_government();
-	} else if (kinds & city_flag) {
+	} else if (kinds & net::city_flag) {
 		self->deferred_popup = 0;
 		if (!s.city(self->deferred_args[0])) return gone();
 		Player* p = player(civ3::screen_player());
 		p->flags = p->flags | 0x10;
-	} else if (kinds & meltdown) {
+	} else if (kinds & net::meltdown) {
 		self->deferred_popup = 0;
 		City* city = s.city(self->deferred_args[0]);
 		if (!city) return gone();
 		s.show_meltdown(city);
-	} else if (kinds & wonder_change) {
+	} else if (kinds & net::wonder_change) {
 		self->deferred_popup = 0;
 		s.show_wonder_change();
-	} else if (kinds & maintenance_short) {
+	} else if (kinds & net::maintenance_short) {
 		self->deferred_popup = 0;
 		s.show_maintenance_short();
-	} else if (kinds & new_government) {
+	} else if (kinds & net::new_government) {
 		self->deferred_popup = 0;
 		s.show_new_governments();
-	} else if (kinds & disorder) {
+	} else if (kinds & net::disorder) {
 		self->deferred_popup = 0;
 		s.show_disorder();
-	} else if (kinds & population_limit) {
+	} else if (kinds & net::population_limit) {
 		self->deferred_popup = 0;
 		s.show_population_limit();
-	} else if (kinds & un_vote) {
+	} else if (kinds & net::un_vote) {
 		self->deferred_popup = 0;
 		s.show_un_vote();
-	} else if (kinds & diplomacy) {
+	} else if (kinds & net::diplomacy) {
 		self->deferred_popup = 0;
 		s.show_diplomacy();
-	} else if (kinds & convert_city_wonder) {
+	} else if (kinds & net::convert_city_wonder) {
 		self->deferred_popup = 0;
 		City* city = s.city(self->deferred_args[0]);
 		if (city) s.show_convert_city(true, city);
-	} else if (kinds & convert_city) {
+	} else if (kinds & net::convert_city) {
 		self->deferred_popup = 0;
 		City* city = s.city(self->deferred_args[0]);
 		if (city) s.show_convert_city(false, city);
@@ -431,6 +434,4 @@ void show_deferred_popup(MpObject* self) {
 	popup->GamePopup::destruct();
 	self->deferred_popup = 0;
 }
-
-} // namespace civ3::net
 

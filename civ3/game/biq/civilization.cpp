@@ -408,9 +408,12 @@ int32_t civ3::biq::Civilization::get_free_tech(int32_t a0) {
 // The base class's slots (civilization_base_vtable, which a record has
 // while it is read): the trait's bit and the free tech as the scenario's
 // class's, and its names' addresses without the grammar's gender and
-// plurality. Its traits' slot is civilization_get_traits, both classes',
+// plurality. Its traits' slot is biq::Civilization::get_traits, both classes',
 // and its adjective's a folded method (method_address_of_0x74).
-uint32_t civ3::game::civilization_get_traits(civ3::biq::Civilization* self) { return self->traits; }
+uint32_t civ3::biq::Civilization::get_traits() {
+	Civilization* self = this;
+	return self->traits;
+}
 uint32_t civ3::biq::CivilizationBase::has_trait(int32_t a0) {
 	civ3::biq::Civilization* r = static_cast<civ3::biq::Civilization*>(this);
 	uint32_t trait = static_cast<uint32_t>(a0);

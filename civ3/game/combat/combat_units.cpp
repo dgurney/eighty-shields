@@ -122,7 +122,7 @@ Unit* civ3::Unit::army_fighter(int32_t damage, uint32_t attacking) {
 
 	// Each fighter in turn takes a share of the damage, the first `larger`
 	// one more than the others where it does not divide.
-	if (members == 0 || (damage == INT32_MIN && members == -1)) divide_error("unit_army_fighter");
+	if (members == 0 || (damage == INT32_MIN && members == -1)) divide_error("Unit::army_fighter");
 	int32_t share = damage / members, larger = members;
 	if (members * share < damage) {
 		larger = damage - members * share;

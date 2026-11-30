@@ -55,7 +55,7 @@ bool in_battle(Unit* u) {
 
 // Whether a battle is fought at (x, y) (mp_check_current_combat).
 bool fighting(MpObject* self, int32_t x, int32_t y) {
-	return check_current_combat(self, x, y);
+	return self->MpObject::check_current_combat(x, y);
 }
 
 // The flag of mp_city_flags of the city of an id.
@@ -74,7 +74,7 @@ bool no_moves_left(Unit* u) {
 // machine's wait for one (mp_unit_wait).
 void select_or_wait(MpObject* self) {
 	if (the_game().preferences & 0x40000000u) the_main_screen().select_unit(nullptr, 0u);
-	else unit_wait(self);
+	else self->MpObject::unit_wait();
 }
 
 // The war with the tile's holder that a step needs (can_move's 9), unless
@@ -90,59 +90,63 @@ bool declare_war_for(Unit* u, TileHolders* toward, bool without_holder) {
 
 } // namespace
 
-void receive_battle(MpObject* self, BattleMessage* message) {
+} // namespace civ3::net
+
+void civ3::MpObject::receive_battle(net::BattleMessage* message) {
+	MpObject* self = this;
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	TileHolders toward_storage{};
 	TileHolders* toward = &toward_storage;
 	const int32_t direction = message->direction;
 	u->holders_toward(direction, static_cast<TileHolders*>(toward));
-	if (in_battle(u)) return;
-	if (fighting(self, toward->x, toward->y) || fighting(self, u->x, u->y)) return;
+	if (net::in_battle(u)) return;
+	if (net::fighting(self, toward->x, toward->y) || net::fighting(self, u->x, u->y)) return;
 	City* city = map::city_at(toward->x, toward->y);
-	if (city && !city_flag(city->id)) return;
+	if (city && !net::city_flag(city->id)) return;
 	bool war = false;
 	if (u->can_move_to_adjacent_tile(direction, false) == 9) {
-		if (!declare_war_for(u, toward, false)) return;
+		if (!net::declare_war_for(u, toward, false)) return;
 		war = true;
 	}
 	if (u->can_move_to_adjacent_tile(direction, false) != 0 && !war) return;
 	u->step_toward(direction, false, 0u, false);
-	if (no_moves_left(u) && mp_setup::the_mp_setup().game_type == 2)
-		send_unit_moved(self, u, 0);
-	if (no_moves_left(u) && u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
+	if (net::no_moves_left(u) && mp_setup::the_mp_setup().game_type == 2)
+		self->MpObject::send_unit_moved(u, 0);
+	if (net::no_moves_left(u) && u == the_main_screen().current_unit_holder.current_unit) net::select_or_wait(self);
 }
 
-void receive_capture(MpObject* self, CaptureMessage* message) {
+void civ3::MpObject::receive_capture(net::CaptureMessage* message) {
+	MpObject* self = this;
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	TileHolders toward_storage{};
 	TileHolders* toward = &toward_storage;
 	const int32_t direction = message->direction;
 	u->holders_toward(direction, static_cast<TileHolders*>(toward));
-	if (in_battle(u)) return;
-	if (fighting(self, toward->x, toward->y) || fighting(self, u->x, u->y)) return;
+	if (net::in_battle(u)) return;
+	if (net::fighting(self, toward->x, toward->y) || net::fighting(self, u->x, u->y)) return;
 	const int32_t there = map::count_units_at(toward->x, toward->y, 6u, -1, 0, -1);
 	if (there > 0) {
 		City* city = map::city_at(toward->x, toward->y);
-		if (city) city_flag(city->id) = 1;
+		if (city) net::city_flag(city->id) = 1;
 	}
 	bool war = false;
 	if (u->can_move_to_adjacent_tile(direction, true) == 9) {
-		if (!declare_war_for(u, toward, true)) return;
+		if (!net::declare_war_for(u, toward, true)) return;
 		war = true;
 	}
 	if (u->can_move_to_adjacent_tile(direction, true) != 0 && !war) {
 		// Only a blitz's limit (8) lets it on, onto an empty tile without a
 		// battle.
 		if (u->can_move_to_adjacent_tile(direction, true) != 8) return;
-		if (fighting(self, toward->x, toward->y)) return;
+		if (net::fighting(self, toward->x, toward->y)) return;
 		if (there != 0) return;
 	}
 	City* city = map::city_at(toward->x, toward->y);
 	bool captured = false;
 	if (city) {
-		city_flag(city->id) = 1;
+		net::city_flag(city->id) = 1;
 		if (city->owner != u->owner)
 			captured = player(u->owner)->capture_city(city, u, true, false);
 	}
@@ -159,14 +163,15 @@ void receive_capture(MpObject* self, CaptureMessage* message) {
 			const int32_t l = left();
 			u->moves_used = u->max_move_points() - l / 3 * 3;
 		}
-		if (no_moves_left(u) && mp_setup::the_mp_setup().game_type == 2)
-			send_unit_moved(self, u, 0);
-		if (!no_moves_left(u) || u != the_main_screen().current_unit_holder.current_unit) return;
+		if (net::no_moves_left(u) && mp_setup::the_mp_setup().game_type == 2)
+			self->MpObject::send_unit_moved(u, 0);
+		if (!net::no_moves_left(u) || u != the_main_screen().current_unit_holder.current_unit) return;
 	}
-	select_or_wait(self);
+	net::select_or_wait(self);
 }
 
-void receive_found_city(MpObject* self, FoundCityMessage* message) {
+void civ3::MpObject::receive_found_city(net::FoundCityMessage* message) {
+	MpObject* self = this;
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	// The unit's flag that its founding was sent, which the sender set.
@@ -175,7 +180,7 @@ void receive_found_city(MpObject* self, FoundCityMessage* message) {
 		u->status &= ~founding_sent;
 		return;
 	}
-	if (u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
+	if (u == the_main_screen().current_unit_holder.current_unit) net::select_or_wait(self);
 	u->move(message->x, message->y);
 	City* city = u->found_city(static_cast<const char*>(message->name.ptr()), -1);
 	if (!city) {
@@ -191,8 +196,10 @@ void receive_found_city(MpObject* self, FoundCityMessage* message) {
 	the_trade_net().road_changed(int32_t{city->x}, int32_t{city->y});
 	if (city->owner == civ3::the_main_screen().screen_player)
 		the_main_screen().city_founded(city, false);
-	if (mp_setup::the_mp_setup().game_type == 2) send_city(self, city->id, 0);
+	if (mp_setup::the_mp_setup().game_type == 2) self->MpObject::send_city(city->id, 0);
 }
+
+namespace civ3::net {
 
 namespace {
 // An air action's missions, as the handler's jump table (0x004786ec) takes them.
@@ -203,43 +210,46 @@ enum AirAction : int32_t {
 	recon,
 	rebase,
 	precision_strike,
-	unit_action_20,  // main_screen_unit_action's mode 0x20 [guess: which mission]
+	unit_action_20,  // MainScreen::unit_action's mode 0x20 [guess: which mission]
 	unit_action_21,  // its mode 0x21
 };
 } // namespace
 
-void receive_air_action(MpObject* self, AirActionMessage* message) {
+} // namespace civ3::net
+
+void civ3::MpObject::receive_air_action(net::AirActionMessage* message) {
+	MpObject* self = this;
 	Unit* u = civ3::find_unit(message->unit);
 	if (u) {
-		move_to(u, message->from_x, message->from_y);
+		net::move_to(u, message->from_x, message->from_y);
 		const int32_t x = message->x, y = message->y;
 		switch (message->action) {
-		case airdrop: u->airdrop(x, y); break;
-		case bombard: u->bombard(x, y); break;
-		case airlift: u->airlift(x, y); break;
-		case recon: u->air_recon(x, y); break;
-		case rebase: u->rebase(x, y); break;
-		case precision_strike: u->precision_strike(x, y); break;
-		case unit_action_20:
+		case net::airdrop: u->airdrop(x, y); break;
+		case net::bombard: u->bombard(x, y); break;
+		case net::airlift: u->airlift(x, y); break;
+		case net::recon: u->air_recon(x, y); break;
+		case net::rebase: u->rebase(x, y); break;
+		case net::precision_strike: u->precision_strike(x, y); break;
+		case net::unit_action_20:
 			the_main_screen().unit_action(u, x, y, 0x20);
 			break;
-		case unit_action_21:
+		case net::unit_action_21:
 			the_main_screen().unit_action(u, x, y, 0x21);
 			break;
 		default: break;
 		}
 	}
-	if (u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
+	if (u == the_main_screen().current_unit_holder.current_unit) net::select_or_wait(self);
 }
 
-void receive_airdrop(MpObject*, AirdropMessage* message) {
+void civ3::MpObject::receive_airdrop(net::AirdropMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	if (message->passengers) u->airdrop_passengers(message->x, message->y);
 	else u->land_airdrop(message->x, message->y);
 }
 
-void receive_defensive_bombard(MpObject*, DefensiveBombardMessage* message) {
+void civ3::MpObject::receive_defensive_bombard(net::DefensiveBombardMessage* message) {
 	Unit* bombarder = civ3::find_unit(message->bombarder);
 	Unit* attacker = civ3::find_unit(message->attacker);
 	if (!bombarder || !attacker) return;
@@ -247,7 +257,7 @@ void receive_defensive_bombard(MpObject*, DefensiveBombardMessage* message) {
 	attacker->unknown_244 = 0;
 }
 
-void receive_missile_tile(MpObject*, MissileTileMessage* message) {
+void civ3::MpObject::receive_missile_tile(net::MissileTileMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	// Both calls are below the saved unit register at 0x0047897f.
@@ -255,24 +265,24 @@ void receive_missile_tile(MpObject*, MissileTileMessage* message) {
 	u->despawn(0, false, false, false, false, false, false);
 }
 
-void receive_interception(MpObject*, InterceptionMessage* message) {
+void civ3::MpObject::receive_interception(net::InterceptionMessage* message) {
 	Unit* interceptor = civ3::find_unit(message->interceptor);
 	Unit* bomber = civ3::find_unit(message->unit);
 	if (!interceptor || !bomber) return;
 	the_fighter().air_combat(interceptor, bomber, message->x, message->y);
 }
 
-void receive_intercepted(MpObject*, InterceptedMessage* message) {
+void civ3::MpObject::receive_intercepted(net::InterceptedMessage* message) {
 	Unit* interceptor = civ3::find_unit(message->interceptor);
 	Unit* bomber = civ3::find_unit(message->bomber);
 	if (!interceptor || !bomber) return;
 	the_fighter().finish_air_combat(interceptor, bomber, message->x, message->y, message->interceptor_won != 0);
 }
 
-void receive_unit_experience(MpObject*, UnitExperienceMessage* message) {
+void civ3::MpObject::receive_unit_experience(net::UnitExperienceMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
-	move_to(u, message->x, message->y);
+	net::move_to(u, message->x, message->y);
 	u->experience = message->experience;
 	if (civ3::the_main_screen().screen_player != u->owner) return;
 	// The promotion's key in temp_str, emptied and the key appended: none
@@ -299,8 +309,6 @@ void receive_unit_experience(MpObject*, UnitExperienceMessage* message) {
 	constexpr int32_t promotion = 9;
 	mp::queue_animation(u->id, promotion, -1, platform::timer::milliseconds());
 }
-
-} // namespace civ3::net
 
 void civ3::MainScreen::city_founded(City* city, bool zoom) {
 	civ3::temp_str()[0] = 0;

@@ -276,11 +276,11 @@ void civ3::DiplomacyForm::send_chat() {
 	// To the player's own slot, then to the other's.
 	for (const bool own : {true, false}) {
 		const int32_t me = civ3::screen_player();
-		net::message_make(&message->head, net::ChatMessage::kind, sizeof(net::ChatMessage), 0u, int32_t{net::to_all});
+		message->head.MessageHead::make(net::ChatMessage::kind, sizeof(net::ChatMessage), 0u, int32_t{net::to_all});
 		cstr::copy(message->text.data(), copy.view());
 		message->player = me;
 		const uint32_t slot =
-		    net::slot_of_player(&the_mp_object(), own ? civ3::screen_player() : self->other);
+		    the_mp_object().MpObject::slot_of_player(own ? civ3::screen_player() : self->other);
 		civ3::net::message_send(static_cast<int32_t>(slot), &message->head, 8u);
 	}
 }
@@ -296,7 +296,7 @@ int32_t civ3::DiplomacyForm::on_key(int32_t character, int32_t key) {
 	if (key == 0x1b || key == 0xd) {
 		const int32_t other = self->other;
 		const auto send = [&](uint32_t expression) {
-			net::send_expression(&the_mp_object(), civ3::screen_player(), other, expression);
+			the_mp_object().MpObject::send_expression(civ3::screen_player(), other, expression);
 			return 1;
 		};
 		if ((the_game().human_players & (1u << (player(other)->id & 31))) && !the_game().is_offline_mp) {
@@ -307,7 +307,7 @@ int32_t civ3::DiplomacyForm::on_key(int32_t character, int32_t key) {
 			if (character == 'a' || character == 'A') return send(2);
 			if (character == 'n') return send(1);
 			if (key == 0x1b) {
-				if (in_network_game()) net::send_end_audience(&the_mp_object(), other, 1);
+				if (in_network_game()) the_mp_object().MpObject::send_end_audience(other, 1);
 				else close();
 				return 1;
 			}
@@ -443,7 +443,7 @@ void civ3::DiplomacyForm::end_meeting() {
 	DiplomacyForm* self = this;
 	self->meeting = 0;
 	if (civ3::net::is_multiplayer()) {
-		net::send_end_deals(&the_mp_object(), civ3::screen_player(), self->other);
+		the_mp_object().MpObject::send_end_deals(civ3::screen_player(), self->other);
 		return;
 	}
 	player(civ3::screen_player())->end_deal_item(self->other, 0, 0, 0);

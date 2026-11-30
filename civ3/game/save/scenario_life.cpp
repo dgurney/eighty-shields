@@ -201,7 +201,8 @@ civ3::Map::Map() {
 	WorldRecord::fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
 }
 
-void civ3::scenario::set_title(BiqVersion* version, const char* title) {
+void civ3::BiqVersion::set_title(const char* title) {
+	BiqVersion* version = this;
 	version->title.assign_padded(civ3::cstr::view(title));
 }
 
@@ -219,7 +220,7 @@ civ3::ScenarioBase::ScenarioBase() {
 	version->major = 12;
 	version->minor = 8;
 	version->description.assign_padded(std::string_view{});
-	set_title(version, ::civ3::image_strings::ansi_empty.ptr());
+	version->BiqVersion::set_title(::civ3::image_strings::ansi_empty.ptr());
 	civ3::game::biq_game_setup_construct(&s->game_setup);
 	biq::Rules* rules = &s->rules;
 	rules->spaceship_parts = nullptr;

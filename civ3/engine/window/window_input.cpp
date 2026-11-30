@@ -139,7 +139,7 @@ uint32_t civ3::Window::dispatch_left_down(uint32_t x, uint32_t y, uint32_t alter
 
 // A button's release that a shown window gets wherever it is let go, after
 // the window that held the pointer had its release inside it
-// (window_route_left_up and window_route_right_up): the left's (slot 0x7c)
+// (Window::route_left_up and Window::route_right_up): the left's (slot 0x7c)
 // and the right's (0x88). Nothing routes the middle button.
 uint32_t civ3::Window::dispatch_left_released(uint32_t x, uint32_t y, uint32_t alternate) {
 	Window* window = this;

@@ -320,7 +320,7 @@ bool civ3::Player::landmass_has_site(int32_t landmass) {
 	const int32_t count = static_cast<uint16_t>(map->tile_count);
 	for (int32_t i = 0; i < count; ++i) {
 		const int32_t half = map->width >> 1;
-		if (half == 0) divide_error("player_landmass_has_site");
+		if (half == 0) divide_error("Player::landmass_has_site");
 		const int32_t y = static_cast<int32_t>(static_cast<int64_t>(i) / half);
 		const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
 		Tile* t = map->tile(static_cast<int32_t>((static_cast<uint32_t>(half * y) + ((static_cast<uint32_t>(x) >> 1) & 0x7FFF)) & 0xFFFF));
@@ -472,7 +472,7 @@ void civ3::Unit::ai_move_settler() {
 				const int32_t used = u->moves_used;
 				const int32_t left = civ3::clamp_int(u->max_move_points() - used, 0, 9999);
 				moves = moves + u->max_move_points() - left - 1;
-				turns = civ3::checked_div(moves, u->max_move_points(), "unit_ai_move_settler") + 1;
+				turns = civ3::checked_div(moves, u->max_move_points(), "Unit::ai_move_settler") + 1;
 			}
 			if (turns > reach) continue;
 		}
@@ -557,7 +557,7 @@ void civ3::Unit::ai_move_settler() {
 	const int32_t count = static_cast<uint16_t>(map->tile_count);
 	for (int32_t i = 0; i < count; ++i) {
 		const int32_t half = map->width >> 1;
-		if (half == 0) divide_error("unit_ai_move_settler");
+		if (half == 0) divide_error("Unit::ai_move_settler");
 		const int32_t y = static_cast<int32_t>(static_cast<int64_t>(i) / half);
 		const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
 		if (map->tile_at(x, y)->get_landmass() != home) continue;

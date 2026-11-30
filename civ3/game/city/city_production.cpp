@@ -255,7 +255,7 @@ int32_t civ3::City::turns_to_build(int32_t type, int32_t id, bool use_stored) {
 		const int32_t extra = city->order.type == improvement ? city->extra_shields : 0;
 		cost = cost - std::max<int32_t>(extra + shields, 0);
 	}
-	const int32_t turns = civ3::checked_div(cost, production, "city_get_turns_to_build");
+	const int32_t turns = civ3::checked_div(cost, production, "City::turns_to_build");
 	const int32_t rounded = turns + (cost > turns * production ? 1 : 0);
 	return rounded < 1 ? 1 : rounded;
 }
@@ -428,7 +428,7 @@ void civ3::City::spawn_unit_if_done() {
 			}
 			if (send) {
 				u->take_turn();
-				net::send_unit(&the_mp_object(), u, 0);
+				the_mp_object().MpObject::send_unit(u, 0);
 			}
 		}
 	}
@@ -728,7 +728,7 @@ void civ3::City::add_or_remove_improvement(int32_t b, uint32_t add, uint32_t qui
 					p->tech_acquired_second_source[0] = 0;
 					p->acquired_tech = -1;
 					if (civ3::net::is_multiplayer())
-						net::unlock_technology(&the_mp_object(), city->owner, t, 0, quiet, 1);
+						the_mp_object().MpObject::unlock_technology(city->owner, t, 0, quiet, 1);
 					else
 						civ3::player(city->owner)->unlock_technology(t, 0, quiet, 1);
 					break;

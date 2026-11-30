@@ -86,9 +86,9 @@ void civ3::engine::sprite_temporary_destroy() {
 void civ3::engine::unread_dword_initialize() {
 	unread_dword() = 0;
 }
-// The screen's pixel format, which sprite_create_screen passes to jgl, and
+// The screen's pixel format, which Sprite::create_screen passes to jgl, and
 // its bits per pixel, 8 where it has none. Nothing writes it, and
-// sprite_create_screen only reads through that pointer (0x005f8c1d), so it
+// Sprite::create_screen only reads through that pointer (0x005f8c1d), so it
 // keeps the loader's 0 and screen_depth answers 8 in every game.
 const uint32_t* civ3::engine::screen_pixel_format() {
 	return &screen_bits();

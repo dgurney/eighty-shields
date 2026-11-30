@@ -258,7 +258,7 @@ int32_t civ3::Fighter::odds(Unit* attacker, Unit* defender, bool bombarding, boo
 	const int32_t defender_part = defender_total * (defence_bonus + 100);
 	const int32_t total = (attack_bonus + 100) * attacker_total + defender_part;
 	const int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(defender_part) << 10);
-	if (total == 0 || (scaled == INT32_MIN && total == -1)) divide_error("fighter_odds");
+	if (total == 0 || (scaled == INT32_MIN && total == -1)) divide_error("Fighter::odds");
 	const int32_t chance = scaled / total;
 	return chance < 1 ? 1 : chance > 0x3ff ? 0x3ff : chance;
 }
@@ -275,7 +275,7 @@ bool civ3::Fighter::can_defend(Unit* u, int32_t x, int32_t y) {
 	if (unit_class == biq::UnitType::land && !(civ3::map::tile_at(u->x, u->y)->is_water() != 0) && u->state == Unit::fortified)
 		u->moves_left();
 	if (u->defence_strength() != 0 && hit_points_left(u) <= 0) {
-		net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
+		the_mp_object().MpObject::despawn(u->id, 0, 0, 0, 0, 0);
 		return false;
 	}
 	return true;

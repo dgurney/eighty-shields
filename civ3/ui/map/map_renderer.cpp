@@ -1123,7 +1123,7 @@ bool civ3::MapRenderer::shows_clean_map() {
 	return (ui::debug_bits() & 1) != 0;
 }
 
-// Slot 20: the tiles' layers in their passes (map_renderer_base_draw_layers) for
+// Slot 20: the tiles' layers in their passes (MapRenderer::base_draw_layers) for
 // `player`, for none where the debug bits show everything, then the
 // surface's jgl surface's slot 0xc4 [guess: its update].
 void civ3::MapRenderer::draw_area(int32_t player, int32_t a1, int32_t a2, Surface* surface, int32_t* a4, int32_t a5, int32_t a6) {
@@ -2012,7 +2012,7 @@ MapRenderer* map_renderer_construct(MapRenderer* self) {
 void civ3::MapRenderer::destruct() {
 	MapRenderer* self = this;
 	// The resources' arrays, through their first sprite's vector deleting
-	// destructor, as map_renderer_free_resource_sprites does.
+	// destructor, as MapRenderer::free_resource_sprites does.
 	for (Sprite** sprites : {&self->resource_sprites, &self->resource_shadow_sprites}) {
 		if (Sprite* array = *sprites) {
 			array->delete_with(ui::delete_array);
@@ -2023,7 +2023,7 @@ void civ3::MapRenderer::destruct() {
 }
 
 // map_destruct (0x005dc3d4 onward) inlines the same teardown after its
-// call of map_renderer_free_resource_sprites.
+// call of MapRenderer::free_resource_sprites.
 void civ3::MapRenderer::destroy_sprites() {
 	MapRenderer* self = this;
 	for (auto a = std::rbegin(ui::sprite_arrays); a != std::rend(ui::sprite_arrays); ++a)

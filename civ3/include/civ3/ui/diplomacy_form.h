@@ -35,7 +35,7 @@ struct TradableItem {
 	}
 
 	// The original passes the four adjacent availability bytes as a dword
-	// to diplomacy_form_print_tradable_item_name.
+	// to DiplomacyForm::print_tradable_item_name.
 	uint32_t availability() const {
 		return uint32_t{ours} | (uint32_t{ours_tradable} << 8) |
 		       (uint32_t{theirs} << 16) | (uint32_t{theirs_tradable} << 24);
@@ -60,6 +60,8 @@ struct DiplomacyForm : Form {
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
 	uint32_t attach_window(Window*) override;
+	// The deleting destructors of the form (0x00504670, slot 0x0) and, as
+	// delete_owned, of its surface's part (0x0051c990, the form's 0x274).
 	void delete_instance(uint32_t) override;
 	uint32_t is_running_modal() override;
 	void input_key(uint32_t, uint32_t) override;
@@ -81,7 +83,7 @@ struct DiplomacyForm : Form {
 	// Set as the screen draws itself whole, and as a part is drawn again:
 	// by a move of the mouse the player's choices, their list, ours, the
 	// table and the expressions, and the advisor's words at each step of
-	// their fade. The idle (diplomacy_form_show_drawn) puts those on the
+	// their fade. The idle (DiplomacyForm::show_drawn) puts those on the
 	// screen and clears them.
 	uint8_t drawn;                     // 0x0ea0
 	uint8_t drawn_choices;             // 0x0ea1
@@ -120,7 +122,7 @@ struct DiplomacyForm : Form {
 	uint8_t pad6[0xeec - 0xeea];
 	int32_t trade_state;               // 0x0eec, 1 while the two trade, 2 while the table shows their deals in force
 	uint32_t leader_time;              // 0x0ef0, timeGetTime's as the leader's art was drawn last, which its next draw takes
-	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
+	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (DiplomacyForm::ai_answer), else 0
 	int32_t hovered_box;               // 0x0ef8, the box (Box) the mouse was over at its last move, or -1
 	// What the player can still ask, by message from first_refusable: 1
 	// until the AI refuses it.
@@ -249,46 +251,46 @@ struct DiplomacyForm : Form {
 	// The player's choices of what to say (0x1380, a list of items of a
 	// message, its argument and the lines it takes).
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
-	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
+	// window (0x170, DiplomacyForm::leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
 
-	// (0x0051c550, diplomacy_form_set_expression) The other party's leader's
+	// (0x0051c550, DiplomacyForm::set_expression) The other party's leader's
 	// mood by a received expression: 10 for 2, 50 for 1, else 90.
 	void set_expression(int32_t expression);
 	// The diplomacy screen's table in a network game (civ3/ui/diplomacy_network.cpp),
 	// as the received offers change it. An offer is of a category, a sub (an
 	// item's index in the category's items, `items`) and an amount.
-	// (0x0051b730, diplomacy_form_offer_mutual) A mutual offer (a treaty, an
+	// (0x0051b730, DiplomacyForm::offer_mutual) A mutual offer (a treaty, an
 	// alliance, an embargo) put on both sides of the table, unless either side
 	// has it: its item offered by both and counted out of both; for a treaty,
 	// what can be traded assembled anew.
 	void offer_mutual(int32_t category, int32_t sub, int32_t amount, TradableItem* items);
-	// (0x0051b820, diplomacy_form_offer_one) An offer put on the side of `from`'s
+	// (0x0051b820, DiplomacyForm::offer_one) An offer put on the side of `from`'s
 	// party, ours for the screen player, unless it has it already.
 	void offer_one(int32_t category, int32_t sub, int32_t amount, TradableItem* items, int32_t from);
-	// (0x0051b930, diplomacy_form_withdraw_mutual) A mutual offer taken off: its
+	// (0x0051b930, DiplomacyForm::withdraw_mutual) A mutual offer taken off: its
 	// item no longer offered and counted back on both sides; peace (category 0,
 	// sub 0) ends the two parties' deals instead (mp_send_end_deals); else the
 	// other side's offers like it and the offer itself, on `from`'s side,
 	// deleted.
 	void withdraw_mutual(int32_t category, int32_t sub, int32_t amount, TradableItem* items, TripleNode* offer, int32_t from);
-	// (0x0051bb60, diplomacy_form_receive_put) A received offer of `from` put on
+	// (0x0051bb60, DiplomacyForm::receive_put) A received offer of `from` put on
 	// the table, then the screen drawn.
 	void receive_put(int32_t from, int32_t category, int32_t sub, int32_t amount);
-	// (0x0051bc80, diplomacy_form_receive_clear) The side of `from`'s party
+	// (0x0051bc80, DiplomacyForm::receive_clear) The side of `from`'s party
 	// cleared: the other side's offers that it has too deleted and counted back,
 	// its own deleted, its first row reset; then what can be traded assembled,
 	// the choices of what to say reset and the screen drawn.
 	void receive_clear(int32_t from);
-	// (0x0051c060, diplomacy_form_receive_withdraw) The offer at `index` of the
+	// (0x0051c060, DiplomacyForm::receive_withdraw) The offer at `index` of the
 	// side of `from`'s party taken off, where its item is offered: a mutual one
 	// on both sides, else its item's mark of that side cleared and counted back.
 	void receive_withdraw(int32_t from, int32_t category, int32_t sub, int32_t amount, int32_t index);
-	// (0x0051c300, diplomacy_form_send_deal) The table sent as the deal
+	// (0x0051c300, DiplomacyForm::send_deal) The table sent as the deal
 	// (mp_send_deal, each side's offers in arrays of the frame) and the other's
 	// machine told to clear it (mp_send_clear_deal).
 	void send_deal();
-	// (0x0051c6b0, diplomacy_form_clear_deal) The table cleared: the AI's
+	// (0x0051c6b0, DiplomacyForm::clear_deal) The table cleared: the AI's
 	// proposal over, both sides' offers deleted; a meeting ended, its deals with
 	// it (sent to the others in a network game); the first rows reset, what can
 	// be traded assembled and the screen marked drawn.

@@ -369,7 +369,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	net::GoMessage go_storage{};
 	net::GoMessage* go = &go_storage;
 	const auto send_go = [&](uint32_t to, int32_t player) {
-		civ3::net::message_make(reinterpret_cast<civ3::net::MessageHead*>(go), static_cast<civ3::net::MessageKind>(static_cast<uint32_t>(net::MessageKind::go)), 0x34, 0, 0);
+		(reinterpret_cast<civ3::net::MessageHead*>(go))->MessageHead::make(static_cast<civ3::net::MessageKind>(static_cast<uint32_t>(net::MessageKind::go)), 0x34, 0, 0);
 		go->player = player;
 		civ3::net::message_send(static_cast<int32_t>(to), reinterpret_cast<civ3::net::MessageHead*>(go), 8);
 	};
@@ -383,8 +383,8 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 		if (!waiting) break;
 		if (civ3::net::is_multiplayer()) {
 			civ3::net::departures_handle();
-			if (civ3::net::is_multiplayer_host()) civ3::net::host_poll(&civ3::the_mp_players());
-			civ3::net::game_poll(&civ3::the_mp_object());
+			if (civ3::net::is_multiplayer_host()) civ3::the_mp_players().MpPlayers::host_poll();
+			civ3::the_mp_object().MpObject::game_poll();
 			civ3::engine::pump_messages_step();
 		}
 		civ3::engine::pump_frame();

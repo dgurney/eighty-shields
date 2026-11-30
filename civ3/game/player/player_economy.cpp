@@ -333,7 +333,7 @@ void civ3::Player::pay_unit_maintenance() {
 					popup.show();
 				}
 				if (civ3::net::is_multiplayer())
-					net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
+					the_mp_object().MpObject::despawn(u->id, 0, 0, 0, 0, 0);
 				else
 					u->despawn(0, false, false, false, false, false, false);
 			}

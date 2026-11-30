@@ -176,7 +176,7 @@ uint32_t list_part_set_arena(ListBoxBase* self, Arena* arena) {
 	return 0;
 }
 
-// A row of `text` and `id` added, one line high: name_list_add's result, or
+// A row of `text` and `id` added, one line high: NameList::add's result, or
 // 3 for no text.
 uint32_t choice_list_add(ListBoxBase* self, const char* text, int32_t id) {
 	if (!text) return 3;

@@ -31,7 +31,7 @@ CIV3_STRING(str_draw_focus_lost, "DRAW ERROR: Focus not on moving unit!\n");
 // The animator's units whose moves are being animated, at the end of a
 // frame (0x004eeb60): one whose animation is complete stops moving and has
 // the unit the screen shows on its tile drawn again; the others are put at
-// their targets (animation_arrive, with the debug message of a focus lost)
+// their targets (AnimationSummary::arrive, with the debug message of a focus lost)
 // but a unit in a battle of its own, one fighting where the game is not a
 // network game, and one in an army in a battle of its own. The list is
 // walked by its places as it shrinks, as the original walks it.

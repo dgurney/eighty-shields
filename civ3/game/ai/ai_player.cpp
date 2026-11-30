@@ -473,7 +473,7 @@ civ3::Unit* civ3::Player::unit_to_disband() {
 			default: break;
 			}
 		}
-		int32_t worth = civ3::checked_div(v, type->population_cost + 1, "player_unit_to_disband");
+		int32_t worth = civ3::checked_div(v, type->population_cost + 1, "Player::unit_to_disband");
 		if (!u->name.view().empty()) worth /= 16;
 		civ3::map::nearest_city(u->x, u->y, p->id, -1, -1, -1, nullptr);
 		int32_t score = civ3::map::nearest_city_distance();
@@ -481,7 +481,7 @@ civ3::Unit* civ3::Player::unit_to_disband() {
 		if (fighter() && (at_sea() || (landmass_bits() & 2))) score /= 4;
 		score = score + worth + 1;
 		if (u->type != the_scenario().rules.battle_created_unit)
-			score = score + civ3::checked_div(500, p->unit_cost(u->type, false), "player_unit_to_disband");
+			score = score + civ3::checked_div(500, p->unit_cost(u->type, false), "Player::unit_to_disband");
 		if (!at_sea() && !has(13) && p->cities_on_landmass[land] == 0) score = score + score;
 		if (score > best) best = score, chosen = u;
 	}
@@ -528,7 +528,7 @@ void civ3::Player::run_unit_orders(bool first) {
 	const auto busy = [&](Unit* u) {
 		if (!civ3::net::is_multiplayer()) return false;
 		if (!civ3::net::is_multiplayer()) return true;
-		return static_cast<uint8_t>(net::unit_busy(&the_mp_object(), u->id)) != 0;
+		return static_cast<uint8_t>(the_mp_object().MpObject::unit_busy(u->id)) != 0;
 	};
 	const auto job = [](int32_t state) { return state >= Unit::first_job && state <= Unit::last_job; };
 	if (first) {
@@ -601,7 +601,7 @@ int32_t civ3::Player::best_target_city(int32_t landmass) {
 			const int32_t distance = map->distance(u->x, u->y, cx, cy);
 			const int32_t steps =
 			    map->distance_sum(u->x, u->y, cx, cy);
-			const int32_t reach = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(attack) * 100), distance, "player_best_target_city");
+			const int32_t reach = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(attack) * 100), distance, "Player::best_target_city");
 			value = value + (static_cast<int32_t>(static_cast<uint32_t>(steps == 1 ? 2 : 1) * static_cast<uint32_t>(reach)));
 		}
 		for (int32_t n = 0; n < city_area; ++n) {
@@ -642,10 +642,10 @@ int32_t civ3::Player::best_target_city(int32_t landmass) {
 		int32_t defence = defence_of(walk, p, city);
 		if (defence > 0) {
 			const int32_t elite = the_scenario().experience[3].base_hit_points;
-			const int32_t rounded = civ3::checked_div(elite / 2 + defence, elite, "player_best_target_city");
+			const int32_t rounded = civ3::checked_div(elite / 2 + defence, elite, "Player::best_target_city");
 			defence = rounded >= 1 ? rounded : 1;
 		}
-		const int32_t score = civ3::checked_div(value, defence + 3, "player_best_target_city");
+		const int32_t score = civ3::checked_div(value, defence + 3, "Player::best_target_city");
 		if (score > best) best = score, found = city;
 	}
 	return found ? found->id : -1;
@@ -668,7 +668,7 @@ void civ3::Player::recompute_landmasses(bool targets) {
 		if (p->cities_on_landmass[land] > 0) {
 			for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 				const int32_t half = map->width >> 1;
-				const int32_t y = civ3::checked_div(i & 0xFFFF, half, "player_recompute_landmasses");
+				const int32_t y = civ3::checked_div(i & 0xFFFF, half, "Player::recompute_landmasses");
 				const int32_t x = (y & 1) + 2 * ((i & 0xFFFF) % half);
 				const int32_t at = map->tile_index(x, y);
 				if (map->tile(at)->get_landmass() != land || (bits(land) & landmass_threatened)) continue;

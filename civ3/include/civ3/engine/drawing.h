@@ -147,13 +147,5 @@ namespace civ3::engine {
 civ3::Surface* surface_construct(civ3::Surface* s);
 void surface_destruct(civ3::Surface* s);
 
-
 } // namespace civ3::engine
 
-namespace civ3::engine {
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-} // namespace civ3::engine

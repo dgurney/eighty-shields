@@ -165,7 +165,7 @@ civ3::AnimationInfoBase* civ3::engine::animation_info_base_construct(AnimationIn
 // The FLC player's destructor (0x004034e0): its vtable, its release, then
 // its sprite (the sprite's vtable and release).
 void civ3::engine::flc_player_destruct(FlcPlayer* player) { end_player(player); }
-// The animation's base's destructor (0x00403700), which animation_destruct
+// The animation's base's destructor (0x00403700), which Animation::destruct
 // and the base's deleting destructor (0x004036e0) end with: its vtable and
 // its list's (at 0x44), the list's array at 0x48 freed, then its
 // summary's at 4 (a tail jump).
@@ -187,7 +187,8 @@ void civ3::AnimationInfo::destruct() {
 	info->AnimationInfoBase::destruct();
 }
 // The tile effect's destructor (0x004efb60) jumps to its animation's.
-uint32_t civ3::engine::tile_effect_destruct(TileEffect* effect) {
+uint32_t civ3::TileEffect::destruct() {
+	TileEffect* effect = this;
 	effect->animation.destruct();
 	return 0u;
 }

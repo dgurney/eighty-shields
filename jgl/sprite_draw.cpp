@@ -34,8 +34,11 @@ constexpr uint32_t bad_bits = 0x17;
 
 } // namespace
 
-uint32_t draw(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* palette) {
-	if (!surface || !sprite->pixel_data()) return not_drawable;
+} // namespace jgl::sprite
+
+uint32_t jgl::Sprite::do_draw(Surface* surface, int32_t x, int32_t y, Palette* palette) {
+	Sprite* sprite = this;
+	if (!surface || !sprite->pixel_data()) return sprite::not_drawable;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = palette;
 	// The draw of the sprite's kind onto the surface's, and the sprite's own
@@ -46,20 +49,21 @@ uint32_t draw(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* p
 		return result;
 	};
 	const int32_t bits = sprite->bits;
-	if (bits != 8 && bits != 16) return done(bad_bits);
+	if (bits != 8 && bits != 16) return done(sprite::bad_bits);
 	const int32_t onto = surface->format()->bits;
-	if (onto != 8 && onto != 16) return done(bad_bits);
+	if (onto != 8 && onto != 16) return done(sprite::bad_bits);
 	// The original's draws of a trimmed sprite are left out, as no sprite is
 	// trimmed (sprite_flag::trimmed).
-	if (bits == 16) return done(draw_16(sprite, surface, x, y));
-	if (onto == 16) return done(draw_8_to_16(sprite, surface, x, y));
-	return done(draw_8_to_8(sprite, surface, x, y));
+	if (bits == 16) return done(sprite->Sprite::draw_16(surface, x, y));
+	if (onto == 16) return done(sprite->Sprite::draw_8_to_16(surface, x, y));
+	return done(sprite->Sprite::draw_8_to_8(surface, x, y));
 }
 
 // Sprite slot 0x5c: as draw(), but the 8-bit sprites' index 0xfe is drawn
 // too, and a 16-bit sprite is not drawn.
-uint32_t draw_direct(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Palette* palette) {
-	if (!surface || !sprite->pixel_data()) return not_drawable;
+uint32_t jgl::Sprite::do_draw_direct(Surface* surface, int32_t x, int32_t y, Palette* palette) {
+	Sprite* sprite = this;
+	if (!surface || !sprite->pixel_data()) return sprite::not_drawable;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = palette;
 	const auto done = [&](uint32_t result) {
@@ -68,18 +72,19 @@ uint32_t draw_direct(Sprite* sprite, Surface* surface, int32_t x, int32_t y, Pal
 		return result;
 	};
 	const int32_t bits = sprite->bits;
-	if (bits != 8 && bits != 16) return done(bad_bits);
+	if (bits != 8 && bits != 16) return done(sprite::bad_bits);
 	const int32_t onto = surface->format()->bits;
-	if (bits == 16 || (onto != 8 && onto != 16)) return done(bad_bits);
-	if (onto == 16) return done(draw_direct_8_to_16(sprite, surface, x, y));
-	return done(draw_direct_8_to_8(sprite, surface, x, y));
+	if (bits == 16 || (onto != 8 && onto != 16)) return done(sprite::bad_bits);
+	if (onto == 16) return done(sprite->Sprite::draw_direct_8_to_16(surface, x, y));
+	return done(sprite->Sprite::draw_direct_8_to_8(surface, x, y));
 }
 
 // A 16-bit sprite onto a surface of 16-bit pixels (or one of 8, whose pixels
 // it writes as 16 bits all the same), unscaled: the scaled and the mirrored
 // draws draw nothing.
-uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	if (!sprite->pixels || !surface) return no_pixels;
+uint32_t jgl::Sprite::draw_16(Surface* surface, int32_t x, int32_t y) {
+	Sprite* sprite = this;
+	if (!sprite->pixels || !surface) return sprite::no_pixels;
 	if (sprite->key >= 0) {
 		// The key's index into the palette's pixel: the surface's palette,
 		// which the original asks for again, or the global one.
@@ -101,7 +106,7 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 	const int32_t unit = civ3::wrapping_abs(sprite_scale_unit());
 	if (civ3::wrapping_abs(sprite_scale_x()) != unit || civ3::wrapping_abs(sprite_scale_y()) != unit) {
 		surface->unlock(1);
-		return ok;
+		return sprite::ok;
 	}
 	// The sprite's rectangle on the surface, clipped, where the original's
 	// frame has it (ebp-0x14), for IntersectRect.
@@ -114,12 +119,12 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 	Rect* clip = surface->clip_rect();
 	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) {
 		surface->unlock(1);
-		return ok;
+		return sprite::ok;
 	}
 	if (sprite_scale_x() < 0 ||
 	    sprite_scale_y() < 0) {
 		surface->unlock(1);
-		return ok;
+		return sprite::ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 	uint8_t* from = sprite->pixels +
@@ -148,8 +153,10 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 		}
 	}
 	surface->unlock(1);
-	return ok;
+	return sprite::ok;
 }
+
+namespace jgl::sprite {
 
 namespace {
 
@@ -188,15 +195,21 @@ uint32_t draw_8_to_16_from(Sprite* sprite, Surface* surface, int32_t x, int32_t 
 
 } // namespace
 
+} // namespace jgl::sprite
+
 // An 8-bit sprite onto a 16-bit surface, but its indices 0xfe and 0xff.
-uint32_t draw_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	return draw_8_to_16_from(sprite, surface, x, y, 0xfe);
+uint32_t jgl::Sprite::draw_8_to_16(Surface* surface, int32_t x, int32_t y) {
+	Sprite* sprite = this;
+	return sprite::draw_8_to_16_from(sprite, surface, x, y, 0xfe);
 }
 
 // The same but for its index 0xff alone (sprite slot 0x5c's).
-uint32_t draw_direct_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	return draw_8_to_16_from(sprite, surface, x, y, 0xff);
+uint32_t jgl::Sprite::draw_direct_8_to_16(Surface* surface, int32_t x, int32_t y) {
+	Sprite* sprite = this;
+	return sprite::draw_8_to_16_from(sprite, surface, x, y, 0xff);
 }
+
+namespace jgl::sprite {
 
 // Through the RGB565 table where the surface's format says so, as the
 // original, but blended as RGB555 all the same: draw_translucent() takes the
@@ -204,7 +217,7 @@ uint32_t draw_direct_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_
 template <uint32_t Sixteenths>
 uint32_t draw_translucent_555(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_t skip_last_eight) {
 	const uint32_t transparent = static_cast<uint8_t>(skip_last_eight) ? 0xf8 : 0xff;
-	return draw_8_to_16_with(sprite, surface, x, y, [&](const uint8_t* table, uint32_t index, uint8_t* to) {
+	return sprite::draw_8_to_16_with(sprite, surface, x, y, [&](const uint8_t* table, uint32_t index, uint8_t* to) {
 		if (index < transparent) {
 			const uint16_t colour = civ3::load<uint16_t>(table + 2 * index);
 			civ3::store<uint16_t>(to, blit::blend_555(Sixteenths, colour, civ3::load<uint16_t>(to)));
@@ -262,30 +275,31 @@ constexpr Translucent translucent_555[] = {
 
 } // namespace
 
-uint32_t draw_translucent(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint32_t level_bits, Palette* palette, uint32_t skip_last_eight) {
+} // namespace jgl::sprite
+
+uint32_t jgl::Sprite::draw_translucent(Surface* surface, int32_t x, int32_t y, uint32_t level_bits, Palette* palette, uint32_t skip_last_eight) {
+	Sprite* sprite = this;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = palette;
 	// Without a surface or pixels, the sprite keeps the palette it was given.
-	if (!surface) return no_surface;
-	if (!sprite->pixel_data()) return not_drawable;
+	if (!surface) return sprite::no_surface;
+	if (!sprite->pixel_data()) return sprite::not_drawable;
 	const auto done = [&](uint32_t result) {
 		sprite->palette = own;
 		sprite->written(1);
 		return result;
 	};
-	if (sprite->bits != 8) return done(bad_bits);
+	if (sprite->bits != 8) return done(sprite::bad_bits);
 	const int32_t onto = surface->format()->bits;
-	if (onto == 8) return done(ok);
-	if (onto != 16) return done(bad_bits);
+	if (onto == 8) return done(sprite::ok);
+	if (onto != 16) return done(sprite::bad_bits);
 	const double level = static_cast<double>(std::bit_cast<float>(level_bits));
-	if (level < 0.0) return done(bad_level);
-	if (level > 1.0) return done(bad_level);
-	const uint32_t k = sixteenths_of(level);
-	if (k == 0) return done(ok);
+	if (level < 0.0) return done(sprite::bad_level);
+	if (level > 1.0) return done(sprite::bad_level);
+	const uint32_t k = sprite::sixteenths_of(level);
+	if (k == 0) return done(sprite::ok);
 	// The original's RGB565 kernels are left out, as every surface is RGB555
 	// (SurfaceFormat).
-	return done(translucent_555[k - 1](sprite, surface, x, y, skip_last_eight));
+	return done(sprite::translucent_555[k - 1](sprite, surface, x, y, skip_last_eight));
 }
-
-} // namespace jgl::sprite
 

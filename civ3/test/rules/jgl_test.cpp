@@ -27,7 +27,7 @@ public:
 	TestSurface() : storage_{} {
 		jgl::surface::construct(view(), nullptr);
 	}
-	~TestSurface() { jgl::surface::destruct(view()); }
+	~TestSurface() { view()->Surface::destruct(); }
 
 	jgl::Surface* view() const { return storage_.view(); }
 
@@ -40,7 +40,7 @@ public:
 	TestSprite() : storage_{} {
 		jgl::sprite::construct(view(), nullptr);
 	}
-	~TestSprite() { jgl::sprite::destruct(view()); }
+	~TestSprite() { view()->Sprite::destruct(); }
 
 	jgl::Sprite* view() const { return storage_.view(); }
 
@@ -87,9 +87,9 @@ void test_indexed_surface(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	const TestSurface source{}, destination{};
 	jgl::Surface* src = source.view(), *dst = destination.view();
-	h.require(jgl::surface::create(src, width, height, 8, 0u) == 0,
+	h.require(src->Surface::do_create(width, height, 8, 0u) == 0,
 	          "Graphsy created the source DIB");
-	h.require(jgl::surface::create(dst, width, height, 8, 0u) == 0,
+	h.require(dst->Surface::do_create(width, height, 8, 0u) == 0,
 	          "Graphsy created the destination DIB");
 	const auto snapshot = [&](std::string_view function, std::string_view address, std::string_view name) {
 		h.check(function, address, name, Record().add("pixels", pixels(dst)));
@@ -134,7 +134,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	for (int32_t columns = 4; columns <= width; ++columns) {
 		dst->fill(nullptr, 20);
 		dst->line(2, 0, 2, height - 1, 9, 1u);
-		const uint32_t drawn = jgl::surface::draw_behind(src, dst, 0, 0, 0, 0, columns, height, 20u);
+		const uint32_t drawn = src->Surface::draw_behind(dst, 0, 0, 0, 0, columns, height, 20u);
 		h.check("jgl_surface_draw_behind_8_to_8", "0x10007340", "width_" + std::to_string(columns),
 		        Record().add("status", drawn).add("pixels", pixels(dst)));
 	}
@@ -183,13 +183,13 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 
 	const TestSurface target{};
 	jgl::Surface* surface = target.view();
-	h.require(jgl::surface::create(surface, width, height, 8, 0u) == 0,
+	h.require(surface->Surface::do_create(width, height, 8, 0u) == 0,
 	          "Graphsy created the indexed target DIB");
 	// The direct blit keeps index 0xfe and leaves 0xff transparent
 	// (0x10036210). A negative left edge also clips a column of each row.
 	for (const int32_t x : {1, -1}) {
 		surface->fill(nullptr, 3);
-		const uint32_t status = jgl::sprite::draw_direct(dst, surface, x, 1, static_cast<jgl::Palette*>(nullptr));
+		const uint32_t status = dst->Sprite::do_draw_direct(surface, x, 1, static_cast<jgl::Palette*>(nullptr));
 		h.check("sprite_blit_direct_8_to_8", "0x10036210", x < 0 ? "clip_left" : "preserve_fe",
 		        Record().add("status", status).add("pixels", pixels(surface)));
 	}
@@ -212,7 +212,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	          "The mask has a coefficient per sprite pixel");
 	const TestSurface target{};
 	jgl::Surface* surface = target.view();
-	h.require(jgl::surface::create(surface, 8, 3, 16, 0u) == 0, "Graphsy created the RGB555 target");
+	h.require(surface->Surface::do_create(8, 3, 16, 0u) == 0, "Graphsy created the RGB555 target");
 	auto&& drawn = (reinterpret_cast<uint16_t*>(surface->pixels));
 	const uint32_t first = static_cast<uint32_t>(surface->pitch) + 1;
 	const auto row = [&](uint32_t status) {
@@ -223,23 +223,23 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	surface->fill(nullptr, background);
 	// Both normal and solid-colour draws leave 0xfe and 0xff alone
 	// (0x1000ada0 and 0x1000d120).
-	h.check("both_key_indices", row(jgl::sprite::draw(sprite, surface, 1, 1, static_cast<jgl::Palette*>(nullptr))));
+	h.check("both_key_indices", row(sprite->Sprite::do_draw(surface, 1, 1, static_cast<jgl::Palette*>(nullptr))));
 	surface->fill(nullptr, background);
 	constexpr int32_t key_colour = std::bit_cast<int32_t>(0x80004210u);
 	h.check("sprite_blit_keyed_8_to_16", "0x1000d120", "solid_colour",
-	        row(jgl::sprite::draw_keyed(sprite, surface, 1, 1, key_colour, static_cast<jgl::Palette*>(nullptr))));
+	        row(sprite->Sprite::do_draw_keyed(surface, 1, 1, key_colour, static_cast<jgl::Palette*>(nullptr))));
 
 	// Half opacity selects the eight-sixteenths RGB555 kernel at
 	// 0x10015f90. Use a background different from every palette sample.
 	surface->fill(nullptr, background);
 	h.check("sprite_blit_translucent_555_8", "0x10015f90", "half_opacity",
-	        row(jgl::sprite::draw_translucent(sprite, surface, 1, 1, std::bit_cast<uint32_t>(0.5f), static_cast<jgl::Palette*>(nullptr), 0u)));
+	        row(sprite->Sprite::draw_translucent(surface, 1, 1, std::bit_cast<uint32_t>(0.5f), static_cast<jgl::Palette*>(nullptr), 0u)));
 
 	// At mask 128 over black, adding one to the mask changes the first
 	// grey pixel after RGB555 quantization (0x10009b20).
 	surface->fill(nullptr, 0);
 	h.check("sprite_blit_masked", "0x10009b20", "mask_rounding",
-	        row(jgl::sprite::draw_masked(sprite, mask, surface, 1, 1, static_cast<jgl::Palette*>(nullptr))));
+	        row(sprite->Sprite::do_draw_masked(mask, surface, 1, 1, static_cast<jgl::Palette*>(nullptr))));
 }
 
 CIV3_RULE_TEST("jgl", "sprite_blit_8_to_16", "0x1000ada0", test_indexed_sprite_on_rgb555);
@@ -260,7 +260,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 
 	const TestSurface target{};
 	jgl::Surface* surface = target.view();
-	h.require(jgl::surface::create(surface, 2, 1, 16, 0u) == 0,
+	h.require(surface->Surface::do_create(2, 1, 16, 0u) == 0,
 	          "Graphsy created the RGB555 target DIB");
 	surface->fill(nullptr, 0);
 	auto&& drawn = (reinterpret_cast<uint16_t*>(surface->pixels));
@@ -270,12 +270,12 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const ScratchString table((shade_one_over_zero + 1) * sizeof(uint16_t));
 	uint16_t* const shades = reinterpret_cast<uint16_t*>(table.mut_ptr());
 	shades[static_cast<int32_t>(shade_one_over_zero)] = 0x1234;
-	const uint32_t shaded = jgl::sprite::draw_shaded(sprite, surface, 0, 0, static_cast<const uint16_t*>(shades), static_cast<jgl::Palette*>(nullptr));
+	const uint32_t shaded = sprite->Sprite::do_draw_shaded(surface, 0, 0, static_cast<const uint16_t*>(shades), static_cast<jgl::Palette*>(nullptr));
 	h.check("sprite_blit_shaded_16", "0x1000a740", "table_lookup_and_key",
 	        Record().add("status", shaded).add("first", drawn[0]).add("second", drawn[1]));
 
 	// The 16-bit filter (0x1000aa40) leaves the shaded pixels alone.
-	const uint32_t filtered = jgl::sprite::draw_filtered(sprite, surface, 0, 0, static_cast<const uint16_t*>(shades), static_cast<jgl::Palette*>(nullptr));
+	const uint32_t filtered = sprite->Sprite::do_draw_filtered(surface, 0, 0, static_cast<const uint16_t*>(shades), static_cast<jgl::Palette*>(nullptr));
 	h.check("sprite_blit_unsupported_16", "0x1000aa40", "preserve_pixels",
 	        Record().add("status", filtered).add("first", drawn[0]).add("second", drawn[1]));
 }
@@ -370,7 +370,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	src->Surface::fill(0u, 0u, 2u, 2u, 0u);
 	dst->Surface::fill(0u, 0u, width, height, 0x21u);
 	src->Surface::fill(1u, 1u, 1u, 1u, 0x3e0u);
-	// sprite_draw_keyed forwards its temporary surface through this
+	// Sprite::draw_keyed forwards its temporary surface through this
 	// entry (0x005f8570). Graphsy's keyed slot returns status 24.
 	const uint32_t status = src->Surface::copy_keyed(dst, 2u, 1u, 0u);
 	h.check("unsupported_copy", Record().add("status", status).add("pixels", drawing_pixels(dst, 16u)));

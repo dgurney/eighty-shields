@@ -6,7 +6,3 @@
 
 #include "civ3/ui/mp_joining.h"
 
-namespace civ3::net {
-
-} // namespace civ3::net
-

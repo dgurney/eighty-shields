@@ -128,7 +128,8 @@ constexpr uint32_t max_path = 0x104;
 
 // ------------------------------------------------------------ VER#
 
-void civ3::biq::reset_version(BiqVersion* version) {
+void civ3::BiqVersion::reset() {
+	BiqVersion* version = this;
 	version->unread = 0;
 	version->unknown_8 = 0;
 	version->major = 12;
@@ -137,7 +138,8 @@ void civ3::biq::reset_version(BiqVersion* version) {
 	version->title.assign_padded("");
 }
 
-void civ3::biq::read_version(BiqVersion* version, CrtFile* file) {
+void civ3::BiqVersion::read(CrtFile* file) {
+	BiqVersion* version = this;
 	uint32_t& left = version->unread;
 	const auto read = [&](void* field, uint32_t size) {
 		left -= crt::fread(field, 1u, size, file);
@@ -287,8 +289,8 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 	case version_tag: {
 		header(version_header);
 		civ3::BiqVersion* v = &s->version;
-		biq::reset_version(v);
-		biq::read_version(v, f_);
+		v->BiqVersion::reset();
+		v->BiqVersion::read(f_);
 		if (biq::Version(s).unrounded_below(old_format_below)) s->old_format = 1;
 		done(4, 1);
 		if (const uint32_t major = v->major; major < oldest_major || major > newest_major) r = bad_version;
@@ -515,7 +517,7 @@ bool default_rules_loaded(Scenario* s) {
 }
 
 // The popup's text of `key` with `flags` (its vtable's slot, which
-// popup_form_set_text calls too), then the popup shown.
+// Popup::form_set_text calls too), then the popup shown.
 void set_text(civ3::game::Popup& popup, const char* key, uint32_t flags = 0) {
 	popup.text(key, -1, nullptr, flags);
 	popup.show();
@@ -548,7 +550,7 @@ int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
 	put_below(path_copy, text(path), sizeof(copies) - offsetof(ScenarioLoadText, path));
 	TempFile* temp = &copies.temporary;
 	temp->name[0] = 0;
-	const char* const file = save::decompress_file(temp, path, nullptr);
+	const char* const file = temp->TempFile::decompress_file(path, nullptr);
 	int32_t r = s->load_file(file, mask);
 	s->loaded = r == 0;
 	if (r == 0) {
@@ -632,7 +634,7 @@ int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
 			put(s->game_setup.scenario_name.ptr(), text(name_copy));
 		}
 	}
-	save::temp_file_destruct(temp);
+	temp->TempFile::destruct();
 	return r;
 }
 

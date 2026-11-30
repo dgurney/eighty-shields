@@ -202,7 +202,7 @@ CIV3_RULE_TEST("ui_misc", "main_screen_skip_units", "0x004dfab0", test_skip_firs
 
 // Craters: a bombardment by a unit whose type creates them
 // (unit_destroy_tile_improvements, 0x005b4dc0) marks the tile, which the
-// map then draws (map_renderer_draw_pollution's craters layer, renderer
+// map then draws (MapRenderer::draw_pollution's craters layer, renderer
 // slot 0xc4).
 void test_craters(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
@@ -236,7 +236,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	screen->center_on(x, y, 0, 1, uint8_t{1});
 	const auto [sx, sy] = tile_point(x, y);
 	Surface* surface = static_cast<civ3::Surface*>(static_cast<Form*>(screen));
-	// The tile's pollution layer (0x8000 of map_renderer_draw_tile's
+	// The tile's pollution layer (0x8000 of MapRenderer::draw_tile's
 	// layers, whose craters come first) drawn where the screen shows it.
 	// The box is cleared first: what earlier cases drew there would
 	// otherwise show around the layer.
@@ -265,7 +265,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 
 CIV3_RULE_TEST("ui_misc", "map_renderer_draw_craters", "0x004c4500", test_craters);
 
-// The replay screen's measure picker (replay_screen_set_up's picker, its
+// The replay screen's measure picker (ReplayScreen::set_up's picker, its
 // drop list opened by its field's button): a row clicked is chosen, which
 // tells the picker's slot 8.
 void test_replay_picker(Harness& h) {
@@ -281,7 +281,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 CIV3_RULE_TEST("ui_misc", "replay_picker_choose", "0x0058e530", test_replay_picker);
 
 // A right-click on a tile without a city of the player's or a unit it sees
-// opens the tile's info box (main_screen_right_click_tile, 0x004ea399),
+// opens the tile's info box (MainScreen::right_click_tile, 0x004ea399),
 // which a click inside it, of either button, closes.
 void test_tile_info(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");

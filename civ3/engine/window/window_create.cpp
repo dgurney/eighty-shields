@@ -185,11 +185,11 @@ uint32_t civ3::Window::create_base(int32_t x, int32_t y, int32_t width, int32_t 
 	return 0;
 }
 
-// A form made (window_create_base's arguments): its frame sprites from
+// A form made (Window::create_base's arguments): its frame sprites from
 // the defaults (flags 0x30000000), its background surface (0x40000000),
 // the window, then its surface at its client size (with its scroll bars'
 // room, or its outer size less its frame for flag 0x800), of 16 bits for
-// flag 0x80000000, in the windows' palette (form_make_surface). The
+// flag 0x80000000, in the windows' palette (Form::make_surface). The
 // original keeps the sizes in its arguments' slots.
 uint32_t civ3::Form::create(int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, Window* parent, Window* refreshed, engine::WindowFrameMetrics* frame) {
 	Form* form = this;

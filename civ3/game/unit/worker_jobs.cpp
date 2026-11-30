@@ -179,7 +179,7 @@ int32_t civ3::Unit::job_turns_left(int32_t job) {
 		rates = rates + rate;
 		if (moves_left(v)) left = left - rate;
 	});
-	const int32_t turns = civ3::checked_div(left, rates, "unit_job_turns_left");
+	const int32_t turns = civ3::checked_div(left, rates, "Unit::job_turns_left");
 	return turns * rates < left ? turns + 2 : turns + 1;
 }
 

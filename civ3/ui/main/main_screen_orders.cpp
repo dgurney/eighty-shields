@@ -1,6 +1,6 @@
 // The main screen's helpers of the unit commands (civ3/include/civ3/ui/main_screen.h):
 // the modes of the commands that take a tile and their cursors, and what
-// main_screen_issue_command hands each of the other commands to.
+// MainScreen::issue_command hands each of the other commands to.
 
 #include "civ3/guest/global.h"
 #include "civ3/net/state.h"
@@ -69,7 +69,7 @@ City* nearest_own_city(Unit* u) {
 	return map::nearest_city(u->x, u->y, u->owner, landmass, -1, -1, nullptr);
 }
 
-// The mode's cursor (main_screen_mode_cursor), which the commands' helpers
+// The mode's cursor (MainScreen::mode_cursor), which the commands' helpers
 // inline.
 void show_mode_cursor(MainScreen* self, int32_t mode, int32_t x, int32_t y) {
 	// Mode 5's cursor is shown over the mode before it, which it keeps.
@@ -255,7 +255,7 @@ void civ3::MainScreen::load(Unit* u) {
 		if (the_game().human_players & 1u << (race & 31)) return;
 		if (!net::is_multiplayer_host()) return;
 	}
-	net::send_rebase(&the_mp_object(), u->id, transport->id);
+	the_mp_object().MpObject::send_rebase(u->id, transport->id);
 }
 
 void civ3::MainScreen::build_barricade(Unit* u) {

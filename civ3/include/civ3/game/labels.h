@@ -78,7 +78,7 @@ inline constexpr uint32_t worker_jobs = 0xc34;
 // "Bombardment failed.  Cannot bombard until current combat is resolved."
 inline constexpr uint32_t bombard_in_combat = 0xd84;
 
-// The tile's menu (main_screen_open_right_click_menu) and its info box
+// The tile's menu (MainScreen::open_right_click_menu) and its info box
 // (open_tile_info).
 inline constexpr uint32_t conduct_espionage = 0x28c;              // "Conduct Espionage"
 inline constexpr uint32_t continue_label = 0x27c;                 // "Continue"

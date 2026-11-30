@@ -21,7 +21,7 @@ namespace {
 // fields after its head.
 template <size_t N>
 void make(net::MessageHead* message, net::MessageKind kind, const std::array<int32_t, N>& fields) {
-	net::message_make(message, kind, net::head_size + 4 * static_cast<uint32_t>(N), 0u, int32_t{net::to_all});
+	message->MessageHead::make(kind, net::head_size + 4 * static_cast<uint32_t>(N), 0u, int32_t{net::to_all});
 	uint8_t* const payload = civ3::raw_bytes(message) + net::head_size;
 	for (uint32_t k = 0; k < N; ++k) civ3::store<int32_t>(payload + sizeof(int32_t) * k, fields[k]);
 }

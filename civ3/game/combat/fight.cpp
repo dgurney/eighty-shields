@@ -235,7 +235,7 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 			const uint32_t id = civ3::player(static_cast<uint32_t>(owner))->id;
 			if (!(civ3::the_game().human_players & 1u << (id & 31)) &&
 			    owner == b.def()->owner && static_cast<uint8_t>(civ3::net::is_multiplayer_host()))
-				net::send_battle(&the_mp_object(), b.att(), static_cast<uint32_t>(direction));
+				the_mp_object().MpObject::send_battle(b.att(), static_cast<uint32_t>(direction));
 			b.set_ready(b.att(), true);
 			return end(false);
 		}
@@ -244,8 +244,8 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 
 	b.att()->status = b.att()->status | attacked;
 	if (civ3::net::is_multiplayer()) {
-		net::forget_unit(&the_mp_object(), b.att()->id);
-		net::forget_unit(&the_mp_object(), b.def()->id);
+		the_mp_object().MpObject::forget_unit(b.att()->id);
+		the_mp_object().MpObject::forget_unit(b.def()->id);
 	}
 	// The animation the defender returns to: its fortification, or idle. A
 	// sentry keeps its orders, and the original never sets its animation
@@ -260,7 +260,7 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 	Unit* bombarder = f->defensive_bombarder(b.att(), b.def());
 	if (bombarder && began && !b.att()->unknown_244) {
 		if (civ3::net::is_multiplayer()) {
-			net::send_defensive_bombard(&the_mp_object(), bombarder->id, b.att()->id);
+			the_mp_object().MpObject::send_defensive_bombard(bombarder->id, b.att()->id);
 		} else {
 			if (b.shows()) {
 				b.def()->unknown_1dc = 0;
@@ -403,7 +403,7 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 				}
 				fighting->score_kill(defending, true);
 				if (civ3::net::is_multiplayer())
-					net::despawn(&the_mp_object(), b.def()->id, b.att()->owner, 0, 0, 0, 0);
+					the_mp_object().MpObject::despawn(b.def()->id, b.att()->owner, 0, 0, 0, 0);
 				else
 					b.def()->despawn(b.att()->owner, false, false, false, false, false, false);
 				if (b.shows() || civ3::net::is_multiplayer()) b.animate_end_if_more(fighting);
@@ -473,7 +473,7 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 				}
 				defending->score_kill(fighting, false);
 				if (civ3::net::is_multiplayer())
-					net::despawn(&the_mp_object(), b.att()->id, b.def()->owner, 0, 0, 0, 0);
+					the_mp_object().MpObject::despawn(b.att()->id, b.def()->owner, 0, 0, 0, 0);
 				else
 					b.att()->despawn(b.def()->owner, false, false, false, false, false, false);
 				if (b.shows() && !civ3::net::is_multiplayer() && b.sees(b.att(), b.def())) {

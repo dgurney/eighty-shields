@@ -841,7 +841,7 @@ char* culture_compare_text(void* receiver, int32_t mine, int32_t theirs) {
 	return civ3::the_scenario().cultures[k].name.ptr();
 }
 
-// The cultural advisor's words' parameters (culture_advisor_advice); each
+// The cultural advisor's words' parameters (AdvisorWords::culture_advice); each
 // counts what it speaks of and names the one that rand picks (among the
 // count's low 16 bits). Their `this` is the advisor, which they do not read.
 namespace {

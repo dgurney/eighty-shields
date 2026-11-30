@@ -1,5 +1,5 @@
 // The advisors' map view's tint of its land (0x00578c30), which its refresh
-// (map_view_refresh) asks for each tile of a colour.
+// (MapView::refresh_at) asks for each tile of a colour.
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/drawing.h"

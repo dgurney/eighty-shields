@@ -274,8 +274,8 @@ void civ3::Player::update_war_weariness() {
 	Map* map = &the_map();
 	for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
 		const int32_t half = map->width >> 1;
-		const int32_t y = civ3::checked_div(t, half, "player_update_war_weariness");
-		const int32_t x = (y & 1) + civ3::checked_rem(t, half, "player_update_war_weariness") * 2;
+		const int32_t y = civ3::checked_div(t, half, "Player::update_war_weariness");
+		const int32_t x = (y & 1) + civ3::checked_rem(t, half, "Player::update_war_weariness") * 2;
 		if (territory(x, y) != p->id) continue;
 		const int32_t invader =
 			civ3::map::military_owner_at(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), p->id, true);

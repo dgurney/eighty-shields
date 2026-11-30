@@ -294,7 +294,7 @@ void civ3::Unit::set_state(int32_t state) {
 					const auto next = static_cast<int32_t>(
 						static_cast<uint32_t>(top->escorters.next(&at, true)));
 					if (civ3::net::is_multiplayer())
-						net::send_leave_group(&the_mp_object(), top->id);
+						the_mp_object().MpObject::send_leave_group(top->id);
 					else
 						top->leave_group();
 					top = next == -1 ? nullptr : civ3::find_unit(next);
@@ -385,7 +385,7 @@ bool civ3::Unit::confirm_war(int32_t player, bool tell) {
 		popup.end(civ3::game::PopupEnd::destruct);
 		return false;
 	}
-	if (civ3::net::is_multiplayer()) net::send_war(&the_mp_object(), u->owner, player);
+	if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_war(u->owner, player);
 	popup.end(civ3::game::PopupEnd::destruct);
 	return true;
 }
@@ -475,8 +475,8 @@ int32_t civ3::Unit::attack(int32_t x, int32_t y, int32_t player, int32_t directi
 		if (civ3::game::player_is_human(civ3::player(u->owner)->id))
 			the_mp_object().attacks.append(u->id);
 		else if (civ3::net::is_multiplayer_host())
-			net::send_attack(&the_mp_object(), u->id, u->x, u->y, u->attack_direction);
-		if (civ3::game::player_is_human(civ3::player(u->owner)->id)) net::fight_attacks(&the_mp_object(), false);
+			the_mp_object().MpObject::send_attack(u->id, u->x, u->y, u->attack_direction);
+		if (civ3::game::player_is_human(civ3::player(u->owner)->id)) the_mp_object().MpObject::fight_attacks(false);
 		return 1;
 	}
 	target = nullptr;

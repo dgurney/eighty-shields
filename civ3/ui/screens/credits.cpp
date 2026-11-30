@@ -264,7 +264,7 @@ void civ3::Credits::load() {
 				self->count = self->count + 1;
 				cstr::copy(stored, cstr::view((civ3::prefs_value())));
 				// Original uses a max() macro (0x004f7d00..0x004f7d3a) that evaluates
-				// font_text_width a second time when max_line_width <= width.
+				// DrawingFont::text_width a second time when max_line_width <= width.
 				char* const saved = self->stack[self->count - 1];
 				const int32_t cur_max = self->max_line_width;
 				const int32_t w = static_cast<int32_t>(
@@ -307,7 +307,7 @@ void civ3::Credits::draw() {
 	const int32_t line_height = self->line_height;
 	int32_t first = 0;
 	if (y <= static_cast<int32_t>(0u - static_cast<uint32_t>(line_height))) {
-		if (line_height == 0) divide_error("credits_draw");
+		if (line_height == 0) divide_error("Credits::draw");
 		first = static_cast<int32_t>(0u - static_cast<uint32_t>(y / line_height));
 		y %= line_height;
 	}

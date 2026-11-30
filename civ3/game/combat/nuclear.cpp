@@ -66,7 +66,7 @@ void detach(Unit* u) {
 }
 void remove_unit(Unit* u) {
 	if (civ3::net::is_multiplayer())
-		civ3::net::despawn(&civ3::the_mp_object(), u->id, 0, 0, 0, 0, 0);
+		civ3::the_mp_object().MpObject::despawn(u->id, 0, 0, 0, 0, 0);
 	else
 		u->despawn(0, false, false, false, false, false, false);
 }
@@ -156,7 +156,7 @@ void civ3::Unit::nuke(int32_t x, int32_t y) {
 		else u->animate_nuke_blast(x, y);
 	}
 	if (ours_to_send(u))
-		net::send_nuke(&the_mp_object(), u->id, x, y, sdi, reinterpret_cast<const int32_t*>(nuclear_victims()), roll);
+		the_mp_object().MpObject::send_nuke(u->id, x, y, sdi, reinterpret_cast<const int32_t*>(nuclear_victims()), roll);
 }
 
 void civ3::Unit::nuke_intercepted(int32_t x, int32_t y, int32_t sdi, uint8_t* victims) {
@@ -167,7 +167,7 @@ void civ3::Unit::nuke_intercepted(int32_t x, int32_t y, int32_t sdi, uint8_t* vi
 		if (watches(u, x, y)) u->animate_sdi(x, y);
 		remove_unit(u);
 	} else {
-		net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
+		the_mp_object().MpObject::despawn(u->id, 0, 0, 0, 0, 0);
 	}
 	const char* key;
 	if (u->owner == civ3::game::the_interface().screen_player()) {

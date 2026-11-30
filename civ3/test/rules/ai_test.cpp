@@ -883,7 +883,7 @@ constexpr uint32_t manages_citizens = 1u, emphasises_food = 2u, emphasises_shiel
 		// its worker into a specialist when the governor is disabled.
 		ui::city_toggle_tile(city, worst);
 		h.require(city->population.specialists == specialists + 1, "The click adds a specialist");
-		// The governor's settings (governor_apply) use the same bits
+		// The governor's settings (Governor::apply) use the same bits
 		// the assignment reads. The city-centre click passes 1.
 		city->set_governor(setting.governor);
 		h.set_game_rng(seed);

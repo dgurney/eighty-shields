@@ -143,7 +143,7 @@ const uint32_t preferences = the_game().preferences;
 				continue;
 			const auto stop = [&] {
 				if (civ3::net::is_multiplayer())
-					net::unit_set_state(&the_mp_object(), u->id, 0);
+					the_mp_object().MpObject::unit_set_state(u->id, 0);
 				else
 					u->set_state(state_none);
 			};
@@ -158,7 +158,7 @@ const uint32_t preferences = the_game().preferences;
 		if (!(status & status_watch) || !scan(u, false, (status & status_watch_near) != 0, false)) continue;
 		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(p->id)) {
 			if (net::is_multiplayer_host())
-				net::unit_wake(&the_mp_object(), u);
+				the_mp_object().MpObject::unit_wake(u);
 		} else {
 			u->wake();
 		}
@@ -170,7 +170,7 @@ const uint32_t preferences = the_game().preferences;
 		for (int32_t i = 0; i < int32_t{map->tile_count} && !site; ++i) {
 			const int32_t half = map->width >> 1;
 			const int32_t t = i & 0xFFFF;
-			if (half == 0) divide_error("player_review_units");
+			if (half == 0) divide_error("Player::review_units");
 			const int32_t y = t / half, x = (y & 1) + t % half * 2;
 			site = the_game().city_site_value(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), p->id, false, nullptr) > 0;
 		}
@@ -207,8 +207,8 @@ const uint32_t preferences = the_game().preferences;
 				const int32_t attack = static_cast<int32_t>(static_cast<uint32_t>(u->attack_strength()) * 2);
 				bool obsolete = attack < civ3::scenario::unit_type(best)->attack;
 				if (!obsolete && attack == civ3::scenario::unit_type(best)->attack) {
-					const int32_t ours = biq::unit_type::max_move_points(civ3::scenario::unit_type(u->type), p->id);
-					obsolete = ours < biq::unit_type::max_move_points(civ3::scenario::unit_type(best), p->id);
+					const int32_t ours = civ3::scenario::unit_type(u->type)->UnitType::max_move_points(p->id);
+					obsolete = ours < civ3::scenario::unit_type(best)->UnitType::max_move_points(p->id);
 				}
 				if (!obsolete) continue;
 				u->disband();
@@ -288,7 +288,7 @@ void ai_begin_turn(Player* p, TripleList* deal_a, TripleList* deal_b, Draw draw,
 		        player(q)->relations[id][Player::aggression]) {
 			grudge = grudge / 2;
 		} else if (grudge < static_cast<int32_t>(static_cast<uint32_t>(civ3::player(q)->city_count) * grudge_by_city)) {
-			const int32_t step = civ3::checked_div(rank_top - p->unknown_24, rank_top + 1 - their_rank, "player_begin_turn");
+			const int32_t step = civ3::checked_div(rank_top - p->unknown_24, rank_top + 1 - their_rank, "Player::begin_turn");
 			grudge = static_cast<int32_t>(static_cast<uint32_t>(step) + static_cast<uint32_t>(grudge));
 		}
 		if (p->unknown_b30[q] > 0) p->unknown_b30[q] = p->unknown_b30[q] - 1;
@@ -348,7 +348,7 @@ void ai_begin_turn(Player* p, TripleList* deal_a, TripleList* deal_b, Draw draw,
 		if (p->city_count < static_cast<int32_t>(static_cast<uint32_t>(p->optimal_city_count()) * 2)) {
 			for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 				const int32_t half = map->width >> 1;
-				if (half == 0) divide_error("player_begin_turn");
+				if (half == 0) divide_error("Player::begin_turn");
 				const int32_t t = i & 0xFFFF, y = t / half, x = (y & 1) + t % half * 2;
 				Tile* tile = map::tile_at(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF));
 				if (static_cast<int16_t>(tile->get_landmass()) != home) continue;

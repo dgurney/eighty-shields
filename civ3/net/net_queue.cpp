@@ -38,7 +38,7 @@ void free_node(QueueNode* node) { crt::operator_delete(node); }
 
 // Whether a save keeps the message: one not due within the two steps that a
 // new message's head is due after (0x0046f640, inlined, as in
-// net::message_make), or a unit's move, a unit or a city, which the save's
+// MessageHead::make), or a unit's move, a unit or a city, which the save's
 // own units and cities do not replace [guess: the reason].
 bool queue_saves(MessageHead* m) {
 	const uint32_t soonest = static_cast<uint32_t>(the_mp_object().step) + 2;
@@ -61,15 +61,22 @@ NetQueue::NetQueue() {
 
 NetQueue* queue_construct(NetQueue* q) { return new (q) NetQueue; }
 
-void queue_destruct(NetQueue* q) { static_cast<civ3::DataIO*>(q)->DataIO::destruct(); }
+} // namespace civ3::net
 
-NetQueue* queue_delete(NetQueue* q, uint32_t flags) {
-	queue_destruct(q);
+void civ3::net::NetQueue::destruct() {
+	NetQueue* q = this;
+	static_cast<civ3::DataIO*>(q)->DataIO::destruct();
+}
+
+civ3::net::NetQueue* civ3::net::NetQueue::delete_queue(uint32_t flags) {
+	NetQueue* q = this;
+	q->NetQueue::destruct();
 	if (flags & 1) crt::operator_delete(q);
 	return q;
 }
 
-void queue_clear(NetQueue* q) {
+void civ3::net::NetQueue::clear() {
+	NetQueue* q = this;
 	while (q->head) {
 		QueueNode* node = q->head;
 		q->cursor = node->next;
@@ -78,7 +85,8 @@ void queue_clear(NetQueue* q) {
 	}
 }
 
-Word queue_add(NetQueue* q, MessageHead* m) {
+civ3::Word civ3::net::NetQueue::add(MessageHead* m) {
+	NetQueue* q = this;
 	q->cursor = q->head;
 	if (!q->head) {
 		QueueNode* node = new_node();
@@ -153,7 +161,8 @@ Word queue_add(NetQueue* q, MessageHead* m) {
 	return from_of(m);
 }
 
-MessageHead* queue_take(NetQueue* q, uint32_t step) {
+civ3::net::MessageHead* civ3::net::NetQueue::take(uint32_t step) {
+	NetQueue* q = this;
 	q->cursor = q->head;
 	if (!q->head) return nullptr;
 	for (QueueNode* n = q->head; n; n = q->head) {
@@ -174,7 +183,8 @@ MessageHead* queue_take(NetQueue* q, uint32_t step) {
 	return static_cast<MessageHead*>(message);
 }
 
-uint32_t queue_read(NetQueue* q, const void* bytes) {
+uint32_t civ3::net::NetQueue::read_bytes(const void* bytes) {
+	NetQueue* q = this;
 	const uint8_t* const saved = civ3::raw_bytes(bytes);
 	// Each message's size, the first dword of its head.
 	const auto size_at = [&](uint32_t at) { return civ3::load<uint32_t>(saved + at + offsetof(MessageHead, size)); };
@@ -209,9 +219,11 @@ uint32_t queue_read(NetQueue* q, const void* bytes) {
 	return at;
 }
 
+namespace civ3::net {
+
 namespace {
 
-// The walk of queue_write and queue_record_size: from the first node, the
+// The walk of NetQueue::write and NetQueue::record_size: from the first node, the
 // cursor on each in turn, up to the queue's end or a node without a
 // message, where the cursor stays; `each` takes the messages before it.
 template <class F> void walk(NetQueue* q, F each) {
@@ -224,7 +236,12 @@ template <class F> void walk(NetQueue* q, F each) {
 
 } // namespace
 
-uint32_t queue_write(NetQueue* q, void* bytes) {
+} // namespace civ3::net
+
+// (0x00484420, net_queue_write) The count, then each message that a save
+// keeps (queue_saves), whole, to `bytes`; it returns the bytes written.
+uint32_t civ3::net::NetQueue::write(void* bytes) {
+	NetQueue* q = this;
 	// The count first, then the messages after it, and the count again as
 	// the copy counted them.
 	uint32_t count = 0;
@@ -243,13 +260,16 @@ uint32_t queue_write(NetQueue* q, void* bytes) {
 	return at;
 }
 
-uint32_t queue_record_size(NetQueue* q) {
+// (0x00484520, net_queue_record_size) The bytes NetQueue::write writes.
+uint32_t civ3::net::NetQueue::record_size() {
+	NetQueue* q = this;
 	uint32_t size = NetQueue::count_size;
 	walk(q, [&](MessageHead* m) { size += queue_saves(m) ? m->size : 0; });
 	return size;
 }
 
-MessageHead* queue_next_of_kind(NetQueue* q, MessageKind kind) {
+civ3::net::MessageHead* civ3::net::NetQueue::next_of_kind(MessageKind kind) {
+	NetQueue* q = this;
 	if (!q->cursor) return nullptr;
 	for (;;) {
 		q->cursor = q->cursor->next;
@@ -259,9 +279,8 @@ MessageHead* queue_next_of_kind(NetQueue* q, MessageKind kind) {
 	}
 }
 
-MessageHead* queue_current(NetQueue* q) {
+civ3::net::MessageHead* civ3::net::NetQueue::current() {
+	NetQueue* q = this;
 	return q->cursor ? q->cursor->message : 0;
 }
-
-} // namespace civ3::net
 

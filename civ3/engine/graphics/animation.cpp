@@ -35,10 +35,6 @@ CIV3_STRING(str_animation_water_miss, "Art\\Animations\\Trajectory\\water Miss.i
 #include "civ3/game/player.h"
 #include "civ3/game/state.h"
 
-namespace civ3::animations {
-
-} // namespace civ3::engine
-
 void civ3::Animation::set_target(int32_t x, int32_t y) {
 	Animation* self = this;
 	self->to_x = static_cast<int32_t>(static_cast<uint32_t>(x) + 0x40);
@@ -63,10 +59,6 @@ uint32_t civ3::UnitArt::load_effect(Animation* animation, int32_t kind) {
 	art->load_animation(paths[k], animation, 0, 0xffffffffu, 1, true);
 	return 0u;
 }
-
-namespace civ3::engine {
-
-} // namespace civ3::animations
 
 // The animation's small methods: where it is drawn (0x00403a50, as
 // set_target, 64 and 32 more), where it goes made where it is (0x00403a90),
@@ -128,16 +120,12 @@ uint32_t civ3::UnitTypeArt::has(uint32_t kind) {
 	UnitTypeArt* info = this;
 	return info->flcs.array && info->flcs.items<Flc*>()[static_cast<int32_t>(kind)] ? 1 : 0;
 }
-namespace civ3::animations {
-} // namespace civ3::engine
 
 double civ3::UnitTypeArt::frame_length(int32_t kind) {
 	UnitTypeArt* info = this;
 	return std::bit_cast<float>(info->frame_lengths.array[kind].integer());
 }
 
-namespace civ3::engine {
-} // namespace civ3::animations
 namespace {
 uint32_t centre(civ3::UnitTypeArt* info, uint32_t animation_kind, bool vertical) {
 	civ3::Flc* flc = info->flcs.items<civ3::Flc*>()[static_cast<int32_t>(animation_kind)];
@@ -188,7 +176,7 @@ uint32_t civ3::Animation::load_sounds() {
 			if (flc->data) {
 				FlcHeader* header = flc->header;
 				const uint32_t frames = header->frames_per_direction;
-				if (!frames) divide_error("animation_load_sounds");
+				if (!frames) divide_error("Animation::load_sounds");
 				position = header->direction_ms / frames;
 			}
 			sound->set_stream_position(position);
@@ -230,7 +218,7 @@ void civ3::Animation::sounds_release() {
 		animation->sounds[kind] = 0;
 	}
 }
-// animation_player_palette(player): the palette of the animation's art for
+// Animation::player_palette(player): the palette of the animation's art for
 // its kind (its info's 0x13c, its 0x78) given the player's colour scheme's
 // first 0x40 entries (made first where it has none, its slot 0), through a
 // buffer of RGB entries of the frame; returns that palette. A scheme's

@@ -20,20 +20,6 @@
 
 namespace civ3::biq {
 
-// VER#'s record reset: none of it read, the version 12.8, an empty
-// description and title (unknown_4 is left as it is).
-void reset_version(BiqVersion* version);
-
-// VER#'s record from `file`: its length, then each field while what is left
-// of it holds the field (after the first, with exactly 4 left, the major
-// version rather than the next field), and a seek past the rest.
-void read_version(BiqVersion* version, CrtFile* file);
-
-// VER#'s record to `file`: its length, its fields after it, and then the
-// length again, at its place, as the sum of what fwrite wrote of them
-// (writer.h). Returns fseek's result.
-int32_t write_version(BiqVersion* version, CrtFile* file);
-
 // bic__in_.tmp and bic__out.tmp removed: the scenario's destructor's, at
 // the game's exit.
 void remove_temp_files();

@@ -92,7 +92,7 @@ void tutorial_draw_pointer(Tutorial* self, int32_t x1, int32_t y1, int32_t x2, i
 }
 
 // (0x005b2110, the popup's slot 0x1a4) The city screen refreshed where it
-// shows while the popup does, then the game popup's own (game_popup_hide_head).
+// shows while the popup does, then the game popup's own (GamePopup::hide_head).
 void tutorial_popup_close(Window* popup) {
 	if (popup->Window::shown() && civ3::the_city_form().window()->Window::shown())
 		civ3::ui::window_refresh(&civ3::the_city_form());

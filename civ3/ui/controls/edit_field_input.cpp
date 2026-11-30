@@ -115,7 +115,7 @@ int32_t civ3::TextField::hit(int32_t input_x, int32_t input_y, const char** line
 	if (y >= ef::surface_height(surface) - 1) y = ef::surface_height(surface) - 1;
 	const auto lines_shown = [&] {
 		const int32_t height = ef::surface_height(surface);
-		return civ3::checked_div(height, ef::line_height(f), "edit_field_hit");
+		return civ3::checked_div(height, ef::line_height(f), "TextField::hit");
 	};
 	const auto along = [&](int8_t* from) {
 		const int32_t n = length_at(from);
@@ -146,7 +146,7 @@ int32_t civ3::TextField::hit(int32_t input_x, int32_t input_y, const char** line
 		lines = line_storage;
 		f->wrap(lines, &count_slot);
 	}
-	const int32_t row = civ3::checked_div(y, ef::line_height(f), "edit_field_hit") +
+	const int32_t row = civ3::checked_div(y, ef::line_height(f), "TextField::hit") +
 	                    f->scroll_bar.position;
 	if (row >= count_slot) return -1;
 	const char* const start = lines[row];

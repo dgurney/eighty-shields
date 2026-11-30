@@ -65,10 +65,10 @@ bool left_game(int32_t r) {
 	mp_setup::the_mp_setup().machine_count = mp_setup::the_mp_setup().machine_count - 1;
 	if (layer_is_host() && static_cast<int32_t>(mp_setup::the_mp_setup().game_type) == 1 &&
 	    static_cast<int32_t>(the_mp_object().turn_player) == r)
-		turn_end_received(&the_mp_players(), nullptr);
+		the_mp_players().MpPlayers::turn_end_received(nullptr);
 	mp_player::Record* record = mp_player::record(static_cast<uint32_t>(r));
 	if (the_game().player_bits & 1u << (civ3::player(static_cast<uint32_t>(record->player))->id & 0x1f))
-		send_check_elimination(&the_mp_object(), record->player);
+		the_mp_object().MpObject::send_check_elimination(record->player);
 	if (record->player == civ3::the_main_screen().screen_player) {
 		quit_game() = 1;
 		net_globals::back_to_menu() = 1;
@@ -85,7 +85,7 @@ bool left_game(int32_t r) {
 	// is the one past the last (9): the last step's replies are then one past
 	// each array, as the original's, the first of draw_kept, the go time
 	// and the first of the draws, and its dropped flag the padding after.
-	const uint32_t p = static_cast<uint32_t>(slot_of_player(&the_mp_object(), r));
+	const uint32_t p = static_cast<uint32_t>(the_mp_object().MpObject::slot_of_player(r));
 	MpObject* mp = &the_mp_object();
 	for (uint32_t step = 0; step < reply_steps; ++step) {
 		const int32_t at = static_cast<int32_t>(step * reply_players + p);

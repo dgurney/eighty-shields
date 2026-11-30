@@ -555,7 +555,7 @@ int32_t civ3::MpSession::run_session() {
 	if (result != 1) {
 		civ3::the_scenario().load_default(false);
 		game::reset();
-		civ3::net::reset(&civ3::the_mp_object());
+		civ3::the_mp_object().MpObject::reset();
 		civ3::the_main_screen().loading = 0;
 	}
 	return self->result;

@@ -117,7 +117,7 @@ char* last_dot(char* s) {
 	return nullptr;
 }
 
-// Opens the browser for `state` and runs it (file_browser_save and _load,
+// Opens the browser for `state` and runs it (FileBrowser::save and _load,
 // which differ in what they do with the file they open on).
 char* run(FileBrowser* self, FileBrowser::State state) {
 	civ3::FixedString<0x104> found_storage{};

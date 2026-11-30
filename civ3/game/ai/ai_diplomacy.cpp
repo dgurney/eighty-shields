@@ -256,7 +256,7 @@ bool knows(int32_t q, int32_t third) {
 // here.
 void clear_contact_new(Player* p, int32_t q) {
 	if (civ3::net::is_multiplayer() && (civ3::game::player_is_human(p->id) || civ3::game::player_is_human(civ3::player(q)->id))) {
-		civ3::net::send_diplomacy(&civ3::the_mp_object(), p->id, q, contact_new, 1);
+		civ3::the_mp_object().MpObject::send_diplomacy(p->id, q, contact_new, 1);
 		return;
 	}
 	p->contact[q] &= ~contact_new;
@@ -269,9 +269,9 @@ void clear_contact_new(Player* p, int32_t q) {
 // which it reads again after each.
 void civ3::Player::negotiate_all() {
 	Player* p = this;
-	const int32_t start = civ3::checked_rem(the_game().turn, the_game().last_player, "player_negotiate_all");
+	const int32_t start = civ3::checked_rem(the_game().turn, the_game().last_player, "Player::negotiate_all");
 	for (int32_t i = 0; i < the_game().last_player; ++i) {
-		const int32_t q = civ3::checked_rem(i + start, the_game().last_player, "player_negotiate_all") + 1;
+		const int32_t q = civ3::checked_rem(i + start, the_game().last_player, "Player::negotiate_all") + 1;
 		if (q == p->id || !civ3::game::player_in_game(civ3::player(q)->id) || civ3::game::player_is_human(civ3::player(q)->id) || !(p->contact[q] & Player::has_contact))
 			continue;
 		p->negotiate_with(q);
@@ -331,7 +331,7 @@ void civ3::Player::threaten_intruder(int32_t q) {
 	if (civ3::game::player_is_human(civ3::player(q)->id)) {
 		int32_t& threats = civ3::player(q)->relations[p->id][Player::threats];
 		if (civ3::net::is_multiplayer()) {
-			net::send_relation(&the_mp_object(), q, p->id, Player::threats, threats + 1);
+			the_mp_object().MpObject::send_relation(q, p->id, Player::threats, threats + 1);
 		} else {
 			threats = static_cast<int32_t>(static_cast<uint32_t>(threats) + 1);
 		}
@@ -846,7 +846,7 @@ void civ3::Player::negotiate_with(int32_t q) {
 			if (civ3::net::is_multiplayer()) {
 				traded = false;
 				if (civ3::net::is_multiplayer_host())
-					net::unlock_technology(&the_mp_object(), to_id, tech, 0, 1, 1);
+					the_mp_object().MpObject::unlock_technology(to_id, tech, 0, 1, 1);
 			} else {
 				to->unlock_technology(tech, false, true, true);
 			}
@@ -921,7 +921,7 @@ void civ3::Player::expire_deals() {
 		TripleNode* n = node;
 		if (civ3::net::is_multiplayer()) {
 			if (p->id == civ3::game::the_interface().screen_player() || (!civ3::game::player_is_human(p->id) && host()))
-				net::send_end_deal_item(&the_mp_object(), from, to, n->item[0], n->item[1], n->item[2]);
+				the_mp_object().MpObject::send_end_deal_item(from, to, n->item[0], n->item[1], n->item[2]);
 		} else {
 			who->end_deal_item(other, n->item[0], n->item[1], n->item[2]);
 		}
@@ -1265,8 +1265,8 @@ void civ3::Player::hold_meeting(int32_t q, bool propose) {
 		return;
 	}
 	if (civ3::net::is_multiplayer() && (civ3::game::player_is_human(p->id) || civ3::game::player_is_human(civ3::player(q)->id))) {
-		net::send_diplomacy(&the_mp_object(), p->id, q, contact_meeting, 1);
-		net::send_diplomacy(&the_mp_object(), q, p->id, contact_meeting, 1);
+		the_mp_object().MpObject::send_diplomacy(p->id, q, contact_meeting, 1);
+		the_mp_object().MpObject::send_diplomacy(q, p->id, contact_meeting, 1);
 	} else {
 		p->contact[q] &= ~contact_meeting;
 		civ3::player(q)->contact[p->id] &= ~contact_meeting;
@@ -1529,7 +1529,7 @@ bool civ3::Player::crowded_by(int32_t q) {
 	int32_t units = 0;
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const int32_t half = map->width >> 1;
-		if (half == 0) divide_error("player_ai_crowded_by");
+		if (half == 0) divide_error("Player::crowded_by");
 		const int32_t y = i / half;
 		const int32_t x = (i % half) * 2 + (y & 1);
 		const auto tile = [&] {
@@ -1565,7 +1565,7 @@ int32_t civ3::Player::ai_adjust_value(int32_t other, int32_t value, bool haggle,
 	const int32_t half = static_cast<int32_t>(static_cast<uint32_t>(map->height) + static_cast<uint32_t>(map->width)) / 2;
 	int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(aggression) * static_cast<uint32_t>(hostility));
 	if (hostility > 0) scaled = static_cast<int32_t>(static_cast<uint32_t>(scaled) * 2);
-	if (half == 0 || (scaled == INT32_MIN && half == -1)) civ3::divide_error("player_ai_adjust_value");
+	if (half == 0 || (scaled == INT32_MIN && half == -1)) civ3::divide_error("Player::ai_adjust_value");
 	const int32_t markup = static_cast<int32_t>(static_cast<uint32_t>(scaled / half) + static_cast<uint32_t>(aggression) + 100);
 	return static_cast<int32_t>(static_cast<uint32_t>(markup) * static_cast<uint32_t>(v)) / 100;
 }

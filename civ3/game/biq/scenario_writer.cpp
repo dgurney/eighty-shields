@@ -156,8 +156,9 @@ void civ3::Scenario::write_continents(CrtFile* file) {
 // ------------------------------------------------------------ VER#
 
 // A record's shape (writer.h), its length in the file's slot.
-int32_t civ3::biq::write_version(BiqVersion* version, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::BiqVersion::write(CrtFile* file) {
+	BiqVersion* version = this;
+	biq::RecordWriter w(file);
 	w.fields(version->unknown_4, version->unknown_8, version->major, version->minor, version->description,
 	         version->title);
 	return w.finish();
@@ -183,7 +184,7 @@ int32_t civ3::Scenario::write_file(const char* path, uint32_t* mask) {
 	BiqVersion* version = &s->version;
 	version->major = 12;
 	version->minor = 8;
-	biq::write_version(version, static_cast<CrtFile*>(f));
+	version->BiqVersion::write(static_cast<CrtFile*>(f));
 	// The sections the writer writes itself: the tag, the count and each
 	// record.
 	const auto inline_section = [&]<auto write, class V>(uint32_t word, uint32_t bits, uint32_t tag,

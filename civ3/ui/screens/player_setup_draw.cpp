@@ -213,7 +213,7 @@ void civ3::PlayerSetup::draw_leader_title(int32_t limit) {
 				ui::append(::civ3::source_literals::str_open_paren.ptr());
 				any = true;
 			}
-			civ3::game::append_trait_name(civ3::the_scenario().flavors, k);
+			civ3::the_scenario().flavors->Flavors::append_trait_name(k);
 		}
 		if (any) ui::append(::civ3::source_literals::str_close_paren.ptr());
 	} else {
@@ -284,7 +284,7 @@ void civ3::PlayerSetup::draw_all_random() {
 	PlayerSetup* self = this;
 	const int32_t n = ui::players();
 	if (n > 0) {
-		// Below the last row of the pickers' columns (player_setup_fill_lists').
+		// Below the last row of the pickers' columns (PlayerSetup::fill_lists').
 		const int32_t columns = (n - 1) / 8 + 1, per_column = (n - 1) / columns + 1;
 		ui::set_font(self, self->text_font);
 		const int32_t dy = ui::text_y(self, 0);

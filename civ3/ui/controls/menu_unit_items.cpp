@@ -112,8 +112,8 @@ namespace civ3::ui {
 
 uint8_t menu_units_before(Unit* first, Unit* second) {
 	Unit* a = first, *b = second;
-	// main_screen_open_right_click_menu builds items from the unit list.
-	// menu_unit_item_before handles the blank item before comparing units.
+	// MainScreen::open_right_click_menu builds items from the unit list.
+	// MenuUnitItem::before handles the blank item before comparing units.
 	// Great leaders first, military then scientific, then the units of
 	// ability 0xd [guess: the item drawn coloured]; units in containers by
 	// their outermost ones that differ, a container before what it holds.
@@ -180,7 +180,7 @@ namespace {
 
 // An item's fields copied: its padding is nothing's. The original copies it
 // with the dword at 8, from a blank item of its caller's frame that nothing
-// set (main_screen_open_right_click_menu's).
+// set (MainScreen::open_right_click_menu's).
 void copy_item(MenuUnitItem* to, MenuUnitItem* from) {
 	to->unit = from->unit;
 	to->depth = from->depth;

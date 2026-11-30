@@ -15,6 +15,7 @@ namespace jgl {
 
 struct EventSink;
 struct Sprite;
+struct FontHolder;
 
 // A display mode that a change of mode saves, in the 0x94 bytes where the
 // original keeps it as a DEVMODEA: whether one is saved, and its width,
@@ -191,6 +192,29 @@ struct Graphsy : GraphsyBase {
 	void discard_keys() override;
 	void discard_mouse() override;
 	uint32_t pump_timers() override;
+
+	void delete_graphics_object(Object* object);
+	jgl::Graphsy* do_delete_object(uint32_t flags);
+	uint32_t do_discard_keys();
+	uint32_t do_discard_mouse();
+	uint32_t fonts_end();
+	int32_t do_height();
+	jgl::GrowingArray* do_modes();
+	jgl::Font* new_font(FontHolder* holder);
+	jgl::Palette* new_palette(PaletteHolder* holder);
+	jgl::Sprite* new_sprite(struct Sprite** holder, uint32_t);
+	jgl::Surface* new_surface(EngineSurface* holder, uint32_t);
+	uint32_t do_place_window(int32_t x, int32_t y, int32_t width, int32_t height);
+	int32_t pointer(int32_t* x, int32_t* y);
+	uint32_t do_present(Rect* rect);
+	uint32_t do_set_mode_refresh(int32_t width, int32_t height, int32_t bits, uint32_t keep, int32_t wanted);
+	uint32_t do_shutdown();
+	uint32_t do_switch_mode(uint32_t width, uint32_t height);
+	int32_t do_width();
+	uint32_t do_window_rect(Rect* rect);
+
+	int32_t scale_get(int32_t* x, int32_t* y, int32_t* unit);
+	int32_t scale_set(int32_t x, int32_t y, int32_t unit);
 };
 // The display's modes (jgl::globals::display_modes), which slot 0x68 lists
 // and returns, an array of Modes, and slot 0x64 changes the display to. The

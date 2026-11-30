@@ -165,6 +165,12 @@ struct UnitType {
 	// Whether it has an action (civ3/game/unit_commands.cpp): its bit in the
 	// word of `actions` that the top 4 bits give, read at that index unchecked.
 	bool has_action(uint32_t action);
+
+	// A unit type's move points for a turn under an owner: its movement in move
+	// points, and for a sea unit of a player (not the barbarians) a move more for
+	// each of its wonders that add one or two, and one for a seafaring
+	// civilization.
+	int32_t max_move_points(int32_t owner);
 };
 
 } // namespace civ3::biq

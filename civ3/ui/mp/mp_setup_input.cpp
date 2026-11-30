@@ -410,13 +410,13 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 			}
 			for (int32_t k = 1; k <= 8; ++k) {
 				if (mp_player::record(k)->id == 0) continue;
-				net::message_make(&state->head, net::MessageKind::setup_records, uint32_t{sizeof(net::SetupRecordsMessage)}, 0u, 0);
+				state->head.MessageHead::make(net::MessageKind::setup_records, uint32_t{sizeof(net::SetupRecordsMessage)}, 0u, 0);
 				crt::eh_vector_constructor_iterator(&state->records[0], mp_player::size, 9, &::civ3::ui::mp_player_record_construct, &::civ3::engine::biq_record_destruct_element);
 				std::memmove(raw_bytes(&state->records[0]), raw_bytes(mp_player::record(0)), mp_player::size * 9);
 				civ3::net::message_send(k, reinterpret_cast<civ3::net::MessageHead*>(state), net::guaranteed);
 				crt::eh_vector_destructor_iterator(&state->records[0], mp_player::size, 9, &::civ3::engine::biq_record_destruct_element);
 			}
-			net::message_make(closing, net::MessageKind::setup_countdown, net::head_size, 0u, 0);
+			closing->MessageHead::make(net::MessageKind::setup_countdown, net::head_size, 0u, 0);
 			civ3::net::message_send(static_cast<int32_t>(net::to_all), closing, net::guaranteed);
 			for (const uint32_t offset : {0xb4u, 0xb8u}) {
 				civ3::temp_str()[0] = 0;

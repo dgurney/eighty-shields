@@ -242,6 +242,7 @@ struct CityBase : DataIO, IdItem {
 	virtual int32_t best_warship();
 	virtual int32_t best_worker_tile(Unit*, uint32_t);
 	virtual void build_costliest();
+	// The AI tests the whole result (city_ai_counts_unit, 0x0042c210).
 	virtual uint32_t counts_unit(Unit*, int32_t);
 	virtual int32_t defenders_wanted();
 	virtual uint8_t enough_defenders();
@@ -416,8 +417,6 @@ struct CityBase : DataIO, IdItem {
 		unhappy_other_city_improvements = 8,
 	};
 	static constexpr uint32_t unhappy_causes = 9;
-
-	// The AI tests the whole result (city_ai_counts_unit, 0x0042c210).
 
 };
 

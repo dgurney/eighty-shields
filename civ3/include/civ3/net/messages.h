@@ -173,7 +173,7 @@ static_assert(offsetof(EspionageMessage, spy_kind) == 0x48);
 static_assert(sizeof(EspionageMessage) == 0x4c);
 
 // A unit's command at a tile (mp_send_unit_target, 0x00472d80): the unit, the
-// tile and the main screen's mode of the command (main_screen_unit_target),
+// tile and the main screen's mode of the command (MainScreen::unit_target),
 // and where the unit was.
 struct UnitTargetMessage {
 	MessageHead head;           // 0x00
@@ -362,6 +362,9 @@ struct UnitActionMessage {
 	int32_t target;                    // 0x50
 	CIV3_FIELDS(head, unit, unknown_34, other, action, flag, x, y, flag_b, target)
 	static constexpr MessageKind kind = MessageKind::unit_action;
+
+	// (0x0047aa00, mp_make_unit_action)
+	UnitActionMessage* make(int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target);
 };
 static_assert(offsetof(UnitActionMessage, unit) == 0x30);
 static_assert(offsetof(UnitActionMessage, unknown_34) == 0x34);
@@ -523,7 +526,7 @@ static_assert(sizeof(AirBombardMessage) == 0x40);
 // (mp_send_expression, 0x00474df0, from the screen's keys and its radio
 // buttons, civ3/ui/diplomacy_window.cpp and diplomacy_click.cpp): the player,
 // the other party and the expression, 0 to 2, which
-// diplomacy_form_set_expression shows.
+// DiplomacyForm::set_expression shows.
 struct ExpressionMessage {
 	MessageHead head;           // 0x00
 	int32_t player;                    // 0x30
@@ -716,7 +719,7 @@ static_assert(sizeof(TeleportMessage) == 0x44);
 
 // A unit's bombardment of a tile, as an order or as the main screen's
 // command (0x0047a990's, for the network's queue of animations, 0x0046bf10): the unit, the tile, whether by the main screen's
-// command (main_screen_unit_action's mode 0x1f), and where the unit was.
+// command (MainScreen::unit_action's mode 0x1f), and where the unit was.
 struct BombardTileMessage {
 	MessageHead head;           // 0x00
 	int32_t unit;                      // 0x30
@@ -728,6 +731,9 @@ struct BombardTileMessage {
 	int32_t y;                         // 0x44
 	CIV3_FIELDS(head, unit, target_x, target_y, by_command, x, y)
 	static constexpr MessageKind kind = MessageKind::unit_order;
+
+	// (0x0047a990, mp_make_bombard_tile)
+	BombardTileMessage* make(int32_t unit, int32_t x, int32_t y, uint8_t shown, int32_t from_x, int32_t from_y);
 };
 static_assert(sizeof(BombardTileMessage) == 0x48);
 
@@ -739,6 +745,9 @@ struct GovernmentMessage {
 	int32_t government;                // 0x34
 	CIV3_FIELDS(head, player, government)
 	static constexpr MessageKind kind = MessageKind::government;
+
+	// (0x0047a9d0, mp_make_government)
+	GovernmentMessage* make(int32_t player, int32_t government);
 };
 static_assert(offsetof(GovernmentMessage, player) == 0x30);
 static_assert(offsetof(GovernmentMessage, government) == 0x34);
@@ -928,7 +937,7 @@ struct StepMessage {
 static_assert(sizeof(StepMessage) == 0x30);
 
 // A command of a unit's (mp_send_unit_command, 0x004714c0, and 0x0046bf10):
-// the unit, the command (main_screen_issue_command's) and where the unit
+// the unit, the command (MainScreen::issue_command's) and where the unit
 // was.
 struct UnitCommandMessage {
 	MessageHead head;           // 0x00
@@ -943,8 +952,8 @@ struct UnitCommandMessage {
 static_assert(sizeof(UnitCommandMessage) == 0x44);
 
 // A unit's joining of the units at a tile, an army's or a carrier's
-// (mp_send_join, 0x00473520): the unit, the tile, main_screen_join's flag,
-// whether by air (main_screen_join_air), and where the unit was.
+// (mp_send_join, 0x00473520): the unit, the tile, MainScreen::join's flag,
+// whether by air (MainScreen::join_air), and where the unit was.
 struct JoinMessage {
 	MessageHead head;           // 0x00
 	int32_t unit;                      // 0x30

@@ -196,9 +196,9 @@ uint32_t civ3::ChoiceGrid::layout() {
 		const char* caption = nullptr;
 		if (rows->cursor) caption = reinterpret_cast<const char*>(cursor_item_word(rows));
 		const int32_t num = self->scale_num, den = self->scale_den;
-		const int32_t w = civ3::checked_div(sprite->width * num, den, "choice_grid_layout");
+		const int32_t w = civ3::checked_div(sprite->width * num, den, "ChoiceGrid::layout");
 		if (self->cell_width <= w) self->cell_width = w;
-		const int32_t h = civ3::checked_div(sprite->height * num, den, "choice_grid_layout");
+		const int32_t h = civ3::checked_div(sprite->height * num, den, "ChoiceGrid::layout");
 		if (self->cell_height <= h) self->cell_height = h;
 		const int32_t tw = static_cast<int32_t>(self->form()->Surface::text_width(caption));
 		if (self->caption_width <= tw) self->caption_width = tw;
@@ -212,18 +212,18 @@ uint32_t civ3::ChoiceGrid::layout() {
 	const int32_t n = list->count;
 	part->column_rows = static_cast<uint32_t>(n < part->most_column_rows ? n : part->most_column_rows);
 	if (part->flags & 1 && part->height) {
-		part->column_rows = civ3::checked_div(part->height, part->row_height, "choice_grid_layout");
+		part->column_rows = civ3::checked_div(part->height, part->row_height, "ChoiceGrid::layout");
 		part->window_height = part->height;
 	} else {
 		part->window_height = static_cast<uint32_t>(part->row_height * part->column_rows + part->gap);
 	}
 	if (part->flags & 2 && part->width) {
-		part->columns = civ3::checked_div(part->width, part->column_width, "choice_grid_layout");
+		part->columns = civ3::checked_div(part->width, part->column_width, "ChoiceGrid::layout");
 		part->window_width = part->width;
 		return 0;
 	}
 	const int32_t per = part->column_rows;
-	part->columns = civ3::checked_div(per + n - 1, per, "choice_grid_layout");
+	part->columns = civ3::checked_div(per + n - 1, per, "ChoiceGrid::layout");
 	const int32_t wide = (part->column_width + part->gap) * part->columns - part->gap;
 	part->window_width = part->width > wide ? part->width : wide;
 	return 0;
@@ -279,7 +279,7 @@ void civ3::ChoiceGrid::draw_item(int32_t at) {
 		jgl->set_sprite_scale(static_cast<uint32_t>(self->scale_num), static_cast<uint32_t>(self->scale_num), static_cast<uint32_t>(self->scale_den));
 	civ3::ListBoxBase* part = self->part();
 	const int32_t per = part->column_rows;
-	const int32_t col = civ3::checked_div(at, per, "choice_grid_draw_item");
+	const int32_t col = civ3::checked_div(at, per, "ChoiceGrid::draw_item");
 	int32_t x = col * (part->column_width + part->gap);
 	int32_t y = (at - per * col) * part->row_height + (part->gap >> 1);
 	PictureList* list = &self->pictures;
@@ -296,10 +296,10 @@ void civ3::ChoiceGrid::draw_item(int32_t at) {
 	parent->Surface::copy_area(self->form(), static_cast<uint32_t>(part->x + x), static_cast<uint32_t>(part->y + y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(part->column_width), static_cast<uint32_t>(part->row_height));
 	const int32_t num = self->scale_num, den = self->scale_den;
 	civ3::Sprite* sprite = sprite_of(list);
-	const int32_t h = civ3::checked_div(sprite->height * num, den, "choice_grid_draw_item");
+	const int32_t h = civ3::checked_div(sprite->height * num, den, "ChoiceGrid::draw_item");
 	y += (self->part()->row_height - h) / 2;
 	civ3::Sprite* sprite2 = sprite_of(list);
-	const int32_t w = civ3::checked_div(sprite2->width * num, den, "choice_grid_draw_item");
+	const int32_t w = civ3::checked_div(sprite2->width * num, den, "ChoiceGrid::draw_item");
 	x += (self->cell_width - w) / 2;
 	if (const auto hook = self->draw_picture; hook) {
 		const uint32_t id = list->first ? static_cast<uint32_t>(list->at_cursor()->id) : 0;
@@ -313,7 +313,7 @@ void civ3::ChoiceGrid::draw_item(int32_t at) {
 	part = self->part();
 	if (part->selected == at && self->selected_frame) {
 		civ3::Sprite* picture = sprite_of(list);
-		const int32_t fw = civ3::checked_div(picture->width * self->scale_num, self->scale_den, "choice_grid_draw_item");
+		const int32_t fw = civ3::checked_div(picture->width * self->scale_num, self->scale_den, "ChoiceGrid::draw_item");
 		const uint32_t color = self->frame_color;
 		self->form()->Surface::draw_frame_at(static_cast<uint32_t>(x), static_cast<uint32_t>(y + 1), static_cast<uint32_t>(fw + x - 1), static_cast<uint32_t>(part->row_height + y + 1 - 3), color, color);
 	}

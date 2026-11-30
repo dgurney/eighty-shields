@@ -197,7 +197,7 @@ uint32_t civ3::ui::popup_set_button_style2(uint32_t color, uint32_t shadow, uint
 	return set_button_style(&popup_defaults(), 2, color, shadow, dx, dy);
 }
 // Whether no popup is being shown (the depth's reset word is 0).
-// game_popup_poll restores the popup as the receiver before each tail
+// GamePopup::poll restores the popup as the receiver before each tail
 // jump to this method (0x0049f4a5, 0x0049f4c5, 0x0049f4e5, 0x0049f4f2).
 uint32_t civ3::Popup::none_shown() {
 	return popup_depth_reset() == 0;

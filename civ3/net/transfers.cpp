@@ -74,8 +74,8 @@ const char* scenario_temp() { return image_strings::mp_scenario_temp_name(); }
 // game is) through a temporary file, and opened for reading.
 CrtFile* compress_to(TempFile* temp, const char* path, const char* name) {
 	crt::remove(name);
-	const char* const file = save::decompress_file(temp, path, name);
-	save::compress_file(temp, file, name);
+	const char* const file = temp->TempFile::decompress_file(path, name);
+	temp->TempFile::compress_file(file, name);
 	return crt::fopen(name, ::civ3::source_literals::str_rb.ptr());
 }
 
@@ -90,7 +90,7 @@ CrtFile* write_file(const char* name, const uint8_t* data, uint32_t size) {
 	return stream;
 }
 
-// A label's text, as text_buffer_check_ptr gives it.
+// A label's text, as StringPool::check_ptr gives it.
 char* label(uint32_t offset) {
 	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
 	return civ3::the_text_buffer().check_ptr(line);
@@ -131,7 +131,7 @@ void civ3::MpSession::send_save_file(int32_t to, const char* path) {
 		// message's size: a failed allocation of the head faults the original
 		// (0x004933c1), as no game's heap does.
 		net::MessageHead* head = static_cast<net::MessageHead*>(crt::operator_new(net::head_size));
-		message_make(head, net::MessageKind::setup_save, size + net::head_size, 0u, int32_t{net::to_all});
+		head->MessageHead::make(net::MessageKind::setup_save, size + net::head_size, 0u, int32_t{net::to_all});
 		net::SetupSaveMessage* message = static_cast<net::SetupSaveMessage*>(crt::realloc(head, head->size));
 		crt::fread(&message->data, 1u, size, stream);
 		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
@@ -140,7 +140,7 @@ void civ3::MpSession::send_save_file(int32_t to, const char* path) {
 	}
 	crt::remove(net::save_temp());
 	self->ready[mp_player::local_slot()] = 1;
-	save::temp_file_destruct(temp);
+	temp->TempFile::destruct();
 }
 
 namespace civ3::net {
@@ -173,7 +173,7 @@ void send_rules_file(int32_t to) {
 		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message);
 	}
-	save::temp_file_destruct(temp);
+	temp->TempFile::destruct();
 }
 
 } // namespace civ3::net
@@ -207,7 +207,7 @@ void civ3::MpSession::send_scenario_file(int32_t to) {
 	}
 	self->ready[mp_player::local_slot()] = 1;
 	crt::remove(net::scenario_temp());
-	save::temp_file_destruct(temp);
+	temp->TempFile::destruct();
 }
 
 void civ3::MpSession::receive_rules_file(const uint8_t* data, uint32_t size, int32_t defaults) {

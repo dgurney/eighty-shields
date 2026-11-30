@@ -227,7 +227,8 @@ void replace(TempFile* temp, const char* target) {
 
 } // namespace
 
-uint32_t civ3::save::compress_file(TempFile* temp, const char* path, const char* out) {
+uint32_t civ3::TempFile::compress_file(const char* path, const char* out) {
+	TempFile* temp = this;
 	FileStreams streams_storage{};
 	FileStreams* streams = &streams_storage;
 	open_streams(streams, temp, path);
@@ -239,21 +240,22 @@ uint32_t civ3::save::compress_file(TempFile* temp, const char* path, const char*
 	uint32_t dict{};
 	mode = dcl::binary;
 	dict = 0x1000;
-	const uint32_t r = dcl::implode(&dcl_read_file, &dcl_write_file, work, reinterpret_cast<dcl::Param*>(streams), static_cast<const uint32_t*>(&mode), static_cast<const uint32_t*>(&dict));
+	const uint32_t r = dcl::implode(&save::dcl_read_file, &save::dcl_write_file, work, reinterpret_cast<dcl::Param*>(streams), static_cast<const uint32_t*>(&mode), static_cast<const uint32_t*>(&dict));
 	close_streams(streams);
 	crt::operator_delete(work);
 	replace(temp, out ? out : path);
 	return r;
 }
 
-const char* civ3::save::decompress_file(TempFile* temp, const char* path, const char* out) {
+const char* civ3::TempFile::decompress_file(const char* path, const char* out) {
+	TempFile* temp = this;
 	FileStreams streams_storage{};
 	FileStreams* streams = &streams_storage;
 	open_streams(streams, temp, path);
 	if (!streams->in || !streams->out) return path;
 	ExplodeWork* work = static_cast<ExplodeWork*>(crt::operator_new(explode_work));
 	if (!work) return path;
-	const uint32_t r = dcl::explode(&dcl_read_file, &dcl_write_file, work, reinterpret_cast<dcl::Param*>(streams));
+	const uint32_t r = dcl::explode(&save::dcl_read_file, &save::dcl_write_file, work, reinterpret_cast<dcl::Param*>(streams));
 	close_streams(streams);
 	crt::operator_delete(work);
 	if (r != dcl::ok) return path;
@@ -268,7 +270,8 @@ TempFile* civ3::save::temp_file_construct(TempFile* temp) {
 	return temp;
 }
 
-void civ3::save::temp_file_destruct(TempFile* temp) {
+void civ3::TempFile::destruct() {
+	TempFile* temp = this;
 	if (temp->name[0] && crt::_access(temp->name.ptr(), 0) == 0) crt::remove(temp->name.ptr());
 }
 
@@ -374,8 +377,8 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 		if (compress) {
 			TempFile temp_storage{};
 			TempFile* temp = &temp_storage;
-			compress_file(temp, name, nullptr);
-			temp_file_destruct(temp);
+			temp->TempFile::compress_file(name, nullptr);
+			temp->TempFile::destruct();
 		}
 	}
 	platform::input::set_cursor(old_cursor);
@@ -430,7 +433,7 @@ int32_t civ3::save::load_game(const char* path) {
 	const platform::input::SystemCursor old_cursor = wait_cursor();
 	TempFile temp_storage{};
 	TempFile* temp = &temp_storage;
-	const char* const file = decompress_file(temp, path, nullptr);
+	const char* const file = temp->TempFile::decompress_file(path, nullptr);
 	uint8_t* const view = mapped->open(file, MappedFile::sequential);
 	Load r = cannot_open;
 	if (view) {
@@ -463,7 +466,7 @@ int32_t civ3::save::load_game(const char* path) {
 		civ3::engine::flush_paint_messages();
 	}
 	platform::input::set_cursor(old_cursor);
-	temp_file_destruct(temp);
+	temp->TempFile::destruct();
 	mapped->destruct();
 	return r;
 }
@@ -480,7 +483,7 @@ bool civ3::save::save_present_with_guid(const char* path, const uint8_t* guid) {
 	TempFile temp_storage{};
 	TempFile* temp = &temp_storage;
 	temp->name[0] = 0;
-	const char* const file = decompress_file(temp, path, nullptr);
+	const char* const file = temp->TempFile::decompress_file(path, nullptr);
 	bool present = false;
 	if (civ3::CrtFile* const stream = crt::fopen(file, ::civ3::source_literals::str_rb.ptr())) {
 		alignas(int32_t) uint8_t buffer[guid_size]{};
@@ -501,7 +504,7 @@ bool civ3::save::save_present_with_guid(const char* path, const uint8_t* guid) {
 		}
 		crt::fclose(stream);
 	}
-	temp_file_destruct(temp);
+	temp->TempFile::destruct();
 	return present;
 }
 

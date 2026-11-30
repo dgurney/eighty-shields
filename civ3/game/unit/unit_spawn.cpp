@@ -160,7 +160,7 @@ void civ3::Player::name_leader(Unit* u) {
 	Civilization* race = race_of(p);
 	const auto pick = [&](int32_t& next, biq::LeaderName* names, int32_t count) {
 		civ3::temp_append(reinterpret_cast<const char*>(names + next));
-		if (count == 0) divide_error("player_name_leader");
+		if (count == 0) divide_error("Player::name_leader");
 		next = (next + 1) % count;
 	};
 	if (u->is_scientific_leader() && race->scientific_leader_count > 0)
@@ -262,7 +262,7 @@ Unit* civ3::Player::spawn_unit(int32_t type, int32_t x, int32_t y, int32_t tribe
 	}
 	u->move(x, y);
 	if (civ3::net::is_multiplayer())
-		net::forget_unit(&the_mp_object(), u->id);
+		the_mp_object().MpObject::forget_unit(u->id);
 	platform::input::set_cursor(cursor);
 	return u;
 }

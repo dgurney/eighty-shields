@@ -179,14 +179,14 @@ void civ3::GamePopup::move(int32_t x, int32_t y) {
 	}
 }
 // The title's drawer (the form's hook at 0x56c, background_hook, which the
-// style sets and form_draw_frame_parts calls with the window's title and
+// style sets and Form::draw_frame_parts calls with the window's title and
 // its frame's top surface for a titled window): the title, as long as it
 // is, at the surface's bottom less 12. Nothing calls it: an unowned popup with
 // a script title is titled, but the original installs this hook only at
-// 0x0049f446, after popup_reset's window_reset has cleared the child bit and
-// freed the frame surfaces. The child bit is set again only in window_create,
-// whose form_reset first overwrites the hook at +0x56c with [0xcac324]
-// (0x0060200f), so form_draw_frame_parts stops at 0x00602b39/0x00602b40 or
+// 0x0049f446, after Popup::reset_popup's Window::reset_window has cleared the child bit and
+// freed the frame surfaces. The child bit is set again only in Form::create,
+// whose Form::reset_form first overwrites the hook at +0x56c with [0xcac324]
+// (0x0060200f), so Form::draw_frame_parts stops at 0x00602b39/0x00602b40 or
 // 0x00602be2 before calling it.
 void civ3::ui::game_popup_draw_title(Form*, const char* text, Surface* surface) {
 	JglSurface* drawing = drawing_surface(surface);

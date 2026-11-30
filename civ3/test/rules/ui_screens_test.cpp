@@ -120,7 +120,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	h.check("culture_advisor_right_up", "0x004fb860", "outside_regions", record());
 
 	// The culture meter's panel opens the Civilopedia's page on culture
-	// (civilopedia_open), which the player leaves with Escape.
+	// (Civilopedia::open_entry), which the player leaves with Escape.
 	Civilopedia* pedia = &civ3::the_civilopedia();
 	const auto pedia_record = [&] {
 		return record().add("pedia_entry", pedia->current).add("pedia_shown", civ3::engine::is_window_shown(pedia));
@@ -501,7 +501,7 @@ void test_foreign_advisor(Harness& h) {
 		h.check("foreign_advisor_draw_triangle", "0x0052ed60", std::string(name) + "_lines",
 		        triple_record().add("lines", line_counts(foreign))
 		            .hex("unticked", unticked).hex("pixels", pixels(foreign->form(), 0, 0, 0x2d0, 0x2c0)));
-		// A double click on the box (slot 0x98, which window_left_double_click
+		// A double click on the box (slot 0x98, which Window::dispatch_left_double_click
 		// reaches at 0x0060591c) tells its choice's callback.
 		box_window->left_double_click(4, 4);
 		h.check("check_box_slot_98", "0x0061f3f0", std::string(name) + "_double_click",
@@ -640,7 +640,7 @@ CIV3_RULE_TEST("ui_screens", "wonders_screen_wheel", "0x005d1560", test_wonders_
 void test_script_buttons(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
 	Popup* popup(ui::get_popup_form());
-	// The debug key's popup of the unit to make (main_screen_debug_key,
+	// The debug key's popup of the unit to make (MainScreen::debug_key,
 	// script entry EDITORUNIT), whose #BUTTON lines (0x0061119f) give it
 	// three buttons of its own.
 	const ScratchString key("EDITORUNIT");

@@ -88,46 +88,52 @@ template <class M> void tile_units(MpObject* self, int32_t unit) {
 
 } // namespace
 
-void request_end(MpObject* self) {
-	constexpr uint32_t size = head_size;
-	MessageHead message_storage{};
-	MessageHead* message = &message_storage;
-	message_make(message, MessageKind::request_end, size, 0u, int32_t{to_all});
+} // namespace civ3::net
+
+void civ3::MpObject::request_end() {
+	MpObject* self = this;
+	constexpr uint32_t size = net::head_size;
+	net::MessageHead message_storage{};
+	net::MessageHead* message = &message_storage;
+	message->MessageHead::make(net::MessageKind::request_end, size, 0u, int32_t{net::to_all});
 	send_to_all(self, message);
 }
 
-void send_hurry(MpObject* self, int32_t city, int32_t reason) {
-	HurryMessage message_storage{};
-	HurryMessage* message = make_message<HurryMessage>(message_storage);
+void civ3::MpObject::send_hurry(int32_t city, int32_t reason) {
+	MpObject* self = this;
+	net::HurryMessage message_storage{};
+	net::HurryMessage* message = make_message<net::HurryMessage>(message_storage);
 	message->city = city;
 	message->player = civ3::the_main_screen().screen_player;
 	message->reason = reason;
 	send_to_all(self, &message->head);
 }
 
-void send_unit_name(MpObject* self, int32_t unit, const char* name) {
-	UnitNameMessage message_storage{};
-	UnitNameMessage* message = make_message<UnitNameMessage>(message_storage);
+void civ3::MpObject::send_unit_name(int32_t unit, const char* name) {
+	MpObject* self = this;
+	net::UnitNameMessage message_storage{};
+	net::UnitNameMessage* message = make_message<net::UnitNameMessage>(message_storage);
 	message->unit = unit;
 	// The rename's field takes 0x38 characters (main_screen_reports.cpp).
 	message->name.assign(name);
 	send_to_all(self, &message->head);
 }
 
-void send_clear_deal(MpObject*, int32_t player) {
-	constexpr uint32_t size = head_size;
-	MessageHead message_storage{};
-	MessageHead* message = &message_storage;
-	message_make(message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(player))), message, static_cast<uint32_t>(guaranteed));
-	message_make(message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_self)), message, static_cast<uint32_t>(guaranteed));
+void civ3::MpObject::send_clear_deal(int32_t player) {
+	constexpr uint32_t size = net::head_size;
+	net::MessageHead message_storage{};
+	net::MessageHead* message = &message_storage;
+	message->MessageHead::make(net::MessageKind::clear_deal, size, 0u, int32_t{net::to_all});
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(player))), message, static_cast<uint32_t>(net::guaranteed));
+	message->MessageHead::make(net::MessageKind::clear_deal, size, 0u, int32_t{net::to_all});
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_self)), message, static_cast<uint32_t>(net::guaranteed));
 }
 
-void unit_wake(MpObject* self, Unit* unit) {
-	if (!may_act(self)) return;
-	UnitWakeMessage message_storage{};
-	UnitWakeMessage* message = make_message<UnitWakeMessage>(message_storage);
+void civ3::MpObject::unit_wake(Unit* unit) {
+	MpObject* self = this;
+	if (!net::may_act(self)) return;
+	net::UnitWakeMessage message_storage{};
+	net::UnitWakeMessage* message = make_message<net::UnitWakeMessage>(message_storage);
 	message->owner = unit->owner;
 	message->unit = unit->id;
 	message->x = unit->x;
@@ -135,10 +141,11 @@ void unit_wake(MpObject* self, Unit* unit) {
 	send(self, message);
 }
 
-void send_goto(MpObject* self, Unit* unit, int32_t x, int32_t y) {
-	if (!may_act(self) || !unit) return;
-	GoToMessage message_storage{};
-	GoToMessage* message = make_message<GoToMessage>(message_storage);
+void civ3::MpObject::send_goto(Unit* unit, int32_t x, int32_t y) {
+	MpObject* self = this;
+	if (!net::may_act(self) || !unit) return;
+	net::GoToMessage message_storage{};
+	net::GoToMessage* message = make_message<net::GoToMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->unit = unit->id;
 	message->goto_x = x;
@@ -148,10 +155,11 @@ void send_goto(MpObject* self, Unit* unit, int32_t x, int32_t y) {
 	send(self, message);
 }
 
-void send_teleport(MpObject* self, Unit* unit, Unit* by, int32_t x, int32_t y) {
-	if (!may_act(self) || !unit) return;
-	TeleportMessage message_storage{};
-	TeleportMessage* message = make_message<TeleportMessage>(message_storage);
+void civ3::MpObject::send_teleport(Unit* unit, Unit* by, int32_t x, int32_t y) {
+	MpObject* self = this;
+	if (!net::may_act(self) || !unit) return;
+	net::TeleportMessage message_storage{};
+	net::TeleportMessage* message = make_message<net::TeleportMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->unit = unit->id;
 	message->x = x;
@@ -160,18 +168,20 @@ void send_teleport(MpObject* self, Unit* unit, Unit* by, int32_t x, int32_t y) {
 	send(self, message);
 }
 
-void send_rate_change(MpObject* self, int32_t change, uint8_t science) {
-	RateChangeMessage message_storage{};
-	RateChangeMessage* message = make_message<RateChangeMessage>(message_storage);
+void civ3::MpObject::send_rate_change(int32_t change, uint8_t science) {
+	MpObject* self = this;
+	net::RateChangeMessage message_storage{};
+	net::RateChangeMessage* message = make_message<net::RateChangeMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->change = change;
 	message->science = science;
 	send(self, message);
 }
 
-void send_queue_set(MpObject* self, City* city, int32_t type, int32_t id, int32_t row, int32_t add, int32_t selected) {
-	QueueSetMessage message_storage{};
-	QueueSetMessage* message = make_message<QueueSetMessage>(message_storage);
+void civ3::MpObject::send_queue_set(City* city, int32_t type, int32_t id, int32_t row, int32_t add, int32_t selected) {
+	MpObject* self = this;
+	net::QueueSetMessage message_storage{};
+	net::QueueSetMessage* message = make_message<net::QueueSetMessage>(message_storage);
 	message->owner = city->owner;
 	message->city = city->id;
 	message->type = type;
@@ -182,49 +192,53 @@ void send_queue_set(MpObject* self, City* city, int32_t type, int32_t id, int32_
 	send(self, message);
 }
 
-void send_city_name(MpObject* self, City* city, const char* name) {
-	CityNameMessage message_storage{};
-	CityNameMessage* message = make_message<CityNameMessage>(message_storage);
+void civ3::MpObject::send_city_name(City* city, const char* name) {
+	MpObject* self = this;
+	net::CityNameMessage message_storage{};
+	net::CityNameMessage* message = make_message<net::CityNameMessage>(message_storage);
 	message->city = city->id;
 	// A city's name, or the rename's field of 0x17 characters.
 	message->name.assign(name);
 	send(self, message);
 }
 
-void unit_set_state(MpObject* self, int32_t unit, int32_t state) {
-	if (!may_act(self)) return;
-	UnitSetStateMessage message_storage{};
-	UnitSetStateMessage* message = make_message<UnitSetStateMessage>(message_storage);
+void civ3::MpObject::unit_set_state(int32_t unit, int32_t state) {
+	MpObject* self = this;
+	if (!net::may_act(self)) return;
+	net::UnitSetStateMessage message_storage{};
+	net::UnitSetStateMessage* message = make_message<net::UnitSetStateMessage>(message_storage);
 	message->unit = unit;
 	message->state = state;
 	message->player = civ3::screen_player();
 	send(self, message);
 }
 
-void send_specialist_type(MpObject* self, int32_t citizen, int32_t city, int32_t type) {
-	SpecialistTypeMessage message_storage{};
-	SpecialistTypeMessage* message = make_message<SpecialistTypeMessage>(message_storage);
+void civ3::MpObject::send_specialist_type(int32_t citizen, int32_t city, int32_t type) {
+	MpObject* self = this;
+	net::SpecialistTypeMessage message_storage{};
+	net::SpecialistTypeMessage* message = make_message<net::SpecialistTypeMessage>(message_storage);
 	message->citizen = citizen;
 	message->city = city;
 	message->worker_type = type;
 	send(self, message);
 }
 
-void send_end_audience(MpObject*, int32_t player, bool here) {
-	constexpr uint32_t size = sizeof(EndAudienceMessage);
-	EndAudienceMessage message_storage{};
-	EndAudienceMessage* message = make_message<EndAudienceMessage>(message_storage);
+void civ3::MpObject::send_end_audience(int32_t player, bool here) {
+	constexpr uint32_t size = sizeof(net::EndAudienceMessage);
+	net::EndAudienceMessage message_storage{};
+	net::EndAudienceMessage* message = make_message<net::EndAudienceMessage>(message_storage);
 	message->player = player;
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(player))), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(player))), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 	if (!here) return;
-	message_make(&message->head, EndAudienceMessage::kind, size, 0u, int32_t{to_all});
+	message->head.MessageHead::make(net::EndAudienceMessage::kind, size, 0u, int32_t{net::to_all});
 	message->player = player;
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_self)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_self)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 }
 
-void send_espionage(MpObject* self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost, int32_t mission, int32_t spy_kind) {
-	EspionageMessage message_storage{};
-	EspionageMessage* message = make_message<EspionageMessage>(message_storage);
+void civ3::MpObject::send_espionage(int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost, int32_t mission, int32_t spy_kind) {
+	MpObject* self = this;
+	net::EspionageMessage message_storage{};
+	net::EspionageMessage* message = make_message<net::EspionageMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->chance = chance;
 	message->city = city;
@@ -235,12 +249,13 @@ void send_espionage(MpObject* self, int32_t chance, int32_t city, int32_t unknow
 	send(self, message);
 }
 
-void send_unit_target(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t target) {
-	if (!may_act(self)) return;
+void civ3::MpObject::send_unit_target(int32_t unit, int32_t x, int32_t y, int32_t target) {
+	MpObject* self = this;
+	if (!net::may_act(self)) return;
 	Unit* u = civ3::find_unit(unit);
 	const int32_t uy = u->y, ux = u->x;
-	UnitTargetMessage message_storage{};
-	UnitTargetMessage* message = make_message<UnitTargetMessage>(message_storage);
+	net::UnitTargetMessage message_storage{};
+	net::UnitTargetMessage* message = make_message<net::UnitTargetMessage>(message_storage);
 	message->unit = unit;
 	message->target_x = x;
 	message->target_y = y;
@@ -250,16 +265,18 @@ void send_unit_target(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_
 	send(self, message);
 }
 
-void start_revolution(MpObject* self, int32_t player) {
-	StartRevolutionMessage message_storage{};
-	StartRevolutionMessage* message = make_message<StartRevolutionMessage>(message_storage);
+void civ3::MpObject::start_revolution(int32_t player) {
+	MpObject* self = this;
+	net::StartRevolutionMessage message_storage{};
+	net::StartRevolutionMessage* message = make_message<net::StartRevolutionMessage>(message_storage);
 	message->player = player;
 	send(self, message);
 }
 
-void send_city_citizens(MpObject* self, int32_t city, int32_t specialist, int32_t citizen, int32_t worker, uint8_t flag) {
-	CityCitizensMessage message_storage{};
-	CityCitizensMessage* message = make_message<CityCitizensMessage>(message_storage);
+void civ3::MpObject::send_city_citizens(int32_t city, int32_t specialist, int32_t citizen, int32_t worker, uint8_t flag) {
+	MpObject* self = this;
+	net::CityCitizensMessage message_storage{};
+	net::CityCitizensMessage* message = make_message<net::CityCitizensMessage>(message_storage);
 	message->city = city;
 	message->specialist = specialist;
 	message->citizen = citizen;
@@ -268,46 +285,51 @@ void send_city_citizens(MpObject* self, int32_t city, int32_t specialist, int32_
 	send(self, message);
 }
 
-void send_upgrade_all(MpObject* self, int32_t player, int32_t unit_type) {
-	UpgradeAllMessage message_storage{};
-	UpgradeAllMessage* message = make_message<UpgradeAllMessage>(message_storage);
+void civ3::MpObject::send_upgrade_all(int32_t player, int32_t unit_type) {
+	MpObject* self = this;
+	net::UpgradeAllMessage message_storage{};
+	net::UpgradeAllMessage* message = make_message<net::UpgradeAllMessage>(message_storage);
 	message->player = player;
 	message->unit_type = unit_type;
 	send(self, message);
 }
 
-void send_mobilization(MpObject* self, int32_t player, int32_t mobilized) {
-	MobilizationMessage message_storage{};
-	MobilizationMessage* message = make_message<MobilizationMessage>(message_storage);
+void civ3::MpObject::send_mobilization(int32_t player, int32_t mobilized) {
+	MpObject* self = this;
+	net::MobilizationMessage message_storage{};
+	net::MobilizationMessage* message = make_message<net::MobilizationMessage>(message_storage);
 	message->player = player;
 	message->mobilized = mobilized;
 	send(self, message);
 }
 
-void send_leave_group(MpObject* self, int32_t unit) {
+void civ3::MpObject::send_leave_group(int32_t unit) {
+	MpObject* self = this;
 	Unit* u = civ3::find_unit(unit);
 	const int32_t uy = u->y, ux = u->x;
-	LeaveGroupMessage message_storage{};
-	LeaveGroupMessage* message = make_message<LeaveGroupMessage>(message_storage);
+	net::LeaveGroupMessage message_storage{};
+	net::LeaveGroupMessage* message = make_message<net::LeaveGroupMessage>(message_storage);
 	message->unit = unit;
 	message->x = ux;
 	message->y = uy;
 	send(self, message);
 }
 
-void send_governor(MpObject* self, int32_t city, int32_t player, const int32_t* general, const int32_t* production) {
-	GovernorMessage message_storage{};
-	GovernorMessage* message = make_message<GovernorMessage>(message_storage);
+void civ3::MpObject::send_governor(int32_t city, int32_t player, const int32_t* general, const int32_t* production) {
+	MpObject* self = this;
+	net::GovernorMessage message_storage{};
+	net::GovernorMessage* message = make_message<net::GovernorMessage>(message_storage);
 	message->city = city;
 	message->player = player;
-	copy_dwords(message->general, general, std::size(message->general));
-	copy_dwords(message->production, production, std::size(message->production));
+	net::copy_dwords(message->general, general, std::size(message->general));
+	net::copy_dwords(message->production, production, std::size(message->production));
 	send(self, message);
 }
 
-void send_relation(MpObject* self, int32_t from, int32_t to, int32_t which, int32_t value) {
-	RelationMessage message_storage{};
-	RelationMessage* message = make_message<RelationMessage>(message_storage);
+void civ3::MpObject::send_relation(int32_t from, int32_t to, int32_t which, int32_t value) {
+	MpObject* self = this;
+	net::RelationMessage message_storage{};
+	net::RelationMessage* message = make_message<net::RelationMessage>(message_storage);
 	message->from = from;
 	message->to = to;
 	message->which = which;
@@ -315,25 +337,28 @@ void send_relation(MpObject* self, int32_t from, int32_t to, int32_t which, int3
 	send(self, message);
 }
 
-void send_end_deals(MpObject* self, int32_t player, int32_t other) {
-	EndDealsMessage message_storage{};
-	EndDealsMessage* message = make_message<EndDealsMessage>(message_storage);
+void civ3::MpObject::send_end_deals(int32_t player, int32_t other) {
+	MpObject* self = this;
+	net::EndDealsMessage message_storage{};
+	net::EndDealsMessage* message = make_message<net::EndDealsMessage>(message_storage);
 	message->player = player;
 	message->other = other;
 	send(self, message);
 }
 
-void send_war(MpObject* self, int32_t player, int32_t other) {
-	WarMessage message_storage{};
-	WarMessage* message = make_message<WarMessage>(message_storage);
+void civ3::MpObject::send_war(int32_t player, int32_t other) {
+	MpObject* self = this;
+	net::WarMessage message_storage{};
+	net::WarMessage* message = make_message<net::WarMessage>(message_storage);
 	message->player = player;
 	message->other = other;
 	send(self, message);
 }
 
-void send_create_unit(MpObject* self, int32_t owner, int32_t type, int32_t experience, int32_t x, int32_t y) {
-	CreateUnitMessage message_storage{};
-	CreateUnitMessage* message = make_message<CreateUnitMessage>(message_storage);
+void civ3::MpObject::send_create_unit(int32_t owner, int32_t type, int32_t experience, int32_t x, int32_t y) {
+	MpObject* self = this;
+	net::CreateUnitMessage message_storage{};
+	net::CreateUnitMessage* message = make_message<net::CreateUnitMessage>(message_storage);
 	message->x = x;
 	message->y = y;
 	message->player = owner;
@@ -342,9 +367,10 @@ void send_create_unit(MpObject* self, int32_t owner, int32_t type, int32_t exper
 	send(self, message);
 }
 
-void send_unit_action(MpObject* self, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
-	UnitActionMessage message_storage{};
-	UnitActionMessage* message = make_message<UnitActionMessage>(message_storage);
+void civ3::MpObject::send_unit_action(int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
+	MpObject* self = this;
+	net::UnitActionMessage message_storage{};
+	net::UnitActionMessage* message = make_message<net::UnitActionMessage>(message_storage);
 	message->unit = unit;
 	message->unknown_34 = unknown_34;
 	message->other = other;
@@ -357,66 +383,79 @@ void send_unit_action(MpObject* self, int32_t unit, int32_t unknown_34, int32_t 
 	send(self, message);
 }
 
-void send_step_delay(MpObject* self, int32_t player) {
-	StepDelayMessage message_storage{};
-	StepDelayMessage* message = make_message<StepDelayMessage>(message_storage);
+void civ3::MpObject::send_step_delay(int32_t player) {
+	MpObject* self = this;
+	net::StepDelayMessage message_storage{};
+	net::StepDelayMessage* message = make_message<net::StepDelayMessage>(message_storage);
 	message->player = player;
 	send(self, message);
 }
 
-void send_fortify_all(MpObject* self, int32_t unit) { tile_units<FortifyAllMessage>(self, unit); }
+void civ3::MpObject::send_fortify_all(int32_t unit) {
+	MpObject* self = this;
+	net::tile_units<net::FortifyAllMessage>(self, unit);
+}
 
-void send_wake_all(MpObject* self, int32_t unit) { tile_units<WakeAllMessage>(self, unit); }
+void civ3::MpObject::send_wake_all(int32_t unit) {
+	MpObject* self = this;
+	net::tile_units<net::WakeAllMessage>(self, unit);
+}
 
-void send_city_rally(MpObject* self, int32_t city, int32_t x, int32_t y) {
-	CityRallyMessage message_storage{};
-	CityRallyMessage* message = make_message<CityRallyMessage>(message_storage);
+void civ3::MpObject::send_city_rally(int32_t city, int32_t x, int32_t y) {
+	MpObject* self = this;
+	net::CityRallyMessage message_storage{};
+	net::CityRallyMessage* message = make_message<net::CityRallyMessage>(message_storage);
 	message->city = city;
 	message->x = x;
 	message->y = y;
 	send(self, message);
 }
 
-void send_defensive_bombard(MpObject* self, int32_t bombarder, int32_t attacker) {
-	DefensiveBombardMessage message_storage{};
-	DefensiveBombardMessage* message = make_message<DefensiveBombardMessage>(message_storage);
+void civ3::MpObject::send_defensive_bombard(int32_t bombarder, int32_t attacker) {
+	MpObject* self = this;
+	net::DefensiveBombardMessage message_storage{};
+	net::DefensiveBombardMessage* message = make_message<net::DefensiveBombardMessage>(message_storage);
 	message->bombarder = bombarder;
 	message->attacker = attacker;
 	send(self, message);
 }
 
-void send_nuke(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t sdi, const int32_t* victims, int32_t roll) {
-	NukeMessage message_storage{};
-	NukeMessage* message = make_message<NukeMessage>(message_storage);
+void civ3::MpObject::send_nuke(int32_t unit, int32_t x, int32_t y, int32_t sdi, const int32_t* victims, int32_t roll) {
+	MpObject* self = this;
+	net::NukeMessage message_storage{};
+	net::NukeMessage* message = make_message<net::NukeMessage>(message_storage);
 	message->unit = unit;
 	message->x = x;
 	message->y = y;
 	message->sdi = sdi;
 	message->intercepted = roll;
-	copy_dwords(reinterpret_cast<int32_t*>(&message->victims), victims, sizeof(NukeMessage::victims) / 4);
+	net::copy_dwords(reinterpret_cast<int32_t*>(&message->victims), victims, sizeof(net::NukeMessage::victims) / 4);
 	send(self, message);
 }
 
-void send_missile_tile(MpObject* self, int32_t unit, int32_t x, int32_t y) {
-	MissileTileMessage message_storage{};
-	MissileTileMessage* message = make_message<MissileTileMessage>(message_storage);
+void civ3::MpObject::send_missile_tile(int32_t unit, int32_t x, int32_t y) {
+	MpObject* self = this;
+	net::MissileTileMessage message_storage{};
+	net::MissileTileMessage* message = make_message<net::MissileTileMessage>(message_storage);
 	message->unit = unit;
 	message->x = x;
 	message->y = y;
 	send(self, message);
 }
 
-void send_missile_bombard(MpObject* self, int32_t unit, int32_t direction) {
-	MissileBombardMessage message_storage{};
-	MissileBombardMessage* message = make_message<MissileBombardMessage>(message_storage);
+void civ3::MpObject::send_missile_bombard(int32_t unit, int32_t direction) {
+	MpObject* self = this;
+	net::MissileBombardMessage message_storage{};
+	net::MissileBombardMessage* message = make_message<net::MissileBombardMessage>(message_storage);
 	message->unit = unit;
 	message->direction = direction;
 	send(self, message);
 }
 
-void send_interception(MpObject* self, int32_t interceptor, int32_t unit, int32_t x, int32_t y) {
-	InterceptionMessage message_storage{};
-	InterceptionMessage* message = make_message<InterceptionMessage>(message_storage);
+void civ3::MpObject::send_interception(int32_t interceptor, int32_t unit, int32_t x, int32_t y) {
+	MpObject* self = this;
+	net::InterceptionMessage message_storage{};
+	net::InterceptionMessage* message = make_message<net::InterceptionMessage>(message_storage);
 	message->interceptor = interceptor;
 	message->unit = unit;
 	message->x = x;
@@ -424,9 +463,10 @@ void send_interception(MpObject* self, int32_t interceptor, int32_t unit, int32_
 	send(self, message);
 }
 
-void send_air_bombard(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t direction) {
-	AirBombardMessage message_storage{};
-	AirBombardMessage* message = make_message<AirBombardMessage>(message_storage);
+void civ3::MpObject::send_air_bombard(int32_t unit, int32_t x, int32_t y, int32_t direction) {
+	MpObject* self = this;
+	net::AirBombardMessage message_storage{};
+	net::AirBombardMessage* message = make_message<net::AirBombardMessage>(message_storage);
 	message->unit = unit;
 	message->x = x;
 	message->y = y;
@@ -434,50 +474,55 @@ void send_air_bombard(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_
 	send(self, message);
 }
 
-void send_expression(MpObject*, int32_t player, int32_t other, int32_t expression) {
-	ExpressionMessage message_storage{};
-	ExpressionMessage* message = make_message<ExpressionMessage>(message_storage);
+void civ3::MpObject::send_expression(int32_t player, int32_t other, int32_t expression) {
+	net::ExpressionMessage message_storage{};
+	net::ExpressionMessage* message = make_message<net::ExpressionMessage>(message_storage);
 	message->player = player;
 	message->other = other;
 	message->expression = expression;
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(other))), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(other))), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 }
 
-void send_preferences(MpObject* self, int32_t player, uint8_t checked) {
-	PreferencesMessage message_storage{};
-	PreferencesMessage* message = make_message<PreferencesMessage>(message_storage);
+void civ3::MpObject::send_preferences(int32_t player, uint8_t checked) {
+	MpObject* self = this;
+	net::PreferencesMessage message_storage{};
+	net::PreferencesMessage* message = make_message<net::PreferencesMessage>(message_storage);
 	message->player = player;
 	message->set = checked;
 	send(self, message);
 }
 
-void send_wake_transported(MpObject* self, int32_t unit) {
-	WakeTransportedMessage message_storage{};
-	WakeTransportedMessage* message = make_message<WakeTransportedMessage>(message_storage);
+void civ3::MpObject::send_wake_transported(int32_t unit) {
+	MpObject* self = this;
+	net::WakeTransportedMessage message_storage{};
+	net::WakeTransportedMessage* message = make_message<net::WakeTransportedMessage>(message_storage);
 	message->transport = unit;
 	send(self, message);
 }
 
-void send_research(MpObject* self, int32_t bulbs) {
-	ResearchMessage message_storage{};
-	ResearchMessage* message = make_message<ResearchMessage>(message_storage);
+void civ3::MpObject::send_research(int32_t bulbs) {
+	MpObject* self = this;
+	net::ResearchMessage message_storage{};
+	net::ResearchMessage* message = make_message<net::ResearchMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->bulbs = bulbs;
 	send(self, message);
 }
 
-void send_check_elimination(MpObject* self, int32_t player) {
+void civ3::MpObject::send_check_elimination(int32_t player) {
+	MpObject* self = this;
 	const uint32_t id = static_cast<uint32_t>(civ3::player(player)->id);
 	if (!(the_game().player_bits & 1u << (id & 0x1f))) return;
-	CheckEliminationMessage message_storage{};
-	CheckEliminationMessage* message = make_message<CheckEliminationMessage>(message_storage);
+	net::CheckEliminationMessage message_storage{};
+	net::CheckEliminationMessage* message = make_message<net::CheckEliminationMessage>(message_storage);
 	message->player = player;
 	send(self, message);
 }
 
-void send_diplomacy(MpObject* self, int32_t player, int32_t other, int32_t bits, uint8_t clear) {
-	DiplomacyMessage message_storage{};
-	DiplomacyMessage* message = make_message<DiplomacyMessage>(message_storage);
+void civ3::MpObject::send_diplomacy(int32_t player, int32_t other, int32_t bits, uint8_t clear) {
+	MpObject* self = this;
+	net::DiplomacyMessage message_storage{};
+	net::DiplomacyMessage* message = make_message<net::DiplomacyMessage>(message_storage);
 	message->player = player;
 	message->other = other;
 	message->bits = bits;
@@ -485,9 +530,10 @@ void send_diplomacy(MpObject* self, int32_t player, int32_t other, int32_t bits,
 	send(self, message);
 }
 
-void send_pillage(MpObject* self, int32_t unit, uint8_t bombard, int32_t x, int32_t y, int32_t territory) {
-	PillageMessage message_storage{};
-	PillageMessage* message = make_message<PillageMessage>(message_storage);
+void civ3::MpObject::send_pillage(int32_t unit, uint8_t bombard, int32_t x, int32_t y, int32_t territory) {
+	MpObject* self = this;
+	net::PillageMessage message_storage{};
+	net::PillageMessage* message = make_message<net::PillageMessage>(message_storage);
 	message->bombard = bombard;
 	message->x = x;
 	message->y = y;
@@ -496,11 +542,12 @@ void send_pillage(MpObject* self, int32_t unit, uint8_t bombard, int32_t x, int3
 	send(self, message);
 }
 
-void send_unit_experience(MpObject* self, int32_t unit, int32_t experience) {
+void civ3::MpObject::send_unit_experience(int32_t unit, int32_t experience) {
+	MpObject* self = this;
 	Unit* u = civ3::find_unit(unit);
 	const int32_t uy = u->y, ux = u->x;
-	UnitExperienceMessage message_storage{};
-	UnitExperienceMessage* message = make_message<UnitExperienceMessage>(message_storage);
+	net::UnitExperienceMessage message_storage{};
+	net::UnitExperienceMessage* message = make_message<net::UnitExperienceMessage>(message_storage);
 	message->unit = unit;
 	message->experience = experience;
 	message->x = ux;
@@ -508,17 +555,19 @@ void send_unit_experience(MpObject* self, int32_t unit, int32_t experience) {
 	send(self, message);
 }
 
-void send_unit_status(MpObject* self, int32_t unit, int32_t flag) {
-	UnitStatusMessage message_storage{};
-	UnitStatusMessage* message = make_message<UnitStatusMessage>(message_storage);
+void civ3::MpObject::send_unit_status(int32_t unit, int32_t flag) {
+	MpObject* self = this;
+	net::UnitStatusMessage message_storage{};
+	net::UnitStatusMessage* message = make_message<net::UnitStatusMessage>(message_storage);
 	message->unit = unit;
 	message->bits = flag;
 	send(self, message);
 }
 
-void send_attack(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t attack_direction) {
-	AttackMessage message_storage{};
-	AttackMessage* message = make_message<AttackMessage>(message_storage);
+void civ3::MpObject::send_attack(int32_t unit, int32_t x, int32_t y, int32_t attack_direction) {
+	MpObject* self = this;
+	net::AttackMessage message_storage{};
+	net::AttackMessage* message = make_message<net::AttackMessage>(message_storage);
 	message->unit = unit;
 	message->x = x;
 	message->y = y;
@@ -526,9 +575,10 @@ void send_attack(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t att
 	send(self, message);
 }
 
-void send_end_deal_item(MpObject* self, int32_t player, int32_t other, int32_t item_kind, int32_t id, int32_t amount) {
-	EndDealItemMessage message_storage{};
-	EndDealItemMessage* message = make_message<EndDealItemMessage>(message_storage);
+void civ3::MpObject::send_end_deal_item(int32_t player, int32_t other, int32_t item_kind, int32_t id, int32_t amount) {
+	MpObject* self = this;
+	net::EndDealItemMessage message_storage{};
+	net::EndDealItemMessage* message = make_message<net::EndDealItemMessage>(message_storage);
 	message->player = player;
 	message->other = other;
 	message->item_kind = item_kind;
@@ -537,40 +587,48 @@ void send_end_deal_item(MpObject* self, int32_t player, int32_t other, int32_t i
 	send(self, message);
 }
 
-void send_drop_player(MpObject* self, int32_t player) {
+void civ3::MpObject::send_drop_player(int32_t player) {
+	MpObject* self = this;
 	// The step 97 on, modulo 100 as idiv takes it: below 0 for a step whose
 	// sum wraps (0x00475e01).
 	const int32_t at = static_cast<int32_t>(static_cast<uint32_t>(self->step) + 0x61) % 100;
 	self->go_replied_at[player + at * 9] = platform::timer::milliseconds();
-	SlotJoinedMessage message_storage{};
-	SlotJoinedMessage* message = make_message<SlotJoinedMessage>(message_storage);
+	net::SlotJoinedMessage message_storage{};
+	net::SlotJoinedMessage* message = make_message<net::SlotJoinedMessage>(message_storage);
 	message->slot = player;
 	send(self, message);
 }
 
-void send_landmass_rally(MpObject* self, int32_t city, int32_t x, int32_t y) {
-	LandmassRallyMessage message_storage{};
-	LandmassRallyMessage* message = make_message<LandmassRallyMessage>(message_storage);
+void civ3::MpObject::send_landmass_rally(int32_t city, int32_t x, int32_t y) {
+	MpObject* self = this;
+	net::LandmassRallyMessage message_storage{};
+	net::LandmassRallyMessage* message = make_message<net::LandmassRallyMessage>(message_storage);
 	message->city = city;
 	message->x = x;
 	message->y = y;
 	send(self, message);
 }
 
-void send_rebase(MpObject* self, int32_t unit, int32_t carrier) {
-	RebaseMessage message_storage{};
-	RebaseMessage* message = make_message<RebaseMessage>(message_storage);
+void civ3::MpObject::send_rebase(int32_t unit, int32_t carrier) {
+	MpObject* self = this;
+	net::RebaseMessage message_storage{};
+	net::RebaseMessage* message = make_message<net::RebaseMessage>(message_storage);
 	message->unit = unit;
 	message->carrier = carrier;
 	send(self, message);
 }
 
+namespace civ3::net {
+
 template <class M> M* made(M* m) {
-	message_make(&m->head, M::kind, static_cast<uint32_t>(sizeof(M)), 0u, int32_t{to_all});
+	m->head.MessageHead::make(M::kind, static_cast<uint32_t>(sizeof(M)), 0u, int32_t{to_all});
 	return m;
 }
 
-BombardTileMessage* make_bombard_tile(BombardTileMessage* m, int32_t unit, int32_t x, int32_t y, uint8_t shown, int32_t from_x, int32_t from_y) {
+} // namespace civ3::net
+
+civ3::net::BombardTileMessage* civ3::net::BombardTileMessage::make(int32_t unit, int32_t x, int32_t y, uint8_t shown, int32_t from_x, int32_t from_y) {
+	BombardTileMessage* m = this;
 	made(m);
 	m->unit = unit;
 	m->target_x = x;
@@ -581,14 +639,16 @@ BombardTileMessage* make_bombard_tile(BombardTileMessage* m, int32_t unit, int32
 	return m;
 }
 
-GovernmentMessage* make_government(GovernmentMessage* m, int32_t player, int32_t government) {
+civ3::net::GovernmentMessage* civ3::net::GovernmentMessage::make(int32_t player, int32_t government) {
+	GovernmentMessage* m = this;
 	made(m);
 	m->player = player;
 	m->government = government;
 	return m;
 }
 
-UnitActionMessage* make_unit_action(UnitActionMessage* m, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
+civ3::net::UnitActionMessage* civ3::net::UnitActionMessage::make(int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
+	UnitActionMessage* m = this;
 	made(m);
 	m->unit = unit;
 	m->unknown_34 = unknown_34;
@@ -602,7 +662,8 @@ UnitActionMessage* make_unit_action(UnitActionMessage* m, int32_t unit, int32_t 
 	return m;
 }
 
-DespawnMessage* make_despawn(DespawnMessage* m, int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
+civ3::net::DespawnMessage* civ3::net::DespawnMessage::make(int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
+	DespawnMessage* m = this;
 	made(m);
 	m->unit = unit;
 	m->player = killer;
@@ -613,7 +674,8 @@ DespawnMessage* make_despawn(DespawnMessage* m, int32_t unit, int32_t killer, ui
 	return m;
 }
 
-CaptureMessage* make_capture(CaptureMessage* m, int32_t player, int32_t unit, int32_t direction, int32_t x, int32_t y) {
+civ3::net::CaptureMessage* civ3::net::CaptureMessage::make(int32_t player, int32_t unit, int32_t direction, int32_t x, int32_t y) {
+	CaptureMessage* m = this;
 	made(m);
 	m->player = player;
 	m->unit = unit;
@@ -623,6 +685,8 @@ CaptureMessage* make_capture(CaptureMessage* m, int32_t player, int32_t unit, in
 	return m;
 }
 
+namespace civ3::net {
+
 bool speaks_for(int32_t player) {
 	if (player == civ3::screen_player()) return true;
 	if (!civ3::net::is_multiplayer_host()) return false;
@@ -630,15 +694,18 @@ bool speaks_for(int32_t player) {
 	return !(the_game().human_players & 1u << (id & 0x1f));
 }
 
-void despawn(MpObject* self, int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
+} // namespace civ3::net
+
+void civ3::MpObject::despawn(int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
+	MpObject* self = this;
 	IdList* units = &the_unit_list();
 	if (!units->slots || unit < 0 || unit > units->last) return;
 	// Null or the item base alone, the object at 0.
 	Unit* u(static_cast<Unit*>(units->slots[unit].object_address()));
 	if (!u) return;
-	if (!speaks_for(u->owner)) return;
-	DespawnMessage message_storage{};
-	DespawnMessage* message = make_message<DespawnMessage>(message_storage);
+	if (!net::speaks_for(u->owner)) return;
+	net::DespawnMessage message_storage{};
+	net::DespawnMessage* message = make_message<net::DespawnMessage>(message_storage);
 	message->unit = unit;
 	message->player = killer;
 	message->count_loss = count_loss;
@@ -648,11 +715,12 @@ void despawn(MpObject* self, int32_t unit, int32_t killer, uint8_t count_loss, u
 	send(self, message);
 }
 
-void unlock_technology(MpObject* self, int32_t player, int32_t tech, uint8_t researched, uint8_t silent, uint8_t era_check) {
-	if (!speaks_for(player)) return;
-	mp_tech_flags()[tech] = 1;
-	UnlockTechnologyMessage message_storage{};
-	UnlockTechnologyMessage* message = make_message<UnlockTechnologyMessage>(message_storage);
+void civ3::MpObject::unlock_technology(int32_t player, int32_t tech, uint8_t researched, uint8_t silent, uint8_t era_check) {
+	MpObject* self = this;
+	if (!net::speaks_for(player)) return;
+	net::mp_tech_flags()[tech] = 1;
+	net::UnlockTechnologyMessage message_storage{};
+	net::UnlockTechnologyMessage* message = make_message<net::UnlockTechnologyMessage>(message_storage);
 	message->player = player;
 	message->tech = tech;
 	message->flags[0] = researched;
@@ -661,23 +729,25 @@ void unlock_technology(MpObject* self, int32_t player, int32_t tech, uint8_t res
 	send(self, message);
 }
 
-void send_abandon_city(MpObject* self, int32_t city, int32_t player, int32_t delay) {
-	constexpr uint32_t size = sizeof(AbandonCityMessage);
+void civ3::MpObject::send_abandon_city(int32_t city, int32_t player, int32_t delay) {
+	MpObject* self = this;
+	constexpr uint32_t size = sizeof(net::AbandonCityMessage);
 	// The allocation is unchecked: the head's due step is written whatever
 	// it gave (0x0047431d).
-	AbandonCityMessage* message = static_cast<AbandonCityMessage*>(crt::operator_new(size));
+	net::AbandonCityMessage* message = static_cast<net::AbandonCityMessage*>(crt::operator_new(size));
 	if (message) {
-		message_make(&message->head, AbandonCityMessage::kind, size, 0u, int32_t{to_all});
+		message->head.MessageHead::make(net::AbandonCityMessage::kind, size, 0u, int32_t{net::to_all});
 		message->city = city;
 		message->player = player;
 	}
 	message->head.due_step = static_cast<uint32_t>(self->step) + 2 + static_cast<uint32_t>(delay);
 	if (self->started() || sent_before_start(message->head.kind))
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_all)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_all)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 	crt::operator_delete(message);
 }
 
-void send_pause(MpObject* self, int32_t player) {
+void civ3::MpObject::send_pause(int32_t player) {
+	MpObject* self = this;
 	Game* game = &the_game();
 	int32_t people = 0;
 	for (uint32_t k = 0; k < Player::count; ++k) {
@@ -690,12 +760,14 @@ void send_pause(MpObject* self, int32_t player) {
 		if (people > 1) left() -= 1;
 	}
 	const int32_t pauses_left = player == -1 ? 0 : left();
-	PauseMessage message_storage{};
-	PauseMessage* message = make_message<PauseMessage>(message_storage);
+	net::PauseMessage message_storage{};
+	net::PauseMessage* message = make_message<net::PauseMessage>(message_storage);
 	message->player = player;
 	message->pauses_left = pauses_left;
 	send(self, message);
 }
+
+namespace civ3::net {
 
 namespace {
 
@@ -728,18 +800,21 @@ int32_t territory_under(Unit* unit) {
 
 } // namespace
 
-void send_build_city(MpObject* self, Unit* unit) {
+} // namespace civ3::net
+
+void civ3::MpObject::send_build_city(Unit* unit) {
+	MpObject* self = this;
 	// Build city's action (UnitType::actions' third word's second bit,
 	// units::can_perform_command's 0x20000002), which the original reads
 	// from the type itself (0x00470f3d).
 	constexpr uint32_t build_city_bit = 1u << 1;
-	BuildCityMessage message_storage{};
-	BuildCityMessage* message = make_message<BuildCityMessage>(message_storage);
+	net::BuildCityMessage message_storage{};
+	net::BuildCityMessage* message = make_message<net::BuildCityMessage>(message_storage);
 	message->player = civ3::screen_player();
-	if (!may_act(self) || !unit) return;
+	if (!net::may_act(self) || !unit) return;
 	if (!(the_scenario().unit_types[unit->type].actions[2] & build_city_bit)) return;
-	if (unit_needs_war(unit, territory_under(unit), false) &&
-	    !unit->confirm_war(territory_under(unit), true))
+	if (net::unit_needs_war(unit, net::territory_under(unit), false) &&
+	    !unit->confirm_war(net::territory_under(unit), true))
 		return;
 	if (unit->status & Unit::founding_sent) return;
 	if (!the_main_screen().ask_city_name()) return;
@@ -748,13 +823,14 @@ void send_build_city(MpObject* self, Unit* unit) {
 	message->x = unit->x;
 	message->y = unit->y;
 	prefs::read_setup(0);
-	set_governor(message);
+	net::set_governor(message);
 	unit->status |= Unit::founding_sent;
 	message->head.due_step = static_cast<uint32_t>(self->step) + 2;
 	send(self, message);
 }
 
-void un_election(MpObject* self) {
+void civ3::MpObject::un_election() {
+	MpObject* self = this;
 	// The original's frame (0x0046e3c0, 0x27f8 below its entry's esp): the
 	// message 0x38 above its bottom and the popup at its top.
 	// The wonder that makes its owner a candidate (BuildingCharacteristics'
@@ -817,15 +893,16 @@ void un_election(MpObject* self) {
 		}
 		if (other != -1) candidates[other] = 1;
 	}
-	UnElectionMessage message_storage{};
-	UnElectionMessage* message = &message_storage;
-	message_make(&message->head, UnElectionMessage::kind, sizeof(UnElectionMessage), 0u, int32_t{to_all});
+	net::UnElectionMessage message_storage{};
+	net::UnElectionMessage* message = &message_storage;
+	message->head.MessageHead::make(net::UnElectionMessage::kind, sizeof(net::UnElectionMessage), 0u, int32_t{net::to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message->candidates[p] = candidates[p];
 	send_to_all(self, &message->head);
 	popup->GamePopup::destruct();
 }
 
-void save_game(MpObject* self) {
+void civ3::MpObject::save_game() {
+	MpObject* self = this;
 	civ3::FixedString<0x104> path{};
 	// The original's frame (0x00473040): the GUID at its bottom, the
 	// message above it and the dialog's path above that, which the calls
@@ -843,50 +920,55 @@ void save_game(MpObject* self) {
 	// name's 255 bytes.
 	const platform::file::Found found = platform::file::find_first(path.view());
 	if (found.error == platform::file::Error::none) path.assign(found.entry.name);
-	uint8_t guid[sizeof(SaveGameMessage::guid)];
+	uint8_t guid[sizeof(net::SaveGameMessage::guid)];
 	platform::process::make_guid(guid);
-	SaveGameMessage message_storage{};
-	SaveGameMessage* message = &message_storage;
-	message_make(&message->head, SaveGameMessage::kind, sizeof(SaveGameMessage), 0u, int32_t{to_all});
+	net::SaveGameMessage message_storage{};
+	net::SaveGameMessage* message = &message_storage;
+	message->head.MessageHead::make(net::SaveGameMessage::kind, sizeof(net::SaveGameMessage), 0u, int32_t{net::to_all});
 	message->name.assign(path.view());
-	for (uint32_t k = 0; k < sizeof(SaveGameMessage::guid); ++k)
+	for (uint32_t k = 0; k < sizeof(net::SaveGameMessage::guid); ++k)
 		message->guid[k] = guid[k];
 	message->head.time = head_time;
 	send_to_all(self, &message->head);
 }
 
-void send_city_owner(MpObject* self, int32_t city, int32_t player) {
-	CityOwnerMessage message_storage{};
-	CityOwnerMessage* message = make_message<CityOwnerMessage>(message_storage);
+void civ3::MpObject::send_city_owner(int32_t city, int32_t player) {
+	MpObject* self = this;
+	net::CityOwnerMessage message_storage{};
+	net::CityOwnerMessage* message = make_message<net::CityOwnerMessage>(message_storage);
 	message->city = city;
 	message->owner = player;
-	set_governor(message);
+	net::set_governor(message);
 	send(self, message);
 }
 
-void send_end_turn(MpObject* self) {
-	const int32_t type = game_type();
-	if (!((type != game_type_2 && self->turn_begun) || type == 0)) return;
+void civ3::MpObject::send_end_turn() {
+	MpObject* self = this;
+	const int32_t type = net::game_type();
+	if (!((type != net::game_type_2 && self->turn_begun) || type == 0)) return;
 	if (self->waiting || self->step - self->end_turn_step <= 2) return;
 	self->turn_begun = 0;
-	EndTurnMessage message_storage{};
-	EndTurnMessage* message = make_message<EndTurnMessage>(message_storage);
+	net::EndTurnMessage message_storage{};
+	net::EndTurnMessage* message = make_message<net::EndTurnMessage>(message_storage);
 	message->player = civ3::screen_player();
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_host)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 	self->end_turn_step = self->step;
-	if (game_type() == game_type_1) the_main_screen().select_unit(nullptr, 0u);
+	if (net::game_type() == net::game_type_1) the_main_screen().select_unit(nullptr, 0u);
 }
 
-void send_production(MpObject* self, City* city, int32_t type, int32_t id) {
+void civ3::MpObject::send_production(City* city, int32_t type, int32_t id) {
+	MpObject* self = this;
 	if (!city->confirm_production_switch(type, id)) return;
-	ProductionMessage message_storage{};
-	ProductionMessage* message = make_message<ProductionMessage>(message_storage);
+	net::ProductionMessage message_storage{};
+	net::ProductionMessage* message = make_message<net::ProductionMessage>(message_storage);
 	message->owner = city->owner;
 	message->id = id;
 	message->city = city->id;
 	message->type = type;
 	send(self, message);
 }
+
+namespace civ3::net {
 
 // Whether the move in `direction` that starts a war is confirmed, or starts
 // none: the battle's and the capture's test (0x004711e2..0x00471207). The
@@ -903,13 +985,16 @@ bool war_confirmed(Unit* unit, int32_t direction) {
 	return unit->confirm_war(holders->holder, true);
 }
 
-void send_battle(MpObject* self, Unit* unit, int32_t direction) {
+} // namespace civ3::net
+
+void civ3::MpObject::send_battle(Unit* unit, int32_t direction) {
+	MpObject* self = this;
 	// The holders' place in the original's frame (0x004711ec).
-	if (!may_act(self) || !unit || unit->moving) return;
+	if (!net::may_act(self) || !unit || unit->moving) return;
 	const int32_t used = unit->moves_used;
 	const int32_t max = unit->max_move_points();
 	if (!static_cast<uint32_t>(civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(max) - static_cast<uint32_t>(used)), 0, 9999))) return;
-	if (!war_confirmed(unit, direction)) return;
+	if (!net::war_confirmed(unit, direction)) return;
 	// Why the step fails, which the main screen shows on the unit's tile
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
 	const char* why = nullptr;
@@ -923,8 +1008,8 @@ void send_battle(MpObject* self, Unit* unit, int32_t direction) {
 	}
 	if (why)
 		the_main_screen().map_message(unit->x, unit->y, why, 0);
-	BattleMessage message_storage{};
-	BattleMessage* message = make_message<BattleMessage>(message_storage);
+	net::BattleMessage message_storage{};
+	net::BattleMessage* message = make_message<net::BattleMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->unit = unit->id;
 	message->direction = direction;
@@ -933,15 +1018,16 @@ void send_battle(MpObject* self, Unit* unit, int32_t direction) {
 	send(self, message);
 }
 
-void send_capture(MpObject* self, Unit* unit, int32_t direction) {
+void civ3::MpObject::send_capture(Unit* unit, int32_t direction) {
+	MpObject* self = this;
 	if (!unit) return;
 	const int32_t used = unit->moves_used;
 	// clamp_int's test inlined: moves left above none (0x0047138f..0x0047139e).
 	const auto left = static_cast<int32_t>(static_cast<uint32_t>(unit->max_move_points()) - static_cast<uint32_t>(used));
 	if (left <= 0) return;
-	if (!war_confirmed(unit, direction)) return;
-	CaptureMessage message_storage{};
-	CaptureMessage* message = make_message<CaptureMessage>(message_storage);
+	if (!net::war_confirmed(unit, direction)) return;
+	net::CaptureMessage message_storage{};
+	net::CaptureMessage* message = make_message<net::CaptureMessage>(message_storage);
 	message->player = civ3::screen_player();
 	message->unit = unit->id;
 	message->direction = direction;
@@ -949,6 +1035,8 @@ void send_capture(MpObject* self, Unit* unit, int32_t direction) {
 	message->y = unit->y;
 	send(self, message);
 }
+
+namespace civ3::net {
 
 namespace {
 
@@ -958,7 +1046,7 @@ namespace {
 template <class M> M* heap_message() {
 	constexpr uint32_t size = sizeof(M);
 	M* message = static_cast<M*>(crt::operator_new(size));
-	if (message) message_make(&message->head, M::kind, size, 0u, int32_t{to_all});
+	if (message) message->head.MessageHead::make(M::kind, size, 0u, int32_t{to_all});
 	return message;
 }
 
@@ -976,7 +1064,7 @@ template <class M> void send_unit_message(MpObject* self, Unit* unit, uint32_t t
 	}
 	message->head.due_step = static_cast<uint32_t>(self->step) + static_cast<uint32_t>(due_after(self));
 	message->head.time = static_cast<uint32_t>(unit->id) + time;
-	if (moves_held(self, unit->id)) return;
+	if (self->MpObject::moves_held(unit->id)) return;
 	const int32_t owner = unit->owner;
 	if (owner != civ3::screen_player()) {
 		const uint32_t id = static_cast<uint32_t>(civ3::player(owner)->id);
@@ -989,47 +1077,55 @@ template <class M> void send_unit_message(MpObject* self, Unit* unit, uint32_t t
 
 } // namespace
 
-void send_unit_moved(MpObject* self, Unit* unit, int32_t mark) {
-	send_unit_message<UnitMovedMessage>(self, unit, static_cast<uint32_t>(mark));
+} // namespace civ3::net
+
+void civ3::MpObject::send_unit_moved(Unit* unit, int32_t mark) {
+	MpObject* self = this;
+	net::send_unit_message<net::UnitMovedMessage>(self, unit, static_cast<uint32_t>(mark));
 }
 
-void send_unit(MpObject* self, Unit* unit, int32_t mark) {
-	send_unit_message<UnitMessage>(self, unit, static_cast<uint32_t>(mark) + 10000);
+void civ3::MpObject::send_unit(Unit* unit, int32_t mark) {
+	MpObject* self = this;
+	net::send_unit_message<net::UnitMessage>(self, unit, static_cast<uint32_t>(mark) + 10000);
 }
 
-void send_city(MpObject* self, int32_t city, int32_t) {
-	if (!civ3::net::is_multiplayer_host() || game_type() != game_type_2) return;
-	CityMessage* message = heap_message<CityMessage>();
+void civ3::MpObject::send_city(int32_t city, int32_t) {
+	MpObject* self = this;
+	if (!civ3::net::is_multiplayer_host() || net::game_type() != net::game_type_2) return;
+	net::CityMessage* message = net::heap_message<net::CityMessage>();
 	if (message) message->city = city;
-	message->head.due_step = static_cast<uint32_t>(self->step) + static_cast<uint32_t>(due_after(self));
+	message->head.due_step = static_cast<uint32_t>(self->step) + static_cast<uint32_t>(net::due_after(self));
 	message->head.time = static_cast<uint32_t>(city) + 50000;
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_all)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_all)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 }
 
-void send_step(MpObject* self, int32_t time) {
+void civ3::MpObject::send_step(int32_t time) {
+	MpObject* self = this;
 	uint8_t line_storage[0x104]{};
-	if (!civ3::net::is_multiplayer_host() || game_type() != game_type_2) return;
-	MessageHead* message = &heap_message<StepMessage>()->head;
-	message->due_step = static_cast<uint32_t>(self->step) + static_cast<uint32_t>(due_after(self));
+	if (!civ3::net::is_multiplayer_host() || net::game_type() != net::game_type_2) return;
+	net::MessageHead* message = &net::heap_message<net::StepMessage>()->head;
+	message->due_step = static_cast<uint32_t>(self->step) + static_cast<uint32_t>(net::due_after(self));
 	message->time = static_cast<uint32_t>(time) + 999999;
-	NetQueue* queue = &self->queue;
+	net::NetQueue* queue = &self->queue;
 	queue->cursor = queue->head;
 	bool held_one = false;
-	for (MessageHead* at = queue_current(queue); at;) {
+	for (net::MessageHead* at = queue->NetQueue::current(); at;) {
 		if (held_one) break;
-		if (at->kind == MessageKind::step) held_one = true;
-		queue_next_of_kind(queue, MessageKind::step);
-		at = queue_current(queue);
+		if (at->kind == net::MessageKind::step) held_one = true;
+		queue->NetQueue::next_of_kind(net::MessageKind::step);
+		at = queue->NetQueue::current();
 	}
-	if (!held_one) civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_all)), message, static_cast<uint32_t>(guaranteed));
+	if (!held_one) civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_all)), message, static_cast<uint32_t>(net::guaranteed));
 	// The debugger's line, in the original's frame (0x00470b6e).
 	char* const line = reinterpret_cast<char*>(line_storage);
-	const int32_t interval = due_after(self);
+	const int32_t interval = net::due_after(self);
 	crt::format(line, ::source_literals::str_faction_upkeep.ptr(), self->step, interval, self->step + interval);
 	self->progress_from = self->step;
-	self->progress_to = self->step + due_after(self);
+	self->progress_to = self->step + net::due_after(self);
 	platform::process::debug_output(civ3::host_text(line));
 }
+
+namespace civ3::net {
 
 bool unit_needs_war(Unit* unit, int32_t player, bool hidden_too) {
 	const int32_t army = unit->army_type();
@@ -1071,28 +1167,31 @@ constexpr uint32_t pillage_command = 0x10000008, upgrade_command = 0x10000100;
 
 } // namespace
 
-void send_unit_command(MpObject* self, int32_t unit, uint32_t command) {
+} // namespace civ3::net
+
+void civ3::MpObject::send_unit_command(int32_t unit, uint32_t command) {
+	MpObject* self = this;
 	// The unit's action's place in the original's frame (0x004715d7), the
 	// frame's top.
-	if (!may_act(self)) return;
-	Unit* u = held_unit(unit);
+	if (!net::may_act(self)) return;
+	Unit* u = net::held_unit(unit);
 	if (!u || !u->can_perform_command(command)) return;
-	if (command == pillage_command) {
-		if (unit_needs_war(u, territory_under(u), false) &&
-		    !u->confirm_war(territory_under(u), true))
+	if (command == net::pillage_command) {
+		if (net::unit_needs_war(u, net::territory_under(u), false) &&
+		    !u->confirm_war(net::territory_under(u), true))
 			return;
-		UnitActionMessage action_storage{};
-		UnitActionMessage* action = &action_storage;
-		make_unit_action(action, u->id, 3, -1, uint8_t{0}, 4, -1, -1, uint8_t{0}, -1);
-		send_message_to_all(self, &action->head);
+		net::UnitActionMessage action_storage{};
+		net::UnitActionMessage* action = &action_storage;
+		action->UnitActionMessage::make(u->id, 3, -1, uint8_t{0}, 4, -1, -1, uint8_t{0}, -1);
+		self->MpObject::send_message_to_all(&action->head);
 		return;
 	}
-	if (command == upgrade_command &&
+	if (command == net::upgrade_command &&
 	    !the_main_screen().confirm_upgrade(find_unit(&the_unit_list(), unit)))
 		return;
 	const int32_t y = u->y, x = u->x;
-	UnitCommandMessage message_storage{};
-	UnitCommandMessage* message = make_message<UnitCommandMessage>(message_storage);
+	net::UnitCommandMessage message_storage{};
+	net::UnitCommandMessage* message = make_message<net::UnitCommandMessage>(message_storage);
 	message->command = command;
 	message->player = civ3::screen_player();
 	message->unit = unit;
@@ -1101,14 +1200,15 @@ void send_unit_command(MpObject* self, int32_t unit, uint32_t command) {
 	send(self, message);
 }
 
-void send_bombard(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t flag_b) {
-	if (!may_act(self)) return;
-	if (Unit* u = held_unit(unit)) {
-		const int32_t holder = strike_holder(u, x, y);
-		if (holder != -1 && !holder_war_confirmed(u, holder)) return;
+void civ3::MpObject::send_bombard(int32_t unit, int32_t x, int32_t y, uint8_t flag_b) {
+	MpObject* self = this;
+	if (!net::may_act(self)) return;
+	if (Unit* u = net::held_unit(unit)) {
+		const int32_t holder = net::strike_holder(u, x, y);
+		if (holder != -1 && !net::holder_war_confirmed(u, holder)) return;
 	}
-	UnitActionMessage message_storage{};
-	UnitActionMessage* message = make_message<UnitActionMessage>(message_storage);
+	net::UnitActionMessage message_storage{};
+	net::UnitActionMessage* message = make_message<net::UnitActionMessage>(message_storage);
 	message->unit = unit;
 	message->unknown_34 = 3;
 	message->other = -1;
@@ -1122,10 +1222,11 @@ void send_bombard(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t fl
 	send(&the_mp_object(), message);
 }
 
-void send_join(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t kind_of_join, uint8_t control) {
+void civ3::MpObject::send_join(int32_t unit, int32_t x, int32_t y, uint8_t kind_of_join, uint8_t control) {
+	MpObject* self = this;
 	// The holders' place in the original's frame (0x0047359f).
-	if (!may_act(self)) return;
-	Unit* u = held_unit(unit);
+	if (!net::may_act(self)) return;
+	Unit* u = net::held_unit(unit);
 	if (!u) return;
 	const int32_t direction = the_map().neighbor_index(u->x, u->y, x, y, 9);
 	if (direction != -1) {
@@ -1135,8 +1236,8 @@ void send_join(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t kind_
 		if (!u->confirm_war(holders->holder, true)) return;
 	}
 	const int32_t from_y = u->y, from_x = u->x;
-	JoinMessage message_storage{};
-	JoinMessage* message = make_message<JoinMessage>(message_storage);
+	net::JoinMessage message_storage{};
+	net::JoinMessage* message = make_message<net::JoinMessage>(message_storage);
 	message->unit = unit;
 	message->air = kind_of_join;
 	message->y = from_y;
@@ -1147,20 +1248,21 @@ void send_join(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t kind_
 	send(self, message);
 }
 
-void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t action) {
-	if (!may_act(self)) return;
-	if (Unit* u = held_unit(unit)) {
+void civ3::MpObject::send_air_action(int32_t unit, int32_t x, int32_t y, int32_t action) {
+	MpObject* self = this;
+	if (!net::may_act(self)) return;
+	if (Unit* u = net::held_unit(unit)) {
 		switch (action) {
 		case 1: case 6: {
-			const int32_t holder = strike_holder(u, x, y);
-			if (holder != -1 && !holder_war_confirmed(u, holder)) return;
+			const int32_t holder = net::strike_holder(u, x, y);
+			if (holder != -1 && !net::holder_war_confirmed(u, holder)) return;
 			if (u->has_ability(biq::UnitType::nuclear) && !u->prepare_nuke(x, y))
 				return;
 			break;
 		}
 		case 5: case 7: {
 			const int32_t owner = map::city_owner_at(x, y);
-			if (owner != -1 && !holder_war_confirmed(u, owner)) return;
+			if (owner != -1 && !net::holder_war_confirmed(u, owner)) return;
 			break;
 		}
 		default: break;
@@ -1169,8 +1271,8 @@ void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t
 	// The unit looked up anew, as none where the list lacks it (0x00473a25).
 	Unit* u = find_unit(&the_unit_list(), unit);
 	const int32_t from_y = u->y, from_x = u->x;
-	AirActionMessage message_storage{};
-	AirActionMessage* message = make_message<AirActionMessage>(message_storage);
+	net::AirActionMessage message_storage{};
+	net::AirActionMessage* message = make_message<net::AirActionMessage>(message_storage);
 	message->x = x;
 	message->unit = unit;
 	message->y = y;
@@ -1180,15 +1282,18 @@ void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t
 	send(self, message);
 }
 
-void send_deal(MpObject* self, int32_t player, int32_t other, const int32_t* theirs, const int32_t* ours) {
-	DealMessage message_storage{};
-	DealMessage* message = make_message<DealMessage>(message_storage);
+void civ3::MpObject::send_deal(int32_t player, int32_t other, const int32_t* theirs, const int32_t* ours) {
+	MpObject* self = this;
+	net::DealMessage message_storage{};
+	net::DealMessage* message = make_message<net::DealMessage>(message_storage);
 	message->player = player;
 	message->other = other;
-	copy_dwords(message->ours, ours, std::size(message->ours));
-	copy_dwords(message->theirs, theirs, std::size(message->theirs));
+	net::copy_dwords(message->ours, ours, std::size(message->ours));
+	net::copy_dwords(message->theirs, theirs, std::size(message->theirs));
 	send(self, message);
 }
+
+namespace civ3::net {
 
 namespace {
 
@@ -1207,19 +1312,22 @@ bool alliances_at_war(int32_t other) {
 
 } // namespace
 
-void send_audience(MpObject* self, int32_t asker, int32_t asked) {
+} // namespace civ3::net
+
+void civ3::MpObject::send_audience(int32_t asker, int32_t asked) {
+	MpObject* self = this;
 	if (self->step - self->progress_from <= 2) return;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	if (!self->in_audience && (!setup->has_alliances() || !alliances_at_war(asked))) {
-		AudienceMessage message_storage{};
-		AudienceMessage* message = make_message<AudienceMessage>(message_storage);
+	if (!self->in_audience && (!setup->has_alliances() || !net::alliances_at_war(asked))) {
+		net::AudienceMessage message_storage{};
+		net::AudienceMessage* message = make_message<net::AudienceMessage>(message_storage);
 		message->asked = asked;
 		message->asker = asker;
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(asked))), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(asked))), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 		self->in_audience = 1;
 		return;
 	}
-	if (!setup->has_alliances() || !alliances_at_war(asked)) return;
+	if (!setup->has_alliances() || !net::alliances_at_war(asked)) return;
 	// The refusal: the screen player's leader's title and the asked's formal
 	// name, in the game's popup (MP_DIPLOREJECT).
 	Player* me = civ3::player(civ3::screen_player());
@@ -1232,6 +1340,4 @@ void send_audience(MpObject* self, int32_t asker, int32_t asked) {
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);
 	popup->show(0, 0);
 }
-
-} // namespace civ3::net
 

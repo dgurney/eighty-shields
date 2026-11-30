@@ -1306,7 +1306,7 @@ void set_rate(Form* self, int32_t delta, bool science) {
 	if (delta < 1) {
 		const int32_t down = -delta != now && now <= -delta ? now : -delta;
 		if (network) {
-			net::send_rate_change(&the_mp_object(), -down, science);
+			the_mp_object().MpObject::send_rate_change(-down, science);
 		} else {
 			rate() = rate() - down;
 			economy();
@@ -1317,7 +1317,7 @@ void set_rate(Form* self, int32_t delta, bool science) {
 	} else {
 		if (cap < now + delta) delta = cap - now;
 		if (network) {
-			net::send_rate_change(&the_mp_object(), delta, science);
+			the_mp_object().MpObject::send_rate_change(delta, science);
 		} else {
 			rate() = rate() + delta;
 			economy();

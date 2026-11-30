@@ -631,9 +631,9 @@ void unpack_jaimo() {
 	if (civ3::crt::_access(::source_literals::str_jaimo_zip.ptr(), 4) != -1) return;
 	temp->name[0] = 0;
 	const char* const file =
-		civ3::save::decompress_file(temp, ::source_literals::str_civ3xinf_dat.ptr(), nullptr);
+		temp->TempFile::decompress_file(::source_literals::str_civ3xinf_dat.ptr(), nullptr);
 	platform::file::rename(civ3::cstr::view(file), ::source_literals::str_jaimo_zip.get());
-	civ3::save::temp_file_destruct(temp);
+	temp->TempFile::destruct();
 }
 
 } // namespace

@@ -98,7 +98,6 @@ bool civ3::Scenario::type_art_path(int32_t type, int32_t era, char* output, int3
 	// entry esp.
 	UnitType* t = &s->unit_types[type];
 	char* const out_at = output;
-	namespace unit_type = civ3::biq::unit_type;
 	const char* folder = nullptr;
 	if (t->has_ability(UnitType::king) || t->has_ability(UnitType::flag_unit)) {
 		folder = holiday_today();
@@ -149,7 +148,6 @@ bool civ3::Scenario::animation_path(Unit* u, int32_t era, char* output, int32_t)
 	Scenario* s = this;
 	UnitType* t = &s->unit_types[u->type];
 	char* const out_at = output;
-	namespace unit_type = civ3::biq::unit_type;
 	const char* folder = nullptr;
 	if (t->has_ability(UnitType::king) || t->has_ability(UnitType::flag_unit)) {
 		folder = holiday_today();

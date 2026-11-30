@@ -135,7 +135,7 @@ double civ3::Demographics::population(int32_t* rank) {
 		const double size = static_cast<float>(city->population.size);
 		const int32_t factor = static_cast<int32_t>(
 		    static_cast<uint32_t>(player(city->owner)->food_cost_factor(false)));
-		if (!factor) divide_error("demographics_population");
+		if (!factor) divide_error("Demographics::population");
 		const int32_t stored = static_cast<int32_t>(static_cast<uint32_t>(city->food) * 10000u) / factor;
 		float& v = people[city->owner];
 		v = static_cast<float>(static_cast<double>(stored) + (size + 1.0) * size * 0.5 * 10000.0 + v);

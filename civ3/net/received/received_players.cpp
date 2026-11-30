@@ -27,21 +27,23 @@ bool in_game(Player* p) { return (the_game().player_bits >> (static_cast<uint32_
 
 } // namespace
 
-void receive_preferences(MpObject*, PreferencesMessage* message) {
+} // namespace civ3::net
+
+void civ3::MpObject::receive_preferences(net::PreferencesMessage* message) {
 	player(message->player)->repeat_unit_production = message->set;
 }
 
-void receive_research(MpObject*, ResearchMessage* message) {
+void civ3::MpObject::receive_research(net::ResearchMessage* message) {
 	player(message->player)->research_bulbs = message->bulbs;
 }
 
-void receive_diplomacy(MpObject*, DiplomacyMessage* message) {
+void civ3::MpObject::receive_diplomacy(net::DiplomacyMessage* message) {
 	uint32_t& contact = player(message->player)->contact[message->other];
 	if (message->clear) contact &= ~message->bits;
 	else contact |= message->bits;
 }
 
-void receive_palace(MpObject*, PalaceMessage* message) {
+void civ3::MpObject::receive_palace(net::PalaceMessage* message) {
 	Palace* palace = &the_palaces()[message->player];
 	palace->levels_built = message->levels_built;
 	palace->achievements = message->achievements;
@@ -50,15 +52,15 @@ void receive_palace(MpObject*, PalaceMessage* message) {
 	for (uint32_t k = 0; k < 32; ++k) palace->parts[k] = message->parts[k];
 }
 
-void receive_unit_status(MpObject*, UnitStatusMessage* message) {
+void civ3::MpObject::receive_unit_status(net::UnitStatusMessage* message) {
 	Unit* unit = find_unit(&the_unit_list(), message->unit);
 	if (unit) unit->status |= message->bits;
 }
 
-void receive_contacts(MpObject*, ContactsMessage* message) {
+void civ3::MpObject::receive_contacts(net::ContactsMessage* message) {
 	// Each dword cleared and then or'ed with the message's, which sets it.
-	for (uint32_t p = 0; p < ContactsMessage::taken; ++p) {
-		for (uint32_t k = 0; k < ContactsMessage::taken; ++k) {
+	for (uint32_t p = 0; p < net::ContactsMessage::taken; ++p) {
+		for (uint32_t k = 0; k < net::ContactsMessage::taken; ++k) {
 			uint32_t& contact = player(p)->contact[k];
 			contact = 0;
 			contact |= message->contact[p][k];
@@ -66,12 +68,12 @@ void receive_contacts(MpObject*, ContactsMessage* message) {
 	}
 }
 
-void receive_abandon_city(MpObject*, AbandonCityMessage* message) {
-	MpAbandons* abandons = &the_mp_abandons();
+void civ3::MpObject::receive_abandon_city(net::AbandonCityMessage* message) {
+	net::MpAbandons* abandons = &net::the_mp_abandons();
 	const int32_t id = message->city;
-	for (uint32_t k = 0; k < MpAbandons::count; ++k)
+	for (uint32_t k = 0; k < net::MpAbandons::count; ++k)
 		if (abandons->city[k] == id) return;
-	for (uint32_t k = 0; k < MpAbandons::count; ++k) {
+	for (uint32_t k = 0; k < net::MpAbandons::count; ++k) {
 		if (abandons->city[k] != -1) continue;
 		abandons->city[k] = id;
 		abandons->player[k] = message->player;
@@ -89,39 +91,39 @@ void receive_abandon_city(MpObject*, AbandonCityMessage* message) {
 	}
 }
 
-void receive_request_end(MpObject* self, MessageHead*) {
+void civ3::MpObject::receive_request_end(net::MessageHead*) {
+	MpObject* self = this;
 	if (self->end_requested) return;
 	self->end_requested = 1;
 	victory::check(true);
 }
 
-void receive_run_game(MpObject*, RunGameMessage* message) {
+void civ3::MpObject::receive_run_game(net::RunGameMessage* message) {
 	player(message->player)->run_unit_orders(false);
 }
 
-void receive_wake_transported(MpObject*, WakeTransportedMessage* message) {
+void civ3::MpObject::receive_wake_transported(net::WakeTransportedMessage* message) {
 	const int32_t id = message->transport;
 	if (find_unit(&the_unit_list(), id)) the_main_screen().wake_transported(id);
 }
 
-void receive_check_elimination(MpObject* self, CheckEliminationMessage* message) {
-	if (!in_game(player(message->player))) return;
+void civ3::MpObject::receive_check_elimination(net::CheckEliminationMessage* message) {
+	MpObject* self = this;
+	if (!net::in_game(player(message->player))) return;
 	self->elimination_step = self->step;
 	player(message->player)->check_elimination(-1, 0, true);
 }
 
-void receive_queue_add(MpObject*, QueueAddMessage* message) {
+void civ3::MpObject::receive_queue_add(net::QueueAddMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
 	if (city) city->queue_add(message->type, message->id, message->index, true);
 }
 
-void receive_landmass_rally(MpObject*, LandmassRallyMessage* message) {
+void civ3::MpObject::receive_landmass_rally(net::LandmassRallyMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
 	if (!city) return;
 	city->set_landmass_rally(message->x, message->y);
 }
-
-} // namespace civ3::net
 
 void civ3::MainScreen::set_debug_unit(int32_t player, int32_t type, int32_t experience) {
 	MainScreen* self = this;

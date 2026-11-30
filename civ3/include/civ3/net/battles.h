@@ -26,6 +26,9 @@ struct DespawnMessage {
 	uint8_t keep_landmass_too;         // 0x3b
 	CIV3_FIELDS(head, unit, player, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too)
 	static constexpr MessageKind kind = MessageKind::despawn;
+
+	// (0x0047aa60, mp_make_despawn)
+	DespawnMessage* make(int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too);
 };
 static_assert(offsetof(DespawnMessage, count_loss) == 0x38);
 static_assert(offsetof(DespawnMessage, keep_landmass_too) == 0x3b);
@@ -43,32 +46,12 @@ struct CaptureMessage {
 	int32_t y;                         // 0x40
 	CIV3_FIELDS(head, player, unit, direction, x, y)
 	static constexpr MessageKind kind = MessageKind::capture;
+
+	// (0x0047aaa0, mp_make_capture)
+	CaptureMessage* make(int32_t player, int32_t unit, int32_t direction, int32_t x, int32_t y);
 };
 static_assert(offsetof(CaptureMessage, y) == 0x40);
 static_assert(sizeof(CaptureMessage) == 0x44);
-
-// (0x00469b70, mp_fight) The battles of the waiting attacks, once a step
-// unless `again`: none while the animations play or without the buffer of
-// battle tiles. Each attacker alive whose opponent is on the map, where no
-// battle of this round has been fought on its tile or the tile it attacks,
-// fights (fighter_fight); a won battle that leaves the tile moves the unit
-// in on the host (a capture message), and both units end their battle. Then
-// every attack whose units are ready or dead is taken off the list: their
-// battle ends, the living are sent as moved and the dead as despawned by the
-// machines that play them. Whether a battle was fought; true where the
-// battles could not run at all.
-bool fight_attacks(MpObject* self, bool again);
-// (0x0046bf10, mp_play_animations) The queued animations and moves played in
-// the order of their times, while the network object's `animating` holds off
-// the cities' events: first the main screen's network tick and the waiting
-// attacks' animations, then each entry once, an animation by its kind or its
-// action (an attack's, an interception's message), its end sent to the other
-// machines where this one plays its unit, and a move by unit_animate_move,
-// its unit put at the tile it moves to; a unit no longer queued and off its
-// tile's centre, or of another animation than none or idle, slides back
-// there (unit_animate_battle_move, 0x0046cd74). A move queued meanwhile
-// starts both queues again.
-void play_animations(MpObject* self);
 
 } // namespace civ3::net
 

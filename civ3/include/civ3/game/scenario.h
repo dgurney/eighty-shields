@@ -42,6 +42,21 @@ struct BiqVersion {
 	FixedString<640> description;      // 0x014
 	FixedString<64> title;             // 0x294
 	CIV3_FIELDS(unread, unknown_4, unknown_8, major, minor, description, title)
+
+	// VER#'s record reset: none of it read, the version 12.8, an empty
+	// description and title (unknown_4 is left as it is).
+	void reset();
+	// VER#'s record from `file`: its length, then each field while what is left
+	// of it holds the field (after the first, with exactly 4 left, the major
+	// version rather than the next field), and a seek past the rest.
+	void read(CrtFile* file);
+	// VER#'s record to `file`: its length, its fields after it, and then the
+	// length again, at its place, as the sum of what fwrite wrote of them
+	// (writer.h). Returns fseek's result.
+	int32_t write(CrtFile* file);
+
+	// VER#'s title (0x0059b5a0), as strncpy keeps its first 63 bytes.
+	void set_title(const char* title);
 };
 static_assert(offsetof(BiqVersion, unknown_4) == 0x004);
 static_assert(offsetof(BiqVersion, unknown_8) == 0x008);

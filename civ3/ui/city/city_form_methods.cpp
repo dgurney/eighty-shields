@@ -316,7 +316,7 @@ void civ3::CityForm::queue_set(int32_t type, int32_t id, int32_t row, uint32_t a
 	// (CityForm::queue_changed).
 	if (civ3::net::is_multiplayer()) {
 		const int32_t selected = ui::list_part(&self->queue_list)->selected;
-		net::send_queue_set(&the_mp_object(), city, type, id, row, add, selected);
+		the_mp_object().MpObject::send_queue_set(city, type, id, row, add, selected);
 		return;
 	}
 	static_cast<::civ3::Window*>(ui::queue_list_form(self))->close();
@@ -417,7 +417,7 @@ void civ3::CityForm::choose_order(int32_t id) {
 	// An improvement the city has queued or builds is not chosen again.
 	if (ui::chosen_type(self) == City::improvement && ui::queued_or_built(static_cast<City*>(self->city), id)) return;
 	if (civ3::net::is_multiplayer()) {
-		net::send_production(&the_mp_object(), static_cast<City*>(self->city), ui::chosen_type(self), id);
+		the_mp_object().MpObject::send_production(static_cast<City*>(self->city), ui::chosen_type(self), id);
 		self->adding_to_queue = 0;
 		return;
 	}
@@ -1013,7 +1013,7 @@ void civ3::CityForm::draw_header(int32_t x, int32_t y) {
 	append(::civ3::source_literals::str_space.ptr());
 	const int32_t size = city()->population.size;
 	const int32_t food = city()->food * 10000;
-	if (cost_factor == 0 || (cost_factor == -1 && food == INT32_MIN)) divide_error("city_form_draw_header");
+	if (cost_factor == 0 || (cost_factor == -1 && food == INT32_MIN)) divide_error("CityForm::draw_header");
 	const uint32_t people = static_cast<uint32_t>(size * (size + 1) / 2 * 10000) + static_cast<uint32_t>(food / cost_factor);
 	civ3::crt::format(population_digits.ptr(), ::source_literals::str_unsigned.ptr(), static_cast<unsigned long>(people));
 	std::string digits(population_digits.view());

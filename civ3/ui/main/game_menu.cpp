@@ -186,7 +186,7 @@ switch (item) {
 	case 4: return (civ3::the_main_screen().retire(), 0u);
 	case 5:
 		if (civ3::net::is_multiplayer()) {
-			civ3::net::save_game(&civ3::the_mp_object());
+			civ3::the_mp_object().MpObject::save_game();
 			return 0u;
 		}
 		if (!game->is_pbem) return (civ3::save::save_game_dialog(), 0u);

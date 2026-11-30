@@ -31,48 +31,23 @@
 
 namespace jgl::surface {
 
-// The accessors.
-uint8_t* pixel(Surface* s, int32_t x, int32_t y);
-uint8_t* lock(Surface* s);
-int32_t unlock(Surface* s, int32_t count);
-uint8_t* pixel_sized(Surface* s, int32_t x, int32_t y);
-uint8_t* lock_sized(Surface* s);
-uint32_t clear_colour(Surface* s);
-uint32_t reset_clip(Surface* s);
-Rect* get_clip(Surface* s, Rect* out);
-Rect* clip(Surface* s);
-Rect* get_bounds(Surface* s, Rect* out);
-Rect* bounds(Surface* s);
-int32_t width(Surface* s);
-int32_t height(Surface* s);
-int32_t pitch(Surface* s);
-SurfaceFormat* format(Surface* s);
-Palette* palette(Surface* s);
-
-// The drawing slots and their kernels.
-uint32_t fill(Surface* s, Rect* rect, int32_t colour);
+// The drawing slots' kernels.
 uint32_t fill_16(Surface* s, Rect* rect, int32_t colour);
 uint32_t fill_all_16(Surface* s, int32_t colour);
 uint32_t fill_row_16(uint8_t* to, uint32_t colour, int32_t count);
 uint32_t fill_8(Surface* s, Rect* rect, int32_t colour);
 uint32_t fill_all_8(Surface* s, int32_t colour);
-uint32_t line(Surface* s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour, uint32_t unused);
 civ3::Word line_16(Surface* s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
 civ3::Word hline_16(Surface* s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
 civ3::Word vline_16(Surface* s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
 civ3::Word line_8(Surface* s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
 civ3::Word hline_8(Surface* s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
 civ3::Word vline_8(Surface* s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
-uint32_t tint(Surface* s, Rect* rect, int32_t colour, int32_t percent);
 uint32_t tint_16(Surface* s, Rect* rect, int32_t colour, int32_t percent);
-uint32_t shade(Surface* s, Rect* rect, Surface* from, int32_t level, const uint16_t* table);
 uint32_t shade_16(Surface* s, Rect* rect, Surface* from, int32_t level, const uint16_t* table);
-uint32_t replace(Surface* s, Rect* rect, uint32_t from, uint32_t to);
 uint32_t replace_16(Surface* s, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t from, uint32_t to);
 uint32_t replace_8(Surface* s, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t from, uint32_t to);
-uint32_t remap(Surface* s, Rect* rect, const uint8_t* table);
 uint32_t remap_8(Surface* s, int32_t left, int32_t top, int32_t right, int32_t bottom, const uint8_t* table);
-uint32_t draw(Surface* s, Surface* onto, int32_t x, int32_t y);
 
 namespace {
 
@@ -118,11 +93,14 @@ template <class T> uint8_t* store(uint8_t* to, uint32_t v, uint32_t n) {
 }
 } // namespace
 
+} // namespace jgl::surface
+
 // Slot 0x0c: the address of the pixel at (x, y), locking the pixels once
 // more (slot 0x10), or null where x or y is past the bounds' width or height
 // or there are no pixels. Neither is tested against 0, and a size other than
 // 8, 16, 24 or 32 bits gives null with the lock taken.
-uint8_t* pixel(Surface* s, int32_t x, int32_t y) {
+uint8_t* jgl::Surface::pixel(int32_t x, int32_t y) {
+	Surface* s = this;
 	if (x >= static_cast<int32_t>(s->get_width())) return nullptr;
 	if (y >= static_cast<int32_t>(s->get_height())) return nullptr;
 	uint8_t* const pixels = s->lock_pixels();
@@ -139,7 +117,8 @@ uint8_t* pixel(Surface* s, int32_t x, int32_t y) {
 
 // Slot 0x10: its pixels, which it holds as locked, counting the lock where
 // there are some.
-uint8_t* lock(Surface* s) {
+uint8_t* jgl::Surface::lock_pixels() {
+	Surface* s = this;
 	uint8_t* const pixels = s->pixels;
 	s->locked = pixels;
 	if (pixels) s->locks += 1;
@@ -148,7 +127,8 @@ uint8_t* lock(Surface* s) {
 
 // Slot 0x24: `count` locks undone, and at none or fewer, the count and the
 // locked pixels cleared. The count, as it went.
-int32_t unlock(Surface* s, int32_t count) {
+int32_t jgl::Surface::do_unlock(int32_t count) {
+	Surface* s = this;
 	const int32_t left = s->locks - count;
 	s->locks = left;
 	if (left <= 0) {
@@ -159,45 +139,89 @@ int32_t unlock(Surface* s, int32_t count) {
 }
 
 // Slots 0x14 and 0x1c, for 8- and 16-bit pixels: slot 0x0c's.
-uint8_t* pixel_sized(Surface* s, int32_t x, int32_t y) {
+uint8_t* jgl::Surface::pixel8(int32_t x, int32_t y) {
+	Surface* s = this;
 	return s->pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 
 // Slots 0x18 and 0x20: slot 0x10's.
-uint8_t* lock_sized(Surface* s) { return s->lock_pixels(); }
+uint8_t* jgl::Surface::bits8() {
+	Surface* s = this;
+	return s->lock_pixels();
+}
 
 // Slot 0xc0: the colour that clears it.
-uint32_t clear_colour(Surface* s) { return s->clear_colour; }
+uint32_t jgl::Surface::get_clear_colour() {
+	Surface* s = this;
+	return s->clear_colour;
+}
 
 // Slot 0xc4: the clip its bounds, through slot 0x34.
-uint32_t reset_clip(Surface* s) { return s->set_clip(&s->bounds); }
+uint32_t jgl::Surface::reset_clip() {
+	Surface* s = this;
+	return s->set_clip(&s->bounds);
+}
 
 // Slots 0xc8 to 0xe8: its clip and bounds, copied out or where they are, the
 // bounds' width and height, its pitch, format and palette.
-Rect* get_clip(Surface* s, Rect* out) {
-	copy(out, &s->clip);
+jgl::Rect* jgl::Surface::do_get_clip(Rect* out) {
+	Surface* s = this;
+	surface::copy(out, &s->clip);
 	return out;
 }
-Rect* clip(Surface* s) { return &s->clip; }
-Rect* get_bounds(Surface* s, Rect* out) {
-	copy(out, &s->bounds);
+
+jgl::Rect* jgl::Surface::do_clip() {
+	Surface* s = this;
+	return &s->clip;
+}
+
+jgl::Rect* jgl::Surface::do_get_bounds(Rect* out) {
+	Surface* s = this;
+	surface::copy(out, &s->bounds);
 	return out;
 }
-Rect* bounds(Surface* s) { return &s->bounds; }
-int32_t width(Surface* s) { return s->bounds.right - s->bounds.left; }
-int32_t height(Surface* s) { return s->bounds.bottom - s->bounds.top; }
-int32_t pitch(Surface* s) { return s->pitch; }
-SurfaceFormat* format(Surface* s) { return reinterpret_cast<SurfaceFormat*>(&s->bits); }
-Palette* palette(Surface* s) { return s->palette; }
+
+jgl::Rect* jgl::Surface::do_bounds() {
+	Surface* s = this;
+	return &s->bounds;
+}
+
+int32_t jgl::Surface::do_width() {
+	Surface* s = this;
+	return s->bounds.right - s->bounds.left;
+}
+
+int32_t jgl::Surface::do_height() {
+	Surface* s = this;
+	return s->bounds.bottom - s->bounds.top;
+}
+
+int32_t jgl::Surface::do_pitch() {
+	Surface* s = this;
+	return s->pitch;
+}
+
+jgl::SurfaceFormat* jgl::Surface::do_format() {
+	Surface* s = this;
+	return reinterpret_cast<SurfaceFormat*>(&s->bits);
+}
+
+jgl::Palette* jgl::Surface::do_palette() {
+	Surface* s = this;
+	return s->palette;
+}
 
 // Slot 0x44: `rect`, or where it is null the whole surface, filled with
 // `colour`, by the pixel size; anything else is left.
-uint32_t fill(Surface* s, Rect* rect, int32_t colour) {
+uint32_t jgl::Surface::fill(Rect* rect, int32_t colour) {
+	Surface* s = this;
 	const int32_t bits = s->format()->bits;
-	if (bits == 8) fill_8(s, rect, colour);
-	else if (bits == 16) fill_16(s, rect, colour);
+	if (bits == 8) surface::fill_8(s, rect, colour);
+	else if (bits == 16) surface::fill_16(s, rect, colour);
 	return 0;
 }
+
+namespace jgl::surface {
 
 // The 16-bit fill of `rect` within the clip, or of the whole surface where
 // it is null.
@@ -307,16 +331,21 @@ uint32_t fill_all_8(Surface* s, int32_t colour) {
 	return s->unlock(1);
 }
 
+} // namespace jgl::surface
+
 // Slot 0x64: a line from (x0, y0) to (x1, y1), both ends drawn, by the
 // pixel size. The exe passes a sixth argument, 1, which nothing reads.
-uint32_t line(Surface* s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour, uint32_t) {
+uint32_t jgl::Surface::line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour, uint32_t) {
+	Surface* s = this;
 	const int32_t bits = s->format()->bits;
 	if (bits == 8)
-		line_8(s, x0, y0, x1, y1, colour);
+		surface::line_8(s, x0, y0, x1, y1, colour);
 	else if (bits == 16)
-		line_16(s, x0, y0, x1, y1, colour);
+		surface::line_16(s, x0, y0, x1, y1, colour);
 	return 0;
 }
+
+namespace jgl::surface {
 
 namespace {
 
@@ -617,13 +646,18 @@ civ3::Word vline_8(Surface* s, int32_t x, int32_t y0, int32_t y1, int32_t colour
 	return s->unlock(1);
 }
 
+} // namespace jgl::surface
+
 // Slot 0x48: the 16-bit pixels of `rect`, or of the bounds where it is
 // null, mixed with `colour`: `percent` of 100 of each pixel's channels
 // (0 to 100), the rest the colour's.
-uint32_t tint(Surface* s, Rect* rect, int32_t colour, int32_t percent) {
-	if (s->format()->bits != 16) return bad_bits;
-	return tint_16(s, rect, colour, percent);
+uint32_t jgl::Surface::tint(Rect* rect, int32_t colour, int32_t percent) {
+	Surface* s = this;
+	if (s->format()->bits != 16) return surface::bad_bits;
+	return surface::tint_16(s, rect, colour, percent);
 }
+
+namespace jgl::surface {
 
 namespace {
 
@@ -698,16 +732,21 @@ uint32_t tint_16(Surface* s, Rect* rect, int32_t colour, int32_t percent) {
 	return 0;
 }
 
+} // namespace jgl::surface
+
 // Slot 0x54: the 16-bit pixels of `rect` within the bounds through `table`,
 // at `level` of 100 (of 15 levels, the table's 32768 pixels each, the last
 // the pixels as they are); a pixel of RGB555's magenta takes the pixel of
 // `from` at the same place instead. Both surfaces' first pixels' locks
 // (slot 0x1c) are never undone, as the original leaves them.
-uint32_t shade(Surface* s, Rect* rect, Surface* from, int32_t level, const uint16_t* table) {
-	if (s->format()->bits != 16) return bad_bits;
-	if (from->format()->bits != 16) return bad_bits;
-	return shade_16(s, rect, from, level, table);
+uint32_t jgl::Surface::shade(Rect* rect, Surface* from, int32_t level, const uint16_t* table) {
+	Surface* s = this;
+	if (s->format()->bits != 16) return surface::bad_bits;
+	if (from->format()->bits != 16) return surface::bad_bits;
+	return surface::shade_16(s, rect, from, level, table);
 }
+
+namespace jgl::surface {
 
 uint32_t shade_16(Surface* s, Rect* rect, Surface* from, int32_t level, const uint16_t* table) {
 	const double scaled = (static_cast<double>(level) * static_cast<double>(0.01f)) * static_cast<double>(15.0f);
@@ -739,17 +778,22 @@ uint32_t shade_16(Surface* s, Rect* rect, Surface* from, int32_t level, const ui
 	return 0;
 }
 
+} // namespace jgl::surface
+
 // Slot 0x58: the pixels of `rect` within the clip that are `from` made `to`,
 // by the pixel size (their low byte for 8 bits, their low 16 bits for 16).
-uint32_t replace(Surface* s, Rect* rect, uint32_t from, uint32_t to) {
-	if (!rect) return no_argument;
+uint32_t jgl::Surface::replace_colour(Rect* rect, uint32_t from, uint32_t to) {
+	Surface* s = this;
+	if (!rect) return surface::no_argument;
 	const int32_t bits = s->format()->bits;
 	const int32_t x = rect->left, y = rect->top;
 	const int32_t w = rect->right - x, h = rect->bottom - y;
-	if (bits == 16) return replace_16(s, x, y, w, h, from, to);
-	if (bits == 8) return replace_8(s, x, y, w, h, from, to);
-	return bad_bits;
+	if (bits == 16) return surface::replace_16(s, x, y, w, h, from, to);
+	if (bits == 8) return surface::replace_8(s, x, y, w, h, from, to);
+	return surface::bad_bits;
 }
+
+namespace jgl::surface {
 
 uint32_t replace_16(Surface* s, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t from, uint32_t to) {
 	Rect r_storage{};
@@ -805,12 +849,17 @@ uint32_t replace_8(Surface* s, int32_t x, int32_t y, int32_t width, int32_t heig
 	return 0;
 }
 
+} // namespace jgl::surface
+
 // Slot 0x5c: the 8-bit pixels of `rect` within the clip through `table`, of
 // 256 bytes; a surface of another size is left.
-uint32_t remap(Surface* s, Rect* rect, const uint8_t* table) {
+uint32_t jgl::Surface::remap(Rect* rect, const uint8_t* table) {
+	Surface* s = this;
 	if (s->format()->bits != 8) return 0;
-	return remap_8(s, rect->left, rect->top, rect->right, rect->bottom, table);
+	return surface::remap_8(s, rect->left, rect->top, rect->right, rect->bottom, table);
 }
+
+namespace jgl::surface {
 
 uint32_t remap_8(Surface* s, int32_t left, int32_t top, int32_t right, int32_t bottom, const uint8_t* table) {
 	if (!table) return no_argument;
@@ -863,19 +912,20 @@ template <class Blit> uint32_t through_sprite(Surface* s, Blit blit) {
 	const uint32_t result = blit(sprite, palette);
 	s->unlock(1);
 	sprite->pixels = nullptr;
-	sprite::destruct(sprite);
+	sprite->Sprite::destruct();
 	return result;
 }
 
 } // namespace
 
+} // namespace jgl::surface
+
 // Slot 0x84: the surface drawn onto `onto` with its top left corner at (x,
 // y), but where it has its clear colour (sprite slot 0x44's draw).
-uint32_t draw(Surface* s, Surface* onto, int32_t x, int32_t y) {
-	return through_sprite(s, [&](Sprite* sprite, Palette* palette) {
-		return jgl::sprite::draw(sprite, onto, x, y, palette);
+uint32_t jgl::Surface::draw(Surface* onto, int32_t x, int32_t y) {
+	Surface* s = this;
+	return surface::through_sprite(s, [&](Sprite* sprite, Palette* palette) {
+		return sprite->Sprite::do_draw(onto, x, y, palette);
 	});
 }
-
-} // namespace jgl::surface
 

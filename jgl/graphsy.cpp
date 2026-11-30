@@ -21,41 +21,10 @@ Graphsy* get_object();
 Graphsy* construct(Graphsy* self);
 void* clear_copy_data(void* self);
 void destruct(Graphsy* self);
-Graphsy* delete_object(Graphsy* self, uint32_t flags);
-void release(Graphsy*);
-uint32_t init(Graphsy* self, EventSink* sink, const char* title, EngineSurface* screen, uint32_t icon);
-uint32_t shutdown(Graphsy* self);
-uint32_t show(Graphsy* self);
-uint32_t window(Graphsy* self);
-uint32_t instance(Graphsy* self);
-uint32_t place_window(Graphsy* self, int32_t x, int32_t y, int32_t width, int32_t height);
-int32_t pointer(Graphsy* self, int32_t* x, int32_t* y);
-uint32_t invalidate(Graphsy* self, Rect* rect);
-uint32_t window_rect(Graphsy* self, Rect* rect);
-uint32_t set_mode(Graphsy* self, int32_t width, int32_t height, int32_t bits);
-uint32_t set_mode_refresh(Graphsy* self, int32_t width, int32_t height, int32_t bits, uint32_t keep, int32_t wanted);
-uint32_t keep_mode(Graphsy* self, int32_t width, int32_t height, int32_t bits, uint32_t keep);
-GrowingArray* modes(Graphsy*);
-uint32_t change_mode(Graphsy* self, int32_t index);
-uint32_t switch_mode(Graphsy* self, uint32_t width, uint32_t height);
-uint32_t restore_mode(Graphsy* self);
-Font* new_font(Graphsy*, FontHolder* holder);
-Palette* new_palette(Graphsy*, PaletteHolder* holder);
-Surface* new_surface(Graphsy*, EngineSurface* holder, uint32_t);
-Sprite* new_sprite(Graphsy*, struct Sprite** holder, uint32_t);
-void delete_graphics_object(Graphsy*, Object* object);
-uint32_t present(Graphsy* self, Rect* rect);
-int32_t width(Graphsy* self);
-int32_t height(Graphsy* self);
-int32_t bits(Graphsy* self);
 uint32_t unimplemented_4(void*, uint32_t, uint32_t, uint32_t, uint32_t);
 void ignored_1(void*, uint32_t);
 uint32_t is_rgb565(void*);
-uint32_t fonts_begin(Graphsy*);
 uint32_t close_measuring_context();
-uint32_t fonts_end(Graphsy*);
-uint32_t set_palette(Graphsy*, PaletteHolder* first, PaletteHolder* second);
-uint32_t release_palette(Graphsy*);
 uint32_t set_global_palette(PaletteHolder* first, PaletteHolder* second);
 uint32_t release_global_palette();
 }
@@ -157,7 +126,8 @@ void* jgl::graphsy::clear_copy_data(void* self) {
 // `flags` (0x1003b360).
 void jgl::graphsy::destruct(Graphsy*) {}
 
-jgl::Graphsy* jgl::graphsy::delete_object(Graphsy* self, uint32_t flags) {
+jgl::Graphsy* jgl::Graphsy::do_delete_object(uint32_t flags) {
+	Graphsy* self = this;
 	jgl::graphsy::destruct(self);
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
@@ -165,7 +135,7 @@ jgl::Graphsy* jgl::graphsy::delete_object(Graphsy* self, uint32_t flags) {
 
 // Slot 0x0c, Release (0x1003b2c0): every jgl object still made deleted, then
 // the library object.
-void jgl::graphsy::release(Graphsy*) {
+void jgl::Graphsy::release() {
 	jgl::object::list_delete_all();
 	if (Graphsy* g = owned_graphsy()) g->delete_object(1);
 }
@@ -173,7 +143,8 @@ void jgl::graphsy::release(Graphsy*) {
 // Slot 0x04, Init (0x1003b400): the window, of the exe's event sink, titled
 // `title` (the original's shows the exe's icon resource `icon` too); then
 // the exe's screen surface made its size: 0.
-uint32_t jgl::graphsy::init(Graphsy* self, EventSink* sink, const char* title, EngineSurface* screen, uint32_t) {
+uint32_t jgl::Graphsy::initialize(EventSink* sink, const char* title, EngineSurface* screen, uint32_t) {
+	Graphsy* self = this;
 	self->instance = exe_image_base;
 	event_sink() = sink;
 	self->screen = screen;
@@ -181,13 +152,14 @@ uint32_t jgl::graphsy::init(Graphsy* self, EventSink* sink, const char* title, E
 	self->window = window_open;
 	self->width = opened.width;
 	self->height = opened.height;
-	self->bits = screen_bits;
+	self->bits = ::screen_bits;
 	screen->make(self->width, self->height, self->bits, 1);
 	return 0;
 }
 
 // Slot 0x08, Shutdown (0x1003b390): restore desktop mode, destroy window and screen.
-uint32_t jgl::graphsy::shutdown(Graphsy* self) {
+uint32_t jgl::Graphsy::do_shutdown() {
+	Graphsy* self = this;
 	restore(&self->desktop_mode);
 	if (self->window) {
 		platform::window::close();
@@ -202,23 +174,29 @@ uint32_t jgl::graphsy::shutdown(Graphsy* self) {
 }
 
 // Slot 0x10 (0x1003bea0): the window shown; whether it was.
-uint32_t jgl::graphsy::show(Graphsy*) {
+uint32_t jgl::Graphsy::start() {
 	return platform::window::show() ? 1 : 0;
 }
 
 // Slots 0x20 and 0x24 (0x1003be80, 0x1003be90): the window, and the exe's
 // module.
-uint32_t jgl::graphsy::window(Graphsy* self) { return self->window; }
-uint32_t jgl::graphsy::instance(Graphsy* self) { return self->instance; }
+uint32_t jgl::Graphsy::window_handle() {
+	Graphsy* self = this;
+	return self->window;
+}
+uint32_t jgl::Graphsy::instance_handle() {
+	Graphsy* self = this;
+	return self->instance;
+}
 
 // Slot 0x28 (0x1003bc10): the window moved to (x, y) and sized.
-uint32_t jgl::graphsy::place_window(Graphsy*, int32_t x, int32_t y, int32_t width, int32_t height) {
+uint32_t jgl::Graphsy::do_place_window(int32_t x, int32_t y, int32_t width, int32_t height) {
 	return platform::window::set_bounds({x, y, x + width, y + height}) ? 1 : 0;
 }
 
 // Slot 0x2c (0x1003bbd0): the pointer in the window's coordinates, written
 // to `x` and `y`; the original leaves y in eax.
-int32_t jgl::graphsy::pointer(Graphsy*, int32_t* x, int32_t* y) {
+int32_t jgl::Graphsy::pointer(int32_t* x, int32_t* y) {
 	const platform::window::Point p = platform::window::pointer();
 	(*x) = p.x;
 	(*y) = p.y;
@@ -227,7 +205,7 @@ int32_t jgl::graphsy::pointer(Graphsy*, int32_t* x, int32_t* y) {
 
 // Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for null) to be
 // painted, not erased.
-uint32_t jgl::graphsy::invalidate(Graphsy*, Rect* rect) {
+uint32_t jgl::Graphsy::invalidate_window(Rect* rect) {
 	const platform::Rect area = rect ? read_rect(rect) : platform::Rect{};
 	platform::window::invalidate(rect ? &area : nullptr);
 	return 1;
@@ -235,7 +213,7 @@ uint32_t jgl::graphsy::invalidate(Graphsy*, Rect* rect) {
 
 // Slot 0x38 (0x1003bb70): the window's rectangle in screen coordinates,
 // written to `rect`; 0 for no window.
-uint32_t jgl::graphsy::window_rect(Graphsy*, Rect* rect) {
+uint32_t jgl::Graphsy::do_window_rect(Rect* rect) {
 	const std::optional<platform::Rect> frame = platform::window::bounds();
 	if (!frame) return 0;
 	rect->left = frame->left;
@@ -248,7 +226,8 @@ uint32_t jgl::graphsy::window_rect(Graphsy*, Rect* rect) {
 // Slot 0x58 (0x1003b870): the display in the listed mode of the size and
 // bits with the highest refresh rate, but the first one found where a
 // higher one is above 75 Hz; 1 where none is listed.
-uint32_t jgl::graphsy::set_mode(Graphsy* self, int32_t width, int32_t height, int32_t bits) {
+uint32_t jgl::Graphsy::set_mode(int32_t width, int32_t height, int32_t bits) {
+	Graphsy* self = this;
 	GrowingArray* list = self->modes();
 	int32_t best = -1, best_frequency = -1;
 	for (int32_t i = 0, n = list->count; i < n; ++i) {
@@ -267,7 +246,8 @@ uint32_t jgl::graphsy::set_mode(Graphsy* self, int32_t width, int32_t height, in
 // Slot 0x5c (0x1003b900): where `keep`, slot 0x60's; else the display in the
 // listed mode of the size and bits at the refresh rate, or the highest one
 // listed where that is not; 1 where none is listed.
-uint32_t jgl::graphsy::set_mode_refresh(Graphsy* self, int32_t width, int32_t height, int32_t bits, uint32_t keep, int32_t wanted) {
+uint32_t jgl::Graphsy::do_set_mode_refresh(int32_t width, int32_t height, int32_t bits, uint32_t keep, int32_t wanted) {
+	Graphsy* self = this;
 	if (keep & 0xff) return self->keep_mode(width, height, bits, keep);
 	GrowingArray* list = self->modes();
 	int32_t best = -1, best_frequency = -1;
@@ -290,7 +270,8 @@ uint32_t jgl::graphsy::set_mode_refresh(Graphsy* self, int32_t width, int32_t he
 // Slot 0x60 (0x1003b810): where `keep`, the display kept as it is and the
 // screen surface made of the size and bits given; else slot 0x58's mode of
 // the size, at the screen's bits.
-uint32_t jgl::graphsy::keep_mode(Graphsy* self, int32_t width, int32_t height, int32_t bits, uint32_t keep) {
+uint32_t jgl::Graphsy::keep_mode(int32_t width, int32_t height, int32_t bits, uint32_t keep) {
+	Graphsy* self = this;
 	if (!(keep & 0xff))
 		return self->set_mode(width, height, self->bits);
 	self->width = width;
@@ -318,7 +299,7 @@ void* append(jgl::GrowingArray* a, uint32_t size) {
 }
 
 // Slot 0x68 (0x1003b560): the display's modes listed afresh.
-jgl::GrowingArray* jgl::graphsy::modes(Graphsy*) {
+jgl::GrowingArray* jgl::Graphsy::do_modes() {
 	GrowingArray* modes = &the_display_modes();
 	modes->count = 0;
 	for (const platform::display::Mode& m : platform::display::modes()) {
@@ -334,7 +315,8 @@ jgl::GrowingArray* jgl::graphsy::modes(Graphsy*) {
 
 // Slot 0x64 (0x1003b9e0): the current mode saved as the desktop's, the
 // display changed to listed mode `index`, and the screen made again.
-uint32_t jgl::graphsy::change_mode(Graphsy* self, int32_t index) {
+uint32_t jgl::Graphsy::change_mode(int32_t index) {
+	Graphsy* self = this;
 	save(&self->desktop_mode, platform::display::current_mode());
 	GrowingArray* list = &the_display_modes();
 	if (index >= list->count) return bad_index;
@@ -350,42 +332,44 @@ uint32_t jgl::graphsy::change_mode(Graphsy* self, int32_t index) {
 
 // Slot 0x6c (0x1003bc40): the current mode saved at +0x98, and the display
 // changed to (width, height) at its bits and refresh rate.
-uint32_t jgl::graphsy::switch_mode(Graphsy* self, uint32_t width, uint32_t height) {
+uint32_t jgl::Graphsy::do_switch_mode(uint32_t width, uint32_t height) {
+	Graphsy* self = this;
 	const platform::display::Mode current = platform::display::current_mode();
 	save(&self->saved_mode, current);
 	return platform::display::set_mode({width, height, current.bpp, current.hz}) ? 0 : mode_failed;
 }
 
 // Slot 0x70 (0x1003bcb0): the mode saved at +0x98 back: 0, or 2.
-uint32_t jgl::graphsy::restore_mode(Graphsy* self) {
+uint32_t jgl::Graphsy::restore_mode() {
+	Graphsy* self = this;
 	return restore(&self->saved_mode) ? 0 : mode_failed;
 }
 
 // Slots 0x74 to 0x80 (0x1003bf20, 0x1003bf80, 0x1003bff0, 0x1003c060): a
 // new font, palette, surface or sprite of `holder`, or null where the heap
 // has no room. The surface's and the sprite's second argument nothing reads.
-jgl::Font* jgl::graphsy::new_font(Graphsy*, FontHolder* holder) {
+jgl::Font* jgl::Graphsy::new_font(FontHolder* holder) {
 	Font* memory = static_cast<Font*>(jgl::crt::operator_new(sizeof(Font)));
 	return memory ? jgl::font::construct(memory, holder) : memory;
 }
 
-jgl::Palette* jgl::graphsy::new_palette(Graphsy*, PaletteHolder* holder) {
+jgl::Palette* jgl::Graphsy::new_palette(PaletteHolder* holder) {
 	Palette* memory = static_cast<Palette*>(jgl::crt::operator_new(sizeof(Palette)));
 	return memory ? jgl::palette::construct(memory, holder) : memory;
 }
 
-jgl::Surface* jgl::graphsy::new_surface(Graphsy*, EngineSurface* holder, uint32_t) {
+jgl::Surface* jgl::Graphsy::new_surface(EngineSurface* holder, uint32_t) {
 	Surface* memory = static_cast<Surface*>(jgl::crt::operator_new(sizeof(Surface)));
 	return memory ? jgl::surface::construct(memory, holder) : memory;
 }
 
-jgl::Sprite* jgl::graphsy::new_sprite(Graphsy*, struct Sprite** holder, uint32_t) {
+jgl::Sprite* jgl::Graphsy::new_sprite(struct Sprite** holder, uint32_t) {
 	Sprite* memory = static_cast<Sprite*>(jgl::crt::operator_new(sizeof(Sprite)));
 	return memory ? jgl::sprite::construct(memory, holder) : memory;
 }
 
 // Slots 0x88..0x94 (0x1003c0c0): delete a JGL graphics object via slot 0x00.
-void jgl::graphsy::delete_graphics_object(Graphsy*, Object* object) {
+void jgl::Graphsy::delete_graphics_object(Object* object) {
 	if (!object) return;
 	object->delete_object(1);
 }
@@ -394,7 +378,8 @@ void jgl::graphsy::delete_graphics_object(Graphsy*, Object* object) {
 // all of it for a null `rect`, else where `rect` meets its bounds, in the
 // global palette. Each copy to the window pays its modelled cost
 // (platform::surface::present).
-uint32_t jgl::graphsy::present(Graphsy* self, Rect* rect) {
+uint32_t jgl::Graphsy::do_present(Rect* rect) {
+	Graphsy* self = this;
 	Surface* surface = self->screen->jgl_surface;
 	const uint32_t source = surface->hold_dc();
 	surface->set_palette(global_palette_holder()->jgl_palette);
@@ -416,12 +401,21 @@ uint32_t jgl::graphsy::present(Graphsy* self, Rect* rect) {
 
 // Slots 0xa8 and 0xac (0x1003bee0, 0x1003bef0): the screen's width and
 // height.
-int32_t jgl::graphsy::width(Graphsy* self) { return self->width; }
-int32_t jgl::graphsy::height(Graphsy* self) { return self->height; }
+int32_t jgl::Graphsy::do_width() {
+	Graphsy* self = this;
+	return self->width;
+}
+int32_t jgl::Graphsy::do_height() {
+	Graphsy* self = this;
+	return self->height;
+}
 
 // Slot 0xb0 (0x1003bf00): the screen's bits, which the surface's create asks
 // for (0x10001868).
-int32_t jgl::graphsy::bits(Graphsy* self) { return self->bits; }
+int32_t jgl::Graphsy::screen_bits() {
+	Graphsy* self = this;
+	return self->bits;
+}
 
 // The vtable stubs that are actually called: 0x1003be40,
 // the surface's slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments
@@ -443,7 +437,7 @@ uint32_t jgl::graphsy::is_rgb565(void*) {
 // Slot 0xb8 (0x1003c130): the fonts' measuring context (0x10070f34) made
 // afresh: 0. The original's is a memory DC that fonts are measured in, 2
 // where none can be made; the platform measures fonts without one.
-uint32_t jgl::graphsy::fonts_begin(Graphsy*) {
+uint32_t jgl::Graphsy::initialize_fonts() {
 	jgl::graphsy::close_measuring_context();
 	fonts_measuring() = 1;
 	return 0;
@@ -457,14 +451,18 @@ uint32_t jgl::graphsy::close_measuring_context() {
 	return 1;
 }
 
-uint32_t jgl::graphsy::fonts_end(Graphsy*) { return jgl::graphsy::close_measuring_context(); }
+uint32_t jgl::Graphsy::fonts_end() {
+	return jgl::graphsy::close_measuring_context();
+}
 
 // Slots 0xc0 and 0xc4 (0x1003c150, 0x1003c170): the global palette made of
 // the two palette holders, and deleted.
-uint32_t jgl::graphsy::set_palette(Graphsy*, PaletteHolder* first, PaletteHolder* second) {
+uint32_t jgl::Graphsy::init_global_palette(PaletteHolder* first, PaletteHolder* second) {
 	return jgl::graphsy::set_global_palette(first, second);
 }
-uint32_t jgl::graphsy::release_palette(Graphsy*) { return jgl::graphsy::release_global_palette(); }
+uint32_t jgl::Graphsy::release_global_palette() {
+	return jgl::graphsy::release_global_palette();
+}
 
 // Global palette creation (0x1003d220): both holders' palettes made. The
 // original first makes a Windows palette of the system colours (ten at each

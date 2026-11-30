@@ -58,7 +58,7 @@ struct LatencyMessage {
 };
 static_assert(sizeof(LatencyMessage) == 0x38);
 
-// A chat (0x00472410, diplomacy_form_send_chat): the player, then the text
+// A chat (0x00472410, DiplomacyForm::send_chat): the player, then the text
 // to its NUL, which the poll gives the message log (0x00554050).
 struct ChatMessage {
 	MessageHead head;           // 0x00

@@ -6,13 +6,13 @@
 // over the main menu or the main map, and leaves every screen as a fresh
 // start at that size would: what the start-up places by the screen's size is
 // placed again by the original's own code where that only places things
-// (popup_set_owner, map_renderer_init, main_gui_place_boxes, map_view_lay_out
+// (popup_set_owner, MapRenderer::init, MainGui::place_boxes, MapView::lay_out
 // and the start-ups' placing halves); screen-sized forms are resized, not
 // made again, which would reset them and their children; what the start-up
 // placed around the screen's middle with code that also makes controls or
 // loads art is moved by the change of that middle's corner; and only what
 // the original itself makes again mid-game is made again (the command
-// buttons, as units_control_toggle makes them).
+// buttons, as MainGui::toggle_units_control makes them).
 //
 // Left alone: the Civilopedia's hit surface, screen-sized but read only
 // inside its fixed-size form; a unit's copy of the screen's size, which
@@ -49,7 +49,7 @@ namespace {
 constexpr uint32_t depth_bits = 16;
 
 // The window moved by (dx, dy), its frame's corner where it has one, else its
-// client area's, as window_move takes it.
+// client area's, as Window::move takes it.
 void shift(Window* window, int32_t dx, int32_t dy) {
 	const bool framed = window->style & Window::child;
 	const int32_t x = framed ? window->left : window->area_left;
@@ -65,8 +65,8 @@ template <class Box> void shift_box(Box box, int32_t dx, int32_t dy) {
 }
 
 // A frameless form over the whole screen given the new size as
-// window_create gives it to a new one: its client area and its surface, in
-// the windows' palette. window_resize would leave the palette out and paint
+// Form::create gives it to a new one: its client area and its surface, in
+// the windows' palette. Form::resize would leave the palette out and paint
 // the form, which a fresh start never asks of these (the diplomacy screen's
 // paint draws a partner who is not there).
 void resize(Form* form, uint32_t width, uint32_t height) {
@@ -149,7 +149,7 @@ void fit_main_gui(MainGui* gui, uint32_t width, uint32_t height) {
 	gui->lay_out_players_panel();
 	gui->players_expanded = expanded;
 	gui->toggle_hovered = hovered;
-	// As a game's start lays them out (main_gui_start, game_loop). A load
+	// As a game's start lays them out (MainGui::start, game_loop). A load
 	// in a game (views_steps) also draws them again, which a fresh start
 	// does not: the cities' marks would come out otherwise.
 	gui->navigator.lay_out(-1, -1, 1);
@@ -169,8 +169,8 @@ void fit_screens(uint32_t width, uint32_t height) {
 	// display left as it is.
 	engine::window_graphics()->keep_mode(width, height, depth_bits, 1);
 	// The host window's resize reaches the main screen's form through
-	// engine_sink_size, as the start-up's window_set_host does; the line
-	// renderer then takes the form's new surface, as main_screen_init does.
+	// WindowEventSink::set_size, as the start-up's window_set_host does; the line
+	// renderer then takes the form's new surface, as MainScreen::init does.
 	engine::window_graphics()->place_window(0, 0, width, height);
 	the_line_renderer().init(screen->surface());
 	popup_set_owner(static_cast<Window*>(screen), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height));
@@ -213,7 +213,7 @@ void screen_fit_on_map() {
 	MainGui* gui = static_cast<MainGui*>(&screen->main_gui);
 	fit_main_gui(gui, size->width, size->height);
 	engine::windows_update();
-	// The map and the interface drawn again, as main_screen_debug_start
+	// The map and the interface drawn again, as MainScreen::debug_start
 	// asks for them.
 	screen->scroll_to(middle_x - static_cast<int32_t>(size->width) / 2, middle_y - static_cast<int32_t>(size->height) / 2, 0, 1);
 	request_redraw();

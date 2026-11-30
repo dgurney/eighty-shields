@@ -86,8 +86,11 @@ void clear_list(TripleList* list) {
 
 } // namespace
 
-void mp_restart(MpObject* self) {
-	net::queue_clear(&self->queue);
+} // namespace civ3::net
+
+void civ3::MpObject::mp_restart() {
+	MpObject* self = this;
+	self->queue.NetQueue::clear();
 	the_mp_object().online_rand_noise = 0;
 	self->step = 0;
 	self->latency = 50;
@@ -105,7 +108,7 @@ void mp_restart(MpObject* self) {
 	self->turn_timer = 0;
 	the_mp_object().game_end_running = 0;
 	// The pending deal and its lists.
-	MpPendingDeal* deal = the_pending_deal();
+	net::MpPendingDeal* deal = net::the_pending_deal();
 	deal->open = 0;
 	deal->message = -1;
 	deal->arg = -1;
@@ -114,8 +117,8 @@ void mp_restart(MpObject* self) {
 	deal->meeting = 0;
 	deal->their_proposal = 0;
 	self->fighting = 0;
-	clear_list(&deal->our_offers);
-	clear_list(&deal->their_offers);
+	net::clear_list(&deal->our_offers);
+	net::clear_list(&deal->their_offers);
 	the_mp_object().we_have_not_accepted = 1;
 	the_mp_object().they_have_not_accepted = 1;
 	self->in_audience = 0;
@@ -125,15 +128,15 @@ void mp_restart(MpObject* self) {
 		self->draws[k] = -1;
 		self->go_replied_at[k] = 0;
 	}
-	std::memset(civ3::raw_bytes(&mp_tech_flags()), 0, 0x200);
+	std::memset(civ3::raw_bytes(&net::mp_tech_flags()), 0, 0x200);
 	std::memset(civ3::raw_bytes(&mp_city_flags()), 1, 0x200);
 	self->animation_queues.moves_changed = 0;
-	clear_queues(&self->animation_queues);
+	net::clear_queues(&self->animation_queues);
 	// By player (0 to 8): its turn not done, its mark, its drop and its
 	// meeting cleared.
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
-		the_meetings()->asked[k] = 0;
-		the_meetings()->kinds[k] = -1;
+		net::the_meetings()->asked[k] = 0;
+		net::the_meetings()->kinds[k] = -1;
 		the_mp_object().turn_done[k] = 0;
 		the_mp_object().player_marks[k] = 1;
 		self->dropped[k] = 0;
@@ -144,37 +147,36 @@ void mp_restart(MpObject* self) {
 		self->un_voted[k] = 0;
 	}
 	// Its low byte alone, as the original writes it.
-	the_meetings()->kinds[9] = static_cast<int32_t>(static_cast<uint32_t>(the_meetings()->kinds[9]) & ~0xffu);
+	net::the_meetings()->kinds[9] = static_cast<int32_t>(static_cast<uint32_t>(net::the_meetings()->kinds[9]) & ~0xffu);
 }
 
-void apply_resynch(MpObject* self, ResynchMessage* message) {
+void civ3::MpObject::apply_resynch(net::ResynchMessage* message) {
+	MpObject* self = this;
 	// The compressor's temporary file, which nothing names, so that its
 	// destructor removes nothing: where the original's frame has it.
 	TempFile temp_storage{};
 	TempFile* temp = &temp_storage;
 	save::temp_file_construct(temp);
 	const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
-	scenario_write_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
+	net::scenario_write_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
 	const uint32_t preferences = the_game().preferences;
 	const char* const save(::civ3::source_literals::str_resynch_save.ptr());
 	crt::remove(save);
 	// The original writes through the stream unchecked (0x00478f36).
 	CrtFile* const stream = crt::fopen(save, ::civ3::source_literals::str_wb.ptr());
-	crt::fwrite(&message->data, 1u, message->head.size - head_size, stream);
+	crt::fwrite(&message->data, 1u, message->head.size - net::head_size, stream);
 	crt::fclose(stream);
-	pump(self);
-	mp_restart(self);
+	self->MpObject::pump();
+	self->MpObject::mp_restart();
 	save::load_game_dialog(const_cast<char*>(save));
 	self->resynching = 0;
 	crt::remove(save);
 	turn_waiting() = 1;
 	civ3::the_main_screen().screen_player = static_cast<int32_t>(screen);
-	scenario_load_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
+	net::scenario_load_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
 	the_game().preferences = preferences;
 	map_view().update();
 	the_game().random.state = mp_setup::the_mp_setup().seed;
-	save::temp_file_destruct(temp);
+	temp->TempFile::destruct();
 }
-
-} // namespace civ3::net
 

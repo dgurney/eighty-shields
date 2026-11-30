@@ -118,10 +118,10 @@ struct MpSession : Form {
 	UiRect own_row;             // 0x6201c
 	// The screen's spots, as the set-up places them [what: each one's].
 	UiRect unknown_rects[5];    // 0x6202c
-	// The strip left of each slot's row (x 370 to 392, mp_session_run), where
+	// The strip left of each slot's row (x 370 to 392, MpSession::run_session), where
 	// a loaded game's or a scenario's player numbers are drawn
-	// (mp_session_draw_numbers) and whose clicks change a Computer's or a
-	// person's number (mp_session_left_up, mp_session_right_up).
+	// (MpSession::draw_numbers) and whose clicks change a Computer's or a
+	// person's number (MpSession::left_up, MpSession::on_right_up).
 	UiRect number_spots[8];     // 0x6207c
 	// The run's result: 0 left, 1 started, 2 to 5 kicked, cancelled, full
 	// and a bad version (front_end.cpp).
@@ -206,7 +206,7 @@ struct MpSession : Form {
 	static constexpr int32_t row_height = 0x23;
 
 	// (0x0048b7e0, mp_session_poll) The staging screen's tick while no game runs
-	// (game_popup_poll): the network's messages taken in (the layer's receive,
+	// (GamePopup::poll): the network's messages taken in (the layer's receive,
 	// 0x00495b00, which ends the tick where it says so), the slots' widgets of
 	// the machines gone closed, the screen drawn again every three seconds, and
 	// every five what is due to each machine sent (records, scenarios, the
@@ -326,7 +326,7 @@ struct MpSession : Form {
 	// the game's settings (0x0048ac90), with the players' and the defaults;
 	// the players' slots (0x0048b340, whose argument nothing reads): open,
 	// closed, the AI, and in a hotseat or e-mail game the record's leader or
-	// "Add Human Player". The turn timer's (0x0048aaf0) is net::session_make_speed_picker.
+	// "Add Human Player". The turn timer's (0x0048aaf0) is MpSession::make_speed_picker.
 	void fill_civs();
 	void fill_settings();
 	void fill_players(int32_t unused);
@@ -457,7 +457,7 @@ uint32_t mp_setup_screen(int32_t, int32_t);
 // locations by the sea, colours, a scenario's alliances and embassies.
 void mp_start_players();
 // The start's waiting popup's destructor (0x00495870): the game popup's, as
-// popup_destruct inlines its members. Only its deleting destructor and the
+// Popup::destruct inlines its members. Only its deleting destructor and the
 // start's unwinding call it; the start inlines its own (mp_setup_start.cpp).
 void mp_waiting_popup_destruct(GamePopup* self);
 // Its deleting destructor (0x00495a50), and its surface part's thunk

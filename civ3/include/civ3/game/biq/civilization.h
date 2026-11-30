@@ -143,6 +143,8 @@ struct Civilization : CivilizationBase {
 	uint32_t text_color(int32_t scheme);
 	int32_t player();
 	uint32_t in_play();
+
+	uint32_t get_traits();
 };
 
 } // namespace civ3::biq
@@ -151,6 +153,5 @@ namespace civ3::game {
 
 civ3::biq::Civilization* biq_civilization_construct(civ3::biq::Civilization* r);
 uint32_t biq_civilization_destruct(civ3::biq::Civilization* r);
-uint32_t civilization_get_traits(civ3::biq::Civilization* self);
 
 } // namespace civ3::game

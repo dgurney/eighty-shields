@@ -20,7 +20,7 @@ namespace civ3::net {
 template <class M> M* make_message(M& storage, MessageKind kind = M::kind) {
 	constexpr uint32_t size = sizeof storage;
 	M* message = &storage;
-	message_make(&message->head, kind, size, 0u, int32_t{to_all});
+	message->head.MessageHead::make(kind, size, 0u, int32_t{to_all});
 	return message;
 }
 
@@ -57,235 +57,23 @@ template <class M> void send(MpObject* self, M* message) {
 	send_to_all(self, &message->head);
 }
 
-// (0x00475ec0, mp_request_end) The request to end the game, a head alone,
-// which game_check_victory sends where the time limit is reached and the
-// end not yet agreed (civ3/game/victory.cpp).
-void request_end(MpObject* self);
-// (0x00472270, mp_send_hurry) The rush of the city with id `city` by the
-// screen player, for `reason` (city_hurry, civ3/game/city_hurry.cpp).
-void send_hurry(MpObject* self, int32_t city, int32_t reason);
-// (0x00474650, mp_send_unit_name) The unit with id `unit` named `name`,
-// which main_screen_name_unit sends in a network game for the name the
-// person entered, at most 0x38 characters.
-void send_unit_name(MpObject* self, int32_t unit, const char* name);
-// (0x00472c10, mp_send_clear_deal) The deal on the diplomacy screen's table
-// with `player` cleared [guess: kind 0x5e's handler, 0x004780f0, clears the
-// screen's offers]: a head alone, sent to the machine of `player`'s record
-// and then, made again, to this machine; whatever the game's steps. The
-// diplomacy screen's acceptance of a deal (0x0051c300) sends it.
-void send_clear_deal(MpObject* self, int32_t player);
-
 // The senders of one message each, made in the frame and sent to every
 // player as send_to_all, unless they say otherwise. Their arguments are the
 // message's fields (net/messages.h), and their callers are named there.
-
-// (0x00471a20, mp_unit_wake) The unit woken, where this machine's player
-// acts (may_act).
-void unit_wake(MpObject* self, Unit* unit);
-// (0x00471b10, mp_send_goto) The unit sent to (x, y), where this machine's
-// player acts and there is a unit.
-void send_goto(MpObject* self, Unit* unit, int32_t x, int32_t y);
-// (0x00471c20, mp_send_teleport) The unit teleported to (x, y) by the unit
-// `by`, or none, where this machine's player acts and there is a unit.
-void send_teleport(MpObject* self, Unit* unit, Unit* by, int32_t x, int32_t y);
-// (0x00471de0, mp_send_rate_change) The screen player's rate changed.
-void send_rate_change(MpObject* self, int32_t change, uint8_t science);
-// (0x00471eb0, mp_send_queue_set) The city's queue changed.
-void send_queue_set(MpObject* self, City* city, int32_t type, int32_t id, int32_t row, int32_t add, int32_t selected);
-// (0x004720b0, mp_send_city_name) The city named `name`.
-void send_city_name(MpObject* self, City* city, const char* name);
-// (0x00472190, mp_unit_set_state) The state of the unit with id `unit` set,
-// where this machine's player acts.
-void unit_set_state(MpObject* self, int32_t unit, int32_t state);
-// (0x00472340, mp_send_specialist_type)
-void send_specialist_type(MpObject* self, int32_t citizen, int32_t city, int32_t type);
-// (0x004728b0, mp_send_end_audience) The audience with `player` ended: sent
-// to the machine of `player` (mp_player::machine_of) and, where `here`,
-// made again and sent to this machine; whatever the game's steps.
-void send_end_audience(MpObject* self, int32_t player, bool here);
-// (0x00472c90, mp_send_espionage)
-void send_espionage(MpObject* self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost, int32_t mission, int32_t spy_kind);
-// (0x00472d80, mp_send_unit_target) The target of the unit with id `unit`,
-// where this machine's player acts.
-void send_unit_target(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t target);
-// (0x004731e0, mp_start_revolution)
-void start_revolution(MpObject* self, int32_t player);
-// (0x004732a0, mp_send_city_citizens)
-void send_city_citizens(MpObject* self, int32_t city, int32_t specialist, int32_t citizen, int32_t worker, uint8_t flag);
-// (0x00473380, mp_send_upgrade_all)
-void send_upgrade_all(MpObject* self, int32_t player, int32_t unit_type);
-// (0x00473450, mp_send_mobilization)
-void send_mobilization(MpObject* self, int32_t player, int32_t mobilized);
-// (0x004736b0, mp_send_leave_group) The unit with id `unit` left its group.
-void send_leave_group(MpObject* self, int32_t unit);
-// (0x004737c0, mp_send_governor) The governor's settings, copied from
-// `general` (14 dwords) and `production` (30).
-void send_governor(MpObject* self, int32_t city, int32_t player, const int32_t* general, const int32_t* production);
-// (0x00473b50, mp_send_relation)
-void send_relation(MpObject* self, int32_t from, int32_t to, int32_t which, int32_t value);
-// (0x00473c30, mp_send_end_deals)
-void send_end_deals(MpObject* self, int32_t player, int32_t other);
-// (0x00473d00, mp_send_war)
-void send_war(MpObject* self, int32_t player, int32_t other);
-// (0x00473ea0, mp_send_create_unit)
-void send_create_unit(MpObject* self, int32_t owner, int32_t type, int32_t experience, int32_t x, int32_t y);
-// (0x00473f80, mp_send_unit_action)
-void send_unit_action(MpObject* self, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target);
-// (0x00474080, mp_send_step_delay)
-void send_step_delay(MpObject* self, int32_t player);
-// (0x004743d0, mp_send_fortify_all) The units of the tile of the unit with
-// id `unit` fortified, where the unit list holds it (IdList::object, and
-// not the item base alone: 0x004743f4).
-void send_fortify_all(MpObject* self, int32_t unit);
-// (0x00474510, mp_send_wake_all) The units of its tile woken, so too.
-void send_wake_all(MpObject* self, int32_t unit);
-// (0x00474720, mp_send_city_rally)
-void send_city_rally(MpObject* self, int32_t city, int32_t x, int32_t y);
-// (0x004748c0, mp_send_defensive_bombard)
-void send_defensive_bombard(MpObject* self, int32_t bombarder, int32_t attacker);
-// (0x00474990, mp_send_nuke) The strike, its victims copied from
-// `victims` (8 dwords).
-void send_nuke(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t sdi, const int32_t* victims, int32_t roll);
-// (0x00474a90, mp_send_missile_tile)
-void send_missile_tile(MpObject* self, int32_t unit, int32_t x, int32_t y);
-// (0x00474b60, mp_send_missile_bombard)
-void send_missile_bombard(MpObject* self, int32_t unit, int32_t direction);
-// (0x00474c30, mp_send_interception)
-void send_interception(MpObject* self, int32_t interceptor, int32_t unit, int32_t x, int32_t y);
-// (0x00474d10, mp_send_air_bombard)
-void send_air_bombard(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t direction);
-// (0x00474df0, mp_send_expression) Sent to the machine of `other`, whatever
-// the game's steps.
-void send_expression(MpObject* self, int32_t player, int32_t other, int32_t expression);
-// (0x004750b0, mp_send_preferences)
-void send_preferences(MpObject* self, int32_t player, uint8_t checked);
-// (0x00475180, mp_send_wake_transported)
-void send_wake_transported(MpObject* self, int32_t unit);
-// (0x00475390, mp_send_research) The screen player's bulbs toward its research.
-void send_research(MpObject* self, int32_t bulbs);
-// (0x00475590, mp_send_check_elimination) Where the player is in the game
-// (Game::player_bits).
-void send_check_elimination(MpObject* self, int32_t player);
-// (0x00475670, mp_send_diplomacy)
-void send_diplomacy(MpObject* self, int32_t player, int32_t other, int32_t bits, uint8_t clear);
-// (0x00475750, mp_send_pillage)
-void send_pillage(MpObject* self, int32_t unit, uint8_t bombard, int32_t x, int32_t y, int32_t territory);
-// (0x00475940, mp_send_unit_experience)
-void send_unit_experience(MpObject* self, int32_t unit, int32_t experience);
-// (0x00475a60, mp_send_unit_status)
-void send_unit_status(MpObject* self, int32_t unit, int32_t flag);
-// (0x00475c20, mp_send_attack)
-void send_attack(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t attack_direction);
-// (0x00475d00, mp_send_end_deal_item)
-void send_end_deal_item(MpObject* self, int32_t player, int32_t other, int32_t item_kind, int32_t id, int32_t amount);
-// (0x00475de0, mp_send_drop_player) The time of the player's go reply of
-// the step 97 steps on, modulo 100, set to now (MpObject::go_replied_at),
-// and the message sent.
-void send_drop_player(MpObject* self, int32_t player);
-// (0x00475f70, mp_send_landmass_rally)
-void send_landmass_rally(MpObject* self, int32_t city, int32_t x, int32_t y);
-// (0x00476110, mp_send_rebase)
-void send_rebase(MpObject* self, int32_t unit, int32_t carrier);
 
 // The builders of a message that they are given (`this`), which the network
 // object's queue of animations makes on its stack and plays (0x0046bf10 and
 // 0x0046cf40), and mp_fight and mp_send_unit_command: each makes its head
 // and writes its fields, and returns it.
 
-// (0x0047a990, mp_make_bombard_tile)
-BombardTileMessage* make_bombard_tile(BombardTileMessage* m, int32_t unit, int32_t x, int32_t y, uint8_t shown, int32_t from_x, int32_t from_y);
-// (0x0047a9d0, mp_make_government)
-GovernmentMessage* make_government(GovernmentMessage* m, int32_t player, int32_t government);
-// (0x0047aa00, mp_make_unit_action)
-UnitActionMessage* make_unit_action(UnitActionMessage* m, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target);
-// (0x0047aa60, mp_make_despawn)
-DespawnMessage* make_despawn(DespawnMessage* m, int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too);
-// (0x0047aaa0, mp_make_capture)
-CaptureMessage* make_capture(CaptureMessage* m, int32_t player, int32_t unit, int32_t direction, int32_t x, int32_t y);
-
 // Whether this machine tells the others of what `player` does: its own
 // player's, and on the host the computer's players' (no person's in
 // Game::human_players), the test of mp_despawn (0x00474184..0x004741c3).
 bool speaks_for(int32_t player);
 
-// (0x00474140, mp_despawn) The unit with id `unit` despawned, where the unit
-// list holds it (and not the item base alone) and this machine speaks for
-// its owner.
-void despawn(MpObject* self, int32_t unit, int32_t killer, uint8_t count_loss, uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too);
-// (0x00475460, mp_unlock_technology) The tech unlocked, where this machine
-// speaks for the player: the tech's flag set (globals::mp_tech_flags) and
-// the message sent.
-void unlock_technology(MpObject* self, int32_t player, int32_t tech, uint8_t researched, uint8_t silent, uint8_t era_check);
-// (0x004742b0, mp_send_abandon_city) In a block of the heap, handled
-// `delay` steps after the others (its due step), and deleted after its send.
-void send_abandon_city(MpObject* self, int32_t city, int32_t player, int32_t delay);
-// (0x00474f20, mp_send_pause) The game paused or resumed by `player`, or -1
-// for none: where the game runs and the player has no pause left nothing is
-// sent, and where it runs and more than one person plays the player's era's
-// count loses one.
-void send_pause(MpObject* self, int32_t player);
-// (0x0046e3c0, mp_un_election) The United Nations' election called by the
-// host for an AI owner of the wonder (game_check_victory): its candidates,
-// the players in the game with the wonder or more than a quarter of the
-// land or of the citizens, and where that is one alone the most populous
-// other, sent to every player.
-void un_election(MpObject* self);
-// (0x00473040, mp_save_game) The host's order to save a network game, from
-// the game's menu: the file the save dialog chose, by its name alone as a
-// search of the current folder spells it, and a new GUID, sent to every
-// player with the time 0x4c80 in its head; each saves its own game under
-// them (no file goes with it).
-void save_game(MpObject* self);
-// (0x00470ee0, mp_send_build_city) The founding of a city by `unit`, which
-// mp_key_down sends for the build key: where this machine's player acts,
-// the unit's type can found cities, any war its tile's owner would need is
-// confirmed, no founding of the unit's is sent yet (Unit::founding_sent)
-// and the name is asked; it marks the unit.
-void send_build_city(MpObject* self, Unit* unit);
-// (0x00475240, mp_send_city_owner)
-void send_city_owner(MpObject* self, int32_t city, int32_t player);
-// (0x00471700, mp_send_end_turn) The screen player's turn ended, sent to
-// the host whatever the steps: where the player acts (in a game of type 0
-// always, of type 2 never, of the others in its turn), this machine waits
-// for no other and the last such message is more than two steps old. Its
-// turn is then over (MpObject::turn_begun), and in a game of type 1 the
-// main screen selects no unit.
-void send_end_turn(MpObject* self);
-// (0x00471fb0, mp_send_production) The city's production, where the person
-// confirms the switch (cities::confirm_production_switch).
-void send_production(MpObject* self, City* city, int32_t type, int32_t id);
-// (0x00471180, mp_send_battle) The unit's attack in `direction`, where this
-// machine's player acts, the unit is not moving and has moves left, and the
-// war that an attack there starts is confirmed; the main screen shows why
-// the move fails where it does (COMBATCONQUER and the others), and the
-// attack is sent all the same.
-void send_battle(MpObject* self, Unit* unit, int32_t direction);
-// (0x00471370, mp_send_capture) The unit's capture in `direction`, where it
-// has moves left and the war it starts is confirmed.
-void send_capture(MpObject* self, Unit* unit, int32_t direction);
-
 // The senders of a message in a block of the heap, in a game of type 2
 // alone, due as due_after gives it and timed by their own reckoning; a
 // message not sent stays in the heap, as the original's does.
-
-// (0x00470700, mp_send_unit_moved) The unit's move, timed by its id plus
-// `mark`, sent where its moves are not held (mp_moves_held) and this machine
-// speaks for its owner (its own, or on the host the computer's), and once the
-// game's first steps have run.
-void send_unit_moved(MpObject* self, Unit* unit, int32_t mark);
-// (0x004708b0, mp_send_unit) The same of a unit made [guess], timed by its id
-// plus `mark` plus 10000.
-void send_unit(MpObject* self, Unit* unit, int32_t mark);
-// (0x00470bd0, mp_send_city) The city's state, on the host alone, timed by
-// its id plus 50000, whatever the game's steps; the second argument is read
-// by nothing.
-void send_city(MpObject* self, int32_t city, int32_t unused);
-// (0x00470a60, mp_send_step) The host's step, timed by `time` plus 999999,
-// where no step's message is held already (the walk of the held messages
-// from the first, net_queue_next_of_kind); and the players' panel's bar set to run
-// from the step to its interval on (MpObject::progress_from, progress_to),
-// told to the debugger (str_faction_upkeep).
-void send_step(MpObject* self, int32_t time);
 
 // (0x005b5c20, unit_needs_war) Whether the unit's move into what `player`
 // holds starts a war: never for a unit of hidden nationality (by its type,
@@ -294,39 +82,6 @@ void send_step(MpObject* self, int32_t time);
 // (Player::at_war). Its first `false` leaves the upper bytes of eax as the
 // ability's test left them, which no caller reads.
 bool unit_needs_war(Unit* unit, int32_t player, bool hidden_too);
-
-// (0x004714c0, mp_send_unit_command) The command of the unit with id
-// `unit`, where this machine's player acts, the list holds the unit and it
-// can carry the command out. A pillage (0x10000008) goes as the unit's
-// action, a pillage's of the tile's owner where the war it starts is
-// confirmed (mp_make_unit_action, mp_send_to_all); an upgrade
-// (0x10000100) only where the person confirms it.
-void send_unit_command(MpObject* self, int32_t unit, uint32_t command);
-// (0x00472ec0, mp_send_bombard) The bombard of (x, y) by the unit with id
-// `unit`, as the unit's action, where this machine's player acts: where the
-// list holds the unit and a city's owner there (or, without one, the
-// occupier) is one it must declare war on, only once the war is confirmed.
-void send_bombard(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t flag_b);
-// (0x00473520, mp_send_join) The unit with id `unit` joining at (x, y),
-// where this machine's player acts and the list holds it; a step into a
-// neighbour's tile only where the war it starts is confirmed.
-void send_join(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t kind_of_join, uint8_t control);
-// (0x004738f0, mp_send_air_action) The air unit's action at (x, y), where
-// this machine's player acts: a bombing (1) or recon (6) only where the war
-// against the city's owner there, or the occupier, is confirmed and a
-// nuclear unit's strike prepared (units::prepare_nuke); a drop or patrol (5,
-// 7) where the city's owner's is; the others as they are.
-void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t action);
-
-// (0x00472a90, mp_send_deal) The trade agreed with `other`, its items copied
-// from `ours` and `theirs` (0x264 of three dwords each).
-void send_deal(MpObject* self, int32_t player, int32_t other, const int32_t* theirs, const int32_t* ours);
-
-// (0x004726a0, mp_send_audience) An audience asked of `other`, sent to its
-// machine once since the reset, more than two steps into the bar, where the
-// scenario's alliances do not set the two at war; where they do, the game's
-// popup tells the screen player so (MP_DIPLOREJECT).
-void send_audience(MpObject* self, int32_t asker, int32_t asked);
 
 } // namespace civ3::net
 

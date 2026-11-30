@@ -11,22 +11,8 @@
 #include "civ3/raw.h"
 
 namespace jgl::sprite {
-Sprite* delete_object(Sprite* self, uint32_t flags);
-uint32_t free_pixels(Sprite* self);
-Sprite* copy(Sprite* self, Sprite* from);
 uint32_t make_8(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t, uint32_t);
 uint32_t make_16(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t, uint32_t);
-uint32_t create(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette);
-Palette* set_palette(Sprite* self, Palette* palette);
-Palette* get_palette(Sprite* self);
-int32_t set_key(Sprite* self, int32_t key);
-uint8_t* pixel_data(Sprite* self);
-int32_t bit_depth(Sprite* self);
-int32_t pitch(Sprite* self);
-int32_t width(Sprite* self);
-int32_t height(Sprite* self);
-int32_t scale_set(Graphsy*, int32_t x, int32_t y, int32_t unit);
-int32_t scale_get(Graphsy*, int32_t* x, int32_t* y, int32_t* unit);
 }
 
 namespace {
@@ -85,22 +71,25 @@ Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
 // left out. The original stores its abstract base's vtable (0x100684e8)
 // before the base's destructor, which stores its own over it before
 // anything reads it.
-void jgl::sprite::destruct(Sprite* self) {
+void jgl::Sprite::destruct() {
+	Sprite* self = this;
 	Sprite* s = self;
 	if (s->holder) *s->holder = 0;
-	jgl::sprite::free_pixels(s);
-	jgl::object::destruct(s);
+	s->Sprite::release_pixels();
+	s->Object::destruct();
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
-Sprite* jgl::sprite::delete_object(Sprite* self, uint32_t flags) {
-	jgl::sprite::destruct(self);
+jgl::Sprite* jgl::Sprite::do_delete_object(uint32_t flags) {
+	Sprite* self = this;
+	self->Sprite::destruct();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }
 
 // Slot 0x08: its pixels and its rows' runs freed, and the counts taken back.
-uint32_t jgl::sprite::free_pixels(Sprite* self) {
+uint32_t jgl::Sprite::release_pixels() {
+	Sprite* self = this;
 	Sprite* s = self;
 	if (uint8_t* const pixels = s->pixels) {
 		const uint32_t width = static_cast<uint32_t>(s->width), height = static_cast<uint32_t>(s->height);
@@ -124,7 +113,8 @@ uint32_t jgl::sprite::free_pixels(Sprite* self) {
 }
 
 // Slot 0x0c (0x10009eb0): copy metadata and pixels without updating sprite_pixels count.
-Sprite* jgl::sprite::copy(Sprite* self, Sprite* from) {
+jgl::Sprite* jgl::Sprite::copy(Sprite* from) {
+	Sprite* self = this;
 	Sprite* s = self;
 	s->release_pixels();
 	s->palette = from->palette;
@@ -158,7 +148,8 @@ uint32_t jgl::sprite::make_16(Sprite* self, const uint8_t* pixels, uint32_t widt
 // Slot 0x04: the sprite made of 8 or 16 bits from `pixels`, and given
 // `palette` where that worked. For other bits, what the original leaves in
 // eax: the fifth argument, unless it is null and the palette is set.
-uint32_t jgl::sprite::create(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette) {
+uint32_t jgl::Sprite::create(const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette) {
+	Sprite* self = this;
 	uint32_t result;
 	if (bits == 8) {
 		result = jgl::sprite::make_8(self, pixels, width, height, 8, flag);
@@ -173,30 +164,50 @@ uint32_t jgl::sprite::create(Sprite* self, const uint8_t* pixels, uint32_t width
 }
 
 // The accessors of slots 0x10 to 0x34.
-jgl::Palette* jgl::sprite::set_palette(Sprite* self, Palette* palette) {
+jgl::Palette* jgl::Sprite::do_set_palette(Palette* palette) {
+	Sprite* self = this;
 	self->palette = palette;
 	return palette;
 }
-jgl::Palette* jgl::sprite::get_palette(Sprite* self) { return self->palette; }
-int32_t jgl::sprite::set_key(Sprite* self, int32_t key) {
+jgl::Palette* jgl::Sprite::do_get_palette() {
+	Sprite* self = this;
+	return self->palette;
+}
+int32_t jgl::Sprite::do_set_key(int32_t key) {
+	Sprite* self = this;
 	self->key = static_cast<int32_t>(key);
 	return key;
 }
-uint8_t* jgl::sprite::pixel_data(Sprite* self) { return static_cast<uint8_t*>(self->pixels); }
-int32_t jgl::sprite::bit_depth(Sprite* self) { return self->bits; }
-int32_t jgl::sprite::pitch(Sprite* self) { return self->pitch; }
-int32_t jgl::sprite::width(Sprite* self) { return self->width; }
-int32_t jgl::sprite::height(Sprite* self) { return self->height; }
+uint8_t* jgl::Sprite::pixel_data() {
+	Sprite* self = this;
+	return static_cast<uint8_t*>(self->pixels);
+}
+int32_t jgl::Sprite::do_bit_depth() {
+	Sprite* self = this;
+	return self->bits;
+}
+int32_t jgl::Sprite::do_pitch() {
+	Sprite* self = this;
+	return self->pitch;
+}
+int32_t jgl::Sprite::do_width() {
+	Sprite* self = this;
+	return self->width;
+}
+int32_t jgl::Sprite::do_height() {
+	Sprite* self = this;
+	return self->height;
+}
 
 // Graphsy slots 0x9c and 0xa0: the sprites' scale set, and copied out.
-int32_t jgl::sprite::scale_set(Graphsy*, int32_t x, int32_t y, int32_t unit) {
+int32_t jgl::Graphsy::scale_set(int32_t x, int32_t y, int32_t unit) {
 	sprite_scale_x() = x;
 	sprite_scale_y() = y;
 	sprite_scale_unit() = unit;
 	return x;
 }
 
-int32_t jgl::sprite::scale_get(Graphsy*, int32_t* x, int32_t* y, int32_t* unit) {
+int32_t jgl::Graphsy::scale_get(int32_t* x, int32_t* y, int32_t* unit) {
 	(*x) = sprite_scale_x();
 	(*y) = sprite_scale_y();
 	(*unit) = sprite_scale_unit();

@@ -155,7 +155,7 @@ void civ3::MainScreen::name_unit(Unit* u, uint8_t leader) {
 	popup->set_script_text(civ3::script_path().ptr(), key, 0x38, offered.ptr(), 0x44, 0);
 	if (!static_cast<uint32_t>(popup->show(0, 0))) {
 		if (civ3::net::is_multiplayer()) {
-			net::send_unit_name(&the_mp_object(), u->id, static_cast<const char*>(snippet_state::entered_text()[0].ptr()));
+			the_mp_object().MpObject::send_unit_name(u->id, static_cast<const char*>(snippet_state::entered_text()[0].ptr()));
 		} else {
 			u->name.assign(snippet_state::entered_text()[0].view());
 		}

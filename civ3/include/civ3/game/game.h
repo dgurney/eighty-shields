@@ -210,7 +210,7 @@ struct GameBase : DataIO {
 	static constexpr uint32_t debug_bits_cleared_in_multiplayer = 0x0c;
 	// preferences: a person's turn waits for its end once no unit is left to
 	// move, rather than ending once a unit has moved
-	// (ui::main_screen_end_human_turn, 0x004dfd18) [community: "Always wait
+	// (MainScreen::end_human_turn, 0x004dfd18) [community: "Always wait
 	// at end of turn"].
 	static constexpr uint32_t wait_at_turn_end = 1u << 0;
 	// preferences: the game autosaves at the start of the player's turn, and
@@ -480,7 +480,6 @@ namespace civ3::game {
 
 void save_version_reset();
 void game_start_single();
-void append_trait_name(biq::Flavors* flavors, int32_t trait);
 
 uint32_t game_prepare_start();
 

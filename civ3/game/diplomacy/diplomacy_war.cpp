@@ -206,21 +206,21 @@ void civ3::Player::make_contact(int32_t q, bool local) {
 		return civ3::net::is_multiplayer() && !local && (civ3::game::player_is_human(p->id) || civ3::game::player_is_human(civ3::player(q)->id));
 	};
 	if (networked()) {
-		net::send_diplomacy(&the_mp_object(), p->id, q, mp_contact, 0);
-		net::send_diplomacy(&the_mp_object(), q, p->id, mp_contact, 0);
+		the_mp_object().MpObject::send_diplomacy(p->id, q, mp_contact, 0);
+		the_mp_object().MpObject::send_diplomacy(q, p->id, mp_contact, 0);
 	} else {
 		p->contact[q] |= Player::has_contact;
 		civ3::player(q)->contact[p->id] |= Player::has_contact;
 	}
 	if (!civ3::game::player_is_human(p->id)) {
 		if (networked())
-			net::send_diplomacy(&the_mp_object(), p->id, q, mp_contact_ai, 0);
+			the_mp_object().MpObject::send_diplomacy(p->id, q, mp_contact_ai, 0);
 		else
 			p->contact[q] |= contact_ai;
 	}
 	if (!civ3::game::player_is_human(civ3::player(q)->id)) {
 		if (networked())
-			net::send_diplomacy(&the_mp_object(), q, p->id, mp_contact_ai, 0);
+			the_mp_object().MpObject::send_diplomacy(q, p->id, mp_contact_ai, 0);
 		else
 			civ3::player(q)->contact[p->id] |= contact_ai;
 	}
@@ -251,8 +251,8 @@ void civ3::Player::declare_war(int32_t q, int32_t reason) {
 	civ3::player(q)->at_war[p->id] = 1;
 	p->at_war[q] = 1;
 	if (civ3::net::is_multiplayer() && (civ3::game::player_is_human(p->id) || civ3::game::player_is_human(civ3::player(q)->id))) {
-		net::send_diplomacy(&the_mp_object(), q, p->id, mp_war, 1);
-		net::send_diplomacy(&the_mp_object(), p->id, q, mp_war, 1);
+		the_mp_object().MpObject::send_diplomacy(q, p->id, mp_war, 1);
+		the_mp_object().MpObject::send_diplomacy(p->id, q, mp_war, 1);
 	} else {
 		civ3::player(q)->contact[p->id] &= ~contact_war_clears;
 		p->contact[q] &= ~contact_war_clears;

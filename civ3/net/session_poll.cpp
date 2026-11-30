@@ -197,7 +197,7 @@ int32_t civ3::MpSession::poll() {
 	if (net::MessageHead* m = civ3::net::message_next(static_cast<uint8_t>(1)); m && net::setup_kind(m->kind)) {
 		civ3::net::message_next(static_cast<uint8_t>(0));
 		self->handle(m);
-		civ3::net::message_return(static_cast<civ3::net::MessageHead*>(m));
+		(static_cast<civ3::net::MessageHead*>(m))->MessageHead::give_back();
 		platform::process::debug_output(civ3::host_text(::source_literals::str_receiving_setup_message.ptr()));
 	}
 	if (self->counting_down) net::count_down(self);

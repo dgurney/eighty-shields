@@ -205,7 +205,7 @@ void civ3::Fighter::bombard_tile(Unit* u, int32_t direction, int32_t x, int32_t 
 	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	map::neighbor_offset(direction, dx, dy);
 	const int32_t step_x = (*dx), step_y = (*dy);
-	if (civ3::net::is_multiplayer() && net::check_current_combat(&the_mp_object(), x, y)) {
+	if (civ3::net::is_multiplayer() && the_mp_object().MpObject::check_current_combat(x, y)) {
 		civ3::temp_str()[0] = 0;
 
 		const char* const notice = the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>(labels::bombard_in_combat / 4)]);
@@ -314,7 +314,7 @@ void civ3::Fighter::bombard_tile(Unit* u, int32_t direction, int32_t x, int32_t 
 		}
 		u->score_kill(d, false);
 		if (civ3::net::is_multiplayer())
-			net::despawn(&the_mp_object(), d->id, u->owner, 0, 0, 0, 0);
+			the_mp_object().MpObject::despawn(d->id, u->owner, 0, 0, 0, 0);
 		else
 			d->despawn(u->owner, false, false, false, false, false, false);
 	}
@@ -393,7 +393,7 @@ void civ3::Fighter::missile_bombard(Unit* u, int32_t direction) {
 					civ3::game::the_interface().play_unit(d, static_cast<int32_t>(death_animation), 0);
 			}
 			if (civ3::net::is_multiplayer())
-				net::despawn(&the_mp_object(), d->id, u->owner, 0, 0, 0, 0);
+				the_mp_object().MpObject::despawn(d->id, u->owner, 0, 0, 0, 0);
 			else
 				d->despawn(u->owner, false, false, false, false, false, false);
 		} else if (!hit && !civ3::net::is_multiplayer()) {
@@ -405,7 +405,7 @@ void civ3::Fighter::missile_bombard(Unit* u, int32_t direction) {
 		}
 	}
 	if (civ3::net::is_multiplayer())
-		net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
+		the_mp_object().MpObject::despawn(u->id, 0, 0, 0, 0, 0);
 	else
 		u->despawn(0, false, false, false, false, false, false);
 }

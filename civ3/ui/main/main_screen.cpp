@@ -108,7 +108,7 @@ namespace {
 
 CIV3_GLOBAL(turns_ended_unmoved, turns_ended_unmoved, int32_t);
 
-// The debug bit that main_screen_end_human_turn holds while the person's
+// The debug bit that MainScreen::end_human_turn holds while the person's
 // turn waits without a unit to move (0x004dfcf3, 0x004dfe11): the screen's
 // next unit leaves out its pause for a unit off the screen (0x004dbd70),
 // and the interface shows the turn's end (0x00554860, 0x00555f80).
@@ -359,7 +359,7 @@ void civ3::MainScreen::select_unit(Unit* unit, uint32_t regroup) {
 
 // The person's turn on the main screen, until it ends (0x004dfb90). The
 // screen player's units skip their turn where its leader sits the turn out,
-// as main_screen_player_sits_out and main_screen_skip_units do it, which the
+// as MainScreen::player_sits_out and MainScreen::skip_units do it, which the
 // original inlines (0x004dfba9 to 0x004dfc31), and the units that cycle are
 // listed anew. Then, while the turn waits and the game does not quit, a
 // round: the next unit selected; where the cycle went round, the units'
@@ -522,7 +522,7 @@ Game* game = &the_game();
 		return 1;
 	}
 	if (civ3::net::is_multiplayer()) {
-		net::key_down(&the_mp_object(), ch, key);
+		the_mp_object().MpObject::key_down(ch, key);
 		return 1;
 	}
 	if (key & 0x20000) ctrl = true;
@@ -1332,11 +1332,11 @@ void civ3::MainScreen::go_to_city_popup(Unit* u) {
 const int32_t cx = city->x, cy = city->y;
 		if (kind == biq::UnitType::air) {
 			if (civ3::net::is_multiplayer())
-				net::send_air_action(&the_mp_object(), u->id, cx, cy, 4);
+				the_mp_object().MpObject::send_air_action(u->id, cx, cy, 4);
 			else
 				u->rebase(cx, cy);
 		} else if (civ3::net::is_multiplayer()) {
-			net::send_goto(&the_mp_object(), u, cx, cy);
+			the_mp_object().MpObject::send_goto(u, cx, cy);
 		} else {
 			u->set_state(static_cast<int32_t>(Unit::go_to));
 			u->goto_x = cx;

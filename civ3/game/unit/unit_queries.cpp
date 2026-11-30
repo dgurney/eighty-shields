@@ -202,7 +202,7 @@ int32_t civ3::Unit::max_move_points() {
 	int32_t s_storage{};
 	const Stack s{&s_storage};
 	const auto by_type = [&] {
-		return biq::unit_type::max_move_points(civ3::scenario::unit_type(u->type), u->owner);
+		return civ3::scenario::unit_type(u->type)->UnitType::max_move_points(u->owner);
 	};
 	if (!unit_has(u, UnitType::army)) return by_type();
 	int32_t fewest = -1;
@@ -424,9 +424,8 @@ Unit* civ3::UnitBattle::get_opponent() {
 	return find_unit(&the_unit_list(), battle->opponent);
 }
 
-namespace civ3::biq::unit_type {
-
-int32_t max_move_points(UnitType* t, int32_t owner) {
+int32_t civ3::biq::UnitType::max_move_points(int32_t owner) {
+	UnitType* t = this;
 	uint32_t moves = static_cast<uint32_t>(t->movement) * static_cast<uint32_t>(road_rate());
 	if (owner > 0 && t->unit_class == UnitType::sea) {
 		Player* p = civ3::player(static_cast<uint32_t>(owner));
@@ -443,4 +442,3 @@ int32_t max_move_points(UnitType* t, int32_t owner) {
 	return static_cast<int32_t>(moves);
 }
 
-} // namespace civ3::biq::unit_type

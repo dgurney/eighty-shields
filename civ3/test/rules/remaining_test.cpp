@@ -138,11 +138,11 @@ const auto record = [&](City* city, int32_t size, uint32_t seed) {
 
 CIV3_RULE_TEST("remaining", "city_disease_popup", "0x004b40d0", test_disease_popup);
 
-// The main screen's mode ended (main_screen_end_mode, 0x004df5d0), as a
+// The main screen's mode ended (MainScreen::end_mode, 0x004df5d0), as a
 // network game's Space does (mp_key_down 0x0046b5eb): without a mode it
-// does nothing; from the rebase's mode (0xa, main_screen_rebase 0x004d93f0
-// enters it through main_screen_set_mode 0x004d8790) it clears the mode
-// and its target; from the bombardment's (0xf, main_screen_auto_bombard
+// does nothing; from the rebase's mode (0xa, MainScreen::rebase 0x004d93f0
+// enters it through MainScreen::set_mode 0x004d8790) it clears the mode
+// and its target; from the bombardment's (0xf, MainScreen::auto_bombard
 // 0x004d9620, of a unit that bombards within a range) it also hides the
 // range and refreshes the map.
 void test_end_mode(Harness& h) {

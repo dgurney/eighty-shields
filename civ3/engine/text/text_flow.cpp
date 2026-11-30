@@ -1,6 +1,6 @@
 // Wrapped text, text in a rectangle and the incremental paragraph cursor.
 //
-// A wrap gives surface_wrap_text the width left in a dword that it lowers by
+// A wrap gives Surface::wrap_text the width left in a dword that it lowers by
 // what it takes; that dword stays in guest memory, a slot below the entry esp
 // (where the originals have a local) or the first argument's slot (where they
 // reuse it), and the calls that follow go below it.

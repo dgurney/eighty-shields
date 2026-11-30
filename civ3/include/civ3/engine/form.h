@@ -87,7 +87,7 @@ struct Window : WindowHooks {
 	// list_box_scroll reads a signed operation and position at slot 0xe8.
 	virtual uint32_t scroll_tracked(int32_t, int32_t);
 	virtual uint32_t scroll_moved(int32_t, int32_t);
-	// list_box_select_row reports the selected ID, then the ID and notice flag.
+	// ListBox::select_row reports the selected ID, then the ID and notice flag.
 	virtual void list_selection_notice(int32_t, uint32_t);
 	virtual void list_selection(int32_t);
 	virtual void list_row_notice(int32_t, uint32_t);
@@ -361,7 +361,7 @@ struct Form : Window, Surface {
 	uint32_t fill_area(UiRect* area, uint32_t colour);
 	uint32_t clear(uint32_t colour);
 	uint32_t create(int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, engine::WindowFrameMetrics* frame);
-	// window_create's last part: the form's surface made at its client size for
+	// Form::create's last part: the form's surface made at its client size for
 	// an outer size of width by height, in the windows' palette.
 	uint32_t make_surface(int32_t width, int32_t height, uint32_t flags);
 	uint32_t set_rect(UiRect* rect, const char* title, uint32_t flags, Window* parent, Window* refreshed, engine::WindowFrameMetrics* frame);

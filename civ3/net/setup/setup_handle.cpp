@@ -48,7 +48,7 @@ namespace civ3::net {
 
 namespace {
 
-void reset_mp() { reset(&the_mp_object()); }
+void reset_mp() { the_mp_object().MpObject::reset(); }
 
 // The game's popup closed where it is shown.
 void close_popup() {
@@ -220,7 +220,7 @@ void query_save(MpSession* self, SaveQueryMessage* m) {
 	}
 	SaveReplyMessage reply_storage{};
 	SaveReplyMessage* reply = &reply_storage;
-	message_make(&reply->head, MessageKind::save_reply, uint32_t{sizeof(SaveReplyMessage)}, 0u, int32_t{to_all});
+	reply->head.MessageHead::make(MessageKind::save_reply, uint32_t{sizeof(SaveReplyMessage)}, 0u, int32_t{to_all});
 	reply->slot = mp_player::local_slot();
 	reply->missing = present ? 0 : 1;
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), reinterpret_cast<civ3::net::MessageHead*>(reply), static_cast<uint32_t>(guaranteed));
@@ -315,11 +315,11 @@ void civ3::MpSession::handle(net::MessageHead* message) {
 	}
 	case net::MessageKind::setup_records: {
 		if (!civ3::net::is_multiplayer_host()) {
-			// Each record through a copy in the frame (setup_records_copy).
+			// Each record through a copy in the frame (SetupRecordsMessage::copy_record).
 			mp_player::Record record_storage{};
 			mp_player::Record* copy = &record_storage;
 			for (uint32_t k = 0; k < mp_player::records; ++k) {
-				mp_player::Record* from = setup_records_copy(reinterpret_cast<net::SetupRecordsMessage*>(message), copy, static_cast<int32_t>(k))
+				mp_player::Record* from = (reinterpret_cast<net::SetupRecordsMessage*>(message))->SetupRecordsMessage::copy_record(copy, static_cast<int32_t>(k))
 				                          ;
 				std::memmove(civ3::raw_bytes(mp_player::record(k)), civ3::raw_bytes(from), mp_player::size);
 			}

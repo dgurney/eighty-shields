@@ -108,7 +108,10 @@ void delete_nodes(TripleNode* first) {
 
 } // namespace
 
-Ring* goals_message_ring(GoalsMessage* message, Ring* out) {
+} // namespace civ3::net
+
+civ3::Ring* civ3::net::GoalsMessage::ring(Ring* out) {
+	GoalsMessage* message = this;
 	new (out) Ring;
 	out->changed = message->changed;
 	out->start = message->start;
@@ -117,7 +120,7 @@ Ring* goals_message_ring(GoalsMessage* message, Ring* out) {
 	return out;
 }
 
-void receive_goals(MpObject*, GoalsMessage* message) {
+void civ3::MpObject::receive_goals(net::GoalsMessage* message) {
 	Player* p = player(message->player);
 	Ring* goals = &p->research_goals;
 	goals->start = 0;
@@ -127,42 +130,44 @@ void receive_goals(MpObject*, GoalsMessage* message) {
 	for (int32_t i = 0;; ++i) {
 		goals->changed = 1;
 		if (message->count <= i) break;
-		goals->items[static_cast<int32_t>(ring_index(goals->start + goals->count, 0))] = message->items[static_cast<int32_t>(ring_index(message->start, i))];
+		goals->items[static_cast<int32_t>(net::ring_index(goals->start + goals->count, 0))] = message->items[static_cast<int32_t>(net::ring_index(message->start, i))];
 		++goals->count;
 	}
-	p->set_research(goals->items[static_cast<int32_t>(ring_index(goals->start, 0))]);
+	p->set_research(goals->items[static_cast<int32_t>(net::ring_index(goals->start, 0))]);
 }
 
-void receive_unlock_technology(MpObject*, UnlockTechnologyMessage* message) {
+void civ3::MpObject::receive_unlock_technology(net::UnlockTechnologyMessage* message) {
 	const int32_t tech = message->tech;
-	if (message->player == civ3::the_main_screen().screen_player) mp_tech_flags()[tech] = 0;
+	if (message->player == civ3::the_main_screen().screen_player) net::mp_tech_flags()[tech] = 0;
 	player(message->player)->unlock_technology(tech, message->flags[0], message->flags[1], message->flags[2]);
 }
 
-void receive_alliance_peace(MpObject*, AlliancePeaceMessage* message) {
+void civ3::MpObject::receive_alliance_peace(net::AlliancePeaceMessage* message) {
 	player(message->player)->make_alliance_peace(message->other);
 }
 
-void receive_end_deal_item(MpObject*, EndDealItemMessage* message) {
+void civ3::MpObject::receive_end_deal_item(net::EndDealItemMessage* message) {
 	player(message->player)->end_deal_item(message->other, message->item_kind, message->id, message->amount);
 }
 
-void receive_end_deals(MpObject* self, EndDealsMessage* message) {
+void civ3::MpObject::receive_end_deals(net::EndDealsMessage* message) {
+	MpObject* self = this;
 	const int32_t a = message->player, b = message->other;
 	player(a)->end_deal_item(b, 0, 0, 0);
 	player(b)->end_deal_item(a, 0, 0, 0);
 	if (!static_cast<civ3::Window*>(&the_diplomacy_form())->Window::shown()) return;
 	const int32_t screen = civ3::the_main_screen().screen_player;
 	if (message->player != screen && message->other != screen) return;
-	end_meeting(self);
+	net::end_meeting(self);
 }
 
-void receive_espionage(MpObject* self, EspionageMessage* message) {
-	player_carry_out_espionage(player(message->player), message->chance, message->city, message->unknown_3c, message->cost, message->mission, message->spy_kind);
+void civ3::MpObject::receive_espionage(net::EspionageMessage* message) {
+	MpObject* self = this;
+	net::player_carry_out_espionage(player(message->player), message->chance, message->city, message->unknown_3c, message->cost, message->mission, message->spy_kind);
 	ui::EspionageState* screen = &the_espionage_screen();
 	if (screen->restart) {
 		screen->restart = 0;
-		if (screens_free(self, false, true)) {
+		if (self->MpObject::screens_free(false, true)) {
 			screen->open_on(screen->selected);
 			return;
 		}
@@ -170,12 +175,13 @@ void receive_espionage(MpObject* self, EspionageMessage* message) {
 	screen->open = 0;
 }
 
-void receive_accept_deal(MpObject* self, AcceptDealMessage* message) {
+void civ3::MpObject::receive_accept_deal(net::AcceptDealMessage* message) {
+	MpObject* self = this;
 	const int32_t screen = civ3::the_main_screen().screen_player;
 	// The mark of the side that accepted, and the other side's.
 	const bool ours = message->player == screen;
-	int32_t& mark = ours ? they_have_not_accepted() : we_have_not_accepted();
-	int32_t& other = ours ? we_have_not_accepted() : they_have_not_accepted();
+	int32_t& mark = ours ? net::they_have_not_accepted() : net::we_have_not_accepted();
+	int32_t& other = ours ? net::we_have_not_accepted() : net::they_have_not_accepted();
 	if (mark == 0) {
 		mark = 1;
 	} else {
@@ -185,53 +191,55 @@ void receive_accept_deal(MpObject* self, AcceptDealMessage* message) {
 			// deal.
 			DiplomacyForm* form = &the_diplomacy_form();
 			if (screen < form->other) form->send_deal();
-			we_have_not_accepted() = 1;
-			they_have_not_accepted() = 1;
+			net::we_have_not_accepted() = 1;
+			net::they_have_not_accepted() = 1;
 			civ3::temp_str()[0] = 0;
 			char* const text = civ3::the_text_buffer().check_ptr(civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
 			civ3::temp_str().append(text);
 			civ3::the_main_gui().log_add(static_cast<const char*>(civ3::temp_str().ptr()), -1, -1);
-			end_meeting(self);
+			net::end_meeting(self);
 		}
 	}
-	if (diplomacy_open()) the_diplomacy_form().paint();
+	if (net::diplomacy_open()) the_diplomacy_form().paint();
 }
 
-void receive_offer(MpObject*, OfferMessage* message) {
-	if (!diplomacy_open()) return;
+void civ3::MpObject::receive_offer(net::OfferMessage* message) {
+	if (!net::diplomacy_open()) return;
 	DiplomacyForm* form = &the_diplomacy_form();
 	switch (message->change) {
-	case OfferMessage::put:
+	case net::OfferMessage::put:
 		form->receive_put(message->player, message->category, message->sub, message->amount);
 		break;
-	case OfferMessage::clear: form->receive_clear(message->player); break;
+	case net::OfferMessage::clear: form->receive_clear(message->player); break;
 	default:
 		form->receive_withdraw(message->player, message->category, message->sub, message->amount, message->index);
 		break;
 	}
-	they_have_not_accepted() = 1;
-	we_have_not_accepted() = 1;
+	net::they_have_not_accepted() = 1;
+	net::we_have_not_accepted() = 1;
 }
 
-void receive_deal(MpObject*, DealMessage* message) {
+void civ3::MpObject::receive_deal(net::DealMessage* message) {
 	// The two lists in the frame, as the original's: the player's offers'
 	// 0x1c and the other's 0x2c below the entry esp; the calls go below.
 	TripleList players_offers_storage{};
-	TripleList* players_offers = frame_list(&players_offers_storage);
+	TripleList* players_offers = net::frame_list(&players_offers_storage);
 	TripleList others_offers_storage{};
-	TripleList* others_offers = frame_list(&others_offers_storage);
-	fill_list(players_offers, message->ours);
-	fill_list(others_offers, message->theirs);
+	TripleList* others_offers = net::frame_list(&others_offers_storage);
+	net::fill_list(players_offers, message->ours);
+	net::fill_list(others_offers, message->theirs);
 	const int32_t p = message->player, q = message->other;
 	player(p)->apply_trade(q, others_offers, players_offers);
 	player(q)->apply_trade(p, players_offers, others_offers);
-	delete_nodes(others_offers->head);
-	delete_nodes(players_offers->head);
+	net::delete_nodes(others_offers->head);
+	net::delete_nodes(players_offers->head);
 }
 
-void receive_clear_deal(MpObject*, MessageHead*) {
-	if (diplomacy_open()) the_diplomacy_form().clear_deal();
+void civ3::MpObject::receive_clear_deal(net::MessageHead*) {
+	if (net::diplomacy_open()) the_diplomacy_form().clear_deal();
 }
+
+namespace civ3::net {
 
 void player_carry_out_espionage(Player* self, int32_t chance, int32_t city, int32_t unknown_34, int32_t cost, int32_t mission, int32_t agent) {
 	if (!find_city(&the_city_list(), city)) return;

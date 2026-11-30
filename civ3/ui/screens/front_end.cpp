@@ -1007,8 +1007,8 @@ int32_t game_start(uint8_t quick) {
 			net::game_type_reset(&mp_setup::the_mp_setup(), true);
 			the_mp_session().reset_session();
 			clear_player_records();
-			net::reset_players(&the_mp_players());
-			net::reset(&civ3::the_mp_object());
+			the_mp_players().MpPlayers::reset();
+			civ3::the_mp_object().MpObject::reset();
 			load_default(false);
 			the_map().civ_count = mp_setup::slots;
 			mp_setup::clear_slots();

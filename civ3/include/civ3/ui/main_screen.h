@@ -181,7 +181,7 @@ struct MainGui : Form {
 	void right_up(uint32_t, uint32_t) override;
 	void delete_owned(uint32_t) override;
 
-	// The notice it shows without waiting (main_gui_show_notice): the popup,
+	// The notice it shows without waiting (MainGui::show_notice): the popup,
 	// set as it shows, and what it runs [guess: on a click], 0 or a
 	// function.
 	void* notice;                // 0x00574
@@ -190,18 +190,18 @@ struct MainGui : Form {
 	// of advisor_sprites by the screen player's era.
 	int32_t notice_mood;               // 0x00578
 	int32_t notice_advisor;            // 0x0057c
-	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window, which message_log_progress steps
+	uint8_t progress_open;             // 0x00580, set as MainGui::open_progress opens its progress window, which MainGui::log_progress steps
 	uint8_t toggle_hovered;            // 0x00581, the pointer is on the players' panel's toggle (its mouse's move), cleared as the panel is laid out
 	uint8_t players_expanded;          // 0x00582, the players' panel lists its rows (its toggle's)
-	uint8_t boxes_placed;              // 0x00583, set once main_gui_place_boxes placed its boxes
+	uint8_t boxes_placed;              // 0x00583, set once MainGui::place_boxes placed its boxes
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t notice_shown;              // 0x00586
-	uint8_t unknown_587;               // 0x00587, which the left button's release anywhere clears (the screen's and its own, main_gui_left_released), and the message log's code sets [what: not known]
+	uint8_t unknown_587;               // 0x00587, which the left button's release anywhere clears (the screen's and its own, MainGui::on_left_released), and the message log's code sets [what: not known]
 	uint8_t mark_hovered;              // 0x00588, the pointer is on a mark of the players' panel (its mouse's move)
 	uint8_t pad1b[0x58c - 0x589];
 	// How its command buttons are laid out, which Backspace toggles
-	// (units_control_toggle): 0 in rows of 14 on its third box, 1 in three
+	// (MainGui::toggle_units_control): 0 in rows of 14 on its third box, 1 in three
 	// columns of 14 at its fourth box's right; others make none.
 	int32_t units_control;             // 0x0058c
 	// The message log: its texts by slot (twelve in turn, and a thirteenth
@@ -209,12 +209,12 @@ struct MainGui : Form {
 	FixedString<0x100> messages[13];   // 0x00590
 	uint8_t pad1[0x1294 - 0x1290];
 	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
-	// (main_gui_load_art), 0x104 bytes each.
+	// (MainGui::load_art), 0x104 bytes each.
 	FixedString<0x104> labels[26];     // 0x01294
 	FixedString<0x104> menu_tooltip;    // 0x02cfc
 	FixedString<0x104> civilopedia_tooltip; // 0x02e00
 	uint8_t pad2[0x2f0c - 0x2f04];
-	// The paths of the pictures that main_gui_load_art read last, each as the
+	// The paths of the pictures that MainGui::load_art read last, each as the
 	// scenario resolved it: it reads one again only where the scenario
 	// resolves it to another path, case aside. The x_cycle buttons' four
 	// (normal, rollover, select, alpha), the next turn's two (color, alpha),
@@ -246,24 +246,24 @@ struct MainGui : Form {
 	Button civilopedia_button;  // 0x098d8
 	Button navigator_buttons[8]; // 0x09fac: previous city, the cities' mode, next city, previous unit, the units' mode, next unit, the group's move, the like units' move
 	// The buttons that open the diplomacy, espionage, palace, victory
-	// status and spaceship screens and a new game (main_gui_button_press's
+	// status and spaceship screens and a new game (MainGui::button_press's
 	// 1 to 6).
 	Button screen_buttons[6];   // 0x0d64c
-	Button button_ff44;         // 0x0ff44, closed with them by main_gui_close [what: not known]
-	// Its fonts of 12 and 16 points (font_get's, as main_gui_start
+	Button button_ff44;         // 0x0ff44, closed with them by MainGui::close_gui [what: not known]
+	// Its fonts of 12 and 16 points (font_get's, as MainGui::start
 	// opens it).
 	DrawingFont* font_12; // 0x10618
 	DrawingFont* font_16; // 0x1061c
 	DrawingFont* fonts_12[3];    // 0x10620, three more of 12 points [what: not known]
-	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
+	uint32_t saved_cursor;             // 0x1062c, the cursor before MainGui::open_progress's wait cursor
 	int32_t next_message;              // 0x10630, the slot of the log's next message, 0 to 11
-	int32_t end_turn_alerts;           // 0x10634, the times the unit box prompted the end of the turn in a row, which sound the first three (main_gui_draw_unit_box)
+	int32_t end_turn_alerts;           // 0x10634, the times the unit box prompted the end of the turn in a row, which sound the first three (MainGui::draw_unit_box)
 	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
 	// The id of the selected unit as it last painted (-1 for none), and of
 	// the unit its status panel's picture shows: -1 from a change of the
 	// selected unit, which the picture's drawing sets again.
 	int32_t painted_unit;              // 0x1063c
-	int32_t unknown_10640;             // 0x10640, -1 as main_gui_create_command_buttons makes its buttons [what: not known]
+	int32_t unknown_10640;             // 0x10640, -1 as MainGui::create_command_buttons makes its buttons [what: not known]
 	int32_t picture_unit;              // 0x10644
 	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
 	// Whether the pointer was and is on the end of the turn's box of the
@@ -271,32 +271,32 @@ struct MainGui : Form {
 	// changes.
 	int32_t end_turn_hovered;          // 0x1064c
 	int32_t end_turn_hover;            // 0x10650
-	int32_t end_turn_picture;          // 0x10654, the unit box's picture of the end of the turn, image 39 + it: 0 waiting, 1 the prompt off, 2 on (main_gui_draw_unit_box); 1 as its navigator's buttons are made
+	int32_t end_turn_picture;          // 0x10654, the unit box's picture of the end of the turn, image 39 + it: 0 waiting, 1 the prompt off, 2 on (MainGui::draw_unit_box); 1 as its navigator's buttons are made
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
 	// The places of the log's messages, the newest first, and the next of
-	// them that Shift-J jumps to (message_log_jump); by slot, their times.
+	// them that Shift-J jumps to (MainGui::log_jump); by slot, their times.
 	int32_t message_x[12];             // 0x1065c
 	int32_t message_y[12];             // 0x1068c
 	int32_t jump_at;                   // 0x106bc
 	uint32_t message_time[12];         // 0x106c0, timeGetTime's as it was added
 	// By slot, the player who sent a chat message (0 to 31), or the colour
-	// of another (message_log_add's, negative); -1 for none.
+	// of another (MainGui::log_add's, negative); -1 for none.
 	int32_t message_from[12];          // 0x106f0
 	MapView navigator;
-	// The popup a notice's action is run with (main_gui_click_players_panel):
+	// The popup a notice's action is run with (MainGui::click_players_panel):
 	// a popup (popup_construct's, 0x2134 bytes) and a form after it at its
 	// 0x2138, of its own vtables (the constructor's 0x005588c1).
 	GamePopup notice_window; // 0x1123c
-	// The progress window that main_gui_open_progress opens
+	// The progress window that MainGui::open_progress opens
 	// (civ3/engine/progress_window.cpp; its last field at 0x618).
 	ProgressWindow progress; // 0x138f0
 	// The players' panel's toggle of its rows and a box beside it [what:
-	// not known], each a RECT (main_gui_lay_out_players_panel).
+	// not known], each a RECT (MainGui::lay_out_players_panel).
 	int32_t players_toggle[4];         // 0x13f18
 	int32_t players_box_13f28[4];      // 0x13f28
 	int32_t navigator_rect[4];         // 0x13f38, where it draws it
 	uint8_t pad7[0x13f58 - 0x13f48];
-	int32_t unknown_13f58[4];          // 0x13f58, a square of 25 pixels inside its second box's corner, as main_gui_create_command_buttons sets it [what: not known]
+	int32_t unknown_13f58[4];          // 0x13f58, a square of 25 pixels inside its second box's corner, as MainGui::create_command_buttons sets it [what: not known]
 	// Its eight rows' marks, which a click toggles (mp_player_marks), each a
 	// RECT; their other boxes at 0x14058.
 	int32_t players_marks[8][4];       // 0x13f68
@@ -304,7 +304,7 @@ struct MainGui : Form {
 	int32_t status_top;                // 0x13fec
 	int32_t status_right;              // 0x13ff0
 	int32_t status_bottom;             // 0x13ff4
-	// The other six of the seven boxes that main_gui_place_boxes places
+	// The other six of the seven boxes that MainGui::place_boxes places
 	// (the status panel is the first), each its left, top, right and bottom.
 	int32_t boxes[6][4];               // 0x13ff8
 	int32_t players_rows[8][4];        // 0x14058, beside the marks [what: not known]
@@ -331,7 +331,7 @@ struct MainGui : Form {
 	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
 	// buttons' alpha.
 	static constexpr uint32_t command_row = 59, command_images = 60, alpha_image = 0;
-	// The other pictures that main_gui_load_art cuts, by their first index:
+	// The other pictures that MainGui::load_art cuts, by their first index:
 	// the menu buttons' third column, the console's buttons, the x_cycle
 	// buttons (eight parts, each of the four pictures), the next turn's
 	// states and their alpha, the menu buttons' alpha and their first two
@@ -341,7 +341,7 @@ struct MainGui : Form {
 	                          next_turn_alpha_images = 42, menu_alpha_images = 45, menu_first_images = 48,
 	                          menu_second_images = 51, box_images = 54, global_warming_images = 237,
 	                          player_list_images = 240;
-	// The buttons' indexes that main_gui_button_press takes past the
+	// The buttons' indexes that MainGui::button_press takes past the
 	// command buttons' (C3X's Main_GUI_Buttons), from the map's.
 	static constexpr int32_t first_button = 0x2a;
 
@@ -363,7 +363,7 @@ struct MainGui : Form {
 	void log_add(const char* text, int32_t x, int32_t y);
 	// (0x00554050) A chat's line of a network game (the game poll's kind chat):
 	// `text` in the next slot as it is, its player and time, and the interface
-	// refreshed; unlike message_log_add it compares nothing and has no place.
+	// refreshed; unlike MainGui::log_add it compares nothing and has no place.
 	void log_add_chat(const char* text, int32_t player);
 	void log_jump();
 	void log_progress(uint32_t step, const char* text);
@@ -386,7 +386,7 @@ struct MainGui : Form {
 	void left_up(int32_t x, int32_t y);
 	void draw_messages();
 	void start();
-	// Its form cleared to its surface's clear colour, as main_gui_start clears it.
+	// Its form cleared to its surface's clear colour, as MainGui::start clears it.
 	void clear();
 	void make_menu_buttons();
 	void make_navigator_buttons();
@@ -405,7 +405,7 @@ struct MainGui : Form {
 	void create_command_buttons();
 	void toggle_units_control(int32_t mode);
 	// Its 42 command buttons reset, made again for its layout and set up for
-	// the selected unit, as units_control_toggle makes them.
+	// the selected unit, as MainGui::toggle_units_control makes them.
 	void remake_command_buttons();
 	void open_progress(int32_t steps, UiRect* rect, DrawingFont* font);
 	// The command buttons set up for the selected unit (0x00550bb0,
@@ -478,7 +478,7 @@ struct MainScreen : Form, ConsoleRecord {
 	CurrentUnitHolder current_unit_holder; // 0x4d70
 	// A click's: set by a double click, so that the left button's press it
 	// ends takes no other action; what the click came on, the part of a
-	// city's box (main_screen_city_box_at's, -1 for none), its city and
+	// city's box (MainScreen::city_box_at's, -1 for none), its city and
 	// the unit there; and the timer that waits out a double click before a
 	// click on a city's box selects the tile.
 	uint8_t double_clicked;            // 0x4d78
@@ -490,7 +490,7 @@ struct MainScreen : Form, ConsoleRecord {
 		int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t screen_player;             // 0x4dbc, the player whose screen it is
 	// The city site that a unit that can found a city shows
-	// (main_screen_draw_city_site): the unit and the tile its sides were
+	// (MainScreen::draw_city_site): the unit and the tile its sides were
 	// worked out for, the unit -1 as a unit is selected and at a new game;
 	// and of each of the site's 21 tiles, by neighbour index, the sides of
 	// the four diagonal neighbours on which the site's border runs.
@@ -505,7 +505,7 @@ struct MainScreen : Form, ConsoleRecord {
 	uint8_t pad3a[0x4e24 - 0x4e22];
 	EngineTimer hold_timer;     // 0x4e24
 	uint8_t pad3b[0x4e5c - 0x4e54];
-	int32_t dirty_area[4];             // 0x4e5c, the bounds of the tiles changed (main_screen_extend_dirty): least x, most x, least y, most y; -1 at a new game
+	int32_t dirty_area[4];             // 0x4e5c, the bounds of the tiles changed (MainScreen::extend_dirty): least x, most x, least y, most y; -1 at a new game
 	uint8_t pad3c[0x4e70 - 0x4e6c];
 	// The tiles shown, whose middle the selectable units are ordered from.
 	int32_t screen_tile_left;          // 0x4e70
@@ -521,7 +521,7 @@ struct MainScreen : Form, ConsoleRecord {
 	uint8_t joining_ctrl;              // 0x4e96, whether the key had Ctrl
 	uint8_t pad5;
 	// The view's top-left corner on the map, in pixels
-	// (main_screen_scroll_to).
+	// (MainScreen::scroll_to).
 	int32_t scroll_x;                  // 0x4e98
 	int32_t scroll_y;                  // 0x4e9c
 	// The unit that the debug key's mode creates where it is clicked.
@@ -556,7 +556,7 @@ struct MainScreen : Form, ConsoleRecord {
 	uint8_t turn_waiting;              // 0x2e198, set while the player's turn waits for its end (C3X's turn_end_flag)
 	uint8_t loading;                   // 0x2e199, set by a load and cleared once the turn loop resumed its turn (C3X's is_now_loading_game)
 	uint8_t pad11[0x2e19c - 0x2e19a];
-	MapRedrawList map_list;            // 0x2e19c, the tiles to redraw (main_screen_redraw_tile adds them): an MSVC vector of their places, x and y words, its first, last and end at 4, 8 and 0xc
+	MapRedrawList map_list;            // 0x2e19c, the tiles to redraw (MainScreen::redraw_tile adds them): an MSVC vector of their places, x and y words, its first, last and end at 4, 8 and 0xc
 	uint8_t goto_shown;                // 0x2e1ac, set where the go-to's mode is on for the selected unit [guess]
 	uint8_t city_site_drawn;           // 0x2e1ad, the city site drawn since the map was last drawn anew, which clears it
 	uint8_t pad11b[0x2e1b0 - 0x2e1ae];
@@ -595,11 +595,11 @@ struct MainScreen : Form, ConsoleRecord {
 	// (NEWCITY, at most 0x17 characters), true where the person accepts it.
 	bool ask_city_name();
 
-	// (0x0047a8f0, main_screen_set_debug_unit) The player, the type and the
+	// (0x0047a8f0, MainScreen::set_debug_unit) The player, the type and the
 	// experience of the units that the debug mode's command makes, which the
 	// handler of a received create_unit sets before it makes the unit.
 	void set_debug_unit(int32_t player, int32_t type, int32_t experience);
-	// (0x004da000, main_screen_city_founded) A city's founding noticed on the
+	// (0x004da000, MainScreen::city_founded) A city's founding noticed on the
 	// map, with its name and today's date, and the map zoomed to it where
 	// `zoom`.
 	void city_founded(City* city, bool zoom);
@@ -630,7 +630,7 @@ struct MainScreen : Form, ConsoleRecord {
 	// (0x004ed220), with the sound 0x17: in the first slot that
 	// shows none or whose message has been shown its time (that one hidden
 	// first); none where all 50 show one still. `flag` is the show's
-	// (map_message_show) [guess: whether it centres the map on it].
+	// (MapMessage::show) [guess: whether it centres the map on it].
 	void map_message(int32_t x, int32_t y, const char* key, int32_t flag);
 	// A right click on the tile (`x`, `y`) at (`sx`, `sy`) on the screen
 	// (0x004ea210): with Shift on a city that the screen player
@@ -678,7 +678,7 @@ struct MainScreen : Form, ConsoleRecord {
 	int32_t confirm_population_unit(int32_t type, City* city);
 	// The debug key's popup (Shift+F1 with the debug bits' 4; 0x004e3680):
 	// the unit to create, of a type the scenario has, with its
-	// buttons All (a toggle [guess]), static_cast<Player*>(main_screen_choose_player) and
+	// buttons All (a toggle [guess]), static_cast<Player*>(MainScreen::choose_player) and
 	// Experience (a popup of the four levels), shown again after each; then the
 	// create-unit mode (12) at the tile under the mouse. On the stack, with its
 	// inline destructor, or its called one where it was cancelled.
@@ -695,7 +695,7 @@ struct MainScreen : Form, ConsoleRecord {
 	// The popup of the cities the screen's player knows of (L, 0x004ecbd0); the
 	// one picked is centred on.
 	void cities_popup();
-	// The popup of the cities `u` can go to (main_screen_go_to_city's,
+	// The popup of the cities `u` can go to (MainScreen::go_to_city's,
 	// 0x004eb9c0); the one picked is its go-to's end, or an air unit's base.
 	void go_to_city_popup(Unit* u);
 	// A key the main screen takes (0x004e05f0, C3X's
@@ -787,11 +787,11 @@ struct MainScreen : Form, ConsoleRecord {
 	void mode_cursor(int32_t mode, int32_t x, int32_t y);
 	// A mode entered (0x004d8790), with its cursor, `target` [guess: the range
 	// of its target, or -1] and the target of the tile under the mouse where it
-	// is off the map (main_screen_tile_from_point's 1); or one of a range
+	// is off the map (MainScreen::tile_from_point's 1); or one of a range
 	// around (x, y) (0x004d8690), which the map shows.
 	void set_mode(int32_t mode, int32_t target);
 	void set_mode_range(int32_t mode, int32_t range, int32_t x, int32_t y);
-	// What main_screen_issue_command hands its commands to
+	// What MainScreen::issue_command hands its commands to
 	// (civ3/ui/main_screen_orders.cpp), each for `u` where it can carry it out
 	// (units::can_perform_command): boarding a transport the player picks;
 	// the workers' barricade, airfield, outpost, radar tower and irrigation,
@@ -862,7 +862,7 @@ struct MainScreen : Form, ConsoleRecord {
 	// it moved, or with `force`. Its third argument is not read.
 	void scroll_to(int32_t px, int32_t py, int32_t unused, uint8_t force);
 	// The mode ended (0x004df510): the arrow, the target of the tile under the
-	// mouse where it is off the map (main_screen_tile_from_point's 1) and the
+	// mouse where it is off the map (MainScreen::tile_from_point's 1) and the
 	// range taken off the map; whether the mode's target is the tile (x, y) for
 	// the selected unit, in goto_shown (0x004dc2a0, 0 without a mode or unit);
 	// and the cursor of that, with the target's marker drawn on the tile under
@@ -873,7 +873,7 @@ struct MainScreen : Form, ConsoleRecord {
 	// The turn's helpers: the turn skipped of each of `player`'s units; whether
 	// a person plays `player` and its scenario's leader still sits out this turn
 	// (biq::Leader::skip_first_turn); the units' 0x24c and the cycle's list
-	// cleared; the preferences screen run (preferences_run) and the interface
+	// cleared; the preferences screen run (AudioPreferences::run_prefs) and the interface
 	// refreshed; the input's timer reset; the main screen destroyed.
 	void skip_units(int32_t player);
 	uint8_t player_sits_out(int32_t player);

@@ -98,7 +98,7 @@ struct Surface {
 	int32_t indent;                    // 0x14
 	int32_t pending_indent;            // 0x18
 	uint32_t lines;                    // 0x1c
-	uint32_t kind;                     // 0x20, surface_init's fifth argument
+	uint32_t kind;                     // 0x20, Surface::init's fifth argument
 	uint32_t unused_24;                // 0x24, cleared by the constructor and release; nothing in the engine reads it
 	// Whether the OpenGL renderer (0x0062b1a0) has set the pixel
 	// format of the window's DC that the jgl surface gives it, which it
@@ -129,7 +129,7 @@ struct Surface {
 	// next field, which nothing in the engine reads.
 	struct Sprite* dropdown_arrow; // 0x54
 	uint32_t unused_58;                // 0x58
-	// A font for each style (surface_set_font), the first the default font,
+	// A font for each style (Surface::set_font), the first the default font,
 	// and for each style, which the constructor and release set: the text's
 	// colour (0, and -1 for the others, which use the first style's), its
 	// shadow's (-1, none) and the shadow's offset (2, 2). A colour is an
@@ -141,7 +141,7 @@ struct Surface {
 	int32_t shadow_dy[4];              // 0x9c
 	Palette* own_palette;        // 0xac, that the reader made, or null
 	// The hypertext links of the text drawn last, of at most 0x28, which
-	// surface_reset_links forgets: their count, the spots where they were
+	// Surface::reset_links forgets: their count, the spots where they were
 	// drawn (a table, table_construct, of entries of 0x20 bytes: the
 	// link's index and its rectangle), and each one's target: a number, or
 	// -1 for a name, which is copied into a block of the heap (-2 for none).
@@ -150,7 +150,7 @@ struct Surface {
 	int32_t link_targets[0x28];        // 0x114
 	char* link_names[0x28];      // 0x1b4, which release frees
 	// The drop-downs' spots, of their text and of their arrows, of at
-	// most 20 (surface_reset_dropdowns), and their count.
+	// most 20 (Surface::reset_dropdowns), and their count.
 	RegionMap dropdown_spots;     // 0x254, as link_spots
 	uint32_t dropdown_count;           // 0x2b4
 	CIV3_FIELDS(surface_vtable, jgl_surface, jgl_flags, draw_text_hook, paragraph_hook, indent, pending_indent, lines, kind,
@@ -161,11 +161,11 @@ struct Surface {
 
 	static const uint32_t size;
 	// The vtable's slots: 0 (width, height, bits, flags), which is
-	// surface_init's with a kind of 0; 1 surface_create (width, height,
+	// Surface::init's with a kind of 0; 1 Surface::create (width, height,
 	// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4
 	// (): the window containing this surface. The standalone Surface
 	// returns null (0x005f9930), and Form's thunk subtracts the member's
-	// offset (0x00416080). surface_create delegates to the window's resize.
+	// offset (0x00416080). Surface::create delegates to the window's resize.
 	static constexpr uint32_t delegate_slot = 0x10;
 	// The reader's flags: the palette is the surface's own (`own_palette`;
 	// it must be given none), or a new one of the engine's palette list;
@@ -173,7 +173,7 @@ struct Surface {
 	// surface takes the palette's jgl palette once the file is decoded.
 	static constexpr uint32_t own_palette_mode = 1, from_list = 2;
 
-	// What surface_init and the reader return, besides jgl's and the
+	// What Surface::init and the reader return, besides jgl's and the
 	// decoders' errors.
 	enum Error : uint32_t {
 		ok = 0,
@@ -319,7 +319,7 @@ inline constexpr uint32_t deselect_font = 0xac; // ()
 inline constexpr uint32_t text_index = 0xb0;    // (index)
 inline constexpr uint32_t text_rgb = 0xb4;      // (red, green, blue)
 inline constexpr uint32_t text_out = 0xb8;      // (x, y, text, length)
-inline constexpr uint32_t clear_colour = 0xc0; // (): the colour that form_clear, surface_clear and form_fill_area fill with
+inline constexpr uint32_t clear_colour = 0xc0; // (): the colour that Form::clear, Surface::clear and Form::fill_area fill with
 inline constexpr uint32_t reset_clip = 0xc4;  // (): the clip its whole size
 inline constexpr uint32_t get_clip = 0xc8;    // (RECT): the clip copied out
 inline constexpr uint32_t clip = 0xcc;        // (): the clip RECT

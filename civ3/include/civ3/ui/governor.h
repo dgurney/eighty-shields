@@ -11,13 +11,13 @@
 
 // The city governor's dialog (GOVERNOR_WIN, the global `governor`): the
 // city screen's governor button, its key and the main screen's menu of a
-// city open it on a city of the person on the screen (governor_open). Its
+// city open it on a city of the person on the screen (Governor::open_dialog). Its
 // General tab has the governor's seven bits (labels.txt's "Manage citizen
 // moods" to "Never build Small Wonders"), each Yes or No; its Production
 // tab the fifteen kinds of builds ("Produce Offensive Ground Units" to
 // "Produce Culture"), each Never, Sometimes or Often. Each row also has the
 // cities it applies to: this city, all the person's, or those on its
-// landmass. OK (or RETURN) applies them (governor_apply), and with the
+// landmass. OK (or RETURN) applies them (Governor::apply), and with the
 // check box "Default Setting for New Cities" makes them the new game's
 // defaults too; the close button (or ESC) leaves the cities as they were.
 namespace civ3 {

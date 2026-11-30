@@ -196,7 +196,7 @@ void civ3::CityForm::button(int32_t id) {
 	case CityForm::draft_id:
 		if (!(static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->can_draft(nullptr))) != 0)) return;
 		if (civ3::net::is_multiplayer())
-			net::send_city_citizens(&the_mp_object(), city()->id, ~0u, ~0u, ~0u, 0);
+			the_mp_object().MpObject::send_city_citizens(city()->id, ~0u, ~0u, ~0u, 0);
 		else
 			static_cast<civ3::City*>(self->city)->draft();
 		return;
@@ -599,7 +599,7 @@ char* civ3::CityForm::order_text(int32_t id, int32_t use_stored, int32_t type) {
 		civ3::temp_str().append(::civ3::source_literals::str_dot.get());
 		ui::append_decimal(unit->defence);
 		civ3::temp_str().append(::civ3::source_literals::str_dot.get());
-		const int32_t moves = biq::unit_type::max_move_points(unit, int32_t{city->owner});
+		const int32_t moves = unit->UnitType::max_move_points(int32_t{city->owner});
 		ui::append_decimal(moves / civ3::the_scenario().rules.road_movement_rate);
 	} else {
 		civ3::temp_str().append(cstr::view((civ3::the_scenario().buildings[id].name.ptr())));

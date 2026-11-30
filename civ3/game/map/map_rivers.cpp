@@ -277,7 +277,7 @@ void civ3::Map::make_rivers() {
 		for (uint32_t k = static_cast<uint32_t>(last) & 0xffff; k; --k) {
 			const int32_t size = map->continents[static_cast<int32_t>(k)].tile_count;
 			const int32_t divisor = static_cast<int32_t>(static_cast<uint32_t>(total) & 0xffff);
-			if (!divisor) divide_error("map_make_rivers");
+			if (!divisor) divide_error("Map::make_rivers");
 			const int32_t part = (size * budget) / divisor;
 			set_share(k, share(k) + static_cast<uint32_t>(part));
 			budget = budget - part;

@@ -207,7 +207,7 @@ void civ3::Window::paint_surface(UiRect* rect) {
 		auto offset = [&](int32_t at, int32_t size) {
 			if (at <= 0) return 0 - at;
 			const int32_t magnitude = at < 0 ? 0 - at : at;
-			if (size == 0 || (magnitude == INT32_MIN && size == -1)) civ3::divide_error("window_draw_background");
+			if (size == 0 || (magnitude == INT32_MIN && size == -1)) civ3::divide_error("Window::paint_surface");
 			return size - magnitude % size;
 		};
 		x = offset(x, iw);

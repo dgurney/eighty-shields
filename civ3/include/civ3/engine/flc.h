@@ -137,7 +137,7 @@ struct Sprite {
 	JglSprite* jgl_sprite; // 0x04, JglSprite's slots below
 	int8_t* path;                // 0x08, a deferred PCX file, or null
 	struct Palette* palette;     // 0x0c, owned, or null
-	int32_t trimmed_width;             // 0x10, without the transparent edges a capture trims (sprite_capture8)
+	int32_t trimmed_width;             // 0x10, without the transparent edges a capture trims (Sprite::capture8)
 	int32_t trimmed_height;            // 0x14
 	int32_t width;                     // 0x18, the rectangle captured
 	int32_t height;                    // 0x1c
@@ -180,7 +180,7 @@ struct Sprite {
 inline constexpr uint32_t Sprite::size = sizeof(Sprite);
 
 // The count precedes the first sprite in the MSVC array allocation
-// (sprite_vector_delete, 0x00419160).
+// (Sprite::vector_deleting_destructor, 0x00419160).
 struct SpriteArray {
 	int32_t count;
 	civ3::Sprite first;
@@ -188,8 +188,8 @@ struct SpriteArray {
 
 	static const uint32_t header_size;
 };
-inline constexpr uint32_t SpriteArray::header_size = offsetof(SpriteArray, first);
 // The original array starts at offset 4.
+inline constexpr uint32_t SpriteArray::header_size = offsetof(SpriteArray, first);
 
 // The vtable slots of jgl's sprites that the decoder calls, all thiscall.
 namespace jgl_sprite {

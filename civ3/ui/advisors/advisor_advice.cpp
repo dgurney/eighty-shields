@@ -1,4 +1,4 @@
-// The advisors' words on their screens (advisor_advice's, civ3/ui/advisors.cpp):
+// The advisors' words on their screens (AdvisorWords::advice's, civ3/ui/advisors.cpp):
 // each advisor's next word by its count of words said, from the script's
 // sections, with the parameters its screen's helpers set.
 

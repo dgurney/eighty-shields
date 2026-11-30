@@ -40,7 +40,7 @@ enum class Screen : uint8_t {
 	busy_cursor,  // the long tasks' busy cursor's form
 };
 
-// What a notice's click opens (main_gui_show_notice's action).
+// What a notice's click opens (MainGui::show_notice's action).
 enum class NoticeAction : uint8_t { none, culture_advisor, foreign_advisor };
 
 // The map tiles that the main screen shows.
@@ -457,7 +457,7 @@ public:
 	// Whether the main screen's turns have started: its cities' font, which
 	// start_turns makes.
 	virtual bool turns_started() = 0;
-	virtual void new_game() = 0;            // main_screen_new_game
+	virtual void new_game() = 0;            // MainScreen::new_game
 	// A new game's reset of the main screen, after its selection's: no site
 	// unit, its units reset, no dirty area.
 	virtual void reset_main_screen() = 0;

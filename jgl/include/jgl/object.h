@@ -20,6 +20,10 @@ struct Object {
 	static constexpr bool partial = true;
 
 	CIV3_FIELDS(vtable)
+
+	// The base destructor (0x10001350): the base's vtable, and the object's node
+	// taken out of the list and deleted.
+	void destruct();
 };
 // Original Object* size = 4.
 
@@ -38,6 +42,9 @@ struct ObjectNode {
 	uint8_t flag;
 	uint8_t pad_11[3];
 	CIV3_FIELDS(vtable, prev, next, object, flag)
+
+	// The node's scalar deleting destructor (0x10001530).
+	ObjectNode* scalar_deleting_destructor(uint32_t flags);
 };
 
 // The list (0x1c bytes, a static of jgl's .data). Its first word is its
@@ -58,6 +65,10 @@ struct ObjectList {
 	// 0x10001290); nothing else writes or reads it.
 	uint32_t unknown_18;
 	CIV3_FIELDS(current, current_flag, count, head, cursor, unknown_18)
+
+	// The list's add (0x100014b0): a new node of `object` at the ring's end,
+	// which becomes the cursor. Returns the node.
+	ObjectNode* add(Object* object, uint8_t flag);
 };
 
 namespace object {
@@ -66,21 +77,10 @@ namespace object {
 // to the list.
 Object* construct(Object* self);
 
-// The base destructor (0x10001350): the base's vtable, and the object's node
-// taken out of the list and deleted.
-void destruct(Object* self);
-
-// The list's add (0x100014b0): a new node of `object` at the ring's end,
-// which becomes the cursor. Returns the node.
-ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag);
-
 // Deletes each object of the list in turn (0x10001410, which graphsy's
 // slot 0x0c calls), through its own scalar deleting destructor, until none
 // is left. Returns the count, 0.
 int32_t list_delete_all();
-
-// The node's scalar deleting destructor (0x10001530).
-ObjectNode* node_scalar_deleting_destructor(ObjectNode* node, uint32_t flags);
 
 } // namespace object
 

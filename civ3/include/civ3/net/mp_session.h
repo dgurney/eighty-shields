@@ -13,7 +13,7 @@
 
 namespace civ3::net {
 
-// The screen's results (`result`), which mp_session_run returns as the
+// The screen's results (`result`), which MpSession::run_session returns as the
 // screen's modal loop ends (Window::end_modal_slot): the game started, this
 // machine dropped, the host gone, the session full, another version.
 enum SessionResult : int32_t { started = 1, kicked = 2, host_left = 3, full = 4, bad_version = 5 };

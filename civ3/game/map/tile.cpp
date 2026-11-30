@@ -148,7 +148,7 @@ void civ3::Tile::start_effect(int32_t kind, int32_t x, int32_t y, uint8_t random
 		a->kind = static_cast<int32_t>(random_start_kind);
 		const auto frames = static_cast<civ3::UnitTypeArt*>(a->info)->frame_count(static_cast<int32_t>(random_start_kind));
 		const auto r = static_cast<int32_t>(civ3::crt::rand());
-		if (frames == 0) divide_error("tile_start_effect");
+		if (frames == 0) divide_error("Tile::start_effect");
 		a->frame = r % frames;
 		a->queued_kind = 0;
 	}

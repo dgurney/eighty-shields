@@ -14,21 +14,6 @@ namespace civ3::net {
 // attacks' and the pending deal's lists empty, the clock's fields clear
 // but 0x2c, -1, and no block at 0x2164.
 MpObject* construct(MpObject* self);
-// (0x00468210, mp_object_destruct) The block at 0x2164 freed, the pending
-// deal's and the attacks' lists' nodes deleted, the held messages' list's
-// end and the DataIO's.
-void destruct(MpObject* self);
-// (0x004681f0, mp_object_delete) The destructor, then the object freed
-// where bit 0 of `flags` says so; the vtable's slot 0.
-MpObject* delete_object(MpObject* self, uint32_t flags);
-// (0x004695d0, mp_object_read) The record read as DataIO's read reads it,
-// with a game of type 2 turned to type 0; its result is the read's.
-int32_t read(MpObject* self, CrtFile* file);
-// (0x00468330, mp_reset) The object made ready for a new game: its steps,
-// clocks, pauses, replies, marks, meetings, the pending deal, the
-// abandonments and both queues cleared, the held messages forgotten and the
-// turn's interval worked out anew.
-void reset(MpObject* self);
 // (0x004680d0, mp_object_init) The static object's construction, with its
 // end (mp_object_end) registered with atexit; returns atexit's result.
 int32_t init();

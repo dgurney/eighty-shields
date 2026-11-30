@@ -309,7 +309,7 @@ int32_t civ3::Player::war_target_value(int32_t other) {
 		civ3::map::nearest_city(int32_t{capital->x}, int32_t{capital->y}, other, int32_t{landmass}, static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), nullptr);
 		// The value find_nearest_city leaves.
 		const int32_t found = civ3::map::nearest_city_distance();
-		if (found == 0) divide_error("player_war_target_value");
+		if (found == 0) divide_error("Player::war_target_value");
 		v = v + 0x40 / found;
 	}
 	switch (mood(p, other)) {

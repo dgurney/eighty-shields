@@ -217,7 +217,7 @@ void civ3::MainScreen::perform_action(int32_t mode, int32_t x, int32_t y) {
 			const int32_t n = the_map().neighbor_index(cur()->x, cur()->y, x, y, 9);
 			if (n == -1) {
 				if (civ3::net::is_multiplayer()) {
-					net::send_goto(&the_mp_object(), static_cast<Unit*>(self->current_unit_holder.current_unit), x, y);
+					the_mp_object().MpObject::send_goto(static_cast<Unit*>(self->current_unit_holder.current_unit), x, y);
 				} else {
 					Unit* u = cur();
 					u->set_state(0x10);
@@ -225,33 +225,33 @@ void civ3::MainScreen::perform_action(int32_t mode, int32_t x, int32_t y) {
 					u->goto_y = y;
 				}
 			} else if (civ3::net::is_multiplayer()) {
-				net::send_battle(&the_mp_object(), static_cast<Unit*>(civ3::the_main_screen().current_unit_holder.current_unit), n);
+				the_mp_object().MpObject::send_battle(static_cast<Unit*>(civ3::the_main_screen().current_unit_holder.current_unit), n);
 			} else {
 				self->move_unit(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), n, 0);
 			}
 			break;
 		}
 		case 4:
-			if (civ3::net::is_multiplayer()) net::send_air_action(&the_mp_object(), id(), x, y, 0);
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_air_action(id(), x, y, 0);
 			else cur()->airdrop(x, y);
 			break;
 		case 2: case 3: case 14: {
 			const uint32_t kind = mode == 2 ? 0x11 : mode == 3 ? 0x12 : 0x13;
-			if (civ3::net::is_multiplayer()) net::send_unit_target(&the_mp_object(), id(), x, y, kind);
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_unit_target(id(), x, y, kind);
 			else self->unit_target(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y, static_cast<int32_t>(kind));
 			break;
 		}
 		case 6:
-			if (civ3::net::is_multiplayer()) net::send_bombard(&the_mp_object(), id(), x, y, 0);
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_bombard(id(), x, y, 0);
 			else static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->bombard(x, y);
 			break;
 		case 7:
-			if (civ3::net::is_multiplayer()) net::send_air_action(&the_mp_object(), id(), x, y, 1);
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_air_action(id(), x, y, 1);
 			else static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->bombard(x, y);
 			break;
 		case 8: case 9: case 10: case 11:
 			if (civ3::net::is_multiplayer()) {
-				net::send_air_action(&the_mp_object(), id(), x, y, mode - 6);
+				the_mp_object().MpObject::send_air_action(id(), x, y, mode - 6);
 			} else if (mode == 8) {
 				cur()->airlift(x, y);
 			} else if (mode == 9) {
@@ -263,18 +263,18 @@ void civ3::MainScreen::perform_action(int32_t mode, int32_t x, int32_t y) {
 			}
 			break;
 		case 15:
-			if (civ3::net::is_multiplayer()) net::send_bombard(&the_mp_object(), id(), x, y, 1);
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_bombard(id(), x, y, 1);
 			else self->unit_action(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y, 0x1f);
 			break;
 		case 16: case 17:
 			if (civ3::net::is_multiplayer())
-				net::send_air_action(&the_mp_object(), id(), x, y, mode - 10);
+				the_mp_object().MpObject::send_air_action(id(), x, y, mode - 10);
 			else
 				self->unit_action(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), x, y, mode == 16 ? 0x20 : 0x21);
 			break;
 		case 18: case 19:
 			if (civ3::net::is_multiplayer())
-				net::send_join(&the_mp_object(), id(), x, y, mode - 18, self->joining_ctrl);
+				the_mp_object().MpObject::send_join(id(), x, y, mode - 18, self->joining_ctrl);
 			else if (mode == 18)
 				self->join(cur(), x, y, self->joining_ctrl);
 			else
@@ -287,7 +287,7 @@ void civ3::MainScreen::perform_action(int32_t mode, int32_t x, int32_t y) {
 			pad = nullptr;
 			if (!cur()->find_telepad(x, y, true, &pad)) break;
 			if (civ3::net::is_multiplayer())
-				net::send_teleport(&the_mp_object(), static_cast<Unit*>(self->current_unit_holder.current_unit), pad, x, y);
+				the_mp_object().MpObject::send_teleport(static_cast<Unit*>(self->current_unit_holder.current_unit), pad, x, y);
 			else
 				static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->teleport_by(pad, x, y);
 			break;
@@ -310,14 +310,14 @@ void civ3::MainScreen::perform_action(int32_t mode, int32_t x, int32_t y) {
 		if (platform::input::is_key_down(platform::input::Key::shift)) break;
 		if (platform::input::is_key_down(platform::input::Key::control)) break;
 		if (civ3::net::is_multiplayer())
-			net::send_create_unit(&the_mp_object(), self->debug_player, self->debug_type, self->debug_experience, x, y);
+			the_mp_object().MpObject::send_create_unit(self->debug_player, self->debug_type, self->debug_experience, x, y);
 		else
 			self->create_unit(x, y);
 		break;
 	}
 	case 20:
 		if (civ3::net::is_multiplayer()) {
-			net::send_city_rally(&the_mp_object(), self->mode_city, x, y);
+			the_mp_object().MpObject::send_city_rally(self->mode_city, x, y);
 		} else if (City* at = city()) {
 			at->rally_x = static_cast<int16_t>(x);
 			at->rally_y = static_cast<int16_t>(y);
@@ -325,7 +325,7 @@ void civ3::MainScreen::perform_action(int32_t mode, int32_t x, int32_t y) {
 		break;
 	case 21: {
 		City* at = city();
-		if (civ3::net::is_multiplayer()) net::send_landmass_rally(&the_mp_object(), at->id, x, y);
+		if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_landmass_rally(at->id, x, y);
 		else at->set_landmass_rally(x, y);
 		break;
 	}
@@ -584,15 +584,15 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 		case -2: case -1: break;
 		case 1: ui::open_tile_info(static_cast<Form*>(&the_tile_info()), sx, sy, self->screen_player); break;
 		case 2:
-			if (civ3::net::is_multiplayer()) net::send_wake_all(&the_mp_object(), unit_id());
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_wake_all(unit_id());
 			else self->wake_all(static_cast<int32_t>(unit_id()));
 			break;
 		case 3:
-			if (civ3::net::is_multiplayer()) net::send_wake_transported(&the_mp_object(), unit_id());
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_wake_transported(unit_id());
 			else self->wake_transported(static_cast<int32_t>(unit_id()));
 			break;
 		case 4:
-			if (civ3::net::is_multiplayer()) net::send_fortify_all(&the_mp_object(), unit_id());
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_fortify_all(unit_id());
 			else self->fortify_all(static_cast<int32_t>(unit_id()));
 			break;
 		case 5: city->zoom_to(0); break;
@@ -618,7 +618,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 				rename_popup->show(0, 0);
 			}
 			if (civ3::net::is_multiplayer()) {
-				net::send_city_name(&the_mp_object(), city, snippet_state::entered_text()[0].ptr());
+				the_mp_object().MpObject::send_city_name(city, snippet_state::entered_text()[0].ptr());
 			} else {
 				// lstrcpynA's: at most 23 bytes and a NUL.
 				city->name.assign_capped(snippet_state::entered_text()[0].data(), 0x18);
@@ -637,7 +637,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 			break;
 		case 10: city->hurry(0); break;
 		case 11:
-			if (civ3::net::is_multiplayer()) net::send_city_citizens(&the_mp_object(), city->id, ui::none, ui::none, ui::none, 0);
+			if (civ3::net::is_multiplayer()) the_mp_object().MpObject::send_city_citizens(city->id, ui::none, ui::none, ui::none, 0);
 			else city->draft();
 			break;
 		case 12: civ3::ui::city_espionage_menu(city); break;
@@ -647,7 +647,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 			break;
 		case 14: case 15: {
 			// The rally point's modes, which a click on a tile ends
-			// (main_screen_perform_action).
+			// (MainScreen::perform_action).
 			const int32_t mode = id == 14 ? 20 : 21;
 			self->mode_city = city->id;
 			if (self->mode_5 || self->mode != mode) {
@@ -660,7 +660,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 		}
 		case 16:
 			if (civ3::net::is_multiplayer()) {
-				net::send_city_rally(&the_mp_object(), self->mode_city, ui::none, ui::none);
+				the_mp_object().MpObject::send_city_rally(self->mode_city, ui::none, ui::none);
 			} else {
 				city->rally_x = -1;
 				city->rally_y = -1;
@@ -685,7 +685,7 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 					civ3::engine::text_param_int(0, level + 1);
 					form->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_abandon_city_timer.ptr(), ui::none, 0, civ3::net::is_multiplayer() ? Popup::not_now : 0u, 0);
 					form->show(0, 0);
-					net::send_abandon_city(&the_mp_object(), city->id, self->screen_player, 0);
+					the_mp_object().MpObject::send_abandon_city(city->id, self->screen_player, 0);
 				} else {
 					self->abandon_city(city->id, self->screen_player);
 				}

@@ -124,7 +124,7 @@ void civ3::MainScreen::confirm_revolution() {
 	net::set_base_script_text(popup_local, ::source_literals::str_confirm_revolution.ptr());
 	if (static_cast<uint32_t>(popup_local->show(0, 0)) == 0) {
 		if (civ3::net::is_multiplayer())
-			net::start_revolution(&the_mp_object(), who());
+			the_mp_object().MpObject::start_revolution(who());
 		else
 			player(who())->start_revolution();
 	}

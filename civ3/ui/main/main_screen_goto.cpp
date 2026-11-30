@@ -198,7 +198,7 @@ void civ3::MainScreen::goto_path() {
 		const auto moves = u->max_move_points();
 		// An army without units under a road rate of 1 has none
 		// (units::max_move_points), which the original divides by.
-		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error("main_screen_goto_path");
+		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error("MainScreen::goto_path");
 		turns = cost / moves + 1;
 	}
 	crt::write_decimal(digits.ptr(), turns);

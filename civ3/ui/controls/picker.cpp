@@ -507,7 +507,7 @@ uint32_t civ3::Picker::create(int32_t x, int32_t y, int32_t width, uint32_t heig
 	Sprite* default_sprite = defaults[0];
 	Sprite* first(default_sprite ? default_sprite : p->field_sprites[0]);
 	if (!first) return 7;
-	// window_set_rect may update the rectangle before this code reads it again.
+	// Form::set_rect may update the rectangle before this code reads it again.
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	rect->left = x;

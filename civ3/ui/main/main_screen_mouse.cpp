@@ -54,7 +54,7 @@ constexpr int32_t mode_5 = 5, go_to = 1, like_go_to = 0x12, no_cursor = 0x7f00;
 // The drag's and the click's timers: the hold that starts a drag and the
 // wait for a double click, in milliseconds, of the windows' timer mode.
 constexpr uint32_t hold_wait = 500, click_wait = 250, timer_mode = 5;
-// The parts of a city's box under the mouse (main_screen_city_box_at): none,
+// The parts of a city's box under the mouse (MainScreen::city_box_at): none,
 // the espionage icon, the name [guess], the embassies' icon.
 constexpr int32_t no_box = -1, box_name = 1, box_embassies = 2, box_espionage = 0;
 // The debug mode's show-all copy, which a network game clears.

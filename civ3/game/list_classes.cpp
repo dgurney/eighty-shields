@@ -120,4 +120,4 @@ uint32_t civ3::PlayerHashBase::bucket_for(int32_t) { civ3::detail::vtable_pureca
 // player_hash_vtable, 0x0066dc1c
 civ3::Vtable civ3::PlayerHash::class_vtable() const { return CIV3_VTABLE(player_hash_vtable); }
 // The slot gives a dword whose low byte is the answer.
-bool civ3::PlayerHash::is_too_full() { return static_cast<uint8_t>(civ3::game::player_hash_too_full(this)) != 0; }
+bool civ3::PlayerHash::is_too_full() { return static_cast<uint8_t>(this->PlayerHash::too_full()) != 0; }

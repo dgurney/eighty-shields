@@ -111,7 +111,7 @@ int32_t civ3::Unit::bombard_direction(int32_t x, int32_t y) {
 			u->animate_strike(x, y);
 		if (civ3::net::is_multiplayer()) {
 			if (civ3::net::is_multiplayer_host())
-				net::send_air_bombard(&the_mp_object(), u->id, x, y, direction);
+				the_mp_object().MpObject::send_air_bombard(u->id, x, y, direction);
 			u->network_ready = 0;
 			return -1;
 		}
@@ -167,9 +167,9 @@ void civ3::Unit::cruise_missile(int32_t x, int32_t y) {
 		u->animate_cruise_missile(x, y);
 	if (civ3::net::is_multiplayer()) {
 		if (empty)
-			net::send_missile_tile(&the_mp_object(), u->id, x, y);
+			the_mp_object().MpObject::send_missile_tile(u->id, x, y);
 		else
-			net::send_missile_bombard(&the_mp_object(), u->id, direction);
+			the_mp_object().MpObject::send_missile_bombard(u->id, direction);
 	} else if (empty) {
 		u->attack_tile(x, y, true);
 		u->despawn(0, false, false, false, false, false, false);

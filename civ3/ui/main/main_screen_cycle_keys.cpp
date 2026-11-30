@@ -153,7 +153,7 @@ void civ3::MainScreen::m_key() {
 	const int32_t chosen = popup->show(0, 0);
 	if (civ3::net::is_multiplayer()) {
 		if (chosen)
-			net::send_mobilization(&the_mp_object(), self->screen_player, chosen);
+			the_mp_object().MpObject::send_mobilization(self->screen_player, chosen);
 	} else if (chosen) {
 		Player* q = player(self->screen_player);
 		q->mobilized = chosen;

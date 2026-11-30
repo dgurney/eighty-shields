@@ -105,7 +105,7 @@ int32_t drop_list_rows(Picker* p) {
 }
 
 // The fields of every picker, the General tab's and the Production tab's
-// by row, closed (picker_field_close) or refreshed (picker_field_refresh):
+// by row, closed (Picker::close_field) or refreshed (Picker::refresh_field):
 // in the order the original goes through them, row by row for each of
 // the two columns.
 template <auto Fn>
@@ -127,7 +127,7 @@ void finish(Governor* self, bool apply) {
 	if (civ3::net::is_multiplayer()) {
 		// A network game's settings go to the host, which applies them.
 		if (apply)
-			net::send_governor(&the_mp_object(), self->city, player, general, production);
+			the_mp_object().MpObject::send_governor(self->city, player, general, production);
 	} else if (apply) {
 		self->apply(self->city, player, static_cast<int32_t*>(general), static_cast<int32_t*>(production));
 	}
@@ -190,7 +190,7 @@ void civ3::Governor::destruct() {
 
 void civ3::Governor::close_picker() {
 	Governor* self = this;
-	// The ids follow the arrays, as governor_picker_chosen's do (the
+	// The ids follow the arrays, as GovernorPicker::choice_changed's do (the
 	// original finds the column and row of each tab's and puts them back
 	// together).
 	const int32_t id = self->open_picker;
@@ -545,7 +545,7 @@ int32_t civ3::Governor::on_key(int32_t character, int32_t key) {
 }
 
 // A picker opened (its slot 0): the one open before closed, its drop
-// list's frame drawn; picker_open's result.
+// list's frame drawn; Picker::open_list's result.
 uint32_t civ3::GovernorPicker::open_choices() {
 	GovernorPicker* self = this;
 	Governor* governor = &the_governor();

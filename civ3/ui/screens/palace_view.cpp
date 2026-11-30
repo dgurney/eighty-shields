@@ -80,7 +80,7 @@ constexpr uint32_t style_labels = 0x7f4;
 // close button.
 constexpr int32_t close_x = 0x3cc, close_y = 0xf, close_size = 0x2a;
 constexpr int32_t style_x = 0x1d6, style_step = 0x6c, style_y = 0x2af;
-// The shade of the part under the mouse: sprite_draw_tinted's 0.75f, as its
+// The shade of the part under the mouse: Sprite::draw_tinted's 0.75f, as its
 // bits.
 constexpr uint32_t hover_shade = 0x3f400000u;
 // Each style's sections in Text\PalaceView.txt, by style.
@@ -465,7 +465,7 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 	constexpr uint32_t depth = sizeof(PalaceMessage);
 	PalaceMessage message_storage{};
 	PalaceMessage* message = &message_storage;
-	net::message_make(reinterpret_cast<net::MessageHead*>(message), PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
+	(reinterpret_cast<net::MessageHead*>(message))->MessageHead::make(PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
 	for (uint32_t k = 0; k < Palace::count; ++k) message->parts[k] = (*(parts + static_cast<int32_t>(k)));
 	message->achievements = achievements;
 	message->levels_built = levels_built;

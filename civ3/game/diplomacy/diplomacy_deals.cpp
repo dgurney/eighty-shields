@@ -244,8 +244,8 @@ void civ3::Player::reveal_map(int32_t to, bool territory) {
 	for (int32_t i = 0; i < int32_t{m->tile_count}; ++i) {
 		const int32_t half = m->width >> 1;
 		const int32_t t = i & 0xFFFF;
-		const int32_t y = civ3::checked_div(t, half, "player_reveal_map");
-		const int32_t x = (y & 1) + civ3::checked_rem(t, half, "player_reveal_map") * 2;
+		const int32_t y = civ3::checked_div(t, half, "Player::reveal_map");
+		const int32_t x = (y & 1) + civ3::checked_rem(t, half, "Player::reveal_map") * 2;
 		const auto tile = [&] {
 			const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(m->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 			return m->tile(index);
@@ -422,7 +422,7 @@ void civ3::Player::apply_deal_item(int32_t other, int32_t kind, int32_t sub, int
 		} else if (sub == passage) {
 			p->treaties[other] |= treaty_passage;
 			if (civ3::net::is_multiplayer() && ((the_game().human_players & civ3::bit(id)) || (the_game().human_players & civ3::bit(civ3::player(other)->id)))) {
-				net::send_diplomacy(&the_mp_object(), id, other, mp_passage, 1);
+				the_mp_object().MpObject::send_diplomacy(id, other, mp_passage, 1);
 			} else {
 				p->contact[other] &= ~contact_intruders;
 			}
@@ -497,7 +497,7 @@ void civ3::Player::apply_deal_item(int32_t other, int32_t kind, int32_t sub, int
 		City* capital = find_city(&the_city_list(), p->capital);
 		if (!u || !capital) return;
 		p->spawn_unit(u->type, int32_t{capital->x}, int32_t{capital->y}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, u->race);
-		if (civ3::net::is_multiplayer()) net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
+		if (civ3::net::is_multiplayer()) the_mp_object().MpObject::despawn(u->id, 0, 0, 0, 0, 0);
 		else u->despawn(0, false, false, false, false, false, false);
 		return;
 	}

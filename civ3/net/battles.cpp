@@ -90,7 +90,7 @@ void send_death(int32_t id, bool inlined) {
 	if (v->owner != civ3::screen_player() && (!civ3::net::is_multiplayer_host() || human(v->owner))) return;
 	DespawnMessage m_storage{};
 	DespawnMessage* m = &m_storage;
-	message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(DespawnMessage)), 0u, int32_t{to_all});
+	m->head.MessageHead::make(m->kind, static_cast<uint32_t>(sizeof(DespawnMessage)), 0u, int32_t{to_all});
 	m->unit = id;
 	m->player = 0;
 	m->count_loss = 0;
@@ -98,7 +98,7 @@ void send_death(int32_t id, bool inlined) {
 	m->keep_landmass = 0;
 	m->keep_landmass_too = 0;
 	if (inlined) send_to_all(&the_mp_object(), &m->head);
-	else send_message_to_all(&the_mp_object(), &m->head);
+	else the_mp_object().MpObject::send_message_to_all(&m->head);
 }
 
 // The battle of the waiting attacker `u`, where it may be fought this round.
@@ -152,13 +152,13 @@ bool fight_one(MpObject* self, Unit* u) {
 						CaptureMessage m_storage{};
 						CaptureMessage* m = &m_storage;
 						const int32_t player = civ3::screen_player();
-						message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(CaptureMessage)), 0u, int32_t{to_all});
+						m->head.MessageHead::make(m->kind, static_cast<uint32_t>(sizeof(CaptureMessage)), 0u, int32_t{to_all});
 						m->player = player;
 						m->unit = u->id;
 						m->direction = direction;
 						m->x = u->x;
 						m->y = u->y;
-						send_message_to_all(self, &m->head);
+						self->MpObject::send_message_to_all(&m->head);
 					}
 				}
 			}
@@ -197,12 +197,12 @@ void end_attack(MpObject* self, Unit* u) {
 	forget_opponent(u);
 	u->set_network_ready(true);
 	if (hit_points(u) > 0) {
-		send_unit_moved(self, u, 0);
+		self->MpObject::send_unit_moved(u, 0);
 		forget_opponent(u);
 		u->set_network_ready(true);
 	}
 	if (o && hit_points(o) > 0) {
-		send_unit_moved(self, o, 0);
+		self->MpObject::send_unit_moved(o, 0);
 		forget_opponent(o);
 		o->set_network_ready(true);
 	}
@@ -317,7 +317,7 @@ void send_despawn(MpObject* self, int32_t id, int32_t player, uint8_t flag_1) {
 	m->lose_aircraft_passengers = flag_1;
 	m->keep_landmass = 0;
 	m->keep_landmass_too = 0;
-	send_message_to_all(self, &m->head);
+	self->MpObject::send_message_to_all(&m->head);
 }
 
 bool window_open(Window* window) { return window->Window::shown() != 0; }
@@ -470,7 +470,7 @@ void Walk::after(uint32_t a, Unit* u) {
 	if (q->unit[static_cast<int32_t>(a)] == -1 || !plays(u)) return;
 	switch (q->action[static_cast<int32_t>(a)]) {
 	case 0:
-		if (self->steps_since_reset > 3) send_build_city(self, u);
+		if (self->steps_since_reset > 3) self->MpObject::send_build_city(u);
 		else set_kind(u, battle_over);
 		break;
 	case 1: {
@@ -485,7 +485,7 @@ void Walk::after(uint32_t a, Unit* u) {
 		m->flag = q->byte_38268[static_cast<int32_t>(a)];
 		m->x = x;
 		m->y = y;
-		send_message_to_all(self, &m->head);
+		self->MpObject::send_message_to_all(&m->head);
 		break;
 	}
 	case 2: {
@@ -507,7 +507,7 @@ void Walk::after(uint32_t a, Unit* u) {
 		m->direction = direction;
 		m->x = o->x;
 		m->y = o->y;
-		send_message_to_all(self, &m->head);
+		self->MpObject::send_message_to_all(&m->head);
 		break;
 	}
 	case 3: {
@@ -518,7 +518,7 @@ void Walk::after(uint32_t a, Unit* u) {
 		PairMessage* m = make_message<PairMessage>(storage, MessageKind::defensive_bombard);
 		m->unit = u->id;
 		m->other = o->id;
-		send_message_to_all(self, &m->head);
+		self->MpObject::send_message_to_all(&m->head);
 		break;
 	}
 	case 4: {
@@ -635,14 +635,17 @@ void Walk::move(uint32_t m) {
 
 } // namespace
 
-void play_animations(MpObject* self) {
+} // namespace civ3::net
+
+void civ3::MpObject::play_animations() {
+	MpObject* self = this;
 	self->animating = 1;
 	UnitIdList* attacks = &self->attacks;
 	const auto modal = [&] { return engine::window_system().modal_count != 0; };
 	if (!modal() && attacks->count == 0) the_main_screen().mp_tick();
 	if (attacks->count != 0) the_animator().run();
 	if (!modal()) civ3::the_main_screen().edge_scroll();
-	Walk w{self, &self->animation_queues, &the_unit_list()};
+	net::Walk w{self, &self->animation_queues, &the_unit_list()};
 	mp::Queues* q = w.q;
 	uint32_t last_move = 0, last = 0;
 	for (uint32_t i = 0; i < mp::queue_entries; ++i) {
@@ -666,7 +669,8 @@ void play_animations(MpObject* self) {
 	self->animating = 0;
 }
 
-bool fight_attacks(MpObject* self, bool again) {
+bool civ3::MpObject::fight_attacks(bool again) {
+	MpObject* self = this;
 	bool fought = false;
 	if (self->fought && !again) return false;
 	if (!self->battle_tiles || self->animating) return true;
@@ -677,23 +681,21 @@ bool fight_attacks(MpObject* self, bool again) {
 	IdList* units = &the_unit_list();
 	for (UnitIdNode* at = list->first; at; at = at->next) {
 		Unit* u = find_unit(units, at->id);
-		if (u && fight_one(self, u)) fought = true;
+		if (u && net::fight_one(self, u)) fought = true;
 	}
 	for (UnitIdNode* at = list->first; at;) {
 		UnitIdNode* node = at;
 		Unit* u = find_unit(units, node->id);
-		if (u && !attack_over(u)) {
+		if (u && !net::attack_over(u)) {
 			at = node->next;
 			continue;
 		}
-		if (u) end_attack(self, u);
+		if (u) net::end_attack(self, u);
 		at = node->next;
-		remove_node(list, node);
+		net::remove_node(list, node);
 	}
 	self->fighting = 0;
 	self->fought = 1;
 	return fought;
 }
-
-} // namespace civ3::net
 

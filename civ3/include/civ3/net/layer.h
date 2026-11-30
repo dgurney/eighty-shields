@@ -175,6 +175,10 @@ struct HostEntry {
 	uint32_t address;                  // 0x50
 	SessionDescription description; // 0x54
 	CIV3_FIELDS(found_at, round_trip, name, reply, reply_size, address, description)
+
+	// The address of the found host whose entry is `entry` forgotten, as the
+	// original releases the entry's IDirectPlay8Address (layer.cpp).
+	void forget();
 };
 
 struct HostNode;
@@ -230,17 +234,11 @@ uint8_t departures_handle();
 // queue, or with `peek` left in it; none where the queue is empty
 // (0x0049b100, inlined).
 MessageHead* message_next(uint8_t peek);
-// (0x0047b480, mp_message_return) A received message's buffer given back
-// (0x0049b270, inlined); 0, or the session's error.
-uint32_t message_return(MessageHead* message);
 // (0x0047b490, mp_message_send) `message` sent to `to` (net::Destination
 // or a record 1 to 8) with `flags`: its head's sender, destination and
 // addressee set, then the layer's send. The original's HRESULT, which no
 // caller reads, is not kept.
 void message_send(int32_t to, MessageHead* message, uint32_t flags);
-// (0x0049b290, mp_layer_send) `message` sent to its head's addressee with
-// its head's flags: the head's sequence and time set first.
-void layer_send(MessageHead* message);
 
 // (0x0047b530, mp_layer_is_multiplayer) and (0x0047b550,
 // mp_layer_is_host): the network interface's jumps to is_multiplayer and
@@ -321,9 +319,6 @@ uint32_t voice_transmit_start();
 
 // ---------------------------------------------------------------- inside the layer
 
-// The queue's append of a received message (0x0049c640, inlined), and its
-// take (0x0049b100), which layer.cpp's handler and close share.
-void received_push(MessageHead* message);
 // The queue's first element dropped, its block freed where it was its last
 // and the map where it was the queue's (mp_close's loop, 0x00499a93).
 void received_drop_front();
@@ -338,9 +333,6 @@ void hosts_clear();
 // list's lock, with the layer's remark of it (0x0049ae76, 0x0049b580,
 // 0x0049b5f0).
 HostEntry* host_at(int32_t index);
-// The address of the found host whose entry is `entry` forgotten, as the
-// original releases the entry's IDirectPlay8Address (layer.cpp).
-void forget_host(HostEntry* entry);
 
 } // namespace civ3::net
 

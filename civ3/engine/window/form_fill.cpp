@@ -1,5 +1,5 @@
-// A form's surface cleared or a rectangle of it filled (form_clear,
-// form_fill_area), and its making at a rectangle (window_set_rect). A form
+// A form's surface cleared or a rectangle of it filled (Form::clear,
+// Form::fill_area), and its making at a rectangle (Form::set_rect). A form
 // of flag 0x80000 inside another form instead has its surface copied into
 // its parent's at its place, and outlined in the debug colour where one is
 // set.

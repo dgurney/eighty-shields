@@ -258,7 +258,7 @@ void civ3::Game::power_ranking() {
 		p->unknown_28 = 0;
 		if (!(game->player_bits & civ3::bit(p->id))) continue;
 		const int32_t cities = p->city_count;
-		int32_t v = civ3::checked_div(p->gold_key + p->gold_rest, cities + 1, "game_power_ranking") + cities * 200 + 1;
+		int32_t v = civ3::checked_div(p->gold_key + p->gold_rest, cities + 1, "Game::power_ranking") + cities * 200 + 1;
 		const int32_t culture = p->culture.per_turn;
 		v = v + (culture < 0 ? 0 : culture) + p->tech_count * cities * 10;
 		IdList* list = &the_city_list();
@@ -276,7 +276,7 @@ void civ3::Game::power_ranking() {
 			biq::UnitType* type = &type_at[t];
 			const int32_t k = type->unit_class;
 			if (k < 0 || k > 2) continue;
-			const int32_t worth = civ3::checked_div(type->bombard_strength * 20, best_bombard[k], "game_power_ranking") + civ3::checked_div(type->attack * 40, best_attack[k], "game_power_ranking") + civ3::checked_div(type->defence * 40, best_defence[k], "game_power_ranking");
+			const int32_t worth = civ3::checked_div(type->bombard_strength * 20, best_bombard[k], "Game::power_ranking") + civ3::checked_div(type->attack * 40, best_attack[k], "Game::power_ranking") + civ3::checked_div(type->defence * 40, best_defence[k], "Game::power_ranking");
 			v = v + worth * p->unit_type_counts[t];
 		}
 		IdList* units = &the_unit_list();
@@ -588,7 +588,7 @@ void game_loop(int32_t mode) {
 		ui.start_turn_timer();
 		civ3::game::map_music_next_track();
 		if (civ3::net::is_multiplayer()) {
-			net::run_game(&the_mp_object());
+			the_mp_object().MpObject::run_game();
 			if (civ3::net::is_multiplayer()) civ3::net::host_end();
 		} else {
 			while (!quit) {

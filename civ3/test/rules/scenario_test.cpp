@@ -62,10 +62,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString mode("w+b");
 	CrtFile* const file = crt::fopen(path.ptr(), mode.ptr());
 	h.require(file != 0, "The test overlay accepts a scenario version file");
-	const int32_t written = biq::write_version(&scenario->version, file);
+	const int32_t written = scenario->version.BiqVersion::write(file);
 	const int32_t rewound = crt::fseek(file, 0, 0);
 	const ScratchView<BiqVersion> saved{};
-	biq::read_version(saved.view(), file);
+	saved.view()->BiqVersion::read(file);
 	const int32_t closed = crt::fclose(file);
 	h.require(written == 0 && rewound == 0 && closed == 0, "The version record was written and read");
 	h.check("writes-cleared-title-and-description", Record()

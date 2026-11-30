@@ -1,6 +1,6 @@
 // The wonder movie's window. Its constructor (0x005cf560) places the sprites,
-// buttons and rectangle. wonder_splash_draw reads the pictures and fade,
-// and wonder_movie_play supplies the city, building and text.
+// buttons and rectangle. WonderSplash::paint reads the pictures and fade,
+// and WonderSplash::play supplies the city, building and text.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -59,6 +59,3 @@ struct WonderSplash : Form {
 
 } // namespace civ3
 
-namespace civ3::ui {
-
-} // namespace civ3::ui

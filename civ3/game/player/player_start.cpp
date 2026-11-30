@@ -339,7 +339,7 @@ void civ3::Player::start(int32_t race) {
 	// original divides it.
 	const int32_t index = static_cast<int32_t>(static_cast<uint32_t>(the_map().start_locations[p->id]) & 0xffff);
 	const int32_t half = the_map().width >> 1;
-	if (half == 0) divide_error("player_start");
+	if (half == 0) divide_error("Player::start");
 	const int32_t y_row = index / half;
 	const uint32_t x = (static_cast<uint32_t>(y_row & 1) + static_cast<uint32_t>(index % half) * 2) & 0xffff, y = static_cast<uint32_t>(y_row) & 0xffff;
 

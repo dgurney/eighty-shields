@@ -132,7 +132,7 @@ void choice_text(Espionage* e, char* name, int32_t m, int32_t city) {
 // to the host.
 bool go(Espionage* e, int32_t chance, int32_t city, int32_t cost, int32_t m) {
 	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(e->owner)->id)) {
-		civ3::net::send_espionage(&civ3::the_mp_object(), chance, city, none, cost, m, e->kind);
+		civ3::the_mp_object().MpObject::send_espionage(chance, city, none, cost, m, e->kind);
 		return true;
 	}
 	e->set_up(chance, city, -1, cost, m);
@@ -262,8 +262,8 @@ int32_t civ3::Espionage::mission_cost(int32_t m, int32_t id) {
 		const int32_t v = record(m)->base_cost * size;
 		const auto culture = [&](int32_t q) { return int32_t{civ3::player(q)->culture.total}; };
 		const int32_t treasuries =
-			civ3::checked_div(v / 2 * treasury(city->owner), treasury(e->owner), "espionage_cost");
-		const int32_t cultures = civ3::checked_div(culture(city->owner) * v, culture(e->owner), "espionage_cost");
+			civ3::checked_div(v / 2 * treasury(city->owner), treasury(e->owner), "Espionage::mission_cost");
+		const int32_t cultures = civ3::checked_div(culture(city->owner) * v, culture(e->owner), "Espionage::mission_cost");
 		base = cultures + v + treasuries;
 		break;
 	}
@@ -277,7 +277,7 @@ int32_t civ3::Espionage::mission_cost(int32_t m, int32_t id) {
 	base = base + (level + 1) * map::nearest_city_distance();
 	const int32_t natives = static_cast<int32_t>(
 		static_cast<uint32_t>(city->count_citizens_of_race(civ3::player(e->owner)->race)));
-	return civ3::checked_div((size * 2 - natives + 1) * base, city->population.size * 2 + 1, "espionage_cost");
+	return civ3::checked_div((size * 2 - natives + 1) * base, city->population.size * 2 + 1, "Espionage::mission_cost");
 }
 
 int32_t civ3::Espionage::choose_level(int32_t m, int32_t city, int32_t* cost, int32_t* chance, EspionageChoice* choice) {

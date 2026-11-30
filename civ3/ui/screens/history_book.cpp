@@ -55,7 +55,7 @@ namespace {
 
 constexpr uint32_t none = 0xffffffffu;
 
-// The lines a text reader gives are at most this long (text_reader_init's).
+// The lines a text reader gives are at most this long (TextReader::init's).
 constexpr uint32_t line_size = 0x104;
 // The picture: menuPedia.pcx's part of 0x32 by 0x26 at (0x33, 1), read as
 // 8-bit with its palette (pcx_read's 0x100 and 2).

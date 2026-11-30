@@ -784,46 +784,12 @@ CIV3_SHARED(the_tutorial_screen, interface_state, tutorial_screen, TutorialScree
 
 namespace civ3 {
 
-// Initial values that point at other globals.
-
-} // namespace civ3
-
-namespace civ3::engine {
-
-// Initial values that point at other globals.
-
-} // namespace civ3::engine
-
-namespace civ3::ui {
-
-
-} // namespace civ3::ui
-
-namespace civ3 {
-
-// Initial values that point at other globals.
-
-} // namespace civ3
-
-namespace civ3::engine {
-
-// Initial values that point at other globals.
-
-} // namespace civ3::engine
-
-namespace civ3 {
-
 CIV3_SHARED(the_mp_session, interface_state, mp_session, MpSession);
 CIV3_GLOBAL_PART(mp_session_joining, mp_session_joining, uint8_t, &(the_mp_session().session_joining));
 CIV3_GLOBAL_PART(mp_session_name, mp_session_name, FixedString<0x104>, &(the_mp_session().session_name));
 CIV3_GLOBAL_PART(mp_session_name_flag, mp_session_name_flag, uint32_t, &(the_mp_session().session_name_flag));
 
 } // namespace civ3
-
-namespace civ3::ui {
-
-
-} // namespace civ3::ui
 
 namespace civ3 {
 

@@ -149,7 +149,7 @@ int32_t civ3::Player::improvement_cost(int32_t b, bool full) {
 	if (civ3::scenario::building(b)->flags & Building::center_of_empire) {
 		const int32_t optimal = optimal_cities();
 		const int32_t n = p->city_count * scale_per_city;
-		if (optimal == 0 || (n == INT32_MIN && optimal == -1)) divide_error("player_improvement_cost");
+		if (optimal == 0 || (n == INT32_MIN && optimal == -1)) divide_error("Player::improvement_cost");
 		const int32_t scale = std::clamp(n / optimal, scale_least, scale_most);
 		cost = scale * cost;
 	}

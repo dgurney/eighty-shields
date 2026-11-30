@@ -20,15 +20,9 @@ struct TileEffect {
 	uint8_t random_start;              // 0x1a0
 	uint8_t pad0[3];
 	CIV3_FIELDS(x, y, kind, animation, unknown_194, next, prev, random_start)
+
+	uint32_t destruct();
 };
 
 } // namespace civ3
 
-namespace civ3::engine {
-uint32_t tile_effect_destruct(TileEffect*);
-} // namespace civ3::engine
-
-namespace civ3::game {
-
-
-} // namespace civ3::game

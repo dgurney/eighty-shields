@@ -170,7 +170,7 @@ void draw_warrior(RankView* self, uint32_t k, int32_t frame) {
 // What the three phases share: the heading's font and line, whose bottom
 // the bulbs' rows are counted from; the rows' font; the banner's column.
 struct Rows {
-	int32_t top;     // the heading's bottom, surface_draw_text_fit's
+	int32_t top;     // the heading's bottom, Surface::draw_text_fit's
 	int32_t height;  // a row's: the banner's
 	int32_t text_dy; // the title's line in its row
 	int32_t banner_x;
@@ -191,9 +191,9 @@ void set_font(RankView* self, uint32_t size) {
 }
 
 // The draw's still at the reading `reading` (platform::window::Still), by the
-// ms since the phase began (rank_view_draw, 0x005897d4): only in the result's
+// ms since the phase began (RankView::paint, 0x005897d4): only in the result's
 // phase (0x005897d6), and there once the warrior's frames are over
-// (rank_view_draw_result, 0x0058a552, signed), within the blink's cycle
+// (RankView::draw_result, 0x0058a552, signed), within the blink's cycle
 // (0x0058a35b) its steady parts: the bulb off from the end of its fade
 // (0x0058a450) until it lights (0x0058a386, whose bulb's sound plays in the
 // round that draws it), and on until the cycle's end. None in the other
@@ -388,7 +388,7 @@ void civ3::RankView::draw_smash(int32_t elapsed) {
 		ui::draw_at(&self->banners[0], surface, bx, floor_y);
 	} else if (elapsed - ui::smash_start < ui::smash_length) {
 		const int32_t since = elapsed - ui::smash_start;
-		if (!frame_ms) divide_error("rank_view_draw_smash");
+		if (!frame_ms) divide_error("RankView::draw_smash");
 		frame = since / static_cast<int32_t>(frame_ms);
 		// The light's rise once the strike's 13th frame is on: a quarter of
 		// a sine over the frames left.

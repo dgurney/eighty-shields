@@ -270,7 +270,7 @@ int32_t civ3::win_main() {
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
 	// filling 0x00b42998) and ignores its result. The only reader of what it
 	// finds is the FLC palette loader's choice of copy, which gives the same
-	// palette either way (civ3/engine/flc.cpp, flc_color), so the call is
+	// palette either way (civ3/engine/flc.cpp, Flc::color), so the call is
 	// left out.
 	read_switches(civ3::cstr::view((civ3::game::command_line())).data());
 	// The game's random numbers seeded with the time, and the C runtime's.

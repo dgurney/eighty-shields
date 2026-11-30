@@ -334,7 +334,7 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 	Form* form = self;
 	Window* window = form;
 	const bool own_frame = self->frame == self;
-	// The frame's sizes, which window_create reads through their address,
+	// The frame's sizes, which Form::create reads through their address,
 	// and where popup_show's buttons start, which the slot place_buttons
 	// may move: locals whose addresses it passes.
 
@@ -563,7 +563,7 @@ int32_t civ3::GamePopup::begin_showing() {
 	Popup* popup = self;
 	const auto screens_taken = [&] {
 		return (the_game().preferences & 0x20000000) ||
-		       !net::screens_free(&the_mp_object(), true, true);
+		       !the_mp_object().MpObject::screens_free(true, true);
 	};
 	if ((static_cast<uint32_t>(civ3::net::is_multiplayer()) & 0xff) && screens_taken() && (popup->flags & Popup::not_now)) {
 		// Its lines, a space between them, as far as 0x100 bytes take them.

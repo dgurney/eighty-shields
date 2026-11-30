@@ -179,7 +179,7 @@ std::optional<uint32_t> civ3::DataIO::payload_size(const uint8_t* record) {
 	const RecordHeader header = load<RecordHeader>(record);
 	if (io->fourcc == header.fourcc) {
 		const int32_t size = header.size;
-		// dataio_read's signed minimum at 0x004fcbf1 gives rep movsd at
+		// DataIO::read's signed minimum at 0x004fcbf1 gives rep movsd at
 		// 0x004fcbff a near-4 GiB copy for a negative length and faults.
 		if (size < 0) platform::fatal("negative DataIO payload size %d", size);
 		return static_cast<uint32_t>(size);
@@ -192,7 +192,7 @@ std::optional<uint32_t> civ3::DataIO::payload_size(const uint8_t* record) {
 // read(bytes): the record at `bytes` into the block, as much of it as both
 // have, and the record's size with the header, which can be larger than
 // what it copied. A record of another FOURCC fails with a system error
-// (dataio_fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
+// (DataIO::fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
 // below 1 or with another FOURCC. A negative size in the record faults, as
 // in the original.
 uint32_t civ3::DataIO::read(void* bytes) {

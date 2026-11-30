@@ -68,20 +68,25 @@ uint32_t draw_8_to_8_from(Sprite* sprite, Surface* surface, int32_t x, int32_t y
 
 } // namespace
 
+} // namespace jgl::sprite
+
 // An 8-bit sprite onto an 8-bit surface, but its indices 0xfe and 0xff.
-uint32_t draw_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	return draw_8_to_8_from(sprite, surface, x, y, 0xfe);
+uint32_t jgl::Sprite::draw_8_to_8(Surface* surface, int32_t x, int32_t y) {
+	Sprite* sprite = this;
+	return sprite::draw_8_to_8_from(sprite, surface, x, y, 0xfe);
 }
 
 // The same but for its index 0xff alone (sprite slot 0x5c's).
-uint32_t draw_direct_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
-	return draw_8_to_8_from(sprite, surface, x, y, 0xff);
+uint32_t jgl::Sprite::draw_direct_8_to_8(Surface* surface, int32_t x, int32_t y) {
+	Sprite* sprite = this;
+	return sprite::draw_8_to_8_from(sprite, surface, x, y, 0xff);
 }
 
 // Scaled, the original loads `colour` into al and then clears eax before
 // each row, so its scaled walks draw the shape in index 0.
-uint32_t draw_keyed_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, uint8_t colour) {
-	if (!sprite->pixels || !surface || !surface->lock_pixels()) return no_pixels;
+uint32_t jgl::Sprite::draw_keyed_8_to_8(Surface* surface, int32_t x, int32_t y, uint8_t colour) {
+	Sprite* sprite = this;
+	if (!sprite->pixels || !surface || !surface->lock_pixels()) return sprite::no_pixels;
 	const blit::Scale scale;
 	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
@@ -94,26 +99,28 @@ uint32_t draw_keyed_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t 
 
 // Sprite slot 0x50: an 8-bit sprite and an 8-bit alpha sprite of its size
 // onto a 16-bit surface. The palette is the sprite's for the draw alone.
-uint32_t draw_alpha(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y, Palette* palette) {
-	if (under->format()->bits != 16) return bad_bits;
-	if (sprite->bit_depth() != 8) return bad_bits;
-	if (alpha->bit_depth() != 8) return bad_bits;
+uint32_t jgl::Sprite::do_draw_alpha(Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y, Palette* palette) {
+	Sprite* sprite = this;
+	if (under->format()->bits != 16) return sprite::bad_bits;
+	if (sprite->bit_depth() != 8) return sprite::bad_bits;
+	if (alpha->bit_depth() != 8) return sprite::bad_bits;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = static_cast<Palette*>(palette);
-	const uint32_t result = draw_alpha_8_to_16(sprite, alpha, under, onto, x, y);
+	const uint32_t result = sprite->Sprite::draw_alpha_8_to_16(alpha, under, onto, x, y);
 	sprite->palette = own;
 	return result;
 }
 
 // Sprite slot 0x58: unclipped blend onto 16-bit surface through 8-bit `mask`,
 // stopping with 0x1b past the surface end (original never unlocks surface.pixel).
-uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, int32_t y, Palette* palette) {
+uint32_t jgl::Sprite::do_draw_masked(Sprite* mask, Surface* surface, int32_t x, int32_t y, Palette* palette) {
+	Sprite* sprite = this;
 	const uint32_t height = surface->get_height();
 	const uint32_t area = height * surface->get_width();
 	const uint32_t last = area - surface->get_width() * static_cast<uint32_t>(y) - static_cast<uint32_t>(x);
-	if (surface->format()->bits != 16) return bad_bits;
-	if (sprite->bit_depth() != 8) return bad_bits;
-	if (mask->bit_depth() != 8) return bad_bits;
+	if (surface->format()->bits != 16) return sprite::bad_bits;
+	if (sprite->bit_depth() != 8) return sprite::bad_bits;
+	if (mask->bit_depth() != 8) return sprite::bad_bits;
 	const uint32_t skip = surface->get_width() - static_cast<uint32_t>(sprite->width);
 	uint8_t* const pixels = sprite->pixel_data();
 	uint8_t* const through = mask->pixel_data();
@@ -128,7 +135,7 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 		for (int32_t column = 0; column < sprite->width; ++column, ++at, ++index) {
 			if (static_cast<int32_t>(at) > static_cast<int32_t>(last)) {
 				sprite->palette = own;
-				return past_end;
+				return sprite::past_end;
 			}
 			const uint32_t i = civ3::raw_bytes(pixels)[index];
 			if (i == 0xff) continue;
@@ -146,7 +153,7 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 		at += skip;
 	}
 	sprite->palette = own;
-	return ok;
+	return sprite::ok;
 }
 
 // Where the sprite has neither index 0xff nor alpha 0xff: its palette's
@@ -155,20 +162,21 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 // the next one's bits. Only `under` is unlocked, more often than locked.
 // The alpha sprite is walked with the sprite's pitch, and `onto` with
 // `under`'s.
-uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y) {
-	Palette* palette(palette_of(sprite));
+uint32_t jgl::Sprite::draw_alpha_8_to_16(Sprite* alpha, Surface* under, Surface* onto, int32_t x, int32_t y) {
+	Sprite* sprite = this;
+	Palette* palette(sprite::palette_of(sprite));
 	if (!palette) {
 		under->unlock(1);
-		return no_palette;
+		return sprite::no_palette;
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = under->get_pitch();
-	uint16_t* const table = table_of(palette);
+	uint16_t* const table = sprite::table_of(palette);
 	Rect r_storage{};
 	Rect* r = &r_storage;
-	if (!clipped(sprite, under, r, x, y)) {
+	if (!sprite::clipped(sprite, under, r, x, y)) {
 		under->unlock(1);
-		return ok;
+		return sprite::ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 	const uint32_t offset = (top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left;
@@ -202,25 +210,27 @@ uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surfa
 		to += static_cast<int32_t>(to_next);
 	}
 	under->unlock(2);
-	return ok;
+	return sprite::ok;
 }
 
 // Sprite slot 0x8c: the palette is the sprite's for the draw alone.
-uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, const uint16_t* shades, Palette* palette) {
+uint32_t jgl::Sprite::do_draw_blended(Surface* under, Surface* onto, int32_t x, int32_t y, const uint16_t* shades, Palette* palette) {
+	Sprite* sprite = this;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = static_cast<Palette*>(palette);
-	const uint32_t result = draw_blended_8_to_16(sprite, under, x, y, shades, onto);
+	const uint32_t result = sprite->Sprite::draw_blended_8_to_16(under, x, y, shades, onto);
 	sprite->palette = own;
 	return result;
 }
 
 // Sprite slot 0x88: the same scaled, where x and y scale alike.
-uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, const uint16_t* shades, Palette* palette) {
-	if (scale_x != scale_y) return bad_format;
+uint32_t jgl::Sprite::do_draw_blended_scaled(Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, const uint16_t* shades, Palette* palette) {
+	Sprite* sprite = this;
+	if (scale_x != scale_y) return sprite::bad_format;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = static_cast<Palette*>(palette);
 	const uint32_t result =
-	    draw_blended_scaled_8_to_16(sprite, under, x, y, scale_x, unit, shades, onto);
+	    sprite->Sprite::draw_blended_scaled_8_to_16(under, x, y, scale_x, unit, shades, onto);
 	sprite->palette = own;
 	return result;
 }
@@ -228,27 +238,28 @@ uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int3
 // The blended draw, unscaled: a scaled one unlocks `under` twice and draws
 // nothing. `onto` is locked for nothing first, and walked with `under`'s
 // pitch from its first row on.
-uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, const uint16_t* shades, Surface* onto) {
-	if (!onto) return no_pixels;
+uint32_t jgl::Sprite::draw_blended_8_to_16(Surface* under, int32_t x, int32_t y, const uint16_t* shades, Surface* onto) {
+	Sprite* sprite = this;
+	if (!onto) return sprite::no_pixels;
 	onto->bits16();
-	if (!sprite->pixels || !under || !under->lock_pixels()) return no_pixels;
-	Palette* palette(palette_of(sprite));
+	if (!sprite->pixels || !under || !under->lock_pixels()) return sprite::no_pixels;
+	Palette* palette(sprite::palette_of(sprite));
 	if (!palette) {
 		under->unlock(1);
-		return no_palette;
+		return sprite::no_palette;
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = under->get_pitch();
-	uint16_t* const table = table_of(palette);
+	uint16_t* const table = sprite::table_of(palette);
 	if (!blit::Scale().unscaled()) {
 		under->unlock(2);
-		return ok;
+		return sprite::ok;
 	}
 	Rect r_storage{};
 	Rect* r = &r_storage;
-	if (!clipped(sprite, under, r, x, y)) {
+	if (!sprite::clipped(sprite, under, r, x, y)) {
 		under->unlock(1);
-		return ok;
+		return sprite::ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 	uint8_t* from = static_cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
@@ -270,7 +281,7 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 				continue;
 			}
 			const uint32_t index = civ3::raw_bytes(from)[0];
-			if (index < 0xff) blend(index, table, shades, from_under, to);
+			if (index < 0xff) sprite::blend(index, table, shades, from_under, to);
 			--k;
 			from += 1;
 			from_under += 2;
@@ -281,7 +292,7 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 		to += static_cast<int32_t>(to_next);
 	}
 	under->unlock(2);
-	return ok;
+	return sprite::ok;
 }
 
 // The blended draw scaled by the sprites' scale over `unit` (graphsy slot
@@ -290,8 +301,9 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 // sprite from its first pixel on, every other pixel of each row and the
 // rows the step's whole part gives, and unlocks nothing. `onto` is walked
 // with `under`'s pitch.
-uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, const uint16_t* shades, Surface* onto) {
-	if (!onto) return no_pixels;
+uint32_t jgl::Sprite::draw_blended_scaled_8_to_16(Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, const uint16_t* shades, Surface* onto) {
+	Sprite* sprite = this;
+	if (!onto) return sprite::no_pixels;
 	uint8_t* const onto_pixels = reinterpret_cast<uint8_t*>(onto->bits16());
 	blit::Scale s;
 	s.unit = unit;
@@ -309,12 +321,12 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 	r->bottom = static_cast<int32_t>(bottom);
 	if (!blit::clip(under, r)) {
 		under->unlock(1);
-		return ok;
+		return sprite::ok;
 	}
-	Palette* palette(palette_of(sprite));
+	Palette* palette(sprite::palette_of(sprite));
 	if (!palette) {
 		under->unlock(1);
-		return no_palette;
+		return sprite::no_palette;
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = under->get_pitch();
@@ -331,8 +343,8 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 	const int32_t n = static_cast<int32_t>(static_cast<uint32_t>(unit) << 16), d = civ3::wrapping_abs(scale);
 	if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blended blit");
 	const uint32_t step = static_cast<uint32_t>(n / d);
-	uint16_t* const table = table_of(palette);
-	if (scale < 0) return ok;
+	uint16_t* const table = sprite::table_of(palette);
+	if (scale < 0) return sprite::ok;
 	// The next row of the sprite: the step's whole part less one rows on,
 	// from the end of what a row of the surface took, two pixels a pixel
 	// whatever the step, but as the step has it.
@@ -345,7 +357,7 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 		uint32_t counter = count;
 		do {
 			const uint32_t index = civ3::raw_bytes(from)[0];
-			if (index < 0xff) blend(index, table, shades, from_under, to);
+			if (index < 0xff) sprite::blend(index, table, shades, from_under, to);
 			from += 2;
 			from_under += 2;
 			to += 2;
@@ -355,8 +367,6 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 		to += static_cast<int32_t>(to_next);
 		from += static_cast<int32_t>(next);
 	} while (--rows != 0);
-	return ok;
+	return sprite::ok;
 }
-
-} // namespace jgl::sprite
 

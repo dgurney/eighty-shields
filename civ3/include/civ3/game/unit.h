@@ -95,6 +95,7 @@ struct UnitBase : DataIO, IdItem {
 	virtual void escorts_with_it(uint8_t*, uint8_t*);
 	virtual uint8_t has_enough_escorts();
 	virtual uint8_t has_strong_escorts(Unit*);
+	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
 	virtual uint8_t is_enemy_of_player(int32_t, uint32_t);
 	virtual uint8_t is_enemy_of_unit(Unit*, bool);
 	virtual void standing_orders(int32_t);
@@ -277,8 +278,6 @@ struct UnitBase : DataIO, IdItem {
 		ai_target_value_slot = 0x6c,            // (Unit*) -> its AI's value of a target unit
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
-
-	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
 
 };
 
@@ -950,16 +949,6 @@ int32_t icon_index(int32_t type, int32_t player, uint32_t flags);
 int32_t count_at(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d);
 
 } // namespace units
-
-namespace biq::unit_type {
-
-// A unit type's move points for a turn under an owner: its movement in move
-// points, and for a sea unit of a player (not the barbarians) a move more for
-// each of its wonders that add one or two, and one for a seafaring
-// civilization.
-int32_t max_move_points(UnitType* t, int32_t owner);
-
-} // namespace biq::unit_type
 
 } // namespace civ3
 

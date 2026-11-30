@@ -13,15 +13,6 @@
 namespace jgl::palette {
 uint32_t update_tables(Palette* self);
 void destruct(Palette* self);
-Palette* delete_object(Palette* self, uint32_t flags);
-uint32_t invalidate(Palette* self);
-uint32_t reset(Palette* self);
-uint32_t animate(Palette* self);
-uint32_t get_entries(Palette* self, uint8_t* out, uint32_t first, int32_t count);
-uint32_t set_entries(Palette* self, const uint8_t* in, uint32_t first, int32_t count);
-uint16_t* rgb555_table(Palette* self);
-uint16_t* rgb565_table(Palette* self);
-uint8_t* entry_rgb(Palette* self, uint32_t index);
 }
 
 namespace {
@@ -87,11 +78,14 @@ uint32_t random_below(uint32_t* seed, uint32_t n) {
 	return static_cast<uint32_t>(civ3::ftol(v));
 }
 
+} // namespace jgl::palette
+
 // A new serial number for the palette, after a change of its entries, and
 // its tables rebuilt: drawn from the performance counter, whose query
 // advances the deterministic mode's virtual clock, so it is called as the
 // original calls it, once for each change. Never 0.
-uint32_t renew(Palette* palette) {
+uint32_t jgl::Palette::renew() {
+	Palette* palette = this;
 	// The seed is the original's local, which the draw steps in place.
 	uint32_t seed{};
 	palette->serial = 0;
@@ -102,14 +96,12 @@ uint32_t renew(Palette* palette) {
 	if (palette->serial == 0) {
 		uint32_t serial;
 		do {
-			serial = random_below(&seed, 0xffffu) & 0xffff;
+			serial = palette::random_below(&seed, 0xffffu) & 0xffff;
 			palette->serial = serial;
 		} while (serial == 0);
 	}
 	return jgl::palette::update_tables(palette);
 }
-
-} // namespace jgl::palette
 
 // The constructor (0x1003cee0, of graphsy slot 0x78): of `holder`'s, with no
 // entries and no serial number.
@@ -131,19 +123,21 @@ Palette* jgl::palette::construct(Palette* self, PaletteHolder* holder) {
 void jgl::palette::destruct(Palette* self) {
 	Palette* palette = self;
 	if (PaletteHolder* holder = palette->holder) holder->jgl_palette = nullptr;
-	jgl::palette::invalidate(palette);
-	jgl::object::destruct(palette);
+	palette->Palette::invalidate();
+	palette->Object::destruct();
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
-Palette* jgl::palette::delete_object(Palette* self, uint32_t flags) {
+jgl::Palette* jgl::Palette::do_delete_object(uint32_t flags) {
+	Palette* self = this;
 	jgl::palette::destruct(self);
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }
 
 // Slot 0x08: no serial number, so that the next tables are built afresh.
-uint32_t jgl::palette::invalidate(Palette* self) {
+uint32_t jgl::Palette::invalidate() {
+	Palette* self = this;
 	Palette* palette = self;
 	palette->serial = 0;
 	palette->tables_serial = 0;
@@ -154,7 +148,8 @@ uint32_t jgl::palette::invalidate(Palette* self) {
 // twenty colours bracket: those (the first and last ten, swapped from the
 // system's RGBQUADs), a grey ramp in between, and in entries 8, 9, 246 and
 // 247 the explicit system indices that the original writes over them.
-uint32_t jgl::palette::reset(Palette* self) {
+uint32_t jgl::Palette::do_reset() {
+	Palette* self = this;
 	Palette* palette = self;
 	palette->invalidate();
 	for (uint32_t k = 0; k < 10; ++k) {
@@ -170,7 +165,7 @@ uint32_t jgl::palette::reset(Palette* self) {
 		set(&palette->entries[static_cast<int32_t>(8 + k)], static_cast<uint8_t>(8 + k), 0, 0, explicit_index);
 		set(&palette->entries[static_cast<int32_t>(246 + k)], static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
 	}
-	jgl::palette::renew(palette);
+	palette->Palette::renew();
 	return 0;
 }
 
@@ -178,10 +173,13 @@ uint32_t jgl::palette::reset(Palette* self) {
 // these, where there is one (graphsy's, 0x1003d220): 1, AnimatePalette's
 // success, or 0 for none. Windows palettes change no pixel of the game's
 // 16-bit display.
-uint32_t jgl::palette::animate(Palette*) { return global_palette_made(); }
+uint32_t jgl::Palette::do_animate() {
+	return global_palette_made();
+}
 
 // Slot 0x10: `count` entries from `first` copied out as RGB triples.
-uint32_t jgl::palette::get_entries(Palette* self, uint8_t* out, uint32_t first, int32_t count) {
+uint32_t jgl::Palette::do_get_entries(uint8_t* out, uint32_t first, int32_t count) {
+	Palette* self = this;
 	Palette* palette = self;
 	for (int32_t n = count, k = 0; n > 0; --n, ++k, out += 3) {
 		PaletteEntry* e = &palette->entries[static_cast<int32_t>(first + static_cast<uint32_t>(k))];
@@ -195,7 +193,8 @@ uint32_t jgl::palette::get_entries(Palette* self, uint8_t* out, uint32_t first, 
 
 // Slot 0x14: `count` entries from `first` set from RGB triples, and a new
 // serial number.
-uint32_t jgl::palette::set_entries(Palette* self, const uint8_t* in, uint32_t first, int32_t count) {
+uint32_t jgl::Palette::do_set_entries(const uint8_t* in, uint32_t first, int32_t count) {
+	Palette* self = this;
 	Palette* palette = self;
 	for (int32_t n = count, k = 0; n > 0; --n, ++k, in += 3) {
 		PaletteEntry* e = &palette->entries[static_cast<int32_t>(first + static_cast<uint32_t>(k))];
@@ -204,17 +203,24 @@ uint32_t jgl::palette::set_entries(Palette* self, const uint8_t* in, uint32_t fi
 		e->green = triple[1];
 		e->blue = triple[2];
 	}
-	jgl::palette::renew(palette);
+	palette->Palette::renew();
 	return 0;
 }
 
 // Slots 0x18 and 0x1c: the tables of 16-bit pixels.
-uint16_t* jgl::palette::rgb555_table(Palette* self) { return self->rgb555; }
-uint16_t* jgl::palette::rgb565_table(Palette* self) { return self->rgb565; }
+uint16_t* jgl::Palette::rgb555_table() {
+	Palette* self = this;
+	return self->rgb555;
+}
+uint16_t* jgl::Palette::rgb565_table() {
+	Palette* self = this;
+	return self->rgb565;
+}
 
 // Slot 0x20: an entry's red, green and blue, in jgl's static triple, which
 // the caller reads through the address it returns.
-uint8_t* jgl::palette::entry_rgb(Palette* self, uint32_t index) {
+uint8_t* jgl::Palette::entry_colour(uint32_t index) {
+	Palette* self = this;
 	PaletteEntry* e = &self->entries[static_cast<int32_t>(index)];
 	auto&& rgb = rgb_result();
 	rgb[0] = e->red;
@@ -224,7 +230,8 @@ uint8_t* jgl::palette::entry_rgb(Palette* self, uint32_t index) {
 }
 
 // Each entry's red, green and blue as an RGBQUAD's (blue, green, red, 0).
-void jgl::palette::colour_table(Palette* palette, uint32_t* quads) {
+void jgl::Palette::colour_table(uint32_t* quads) {
+	Palette* palette = this;
 	for (uint32_t i = 0; i < 256; ++i) {
 		PaletteEntry* e = &palette->entries[i];
 		const uint32_t quad = static_cast<uint32_t>(e->blue) | static_cast<uint32_t>(e->green) << 8 |

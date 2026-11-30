@@ -15,12 +15,7 @@
 
 namespace jgl::font {
 void destruct(Font* self);
-Font* delete_object(Font* self, uint32_t flags);
 Font* delete_from_base(Object* self, uint32_t flags);
-uint32_t release(Font* self);
-uint32_t load(Font* self, const char* path, const char* face, uint32_t size, uint32_t style);
-uint32_t create(Font* self, const char* face, uint32_t size, uint32_t style);
-int32_t text_width(Font* self, const char* text, uint32_t length);
 }
 
 namespace {
@@ -60,12 +55,13 @@ Font* jgl::font::construct(Font* self, FontHolder* holder) {
 void jgl::font::destruct(Font* self) {
 	Font* f = self;
 	if (FontHolder* holder = f->holder) holder->font = 0;
-	jgl::font::release(f);
-	jgl::object::destruct(f);
+	f->Font::release_font();
+	f->Object::destruct();
 }
 
 // Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
-Font* jgl::font::delete_object(Font* self, uint32_t flags) {
+jgl::Font* jgl::Font::do_delete_object(uint32_t flags) {
+	Font* self = this;
 	jgl::font::destruct(self);
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
@@ -74,7 +70,7 @@ Font* jgl::font::delete_object(Font* self, uint32_t flags) {
 // Its base's slot 0x00 (0x1003c710), through which jgl's list of objects
 // deletes it (object_list_delete_all): slot 0x00 of the font the base is in.
 Font* jgl::font::delete_from_base(Object* self, uint32_t flags) {
-	return jgl::font::delete_object(static_cast<Font*>(self), flags);
+	return (static_cast<Font*>(self))->Font::do_delete_object(flags);
 }
 
 // Slot 0x0c (0x1003c5b0): its font deleted, where there is one. The
@@ -83,7 +79,8 @@ Font* jgl::font::delete_from_base(Object* self, uint32_t flags) {
 // for the session. The original returns whether it removed a resource, which
 // nothing reads: its callers are the destructor, load and create here, which
 // drop it, and the exe calls only slots 0x04, 0x08 and 0x10 of a font.
-uint32_t jgl::font::release(Font* self) {
+uint32_t jgl::Font::release_font() {
+	Font* self = this;
 	Font* f = self;
 	if (const uint32_t font = f->font) {
 		platform::text::destroy(font);
@@ -97,7 +94,8 @@ uint32_t jgl::font::release(Font* self) {
 // Windows' old font resource that names it, the file of its name with the
 // extension .fot, written where it is missing, which the platform does
 // without.
-uint32_t jgl::font::load(Font* self, const char* path, const char* face, uint32_t size, uint32_t style) {
+uint32_t jgl::Font::load_font(const char* path, const char* face, uint32_t size, uint32_t style) {
+	Font* self = this;
 	Font* f = self;
 	f->release_font();
 	if (!path || !face) return no_path;
@@ -111,7 +109,8 @@ uint32_t jgl::font::load(Font* self, const char* path, const char* face, uint32_
 
 // Slot 0x08 (0x1003c270): create font of `face`, `size`, `style` and populate holder metrics.
 // Installed font files keep their file and only recreate the font.
-uint32_t jgl::font::create(Font* self, const char* face, uint32_t size, uint32_t style) {
+uint32_t jgl::Font::make_font(const char* face, uint32_t size, uint32_t style) {
+	Font* self = this;
 	Font* f = self;
 	if (!face) return no_face;
 	if (!(f->flags & jgl::font_flag::installed)) {
@@ -151,7 +150,8 @@ uint32_t jgl::font::create(Font* self, const char* face, uint32_t size, uint32_t
 // Slot 0x10 (0x1003c600): width of `length` characters in `text`.
 // 0 where the fonts' measuring context is not open (graphsy slot 0xb8), as
 // the original's GetTextExtentPoint32A of no context fails.
-int32_t jgl::font::text_width(Font* self, const char* text, uint32_t length) {
+int32_t jgl::Font::do_text_width(const char* text, uint32_t length) {
+	Font* self = this;
 	if (!text || !fonts_measuring()) return 0;
 	return platform::text::measure(self->font, std::string_view(civ3::host_text(text), length));
 }

@@ -89,7 +89,9 @@ void refresh_main_gui() { ui::window_refresh(static_cast<Form*>(&civ3::the_main_
 
 } // namespace
 
-void pump(MpObject*) {
+} // namespace civ3::net
+
+void civ3::MpObject::pump() {
 	if (diplomacy_form_is_open())
 		the_diplomacy_form().leave(uint8_t{0});
 	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors())) && civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors())) &&
@@ -97,15 +99,15 @@ void pump(MpObject*) {
 		static_cast<::civ3::Window*>(&the_advisors())->end_modal();
 		ui::window_close(static_cast<Window*>(&the_advisors()));
 	}
-	for (Window* screen : closed_screens())
+	for (Window* screen : net::closed_screens())
 		if (civ3::engine::is_window_shown(screen)) ui::window_close(screen);
 	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_right_click_menu()))) ui::window_dismiss(static_cast<Window*>(&the_right_click_menu()));
 }
 
-bool screens_free(MpObject*, bool espionage_too, bool advisors_too) {
+bool civ3::MpObject::screens_free(bool espionage_too, bool advisors_too) {
 	if (diplomacy_form_is_open()) return false;
 	if (advisors_too && civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors()))) return false;
-	for (Window* screen : closed_screens())
+	for (Window* screen : net::closed_screens())
 		if (civ3::engine::is_window_shown(screen)) return false;
 	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_right_click_menu())) || civ3::engine::is_window_shown(static_cast<Window*>(&the_espionage_screen()))) return false;
 	if (espionage_too && mp_espionage_pending()) return false;
@@ -117,59 +119,61 @@ bool screens_free(MpObject*, bool espionage_too, bool advisors_too) {
 	return true;
 }
 
-void unit_wait(MpObject* self) {
-	Unit* before = current_unit();
+void civ3::MpObject::unit_wait() {
+	MpObject* self = this;
+	Unit* before = net::current_unit();
 	MainScreen* screen = &the_main_screen();
-	if (screen->player_sits_out(civ3::screen_player()) || !may_act(self)) {
-		select(nullptr);
+	if (screen->player_sits_out(civ3::screen_player()) || !net::may_act(self)) {
+		net::select(nullptr);
 		return;
 	}
 	if (self->step - self->progress_from <= 2) return;
-	if (before && !hit_points_left(before)) select(nullptr);
+	if (before && !net::hit_points_left(before)) net::select(nullptr);
 	Unit* next = screen->next_unit();
-	if (next && !hit_points_left(next)) next = nullptr;
-	select(next);
-	if (current_unit() == before) {
-		if (current_unit()) {
-			select(nullptr);
-			refresh_main_gui();
+	if (next && !net::hit_points_left(next)) next = nullptr;
+	net::select(next);
+	if (net::current_unit() == before) {
+		if (net::current_unit()) {
+			net::select(nullptr);
+			net::refresh_main_gui();
 			return;
 		}
-	} else if (current_unit()) {
-		refresh_main_gui();
+	} else if (net::current_unit()) {
+		net::refresh_main_gui();
 		return;
 	}
 	screen->assemble_units();
 	Unit* u = screen->next_unit();
-	if (u && alive(u) && can_move(u) && !u->has_escorters() && u->escorted_unit() <= 0 &&
+	if (u && net::alive(u) && net::can_move(u) && !u->has_escorters() && u->escorted_unit() <= 0 &&
 	    !u->state) {
-		Unit* cur = current_unit();
-		if (!(cur && can_move(cur) && !check_current_combat(self, cur->x, cur->y))) {
-			select(u);
+		Unit* cur = net::current_unit();
+		if (!(cur && net::can_move(cur) && !self->MpObject::check_current_combat(cur->x, cur->y))) {
+			net::select(u);
 			screen->show_tile(u->x, u->y);
 		}
 	}
-	if (current_unit() != before) refresh_main_gui();
+	if (net::current_unit() != before) net::refresh_main_gui();
 }
 
-void run_game(MpObject* self) {
+void civ3::MpObject::run_game() {
+	MpObject* self = this;
 	do {
 		if (quit_game()) break;
 		// A new resolution taken while the game runs.
 		ui::screen_fit_on_map();
-		poll();
-		Unit* cur = current_unit();
-		if (!cur || !can_move(cur)) {
+		net::poll();
+		Unit* cur = net::current_unit();
+		if (!cur || !net::can_move(cur)) {
 			if (the_game().preferences & Game::no_unit_cycle)
-				select(nullptr);
+				net::select(nullptr);
 			else
-				unit_wait(self);
+				self->MpObject::unit_wait();
 		}
 		const int32_t player = civ3::screen_player();
-		if (!current_unit() && !self->run_sent[player] && !quit_game() &&
-		    (game_type() == 0 || game_type() == game_type_1)) {
-			RunGameMessage message_storage{};
-			RunGameMessage* message = make_message<RunGameMessage>(message_storage);
+		if (!net::current_unit() && !self->run_sent[player] && !quit_game() &&
+		    (net::game_type() == 0 || net::game_type() == net::game_type_1)) {
+			net::RunGameMessage message_storage{};
+			net::RunGameMessage* message = make_message<net::RunGameMessage>(message_storage);
 			message->player = player;
 			// The head's time overwritten with the player's mark (0x004696b1).
 			message->head.time = static_cast<uint32_t>(civ3::screen_player() * 5 + 0x20d) * 2;
@@ -180,12 +184,13 @@ void run_game(MpObject* self) {
 	civ3::game::deferred_deletions_flush();
 }
 
-bool check_current_combat(MpObject* self, int32_t x, int32_t y) {
+bool civ3::MpObject::check_current_combat(int32_t x, int32_t y) {
+	MpObject* self = this;
 	// The holders of the tile a battle's unit faces, a local of the original's
 	// frame (0x00469801).
 	bool shown_here = false;
 	for (UnitIdNode* node = static_cast<UnitIdNode*>(self->attacks.first); node; node = static_cast<UnitIdNode*>(node->next)) {
-		Unit* u = listed_unit(node->id);
+		Unit* u = net::listed_unit(node->id);
 		if (!u) continue;
 		TileHolders holders_storage{};
 		TileHolders* holders = &holders_storage;
@@ -207,8 +212,6 @@ bool check_current_combat(MpObject* self, int32_t x, int32_t y) {
 	return shown_here;
 }
 
-} // namespace civ3::ui
-
 bool civ3::MainScreen::ask_city_name() {
 	MainScreen* self = this;
 	// The proposed name, a local of the original's frame (0x004da07e) that
@@ -226,8 +229,4 @@ bool civ3::MainScreen::ask_city_name() {
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_newcity.ptr(), 0x17, name.ptr(), 0x44, 0);
 	return popup->show(0, 0) == 0;
 }
-
-namespace civ3::ui {
-
-} // namespace civ3::net
 

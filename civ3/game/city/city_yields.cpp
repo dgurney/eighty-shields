@@ -280,7 +280,7 @@ void civ3::City::recompute_happiness() {
 	city->set_base_moods();
 	city->add_happiness_from_buildings(content_at, happy_at);
 	if (city->draft_unhappy_turns > 0) {
-		const int32_t faces = civ3::checked_div(city->draft_unhappy_turns - 1, civ3::the_scenario().rules.draft_turn_penalty, "city_recompute_happiness") + 1;
+		const int32_t faces = civ3::checked_div(city->draft_unhappy_turns - 1, civ3::the_scenario().rules.draft_turn_penalty, "City::recompute_happiness") + 1;
 		happy -= faces;
 		city->unhappiness[City::unhappy_draft] += static_cast<uint8_t>(faces);
 	}
@@ -295,7 +295,7 @@ void civ3::City::recompute_happiness() {
 		city->specialist_commerce(0, false);
 	const int32_t luxury =
 		specialists + city->rate_commerce(0, false);
-	happy += civ3::checked_div(luxury, civ3::the_scenario().rules.citizens_per_happy_face, "city_recompute_happiness");
+	happy += civ3::checked_div(luxury, civ3::the_scenario().rules.citizens_per_happy_face, "City::recompute_happiness");
 	int32_t luxuries = 0;
 	for (int32_t g = 0; g < civ3::the_scenario().resource_count; ++g) {
 		if (!city->has_resource(g)) continue;
@@ -310,7 +310,7 @@ void civ3::City::recompute_happiness() {
 	city->unhappiness[City::unhappy_propaganda] += static_cast<uint8_t>(propaganda);
 	happy += faces - propaganda;
 	if (city->rush_unhappy_turns > 0) {
-		const int32_t rushed = civ3::checked_div(city->rush_unhappy_turns - 1, civ3::the_scenario().rules.hurry_turn_penalty, "city_recompute_happiness") + 1;
+		const int32_t rushed = civ3::checked_div(city->rush_unhappy_turns - 1, civ3::the_scenario().rules.hurry_turn_penalty, "City::recompute_happiness") + 1;
 		happy -= rushed;
 		city->unhappiness[City::unhappy_oppression] += static_cast<uint8_t>(rushed);
 	}

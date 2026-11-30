@@ -167,7 +167,7 @@ struct MpLobby : Form {
 	static constexpr uint32_t chat_ring = 256;
 	// The list's refresh, in ms.
 	static constexpr uint32_t refresh_ms = 5000;
-	// Its vtable's slot of a scroll bar's move (mp_lobby_on_scroll).
+	// Its vtable's slot of a scroll bar's move (MpLobby::on_scroll).
 	static constexpr uint32_t scroll_slot = 0xe8;
 
 	// The destructor (0x0047e1a0): the same, back.

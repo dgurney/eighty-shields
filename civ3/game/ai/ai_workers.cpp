@@ -317,7 +317,7 @@ int32_t civ3::City::best_worker_tile(Unit* unit, uint32_t exact) {
 					continue;
 				radars = radars + (k < 0x31 ? 4 : 1);
 			}
-			v = civ3::checked_div(defence, radars, "city_best_worker_tile");
+			v = civ3::checked_div(defence, radars, "City::best_worker_tile");
 		}
 		const auto weighted = [](int32_t yield, float first, float second, int32_t base) {
 			const double weight = static_cast<double>(yield) * first * second;
@@ -473,7 +473,7 @@ void civ3::Unit::ai_move_terraformer() {
 		const int32_t count = static_cast<uint16_t>(map->tile_count);
 		for (int32_t i = 0; i < count; ++i) {
 			const int32_t half = map->width >> 1;
-			if (half == 0) divide_error("unit_ai_move_terraformer");
+			if (half == 0) divide_error("Unit::ai_move_terraformer");
 			const int32_t y = static_cast<int32_t>(static_cast<int64_t>(i) / half);
 			const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
 			if (tile(x, y)->get_landmass() != home) continue;
@@ -843,7 +843,7 @@ void civ3::Unit::ai_move_terraformer() {
 				if (static_cast<int32_t>(tile(nx, ny)->building_owner()) == u->owner)
 					radars = radars + (k < 0x31 ? 4 : 1);
 			}
-			const int32_t v = civ3::checked_div(defence, radars, "unit_ai_move_terraformer");
+			const int32_t v = civ3::checked_div(defence, radars, "Unit::ai_move_terraformer");
 			if (value > v) return false;
 			if (at(tx, ty)) {
 				bx = tx, by = ty;

@@ -19,7 +19,7 @@ struct UnitArt {
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	Palette* palettes[32];       // 0x04, by colour scheme, which unit_art_load_palettes makes
-	Float<float> step;                 // 0x84, the seconds of the last step (animations_step), at most 0.5
+	Float<float> step;                 // 0x84, the seconds of the last step (UnitArt::step_animations), at most 0.5
 	Float<float> default_step;         // 0x88, 0.033, for a longer one [guess: a frame's time, a 30th of a second]
 	uint8_t released_allocator;        // 0x8c, an empty class's byte (std::list's allocator), which nothing reads
 	uint8_t pad8c[3];
@@ -35,7 +35,7 @@ struct UnitArt {
 	void set_step_bits(uint32_t bits) { step.stored = std::bit_cast<float>(bits); }
 	uint32_t default_step_bits() const { return std::bit_cast<uint32_t>(default_step.stored); }
 
-	// The units' art's load (unit_art_load_animation) of an effect's animation
+	// The units' art's load (UnitArt::load_animation) of an effect's animation
 	// of `kind` into `animation` (0x004069e0), a city's or a tile's effect's:
 	// 1 disorder, 2 fireworks, 3 to 6 the hits, 7 a miss, 8 a miss on water,
 	// 9 smoulder, 10 an eruption, 11 plague; nothing for another, which

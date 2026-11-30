@@ -952,7 +952,7 @@ bool civ3::Unit::ai_work_fortress(City** shared) {
 	int32_t cheapest = 9999, bx = -1, by = -1;
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const int32_t half = map->width >> 1;
-		const int32_t ty = civ3::checked_div(i & 0xFFFF, half, "unit_ai_work_fortress");
+		const int32_t ty = civ3::checked_div(i & 0xFFFF, half, "Unit::ai_work_fortress");
 		const int32_t tx = (ty & 1) + (i & 0xFFFF) % half * 2;
 		if (map->tile_at(tx, ty)->get_landmass() != land) continue;
 		Tile* t = map->tile_at(tx, ty);
@@ -1533,7 +1533,7 @@ void civ3::Unit::ai_army() {
 	const auto odds = [&](int32_t x, int32_t y) {
 		return the_fighter().eval_tile_vulnerability(u, x, y);
 	};
-	const auto lost_third = [&] { return civ3::checked_div(u->max_hit_points(), 3, "unit_ai_army"); };
+	const auto lost_third = [&] { return civ3::checked_div(u->max_hit_points(), 3, "Unit::ai_army"); };
 
 	if (units::bring_captive(u)) return;
 	const auto room = [&] {
@@ -1572,7 +1572,7 @@ void civ3::Unit::ai_army() {
 		int32_t best = 0, fewest = 9999, bx = -1, by = -1;
 		for (int32_t i = 0; i < (map->tile_count & 0xFFFF); ++i) {
 			const int32_t half = map->width >> 1;
-			const int32_t row = civ3::checked_div(i & 0xFFFF, half, "unit_ai_army");
+			const int32_t row = civ3::checked_div(i & 0xFFFF, half, "Unit::ai_army");
 			const int32_t column = (row & 1) + (i & 0xFFFF) % half * 2;
 			if (tile_at(column, row)->get_landmass() != land) continue;
 			const int32_t x = column & 0xFFFF, y = row & 0xFFFF;
@@ -1729,7 +1729,7 @@ void civ3::Unit::ai_defence() {
 	const auto map_tiles = [&](auto&& visit) {
 		for (int32_t i = 0; i < (map->tile_count & 0xFFFF); ++i) {
 			const int32_t half = map->width >> 1;
-			const int32_t row = civ3::checked_div(i & 0xFFFF, half, "unit_ai_defence");
+			const int32_t row = civ3::checked_div(i & 0xFFFF, half, "Unit::ai_defence");
 			const int32_t column = (row & 1) + (i & 0xFFFF) % half * 2;
 			if (tile_at(column, row)->get_landmass() != land) continue;
 			visit(column & 0xFFFF, row & 0xFFFF, column, row);
@@ -2196,7 +2196,7 @@ void civ3::Unit::ai_offence() {
 			int32_t best = 0, fewest = 9999, bx = -1, by = -1, target = -1;
 			for (int32_t i = 0; i < (map->tile_count & 0xFFFF); ++i) {
 				const int32_t half = map->width >> 1;
-				const int32_t row = civ3::checked_div(i & 0xFFFF, half, "unit_ai_offence");
+				const int32_t row = civ3::checked_div(i & 0xFFFF, half, "Unit::ai_offence");
 				const int32_t column = (row & 1) + (i & 0xFFFF) % half * 2;
 				if (tile_at(column, row)->get_landmass() != land) continue;
 				const int32_t x = column & 0xFFFF, y = row & 0xFFFF;
