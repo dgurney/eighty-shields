@@ -49,7 +49,7 @@ void resize_children(Window* window, int32_t capacity) {
 	window->descendant_capacity = capacity;
 	Window** replacement = nullptr;
 	if (capacity) {
-		replacement = civ3::cast<Window**>(crt::malloc(static_cast<uint32_t>(capacity) * sizeof(Window*)));
+		replacement = static_cast<Window**>(crt::malloc(static_cast<uint32_t>(capacity) * sizeof(Window*)));
 		const auto children = replacement;
 		for (int32_t i = 0; i < window->descendant_count; ++i)
 			children[i] = window->descendants[i];
@@ -65,7 +65,7 @@ int32_t find_child(civ3::Window* window, Window* address) {
 }
 
 void* allocate_control(civ3::ControlList* list, uint32_t size) {
-	return list->arena ? civ3::engine::arena_alloc(civ3::cast<civ3::Arena*>(list->arena), static_cast<int32_t>(size))
+	return list->arena ? civ3::engine::arena_alloc(static_cast<civ3::Arena*>(list->arena), static_cast<int32_t>(size))
 	                    : civ3::crt::malloc(size);
 }
 
@@ -144,7 +144,7 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 	civ3::ControlList* controls = &owner->controls;
 	bool inserted = false;
 	if (!controls->count) {
-		civ3::ControlNode* address = civ3::cast<ControlNode*>(allocate_control(controls, sizeof(ControlNode)));
+		civ3::ControlNode* address = static_cast<ControlNode*>(allocate_control(controls, sizeof(ControlNode)));
 		controls->first = address;
 		if (address) {
 			civ3::ControlNode* node = address;
@@ -160,7 +160,7 @@ uint32_t window_register_control(civ3::Window* window, civ3::Window* parent) {
 	} else {
 		civ3::ControlNode* first(controls->first);
 		civ3::ControlNode* tail(first->previous);
-		civ3::ControlNode* address = civ3::cast<ControlNode*>(allocate_control(controls, sizeof(ControlNode)));
+		civ3::ControlNode* address = static_cast<ControlNode*>(allocate_control(controls, sizeof(ControlNode)));
 		// Allocation failure still overwrites the tail link in the original.
 		tail->next = address;
 		if (address) {
@@ -194,8 +194,8 @@ void window_unregister_control(Window* window) {
 	for (int32_t i = 0; i < controls->count; ++i) {
 		civ3::ControlNode* node(controls->cursor);
 		if (node->control == window) {
-			civ3::cast<civ3::ControlNode*>(node->next)->previous = node->previous;
-			civ3::cast<civ3::ControlNode*>(node->previous)->next = node->next;
+			static_cast<civ3::ControlNode*>(node->next)->previous = node->previous;
+			static_cast<civ3::ControlNode*>(node->previous)->next = node->next;
 			if (node == controls->first) controls->first = node->next;
 			controls->cursor = node->next;
 			if (!controls->arena) {
@@ -229,7 +229,7 @@ void window_focus_next(Window* window) {
 	civ3::ui::set_focus_lost(selected(controls));
 	for (int32_t i = 0; i < controls->count; ++i) {
 		if (controls->first) {
-			controls->cursor = civ3::cast<civ3::ControlNode*>(controls->cursor)->next;
+			controls->cursor = static_cast<civ3::ControlNode*>(controls->cursor)->next;
 			controls->index += 1;
 			if (controls->index == controls->count) controls->index = 0;
 		}

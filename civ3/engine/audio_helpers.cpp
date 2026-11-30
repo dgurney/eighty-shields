@@ -51,5 +51,5 @@ uint32_t civ3::engine::sound_playlist_proxy_destroy(civ3::SoundPlaylistProxy* pl
 			playlist->tracks[i] = nullptr;
 		}
 	}
-	return civ3::engine::sound_wave_destroy(civ3::cast<civ3::SoundProxy*>(playlist));
+	return civ3::engine::sound_wave_destroy(static_cast<civ3::SoundProxy*>(playlist));
 }

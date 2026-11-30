@@ -90,7 +90,7 @@ void quell_resistance(City* city) {
 	IdList* zs = &city->citizens;
 	int32_t resisting = 0;
 	for (int32_t i = 0; i <= zs->last; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (z && z->status) ++resisting;
 	}
 	const int32_t per_unit = civ3::the_scenario().difficulties[
@@ -101,7 +101,7 @@ void quell_resistance(City* city) {
 	for (int32_t k = 0; k < tries; ++k) {
 		if (resisting <= 0) return;
 		for (int32_t i = 0; i <= zs->last; ++i) {
-			Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+			Citizen* z(static_cast<Citizen*>(zs->object(i)));
 			if (!z || !z->status) continue;
 			if (!citizens::update_resistance(z, false)) {
 				--resisting;
@@ -177,7 +177,7 @@ void animation_setup(City* city, int32_t kind, bool random_start, uint32_t) {
 	a->direction = facing;
 	if (!random_start) return;
 	a->kind = Animation::attack;
-	const int32_t frames = animations::art_frame_count(civ3::cast<civ3::UnitTypeArt*>(a->info), int32_t{Animation::attack});
+	const int32_t frames = animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), int32_t{Animation::attack});
 	const auto drawn = static_cast<int32_t>(civ3::crt::rand());
 	// The count is the art's info's (art_frame_count), which nothing here
 	// keeps above 0; the original divides in the guest.
@@ -228,7 +228,7 @@ void do_upkeep(City* city) {
 		civ3::game::the_interface().notice(::source_literals::str_summary_new_small_wonder.ptr(), civ3::game::NoticeAction::none);
 	}
 	for (int32_t i = 0; i <= city->citizens.last; ++i) {
-		Citizen* z{civ3::cast<Citizen*>(city->citizens.object(i))};
+		Citizen* z{static_cast<Citizen*>(city->citizens.object(i))};
 		if (z) citizens::assimilate(z);
 	}
 	quell_resistance(city);

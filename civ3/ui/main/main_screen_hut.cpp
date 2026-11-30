@@ -94,10 +94,10 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 		engine::text_param_link(0, text(), link);
 		Popup* form = static_cast<Popup*>(get_popup_form());
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;
-		form->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
+		form->set_script_text(static_cast<const char*>(script_path().ptr()), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
 		Sprite* icon = &tech_icons()[extra];
 		form->unknown_13d8 = form->picture_grid()->pictures.count == 0 ? icon : nullptr;
-		popup_picture_set(form->picture_grid(), civ3::cast<Sprite*>(icon), static_cast<const char*>(nullptr), extra);
+		popup_picture_set(form->picture_grid(), static_cast<Sprite*>(icon), static_cast<const char*>(nullptr), extra);
 		if (mine()) popup_show(form, 0, 0);
 		return;
 	}

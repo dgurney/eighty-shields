@@ -69,7 +69,7 @@ void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, u
 		const uint32_t size = first ? between(last, first) : 0;
 		const uint32_t more = first && n < between(last, first) ? between(last, first) : n;
 		const int32_t length = static_cast<int32_t>(size + more);
-		Point16* block = civ3::cast<Point16*>(crt::operator_new(static_cast<uint32_t>(length < 0 ? 0 : length) * place));
+		Point16* block = static_cast<Point16*>(crt::operator_new(static_cast<uint32_t>(length < 0 ? 0 : length) * place));
 		Point16* to = block;
 		for (Point16* from = first; from != position; from = on(from, 1), to = on(to, 1)) construct(to, word(from));
 		{

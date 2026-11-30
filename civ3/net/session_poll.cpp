@@ -101,7 +101,7 @@ void send_due(MpSession* self) {
 		SaveQueryMessage* message = make_message<SaveQueryMessage>(message_storage);
 		message->path.assign(mp_setup::the_mp_setup().load_path.view());
 		std::memmove(civ3::raw_bytes(&message->guid), civ3::raw_bytes(&save_guid()), 16);
-		civ3::net::message_send(static_cast<int32_t>(k), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(k), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 		self->owes_save_query[k] = 0;
 	}
 	self->opened_at = now();
@@ -191,10 +191,10 @@ int32_t session_poll(MpSession* self) {
 		const int32_t slot = static_cast<int32_t>(civ3::net::local_player_slot());
 		engine::rect_set(&self->own_row, 0x3c9, static_cast<uint32_t>(0x23 * slot + 0x56), 0x18, 0x17);
 	}
-	if (MessageHead* m = civ3::cast<MessageHead*>(civ3::net::message_next(static_cast<uint8_t>(1))); m && setup_kind(m->kind)) {
+	if (MessageHead* m = civ3::net::message_next(static_cast<uint8_t>(1)); m && setup_kind(m->kind)) {
 		civ3::net::message_next(static_cast<uint8_t>(0));
 		session_handle(self, m);
-		civ3::net::message_return(civ3::cast<civ3::net::MessageHead*>(m));
+		civ3::net::message_return(static_cast<civ3::net::MessageHead*>(m));
 		platform::process::debug_output(civ3::host_text(::source_literals::str_receiving_setup_message.ptr()));
 	}
 	if (self->counting_down) count_down(self);

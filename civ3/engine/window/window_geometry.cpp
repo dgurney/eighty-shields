@@ -158,7 +158,7 @@ uint32_t window_is_focused(Window* window) {
 	if (window->flags & 0x1000) return 1;
 	if (Window* parent = static_cast<Window*>(window->parent)) {
 		ControlList* controls = &parent->controls;
-		Window* focused = controls->first ? civ3::cast<ControlNode*>(controls->cursor)->control : 0;
+		Window* focused = controls->first ? static_cast<ControlNode*>(controls->cursor)->control : 0;
 		if (focused == window) return 1;
 	}
 	return 0;

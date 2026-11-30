@@ -59,7 +59,7 @@ GameFile read_file(std::string_view path) {
 	const int32_t size = crt::ftell(f);
 	crt::fseek(f, 0, 0);
 	const ScratchString buffer(static_cast<uint32_t>(size) + 1);
-	const uint32_t got = crt::fread(civ3::cast<void*>(buffer.mut_ptr()), 1u, static_cast<uint32_t>(size), f);
+	const uint32_t got = crt::fread(static_cast<void*>(buffer.mut_ptr()), 1u, static_cast<uint32_t>(size), f);
 	crt::fclose(f);
 	GameFile out{true, {}};
 	out.bytes.assign((buffer.ptr()), got);
@@ -224,26 +224,26 @@ h.load_save("saves/rome_multiplayer.SAV");
 		return r.add("block", block);
 	};
 	const auto set_block = [&](uint32_t at) {
-		engine::dataio_set_block(io, civ3::cast<void*>((bytes.ptr() + static_cast<int32_t>(at))), civ3::cast<void*>((bytes.ptr() + static_cast<int32_t>(at + size - 4))), 4u);
+		engine::dataio_set_block(io, static_cast<void*>((bytes.mut_ptr() + static_cast<int32_t>(at))), static_cast<void*>((bytes.mut_ptr() + static_cast<int32_t>(at + size - 4))), 4u);
 	};
 	set_block(0x20);
 	io->last_error = 0;
 	fill(0x54494e56, size); // "VNIT": its low byte differs
-	h.check("other_fourcc", record(engine::dataio_read(io, civ3::cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("other_fourcc", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	io->last_error = 0;
 	fill(0x55494e55, size); // "UNIU": only its high byte differs
-	h.check("other_fourcc_high_byte", record(engine::dataio_read(io, civ3::cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("other_fourcc_high_byte", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	io->last_error = 0;
 	fill(0x54494e55, size + 1);
-	h.check("longer_by_one", record(engine::dataio_read(io, civ3::cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("longer_by_one", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	fill(0x54494e55, size + 8);
-	h.check("longer", record(engine::dataio_read(io, civ3::cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("longer", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	fill(0x54494e55, size - 4);
-	h.check("shorter", record(engine::dataio_read(io, civ3::cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("shorter", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	// The block four bytes past the record's own block.
 	set_block(DataIO::header + 4);
 	fill(0x54494e55, size);
-	h.check("overlapping", record(engine::dataio_read(io, civ3::cast<void*>(bytes.mut_ptr())), DataIO::header + 4));
+	h.check("overlapping", record(engine::dataio_read(io, static_cast<void*>(bytes.mut_ptr())), DataIO::header + 4));
 }
 
 CIV3_RULE_TEST("files", "dataio_read", "0x004fcbb0", test_dataio_read);
@@ -315,7 +315,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const std::string game_packed = R"(Saves\RuleTest\rule-dcl.SAV)";
 		// The network game's GUID, which a save of one keeps.
 		const ScratchString out(game_packed), guid("0123456789abcdef");
-		const uint32_t written = save::save_game(out.ptr(), true, civ3::cast<const uint8_t*>(guid.ptr()));
+		const uint32_t written = save::save_game(out.ptr(), true, reinterpret_cast<const uint8_t*>(guid.ptr()));
 		// The original file is 60370 bytes. Its checked prefix ends at
 		// 56274, even when the size of the trailing RPLE records changes.
 		constexpr size_t checked_bytes = 60370 - 0x1000;
@@ -372,9 +372,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchString buffer(head);
 		const Scratch<uint32_t> size(static_cast<uint32_t>(head.size()));
 		Scratch<uint32_t> prior(0xffffffffu);
-		const uint32_t crc = dcl::crc32(civ3::cast<const uint8_t*>(buffer.ptr()), civ3::cast<const uint32_t*>(size.ptr()), civ3::cast<const uint32_t*>(prior.ptr()));
+		const uint32_t crc = dcl::crc32(reinterpret_cast<const uint8_t*>(buffer.ptr()), static_cast<const uint32_t*>(size.ptr()), static_cast<const uint32_t*>(prior.ptr()));
 		prior = crc;
-		const uint32_t continued = dcl::crc32(civ3::cast<const uint8_t*>(buffer.ptr()), civ3::cast<const uint32_t*>(size.ptr()), civ3::cast<const uint32_t*>(prior.ptr()));
+		const uint32_t continued = dcl::crc32(reinterpret_cast<const uint8_t*>(buffer.ptr()), static_cast<const uint32_t*>(size.ptr()), static_cast<const uint32_t*>(prior.ptr()));
 		h.check("crc32", "0x006488e0", "pedia_icons_block", Record().hex("crc", crc).hex("continued", continued)
 		        .hex("prior_kept", prior.get()));
 	}
@@ -491,7 +491,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const int32_t minor : {6, 7}) {
 		h.require(write_file(path, save_header(0x18, minor, guid)), "The header can be written");
 		h.check("save_present_with_guid", "0x00592b10", "minor_" + std::to_string(minor), Record()
-		        .add("present", save::save_present_with_guid(name.ptr(), civ3::cast<const uint8_t*>(id.ptr()))));
+		        .add("present", save::save_present_with_guid(name.ptr(), reinterpret_cast<const uint8_t*>(id.ptr()))));
 	}
 	remove_file(path);
 }
@@ -801,7 +801,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchString mask(std::string(20, '\0'));
 		store(raw_bytes(mask.mut_ptr()), word0);
 		store(raw_bytes(mask.mut_ptr()) + 4, word1);
-		return biq::load_file(s, name.ptr(), civ3::cast<const uint32_t*>(mask.ptr()));
+		return biq::load_file(s, name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
 	};
 	for (const uint32_t major : {12u, 13u}) {
 		const int32_t r = load("BICQ" + version_section(major, 8, "Rule Version"), 0, 0);
@@ -839,7 +839,7 @@ std::string list_names(NameList* list) {
 	list->rewind();
 	for (int32_t i = 0; i < list->count; ++i) {
 		if (list->first) {
-			s += std::string((civ3::cast<char*>(list->current()->name))) + "#" +
+			s += std::string((reinterpret_cast<char*>(list->current()->name))) + "#" +
 			     std::to_string(list->at_cursor()->id) + ";";
 		}
 		list->advance();
@@ -966,7 +966,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString name(path);
 	const ScratchString mask(std::string(20, '\0'));
 	store(raw_bytes(mask.mut_ptr()), UINT32_MAX);
-	const int32_t r = biq::write_file(s, name.ptr(), civ3::cast<uint32_t*>(mask.mut_ptr()));
+	const int32_t r = biq::write_file(s, name.ptr(), reinterpret_cast<uint32_t*>(mask.mut_ptr()));
 	const GameFile written = read_file(path);
 	remove_file(path);
 	h.check("terrain_write", "0x005e8ef0", "civ3_rules", Record().add("result", r).add("before", before)
@@ -992,7 +992,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const std::string& temp : temps) remove_file(temp);
 	const ScratchString name(path);
 	const ScratchString mask(std::string(20, '\xff'));
-	const int32_t r = biq::load_sequence(s, name.ptr(), civ3::cast<const uint32_t*>(mask.ptr()));
+	const int32_t r = biq::load_sequence(s, name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
 	std::string left;
 	for (const std::string& temp : temps)
 		if (exists(temp)) left += temp + ";";

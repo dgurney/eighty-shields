@@ -483,7 +483,7 @@ struct CitizenMenu {
 		ui::context_menu_create(menu, nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {
 			char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(label / 4)]);
-			ui::context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
+			ui::context_menu_add_item(menu, id, reinterpret_cast<int8_t*>(text), false, nullptr);
 		}
 		const int32_t margin = context_menu_margin(), border = context_menu_border();
 		DrawingFont* font = context_menu_font();
@@ -551,7 +551,7 @@ void test_city_lists(Harness& h) {
 	h.load_save("saves/iroquois_wonders.SAV");
 CityForm* form = &civ3::the_city_form();
 	Player* p = player(1);
-	City* city(civ3::cast<City*>(the_city_list().object(p->capital)));
+	City* city(static_cast<City*>(the_city_list().object(p->capital)));
 	h.require(static_cast<bool>(city), "The player has a capital");
 	// city_form_show opens the screen's window before its first draw.
 	form->city = city;

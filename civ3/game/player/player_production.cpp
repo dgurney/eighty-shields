@@ -97,7 +97,7 @@ int16_t units_of_class(Player* p, int32_t unit_class) {
 template <class F> int32_t sum_cities(Player* p, F field) {
 	int32_t sum = 0;
 	for (int32_t i = 0; i <= civ3::the_city_list().last; ++i) {
-		City* city{civ3::cast<City*>(civ3::id_list::object(&civ3::the_city_list(), i))};
+		City* city{static_cast<City*>(civ3::id_list::object(&civ3::the_city_list(), i))};
 		if (city && int32_t{city->owner} == p->id) sum = sum + field(city);
 	}
 	return sum;
@@ -242,7 +242,7 @@ void do_production_phase(Player* p) {
 	Game* game = &the_game();
 	if (p->golden_age_end == game->turn) {
 		for (int32_t i = 0; i <= the_city_list().last; ++i) {
-			City* city{civ3::cast<City*>(id_list::object(&the_city_list(), i))};
+			City* city{static_cast<City*>(id_list::object(&the_city_list(), i))};
 			if (city && int32_t{city->owner} == p->id) cities::recompute_yields_and_happiness(city);
 		}
 		if (p->id == civ3::game::the_interface().screen_player())

@@ -521,7 +521,7 @@ CIV3_GLOBAL_PART(the_animator, animator, Animator, &(the_main_screen().animator)
 CIV3_GLOBAL_PART(map_redraw, map_redraw, uint8_t, &(the_animator().map_redraw));
 CIV3_GLOBAL_PART(keep_cursor, keep_cursor, uint8_t, &(the_animator().keep_cursor));
 CIV3_GLOBAL_PART(animating, animating, uint8_t, &(the_animator().animating));
-CIV3_GLOBAL_PART(console_record, cnsl, DataIO, &(the_main_screen().cnsl.value));
+CIV3_GLOBAL_PART(console_record, cnsl, DataIO, static_cast<ConsoleRecord*>(&the_main_screen()));
 CIV3_GLOBAL_PART(loading_game, loading, uint8_t, &(the_main_screen().loading));
 CIV3_SHARED(the_mp_filters, interface_state, mp_filters, MpFilters);
 CIV3_SHARED(the_mp_joining, interface_state, mp_connecting, MpJoining);
@@ -601,7 +601,7 @@ namespace civ3::ui {
 
 CIV3_SHARED(the_culture_advisor, interface_state, culture_advisor, CultureAdvisor);
 CIV3_SHARED(the_foreign_advisor, interface_state, foreign_advisor, ForeignAdvisor);
-CIV3_GLOBAL_PART(faxx_record, faxx, DataIO, &(ui::the_foreign_advisor().record));
+CIV3_GLOBAL_PART(faxx_record, faxx, DataIO, static_cast<ForeignRecord*>(&ui::the_foreign_advisor()));
 CIV3_SHARED(the_military_advisor, interface_state, military_advisor, MilitaryAdvisor);
 CIV3_SHARED_INIT(button_text_colors, interface_state, button_text_colors, int32_t[3], {0, -1, -1});
 CIV3_SHARED_INIT(button_shadow_colors, interface_state, button_shadow_colors, int32_t[3], {-1, -1, -1});

@@ -109,7 +109,7 @@ void add_levels(Palace* self, int32_t player) {
 	bool all_celebrate = true;
 	IdList* list = &the_city_list();
 	for (int32_t id = 0; id <= list->last; ++id) {
-		City* city(civ3::cast<City*>(list->object(id)));
+		City* city(static_cast<City*>(list->object(id)));
 		if (!city || int32_t{city->owner} != player) continue;
 		++cities;
 		const int32_t size = city->population.size, level = city->culture_level;

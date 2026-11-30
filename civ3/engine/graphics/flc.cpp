@@ -262,7 +262,7 @@ civ3::Flc* civ3::engine::flc_construct(civ3::Flc* flc) {
 // explicit error, and 0x006014d5 returns the result saved before close).
 void civ3::engine::flc_close(civ3::Flc* flc) {
 	flc->palette = nullptr;
-	if (civ3::MappedFile* file = civ3::cast<MappedFile*>(flc->file)) {
+	if (civ3::MappedFile* file = static_cast<MappedFile*>(flc->file)) {
 		file->delete_file(1);
 		flc->file = nullptr;
 		flc->data = nullptr;
@@ -276,11 +276,11 @@ void civ3::engine::flc_close(civ3::Flc* flc) {
 		flc->owned_70 = nullptr;
 	}
 	if (civ3::Palette* p = flc->owned_64) {
-		delete_palette(civ3::cast<civ3::Palette*>(p));
+		delete_palette(static_cast<civ3::Palette*>(p));
 		flc->owned_64 = nullptr;
 	}
 	if (civ3::Palette* p = flc->owned_68) {
-		delete_palette(civ3::cast<civ3::Palette*>(p));
+		delete_palette(static_cast<civ3::Palette*>(p));
 		flc->owned_68 = nullptr;
 	}
 	if (civ3::FlcAttachment* o = flc->owned_5c) {
@@ -292,7 +292,7 @@ void civ3::engine::flc_close(civ3::Flc* flc) {
 		flc->owned_60 = nullptr;
 	}
 	if (civ3::Palette* p = flc->own_palette) {
-		delete_palette(civ3::cast<civ3::Palette*>(p));
+		delete_palette(static_cast<civ3::Palette*>(p));
 		flc->own_palette = nullptr;
 	}
 	if (uint8_t* const data = flc->data) {
@@ -315,7 +315,7 @@ void civ3::engine::flc_close(civ3::Flc* flc) {
 // FLC player's, inlined (flc_player_destruct, civ3/engine/animation_ends.cpp):
 // the player's vtable and release and its sprite.
 void civ3::engine::flc_destruct(civ3::FlcPlayer* player) {
-	civ3::engine::flc_close(civ3::cast<civ3::Flc*>(player));
+	civ3::engine::flc_close(static_cast<civ3::Flc*>(player));
 	civ3::engine::flc_player_release(player);
 	civ3::engine::sprite_release(&player->sprite);
 }
@@ -339,7 +339,7 @@ uint32_t civ3::engine::flc_load(civ3::Flc* flc, uint32_t flags) {
 	if (!flc->file) return Flc::not_loaded;
 	// GetFileSize of the file that open measured.
 	flc->file_size = flc->file->file_size;
-	FlcHeader* view = civ3::cast<FlcHeader*>(flc->file->view);
+	FlcHeader* view = reinterpret_cast<FlcHeader*>(flc->file->view);
 	flc->header = view;
 	FlcHeader* header = view;
 	if (header->magic != FlcHeader::flc_magic) return Flc::not_flc;
@@ -349,10 +349,10 @@ uint32_t civ3::engine::flc_load(civ3::Flc* flc, uint32_t flags) {
 	if (civ3_file && !(flags & Flc::copy)) {
 		civ3::MappedFile* file = flc->file;
 		flc->data = file->view;
-		flc->header = civ3::cast<FlcHeader*>(flc->data);
+		flc->header = reinterpret_cast<FlcHeader*>(flc->data);
 		return flc->data ? Flc::ok : Flc::not_loaded;
 	}
-	flc->data = civ3::cast<uint8_t*>(civ3::crt::operator_new(flc->file_size));
+	flc->data = static_cast<uint8_t*>(civ3::crt::operator_new(flc->file_size));
 	if (!flc->data) {
 		civ3::engine::flc_close(flc);
 		return Flc::out_of_memory;
@@ -366,7 +366,7 @@ uint32_t civ3::engine::flc_load(civ3::Flc* flc, uint32_t flags) {
 
 	file->delete_file(1);
 	flc->file = nullptr;
-	flc->header = civ3::cast<FlcHeader*>(flc->data);
+	flc->header = reinterpret_cast<FlcHeader*>(flc->data);
 	if (civ3_file) {
 
 		return flc->data ? Flc::ok : Flc::not_loaded;
@@ -394,8 +394,8 @@ uint32_t civ3::engine::flc_index(civ3::Flc* flc, uint32_t direction_count, uint3
 	const uint32_t directions = direction_count & 0xFFFF, frames = frame_count & 0xFFFF;
 	if (!flc->data) return Flc::not_loaded;
 	if (uint8_t** const old = flc->directions) civ3::crt::operator_delete(old);
-	flc->directions = civ3::cast<uint8_t**>(civ3::crt::operator_new(directions * sizeof(uint8_t*)));
-	flc->frames = civ3::cast<uint8_t**>(civ3::crt::operator_new(directions * frames * sizeof(uint8_t*)));
+	flc->directions = static_cast<uint8_t**>(civ3::crt::operator_new(directions * sizeof(uint8_t*)));
+	flc->frames = static_cast<uint8_t**>(civ3::crt::operator_new(directions * frames * sizeof(uint8_t*)));
 	fill(civ3::raw_bytes(flc->frames), 0, directions * frames);
 	if (!flc->directions) return Flc::out_of_memory;
 
@@ -406,7 +406,7 @@ uint32_t civ3::engine::flc_index(civ3::Flc* flc, uint32_t direction_count, uint3
 		for (uint32_t f = 0; f <= frames; ++f) {
 			if (f == frames && d == directions - 1) break;
 			do p += static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(p)));
-			while (civ3::cast<FlcChunk*>(p)->type != FlcChunk::frame);
+			while (reinterpret_cast<FlcChunk*>(p)->type != FlcChunk::frame);
 			if (f != frames) flc->frames[static_cast<int32_t>(k++)] = p;
 		}
 	}
@@ -433,7 +433,7 @@ uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t ope
 			file->delete_file(1);
 			flc->file = nullptr;
 		}
-		civ3::MappedFile* block = civ3::cast<MappedFile*>(civ3::crt::operator_new(civ3::MappedFile::size));
+		civ3::MappedFile* block = static_cast<MappedFile*>(civ3::crt::operator_new(civ3::MappedFile::size));
 		civ3::MappedFile* file = block ? civ3::engine::mapped_file_construct(block) : nullptr;
 		flc->file = file;
 		if (!civ3::engine::mapped_file_open(file, path, civ3::MappedFile::sequential))
@@ -442,7 +442,7 @@ uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t ope
 		if (mode & Flc::own_palette_mode) {
 			if (palette) return fail(Flc::has_palette);
 			if (!flc->own_palette) {
-				civ3::Palette* made = civ3::cast<Palette*>(civ3::crt::operator_new(Palette::size));
+				civ3::Palette* made = static_cast<Palette*>(civ3::crt::operator_new(Palette::size));
 				flc->own_palette = made ? civ3::engine::palette_construct(made) : nullptr;
 				if (!flc->own_palette) return fail(Flc::out_of_memory);
 			}
@@ -465,7 +465,7 @@ uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t ope
 	FlcHeader* header = flc->header;
 	if (const uint32_t r = civ3::engine::flc_index(flc, header->directions, header->frames_per_direction))
 		return fail(r);
-	civ3::engine::flc_player_attach(civ3::cast<civ3::FlcPlayer*>(flc), flc, flags & Flc::cache);
+	civ3::engine::flc_player_attach(static_cast<civ3::FlcPlayer*>(flc), flc, flags & Flc::cache);
 	return Flc::ok;
 }
 // next_frame(player, target): the player's next frame decoded, into
@@ -473,7 +473,7 @@ uint32_t civ3::engine::flc_open(civ3::Flc* flc, const char* source, uint32_t ope
 // starts again at the direction's second frame. Returns the player's sprite.
 civ3::Sprite* civ3::engine::flc_next_frame(civ3::Flc* flc, civ3::FlcPlayer* player, civ3::Sprite* target) {
 	++player->frame;
-	civ3::engine::flc_chunk(flc, civ3::cast<FlcChunk*>(player->chunk), player, target);
+	civ3::engine::flc_chunk(flc, reinterpret_cast<FlcChunk*>(player->chunk), player, target);
 	if (static_cast<uint32_t>(player->frame) == flc->header->frames_per_direction) {
 		player->chunk = flc->directions[player->direction];
 		player->frame = 0;
@@ -502,7 +502,7 @@ civ3::Sprite* civ3::engine::flc_decode_frame(civ3::Flc* flc, uint32_t direction_
 		player->direction = direction;
 		player->frame = 0;
 		player->chunk = flc->directions[direction];
-		civ3::engine::flc_chunk(flc, civ3::cast<FlcChunk*>(player->chunk), player, target);
+		civ3::engine::flc_chunk(flc, reinterpret_cast<FlcChunk*>(player->chunk), player, target);
 		player->chunk = player->chunk + static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(player->chunk)));
 	}
 	while (player->frame != wanted) civ3::engine::flc_next_frame(flc, player, nullptr);
@@ -537,10 +537,10 @@ uint32_t civ3::engine::flc_chunk(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlaye
 	uint8_t* sub = reinterpret_cast<uint8_t*>(chunk) + static_cast<int32_t>(FlcChunk::frame_header);
 	for (int32_t i = 0; i < static_cast<int32_t>(chunk->count); ++i) {
 		if (player->cache && player->frame == 0 && !target) {
-			civ3::Sprite* cached = civ3::cast<civ3::Sprite*>(reinterpret_cast<uint8_t*>(player->cache) + static_cast<int32_t>(static_cast<uint32_t>(player->direction) * civ3::Sprite::size));
+			civ3::Sprite* cached = reinterpret_cast<civ3::Sprite*>(reinterpret_cast<uint8_t*>(player->cache) + static_cast<int32_t>(static_cast<uint32_t>(player->direction) * civ3::Sprite::size));
 			civ3::engine::sprite_copy(&player->sprite, cached);
 		} else {
-			civ3::engine::flc_chunk(flc, civ3::cast<FlcChunk*>(sub), player, target);
+			civ3::engine::flc_chunk(flc, reinterpret_cast<FlcChunk*>(sub), player, target);
 		}
 		sub += static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(sub)));
 	}

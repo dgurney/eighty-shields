@@ -111,7 +111,7 @@ void destroy_sprite(Sprite* sprite) {
 
 // The sprite constructed in place at the walls' fifth place, whose first
 // dword is the fifth piece's slot.
-Sprite* fifth_piece(AerialView* self) { return civ3::cast<Sprite*>(&self->pieces[4]); }
+Sprite* fifth_piece(AerialView* self) { return reinterpret_cast<Sprite*>(&self->pieces[4]); }
 
 // Whether the plan's table has a lot of building `b`: of its 13 rows of 17
 // lots, or, as the original reads 14 rows of 18 at the table's stride, also
@@ -233,7 +233,7 @@ AerialView* aerial_view_delete_from_surface(Surface* surface, int32_t flags) {
 
 void aerial_view_open(AerialView* self, City* city) {
 	if (!city || civ3::the_scenario().game_setup.unknown_1a72) return;
-	City* target = civ3::cast<City*>(city);
+	City* target = static_cast<City*>(city);
 	self->cursor_set = 0;
 	self->era = player(target->owner)->era;
 	self->river_mouth = 0;
@@ -269,7 +269,7 @@ void aerial_view_set_city(AerialView* self, City* city) {
 
 uint8_t aerial_view_read_site(AerialView* self, City* city, uint8_t initial) {
 	int32_t dx_storage{};
-	City* target = civ3::cast<City*>(city);
+	City* target = static_cast<City*>(city);
 	// neighbor_offset's outputs, where the original's frame has them: the
 	// first in the city's argument slot.
 	int32_t dy_storage{};
@@ -349,7 +349,7 @@ void aerial_view_paint(AerialView* self) {
 	aerial_view_draw_terrain(self, self->terrain, self->water);
 	Button* close = &self->close_button;
 	const int32_t left = self->close_box[0], top = self->close_box[1];
-	button_create(close, civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 2, left, top, self->close_box[2] - left, self->close_box[3] - top, self, 0u);
+	button_create(close, ::civ3::source_literals::str_none.ptr(), 2, left, top, self->close_box[2] - left, self->close_box[3] - top, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &art_assets::exit_x_sprites()[k];
 	static_cast<::civ3::Window*>(close)->refresh();
 	aerial_view_plan_roads(self);
@@ -388,7 +388,7 @@ void aerial_view_mouse_move(AerialView* self, int32_t x, int32_t y) {
 	if (now >= 0 && now < civ3::the_scenario().building_count) {
 		civ3::engine::window_show_tip(self, civ3::scenario::building(now)->name.ptr(), rect);
 		if ((the_game().preferences & 0x80000) && !self->cursor_set) {
-			civ3::engine::window_set_cursor_image(self, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
+			civ3::engine::window_set_cursor_image(self, &the_city_cursor(), city_cursor_x(), city_cursor_y());
 			self->cursor_set = 1;
 		}
 		if (civ3::engine::feedback_on()) {

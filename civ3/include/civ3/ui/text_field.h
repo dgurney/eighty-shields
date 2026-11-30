@@ -65,7 +65,6 @@ struct TextField : Form {
 
 	static constexpr uint32_t redraw = 0x124;
 	// Its form's surface, and its scroll bar (a ScrollBar).
-	static const uint32_t scroll_at;
 	static const uint32_t size;
 
 	enum Flag : uint32_t {
@@ -77,7 +76,6 @@ struct TextField : Form {
 	};
 	enum Modifier : uint32_t { shift = 0x1, control = 0x2 };
 };
-inline constexpr uint32_t TextField::scroll_at = offsetof(TextField, scroll_bar);
 inline constexpr uint32_t TextField::size = sizeof(TextField);
 
 namespace ui {

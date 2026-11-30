@@ -71,7 +71,7 @@ void main_screen_wonder_started(MainScreen* self, int32_t player, int32_t buildi
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
 	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), b, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, name, static_cast<int32_t>(link));
-	self->game_popup()->set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);
+	self->game_popup()->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);
 	civ3::ui::main_gui_show_notice(static_cast<MainGui*>(&self->main_gui), ::source_literals::str_summary_travelers_report.ptr(), code_of<&summary_open_culture_advisor>());
 }
 

@@ -88,7 +88,7 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	rect->bottom = top + height;
 	civ3::engine::window_set_rect(self, rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::surface_construct(surface);
-	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true);
+	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		civ3::engine::sprite_copy_surface(&self->cancel_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
@@ -139,15 +139,15 @@ void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param) {
 void gamespy_connecting_draw(GamespyConnecting* self) {
 	civ3::FixedString<0x104> line{};
 	Surface* surface = self;
-	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds_rect()) : nullptr;
+	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
+	Clip* rect = jgl_surface ? jgl_surface->bounds_rect() : nullptr;
 	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
 	line[0] = 0;
 	line.assign(cstr::view((civ3::labels::get(labels::connecting_to_gamespy))));
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
 	char* const temp = civ3::temp_str().ptr();
-	crt::write_decimal(civ3::cast<char*>(temp), GamespyConnecting::timeout - self->seconds);
+	crt::write_decimal(static_cast<char*>(temp), GamespyConnecting::timeout - self->seconds);
 	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;

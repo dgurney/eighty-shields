@@ -90,7 +90,7 @@ template <auto strength> int32_t army_strength(Unit* u) {
 }
 
 uint32_t escorter_slots(Unit* u) {
-	return static_cast<uint32_t>(civ3::cast<uint8_t*>(u->escorters.last()) - civ3::cast<uint8_t*>(u->escorters.first())) / 4;
+	return static_cast<uint32_t>(reinterpret_cast<uint8_t*>(u->escorters.last()) - reinterpret_cast<uint8_t*>(u->escorters.first())) / 4;
 }
 int32_t escorter_at(Unit* u, uint32_t k) { return u->escorters.first()[static_cast<int32_t>(k)]; }
 

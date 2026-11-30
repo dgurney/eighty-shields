@@ -192,7 +192,7 @@ uint32_t popup_clear_choices(Popup* self, uint32_t flags, int32_t bytes) {
 			list->index = 0;
 			list->arena = arena;
 		}
-		popup_choices_set_arena(choices, civ3::cast<Arena*>(arena));
+		popup_choices_set_arena(choices, static_cast<Arena*>(arena));
 	} else {
 		for (NameList* list : {&self->texts, &self->script_button_labels}) {
 			name_list_clear_inline(list);

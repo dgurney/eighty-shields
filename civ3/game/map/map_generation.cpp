@@ -492,7 +492,7 @@ void find_landmasses(Map* map) {
 	int32_t dy_at{};
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
-	uint16_t* const queue = civ3::cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2));
+	uint16_t* const queue = static_cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2));
 	map->clear_continents();
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i)
 		civ3::map::tile_unchecked(map, static_cast<int32_t>(i & 0xffff))->set_landmass(-1);
@@ -535,7 +535,7 @@ void find_landmasses(Map* map) {
 		map->add_continent(local);
 	}
 	map->finish_sorted_continents();
-	crt::operator_delete(civ3::cast<void*>(queue));
+	crt::operator_delete(static_cast<void*>(queue));
 	engine::dataio_destruct(local);
 }
 

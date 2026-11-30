@@ -97,7 +97,7 @@ struct ArrayHeader {
 template <class Layout> inline constexpr uint32_t array_header_size = alignof(Layout) > sizeof(int32_t) ? alignof(Layout) : sizeof(int32_t);
 // The header of an array that new[] made, from its first element.
 template <class Layout, class V> ArrayHeader* array_header(V* array) {
-	return civ3::cast<ArrayHeader*>(civ3::cast<uint8_t*>(array) - static_cast<int32_t>(array_header_size<Layout>));
+	return reinterpret_cast<ArrayHeader*>(reinterpret_cast<uint8_t*>(array) - static_cast<int32_t>(array_header_size<Layout>));
 }
 
 } // namespace crt

@@ -35,7 +35,7 @@ struct DwordList {
 	// each kind), floats or counts.
 	template <class T> T* items() const {
 		static_assert(sizeof(T) == sizeof(Word));
-		return civ3::cast<T*>(array);
+		return reinterpret_cast<T*>(array);
 	}
 };
 // The kinds of list: an animation's own, a unit type's art's FLCs, its sounds, its frames' lengths, its frames' counts, the units' art's names, its sheets and its palettes.
@@ -158,15 +158,11 @@ struct AnimationBase : AnimationSummary {
 	};
 
 	// Its FLC players, the first's sprite its frame (0x004e45e0 draws it).
-	static const uint32_t flc_at;
-	static const uint32_t flc2_at;
 	// Its summary (animation_arrive's and animation_complete's `this`).
 	AnimationSummary* summary() const { return const_cast<AnimationBase*>(this); }
-	UnitTypeArt* art() const { return civ3::cast<UnitTypeArt*>(info); }
+	UnitTypeArt* art() const { return static_cast<UnitTypeArt*>(info); }
 	void set_pending_bits(uint32_t bits) { pending.stored = std::bit_cast<float>(bits); }
 };
-inline constexpr uint32_t AnimationBase::flc_at = offsetof(AnimationBase, player);
-inline constexpr uint32_t AnimationBase::flc2_at = offsetof(AnimationBase, player2);
 
 struct Animation : AnimationBase {
 	Animation();

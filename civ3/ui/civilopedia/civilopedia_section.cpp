@@ -167,7 +167,7 @@ void civilopedia_section_draw_row(Form* form, int32_t id, int32_t, int32_t left,
 
 void civilopedia_section_choose(int32_t id) {
 	Civilopedia* form = the_form();
-	CivilopediaSection* self = civ3::cast<CivilopediaSection*>(form->entry(form->current));
+	CivilopediaSection* self = static_cast<CivilopediaSection*>(form->entry(form->current));
 	if (self->chosen == id) {
 		self->chosen = -1;
 		self->list.box()->window()->close();
@@ -228,7 +228,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		tagged_list_box_set_up(&self->list, rect, form->count, form);
 		list->row_draw = ::civ3::code_of<&::civ3::ui::civilopedia_section_draw_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 		ListBoxBase* part = list->base();
-		civ3::ui::list_part_set_fonts(part, civ3::cast<civ3::DrawingFont*>(form->fonts[2]), nullptr, nullptr);
+		civ3::ui::list_part_set_fonts(part, static_cast<civ3::DrawingFont*>(form->fonts[2]), nullptr, nullptr);
 		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
 		// 0xb4) for each, even for black, which answers 0
 		// (jgl/include/jgl/surface.h, SurfaceFormat).
@@ -248,7 +248,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		list->base()->unknown_4c = 0x26;
 		list->base()->text_indent = 0x2f;
 		const auto add = [&](int32_t i) {
-			tagged_list_box_add(&self->list, civ3::cast<const char*>(form->entry(i)->name.ptr()), i, 0u, 0u);
+			tagged_list_box_add(&self->list, static_cast<const char*>(form->entry(i)->name.ptr()), i, 0u, 0u);
 		};
 		if (e->kind == CivilopediaEntry::main_section) {
 			// The sections that list entries. What chooses a row here is
@@ -298,11 +298,11 @@ void civilopedia_section_picture(CivilopediaSection* self, int32_t x, int32_t y)
 	Sprite sprite_storage{};
 	Sprite* sprite = &sprite_storage;
 	civ3::engine::surface_construct(surface);
-	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(sprite));
+	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
 	cut_whole(surface, sprite, large_icons[self->record]);
-	civ3::engine::sprite_draw(civ3::cast<civ3::Sprite*>(sprite), form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
-	civ3::engine::sprite_release(civ3::cast<civ3::Sprite*>(sprite));
+	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(sprite), form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_release(surface);
 	end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);

@@ -32,12 +32,8 @@ struct UnitRow {
 	uint8_t pad19[3];
 	CIV3_FIELDS(allocator, first, last, end, count, type, listed)
 	static const uint32_t size;
-	static const uint32_t count_at, type_at, listed_at;
 };
 inline constexpr uint32_t UnitRow::size = sizeof(UnitRow);
-inline constexpr uint32_t UnitRow::count_at = offsetof(UnitRow, count);
-inline constexpr uint32_t UnitRow::type_at = offsetof(UnitRow, type);
-inline constexpr uint32_t UnitRow::listed_at = offsetof(UnitRow, listed);
 
 // MSVC 6 vector<UnitRow> plus list state.
 struct UnitRows {

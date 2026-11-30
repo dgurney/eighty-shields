@@ -152,21 +152,21 @@ platform::input::SystemCursor wait_cursor() {
 // ------------------------------------------------------------ the DCL's callbacks
 
 uint32_t civ3::save::dcl_read_file(uint8_t* buffer, const uint32_t* size, dcl::Param* param) {
-	FileStreams* streams = civ3::cast<FileStreams*>(param);
+	FileStreams* streams = reinterpret_cast<FileStreams*>(param);
 	uint32_t count_slot{};
 	const uint32_t n = crt::fread(buffer, 1u, (*size), streams->in);
 	count_slot = n;
-	if (n) streams->crc = dcl::crc32(buffer, civ3::cast<const uint32_t*>(&count_slot), &streams->crc);
+	if (n) streams->crc = dcl::crc32(buffer, static_cast<const uint32_t*>(&count_slot), &streams->crc);
 	return n;
 }
 
 uint32_t civ3::save::dcl_write_file(const uint8_t* buffer, const uint32_t* size, dcl::Param* param) {
-	FileStreams* streams = civ3::cast<FileStreams*>(param);
+	FileStreams* streams = reinterpret_cast<FileStreams*>(param);
 	uint32_t count_slot{};
 	const uint32_t n = crt::fwrite(buffer, 1u, (*size), streams->out);
 	count_slot = n;
 	if (!n) return 0;
-	const uint32_t crc = dcl::crc32(buffer, civ3::cast<const uint32_t*>(&count_slot), &streams->crc);
+	const uint32_t crc = dcl::crc32(buffer, static_cast<const uint32_t*>(&count_slot), &streams->crc);
 	streams->crc = crc;
 	return crc;
 }
@@ -240,7 +240,7 @@ uint32_t civ3::save::compress_file(TempFile* temp, const char* path, const char*
 	uint32_t dict{};
 	mode = dcl::binary;
 	dict = 0x1000;
-	const uint32_t r = dcl::implode(code_of<&dcl_read_file>(), code_of<&dcl_write_file>(), work, reinterpret_cast<dcl::Param*>(streams), civ3::cast<const uint32_t*>(&mode), civ3::cast<const uint32_t*>(&dict));
+	const uint32_t r = dcl::implode(code_of<&dcl_read_file>(), code_of<&dcl_write_file>(), work, reinterpret_cast<dcl::Param*>(streams), static_cast<const uint32_t*>(&mode), static_cast<const uint32_t*>(&dict));
 	close_streams(streams);
 	crt::operator_delete(work);
 	replace(temp, out ? out : path);
@@ -282,7 +282,7 @@ namespace {
 uint32_t list_records(civ3::IdList* l) {
 	uint32_t n = 0;
 	for (int32_t id = 0; id <= l->last; ++id)
-		if (::civ3::DataIO* object = civ3::cast<::civ3::DataIO*>(l->object(id))) n += object->record_size();
+		if (::civ3::DataIO* object = static_cast<::civ3::DataIO*>(l->object(id))) n += object->record_size();
 	return n;
 }
 
@@ -300,7 +300,7 @@ uint32_t civ3::save::save_size() {
 	n += static_cast<uint32_t>(civ3::game::record_size(&the_game()));
 	n += record_size(civ3::game::the_interface().console_record());
 	for (uint32_t i = 0; i < Player::count; ++i) n += civ3::game::player_record_size(player(i));
-	n += civ3::map::world_record_size(&the_map().world_record);
+	n += civ3::map::world_record_size(static_cast<WorldRecord*>(&the_map()));
 	n += list_records(&the_unit_list());
 	n += list_records(&the_city_list());
 	n += list_records(&civ3::the_colony_list());
@@ -310,7 +310,7 @@ uint32_t civ3::save::save_size() {
 	n += record_size(&the_tutorial());
 	n += record_size(civ3::game::the_interface().foreign_advisor_record());
 	n += static_cast<uint32_t>(civ3::replay::size(&civ3::the_replay()));
-	n += civ3::cast<::civ3::DataIO*>(civ3::the_mp_object().queue)->record_size();
+	n += static_cast<::civ3::DataIO*>(&civ3::the_mp_object().queue)->record_size();
 	n += record_size(&the_mp_object());
 	n += list_records(&civ3::the_airbase_list());
 	n += list_records(&the_victory_location_list());
@@ -357,8 +357,8 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 	const uint32_t size = save_size();
 	uint32_t written = 0;
 	if (uint8_t* const view = engine::mapped_file_create(mapped, name, size, MappedFile::sequential)) {
-		SaveHeader* header(civ3::cast<SaveHeader*>(view));
-		put(civ3::cast<char*>(view), magic);
+		SaveHeader* header(reinterpret_cast<SaveHeader*>(view));
+		put(reinterpret_cast<char*>(view), magic);
 		header->end_of_text = SaveHeader::end_of_text_mark;
 		header->major = SaveHeader::current_major;
 		header->minor = SaveHeader::current_minor;
@@ -576,7 +576,7 @@ void civ3::save::autosave() {
 		civ3::game::date_format(civ3::temp_str().ptr(), date);
 		add_extension();
 		crt::remove(civ3::temp_str().ptr());
-		civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(date));
+		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
 	}
 	autosave_prefix();
 	civ3::game::date_format_current(civ3::temp_str().ptr());

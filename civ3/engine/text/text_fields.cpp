@@ -60,9 +60,9 @@ bool same_ignoring_case(std::string_view a, std::string_view b) {
 // reader's earlier ones are freed: 0, or 4 if the heap has no room for one.
 uint32_t civ3::engine::text_reader_init(TextReader* reader, uint32_t size) {
 	text_reader_base_destruct(reader);
-	reader->line = civ3::cast<char*>(crt::malloc(size));
+	reader->line = static_cast<char*>(crt::malloc(size));
 	if (!reader->line) return 4;
-	reader->field = civ3::cast<char*>(crt::malloc(size));
+	reader->field = static_cast<char*>(crt::malloc(size));
 	return reader->field ? 0 : 4;
 }
 // The reader's release of its file and buffers, which its destructors call.
@@ -122,7 +122,7 @@ char* civ3::engine::text_reader_read_line_pooled(TextReader* reader) {
 }
 char* civ3::engine::text_reader_read_field_pooled(TextReader* reader) {
 	char* const field = text_reader_read_field(reader);
-	return string_pool_add(&the_text_buffer(), civ3::cast<const char*>(field));
+	return string_pool_add(&the_text_buffer(), static_cast<const char*>(field));
 }
 uint32_t civ3::engine::text_reader_read_number(TextReader* reader) {
 	char* const field = text_reader_read_field(reader);
@@ -274,16 +274,16 @@ char* civ3::engine::string_pool_add(StringPool* pool, const char* text) {
 	const uint32_t size = static_cast<uint32_t>(std::strlen(text)) + 1;
 	uint8_t* const copy = arena_alloc(pool, static_cast<int32_t>(size));
 	std::memmove(raw_bytes(copy), text, size);
-	return civ3::cast<char*>(copy);
+	return reinterpret_cast<char*>(copy);
 }
 // check_ptr(p): p if it is in the pool's buffer, past its start, the start
 // for an address up to it, and 0 past its end.
 char* civ3::engine::text_buffer_check_ptr(StringPool* pool, const char* text) {
 	Arena* arena = pool;
-	char* const start = civ3::cast<char*>(arena->buffer);
+	char* const start = reinterpret_cast<char*>(arena->buffer);
 	if (text <= start) return start;
 	char* const end = start + arena->size;
-	return text <= end ? civ3::cast<char*>(text) : static_cast<char*>(nullptr);
+	return text <= end ? const_cast<char*>(text) : static_cast<char*>(nullptr);
 }
 // The labels' array, which the label file's load allocates, freed.
 void civ3::engine::text_labels_free() {
@@ -304,10 +304,10 @@ bool civ3::engine::labels_load() {
 	loaded_path.assign(path);
 	string_pool_reset(&the_text_buffer(), 0xc320);
 	text_labels_free();
-	if (text_open(civ3::cast<const char*>(path), ::source_literals::str_labels.ptr())) return true;
+	if (text_open(static_cast<const char*>(path), ::source_literals::str_labels.ptr())) return true;
 	text_label_count() = count;
 	void* const labels = crt::operator_new(sizeof(const char*) * count);
-	civ3::text_labels() = civ3::cast<const char**>(labels);
+	civ3::text_labels() = static_cast<const char**>(labels);
 	if (!labels) return true;
 	for (uint32_t k = 0; k < text_label_count(); ++k) {
 		char* const line = text_read_line_pooled();

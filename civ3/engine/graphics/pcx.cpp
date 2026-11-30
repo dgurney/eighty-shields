@@ -137,7 +137,7 @@ namespace {
 PcxHeader* past_prefix(std::string_view magic, PcxHeader* data) {
 	const auto* text = reinterpret_cast<const char*>(civ3::raw_bytes(data));
 	if (std::strncmp(text, magic.data(), magic.size())) return data;
-	return civ3::cast<PcxHeader*>((reinterpret_cast<uint8_t*>(data) + static_cast<int32_t>(magic.size() + 1)));
+	return reinterpret_cast<PcxHeader*>((reinterpret_cast<uint8_t*>(data) + static_cast<int32_t>(magic.size() + 1)));
 }
 // The file's bytes `at` bytes past the start of `data`.
 const uint8_t* bytes_past(PcxHeader* data, uint32_t at) {
@@ -212,8 +212,8 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 		if (!graphics) return 7;
 		uint16_t* const dst = graphics->bits16();
 		if (!dst) return 7;
-		decode_runs(bytes_past(data, PcxHeader::size), civ3::cast<uint8_t*>(dst), line, line * height, first, 2, [&](uint8_t* at, uint32_t b, uint32_t n) {
-			    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(civ3::cast<const uint8_t*>(table) + static_cast<int32_t>(2 * b)));
+		decode_runs(bytes_past(data, PcxHeader::size), reinterpret_cast<uint8_t*>(dst), line, line * height, first, 2, [&](uint8_t* at, uint32_t b, uint32_t n) {
+			    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(reinterpret_cast<const uint8_t*>(table) + static_cast<int32_t>(2 * b)));
 			    civ3::engine::fill16(at, word, n);
 		    }, [&] {
 			    const auto current = civ3::drawing_surface(surface);
@@ -303,7 +303,7 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 				if (const auto current = graphics()) current->format();
 				const auto colors = civ3::drawing_palette(palette);
 				const uint16_t* const table = colors ? colors->rgb555_table() : nullptr;
-				colour = civ3::load<uint16_t>(civ3::raw_bytes(civ3::cast<const uint8_t*>(table) + static_cast<int32_t>(2 * (colour & 0xFF))));
+				colour = civ3::load<uint16_t>(civ3::raw_bytes(reinterpret_cast<const uint8_t*>(table) + static_cast<int32_t>(2 * (colour & 0xFF))));
 			}
 		}
 		colour &= 0xFFFF;
@@ -320,7 +320,7 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 	const auto j = graphics();
 	if (!j) return;
 	const uint32_t x = down ? across : a, y = down ? a : across;
-	uint8_t* const p = words ? civ3::cast<uint8_t*>(j->pixel16(x, y)) : j->pixel8(x, y);
+	uint8_t* const p = words ? reinterpret_cast<uint8_t*>(j->pixel16(x, y)) : j->pixel8(x, y);
 	if (!p) return;
 	uint32_t step = words ? 4 : 2;
 	if (down) {

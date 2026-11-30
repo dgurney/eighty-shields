@@ -44,7 +44,7 @@ CIV3_GLOBAL_INIT(sound_pitch, unit_art_sound_pitch, int32_t, 120);
 CIV3_GLOBAL(sound_flip, unit_art_sound_flip, uint8_t);
 
 int32_t frame_count(Animation* a, int32_t kind) {
-	return civ3::animations::art_frame_count(civ3::cast<UnitTypeArt*>(a->info), kind);
+	return civ3::animations::art_frame_count(static_cast<UnitTypeArt*>(a->info), kind);
 }
 
 bool art_has(Animation* a, int32_t kind) {
@@ -59,7 +59,7 @@ double frame_length_of(Animation* a, int32_t kind) {
 // an aircraft's flight (2), the workers' jobs (0xb, 0xd to 0x12), a fortify
 // and a death.
 bool once(Animation* a, int32_t kind) {
-	if (civ3::Unit* u{civ3::cast<civ3::Unit*>(a->object)}) {
+	if (civ3::Unit* u{static_cast<civ3::Unit*>(a->object)}) {
 		civ3::biq::UnitType* t = &civ3::the_scenario().unit_types[u->type];
 		if (t->unit_class == civ3::biq::UnitType::air && kind == 2) return true;
 	}
@@ -131,7 +131,7 @@ uint32_t civ3::engine::animation_play(civ3::Animation* a, const int32_t kind, co
 	                   (a->object && civ3::the_main_screen().current_unit_holder.current_unit != a->object && a->kind == 8);
 	if (!quiet) {
 		if (SoundProxy* sound{a->sounds[a->kind]}) {
-			if (sound->is_playing() == 0) civ3::cast<SoundProxy*>(a->sounds[a->kind])->play();
+			if (sound->is_playing() == 0) static_cast<SoundProxy*>(a->sounds[a->kind])->play();
 		} else {
 			a->sound_id = static_cast<int32_t>(unit_type_art_play_sound(a->art(), static_cast<uint32_t>(a->kind), a));
 		}

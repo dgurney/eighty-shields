@@ -158,7 +158,7 @@ void append_link(char* name) {
 
 void append_link_end(int32_t entry) {
 	civ3::temp_append(::civ3::source_literals::str_link_equals.ptr());
-	crt::write_decimal(civ3::cast<char*>((civ3::temp_str().ptr() + static_cast<int32_t>(length_of(civ3::temp_str().ptr())))), entry);
+	crt::write_decimal(civ3::temp_str().ptr() + static_cast<int32_t>(length_of(civ3::temp_str().ptr())), entry);
 	civ3::temp_append(::civ3::source_literals::str_link_close.ptr());
 }
 
@@ -172,7 +172,7 @@ void take_from_city(Spaceship* self, int32_t part) {
 	Spaceship* ship = self;
 	const int32_t held = ship->city[part];
 	if (held == -1) return;
-	City* city = civ3::cast<City*>(the_city_list().object(held));
+	City* city = static_cast<City*>(the_city_list().object(held));
 	const int32_t slot = ship->slot[part];
 	if (slot == 0) {
 		if (!civ3::cities::next_in_queue(city)) city->ai_set_production(0);
@@ -271,7 +271,7 @@ void spaceship_screen_draw(Form* self) {
 	draw_at(surface, &ship->info_sprites[spot() == info_spot ? 1 : 0], left + 0x319, top + 0x171);
 	civ3::engine::surface_set_font(surface, ship->font, nullptr, nullptr, nullptr);
 	set_style(surface, 0x80002239);
-	const int32_t line_height = civ3::cast<DrawingFont*>(self->fonts[0])->baseline_height;
+	const int32_t line_height = static_cast<DrawingFont*>(self->fonts[0])->baseline_height;
 	if (char* const info = civ3::labels::get(0x72c)) draw_left(surface, info, left + 0x341, (0x20 - line_height) / 2 + top + 0x171);
 	civ3::engine::surface_reset_links(surface);
 	spaceship_screen_animate(self);
@@ -344,7 +344,7 @@ void spaceship_screen_draw(Form* self) {
 				draw_left(surface, civ3::temp_str().ptr(), x + 0x9b, y);
 			} else {
 				const int32_t built_by = ship->city[k];
-				City* city = civ3::cast<City*>(the_city_list().object(built_by));
+				City* city = static_cast<City*>(the_city_list().object(built_by));
 				const int32_t slot = ship->slot[k];
 				if (slot != 0) {
 					const char* const in_queue = civ3::labels::get(0x70c);
@@ -365,7 +365,7 @@ void spaceship_screen_draw(Form* self) {
 		// The row's hot spot: the name's, the bar's and the text's.
 		const int32_t height = ship->font->baseline_height + 4;
 		const int32_t name_width = static_cast<int32_t>(engine::surface_text_width(self, static_cast<const char*>(name)));
-		const int32_t text_width = static_cast<int32_t>(engine::surface_text_width(self, civ3::cast<const char*>(civ3::temp_str().ptr())));
+		const int32_t text_width = static_cast<int32_t>(engine::surface_text_width(self, static_cast<const char*>(civ3::temp_str().ptr())));
 		const int32_t width = name_width + text_width + 0xa8;
 		const int32_t again = static_cast<int32_t>(engine::surface_text_width(self, static_cast<const char*>(name)));
 		civ3::engine::surface_fill(&ship->hot_spots, static_cast<uint32_t>(x - again - 0xd), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<uint32_t>(height), k);
@@ -385,7 +385,7 @@ void spaceship_screen_mouse_move(Form* self, int32_t x, int32_t y) {
 	}
 	if (now == info_spot) {
 		if (the_game().preferences & hand_preference)
-			engine::window_set_cursor_image(self, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
+			engine::window_set_cursor_image(self, &the_city_cursor(), city_cursor_x(), city_cursor_y());
 		if (now == old) return;
 		play_if_sounds(::civ3::source_literals::str_mouseoverleftright.ptr());
 	} else if (now != -1 && now < info_spot) {
@@ -456,7 +456,7 @@ void spaceship_screen_click(Form* self, int32_t x, int32_t y) {
 	int32_t choices = 0;
 	IdList* list = &the_city_list();
 	for (int32_t id = 0; id <= list->last; ++id) {
-		City* at = civ3::cast<City*>(list->object(id));
+		City* at = static_cast<City*>(list->object(id));
 		if (!at || at->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player)) continue;
 		if (!civ3::cities::can_build_improvement(at, static_cast<int32_t>(building()), 0)) continue;
 		if (id == held_by()) continue;
@@ -479,7 +479,7 @@ void spaceship_screen_click(Form* self, int32_t x, int32_t y) {
 		civ3::ui::civilopedia_show_entry(&the_civilopedia(), chosen, 1);
 		return;
 	}
-	City* at = civ3::cast<City*>(list->object(chosen));
+	City* at = static_cast<City*>(list->object(chosen));
 	City* city = at;
 	civ3::engine::text_param_string(0, at->name.ptr(), -1, -1);
 	// The parameters of its question: what it builds now, with its link and
@@ -677,8 +677,8 @@ void spaceship_screen_load(Form* self) {
 		Surface* s = surface;
 		uint32_t width = 0, height = 0;
 		if (s->jgl_surface) {
-			height = civ3::cast<::civ3::JglSurface*>(s->jgl_surface)->get_height();
-			if (s->jgl_surface) width = civ3::cast<::civ3::JglSurface*>(s->jgl_surface)->get_width();
+			height = static_cast<::civ3::JglSurface*>(s->jgl_surface)->get_height();
+			if (s->jgl_surface) width = static_cast<::civ3::JglSurface*>(s->jgl_surface)->get_width();
 		}
 		civ3::engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	};
@@ -760,7 +760,7 @@ void spaceship_screen_fill(Form* self) {
 	IdList* list = &the_city_list();
 	const auto part_of = [&](int32_t building) { return civ3::scenario::building(building)->spaceship_part; };
 	for (int32_t id = 0; id <= list->last; ++id) {
-		City* at = civ3::cast<City*>(list->object(id));
+		City* at = static_cast<City*>(list->object(id));
 		if (!at) continue;
 		City* city = at;
 		if (city->owner != me) continue;
@@ -848,7 +848,7 @@ void spaceship_screen_parts_popup(Form*) {
 			int32_t building_parts = 0;
 			IdList* list = &the_city_list();
 			for (int32_t id = 0; id <= list->last; ++id) {
-				City* at = civ3::cast<City*>(list->object(id));
+				City* at = static_cast<City*>(list->object(id));
 				if (!at) continue;
 				City* city = at;
 				if (city->owner != static_cast<uint32_t>(p) || city->order.type != 1) continue;

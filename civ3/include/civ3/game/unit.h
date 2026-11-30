@@ -179,7 +179,7 @@ struct UnitBase : DataIO, IdItem {
 	                 (group_move, 0x1e8, 0x1), (captive_type, 0x1ea, 0x2), (captive_race, 0x1ec, 0x1),
 	                 (unknown_1ed, 0x1ed, 0x1), (record_version, 0x1f0, 0x4), (leader_kind, 0x1f4, 0x4))
 
-	UnitBattle* battle() const { return civ3::cast<UnitBattle*>(&unknown_22c); }
+	UnitBattle* battle() { return reinterpret_cast<UnitBattle*>(&unknown_22c); }
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
@@ -303,7 +303,7 @@ static_assert(offsetof(UnitBattle, opponent) ==
               offsetof(Unit, opponent) - offsetof(Unit, unknown_22c));
 
 // Original Unit.item_vtable = IdList::item_base.
-inline Unit* find_unit(IdList* units, int32_t id) { return civ3::cast<Unit*>(units->object(id)); }
+inline Unit* find_unit(IdList* units, int32_t id) { return static_cast<Unit*>(units->object(id)); }
 
 // The units on each tile (C3X's TileUnits): a static list by id
 // (0x00a52dd4) laid out as an IdList, but whose slots hold

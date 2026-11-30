@@ -153,7 +153,7 @@ int32_t improvements_with_flag(City* city, uint32_t flag) {
 // original looks it up in the airbases' list; 0 for none.
 civ3::MapBuilding* airbase_at(Tile* t) {
 	const auto id = static_cast<int16_t>(t->get_building());
-	return civ3::cast<civ3::MapBuilding*>(civ3::the_airbase_list().object(id));
+	return static_cast<civ3::MapBuilding*>(civ3::the_airbase_list().object(id));
 }
 
 // Whether the player has the tech of a worker job, and the resources it
@@ -180,12 +180,12 @@ City* nearest_city(Unit* u) {
 // transport's: strcat's onto temp_str.
 void append(const char* s) {
 	char* end = civ3::temp_str().ptr();
-	while ((*civ3::cast<uint8_t*>(end))) end += 1;
+	while ((*reinterpret_cast<uint8_t*>(end))) end += 1;
 	uint8_t b;
 	do {
-		b = (*civ3::cast<const uint8_t*>(s));
+		b = (*reinterpret_cast<const uint8_t*>(s));
 		s += 1;
-		(*civ3::cast<uint8_t*>(end)) = b;
+		(*reinterpret_cast<uint8_t*>(end)) = b;
 		end += 1;
 	} while (b);
 }
@@ -258,7 +258,7 @@ bool can_perform_command(Unit* u, uint32_t command) {
 			int32_t n = 0;
 			for (auto id = civ3::map::first_unit_at(x, y, &slot); id != -1;
 			     id = tile_units::get(&the_tile_units(), slot, &slot)) {
-				Unit* v{civ3::cast<Unit*>((id_list::object(units, id)))};
+				Unit* v{static_cast<Unit*>((id_list::object(units, id)))};
 				if (v && v->container == u->id)
 					n = n + civ3::units::carried_count(v) + 1;
 			}
@@ -594,7 +594,7 @@ bool can_airdrop(Unit* u) {
 		int32_t n = 0;
 		for (auto id = civ3::map::first_unit_at(u->x, u->y, &next);
 		     id != -1; id = tile_units::get(&the_tile_units(), next, &next)) {
-			Unit* v{civ3::cast<Unit*>((id_list::object(units, id)))};
+			Unit* v{static_cast<Unit*>((id_list::object(units, id)))};
 			if (v && v->container == u->id)
 				n = n + civ3::units::carried_count(v) + 1;
 		}
@@ -700,8 +700,8 @@ bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, Unit** out) {
 		append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::space_available / 4)]));
 		append(::civ3::source_literals::str_space.ptr());
 		const int32_t left = hit_points_left(v) - 1 > 0 ? hit_points_left(v) - 1 : 0;
-		civ3::crt::write_decimal(civ3::cast<char*>(&number), left);
-		append(civ3::cast<const char*>(&number));
+		civ3::crt::write_decimal(reinterpret_cast<char*>(&number), left);
+		append(reinterpret_cast<const char*>(&number));
 		append(::civ3::source_literals::str_close_paren.ptr());
 		popup.add_choice(civ3::temp_str().ptr(), v->id);
 	}

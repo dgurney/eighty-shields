@@ -215,10 +215,10 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 		civ3::JglSurface* jgl(form->jgl_surface);
 		if (b->frame) {
 			civ3::Clip* area = jgl ? jgl->bounds_rect() : nullptr;
-			civ3::engine::surface_draw_sprite_frame(surface, area, civ3::cast<civ3::SurfaceFrame*>(b->frame));
+			civ3::engine::surface_draw_sprite_frame(surface, area, static_cast<civ3::SurfaceFrame*>(b->frame));
 		} else if ((form->flags & 0x80000) && form->parent) {
 			const uint32_t height = jgl ? static_cast<uint32_t>(jgl->get_height()) : 0;
-			const uint32_t width = form->jgl_surface ? civ3::cast<::civ3::JglSurface*>(form->jgl_surface)->get_width() : 0;
+			const uint32_t width = form->jgl_surface ? static_cast<::civ3::JglSurface*>(form->jgl_surface)->get_width() : 0;
 			civ3::engine::surface_copy_area(static_cast<civ3::Surface*>(static_cast<Form*>(form->parent)), surface, static_cast<uint32_t>(p->x), static_cast<uint32_t>(p->y), 0, 0, width, height);
 		} else {
 			civ3::engine::form_clear(form, p->background);
@@ -227,9 +227,9 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
 	if (civ3::JglSurface* jgl(form->jgl_surface); jgl)
-		jgl->get_bounds(civ3::cast<civ3::Clip*>(rect));
+		jgl->get_bounds(static_cast<civ3::Clip*>(rect));
 	for (int32_t k = 0; k < p->unknown_b8; ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, civ3::cast<civ3::Clip*>(rect), p->frame_colors[0], p->frame_colors[1]);
+		civ3::engine::surface_draw_frame_rect(surface, static_cast<civ3::Clip*>(rect), p->frame_colors[0], p->frame_colors[1]);
 		rect->left = rect->left + 1;
 		rect->right = rect->right - 1;
 		rect->top = rect->top + 1;
@@ -328,7 +328,7 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 		for (int32_t k = 0; k < rows->count; ++k) {
 			rows->advance();
 			int8_t* const name = rows->cursor ? rows->current()->name : 0;
-			const int32_t first = static_cast<int8_t>((civ3::cast<const char*>(name))[0]);
+			const int32_t first = static_cast<int8_t>((reinterpret_cast<const char*>(name))[0]);
 			if (first == letter || first == lower) {
 				civ3::ui::list_box_select_row(b, rows->index, 1);
 				return 1;

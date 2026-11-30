@@ -174,8 +174,8 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 	read(::source_literals::str_world_setup_background.ptr());
 	{
 		const auto jgl = [&] { return surface->jgl_surface; };
-		const int32_t h = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->get_height()) : 0;
-		const int32_t w = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->get_width()) : 0;
+		const int32_t h = jgl() ? static_cast<int32_t>(jgl()->get_height()) : 0;
+		const int32_t w = jgl() ? static_cast<int32_t>(jgl()->get_width()) : 0;
 		cut(&self->background, 0, 0, w, h);
 	}
 	Sprite* background = &self->background;
@@ -266,7 +266,7 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 		for (uint32_t k = 0; k < 3; ++k) control->images[k] = &pictures[k];
 		tooltip[0] = 0;
 		tooltip.assign(cstr::view((label(tip))));
-		button_set_tooltip(control, civ3::cast<const char*>(tooltip.ptr()));
+		button_set_tooltip(control, static_cast<const char*>(tooltip.ptr()));
 		control->close();
 	};
 	button(&self->ok_button, 0, 0x3c0, ok_button_sprites(), self->ok_tip, labels::continue_label);
@@ -285,7 +285,7 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 		if (settings->seed && cstr::view(text) == ::civ3::source_literals::str_zero.get())
 			text = crt::write_unsigned_decimal(digits.ptr(), static_cast<uint32_t>(settings->seed));
 	}
-	text_field_set_text(seed, civ3::cast<int8_t*>(text));
+	text_field_set_text(seed, reinterpret_cast<int8_t*>(const_cast<char*>(text)));
 	civ3::ui::text_field_set_limit(seed, 10);
 	// The field's colours, RGB555's (the original asks jgl's IsRGB565, slot
 	// 0xb4, for each, even black, which answers 0: jgl/include/jgl/surface.h,
@@ -328,8 +328,8 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	};
 	const auto whole = [&](Sprite* sprite) {
 		const auto jgl = [&] { return surface->jgl_surface; };
-		const int32_t h = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->get_height()) : 0;
-		const int32_t w = jgl() ? static_cast<int32_t>(civ3::cast<engine::WindowSurface*>(jgl())->get_width()) : 0;
+		const int32_t h = jgl() ? static_cast<int32_t>(jgl()->get_height()) : 0;
+		const int32_t w = jgl() ? static_cast<int32_t>(jgl()->get_width()) : 0;
 		cut(sprite, 0, 0, w, h);
 	};
 	// The background, by whose size the window is put in the middle of the
@@ -400,7 +400,7 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 		tooltip[0] = 0;
 		civ3::temp_str().assign(cstr::view((label(tip))));
 		tooltip.assign(civ3::temp_str().view());
-		button_set_tooltip(control, civ3::cast<const char*>(tooltip.ptr()));
+		button_set_tooltip(control, static_cast<const char*>(tooltip.ptr()));
 		control->unknown_630 = 0;
 		control->close();
 	};
@@ -469,7 +469,7 @@ int32_t world_setup_run(WorldSetup* self, WorldCharacteristics* world, uint8_t n
 	settings->age = self->age;
 	settings->world_size = self->world_size;
 	int8_t* const text = self->seed()->text;
-	const std::string_view seed_text = cstr::view((civ3::cast<char*>(text)));
+	const std::string_view seed_text = cstr::view((reinterpret_cast<char*>(text)));
 	settings->seed_name.assign_n(seed_text, 10);
 	auto seed = static_cast<int32_t>(crt::read_unsigned_decimal(text));
 	if (seed == 0) {
@@ -606,7 +606,7 @@ void title_load_art() {
 		civ3::engine::sprite_from_surface(sprite, surface, x, y, w, h, 1, flag);
 	};
 	const auto jgl_size = [&](bool width) {
-		engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+		engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 		engine::WindowSurface* target = jgl;
 		return jgl ? static_cast<int32_t>(width ? target->get_width() : target->get_height()) : 0;
 	};
@@ -688,7 +688,7 @@ void title_load_art() {
 		if (read(surface, path)) return false;
 		const int32_t h = jgl_size(false);
 		for (uint32_t k = 0; k < 3; ++k) {
-			Sprite* sprite = civ3::cast<Sprite*>(crt::operator_new(Sprite::size));
+			Sprite* sprite = static_cast<Sprite*>(crt::operator_new(Sprite::size));
 			if (sprite) civ3::engine::sprite_construct(sprite);
 			parts[k] = sprite;
 			const auto [x, y, w, sh] = at(k, h);
@@ -740,7 +740,7 @@ bool main_menu_new_game(int32_t mode) {
 }
 
 bool campaign_chosen(CampaignScreen* self) {
-	CrtFile* const file = crt::fopen(civ3::cast<const char*>(self->next_path.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_rb.ptr()));
+	CrtFile* const file = crt::fopen(static_cast<const char*>(self->next_path.ptr()), ::civ3::source_literals::str_rb.ptr());
 	if (!file) return false;
 	crt::fclose(file);
 	return true;
@@ -824,7 +824,7 @@ int32_t game_start(uint8_t quick) {
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
 	civ3::crt::format(version_text().ptr(), ::source_literals::str_version_number.ptr(), ::civ3::source_literals::version_major.get(), ::civ3::source_literals::version_minor.get(), int32_t{static_cast<int8_t>(::civ3::source_literals::version_letter.get())});
 	char* const version_file =
-	    paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_version_txt.ptr()), true);
+	    paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_version_txt.ptr(), true);
 	if (!static_cast<uint32_t>(civ3::engine::text_open(version_file, ::source_literals::str_remark.ptr())) && civ3::engine::text_read_line())
 		platform::cp1252::copy_bounded(civ3::host_buffer(version_remark().ptr()), civ3::host_text(civ3::engine::text_read_field()), 0x100);
 	civ3::scenario::set_up(&civ3::the_scenario());
@@ -1016,7 +1016,7 @@ int32_t game_start(uint8_t quick) {
 				}
 				if (location != -1) civ3::prefs::write_int(::civ3::source_literals::str_location.ptr(), static_cast<uint32_t>(location), 0);
 			}
-			civ3::net::host_begin(civ3::cast<const uint8_t*>(::source_literals::mp_guid.ptr()), 0u);
+			civ3::net::host_begin(::source_literals::mp_guid.ptr(), 0u);
 			bool bl = true;
 			if (::civ3::mp_join_pending()) {
 				// A game being joined [guess]: its address, and the player's
@@ -1025,7 +1025,7 @@ int32_t game_start(uint8_t quick) {
 				civ3::ui::mp_session_address_copy(mp_join_address().view());
 				if (::civ3::mp_join_direct()) {
 					clear_player_records();
-					civ3::net::host_session(civ3::cast<const char*>(::civ3::mp_join_name().ptr()), civ3::cast<const char*>(mp_join_address().ptr()));
+					civ3::net::host_session(static_cast<const char*>(::civ3::mp_join_name().ptr()), static_cast<const char*>(mp_join_address().ptr()));
 					mp_setup::the_mp_setup().game_type = mp_join_type();
 				} else {
 					civ3::the_mp_session().session_name.assign(::civ3::mp_join_name().view());

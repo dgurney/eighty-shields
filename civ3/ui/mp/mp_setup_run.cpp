@@ -117,9 +117,9 @@ void mp_session_load_art(MpSession* self) {
 	civ3::engine::surface_construct(surface);
 	read(::source_literals::str_mp_setup_background.ptr(), 2);
 	int32_t width = 0, height = 0;
-	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) {
+	if (engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface)) {
 		height = static_cast<int32_t>(jgl->get_height());
-		if (engine::WindowSurface* again = civ3::cast<engine::WindowSurface*>(surface->jgl_surface))
+		if (engine::WindowSurface* again = static_cast<engine::WindowSurface*>(surface->jgl_surface))
 			width = static_cast<int32_t>(again->get_width());
 	}
 	cut(&self->background, 0, 0, width, height);
@@ -216,13 +216,13 @@ void mp_session_fill_civs(MpSession* self) {
 				rows->cursor = node->next;
 			}
 		}
-		civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(slot));
-		civ3::ui::picker_select(civ3::cast<civ3::Picker*>(slot), civ3::the_scenario().civilization_count);
+		civ3::ui::picker_reset(static_cast<civ3::Picker*>(slot));
+		civ3::ui::picker_select(static_cast<civ3::Picker*>(slot), civ3::the_scenario().civilization_count);
 	}
 }
 
 void mp_session_fill_settings(MpSession* self) {
-	const auto setting = [&](int32_t k) { return civ3::cast<MpSetupSlot*>(self->settings[k]); };
+	const auto setting = [&](int32_t k) { return &self->settings[k]; };
 	for (int32_t k = 0; k < 11; ++k) clear_choices(setting(k));
 	const auto add_label = [&](int32_t k, uint32_t offset, int32_t id) {
 		add(setting(k), set_text(self, civ3::labels::get(offset)), id);
@@ -259,11 +259,11 @@ void mp_session_fill_settings(MpSession* self) {
 		civ3::ui::picker_create(slot, 0x2c, 0xaa + 0x2d * k, 0x112, 0x96, static_cast<civ3::Window*>(self), 0);
 		civ3::engine::surface_set_font(&slot->field, font(0xe), nullptr, nullptr, nullptr);
 		slot->id = k;
-		civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(slot));
+		civ3::ui::picker_reset(static_cast<civ3::Picker*>(slot));
 	}
 	mp_session_fill_players(self, 0);
 	const int32_t chosen[11] = {0, 0, 1, 2, 1, 1, 1, 1, 1, 1, 2};
-	for (int32_t k = 0; k < 11; ++k) civ3::ui::picker_select(civ3::cast<civ3::Picker*>(setting(k)), chosen[k]);
+	for (int32_t k = 0; k < 11; ++k) civ3::ui::picker_select(static_cast<civ3::Picker*>(setting(k)), chosen[k]);
 }
 
 void mp_session_fill_players(MpSession* self, int32_t) {
@@ -306,8 +306,8 @@ void mp_session_fill_players(MpSession* self, int32_t) {
 		civ3::ui::picker_create(slot, 0x194, 0x78 + MpSession::row_height * k, 0x111, 0x82, static_cast<civ3::Window*>(self), 0);
 		civ3::engine::surface_set_font(&slot->field, font(0xe), nullptr, nullptr, nullptr);
 		slot->id = MpSetupSlot::first_player + k;
-		civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(slot));
-		civ3::ui::picker_select(civ3::cast<civ3::Picker*>(slot), record->kind);
+		civ3::ui::picker_reset(static_cast<civ3::Picker*>(slot));
+		civ3::ui::picker_select(static_cast<civ3::Picker*>(slot), record->kind);
 	}
 }
 
@@ -361,7 +361,7 @@ uint8_t mp_session_set_up(MpSession* self) {
 	// that the original picks after asking jgl (IsRGB565, pcx.h).
 	TextField* field = &self->chat_field;
 	civ3::ui::text_field_create(field, 0x2c, 0x2d6, 0x376, 0x18, static_cast<civ3::Window*>(self), 0);
-	text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
+	text_field_set_text(field, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	civ3::ui::text_field_set_limit(field, 0x104);
 	Surface* field_surface = field;
 	field->background = static_cast<int32_t>(0x80007fdbu);
@@ -462,7 +462,7 @@ uint8_t mp_session_set_up(MpSession* self) {
 	button_create(close, static_cast<const char*>(nullptr), 0x11, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &advisor_close_sprites()[k];
 	set_text(self, civ3::labels::get(0x6f0));
-	button_set_tooltip(close, civ3::cast<const char*>(self->text.ptr()));
+	button_set_tooltip(close, static_cast<const char*>(self->text.ptr()));
 	static_cast<::civ3::Window*>(close)->close();
 	return 1;
 }
@@ -504,7 +504,7 @@ int32_t mp_session_run(MpSession* self) {
 	const int32_t mode = mp_setup::the_mp_setup().game_rules;
 	if (mode >= 1 && mode <= 3) {
 		MpSetupSlot* slot = &self->settings[MpSetupSlot::game_mode];
-		civ3::ui::picker_select(civ3::cast<civ3::Picker*>(slot), mode);
+		civ3::ui::picker_select(static_cast<civ3::Picker*>(slot), mode);
 		// The original calls slot 0x08 of the pickers' vtables as a
 		// window's close: their choice's notice.
 		slot->choice_changed();

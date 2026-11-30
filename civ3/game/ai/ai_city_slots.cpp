@@ -411,12 +411,12 @@ void ai_take_wonder(City* city) {
 	int32_t* const type = &type_storage, *id = &id_storage;
 	IdList* cities = &the_city_list();
 	Map* map = &the_map();
-	City* capital(civ3::cast<City*>(cities->object(civ3::player(city->owner)->capital)));
+	City* capital(static_cast<City*>(cities->object(civ3::player(city->owner)->capital)));
 	City* chosen(0);
 	int32_t most = 0;
 	if (capital && cities->last >= 0) {
 		for (int32_t i = 0; i <= cities->last; ++i) {
-			City* other(civ3::cast<City*>(cities->object(i)));
+			City* other(static_cast<City*>(cities->object(i)));
 			if (!other || other->owner != city->owner) continue;
 			if (shields_toward_order(other) >= shields_toward_order(city)) continue;
 			get_order(other, type, id);

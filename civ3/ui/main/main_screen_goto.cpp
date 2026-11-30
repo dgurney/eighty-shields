@@ -93,7 +93,7 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 	cost = -1;
 	if (to_x == self->drag[0] && to_y == self->drag[1]) return -1;
 	if (!self->current_unit_holder.current_unit) return -1;
-	const uint32_t first = static_cast<uint32_t>(civ3::trade_net::set_unit_path(&the_trade_net(), self->drag[0], self->drag[1], to_x, to_y, civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, path_flags, &cost));
+	const uint32_t first = static_cast<uint32_t>(civ3::trade_net::set_unit_path(&the_trade_net(), self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, path_flags, &cost));
 	if (static_cast<int32_t>(first) <= 0) return cost;
 	// Back from the drag's tile, a step's line where either tile is on the
 	// screen, until the unit's tile. At a tile without a step back, which a
@@ -176,10 +176,10 @@ void main_screen_goto_path(MainScreen* self) {
 	if (cost < 0) return;
 	// The map drawn anew where the drag reached another tile.
 	if ((last_goto_x() != self->drag[2] || last_goto_y() != self->drag[3]) &&
-	    static_cast<uint8_t>(civ3::units::can_perform_command(civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), can_redraw))) {
+	    static_cast<uint8_t>(civ3::units::can_perform_command(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), can_redraw))) {
 		last_goto_x() = self->drag[2];
 		last_goto_y() = self->drag[3];
-		civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+		self->animator.map_redraw = 1;
 	}
 	civ3::temp_str()[0] = 0;
 	// The turns: the cost less the moves left this turn, in whole turns of
@@ -202,7 +202,7 @@ void main_screen_goto_path(MainScreen* self) {
 	if (self->mode == like_go_to) temp_str().append(::source_literals::str_plus.get());
 	const int32_t width = civ3::the_map().zoomed() ? 0x40 : 0x80, height = civ3::the_map().zoomed() ? 0x20 : 0x40;
 	DrawingFont* font = font_get(0x10, 1);
-	engine::surface_draw_text_area_with_font(&self->turn_window, font, civ3::cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(px), static_cast<uint32_t>(py), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
+	engine::surface_draw_text_area_with_font(&self->turn_window, font, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(px), static_cast<uint32_t>(py), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
 }
 
 } // namespace civ3::ui

@@ -96,8 +96,8 @@ namespace civ3::map {
 void mark_chokepoints(Map* map) {
 	int32_t dx_at{};
 	int32_t dy_at{};
-	const auto visited = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count)));
-	const auto queue = civ3::cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) << 1));
+	const auto visited = static_cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count)));
+	const auto queue = static_cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) << 1));
 	const auto seen = visited;
 	const auto queued = queue;
 	const auto offset = [&](int32_t n) {
@@ -181,8 +181,8 @@ void mark_chokepoints(Map* map) {
 			}
 		}
 	}
-	crt::operator_delete(civ3::cast<void*>(visited));
-	crt::operator_delete(civ3::cast<void*>(queue));
+	crt::operator_delete(static_cast<void*>(visited));
+	crt::operator_delete(static_cast<void*>(queue));
 }
 
 // Slot 0x74. The arrays per landmass and per tile that the regions use are
@@ -202,14 +202,14 @@ void generate(Map* map, int32_t seed, bool several_people, int32_t seafaring) {
 	progress(map);
 	if (map->continent_count() != 0) {
 		const uint32_t words = static_cast<uint32_t>(map->continent_count()) << 1;
-		map->landmass_regions = civ3::cast<uint16_t*>(crt::operator_new(words));
+		map->landmass_regions = static_cast<uint16_t*>(crt::operator_new(words));
 		const uint32_t bytes = static_cast<uint32_t>(map->continent_count()) << 1;
-		for (uint32_t k = 0; k < bytes; ++k) (civ3::cast<uint8_t*>(map->landmass_regions))[k] = 0;
+		for (uint32_t k = 0; k < bytes; ++k) (reinterpret_cast<uint8_t*>(map->landmass_regions))[k] = 0;
 	}
 	if (map->tile_count != 0) {
 		const uint32_t bytes = static_cast<uint32_t>(map->tile_count) << 1;
-		map->tile_regions = civ3::cast<uint16_t*>(crt::operator_new(bytes));
-		for (uint32_t k = 0; k < bytes; ++k) (civ3::cast<uint8_t*>(map->tile_regions))[k] = 0xff;
+		map->tile_regions = static_cast<uint16_t*>(crt::operator_new(bytes));
+		for (uint32_t k = 0; k < bytes; ++k) (reinterpret_cast<uint8_t*>(map->tile_regions))[k] = 0xff;
 	}
 	progress(map);
 	make_regions(map);

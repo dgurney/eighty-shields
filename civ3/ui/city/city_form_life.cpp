@@ -28,35 +28,32 @@
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
+#include <array>
+#include <span>
+
 namespace civ3::ui {
 
 namespace {
 
 // The arrays of sprites in the form, as the constructor makes them and the
-// destructor ends them, in the constructor's order.
-struct SpriteArray {
-	uint32_t at;
-	int32_t count;
-};
-constexpr SpriteArray sprite_arrays[] = {
-    {offsetof(CityForm, hurry_pictures), 3},     {offsetof(CityForm, governor_pictures), 3},
-    {offsetof(CityForm, draft_pictures), 3},     {offsetof(CityForm, production_pictures), 3},
-    {offsetof(CityForm, icons), 25},             {offsetof(CityForm, large_icons), 4},
-    {offsetof(CityForm, resources_pictures), 3}, {offsetof(CityForm, previous_pictures), 12}};
+// destructor ends them, in the constructor's order. The original makes the
+// previous, next, City View and close buttons' pictures as one array of 12.
+std::array<std::span<Sprite>, 8> sprite_arrays(CityForm* f) {
+	return {f->hurry_pictures, f->governor_pictures, f->draft_pictures, f->production_pictures, f->icons, f->large_icons,
+	        f->resources_pictures, std::span<Sprite>(f->previous_pictures, 12)};
+}
 
 // The sprites of their own after the arrays, in the constructor's order.
-constexpr uint32_t bar_sprites[] = {offsetof(CityForm, bottom_bar),  offsetof(CityForm, bottom_alpha),
-                                    offsetof(CityForm, top_bar),     offsetof(CityForm, top_alpha),
-                                    offsetof(CityForm, queue_box),   offsetof(CityForm, queue_bar),
-                                    offsetof(CityForm, sprite_6664), offsetof(CityForm, sprite_6690)};
+std::array<Sprite*, 8> bar_sprites(CityForm* f) {
+	return {&f->bottom_bar, &f->bottom_alpha, &f->top_bar, &f->top_alpha, &f->queue_box, &f->queue_bar, &f->sprite_6664, &f->sprite_6690};
+}
 
 // The buttons, in the constructor's order: the production's first, of its
 // own class.
-constexpr uint32_t buttons[] = {offsetof(CityForm, production_button), offsetof(CityForm, city_view_button),
-                                offsetof(CityForm, close_button),      offsetof(CityForm, next_button),
-                                offsetof(CityForm, previous_button),   offsetof(CityForm, hurry_button),
-                                offsetof(CityForm, draft_button),      offsetof(CityForm, governor_button),
-                                offsetof(CityForm, resources_button)};
+std::array<Button*, 9> buttons(CityForm* f) {
+	return {&f->production_button, &f->city_view_button, &f->close_button,  &f->next_button,     &f->previous_button,
+	        &f->hurry_button,      &f->draft_button,     &f->governor_button, &f->resources_button};
+}
 
 // A list made: its class, the city screen's list or one derived from it,
 // through which its virtual bases are found; its virtual bases (its form
@@ -104,26 +101,26 @@ constexpr uint32_t delete_array = 3;
 
 CityForm* city_form_construct(CityForm* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	for (const uint32_t at : buttons) {
-		Button* b = civ3::member_at<Button*>(self, at);
+	for (Button* b : buttons(self)) {
 		button_construct(b);
 		if (b == &self->production_button) {
 			new (b) civ3::CityProductionButton;
 		}
 	}
 	civ3::engine::sprite_construct(&self->background);
-	const auto sprites = [&](const SpriteArray& a) {
-		crt::eh_vector_constructor_iterator(civ3::member_at<Sprite*>(self, a.at), Sprite::size, a.count, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	const auto arrays = sprite_arrays(self);
+	const auto sprites = [&](std::span<Sprite> a) {
+		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	};
-	for (uint32_t k = 0; k < 4; ++k) sprites(sprite_arrays[k]);
+	for (uint32_t k = 0; k < 4; ++k) sprites(arrays[k]);
 	civ3::engine::sprite_construct(&self->citizens_head);
 	civ3::engine::surface_construct(&self->surface_59cc);
-	sprites(sprite_arrays[4]);
-	sprites(sprite_arrays[5]);
+	sprites(arrays[4]);
+	sprites(arrays[5]);
 	civ3::engine::sprite_construct(&self->sprite_6180);
-	sprites(sprite_arrays[6]);
-	sprites(sprite_arrays[7]);
-	for (const uint32_t at : bar_sprites) civ3::engine::sprite_construct(civ3::member_at<civ3::Sprite*>(self, at));
+	sprites(arrays[6]);
+	sprites(arrays[7]);
+	for (Sprite* s : bar_sprites(self)) civ3::engine::sprite_construct(s);
 	civ3::ui::scroll_bar_construct(&self->units_scroll_bar);
 	construct_list(&self->production_list);
 	construct_list(&self->queue_list);
@@ -192,20 +189,23 @@ void city_form_destruct(CityForm* self) {
 	destruct_button(&units->last);
 	civ3::ui::button_destruct(&units->first);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(units));
-	for (size_t k = std::size(bar_sprites); k-- > 0;) destruct_sprite(civ3::member_at<Sprite*>(self, bar_sprites[k]));
-	const auto sprites = [&](const SpriteArray& a) {
-		crt::eh_vector_destructor_iterator(civ3::member_at<Sprite*>(self, a.at), Sprite::size, a.count, ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	const auto bars = bar_sprites(self);
+	for (size_t k = bars.size(); k-- > 0;) destruct_sprite(bars[k]);
+	const auto arrays = sprite_arrays(self);
+	const auto sprites = [&](std::span<Sprite> a) {
+		crt::eh_vector_destructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	};
-	sprites(sprite_arrays[7]);
-	sprites(sprite_arrays[6]);
+	sprites(arrays[7]);
+	sprites(arrays[6]);
 	destruct_sprite(&self->sprite_6180);
-	sprites(sprite_arrays[5]);
-	sprites(sprite_arrays[4]);
+	sprites(arrays[5]);
+	sprites(arrays[4]);
 	civ3::engine::surface_destruct(&self->surface_59cc);
 	destruct_sprite(&self->citizens_head);
-	for (int32_t k = 4; k-- > 0;) sprites(sprite_arrays[k]);
+	for (int32_t k = 4; k-- > 0;) sprites(arrays[k]);
 	destruct_sprite(&self->background);
-	for (size_t k = std::size(buttons); k-- > 0;) destruct_button(civ3::member_at<Button*>(self, buttons[k]));
+	const auto all = buttons(self);
+	for (size_t k = all.size(); k-- > 0;) destruct_button(all[k]);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
@@ -297,7 +297,7 @@ uint32_t civ3::ui::city_form_poll(civ3::CityForm* self) {
 	civ3::net::poll();
 if (!civ3::net::is_multiplayer()) return 1;
 	if (self->city) {
-		if (civ3::cast<civ3::City*>(self->city)->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player)) return 1;
+		if (static_cast<civ3::City*>(self->city)->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player)) return 1;
 		if (civ3::net::is_multiplayer()) return 1;
 		civ3::Game* game = &civ3::the_game();
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;

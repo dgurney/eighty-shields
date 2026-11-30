@@ -49,7 +49,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		return n;
 	};
 	for (int32_t id = 0; id <= the_city_list().last; ++id) {
-		City* at(civ3::cast<City*>(the_city_list().object(id)));
+		City* at(static_cast<City*>(the_city_list().object(id)));
 		if (!at || at->owner != static_cast<uint32_t>(me)) continue;
 		if (const int32_t n = strategic(at); n > most) {
 			most = n;
@@ -111,7 +111,7 @@ const auto record = [&](City* city, int32_t size, uint32_t seed) {
 	const auto largest = [&](int32_t me) {
 		City* city(0);
 		for (int32_t id = 0; id <= the_city_list().last; ++id) {
-			City* at(civ3::cast<City*>(the_city_list().object(id)));
+			City* at(static_cast<City*>(the_city_list().object(id)));
 			if (!at || at->owner != static_cast<uint32_t>(me)) continue;
 			if (!city || at->population.size > city->population.size) city = at;
 		}

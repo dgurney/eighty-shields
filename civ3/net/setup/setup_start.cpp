@@ -131,7 +131,7 @@ void set_up_scenario_map(int32_t players) {
 		const int32_t civ = r->civ;
 		civs[static_cast<int32_t>(k - 1)] = civ >= civ3::the_scenario().civilization_count ? -2 : civ;
 	}
-	map::set_up_scenario(&the_map(), players, civ3::cast<int32_t*>(civs));
+	map::set_up_scenario(&the_map(), players, static_cast<int32_t*>(civs));
 	const int32_t random = civ3::the_scenario().civilization_count;
 	for (int32_t k = 0; k < players; ++k) {
 		const int32_t civ = civs[k];

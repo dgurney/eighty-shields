@@ -73,7 +73,7 @@ void take_line(TextReader* reader, char*& slot, bool clear_old) {
 		crt::operator_delete(old);
 		if (clear_old) slot = nullptr;
 	}
-	char* const block = civ3::cast<char*>(crt::operator_new(static_cast<uint32_t>(std::strlen(line)) + 1));
+	char* const block = static_cast<char*>(crt::operator_new(static_cast<uint32_t>(std::strlen(line)) + 1));
 	slot = block;
 	cstr::copy(block, cstr::view(line));
 }
@@ -145,19 +145,19 @@ template <class F> void rank_page(HistoryBook* self, char** lines, F value_of) {
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		Player* p = player(k);
 		if (!(the_game().player_bits & 1u << (static_cast<uint32_t>(p->id) & 31))) continue;
-		HistoryRank* r(civ3::cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(n) * uint32_t{sizeof(HistoryRank)}))));
+		HistoryRank* r(reinterpret_cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(n) * uint32_t{sizeof(HistoryRank)}))));
 		r->player = static_cast<int32_t>(k);
 		r->value = value_of(p);
 		++n;
 	}
 	crt::qsort(ranking, static_cast<uint32_t>(n), sizeof(HistoryRank), code_of<&history_book_compare_ranks>().as<int32_t(const void*, const void*)>());
 	for (int32_t i = 0; i < (n < 8 ? n : 8); ++i) {
-		HistoryRank* r(civ3::cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(i) * uint32_t{sizeof(HistoryRank)}))));
+		HistoryRank* r(reinterpret_cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(i) * uint32_t{sizeof(HistoryRank)}))));
 		if (r->player <= 0) continue;
 		Player* p = player(r->player);
 		char* const noun = players::civ_noun(p);
 		char* const rank = self->ranks[i];
-		char* const text = civ3::cast<char*>(crt::operator_new(static_cast<uint32_t>(std::strlen(noun)) + static_cast<uint32_t>(std::strlen(rank)) + 2));
+		char* const text = static_cast<char*>(crt::operator_new(static_cast<uint32_t>(std::strlen(noun)) + static_cast<uint32_t>(std::strlen(rank)) + 2));
 		lines[i] = text;
 		char* const s = text;
 		cstr::copy(s, cstr::view(rank));
@@ -178,7 +178,7 @@ int32_t history_book_load_art(HistoryBook* self) {
 	civ3::engine::text_reader_construct(reader);
 	civ3::engine::text_reader_init(reader, line_size);
 	Scenario* scenario = &civ3::the_scenario();
-	char* const text = paths::scenario_resolve(scenario, civ3::cast<const char*>(::source_literals::str_great_books_path.ptr()), true);
+	char* const text = paths::scenario_resolve(scenario, ::source_literals::str_great_books_path.ptr(), true);
 	const auto finish = [&](int32_t result) {
 		civ3::engine::text_reader_base_destruct(reader);
 		civ3::engine::surface_destruct(surface);
@@ -205,7 +205,7 @@ int32_t history_book_load_art(HistoryBook* self) {
 		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) ::civ3::ui::take_line(reader, self->ranks[k], true);
 		civ3::engine::text_reader_close(reader);
 	}
-	char* const art = paths::scenario_resolve(scenario, civ3::cast<const char*>(::source_literals::str_history_book_art.ptr()), true);
+	char* const art = paths::scenario_resolve(scenario, ::source_literals::str_history_book_art.ptr(), true);
 	if (!crt::same_ignoring_case(art, self->picture_path.ptr())) {
 		self->picture_path.assign(cstr::view(art));
 		civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
@@ -222,7 +222,7 @@ int32_t history_book_years(HistoryBook* self) {
 	date::set_turn(now, turn);
 	const int32_t year = now->year ? int32_t{now->year} : 1;
 	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(self->year));
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(now));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(now));
 	return years;
 }
 
@@ -263,8 +263,8 @@ int32_t history_book_show(HistoryBook* self) {
 			civ3::engine::text_param_string(static_cast<uint32_t>(shown + 2), text, none, none);
 	Popup* popup = self;
 	char* const script =
-	    paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_great_books_script.ptr()), true);
-	popup_form_set_text(popup, static_cast<const char*>(script), civ3::cast<const char*>(::source_literals::str_great_history_book.ptr()), -1, nullptr, 0u, nullptr);
+	    paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_great_books_script.ptr(), true);
+	popup_form_set_text(popup, static_cast<const char*>(script), ::source_literals::str_great_history_book.ptr(), -1, nullptr, 0u, nullptr);
 	// The script's lines of the ranks past those shown dropped: its text's
 	// ten lines after the title and the book's are the eight ranks', from
 	// the line of the first one not shown. Where the text has fewer lines,

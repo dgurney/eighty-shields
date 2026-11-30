@@ -417,8 +417,8 @@ struct City : CityBase {
 inline City* CityBase::from_list_item(IdItem* item) { return static_cast<City*>(item); }
 // Original City.item_vtable = IdList::item_base.
 
-inline City* find_city(IdList* cities, int32_t id) { return civ3::cast<City*>(cities->object(id)); }
-inline Citizen* find_citizen(IdList* citizens, int32_t id) { return civ3::cast<Citizen*>(citizens->object(id)); }
+inline City* find_city(IdList* cities, int32_t id) { return static_cast<City*>(cities->object(id)); }
+inline Citizen* find_citizen(IdList* citizens, int32_t id) { return static_cast<Citizen*>(citizens->object(id)); }
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
 // (arithmetic, unchecked), whether it is set, and setting it or clearing it.

@@ -211,7 +211,7 @@ bool fight(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate) {
 			City* city = b.nearest_city(b.def(), near);
 			if (near) {
 				char* const format = b.text(attacked_near);
-				crt::sprintf_msvc(temp_str().ptr(), format, civ3::cast<const char*>(city->name.ptr()));
+				crt::sprintf_msvc(temp_str().ptr(), format, static_cast<const char*>(city->name.ptr()));
 			} else {
 				char* const message = b.text(attacked_far);
 				temp_str().assign(message);

@@ -31,7 +31,7 @@ void tell(SoundProxy* hook) {
 
 // The control with the focus: the one the list's cursor is on.
 Window* focused(ControlList* list) {
-	return list->first ? civ3::cast<ControlNode*>(list->cursor)->control : nullptr;
+	return list->first ? static_cast<ControlNode*>(list->cursor)->control : nullptr;
 }
 
 } // namespace

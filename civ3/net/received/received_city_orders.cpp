@@ -23,7 +23,7 @@ namespace civ3::net {
 namespace {
 
 // A citizen of the city by its index in the city's citizens, or none.
-Citizen* citizen_of(City* city, int32_t index) { return civ3::cast<Citizen*>(city->citizens.object(index)); }
+Citizen* citizen_of(City* city, int32_t index) { return static_cast<Citizen*>(city->citizens.object(index)); }
 
 } // namespace
 

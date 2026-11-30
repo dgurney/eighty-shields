@@ -366,13 +366,13 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	}
 	MpObject* object = &civ3::the_mp_object();
 	if (object->battle_tiles) civ3::crt::operator_delete(object->battle_tiles);
-	object->battle_tiles = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_map().tile_count)));
+	object->battle_tiles = static_cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_map().tile_count)));
 	net::GoMessage go_storage{};
 	net::GoMessage* go = &go_storage;
 	const auto send_go = [&](uint32_t to, int32_t player) {
-		civ3::net::message_make(civ3::cast<civ3::net::MessageHead*>(go), static_cast<civ3::net::MessageKind>(static_cast<uint32_t>(net::MessageKind::go)), 0x34, 0, 0);
+		civ3::net::message_make(reinterpret_cast<civ3::net::MessageHead*>(go), static_cast<civ3::net::MessageKind>(static_cast<uint32_t>(net::MessageKind::go)), 0x34, 0, 0);
 		go->player = player;
-		civ3::net::message_send(static_cast<int32_t>(to), civ3::cast<civ3::net::MessageHead*>(go), 8);
+		civ3::net::message_send(static_cast<int32_t>(to), reinterpret_cast<civ3::net::MessageHead*>(go), 8);
 	};
 	// A client tells the host it waits; the host waits for each client's
 	// go, then tells them all, and the game runs.
@@ -524,7 +524,7 @@ void mp_start_players() {
 		r->civ = -1;
 		if (r->kind != mp_player::remote) continue;
 		// mp_slot_add, inlined.
-		net::slot_add(civ3::cast<const char*>(r->name.ptr()), r->id, 0);
+		net::slot_add(static_cast<const char*>(r->name.ptr()), r->id, 0);
 	}
 	// The starts by a sea of more than 20 tiles; without the scenario's own
 	// start locations, the coastal civilizations' (slot 0 with 7) hosts', then
@@ -658,7 +658,7 @@ void mp_start_players() {
 				for (TripleNode* node = deals->head; node;) {
 					TripleNode* next = node->next;
 					node->delete_with(1);
-					node = civ3::cast<TripleNode*>(next);
+					node = static_cast<TripleNode*>(next);
 				}
 				deals->head = nullptr;
 				deals->tail = nullptr;

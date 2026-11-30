@@ -78,7 +78,7 @@ void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
 	IdList* cities = &the_city_list();
 	City* city = find_city(cities, message->city);
 	if (!city) return;
-	Citizen* citizen(civ3::cast<Citizen*>(city->citizens.object(message->citizen)));
+	Citizen* citizen(static_cast<Citizen*>(city->citizens.object(message->citizen)));
 	if (!citizen) return;
 	const int32_t type = message->worker_type;
 	citizen->worker_type = type;

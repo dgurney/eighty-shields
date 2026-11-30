@@ -72,7 +72,7 @@ constexpr uint32_t label_exit = 0x6f0;  // "Exit"
 template <class Fn> void each_city(Fn fn) {
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id)
-		if (City* city = civ3::cast<City*>(cities->object(id))) fn(city);
+		if (City* city = static_cast<City*>(cities->object(id))) fn(city);
 }
 
 // The others ranked with the screen's player: in the game, past the
@@ -402,7 +402,7 @@ void demographics_draw_statistics(D* self) {
 		}
 		draw_temp(values_x, y);
 		civ3::temp_str()[0] = 0;
-		crt::write_decimal(civ3::cast<char*>(temp), self->ranks[k]);
+		crt::write_decimal(static_cast<char*>(temp), self->ranks[k]);
 		draw_temp(ranks_x, y);
 	}
 }
@@ -466,7 +466,7 @@ void demographics_draw_cities(D* self) {
 		const int32_t y = 0xbc + static_cast<int32_t>(k) * 0x7a;
 		const int32_t id = self->best_cities[k];
 		if (id == -1) continue;
-		City* city(civ3::cast<City*>(the_city_list().object(id)));
+		City* city(static_cast<City*>(the_city_list().object(id)));
 		civ3::ui::draw_framed(city, surface, 0x89, y - 0x23, 0, 1, 1, 1);
 		civ3::temp_str()[0] = 0;
 		font(0xa);
@@ -497,7 +497,7 @@ void demographics_draw_cities(D* self) {
 		                                      : 0x80007c00u;
 		style(color);
 		civ3::temp_str()[0] = 0;
-		crt::write_decimal(civ3::cast<char*>(temp), city->population.size);
+		crt::write_decimal(static_cast<char*>(temp), city->population.size);
 		text_in_rect();
 		if (icon) {
 			set_rect(name_right, y, half + 0xa5, bottom);
@@ -521,7 +521,7 @@ void demographics_draw_cities(D* self) {
 void demographics_draw(D* self) {
 	Surface* surface = self;
 	civ3::engine::opengl_init(&the_line_renderer(), surface);
-	civ3::engine::sprite_draw(civ3::cast<civ3::Sprite*>(self->background), surface, 0, 0, nullptr);
+	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(self->background), surface, 0, 0, nullptr);
 	demographics_draw_headings(self);
 	demographics_draw_cities(self);
 	demographics_draw_statistics(self);
@@ -531,7 +531,7 @@ int32_t demographics_key(D* self, int32_t, int32_t key) {
 	const bool leave = key == 0xd || key == 0x1b;
 	if (!leave && (key < 0x70 || key > 0x79)) return 1;
 	if (leave) civ3::game::play_sound_effect(0x15);
-	if (self->background) civ3::cast<Sprite*>(self->background)->delete_with(1);
+	if (self->background) static_cast<Sprite*>(self->background)->delete_with(1);
 	static_cast<::civ3::Window*>(self)->end_modal();
 	static_cast<::civ3::Window*>(self)->close();
 	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
@@ -544,7 +544,7 @@ void demographics_button(D* self, int32_t id) {
 	static_cast<::civ3::Window*>(self)->end_modal();
 	static_cast<::civ3::Window*>(self)->close();
 	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
-	if (self->background) civ3::cast<Sprite*>(self->background)->delete_with(1);
+	if (self->background) static_cast<Sprite*>(self->background)->delete_with(1);
 }
 
 void demographics_rank_cities(Demographics* self) {
@@ -554,7 +554,7 @@ void demographics_rank_cities(Demographics* self) {
 	// Its owner's culture in it.
 	const auto culture = [](City* city) -> decltype(auto) { return city->culture[city->owner]; };
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* at = civ3::cast<City*>(cities->object(id));
+		City* at = static_cast<City*>(cities->object(id));
 		if (!at) continue;
 		City* city = at;
 		for (uint32_t k = 0; k < 5; ++k) {
@@ -562,7 +562,7 @@ void demographics_rank_cities(Demographics* self) {
 				best[k] = id;
 				break;
 			}
-			City* other(civ3::cast<City*>(cities->object(best[k])));
+			City* other(static_cast<City*>(cities->object(best[k])));
 			if (culture(city) < culture(other) ||
 			    (culture(city) == culture(other) && city->population.size < other->population.size))
 				continue;
@@ -598,12 +598,12 @@ void demographics_show(Demographics* self) {
 	}
 	civ3::engine::text_reader_close(reader);
 	void* const block = crt::operator_new(Sprite::size);
-	self->background = block ? civ3::engine::sprite_construct(civ3::cast<Sprite*>(block))
+	self->background = block ? civ3::engine::sprite_construct(static_cast<Sprite*>(block))
 	                          : nullptr;
 	self->key_after = 0;
 	civ3::game::play_sound_effect(0x15);
 	civ3::engine::pcx_read(surface, resolve(::source_literals::str_art_demographics.ptr()), nullptr, 0, 0x100, 1);
-	civ3::engine::sprite_copy_surface(civ3::cast<civ3::Sprite*>(self->background), surface, 0, 0, 0x400, 0x300, 1, 1);
+	civ3::engine::sprite_copy_surface(static_cast<civ3::Sprite*>(self->background), surface, 0, 0, 0x400, 0x300, 1, 1);
 	const auto centred = [](int32_t screen, int32_t size) { return (screen - size) / 2; };
 	civ3::engine::window_create(static_cast<civ3::Form*>(self), centred(civ3::the_scenario().screen_width, 0x400), centred(civ3::the_scenario().screen_height, 0x300), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	demographics_rank_cities(self);

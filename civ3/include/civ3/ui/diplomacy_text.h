@@ -31,7 +31,7 @@ inline bool with_person(DiplomacyForm* self) {
 }
 // The deals in force that `p` keeps with `other`: the first node of its list.
 inline TripleNode* deals(int32_t p, int32_t other) {
-	return civ3::cast<TripleNode*>(player(p)->lists[other].head);
+	return static_cast<TripleNode*>(player(p)->lists[other].head);
 }
 
 // The text buffer.

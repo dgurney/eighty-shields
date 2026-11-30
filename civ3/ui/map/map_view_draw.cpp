@@ -46,7 +46,7 @@ void prepend_point(MapViewTile* tile, Point16* point) {
 	const int32_t count = first ? static_cast<int32_t>(tile->last - first) : 0;
 	if (tile->last == tile->end) {
 		const int32_t capacity = count ? count * 2 : 1;
-		auto room = civ3::cast<Point16**>(crt::operator_new(capacity * sizeof(point)));
+		auto room = static_cast<Point16**>(crt::operator_new(capacity * sizeof(point)));
 		// The first point is null until one is kept, when nothing is copied.
 		if (count) std::memmove(raw_bytes((room + 1)), raw_bytes(first), count * sizeof(point));
 		crt::operator_delete(first);
@@ -229,7 +229,7 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	auto& nav = gui->navigator_rect;
 	const auto from_box = [&] {
 		for (uint32_t k = 0; k < 4; ++k) nav[k] = int32_t{box[k]};
-		rect_deflate(civ3::cast<UiRect*>(nav), 0x1a, 0xc);
+		rect_deflate(reinterpret_cast<UiRect*>(nav), 0x1a, 0xc);
 	};
 	self->laid_out = 1;
 	if (width < 0 || height < 0) {
@@ -269,7 +269,7 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 		crt::operator_delete(points);
 		self->points = nullptr;
 	}
-	self->points = civ3::cast<Point16*>(crt::operator_new(static_cast<uint32_t>(self->height * self->width) * sizeof(Point16)));
+	self->points = static_cast<Point16*>(crt::operator_new(static_cast<uint32_t>(self->height * self->width) * sizeof(Point16)));
 	for (int32_t y = 0; y < self->height; ++y)
 		for (int32_t x = 0; x < self->width; ++x) {
 			Point16* point = &self->points[self->width * y + x];
@@ -278,8 +278,8 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 		}
 	if (MapViewTile* records = self->tiles) {
 		// new[]'s block: the count in the dword before the records.
-		crt::ArrayHeader* const block = civ3::cast<crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(tile_array_header));
-		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), civ3::cast<crt::ArrayHeader*>(block)->count, code_of<&map_view_tile_destruct>());
+		crt::ArrayHeader* const block = reinterpret_cast<crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(tile_array_header));
+		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), static_cast<crt::ArrayHeader*>(block)->count, code_of<&map_view_tile_destruct>());
 		crt::operator_delete(block);
 		self->tiles = nullptr;
 	}
@@ -287,8 +287,8 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	void* const block = crt::operator_new(static_cast<uint32_t>(count) * sizeof(MapViewTile) + tile_array_header);
 	MapViewTile* records = nullptr;
 	if (block) {
-		civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-		records = civ3::cast<MapViewTile*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(tile_array_header)));
+		(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
+		records = reinterpret_cast<MapViewTile*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(tile_array_header)));
 		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTile), count, code_of<&map_view_tile_construct>(), code_of<&map_view_tile_destruct>());
 	}
 	self->tiles = records;
@@ -500,9 +500,9 @@ bool map_view_draw(MapView* self, Surface* target, UiRect* box, uint32_t flags) 
 		// The main screen's list of tiles to redraw (MainScreen's
 		// map_list, a vector of places), its last read anew for each tile, as
 		// the original's loop reads it.
-		biq::IntVector* list = civ3::cast<biq::IntVector*>(the_main_screen().map_list);
+		biq::IntVector* list = reinterpret_cast<biq::IntVector*>(&the_main_screen().map_list);
 		for (int32_t* at = list->first; at != list->last; at = (at + 1)) {
-			Point16* place(civ3::cast<Point16*>(at));
+			Point16* place(reinterpret_cast<Point16*>(at));
 			MapViewTile* t = record(self, place->x, place->y);
 			if (t->dirty) present(self, t);
 		}
@@ -558,8 +558,8 @@ void map_view_draw_view_box(MapView* self) {
 	if (!to.on) return;
 	Surface* target = self->target;
 	const auto jgl = [&]() -> JglSurface*& { return target->jgl_surface; };
-	if (jgl()) civ3::cast<JglSurface*>(jgl())->get_clip(clip);
-	if (jgl()) civ3::cast<JglSurface*>(jgl())->reset_clip();
+	if (jgl()) static_cast<JglSurface*>(jgl())->get_clip(clip);
+	if (jgl()) static_cast<JglSurface*>(jgl())->reset_clip();
 	const int32_t view_left = self->place[0], view_top = self->place[1];
 	const int32_t x1 = from.x + view_left, y1 = from.y + view_top, x2 = to.x + view_left, y2 = to.y + view_top;
 	const int32_t view_right = self->width + view_left - 1, view_bottom = self->height + view_top - 1;

@@ -86,7 +86,7 @@ uint32_t civ3::ui::minimap_draw(Surface* surface, int32_t width, int32_t height)
 	Map* map = &the_map();
 	for (int32_t y = 0; y < height; ++y) {
 		for (int32_t x = 0; x < width; ++x) {
-			if (static_cast<uint32_t>(civ3::map::minimap_tile(x, y, civ3::cast<int32_t*>(&tx), civ3::cast<int32_t*>(&ty), width, height, civ3::cast<int32_t*>(&rem_x), civ3::cast<int32_t*>(&rem_y))))
+			if (static_cast<uint32_t>(civ3::map::minimap_tile(x, y, reinterpret_cast<int32_t*>(&tx), reinterpret_cast<int32_t*>(&ty), width, height, reinterpret_cast<int32_t*>(&rem_x), reinterpret_cast<int32_t*>(&rem_y))))
 				continue;
 			const uint32_t half = d >> 1;
 			if (rem_x < half) {

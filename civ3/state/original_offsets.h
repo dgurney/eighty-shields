@@ -70,7 +70,7 @@ template <> struct Layout<Tile> {
 		MEMBER(city, 0x1a), MEMBER(building, 0x1c), MEMBER(landmass, 0x1e),
 		MEMBER(version, 0x20), MEMBER(unknown_21, 0x21), MEMBER(victory_location, 0x22),
 		MEMBER(unknown_24, 0x24), MEMBER(flags, 0x28), MEMBER(unknown_34, 0x34),
-		MEMBER(shake, 0x38), MEMBER(io, 0x3c), MEMBER(explored, 0x58),
+		MEMBER(shake, 0x38), {sizeof(TileBase), 0x3c, &offset<TileIO>}, MEMBER(explored, 0x58),
 		MEMBER(visible, 0x5c), MEMBER(sight_mask, 0x68), MEMBER(city_area, 0x6c),
 		MEMBER(connected_city, 0x6e), MEMBER(seen_overlays, 0xae), MEMBER(visible_by_recon, 0xd0),
 		MEMBER(radar_cover, 0xd4), MEMBER(effect, 0xd8),
@@ -448,7 +448,7 @@ template <> struct Layout<Map> {
 		MEMBER(height, 0x154), MEMBER(civ_distance, 0x158), MEMBER(civ_count, 0x15c),
 		MEMBER(unknown_160, 0x160), MEMBER(unknown_164, 0x164), MEMBER(width, 0x168),
 		MEMBER(start_locations, 0x16c), MEMBER(seed, 0x1ec), MEMBER(wrap_flags, 0x1f0),
-		MEMBER(world_record, 0x1f4), MEMBER(unknown_210, 0x210), MEMBER(continents, 0x214),
+		{sizeof(MapBase), 0x1f4, &offset<WorldRecord>}, MEMBER(unknown_210, 0x210), MEMBER(continents, 0x214),
 		MEMBER(landmasses, 0x218), MEMBER(stored_continent_count, 0x230), MEMBER(renderer, 0x234),
 	};
 };

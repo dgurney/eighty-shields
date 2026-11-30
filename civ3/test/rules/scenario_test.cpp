@@ -83,7 +83,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// Request just the rules, as the default rules loader (0x0059b200)
 	// does. The TERR reader (0x00596490) supplies the later fields.
 	const ScratchString mask(sizeof(Scenario::sections_loaded));
-	(*civ3::cast<uint32_t*>(mask.mut_ptr())) = UINT32_MAX;
+	(*reinterpret_cast<uint32_t*>(mask.mut_ptr())) = UINT32_MAX;
 	struct RulesFile {
 		const char* name;
 		const char* path;
@@ -99,7 +99,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	};
 	for (const RulesFile& file : files) {
 		const ScratchString path(file.path);
-		h.require(scenario::reload(scenario, path.ptr(), civ3::cast<const uint32_t*>(mask.ptr())) == 0,
+		h.require(scenario::reload(scenario, path.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr())) == 0,
 		          "The original rules file can be read");
 		BiqVersion* version = &scenario->version;
 		h.require(scenario->terrain_count == Terrain::count && scenario->old_format,

@@ -134,7 +134,7 @@ void fit_city_form(CityForm* city, std::pair<int32_t, int32_t> block_before, std
 // again.
 void fit_main_gui(MainGui* gui, uint32_t width, uint32_t height) {
 	const int32_t status_x = gui->status_left, status_y = gui->status_top;
-	UiRect* map_box = civ3::cast<UiRect*>(gui->boxes[0]);
+	UiRect* map_box = reinterpret_cast<UiRect*>(gui->boxes[0]);
 	const int32_t map_x = map_box->left, map_y = map_box->top;
 	main_gui_place_boxes(gui);
 	resize(gui, width, height);
@@ -152,7 +152,7 @@ void fit_main_gui(MainGui* gui, uint32_t width, uint32_t height) {
 	// As a game's start lays them out (main_gui_start, game_loop). A load
 	// in a game (views_steps) also draws them again, which a fresh start
 	// does not: the cities' marks would come out otherwise.
-	map_view_lay_out(civ3::cast<MapView*>(gui->navigator), -1, -1, 1);
+	map_view_lay_out(&gui->navigator, -1, -1, 1);
 	map_view_lay_out(&the_advisor_map_view(), 0x12c, 0x91, 1);
 }
 
@@ -217,7 +217,7 @@ void screen_fit_on_map() {
 	// asks for them.
 	main_screen_scroll_to(screen, middle_x - static_cast<int32_t>(size->width) / 2, middle_y - static_cast<int32_t>(size->height) / 2, 0, 1);
 	request_redraw();
-	civ3::cast<Animator*>(screen->animator)->map_redraw = 1;
+	screen->animator.map_redraw = 1;
 	static_cast<Window*>(gui)->refresh();
 }
 

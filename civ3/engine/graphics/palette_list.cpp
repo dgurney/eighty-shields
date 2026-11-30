@@ -121,7 +121,7 @@ void civ3::engine::sprite_global_destruct() {
 }
 uint32_t civ3::engine::palette_list_fill_item(civ3::PaletteList* list, civ3::PaletteListItem* item) {
 	void* const block = civ3::crt::operator_new(Palette::size);
-	Palette* storage = civ3::cast<Palette*>(block);
+	Palette* storage = static_cast<Palette*>(block);
 	Palette* palette = storage ? palette_construct(storage) : storage;
 	item->palette = palette;
 	if (!palette) return 4;

@@ -230,8 +230,8 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, con
 		static_cast<int16_t>(map::tile_at(x, y)->get_landmass());
 
 	// At an id the original inlines the city's constructor.
-	City* city = civ3::cast<City*>(id_list::insert(cities, id, [&]() -> void* {
-		City* mem(civ3::cast<City*>(crt::operator_new(city_size)));
+	City* city = static_cast<City*>(id_list::insert(cities, id, [&]() -> void* {
+		City* mem(static_cast<City*>(crt::operator_new(city_size)));
 		if (!mem) return nullptr;
 		return civ3::game::city_construct(mem);
 	}));
@@ -372,7 +372,7 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	if (name && name[0])
 		lstrcpyn(city->name.ptr(), name, name_size);
 	else
-		players::next_city_name(civ3::player(owner), civ3::cast<char*>(city->name.ptr()), city);
+		players::next_city_name(civ3::player(owner), city->name.ptr(), city);
 
 	city->resources = 0;
 	renew_citizens(city);
@@ -456,7 +456,7 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	local = 0;
 	const auto size = [&] {
 		int32_t* const first = city->timers();
-		return first ? static_cast<uint32_t>(civ3::cast<uint8_t*>(city->timers_last()) - civ3::cast<uint8_t*>(first)) >> 2 : 0u;
+		return first ? static_cast<uint32_t>(reinterpret_cast<uint8_t*>(city->timers_last()) - reinterpret_cast<uint8_t*>(first)) >> 2 : 0u;
 	};
 	// The vector is its allocator byte and the three pointers after it.
 	biq::IntVector* timers = &city->timer_vector;
@@ -514,12 +514,12 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	// The colony, airbase, radar tower or outpost that was there goes.
 	if (tile::has_colony(civ3::map::tile_at(x, y))) {
 		const auto at = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_building());
-		MapBuilding* colony{civ3::cast<MapBuilding*>(the_colony_list().object(at))};
+		MapBuilding* colony{static_cast<MapBuilding*>(the_colony_list().object(at))};
 		if (colony) buildings::remove_colony(colony, true);
 	}
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_airfield(0))) {
 		const auto at = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_building());
-		MapBuilding* airbase{civ3::cast<MapBuilding*>(the_airbase_list().object(at))};
+		MapBuilding* airbase{static_cast<MapBuilding*>(the_airbase_list().object(at))};
 		if (airbase) buildings::remove_airbase(airbase, true);
 	}
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_radar(0)))

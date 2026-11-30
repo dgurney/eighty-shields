@@ -43,7 +43,7 @@ void set_target(Animation* self, int32_t x, int32_t y) {
 }
 
 int32_t art_frame_count(UnitTypeArt* info, int32_t kind) {
-	return static_cast<int32_t>(civ3::cast<UnitTypeArt*>(info)->frame_counts.array[kind].integer());
+	return static_cast<int32_t>(static_cast<UnitTypeArt*>(info)->frame_counts.array[kind].integer());
 }
 
 uint32_t load_effect(UnitArt* art, Animation* animation, int32_t kind) {
@@ -146,9 +146,9 @@ uint32_t civ3::engine::animation_load_sounds(Animation* animation) {
 	for (uint32_t kind = 0; kind < 19; ++kind) {
 		if (!animation->art()->sound_paths[kind]) continue;
 		void* const block = crt::operator_new(sizeof(SoundProxy));
-		SoundProxy* sound = civ3::cast<SoundProxy*>(block);
+		SoundProxy* sound = static_cast<SoundProxy*>(block);
 		if (sound) sound = sound_amb_construct(sound);
-		if (static_cast<civ3::SoundAmb*>(sound)->open_amb_file(civ3::cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
+		if (static_cast<civ3::SoundAmb*>(sound)->open_amb_file(reinterpret_cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
 			sound->delete_sound(1);
 			continue;
 		}
@@ -219,6 +219,6 @@ civ3::Palette* civ3::engine::animation_player_palette(Animation* animation, int3
 	};
 	Palette* palette = art_palette();
 	if (!palette->jgl_palette) palette->make_palette();
-	drawing_palette(palette)->set_entries(civ3::cast<const uint8_t*>(buffer), 0, 0x40);
+	drawing_palette(palette)->set_entries(static_cast<const uint8_t*>(buffer), 0, 0x40);
 	return art_palette();
 }

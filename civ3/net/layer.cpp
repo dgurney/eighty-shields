@@ -206,7 +206,7 @@ uint32_t voice_start() {
 	for (uint32_t k = 0; k < 8; ++k) voice_players()[k] = 0;
 	voice_ready() = 0;
 	voice_player_count() = 0;
-	const int32_t quality = prefs::read_and_write_int(civ3::cast<const char*>(::civ3::source_literals::str_voice_quality.ptr()), 0);
+	const int32_t quality = prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr(), 0);
 	if (quality == 0 || static_cast<uint32_t>(quality) > 7) return hr::voice_not_initialized;
 	return hr::class_not_registered;
 }
@@ -376,14 +376,14 @@ void Session::host_found(const pn::Event& e) {
 		entry->found_at = 0;
 		break;
 	}
-	HostEntry* entry = civ3::cast<HostEntry*>(crt::operator_new(size + sizeof(HostEntry)));
+	HostEntry* entry = static_cast<HostEntry*>(crt::operator_new(size + sizeof(HostEntry)));
 	entry->address = 0;
 	entry->reply = reinterpret_cast<uint8_t*>(entry) + static_cast<int32_t>(sizeof(HostEntry));
 	entry->reply_size = size;
 	describe(entry);
 	found[entry] = e.found.host;
 	HostNode* head = hosts->head;
-	HostNode* node = civ3::cast<HostNode*>(crt::operator_new(sizeof(HostNode)));
+	HostNode* node = static_cast<HostNode*>(crt::operator_new(sizeof(HostNode)));
 	node->next = head;
 	node->prev = head->prev ? head->prev : node;
 	head->prev = node;
@@ -439,7 +439,7 @@ void host_begin(const uint8_t* guid, uint32_t) {
 	set_state(layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	prefs::read_and_write_int(civ3::cast<const char*>(::civ3::source_literals::str_voice_quality.ptr()), 0);
+	prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr(), 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
@@ -586,7 +586,7 @@ void layer_send(MessageHead* message) {
 uint32_t message_return(MessageHead* message) {
 	Session& s = session();
 	if (!s.started) return hr::uninitialized;
-	const auto it = s.buffers.find(civ3::cast<MessageHead*>(message)->buffer);
+	const auto it = s.buffers.find(static_cast<MessageHead*>(message)->buffer);
 	if (it == s.buffers.end()) return hr::invalid_handle;
 	platform::heap::release(civ3::host_buffer(it->second));
 	s.buffers.erase(it);

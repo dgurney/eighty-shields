@@ -85,7 +85,7 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 		// which the original asks for again, or the global one.
 		Palette* palette(surface->get_palette());
 		if (palette) {
-			palette = civ3::cast<Palette*>(surface->get_palette());
+			palette = surface->get_palette();
 		} else if (PaletteHolder* holder = global_palette_holder()) {
 			palette = holder->jgl_palette;
 		}
@@ -124,7 +124,7 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 	uint8_t* from = sprite->pixels +
 	                static_cast<int32_t>(2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-	uint8_t* to = civ3::cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* to = reinterpret_cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - top;
 	const uint32_t width = static_cast<uint32_t>(r->right) - left;
 	// The intersection is not empty, so neither count is 0. The stack audit's

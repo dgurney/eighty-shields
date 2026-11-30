@@ -42,7 +42,7 @@ const char* step_message(int32_t result) {
 Unit* listed_unit(int32_t id) {
 	IdList* units = &the_unit_list();
 	if (!units->slots || id > units->last) return nullptr;
-	return civ3::cast<Unit*>(units->slots[id].object_address());
+	return static_cast<Unit*>(units->slots[id].object_address());
 }
 
 } // namespace
@@ -141,15 +141,15 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 	if (map::in_bounds(&the_map(), ox, oy)) {
 		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ox, oy)); id != -1; id = stack.after()) {
-			Unit* v(civ3::cast<Unit*>(the_unit_list().object(id)));
+			Unit* v(static_cast<Unit*>(the_unit_list().object(id)));
 			if (!v || v == u || moves_left(v) <= 0 || civ3::scenario::unit_type(v->type)->unit_class != unit_class || v->container != -1 ||
 			    (like && v->type != u->type) || v->state != 0 || v->x != ox || v->y != oy)
 				continue;
 			if (direction == -1) {
 				v->group_move = 1;
 				units::release_escorters(v);
-				units::release_escorters(civ3::cast<Unit*>(the_unit_list().object(previous)));
-				units::set_escortee(civ3::cast<Unit*>(listed_unit(id)), previous);
+				units::release_escorters(static_cast<Unit*>(the_unit_list().object(previous)));
+				units::set_escortee(listed_unit(id), previous);
 				engine::debug_trace();
 			} else {
 				main_screen_move_unit(&the_main_screen(), v, direction, 1u);
@@ -170,7 +170,7 @@ void main_screen_join_air(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8
 	if (map::in_bounds(&the_map(), ux, uy)) {
 		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ux, uy)); id != -1; id = stack.after()) {
-			Unit* v(civ3::cast<Unit*>(the_unit_list().object(id)));
+			Unit* v(static_cast<Unit*>(the_unit_list().object(id)));
 			if (!units::check_rebase_target(v, x, y) || !v || moves_left(v) <= 0) continue;
 			if (civ3::scenario::unit_type(v->type)->unit_class != civ3::scenario::unit_type(u->type)->unit_class) continue;
 			if (units::containing_army(v) || (like && v->type != u->type) || v->state != 0) continue;

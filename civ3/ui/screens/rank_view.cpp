@@ -115,7 +115,7 @@ Surface* surface_or_null(RankView* self) { return self ? self : nullptr; }
 
 const char* label_text(uint32_t offset) {
 	const char* const label = civ3::text_labels()[offset / sizeof(uint32_t)];
-	return civ3::cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), label));
+	return static_cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), label));
 }
 uint32_t frames_of(Flc* flc) { return flc->data ? flc->header->frames_per_direction : 0u; }
 

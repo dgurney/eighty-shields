@@ -60,7 +60,7 @@ bool can_be(City* city, int32_t t) {
 }
 
 // The citizen of slot `k` of the city's, or none.
-Citizen* citizen_at(City* city, int32_t k) { return civ3::cast<Citizen*>(city->citizens.object(k)); }
+Citizen* citizen_at(City* city, int32_t k) { return static_cast<Citizen*>(city->citizens.object(k)); }
 
 // The first citizen who works the tile `index`, of those who neither
 // resist nor specialize, or none.
@@ -219,7 +219,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		cities::recompute_happiness(city);
 	};
 	const auto add = [&](int32_t id, char* text) {
-		context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
+		context_menu_add_item(menu, id, reinterpret_cast<int8_t*>(text), false, nullptr);
 	};
 	context_menu_construct(menu);
 	Popup* popup = static_cast<Popup*>(get_popup_form());
@@ -247,10 +247,10 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	}
 	if (chosen != convert) return done();
 	civ3::ui::popup_clear_choices(popup, 0x40, 0);
-	popup_set_title(popup, civ3::cast<const char*>(label(labels::select_specialist)));
+	popup_set_title(popup, static_cast<const char*>(label(labels::select_specialist)));
 	for (int32_t t = 0; t < citizen_kinds(); ++t) {
 		if (citizen->worker_type == t || default_citizen() == t || !can_be(city, t)) continue;
-		popup_add_choice(popup->choices(), civ3::cast<const char*>(citizen_kind(t)->name.ptr()), t);
+		popup_add_choice(popup->choices(), static_cast<const char*>(citizen_kind(t)->name.ptr()), t);
 	}
 	const int32_t kind = popup_show(popup, 0, 0);
 	if (kind < 0) return done();

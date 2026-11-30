@@ -145,7 +145,7 @@ void civ3::engine::surface_clear(Surface* s, uint32_t colour) {
 }
 uint32_t civ3::engine::surface_fill_pattern(Surface* s, Clip* rect, Surface* pattern, uint32_t percent, const uint8_t* lookup) {
 	if (!s->jgl_surface || !pattern->jgl_surface) return 7;
-	return drawing_surface(s)->shade(rect, pattern->jgl_surface, percent, civ3::cast<const uint16_t*>(lookup));
+	return drawing_surface(s)->shade(rect, pattern->jgl_surface, percent, reinterpret_cast<const uint16_t*>(lookup));
 }
 void civ3::engine::surface_draw_line(Surface* s, uint32_t x1, uint32_t y1, uint32_t x2, uint32_t y2, uint32_t colour) {
 	if (s->jgl_surface) drawing_surface(s)->line(x1, y1, x2, y2, colour, 1);

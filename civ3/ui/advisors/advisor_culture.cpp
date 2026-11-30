@@ -243,12 +243,12 @@ void culture_advisor_paint(Form* self) {
 	else
 		static_cast<Window*>(&static_cast<CultureAdvisor*>(self)->view_button)->close();
 	civ3::engine::opengl_init(&the_line_renderer(), surface);
-	engine::WindowSurface* own = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* own = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	civ3::engine::form_clear(self, own ? own->get_clear_colour() : 0xff);
 	// The advisors' common background, but its leftmost part.
 	Surface* back = &advisor_background();
-	const uint32_t height = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_height() : 0;
-	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
+	const uint32_t height = back->jgl_surface ? static_cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_height() : 0;
+	const uint32_t width = back->jgl_surface ? static_cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, surface, 0x42, 0, width - 0x42, height);
 	culture_advisor_sort(self);
 	int32_t x = -1, y = -1;
@@ -313,7 +313,7 @@ void culture_advisor_draw_titles(Form* self) {
 	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[25].ptr());
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
 	Surface* back = &advisor_background();
-	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
+	const uint32_t width = back->jgl_surface ? static_cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, surface, 0, 0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	UiRect rect_storage{};
@@ -322,7 +322,7 @@ void culture_advisor_draw_titles(Form* self) {
 	rect->top = 0x15;
 	rect->right = 0x309;
 	rect->bottom = 0x2f;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(civ3::temp_str().size()));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(civ3::temp_str().size()));
 	// The date.
 	temp_clear();
 	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[27].ptr());
@@ -453,7 +453,7 @@ void culture_advisor_draw_buildings(Form* self) {
 	rect->top = 0xff;
 	rect->right = 0x389;
 	rect->bottom = 0x113;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(civ3::temp_str().size()));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(civ3::temp_str().size()));
 	for (uint32_t k = 0; k < building_rows; ++k) static_cast<CultureAdvisor*>(self)->shown_buildings[k] = -1;
 	DrawingFont* f = font(0xa);
 	set_font(surface, f);
@@ -537,7 +537,7 @@ void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	if (fit > 1) top += (view->box_height - view->height) / 2;
 	else if (fit < 1) left += (view->box_width - view->width) / 2;
 	const int32_t width = view->width, height = view->height;
-	engine::WindowSurface* own = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* own = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	engine::window_fill_rect(self, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(width), static_cast<uint32_t>(height), own ? own->get_clear_colour() : 0xff);
 	engine::surface_copy_area(&view->drawn, surface, 0, 0, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(view->width), static_cast<uint32_t>(view->height));
 	if (x >= 0 || y >= 0) {

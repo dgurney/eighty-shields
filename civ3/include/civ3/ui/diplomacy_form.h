@@ -245,21 +245,13 @@ struct DiplomacyForm : Form {
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):
 	// theirs and ours.
-	static const uint32_t their_offers_at, our_offers_at, offer_list_size;
 	// The text field of a network game's chat [guess] (0x2070).
-	static const uint32_t chat_at;
 	// The player's choices of what to say (0x1380, a list of items of a
 	// message, its argument and the lines it takes).
-	static const uint32_t our_choices_at;
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
 	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
 };
-inline constexpr uint32_t DiplomacyForm::their_offers_at = offsetof(DiplomacyForm, their_offers);
-inline constexpr uint32_t DiplomacyForm::our_offers_at = offsetof(DiplomacyForm, our_offers);
-inline constexpr uint32_t DiplomacyForm::offer_list_size = sizeof(TripleList);
-inline constexpr uint32_t DiplomacyForm::chat_at = offsetof(DiplomacyForm, chat);
-inline constexpr uint32_t DiplomacyForm::our_choices_at = offsetof(DiplomacyForm, our_choices);
 
 namespace ui {
 

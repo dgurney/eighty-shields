@@ -113,7 +113,7 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 		int32_t n = 0;
 		bool more = false;
 		for (int32_t id = 0, last = cities->last; id <= last; ++id) {
-			City* at = civ3::cast<City*>(cities->object(id));
+			City* at = static_cast<City*>(cities->object(id));
 			if (!at || at->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player)) continue;
 			if (off_page(n, screen->first_city_row[0])) more = true;
 			++n;
@@ -125,7 +125,7 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 		int32_t n = 0;
 		bool more = false;
 		for (int32_t id = 0; id <= cities->last; ++id) {
-			City* at = civ3::cast<City*>(cities->object(id));
+			City* at = static_cast<City*>(cities->object(id));
 			const int32_t shown = shown_player(self);
 			if (!at || at->owner != static_cast<uint32_t>(shown)) continue;
 			if (shown == civ3::screen_player() || sees(shown)) ++n;
@@ -159,7 +159,7 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 				}
 				bool building = false;
 				for (int32_t id = 0, last = cities->last; id <= last && !building; ++id) {
-					City* at = civ3::cast<City*>(cities->object(id));
+					City* at = static_cast<City*>(cities->object(id));
 					if (!at) continue;
 					City* city = at;
 					building = city->owner == static_cast<uint32_t>(mine) && city->order.type == City::unit && city->order.id == k;
@@ -190,12 +190,12 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 				if (!kin(k, t) || has_units(q, k) <= 0) continue;
 				bool own_race = false;
 				for (int32_t id = 0; id <= units->last && !own_race; ++id) {
-					Unit* at = civ3::cast<Unit*>(units->object(id));
+					Unit* at = static_cast<Unit*>(units->object(id));
 					own_race = at && at->owner == q && at->race == player(q)->race;
 				}
 				if (!own_race) continue;
 				for (int32_t id = 0; id <= units->last; ++id) {
-					Unit* at = civ3::cast<Unit*>(units->object(id));
+					Unit* at = static_cast<Unit*>(units->object(id));
 					if (!at || at->owner != q || at->type != k) continue;
 					if (q != civ3::screen_player() && !sees(q) &&
 					    !player(civ3::screen_player())->spy[shown_player(self)])
@@ -241,7 +241,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 				if (j != t && types()[j].base_type != t) continue;
 				if (player(p)->unit_type_counts[j] <= 0) continue;
 				for (int32_t id = 0; !any && id <= units->last; ++id) {
-					Unit* u = civ3::cast<Unit*>(civ3::id_list::object(&the_unit_list(), id));
+					Unit* u = static_cast<Unit*>(civ3::id_list::object(&the_unit_list(), id));
 					if (u && u->owner == p && !military_unit_captured(self, p, u)) any = true;
 				}
 			}
@@ -249,7 +249,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 			if (p == shown_player(self)) {
 				bool has = false;
 				for (int32_t id = 0; !has && id <= units->last; ++id) {
-					Unit* u = civ3::cast<Unit*>(units->object(id));
+					Unit* u = static_cast<Unit*>(units->object(id));
 					has = u && u->owner == p && of_family(u->type, t);
 				}
 				if (!has) continue;
@@ -262,7 +262,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 				row->last = emptied;
 			}
 			for (int32_t id = 0; id <= units->last; ++id) {
-				Unit* u = civ3::cast<Unit*>(units->object(id));
+				Unit* u = static_cast<Unit*>(units->object(id));
 				if (!u || u->owner != p || !of_family(u->type, t)) continue;
 				if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
 				if (u->race != player(p)->race) continue;
@@ -272,12 +272,12 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 				const int32_t used = static_cast<int32_t>(row->count);
 				if (used >= room - 1) {
 					zero = 0;
-					civ3::int_vector::resize_entry(civ3::cast<biq::IntVector*>(row), static_cast<uint32_t>(used + 0xa), &zero);
+					civ3::int_vector::resize_entry(reinterpret_cast<biq::IntVector*>(row), static_cast<uint32_t>(used + 0xa), &zero);
 				}
 				const uint32_t next = row->count;
 				row->count = next + 1;
 				// The cached row refers to the unit by its list id.
-				int32_t* const slot = game::int_vector_at(civ3::cast<biq::IntVector*>(row), next);
+				int32_t* const slot = game::int_vector_at(reinterpret_cast<biq::IntVector*>(row), next);
 				(*slot) = id;
 			}
 			row_at(rows, static_cast<uint32_t>(i))->type = t;
@@ -327,7 +327,7 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 		int32_t* const first = row->first;
 		if (!first || static_cast<uint32_t>(static_cast<int32_t>(row->last - first)) <= static_cast<uint32_t>(j)) civ3::game::vector_out_of_range(row);
 		IdList* units = &the_unit_list();
-		Unit* u = civ3::cast<Unit*>(units->object(row->first[j]));
+		Unit* u = static_cast<Unit*>(units->object(row->first[j]));
 		if (!u || u->owner != p || !of_family(u->type, type)) continue;
 		if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
 		if (u->race != player(p)->race) continue;
@@ -371,13 +371,13 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 		screen->our_list_buttons[k].close();
 		screen->shown_list_buttons[k].close();
 	}
-	engine::WindowSurface* image = civ3::cast<civ3::engine::WindowSurface*>(self->form()->jgl_surface);
+	engine::WindowSurface* image = static_cast<civ3::engine::WindowSurface*>(self->form()->jgl_surface);
 	civ3::engine::form_clear(static_cast<civ3::Form*>(self), image ? image->get_clear_colour() : 0xffu);
 	const auto background = [&] { return advisor_background().jgl_surface; };
 	uint32_t width = 0, height = 0;
 	if (background()) {
-		height = civ3::cast<civ3::engine::WindowSurface*>(background())->get_height();
-		if (background()) width = civ3::cast<civ3::engine::WindowSurface*>(background())->get_width();
+		height = background()->get_height();
+		if (background()) width = background()->get_width();
 	}
 	civ3::engine::surface_copy_same_area(&advisor_background(), self ? surface : nullptr, 0x42, self->screen_top, width - 0x42, height);
 	const auto say_hidden = [&] {

@@ -141,14 +141,14 @@ h.load_save("saves/rome_multiplayer.SAV");
 	     }) {
 		city->old_founding_year = year;
 		const uint32_t size = game::city_record_size(city);
-		const ScratchString buffer(std::string(size + 16, '\0'));
-		const uint32_t written = game::city_write(city, civ3::cast<void*>(buffer.ptr()));
+		ScratchString buffer(std::string(size + 16, '\0'));
+		const uint32_t written = game::city_write(city, static_cast<void*>(buffer.mut_ptr()));
 		DataIO* date = &city->founded;
 		const uint32_t date_size = date->record_size();
-		const ScratchString date_buffer(std::string(date_size + 16, '\0'));
-		h.require(date->write(civ3::cast<void*>(date_buffer.ptr())) == date_size, "The DATE record is written alone");
-		auto&& bytes = (civ3::cast<uint8_t*>(buffer.ptr()));
-		auto&& date_bytes = (civ3::cast<uint8_t*>(date_buffer.ptr()));
+		ScratchString date_buffer(std::string(date_size + 16, '\0'));
+		h.require(date->write(static_cast<void*>(date_buffer.mut_ptr())) == date_size, "The DATE record is written alone");
+		auto&& bytes = (reinterpret_cast<uint8_t*>(buffer.mut_ptr()));
+		auto&& date_bytes = (reinterpret_cast<uint8_t*>(date_buffer.mut_ptr()));
 		std::string record, date_record;
 		for (uint32_t i = 0; i < written; ++i) record += static_cast<char>(bytes[i]);
 		for (uint32_t i = 0; i < date_size; ++i) date_record += static_cast<char>(date_bytes[i]);
@@ -156,9 +156,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 		h.require(at != std::string::npos && record.find(date_record, at + 1) == std::string::npos,
 		          "The city's record holds its DATE once");
 		record.erase(at, date_record.size());
-		const ScratchString old(record);
+		ScratchString old(record);
 		save_minor() = 3;
-		const uint32_t read = game::city_read(city, civ3::cast<void*>(old.ptr()));
+		const uint32_t read = game::city_read(city, static_cast<void*>(old.mut_ptr()));
 		save_minor() = minor;
 		Date* founded = &city->founded;
 		h.check("year_to_turn", "0x005df710", name,

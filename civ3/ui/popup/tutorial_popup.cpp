@@ -41,20 +41,20 @@ void draw_pointers(TutorialScreen* self) {
 		const int32_t x1 = middle(), y1 = popup->bottom;
 		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = (b[3] - b[1]) / 2 + b[1];
 		put(x1 - 5, y1, x2, form->unknown_687c[1]);
-		tutorial_draw_pointer(&the_tutorial(), x1, y1, x2, y2, static_cast<Window*>(form), civ3::cast<civ3::Clip*>(box));
+		tutorial_draw_pointer(&the_tutorial(), x1, y1, x2, y2, static_cast<Window*>(form), static_cast<civ3::Clip*>(box));
 	}
 	if (self->showing[1]) {
 		auto& b = form->shields_stock_box;
 		const int32_t x1 = middle() + 0xf, y1 = popup->bottom;
 		put(x1 - 5, y1, b[0], form->unknown_687c[1]);
-		tutorial_draw_pointer(&the_tutorial(), x1, y1, b[0], b[1], static_cast<Window*>(form), civ3::cast<civ3::Clip*>(box));
+		tutorial_draw_pointer(&the_tutorial(), x1, y1, b[0], b[1], static_cast<Window*>(form), static_cast<civ3::Clip*>(box));
 	}
 	if (self->showing[2]) {
 		auto& b = form->citizens_box;
 		const int32_t x1 = middle(), y1 = popup->bottom;
 		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = b[1];
 		put(x1 - 5, y1, x2, y2);
-		tutorial_draw_pointer(&the_tutorial(), x1, y1, x2, y2, static_cast<Window*>(form), civ3::cast<civ3::Clip*>(box));
+		tutorial_draw_pointer(&the_tutorial(), x1, y1, x2, y2, static_cast<Window*>(form), static_cast<civ3::Clip*>(box));
 	}
 }
 

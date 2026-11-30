@@ -89,7 +89,7 @@ void main_screen_zoom_key(MainScreen* self, uint32_t back, int32_t filter) {
 		if (city && city->owner == civ3::screen_player() && (filter == 0 || (filter == 1 && (city->status & 1)))) {
 			main_screen_center_on(self, int32_t{city->x}, int32_t{city->y}, 0, 0, uint8_t{0});
 			zoom = i;
-			civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+			self->animator.map_redraw = 1;
 			return;
 		}
 		i = next_index(i, cities->last, back);
@@ -100,12 +100,12 @@ void main_screen_zoom_key(MainScreen* self, uint32_t back, int32_t filter) {
 void main_screen_bracket_key(MainScreen* self, uint32_t back, int32_t filter) {
 	if (!self->current_unit_holder.current_unit) return;
 	IdList* units = &the_unit_list();
-	const int32_t start = civ3::cast<Unit*>(self->current_unit_holder.current_unit)->id;
+	const int32_t start = static_cast<Unit*>(self->current_unit_holder.current_unit)->id;
 	// Filter 0: any movable owned unit; filter 1: same type as selected.
 	for (int32_t i = next_index(start, units->last, back); i != start; i = next_index(i, units->last, back)) {
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner != civ3::screen_player() || !units::can_move(u)) continue;
-		if (filter == 0 || (filter == 1 && u->type == civ3::cast<Unit*>(self->current_unit_holder.current_unit)->type)) {
+		if (filter == 0 || (filter == 1 && u->type == static_cast<Unit*>(self->current_unit_holder.current_unit)->type)) {
 			main_screen_select_unit(self, u, 0u);
 			return;
 		}

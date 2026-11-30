@@ -96,7 +96,7 @@ void receive_battle(MpObject* self, BattleMessage* message) {
 	TileHolders toward_storage{};
 	TileHolders* toward = &toward_storage;
 	const int32_t direction = message->direction;
-	units::holders_toward(u, direction, civ3::cast<TileHolders*>(toward));
+	units::holders_toward(u, direction, static_cast<TileHolders*>(toward));
 	if (in_battle(u)) return;
 	if (fighting(self, toward->x, toward->y) || fighting(self, u->x, u->y)) return;
 	City* city = map::city_at(toward->x, toward->y);
@@ -119,7 +119,7 @@ void receive_capture(MpObject* self, CaptureMessage* message) {
 	TileHolders toward_storage{};
 	TileHolders* toward = &toward_storage;
 	const int32_t direction = message->direction;
-	units::holders_toward(u, direction, civ3::cast<TileHolders*>(toward));
+	units::holders_toward(u, direction, static_cast<TileHolders*>(toward));
 	if (in_battle(u)) return;
 	if (fighting(self, toward->x, toward->y) || fighting(self, u->x, u->y)) return;
 	const int32_t there = map::count_units_at(toward->x, toward->y, 6u, -1, 0, -1);
@@ -177,7 +177,7 @@ void receive_found_city(MpObject* self, FoundCityMessage* message) {
 	}
 	if (u == the_main_screen().current_unit_holder.current_unit) select_or_wait(self);
 	units::move(u, message->x, message->y);
-	City* city = units::found_city(u, civ3::cast<const char*>(message->name.ptr()), -1);
+	City* city = units::found_city(u, static_cast<const char*>(message->name.ptr()), -1);
 	if (!city) {
 		// The unit's status written whether or not the founding took it
 		// out of the game, as the original's 0x0047629f does.
@@ -291,7 +291,7 @@ void receive_unit_experience(MpObject*, UnitExperienceMessage* message) {
 	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
 	char* const name = u->name.empty() ? type->name.ptr() : u->name.ptr();
 	civ3::engine::text_param_string(0, name, -1, -1);
-	ui::main_screen_map_message(&the_main_screen(), u->x, u->y, civ3::cast<const char*>(civ3::temp_str().ptr()), 0);
+	ui::main_screen_map_message(&the_main_screen(), u->x, u->y, static_cast<const char*>(civ3::temp_str().ptr()), 0);
 	if (!u->animation.holds_art) return;
 	if (!(game::preferences_for(&the_game(), type->unit_class) & 0x400u)) return;
 	if (type->unit_class == biq::UnitType::air) return;
@@ -309,7 +309,7 @@ void main_screen_city_founded(MainScreen*, City* city, bool zoom) {
 	civ3::game::date_append_text();
 	civ3::engine::text_param_string(0, city->name.ptr(), -1, -1);
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), -1, -1);
-	main_screen_map_message(&the_main_screen(), int32_t{city->x}, int32_t{city->y}, civ3::cast<const char*>(::civ3::source_literals::str_settlement_founded.ptr()), 1);
+	main_screen_map_message(&the_main_screen(), int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr(), 1);
 	if (zoom) cities::zoom_to(city, 0);
 }
 

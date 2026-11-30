@@ -102,7 +102,7 @@ uint32_t civ3::engine::surface_draw_plain_text(Surface* surface, const char* inp
 	void* const copy = civ3::crt::malloc(static_cast<uint32_t>(count));
 	if (copy) {
 		std::memcpy(civ3::raw_bytes(copy), input_text, static_cast<uint32_t>(count));
-		text = civ3::cast<const char*>(copy);
+		text = static_cast<const char*>(copy);
 	}
 	const bool sixteen_bits = jgl->format()->bits == 16;
 
@@ -175,7 +175,7 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 	// The scans lower the count in the original's argument slot.
 	uint32_t count = static_cast<uint32_t>(remaining);
 	const auto dropdown_list = [&] {
-		return civ3::cast<Picker*>(civ3::text_param_lists()[surface->dropdown].picker);
+		return static_cast<Picker*>(civ3::text_param_lists()[surface->dropdown].picker);
 	};
 	const auto draw = [&](const char* from, const char* to, int32_t at_x) {
 		return static_cast<int32_t>(surface_draw_plain_text(surface, from, at_x, y, to - from));
@@ -343,9 +343,9 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 						const uint32_t length = static_cast<uint32_t>(end - start);
 						target = -1;
 						void* const name = civ3::crt::malloc(length + 1);
-						name_at = civ3::cast<char*>(name);
+						name_at = static_cast<char*>(name);
 						if (name) {
-							char* const copied = (civ3::cast<char*>(name));
+							char* const copied = (static_cast<char*>(name));
 							std::memcpy(copied, target_data, length);
 							copied[length] = 0;
 						}

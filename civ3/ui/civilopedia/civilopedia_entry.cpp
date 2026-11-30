@@ -44,11 +44,11 @@ char* civilopedia_entry_small_picture(CivilopediaEntry* self) { return self->sma
 void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first) {
 	const auto open = [&](const char* file) { return static_cast<uint32_t>(civ3::engine::text_reader_open(reader, file, key)); };
 	const auto alloc = [&](uint32_t size) { return crt::operator_new(size); };
-	const auto release = [&](const void* block) { crt::operator_delete(civ3::cast<void*>(block)); };
-	char**& output = (*civ3::cast<char***>(lines));
+	const auto release = [&](const void* block) { crt::operator_delete(const_cast<void*>(block)); };
+	char**& output = (*reinterpret_cast<char***>(lines));
 	output = nullptr;
 	uint32_t failed = open(path);
-	if (failed && !crt::same_ignoring_case(civ3::cast<char*>(path), civ3::cast<char*>(::civ3::source_literals::str_civilopedia_file.ptr())))
+	if (failed && !crt::same_ignoring_case(const_cast<char*>(path), const_cast<char*>(::civ3::source_literals::str_civilopedia_file.ptr())))
 		failed = open(::civ3::source_literals::str_civilopedia_file.ptr());
 	if (failed) return;
 	// The lines, a list.
@@ -61,12 +61,12 @@ void civilopedia_entry_read_text(const char* path, const char* key, TextReader* 
 		if (!size || static_cast<uint8_t>(line[0]) == '#') break;
 		++n;
 		total += size;
-		Line* node(civ3::cast<Line*>(alloc(sizeof(Line))));
+		Line* node(static_cast<Line*>(alloc(sizeof(Line))));
 		if (head) tail->next = node;
 		else head = node;
 		node->next = nullptr;
 		tail = node;
-		node->text = civ3::cast<char*>(alloc(size + 1));
+		node->text = static_cast<char*>(alloc(size + 1));
 		cstr::copy(node->text, cstr::view(line));
 	}
 	Line* first = head;
@@ -77,7 +77,7 @@ void civilopedia_entry_read_text(const char* path, const char* key, TextReader* 
 	}
 	if (!n) return;
 	// Each paragraph's lines joined into its first.
-	char* const joined = civ3::cast<char*>(alloc(total + static_cast<uint32_t>(n)));
+	char* const joined = static_cast<char*>(alloc(total + static_cast<uint32_t>(n)));
 	char* const out = joined;
 	Line* at = first;
 	for (int32_t i = 0; i < n; ++i) {
@@ -99,13 +99,13 @@ void civilopedia_entry_read_text(const char* path, const char* key, TextReader* 
 		}
 		if (out[0]) {
 			release(node->text);
-			node->text = civ3::cast<char*>(alloc(static_cast<uint32_t>(std::strlen(out)) + 1));
+			node->text = static_cast<char*>(alloc(static_cast<uint32_t>(std::strlen(out)) + 1));
 			cstr::copy(node->text, cstr::view(out));
 		}
 		at = node->next;
 	}
 	release(joined);
-	output = civ3::cast<char**>(alloc(static_cast<uint32_t>(n) * sizeof(char*)));
+	output = static_cast<char**>(alloc(static_cast<uint32_t>(n) * sizeof(char*)));
 	(*count) = n;
 	if (skip_first && head) {
 		Line* skipped = head;
@@ -148,12 +148,12 @@ void civilopedia_entry_sort_allowed(CivilopediaEntry* self) {
 			link->next = first[group];
 			first[group] = at;
 		}
-		at = civ3::cast<CivilopediaAllowed*>(next);
+		at = static_cast<CivilopediaAllowed*>(next);
 	}
 	CivilopediaAllowed* list = first[worker_jobs];
 	for (int group = resources; group >= techs; --group)
 		if (first[group]) {
-			civ3::cast<CivilopediaAllowed*>(last[group])->next = list;
+			static_cast<CivilopediaAllowed*>(last[group])->next = list;
 			list = first[group];
 		}
 	self->allowed = list;

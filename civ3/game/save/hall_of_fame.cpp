@@ -95,7 +95,7 @@ void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
 const char* record_file() { return civ3::image_strings::campaign_record_file(); }
 
 // Its destructor, inlined: the entry's vtable again, and the DataIO's.
-void entry_destruct(CampaignEntry* e) { civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(e)); }
+void entry_destruct(CampaignEntry* e) { civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e)); }
 
 // The vector made `target` entries long: copies of `fill` added at its end,
 // or the entries past `target` erased (vector::resize, inlined). Every fill
@@ -117,7 +117,7 @@ void resize(CampaignRecord* record, int32_t target, CampaignEntry* fill) {
 // The record's size in bytes, through its vtable, as the file's: 1.1 times
 // it, truncated.
 uint32_t file_size(CampaignRecord* record) {
-	const int32_t size = static_cast<int32_t>(civ3::cast<::civ3::DataIO*>(record)->record_size());
+	const int32_t size = static_cast<int32_t>(static_cast<::civ3::DataIO*>(record)->record_size());
 	return static_cast<uint32_t>(
 		civ3::ftol(static_cast<double>(size) * static_cast<double>(::civ3::source_literals::float_1_1.get())));
 }
@@ -130,7 +130,7 @@ void read_or_create(CampaignRecord* record, MappedFile* mapped) {
 		civ3::hall_of_fame::record_create(record);
 		return;
 	}
-	civ3::cast<::civ3::DataIO*>(record)->read(view);
+	static_cast<::civ3::DataIO*>(record)->read(view);
 	engine::mapped_file_close(mapped);
 }
 
@@ -140,7 +140,7 @@ void write(CampaignRecord* record, MappedFile* mapped) {
 	const uint32_t size = file_size(record);
 	uint8_t* const view =
 		engine::mapped_file_create(mapped, record_file(), size, 1u);
-	civ3::cast<::civ3::DataIO*>(record)->write(view);
+	static_cast<::civ3::DataIO*>(record)->write(view);
 	engine::mapped_file_close(mapped);
 	engine::mapped_file_destruct(mapped);
 }
@@ -193,7 +193,7 @@ void civ3::hall_of_fame::record_destruct(CampaignRecord* record) {
 	entries->first = nullptr;
 	entries->last = nullptr;
 	entries->end = nullptr;
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(record));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(record));
 }
 
 civ3::CampaignRecord* civ3::hall_of_fame::record_construct(CampaignRecord* record) { return new (record) CampaignRecord; }
@@ -392,7 +392,7 @@ void civ3::hall_of_fame::scores_write(void*, int32_t victory, int32_t won) {
 	civ3::FixedString<0x100> buffer_storage{};
 	// The calls are below the original's frame, which saves edi only around
 	// the loop.
-	civ3::CrtFile* const f = crt::fopen(civ3::cast<const char*>(::source_literals::str_high_scores.ptr()), civ3::cast<const char*>(::source_literals::str_append.ptr()))
+	civ3::CrtFile* const f = crt::fopen(::source_literals::str_high_scores.ptr(), ::source_literals::str_append.ptr())
 	                       ;
 	const int32_t id = civ3::game::the_interface().screen_player();
 	Player* p = player(static_cast<uint32_t>(id));

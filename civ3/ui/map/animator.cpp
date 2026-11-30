@@ -36,7 +36,7 @@
 void civ3::PointerVector::append(void* item) {
 	if (last == end) {
 		const uint32_t used = size(), capacity = used ? used * 2 : 1;
-		const auto room = civ3::cast<void**>(crt::operator_new(capacity * sizeof(item)));
+		const auto room = static_cast<void**>(crt::operator_new(capacity * sizeof(item)));
 		// An empty vector has no block, and nothing is copied from it.
 		if (used) std::memmove(raw_bytes(room), raw_bytes(first), used * sizeof(item));
 		crt::operator_delete(first);
@@ -68,7 +68,7 @@ void end_message(Animator* self, MapMessage* m) {
 
 // The animator's vectors are int vectors of pointers: to the animations it
 // plays (units', cities' and effects' own), and to a battle's units.
-template <class V> V** slots(PointerVector* v) { return civ3::cast<V**>(v->first); }
+template <class V> V** slots(PointerVector* v) { return reinterpret_cast<V**>(v->first); }
 template <class V> V* element(PointerVector* v, uint32_t k) { return slots<V>(v)[k]; }
 // A vector's size as the original takes it: the bytes shifted as a signed
 // count, compared unsigned.
@@ -115,7 +115,7 @@ void animator_update(Animator* self) {
 		const int32_t cy = screen->scroll_y, height = map->height;
 		y_wrap = cy > static_cast<int32_t>(static_cast<uint32_t>((map->zoomed() ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(height) - static_cast<uint32_t>(renderer->area_bottom) + static_cast<uint32_t>(renderer->area_top));
 	}
-	engine::WindowSurface* window = civ3::cast<engine::WindowSurface*>(screen->turn_window.jgl_surface);
+	engine::WindowSurface* window = static_cast<engine::WindowSurface*>(screen->turn_window.jgl_surface);
 	const uint32_t state = window ? window->get_clear_colour() : 0xff;
 	int32_t changed_rect_storage[4]{};
 	auto&& changed_rect = changed_rect_storage;
@@ -178,7 +178,7 @@ void animator_update(Animator* self) {
 	// The cursor's state by the mode, kept where the screen asks it to.
 	const int32_t mode = screen->mode;
 	if ((mode == 0 || mode == MainScreen::mode_7f00) && !self->keep_cursor) {
-		engine::form_fill_area(map_form, civ3::cast<UiRect*>(self->dirty), state);
+		engine::form_fill_area(map_form, reinterpret_cast<UiRect*>(self->dirty), state);
 	} else {
 		engine::form_clear(map_form, state);
 		self->keep_cursor = 0;
@@ -316,7 +316,7 @@ MapMessage* animator_message_over(Animator* self, const int32_t* rect) {
 
 void animator_end_messages(Animator* self) {
 	for (int32_t slot = self->message_count - 1; slot >= 0; --slot)
-		end_message(self, civ3::cast<MapMessage*>(self->messages[slot]));
+		end_message(self, static_cast<MapMessage*>(self->messages[slot]));
 }
 
 Word animator_drop_unit(Animator* self, Unit* unit) {
@@ -348,7 +348,7 @@ uint32_t animator_draw_animation(Animator*, Animation* a, int32_t* rect, int32_t
 		top = ((top - my) >> 1) + my;
 	}
 	const int32_t l = sprite()->origin_x - (width >> 1) + left;
-	UiRect* area = civ3::cast<UiRect*>(rect);
+	UiRect* area = reinterpret_cast<UiRect*>(rect);
 	area->left = l;
 	const int32_t t = sprite()->origin_y - (height >> 1) + top;
 	area->right = l + trimmed_width;
@@ -533,7 +533,7 @@ void animator_draw_units(Animator* self, int32_t* changed, uint8_t x_wrap, uint8
 				id = civ3::tile_units::get(&civ3::the_tile_units(), static_cast<int32_t>(first), &cursor);
 			}
 			while (id != -1) {
-				Unit* member(civ3::cast<Unit*>(units->object(id)));
+				Unit* member(static_cast<Unit*>(units->object(id)));
 				if (member && member->container == u->id) queue_idle(member);
 				const int32_t at = cursor;
 				if (chains->slots && at >= 0 && at <= chains->last) {
@@ -551,7 +551,7 @@ void animator_draw_units(Animator* self, int32_t* changed, uint8_t x_wrap, uint8
 		if (has(u, biq::UnitType::army)) {
 			const int32_t top = u->army_top_defender;
 			if (top != -1 && top >= 0 && top <= units->last) {
-				if (Unit* defender{civ3::cast<Unit*>(units->object(top))}) engine::animation_decode_frame(&defender->animation, 0, -1);
+				if (Unit* defender{static_cast<Unit*>(units->object(top))}) engine::animation_decode_frame(&defender->animation, 0, -1);
 				else u->army_top_defender = -1;
 			}
 		}
@@ -572,7 +572,7 @@ void animator_collect_units(Animator* self) {
 	IdList* units = &the_unit_list();
 	if (civ3::net::is_multiplayer())
 		for (int32_t id = 0; id <= units->last; ++id)
-			if (Unit* u{civ3::cast<Unit*>(units->object(id))}) u->unknown_24d = 0;
+			if (Unit* u{static_cast<Unit*>(units->object(id))}) u->unknown_24d = 0;
 	self->timer_count = 0;
 	const auto add = [&](Unit* u) {
 		self->timers[self->timer_count] = u;

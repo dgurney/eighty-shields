@@ -76,7 +76,7 @@ void set_styles(Choices& l) {
 	set_text_style<engine::surface_set_style_braces>(l, 1);
 	set_text_style<engine::surface_set_style_brackets>(l, 2);
 	ListBoxBase* p = l.part;
-	engine::surface_set_font(l.surface(), civ3::cast<DrawingFont*>(p->fonts[0]), civ3::cast<DrawingFont*>(p->fonts[1]), civ3::cast<DrawingFont*>(p->fonts[2]), nullptr);
+	engine::surface_set_font(l.surface(), static_cast<DrawingFont*>(p->fonts[0]), static_cast<DrawingFont*>(p->fonts[1]), static_cast<DrawingFont*>(p->fonts[2]), nullptr);
 }
 
 template <auto Dimension>
@@ -103,7 +103,7 @@ template <class F> int32_t widest_row(Choices& l, F each) {
 	for (int32_t k = 0; k < rows->count; ++k) {
 		rows->advance();
 		int8_t* const text = rows->cursor ? rows->current()->name : static_cast<int8_t*>(nullptr);
-		const int32_t width = static_cast<int32_t>(engine::surface_text_width(l.surface(), civ3::cast<const char*>(text)));
+		const int32_t width = static_cast<int32_t>(engine::surface_text_width(l.surface(), reinterpret_cast<const char*>(text)));
 		if (width > widest) widest = width;
 		each(width);
 	}
@@ -189,13 +189,13 @@ void set_style0(Choices& l, int32_t color) {
 // Draws left/wrapped text, temporarily splitting on '|' for right-aligned suffix.
 void draw_text(Choices& l, UiRect* rect) {
 	NameList* rows = &l.part->rows;
-	const auto name = [&] { return rows->first ? civ3::cast<char*>(rows->current()->name) : static_cast<char*>(nullptr); };
+	const auto name = [&] { return rows->first ? reinterpret_cast<char*>(rows->current()->name) : static_cast<char*>(nullptr); };
 	const bool one_line = rows->first && rows->current()->unknown_8 == 1;
 	char* const original = name();
 	const size_t bar = cstr::view(original).find('|');
 	const bool has_bar = bar != std::string_view::npos;
 	if (has_bar) original[bar] = 0;
-	Clip* clip = civ3::cast<Clip*>(rect);
+	Clip* clip = static_cast<Clip*>(rect);
 	if (one_line) {
 		if (char* const text = name())
 			engine::surface_draw_text_left_in_rect(l.surface(), static_cast<const char*>(text), clip, static_cast<int32_t>(std::strlen(text)));
@@ -315,7 +315,7 @@ void civ3::ui::radio_list_draw_row(RadioList* r, int32_t row, uint32_t chosen) {
 	draw_text(l, rect);
 	if (l.part->focus_color != -1 && chosen) {
 		rect->left = rect->left - 2;
-		engine::surface_draw_dotted_frame_rect(l.surface(), civ3::cast<Clip*>(rect), static_cast<uint32_t>(l.part->focus_color));
+		engine::surface_draw_dotted_frame_rect(l.surface(), static_cast<Clip*>(rect), static_cast<uint32_t>(l.part->focus_color));
 	}
 }
 // 0x0061e6e0

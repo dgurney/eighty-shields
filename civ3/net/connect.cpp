@@ -51,7 +51,7 @@ uint8_t connect_direct(MpJoining* self, const char* name, const char* address) {
 		std::string storage(line_at, 0);
 		char* const line = pointer_from_host<char>(storage.data());
 		crt::format(line, str_ip_log_format.ptr(), address_text.data(), name_text.data());
-		crt::print_line_format(log, civ3::cast<const char*>(line));
+		crt::print_line_format(log, static_cast<const char*>(line));
 		crt::fclose(log);
 	}
 	ui::window_open(static_cast<Window*>(self), 0u);

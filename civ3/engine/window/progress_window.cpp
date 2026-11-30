@@ -30,7 +30,7 @@ void copy_rect(UiRect* to, UiRect* from) {
 }
 
 WindowSurface* window_surface(ProgressWindow* window) {
-	return civ3::cast<WindowSurface*>(window->jgl_surface);
+	return static_cast<WindowSurface*>(window->jgl_surface);
 }
 
 uint32_t width_at(ProgressWindow* window) {
@@ -131,7 +131,7 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 	if (SurfaceFrame* art = window->frame) {
 		WindowSurface* drawing = window_surface(window);
 		UiRect* rect = drawing ? drawing->bounds_rect() : nullptr;
-		surface_draw_sprite_frame(surface, civ3::cast<Clip*>(rect), art);
+		surface_draw_sprite_frame(surface, static_cast<Clip*>(rect), art);
 	} else {
 		form_clear(window, window->background_colour);
 	}
@@ -152,7 +152,7 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 		const int32_t y = static_cast<int32_t>(height - line) / 2;
 		surface_draw_text_centered(surface, text, 0, y, width, static_cast<int32_t>(std::strlen(text)));
 	};
-	surface_set_clip(surface, civ3::cast<Clip*>(bar));
+	surface_set_clip(surface, static_cast<Clip*>(bar));
 	surface_set_style0(surface, window->text_colour, ~0u, 2, 2);
 	{
 		const uint32_t width = width_at(window), height = height_at(window);
@@ -163,7 +163,7 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 	rest->top = bar->top;
 	rest->right = width;
 	rest->bottom = height + static_cast<uint32_t>(bar->top);
-	surface_set_clip(surface, civ3::cast<Clip*>(rest));
+	surface_set_clip(surface, static_cast<Clip*>(rest));
 	surface_set_style0(surface, window->bar_colour, ~0u, 2, 2);
 	{
 		const uint32_t width = width_at(window), height = height_at(window);

@@ -175,10 +175,10 @@ void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, uint8_t* victi
 		if (!victims[civ3::game::the_interface().screen_player()]) return;
 		const bool defended = players::count_wonders_with_small_flag(player(civ3::game::the_interface().screen_player()), 0x40, nullptr) > 0;
 		char* const attacker = players::civ_adjective(player(u->owner));
-		civ3::engine::text_param_string(0, civ3::cast<const char*>(attacker), -1, -1);
+		civ3::engine::text_param_string(0, static_cast<const char*>(attacker), -1, -1);
 		if (!defended) {
 			char* const protector = players::civ_adjective(player(sdi));
-			civ3::engine::text_param_string(1, civ3::cast<const char*>(protector), -1, -1);
+			civ3::engine::text_param_string(1, static_cast<const char*>(protector), -1, -1);
 		}
 		key = defended ? ::source_literals::str_their_nuke_failed_by_us.ptr() : ::source_literals::str_their_nuke_failed_by_others.ptr();
 	}
@@ -205,7 +205,7 @@ void nuke_blast(Unit* u, int32_t x, int32_t y, uint8_t* victims) {
 			civ3::cities::remove_population(city, nx == x && ny == y ? city->population.size / 2 : 1, -1, false);
 		Tile* t = map::tile_at(nx, ny);
 		if (tile::has_colony(t)) {
-			MapBuilding* colony = civ3::cast<MapBuilding*>(the_colony_list().object(building(t)));
+			MapBuilding* colony = static_cast<MapBuilding*>(the_colony_list().object(building(t)));
 			if (colony) civ3::buildings::remove_colony(colony, true);
 		}
 		if (t->has_airfield(0)) {
@@ -214,7 +214,7 @@ void nuke_blast(Unit* u, int32_t x, int32_t y, uint8_t* victims) {
 				if (aircraft && aircraft->x == nx && aircraft->y == ny && civ3::scenario::unit_type(aircraft->type)->unit_class == UnitType::air)
 					remove_unit(aircraft);
 			}
-			MapBuilding* base = civ3::cast<MapBuilding*>(the_airbase_list().object(building(t)));
+			MapBuilding* base = static_cast<MapBuilding*>(the_airbase_list().object(building(t)));
 			if (base) civ3::buildings::remove_airbase(base, true);
 		}
 		if (t->has_radar(0)) civ3::map::remove_radar_tower(&the_map(), nx, ny);

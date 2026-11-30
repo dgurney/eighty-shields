@@ -33,14 +33,14 @@ void destruct(Object* self) {
 			found = true;
 			break;
 		}
-		node = civ3::cast<ObjectNode*>(node->prev);
+		node = static_cast<ObjectNode*>(node->prev);
 	} while (node != head);
 	if (found) {
 		list->cursor = node;
 		list->current = self;
 		list->current_flag = node->flag;
 	} else {
-		node = civ3::cast<ObjectNode*>(list->cursor);
+		node = static_cast<ObjectNode*>(list->cursor);
 	}
 	ObjectNode* last(head->prev);
 	if (last == head) {
@@ -53,10 +53,10 @@ void destruct(Object* self) {
 	if (head == node) list->head = last;
 	ObjectNode* before(node->prev);
 	list->cursor = before;
-	list->current = civ3::cast<Object*>(before->object);
+	list->current = static_cast<Object*>(before->object);
 	list->current_flag = before->flag;
 	node->next->prev = before;
-	before->next = civ3::cast<ObjectNode*>(node->next);
+	before->next = static_cast<ObjectNode*>(node->next);
 	node->delete_object(1);
 	--list->count;
 }
@@ -65,14 +65,14 @@ void destruct(Object* self) {
 // none, and so would write through null; its debug heap gives none only
 // when the process is out of memory.
 ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag) {
-	ObjectNode* node = civ3::cast<ObjectNode*>(jgl::crt::operator_new(node_size));
+	ObjectNode* node = static_cast<ObjectNode*>(jgl::crt::operator_new(node_size));
 	if (node) {
 		new (node) ObjectNode;
 		node->object = object;
 		node->flag = flag;
 	}
 	if (ObjectNode* head(list->head); head) {
-		node->prev = civ3::cast<ObjectNode*>(head->prev);
+		node->prev = static_cast<ObjectNode*>(head->prev);
 		node->next = head;
 		head->prev = node;
 		node->prev->next = node;

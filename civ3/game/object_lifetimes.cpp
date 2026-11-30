@@ -51,7 +51,7 @@ template <class T> struct pointee<T*> {
 };
 // A pointer field set to a new block of `size` bytes, of the field's type.
 template <class T> void allocate(T*& field, uint32_t size) {
-	field = civ3::cast<T*>(new_block(size));
+	field = static_cast<T*>(new_block(size));
 }
 
 template <class T>
@@ -385,19 +385,19 @@ uint32_t civ3::game::player_hash_key_index(PlayerHash* self, uint32_t key) {
 // its item's vtable the list item's.
 civ3::Word civ3::game::city_base_destruct(civ3::City* city) {
 	civ3::engine::animation_destruct(&city->animation);
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(city->ctpg));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->ctpg));
 	civ3::crt::operator_delete(city->timers());
 	city->timers() = 0;
 	city->timers_last() = 0;
 	city->timers_end() = 0;
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(city->founded));
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(city->improvements_too));
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(city->improvements));
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(city->population));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->founded));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->improvements_too));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->improvements));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&city->population));
 	id_list_end(&city->citizens);
 	civ3::CityBuildings* buildings = &city->buildings;
 	const civ3::Word result = free_field(buildings->entries);
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(buildings));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(buildings));
 	engine::dataio_destruct(city);
 	return result;
 }
@@ -421,7 +421,7 @@ civ3::City* civ3::game::city_item_delete(IdItem* part, uint32_t flags) {
 	return city_delete(City::from_list_item(part), flags);
 }
 civ3::Unit* civ3::game::unit_item_delete(IdItem* part, int32_t flags) {
-	return units::delete_unit(civ3::containing<Unit*>(part, IdList::item_base), flags);
+	return units::delete_unit(static_cast<Unit*>(part), flags);
 }
 // The player's base class's destructor: its arrays freed, its table's
 // buckets, its lists' of three kinds by their destructor, the ring's fields
@@ -443,11 +443,11 @@ uint32_t destruct_player_base(Player* p) {
 	ring->count = 0;
 	ring->changed = 0;
 	for (uint32_t k = 2; k-- > 0;) {
-		civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(p->espionage[static_cast<int32_t>(k)]));
+		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&(p->espionage[static_cast<int32_t>(k)])));
 	}
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(p->culture));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&p->culture));
 	lists(&p->lists[0]);
-	return (civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(p)), 0u);
+	return (civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(p)), 0u);
 }
 } // namespace
 uint32_t civ3::players::destruct_base(Player* self) { return destruct_player_base(self); }
@@ -523,7 +523,7 @@ void allocate_arrays(Player* p) {
 	if (const int32_t n = scenario->rules.spaceship_part_count) allocate(p->spaceship_parts, static_cast<uint32_t>(n) * 2);
 	if (const int32_t goods = scenario->resource_count) {
 		const uint32_t entries = static_cast<uint32_t>(goods) * Player::count;
-		uint8_t* const trades = civ3::cast<uint8_t*>(new_block(entries * 3));
+		uint8_t* const trades = static_cast<uint8_t*>(new_block(entries * 3));
 		if (trades && static_cast<int32_t>(entries - 1) >= 0) {
 			auto&& trade = trades;
 			for (uint32_t i = 0; i < entries; ++i) {

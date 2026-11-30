@@ -132,7 +132,7 @@ uint32_t civ3::engine::file_window_title_load() {
 	if (!line) return 1;
 	file_window_title_free();
 	const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
-	char* const block = civ3::cast<char*>(crt::malloc(size));
+	char* const block = static_cast<char*>(crt::malloc(size));
 	file_window_title() = block;
 	if (!block) return 4;
 	std::memcpy(block, line, size);
@@ -141,7 +141,7 @@ uint32_t civ3::engine::file_window_title_load() {
 void civ3::engine::file_window_title_free() {
 	char* const title = file_window_title();
 	if (!title) return;
-	crt::free(civ3::cast<void*>(title));
+	crt::free(static_cast<void*>(title));
 	file_window_title() = nullptr;
 }
 // The game's language (0x00cc3e20), which version.txt and conquests.ini give

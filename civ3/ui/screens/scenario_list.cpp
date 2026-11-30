@@ -87,7 +87,7 @@ using civ3::ScenarioScreen;
 CIV3_GLOBAL(conquests_list_made, conquests_scenario_list_made, uint8_t);
 std::string text(const char* a) { return std::string(civ3::cstr::view(a)); }
 // A list item's name, as its layout types it.
-std::string text(const int8_t* a) { return text(civ3::cast<const char*>(a)); }
+std::string text(const int8_t* a) { return text(reinterpret_cast<const char*>(a)); }
 
 // strcpy into the screen's path (0x104 bytes): the originals' longer paths
 // (a folder of up to 0x103 bytes and a file name) run on into the labels
@@ -150,7 +150,7 @@ void list_files(uint32_t, NameList* list, const std::string& pattern, uint32_t t
 		if (found.directory) continue;
 		civ3::FixedString<260> name{};
 		name.assign(found.name);
-		list->name = civ3::cast<int8_t*>(name.ptr());
+		list->name = reinterpret_cast<int8_t*>(name.ptr());
 		list->unknown_20 = 0;
 		list->tag = tag;
 		civ3::ui::name_list_add(list, id++);
@@ -204,7 +204,7 @@ bool civ3::scenario_list::find(ScenarioScreen* screen, const char* name) {
 	list_files(name_at, list, folder(screen) + text(::civ3::source_literals::str_any_extension.ptr()) + extension(Extension::biq), tag_conquests, id);
 	list->rewind();
 	for (int32_t i = 0; i < list->count; ++i) {
-		if (civ3::cstr::view((civ3::cast<const char*>(list->current()->name))).find(civ3::cstr::view(name)) != std::string_view::npos) {
+		if (civ3::cstr::view((reinterpret_cast<const char*>(list->current()->name))).find(civ3::cstr::view(name)) != std::string_view::npos) {
 			civ3::temp_str().assign(folder(screen) + text(list->current()->name));
 			put_path(screen, civ3::temp_str());
 			return true;
@@ -220,8 +220,8 @@ bool civ3::scenario_list::find(ScenarioScreen* screen, const char* name) {
 			NameItem* item = n->item;
 			list->free_item(item);
 			if (item) delete_object(item);
-			civ3::cast<NameNode*>(list->first)->item = 0;
-			if (list->first) delete_object(civ3::cast<NameNode*>(list->first));
+			static_cast<NameNode*>(list->first)->item = 0;
+			if (list->first) delete_object(static_cast<NameNode*>(list->first));
 			list->first = list->cursor;
 		}
 		list->first = 0;
@@ -237,7 +237,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	civ3::Sprite* const frame[] = {
 		&civ3::scenario_pane_top_left(), &civ3::scenario_pane_top_right(), &civ3::scenario_pane_bottom_left(),
 		&civ3::scenario_pane_bottom_right(), &civ3::scenario_pane_top(), &civ3::scenario_pane_bottom(),
-		&civ3::scenario_pane_left(), &civ3::scenario_pane_right(), civ3::cast<civ3::Sprite*>(&civ3::scenario_pane_middle())};
+		&civ3::scenario_pane_left(), &civ3::scenario_pane_right(), reinterpret_cast<civ3::Sprite*>(&civ3::scenario_pane_middle())};
 	for (uint32_t k = 0; k < 9; ++k) screen->frame[k] = frame[k];
 	screen->unknown_598 = 7;
 	civ3::ui::list_box_clear(box);
@@ -251,7 +251,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	base->text_indent = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
 	base->unknown_4c = 0x1e;
 	box->unknown_40 = 0;
-	box->frame = civ3::cast<civ3::SurfaceFrame*>(screen->frame);
+	box->frame = reinterpret_cast<civ3::SurfaceFrame*>(screen->frame);
 	box->unknown_18 = -1;
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
@@ -267,7 +267,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 			uint32_t id = 0;
 			if (list->first) {
 				id = static_cast<uint32_t>(list->at_cursor()->id);
-				name = civ3::cast<const char*>(list->current()->name);
+				name = reinterpret_cast<const char*>(list->current()->name);
 			}
 			civ3::ui::list_box_add(box, name, static_cast<int32_t>(id), 0u);
 			list->advance();
@@ -276,7 +276,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	(void)base->attach_to(static_cast<Window*>(screen), 0x49, 0x73, 0x20);
 	// lstrcpynA's: at most 0x103 bytes of it.
 	const std::string latest =
-		text(prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_latest_scenario.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 0))
+		text(prefs::read_string(::civ3::source_literals::str_latest_scenario.ptr(), ::civ3::source_literals::str_none.ptr(), 0))
 			.substr(0, 0x103);
 	// The file whose path, as the list box's choice makes it, is Latest
 	// Scenario without case; every list's cursor goes back to its first.

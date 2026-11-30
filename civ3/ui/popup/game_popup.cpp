@@ -98,7 +98,7 @@ void game_popup_center_on_city(GamePopup*, const char* number) {
 	IdList* cities = &the_city_list();
 	MainScreen* screen = &the_main_screen();
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* city(civ3::cast<City*>(cities->object(id)));
+		City* city(static_cast<City*>(cities->object(id)));
 		if (!city || city->name.view() != wanted) continue;
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint16_t>(city->y) +

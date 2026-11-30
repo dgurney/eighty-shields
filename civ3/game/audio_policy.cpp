@@ -156,7 +156,7 @@ CIV3_GLOBAL_INIT(interface_filenames, interface_sound_filenames, ::civ3::FixedSt
 	"Sounds\\MiniMap.wav\0\0"
 	"Sounds\\ButtonCancelX .wav\0\0\0"
 	"Sounds\\Button OK.wav\0\0\0");
-CIV3_GLOBAL_INIT(menu_music_name, menu_music_filename, int8_t*, civ3::cast<int8_t*>(source_literals::str_menu_music_filename_text.ptr()));
+CIV3_GLOBAL_INIT(menu_music_name, menu_music_filename, int8_t*, reinterpret_cast<int8_t*>(const_cast<char*>(source_literals::str_menu_music_filename_text.ptr())));
 CIV3_GLOBAL(unit_sounds, unit_sounds, civ3::SoundProxy[5]);
 CIV3_GLOBAL(current_unit_sound, current_unit_sound, uint32_t);
 CIV3_GLOBAL(ok_click_pitch, ok_click_pitch, int32_t);
@@ -168,7 +168,7 @@ char* resolve_sound(const char* name, bool fatal) {
 void stop_map_music() {
 	if (SoundProxy* music = civ3::map_music(); music) {
 		civ3::engine::sound_mixer_remove(&the_sound_wave_manager(), music);
-		civ3::engine::sound_playlist_clear(civ3::cast<SoundPlaylist*>(music));
+		civ3::engine::sound_playlist_clear(static_cast<SoundPlaylist*>(music));
 		civ3::engine::sound_object_delete(music);
 	}
 	civ3::map_music() = 0;
@@ -184,12 +184,12 @@ uint32_t civ3::game::map_music_custom(bool cd, const char* prefix) {
 	civ3::FixedString<sizeof("sounds\\build\\") - 1 + 0x104> path{};
 	line[0] = 0;
 	path[0] = 0;
-	const char* const file = civ3::cast<const char*>(resolve_sound(::source_literals::str_music_list.ptr(), false));
+	const char* const file = static_cast<const char*>(resolve_sound(::source_literals::str_music_list.ptr(), false));
 	if (crt::_access(file, 4) == -1) return 0;
 	CrtFile* const stream = crt::fopen(file, ::source_literals::str_read.ptr());
 	if (stream) {
 		while (!crt::at_eof(stream)) {
-			if (!crt::fgets(civ3::cast<char*>(line.ptr()), line.capacity, stream)) continue;
+			if (!crt::fgets(line.ptr(), line.capacity, stream)) continue;
 			engine::string_strip_newline(line.ptr());
 			engine::string_trim(line.ptr());
 			if (!line[0]) continue;
@@ -197,8 +197,8 @@ uint32_t civ3::game::map_music_custom(bool cd, const char* prefix) {
 			const std::string track_name = std::string(prefix ? civ3::cstr::view(prefix) : std::string_view()) +
 				"sounds\\build\\" + std::string(line.view());
 			path.assign(track_name.c_str());
-			char* const track = cd ? civ3::cast<char*>(path.ptr()) : resolve_sound(path.ptr(), true);
-			engine::sound_playlist_add(civ3::cast<SoundPlaylist*>(civ3::map_music()), track);
+			char* const track = cd ? path.ptr() : resolve_sound(path.ptr(), true);
+			engine::sound_playlist_add(static_cast<SoundPlaylist*>(civ3::map_music()), track);
 		}
 	}
 	// The original leaves this stream open, including its successful path.
@@ -241,7 +241,7 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 		const auto add_track = [&](const std::string& name) {
 			path_storage.assign(name);
 			char* const file = resolve_sound(path_storage.ptr(), true);
-			engine::sound_playlist_add(civ3::cast<SoundPlaylist*>(civ3::map_music()), file);
+			engine::sound_playlist_add(static_cast<SoundPlaylist*>(civ3::map_music()), file);
 		};
 		uint32_t order = 0;
 		for (int32_t i = 0; i < introductions; ++i)
@@ -254,7 +254,7 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 		}
 	}
 	if (SoundProxy* music = civ3::map_music(); music) {
-		civ3::cast<SoundPlaylist*>(music)->queue_track(0);
+		static_cast<SoundPlaylist*>(music)->queue_track(0);
 		result = engine::sound_mixer_add(&the_sound_wave_manager(), 0, music);
 	}
 	previous_music_track() = -1;
@@ -289,7 +289,7 @@ uint32_t civ3::game::map_music_next_track() {
 	SoundProxy* previous = last_playlist();
 	if (previous && !previous->is_playing()) {
 		civ3::engine::sound_mixer_remove(&the_sound_wave_manager(), previous);
-		civ3::engine::sound_playlist_clear(civ3::cast<SoundPlaylist*>(previous));
+		civ3::engine::sound_playlist_clear(static_cast<SoundPlaylist*>(previous));
 		civ3::engine::sound_object_delete(previous);
 		last_playlist() = 0;
 	}
@@ -302,10 +302,10 @@ uint32_t civ3::game::map_music_next_track() {
 	const int32_t intro = static_cast<int32_t>(music_introductions());
 	if (custom < 1) {
 		const int32_t next = track + 1 == intro + 5 ? intro : track + 1;
-		if (civ3::cast<SoundPlaylist*>(music)->queue_track(static_cast<uint32_t>(next))) return 0;
+		if (static_cast<SoundPlaylist*>(music)->queue_track(static_cast<uint32_t>(next))) return 0;
 	} else {
 		const uint32_t next = custom_music_next();
-		if (civ3::cast<SoundPlaylist*>(music)->queue_track(next)) return 0;
+		if (static_cast<SoundPlaylist*>(music)->queue_track(next)) return 0;
 		custom_music_next() = next + 1 == static_cast<uint32_t>(custom) ? 0 : next + 1;
 	}
 	if (custom < 1) {
@@ -323,7 +323,7 @@ uint32_t civ3::game::map_music_next_track() {
 // with a custom track list.
 uint32_t civ3::game::map_music_poll() {
 	SoundProxy* music = civ3::map_music();
-	if (!music || civ3::cast<SoundPlaylist*>(music)->is_busy()) return 0;
+	if (!music || static_cast<SoundPlaylist*>(music)->is_busy()) return 0;
 	if (static_cast<int32_t>(custom_music_tracks()) < 1) {
 		const int32_t count = static_cast<int32_t>(music_introductions());
 		if (count <= static_cast<int32_t>(previous_music_track()) && count > 0)
@@ -359,7 +359,7 @@ uint32_t civ3::game::interface_sound_load(uint16_t*) {
 	};
 	for (const File file : files) {
 		SoundProxy* sound = &civ3::interface_sounds()[static_cast<int32_t>(file.sound)];
-		char* const path = resolve_sound(civ3::cast<const char*>(interface_filenames().ptr()) + static_cast<int32_t>(file.filename), true);
+		char* const path = resolve_sound(static_cast<const char*>(interface_filenames().ptr()) + static_cast<int32_t>(file.filename), true);
 		civ3::engine::sound_wave_open(sound, path, 0);
 		civ3::engine::sound_stream_set_volume(sound, volume);
 		// The original cross-registers the two added voices. Keep the
@@ -406,7 +406,7 @@ uint32_t civ3::game::sound_set_up(uint16_t* system) {
 	civ3::engine::window_system().button_hover = code_of<&button_hover_sound_play>();
 	civ3::game::main_menu_music();
 	civ3::game::interface_sound_load(system);
-	char* const menu = resolve_sound(civ3::cast<const char*>(menu_music_name()), true);
+	char* const menu = resolve_sound(reinterpret_cast<const char*>(menu_music_name()), true);
 	civ3::engine::sound_wave_open(&civ3::menu_music(), menu, 0x506);
 	civ3::engine::sound_mixer_add(&the_sound_wave_manager(), 0, &civ3::menu_music());
 	char* const credits = resolve_sound(::source_literals::credits_music_filename.ptr(), true);

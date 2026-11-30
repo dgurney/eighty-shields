@@ -51,7 +51,7 @@ using civ3::DataIO;
 // Resolve the fields relative to that block's first member.
 template <class V>
 bool transfer_block(DataIO* io, const civ3::SavedRange<V>& range, uint8_t* payload, uint32_t count, bool writing) {
-	V* owner = civ3::cast<V*>(io->block_begin - static_cast<int32_t>(range.native_first));
+	V* owner = reinterpret_cast<V*>(io->block_begin - static_cast<int32_t>(range.native_first));
 	if (writing) std::memset(payload, 0, count);
 	civ3::detail::visit_saved_fields(*owner, range.first, range.first + count, payload,
 		[writing](uint8_t* field, uint8_t* file, uint32_t size) {
@@ -92,7 +92,7 @@ bool transfer_object_fields(DataIO* io, uint8_t* payload, uint32_t count, bool w
 	    table != CIV3_VTABLE(radar_tower_vtable) && table != CIV3_VTABLE(victory_location_vtable)) return false;
 	// Placement writes full dwords. In particular, victory_location_construct
 	// (0x005dbce0) initializes the holder to dword -1.
-	civ3::MapBuilding* building = civ3::cast<civ3::MapBuilding*>(io);
+	civ3::MapBuilding* building = static_cast<civ3::MapBuilding*>(io);
 	const civ3::SavedFields fields(payload, count, writing);
 	fields.scalar(0, building->id);
 	fields.scalar(4, building->x_word);
@@ -139,9 +139,9 @@ void civ3::engine::dataio_destruct(DataIO* io) { io->DataIO::~DataIO(); }
 uint32_t civ3::engine::dataio_set_block(DataIO* io, void* first, void* end, uint32_t last_size) {
 	void* const begin = first, *last = end;
 	if (!begin || !last || !last_size || civ3::above_signed(begin, last)) return 1;
-	io->block_end = civ3::cast<uint8_t*>(last);
-	io->block_begin = civ3::cast<uint8_t*>(begin);
-	io->size = static_cast<int32_t>(static_cast<uint32_t>(civ3::cast<uint8_t*>(last) - civ3::cast<uint8_t*>(begin)) + last_size);
+	io->block_end = static_cast<uint8_t*>(last);
+	io->block_begin = static_cast<uint8_t*>(begin);
+	io->size = static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint8_t*>(last) - static_cast<uint8_t*>(begin)) + last_size);
 	return 0;
 }
 // serialize(write, bytes): the record written at `bytes` if the low byte of
@@ -222,7 +222,7 @@ uint32_t civ3::engine::dataio_fail(DataIO* io, uint32_t has_code, uint32_t code)
 	const char* const format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr()
 	                        : error == DataIO::out_of_sync ? ::source_literals::str_out_of_sync.ptr()
 	                                                       : ::source_literals::str_system_error.ptr();
-	civ3::crt::format(civ3::cast<char*>(text), format, civ3::crt::string_arg(pointer_from_host<const char>(name)));
+	civ3::crt::format(static_cast<char*>(text), format, civ3::crt::string_arg(pointer_from_host<const char>(name)));
 	io->last_error = static_cast<int32_t>(error);
 	return static_cast<uint32_t>(platform::dialog::message(civ3::host_text(text), civ3::host_text(::source_literals::str_dataio_error.ptr())));
 }

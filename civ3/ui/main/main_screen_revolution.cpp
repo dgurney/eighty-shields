@@ -103,7 +103,7 @@ void main_screen_confirm_revolution(MainScreen* screen) {
 	Popup* popup{civ3::ui::get_popup_form()};
 	Scenario* scenario = &the_scenario();
 	if (scenario->transition_government == player(who())->government) {
-		engine::text_param_string(0, civ3::cast<const char*>(players::civ_noun(player(who()))), -1, -1);
+		engine::text_param_string(0, static_cast<const char*>(players::civ_noun(player(who()))), -1, -1);
 		const uint32_t flag = popup_flag();
 		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::source_literals::str_already_revolting.ptr(), static_cast<int32_t>(none), nullptr, flag, nullptr);
 		civ3::ui::popup_show(popup, 0, 0);

@@ -409,7 +409,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 		case 'Z': {
 			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
 			// the buffer).
-			CountedString* counted = civ3::cast<CountedString*>(args.pointer());
+			CountedString* counted = static_cast<CountedString*>(args.pointer());
 			const char* const s = counted ? counted->buffer : 0;
 			if (!s) {
 				text = civ3::raw_bytes(null_string());

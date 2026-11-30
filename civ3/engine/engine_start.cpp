@@ -53,10 +53,10 @@ enum Flag : uint32_t {
 uint32_t civ3::engine::engine_start(const char* path, const char* title, uint32_t flags, uint32_t resource) {
 	engine_start_flags() = flags;
 	civ3::engine::WindowGraphics* jgl = civ3::engine::engine_load_jgl(path);
-	civ3::the_jgl() = civ3::cast<civ3::JglObject*>(jgl);
+	civ3::the_jgl() = static_cast<civ3::JglObject*>(jgl);
 	if (!jgl) return 0x19;
 	if (flags & jgl_window) {
-		const uint32_t result = jgl->initialize(&civ3::engine::window_event_sink(), title, civ3::cast<jgl::EngineSurface*>(&civ3::engine::screen_surface()), resource);
+		const uint32_t result = jgl->initialize(&civ3::engine::window_event_sink(), title, &civ3::engine::screen_surface(), resource);
 		if (result) {
 			civ3::engine::engine_shutdown();
 			return result;

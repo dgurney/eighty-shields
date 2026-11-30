@@ -33,7 +33,7 @@ bool type_has(Unit* u, uint32_t ability) {
 }
 // A unit's art has the animation of a kind.
 bool art_has(Unit* u, int32_t kind) {
-	return static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::cast<civ3::UnitTypeArt*>(u->animation.info), static_cast<uint32_t>(kind))) != 0;
+	return static_cast<uint8_t>(civ3::engine::unit_type_art_has(static_cast<civ3::UnitTypeArt*>(u->animation.info), static_cast<uint32_t>(kind))) != 0;
 }
 void set_moving(Unit* u, bool moving) { civ3::game::unit_set_moving(u, static_cast<uint8_t>(moving)); }
 
@@ -175,7 +175,7 @@ void animate_end(Fighter* f, Unit* u) {
 	Animation* a = &u->animation;
 	animations::set_target(a, x, y);
 	a->direction = f->defence_direction;
-	if (!shows_battle(f, u, civ3::cast<Unit*>(f->defender), true)) {
+	if (!shows_battle(f, u, static_cast<Unit*>(f->defender), true)) {
 		civ3::engine::animation_set_position(a, x, y);
 		civ3::game::the_interface().run_animations();
 		return;

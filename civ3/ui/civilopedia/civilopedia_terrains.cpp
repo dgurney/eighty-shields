@@ -73,7 +73,7 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 		e->key.assign(static_cast<biq::Terrain*>(self->record_at)->civilopedia_entry.view());
 		e->key[0x3f] = 0;
 	} else {
-		biq::Terrain* record(civ3::cast<biq::Terrain*>(crt::operator_new(sizeof(biq::Terrain))));
+		biq::Terrain* record(static_cast<biq::Terrain*>(crt::operator_new(sizeof(biq::Terrain))));
 		self->record_at = record ? civ3::game::terrain_construct(record) : nullptr;
 		const auto own = [&] { return static_cast<biq::Terrain*>(self->record_at); };
 		switch (static_cast<int32_t>(static_cast<uint32_t>(e->record) - static_cast<uint32_t>(civ3::the_scenario().terrain_count))) {
@@ -162,7 +162,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
 	}
 	biq::Terrain* terrain = static_cast<biq::Terrain*>(self->record_at);
 	const auto set_heading_font = [&] {
-		civ3::engine::surface_set_font(page.surface, civ3::cast<civ3::DrawingFont*>(page.font(heading_font)), nullptr, nullptr, nullptr);
+		civ3::engine::surface_set_font(page.surface, page.font(heading_font), nullptr, nullptr, nullptr);
 	};
 	const auto format = [&](const char* format, uint32_t value) {
 		civ3::temp_str()[0] = 0;
@@ -244,15 +244,15 @@ void civilopedia_terrain_icon(CivilopediaMadeEntry* self, int32_t x, int32_t y, 
 	Sprite cut_storage{};
 	Sprite* cut = &cut_storage;
 	civ3::engine::surface_construct(picture);
-	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(cut));
+	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(cut));
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
 	cut_whole(picture, cut, e->small_picture[0] ? e->small_picture.ptr() : ::civ3::source_literals::str_concepts_small.ptr());
-	civ3::engine::sprite_draw(civ3::cast<civ3::Sprite*>(cut), window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	civ3::engine::surface_release(picture);
-	civ3::engine::sprite_release(civ3::cast<civ3::Sprite*>(cut));
+	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(cut));
 	end_sprite(cut);
 	civ3::engine::surface_destruct(picture);
 }

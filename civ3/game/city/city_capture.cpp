@@ -318,7 +318,7 @@ bool capture_city(Player* p, City* city, Unit* u, bool involuntary, bool convert
 	}
 
 	if (civ3::net::is_multiplayer()) {
-		City* listed(civ3::cast<City*>(id_list::object(&the_city_list(), city->id)));
+		City* listed(static_cast<City*>(id_list::object(&the_city_list(), city->id)));
 		if (listed) mp_city_flags()[listed->id] = 1;
 		net::forget_city(&the_mp_object(), city->id);
 	}
@@ -786,7 +786,7 @@ void capture_citizens(City* city, int32_t taker, int32_t loser, bool involuntary
 	int32_t resisting = 0;
 	IdList* zs = &city->citizens;
 	for (int32_t i = 0; i <= zs->last; ++i) {
-		Citizen* z{civ3::cast<Citizen*>(zs->object(i))};
+		Citizen* z{static_cast<Citizen*>(zs->object(i))};
 		if (!z) continue;
 		citizens::set_owner(z, taker);
 		if (involuntary) {

@@ -46,7 +46,7 @@ uint32_t make(Sprite* s, const uint8_t* from, uint32_t width, uint32_t height, i
 	s->height = static_cast<int32_t>(height);
 	s->bits = bits;
 	s->bytes = static_cast<int32_t>(bytes);
-	uint8_t* const pixels = civ3::cast<uint8_t*>(jgl::crt::malloc(bytes));
+	uint8_t* const pixels = static_cast<uint8_t*>(jgl::crt::malloc(bytes));
 	s->pixels = pixels;
 	if (!pixels) return out_of_memory;
 	sprite_pixels() += counted;
@@ -136,7 +136,7 @@ Sprite* jgl::sprite::copy(Sprite* self, Sprite* from) {
 	s->bits = from->bits;
 	const uint32_t bytes = static_cast<uint32_t>(from->bytes);
 	s->bytes = from->bytes;
-	uint8_t* const pixels = civ3::cast<uint8_t*>(jgl::crt::malloc(bytes));
+	uint8_t* const pixels = static_cast<uint8_t*>(jgl::crt::malloc(bytes));
 	s->pixels = pixels;
 	civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(from->pixels), bytes);
 	return s;
@@ -182,7 +182,7 @@ int32_t jgl::sprite::set_key(Sprite* self, int32_t key) {
 	self->key = static_cast<int32_t>(key);
 	return key;
 }
-uint8_t* jgl::sprite::pixel_data(Sprite* self) { return civ3::cast<uint8_t*>(self->pixels); }
+uint8_t* jgl::sprite::pixel_data(Sprite* self) { return static_cast<uint8_t*>(self->pixels); }
 int32_t jgl::sprite::bit_depth(Sprite* self) { return self->bits; }
 int32_t jgl::sprite::pitch(Sprite* self) { return self->pitch; }
 int32_t jgl::sprite::width(Sprite* self) { return self->width; }

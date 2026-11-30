@@ -90,7 +90,7 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 		engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	};
 	const auto new_sprite = [&] {
-		Sprite* at(civ3::cast<Sprite*>(crt::operator_new(sprite_size)));
+		Sprite* at(static_cast<Sprite*>(crt::operator_new(sprite_size)));
 		return at ? civ3::engine::sprite_construct(at) : nullptr;
 	};
 	civ3::engine::surface_construct(surface);
@@ -239,7 +239,7 @@ int32_t wonder_movie_idle(WonderSplash* self) {
 void wonder_movie_mouse_move(WonderSplash* self, int32_t x, int32_t y) {
 	if (in_movie(self, x, y)) {
 		if (!(the_game().preferences & 0x80000) || self->city_cursor_set) return;
-		engine::window_set_cursor_image(self, civ3::cast<Sprite*>(&the_city_cursor()), city_cursor_x(), city_cursor_y());
+		engine::window_set_cursor_image(self, &the_city_cursor(), city_cursor_x(), city_cursor_y());
 		self->city_cursor_set = 1;
 		return;
 	}

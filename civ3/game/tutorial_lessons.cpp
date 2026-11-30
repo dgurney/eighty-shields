@@ -246,8 +246,8 @@ bool city_site_lesson(Tutorial* self, Unit* u) {
 	int32_t given = 0;
 	for (int32_t k = Tutorial::good_city_site; k < Tutorial::good_city_site + 5; ++k) given += self->given[k];
 	if (given >= 2) return false;
-	civ3::ai::city_site_value(&the_game(), u->x, u->y, u->owner, false, civ3::cast<int32_t*>(site));
-	const int32_t lesson = city_site_kind(self, civ3::cast<int32_t*>(site), &other);
+	civ3::ai::city_site_value(&the_game(), u->x, u->y, u->owner, false, static_cast<int32_t*>(site));
+	const int32_t lesson = city_site_kind(self, static_cast<int32_t*>(site), &other);
 	if (lesson >= 22) return false;
 	if (lesson == Tutorial::good_city_site + 3) param(0, lake_text(self, u));
 	show(self, lesson, true);

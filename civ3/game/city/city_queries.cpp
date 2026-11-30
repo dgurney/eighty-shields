@@ -656,7 +656,7 @@ int32_t air_defence(City* city) {
 bool reaches_capital(City* city) {
 	const int32_t capital = civ3::player(city->owner)->capital;
 	if (capital == -1) return false;
-	City* cap{civ3::cast<City*>(the_city_list().object(capital))};
+	City* cap{static_cast<City*>(the_city_list().object(capital))};
 	return trade_net::connected(&civ3::the_trade_net(), city, cap, int32_t{city->owner});
 }
 
@@ -747,7 +747,7 @@ int32_t building_defence_bonus_at(int32_t x, int32_t y, int32_t player) {
 	bool of_tile = true;
 	if (in_bounds(&the_map(), x, y)) {
 		const auto id = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_city());
-		City* city(civ3::cast<City*>(id_list::object(&the_city_list(), int32_t{id})));
+		City* city(static_cast<City*>(id_list::object(&the_city_list(), int32_t{id})));
 		if (city) {
 			of_tile = false;
 			if (cities::resisting_citizens(city, -1) <= 0) {

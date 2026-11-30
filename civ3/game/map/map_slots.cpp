@@ -50,7 +50,7 @@ bool allocate_tiles(Map* map, uint32_t count) {
 	map->tile_count = n;
 	map->unknown_160 = static_cast<int32_t>(engine::integer_square_root(static_cast<int32_t>(n)));
 	if (!map->tile_count) return false;
-	map->tiles = civ3::cast<Tile**>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * sizeof(Tile*)));
+	map->tiles = static_cast<Tile**>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * sizeof(Tile*)));
 	const bool made = static_cast<uint8_t>(map->make_tiles(map->tiles)) != 0;
 	if (!made) map->free_tiles();
 	return made;
@@ -97,7 +97,7 @@ bool make_tiles(Map* map, Tile** tiles) {
 	if (failed) return false;
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
 		Tile* made = nullptr;
-		if (Tile* block{civ3::cast<Tile*>(crt::operator_new(sizeof(Tile)))}) {
+		if (Tile* block{static_cast<Tile*>(crt::operator_new(sizeof(Tile)))}) {
 			made = new (block) Tile;
 		}
 		failed |= !made;
@@ -112,7 +112,7 @@ uint32_t base_make_tiles(Map* map, Tile** tiles) {
 	if (!failed) {
 		for (uint32_t i = 0; i < map->tile_count; ++i) {
 			Tile* made = nullptr;
-			if (Tile* block{civ3::cast<Tile*>(crt::operator_new(sizeof(Tile)))})
+			if (Tile* block{static_cast<Tile*>(crt::operator_new(sizeof(Tile)))})
 				made = static_cast<Tile*>(new (block) TileBase);
 			tiles[i] = made;
 			failed |= !made;
@@ -131,7 +131,7 @@ uint8_t base_prepare_generation(Map* map) {
 		map->resource_counts = nullptr;
 	}
 	if (goods) {
-		map->resource_counts = civ3::cast<int32_t*>(crt::operator_new(goods * 4));
+		map->resource_counts = static_cast<int32_t*>(crt::operator_new(goods * 4));
 		for (uint32_t k = 0; k < goods; ++k) map->resource_counts[k] = 0;
 	}
 	const auto made = static_cast<uint8_t>(map->allocate_tiles_for_size());
@@ -159,7 +159,7 @@ void alloc_resource_counts(Map* map) {
 		crt::operator_delete(map->resource_counts);
 		map->resource_counts = nullptr;
 	}
-	if (goods) map->resource_counts = civ3::cast<int32_t*>(crt::operator_new(goods * 4));
+	if (goods) map->resource_counts = static_cast<int32_t*>(crt::operator_new(goods * 4));
 	for (uint32_t k = 0; k < goods; ++k) map->resource_counts[k] = 0;
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
 		Tile* t = map->tile_unchecked(static_cast<int32_t>(i));

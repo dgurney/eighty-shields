@@ -61,7 +61,7 @@ void empty_list(TripleList* list) {
 		TripleNode* item = node;
 		TripleNode* next = item->next;
 		item->delete_with(1);
-		node = civ3::cast<TripleNode*>(next);
+		node = static_cast<TripleNode*>(next);
 	}
 	list->head = nullptr;
 	list->tail = nullptr;
@@ -72,7 +72,7 @@ void empty_list(UnitIdList* list) {
 		UnitIdNode* item = node;
 		UnitIdNode* next = item->next;
 		item->delete_with(1);
-		node = civ3::cast<UnitIdNode*>(next);
+		node = static_cast<UnitIdNode*>(next);
 	}
 	list->first = 0;
 	list->last = 0;
@@ -90,7 +90,7 @@ void destruct(MpObject* self) {
 	}
 	empty_list(&self->attacks);
 	queue_destruct(&self->queue);
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(self));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(self));
 }
 
 MpObject* delete_object(MpObject* self, uint32_t flags) {
@@ -102,7 +102,7 @@ MpObject* delete_object(MpObject* self, uint32_t flags) {
 int32_t read(MpObject* self, CrtFile* file) {
 	// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 	constexpr int32_t unkept_type = 2;
-	const int32_t result = static_cast<int32_t>(civ3::engine::dataio_read(civ3::cast<civ3::DataIO*>(self), file));
+	const int32_t result = static_cast<int32_t>(civ3::engine::dataio_read(static_cast<civ3::DataIO*>(self), file));
 	if (self->game_type == unkept_type) self->game_type = 0;
 	return result;
 }

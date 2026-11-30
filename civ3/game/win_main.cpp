@@ -196,18 +196,18 @@ void civ3::unit_art::init_lists() {
 	art_unread()[1] = 5;
 	// The palettes' list has room for 0xaf entries, and the sheets' starts empty.
 	if (!civ3::unit_art_palettes()) {
-		DwordList* list = civ3::cast<DwordList*>(crt::operator_new(sizeof(DwordList)));
+		DwordList* list = static_cast<DwordList*>(crt::operator_new(sizeof(DwordList)));
 		if (list) {
 			new (list) UnitArtPalettes;
 			list->array = 0;
-			list->array = civ3::cast<Word*>(crt::operator_new(0xaf * sizeof(Word)));
+			list->array = static_cast<Word*>(crt::operator_new(0xaf * sizeof(Word)));
 			list->capacity = 0xaf;
 			list->count = 0;
 		}
 		civ3::unit_art_palettes() = list;
 	}
 	if (!civ3::unit_art_sheets()) {
-		DwordList* list = civ3::cast<DwordList*>(crt::operator_new(sizeof(DwordList)));
+		DwordList* list = static_cast<DwordList*>(crt::operator_new(sizeof(DwordList)));
 		if (list) {
 			new (list) UnitArtSheets;
 			list->array = 0;
@@ -221,7 +221,7 @@ void civ3::unit_art::init_lists() {
 }
 
 void civ3::unit_art::build_dim_tables() {
-	civ3::resource_shade() = civ3::cast<uint16_t*>(crt::operator_new(dim_tables * shade_table_size * sizeof(uint16_t)));
+	civ3::resource_shade() = static_cast<uint16_t*>(crt::operator_new(dim_tables * shade_table_size * sizeof(uint16_t)));
 	for (uint32_t t = 0; t < dim_tables; ++t) {
 		// Each step of 8 of a component scaled by (4 + t) / 8. The original
 		// asks jgl's IsRGB565 (slot 0xb4) for each index and value, which
@@ -265,7 +265,7 @@ int32_t civ3::win_main() {
 	// copy holds the lock. Another copy holding it ends this one.
 	if (!platform::process::acquire_instance_lock(::source_literals::str_instance_mutex.get())) return 0;
 	civ3::instance_mutex() = 1;
-	civ3::crt::_chmod(civ3::cast<const char*>(::civ3::source_literals::str_conquests_biq.ptr()), 0x100);
+	civ3::crt::_chmod(::civ3::source_literals::str_conquests_biq.ptr(), 0x100);
 	civ3::crt::_chmod(::civ3::image_strings::conquests_mb_path(), 0x100);
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
 	// filling 0x00b42998) and ignores its result. The only reader of what it
@@ -288,7 +288,7 @@ int32_t civ3::win_main() {
 	civ3::ai_patrol() = pref(::source_literals::str_no_ai_patrol.ptr(), 1) == 0;
 	civ3::flavors::read_prefs();
 	civ3::engine::debug_trace();
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_voice_quality.ptr()), static_cast<uint32_t>(pref(::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
+	prefs::write_int(::civ3::source_literals::str_voice_quality.ptr(), static_cast<uint32_t>(pref(::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
 	Size size{1024, 768};
 	if (keep_res) {
 		if (mode) {

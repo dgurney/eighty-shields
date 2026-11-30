@@ -242,7 +242,7 @@ void leave_tile(Unit* u, Tile* t) {
 
 // The city whose area a tile is in, or none.
 City* area_city(Tile* t) {
-	return civ3::cast<City*>(civ3::the_city_list().object(t->city_area));
+	return static_cast<City*>(civ3::the_city_list().object(t->city_area));
 }
 bool is_enemy(City* city, Unit* u) {
 	return static_cast<uint8_t>(
@@ -553,7 +553,7 @@ void move(Unit* u, int32_t x, int32_t y) {
 	}
 	police(u, u->x, u->y);
 	if (tile::has_colony(to)) {
-		MapBuilding* colony{civ3::cast<MapBuilding*>(civ3::the_colony_list().object(building_id(to)))};
+		MapBuilding* colony{static_cast<MapBuilding*>(civ3::the_colony_list().object(building_id(to)))};
 		if (colony && u->owner != colony->owner) {
 			civ3::players::count_aggression(civ3::player(u->owner), static_cast<int32_t>(colony->owner), static_cast<int32_t>(aggression_taken));
 			if (colony->owner == static_cast<uint32_t>(civ3::game::the_interface().screen_player())) {
@@ -587,7 +587,7 @@ void move(Unit* u, int32_t x, int32_t y) {
 		const int32_t owner = building_owner(at);
 		if (owner != u->owner) {
 			civ3::players::count_aggression(civ3::player(u->owner), owner, static_cast<int32_t>(aggression_taken));
-			MapBuilding* base = civ3::cast<MapBuilding*>(civ3::the_airbase_list().object(building_id(at)));
+			MapBuilding* base = static_cast<MapBuilding*>(civ3::the_airbase_list().object(building_id(at)));
 			if (base) {
 				auto& j = civ3::the_scenario().worker_jobs[airfield_job];
 				if (players::has_tech(civ3::player(u->owner), j.required_tech))
@@ -647,7 +647,7 @@ void move(Unit* u, int32_t x, int32_t y) {
 	if (u->captive_race != -1 && the_game().flags & return_the_flag) {
 		IdList* places = &civ3::the_victory_location_list();
 		for (int32_t k = 0; k <= places->last; ++k) {
-			MapBuilding* place(civ3::cast<MapBuilding*>(places->object(k)));
+			MapBuilding* place(static_cast<MapBuilding*>(places->object(k)));
 			if (!place || u->x != int32_t{place->x} ||
 			    u->y != int32_t{place->y})
 				continue;

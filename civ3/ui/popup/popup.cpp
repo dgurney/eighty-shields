@@ -45,17 +45,10 @@ namespace civ3::ui {
 
 namespace {
 
-// The virtual base of the choices' list (the class with a virtual base at
-// Popup::choices_at), from its vbtable's second entry.
-
 // The kinds of the choices' list at its 0x204 (its virtual base's), which
 // popup_add_choice tells apart: a list box's, and the kinds whose choices
 // are its text's lines.
 constexpr uint32_t kind_list_box = 2;
-// The flags in the choices' list's virtual base that the constructor sets
-// [guess: its text drawn and its lines kept].
-// The name list's fields that its add takes the item from: its text, its
-// alignment and a value.
 
 CIV3_GLOBAL(popup_depth, popup_depth, uint32_t);
 CIV3_GLOBAL(popup_last_place, popup_last_place, int32_t[2]);
@@ -94,13 +87,13 @@ char* list_next_name(NameList* l) {
 void button_text(Popup* self, int8_t*& text, int8_t* label, const char* builtin) {
 	const bool none = self->flags & Popup::no_texts;
 	if (!text && !none) {
-		const char* const from = label ? civ3::cast<const char*>(label) : builtin;
+		const char* const from = label ? reinterpret_cast<const char*>(label) : builtin;
 		const char* const source = from;
 		void* const block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
-		char* const copy = (civ3::cast<char*>(block));
+		char* const copy = (static_cast<char*>(block));
 		copy[0] = 0;
 		cstr::copy(copy, source);
-		text = civ3::cast<int8_t*>(block);
+		text = static_cast<int8_t*>(block);
 	} else if (text && none) {
 		crt::free(text);
 		text = nullptr;
@@ -119,7 +112,7 @@ void style_button(Popup* self, Button* b, Sprite** pictures) {
 				b->piece_sprites[kind][k] = self->button_art.piece_sprites[kind][k];
 		}
 	}
-	civ3::engine::surface_set_font(b, civ3::cast<civ3::DrawingFont*>(self->button_fonts[0]), civ3::cast<civ3::DrawingFont*>(self->button_fonts[1]), civ3::cast<civ3::DrawingFont*>(self->button_fonts[2]), nullptr);
+	civ3::engine::surface_set_font(b, static_cast<civ3::DrawingFont*>(self->button_fonts[0]), static_cast<civ3::DrawingFont*>(self->button_fonts[1]), static_cast<civ3::DrawingFont*>(self->button_fonts[2]), nullptr);
 	static_cast<::civ3::Window*>(b)->refresh();
 	Control* control = b;
 	const auto style = [&]<auto SetStyle>(uint32_t k) {
@@ -176,7 +169,7 @@ int32_t popup_add_text(Popup* self, const char* text, bool first) {
 	if (first) {
 		added = name_list_add_first(texts, static_cast<const char*>(t), 0, align, 0);
 	} else {
-		texts->name = civ3::cast<int8_t*>(t);
+		texts->name = reinterpret_cast<int8_t*>(const_cast<char*>(t));
 		texts->unknown_20 = align;
 		texts->tag = 0;
 		added = name_list_add(texts, 0);
@@ -343,14 +336,14 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 		self->layout_window();
 		int32_t width = window->frame_width;
 		if (self->picture) {
-			const auto pw = civ3::cast<Sprite*>(self->picture)->height;
+			const auto pw = static_cast<Sprite*>(self->picture)->height;
 			if (width < pw + 2 * window->frame_margin) width = pw + 2 * window->frame_margin;
 		}
 		rect->title_height = width;
 		rect->border = window->frame_top;
 		rect->bottom_border = window->frame_bottom;
 		if (!window->frame_top) style &= ~framed;
-		if (const uint32_t error = civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, self->width, self->height, civ3::cast<const char*>(self->title), style | popup_style_bit, parent, nullptr, rect))
+		if (const uint32_t error = civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, self->width, self->height, static_cast<const char*>(self->title), style | popup_style_bit, parent, nullptr, rect))
 			return static_cast<int32_t>(error);
 		Surface* surface = form;
 		for (uint32_t k = 0; k < 4; ++k) {
@@ -360,7 +353,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 			surface->shadow_dy[k] = self->shadow_dy[k];
 		}
 		civ3::engine::surface_set_font(surface, self->fonts[0], self->fonts[1], self->fonts[2], self->fonts[3]);
-		if (self->title) civ3::engine::window_set_title(static_cast<civ3::Window*>(self), civ3::cast<const char*>(self->title));
+		if (self->title) civ3::engine::window_set_title(static_cast<civ3::Window*>(self), static_cast<const char*>(self->title));
 		self->window_created();
 	}
 	// Its place: centred, from the right or bottom, or where it is asked to
@@ -459,13 +452,13 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 				bh = (*self->ok_pictures[0]).height;
 			}
 			Button* ok = &self->ok_button;
-			button_create(ok, civ3::cast<const char*>(self->ok_text), -1, bx, y, bw, bh, self, toggled);
+			button_create(ok, reinterpret_cast<const char*>(self->ok_text), -1, bx, y, bw, bh, self, toggled);
 			Sprite* pictures[3];
 			style_button(self, ok, own_pictures(self->ok_pictures, pictures));
 			int8_t* const tip = self->ok_tooltip ? self->ok_tooltip
 			                     : self->ok_text  ? self->ok_text
 			                                       : popup_ok_label();
-			button_set_tooltip(ok, civ3::cast<const char*>(tip));
+			button_set_tooltip(ok, reinterpret_cast<const char*>(tip));
 			static_cast<::civ3::Window*>(ok)->close();
 		}
 		int32_t bx = first_x;
@@ -495,13 +488,13 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 				bh = (*self->cancel_pictures[0]).height;
 			}
 			Button* cancel = &self->cancel_button;
-			button_create(cancel, civ3::cast<const char*>(self->cancel_text), -2, bx, y, bw, bh, self, toggled);
+			button_create(cancel, reinterpret_cast<const char*>(self->cancel_text), -2, bx, y, bw, bh, self, toggled);
 			Sprite* pictures[3];
 			style_button(self, cancel, own_pictures(self->cancel_pictures, pictures));
 			int8_t* const tip = self->cancel_tooltip ? self->cancel_tooltip
 			                     : self->cancel_text  ? self->cancel_text
 			                                           : popup_cancel_label();
-			button_set_tooltip(cancel, civ3::cast<const char*>(tip));
+			button_set_tooltip(cancel, reinterpret_cast<const char*>(tip));
 			static_cast<::civ3::Window*>(cancel)->close();
 		}
 	}

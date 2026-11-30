@@ -35,8 +35,8 @@ void message_log_add(MainGui* self, const char* text, int32_t x, int32_t y) {
 	const int32_t last = self->next_message - 1 < 0 ? 12 : self->next_message - 1;
 	char* const previous = self->messages[last].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t a = (*civ3::cast<uint8_t*>((previous + static_cast<int32_t>(k))));
-		if (a != (*civ3::cast<uint8_t*>((text + static_cast<int32_t>(k))))) break;
+		const uint8_t a = (*reinterpret_cast<uint8_t*>((previous + static_cast<int32_t>(k))));
+		if (a != (*reinterpret_cast<uint8_t*>(const_cast<char*>((text + static_cast<int32_t>(k)))))) break;
 		if (!a) return;
 	}
 	for (uint32_t k = messages_kept - 1; k > 0; --k) {
@@ -58,8 +58,8 @@ void message_log_add(MainGui* self, const char* text, int32_t x, int32_t y) {
 void message_log_add_chat(MainGui* self, const char* text, int32_t player) {
 	char* const to = self->messages[self->next_message].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t b = (*civ3::cast<uint8_t*>((text + static_cast<int32_t>(k))));
-		(*civ3::cast<uint8_t*>((to + static_cast<int32_t>(k)))) = b;
+		const uint8_t b = (*reinterpret_cast<uint8_t*>(const_cast<char*>((text + static_cast<int32_t>(k)))));
+		(*reinterpret_cast<uint8_t*>((to + static_cast<int32_t>(k)))) = b;
 		if (!b) break;
 	}
 	self->message_from[self->next_message] = player;

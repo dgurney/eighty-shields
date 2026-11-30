@@ -32,7 +32,7 @@ using civ3::Window;
 // A new object of the class, or none if its heap allocation fails.
 template <class Object, auto Construct>
 Object* make() {
-	Object* object = civ3::cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
+	Object* object = static_cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
 	return object ? Construct(object) : object;
 }
 
@@ -110,7 +110,7 @@ uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32
 	} else {
 		w->style |= Window::child;
 	}
-	UiRect* area = civ3::cast<UiRect*>(&w->area_left), *outer(civ3::cast<UiRect*>(&w->left));
+	UiRect* area = reinterpret_cast<UiRect*>(&w->area_left), *outer(reinterpret_cast<UiRect*>(&w->left));
 	auto put = [](UiRect* rect, int32_t l, int32_t t, int32_t r, int32_t b) {
 		rect->left = l;
 		rect->top = t;

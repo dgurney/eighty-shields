@@ -119,8 +119,8 @@ void add_start_location(Scenario* s, biq::StartLocation* from) {
 	// The array follows its count, the dword its block begins with.
 	uint8_t* array = nullptr;
 	if (void* const block = crt::operator_new(static_cast<uint32_t>(n) * size + header)) {
-		civ3::cast<crt::ArrayHeader*>(civ3::cast<crt::ArrayHeader*>(block))->count = n;
-		array = civ3::cast<uint8_t*>(block) + static_cast<int32_t>(header);
+		(static_cast<crt::ArrayHeader*>(block))->count = n;
+		array = static_cast<uint8_t*>(block) + static_cast<int32_t>(header);
 		crt::eh_vector_constructor_iterator(array, size, n, code_of<&game::biq_start_location_construct>(), code_of<&engine::biq_record_destruct>().as<void(void*)>());
 	}
 	for (int32_t i = 0; i < s->start_location_count; ++i)
@@ -132,7 +132,7 @@ void add_start_location(Scenario* s, biq::StartLocation* from) {
 		s->start_locations = nullptr;
 	}
 	std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(s->start_location_count) * size, civ3::raw_bytes(from), size);
-	s->start_locations = civ3::cast<biq::StartLocation*>(array);
+	s->start_locations = reinterpret_cast<biq::StartLocation*>(array);
 	s->start_location_count += 1;
 }
 

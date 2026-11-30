@@ -49,7 +49,7 @@ constexpr Job road{3, 5, 0}, railroad{4, 6, 0xd}, fortress{2, 4, 0}, barricade{0
 
 uint8_t main_screen_issue_command(MainScreen* self, uint32_t command, Unit* u) {
 	if (!u) {
-		u = civ3::cast<Unit*>(self->current_unit_holder.current_unit);
+		u = static_cast<Unit*>(self->current_unit_holder.current_unit);
 		if (!u) return 1;
 	}
 	if (civ3::net::is_multiplayer() &&
@@ -315,7 +315,7 @@ void main_screen_upgrade_all_units(MainScreen* self, int32_t type) {
 	engine::text_param_string(0, name, -1, -1);
 	engine::text_param_int(0, count);
 	engine::text_param_int(1, static_cast<int32_t>(cost));
-	popup->set_script_text(civ3::cast<const char*>(script_path().ptr()), source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
+	popup->set_script_text(static_cast<const char*>(script_path().ptr()), source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
 	if (!static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 		each([&](Unit* u) {
 			if (u == self->current_unit_holder.current_unit && !static_cast<uint8_t>(civ3::net::is_multiplayer()))

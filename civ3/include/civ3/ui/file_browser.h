@@ -48,7 +48,7 @@ struct FileBrowser {
 	CIV3_FIELDS(vtable, flags, folder, opened_in, path, name, file, extension_count, extensions, start_folder,
 	            state, window, sprite, list_rect, field_rect, ok_button, cancel_button, field, list, list_window)
 
-	static const uint32_t sprite_at, ok_at, cancel_at, field_at, extension_size;
+	static const uint32_t extension_size;
 
 	enum Flag : uint32_t {
 		own_icons = 0x1,               // load icons from jackal.pcx
@@ -69,10 +69,6 @@ struct FileBrowser {
 		return extensions.ptr() + static_cast<int32_t>(extension_size * k);
 	}
 };
-inline constexpr uint32_t FileBrowser::sprite_at = offsetof(FileBrowser, sprite);
-inline constexpr uint32_t FileBrowser::ok_at = offsetof(FileBrowser, ok_button);
-inline constexpr uint32_t FileBrowser::cancel_at = offsetof(FileBrowser, cancel_button);
-inline constexpr uint32_t FileBrowser::field_at = offsetof(FileBrowser, field);
 inline constexpr uint32_t FileBrowser::extension_size = 5;
 
 namespace ui {

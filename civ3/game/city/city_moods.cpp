@@ -63,7 +63,7 @@ void set_base_moods(City* city) {
 	IdList* zs = &city->citizens;
 	int32_t content = 0, unhappy = 0;
 	for (int32_t i = 0; i <= zs->last; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z || !has_mood(z)) continue;
 		if (content < limit) {
 			z->mood = Citizen::content;
@@ -138,7 +138,7 @@ void add_nationality_unhappiness(City* city, int32_t*, int32_t* happy) {
 	IdList* zs = &city->citizens;
 	int32_t faces = 0;
 	for (int32_t i = 0; i <= zs->last; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z || z->status) continue;
 		const int32_t race = z->race;
 		if (race == civ3::player(city->owner)->race) continue;
@@ -163,7 +163,7 @@ int32_t change_moods(City* city, int32_t n, int32_t from, int32_t to) {
 	int32_t changed = 0;
 	for (int32_t i = 0; i <= zs->last; ++i) {
 		if (n == 0 || changed >= city->unhappiness[City::unhappy_aggression]) break;
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z) continue;
 		const bool foreign = z->race != civ3::player(city->owner)->race;
 		if (!(foreign ? to == Citizen::unhappy : from == Citizen::unhappy)) continue;
@@ -173,7 +173,7 @@ int32_t change_moods(City* city, int32_t n, int32_t from, int32_t to) {
 		++changed;
 	}
 	for (int32_t i = 0; i <= zs->last && n != 0; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z || !has_mood(z) || z->mood != from) continue;
 		z->mood = to;
 		--n;
@@ -188,7 +188,7 @@ int32_t count_on_continent(City* city, int32_t b) {
 	IdList* cities = &the_city_list();
 	int32_t count = 0;
 	for (int32_t i = 0; i <= cities->last; ++i) {
-		City* other(civ3::cast<City*>(cities->object(i)));
+		City* other(static_cast<City*>(cities->object(i)));
 		if (!other || other->owner != city->owner || other->id == city->id) continue;
 		Tile* there = city_tile(other);
 		const auto mine = static_cast<int16_t>(city_tile(city)->get_landmass());

@@ -681,7 +681,7 @@ void civ3::game::game_start_single() {
 		any_tech = true;
 		civ3::temp_append(civ3::the_scenario().techs[tech].name.ptr());
 		civ3::temp_append(::civ3::source_literals::str_link_equals.ptr());
-		civ3::crt::write_decimal(civ3::cast<char*>(digits), civ3::game::the_interface().civilopedia_link(tech, 6));
+		civ3::crt::write_decimal(static_cast<char*>(digits), civ3::game::the_interface().civilopedia_link(tech, 6));
 		civ3::temp_append(digits);
 		civ3::temp_append(::civ3::source_literals::str_link_close.ptr());
 		separate(--listed);
@@ -711,7 +711,7 @@ void civ3::game::game_start_single() {
 			biq::Era* era = &civ3::the_scenario().eras[p->era];
 			popup.title(era->name.ptr());
 		}
-		civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(date));
+		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
 	}
 	popup.show();
 }

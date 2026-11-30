@@ -70,7 +70,7 @@ inline int32_t rows(TextField* f, const char* fn) {
 
 // Writes the field's text as '*' characters into buffer at.
 inline void mask(TextField* f, char* at) {
-	const char* const text = (civ3::cast<char*>(f->text));
+	const char* const text = (reinterpret_cast<char*>(f->text));
 	char* const buffer = at;
 	const size_t n = std::strlen(text);
 	buffer[0] = 0;

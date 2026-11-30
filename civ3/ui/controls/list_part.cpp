@@ -176,7 +176,7 @@ uint32_t list_part_set_arena(ListBoxBase* self, Arena* arena) {
 uint32_t choice_list_add(ListBoxBase* self, const char* text, int32_t id) {
 	if (!text) return 3;
 	NameList* rows = &self->rows;
-	rows->name = civ3::cast<int8_t*>(text);
+	rows->name = reinterpret_cast<int8_t*>(const_cast<char*>(text));
 	rows->unknown_20 = 0;
 	rows->tag = 1;
 	return name_list_add(rows, id);

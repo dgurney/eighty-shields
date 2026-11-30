@@ -186,7 +186,7 @@ int32_t city_site_value(Game*, int32_t x, int32_t y, int32_t player, bool fussy,
 				// A resource the capital lacks counts twice as much.
 				bool wanted = false;
 				if (player != -1) {
-					City* capital{civ3::cast<City*>(the_city_list().object(civ3::player(player)->capital))};
+					City* capital{static_cast<City*>(the_city_list().object(civ3::player(player)->capital))};
 					if (capital && !cities::has_resource(capital, resource)) wanted = true;
 				}
 				resources = resources + (i < ring_1 ? (wanted ? 8 : 4) : (wanted ? 4 : 2));

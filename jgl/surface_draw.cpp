@@ -191,7 +191,7 @@ Rect* bounds(Surface* s) { return &s->bounds; }
 int32_t width(Surface* s) { return s->bounds.right - s->bounds.left; }
 int32_t height(Surface* s) { return s->bounds.bottom - s->bounds.top; }
 int32_t pitch(Surface* s) { return s->pitch; }
-SurfaceFormat* format(Surface* s) { return civ3::cast<SurfaceFormat*>(&s->bits); }
+SurfaceFormat* format(Surface* s) { return reinterpret_cast<SurfaceFormat*>(&s->bits); }
 Palette* palette(Surface* s) { return s->palette; }
 
 // Slot 0x44: `rect`, or where it is null the whole surface, filled with
@@ -219,7 +219,7 @@ uint32_t fill_16(Surface* s, Rect* rect, int32_t colour) {
 	const uint32_t pixel = static_cast<uint32_t>(colour) & 0xffff;
 	Rect* clip = s->clip_rect();
 	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return 0;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* to = reinterpret_cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
 	if (!to) return 0;
 	const int32_t width = r->right - r->left;
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - static_cast<uint32_t>(r->top);
@@ -244,7 +244,7 @@ uint32_t fill_all_16(Surface* s, int32_t colour) {
 	Rect* clip = s->clip_rect();
 	if (civ3::get_rect(clip) != civ3::get_rect(bounds))
 		return s->fill(s->clip_rect(), colour);
-	uint8_t* const to = civ3::cast<uint8_t*>(s->bits16());
+	uint8_t* const to = reinterpret_cast<uint8_t*>(s->bits16());
 	const uint32_t bottom = static_cast<uint32_t>(s->bounds_rect()->bottom);
 	const uint32_t right = static_cast<uint32_t>(s->bounds_rect()->right);
 	fill_row_16(to, static_cast<uint32_t>(colour), static_cast<int32_t>(right * bottom));
@@ -279,7 +279,7 @@ uint32_t fill_8(Surface* s, Rect* rect, int32_t colour) {
 	copy(r, rect);
 	Rect* clip = s->clip_rect();
 	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return 0;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel8(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* to = s->pixel8(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top));
 	if (!to) return 0;
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - static_cast<uint32_t>(r->top);
 	const uint32_t width = static_cast<uint32_t>(r->right) - static_cast<uint32_t>(r->left);
@@ -350,7 +350,7 @@ uint32_t bresenham(Surface* s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, P
 	// The first pixel's address, by the pitch and then `bits`.
 	const auto first = [&] {
 		const uint32_t row = pitch();
-		uint8_t* const pixels = size == 1 ? s->bits8() : civ3::cast<uint8_t*>(s->bits16());
+		uint8_t* const pixels = size == 1 ? s->bits8() : reinterpret_cast<uint8_t*>(s->bits16());
 		return pixels + static_cast<int32_t>(size * (row * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)));
 	};
 	if (y0 < y1) {
@@ -523,7 +523,7 @@ civ3::Word hline_16(Surface* s, int32_t x0, int32_t x1, int32_t y, int32_t colou
 	if (x1 < r->left) return r;
 	if (x0 < clip()->left) x0 = clip()->left;
 	if (x1 >= clip()->right) x1 = clip()->right - 1;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(x0), static_cast<uint32_t>(y)));
+	uint8_t* to = reinterpret_cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(x0), static_cast<uint32_t>(y)));
 	if (!to) return 0;
 	const int32_t n = x1 - x0 + 1;
 	if (n > 0) {
@@ -552,7 +552,7 @@ civ3::Word vline_16(Surface* s, int32_t x, int32_t y0, int32_t y1, int32_t colou
 	if (y1 < r->top) return r;
 	if (y0 < clip()->top) y0 = clip()->top;
 	if (y1 >= clip()->bottom) y1 = clip()->bottom - 1;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(x), static_cast<uint32_t>(y0)));
+	uint8_t* to = reinterpret_cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(x), static_cast<uint32_t>(y0)));
 	if (!to) return 0;
 	const uint32_t step = 2 * s->get_pitch();
 	// The original's `loop`, which runs at least once.
@@ -580,7 +580,7 @@ civ3::Word hline_8(Surface* s, int32_t x0, int32_t x1, int32_t y, int32_t colour
 	if (x1 < r->left) return r;
 	if (x0 < clip()->left) x0 = clip()->left;
 	if (x1 >= clip()->right) x1 = clip()->right - 1;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel8(static_cast<uint32_t>(x0), static_cast<uint32_t>(y)));
+	uint8_t* to = s->pixel8(static_cast<uint32_t>(x0), static_cast<uint32_t>(y));
 	if (!to) return 0;
 	const uint32_t pixel = static_cast<uint32_t>(colour) & 0xff;
 	const int32_t n = x1 - x0 + 1;
@@ -608,7 +608,7 @@ civ3::Word vline_8(Surface* s, int32_t x, int32_t y0, int32_t y1, int32_t colour
 	if (y1 < r->top) return r;
 	if (y0 < clip()->top) y0 = clip()->top;
 	if (y1 >= clip()->bottom) y1 = clip()->bottom - 1;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel8(static_cast<uint32_t>(x), static_cast<uint32_t>(y0)));
+	uint8_t* to = s->pixel8(static_cast<uint32_t>(x), static_cast<uint32_t>(y0));
 	if (!to) return 0;
 	const uint32_t step = s->get_pitch();
 	const uint8_t pixel = static_cast<uint8_t>(colour);
@@ -677,7 +677,7 @@ uint8_t* clipped_16(Surface* s, Rect*& rect, Rect* r) {
 	copy(r, rect);
 	Rect* clip = s->clip_rect();
 	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return nullptr;
-	return civ3::cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	return reinterpret_cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
 }
 
 } // namespace
@@ -720,8 +720,8 @@ uint32_t shade_16(Surface* s, Rect* rect, Surface* from, int32_t level, const ui
 	Rect* r = &r_storage;
 	Rect* bounds = s->bounds_rect();
 	if (civ3::set_rect(r, civ3::get_rect(rect).intersect(civ3::get_rect(bounds))).empty()) return no_pixels;
-	uint8_t* to = civ3::cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
-	uint8_t* at = civ3::cast<uint8_t*>(from->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* to = reinterpret_cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* at = reinterpret_cast<uint8_t*>(from->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
 	const uint32_t width = static_cast<uint32_t>(r->right) - static_cast<uint32_t>(r->left);
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - static_cast<uint32_t>(r->top);
 	// Both surfaces' rows skip what this one's pitch leaves.
@@ -764,7 +764,7 @@ uint32_t replace_16(Surface* s, int32_t x, int32_t y, int32_t width, int32_t hei
 	r->bottom = y + height;
 	Rect* clip = s->clip_rect();
 	if (civ3::set_rect(r, civ3::get_rect(clip).intersect(civ3::get_rect(r))).empty()) return 0;
-	uint8_t* at = civ3::cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* at = reinterpret_cast<uint8_t*>(s->pixel16(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
 	if (!at) return not_locked;
 	const uint32_t w = static_cast<uint32_t>(r->right) - static_cast<uint32_t>(r->left), rows = static_cast<uint32_t>(r->bottom) - static_cast<uint32_t>(r->top);
 	const uint32_t skip = 2 * (static_cast<uint32_t>(s->pitch) - w);
@@ -791,7 +791,7 @@ uint32_t replace_8(Surface* s, int32_t x, int32_t y, int32_t width, int32_t heig
 	r->bottom = y + height;
 	Rect* clip = s->clip_rect();
 	if (civ3::set_rect(r, civ3::get_rect(clip).intersect(civ3::get_rect(r))).empty()) return 0;
-	uint8_t* at = civ3::cast<uint8_t*>(s->pixel8(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* at = s->pixel8(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top));
 	if (!at) return not_locked;
 	const uint32_t w = static_cast<uint32_t>(r->right) - static_cast<uint32_t>(r->left), rows = static_cast<uint32_t>(r->bottom) - static_cast<uint32_t>(r->top);
 	const uint32_t skip = static_cast<uint32_t>(s->pitch) - w;
@@ -828,7 +828,7 @@ uint32_t remap_8(Surface* s, int32_t left, int32_t top, int32_t right, int32_t b
 	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return 0;
 	const uint32_t width = static_cast<uint32_t>(r->right) - static_cast<uint32_t>(r->left), rows = static_cast<uint32_t>(r->bottom) - static_cast<uint32_t>(r->top);
 	const uint32_t skip = s->get_pitch() - width;
-	uint8_t* at = civ3::cast<uint8_t*>(s->pixel(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top)));
+	uint8_t* at = s->pixel(static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top));
 	if (!at) return not_locked;
 	uint32_t row = rows;
 	do {

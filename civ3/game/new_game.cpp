@@ -222,7 +222,7 @@ int32_t set_up(int32_t mode) {
 		civ3::game::Interface& ui = civ3::game::the_interface();
 		ui.player_setup_open();
 		const bool cancelled =
-			ui.player_setup_run(&chosen_civilization, civ3::cast<int32_t*>(civs), civ3::cast<CustomLeader*>(leader), mode == mode_new) != screen_done;
+			ui.player_setup_run(&chosen_civilization, static_cast<int32_t*>(civs), static_cast<CustomLeader*>(leader), mode == mode_new) != screen_done;
 		screen_civ = chosen_civilization;
 		for (int32_t k = 0; k < map->civ_count; ++k)
 			if (civ_at(k) != 0 && civ_at(k) != -1) ++count;
@@ -289,7 +289,7 @@ int32_t set_up(int32_t mode) {
 			const int32_t v = civ_at(k - 1);
 			scenario_civs[k] = v == s->civilization_count ? any_civilization : v;
 		}
-		map::set_up_scenario(map, count, civ3::cast<int32_t*>(scenario_civs));
+		map::set_up_scenario(map, count, static_cast<int32_t*>(scenario_civs));
 		screen_civ = scenario_civs[0];
 		for (int32_t k = 1; k < count; ++k) {
 			const int32_t v = scenario_civs[k];
@@ -297,11 +297,11 @@ int32_t set_up(int32_t mode) {
 		}
 		ng->seed = 0;
 	}
-	if (prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_grid_on.ptr()), 0, 0) != 0)
+	if (prefs::read_int(::civ3::source_literals::str_grid_on.ptr(), 0, 0) != 0)
 		civ3::game::the_interface().show_grid();
 	const uint32_t steps = static_cast<uint32_t>(count + (scenario_sections_loaded() != 0 ? steps_scenario : steps_generated));
 	civ3::game::the_interface().progress_begin(steps);
-	start_players(count, civ3::cast<int32_t*>(civs), screen_civ, by_value<CustomLeader>{leader}, false);
+	start_players(count, static_cast<int32_t*>(civs), screen_civ, by_value<CustomLeader>{leader}, false);
 	const int32_t screen_player = civ3::game::the_interface().screen_player();
 	initialize_map_music(static_cast<uint32_t>(screen_player), static_cast<uint32_t>(player(screen_player)->era), uint8_t{1});
 	ng->final_civs[0] = screen_civ;

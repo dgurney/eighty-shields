@@ -38,7 +38,7 @@ constexpr uint32_t random_start_kind = 3;
 constexpr int32_t effect_direction = 5;
 
 Tile* tile_of(civ3::DataIO* io) {
-	return civ3::containing<Tile*>(io, offsetof(Tile, io));
+	return static_cast<Tile*>(static_cast<civ3::TileIO*>(io));
 }
 
 constexpr civ3::SavedRange<Tile> blocks[4] = {
@@ -48,7 +48,7 @@ constexpr civ3::SavedRange<Tile> blocks[4] = {
 	CIV3_SAVED(Tile, explored, radar_cover),
 };
 
-void set_block(Tile* t, int k) { t->io.set_block(t, blocks[k]); }
+void set_block(Tile* t, int k) { t->set_block(t, blocks[k]); }
 
 void remove_effect(Tile* t) {
 	if (civ3::TileEffect* effect = t->effect)
@@ -63,7 +63,7 @@ civ3::Tile* civ3::game::tile_construct(civ3::Tile* t) { return new (t) Tile; }
 // The tile: its base, its DataIO ("TILE") and no effect.
 civ3::Tile::Tile() {
 	effect = 0;
-	io.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
+	TileIO::fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
 }
 
 // The base: no terrain flags, then its reset to ocean, through the base's
@@ -116,13 +116,13 @@ void reset(Tile* t, int32_t type) {
 
 void destruct(Tile* t) {
 	remove_effect(t);
-	civ3::engine::dataio_destruct(&t->io);
+	civ3::engine::dataio_destruct(static_cast<TileIO*>(t));
 	civ3::tile::base::destruct(t);
 }
 
 void start_effect(Tile* t, int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t) {
 	remove_effect(t);
-	TileEffect* at(civ3::cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
+	TileEffect* at(static_cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
 	TileEffect* e = at;
 	if (e) engine::animation_construct(&e->animation);
 	t->effect = at;
@@ -144,7 +144,7 @@ void start_effect(Tile* t, int32_t kind, int32_t x, int32_t y, uint8_t random_st
 	a->direction = effect_direction;
 	if (random_start) {
 		a->kind = static_cast<int32_t>(random_start_kind);
-		const auto frames = civ3::animations::art_frame_count(civ3::cast<civ3::UnitTypeArt*>(a->info), static_cast<int32_t>(random_start_kind));
+		const auto frames = civ3::animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), static_cast<int32_t>(random_start_kind));
 		const auto r = static_cast<int32_t>(civ3::crt::rand());
 		if (frames == 0) divide_error("tile_start_effect");
 		a->frame = r % frames;
@@ -182,7 +182,7 @@ uint32_t civ3::game::tile_record_size(DataIO* io) {
 	uint32_t total = 0;
 	for (int k = 0; k < 4; ++k) {
 		set_block(t, k);
-		total += civ3::engine::dataio_record_size(&t->io);
+		total += civ3::engine::dataio_record_size(static_cast<TileIO*>(t));
 	}
 	return total;
 }

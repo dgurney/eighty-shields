@@ -117,9 +117,9 @@ void file_window_create(FileWindow* self) {
 	self->title[0] = 0;
 	civ3::engine::window_create(self, (civ3::the_scenario().screen_width - 0x13c) / 2, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_height) - 0x25a), 0x156, 0x192, ::civ3::source_literals::str_none.ptr(), 0, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::window_center(self);
-	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->jgl_surface)) {
+	if (engine::WindowSurface* drawing = static_cast<engine::WindowSurface*>(self->jgl_surface)) {
 		drawing->get_bounds(rect);
-		engine::surface_draw_sprite_frame(self, civ3::cast<Clip*>(rect), &the_popup_frame());
+		engine::surface_draw_sprite_frame(self, static_cast<Clip*>(rect), &the_popup_frame());
 	}
 	const uint32_t ok = ok_button_sprites()[0].trimmed_width;
 	const uint32_t cancel = close_button_sprites()[0].trimmed_width;
@@ -140,7 +140,7 @@ void file_window_create(FileWindow* self) {
 	JglSurface* list_drawing(list_surface->jgl_surface);
 	Clip* list_frame = list_drawing ? list_drawing->bounds_rect() : nullptr;
 	engine::surface_draw_sprite_frame(list_surface, list_frame, &the_popup_frame());
-	char* const file = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_file_window_icons.ptr()), true)
+	char* const file = paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_file_window_icons.ptr(), true)
 	                          ;
 	civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 2);
 	const struct {
@@ -229,7 +229,7 @@ void file_window_chosen(FileWindow* self, uint32_t) {
 	TextField* field = &self->browser.field;
 	ui::text_field_set_text(field, name);
 	field->selection = 0;
-	field->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(field->text))));
+	field->caret = static_cast<int32_t>(std::strlen((reinterpret_cast<char*>(field->text))));
 	field->refresh();
 	field->refresh();
 }
@@ -239,7 +239,7 @@ void file_window_chosen(FileWindow* self, uint32_t) {
 ScrollBar* file_window_make_scroll_bar(FileWindow* self) {
 	UiRect ui_rect_storage{};
 	civ3::ui::scroll_bar_defaults_large();
-	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->jgl_surface))
+	if (engine::WindowSurface* drawing = static_cast<engine::WindowSurface*>(self->jgl_surface))
 		drawing->get_bounds(&ui_rect_storage);
 	civ3::ui::scroll_bar_create(&self->scroll_bar, 0x147, 0x15, 0x14, 0xd8, static_cast<Window*>(self), static_cast<int32_t>(0xffffffffu), 1);
 	self->scroll_bar.close();

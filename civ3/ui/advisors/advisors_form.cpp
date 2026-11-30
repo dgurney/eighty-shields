@@ -378,8 +378,8 @@ void civ3::ui::map_view_destruct(civ3::MapView* view) {
 	civ3::MapView* self = view;
 	if (civ3::MapViewTile* records = self->tiles) {
 		// The array allocation stores the element count before the first record.
-		civ3::crt::ArrayHeader* const cookie = civ3::cast<civ3::crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(civ3::tile_array_header));
-		civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(records), sizeof(civ3::MapViewTile), civ3::cast<civ3::crt::ArrayHeader*>(cookie)->count, ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
+		civ3::crt::ArrayHeader* const cookie = reinterpret_cast<civ3::crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(civ3::tile_array_header));
+		civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(records), sizeof(civ3::MapViewTile), static_cast<civ3::crt::ArrayHeader*>(cookie)->count, ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
 		civ3::crt::operator_delete(cookie);
 	}
 	if (civ3::Point16* points = self->points)

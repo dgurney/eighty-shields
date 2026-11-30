@@ -43,7 +43,7 @@ void destruct(Map* self) {
 	// Inlines renderer teardown after freeing resource sprites (0x005dc3cf).
 	civ3::game::the_interface().free_map_renderer(self);
 	landmass_list::destruct(&self->landmasses);
-	engine::dataio_destruct(self ? &self->world_record : nullptr);
+	engine::dataio_destruct(static_cast<WorldRecord*>(self));
 	base_destruct(self);
 }
 
@@ -78,7 +78,7 @@ Map* scalar_deleting_destructor(Map* self, uint32_t flags) {
 }
 
 Map* io_delete(civ3::DataIO* io, uint32_t flags) {
-	return scalar_deleting_destructor(civ3::containing<Map*>(io, uint32_t{offsetof(Map, world_record)}), flags);
+	return scalar_deleting_destructor(static_cast<Map*>(static_cast<WorldRecord*>(io)), flags);
 }
 
 } // namespace civ3::map
@@ -93,7 +93,7 @@ void destruct(IdList* self) {
 	for (int32_t i = 0; i < self->capacity; ++i) {
 		IdSlot* slot = &self->slots[i];
 		slot->next_free = -1;
-		if (IdItem* item = slot->item) civ3::cast<IdItem*>(item)->delete_with(1);
+		if (IdItem* item = slot->item) static_cast<IdItem*>(item)->delete_with(1);
 		slot->item = 0;
 	}
 	crt::operator_delete(static_cast<void*>(self->slots));

@@ -72,7 +72,7 @@ int16_t landmass_at(int32_t x, int32_t y) {
 int32_t buildings_on(Player* p, IdList* buildings, int32_t landmass) {
 	int32_t n = 0;
 	for (int32_t i = 0; i <= buildings->last; ++i) {
-		civ3::MapBuilding* b(civ3::cast<civ3::MapBuilding*>(buildings->object(i)));
+		civ3::MapBuilding* b(static_cast<civ3::MapBuilding*>(buildings->object(i)));
 		if (!b || static_cast<uint32_t>(b->owner) != static_cast<uint32_t>(p->id)) continue;
 		if (landmass_at(b->x, b->y) == landmass) ++n;
 	}
@@ -89,7 +89,7 @@ int32_t units_in_state_at(Player* p, int32_t state, int32_t x, int32_t y) {
 	const int32_t last = units->last;
 	int32_t n = 0;
 	for (int32_t i = 0; i <= last; ++i) {
-		Unit* u(civ3::cast<Unit*>(units->object(i)));
+		Unit* u(static_cast<Unit*>(units->object(i)));
 		if (u && u->owner == p->id && u->x == x && u->y == y && u->state == state) ++n;
 	}
 	return n;
@@ -99,7 +99,7 @@ int32_t units_in_state_on(Player* p, int32_t state, int32_t landmass) {
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* u(civ3::cast<Unit*>(units->object(i)));
+		Unit* u(static_cast<Unit*>(units->object(i)));
 		if (!u || u->owner != p->id) continue;
 		if (landmass_at(u->x, u->y) == landmass && u->state == state) ++n;
 	}

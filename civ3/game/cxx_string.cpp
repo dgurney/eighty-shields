@@ -60,7 +60,7 @@ void copy(CxxString* s, uint32_t n) {
 	if (kept) std::memmove(civ3::raw_bytes(block + 1), s->text, kept);
 	release(s);
 	civ3::raw_bytes(block)[0] = 0;
-	s->text = civ3::cast<char*>(block + 1);
+	s->text = reinterpret_cast<char*>(block + 1);
 	s->capacity = room;
 	s->size = kept;
 	s->text[kept] = 0;

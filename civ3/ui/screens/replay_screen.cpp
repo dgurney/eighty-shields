@@ -133,7 +133,7 @@ void replay_screen_destruct(B* self) {
 	list_box_destruct(events->window());
 	civ3::ui::list_part_destruct(events->base());
 	engine::form_destruct(events->window());
-	civ3::ui::picker_destruct(civ3::cast<civ3::Picker*>(self->picker));
+	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(&self->picker));
 	destruct_sprite(&self->progress);
 	for (uint32_t k = 5; k-- > 0;)
 		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, code_of<&engine::sprite_destruct>());
@@ -361,7 +361,7 @@ void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
 
 void replay_screen_left_up(B* self, int32_t x, int32_t y) {
 	engine::tooltip_hide();
-	civ3::ui::picker_close(civ3::cast<civ3::Picker*>(self->picker));
+	civ3::ui::picker_close(static_cast<civ3::Picker*>(&self->picker));
 	Replay* log = the_replay();
 	MapView* view = &self->view;
 	if (inside(self, B::back_rect, x, y)) {

@@ -44,7 +44,7 @@ void text_field_focus_next(Form* form) {
 	Window* window = TextFieldGroup::from_form(form)->form();
 	ControlList* controls = &window->controls;
 	if (controls->count && controls->first) {
-		Window* selected(civ3::cast<ControlNode*>(controls->cursor)->control);
+		Window* selected(static_cast<ControlNode*>(controls->cursor)->control);
 		if (selected) {
 			selected->advance_focus();
 			return;

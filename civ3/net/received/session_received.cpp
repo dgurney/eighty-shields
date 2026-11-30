@@ -128,7 +128,7 @@ void audience_received(MpObject* self, AudienceMessage* message) {
 	reply->asker = asker;
 	reply->asked = message->asked;
 	reply->answer = static_cast<int32_t>(answer);
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(record)), civ3::cast<civ3::net::MessageHead*>(reply), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(record)), reinterpret_cast<civ3::net::MessageHead*>(reply), static_cast<uint32_t>(guaranteed));
 	if (answer != AudienceAnswer::met) return;
 	const int32_t id = player(message->asker)->id;
 	if (!(the_game().player_bits >> (static_cast<uint32_t>(id) & 31) & 1) || !id) return;
@@ -154,7 +154,7 @@ void audience_reply_received(MpObject* self, AudienceReplyMessage* message) {
 		message_make(&end->head, end->kind, static_cast<uint32_t>(sizeof(EndAudienceMessage)), 0u, int32_t{to_all});
 		end->player = record;
 		const uint32_t slot = static_cast<uint32_t>(slot_of_player(self, static_cast<int32_t>(record)));
-		civ3::net::message_send(static_cast<int32_t>(slot), civ3::cast<civ3::net::MessageHead*>(end), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(slot), reinterpret_cast<civ3::net::MessageHead*>(end), static_cast<uint32_t>(guaranteed));
 		return;
 	}
 	audience_params(message->asked);

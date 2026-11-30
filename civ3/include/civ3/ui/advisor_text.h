@@ -40,11 +40,11 @@ inline void set_font(Surface* surface, DrawingFont* f) {
 }
 
 inline void draw_temp_at(Surface* surface, DrawingFont* f, int32_t x, int32_t y) {
-	engine::surface_draw_text_at(surface, f, civ3::cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
+	engine::surface_draw_text_at(surface, f, static_cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 inline void draw_temp_centered(Surface* surface, DrawingFont* f, int32_t x, int32_t y, int32_t width) {
-	engine::surface_draw_text_centered_in(surface, f, civ3::cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::temp_str().size()));
+	engine::surface_draw_text_centered_in(surface, f, static_cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 // Truncates temp_str to fit `width`, preserving the original's 4-byte step.
@@ -56,11 +56,11 @@ inline void fit_by_font(DrawingFont* f, int32_t width) {
 }
 
 inline void fit_by_surface(Surface* surface, int32_t width) {
-	if (static_cast<int32_t>(engine::surface_text_width(surface, civ3::cast<const char*>(civ3::temp_str().ptr()))) <= width) return;
+	if (static_cast<int32_t>(engine::surface_text_width(surface, static_cast<const char*>(civ3::temp_str().ptr()))) <= width) return;
 	int32_t end = static_cast<int32_t>(civ3::temp_str().size());
 	do {
 		civ3::temp_str().data()[end--] = 0;
-	} while (static_cast<int32_t>(engine::surface_text_width(surface, civ3::cast<const char*>(civ3::temp_str().ptr()))) > width);
+	} while (static_cast<int32_t>(engine::surface_text_width(surface, static_cast<const char*>(civ3::temp_str().ptr()))) > width);
 	temp_append("...");
 }
 
@@ -78,7 +78,7 @@ inline void fit_cutting(char* text, Surface* surface, int32_t width) {
 }
 
 inline City* city_at(int32_t id) {
-	return civ3::cast<City*>(the_city_list().object(id));
+	return static_cast<City*>(the_city_list().object(id));
 }
 
 } // namespace civ3::ui::advisor_text

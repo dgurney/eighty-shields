@@ -19,7 +19,7 @@ uint32_t civ3::engine::text_list_fill_item(civ3::PictureList* list, civ3::Pictur
 		civ3::Arena* arena = list->arena;
 		void* const buffer = arena ? arena_alloc(arena, static_cast<int32_t>(length)) :
 			civ3::crt::malloc(length);
-		item->text = civ3::cast<char*>(buffer);
+		item->text = static_cast<char*>(buffer);
 		if (!buffer) return 4;
 		std::memcpy(civ3::raw_bytes(buffer), source, length);
 	}

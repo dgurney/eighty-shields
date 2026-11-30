@@ -107,7 +107,7 @@ void main_screen_production_menu(MainScreen* self, City* city, int32_t sx, int32
 		return;
 	}
 	cities::set_production(city, kind, record, 1u);
-	civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+	self->animator.map_redraw = 1;
 }
 
 } // namespace civ3::ui

@@ -20,7 +20,7 @@ CIV3_GLOBAL(open_context_menu, menu_open, ContextMenu*);
 
 void* copy_string(const char* source) {
 	void* const block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
-	if (block) cstr::copy((civ3::cast<char*>(block)), source);
+	if (block) cstr::copy((static_cast<char*>(block)), source);
 	return block;
 }
 
@@ -45,16 +45,16 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 	item->marked = 0;
 	if (item->text) return ContextMenu::slot_taken;
 	// Temporarily NUL-terminate at '|' to copy prefix before suffix.
-	char* const source = (civ3::cast<char*>(text));
+	char* const source = (reinterpret_cast<char*>(text));
 	char* const bar = find_char(source, '|');
 	if (bar) bar[0] = 0;
 	void* const copy = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
-	item->text = civ3::cast<int8_t*>(copy);
+	item->text = static_cast<int8_t*>(copy);
 	if (!copy) {
 		item->id = -1;
 		return ContextMenu::out_of_memory;
 	}
-	char* const output = (civ3::cast<char*>(copy));
+	char* const output = (static_cast<char*>(copy));
 	output[0] = 0;
 	item->key = nullptr;
 	// Strip '&' mnemonic marker ('&&' escapes literal '&'; '& ' kept verbatim).
@@ -66,12 +66,12 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 		cstr::copy(output, source);
 		amp[0] = '&';
 		if (amp[1] != '&')
-			item->key = civ3::cast<int8_t*>(copy) + static_cast<int32_t>(std::strlen(output));
+			item->key = static_cast<int8_t*>(copy) + static_cast<int32_t>(std::strlen(output));
 		cstr::append(output, amp + 1);
 	}
 	if (bar) {
 		void* const after = copy_string(bar + 1);
-		item->after_bar = civ3::cast<int8_t*>(after);
+		item->after_bar = static_cast<int8_t*>(after);
 		if (!after) {
 			item->id = -1;
 			return ContextMenu::out_of_memory;
@@ -80,7 +80,7 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 	}
 	item->flags = MenuItem::used;
 	self->dirty = 1;
-	civ3::ui::context_menu_measure(self, civ3::cast<const char*>(text));
+	civ3::ui::context_menu_measure(self, reinterpret_cast<const char*>(text));
 	++self->rows;
 	++self->count;
 	int32_t result = ContextMenu::ok;
@@ -173,20 +173,20 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 	static_cast<::civ3::Window*>(self)->run(1, static_cast<uint32_t>(flag), 0);
 	open_context_menu() = nullptr;
 	if (own) {
-		if (civ3::same_place(input->input_holder, self)) {
+		if (input->input_holder == self) {
 			input->input_holder = nullptr;
 			static_cast<::civ3::Window*>(self)->released();
 		}
-		if (civ3::same_place(input->secondary_input_holder, self)) input->secondary_input_holder = nullptr;
+		if (input->secondary_input_holder == self) input->secondary_input_holder = nullptr;
 	}
 	civ3::ui::window_close(static_cast<civ3::Window*>(self));
 	const int32_t chosen = self->chosen;
 	if (chosen != -1 && self->owner) {
 		if (!(self->items[chosen].flags & MenuItem::submenu)) {
 			const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? self->items[chosen].id : -1;
-			menu_bar_choose(civ3::cast<MenuBar*>(self->owner), id);
+			menu_bar_choose(reinterpret_cast<MenuBar*>(self->owner), id);
 		} else {
-			menu_bar_close(civ3::cast<MenuBar*>(self->owner));
+			menu_bar_close(reinterpret_cast<MenuBar*>(self->owner));
 		}
 	}
 	return self->chosen;

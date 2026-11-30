@@ -26,7 +26,7 @@ struct TileIO : DataIO {
 	uint32_t record_size() override;
 };
 
-// A tile: a class with a base of its own, laid out flat. The base's fields
+// A tile: a class with a base of its own and its record. The base's fields
 // (0x04 to 0x3b) are the tile's terrain and what is on it, the DataIO at
 // 0x3c saves them with the tile's own (0x58 to 0xd7), which are the players'
 // view of it. The base's constructor writes the base's fields, and reset
@@ -56,29 +56,6 @@ struct TileBase {
 	uint32_t flags[3];                 // 0x28, by Tile::Flags: Tile::overlays, terrain and features
 	int32_t unknown_34;                // 0x34, 0 from reset and from the upgrade of a record before version 5
 	int32_t shake;                     // 0x38, an index of volcano_shake, the sideways shake of an erupting volcano (volcano_offset); 0 from reset; not saved
-	TileIO io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
-	uint32_t explored;                 // 0x58, a bit per player: has explored it (players::reveal_tile)
-	uint32_t visible[3];               // 0x5c, a bit per player in each: sees it now through its units, its
-	                                   // colonies, airfields, radar towers and outposts, its territory
-	uint32_t sight_mask;               // 0x68, a bit per tile of the 25 around it (neighbor_offset's 0 to 24) that a unit on it sees (map_refresh_tile)
-	int16_t city_area;                 // 0x6c, the id of the city whose area it is in, or -1
-	int16_t connected_city[32];        // 0x6e, per player, -1 from reset [guess: the city it is connected to]
-	uint8_t seen_overlays[32];         // 0xae, per player, the low byte of the overlays they last saw
-	uint8_t pad0[0xd0 - 0xce];
-	uint32_t visible_by_recon;         // 0xd0, a bit per player: sees it now through air reconnaissance
-	uint32_t radar_cover;              // 0xd4, a bit per player: one of its radar towers covers it
-	struct TileEffect* effect;   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
-	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
-	            building, landmass, version, unknown_21, victory_location, unknown_24, flags, unknown_34, shake, io,
-	            explored, visible, sight_mask, city_area, connected_city, seen_overlays, visible_by_recon,
-	            radar_cover, effect)
-	CIV3_SAVE_FIELDS((rivers, 0x4, 0x1), (territory, 0x5, 0x1), (unknown_06, 0x6, 0x2), (resource, 0x8, 0x4), (unit, 0xc, 0x4),
-	                 (art, 0x10, 0x4), (old_flags, 0x14, 0x4), (barbarian_tribe, 0x18, 0x2), (city, 0x1a, 0x2),
-	                 (building, 0x1c, 0x2), (landmass, 0x1e, 0x2), (version, 0x20, 0x1), (unknown_21, 0x21, 0x1),
-	                 (victory_location, 0x22, 0x2), (unknown_24, 0x24, 0x4), (flags, 0x28, 0xc), (unknown_34, 0x34, 0x4),
-	                 (explored, 0x58, 0x4), (visible, 0x5c, 0xc), (sight_mask, 0x68, 0x4), (city_area, 0x6c, 0x2),
-	                 (connected_city, 0x6e, 0x40), (seen_overlays, 0xae, 0x20), (visible_by_recon, 0xd0, 0x4),
-	                 (radar_cover, 0xd4, 0x4))
 
 	// The record version the game writes, which reading a record and reset
 	// set. Reads skip the second record before version 3 and the third before
@@ -279,8 +256,36 @@ struct TileBase {
 	uint32_t overlays_seen_by(uint32_t player) { return get_overlays(player); }
 };
 
-struct Tile : TileBase {
+// Its TILE record is its second base, after the base: four records, 0x04
+// to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7.
+struct Tile : TileBase, TileIO {
 	Tile();
+	Vtable vtable() const { return TileBase::vtable(); }
+	// 0x3c
+	const TileIO& io() const { return *this; }
+	uint32_t explored;                 // 0x58, a bit per player: has explored it (players::reveal_tile)
+	uint32_t visible[3];               // 0x5c, a bit per player in each: sees it now through its units, its
+	                                   // colonies, airfields, radar towers and outposts, its territory
+	uint32_t sight_mask;               // 0x68, a bit per tile of the 25 around it (neighbor_offset's 0 to 24) that a unit on it sees (map_refresh_tile)
+	int16_t city_area;                 // 0x6c, the id of the city whose area it is in, or -1
+	int16_t connected_city[32];        // 0x6e, per player, -1 from reset [guess: the city it is connected to]
+	uint8_t seen_overlays[32];         // 0xae, per player, the low byte of the overlays they last saw
+	uint8_t pad0[0xd0 - 0xce];
+	uint32_t visible_by_recon;         // 0xd0, a bit per player: sees it now through air reconnaissance
+	uint32_t radar_cover;              // 0xd4, a bit per player: one of its radar towers covers it
+	struct TileEffect* effect;   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
+	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
+	            building, landmass, version, unknown_21, victory_location, unknown_24, flags, unknown_34, shake, io,
+	            explored, visible, sight_mask, city_area, connected_city, seen_overlays, visible_by_recon,
+	            radar_cover, effect)
+	CIV3_SAVE_FIELDS((rivers, 0x4, 0x1), (territory, 0x5, 0x1), (unknown_06, 0x6, 0x2), (resource, 0x8, 0x4), (unit, 0xc, 0x4),
+	                 (art, 0x10, 0x4), (old_flags, 0x14, 0x4), (barbarian_tribe, 0x18, 0x2), (city, 0x1a, 0x2),
+	                 (building, 0x1c, 0x2), (landmass, 0x1e, 0x2), (version, 0x20, 0x1), (unknown_21, 0x21, 0x1),
+	                 (victory_location, 0x22, 0x2), (unknown_24, 0x24, 0x4), (flags, 0x28, 0xc), (unknown_34, 0x34, 0x4),
+	                 (explored, 0x58, 0x4), (visible, 0x5c, 0xc), (sight_mask, 0x68, 0x4), (city_area, 0x6c, 0x2),
+	                 (connected_city, 0x6e, 0x40), (seen_overlays, 0xae, 0x20), (visible_by_recon, 0xd0, 0x4),
+	                 (radar_cover, 0xd4, 0x4))
+
 	Vtable class_vtable() const override;
 	int32_t building_owner() override;
 	int32_t city_owner() override;
@@ -294,6 +299,8 @@ struct Tile : TileBase {
 	void set_resource(int32_t) override;
 	void set_terrain_at(int32_t, int32_t, int32_t) override;
 };
+// Where the original offsets place its record: right after the base.
+static_assert(offsetof(Tile, explored) == sizeof(TileBase) + sizeof(TileIO));
 
 // A landmass, of land or water (a CONT record): what the queries of the
 // cities read of it, and its list item's vtable, which the CONT section's
@@ -384,7 +391,7 @@ static_assert(sizeof(MapJob) == 0x14);
 // likely: Civ3's diamond map). The map is the scenario's from 0x3e64 to its end,
 // 0x21104 to 0x21124 bytes; the fields are declared up to the start of its
 // renderer. The WMAP record is the fields from 0x14c to 0x1f3. A class with
-// a base of its own (0x000 to 0x1f3, vtable 0x006707d0), laid out flat: the
+// a base of its own (0x000 to 0x1f3, vtable 0x006707d0) and its record: the
 // base's constructor (map::construct_base) writes the settings, the worker
 // jobs and the sizes, the map's (map::construct) its DataIO, its list of
 // landmasses and its renderer.
@@ -425,25 +432,6 @@ struct MapBase {
 	int32_t start_locations[32];       // 0x16c, -1 from WMAP's reset [community: C3X's Starting_Locations]
 	int32_t seed;                      // 0x1ec [community: the map's random seed, C3X's Seed]
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
-	WorldRecord world_record;   // 0x1f4, the WRLD record with the tiles' after it, the save's after the players' (before them from minor 9)
-	uint8_t unknown_210;               // 0x210, a new city's replay entry is of kind 0 with it set, else 1
-	uint8_t pad6[0x214 - 0x211];
-	Continent* continents;       // 0x214, one per landmass, by a tile's `landmass`
-	// The landmasses, by id (vtable 0x0066a668, whose one slot is the list's
-	// scalar deleting destructor). The original count at 0x005dc360 uses
-	// stored_continent_count when positive and last - free_count + 1 while
-	// the list is being built. Clearing the list sets free_count to 0 and last to -1.
-	LandmassList landmasses;    // 0x218
-	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
-	uint8_t pad5[0x234 - 0x232];
-	MapRendererStorage renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
-	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
-	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
-	            world_record, unknown_210, continents, landmasses, stored_continent_count, renderer)
-	CIV3_SAVE_FIELDS((world, 0x4, 0x34), (largest_sea, 0x150, 0x4), (height, 0x154, 0x4), (civ_distance, 0x158, 0x4),
-	                 (civ_count, 0x15c, 0x4), (unknown_160, 0x160, 0x4), (unknown_164, 0x164, 0x4), (width, 0x168, 0x4),
-	                 (start_locations, 0x16c, 0x80), (seed, 0x1ec, 0x4), (wrap_flags, 0x1f0, 0x4),
-	                 (stored_continent_count, 0x230, 0x2))
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.
@@ -453,7 +441,6 @@ struct MapBase {
 	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
 	// past the fields above, the global map_renderer of the scenario's
 	// map.
-	static const uint32_t renderer_at;
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {
@@ -557,8 +544,32 @@ struct MapBase {
 	auto capture_scenario_record() const;
 };
 
-struct Map : MapBase {
+// Its WRLD record is its second base, after the base, with the tiles'
+// after it; the save's after the players' (before them from minor 9).
+struct Map : MapBase, WorldRecord {
 	Map();
+	Vtable vtable() const { return MapBase::vtable(); }
+	// 0x1f4
+	const WorldRecord& world_record() const { return *this; }
+	uint8_t unknown_210;               // 0x210, a new city's replay entry is of kind 0 with it set, else 1
+	uint8_t pad6[0x214 - 0x211];
+	Continent* continents;       // 0x214, one per landmass, by a tile's `landmass`
+	// The landmasses, by id (vtable 0x0066a668, whose one slot is the list's
+	// scalar deleting destructor). The original count at 0x005dc360 uses
+	// stored_continent_count when positive and last - free_count + 1 while
+	// the list is being built. Clearing the list sets free_count to 0 and last to -1.
+	LandmassList landmasses;    // 0x218
+	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
+	uint8_t pad5[0x234 - 0x232];
+	MapRendererStorage renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
+	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
+	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
+	            world_record, unknown_210, continents, landmasses, stored_continent_count, renderer)
+	CIV3_SAVE_FIELDS((world, 0x4, 0x34), (largest_sea, 0x150, 0x4), (height, 0x154, 0x4), (civ_distance, 0x158, 0x4),
+	                 (civ_count, 0x15c, 0x4), (unknown_160, 0x160, 0x4), (unknown_164, 0x164, 0x4), (width, 0x168, 0x4),
+	                 (start_locations, 0x16c, 0x80), (seed, 0x1ec, 0x4), (wrap_flags, 0x1f0, 0x4),
+	                 (stored_continent_count, 0x230, 0x2))
+
 	Vtable class_vtable() const override;
 	int32_t city_site_value(int32_t, int32_t) override;
 	void progress() override;
@@ -573,7 +584,8 @@ struct Map : MapBase {
 	uint8_t prepare_generation() override;
 	uint32_t scenario_record(uint32_t, int32_t, void**) override;
 };
-inline constexpr uint32_t MapBase::renderer_at = offsetof(MapBase, renderer);
+// Where the original offsets place its record: right after the base.
+static_assert(offsetof(Map, unknown_210) == sizeof(MapBase) + sizeof(WorldRecord));
 inline auto MapBase::capture_scenario_record() const {
 	const bool whole = class_vtable() == CIV3_VTABLE(map_vtable);
 	return [whole](MapBase& receiver, uint32_t tag, int32_t index, void** out) {

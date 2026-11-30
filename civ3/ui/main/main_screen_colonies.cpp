@@ -72,11 +72,11 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 		bool has_good = false;
 		good_text[0] = 0;
 		owner_text[0] = 0;
-		civ3::engine::surface_set_font(dest, civ3::cast<civ3::DrawingFont*>(self->city_font), nullptr, nullptr, nullptr);
+		civ3::engine::surface_set_font(dest, static_cast<civ3::DrawingFont*>(self->city_font), nullptr, nullptr, nullptr);
 		if (!civ3::tile::has_colony(tile(i))) continue;
 		Tile* here = tile(i);
 		const int32_t id = static_cast<int16_t>(here->get_building());
-		MapBuilding* colony(civ3::cast<MapBuilding*>(buildings->object(id)));
+		MapBuilding* colony(static_cast<MapBuilding*>(buildings->object(id)));
 		if (!colony) continue;
 		const char* const label = text_labels()[colony_label / sizeof(uint32_t)];
 		owner_text.append(cstr::view((engine::text_buffer_check_ptr(&the_text_buffer(), label))));

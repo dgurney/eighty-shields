@@ -156,16 +156,16 @@ civ3::Word civ3::biq::resize_governments(ScenarioBase* s, int32_t count) {
 	if (count > 0) {
 		const uint32_t n = static_cast<uint32_t>(count);
 		uint8_t* const block =
-			civ3::cast<uint8_t*>(civ3::crt::operator_new(n * government_record_size + array_header));
+			static_cast<uint8_t*>(civ3::crt::operator_new(n * government_record_size + array_header));
 		// The original keeps the block in its argument's slot, for its unwind.
 		result = block;
 		uint8_t* array = nullptr;
 		if (block) {
-			civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
+			(reinterpret_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
 			array = block + static_cast<int32_t>(array_header);
 			result = civ3::crt::eh_vector_constructor_iterator(array, government_record_size, static_cast<int32_t>(n), civ3::code_of<&civ3::game::biq_government_construct>(), civ3::code_of<&civ3::game::biq_government_destruct>());
 		}
-		s->governments = civ3::cast<Government*>(array);
+		s->governments = reinterpret_cast<Government*>(array);
 	}
 	s->government_count = count;
 	return result;

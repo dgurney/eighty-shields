@@ -76,7 +76,7 @@ void eat(City* city) {
 		IdList* zs = &city->citizens;
 		int32_t resisting = 0;
 		for (int32_t i = 0; i <= zs->last; ++i) {
-			Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+			Citizen* z(static_cast<Citizen*>(zs->object(i)));
 			if (z && z->status) ++resisting;
 		}
 		const int32_t eating = city->population.size - resisting;
@@ -124,7 +124,7 @@ int32_t reset_specialists(City* city, int32_t count, int32_t first) {
 	IdList* zs = &city->citizens;
 	int32_t reset = 0;
 	if (count > 0 && first != -1) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(first)));
+		Citizen* z(static_cast<Citizen*>(zs->object(first)));
 		if (z && citizens::is_specialist(z)) {
 			unspecialize(city, z);
 			reset = 1;
@@ -132,7 +132,7 @@ int32_t reset_specialists(City* city, int32_t count, int32_t first) {
 	}
 	for (int32_t i = zs->last; i >= 0; --i) {
 		if (reset >= count || city->population.specialists < 0) break;
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z || !citizens::is_specialist(z)) continue;
 		unspecialize(city, z);
 		reset = reset + 1;
@@ -172,7 +172,7 @@ int32_t best_specialist(City* city, int32_t k) {
 bool can_add_specialist(City* city, bool any) {
 	IdList* zs = &city->citizens;
 	const auto worker = [&](int32_t i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		return z && !z->status && !citizens::is_specialist(z) ? z : nullptr;
 	};
 	bool found = false;
@@ -214,7 +214,7 @@ int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind) {
 	int32_t result_value{};
 	IdList* zs = &city->citizens;
 	const auto worker = [&](int32_t i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		return z && !z->status && !citizens::is_specialist(z) ? z : nullptr;
 	};
 	int32_t made = 0;
@@ -258,7 +258,7 @@ void restore_order(City* city) {
 	const auto in_mood = [&](int32_t mood) {
 		int32_t n = 0;
 		for (int32_t i = 0; i <= zs->last; ++i)
-			if (Citizen* z(civ3::cast<Citizen*>(zs->object(i))); z && z->mood == mood) ++n;
+			if (Citizen* z(static_cast<Citizen*>(zs->object(i))); z && z->mood == mood) ++n;
 		return n;
 	};
 	while (can_add_specialist(city, false)) {
@@ -304,7 +304,7 @@ bool start_working_tile(City* city, int32_t n) {
 	IdList* zs = &city->citizens;
 	bool found = false;
 	for (int32_t i = 0; i <= zs->last && !found; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z || z->status || citizens::is_specialist(z) || z->tile) continue;
 		found = true;
 		z->tile = static_cast<uint8_t>(n);
@@ -356,7 +356,7 @@ bool stop_working_tile(City* city, int32_t n) {
 	IdList* zs = &city->citizens;
 	bool found = false;
 	for (int32_t i = 0; i <= zs->last && !found; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (!z || z->tile != n) continue;
 		z->tile = 0;
 		found = true;
@@ -395,7 +395,7 @@ void init(Citizen* z, int32_t index, int32_t city_id, int32_t race) {
 Citizen* add_to(IdList* list, int32_t* id) {
 	if (!list->slots) {
 		list->capacity = first_capacity;
-		list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
+		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
 		list->free_head = -1;
 		list->free_count = 0;
 		list->last = -1;
@@ -408,7 +408,7 @@ Citizen* add_to(IdList* list, int32_t* id) {
 	if (list->last == had - 1 && list->free_count == 0) {
 		civ3::IdSlot* old = list->slots;
 		list->capacity = had * 2;
-		list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(IdSlot)));
+		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(IdSlot)));
 		for (int32_t k = 0; k < list->capacity; ++k) {
 			IdSlot* slot = &list->slots[k];
 			if (k < had) {
@@ -431,7 +431,7 @@ Citizen* add_to(IdList* list, int32_t* id) {
 		list->last += 1;
 		at = list->last;
 	}
-	Citizen* z = civ3::cast<Citizen*>(crt::operator_new(citizen_size));
+	Citizen* z = static_cast<Citizen*>(crt::operator_new(citizen_size));
 	civ3::IdItem* item = nullptr;
 	if (z) {
 		new (z) Citizen;
@@ -440,7 +440,7 @@ Citizen* add_to(IdList* list, int32_t* id) {
 	list->slots[at].item = item;
 	list->slots[at].next_free = -1;
 	if (id) (*id) = at;
-	return civ3::cast<Citizen*>(list->slots[at].object_address());
+	return static_cast<Citizen*>(list->slots[at].object_address());
 }
 
 } // namespace civ3::citizens

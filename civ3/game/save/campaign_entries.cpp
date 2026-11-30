@@ -91,26 +91,26 @@ void destroy(CampaignEntry* first, CampaignEntry* last) {
 }
 
 CampaignEntry* construct_range(CampaignEntry* first, CampaignEntry* last, CampaignEntry* to) {
-	for (; first != last; first = (first + 1), to = (to + 1)) construct_copy(civ3::cast<CampaignEntry*>(to), civ3::cast<CampaignEntry*>(first));
+	for (; first != last; first = (first + 1), to = (to + 1)) construct_copy(static_cast<CampaignEntry*>(to), static_cast<CampaignEntry*>(first));
 	return to;
 }
 void construct_n(CampaignEntry* to, uint32_t n, CampaignEntry* value) {
-	for (; n; --n, to = (to + 1)) construct_copy(civ3::cast<CampaignEntry*>(to), value);
+	for (; n; --n, to = (to + 1)) construct_copy(static_cast<CampaignEntry*>(to), value);
 }
 CampaignEntry* copy_range(CampaignEntry* first, CampaignEntry* last, CampaignEntry* to) {
-	for (; first != last; first = (first + 1), to = (to + 1)) assign(civ3::cast<CampaignEntry*>(to), civ3::cast<CampaignEntry*>(first));
+	for (; first != last; first = (first + 1), to = (to + 1)) assign(static_cast<CampaignEntry*>(to), static_cast<CampaignEntry*>(first));
 	return to;
 }
 CampaignEntry* copy_back(CampaignEntry* first, CampaignEntry* last, CampaignEntry* to) {
 	while (last != first) {
 		last = (last + -1);
 		to = (to + -1);
-		assign(civ3::cast<CampaignEntry*>(to), civ3::cast<CampaignEntry*>(last));
+		assign(static_cast<CampaignEntry*>(to), static_cast<CampaignEntry*>(last));
 	}
 	return to;
 }
 void fill(CampaignEntry* first, CampaignEntry* last, CampaignEntry* value) {
-	for (; first != last; first = (first + 1)) assign(civ3::cast<CampaignEntry*>(first), value);
+	for (; first != last; first = (first + 1)) assign(static_cast<CampaignEntry*>(first), value);
 }
 
 int32_t vector_size(CampaignEntries* v) { return v->first ? count(v->first, v->last) : 0; }
@@ -128,7 +128,7 @@ void insert(CampaignEntries* v, CampaignEntry* pos, uint32_t n, CampaignEntry* v
 		const uint32_t old = first ? static_cast<uint32_t>(count(first, last)) : 0;
 		const int32_t total = static_cast<int32_t>((first && n < old ? old : n) + old);
 		CampaignEntry* block =
-			civ3::cast<CampaignEntry*>(civ3::crt::operator_new(static_cast<uint32_t>(total < 0 ? 0 : total) * size));
+			static_cast<CampaignEntry*>(civ3::crt::operator_new(static_cast<uint32_t>(total < 0 ? 0 : total) * size));
 		CampaignEntry* to = construct_range(first, pos, block);
 		construct_n(to, n, value);
 		to = (to + count_n);
@@ -296,12 +296,12 @@ uint32_t civ3::game::campaign_entry_write(CampaignEntry* e, void* bytes) {
 }
 uint32_t civ3::game::campaign_entry_record_size(civ3::CampaignEntry* e) {
 	e->set_block(e, civ3::campaign_entry_version);
-	uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(e));
+	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
 	e->set_block(e, civ3::campaign_entry_fields);
-	n += civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(e));
+	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
 	if (e->version >= 1) {
 		e->set_block(e, civ3::campaign_entry_names);
-		n += civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(e));
+		n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
 	}
 	return n;
 }
@@ -326,15 +326,15 @@ uint32_t civ3::game::campaign_record_read(CampaignRecord* r, void* bytes) {
 uint32_t civ3::game::campaign_record_write(civ3::CampaignRecord* r, uint8_t* const bytes) {
 	uint32_t n = write_saved_record(r, r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
 	n += write_saved_record(r, r, civ3::campaign_record_count, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
-	for (int32_t i = 0; i < r->count; ++i) n += civ3::cast<::civ3::DataIO*>(r->entry(i))->write(bytes + static_cast<int32_t>(n));
+	for (int32_t i = 0; i < r->count; ++i) n += static_cast<::civ3::DataIO*>(r->entry(i))->write(bytes + static_cast<int32_t>(n));
 	return n;
 }
 uint32_t civ3::game::campaign_record_record_size(civ3::CampaignRecord* r) {
 	r->set_block(r, civ3::campaign_record_first);
-	uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(r));
+	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(r));
 	r->set_block(r, civ3::campaign_record_count);
-	n += civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(r));
-	for (int32_t i = 0; i < r->count; ++i) n += civ3::cast<::civ3::DataIO*>(r->entry(i))->record_size();
+	n += civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(r));
+	for (int32_t i = 0; i < r->count; ++i) n += static_cast<::civ3::DataIO*>(r->entry(i))->record_size();
 	return n;
 }
 // The record cleared: its entries reset, its dwords 0; and its deleting

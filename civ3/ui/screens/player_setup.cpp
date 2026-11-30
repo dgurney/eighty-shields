@@ -99,7 +99,7 @@ PlayerSetup* player_setup_delete_from_surface(Surface* surface, int32_t flags) {
 }
 
 PlayerSetupPicker* player_setup_picker_construct(PlayerSetupPicker* self) {
-	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
 	new (self) PlayerSetupPicker;
 	return self;
 }
@@ -243,7 +243,7 @@ void player_setup_list_civs(PlayerSetup* self, uint8_t new_game) {
 void player_setup_make_civ_list(PlayerSetup* self) {
 	const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().civilization_count + 1);
 	void* const list = crt::operator_new(n);
-	self->free_civs = civ3::cast<uint8_t*>(list);
+	self->free_civs = static_cast<uint8_t*>(list);
 	std::memset(raw_bytes(list), 1, n);
 	for (int32_t k = 0; k < civ3::the_scenario().leader_count; ++k) {
 		biq::Leader* l = leader_at(k);
@@ -339,9 +339,9 @@ void player_setup_fill_lists(PlayerSetup* self) {
 			Surface* font_surface = &p->field;
 			DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
 			engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
-			civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(p));
+			civ3::ui::picker_reset(static_cast<civ3::Picker*>(p));
 			if (has_human_leader() && (self->fixed_players & civ3::bit(k))) {
-				civ3::ui::picker_enable(civ3::cast<civ3::Picker*>(p), 0);
+				civ3::ui::picker_enable(static_cast<civ3::Picker*>(p), 0);
 				civ3::ui::picker_field_close(p);
 			}
 		}

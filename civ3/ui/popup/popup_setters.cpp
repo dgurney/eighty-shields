@@ -38,9 +38,9 @@ uint32_t set_copy(Cell& cell, const char* text, uint32_t full) {
 	}
 	const uint32_t size = length(text);
 	void* const copy = crt::malloc(size);
-	cell = [&]<class V>(V*) { return civ3::cast<V*>(copy); }(cell);
+	cell = [&]<class V>(V*) { return static_cast<V*>(copy); }(cell);
 	if (!copy) return full;
-	std::memmove((civ3::cast<char*>(copy)), text, size);
+	std::memmove((static_cast<char*>(copy)), text, size);
 	return 0;
 }
 
@@ -52,9 +52,9 @@ uint32_t set_new_copy(int8_t*& cell, const char* text) {
 	if (!text) return 0;
 	const uint32_t size = length(text);
 	void* const copy = crt::operator_new(size);
-	cell = civ3::cast<int8_t*>(copy);
+	cell = static_cast<int8_t*>(copy);
 	if (!copy) return 4;
-	std::memmove((civ3::cast<char*>(copy)), text, size);
+	std::memmove((static_cast<char*>(copy)), text, size);
 	return 0;
 }
 
@@ -91,7 +91,7 @@ uint32_t civ3::ui::popup_set_title(Popup* p, const char* text) {
 uint32_t civ3::ui::popup_add_script_button(Popup* p, const char* text) {
 	if (!text) return 3;
 	NameList* list = &p->script_button_labels;
-	list->name = civ3::cast<int8_t*>(text);
+	list->name = reinterpret_cast<int8_t*>(const_cast<char*>(text));
 	list->unknown_20 = 0;
 	list->tag = 0;
 	if (name_list_add(list, 0)) return 1;
@@ -377,11 +377,11 @@ uint32_t civ3::ui::popup_draw_picture(Popup* popup, int32_t part) {
 	Surface* surface = surface_address;
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	if (engine::WindowSurface* jsurface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) jsurface->get_bounds(rect);
+	if (engine::WindowSurface* jsurface = static_cast<engine::WindowSurface*>(surface->jgl_surface)) jsurface->get_bounds(rect);
 	const int32_t border = window->frame_margin;
 	rect->left += border;
 	rect->top += border;
 	rect->right -= border;
 	rect->bottom -= border;
-	return engine::sprite_draw(civ3::cast<Sprite*>(popup->picture), surface, static_cast<uint32_t>(rect->left), static_cast<uint32_t>(rect->top), nullptr);
+	return engine::sprite_draw(static_cast<Sprite*>(popup->picture), surface, static_cast<uint32_t>(rect->left), static_cast<uint32_t>(rect->top), nullptr);
 }

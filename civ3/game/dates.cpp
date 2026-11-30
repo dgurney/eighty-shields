@@ -251,7 +251,7 @@ uint32_t civ3::game::date_format_current(char* out) {
 	default: break;
 	}
 	civ3::game::date_format(out, d);
-	return (civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(d)), 0u);
+	return (civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(d)), 0u);
 }
 
 // The game's date appended to temp_str.

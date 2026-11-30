@@ -342,7 +342,7 @@ int32_t ai_airdrop_value(Unit* u, int32_t x, int32_t y) {
 	if (holder != -1 && holder != u->owner) return 0;
 	int32_t value = 0;
 	int32_t* const homes = civ3::player(u->owner)->unknown_1608;
-	if (City* home{civ3::cast<City*>(the_city_list().object(homes[land]))}; home) {
+	if (City* home{static_cast<City*>(the_city_list().object(homes[land]))}; home) {
 		value = civ3::checked_div(0x400, map::distance(map, x, y, home->x, home->y), "unit_ai_airdrop_value");
 		int32_t dy_storage{};
 		int32_t dx_storage{};
@@ -425,7 +425,7 @@ void ai_air_transport(Unit* u) {
 		    !in_rebase_range(u, city->x, city->y))
 			continue;
 		for (int32_t k = 0; k < landmasses(); ++k) {
-			City* home{civ3::cast<City*>(cities->object(homes[k]))};
+			City* home{static_cast<City*>(cities->object(homes[k]))};
 			if (!home) continue;
 			const int32_t dy = map::distance_y(map, city->y, home->y);
 			const int32_t dx = map::distance_x(map, city->x, home->x);
@@ -472,7 +472,7 @@ civ3::MapBuilding* ai_captive_home(Unit* u) {
 	bool searched = false;
 	civ3::MapBuilding* found = nullptr;
 	for (int32_t id = 0; id <= places->last; ++id) {
-		civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(places->object(id))};
+		civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(places->object(id))};
 		if (!b || map::tile_at(b->x, b->y)->get_landmass() != land || !may_enter(b)) continue;
 		if (u->x == b->x && u->y == b->y) continue;
 		const int32_t direction = trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, b->x, b->y, u, u->owner, 1u, length);
@@ -482,7 +482,7 @@ civ3::MapBuilding* ai_captive_home(Unit* u) {
 	if (found || !searched) return found;
 	const int32_t last = (*length);
 	for (int32_t id = 0; id <= places->last; ++id) {
-		civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(places->object(id))};
+		civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(places->object(id))};
 		if (!b || !may_enter(b) || (u->x == b->x && u->y == b->y)) continue;
 		if (last < nearest) nearest = last, found = b;
 	}
@@ -566,7 +566,7 @@ void ai_air_defence(Unit* u) {
 	}
 	IdList* bases = &civ3::the_airbase_list();
 	for (int32_t id = 0; id <= bases->last; ++id) {
-		civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(bases->object(id))};
+		civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(bases->object(id))};
 		if (b && b->owner == u->owner && in_rebase_range(u, b->x, b->y) &&
 		    map::count_units_at(b->x, b->y, 3, 1, -1, -1) >= 2)
 			weigh(b->x, b->y);
@@ -646,7 +646,7 @@ void ai_air_bombard(Unit* u) {
 	int32_t best = 0, tx = -1, ty = -1;
 	const auto rate = [&](int32_t x, int32_t y, auto&& near) {
 		for (int32_t k = 0; k < landmasses(); ++k) {
-			City* home{civ3::cast<City*>(cities->object(owner->unknown_1608[k]))};
+			City* home{static_cast<City*>(cities->object(owner->unknown_1608[k]))};
 			if (!home || !ai_holds_near_city(u, home) || !near(home))
 				continue;
 			const int32_t count = owner->cities_on_landmass[k];
@@ -703,7 +703,7 @@ void ai_air_bombard(Unit* u) {
 	best = 0, tx = -1, ty = -1;
 	if (bases->last >= 0) {
 		for (int32_t id = 0; id <= bases->last; ++id) {
-			civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(bases->object(id))};
+			civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(bases->object(id))};
 			if (!b || b->owner != u->owner || map::count_units_at(b->x, b->y, 3, 1, -1, -1) <= 1 ||
 			    !in_rebase_range(u, b->x, b->y))
 				continue;
@@ -716,13 +716,13 @@ void ai_air_bombard(Unit* u) {
 		if (City* city = map::city_at(u->x, u->y);
 		    city && !static_cast<uint8_t>(city->enough_defenders()))
 			return true;
-		if (Unit* carrier{civ3::cast<Unit*>(units->object(u->container))};
+		if (Unit* carrier{static_cast<Unit*>(units->object(u->container))};
 		    carrier && !static_cast<uint8_t>(carrier->escorter_here()))
 			return true;
 		if (!civ3::map::tile_at(map, u->x, u->y)->has_airfield(0)) return false;
 		const int16_t id = static_cast<int16_t>(
 		    civ3::map::tile_at(map, u->x, u->y)->get_building());
-		civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(bases->object(id))};
+		civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(bases->object(id))};
 		return b && map::count_units_at(b->x, b->y, 3, 1, -1, -1) < 2;
 	};
 	if (exposed()) {
@@ -751,7 +751,7 @@ void ai_air_bombard(Unit* u) {
 			if (carrier_takes(carrier)) toward_enemies(carrier->x, carrier->y);
 		}
 		for (int32_t id = 0; id <= bases->last; ++id) {
-			civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(bases->object(id))};
+			civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(bases->object(id))};
 			if (!b || b->owner != u->owner) continue;
 			const int32_t there = here(b->x, b->y) ? 1 : 0;
 			if (bombers(b->x, b->y) > there + 2 ||

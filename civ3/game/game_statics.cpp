@@ -256,10 +256,10 @@ uint32_t civ3::game::remark_output_debug_string(const char* text) {
 static uint32_t output_remark(const char* format, civ3::crt::FormatArguments args) {
 	uint8_t buffer_storage[0x400]{};
 
-	char* const buffer = civ3::cast<char*>(buffer_storage);
+	char* const buffer = reinterpret_cast<char*>(buffer_storage);
 	civ3::crt::format_list(buffer, 0x3fc, format, args);
 	const civ3::game::RemarkOutput output = remark_output();
-	return output(civ3::cast<const char*>(buffer), 0);
+	return output(static_cast<const char*>(buffer), 0);
 }
 
 // The group's threshold is two bits in the enable mask (0x0058ab60).
@@ -278,7 +278,7 @@ uint32_t civ3::game::print_group(const char* group, int32_t level, const char* f
 	if (level > limit) return 0;
 	if (!format) return 1;
 
-	char* const line = civ3::cast<char*>(line_storage);
+	char* const line = reinterpret_cast<char*>(line_storage);
 	crt::strncpy_msvc(line, group, 0x40u);
 	char* const text = line;
 	const uint32_t end = static_cast<uint32_t>(std::strlen(text));

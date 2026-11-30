@@ -14,7 +14,7 @@ void window_set_title(Window* window, const char* text) {
 	if (text) {
 		const char* const source = text;
 		const auto size = static_cast<uint32_t>(std::strlen(source)) + 1;
-		char* const allocation = civ3::cast<char*>(crt::malloc(size));
+		char* const allocation = static_cast<char*>(crt::malloc(size));
 		window->title = allocation;
 		if (!allocation) return;
 		std::memmove(allocation, source, size);

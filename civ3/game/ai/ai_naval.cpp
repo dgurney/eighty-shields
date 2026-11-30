@@ -152,7 +152,7 @@ void ai_carrier(Unit* u) {
 		};
 		for (int32_t k = 0; k < landmasses(); ++k) {
 			if (!(static_cast<uint32_t>(civ3::player(u->owner)->unknown_1600[k]) & 2)) continue;
-			City* home{civ3::cast<City*>(cities->object(civ3::player(u->owner)->unknown_1608[k]))};
+			City* home{static_cast<City*>(cities->object(civ3::player(u->owner)->unknown_1608[k]))};
 			if (!home || !ai_holds_near_city(u, home)) continue;
 			const int32_t far_y = map::distance_y(map, u->y, home->y);
 			const int32_t far_x = map::distance_x(map, u->x, home->x);
@@ -407,7 +407,7 @@ void ai_naval_power(Unit* u) {
 	const auto bombard_range = [&] { return civ3::scenario::unit_type(u->type)->bombard_range; };
 	const auto bombards = [&] { return civ3::scenario::unit_type(u->type)->bombard_strength > 0 && !ability(3); };
 	const auto home_of = [&](int32_t k) {
-		return civ3::cast<City*>(cities->object(civ3::player(u->owner)->unknown_1608[k]));
+		return static_cast<City*>(cities->object(civ3::player(u->owner)->unknown_1608[k]));
 	};
 	const auto held_near = [&](City* city) { return ai_holds_near_city(u, city); };
 	// Whether a city at the tile is its owner's city of its landmass and the
@@ -828,7 +828,7 @@ void ai_naval_transport(Unit* u) {
 				bool found = false;
 				if ((the_game().flags & 0x20000) && home) {
 					hx = home->x, hy = home->y, found = true;
-				} else if (City* capital{civ3::cast<City*>(cities->object(civ3::player(u->owner)->capital))}; capital) {
+				} else if (City* capital{static_cast<City*>(cities->object(civ3::player(u->owner)->capital))}; capital) {
 					hx = capital->x, hy = capital->y, found = true;
 				} else if (home) {
 					hx = home->x, hy = home->y, found = true;
@@ -867,7 +867,7 @@ void ai_naval_transport(Unit* u) {
 			} else if (civ3::units::capacity(u) - civ3::units::carried_count(u) >= 0 &&
 			           civ3::units::capacity(u) - civ3::units::carried_count(u) > 0) {
 				int32_t nearest = 7, tx = -1, ty = -1;
-				City* capital{civ3::cast<City*>(cities->object(civ3::player(u->owner)->capital))};
+				City* capital{static_cast<City*>(cities->object(civ3::player(u->owner)->capital))};
 				const int16_t land = land_of(capital->x, capital->y);
 				if (count_with(0x15, u->owner, -1, -1) > 0 && land_of(u->x, u->y) != land) {
 					clear_target();
@@ -953,7 +953,7 @@ void ai_naval_transport(Unit* u) {
 			                                static_cast<uint32_t>(civ3::the_map().landmasses.free_count) + 1);
 		};
 		for (int32_t k = 0; k < landmasses(); ++k) {
-			City* goal{civ3::cast<City*>(cities->object(owner->unknown_160c[k]))};
+			City* goal{static_cast<City*>(cities->object(owner->unknown_160c[k]))};
 			if (!goal) continue;
 			int32_t nearest = 9999, way = 0, cx = -1, cy = -1;
 			if (tile_count())
@@ -1042,7 +1042,7 @@ void ai_naval_transport(Unit* u) {
 	// The search of a port, with the count of transports and the captive by
 	// `first`: the city, or none.
 	const auto port = [&](bool first) {
-		City* capital{civ3::cast<City*>(cities->object(civ3::player(u->owner)->capital))};
+		City* capital{static_cast<City*>(cities->object(civ3::player(u->owner)->capital))};
 		City* at = map::city_at(u->x, u->y);
 		int32_t fewest = 9999;
 		City* found = nullptr;

@@ -51,7 +51,7 @@ int32_t strength(Unit* u, bool attacking) {
 	const int32_t hp = hit_points_left(u);
 	if (attacking) return civ3::units::attack_strength(u) * civ3::clamp_int(hp, 0, most_hit_points);
 	int32_t fortified = 0;
-	Unit* in(civ3::cast<Unit*>(civ3::id_list::object(&civ3::the_unit_list(), u->container)));
+	Unit* in(static_cast<Unit*>(civ3::id_list::object(&civ3::the_unit_list(), u->container)));
 	if (in && civ3::units::has_ability(in, UnitType::army)) {
 		fortified = civ3::units::fortification_bonus(in);
 	} else if (civ3::scenario::unit_type(u->type)->unit_class == UnitType::land && !(civ3::map::tile_at(u->x, u->y)->is_water() != 0) &&
@@ -119,7 +119,7 @@ Unit* army_fighter(Unit* u, int32_t damage, uint32_t attacking) {
 	int32_t members = 0;
 	for (auto slot = civ3::map::first_unit_at(u->x, u->y, &count_slot);
 	     slot != -1; slot = tile_units::get(&the_tile_units(), count_slot, &count_slot)) {
-		Unit* v(civ3::cast<Unit*>(id_list::object(units, slot)));
+		Unit* v(static_cast<Unit*>(id_list::object(units, slot)));
 		if (v && v->container == u->id)
 			members = members + civ3::units::carried_count(v) + 1;
 	}

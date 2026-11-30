@@ -46,7 +46,7 @@ constexpr uint32_t terraforming_actions = 0x1e7fd;
 // unsigned.
 uint32_t vector_size(IntVector* v) {
 	if (!v->first) return 0;
-	return static_cast<uint32_t>((civ3::cast<uint8_t*>(v->last) - civ3::cast<uint8_t*>(v->first)) >> 2);
+	return static_cast<uint32_t>((reinterpret_cast<uint8_t*>(v->last) - reinterpret_cast<uint8_t*>(v->first)) >> 2);
 }
 
 // A unit type's `actions`, the words the version fix-ups set bits in.

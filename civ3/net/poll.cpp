@@ -166,7 +166,7 @@ bool game_ending() { return the_mp_object().game_end_running != 0; }
 // The dialog that waits for a machine that has not replied (0x0047db00),
 // shown, and closed.
 bool wait_dialog_shown() { return civ3::engine::window_shown(static_cast<civ3::Window*>(&the_mp_waiting())) != 0; }
-void close_wait_dialog() { wait_dialog_close(civ3::cast<MpWaitDialog*>(the_mp_waiting())); }
+void close_wait_dialog() { wait_dialog_close(reinterpret_cast<MpWaitDialog*>(&the_mp_waiting())); }
 
 // This machine's go reply of the step, `step`, made where the poll makes its
 // messages and sent to every player as mp_send_to_all sends it (inlined).
@@ -189,7 +189,7 @@ void send_turn_end(MpObject* self) {
 	EndTurnMessage* m = &m_storage;
 	message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(EndTurnMessage)), 0u, int32_t{to_all});
 	m->player = player;
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), civ3::cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), reinterpret_cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
 	self->end_turn_step = self->step;
 }
 
@@ -246,7 +246,7 @@ void turn_begin_received(MpObject* self) {
 	self->turn_begun = 1;
 	Popup* form = static_cast<Popup*>(ui::get_popup_form());
 	const uint32_t flags = the_game().preferences >> 15 & 0x4000;
-	ui::popup_form_set_text(form, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_turn_begin.ptr()), -1, nullptr, flags, nullptr);
+	ui::popup_form_set_text(form, static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_mp_turn_begin.ptr(), -1, nullptr, flags, nullptr);
 	ui::popup_show(form, 0, 0);
 }
 
@@ -280,7 +280,7 @@ void send_latency_of(MpObject* self, int32_t ms, const int32_t* to) {
 	message_make(&m->head, m->kind, latency_frame, 0u, int32_t{to_all});
 	m->ms = ms;
 	m->unknown_34 = -1;
-	if (to) civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(*to)), civ3::cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
+	if (to) civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(*to)), reinterpret_cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
 	else send_to_all(self, &m->head);
 }
 
@@ -356,7 +356,7 @@ bool check_replies(MpObject* self) {
 		self->dropped[player] = 1;
 		if (slot == civ3::screen_player()) continue;
 		if (self->step - self->progress_from <= 2 && silent() <= 60000) continue;
-		MpWaitDialog* dialog = civ3::cast<MpWaitDialog*>(the_mp_waiting());
+		MpWaitDialog* dialog = reinterpret_cast<MpWaitDialog*>(&the_mp_waiting());
 		const auto due = [&] { return self->step - self->elimination_step > 4; };
 		if (missing > 1) {
 			if (wait_dialog_shown() && dialog->player != -1 && due()) {
@@ -389,7 +389,7 @@ void wait_dialog_close(MpWaitDialog* self) {
 void wait_dialog_build(MpWaitDialog* self) {
 	// The surface of the pictures sits 0x2c4 below the entry esp
 	// (0x0047d955's frame), the calls under it.
-	UiRect* rect = civ3::cast<UiRect*>(self->rect);
+	UiRect* rect = reinterpret_cast<UiRect*>(self->rect);
 	self->rect[0] = 0x32;
 	self->rect[1] = 0x1f4;
 	self->rect[2] = 0x15e;
@@ -399,7 +399,7 @@ void wait_dialog_build(MpWaitDialog* self) {
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	char* const path =
-	    paths::scenario_resolve(&the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true)
+	    paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
 	        ;
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
@@ -428,7 +428,7 @@ void wait_dialog_build(MpWaitDialog* self) {
 
 void game_poll(MpObject* self) {
 	if (quit_game() || self->resynching) return;
-	for (MessageHead* m = civ3::cast<MessageHead*>(civ3::net::message_next(static_cast<uint8_t>(0))); m; m = civ3::cast<MessageHead*>(civ3::net::message_next(static_cast<uint8_t>(0)))) {
+	for (MessageHead* m = civ3::net::message_next(static_cast<uint8_t>(0)); m; m = civ3::net::message_next(static_cast<uint8_t>(0))) {
 		// A go reply not to this machine closes the wait dialog (mp_local_id,
 		// 0x0049a340's, inlined).
 		if (wait_dialog_shown() && m->kind == MessageKind::go_reply &&
@@ -441,24 +441,24 @@ void game_poll(MpObject* self) {
 			if (civ3::net::is_multiplayer_host()) host_go(&the_mp_players());
 			else client_go(self);
 			break;
-		case MessageKind::go_reply: go_reply_received(self, civ3::cast<GoReplyMessage*>(m)); break;
+		case MessageKind::go_reply: go_reply_received(self, reinterpret_cast<GoReplyMessage*>(m)); break;
 		case MessageKind::end_turn: turn_end_received(&the_mp_players(), m); break;
 		case MessageKind::turn_begin: turn_begin_received(self); break;
-		case MessageKind::latency: latency_received(self, civ3::cast<LatencyMessage*>(m)); break;
+		case MessageKind::latency: latency_received(self, reinterpret_cast<LatencyMessage*>(m)); break;
 		case MessageKind::chat:
-			ui::message_log_add_chat(&civ3::the_main_gui(), civ3::cast<const char*>(civ3::cast<ChatMessage*>(m)->text.ptr()), civ3::cast<ChatMessage*>(m)->player);
+			ui::message_log_add_chat(&civ3::the_main_gui(), static_cast<const char*>(reinterpret_cast<ChatMessage*>(m)->text.ptr()), reinterpret_cast<ChatMessage*>(m)->player);
 			break;
-		case MessageKind::audience: audience_received(self, civ3::cast<AudienceMessage*>(m)); break;
+		case MessageKind::audience: audience_received(self, reinterpret_cast<AudienceMessage*>(m)); break;
 		case MessageKind::audience_reply:
-			audience_reply_received(self, civ3::cast<AudienceReplyMessage*>(m));
+			audience_reply_received(self, reinterpret_cast<AudienceReplyMessage*>(m));
 			break;
 		case MessageKind::kind_51: break;
-		case MessageKind::pause: pause_received(self, civ3::cast<PauseMessage*>(m)); break;
+		case MessageKind::pause: pause_received(self, reinterpret_cast<PauseMessage*>(m)); break;
 		case MessageKind::resynch:
-			apply_resynch(self, civ3::cast<ResynchMessage*>(m));
+			apply_resynch(self, reinterpret_cast<ResynchMessage*>(m));
 			turn_waiting() = 1;
 			break;
-		case MessageKind::slot_joined: slot_joined_received(civ3::cast<SlotJoinedMessage*>(m)); break;
+		case MessageKind::slot_joined: slot_joined_received(reinterpret_cast<SlotJoinedMessage*>(m)); break;
 		default: {
 			// Held until its step: of a kind past the setup's while not
 			// paused, and the step's and a player's elimination's whatever.
@@ -469,7 +469,7 @@ void game_poll(MpObject* self) {
 			}
 		}
 		}
-		if (civ3::net::is_multiplayer()) civ3::net::message_return(civ3::cast<civ3::net::MessageHead*>(m));
+		if (civ3::net::is_multiplayer()) civ3::net::message_return(static_cast<civ3::net::MessageHead*>(m));
 	}
 	if (game_ending() || self->fighting) return;
 	play_animations(self);
@@ -493,7 +493,7 @@ void game_poll(MpObject* self) {
 			if (!civ3::net::is_multiplayer()) continue;
 			// A block of the queue's own read from a save holds no buffer of
 			// the layer's (0x00468d1a).
-			if (m->buffer) civ3::net::message_return(civ3::cast<civ3::net::MessageHead*>(m));
+			if (m->buffer) civ3::net::message_return(static_cast<civ3::net::MessageHead*>(m));
 			else crt::operator_delete(m);
 		}
 		if (civ3::net::is_multiplayer() && !self->fought) fight_attacks(self, false);
@@ -654,7 +654,7 @@ void host_poll(MpPlayers* self) {
 			message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(TurnBeginMessage)), 0u, int32_t{to_all});
 			m->player = i;
 			m->head.due_step = static_cast<uint32_t>(step + 3);
-			civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(slot_of(i))), civ3::cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
+			civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(slot_of(i))), reinterpret_cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
 			send_step_delay(&the_mp_object(), i);
 			self->turn_player = i;
 			self->turn_begun = i;
@@ -720,7 +720,7 @@ void turn_end_received(MpPlayers* self, MessageHead* message) {
 	}
 	if (game_type() != 0) return;
 	// The player's byte, past the nine where the original's index takes it.
-	const int32_t player = civ3::cast<EndTurnMessage*>(message)->player;
+	const int32_t player = reinterpret_cast<EndTurnMessage*>(message)->player;
 	uint8_t& ended = self->turn_ended[player];
 	if (ended) return;
 	ended = 1;

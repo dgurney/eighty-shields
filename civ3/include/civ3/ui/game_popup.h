@@ -18,7 +18,6 @@ struct NoticePopup : GamePopup {
 	uint8_t flags;
 	CIV3_FIELDS(timer, flags)
 	static NoticePopup* from_surface(Surface* surface) { return static_cast<NoticePopup*>(Form::from_surface(surface)); }
-	static const uint32_t timer_at, flags_at;
 };
 
 struct TutorialPopup : GamePopup {
@@ -36,8 +35,6 @@ struct MpWaitingPopup : GamePopup {
 	void delete_instance(uint32_t) override;
 	void delete_owned(uint32_t) override;
 };
-inline constexpr uint32_t NoticePopup::timer_at = offsetof(NoticePopup, timer);
-inline constexpr uint32_t NoticePopup::flags_at = offsetof(NoticePopup, flags);
 
 
 

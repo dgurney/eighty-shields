@@ -31,7 +31,7 @@ void dimensions(Sprite* s, uint32_t w, uint32_t h) {
 
 uint32_t deferred(Sprite* s, Surface* dest, uint32_t x, uint32_t y, uint32_t key, bool keyed) {
 	Surface* temp = &civ3::sprite_temporary_surface();
-	const uint32_t result = engine::pcx_read(temp, civ3::cast<const char*>(s->path), nullptr, 10, 0xec, 0);
+	const uint32_t result = engine::pcx_read(temp, reinterpret_cast<const char*>(s->path), nullptr, 10, 0xec, 0);
 	if (result) return result;
 	const uint32_t copied = keyed ? engine::surface_copy_keyed(temp, dest, x, y, key)
 	                              : engine::surface_copy_at(temp, dest, x, y);
@@ -90,7 +90,7 @@ void civ3::engine::sprite_destruct(civ3::Sprite* s) {
 void* civ3::engine::sprite_vector_delete(Sprite* s, uint32_t flags) {
 	void* block = s;
 	if (flags & 2) {
-		SpriteArray* array = SpriteArray::from_first(s);
+		civ3::crt::ArrayHeader* array = civ3::crt::array_header<Sprite>(s);
 		block = array;
 		civ3::crt::eh_vector_destructor_iterator(s, Sprite::size, array->count, code_of<&sprite_destruct>());
 	} else {
@@ -119,9 +119,9 @@ uint32_t civ3::engine::sprite_defer_file(Sprite* s, const char* path, uint32_t w
 	const char* const source = path;
 	const auto bytes = static_cast<uint32_t>(std::strlen(source)) + 1;
 	void* const name = civ3::crt::malloc(bytes);
-	s->path = civ3::cast<int8_t*>(name);
+	s->path = static_cast<int8_t*>(name);
 	if (!name) return 4;
-	std::memmove((civ3::cast<char*>(name)), source, bytes);
+	std::memmove((static_cast<char*>(name)), source, bytes);
 	dimensions(s, w, h);
 	return 0;
 }
@@ -324,7 +324,7 @@ uint32_t civ3::engine::flc_player_attach(FlcPlayer* p, Flc* flc, uint32_t cache)
 	if (cache) {
 		const uint32_t count = header->directions;
 		void* const block = civ3::crt::operator_new(count * Sprite::size + SpriteArray::header_size);
-		SpriteArray* array = civ3::cast<SpriteArray*>(block);
+		SpriteArray* array = static_cast<SpriteArray*>(block);
 		p->cache = array ? &array->first : nullptr;
 		if (array) {
 			array->count = count;
@@ -332,7 +332,7 @@ uint32_t civ3::engine::flc_player_attach(FlcPlayer* p, Flc* flc, uint32_t cache)
 			const uint32_t mask = header->direction_mask;
 			for (uint32_t i = 0; i < header->directions; ++i) {
 				if (mask && !(mask & (1u << (i & 31)))) continue;
-				Sprite* frame = SpriteArray::from_first(p->cache)->at(i);
+				Sprite* frame = &p->cache[i];
 				const uint32_t made = sprite_create8(frame, header->width, header->height);
 				if (made) {
 					flc_player_release(p);

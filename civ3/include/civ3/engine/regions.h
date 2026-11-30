@@ -41,9 +41,7 @@ struct RegionMap {
 	uint32_t hover_delay;              // 0x5c, milliseconds
 	CIV3_FIELDS(vtable, hover_id, hover_detail, owner, font, unused_14, color, background,
 	            timer, entries, capacity, count, hover_delay)
-	static const uint32_t timer_at;
 };
-inline constexpr uint32_t RegionMap::timer_at = offsetof(RegionMap, timer);
 // Original RegionMap.hover_id = 4.
 
 } // namespace civ3

@@ -103,10 +103,10 @@ void play_list_effect(DiplomacyForm* self, const ListHover& hover) {
 		int32_t shown = -1;
 		do {
 			++j;
-			TradableItem* item = civ3::cast<TradableItem*>((items + static_cast<int32_t>(j)));
+			TradableItem* item = const_cast<TradableItem*>(items + static_cast<int32_t>(j));
 			if (hover.ours ? item->ours && !(item->offered & 2) : item->theirs && !(item->offered & 1)) ++shown;
 		} while (shown < hover.item);
-		tradeable = hover.ours ? civ3::cast<TradableItem*>((items + static_cast<int32_t>(j)))->ours_tradable != 0 : civ3::cast<TradableItem*>((items + static_cast<int32_t>(j)))->theirs_tradable != 0;
+		tradeable = hover.ours ? (const_cast<TradableItem*>(items + static_cast<int32_t>(j)))->ours_tradable != 0 : (const_cast<TradableItem*>(items + static_cast<int32_t>(j)))->theirs_tradable != 0;
 	}
 	if (tradeable)
 		play(hover.has_entry ? ::civ3::source_literals::str_mouseoverleftright.ptr() : ::civ3::source_literals::str_mouseoverleft.ptr());
@@ -382,7 +382,7 @@ void diplomacy_form_mouse_move(DiplomacyForm* self, int32_t x, int32_t y) {
 		// The box's id, where the original's frame has it for the search to
 		// fill; the search's call goes below it.
 		int32_t found{};
-		if (region_map_at(&self->boxes, x, y, civ3::cast<uint32_t*>(&found), static_cast<uint32_t*>(nullptr)) != -1)
+		if (region_map_at(&self->boxes, x, y, reinterpret_cast<uint32_t*>(&found), static_cast<uint32_t*>(nullptr)) != -1)
 			box = box_effect(self, found);
 	}
 

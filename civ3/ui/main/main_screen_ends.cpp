@@ -93,7 +93,7 @@ void civ3::ui::main_gui_destruct(MainGui* self) {
 	engine::sprite_destruct(&gui_view->game_end_image);
 	civ3::engine::form_destruct(&gui_view->progress);
 	civ3::ui::game_popup_destruct(&gui_view->notice_window);
-	civ3::ui::map_view_destruct(civ3::cast<civ3::MapView*>(civ3::cast<civ3::MapView*>(gui_view->navigator)));
+	civ3::ui::map_view_destruct(&gui_view->navigator);
 	destroy_array(&gui_view->screen_buttons, sizeof(Button), 7, civ3::code_of<&civ3::ui::button_destruct>());
 	destroy_array(&gui_view->navigator_buttons, sizeof(Button), 8, civ3::code_of<&civ3::ui::button_destruct>());
 	for (Button* button : {&gui_view->civilopedia_button, &gui_view->map_button,
@@ -192,7 +192,7 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 	// Below the four registers it saves and its two locals.
 	civ3::MainScreen* s = self;
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	new (&s->cnsl.value) civ3::ConsoleRecord;
+	new (static_cast<civ3::ConsoleRecord*>(s)) civ3::ConsoleRecord;
 	civ3::crt::eh_vector_constructor_iterator(&s->map_messages, sizeof(civ3::MapMessage), int32_t{0x32}, civ3::code_of<&civ3::ui::map_message_construct>(), civ3::code_of<&civ3::ui::map_message_destruct>());
 	new (&s->current_unit_holder) civ3::CurrentUnitHolder;
 	s->current_unit_holder.current_unit = 0;
@@ -217,7 +217,7 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 	list->end = nullptr;
 	s->mouse_x = 0;
 	s->mouse_y = 0;
-	civ3::ui::animator_construct(civ3::cast<civ3::Animator*>(s->animator));
+	civ3::ui::animator_construct(&s->animator);
 	new (s) civ3::MainScreen;
 	civ3::ui::main_screen_select_unit(s, nullptr, 0u);
 	s->site_unit = -1;
@@ -246,19 +246,20 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 	for (civ3::UnitIdNode* node = units->first; node;) {
 		const civ3::UnitIdNode* next = node->next;
 		node->delete_with(1);
-		node = civ3::cast<civ3::UnitIdNode*>(next);
+		node = const_cast<civ3::UnitIdNode*>(next);
 	}
 	units->first = 0;
 	units->last = 0;
 	units->count = 0;
 	s->cycle_cursor = 0;
 	s->completed_unit_cycle = 0;
-	s->cnsl.value.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(source_literals::str_cnsl.get()), true);
+	civ3::ConsoleRecord* cnsl = s;
+	cnsl->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(source_literals::str_cnsl.get()), true);
 	// CNSL stores 0xe4 bytes (screen_player at 0x4dbc through scroll_y at
 	// 0x4e9c). DataIO transfers these at file widths, including the timer.
-	s->cnsl.value.block_begin = reinterpret_cast<uint8_t*>(&s->screen_player);
-	s->cnsl.value.block_end = reinterpret_cast<uint8_t*>(&s->scroll_x);
-	s->cnsl.value.size = 0xe4;
+	cnsl->block_begin = reinterpret_cast<uint8_t*>(&s->screen_player);
+	cnsl->block_end = reinterpret_cast<uint8_t*>(&s->scroll_x);
+	cnsl->size = 0xe4;
 	saved_hold_timer_vtable = gog_timer_vtable_word;
 	return self;
 }
@@ -274,7 +275,7 @@ void civ3::ui::main_screen_destruct(MainScreen* self) {
 	Point16* first = list->first;
 	map_list_destroy_range(first, list->last);
 	list->last = first;
-	animator_destruct(civ3::cast<civ3::Animator*>(s->animator));
+	animator_destruct(&s->animator);
 	for (Point16* address = list->first; address != list->last; address = (address + 1)) {
 		Point16* point(address);
 		point->x = -1;
@@ -289,7 +290,7 @@ void civ3::ui::main_screen_destruct(MainScreen* self) {
 	for (civ3::UnitIdNode* node = units->first; node;) {
 		const civ3::UnitIdNode* next = node->next;
 		node->delete_with(1);
-		node = civ3::cast<civ3::UnitIdNode*>(next);
+		node = const_cast<civ3::UnitIdNode*>(next);
 	}
 	units->first = 0;
 	units->last = 0;
@@ -300,7 +301,7 @@ void civ3::ui::main_screen_destruct(MainScreen* self) {
 	civ3::engine::timer_destruct(&s->click_timer);
 	s->current_unit_holder.current_unit = 0;
 	destroy_array(&s->map_messages, sizeof(civ3::MapMessage), 0x32, civ3::code_of<&civ3::ui::map_message_destruct>());
-	civ3::engine::dataio_destruct(&s->cnsl.value);
+	civ3::engine::dataio_destruct(static_cast<civ3::ConsoleRecord*>(s));
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 	return;
 }

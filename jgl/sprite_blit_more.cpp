@@ -99,7 +99,7 @@ uint32_t draw_alpha(Sprite* sprite, Sprite* alpha, Surface* under, Surface* onto
 	if (sprite->bit_depth() != 8) return bad_bits;
 	if (alpha->bit_depth() != 8) return bad_bits;
 	Palette* own(sprite->palette);
-	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
+	if (palette) sprite->palette = static_cast<Palette*>(palette);
 	const uint32_t result = draw_alpha_8_to_16(sprite, alpha, under, onto, x, y);
 	sprite->palette = own;
 	return result;
@@ -117,9 +117,9 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 	const uint32_t skip = surface->get_width() - static_cast<uint32_t>(sprite->width);
 	uint8_t* const pixels = sprite->pixel_data();
 	uint8_t* const through = mask->pixel_data();
-	uint8_t* const to = civ3::cast<uint8_t*>(surface->pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
+	uint8_t* const to = surface->pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	Palette* own(sprite->palette);
-	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
+	if (palette) sprite->palette = static_cast<Palette*>(palette);
 	const auto pixel = [](uint32_t red, uint32_t green, uint32_t blue) {
 		return static_cast<uint16_t>((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3);
 	};
@@ -132,7 +132,7 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 			}
 			const uint32_t i = civ3::raw_bytes(pixels)[index];
 			if (i == 0xff) continue;
-			uint8_t* const rgb = civ3::cast<Palette*>(sprite->palette)->entry_colour(i);
+			uint8_t* const rgb = static_cast<Palette*>(sprite->palette)->entry_colour(i);
 			const uint32_t red = civ3::raw_bytes(rgb)[0], green = civ3::raw_bytes(rgb)[1], blue = civ3::raw_bytes(rgb)[2];
 			const uint32_t m = civ3::raw_bytes(through)[index];
 			if (m == 0xff) continue;
@@ -172,9 +172,9 @@ uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surfa
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 	const uint32_t offset = (top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left;
-	uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(offset), *through = civ3::cast<uint8_t*>(alpha->pixels) + static_cast<int32_t>(offset);
-	uint8_t* from_under = civ3::cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
-	uint8_t* to = civ3::cast<uint8_t*>(onto->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* from = static_cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(offset), *through = static_cast<uint8_t*>(alpha->pixels) + static_cast<int32_t>(offset);
+	uint8_t* from_under = reinterpret_cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* to = reinterpret_cast<uint8_t*>(onto->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	// A channel at bits 3 to 7 of the sprite's and `under`'s, the sum's.
@@ -208,7 +208,7 @@ uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surfa
 // Sprite slot 0x8c: the palette is the sprite's for the draw alone.
 uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, const uint16_t* shades, Palette* palette) {
 	Palette* own(sprite->palette);
-	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
+	if (palette) sprite->palette = static_cast<Palette*>(palette);
 	const uint32_t result = draw_blended_8_to_16(sprite, under, x, y, shades, onto);
 	sprite->palette = own;
 	return result;
@@ -218,7 +218,7 @@ uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, 
 uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, const uint16_t* shades, Palette* palette) {
 	if (scale_x != scale_y) return bad_format;
 	Palette* own(sprite->palette);
-	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
+	if (palette) sprite->palette = static_cast<Palette*>(palette);
 	const uint32_t result =
 	    draw_blended_scaled_8_to_16(sprite, under, x, y, scale_x, unit, shades, onto);
 	sprite->palette = own;
@@ -251,10 +251,10 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
-	uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-	uint8_t* from_under = civ3::cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* from = static_cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+	uint8_t* from_under = reinterpret_cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 	const uint32_t onto_pitch = onto->get_pitch();
-	uint8_t* to = civ3::cast<uint8_t*>(onto->bits16()) + static_cast<int32_t>(2 * (onto_pitch * top + left));
+	uint8_t* to = reinterpret_cast<uint8_t*>(onto->bits16()) + static_cast<int32_t>(2 * (onto_pitch * top + left));
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	for (uint32_t row = rows; row != 0; --row) {
@@ -292,7 +292,7 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 // with `under`'s pitch.
 uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, const uint16_t* shades, Surface* onto) {
 	if (!onto) return no_pixels;
-	uint8_t* const onto_pixels = civ3::cast<uint8_t*>(onto->bits16());
+	uint8_t* const onto_pixels = reinterpret_cast<uint8_t*>(onto->bits16());
 	blit::Scale s;
 	s.unit = unit;
 	const blit::Ratios ratios(s);
@@ -320,8 +320,8 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 	const uint32_t to_pitch = under->get_pitch();
 	const uint32_t to_left = static_cast<uint32_t>(r->left), to_top = static_cast<uint32_t>(r->top);
 	const uint32_t offset = 2 * (to_pitch * to_top + to_left);
-	uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels);
-	uint8_t* from_under = civ3::cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(offset);
+	uint8_t* from = static_cast<uint8_t*>(sprite->pixels);
+	uint8_t* from_under = reinterpret_cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(offset);
 	uint8_t* to = onto_pixels + static_cast<int32_t>(offset);
 	uint32_t rows = static_cast<uint32_t>(r->bottom) - to_top;
 	const uint32_t width = static_cast<uint32_t>(r->right) - to_left;

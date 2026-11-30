@@ -148,7 +148,7 @@ bool razes_captured_city(Player* p, City* city) {
 	if (owner_on_land[int32_t{land}] + p->cities_on_landmass[int32_t{land}] == 1)
 		return false;
 
-	if (City* capital{civ3::cast<City*>(the_city_list().object(p->capital))}) {
+	if (City* capital{static_cast<City*>(the_city_list().object(p->capital))}) {
 		for (int32_t n = 0; n < city_area; ++n) {
 			map::neighbor_offset(n, dx, dy);
 			const int32_t x = map::wrap_x(map, int32_t{city->x} + (*dx));

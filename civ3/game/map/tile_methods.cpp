@@ -87,7 +87,7 @@ civ3::biq::WorkerJob* worker_jobs() {
 // The owner of the object with the id in a list of the colonies, airbases,
 // radar towers or outposts, or -1.
 int32_t building_owner_in(civ3::IdList* list, int16_t id) {
-	civ3::MapBuilding* b = civ3::cast<civ3::MapBuilding*>(list->object(id));
+	civ3::MapBuilding* b = static_cast<civ3::MapBuilding*>(list->object(id));
 	return b ? b->owner : -1;
 }
 
@@ -390,7 +390,7 @@ Tile* scalar_deleting_destructor(Tile* t, uint32_t flags) {
 }
 
 Tile* io_delete(civ3::DataIO* io, uint32_t flags) {
-	return scalar_deleting_destructor(civ3::containing<Tile*>(io, uint32_t{offsetof(Tile, io)}), flags);
+	return scalar_deleting_destructor(static_cast<Tile*>(static_cast<TileIO*>(io)), flags);
 }
 
 bool has_railroad(Tile* t, uint32_t player) {

@@ -169,7 +169,7 @@ void make_lakes(Map* map) {
 	int32_t dy_at{};
 	void* record_at_storage{};
 	void*& record_at = record_at_storage;
-	uint32_t* const order = civ3::cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 4));
+	uint32_t* const order = static_cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 4));
 	rng->state = static_cast<uint32_t>(map->seed) + 0x7c0;
 	steps(rng, 3);
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map->tile_count}; ++i) order[static_cast<int32_t>(i)] = i;
@@ -243,8 +243,8 @@ void make_rivers(Map* map) {
 	Random* rng = &rng_storage;
 	int32_t dx_at{};
 	int32_t dy_at{};
-	uint8_t* const shares = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(continent_count(map))));
-	uint16_t* const order = civ3::cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2));
+	uint8_t* const shares = static_cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(continent_count(map))));
+	uint16_t* const order = static_cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2));
 	const uint32_t tiles = map->tile_count;
 	const int32_t rivers = static_cast<int32_t>(tiles * 75) / 5000;
 	int32_t budget = rivers < 0 ? 0 : rivers > 256 ? 256 : rivers;
@@ -428,7 +428,7 @@ bool river_course(Map* map, int32_t x, int32_t y, int32_t direction, int32_t len
 			make_source(map, x - step_x[back], y - step_y[back]);
 			return true;
 		}
-	} else if (river_fork(map, cx, cy, direction, length, since_fork, turn, straight, civ3::cast<int32_t*>(scores))) {
+	} else if (river_fork(map, cx, cy, direction, length, since_fork, turn, straight, static_cast<int32_t*>(scores))) {
 		return true;
 	}
 	clear_river_edge(map, x, y, ne_sw);

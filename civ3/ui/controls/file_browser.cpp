@@ -132,10 +132,10 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 	self->state = state;
 	put(self->opened_in.ptr(), file::current_directory());
 	put(self->folder.ptr(), self->opened_in.view());
-	file_browser_list(self, civ3::cast<const char*>(self->start_folder.ptr()));
+	file_browser_list(self, static_cast<const char*>(self->start_folder.ptr()));
 	if (rd8(self->file.ptr())) {
 		char* const file = self->file.ptr();
-		if (char* const dot = civ3::cast<char*>(last_dot(file))) {
+		if (char* const dot = last_dot(file)) {
 			bool shown = false;
 			for (int32_t k = 0; k < self->extension_count && !shown; ++k)
 				shown = crt::same_ignoring_case(dot, self->extension(k));
@@ -146,7 +146,7 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 		const file::Found f = find(path, text(file));
 		if (f.error != file::Error::none) {
 			if (state == FileBrowser::saving) {
-				text_field_set_text(field, civ3::cast<int8_t*>(file));
+				text_field_set_text(field, reinterpret_cast<int8_t*>(file));
 				text_field_caret_to_end(field);
 			}
 		} else {
@@ -166,11 +166,11 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 	static_cast<::civ3::Window*>(self->window)->close();
 	if (self->state != FileBrowser::cancelled) {
 		put(self->folder.ptr(), file::current_directory());
-		file_browser_set_start_folder(self, civ3::cast<const char*>(self->folder.ptr()));
+		file_browser_set_start_folder(self, static_cast<const char*>(self->folder.ptr()));
 	}
 	move_to(self->opened_in.ptr());
 	if (self->state == FileBrowser::cancelled) return static_cast<char*>(nullptr);
-	return civ3::cast<char*>(self->path.ptr());
+	return self->path.ptr();
 }
 
 } // namespace
@@ -238,13 +238,13 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 			name_list_next(list);
 			const int32_t id = name_list_cursor_id(list);
 			char* const name = name_list_cursor_name(list);
-			list_box_add(box, civ3::cast<const char*>(name), id, 0);
+			list_box_add(box, static_cast<const char*>(name), id, 0);
 		}
 	};
 	if (!(self->flags & FileBrowser::files_only)) {
 		if (above) {
-			list_box_add(box, civ3::cast<const char*>(::source_literals::str_dot_dot.ptr()), 2, 0);
-			text_field_set_text(&self->field, civ3::cast<int8_t*>(::source_literals::str_dot_dot.ptr()));
+			list_box_add(box, ::source_literals::str_dot_dot.ptr(), 2, 0);
+			text_field_set_text(&self->field, reinterpret_cast<int8_t*>(const_cast<char*>(::source_literals::str_dot_dot.ptr())));
 		}
 		add_rows(folders);
 	}
@@ -286,7 +286,7 @@ void file_browser_accept(FileBrowser* self) {
 	ListBox* box = &self->list;
 	ListBoxBase* base = box->base();
 	TextField* field = &self->field;
-	const bool typed = civ3::same_place(control_list_current(&window->controls), field);
+	const bool typed = control_list_current(&window->controls) == field;
 
 	// The name: the text field's (trimmed), or the chosen row's, and what
 	// the row is (its id: 0 for a folder, 1 for a file, 2 for the folder
@@ -295,7 +295,7 @@ void file_browser_accept(FileBrowser* self) {
 	char* name;
 	if (typed || self->state != FileBrowser::saving || list_box_selected_id(base) == 1) {
 		kind = 0;
-		name = civ3::cast<char*>(text_field_text(field));
+		name = reinterpret_cast<char*>(text_field_text(field));
 		text_field_caret_to_end(field);
 		civ3::engine::string_trim(name);
 	} else {
@@ -423,13 +423,13 @@ void file_browser_clicked(FileBrowser* self, int32_t id) {
 		// browser ran: an earlier lost_focus pointer may belong to a destroyed
 		// or unrelated window that reused the same address.
 		if ((!g_run_writes || focus_lost_writes() != *g_run_writes) &&
-		    civ3::same_place(focus_lost(), self->field))
+		    focus_lost() == &self->field)
 			control_list_has(&static_cast<Window*>(self->window)->controls, &self->field);
 		file_browser_accept(self);
 		break;
 	case FileBrowser::up:
 		move_to(::source_literals::str_dot_dot.ptr());
-		file_browser_list(self, civ3::cast<const char*>(::civ3::source_literals::str_dot.ptr()));
+		file_browser_list(self, ::civ3::source_literals::str_dot.ptr());
 		break;
 	default:
 		break;

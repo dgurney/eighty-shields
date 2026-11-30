@@ -27,7 +27,7 @@ void civ3::ui::advisors_free_art(AdvisorsForm* advisors) {
 }
 
 void civ3::ui::main_screen_save_scroll_speed(MainScreen* screen) {
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_scroll_speed.ptr()), static_cast<uint32_t>(screen->scroll_speed), 0);
+	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr(), static_cast<uint32_t>(screen->scroll_speed), 0);
 }
 
 void civ3::ui::combo_art_free() {

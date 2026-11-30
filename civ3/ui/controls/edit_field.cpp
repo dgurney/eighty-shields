@@ -29,10 +29,10 @@ civ3::Word civ3::ui::text_field_set_limit(TextField* f, uint32_t limit) {
 	int8_t* const old = f->text;
 	f->length = limit;
 	void* const buffer = civ3::crt::malloc(limit + 1);
-	f->text = civ3::cast<int8_t*>(buffer);
-	(civ3::cast<char*>(buffer))[0] = 0;
+	f->text = static_cast<int8_t*>(buffer);
+	(static_cast<char*>(buffer))[0] = 0;
 	if (!old) {
-		(civ3::cast<char*>(f->text))[0] = 0;
+		(reinterpret_cast<char*>(f->text))[0] = 0;
 		return f->text;
 	}
 	const uint32_t kept = static_cast<int32_t>(old_limit) < static_cast<int32_t>(f->length)
@@ -47,7 +47,7 @@ int32_t civ3::ui::text_field_line_at(TextField* f, int32_t offset, const char** 
 	int8_t* const at = f->text + offset;
 	const auto starts = lines;
 	int32_t k = 0;
-	while (k < count && starts[k] <= civ3::cast<const char*>(at)) ++k;
+	while (k < count && starts[k] <= reinterpret_cast<const char*>(at)) ++k;
 	return k - f->scroll_bar.position - 1;
 }
 // The field redrawn, for its vtable's slot that takes two arguments.
@@ -62,7 +62,7 @@ uint32_t civ3::ui::text_field_blink(TextField* field) {
 // The text of the group's field `index`, or 0 for none.
 const char* civ3::ui::text_field_group_text(TextFieldGroup* self, uint32_t index) {
 	TextField* field = self->fields[static_cast<int32_t>(index)];
-	return field ? civ3::cast<const char*>(static_cast<TextField*>(field)->text) : static_cast<const char*>(nullptr);
+	return field ? reinterpret_cast<const char*>(static_cast<TextField*>(field)->text) : static_cast<const char*>(nullptr);
 }
 // The limit of every field of the group.
 uint32_t civ3::ui::text_field_group_set_limits(TextFieldGroup* self, uint32_t limit) {
@@ -74,13 +74,13 @@ uint32_t civ3::ui::text_field_group_set_limits(TextFieldGroup* self, uint32_t li
 uint32_t civ3::ui::text_field_group_set_label(TextFieldGroup* self, const char* text, uint32_t index) {
 	const char*& slot = self->labels[static_cast<int32_t>(index)];
 	if (!text) {
-		if (slot) (civ3::cast<char*>(slot))[0] = 0;
+		if (slot) (const_cast<char*>(slot))[0] = 0;
 		return 0;
 	}
-	if (slot) crt::free(civ3::cast<void*>(slot));
+	if (slot) crt::free(reinterpret_cast<void*>(const_cast<char*>(slot)));
 	const uint32_t bytes = static_cast<uint32_t>(std::strlen(text)) + 1;
 	void* const label = crt::malloc(bytes);
-	slot = civ3::cast<const char*>(label);
+	slot = static_cast<const char*>(label);
 	if (!label) return 4;
 	civ3::copy_forward(civ3::raw_bytes(label), civ3::raw_bytes(text), bytes);
 	return 0;
@@ -165,7 +165,7 @@ uint32_t civ3::ui::text_field_create(civ3::TextField* f, const uint32_t x, const
 	civ3::engine::surface_set_style0(f, static_cast<uint32_t>(colors.text), static_cast<uint32_t>(styles.text_shadow), static_cast<uint32_t>(styles.shadow_dx), static_cast<uint32_t>(styles.shadow_dy));
 	civ3::engine::window_set_cursor(static_cast<civ3::Window*>(f), static_cast<int32_t>(ibeam));
 	f->selection = 0;
-	f->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(f->text))));
+	f->caret = static_cast<int32_t>(std::strlen((reinterpret_cast<char*>(f->text))));
 	f->refresh();
 	civ3::engine::timer_configure_callback(&f->blink_timer, civ3::timer_callback<&text_field_blink>(), f, blink_interval, blink_resolution);
 	f->refresh();

@@ -47,7 +47,7 @@ uint32_t bit_bytes(int32_t count) {
 
 // New bits, zeroed, for `count` resources.
 void new_bits(Terrain* t, int32_t count) {
-	uint8_t* const bits = civ3::cast<uint8_t*>(civ3::crt::operator_new(bit_bytes(count)));
+	uint8_t* const bits = static_cast<uint8_t*>(civ3::crt::operator_new(bit_bytes(count)));
 	t->resource_bits_borrowed = 0;
 	t->resource_bits = bits;
 	std::memset(civ3::raw_bytes(bits), 0, bit_bytes(count));
@@ -197,7 +197,7 @@ int32_t civ3::biq::terrain::write(Terrain* t, CrtFile* file) {
 	int32_t again{};
 	RecordWriter w(file);
 	w.fields(t->resource_count);
-	if (const int32_t n = t->resource_count; n && t->resource_bits) w.field(civ3::cast<int32_t*>(t->resource_bits), bit_bytes(n));
+	if (const int32_t n = t->resource_count; n && t->resource_bits) w.field(reinterpret_cast<int32_t*>(t->resource_bits), bit_bytes(n));
 	w.fields(t->name, t->civilopedia_entry, t->irrigation_bonus, t->mining_bonus, t->road_bonus,
 	         t->defence_bonus, t->movement_cost);
 	w.field(&t->food, 0xc);
@@ -220,8 +220,8 @@ bool has_resource_bits(Terrain* t) { return t->resource_bits != 0; }
 int32_t causes_disease(Terrain* t) { return (t->flags & Terrain::causes_disease) ? 1 : 0; }
 int32_t disease_strength(Terrain* t) { return t->disease_strength; }
 int32_t disease_cured(Terrain* t) { return (t->flags & Terrain::disease_cured) ? 1 : 0; }
-const char* name(Terrain* t) { return civ3::cast<const char*>(t->name.ptr()); }
-const char* landmark_name(Terrain* t) { return civ3::cast<const char*>(t->landmark_name.ptr()); }
+const char* name(Terrain* t) { return static_cast<const char*>(t->name.ptr()); }
+const char* landmark_name(Terrain* t) { return static_cast<const char*>(t->landmark_name.ptr()); }
 } // namespace civ3::biq::terrain
 
 // read(stream): the record from its length on, with new
@@ -320,7 +320,7 @@ void civ3::biq::read_terrains(Scenario* s, CrtFile* stream) {
 	} else {
 		if (count != Terrain::count) {
 			civ3::engine::text_param_int(0u, static_cast<int32_t>(Terrain::count));
-			civ3::engine::text_param_string(0u, civ3::cast<const char*>(s->load_path.ptr()), -1, -1);
+			civ3::engine::text_param_string(0u, static_cast<const char*>(s->load_path.ptr()), -1, -1);
 			civ3::game::the_interface().error(::source_literals::str_bic_error_terr.ptr(), 1);
 		}
 		civ3::biq::terrains_resize(s, static_cast<int32_t>(Terrain::count));

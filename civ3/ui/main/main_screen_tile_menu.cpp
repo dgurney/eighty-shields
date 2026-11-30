@@ -180,7 +180,7 @@ void main_screen_abandon_city(MainScreen* self, int32_t id, int32_t by) {
 	const uint32_t d = tile()->visible[2];
 	const uint32_t recon = tile()->visible_by_recon;
 	const uint32_t seen = static_cast<uint32_t>(player(self->screen_player)->id);
-	if (((recon | d) | b | a) & 1u << (seen & 31)) civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+	if (((recon | d) | b | a) & 1u << (seen & 31)) self->animator.map_redraw = 1;
 }
 
 namespace {

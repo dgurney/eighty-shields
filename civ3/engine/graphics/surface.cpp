@@ -171,14 +171,14 @@ uint32_t civ3::engine::surface_release(civ3::Surface* s) {
 // error, the surface released again.
 uint32_t civ3::engine::surface_init(civ3::Surface* s, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t) {
 	civ3::engine::surface_release(s);
-	s->jgl_surface = the_jgl()->make_surface(civ3::cast<jgl::EngineSurface*>(s), jgl_flags(s, flags));
+	s->jgl_surface = the_jgl()->make_surface(static_cast<jgl::EngineSurface*>(s), jgl_flags(s, flags));
 	if (const uint32_t r = drawing_surface(s)->create(width, height, bits, s->jgl_flags)) {
 		civ3::engine::surface_release(s);
 		return r;
 	}
 	civ3::engine::surface_reset_links(s);
 	civ3::engine::surface_reset_dropdowns(s);
-	civ3::engine::surface_set_font(s, civ3::cast<civ3::DrawingFont*>(civ3::default_font()), nullptr, nullptr, nullptr);
+	civ3::engine::surface_set_font(s, static_cast<civ3::DrawingFont*>(civ3::default_font()), nullptr, nullptr, nullptr);
 	s->kind = kind;
 	return Surface::ok;
 }
@@ -223,7 +223,7 @@ uint32_t civ3::engine::pcx_read(civ3::Surface* s, const char* path, Palette* giv
 		if (flags & Surface::own_palette_mode) {
 			if (given) return Surface::bad_argument;
 			if (!s->own_palette) {
-				civ3::Palette* block = civ3::cast<Palette*>(civ3::crt::operator_new(Palette::size));
+				civ3::Palette* block = static_cast<Palette*>(civ3::crt::operator_new(Palette::size));
 				s->own_palette = block ? civ3::engine::palette_construct(block) : nullptr;
 				if (!s->own_palette) return Surface::out_of_memory;
 			}
@@ -255,7 +255,7 @@ uint32_t civ3::engine::pcx_read(civ3::Surface* s, const char* path, Palette* giv
 		uint8_t* const view = mapped->view;
 		// GetFileSize of the file that open measured.
 		const uint32_t size = mapped->file_size;
-		const uint32_t decoded = civ3::engine::pcx_decode(s, civ3::cast<civ3::PcxHeader*>(view), size, palette, first, count);
+		const uint32_t decoded = civ3::engine::pcx_decode(s, reinterpret_cast<civ3::PcxHeader*>(view), size, palette, first, count);
 		if (!decoded && flags & (Surface::own_palette_mode | Surface::from_list))
 			drawing_surface(s)->set_palette(palette->jgl_palette);
 		return decoded;

@@ -323,7 +323,7 @@ void update_cities_and_units(Player* p) {
 	}
 	IdList* bases = &the_airbase_list();
 	for (int32_t i = 0; i <= bases->last; ++i) {
-		MapBuilding* b{civ3::cast<MapBuilding*>(bases->object(i))};
+		MapBuilding* b{static_cast<MapBuilding*>(bases->object(i))};
 		if (b && int32_t{b->owner} == p->id) civ3::buildings::reset_airlift(b);
 	}
 }

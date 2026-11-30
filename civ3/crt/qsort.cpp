@@ -32,7 +32,7 @@ void shortsort(uint8_t* array, uint32_t lo, uint32_t hi, uint32_t width, SortCom
 } // namespace
 
 void civ3::crt::qsort(void* base, uint32_t num, uint32_t width, SortCompare comp) {
-	uint8_t* const array = civ3::cast<uint8_t*>(base);
+	uint8_t* const array = static_cast<uint8_t*>(base);
 	if (num < 2 || !width) return;
 	uint32_t lows[30], highs[30];
 	int32_t top = 0;

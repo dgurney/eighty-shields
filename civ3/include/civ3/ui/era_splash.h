@@ -32,12 +32,8 @@ struct EraSplash : Form {
 	Button close_button;        // 0x1404
 	CIV3_FIELDS(next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close_button)
 
-	static const uint32_t choices_at, ok_at, close_at;
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;
 };
-inline constexpr uint32_t EraSplash::choices_at = offsetof(EraSplash, choices);
-inline constexpr uint32_t EraSplash::ok_at = offsetof(EraSplash, ok);
-inline constexpr uint32_t EraSplash::close_at = offsetof(EraSplash, close_button);
 
 namespace ui {
 

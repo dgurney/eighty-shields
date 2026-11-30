@@ -139,7 +139,7 @@ void received_push(MessageHead* message) {
 	// The map grown to `count` places, the old blocks' places from a quarter
 	// of it on; where the first of them is.
 	const auto grow_map = [&](uint32_t count) {
-		MessageBlock* const map = civ3::cast<MessageBlock*>(new_block(sizeof(MessageBlock) * count));
+		MessageBlock* const map = static_cast<MessageBlock*>(new_block(sizeof(MessageBlock) * count));
 		MessageBlock* const at = (map + static_cast<int32_t>(count >> 2));
 		MessageBlock* to = at;
 		for (MessageBlock* from = begin->node; from != (end->node + 1); from = (from + 1), to = (to + 1))
@@ -175,15 +175,15 @@ void received_push(MessageHead* message) {
 		}
 		// The block filled: the next one made at once.
 		if (slot) (*slot) = message;
-		const MessageBlock block = civ3::cast<MessagePointer*>(new_block(DequeIterator::block_bytes));
+		const MessageBlock block = static_cast<MessagePointer*>(new_block(DequeIterator::block_bytes));
 		place(block);
 		q->size += 1;
 		return;
 	}
-	const MessageBlock block = civ3::cast<MessagePointer*>(new_block(DequeIterator::block_bytes));
+	const MessageBlock block = static_cast<MessagePointer*>(new_block(DequeIterator::block_bytes));
 	if (!q->size) {
 		q->map_size = 2;
-		q->map = civ3::cast<MessageBlock*>(new_block(2 * sizeof(MessageBlock)));
+		q->map = static_cast<MessageBlock*>(new_block(2 * sizeof(MessageBlock)));
 		// The block in the map's second place, its middle the first element's.
 		MessageBlock* const place = (q->map + 1);
 		(*place) = block;
@@ -277,7 +277,7 @@ HostEntry* host_at(int32_t index) {
 	}
 	net_globals::hosts_lock().unlock();
 	remark(1, ::source_literals::str_mp_enum_host.ptr(), {static_cast<uint32_t>(index), crt::format_argument(entry)});
-	return civ3::cast<HostEntry*>(entry);
+	return static_cast<HostEntry*>(entry);
 }
 
 void hosts_clear() {
@@ -332,7 +332,7 @@ uint32_t host_round_trip(int32_t index) {
 }
 
 void set_search_reply(const void* reply, uint32_t size) {
-	mp_search_reply() = civ3::cast<uint8_t*>(reply);
+	mp_search_reply() = reinterpret_cast<uint8_t*>(const_cast<void*>(reply));
 	mp_search_reply_size() = size;
 }
 
@@ -344,7 +344,7 @@ uint32_t hosts_initialize() {
 	HostList* hosts = &the_host_list();
 	hosts->allocator = 0;
 
-	HostNode* head(civ3::cast<HostNode*>(new_block(sizeof(HostNode))));
+	HostNode* head(static_cast<HostNode*>(new_block(sizeof(HostNode))));
 	head->next = head;
 	head->prev = head;
 	hosts->head = head;

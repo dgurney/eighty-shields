@@ -104,12 +104,12 @@ void set_up(TradeNet* net) {
 	net->key_flags = 0;
 	civ3::trade_net::free_arrays(net);
 	const auto tiles = static_cast<uint32_t>(map->tile_count);
-	net->per_tile = civ3::cast<int32_t*>(crt::operator_new(tiles * 4));
-	net->kept_steps = civ3::cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
-	net->kept_frontier = civ3::cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
+	net->per_tile = static_cast<int32_t*>(crt::operator_new(tiles * 4));
+	net->kept_steps = static_cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
+	net->kept_frontier = static_cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
 	net->kept_count = 0;
-	net->steps = civ3::cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
-	net->frontier = civ3::cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
+	net->steps = static_cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
+	net->frontier = static_cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
 	net->count = 0;
 	for (uint32_t i = 0; i < 512; ++i)
 		for (uint32_t j = 0; j < 512; ++j) net->connections[i][j] = 0;
@@ -190,18 +190,18 @@ void recompute_player_connections(TradeNet* net, int32_t player, bool by_roads, 
 					if (city == -1 || connected() == city) connected() = -1;
 				}
 				for (int32_t i = 0; i <= cities->last; ++i) {
-					City* a(civ3::cast<City*>(cities->object(i)));
+					City* a(static_cast<City*>(cities->object(i)));
 					if (a && tile_of(a)->connected_city[player] == -1)
 						set_unit_path(net, a->x, a->y, -1, -1, nullptr, player, roads_only, static_cast<int32_t*>(nullptr));
 				}
 			}
 			for (int32_t i = 0; i <= cities->last; ++i) {
-				City* a(civ3::cast<City*>(cities->object(i)));
+				City* a(static_cast<City*>(cities->object(i)));
 				if (!a) continue;
 				const int16_t reached = tile_of(a)->connected_city[player];
 				if (reached == -1) continue;
 				for (int32_t j = i + 1; j <= cities->last; ++j) {
-					City* b(civ3::cast<City*>(cities->object(j)));
+					City* b(static_cast<City*>(cities->object(j)));
 					if (!b || tile_of(b)->connected_city[player] != reached) continue;
 					net->connections[i][j] = static_cast<int32_t>(static_cast<uint32_t>(net->connections[i][j]) | bit);
 					net->connections[j][i] = static_cast<int32_t>(static_cast<uint32_t>(net->connections[j][i]) | bit);
@@ -214,10 +214,10 @@ void recompute_player_connections(TradeNet* net, int32_t player, bool by_roads, 
 			return by_air ? cities::can_trade_via_air(k) : cities::can_trade_via_water(k);
 		};
 		for (int32_t i = 0; i <= cities->last; ++i) {
-			City* a(civ3::cast<City*>(cities->object(i)));
+			City* a(static_cast<City*>(cities->object(i)));
 			if (!a || !can_trade(a)) continue;
 			for (int32_t j = i + 1; j <= cities->last; ++j) {
-				City* b(civ3::cast<City*>(cities->object(j)));
+				City* b(static_cast<City*>(cities->object(j)));
 				if (!b || civ3::player(a->owner)->at_war[b->owner]) continue;
 				if (!can_trade(b) || static_cast<uint32_t>(net->connections[i][j]) & bit) continue;
 				if (by_air) {
@@ -419,7 +419,7 @@ int32_t first_joined(TradeNet* net, int32_t city, uint8_t player) {
 	IdList* cities = &civ3::the_city_list();
 	for (int32_t k = 0; k <= cities->last; ++k) {
 		City* to = civ3::find_city(cities, city);
-		City* from(civ3::cast<City*>(cities->object(k)));
+		City* from(static_cast<City*>(cities->object(k)));
 		if (!from || from->owner != player || !to) continue;
 		if (from == to || static_cast<uint32_t>(net->connections[from->id][to->id]) &
 		                      (1u << (to->owner & 31) | 1u << (from->owner & 31)))
@@ -452,7 +452,7 @@ void connect_resource(TradeNet* net, int32_t good, int32_t player, int32_t city)
 	IdList* cities = &the_city_list();
 	City* from = find_city(cities, city);
 	for (int32_t k = 0; k <= cities->last; ++k) {
-		City* to(civ3::cast<City*>(cities->object(k)));
+		City* to(static_cast<City*>(cities->object(k)));
 		if (!to || int32_t{to->owner} != player || !from) continue;
 		if (joined(net, to, from, player)) to->resources |= 1u << (static_cast<uint32_t>(good) & 31);
 	}

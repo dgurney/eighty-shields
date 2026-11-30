@@ -50,7 +50,7 @@ CIV3_GLOBAL(count, replay_city_tile_count, uint32_t);
 // The original's checked subscript (0x0058c170) accepts every index here.
 // The vector grows before count reaches its number of allocated slots.
 ReplayCityTile* slot(uint32_t i) {
-	return civ3::cast<ReplayCityTile*>(civ3::the_replay_city_tiles().first) + static_cast<int32_t>(i);
+	return reinterpret_cast<ReplayCityTile*>(civ3::the_replay_city_tiles().first) + static_cast<int32_t>(i);
 }
 
 // A founded city's tile kept: in the first free slot (x below 0), else at
@@ -90,7 +90,7 @@ uint32_t colour_of(uint8_t player) {
 }
 
 // A node of the replay's list of turns, its turn.
-ReplayTurn* turn_of(ListNode* node) { return civ3::cast<ReplayTurn*>(node->value); }
+ReplayTurn* turn_of(ListNode* node) { return static_cast<ReplayTurn*>(node->value); }
 
 } // namespace
 
@@ -107,8 +107,8 @@ void replay_draw_turn(Replay* self, MapView* view) {
 	v->last = v->first;
 	count() = 0;
 	const auto entries = [&]() -> ListNode* { return turn_of(self->cursor)->entries; };
-	for (ListNode* node = civ3::cast<ListNode*>(entries())->next; node != entries(); node = node->next) {
-		const auto entry = [&] { return civ3::cast<ReplayEntry*>(node->value); };
+	for (ListNode* node = entries()->next; node != entries(); node = node->next) {
+		const auto entry = [&] { return static_cast<ReplayEntry*>(node->value); };
 		const auto x = [&] { return int32_t{uint16_t(entry()->x)}; };
 		const auto y = [&] { return int32_t{uint16_t(entry()->y)}; };
 		const auto mark = [&] { replay_mark_city(view, x(), y()); };
@@ -158,8 +158,8 @@ void replay_draw_turn(Replay* self, MapView* view) {
 void replay_undraw_turn(Replay* self, MapView* view, uint8_t quiet) {
 	// The calls go below the original's four saved registers.
 	const auto entries = [&]() -> ListNode* { return turn_of(self->cursor)->entries; };
-	for (ListNode* node = civ3::cast<ListNode*>(entries())->next; node != entries(); node = node->next) {
-		const auto entry = [&] { return civ3::cast<ReplayEntry*>(node->value); };
+	for (ListNode* node = entries()->next; node != entries(); node = node->next) {
+		const auto entry = [&] { return static_cast<ReplayEntry*>(node->value); };
 		const auto x = [&] { return int32_t(uint16_t(entry()->x)); };
 		const auto y = [&] { return int32_t(uint16_t(entry()->y)); };
 		switch (uint8_t{entry()->kind}) {

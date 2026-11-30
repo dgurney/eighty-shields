@@ -55,7 +55,7 @@ void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>&
 	// the other's civilization's text, by the two players' power [guess]
 	// and by the other's mood toward the player, each group of `count`
 	// (#random) lines; its messages so far, not rand, pick one in it.
-	char* const script = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_diplomacy_file.ptr()), true)
+	char* const script = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_diplomacy_file.ptr(), true)
 	                            ;
 	if (civ3::engine::text_open(script, section.ptr())) return;
 	bool by_civ = false, by_power = false, by_mood = false;

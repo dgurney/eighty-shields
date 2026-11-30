@@ -50,10 +50,10 @@ void tagged_list_box_clear_values(TaggedListBox* self) {
 void tagged_list_box_set_up(TaggedListBox* self, void* rect, int32_t capacity, void* parent) {
 	self->parent = static_cast<CityForm*>(parent);
 	self->capacity = capacity;
-	if (!self->values) self->values = civ3::cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(capacity) * 4));
+	if (!self->values) self->values = static_cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(capacity) * 4));
 	self->count = 0;
 	list_box_clear(self->box());
-	civ3::ui::list_part_set_bounds_rect(self->box()->base(), civ3::cast<civ3::UiRect*>(rect), 0);
+	civ3::ui::list_part_set_bounds_rect(self->box()->base(), static_cast<civ3::UiRect*>(rect), 0);
 }
 
 void tagged_list_box_add(TaggedListBox* self, const char* text, int32_t id, uint32_t value, uint32_t tag) {

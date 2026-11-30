@@ -96,7 +96,7 @@ struct MapRenderer : MapRendererStorage {
 	            landmark_terrain_sprites)
 
 	Surface* surface() { return this; }
-	Clip* area() const { return civ3::cast<Clip*>(&area_left); }
+	Clip* area() { return reinterpret_cast<Clip*>(&area_left); }
 	Map* map() const { return map_at; }
 
 	// The vtable's slots (thiscall), by C3X's names where it has them. The
@@ -174,14 +174,11 @@ struct MapRenderer : MapRendererStorage {
 	};
 	// Where the renderer's own surface (it derives from one) keeps its jgl
 	// surface, and its area's rectangle.
-	static const uint32_t jgl_surface_at, area_at;
 	// The tile's layers (the `layers` of slots 19 and 21), of which tiles of
 	// an odd x + y take the first four and those of an even one the rest
 	// [guess: the two halves of a tile's diamond].
 	static constexpr uint32_t odd_layers = 0xfffe000f, even_layers = 0xfffffff0;
 };
-inline constexpr uint32_t MapRenderer::jgl_surface_at = offsetof(Surface, jgl_surface);
-inline constexpr uint32_t MapRenderer::area_at = offsetof(MapRendererStorage, area_left);
 
 namespace ui {
 

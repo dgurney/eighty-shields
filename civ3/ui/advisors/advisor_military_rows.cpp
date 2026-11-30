@@ -64,7 +64,7 @@ void assign_vector(biq::IntVector* self, biq::IntVector* other) {
 		set_last();
 	} else {
 		civ3::crt::operator_delete(first);
-		int32_t* const block = civ3::cast<int32_t*>(allocate(int_count(other), 4));
+		int32_t* const block = static_cast<int32_t*>(allocate(int_count(other), 4));
 		self->first = block;
 		int32_t* const end = construct_ints(other->first, other->last, block);
 		self->last = end;
@@ -82,13 +82,13 @@ void copy_fields(UnitRow* to, UnitRow* from) {
 // What the original reaches through vector<int>::operator= (0x0052e080) and
 // the row's own copy of it.
 void assign_row(UnitRow* to, UnitRow* from) {
-	assign_vector(civ3::cast<biq::IntVector*>(to), civ3::cast<biq::IntVector*>(from));
+	assign_vector(reinterpret_cast<biq::IntVector*>(to), reinterpret_cast<biq::IntVector*>(from));
 	copy_fields(to, from);
 }
 
 void destroy_rows(UnitRow* first, UnitRow* last) {
 	for (; first != last; first = (first + 1))
-		civ3::units::int_vector_destruct(civ3::cast<biq::IntVector*>(first));
+		civ3::units::int_vector_destruct(reinterpret_cast<biq::IntVector*>(first));
 }
 
 } // namespace
@@ -121,8 +121,8 @@ void unit_row_copy(UnitRow* to, UnitRow* from) {
 	// its frame that nothing set (unit_rows_reset).
 	to->allocator = from->allocator;
 
-	biq::IntVector *into = civ3::cast<biq::IntVector*>(to), *source = civ3::cast<biq::IntVector*>(from);
-	int32_t* const block = civ3::cast<int32_t*>(allocate(int_count(source), 4));
+	biq::IntVector *into = reinterpret_cast<biq::IntVector*>(to), *source = reinterpret_cast<biq::IntVector*>(from);
+	int32_t* const block = static_cast<int32_t*>(allocate(int_count(source), 4));
 	into->first = block;
 	int32_t* const end = construct_ints(source->first, source->last, block);
 	into->last = end;
@@ -140,23 +140,23 @@ int32_t unit_rows_size(UnitRows* self) { return row_count(self); }
 void unit_rows_destroy(UnitRows*, UnitRow* first, UnitRow* last) { destroy_rows(first, last); }
 
 UnitRow* unit_rows_copy(UnitRows*, UnitRow* first, UnitRow* last, UnitRow* to) {
-	for (; first != last; first = (first + 1), to = (to + 1)) unit_row_copy(civ3::cast<UnitRow*>(to), civ3::cast<UnitRow*>(first));
+	for (; first != last; first = (first + 1), to = (to + 1)) unit_row_copy(static_cast<UnitRow*>(to), static_cast<UnitRow*>(first));
 	return to;
 }
 
 void unit_rows_fill_n(UnitRows*, UnitRow* to, uint32_t n, UnitRow* value) {
-	for (; n != 0; --n, to = (to + 1)) unit_row_copy(civ3::cast<UnitRow*>(to), value);
+	for (; n != 0; --n, to = (to + 1)) unit_row_copy(static_cast<UnitRow*>(to), value);
 }
 
 void unit_rows_fill(UnitRow* first, UnitRow* last, UnitRow* value) {
-	for (; first != last; first = (first + 1)) assign_row(civ3::cast<UnitRow*>(first), value);
+	for (; first != last; first = (first + 1)) assign_row(static_cast<UnitRow*>(first), value);
 }
 
 UnitRow* unit_rows_copy_backward(UnitRow* first, UnitRow* last, UnitRow* to) {
 	while (last != first) {
 		last = (last + -1);
 		to = (to + -1);
-		assign_row(civ3::cast<UnitRow*>(to), civ3::cast<UnitRow*>(last));
+		assign_row(static_cast<UnitRow*>(to), static_cast<UnitRow*>(last));
 	}
 	return to;
 }
@@ -165,7 +165,7 @@ UnitRow* unit_rows_erase(UnitRows* self, UnitRow* first, UnitRow* last) {
 	UnitRow* end = self->last;
 	UnitRow* to = first;
 	for (UnitRow* from = last; from != end; from = (from + 1), to = (to + 1))
-		assign_row(civ3::cast<UnitRow*>(to), civ3::cast<UnitRow*>(from));
+		assign_row(static_cast<UnitRow*>(to), static_cast<UnitRow*>(from));
 	destroy_rows(to, self->last);
 	self->last = to;
 	return first;
@@ -179,14 +179,14 @@ void unit_rows_insert(UnitRows* self, UnitRow* at, uint32_t n, UnitRow* value) {
 		const int32_t size = row_count(self);
 		const uint32_t more = first && n < static_cast<uint32_t>(size) ? static_cast<uint32_t>(size) : n;
 		const int32_t total = size + static_cast<int32_t>(more);
-		UnitRow* block = civ3::cast<UnitRow*>(allocate(total, row_size));
+		UnitRow* block = static_cast<UnitRow*>(allocate(total, row_size));
 		UnitRow* to = block;
 		for (UnitRow* from = first; from != at; from = (from + 1), to = (to + 1))
-			unit_row_copy(civ3::cast<UnitRow*>(to), civ3::cast<UnitRow*>(from));
+			unit_row_copy(static_cast<UnitRow*>(to), static_cast<UnitRow*>(from));
 		UnitRow* fill = to;
-		for (uint32_t k = n; k != 0; --k, fill = (fill + 1)) unit_row_copy(civ3::cast<UnitRow*>(fill), value);
+		for (uint32_t k = n; k != 0; --k, fill = (fill + 1)) unit_row_copy(static_cast<UnitRow*>(fill), value);
 		for (UnitRow* from = at, *end = self->last; from != end; from = (from + 1))
-			unit_row_copy(civ3::cast<UnitRow*>(((to + static_cast<int32_t>(n)) + static_cast<int32_t>(from - at))), civ3::cast<UnitRow*>(from));
+			unit_row_copy((to + static_cast<int32_t>(n)) + static_cast<int32_t>(from - at), static_cast<UnitRow*>(from));
 		destroy_rows(self->first, self->last);
 		civ3::crt::operator_delete(self->first);
 		self->end = (block + total);
@@ -221,7 +221,7 @@ void unit_rows_resize(UnitRows* self, uint32_t n, UnitRow* value) {
 			UnitRow* first = self->first;
 			const uint32_t grow = first && more < static_cast<uint32_t>(row_count(self)) ? static_cast<uint32_t>(row_count(self)) : more;
 			const int32_t total = unit_rows_size(self) + static_cast<int32_t>(grow);
-			UnitRow* block = civ3::cast<UnitRow*>(allocate(total, row_size));
+			UnitRow* block = static_cast<UnitRow*>(allocate(total, row_size));
 			UnitRow* to = unit_rows_copy(self, self->first, last, block);
 			unit_rows_fill_n(self, to, more, value);
 			unit_rows_copy(self, last, self->last, (to + static_cast<int32_t>(more)));
@@ -269,7 +269,7 @@ void unit_rows_reset(UnitRows* self) {
 	blank->first = nullptr;
 	blank->last = nullptr;
 	blank->end = nullptr;
-	civ3::int_vector::erase(civ3::cast<civ3::biq::IntVector*>(blank), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
+	civ3::int_vector::erase(reinterpret_cast<civ3::biq::IntVector*>(blank), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
 	blank->count = 0;
 	blank->listed = 0;
 	blank->type = -1;

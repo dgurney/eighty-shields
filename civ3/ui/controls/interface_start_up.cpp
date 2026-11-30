@@ -115,8 +115,8 @@ void civ3::ui::fonts_init() {
 	ui::popup_set_heading_fonts(main, nullptr, nullptr);
 	ui::popup_set_default_fonts(main, nullptr, nullptr, nullptr);
 	// Writable, which the platform needs not for the remove.
-	crt::_chmod(civ3::cast<const char*>(::source_literals::str_lsans_fot.ptr()), 0x180);
-	crt::remove(civ3::cast<const char*>(::source_literals::str_lsans_fot.ptr()));
+	crt::_chmod(::source_literals::str_lsans_fot.ptr(), 0x180);
+	crt::remove(::source_literals::str_lsans_fot.ptr());
 	constexpr uint32_t smallest = 6, largest = 42, flags = 1;
 	const uint32_t error = engine::font_table_create(&civ3::font_table(), ::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
 	if (error) {
@@ -142,7 +142,7 @@ void civ3::ui::fonts_init() {
 	set_font(5, 24, 0);
 	set_font(4, 20, 1);
 	civ3::ui::popup_text_flags()[0] = 0xf;
-	engine::font_set_default(civ3::cast<DrawingFont*>(slot_font(8)));
+	engine::font_set_default(slot_font(8));
 	civ3::context_menu_font() = font(14, 0);
 	engine::window_frame_set_defaults(civ3::engine::window_frame_initial());
 	civ3::window_resources().title_font = slot_font(5);

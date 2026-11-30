@@ -129,7 +129,7 @@ void animator_play_unit(Animator* self, Unit* u, int32_t kind, uint8_t pump) {
 	a->started = 0;
 	Map* map = &the_map();
 	for (int32_t frames = 0;;) {
-		const auto count = static_cast<uint32_t>(animations::art_frame_count(civ3::cast<civ3::UnitTypeArt*>(a->info), a->kind));
+		const auto count = static_cast<uint32_t>(animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), a->kind));
 		if (a->kind == Animation::idle) return;
 		const uint32_t last = (a->kind == Animation::fortify ? count - 1 : count) - 1;
 		run_frame(self);

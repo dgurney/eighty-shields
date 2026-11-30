@@ -169,7 +169,7 @@ void recompute_food(City* city, bool inline_count) {
 		const int32_t size = city->population.size;
 		int32_t resisting = 0;
 		for (int32_t i = 0; i <= city->citizens.last; ++i) {
-			Citizen* z{civ3::cast<Citizen*>(city->citizens.object(i))};
+			Citizen* z{static_cast<Citizen*>(city->citizens.object(i))};
 			if (z && z->status != 0) ++resisting;
 		}
 		city->yields[City::food_eaten] =
@@ -243,7 +243,7 @@ int32_t turns_to_build(City* city, int32_t type, int32_t id, bool use_stored) {
 		int32_t construction = 0;
 		if (current_type == improvement) {
 			for (int32_t i = 0; i <= city->citizens.last; ++i) {
-				Citizen* z{civ3::cast<Citizen*>(city->citizens.object(i))};
+				Citizen* z{static_cast<Citizen*>(city->citizens.object(i))};
 				if (z && z->status == 0) construction = construction + citizen_type(z->worker_type)->construction;
 			}
 		}
@@ -500,7 +500,7 @@ void do_production(City* city) {
 	case improvement: {
 		int32_t construction = 0;
 		for (int32_t i = 0; i <= city->citizens.last; ++i) {
-			Citizen* z{civ3::cast<Citizen*>(city->citizens.object(i))};
+			Citizen* z{static_cast<Citizen*>(city->citizens.object(i))};
 			if (z && z->status == 0) construction = construction + citizen_type(z->worker_type)->construction;
 		}
 		city->extra_shields = city->extra_shields + construction;

@@ -94,8 +94,8 @@ void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t m
 			if (is_army(u) && u->army_top_defender != -1) {
 				// The original takes the defender's animation at 0x27c of
 				// whatever the list gives, a null defender's too.
-				position(&civ3::cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
-				animations::set_target(&civ3::cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
+				position(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
+				animations::set_target(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
 			}
 
 			const auto ticks = static_cast<uint64_t>(now) - static_cast<uint64_t>(start);
@@ -160,7 +160,7 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 		const int32_t dx = to_x - x, dy = to_y - y;
 		a->direction = facing(dx, dy);
 		if (is_army(u)) {
-			if (Unit* top = civ3::cast<Unit*>(units->object(u->army_top_defender))) {
+			if (Unit* top = static_cast<Unit*>(units->object(u->army_top_defender))) {
 				animations::set_target(&top->animation, px, py);
 				top->animation.direction = facing(dx, dy);
 				top->animation.queued_kind = army_walk;
@@ -170,7 +170,7 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 			if (civ3::net::is_multiplayer() && turns >= 200) break;
 			++turns;
 			civ3::game::the_interface().collect_units();
-			Unit* holder(civ3::cast<Unit*>(a->object));
+			Unit* holder(static_cast<Unit*>(a->object));
 			if (!holder->unknown_24d && civ3::net::is_multiplayer()) {
 				stop_moving(holder);
 				civ3::engine::animation_arrive(a->summary());
@@ -191,7 +191,7 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 	animations::set_target(a, px, py);
 	position(a, px, py);
 	if (is_army(u)) {
-		if (Unit* top = civ3::cast<Unit*>(units->object(u->army_top_defender))) {
+		if (Unit* top = static_cast<Unit*>(units->object(u->army_top_defender))) {
 			position(&top->animation, px, py);
 			animations::set_target(&top->animation, px, py);
 		}
@@ -252,7 +252,7 @@ void animate_moves_together(Unit* u, Unit* other, int32_t x, int32_t y, int32_t 
 		if (!civ3::net::is_multiplayer()) continue;
 		civ3::engine::pump_keyboard();
 		civ3::engine::pump_mouse();
-		Unit* holder(civ3::cast<Unit*>(u->animation.object));
+		Unit* holder(static_cast<Unit*>(u->animation.object));
 		const auto dead = [&] {
 			return static_cast<int32_t>(static_cast<uint32_t>(max_hit_points(holder)) - static_cast<uint32_t>(holder->damage)) <= 0;
 		};

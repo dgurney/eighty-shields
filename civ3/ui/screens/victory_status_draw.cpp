@@ -99,7 +99,7 @@ struct Writer {
 		engine::surface_draw_text_at(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
 	}
 	void centred_in(DrawingFont* font, const char* t, int32_t x, int32_t y, int32_t width) {
-		engine::surface_draw_text_centered_in(surface, civ3::cast<DrawingFont*>(font), t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<uint32_t>(std::strlen(t)));
+		engine::surface_draw_text_centered_in(surface, static_cast<DrawingFont*>(font), t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<uint32_t>(std::strlen(t)));
 	}
 	void right_with(DrawingFont* font, const char* t, int32_t x, int32_t y) {
 		engine::surface_draw_text_right_with_font(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(t)));
@@ -112,7 +112,7 @@ struct Writer {
 	}
 	// A label, where the text buffer has its text.
 	void label_at(DrawingFont* font, uint32_t offset, int32_t x, int32_t y) {
-		if (char* const t = text(offset)) at(civ3::cast<DrawingFont*>(font), t, x, y);
+		if (char* const t = text(offset)) at(static_cast<DrawingFont*>(font), t, x, y);
 	}
 	void label_right(uint32_t offset, int32_t x, int32_t y) {
 		if (char* const t = text(offset)) right(t, x, y);
@@ -198,7 +198,7 @@ void victory_status_draw_domination(VictoryStatus* self, int32_t* y_at, int32_t 
 	}
 	IdList* cities = &the_city_list();
 	for (int32_t k = 0; k <= cities->last; ++k) {
-		City* city(civ3::cast<City*>(cities->object(k)));
+		City* city(static_cast<City*>(cities->object(k)));
 		if (!city) continue;
 		const int32_t size = city->population.size;
 		people[city->owner] += size;
@@ -268,7 +268,7 @@ void victory_status_draw_culture(VictoryStatus* self, int32_t* y_at, int32_t lin
 	City* own_city(0), *rival_city(0);
 	IdList* cities = &the_city_list();
 	for (int32_t k = 0; k <= cities->last; ++k) {
-		City* city(civ3::cast<City*>(cities->object(k)));
+		City* city(static_cast<City*>(cities->object(k)));
 		if (!city) continue;
 		const int32_t owner = city->owner;
 		const int32_t v = city->culture[owner];
@@ -367,7 +367,7 @@ void draw_conditions(VictoryStatus* self) {
 	// (with its alliance where the alliances win together).
 	int32_t at_y = top + 0x82;
 	w.label_at(label_font, label::condition, left + 0xa7, at_y);
-	if (char* const t = w.text(label::to_win)) w.right_with(civ3::cast<DrawingFont*>(label_font), t, left + 0x1a6, at_y);
+	if (char* const t = w.text(label::to_win)) w.right_with(static_cast<DrawingFont*>(label_font), t, left + 0x1a6, at_y);
 	char* const buffer = w.buffer;
 	cstr::copy(buffer, cstr::view((players::civ_formal_name(own))));
 	if (alliances && own_alliance) {

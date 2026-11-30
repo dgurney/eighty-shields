@@ -39,7 +39,7 @@ void make_anew(IdList* list) {
 		list->slots = 0;
 	}
 	list->capacity = list_capacity;
-	list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(list_bytes));
+	list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(list_bytes));
 	list->free_head = -1;
 	list->free_count = 0;
 	list->last = -1;
@@ -54,9 +54,9 @@ void make_anew(IdList* list) {
 bool scenario_start_up(Scenario* self) {
 	if (install::startup_init()) return true;
 	prefs::read_setup(0);
-	self->map_zoomed = prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_map_zoom.ptr()), 0, 0) != 0;
+	self->map_zoomed = prefs::read_int(::civ3::source_literals::str_map_zoom.ptr(), 0, 0) != 0;
 	if (!platform::input::is_key_down(vk_shift) &&
-	    prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_no_sound.ptr()), 0, 0) == 0)
+	    prefs::read_int(::civ3::source_literals::str_no_sound.ptr(), 0, 0) == 0)
 		sound_set_up(reinterpret_cast<uint16_t*>(&sound_system()));
 	game::the_interface().start_up_screens(self);
 	make_anew(&the_unit_list());
@@ -65,7 +65,7 @@ bool scenario_start_up(Scenario* self) {
 	if (tile_units->slots) crt::operator_delete(static_cast<void*>(tile_units->slots));
 	tile_units->capacity = list_capacity;
 	tile_units->no_unit = -1;
-	tile_units->slots = civ3::cast<civ3::TileUnitSlot*>(crt::operator_new(list_capacity * sizeof(TileUnitSlot)));
+	tile_units->slots = static_cast<civ3::TileUnitSlot*>(crt::operator_new(list_capacity * sizeof(TileUnitSlot)));
 	tile_units_reset(tile_units);
 	for (IdList* list : std::initializer_list<IdList*>{&the_city_list(), &the_colony_list(), &the_airbase_list(), &the_radar_tower_list()})
 		make_anew(list);

@@ -38,7 +38,7 @@ constexpr int32_t no_distance = 50000;
 
 uint32_t size_of(UnitEscorters* e) {
 	int32_t* const first = e->first();
-	return first ? static_cast<uint32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(first)) >> 2) : 0;
+	return first ? static_cast<uint32_t>(static_cast<int32_t>(reinterpret_cast<uint8_t*>(e->last()) - reinterpret_cast<uint8_t*>(first)) >> 2) : 0;
 }
 int32_t id_at(UnitEscorters* e, uint32_t i) {
 	return e->first()[static_cast<int32_t>(i)];
@@ -134,7 +134,7 @@ void escorters_destruct(UnitEscorters* e) {
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(e));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e));
 }
 
 UnitEscorters* escorters_delete(UnitEscorters* e, int32_t flags) {
@@ -146,7 +146,7 @@ UnitEscorters* escorters_delete(UnitEscorters* e, int32_t flags) {
 // The IDLS record: unknown_1c and the count, then that many ids.
 uint32_t escorters_record_size(UnitEscorters* e) {
 	e->set_block(e, escorter_block);
-	const uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(e));
+	const uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
 	const int32_t count = e->count;
 	return count > 0 ? n + 4 * static_cast<uint32_t>(count) : n;
 }
@@ -254,8 +254,8 @@ void base_destruct(Unit* u) {
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(e));
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(u));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(u));
 }
 
 Unit* base_delete(Unit* u, int32_t flags) {
@@ -266,7 +266,7 @@ Unit* base_delete(Unit* u, int32_t flags) {
 
 // The base item vtable's slot 0, for the list item's place in the unit.
 Unit* base_delete_from_item(civ3::IdItem* item, int32_t flags) {
-	return base_delete(civ3::containing<Unit*>(item, IdList::item_base), flags);
+	return base_delete(static_cast<Unit*>(item), flags);
 }
 
 void destruct(Unit* u) {

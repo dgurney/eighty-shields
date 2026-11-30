@@ -266,9 +266,9 @@ MpLobby* mp_lobby_construct(MpLobby* self) {
 	civ3::engine::sprite_construct(&self->wide_box);
 	for (MpGame* list : {&self->rooms[0], &self->games[0]})
 		crt::eh_vector_constructor_iterator(list, MpGame::size, MpLobby::games_max, ::civ3::code_of<&::civ3::ui::mp_game_construct>(), ::civ3::code_of<&::civ3::ui::mp_game_destruct>());
-	civ3::ui::text_field_construct(self->chat_text());
-	civ3::ui::scroll_bar_construct(self->chat_bar());
-	civ3::ui::scroll_bar_construct(self->games_bar());
+	civ3::ui::text_field_construct(&self->chat_field);
+	civ3::ui::scroll_bar_construct(&self->chat_scroll);
+	civ3::ui::scroll_bar_construct(&self->games_scroll);
 	self->ping_filter = 2;
 	self->player_filters = 0;
 	self->type_filters = 0;
@@ -305,11 +305,11 @@ void mp_lobby_destruct(MpLobby* self) {
 	self->type_filters = 0;
 	self->rules_filters = 0;
 	self->state_filters = 0;
-	destruct_scroll_bar(self->games_bar());
-	destruct_scroll_bar(self->chat_bar());
+	destruct_scroll_bar(&self->games_scroll);
+	destruct_scroll_bar(&self->chat_scroll);
 	// The chat's field, inlined: its vtables, its text, its caret's timer, its
 	// scroll bar and its form.
-	TextField* field = self->chat_text();
+	TextField* field = &self->chat_field;
 	Form* form = static_cast<Form*>(field);
 	new (form) civ3::TextField;
 	civ3::ui::text_field_destroy(field);
@@ -363,11 +363,11 @@ void mp_lobby_load_art(MpLobby* self) {
 	// A picture whole: its jgl surface's height and width (slots 0xdc and
 	// 0xd8), none without one.
 	const auto whole = [&](Sprite* s) {
-		engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+		engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 		uint32_t height = 0, width = 0;
 		if (jgl) {
 			height = jgl->get_height();
-			engine::WindowSurface* again = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+			engine::WindowSurface* again = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 			width = again ? again->get_width() : 0;
 		}
 		civ3::engine::sprite_from_surface(s, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
@@ -411,15 +411,15 @@ void mp_lobby_setup(MpLobby* self) {
 	self->games_count = 0;
 	self->refreshed_at = platform::timer::milliseconds();
 	self->tip_shown = -1;
-	self->location = prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_location.ptr()), 1, 0);
+	self->location = prefs::read_int(::civ3::source_literals::str_location.ptr(), 1, 0);
 	self->sort_column = MpLobby::by_ping;
 	self->chat_overflowed = 0;
 	self->ascending = 1;
 	// The chat's field, its colours by the display's format, which jgl's
 	// IsRGB565 says is never 565 (civ3/engine/pcx.h, jgl_object): RGB555's.
-	TextField* field = self->chat_text();
+	TextField* field = &self->chat_field;
 	civ3::ui::text_field_create(field, 0x2c, 0x2d6, 0x376, 0x18, static_cast<civ3::Window*>(self), 0);
-	text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
+	text_field_set_text(field, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	civ3::ui::text_field_set_limit(field, 0x104);
 	field->background = static_cast<int32_t>(0x80007fdbu);
 	civ3::engine::surface_set_style0(field, 0x80000000, static_cast<uint32_t>(-1), 2, 2);
@@ -434,10 +434,10 @@ void mp_lobby_setup(MpLobby* self) {
 	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
 	static_cast<::civ3::Window*>(field)->open(0);
 	static_cast<::civ3::Window*>(field)->refresh();
-	civ3::ui::scroll_bar_create(self->chat_bar(), 0x3d9, 0x25c, 0x18, 0x60, static_cast<Window*>(self), 0, 0);
-	static_cast<::civ3::Window*>(self->chat_bar())->close();
-	civ3::ui::scroll_bar_create(self->games_bar(), 0x3d9, 0x7c, 0x18, 0x1ba, static_cast<Window*>(self), 1, 0);
-	static_cast<::civ3::Window*>(self->games_bar())->close();
+	civ3::ui::scroll_bar_create(&self->chat_scroll, 0x3d9, 0x25c, 0x18, 0x60, static_cast<Window*>(self), 0, 0);
+	static_cast<::civ3::Window*>(&self->chat_scroll)->close();
+	civ3::ui::scroll_bar_create(&self->games_scroll, 0x3d9, 0x7c, 0x18, 0x1ba, static_cast<Window*>(self), 1, 0);
+	static_cast<::civ3::Window*>(&self->games_scroll)->close();
 	self->result = 0;
 	self->refreshing = 0;
 	// The spots' places (MpLobby::Spot): left, top, right, bottom.
@@ -478,13 +478,13 @@ void mp_lobby_setup(MpLobby* self) {
 	for (uint32_t k = 0; k < 3; ++k) exit->images[k] = &advisor_close_sprites()[k];
 	civ3::temp_str()[0] = 0;
 	append(civ3::temp_str(), civ3::labels::get(labels::exit_word));
-	button_set_tooltip(exit, civ3::cast<const char*>(civ3::temp_str().ptr()));
+	button_set_tooltip(exit, static_cast<const char*>(civ3::temp_str().ptr()));
 	exit->unknown_630 = 0;
 	static_cast<::civ3::Window*>(exit)->close();
 	// The Direct IP button (0), its images from the Civilopedia's
 	// description box.
 	civ3::engine::surface_construct(surface);
-	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true);
+	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		civ3::engine::sprite_copy_surface(&self->direct_ip_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
@@ -527,7 +527,7 @@ void mp_lobby_connect_gamespy(MpLobby* self) {
 	default_nick[0] = 0;
 	append(nick_default, civ3::labels::get(labels::player_word));
 	// The nick from the reader's buffer (0x0047eeea), not its result.
-	prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), static_cast<const char*>(nick_default), 0);
+	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(nick_default), 0);
 	char* const nick = self->nick.ptr();
 	nick[0] = 0;
 	set_nick(self, cstr::view((civ3::prefs_value())));
@@ -540,7 +540,7 @@ void mp_lobby_connect_gamespy(MpLobby* self) {
 		} while (empty(nick));
 	}
 	underscore_spaces(nick);
-	prefs::write_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), static_cast<const char*>(nick));
+	prefs::write_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(nick));
 	prefs::write_setup();
 	for (uint32_t k = 0; k < 3; ++k) {
 		title_b[k] = k == 0 ? 0 : 1;
@@ -577,7 +577,7 @@ int32_t mp_lobby_run(MpLobby* self) {
 	mp_lobby_load_art(self);
 	mp_lobby_setup(self);
 	char* const net_name =
-	    prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 0);
+	    prefs::read_string(::civ3::source_literals::str_net_name.ptr(), ::civ3::source_literals::str_none.ptr(), 0);
 	set_nick(self, cstr::view(net_name));
 	if (!self->gamespy_tried) {
 		mp_lobby_connect_gamespy(self);
@@ -653,11 +653,11 @@ void mp_lobby_on_left_click(MpLobby* self, int32_t x, int32_t y) {
 		const uint32_t peer = ::civ3::gamespy_peer();
 		if (peer && civ3::gamespy::peer_is_connected(peer)) {
 			self->location = self->location == 0 ? 1 : 0;
-			prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_location.ptr()), static_cast<uint32_t>(self->location), 0);
+			prefs::write_int(::civ3::source_literals::str_location.ptr(), static_cast<uint32_t>(self->location), 0);
 			click();
 		} else {
 			self->location = 0;
-			prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_location.ptr()), 0u, 0);
+			prefs::write_int(::civ3::source_literals::str_location.ptr(), 0u, 0);
 		}
 		mp_lobby_fill(self);
 		static_cast<::civ3::Window*>(self)->refresh();
@@ -692,7 +692,7 @@ void mp_lobby_on_left_click(MpLobby* self, int32_t x, int32_t y) {
 		civ3::game::play_sound_effect(0xd);
 		self->password = self->password == 0;
 		self->location = 1;
-		prefs::write_int(civ3::cast<const char*>(::source_literals::str_password.ptr()), static_cast<uint32_t>(self->password), 0);
+		prefs::write_int(::source_literals::str_password.ptr(), static_cast<uint32_t>(self->password), 0);
 		return;
 	}
 	if (!in_list(x, y)) return;
@@ -716,7 +716,7 @@ void mp_lobby_host(MpLobby* self) {
 	player[0] = 0;
 	fallback[0] = 0;
 	fallback.append(cstr::view((civ3::labels::get(labels::player_word))));
-	prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), static_cast<const char*>(fallback.ptr()), 0);
+	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(fallback.ptr()), 0);
 	player.assign(cstr::view((civ3::prefs_value())));
 	session.assign(player.view());
 	civ3::temp_str()[0] = 0;
@@ -765,7 +765,7 @@ void mp_lobby_fill(MpLobby* self) {
 				host = civ3::net::host_reply(static_cast<int32_t>(k));
 				more = static_cast<bool>(host);
 			}
-			MpGame* reported(civ3::cast<MpGame*>(host));
+			MpGame* reported(reinterpret_cast<MpGame*>(const_cast<void*>(host)));
 			if (host && reported->version_minor == ::civ3::source_literals::version_minor.get() &&
 			    reported->version_major == ::civ3::source_literals::version_major.get() &&
 			    !mp_lobby_filtered(&the_mp_lobby(), by_value<MpGame>{reported})) {
@@ -800,7 +800,7 @@ void mp_lobby_join(MpLobby* self) {
 	player[0] = 0;
 	fallback[0] = 0;
 	fallback.append(cstr::view((civ3::labels::get(labels::player_word))));
-	prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), static_cast<const char*>(fallback.ptr()), 0);
+	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(fallback.ptr()), 0);
 	player.assign(cstr::view((civ3::prefs_value())));
 	mp_session_address_copy(game->name.view());
 	if (self->location == 0) {
@@ -822,14 +822,14 @@ void mp_lobby_send_chat(MpLobby* self) {
 	// frame where the original has it, as its address would be passed on to
 	// GameSpy's chat.
 	civ3::FixedString<260> line{};
-	TextField* field = self->chat_text();
+	TextField* field = &self->chat_field;
 	int8_t* const text = field->text;
-	if (empty(civ3::cast<const char*>(text))) return;
-	const char* const from = (civ3::cast<const char*>(text));
+	if (empty(reinterpret_cast<const char*>(text))) return;
+	const char* const from = (reinterpret_cast<const char*>(text));
 	const uint32_t n = std::min<uint32_t>(static_cast<uint32_t>(std::strlen(from)), 0xb4);
 	for (uint32_t k = 0; k < n; ++k) line[k] = from[k];
-	line[std::min<uint32_t>(static_cast<uint32_t>(std::strlen((civ3::cast<const char*>(field->text)))), 0xb4)] = 0;
-	text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
+	line[std::min<uint32_t>(static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(field->text)))), 0xb4)] = 0;
+	text_field_set_text(field, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	// The line sent to the room (0x00482a09), only where GameSpy's peer is
 	// connected, which it never is (civ3/libs/gamespy.cpp).
 	if (const uint32_t peer = ::civ3::gamespy_peer()) civ3::gamespy::peer_is_connected(peer);
@@ -838,17 +838,17 @@ void mp_lobby_send_chat(MpLobby* self) {
 void mp_lobby_on_scroll(MpLobby* self, int32_t bar, int32_t place) {
 	if (bar == 0) {
 		self->chat_scrolled = place;
-		scroll_bar_set_position(self->chat_bar(), place);
+		scroll_bar_set_position(&self->chat_scroll, place);
 	} else if (bar == 1) {
 		self->games_scrolled = place;
-		scroll_bar_set_position(self->games_bar(), place);
+		scroll_bar_set_position(&self->games_scroll, place);
 	}
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
 void mp_lobby_on_wheel(MpLobby* self, int32_t delta, int32_t x, int32_t y) {
 	if (x > 0xe && y > 0x256 && x < 0x3f8 && y < 0x2c2) {
-		const int32_t at = self->chat_bar()->position;
+		const int32_t at = self->chat_scroll.position;
 		if (delta > 0) {
 			if (at > 0) self->scroll_moved(0, at - 1);
 		} else {
@@ -858,7 +858,7 @@ void mp_lobby_on_wheel(MpLobby* self, int32_t delta, int32_t x, int32_t y) {
 		return;
 	}
 	if (x > 0xdc && y > 0x74 && x < 0x3f8 && y < 0x23c) {
-		const int32_t at = self->games_bar()->position;
+		const int32_t at = self->games_scroll.position;
 		if (delta > 0) {
 			if (at > 0) self->scroll_moved(1, at - 1);
 		} else if (at < self->games_count - MpLobby::rows) {
@@ -891,7 +891,7 @@ void mp_lobby_change_nick(MpLobby* self, int32_t kind, int32_t unused) {
 		// connected, which it never is (civ3/libs/gamespy.cpp).
 		if (!peer || !civ3::gamespy::peer_is_connected(peer)) self->nick.assign(nick.view());
 	}
-	prefs::write_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), static_cast<const char*>(nick.ptr()));
+	prefs::write_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(nick.ptr()));
 }
 
 void mp_lobby_sort(MpLobby* self) {
@@ -990,21 +990,21 @@ void mp_lobby_on_button(MpLobby* self, int32_t id) {
 	construct_game_popup(popup);
 	snippet_state::entered_text()[0][0] = 0;
 	char* const last =
-	    prefs::read_string(civ3::cast<const char*>(::source_literals::str_direct_ip_key.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 0);
+	    prefs::read_string(::source_literals::str_direct_ip_key.ptr(), ::civ3::source_literals::str_none.ptr(), 0);
 	snippet_state::entered_text()[0].assign(cstr::view(last));
-	popup_form_set_text(static_cast<Popup*>(popup), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_direct_ip_connect.ptr()), 0x103, nullptr, 0x44u, nullptr);
+	popup_form_set_text(static_cast<Popup*>(popup), static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_direct_ip_connect.ptr(), 0x103, nullptr, 0x44u, nullptr);
 	if (popup_show(static_cast<Popup*>(popup), 0, 0) != 0 || empty(snippet_state::entered_text()[0].ptr())) {
 		destroy_game_popup(popup);
 		return;
 	}
-	prefs::write_string(civ3::cast<const char*>(::source_literals::str_direct_ip_key.ptr()), civ3::cast<const char*>(snippet_state::entered_text()[0].ptr()));
+	prefs::write_string(::source_literals::str_direct_ip_key.ptr(), static_cast<const char*>(snippet_state::entered_text()[0].ptr()));
 	prefs::write_setup();
 	fallback[0] = 0;
 	player[0] = 0;
 	fallback.append(cstr::view((civ3::labels::get(labels::player_word))));
-	prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_net_name.ptr()), static_cast<const char*>(fallback.ptr()), 0);
+	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(fallback.ptr()), 0);
 	player.assign(cstr::view((civ3::prefs_value())));
-	if (net::connect_direct(&civ3::the_mp_joining(), static_cast<const char*>(player.ptr()), civ3::cast<const char*>(snippet_state::entered_text()[0].ptr()))) {
+	if (net::connect_direct(&civ3::the_mp_joining(), static_cast<const char*>(player.ptr()), static_cast<const char*>(snippet_state::entered_text()[0].ptr()))) {
 		self->result = 2;
 	} else {
 		self->result = 0;

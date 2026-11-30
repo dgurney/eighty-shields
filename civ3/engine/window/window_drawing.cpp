@@ -35,7 +35,7 @@ int32_t frame_bottom(Window* w) { return w->frame_bottom == -1 ? w->frame_top : 
 bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 
 WindowSurface* surface_bounds(Surface* surface) {
-	return civ3::cast<WindowSurface*>(surface->jgl_surface);
+	return static_cast<WindowSurface*>(surface->jgl_surface);
 }
 
 } // namespace
@@ -92,7 +92,7 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 	};
 	auto background = [&](Surface* f, int32_t x, int32_t y) {
 		if (Sprite* sprite = w->background_sprite)
-			surface_tile(f, civ3::cast<Surface*>(sprite), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+			surface_tile(f, reinterpret_cast<Surface*>(sprite), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height));
 		else surface_clear(f, w->background_color);
 	};
 	// The bevels: `margin` rectangles from the outer one inwards in light
@@ -101,14 +101,14 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 		platform::Rect b{dx, dy, width + dx, height + dy};
 		for (int32_t i = 0; i < w->frame_margin; ++i) {
 			write(r, b);
-			surface_draw_frame_rect(f, civ3::cast<Clip*>(r), w->frame_light, w->frame_dark);
+			surface_draw_frame_rect(f, static_cast<Clip*>(r), w->frame_light, w->frame_dark);
 			b = {b.left + 1, b.top + 1, b.right - 1, b.bottom - 1};
 		}
 		write(r, b);
 		b = {inner_left + dx, inner_top + dy, inner_right + dx, inner_bottom + dy};
 		write(r, b);
 		for (int32_t i = 0; i < w->frame_margin; ++i) {
-			surface_draw_frame_rect(f, civ3::cast<Clip*>(r), w->frame_dark, w->frame_light);
+			surface_draw_frame_rect(f, static_cast<Clip*>(r), w->frame_dark, w->frame_light);
 			b = {b.left - 1, b.top - 1, b.right + 1, b.bottom + 1};
 			write(r, b);
 		}
@@ -123,8 +123,8 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 			write(r, {r->left + m, r->top + m, r->right - m, r->bottom - m});
 			surface_set_style0(f, static_cast<uint32_t>(w->title_colors[0]), static_cast<uint32_t>(w->title_colors[1]), static_cast<uint32_t>(w->title_colors[2]), static_cast<uint32_t>(w->title_colors[3]));
 			DrawingFont* no_font(0);
-			surface_set_font(f, civ3::cast<DrawingFont*>(w->title_font), no_font, no_font, no_font);
-			Clip* clip = civ3::cast<Clip*>(r);
+			surface_set_font(f, static_cast<DrawingFont*>(w->title_font), no_font, no_font, no_font);
+			Clip* clip = static_cast<Clip*>(r);
 			surface_set_clip(f, clip);
 			r->left = r->left + w->title_indent;
 			if (const char* const text = w->title; text) {
@@ -179,15 +179,15 @@ void window_draw_background(Window* w, UiRect* rect) {
 	write(area, a);
 	if (!image) {
 		if (rect) write(area, a.intersect(read(rect)));
-		surface_fill_rect(screen, civ3::cast<Clip*>(area), w->client_background_color);
+		surface_fill_rect(screen, static_cast<Clip*>(area), w->client_background_color);
 		return;
 	}
 	if (WindowSurface* jgl = surface_bounds(screen)) jgl->get_clip(saved_clip);
 	if (rect) {
 		write(cut, a.intersect(read(rect)));
-		surface_set_clip(screen, civ3::cast<Clip*>(cut));
+		surface_set_clip(screen, static_cast<Clip*>(cut));
 	} else {
-		surface_set_clip(screen, civ3::cast<Clip*>(area));
+		surface_set_clip(screen, static_cast<Clip*>(area));
 	}
 	WindowSurface* iw_surface = surface_bounds(image);
 	const int32_t iw = iw_surface ? static_cast<int32_t>(iw_surface->get_width()) : 0;
@@ -220,7 +220,7 @@ void window_draw_background(Window* w, UiRect* rect) {
 		const int32_t wd = w_surface ? static_cast<int32_t>(w_surface->get_width()) : 0;
 		surface_copy_area(image, screen, 0, 0, static_cast<uint32_t>(a.left + x), static_cast<uint32_t>(a.top + y), static_cast<uint32_t>(wd), static_cast<uint32_t>(h));
 	}
-	surface_set_clip(screen, civ3::cast<Clip*>(saved_clip));
+	surface_set_clip(screen, static_cast<Clip*>(saved_clip));
 }
 
 // The window's slot 0x140 (rect, which): a shown framed window's frame
@@ -267,7 +267,7 @@ void window_draw_frame_to_screen(Window* w, UiRect* rect, int32_t which) {
 		// rectangle unset, and the clip and the copies then do nothing.
 		write(r, {});
 	}
-	surface_set_clip(screen, civ3::cast<Clip*>(r));
+	surface_set_clip(screen, static_cast<Clip*>(r));
 	const int32_t top = frame_top(w);
 	const uint32_t x = static_cast<uint32_t>(px), y = static_cast<uint32_t>(py);
 	if (Surface* f{w->frame_surfaces[0]}; f && part(which, 0))

@@ -135,7 +135,7 @@ struct Records {
 	// in turn as far as its last, which each write could change.
 	bool write_list(IdList* list) {
 		for (int32_t id = 0; id <= list->last; ++id)
-			if (DataIO* object = civ3::cast<DataIO*>(list->object(id)))
+			if (DataIO* object = static_cast<DataIO*>(list->object(id)))
 				if (!add(object->write(here()))) return false;
 		return true;
 	}
@@ -146,7 +146,7 @@ struct Records {
 	template <class Object, class Make, class Each>
 	bool read_list(IdList* list, int32_t& count, Make make, Each each) {
 		for (int32_t i = 0; i < count; ++i) {
-			Object* block = civ3::cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
+			Object* block = static_cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
 			Object* object = block ? make(block) : nullptr;
 			if (!add(object->read(here()))) return false;
 			civ3::id_list::put(list, object->id, object);
@@ -231,7 +231,7 @@ void empty_units() {
 uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	Records r{at, write};
 	Game* game = &the_game();
-	const auto world = [&] { return r.serialize(&the_map().world_record); };
+	const auto world = [&] { return r.serialize(static_cast<WorldRecord*>(&the_map())); };
 	if (!write) civ3::game::deferred_deletions_flush();
 	if (!r.serialize(&the_scenario())) return 0;
 	if (write)
@@ -278,8 +278,8 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 			return 0;
 	}
 	{
-		uint8_t* const from = write ? civ3::cast<uint8_t*>(civ3::saved_search_folder().ptr()) : r.here();
-		uint8_t* const to = write ? r.here() : civ3::cast<uint8_t*>(civ3::saved_search_folder().ptr());
+		uint8_t* const from = write ? reinterpret_cast<uint8_t*>(civ3::saved_search_folder().ptr()) : r.here();
+		uint8_t* const to = write ? r.here() : reinterpret_cast<uint8_t*>(civ3::saved_search_folder().ptr());
 		civ3::copy_forward(civ3::raw_bytes(to), civ3::raw_bytes(from), scenario_bytes);
 		r.total += scenario_bytes;
 		if (!write) {
@@ -291,14 +291,14 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	for (uint32_t i = 0; i < Palace::count; ++i) {
 		Palace* p = &civ3::the_palaces()[i];
 		if (!write) civ3::palaces::reset(p);
-		DataIO* record = civ3::cast<DataIO*>(p);
+		DataIO* record = static_cast<DataIO*>(p);
 		if (!r.add(write ? engine::dataio_write(record, r.here())
 		                 : engine::dataio_read(record, r.here()))) return 0;
 	}
 	Tutorial* tutorial = &the_tutorial();
 	if (write) {
 		if (!r.add(static_cast<uint32_t>(history::write(&civ3::the_history(), r.here())))) return 0;
-		if (!r.add(civ3::engine::dataio_write(civ3::cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
+		if (!r.add(civ3::engine::dataio_write(static_cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
 	} else {
 		civ3::game::the_interface().reset_palace_view();
 		r.progress();
@@ -306,7 +306,7 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		if (!r.add(static_cast<uint32_t>(history::read(&civ3::the_history(), r.here())))) return 0;
 		r.progress();
 		if (!civ3::net::is_multiplayer() && tutorial->on) tutorial::unload(tutorial);
-		if (!r.add(civ3::engine::dataio_read(civ3::cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
+		if (!r.add(civ3::engine::dataio_read(static_cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
 		if (!civ3::net::is_multiplayer() && tutorial->on) {
 			tutorial::set_on(tutorial, false);
 			tutorial::load(tutorial);
@@ -405,7 +405,7 @@ uint32_t civ3::tutorial::load(Tutorial* self) {
 	for (uint32_t k = 0; k < 4; ++k) {
 		const char* const line = (engine::text_reader_read_line(reader));
 		const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
-		char* const text = civ3::cast<char*>(crt::operator_new(size));
+		char* const text = static_cast<char*>(crt::operator_new(size));
 		self->texts[k] = text;
 		std::memmove(text, line, size);
 	}

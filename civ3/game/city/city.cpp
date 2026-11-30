@@ -51,7 +51,7 @@ void set_block(City* city, const civ3::SavedRange<City>& r) {
 
 int32_t timer_size(City* city) {
 	int32_t* const first = city->timers();
-	return first ? (civ3::cast<uint8_t*>(city->timers_last()) - civ3::cast<uint8_t*>(first)) >> 2 : 0;
+	return first ? (reinterpret_cast<uint8_t*>(city->timers_last()) - reinterpret_cast<uint8_t*>(first)) >> 2 : 0;
 }
 
 constexpr civ3::SavedRange<City> head_blocks[5] = {
@@ -88,7 +88,7 @@ void renew_citizens(City* city) {
 		list->slots = 0;
 	}
 	list->capacity = capacity;
-	list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(capacity) * sizeof(IdSlot)));
+	list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(capacity) * sizeof(IdSlot)));
 	list->free_head = -1;
 	list->free_count = 0;
 	list->last = -1;
@@ -192,7 +192,7 @@ uint32_t civ3::game::city_record_size(City* city) {
 	total += city->population.record_size();
 	IdList* citizens = &city->citizens;
 	for (int32_t k = 0; k <= citizens->last; ++k) {
-		if (Citizen* citizen(civ3::cast<Citizen*>(citizens->object(k))); citizen)
+		if (Citizen* citizen(static_cast<Citizen*>(citizens->object(k))); citizen)
 			total += citizen->record_size();
 	}
 	total += city->buildings.record_size();
@@ -224,7 +224,7 @@ uint32_t civ3::game::city_write(City* city, void* destination) {
 	if (!part(&city->population)) return 0;
 	IdList* citizens = &city->citizens;
 	for (int32_t k = 0; k <= citizens->last; ++k) {
-		if (Citizen* citizen(civ3::cast<Citizen*>(citizens->object(k))); citizen && !part(citizen)) return 0;
+		if (Citizen* citizen(static_cast<Citizen*>(citizens->object(k))); citizen && !part(citizen)) return 0;
 	}
 	if (!part(&city->buildings) || !part(&city->improvements) || !part(&city->founded)) return 0;
 	uint32_t n = civ3::write_saved_record(city, city, version_block, civ3::raw_bytes(bytes + static_cast<int32_t>(written)));
@@ -261,7 +261,7 @@ bool read_citizens(City* city, void* bytes, uint32_t& read) {
 	}
 	civ3::cities::renew_citizens(city);
 	for (int32_t k = 0; k < city->population.size; ++k) {
-		Citizen* citizen = civ3::cast<Citizen*>(civ3::crt::operator_new(citizen_size));
+		Citizen* citizen = static_cast<Citizen*>(civ3::crt::operator_new(citizen_size));
 		// The original reads into a citizen it failed to allocate, a call
 		// through a null object that ends the process.
 		if (!citizen) platform::fatal("city read: no memory for a citizen");
@@ -414,7 +414,7 @@ constexpr uint32_t entry_size = sizeof(civ3::BuildingEntry);
 
 void new_entries(civ3::CityBuildings* b) {
 	const uint32_t count = static_cast<uint32_t>(b->count);
-	b->entries = civ3::cast<civ3::BuildingEntry*>(civ3::crt::operator_new(count * entry_size));
+	b->entries = static_cast<civ3::BuildingEntry*>(civ3::crt::operator_new(count * entry_size));
 	for (int32_t k = 0; k < b->count; ++k) {
 		civ3::BuildingEntry* e = &b->entries[k];
 		e->year = 0;

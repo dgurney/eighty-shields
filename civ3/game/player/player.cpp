@@ -204,7 +204,7 @@ civ3::PlayerBase::PlayerBase() {
 
 uint32_t civ3::game::player_record_size(civ3::Player* p) {
 	p->set_block(p, block);
-	uint32_t total = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p));
+	uint32_t total = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(p));
 	total = lists_size(p->lists, total);
 	if (p->arrays_allocated) {
 		if (const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().building_count)) {
@@ -324,11 +324,11 @@ uint32_t civ3::game::player_read(civ3::Player* p, void* bytes) {
 	uint32_t offset;
 	if (civ3::save_minor() == 0) {
 		if (!civ3::read_saved_record(p, p, oldest_block, buffer)) return 0;
-		offset = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(p));
+		offset = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(p));
 		for (const civ3::SavedRange<Player>& run : oldest_runs) {
 			p->set_block(p, run);
-			civ3::copy_saved(p, run, buffer + offset, civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(p)));
-			offset += civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(p));
+			civ3::copy_saved(p, run, buffer + offset, civ3::engine::dataio_size(static_cast<civ3::DataIO*>(p)));
+			offset += civ3::engine::dataio_size(static_cast<civ3::DataIO*>(p));
 		}
 	} else {
 		const auto& range = civ3::save_major() < first_major_with_full_block ? short_block : block;
@@ -388,7 +388,7 @@ uint32_t civ3::game::player_read(civ3::Player* p, void* bytes) {
 		const uint32_t size = 4 * static_cast<uint32_t>(landmasses);
 		for (int32_t** array :
 		     {&p->unknown_1600, &p->unknown_1604, &p->unknown_1608, &p->unknown_160c, &p->cities_on_landmass})
-			*array = civ3::cast<int32_t*>(civ3::crt::operator_new(size));
+			*array = static_cast<int32_t*>(civ3::crt::operator_new(size));
 	}
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t index = static_cast<uint32_t>(i);

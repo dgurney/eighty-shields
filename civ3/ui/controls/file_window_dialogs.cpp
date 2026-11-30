@@ -60,12 +60,8 @@ void destruct_browser_start(civ3::FileBrowser* browser) {
 
 // The browser's sprite, the last of its parts.
 void destruct_browser_sprite(civ3::FileBrowser* browser) {
-	civ3::Sprite* sprite = civ3::member_at<civ3::Sprite*>(browser, civ3::FileBrowser::sprite_at);
-	civ3::engine::sprite_release(sprite);
+	civ3::engine::sprite_release(&browser->sprite);
 }
-
-// The text field's scroll bar, after its form.
-constexpr uint32_t field_scroll_bar_at = sizeof(civ3::Form);
 
 } // namespace
 
@@ -87,9 +83,9 @@ void file_window_destruct_saved(FileWindow* window) {
 	destruct_scroll_bar(&window->scroll_bar);
 	civ3::FileBrowser* browser = &window->browser;
 	destruct_browser_start(browser);
-	civ3::ui::text_field_destruct(civ3::member_at<civ3::TextField*>(browser, civ3::FileBrowser::field_at));
-	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::cancel_at));
-	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::ok_at));
+	civ3::ui::text_field_destruct(&browser->field);
+	civ3::ui::button_destruct(&browser->cancel_button);
+	civ3::ui::button_destruct(&browser->ok_button);
 	destruct_browser_sprite(browser);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(window));
 }
@@ -105,10 +101,10 @@ void file_window_destruct_loaded(FileWindow* window) {
 	new (form) civ3::TextField;
 	civ3::ui::text_field_destroy(field);
 	civ3::engine::timer_destruct(&field->blink_timer);
-	destruct_scroll_bar(civ3::member_at<civ3::ScrollBar*>(field, field_scroll_bar_at));
+	destruct_scroll_bar(&field->scroll_bar);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
-	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::cancel_at));
-	civ3::ui::button_destruct(civ3::member_at<civ3::Button*>(browser, civ3::FileBrowser::ok_at));
+	civ3::ui::button_destruct(&browser->cancel_button);
+	civ3::ui::button_destruct(&browser->ok_button);
 	destruct_browser_sprite(browser);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(window));
 }

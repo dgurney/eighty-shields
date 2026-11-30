@@ -125,7 +125,7 @@ void military_advisor_draw_tabs(MilitaryAdvisor* self) {
 	text_add(self->labels()[7].ptr());
 	in_rect(1);
 	tab(!theirs_by_city(), 3);
-	military_draw_text_in(surface, font, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(screen->tabs[3]));
+	military_draw_text_in(surface, font, civ3::temp_str().ptr(), &screen->tabs[3]);
 	set_style(surface, civ3::engine::color_from_rgb(0, 0, 0));
 }
 
@@ -145,7 +145,7 @@ void military_advisor_draw_titles(MilitaryAdvisor* self) {
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
 	const uint32_t width = civ3::engine::surface_width(&advisor_background());
 	civ3::engine::surface_copy_same_area(&advisor_background(), self ? surface : nullptr, 0, 0x15, width, 0x2f - 0x15);
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 	DrawingFont* font = get_font(0x10);
 	text_clear();
 	text_of_player(self, civ3::screen_player());
@@ -201,7 +201,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 		self->first_leader = nullptr;
 		IdList* units = &the_unit_list();
 		for (int32_t id = 0; id <= units->last; ++id) {
-			Unit* u = civ3::cast<Unit*>(units->object(id));
+			Unit* u = static_cast<Unit*>(units->object(id));
 			if (!u || !leading(u)) continue;
 			if (!self->first_leader) self->first_leader = u;
 			++n;
@@ -224,7 +224,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 	rect->top = 0xba;
 	rect->right = 0x2f1;
 	rect->bottom = 0xce;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 }
 
 void military_advisor_scrolled(MilitaryAdvisor* self, int32_t id) {
@@ -282,7 +282,7 @@ void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	rect->top = t;
 	rect->right = w() + l;
 	rect->bottom = h() + t;
-	engine::WindowSurface* image = civ3::cast<civ3::engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* image = static_cast<civ3::engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t back = image ? image->get_clear_colour() : 0xff;
 	civ3::engine::window_fill_rect(self, l, t, w(), h(), back);
 	civ3::engine::surface_copy_area(&map->drawn, surface, 0, 0, l, t, w(), h());
@@ -366,7 +366,7 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 			give_owner_palette(owner(), icon, palette);
 			if (icon) civ3::engine::sprite_draw(icon, surface, static_cast<uint32_t>(right - 0x20), static_cast<uint32_t>(y), nullptr);
 			text_clear();
-			text_add_number(civ3::cities::order_turns(city, civ3::cast<CityOrder*>(order), true));
+			text_add_number(civ3::cities::order_turns(city, static_cast<CityOrder*>(order), true));
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(self->labels()[12].ptr());
 			style_gold(surface);
@@ -392,7 +392,7 @@ void military_advisor_draw_cities(MilitaryAdvisor* self, int32_t p) {
 	int32_t row = 0;
 	bool stopped = false;
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* city = civ3::cast<City*>(cities->object(id));
+		City* city = static_cast<City*>(cities->object(id));
 		if (!city || city->owner != p) continue;
 		if (p != civ3::screen_player() && !debug_bit(8) && !(player(civ3::screen_player())->contact[p] & Player::military_map)) continue;
 		if (row < first) {

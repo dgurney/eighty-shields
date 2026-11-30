@@ -20,9 +20,9 @@ uint32_t engine_release_jgl() {
 WindowGraphics* engine_load_jgl(const char* path) {
 	// WinMain (0x0056c30b) requests the linked JGL implementation by name.
 	if (!path) return nullptr;
-	WindowGraphics* graphics = civ3::cast<WindowGraphics*>(jgl::open_graphics());
+	WindowGraphics* graphics = jgl::open_graphics();
 	if (!graphics) engine_release_jgl();
-	the_jgl() = civ3::cast<JglObject*>(graphics);
+	the_jgl() = static_cast<JglObject*>(graphics);
 	return graphics;
 }
 

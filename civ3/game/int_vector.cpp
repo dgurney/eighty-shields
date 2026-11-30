@@ -27,8 +27,8 @@ using Place = uint8_t*;
 // A vector's element pointer, as its fields and callers hold it.
 using Element = int32_t*;
 
-Place place(Element p) { return civ3::cast<uint8_t*>(p); }
-Element element(Place p) { return civ3::cast<int32_t*>(p); }
+Place place(Element p) { return reinterpret_cast<uint8_t*>(p); }
+Element element(Place p) { return reinterpret_cast<int32_t*>(p); }
 Place step(Place p, uint32_t bytes) { return p + static_cast<int32_t>(bytes); }
 Place back(Place p, uint32_t bytes) { return p - static_cast<int32_t>(bytes); }
 uint32_t rd(Place at) { return civ3::load<uint32_t>(civ3::raw_bytes(at)); }
@@ -80,7 +80,7 @@ struct Elements {
 		if (between(last, place(v->end)) < more) {
 			const uint32_t grow = first && between(first, last) > more ? between(first, last) : more;
 			const int32_t capacity = static_cast<int32_t>(count(v) + grow);
-			const Place block = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size));
+			const Place block = static_cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size));
 			const Place at = copy(first, last, block);
 			fill(at, more, value);
 			copy(last, place(v->last), step(at, more * Size));
@@ -125,7 +125,7 @@ struct Elements {
 		const Place first = place(v->first);
 		const uint32_t grow = first && between(first, last) > n ? between(first, last) : n;
 		const int32_t capacity = static_cast<int32_t>((first ? between(first, last) : 0) + grow);
-		const Place block = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size));
+		const Place block = static_cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size));
 		const Place to = copy(first, at, block);
 		fill(to, n, value);
 		copy(at, place(v->last), step(to, n * Size));
@@ -147,7 +147,7 @@ struct Elements {
 using Ints = Elements<2>;
 using Pairs = Elements<3>;
 
-Place value_place(const void* value) { return civ3::cast<uint8_t*>(civ3::cast<const uint8_t*>(value)); }
+Place value_place(const void* value) { return const_cast<uint8_t*>(static_cast<const uint8_t*>(value)); }
 
 } // namespace
 
@@ -251,7 +251,7 @@ civ3::biq::IntVector* civ3::int_vector::assign(biq::IntVector* v, biq::IntVector
 	}
 	civ3::crt::operator_delete(to);
 	const int32_t n = static_cast<int32_t>(Ints::count(other));
-	const Place block = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4));
+	const Place block = static_cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4));
 	v->first = element(block);
 	const Place end = Ints::copy(place(other->first), place(other->last), block);
 	v->end = element(end);
@@ -267,7 +267,7 @@ uint32_t civ3::int_vector::push_dword(DwordList* list, Word value) {
 	const uint32_t room = list->capacity, count = list->count;
 	if (room <= count) {
 		const uint32_t capacity = room ? room * 2 : 20;
-		Word* const block = civ3::cast<Word*>(crt::operator_new(capacity * sizeof(Word)));
+		Word* const block = static_cast<Word*>(crt::operator_new(capacity * sizeof(Word)));
 		if (list->array) std::memmove(civ3::raw_bytes(block), civ3::raw_bytes(list->array), size_t{count} * sizeof(Word));
 		crt::operator_delete(list->array);
 		list->array = block;

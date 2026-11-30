@@ -79,9 +79,9 @@ void science_advisor_reset(S* self) {
 		Button* arrow = &self->arrows[k];
 		char* const text = self->arrow_texts[static_cast<int32_t>(2 * k)].ptr();
 		button_create(arrow, static_cast<const char*>(text), static_cast<int32_t>(k), self->arrow_places[static_cast<int32_t>(2 * k)], self->arrow_places[static_cast<int32_t>(2 * k + 1)], 0xf, 0x14, self, 0u);
-		civ3::engine::surface_set_font(arrow, civ3::cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
+		civ3::engine::surface_set_font(arrow, static_cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
 		arrow->refresh();
-		button_set_tooltip(arrow, civ3::cast<const char*>(self->arrow_texts[static_cast<int32_t>(2 * k + 1)].ptr()));
+		button_set_tooltip(arrow, static_cast<const char*>(self->arrow_texts[static_cast<int32_t>(2 * k + 1)].ptr()));
 	}
 }
 
@@ -119,11 +119,11 @@ S* science_advisor_surface_delete(Surface* surface, uint32_t flags) {
 void science_advisor_draw(S* self) {
 	Form* form = self->form();
 	Surface* surface = form;
-	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(form->jgl_surface);
+	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(form->jgl_surface);
 	engine::form_clear(form, jgl_surface ? jgl_surface->get_clear_colour() : 0xffu);
 	const int32_t width = (form_width(form) - 0x14) / 8;
 	// Asked and not used.
-	if (form->jgl_surface) civ3::cast<::civ3::JglSurface*>(form->jgl_surface)->get_height();
+	if (form->jgl_surface) static_cast<::civ3::JglSurface*>(form->jgl_surface)->get_height();
 	int32_t x = width + 9;
 	for (int32_t column = 0; column < 7; ++column, x += width)
 		for (int32_t twice = 0; twice < 2; ++twice) {

@@ -27,11 +27,11 @@ CIV3_GLOBAL(sound_initialized, sound_initialized, uint32_t);
 CIV3_GLOBAL(sound_module, sound_module, uint32_t);
 // A block of the heap freed: a copy of a name, or an object of the sound's.
 void release(const void* p) {
-	civ3::crt::operator_delete(civ3::cast<void*>(p));
+	civ3::crt::operator_delete(const_cast<void*>(p));
 }
 char* duplicate(const char* text) {
 	const uint32_t n = static_cast<uint32_t>(std::strlen(text)) + 1;
-	char* const out = civ3::cast<char*>(civ3::crt::operator_new(n));
+	char* const out = static_cast<char*>(civ3::crt::operator_new(n));
 	std::memcpy(out, text, n);
 	return out;
 }
@@ -62,7 +62,7 @@ void apply_volume(SoundProxy* sound) {
 		const uint32_t channel = sound->channel;
 		const uint32_t volume = channel < 16 ? scaled_volume(static_cast<uint32_t>(sound->volume), channel) :
 			static_cast<uint32_t>(sound->volume);
-		civ3::cast<civ3::SoundPlaylist*>(sound)->set_music_volume(volume);
+		static_cast<civ3::SoundPlaylist*>(sound)->set_music_volume(volume);
 	} else sound->set_volume(static_cast<uint32_t>(sound->volume));
 }
 template<class F> void members(SoundChannel* channel, F visit) {
@@ -199,7 +199,7 @@ uint32_t civ3::engine::sound_set_stream_loop(SoundProxy* self, uint32_t loop) {
 uint32_t civ3::engine::sound_playlist_set_volume(civ3::SoundProxy* sound, uint32_t requested_volume) {
 	const uint32_t channel = sound->channel;
 	const uint32_t volume = channel < 16 ? scaled_volume(requested_volume, channel) : requested_volume;
-	return civ3::cast<civ3::SoundPlaylist*>(sound)->set_music_volume(volume);
+	return static_cast<civ3::SoundPlaylist*>(sound)->set_music_volume(volume);
 }
 uint32_t civ3::engine::sound_stream_set_volume(civ3::SoundProxy* sound, uint32_t requested_volume) {
 	const uint32_t volume = requested_volume & 127;
@@ -227,7 +227,7 @@ uint32_t civ3::engine::sound_flags(civ3::SoundProxy* sound) {
 }
 uint32_t civ3::engine::sound_mark_live(civ3::SoundProxy* sound) {
 	if (!sound->next && !sound->previous) {
-		SoundProxy* last = civ3::cast<SoundProxy*>(sound_last());
+		SoundProxy* last = static_cast<SoundProxy*>(sound_last());
 		sound->previous = last;
 		if (last) last->next = sound;
 		else sound_first() = sound;
@@ -412,7 +412,7 @@ void* civ3::engine::sound_wave_device_direct_sound(SoundDevice*) {
 uint32_t civ3::engine::sound_member_add(void* self, SoundProxy* sound) {
 	// This method starts at the channel's list header, eight bytes in.
 	SoundChannel* channel = static_cast<SoundChannel*>(static_cast<SoundMemberList*>(self));
-	SoundMember* at = civ3::cast<SoundMember*>(civ3::crt::operator_new(sizeof(civ3::SoundMember)));
+	SoundMember* at = static_cast<SoundMember*>(civ3::crt::operator_new(sizeof(civ3::SoundMember)));
 	SoundMember* member = at;
 	member->previous = 0;
 	member->next = 0;
@@ -429,7 +429,7 @@ uint32_t civ3::engine::sound_member_add(void* self, SoundProxy* sound) {
 uint32_t civ3::engine::sound_mixer_add(SoundDevice* self, uint32_t index, civ3::SoundProxy* sound) {
 	if (index >= 16 || !sound) return 10;
 	SoundChannel* channel = self->channel(index);
-	SoundMember* at = civ3::cast<SoundMember*>(civ3::crt::operator_new(sizeof(civ3::SoundMember)));
+	SoundMember* at = static_cast<SoundMember*>(civ3::crt::operator_new(sizeof(civ3::SoundMember)));
 	SoundMember* member = at;
 	member->previous = channel->last;
 	member->next = 0;
@@ -621,7 +621,7 @@ uint32_t civ3::engine::sound_open_device(uint32_t, uint32_t flags) {
 uint32_t civ3::engine::sound_shutdown() {
 	if (!sound_initialized()) return 1;
 	audio::stop_timer();
-	while (SoundProxy* at = civ3::cast<SoundProxy*>(sound_first())) {
+	while (SoundProxy* at = static_cast<SoundProxy*>(sound_first())) {
 		SoundProxy* sound = at;
 		civ3::SoundProxy* inner = sound->inner;
 		if (inner) { delete_sound(inner); sound->inner = nullptr; }
@@ -943,7 +943,7 @@ uint32_t civ3::engine::sound_playlist_add(civ3::SoundPlaylist* playlist, const c
 	return 0x2b;
 }
 uint32_t civ3::engine::sound_playlist_clear(civ3::SoundPlaylist* playlist) {
-	civ3::cast<civ3::SoundProxy*>(playlist)->stop();
+	static_cast<civ3::SoundProxy*>(playlist)->stop();
 	for (uint32_t i = 0; i < 40; ++i) {
 		char* const track = playlist->tracks[i];
 		if (track) {

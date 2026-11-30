@@ -61,7 +61,7 @@ uint32_t pcx_image_size(const char* path, uint32_t* width_out, uint32_t* height_
 		const uint32_t magic_length = static_cast<uint32_t>(std::strlen(magic));
 		if (!std::strncmp(reinterpret_cast<const char*>(civ3::raw_bytes(data)), magic, magic_length))
 			data += static_cast<int32_t>(magic_length + 1);
-		PcxHeader* header(civ3::cast<PcxHeader*>(data));
+		PcxHeader* header(reinterpret_cast<PcxHeader*>(data));
 		if (header->manufacturer != civ3::PcxHeader::zsoft || header->encoding != civ3::PcxHeader::rle) return 3;
 		(*width_out) = static_cast<uint32_t>(header->xmax) - header->xmin + 1;
 		(*height_out) = static_cast<uint32_t>(header->ymax) - header->ymin + 1;

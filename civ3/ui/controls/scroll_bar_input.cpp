@@ -294,7 +294,7 @@ void civ3::ui::scroll_bar_draw(ScrollBar* self) {
 	if (const civ3::Sprite* track = self->colors[1]) {
 		const int32_t h = size(self, height_slot);
 		const int32_t w = size(self, width_slot);
-		eng::surface_tile_sprite(surface, civ3::cast<civ3::Sprite*>(track), 0u, 0u, 0u, 0u, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+		eng::surface_tile_sprite(surface, const_cast<civ3::Sprite*>(track), 0u, 0u, 0u, 0u, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 	}
 	if (civ3::Sprite* picture(self->colors[0]); picture) {
 		const int32_t py = rect->top + (rect->bottom - picture->height - rect->top) / 2;
@@ -302,7 +302,7 @@ void civ3::ui::scroll_bar_draw(ScrollBar* self) {
 		eng::sprite_draw(picture, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(self->settings[1]); ++k) {
-		eng::surface_draw_frame_rect(surface, civ3::cast<civ3::Clip*>(rect), self->settings[2], self->settings[3]);
+		eng::surface_draw_frame_rect(surface, static_cast<civ3::Clip*>(rect), self->settings[2], self->settings[3]);
 		rect->left += 1;
 		rect->top += 1;
 		rect->right -= 1;

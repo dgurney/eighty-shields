@@ -136,7 +136,7 @@ Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) 
 			    static_cast<uint32_t>(units::defence_strength(u)) * static_cast<uint32_t>(bonus + 100) * static_cast<uint32_t>(hp)) / 100;
 			const int32_t cls = type->unit_class;
 			if (cls < 0 || cls > 2) continue;
-			if (fighter::prefer_defender(&civ3::the_scenario().fighter, u, strength, civ3::cast<Unit*>(best[cls]), strength_of[cls], false)) {
+			if (fighter::prefer_defender(&civ3::the_scenario().fighter, u, strength, static_cast<Unit*>(best[cls]), strength_of[cls], false)) {
 				strength_of[cls] = strength;
 				best[cls] = u;
 			}
@@ -144,8 +144,8 @@ Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) 
 	}
 	Unit* land = best[0], *sea = best[1], *air = best[2];
 	if (static_cast<uint8_t>(map::tile(map, index())->is_water()))
-		return civ3::cast<Unit*>(sea ? sea : air ? air : land);
-	return civ3::cast<Unit*>(land ? land : sea ? sea : air);
+		return static_cast<Unit*>(sea ? sea : air ? air : land);
+	return static_cast<Unit*>(land ? land : sea ? sea : air);
 }
 
 void screen_shake() {
@@ -239,7 +239,7 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		if (v == never) {
 			append(to, ::civ3::source_literals::str_dash_dash.ptr());
 		} else {
-			civ3::crt::write_decimal(civ3::cast<char*>(digits), v);
+			civ3::crt::write_decimal(static_cast<char*>(digits), v);
 			append(to, digits);
 		}
 	};
@@ -301,7 +301,7 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 				append(order_line, ::civ3::source_literals::str_space.ptr());
 				append(order_line, ::civ3::source_literals::str_colon.ptr());
 				number(order_line, order->type == City::improvement ? building_digits : unit_digits,
-				       civ3::cities::order_turns(city, civ3::cast<CityOrder*>(order), true));
+				       civ3::cities::order_turns(city, static_cast<CityOrder*>(order), true));
 			}
 			const int32_t order_width = text_width(order_line);
 			width = text_width(text_width(name_line) > order_width ? name_line : order_line);
@@ -376,7 +376,7 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		}
 		// Its size, shadowed, in the colour of its growth.
 		size_text[0] = 0;
-		civ3::crt::write_decimal(civ3::cast<char*>(size_digits), city->population.size);
+		civ3::crt::write_decimal(static_cast<char*>(size_digits), city->population.size);
 		append(size_text, size_digits);
 		if (game->preferences & 0x2000000) {
 			shadow_font(1);

@@ -38,11 +38,11 @@ void arena_destruct(Arena* self) {
 uint32_t arena_resize(Arena* self, uint32_t size) {
 	if (self->buffer) arena_reset(self);
 	void* const buffer = crt::malloc(size);
-	self->buffer = civ3::cast<uint8_t*>(buffer);
+	self->buffer = static_cast<uint8_t*>(buffer);
 	if (!buffer) return 1;
 	self->free = static_cast<int32_t>(size);
 	self->size = static_cast<int32_t>(size);
-	self->next = civ3::cast<uint8_t*>(buffer);
+	self->next = static_cast<uint8_t*>(buffer);
 	return 0;
 }
 

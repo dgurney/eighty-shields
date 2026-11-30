@@ -198,7 +198,7 @@ civ3::Map::Map() {
 	civ3::game::the_interface().construct_map_renderer(this);
 	unknown_210 = 0;
 	continents = nullptr;
-	world_record.fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
+	WorldRecord::fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
 }
 
 void civ3::scenario::set_title(BiqVersion* version, const char* title) {
@@ -219,7 +219,7 @@ civ3::ScenarioBase::ScenarioBase() {
 	version->major = 12;
 	version->minor = 8;
 	version->description.assign_padded(std::string_view{});
-	set_title(version, civ3::cast<const char*>(::civ3::image_strings::ansi_empty.ptr()));
+	set_title(version, ::civ3::image_strings::ansi_empty.ptr());
 	civ3::game::biq_game_setup_construct(&s->game_setup);
 	biq::Rules* rules = &s->rules;
 	rules->spaceship_parts = nullptr;
@@ -281,13 +281,13 @@ void civ3::scenario::destruct(Scenario* s) {
 		for (int32_t i = 0; i < landmasses->capacity; ++i) {
 			IdSlot* slot = &landmasses->slots[i];
 			slot->next_free = -1;
-			if (Continent* item = civ3::cast<Continent*>(slot->item); item) (void)item->delete_this(1);
+			if (Continent* item = static_cast<Continent*>(slot->item); item) (void)item->delete_this(1);
 			landmasses->slots[i].item = 0;
 		}
 		crt::operator_delete(static_cast<void*>(landmasses->slots));
 		landmasses->slots = nullptr;
 	}
-	civ3::engine::dataio_destruct(&map->world_record);
+	civ3::engine::dataio_destruct(static_cast<WorldRecord*>(map));
 	civ3::map::base_destruct(map);
 	// The base's destructor, which the original inlines.
 	base_destruct(s);

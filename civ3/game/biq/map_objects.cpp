@@ -47,7 +47,7 @@ namespace {
 // allocation worked, as in the original), as `rep stosd` of the count's
 // bytes fills it.
 void allocate_buildings(civ3::biq::City* r, uint32_t n) {
-	int32_t* const buildings = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
+	int32_t* const buildings = static_cast<int32_t*>(civ3::crt::operator_new(n << 2));
 	r->buildings = buildings;
 	for (uint32_t k = 0; k < ((n << 2) >> 2); ++k) buildings[k] = -1;
 }

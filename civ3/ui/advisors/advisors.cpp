@@ -169,7 +169,7 @@ void read_picture(Surface* surface, const char* name, uint32_t mode) {
 // A sprite made in a block of the heap, or none.
 Sprite* new_sprite() {
 	void* const block = crt::operator_new(Sprite::size);
-	return block ? civ3::engine::sprite_construct(civ3::cast<Sprite*>(block)) : nullptr;
+	return block ? civ3::engine::sprite_construct(static_cast<Sprite*>(block)) : nullptr;
 }
 
 // An array of three sprites in a block of the heap (its count before it),
@@ -177,8 +177,8 @@ Sprite* new_sprite() {
 Sprite* new_sprites() {
 	void* const block = crt::operator_new(3 * Sprite::size + civ3::SpriteArray::header_size);
 	if (!block) return nullptr;
-	civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(3);
-	Sprite* sprites = civ3::cast<Sprite*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(civ3::SpriteArray::header_size)));
+	(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(3);
+	Sprite* sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(civ3::SpriteArray::header_size)));
 	crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	return sprites;
 }
@@ -240,7 +240,7 @@ bool advisor_say_script(const char* name, char* into, char** line_at, int32_t* o
 	civ3::engine::text_read_line();
 	for (;;) {
 		if (parse[0] == '#') parse = parse + 1;
-		(*line_at) = civ3::cast<char*>(parse);
+		(*line_at) = static_cast<char*>(parse);
 		const auto kind = civ3::ui::script_line_condition(line_at);
 		if (kind == -1) {
 			civ3::engine::process_text_snippet(parse, into);
@@ -266,7 +266,7 @@ void advisor_say_skipping(const void*, const char* name, char* into) {
 		if (parse[0] == '#') parse = parse + 1;
 		return parse;
 	};
-	while (static_cast<uint8_t>(script_line_skip(civ3::cast<char*>(line())))) {
+	while (static_cast<uint8_t>(script_line_skip(line()))) {
 		parse = parse - 1;
 		civ3::engine::text_read_line();
 	}
@@ -494,7 +494,7 @@ bool advisor_quip(AdvisorWords* self, int32_t advisor) {
 					if (civ3::game::wonder_built(&the_game(), b)) said = true;
 				} else if ((rec->characteristics & 8) == 8) {
 					for (int32_t id = 0; id <= cities->last; ++id) {
-						city = civ3::cast<City*>(cities->object(id));
+						city = static_cast<City*>(cities->object(id));
 						if (city && city->owner == static_cast<uint32_t>(me()) &&
 						    cities::has_improvement(city, b, true))
 							said = true;
@@ -508,7 +508,7 @@ bool advisor_quip(AdvisorWords* self, int32_t advisor) {
 		case 5: // the domestic advisor on a city of the player's in disorder
 			if (advisor != 0) break;
 			for (int32_t id = 0; !said && id <= cities->last; ++id) {
-				city = civ3::cast<City*>(cities->object(id));
+				city = static_cast<City*>(cities->object(id));
 				if (!city || city->owner != static_cast<uint32_t>(me()) || !(city->status & 1)) continue;
 				civ3::engine::text_param_string(0, city->name.ptr(), -1, -1);
 				advisor_say_script(::source_literals::str_quip_disordernews.ptr(), words(0), line_at, &other, &value);
@@ -590,7 +590,7 @@ void advisor_advice(AdvisorWords* self, int32_t advisor) {
 						civ3::engine::text_read_line();
 						for (;;) {
 							if (prefs[0] == '#') prefs = prefs + 1;
-							line_at = civ3::cast<char*>(prefs);
+							line_at = static_cast<char*>(prefs);
 							const auto kind = civ3::ui::script_line_condition(reinterpret_cast<char**>(&line_at));
 							if (kind == -1) {
 								civ3::engine::process_text_snippet(prefs, text);
@@ -671,8 +671,8 @@ bool culture_advisor_show(Advisor* self) {
 	TextReader* reader = &reader_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
-	civ3::ui::map_view_redraw_tiles(civ3::cast<civ3::MapView*>(screen->map), 0);
-	civ3::ui::map_view_update(civ3::cast<civ3::MapView*>(screen->map));
+	civ3::ui::map_view_redraw_tiles(static_cast<civ3::MapView*>(screen->map), 0);
+	civ3::ui::map_view_update(static_cast<civ3::MapView*>(screen->map));
 	announce(self, 0x15);
 	self->kind();
 	// Its labels and art, unless it has them (0x31c9): the city view's
@@ -688,10 +688,10 @@ bool culture_advisor_show(Advisor* self) {
 			civ3::engine::sprite_from_surface(&screen->city_view_sprites()[k], surface, x, 1, 0x24, 0x1a, 1, 1);
 		screen->arrow = new_sprite();
 		read_picture(surface, ::source_literals::str_art_arrowdot.ptr(), 1);
-		civ3::engine::sprite_copy_surface(civ3::cast<civ3::Sprite*>(screen->arrow), surface, 0, 0, 0x32, 0xd, 1, 1);
+		civ3::engine::sprite_copy_surface(static_cast<civ3::Sprite*>(screen->arrow), surface, 0, 0, 0x32, 0xd, 1, 1);
 		screen->meter = new_sprite();
 		read_picture(surface, ::source_literals::str_art_cultureometer.ptr(), 1);
-		civ3::engine::sprite_copy_surface(civ3::cast<civ3::Sprite*>(screen->meter), surface, 1, 1, 0x49, 0xd, 1, 1);
+		civ3::engine::sprite_copy_surface(static_cast<civ3::Sprite*>(screen->meter), surface, 1, 1, 0x49, 0xd, 1, 1);
 		civ3::engine::surface_release(surface);
 	}
 	// The city view's button, made anew with its pictures and hidden, shown
@@ -813,10 +813,10 @@ bool military_advisor_show(Advisor* self) {
 		rows->row_count = 0;
 		rows->player = -1;
 		civ3::ui::unit_rows_erase(rows, first, last);
-		civ3::units::int_vector_construct(civ3::cast<civ3::biq::IntVector*>(row), &allocator);
+		civ3::units::int_vector_construct(reinterpret_cast<civ3::biq::IntVector*>(row), &allocator);
 		civ3::ui::unit_row_reset(row);
 		civ3::ui::unit_rows_resize(rows, static_cast<uint32_t>(civ3::the_scenario().unit_type_count), row);
-		civ3::units::int_vector_destruct(civ3::cast<civ3::biq::IntVector*>(row));
+		civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(row));
 		rows->listed = 0;
 	}
 	const bool result = military->closing == 0;
@@ -868,8 +868,8 @@ bool foreign_advisor_show(Advisor* self) {
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &civ3::art_assets::advisor_button_sprites()[k];
 	civ3::engine::surface_set_font(button, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	static_cast<Window*>(button)->refresh();
-	button_set_text(button, civ3::cast<const char*>(screen->labels[44].ptr()));
-	button_set_tooltip(button, civ3::cast<const char*>(screen->labels[45].ptr()));
+	button_set_text(button, static_cast<const char*>(screen->labels[44].ptr()));
+	button_set_tooltip(button, static_cast<const char*>(screen->labels[45].ptr()));
 	show_button(button, false);
 
 	// The players it compares (0x5d8, eight, -1 for none), each with two
@@ -879,7 +879,7 @@ bool foreign_advisor_show(Advisor* self) {
 	// empty places cleared; and, where a player met is not listed, the
 	// empty places filled with those, in order.
 	const auto me = [&] { return civ3::the_main_screen().screen_player; };
-	ForeignRecord* record = &screen->record;
+	ForeignRecord* record = screen;
 	const auto slot = [&](uint32_t k) -> auto& { return record->compared[static_cast<int32_t>(k)]; };
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
 	const auto met = [&](int32_t p) { return (player(me())->contact[p] & 1) != 0; };

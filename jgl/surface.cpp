@@ -293,9 +293,9 @@ uint32_t draw_behind_8_to_16(Surface* self, Surface* onto, int32_t x, int32_t y,
 	if (!palette) return missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
 	uint16_t* const table = palette->rgb555_table();
-	uint8_t* to = civ3::cast<uint8_t*>(onto->pixel16(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)));
+	uint8_t* to = reinterpret_cast<uint8_t*>(onto->pixel16(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)));
 	if (!to) return bad_argument;
-	uint8_t* from = civ3::cast<uint8_t*>(self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)));
+	uint8_t* from = self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y));
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto->get_pitch();
 	const uint32_t from_pitch = self->get_pitch();
@@ -319,9 +319,9 @@ uint32_t draw_behind_8_to_8(Surface* self, Surface* onto, int32_t x, int32_t y, 
 	if (!onto) return bad_argument;
 	Placed p;
 	if (!place(self, onto, x, y, to_x, to_y, width, height, 0x2c, p)) return 0;
-	uint8_t* to = civ3::cast<uint8_t*>(onto->pixel8(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)));
+	uint8_t* to = onto->pixel8(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top));
 	if (!to) return bad_argument;
-	uint8_t* from = civ3::cast<uint8_t*>(self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)));
+	uint8_t* from = self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y));
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto->get_pitch();
 	const uint32_t from_pitch = self->get_pitch();

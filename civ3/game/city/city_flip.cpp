@@ -94,11 +94,11 @@ bool culture_flip(City* city) {
 		int32_t nationals = 0, resisting = 0;
 		const int32_t race = p->race;
 		for (int32_t i = 0; i <= citizens->last; ++i) {
-			Citizen* z(civ3::cast<Citizen*>(citizens->object(i)));
+			Citizen* z(static_cast<Citizen*>(citizens->object(i)));
 			if (z && z->race == race) ++nationals;
 		}
 		for (int32_t i = 0; i <= citizens->last; ++i) {
-			Citizen* z(civ3::cast<Citizen*>(citizens->object(i)));
+			Citizen* z(static_cast<Citizen*>(citizens->object(i)));
 			if (z && z->status && (race == -1 || z->race == race)) ++resisting;
 		}
 		int32_t territory = 0;

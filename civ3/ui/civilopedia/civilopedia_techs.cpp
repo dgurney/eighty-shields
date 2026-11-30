@@ -98,8 +98,8 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 		return;
 	}
 	const auto kind_of = [&](CivilopediaAllowed* n) -> int32_t { return pedia->entry(n->entry)->kind; };
-	const auto next = [&](CivilopediaAllowed* n) { return civ3::cast<CivilopediaAllowed*>(n->next); };
-	const auto first_allowed = [&] { return civ3::cast<CivilopediaAllowed*>(self->allowed); };
+	const auto next = [&](CivilopediaAllowed* n) { return static_cast<CivilopediaAllowed*>(n->next); };
+	const auto first_allowed = [&] { return static_cast<CivilopediaAllowed*>(self->allowed); };
 
 	// The techs it requires, in the box of as many.
 	int32_t required = 0;
@@ -116,7 +116,7 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 	// The techs it allows, the first run of them in its list: in the box
 	// of as many, or more than four as their names, each a link.
 	if (char* const text = page.label(labels::allows_heading))
-		civ3::engine::surface_draw_text_right_with_font(page.surface, civ3::cast<civ3::DrawingFont*>(page.font(heading_font)), text, 0x1d6, 0xf3, static_cast<int32_t>(page.length(text)));
+		civ3::engine::surface_draw_text_right_with_font(page.surface, page.font(heading_font), text, 0x1d6, 0xf3, static_cast<int32_t>(page.length(text)));
 	CivilopediaAllowed* techs = first_allowed();
 	while (techs && kind_of(techs) != CivilopediaEntry::tech) techs = next(techs);
 	int32_t allowed = 0;
@@ -200,7 +200,7 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 void civilopedia_tech_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, int32_t style) {
 	Page page(0);
 	char* const name = self->name.ptr();
-	const auto set_font = [&] { civ3::engine::surface_set_font(page.surface, civ3::cast<civ3::DrawingFont*>(page.font(heading_font)), nullptr, nullptr, nullptr); };
+	const auto set_font = [&] { civ3::engine::surface_set_font(page.surface, page.font(heading_font), nullptr, nullptr, nullptr); };
 	// The name in temp_str, cut until it fits with an ellipsis after it.
 	const auto cut = [&] {
 		for (uint32_t keep = page.length(name) - 1;; --keep) {

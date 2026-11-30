@@ -103,7 +103,7 @@ constexpr uint32_t relation_spies_caught = 4;
 // The labels that a theft gives a person's science advisor.
 constexpr uint32_t order_improvement = 1, order_unit = 2;
 
-City* city_at(int32_t id) { return civ3::cast<City*>(the_city_list().object(id)); }
+City* city_at(int32_t id) { return static_cast<City*>(the_city_list().object(id)); }
 // The name of player q's capital, as the original reads it of no city too.
 char* capital_name(int32_t q) {
 	return city_at(civ3::player(q)->capital)->name.ptr();

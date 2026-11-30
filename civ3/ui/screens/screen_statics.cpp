@@ -216,7 +216,7 @@ civ3::Credits* civ3::ui::credits_construct(civ3::Credits* credits) {
 	civ3::engine::form_construct(&credits->form_14c4);
 	civ3::engine::surface_construct(&credits->surface_1a3c);
 	civ3::ui::button_construct(&credits->button_1cf4);
-	civ3::engine::timer_construct(civ3::cast<civ3::EngineTimer*>(credits->timer));
+	civ3::engine::timer_construct(&credits->timer);
 	new (credits) civ3::Credits;
 	for (uint32_t i = 0; i < std::size(credits->stack); ++i) credits->stack[i] = 0;
 	for (uint32_t i = 0; i < std::size(credits->sprites); ++i) credits->sprites[i] = 0;
@@ -627,7 +627,7 @@ civ3::ui::UnusedForm* civ3::ui::unused_form_construct(UnusedForm* self) {
 uint32_t civ3::ui::unused_form_draw(UnusedForm* self) {
 	civ3::JglSurface* surface = civ3::drawing_surface(self);
 	civ3::engine::form_clear(self, surface ? surface->get_clear_colour() : 0xffu);
-	civ3::ui::advisor_draw(civ3::cast<civ3::Advisor*>(self));
+	civ3::ui::advisor_draw(reinterpret_cast<civ3::Advisor*>(self));
 	return 0u;
 }
 // 0x0052bcf0
@@ -803,7 +803,7 @@ void military_advisor_reset_for_game(MilitaryAdvisor* self) {
 }
 
 void foreign_advisor_reset_for_game(ForeignAdvisor* self) {
-	ForeignRecord* record = &self->record;
+	ForeignRecord* record = self;
 	record->mode = 0;
 	for (uint32_t i = 0; i < std::size(self->best_unit); ++i) self->best_unit[i] = -1;
 	if (loading_game()) return;

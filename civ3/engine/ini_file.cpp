@@ -36,7 +36,7 @@ CIV3_STRING(str_cini_error, "CINIError");
 namespace {
 
 char* copy_string(std::string_view text) {
-	char* const to = civ3::cast<char*>(civ3::crt::operator_new(static_cast<uint32_t>(text.size() + 1)));
+	char* const to = static_cast<char*>(civ3::crt::operator_new(static_cast<uint32_t>(text.size() + 1)));
 	civ3::cstr::copy(to, text);
 	return to;
 }
@@ -148,7 +148,7 @@ int32_t civ3::ini_file::profile_int(IniFile* file, const char* section, const ch
 	char* const line = find_key(&file->reader, section, name, path);
 	if (!line) return fallback;
 	namespace scan = civ3::crt::scan;
-	scan::Text text{civ3::cast<const uint8_t*>((line + static_cast<int32_t>(name.size())))};
+	scan::Text text{reinterpret_cast<const uint8_t*>((line + static_cast<int32_t>(name.size())))};
 	int32_t value = fallback;
 	scan::white(text);
 	if (scan::literal(text, '=')) {

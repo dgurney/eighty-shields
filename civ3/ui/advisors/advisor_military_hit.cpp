@@ -51,7 +51,7 @@ City* nth_city(int32_t p, int32_t n) {
 	IdList* cities = &the_city_list();
 	int32_t k = 0;
 	for (int32_t id = 0, last = cities->last; id <= last; ++id) {
-		City* at = civ3::cast<City*>(cities->object(id));
+		City* at = static_cast<City*>(cities->object(id));
 		if (!at || at->owner != static_cast<uint32_t>(p)) continue;
 		if (k == n) return at;
 		++k;
@@ -71,7 +71,7 @@ void military_advisor_taken_unit(MilitaryAdvisor* self, Unit** out, int32_t colu
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t id = 0; id <= units->last; ++id) {
-		Unit* at = civ3::cast<Unit*>(units->object(id));
+		Unit* at = static_cast<Unit*>(units->object(id));
 		if (!at) continue;
 		Unit* u = at;
 		// The player's units of another civilization's: taken.
@@ -96,7 +96,7 @@ void military_advisor_lost_unit(MilitaryAdvisor* self, Unit** out, int32_t colum
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t id = 0; id <= units->last; ++id) {
-		Unit* at = civ3::cast<Unit*>(units->object(id));
+		Unit* at = static_cast<Unit*>(units->object(id));
 		if (!at) continue;
 		Unit* u = at;
 		if (u->owner != civ3::screen_player()) {
@@ -165,7 +165,7 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 	// 0.
 	City* at = nullptr;
 	for (int32_t id = 0, last = cities->last; id <= last; ++id) {
-		at = civ3::cast<City*>(cities->object(id));
+		at = static_cast<City*>(cities->object(id));
 		if (!at || at->owner != static_cast<uint32_t>(p)) continue;
 		if (n == target) break;
 		++n;
@@ -191,7 +191,7 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		IdList* units = &the_unit_list();
 		const int32_t first = static_cast<int32_t>(static_cast<uint32_t>(tile->get_unit()));
 		for (int32_t id = static_cast<int32_t>(static_cast<uint32_t>(civ3::tile_units::get(list, first, &next))); id != -1;) {
-			if (Unit* u = civ3::cast<Unit*>(units->object(id))) {
+			if (Unit* u = static_cast<Unit*>(units->object(id))) {
 				const bool leader = static_cast<uint8_t>(civ3::units::is_leader(u)) != 0;
 				if ((!leader || p == shown(self)) &&
 				    (p == civ3::screen_player() || (u->owner == shown(self) && sees_shown(self)))) {
@@ -247,9 +247,9 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		check();
 		if (column < row_at().count) {
 			if (static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::unit_rows_size(rows)))) <= i) civ3::game::unit_rows_out_of_range(rows);
-			int32_t* const slot = civ3::game::int_vector_at(civ3::cast<civ3::biq::IntVector*>(&row_at()), static_cast<uint32_t>(column));
+			int32_t* const slot = civ3::game::int_vector_at(reinterpret_cast<civ3::biq::IntVector*>(&row_at()), static_cast<uint32_t>(column));
 			IdList* units = &the_unit_list();
-			Unit* unit = civ3::cast<Unit*>(units->object((*slot)));
+			Unit* unit = static_cast<Unit*>(units->object((*slot)));
 			put(out_unit, unit);
 			hides(unit);
 			return;
@@ -265,7 +265,7 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 	int32_t k = 0;
 	IdList* units = &the_unit_list();
 	for (int32_t id = 0; id <= units->last; ++id) {
-		Unit* at = civ3::cast<Unit*>(units->object(id));
+		Unit* at = static_cast<Unit*>(units->object(id));
 		if (!at) continue;
 		Unit* u = at;
 		// The owner as the player sees it: none for another's unit of hidden
@@ -285,7 +285,7 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 	}
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* at = civ3::cast<City*>(cities->object(id));
+		City* at = static_cast<City*>(cities->object(id));
 		if (!at) continue;
 		City* city = at;
 		if (city->owner != static_cast<uint32_t>(p)) continue;
@@ -338,7 +338,7 @@ void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** ou
 		if (Unit* leader = self->first_leader) return put(out_unit, leader);
 		IdList* units = &the_unit_list();
 		for (int32_t id = 0; id <= units->last; ++id) {
-			Unit* at = civ3::cast<Unit*>(units->object(id));
+			Unit* at = static_cast<Unit*>(units->object(id));
 			if (!at) continue;
 			if (civ3::units::is_leader(at) && at->owner == civ3::screen_player()) return put(out_unit, at);
 		}

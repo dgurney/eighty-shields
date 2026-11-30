@@ -83,7 +83,7 @@ bool disorder_lesson(Tutorial* self, City* city) {
 		const char* const file = civ3::image_strings::tutorial_file();
 		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(file), true);
 		civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
-		popup.text(civ3::cast<const char*>(path), civ3::image_strings::tutorial_key_civil_disorder(), -1, nullptr, 0);
+		popup.text(static_cast<const char*>(path), civ3::image_strings::tutorial_key_civil_disorder(), -1, nullptr, 0);
 		popup.show();
 	}
 	self->given[Tutorial::civil_disorder] += 1;
@@ -111,11 +111,11 @@ void disorder(City* city) {
 	int32_t happy = 0, unhappy = 0;
 	IdList* citizens = &city->citizens;
 	for (int32_t i = 0; i <= citizens->last; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(id_list::object(citizens, i)));
+		Citizen* z(static_cast<Citizen*>(id_list::object(citizens, i)));
 		if (z && z->mood == Citizen::happy) ++happy;
 	}
 	for (int32_t i = 0; i <= citizens->last; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(id_list::object(citizens, i)));
+		Citizen* z(static_cast<Citizen*>(id_list::object(citizens, i)));
 		if (z && z->mood == Citizen::unhappy) ++unhappy;
 	}
 	const bool rioting = happy < unhappy;
@@ -202,7 +202,7 @@ void celebration(City* city) {
 	const auto count = [&](auto pick) {
 		int32_t n = 0;
 		for (int32_t i = 0; i <= citizens->last; ++i) {
-			Citizen* z(civ3::cast<Citizen*>(id_list::object(citizens, i)));
+			Citizen* z(static_cast<Citizen*>(id_list::object(citizens, i)));
 			if (z && pick(z)) ++n;
 		}
 		return n;

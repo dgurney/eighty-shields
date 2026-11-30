@@ -67,7 +67,7 @@ void set_landmass_rally(City* city, int32_t x, int32_t y) {
 	const int16_t land = landmass(city);
 	IdList* cities = &the_city_list();
 	for (int32_t i = 0; i <= cities->last; ++i) {
-		City* other(civ3::cast<City*>(cities->object(i)));
+		City* other(static_cast<City*>(cities->object(i)));
 		if (!other || other->owner != city->owner || landmass(other) != land) continue;
 		other->rally_x = static_cast<int16_t>(x);
 		other->rally_y = static_cast<int16_t>(y);

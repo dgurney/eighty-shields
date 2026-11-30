@@ -164,7 +164,7 @@ Unit* upgrade(Unit* u, bool free) {
 	}
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* v{civ3::cast<Unit*>(units->object(i))};
+		Unit* v{static_cast<Unit*>(units->object(i))};
 		if (!v || v->container != u->id) continue;
 		civ3::units::disembark(v, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		if (!made || !can_load(made, v)) continue;
@@ -346,7 +346,7 @@ bool can_heal_at(Unit* u, int32_t x, int32_t y) {
 	const int32_t territory = static_cast<uint8_t>(civ3::map::tile_at(x, y)->get_territory());
 	if (territory == 0 || territory == u->owner) return true;
 	if (type_has(u->type, UnitType::army)) return true;
-	if (Unit* holding{civ3::cast<Unit*>(the_unit_list().object(u->container))}; holding && has(holding, UnitType::army))
+	if (Unit* holding{static_cast<Unit*>(the_unit_list().object(u->container))}; holding && has(holding, UnitType::army))
 		return true;
 	if (civ3::player(u->owner)->treaties[territory] & 2) return true;
 	return players::count_wonders_with_small_flag(civ3::player(u->owner), heals, nullptr) > 0;
@@ -521,7 +521,7 @@ void despawn(Unit* u, int32_t killer, bool count_loss, bool lose_aircraft_passen
 
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* v{civ3::cast<Unit*>(units->object(i))};
+		Unit* v{static_cast<Unit*>(units->object(i))};
 		if (!v) continue;
 		if (v->escortee == id) civ3::units::set_escortee(v, static_cast<int32_t>(none));
 		if (v->container != id) continue;
@@ -595,7 +595,7 @@ void leave_group(Unit* u) {
 			v->goto_y = gy;
 		}
 	}
-	for (uint32_t i = 0; e->first() && i < (static_cast<uint32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(e->first())) >> 2)); ++i) {
+	for (uint32_t i = 0; e->first() && i < (static_cast<uint32_t>(static_cast<int32_t>(reinterpret_cast<uint8_t*>(e->last()) - reinterpret_cast<uint8_t*>(e->first())) >> 2)); ++i) {
 		const int32_t id = e->first()[static_cast<int32_t>(i)];
 		if (id == -1) continue;
 		if (Unit* v = civ3::find_unit(id)) set_escortee(v, -1);
@@ -603,7 +603,7 @@ void leave_group(Unit* u) {
 	local = 0;
 	civ3::int_vector::resize_entry(ids, 10, &local);
 	for (uint32_t i = 0; i < 10; ++i) e->first()[i] = static_cast<int32_t>(0xFFFFFFFFu);
-	e->count = e->first() ? static_cast<int32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(e->first())) >> 2) : 0;
+	e->count = e->first() ? static_cast<int32_t>(static_cast<int32_t>(reinterpret_cast<uint8_t*>(e->last()) - reinterpret_cast<uint8_t*>(e->first())) >> 2) : 0;
 	set_escortee(u, -1);
 	u->group_move = 0;
 	set_state(u, Unit::no_orders);

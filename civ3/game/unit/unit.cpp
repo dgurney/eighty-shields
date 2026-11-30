@@ -123,7 +123,7 @@ civ3::Unit* civ3::units::construct(Unit* u) { return new (u) Unit; }
 // vtable.
 uint32_t civ3::units::record_size(Unit* u) {
 	u->set_block(u, record);
-	const uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(u));
+	const uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(u));
 	return n + u->escorters.record_size();
 }
 
@@ -152,7 +152,7 @@ uint32_t civ3::units::read(Unit* u, const void* input) {
 		if (!first) break;
 		// The size as the original takes it, which a vector whose last is
 		// below its first makes huge.
-		const uint32_t size = static_cast<uint32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(first)) >> 2);
+		const uint32_t size = static_cast<uint32_t>(static_cast<int32_t>(reinterpret_cast<uint8_t*>(e->last()) - reinterpret_cast<uint8_t*>(first)) >> 2);
 		if (i >= size) break;
 		const int32_t id = e->first()[static_cast<int32_t>(i)];
 		if (id != -1)
@@ -169,7 +169,7 @@ uint32_t civ3::units::read(Unit* u, const void* input) {
 			u->escortee = -1;
 			return n;
 		}
-		return n + e->read(civ3::cast<uint8_t*>(input) + static_cast<int32_t>(n));
+		return n + e->read(reinterpret_cast<uint8_t*>(const_cast<void*>(input)) + static_cast<int32_t>(n));
 	}
 	if (major >= first_major_as_one_record) {
 		const uint32_t n = civ3::read_saved_record(u, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race, bytes);
@@ -180,13 +180,13 @@ uint32_t civ3::units::read(Unit* u, const void* input) {
 	// The oldest: a record of the first fields, then the rest copied as it
 	// is, its size the block's.
 	civ3::read_saved_record(u, u, oldest_record, bytes);
-	uint32_t n = civ3::engine::dataio_record_size(civ3::cast<civ3::DataIO*>(u));
+	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(u));
 	// Copies the range from bytes + n, by the block's size, and adds that
 	// size to n.
 	const auto copy = [&](const Range& r) {
 		u->set_block(u, r);
-		civ3::copy_saved(u, r, bytes + n, civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(u)));
-		n += civ3::engine::dataio_size(civ3::cast<civ3::DataIO*>(u));
+		civ3::copy_saved(u, r, bytes + n, civ3::engine::dataio_size(static_cast<civ3::DataIO*>(u)));
+		n += civ3::engine::dataio_size(static_cast<civ3::DataIO*>(u));
 	};
 	if (major >= first_major_with_long_path) {
 		copy(oldest_goto[oldest_end()]);
@@ -223,7 +223,7 @@ void enter(Unit* u, Tile* t) {
 	if (list->last == list->capacity - 1 && list->free_count == 0) {
 		const int32_t old = list->capacity;
 		list->capacity = old * 2;
-		const auto slots = civ3::cast<TileUnitSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(TileUnitSlot)));
+		const auto slots = static_cast<TileUnitSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(TileUnitSlot)));
 		std::memmove(civ3::raw_bytes(slots), civ3::raw_bytes(list->slots), static_cast<uint32_t>(old) * sizeof(TileUnitSlot));
 		crt::operator_delete(list->slots);
 		list->slots = slots;

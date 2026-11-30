@@ -95,7 +95,7 @@ int32_t screen_h() { return civ3::the_scenario().screen_height; }
 int32_t left_of(PalaceView* self) { return (screen_w() - self->picture.width) / 2; }
 int32_t top_of(PalaceView* self) { return (screen_h() - self->picture.height) / 2; }
 
-Palace* palace_of(PalaceView* self) { return civ3::cast<Palace*>(self->palace); }
+Palace* palace_of(PalaceView* self) { return static_cast<Palace*>(self->palace); }
 
 // The style shown's array at `field` (part_counts, style_sprites or
 // part_needs), read by the style whatever it is, as the original's.
@@ -125,12 +125,12 @@ PalacePlace* place(PalaceView* self, int32_t i) { return &self->places[i]; }
 void draw_choices(PalaceView* self) {
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	const int32_t ox = (sw - self->picture.width) / 2, oy = (sh - self->picture.height) / 2;
-	if (!civ3::cast<Palace*>(self->palace)->levels_to_build) return;
+	if (!static_cast<Palace*>(self->palace)->levels_to_build) return;
 	Surface* surface = &self->surface;
 	engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff);
 	for (int32_t i = 0; i < self->part_counts[self->style]; ++i) {
 		const int32_t count = self->part_counts[self->style];
-		const uint32_t built = civ3::cast<Palace*>(self->palace)->built;
+		const uint32_t built = static_cast<Palace*>(self->palace)->built;
 		if (built & (1u << (static_cast<uint32_t>(i) & 31)) || i < 0 || i > count) continue;
 		const uint32_t needs = self->part_needs[self->style][i];
 		if ((needs & built) != needs) continue;
@@ -218,13 +218,13 @@ int32_t palace_view_load(PalaceView* self) {
 		Sprite* sprites = nullptr;
 		if (block) {
 			// new[]'s block: the count in the dword before the sprites.
-			civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-			sprites = civ3::cast<Sprite*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
+			(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
+			sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
 			crt::eh_vector_constructor_iterator(sprites, PalaceView::sprite_size, count, civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
 		}
 		self->style_sprites[k] = sprites;
 		self->part_counts[k] = count;
-		self->part_needs[k] = civ3::cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
+		self->part_needs[k] = static_cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
 		for (int32_t i = 0; i < count; ++i) {
 			read_path();
 			if (!read_picture(&self->style_sprites[k][i], true)) return failed();
@@ -251,7 +251,7 @@ int32_t palace_view_load(PalaceView* self) {
 			if (!read_picture(&self->style_pictures[static_cast<int32_t>(pictures_per_style * k + j)], true)) return failed();
 		}
 	}
-	self->places = civ3::cast<PalacePlace*>(crt::operator_new(static_cast<uint32_t>(self->most_parts) << 3));
+	self->places = static_cast<PalacePlace*>(crt::operator_new(static_cast<uint32_t>(self->most_parts) << 3));
 	if (!open(::source_literals::str_pv_sprite_xlocs.ptr()) || !self->places) return failed();
 	for (int32_t i = 0; i < self->most_parts; ++i) {
 		civ3::engine::text_read_line();
@@ -447,7 +447,7 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 	constexpr uint32_t depth = sizeof(PalaceMessage);
 	PalaceMessage message_storage{};
 	PalaceMessage* message = &message_storage;
-	net::message_make(civ3::cast<net::MessageHead*>(message), PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
+	net::message_make(reinterpret_cast<net::MessageHead*>(message), PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
 	for (uint32_t k = 0; k < Palace::count; ++k) message->parts[k] = (*(parts + static_cast<int32_t>(k)));
 	message->achievements = achievements;
 	message->levels_built = levels_built;
@@ -457,7 +457,7 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 	// Its kind, which the maker stores in the head (0x0049b007), is none of
 	// those the original's switch (0x004758aa) sends in any state of the
 	// connection.
-	if (self->started()) civ3::net::message_send(static_cast<int32_t>(0), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(8));
+	if (self->started()) civ3::net::message_send(static_cast<int32_t>(0), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(8));
 }
 
 } // namespace civ3::ui

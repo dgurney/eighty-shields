@@ -26,7 +26,7 @@ namespace {
 // A node from operator new, cleared where it was had: a failed allocation
 // leaves none, whose fields the callers then write, as the original's do.
 QueueNode* new_node() {
-	QueueNode* node = civ3::cast<QueueNode*>(crt::operator_new(NetQueue::node_size));
+	QueueNode* node = static_cast<QueueNode*>(crt::operator_new(NetQueue::node_size));
 	if (node) {
 		node->message = 0;
 		node->next = 0;
@@ -61,7 +61,7 @@ NetQueue::NetQueue() {
 
 NetQueue* queue_construct(NetQueue* q) { return new (q) NetQueue; }
 
-void queue_destruct(NetQueue* q) { civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(q)); }
+void queue_destruct(NetQueue* q) { civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(q)); }
 
 NetQueue* queue_delete(NetQueue* q, uint32_t flags) {
 	queue_destruct(q);
@@ -92,7 +92,7 @@ Word queue_add(NetQueue* q, MessageHead* m) {
 	// The nodes before and at the place, `before` none while the place is
 	// the first.
 	QueueNode* before = nullptr;
-	const auto at = [&] { return civ3::cast<QueueNode*>(q->cursor); };
+	const auto at = [&] { return static_cast<QueueNode*>(q->cursor); };
 	const auto first = [&] { return message_of(q->head); };
 	const auto step_on = [&] {
 		before = at();
@@ -171,7 +171,7 @@ MessageHead* queue_take(NetQueue* q, uint32_t step) {
 	QueueNode* taken = q->cursor;
 	MessageHead* message = taken->message;
 	if (taken) free_node(taken);
-	return civ3::cast<MessageHead*>(message);
+	return static_cast<MessageHead*>(message);
 }
 
 uint32_t queue_read(NetQueue* q, const void* bytes) {
@@ -188,7 +188,7 @@ uint32_t queue_read(NetQueue* q, const void* bytes) {
 		void* const message = crt::operator_new(size);
 		civ3::copy_forward(civ3::raw_bytes(message), saved + at, size);
 		at += size;
-		q->head->message = civ3::cast<MessageHead*>(message);
+		q->head->message = static_cast<MessageHead*>(message);
 		q->head->next = 0;
 	}
 	for (int32_t i = 1; i < count; ++i) {
@@ -202,7 +202,7 @@ uint32_t queue_read(NetQueue* q, const void* bytes) {
 			return at;
 		}
 		civ3::copy_forward(civ3::raw_bytes(message), saved + at, size);
-		q->cursor->message = civ3::cast<MessageHead*>(message);
+		q->cursor->message = static_cast<MessageHead*>(message);
 		at += size;
 		q->cursor->next = 0;
 	}

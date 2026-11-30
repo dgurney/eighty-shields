@@ -292,20 +292,20 @@ void civ3::biq::read_civilizations(Scenario* s, CrtFile* file) {
 	const int32_t n = count < Civilization::most ? count : Civilization::most;
 	// The resize, inline.
 	if (uint8_t* const array = reinterpret_cast<uint8_t*>(s->civilizations)) {
-		crt::eh_vector_destructor_iterator(array, record_size, (*civ3::cast<uint32_t*>((array - static_cast<int32_t>(array_header)))), civ3::code_of<&civ3::game::biq_civilization_destruct>());
+		crt::eh_vector_destructor_iterator(array, record_size, (*reinterpret_cast<uint32_t*>((array - static_cast<int32_t>(array_header)))), civ3::code_of<&civ3::game::biq_civilization_destruct>());
 		crt::operator_delete(array - static_cast<int32_t>(array_header));
 	}
 	s->civilizations = nullptr;
 	if (n > 0) {
 		const uint32_t size = static_cast<uint32_t>(n) * record_size + array_header;
-		uint8_t* const block = civ3::cast<uint8_t*>(crt::operator_new(size));
+		uint8_t* const block = static_cast<uint8_t*>(crt::operator_new(size));
 		uint8_t* array = nullptr;
 		if (block) {
-			(*civ3::cast<int32_t*>(block)) = n;
+			(*reinterpret_cast<int32_t*>(block)) = n;
 			array = block + static_cast<int32_t>(array_header);
 			crt::eh_vector_constructor_iterator(array, record_size, n, civ3::code_of<&civ3::game::biq_civilization_construct>(), civ3::code_of<&civ3::game::biq_civilization_destruct>());
 		}
-		s->civilizations = civ3::cast<Civilization*>(array);
+		s->civilizations = reinterpret_cast<Civilization*>(array);
 	}
 	s->civilization_count = n;
 	for (int32_t k = 0; k < count; ++k) {

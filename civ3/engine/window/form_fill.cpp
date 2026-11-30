@@ -47,7 +47,7 @@ uint32_t form_clear(Form* form, uint32_t colour) {
 uint32_t form_fill_area(Form* form, UiRect* area, uint32_t colour) {
 	Form* parent = drawing_parent(form);
 	Surface* surface = form;
-	if (!parent) return surface_fill_rect(surface, civ3::cast<Clip*>(area), colour);
+	if (!parent) return surface_fill_rect(surface, static_cast<Clip*>(area), colour);
 	Window* window = form;
 	const uint32_t x = static_cast<uint32_t>(area->left) + static_cast<uint32_t>(window->left) + static_cast<uint32_t>(window->area_left);
 	const uint32_t y = static_cast<uint32_t>(area->top) + static_cast<uint32_t>(window->top) + static_cast<uint32_t>(window->area_top);

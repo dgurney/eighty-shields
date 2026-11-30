@@ -158,7 +158,6 @@ struct Surface {
 	            dropdown_count)
 
 	static const uint32_t size;
-	static const uint32_t link_spots_at, dropdown_spots_at;
 	// The vtable's slots: 0 (width, height, bits, flags), which is
 	// surface_init's with a kind of 0; 1 surface_create (width, height,
 	// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4
@@ -182,8 +181,6 @@ struct Surface {
 	};
 };
 inline constexpr uint32_t Surface::size = sizeof(Surface);
-inline constexpr uint32_t Surface::link_spots_at = offsetof(Surface, link_spots);
-inline constexpr uint32_t Surface::dropdown_spots_at = offsetof(Surface, dropdown_spots);
 
 // Vtable slots of jgl's global object. IsRGB565 always returns 0 (all surfaces are RGB555).
 namespace jgl_object {

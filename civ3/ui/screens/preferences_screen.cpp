@@ -219,7 +219,7 @@ uint32_t civ3::ui::preferences_close(civ3::AudioPreferences* prefs) {
 }
 namespace {
 const char* preference_label(uint32_t offset) {
-	return civ3::cast<const char*>(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]));
+	return static_cast<const char*>(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]));
 }
 void preference_button(civ3::Button* button, civ3::Sprite (&sprites)[3], int32_t id, int32_t x, int32_t y, civ3::Window* parent, uint32_t label) {
 	civ3::Sprite* image = &sprites[0];
@@ -245,9 +245,9 @@ void civ3::ui::preferences_run(civ3::AudioPreferences* prefs) {
 	civ3::engine::surface_init(surface, civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
 	char* const file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_preferences_background.ptr(), true);
 	civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
-	engine::WindowSurface* canvas = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* canvas = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t height = canvas ? canvas->get_height() : 0;
-	engine::WindowSurface* current_canvas = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* current_canvas = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t width = current_canvas ? current_canvas->get_width() : 0;
 	civ3::engine::sprite_copy_surface(&prefs->background, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	civ3::engine::surface_release(surface);
@@ -380,7 +380,7 @@ uint32_t civ3::ui::preferences_speed_open(civ3::AudioPicker* picker) {
 		if (k != speed()) add(k);
 	Surface* surface = picker->surface();
 	const auto picture_height = [&]() -> int32_t {
-		engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+		engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	const int32_t low = picture_height() + 0x39;

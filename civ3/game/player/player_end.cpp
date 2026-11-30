@@ -86,7 +86,7 @@ Civilization* civ_of(int32_t race) {
 template <class Remove> bool remove_buildings(IdList* list, int32_t owner, Remove remove) {
 	bool any = false;
 	for (int32_t i = 0; i <= list->last; ++i) {
-		MapBuilding* b{civ3::cast<MapBuilding*>(list->object(i))};
+		MapBuilding* b{static_cast<MapBuilding*>(list->object(i))};
 		if (!b || int32_t{b->owner} != owner) continue;
 		remove(b);
 		any = true;

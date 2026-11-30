@@ -26,7 +26,7 @@ civ3::Surface* surface_of(ContextMenu* self) { return self; }
 
 void surface_rect(ContextMenu* self, civ3::UiRect* rect) {
 	if (civ3::JglSurface* jgl = civ3::drawing_surface(self); jgl)
-		jgl->get_bounds(civ3::cast<civ3::Clip*>(rect));
+		jgl->get_bounds(static_cast<civ3::Clip*>(rect));
 }
 
 int32_t row_height_after(ContextMenu* self) {
@@ -151,7 +151,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu* self, int32_t index, uint32_t
 		if (JglObject* jgl = the_jgl(); jgl) jgl->set_sprite_scale(1u, 1u, 1u);
 	}
 	set_item_style(self, item, chosen, flags);
-	if (civ3::DrawingFont* font = civ3::cast<DrawingFont*>(context_menu_font()))
+	if (civ3::DrawingFont* font = static_cast<DrawingFont*>(context_menu_font()))
 		civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
 	const int32_t margin = context_menu_margin();
 	rect->left = rect->left + margin;
@@ -163,25 +163,25 @@ void civ3::ui::context_menu_draw_item(ContextMenu* self, int32_t index, uint32_t
 		return;
 	}
 	if (text)
-		civ3::engine::surface_draw_text_left_in_rect(surface, civ3::cast<const char*>(text), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen((civ3::cast<const char*>(text)))));
+		civ3::engine::surface_draw_text_left_in_rect(surface, reinterpret_cast<const char*>(text), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen((reinterpret_cast<const char*>(text)))));
 	if (key) {
 		const int32_t inner = rect->bottom - rect->top;
 		const uint32_t color = static_cast<uint32_t>(self->text_colors[0]);
 		const int32_t internal_leading = context_menu_font()->internal_leading;
-		const int32_t key_width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(key), 1u));
+		const int32_t key_width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, reinterpret_cast<const char*>(key), 1u));
 		const int32_t y = rect->bottom - (inner - height) / 2 - internal_leading;
-		const int32_t before = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(text), static_cast<uint32_t>(key - text)));
+		const int32_t before = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, reinterpret_cast<const char*>(text), static_cast<uint32_t>(key - text)));
 		const int32_t x = before + rect->left;
 		civ3::engine::surface_hline(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(x + key_width), static_cast<uint32_t>(y), color);
 	}
 	if (after)
-		civ3::engine::surface_draw_text_right_in_rect(surface, civ3::cast<const char*>(after), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen((civ3::cast<const char*>(after)))));
+		civ3::engine::surface_draw_text_right_in_rect(surface, reinterpret_cast<const char*>(after), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen((reinterpret_cast<const char*>(after)))));
 }
 void civ3::ui::context_menu_draw(civ3::ContextMenu* self) {
 	if (!context_menu_font())
 		context_menu_font() = default_font();
 	civ3::Surface* surface = surface_of(self);
-	if (civ3::engine::surface_set_font(surface, civ3::cast<civ3::DrawingFont*>(context_menu_font()), nullptr, nullptr, nullptr))
+	if (civ3::engine::surface_set_font(surface, static_cast<civ3::DrawingFont*>(context_menu_font()), nullptr, nullptr, nullptr))
 		return;
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
@@ -194,7 +194,7 @@ void civ3::ui::context_menu_draw(civ3::ContextMenu* self) {
 	} else {
 		civ3::engine::form_clear(static_cast<civ3::Form*>(self), static_cast<uint32_t>(civ3::the_context_menu_colors().background));
 		for (int32_t k = 0; k < civ3::context_menu_border(); ++k) {
-			civ3::engine::surface_draw_frame_rect(self, civ3::cast<civ3::Clip*>(rect), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_light), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_dark));
+			civ3::engine::surface_draw_frame_rect(self, static_cast<civ3::Clip*>(rect), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_light), static_cast<uint32_t>(civ3::the_context_menu_colors().frame_dark));
 			rect->left = rect->left + 1;
 			rect->top = rect->top + 1;
 			rect->right = rect->right - 1;
@@ -219,7 +219,7 @@ uint32_t civ3::ui::context_menu_mouse_move(ContextMenu* self, int32_t x, int32_t
 	int32_t y_slot_storage = y;
 	JglSurface* jgl = drawing_surface(self);
 	Clip* area = jgl ? jgl->bounds_rect() : nullptr;
-	if (civ3::ui::rect_contains(x, y, civ3::cast<UiRect*>(area))) {
+	if (civ3::ui::rect_contains(x, y, static_cast<UiRect*>(area))) {
 		hover(self, y);
 		return 0u;
 	}
@@ -231,7 +231,7 @@ uint32_t civ3::ui::context_menu_mouse_move(ContextMenu* self, int32_t x, int32_t
 
 		int32_t& at_x = x_slot_storage, &at_y = y_slot_storage;
 		civ3::engine::window_to_screen(self, &at_x, &at_y);
-		menu_bar_hover(civ3::cast<MenuBar*>(self->owner), at_x, at_y);
+		menu_bar_hover(reinterpret_cast<MenuBar*>(self->owner), at_x, at_y);
 		return 0u;
 	}
 	return 0;

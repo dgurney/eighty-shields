@@ -131,7 +131,7 @@ void at(civ3::Surface* surface, char* s, uint32_t x, uint32_t y) {
 // _itoa's decimal digits of `v`, into the buffer at `digits` (the
 // original's frame's), as _itoa writes them.
 std::string itoa(int32_t v, char* digits) {
-	civ3::crt::write_decimal(civ3::cast<char*>(digits), v);
+	civ3::crt::write_decimal(static_cast<char*>(digits), v);
 	return text(digits);
 }
 
@@ -189,7 +189,7 @@ void scenario_screen_load_art(ScenarioScreen*) {
 	read(::source_literals::str_scenario_background.ptr());
 	JglSurface* drawing(surface->jgl_surface);
 	const int32_t h = drawing ? drawing->get_height() : 0;
-	const int32_t w = drawing ? civ3::cast<JglSurface*>(surface->jgl_surface)->get_width() : 0;
+	const int32_t w = drawing ? static_cast<JglSurface*>(surface->jgl_surface)->get_width() : 0;
 	civ3::engine::sprite_from_surface(&scenario_background(), surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 	civ3::engine::surface_release(surface);
 	read(::source_literals::str_scenario_pane.ptr());

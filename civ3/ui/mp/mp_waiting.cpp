@@ -78,8 +78,8 @@ void mp_waiting_draw(MpWaiting* self) {
 	// original has it, as its address is passed on; the calls go below it.
 	civ3::FixedString<0x104> line{};
 	Surface* surface = self;
-	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
-	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds_rect()) : nullptr;
+	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
+	Clip* rect = jgl_surface ? jgl_surface->bounds_rect() : nullptr;
 	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
 	line[0] = 0;
 	const int32_t player = self->player;
@@ -106,7 +106,7 @@ void mp_waiting_draw(MpWaiting* self) {
 	// The seconds left, which may be fewer than none: the time runs out at
 	// the poll whose seconds reach it.
 	char* const temp = civ3::temp_str().ptr();
-	crt::write_decimal(civ3::cast<char*>(temp), MpWaiting::timeout - self->seconds);
+	crt::write_decimal(static_cast<char*>(temp), MpWaiting::timeout - self->seconds);
 	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) + 0xe;

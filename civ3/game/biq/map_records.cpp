@@ -32,7 +32,7 @@ int32_t civ3::biq::world_map::write(Map* map, CrtFile* file) {
 	uint32_t count{};
 	RecordWriter w(file);
 	count = map->scenario_record(Resource::tag, -1, static_cast<void**>(nullptr));
-	w.field(civ3::cast<int32_t*>(&count), 4);
+	w.field(reinterpret_cast<int32_t*>(&count), 4);
 	if (const uint32_t n = count; n && map->resource_counts)
 		w.field(map->resource_counts, n * 4);
 	w.fields(map->largest_sea, map->height, map->civ_distance, map->civ_count, map->unknown_160,
@@ -95,7 +95,7 @@ int32_t civ3::biq::world_map::read(Map* map, CrtFile* file) {
 			map->resource_counts = nullptr;
 		}
 		if (n) {
-			int32_t* const counts = civ3::cast<int32_t*>(crt::operator_new(n * 4));
+			int32_t* const counts = static_cast<int32_t*>(crt::operator_new(n * 4));
 			map->resource_counts = counts;
 			std::memset(raw_bytes(counts), 0, n * 4);
 		}

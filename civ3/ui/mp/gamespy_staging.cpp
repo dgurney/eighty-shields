@@ -18,7 +18,7 @@
 namespace civ3::ui {
 
 GamespyPicker* gamespy_picker_construct(GamespyPicker* self) {
-	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
 	new (self) GamespyPicker;
 	self->unknown_34bc = 0;
 	return self;
@@ -26,7 +26,7 @@ GamespyPicker* gamespy_picker_construct(GamespyPicker* self) {
 
 void gamespy_picker_destruct(GamespyPicker* self) {
 	self->unknown_34bc = 0;
-	civ3::ui::picker_destruct(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(self));
 }
 
 GamespyStaging* gamespy_staging_construct(GamespyStaging* self) {
@@ -38,8 +38,8 @@ GamespyStaging* gamespy_staging_construct(GamespyStaging* self) {
 		crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	civ3::engine::sprite_construct(&self->sprite_e00);
 	crt::eh_vector_constructor_iterator(&self->pickers[0], GamespyPicker::size, 2, ::civ3::code_of<&::civ3::ui::gamespy_picker_construct>(), ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>());
-	civ3::ui::text_field_construct(self->chat_text());
-	civ3::ui::scroll_bar_construct(self->scroll_bar());
+	civ3::ui::text_field_construct(&self->chat_field);
+	civ3::ui::scroll_bar_construct(&self->scroll);
 	crt::eh_vector_constructor_iterator(&self->buttons[0], Button::size, 8, ::civ3::code_of<&::civ3::ui::button_construct>(), ::civ3::code_of<&::civ3::ui::button_destruct>());
 	new (self) civ3::GamespyStaging;
 	return self;
@@ -48,8 +48,8 @@ GamespyStaging* gamespy_staging_construct(GamespyStaging* self) {
 void gamespy_staging_destruct(GamespyStaging* self) {
 	new (self) civ3::GamespyStaging;
 	crt::eh_vector_destructor_iterator(&self->buttons[0], Button::size, 8, ::civ3::code_of<&::civ3::ui::button_destruct>());
-	destruct_scroll_bar(self->scroll_bar());
-	TextField* field = self->chat_text();
+	destruct_scroll_bar(&self->scroll);
+	TextField* field = &self->chat_field;
 	Form* form = static_cast<Form*>(field);
 	new (form) civ3::TextField;
 	civ3::ui::text_field_destroy(field);

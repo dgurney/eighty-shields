@@ -700,7 +700,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	}
 	if (sw & 0x10) v = v + (safe ? 0x80 : 0x40);
 	if ((sw & 0x20) && nearest < 8) {
-		City* capital(civ3::cast<City*>(id_list::object(&the_city_list(), owner->capital)));
+		City* capital(static_cast<City*>(id_list::object(&the_city_list(), owner->capital)));
 		if (capital) {
 			Map* m = map();
 			const int32_t d = map::distance(m, int32_t{city->x}, int32_t{city->y}, int32_t{capital->x}, int32_t{capital->y});
@@ -1147,7 +1147,7 @@ void choose_production(City* city, CityOrder* out) {
 	Choice choice(city);
 	choice.count();
 	choice.want();
-	CityOrder* order = civ3::cast<CityOrder*>(out);
+	CityOrder* order = static_cast<CityOrder*>(out);
 	order->type = City::nothing;
 	int32_t best = INT32_MIN;
 	for (int32_t b = 0; b < the_scenario().building_count; ++b) {
@@ -1352,7 +1352,7 @@ void ai_set_production(City* city, uint32_t ask) {
 		city->queue[i].id = -1;
 	}
 	const int32_t defenders = map::count_units_at(int32_t{city->x}, int32_t{city->y}, 6u, -1, 0, -1);
-	CityOrder* order = civ3::cast<CityOrder*>(chosen);
+	CityOrder* order = static_cast<CityOrder*>(chosen);
 	const auto keep = [&] {
 		if (unit == -1 || !can_build_unit(city, unit, true, 0, false)) return false;
 		order->type = City::unit;
@@ -1367,7 +1367,7 @@ void ai_set_production(City* city, uint32_t ask) {
 			    players::war_count(civ3::player(city->owner), true) != 0)
 				return false;
 		}
-		cities::cheapest_defender_order(city, civ3::cast<CityOrder*>(chosen));
+		cities::cheapest_defender_order(city, static_cast<CityOrder*>(chosen));
 		return true;
 	};
 	const bool networked = static_cast<uint8_t>(civ3::net::is_multiplayer()) &&

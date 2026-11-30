@@ -49,7 +49,7 @@ constexpr ArrayField arrays[] = {&HistoryTurn::players, &HistoryTurn::power, &Hi
                             &HistoryTurn::cultures};
 
 HistoryTurn* new_turn() {
-	HistoryTurn* t = civ3::cast<HistoryTurn*>(civ3::crt::operator_new(sizeof(HistoryTurn)));
+	HistoryTurn* t = static_cast<HistoryTurn*>(civ3::crt::operator_new(sizeof(HistoryTurn)));
 	if (!t) return t;
 	new (t) civ3::HistoryTurn;
 	t->next = nullptr;
@@ -72,7 +72,7 @@ void write_array(HistoryTurn* t, ArrayField array, uint8_t* bytes, uint32_t& at)
 // bytes at `at` copied into it.
 void read_array(History* h, ArrayField array, const uint8_t* bytes, uint32_t& at) {
 	const uint32_t n = array_bytes(h->last);
-	h->last->*array = civ3::cast<int32_t*>(civ3::crt::operator_new(n));
+	h->last->*array = static_cast<int32_t*>(civ3::crt::operator_new(n));
 	civ3::copy_forward(civ3::raw_bytes(h->last->*array), bytes + at, array_bytes(h->last));
 	at += n;
 }

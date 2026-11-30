@@ -486,7 +486,7 @@ void spawn_at_capital(Player* p, int32_t type) {
 		p->victory_points[1] += 1;
 		return;
 	}
-	City* capital{civ3::cast<City*>(civ3::the_city_list().object(p->capital))};
+	City* capital{static_cast<City*>(civ3::the_city_list().object(p->capital))};
 	civ3::players::spawn_unit(p, type, int32_t{capital->x}, int32_t{capital->y}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 }
 
@@ -581,7 +581,7 @@ void destroy_tile_improvements(Unit* u, bool bombard, int32_t x, int32_t y, int3
 	} else {
 		if (static_cast<uint8_t>(t->has_airfield(0))) {
 			const auto id = static_cast<int16_t>(t->get_building());
-			if (MapBuilding* base = civ3::cast<MapBuilding*>(civ3::the_airbase_list().object(id)))
+			if (MapBuilding* base = static_cast<MapBuilding*>(civ3::the_airbase_list().object(id)))
 				civ3::buildings::remove_airbase(base, true);
 		}
 		if (static_cast<uint8_t>(t->has_outpost(0)))
@@ -720,7 +720,7 @@ uint8_t capture_units(Unit* u, int32_t x, int32_t y, int32_t player) {
 		return screen_sees(v->x, v->y) &&
 		       civ3::game::preferences_for(&civ3::the_game(), civ3::scenario::unit_type(u->type)->unit_class) &
 		           watch_captures &&
-		       (!art || static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::cast<civ3::UnitTypeArt*>(v->animation.info), kind_captured)));
+		       (!art || static_cast<uint8_t>(civ3::engine::unit_type_art_has(static_cast<civ3::UnitTypeArt*>(v->animation.info), kind_captured)));
 	};
 	const auto walk = [&](auto&& each) {
 		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) return;
@@ -868,7 +868,7 @@ uint8_t capture_units(Unit* u, int32_t x, int32_t y, int32_t player) {
 		} else if (civ3::net::is_multiplayer_host()) {
 			City* city = map::city_at(x, y);
 			if (city) {
-				if (City* listed{civ3::cast<City*>(civ3::the_city_list().object(city->id))})
+				if (City* listed{static_cast<City*>(civ3::the_city_list().object(city->id))})
 					mp_city_flags()[listed->id] = 0;
 			}
 			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(x - u->x, y - u->y));

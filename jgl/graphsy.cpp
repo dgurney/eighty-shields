@@ -118,7 +118,7 @@ jgl::Graphsy* jgl::open_graphics() {
 }
 
 jgl::Graphsy* jgl::graphsy::get_object() {
-	Graphsy* memory = civ3::cast<Graphsy*>(jgl::crt::operator_new(sizeof(Graphsy)));
+	Graphsy* memory = static_cast<Graphsy*>(jgl::crt::operator_new(sizeof(Graphsy)));
 	Graphsy* object = memory ? construct(memory) : memory;
 	owned_graphsy() = object;
 	graphsy_object() = object;
@@ -303,7 +303,7 @@ void* append(jgl::GrowingArray* a, uint32_t size) {
 	const int32_t count = a->count;
 	if (count < a->capacity) {
 		a->count = count + 1;
-		return civ3::cast<uint8_t*>(a->elements) + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
+		return static_cast<uint8_t*>(a->elements) + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
 	}
 	const int32_t growth = a->growth;
 	void* const grown =
@@ -314,7 +314,7 @@ void* append(jgl::GrowingArray* a, uint32_t size) {
 	a->count = count + 1;
 	jgl::crt::operator_delete(old);
 	a->elements = grown;
-	return civ3::cast<uint8_t*>(grown) + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
+	return static_cast<uint8_t*>(grown) + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
 }
 
 // Slot 0x68 (0x1003b560): the display's modes listed afresh.
@@ -322,7 +322,7 @@ jgl::GrowingArray* jgl::graphsy::modes(Graphsy*) {
 	GrowingArray* modes = &the_display_modes();
 	modes->count = 0;
 	for (const platform::display::Mode& m : platform::display::modes()) {
-		jgl::Mode* mode(civ3::cast<jgl::Mode*>(append(modes, sizeof(Mode))));
+		jgl::Mode* mode(static_cast<jgl::Mode*>(append(modes, sizeof(Mode))));
 		mode->width = static_cast<int32_t>(m.width);
 		mode->height = static_cast<int32_t>(m.height);
 		mode->width_again = static_cast<int32_t>(m.width);
@@ -365,12 +365,12 @@ uint32_t jgl::graphsy::restore_mode(Graphsy* self) {
 // new font, palette, surface or sprite of `holder`, or null where the heap
 // has no room. The surface's and the sprite's second argument nothing reads.
 jgl::Font* jgl::graphsy::new_font(Graphsy*, FontHolder* holder) {
-	Font* memory = civ3::cast<Font*>(jgl::crt::operator_new(sizeof(Font)));
+	Font* memory = static_cast<Font*>(jgl::crt::operator_new(sizeof(Font)));
 	return memory ? jgl::font::construct(memory, holder) : memory;
 }
 
 jgl::Palette* jgl::graphsy::new_palette(Graphsy*, PaletteHolder* holder) {
-	Palette* memory = civ3::cast<Palette*>(jgl::crt::operator_new(sizeof(Palette)));
+	Palette* memory = static_cast<Palette*>(jgl::crt::operator_new(sizeof(Palette)));
 	return memory ? jgl::palette::construct(memory, holder) : memory;
 }
 
@@ -380,7 +380,7 @@ jgl::Surface* jgl::graphsy::new_surface(Graphsy*, EngineSurface* holder, uint32_
 }
 
 jgl::Sprite* jgl::graphsy::new_sprite(Graphsy*, struct Sprite** holder, uint32_t) {
-	Sprite* memory = civ3::cast<Sprite*>(jgl::crt::operator_new(sizeof(Sprite)));
+	Sprite* memory = static_cast<Sprite*>(jgl::crt::operator_new(sizeof(Sprite)));
 	return memory ? jgl::sprite::construct(memory, holder) : memory;
 }
 

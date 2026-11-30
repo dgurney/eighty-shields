@@ -182,8 +182,8 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 	// The unit list's insert, inlined: at `id`, the new unit constructed
 	// with unit_construct inlined; for -1, by unit_construct.
 	const bool given = id >= 0;
-	Unit* obj = civ3::cast<Unit*>(id_list::insert(units, id, [&]() -> void* {
-		Unit* at(civ3::cast<Unit*>(civ3::crt::operator_new(unit_size)));
+	Unit* obj = static_cast<Unit*>(id_list::insert(units, id, [&]() -> void* {
+		Unit* at(static_cast<Unit*>(civ3::crt::operator_new(unit_size)));
 		// The original keeps it in the argument's slot, which holds the
 		// owner's id later.
 		if (!at) return nullptr;

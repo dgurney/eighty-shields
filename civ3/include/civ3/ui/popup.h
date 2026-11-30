@@ -342,7 +342,6 @@ struct Popup : Form {
 	            ok_tooltip, default_parent)
 
 	static const uint32_t size;
-	static const uint32_t unknown_5a4_at, unknown_13a8_at, script_button_labels_at, texts_at, choices_at, table_at;
 	// The list of its choices, the `this` of popup_add_choice.
 	PopupChoices* choices() { return &choices_storage; }
 	// The list part of its choices, their list's virtual base.
@@ -366,13 +365,7 @@ struct Popup : Form {
 	// The game's popup form, which derives from the popup.
 	static constexpr uint32_t game_popup_size = 0x26b4;
 };
-inline constexpr uint32_t Popup::choices_at = offsetof(Popup, choices_storage);
 inline constexpr uint32_t Popup::size = sizeof(Popup);
-inline constexpr uint32_t Popup::unknown_5a4_at = offsetof(Popup, choices_arena);
-inline constexpr uint32_t Popup::unknown_13a8_at = offsetof(Popup, picture_sprite);
-inline constexpr uint32_t Popup::script_button_labels_at = offsetof(Popup, script_button_labels);
-inline constexpr uint32_t Popup::texts_at = offsetof(Popup, texts);
-inline constexpr uint32_t Popup::table_at = offsetof(Popup, table);
 
 // The game's popup form (popup_form; C3X's Popup_Form), a popup with an
 // advisor beside its text, 0x26b4 bytes, as far as popup_begin_showing
@@ -412,10 +405,8 @@ struct GamePopup : Popup {
 	int32_t mood;                      // 0x26b0, the head's of the advisor, 0 to 3 [guess]
 	CIV3_FIELDS(with_advisor, centred, head, advisor, mood)
 
-	static const uint32_t head_at;
 	static constexpr int32_t no_advisor = 6;
 };
-inline constexpr uint32_t GamePopup::head_at = offsetof(GamePopup, head);
 // Original offsetof(GamePopup, head) + offsetof(Form, surface) == 0x23ac.
 // Original GamePopup* size = Popup::game_popup_size.
 

@@ -192,12 +192,12 @@ void governor_close_picker(Governor* self) {
 	const int32_t id = self->open_picker;
 	GovernorPicker* p = id < 2 * Governor::general_rows ? &self->general_pickers[id]
 	                                                    : &self->production_pickers[id - 2 * Governor::general_rows];
-	civ3::ui::picker_close(civ3::cast<civ3::Picker*>(p));
+	civ3::ui::picker_close(static_cast<civ3::Picker*>(p));
 	self->open_picker = -1;
 }
 
 GovernorPicker* governor_picker_construct(GovernorPicker* self) {
-	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
 	new (self) GovernorPicker;
 	self->id = 0;
 	return self;
@@ -221,7 +221,7 @@ void governor_setup(Governor* self) {
 	engine::text_reader_construct(reader);
 	self->open_picker = -1;
 	// The background, read and let go at once: nothing draws it.
-	char* const background = paths::scenario_resolve(&the_scenario(), civ3::cast<const char*>(::source_literals::str_governor_background.ptr()), true);
+	char* const background = paths::scenario_resolve(&the_scenario(), ::source_literals::str_governor_background.ptr(), true);
 	engine::pcx_read(surface, background, nullptr, 0, 0x100, 2);
 	engine::surface_release(surface);
 	engine::window_create(self, 0xac, 0x53, 0x2a5, 0x26c, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr);
@@ -231,7 +231,7 @@ void governor_setup(Governor* self) {
 	for (uint32_t line = 0; line < Governor::text_count; ++line) self->texts[line][0] = 0;
 	engine::text_reader_init(reader, 0x104);
 	char* const labels = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(::civ3::image_strings::labels_file()), true);
-	if (!engine::text_reader_open(reader, civ3::cast<const char*>(labels), ::source_literals::str_governor_win.ptr())) {
+	if (!engine::text_reader_open(reader, static_cast<const char*>(labels), ::source_literals::str_governor_win.ptr())) {
 		// read_line is called below lstrcpynA's count, which the original
 		// pushes first.
 		for (uint32_t line = 0; line < Governor::text_count; ++line)
@@ -276,8 +276,8 @@ void governor_setup(Governor* self) {
 					add_choices(g, {Governor::this_city_text, Governor::all_cities_text, Governor::continental_text});
 				picker_create(g, x, y, 200, 0x6e, self, 0);
 				g->id = static_cast<int32_t>(at);
-				civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(g));
-				civ3::ui::picker_select(civ3::cast<civ3::Picker*>(g), self->general[static_cast<int32_t>(at)]);
+				civ3::ui::picker_reset(static_cast<civ3::Picker*>(g));
+				civ3::ui::picker_select(static_cast<civ3::Picker*>(g), self->general[static_cast<int32_t>(at)]);
 				style(g);
 			}
 			const uint32_t at = Governor::production_rows * column + row;
@@ -288,7 +288,7 @@ void governor_setup(Governor* self) {
 				add_choices(p, {Governor::this_city_text, Governor::all_cities_text, Governor::continental_text});
 			picker_create(p, x, y, 200, 0x6e, self, 0);
 			p->id = static_cast<int32_t>(2 * Governor::general_rows + at);
-			civ3::ui::picker_select(civ3::cast<civ3::Picker*>(p), self->production[static_cast<int32_t>(at)]);
+			civ3::ui::picker_select(static_cast<civ3::Picker*>(p), self->production[static_cast<int32_t>(at)]);
 			style(p);
 		}
 	}
@@ -297,7 +297,7 @@ void governor_setup(Governor* self) {
 	CheckBox* box = &self->defaults_box;
 	check_box_reset(box);
 	list_part_set_bounds(box->base(), 0x1e, 0x23a, 0x10, 0x10, 0);
-	check_box_set_text(box, civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 0, 0u);
+	check_box_set_text(box, ::civ3::source_literals::str_none.ptr(), 0, 0u);
 	box->base()->attach_to(self, 0x1e, 0x23a, 0x1000120);
 	static_cast<::civ3::Window*>(box->window())->open(0);
 	static_cast<::civ3::Window*>(box->window())->refresh();
@@ -461,14 +461,14 @@ void governor_show_pickers(Governor* self) {
 			if (general && row < Governor::general_rows) {
 				const uint32_t at = 7 * column + row;
 				GovernorPicker* g = &self->general_pickers[static_cast<int32_t>(at)];
-				civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(g));
-				civ3::ui::picker_select(civ3::cast<civ3::Picker*>(g), self->general[static_cast<int32_t>(at)]);
+				civ3::ui::picker_reset(static_cast<civ3::Picker*>(g));
+				civ3::ui::picker_select(static_cast<civ3::Picker*>(g), self->general[static_cast<int32_t>(at)]);
 			}
 			if (self->tab != 0) {
 				const uint32_t at = Governor::production_rows * column + row;
 				GovernorPicker* p = &self->production_pickers[static_cast<int32_t>(at)];
-				civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(p));
-				civ3::ui::picker_select(civ3::cast<civ3::Picker*>(p), self->production[static_cast<int32_t>(at)]);
+				civ3::ui::picker_reset(static_cast<civ3::Picker*>(p));
+				civ3::ui::picker_select(static_cast<civ3::Picker*>(p), self->production[static_cast<int32_t>(at)]);
 			}
 		}
 	}
@@ -528,7 +528,7 @@ uint32_t governor_picker_open(GovernorPicker* self) {
 	if (governor->open_picker != -1) governor_close_picker(governor);
 	governor->open_picker = self->id;
 	draw_popup_frame(self->drop()->box()->window());
-	return civ3::ui::picker_open(civ3::cast<civ3::Picker*>(self));
+	return civ3::ui::picker_open(static_cast<civ3::Picker*>(self));
 }
 
 void governor_picker_chosen(GovernorPicker* self) {

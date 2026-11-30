@@ -115,17 +115,17 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 	// with one line's.
 	const auto list = [&](auto& items, uint32_t count, bool one) {
 		if (items) crt::operator_delete(items);
-		items = civ3::cast<TradableItem*>(crt::operator_new(count * static_cast<uint32_t>(sizeof(TradableItem))));
+		items = static_cast<TradableItem*>(crt::operator_new(count * static_cast<uint32_t>(sizeof(TradableItem))));
 		if (one) {
 			char* const shared = name();
-			for (uint32_t k = 0; k < count; ++k) items[k].label = civ3::cast<int8_t*>(shared);
+			for (uint32_t k = 0; k < count; ++k) items[k].label = reinterpret_cast<int8_t*>(shared);
 		} else {
-			for (uint32_t k = 0; k < count; ++k) items[k].label = civ3::cast<int8_t*>(name());
+			for (uint32_t k = 0; k < count; ++k) items[k].label = reinterpret_cast<int8_t*>(name());
 		}
 	};
 	const auto names = [&] {
 		if (!open(::source_literals::str_anger_at_levels.ptr())) return;
-		for (uint32_t k = 0; k < 5; ++k) self->moods[k] = civ3::cast<int8_t*>(name());
+		for (uint32_t k = 0; k < 5; ++k) self->moods[k] = reinterpret_cast<int8_t*>(name());
 		if (!open(::source_literals::str_headings.ptr())) return;
 		list(self->categories, 11, false);
 		if (!open(::source_literals::str_agreements.ptr())) return;

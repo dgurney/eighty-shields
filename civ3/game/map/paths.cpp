@@ -166,7 +166,7 @@ void civ3::paths::scenario_set_folder(ScenarioBase* scenario, const char* path) 
 
 uint32_t civ3::paths::file_adler32(const char* path) {
 	constexpr uint32_t block_size = 0x1000, base = 65521;
-	uint8_t* const block = civ3::cast<uint8_t*>(crt::operator_new(block_size));
+	uint8_t* const block = static_cast<uint8_t*>(crt::operator_new(block_size));
 	uint32_t sum = 1;
 	if (civ3::CrtFile* const stream = crt::fopen(path, ::civ3::source_literals::str_rb.ptr())) {
 		while (const uint32_t n = crt::fread(block, 1u, block_size, stream)) {

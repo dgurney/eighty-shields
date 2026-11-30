@@ -120,9 +120,9 @@ public:
 		MainScreen* s = &the_main_screen();
 		return {s->screen_tile_left, s->screen_tile_top, s->screen_tile_right, s->screen_tile_bottom};
 	}
-	Unit* selected_unit() override { return civ3::cast<Unit*>(the_main_screen().current_unit_holder.current_unit); }
+	Unit* selected_unit() override { return static_cast<Unit*>(the_main_screen().current_unit_holder.current_unit); }
 	bool shown(Screen screen) override { return engine::window_shown(form(screen)) != 0; }
-	City* aerial_city() override { return civ3::cast<City*>(the_aerial_view().city); }
+	City* aerial_city() override { return static_cast<City*>(the_aerial_view().city); }
 
 	// ---------------------------------------------------- popups and screens
 
@@ -304,11 +304,11 @@ public:
 	void end_busy() override {
 		MainScreen* s = &the_main_screen();
 		uint8_t& busy = s->cursor_busy_flag();
-		if (busy || engine::window_shown(cast<Window*>(s->cursor_object())) != 0) {
+		if (busy || engine::window_shown(static_cast<Window*>(s->cursor_object())) != 0) {
 			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(s->cursor_handle()));
 			busy = 0;
 		}
-		engine::form_reset(cast<Form*>(s->cursor_object()));
+		engine::form_reset(static_cast<Form*>(s->cursor_object()));
 	}
 
 	// -------------------------------------------------------------- redraws
@@ -322,12 +322,12 @@ public:
 	void remove_tile_effect(TileEffect* effect) override { animator_remove_animation(&the_animator(), effect, 1); }
 	// The renderer's teardown as the map's destructor inlines it.
 	void free_map_renderer(Map* map) override {
-		MapRenderer* renderer = cast<MapRenderer*>(map->renderer);
+		MapRenderer* renderer = static_cast<MapRenderer*>(&map->renderer);
 		map_renderer_free_resource_sprites(renderer);
 		destroy_map_renderer_sprites(renderer);
 	}
-	void construct_map_renderer(Map* map) override { map_renderer_construct(cast<MapRenderer*>(map->renderer)); }
-	void destruct_map_renderer(Map* map) override { map_renderer_destruct(cast<MapRenderer*>(map->renderer)); }
+	void construct_map_renderer(Map* map) override { map_renderer_construct(static_cast<MapRenderer*>(&map->renderer)); }
+	void destruct_map_renderer(Map* map) override { map_renderer_destruct(static_cast<MapRenderer*>(&map->renderer)); }
 	void redraw_tile(int32_t x, int32_t y) override { main_screen_redraw_tile(&the_main_screen(), x, y); }
 	void redraw_explored_tile(int32_t x, int32_t y) override { main_screen_redraw_explored_tile(&the_main_screen(), x, y); }
 	void draw_tile(int32_t x, int32_t y) override { main_screen_draw_tile(&the_main_screen(), x, y, 0, 0); }
@@ -454,7 +454,7 @@ public:
 	void leave_main() override {
 		main_gui_close(&the_main_gui(), 1);
 		Form* turn_window = &the_main_screen().turn_window;
-		engine::WindowSurface* surface = civ3::cast<engine::WindowSurface*>(turn_window->jgl_surface);
+		engine::WindowSurface* surface = static_cast<engine::WindowSurface*>(turn_window->jgl_surface);
 		const uint32_t state = surface ? surface->get_clear_colour() : 0xffu;
 		engine::form_clear(turn_window, state);
 		window_close(&the_main_screen().turn_window);
@@ -539,7 +539,7 @@ private:
 		case Screen::aerial: return &the_aerial_view();
 		case Screen::spaceship: return &the_spaceship_screen();
 		case Screen::popup: return static_cast<Form*>(static_cast<::civ3::Popup*>(get_popup_form()));
-		case Screen::busy_cursor: return cast<Form*>(the_main_screen().cursor_object());
+		case Screen::busy_cursor: return static_cast<Form*>(the_main_screen().cursor_object());
 		}
 		return nullptr;
 	}

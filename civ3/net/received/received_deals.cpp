@@ -76,7 +76,7 @@ void fill_list(TripleList* l, int32_t* items) {
 		const uint8_t* const offer = offers + 12 * k;
 		const int32_t kind = civ3::load<int32_t>(offer), sub = civ3::load<int32_t>(offer + 4), amount = civ3::load<int32_t>(offer + 8);
 		if (kind < 0) break;
-		TripleNode* n = civ3::cast<TripleNode*>(civ3::crt::operator_new(uint32_t{sizeof(TripleNode)}));
+		TripleNode* n = static_cast<TripleNode*>(civ3::crt::operator_new(uint32_t{sizeof(TripleNode)}));
 		if (n) {
 			new (n) civ3::TripleNode;
 			n->next = 0;
@@ -190,7 +190,7 @@ void receive_accept_deal(MpObject* self, AcceptDealMessage* message) {
 			civ3::temp_str()[0] = 0;
 			char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
 			civ3::temp_str().append(text);
-			ui::message_log_add(&civ3::the_main_gui(), civ3::cast<const char*>(civ3::temp_str().ptr()), -1, -1);
+			ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(civ3::temp_str().ptr()), -1, -1);
 			end_meeting(self);
 		}
 	}

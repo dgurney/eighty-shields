@@ -115,7 +115,7 @@ void popup_load_art() {
 			engine::sprite_draw(picture, background, 0, 0, nullptr);
 			JglSprite* frame_corner(piece(top_left)->jgl_sprite);
 			JglPalette* palette = frame_corner->get_palette();
-			civ3::cast<JglSurface*>(background->jgl_surface)->set_palette(palette);
+			static_cast<JglSurface*>(background->jgl_surface)->set_palette(palette);
 			SurfaceFrame* table = &control_styles()[k];
 			for (uint32_t p = 0; p < 4; ++p) table->corners[p] = piece(static_cast<Piece>(p));
 			for (uint32_t p = 0; p < 2; ++p) table->horizontal[p] = piece(static_cast<Piece>(top + p));
@@ -254,12 +254,12 @@ void popup_paint_background(Window* window, const char* text, Surface* surface) 
 	// The original passes the bounds along from its frame.
 	UiRect bounds_storage{};
 	UiRect* bounds = &bounds_storage;
-	const auto jgl = [&] { return civ3::cast<JglSurface*>(surface->jgl_surface); };
-	if (jgl()) civ3::cast<engine::WindowSurface*>(jgl())->get_bounds(bounds);
+	const auto jgl = [&] { return static_cast<JglSurface*>(surface->jgl_surface); };
+	if (jgl()) jgl()->get_bounds(bounds);
 	engine::surface_set_style0(surface, static_cast<uint32_t>(window->title_colors[0]), static_cast<uint32_t>(window->title_colors[1]), static_cast<uint32_t>(window->title_colors[2]), static_cast<uint32_t>(window->title_colors[3]));
 	DrawingFont* none(0);
-	engine::surface_set_font(surface, civ3::cast<DrawingFont*>(window->title_font), none, none, none);
-	Clip* clip = civ3::cast<Clip*>(bounds);
+	engine::surface_set_font(surface, static_cast<DrawingFont*>(window->title_font), none, none, none);
+	Clip* clip = static_cast<Clip*>(bounds);
 	engine::surface_set_clip(surface, clip);
 	clip->left = clip->left + window->title_indent;
 	const int32_t length = static_cast<int32_t>(std::strlen(text));

@@ -75,7 +75,7 @@ struct Draw {
 		civ3::engine::surface_draw_text_centered(surface(), text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(length()));
 	}
 	void in_rect(UiRect* rect) {
-		civ3::engine::surface_draw_text_in_rect(surface(), text(), civ3::cast<Clip*>(rect), static_cast<int32_t>(length()));
+		civ3::engine::surface_draw_text_in_rect(surface(), text(), static_cast<Clip*>(rect), static_cast<int32_t>(length()));
 	}
 	void in(int32_t x, int32_t y, int32_t w, int32_t h) {
 		civ3::engine::surface_draw_text_in(surface(), text(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<int32_t>(length()));
@@ -238,7 +238,7 @@ void mp_session_draw_numbers(MpSession* self) {
 		const bool lit_row = (k == local - 1 && self->unknown_62103) || k == self->unknown_73f50;
 		d.sprite(lit_row ? &self->unknown_sprites_2591c[1] : &self->unknown_sprites_2591c[0], r->left, r->top);
 		self->text[0] = 0;
-		crt::write_decimal(civ3::cast<char*>(d.text()), record->player);
+		crt::write_decimal(d.text(), record->player);
 		d.in_rect(r);
 	}
 }
@@ -295,7 +295,7 @@ void add_civilization(Draw& d, int32_t civ) {
 			if (l->civ == civ && l->human == 0) d.append(d.label(0xd80));
 		}
 	}
-	d.append(civ3::cast<char*>(civ3::scenario::civilization(civ)->get_name()));
+	d.append(const_cast<char*>(civ3::scenario::civilization(civ)->get_name()));
 }
 
 // Blinking waiting indicator (3s period).
@@ -312,8 +312,8 @@ void mp_session_draw_host_settings(MpSession* self) {
 	auto& players = self->players;
 	auto& civs = self->civs;
 	const auto close = [&](MpSetupSlot* s) { civ3::ui::picker_field_close(s); };
-	const auto select = [&](MpSetupSlot* s, int32_t id) { civ3::ui::picker_select(civ3::cast<civ3::Picker*>(s), id); };
-	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(s)); };
+	const auto select = [&](MpSetupSlot* s, int32_t id) { civ3::ui::picker_select(static_cast<civ3::Picker*>(s), id); };
+	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(static_cast<civ3::Picker*>(s)); };
 	const auto reset_shown = [&](MpSetupSlot* s) {
 		if (s->enabled) reset(s);
 	};
@@ -499,8 +499,8 @@ void mp_session_draw_settings(MpSession* self) {
 	auto& players = self->players;
 	auto& civs = self->civs;
 	const auto close = [&](MpSetupSlot* s) { civ3::ui::picker_field_close(s); };
-	const auto select = [&](MpSetupSlot* s, int32_t id) { civ3::ui::picker_select(civ3::cast<civ3::Picker*>(s), id); };
-	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(s)); };
+	const auto select = [&](MpSetupSlot* s, int32_t id) { civ3::ui::picker_select(static_cast<civ3::Picker*>(s), id); };
+	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(static_cast<civ3::Picker*>(s)); };
 	for (uint32_t k = 0; k < 11; ++k) close(&settings[k]);
 	d.font(0xe);
 	const auto setting = [&](char* text, int32_t y) {
@@ -669,7 +669,7 @@ void mp_session_draw_messages(MpSession* self) {
 	UiRect* saved = &saved_storage, *clip = &clip_storage;
 	Draw d{self, depth};
 	Surface* surface = static_cast<Surface*>(self);
-	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) jgl->get_clip(saved);
+	if (engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface)) jgl->get_clip(saved);
 	static_cast<::civ3::Window*>(&self->chat_field)->refresh();
 	DrawingFont* f2 = civ3::ui::font_get(0x10, 2);
 	DrawingFont* f1 = civ3::ui::font_get(0x10, 1);
@@ -687,7 +687,7 @@ void mp_session_draw_messages(MpSession* self) {
 	clip->top = top;
 	clip->right = 0x3c2;
 	clip->bottom = top + five;
-	civ3::engine::surface_set_clip(surface, civ3::cast<civ3::Clip*>(clip));
+	civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(clip));
 	const auto colour = [&](int32_t m) {
 		const int32_t own = self->message_colors[m];
 		d.style(own ? static_cast<uint32_t>(own) : message);
@@ -695,7 +695,7 @@ void mp_session_draw_messages(MpSession* self) {
 	const auto draw = [&](int32_t m, int32_t y) {
 		return static_cast<int32_t>(civ3::engine::surface_draw_wrapped_at(surface, self->messages[m].ptr(), 0x17e, y, 0x244));
 	};
-	const auto restore = [&] { civ3::engine::surface_set_clip(surface, civ3::cast<civ3::Clip*>(saved)); };
+	const auto restore = [&] { civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(saved)); };
 	int32_t& lines = self->message_lines[k];
 	if (lines == -1) {
 		// Unmeasured message: draw on last line and count overflow lines.

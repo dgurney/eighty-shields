@@ -96,10 +96,10 @@ int32_t spot_at(PlayerSetup* self, int32_t x, int32_t y) {
 void close_open_picker(PlayerSetup* screen) {
 	const int32_t open = screen->open_picker;
 	if (open == -1) return;
-	civ3::ui::picker_close(civ3::cast<civ3::Picker*>(screen->pickers[open]));
-	civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(screen->pickers[screen->open_picker]));
+	civ3::ui::picker_close(static_cast<civ3::Picker*>(&screen->pickers[open]));
+	civ3::ui::picker_reset(static_cast<civ3::Picker*>(&screen->pickers[screen->open_picker]));
 	const int32_t k = screen->open_picker;
-	civ3::ui::picker_select(civ3::cast<civ3::Picker*>(screen->pickers[k]), screen->civs[k]);
+	civ3::ui::picker_select(static_cast<civ3::Picker*>(&screen->pickers[k]), screen->civs[k]);
 	screen->open_picker = -1;
 }
 
@@ -125,7 +125,7 @@ void clear_custom_leader(PlayerSetup* self) {
 }
 
 void select(PlayerSetup* self, int32_t k, int32_t civ) {
-	civ3::ui::picker_select(civ3::cast<civ3::Picker*>(self->pickers[k]), civ);
+	civ3::ui::picker_select(static_cast<civ3::Picker*>(&self->pickers[k]), civ);
 }
 
 } // namespace
@@ -268,7 +268,7 @@ void limits(PlayerSetup* self) {
 		static_cast<Popup*>(entry)->set_script_text(civ3::script_path().ptr(), limit_key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 		choice = picked;
 		civ3::temp_str()[0] = 0;
-		crt::write_decimal(civ3::cast<char*>(civ3::temp_str().ptr()), v);
+		crt::write_decimal(civ3::temp_str().ptr(), v);
 		civ3::ui::text_field_group_add(entry->choices_storage.text_fields(), limit_label_at.ptr(), civ3::temp_str().ptr(), 0x14);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(static_cast<civ3::Popup*>(entry), 0, 0)) != 0) continue;
 		const int32_t n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
@@ -405,7 +405,7 @@ void player_setup_picker_open(PlayerSetupPicker* self) {
 	}
 	// As high as its rows of 19, up to 0x156, below its field.
 	const auto field_height = [&]() {
-		engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(self->field.jgl_surface);
+		engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(self->field.jgl_surface);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	const int32_t lines = 19 * rows;
@@ -421,9 +421,9 @@ void player_setup_picker_open(PlayerSetupPicker* self) {
 	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
 	close_open_picker(screen);
 	screen->open_picker = self->player;
-	civ3::ui::picker_open(civ3::cast<civ3::Picker*>(self));
-	civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(self));
-	civ3::ui::picker_select(civ3::cast<civ3::Picker*>(self), own());
+	civ3::ui::picker_open(static_cast<civ3::Picker*>(self));
+	civ3::ui::picker_reset(static_cast<civ3::Picker*>(self));
+	civ3::ui::picker_select(static_cast<civ3::Picker*>(self), own());
 	sound(sound_picker);
 }
 
@@ -436,7 +436,7 @@ void player_setup_picker_chosen(PlayerSetupPicker* self) {
 		refresh(static_cast<PlayerSetup*>(self->screen));
 	}
 	sound(sound_choice);
-	civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_reset(static_cast<civ3::Picker*>(self));
 }
 
 } // namespace civ3::ui

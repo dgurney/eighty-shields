@@ -83,7 +83,7 @@ struct Shower {
 	GamePopup* popup;
 
 	Popup* form() const { return static_cast<Popup*>(popup); }
-	City* city(int32_t id) const { return civ3::cast<City*>(the_city_list().object(id)); }
+	City* city(int32_t id) const { return static_cast<City*>(the_city_list().object(id)); }
 	void param(uint32_t i, char* text) { civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); }
 	void link(uint32_t i, char* text, int32_t link) { civ3::engine::text_param_link(i, text, link); }
 	// The text of the script's key, through the popup's vtable's slot.
@@ -153,19 +153,19 @@ struct FourMessage {
 static_assert(sizeof(FourMessage) == 0x40);
 
 void Shower::show_espionage() {
-	ui::popup_form_set_text(form(), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_writing.ptr()), -1, nullptr, 0u, nullptr);
+	ui::popup_form_set_text(form(), static_cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_writing.ptr(), -1, nullptr, 0u, nullptr);
 	if (show() == 0) ui::espionage_screen_open(&the_espionage_screen(), -1);
 }
 
 void Shower::show_change_government() {
-	ui::popup_form_set_text(form(), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_change_government.ptr()), -1, nullptr, 0x40u, nullptr);
+	ui::popup_form_set_text(form(), static_cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_change_government.ptr(), -1, nullptr, 0x40u, nullptr);
 	Scenario* s = &the_scenario();
 	int32_t offered = 0;
 	for (int32_t g = 0; g < s->government_count; ++g) {
 		if (g == s->transition_government) continue;
 		Player* p = player(civ3::screen_player());
 		if (!players::has_tech(p, government(g)->required_tech)) continue;
-		ui::popup_add_choice(popup->choices(), civ3::cast<const char*>(government(g)->name.ptr()), g);
+		ui::popup_add_choice(popup->choices(), static_cast<const char*>(government(g)->name.ptr()), g);
 		++offered;
 	}
 	if (!offered) return;

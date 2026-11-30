@@ -24,7 +24,7 @@ namespace {
 using civ3::TextField;
 namespace ef = civ3::edit_field;
 
-char* text_at(int8_t* p) { return (civ3::cast<char*>(p)); }
+char* text_at(int8_t* p) { return (reinterpret_cast<char*>(p)); }
 int32_t length_at(int8_t* text) { return static_cast<int32_t>(std::strlen(text_at(text))); }
 // The C runtime's memmove of `from`'s string and its NUL to `to`.
 void move_string(int8_t* to, int8_t* from) {
@@ -82,10 +82,10 @@ bool civ3::ui::edit_field_caret_fits(TextField* f) {
 	civ3::FixedString<ef::mask_size> buffer_storage{};
 	char* const buffer = buffer_storage.ptr();
 	civ3::Surface* surface = f;
-	if (ef::masked(f)) ef::mask(f, civ3::cast<char*>(buffer));
+	if (ef::masked(f)) ef::mask(f, static_cast<char*>(buffer));
 	const int32_t room = ef::surface_width(surface);
-	int8_t* const from = ef::masked(f) ? civ3::cast<int8_t*>(buffer) : f->text + f->first_shown;
-	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(from), static_cast<uint32_t>(f->caret - f->first_shown)));
+	int8_t* const from = ef::masked(f) ? reinterpret_cast<int8_t*>(buffer) : f->text + f->first_shown;
+	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, reinterpret_cast<const char*>(from), static_cast<uint32_t>(f->caret - f->first_shown)));
 	return width < room - 2 * f->padding;
 }
 // The offset of its text under (x, y) (0x00625bc0), the point kept inside
@@ -119,7 +119,7 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 		const int32_t n = length_at(from);
 		int32_t k = 0;
 		while (k < n) {
-			if (static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(from), static_cast<uint32_t>(k))) >= x) break;
+			if (static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, reinterpret_cast<const char*>(from), static_cast<uint32_t>(k))) >= x) break;
 			++k;
 		}
 		return k;
@@ -133,8 +133,8 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 		x_slot = x;
 		int8_t* from = f->text + f->first_shown;
 		if (ef::masked(f)) {
-			ef::mask(f, civ3::cast<char*>(buffer));
-			from = civ3::cast<int8_t*>(buffer);
+			ef::mask(f, static_cast<char*>(buffer));
+			from = reinterpret_cast<int8_t*>(buffer);
 		}
 		if (!text_at(from)[0]) return 0;
 		const int32_t k = along(from);
@@ -148,10 +148,10 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 	                    f->scroll_bar.position;
 	if (row >= count_slot) return -1;
 	const char* const start = lines[row];
-	if (x < f->padding) return civ3::cast<int8_t*>(start) - f->text;
+	if (x < f->padding) return reinterpret_cast<int8_t*>(const_cast<char*>(start)) - f->text;
 	x -= f->padding;
 	x_slot = x;
-	return along(civ3::cast<int8_t*>(start)) + (civ3::cast<int8_t*>(start) - f->text);
+	return along(reinterpret_cast<int8_t*>(const_cast<char*>(start))) + (reinterpret_cast<int8_t*>(const_cast<char*>(start)) - f->text);
 }
 // A character (slot 0x8c, 0x00624b50; `ch`, or 0 for a key without one,
 // and its key): in a field of one line, Ctrl+C and Ctrl+X copy the
@@ -303,7 +303,7 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 		int8_t* from = text + n;
 		while (from > f->text) {
 			const int32_t room = ef::surface_width(ef::surface(f));
-			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(ef::surface(f), civ3::cast<const char*>(from)));
+			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(ef::surface(f), reinterpret_cast<const char*>(from)));
 			if (width >= room - 2 * f->padding) break;
 			from -= 1;
 		}
@@ -422,11 +422,11 @@ void civ3::ui::edit_field_press(TextField* f, int32_t x, int32_t y) {
 // Its release (slot 0x7c, 0x00625970): the input let go where the field
 // holds it (told with its slot 0x10), and the caret to the point.
 void civ3::ui::edit_field_release(TextField* f, int32_t x, int32_t y) {
-	if (civ3::same_place(window_system().input_holder, f)) {
+	if (window_system().input_holder == f) {
 		window_system().input_holder = nullptr;
 		f->released();
 	}
-	if (civ3::same_place(window_system().secondary_input_holder, f)) window_system().secondary_input_holder = nullptr;
+	if (window_system().secondary_input_holder == f) window_system().secondary_input_holder = nullptr;
 	caret_to(f, x, y);
 	redraw(f);
 }
@@ -435,7 +435,7 @@ void civ3::ui::edit_field_release(TextField* f, int32_t x, int32_t y) {
 // shown) a line on.
 void civ3::ui::edit_field_mouse_move(TextField* f, int32_t x, int32_t y) {
 	civ3::Window* input = window_system().input_holder, *input2 = window_system().secondary_input_holder;
-	if (!civ3::same_place(input, f) && (!civ3::same_place(input2, f) || !input || !input2)) return;
+	if (input != f && (input2 != f || !input || !input2)) return;
 	caret_to(f, x, y);
 	civ3::ScrollBar* scroll = &f->scroll_bar;
 	if (civ3::engine::window_shown(static_cast<civ3::Window*>(scroll))) {

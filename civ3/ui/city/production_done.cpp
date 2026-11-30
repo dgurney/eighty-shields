@@ -90,7 +90,7 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	if (next_type == City::improvement) civ3::engine::text_param_list(0, picker, improvement_link(next));
 	else if (next_type == City::unit) civ3::engine::text_param_list(0, picker, link(next, unit_link));
 	civ3::ui::scroll_bar_defaults_large();
-	popup->set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_improvement_complete.ptr(), -1, 0, 0, 0);
+	popup->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_improvement_complete.ptr(), -1, 0, 0, 0);
 	const auto picture = [&](Sprite* icon) {
 		ChoiceGrid* grid = popup->picture_grid();
 		popup->unknown_13d8 = grid->pictures.count == 0 ? icon : nullptr;

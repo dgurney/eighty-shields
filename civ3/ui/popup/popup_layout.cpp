@@ -38,7 +38,7 @@ struct Measure {
 };
 
 void set_fonts(Surface* surface, Popup* self) {
-	engine::surface_set_font(surface, civ3::cast<DrawingFont*>(self->fonts[0]), civ3::cast<DrawingFont*>(self->fonts[1]), civ3::cast<DrawingFont*>(self->fonts[2]), civ3::cast<DrawingFont*>(self->fonts[3]));
+	engine::surface_set_font(surface, static_cast<DrawingFont*>(self->fonts[0]), static_cast<DrawingFont*>(self->fonts[1]), static_cast<DrawingFont*>(self->fonts[2]), static_cast<DrawingFont*>(self->fonts[3]));
 }
 
 // The text's styles and fonts on the frame's surface.
@@ -116,7 +116,7 @@ uint32_t popup_prepare(Popup* self) {
 		self->unknown_1fac[1] = 0;
 		self->unknown_1fac[2] = 0;
 	}
-	const int32_t button_font_height = civ3::cast<DrawingFont*>(self->button_fonts[0])->baseline_height;
+	const int32_t button_font_height = static_cast<DrawingFont*>(self->button_fonts[0])->baseline_height;
 
 	if (self->owner) {
 		const int32_t height = self->owner_width - (self->button_bottom + self->button_bottom) - self->text_margins[1] - self->text_margins[0];
@@ -144,7 +144,7 @@ uint32_t popup_prepare(Popup* self) {
 			DrawingFont* no_font(0);
 			engine::surface_set_font(own, title_font, no_font, no_font, no_font);
 			const int32_t width = self->width;
-			self->width = width > text_width(own, civ3::cast<const char*>(self->title)) ? width : text_width(own, civ3::cast<const char*>(self->title));
+			self->width = width > text_width(own, static_cast<const char*>(self->title)) ? width : text_width(own, static_cast<const char*>(self->title));
 			set_fonts(self->drawing_frame(), self);
 		}
 		int32_t least = 0;
@@ -201,7 +201,7 @@ uint32_t popup_prepare(Popup* self) {
 	}
 	const int32_t width = self->width - (self->button_bottom + self->button_bottom) - self->unknown_1460 - self->unknown_1fac[1];
 	const auto item = [&] { return lines->current(); };
-	const auto name = [&] { return lines->first ? civ3::cast<const char*>(item()->name) : static_cast<const char*>(nullptr); };
+	const auto name = [&] { return lines->first ? reinterpret_cast<const char*>(item()->name) : static_cast<const char*>(nullptr); };
 	Measure measure{self->drawing_frame()};
 	const auto grow = [&](int32_t h) { self->unknown_1fac[0] = self->unknown_1fac[0] + h; };
 	self->unknown_1fac[0] = 0;
@@ -217,7 +217,7 @@ uint32_t popup_prepare(Popup* self) {
 	}
 	for (int32_t i = 0; i < lines->count - 1; ++i) {
 		if (lines->first) {
-			lines->cursor = civ3::cast<NameNode*>(lines->cursor)->next;
+			lines->cursor = static_cast<NameNode*>(lines->cursor)->next;
 			lines->index = lines->index + 1;
 			if (lines->index == lines->count) lines->index = 0;
 		}

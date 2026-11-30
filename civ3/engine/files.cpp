@@ -251,7 +251,7 @@ void civ3::engine::search_path_set_folder(const char* folder) {
 // 0x006340b0 jumps to fopen with the resolved path in its own argument slot.
 CrtFile* civ3::engine::search_path_fopen(const char* name, const char* mode) {
 	char* const found = search_path_find(name);
-	return crt::fopen(found ? civ3::cast<const char*>(found) : name, mode);
+	return crt::fopen(found ? static_cast<const char*>(found) : name, mode);
 }
 // ------------------------------------------------------------ the text reader
 

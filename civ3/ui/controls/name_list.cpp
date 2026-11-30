@@ -131,11 +131,11 @@ NameItem* name_list_next(NameList* self) {
 int32_t name_list_cursor_id(NameList* self) { return self->first ? self->at_cursor()->id : 0; }
 
 char* name_list_cursor_name(NameList* self) {
-	return self->first ? civ3::cast<char*>(self->current()->name) : nullptr;
+	return self->first ? reinterpret_cast<char*>(self->current()->name) : nullptr;
 }
 
 int32_t name_list_add_named(NameList* self, const char* name, int32_t id, uint32_t unknown_20, uint32_t tag) {
-	self->name = civ3::cast<int8_t*>(name);
+	self->name = reinterpret_cast<int8_t*>(const_cast<char*>(name));
 	self->unknown_20 = unknown_20;
 	self->tag = tag;
 	return static_cast<int32_t>(name_list_add(self, id));
@@ -143,7 +143,7 @@ int32_t name_list_add_named(NameList* self, const char* name, int32_t id, uint32
 
 // 0x0061b850
 uint32_t name_list_add_first(NameList* list, const char* name, int32_t id, uint32_t metadata, uint32_t tag) {
-	list->name = civ3::cast<int8_t*>(name);
+	list->name = reinterpret_cast<int8_t*>(const_cast<char*>(name));
 	list->unknown_20 = metadata;
 	list->tag = tag;
 	const uint32_t result = name_list_add(list, id);
@@ -173,7 +173,7 @@ void name_list_sort(NameList* self, int32_t mode) {
 		int32_t best_at = i;
 		for (int32_t j = i + 1; j < self->count; ++j) {
 			int8_t* const name = name_list_next(self) ? self->current()->name : 0;
-			const char* const left = (civ3::cast<const char*>(name));
+			const char* const left = (reinterpret_cast<const char*>(name));
 			const char* const right = best;
 			const int order = mode == 1 ? strcasecmp(left, right) : std::strcmp(left, right);
 			if (order < 0) {
@@ -187,12 +187,12 @@ void name_list_sort(NameList* self, int32_t mode) {
 
 uint32_t name_list_fill_item(NameList* self, NameItem* item) {
 	if (self->name) {
-		const uint32_t size = static_cast<uint32_t>(std::strlen((civ3::cast<const char*>(self->name)))) + 1;
-		void* const copy = self->arena ? engine::arena_alloc(civ3::cast<Arena*>(self->arena), static_cast<int32_t>(size))
+		const uint32_t size = static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(self->name)))) + 1;
+		void* const copy = self->arena ? engine::arena_alloc(static_cast<Arena*>(self->arena), static_cast<int32_t>(size))
 		                                      : crt::malloc(size);
-		item->name = civ3::cast<int8_t*>(copy);
+		item->name = static_cast<int8_t*>(copy);
 		if (!copy) return 4;
-		cstr::copy((civ3::cast<char*>(copy)), (civ3::cast<const char*>(self->name)));
+		cstr::copy((static_cast<char*>(copy)), (reinterpret_cast<const char*>(self->name)));
 	}
 	item->unknown_8 = self->unknown_20.integer();
 	item->tag = self->tag;

@@ -364,7 +364,7 @@ void victory_screen_set_up(VictoryScreen* self) {
 	engine::text_reader_init(reader, 0x400);
 	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto resolve = [&](const char* name) {
-		return civ3::cast<const char*>(paths::scenario_resolve(&the_scenario(), name, true));
+		return static_cast<const char*>(paths::scenario_resolve(&the_scenario(), name, true));
 	};
 	// A picture read, and its size, its height asked first.
 	const auto read = [&](const char* name, uint32_t& w, uint32_t& h) {

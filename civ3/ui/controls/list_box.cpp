@@ -101,7 +101,7 @@ int32_t list_box_add(ListBox* self, const char* text, int32_t id, uint32_t singl
 	if (!text) return 3;
 	ListBoxBase* b = self->base();
 	Surface* surface = self->window();
-	engine::surface_set_font(surface, civ3::cast<DrawingFont*>(b->fonts[0]), civ3::cast<DrawingFont*>(b->fonts[1]), civ3::cast<DrawingFont*>(b->fonts[2]), nullptr);
+	engine::surface_set_font(surface, static_cast<DrawingFont*>(b->fonts[0]), static_cast<DrawingFont*>(b->fonts[1]), static_cast<DrawingFont*>(b->fonts[2]), nullptr);
 	const int32_t width = static_cast<int32_t>(static_cast<uint32_t>(b->width) - static_cast<uint32_t>(scroll_bar_width()) -
 	                                           static_cast<uint32_t>(b->text_indent));
 	if (width > 0) engine::surface_wrap(surface, text, width, nullptr, nullptr);
@@ -259,7 +259,7 @@ int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y,
 		surface->shadow_dx[k] = b->shadow_dx[k];
 		surface->shadow_dy[k] = b->shadow_dy[k];
 	}
-	engine::surface_set_font(surface, civ3::cast<DrawingFont*>(b->fonts[0]), civ3::cast<DrawingFont*>(b->fonts[1]), civ3::cast<DrawingFont*>(b->fonts[2]), nullptr);
+	engine::surface_set_font(surface, static_cast<DrawingFont*>(b->fonts[0]), static_cast<DrawingFont*>(b->fonts[1]), static_cast<DrawingFont*>(b->fonts[2]), nullptr);
 	engine::window_scroll_v_to(static_cast<Window*>(w), box->top);
 	engine::window_scroll_h_to(w, civ3::checked_div(box->top, b->columns, "list_box_attach"));
 	return 0;

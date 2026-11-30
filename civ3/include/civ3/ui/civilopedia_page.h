@@ -49,7 +49,7 @@ constexpr uint32_t title_font = 1, heading_font = 2, text_font = 3;
 
 // A record's entry's record.
 inline void*& record_at(CivilopediaEntry* self) {
-	return civ3::cast<CivilopediaRecordEntry*>(self)->record_at;
+	return static_cast<CivilopediaRecordEntry*>(self)->record_at;
 }
 
 // The domestic advisor's icons of a tile's yields, which the pages show
@@ -148,7 +148,7 @@ struct Page {
 			const char* const line = lines[i];
 			const bool caret = static_cast<uint8_t>(line[0]) == '^';
 			const char* const text = caret && !keep_caret ? line + 1 : line;
-			y = caret ? fitted(civ3::cast<char*>(text), x, y, 0x1a3) : wrapped(civ3::cast<char*>(text), x, y, 0x1a3);
+			y = caret ? fitted(const_cast<char*>(text), x, y, 0x1a3) : wrapped(const_cast<char*>(text), x, y, 0x1a3);
 		}
 		return y;
 	}
@@ -224,7 +224,7 @@ struct Page {
 		char* const file = pedia->texts.ptr();
 		const auto read = [&](char* section, const char*** lines, int32_t* count,
 		                      bool skip_first) {
-			civilopedia_entry_read_text(static_cast<const char*>(file), static_cast<const char*>(section), reader, civ3::cast<uint32_t*>(lines), count, skip_first);
+			civilopedia_entry_read_text(static_cast<const char*>(file), static_cast<const char*>(section), reader, reinterpret_cast<uint32_t*>(const_cast<char***>(lines)), count, skip_first);
 		};
 		civ3::engine::text_reader_construct(reader);
 		engine::text_reader_init(reader, 0x400);
@@ -243,7 +243,7 @@ struct Page {
 		for (int32_t i = 0; i < self->line_count; ++i) {
 			const char* const line = self->lines[i];
 			if (!line) continue;
-			const uint32_t n = length(civ3::cast<char*>(line));
+			const uint32_t n = length(const_cast<char*>(line));
 			for (uint32_t k = 0; k < n; ++k) {
 				const int8_t ch = static_cast<int8_t>(line[k]);
 				if (crt::is_print(ch) && !std::strchr("^{}[]", ch)) return false;
@@ -263,7 +263,7 @@ constexpr uint32_t reader_at = 0x228;
 inline void allow(CivilopediaEntry* self, int32_t place) {
 	CivilopediaEntry* needed = the_civilopedia().entry(place);
 	const int32_t mine = self->place;
-	CivilopediaAllowed* added = civ3::cast<CivilopediaAllowed*>(crt::operator_new(sizeof(CivilopediaAllowed)));
+	CivilopediaAllowed* added = static_cast<CivilopediaAllowed*>(crt::operator_new(sizeof(CivilopediaAllowed)));
 	added->entry = mine;
 	added->next = needed->allowed;
 	needed->allowed = added;
@@ -280,7 +280,7 @@ inline void allow_by(CivilopediaEntry* self, int32_t kind, int32_t index) {
 // An entry's lines and their arrays freed, its text's then its second
 // text's.
 inline void free_texts(CivilopediaEntry* self) {
-	const auto free = [&](const void* block) { crt::operator_delete(civ3::cast<void*>(block)); };
+	const auto free = [&](const void* block) { crt::operator_delete(const_cast<void*>(block)); };
 	const auto free_paragraphs = [&](const char**& lines, int32_t& count) {
 		if (!lines) return;
 		for (int32_t i = 0; i < count; ++i) free(lines[i]);
@@ -313,7 +313,7 @@ constexpr uint32_t icon_depth = 0x300;
 inline void cut_whole(Surface* surface, Sprite* sprite, const char* name) {
 	char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
-	const auto jgl = [&] { return civ3::cast<engine::WindowSurface*>(surface->jgl_surface); };
+	const auto jgl = [&] { return static_cast<engine::WindowSurface*>(surface->jgl_surface); };
 	const uint32_t height = jgl() ? jgl()->get_height() : 0;
 	const uint32_t width = jgl() ? jgl()->get_width() : 0;
 	engine::sprite_copy_surface(sprite, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);

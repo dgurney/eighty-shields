@@ -90,7 +90,7 @@ uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t 
 	set_style.template operator()<engine::surface_set_style0>(0);
 	set_style.template operator()<engine::surface_set_style_braces>(1);
 	set_style.template operator()<engine::surface_set_style_brackets>(2);
-	engine::surface_set_font(surface, civ3::cast<DrawingFont*>(base->fonts[0]), civ3::cast<DrawingFont*>(base->fonts[1]), civ3::cast<DrawingFont*>(base->fonts[2]), nullptr);
+	engine::surface_set_font(surface, static_cast<DrawingFont*>(base->fonts[0]), static_cast<DrawingFont*>(base->fonts[1]), static_cast<DrawingFont*>(base->fonts[2]), nullptr);
 	return 0;
 }
 

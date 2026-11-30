@@ -289,7 +289,7 @@ int32_t war_target_value(Player* p, int32_t other) {
 	int32_t v = (static_cast<int32_t>(static_cast<uint32_t>(std::popcount(the_game().player_bits)) +
 	                                       static_cast<uint32_t>(civ3::player(other)->unknown_24) - static_cast<uint32_t>(rank_top))) * 2;
 	// The other's city nearest its capital: the closer, the better.
-	if (City* capital{civ3::cast<City*>(the_city_list().object(p->capital))}) {
+	if (City* capital{static_cast<City*>(the_city_list().object(p->capital))}) {
 		Map* map = &the_map();
 		const int32_t index = static_cast<int32_t>(
 			(static_cast<uint32_t>((map->width >> 1) * int32_t{capital->y})

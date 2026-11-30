@@ -152,7 +152,7 @@ void append(TripleList* list, int32_t kind, int32_t sub_kind, int32_t amount) {
 // A node put at the head of the list, as the game inlines it where it adds
 // a right of passage to a deal (triple_list_append's node, linked first).
 void prepend(TripleList* list, int32_t kind, int32_t sub_kind, int32_t amount) {
-	TripleNode* node(civ3::cast<TripleNode*>(civ3::crt::operator_new(uint32_t{sizeof(TripleNode)})));
+	TripleNode* node(static_cast<TripleNode*>(civ3::crt::operator_new(uint32_t{sizeof(TripleNode)})));
 	TripleNode* n = node;
 	if (node) {
 		new (n) civ3::TripleNode;
@@ -1104,12 +1104,12 @@ void propose_treaties(Player* p, int32_t q) {
 		// A city of `owner`'s on the landmass of a capital, as the other's
 		// table of cities by landmass names it.
 		const auto city_on_capital_landmass = [&](int32_t capital, int32_t* by_landmass, int32_t owner) {
-			City* city{civ3::cast<City*>(the_city_list().object(capital))};
+			City* city{static_cast<City*>(the_city_list().object(capital))};
 			if (!city) return false;
 			Map* map = &the_map();
 			Tile* tile = civ3::map::tile_at(map, city->x, city->y);
 			const int16_t landmass = static_cast<int16_t>(tile->get_landmass());
-			City* there{civ3::cast<City*>((the_city_list().object(by_landmass[int32_t{landmass}])))};
+			City* there{static_cast<City*>((the_city_list().object(by_landmass[int32_t{landmass}])))};
 			return there && int32_t{there->owner} == owner;
 		};
 		if (city_on_capital_landmass(p->capital, p->unknown_1608, q)) add(2);
@@ -1328,8 +1328,8 @@ bool peace_terms(Player* p, TripleList* first, TripleList* second, int32_t q) {
 	if (!p->at_war[q]) return false;
 	if (p->unknown_bb0[q] > 0) return false;
 	IdList* cities = &the_city_list();
-	City* mine{civ3::cast<City*>(cities->object(p->capital))};
-	City* theirs{civ3::cast<City*>(cities->object(civ3::player(q)->capital))};
+	City* mine{static_cast<City*>(cities->object(p->capital))};
+	City* theirs{static_cast<City*>(cities->object(civ3::player(q)->capital))};
 	City* city = nullptr;
 	if (mine && theirs) {
 		// The original takes the tile's row from q's capital and its column
@@ -1337,7 +1337,7 @@ bool peace_terms(Player* p, TripleList* first, TripleList* second, int32_t q) {
 		Map* map = &the_map();
 		Tile* tile = civ3::map::tile_at(map, mine->x, theirs->y);
 		const int16_t landmass = static_cast<int16_t>(tile->get_landmass());
-		city = civ3::cast<City*>(cities->object(p->unknown_1608[int32_t{landmass}]));
+		city = static_cast<City*>(cities->object(p->unknown_1608[int32_t{landmass}]));
 		if (!city || int32_t{city->owner} != q || city == theirs)
 			city = (civ3::map::nearest_city(int32_t{mine->x}, int32_t{mine->y}, q, static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), theirs));
 	}
@@ -1388,7 +1388,7 @@ bool make_up_deal(Player* p, TripleList* first, TripleList* second, int32_t othe
 	Player* them = civ3::player(other);
 	const int32_t answer =
 		demanding ? static_cast<int32_t>(p->consider_trade(first, second, other, random_adjust, by_attitude, false, true, &shortfall, &lasting, nullptr))
-				  : consider_trade(them, second, first, p->id, random_adjust, by_attitude, false, true, civ3::cast<int32_t*>(&shortfall), civ3::cast<int32_t*>(&lasting), static_cast<int32_t*>(nullptr));
+				  : consider_trade(them, second, first, p->id, random_adjust, by_attitude, false, true, &shortfall, &lasting, static_cast<int32_t*>(nullptr));
 	if (answer == answer_never || shortfall == 0) return false;
 	bool once = true, over_turns = true;
 	if (demanding)
@@ -1486,10 +1486,10 @@ bool make_up_deal(Player* p, TripleList* first, TripleList* second, int32_t othe
 	}
 	lump = 0;
 	if (once && !all_gold && !has_lump)
-		ai_add_gold(p, other, civ3::cast<int32_t*>(&lump), civ3::cast<int32_t*>(&sum), civ3::cast<int32_t*>(&limit), demanding, false);
+		ai_add_gold(p, other, &lump, &sum, &limit, demanding, false);
 	a_turn = 0;
 	if (over_turns && !all_gold && !has_a_turn)
-		ai_add_gold(p, other, civ3::cast<int32_t*>(&a_turn), civ3::cast<int32_t*>(&sum), civ3::cast<int32_t*>(&limit), demanding, true);
+		ai_add_gold(p, other, &a_turn, &sum, &limit, demanding, true);
 	if (demanding ? sum < most : sum > most) return false;
 	for (const int32_t good : {good_a, good_b})
 		if (good != -1) append(first, strategic(good) ? item_strategic : item_luxury, good, 0);
@@ -1621,7 +1621,7 @@ bool ai_offer_peace(Player* p, TripleList* ask, TripleList* give, int32_t q, boo
 	(*ours) = peace_value(p, q);
 	Player* them = civ3::player(q);
 	(*theirs) = peace_value(them, p->id);
-	City* capital{civ3::cast<City*>(civ3::the_city_list().object(them->capital))};
+	City* capital{static_cast<City*>(civ3::the_city_list().object(them->capital))};
 	bool captives = false;
 	const auto walk_captives = [&](auto&& each) {
 		Map* map = &civ3::the_map();

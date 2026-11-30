@@ -71,9 +71,9 @@ void civ3::ui::ui_styles_init() {
 	resources->frame_dark = 0x80002108;
 
 	// The popups' and lists' fonts.
-	civ3::ui::popup_set_default_fonts(civ3::cast<civ3::DrawingFont*>(slot(24)), slot(19), slot(20), slot(12));
-	civ3::ui::control_set_default_fonts(civ3::cast<civ3::DrawingFont*>(slot(24)), slot(19), slot(20));
-	civ3::ui::popup_set_heading_fonts(civ3::cast<civ3::DrawingFont*>(slot(22)), slot(15), slot(16));
+	civ3::ui::popup_set_default_fonts(slot(24), slot(19), slot(20), slot(12));
+	civ3::ui::control_set_default_fonts(slot(24), slot(19), slot(20));
+	civ3::ui::popup_set_heading_fonts(slot(22), slot(15), slot(16));
 	popup_text_flags()[0] = 0xf;
 	popup_text_flags()[1] = 4;
 	popup_defaults().button_setting_5fc.value = 0xd6;

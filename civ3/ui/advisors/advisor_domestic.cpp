@@ -126,7 +126,7 @@ bool may_mobilize() {
 Citizen* citizen_at(City* city, int32_t index) {
 	IdList* list = &city->citizens;
 	if (!list->slots || index > list->last) return nullptr;
-	return civ3::cast<Citizen*>(list->slots[index].object_address());
+	return static_cast<Citizen*>(list->slots[index].object_address());
 }
 
 void sound_if_on(const char* name) {
@@ -158,7 +158,7 @@ int32_t rate_at(int32_t x, int32_t pixels) {
 // The government's or mobilization's button pressed: its picture, its name and what it does.
 void press_button(Form* self, UiRect* box, char* text) {
 	const int32_t left = box->left, top = box->top;
-	civ3::engine::sprite_draw(civ3::cast<civ3::Sprite*>(static_cast<DomesticAdvisor*>(self)->button_art[2]), surface_of(self), static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
+	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(static_cast<DomesticAdvisor*>(self)->button_art[2]), surface_of(self), static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 	temp_clear();
 	if (text) temp_append_at(text);
 	draw_temp_at(surface_of(self), font(0xc), left + 7, top + 8);
@@ -292,7 +292,7 @@ int32_t domestic_advisor_key(Form* self, uint32_t, int32_t key) {
 
 void domestic_advisor_paint(Form* self) {
 	civ3::ui::domestic_advisor_list_cities(self);
-	engine::WindowSurface* own = civ3::cast<civ3::engine::WindowSurface*>(self->jgl_surface);
+	engine::WindowSurface* own = static_cast<civ3::engine::WindowSurface*>(self->jgl_surface);
 	civ3::engine::form_clear(self, own ? own->get_clear_colour() : 0xff);
 	domestic_advisor_draw_title(self);
 	domestic_advisor_draw_icons(self);
@@ -844,7 +844,7 @@ void domestic_advisor_draw_title(Form* self) {
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[23].ptr());
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
 	Surface* back = &advisor_background();
-	const uint32_t width = back->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
+	const uint32_t width = back->jgl_surface ? static_cast<civ3::engine::WindowSurface*>(back->jgl_surface)->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, surface, 0, 0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	Clip rect_storage{};
@@ -1004,7 +1004,7 @@ void domestic_advisor_draw_cities(Form* self) {
 		draw_temp_at(surface, build_font, x, top);
 		order->id = which;
 		order->type = kind;
-		const auto turns = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::order_turns(city, civ3::cast<CityOrder*>(order), true))); };
+		const auto turns = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::order_turns(city, static_cast<CityOrder*>(order), true))); };
 		temp_clear();
 		std::string text = label(21) + number(turns());
 		temp_append(" ");
@@ -1242,7 +1242,7 @@ void domestic_advisor_list_cities(Form* self) {
 	advisor->city_count = 0;
 	for (uint32_t k = 0; k < 512; ++k) advisor->city_ids[k] = -1;
 	for (int32_t k = 0; k <= the_city_list().last; ++k) {
-		City* city = civ3::cast<City*>(the_city_list().object(k));
+		City* city = static_cast<City*>(the_city_list().object(k));
 		if (!city || city->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player)) continue;
 		const int32_t n = advisor->city_count;
 		advisor->city_ids[n] = static_cast<int16_t>(k);

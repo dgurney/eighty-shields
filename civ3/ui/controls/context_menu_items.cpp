@@ -32,9 +32,9 @@ DrawingFont* menu_font() {
 }
 
 int32_t text_width(const char* text) {
-	return static_cast<int32_t>(civ3::engine::font_text_width(civ3::cast<civ3::DrawingFont*>(context_menu_font()), text));
+	return static_cast<int32_t>(civ3::engine::font_text_width(static_cast<civ3::DrawingFont*>(context_menu_font()), text));
 }
-int32_t text_width(int8_t* text) { return text_width(civ3::cast<const char*>(text)); }
+int32_t text_width(int8_t* text) { return text_width(reinterpret_cast<const char*>(text)); }
 
 int32_t gap_width() { return text_width(::source_literals::str_menu_gap.ptr()); }
 
@@ -227,7 +227,7 @@ void context_menu_measure_item(ContextMenu* self, int32_t index) {
 	int32_t before = 0;
 	if (item->flags & MenuItem::checked) before = check_box_marks()[2]->width;
 	if (item->flags & MenuItem::has_icon)
-		before += scale(civ3::cast<Sprite*>(item->icon)->trimmed_width, self->icon_scale_x, self->icon_scale);
+		before += scale(static_cast<Sprite*>(item->icon)->trimmed_width, self->icon_scale_x, self->icon_scale);
 	const int32_t old = self->text_width;
 	if (int8_t* const after = item->after_bar) {
 		// Measured twice where it is the widest, as the original does.
@@ -256,7 +256,7 @@ void context_menu_measure(ContextMenu* self, const char* text) {
 		if (bar != std::string_view::npos) {
 			const uint32_t length = static_cast<uint32_t>(bar);
 			const int32_t head =
-			    static_cast<int32_t>(civ3::engine::font_text_width_n(civ3::cast<civ3::DrawingFont*>(context_menu_font()), text, static_cast<int32_t>(length)));
+			    static_cast<int32_t>(civ3::engine::font_text_width_n(static_cast<civ3::DrawingFont*>(context_menu_font()), text, static_cast<int32_t>(length)));
 			const int32_t gap = gap_width();
 			return head + 2 * gap + text_width(text + static_cast<int32_t>(length) + 1);
 		}

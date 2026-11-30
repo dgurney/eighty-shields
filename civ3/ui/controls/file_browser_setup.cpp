@@ -196,7 +196,7 @@ bool file_browser_hides(FileBrowser* self, const char* name) {
 	const size_t dot = cstr::view(name).rfind('.');
 	if (dot == std::string_view::npos) return true;
 	for (int32_t k = 0; k < self->extension_count; ++k)
-		if (crt::same_ignoring_case(civ3::cast<char*>(name) + static_cast<int32_t>(dot), self->extension(k))) return false;
+		if (crt::same_ignoring_case((const_cast<char*>(name)) + static_cast<int32_t>(dot), self->extension(k))) return false;
 	return true;
 }
 

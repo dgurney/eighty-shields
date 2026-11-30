@@ -405,7 +405,7 @@ void ai_begin_turn(Player* p, TripleList* deal_a, TripleList* deal_b, Draw draw,
 						clear(to_a);
 						clear(to_b);
 						for (const auto& [from, to] : {std::pair{deal_a, to_a}, std::pair{deal_b, to_b}})
-							for (TripleNode* at = from->head; at; at = civ3::cast<TripleNode*>(at)->next) {
+							for (TripleNode* at = from->head; at; at = static_cast<TripleNode*>(at)->next) {
 								TripleNode* n(at);
 								triple_list::append(to, n->item[0], n->item[1], n->item[2]);
 							}

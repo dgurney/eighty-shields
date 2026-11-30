@@ -159,8 +159,6 @@ struct SpriteArray {
 	CIV3_FIELDS(count, first)
 
 	static const uint32_t header_size;
-	static SpriteArray* from_first(Sprite* sprite) { return civ3::containing<SpriteArray*>(sprite, header_size); }
-	Sprite* at(uint32_t i) const { return civ3::member_at<Sprite*>(*this, header_size + i * Sprite::size); }
 };
 inline constexpr uint32_t SpriteArray::header_size = offsetof(SpriteArray, first);
 // The original array starts at offset 4.

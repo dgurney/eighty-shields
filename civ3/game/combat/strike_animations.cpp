@@ -144,7 +144,7 @@ void update_strike_sight(Unit* u, int32_t x, int32_t y) {
 			Tile* t = map::tile(map, index(mx, my));
 			int32_t id = tile_units::get(list, static_cast<int32_t>(t->get_unit()), &next);
 			while (id != -1) {
-				Unit* other(civ3::cast<Unit*>(units->object(id)));
+				Unit* other(static_cast<Unit*>(units->object(id)));
 				if (other && other->owner == u->owner && other != u && can_see_tile(other, tx, ty)) return true;
 				const int32_t slot = next;
 				if (list->slots && slot >= 0 && slot <= list->last) {
@@ -311,7 +311,7 @@ void animate_sdi(Unit* u, int32_t x, int32_t y) {
 		effect->queued_kind = 6;
 		destination(a, x, approach_y(from_y, y - 2));
 		finish_motion(u);
-		civ3::engine::unit_type_art_stop_sound(civ3::cast<civ3::UnitTypeArt*>(a->info), 2, a);
+		civ3::engine::unit_type_art_stop_sound(static_cast<civ3::UnitTypeArt*>(a->info), 2, a);
 		a->queued_kind = 9;
 		destination(a, x, approach_y(from_y, y));
 		a->direction = 5;
@@ -609,7 +609,7 @@ void bombard_animation(Unit* u, int32_t x, int32_t y, bool hit) {
 	seen |= map::tile_at(x, y)->visible[2];
 	seen |= map::tile_at(x, y)->visible_by_recon;
 	if (!(seen & (1u << (static_cast<uint32_t>(civ3::player(screen)->id) & 31)))) return;
-	TileEffect* at(civ3::cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
+	TileEffect* at(static_cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
 	TileEffect* e = at;
 	if (e) civ3::engine::animation_construct(&e->animation);
 	const auto draw = [&] { return static_cast<int32_t>(civ3::crt::rand()); };
@@ -851,7 +851,7 @@ void animate_air_combat(Unit* u, int32_t x, int32_t y, Unit* interceptor, bool w
 	const auto north_south = [](int32_t d) { return d == 8 || d == 4; };
 	const auto quicken = [&](int32_t by) {
 		Unit* flier = north_south(theirs.direction) ? interceptor : north_south(mine.direction) ? u : nullptr;
-		if (flier && flier->animation.holds_art) civ3::cast<UnitTypeArt*>(flier->animation.info)->fast_speed += by;
+		if (flier && flier->animation.holds_art) static_cast<UnitTypeArt*>(flier->animation.info)->fast_speed += by;
 	};
 	quicken(10);
 	place(&u->animation, pixel(mine.x, 7), pixel(mine.y, 6));

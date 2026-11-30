@@ -510,7 +510,7 @@ void ai_move_terraformer(Unit* u) {
 		state(state_fortify);
 		return;
 	}
-	City* city{civ3::cast<City*>(the_city_list().object(u->ai_city))};
+	City* city{static_cast<City*>(the_city_list().object(u->ai_city))};
 	if (!city) {
 		city = (civ3::map::nearest_city(u->x, u->y, u->owner, int32_t{home}, -1, -1, nullptr));
 		if (!city) {
@@ -696,8 +696,8 @@ void ai_move_terraformer(Unit* u) {
 			const uint32_t theirs = other->owner;
 			if (civ3::player(u->owner)->at_war[static_cast<int32_t>(theirs)]) continue;
 			if (civ3::player(u->owner)->contact[static_cast<int32_t>(theirs)] & 0x20) continue;
-			City* a{civ3::cast<City*>(cities->object(civ3::player(static_cast<int32_t>(theirs))->capital))};
-			City* b{civ3::cast<City*>(cities->object(civ3::player(u->owner)->capital))};
+			City* a{static_cast<City*>(cities->object(civ3::player(static_cast<int32_t>(theirs))->capital))};
+			City* b{static_cast<City*>(cities->object(civ3::player(u->owner)->capital))};
 			if (trade_net::connected(net, b, a, -1)) continue;
 			if (players::route_workers_to_city_on(p, theirs, int32_t{home}) != 0) continue;
 			if (path(cx(), cy(), int32_t{other->x}, int32_t{other->y}, path_route, length) > 0 && (*length) < best)

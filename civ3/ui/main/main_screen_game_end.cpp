@@ -60,7 +60,7 @@ void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
 		civ3::engine::form_clear(form, 0x80000000u);
 	};
 	const auto fade = [&](uint32_t from, uint32_t to) {
-		if (civ3::SoundProxy* music = civ3::map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(from, to, 0x7d0);
+		if (civ3::SoundProxy* music = civ3::map_music()) static_cast<civ3::SoundPlaylist*>(music)->fade(from, to, 0x7d0);
 	};
 	civ3::engine::pump_messages_idle();
 	civ3::Form* form = static_cast<civ3::Form*>(screen);

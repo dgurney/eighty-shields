@@ -93,7 +93,7 @@ void draw_texts(B* self, UiRect* title) {
 	title->bottom = 0x2f;
 	set_temp(labels::replay_title);
 	engine::text_spread(temp_str().ptr(), 0x104, 0x20, 2);
-	engine::surface_draw_text_in_rect(surface, temp_str().ptr(), civ3::cast<Clip*>(title), length(temp_str().ptr()));
+	engine::surface_draw_text_in_rect(surface, temp_str().ptr(), static_cast<Clip*>(title), length(temp_str().ptr()));
 	set_font(surface, 0x12);
 	set_temp(labels::replay_date);
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
@@ -141,7 +141,7 @@ void draw_progress(B* self, UiRect* rest) {
 	find_turn(self);
 	VictoryStatus* status = &the_victory_status();
 	if (self->the_picker()->chosen != -1) status->page = self->the_picker()->chosen;
-	const int32_t turn = civ3::cast<ReplayTurn*>(self->turn)->turn;
+	const int32_t turn = static_cast<ReplayTurn*>(self->turn)->turn;
 	histograph_draw_graph(status, 0, turn > 0 ? turn : 0, static_cast<Surface*>(surface), graph_x, graph_y, graph_width, graph_height, true);
 	static_cast<::civ3::Window*>(self->events.window())->refresh();
 	Replay* log = the_replay();
@@ -210,7 +210,7 @@ void replay_screen_add_date(B* self) {
 		self->events.top = 0;
 		self->events.lines = 0;
 	}
-	const int32_t turn = civ3::cast<ReplayTurn*>(self->turn)->turn;
+	const int32_t turn = static_cast<ReplayTurn*>(self->turn)->turn;
 	Date date_storage;
 	Date* date = &date_storage;
 	date::set_turn(date, turn);
@@ -373,7 +373,7 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 		if (!remove) {
 			const int32_t row = self->rows;
 			self->rows = row + 1;
-			list_box_add(events, civ3::cast<const char*>(civ3::temp_str().ptr()), row, 0u);
+			list_box_add(events, static_cast<const char*>(civ3::temp_str().ptr()), row, 0u);
 		} else {
 			// The last row taken off: the rows' cursor put on it and its node
 			// taken out. The original inlines both, but calls the removal for

@@ -77,7 +77,7 @@ void turn_window_style(Form* child) { engine::surface_set_style0(child, 0x80007f
 std::pair<int32_t, int32_t> centred_block_corner() { return {left_margin(), top_margin()}; }
 
 void main_screen_init(MainScreen* self) {
-	self->scroll_speed = prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_scroll_speed.ptr()), 1, 0);
+	self->scroll_speed = prefs::read_int(::civ3::source_literals::str_scroll_speed.ptr(), 1, 0);
 	Window* absent(0);
 	engine::WindowFrameMetrics* no_frame(0);
 	Form* form = static_cast<Form*>(self);
@@ -94,7 +94,7 @@ void main_screen_init(MainScreen* self) {
 	turn_window_clear(child);
 	child->open(0);
 	turn_window_style(child);
-	animator_init(civ3::cast<Animator*>(self->animator));
+	animator_init(&self->animator);
 }
 
 void turn_window_restyle(MainScreen* self) {
@@ -118,7 +118,7 @@ void advisors_init(AdvisorsForm* self) {
 	for (uint32_t k = 0; k < 8; ++k) {
 		Form* screen(static_cast<Form*>(self->screens[k]));
 		if (!screen) continue;
-		engine::window_set_rect(screen, civ3::cast<UiRect*>(&self->area_left), static_cast<const char*>(nullptr), 0x1000000, self, nullptr, nullptr);
+		engine::window_set_rect(screen, reinterpret_cast<UiRect*>(&self->area_left), static_cast<const char*>(nullptr), 0x1000000, self, nullptr, nullptr);
 		screen->advisor_screen_made();
 	}
 	self->mood = 0;
@@ -228,7 +228,7 @@ void city_form_init(CityForm* self) {
 	self->art_era = -1;
 	engine::surface_init(surface, static_cast<uint32_t>(the_screen_width()), static_cast<uint32_t>(the_screen_height()), 0, 1, 0, 0);
 	char* const path =
-		paths::scenario_resolve(&the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_art_city_background.ptr()), true);
+		paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_art_city_background.ptr(), true);
 	char* const kept = self->paths[1].ptr();
 	// The background read anew where its path differs from the one kept,
 	// whose copy is the original's inlined strcpy.
@@ -239,8 +239,8 @@ void city_form_init(CityForm* self) {
 		// surface again before the width.
 		uint32_t width = 0, height = 0;
 		if (surface->jgl_surface) {
-			height = civ3::cast<::civ3::JglSurface*>(surface->jgl_surface)->get_height();
-			if (surface->jgl_surface) width = civ3::cast<::civ3::JglSurface*>(surface->jgl_surface)->get_width();
+			height = static_cast<::civ3::JglSurface*>(surface->jgl_surface)->get_height();
+			if (surface->jgl_surface) width = static_cast<::civ3::JglSurface*>(surface->jgl_surface)->get_width();
 		}
 		engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	}
@@ -250,7 +250,7 @@ void city_form_init(CityForm* self) {
 	city_form_place_boxes(self);
 	const auto [x, y] = city_form_background_corner(self);
 	Form* queue = &self->queue_window;
-	engine::window_set_rect(queue, civ3::cast<UiRect*>(self->queue_window_box), static_cast<const char*>(nullptr), 0xa0, self->window(), nullptr, nullptr);
+	engine::window_set_rect(queue, reinterpret_cast<UiRect*>(self->queue_window_box), static_cast<const char*>(nullptr), 0xa0, self->window(), nullptr, nullptr);
 	// The original passes the window's surface after a test of the window's
 	// address for null, which the global screen's never is.
 	engine::sprite_draw(&self->queue_box, queue, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
@@ -325,7 +325,7 @@ void diplomacy_form_init(DiplomacyForm* self) {
 	engine::surface_init(&self->leader_surface, 0xc8, 0xf0, 0, 1, 0, 0);
 	TextField* chat = &self->chat;
 	text_field_create(chat, 0x130, 0x188, 0x1a8, 0x18, static_cast<Window*>(self), 0);
-	text_field_set_text(chat, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
+	text_field_set_text(chat, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	text_field_set_limit(chat, 0x104);
 	Surface* chat_surface = chat;
 	chat->background = static_cast<int32_t>(0x80007fdb);
@@ -342,7 +342,7 @@ void diplomacy_form_init(DiplomacyForm* self) {
 	// original deletes the old ones, which its start-up never has.
 	const auto table = [&](auto& at, uint32_t count) {
 		if (at) crt::operator_delete(at);
-		at = civ3::cast<TradableItem*>(crt::operator_new(count * sizeof(TradableItem)));
+		at = static_cast<TradableItem*>(crt::operator_new(count * sizeof(TradableItem)));
 		// Each label's word -1, no label of the game's.
 		for (uint32_t k = 0; k < count; ++k)
 			at[k].label = TradableItem::generated_name();

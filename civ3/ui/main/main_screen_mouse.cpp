@@ -168,7 +168,7 @@ void main_screen_left_released(MainScreen* self, int32_t sx, int32_t sy) {
 	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
 	if (!self->current_unit_holder.current_unit) return;
 	civ3::the_animator().keep_cursor = 1;
-	if (civ3::units::can_perform_command(civ3::cast<civ3::Unit*>(self->current_unit_holder.current_unit), can_redraw))
+	if (civ3::units::can_perform_command(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), can_redraw))
 		civ3::the_animator().map_redraw = 1;
 	civ3::ui::main_screen_perform_action(self, m, tx, ty);
 }
@@ -396,7 +396,7 @@ void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy) {
 			const uint32_t recon = (tile_at_index(x, y))->visible_by_recon;
 			const uint32_t id = static_cast<uint32_t>(player(screen)->id);
 			if (((recon | d) | b | a) & 1u << (id & 31) || reveals_all())
-				civ3::ui::main_screen_other_unit(self, civ3::cast<civ3::Unit*>(self->clicked_unit), 0);
+				civ3::ui::main_screen_other_unit(self, static_cast<civ3::Unit*>(self->clicked_unit), 0);
 		}
 	}
 	self->clicked_box_part = no_box;
@@ -432,7 +432,7 @@ int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, City**
 	int32_t found = -1;
 	for (int32_t i = 0; i <= cities->last; ++i) {
 		City* at = nullptr;
-		if (cities->slots && i >= 0) at = civ3::cast<City*>(cities->slots[i].object_address());
+		if (cities->slots && i >= 0) at = static_cast<City*>(cities->slots[i].object_address());
 		(*city) = at;
 		if (!at) continue;
 		const auto city_x = [&] { return int32_t{(*(*city)).x}; };

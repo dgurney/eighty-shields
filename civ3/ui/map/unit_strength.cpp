@@ -98,7 +98,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	UiRect* bar = &bar_storage, *step = &step_storage;
 	IdList* units = &the_unit_list();
 	const auto army = [&] {
-		Unit* a(civ3::cast<Unit*>(units->object(self->container)));
+		Unit* a(static_cast<Unit*>(units->object(self->container)));
 		return a && units::has_ability(a, biq::UnitType::army) ? a : nullptr;
 	};
 	if (army()) return;
@@ -121,7 +121,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	// passed to, as the original reads them.
 	if (units::attack_strength(self) > 0 || units::defence_strength(self) > 0) {
 		the_jgl()->is_rgb565();
-		engine::surface_fill_rect(dest, civ3::cast<Clip*>(bar), black);
+		engine::surface_fill_rect(dest, static_cast<Clip*>(bar), black);
 		put_rect(step, bar->left, bar->top, bar->right, bar->bottom);
 		const int32_t damage = self->damage;
 		uint32_t fill = 3 * damage < most || damage == 0 ? colour(green)
@@ -130,7 +130,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 		if (most - damage <= 1) fill = colour(red);
 		for (int32_t n = hp_left < 0x14 ? hp_left : 0x14; n > 0; --n) {
 			step->top = step->bottom - per + 1;
-			engine::surface_fill_rect(dest, civ3::cast<Clip*>(step), fill);
+			engine::surface_fill_rect(dest, static_cast<Clip*>(step), fill);
 			step->bottom -= per;
 		}
 		int32_t bonus = 0;
@@ -162,7 +162,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	int32_t count = 1;
 	TileUnits* list = &the_tile_units();
 	for (int32_t slot = next; id != -1;) {
-		Unit* other(civ3::cast<Unit*>(units->object(id)));
+		Unit* other(static_cast<Unit*>(units->object(id)));
 		if (other && other != self && !main_screen_hides_unit(&civ3::the_main_screen(), other)) ++count;
 		if (list->slots && slot >= 0 && slot <= list->last) {
 			TileUnitSlot* s = &list->slots[slot];

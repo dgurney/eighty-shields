@@ -223,7 +223,7 @@ struct Click {
 
 	// An offer made, and put first or last on a list.
 	TripleNode* new_offer(int32_t kind, int32_t id, int32_t amount) const {
-		TripleNode* node = civ3::cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
+		TripleNode* node = static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
 		if (node) {
 			new (node) civ3::TripleNode;
 			node->item[0] = kind;
@@ -245,7 +245,7 @@ struct Click {
 		list->count += 1;
 	}
 	void put_last(TripleList* list, TripleNode* node) const {
-		if (TripleNode* tail = civ3::cast<TripleNode*>(list->tail)) {
+		if (TripleNode* tail = static_cast<TripleNode*>(list->tail)) {
 			tail->next = node;
 			node->prev = list->tail;
 		} else {
@@ -784,7 +784,7 @@ struct Click {
 		char* const text = civ3::temp_str().ptr(), *entered = snippet_state::entered_text()[0].ptr();
 		construct_game_popup(popup);
 		civ3::temp_str()[0] = 0;
-		crt::write_decimal(civ3::cast<char*>(digits.ptr()), 0);
+		crt::write_decimal(digits.ptr(), 0);
 		civ3::temp_str().append(digits.view());
 		static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, text, 0x44, 0);
 		Popup* p = static_cast<Popup*>(popup);
@@ -817,14 +817,14 @@ struct Click {
 		const TradableItem* items = self->items[k];
 		uint32_t j = 0;
 		for (int32_t shown = 0;; ++j) {
-			TradableItem* item = civ3::cast<TradableItem*>((items + static_cast<int32_t>(j)));
+			TradableItem* item = const_cast<TradableItem*>(items + static_cast<int32_t>(j));
 			const bool listed = ours ? item->ours && !(item->offered & DiplomacyForm::by_us)
 			                         : item->theirs && !(item->offered & DiplomacyForm::by_them);
 			if (!listed) continue;
 			if (shown == row - 1) break;
 			++shown;
 		}
-		TradableItem* item = civ3::cast<TradableItem*>((items + static_cast<int32_t>(j)));
+		TradableItem* item = const_cast<TradableItem*>(items + static_cast<int32_t>(j));
 		if (!(ours ? item->ours_tradable : item->theirs_tradable)) {
 			// Why a resource cannot be traded.
 			if (k == DiplomacyForm::strategic_resources || k == DiplomacyForm::luxuries)
@@ -1038,7 +1038,7 @@ struct Click {
 		for (int32_t k = ours_items; k > 0; --k) {
 			end_item(ours_item, other(), me());
 			const uint32_t kind = static_cast<uint32_t>(ours_item->item[0]), id = static_cast<uint32_t>(ours_item->item[1]), amount = static_cast<uint32_t>(ours_item->item[2]);
-			TripleNode* offer = civ3::cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
+			TripleNode* offer = static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
 			if (offer) offer = triple_list::construct_node(offer, static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
 			put_last(our_offers(), offer);
 			ours_item = players::remove_deal_node(player(civ3::screen_player()), other(), ours_item);

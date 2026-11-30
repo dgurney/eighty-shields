@@ -113,15 +113,13 @@ template <class T> struct ArtArray {
 	T first;
 	CIV3_FIELDS(count, first)
 	static constexpr uint32_t header_size = sizeof(int32_t) > alignof(T) ? sizeof(int32_t) : alignof(T);
-
-	static ArtArray* from_first(T* first) { return civ3::containing<ArtArray*>(first, header_size); }
 };
 
 template <class T, auto Construct, auto Destroy>
 T* make_art_array(int32_t count) {
 	void* const block = crt::operator_new(static_cast<uint32_t>(count) * T::size + ArtArray<T>::header_size);
 	if (!block) return nullptr;
-	ArtArray<T>* array = civ3::cast<ArtArray<T>*>(block);
+	ArtArray<T>* array = static_cast<ArtArray<T>*>(block);
 	array->count = count;
 	T* first = &array->first;
 	crt::eh_vector_constructor_iterator(first, T::size, count, code_of<Construct>(), code_of<Destroy>());
@@ -147,7 +145,7 @@ void startup_load_art() {
 	if (tables) crt::operator_delete(static_cast<void*>(tables));
 	tables = 0;
 	char* const path = paths::scenario_resolve(&the_scenario(), ::source_literals::str_explosion_palette.ptr(), true);
-	engine::shade_tables_make(reinterpret_cast<uint8_t**>(&tables), civ3::cast<const char*>(path));
+	engine::shade_tables_make(&tables, static_cast<const char*>(path));
 	controls_load_art();
 	cursors_load_art();
 }
@@ -275,7 +273,7 @@ void movement_leds_load() {
 void improvement_art_free() {
 	ImprovementArt*& records = the_improvement_art();
 	if (ImprovementArt* first = records; first) {
-		ArtArray<ImprovementArt>* array = ArtArray<ImprovementArt>::from_first(first);
+		crt::ArrayHeader* array = crt::array_header<ImprovementArt>(first);
 		crt::eh_vector_destructor_iterator(first, ImprovementArt::size, array->count, code_of<&improvement_art_destruct>());
 		crt::operator_delete(array);
 		records = 0;
@@ -301,7 +299,7 @@ void improvement_art_load(const char* file) {
 	const auto record = [&](int32_t k) -> auto& { return records[k]; };
 	const auto init = [&](int32_t kind, int32_t k, const char* at) {
 		if (crt::is_digit(static_cast<int8_t>(at[0]))) {
-			improvement_art_init(&record(k), kind, crt::read_decimal(civ3::cast<char*>(at)));
+			improvement_art_init(&record(k), kind, crt::read_decimal(const_cast<char*>(at)));
 			return line();
 		}
 		improvement_art_init(&record(k), kind, k);
@@ -312,8 +310,8 @@ void improvement_art_load(const char* file) {
 		const uint8_t first = static_cast<uint8_t>(source[0]);
 		const std::string_view text = first == '#' || !first ? cstr::view((::civ3::source_literals::str_none.ptr())) : cstr::view(source);
 		void* const copy = crt::operator_new(static_cast<uint32_t>(text.size()) + 1);
-		name = civ3::cast<char*>(copy);
-		cstr::copy((civ3::cast<char*>(copy)), text);
+		name = static_cast<char*>(copy);
+		cstr::copy((static_cast<char*>(copy)), text);
 	};
 	const auto names = [&](int32_t k, const char* first, int32_t n) {
 		const char* at = first;
@@ -328,9 +326,9 @@ void improvement_art_load(const char* file) {
 		key += scenario->buildings[k].civilopedia.view();
 		const char* const entry = temp(key);
 		char* const path = paths::scenario_resolve(scenario, name, true);
-		if (engine::text_reader_open(reader, civ3::cast<const char*>(path), entry)) {
+		if (engine::text_reader_open(reader, static_cast<const char*>(path), entry)) {
 			char* const list = paths::scenario_resolve(scenario, ::civ3::source_literals::str_pedia_icons.ptr(), true);
-			engine::text_param_string(0, civ3::cast<const char*>(list), -1, -1);
+			engine::text_param_string(0, static_cast<const char*>(list), -1, -1);
 			engine::text_param_string(1, entry, -1, -1);
 			error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 			improvement_art_init(&record(k), ImprovementArt::single, k);
@@ -371,8 +369,8 @@ void improvement_art_init(ImprovementArt* self, int32_t kind, int32_t number) {
 	self->number = number;
 	self->unknown_08 = -1;
 	const auto make = [&](uint32_t count) {
-		self->small = civ3::cast<char**>(crt::operator_new(count * sizeof(char*)));
-		self->large = civ3::cast<char**>(crt::operator_new(count * sizeof(char*)));
+		self->small = static_cast<char**>(crt::operator_new(count * sizeof(char*)));
+		self->large = static_cast<char**>(crt::operator_new(count * sizeof(char*)));
 	};
 	const auto clear = [&](uint32_t i) {
 		self->small[static_cast<int32_t>(i)] = nullptr;
@@ -431,7 +429,7 @@ void main_gui_load_art(MainGui* self) {
 		for (uint32_t k = 0; k < 26; ++k) self->labels[k][0] = 0;
 		engine::text_reader_init(reader, 0x104);
 		const auto section = [&]<size_t N>(const char* key, civ3::FixedString<0x104> (&output)[N]) {
-			if (engine::text_reader_open(reader, civ3::cast<const char*>(labels), key)) return;
+			if (engine::text_reader_open(reader, static_cast<const char*>(labels), key)) return;
 			for (uint32_t k = 0; k < N; ++k)
 				copy_art_line(output[k], engine::text_reader_read_line(reader));
 		};
@@ -463,7 +461,7 @@ void main_gui_load_art(MainGui* self) {
 	}
 	const auto boxes = ::source_literals::interface_box_files.ptr();
 	for (uint32_t k = 0; k < 6; ++k) {
-		if (!load(civ3::cast<const char*>((boxes + static_cast<int32_t>(k))), self->loaded_boxes[k])) continue;
+		if (!load(reinterpret_cast<const char*>((boxes + static_cast<int32_t>(k))), self->loaded_boxes[k])) continue;
 		const int32_t h = art.height(), w = art.width();
 		art.cut(&images[static_cast<int32_t>(MainGui::box_images + k)], 0, 0, w, h, 0);
 		art.release();

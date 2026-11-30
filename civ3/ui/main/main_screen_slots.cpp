@@ -36,7 +36,7 @@ namespace civ3::ui {
 namespace {
 
 RightClickScroll* right_click_scroll(ContextMenu* menu) {
-	return civ3::cast<RightClickScroll*>(&static_cast<RightClickMenu*>(menu)->first_visible);
+	return reinterpret_cast<RightClickScroll*>(&static_cast<RightClickMenu*>(menu)->first_visible);
 }
 
 } // namespace
@@ -70,7 +70,7 @@ uint32_t main_screen_record_size(DataIO* dataio) { return civ3::engine::dataio_r
 
 void main_screen_paint(MainScreen* self) {
 	// Its drawing is the animator's: the map drawn anew, but as the game quits.
-	if (!quit_game()) civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+	if (!quit_game()) self->animator.map_redraw = 1;
 }
 
 void main_screen_wheel(MainScreen* self, int32_t delta, int32_t, int32_t) {
@@ -129,7 +129,7 @@ void main_screen_toggle_zoom(MainScreen* self) {
 	}
 	uint8_t& zoomed = civ3::the_scenario().map_zoomed;
 	zoomed = !zoomed;
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_map_zoom.ptr()), zoomed ? 1 : 0, 0);
+	prefs::write_int(::civ3::source_literals::str_map_zoom.ptr(), zoomed ? 1 : 0, 0);
 	main_screen_center_on(self, x - 1, y - 1, 0, 1, uint8_t{0});
 }
 
@@ -198,7 +198,7 @@ void context_menu_split(ContextMenu* self, int32_t first, int32_t last, int32_t 
 	for (int32_t i = self->count - 1; i >= scroll->first + scroll->page; --i) context_menu_hide(self, i);
 	const char* const label = text_labels()[0xb98 / sizeof(uint32_t)];
 	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
-	context_menu_add_item(self, -2, civ3::cast<int8_t*>(text), false, nullptr);
+	context_menu_add_item(self, -2, reinterpret_cast<int8_t*>(text), false, nullptr);
 	context_menu_set_state(self, -2, &menu_scroll_arrows()[1]);
 }
 

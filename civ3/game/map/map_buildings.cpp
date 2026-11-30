@@ -99,8 +99,8 @@ void airbase_gone(int32_t& dx, int32_t& dy, MapBuilding* b, bool recompute) {
 // `construct`.
 template <auto construct>
 MapBuilding* insert(IdList* list, int32_t& id) {
-	return civ3::cast<MapBuilding*>(civ3::id_list::insert(list, id, [&]() -> void* {
-		MapBuilding* mem(civ3::cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
+	return static_cast<MapBuilding*>(civ3::id_list::insert(list, id, [&]() -> void* {
+		MapBuilding* mem(static_cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
 		return mem ? construct(mem) : nullptr;
 	}));
 }
@@ -160,8 +160,8 @@ MapBuilding* add_colony(Player* p, int32_t x, int32_t y, int32_t id, bool recomp
 	Map* map = &the_map();
 	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 	if (tile::has_colony(map::tile(map, index))) return nullptr;
-	MapBuilding* obj = civ3::cast<MapBuilding*>(id_list::insert(&civ3::the_colony_list(), id, [&]() -> void* {
-		MapBuilding* mem(civ3::cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
+	MapBuilding* obj = static_cast<MapBuilding*>(id_list::insert(&civ3::the_colony_list(), id, [&]() -> void* {
+		MapBuilding* mem(static_cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
 		return mem ? civ3::game::colony_construct(mem) : nullptr;
 	}));
 	if (!obj) return nullptr;
@@ -438,7 +438,7 @@ namespace {
 // overlay.
 MapBuilding* building_at(int32_t x, int32_t y, IdList* list) {
 	const auto id = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_building());
-	return civ3::cast<MapBuilding*>(list->object(id));
+	return static_cast<MapBuilding*>(list->object(id));
 }
 
 } // namespace
@@ -449,8 +449,8 @@ MapBuilding* building_at(int32_t x, int32_t y, IdList* list) {
 // tile, and placed. The list's calls are 0x1c below the entry esp.
 MapBuilding* add_victory_location(Map*, int32_t x, int32_t y, int32_t id) {
 	IdList* list = &the_victory_location_list();
-	MapBuilding* obj = civ3::cast<MapBuilding*>(id_list::insert(list, id, [&]() -> void* {
-		MapBuilding* mem(civ3::cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
+	MapBuilding* obj = static_cast<MapBuilding*>(id_list::insert(list, id, [&]() -> void* {
+		MapBuilding* mem(static_cast<MapBuilding*>(civ3::crt::operator_new(sizeof(civ3::MapBuilding))));
 		if (!mem) return nullptr;
 		return game::victory_location_construct(mem);
 	}));

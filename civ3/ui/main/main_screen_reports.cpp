@@ -118,7 +118,7 @@ void main_screen_other_unit(MainScreen* self, Unit* u, uint8_t no_ask) {
 		civ3::GamePopup popup_storage{};
 		Popup* popup = &popup_storage;
 		construct_game_popup(static_cast<GamePopup*>(popup));
-		engine::text_param_string(0, civ3::cast<const char*>(players::civ_adjective(player(u->owner))), -1, -1);
+		engine::text_param_string(0, static_cast<const char*>(players::civ_adjective(player(u->owner))), -1, -1);
 		char* const type = civ3::the_scenario().unit_types[u->type].name.ptr();
 		civ3::engine::text_param_string(1, type, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_enemy_unit_doubleclick.ptr(), none, 0, 0, 0);
@@ -151,7 +151,7 @@ void main_screen_name_unit(MainScreen*, Unit* u, uint8_t leader) {
 	popup->set_script_text(civ3::script_path().ptr(), key, 0x38, offered.ptr(), 0x44, 0);
 	if (!static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 		if (civ3::net::is_multiplayer()) {
-			net::send_unit_name(&the_mp_object(), u->id, civ3::cast<const char*>(snippet_state::entered_text()[0].ptr()));
+			net::send_unit_name(&the_mp_object(), u->id, static_cast<const char*>(snippet_state::entered_text()[0].ptr()));
 		} else {
 			u->name.assign(snippet_state::entered_text()[0].view());
 		}
@@ -191,7 +191,7 @@ void main_screen_needs_improvement(MainScreen* self, City* city, int32_t buildin
 	text(2, buildings[building].name.ptr());
 	if (order_type == City::improvement) text(3, buildings[order].name.ptr());
 	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types[order].name.ptr());
-	popup->set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
+	popup->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
 	switch (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 	case 0: cities::set_production(city, int32_t{City::improvement}, building, 1u); break;
 	case 1: cities::queue_add(city, int32_t{City::improvement}, building, 0, true); break;

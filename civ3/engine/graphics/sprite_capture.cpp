@@ -131,7 +131,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 		to += cut_width;
 	}
 	JglPalette* palette = jgl->get_palette();
-	const uint32_t loaded = drawing_sprite(sprite)->create(civ3::cast<const uint8_t*>(buffer), cut_width, cut_height, 8, a.flags, palette);
+	const uint32_t loaded = drawing_sprite(sprite)->create(static_cast<const uint8_t*>(buffer), cut_width, cut_height, 8, a.flags, palette);
 	if (loaded) {
 		// The copy's block stays, as the original leaves it.
 		civ3::engine::sprite_release(sprite);

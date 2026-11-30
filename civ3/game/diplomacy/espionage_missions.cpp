@@ -85,7 +85,7 @@ constexpr uint32_t relation_spies_caught = 4;
 // The kinds of espionage object.
 constexpr int32_t kind_diplomat = 1, kind_spy = 2;
 
-City* city_at(int32_t id) { return civ3::cast<City*>(civ3::the_city_list().object(id)); }
+City* city_at(int32_t id) { return static_cast<City*>(civ3::the_city_list().object(id)); }
 int32_t capital(int32_t q) { return civ3::player(q)->capital; }
 // Whether player q's government is immune to a mission.
 bool immune(int32_t q, int32_t m) {
@@ -121,7 +121,7 @@ void choice_text(Espionage* e, char* name, int32_t m, int32_t city) {
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
 	civ3::FixedString<16> digits{};
-	civ3::crt::write_decimal(civ3::cast<char*>(digits.ptr()), civ3::espionage::cost(e, m, city));
+	civ3::crt::write_decimal(digits.ptr(), civ3::espionage::cost(e, m, city));
 	civ3::temp_append(digits.ptr());
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::gold / sizeof(uint32_t)]));
@@ -287,7 +287,7 @@ int32_t choose_level(Espionage* e, int32_t m, int32_t city, int32_t* cost, int32
 	int32_t level = ai_level;
 	if (civ3::game::player_is_human(civ3::player(e->owner)->id)) {
 		if (choice) {
-			level = civ3::cast<EspionageChoice*>(choice)->level;
+			level = static_cast<EspionageChoice*>(choice)->level;
 			if (level < 0) return level;
 		} else {
 			if (e->owner != civ3::game::the_interface().screen_player()) return -1;
@@ -384,7 +384,7 @@ bool start_investigation(Espionage* e, int32_t target, EspionageChoice* choice) 
 	bool chose = true;
 	if (e->owner == civ3::game::the_interface().screen_player()) {
 		if (choice) {
-			id = civ3::cast<EspionageChoice*>(choice)->city;
+			id = static_cast<EspionageChoice*>(choice)->city;
 		} else {
 			id = choose_city(e, target, mission::investigate_city, true, false, ::source_literals::str_espionage_start_investigation.ptr(), ::source_literals::str_espionage_investigation_immune.ptr(), chose);
 		}
@@ -421,7 +421,7 @@ bool start_propaganda(Espionage* e, int32_t target, EspionageChoice* choice) {
 	} else {
 		if (e->owner != civ3::game::the_interface().screen_player()) return false;
 		if (choice) {
-			id = civ3::cast<EspionageChoice*>(choice)->city;
+			id = static_cast<EspionageChoice*>(choice)->city;
 		} else {
 			bool found;
 			id = choose_city(e, target, mission::propaganda, true, true, ::source_literals::str_espionage_start_propaganda.ptr(), ::source_literals::str_espionage_propaganda_immune.ptr(), found);
@@ -441,7 +441,7 @@ bool start_sabotage(Espionage* e, int32_t target, EspionageChoice* choice) {
 	bool chose = true;
 	if (e->owner == civ3::game::the_interface().screen_player()) {
 		if (choice)
-			id = civ3::cast<EspionageChoice*>(choice)->city;
+			id = static_cast<EspionageChoice*>(choice)->city;
 		else
 			id = choose_city(e, target, mission::sabotage_production, false, false, ::source_literals::str_espionage_start_sabotage.ptr(), ::source_literals::str_espionage_sabotage_immune.ptr(), chose);
 		if (!chose) return false;
@@ -472,7 +472,7 @@ bool start_exposure(Espionage* e, int32_t target, EspionageChoice* choice) {
 			if (!(civ3::player(e->owner)->contact[j] & 1)) continue;
 			if (civ3::scenario::government(q->government)->immune_to == mission::expose_spy) continue;
 			++count;
-			popup.add_choice(civ3::cast<const char*>(players::civ_formal_name(q)), j);
+			popup.add_choice(static_cast<const char*>(players::civ_formal_name(q)), j);
 		}
 		if (count == 0) {
 			civ3::game::Popup form(civ3::game::PopupKind::shared);

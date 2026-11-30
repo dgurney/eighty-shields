@@ -98,9 +98,9 @@ int32_t room(Unit* t) {
 
 // The game's temporary string, appended to as the original inlines strcat.
 void append(const char* s) {
-	uint8_t* end = civ3::cast<uint8_t*>(civ3::temp_str().ptr());
+	uint8_t* end = reinterpret_cast<uint8_t*>(civ3::temp_str().ptr());
 	while ((*end)) end += 1;
-	const uint8_t* from = civ3::cast<const uint8_t*>(s);
+	const uint8_t* from = reinterpret_cast<const uint8_t*>(s);
 	uint8_t b;
 	do {
 		b = (*from);
@@ -140,7 +140,7 @@ int32_t carried_count(Unit* u) {
 }
 
 int32_t holders_at(Unit* u, TileHolders* out, int32_t x, int32_t y) {
-	TileHolders* h = civ3::cast<TileHolders*>(out);
+	TileHolders* h = static_cast<TileHolders*>(out);
 	h->x = x;
 	h->y = y;
 	h->occupier = -1;
@@ -304,11 +304,11 @@ int32_t can_move_to_adjacent_tile(Unit* u, int32_t direction, bool amphibious_at
 		if (walk) {
 			IdList* units = &the_unit_list();
 			const auto next = [&](int32_t slot) {
-				return tile_units::get(&the_tile_units(), slot, civ3::cast<int32_t*>(&flag_slot));
+				return tile_units::get(&the_tile_units(), slot, &flag_slot);
 			};
 			for (auto slot = civ3::map::first_unit_at(found->x, found->y, &flag_slot);
 			     slot != -1; slot = next(static_cast<int32_t>(flag_slot))) {
-				Unit* v{civ3::cast<Unit*>((id_list::object(units, slot)))};
+				Unit* v{static_cast<Unit*>((id_list::object(units, slot)))};
 				if (v && v->owner != owner && defence_of(v) > 0) return 6;
 			}
 		}
@@ -365,7 +365,7 @@ int32_t can_teleport_to(Unit* u, int32_t x, int32_t y) {
 			IdList* units = &the_unit_list();
 			const Stack s{&y_slot};
 			for (int32_t slot = s.first(map::tile_at(h->x, h->y)); slot != -1; slot = s.after()) {
-				Unit* v{civ3::cast<Unit*>((id_list::object(units, slot)))};
+				Unit* v{static_cast<Unit*>((id_list::object(units, slot)))};
 				if (v && v->owner != owner && defence_of(v) > 0) return 6;
 			}
 		}
@@ -408,7 +408,7 @@ bool can_load(Unit* t, Unit* p) {
 		IdList* units = &the_unit_list();
 		for (auto slot = civ3::map::first_unit_at(p->x, p->y, &p_slot);
 		     slot != -1; slot = tile_units::get(&the_tile_units(), p_slot, &p_slot)) {
-			Unit* v{civ3::cast<Unit*>((id_list::object(units, slot)))};
+			Unit* v{static_cast<Unit*>((id_list::object(units, slot)))};
 			if (v && v->container == p->id) n += 1 + static_cast<uint32_t>(carried_count(v));
 		}
 		if (left < static_cast<int32_t>(n + 1)) return false;
@@ -466,8 +466,8 @@ Unit* select_transport(Unit* u, int32_t x, int32_t y, bool ask) {
 				append(::civ3::source_literals::str_space.ptr());
 				int32_t left = room(v);
 				left = left >= 0 ? room(v) : 0;
-				civ3::crt::write_decimal(civ3::cast<char*>(&number), left);
-				append(civ3::cast<const char*>(&number));
+				civ3::crt::write_decimal(reinterpret_cast<char*>(&number), left);
+				append(reinterpret_cast<const char*>(&number));
 				append(::civ3::source_literals::str_close_paren.ptr());
 				popup.add_choice(civ3::temp_str().ptr(), v->id);
 			}

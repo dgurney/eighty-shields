@@ -100,7 +100,7 @@ bool obsolete(City* city, int32_t b) {
 
 // A citizen of the city's list by its slot, as the original inlines the
 // lookup: none without slots, outside them or in an empty one.
-Citizen* citizen_at(City* city, int32_t i) { return civ3::cast<Citizen*>(city->citizens.object(i)); }
+Citizen* citizen_at(City* city, int32_t i) { return static_cast<Citizen*>(city->citizens.object(i)); }
 
 // The original's comparison of two cities' distances to the capital, inlined
 // in corrupted_yield's loop over the owner's cities: `other` is nearer by the
@@ -174,7 +174,7 @@ void recompute_yields_and_happiness(City* city) {
 		const int32_t size = city->population.size;
 		int32_t resisting = 0;
 		for (int32_t i = 0; i <= city->citizens.last; ++i) {
-			Citizen* z(civ3::cast<Citizen*>(id_list::object(&city->citizens, i)));
+			Citizen* z(static_cast<Citizen*>(id_list::object(&city->citizens, i)));
 			if (z && z->status != 0) ++resisting;
 		}
 		city->yields[City::food_eaten] = (size - resisting) * civ3::the_scenario().rules.food_per_citizen;
@@ -441,7 +441,7 @@ int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
 	}
 	const int32_t capital_id = civ3::player(city->owner)->capital;
 	if (capital_id == -1 ||
-	    !trade_net::connected(&civ3::the_trade_net(), city, civ3::cast<City*>(id_list::object(&the_city_list(), capital_id)), static_cast<int32_t>(city->owner)))
+	    !trade_net::connected(&civ3::the_trade_net(), city, static_cast<City*>(id_list::object(&the_city_list(), capital_id)), static_cast<int32_t>(city->owner)))
 		share = (share * 5) / 4;
 	const int32_t most = (map->height + map->width) / 4;
 	if (most < 2 || share < 2) share = 2;

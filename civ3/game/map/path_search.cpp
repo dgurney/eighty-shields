@@ -172,7 +172,7 @@ int32_t movement_cost(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 	if (static_cast<int32_t>(static_cast<uint32_t>(dx) + static_cast<uint32_t>(dy)) / 2 != 1) return -1;
 	Tile* here = map::tile(map, from), *there = map::tile(map, to);
 	const auto rate = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().rules.road_movement_rate));
-	const auto step_of = [&](int32_t i) { return civ3::cast<PathStep*>((steps + i)); };
+	const auto step_of = [&](int32_t i) { return (steps + i); };
 	// Whether a human player's unit acts as the player sees it: one not
 	// automated.
 	const auto by_sight = [&] { return is_human(u->owner) && !u->automated; };
@@ -398,9 +398,9 @@ int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 	PathStep* steps_at = kept ? net->kept_steps : net->steps;
 	PathStep* frontier_at = kept ? net->kept_frontier : net->frontier;
 	int32_t& free = kept ? net->kept_count : net->count;
-	const auto step = [&](uint32_t i) { return civ3::cast<PathStep*>((steps_at + static_cast<int32_t>(i))); };
+	const auto step = [&](uint32_t i) { return (steps_at + static_cast<int32_t>(i)); };
 	const auto item = [&](uint32_t i) {
-		return civ3::cast<PathStep*>((frontier_at + static_cast<int32_t>(i)));
+		return frontier_at + static_cast<int32_t>(i);
 	};
 	const auto copy = [](PathStep* dst, PathStep* src) {
 		dst->flags = src->flags;
@@ -474,7 +474,7 @@ int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 			PathStep* next = step(static_cast<uint32_t>(there));
 			if (next->flags & PathStep::reached) continue;
 			if (roads && (next->flags & PathStep::in_frontier)) continue;
-			const int32_t cost = movement_cost(net, cx, cy, nx, ny, u, player, flags, direction, civ3::cast<PathStep*>(steps_at));
+			const int32_t cost = movement_cost(net, cx, cy, nx, ny, u, player, flags, direction, static_cast<PathStep*>(steps_at));
 			if (cost < 0) continue;
 			int32_t moves = 0;
 			if (u) {

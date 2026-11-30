@@ -224,7 +224,7 @@ void loaded_texts() {
 	const auto add_name = [&]<auto Name>(uint32_t slot) {
 		civ3::Player* p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
 		char* const name = Name(p);
-		civ3::engine::text_param_string(slot, civ3::cast<const char*>(name), -1, -1);
+		civ3::engine::text_param_string(slot, static_cast<const char*>(name), -1, -1);
 	};
 	add_name.template operator()<civ3::players::leader_title>(1);
 	add_name.template operator()<civ3::players::leader_name>(2);
@@ -297,7 +297,7 @@ int32_t civ3::save::load_game_dialog(char* path) {
 	if (civ3::net::is_multiplayer() && (!civ3::net::is_multiplayer_host() || given())) put(chosen, text(path));
 	if (civ3::net::is_multiplayer() && civ3::net::is_multiplayer_host()) {
 		put(path, text(chosen));
-		put(civ3::cast<char*>(civ3::mp_setup::the_mp_setup().load_path.ptr()), text(path));
+		put(civ3::mp_setup::the_mp_setup().load_path.ptr(), text(path));
 	}
 	the_ui().progress_begin(load_steps);
 	const int32_t r = load_game(chosen);

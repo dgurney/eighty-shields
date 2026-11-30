@@ -30,7 +30,7 @@ TradableItem* items_of(DiplomacyForm* f, int32_t category) {
 
 // An item's marks of the sides that offer it (TradableItem::offered).
 uint32_t& offered(TradableItem* items, int32_t sub) {
-	return civ3::cast<TradableItem*>((items + sub))->offered;
+	return (items + sub)->offered;
 }
 
 bool same(TripleNode* n, int32_t category, int32_t sub, int32_t amount) {
@@ -55,14 +55,14 @@ void unlink(TripleList* l, TripleNode* n) {
 	TripleNode* prev = n->prev, *next = n->next;
 	if (prev) {
 		if (next) {
-			civ3::cast<TripleNode*>(prev)->next = next;
-			civ3::cast<TripleNode*>(next)->prev = prev;
+			static_cast<TripleNode*>(prev)->next = next;
+			static_cast<TripleNode*>(next)->prev = prev;
 		} else {
-			civ3::cast<TripleNode*>(prev)->next = nullptr;
+			static_cast<TripleNode*>(prev)->next = nullptr;
 			l->tail = prev;
 		}
 	} else if (next) {
-		civ3::cast<TripleNode*>(next)->prev = nullptr;
+		static_cast<TripleNode*>(next)->prev = nullptr;
 		l->head = next;
 	} else {
 		l->tail = 0;
@@ -83,8 +83,8 @@ void remove_node(TripleList* l, TripleNode* n) {
 // The list's nodes deleted and the list emptied.
 void empty(TripleList* l) {
 	for (TripleNode* n = l->head; n;) {
-		TripleNode* next = civ3::cast<TripleNode*>(n)->next;
-		delete_node(civ3::cast<TripleNode*>(n));
+		TripleNode* next = static_cast<TripleNode*>(n)->next;
+		delete_node(static_cast<TripleNode*>(n));
 		n = next;
 	}
 	l->head = 0;

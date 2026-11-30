@@ -33,7 +33,7 @@ CIV3_GLOBAL(picker_field_defaults, picker_field_defaults, Sprite*[3]);
 CIV3_GLOBAL(picker_button_defaults, picker_button_defaults, Sprite*[3]);
 
 SpritePointers sprites_at(Sprite** sprites) {
-	return civ3::cast<Sprite**>(sprites);
+	return static_cast<Sprite**>(sprites);
 }
 
 NameList* rows(Picker* p) {
@@ -125,7 +125,7 @@ const char* civ3::ui::picker_selected_text(civ3::Picker* p) {
 		}
 	}
 	NameItem* item = list->first ? list->current() : nullptr;
-	return civ3::cast<const char*>(item->name);
+	return reinterpret_cast<const char*>(item->name);
 }
 // The name of the row of `id` in its list (snippet_picker_text, the
 // text snippets' choice of a picker's), the list's cursor left on it; 0
@@ -138,7 +138,7 @@ const char* civ3::ui::snippet_picker_text(Picker* picker, int32_t id) {
 	list->cursor = list->first;
 	for (int32_t k = 0; k < list->count; ++k) {
 		NameNode* node = list->at_cursor();
-		if (node->id == id) return civ3::cast<const char*>(list->current()->name);
+		if (node->id == id) return reinterpret_cast<const char*>(list->current()->name);
 		list->index += 1;
 		list->cursor = node->next;
 	}
@@ -163,7 +163,7 @@ uint32_t* civ3::ui::combo_set_topbar(Sprite** sprites) {
 	SpritePointers defaults = picker_field_defaults();
 	copy_sprites(defaults, sprites_at(sprites));
 	// The original returns the position after the three copied sprite pointers.
-	return civ3::cast<uint32_t*>(defaults + sprite_count);
+	return reinterpret_cast<uint32_t*>(defaults + sprite_count);
 }
 uint32_t civ3::ui::combo_free_topbar() {
 	free_defaults(picker_field_defaults());
@@ -173,7 +173,7 @@ uint32_t* civ3::ui::combo_set_buttons(Sprite** sprites) {
 	SpritePointers defaults = picker_button_defaults();
 	copy_sprites(defaults, sprites_at(sprites));
 	// The original returns the position after the three copied sprite pointers.
-	return civ3::cast<uint32_t*>(defaults + sprite_count);
+	return reinterpret_cast<uint32_t*>(defaults + sprite_count);
 }
 uint32_t civ3::ui::combo_free_buttons() {
 	free_defaults(picker_button_defaults());
@@ -275,7 +275,7 @@ void seek(NameList* list, int32_t id) {
 uint32_t destruct_picker_popup(PickerPopup* self) {
 	using namespace civ3::ui;
 	self->picker = 0;
-	popup_destruct(civ3::cast<GamePopup*>(&*self));
+	popup_destruct(reinterpret_cast<GamePopup*>(&*self));
 	return 0;
 }
 
@@ -323,8 +323,8 @@ uint32_t civ3::ui::picker_draw_field(civ3::Picker* p) {
 	if (!p->field_sprites[0]) copy_sprites(p->field_sprites, picker_field_defaults());
 	Surface* surface = field_surface(p);
 	Palette* palette(0);
-	engine::sprite_draw(civ3::cast<Sprite*>(p->field_sprites[0]), surface, 0, 0, palette);
-	const int32_t ends = civ3::cast<Sprite*>(p->field_sprites[2])->width + civ3::cast<Sprite*>(p->field_sprites[0])->width;
+	engine::sprite_draw(static_cast<Sprite*>(p->field_sprites[0]), surface, 0, 0, palette);
+	const int32_t ends = static_cast<Sprite*>(p->field_sprites[2])->width + static_cast<Sprite*>(p->field_sprites[0])->width;
 	if (surface_width(surface) > ends) {
 		Sprite* middle(p->field_sprites[1]);
 		const int32_t height = middle->height;
@@ -339,7 +339,7 @@ uint32_t civ3::ui::picker_draw_field(civ3::Picker* p) {
 // (slot 0xc) to its width by the left end's height, then drawn.
 uint32_t civ3::ui::picker_set_field_sprites(Picker* p, Sprite** sprites) {
 	copy_sprites(p->field_sprites, sprites_at(sprites));
-	const int32_t height = civ3::cast<Sprite*>(p->field_sprites[0])->height;
+	const int32_t height = static_cast<Sprite*>(p->field_sprites[0])->height;
 	const int32_t width = surface_width(field_surface(p));
 	p->field.resize(width, height, 0, 0);
 	return picker_draw_field(p);

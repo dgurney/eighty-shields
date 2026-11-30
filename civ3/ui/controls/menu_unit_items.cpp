@@ -33,7 +33,7 @@ namespace civ3::ui {
 namespace {
 
 // The unit's army or transport, by the unit list's look-up, or none.
-Unit* container_of(Unit* u) { return civ3::cast<Unit*>(the_unit_list().object(u->container)); }
+Unit* container_of(Unit* u) { return static_cast<Unit*>(the_unit_list().object(u->container)); }
 
 char* name_of(Unit* u) { return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr(); }
 
@@ -199,7 +199,7 @@ MenuUnitItems* menu_unit_items_construct(MenuUnitItems* self) {
 	self->first = nullptr;
 	self->last = nullptr;
 	self->end = nullptr;
-	MenuUnitItem* room = civ3::cast<MenuUnitItem*>(crt::operator_new(n * MenuUnitItem::size));
+	MenuUnitItem* room = static_cast<MenuUnitItem*>(crt::operator_new(n * MenuUnitItem::size));
 	for (uint32_t k = 0; k < n; ++k) {
 		MenuUnitItem* item((room + static_cast<int32_t>(k)));
 		item->unit = nullptr;
@@ -229,7 +229,7 @@ uint32_t menu_unit_items_destroy() {
 MenuUnitItem* menu_unit_items_erase(MenuUnitItems* self, MenuUnitItem* from, MenuUnitItem* to) {
 	MenuUnitItem* at = from;
 	for (MenuUnitItem* k = to; k != self->last; k = (k + 1), at = (at + 1))
-		copy_item(civ3::cast<MenuUnitItem*>(at), civ3::cast<MenuUnitItem*>(k));
+		copy_item(static_cast<MenuUnitItem*>(at), static_cast<MenuUnitItem*>(k));
 	self->last = at;
 	return from;
 }
@@ -246,10 +246,10 @@ void menu_unit_items_resize(MenuUnitItems* self, uint32_t n, MenuUnitItem* value
 		// Grown to its size plus the larger of its size and the items added.
 		const uint32_t grown = size + (self->first && size > more ? size : more);
 		MenuUnitItem* room =
-			civ3::cast<MenuUnitItem*>(crt::operator_new(static_cast<int32_t>(grown) < 0 ? 0 : grown * MenuUnitItem::size));
+			static_cast<MenuUnitItem*>(crt::operator_new(static_cast<int32_t>(grown) < 0 ? 0 : grown * MenuUnitItem::size));
 		at = room;
 		for (MenuUnitItem* k = self->first; k != self->last; k = (k + 1), at = (at + 1)) {
-			copy_item(civ3::cast<MenuUnitItem*>(at), civ3::cast<MenuUnitItem*>(k));
+			copy_item(static_cast<MenuUnitItem*>(at), static_cast<MenuUnitItem*>(k));
 
 		}
 		crt::operator_delete(self->first);
@@ -257,7 +257,7 @@ void menu_unit_items_resize(MenuUnitItems* self, uint32_t n, MenuUnitItem* value
 		self->end = (room + static_cast<int32_t>(grown));
 	}
 	for (uint32_t k = 0; k < more; ++k, at = (at + 1)) {
-		copy_item(civ3::cast<MenuUnitItem*>(at), value);
+		copy_item(static_cast<MenuUnitItem*>(at), value);
 
 	}
 	self->last = at;
@@ -274,7 +274,7 @@ void menu_unit_item_write_text(MenuUnitItem* self) {
 	// their depths in it, which change as it pushes and pops ebp.
 	char* const digits = digits_storage.ptr();
 	const auto number = [&](int32_t v) {
-		crt::write_decimal(civ3::cast<char*>(digits), v);
+		crt::write_decimal(static_cast<char*>(digits), v);
 		append(digits);
 	};
 	civ3::temp_str()[0] = 0;

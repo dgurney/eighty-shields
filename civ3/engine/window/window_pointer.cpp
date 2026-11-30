@@ -181,13 +181,13 @@ Window* window_hit_test(Window* w, int32_t* px, int32_t* py) {
 		return empty;
 	};
 	if (!(w->style & Window::child)) {
-		if (!ui::rect_contains(x(), y(), civ3::cast<UiRect*>(&w->area_left))) return restore();
+		if (!ui::rect_contains(x(), y(), reinterpret_cast<UiRect*>(&w->area_left))) return restore();
 		move(w->area_left, w->area_top);
 	} else {
-		if (!ui::rect_contains(x(), y(), civ3::cast<UiRect*>(&w->left))) return restore();
+		if (!ui::rect_contains(x(), y(), reinterpret_cast<UiRect*>(&w->left))) return restore();
 		move(w->left, w->top);
 		if (Window* r = over(true)) return r;
-		if (!ui::rect_contains(x(), y(), civ3::cast<UiRect*>(&w->area_left))) {
+		if (!ui::rect_contains(x(), y(), reinterpret_cast<UiRect*>(&w->area_left))) {
 			if (w->has_drawing_surface() && (w->flags & 0x10000000)) {
 				const int32_t top = (w->flags & titled) && !(w->flags & untitled) ? w->frame_width : w->frame_top;
 				const int32_t bottom = w->frame_bottom == -1 ? w->frame_top : w->frame_bottom;
@@ -319,7 +319,7 @@ void window_cursor_update(Window* window, uint32_t present, int32_t x, int32_t y
 			}
 		}
 		window_cursor_sprite() = nullptr;
-		if (CursorHandle* cursor = civ3::cast<CursorHandle*>(w->cursor_214); cursor && cursor->handle) {
+		if (CursorHandle* cursor = static_cast<CursorHandle*>(w->cursor_214); cursor && cursor->handle) {
 			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(cursor->handle));
 			return;
 		}

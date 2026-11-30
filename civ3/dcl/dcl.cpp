@@ -335,7 +335,7 @@ uint32_t find_rep(ImplodeWork* w, uint32_t input) {
 void flush_buf(ImplodeWork* w) {
 	uint32_t count{};
 	count = 0x800;
-	w->write_buf(w->out_buf, civ3::cast<const uint32_t*>(&count), w->param);
+	w->write_buf(w->out_buf, static_cast<const uint32_t*>(&count), w->param);
 	const uint32_t bytes = w->out_bytes - 0x800;
 	const uint8_t first = w->out_buf[0x800];
 	const uint8_t partial = w->out_buf[0x800 + bytes];
@@ -394,7 +394,7 @@ void write_cmp_data(ImplodeWork* w) {
 		uint32_t read = 0;
 		do {
 			to_read = remaining;
-			const uint32_t got = w->read_buf(w->window + static_cast<int32_t>(w->dict_size + read + max_rep), civ3::cast<const uint32_t*>(&to_read), w->param);
+			const uint32_t got = w->read_buf(w->window + static_cast<int32_t>(w->dict_size + read + max_rep), static_cast<const uint32_t*>(&to_read), w->param);
 			if (!got) {
 				if (!read && !phase) return output_end(w);
 				ended = true;
@@ -558,13 +558,13 @@ uint32_t expand(ExplodeWork* w) {
 		}
 		if (w->out_pos >= 0x2000) {
 			count = 0x1000;
-			w->write_buf(block, civ3::cast<const uint32_t*>(&count), w->param);
+			w->write_buf(block, static_cast<const uint32_t*>(&count), w->param);
 			std::memmove(output, output + 0x1000, w->out_pos - 0x1000);
 			w->out_pos -= 0x1000;
 		}
 	}
 	last = w->out_pos - 0x1000;
-	w->write_buf(block, civ3::cast<const uint32_t*>(&last), w->param);
+	w->write_buf(block, static_cast<const uint32_t*>(&last), w->param);
 	return literal;
 }
 

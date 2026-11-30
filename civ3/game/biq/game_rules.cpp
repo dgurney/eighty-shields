@@ -55,8 +55,8 @@ uint32_t civ3::biq::game_setup::set_playable_civ_count(GameSetup* g, uint32_t n)
 	g->civ_alliances = nullptr;
 	g->playable_civ_count = static_cast<int32_t>(n);
 	if (!n) return 0;
-	g->playable_civs = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
-	g->civ_alliances = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(g->playable_civ_count) << 2));
+	g->playable_civs = static_cast<int32_t*>(civ3::crt::operator_new(n << 2));
+	g->civ_alliances = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(g->playable_civ_count) << 2));
 	int32_t i = 0;
 	while (i < g->playable_civ_count) {
 		g->playable_civs[i] = -1;
@@ -184,7 +184,7 @@ uint32_t civ3::game::biq_rules_reset(civ3::biq::Rules* r) {
 	r->spaceship_parts = nullptr;
 	r->spaceship_part_count = civ3::clamp_int(0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r->spaceship_part_count))
-		r->spaceship_parts = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
+		r->spaceship_parts = static_cast<int32_t*>(civ3::crt::operator_new(n << 2));
 	const int32_t cost = civ3::clamp_int(1, 1, 1000);
 	r->upgrade_cost = 1;
 	r->border_factor = 1;
@@ -302,7 +302,7 @@ int32_t civ3::biq::rules::read(Rules* r, CrtFile* f) {
 		constexpr int32_t most = Rules::max_spaceship_part_count;
 		r->spaceship_part_count = n < 0 ? 0 : n > most ? most : n;
 		if (const uint32_t m = static_cast<uint32_t>(r->spaceship_part_count))
-			r->spaceship_parts = civ3::cast<int32_t*>(civ3::crt::operator_new(m << 2));
+			r->spaceship_parts = static_cast<int32_t*>(civ3::crt::operator_new(m << 2));
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r->spaceship_part_count); n && r->spaceship_parts)
 		in.field(r->spaceship_parts, n << 2);

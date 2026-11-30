@@ -54,14 +54,11 @@ struct GamespyStaging : Form {
 	Sprite sprites_d7c[3];      // 0x0d7c
 	Sprite sprite_e00;          // 0x0e00
 	GamespyPicker pickers[2];   // 0x0e2c
-	uint8_t chat_field[TextField::size]; // 0x77ac, a TextField
-	ScrollBar scroll;            // 0x9150, a ScrollBar
+	TextField chat_field;       // 0x77ac
+	ScrollBar scroll;           // 0x9150
 	Button buttons[8];          // 0xa510
 	CIV3_FIELDS(button, sprite_c48, sprites_c74, sprites_cf8, sprites_d7c, sprite_e00, pickers, chat_field, scroll,
 	            buttons)
-
-	TextField* chat_text() const { return civ3::member_at<TextField*>(*this, static_cast<uint32_t>(offsetof(GamespyStaging, chat_field))); }
-	ScrollBar* scroll_bar() const { return civ3::member_at<ScrollBar*>(*this, static_cast<uint32_t>(offsetof(GamespyStaging, scroll))); }
 };
 
 namespace ui {

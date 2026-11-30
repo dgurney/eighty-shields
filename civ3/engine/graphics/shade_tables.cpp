@@ -82,7 +82,7 @@ void civ3::engine::shade_tables_make(uint8_t** tables_out, const char* path) {
 		colours[found++] = {i, r, g, b};
 	}
 	const int32_t tables = found + shades;
-	out = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(tables) << 16));
+	out = static_cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(tables) << 16));
 	uint8_t* const base = civ3::raw_bytes(out);
 	for (int32_t k = 1; k <= shades; ++k) {
 		const int32_t step = 0x80 * k;

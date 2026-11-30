@@ -59,7 +59,7 @@ int32_t count_of(Flavor* first, Flavor* last) {
 }
 // A vector of ints' size, as the original counts it.
 uint32_t int_count(IntVector* v) {
-	return v->first ? static_cast<uint32_t>((civ3::cast<uint8_t*>(v->last) - civ3::cast<uint8_t*>(v->first)) >> 2) : 0;
+	return v->first ? static_cast<uint32_t>((reinterpret_cast<uint8_t*>(v->last) - reinterpret_cast<uint8_t*>(v->first)) >> 2) : 0;
 }
 
 // The flavours, as the original counts them (a signed division), which it
@@ -102,9 +102,9 @@ void construct_copy(Flavor* t, Flavor* f) {
 	t->relations.allocator = f->relations.allocator;
 
 	const int32_t n = f->relations.first
-	                      ? (civ3::cast<uint8_t*>(f->relations.last) - civ3::cast<uint8_t*>(f->relations.first)) >> 2
+	                      ? (reinterpret_cast<uint8_t*>(f->relations.last) - reinterpret_cast<uint8_t*>(f->relations.first)) >> 2
 	                      : 0;
-	int32_t* at = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4));
+	int32_t* at = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4));
 	t->relations.first = at;
 	for (int32_t* k = f->relations.first; k != f->relations.last; k = (k + 1), at = (at + 1))
 		if (at) (*at) = (*k);
@@ -287,7 +287,7 @@ void reset(Flavors* f) {
 	f->count = Flavors::default_relation_count;
 	// The relations' constructor takes its allocator from the frame's byte
 	// below the 0.
-	units::int_vector_construct(&value->relations, civ3::cast<const uint8_t*>(&result_storage));
+	units::int_vector_construct(&value->relations, static_cast<const uint8_t*>(&result_storage));
 	flavor::set_defaults(value);
 	resize_flavors(&f->flavors, static_cast<uint32_t>(f->count), value);
 	units::int_vector_destruct(&value->relations);

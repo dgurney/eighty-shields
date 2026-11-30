@@ -130,7 +130,7 @@ void mp_lobby_draw_texts(MpLobby* self) {
 		heading->top = spot->top - 2;
 		heading->right = spot->right;
 		heading->bottom = spot->bottom - 2;
-		civ3::engine::surface_draw_text_in_rect(surface, temp, civ3::cast<civ3::Clip*>(heading), static_cast<int32_t>(std::strlen(temp)));
+		civ3::engine::surface_draw_text_in_rect(surface, temp, static_cast<civ3::Clip*>(heading), static_cast<int32_t>(std::strlen(temp)));
 		if (self->sort_column == column)
 			civ3::engine::sprite_draw(&(self->ascending ? self->arrow_ascending : self->arrow_descending), surface, static_cast<uint32_t>((spot->right + spot->left) / 2 - 0xf), 0x6a, nullptr);
 	}
@@ -138,14 +138,14 @@ void mp_lobby_draw_texts(MpLobby* self) {
 	style(surface, self->hovered == MpLobby::nick_spot ? hover : black);
 	civ3::temp_str().assign(self->nick.view());
 	fit_with_dots(surface, temp, 0xb4);
-	civ3::engine::surface_draw_text_in_rect(surface, temp, civ3::cast<civ3::Clip*>(self->spots[MpLobby::nick_spot]), static_cast<int32_t>(std::strlen(temp)));
+	civ3::engine::surface_draw_text_in_rect(surface, temp, &self->spots[MpLobby::nick_spot], static_cast<int32_t>(std::strlen(temp)));
 	// Host, Join, Refresh/Cancel Refresh, Location, LAN/Internet, Filters.
 	const std::array<uint32_t, 6> buttons = {0x134, 0x138, self->refreshing ? 0xd4u : 0x13cu, 0x140,
 	                                          self->location == 0 ? 0x114u : 0x144u, 0x148};
 	for (uint32_t k = 0; k < buttons.size(); ++k) {
 		style(surface, self->hovered == static_cast<int32_t>(k) ? hover : plain);
 		set_temp(buttons[k]);
-		civ3::engine::surface_draw_text_in_rect(surface, temp, civ3::cast<civ3::Clip*>(self->spots[k]), static_cast<int32_t>(std::strlen(temp)));
+		civ3::engine::surface_draw_text_in_rect(surface, temp, &self->spots[k], static_cast<int32_t>(std::strlen(temp)));
 	}
 	style(surface, black);
 	set_temp(0x130);
@@ -189,8 +189,8 @@ void mp_lobby_draw_chat(MpLobby* self) {
 	UiRect box_storage{};
 	UiRect* box = &box_storage;
 	Surface* surface = self;
-	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) jgl->get_clip(kept);
-	static_cast<::civ3::Window*>(self->chat_text())->refresh();
+	if (engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface)) jgl->get_clip(kept);
+	static_cast<::civ3::Window*>(&self->chat_field)->refresh();
 	DrawingFont* f2 = civ3::ui::font_get(0x10, 2);
 	DrawingFont* f1 = civ3::ui::font_get(0x10, 1);
 	DrawingFont* f0 = civ3::ui::font_get(0x10, 0);
@@ -205,8 +205,8 @@ void mp_lobby_draw_chat(MpLobby* self) {
 	box->top = lh2 * -5 + 0x2c0;
 	box->right = 0x3d4;
 	box->bottom = box->top + lh1 * 5;
-	civ3::engine::surface_set_clip(surface, civ3::cast<civ3::Clip*>(box));
-	const auto restore = [&] { civ3::engine::surface_set_clip(surface, civ3::cast<civ3::Clip*>(kept)); };
+	civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(box));
+	const auto restore = [&] { civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(kept)); };
 	int32_t& lines = self->chat_lines[line];
 	if (lines == -1) {
 		const int32_t bottom = static_cast<int32_t>(civ3::engine::surface_draw_wrapped_at(surface, self->chat[line].ptr(), 0x2a, 0x2c0 - line_height(surface), 0x3aa));
@@ -249,7 +249,7 @@ void mp_lobby_draw_games(MpLobby* self) {
 		++shown;
 	}
 	self->games_count = shown;
-	ScrollBar* bar = self->games_bar();
+	ScrollBar* bar = &self->games_scroll;
 	if (shown > MpLobby::rows) {
 		scroll_bar_set_range(bar, 0, shown - MpLobby::rows);
 		scroll_bar_set_position(bar, self->games_scrolled);

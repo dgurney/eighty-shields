@@ -40,7 +40,7 @@ int32_t height(Surface* surface) {
 }
 
 UiRect* clip(Surface* surface) {
-	WindowSurface* drawing = civ3::cast<WindowSurface*>(surface->jgl_surface);
+	WindowSurface* drawing = static_cast<WindowSurface*>(surface->jgl_surface);
 	return drawing ? drawing->bounds_rect() : nullptr;
 }
 
@@ -68,7 +68,7 @@ void tile(Surface* surface, Sprite* sprite, int32_t x, int32_t y, int32_t w, int
 	surface_tile_sprite(surface, sprite, 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 }
 void clear(Surface* surface) {
-	WindowSurface* drawing = civ3::cast<WindowSurface*>(surface->jgl_surface);
+	WindowSurface* drawing = static_cast<WindowSurface*>(surface->jgl_surface);
 	surface_clear(surface, drawing ? drawing->get_clear_colour() : 0xff);
 }
 bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
@@ -88,7 +88,7 @@ void form_blit_rect(Form* form, UiRect* rectangle) {
 
 	UiRect r_storage{};
 	UiRect* r = &r_storage;
-	WindowSurface* drawing = civ3::cast<WindowSurface*>(form->jgl_surface);
+	WindowSurface* drawing = static_cast<WindowSurface*>(form->jgl_surface);
 	if (!drawing) return;
 	const platform::Rect cut = read(rectangle).intersect(read(drawing->bounds_rect()));
 	write(r, cut);
@@ -117,7 +117,7 @@ void form_draw_to_screen(Form* form, UiRect*) {
 	UiRect* r = &r_storage;
 	write(r, read(&w->clip_area));
 	Surface* screen = &screen_surface();
-	surface_set_clip(screen, civ3::cast<Clip*>(r));
+	surface_set_clip(screen, static_cast<Clip*>(r));
 	int32_t py_storage{};
 	int32_t px_storage{};
 	int32_t& px = px_storage, &py = py_storage;
@@ -181,7 +181,7 @@ uint32_t form_draw_frame_parts(Form* form, int32_t which) {
 	lock_screen();
 	const bool title = (w->flags & titled) && !(w->flags & untitled);
 	const int32_t top = frame_top(w);
-	const auto sprite = [&](FrameSprite i) { return civ3::cast<Sprite*>(form->frame_sprites[i]); };
+	const auto sprite = [&](FrameSprite i) { return static_cast<Sprite*>(form->frame_sprites[i]); };
 	Sprite* edge = sprite(title ? title_edge : top_edge);
 	Sprite* left = sprite(title ? title_left : top_left);
 	Sprite* right = sprite(title ? title_right : top_right);
@@ -202,8 +202,8 @@ uint32_t form_draw_frame_parts(Form* form, int32_t which) {
 		}
 		if (w->title && (w->flags & titled)) {
 			if (const Code<void(Form*, const char*, Surface*)> hook = form->background_hook)
-				hook(form, civ3::cast<const char*>(w->title), f);
-			form->draw_caption(civ3::cast<const char*>(w->title), f);
+				hook(form, static_cast<const char*>(w->title), f);
+			form->draw_caption(static_cast<const char*>(w->title), f);
 		}
 		w->present_frame_part(f, 0);
 	}

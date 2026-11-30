@@ -1080,11 +1080,11 @@ namespace triple_list {
 inline void unlink(TripleList* list, TripleNode* node) {
 	TripleNode *next = node->next, *prev = node->prev;
 	if (prev) {
-		civ3::cast<TripleNode*>(prev)->next = next;
-		if (next) civ3::cast<TripleNode*>(next)->prev = prev;
+		static_cast<TripleNode*>(prev)->next = next;
+		if (next) static_cast<TripleNode*>(next)->prev = prev;
 		else list->tail = prev;
 	} else if (next) {
-		civ3::cast<TripleNode*>(next)->prev = nullptr;
+		static_cast<TripleNode*>(next)->prev = nullptr;
 		list->head = next;
 	} else {
 		list->head = 0;

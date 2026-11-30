@@ -40,7 +40,7 @@ using namespace diplomacy_screen;
 void diplomacy_form_print_tradable_item_name(DiplomacyForm*, char* out, int32_t kind, int32_t id, const char* label, uint32_t, uint32_t) {
 	const auto add = [&](const char* text) { cstr::append(out, cstr::view(text)); };
 	// A label of ~0 stands for none.
-	if (label != civ3::cast<const char*>(TradableItem::generated_name())) return add(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
+	if (label != reinterpret_cast<const char*>(TradableItem::generated_name())) return add(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
 	Scenario* s = &the_scenario();
 	switch (kind) {
 	case DiplomacyForm::strategic_resources:
@@ -49,10 +49,10 @@ void diplomacy_form_print_tradable_item_name(DiplomacyForm*, char* out, int32_t 
 	case DiplomacyForm::technologies:
 		return add(s->techs[id].name.ptr());
 	case DiplomacyForm::cities:
-		if (City* city = civ3::cast<City*>(civ3::the_city_list().object(id))) add(city->name.ptr());
+		if (City* city = static_cast<City*>(civ3::the_city_list().object(id))) add(city->name.ptr());
 		return;
 	case DiplomacyForm::units: {
-		Unit* at = civ3::cast<Unit*>(civ3::the_unit_list().object(id));
+		Unit* at = static_cast<Unit*>(civ3::the_unit_list().object(id));
 		if (!at) return;
 		Unit* unit = at;
 		// Its own name, else its type's; then its nation's in brackets.
@@ -100,7 +100,7 @@ void deal_item_text(DiplomacyForm* self, char* out, int32_t kind, int32_t id, in
 	// none, and the original reads an item at address 0.
 	TradableItem* items = static_cast<uint32_t>(kind) < static_cast<uint32_t>(DiplomacyForm::category_count) ? self->items[kind] : 0;
 	TradableItem* item((items + id));
-	diplomacy_form_print_tradable_item_name(self, out, kind, id, civ3::cast<const char*>(item->label), item->availability(), item->offered);
+	diplomacy_form_print_tradable_item_name(self, out, kind, id, reinterpret_cast<const char*>(item->label), item->availability(), item->offered);
 	switch (kind) {
 	case DiplomacyForm::alliances:
 	case DiplomacyForm::embargoes:
@@ -168,7 +168,7 @@ void diplomacy_form_draw_their_message(DiplomacyForm* self) {
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
 	civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
 	const int32_t mood = players::mood_toward(other(), civ3::screen_player(), 0);
-	civ3::temp_str().append(cstr::view((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::cast<const char*>(self->moods[mood])))));
+	civ3::temp_str().append(cstr::view((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), reinterpret_cast<const char*>(self->moods[mood])))));
 	// The attitude's number, with the debug bits' 4 outside a network game.
 	if (!civ3::net::is_multiplayer()) {
 		Game* game = &the_game();
@@ -253,7 +253,7 @@ void diplomacy_form_draw(DiplomacyForm* self) {
 	Surface* surface = surface_of(self);
 	// Cleared to the colour its jgl surface gives (slot 0xc0), or 0xff
 	// without one.
-	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	civ3::engine::form_clear(static_cast<civ3::Form*>(self), jgl_surface ? jgl_surface->get_clear_colour() : 0xff);
 	const auto copy_leader = [&] {
 		if (civ3::engine::window_shown(static_cast<civ3::Window*>(self)))

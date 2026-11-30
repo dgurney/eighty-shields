@@ -43,7 +43,7 @@ uint32_t make_fourcc(const char* text) {
 
 // A list's head node, linked to itself.
 ListNode* new_head() {
-	ListNode* head{civ3::cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode)))};
+	ListNode* head{static_cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode)))};
 	head->next = head;
 	head->prev = head;
 	return head;
@@ -53,7 +53,7 @@ ListNode* new_head() {
 // null head or previous node as the new node itself.
 void push_back(ListNode* head, void* value) {
 	ListNode* prev = head->prev;
-	ListNode* node{civ3::cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode)))};
+	ListNode* node{static_cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode)))};
 	node->next = head ? head : node;
 	node->prev = prev ? prev : node;
 	head->prev = node;
@@ -65,18 +65,18 @@ void push_back(ListNode* head, void* value) {
 // DataIO's, its list of entries and its record's FOURCC. Null where there is no
 // memory, which the callers then write through.
 ReplayTurn* new_turn() {
-	ReplayTurn* t{civ3::cast<ReplayTurn*>(civ3::crt::operator_new(sizeof(ReplayTurn)))};
+	ReplayTurn* t{static_cast<ReplayTurn*>(civ3::crt::operator_new(sizeof(ReplayTurn)))};
 	if (!t) return t;
 	return new (t) ReplayTurn;
 }
 
 ReplayEntry* new_entry() {
-	ReplayEntry* e{civ3::cast<ReplayEntry*>(civ3::crt::operator_new(sizeof(ReplayEntry)))};
+	ReplayEntry* e{static_cast<ReplayEntry*>(civ3::crt::operator_new(sizeof(ReplayEntry)))};
 	if (!e) return e;
 	return new (e) ReplayEntry;
 }
 
-ReplayTurn* turn_of(ListNode* node) { return civ3::cast<ReplayTurn*>(node->value); }
+ReplayTurn* turn_of(ListNode* node) { return static_cast<ReplayTurn*>(node->value); }
 ReplayTurn* last_turn(Replay* r) { return turn_of(r->turns->prev); }
 
 // The records of a list's items through their vtables' slot, `bytes` on
@@ -85,7 +85,7 @@ ReplayTurn* last_turn(Replay* r) { return turn_of(r->turns->prev); }
 template <bool Write>
 int32_t each(ListNode*& cursor, ListNode* head, uint8_t* bytes, int32_t total) {
 	for (cursor = head->next; cursor != head; cursor = cursor->next) {
-		DataIO* item(civ3::cast<DataIO*>(cursor->value));
+		DataIO* item(static_cast<DataIO*>(cursor->value));
 		const int32_t n = static_cast<int32_t>(Write ? item->write(bytes) : item->record_size());
 		if (n <= 0) return 0;
 		total += n;
@@ -159,7 +159,7 @@ void clear(Replay* r) {
 	for (ListNode* node = r->turns->next; node != r->turns; node = node->next) {
 		ReplayTurn* t = turn_of(node);
 		for (ListNode* e = t->entries->next; e != t->entries; e = e->next) {
-			ReplayEntry* entry(civ3::cast<ReplayEntry*>(e->value));
+			ReplayEntry* entry(static_cast<ReplayEntry*>(e->value));
 			if (entry) entry->delete_this(1);
 		}
 		free_nodes(t->entries, t->entry_count);
@@ -309,7 +309,7 @@ void add(Replay* r, uint8_t kind, int32_t player, int32_t x, int32_t y, const ch
 	e->y = static_cast<int16_t>(y);
 	if (text) {
 		const uint32_t n = text_size(text);
-		char* const copy = civ3::cast<char*>(civ3::crt::operator_new(n));
+		char* const copy = static_cast<char*>(civ3::crt::operator_new(n));
 		e->text = copy;
 		std::memmove(civ3::raw_bytes(copy), civ3::raw_bytes(text), n);
 	}
@@ -414,13 +414,13 @@ int32_t read_entry(ReplayEntry* e, uint8_t* bytes) {
 	if (!size) return 0;
 	entry_fields(e, {record + DataIO::header, std::min(*size, entry_payload_size), false});
 	const uint32_t n = DataIO::header + *size;
-	const char* const text = civ3::cast<const char*>((bytes + static_cast<int32_t>(n)));
+	const char* const text = reinterpret_cast<const char*>((bytes + static_cast<int32_t>(n)));
 	if (!civ3::raw_bytes(text)[0]) {
 		e->text = nullptr;
 		return static_cast<int32_t>(n + 1);
 	}
 	const uint32_t m = text_size(text);
-	char* const copy = civ3::cast<char*>(civ3::crt::operator_new(m));
+	char* const copy = static_cast<char*>(civ3::crt::operator_new(m));
 	e->text = copy;
 	std::memmove(civ3::raw_bytes(copy), civ3::raw_bytes(text), m);
 	return static_cast<int32_t>(n + m);
@@ -477,14 +477,14 @@ civ3::PtrListIterator* civ3::game::ptr_list_next(PtrListIterator* iterator, PtrL
 }
 civ3::PtrListIterator* civ3::game::ptr_list_insert(PtrList* list, PtrListIterator* out, ListNode* where, const uint32_t* value) {
 	ListNode* prev = where->prev;
-	ListNode* node(civ3::cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode))));
+	ListNode* node(static_cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode))));
 	node->next = where;
 	node->prev = prev ? prev : node;
 	where->prev = node;
 	node->prev->next = node;
 	// 0x0058c200 tests the placement-new destination, a field of a node that
 	// exists, before copying the value.
-	node->value = (*civ3::cast<void* const*>(value));
+	node->value = (*reinterpret_cast<void* const*>(const_cast<uint32_t*>(value)));
 	list->size += 1;
 	out->node = node;
 	return out;

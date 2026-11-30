@@ -61,17 +61,13 @@ struct ContinentArray {
 	int32_t count;
 	civ3::Continent first;
 	CIV3_FIELDS(count, first)
-
-	static ContinentArray* containing(Continent* first) {
-		return civ3::containing<ContinentArray*>(first, static_cast<uint32_t>(offsetof(ContinentArray, first)));
-	}
 };
 
 Continent* new_continents(uint32_t count) {
 	using namespace civ3;
 	const auto block = crt::operator_new(count * sizeof(Continent) + offsetof(ContinentArray, first));
 	if (!block) return nullptr;
-	ContinentArray* array = civ3::cast<ContinentArray*>(block);
+	ContinentArray* array = static_cast<ContinentArray*>(block);
 	array->count = static_cast<int32_t>(count);
 	Continent* first = &array->first;
 	crt::eh_vector_constructor_iterator(first, sizeof(Continent), static_cast<int32_t>(count), code_of<&continent::construct>(), code_of<&map_object::destruct>());
@@ -134,10 +130,10 @@ Continent* scalar_deleting_destructor(Continent* self, uint32_t flags) {
 
 Continent* vector_deleting_destructor(Continent* self, uint32_t flags) {
 	if (flags & 2) {
-		ContinentArray* array = ContinentArray::containing(self);
+		crt::ArrayHeader* array = crt::array_header<Continent>(self);
 		crt::eh_vector_destructor_iterator(self, sizeof(Continent), array->count, code_of<&map_object::destruct>());
 		if (flags & 1) crt::operator_delete(array);
-		return civ3::cast<Continent*>(array);
+		return reinterpret_cast<Continent*>(array);
 	}
 	destruct(self);
 	if (flags & 1) crt::operator_delete(self);
@@ -145,11 +141,11 @@ Continent* vector_deleting_destructor(Continent* self, uint32_t flags) {
 }
 
 Continent* continent_item_delete(IdItem* item, uint32_t flags) {
-	return vector_deleting_destructor(civ3::containing<Continent*>(item, IdList::item_base), flags);
+	return vector_deleting_destructor(static_cast<Continent*>(item), flags);
 }
 
 Continent* item_delete(IdItem* item, uint32_t flags) {
-	return scalar_deleting_destructor(civ3::containing<Continent*>(item, IdList::item_base), flags);
+	return scalar_deleting_destructor(static_cast<Continent*>(item), flags);
 }
 
 int32_t record_size(Continent* self) {
@@ -163,7 +159,7 @@ namespace civ3::map {
 Continent* landmass_list_add(IdList* list, int32_t* id_out) {
 	if (!list->slots) {
 		list->capacity = first_capacity;
-		list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
+		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
 		reset_counts(list);
 		clear_slots(list);
 	}
@@ -171,7 +167,7 @@ Continent* landmass_list_add(IdList* list, int32_t* id_out) {
 	if (list->last == capacity - 1 && list->free_count == 0) {
 		IdSlot* old = list->slots;
 		list->capacity = capacity * 2;
-		list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(IdSlot)));
+		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(list->capacity) * sizeof(IdSlot)));
 		for (int32_t i = 0; i < list->capacity; ++i) {
 			IdSlot* slot = &list->slots[i];
 			if (i < capacity) {
@@ -194,14 +190,14 @@ Continent* landmass_list_add(IdList* list, int32_t* id_out) {
 		id = ++list->last;
 	}
 	IdItem* item = nullptr;
-	if (Continent* block{civ3::cast<Continent*>(crt::operator_new(sizeof(Continent)))})
+	if (Continent* block{static_cast<Continent*>(crt::operator_new(sizeof(Continent)))})
 		if (Continent* made = continent::construct(block))
-			item = civ3::cast<IdItem*>((reinterpret_cast<uint8_t*>(made) + static_cast<int32_t>(IdList::item_base)));
+			item = made;
 	list->slots[id].item = item;
 	list->slots[id].next_free = -1;
 	if (id_out) (*id_out) = static_cast<uint32_t>(id);
 	IdItem* held = list->slots[id].item;
-	return held ? civ3::containing<Continent*>(civ3::cast<IdItem*>(held), IdList::item_base) : nullptr;
+	return static_cast<Continent*>(held);
 }
 
 void make_continents(Map* map, int32_t count) {
@@ -230,7 +226,7 @@ Continent* add_continent(Map* map, Continent* from) {
 			list->slots = 0;
 		}
 		list->capacity = 1;
-		list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(sizeof(IdSlot)));
+		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(sizeof(IdSlot)));
 		reset_counts(list);
 		clear_slots(list);
 	}
@@ -244,7 +240,7 @@ void finish_continents(Map* map) {
 	IdList* list = &map->landmasses;
 	uint32_t k = 0;
 	for (int32_t i = 0; i <= list->last; ++i) {
-		if (Continent* at = civ3::cast<Continent*>(list->object(i))) copy_landmass(&map->continents[static_cast<int32_t>(k++)], at);
+		if (Continent* at = static_cast<Continent*>(list->object(i))) copy_landmass(&map->continents[static_cast<int32_t>(k++)], at);
 	}
 	reset_counts(list);
 	if (list->slots) release_slots(list);
@@ -257,7 +253,7 @@ void finish_sorted_continents(Map* map) {
 
 void sort_continents(Map* map) {
 	const auto count = [&] { return map->continent_count(); };
-	int32_t* const order = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count()) * 4));
+	int32_t* const order = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count()) * 4));
 	for (int32_t i = 0; i < count(); ++i) order[i] = i;
 	landmass_sort_map() = map;
 	crt::qsort(order, static_cast<uint32_t>(count()), 4, code_of<&compare_continents>());
@@ -278,7 +274,7 @@ void sort_continents(Map* map) {
 int32_t compare_continents(const void* a, const void* b) {
 	const auto continent = [&](const void* number) {
 		Map* map = landmass_sort_map();
-		return map->continent((*civ3::cast<const int32_t*>(number)));
+		return map->continent((*static_cast<const int32_t*>(number)));
 	};
 	Continent* x = continent(a), *y = continent(b);
 	if (y->is_land < x->is_land || (y->is_land == x->is_land && y->tile_count < x->tile_count)) return -1;
@@ -311,7 +307,7 @@ void resize_continents(Game* game, int32_t count) {
 		game->continent_count = 0;
 	}
 	game->continent_count = count;
-	if (count) game->per_continent = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
+	if (count) game->per_continent = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
 	for (int32_t i = 0; i < count; ++i) game->per_continent[i] = 0;
 }
 

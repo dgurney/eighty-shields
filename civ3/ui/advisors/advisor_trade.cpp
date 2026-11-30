@@ -155,7 +155,7 @@ void draw_icon(TradeAdvisor* self, uint32_t good, int32_t x, int32_t y) {
 }
 
 // A city of the list at `k`, or 0.
-City* city_at(int32_t id) { return civ3::cast<City*>(the_city_list().object(id)); }
+City* city_at(int32_t id) { return static_cast<City*>(the_city_list().object(id)); }
 
 bool reaches(City* city) { return static_cast<uint8_t>(civ3::cities::reaches_capital(city)) != 0; }
 bool mine(City* city) { return city->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player); }
@@ -295,10 +295,10 @@ void trade_arrange(TradeAdvisor* self) {
 
 void trade_paint(TradeAdvisor* self) {
 	Form* form = self;
-	engine::WindowSurface* own = civ3::cast<engine::WindowSurface*>(form->jgl_surface);
+	engine::WindowSurface* own = static_cast<engine::WindowSurface*>(form->jgl_surface);
 	engine::form_clear(form, own ? own->get_clear_colour() : 0xff);
 	Surface* back = &the_advisors();
-	engine::WindowSurface* picture = civ3::cast<engine::WindowSurface*>(back->jgl_surface);
+	engine::WindowSurface* picture = static_cast<engine::WindowSurface*>(back->jgl_surface);
 	const uint32_t h = picture ? picture->get_height() : 0;
 	const uint32_t w = picture ? picture->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, self, 0x42, 0, w - 0x42, h);
@@ -326,7 +326,7 @@ void trade_draw_heading(TradeAdvisor* self) {
 	rect->bottom = 0x2f;
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
 	Surface* back = &the_advisors();
-	engine::WindowSurface* picture = civ3::cast<engine::WindowSurface*>(back->jgl_surface);
+	engine::WindowSurface* picture = static_cast<engine::WindowSurface*>(back->jgl_surface);
 	const uint32_t w = picture ? picture->get_width() : 0;
 	civ3::engine::surface_copy_same_area(back, self, 0, 0x15, w, 0x1a);
 	civ3::engine::surface_draw_text_in_rect(self, civ3::temp_str().ptr(), rect, static_cast<int32_t>(civ3::temp_str().size()));
@@ -516,7 +516,7 @@ void show_tip(TradeAdvisor* self, int32_t& kept, int32_t row, int32_t x, int32_t
 // goes below the caller's frame.
 void city_cursor(TradeAdvisor* self) {
 	if (!(the_game().preferences & 0x80000) || self->cursor_set) return;
-	civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), civ3::cast<Sprite*>(the_city_cursor()), city_cursor_x(), city_cursor_y());
+	civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &the_city_cursor(), city_cursor_x(), city_cursor_y());
 	self->cursor_set = 1;
 }
 
@@ -529,7 +529,7 @@ void pointer_sound() {
 uint8_t* good_flags() {
 	const uint32_t goods = static_cast<uint32_t>(the_scenario().resource_count);
 	if (!goods) return nullptr;
-	uint8_t* const block = civ3::cast<uint8_t*>(civ3::crt::operator_new(goods));
+	uint8_t* const block = static_cast<uint8_t*>(civ3::crt::operator_new(goods));
 	std::memset(raw_bytes(block), 0, goods);
 	return block;
 }

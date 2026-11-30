@@ -71,7 +71,7 @@ void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text
 void unit_rows_clear(UnitRows* rows) {
 	UnitRows* entries = rows;
 	UnitRow* first = entries->first, *end = entries->last;
-	for (UnitRow* row = first; row != end; row = (row + 1)) civ3::units::int_vector_destruct(civ3::cast<biq::IntVector*>(row));
+	for (UnitRow* row = first; row != end; row = (row + 1)) civ3::units::int_vector_destruct(reinterpret_cast<biq::IntVector*>(row));
 	entries->last = first;
 }
 
@@ -92,7 +92,7 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 	allocator = 0;
 	const auto types = [&] { return static_cast<uint32_t>(civ3::the_scenario().unit_type_count); };
 	const auto blank_row = [&] {
-		civ3::units::int_vector_construct(civ3::cast<civ3::biq::IntVector*>(blank), &allocator);
+		civ3::units::int_vector_construct(reinterpret_cast<civ3::biq::IntVector*>(blank), &allocator);
 		civ3::ui::unit_row_reset(blank);
 	};
 	for (UnitRows* rows : {&screen->our_rows, &screen->shown_rows}) {
@@ -114,7 +114,7 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 		} else if (n < static_cast<uint32_t>(civ3::ui::unit_rows_size(rows))) {
 			civ3::ui::unit_rows_erase(rows, (rows->first + static_cast<int32_t>(n)), rows->last);
 		}
-		civ3::units::int_vector_destruct(civ3::cast<civ3::biq::IntVector*>(blank));
+		civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(blank));
 		rows->listed = 0;
 	}
 	civ3::ui::button_construct(&screen->close_button);
@@ -150,7 +150,7 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 		else
 			value = civ3::ui::unit_row_make(blank);
 		civ3::ui::unit_rows_resize(rows, types(), value);
-		civ3::units::int_vector_destruct(civ3::cast<civ3::biq::IntVector*>(blank));
+		civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(blank));
 		rows->listed = 0;
 	}
 	return self;

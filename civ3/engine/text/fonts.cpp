@@ -30,7 +30,6 @@ struct FontArray {
 	CIV3_FIELDS(count, first)
 
 	static const uint32_t header_size;
-	static FontArray* from_first(DrawingFont* font) { return civ3::containing<FontArray*>(font, header_size); }
 };
 inline constexpr uint32_t FontArray::header_size = offsetof(FontArray, first);
 // The original array starts at offset 4.
@@ -152,7 +151,7 @@ uint32_t civ3::engine::font_table_create(DrawingFontTable* table, const char* pa
 	const uint32_t all = static_cast<uint32_t>(count) * 8;
 	constexpr uint32_t font_size = sizeof(DrawingFont);
 	void* const block = civ3::crt::operator_new(all * font_size + FontArray::header_size);
-	FontArray* fonts = civ3::cast<FontArray*>(block);
+	FontArray* fonts = static_cast<FontArray*>(block);
 	table->fonts = fonts ? &fonts->first : nullptr;
 	if (!fonts) return 4;
 	fonts->count = all;
@@ -170,7 +169,7 @@ uint32_t civ3::engine::font_table_create(DrawingFontTable* table, const char* pa
 }
 void* civ3::engine::font_delete(DrawingFont* font, uint32_t flags) {
 	if (flags & 2) {
-		FontArray* array = FontArray::from_first(font);
+		civ3::crt::ArrayHeader* array = civ3::crt::array_header<DrawingFont>(font);
 		civ3::crt::eh_vector_destructor_iterator(font, sizeof(DrawingFont), array->count, code_of<&font_destruct>());
 		if (flags & 1) civ3::crt::operator_delete(array);
 		return array;

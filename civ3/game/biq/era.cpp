@@ -17,7 +17,7 @@ char* civ3::biq::researcher_name(Scenario* s, uint32_t index) {
 	const uint16_t count = static_cast<uint16_t>(era->researcher_name_count);
 	uint32_t pick = 0;
 	if (count) pick = static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % count) & 0xffff;
-	return civ3::cast<char*>(era->researcher_names[pick].ptr());
+	return era->researcher_names[pick].ptr();
 }
 
 // clear_researchers(): none used, each name empty (its first byte cleared).

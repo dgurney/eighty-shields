@@ -153,7 +153,7 @@ struct BusyCursor {
 // original's), and a shuffle of its indices on the game's generator: each
 // in turn swapped with one drawn of the count, which is read again at each.
 int32_t* new_order(int32_t& count) {
-	int32_t* const order = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(count) * 4));
+	int32_t* const order = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(count) * 4));
 	for (int32_t i = 0; i < count; ++i) order[i] = i;
 	return order;
 }
@@ -209,7 +209,7 @@ void place_scenario_start_locations(Map* map, int32_t player_count, int32_t* pla
 	if (count == 0) scenario::start_locations_from_tiles(s);
 	progress(map);
 	const auto fresh_block = [&](uint32_t bytes, int32_t& again) {
-		uint8_t* const block = civ3::cast<uint8_t*>(crt::operator_new(bytes));
+		uint8_t* const block = static_cast<uint8_t*>(crt::operator_new(bytes));
 		for (uint32_t k = 0; k < static_cast<uint32_t>(again); ++k) block[k] = 0;
 		return block;
 	};
@@ -217,7 +217,7 @@ void place_scenario_start_locations(Map* map, int32_t player_count, int32_t* pla
 	int32_t* order = nullptr;
 	if (s->civilization_count != 0) civ_used = fresh_block(static_cast<uint32_t>(s->civilization_count), s->civilization_count);
 	if (count != 0) used = fresh_block(static_cast<uint32_t>(count), count);
-	if (count != 0) order = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
+	if (count != 0) order = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
 	for (int32_t i = 0; i < count; ++i) order[i] = i;
 	for (int32_t k = 0; k < 32; ++k) start_location(map, k) = -1;
 	progress(map);
@@ -368,7 +368,7 @@ void place_scenario_camps(Map* map) {
 		if (!static_cast<uint8_t>(t->has_victory_location())) continue;
 		const Place p = civ3::map::tile_coords(map, i, "map_place_scenario_camps");
 		const int32_t id = static_cast<int16_t>(t->get_victory_location());
-		MapBuilding* there(civ3::cast<MapBuilding*>(civ3::the_victory_location_list().object(id)));
+		MapBuilding* there(static_cast<MapBuilding*>(civ3::the_victory_location_list().object(id)));
 		if (there && static_cast<int16_t>(there->x) == static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)) &&
 		    static_cast<int16_t>(there->y) == static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)))
 			continue;
@@ -494,7 +494,7 @@ void place_scenario_city(Map*, int32_t player, int32_t civ, biq::City* record) {
 	char* const name(name_storage.ptr());
 	Player* p = civ3::player(player);
 	if (record->use_auto_name) players::next_city_name(p, name, nullptr);
-	const char* const chosen = record->use_auto_name ? civ3::cast<const char*>(name) : civ3::cast<const char*>(record->name.ptr());
+	const char* const chosen = record->use_auto_name ? static_cast<const char*>(name) : static_cast<const char*>(record->name.ptr());
 	City* city =
 		players::create_city(p, record->x, record->y, civ, -1, chosen, false);
 	if (!city) return;

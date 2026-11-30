@@ -89,25 +89,6 @@ private:
 };
 
 
-// The object `offset` bytes into `x` (an object or a pointer to one), as U.
-template <class U, class X> U member_at(const X& x, uint32_t offset) {
-	return detail::Backing::at_storage<U>(detail::Backing::pointer(x) + offset);
-}
-
-template <class U, class X> U cast(const X& x) {
-	static_assert(!std::is_arithmetic_v<X> && !std::is_enum_v<X>, "an address is a pointer, not a number");
-	return detail::Backing::at_storage<U>(detail::Backing::pointer(x));
-}
-
-// Recover an enclosing view given an embedded member and its byte offset.
-template <class Outer, class X> Outer containing(const X& x, uint32_t offset) {
-	return detail::Backing::at_storage<Outer>(detail::Backing::pointer(x) - offset);
-}
-
-template <class A, class B> bool same_place(const A& a, const B& b) {
-	return detail::Backing::pointer(a) == detail::Backing::pointer(b);
-}
-
 } // namespace civ3
 
 #include "civ3/text.h"

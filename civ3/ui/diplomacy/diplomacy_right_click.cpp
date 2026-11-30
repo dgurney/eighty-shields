@@ -89,7 +89,7 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 			const TradableItem* items = self->items[k];
 			uint32_t j = 0;
 			for (int32_t shown = 0;; ++j) {
-				TradableItem* item = civ3::cast<TradableItem*>((items + static_cast<int32_t>(j)));
+				TradableItem* item = const_cast<TradableItem*>(items + static_cast<int32_t>(j));
 				if (!(ours ? item->ours : item->theirs) || (item->offered & (ours ? 2u : 1u))) continue;
 				if (shown == row - 1) break;
 				++shown;
@@ -117,11 +117,11 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 	if (row >= list->count) return paint();
 	TripleNode* offer{list->head};
 	for (int32_t k = row; k > 0; --k) {
-		if (offer) offer = civ3::cast<TripleNode*>(offer->next);
+		if (offer) offer = static_cast<TripleNode*>(offer->next);
 	}
 	if (offer->item[0] != static_cast<int32_t>(gold)) return paint();
 	civ3::temp_str()[0] = 0;
-	crt::write_decimal(civ3::cast<char*>(digits.ptr()), offer->item[2]);
+	crt::write_decimal(digits.ptr(), offer->item[2]);
 	civ3::temp_str().append(digits.view());
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, civ3::temp_str().ptr(), 0x44, 0);
 	popup->prepare_to_show();

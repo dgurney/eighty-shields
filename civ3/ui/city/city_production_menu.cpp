@@ -60,7 +60,7 @@ void item_turns(int32_t turns, bool spaced) {
 	temp_str().append(digits);
 	if (spaced) civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	const uint32_t label = turns != 1 ? labels::turns : labels::turn;
-	civ3::temp_append(civ3::cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[label / sizeof(uint32_t)])));
+	civ3::temp_append(static_cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[label / sizeof(uint32_t)])));
 	civ3::temp_append(::civ3::source_literals::str_close_paren.ptr());
 }
 
@@ -118,7 +118,7 @@ struct Menu {
 	void turns(int32_t turns) { item_turns(turns, false); }
 
 	void add(int32_t link, Sprite* icon) {
-		context_menu_add_item(menu, link, civ3::cast<int8_t*>(civ3::temp_str().ptr()), false, icon);
+		context_menu_add_item(menu, link, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, icon);
 	}
 
 	// A unit's item: its icon of the city's owner's kind in the screen
@@ -154,7 +154,7 @@ struct Menu {
 void city_production_menu(City* city, ContextMenu* menu) {
 	Menu m{city, menu};
 	context_menu_create(m.menu, nullptr);
-	civ3::cities::get_order(m.city, &(m.order_type), &(m.order_id));
+	civ3::cities::get_order(m.city, &m.order_type, &m.order_id);
 	if (m.order_type == City::unit) m.unit(m.order_id);
 	else if (m.order_type == City::improvement) m.building(m.order_id);
 	each_unit_type([&](int32_t t) {

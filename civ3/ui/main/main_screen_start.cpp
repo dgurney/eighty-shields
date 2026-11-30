@@ -46,7 +46,7 @@ namespace civ3::ui {
 
 void main_screen_new_game(MainScreen* self) {
 	if (mp_join_pending()) return;
-	if (prefs::read_int(civ3::cast<const char*>(::source_literals::str_play_intro.ptr()), 1, 0) != 1) return;
+	if (prefs::read_int(::source_literals::str_play_intro.ptr(), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 
@@ -87,7 +87,7 @@ void main_screen_debug_start(MainScreen* self) {
 	else
 		game->debug_bits &= ~8u;
 	civ3::ui::request_redraw();
-	civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+	self->animator.map_redraw = 1;
 	static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 	// The screen player's score and its civilization's names marked.
 	const int32_t p = civ3::the_main_screen().screen_player;

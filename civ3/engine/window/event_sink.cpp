@@ -64,7 +64,7 @@ uint32_t window_drag(Window* w, int32_t input_x, int32_t input_y) {
 	min_h = w->minimum_frame_height;
 	window_outer_size(w, &min_w, &min_h);
 	const int32_t wmin = min_w, hmin = min_h;
-	UiRect* area = civ3::cast<UiRect*>(&w->area_left), *outer(civ3::cast<UiRect*>(&w->left));
+	UiRect* area = reinterpret_cast<UiRect*>(&w->area_left), *outer(reinterpret_cast<UiRect*>(&w->left));
 	const auto invalidated = [&](UiRect* rect) {
 		UiRect* from = framed ? outer : area;
 		rect->left = 0;
@@ -114,7 +114,7 @@ uint32_t window_drag(Window* w, int32_t input_x, int32_t input_y) {
 		} else {
 			shift(outer);
 			if (Window* companion = w->companion) {
-				UiRect* companion_area = civ3::cast<UiRect*>(&companion->area_left);
+				UiRect* companion_area = reinterpret_cast<UiRect*>(&companion->area_left);
 				companion_rect->left = companion_area->left;
 				companion_rect->top = companion_area->top;
 				companion_rect->right = companion_area->right;

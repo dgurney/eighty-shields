@@ -49,7 +49,7 @@ uint32_t civ3::game::biq_leader_set_start_tech_count(civ3::biq::Leader* r, const
 	r->start_techs = nullptr;
 	r->start_tech_count = static_cast<int32_t>(n);
 	if (!n) return 0;
-	r->start_techs = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
+	r->start_techs = static_cast<int32_t*>(civ3::crt::operator_new(n << 2));
 	int32_t i = 0;
 	while (i < r->start_tech_count) r->start_techs[i++] = -1;
 	return static_cast<uint32_t>(i);
@@ -111,7 +111,7 @@ civ3::biq::Leader* civ3::game::biq_leader_assign(civ3::biq::Leader* r, civ3::biq
 	r->start_techs = nullptr;
 	r->start_tech_count = techs;
 	if (techs) {
-		r->start_techs = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(techs) * 4));
+		r->start_techs = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(techs) * 4));
 		for (int32_t i = 0; i < r->start_tech_count; ++i) r->start_techs[i] = -1;
 	}
 	for (int32_t i = 0; i < r->start_tech_count; ++i)

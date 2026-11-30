@@ -251,7 +251,7 @@ void work_simple_job(Unit* u, int32_t job) {
 	    static_cast<uint8_t>(t->has_building())) {
 		if (t->has_airfield(0)) {
 			const auto id = static_cast<int16_t>(t->get_building());
-			if (MapBuilding* b = civ3::cast<MapBuilding*>(civ3::the_airbase_list().object(id)))
+			if (MapBuilding* b = static_cast<MapBuilding*>(civ3::the_airbase_list().object(id)))
 				civ3::buildings::remove_airbase(b, true);
 		}
 		if (t->has_radar(0))
@@ -341,7 +341,7 @@ bool has_resources_for_job(Player* p, int32_t job, int32_t x, int32_t y) {
 		if (job_of(job)->required_resources[k] == -1) continue;
 		bool found = false;
 		for (int32_t i = 0; !found && i <= cities->last; ++i) {
-			City* city{civ3::cast<City*>(cities->object(i))};
+			City* city{static_cast<City*>(cities->object(i))};
 			if (!city || int32_t{city->owner} != p->id) continue;
 			found = static_cast<uint8_t>(civ3::trade_net::tile_connected(&civ3::the_trade_net(), city, x, y)) &&
 			        cities::has_resource(city, job_of(job)->required_resources[k]);

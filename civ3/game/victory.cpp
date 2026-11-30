@@ -340,7 +340,7 @@ struct Check {
 		const int32_t needed = game->unknown_340[static_cast<int32_t>(city_culture_to_win)];
 		IdList* cities = &civ3::the_city_list();
 		for (int32_t id = 0; id <= cities->last; ++id) {
-			City* city(civ3::cast<City*>(cities->object(id)));
+			City* city(static_cast<City*>(cities->object(id)));
 			if (city && city->culture[city->owner] >= needed) {
 				end(Game::end_culture, city->owner);
 				break;
@@ -506,7 +506,7 @@ struct Check {
 		set_text(form, ::source_literals::str_retire_warning.ptr(), flags);
 		form.show();
 		turn_limit_warned() = 1;
-		civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(date));
+		civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(date));
 	}
 
 	bool score() {
@@ -621,7 +621,7 @@ bool check(bool from_network) {
 	}
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* city(civ3::cast<City*>(cities->object(id)));
+		City* city(static_cast<City*>(cities->object(id)));
 		if (!city) continue;
 		const int32_t citizens = city->population.size;
 		people[city->owner] = people[city->owner] + citizens;

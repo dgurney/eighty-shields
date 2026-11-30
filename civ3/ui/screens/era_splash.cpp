@@ -101,7 +101,7 @@ bool advisor_chosen(EraSplash* self) {
 bool picture(Surface* surface, const char* name, Sprite*& at) {
 	char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 	if (engine::pcx_read(surface, path, nullptr, 0, 0x100, 1)) return false;
-	Sprite* sprite = civ3::cast<Sprite*>(crt::operator_new(sizeof(Sprite)));
+	Sprite* sprite = static_cast<Sprite*>(crt::operator_new(sizeof(Sprite)));
 	at = sprite ? engine::sprite_construct(sprite) : sprite;
 	int32_t w = 0, h = 0;
 	if (JglSurface* drawing(surface->jgl_surface); drawing) {
@@ -143,7 +143,7 @@ void era_splash_show(EraSplash* self, int32_t era) {
 		name.append(scenario->eras[k].civilopedia_entry.view());
 	};
 	const auto icons = [&] {
-		return civ3::cast<const char*>(paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true));
+		return static_cast<const char*>(paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true));
 	};
 	const auto read_name = [&] {
 		name[0] = 0;
@@ -184,16 +184,16 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	const int32_t gov = p->government;
 	const int32_t gender = players::leader_gender(p);
 	char* const title = biq::government::leader_title(&leader_titles(), gov, gender);
-	engine::text_param_string(0u, civ3::cast<const char*>(title), -1, -1);
+	engine::text_param_string(0u, static_cast<const char*>(title), -1, -1);
 	const int32_t own_era = player(the_main_screen().screen_player)->era;
 	char* const era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
-	engine::text_param_string(1u, civ3::cast<const char*>(era_name), -1, -1);
+	engine::text_param_string(1u, static_cast<const char*>(era_name), -1, -1);
 	temp_str()[0] = 0;
 	temp_str().assign(::source_literals::str_tech_new_era.get());
 	const int32_t r = static_cast<int32_t>(crt::rand()) % 2;
 	crt::write_decimal(number.ptr(), (r & 0xffff) + 1);
 	temp_str().append(number.view());
-	const char* const script = civ3::cast<const char*>(paths::scenario_resolve(scenario, civ3::image_strings::script_file(), true));
+	const char* const script = static_cast<const char*>(paths::scenario_resolve(scenario, civ3::image_strings::script_file(), true));
 	if (!engine::text_reader_open(reader, script, temp_str().ptr())) {
 		read_name();
 		temp_str()[0] = 0;
@@ -270,7 +270,7 @@ void era_splash_draw(EraSplash* self) {
 	}
 	DrawingFont* font = civ3::ui::font_get(0x10, 0);
 	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
-	engine::surface_draw_wrapped_at(surface, civ3::cast<const char*>(self->text.ptr()), 0xf, 0x1fe, 0x280);
+	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(self->text.ptr()), 0xf, 0x1fe, 0x280);
 }
 
 uint32_t era_splash_key(EraSplash* self, int32_t, int32_t key) {

@@ -1,4 +1,4 @@
-// The map's WRLD record of a save: its DataIO's (the map's world_record's)
+// The map's WRLD record of a save: its DataIO's (the map's WorldRecord's)
 // slots that write and read it, part by part, through the DataIO's block.
 
 #include "civ3/engine/saved_fields.h"
@@ -25,7 +25,7 @@ using civ3::DataIO;
 using civ3::Map;
 using civ3::Tile;
 
-Map* map_of(DataIO* io) { return civ3::containing<Map*>(io, offsetof(Map, world_record)); }
+Map* map_of(DataIO* io) { return static_cast<Map*>(static_cast<civ3::WorldRecord*>(io)); }
 
 // The map's parts as the record has them: the landmasses' count, the WMAP
 // fields from largest_sea to wrap_flags, and the map's own, its WCHR
@@ -56,7 +56,7 @@ uint32_t world_write(DataIO* io, void* bytes) {
 		n += k;
 	}
 	for (uint16_t i = 0; i < m->tile_count; ++i) {
-		const uint32_t k = tile_of(m, i)->io.write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t k = tile_of(m, i)->write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!k) return 0;
 		n += k;
 	}
@@ -92,7 +92,7 @@ uint32_t world_read(DataIO* io, void* bytes) {
 	m->wrap_flags = wraps;
 	tile_record_version() = -1;
 	for (uint16_t i = 0; i < m->tile_count; ++i) {
-		const uint32_t r = tile_of(m, i)->io.read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t r = tile_of(m, i)->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
@@ -130,7 +130,7 @@ uint32_t world_record_size(DataIO* io) {
 	Tile* copy = &copy_storage;
 	if (const uint16_t count = m->tile_count) {
 		copy->effect = tile_of(m, static_cast<uint16_t>(count - 1))->effect;
-		n += count * civ3::game::tile_record_size(&copy->io);
+		n += count * civ3::game::tile_record_size(static_cast<civ3::TileIO*>(copy));
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m->continent_count()); ++k) {
 		Continent* landmass = m->continent(k);
@@ -139,9 +139,9 @@ uint32_t world_record_size(DataIO* io) {
 	if (m->resource_counts) n += good_count() * 4;
 	// The tile's destructor, inlined as the original's.
 	if (TileEffect* effect = copy->effect)
-		civ3::game::the_interface().remove_tile_effect(civ3::cast<civ3::TileEffect*>(effect));
+		civ3::game::the_interface().remove_tile_effect(static_cast<civ3::TileEffect*>(effect));
 	copy->effect = 0;
-	civ3::engine::dataio_destruct(&copy->io);
+	civ3::engine::dataio_destruct(static_cast<civ3::TileIO*>(copy));
 	civ3::tile::base::destruct(copy);
 	return n;
 }

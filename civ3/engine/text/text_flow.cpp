@@ -291,9 +291,9 @@ uint32_t civ3::engine::surface_draw_paragraphs(Surface* surface, NameList* list,
 		list->index = 0;
 		list->cursor = list->first;
 	}
-	const auto node = [&] { return civ3::cast<civ3::NameNode*>(list->cursor); };
+	const auto node = [&] { return static_cast<civ3::NameNode*>(list->cursor); };
 	const auto kind_now = [&]() -> uint32_t { return list->first ? node()->item->unknown_8 : 0; };
-	const auto text_now = [&]() -> const char* { return list->first ? civ3::cast<const char*>(node()->item->name) : nullptr; };
+	const auto text_now = [&]() -> const char* { return list->first ? reinterpret_cast<const char*>(node()->item->name) : nullptr; };
 	const auto notify = [&](uint32_t kind) {
 		if (const Code<void(int32_t, uint32_t)> hook(surface->paragraph_hook); hook)
 			hook(list->first ? node()->id : 0, kind);

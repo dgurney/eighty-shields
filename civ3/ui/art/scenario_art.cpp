@@ -91,7 +91,7 @@ bool changed(char* path, civ3::FixedString<0x104>& kept) {
 
 template <size_t N>
 void read_lines(TextReader* reader, char* file, const char* section, civ3::FixedString<0x104> (&output)[N]) {
-	if (engine::text_reader_open(reader, civ3::cast<const char*>(file), section)) return;
+	if (engine::text_reader_open(reader, static_cast<const char*>(file), section)) return;
 	for (uint32_t k = 0; k < N; ++k)
 		ui::copy_art_line(output[k], engine::text_reader_read_line(reader));
 }
@@ -103,7 +103,7 @@ void cut(Sprite* to, Surface* surface, int32_t x, int32_t y, int32_t w, int32_t 
 void copy_whole(Sprite* to, Surface* surface) {
 	JglSurface* jgl(surface->jgl_surface);
 	const int32_t h = jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
-	const int32_t w = jgl ? static_cast<int32_t>(civ3::cast<JglSurface*>(surface->jgl_surface)->get_width()) : 0;
+	const int32_t w = jgl ? static_cast<int32_t>(static_cast<JglSurface*>(surface->jgl_surface)->get_width()) : 0;
 	engine::sprite_copy_surface(to, surface, 0, 0, w, h, 1, 1);
 }
 
@@ -129,7 +129,7 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 			crt::operator_delete(old);
 			slot = nullptr;
 		}
-		Palette* palette = civ3::cast<Palette*>(crt::operator_new(Palette::size));
+		Palette* palette = static_cast<Palette*>(crt::operator_new(Palette::size));
 		if (palette) palette = engine::palette_construct(palette);
 		slot = palette;
 		char* const file = resolve(temp_str().ptr());
@@ -182,11 +182,11 @@ void citizen_art_load_texts(CitizenArt* self) {
 	char* const file = resolve(::civ3::image_strings::citizen_labels_file());
 	if (changed(file, self->texts_file)) {
 		engine::text_reader_init(reader, 0x104);
-		engine::text_reader_open(reader, civ3::cast<const char*>(file), ::source_literals::str_citizen_descriptions.ptr());
+		engine::text_reader_open(reader, static_cast<const char*>(file), ::source_literals::str_citizen_descriptions.ptr());
 		for (uint32_t k = 0; k < std::size(self->description_templates); ++k)
 			copy_art_line(self->description_templates[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
-		engine::text_reader_open(reader, civ3::cast<const char*>(file), ::source_literals::str_citizen_unhappy_reasons.ptr());
+		engine::text_reader_open(reader, static_cast<const char*>(file), ::source_literals::str_citizen_unhappy_reasons.ptr());
 		for (uint32_t k = 0; k < std::size(self->unhappiness_reasons); ++k)
 			copy_art_line(self->unhappiness_reasons[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
@@ -211,7 +211,7 @@ void main_screen_load_leaders(MainScreen*) {
 		uint32_t to = 12 * static_cast<uint32_t>(i);
 		char* const icons = resolve(::civ3::source_literals::str_pedia_icons.ptr());
 		const char* const key = scenario->civilizations[static_cast<uint32_t>(i)].civilopedia.ptr();
-		if (engine::text_open(civ3::cast<const char*>(icons), key)) {
+		if (engine::text_open(static_cast<const char*>(icons), key)) {
 			char* const mystery = resolve(::source_literals::str_foreign_mystery.ptr());
 			engine::pcx_read(surface, mystery, nullptr, 0, 0x100, 1);
 			for (uint32_t k = 0; k < 12; ++k)
@@ -219,7 +219,7 @@ void main_screen_load_leaders(MainScreen*) {
 		} else {
 			engine::text_read_line();
 			char* const name = engine::text_read_line();
-			char* const sheet = resolve(civ3::cast<const char*>(name));
+			char* const sheet = resolve(static_cast<const char*>(name));
 			engine::pcx_read(surface, sheet, nullptr, 0, 0x100, 2);
 			for (int32_t x = 0; x < 4 * 0x73; x += 0x73)
 				for (int32_t y = 0; y < 3 * 0x73; y += 0x73)
@@ -253,8 +253,8 @@ void advisors_load(AdvisorsForm* self) {
 	};
 	const auto backgrounds = ::source_literals::advisor_background_files.ptr();
 	for (uint32_t k = 0; k < 10; ++k) {
-		char* const file = resolve(civ3::cast<const char*>((backgrounds + static_cast<int32_t>(k))));
-		if (read(file, self->loaded_backgrounds[k], 1, civ3::cast<const char*>(file)))
+		char* const file = resolve(reinterpret_cast<const char*>((backgrounds + static_cast<int32_t>(k))));
+		if (read(file, self->loaded_backgrounds[k], 1, static_cast<const char*>(file)))
 			copy_whole(&self->background_sprites[k], surface);
 	}
 	if (save_minor() < 10) {
@@ -265,22 +265,22 @@ void advisors_load(AdvisorsForm* self) {
 			copy_whole(&self->background_sprites[7], surface);
 	}
 	char* const tabs = resolve(::source_literals::str_advisor_tab.ptr());
-	if (read(tabs, self->loaded_tabs, 2, civ3::cast<const char*>(tabs))) {
+	if (read(tabs, self->loaded_tabs, 2, static_cast<const char*>(tabs))) {
 		for (uint32_t row = 0; row < 6; ++row)
 			for (uint32_t column = 0; column < 3; ++column)
 				cut(&self->tab_sprites[row][column], surface, 0x38 * static_cast<int32_t>(column), 0x38 * static_cast<int32_t>(row), 0x38, 0x38);
 	}
 	const auto pictures = ::source_literals::advisor_picture_files.ptr();
 	for (uint32_t k = 0; k < 6; ++k) {
-		char* const file = resolve(civ3::cast<const char*>((pictures + static_cast<int32_t>(k))));
-		if (!read(file, self->loaded_pictures[k], 2, civ3::cast<const char*>(file))) continue;
+		char* const file = resolve(reinterpret_cast<const char*>((pictures + static_cast<int32_t>(k))));
+		if (!read(file, self->loaded_pictures[k], 2, static_cast<const char*>(file))) continue;
 		uint32_t to = 16 * k;
 		for (int32_t y = 0x29; y < 0x29 + 4 * 0x96; y += 0x96)
 			for (int32_t x = 1; x < 1 + 4 * 0x96; x += 0x96)
 				cut(&self->advisor_pictures[static_cast<int32_t>(to++)], surface, x, y, 0x95, 0x6d);
 	}
 	char* const exit = resolve(::source_literals::str_advisor_exit.ptr());
-	if (read(exit, self->loaded_close, 2, civ3::cast<const char*>(exit))) {
+	if (read(exit, self->loaded_close, 2, static_cast<const char*>(exit))) {
 		for (uint32_t k = 0; k < std::size(self->close_pictures); ++k)
 			cut(&self->close_pictures[k], surface, 1 + 0x1a * static_cast<int32_t>(k), 1, 0x1a, 0x1e);
 	}
@@ -301,7 +301,7 @@ void diplomacy_form_load_tables(DiplomacyForm* self) {
 	const auto table = [&](TradableItem*& items, int32_t& count) {
 		if (items) crt::operator_delete(static_cast<void*>(items));
 		if (const int32_t n = count)
-			items = civ3::cast<TradableItem*>(crt::operator_new(static_cast<uint32_t>(n) * sizeof(TradableItem)));
+			items = static_cast<TradableItem*>(crt::operator_new(static_cast<uint32_t>(n) * sizeof(TradableItem)));
 		for (int32_t i = 0; i < count; ++i)
 			items[i].label = TradableItem::generated_name();
 	};

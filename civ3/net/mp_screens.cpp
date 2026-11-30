@@ -76,7 +76,7 @@ int32_t hit_points_left(Unit* u) {
 Unit* listed_unit(int32_t id) {
 	IdList* units = &the_unit_list();
 	if (!units->slots || id < 0 || id > units->last) return nullptr;
-	return civ3::cast<Unit*>(units->slots[id].object_address());
+	return static_cast<Unit*>(units->slots[id].object_address());
 }
 
 Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.current_unit; }
@@ -184,12 +184,12 @@ bool check_current_combat(MpObject* self, int32_t x, int32_t y) {
 	// The holders of the tile a battle's unit faces, a local of the original's
 	// frame (0x00469801).
 	bool shown_here = false;
-	for (UnitIdNode* node = civ3::cast<UnitIdNode*>(self->attacks.first); node; node = civ3::cast<UnitIdNode*>(node->next)) {
+	for (UnitIdNode* node = static_cast<UnitIdNode*>(self->attacks.first); node; node = static_cast<UnitIdNode*>(node->next)) {
 		Unit* u = listed_unit(node->id);
 		if (!u) continue;
 		TileHolders holders_storage{};
 		TileHolders* holders = &holders_storage;
-		units::holders_toward(u, u->attack_direction, civ3::cast<TileHolders*>(holders));
+		units::holders_toward(u, u->attack_direction, static_cast<TileHolders*>(holders));
 		if (u->x == x && u->y == y) {
 			shown_here = true;
 			continue;

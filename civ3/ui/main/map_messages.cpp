@@ -49,11 +49,11 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 	self->y = y;
 	self->text[0] = 0;
 	char* const path = paths::scenario_resolve(&the_scenario(), image_strings::script_file(), true);
-	if (!engine::text_open(civ3::cast<const char*>(path), key)) {
+	if (!engine::text_open(static_cast<const char*>(path), key)) {
 		for (char* line; (line = engine::text_read_line());) {
 			cursor = line;
 			temp_str()[0] = 0;
-			engine::process_text_snippet(civ3::cast<const char*>(line), temp_str().ptr());
+			engine::process_text_snippet(static_cast<const char*>(line), temp_str().ptr());
 			cursor = temp_str().ptr();
 			if (static_cast<uint8_t>(temp_str()[0]) == '#') {
 				cursor = temp_str().ptr() + 1;
@@ -63,7 +63,7 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 				if (condition == time_condition) {
 					// The "%d\n" at 0x00685f24 leaves the previous value
 					// where the script has no number.
-					crt::scan::Text input{civ3::cast<const uint8_t*>(cursor)};
+					crt::scan::Text input{reinterpret_cast<const uint8_t*>(cursor)};
 					int32_t seconds = static_cast<int32_t>(duration);
 					crt::scan::decimal(input, seconds);
 					duration = static_cast<uint32_t>(seconds) * 1000;
@@ -130,12 +130,12 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 void map_message_draw(MapMessage* self, Surface* surface, Surface* screen) {
 	JglSurface* drawing = drawing_surface(surface);
 	const uint32_t fill = drawing ? drawing->get_clear_colour() : 0xff;
-	Clip* rect = civ3::cast<Clip*>(self->rect);
+	Clip* rect = reinterpret_cast<Clip*>(self->rect);
 	engine::surface_fill_rect(surface, rect, fill);
 	engine::surface_fill_pattern(surface, rect, screen, 0x28, the_scenario().explosion_palette);
 	engine::surface_set_style0(surface, self->color, static_cast<uint32_t>(self->back_color), 2, 2);
 	const int32_t length = static_cast<int32_t>(self->text.size());
-	engine::surface_draw_text_rect_with_font(surface, civ3::cast<DrawingFont*>(self->font), civ3::cast<const char*>(self->text.ptr()), rect, length);
+	engine::surface_draw_text_rect_with_font(surface, static_cast<DrawingFont*>(self->font), static_cast<const char*>(self->text.ptr()), rect, length);
 }
 
 int32_t* map_message_rect(MapMessage* self) {
@@ -143,7 +143,7 @@ int32_t* map_message_rect(MapMessage* self) {
 	int32_t px_storage{};
 	int32_t py_storage{};
 	int32_t& py = py_storage, &px = px_storage;
-	const int32_t width = static_cast<int32_t>(engine::font_text_width(civ3::cast<DrawingFont*>(self->font), self->text.ptr())) + 4;
+	const int32_t width = static_cast<int32_t>(engine::font_text_width(static_cast<DrawingFont*>(self->font), self->text.ptr())) + 4;
 	DrawingFont* font(self->font);
 	const int32_t extra_height = font->extra_height;
 	const int32_t height = extra_height < 0 ? font->line_height

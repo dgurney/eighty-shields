@@ -101,8 +101,8 @@ namespace {
 namespace biq = civ3::biq;
 namespace crt = civ3::crt;
 using civ3::Scenario;
-uint8_t rd8(const char* a) { return (*civ3::cast<const uint8_t*>(a)); }
-void wr8(char* a, uint8_t v) { (*civ3::cast<uint8_t*>(a)) = v; }
+uint8_t rd8(const char* a) { return (*reinterpret_cast<const uint8_t*>(a)); }
+void wr8(char* a, uint8_t v) { (*reinterpret_cast<uint8_t*>(a)) = v; }
 std::string text(const char* a) { return std::string(civ3::cstr::view(a)); }
 
 // strcpy's: the bytes and the NUL.
@@ -265,7 +265,7 @@ private:
 	// parameters (the count expected and the file), then the box of its key.
 	void count_error(const char* key) const {
 		civ3::engine::text_param_int(0u, static_cast<int32_t>(expected_count));
-		civ3::engine::text_param_string(0u, civ3::cast<const char*>(s_->load_path.ptr()), -1, -1);
+		civ3::engine::text_param_string(0u, static_cast<const char*>(s_->load_path.ptr()), -1, -1);
 		civ3::game::the_interface().error(static_cast<const char*>(key), 1);
 	}
 
@@ -543,7 +543,7 @@ int32_t civ3::biq::load_sequence(Scenario* s, const char* path, const uint32_t* 
 	char* const start = pointer_from_host<char>(&copies);
 	char* const path_copy = start + offsetof(ScenarioLoadText, path);
 	put_below(path_copy, text(path), sizeof(copies) - offsetof(ScenarioLoadText, path));
-	TempFile* temp = &(copies.temporary);
+	TempFile* temp = &copies.temporary;
 	temp->name[0] = 0;
 	const char* const file = save::decompress_file(temp, path, nullptr);
 	int32_t r = load_file(s, file, mask);

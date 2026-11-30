@@ -278,10 +278,10 @@ void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int3
 		x0 = x - 1;
 		x1 = y == self->map()->height - 1 ? x + 2 : x + 1;
 	} else if (rect) {
-		Clip* clip = civ3::cast<Clip*>(rect);
+		Clip* clip = reinterpret_cast<Clip*>(rect);
 		civ3::ui::main_screen_tile_from_point(screen, clip->left, clip->top, &x0, &y0);
 		civ3::ui::main_screen_tile_from_point(screen, clip->right, clip->bottom, &x1, &y1);
-		engine::surface_set_clip(surface, civ3::cast<Clip*>(rect));
+		engine::surface_set_clip(surface, reinterpret_cast<Clip*>(rect));
 	} else {
 		y1 = screen->screen_tile_bottom;
 		y0 = screen->screen_tile_top;
@@ -665,7 +665,7 @@ template <auto Field> const char* named_art() {
 	return static_cast<const char*>((art_names().*Field).ptr());
 }
 template <auto Files, uint32_t Index> const char* terrain_art() {
-	return civ3::cast<const char*>((Files->ptr() + static_cast<int32_t>(Index)));
+	return reinterpret_cast<const char*>((Files->ptr() + static_cast<int32_t>(Index)));
 }
 
 using CachedPath = civ3::FixedString<0x104>& (*)(MapRenderer*);
@@ -898,8 +898,8 @@ void map_renderer_load_images(MapRenderer* self) {
 			Sprite* sprites = nullptr;
 			if (block) {
 				// new[]'s block: the count in the dword before the sprites.
-				civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-				sprites = civ3::cast<Sprite*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
+				(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
+				sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
 				crt::eh_vector_constructor_iterator(sprites, sprite_size, static_cast<int32_t>(count), code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 			}
 			at = sprites;
@@ -1028,7 +1028,7 @@ bool yields_shown() { return (the_game().preferences & Game::yields_shown) != 0;
 int32_t building_owner(IdList* list, int32_t player, int32_t x, int32_t y) {
 	Tile* t = tile_of(x, y);
 	const auto id = static_cast<int16_t>(t->get_building());
-	MapBuilding* building = civ3::cast<MapBuilding*>(list->object(id));
+	MapBuilding* building = static_cast<MapBuilding*>(list->object(id));
 	return building ? building->owner : player;
 }
 
@@ -1224,7 +1224,7 @@ void map_renderer_draw_border(MapRenderer* self, int32_t player, int32_t side, b
 	Palette* own = player_palette(civ3::player(player)->colour);
 	if (JglPalette* jgl = own->jgl_palette) jgl->get_entries(colours, 0x40, 2);
 	if (!palette->jgl_palette) palette->make_palette();
-	civ3::cast<JglPalette*>(palette->jgl_palette)->set_entries(colours, 0x40, 2);
+	static_cast<JglPalette*>(palette->jgl_palette)->set_entries(colours, 0x40, 2);
 	Sprite* sprite = &self->border_sprites[side * 2 + outer];
 	uint8_t* const shades = civ3::the_scenario().explosion_palette;
 	if (!civ3::the_scenario().map_zoomed)
@@ -1281,7 +1281,7 @@ void map_renderer_draw_victory_point(MapRenderer* self, int32_t, int32_t, int32_
 
 void map_renderer_toggle_grid(MapRenderer* self) {
 	self->grid = self->grid ^ 1;
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_grid_on.ptr()), self->grid ? 1u : 0u, 0);
+	prefs::write_int(::civ3::source_literals::str_grid_on.ptr(), self->grid ? 1u : 0u, 0);
 }
 
 void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2) {
@@ -1314,7 +1314,7 @@ void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surfa
 		return;
 	}
 	MainScreen* screen = &the_main_screen();
-	biq::IntVector* changed = civ3::cast<biq::IntVector*>(screen->map_list);
+	biq::IntVector* changed = reinterpret_cast<biq::IntVector*>(&screen->map_list);
 	int32_t* const first = changed->first;
 	if (!first || changed->last == first) return;
 	Map* game_map = &the_map();
@@ -1323,7 +1323,7 @@ void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surfa
 	joined->right = 0;
 	joined->bottom = 0;
 	for (int32_t* at = first; at != changed->last; at = (at + 1)) {
-		Point16* tile(civ3::cast<Point16*>(at));
+		Point16* tile(reinterpret_cast<Point16*>(at));
 		main_screen_tile_to_point(screen, tile->x, tile->y, &px, &py);
 		const int32_t w = tile_width(game_map), h = tile_height(game_map) / 2;
 		const int32_t hw = tile_width(game_map) / 2, th = tile_height(game_map);
@@ -1361,14 +1361,14 @@ void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, 
 	const int32_t top = screen->screen_tile_top, bottom = screen->screen_tile_bottom;
 	int32_t x0 = left, x1 = right, y0 = top, y1 = bottom;
 	if (rect) {
-		Clip* clip = civ3::cast<Clip*>(rect);
+		Clip* clip = reinterpret_cast<Clip*>(rect);
 		civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), clip->left, clip->top, &x0_at, &y0_at);
 		civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), clip->right, clip->bottom, &x1_at, &y1_at);
 		x0 = wrap_x(self->map(), x0_at - 1);
 		y0 = wrap_y(self->map(), y0_at - 1);
 		x1 = wrap_x(self->map(), x1_at + 1);
 		y1 = wrap_y(self->map(), y1_at + 1);
-		engine::surface_set_clip(surface, civ3::cast<Clip*>(rect));
+		engine::surface_set_clip(surface, reinterpret_cast<Clip*>(rect));
 		// A range that wraps is taken on the side the screen is.
 		const int32_t width = self->map()->width, height = self->map()->height;
 		if (x0 > x1) {

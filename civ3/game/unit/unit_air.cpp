@@ -148,12 +148,12 @@ bool shows_all() {
 // The game's temporary string, appended to as the original inlines strcat.
 void append(const char* s) {
 	char* end = civ3::temp_str().ptr();
-	while ((*civ3::cast<uint8_t*>(end))) end += 1;
+	while ((*reinterpret_cast<uint8_t*>(end))) end += 1;
 	uint8_t b;
 	do {
-		b = (*civ3::cast<const uint8_t*>(s));
+		b = (*reinterpret_cast<const uint8_t*>(s));
 		s += 1;
-		(*civ3::cast<uint8_t*>(end)) = b;
+		(*reinterpret_cast<uint8_t*>(end)) = b;
 		end += 1;
 	} while (b);
 }
@@ -252,16 +252,16 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 			if (attack_strength(v) > 0 || defence_strength(v) > 0) [&] {
 				append(civ3::the_scenario().experience[v->experience].name.ptr());
 				append(::civ3::source_literals::str_space.ptr());
-				Unit* army{civ3::cast<Unit*>((id_list::object(units, v->container)))};
+				Unit* army{static_cast<Unit*>((id_list::object(units, v->container)))};
 				if (army && has_ability(army, UnitType::army)) return;
 				append(::civ3::source_literals::str_open_paren.ptr());
 				const int32_t left = max_hit_points(v) - v->damage;
 				const uint32_t clamped = static_cast<uint32_t>(civ3::clamp_int(left, 0, most_hp));
-				civ3::crt::write_decimal(civ3::cast<char*>(hp), static_cast<int32_t>(clamped));
-				append(civ3::cast<const char*>(hp));
+				civ3::crt::write_decimal(reinterpret_cast<char*>(hp), static_cast<int32_t>(clamped));
+				append(reinterpret_cast<const char*>(hp));
 				append(::civ3::source_literals::str_slash.ptr());
-				civ3::crt::write_decimal(civ3::cast<char*>(max_hp), max_hit_points(v));
-				append(civ3::cast<const char*>(max_hp));
+				civ3::crt::write_decimal(reinterpret_cast<char*>(max_hp), max_hit_points(v));
+				append(reinterpret_cast<const char*>(max_hp));
 				append(::civ3::source_literals::str_close_paren.ptr());
 				append(::civ3::source_literals::str_space.ptr());
 			}();
@@ -288,7 +288,7 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 void airdrop_passengers(Unit* u, int32_t x, int32_t y) {
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* v{civ3::cast<Unit*>(units->object(i))};
+		Unit* v{static_cast<Unit*>(units->object(i))};
 		if (v && v->container == u->id) airdrop(v, x, y);
 	}
 	if (civ3::game::the_interface().watches(x, y, u) &&
@@ -367,7 +367,7 @@ void airlift(Unit* u, int32_t x, int32_t y) {
 		city->status |= airlifted;
 	} else if (static_cast<uint8_t>(civ3::map::tile_at(u->x, u->y)->has_airfield(0))) {
 		const auto id = static_cast<int16_t>(civ3::map::tile_at(u->x, u->y)->get_building());
-		if (MapBuilding* base = civ3::cast<MapBuilding*>(civ3::the_airbase_list().object(id))) base->airlifted = 1;
+		if (MapBuilding* base = static_cast<MapBuilding*>(civ3::the_airbase_list().object(id))) base->airlifted = 1;
 	}
 	civ3::units::move(u, x, y);
 	u->moves_used = max_move_points(u);
@@ -553,7 +553,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 	// within half its range (at least 1, none for no range) of (x, y), on a
 	// chance; it spends its moves and fights the aircraft.
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* v{civ3::cast<Unit*>(units->object(i))};
+		Unit* v{static_cast<Unit*>(units->object(i))};
 		if (!v || !enemy_of(v)) continue;
 		UnitType* vt = civ3::scenario::unit_type(v->type);
 		if (vt->unit_class != air || v->state != air_superiority || !inlined_moves_left(v)) continue;

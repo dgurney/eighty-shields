@@ -94,7 +94,7 @@ void select(Unit* u) {
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(u->moves_used));
 	if (left <= 0) {
 		civ3::game::the_interface().redraw_explored_tile(u->x, u->y);
-		civ3::game::the_interface().map_message(u->x, u->y, civ3::cast<const char*>(::source_literals::str_already_moved.ptr()), 0);
+		civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_already_moved.ptr(), 0);
 		return;
 	}
 	civ3::game::the_interface().select_unit(u, 1);
@@ -127,7 +127,7 @@ void activate(Unit* u) {
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(used));
 	if (left <= 0) {
 		civ3::game::the_interface().redraw_explored_tile(u->x, u->y);
-		civ3::game::the_interface().map_message(u->x, u->y, civ3::cast<const char*>(::source_literals::str_already_moved.ptr()), 0);
+		civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_already_moved.ptr(), 0);
 		return;
 	}
 	civ3::game::the_interface().select_unit(u, 0);

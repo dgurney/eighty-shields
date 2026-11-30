@@ -290,7 +290,7 @@ void give_tile(Map* map, int32_t x, int32_t y, int32_t player) {
 		return list->object(id);
 	};
 	if (tile::has_colony(here())) {
-		if (MapBuilding* colony{civ3::cast<MapBuilding*>(building_in(&the_colony_list()))}) civ3::buildings::remove_colony(colony, true);
+		if (MapBuilding* colony{static_cast<MapBuilding*>(building_in(&the_colony_list()))}) civ3::buildings::remove_colony(colony, true);
 	}
 	if (here()->has_camp(0)) civ3::players::capture_camp(owner, x, y);
 	if (here()->has_goody_hut(0))
@@ -312,7 +312,7 @@ void give_tile(Map* map, int32_t x, int32_t y, int32_t player) {
 			else
 				civ3::units::despawn(u, 0, false, false, false, false, false, false);
 		}
-		if (MapBuilding* airfield{civ3::cast<MapBuilding*>(building_in(&the_airbase_list()))}) {
+		if (MapBuilding* airfield{static_cast<MapBuilding*>(building_in(&the_airbase_list()))}) {
 			const int32_t tech = civ3::the_scenario().worker_jobs[airfield_job].required_tech;
 			if (players::has_tech(owner, tech))
 				civ3::buildings::transfer_airbase(airfield, player);
@@ -323,13 +323,13 @@ void give_tile(Map* map, int32_t x, int32_t y, int32_t player) {
 	if (here()->has_radar(0) && other_owner() != player &&
 	    civ3::map::tile_at(map, x, y)->has_radar(0)) {
 		const int16_t id = static_cast<int16_t>(civ3::map::tile_at(map, x, y)->get_building());
-		if (MapBuilding* tower = civ3::cast<MapBuilding*>(the_radar_tower_list().object(id)))
+		if (MapBuilding* tower = static_cast<MapBuilding*>(the_radar_tower_list().object(id)))
 			civ3::buildings::remove_radar_tower(tower);
 	}
 	if (here()->has_outpost(0) && other_owner() != player &&
 	    civ3::map::tile_at(map, x, y)->has_outpost(0)) {
 		const int16_t id = static_cast<int16_t>(civ3::map::tile_at(map, x, y)->get_building());
-		if (MapBuilding* outpost = civ3::cast<MapBuilding*>(the_outpost_list().object(id)))
+		if (MapBuilding* outpost = static_cast<MapBuilding*>(the_outpost_list().object(id)))
 			civ3::buildings::remove_outpost(outpost);
 	}
 }

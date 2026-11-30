@@ -194,7 +194,7 @@ int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 		result = civ3::map::tile_at(map, x, y)->building_owner();
 		int32_t found = none;
 		if (in_bounds(map, x, y)) walk([&](int32_t slot) {
-			Unit* u{civ3::cast<Unit*>((id_list::object(units, slot)))};
+			Unit* u{static_cast<Unit*>((id_list::object(units, slot)))};
 			return !u || !seen(u) || (found = owner(u)) == barbarians;
 		});
 		if (found != none) result = found;

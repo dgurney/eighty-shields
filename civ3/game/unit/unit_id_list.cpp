@@ -14,7 +14,7 @@ int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before) {
 	// A node of `id` before `before`, or at the front where `before` is none
 	// or the first.
 	const auto node = [&] {
-		UnitIdNode* at(civ3::cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
+		UnitIdNode* at(static_cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
 		if (!at) return at;
 		UnitIdNode* n = at;
 		new (n) civ3::UnitIdNode;
@@ -47,7 +47,7 @@ int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before) {
 
 int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* after) {
 	const auto node = [&] {
-		UnitIdNode* at(civ3::cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
+		UnitIdNode* at(static_cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
 		if (!at) return at;
 		UnitIdNode* n = at;
 		new (n) civ3::UnitIdNode;
@@ -81,7 +81,7 @@ int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* afte
 } // namespace civ3::game
 
 int32_t civ3::game::unit_id_list_append(UnitIdList* list, int32_t id) {
-	UnitIdNode* at(civ3::cast<UnitIdNode*>(civ3::crt::operator_new(sizeof(UnitIdNode))));
+	UnitIdNode* at(static_cast<UnitIdNode*>(civ3::crt::operator_new(sizeof(UnitIdNode))));
 	if (at) {
 		UnitIdNode* n = at;
 		new (n) civ3::UnitIdNode;

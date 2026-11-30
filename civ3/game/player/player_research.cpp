@@ -456,7 +456,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 				if (turns == never) {
 					civ3::temp_append(::civ3::source_literals::str_dash_dash.ptr());
 				} else {
-					civ3::crt::write_decimal(civ3::cast<char*>(turns_text.ptr()), turns);
+					civ3::crt::write_decimal(turns_text.ptr(), turns);
 					civ3::temp_append(turns_text.ptr());
 				}
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
@@ -565,7 +565,7 @@ void research_turns_text(Player* p, char* text, int32_t t, bool left) {
 		append_to(text, ::civ3::source_literals::str_dash_dash.ptr());
 	} else {
 		char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
-		civ3::crt::write_decimal(civ3::cast<char*>(end), turns);
+		civ3::crt::write_decimal(static_cast<char*>(end), turns);
 	}
 	append_to(text, ::civ3::source_literals::str_space.ptr());
 	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
@@ -579,7 +579,7 @@ void research_name(Player* p, char* text) {
 	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::future_tech / ::civ3::labels::original_pointer_size)]));
 	append_to(text, ::civ3::source_literals::str_space.ptr());
 	char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
-	civ3::crt::write_decimal(civ3::cast<char*>(end), p->future_techs + 1);
+	civ3::crt::write_decimal(static_cast<char*>(end), p->future_techs + 1);
 }
 
 } // namespace civ3::players

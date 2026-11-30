@@ -77,7 +77,7 @@ void clear_list(TripleList* list) {
 		TripleNode* item = node;
 		TripleNode* next = item->next;
 		item->delete_with(1);
-		node = civ3::cast<TripleNode*>(next);
+		node = static_cast<TripleNode*>(next);
 	}
 	list->head = nullptr;
 	list->tail = nullptr;
@@ -154,22 +154,22 @@ void apply_resynch(MpObject* self, ResynchMessage* message) {
 	TempFile* temp = &temp_storage;
 	save::temp_file_construct(temp);
 	const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
-	scenario_write_temp(&the_scenario(), civ3::cast<const char*>(::source_literals::str_temp_rules_resynch.ptr()));
+	scenario_write_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
 	const uint32_t preferences = the_game().preferences;
 	const char* const save(::civ3::source_literals::str_resynch_save.ptr());
 	crt::remove(save);
 	// The original writes through the stream unchecked (0x00478f36).
-	CrtFile* const stream = crt::fopen(save, civ3::cast<const char*>(::civ3::source_literals::str_wb.ptr()));
+	CrtFile* const stream = crt::fopen(save, ::civ3::source_literals::str_wb.ptr());
 	crt::fwrite(&message->data, 1u, message->head.size - head_size, stream);
 	crt::fclose(stream);
 	pump(self);
 	mp_restart(self);
-	save::load_game_dialog(civ3::cast<char*>(save));
+	save::load_game_dialog(const_cast<char*>(save));
 	self->resynching = 0;
 	crt::remove(save);
 	turn_waiting() = 1;
 	civ3::the_main_screen().screen_player = static_cast<int32_t>(screen);
-	scenario_load_temp(&the_scenario(), civ3::cast<const char*>(::source_literals::str_temp_rules_resynch.ptr()));
+	scenario_load_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
 	the_game().preferences = preferences;
 	ui::map_view_update(&map_view());
 	the_game().random.state = mp_setup::the_mp_setup().seed;

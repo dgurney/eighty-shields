@@ -41,6 +41,9 @@ CIV3_LITERAL(civilopedia_kind_backgrounds, int32_t[17], {
 #include "civ3/ui/regions.h"
 #include "civ3/ui/state.h"
 
+#include <array>
+#include <span>
+
 namespace civ3::ui {
 
 namespace {
@@ -88,7 +91,7 @@ void unlight(Civilopedia* self) {
 void go(Civilopedia* self, CivilopediaStep* step) {
 	if (!step) return;
 	self->step = step;
-	civilopedia_show_entry(self, civ3::cast<CivilopediaStep*>(step)->entry, uint8_t{0});
+	civilopedia_show_entry(self, static_cast<CivilopediaStep*>(step)->entry, uint8_t{0});
 }
 
 } // namespace
@@ -120,7 +123,7 @@ void civilopedia_up(Civilopedia* self) {
 void civilopedia_paint(Civilopedia* self) {
 	Surface* surface = self->surface();
 	civ3::engine::surface_reset_links(surface);
-	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	civ3::engine::form_clear(self, jgl ? jgl->get_clear_colour() : 0xff);
 	// The background of the entry's kind; the first for none and for a
 	// second page.
@@ -131,7 +134,7 @@ void civilopedia_paint(Civilopedia* self) {
 	}
 	civ3::engine::sprite_draw(&self->backgrounds[static_cast<int32_t>(look)], surface, 0, 0, nullptr);
 	if (char* const title = civ3::labels::get(title_label))
-		civ3::engine::surface_draw_text_right_with_font(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
+		civ3::engine::surface_draw_text_right_with_font(surface, static_cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
 	civilopedia_draw_alphabet(self);
 
 	const auto create = [&](Button* button, char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -153,7 +156,7 @@ void civilopedia_paint(Civilopedia* self) {
 		create(button, 0, id, x, y, first->width, first->height);
 		if (self->current == self->section(Civilopedia::main)) {
 			pictures(button, first, first, first);
-			button->sound = civ3::cast<int8_t*>(::civ3::source_literals::str_mouseoverleft.ptr());
+			button->sound = reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_mouseoverleft.ptr()));
 		} else {
 			pictures(button, first, &sprites[1],& sprites[2]);
 			button->sound = nullptr;
@@ -169,7 +172,7 @@ void civilopedia_paint(Civilopedia* self) {
 		create(button, 0, id, x, 0x17, 0x10, 0x18);
 		if (step) {
 			pictures(button, &sprites[0],& sprites[1],& sprites[2]);
-			button->sound = civ3::cast<int8_t*>(::civ3::source_literals::str_mouseoverleft.ptr());
+			button->sound = reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_mouseoverleft.ptr()));
 		} else {
 			pictures(button, &sprites[2],& sprites[2],& sprites[2]);
 			button->sound = nullptr;
@@ -184,7 +187,7 @@ void civilopedia_paint(Civilopedia* self) {
 		more->close();
 		civ3::engine::sprite_draw(&self->bars[Entry::invalid], surface, 0x1a, 0x3b, nullptr);
 		if (char* const text = civ3::labels::get(invalid_entry_label))
-			civ3::engine::surface_draw_text_at(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
+			civ3::engine::surface_draw_text_at(surface, static_cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
 		return;
 	}
 	self->entry(self->current)->draw_page();
@@ -210,7 +213,7 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 		Entry* e = self->entry(self->current);
 		char* name = e->name.ptr();
 		if (e->is_section()) {
-			ListBox* list = civ3::cast<CivilopediaSection*>(e)->list.box();
+			ListBox* list = static_cast<CivilopediaSection*>(e)->list.box();
 			const int32_t id = list_box_selected_id(list->base());
 			name = id == -1 ? 0 : self->entry(id)->name.ptr();
 		}
@@ -218,7 +221,7 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 	}
 	Surface* surface = self->surface();
 	char* const temp = civ3::temp_str().ptr();
-	const int32_t down = (0x20 - civ3::cast<DrawingFont*>(self->fonts[2])->baseline_height) / 2;
+	const int32_t down = (0x20 - static_cast<DrawingFont*>(self->fonts[2])->baseline_height) / 2;
 	for (int32_t i = 0; i < 26; ++i) {
 		civ3::temp_str()[1] = 0;
 		civ3::temp_str()[0] = static_cast<char>('A' + i);
@@ -228,7 +231,7 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 		if (self->hover_letter - 'A' == i) colour = 0x80005960;
 		else if (marked - 'A' == i) colour = 0x800001d7;
 		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(temp)));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, static_cast<civ3::DrawingFont*>(self->fonts[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(temp)));
 	}
 	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
 }
@@ -256,7 +259,7 @@ void civilopedia_click(Civilopedia* self, int32_t x, int32_t y) {
 	if (self->current == -1 || letter > 'Z') return;
 	self->hover_letter = letter;
 	Entry* e = self->entry(self->current);
-	CivilopediaSection* head = civ3::cast<CivilopediaSection*>((e->is_section() ? e : self->entry(self->section(section_of(e->kind)))));
+	CivilopediaSection* head = static_cast<CivilopediaSection*>((e->is_section() ? e : self->entry(self->section(section_of(e->kind)))));
 	head->page = letter;
 	head->paged = 1;
 	// The game's one Civilopedia, whichever this is.
@@ -383,7 +386,7 @@ void civilopedia_close(Civilopedia* self) {
 	if (self->step) {
 		while (CivilopediaStep* previous = self->step->previous) self->step = previous;
 		while (CivilopediaStep* step = self->step) {
-			self->step = civ3::cast<CivilopediaStep*>(step)->next;
+			self->step = static_cast<CivilopediaStep*>(step)->next;
 			crt::operator_delete(static_cast<void*>(step));
 		}
 	}
@@ -400,26 +403,21 @@ void civilopedia_close(Civilopedia* self) {
 
 namespace {
 
-// Its arrays of sprites, as its constructor makes them, and its popup.
-struct SpriteArray {
-	uint32_t at;
-	int32_t count;
-};
-constexpr SpriteArray sprite_arrays[] = {
-    {offsetof(Civilopedia, backgrounds), 8},     {offsetof(Civilopedia, advance_boxes), 8},
-    {offsetof(Civilopedia, bars), 17},           {offsetof(Civilopedia, forward_arrows), 3},
-    {offsetof(Civilopedia, backward_arrows), 3}, {offsetof(Civilopedia, more_pictures), 3},
-    {offsetof(Civilopedia, back_arrows), 9}};
+// Its arrays of sprites, as its constructor makes them. The original makes
+// the back, next and up arrows as one array of 9.
+std::array<std::span<Sprite>, 7> sprite_arrays(Civilopedia* c) {
+	return {c->backgrounds, c->advance_boxes, c->bars, c->forward_arrows, c->backward_arrows, c->more_pictures,
+	        std::span<Sprite>(c->back_arrows, 9)};
+}
 constexpr uint32_t scroll_bar_size = sizeof(ScrollBar);
-GamePopup* popup_of(Civilopedia* self) { return civ3::member_at<GamePopup*>(self, static_cast<uint32_t>(offsetof(Civilopedia, popup))); }
 
 } // namespace
 
 Civilopedia* civilopedia_construct(Civilopedia* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	construct_game_popup(popup_of(self));
-	for (const SpriteArray& a : sprite_arrays)
-		crt::eh_vector_constructor_iterator(reinterpret_cast<uint8_t*>(self) + static_cast<int32_t>(a.at), Sprite::size, a.count, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	construct_game_popup(&self->popup);
+	for (const std::span<Sprite> a : sprite_arrays(self))
+		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	for (Button* button : {&self->close_button, &self->up_button, &self->next_button, &self->back_button,
 	                            &self->forward_button, &self->backward_button, &self->more_button})
 		button_construct(button);
@@ -441,9 +439,10 @@ void civilopedia_destruct(Civilopedia* self) {
 	for (Button* button : {&self->more_button, &self->backward_button, &self->forward_button, &self->back_button,
 	                            &self->next_button, &self->up_button, &self->close_button})
 		button_destruct(button);
-	for (size_t k = std::size(sprite_arrays); k-- > 0;)
-		crt::eh_vector_destructor_iterator(reinterpret_cast<uint8_t*>(self) + static_cast<int32_t>(sprite_arrays[k].at), Sprite::size, sprite_arrays[k].count, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
-	game_popup_destruct(popup_of(self));
+	const auto arrays = sprite_arrays(self);
+	for (size_t k = arrays.size(); k-- > 0;)
+		crt::eh_vector_destructor_iterator(arrays[k].data(), Sprite::size, static_cast<int32_t>(arrays[k].size()), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	game_popup_destruct(&self->popup);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 

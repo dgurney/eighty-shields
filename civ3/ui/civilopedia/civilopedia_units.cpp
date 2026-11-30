@@ -41,7 +41,7 @@ void civilopedia_unit_page(CivilopediaEntry* self) {
 	constexpr uint32_t depth = 0x288;
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
-	char* const key = civ3::cast<char*>(key_storage);
+	char* const key = reinterpret_cast<char*>(key_storage);
 	Page page(depth);
 	biq::UnitType* t = civ3::scenario::unit_type(self->record);
 	record_at(self) = t;

@@ -93,7 +93,7 @@ void count_cities(EspionageState* self) {
 	count = 0;
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* at = civ3::cast<City*>(cities->object(id));
+		City* at = static_cast<City*>(cities->object(id));
 		if (!at) continue;
 		const int32_t civ = self->civs[self->selected];
 		if (at->owner != civ || !city_known(at)) continue;
@@ -168,9 +168,9 @@ void espionage_screen_setup(EspionageState* self, int32_t row) {
 	};
 	read_art(::source_literals::str_art_espionage_background.ptr());
 	uint32_t w = 0, h = 0;
-	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) {
+	if (engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface)) {
 		h = jgl->get_height();
-		w = civ3::cast<civ3::engine::WindowSurface*>(surface->jgl_surface)->get_width();
+		w = static_cast<civ3::engine::WindowSurface*>(surface->jgl_surface)->get_width();
 	}
 	copy(&self->background, 0, 0, w, h);
 	read_art(::source_literals::str_art_espionage_parts.ptr());
@@ -456,7 +456,7 @@ void espionage_screen_draw(EspionageState* self) {
 			continue;
 		}
 		for (; id <= cities->last; ++id) {
-			city = civ3::cast<City*>(cities->object(id));
+			city = static_cast<City*>(cities->object(id));
 			if (!city) continue;
 			const int32_t selected = screen->selected;
 			if (selected != -1 && city->owner != screen->civs[selected]) continue;
@@ -596,7 +596,7 @@ void espionage_screen_on_move(EspionageState* self, int32_t x, int32_t y) {
 	const int32_t now = self->hover;
 	if (over_missions(x, y, x0, y0) || (now != before && now != -1 && now < 0x20)) {
 		if ((the_game().preferences & 0x80000) && !self->cursor_set) {
-			civ3::engine::window_set_cursor_image(static_cast<Window*>(self), civ3::cast<Sprite*>(the_city_cursor()), city_cursor_x(), city_cursor_y());
+			civ3::engine::window_set_cursor_image(static_cast<Window*>(self), &the_city_cursor(), city_cursor_x(), city_cursor_y());
 			self->cursor_set = 1;
 		}
 		if (civ3::engine::feedback_on()) civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverright.ptr());
@@ -668,12 +668,12 @@ void espionage_screen_on_left(EspionageState* self, int32_t x, int32_t y) {
 	static_cast<Window*>(self)->close();
 	if (hit == 0x3b) {
 		const int32_t target = self->target, chosen = self->chosen;
-		City* city = civ3::cast<City*>(the_city_list().object(target));
+		City* city = static_cast<City*>(the_city_list().object(target));
 		if (civ_selected() == chosen && civ3::game::player_in_game(civ3::player(chosen)->id) && city && city->owner == chosen) {
 			choice->city = target;
 			choice->level = self->level;
 			civ3::Espionage* agent = &player(civ3::screen_player())->espionage[self->agent == 0 ? 0 : 1];
-			espionage::start(agent, self->mission, chosen, civ3::cast<EspionageChoice*>(choice));
+			espionage::start(agent, self->mission, chosen, static_cast<EspionageChoice*>(choice));
 		}
 	}
 	if (civ3::net::is_multiplayer() && hit == 0x3b) {

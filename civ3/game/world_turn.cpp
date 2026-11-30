@@ -79,7 +79,7 @@ struct LavaFlows {
 	CIV3_FIELDS(first, last)
 
 	// The same MSVC vector layout is used by the original's pair specializations.
-	civ3::biq::IntVector* vector() const { return civ3::cast<civ3::biq::IntVector*>(this); }
+	civ3::biq::IntVector* vector() const { return reinterpret_cast<civ3::biq::IntVector*>(const_cast<LavaFlows*>(this)); }
 };
 // Original LavaFlows.first = offsetof(civ3::biq::IntVector, first).
 // Original LavaFlows.last = offsetof(civ3::biq::IntVector, last).
@@ -181,7 +181,7 @@ void plague_turn(City* city) {
 	const int32_t capital = civ3::player(owner)->capital;
 	bool connected = false;
 	if (capital != -1) {
-		City* cap{civ3::cast<City*>(id_list::object(&the_city_list(), capital))};
+		City* cap{static_cast<City*>(id_list::object(&the_city_list(), capital))};
 		connected = trade_net::connected(&civ3::the_trade_net(), city, cap, owner);
 	}
 	const int32_t k = connected ? n * 10 : n * 5;
@@ -208,7 +208,7 @@ void plague_turn(City* city) {
 			IdList* units = &the_unit_list();
 			for (int32_t slot = stack.first(civ3::map::tile_at(x, y)); slot != -1; slot = stack.after()) {
 				if (draw(unit_draw) >= deadly()) continue;
-				Unit* u{civ3::cast<Unit*>(units->object(slot))};
+				Unit* u{static_cast<Unit*>(units->object(slot))};
 				if (!u || civ3::scenario::unit_type(u->type)->unit_class != biq::UnitType::land || units::has_ability(u, biq::UnitType::king))
 					continue;
 				if (u->owner == civ3::game::the_interface().screen_player()) {
@@ -409,7 +409,7 @@ void volcano_lava(int32_t x, int32_t y) {
 		clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation);
 	if (tile()->has_airfield(0)) {
 		const int16_t id = static_cast<int16_t>(tile()->get_building());
-		if (MapBuilding* b = civ3::cast<MapBuilding*>(the_airbase_list().object(id)))
+		if (MapBuilding* b = static_cast<MapBuilding*>(the_airbase_list().object(id)))
 			buildings::remove_airbase(b, true);
 	}
 	if (tile()->has_outpost(0)) map::remove_outpost(map, x, y);
@@ -523,13 +523,13 @@ void climate() {
 						tile::start_effect(tile, smoke_effect, x, y, effect_random_start, effect_unread);
 					tile->set_unknown_34(stage + 1);
 				} else {
-					LavaFlows* lava = civ3::cast<LavaFlows*>(&civ3::the_lava());
+					LavaFlows* lava = reinterpret_cast<LavaFlows*>(&civ3::the_lava());
 					int_vector::lava_resize(lava->vector(), lava_tiles, fill);
 					for (uint32_t i = 0; i < lava_tiles; ++i) {
 						if (int_vector::lava_size(lava->vector()) <= i)
 							game::lava_out_of_range(lava);
 						lava->first[i].y = -1;
-						LavaFlow* flow(civ3::cast<LavaFlow*>(game::lava_at(lava->vector(), i)));
+						LavaFlow* flow(reinterpret_cast<LavaFlow*>(game::lava_at(lava->vector(), i)));
 						flow->x = -1;
 					}
 					if (seen(x, y)) map_message(x, y, ::source_literals::str_vlc_erupts.ptr());
@@ -636,7 +636,7 @@ namespace civ3::map {
 // that territory is told where it knows the GOOD's tech. The shuffle is a
 // block from operator new, which the original never checks.
 void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell) {
-	int32_t* const block = civ3::cast<int32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
+	int32_t* const block = static_cast<int32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
 	auto&& order = block;
 	const auto here = [&] { return map->tile_xy(x, y); };
 	const int32_t g = static_cast<int32_t>(here()->get_resource());
@@ -652,7 +652,7 @@ void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell) {
 	count(-1);
 	if (tile::has_colony(here())) {
 		const int32_t id = static_cast<int16_t>(here()->get_building());
-		if (MapBuilding* colony = civ3::cast<MapBuilding*>(the_colony_list().object(id)))
+		if (MapBuilding* colony = static_cast<MapBuilding*>(the_colony_list().object(id)))
 			civ3::buildings::remove_colony(colony, true);
 	}
 	if (tell) {

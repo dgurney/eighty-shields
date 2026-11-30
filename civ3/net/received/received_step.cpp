@@ -74,7 +74,7 @@ void receive_step(MpObject* self, MessageHead*) {
 		IntervalMessage* m = &m_storage;
 		message_make(&m->head, MessageKind::interval, uint32_t{sizeof(IntervalMessage)}, 0u, 0);
 		m->interval = interval;
-		civ3::net::send_message_to_all(self, civ3::cast<civ3::net::MessageHead*>(m));
+		civ3::net::send_message_to_all(self, reinterpret_cast<civ3::net::MessageHead*>(m));
 	}
 	send_step(self, 0);
 	// The turns done of the players' machines, nine bytes.

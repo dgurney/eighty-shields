@@ -70,7 +70,7 @@ int32_t squeezed(int32_t count, int32_t width, int32_t room, const auto& clamp) 
 
 // The citizen in slot `i` of the city's list, as the original inlines the
 // lookup (IdList::object).
-Citizen* citizen_in(City* city, int32_t i) { return civ3::cast<Citizen*>(city->citizens.object(i)); }
+Citizen* citizen_in(City* city, int32_t i) { return static_cast<Citizen*>(city->citizens.object(i)); }
 
 } // namespace
 
@@ -181,7 +181,7 @@ bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, i
 	if (map::in_bounds(map, x, y)) {
 		Tile* tile = civ3::map::tile_at(map, x, y);
 		for (int32_t id = stack.first(tile); id != -1; id = stack.after()) {
-			Unit* unit(civ3::cast<Unit*>(the_unit_list().object(id)));
+			Unit* unit(static_cast<Unit*>(the_unit_list().object(id)));
 			if (!unit) continue;
 			if (compact == 1 && static_cast<uint8_t>(civ3::units::is_leader(unit))) continue;
 			const auto index = static_cast<uint32_t>(civ3::units::icon_index(unit->type, unit->owner, static_cast<uint32_t>(unit->leader_kind)));

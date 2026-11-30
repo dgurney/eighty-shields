@@ -468,18 +468,18 @@ void test_foreign_advisor(Harness& h) {
 		}
 		// The first of the pact's leaders chosen, so that its lines show.
 		for (uint32_t k = 0; k < 8; ++k)
-			if (foreign->record.compared[k] == triple.a) {
+			if (foreign->compared[k] == triple.a) {
 				UiRect* leader = &foreign->leader_boxes[k];
 				ui::foreign_advisor_on_left(foreign, mid_x(leader), mid_y(leader));
 			}
 		std::string compared;
 		for (uint32_t k = 0; k < 8; ++k)
-			compared += std::to_string(foreign->record.compared[k]) + "/" +
-			            std::to_string(foreign->record.compared_flags[k]) + ",";
+			compared += std::to_string(foreign->compared[k]) + "/" +
+			            std::to_string(foreign->compared_flags[k]) + ",";
 		const bool knows = ui::foreign_advisor_knows_triple(foreign, triple.a, triple.b, triple.d);
 		const auto triple_record = [&] {
 			return Record().add("a", triple.a).add("b", triple.b).add("d", triple.d).add("compared", compared)
-			       .add("knows", knows).add("mode", foreign->record.mode);
+			       .add("knows", knows).add("mode", foreign->mode);
 		};
 		h.check("foreign_advisor_knows_triple", "0x005345a0", std::string(name) + "_triple",
 		        triple_record());
@@ -529,7 +529,7 @@ load(h, "saves/celts_space_race.SAV");
 	ui::foreign_advisor_on_left(foreign, mid_x(tab), mid_y(tab));
 	const int32_t me = the_main_screen().screen_player;
 	for (uint32_t k = 0; k < 8 && !civ3::engine::is_window_shown(static_cast<Window*>(bar)); ++k) {
-		const int32_t p = foreign->record.compared[k];
+		const int32_t p = foreign->compared[k];
 		if (p == -1 || p == me) continue;
 		UiRect* leader = &foreign->leader_boxes[k];
 		ui::foreign_advisor_on_left(foreign, mid_x(leader), mid_y(leader));
@@ -537,7 +537,7 @@ load(h, "saves/celts_space_race.SAV");
 	}
 	h.require(civ3::engine::is_window_shown(static_cast<Window*>(bar)), "A partner's deals overflow the panel");
 	const auto record = [&] {
-		return Record().add("mode", foreign->record.mode).add("deals_of", foreign->deals_of)
+		return Record().add("mode", foreign->mode).add("deals_of", foreign->deals_of)
 		       .add("bar_shown", civ3::engine::is_window_shown(static_cast<Window*>(bar))).add("maximum", bar->maximum)
 		       .add("position", bar->position).add("scroll", foreign->deals_scroll);
 	};
@@ -690,7 +690,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	ui::button_press(control, 0u, 0u);
 	const auto record = [&] {
 		return Record().add("pressed", control->pressed).add("hovered", control->hovered)
-		       .add("holds_input", civ3::same_place(state.input_holder, control))
+		       .add("holds_input", state.input_holder == control)
 		       .add("form_shown", civ3::engine::is_window_shown(advisors));
 	};
 	h.check("pressed", record());
@@ -732,7 +732,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		return n;
 	};
 	for (int32_t id = 0; id <= the_city_list().last; ++id) {
-		City* at(civ3::cast<City*>(the_city_list().object(id)));
+		City* at(static_cast<City*>(the_city_list().object(id)));
 		if (!at || at->owner != static_cast<uint32_t>(me)) continue;
 		if (const int32_t n = strategic(at); n > most) {
 			most = n;

@@ -113,7 +113,7 @@ bool fight_one(MpObject* self, Unit* u) {
 	self->fighting = 1;
 	TileHolders target_storage{};
 	TileHolders* target = &target_storage;
-	units::holders_toward(u, u->attack_direction, civ3::cast<TileHolders*>(target));
+	units::holders_toward(u, u->attack_direction, static_cast<TileHolders*>(target));
 	MainScreen* screen = &the_main_screen();
 	if (u == civ3::the_main_screen().current_unit_holder.current_unit) ui::main_screen_select_unit(screen, nullptr, 0u);
 	Unit* current = civ3::the_main_screen().current_unit_holder.current_unit;
@@ -145,7 +145,7 @@ bool fight_one(MpObject* self, Unit* u) {
 					if (units::can_move_to_adjacent_tile(u, direction, false) == 9) {
 						TileHolders there_storage{};
 						TileHolders* there = &there_storage;
-						units::holders_toward(u, direction, civ3::cast<TileHolders*>(there));
+						units::holders_toward(u, direction, static_cast<TileHolders*>(there));
 						go = units::confirm_war(u, there->holder, true);
 					}
 					if (go) {
@@ -476,7 +476,7 @@ void Walk::after(uint32_t a, Unit* u) {
 	case 1: {
 		const int32_t id = u->id;
 		const int32_t y = unit(id)->y;
-		const int32_t x = civ3::cast<Unit*>(id_list::object(&the_unit_list(), id))->x;
+		const int32_t x = static_cast<Unit*>(id_list::object(&the_unit_list(), id))->x;
 		OrderMessage storage{};
 		OrderMessage* m = make_message<OrderMessage>(storage);
 		m->unit = id;
@@ -496,7 +496,7 @@ void Walk::after(uint32_t a, Unit* u) {
 		if (civ3::clamp_int(units::max_move_points(o) - used, 0, most_points) == 0) break;
 		if (units::can_move_to_adjacent_tile(o, direction, false) == 9) {
 			TileHolders* there = &there_storage;
-			units::holders_toward(o, direction, civ3::cast<TileHolders*>(there));
+			units::holders_toward(o, direction, static_cast<TileHolders*>(there));
 			if (!units::confirm_war(o, there->holder, true)) break;
 		}
 		const int32_t player = civ3::screen_player();

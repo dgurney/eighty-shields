@@ -120,18 +120,18 @@ int32_t default_difficulty(Player* p) {
 void remove_holdings(Player* p) {
 	IdList* units = &civ3::the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* u{civ3::cast<Unit*>(units->object(i))};
+		Unit* u{static_cast<Unit*>(units->object(i))};
 		if (u && u->owner == p->id)
 			civ3::units::despawn(u, 0, false, false, false, false, false, false);
 	}
 	IdList* cities = &civ3::the_city_list();
 	for (int32_t i = 0; i <= cities->last; ++i) {
-		City* city{civ3::cast<City*>(cities->object(i))};
+		City* city{static_cast<City*>(cities->object(i))};
 		if (city && int32_t{city->owner} == p->id) civ3::cities::raze(city, 0, false);
 	}
 	IdList* colonies = &civ3::the_colony_list();
 	for (int32_t i = 0; i <= colonies->last; ++i) {
-		MapBuilding* colony{civ3::cast<MapBuilding*>(colonies->object(i))};
+		MapBuilding* colony{static_cast<MapBuilding*>(colonies->object(i))};
 		if (colony && int32_t{colony->owner} == p->id) civ3::buildings::remove_colony(colony, true);
 	}
 }
@@ -176,7 +176,7 @@ void reset_relations(Player* p, int32_t k) {
 		// deal_header_turns from now), as diplomacy's deals have it, counting
 		// its one item.
 		civ3::triple_list::append(&p->lists[static_cast<int32_t>(q)], deal_header_kind, 0, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_game().turn) + static_cast<uint32_t>(deal_header_turns)));
-		civ3::cast<civ3::TripleNode*>(p->lists[static_cast<int32_t>(q)].tail)->item[1] = 1;
+		static_cast<civ3::TripleNode*>(p->lists[static_cast<int32_t>(q)].tail)->item[1] = 1;
 		civ3::triple_list::append(&p->lists[static_cast<int32_t>(q)], 0, 0, 0);
 	}
 }

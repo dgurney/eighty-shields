@@ -317,7 +317,7 @@ City* nearest_city(int32_t x, int32_t y, int32_t owner, int32_t landmass, int32_
 	int32_t best_distance = farthest;
 	City* best(0);
 	for (int32_t i = 0; i <= cities->last; ++i) {
-		City* city(civ3::cast<City*>(cities->object(i)));
+		City* city(static_cast<City*>(cities->object(i)));
 		if (!city) continue;
 		if (owner >= 0 && city->owner != owner) continue;
 		if (landmass >= 0) {

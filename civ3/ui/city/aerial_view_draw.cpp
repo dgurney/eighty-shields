@@ -151,7 +151,7 @@ bool palisaded(AerialView* self) {
 		return city_level_max_sizes()[static_cast<int32_t>(level)];
 	};
 	return size <= max_size(1) && size <= max_size(0) &&
-	       static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::bombard_defence(civ3::cast<civ3::City*>(self->city)))) > 0;
+	       static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::bombard_defence(static_cast<civ3::City*>(self->city)))) > 0;
 }
 
 // The city's walls (building 7) standing and giving a bombard defence and
@@ -208,7 +208,7 @@ const char* aerial_view_art_key(int32_t art) {
 
 int32_t aerial_view_building_of_key(const char* key, int32_t art) {
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b)
-		if (crt::same_ignoring_case(civ3::cast<char*>(key), civ3::scenario::building(b)->civilopedia.ptr())) return b;
+		if (crt::same_ignoring_case(const_cast<char*>(key), civ3::scenario::building(b)->civilopedia.ptr())) return b;
 	return art + 0x4f;
 }
 
@@ -228,9 +228,9 @@ bool aerial_view_city_has(AerialView* self, int32_t b) {
 int32_t aerial_view_art_of(AerialView*, int32_t b) {
 	if (b >= civ3::the_scenario().building_count) return AerialView::no_art;
 	char* const key = civ3::scenario::building(b)->civilopedia.ptr();
-	if (crt::same_ignoring_case(civ3::cast<char*>(art_key(b)), key)) return b;
+	if (crt::same_ignoring_case(const_cast<char*>(art_key(b)), key)) return b;
 	for (int32_t art = -0xb; art <= 0x4e; ++art)
-		if (crt::same_ignoring_case(civ3::cast<char*>(art_key(art)), key)) return art;
+		if (crt::same_ignoring_case(const_cast<char*>(art_key(art)), key)) return art;
 	return AerialView::no_art;
 }
 

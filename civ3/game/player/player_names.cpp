@@ -65,21 +65,21 @@ namespace civ3::players {
 
 char* civ_adjective(Player* p) {
 	if (set(p->custom_adjective)) return p->custom_adjective.ptr();
-	return civ3::cast<char*>(race_of(p)->get_adjective());
+	return const_cast<char*>(race_of(p)->get_adjective());
 }
 
 char* civ_noun(Player* p) {
 	if (set(p->custom_noun)) return p->custom_noun.ptr();
-	return civ3::cast<char*>(race_of(p)->get_noun());
+	return const_cast<char*>(race_of(p)->get_noun());
 }
 
 char* civ_formal_name(Player* p) {
 	if (set(p->custom_formal_name)) return p->custom_formal_name.ptr();
-	return civ3::cast<char*>(race_of(p)->get_name());
+	return const_cast<char*>(race_of(p)->get_name());
 }
 
 char* leader_name_text(Player* p) {
-	if (!set(p->custom_leader_name)) return civ3::cast<char*>(race_of(p)->get_leader_name_text());
+	if (!set(p->custom_leader_name)) return const_cast<char*>(race_of(p)->get_leader_name_text());
 	set_gender(p->custom_gender);
 	return p->custom_leader_name.ptr();
 }
@@ -88,7 +88,7 @@ char* leader_name(Player* p) { return leader_name_text(p); }
 // A custom title takes the gender of the custom leader, or of the
 // civilization's where only the title is set.
 char* leader_title_text(Player* p) {
-	if (!set(p->custom_leader_title)) return civ3::cast<char*>(race_of(p)->get_leader_title_text());
+	if (!set(p->custom_leader_title)) return const_cast<char*>(race_of(p)->get_leader_title_text());
 	set_gender(set(p->custom_leader_name) ? p->custom_gender : race_of(p)->leader_gender);
 	return p->custom_leader_title.ptr();
 }

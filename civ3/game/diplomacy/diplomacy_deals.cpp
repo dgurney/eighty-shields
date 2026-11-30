@@ -90,7 +90,7 @@ bool receives(Player* p, int32_t good, int32_t q) {
 void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, -1, -1);
 }
-const char* formal_name(Player* p) { return civ3::cast<const char*>(civ3::players::civ_formal_name(p)); }
+const char* formal_name(Player* p) { return static_cast<const char*>(civ3::players::civ_formal_name(p)); }
 // The popup's text of `key`, in a network game with its flag, and its show.
 void show_popup(civ3::game::Popup& popup, const char* key) {
 	const uint32_t flag = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
@@ -145,11 +145,11 @@ TripleNode* construct_node(TripleNode* n, int32_t a, int32_t b, int32_t item) {
 // A node of the item at its end. A failed allocation leaves no node, whose
 // links the original writes even so.
 void append(TripleList* l, int32_t a, int32_t b, int32_t item) {
-	TripleNode* n{civ3::cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
+	TripleNode* n{static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
 	if (n) construct_node(n, a, b, item);
 	if (TripleNode* tail{l->tail}) {
 		tail->next = n;
-		n->prev = civ3::cast<TripleNode*>(l->tail);
+		n->prev = static_cast<TripleNode*>(l->tail);
 		l->tail = n;
 	} else {
 		l->head = n;
@@ -161,11 +161,11 @@ void append(TripleList* l, int32_t a, int32_t b, int32_t item) {
 // A node of the item at its start. A failed allocation leaves no node,
 // whose links the original writes even so.
 void prepend(TripleList* l, int32_t a, int32_t b, int32_t item) {
-	TripleNode* n{civ3::cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
+	TripleNode* n{static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
 	if (n) construct_node(n, a, b, item);
 	if (TripleNode* head{l->head}) {
 		head->prev = n;
-		n->next = civ3::cast<TripleNode*>(l->head);
+		n->next = static_cast<TripleNode*>(l->head);
 		l->head = n;
 	} else {
 		l->tail = n;
@@ -533,16 +533,16 @@ void apply_trade(Player* p, int32_t other, TripleList* a, TripleList* b) {
 	TripleNode* header = nullptr;
 	const auto record_header = [&] {
 		triple_list::append(deals, header_kind, 0, the_game().turn + deal_turns);
-		header = civ3::cast<TripleNode*>(deals->tail);
+		header = static_cast<TripleNode*>(deals->tail);
 	};
-	for (TripleNode* n{a->head}; n; n = civ3::cast<TripleNode*>(n->next)) {
+	for (TripleNode* n{a->head}; n; n = static_cast<TripleNode*>(n->next)) {
 		if (diplomacy::item_lasts(n->item[0], n->item[1], 0)) {
 			record_header();
 			break;
 		}
 	}
 	int32_t recorded = 0;
-	for (TripleNode* n{b->head}; n; n = civ3::cast<TripleNode*>(n->next)) {
+	for (TripleNode* n{b->head}; n; n = static_cast<TripleNode*>(n->next)) {
 		const int32_t kind = n->item[0], sub = n->item[1], amount = n->item[2];
 		if (diplomacy::item_lasts(kind, sub, 0)) {
 			if (!header) record_header();

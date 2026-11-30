@@ -84,7 +84,7 @@ struct CultureAdvisor : Advisor {
 	            first_building, shown_buildings, previous_first_city, previous_first_building, hovered_row, sounded_row,
 	            ascending, sorted_ascending, column, sorted_column, cursor_set, keeps_art, unused_buttons, view_button, close_button,
 	            map_frame, row_boxes, building_boxes, regions, arrow, meter, view_icons, map, rows_bar, buildings_bar)
-	Sprite* city_view_sprites() const { return civ3::cast<Sprite*>(view_icons); }
+	Sprite* city_view_sprites() const { return static_cast<Sprite*>(view_icons); }
 };
 
 bool culture_date_after(Date* self, Date* other);

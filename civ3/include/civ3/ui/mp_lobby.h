@@ -91,9 +91,9 @@ struct MpLobby : Form {
 	// the games shown, the LAN's.
 	MpGame rooms[0x800];        // 0x000e88
 	MpGame games[0x800];        // 0x096e88
-	uint8_t chat_field[TextField::size]; // 0x12ce88, the chat's line (a TextField)
-	ScrollBar chat_scroll;       // 0x12e82c, the chat's scroll bar (a ScrollBar)
-	ScrollBar games_scroll;      // 0x12fbec, the games' scroll bar (a ScrollBar)
+	TextField chat_field;       // 0x12ce88, the chat's line
+	ScrollBar chat_scroll;       // 0x12e82c, the chat's scroll bar
+	ScrollBar games_scroll;      // 0x12fbec, the games' scroll bar
 	// conquests.ini's Location: 0 the LAN's games, 1 GameSpy's.
 	int32_t location;                  // 0x130fac
 	// The filters, conquests.ini's (PingFilters, PlayerFilters, TypeFilters,
@@ -144,10 +144,6 @@ struct MpLobby : Form {
 	            chat_scrolled, games_scrolled, games_count, tip_shown, refreshed_at, sort_column, result,
 	            gamespy_tried, refreshing, ascending, password, chat_overflowed, direct_ip_sprites,
 	            direct_ip_button, tip, tip_rect)
-
-	TextField* chat_text() const { return civ3::member_at<TextField*>(*this, static_cast<uint32_t>(offsetof(MpLobby, chat_field))); }
-	ScrollBar* chat_bar() const { return civ3::member_at<ScrollBar*>(*this, static_cast<uint32_t>(offsetof(MpLobby, chat_scroll))); }
-	ScrollBar* games_bar() const { return civ3::member_at<ScrollBar*>(*this, static_cast<uint32_t>(offsetof(MpLobby, games_scroll))); }
 
 	static constexpr uint32_t games_max = 0x800;
 	// The rows of games shown at once, and the place of the list: rows of

@@ -92,7 +92,7 @@ void forget_city(MpObject* self, int32_t city) {
 			MessageHead* at(queue_current(queue));
 			if (!at) break;
 			MessageHead* message = at;
-			if (message->kind != MessageKind::city || civ3::cast<CityMessage*>(at)->city != city) continue;
+			if (message->kind != MessageKind::city || reinterpret_cast<CityMessage*>(at)->city != city) continue;
 			// The interval as the global's (0x0046f82f), the same object.
 			const int32_t interval = setup_timer() == -1 ? -1 : the_mp_object().interval;
 			// Compared unsigned (0x0046f83d), as the original does.

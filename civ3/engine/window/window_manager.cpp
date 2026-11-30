@@ -34,7 +34,7 @@ void to_front(int32_t i, Window* window) {
 	set_root(0, window);
 }
 
-WindowSurface* screen_jgl_surface() { return civ3::cast<WindowSurface*>(screen_surface().jgl_surface); }
+WindowSurface* screen_jgl_surface() { return static_cast<WindowSurface*>(screen_surface().jgl_surface); }
 
 platform::Rect read(UiRect* r) { return {r->left, r->top, r->right, r->bottom}; }
 void write(UiRect* r, const platform::Rect& v) {

@@ -198,8 +198,8 @@ uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, 
 			return ok;
 		}
 		const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
-		uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-		uint8_t* to = civ3::cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
+		uint8_t* from = static_cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+		uint8_t* to = reinterpret_cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 		const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 		const uint32_t from_next = 2 * (from_pitch - width), to_next = 2 * (to_pitch - width);
 		// The intersection is not empty, so neither count is 0.

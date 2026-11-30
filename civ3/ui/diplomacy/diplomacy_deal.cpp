@@ -221,7 +221,7 @@ void diplomacy_form_propose_deal(DiplomacyForm* self, int32_t how) {
 	int32_t& shortfall = shortfall_storage, &third = third_storage;
 	const auto other = [&] { return self->other; };
 	const auto them = [&] { return player(other()); };
-	const int32_t answer = players::consider_trade(them(), ours(self), theirs(self), civ3::screen_player(), 0u, 1u, false, false, civ3::cast<int32_t*>(&shortfall), static_cast<int32_t*>(nullptr), civ3::cast<int32_t*>(&third));
+	const int32_t answer = players::consider_trade(them(), ours(self), theirs(self), civ3::screen_player(), 0u, 1u, false, false, &shortfall, static_cast<int32_t*>(nullptr), &third);
 	const auto refused = [&](int32_t message, int32_t arg) {
 		say(self, message, arg);
 		leader_art_mood_down(&self->leader);
@@ -291,8 +291,8 @@ void diplomacy_form_advise_trade(DiplomacyForm* self) {
 
 bool player_capitals_share_landmass(Player* p, int32_t q) {
 	IdList* cities = &the_city_list();
-	City* mine{civ3::cast<City*>(cities->object(p->capital))};
-	City* theirs{civ3::cast<City*>(cities->object(player(q)->capital))};
+	City* mine{static_cast<City*>(cities->object(p->capital))};
+	City* theirs{static_cast<City*>(cities->object(player(q)->capital))};
 	if (!mine || !theirs) return false;
 	Map* map = &the_map();
 	const auto tile = [&](City* city) {

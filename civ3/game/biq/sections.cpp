@@ -71,7 +71,7 @@ uint32_t read_header(civ3::CrtFile* file, uint32_t& tag, uint32_t& count) {
 // The error of a count other than `expected`.
 void count_error(Scenario* s, uint32_t expected, const char* key) {
 	civ3::engine::text_param_int(0u, static_cast<int32_t>(expected));
-	civ3::engine::text_param_string(0u, civ3::cast<const char*>(s->load_path.ptr()), -1, -1);
+	civ3::engine::text_param_string(0u, static_cast<const char*>(s->load_path.ptr()), -1, -1);
 	civ3::game::the_interface().error(static_cast<const char*>(key), 1);
 }
 

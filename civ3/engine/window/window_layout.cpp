@@ -106,7 +106,7 @@ uint32_t window_resize_base(Window* window, int32_t input_width, int32_t input_h
 		window->area_top = 0;
 		window->area_right = static_cast<int32_t>(static_cast<uint32_t>(window->right) - static_cast<uint32_t>(window->left));
 		window->area_bottom = static_cast<int32_t>(static_cast<uint32_t>(window->bottom) - static_cast<uint32_t>(window->top));
-		window_inner_rect(window, civ3::cast<UiRect*>(&window->area_left));
+		window_inner_rect(window, reinterpret_cast<UiRect*>(&window->area_left));
 	}
 	window->draw_frame();
 	debug_trace();

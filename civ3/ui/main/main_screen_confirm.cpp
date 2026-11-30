@@ -63,7 +63,7 @@ void main_screen_fortify(MainScreen* self, Unit* u) {
 		a->direction = facing;
 		if (!civ3::net::is_multiplayer()) {
 			u->unknown_1dc = 1;
-			civ3::ui::animator_play_unit(civ3::cast<civ3::Animator*>(self->animator), u, fortify_kind, 0);
+			civ3::ui::animator_play_unit(&self->animator, u, fortify_kind, 0);
 			u->unknown_1dc = 0;
 		} else {
 			// Other players see it via the multiplayer animation queue.
@@ -143,7 +143,7 @@ void main_screen_found_city(MainScreen* self) {
 				// Multiplayer automatically uses the suggested city name.
 				snippet_state::entered_text()[0].assign(offered.view());
 			} else {
-				popup_set_text_key(form, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_newcity.ptr()), 0x17, offered.ptr(), 0x44u);
+				popup_set_text_key(form, static_cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_newcity.ptr(), 0x17, offered.ptr(), 0x44u);
 				if (static_cast<uint32_t>(civ3::ui::popup_show(form, 0, 0))) {
 					destroy_game_popup(popup);
 					return;
@@ -171,7 +171,7 @@ void main_screen_found_city(MainScreen* self) {
 	civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	MainScreen* screen = &the_main_screen();
-	main_screen_map_message(screen, int32_t{city->x}, int32_t{city->y}, civ3::cast<const char*>(::civ3::source_literals::str_settlement_founded.ptr()), 1);
+	main_screen_map_message(screen, int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr(), 1);
 	cities::zoom_to(city, 0);
 	if (!civ3::ui::main_screen_tile_on_screen(screen, city->x, city->y, 0, 0))
 		return;

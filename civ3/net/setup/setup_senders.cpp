@@ -57,7 +57,7 @@ char* label(uint32_t offset) {
 
 // A message of the setup, which begins with its head.
 template <class M> void send(int32_t to, M* message) {
-	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 }
 
 // A log's line to every machine but this one that has its record (kind 4),
@@ -248,7 +248,7 @@ void session_player_left(MpSession* self, const char*, uint32_t id) {
 
 void session_send_chat(MpSession* self) {
 	TextField* field = &self->chat_field;
-	const char* const chat = (civ3::cast<const char*>(field->text));
+	const char* const chat = (reinterpret_cast<const char*>(field->text));
 	if (!*chat) return;
 	// "<name>:>  <text>", the text cut to make 0x103 characters at most.
 	std::string line(mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->name.view());
@@ -256,7 +256,7 @@ void session_send_chat(MpSession* self) {
 	const size_t room = 0x103u - static_cast<uint32_t>(line.size());
 	const size_t length = std::strlen(chat);
 	line.append(chat, room < length ? room : length);
-	ui::text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
+	ui::text_field_set_text(field, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for each,
 	// which answers 0).
 	line_to_machines(self, line, 0x80007fd9);
@@ -287,7 +287,7 @@ void session_make_speed_picker(MpSession* self) {
 	DrawingFont* none = nullptr;
 	engine::surface_set_font(&p->field, font, none, none, none);
 	// The dword after the picker, of the screen's slot of it.
-	civ3::cast<MpSetupSlot*>(p)->id = 2;
+	static_cast<MpSetupSlot*>(p)->id = 2;
 	civ3::ui::picker_select(p, mp_setup::the_mp_setup().turn_timer);
 	civ3::ui::picker_reset(p);
 }

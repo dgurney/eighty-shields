@@ -283,7 +283,7 @@ int32_t remove_population(City* city, int32_t count, int32_t race, bool count_na
 		const int32_t span = zs->last + 1;
 		Citizen* z = nullptr;
 		for (int32_t i = 0; i <= zs->last; ++i) {
-			Citizen* at{civ3::cast<Citizen*>((zs->object((i + start) % span)))};
+			Citizen* at{static_cast<Citizen*>((zs->object((i + start) % span)))};
 			if (at && (race == -1 || at->race == race)) {
 				z = at;
 				break;
@@ -318,7 +318,7 @@ int32_t remove_population(City* city, int32_t count, int32_t race, bool count_na
 		if (resisting && int32_t{city->owner} == civ3::game::the_interface().screen_player()) {
 			int32_t left = 0;
 			for (int32_t i = 0; zs->last >= 0 && i <= zs->last; ++i) {
-				Citizen* other(civ3::cast<Citizen*>(id_list::object(zs, i)));
+				Citizen* other(static_cast<Citizen*>(id_list::object(zs, i)));
 				if (other && other->status) ++left;
 			}
 			if (!left) {

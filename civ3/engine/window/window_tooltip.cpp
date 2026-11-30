@@ -57,12 +57,12 @@ void window_present_rectangle(UiRect* rect) {
 	if (const Code<void()> before = before_present()) before();
 	Surface* screen = &screen_surface();
 	if (char* const text = tooltip_text(); text) {
-		if (rect) surface_set_clip(screen, civ3::cast<Clip*>(rect));
+		if (rect) surface_set_clip(screen, static_cast<Clip*>(rect));
 		const uint32_t frame = text_back_color();
 		UiRect* box = &tooltip_box();
-		surface_draw_frame_rect(screen, civ3::cast<Clip*>(box), frame, frame);
+		surface_draw_frame_rect(screen, static_cast<Clip*>(box), frame, frame);
 		grow(box, -1);
-		surface_fill_rect(screen, civ3::cast<Clip*>(box), window_system().tooltip_background);
+		surface_fill_rect(screen, static_cast<Clip*>(box), window_system().tooltip_background);
 		DrawingFont* no_font(0);
 		surface_set_font(screen, font(), no_font, no_font, no_font);
 		surface_set_style0(screen, tooltip_color(), 0xffffffff, 2, 2);
@@ -80,7 +80,7 @@ void window_present_rectangle(UiRect* rect) {
 				line += static_cast<int32_t>(end + 1);
 			}
 		} else {
-			surface_draw_text_in_rect(screen, text, civ3::cast<Clip*>(box), static_cast<int32_t>(std::strlen(text)));
+			surface_draw_text_in_rect(screen, text, static_cast<Clip*>(box), static_cast<int32_t>(std::strlen(text)));
 		}
 		grow(box, 1);
 		if (rect) {

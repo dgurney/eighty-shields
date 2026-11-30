@@ -62,7 +62,7 @@ int32_t check_box_set_text(CheckBox* self, const char* text, int32_t id, uint32_
 	ListBoxBase* base = self->base();
 	check_box_mark(self, static_cast<uint32_t>(base->rows.count), checked);
 	NameList* rows = &base->rows;
-	rows->name = civ3::cast<int8_t*>(text);
+	rows->name = reinterpret_cast<int8_t*>(const_cast<char*>(text));
 	rows->unknown_20 = 0;
 	rows->tag = 0;
 	return name_list_add(rows, id) ? 4 : 0;

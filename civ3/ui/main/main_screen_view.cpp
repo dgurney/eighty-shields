@@ -174,7 +174,7 @@ void main_screen_scroll_to(MainScreen* self, int32_t px, int32_t py, int32_t, ui
 	const int32_t first_y = (top + y) / (tile_height() / 2) - 1;
 	self->screen_tile_left = first_x;
 	self->screen_tile_right = last_x;
-	civ3::cast<Animator*>(self->animator)->map_redraw = 1;
+	self->animator.map_redraw = 1;
 	const int32_t last_y = (bottom + y) / (tile_height() / 2) + 1;
 	self->screen_tile_top = first_y;
 	self->screen_tile_bottom = last_y;
@@ -220,7 +220,7 @@ void main_screen_reset_units(MainScreen* self) {
 	for (UnitIdNode* node = list->first; node;) {
 		UnitIdNode* next = node->next;
 		node->delete_with(1);
-		node = civ3::cast<UnitIdNode*>(next);
+		node = static_cast<UnitIdNode*>(next);
 	}
 	list->first = 0;
 	list->last = 0;
@@ -312,7 +312,7 @@ void main_screen_mp_tick(MainScreen* self) {
 	if (self->turn_waiting && !self->current_unit_holder.current_unit && !modal_open())
 		blink_tick(frequency, static_cast<Window*>(&self->main_gui));
 	civ3::game::map_music_poll();
-	civ3::ui::animator_run(civ3::cast<civ3::Animator*>(self->animator));
+	civ3::ui::animator_run(&self->animator);
 }
 
 void input_pause() { civ3::engine::timer_reset(&input_timer()); }

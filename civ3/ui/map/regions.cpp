@@ -77,7 +77,7 @@ void* region_entry_delete(RegionEntry* entry, uint8_t flags) {
 	if (flags & 2) {
 		// new[]'s block: the count in the dword before the entries.
 		block = reinterpret_cast<uint8_t*>(entry) - static_cast<int32_t>(region_array_header);
-		const int32_t count = civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count;
+		const int32_t count = (static_cast<civ3::crt::ArrayHeader*>(block))->count;
 		crt::eh_vector_destructor_iterator(entry, sizeof(RegionEntry), count, code_of<&region_entry_destruct>());
 	} else region_entry_destruct(entry);
 	if (flags & 1) crt::operator_delete(block);
@@ -123,8 +123,8 @@ namespace {
 RegionEntry* allocate(uint32_t count) {
 	void* const block = crt::operator_new(count * sizeof(RegionEntry) + region_array_header);
 	if (!block) return nullptr;
-	civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-	RegionEntry* result = civ3::cast<RegionEntry*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(region_array_header)));
+	(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
+	RegionEntry* result = reinterpret_cast<RegionEntry*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(region_array_header)));
 	crt::eh_vector_constructor_iterator(reinterpret_cast<void*>(result), sizeof(RegionEntry), static_cast<int32_t>(count), code_of<&region_entry_construct>(), code_of<&region_entry_destruct>());
 	return result;
 }
@@ -176,7 +176,7 @@ int32_t region_map_add(RegionMap* map, int32_t id, int32_t detail, int32_t x, in
 	if (tooltip) {
 		const uint32_t bytes = static_cast<uint32_t>(std::strlen(tooltip)) + 1;
 		void* const copy = crt::malloc(bytes);
-		entry->tooltip = civ3::cast<int8_t*>(copy);
+		entry->tooltip = static_cast<int8_t*>(copy);
 		if (!copy) return 4;
 		std::memmove(raw_bytes(copy), tooltip, bytes);
 	}
@@ -215,7 +215,7 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	engine::window_system().tooltip_font = font;
 	engine::window_system().tooltip_background = static_cast<uint32_t>(map->color);
 	text_back_color() = map->background;
-	civ3::engine::window_show_tip(static_cast<civ3::Window*>(map->owner), civ3::cast<char*>(entry->tooltip), rect);
+	civ3::engine::window_show_tip(static_cast<civ3::Window*>(map->owner), reinterpret_cast<char*>(entry->tooltip), rect);
 }
 
 // hover(id, detail, owner): the pointer over the entry of `id` and

@@ -16,7 +16,7 @@ constexpr uint32_t start_capacity = 100;
 
 // An object's list-item base, at item_base in each object a list holds.
 IdItem* item_of(void* obj) {
-	return civ3::cast<IdItem*>((civ3::cast<uint8_t*>(obj) + static_cast<int32_t>(IdList::item_base)));
+	return reinterpret_cast<IdItem*>((static_cast<uint8_t*>(obj) + static_cast<int32_t>(IdList::item_base)));
 }
 
 } // namespace
@@ -46,7 +46,7 @@ void reset(IdList* list, int32_t capacity) {
 		list->slots = nullptr;
 	}
 	list->capacity = capacity;
-	list->slots = civ3::cast<IdSlot*>(crt::operator_new(static_cast<uint32_t>(capacity) * sizeof(IdSlot)));
+	list->slots = static_cast<IdSlot*>(crt::operator_new(static_cast<uint32_t>(capacity) * sizeof(IdSlot)));
 	empty(list);
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
@@ -58,7 +58,7 @@ void grow(IdList* list) {
 	const int32_t old = list->capacity;
 	IdSlot* slots = list->slots;
 	list->capacity = old * 2;
-	list->slots = civ3::cast<IdSlot*>(crt::operator_new(static_cast<uint32_t>(old) * 2 * sizeof(IdSlot)));
+	list->slots = static_cast<IdSlot*>(crt::operator_new(static_cast<uint32_t>(old) * 2 * sizeof(IdSlot)));
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		IdSlot* to = &list->slots[i];
 		if (i < old) {
@@ -91,7 +91,7 @@ void deferred_delete(IdItem* item) {
 	IdList* list = &the_deferred_deletions();
 	if (!list->slots) {
 		list->capacity = start_capacity;
-		list->slots = civ3::cast<IdSlot*>(crt::operator_new(start_capacity * sizeof(IdSlot)));
+		list->slots = static_cast<IdSlot*>(crt::operator_new(start_capacity * sizeof(IdSlot)));
 		empty(list);
 		for (int32_t i = 0; i < list->capacity; ++i) {
 			list->slots[i].next_free = -1;

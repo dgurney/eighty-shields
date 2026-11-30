@@ -49,7 +49,7 @@ inline void draw_text_at(Surface* surface, DrawingFont* font, uint32_t x, uint32
 	civ3::engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr(), x, y, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 }
 inline void draw_text_rect(Surface* surface, DrawingFont* font, UiRect* rect) {
-	civ3::engine::surface_draw_text_rect_with_font(surface, font, civ3::temp_str().ptr(), civ3::cast<Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
+	civ3::engine::surface_draw_text_rect_with_font(surface, font, civ3::temp_str().ptr(), static_cast<Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 }
 
 // Truncates temp_str with "..." to fit within 60 pixels.

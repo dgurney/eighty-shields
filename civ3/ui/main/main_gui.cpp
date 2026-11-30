@@ -187,15 +187,15 @@ void main_gui_button_press(MainGui* self, int32_t button) {
 	case 0: {
 		// The map's navigator between its two kinds [guess: political and
 		// physical], redrawn, and its button's text and tooltip.
-		MapView* navigator = civ3::cast<MapView*>(self->navigator);
-		UiRect* rect = civ3::cast<UiRect*>(self->navigator_rect);
+		MapView* navigator = &self->navigator;
+		UiRect* rect = reinterpret_cast<UiRect*>(self->navigator_rect);
 		navigator_toggle(navigator);
 		map_view_draw(navigator, self, rect, 1);
 		civ3::engine::window_redraw_rect(self, rect, 0);
 		const bool first = navigator->shown == &navigator->territory;
 		Button* b = &self->map_button;
 		button_set_text(b, self->labels[first ? 0 : 1].ptr());
-		button_set_tooltip(b, civ3::cast<const char*>(self->labels[first ? 8 : 9].ptr()));
+		button_set_tooltip(b, static_cast<const char*>(self->labels[first ? 8 : 9].ptr()));
 		refresh(b);
 		return;
 	}
@@ -237,7 +237,7 @@ void main_gui_button_press(MainGui* self, int32_t button) {
 		mode = self->city_mode;
 		Button* b = &self->navigator_buttons[1];
 		set_images(self, b, mode ? 27 : 23, mode ? 30 : 26);
-		button_set_tooltip(b, civ3::cast<const char*>(self->labels[mode ? 0x17 : 0x16].ptr()));
+		button_set_tooltip(b, static_cast<const char*>(self->labels[mode ? 0x17 : 0x16].ptr()));
 		refresh(b);
 		return;
 	}
@@ -253,7 +253,7 @@ void main_gui_button_press(MainGui* self, int32_t button) {
 		mode = self->unit_mode;
 		Button* b = &self->navigator_buttons[4];
 		set_images(self, b, mode ? 35 : 31, mode ? 38 : 34);
-		button_set_tooltip(b, civ3::cast<const char*>(self->labels[mode ? 0x13 : 0x12].ptr()));
+		button_set_tooltip(b, static_cast<const char*>(self->labels[mode ? 0x13 : 0x12].ptr()));
 		refresh(b);
 		return;
 	}
@@ -452,7 +452,7 @@ void main_gui_click_status_panel(MainGui* self, int32_t x, int32_t y) {
 	// The tile's next unit's slot, which the walk of its units keeps where
 	// the original's frame has it.
 	uint32_t next_storage{};
-	int32_t* const next = civ3::cast<int32_t*>(&next_storage);
+	int32_t* const next = reinterpret_cast<int32_t*>(&next_storage);
 	MainScreen* screen = the_screen();
 	const auto middle = [&] { return (self->status_bottom - self->status_top) / 2 + self->status_top; };
 	if (y > middle()) {
@@ -544,7 +544,7 @@ void main_gui_draw_passengers(MainGui* self) {
 	// frame has them, as their addresses are passed on.
 
 	uint32_t next_storage{};
-	int32_t* const next = civ3::cast<int32_t*>(&next_storage);
+	int32_t* const next = reinterpret_cast<int32_t*>(&next_storage);
 	uint16_t colours_storage[256]{};
 	uint16_t* const colours = colours_storage;
 	Unit* unit = screen_unit();
@@ -556,8 +556,8 @@ void main_gui_draw_passengers(MainGui* self) {
 	const int32_t own = static_cast<int32_t>(icon_of(unit, civ3::screen_player()) - the_unit_icons());
 	int32_t x = self->status_left + 0x2a;
 	const int32_t right = self->status_right - 0x2a;
-	const auto height = [&](Sprite* sprite) { return civ3::cast<Sprite*>(sprite)->height; };
-	const auto width = [&](Sprite* sprite) { return civ3::cast<Sprite*>(sprite)->width; };
+	const auto height = [&](Sprite* sprite) { return static_cast<Sprite*>(sprite)->height; };
+	const auto width = [&](Sprite* sprite) { return static_cast<Sprite*>(sprite)->width; };
 	const int32_t top = (self->status_bottom - self->status_top) / 4 -
 	                    height((the_unit_icons() + own)) / 2 - 0x14 + self->status_top;
 	Surface* surface = self;
@@ -578,11 +578,11 @@ void main_gui_draw_passengers(MainGui* self) {
 		if (!v || (v->id != unit->id && v->container != unit->id)) continue;
 		Sprite* sprite = icon_of(v, v->owner);
 		Palette* scheme(player_palettes()[player(civ3::screen_player())->colour]);
-		if (JglPalette* jgl = scheme->jgl_palette) jgl->get_entries(civ3::cast<uint8_t*>(colours), 0, 0x40);
+		if (JglPalette* jgl = scheme->jgl_palette) jgl->get_entries(reinterpret_cast<uint8_t*>(colours), 0, 0x40);
 		if (sprite) {
 			if (JglSprite* jgl = sprite->jgl_sprite) {
 				JglPalette* palette = jgl->get_palette();
-				civ3::cast<JglPalette*>(palette)->set_entries(civ3::cast<const uint8_t*>(colours), 0, 0x40);
+				static_cast<JglPalette*>(palette)->set_entries(reinterpret_cast<const uint8_t*>(colours), 0, 0x40);
 			}
 			civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(top), nullptr);
 		}
@@ -701,8 +701,8 @@ void main_gui_draw_players_panel(MainGui* self) {
 	const auto append_score = [&](Player* p) {
 		append_number(civ3::ftol(static_cast<double>(p->score)));
 	};
-	UiRect* box = civ3::cast<UiRect*>(civ3::cast<UiRect*>(self->boxes[4]));
-	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	UiRect* box = reinterpret_cast<UiRect*>(self->boxes[4]);
+	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	civ3::engine::form_fill_area(self, box, jgl ? jgl->get_clear_colour() : 0xffu);
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	if (self->open && self->notice_shown && self->notice_advisor < 6) {
@@ -721,7 +721,7 @@ void main_gui_draw_players_panel(MainGui* self) {
 	corner->top = y;
 	corner->right = x + 0x146;
 	corner->bottom = y + 0x28;
-	civ3::engine::surface_copy_same_rect(screen_surface, surface, civ3::cast<civ3::Clip*>(corner));
+	civ3::engine::surface_copy_same_rect(screen_surface, surface, static_cast<civ3::Clip*>(corner));
 	draw(self->image(MainGui::player_list_images), x, y);
 	// A row's score right-aligned at `right` from the buffer at `at`, ready
 	// (picture 241 to its right) or not, and where its name ends.
@@ -768,7 +768,7 @@ void main_gui_draw_players_panel(MainGui* self) {
 	const int32_t bar_y = y + 5;
 	if (self->players_expanded) {
 		int32_t row_y = y + 5;
-		UiRect* row_box = civ3::cast<UiRect*>(civ3::cast<UiRect*>(self->players_rows[0]));
+		UiRect* row_box = reinterpret_cast<UiRect*>(self->players_rows[0]);
 		for (int32_t k = 1; k <= 8; ++k) {
 			Player* p = player(k);
 			if (!(game->player_bits & (1u << (p->id & 31)))) continue;
@@ -806,14 +806,14 @@ void main_gui_draw_players_panel(MainGui* self) {
 			civ3::temp_str()[0] = 0;
 			style(0x80000000u);
 			mark(k, row_y);
-			row_box = civ3::cast<UiRect*>((row_box + 1));
+			row_box = row_box + 1;
 			row_y += 0x1c;
 		}
 		Sprite* sprite = self->image(MainGui::player_list_images + (self->toggle_hovered ? 4 : 3));
 		civ3::engine::sprite_draw_masked(sprite, (self->image(MainGui::player_list_images + 9)), surface, static_cast<uint32_t>(x + 0x11e), static_cast<uint32_t>(y), nullptr);
 	} else {
 		Player* me = player(civ3::screen_player());
-		civ3::engine::form_fill_area(self, civ3::cast<civ3::UiRect*>(self->players_rows[0]), civ3::players::civ_color(me));
+		civ3::engine::form_fill_area(self, reinterpret_cast<civ3::UiRect*>(self->players_rows[0]), civ3::players::civ_color(me));
 		const int32_t row_y = y + 5;
 		const auto plain = [&] {
 			civ3::temp_str()[0] = 0;
@@ -868,7 +868,7 @@ void main_gui_draw_players_panel(MainGui* self) {
 		append_number(seconds);
 	}
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xa, 0), nullptr, nullptr, nullptr);
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), civ3::cast<civ3::Clip*>(self->players_box_13f28), static_cast<int32_t>(length()));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), reinterpret_cast<civ3::Clip*>(self->players_box_13f28), static_cast<int32_t>(length()));
 }
 
 // (0x00554860) The status panel's unit and turn box: the panel (from 10
@@ -905,7 +905,7 @@ void main_gui_draw_unit_box(MainGui* self) {
 	};
 	const auto length = [&] { return static_cast<uint32_t>(static_cast<int32_t>(civ3::temp_str().size())); };
 	const auto clear_colour = [&] {
-		engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+		engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 		return jgl ? jgl->get_clear_colour() : 0xffu;
 	};
 	const auto fill = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
@@ -968,7 +968,7 @@ void main_gui_draw_unit_box(MainGui* self) {
 				if (unit->captive_race != -1) append(::source_literals::str_captive.ptr());
 				right_in(y - 1 + height);
 			}
-			main_gui_unit_strengths(self, civ3::cast<char*>(civ3::temp_str().ptr()), unit);
+			main_gui_unit_strengths(self, civ3::temp_str().ptr(), unit);
 			height += 6;
 			right_in(height * (lines + 1) + y - 7);
 			Unit* cur = screen_unit();
@@ -1175,9 +1175,9 @@ void main_gui_reset_commands(MainGui* self) {
 
 void units_control_toggle(MainGui* self, int32_t mode) {
 	if (mode == self->units_control) return;
-	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(self->jgl_surface);
+	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(self->jgl_surface);
 	const uint32_t color = jgl ? jgl->get_clear_colour() : 0xffu;
-	UiRect* box = civ3::cast<UiRect*>((&self->boxes[self->units_control + 1]));
+	UiRect* box = reinterpret_cast<UiRect*>((&self->boxes[self->units_control + 1]));
 	engine::form_fill_area(self, box, color);
 	self->units_control = mode;
 	main_gui_remake_command_buttons(self);
@@ -1196,9 +1196,9 @@ void main_gui_remake_command_buttons(MainGui* self) {
 // picture 60, with its parent's event hook 27 the interface's fifth sound.
 // Then the square of 25 pixels in its second box's corner and its 0x10640.
 void main_gui_create_command_buttons(MainGui* self) {
-	UiRect* second = civ3::cast<UiRect*>(self->boxes[0]);
-	UiRect* third = civ3::cast<UiRect*>(self->boxes[1]);
-	UiRect* fourth = civ3::cast<UiRect*>(self->boxes[2]);
+	UiRect* second = reinterpret_cast<UiRect*>(self->boxes[0]);
+	UiRect* third = reinterpret_cast<UiRect*>(self->boxes[1]);
+	UiRect* fourth = reinterpret_cast<UiRect*>(self->boxes[2]);
 	Sprite* sprite = self->image(60);
 	// The columns' shift: the fourth box's width less a button's.
 	int32_t shift = 0;
@@ -1249,7 +1249,7 @@ void main_gui_place_boxes(MainGui* self) {
 		x += field(0);
 		place(field(5), height, field(3), y);
 		y += field(1);
-		UiRect* box = k == 0 ? civ3::cast<UiRect*>(&self->status_left) : civ3::cast<UiRect*>(&self->boxes[static_cast<int32_t>(k - 1)]);
+		UiRect* box = k == 0 ? reinterpret_cast<UiRect*>(&self->status_left) : reinterpret_cast<UiRect*>(&self->boxes[static_cast<int32_t>(k - 1)]);
 		box->left = x;
 		box->top = y;
 		box->right = field(2) + x;
@@ -1307,7 +1307,7 @@ bool within(civ3::UiRect* box, int32_t x, int32_t y) {
 // buttons' layout (units_control, unchecked as the original adds it); the
 // turn window's 3; its multiplayer players' panel 4; and 5 [what: not
 // known].
-civ3::UiRect* gui_box(civ3::MainGui* self, uint32_t k) { return civ3::cast<civ3::UiRect*>(self->boxes[static_cast<int32_t>(k)]); }
+civ3::UiRect* gui_box(civ3::MainGui* self, uint32_t k) { return reinterpret_cast<civ3::UiRect*>(self->boxes[static_cast<int32_t>(k)]); }
 
 civ3::UiRect* panel_box(civ3::MainGui* self) {
 	return gui_box(self, 1 + static_cast<uint32_t>(self->units_control));
@@ -1319,7 +1319,7 @@ civ3::UiRect* panel_box(civ3::MainGui* self) {
 // + its mode (not read by main_gui_place_boxes) is set [what: not known].
 void clear_panel(civ3::MainGui* self) {
 	civ3::MainGui* gui = self;
-	civ3::engine::WindowSurface* jgl = civ3::cast<civ3::engine::WindowSurface*>(gui->jgl_surface);
+	civ3::engine::WindowSurface* jgl = static_cast<civ3::engine::WindowSurface*>(gui->jgl_surface);
 	const uint32_t colour = jgl ? jgl->get_clear_colour() : 0xff;
 	civ3::engine::form_fill_area(gui, panel_box(self), colour);
 	const uint32_t mode = static_cast<uint32_t>(gui->units_control);
@@ -1384,7 +1384,7 @@ void civ3::ui::main_gui_show_notice(MainGui* gui, const char* key, NoticeAction 
 	if (!running || !civ3::engine::window_shown(running)) return;
 	Popup* again(static_cast<Popup*>(popup_running()));
 	if (again->flags & 0x4000) return;
-	if (!civ3::same_place(again, engine::window_system().modal_window) || again == popup) return;
+	if (again != engine::window_system().modal_window || again == popup) return;
 	civ3::engine::window_register(static_cast<civ3::Window*>(again));
 }
 // (0x005564b0) The turn window's box (its `boxes`' 3) filled with the
@@ -1395,7 +1395,7 @@ void civ3::ui::main_gui_show_notice(MainGui* gui, const char* key, NoticeAction 
 // the map's, Civilopedia's, menu's and advisors'), and it refreshed.
 void civ3::ui::main_gui_close(MainGui* gui, uint8_t whole) {
 	civ3::Window* self = gui;
-	civ3::engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(civ3::the_main_screen().turn_window.jgl_surface);
+	civ3::engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(civ3::the_main_screen().turn_window.jgl_surface);
 	const uint32_t colour = jgl ? jgl->get_clear_colour() : 0xff;
 	civ3::engine::form_fill_area(&civ3::the_main_screen().turn_window, gui_box(gui, 3), colour);
 	if (whole) {
@@ -1438,18 +1438,18 @@ void civ3::ui::main_gui_draw_messages(MainGui* gui) {
 	int32_t y = bounds->top + 2;
 	const auto clear_of = [&](civ3::engine::WindowSurface* jgl) { return jgl ? jgl->get_clear_colour() : 0xffu; };
 	civ3::engine::WindowSurface* turn_jgl =
-		civ3::cast<civ3::engine::WindowSurface*>(civ3::the_main_screen().turn_window.jgl_surface);
+		static_cast<civ3::engine::WindowSurface*>(civ3::the_main_screen().turn_window.jgl_surface);
 	const uint32_t turn_clear = clear_of(turn_jgl);
 	civ3::engine::surface_reset_links(surface);
-	const auto own_jgl = [&] { return civ3::cast<civ3::engine::WindowSurface*>(surface->jgl_surface); };
+	const auto own_jgl = [&] { return static_cast<civ3::engine::WindowSurface*>(surface->jgl_surface); };
 	civ3::engine::form_fill_area(gui, box, clear_of(own_jgl()));
-	if (JglSurface* jgl = civ3::cast<JglSurface*>(own_jgl())) jgl->get_clip(clip);
-	civ3::engine::surface_set_clip(surface, civ3::cast<civ3::Clip*>(box));
+	if (JglSurface* jgl = own_jgl()) jgl->get_clip(clip);
+	civ3::engine::surface_set_clip(surface, static_cast<civ3::Clip*>(box));
 	if (gui->open && gui->font_16) {
-		civ3::DrawingFont* font = civ3::cast<DrawingFont*>(surface->fonts[0]);
+		civ3::DrawingFont* font = static_cast<DrawingFont*>(surface->fonts[0]);
 		civ3::DrawingFont* bold = civ3::ui::font_get(0x10, 2);
 		civ3::DrawingFont* italic = civ3::ui::font_get(0x10, 1);
-		civ3::engine::surface_set_font(surface, civ3::cast<civ3::DrawingFont*>(gui->font_16), italic, bold, nullptr);
+		civ3::engine::surface_set_font(surface, static_cast<civ3::DrawingFont*>(gui->font_16), italic, bold, nullptr);
 		const auto width = [&](const char* text) { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text)); };
 		const auto line = [&] { return static_cast<int32_t>(civ3::engine::surface_line_height(surface)); };
 		const auto draw = [&](char* text, int32_t x, int32_t at, int32_t w) {
@@ -1461,7 +1461,7 @@ void civ3::ui::main_gui_draw_messages(MainGui* gui) {
 			at->right = right;
 			at->bottom = bottom;
 			civ3::engine::form_fill_area(&civ3::the_main_screen().turn_window, at, turn_clear);
-			civ3::engine::surface_fill_pattern(&civ3::the_main_screen().turn_window, civ3::cast<civ3::Clip*>(at), civ3::the_main_screen().surface(), 0x28, civ3::the_scenario().explosion_palette);
+			civ3::engine::surface_fill_pattern(&civ3::the_main_screen().turn_window, static_cast<civ3::Clip*>(at), civ3::the_main_screen().surface(), 0x28, civ3::the_scenario().explosion_palette);
 		};
 		const int32_t next = gui->next_message;
 		for (int32_t k = next == 0xb ? 0 : next + 1; k != gui->next_message; k = k == 0xb ? 0 : k + 1) {
@@ -1535,7 +1535,7 @@ civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
 	};
 	array(&gui->navigator_buttons, civ3::Button::size, 8, civ3::code_of<&civ3::ui::button_construct>(), civ3::code_of<&civ3::ui::button_destruct>());
 	array(&gui->screen_buttons, civ3::Button::size, 7, civ3::code_of<&civ3::ui::button_construct>(), civ3::code_of<&civ3::ui::button_destruct>());
-	civ3::ui::map_view_construct(civ3::cast<civ3::MapView*>(civ3::cast<civ3::MapView*>(gui->navigator)));
+	civ3::ui::map_view_construct(&gui->navigator);
 	GamePopup* notice = &gui->notice_window;
 	popup_construct(notice);
 	engine::form_construct(&notice->head);
@@ -1619,14 +1619,14 @@ void civ3::ui::main_gui_start(MainGui* gui) {
 	civ3::ui::main_gui_make_menu_buttons(self);
 	gui->unknown_587 = 0;
 	civ3::Button* map = &gui->map_button;
-	civ3::ui::button_create(map, gui->labels[0].ptr(), 0x2a, civ3::cast<civ3::UiRect*>(gui->boxes[0])->left + 7, civ3::cast<civ3::UiRect*>(gui->boxes[0])->top + 0x3a, 0xf, 0xf, self, 0u);
+	civ3::ui::button_create(map, gui->labels[0].ptr(), 0x2a, reinterpret_cast<civ3::UiRect*>(gui->boxes[0])->left + 7, reinterpret_cast<civ3::UiRect*>(gui->boxes[0])->top + 0x3a, 0xf, 0xf, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) gui->map_button.images[k] = gui->image(4 + k);
 	civ3::ui::button_set_tooltip(map, gui->labels[8].ptr());
 	gui->map_button.unknown_630 = 0;
 	static_cast<::civ3::Window*>(map)->close();
 	civ3::ui::main_gui_make_navigator_buttons(self);
 	civ3::ui::main_gui_lay_out_players_panel(self);
-	civ3::ui::map_view_lay_out(civ3::cast<civ3::MapView*>(gui->navigator), static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff), 1);
+	civ3::ui::map_view_lay_out(&gui->navigator, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff), 1);
 	const auto open = [&] {
 		for (civ3::Button* b : {&gui->civilopedia_button, &gui->menu_button, &gui->advisors_button})
 			static_cast<::civ3::Window*>(b)->open(0);
@@ -1641,7 +1641,7 @@ void civ3::ui::main_gui_start(MainGui* gui) {
 	open();
 }
 void civ3::ui::main_gui_clear(MainGui* gui) {
-	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(gui->jgl_surface);
+	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(gui->jgl_surface);
 	engine::form_clear(gui, jgl ? jgl->get_clear_colour() : 0xff);
 }
 // (0x00551a30) Its menu's, Civilopedia's and advisors' buttons made at its
@@ -1738,8 +1738,8 @@ void civ3::ui::main_gui_make_navigator_buttons(MainGui* gui) {
 // down), the box beside it (0x194 to 0x1c4, 3 to 0x15) and each of its eight
 // rows 0x1c apart, a mark (0x102 to 0x114) and a box (0xd to 0x26).
 void civ3::ui::main_gui_lay_out_players_panel(MainGui* gui) {
-	const int32_t x = civ3::cast<civ3::UiRect*>(gui->boxes[4])->left,
-	              y = civ3::cast<civ3::UiRect*>(gui->boxes[4])->top;
+	const int32_t x = reinterpret_cast<civ3::UiRect*>(gui->boxes[4])->left,
+	              y = reinterpret_cast<civ3::UiRect*>(gui->boxes[4])->top;
 	gui->players_expanded = 1;
 	gui->toggle_hovered = 0;
 	const auto put = [&](auto box, int32_t l, int32_t t, int32_t r, int32_t b) {
@@ -1789,20 +1789,20 @@ void civ3::ui::main_gui_click_players_panel(MainGui* gui, int32_t x, int32_t y) 
 		}
 	}
 	const auto toggle = [&](uint32_t index) { civ3::the_mp_object().player_marks[static_cast<int32_t>(index)] = civ3::the_mp_object().player_marks[static_cast<int32_t>(index)] == 0; };
-	if (within(civ3::cast<civ3::UiRect*>(gui->players_toggle), x, y)) {
+	if (within(reinterpret_cast<civ3::UiRect*>(gui->players_toggle), x, y)) {
 		gui->players_expanded = gui->players_expanded == 0;
 		self->refresh();
 		return;
 	}
 	if (!gui->players_expanded) {
-		if (within(civ3::cast<civ3::UiRect*>(gui->players_marks[0]), x, y)) {
+		if (within(reinterpret_cast<civ3::UiRect*>(gui->players_marks[0]), x, y)) {
 			toggle(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 			self->refresh();
 		}
 		return;
 	}
 	for (uint32_t k = 0; k < 8; ++k)
-		if (within(civ3::cast<civ3::UiRect*>(gui->players_marks[k]), x, y)) {
+		if (within(reinterpret_cast<civ3::UiRect*>(gui->players_marks[k]), x, y)) {
 			toggle(1 + k);
 			self->refresh();
 			return;
@@ -1813,7 +1813,7 @@ void civ3::ui::main_gui_click_players_panel(MainGui* gui, int32_t x, int32_t y) 
 // than high, at the sides of one higher than wide), unknown_587 set and the
 // navigator's view clicked (map_view_click) at the point within it.
 void civ3::ui::main_gui_click_map(MainGui* gui, int32_t x, int32_t y) {
-	civ3::MapView* view = civ3::cast<civ3::MapView*>(gui->navigator);
+	civ3::MapView* view = &gui->navigator;
 	int32_t dx = 0, dy = 0;
 	if (view->aspect > 1)
 		dy = (view->box_height - view->height) / 2;
@@ -1862,7 +1862,7 @@ void civ3::ui::main_gui_drop_hand_cursor(MainGui* gui, uint32_t, uint32_t) {
 // game, players 1 to 8); and the system's hand cursor dropped.
 void civ3::ui::main_gui_mouse_move(MainGui* gui, int32_t x, int32_t y) {
 	::civ3::Window* self = gui;
-	if (gui->unknown_587 && within(civ3::cast<civ3::UiRect*>(gui->navigator_rect), x, y)) {
+	if (gui->unknown_587 && within(reinterpret_cast<civ3::UiRect*>(gui->navigator_rect), x, y)) {
 		quiet(gui);
 		civ3::ui::main_gui_click_map(static_cast<civ3::MainGui*>(self), x, y);
 	}
@@ -1879,7 +1879,7 @@ void civ3::ui::main_gui_mouse_move(MainGui* gui, int32_t x, int32_t y) {
 			gui->end_turn_hovered = gui->end_turn_hover;
 		}
 	}
-	if (within(civ3::cast<civ3::UiRect*>(gui->players_toggle), x, y)) {
+	if (within(reinterpret_cast<civ3::UiRect*>(gui->players_toggle), x, y)) {
 		if (!gui->toggle_hovered) {
 			if (sounds()) sound();
 			gui->toggle_hovered = 1;
@@ -1891,7 +1891,7 @@ void civ3::ui::main_gui_mouse_move(MainGui* gui, int32_t x, int32_t y) {
 	}
 	if (sounds()) {
 		if (!gui->players_expanded) {
-			if (within(civ3::cast<civ3::UiRect*>(gui->players_marks[0]), x, y)) {
+			if (within(reinterpret_cast<civ3::UiRect*>(gui->players_marks[0]), x, y)) {
 				if (!gui->mark_hovered) {
 					gui->mark_hovered = 1;
 					sound();
@@ -1904,7 +1904,7 @@ void civ3::ui::main_gui_mouse_move(MainGui* gui, int32_t x, int32_t y) {
 			uint32_t k = 0;
 			for (; k < 8; ++k) {
 				const uint32_t id = static_cast<uint32_t>(civ3::player(k + 1)->id);
-				if ((game->player_bits & (1u << (id & 0x1f))) && within(civ3::cast<civ3::UiRect*>(gui->players_marks[static_cast<int32_t>(k)]), x, y)) break;
+				if ((game->player_bits & (1u << (id & 0x1f))) && within(reinterpret_cast<civ3::UiRect*>(gui->players_marks[static_cast<int32_t>(k)]), x, y)) break;
 			}
 			if (k < 8 && !gui->mark_hovered) sound();
 			gui->mark_hovered = k < 8;
@@ -1925,7 +1925,7 @@ void civ3::ui::main_gui_draw_navigator(MainGui* gui, Surface* surface, int32_t x
 	civ3::MainGui* self = gui;
 	civ3::Surface* own = gui;
 	if (surface == own) {
-		civ3::engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(own->jgl_surface);
+		civ3::engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(own->jgl_surface);
 		const uint32_t colour = jgl ? jgl->get_clear_colour() : 0xff;
 		civ3::engine::form_fill_area(gui, gui_box(self, 0), colour);
 	}
@@ -1948,7 +1948,7 @@ void civ3::ui::main_gui_draw_navigator(MainGui* gui, Surface* surface, int32_t x
 	frame->right = right;
 	frame->bottom = bottom;
 	civ3::engine::form_fill_area(gui, frame, 0x80000000);
-	civ3::MapView* view = civ3::cast<civ3::MapView*>(gui->navigator);
+	civ3::MapView* view = &gui->navigator;
 	const auto line = [&](int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
 		civ3::engine::surface_draw_line(own, static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(x2), static_cast<uint32_t>(y2), 0x80007fffu);
 	};
@@ -1979,7 +1979,7 @@ void civ3::ui::main_gui_clear_panel(MainGui* gui) {
 void civ3::ui::main_gui_paint(MainGui* gui) {
 	civ3::MainGui* self = gui;
 	if (!civ3::engine::window_shown(static_cast<civ3::Window*>(self))) return;
-	civ3::Unit* unit = civ3::cast<Unit*>(civ3::the_main_screen().current_unit_holder.current_unit);
+	civ3::Unit* unit = static_cast<Unit*>(civ3::the_main_screen().current_unit_holder.current_unit);
 	const int32_t id = unit ? unit->id : -1;
 	if (id != gui->painted_unit) {
 		gui->painted_unit = id;
@@ -1992,7 +1992,7 @@ void civ3::ui::main_gui_paint(MainGui* gui) {
 	}
 	civ3::ui::main_gui_draw_unit_box(self);
 	clear_panel(self);
-	civ3::ui::main_gui_draw_navigator(self, gui, civ3::cast<civ3::UiRect*>(gui->boxes[0])->left, civ3::cast<civ3::UiRect*>(gui->boxes[0])->top, 0, 0);
+	civ3::ui::main_gui_draw_navigator(self, gui, reinterpret_cast<civ3::UiRect*>(gui->boxes[0])->left, reinterpret_cast<civ3::UiRect*>(gui->boxes[0])->top, 0, 0);
 }
 // (0x005537b0) Where it is open, its menu's, Civilopedia's and advisors'
 // buttons each opened where not shown, else refreshed.

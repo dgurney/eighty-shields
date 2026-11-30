@@ -75,7 +75,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	UiRect tile_rect_storage{};
 	UiRect* tile_rect = &tile_rect_storage, *marker_rect = &marker_rect_storage;
 	Animation* a = &self->animation;
-	Unit* army = civ3::cast<Unit*>(id_list::object(&the_unit_list(), self->container));
+	Unit* army = static_cast<Unit*>(id_list::object(&the_unit_list(), self->container));
 	if (army && !static_cast<uint8_t>(civ3::units::has_ability(army, static_cast<int32_t>(civ3::biq::UnitType::army))))
 		army = nullptr;
 	Sprite* sprite = a->holds_art ? eng::flc_player_sprite(&a->player) : nullptr;
@@ -95,7 +95,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	}
 	x -= dx;
 	y -= dy;
-	UiRect* r = civ3::cast<UiRect*>(self->screen_rect);
+	UiRect* r = reinterpret_cast<UiRect*>(self->screen_rect);
 	{
 		const int32_t left = sprite->origin_x - sprite->width / 2 + x, top = sprite->origin_y - sprite->height / 2 + y;
 		r->left = left;
@@ -133,7 +133,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	if (civ3::biq::unit_type::has_ability(type, static_cast<int32_t>(civ3::biq::UnitType::army)) &&
 	    self->army_top_defender != -1) {
 		if (void* const top = the_unit_list().object(self->army_top_defender))
-			civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(civ3::ui::unit_frame_rect(civ3::cast<civ3::Unit*>(top), dx, dy, rest))));
+			civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(civ3::ui::unit_frame_rect(static_cast<civ3::Unit*>(top), dx, dy, rest))));
 	}
 	return r;
 }
@@ -256,7 +256,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	// The colours, where the original's frame has them, as their address is
 	// passed on.
 	uint8_t* const colours = colours_storage;
-	Unit* top(civ3::cast<Unit*>(the_unit_list().object(self->army_top_defender)));
+	Unit* top(static_cast<Unit*>(the_unit_list().object(self->army_top_defender)));
 	Animation* a = &self->animation;
 	Animation* at = self->moving ? a : &top->animation;
 	const bool zoomed = civ3::the_scenario().map_zoomed != 0;
@@ -349,7 +349,7 @@ void unit_draw_still(Unit* self, Surface* surface, int32_t* box) {
 	uint8_t* const colours = colours_storage;
 	Animation* a = &self->animation;
 	FlcPlayer* flc = &a->player;
-	UnitTypeArt* art(civ3::cast<UnitTypeArt*>(a->info));
+	UnitTypeArt* art(static_cast<UnitTypeArt*>(a->info));
 	Flc* idle = art->flcs.items<Flc*>()[Animation::idle];
 	eng::flc_player_attach(flc, idle, 0u);
 	eng::flc_player_decode(flc, unit_art_mirror()[2], 1u, nullptr);
@@ -365,7 +365,7 @@ void unit_draw_still(Unit* self, Surface* surface, int32_t* box) {
 		if (!palette->jgl_palette) palette->make_palette();
 		drawing_palette(palette)->set_entries(static_cast<const uint8_t*>(colours), 0x40u, 0x40u);
 	}
-	UiRect* rect = civ3::cast<UiRect*>(box);
+	UiRect* rect = reinterpret_cast<UiRect*>(box);
 	const int32_t y = (rect->bottom - rect->top) / 2 - sprite->origin_y - sprite->trimmed_height / 2 + rect->top;
 	const int32_t x = (rect->right - rect->left) / 2 - sprite->origin_x - sprite->trimmed_width / 2 + rect->left;
 	Surface* target = surface;

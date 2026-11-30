@@ -198,7 +198,7 @@ struct Graphsy : GraphsyBase {
 // original also keeps their DEVMODEA records, as EnumDisplaySettingsA gave
 // them, in a second array (0x10070f1c), which slot 0x64 reads.
 inline Mode* mode_at(GrowingArray* modes, uint32_t i) {
-	return civ3::cast<Mode*>(modes->elements) + i;
+	return static_cast<Mode*>(modes->elements) + i;
 }
 
 // The exe's event sink as jgl declares it, which the window procedure calls:

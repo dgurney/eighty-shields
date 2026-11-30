@@ -346,7 +346,8 @@ struct ConsoleRecord : DataIO {
 	uint32_t record_size() override;
 };
 
-struct MainScreen : Form {
+// Its CNSL record is its second base, after its form.
+struct MainScreen : Form, ConsoleRecord {
 	static constexpr bool partial = true;
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
@@ -364,9 +365,8 @@ struct MainScreen : Form {
 	void right_down(uint32_t, uint32_t) override;
 	void delete_owned(uint32_t) override;
 
-	// Constructed where the original constructs it, not with its owner,
-	// which sets its fields after.
-	detail::Unconstructed<ConsoleRecord> cnsl; // 0x0574, the record "CNSL" that a save holds
+	// 0x0574, the record "CNSL" that a save holds.
+	const ConsoleRecord& cnsl() const { return *this; }
 	MapMessage map_messages[50]; // 0x0590
 	CurrentUnitHolder current_unit_holder; // 0x4d70
 	// A click's: set by a double click, so that the left button's press it
@@ -455,7 +455,7 @@ struct MainScreen : Form {
 	uint8_t pad11b[0x2e1b0 - 0x2e1ae];
 	int32_t mouse_x;                   // 0x2e1b0
 	int32_t mouse_y;                   // 0x2e1b4
-	Animator animator;          // 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h, animator_at)
+	Animator animator;          // 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h)
 	CIV3_FIELDS(cnsl, map_messages, current_unit_holder, double_clicked, clicked_city, clicked_box_part,
 	            clicked_unit, click_timer, scroll_speed, screen_player, site_unit, site_x, site_y, site_sides,
 	            units_listed, left_held, hold_timer, dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom,
@@ -478,25 +478,12 @@ struct MainScreen : Form {
 	ProgressWindow* cursor_object() { return &main_gui.progress; }
 	int32_t (&main_gui_map_box())[4] { return main_gui.boxes[0]; }
 
-	static const uint32_t main_gui_at, animator_at, timer_at, turn_timer_at;
-	// Its DataIO* base, after its Form: the part its saves' records go through.
-	static const uint32_t dataio_at;
-	static MainScreen* from_cnsl(DataIO* record) { return civ3::containing<MainScreen*>(record, dataio_at); }
-	// Its game popup, whose text a civilization's destruction sets for its summary.
-	static const uint32_t popup_at;
+	static MainScreen* from_cnsl(DataIO* record) { return static_cast<MainScreen*>(static_cast<ConsoleRecord*>(record)); }
 	// The mode that a selection leaves as it is.
 	static constexpr int32_t mode_7f00 = 0x7f00;
 };
-inline constexpr uint32_t MainScreen::main_gui_at = offsetof(MainScreen, main_gui);
-inline constexpr uint32_t MainScreen::popup_at = main_gui_at + offsetof(MainGui, notice_window);
-inline constexpr uint32_t MainScreen::animator_at = offsetof(MainScreen, animator);
-inline constexpr uint32_t MainScreen::timer_at = main_gui_at + offsetof(MainGui, timer);
-inline constexpr uint32_t MainScreen::turn_timer_at = offsetof(MainScreen, turn_timer);
-inline constexpr uint32_t MainScreen::dataio_at = offsetof(MainScreen, cnsl);
 
 
-// Original MainScreen.surface = Form::surface_at.
-// Original MainScreen.game_popup = MainScreen::popup_at.
 
 namespace ui {
 
@@ -581,7 +568,7 @@ int32_t main_screen_confirm_population_unit(MainScreen* self, int32_t type, City
 
 // The debug key's popup (Shift+F1 with the debug bits' 4; 0x004e3680):
 // the unit to create, of a type the scenario has, with its
-// buttons All (a toggle [guess]), civ3::cast<Player*>(main_screen_choose_player) and
+// buttons All (a toggle [guess]), static_cast<Player*>(main_screen_choose_player) and
 // Experience (a popup of the four levels), shown again after each; then the
 // create-unit mode (12) at the tile under the mouse. On the stack, with its
 // inline destructor, or its called one where it was cancelled.

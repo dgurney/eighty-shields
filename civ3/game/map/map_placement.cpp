@@ -450,10 +450,10 @@ void place_resources(Map* map, int32_t multiplier) {
 	int32_t* landmasses_storage{};
 	int32_t* landmasses = landmasses_storage;
 	if (goods > 0) {
-		landmasses = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(goods) * 4));
+		landmasses = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(goods) * 4));
 		for (int32_t g = 0; g < goods; ++g) landmasses[g] = static_cast<int32_t>(~0u);
 	}
-	r.order = civ3::cast<uint32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
+	r.order = static_cast<uint32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
 	r.rng->state = (map->seed + 0x180e3) * multiplier;
 	shuffle(map, r.rng, r.order);
 	for (int32_t g = 0; g < goods; ++g) map->resource_counts[g] = 0;
@@ -549,8 +549,8 @@ void place_start_locations(Map* map, bool reset, int32_t seed_offset, int32_t mi
 
 	// The luxuries per landmass (each one's first tile in the tiles' order)
 	// and the starts per landmass.
-	int32_t* const luxuries = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(continent_count(map)) * 4));
-	int32_t* const starts = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(continent_count(map)) * 4));
+	int32_t* const luxuries = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(continent_count(map)) * 4));
+	int32_t* const starts = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(continent_count(map)) * 4));
 	for (int32_t i = 0; i < continent_count(map); ++i) {
 		words(luxuries, i) = 0;
 		words(starts, i) = 0;
@@ -566,8 +566,8 @@ void place_start_locations(Map* map, bool reset, int32_t seed_offset, int32_t mi
 		}
 	}
 
-	uint32_t* const order = civ3::cast<uint32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
-	int32_t* const values = civ3::cast<int32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
+	uint32_t* const order = static_cast<uint32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
+	int32_t* const values = static_cast<int32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
 	rng->state = static_cast<uint32_t>(map->seed + seed_offset + 0x16062);
 	// The next start's number in the order of placing, from 1.
 	int32_t next = 1;

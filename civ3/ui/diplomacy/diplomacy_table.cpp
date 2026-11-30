@@ -121,7 +121,7 @@ bool draw_offers(DiplomacyForm* self, bool ours) {
 				else
 					style_black(surface);
 				civ3::temp_str()[0] = 0;
-				deal_item_text(self, civ3::cast<char*>(civ3::temp_str().ptr()), kind, id, amount);
+				deal_item_text(self, civ3::temp_str().ptr(), kind, id, amount);
 				if (ours)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
 				else
@@ -230,7 +230,7 @@ void draw_deals(DiplomacyForm* self) {
 					civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
 					civ3::temp_str().append(::civ3::source_literals::str_space.get());
 				}
-				deal_item_text(self, civ3::cast<char*>(civ3::temp_str().ptr()), item->item[0], item->item[1], item->item[2]);
+				deal_item_text(self, civ3::temp_str().ptr(), item->item[0], item->item[1], item->item[2]);
 				if (our_side)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
 				else

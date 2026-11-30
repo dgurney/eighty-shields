@@ -137,13 +137,13 @@ void mp_filters_load_background(MpFilters* self) {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
-	char* const path = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_filters_background.ptr()), true);
+	char* const path = paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_filters_background.ptr(), true);
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
-	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	uint32_t height = 0, width = 0;
 	if (jgl) {
 		height = jgl->get_height();
-		engine::WindowSurface* again = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
+		engine::WindowSurface* again = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 		width = again ? again->get_width() : 0;
 	}
 	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
@@ -218,11 +218,11 @@ void mp_filters_apply(MpFilters* self) {
 	const uint32_t rules = bits(self, MpFilters::rules_first, 7);
 	const uint32_t states = bits(self, MpFilters::states_first, 3);
 	const int32_t ping = self->ping;
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_type_filters.ptr()), types, 1);
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_player_filters.ptr()), players, 1);
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_rules_filters.ptr()), rules, 1);
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_state_filters.ptr()), states, 1);
-	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_ping_filters.ptr()), static_cast<uint32_t>(ping), 0);
+	prefs::write_int(::civ3::source_literals::str_type_filters.ptr(), types, 1);
+	prefs::write_int(::civ3::source_literals::str_player_filters.ptr(), players, 1);
+	prefs::write_int(::civ3::source_literals::str_rules_filters.ptr(), rules, 1);
+	prefs::write_int(::civ3::source_literals::str_state_filters.ptr(), states, 1);
+	prefs::write_int(::civ3::source_literals::str_ping_filters.ptr(), static_cast<uint32_t>(ping), 0);
 	mp_filter_players() = players;
 	mp_filter_types() = types;
 	mp_filter_rules() = rules;

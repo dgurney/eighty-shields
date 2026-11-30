@@ -103,8 +103,8 @@ bool screen_knows(int32_t screen, int32_t q) {
 void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, -1, -1);
 }
-const char* formal_name(Player* p) { return civ3::cast<const char*>(civ3::players::civ_formal_name(p)); }
-const char* noun(Player* p) { return civ3::cast<const char*>(civ3::players::civ_noun(p)); }
+const char* formal_name(Player* p) { return static_cast<const char*>(civ3::players::civ_formal_name(p)); }
+const char* noun(Player* p) { return static_cast<const char*>(civ3::players::civ_noun(p)); }
 void summary(const char* text) {
 	civ3::game::the_interface().notice(text, civ3::game::NoticeAction::none);
 }

@@ -113,7 +113,7 @@ bool escort_released(Unit* u, int32_t x, int32_t y) {
 // leads nowhere.
 bool ai_escort(Unit* u) {
 	IdList* units = &the_unit_list();
-	Unit* led{civ3::cast<Unit*>(units->object(escortee(u)))};
+	Unit* led{static_cast<Unit*>(units->object(escortee(u)))};
 	if (!led) return false;
 	if (!escort_released(u, u->x, u->y)) {
 		const bool land = civ3::scenario::unit_type(u->type)->unit_class == 0;
@@ -138,7 +138,7 @@ bool ai_escort(Unit* u) {
 			return true;
 		}
 		if (land) {
-			Unit* transport{civ3::cast<Unit*>(units->object(led->container))};
+			Unit* transport{static_cast<Unit*>(units->object(led->container))};
 			if (transport && !has_ability(transport, 0x12) &&
 			    can_load(transport, u)) {
 				civ3::units::set_escortee(u, led->id);
@@ -232,8 +232,8 @@ bool has_enough_escorts(Unit* u) {
 	const int32_t needed = static_cast<int32_t>(u->escorts_needed());
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
-	for (int32_t id = next_escorter(u, civ3::cast<int32_t*>(&walk), true); id != -1;
-	     id = next_escorter(u, civ3::cast<int32_t*>(&walk), false)) {
+	for (int32_t id = next_escorter(u, reinterpret_cast<int32_t*>(&walk), true); id != -1;
+	     id = next_escorter(u, reinterpret_cast<int32_t*>(&walk), false)) {
 		Unit* e = find_unit(units, id);
 		if (e && u->x == e->x && u->y == e->y && ++n >= needed) return true;
 	}
@@ -249,8 +249,8 @@ void escorts_with_it(Unit* u, uint8_t* any, uint8_t* moving) {
 	(*moving) = 0;
 	(*any) = 0;
 	IdList* units = &the_unit_list();
-	for (int32_t id = next_escorter(u, civ3::cast<int32_t*>(&walk), true); id != -1;
-	     id = next_escorter(u, civ3::cast<int32_t*>(&walk), false)) {
+	for (int32_t id = next_escorter(u, reinterpret_cast<int32_t*>(&walk), true); id != -1;
+	     id = next_escorter(u, reinterpret_cast<int32_t*>(&walk), false)) {
 		Unit* e = find_unit(units, id);
 		if (!e || u->x != e->x || u->y != e->y) continue;
 		(*any) = 1;
@@ -563,7 +563,7 @@ int32_t ai_seek_victory_location(Unit* u, uint32_t own, int32_t turns) {
 	return seek(u, own, turns, length, [&](auto&& visit) {
 		    IdList* places = &civ3::the_victory_location_list();
 		    for (int32_t i = 0; i <= places->last; ++i)
-			    if (MapBuilding* place{civ3::cast<MapBuilding*>(places->object(i))})
+			    if (MapBuilding* place{static_cast<MapBuilding*>(places->object(i))})
 				    visit(place, int32_t{place->x}, int32_t{place->y});
 	    }, [&](MapBuilding*, int32_t x, int32_t y) {
 		    const int32_t holder = map::holder_at(x, y, u->owner, true);
@@ -584,7 +584,7 @@ int32_t seek_colony(Unit* u, uint32_t own, int32_t turns) {
 	return seek(u, own, turns, length, [&](auto&& visit) {
 		    IdList* colonies = &civ3::the_colony_list();
 		    for (int32_t i = 0; i <= colonies->last; ++i)
-			    if (MapBuilding* place{civ3::cast<MapBuilding*>(colonies->object(i))})
+			    if (MapBuilding* place{static_cast<MapBuilding*>(colonies->object(i))})
 				    visit(place, int32_t{place->x}, int32_t{place->y});
 	    }, [&](MapBuilding* goal, int32_t, int32_t) {
 		    const uint32_t owner = goal->owner;
@@ -662,7 +662,7 @@ bool go_to(Unit* u, int16_t land, int32_t x, int32_t y, const char* fn) {
 // none without one.
 bool ai_go_to_capital(Unit* u) {
 	const int16_t land = map::tile_at(u->x, u->y)->get_landmass();
-	City* capital{civ3::cast<City*>(the_city_list().object(civ3::player(u->owner)->capital))};
+	City* capital{static_cast<City*>(the_city_list().object(civ3::player(u->owner)->capital))};
 	if (!capital) return false;
 	return go_to(u, land, capital->x, capital->y, "unit_ai_go_to_capital");
 }
@@ -1224,7 +1224,7 @@ void ai_move_artillery(Unit* u) {
 	if (direction == 0) {
 		if (ai_wait_for_escorts(u)) return;
 		direction = -1;
-		City* home{civ3::cast<City*>(the_city_list().object(civ3::player(u->owner)->unknown_1608[land]))};
+		City* home{static_cast<City*>(the_city_list().object(civ3::player(u->owner)->unknown_1608[land]))};
 		if (home) {
 			int32_t length_storage{};
 			int32_t* const length = &length_storage;
@@ -1511,7 +1511,7 @@ void ai_army(Unit* u) {
 
 		if (int32_t d = attack_target(u, land, dx, dy, near_length, "unit_ai_army")) return d;
 		if (u->damage >= lost_third() && take_order_at(u, 0x1b)) return had_turn;
-		if (City* home{civ3::cast<City*>(the_city_list().object(civ3::player(u->owner)->unknown_1608[land]))}; home)
+		if (City* home{static_cast<City*>(the_city_list().object(civ3::player(u->owner)->unknown_1608[land]))}; home)
 			if (int32_t d = path(home->x, home->y, 0x181u, static_cast<int32_t*>(nullptr))) return d;
 		if (u->damage > 0 && take_order_at(u, 0x1b)) return had_turn;
 
@@ -1651,7 +1651,7 @@ void ai_defence(Unit* u) {
 	const auto nearest_building = [&](bool stays, IdList* items, auto&& wanted) {
 		return nearest(stays, [&](auto&& visit) {
 			for (int32_t i = 0; i <= items->last; ++i) {
-				civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(items->object(i))};
+				civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(items->object(i))};
 				if (!b || (items != &civ3::the_victory_location_list() && static_cast<uint32_t>(b->owner) != static_cast<uint32_t>(u->owner))) continue;
 				const int32_t x = b->x, y = b->y;
 				if (tile_at(x, y)->get_landmass() != land || !wanted(x, y)) continue;
@@ -1665,7 +1665,7 @@ void ai_defence(Unit* u) {
 		for (int32_t k = 1; k < 32; ++k) {
 			Player* p = civ3::player(k);
 			if (!(the_game().player_bits & civ3::bit(p->id))) continue;
-			City* city{civ3::cast<City*>(the_city_list().object(p->unknown_1608[land]))};
+			City* city{static_cast<City*>(the_city_list().object(p->unknown_1608[land]))};
 			if (!city || static_cast<uint32_t>(int32_t{city->owner}) != static_cast<uint32_t>(u->owner)) continue;
 			if (!visit(city)) return;
 		}
@@ -1996,7 +1996,7 @@ void ai_offence(Unit* u) {
 					if (!from || static_cast<uint32_t>(int32_t{from->owner}) != static_cast<uint32_t>(u->owner)) continue;
 					if (civ3::cities::count_improvements_with_flag(from, 0x40000) <= 0) continue;
 					const int32_t its = tile_at(from->x, from->y)->get_landmass();
-					City* hub{civ3::cast<City*>(cities->object(owner->unknown_1608[its]))};
+					City* hub{static_cast<City*>(cities->object(owner->unknown_1608[its]))};
 					if (!hub) continue;
 					const int32_t ydist = map::distance_y(map, int32_t{from->y}, int32_t{hub->y});
 					const int32_t xdist = map::distance_x(map, int32_t{from->x}, int32_t{hub->x});
@@ -2093,7 +2093,7 @@ void ai_offence(Unit* u) {
 				if (int32_t d = path(a->x, a->y, 0x101u, static_cast<int32_t*>(nullptr))) return d;
 			}
 		}
-		if (City* hub{civ3::cast<City*>(the_city_list().object(owner->unknown_1608[land]))};
+		if (City* hub{static_cast<City*>(the_city_list().object(owner->unknown_1608[land]))};
 		    hub && path(hub->x, hub->y, 0x81u, length) > 0) {
 			const int32_t len = (*length);
 			const int32_t mine = len < 1 ? 0 : path_turns(u, len, "unit_ai_offence");
@@ -2231,7 +2231,7 @@ int32_t seek_building(Unit* u, IdList* buildings, int32_t turns, const char* fn)
 	civ3::MapBuilding* best = nullptr;
 	civ3::TradeNet* net = &civ3::the_trade_net();
 	for (int32_t i = 0; i <= buildings->last; ++i) {
-		civ3::MapBuilding* b{civ3::cast<civ3::MapBuilding*>(buildings->object(i))};
+		civ3::MapBuilding* b{static_cast<civ3::MapBuilding*>(buildings->object(i))};
 		if (!b) continue;
 		const int32_t bx = b->x, by = b->y;
 		if (map::tile_at(bx, by)->get_landmass() != land) continue;

@@ -189,7 +189,7 @@ struct Loader {
 
 // A sprite made in a block of the heap, or none.
 Sprite* new_sprite() {
-	Sprite* sprite = civ3::cast<Sprite*>(crt::operator_new(Sprite::size));
+	Sprite* sprite = static_cast<Sprite*>(crt::operator_new(Sprite::size));
 	return sprite ? civ3::engine::sprite_construct(sprite) : nullptr;
 }
 // The sprite of a slot, made where it is none.

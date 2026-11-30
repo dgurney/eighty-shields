@@ -202,7 +202,7 @@ void unlock_technology(Player* p, int32_t t, uint32_t researched_arg, uint32_t s
 		civ3::trade_net::recompute_player_connections(&civ3::the_trade_net(), p->id, true, false, static_cast<int32_t>(none));
 		trade_net::recompute_resources(&the_trade_net(), static_cast<uint8_t>(silent_arg) != 0);
 		for (int32_t i = 0; i <= the_city_list().last; ++i) {
-			City* city{civ3::cast<City*>(id_list::object(&the_city_list(), i))};
+			City* city{static_cast<City*>(id_list::object(&the_city_list(), i))};
 			if (city && int32_t{city->owner} == p->id) cities::recompute_yields_and_happiness(city);
 		}
 		break;
@@ -404,7 +404,7 @@ void enter_new_era(Player* p, uint32_t silent, uint32_t local_arg) {
 		if (in_era == 2) barbarian_uprising(player(0));
 	}
 	for (int32_t i = 0; i <= the_unit_list().last; ++i) {
-		Unit* u{civ3::cast<Unit*>(the_unit_list().object(i))};
+		Unit* u{static_cast<Unit*>(the_unit_list().object(i))};
 		if (u && u->owner == p->id) civ3::engine::unit_refresh_art(&civ3::the_unit_art(), u);
 	}
 }
@@ -414,7 +414,7 @@ void enter_new_era(Player* p, uint32_t silent, uint32_t local_arg) {
 // at random among them by the game's random number; -1 for none, or where
 // the list's allocation fails.
 int32_t era_free_tech(Player* p, bool this_era) {
-	int32_t* const storage = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) * sizeof(int32_t)));
+	int32_t* const storage = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) * sizeof(int32_t)));
 	auto&& list = storage;
 	if (!storage) return -1;
 	int32_t n = 0;

@@ -73,13 +73,13 @@ void reset_table(UnitRows* rows, UnitRow* row, bool clear_only, uint8_t* allocat
 		unit_rows_erase(rows, rows->first, rows->last);
 	UnitRow* made = row;
 	if (allocator) {
-		civ3::units::int_vector_construct(civ3::cast<civ3::biq::IntVector*>(row), allocator);
+		civ3::units::int_vector_construct(reinterpret_cast<civ3::biq::IntVector*>(row), allocator);
 		civ3::ui::unit_row_reset(row);
 	} else {
 		made = civ3::ui::unit_row_make(row);
 	}
 	civ3::ui::unit_rows_resize(rows, static_cast<uint32_t>(civ3::the_scenario().unit_type_count), made);
-	civ3::units::int_vector_destruct(civ3::cast<civ3::biq::IntVector*>(row));
+	civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(row));
 	rows->listed = 0;
 }
 
@@ -193,7 +193,7 @@ void military_advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
 	};
 	const auto pointer_cursor = [&] {
 		if ((the_game().preferences & 0x80000) && !static_cast<MilitaryAdvisor*>(self)->map_cursor) {
-			civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), civ3::cast<Sprite*>(the_city_cursor()), city_cursor_x(), city_cursor_y());
+			civ3::engine::window_set_cursor_image(static_cast<civ3::Window*>(self), &the_city_cursor(), city_cursor_x(), city_cursor_y());
 			static_cast<MilitaryAdvisor*>(self)->map_cursor = 1;
 		}
 	};
@@ -303,7 +303,7 @@ void military_advisor_choose_player(MilitaryAdvisor* self) {
 		text_add(::civ3::source_literals::str_colon_short.ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(civ3::players::civ_formal_name(player(p)));
-		civ3::ui::context_menu_add_item(menu, p, civ3::cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+		civ3::ui::context_menu_add_item(menu, p, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 		++count;
 	}
 	if (count) {
@@ -362,9 +362,9 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 			const int32_t most = civ3::units::max_move_points(unit);
 			if (rate2 == 0) divide_error("military_advisor_unit_menu");
 			text_add_number(most / rate2);
-			civ3::ui::context_menu_add_item(menu, 0, civ3::cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
-			if (can(8)) civ3::ui::context_menu_add_item(menu, 2, civ3::cast<int8_t*>(self->labels()[15].ptr()), false, nullptr);
-			if (u->state != 1 && can(4)) civ3::ui::context_menu_add_item(menu, 1, civ3::cast<int8_t*>(self->labels()[16].ptr()), false, nullptr);
+			civ3::ui::context_menu_add_item(menu, 0, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+			if (can(8)) civ3::ui::context_menu_add_item(menu, 2, reinterpret_cast<int8_t*>(self->labels()[15].ptr()), false, nullptr);
+			if (u->state != 1 && can(4)) civ3::ui::context_menu_add_item(menu, 1, reinterpret_cast<int8_t*>(self->labels()[16].ptr()), false, nullptr);
 			if (can(0x10000100)) {
 				text_clear();
 				text_add(self->labels()[17].ptr());
@@ -377,14 +377,14 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 				text_add(::civ3::source_literals::str_space.ptr());
 				text_add(self->labels()[19].ptr());
 				text_add(self->labels()[20].ptr());
-				civ3::ui::context_menu_add_item(menu, 3, civ3::cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+				civ3::ui::context_menu_add_item(menu, 3, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 			}
 		}
 		text_clear();
 		text_add(self->labels()[31].ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(civ3::the_scenario().unit_types[u->type].name.ptr());
-		civ3::ui::context_menu_add_item(menu, 8, civ3::cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+		civ3::ui::context_menu_add_item(menu, 8, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 	}
 	civ3::engine::window_to_screen(static_cast<Window*>(self), &at_x, &at_y);
 	civ3::ui::context_menu_open(menu, at_x, at_y, 0);
@@ -497,7 +497,7 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 	if (x >= panel->left && x <= panel->right && y <= panel->bottom && y >= panel->top) {
 		IdList* units = &the_unit_list();
 		for (int32_t id = 0; id <= units->last; ++id) {
-			Unit* u = civ3::cast<Unit*>(units->object(id));
+			Unit* u = static_cast<Unit*>(units->object(id));
 			if (!u || !static_cast<uint8_t>(civ3::units::is_leader(u)) || u->owner != civ3::screen_player()) continue;
 			close_advisors();
 			center_on(u);

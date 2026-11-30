@@ -37,7 +37,7 @@ Form* method_this_from_surface(Surface* self) { return Form::from_surface(self);
 
 int8_t* method_dword_at_4(AnimationInfo* self) { return self->path; }
 Word method_dword_at_8(void* self) {
-	return civ3::cast<AnimationInfo*>(self)->palette;
+	return static_cast<AnimationInfo*>(self)->palette;
 }
 SoundProxy* method_dword_at_0x48(SoundProxy* self) { return self->previous; }
 SoundProxy* method_dword_at_0x4c(SoundProxy* self) { return self->next; }

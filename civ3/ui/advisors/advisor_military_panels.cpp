@@ -142,7 +142,7 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 	};
 	IdList* units = &the_unit_list();
 	for (int32_t id = 0; id <= units->last; ++id) {
-		Unit* at = civ3::cast<Unit*>(units->object(id));
+		Unit* at = static_cast<Unit*>(units->object(id));
 		if (!at) continue;
 		Unit* u = at;
 		if (u->race == player(u->owner)->race) continue;

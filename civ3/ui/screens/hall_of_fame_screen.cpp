@@ -151,8 +151,8 @@ enum class Column { score, name, civilization, difficulty, victory };
 int32_t order(Column column, const void* a_at, const void* b_at) {
 	civ3::FixedString<0x48> first{};
 	civ3::FixedString<0x48> second{};
-	HighScore* a = (*civ3::cast<HighScore**>(a_at));
-	const auto b = [&]() -> HighScore* { return (*civ3::cast<HighScore**>(b_at)); };
+	HighScore* a = (*reinterpret_cast<HighScore**>(const_cast<void*>(a_at)));
+	const auto b = [&]() -> HighScore* { return (*reinterpret_cast<HighScore**>(const_cast<void*>(b_at))); };
 	const auto by_text = [&](auto text_of) {
 		ui::spell_out_umlauts(first.ptr(), static_cast<const char*>(text_of(a)));
 		ui::spell_out_umlauts(second.ptr(), static_cast<const char*>(text_of(b())));
@@ -195,7 +195,7 @@ bool hall_set_up(HallOfFame* self) {
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	char* const art =
-	    paths::scenario_resolve(scenario, civ3::cast<const char*>(::source_literals::str_hall_of_fame_background.ptr()), true);
+	    paths::scenario_resolve(scenario, ::source_literals::str_hall_of_fame_background.ptr(), true);
 	civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
 	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1, 1);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
@@ -204,7 +204,7 @@ bool hall_set_up(HallOfFame* self) {
 	civ3::engine::window_show(static_cast<civ3::Window*>(self));
 	civ3::engine::window_set_host(static_cast<civ3::Window*>(&civ3::the_main_screen()));
 	civ3::engine::window_show(static_cast<civ3::Window*>(&civ3::the_main_screen()));
-	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) (*civ3::cast<uint8_t*>(label(self, k))) = 0;
+	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) (*reinterpret_cast<uint8_t*>(label(self, k))) = 0;
 	civ3::engine::text_reader_init(reader, HallOfFame::label_size);
 	const char* const labels_file(::civ3::image_strings::labels_file());
 	char* const labels = paths::scenario_resolve(scenario, labels_file, true);
@@ -339,10 +339,10 @@ void hall_draw_table(HallOfFame* self) {
 		for (const int32_t below : {-6, 0, 6, 0xc})
 			civ3::engine::opengl_draw_line(gl, 0xb2, static_cast<uint32_t>(y + below), 0x34a, static_cast<uint32_t>(y + below));
 		const int32_t text_y = y - 3;
-		crt::write_decimal(civ3::cast<char*>(civ3::temp_str().ptr()), rank);
+		crt::write_decimal(civ3::temp_str().ptr(), rank);
 		civ3::temp_append(label(self, HallOfFame::rank_suffix));
 		draw_temp_with(surface, rows_font, rank_x, text_y);
-		crt::write_decimal(civ3::cast<char*>(civ3::temp_str().ptr()), s->score);
+		crt::write_decimal(civ3::temp_str().ptr(), s->score);
 		draw_temp_with(surface, rows_font, head_x[0], text_y);
 		to_temp(s->name.ptr());
 		civ3::engine::surface_draw_wrapped_at(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(head_x[1]), static_cast<uint32_t>(text_y), static_cast<uint32_t>(name_width));
@@ -378,7 +378,7 @@ void hall_draw_heads(HallOfFame* self) {
 		style(surface, color);
 		to_temp(label(self, HallOfFame::first_head + k));
 		if (k < 3) draw_temp(surface, head_x[k], heads_y);
-		else ui::surface_draw_string(surface, civ3::cast<const char*>(civ3::temp_str().ptr()), head_x[k], heads_y);
+		else ui::surface_draw_string(surface, static_cast<const char*>(civ3::temp_str().ptr()), head_x[k], heads_y);
 	}
 	style(surface, civ3::engine::color_from_rgb(0, 0, 0));
 }
@@ -417,7 +417,7 @@ void hall_fill_shown(HallOfFame* self) {
 }
 
 void scores_insert(HighScoreList* list, HighScore* from) {
-	HighScore* node = civ3::cast<HighScore*>(crt::operator_new(uint32_t{sizeof(HighScore)}));
+	HighScore* node = static_cast<HighScore*>(crt::operator_new(uint32_t{sizeof(HighScore)}));
 	if (node) {
 		new (node) HighScore;
 		node->name.assign(from->name.view());
@@ -454,7 +454,7 @@ void scores_sort(HighScoreList* list, int32_t column, int32_t reversed) {
 	if (!list->first) return;
 	for (HighScore* s = list->first; s; s = s->next) ++n;
 	if (n <= 0) return;
-	HighScore** const nodes = civ3::cast<HighScore**>(crt::operator_new(static_cast<uint32_t>(n) * sizeof(HighScore*)));
+	HighScore** const nodes = static_cast<HighScore**>(crt::operator_new(static_cast<uint32_t>(n) * sizeof(HighScore*)));
 	int32_t k = 0;
 	for (HighScore* s = list->first; s; s = s->next) (*(nodes + k++)) = s;
 	const crt::SortCompare orders[5][2] = {
@@ -594,18 +594,18 @@ uint32_t surface_draw_string(Surface* self, const char* text, int32_t x, int32_t
 
 char* spell_out_umlauts(char* to, const char* from) {
 	char* at = to;
-	for (const char* s = from; const uint8_t ch = (*civ3::cast<const uint8_t*>(s)); s += 1) {
+	for (const char* s = from; const uint8_t ch = (*reinterpret_cast<const uint8_t*>(s)); s += 1) {
 		const char* spelt = ch == 0xdf ? "ss" : ch == 0xe4 ? "ae" : ch == 0xf6 ? "oe" : ch == 0xfc ? "ue" : nullptr;
 		if (spelt) {
-			(*civ3::cast<uint8_t*>(at)) = static_cast<uint8_t>(spelt[0]);
+			(*reinterpret_cast<uint8_t*>(at)) = static_cast<uint8_t>(spelt[0]);
 			at += 1;
-			(*civ3::cast<uint8_t*>(at)) = static_cast<uint8_t>(spelt[1]);
+			(*reinterpret_cast<uint8_t*>(at)) = static_cast<uint8_t>(spelt[1]);
 		} else {
-			(*civ3::cast<uint8_t*>(at)) = ch;
+			(*reinterpret_cast<uint8_t*>(at)) = ch;
 		}
 		at += 1;
 	}
-	(*civ3::cast<uint8_t*>(at)) = 0;
+	(*reinterpret_cast<uint8_t*>(at)) = 0;
 	return at;
 }
 
@@ -697,7 +697,7 @@ void civ3::hall_of_fame::scores_read(HallOfFame* hall) {
 		}
 	}
 	CrtFile* const f =
-		crt::fopen(civ3::cast<const char*>(::source_literals::str_high_scores.ptr()), civ3::cast<const char*>(::source_literals::str_read.ptr()))
+		crt::fopen(::source_literals::str_high_scores.ptr(), ::source_literals::str_read.ptr())
 			;
 	if (!f || crt::at_eof(f)) return;
 

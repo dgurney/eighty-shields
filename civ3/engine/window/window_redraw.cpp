@@ -22,7 +22,7 @@ void write(UiRect* r, const platform::Rect& v) {
 // The form's surface's clip (its jgl surface's slot 0xd4), which a shown
 // form has: window_create fails without its surface.
 UiRect* clip(Form* form) {
-	WindowSurface* surface = civ3::cast<WindowSurface*>(form->jgl_surface);
+	WindowSurface* surface = static_cast<WindowSurface*>(form->jgl_surface);
 	return surface ? surface->bounds_rect() : nullptr;
 }
 
@@ -65,7 +65,7 @@ uint32_t window_blit(Form* form) {
 	UiRect r_storage{};
 	UiRect* r = &r_storage;
 	write(r, {});
-	if (WindowSurface* surface = civ3::cast<WindowSurface*>(form->jgl_surface)) surface->get_bounds(r);
+	if (WindowSurface* surface = static_cast<WindowSurface*>(form->jgl_surface)) surface->get_bounds(r);
 	int32_t y_storage{};
 	int32_t x_storage{};
 	int32_t& x = x_storage, &y = y_storage;

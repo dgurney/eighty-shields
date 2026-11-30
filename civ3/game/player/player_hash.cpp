@@ -62,7 +62,7 @@ void rehash(PlayerHash* h, int32_t size) {
 	PlayerHashBucket* old = h->buckets;
 	h->bucket_count = size;
 	h->mask = static_cast<uint32_t>(size - 1);
-	h->buckets = civ3::cast<PlayerHashBucket*>(civ3::crt::operator_new(static_cast<uint32_t>(size) * PlayerHash::bucket_size));
+	h->buckets = static_cast<PlayerHashBucket*>(civ3::crt::operator_new(static_cast<uint32_t>(size) * PlayerHash::bucket_size));
 	if (h->buckets) empty(h);
 	for (int32_t i = 0; i < old_count; ++i) {
 		PlayerHashBucket* entry = &old[i];
@@ -81,7 +81,7 @@ void allocate(PlayerHash* h) {
 	h->bucket_count = first_buckets;
 	h->mask = static_cast<uint32_t>(first_buckets - 1);
 	if (h->buckets) crt::operator_delete(h->buckets);
-	h->buckets = civ3::cast<PlayerHashBucket*>(crt::operator_new(static_cast<uint32_t>(h->bucket_count) * PlayerHash::bucket_size));
+	h->buckets = static_cast<PlayerHashBucket*>(crt::operator_new(static_cast<uint32_t>(h->bucket_count) * PlayerHash::bucket_size));
 	if (h->buckets) empty(h);
 }
 

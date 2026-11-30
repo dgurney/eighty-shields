@@ -212,7 +212,7 @@ uint32_t civ3::ui::game_popup_reset_style(civ3::GamePopup* self) {
 // then whether no popup is shown (its result).
 uint32_t civ3::ui::game_popup_poll(GamePopup* self) {
 	Window* modal(civ3::engine::window_system().modal_window);
-	if (civ3::same_place(modal, *self) && engine::window_shown(modal))
+	if (modal == self && engine::window_shown(modal))
 		engine::window_register(modal);
 	if (the_mp_object().running) {
 		net::poll();
@@ -266,10 +266,10 @@ uint32_t civ3::ui::game_popup_place_beside_head(civ3::GamePopup* self) {
 // The directive that a line of a script starts with (cdecl, the line's
 // pointer, which it moves past the directive): its index, or -1.
 int32_t civ3::ui::script_line_condition(char** line) {
-	auto&& cursor = (*civ3::cast<int8_t**>(line));
-	char* text = civ3::cast<char*>(cursor);
+	auto&& cursor = (*reinterpret_cast<int8_t**>(line));
+	char* text = reinterpret_cast<char*>(cursor);
 	const int32_t found = directive(text);
-	if (found != none) cursor = civ3::cast<int8_t*>(text);
+	if (found != none) cursor = reinterpret_cast<int8_t*>(text);
 	return found;
 }
 // script_line_skip(line): whether a line of the advisors' scripts is a
@@ -278,14 +278,14 @@ int32_t civ3::ui::script_line_condition(char** line) {
 // it names evaluated into the frame, and the mood the advice's value.
 uint32_t civ3::ui::script_line_skip(char* text) {
 
-	int8_t* next = civ3::cast<int8_t*>(text);
+	int8_t* next = reinterpret_cast<int8_t*>(text);
 	auto&& line = (*pointer_from_host<int8_t*>(&next));
 	const int32_t found = script_line_condition(reinterpret_cast<char**>(&line));
 	if (found == none) return 0;
 	if (found != advisor) return 1;
 	int32_t selected{};
 	int32_t mood{};
-	advisors_evaluate(&civ3::the_advisors(), civ3::cast<char*>(line), &selected, &mood);
+	advisors_evaluate(&civ3::the_advisors(), reinterpret_cast<char*>(line), &selected, &mood);
 	civ3::advice_value() = mood;
 	return 1;
 }
@@ -299,7 +299,7 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, char* text) {
 	case none: return 0;
 	case advisor: break;
 	case popup_center: self->centred = 1; return 1;
-	case map_center: game_popup_center_on_city(self, civ3::cast<const char*>(text)); return 1;
+	case map_center: game_popup_center_on_city(self, static_cast<const char*>(text)); return 1;
 	default: return 1;
 	}
 	// The head's rect, a local whose address the window's set-up takes, in

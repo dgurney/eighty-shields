@@ -114,7 +114,7 @@ uint8_t* civ3::engine::arena_alloc(Arena* arena, int32_t size) {
 		void* const grown = civ3::crt::realloc(buffer, grown_size);
 		if (!grown) heap_shortage(arena, static_cast<uint32_t>(size));
 		note_moved(arena, buffer, grown);
-		arena->buffer = civ3::cast<uint8_t*>(grown);
+		arena->buffer = static_cast<uint8_t*>(grown);
 		arena->size += civ3::Arena::growth;
 		arena->free += civ3::Arena::growth;
 	}

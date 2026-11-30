@@ -41,7 +41,7 @@ int32_t nation(Citizen* z) {
 	return civ3::biq::civilization::player(&civ);
 }
 int32_t owner_of(Citizen* z) {
-	return civ3::cast<City*>(civ3::the_city_list().object(z->city_id))->owner;
+	return static_cast<City*>(civ3::the_city_list().object(z->city_id))->owner;
 }
 int32_t draw(int32_t n) {
 	return static_cast<int32_t>(civ3::random::draw(&civ3::the_game().random, n) & 0xFFFF);
@@ -122,7 +122,7 @@ int32_t idle_workers(City* city) {
 Citizen* worker_of_tile(City* city, uint32_t tile) {
 	IdList* zs = &city->citizens;
 	for (int32_t i = 0; i <= zs->last; ++i) {
-		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
+		Citizen* z(static_cast<Citizen*>(zs->object(i)));
 		if (z && !z->status && !citizens::is_specialist(z) && uint32_t{z->tile} == tile) return z;
 	}
 	return nullptr;

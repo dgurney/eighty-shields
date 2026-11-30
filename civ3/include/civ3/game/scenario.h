@@ -58,17 +58,14 @@ struct BiqHeader {
 	uint32_t magic;                    // 0x00, Scenario::magic_bic, magic_bicx or magic_bicq
 	uint32_t section;                  // 0x04, "VER#"
 	int32_t count;                     // 0x08, 1
-	uint32_t length;                   // 0x0c, the record's: 0x2d0
-	uint8_t version_fields[0x2d0];     // 0x10, BiqVersion from its unknown_4 on
-	CIV3_FIELDS(magic, section, count, length)
-
-	// The record as the scenario keeps it: from the length on, it is the same.
-	BiqVersion* version() const { return civ3::member_at<BiqVersion*>(*this, static_cast<uint32_t>(offsetof(BiqHeader, length))); }
+	// The record as the scenario keeps it, from its length (0x2d0, which
+	// `unread` holds) on.
+	BiqVersion version;                // 0x0c
+	CIV3_FIELDS(magic, section, count, version)
 };
 static_assert(offsetof(BiqHeader, section) == 0x04);
 static_assert(offsetof(BiqHeader, count) == 0x08);
-static_assert(offsetof(BiqHeader, length) == 0x0c);
-static_assert(offsetof(BiqHeader, version_fields) == 0x10);
+static_assert(offsetof(BiqHeader, version) == 0x0c);
 static_assert(sizeof(BiqHeader) == 0x2e0);
 
 // The scenario object, 0x24f68 to 0x24f88 bytes. Its fields are declared up

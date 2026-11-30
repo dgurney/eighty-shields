@@ -14,8 +14,8 @@ namespace {
 char* copy_string(const char* text) {
 	const std::string_view source = cstr::view(text);
 	void* const block = crt::malloc(static_cast<uint32_t>(source.size()) + 1);
-	if (block) cstr::copy((civ3::cast<char*>(block)), source);
-	return civ3::cast<char*>(block);
+	if (block) cstr::copy((static_cast<char*>(block)), source);
+	return static_cast<char*>(block);
 }
 
 void set_text_styles(Surface* s) {
@@ -38,7 +38,7 @@ Button* button_construct(Button* self) {
 	self->alpha = 0;
 	self->unknown_664 = 0;
 	self->unknown_634 = -1;
-	self->sound = civ3::cast<int8_t*>(::civ3::source_literals::str_mouseoverleft.ptr());
+	self->sound = reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_mouseoverleft.ptr()));
 	for (uint32_t k = 0; k < 3; ++k) {
 		self->state_fills[k] = button_art().state_fills[k];
 		self->unknown_63c[k] = -1;
@@ -53,7 +53,7 @@ int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int
 	if (!parent) return Button::no_parent;
 	Control* control = self;
 	if (text) {
-		control->text = civ3::cast<int8_t*>(copy_string(text));
+		control->text = reinterpret_cast<int8_t*>(copy_string(text));
 		if (!control->text) return Button::out_of_memory;
 	}
 	const uint32_t style = (toggle ? Button::toggle_style : 0) | Button::style | Button::made_style;
@@ -75,7 +75,7 @@ int32_t button_set_tooltip(Button* self, const char* text) {
 		control->tooltip = nullptr;
 	}
 	if (text) {
-		control->tooltip = civ3::cast<int8_t*>(copy_string(text));
+		control->tooltip = reinterpret_cast<int8_t*>(copy_string(text));
 		if (!control->tooltip) return Button::out_of_memory;
 	}
 	return Button::ok;

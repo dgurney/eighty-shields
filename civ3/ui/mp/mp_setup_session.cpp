@@ -126,7 +126,7 @@ MpSession* mp_session_delete_from_surface(Surface* surface, int32_t flags) {
 }
 
 MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self) {
-	civ3::ui::picker_construct(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
 	new (self) MpSetupSlot;
 	self->id = 0;
 	return self;
@@ -134,7 +134,7 @@ MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self) {
 
 void mp_setup_slot_destruct(MpSetupSlot* self) {
 	self->id = 0;
-	civ3::ui::picker_destruct(civ3::cast<civ3::Picker*>(self));
+	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(self));
 }
 
 mp_player::Record* mp_player_record_construct(mp_player::Record* self) {

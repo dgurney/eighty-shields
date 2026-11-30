@@ -76,15 +76,15 @@ CrtFile* compress_to(TempFile* temp, const char* path, const char* name) {
 	crt::remove(name);
 	const char* const file = save::decompress_file(temp, path, name);
 	save::compress_file(temp, file, name);
-	return crt::fopen(name, civ3::cast<const char*>(::civ3::source_literals::str_rb.ptr()));
+	return crt::fopen(name, ::civ3::source_literals::str_rb.ptr());
 }
 
 // `size` bytes of `data` written to the file `name`, which is opened anew;
 // the stream, or null where it cannot be.
 CrtFile* write_file(const char* name, const uint8_t* data, uint32_t size) {
-	CrtFile* const stream = crt::fopen(name, civ3::cast<const char*>(::civ3::source_literals::str_wb.ptr()));
+	CrtFile* const stream = crt::fopen(name, ::civ3::source_literals::str_wb.ptr());
 	if (stream) {
-		crt::fwrite(civ3::cast<const void*>(data), 1u, size, stream);
+		crt::fwrite(static_cast<const void*>(data), 1u, size, stream);
 		crt::fclose(stream);
 	}
 	return stream;
@@ -101,7 +101,7 @@ char* label(uint32_t offset) {
 void log_label(MpSession* self, uint32_t offset) {
 	self->text[0] = 0;
 	self->text.append((label(offset)));
-	session_add_line(self, civ3::cast<const char*>(self->text.ptr()), MpSession::log_black);
+	session_add_line(self, static_cast<const char*>(self->text.ptr()), MpSession::log_black);
 }
 
 // The scenario loaded from `path` with the mask the originals give a
@@ -112,7 +112,7 @@ int32_t load_scenario(const char* path, const char* folder, std::initializer_lis
 	auto&& words = words_storage;
 	uint32_t k = 0;
 	for (const uint32_t word : mask) words[static_cast<int32_t>(k++)] = word;
-	return scenario::load(&the_scenario(), path, folder, civ3::cast<const uint32_t*>(words), 0u);
+	return scenario::load(&the_scenario(), path, folder, static_cast<const uint32_t*>(words), 0u);
 }
 
 } // namespace
@@ -127,11 +127,11 @@ void send_save_file(MpSession* self, int32_t to, const char* path) {
 		// The head made in a block of its own, which then grows to the
 		// message's size: a failed allocation of the head faults the original
 		// (0x004933c1), as no game's heap does.
-		MessageHead* head = civ3::cast<MessageHead*>(crt::operator_new(head_size));
+		MessageHead* head = static_cast<MessageHead*>(crt::operator_new(head_size));
 		message_make(head, MessageKind::setup_save, size + head_size, 0u, int32_t{to_all});
-		SetupSaveMessage* message = civ3::cast<SetupSaveMessage*>(crt::realloc(head, head->size));
+		SetupSaveMessage* message = static_cast<SetupSaveMessage*>(crt::realloc(head, head->size));
 		crt::fread(&message->data, 1u, size, stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message);
 		crt::fclose(stream);
 	}
@@ -151,7 +151,7 @@ void send_rules_file(int32_t to) {
 		compress_to(temp, static_cast<const char*>(rules), rules_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
-		RulesFileMessage* message = civ3::cast<RulesFileMessage*>(crt::operator_new(size + RulesFileMessage::extra));
+		RulesFileMessage* message = static_cast<RulesFileMessage*>(crt::operator_new(size + RulesFileMessage::extra));
 		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
 		// the original writes the message unchecked, faulting at address 0.
 		if (!message) std::abort();
@@ -165,7 +165,7 @@ void send_rules_file(int32_t to) {
 		message->size = size;
 		crt::fread(&message->data, 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message);
 	}
 	save::temp_file_destruct(temp);
@@ -176,10 +176,10 @@ void send_scenario_file(MpSession* self, int32_t to) {
 	TempFile* temp = &temp_storage;
 	save::temp_file_construct(temp);
 	CrtFile* const stream =
-		compress_to(temp, civ3::cast<const char*>(the_scenario().file.ptr()), scenario_temp());
+		compress_to(temp, static_cast<const char*>(the_scenario().file.ptr()), scenario_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
-		ScenarioFileMessage* message = civ3::cast<ScenarioFileMessage*>(crt::operator_new(size + ScenarioFileMessage::extra));
+		ScenarioFileMessage* message = static_cast<ScenarioFileMessage*>(crt::operator_new(size + ScenarioFileMessage::extra));
 		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
 		// the original writes the message unchecked, faulting at address 0.
 		if (!message) std::abort();
@@ -194,7 +194,7 @@ void send_scenario_file(MpSession* self, int32_t to) {
 		message->head.size = size + ScenarioFileMessage::extra;
 		crt::fread(&message->data, 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message);
 	}
 	self->ready[mp_player::local_slot()] = 1;
@@ -246,11 +246,11 @@ void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size) {
 	crt::remove(name);
 	// The original writes through the stream unchecked (0x00493a79), which a
 	// file of the game's folder that cannot be made would fault.
-	CrtFile* const stream = crt::fopen(name, civ3::cast<const char*>(::civ3::source_literals::str_wb.ptr()));
-	crt::fwrite(civ3::cast<const void*>(data), 1u, size, stream);
+	CrtFile* const stream = crt::fopen(name, ::civ3::source_literals::str_wb.ptr());
+	crt::fwrite(static_cast<const void*>(data), 1u, size, stream);
 	crt::fclose(stream);
 	close_setup_pickers(self);
-	save::load_game_dialog(civ3::cast<char*>(name));
+	save::load_game_dialog(const_cast<char*>(name));
 	self->redraw = 1;
 	const bool has_no_setup = !game::has_setup_kind(&the_game(), uint8_t{2});
 	if (had_no_setup && has_no_setup && !civ3::net::is_multiplayer_host()) scenario::load_default(&the_scenario(), false);
@@ -267,7 +267,7 @@ bool scenario_file_is_tournament() {
 	uint32_t sum = 1;
 	void* const buffer = crt::operator_new(chunk);
 	if (CrtFile* const stream =
-	        crt::fopen(civ3::cast<const char*>(::civ3::image_strings::str_mp_scenario_tmp.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_rb.ptr()));
+	        crt::fopen(::civ3::image_strings::str_mp_scenario_tmp.ptr(), ::civ3::source_literals::str_rb.ptr());
 	    stream) {
 		for (uint32_t n; (n = crt::fread(static_cast<void*>(buffer), 1u, chunk, stream)) != 0;) {
 			// Without a buffer the original starts the sum anew at each
@@ -301,7 +301,7 @@ void scenario_write_temp(Scenario* self, const char* path) {
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
 	const char* const to = path && path[0] ? path : image_strings::bic_out_tmp_name();
-	biq::write_file(self, to, civ3::cast<uint32_t*>(mask));
+	biq::write_file(self, to, static_cast<uint32_t*>(mask));
 }
 
 void scenario_load_temp(Scenario* self, const char* path) {
@@ -310,7 +310,7 @@ void scenario_load_temp(Scenario* self, const char* path) {
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
 	const char* const from = path && path[0] ? path : image_strings::bic_in_tmp_name();
-	scenario::load(self, from, static_cast<const char*>(nullptr), civ3::cast<const uint32_t*>(mask), 0u);
+	scenario::load(self, from, static_cast<const char*>(nullptr), static_cast<const uint32_t*>(mask), 0u);
 }
 
 } // namespace civ3::net

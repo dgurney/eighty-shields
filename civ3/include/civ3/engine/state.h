@@ -151,7 +151,7 @@ CIV3_SHARED(unit_art_sheets, engine_state, unit_art_sheets, DwordList*);
 CIV3_SHARED(window_hook_defaults, engine_state, window_hook_defaults, WindowHookDefaults);
 CIV3_SHARED(window_resources, engine_state, window_resource_defaults, WindowResourceDefaults);
 CIV3_SHARED_INIT(window_frame_settings, engine_state, window_frame_settings, WindowFrameDefaults, {247, 24, {-1, 1, 1}, 8, -1, 7, 2});
-CIV3_GLOBAL_PART(unknown_0074cedc, unknown_0074cedc, uint32_t, &(window_frame_settings().title_height));
+CIV3_GLOBAL_PART(unknown_0074cedc, unknown_0074cedc, uint32_t, &window_frame_settings().title_height);
 CIV3_SHARED(popup_background_hook, engine_state, popup_background_hook, Code<void(Form*, const char*, Surface*)>);
 CIV3_SHARED(prefs_value, engine_state, prefs_value, char*);
 CIV3_SHARED(button_art, engine_state, button_art, ButtonArt);
@@ -161,9 +161,9 @@ CIV3_SHARED(unit_art_actions, engine_state, unit_art_actions, int32_t[19 * 9]);
 CIV3_SHARED(unit_art_directions, engine_state, unit_art_directions, int32_t[19 * 9]);
 CIV3_SHARED(resource_shade, engine_state, resource_shade, uint16_t*);
 CIV3_SHARED(text_flow_state, engine_state, text_flow, TextFlow);
-CIV3_GLOBAL_PART(text_flow_used, text_flow_used, int32_t, &(text_flow_state().used));
+CIV3_GLOBAL_PART(text_flow_used, text_flow_used, int32_t, &text_flow_state().used);
 CIV3_SHARED(the_unit_art, engine_state, unit_art, UnitArt);
-CIV3_GLOBAL_PART(player_palettes, player_palettes, Palette*[32], &(the_unit_art().palettes));
+CIV3_GLOBAL_PART(player_palettes, player_palettes, Palette*[32], &the_unit_art().palettes);
 CIV3_SHARED(focus_lost, engine_state, focus_lost, Window*);
 CIV3_SHARED(tooltip_owner, engine_state, tooltip_owner, Window*);
 CIV3_SHARED(the_static_palette, engine_state, static_palette, civ3::Palette);
@@ -192,17 +192,17 @@ CIV3_SHARED(window_event_sink, engine_state, window_jgl_hook, WindowEventSink);
 CIV3_SHARED(pending_surface, engine_state, window_pending_surface, Surface);
 CIV3_SHARED(screen_surface, engine_state, window_screen_surface, Surface);
 CIV3_SHARED(window_system, engine_state, ui_defaults, WindowSystemState);
-CIV3_GLOBAL_PART(engine_after_key_hook, engine_after_key_hook, Code<uint32_t()>, &(window_system().after_key));
-CIV3_GLOBAL_PART(engine_key_hook, engine_key_hook, Code<void(uint32_t)>, &(window_system().key_hook));
-CIV3_GLOBAL_PART(ok_click_hook, ok_click_hook, Code<void()>, &(window_system().ok_click));
-CIV3_GLOBAL_PART(cancel_click_hook, cancel_click_hook, Code<void()>, &(window_system().cancel_click));
-CIV3_GLOBAL_PART(button_hover_hook, button_hover_hook, Code<void()>, &(window_system().button_hover));
-CIV3_GLOBAL_PART(engine_input_root, engine_input_root, Window*, &(window_system().fallback_input));
-CIV3_GLOBAL_PART(engine_left_down_callback, engine_left_down_callback, Code<uint32_t(uint32_t, uint32_t)>, &(window_system().left_press_callback));
-CIV3_GLOBAL_PART(hovered_window, hovered_window, Window*, &(window_system().hovered_window));
-CIV3_GLOBAL_PART(hovered_window2, hovered_window2, Window*, &(window_system().secondary_hovered_window));
-CIV3_GLOBAL_PART(modal_window, modal_window, Window*, &(window_system().modal_window));
-CIV3_GLOBAL_PART(window_handling, window_handling, Window*, &(window_system().handling));
+CIV3_GLOBAL_PART(engine_after_key_hook, engine_after_key_hook, Code<uint32_t()>, &window_system().after_key);
+CIV3_GLOBAL_PART(engine_key_hook, engine_key_hook, Code<void(uint32_t)>, &window_system().key_hook);
+CIV3_GLOBAL_PART(ok_click_hook, ok_click_hook, Code<void()>, &window_system().ok_click);
+CIV3_GLOBAL_PART(cancel_click_hook, cancel_click_hook, Code<void()>, &window_system().cancel_click);
+CIV3_GLOBAL_PART(button_hover_hook, button_hover_hook, Code<void()>, &window_system().button_hover);
+CIV3_GLOBAL_PART(engine_input_root, engine_input_root, Window*, &window_system().fallback_input);
+CIV3_GLOBAL_PART(engine_left_down_callback, engine_left_down_callback, Code<uint32_t(uint32_t, uint32_t)>, &window_system().left_press_callback);
+CIV3_GLOBAL_PART(hovered_window, hovered_window, Window*, &window_system().hovered_window);
+CIV3_GLOBAL_PART(hovered_window2, hovered_window2, Window*, &window_system().secondary_hovered_window);
+CIV3_GLOBAL_PART(modal_window, modal_window, Window*, &window_system().modal_window);
+CIV3_GLOBAL_PART(window_handling, window_handling, Window*, &window_system().handling);
 CIV3_SHARED(modal_windows, engine_state, modal_windows, Window*[4]);
 CIV3_SHARED(modal_others, engine_state, modal_others, Window*[4]);
 CIV3_SHARED(text_sprites, engine_state, text_sprites, Sprite[3]);
@@ -285,7 +285,7 @@ inline void temp_append(const char* text) { temp_str().append(text); }
 namespace civ3::engine {
 
 // The jgl object as the window code calls it.
-inline WindowGraphics* window_graphics() { return civ3::cast<WindowGraphics*>(the_jgl()); }
+inline WindowGraphics* window_graphics() { return static_cast<WindowGraphics*>(the_jgl()); }
 
 } // namespace civ3::engine
 

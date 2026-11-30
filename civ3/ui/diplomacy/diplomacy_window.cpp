@@ -137,7 +137,7 @@ int32_t diplomacy_form_poll(DiplomacyForm* self) {
 
 void diplomacy_form_open(DiplomacyForm* self, uint32_t how) {
 	if (civ3::engine::window_shown(&the_right_click_menu())) window_dismiss(&the_right_click_menu());
-	if (SoundProxy* music = map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(0, ~0u, 3000);
+	if (SoundProxy* music = map_music()) static_cast<civ3::SoundPlaylist*>(music)->fade(0, ~0u, 3000);
 	self->book_cursor = 0;
 	if (self->other > 0) {
 		// The tune of the other's culture group: the early or the late one by
@@ -167,7 +167,7 @@ void diplomacy_form_leave(DiplomacyForm* self, uint8_t keep_art) {
 	self->is_open = 0;
 	static_cast<::civ3::Window*>(self)->end_modal();
 	window_close(static_cast<Window*>(self));
-	if (SoundProxy* music = map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(~0u, 0, 2000);
+	if (SoundProxy* music = map_music()) static_cast<civ3::SoundPlaylist*>(music)->fade(~0u, 0, 2000);
 	civ3::engine::sound_fade_out(&diplomacy_music(), 2000);
 	if (!keep_art) leader_art_close(&self->leader);
 	if (!civ3::net::is_multiplayer()) return;
@@ -255,12 +255,12 @@ void diplomacy_form_send_chat(DiplomacyForm* self) {
 		net::ChatMessage message;
 		char spill[5];
 	} message_storage{};
-	net::ChatMessage* message = &(message_storage.message);
+	net::ChatMessage* message = &message_storage.message;
 	TextField* chat = &self->chat;
-	const std::string_view typed = cstr::view((civ3::cast<char*>(chat->text)));
+	const std::string_view typed = cstr::view((reinterpret_cast<char*>(chat->text)));
 	if (typed == std::string_view(::civ3::source_literals::str_none.get())) return;
 	copy.assign(typed);
-	text_field_set_text(chat, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
+	text_field_set_text(chat, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	// To the player's own slot, then to the other's.
 	for (const bool own : {true, false}) {
 		const int32_t me = civ3::screen_player();
@@ -432,7 +432,7 @@ void diplomacy_form_end_meeting(DiplomacyForm* self) {
 }
 
 void message_list_append(TripleList* self, int32_t message, int32_t arg, int32_t lines) {
-	TripleNode* n{civ3::cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
+	TripleNode* n{static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
 	if (n) {
 		new (n) MessageNode;
 		n->next = nullptr;
@@ -443,7 +443,7 @@ void message_list_append(TripleList* self, int32_t message, int32_t arg, int32_t
 	}
 	if (TripleNode* tail{self->tail}) {
 		tail->next = n;
-		n->prev = civ3::cast<TripleNode*>(self->tail);
+		n->prev = static_cast<TripleNode*>(self->tail);
 		self->tail = n;
 	} else {
 		self->head = n;

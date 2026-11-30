@@ -103,7 +103,7 @@ namespace civ3::players {
 void begin_unit_turns(Player* p) {
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
-		Unit* u(civ3::cast<Unit*>(units->object(i)));
+		Unit* u(static_cast<Unit*>(units->object(i)));
 		if (!u || u->owner != p->id) continue;
 		if (civ3::net::is_multiplayer() && u->unknown_22c != 0) continue;
 		units::start_turn(u);
@@ -282,7 +282,7 @@ void power_ranking(Game*) {
 		}
 		IdList* units = &the_unit_list();
 		for (int32_t i = 0; i <= units->last; ++i) {
-			Unit* u(civ3::cast<Unit*>(units->object(i)));
+			Unit* u(static_cast<Unit*>(units->object(i)));
 			if (u && u->owner == q && units::has_ability(u, biq::UnitType::nuclear)) v = v + nuclear_points;
 		}
 		const int32_t buildings = civ3::the_scenario().building_count;
@@ -347,7 +347,7 @@ void people_turns() {
 	};
 	const auto name_param = [&](uint32_t i, int32_t k) {
 		char* const name = players::civ_formal_name(player(k));
-		engine::text_param_string(i, civ3::cast<const char*>(name), -1, -1);
+		engine::text_param_string(i, static_cast<const char*>(name), -1, -1);
 	};
 	// MP_ENTER_PASSWORD with its text field: the password given, or none.
 	const auto enter_password = [&](civ3::game::Popup& popup) {
@@ -401,7 +401,7 @@ void people_turns() {
 		} else {
 			IdList* units = &the_unit_list();
 			for (int32_t i = 0; i <= units->last; ++i) {
-				Unit* u(civ3::cast<Unit*>(units->object(i)));
+				Unit* u(static_cast<Unit*>(units->object(i)));
 				if (u && u->owner == screen_player()) {
 					center(u->x, u->y);
 					break;
@@ -555,7 +555,7 @@ void game_loop(int32_t mode) {
 			// The land units at sea into a transport, where one takes them.
 			IdList* units = &the_unit_list();
 			for (int32_t i = 0; i <= units->last; ++i) {
-				Unit* u(civ3::cast<Unit*>(units->object(i)));
+				Unit* u(static_cast<Unit*>(units->object(i)));
 				if (!u) continue;
 				if (civ3::the_scenario().unit_types[u->type].unit_class == biq::UnitType::sea) continue;
 				Tile* t = map::tile_at(u->x, u->y);

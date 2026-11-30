@@ -217,7 +217,7 @@ void make_regions(Map* map) {
 	int32_t dy_at{};
 	constexpr const char* fn = "map_make_regions";
 
-	uint16_t* const order = civ3::cast<uint16_t*>(crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 1));
+	uint16_t* const order = static_cast<uint16_t*>(crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 1));
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		map->tile_regions[static_cast<int32_t>(i & 0xffff)] = 0xffff;
 		order[static_cast<int32_t>((i & 0xffff))] = static_cast<uint16_t>(i);
@@ -454,8 +454,8 @@ void make_climate(Map* map) {
 	const int32_t middle = (cold + jungle) / 2;
 
 	const uint32_t count = map->tile_count;
-	uint16_t* const order = civ3::cast<uint16_t*>(crt::operator_new((count & 0xffff) << 1));
-	uint8_t* const visited = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) & 0xffff));
+	uint16_t* const order = static_cast<uint16_t*>(crt::operator_new((count & 0xffff) << 1));
+	uint8_t* const visited = static_cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) & 0xffff));
 	rng->state = static_cast<uint32_t>(map->seed) + 0xf0ff3;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		order[static_cast<int32_t>((i & 0xffff))] = static_cast<uint16_t>(i);
@@ -590,7 +590,7 @@ void add_bonus_grassland(Map* map, int32_t factor) {
 	Random rng_storage{};
 	Random* rng = &rng_storage;
 	rng->state = (static_cast<uint32_t>(map->seed) + 0x8cf78) * static_cast<uint32_t>(factor);
-	uint32_t* const order = civ3::cast<uint32_t*>(crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 2));
+	uint32_t* const order = static_cast<uint32_t*>(crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 2));
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map->tile_count}; ++i) order[static_cast<int32_t>(i)] = i;
 	if (map->tile_count) {
 		uint32_t i = 0;

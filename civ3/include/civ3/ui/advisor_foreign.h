@@ -43,7 +43,8 @@ ForeignAdvisor* foreign_advisor_base_delete(Surface* surface, uint32_t flags);
 ForeignAdvisor* foreign_advisor_dataio_delete(DataIO* record, uint32_t flags);
 uint32_t window_scroll_tracked(Window* self, uint32_t bar, uint32_t position);
 
-struct ForeignAdvisor : Advisor {
+// Its FAXX record is its second base, after its advisor.
+struct ForeignAdvisor : Advisor, ForeignRecord {
 	static constexpr bool partial = true;
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
@@ -66,7 +67,7 @@ struct ForeignAdvisor : Advisor {
 	int32_t kind() override;
 	uint8_t may_close() override;
 	uint8_t show_self() override;
-	ForeignRecord record;
+	const ForeignRecord& record() const { return *this; }
 	FixedString<0x104> labels[46];
 	uint8_t first_input;
 	uint8_t before_fonts[0x35e8 - 0x34e5];
@@ -111,9 +112,7 @@ struct ForeignAdvisor : Advisor {
 	            hover_all, hover_none, was_all, was_none, sounded, tab_boxes, leader_boxes, box_all, box_none,
 	            more_civs_box, more_civs_button, close_button, check_boxes, deals_bar, deals_of)
 
-	static ForeignAdvisor* from_record_io(DataIO* io) {
-		return civ3::containing<ForeignAdvisor*>(static_cast<ForeignRecord*>(io), uint32_t{offsetof(ForeignAdvisor, record)});
-	}
+	static ForeignAdvisor* from_record_io(DataIO* io) { return static_cast<ForeignAdvisor*>(static_cast<ForeignRecord*>(io)); }
 };
 
 bool foreign_advisor_knows_pair(ForeignAdvisor* self, int32_t a, int32_t b);

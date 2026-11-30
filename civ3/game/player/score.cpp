@@ -117,7 +117,7 @@ int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* te
 	int32_t score = 0;
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* city{civ3::cast<City*>(cities->object(id))};
+		City* city{static_cast<City*>(cities->object(id))};
 		if (!city || static_cast<uint32_t>(city->owner) != static_cast<uint32_t>(player)) continue;
 		const int32_t citizens = city->population.size;
 		const int32_t resisting = citizens_in(city, mood_resisting), unhappy = citizens_in(city, mood_unhappy);
@@ -165,7 +165,7 @@ void update_averages(Game* game) {
 	if (!(global->flags & location_games)) return;
 	IdList* places = &the_victory_location_list();
 	for (int32_t id = 0; id <= places->last; ++id) {
-		MapBuilding* place{civ3::cast<MapBuilding*>(places->object(id))};
+		MapBuilding* place{static_cast<MapBuilding*>(places->object(id))};
 		if (place) hold_location(game, place);
 	}
 }
@@ -207,13 +207,13 @@ void rank_cities(History* h) {
 	for (uint32_t k = 0; k < 5; ++k) top[k] = -1;
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
-		City* city{civ3::cast<City*>(cities->object(id))};
+		City* city{static_cast<City*>(cities->object(id))};
 		if (!city) continue;
 		uint32_t k = 0;
 		for (; k < 5; ++k) {
 			const int32_t listed = top[static_cast<int32_t>(k)];
 			if (listed == -1) break;
-			City* other{civ3::cast<City*>(cities->object(listed))};
+			City* other{static_cast<City*>(cities->object(listed))};
 			if (city->culture[city->owner] > other->culture[other->owner]) break;
 		}
 		if (k == 5) continue;
@@ -249,16 +249,16 @@ void add_turn(History* h) {
 		++count;
 	}
 	h->turn_count += 1;
-	HistoryTurn* block = civ3::cast<HistoryTurn*>(crt::operator_new(sizeof(HistoryTurn)));
+	HistoryTurn* block = static_cast<HistoryTurn*>(crt::operator_new(sizeof(HistoryTurn)));
 	HistoryTurn* added = nullptr;
 	if (block) {
 		const int32_t year = now->year;
-		added = construct_turn(civ3::cast<HistoryTurn*>(block), the_game().turn, year ? year : 1, count);
+		added = construct_turn(static_cast<HistoryTurn*>(block), the_game().turn, year ? year : 1, count);
 	}
 	if (!h->first) h->first = added;
 	else h->last->next = added;
 	h->last = added;
-	civ3::engine::dataio_destruct(civ3::cast<civ3::DataIO*>(now));
+	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(now));
 }
 
 // An entry per player in the game but the barbarians; where the victories go
@@ -275,11 +275,11 @@ HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t 
 	t->count = count;
 	t->turn = turn;
 	t->year = year;
-	t->players = civ3::cast<int32_t*>(crt::operator_new(size));
-	t->power = civ3::cast<int32_t*>(crt::operator_new(size));
-	t->scores = civ3::cast<int32_t*>(crt::operator_new(size));
-	t->cultures = civ3::cast<int32_t*>(crt::operator_new(size));
-	t->victory_points = the_game().flags & point_games ? civ3::cast<int32_t*>(crt::operator_new(size)) : static_cast<int32_t*>(nullptr);
+	t->players = static_cast<int32_t*>(crt::operator_new(size));
+	t->power = static_cast<int32_t*>(crt::operator_new(size));
+	t->scores = static_cast<int32_t*>(crt::operator_new(size));
+	t->cultures = static_cast<int32_t*>(crt::operator_new(size));
+	t->victory_points = the_game().flags & point_games ? static_cast<int32_t*>(crt::operator_new(size)) : static_cast<int32_t*>(nullptr);
 	const bool alliances = alliance_victories();
 	for (uint32_t k = 0; k < 5; ++k) entries[k] = -1;
 	int32_t n = 0;
