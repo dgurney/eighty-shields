@@ -43,8 +43,6 @@ static_assert(offsetof(PalaceMessage, parts) == 0x38);
 static_assert(offsetof(PalaceMessage, built) == 0xc0);
 static_assert(sizeof(PalaceMessage) == 0xc4);
 
-
-
 // The players' contacts (0x00476330 at the host's step, 0x00476716): each
 // player's 32 dwords of Player::contact, of which the handler takes only the
 // first 8 of the first 8 players (0x0047a5a0..0x0047a5dd).
@@ -58,8 +56,6 @@ struct ContactsMessage {
 };
 static_assert(sizeof(ContactsMessage) == 0x1030);
 
-
-
 // An order added to a city's queue (0x0046cf40, the host's turn of a city):
 // the city, then city_queue_add's index, id and type.
 struct QueueAddMessage {
@@ -72,9 +68,6 @@ struct QueueAddMessage {
 	static constexpr MessageKind kind = MessageKind::queue_add;
 };
 static_assert(sizeof(QueueAddMessage) == 0x40);
-
-
-
 
 // A city founded by a unit (0x00470ee0, from the founding's command): the
 // sender's screen player, the unit, the tile, the city's name and the
@@ -96,8 +89,6 @@ struct FoundCityMessage {
 static_assert(offsetof(FoundCityMessage, governor) == 0x140);
 static_assert(sizeof(FoundCityMessage) == 0x14c);
 
-
-
 // An airdrop's end (0x0046bf10): the unit, the tile and whether it drops
 // its passengers (unit_airdrop_passengers) or lands (unit_land_airdrop).
 struct AirdropMessage {
@@ -112,8 +103,6 @@ struct AirdropMessage {
 };
 static_assert(sizeof(AirdropMessage) == 0x40);
 
-
-
 struct InterceptedMessage {
 	MessageHead head;           // 0x00
 	int32_t interceptor;               // 0x30
@@ -127,8 +116,6 @@ struct InterceptedMessage {
 };
 static_assert(sizeof(InterceptedMessage) == 0x44);
 
-
-
 // A city's queue emptied (mp_send_clear_queue, 0x00474e60): the city.
 struct ClearQueueMessage {
 	MessageHead head;           // 0x00
@@ -137,8 +124,6 @@ struct ClearQueueMessage {
 	static constexpr MessageKind kind = MessageKind::clear_queue;
 };
 static_assert(sizeof(ClearQueueMessage) == 0x34);
-
-
 
 // A choice of the spaceship screen's (mp_send_spaceship_choice,
 // 0x00475b30): the city, another whose queue gives the part up and the
@@ -160,8 +145,6 @@ struct SpaceshipChoiceMessage {
 };
 static_assert(sizeof(SpaceshipChoiceMessage) == 0x48);
 
-
-
 // A city that flips to another player by its culture (0x0046cf40, the
 // host's turn of a city): the player and the city.
 struct CaptureCityMessage {
@@ -172,8 +155,6 @@ struct CaptureCityMessage {
 	static constexpr MessageKind kind = MessageKind::capture_city;
 };
 static_assert(sizeof(CaptureCityMessage) == 0x38);
-
-
 
 // A player's research goals, as the science advisor queues them
 // (mp_send_goals, 0x00471790): the player and a copy of its goals'
@@ -193,7 +174,6 @@ struct GoalsMessage {
 static_assert(offsetof(GoalsMessage, ring_type) == 0x34);
 static_assert(offsetof(GoalsMessage, items) == 0x44);
 static_assert(sizeof(GoalsMessage) == 0x444);
-
 
 // Two players: an alliance's peace (mp_send_alliance_peace, 0x00476040) and
 // the end of their deals (mp_send_end_deals, 0x00473c30).
@@ -219,8 +199,6 @@ struct AcceptDealMessage {
 };
 static_assert(sizeof(AcceptDealMessage) == 0x34);
 
-
-
 // A change of the diplomacy screen's table (mp_send_offer, 0x004729c0): the
 // player who makes it, the offer's index in that side's list, its kind
 // (DiplomacyForm::Category), sub and amount, and the change (Change).
@@ -240,8 +218,6 @@ struct OfferMessage {
 };
 static_assert(sizeof(OfferMessage) == 0x48);
 
-
-
 // The steps' interval, the host's at its step (0x00476330): the step's
 // interval (MpObject::interval), which the handler sets.
 struct IntervalMessage {
@@ -251,8 +227,6 @@ struct IntervalMessage {
 	static constexpr MessageKind kind = MessageKind::interval;
 };
 static_assert(sizeof(IntervalMessage) == 0x34);
-
-
 
 // A person's vote in it (0x00478fe0): the voter, the screen player of its
 // machine, and its choice, a candidate or 0 to abstain.
@@ -264,8 +238,6 @@ struct UnVoteMessage {
 	static constexpr MessageKind kind = MessageKind::un_vote;
 };
 static_assert(sizeof(UnVoteMessage) == 0x38);
-
-
 
 // The kinds that the held messages' switch (0x0046f8b0) handles itself,
 // by their senders.
@@ -282,8 +254,6 @@ struct WorkTileMessage {
 };
 static_assert(sizeof(WorkTileMessage) == 0x3c);
 
-
-
 // The trespassers bounced (mp_send_bounce_trespassers, 0x00473dd0): the
 // player and the other, whose units it bounces.
 struct BounceTrespassersMessage {
@@ -295,8 +265,6 @@ struct BounceTrespassersMessage {
 };
 static_assert(sizeof(BounceTrespassersMessage) == 0x38);
 
-
-
 // A city's order restored (0x0046cf40, DISORDER_REPORT): the city.
 struct CityRestoreOrderMessage {
 	MessageHead head;           // 0x00
@@ -305,8 +273,6 @@ struct CityRestoreOrderMessage {
 	static constexpr MessageKind kind = MessageKind::city_restore_order;
 };
 static_assert(sizeof(CityRestoreOrderMessage) == 0x34);
-
-
 
 // An improvement sold (mp_send_sell_improvement, 0x004747f0): the city, the
 // improvement and city_sell_improvement's flag.
@@ -320,8 +286,6 @@ struct SellImprovementMessage {
 	static constexpr MessageKind kind = MessageKind::sell_improvement;
 };
 static_assert(sizeof(SellImprovementMessage) == 0x3c);
-
-
 
 // (0x00478e80, mp_receive_preferences) Sets whether the sending player's
 // cities build the previous unit again.
@@ -601,58 +565,6 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message);
 } // namespace civ3::net
 
 namespace civ3::ui {
-
-// (0x0047a8f0, main_screen_set_debug_unit) The player, the type and the
-// experience of the units that the debug mode's command makes, which the
-// handler of a received create_unit sets before it makes the unit.
-void main_screen_set_debug_unit(MainScreen* self, int32_t player, int32_t type, int32_t experience);
-// (0x0051c550, diplomacy_form_set_expression) The other party's leader's
-// mood by a received expression: 10 for 2, 50 for 1, else 90.
-void diplomacy_form_set_expression(DiplomacyForm* self, int32_t expression);
-
-// (0x004da000, main_screen_city_founded) A city's founding noticed on the
-// map, with its name and today's date, and the map zoomed to it where
-// `zoom`.
-void main_screen_city_founded(MainScreen* self, City* city, bool zoom);
-
-// The diplomacy screen's table in a network game (civ3/ui/diplomacy_network.cpp),
-// as the received offers change it. An offer is of a category, a sub (an
-// item's index in the category's items, `items`) and an amount.
-// (0x0051b730, diplomacy_form_offer_mutual) A mutual offer (a treaty, an
-// alliance, an embargo) put on both sides of the table, unless either side
-// has it: its item offered by both and counted out of both; for a treaty,
-// what can be traded assembled anew.
-void diplomacy_form_offer_mutual(DiplomacyForm* self, int32_t category, int32_t sub, int32_t amount, TradableItem* items);
-// (0x0051b820, diplomacy_form_offer_one) An offer put on the side of `from`'s
-// party, ours for the screen player, unless it has it already.
-void diplomacy_form_offer_one(DiplomacyForm* self, int32_t category, int32_t sub, int32_t amount, TradableItem* items, int32_t from);
-// (0x0051b930, diplomacy_form_withdraw_mutual) A mutual offer taken off: its
-// item no longer offered and counted back on both sides; peace (category 0,
-// sub 0) ends the two parties' deals instead (mp_send_end_deals); else the
-// other side's offers like it and the offer itself, on `from`'s side,
-// deleted.
-void diplomacy_form_withdraw_mutual(DiplomacyForm* self, int32_t category, int32_t sub, int32_t amount, TradableItem* items, TripleNode* offer, int32_t from);
-// (0x0051bb60, diplomacy_form_receive_put) A received offer of `from` put on
-// the table, then the screen drawn.
-void diplomacy_form_receive_put(DiplomacyForm* self, int32_t from, int32_t category, int32_t sub, int32_t amount);
-// (0x0051bc80, diplomacy_form_receive_clear) The side of `from`'s party
-// cleared: the other side's offers that it has too deleted and counted back,
-// its own deleted, its first row reset; then what can be traded assembled,
-// the choices of what to say reset and the screen drawn.
-void diplomacy_form_receive_clear(DiplomacyForm* self, int32_t from);
-// (0x0051c060, diplomacy_form_receive_withdraw) The offer at `index` of the
-// side of `from`'s party taken off, where its item is offered: a mutual one
-// on both sides, else its item's mark of that side cleared and counted back.
-void diplomacy_form_receive_withdraw(DiplomacyForm* self, int32_t from, int32_t category, int32_t sub, int32_t amount, int32_t index);
-// (0x0051c300, diplomacy_form_send_deal) The table sent as the deal
-// (mp_send_deal, each side's offers in arrays of the frame) and the other's
-// machine told to clear it (mp_send_clear_deal).
-void diplomacy_form_send_deal(DiplomacyForm* self);
-// (0x0051c6b0, diplomacy_form_clear_deal) The table cleared: the AI's
-// proposal over, both sides' offers deleted; a meeting ended, its deals with
-// it (sent to the others in a network game); the first rows reset, what can
-// be traded assembled and the screen marked drawn.
-void diplomacy_form_clear_deal(DiplomacyForm* self);
 
 } // namespace civ3::ui
 

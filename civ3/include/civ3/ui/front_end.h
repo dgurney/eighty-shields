@@ -83,15 +83,50 @@ struct WorldSetup : Form {
 	static constexpr int32_t random_choice = 3;
 	// A button's sprites in its array, by its state.
 	enum ButtonState : uint32_t { plain = 0, under_mouse = 1, chosen = 2 };
+
+	// The world setup screen's art (0x005dcf70): the pictures of
+	// art\worldsetup cut (the background, by whose size the window is put in
+	// the middle of the screen, and nothing more where that fails; the
+	// landmass and water's nine and their buttons; the climate's, the
+	// temperature's and the age's three each and their buttons), its fonts,
+	// its own surface filled; its choices from the new game's settings (the
+	// last game's actual ones for a new game, `new_game`); its Continue and
+	// Back buttons; and the seed's field, its colours by the screen's pixel
+	// format. The world is not read.
+	void load_art(WorldCharacteristics* world, uint8_t new_game);
+	// The world setup screen run (0x005dcd50): its art and window
+	// for `world` (world_setup_load_art, `new_game`: a new game's rather than
+	// a scenario's), opened, run; then its choices kept in the new game's
+	// settings (conquests.ini's World*): the seed's text copied (10 bytes) and
+	// its number, or, for a text with anything but zeroes that is none, a hash
+	// of it (h * 33 + c); a random world size (5) drawn from rand; and each
+	// choice, clamped, made the world's. Its art released; it returns its
+	// result (-1 cancelled).
+	int32_t run_setup(WorldCharacteristics* world, uint8_t new_game);
+	void destruct();
+	uint32_t release_art();
+	void draw_sizes();
+	void draw_barbarians();
+	void draw_landmass();
+	void draw_climate();
+	void draw_temperature();
+	void draw_age();
+	// The world setup screen's input (its vtable's 0x6c, 0x74, 0x8c and 0xd4):
+	// the spot under the mouse kept, with the sound of a new one; a click's
+	// choice (a world size or the barbarians' with one sound, the others with
+	// another; a random climate, temperature or age makes the other two random,
+	// and a chosen one after a random one makes them the middle); Return
+	// accepts (0) and Escape cancels (-1), as do the Continue (0) and Back (-1)
+	// buttons, each with its sound, closing the screen.
+	void move(int32_t x, int32_t y);
+	void left_up(int32_t x, int32_t y);
+	uint32_t on_key(int32_t character, int32_t key);
+	void command(int32_t id);
 };
 
 struct PlayerSetup;
 
 namespace ui {
-
-// Whether the Conquests screen's choice can be played: its scenario's
-// file (campaign_path, at its 0x1aa8) opens for reading.
-bool campaign_chosen(CampaignScreen* self);
 
 // Formats version_line as "<version>[ - <remark>][ (remaster <commit>)]" and
 // returns its length.
@@ -122,40 +157,6 @@ int32_t game_start(uint8_t quick);
 // failed read of the background or a combo box's picture ends it.
 void title_load_art();
 
-// The player setup screen's art (0x005819d0), its form at
-// `self`: the pictures of art\playersetup cut (the background, by whose
-// size the window is put in the middle of the screen, and nothing more
-// where that fails; the leader's frame, the custom leader's button, and
-// the Civilopedia's description box), its fonts and surfaces; its choices
-// from the new game's settings (the civilization the last game's actual
-// one for a new game, `new_game`, or random where it is none or not
-// playable; the rules masked; the game's flags' low 18 bits set), the
-// civilizations listed; its Continue, Back, Description and Game Limits
-// buttons; a scenario's human leader [guess] and turn limit; and the
-// chosen civilization's leader animated.
-void player_setup_load_art(PlayerSetup* self, uint8_t new_game);
-
-// The world setup screen's art (0x005dcf70): the pictures of
-// art\worldsetup cut (the background, by whose size the window is put in
-// the middle of the screen, and nothing more where that fails; the
-// landmass and water's nine and their buttons; the climate's, the
-// temperature's and the age's three each and their buttons), its fonts,
-// its own surface filled; its choices from the new game's settings (the
-// last game's actual ones for a new game, `new_game`); its Continue and
-// Back buttons; and the seed's field, its colours by the screen's pixel
-// format. The world is not read.
-void world_setup_load_art(WorldSetup* self, WorldCharacteristics* world, uint8_t new_game);
-
-// The world setup screen run (0x005dcd50): its art and window
-// for `world` (world_setup_load_art, `new_game`: a new game's rather than
-// a scenario's), opened, run; then its choices kept in the new game's
-// settings (conquests.ini's World*): the seed's text copied (10 bytes) and
-// its number, or, for a text with anything but zeroes that is none, a hash
-// of it (h * 33 + c); a random world size (5) drawn from rand; and each
-// choice, clamped, made the world's. Its art released; it returns its
-// result (-1 cancelled).
-int32_t world_setup_run(WorldSetup* self, WorldCharacteristics* world, uint8_t new_game);
-
 // The world setup screen's life: its constructor (its form, its sprites,
 // its seed's field, its two buttons and its hit map), its destructor, its
 // deleting destructor (the vtable's slot 0, and the same from its
@@ -164,36 +165,6 @@ int32_t world_setup_run(WorldSetup* self, WorldCharacteristics* world, uint8_t n
 // buttons but their first state's three released three times each and the
 // other states' not at all; its cursor refreshed).
 WorldSetup* world_setup_construct(WorldSetup* self);
-void world_setup_destruct(WorldSetup* self);
-WorldSetup* world_setup_delete(WorldSetup* self, int32_t flags);
-WorldSetup* world_setup_delete_from_surface(Surface* surface, int32_t flags);
-uint32_t world_setup_release_art(WorldSetup* self);
-
-// The screen drawn (slot 0x58): its background and title, its choices
-// (the landmass and water, the barbarians, the world sizes, the
-// temperature, the climate and the age), the seed's heading and its field.
-// Each choice draws its heading, its large picture where it has one, its
-// buttons, each plain, under the mouse or chosen, with its text, and its
-// spots on the hit map.
-void world_setup_draw(WorldSetup* self);
-void world_setup_draw_sizes(WorldSetup* self);
-void world_setup_draw_barbarians(WorldSetup* self);
-void world_setup_draw_landmass(WorldSetup* self);
-void world_setup_draw_climate(WorldSetup* self);
-void world_setup_draw_temperature(WorldSetup* self);
-void world_setup_draw_age(WorldSetup* self);
-
-// The world setup screen's input (its vtable's 0x6c, 0x74, 0x8c and 0xd4):
-// the spot under the mouse kept, with the sound of a new one; a click's
-// choice (a world size or the barbarians' with one sound, the others with
-// another; a random climate, temperature or age makes the other two random,
-// and a chosen one after a random one makes them the middle); Return
-// accepts (0) and Escape cancels (-1), as do the Continue (0) and Back (-1)
-// buttons, each with its sound, closing the screen.
-void world_setup_mouse_move(WorldSetup* self, int32_t x, int32_t y);
-void world_setup_left_up(WorldSetup* self, int32_t x, int32_t y);
-uint32_t world_setup_key(WorldSetup* self, int32_t character, int32_t key);
-void world_setup_command(WorldSetup* self, int32_t id);
 
 // A new game from the main menu (0x0054ea40), of `mode` (0 a
 // new game, 1, 3 a scenario's, 2 a quick start): the first two, and a

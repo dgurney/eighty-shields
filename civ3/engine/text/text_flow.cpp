@@ -317,7 +317,7 @@ uint32_t civ3::engine::surface_draw_paragraphs(Surface* surface, NameList* list,
 		::civ3::JglSurface* jgl = surface->jgl_surface;
 		const int32_t height = jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 		if (y > height) break;
-		civ3::ui::name_list_next(list);
+		list->next();
 		const uint32_t kind = kind_now();
 		if (list->first && kind) {
 			const int32_t ended = static_cast<int32_t>(civ3::engine::surface_end_text_flow(surface));

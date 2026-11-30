@@ -542,7 +542,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<HallOfFame> hall{};
 	hall_of_fame::scores_write(hall.view(), 3, 1);
 	const GameFile written = read_file(path);
-	hall_of_fame::scores_read(hall.view());
+	hall.view()->read_scores();
 	std::string names;
 	int32_t n = 0;
 	for (HighScore* e = hall->scores.first; e; e = e->next) {
@@ -864,9 +864,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 	{
 		const ScratchView<ScenarioScreen> storage{};
 		ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 1);
-		ui::scenario_screen_load_labels(screen);
-		ui::scenario_screen_load_art(screen);
-		scenario_list::fill(screen);
+		screen->load_labels();
+		screen->load_art();
+		screen->fill_list();
 		// The second list's files of the player, and how many it has.
 		const std::string bix = list_names(&civ3::scenario_bix_files());
 		std::string players;
@@ -877,30 +877,30 @@ h.load_save("saves/rome_multiplayer.SAV");
 		h.check("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		Scenario* s = &the_scenario();
 		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
-		ui::scenario_screen_make_buttons(screen);
-		scenario_list::show(screen);
+		screen->make_buttons();
+		screen->show_screen();
 		h.check("scenario_screen_list", "0x0059d220", "latest_in_other_case", Record()
 		        .add("rows", screen->list.base()->rows.count)
 		        .add("selected", screen->list.base()->selected).add("path", screen->path.view()));
-		ui::scenario_screen_end(screen);
-		ui::scenario_screen_destruct(screen);
+		screen->end_screen();
+		screen->destruct();
 	}
 	// The screen shown with the lists the destructor emptied, as a folder
 	// without scenario files leaves them: no row to select.
 	{
 		const ScratchView<ScenarioScreen> storage{};
 		ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 0);
-		ui::scenario_screen_load_labels(screen);
-		ui::scenario_screen_load_art(screen);
+		screen->load_labels();
+		screen->load_art();
 		Scenario* s = &the_scenario();
 		engine::window_create(screen, 0, 0, s->screen_width, s->screen_height, nullptr, 0u, nullptr, nullptr, nullptr);
-		ui::scenario_screen_make_buttons(screen);
-		scenario_list::show(screen);
+		screen->make_buttons();
+		screen->show_screen();
 		h.check("scenario_screen_list", "0x0059d220", "no_files", Record()
 		        .add("rows", screen->list.base()->rows.count)
 		        .add("selected", screen->list.base()->selected).add("path", screen->path.view()));
-		ui::scenario_screen_end(screen);
-		ui::scenario_screen_destruct(screen);
+		screen->end_screen();
+		screen->destruct();
 	}
 	remove_file(ptw);
 	remove_file(civ3);
@@ -918,7 +918,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 0);
 	const auto find = [&](const char* case_name, std::string_view name) {
 		const ScratchString text(name);
-		const bool found = scenario_list::find(screen, text.ptr());
+		const bool found = screen->find_scenario(text.ptr());
 		h.check(case_name, Record().add("found", found).add("path", screen->path.view()));
 	};
 	find("first", "Fall of Rome");
@@ -929,7 +929,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	find("none_again", "Rule Campaign Missing");
 	find("after_none", "Fall of Rome");
 	remove_file(added);
-	ui::scenario_screen_destruct(screen);
+	screen->destruct();
 }
 
 CIV3_RULE_TEST("files", "conquests_scenario_find", "0x0059e840", test_conquests_find);

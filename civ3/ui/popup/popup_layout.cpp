@@ -56,9 +56,9 @@ void set_styles(Popup* self) {
 
 // The popup in its owner keeps the owner's available space.
 void place_in_owner(Popup* self, int32_t height, int32_t spacing) {
-	popup_set_choice_height(self, height);
-	popup_set_choice_spacing(self, spacing);
-	popup_set_position(self, self->owner_x, self->owner_y);
+	self->set_choice_height(height);
+	self->set_choice_spacing(spacing);
+	self->set_position(self->owner_x, self->owner_y);
 	self->choices_part()->flags |= ListBoxBase::fixed_height | ListBoxBase::fixed_width;
 }
 
@@ -72,14 +72,17 @@ int32_t text_width(Surface* surface, const char* text) {
 
 } // namespace
 
+} // namespace civ3::ui
+
 // The layout (slot 0x184): the text's styles, the margins (half again on a
 // screen 1024 or more wide, unless the popup is big), the picture's place,
 // the width (the choices', the title's and a picker's, at the least), the
 // choices' default and notices by their kind, the text's height, the
 // buttons' size and the popup's. 0, or the choices' layout's error where
 // the popup in its owner has the flag 2.
-uint32_t popup_prepare(Popup* self) {
-	set_styles(self);
+uint32_t civ3::Popup::prepare() {
+	Popup* self = this;
+	ui::set_styles(self);
 	const uint32_t flags = self->flags;
 	// The rows of buttons: those before the choices, Cancel's and OK's.
 	self->unknown_1f88 = self->script_button_count;
@@ -123,13 +126,13 @@ uint32_t popup_prepare(Popup* self) {
 		const int32_t buttons = self->unknown_1f88 ? self->button_height : 0;
 		const int32_t spacing =
 		    self->owner_height - self->unknown_1fc4 - self->unknown_1fc0 - buttons;
-		place_in_owner(self, height, spacing);
+		ui::place_in_owner(self, height, spacing);
 	}
-	civ3::ui::popup_choices_measure(&self->choices_storage);
+	self->choices_storage.measure_choices();
 
 	// The width: in its owner, the choices'; else the widest of the
 	// choices, the picture, the title and a picker's choice, and the margins.
-	Choices* choices = &self->choices_storage;
+	ui::Choices* choices = &self->choices_storage;
 	ListBoxBase* part = choices->virtual_part();
 	Surface* own = self;
 	const auto choice_width = [&] { return part->window_width ? part->window_width : part->width; };
@@ -144,14 +147,14 @@ uint32_t popup_prepare(Popup* self) {
 			DrawingFont* no_font(0);
 			engine::surface_set_font(own, title_font, no_font, no_font, no_font);
 			const int32_t width = self->width;
-			self->width = width > text_width(own, static_cast<const char*>(self->title)) ? width : text_width(own, static_cast<const char*>(self->title));
-			set_fonts(self->drawing_frame(), self);
+			self->width = width > ui::text_width(own, static_cast<const char*>(self->title)) ? width : ui::text_width(own, static_cast<const char*>(self->title));
+			ui::set_fonts(self->drawing_frame(), self);
 		}
 		int32_t least = 0;
 		Picker* picker(text_param_lists()[0].picker);
-		if (picker && picker_selected_text(picker)) {
-			int32_t width = text_width(own, picker_selected_text(picker));
-			width = width < 200 ? 200 : text_width(own, picker_selected_text(picker));
+		if (picker && picker->selected_text()) {
+			int32_t width = ui::text_width(own, picker->selected_text());
+			width = width < 200 ? 200 : ui::text_width(own, picker->selected_text());
 			least = width + self->unknown_1fac[1] + 50;
 		}
 		const int32_t w = self->width > least ? self->width : least;
@@ -165,18 +168,18 @@ uint32_t popup_prepare(Popup* self) {
 	switch (choices->kind) {
 	case uint32_t(-1):
 		break;
-	case Choices::check_kind:
-		choices->check_box()->on_choose = &popup_answer_checked;
+	case ui::Choices::check_kind:
+		choices->check_box()->on_choose = &ui::popup_answer_checked;
 		break;
-	case Choices::list_kind:
-		if (preset != -1) list_box_select(choices->list_box(), preset);
-		else list_box_select_row(choices->list_box(), 0, 1);
-		choices->list_box()->on_chosen = &popup_answer_chosen;
+	case ui::Choices::list_kind:
+		if (preset != -1) choices->list_box()->select(preset);
+		else choices->list_box()->select_row(0, 1);
+		choices->list_box()->on_chosen = &ui::popup_answer_chosen;
 		break;
-	case Choices::text_kind:
-		if (preset != -1) text_field_group_set_limits(choices->text_fields(), static_cast<uint32_t>(preset));
+	case ui::Choices::text_kind:
+		if (preset != -1) choices->text_fields()->set_limits(static_cast<uint32_t>(preset));
 		break;
-	case Choices::grid_kind: {
+	case ui::Choices::grid_kind: {
 		ChoiceGrid* grid = choices->grid();
 		grid->select_picture = reinterpret_cast<uint32_t (*)(uint32_t)>(self->unknown_2038[0]);
 		grid->press_handlers[5] = reinterpret_cast<uint32_t (*)(uint32_t)>(self->unknown_2038[1]);
@@ -186,9 +189,9 @@ uint32_t popup_prepare(Popup* self) {
 		break;
 	}
 	default:
-		if (preset != -1) list_part_select_id(part, preset);
+		if (preset != -1) ui::list_part_select_id(part, preset);
 		else part->selected = 0;
-		choices->radio_list()->on_choice = &popup_answer_choice;
+		choices->radio_list()->on_choice = &ui::popup_answer_choice;
 		break;
 	}
 
@@ -201,12 +204,12 @@ uint32_t popup_prepare(Popup* self) {
 	const int32_t width = self->width - (self->button_bottom + self->button_bottom) - self->unknown_1460 - self->unknown_1fac[1];
 	const auto item = [&] { return lines->current(); };
 	const auto name = [&] { return lines->first ? reinterpret_cast<const char*>(item()->name) : static_cast<const char*>(nullptr); };
-	Measure measure{self->drawing_frame()};
+	ui::Measure measure{self->drawing_frame()};
 	const auto grow = [&](int32_t h) { self->unknown_1fac[0] = self->unknown_1fac[0] + h; };
 	self->unknown_1fac[0] = 0;
 	const int32_t kind = lines->first ? static_cast<int32_t>(item()->unknown_8) : 0;
-	if (kind == line_blank || kind == line_wrapped) {
-		const int32_t h = kind == line_blank
+	if (kind == ui::line_blank || kind == ui::line_wrapped) {
+		const int32_t h = kind == ui::line_blank
 		                      ? static_cast<int32_t>(engine::surface_line_height(self->drawing_frame()))
 		                      : static_cast<int32_t>(engine::surface_wrap(self->drawing_frame(), name(), width, nullptr, nullptr));
 		grow(h);
@@ -227,9 +230,9 @@ uint32_t popup_prepare(Popup* self) {
 			continue;
 		}
 		grow(measure.end());
-		if (k == line_wrapped || k == line_blank) {
+		if (k == ui::line_wrapped || k == ui::line_blank) {
 			const int32_t h =
-			    k == line_wrapped
+			    k == ui::line_wrapped
 			        ? static_cast<int32_t>(engine::surface_wrap(own, text, width, nullptr, nullptr))
 			        : static_cast<int32_t>(engine::surface_line_height(self->drawing_frame()));
 			grow(h);
@@ -253,8 +256,8 @@ uint32_t popup_prepare(Popup* self) {
 		self->button_width = 0;
 	}
 	if (self->owner && (self->flags & 2)) {
-		popup_set_choice_spacing(self, self->owner_height - (self->button_gap + self->button_gap) - text_height - self->button_height);
-		if (const uint32_t error = civ3::ui::popup_choices_measure(&self->choices_storage)) return error;
+		self->set_choice_spacing(self->owner_height - (self->button_gap + self->button_gap) - text_height - self->button_height);
+		if (const uint32_t error = self->choices_storage.measure_choices()) return error;
 	}
 	self->layout_buttons();
 	if (self->flags & Popup::hidden) self->button_height = 0;
@@ -271,7 +274,7 @@ uint32_t popup_prepare(Popup* self) {
 		const int32_t buttons = self->unknown_1f88 ? self->button_height : 0;
 		const int32_t spacing =
 		    self->owner_height - self->unknown_1fc4 - buttons - text - self->unknown_1fc0;
-		place_in_owner(self, height, spacing);
+		ui::place_in_owner(self, height, spacing);
 	}
 	if (self->owner) {
 		self->width = self->owner_width;
@@ -291,8 +294,8 @@ uint32_t popup_prepare(Popup* self) {
 
 	// Where the choices go (popup_show's), in the frame.
 	const bool framed = self->frame != static_cast<Form*>(self);
-	popup_choices_left() = self->button_bottom + (framed ? self->x : 0) + self->unknown_1fc8[0] + self->unknown_1fac[1];
-	popup_choices_top() = self->unknown_1fac[0] + (framed ? self->y : 0) + self->unknown_1fc0 + self->button_bottom;
+	ui::popup_choices_left() = self->button_bottom + (framed ? self->x : 0) + self->unknown_1fc8[0] + self->unknown_1fac[1];
+	ui::popup_choices_top() = self->unknown_1fac[0] + (framed ? self->y : 0) + self->unknown_1fc0 + self->button_bottom;
 	self->finish_layout();
 	return 0;
 }
@@ -303,8 +306,9 @@ uint32_t popup_prepare(Popup* self) {
 // in the frame. Then its picture beside the text, scaled, and the text's
 // lines in their styles, in the width the margins leave; where the
 // choices go after them.
-void popup_draw_text(Popup* self) {
-	jgl_set_scale(1, 1, 1);
+void civ3::Popup::draw_text() {
+	Popup* self = this;
+	ui::jgl_set_scale(1, 1, 1);
 	Surface* own = self;
 	engine::surface_reset_links(own);
 	int32_t x = self->button_bottom + self->unknown_1fc8[0] + self->unknown_1460;
@@ -335,29 +339,27 @@ void popup_draw_text(Popup* self) {
 	// constructor and the reset leave it.
 	if (Sprite* picture = self->unknown_13d8) {
 		const int32_t num = self->unknown_1fdc[0], den = self->unknown_1fdc[1];
-		jgl_set_scale(static_cast<uint32_t>(num), static_cast<uint32_t>(num), static_cast<uint32_t>(den));
-		popup_drawing() = self;
+		ui::jgl_set_scale(static_cast<uint32_t>(num), static_cast<uint32_t>(num), static_cast<uint32_t>(den));
+		ui::popup_drawing() = self;
 		Sprite* p = picture;
 		Surface* surface = self->frame ? self->drawing_frame() : nullptr;
 		if (!den) divide_error("popup_draw_text");
 		const int32_t py = y - (p->origin_y * num) / den;
 		const int32_t px = x - (p->origin_x * num) / den;
 		engine::sprite_draw(p, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), nullptr);
-		popup_drawing() = nullptr;
-		jgl_set_scale(1, 1, 1);
+		ui::popup_drawing() = nullptr;
+		ui::jgl_set_scale(1, 1, 1);
 	}
 	x = x + self->unknown_1fac[1];
 	const auto finish = [&](int32_t bottom) {
-		popup_choices_left() = x - self->unknown_1fac[1] - self->unknown_1460;
+		ui::popup_choices_left() = x - self->unknown_1fac[1] - self->unknown_1460;
 		const int32_t least = self->unknown_1fac[2] + top;
-		popup_choices_top() = bottom > least ? bottom : least;
+		ui::popup_choices_top() = bottom > least ? bottom : least;
 	};
 	if (!self->unknown_1fac[0]) return finish(y);
-	set_styles(self);
+	ui::set_styles(self);
 	const int32_t width = self->width - self->unknown_1fc8[1] - (self->button_bottom + self->button_bottom) - self->unknown_1fc8[0] - self->unknown_1fac[1] - self->unknown_1460;
 	const int32_t bottom = static_cast<int32_t>(engine::surface_draw_paragraphs(self->drawing_frame(), &self->texts, static_cast<uint32_t>(x), y, static_cast<uint32_t>(width), 0));
 	finish(bottom);
 }
-
-} // namespace civ3::ui
 

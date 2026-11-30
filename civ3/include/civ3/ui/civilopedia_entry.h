@@ -8,10 +8,6 @@
 
 namespace civ3::ui {
 
-// An entry's name and its small picture's path (0x004cd720, 0x004cd730).
-char* civilopedia_entry_name(CivilopediaEntry* self);
-char* civilopedia_entry_small_picture(CivilopediaEntry* self);
-
 // The paragraphs of the section `key` of the text file `path`, or of
 // Text\Civilopedia.txt where that file has it not (0x004cd740), read
 // through `reader`: its lines up to an empty one or one of '#', but the
@@ -22,43 +18,9 @@ char* civilopedia_entry_small_picture(CivilopediaEntry* self);
 // 0 then).
 void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first);
 
-// An entry's links put in the order its page shows them, by the linked
-// entries' kinds (0x004cda00): the techs, governments, small wonders, great
-// wonders, improvements, units, resources and worker jobs, each kind's
-// last first; those of other kinds are dropped.
-void civilopedia_entry_sort_allowed(CivilopediaEntry* self);
-
-// An entry as another's page shows it (0x004cdc00): its small picture at
-// (x, y) of the form, and its name in the form's small font by `style`: to
-// the picture's right (1, 2), right-aligned under it (3), left-aligned (4),
-// wrapped in 0x5a pixels (5), centred in them (6), or centred under it;
-// styles 3, 4 and 6 cut a name too wide and end it with "...".
-void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, int32_t style);
-
-// A concept's or a civilization's entry (vtable civilopedia_concept_vtable).
-// Its deleting destructor and destructor (0x004ce040, 0x004ce060): its
-// texts and links freed.
-CivilopediaEntry* civilopedia_concept_delete(CivilopediaEntry* self, uint32_t flags);
 void civilopedia_concept_destruct(CivilopediaEntry* self);
-// Its page (0x004ce140): its kind's bar, its large picture and its name;
-// its texts read where they are not yet; then its text's paragraphs, or its
-// description's where its second page is shown and it has one.
-void civilopedia_concept_page(CivilopediaEntry* self);
-// Its pictures (0x004ce420, 0x004ce570): its own, or the Civilopedia's
-// icon where it has none, read and drawn at (x, y) of the Civilopedia, and
-// the small one in a red square of `form`.
-void civilopedia_concept_picture(CivilopediaEntry* self, int32_t x, int32_t y);
-void civilopedia_concept_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* form);
 
-// The entry of what has no text (vtable civilopedia_invalid_vtable): as a
-// concept's (0x004d6d50, 0x004d6d70), but its page (0x004d6e50) shows its
-// text and then its description, and its pictures (0x004d7110, 0x004d7150)
-// are a black square of the Civilopedia and a red one of `form`.
-CivilopediaEntry* civilopedia_invalid_delete(CivilopediaEntry* self, uint32_t flags);
 void civilopedia_invalid_destruct(CivilopediaEntry* self);
-void civilopedia_invalid_page(CivilopediaEntry* self);
-void civilopedia_invalid_picture(CivilopediaEntry* self, int32_t x, int32_t y);
-void civilopedia_invalid_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* form);
 
 // The letter a name is listed under: its first in upper case, past a
 // leading "THE " (in any case).

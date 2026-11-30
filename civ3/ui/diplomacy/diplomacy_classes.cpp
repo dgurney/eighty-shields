@@ -15,16 +15,12 @@
 // DiplomacyForm: diplomacy_form_vtable, 0x0066c0d8, diplomacy_form_surface_vtable, 0x0066c0c4
 civ3::Vtable civ3::DiplomacyForm::class_vtable() const { return CIV3_VTABLE(diplomacy_form_vtable); }
 civ3::Vtable civ3::DiplomacyForm::surface_class() const { return CIV3_VTABLE(diplomacy_form_surface_vtable); }
-uint32_t civ3::DiplomacyForm::attach_window(Window* a0) { civ3::ui::diplomacy_form_leave(this, static_cast<uint8_t>(reinterpret_cast<uintptr_t>(a0))); return 0; }
-void civ3::DiplomacyForm::delete_instance(uint32_t a0) { civ3::ui::diplomacy_form_delete(this, a0); }
-uint32_t civ3::DiplomacyForm::is_running_modal() { return static_cast<uint32_t>(civ3::ui::diplomacy_form_poll(this)); }
-void civ3::DiplomacyForm::input_key(uint32_t a0, uint32_t a1) { return civ3::ui::diplomacy_form_route_key(this, static_cast<int32_t>(a0), a1); }
-void civ3::DiplomacyForm::mouse_move(uint32_t a0, uint32_t a1) { return civ3::ui::diplomacy_form_mouse_move(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::DiplomacyForm::left_button_up(int32_t a0, int32_t a1) { civ3::ui::diplomacy_form_handle_left_click(this, a0, a1); return 0; }
-uint32_t civ3::DiplomacyForm::key_down(uint32_t a0, int32_t a1) { return static_cast<uint32_t>(civ3::ui::diplomacy_form_key(this, static_cast<int32_t>(a0), a1)); }
-uint32_t civ3::DiplomacyForm::open(uint32_t a0) { civ3::ui::diplomacy_form_open(this, a0); return 0; }
-void civ3::DiplomacyForm::paint() { return civ3::ui::diplomacy_form_draw(this); }
-void civ3::DiplomacyForm::reset() { civ3::detail::vtable_short_call_trap("diplomacy_form_leave", 1, 2); }
-void civ3::DiplomacyForm::right_up(uint32_t a0, uint32_t a1) { return civ3::ui::diplomacy_form_right_click(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-void civ3::DiplomacyForm::delete_owned(uint32_t a0) { civ3::ui::diplomacy_form_surface_delete(static_cast<civ3::Surface*>(this), a0); }
-void civ3::DiplomacyForm::leave(uint8_t a0) { return civ3::ui::diplomacy_form_leave(this, a0); }
+uint32_t civ3::DiplomacyForm::attach_window(Window* a0) { leave(static_cast<uint8_t>(reinterpret_cast<uintptr_t>(a0))); return 0; }
+uint32_t civ3::DiplomacyForm::is_running_modal() { return static_cast<uint32_t>(poll()); }
+void civ3::DiplomacyForm::input_key(uint32_t a0, uint32_t a1) { return route_key(static_cast<int32_t>(a0), a1); }
+void civ3::DiplomacyForm::mouse_move(uint32_t a0, uint32_t a1) { return move(static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
+uint32_t civ3::DiplomacyForm::left_button_up(int32_t a0, int32_t a1) { left_click(a0, a1); return 0; }
+uint32_t civ3::DiplomacyForm::key_down(uint32_t a0, int32_t a1) { return static_cast<uint32_t>(on_key(static_cast<int32_t>(a0), a1)); }
+uint32_t civ3::DiplomacyForm::open(uint32_t a0) { open_form(a0); return 0; }
+void civ3::DiplomacyForm::reset() { civ3::detail::vtable_short_call_trap("DiplomacyForm::leave", 1, 2); }
+void civ3::DiplomacyForm::right_up(uint32_t a0, uint32_t a1) { return right_click(static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }

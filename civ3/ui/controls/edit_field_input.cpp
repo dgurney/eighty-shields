@@ -53,7 +53,7 @@ void delete_selection(TextField* f, int32_t lead) {
 
 // A field of one line scrolled until its caret fits.
 void scroll_to_caret(TextField* f) {
-	while (!civ3::ui::edit_field_caret_fits(f)) f->first_shown += 1;
+	while (!f->caret_fits()) f->first_shown += 1;
 }
 
 // The characters of the numeric keypad's keys (VK_MULTIPLY to VK_DIVIDE,
@@ -78,7 +78,8 @@ constexpr uint32_t shift_flag = 0x10000, control_flag = 0x20000;
 // Whether its caret fits a field of one line (0x00625aa0): the width of its
 // text (or its asterisks, from their start) from its first character shown
 // to its caret is less than its jgl surface's less its padding each side.
-bool civ3::ui::edit_field_caret_fits(TextField* f) {
+bool civ3::TextField::caret_fits() {
+	TextField* f = this;
 	civ3::FixedString<ef::mask_size> buffer_storage{};
 	char* const buffer = buffer_storage.ptr();
 	civ3::Surface* surface = f;
@@ -95,7 +96,8 @@ bool civ3::ui::edit_field_caret_fits(TextField* f) {
 // caret, or (left of the padding) one character less shown and the first;
 // in one of several lines, the same along the line under the point (the
 // line's start left of the padding), -1 for none.
-int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y, const char** lines, int32_t input_count_slot) {
+int32_t civ3::TextField::hit(int32_t input_x, int32_t input_y, const char** lines, int32_t input_count_slot) {
+	TextField* f = this;
 	int32_t input_x_slot_storage = input_x;
 	const char* line_storage[ef::line_capacity]{};
 	civ3::FixedString<ef::mask_size> buffer_storage{};
@@ -142,7 +144,7 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 	}
 	if (!lines) {
 		lines = line_storage;
-		edit_field_wrap(f, lines, &count_slot);
+		f->wrap(lines, &count_slot);
 	}
 	const int32_t row = civ3::checked_div(y, ef::line_height(f), "edit_field_hit") +
 	                    f->scroll_bar.position;
@@ -160,7 +162,8 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 // or a key of the numeric keypad's, replaces the selection or goes in at
 // the caret, below 255 characters and the limit. 1 for a key it takes, 0
 // for the control characters and the others.
-int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
+int32_t civ3::TextField::on_char(int32_t ch, uint32_t key) {
+	TextField* f = this;
 	const int32_t rows = ef::rows(f, "edit_field_character");
 	int8_t* const text = f->text;
 	if (rows <= 1 && (key & control_flag)) {
@@ -180,7 +183,7 @@ int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 				f->selection = f->caret;
 			}
 			f->changed = 1;
-			redraw(f);
+			::redraw(f);
 			return 1;
 		}
 		if (key == 'V') {
@@ -218,7 +221,7 @@ int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 				}
 			});
 			if (!opened) return 1;
-			if (f->changed) redraw(f);
+			if (f->changed) ::redraw(f);
 			return 1;
 		}
 	}
@@ -247,7 +250,7 @@ int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 		if (rows <= 1) scroll_to_caret(f);
 	}
 	f->changed = 1;
-	redraw(f);
+	::redraw(f);
 	return 1;
 }
 // A key (slot 0x90, 0x006250f0; its virtual key, 0x10000 with Shift and
@@ -256,7 +259,8 @@ int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 // Ctrl+Right by words, Shift keeping the selection's start; Up and Down in
 // a field of several lines). 1 for a key it takes, 0 for the others, Tab
 // and the numeric keypad's among them.
-int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
+int32_t civ3::TextField::on_key(uint32_t key) {
+	TextField* f = this;
 
 	switch (key) {
 	case 9: case 0x6a: case 0x6b: case 0x6d: case 0x6e: case 0x6f: return 0;
@@ -270,7 +274,7 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 	const bool shift = f->modifiers & TextField::shift;
 	const auto done = [&](bool changed) {
 		if (changed) f->changed = 1;
-		redraw(f);
+		::redraw(f);
 		return 1;
 	};
 	const auto follow = [&] {
@@ -364,12 +368,12 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 		int32_t x_at{};
 		const char* lines_storage[ef::line_capacity]{};
 		const char** const lines = lines_storage;
-		edit_field_wrap(f, lines, &count);
-		edit_field_caret_point(f, lines, count, f->caret, &x_at, &y_at);
+		f->wrap(lines, &count);
+		f->caret_point(lines, count, f->caret, &x_at, &y_at);
 		const int32_t line_height = ef::line_height(f);
 		const int32_t y = y_at + ((key & 0xffff) == 0x26 ? -line_height : line_height);
 		if (y < 0) return 1;
-		const int32_t at = civ3::ui::edit_field_hit(f, x_at, y, lines, count);
+		const int32_t at = f->hit(x_at, y, lines, count);
 		if (at < 0) return 1;
 		f->caret = at;
 		follow();
@@ -401,7 +405,7 @@ using civ3::engine::window_system;
 // local, which the caret then holds an offset to).
 void caret_to(TextField* f, int32_t x, int32_t y) {
 	const int32_t old = f->caret;
-	f->caret = civ3::ui::edit_field_hit(f, x, y, static_cast<const char**>(nullptr), 1);
+	f->caret = f->hit(x, y, static_cast<const char**>(nullptr), 1);
 	if (f->caret < 0) f->caret = old;
 }
 
@@ -410,30 +414,33 @@ void caret_to(TextField* f, int32_t x, int32_t y) {
 // The mouse's press (slot 0x78, 0x00625900; at x, y): the field holds the
 // input where nothing does, and the caret goes to the point, the selection
 // with it but with Shift held.
-void civ3::ui::edit_field_press(TextField* f, int32_t x, int32_t y) {
+void civ3::TextField::press_at(int32_t x, int32_t y) {
+	TextField* f = this;
 	if (!window_system().input_holder) {
 		window_system().input_holder = f;
 		window_system().secondary_input_holder = nullptr;
 	}
 	caret_to(f, x, y);
 	if (!platform::input::is_key_down(platform::input::Key::shift)) f->selection = f->caret;
-	redraw(f);
+	::redraw(f);
 }
 // Its release (slot 0x7c, 0x00625970): the input let go where the field
 // holds it (told with its slot 0x10), and the caret to the point.
-void civ3::ui::edit_field_release(TextField* f, int32_t x, int32_t y) {
+void civ3::TextField::release_at(int32_t x, int32_t y) {
+	TextField* f = this;
 	if (window_system().input_holder == f) {
 		window_system().input_holder = nullptr;
 		f->released();
 	}
 	if (window_system().secondary_input_holder == f) window_system().secondary_input_holder = nullptr;
 	caret_to(f, x, y);
-	redraw(f);
+	::redraw(f);
 }
 // The mouse's move while the field holds it (slot 0x6c, 0x006259e0): the
 // caret to the point, and above or below the field its scroll bar (where
 // shown) a line on.
-void civ3::ui::edit_field_mouse_move(TextField* f, int32_t x, int32_t y) {
+void civ3::TextField::move(int32_t x, int32_t y) {
+	TextField* f = this;
 	civ3::Window* input = window_system().input_holder, *input2 = window_system().secondary_input_holder;
 	if (input != f && (input2 != f || !input || !input2)) return;
 	caret_to(f, x, y);
@@ -441,10 +448,10 @@ void civ3::ui::edit_field_mouse_move(TextField* f, int32_t x, int32_t y) {
 	if (civ3::engine::window_shown(static_cast<civ3::Window*>(scroll))) {
 		const int32_t first = scroll->position;
 		if (y < 0 && first != 0) {
-			civ3::ui::scroll_bar_set_position(scroll, first - 1);
+			scroll->set_position(first - 1);
 		} else if (y > ef::surface_height(ef::surface(f))) {
-			civ3::ui::scroll_bar_set_position(scroll, scroll->position + 1);
+			scroll->set_position(scroll->position + 1);
 		}
 	}
-	redraw(f);
+	::redraw(f);
 }

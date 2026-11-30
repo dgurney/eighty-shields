@@ -32,9 +32,9 @@ bool seek_index(NameList* list, int32_t k) {
 }
 
 int32_t swap(NameList* self, int32_t a, int32_t b) {
-	if (!name_list_seek(self, a)) return 0;
+	if (!self->seek(a)) return 0;
 	NameNode* x = self->at_cursor();
-	if (!name_list_seek(self, b)) return 0;
+	if (!self->seek(b)) return 0;
 	NameNode* y = self->at_cursor();
 	// Matches original XOR swap (zeros id if a == b).
 	x->id ^= y->id;
@@ -58,10 +58,16 @@ void* delete_arena_object(void* object, ArenaVirtualBase* base, uint32_t flags, 
 	return object;
 }
 
-void name_list_clear(NameList* self) { self->clear(); }
+} // namespace civ3::ui
+
+void civ3::NameList::clear_names() {
+	NameList* self = this;
+	self->clear();
+}
 
 // 0x00401540
-void name_list_remove_cursor(NameList* self) {
+void civ3::NameList::remove_cursor() {
+	NameList* self = this;
 	if (!self->first) return;
 	NameNode* at = self->at_cursor();
 	at->next->prev = at->prev;
@@ -80,6 +86,8 @@ void name_list_remove_cursor(NameList* self) {
 	if (self->index > count - 1) self->index = count - 1;
 }
 
+namespace civ3::ui {
+
 NameList* name_list_construct(NameList* self) {
 	new (self) NameList;
 	self->base_arena() = object_arena();
@@ -92,21 +100,29 @@ NameList* name_list_construct(NameList* self) {
 	return self;
 }
 
-void name_list_destruct(NameList* self) {
+} // namespace civ3::ui
+
+void civ3::NameList::destruct() {
+	NameList* self = this;
 	self->clear();
 	self->index = 0;
 	self->clear(true);
 	self->index = 0;
 }
 
-void name_list_destruct_base(NameList* self) {
-	name_list_destruct(self);
+void civ3::NameList::destruct_base() {
+	NameList* self = this;
+	self->destruct();
 	object_arena() = self->base_arena();
 }
 
-int32_t name_list_count(NameList* self) { return self->count; }
+int32_t civ3::NameList::item_count() {
+	NameList* self = this;
+	return self->count;
+}
 
-int32_t name_list_seek(NameList* self, int32_t at) {
+int32_t civ3::NameList::seek(int32_t at) {
+	NameList* self = this;
 	const int32_t count = self->count;
 	if (at > count - 1) return 0;
 	self->cursor = self->first;
@@ -122,39 +138,46 @@ int32_t name_list_seek(NameList* self, int32_t at) {
 	return 1;
 }
 
-NameItem* name_list_next(NameList* self) {
+civ3::NameItem* civ3::NameList::next() {
+	NameList* self = this;
 	if (!self->first) return nullptr;
 	self->advance();
 	return self->at_cursor()->item;
 }
 
-int32_t name_list_cursor_id(NameList* self) { return self->first ? self->at_cursor()->id : 0; }
+int32_t civ3::NameList::cursor_id() {
+	NameList* self = this;
+	return self->first ? self->at_cursor()->id : 0;
+}
 
-char* name_list_cursor_name(NameList* self) {
+char* civ3::NameList::cursor_name() {
+	NameList* self = this;
 	return self->first ? reinterpret_cast<char*>(self->current()->name) : nullptr;
 }
 
-int32_t name_list_add_named(NameList* self, const char* name, int32_t id, uint32_t unknown_20, uint32_t tag) {
+int32_t civ3::NameList::add_named(const char* name, int32_t id, uint32_t unknown_20, uint32_t tag) {
+	NameList* self = this;
 	self->name = reinterpret_cast<int8_t*>(const_cast<char*>(name));
 	self->unknown_20 = unknown_20;
 	self->tag = tag;
-	return static_cast<int32_t>(name_list_add(self, id));
+	return static_cast<int32_t>(self->add(id));
 }
 
 // 0x0061b850
-uint32_t name_list_add_first(NameList* list, const char* name, int32_t id, uint32_t metadata, uint32_t tag) {
+uint32_t civ3::NameList::add_first(const char* name, int32_t id, uint32_t metadata, uint32_t tag) {
+	NameList* list = this;
 	list->name = reinterpret_cast<int8_t*>(const_cast<char*>(name));
 	list->unknown_20 = metadata;
 	list->tag = tag;
-	const uint32_t result = name_list_add(list, id);
+	const uint32_t result = list->add(id);
 	if (result) return result;
 	int32_t slot = list->count;
 	for (int32_t i = list->count - 1; i > 0; --i, --slot) {
-		if (!seek_index(list, i)) continue;
+		if (!ui::seek_index(list, i)) continue;
 		const int32_t count = list->count;
 		const int32_t j = slot % count;
 		NameNode* a(list->cursor);
-		if (!seek_index(list, j)) continue;
+		if (!ui::seek_index(list, j)) continue;
 		NameNode* b(list->cursor);
 		a->id = a->id ^ b->id;
 		b->id = b->id ^ a->id;
@@ -166,26 +189,28 @@ uint32_t name_list_add_first(NameList* list, const char* name, int32_t id, uint3
 	return 0;
 }
 
-void name_list_sort(NameList* self, int32_t mode) {
+void civ3::NameList::sort(int32_t mode) {
+	NameList* self = this;
 	for (int32_t i = 0; i < self->count - 1; ++i) {
-		name_list_seek(self, i);
-		char* best = name_list_cursor_name(self);
+		self->seek(i);
+		char* best = self->cursor_name();
 		int32_t best_at = i;
 		for (int32_t j = i + 1; j < self->count; ++j) {
-			int8_t* const name = name_list_next(self) ? self->current()->name : 0;
+			int8_t* const name = self->next() ? self->current()->name : 0;
 			const char* const left = (reinterpret_cast<const char*>(name));
 			const char* const right = best;
 			const int order = mode == 1 ? strcasecmp(left, right) : std::strcmp(left, right);
 			if (order < 0) {
-				best = name_list_cursor_name(self);
+				best = self->cursor_name();
 				best_at = self->index;
 			}
 		}
-		if (best_at != i) swap(self, best_at, i);
+		if (best_at != i) ui::swap(self, best_at, i);
 	}
 }
 
-uint32_t name_list_fill_item(NameList* self, NameItem* item) {
+uint32_t civ3::NameList::fill_item(NameItem* item) {
+	NameList* self = this;
 	if (self->name) {
 		const uint32_t size = static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(self->name)))) + 1;
 		void* const copy = self->arena ? engine::arena_alloc(static_cast<Arena*>(self->arena), static_cast<int32_t>(size))
@@ -199,28 +224,38 @@ uint32_t name_list_fill_item(NameList* self, NameItem* item) {
 	return 0;
 }
 
-void name_list_free_item(NameList* self, NameItem* item) {
+void civ3::NameList::free_item(NameItem* item) {
+	NameList* self = this;
 	if (item->name && !self->arena) {
 		crt::free(static_cast<void*>(item->name));
 		item->name = nullptr;
 	}
 }
 
-uint32_t name_list_add(NameList* self, int32_t id) { return list_template::add(self, static_cast<uint32_t>(id)); }
-
-uint32_t picture_list_add(PictureList* self, uint32_t id) { return list_template::add(self, id); }
-
-void* arena_object_delete(ArenaVirtualBase* self, uint32_t flags) { return delete_arena_object(self, self, flags, false); }
-
-void* name_item_delete(NameItem* self, uint32_t flags) { return delete_arena_object(self, self, flags, true); }
-
-void* picture_item_delete(PictureItem* self, uint32_t flags) { return delete_arena_object(self, self, flags, true); }
-
-void* palette_item_delete(PaletteListItem* self, uint32_t flags) { return delete_arena_object(self, self, flags, true); }
-
-void* name_list_vbase_delete(NameList* self, uint32_t flags) {
-	name_list_destruct(self);
-	return delete_arena_object(self, self, flags, true);
+uint32_t civ3::NameList::add(int32_t id) {
+	NameList* self = this;
+	return list_template::add(self, static_cast<uint32_t>(id));
 }
 
+uint32_t civ3::PictureList::add(uint32_t id) {
+	PictureList* self = this;
+	return list_template::add(self, id);
+}
+
+namespace civ3::ui {
+
 } // namespace civ3::ui
+
+void civ3::ArenaVirtualBase::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, false); }
+
+void civ3::NameItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }
+
+void civ3::PictureItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }
+
+void civ3::PaletteListItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }
+
+void civ3::NameList::destroy(uint32_t flags) {
+	NameList* self = this;
+	self->NameList::destruct();
+	ui::delete_arena_object(self, self, flags, true);
+}

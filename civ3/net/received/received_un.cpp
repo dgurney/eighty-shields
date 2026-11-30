@@ -40,13 +40,13 @@ void set_text(Popup* popup, const char* key, uint32_t flags = 0) {
 	popup->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 }
 int32_t show(Popup* popup) {
-	return civ3::ui::popup_show(popup, 0, 0);
+	return popup->show(0, 0);
 }
 
 // The popups' destructors, as these handlers inline them: the choices' list,
 // the lists' arena parts and the buttons a level each.
 void destroy(GamePopup* popup) {
-	ui::game_popup_destruct(popup);
+	popup->GamePopup::destruct();
 }
 
 // The election handler's frame: the vote's message 0x26f8 and the ballot's
@@ -64,14 +64,14 @@ void receive_un_election(MpObject* self, UnElectionMessage* message) {
 	// vtable (0x00479062) rather than the popup's, which holds it.
 	set_text(static_cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote.ptr());
 	const auto choices = static_cast<Popup*>(popup)->choices();
-	civ3::ui::popup_add_choice(choices, civ3::labels::get(labels::abstain), 0);
+	choices->add_choice(civ3::labels::get(labels::abstain), 0);
 	self->un_candidates[0] = 0;
 	for (uint32_t p = first_player; p < players; ++p) {
 		const uint8_t candidate = message->candidates[p];
 		self->un_candidates[p] = candidate;
 		Player* pl = player(p);
 		if (in_game(pl) && message->candidates[p])
-			civ3::ui::popup_add_choice(choices, pl->leader_name(), static_cast<int32_t>(p));
+			choices->add_choice(pl->leader_name(), static_cast<int32_t>(p));
 	}
 	const int32_t choice = show(static_cast<Popup*>(popup));
 	const int32_t voter = civ3::the_main_screen().screen_player;
@@ -119,7 +119,7 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 				civ3::temp_append(civ3::labels::get(labels::abstains));
 			}
 			civ3::temp_append(::civ3::source_literals::str_period_spaces.ptr());
-			civ3::ui::popup_add_text(static_cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
+			static_cast<civ3::Popup*>(popup)->add_text(civ3::temp_str().ptr(), false);
 		}
 		show(static_cast<Popup*>(popup));
 		Game* game = &the_game();

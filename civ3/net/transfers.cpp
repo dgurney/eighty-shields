@@ -101,7 +101,7 @@ char* label(uint32_t offset) {
 void log_label(MpSession* self, uint32_t offset) {
 	self->text[0] = 0;
 	self->text.append((label(offset)));
-	session_add_line(self, static_cast<const char*>(self->text.ptr()), MpSession::log_black);
+	self->add_line(static_cast<const char*>(self->text.ptr()), MpSession::log_black);
 }
 
 // The scenario loaded from `path` with the mask the originals give a
@@ -117,28 +117,33 @@ int32_t load_scenario(const char* path, const char* folder, std::initializer_lis
 
 } // namespace
 
-void send_save_file(MpSession* self, int32_t to, const char* path) {
+} // namespace civ3::net
+
+void civ3::MpSession::send_save_file(int32_t to, const char* path) {
+	MpSession* self = this;
 	TempFile temp_storage{};
 	TempFile* temp = &temp_storage;
 	save::temp_file_construct(temp);
-	CrtFile* const stream = compress_to(temp, path, save_temp());
+	CrtFile* const stream = net::compress_to(temp, path, net::save_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
 		// The head made in a block of its own, which then grows to the
 		// message's size: a failed allocation of the head faults the original
 		// (0x004933c1), as no game's heap does.
-		MessageHead* head = static_cast<MessageHead*>(crt::operator_new(head_size));
-		message_make(head, MessageKind::setup_save, size + head_size, 0u, int32_t{to_all});
-		SetupSaveMessage* message = static_cast<SetupSaveMessage*>(crt::realloc(head, head->size));
+		net::MessageHead* head = static_cast<net::MessageHead*>(crt::operator_new(net::head_size));
+		message_make(head, net::MessageKind::setup_save, size + net::head_size, 0u, int32_t{net::to_all});
+		net::SetupSaveMessage* message = static_cast<net::SetupSaveMessage*>(crt::realloc(head, head->size));
 		crt::fread(&message->data, 1u, size, stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 		crt::operator_delete(message);
 		crt::fclose(stream);
 	}
-	crt::remove(save_temp());
+	crt::remove(net::save_temp());
 	self->ready[mp_player::local_slot()] = 1;
 	save::temp_file_destruct(temp);
 }
+
+namespace civ3::net {
 
 void send_rules_file(int32_t to) {
 	TempFile temp_storage{};
@@ -171,75 +176,81 @@ void send_rules_file(int32_t to) {
 	save::temp_file_destruct(temp);
 }
 
-void send_scenario_file(MpSession* self, int32_t to) {
+} // namespace civ3::net
+
+void civ3::MpSession::send_scenario_file(int32_t to) {
+	MpSession* self = this;
 	TempFile temp_storage{};
 	TempFile* temp = &temp_storage;
 	save::temp_file_construct(temp);
 	CrtFile* const stream =
-		compress_to(temp, static_cast<const char*>(the_scenario().file.ptr()), scenario_temp());
+		net::compress_to(temp, static_cast<const char*>(the_scenario().file.ptr()), net::scenario_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
-		ScenarioFileMessage* message = static_cast<ScenarioFileMessage*>(crt::operator_new(size + ScenarioFileMessage::extra));
+		net::ScenarioFileMessage* message = static_cast<net::ScenarioFileMessage*>(crt::operator_new(size + net::ScenarioFileMessage::extra));
 		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
 		// the original writes the message unchecked, faulting at address 0.
 		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
-		std::memset(civ3::raw_bytes(message), 0, ScenarioFileMessage::extra);
+		std::memset(civ3::raw_bytes(message), 0, net::ScenarioFileMessage::extra);
 		civ3::raw_bytes(&message->data)[size] = 0;
-		message->head.kind = MessageKind::scenario_file;
+		message->head.kind = net::MessageKind::scenario_file;
 		// lstrcpynA's copy (0x104).
 		message->path.assign_capped(the_scenario().file.data(), 0x104);
 		message->size = size;
-		message->head.size = size + ScenarioFileMessage::extra;
+		message->head.size = size + net::ScenarioFileMessage::extra;
 		crt::fread(&message->data, 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(net::guaranteed));
 		crt::operator_delete(message);
 	}
 	self->ready[mp_player::local_slot()] = 1;
-	crt::remove(scenario_temp());
+	crt::remove(net::scenario_temp());
 	save::temp_file_destruct(temp);
 }
 
-void receive_rules_file(MpSession* self, const uint8_t* data, uint32_t size, int32_t defaults) {
+void civ3::MpSession::receive_rules_file(const uint8_t* data, uint32_t size, int32_t defaults) {
+	MpSession* self = this;
 	// The scenario's load's mask, where the original's frame has it.
-	if (!write_file(rules_temp(), data, size)) return;
+	if (!net::write_file(net::rules_temp(), data, size)) return;
 	if (defaults == 0) {
-		log_label(self, labels::receiving_custom_rules);
-		load_scenario(rules_temp(), static_cast<const char*>(nullptr), {~0u, 0, 0, 0, 0});
+		net::log_label(self, labels::receiving_custom_rules);
+		net::load_scenario(net::rules_temp(), static_cast<const char*>(nullptr), {~0u, 0, 0, 0, 0});
 		self->custom_rules = 1;
 		return;
 	}
 	if (!the_game().has_setup_kind(uint8_t{2})) return;
-	log_label(self, labels::receiving_default_rules);
+	net::log_label(self, labels::receiving_default_rules);
 	the_scenario().load_default(false);
 	self->custom_rules = 0;
 }
 
-void receive_scenario_file(MpSession* self, const uint8_t* data, uint32_t size, const char* path) {
+void civ3::MpSession::receive_scenario_file(const uint8_t* data, uint32_t size, const char* path) {
+	MpSession* self = this;
 	// The log's line, where the original's frame has it.
 	civ3::FixedString<0x104> line{};
-	crt::remove(scenario_temp());
-	if (!write_file(scenario_temp(), data, size)) return;
+	crt::remove(net::scenario_temp());
+	if (!net::write_file(net::scenario_temp(), data, size)) return;
 	if (self->custom_rules) {
 		Scenario* s = &the_scenario();
-		if (const char* const rules = rules_temp(); rules)
+		if (const char* const rules = net::rules_temp(); rules)
 			s->rules_file.assign_capped(rules, 0x104);
 		else
 			s->rules_file[0] = 0;
 	}
-	load_scenario(scenario_temp(), path, {~0u, ~0u, ~0u, ~0u, ~0u});
+	net::load_scenario(net::scenario_temp(), path, {~0u, ~0u, ~0u, ~0u, ~0u});
 	// "Scenario: <its file>".
-	line.assign((label(labels::scenario)));
+	line.assign((net::label(labels::scenario)));
 	line.append((::civ3::source_literals::str_colon_space.ptr()));
 	line.append(the_scenario().file.view());
-	session_add_line(self, line.ptr(), 0u);
+	self->add_line(line.ptr(), 0u);
 	self->sends_scenario = 1;
 	self->from_save = 0;
 }
 
-void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size) {
+void civ3::MpSession::receive_save_file(const uint8_t* data, uint32_t size) {
+	MpSession* self = this;
 	const bool had_no_setup = !the_game().has_setup_kind(uint8_t{2});
 	const uint32_t preferences = the_game().preferences;
 	const char* const name(::source_literals::str_mp_save_tmp.ptr());
@@ -249,7 +260,7 @@ void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size) {
 	CrtFile* const stream = crt::fopen(name, ::civ3::source_literals::str_wb.ptr());
 	crt::fwrite(static_cast<const void*>(data), 1u, size, stream);
 	crt::fclose(stream);
-	close_setup_pickers(self);
+	self->close_setup_pickers();
 	save::load_game_dialog(const_cast<char*>(name));
 	self->redraw = 1;
 	const bool has_no_setup = !the_game().has_setup_kind(uint8_t{2});
@@ -259,6 +270,8 @@ void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size) {
 	self->from_save = 1;
 	crt::remove(name);
 }
+
+namespace civ3::net {
 
 bool scenario_file_is_tournament() {
 	constexpr uint32_t chunk = 0x1000;

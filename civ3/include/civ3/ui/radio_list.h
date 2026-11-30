@@ -46,6 +46,10 @@ struct RadioList : virtual Form, virtual ListBoxBase {
 	// The virtual bases.
 	Form* window() { return this; }
 	ListBoxBase* base() { return this; }
+
+	void draw_radio_row(int32_t row, uint32_t chosen);
+	uint32_t measure();
+	uint32_t reset_list();
 };
 
 struct RadioListDefaults {
@@ -55,8 +59,6 @@ struct RadioListDefaults {
 };
 
 namespace ui {
-void radio_list_draw_row(RadioList* self, int32_t row, uint32_t chosen);
-uint32_t radio_list_measure(RadioList* self);
 
 uint32_t radio_list_paint(Form* self);
 uint32_t radio_list_mouse_move(Form* self, int32_t x, int32_t y);
@@ -70,7 +72,6 @@ void radio_list_destruct(Form* form); // 0x004259d0
 namespace civ3::ui {
 
 RadioList* radio_list_construct(RadioList* self, uint32_t most_derived);
-uint32_t radio_list_reset(RadioList* self);
 uint32_t radio_list_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 uint32_t radio_list_chosen(Form* form, int32_t x, int32_t y);

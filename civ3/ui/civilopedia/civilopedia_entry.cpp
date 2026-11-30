@@ -38,8 +38,19 @@ struct Line {
 
 } // namespace
 
-char* civilopedia_entry_name(CivilopediaEntry* self) { return self->name.ptr(); }
-char* civilopedia_entry_small_picture(CivilopediaEntry* self) { return self->small_picture.ptr(); }
+} // namespace civ3::ui
+
+char* civ3::CivilopediaEntry::get_name() {
+	CivilopediaEntry* self = this;
+	return self->name.ptr();
+}
+
+char* civ3::CivilopediaEntry::get_small_picture() {
+	CivilopediaEntry* self = this;
+	return self->small_picture.ptr();
+}
+
+namespace civ3::ui {
 
 void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first) {
 	const auto open = [&](const char* file) { return static_cast<uint32_t>(civ3::engine::text_reader_open(reader, file, key)); };
@@ -120,13 +131,16 @@ void civilopedia_entry_read_text(const char* path, const char* key, TextReader* 
 	}
 }
 
-void civilopedia_entry_sort_allowed(CivilopediaEntry* self) {
+} // namespace civ3::ui
+
+void civ3::CivilopediaEntry::sort_allowed() {
+	CivilopediaEntry* self = this;
 	if (!self->allowed) return;
 	// The kinds in the order shown. Each kind's links are put before those
 	// found earlier, and its first found is the one the next kind follows.
 	enum { techs, governments, small_wonders, great_wonders, improvements, units, resources, worker_jobs, groups };
 	CivilopediaAllowed* first[groups] = {}, *last[groups] = {};
-	Civilopedia* form = the_form();
+	Civilopedia* form = ui::the_form();
 	for (CivilopediaAllowed* at = self->allowed; at;) {
 		CivilopediaAllowed* link = at;
 		CivilopediaAllowed* next = link->next;
@@ -159,8 +173,9 @@ void civilopedia_entry_sort_allowed(CivilopediaEntry* self) {
 	self->allowed = list;
 }
 
-void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, int32_t style) {
-	Civilopedia* form = the_form();
+void civ3::CivilopediaEntry::draw_link(int32_t x, int32_t y, int32_t style) {
+	CivilopediaEntry* self = this;
+	Civilopedia* form = ui::the_form();
 	Surface* surface = form->surface();
 	char* const temp = civ3::temp_str().ptr();
 	char* name = self->name.ptr();
@@ -211,6 +226,8 @@ void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, i
 	}
 }
 
+namespace civ3::ui {
+
 int8_t civilopedia_first_letter(char* name) {
 	const char* const text = name;
 	const auto upper = [&](uint32_t i) { return crt::to_upper(static_cast<uint8_t>(text[i])); };
@@ -229,52 +246,68 @@ constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
 } // namespace
 
-CivilopediaEntry* civilopedia_concept_delete(CivilopediaEntry* self, uint32_t flags) {
-	return delete_entry<civilopedia_concept_destruct>(self, flags);
+} // namespace civ3::ui
+
+civ3::CivilopediaEntry* civ3::CivilopediaConcept::delete_entry(uint32_t flags) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	return ui::civilopedia_page::delete_entry<ui::civilopedia_concept_destruct>(self, flags);
 }
+
+namespace civ3::ui {
 
 void civilopedia_concept_destruct(CivilopediaEntry* self) {
 	destruct(self);
 }
 
-void civilopedia_concept_page(CivilopediaEntry* self) {
+} // namespace civ3::ui
+
+void civ3::CivilopediaConcept::draw_page() {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	TextReader reader_storage{};
 	civ3::FixedString<0x104> key_at{};
-	Page p(page_depth);
-	p.head(self, green);
+	ui::civilopedia_page::Page p(ui::page_depth);
+	p.head(self, ui::green);
 	p.plain_blue_links();
 	p.read_texts(self, &reader_storage, key_at.ptr());
-	if (Page::describes(self)) p.paragraphs(self->more_lines, self->more_count);
+	if (ui::civilopedia_page::Page::describes(self)) p.paragraphs(self->more_lines, self->more_count);
 	else p.paragraphs(self->lines, self->line_count);
 }
 
-void civilopedia_concept_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
+void civ3::CivilopediaConcept::draw_picture(int32_t x, int32_t y) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	const char* const path = self->large_picture.empty() ? ::civ3::source_literals::str_concepts_large.ptr() : self->large_picture.ptr();
-	draw_file(path, form_surface(), x + 1, y + 1);
+	ui::civilopedia_page::draw_file(path, ui::civilopedia_page::form_surface(), x + 1, y + 1);
 }
 
-void civilopedia_concept_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* form) {
-	small_ground(form, x, y, red);
+void civ3::CivilopediaConcept::draw_icon(int32_t x, int32_t y, Form* form) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	ui::civilopedia_page::small_ground(form, x, y, ui::red);
 	const char* const path = self->small_picture.empty() ? ::civ3::source_literals::str_concepts_small.ptr() : self->small_picture.ptr();
-	draw_file_sized(path, 0x20, window_surface(form), x + 2, y + 2);
+	ui::civilopedia_page::draw_file_sized(path, 0x20, ui::civilopedia_page::window_surface(form), x + 2, y + 2);
 }
 
-CivilopediaEntry* civilopedia_invalid_delete(CivilopediaEntry* self, uint32_t flags) {
-	return delete_entry<civilopedia_invalid_destruct>(self, flags);
+civ3::CivilopediaEntry* civ3::CivilopediaInvalid::delete_entry(uint32_t flags) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	return ui::civilopedia_page::delete_entry<ui::civilopedia_invalid_destruct>(self, flags);
 }
+
+namespace civ3::ui {
 
 void civilopedia_invalid_destruct(CivilopediaEntry* self) {
 	destruct(self);
 }
 
+} // namespace civ3::ui
+
 // What differs from the other classes' pages: no picture, its name two
 // pixels higher, and both its texts, one under the other.
-void civilopedia_invalid_page(CivilopediaEntry* self) {
+void civ3::CivilopediaInvalid::draw_page() {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	TextReader reader_storage{};
 	civ3::FixedString<0x104> key_at{};
-	Page p(page_depth);
+	ui::civilopedia_page::Page p(ui::page_depth);
 	p.bar(self);
-	p.title(self, green, 0x41);
+	p.title(self, ui::green, 0x41);
 	p.plain_blue_links();
 	p.read_texts(self, &reader_storage, key_at.ptr());
 	int32_t y = p.paragraphs_from(0x36, 0x77, self->lines, self->line_count, false);
@@ -282,13 +315,11 @@ void civilopedia_invalid_page(CivilopediaEntry* self) {
 	p.paragraphs_from(0x36, y, self->more_lines, self->more_count, false);
 }
 
-void civilopedia_invalid_picture(CivilopediaEntry*, int32_t x, int32_t y) {
-	civ3::engine::window_fill_rect(static_cast<civ3::Form*>(&the_civilopedia()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, black);
+void civ3::CivilopediaInvalid::draw_picture(int32_t x, int32_t y) {
+	civ3::engine::window_fill_rect(static_cast<civ3::Form*>(&the_civilopedia()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, ui::civilopedia_page::black);
 }
 
-void civilopedia_invalid_icon(CivilopediaEntry*, int32_t x, int32_t y, Form* form) {
-	small_ground(form, x, y, red);
+void civ3::CivilopediaInvalid::draw_icon(int32_t x, int32_t y, Form* form) {
+	ui::civilopedia_page::small_ground(form, x, y, ui::red);
 }
-
-} // namespace civ3::ui
 

@@ -36,7 +36,10 @@ constexpr uint32_t timer_mode = 5, first_second = 1000, rest = 4000;
 
 } // namespace
 
-void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, uint8_t wait) {
+} // namespace civ3::ui
+
+void civ3::MapMessage::show(int32_t x, int32_t y, const char* key, uint8_t wait) {
+	MapMessage* self = this;
 	// The script line's cursor and the time, where the original has them,
 	// which the callees write.
 
@@ -58,9 +61,9 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 			if (static_cast<uint8_t>(temp_str()[0]) == '#') {
 				cursor = temp_str().ptr() + 1;
 				if (engine::script_keyword(reinterpret_cast<char**>(&cursor)) != -1) continue;
-				const int32_t condition = script_line_condition(reinterpret_cast<char**>(&cursor));
+				const int32_t condition = ui::script_line_condition(reinterpret_cast<char**>(&cursor));
 				if (condition == -1) break;
-				if (condition == time_condition) {
+				if (condition == ui::time_condition) {
 					// The "%d\n" at 0x00685f24 leaves the previous value
 					// where the script has no number.
 					crt::scan::Text input{reinterpret_cast<const uint8_t*>(cursor)};
@@ -81,35 +84,35 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 		MainScreen* screen = &the_main_screen();
 		if (!net::is_multiplayer()) {
 			// The map brought to the tile where it is off the screen.
-			if (!civ3::ui::main_screen_tile_on_screen(screen, self->x, self->y, 4, 6)) {
+			if (!screen->tile_on_screen(self->x, self->y, 4, 6)) {
 				screen->blink = 0;
-				civ3::ui::main_screen_center_on(screen, self->x, self->y, 0, 0, 0);
+				screen->center_on(self->x, self->y, 0, 0, 0);
 				engine::game_prepare_screens();
 			}
 		} else {
-			civ3::ui::message_log_add(&civ3::the_main_gui(), self->text.ptr(), x, y);
+			civ3::the_main_gui().log_add(self->text.ptr(), x, y);
 		}
 		// Lowered half a tile off another shown message it would cover, and
 		// that one ended where it still covers it.
 		Animator* animator = &civ3::the_animator();
 		const int32_t* const place(self->rect);
-		civ3::ui::map_message_rect(self);
-		MapMessage* other = animator_message_over(animator, place);
+		self->place();
+		MapMessage* other = animator->message_over(place);
 		if (other) {
 			self->lowered = 1;
-			civ3::ui::map_message_rect(self);
-			if (animator_message_over(animator, place) && other != self) {
-				civ3::ui::animator_end_message(animator, other);
+			self->place();
+			if (animator->message_over(place) && other != self) {
+				animator->end_message(other);
 				self->lowered = 0;
-				civ3::ui::map_message_rect(self);
+				self->place();
 			}
 		}
 		self->duration = duration;
 		self->shown_at = platform::timer::milliseconds();
 		self->shown = 1;
-		animator_add_message(animator, self);
+		animator->add_message(self);
 		self->waiting = 1;
-		engine::timer_set(&self->timer, &map_message_first_second, self, first_second, timer_mode);
+		engine::timer_set(&self->timer, &ui::map_message_first_second, self, ui::first_second, ui::timer_mode);
 		if (wait) {
 			while (self->waiting) {
 				engine::pump_discard_keys();
@@ -120,14 +123,15 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 				// clears the mask, so the original waits forever. End the first
 				// second here once its duration elapses, as the timer tick would.
 				if (engine::engine_pump_mask() &&
-				    platform::timer::milliseconds() - self->shown_at >= first_second)
-					map_message_first_second(self);
+				    platform::timer::milliseconds() - self->shown_at >= ui::first_second)
+					ui::map_message_first_second(self);
 			}
 		}
 	}
 }
 
-void map_message_draw(MapMessage* self, Surface* surface, Surface* screen) {
+void civ3::MapMessage::draw(Surface* surface, Surface* screen) {
+	MapMessage* self = this;
 	JglSurface* drawing = drawing_surface(surface);
 	const uint32_t fill = drawing ? drawing->get_clear_colour() : 0xff;
 	Clip* rect = reinterpret_cast<Clip*>(self->rect);
@@ -138,7 +142,8 @@ void map_message_draw(MapMessage* self, Surface* surface, Surface* screen) {
 	engine::surface_draw_text_rect_with_font(surface, static_cast<DrawingFont*>(self->font), static_cast<const char*>(self->text.ptr()), rect, length);
 }
 
-int32_t* map_message_rect(MapMessage* self) {
+int32_t* civ3::MapMessage::place() {
+	MapMessage* self = this;
 
 	int32_t px_storage{};
 	int32_t py_storage{};
@@ -149,12 +154,12 @@ int32_t* map_message_rect(MapMessage* self) {
 	const int32_t height = extra_height < 0 ? font->line_height
 		: static_cast<int32_t>(static_cast<uint32_t>(font->baseline_height) + static_cast<uint32_t>(extra_height));
 	MainScreen* screen = &the_main_screen();
-	if (!civ3::ui::main_screen_tile_on_screen(screen, self->x, self->y, 0, 0)) {
+	if (!screen->tile_on_screen(self->x, self->y, 0, 0)) {
 		for (uint32_t k = 0; k < 4; ++k) self->rect[k] = 0;
 		self->on_screen = 0;
 		return self->rect;
 	}
-	civ3::ui::main_screen_tile_to_point(screen, self->x, self->y, &px, &py);
+	screen->tile_to_point(self->x, self->y, &px, &py);
 	// A tile is 0x80 by 0x40, half that zoomed out; a lowered message is half
 	// a tile lower.
 	if (self->lowered) {
@@ -171,6 +176,8 @@ int32_t* map_message_rect(MapMessage* self) {
 	self->rect[2] = left + width;
 	return self->rect;
 }
+
+namespace civ3::ui {
 
 MapMessage* map_message_construct(MapMessage* self) {
 	new (self) MapMessage;

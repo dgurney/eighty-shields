@@ -232,7 +232,7 @@ int32_t radio_row_under(Choices& l, int32_t x) {
 }
 
 void radio_draw_row(Choices& l, int32_t row, uint32_t chosen) {
-	ui::radio_list_draw_row(static_cast<RadioList*>(l.self), row, chosen);
+	static_cast<RadioList*>(l.self)->draw_radio_row(row, chosen);
 }
 
 void radio_tell_parent(Choices& l) {
@@ -257,7 +257,8 @@ void dispatch_to_parent(Choices& l) {
 } // namespace civ3
 
 // 0x0061c9b0
-uint32_t civ3::ui::radio_list_measure(RadioList* self) {
+uint32_t civ3::RadioList::measure() {
+	RadioList* self = this;
 	Choices l = of(self);
 	ListBoxBase* p = l.part;
 	static constexpr const char* fn = "radio_list_measure";
@@ -280,7 +281,8 @@ uint32_t civ3::ui::radio_list_measure(RadioList* self) {
 	return measure_size(l, widest);
 }
 // 0x0061e390
-uint32_t civ3::ui::check_box_measure(CheckBox* self) {
+uint32_t civ3::CheckBox::measure() {
+	CheckBox* self = this;
 	Choices l = of(self);
 	if (l.part->rows.count == 0) return 7;
 	set_styles(l);
@@ -290,7 +292,8 @@ uint32_t civ3::ui::check_box_measure(CheckBox* self) {
 }
 
 // 0x0061ccf0
-void civ3::ui::radio_list_draw_row(RadioList* r, int32_t row, uint32_t chosen) {
+void civ3::RadioList::draw_radio_row(int32_t row, uint32_t chosen) {
+	RadioList* r = this;
 	Choices l = of(r);
 	if (!l.parent()) return;
 	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
@@ -319,7 +322,8 @@ void civ3::ui::radio_list_draw_row(RadioList* r, int32_t row, uint32_t chosen) {
 	}
 }
 // 0x0061e6e0
-uint32_t civ3::ui::check_box_draw_row(CheckBox* b, int32_t row, uint32_t checked, uint32_t) {
+uint32_t civ3::CheckBox::draw_row(int32_t row, uint32_t checked, uint32_t) {
+	CheckBox* b = this;
 	Choices l = of(b);
 	if (!l.parent()) return 0;
 	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);

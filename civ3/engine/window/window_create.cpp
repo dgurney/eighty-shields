@@ -161,7 +161,7 @@ uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32
 			if (!scroll) return out_of_memory;
 			const uint32_t span = (w->flags & 8) ? static_cast<uint32_t>(w->area_right) - static_cast<uint32_t>(w->area_left) - bar
 			                                       : static_cast<uint32_t>(w->area_right) - static_cast<uint32_t>(w->area_left);
-			ui::scroll_bar_create_child_horizontal(scroll, 0, static_cast<int32_t>(static_cast<uint32_t>(w->area_bottom) - bar), static_cast<int32_t>(span), static_cast<Window*>(w), -2);
+			scroll->create_child_horizontal(0, static_cast<int32_t>(static_cast<uint32_t>(w->area_bottom) - bar), static_cast<int32_t>(span), static_cast<Window*>(w), -2);
 			w->scroll_h->open(0);
 		}
 	}
@@ -173,7 +173,7 @@ uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32
 			if (!scroll) return out_of_memory;
 			const uint32_t span = (w->flags & 4) ? static_cast<uint32_t>(w->area_bottom) - static_cast<uint32_t>(w->area_top) - bar
 			                                       : static_cast<uint32_t>(w->area_bottom) - static_cast<uint32_t>(w->area_top);
-			ui::scroll_bar_create_child_vertical(scroll, static_cast<int32_t>(static_cast<uint32_t>(w->area_right) - bar), 0, static_cast<int32_t>(span), static_cast<Window*>(w), -1);
+			scroll->create_child_vertical(static_cast<int32_t>(static_cast<uint32_t>(w->area_right) - bar), 0, static_cast<int32_t>(span), static_cast<Window*>(w), -1);
 			w->scroll_v->open(0);
 		}
 	}

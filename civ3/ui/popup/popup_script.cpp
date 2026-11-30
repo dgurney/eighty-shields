@@ -29,14 +29,17 @@ constexpr uint32_t template_kept = 0x80, field_size = 0x1000;
 
 } // namespace
 
-uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* owner_frame) {
+} // namespace civ3::ui
+
+uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* owner_frame) {
+	Popup* self = this;
 	// The original's snippet buffer and the cursor passed to script_keyword.
 
-	civ3::FixedString<field_size> line{};
+	civ3::FixedString<ui::field_size> line{};
 	int8_t* rest_storage{};
 	auto&& rest = rest_storage;
 	char* const expanded_line(line.ptr());
-	Choices* choices = &self->choices_storage;
+	ui::Choices* choices = &self->choices_storage;
 	const auto number = [&](char* value) { return crt::read_decimal(value); };
 
 	self->script_path = path;
@@ -47,12 +50,12 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 	self->script_frame = owner_frame;
 	bool in_text = true, numbered = false;
 	int32_t next_id = 0;
-	const bool kept = flags & template_kept;
-	if (!kept) popup_reset(self);
-	choices->kind = flags & 1 ? Choices::check_kind : flags & 2 ? Choices::list_kind :
-	                 flags & 4 ? Choices::text_kind : Choices::radio_kind;
+	const bool kept = flags & ui::template_kept;
+	if (!kept) self->reset_popup();
+	choices->kind = flags & 1 ? ui::Choices::check_kind : flags & 2 ? ui::Choices::list_kind :
+	                 flags & 4 ? ui::Choices::text_kind : ui::Choices::radio_kind;
 	if (!kept) {
-		if (const uint32_t error = popup_clear_choices(self, flags, 0)) return error;
+		if (const uint32_t error = self->clear_choices(flags, 0)) return error;
 	}
 	if (!(flags & Popup::in_owner)) self->owner = 0;
 	if (owner_frame) {
@@ -61,8 +64,8 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 	}
 	self->preset = choice;
 	if (!key) return 3;
-	if (text) text_field_group_set_label(choices->text_fields(), text, 0);
-	if (!path) path = static_cast<const char*>(script_path().ptr());
+	if (text) choices->text_fields()->set_label(text, 0);
+	if (!path) path = static_cast<const char*>(civ3::script_path().ptr());
 	if (engine::text_open(path, key)) return 1;
 
 	for (;;) {
@@ -78,23 +81,23 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 			// A line of the text, of a text field, or a choice (of the id
 			// itemindex gave, or the next row's).
 			if (in_text) {
-				popup_add_text(self, static_cast<const char*>(expanded_line), false);
-			} else if (self->flags & Choices::text_kind) {
+				self->add_text(static_cast<const char*>(expanded_line), false);
+			} else if (self->flags & ui::Choices::text_kind) {
 				const char* buffer;
-				if (static_cast<int32_t>(popup_choices_count(choices)) >= static_cast<int32_t>(TextFieldGroup::count))
+				if (static_cast<int32_t>(choices->choice_count()) >= static_cast<int32_t>(TextFieldGroup::count))
 					buffer = 0;
-				else if (text && !popup_choices_count(choices))
+				else if (text && !choices->choice_count())
 					buffer = text;
 				else {
-					const uint32_t index = popup_choices_count(choices);
+					const uint32_t index = choices->choice_count();
 					buffer = static_cast<const char*>(snippet_state::entered_text()[static_cast<int32_t>(index)].ptr());
 				}
-				text_field_group_add(choices->text_fields(), static_cast<const char*>(expanded_line), buffer, static_cast<uint32_t>(choice));
+				choices->text_fields()->add(static_cast<const char*>(expanded_line), buffer, static_cast<uint32_t>(choice));
 			} else if (numbered) {
-				popup_add_choice(self->choices(), static_cast<const char*>(expanded_line), next_id);
+				self->choices()->add_choice(static_cast<const char*>(expanded_line), next_id);
 				numbered = false;
 			} else {
-				popup_add_choice(self->choices(), static_cast<const char*>(expanded_line), choices->virtual_part()->rows.count);
+				self->choices()->add_choice(static_cast<const char*>(expanded_line), choices->virtual_part()->rows.count);
 			}
 			continue;
 		}
@@ -112,63 +115,63 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 		};
 		char* at;
 		switch (word) {
-		case Word::none:
+		case ui::Word::none:
 			if (argument[0] == '#') break;
 			if (!(self->read_directive(argument) & 0xff)) {
 				engine::text_close();
 				return 0;
 			}
 			break;
-		case Word::xs:
-			if (!self->owner) popup_set_choice_height(self, number(argument));
+		case ui::Word::xs:
+			if (!self->owner) self->set_choice_height(number(argument));
 			break;
-		case Word::ys:
-			if (!self->owner) popup_set_choice_spacing(self, number(argument));
+		case ui::Word::ys:
+			if (!self->owner) self->set_choice_spacing(number(argument));
 			break;
-		case Word::x:
-			popup_set_position(self, number(argument), Popup::keep);
+		case ui::Word::x:
+			self->set_position(number(argument), Popup::keep);
 			break;
-		case Word::y:
-			popup_set_position(self, Popup::keep, number(argument));
+		case ui::Word::y:
+			self->set_position(Popup::keep, number(argument));
 			break;
-		case Word::col:
+		case ui::Word::col:
 			choices->virtual_part()->column_count = number(argument);
 			break;
-		case Word::caption:
-			popup_set_title(self, static_cast<const char*>(argument));
+		case ui::Word::caption:
+			self->set_title(static_cast<const char*>(argument));
 			break;
-		case Word::checkbox:
-		case Word::listbox: {
-			const uint32_t kind = word == Word::checkbox ? Choices::check_kind : Choices::list_kind;
+		case ui::Word::checkbox:
+		case ui::Word::listbox: {
+			const uint32_t kind = word == ui::Word::checkbox ? ui::Choices::check_kind : ui::Choices::list_kind;
 			self->flags = self->flags | kind;
 			choices->kind = kind;
 			if (const int32_t rows = number(argument)) choices->virtual_part()->most_column_rows = rows;
 			break;
 		}
-		case Word::editbox:
+		case ui::Word::editbox:
 			self->flags = self->flags | 4;
-			choices->kind = Choices::text_kind;
+			choices->kind = ui::Choices::text_kind;
 			break;
-		case Word::active:
+		case ui::Word::active:
 			self->preset = number(argument);
 			break;
-		case Word::text:
+		case ui::Word::text:
 			in_text = true;
 			break;
-		case Word::itemlist:
+		case ui::Word::itemlist:
 			in_text = false;
 			break;
-		case Word::itemindex:
+		case ui::Word::itemindex:
 			numbered = true;
 			next_id = number(argument);
 			break;
-		case Word::button:
-			popup_add_script_button(self, static_cast<const char*>(argument));
+		case ui::Word::button:
+			self->add_script_button(static_cast<const char*>(argument));
 			break;
-		case Word::extra:
+		case ui::Word::extra:
 			self->unknown_1f84 = static_cast<uint32_t>(number(argument));
 			break;
-		case Word::wave: {
+		case ui::Word::wave: {
 			PopupSound* to = sound(at);
 			// The C runtime's isdigit of the (signed) character.
 			if (civ3::crt::is_digit(static_cast<int8_t>(at[0]))) {
@@ -179,27 +182,27 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 			}
 			break;
 		}
-		case Word::vol: {
+		case ui::Word::vol: {
 			PopupSound* to = sound(at);
 			to->volume = number(at);
 			break;
 		}
-		case Word::pitch: {
+		case ui::Word::pitch: {
 			PopupSound* to = sound(at);
 			to->pitch = number(at);
 			break;
 		}
-		case Word::fade: {
+		case ui::Word::fade: {
 			PopupSound* to = sound(at);
 			to->fade = number(at);
 			break;
 		}
-		case Word::pan: {
+		case ui::Word::pan: {
 			PopupSound* to = sound(at);
 			to->pan = number(at);
 			break;
 		}
-		case Word::sprite: {
+		case ui::Word::sprite: {
 			uint32_t width{};
 			uint32_t height{};
 			const char* const path = static_cast<const char*>(argument);
@@ -209,19 +212,17 @@ uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32
 				self->unknown_13d8 = picture;
 			break;
 		}
-		case Word::comment:
+		case ui::Word::comment:
 			break;
-		case Word::ok_text:
-			popup_set_ok_button_text(self, static_cast<const char*>(argument));
-			popup_set_ok_tooltip(self, static_cast<const char*>(argument));
+		case ui::Word::ok_text:
+			self->set_ok_button_text(static_cast<const char*>(argument));
+			self->set_ok_tooltip(static_cast<const char*>(argument));
 			break;
-		case Word::cancel_text:
-			popup_set_cancel_button_text(self, static_cast<const char*>(argument));
-			popup_set_cancel_tooltip(self, static_cast<const char*>(argument));
+		case ui::Word::cancel_text:
+			self->set_cancel_button_text(static_cast<const char*>(argument));
+			self->set_cancel_tooltip(static_cast<const char*>(argument));
 			break;
 		}
 	}
 }
-
-} // namespace civ3::ui
 

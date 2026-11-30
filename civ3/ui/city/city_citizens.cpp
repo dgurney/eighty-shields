@@ -118,7 +118,7 @@ void set_kind(Citizen* z, int32_t t) {
 int32_t ask_governor(GamePopup* popup) {
 	construct_game_popup(popup);
 	popup->set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
-	const int32_t chosen = popup_show(popup, 0, 0);
+	const int32_t chosen = popup->show(0, 0);
 	destroy_game_popup(popup);
 	return chosen;
 }
@@ -172,7 +172,7 @@ bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, 
 		GamePopup* popup = &popup_storage;
 		construct_game_popup(popup);
 		popup->set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
-		if (popup_show(popup, 0, 0) == 1) {
+		if (popup->show(0, 0) == 1) {
 			destroy_game_popup(popup);
 			return false;
 		}
@@ -219,11 +219,11 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		city->recompute_happiness();
 	};
 	const auto add = [&](int32_t id, char* text) {
-		context_menu_add_item(menu, id, reinterpret_cast<int8_t*>(text), false, nullptr);
+		menu->add_item(id, reinterpret_cast<int8_t*>(text), false, nullptr);
 	};
 	context_menu_construct(menu);
 	Popup* popup = static_cast<Popup*>(get_popup_form());
-	context_menu_create(menu, nullptr);
+	menu->create_menu(nullptr);
 	int32_t items = 0;
 	if (offer && citizen->status == 0) {
 		add(convert, label(labels::convert_to_specialist));
@@ -233,10 +233,10 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		add(draft, label(labels::draft_citizen));
 		++items;
 	}
-	const auto done = [&] { context_menu_destruct(menu); };
+	const auto done = [&] { menu->destruct(); };
 	if (items == 0) return done();
-	context_menu_open(menu, x, y, 0);
-	const int32_t row = context_menu_chosen(menu);
+	menu->run_at(x, y, 0);
+	const int32_t row = menu->get_chosen();
 	const int32_t chosen = row < ContextMenu::capacity && row >= 0 ? menu->items[row].id : -1;
 	if (chosen == draft) {
 		if (civ3::net::is_multiplayer())
@@ -246,13 +246,13 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		return done();
 	}
 	if (chosen != convert) return done();
-	civ3::ui::popup_clear_choices(popup, 0x40, 0);
-	popup_set_title(popup, static_cast<const char*>(label(labels::select_specialist)));
+	popup->clear_choices(0x40, 0);
+	popup->set_title(static_cast<const char*>(label(labels::select_specialist)));
 	for (int32_t t = 0; t < citizen_kinds(); ++t) {
 		if (citizen->worker_type == t || default_citizen() == t || !can_be(city, t)) continue;
-		popup_add_choice(popup->choices(), static_cast<const char*>(citizen_kind(t)->name.ptr()), t);
+		popup->choices()->add_choice(static_cast<const char*>(citizen_kind(t)->name.ptr()), t);
 	}
-	const int32_t kind = popup_show(popup, 0, 0);
+	const int32_t kind = popup->show(0, 0);
 	if (kind < 0) return done();
 	if (is_specialist(citizen)) {
 		if (civ3::net::is_multiplayer()) {

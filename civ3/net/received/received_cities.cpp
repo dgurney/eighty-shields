@@ -92,17 +92,14 @@ void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
 
 void receive_expression(MpObject*, ExpressionMessage* message) {
 	DiplomacyForm* form = &the_diplomacy_form();
-	if (civ3::engine::is_window_shown(form)) ui::diplomacy_form_set_expression(form, message->expression);
+	if (civ3::engine::is_window_shown(form)) form->set_expression(message->expression);
 }
 
 } // namespace civ3::net
 
-namespace civ3::ui {
-
-void diplomacy_form_set_expression(DiplomacyForm* self, int32_t expression) {
+void civ3::DiplomacyForm::set_expression(int32_t expression) {
+	DiplomacyForm* self = this;
 	const int32_t mood = expression == 2 ? 10 : expression == 1 ? 50 : 90;
-	leader_art_set_mood(&self->leader, mood);
+	self->leader.set_mood(mood);
 }
-
-} // namespace civ3::ui
 

@@ -20,10 +20,6 @@ namespace net {
 // (0x00467d20, mp_reset_players) No gos, no turn begun (turn_player -1 and
 // turn_begun -2, so that the first player's is begun) and none ended.
 void reset_players(MpPlayers* self);
-// (0x00485870, mp_player_records_clear) Every one of the 32 players' records
-// (globals::mp_player_records) as its constructor leaves it. A method of the
-// staging screen that reads nothing of it.
-void player_records_clear(MpSession* self);
 // (0x004848a0, mp_game_type_reset) The setup's choices as a new setup begins:
 // no type nor kind, the rules' flags 0x481df, the Normal speed, no
 // saved game, the version's and the standard rules' file, and the victory

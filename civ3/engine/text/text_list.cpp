@@ -10,14 +10,15 @@
 
 #include <cstring>
 
-uint32_t civ3::engine::text_list_fill_item(civ3::PictureList* list, civ3::PictureItem* item) {
+uint32_t civ3::PictureList::fill_item(PictureItem* item) {
+	PictureList* list = this;
 	item->picture = list->picture;
 	const char* const source = list->text;
 	if (!source) item->text = nullptr;
 	else {
 		const uint32_t length = static_cast<uint32_t>(std::strlen(source)) + 1;
 		civ3::Arena* arena = list->arena;
-		void* const buffer = arena ? arena_alloc(arena, static_cast<int32_t>(length)) :
+		void* const buffer = arena ? engine::arena_alloc(arena, static_cast<int32_t>(length)) :
 			civ3::crt::malloc(length);
 		item->text = static_cast<char*>(buffer);
 		if (!buffer) return 4;
@@ -26,10 +27,10 @@ uint32_t civ3::engine::text_list_fill_item(civ3::PictureList* list, civ3::Pictur
 	item->kind = list->kind;
 	return 0;
 }
-uint32_t civ3::engine::text_list_free_item(civ3::PictureList* list, civ3::PictureItem* item) {
+void civ3::PictureList::free_item(PictureItem* item) {
+	PictureList* list = this;
 	if (!list->arena) {
 		char* const text = item->text;
 		if (text) civ3::crt::free(text);
 	}
-	return 0;
 }

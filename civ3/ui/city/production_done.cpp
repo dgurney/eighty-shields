@@ -68,7 +68,7 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	civ3::ui::picker_construct(picker);
 	new (&*picker_storage) CivilopediaPicker;
 	ui::construct_game_popup(popup);
-	ui::picker_set_parent(picker, static_cast<Window*>(&the_main_screen()));
+	picker->set_parent(static_cast<Window*>(&the_main_screen()));
 	ui::city_production_picker(city, picker);
 	const uint8_t own = city->owner;
 	const int32_t government = civ3::player(own)->government;
@@ -77,7 +77,7 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	Civilopedia* pedia = &the_civilopedia();
-	const auto link = [&](int32_t t, int32_t k) { return ui::civilopedia_link(pedia, t, k); };
+	const auto link = [&](int32_t t, int32_t k) { return pedia->linked_entry(t, k); };
 	const auto improvement_link = [&](int32_t b) { return link(b, static_cast<int32_t>(civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b)))); };
 	char* const unit_name = type == City::unit ? civ3::the_scenario().unit_types[id].name.ptr() : 0;
 	if (type == City::improvement) {
@@ -98,24 +98,24 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	};
 	if (type == City::improvement) {
 		ImprovementArt* art = &the_improvement_art()[id];
-		picture(ui::improvement_art_load_icon(art, int32_t{own}, false));
+		picture(art->load_icon(int32_t{own}, false));
 	} else if (type == City::unit) {
 		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(id, static_cast<int32_t>(own), 0));
 		picture(&the_unit_icons()[static_cast<int32_t>(index)]);
 	}
-	civ3::ui::main_screen_show_tile(&civ3::the_main_screen(), int32_t{city->x}, int32_t{city->y});
-	const uint32_t shown = static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0));
+	civ3::the_main_screen().show_tile(int32_t{city->x}, int32_t{city->y});
+	const uint32_t shown = static_cast<uint32_t>(popup->show(0, 0));
 	const int32_t chosen = picker->chosen;
-	const int32_t record = ui::civilopedia_link_record(pedia, chosen);
-	const int32_t kind = ui::civilopedia_link_kind(pedia, chosen);
+	const int32_t record = pedia->link_record(chosen);
+	const int32_t kind = pedia->link_kind(chosen);
 	return {static_cast<int32_t>(shown), kind == unit_link ? int32_t{City::unit} : int32_t{City::improvement}, record};
 }
 
 void production_done_end() {
 	// The first text parameter's list, the picker, dropped.
 	text_param_lists()[0].picker = 0;
-	game_popup_destruct(&(*popup_storage));
-	picker_destruct(&(*picker_storage));
+	(*popup_storage).GamePopup::destruct();
+	(*picker_storage).destruct();
 	popup_storage.reset();
 	picker_storage.reset();
 }

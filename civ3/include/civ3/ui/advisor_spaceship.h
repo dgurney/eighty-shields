@@ -38,6 +38,24 @@ struct Spaceship : Form {
 	CIV3_FIELDS(hot_spots, font, underlined_font, background, parts, bar, launch_sprites, launched_sprites,
 	            info_sprites, tick, started, state, alpha, color, kept_key, hover, built, building, city, slot,
 	            progress, loaded, closing, animating, locked)
+
+	void update(bool locked);
+	void close_screen();
+	void fill();
+	// 0x005a3b20
+	void mark_hot_spots();
+	// 0x005a3470
+	void load();
+	void animate();
+	void move(int32_t x, int32_t y);
+	int32_t on_key(uint32_t modifiers, int32_t key);
+	int32_t open_page(uint32_t modifiers, const char* page);
+	int32_t show_entry(uint32_t modifiers, uint32_t entry);
+	void click(int32_t x, int32_t y);
+	void right_click(int32_t x, int32_t y);
+	void button(int32_t id);
+	void parts_popup();
+	void destruct();
 };
 // Original Spaceship.hot_spots = 0x574.
 // Original Spaceship.font = 0x82c.
@@ -65,27 +83,7 @@ struct Spaceship : Form {
 // Original Spaceship.animating = 0xe56.
 // Original Spaceship.locked = 0xe57.
 
-void spaceship_screen_update(Form* self, bool locked);
-void spaceship_screen_close(Form* self);
-void spaceship_screen_fill(Form* self);
-// 0x005a3b20
-void spaceship_screen_mark_hot_spots(Form* self);
-// 0x005a3470
-void spaceship_screen_load(Form* self);
-void spaceship_screen_animate(Form* self);
-void spaceship_screen_draw(Form* self);
-void spaceship_screen_mouse_move(Form* self, int32_t x, int32_t y);
-int32_t spaceship_screen_key(Form* self, uint32_t modifiers, int32_t key);
-int32_t spaceship_screen_open_page(Form* self, uint32_t modifiers, const char* page);
-int32_t spaceship_screen_show_entry(Form* self, uint32_t modifiers, uint32_t entry);
-void spaceship_screen_click(Form* self, int32_t x, int32_t y);
-void spaceship_screen_right_click(Form* self, int32_t x, int32_t y);
-void spaceship_screen_button(Form* self, int32_t id);
-void spaceship_screen_parts_popup(Form* self);
 Form* spaceship_screen_construct(Form* self);
-void spaceship_screen_destruct(Form* self);
-Form* spaceship_screen_delete(Form* self, uint32_t flags);
-Form* spaceship_screen_part_delete(Surface* surface, uint32_t flags);
 void mp_send_spaceship_choice(MpObject* self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice);
 
 } // namespace civ3::ui

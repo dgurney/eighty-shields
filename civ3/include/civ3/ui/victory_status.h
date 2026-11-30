@@ -31,6 +31,10 @@ struct VictoryStatusPicker : Picker {
 	struct VictoryStatus* screen; // 0x34bc, the screen, which the set-up gives the first
 	int32_t which;                     // 0x34c0, 0 for the pages' (the set-up's), 1 for the axis's
 	CIV3_FIELDS(screen, which)
+
+	// Its pickers' slots: opened (0), which closes the other, and a choice
+	// taken (8): the pages' sets the page, the axis's the axis.
+	void open_picker();
 };
 
 // The screen (0x8a18 bytes, constructor victory_status_construct).
@@ -90,6 +94,57 @@ struct VictoryStatus : Form {
 	static constexpr int32_t close_id = 0x1f;
 	// The rows of the ranking shown at once, past which the scroll bar is made.
 	static constexpr int32_t ranking_rows = 16;
+
+	// Its set-up (0x005426c0): the two backgrounds loaded, the fonts (the
+	// graph's small where `small`, as the replay's screen asks), the first page,
+	// the pages' picker, the close button, and the scroll bar where more than
+	// 16 civilizations are listed.
+	void set_up(bool small);
+	// The screen shown (0x00545eb0), from the main screen's F8, the game's end
+	// and the network's keys: the network's right-click menu dismissed, the set
+	// up, the history's cities ranked, the graph spanning the history, the
+	// modal run; a function key that closed it posted again for the main screen.
+	void show();
+	void reset_status();
+	// Its destructor and its deleting destructors (slot 0, and slot 3 of the
+	// surface part's vtable, whose `this` is the part's).
+	void destruct();
+	// Its slots: a button pressed (0xd4: the close button closes it), a key
+	// down (0x8c: Return and Escape close it, as do the function keys but F8,
+	// which it keeps for the main screen; M turns the graph's axis, S the page,
+	// T the real scores), a key's raw press (0x90: the function keys but F8
+	// again), the scroll bar dragged (0xe8) and the mouse's wheel (0x64).
+	void command(int32_t id);
+	uint32_t on_key(int32_t character, int32_t key);
+	uint32_t raw_key(int32_t key);
+	void scroll_dragged(int32_t id, int32_t position);
+	void wheel(int32_t delta, int32_t x, int32_t y);
+	// Its domination and culture rows (0x00543350, 0x00543aa0): drawn from the
+	// row at `*y`, which they move past their rows; `line` is the text font's
+	// height, (left, top) the background's place.
+	void draw_domination(int32_t* y, int32_t line, int32_t left, int32_t top);
+	void draw_culture(int32_t* y, int32_t line, int32_t left, int32_t top);
+	// Of a value of each player (`values`, 37 of them: the players, then from 32
+	// the alliances), the entry the screen's player's counts in (`mine`: its
+	// own, or its alliance's, whose values the members' are added to where
+	// `alliances` and the scenario's alliances win together) and its leading
+	// rival's (`best`: the largest above 0 of the others it has met, or -1).
+	void leaders(int32_t* values, int32_t* mine, int32_t* best, bool alliances);
+	// The histograph's side for the victory points' page (0x00546000) and the
+	// other pages' (0x00546cb0): the screen's player's parts of the page's
+	// value, then the ranking of the civilizations shown.
+	void draw_points_side();
+	void draw_side();
+	// The graph (0x005479f0), which the replay's screen shares: the history's
+	// turns from `from` to `to` (turns or years by the axis), `rows` rows of a
+	// pixel down from (x, y) on `surface`, `width` wide, each row the shares of
+	// the page's value of the civilizations shown (the replay's: `plain`, all,
+	// without the dates and the axis's numbers, at the surface's origin).
+	void draw_graph(int32_t from, int32_t to, Surface* surface, int32_t x, int32_t y, int32_t width, int32_t rows, bool plain);
+	// A row of it (0x00547fb0): the shares of `turn`'s values by `weight`, and
+	// of the next turn's by `next_weight` where `next_key` is not `turn`'s own
+	// (the weights are floats, passed as their bits).
+	void draw_row(int32_t x, int32_t y, int32_t width, HistoryTurn* turn, int32_t next_key, uint32_t weight, uint32_t next_weight, Surface* surface, bool plain);
 };
 
 // An entry of the histograph's ranking, in the drawings' frames, which qsort
@@ -105,73 +160,10 @@ static_assert(sizeof(HistographRank) == 8);
 
 namespace ui {
 
-// Its set-up (0x005426c0): the two backgrounds loaded, the fonts (the
-// graph's small where `small`, as the replay's screen asks), the first page,
-// the pages' picker, the close button, and the scroll bar where more than
-// 16 civilizations are listed.
-void victory_status_set_up(VictoryStatus* self, bool small);
-// The screen shown (0x00545eb0), from the main screen's F8, the game's end
-// and the network's keys: the network's right-click menu dismissed, the set
-// up, the history's cities ranked, the graph spanning the history, the
-// modal run; a function key that closed it posted again for the main screen.
-void victory_status_show(VictoryStatus* self);
-void victory_status_reset(VictoryStatus* self);
 
-// Its destructor and its deleting destructors (slot 0, and slot 3 of the
-// surface part's vtable, whose `this` is the part's).
-void victory_status_destruct(VictoryStatus* self);
-VictoryStatus* victory_status_delete(VictoryStatus* self, uint8_t flags);
-VictoryStatus* victory_status_delete_from_surface(Surface* part, uint8_t flags);
-
-// Its slots: a button pressed (0xd4: the close button closes it), a key
-// down (0x8c: Return and Escape close it, as do the function keys but F8,
-// which it keeps for the main screen; M turns the graph's axis, S the page,
-// T the real scores), a key's raw press (0x90: the function keys but F8
-// again), the scroll bar dragged (0xe8) and the mouse's wheel (0x64).
-void victory_status_command(VictoryStatus* self, int32_t id);
-uint32_t victory_status_key_down(VictoryStatus* self, int32_t character, int32_t key);
-uint32_t victory_status_raw_key(VictoryStatus* self, int32_t key);
-void victory_status_scroll_dragged(VictoryStatus* self, int32_t id, int32_t position);
-void victory_status_wheel(VictoryStatus* self, int32_t delta, int32_t x, int32_t y);
-// Its pickers' slots: opened (0), which closes the other, and a choice
-// taken (8): the pages' sets the page, the axis's the axis.
-void victory_status_picker_open(VictoryStatusPicker* self);
-void victory_status_picker_chosen(VictoryStatusPicker* self);
-
-// Its drawing (slot 0x58): the first page, the victory conditions (which the
-// original's tail jump reaches, 0x00544250), else the histograph, its
-// legend of the civilizations shown and its side.
-void victory_status_draw(VictoryStatus* self);
-// Its domination and culture rows (0x00543350, 0x00543aa0): drawn from the
-// row at `*y`, which they move past their rows; `line` is the text font's
-// height, (left, top) the background's place.
-void victory_status_draw_domination(VictoryStatus* self, int32_t* y, int32_t line, int32_t left, int32_t top);
-void victory_status_draw_culture(VictoryStatus* self, int32_t* y, int32_t line, int32_t left, int32_t top);
-// Of a value of each player (`values`, 37 of them: the players, then from 32
-// the alliances), the entry the screen's player's counts in (`mine`: its
-// own, or its alliance's, whose values the members' are added to where
-// `alliances` and the scenario's alliances win together) and its leading
-// rival's (`best`: the largest above 0 of the others it has met, or -1).
-void victory_status_leaders(VictoryStatus* self, int32_t* values, int32_t* mine, int32_t* best, bool alliances);
-
-// The histograph's side for the victory points' page (0x00546000) and the
-// other pages' (0x00546cb0): the screen's player's parts of the page's
-// value, then the ranking of the civilizations shown.
-void histograph_draw_points_side(VictoryStatus* self);
-void histograph_draw_side(VictoryStatus* self);
 // The ranking's order (qsort's comparator): of (civilization, value) pairs,
 // the larger value first.
 int32_t histograph_compare(const void* a, const void* b);
-// The graph (0x005479f0), which the replay's screen shares: the history's
-// turns from `from` to `to` (turns or years by the axis), `rows` rows of a
-// pixel down from (x, y) on `surface`, `width` wide, each row the shares of
-// the page's value of the civilizations shown (the replay's: `plain`, all,
-// without the dates and the axis's numbers, at the surface's origin).
-void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surface* surface, int32_t x, int32_t y, int32_t width, int32_t rows, bool plain);
-// A row of it (0x00547fb0): the shares of `turn`'s values by `weight`, and
-// of the next turn's by `next_weight` where `next_key` is not `turn`'s own
-// (the weights are floats, passed as their bits).
-void histograph_draw_row(VictoryStatus* self, int32_t x, int32_t y, int32_t width, HistoryTurn* turn, int32_t next_key, uint32_t weight, uint32_t next_weight, Surface* surface, bool plain);
 
 } // namespace ui
 

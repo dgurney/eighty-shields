@@ -47,7 +47,10 @@ Unit* listed_unit(int32_t id) {
 
 } // namespace
 
-uint8_t main_screen_move_unit(MainScreen* self, Unit* u, int32_t direction, uint32_t no_ask) {
+} // namespace civ3::ui
+
+uint8_t civ3::MainScreen::move_unit(Unit* u, int32_t direction, uint32_t no_ask) {
+	MainScreen* self = this;
 	if (direction <= 0) return 0;
 	if (!u || !u->max_move_points()) return 1;
 	TileHolders holders_storage{};
@@ -64,16 +67,16 @@ uint8_t main_screen_move_unit(MainScreen* self, Unit* u, int32_t direction, uint
 	if (step) {
 		const int32_t x = u->x, y = u->y;
 		result = u->step_toward(direction, false, 0, no_ask != 0);
-		if (u->x == x && u->y == y && moves_left(u) > 0)
+		if (u->x == x && u->y == y && ui::moves_left(u) > 0)
 			static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 	}
 	if (u->owner == civ3::the_main_screen().screen_player)
-		if (const char* const key = step_message(result))
-			main_screen_map_message(self, u->x, u->y, static_cast<const char*>(key), 0);
+		if (const char* const key = ui::step_message(result))
+			self->map_message(u->x, u->y, static_cast<const char*>(key), 0);
 	return 1;
 }
 
-void main_screen_unit_action(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t mode) {
+void civ3::MainScreen::unit_action(Unit* u, int32_t x, int32_t y, int32_t mode) {
 	if (!u) return;
 	const int32_t holder = map::holder_at(x, y, -1, true);
 	const bool strike = mode == 0x21;
@@ -89,7 +92,7 @@ void main_screen_unit_action(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t
 	u->set_state(strike ? 0x21 : mode);
 }
 
-void main_screen_unit_target(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t mode) {
+void civ3::MainScreen::unit_target(Unit* u, int32_t x, int32_t y, int32_t mode) {
 	Map* map = &the_map();
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return;
 	const int32_t dx = map->distance_x(x, u->x);
@@ -106,13 +109,14 @@ void main_screen_unit_target(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t
 	u->goto_y = y;
 }
 
-uint8_t main_screen_create_unit(MainScreen* self, int32_t x, int32_t y) {
+uint8_t civ3::MainScreen::create_unit(int32_t x, int32_t y) {
+	MainScreen* self = this;
 	Player* p = player(self->debug_player);
 	Unit* u = p->spawn_unit(self->debug_type, x, y, -1, -1, uint8_t{0}, 0, -1);
 	if (!u) return 0;
 	u->experience = self->debug_experience;
-	main_screen_draw_tile(self, x, y, 1, 0);
-	if (u->owner == self->screen_player) main_screen_select_unit(self, u, 0u);
+	self->draw_tile(x, y, 1, 0);
+	if (u->owner == self->screen_player) self->select_unit(u, 0u);
 	// Activate inactive player: tested by player ID bit, set by index and race bits.
 	Game* game = &the_game();
 	const int32_t index = self->debug_player;
@@ -123,7 +127,8 @@ uint8_t main_screen_create_unit(MainScreen* self, int32_t x, int32_t y) {
 	return 1;
 }
 
-void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t like) {
+void civ3::MainScreen::join(Unit* u, int32_t x, int32_t y, uint8_t like) {
+	MainScreen* self = this;
 	int32_t next{};
 	const int32_t ox = u->x, oy = u->y;
 	const int32_t unit_class = civ3::scenario::unit_type(u->type)->unit_class;
@@ -136,23 +141,23 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 		u->goto_x = x;
 		u->goto_y = y;
 	} else {
-		main_screen_move_unit(&the_main_screen(), u, direction, 1u);
+		the_main_screen().move_unit(u, direction, 1u);
 	}
 	if (the_map().in_bounds(ox, oy)) {
 		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ox, oy)); id != -1; id = stack.after()) {
 			Unit* v(static_cast<Unit*>(the_unit_list().object(id)));
-			if (!v || v == u || moves_left(v) <= 0 || civ3::scenario::unit_type(v->type)->unit_class != unit_class || v->container != -1 ||
+			if (!v || v == u || ui::moves_left(v) <= 0 || civ3::scenario::unit_type(v->type)->unit_class != unit_class || v->container != -1 ||
 			    (like && v->type != u->type) || v->state != 0 || v->x != ox || v->y != oy)
 				continue;
 			if (direction == -1) {
 				v->group_move = 1;
 				v->release_escorters();
 				static_cast<Unit*>(the_unit_list().object(previous))->release_escorters();
-				listed_unit(id)->set_escortee(previous);
+				ui::listed_unit(id)->set_escortee(previous);
 				engine::debug_trace();
 			} else {
-				main_screen_move_unit(&the_main_screen(), v, direction, 1u);
+				the_main_screen().move_unit(v, direction, 1u);
 			}
 			previous = id;
 		}
@@ -161,26 +166,28 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 		u->group_move = 1;
 		u->take_turn();
 	}
-	civ3::ui::main_gui_reset_group_buttons(static_cast<civ3::MainGui*>(&self->main_gui));
+	static_cast<civ3::MainGui*>(&self->main_gui)->reset_group_buttons();
 }
 
-void main_screen_join_air(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t like) {
+void civ3::MainScreen::join_air(Unit* u, int32_t x, int32_t y, uint8_t like) {
+	MainScreen* self = this;
 	int32_t next{};
 	const int32_t ux = u->x, uy = u->y;
 	if (the_map().in_bounds(ux, uy)) {
 		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ux, uy)); id != -1; id = stack.after()) {
 			Unit* v(static_cast<Unit*>(the_unit_list().object(id)));
-			if (!v->check_rebase_target(x, y) || !v || moves_left(v) <= 0) continue;
+			if (!v->check_rebase_target(x, y) || !v || ui::moves_left(v) <= 0) continue;
 			if (civ3::scenario::unit_type(v->type)->unit_class != civ3::scenario::unit_type(u->type)->unit_class) continue;
 			if (v->containing_army() || (like && v->type != u->type) || v->state != 0) continue;
 			v->rebase(x, y);
 		}
 	}
-	civ3::ui::main_gui_reset_group_buttons(static_cast<civ3::MainGui*>(&self->main_gui));
+	static_cast<civ3::MainGui*>(&self->main_gui)->reset_group_buttons();
 }
 
-void main_screen_draw_tile(MainScreen* self, int32_t x, int32_t y, int32_t, int32_t) {
+void civ3::MainScreen::draw_tile(int32_t x, int32_t y, int32_t, int32_t) {
+	MainScreen* self = this;
 	Map* map = &the_map();
 	const uint32_t wraps = map->wrap_flags;
 	const int32_t width = map->width, height = map->height;
@@ -196,12 +203,11 @@ void main_screen_draw_tile(MainScreen* self, int32_t x, int32_t y, int32_t, int3
 	if (within(x, left, right) && within(y, top, bottom)) civ3::the_animator().map_redraw = 1;
 }
 
-void main_screen_redraw_explored_tile(MainScreen* self, int32_t x, int32_t y) {
-	if (!main_screen_tile_on_screen(self, x, y, 0, 0)) return;
+void civ3::MainScreen::redraw_explored_tile(int32_t x, int32_t y) {
+	MainScreen* self = this;
+	if (!self->tile_on_screen(x, y, 0, 0)) return;
 	Tile* tile = map::tile_at(x, y);
 	const uint32_t seer = static_cast<uint32_t>(player(self->screen_player)->id);
-	if (tile->explored & 1u << (seer & 31)) main_screen_draw_tile(self, x, y, 0, 0);
+	if (tile->explored & 1u << (seer & 31)) self->draw_tile(x, y, 0, 0);
 }
-
-} // namespace civ3::ui
 

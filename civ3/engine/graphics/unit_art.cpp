@@ -203,7 +203,7 @@ civ3::ListNode* make_head() {
 	return head;
 }
 
-// A node of a list unlinked and freed (ptr_list_erase's), its size one less.
+// A node of a list unlinked and freed (PtrList::erase's), its size one less.
 void erase(civ3::ListNode* node, uint32_t& size) {
 	civ3::ListNode* n = node;
 	n->prev->next = n->next;
@@ -314,7 +314,7 @@ uint32_t civ3::engine::unit_art_free_shades() {
 
 namespace {
 
-// A node of `value` put at the end of a list (ptr_list_insert before the
+// A node of `value` put at the end of a list (PtrList::insert before the
 // head, inlined), its size one more.
 void push_back(civ3::ListNode* head, uint32_t& size, void* value) {
 	civ3::ListNode* h(head);
@@ -573,7 +573,7 @@ void civ3::engine::player_reset_unit_animations(const int32_t player) {
 	if (!queued) return;
 	civ3::Animator* animator = &civ3::the_animator();
 	animator->animating = 1;
-	civ3::ui::animator_run(animator);
+	animator->run();
 	animator->animating = 0;
 	return;
 }

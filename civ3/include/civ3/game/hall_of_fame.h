@@ -33,7 +33,7 @@ struct CampaignEntry : DataIO {
 	uint32_t write(void*) override;
 	uint32_t read(void*) override;
 	uint32_t record_size() override;
-	// Its format: 1 or more where its record holds the names (campaign_entry_read).
+	// Its format: 1 or more where its record holds the names (CampaignEntry::read).
 	int32_t version;                   // 0x01c, 1 from clear
 	FixedString<0x104> name;           // 0x020, the scenario's file name without its folder and extension
 	int32_t campaign;                  // 0x124, the scenario's GAME unknown_1b94 when it was won; 1 as create makes it

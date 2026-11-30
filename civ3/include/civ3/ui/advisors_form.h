@@ -71,7 +71,7 @@ struct AdvisorsForm : Form {
 	// which the form's start-up calls once it has given it its place.
 	static constexpr uint32_t screen_made = 0x184;
 	// A screen's slot that loads its own art, after the form's
-	// (ui::advisors_load_all).
+	// (AdvisorsForm::load_all).
 	static constexpr uint32_t load_art = 0x188;
 	// The art's paths that the form read last, of 0x104 bytes each, which it
 	// reads again only where they change (civ3/ui/scenario_art.cpp): the ten
@@ -82,60 +82,78 @@ struct AdvisorsForm : Form {
 	static constexpr uint32_t background_paths = 0x11c4, picture_paths = 0x1bec, industrial_path = 0x18e0,
 	                          tabs_path = 0x2204, close_path = 0x2308, labels_path = 0x240c, moods = 0xcb0,
 	                          industrial_background = 0x266c;
+
+	// The screen shown refreshed, and shown if it asks to be; the science
+	// advisor's (5) refreshed once more through its own slot.
+	void refresh_shown();
+
+	// Whether the screen shown agrees to close; it is closed if so, and the
+	// map told to redraw (the global map_redraw).
+	bool can_close_shown();
+
+	// A poll of the window (slot 0x118): the network's, then the screen's,
+	// but for screen 6, which has none.
+	int32_t poll_shown();
+
+	// A key (slot 0x8c): the screen's first; Return and Escape close the form,
+	// F1 to F6 choose a tab, F7 to F11 close it and leave the key to be sent on
+	// to the main screen. Always 1.
+	int32_t on_key(int32_t character, int32_t key);
+
+	// The mouse (slots 0x74, 0x6c and 0x80): a left release chooses the tab under it,
+	// a move lights it, and each goes on to the screen, in its coordinates.
+	void left_up(int32_t x, int32_t y);
+	void move(int32_t x, int32_t y);
+	void right_click(int32_t x, int32_t y);
+
+	// The tab under the mouse lit with its tooltip, the last one put back.
+	// Whether there is one.
+	bool hover_tabs(int32_t x, int32_t y);
+
+	// The form's button (slot 0xd4): its first closes the form.
+	void button(int32_t id);
+
+	// Slot 0x64, for a screen that is shown.
+	void pass_on(uint32_t a, uint32_t b, uint32_t d);
+
+	// Its close (slot 8), where the screen agrees.
+	void close_form();
+
+	// The advisor `which` chosen, and the form opened, run till it closes where
+	// it is not shown; a key left for the main screen then posted to it.
+	void open_advisor(int32_t which);
+
+	// The advisors' form (0x0049db60): its window of 1024 by 768 in the screen's
+	// middle, a child of the main screen; no tooltip and no tab hovered; its
+	// fonts of size 10, plain and bold; its place, which each of its screens is
+	// given as its own place with the form as parent, then its slot 0x184 [what:
+	// not known]; the advisor's mood 0.
+	void init();
+	// The advisors' place (area_left to area_bottom): 1024 by 768 in the
+	// screen's middle.
+	void place_area();
+	// The advisors' texts (0x0049cb60), their art (0x0049cca0) and both with
+	// each screen's own (0x0049dc70).
+	void load_texts();
+	void load();
+	void load_all();
+	// A script line's condition (0x0049dca0) read from `line`: up to twice,
+	// an advisor's name (one of the six tabs') and a mood (one of the four),
+	// each where the line starts with it, case aside, and then skipped with
+	// the spaces after it; their indexes kept at `advisor` and `mood` (0 where
+	// none is found), either of which may be null.
+	void evaluate(char* line, int32_t* advisor, int32_t* mood);
+	// The advisors' pictures and backgrounds released, each screen's rows and
+	// sprites freed through its slot 0x180 and its cursor refreshed, and the
+	// form reset (0x0049dad0, the run's).
+	void free_art();
+	void destruct();
 };
 
 namespace ui {
 
-// The screen shown refreshed, and shown if it asks to be; the science
-// advisor's (5) refreshed once more through its own slot.
-void advisors_refresh(AdvisorsForm* self);
-
-// Whether the screen shown agrees to close; it is closed if so, and the
-// map told to redraw (the global map_redraw).
-bool advisors_can_close(AdvisorsForm* self);
-
-// A poll of the window (slot 0x118): the network's, then the screen's,
-// but for screen 6, which has none.
-int32_t advisors_poll(AdvisorsForm* self);
-
-// A key (slot 0x8c): the screen's first; Return and Escape close the form,
-// F1 to F6 choose a tab, F7 to F11 close it and leave the key to be sent on
-// to the main screen. Always 1.
-int32_t advisors_key(AdvisorsForm* self, int32_t character, int32_t key);
-
-// The mouse (slots 0x74, 0x6c and 0x80): a left release chooses the tab under it,
-// a move lights it, and each goes on to the screen, in its coordinates.
-void advisors_left_up(AdvisorsForm* self, int32_t x, int32_t y);
-void advisors_mouse_move(AdvisorsForm* self, int32_t x, int32_t y);
-void advisors_right_up(AdvisorsForm* self, int32_t x, int32_t y);
-
-// The tab under the mouse lit with its tooltip, the last one put back.
-// Whether there is one.
-bool advisors_hover_tabs(AdvisorsForm* self, int32_t x, int32_t y);
-
-// The form drawn (slot 0x58): the background of the screen, the advisor's
-// picture, the tabs and the screen.
-void advisors_draw(AdvisorsForm* self);
-
-// The form's button (slot 0xd4): its first closes the form.
-void advisors_button(AdvisorsForm* self, int32_t id);
-
-// Slot 0x64, for a screen that is shown.
-void advisors_pass_on(AdvisorsForm* self, uint32_t a, uint32_t b, uint32_t d);
-
-// Its close (slot 8), where the screen agrees.
-void advisors_close(AdvisorsForm* self);
-
-// The advisor `which` chosen, and the form opened, run till it closes where
-// it is not shown; a key left for the main screen then posted to it.
-void advisors_open(AdvisorsForm* self, int32_t which);
-
-// Its constructor, destructor, deleting destructor (slot 0) and that one's
-// thunk for the form's surface.
+// Its constructor.
 AdvisorsForm* advisors_construct(AdvisorsForm* self);
-void advisors_destruct(AdvisorsForm* self);
-AdvisorsForm* advisors_delete(AdvisorsForm* self, uint32_t flags);
-AdvisorsForm* advisors_surface_delete(Surface* surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3
@@ -144,6 +162,5 @@ namespace civ3::ui {
 
 uint32_t map_view_tile_destruct(MapViewTile* record);
 MapView* map_view_construct(MapView* view);
-void map_view_destruct(MapView* view);
 
 } // namespace civ3::ui

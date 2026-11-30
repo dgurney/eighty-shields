@@ -82,7 +82,7 @@ Unit* listed_unit(int32_t id) {
 Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.current_unit; }
 
 void select(Unit* u) {
-	ui::main_screen_select_unit(&the_main_screen(), u, 0u);
+	the_main_screen().select_unit(u, 0u);
 }
 
 void refresh_main_gui() { ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui())); }
@@ -91,9 +91,9 @@ void refresh_main_gui() { ui::window_refresh(static_cast<Form*>(&civ3::the_main_
 
 void pump(MpObject*) {
 	if (diplomacy_form_is_open())
-		ui::diplomacy_form_leave(&the_diplomacy_form(), uint8_t{0});
+		the_diplomacy_form().leave(uint8_t{0});
 	if (civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors())) && civ3::engine::is_window_shown(static_cast<Window*>(&the_advisors())) &&
-	    ui::advisors_can_close(&the_advisors())) {
+	    the_advisors().can_close_shown()) {
 		static_cast<::civ3::Window*>(&the_advisors())->end_modal();
 		ui::window_close(static_cast<Window*>(&the_advisors()));
 	}
@@ -120,13 +120,13 @@ bool screens_free(MpObject*, bool espionage_too, bool advisors_too) {
 void unit_wait(MpObject* self) {
 	Unit* before = current_unit();
 	MainScreen* screen = &the_main_screen();
-	if (ui::main_screen_player_sits_out(screen, civ3::screen_player()) || !may_act(self)) {
+	if (screen->player_sits_out(civ3::screen_player()) || !may_act(self)) {
 		select(nullptr);
 		return;
 	}
 	if (self->step - self->progress_from <= 2) return;
 	if (before && !hit_points_left(before)) select(nullptr);
-	Unit* next = ui::main_screen_next_unit(screen);
+	Unit* next = screen->next_unit();
 	if (next && !hit_points_left(next)) next = nullptr;
 	select(next);
 	if (current_unit() == before) {
@@ -139,14 +139,14 @@ void unit_wait(MpObject* self) {
 		refresh_main_gui();
 		return;
 	}
-	ui::main_screen_assemble_units(screen);
-	Unit* u = ui::main_screen_next_unit(screen);
+	screen->assemble_units();
+	Unit* u = screen->next_unit();
 	if (u && alive(u) && can_move(u) && !u->has_escorters() && u->escorted_unit() <= 0 &&
 	    !u->state) {
 		Unit* cur = current_unit();
 		if (!(cur && can_move(cur) && !check_current_combat(self, cur->x, cur->y))) {
 			select(u);
-			ui::main_screen_show_tile(screen, u->x, u->y);
+			screen->show_tile(u->x, u->y);
 		}
 	}
 	if (current_unit() != before) refresh_main_gui();
@@ -207,7 +207,10 @@ bool check_current_combat(MpObject* self, int32_t x, int32_t y) {
 	return shown_here;
 }
 
-bool ask_city_name(MainScreen* self) {
+} // namespace civ3::ui
+
+bool civ3::MainScreen::ask_city_name() {
+	MainScreen* self = this;
 	// The proposed name, a local of the original's frame (0x004da07e) that
 	// the name's maker and the popup's field are given.
 	civ3::FixedString<0x104> name{};
@@ -221,8 +224,10 @@ bool ask_city_name(MainScreen* self) {
 		return true;
 	}
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_newcity.ptr(), 0x17, name.ptr(), 0x44, 0);
-	return ui::popup_show(popup, 0, 0) == 0;
+	return popup->show(0, 0) == 0;
 }
+
+namespace civ3::ui {
 
 } // namespace civ3::net
 

@@ -48,7 +48,10 @@ CIV3_GLOBAL(shake_y_back, shake_y_back, uint8_t);
 
 } // namespace
 
-void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, int32_t* sx, int32_t* sy) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::tile_to_point(int32_t x, int32_t y, int32_t* sx, int32_t* sy) {
+	MainScreen* self = this;
 	Map* map = &the_map();
 	const int32_t width = map->width, height = map->height;
 	const uint32_t flags = map->wrap_flags;
@@ -82,7 +85,8 @@ void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, int32_t* 
 	}
 }
 
-Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) {
+civ3::Unit* civ3::MainScreen::unit_at(int32_t x, int32_t y, Unit* except) {
+	MainScreen* self = this;
 	// The tile's next unit's slot, where the original's frame has it, 0x1c
 	// below the return address; the calls go below the frame.
 	int32_t next{};
@@ -148,6 +152,8 @@ Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) 
 	return static_cast<Unit*>(land ? land : sea ? sea : air);
 }
 
+namespace civ3::ui {
+
 void screen_shake() {
 	// Each axis's shake drawn anew one call, turned round the next, so that
 	// the screen goes back.
@@ -172,7 +178,10 @@ void screen_shake() {
 	shake_y_back() = !shake_y_back();
 }
 
-void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::draw_city_hud(Surface* surface) {
+	MainScreen* self = this;
 	// The original's frame, whose boxes, texts, numbers' digits, order and
 	// the tile's place on the screen go to the calls; they go below it.
 
@@ -251,10 +260,10 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		if (!game->has_debug_bit(8) &&
 		    !static_cast<uint8_t>(civ3::ui::player_has_explored_tile(&the_players()[static_cast<uint32_t>(self->screen_player) & 0xff], static_cast<uint32_t>(city->x), city->y)))
 			continue;
-		if (!civ3::ui::main_screen_tile_on_screen(self, city->x, city->y, 0, 0) &&
+		if (!self->tile_on_screen(city->x, city->y, 0, 0) &&
 		    city->x != 0)
 			continue;
-		main_screen_tile_to_point(self, city->x, city->y, &sx, &sy);
+		self->tile_to_point(city->x, city->y, &sx, &sy);
 		sy = sy + 10;
 		font(self->city_font);
 		Player* owner = &the_players()[city->owner];
@@ -432,6 +441,4 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 	font(self->map_font);
 	engine::surface_set_clip(target, clip);
 }
-
-} // namespace civ3::ui
 

@@ -29,6 +29,11 @@ struct PickerField : Form {
 	UiRect text_area;            // 0x578, the field less the button
 	CIV3_FIELDS(picker, text_area)
 
+
+	uint32_t destruct();
+	uint32_t toggle(uint32_t unused_arg_0);
+	civ3::Word move_over(uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
+	uint32_t press(int32_t x, int32_t y);
 };
 
 struct PickerPopup : Popup {
@@ -43,7 +48,6 @@ struct PickerPopup : Popup {
 	CIV3_FIELDS(picker)
 };
 // Original PickerPopup.picker = Popup::size.
-
 
 // The picker, as far as its methods read it.
 struct Picker {
@@ -89,6 +93,26 @@ struct Picker {
 		centred = 0x8,                 // its text drawn at (4, 4) rather than in the field [guess]
 	};
 
+	Window* set_parent(Window* parent);
+	uint32_t close();
+	const char* selected_text();
+	uint32_t enable(uint8_t on);
+	uint32_t draw();
+	void reset();
+	uint32_t draw_field();
+	uint32_t open_list();
+	uint32_t open_with_sound();
+	uint32_t select(int32_t id);
+	uint32_t destruct();
+	int32_t add(const char* text, int32_t id);
+	uint32_t field_width();
+	uint32_t create(int32_t x, int32_t y, int32_t width, uint32_t height, Window* parent, uint32_t flags);
+	uint32_t close_field();
+	uint32_t refresh_field();
+	int32_t chosen_id();
+	uint32_t set_field_sprites(Sprite** sprites);
+	uint32_t set_button_sprites(Sprite** sprites);
+	uint32_t place(uint32_t width, uint32_t height);
 };
 
 struct ReplayPicker : Picker {
@@ -118,7 +142,6 @@ inline constexpr uint32_t Picker::popup_at = offsetof(Picker, popup);
 namespace civ3::ui {
 
 const char* snippet_picker_text(Picker* picker, int32_t id);
-Window* picker_set_parent(Picker* picker, Window* parent);
 
 } // namespace civ3::ui
 
@@ -126,41 +149,16 @@ namespace civ3 { struct Popup; }
 
 namespace civ3::ui {
 
-uint32_t picker_close(civ3::Picker* p);
-const char* picker_selected_text(civ3::Picker* p);
-uint32_t picker_enable(civ3::Picker* p, uint8_t on);
 uint32_t combo_free_topbar();
 uint32_t combo_free_buttons();
 civ3::PickerField* picker_field_construct(civ3::PickerField* f);
-uint32_t picker_field_destruct(civ3::PickerField* f);
 civ3::Picker* picker_construct(civ3::Picker* p);
-uint32_t picker_draw(civ3::Picker* p);
-void picker_reset(civ3::Picker* p);
-uint32_t picker_draw_field(civ3::Picker* p);
-uint32_t picker_open(civ3::Picker* p);
-uint32_t picker_open_with_sound(civ3::Picker* self);
-uint32_t picker_select(civ3::Picker* p, int32_t id);
-uint32_t picker_field_toggle(civ3::PickerField* f, uint32_t unused_arg_0);
-civ3::Word picker_field_mouse_move(civ3::PickerField* f, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
-uint32_t picker_destruct(civ3::Picker* p);
 void picker_click_sound(uint32_t unused_self);
 
-int32_t picker_add(Picker* p, const char* text, int32_t id);
-uint32_t picker_field_width(Picker* picker);
-uint32_t picker_create(Picker* p, int32_t x, int32_t y, int32_t width, uint32_t height, Window* parent, uint32_t flags);
 uint32_t picker_destruct_thunk(Picker* p);
 
-uint32_t picker_field_close(Picker* p);
-uint32_t picker_field_refresh(Picker* p);
-int32_t picker_chosen_id(Picker* p);
 uint32_t* combo_set_topbar(Sprite** sprites);
 uint32_t* combo_set_buttons(Sprite** sprites);
-PickerField* picker_field_delete(PickerField* field, uint32_t flags);
-PickerField* picker_field_surface_delete(Surface* surface, uint32_t flags);
-uint32_t picker_set_field_sprites(Picker* p, Sprite** sprites);
-uint32_t picker_set_button_sprites(Picker* p, Sprite** sprites);
-uint32_t picker_place(Picker* p, uint32_t width, uint32_t height);
-uint32_t picker_field_press(PickerField* f, int32_t x, int32_t y);
 Popup* picker_popup_delete(Popup* self, uint32_t flags);
 Popup* picker_popup_surface_delete(Surface* surface, uint32_t flags);
 uint32_t picker_show_civilopedia(Picker*, int32_t id);

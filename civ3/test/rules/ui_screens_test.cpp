@@ -43,14 +43,14 @@ namespace {
 using namespace civ3;
 using namespace civ3::rule_test;
 
-// The advisors opened on a page as advisors_open (0x0049d070) opens them
+// The advisors opened on a page as AdvisorsForm::open_advisor (0x0049d070) opens them
 // before its run loop: the page chosen while the form is closed, the form
 // opened and its page refreshed, which shows it.
 AdvisorsForm* open_advisors(int32_t page) {
 	AdvisorsForm* advisors = &civ3::the_advisors();
 	advisors->current = page;
 	ui::window_open(advisors, 0u);
-	ui::advisors_refresh(advisors);
+	advisors->refresh_shown();
 	return advisors;
 }
 
@@ -60,8 +60,8 @@ AdvisorsForm* open_advisors(int32_t page) {
 void load(Harness& h, const char* save) {
 	h.load_save(save);
 MapView* view(civ3::ui::the_culture_advisor().map);
-	ui::map_view_lay_out(view, 0x12c, 0x91, uint8_t{1});
-	ui::map_view_update(view);
+	view->lay_out(0x12c, 0x91, uint8_t{1});
+	view->update();
 }
 
 int32_t mid_x(UiRect* box) { return (box->left + box->right) / 2; }
@@ -92,7 +92,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	// production column (0x0051fd32), selects the city in the cultural
 	// advisor and turns to it.
 	UiRect* row2 = &domestic->row_boxes[2];
-	ui::domestic_advisor_right_up(domestic->form(), mid_x(row2), mid_y(row2));
+	domestic->right_up(mid_x(row2), mid_y(row2));
 	h.check("domestic_row_2", record().add("clicked_city", domestic_city(2)));
 
 	// A right-click on a city row of the cultural advisor goes back.
@@ -100,23 +100,23 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	// the Civilopedia (x 0x175 to 0x1b1).
 	UiRect* culture_row = &culture->row_boxes[1];
 	const int32_t culture_x = culture_row->left + 8, culture_y = mid_y(culture_row);
-	ui::culture_advisor_right_up(culture->form(), culture_x, culture_y);
+	culture->right_up(culture_x, culture_y);
 	h.check("culture_advisor_right_up", "0x004fb860", "city_row_to_domestic", record());
 
 	UiRect* row5 = &domestic->row_boxes[5];
-	ui::domestic_advisor_right_up(domestic->form(), mid_x(row5), mid_y(row5));
+	domestic->right_up(mid_x(row5), mid_y(row5));
 	h.check("domestic_row_5", record().add("clicked_city", domestic_city(5)));
 
 	// The advisors form passes a right-up on to its page (0x0049d8bb).
-	ui::advisors_right_up(advisors, culture_x, culture_y);
+	advisors->right_click(culture_x, culture_y);
 	h.check("advisors_right_up", "0x0049d850", "passed_to_culture_page", record());
-	// F5 turns to the cultural advisor through advisors_key's tabs
+	// F5 turns to the cultural advisor through AdvisorsForm::on_key's tabs
 	// (0x0049d504), which refresh the page chosen.
-	ui::advisors_key(advisors, 0, 0x74);
+	advisors->on_key(0, 0x74);
 	h.check("advisors_refresh", "0x0049d240", "f5_culture_page", record());
 
 	// Away from any region, nothing happens.
-	ui::culture_advisor_right_up(culture->form(), 4, 4);
+	culture->right_up(4, 4);
 	h.check("culture_advisor_right_up", "0x004fb860", "outside_regions", record());
 
 	// The culture meter's panel opens the Civilopedia's page on culture
@@ -126,19 +126,19 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		return record().add("pedia_entry", pedia->current).add("pedia_shown", civ3::engine::is_window_shown(pedia));
 	};
 	h.queue_input("key ESCAPE");
-	ui::culture_advisor_right_up(culture->form(), 0x200, 0x80);
+	culture->right_up(0x200, 0x80);
 	h.check("culture_advisor_right_up", "0x004fb860", "culture_help", pedia_record());
 	// A building of the chosen city opens its own page.
 	h.require(culture->shown_buildings[0] != -1, "The chosen city shows a building");
 	UiRect* building = &culture->building_boxes[0];
 	h.queue_input("key ESCAPE");
-	ui::culture_advisor_right_up(culture->form(), mid_x(building), mid_y(building));
+	culture->right_up(mid_x(building), mid_y(building));
 	h.check("culture_advisor_right_up", "0x004fb860", "building_page",
 	        pedia_record().add("building", culture->shown_buildings[0]));
 
 	// The wheel over the cities (x below 0x2d2) and over the buildings.
 	const auto wheel = [&](int32_t delta, int32_t x) {
-		ui::culture_advisor_wheel(culture->form(), delta, x, 0x150);
+		culture->wheel(delta, x, 0x150);
 		return record().add("first_building", culture->first_building)
 		       .add("last_first_city", culture->previous_first_city)
 		       .add("last_first_building", culture->previous_first_building);
@@ -151,14 +151,14 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	h.check("culture_advisor_wheel", "0x004fbc50", "buildings_up_at_top", wheel(120, 0x300));
 
 	// A double click away from the rows leaves the page open.
-	ui::culture_advisor_double_click(culture->form(), 4, 4);
+	culture->double_click(4, 4);
 	h.check("culture_advisor_double_click", "0x004fbcf0", "outside_rows", record());
 	// On a city's row it closes the page and opens the City screen
 	// (zoom_to), which closes the advisors, until the player leaves it.
 	UiRect* city_row = &culture->row_boxes[2];
 	const int32_t row_city = culture->city_ids[static_cast<int32_t>(static_cast<uint32_t>(culture->first_city) + 2)];
 	h.queue_input("key ESCAPE");
-	ui::culture_advisor_double_click(culture->form(), city_row->left + 8, mid_y(city_row));
+	culture->double_click(city_row->left + 8, mid_y(city_row));
 	CityForm* city_form = &civ3::the_city_form();
 	h.check("culture_advisor_double_click", "0x004fbcf0", "city_row_opens_city_screen",
 	        record().add("row_city", row_city).add("form_shown", civ3::engine::is_window_shown(advisors))
@@ -171,7 +171,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	open_advisors(4);
 	h.require(culture->city_count == 4, "Rome lists four cities");
 	UiRect* empty_row = &culture->row_boxes[6];
-	ui::culture_advisor_double_click(culture->form(), empty_row->left + 8, mid_y(empty_row));
+	culture->double_click(empty_row->left + 8, mid_y(empty_row));
 	h.check("culture_advisor_double_click", "0x004fbcf0", "row_without_city", record());
 	advisors->close();
 }
@@ -208,26 +208,26 @@ void test_trade_advisor(Harness& h) {
 	};
 	// The paint (0x005ab90d) draws the unconnected cities, each with its
 	// goods (0x005ac010).
-	ui::trade_paint(trade);
+	trade->paint();
 	h.check("trade_draw_city_goods", "0x005ad320", "first_unconnected_rows", goods());
 	// The wheel over the unconnected list tests the count of the connected
 	// cities (0x005afd40), one here, so it does not move.
-	ui::trade_wheel(trade, -120, 0x180, 0x200);
+	trade->wheel(-120, 0x180, 0x200);
 	h.check("trade_wheel", "0x005afd40", "unconnected_list_kept_by_connected_count",
 	        Record().add("skipped", trade->offset_unconnected).add("connected_skipped", trade->offset_connected));
 	// Scrolled by its bar, the list draws the next cities' goods.
 	trade->offset_unconnected = 3;
-	ui::trade_paint(trade);
+	trade->paint();
 	h.check("trade_draw_city_goods", "0x005ad320", "scrolled_unconnected_rows", goods());
 	// The close button tells its parent (0x0060b893), which tells the form.
-	ui::button_click(&trade->close, 0u, 0u);
+	trade->close.click(0u, 0u);
 	h.check("trade_button", "0x005ab660", "close_button", Record().add("form_shown", civ3::engine::is_window_shown(advisors))
 	        .add("page_shown", civ3::engine::is_window_shown(trade)));
 
 	load(h, "saves/benchmark_civ3complete.SAV");
 	advisors = open_advisors(1);
 	trade = &civ3::the_trade_advisor();
-	ui::trade_paint(trade);
+	trade->paint();
 	const auto offsets = [&] {
 		return Record().add("connected", trade->offset_connected).add("unconnected", trade->offset_unconnected)
 		       .add("civs", trade->offset_civs);
@@ -235,7 +235,7 @@ void test_trade_advisor(Harness& h) {
 	// The connected list (x to 0xf4) holds 59 cities, the civilizations'
 	// (x from 0x22c) Persia's six partners.
 	const auto wheel = [&](const char* name, int32_t delta, int32_t x, int32_t y) {
-		ui::trade_wheel(trade, delta, x, y);
+		trade->wheel(delta, x, y);
 		h.check("trade_wheel", "0x005afd40", name, offsets());
 	};
 	wheel("connected_up_at_top", 120, 0x80, 0x200);
@@ -250,7 +250,7 @@ void test_trade_advisor(Harness& h) {
 
 	// A right-click on a partner's box left of its goods (0x5a past its
 	// left) shows nothing more and opens nothing. The first box holds the
-	// list's heading (trade_draw_civs, 0x005ac050), the second the first
+	// list's heading (TradeAdvisor::draw_civs, 0x005ac050), the second the first
 	// partner.
 	UiRect* civ_box = &trade->civ_boxes[1];
 	const auto hovers = [&] {
@@ -258,9 +258,9 @@ void test_trade_advisor(Harness& h) {
 		for (uint32_t k = 0; k < 7; ++k) rec.add("hover" + std::to_string(k), trade->hover[k]);
 		return rec.add("cursor_set", trade->cursor_set);
 	};
-	ui::trade_right_click(trade, civ_box->left + 4, mid_y(civ_box));
+	trade->right_click(civ_box->left + 4, mid_y(civ_box));
 	h.check("trade_right_click", "0x005ac7f0", "partner_box_left_edge", hovers().add("civ", trade->civ_ids[1]));
-	ui::trade_right_click(trade, 2, 2);
+	trade->right_click(2, 2);
 	h.check("trade_right_click", "0x005ac7f0", "outside_boxes", hovers());
 	// On the first good a partner can sell, its page in the Civilopedia,
 	// which the player leaves.
@@ -286,7 +286,7 @@ void test_trade_advisor(Harness& h) {
 		h.require(box != -1, "A partner can sell Persia a good");
 		UiRect* partner = &trade->civ_boxes[box];
 		h.queue_input("key ESCAPE");
-		ui::trade_right_click(trade, partner->left + 0x5a + 2, mid_y(partner));
+		trade->right_click(partner->left + 0x5a + 2, mid_y(partner));
 		h.check("trade_right_click", "0x005ac7f0", "partner_good_page",
 		        hovers().add("box", box).add("good", good).add("goods", total).add("pedia_entry", pedia->current)
 		        .add("pedia_shown", civ3::engine::is_window_shown(pedia)));
@@ -294,12 +294,12 @@ void test_trade_advisor(Harness& h) {
 
 	// A double click opens diplomacy only on a box with a civilization
 	// and while no diplomacy is open (0x005afbd0).
-	ui::trade_double_click(trade, 2, 2);
+	trade->double_click(2, 2);
 	h.check("trade_double_click", "0x005afbd0", "outside_boxes", Record().add("busy", trade->busy)
 	        .add("form_shown", civ3::engine::is_window_shown(advisors)));
 	UiRect* last_box = &trade->civ_boxes[7];
 	h.require(trade->civ_ids[7] == -1, "Persia's six partners leave the last box empty");
-	ui::trade_double_click(trade, mid_x(last_box), mid_y(last_box));
+	trade->double_click(mid_x(last_box), mid_y(last_box));
 	h.check("trade_double_click", "0x005afbd0", "box_without_civ", Record().add("busy", trade->busy)
 	        .add("civ", trade->civ_ids[7]).add("form_shown", civ3::engine::is_window_shown(advisors)));
 	// On a partner's box: the advisors close for the diplomacy screen,
@@ -308,7 +308,7 @@ void test_trade_advisor(Harness& h) {
 		UiRect* partner = &trade->civ_boxes[1];
 		DiplomacyForm* diplomacy = &civ3::the_diplomacy_form();
 		h.queue_input("key ESCAPE");
-		ui::trade_double_click(trade, mid_x(partner), mid_y(partner));
+		trade->double_click(mid_x(partner), mid_y(partner));
 		h.check("trade_double_click", "0x005afbd0", "partner_box_diplomacy",
 		        Record().add("busy", trade->busy).add("civ", trade->civ_ids[1])
 		        .add("other", diplomacy->other).add("diplomacy_shown", civ3::engine::is_window_shown(diplomacy))
@@ -316,7 +316,7 @@ void test_trade_advisor(Harness& h) {
 		advisors = open_advisors(1);
 	}
 	// Another id than the close button's does nothing.
-	ui::trade_button(static_cast<Window*>(trade), 0);
+	trade->button(0);
 	h.check("trade_button", "0x005ab660", "other_id", Record().add("form_shown", civ3::engine::is_window_shown(advisors)));
 	advisors->close();
 }
@@ -342,7 +342,7 @@ void test_military_advisor(Harness& h) {
 	AdvisorsForm* advisors = open_advisors(2);
 	ui::MilitaryAdvisor* military = &civ3::ui::the_military_advisor();
 	h.require(civ3::engine::is_window_shown(military->form()), "The military advisor is shown");
-	ui::military_advisor_choose_player(military);
+	military->choose_player();
 	h.check("military_advisor_choose_player", "0x00570e20", "nobody_met", rows(military));
 	advisors->close();
 
@@ -351,18 +351,18 @@ void test_military_advisor(Harness& h) {
 	military = &civ3::ui::the_military_advisor();
 	// Persia has met six civilizations: the menu of them runs until the
 	// player leaves it (Escape, no choice) or chooses with the arrows and
-	// Return (context_menu_key_down).
+	// Return (ContextMenu::key_down).
 	h.queue_input("key ESCAPE");
-	ui::military_advisor_choose_player(military);
+	military->choose_player();
 	h.check("military_advisor_choose_player", "0x00570e20", "menu_left", rows(military));
 	h.queue_input("key DOWN; key DOWN; key DOWN; key RETURN");
-	ui::military_advisor_choose_player(military);
+	military->choose_player();
 	h.check("military_advisor_choose_player", "0x00570e20", "third_chosen", rows(military));
 	h.queue_input("key UP; key RETURN");
-	ui::military_advisor_choose_player(military);
+	military->choose_player();
 	h.check("military_advisor_choose_player", "0x00570e20", "last_chosen_round_the_top", rows(military));
 	const auto wheel = [&](const char* name, int32_t delta, int32_t x, int32_t y) {
-		ui::military_advisor_wheel(military, delta, x, y);
+		military->wheel(delta, x, y);
 		h.check("military_advisor_wheel", "0x00575fa0", name, rows(military));
 	};
 	wheel("left_down", -120, 0x100, 0x150);
@@ -374,7 +374,7 @@ void test_military_advisor(Harness& h) {
 	wheel("left_panel", -120, 0x90, 0x2a0);
 	// The close button, the only button the screen parents (0x0056e2eb),
 	// closes the advisors through the form's button (0x0056f970).
-	ui::button_click(&military->close_button, 0u, 0u);
+	military->close_button.click(0u, 0u);
 	h.check("military_advisor_scrolled", "0x0056f970", "close_button",
 	        Record().add("form_shown", civ3::engine::is_window_shown(advisors)));
 }
@@ -417,7 +417,7 @@ void test_tech_goals(Harness& h) {
 	ring->changed = 0;
 	// F1 leaves the tree for the domestic advisor (0x0049d487), which
 	// asks the tree whether it closes (slot 0x178).
-	ui::advisors_key(advisors, 0, 0x70);
+	advisors->on_key(0, 0x70);
 	h.check("ring_remove_at", "0x005aa060", "known_goal_dropped_on_close",
 	        goals().add("known", known).add("first", unknown[0]).add("last", unknown[1]));
 	advisors->close();
@@ -464,19 +464,19 @@ void test_foreign_advisor(Harness& h) {
 		if (embargo) {
 			// The trade tab (0x0052f845 draws its pacts).
 			UiRect* tab = &foreign->tab_boxes[1];
-			ui::foreign_advisor_on_left(foreign, mid_x(tab), mid_y(tab));
+			foreign->on_left(mid_x(tab), mid_y(tab));
 		}
 		// The first of the pact's leaders chosen, so that its lines show.
 		for (uint32_t k = 0; k < 8; ++k)
 			if (foreign->compared[k] == triple.a) {
 				UiRect* leader = &foreign->leader_boxes[k];
-				ui::foreign_advisor_on_left(foreign, mid_x(leader), mid_y(leader));
+				foreign->on_left(mid_x(leader), mid_y(leader));
 			}
 		std::string compared;
 		for (uint32_t k = 0; k < 8; ++k)
 			compared += std::to_string(foreign->compared[k]) + "/" +
 			            std::to_string(foreign->compared_flags[k]) + ",";
-		const bool knows = ui::foreign_advisor_knows_triple(foreign, triple.a, triple.b, triple.d);
+		const bool knows = foreign->knows_triple(triple.a, triple.b, triple.d);
 		const auto triple_record = [&] {
 			return Record().add("a", triple.a).add("b", triple.b).add("d", triple.d).add("compared", compared)
 			       .add("knows", knows).add("mode", foreign->mode);
@@ -488,16 +488,16 @@ void test_foreign_advisor(Harness& h) {
 		// (0x0061ef0a), as the window's raw key (0x006062ce) passes it on.
 		CheckBox* box = &foreign->check_boxes[embargo ? 8 : 4];
 		Window* box_window = static_cast<Window*>(box->window());
-		const auto marked = [&] { return ui::check_box_marked_id(box, 0) != 0; };
+		const auto marked = [&] { return box->marked_id(0) != 0; };
 		const bool before = marked();
-		ui::foreign_advisor_draw(foreign);
+		foreign->draw();
 		const uint32_t unticked = pixels(foreign->form(), 0, 0, 0x2d0, 0x2c0);
 		engine::window_raw_key_down(box_window, 0x20u);
 		h.check("check_box_toggle", "0x0061e1d0", std::string(name) + "_space_ticks",
 		        Record().add("before", before).add("after", marked()).add("cursor_row", box->cursor_row));
 		// The paint (slot 0x58) reads the boxes, then draws the lines and
 		// the dashed triangles of the pacts shown.
-		ui::foreign_advisor_draw(foreign);
+		foreign->draw();
 		h.check("foreign_advisor_draw_triangle", "0x0052ed60", std::string(name) + "_lines",
 		        triple_record().add("lines", line_counts(foreign))
 		            .hex("unticked", unticked).hex("pixels", pixels(foreign->form(), 0, 0, 0x2d0, 0x2c0)));
@@ -526,14 +526,14 @@ load(h, "saves/celts_space_race.SAV");
 	// The deals tab with each other leader chosen in turn, until one's
 	// deals overflow the panel, whose drawing (0x0052fbd0) opens the bar.
 	UiRect* tab = &foreign->tab_boxes[2];
-	ui::foreign_advisor_on_left(foreign, mid_x(tab), mid_y(tab));
+	foreign->on_left(mid_x(tab), mid_y(tab));
 	const int32_t me = the_main_screen().screen_player;
 	for (uint32_t k = 0; k < 8 && !civ3::engine::is_window_shown(static_cast<Window*>(bar)); ++k) {
 		const int32_t p = foreign->compared[k];
 		if (p == -1 || p == me) continue;
 		UiRect* leader = &foreign->leader_boxes[k];
-		ui::foreign_advisor_on_left(foreign, mid_x(leader), mid_y(leader));
-		ui::foreign_advisor_draw(foreign);
+		foreign->on_left(mid_x(leader), mid_y(leader));
+		foreign->draw();
 	}
 	h.require(civ3::engine::is_window_shown(static_cast<Window*>(bar)), "A partner's deals overflow the panel");
 	const auto record = [&] {
@@ -543,11 +543,11 @@ load(h, "saves/celts_space_race.SAV");
 	};
 	// The bar's arrow tells its parent (slot 0xe4, window_scroll_tracked,
 	// 0x005432a0), which passes it on to slot 0xe8.
-	ui::scroll_bar_arrow_click(bar, 2u);
+	bar->arrow_click(2u);
 	h.check("arrow_down", record());
-	ui::scroll_bar_arrow_click(bar, 2u);
+	bar->arrow_click(2u);
 	h.check("arrow_down_again", record());
-	ui::scroll_bar_arrow_click(bar, 1u);
+	bar->arrow_click(1u);
 	h.check("arrow_up", record());
 	advisors->close();
 }
@@ -558,20 +558,20 @@ void test_espionage_screen(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
 	ui::EspionageState* screen = &civ3::the_espionage_screen();
 	Form* self = screen;
-	// The screen set up and opened as espionage_screen_open's reopen does
+	// The screen set up and opened as EspionageState::open_on's reopen does
 	// before its run loop (0x0052b170), on the civilization row with the
 	// most cities, whose list overflows its thirteen rows.
-	ui::espionage_screen_setup(screen, -1);
+	screen->setup(-1);
 	const int32_t civs = screen->civ_count;
 	int32_t row = 0, most = -1;
 	for (int32_t k = 0; k < civs; ++k) {
-		ui::espionage_screen_setup(screen, k);
+		screen->setup(k);
 		if (screen->city_count > most) {
 			most = screen->city_count;
 			row = k;
 		}
 	}
-	ui::espionage_screen_setup(screen, row);
+	screen->setup(row);
 	ui::window_open(static_cast<Window*>(self), 0u);
 	ScrollBar* cities = &screen->bars[1];
 	h.require(most > 13 && civ3::engine::is_window_shown(static_cast<Window*>(cities)), "The chosen civilization's cities overflow the list");
@@ -581,7 +581,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		       .add("bar", cities->position).add("left_bar_shown", civ3::engine::is_window_shown(static_cast<Window*>(&screen->bars[0])));
 	};
 	const auto wheel = [&](const char* name, int32_t delta, int32_t x, int32_t y) {
-		ui::espionage_screen_on_wheel(screen, delta, x, y);
+		screen->on_wheel(delta, x, y);
 		h.check("espionage_screen_on_wheel", "0x0052b230", name, record());
 	};
 	wheel("cities_down", -120, 0x300, 0x100);
@@ -591,32 +591,32 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	wheel("civs_without_bar", -120, 0x100, 0x100);
 	wheel("outside_lists", -120, 0x200, 0x300);
 	// The bar's arrow tells its parent the new place (0x0060dff7).
-	ui::scroll_bar_arrow_click(cities, 2u);
+	cities->arrow_click(2u);
 	h.check("arrow_down", record());
-	for (int32_t k = 0; k < most; ++k) ui::scroll_bar_arrow_click(cities, 2u);
+	for (int32_t k = 0; k < most; ++k) cities->arrow_click(2u);
 	h.check("arrow_down_at_end", record());
 	wheel("cities_down_at_end", -120, 0x300, 0x100);
 	wheel("cities_up_from_end", 120, 0x300, 0x100);
-	ui::espionage_screen_close(screen);
+	screen->close_screen();
 }
 
 CIV3_RULE_TEST("ui_screens", "espionage_screen_scrolled", "0x0052b210", test_espionage_screen);
 
 void test_wonders_screen(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
-	Form* screen = &civ3::the_wonders_screen();
-	// Set up and opened as wonders_screen_show (0x005d08a0) does before its
+	ui::WondersScreen* screen = &civ3::the_wonders_screen();
+	// Set up and opened as WondersScreen::show (0x005d08a0) does before its
 	// run loop. Its rows are known only by what it draws: the page's
 	// pixels after each wheel's turn.
-	ui::wonders_screen_set_up(screen);
+	screen->set_up();
 	ui::window_open(screen, 0u);
 	const auto page = [&] {
-		ui::wonders_screen_draw(screen);
+		screen->paint();
 		return pixels(screen, 0, 0, 0x400, 0x300);
 	};
 	const uint32_t first = page();
 	const auto wheel = [&](int32_t delta) {
-		ui::wonders_screen_wheel(screen, delta, 0x200u, 0x180u);
+		screen->wheel(delta, 0x200u, 0x180u);
 		return page();
 	};
 	const uint32_t up_at_top = wheel(120);
@@ -646,10 +646,10 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	const ScratchString key("EDITORUNIT");
 	popup->set_script_text(script_path().ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
 	const ScratchString choice("Warrior");
-	ui::popup_add_choice(popup->choices(), choice.ptr(), 0);
+	popup->choices()->add_choice(choice.ptr(), 0);
 	// The player cancels it.
 	h.queue_input("key ESCAPE");
-	const int32_t result = ui::popup_show(popup, 0, 0);
+	const int32_t result = popup->show(0, 0);
 	const auto buttons = [&] {
 		std::string list;
 		for (uint32_t k = 0; k < 8; ++k) {
@@ -668,7 +668,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	h.check("button_delete", "0x00416060", "script_buttons_deleted_by_next_popup",
 	        Record().add("result", result).add("made", made).add("popup_shown", popup_shown).add("after_reset", buttons())
 	        .add("labels", popup->script_button_labels.count));
-	ui::popup_reset(popup);
+	popup->reset_popup();
 }
 
 CIV3_RULE_TEST("ui_screens", "button_delete", "0x00416060", test_script_buttons);
@@ -687,26 +687,26 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	const uint32_t pressed_before = state.left_pressed;
 	state.hovered_window = control;
 	state.left_pressed = 1;
-	ui::button_press(control, 0u, 0u);
+	control->press(0u, 0u);
 	const auto record = [&] {
 		return Record().add("pressed", control->pressed).add("hovered", control->hovered)
 		       .add("holds_input", state.input_holder == control)
 		       .add("form_shown", civ3::engine::is_window_shown(advisors));
 	};
 	h.check("pressed", record());
-	// Moves while it holds the press (button_mouse_move, 0x0060ab55):
+	// Moves while it holds the press (Button::mouse_move, 0x0060ab55):
 	// out of the button lets go, back in presses again.
-	ui::button_mouse_move(button, -6, -6);
+	button->Button::mouse_move(-6, -6);
 	h.check("dragged_out", record());
-	ui::button_mouse_move(button, -8, 4);
+	button->Button::mouse_move(-8, 4);
 	h.check("still_out", record());
-	ui::button_mouse_move(button, 3, 3);
+	button->Button::mouse_move(3, 3);
 	h.check("dragged_back", record());
-	ui::button_mouse_move(button, 4, 4);
+	button->Button::mouse_move(4, 4);
 	h.check("moved_within", record());
 	// Without the press held, a move does nothing.
 	state.left_pressed = 0;
-	ui::button_mouse_move(button, -6, -6);
+	button->Button::mouse_move(-6, -6);
 	h.check("released_elsewhere", record());
 	state.hovered_window = hovered;
 	state.left_pressed = pressed_before;
@@ -740,7 +740,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		}
 	}
 	h.require(most >= 2, "A city of Persia's has two strategic resources or more");
-	// The City screen's resources button (city_form_button, 0x0041b6c0):
+	// The City screen's resources button (CityForm::button, 0x0041b6c0):
 	// a picture per strategic resource, ten rows a column, which makes the
 	// choices a grid (popup.cpp's kind 8), shown and run until the player
 	// leaves it. Each run makes it anew, as each press of the button does.
@@ -748,9 +748,9 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	ChoiceGrid* grid = popup->picture_grid();
 	RegionMap* regions = &grid->regions;
 	const auto run = [&](const std::string& steps) {
-		ui::popup_clear_choices(popup, 0u, 0);
-		ui::popup_set_position(popup, Popup::keep, 0x28);
-		ui::popup_set_title(popup, static_cast<const char*>(civ3::the_city_form().section_labels[CityForm::resources_label]));
+		popup->clear_choices(0u, 0);
+		popup->set_position(Popup::keep, 0x28);
+		popup->set_title(static_cast<const char*>(civ3::the_city_form().section_labels[CityForm::resources_label]));
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
 			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];
@@ -758,12 +758,12 @@ load(h, "saves/benchmark_civ3complete.SAV");
 			const std::string caption = std::string(good->name.view()) + ": " +
 			                            std::to_string(player(static_cast<uint32_t>(me))->spare_resources[g] + 1);
 			const ScratchString text(caption);
-			civ3::Sprite* sprite = ui::map_renderer_resource_sprite(&civ3::the_map_renderer(), good->icon, false);
+			civ3::Sprite* sprite = civ3::the_map_renderer().resource_sprite(good->icon, false);
 			popup->unknown_13d8 = popup->picture_grid()->pictures.count ? nullptr : sprite;
 			ui::popup_picture_set(popup->picture_grid(), sprite, text.ptr(), g);
 		}
 		h.queue_input(steps);
-		const int32_t result = ui::popup_show(popup, 0, 0);
+		const int32_t result = popup->show(0, 0);
 		std::string boxes;
 		for (int32_t k = 0; k < regions->count; ++k) {
 			UiRect* box = &regions->entries[k].rect;
@@ -809,29 +809,29 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	h.check("choice_grid_key", "0x00615890", "up_at_first", run("key UP; key RETURN"));
 	h.check("choice_grid_key", "0x00615890", "sideways_in_one_column", run("key DOWN; key DOWN; key RIGHT; key LEFT; key RETURN"));
 	h.check("choice_grid_key", "0x00615890", "down_past_last", run("key DOWN; key DOWN; key DOWN; key DOWN; key DOWN; key DOWN; key RETURN"));
-	ui::popup_reset(popup);
+	popup->reset_popup();
 }
 
 CIV3_RULE_TEST("ui_screens", "choice_grid_draw_item", "0x00615150", test_resource_grid);
 
 void test_spaceship_screen(Harness& h) {
 load(h, "saves/celts_space_race.SAV");
-	Form* screen = &civ3::the_spaceship_screen();
-	// Loaded, filled and opened as spaceship_screen_update (0x005a3910)
+	ui::Spaceship* screen = &civ3::the_spaceship_screen();
+	// Loaded, filled and opened as Spaceship::update (0x005a3910)
 	// does before its own loop.
-	ui::spaceship_screen_load(screen);
-	ui::spaceship_screen_fill(screen);
-	ui::spaceship_screen_mark_hot_spots(screen);
+	screen->load();
+	screen->fill();
+	screen->mark_hot_spots();
 	ui::window_open(screen, 0u);
 	h.require(civ3::engine::is_window_shown(screen), "The spaceship screen is shown");
 	// A right-click away from the hot spots: the hot spot's map holds
 	// 0xff there, past the buildings, so no page opens (0x005a5300).
 	Civilopedia* pedia = &civ3::the_civilopedia();
 	const int32_t entry = pedia->current;
-	ui::spaceship_screen_right_click(screen, 2, 2);
+	screen->right_click(2, 2);
 	h.check("away_from_spots", Record().add("pedia_shown", civ3::engine::is_window_shown(pedia))
 	        .add("pedia_entry_kept", pedia->current == entry).add("screen_shown", civ3::engine::is_window_shown(screen)));
-	ui::spaceship_screen_close(screen);
+	screen->close_screen();
 }
 
 CIV3_RULE_TEST("ui_screens", "spaceship_screen_right_click", "0x005a5300", test_spaceship_screen);

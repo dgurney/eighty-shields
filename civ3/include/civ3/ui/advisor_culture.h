@@ -85,6 +85,30 @@ struct CultureAdvisor : Advisor {
 	            ascending, sorted_ascending, column, sorted_column, cursor_set, keeps_art, unused_buttons, view_button, close_button,
 	            map_frame, row_boxes, building_boxes, regions, arrow, meter, view_icons, map, rows_bar, buildings_bar)
 	Sprite* city_view_sprites() const { return static_cast<Sprite*>(view_icons); }
+
+	void init();
+	void command(int32_t id);
+	void draw_titles();
+	void draw_cities();
+	void draw_row(City* city, int32_t row);
+	void draw_total();
+	void draw_buildings();
+	void draw_map(bool redraw, int32_t x, int32_t y);
+	void left_up(int32_t x, int32_t y);
+	void scrolled(int32_t which, int32_t position);
+	void select_city(City* city);
+	void wheel(int32_t delta, int32_t x, int32_t y);
+	void double_click(int32_t x, int32_t y);
+	void list_cities();
+	void header_click(int32_t x, int32_t y, bool shift);
+	void sort();
+	// The words' tests (culture_advisor_advice).
+	bool opinion_advice();
+	bool wonder_advice();
+	bool improvement_advice();
+	void destruct();
+	// The screen made ready for a new game.
+	void reset_for_game();
 };
 
 bool culture_date_after(Date* self, Date* other);
@@ -94,39 +118,8 @@ bool date_before(Date* self, Date* other);
 // Splits a city's per-turn culture into wonders, buildings, and other income; any output may be null.
 void culture_city_points(Culture* self, City* city, int32_t* wonders, int32_t* buildings, int32_t* rest);
 
-void culture_advisor_init(Form* self);
-void culture_advisor_command(Form* self, int32_t id);
-
-void culture_advisor_paint(Form* self);
-void culture_advisor_draw_titles(Form* self);
-void culture_advisor_draw_cities(Form* self);
-void culture_advisor_draw_row(Form* self, City* city, int32_t row);
-void culture_advisor_draw_total(Form* self);
-void culture_advisor_draw_buildings(Form* self);
-void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y);
-
-void culture_advisor_left_up(Form* self, int32_t x, int32_t y);
-void culture_advisor_scrolled(Form* self, int32_t which, int32_t position);
-void culture_advisor_select_city(Form* self, City* city);
-void culture_advisor_right_up(Form* self, int32_t x, int32_t y);
-bool culture_advisor_release(Form* self);
-void culture_advisor_mouse_move(Form* self, int32_t x, int32_t y);
-void culture_advisor_wheel(Form* self, int32_t delta, int32_t x, int32_t y);
-void culture_advisor_double_click(Form* self, int32_t x, int32_t y);
-void culture_advisor_list_cities(Form* self);
-void culture_advisor_header_click(Form* self, int32_t x, int32_t y, bool shift);
-void culture_advisor_sort(Form* self);
-
-int32_t culture_advisor_kind(Form* self);
-uint8_t culture_advisor_keeps_art(Form* self);
 char* culture_compare_text(void* self, int32_t mine, int32_t theirs);
-bool culture_advisor_opinion_advice(CultureAdvisor* self);
-bool culture_advisor_wonder_advice(CultureAdvisor* self);
-bool culture_advisor_improvement_advice(CultureAdvisor* self);
 Form* culture_advisor_construct(Form* self);
-void culture_advisor_destruct(Form* self);
-Form* culture_advisor_delete(Form* self, int32_t flags);
-Form* culture_advisor_delete_from_surface(Surface* surface, int32_t flags);
 
 } // namespace civ3::ui
 

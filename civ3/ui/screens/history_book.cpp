@@ -168,7 +168,10 @@ template <class F> void rank_page(HistoryBook* self, char** lines, F value_of) {
 
 } // namespace
 
-int32_t history_book_load_art(HistoryBook* self) {
+} // namespace civ3::ui
+
+int32_t civ3::HistoryBook::load_art() {
+	HistoryBook* self = this;
 
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
@@ -176,7 +179,7 @@ int32_t history_book_load_art(HistoryBook* self) {
 	TextReader* reader = &reader_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
-	civ3::engine::text_reader_init(reader, line_size);
+	civ3::engine::text_reader_init(reader, ui::line_size);
 	Scenario* scenario = &civ3::the_scenario();
 	char* const text = scenario->resolve(::source_literals::str_great_books_path.ptr(), true);
 	const auto finish = [&](int32_t result) {
@@ -192,14 +195,14 @@ int32_t history_book_load_art(HistoryBook* self) {
 		if (!open(::source_literals::str_historian.ptr())) return finish(3);
 		for (uint32_t k = 0; k < HistoryBook::historian_count; ++k) ::civ3::ui::take_line(reader, self->historians[k].text, false);
 		if (!open(::source_literals::str_book_title.ptr())) {
-			free_texts(HistoryBook::historian_count, historian);
-			free_texts(HistoryBook::title_count, title);
+			ui::free_texts(HistoryBook::historian_count, historian);
+			ui::free_texts(HistoryBook::title_count, title);
 			return finish(3);
 		}
 		for (uint32_t k = 0; k < HistoryBook::title_count; ++k) ::civ3::ui::take_line(reader, self->titles[k].text, false);
 		if (!open(::source_literals::str_history_rank.ptr())) {
-			free_texts(HistoryBook::historian_count, historian);
-			free_texts(HistoryBook::title_count, title);
+			ui::free_texts(HistoryBook::historian_count, historian);
+			ui::free_texts(HistoryBook::title_count, title);
 			return finish(3);
 		}
 		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) ::civ3::ui::take_line(reader, self->ranks[k], true);
@@ -209,13 +212,14 @@ int32_t history_book_load_art(HistoryBook* self) {
 	if (!crt::same_ignoring_case(art, self->picture_path.ptr())) {
 		self->picture_path.assign(cstr::view(art));
 		civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
-		civ3::engine::sprite_from_surface(&self->picture, surface, picture_x, picture_y, picture_width, picture_height, 1, 1);
+		civ3::engine::sprite_from_surface(&self->picture, surface, ui::picture_x, ui::picture_y, ui::picture_width, ui::picture_height, 1, 1);
 		civ3::engine::surface_release(surface);
 	}
 	return finish(0);
 }
 
-int32_t history_book_years(HistoryBook* self) {
+int32_t civ3::HistoryBook::years() {
+	HistoryBook* self = this;
 	Date now_storage;
 	Date* now = &now_storage;
 	const int32_t turn = the_game().turn;
@@ -226,12 +230,14 @@ int32_t history_book_years(HistoryBook* self) {
 	return years;
 }
 
-void history_book_turn(HistoryBook* self, int32_t era) {
-	if (era < 2 && history_book_years(self) >= 1000) history_book_show(self);
-	if (era >= 2 && history_book_years(self) >= 500) history_book_show(self);
+void civ3::HistoryBook::turn(int32_t era) {
+	HistoryBook* self = this;
+	if (era < 2 && self->years() >= 1000) self->show();
+	if (era >= 2 && self->years() >= 500) self->show();
 }
 
-void history_book_start(HistoryBook* self) {
+void civ3::HistoryBook::start() {
+	HistoryBook* self = this;
 	Date date_storage;
 	Date* date = &date_storage;
 	const int32_t turn = the_game().turn;
@@ -241,42 +247,43 @@ void history_book_start(HistoryBook* self) {
 	civ3::engine::dataio_destruct(date);
 }
 
-int32_t history_book_show(HistoryBook* self) {
+int32_t civ3::HistoryBook::show() {
+	HistoryBook* self = this;
 	char* lines_storage[HistoryBook::rank_count]{};
 	const auto lines = lines_storage;
 	if (!(self->started & 1)) return 4;
-	const int32_t historian = draw_entry(self, false, HistoryBook::historian_count);
-	const int32_t title = draw_entry(self, true, HistoryBook::title_count);
-	civ3::engine::text_param_string(0, self->historians[historian].text, none, none);
-	civ3::engine::text_param_string(1, self->titles[title].text, none, none);
+	const int32_t historian = ui::draw_entry(self, false, HistoryBook::historian_count);
+	const int32_t title = ui::draw_entry(self, true, HistoryBook::title_count);
+	civ3::engine::text_param_string(0, self->historians[historian].text, ui::none, ui::none);
+	civ3::engine::text_param_string(1, self->titles[title].text, ui::none, ui::none);
 	switch (title) {
-	case 0: history_book_rank_wealth(self, lines); break;
-	case 1: history_book_rank_power(self, lines); break;
-	case 2: history_book_rank_techs(self, lines); break;
-	case 3: history_book_rank_happiness(self, lines); break;
-	case 4: history_book_rank_cities(self, lines); break;
+	case 0: self->rank_wealth(lines); break;
+	case 1: self->rank_power(lines); break;
+	case 2: self->rank_techs(lines); break;
+	case 3: self->rank_happiness(lines); break;
+	case 4: self->rank_cities(lines); break;
 	default: break;
 	}
 	int32_t shown = 0;
-	for (; shown < ranked(); ++shown)
+	for (; shown < ui::ranked(); ++shown)
 		if (char* const text = lines[shown])
-			civ3::engine::text_param_string(static_cast<uint32_t>(shown + 2), text, none, none);
+			civ3::engine::text_param_string(static_cast<uint32_t>(shown + 2), text, ui::none, ui::none);
 	Popup* popup = self;
 	char* const script =
 	    civ3::the_scenario().resolve(::source_literals::str_great_books_script.ptr(), true);
-	popup_form_set_text(popup, static_cast<const char*>(script), ::source_literals::str_great_history_book.ptr(), -1, nullptr, 0u, nullptr);
+	popup->form_set_text(static_cast<const char*>(script), ::source_literals::str_great_history_book.ptr(), -1, nullptr, 0u, nullptr);
 	// The script's lines of the ranks past those shown dropped: its text's
 	// ten lines after the title and the book's are the eight ranks', from
 	// the line of the first one not shown. Where the text has fewer lines,
 	// the cursor stays where it was.
 	NameList* texts = &popup->texts;
-	name_list_seek(texts, shown + 2);
+	texts->seek(shown + 2);
 	for (int32_t k = 8 - shown; k > 0; --k)
-		if (texts->first) remove_line(texts);
+		if (texts->first) ui::remove_line(texts);
 	popup->picture = &self->picture;
 	popup->title_indent = self->picture.width;
-	popup_show(popup, 0, 0);
-	history_book_free_lines(self, lines);
+	popup->show(0, 0);
+	self->free_lines(lines);
 	Date date_storage;
 	Date* date = &date_storage;
 	civ3::game::date_construct_turn(date, static_cast<uint32_t>(the_game().turn));
@@ -285,7 +292,9 @@ int32_t history_book_show(HistoryBook* self) {
 	return 0;
 }
 
-void history_book_free_lines(HistoryBook*, char** lines) { free_texts(HistoryBook::rank_count, [&](uint32_t k) -> char*& { return lines[static_cast<int32_t>(k)]; }); }
+void civ3::HistoryBook::free_lines(char** lines) { ui::free_texts(HistoryBook::rank_count, [&](uint32_t k) -> char*& { return lines[static_cast<int32_t>(k)]; }); }
+
+namespace civ3::ui {
 
 int32_t history_book_compare_ranks(const void* first, const void* second) {
 	const auto* a = static_cast<const HistoryRank*>(first);
@@ -294,21 +303,30 @@ int32_t history_book_compare_ranks(const void* first, const void* second) {
 	return a->value < b->value ? 1 : 0;
 }
 
-void history_book_rank_wealth(HistoryBook* self, char** lines) {
-	rank_page(self, lines, [](Player* p) { return static_cast<int32_t>(static_cast<uint32_t>(p->gold_rest) + static_cast<uint32_t>(p->gold_key)); });
-}
-void history_book_rank_power(HistoryBook* self, char** lines) {
-	rank_page(self, lines, [](Player* p) { return int32_t{p->unknown_24}; });
-}
-void history_book_rank_techs(HistoryBook* self, char** lines) {
-	rank_page(self, lines, [](Player* p) { return int32_t{p->tech_count}; });
-}
-void history_book_rank_happiness(HistoryBook* self, char** lines) {
-	rank_page(self, lines, [&](Player* p) { return p->happiness(); });
-}
-void history_book_rank_cities(HistoryBook* self, char** lines) {
-	rank_page(self, lines, [](Player* p) { return int32_t{p->city_count}; });
+} // namespace civ3::ui
+
+void civ3::HistoryBook::rank_wealth(char** lines) {
+	HistoryBook* self = this;
+	ui::rank_page(self, lines, [](Player* p) { return static_cast<int32_t>(static_cast<uint32_t>(p->gold_rest) + static_cast<uint32_t>(p->gold_key)); });
 }
 
-} // namespace civ3::ui
+void civ3::HistoryBook::rank_power(char** lines) {
+	HistoryBook* self = this;
+	ui::rank_page(self, lines, [](Player* p) { return int32_t{p->unknown_24}; });
+}
+
+void civ3::HistoryBook::rank_techs(char** lines) {
+	HistoryBook* self = this;
+	ui::rank_page(self, lines, [](Player* p) { return int32_t{p->tech_count}; });
+}
+
+void civ3::HistoryBook::rank_happiness(char** lines) {
+	HistoryBook* self = this;
+	ui::rank_page(self, lines, [&](Player* p) { return p->happiness(); });
+}
+
+void civ3::HistoryBook::rank_cities(char** lines) {
+	HistoryBook* self = this;
+	ui::rank_page(self, lines, [](Player* p) { return int32_t{p->city_count}; });
+}
 

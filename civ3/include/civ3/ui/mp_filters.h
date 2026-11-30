@@ -56,6 +56,43 @@ struct MpFilters : Form {
 	// three, StateFilters' three and RulesFilters' seven.
 	static constexpr uint32_t boxes_count = 15;
 	static constexpr uint32_t players_first = 0, types_first = 2, states_first = 5, rules_first = 8;
+
+	// The destructor (0x0047b680): its vtables, its picker's, its buttons'
+	// (inlined), its background's and its form's.
+	void destruct();
+	// The background read (0x0047b780), from the scenario's art or the game's.
+	void load_background();
+	// The set-up (0x0047b850): its window, centred on the screen over the main
+	// screen; the boxes' places, their checks from the filters' globals and none
+	// under the pointer; the ping's picker's choices, emptied first; the OK and
+	// Cancel buttons.
+	void setup();
+	// The screen run (0x0047beb0): read, set up, opened with the ping chosen,
+	// the popups closed, its modal loop, and the background let go.
+	void run_screen();
+	// The choices kept (0x0047d580): the boxes' checks as the ini's keys and the
+	// filters' globals, and the ping.
+	void apply();
+	// Its title and headings (0x0047bf90), and its buttons drawn.
+	void draw_headings();
+	// Its boxes (0x0047c280), each checked, unchecked or under the pointer,
+	// with its label.
+	void draw_boxes();
+	// The pointer's move (slot 0x6c): the box under it, drawn with a sound
+	// where it changes. The box of TypeFilters' first bit is never drawn and
+	// takes the pointer without a change.
+	void on_mouse_move(int32_t x, int32_t y);
+	// A click (slot 0x74): the box under it checked or unchecked, with a click
+	// and the screen drawn.
+	void on_left_click(int32_t x, int32_t y);
+	// A key (slot 0x8c): ESC ends the screen, RETURN keeps the choices and ends
+	// it. 1.
+	int32_t on_key(int32_t unused, int32_t key);
+	// A button's press (slot 0xd4): OK (0) keeps the choices and Cancel (1)
+	// does not; either ends the screen, with the sound of its button.
+	void on_button(int32_t id);
+	// A poll (slot 0x118): the GameSpy peer's think, where there is one. 1.
+	int32_t poll();
 };
 
 namespace ui {
@@ -65,55 +102,12 @@ namespace ui {
 // static constructor (0x0047b5a0) constructs the global with it and gives
 // atexit its destructor (0x0047b770).
 MpFilters* mp_filters_construct(MpFilters* self);
-// The destructor (0x0047b680): its vtables, its picker's, its buttons'
-// (inlined), its background's and its form's.
-void mp_filters_destruct(MpFilters* self);
-// The background read (0x0047b780), from the scenario's art or the game's.
-void mp_filters_load_background(MpFilters* self);
-// The set-up (0x0047b850): its window, centred on the screen over the main
-// screen; the boxes' places, their checks from the filters' globals and none
-// under the pointer; the ping's picker's choices, emptied first; the OK and
-// Cancel buttons.
-void mp_filters_setup(MpFilters* self);
-// The screen run (0x0047beb0): read, set up, opened with the ping chosen,
-// the popups closed, its modal loop, and the background let go.
-void mp_filters_run(MpFilters* self);
-// The choices kept (0x0047d580): the boxes' checks as the ini's keys and the
-// filters' globals, and the ping.
-void mp_filters_apply(MpFilters* self);
 
-// The screen drawn (slot 0x58): the background, the headings and the boxes.
-void mp_filters_draw(MpFilters* self);
-// Its title and headings (0x0047bf90), and its buttons drawn.
-void mp_filters_draw_headings(MpFilters* self);
-// Its boxes (0x0047c280), each checked, unchecked or under the pointer,
-// with its label.
-void mp_filters_draw_boxes(MpFilters* self);
-// The pointer's move (slot 0x6c): the box under it, drawn with a sound
-// where it changes. The box of TypeFilters' first bit is never drawn and
-// takes the pointer without a change.
-void mp_filters_on_mouse_move(MpFilters* self, int32_t x, int32_t y);
-// A click (slot 0x74): the box under it checked or unchecked, with a click
-// and the screen drawn.
-void mp_filters_on_left_click(MpFilters* self, int32_t x, int32_t y);
-// A key (slot 0x8c): ESC ends the screen, RETURN keeps the choices and ends
-// it. 1.
-int32_t mp_filters_on_key(MpFilters* self, int32_t unused, int32_t key);
-// A button's press (slot 0xd4): OK (0) keeps the choices and Cancel (1)
-// does not; either ends the screen, with the sound of its button.
-void mp_filters_on_button(MpFilters* self, int32_t id);
 // The ping's picker's choice (its vtable's slot 8), with the sound of a
 // pick: the choice kept as the ping where it changed. It reads the global's
 // picker and ping, not its `this`, as the original does. The choice.
 int32_t mp_filters_ping_chosen(Picker* self);
-// A poll (slot 0x118): the GameSpy peer's think, where there is one. 1.
-int32_t mp_filters_poll(MpFilters* self);
 
-// The deleting destructor (its vtable's slot 0): the destructor, and the
-// memory freed where `flags` has 1. Its `this`. The same from its surface's
-// vtable (0x00666cc8, slot 0xc), the object 0x274 before the surface.
-MpFilters* mp_filters_delete(MpFilters* self, int32_t flags);
-MpFilters* mp_filters_delete_from_surface(Surface* surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

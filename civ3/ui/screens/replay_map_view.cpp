@@ -79,19 +79,24 @@ void blend_tile(MapView* self, int32_t tx, int32_t ty, uint32_t colour, bool thr
 
 } // namespace
 
-void replay_paint_tile_territory(MapView* self, int32_t tx, int32_t ty, uint32_t colour) {
-	blend_tile(self, tx, ty, colour, true);
+} // namespace civ3::ui
+
+void civ3::MapView::paint_tile_territory(int32_t tx, int32_t ty, uint32_t colour) {
+	MapView* self = this;
+	ui::blend_tile(self, tx, ty, colour, true);
 }
 
-void replay_clear_tile_territory(MapView* self, int32_t tx, int32_t ty) {
-	blend_tile(self, tx, ty, grey, false);
+void civ3::MapView::clear_tile_territory(int32_t tx, int32_t ty) {
+	MapView* self = this;
+	ui::blend_tile(self, tx, ty, ui::grey, false);
 }
 
-void replay_mark_razed_city(MapView* self, int32_t tx, int32_t ty, uint32_t) {
+void civ3::MapView::mark_razed_city(int32_t tx, int32_t ty, uint32_t) {
+	MapView* self = this;
 	int32_t r = self->tile_pixels >> 2;
 	if (r < 1) r = 1;
 	else if (r > 4) r = 4;
-	MapViewTile* tile = record(self, tx, ty);
+	MapViewTile* tile = ui::record(self, tx, ty);
 	if (!tile) return;
 	const int32_t width = self->width, height = self->height;
 	Map* map = &the_map();
@@ -107,11 +112,11 @@ void replay_mark_razed_city(MapView* self, int32_t tx, int32_t ty, uint32_t) {
 	const int32_t left = (self->tile_pixels >> 2) - r + px, top = (self->tile_pixels >> 4) - r + py;
 	Surface* territory = &self->territory;
 	const auto surface_width = [&] {
-		JglSurface* jgl = jgl_of(territory);
+		JglSurface* jgl = ui::jgl_of(territory);
 		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
-		JglSurface* jgl = jgl_of(territory);
+		JglSurface* jgl = ui::jgl_of(territory);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	// The original's loops count up its arguments, the tile's place, to
@@ -122,14 +127,12 @@ void replay_mark_razed_city(MapView* self, int32_t tx, int32_t ty, uint32_t) {
 		for (; tx <= (self->tile_pixels >> 2) + px + r; ++tx) {
 			if (left <= 0 || top <= 0) continue;
 			if (left >= surface_width() || top >= surface_height()) continue;
-			uint16_t* const from = pixel_at(&self->terrain, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
-			uint16_t* const to = pixel_at(territory, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
-			blend(from, to, grey, false);
+			uint16_t* const from = ui::pixel_at(&self->terrain, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
+			uint16_t* const to = ui::pixel_at(territory, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
+			ui::blend(from, to, ui::grey, false);
 		}
 	if (self->shown != territory) return;
 	const int32_t side = 2 * r + 1;
 	engine::surface_copy_same_area(&self->territory, &self->drawn, static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
-
-} // namespace civ3::ui
 

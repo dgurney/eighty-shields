@@ -88,15 +88,15 @@ void set_temp(uint32_t offset) {
 // clear: its body, called as C++ rather than through the guest, which makes
 // the same calls of the list's slot 4 and its items' and nodes' deleting
 // destructors as the inlined code.
-void clear_rows_inline(NameList* rows) { name_list_clear(rows); }
+void clear_rows_inline(NameList* rows) { rows->clear_names(); }
 
 // The log's first turn shown again, its events emptied, inlined or by the
 // clear's call, and the list's selection, top row and lines none.
 void restart(B* self, bool inline_clear) {
-	self->turn = the_replay()->first_turn_caught_up(&self->view);
+	self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
 	NameList* rows = &self->events.base()->rows;
 	if (inline_clear) clear_rows_inline(rows);
-	else name_list_clear(rows);
+	else rows->clear_names();
 	self->events.base()->selected = 0;
 	self->events.top = 0;
 	self->events.lines = 0;
@@ -115,44 +115,50 @@ int32_t turn_number(B* self) { return self->turn->turn; }
 // The log's last turn's number, which the original asks before it reads the
 // turn shown's (0x0058d46a, 0x0058d4a7, 0x0058dcd8, 0x0058dd15): its catch-up
 // adds turns after the last, but changes none of the turns before.
-int32_t last_turn() { return the_replay()->last_turn_number(); }
+int32_t last_turn() { return ui::the_replay()->last_turn_number(); }
 
 } // namespace
 
-void replay_screen_destruct(B* self) {
+} // namespace civ3::ui
+
+void civ3::ReplayScreen::destruct() {
+	ReplayScreen* self = this;
 	new (self) civ3::ReplayScreen;
-	map_view_destruct(&self->view);
+	self->view.destruct();
 	// The check box's and the list box's destructors, inlined: their own
 	// part's, then their list part's and their form's.
 	CheckBox* box = &self->locate;
 	civ3::ui::check_box_destruct(box->fixed_form());
 	civ3::ui::list_part_destruct(box->fixed_part());
 	engine::form_destruct(box->fixed_form());
-	button_destruct(&self->exit);
+	ui::button_destruct(&self->exit);
 	ListBox* events = &self->events;
-	list_box_destruct(events->window());
+	ui::list_box_destruct(events->window());
 	civ3::ui::list_part_destruct(events->base());
 	engine::form_destruct(events->window());
-	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(&self->picker));
-	destruct_sprite(&self->progress);
+	static_cast<civ3::Picker*>(&self->picker)->destruct();
+	ui::destruct_sprite(&self->progress);
 	for (uint32_t k = 5; k-- > 0;)
 		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, &engine::sprite_destruct);
-	destruct_sprite(&self->background);
+	ui::destruct_sprite(&self->background);
 	engine::form_destruct(self);
 }
 
-B* replay_screen_delete(B* self, uint32_t flags) {
-	replay_screen_destruct(self);
+void civ3::ReplayScreen::delete_instance(uint32_t a0) {
+	ReplayScreen* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-B* replay_screen_surface_delete(Surface* surface, uint32_t flags) {
-	return replay_screen_delete(reinterpret_cast<B*>(Form::from_surface(surface)), flags);
+void civ3::ReplayScreen::delete_owned(uint32_t a0) {
+	civ3::Surface* surface = static_cast<civ3::Surface*>(this);
+	reinterpret_cast<ReplayScreen*>(Form::from_surface(surface))->ReplayScreen::delete_instance(a0);
 }
 
-void replay_screen_show(B* self) {
-	replay_screen_set_up(self);
+void civ3::ReplayScreen::show() {
+	ReplayScreen* self = this;
+	self->set_up();
 	const auto rect = [&](uint32_t k, int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		UiRect* r = &self->rects[static_cast<int32_t>(k)];
 		r->left = left;
@@ -160,20 +166,21 @@ void replay_screen_show(B* self) {
 		r->right = right;
 		r->bottom = bottom;
 	};
-	rect(B::back_rect, 0x180, 0x188, 0x1b4, 0x1a5);
-	rect(B::stop_rect, 0x1cc, 0x188, 0x1f7, 0x1a5);
-	rect(B::play_rect, 0x204, 0x188, 0x230, 0x1a5);
-	rect(B::forward_rect, 0x25a, 0x188, 0x290, 0x1a5);
-	rect(B::rewind_rect, 0x127, 0x188, 0x164, 0x1a5);
-	rect(B::map_rect, 0x127, 0x8e, 0x2d1, 0x158);
-	sound(sound_open);
-	window_open(static_cast<Window*>(self), 0u);
+	rect(ui::B::back_rect, 0x180, 0x188, 0x1b4, 0x1a5);
+	rect(ui::B::stop_rect, 0x1cc, 0x188, 0x1f7, 0x1a5);
+	rect(ui::B::play_rect, 0x204, 0x188, 0x230, 0x1a5);
+	rect(ui::B::forward_rect, 0x25a, 0x188, 0x290, 0x1a5);
+	rect(ui::B::rewind_rect, 0x127, 0x188, 0x164, 0x1a5);
+	rect(ui::B::map_rect, 0x127, 0x8e, 0x2d1, 0x158);
+	ui::sound(ui::sound_open);
+	ui::window_open(static_cast<Window*>(self), 0u);
 	static_cast<::civ3::Window*>(&self->exit)->open(0);
-	close_popups(false);
+	ui::close_popups(false);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 }
 
-void replay_screen_set_up(B* self) {
+void civ3::ReplayScreen::set_up() {
+	ReplayScreen* self = this;
 	// Its local surface, which the pictures are read into, at the
 	// original's place below its exception registration.
 	Surface surface_storage{};
@@ -183,8 +190,8 @@ void replay_screen_set_up(B* self) {
 	self->left = left;
 	const int32_t top = (civ3::the_scenario().screen_height - 0x300) / 2;
 	self->top = top;
-	self->hovered = B::none;
-	self->tipped = B::none;
+	self->hovered = ui::B::none;
+	self->tipped = ui::B::none;
 	self->drawn = 0;
 	self->closing = 0;
 	engine::window_create(self, left, top, 0x400, 0x300, nullptr, 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
@@ -203,11 +210,11 @@ void replay_screen_set_up(B* self) {
 	// a row each, 0x1e apart.
 	read(::source_literals::str_replay_nav.ptr());
 	for (int32_t y = 1, row = 0; y < 0x5b; y += 0x1e, ++row) {
-		cut(&self->buttons[static_cast<int32_t>(B::back_pictures + static_cast<uint32_t>(row))], 1, y, 0x34, 0x1d);
-		cut(&self->buttons[static_cast<int32_t>(B::play_pictures + static_cast<uint32_t>(row))], 0x36, y, 0x2c, 0x1d);
-		cut(&self->buttons[static_cast<int32_t>(B::stop_pictures + static_cast<uint32_t>(row))], 0x63, y, 0x2b, 0x1d);
-		cut(&self->buttons[static_cast<int32_t>(B::forward_pictures + static_cast<uint32_t>(row))], 0x8f, y, 0x36, 0x1d);
-		cut(&self->buttons[static_cast<int32_t>(B::rewind_pictures + static_cast<uint32_t>(row))], 0xc6, y, 0x3d, 0x1d);
+		cut(&self->buttons[static_cast<int32_t>(ui::B::back_pictures + static_cast<uint32_t>(row))], 1, y, 0x34, 0x1d);
+		cut(&self->buttons[static_cast<int32_t>(ui::B::play_pictures + static_cast<uint32_t>(row))], 0x36, y, 0x2c, 0x1d);
+		cut(&self->buttons[static_cast<int32_t>(ui::B::stop_pictures + static_cast<uint32_t>(row))], 0x63, y, 0x2b, 0x1d);
+		cut(&self->buttons[static_cast<int32_t>(ui::B::forward_pictures + static_cast<uint32_t>(row))], 0x8f, y, 0x36, 0x1d);
+		cut(&self->buttons[static_cast<int32_t>(ui::B::rewind_pictures + static_cast<uint32_t>(row))], 0xc6, y, 0x3d, 0x1d);
 	}
 	// The progress bar's, the whole of its file.
 	read(::source_literals::str_replay_progressbar.ptr());
@@ -220,7 +227,7 @@ void replay_screen_set_up(B* self) {
 	engine::surface_release(surface);
 	// The buttons' rectangles (rect_set's right and bottom, the left and top
 	// plus the size) and the map view's.
-	UiRect* back = &self->rects[B::back_rect];
+	UiRect* back = &self->rects[ui::B::back_rect];
 	back->left = 0x180;
 	back->top = 0x188;
 	back->right = 0x1b4;
@@ -228,58 +235,58 @@ void replay_screen_set_up(B* self) {
 	const auto set = [&](uint32_t k, int32_t x, int32_t y, int32_t w, int32_t h) {
 		engine::rect_set(&self->rects[static_cast<int32_t>(k)], static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 	};
-	set(B::stop_rect, 0x1cc, 0x188, 0x2b, 0x1d);
-	set(B::play_rect, 0x204, 0x188, 0x2c, 0x1d);
-	set(B::forward_rect, 0x25a, 0x188, 0x36, 0x1d);
-	set(B::rewind_rect, 0x127, 0x188, 0x3d, 0x1d);
-	set(B::map_rect, 0x127, 0x8e, 0x1aa, 0xca);
-	map_view_lay_out(&self->view, 0x1aa, 0xca, uint8_t{0});
+	set(ui::B::stop_rect, 0x1cc, 0x188, 0x2b, 0x1d);
+	set(ui::B::play_rect, 0x204, 0x188, 0x2c, 0x1d);
+	set(ui::B::forward_rect, 0x25a, 0x188, 0x36, 0x1d);
+	set(ui::B::rewind_rect, 0x127, 0x188, 0x3d, 0x1d);
+	set(ui::B::map_rect, 0x127, 0x8e, 0x1aa, 0xca);
+	self->view.lay_out(0x1aa, 0xca, uint8_t{0});
 	self->playing = 0;
 	self->stepped_at = 0;
-	self->turn = the_replay()->first_turn_caught_up(&self->view);
-	victory_status_set_up(&the_victory_status(), true);
+	self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
+	the_victory_status().set_up(true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	Picker* picker = self->the_picker();
 	ListBox* drop = static_cast<ListBox*>(picker->drop());
-	name_list_clear(&drop->base()->rows);
+	drop->base()->rows.clear_names();
 	drop->base()->selected = 0;
 	drop->top = 0;
 	drop->lines = 0;
 	// The histograph's measures, by their ids: the victory points only
 	// under the rules that count them.
 	const auto measure = [&](uint32_t offset, int32_t id) {
-		set_temp(offset);
-		picker_add(picker, temp_str().ptr(), id);
+		ui::set_temp(offset);
+		picker->add(temp_str().ptr(), id);
 	};
 	measure(labels::power, 1);
 	measure(labels::score, 2);
 	measure(labels::culture, 3);
-	if (the_game().flags & victory_point_rules) measure(labels::victory_points, 4);
-	picker_create(picker, 0x182, 0x1b6, 0x64, 0x5a, self, 0);
-	civ3::ui::picker_select(picker, the_victory_status().page);
+	if (the_game().flags & ui::victory_point_rules) measure(labels::victory_points, 4);
+	picker->create(0x182, 0x1b6, 0x64, 0x5a, self, 0);
+	picker->select(the_victory_status().page);
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(static_cast<int32_t>(size), 0); };
 	DrawingFont* no_font{0};
 	engine::surface_set_font(&picker->field, font(0xc), no_font, no_font, no_font);
-	civ3::ui::picker_reset(picker);
+	picker->reset();
 	self->rows = 0;
 	engine::tooltip_hide();
 	engine::sprite_draw(&self->background, self, 0, 0, nullptr);
 	// The location check box, checked, of no text: "Show event location"
 	// is drawn beside it (replay_screen_draw).
 	CheckBox* box = &self->locate;
-	civ3::ui::check_box_reset(box);
+	box->reset_control();
 	civ3::ui::list_part_set_bounds(box->base(), 0x217, 0x1b6, 0x10, 0x10, 0);
-	civ3::ui::check_box_set_text(box, ::civ3::source_literals::str_none.ptr(), 0, 1);
+	box->set_text(::civ3::source_literals::str_none.ptr(), 0, 1);
 	box->base()->attach_to(self, 0x217, 0x1b6, 0x1000120);
 	static_cast<::civ3::Window*>(box->window())->open(0);
-	civ3::ui::check_box_set_checked(box, 1);
+	box->set_checked(1);
 	static_cast<::civ3::Window*>(box->window())->refresh();
-	box->window()->event_hooks[3] = &interface_sounds()[static_cast<int32_t>(check_box_sound)];
+	box->window()->event_hooks[3] = &interface_sounds()[static_cast<int32_t>(ui::check_box_sound)];
 	// The event list: rows of 0x14, black, the chosen row's fill a light
 	// yellow (RGB555's: the original asks jgl's IsRGB565, slot 0xb4, before
 	// each colour, which answers 0, jgl/include/jgl/surface.h).
 	ListBox* events = &self->events;
-	civ3::ui::list_box_clear(events);
+	events->clear();
 	civ3::ui::list_part_set_bounds(events->base(), 0x212, 0x1d4, 0x140, 0xd0, 0);
 	events->selecting = 1;
 	events->base()->unknown_4c = 0x14;
@@ -306,34 +313,35 @@ void replay_screen_set_up(B* self) {
 	engine::opengl_set_line_width(&the_line_renderer(), 3);
 	// The Exit button, the advisors' close button's pictures.
 	Button* exit = &self->exit;
-	civ3::ui::button_create(exit, nullptr, 0, 0x3b8, 0x2ce, 0x48, 0x30, self, 0);
+	exit->create_button(nullptr, 0, 0x3b8, 0x2ce, 0x48, 0x30, self, 0);
 	for (uint32_t k = 0; k < 3; ++k) exit->images[k] = &advisor_close_sprites()[k];
-	set_temp(labels::exit_word);
-	civ3::ui::button_set_tooltip(exit, civ3::temp_str().ptr());
+	ui::set_temp(labels::exit_word);
+	exit->set_tooltip(civ3::temp_str().ptr());
 	static_cast<::civ3::Window*>(exit)->close();
 	engine::surface_destruct(surface);
 }
 
-void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
+void civ3::ReplayScreen::move(int32_t x, int32_t y) {
+	ReplayScreen* self = this;
 	// The tip's rectangle, whose address goes to the window's invalidate and
 	// its tip, at the original's place.
 	UiRect tip_storage{};
 	UiRect* tip = &tip_storage;
 	struct Tip {
 		uint32_t rect;
-		B::Place button;
+		ui::B::Place button;
 		uint32_t label;
 	};
 	static constexpr Tip tips[] = {
-	    {B::back_rect, B::back, labels::replay_back},       {B::stop_rect, B::stop, labels::replay_stop},
-	    {B::play_rect, B::play, labels::replay_play},       {B::forward_rect, B::forward, labels::replay_forward},
-	    {B::rewind_rect, B::rewind, labels::replay_rewind},
+	    {ui::B::back_rect, ui::B::back, labels::replay_back},       {ui::B::stop_rect, ui::B::stop, labels::replay_stop},
+	    {ui::B::play_rect, ui::B::play, labels::replay_play},       {ui::B::forward_rect, ui::B::forward, labels::replay_forward},
+	    {ui::B::rewind_rect, ui::B::rewind, labels::replay_rewind},
 	};
 	const auto redraw = [&] {
-		if (!engine::window_shown(static_cast<Window*>(self->popup_form))) refresh(self);
+		if (!engine::window_shown(static_cast<Window*>(self->popup_form))) ui::refresh(self);
 	};
 	for (const Tip& t : tips) {
-		if (!inside(self, t.rect, x, y)) continue;
+		if (!ui::inside(self, t.rect, x, y)) continue;
 		const int32_t was = self->tipped;
 		self->hovered = t.button;
 		if (was == t.button) return;
@@ -352,90 +360,94 @@ void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
 		return;
 	}
 	const int32_t was = self->tipped;
-	self->hovered = B::none;
-	if (was == B::none) return;
-	self->tipped = B::none;
+	self->hovered = ui::B::none;
+	if (was == ui::B::none) return;
+	self->tipped = ui::B::none;
 	redraw();
 	engine::tooltip_hide();
 }
 
-void replay_screen_left_up(B* self, int32_t x, int32_t y) {
+void civ3::ReplayScreen::left_up(int32_t x, int32_t y) {
+	ReplayScreen* self = this;
 	engine::tooltip_hide();
-	civ3::ui::picker_close(static_cast<civ3::Picker*>(&self->picker));
-	Replay* log = the_replay();
+	static_cast<civ3::Picker*>(&self->picker)->close();
+	Replay* log = ui::the_replay();
 	MapView* view = &self->view;
-	if (inside(self, B::back_rect, x, y)) {
+	if (ui::inside(self, ui::B::back_rect, x, y)) {
 		// Back one turn: the turn shown undone, and the turn before it shown
 		// where it was drawn.
 		self->playing = 0;
 		if (!self->turn) {
-			restart(self, false);
-			if (!self->turn) return sound(sound_back);
+			ui::restart(self, false);
+			if (!self->turn) return ui::sound(ui::sound_back);
 		}
-		if (self->popup_open) return sound(sound_back);
+		if (self->popup_open) return ui::sound(ui::sound_back);
 		if (!self->drawn) self->turn = log->previous_turn();
-		replay_undraw_turn(log, view, uint8_t{0});
+		ui::replay_undraw_turn(log, view, uint8_t{0});
 		self->drawn = 0;
-		refresh(self);
-		return sound(sound_back);
+		ui::refresh(self);
+		return ui::sound(ui::sound_back);
 	}
-	if (inside(self, B::stop_rect, x, y)) {
+	if (ui::inside(self, ui::B::stop_rect, x, y)) {
 		self->playing = 0;
-		refresh(self);
-		return sound(sound_stop);
+		ui::refresh(self);
+		return ui::sound(ui::sound_stop);
 	}
-	if (inside(self, B::play_rect, x, y)) {
+	if (ui::inside(self, ui::B::play_rect, x, y)) {
 		self->playing = 1;
 		self->stepped_at = platform::timer::milliseconds();
-		return sound(sound_play);
+		return ui::sound(ui::sound_play);
 	}
-	if (inside(self, B::forward_rect, x, y)) {
+	if (ui::inside(self, ui::B::forward_rect, x, y)) {
 		// Forward one turn: the turn shown drawn, and the next one shown,
 		// up to the log's last.
 		self->playing = 0;
-		if (!self->turn) restart(self, true);
-		const int32_t last = last_turn();
-		if (turn_number(self) <= last && !self->popup_open) {
-			if (!self->drawn) replay_draw_turn(log, view);
+		if (!self->turn) ui::restart(self, true);
+		const int32_t last = ui::last_turn();
+		if (ui::turn_number(self) <= last && !self->popup_open) {
+			if (!self->drawn) ui::replay_draw_turn(log, view);
 			self->drawn = 1;
-			const int32_t now_last = last_turn();
-			if (turn_number(self) < now_last) {
+			const int32_t now_last = ui::last_turn();
+			if (ui::turn_number(self) < now_last) {
 				self->turn = log->next_turn();
 				self->drawn = 0;
 			}
-			refresh(self);
+			ui::refresh(self);
 		}
-		return sound(sound_play);
+		return ui::sound(ui::sound_play);
 	}
-	if (!inside(self, B::rewind_rect, x, y)) return;
+	if (!ui::inside(self, ui::B::rewind_rect, x, y)) return;
 	// Rewind: every turn shown so far undone, back to the first, and the
 	// events emptied.
 	self->playing = 0;
 	while (self->turn) {
 		if (!self->drawn) self->turn = log->previous_turn();
 		self->drawn = 0;
-		replay_undraw_turn(log, view, uint8_t{1});
+		ui::replay_undraw_turn(log, view, uint8_t{1});
 	}
-	restart(self, true);
+	ui::restart(self, true);
 	self->rows = 0;
-	refresh(self);
-	sound(sound_back);
+	ui::refresh(self);
+	ui::sound(ui::sound_back);
 }
 
-uint32_t replay_screen_key(B* self, int32_t, int32_t key) {
-	if (key == key_escape || key == key_return) self->closing = 1;
+uint32_t civ3::ReplayScreen::on_key(int32_t, int32_t key) {
+	ReplayScreen* self = this;
+	if (key == ui::key_escape || key == ui::key_return) self->closing = 1;
 	return 1;
 }
 
-void replay_screen_command(B* self, int32_t id) {
+void civ3::ReplayScreen::command(int32_t id) {
+	ReplayScreen* self = this;
 	if (id == 0) self->closing = 1;
 }
 
-uint32_t replay_screen_tick(B* self) {
-	Replay* log = the_replay();
+uint32_t civ3::ReplayScreen::tick() {
+	ReplayScreen* self = this;
+	Replay* log = ui::the_replay();
 	const auto close = [&] {
 		self->playing = 0;
-		restart(self, true);
+		ui::restart(self, true);
 		static_cast<::civ3::Window*>(self)->end_modal();
 		static_cast<::civ3::Window*>(self)->close();
 	};
@@ -444,32 +456,34 @@ uint32_t replay_screen_tick(B* self) {
 			close();
 			return 1;
 		}
-		if (platform::timer::milliseconds() - self->stepped_at > step_ms) {
+		if (platform::timer::milliseconds() - self->stepped_at > ui::step_ms) {
 			// Play's step: the turn shown drawn and the next one shown, play
 			// stopped at the log's last turn.
 			engine::tooltip_hide();
 			if (!self->turn) {
-				restart(self, true);
-			} else if (const int32_t last = last_turn(); turn_number(self) <= last) {
-				if (!self->drawn) replay_draw_turn(log, &self->view);
+				ui::restart(self, true);
+			} else if (const int32_t last = ui::last_turn(); ui::turn_number(self) <= last) {
+				if (!self->drawn) ui::replay_draw_turn(log, &self->view);
 				else self->playing = 0;
 				self->drawn = 1;
-				const int32_t now_last = last_turn();
-				if (turn_number(self) < now_last) {
+				const int32_t now_last = ui::last_turn();
+				if (ui::turn_number(self) < now_last) {
 					self->turn = log->next_turn();
 					self->drawn = 0;
 				}
 				self->stepped_at = platform::timer::milliseconds();
-				refresh(self);
+				ui::refresh(self);
 			} else {
 				self->playing = 0;
-				refresh(self);
+				ui::refresh(self);
 			}
 		}
 	}
 	if (self->closing) close();
 	return 1;
 }
+
+namespace civ3::ui {
 
 void replay_picker_choose(Picker* self) {
 	game::play_sound_effect(0xf);

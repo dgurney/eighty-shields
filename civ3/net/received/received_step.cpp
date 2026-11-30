@@ -94,7 +94,7 @@ void receive_step(MpObject* self, MessageHead*) {
 		const int32_t by = abandons->player[k];
 		const int32_t owner = city->owner;
 		if (owner == by && player(owner)->city_count > 1)
-			ui::main_screen_abandon_city(&the_main_screen(), id, by);
+			the_main_screen().abandon_city(id, by);
 		abandons->city[k] = -1;
 		abandons->player[k] = -1;
 		abandons->steps[k] = -1;
@@ -161,7 +161,7 @@ void receive_step(MpObject* self, MessageHead*) {
 	}
 	save::autosave();
 	civ3::game::deferred_deletions_flush();
-	ui::main_screen_assemble_units(&the_main_screen());
+	the_main_screen().assemble_units();
 	const int32_t step = self->step;
 	the_mp_object().waiting = 0;
 	self->progress_from = step;
@@ -242,7 +242,7 @@ void world_turn() {
 	world::mark_culture_leaders();
 	if (!civ3::net::is_multiplayer()) {
 		const auto era = [&] { return player(civ3::the_main_screen().screen_player)->era; };
-		ui::history_book_turn(&the_history_book(), era());
+		the_history_book().turn(era());
 	}
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_city_net_update.ptr()));
 	the_trade_net().recompute_city_connections(1);

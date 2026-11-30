@@ -40,6 +40,29 @@ struct GamespyConnecting : Form {
 
 	// The seconds it waits for the connect.
 	static constexpr int32_t timeout = 120;
+
+	// The destructor (0x0053a200): its vtables, its sprites', its button's
+	// (inlined: its vtables, its members' and its base's) and its form's.
+	void destruct();
+	// The set-up (0x0053a2a0): its window, centred on the screen over the main
+	// screen; the cancel button's images from the Civilopedia's description
+	// box, the button "Cancel" below the text; and the clock started, nothing
+	// answered yet.
+	void setup();
+	// The connect run (0x0053a490), from the lobby with the player's `nick`:
+	// the popup set up, the peer's connect started (gamespy_connecting_answer
+	// its callback), and the popup opened and run unless the callback came
+	// already. Whether it connected.
+	uint8_t run_screen(const char* nick);
+	// A key (slot 0x8c): ESC cancels. 1.
+	int32_t on_key(int32_t unused, int32_t key);
+	// A button's press (slot 0xd4): the popup ended, cancelled where it is the
+	// cancel button's (0).
+	void on_button(int32_t id);
+	// A poll (slot 0x118): the peer's think, the seconds counted and drawn
+	// when they change, and the popup closed once the peer is connected or
+	// the time is up. 1.
+	int32_t poll();
 };
 
 namespace ui {
@@ -49,38 +72,9 @@ namespace ui {
 // constructs the global with it and gives atexit its destructor
 // (0x0053a150).
 GamespyConnecting* gamespy_connecting_construct(GamespyConnecting* self);
-// The destructor (0x0053a200): its vtables, its sprites', its button's
-// (inlined: its vtables, its members' and its base's) and its form's.
-void gamespy_connecting_destruct(GamespyConnecting* self);
-// The set-up (0x0053a2a0): its window, centred on the screen over the main
-// screen; the cancel button's images from the Civilopedia's description
-// box, the button "Cancel" below the text; and the clock started, nothing
-// answered yet.
-void gamespy_connecting_setup(GamespyConnecting* self);
-// The connect run (0x0053a490), from the lobby with the player's `nick`:
-// the popup set up, the peer's connect started (gamespy_connecting_answer
-// its callback), and the popup opened and run unless the callback came
-// already. Whether it connected.
-uint8_t gamespy_connecting_run(GamespyConnecting* self, const char* nick);
 // The connect's callback (0x0053a4f0), whose `peer` and `param` it does
 // not read: the answer kept, and the popup closed and its modal loop left.
 void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param);
-
-// The popup drawn (slot 0x58): its frame, its text and the seconds left.
-void gamespy_connecting_draw(GamespyConnecting* self);
-// A key (slot 0x8c): ESC cancels. 1.
-int32_t gamespy_connecting_on_key(GamespyConnecting* self, int32_t unused, int32_t key);
-// A button's press (slot 0xd4): the popup ended, cancelled where it is the
-// cancel button's (0).
-void gamespy_connecting_on_button(GamespyConnecting* self, int32_t id);
-// A poll (slot 0x118): the peer's think, the seconds counted and drawn
-// when they change, and the popup closed once the peer is connected or
-// the time is up. 1.
-int32_t gamespy_connecting_poll(GamespyConnecting* self);
-
-GamespyConnecting* gamespy_connecting_delete(GamespyConnecting* self, uint32_t flags);
-
-GamespyConnecting* gamespy_connecting_base_delete(Surface* base, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

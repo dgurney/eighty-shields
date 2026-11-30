@@ -49,6 +49,53 @@ struct Animator {
 	CIV3_FIELDS(frequency, timers, timer_count, moving, moving_count, messages, message_count, animations, battle_effects, battle_units, map_redraw,
 	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, marker, dirty,
 	            scroll_x, scroll_y, last, now)
+
+	int32_t add_moving(Unit* unit);
+	// 0x004eec40: advance one animation frame and present the dirty rect.
+	void update();
+	// 0x004eea00: clear animations, units, and messages on load.
+	void reset();
+	void end_messages();
+	// 0x004f0640: load Art\Animations\Cursor\Cursor.ini into Animator::marker.
+	void load_cursor();
+	// 0x004f04c0
+	void add_message(MapMessage* m);
+	// 0x004f04f0
+	void end_message(MapMessage* m);
+	// 0x004f05d0: first visible map message intersecting rect, or none.
+	MapMessage* message_over(const int32_t* rect);
+	// 0x004f02c0: remove a finished unit from the moving list.
+	Word drop_unit(Unit* unit);
+	// 0x004eeb60
+	void end_moves();
+	// 0x004eeb20
+	void run();
+	// 0x004f0010: pump animation frames for ms milliseconds.
+	void wait(int32_t ms, uint8_t pump);
+	// 0x004f00f0: play a unit animation to completion (at most 400 frames).
+	void play_unit(Unit* u, int32_t kind, uint8_t pump);
+	// 0x004f0320
+	uint32_t draw_animation(Animation* a, int32_t* rect, int32_t x, int32_t y);
+	// 0x004f0b90: convert map pixel (x, y) to screen coordinates, handling map wrap.
+	void place(int32_t* out_x, int32_t* out_y, int32_t x, int32_t y, uint8_t x_wrap, uint8_t y_wrap);
+	// 0x004f03e0
+	void draw_marker(int32_t x, int32_t y);
+	// 0x004f0780: draw death (or non-death) animations into changed rect.
+	void draw_deaths(int32_t* changed, uint8_t x_wrap, uint8_t y_wrap, uint8_t deaths);
+	// 0x004ef9f0: unlink and destroy a tile effect; returns the next effect or null.
+	TileEffect* remove_animation(TileEffect* effect, uint8_t from_animations);
+	// The animator's start-up (0x004ee9f0): QueryPerformanceFrequency's into
+	// its frequency.
+	void init();
+	// 0x004ef740: remove a unit from timers and battle_units.
+	void forget_unit(Unit* u);
+	// 0x004f08f0
+	void draw_units(int32_t* changed, uint8_t x_wrap, uint8_t y_wrap);
+	// 0x004ef410: rebuild the list of visible animated units.
+	void collect_units();
+	// 0x004efb70: populate v with city, tile-effect, and battle animations to step.
+	void queue_animations(PointerVector* v);
+	void destruct();
 };
 
 } // namespace civ3

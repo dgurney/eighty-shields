@@ -72,8 +72,8 @@ uint32_t civ3::ui::error_message(const char* key, int32_t code) {
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(label_fatal / ::civ3::labels::original_pointer_size)];
 	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
 	civ3::temp_str().assign(cstr::view(text));
-	civ3::ui::popup_add_text(static_cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
-	civ3::ui::popup_show(static_cast<civ3::Popup*>(popup), 0, 0);
+	static_cast<civ3::Popup*>(popup)->add_text(civ3::temp_str().ptr(), false);
+	static_cast<civ3::Popup*>(popup)->show(0, 0);
 	civ3::ui::game_shutdown();
 	civ3::crt::exit(static_cast<uint32_t>(code));
 	return 0;

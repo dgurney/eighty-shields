@@ -33,17 +33,22 @@ biq::Leader* leader(uint32_t k) {
 
 } // namespace
 
+} // namespace civ3::net
+
 // Settings first, then each player's slot and civilization, in the order
 // both received-game paths close their pickers.
-void close_setup_pickers(MpSession* session) {
+void civ3::MpSession::close_setup_pickers() {
+	MpSession* session = this;
 	civ3::MpSession* screen = static_cast<civ3::MpSession*>(session);
 	for (uint32_t i = 0; i < std::size(screen->settings); ++i)
-		ui::picker_close(&screen->settings[i]);
+		screen->settings[i].close();
 	for (uint32_t i = 0; i < mp_player::machines; ++i) {
-		ui::picker_close(&screen->players[i]);
-		ui::picker_close(&screen->civs[i]);
+		screen->players[i].close();
+		screen->civs[i].close();
 	}
 }
+
+namespace civ3::net {
 
 void records_take_leaders() {
 	const int32_t n = civ3::the_scenario().leader_count;
@@ -59,7 +64,10 @@ void records_take_leaders() {
 	}
 }
 
-void session_take_leader_civs(MpSession* self) {
+} // namespace civ3::net
+
+void civ3::MpSession::take_leader_civs() {
+	MpSession* self = this;
 	for (uint32_t k = 1;; ++k) {
 		const int32_t civs = civ3::the_scenario().civilization_count - 1;
 		const int32_t map_civs = civ3::the_map().civ_count;
@@ -69,12 +77,14 @@ void session_take_leader_civs(MpSession* self) {
 		if (kind != mp_player::remote && kind != mp_player::ai && kind != mp_player::person) continue;
 		// The record's leader counts from 1 (0x00493eef: [leaders + 0x6c *
 		// player - 0x14], the civ of the one before).
-		const int32_t civ = leader(static_cast<uint32_t>(r->player) - 1)->civ;
+		const int32_t civ = net::leader(static_cast<uint32_t>(r->player) - 1)->civ;
 		r->civ = civ;
-		civ3::ui::picker_select(&static_cast<civ3::MpSession*>(self)->civs[static_cast<int32_t>(k - 1)], civ);
-		if (r->id == mp_local_id()) self->owes_record[static_cast<int32_t>(k)] = 1;
+		static_cast<civ3::MpSession*>(self)->civs[static_cast<int32_t>(k - 1)].select(civ);
+		if (r->id == net::mp_local_id()) self->owes_record[static_cast<int32_t>(k)] = 1;
 	}
 }
+
+namespace civ3::net {
 
 void setup_take_game_rules() {
 	biq::GameSetup* g = &civ3::the_scenario().game_setup;
@@ -91,7 +101,10 @@ void setup_take_game_rules() {
 	s->gold_for_capture = g->gold_for_capture;
 }
 
-void setup_take_rules_flags(MpSession* self) {
+} // namespace civ3::net
+
+void civ3::MpSession::take_rules_flags() {
+	MpSession* self = this;
 	biq::GameSetup* g = &civ3::the_scenario().game_setup;
 	const bool default_rules = g->use_default_rules != 0;
 	if (!(g->default_victory_conditions && default_rules)) {
@@ -105,12 +118,17 @@ void setup_take_rules_flags(MpSession* self) {
 	if (self->from_save) the_game().flags |= 0x3ffff;
 }
 
+namespace civ3::net {
+
 void setup_take_difficulty() {
 	const int32_t d = leader(static_cast<uint32_t>(civ3::the_scenario().first_human_player))->difficulty;
 	if (d != biq::Leader::default_difficulty) mp_setup::the_mp_setup().difficulty = d;
 }
 
-void records_take_save_players(MpSession* self) {
+} // namespace civ3::net
+
+void civ3::MpSession::take_save_players() {
+	MpSession* self = this;
 	if (!self->from_save) return;
 	bool any = false;
 	const uint32_t bits = the_game().player_bits;
@@ -127,12 +145,17 @@ void records_take_save_players(MpSession* self) {
 	if (any) self->owes_record[mp_player::local_slot()] = 1;
 }
 
+namespace civ3::net {
+
 mp_player::Record* setup_records_copy(SetupRecordsMessage* self, mp_player::Record* out, int32_t k) {
 	std::memmove(civ3::raw_bytes(out), civ3::raw_bytes(&self->records[k]), mp_player::size);
 	return out;
 }
 
-void session_remove_player(MpSession* self, int32_t slot) {
+} // namespace civ3::net
+
+void civ3::MpSession::remove_player(int32_t slot) {
+	MpSession* self = this;
 	const uint32_t k = static_cast<uint32_t>(slot);
 	self->joined[static_cast<int32_t>(k)] = 0;
 	self->joined_at[static_cast<int32_t>(k)] = ~0u;
@@ -140,7 +163,7 @@ void session_remove_player(MpSession* self, int32_t slot) {
 	if (slot < 1) return;
 	if (slot == mp_player::local_slot() && slot != 1) {
 		self->leaving = 1;
-		self->result = kicked;
+		self->result = net::kicked;
 		static_cast<::civ3::Window*>(self)->end_modal();
 	}
 	mp_setup::the_mp_setup().machine_count -= 1;
@@ -152,8 +175,8 @@ void session_remove_player(MpSession* self, int32_t slot) {
 		self->joined[1] = 0;
 		self->joined_at[1] = ~0u;
 		for (uint32_t r = 0; r < mp_player::records; ++r) mp_player::record(r)->reset();
-		game_type_reset(&mp_setup::the_mp_setup(), true);
-		self->result = host_left;
+		net::game_type_reset(&mp_setup::the_mp_setup(), true);
+		self->result = net::host_left;
 		static_cast<::civ3::Window*>(self)->end_modal();
 		return;
 	}
@@ -161,7 +184,8 @@ void session_remove_player(MpSession* self, int32_t slot) {
 	if (!self->leaving) self->redraw = 1;
 }
 
-void session_add_line(MpSession* self, const char* text, uint32_t colour) {
+void civ3::MpSession::add_line(const char* text, uint32_t colour) {
+	MpSession* self = this;
 	// The ring's indices wrap as the original's `% 256` of a signed int.
 	const auto wrap = [](int32_t v) { return v % 0x100; };
 	const uint32_t at = static_cast<uint32_t>(self->last_message);
@@ -188,11 +212,9 @@ void session_add_line(MpSession* self, const char* text, uint32_t colour) {
 	}
 	// The original goes on to drop the first line shown where 0x100 or more
 	// are (0x0049151f), which a count modulo 0x100 never is.
-	ui::scroll_bar_set_range(bar, 0, shown);
-	ui::scroll_bar_set_position(bar, self->messages_scroll);
+	bar->set_range(0, shown);
+	bar->set_position(self->messages_scroll);
 	static_cast<::civ3::Window*>(bar)->open(0);
 	self->redraw = 1;
 }
-
-} // namespace civ3::net
 

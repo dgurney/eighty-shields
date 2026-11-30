@@ -61,16 +61,20 @@ CivilopediaMadeEntry* civilopedia_worker_job_construct(CivilopediaMadeEntry* sel
 	return self;
 }
 
-CivilopediaMadeEntry* civilopedia_worker_job_delete(CivilopediaMadeEntry* self, uint32_t flags) {
-	civilopedia_worker_job_destruct(self);
+} // namespace civ3::ui
+
+civ3::CivilopediaEntry* civ3::CivilopediaWorkerJob::delete_entry(uint32_t flags) {
+	CivilopediaMadeEntry* self = static_cast<civ3::CivilopediaMadeEntry*>(this);
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-void civilopedia_worker_job_destruct(CivilopediaMadeEntry* self) {
+void civ3::CivilopediaWorkerJob::destruct() {
+	CivilopediaMadeEntry* self = this;
 	CivilopediaEntry* e = self;
-	free_texts(e);
-	free_allowed(e);
+	ui::civilopedia_page::free_texts(e);
+	ui::civilopedia_page::free_allowed(e);
 	// Its own record freed, and then once more, by when it is none.
 	if (self->made) {
 		crt::operator_delete(static_cast<void*>(self->record_at));
@@ -82,7 +86,8 @@ void civilopedia_worker_job_destruct(CivilopediaMadeEntry* self) {
 	}
 }
 
-void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
+void civ3::CivilopediaWorkerJob::draw_page() {
+	CivilopediaMadeEntry* self = static_cast<civ3::CivilopediaMadeEntry*>(this);
 	civ3::FixedString<0x104> key_buffer{};
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
@@ -90,13 +95,13 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
-	Page page(depth);
+	ui::civilopedia_page::Page page(depth);
 	CivilopediaEntry* e = self;
 	if (!self->made) self->record_at = &civ3::the_scenario().worker_jobs[e->record];
 	page.head(e, 0x80000200);
 	page.blue_links();
 	page.read_texts(e, reader, key);
-	if (Page::describes(e)) {
+	if (ui::civilopedia_page::Page::describes(e)) {
 		page.paragraphs(e->more_lines, e->more_count);
 		return;
 	}
@@ -104,8 +109,8 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 	bool requires_nothing = true;
 
 	// The tech it requires.
-	page.text_in(page.font(heading_font), page.label(labels::requires_heading), 0x33, 0x1ce);
-	int32_t y = page.baseline(heading_font) + 0x1df;
+	page.text_in(page.font(ui::civilopedia_page::heading_font), page.label(labels::requires_heading), 0x33, 0x1ce);
+	int32_t y = page.baseline(ui::civilopedia_page::heading_font) + 0x1df;
 	page.text(page.label(labels::advances), 0x33, y);
 	if (job->required_tech != -1) {
 		const int32_t place = page.pedia->link(CivilopediaEntry::tech, job->required_tech);
@@ -122,9 +127,9 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 	for (uint32_t k = 0; k < 2; ++k) {
 		const int32_t r = job->required_resources[k];
 		if (r == -1) break;
-		if (resource_place(r) == -1) continue;
+		if (ui::resource_place(r) == -1) continue;
 		requires_nothing = false;
-		page.link_at(resource_place(r), k ? 0x136 : 0xae, y);
+		page.link_at(ui::resource_place(r), k ? 0x136 : 0xae, y);
 	}
 
 	page.plain_blue_links();
@@ -134,18 +139,20 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 	if (requires_nothing) page.cover(4);
 }
 
-void civilopedia_worker_job_link(CivilopediaMadeEntry* self) {
+void civ3::CivilopediaWorkerJob::link_entry() {
+	CivilopediaMadeEntry* self = static_cast<civ3::CivilopediaMadeEntry*>(this);
 	const auto job = [&] { return static_cast<biq::WorkerJob*>(self->record_at); };
-	allow_by(self, CivilopediaEntry::tech, job()->required_tech);
+	ui::civilopedia_page::allow_by(self, CivilopediaEntry::tech, job()->required_tech);
 	for (uint32_t k = 0; k < 2; ++k) {
 		const int32_t r = job()->required_resources[k];
 		if (r == -1) return;
-		if (resource_place(r) == -1) continue;
-		allow(self, resource_place(r));
+		if (ui::resource_place(r) == -1) continue;
+		ui::civilopedia_page::allow(self, ui::resource_place(r));
 	}
 }
 
-void civilopedia_worker_job_picture(CivilopediaMadeEntry* self, int32_t x, int32_t y) {
+void civ3::CivilopediaWorkerJob::draw_picture(int32_t x, int32_t y) {
+	CivilopediaMadeEntry* self = static_cast<civ3::CivilopediaMadeEntry*>(this);
 	// The picture's surface and the sprite cut of it, where the original's
 	// frame has them; the calls go below them.
 	CivilopediaEntry* e = self;
@@ -156,15 +163,16 @@ void civilopedia_worker_job_picture(CivilopediaMadeEntry* self, int32_t x, int32
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(cut));
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
-	cut_whole(picture, cut, e->large_picture[0] ? e->large_picture.ptr() : ::civ3::source_literals::str_concepts_large.ptr());
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+	ui::civilopedia_page::cut_whole(picture, cut, e->large_picture[0] ? e->large_picture.ptr() : ::civ3::source_literals::str_concepts_large.ptr());
+	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(cut));
 	civ3::engine::surface_release(picture);
-	end_sprite(cut);
+	ui::civilopedia_page::end_sprite(cut);
 	civ3::engine::surface_destruct(picture);
 }
 
-void civilopedia_worker_job_icon(CivilopediaMadeEntry* self, int32_t x, int32_t y, Form* form) {
+void civ3::CivilopediaWorkerJob::draw_icon(int32_t x, int32_t y, Form* form) {
+	CivilopediaMadeEntry* self = static_cast<civ3::CivilopediaMadeEntry*>(this);
 	CivilopediaEntry* e = self;
 	Surface picture_storage{};
 	Surface* picture = &picture_storage;
@@ -176,13 +184,11 @@ void civilopedia_worker_job_icon(CivilopediaMadeEntry* self, int32_t x, int32_t 
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
-	cut_whole(picture, cut, e->small_picture[0] ? e->small_picture.ptr() : ::civ3::source_literals::str_concepts_small.ptr());
-	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+	ui::civilopedia_page::cut_whole(picture, cut, e->small_picture[0] ? e->small_picture.ptr() : ::civ3::source_literals::str_concepts_small.ptr());
+	civ3::engine::sprite_draw(static_cast<civ3::Sprite*>(cut), ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	civ3::engine::surface_release(picture);
 	civ3::engine::sprite_release(static_cast<civ3::Sprite*>(cut));
-	end_sprite(cut);
+	ui::civilopedia_page::end_sprite(cut);
 	civ3::engine::surface_destruct(picture);
 }
-
-} // namespace civ3::ui
 

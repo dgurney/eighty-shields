@@ -79,7 +79,7 @@ struct CityPopulation : DataIO {
 	uint32_t destruct();
 };
 
-// Its record's block, both counts as dwords (city_population_read reads
+// Its record's block, both counts as dwords (CityPopulation::read reads
 // the older saves' two bytes).
 inline constexpr SavedRange<CityPopulation> city_population_block = CIV3_SAVED(CityPopulation, specialists, size);
 
@@ -98,6 +98,8 @@ struct Bitmap : DataIO {
 	CIV3_FIELDS(io, bits, bit_count, byte_count)
 	CIV3_SAVE_FIELDS((bits, 0x1c, 0x20), (bit_count, 0x3c, 0x4), (byte_count, 0x40, 0x4))
 
+	// Its bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
+	// (arithmetic, unchecked), whether it is set, and setting it or clearing it.
 	bool contains(int32_t i);
 	// Its counts for `count` bits, and with `clear` its bits cleared.
 	void init(int32_t count, bool clear);
@@ -179,6 +181,11 @@ struct Citizen : DataIO, IdItem {
 
 	uint32_t destruct();
 
+	// A citizen under a player: owner_race and owner_turn that player's race
+	// and the turn, or for its own nationality -1 and its resistance ended;
+	// and its resistance begun or ended, with its city's tiles and
+	// specialists, and RESISTANCEENDS to the city's owner on the screen once
+	// none resists.
 	// Whether it is a specialist: of another CTZN record than the scenario's
 	// default citizen (civ3/game/citizens.cpp).
 	bool is_specialist();
@@ -841,9 +848,6 @@ inline City* CityBase::from_list_item(IdItem* item) { return static_cast<City*>(
 inline City* find_city(IdList* cities, int32_t id) { return static_cast<City*>(cities->object(id)); }
 inline Citizen* find_citizen(IdList* citizens, int32_t id) { return static_cast<Citizen*>(citizens->object(id)); }
 
-// A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
-// (arithmetic, unchecked), whether it is set, and setting it or clearing it.
-
 // The cities' queries (civ3/game/city_queries.cpp). An improvement a city
 // "has" that its owner's government may have: built, or with `include_auto`
 // among the owner's improvements its cities have without building them
@@ -858,13 +862,6 @@ namespace cities {
 enum QueueOp : int32_t { queue_remove = 0, queue_put = 1 };
 
 } // namespace cities
-
-// A citizen under a player: owner_race and
-// owner_turn that player's race and the turn, or for its own nationality
-// -1 and its resistance ended; and its resistance begun or ended, with its
-// city's tiles and specialists, and RESISTANCEENDS to the city's owner on
-// the screen once none resists.
-
 } // namespace civ3
 
 namespace civ3::game {

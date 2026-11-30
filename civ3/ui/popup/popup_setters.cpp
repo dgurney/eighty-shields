@@ -69,59 +69,70 @@ int32_t scaled(Popup* p, int32_t value) {
 
 } // namespace
 
-uint32_t civ3::ui::popup_set_ok_button_text(Popup* p, const char* text) {
+uint32_t civ3::Popup::set_ok_button_text(const char* text) {
+	Popup* p = this;
 	return set_copy(p->ok_text, text, 5);
 }
-uint32_t civ3::ui::popup_set_cancel_button_text(Popup* p, const char* text) {
+uint32_t civ3::Popup::set_cancel_button_text(const char* text) {
+	Popup* p = this;
 	return set_copy(p->cancel_text, text, 5);
 }
-uint32_t civ3::ui::popup_set_ok_tooltip(Popup* p, const char* text) {
+uint32_t civ3::Popup::set_ok_tooltip(const char* text) {
+	Popup* p = this;
 	return set_new_copy(p->ok_tooltip, text);
 }
-uint32_t civ3::ui::popup_set_cancel_tooltip(Popup* p, const char* text) {
+uint32_t civ3::Popup::set_cancel_tooltip(const char* text) {
+	Popup* p = this;
 	return set_new_copy(p->cancel_tooltip, text);
 }
 uint32_t civ3::ui::popup_set_ok_text(const char* text) { return set_copy(popup_ok_label(), text, 5); }
 uint32_t civ3::ui::popup_set_cancel_text(const char* text) { return set_copy(popup_cancel_label(), text, 4); }
-uint32_t civ3::ui::popup_set_title(Popup* p, const char* text) {
+uint32_t civ3::Popup::set_title(const char* text) {
+	Popup* p = this;
 	return set_copy(p->title, text, 4);
 }
 // The #BUTTON directive calls this at 0x0061119f. The list holds labels
 // so popup_show can create and place their buttons with OK and Cancel.
-uint32_t civ3::ui::popup_add_script_button(Popup* p, const char* text) {
+uint32_t civ3::Popup::add_script_button(const char* text) {
+	Popup* p = this;
 	if (!text) return 3;
 	NameList* list = &p->script_button_labels;
 	list->name = reinterpret_cast<int8_t*>(const_cast<char*>(text));
 	list->unknown_20 = 0;
 	list->tag = 0;
-	if (name_list_add(list, 0)) return 1;
+	if (list->add(0)) return 1;
 	++p->script_button_count;
 	return 0;
 }
 // The choices' row spacing (their list part's height) and row height (its
 // width), scaled.
-uint32_t civ3::ui::popup_set_choice_spacing(Popup* p, int32_t value) {
+uint32_t civ3::Popup::set_choice_spacing(int32_t value) {
+	Popup* p = this;
 	const int32_t v = scaled(p, value);
 	p->choices_part()->height = v;
 	return static_cast<uint32_t>(v);
 }
-uint32_t civ3::ui::popup_set_choice_height(Popup* p, int32_t value) {
+uint32_t civ3::Popup::set_choice_height(int32_t value) {
+	Popup* p = this;
 	const int32_t v = scaled(p, value);
 	p->choices_part()->width = v;
 	return static_cast<uint32_t>(v);
 }
 // Where it wants to be shown; 0x2000 keeps a coordinate.
-uint32_t civ3::ui::popup_set_position(Popup* p, int32_t x, int32_t y) {
+uint32_t civ3::Popup::set_position(int32_t x, int32_t y) {
+	Popup* p = this;
 	if (x != Popup::keep) p->want_x = x;
 	if (y != Popup::keep) p->want_y = y;
 	return static_cast<uint32_t>(y);
 }
 // The check box choices' selection.
-uint32_t civ3::ui::popup_set_checked(Popup* p, uint32_t checked) {
-	check_box_set_checked(p->choices_check_box(), checked);
+uint32_t civ3::Popup::set_checked(uint32_t checked) {
+	Popup* p = this;
+	p->choices_check_box()->set_checked(checked);
 	return 0u;
 }
-uint32_t civ3::ui::popup_checked(Popup* p) {
+uint32_t civ3::Popup::is_checked() {
+	Popup* p = this;
 	return static_cast<uint32_t>(p->choices_check_box()->base()->selected);
 }
 // ------------------------------------------------------------ the popups' defaults
@@ -188,7 +199,9 @@ uint32_t civ3::ui::popup_set_button_style2(uint32_t color, uint32_t shadow, uint
 // Whether no popup is being shown (the depth's reset word is 0).
 // game_popup_poll restores the popup as the receiver before each tail
 // jump to this method (0x0049f4a5, 0x0049f4c5, 0x0049f4e5, 0x0049f4f2).
-uint32_t civ3::ui::popup_none_shown(Popup*) { return popup_depth_reset() == 0; }
+uint32_t civ3::Popup::none_shown() {
+	return popup_depth_reset() == 0;
+}
 // The popups' defaults as the startup gives them: the engine's font, then
 // "Cancel" and "OK"; and their release.
 uint32_t civ3::ui::popup_defaults_init() {
@@ -226,27 +239,37 @@ constexpr uint32_t movable_flag = 0x4000, fixed_flag = 0x2000000;
 
 // Whether the popup can be dragged (no flag 0x4000), as its vtable's two
 // queries give it, of two arguments and of one.
-uint32_t civ3::ui::popup_movable2(civ3::Popup* self, uint32_t, uint32_t) { return self->flags & movable_flag ? 0 : 1; }
-uint32_t civ3::ui::popup_movable1(civ3::Popup* self, uint32_t) { return self->flags & movable_flag ? 0 : 1; }
+uint32_t civ3::Popup::movable2(uint32_t, uint32_t) {
+	Popup* self = this;
+	return self->flags & movable_flag ? 0 : 1;
+}
+uint32_t civ3::Popup::movable1(uint32_t) {
+	Popup* self = this;
+	return self->flags & movable_flag ? 0 : 1;
+}
 // The hit test of a point: nothing for a fixed popup, else the window's.
-uint32_t civ3::ui::popup_hit_test(Popup* p, int32_t x, int32_t y) {
+uint32_t civ3::Popup::hit_test(int32_t x, int32_t y) {
+	Popup* p = this;
 	if (p->flags & fixed_flag) return 0;
 	return engine::window_hit_frame(p, x, y);
 }
 // Its choices' three radio button sprites (+0x14cc), and two more words
 // (+0x14e0, +0x14e4), which the game popup's form passes on.
-civ3::Sprite* civ3::ui::popup_set_choices_radio_sprites(Popup* p, Sprite* first, Sprite* second, Sprite* third) {
+civ3::Sprite* civ3::Popup::set_choices_radio_sprites(Sprite* first, Sprite* second, Sprite* third) {
+	Popup* p = this;
 	auto& sprites = p->choices_storage.radio_list()->images;
 	sprites[0] = first;
 	sprites[1] = second;
 	sprites[2] = third;
 	return third;
 }
-uint32_t civ3::ui::popup_set_choices_word_14e0(Popup* p, uint32_t value) {
+uint32_t civ3::Popup::set_choices_word_14e0(uint32_t value) {
+	Popup* p = this;
 	p->choices_storage.radio_list()->hover_color = value;
 	return value;
 }
-uint32_t civ3::ui::popup_set_choices_word_14e4(Popup* p, uint32_t value) {
+uint32_t civ3::Popup::set_choices_word_14e4(uint32_t value) {
+	Popup* p = this;
 	p->choices_storage.radio_list()->chosen_color = value;
 	return value;
 }
@@ -284,11 +307,12 @@ civ3::Popup* civ3::ui::popup_new() {
 // A click on the popup's region table (+0x1f1c): a link of detail 0 (not a
 // dropdown's arrow) is chosen through the popup's slot 0xd4. The id and
 // detail go to the argument slots, as the original's.
-uint32_t civ3::ui::popup_click_region(Popup* p, int32_t x, int32_t y) {
+uint32_t civ3::Popup::click_region(int32_t x, int32_t y) {
+	Popup* p = this;
 	uint32_t id = static_cast<uint32_t>(x);
 	uint32_t detail = static_cast<uint32_t>(y);
 
-	const int32_t position = region_map_at(&p->table, x, y, &id, &detail);
+	const int32_t position = ui::region_map_at(&p->table, x, y, &id, &detail);
 	if (position == -1) return static_cast<uint32_t>(position);
 	if (const uint32_t result = detail) return result;
 	return p->invoke_button(id);
@@ -321,9 +345,10 @@ void finish(Popup* popup, bool redraw) {
 
 // The answer of a button (its id: -2 Cancel, -1 OK, else a choice's): the
 // result the selected choice, then the answer noted and the popup ended.
-uint32_t civ3::ui::popup_answer(Popup* popup, int32_t id) {
+uint32_t civ3::Popup::answer(int32_t id) {
+	Popup* popup = this;
 	popup->result = 0;
-	if (popup_choices_count(&popup->choices_storage)) popup->result = chosen(popup);
+	if (popup->choices_storage.choice_count()) popup->result = chosen(popup);
 	if (id == -2) {
 		if (popup->flags & cancel_flag) popup->result = -1;
 		else {
@@ -340,7 +365,8 @@ uint32_t civ3::ui::popup_answer(Popup* popup, int32_t id) {
 }
 // Its vtable's query of the answer: 0 for a popup that closes on one, else
 // 1 with the result the selected choice (where it has choices).
-uint32_t civ3::ui::popup_take_answer(Popup* popup, uint32_t) {
+uint32_t civ3::Popup::take_answer(uint32_t) {
+	Popup* popup = this;
 	if (popup->flags & closes_flag) return 0;
 	popup->result = 0;
 	const uint32_t kind = popup->choices_storage.kind;
@@ -370,7 +396,8 @@ uint32_t civ3::ui::popup_answer_running() {
 // The draw (the window's, `part`), then the popup's picture (+0x13d4)
 // inside its border at its surface's top left, for the whole window (part
 // 0 or -1).
-uint32_t civ3::ui::popup_draw_picture(Popup* popup, int32_t part) {
+uint32_t civ3::Popup::draw_picture(int32_t part) {
+	Popup* popup = this;
 	Form* form = popup;
 	engine::form_draw_frame_parts(form, part);
 	Window* window = form;

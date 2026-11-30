@@ -34,19 +34,25 @@ ListBox* list_box_delete(Form* form, uint32_t flags) {
 	return box;
 }
 
-ScrollBar* control_parent_slot_20(Form* form) {
-	Window* window = box_of(form)->window();
+} // namespace civ3::ui
+
+civ3::ScrollBar* civ3::Control::parent_slot_20() {
+	Form* form = this;
+	Window* window = ui::box_of(form)->window();
 	Window* parent = static_cast<Window*>(window->parent);
 	if (!(window->flags & ListBox::flag_40) || !parent) return nullptr;
 	return parent->make_scroll_bar();
 }
 
-uint32_t control_parent_slot_24(Form* form, uint32_t value) {
-	Window* window = box_of(form)->window();
+uint32_t civ3::Control::parent_slot_24(uint32_t value) {
+	Form* form = this;
+	Window* window = ui::box_of(form)->window();
 	Window* parent = static_cast<Window*>(window->parent);
 	if (!(window->flags & ListBox::flag_40) || !parent) return value;
 	return parent->translate_control_value(value);
 }
+
+namespace civ3::ui {
 
 void list_box_forget_hover(Form* form, uint32_t, uint32_t) {
 	ListBox* box = box_of(form);
@@ -84,7 +90,7 @@ void list_box_scroll(Form* form, int32_t how, int32_t value) {
 	const int32_t selected = base->selected;
 	if (how == -2) box->top = base->column_rows * value;
 	else if (how == -1) box->top = value;
-	if (scroll_bar_keyed()) list_box_select_row(box, box->top, 1);
+	if (scroll_bar_keyed()) box->select_row(box->top, 1);
 	if (box->top != top) {
 		forget_hover(box);
 		box->window()->refresh();
@@ -145,11 +151,11 @@ ListBox* list_box_part_delete(ListBoxBase* part, uint32_t flags) {
 }
 
 ScrollBar* list_box_slot_18(Form* form) {
-	return control_parent_slot_20(form);
+	return static_cast<civ3::Control*>(form)->parent_slot_20();
 }
 
 uint32_t list_box_slot_1c(Form* form, uint32_t value) {
-	return control_parent_slot_24(form, value);
+	return static_cast<civ3::Control*>(form)->parent_slot_24(value);
 }
 
 uint32_t list_box_slot_58(Form* form) {

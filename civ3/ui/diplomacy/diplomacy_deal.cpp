@@ -71,7 +71,7 @@ TripleList* theirs(DiplomacyForm* self) { return &self->their_offers[self->other
 
 // The other party's words `message` set, with the lines they take.
 void say(DiplomacyForm* self, int32_t message, int32_t arg) {
-	const int32_t lines = diplomacy_form_set_their_message(self, message, arg, words_width);
+	const int32_t lines = self->set_their_message(message, arg, words_width);
 	self->their_message = message;
 	self->their_message_arg = arg;
 	self->their_message_lines = lines;
@@ -82,7 +82,7 @@ void say(DiplomacyForm* self, int32_t message, int32_t arg) {
 void say_any(DiplomacyForm* self, int32_t message, int32_t arg) {
 	Surface* surface = self;
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
-	civ3::ui::diplomacy_form_print_any_message(self, message, arg);
+	self->print_any_message(message, arg);
 	int32_t lines = 0;
 	for (const char* text = civ3::temp_str().ptr(); text; ++lines)
 		text = civ3::ui::surface_wrap_line(surface, text, words_width);
@@ -117,38 +117,42 @@ void clear(TripleList* list) {
 
 } // namespace
 
-void diplomacy_form_ask_peace(DiplomacyForm* self) {
+} // namespace civ3::ui
+
+void civ3::DiplomacyForm::ask_peace() {
+	DiplomacyForm* self = this;
 	const auto them = [&] { return player(self->other); };
 	const auto proposed = [&](int32_t message) {
-		say(self, message, 0);
-		diplomacy_form_assemble_tradable_items(self);
-		diplomacy_form_reset_our_message_choices(self);
-		leader_art_mood_up(&self->leader);
+		ui::say(self, message, 0);
+		self->assemble_tradable_items();
+		self->reset_our_message_choices();
+		self->leader.mood_up();
 	};
-	if (them()->ai_offer_peace(ours(self), theirs(self), civ3::screen_player(), true)) {
+	if (them()->ai_offer_peace(ui::ours(self), ui::theirs(self), civ3::screen_player(), true)) {
 		if (self->mode != 2) self->mode = 3;
 		self->their_proposal = 1;
 		self->messages_said = self->messages_said + 1;
-		proposed(message_peace);
-	} else if (them()->peace_terms(ours(self), theirs(self), civ3::screen_player())) {
+		proposed(ui::message_peace);
+	} else if (them()->peace_terms(ui::ours(self), ui::theirs(self), civ3::screen_player())) {
 		self->their_proposal = 1;
 		self->mode = 3;
 		self->outcome = 2;
 		self->messages_said = self->messages_said + 1;
-		proposed(message_peace_terms);
+		proposed(ui::message_peace_terms);
 	} else {
 		self->can_say[0x44 - DiplomacyForm::first_refusable] = 0;
 		self->messages_said = self->messages_said + 1;
-		say(self, message_no_peace, 0);
-		diplomacy_form_reset_our_message_choices(self);
-		leader_art_mood_down(&self->leader);
+		ui::say(self, ui::message_no_peace, 0);
+		self->reset_our_message_choices();
+		self->leader.mood_down();
 	}
 }
 
-void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
+void civ3::DiplomacyForm::accept_deal(bool counted) {
+	DiplomacyForm* self = this;
 	// A network game's copies of the two sides' offers, where the original's
 	// frame has them; the calls go below it.
-	using Offers = int32_t[mp_deal_items][3];
+	using Offers = int32_t[ui::mp_deal_items][3];
 
 	Offers our_copy{};
 	Offers their_copy{};
@@ -158,16 +162,16 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 		// Both parts are read before either is sent, as the original does
 		// in a network game; outside one the second is raised after the
 		// first, which is the same.
-		set_relation(civ3::screen_player(), other(), relation_trades, 1);
-		set_relation(other(), civ3::screen_player(), relation_trades, 1);
+		ui::set_relation(civ3::screen_player(), other(), ui::relation_trades, 1);
+		ui::set_relation(other(), civ3::screen_player(), ui::relation_trades, 1);
 	}
 	if (civ3::net::is_multiplayer()) {
-		for (uint32_t item = 0; item < mp_deal_items; ++item)
+		for (uint32_t item = 0; item < ui::mp_deal_items; ++item)
 			for (uint32_t word = 0; word < 3; ++word) {
 				our_copy[item][word] = -1;
 				their_copy[item][word] = -1;
 			}
-		const auto copy = [&](TripleList* list, int32_t (&to)[mp_deal_items][3]) {
+		const auto copy = [&](TripleList* list, int32_t (&to)[ui::mp_deal_items][3]) {
 			uint32_t index = 0;
 			for (TripleNode* item = list->head; item; item = item->next, ++index)
 				for (uint32_t word = 0; word < 3; ++word) to[static_cast<int32_t>(index)][word] = item->item[word];
@@ -184,7 +188,7 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 		TripleNode* node = item;
 		if (node->item[0] != 0 || node->item[1] != 0) continue;
 		if (civ3::net::is_multiplayer())
-			mp_send_alliance_peace(&civ3::the_mp_object(), civ3::screen_player(), other());
+			ui::mp_send_alliance_peace(&civ3::the_mp_object(), civ3::screen_player(), other());
 		else
 			player(civ3::screen_player())->make_alliance_peace(other());
 		break;
@@ -192,8 +196,8 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 	// Peace offered ends the meeting without ending the deals.
 	if (self->items[0]->offered) self->meeting = 0;
 	self->their_proposal = 0;
-	clear(theirs);
-	clear(ours);
+	ui::clear(theirs);
+	ui::clear(ours);
 	if (self->meeting) {
 		self->meeting = 0;
 		if (civ3::net::is_multiplayer()) {
@@ -205,15 +209,16 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 	}
 	self->first_their_offer = 0;
 	self->first_our_offer = 0;
-	diplomacy_form_assemble_tradable_items(self);
+	self->assemble_tradable_items();
 	if (!(the_game().human_players & (1u << (player(other())->id & 31)))) {
-		diplomacy_form_reset_our_message_choices(self);
-		leader_art_mood_up(&self->leader);
+		self->reset_our_message_choices();
+		self->leader.mood_up();
 	}
-	window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
+	ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 }
 
-void diplomacy_form_propose_deal(DiplomacyForm* self, int32_t how) {
+void civ3::DiplomacyForm::propose_deal(int32_t how) {
+	DiplomacyForm* self = this;
 	// The deal's shortfall and the third player the AI's answer names, where
 	// the original's frame has them; the calls go below it.
 	int32_t third_storage{};
@@ -221,42 +226,43 @@ void diplomacy_form_propose_deal(DiplomacyForm* self, int32_t how) {
 	int32_t& shortfall = shortfall_storage, &third = third_storage;
 	const auto other = [&] { return self->other; };
 	const auto them = [&] { return player(other()); };
-	const int32_t answer = them()->consider_trade(ours(self), theirs(self), civ3::screen_player(), 0u, 1u, false, false, &shortfall, static_cast<int32_t*>(nullptr), &third);
+	const int32_t answer = them()->consider_trade(ui::ours(self), ui::theirs(self), civ3::screen_player(), 0u, 1u, false, false, &shortfall, static_cast<int32_t*>(nullptr), &third);
 	const auto refused = [&](int32_t message, int32_t arg) {
-		say(self, message, arg);
-		leader_art_mood_down(&self->leader);
+		ui::say(self, message, arg);
+		self->leader.mood_down();
 	};
-	bool accepted = answer == answer_accept;
+	bool accepted = answer == ui::answer_accept;
 	if (accepted) {
-		if (how == propose_gift && shortfall > 0) set_relation(other(), civ3::screen_player(), relation_given, shortfall);
-	} else if (how != propose_demand) {
+		if (how == ui::propose_gift && shortfall > 0) ui::set_relation(other(), civ3::screen_player(), ui::relation_given, shortfall);
+	} else if (how != ui::propose_demand) {
 		const int32_t named = third;
-		if (answer < first_other_message) self->messages_said = self->messages_said + 1;
+		if (answer < ui::first_other_message) self->messages_said = self->messages_said + 1;
 		return refused(answer, named);
 	} else if (them()->would_yield_to_demand(civ3::screen_player(), shortfall)) {
 		accepted = true;
 	} else {
-		set_relation(civ3::screen_player(), other(), relation_refused, 1);
+		ui::set_relation(civ3::screen_player(), other(), ui::relation_refused, 1);
 		self->messages_said = self->messages_said + 1;
-		return refused(message_reject_threat, 0);
+		return refused(ui::message_reject_threat, 0);
 	}
 	self->mode = 1;
-	if (how == propose_demand) {
-		set_relation(civ3::screen_player(), other(), relation_yielded, 1);
+	if (how == ui::propose_demand) {
+		ui::set_relation(civ3::screen_player(), other(), ui::relation_yielded, 1);
 		self->messages_said = self->messages_said + 1;
-		say_any(self, message_yield, 0);
-	} else if (how == propose_gift) {
+		ui::say_any(self, ui::message_yield, 0);
+	} else if (how == ui::propose_gift) {
 		self->messages_said = self->messages_said + 1;
-		say_any(self, message_thanks, 0);
+		ui::say_any(self, ui::message_thanks, 0);
 	} else {
 		const int32_t named = third;
-		if (answer < first_other_message) self->messages_said = self->messages_said + 1;
-		say_any(self, answer, named);
+		if (answer < ui::first_other_message) self->messages_said = self->messages_said + 1;
+		ui::say_any(self, answer, named);
 	}
-	diplomacy_form_accept_deal(self, how == propose_trade);
+	self->accept_deal(how == ui::propose_trade);
 }
 
-void diplomacy_form_advise_trade(DiplomacyForm* self) {
+void civ3::DiplomacyForm::advise_trade() {
+	DiplomacyForm* self = this;
 	// The script's parse position and its conditions' results, where the
 	// original's frame has them; the calls go below it.
 
@@ -276,18 +282,20 @@ void diplomacy_form_advise_trade(DiplomacyForm* self) {
 	if (mine()->at_war[other()]) return;
 	if (mine()->embargoes[other()]) {
 		char* const into = begin();
-		advisor_say_skipping(self, ::source_literals::str_dipl_trade_our_embargo.ptr(), into);
+		ui::advisor_say_skipping(self, ::source_literals::str_dipl_trade_our_embargo.ptr(), into);
 		return;
 	}
 	const char* section = ::source_literals::str_dipl_trade_their_embargo.ptr();
 	if (!player(other())->embargoes[civ3::screen_player()]) {
 		if (mine()->trade_route_to(other(), true)) return;
-		section = player_capitals_share_landmass(mine(), other()) ? ::source_literals::str_dipl_trade_land.ptr()
+		section = ui::player_capitals_share_landmass(mine(), other()) ? ::source_literals::str_dipl_trade_land.ptr()
 		                                                                               : ::source_literals::str_dipl_trade_water.ptr();
 	}
 	char* const into = begin();
-	advisor_say_script(section, into, &line_at, &other_at, &value_at);
+	ui::advisor_say_script(section, into, &line_at, &other_at, &value_at);
 }
+
+namespace civ3::ui {
 
 bool player_capitals_share_landmass(Player* p, int32_t q) {
 	IdList* cities = &the_city_list();

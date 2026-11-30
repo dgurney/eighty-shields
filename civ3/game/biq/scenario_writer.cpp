@@ -23,7 +23,6 @@
 #include "civ3/source_literals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/map_objects.h"
-#include "civ3/game/biq/map_records.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/section_writers.h"
 #include "civ3/game/biq/writer.h"

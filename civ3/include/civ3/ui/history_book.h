@@ -52,46 +52,49 @@ struct HistoryBook : GamePopup {
 	CIV3_FIELDS(started, historians, titles, ranks, year, picture, picture_path, text_path)
 
 	static constexpr uint32_t historian_count = 11, title_count = 5, rank_count = 8;
+
+	// Great Books.txt (resolved through the scenario) read where it is not the
+	// file last read: its three sections into the historians, titles and ranks
+	// (each line's text a new block, the old one freed). 3 where a section is
+	// missing: HISTORIAN, with nothing freed; BOOK_TITLE or HISTORY_RANK, with
+	// the historians' and titles' texts freed. Else the picture read where its
+	// file is not the one last read, and 0.
+	int32_t load_art();
+	// At a game's start (game_loop): the year of the turn's date (1 for the
+	// year 0), from which the book's years count, and the book's start bit.
+	void start();
+	// The years from the book's last showing (HistoryBook::year) to now's
+	// date's (0 is 1), on a date that is a local below the entry esp
+	// (thiscall on the book).
+	int32_t years();
+	// The book of a turn: every 1000 years before the screen player's era 2,
+	// every 500 from it.
+	void turn(int32_t era);
+	// The book shown, once a game has started (else 4): a historian and a page
+	// (a draw each, the next one unused from it), the page's ranks of the
+	// civilizations as texts 2 up of the script's GREAT_HISTORY_BOOK, its
+	// lines past the players' (as many as are in the game less one, at most
+	// eight) dropped, the picture beside it, and the year of now. 0.
+	int32_t show();
+	// The pages' texts in `lines` (eight) freed.
+	void free_lines(char** lines);
+	// The pages: the civilizations in the game (but the barbarians) ranked by
+	// the page's measure, and for the first eight a text of a new block in
+	// `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by
+	// techs known, by happiness and by cities.
+	void rank_wealth(char** lines);
+	void rank_power(char** lines);
+	void rank_techs(char** lines);
+	void rank_happiness(char** lines);
+	void rank_cities(char** lines);
+	// 0x0053e200
+	void destruct();
 };
 
 namespace ui {
 
-// Great Books.txt (resolved through the scenario) read where it is not the
-// file last read: its three sections into the historians, titles and ranks
-// (each line's text a new block, the old one freed). 3 where a section is
-// missing: HISTORIAN, with nothing freed; BOOK_TITLE or HISTORY_RANK, with
-// the historians' and titles' texts freed. Else the picture read where its
-// file is not the one last read, and 0.
-int32_t history_book_load_art(HistoryBook* self);
-// At a game's start (game_loop): the year of the turn's date (1 for the
-// year 0), from which the book's years count, and the book's start bit.
-void history_book_start(HistoryBook* self);
-// The years from the book's last showing (HistoryBook::year) to now's
-// date's (0 is 1), on a date that is a local below the entry esp
-// (thiscall on the book).
-int32_t history_book_years(HistoryBook* self);
-// The book of a turn: every 1000 years before the screen player's era 2,
-// every 500 from it.
-void history_book_turn(HistoryBook* self, int32_t era);
-// The book shown, once a game has started (else 4): a historian and a page
-// (a draw each, the next one unused from it), the page's ranks of the
-// civilizations as texts 2 up of the script's GREAT_HISTORY_BOOK, its
-// lines past the players' (as many as are in the game less one, at most
-// eight) dropped, the picture beside it, and the year of now. 0.
-int32_t history_book_show(HistoryBook* self);
-// The pages' texts in `lines` (eight) freed.
-void history_book_free_lines(HistoryBook* self, char** lines);
 // qsort's order of the ranks (cdecl): the greater value first.
 int32_t history_book_compare_ranks(const void* a, const void* b);
-// The pages: the civilizations in the game (but the barbarians) ranked by
-// the page's measure, and for the first eight a text of a new block in
-// `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by
-// techs known, by happiness and by cities.
-void history_book_rank_wealth(HistoryBook* self, char** lines);
-void history_book_rank_power(HistoryBook* self, char** lines);
-void history_book_rank_techs(HistoryBook* self, char** lines);
-void history_book_rank_happiness(HistoryBook* self, char** lines);
-void history_book_rank_cities(HistoryBook* self, char** lines);
 
 } // namespace ui
 

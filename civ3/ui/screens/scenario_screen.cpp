@@ -157,10 +157,13 @@ namespace civ3::ui {
 // The atexit end of Conquests!' list (0x0059eb50): its list's base's.
 void conquests_scenario_list_destruct() {
 	NameList* list = &the_conquests_scenario_list();
-	ui::name_list_destruct_base(list);
+	list->destruct_base();
 }
 
-void scenario_screen_load_labels(civ3::ScenarioScreen* self) {
+} // namespace civ3::ui
+
+void civ3::ScenarioScreen::load_labels() {
+	ScenarioScreen* self = this;
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
@@ -176,10 +179,14 @@ void scenario_screen_load_labels(civ3::ScenarioScreen* self) {
 	civ3::engine::text_reader_base_destruct(reader);
 }
 
+namespace civ3::ui {
+
 // The background, the list box's frame (eight sprites and the middle's
 // surface) from Art\Scenario Mgmt\SCENARIO POP UP.PCX, and the icons of a
 // BIC, a BIX and another file from Art\file.pcx, into the screen's globals.
-void scenario_screen_load_art(ScenarioScreen*) {
+} // namespace civ3::ui
+
+void civ3::ScenarioScreen::load_art() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
@@ -216,7 +223,8 @@ void scenario_screen_load_art(ScenarioScreen*) {
 
 // OK (-1) and close (-2), with their tooltips (the labels' 0x104 and 0)
 // and their three sprites each, shown.
-void scenario_screen_make_buttons(civ3::ScenarioScreen* self) {
+void civ3::ScenarioScreen::make_buttons() {
+	ScenarioScreen* self = this;
 	const struct {
 		Button* button;
 		int32_t id, x;
@@ -228,22 +236,23 @@ void scenario_screen_make_buttons(civ3::ScenarioScreen* self) {
 	};
 	for (const auto& b : buttons) {
 		Sprite* normal = &b.sprites[0];
-		ui::button_create(b.button, nullptr, b.id, b.x, 0x2df, normal->width, normal->height, self, 0);
+		b.button->create_button(nullptr, b.id, b.x, 0x2df, normal->width, normal->height, self, 0);
 		for (uint32_t k = 0; k < 3; ++k) b.button->images[k] = &b.sprites[k];
-		ui::button_set_tooltip(b.button, b.tip);
+		b.button->set_tooltip(b.tip);
 		b.button->close();
 	}
 }
 
-void scenario_screen_run(civ3::ScenarioScreen* self) {
-	scenario_screen_load_labels(self);
-	scenario_screen_load_art(self);
-	scenario_list::fill(self);
+void civ3::ScenarioScreen::run_screen() {
+	ScenarioScreen* self = this;
+	self->load_labels();
+	self->load_art();
+	self->fill_list();
 	Sprite* background = &scenario_background();
 	const int32_t w = background->width, h = background->height;
 	civ3::engine::window_create(self, (civ3::the_scenario().screen_width - w) / 2, (civ3::the_scenario().screen_height - h) / 2, w, h, nullptr, 0, nullptr, nullptr, nullptr);
-	scenario_screen_make_buttons(self);
-	scenario_list::show(self);
+	self->make_buttons();
+	self->show_screen();
 	civ3::ui::window_open(self, 0);
 	// The list box's window, by its virtual base, its OK and its close
 	// button shown (their slot 4).
@@ -252,7 +261,7 @@ void scenario_screen_run(civ3::ScenarioScreen* self) {
 	self->close_button.open(0);
 	ui::close_popups(false);
 	self->run(0, 0, 0);
-	scenario_screen_end(self);
+	self->end_screen();
 }
 
 // The map's picture made for the chosen scenario where it has a map (the
@@ -260,7 +269,8 @@ void scenario_screen_run(civ3::ScenarioScreen* self) {
 // width over its height (an integer quotient) where that is above 1, or
 // its width by the height over the width where that is 0; its width made
 // even; drawn by the minimap's draw, and previewed 2. Else previewed 0.
-void scenario_screen_describe(civ3::ScenarioScreen* self) {
+void civ3::ScenarioScreen::describe() {
+	ScenarioScreen* self = this;
 	civ3::engine::surface_release(&self->preview);
 	if (!scenario_sections_loaded()) {
 		self->previewed = 0;
@@ -279,14 +289,16 @@ void scenario_screen_describe(civ3::ScenarioScreen* self) {
 
 // The paint (its vtable's): the background, the title, then the chosen
 // scenario's description, which the original's tail jump to it draws.
-void scenario_screen_paint(civ3::ScenarioScreen* self) {
+// The paint (0x0059fc70).
+void civ3::ScenarioScreen::paint() {
+	ScenarioScreen* self = this;
 	Surface* surface = self ? self : nullptr;
 	civ3::engine::sprite_draw(&scenario_background(), surface, 0, 0, nullptr);
 	font(self, 0x18, 0, black);
 	temp(text(label(self, 10)));
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x1000, 0x20, 2);
 	centered(self, civ3::temp_str().ptr(), 0xd3, 0x1c, 0x22e);
-	scenario_screen_draw_description(self);
+	self->draw_description();
 }
 
 // The players (a scenario's leaders, else the map's civilizations) where
@@ -295,7 +307,8 @@ void scenario_screen_paint(civ3::ScenarioScreen* self) {
 // of GAME's), the rules, then the map's picture or the prompt (with or
 // without a preview), and the map's size where it has one. The digits of
 // _itoa go where the original's frame has them, 0x50 below the entry.
-void scenario_screen_draw_description(civ3::ScenarioScreen* self) {
+void civ3::ScenarioScreen::draw_description() {
+	ScenarioScreen* self = this;
 	civ3::FixedString<16> digits_storage{};
 	char* const digits = digits_storage.ptr();
 	Surface* s = self;
@@ -365,6 +378,8 @@ void scenario_screen_draw_description(civ3::ScenarioScreen* self) {
 	centered(s, civ3::temp_str().ptr(), 0x26f, 0x28a, 0xe6);
 }
 
+namespace civ3::ui {
+
 // A row's icon (the list box's draw callback): the file's of the row's id
 // in the first list that has it, BIQs', BICs' then BIXs', centred in the
 // row's height a quarter of the icon's width in. Each list's cursor is left
@@ -397,10 +412,13 @@ void scenario_row_draw(Form* owner, int32_t id, int32_t, int32_t x, int32_t y, i
 	}
 }
 
+} // namespace civ3::ui
+
 // Its buttons' handler (a vtable slot): close (-2) empties the path, with
 // sound 1; OK (-1) empties the BIQ data, with sound 0; either closes the
 // screen (its slot 8).
-void scenario_screen_button(civ3::ScenarioScreen* self, int32_t id) {
+void civ3::ScenarioScreen::button(int32_t id) {
+	ScenarioScreen* self = this;
 	if (id == -2) {
 		self->path[0] = 0;
 		civ3::game::play_sound_effect(1);
@@ -415,7 +433,8 @@ void scenario_screen_button(civ3::ScenarioScreen* self, int32_t id) {
 
 // Its slot that sets the list box's selection: its slot 0x104 with the
 // argument, then 0xd4 with none.
-void scenario_screen_select(civ3::ScenarioScreen* self, uint32_t arg) {
+void civ3::ScenarioScreen::select_scenario(uint32_t arg) {
+	ScenarioScreen* self = this;
 	self->list_selection(static_cast<int32_t>(arg));
 	self->invoke_button(-1);
 }
@@ -425,16 +444,17 @@ void scenario_screen_select(civ3::ScenarioScreen* self, uint32_t arg) {
 // box cleared, its art released, Conquests!'s three lists of scenarios
 // cleared (the same) with their cursors' index 0, and its surface at 0x59c
 // released, a tail call. Its result is the release's.
-uint32_t scenario_screen_end(civ3::ScenarioScreen* self) {
+uint32_t civ3::ScenarioScreen::end_screen() {
+	ScenarioScreen* self = this;
 	self->close_button.reset();
 	self->ok_button.reset();
 	ListBox* box = &self->list;
 	ListBoxBase* base = box->base();
-	name_list_clear(&base->rows);
+	base->rows.clear_names();
 	base->selected = 0;
 	box->top = 0;
 	box->lines = 0;
-	list_box_clear(box);
+	box->clear();
 	civ3::engine::surface_release(&scenario_pane_middle());
 	for (Sprite* sprite :
 	     {&scenario_background(), &scenario_pane_bottom(), &scenario_pane_bottom_left(),
@@ -444,21 +464,20 @@ uint32_t scenario_screen_end(civ3::ScenarioScreen* self) {
 		(civ3::engine::sprite_release(sprite));
 	for (NameList* list : {&scenario_bic_files(), &scenario_bix_files(), &scenario_biq_files()}) {
 		NameList* l = list;
-		name_list_clear(l);
+		l->clear_names();
 		l->index = 0;
 	}
 	return civ3::engine::surface_release(&self->preview);
 }
 
-} // namespace civ3::ui
-
 // The destructor (0x0059cd50): its vtables; its end (as its run's), its
 // list box (its own destructor's, its list part's, then its form's), its
 // two buttons (their destructors inlined), its surface
 // at 0x59c, then its form.
-uint32_t civ3::ui::scenario_screen_destruct(civ3::ScenarioScreen* self) {
+uint32_t civ3::ScenarioScreen::destruct() {
+	ScenarioScreen* self = this;
 	new (self) civ3::ScenarioScreen;
-	civ3::ui::scenario_screen_end(self);
+	self->end_screen();
 	// The list box's own destructor and its form's take its form part, 0x64
 	// into it, as the popup's choices' do (popup_choices_life.cpp).
 	civ3::ListBox* list = &self->list;
@@ -471,16 +490,18 @@ uint32_t civ3::ui::scenario_screen_destruct(civ3::ScenarioScreen* self) {
 	return civ3::engine::form_destruct(self);
 }
 // Its deleting destructor (0x0059cd30).
-civ3::ScenarioScreen* civ3::ui::scenario_screen_delete(ScenarioScreen* self, uint32_t flags) {
-	scenario_screen_destruct(self);
+void civ3::ScenarioScreen::delete_instance(uint32_t a0) {
+	ScenarioScreen* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
-	return self;
 }
 
 // The surface part's deleting destructor: the screen's, `this` moved back
 // to it.
-civ3::ScenarioScreen* civ3::ui::scenario_screen_surface_delete(Surface* surface, uint32_t flags) {
-	return scenario_screen_delete(static_cast<ScenarioScreen*>(Form::from_surface(surface)), flags);
+void civ3::ScenarioScreen::delete_owned(uint32_t a0) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<ScenarioScreen*>(Form::from_surface(surface))->ScenarioScreen::delete_instance(a0);
 }
 
 // The constructor (scenario_screen_construct): the form, its surface at

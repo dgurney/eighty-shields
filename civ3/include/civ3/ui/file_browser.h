@@ -68,43 +68,46 @@ struct FileBrowser {
 	char* extension(int32_t k) {
 		return extensions.ptr() + static_cast<int32_t>(extension_size * k);
 	}
+
+	char* save();
+	// 0x00629440
+	char* load();
+	int32_t list_folder(const char* folder);
+	void accept();
+	// 0x0062abe0
+	void clicked(int32_t id);
+	// 0x00628cf0
+	void close();
+	// 0x00629620
+	int32_t add_extension(const char* extension);
+	// 0x006297f0
+	int32_t set_start_folder(const char* folder);
+	// 0x006296c0
+	int32_t set_file(const char* path);
+	// 0x00629860: true if name does not match any configured extension.
+	bool hides(const char* name);
+	// 0x0062abc0
+	uint32_t cancel_pressed();
+	// 0x0062ac80
+	void ok_pressed(uint32_t);
+	uint32_t open(uint32_t unused, Window* parent, FileBrowserSettings* settings, uint32_t flags);
+
+	void destruct();
 };
 inline constexpr uint32_t FileBrowser::extension_size = 5;
 
 namespace ui {
 
-char* file_browser_save(FileBrowser* self);
-// 0x00629440
-char* file_browser_load(FileBrowser* self);
-int32_t file_browser_list(FileBrowser* self, const char* folder);
-void file_browser_accept(FileBrowser* self);
-// 0x0062abe0
-void file_browser_clicked(FileBrowser* self, int32_t id);
 // 0x00628c20
 FileBrowser* file_browser_construct(FileBrowser* self);
-// 0x00628cf0
-void file_browser_close(FileBrowser* self);
 // 0x006290d0: loads icons from jackal.pcx.
 int32_t file_browser_load_icons();
-// 0x00629620
-int32_t file_browser_add_extension(FileBrowser* self, const char* extension);
-// 0x006297f0
-int32_t file_browser_set_start_folder(FileBrowser* self, const char* folder);
-// 0x006296c0
-int32_t file_browser_set_file(FileBrowser* self, const char* path);
-// 0x00629860: true if name does not match any configured extension.
-bool file_browser_hides(FileBrowser* self, const char* name);
-// 0x0062abc0
-uint32_t file_browser_cancel(FileBrowser* self);
-// 0x0062ac80
-void file_browser_ok(FileBrowser* self, uint32_t);
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
 
-uint32_t file_browser_open(FileBrowser* self, uint32_t unused, Window* parent, FileBrowserSettings* settings, uint32_t flags);
 void file_browser_row_icon(Form* form, int32_t kind, int32_t row, int32_t x, int32_t y, int32_t height);
 void file_window_row_icon(Form* form, int32_t kind, int32_t row, int32_t x, int32_t y, int32_t height);
 

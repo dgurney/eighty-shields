@@ -33,6 +33,21 @@ struct ImprovementArt {
 	static constexpr int32_t single = 0, by_era = 1, by_culture = 2;
 	// The pictures of each by_culture record: one per culture group.
 	static constexpr uint32_t cultures = 5;
+
+	// A record's set-up for `kind` (0x0054bba0): its kind and number, its
+	// unknown_08 -1, and for the three kinds its arrays of names of one, of the
+	// scenario's eras and of the culture groups, null; an era's array is
+	// allocated only where the scenario has eras.
+	void init(int32_t kind, int32_t number);
+	// A record's icon for `player` (0x0054bde0): the picture its path for the
+	// player's era or culture group names (path), the large
+	// one of 128 by 128 or the small one of 32 by 32, cut into its sprite,
+	// which it returns. The surface it is read into is at its place in the
+	// original's frame.
+	Sprite* load_icon(int32_t player, bool large);
+	// The path of an improvement's picture for a player (0x0054bcc0), its large
+	// one with `large`: the empty text where it has none.
+	const char* path(int32_t player, bool large);
 };
 inline constexpr uint32_t ImprovementArt::size = sizeof(ImprovementArt);
 
@@ -85,34 +100,9 @@ void movement_leds_load();
 // a single record without pictures.
 void improvement_art_load(const char* file);
 
-// A record's set-up for `kind` (0x0054bba0): its kind and number, its
-// unknown_08 -1, and for the three kinds its arrays of names of one, of the
-// scenario's eras and of the culture groups, null; an era's array is
-// allocated only where the scenario has eras.
-void improvement_art_init(ImprovementArt* self, int32_t kind, int32_t number);
 // Its destructor (0x0054bac0): the names of its kind's arrays freed (one, the
 // scenario's eras' or the culture groups'), the arrays, then its sprite.
 void improvement_art_destruct(ImprovementArt* self);
-
-// A record's icon for `player` (0x0054bde0): the picture its path for the
-// player's era or culture group names (improvement_art_path), the large
-// one of 128 by 128 or the small one of 32 by 32, cut into its sprite,
-// which it returns. The surface it is read into is at its place in the
-// original's frame.
-Sprite* improvement_art_load_icon(ImprovementArt* self, int32_t player, bool large);
-// The path of an improvement's picture for a player (0x0054bcc0), its large
-// one with `large`: the empty text where it has none.
-const char* improvement_art_path(ImprovementArt* self, int32_t player, bool large);
-
-// The main screen's interface's art (0x00556670): Text\labels.txt's
-// #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of
-// art\interface and art\multiplayer it cuts into its sprites, each read
-// only where the scenario resolves it to another path than the one it read
-// last, but the game's end's and the console's buttons, read each time.
-void main_gui_load_art(MainGui* self);
-// The sprite of a worker job's (a TFRM record's) command button
-// (0x00558720), or none past the thirteen.
-Sprite* main_gui_job_icon(MainGui* self, int32_t job);
 
 } // namespace ui
 } // namespace civ3

@@ -27,11 +27,11 @@ int32_t row_at(ListBoxBase* base, int32_t x, int32_t y) {
 }
 
 void draw_row(CheckBox* box, int32_t row, uint32_t marked, uint32_t focus) {
-	civ3::ui::check_box_draw_row(box, row, marked, focus);
+	box->draw_row(row, marked, focus);
 }
 
 uint32_t marked(CheckBox* box, int32_t row) {
-	return civ3::ui::check_box_marked(box, static_cast<uint32_t>(row));
+	return box->marked(static_cast<uint32_t>(row));
 }
 
 void changed(CheckBox* box) {
@@ -51,14 +51,14 @@ uint32_t civ3::ui::check_box_press(Form* self, int32_t x, int32_t y) {
 	set_dispatch(box);
 	ListBoxBase* base = box->base();
 	const int32_t id = civ3::ui::list_box_id_at(base, row_at(base, x, y));
-	civ3::ui::check_box_toggle_id(box, id);
+	box->toggle_id(id);
 	if (civ3::ui::list_box_id_at(box->base(), box->cursor_row) != id) {
 		const int32_t old = box->cursor_row;
 		draw_row(box, old, marked(box, old), 0);
 		box->cursor_row = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::list_part_find_id(box->base(), id)));
 	}
 	changed(box);
-	const uint32_t on = civ3::ui::check_box_marked_id(box, id);
+	const uint32_t on = box->marked_id(id);
 	draw_row(box, static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::list_part_find_id(box->base(), id))), on, 1);
 	return civ3::engine::window_blit(box->window());
 }
@@ -71,7 +71,7 @@ uint32_t civ3::ui::check_box_key_down(Form* self, uint32_t key) {
 	ListBoxBase* base = box->base();
 	switch (key) {
 	case 0x20:
-		civ3::ui::check_box_toggle(box, static_cast<uint32_t>(box->cursor_row));
+		box->toggle(static_cast<uint32_t>(box->cursor_row));
 		break;
 	case 0x25:
 	case 0x64: {

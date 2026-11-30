@@ -89,7 +89,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	h.require(capital && capital->id != niagara->id, "The rival has a separate capital");
 	Scenario* scenario = &the_scenario();
 	// A custom RULE record can set a 100 percent riot chance, the upper
-	// bound set by biq_rules_reset (0x005e7020).
+	// bound set by biq::Rules::reset (0x005e7020).
 	RuleEdits<int32_t> rules;
 	rules.set(scenario->rules.riot_chance, 100);
 	for (City* city : {niagara, capital}) {
@@ -906,7 +906,7 @@ constexpr int32_t from_x = 51, from_y = 51, to_x = 50, to_y = 50;
 		Unit* worker = rome->spawn_unit(builder->type, from_x, from_y, -1, -1, 0, 0, -1);
 		h.require(static_cast<bool>(worker), "Another worker starts next to the resource");
 		// The main screen sets a colony route to another tile (0x004e3100).
-		ui::main_screen_unit_target(&the_main_screen(), worker, to_x, to_y, int32_t{Unit::colony});
+		the_main_screen().unit_target(worker, to_x, to_y, int32_t{Unit::colony});
 		h.require(worker->state == Unit::colony, "The second worker has the colony route order");
 		if (blocked) builder->build_colony();
 		h.set_game_rng(seed);

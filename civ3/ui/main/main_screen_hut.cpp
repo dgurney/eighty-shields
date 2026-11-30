@@ -45,8 +45,6 @@ constexpr int32_t pedia_tech = 6;
 
 } // namespace
 
-namespace civ3::ui {
-
 // For the screen's player alone (asked again before it is shown), the
 // message of a hut's outcome at (x, y): its barbarian tribe's name (the
 // barbarians' city names, by `tribe`) first, then by `kind` the gold
@@ -54,7 +52,8 @@ namespace civ3::ui {
 // settlers with the player's government, or the tech (`value` its name,
 // `extra` its index) with its Civilopedia link and icon on the game's
 // popup form.
-void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind, Word value, int32_t extra) {
+void civ3::MainScreen::hut_message(int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind, Word value, int32_t extra) {
+	MainScreen* self = this;
 	const auto count = [&] { return static_cast<int32_t>(value.integer()); };
 	const auto text = [&] { return value.pointer<char>(); };
 	const auto mine = [&] { return player == self->screen_player; };
@@ -67,7 +66,7 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 		param(0, barbarians_civ->city_names[tribe].text.ptr());
 	};
 	const auto tell = [&](const char* key) {
-		if (mine()) main_screen_map_message(self, x, y, static_cast<const char*>(key), 1);
+		if (mine()) self->map_message(x, y, static_cast<const char*>(key), 1);
 	};
 	switch (kind) {
 	case gold:
@@ -90,15 +89,15 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 		return tell(::source_literals::str_goody_mercenaries.ptr());
 	case tech: {
 		tribe_name();
-		const int32_t link = civilopedia_find(&the_civilopedia(), text(), pedia_tech);
+		const int32_t link = the_civilopedia().find(text(), pedia_tech);
 		engine::text_param_link(0, text(), link);
-		Popup* form = static_cast<Popup*>(get_popup_form());
+		Popup* form = static_cast<Popup*>(ui::get_popup_form());
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;
 		form->set_script_text(static_cast<const char*>(script_path().ptr()), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
 		Sprite* icon = &tech_icons()[extra];
 		form->unknown_13d8 = form->picture_grid()->pictures.count == 0 ? icon : nullptr;
-		popup_picture_set(form->picture_grid(), static_cast<Sprite*>(icon), static_cast<const char*>(nullptr), extra);
-		if (mine()) popup_show(form, 0, 0);
+		ui::popup_picture_set(form->picture_grid(), static_cast<Sprite*>(icon), static_cast<const char*>(nullptr), extra);
+		if (mine()) form->show(0, 0);
 		return;
 	}
 	case barbarians:
@@ -107,6 +106,4 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 		return tell(::source_literals::str_goody_barbarians.ptr());
 	}
 }
-
-} // namespace civ3::ui
 

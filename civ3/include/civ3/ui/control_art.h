@@ -20,8 +20,6 @@ void popup_load_art();
 void controls_load_art();
 // 0x0054aec0: cursors, unit ovals, worked-tile mark, and animator cursor animation.
 void cursors_load_art();
-// 0x004f0640: load Art\Animations\Cursor\Cursor.ini into Animator::marker.
-void animator_load_cursor(Animator* self);
 // Background hook drawing a window's title onto its surface.
 void popup_paint_background(Form* window, const char* text, Surface* surface);
 

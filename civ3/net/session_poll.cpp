@@ -73,7 +73,7 @@ void log_label(MpSession* self, uint32_t offset) {
 	self->text[0] = 0;
 	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
 	self->text.append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
-	session_add_line(self, self->text.ptr(), MpSession::log_black);
+	self->add_line(self->text.ptr(), MpSession::log_black);
 	self->redraw = 1;
 }
 
@@ -83,16 +83,16 @@ void log_label(MpSession* self, uint32_t offset) {
 void send_due(MpSession* self) {
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
 		if (self->owes_record[k] || (civ3::net::is_multiplayer_host() && mp_player::record(k)->id && !self->joined[k])) {
-			send_player(self, static_cast<int32_t>(k), 0);
+			self->send_player(static_cast<int32_t>(k), 0);
 			self->owes_record[k] = 0;
 		}
 		if (self->owes_scenario[k]) {
-			send_scenario_file(self, static_cast<int32_t>(k));
+			self->send_scenario_file(static_cast<int32_t>(k));
 			self->owes_scenario[k] = 0;
 		}
 	}
 	if (self->hosting) {
-		send_game_setup(self, 0);
+		self->send_game_setup(0);
 		self->hosting = 0;
 	}
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
@@ -105,7 +105,7 @@ void send_due(MpSession* self) {
 		self->owes_save_query[k] = 0;
 	}
 	self->opened_at = now();
-	send_records(self, 1);
+	self->send_records(1);
 }
 
 // The countdown's end: the game starts.
@@ -158,14 +158,17 @@ void count_down(MpSession* self) {
 
 } // namespace
 
-int32_t session_poll(MpSession* self) {
+} // namespace civ3::net
+
+int32_t civ3::MpSession::poll() {
+	MpSession* self = this;
 	// The time of the last poll's check of the three seconds, which the first
 	// poll takes from the clock (a static local's guard).
-	auto&& last_check = mp_session_poll_ticks();
-	auto&& once = mp_session_poll_once();
+	auto&& last_check = net::mp_session_poll_ticks();
+	auto&& once = net::mp_session_poll_once();
 	if (!(once & 1)) {
 		once |= 1;
-		last_check = now();
+		last_check = net::now();
 	}
 	civ3::engine::surface_reset_links(static_cast<civ3::Surface*>(static_cast<Form*>(self)));
 	if (static_cast<uint8_t>(civ3::net::departures_handle())) return 1;
@@ -178,29 +181,27 @@ int32_t session_poll(MpSession* self) {
 		widget->refresh();
 	}
 	// The screen drawn as the clock passes each half of six seconds.
-	if ((now() % redraw_period_ms < redraw_half_ms && last_check % redraw_period_ms >= redraw_half_ms) ||
-	    (now() % redraw_period_ms > redraw_half_ms && last_check % redraw_period_ms <= redraw_half_ms))
+	if ((net::now() % net::redraw_period_ms < net::redraw_half_ms && last_check % net::redraw_period_ms >= net::redraw_half_ms) ||
+	    (net::now() % net::redraw_period_ms > net::redraw_half_ms && last_check % net::redraw_period_ms <= net::redraw_half_ms))
 		self->redraw = 1;
-	last_check = now();
+	last_check = net::now();
 	if (self->redraw && civ3::engine::is_window_shown(self)) {
 		self->redraw = 0;
 		static_cast<::civ3::Window*>(self)->refresh();
 	}
-	if (now() - self->opened_at > send_ms) send_due(self);
+	if (net::now() - self->opened_at > net::send_ms) net::send_due(self);
 	if (mp_player::local_slot() > 0) {
 		const int32_t slot = static_cast<int32_t>(civ3::net::local_player_slot());
 		engine::rect_set(&self->own_row, 0x3c9, static_cast<uint32_t>(0x23 * slot + 0x56), 0x18, 0x17);
 	}
-	if (MessageHead* m = civ3::net::message_next(static_cast<uint8_t>(1)); m && setup_kind(m->kind)) {
+	if (net::MessageHead* m = civ3::net::message_next(static_cast<uint8_t>(1)); m && net::setup_kind(m->kind)) {
 		civ3::net::message_next(static_cast<uint8_t>(0));
-		session_handle(self, m);
+		self->handle(m);
 		civ3::net::message_return(static_cast<civ3::net::MessageHead*>(m));
 		platform::process::debug_output(civ3::host_text(::source_literals::str_receiving_setup_message.ptr()));
 	}
-	if (self->counting_down) count_down(self);
-	self->last_poll = now();
+	if (self->counting_down) net::count_down(self);
+	self->last_poll = net::now();
 	return 1;
 }
-
-} // namespace civ3::net
 

@@ -153,7 +153,7 @@ void list_files(uint32_t, NameList* list, const std::string& pattern, uint32_t t
 		list->name = reinterpret_cast<int8_t*>(name.ptr());
 		list->unknown_20 = 0;
 		list->tag = tag;
-		civ3::ui::name_list_add(list, id++);
+		list->add(id++);
 	} while (file::find_next(first.search, found));
 }
 
@@ -162,7 +162,8 @@ void delete_object(civ3::ArenaVirtualBase* object) { object->destroy(1); }
 
 } // namespace
 
-void civ3::scenario_list::fill(ScenarioScreen* screen) {
+void civ3::ScenarioScreen::fill_list() {
+	ScenarioScreen* screen = this;
 	constexpr uint32_t name_at = 0x114;
 	const auto [biq, bix, bic] = lists();
 	const std::string any = text(::civ3::source_literals::str_any_extension.ptr());
@@ -186,10 +187,11 @@ void civ3::scenario_list::fill(ScenarioScreen* screen) {
 		search(tag_conquests, Extension::bic, bic);
 	}
 	// By name without case (1; 0 sorts with strcmp).
-	for (NameList* list : {bic, bix, biq}) civ3::ui::name_list_sort(list, 1);
+	for (NameList* list : {bic, bix, biq}) list->sort(1);
 }
 
-bool civ3::scenario_list::find(ScenarioScreen* screen, const char* name) {
+bool civ3::ScenarioScreen::find_scenario(const char* name) {
+	ScenarioScreen* screen = this;
 	constexpr uint32_t name_at = 0x114, path_size = 0x104;
 	NameList* list = &civ3::the_conquests_scenario_list();
 	// The list is a static of the original's, made at its first call.
@@ -231,7 +233,8 @@ bool civ3::scenario_list::find(ScenarioScreen* screen, const char* name) {
 	return false;
 }
 
-void civ3::scenario_list::show(ScenarioScreen* screen) {
+void civ3::ScenarioScreen::show_screen() {
+	ScenarioScreen* screen = this;
 	ListBox* box = &screen->list;
 	screen->path[0] = 0;
 	civ3::Sprite* const frame[] = {
@@ -240,7 +243,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 		&civ3::scenario_pane_left(), &civ3::scenario_pane_right(), reinterpret_cast<civ3::Sprite*>(&civ3::scenario_pane_middle())};
 	for (uint32_t k = 0; k < 9; ++k) screen->frame[k] = frame[k];
 	screen->unknown_598 = 7;
-	civ3::ui::list_box_clear(box);
+	box->clear();
 	ListBoxBase* base = box->base();
 	civ3::ui::list_part_set_bounds(base, 0x49, 0x73, 0x190, 0x21c, 0);
 	box->row_draw = &ui::scenario_row_draw;
@@ -269,7 +272,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 				id = static_cast<uint32_t>(list->at_cursor()->id);
 				name = reinterpret_cast<const char*>(list->current()->name);
 			}
-			civ3::ui::list_box_add(box, name, static_cast<int32_t>(id), 0u);
+			box->add(name, static_cast<int32_t>(id), 0u);
 			list->advance();
 		}
 	}
@@ -299,13 +302,14 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	screen->previewed = 0;
 	box->selecting = 1;
 	if (id != -1)
-		civ3::ui::list_box_select(box, id);
+		box->select(id);
 	else if (box->base()->rows.count > 0)
-		civ3::ui::list_box_select(box, 0);
+		box->select(0);
 	box->selecting = 0;
 }
 
-void civ3::scenario_list::choose(ScenarioScreen* screen, int32_t id) {
+void civ3::ScenarioScreen::choose(int32_t id) {
+	ScenarioScreen* screen = this;
 	constexpr uint32_t mask_words = 5;
 	screen->path[0] = 0;
 	// Each list searched from its first node, its cursor left on the file
@@ -338,7 +342,7 @@ void civ3::scenario_list::choose(ScenarioScreen* screen, int32_t id) {
 	screen->previewed = 1;
 	(void)static_cast<Window*>(screen)->refresh();
 	static_cast<Window*>(screen)->present();
-	civ3::ui::scenario_screen_describe(screen);
+	screen->describe();
 	(void)static_cast<Window*>(screen)->refresh();
 }
 

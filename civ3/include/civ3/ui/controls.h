@@ -60,8 +60,20 @@ struct Control : Form {
 	CIV3_FIELDS(unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
 	            unknown_5ec, unknown_5f0, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c,
 	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
-};
 
+	void press(uint32_t unused_arg_0, uint32_t unused_arg_1);
+	void button_up(uint32_t unused_arg_0, uint32_t unused_arg_1);
+	void click(uint32_t unused_arg_0, uint32_t unused_arg_1);
+	void set_state(int32_t value);
+	ScrollBar* parent_slot_20();
+	uint32_t parent_slot_24(uint32_t value);
+	
+	uint32_t set_text_style0(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+	
+	uint32_t set_text_style1(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+	
+	uint32_t set_text_style2(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+};
 
 // Push/toggle button (0x6d4 bytes, constructor 0x00609f50).
 struct Button : Control {
@@ -94,10 +106,14 @@ struct Button : Control {
 		no_parent = 3,
 		out_of_memory = 4,
 	};
+
+	int32_t create_button(const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle);
+	int32_t set_tooltip(const char* text);
+	uint32_t base_destruct();
+	uint32_t set_text(const char* text);
+	uint32_t timer_event(uint32_t event);
 };
 inline constexpr uint32_t Button::size = sizeof(Button);
-
-
 
 namespace ui {
 
@@ -125,44 +141,19 @@ int32_t screen_height();
 
 Button* button_construct(Button* self);
 void button_destruct(Button* self);
-int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle);
-int32_t button_set_tooltip(Button* self, const char* text);
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
 
-Button* button_delete(Button* self, uint32_t flags);
-Button* button_surface_delete(Surface* surface, uint32_t flags);
 int32_t button_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 uint32_t button_set_default_fonts(DrawingFont* main, DrawingFont* hover, DrawingFont* pressed);
 civ3::Control* control_construct(civ3::Control* self);
-uint32_t control_reset(civ3::Control* self);
-uint32_t button_base_destruct(civ3::Control* self);
 void control_static_init();
-void button_press(civ3::Control* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-void button_release(civ3::Control* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
 uint32_t control_ignore(uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-void button_click(civ3::Control* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-void control_set_state(civ3::Control* self, int32_t value);
-uint32_t control_close(civ3::Control* control);
 
-Control* control_delete(Control* self, uint32_t flags);
-Control* control_part_delete(Surface* surface, uint32_t flags);
-uint32_t button_set_text(Control* self, const char* text);
-uint32_t control_refresh1(Control* self, uint32_t);
 // The button's timer's method: its words the event and the button.
 uint32_t button_timer(Word event, Word receiver);
-uint32_t button_draw(Button* self);
-uint32_t button_mouse_move(Button* self, int32_t x, int32_t y);
-uint32_t button_mouse_leave(Control* self, int32_t x, int32_t y);
-uint32_t button_forward_held(Control* self, int32_t x, int32_t y);
-uint32_t button_drag(Control* self, int32_t x, int32_t y);
-uint32_t button_show_tip_now(Control* self, int32_t, int32_t);
-uint32_t button_timer_event(Control* self, uint32_t event);
-uint32_t button_set_text_style0(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
-uint32_t button_set_text_style1(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
-uint32_t button_set_text_style2(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
 
 } // namespace civ3::ui

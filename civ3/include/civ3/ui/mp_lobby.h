@@ -169,6 +169,77 @@ struct MpLobby : Form {
 	static constexpr uint32_t refresh_ms = 5000;
 	// Its vtable's slot of a scroll bar's move (mp_lobby_on_scroll).
 	static constexpr uint32_t scroll_slot = 0xe8;
+
+	// The destructor (0x0047e1a0): the same, back.
+	void destruct();
+	// Its art read (0x0047e4a0): the background, the bar and the buttons' parts.
+	void load_art();
+	// The set-up (0x0047e6a0): its window; the lists, the chat and the scroll
+	// places emptied; the Location and the filters read; the chat's field, its
+	// scroll bars, the spots, the exit button, the password and the Direct IP
+	// button.
+	void setup();
+	// The lobby's GameSpy connect (0x0047ede0), which the run makes once:
+	// peerInitialize, the player's nick (asked where conquests.ini has none,
+	// spaces made '_'), peerSetTitle and the connect's popup, which the dropped
+	// SDK fails: GAMESPY_WIN_FAILED, the peer shut down and Location the LAN's.
+	void connect_gamespy();
+	// The run (0x0047f3e0): art, set-up, nick, GameSpy once, the list filled,
+	// and the lobby opened and run unless the game quits. Its result.
+	int32_t run_screen();
+	// A poll (slot 0x118): the links reset, the chat redrawn where it grew,
+	// GameSpy's think, and the list filled every five seconds. 1.
+	int32_t poll();
+	// Its texts and buttons (0x0047f560): the title, the nick, the columns'
+	// headings with the sort's arrow, the buttons' labels, the filters' summary.
+	void draw_texts();
+	// The chat drawn (0x00480b80), from its last line up.
+	void draw_chat();
+	// The games drawn (0x00480ec0): the rows shown, counted, and the scroll
+	// bar's range.
+	void draw_games();
+	// A game's row (0x00480ff0): the game of index `game` in row `row`, of its
+	// place `shown` among the games, highlighted where it is the selected one.
+	void draw_game(int32_t game, int32_t row, int32_t shown);
+	// A key (slot 0x8c): RETURN sends the chat's line, ESC leaves the lobby
+	// (GameSpy's peer shut down where it is connected). 1.
+	int32_t on_key(int32_t unused, int32_t key);
+	// A double click (slot 0x78): a game's row joins it.
+	void on_double_click(int32_t x, int32_t y);
+	// A click (slot 0x74): the spots' actions and a game's selection.
+	void on_left_click(int32_t x, int32_t y);
+	// The Host button (0x00481b30): the session hosted on the LAN, the run's
+	// result 2.
+	void host_game();
+	// The list filled (0x00481e30): the LAN's hosts of this version, filtered;
+	// then the lobby drawn and the time kept.
+	void fill();
+	// The Join button (0x00482110): the selected game joined, the run's result
+	// 2 where it connects.
+	void join_game();
+	// The pointer's move (slot 0x6c): the spot or game under it, with its
+	// tooltip and sound.
+	void on_mouse_move(int32_t x, int32_t y);
+	// The chat's line sent (0x00482920): taken from its field, which is
+	// emptied; GameSpy would send it.
+	void send_chat();
+	// A scroll bar moved (slot 0xe8): `bar` 0 the chat's, 1 the games'.
+	void on_scroll(int32_t bar, int32_t place);
+	// The wheel (slot 0x80): the list under the pointer scrolled by a row.
+	void on_wheel(int32_t delta, int32_t x, int32_t y);
+	// The nick asked again (0x00483310) of `kind` 0, the Nick button's (the
+	// other kinds are GameSpy's nick errors'): kept, spaces made '_', and in
+	// conquests.ini's Net Name.
+	void change_nick(int32_t kind, int32_t unused);
+	// The games sorted (0x00483500) by the column, a pass at a time until none
+	// swaps.
+	void sort();
+	// Whether a game is filtered out (0x00483730): of any filter on, the game
+	// fits none of its kinds. 1 where it is.
+	uint8_t filtered(by_value<MpGame> game);
+	// A button's press (slot 0xd4): the Direct IP button (0) joins an address;
+	// the exit button (4) leaves.
+	void on_button(int32_t id);
 };
 
 namespace ui {
@@ -188,89 +259,14 @@ void mp_session_game_destroy();
 // lists' games', its chat's field and its scroll bars, and its filters'
 // defaults; then its vtables and GameSpy not tried. Its `this`.
 MpLobby* mp_lobby_construct(MpLobby* self);
-// The destructor (0x0047e1a0): the same, back.
-void mp_lobby_destruct(MpLobby* self);
-MpLobby* mp_lobby_delete(MpLobby* self, int32_t flags);
-MpLobby* mp_lobby_delete_from_surface(Surface* surface, int32_t flags);
 int32_t mp_lobby_static_initialize();
 void mp_lobby_static_destroy();
 
-// Its art read (0x0047e4a0): the background, the bar and the buttons' parts.
-void mp_lobby_load_art(MpLobby* self);
-// The set-up (0x0047e6a0): its window; the lists, the chat and the scroll
-// places emptied; the Location and the filters read; the chat's field, its
-// scroll bars, the spots, the exit button, the password and the Direct IP
-// button.
-void mp_lobby_setup(MpLobby* self);
-// The lobby's GameSpy connect (0x0047ede0), which the run makes once:
-// peerInitialize, the player's nick (asked where conquests.ini has none,
-// spaces made '_'), peerSetTitle and the connect's popup, which the dropped
-// SDK fails: GAMESPY_WIN_FAILED, the peer shut down and Location the LAN's.
-void mp_lobby_connect_gamespy(MpLobby* self);
-// The run (0x0047f3e0): art, set-up, nick, GameSpy once, the list filled,
-// and the lobby opened and run unless the game quits. Its result.
-int32_t mp_lobby_run(MpLobby* self);
 // A name copied into the session address as the original's strcpy: a longer
 // one runs on into the setup's fields after it (the difficulty, the limits,
 // the version), as their bytes; past the setup's padding there the game
 // ends, as nothing names what follows.
 void mp_session_address_copy(std::string_view text);
-// A poll (slot 0x118): the links reset, the chat redrawn where it grew,
-// GameSpy's think, and the list filled every five seconds. 1.
-int32_t mp_lobby_poll(MpLobby* self);
-// The lobby drawn (slot 0x58): the background, its texts, the games and
-// the chat.
-void mp_lobby_draw(MpLobby* self);
-// Its texts and buttons (0x0047f560): the title, the nick, the columns'
-// headings with the sort's arrow, the buttons' labels, the filters' summary.
-void mp_lobby_draw_texts(MpLobby* self);
-// The chat drawn (0x00480b80), from its last line up.
-void mp_lobby_draw_chat(MpLobby* self);
-// The games drawn (0x00480ec0): the rows shown, counted, and the scroll
-// bar's range.
-void mp_lobby_draw_games(MpLobby* self);
-// A game's row (0x00480ff0): the game of index `game` in row `row`, of its
-// place `shown` among the games, highlighted where it is the selected one.
-void mp_lobby_draw_game(MpLobby* self, int32_t game, int32_t row, int32_t shown);
-// A key (slot 0x8c): RETURN sends the chat's line, ESC leaves the lobby
-// (GameSpy's peer shut down where it is connected). 1.
-int32_t mp_lobby_on_key(MpLobby* self, int32_t unused, int32_t key);
-// A double click (slot 0x78): a game's row joins it.
-void mp_lobby_on_double_click(MpLobby* self, int32_t x, int32_t y);
-// A click (slot 0x74): the spots' actions and a game's selection.
-void mp_lobby_on_left_click(MpLobby* self, int32_t x, int32_t y);
-// The Host button (0x00481b30): the session hosted on the LAN, the run's
-// result 2.
-void mp_lobby_host(MpLobby* self);
-// The list filled (0x00481e30): the LAN's hosts of this version, filtered;
-// then the lobby drawn and the time kept.
-void mp_lobby_fill(MpLobby* self);
-// The Join button (0x00482110): the selected game joined, the run's result
-// 2 where it connects.
-void mp_lobby_join(MpLobby* self);
-// The pointer's move (slot 0x6c): the spot or game under it, with its
-// tooltip and sound.
-void mp_lobby_on_mouse_move(MpLobby* self, int32_t x, int32_t y);
-// The chat's line sent (0x00482920): taken from its field, which is
-// emptied; GameSpy would send it.
-void mp_lobby_send_chat(MpLobby* self);
-// A scroll bar moved (slot 0xe8): `bar` 0 the chat's, 1 the games'.
-void mp_lobby_on_scroll(MpLobby* self, int32_t bar, int32_t place);
-// The wheel (slot 0x80): the list under the pointer scrolled by a row.
-void mp_lobby_on_wheel(MpLobby* self, int32_t delta, int32_t x, int32_t y);
-// The nick asked again (0x00483310) of `kind` 0, the Nick button's (the
-// other kinds are GameSpy's nick errors'): kept, spaces made '_', and in
-// conquests.ini's Net Name.
-void mp_lobby_change_nick(MpLobby* self, int32_t kind, int32_t unused);
-// The games sorted (0x00483500) by the column, a pass at a time until none
-// swaps.
-void mp_lobby_sort(MpLobby* self);
-// Whether a game is filtered out (0x00483730): of any filter on, the game
-// fits none of its kinds. 1 where it is.
-uint8_t mp_lobby_filtered(MpLobby* self, by_value<MpGame> game);
-// A button's press (slot 0xd4): the Direct IP button (0) joins an address;
-// the exit button (4) leaves.
-void mp_lobby_on_button(MpLobby* self, int32_t id);
 
 } // namespace ui
 } // namespace civ3

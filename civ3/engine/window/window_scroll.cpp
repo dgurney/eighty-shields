@@ -6,22 +6,22 @@ namespace civ3::engine {
 
 void window_scroll_v_to(Window* window, int32_t position) {
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_v);
-	if (bar) civ3::ui::scroll_bar_set_position(bar, position);
+	if (bar) bar->set_position(position);
 }
 
 void window_scroll_h_to(Window* window, int32_t position) {
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_h);
-	if (bar) civ3::ui::scroll_bar_set_position(bar, position);
+	if (bar) bar->set_position(position);
 }
 
 void window_scroll_v_range(Window* window, int32_t minimum, int32_t maximum) {
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_v);
-	if (bar) civ3::ui::scroll_bar_set_range(bar, minimum, maximum);
+	if (bar) bar->set_range(minimum, maximum);
 }
 
 void window_scroll_h_range(Window* window, int32_t minimum, int32_t maximum) {
 	ScrollBar* bar = static_cast<ScrollBar*>(window->scroll_h);
-	if (bar) civ3::ui::scroll_bar_set_range(bar, minimum, maximum);
+	if (bar) bar->set_range(minimum, maximum);
 }
 
 void window_scroll_v_page(Window* window, int32_t page) {

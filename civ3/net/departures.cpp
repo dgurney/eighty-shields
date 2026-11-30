@@ -79,7 +79,7 @@ bool left_game(int32_t r) {
 	civ3::temp_str().append((::civ3::source_literals::str_space.ptr()));
 	const char* const label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)];
 	civ3::temp_str().append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label)));
-	ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(civ3::temp_str().ptr()), 0, 0);
+	civ3::the_main_gui().log_add(static_cast<const char*>(civ3::temp_str().ptr()), 0, 0);
 	record->reset();
 	// The record was just reset, so no machine has the player and its slot
 	// is the one past the last (9): the last step's replies are then one past
@@ -108,7 +108,7 @@ uint8_t departures_handle() {
 			// none (the host's, whose machine left first).
 			for (int32_t r = 1; r <= static_cast<int32_t>(mp_player::machines); ++r) {
 				if (mp_player::id_of(r) != id && !(r == 1 && mp_player::id_of(1) == 0)) continue;
-				session_remove_player(&the_mp_session(), r);
+				the_mp_session().remove_player(r);
 				clear_first(slot_id(k));
 				return 1;
 			}

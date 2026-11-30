@@ -34,13 +34,13 @@ Form* grid_form(Choices* self) {
 ScrollBar* popup_choices_parent_slot_20(Form* entry) {
 	Choices* self = Choices::from_form(entry);
 	if (self->kind != Choices::list_kind) return 0;
-	return control_parent_slot_20(self->virtual_form());
+	return static_cast<civ3::Control*>(self->virtual_form())->parent_slot_20();
 }
 
 uint32_t popup_choices_parent_slot_24(Form* entry, uint32_t value) {
 	Choices* self = Choices::from_form(entry);
 	if (self->kind != Choices::list_kind) return value;
-	return control_parent_slot_24(self->virtual_form(), value);
+	return static_cast<civ3::Control*>(self->virtual_form())->parent_slot_24(value);
 }
 
 Word popup_choices_paint(Form* entry) {
@@ -189,7 +189,7 @@ uint32_t popup_choices_focus_next(Form* entry) {
 }
 
 uint32_t popup_choices_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t flags) {
-	return attach_popup_choices(Choices::from_part(entry), parent, x, y, flags, 7);
+	return Choices::from_part(entry)->attach(parent, x, y, flags, 7);
 }
 
 ScrollBar* popup_choices_slot_18(Form* entry) {

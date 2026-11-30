@@ -94,10 +94,13 @@ ListBox* list_box_construct(ListBox* self, uint32_t most_derived) {
 
 void list_box_destruct(Form* form) {
 	ListBox* box = ListBox::from_form(form);
-	list_box_clear(box);
+	box->clear();
 }
 
-int32_t list_box_add(ListBox* self, const char* text, int32_t id, uint32_t single) {
+} // namespace civ3::ui
+
+int32_t civ3::ListBox::add(const char* text, int32_t id, uint32_t single) {
+	ListBox* self = this;
 	if (!text) return 3;
 	ListBoxBase* b = self->base();
 	Surface* surface = self->window();
@@ -108,28 +111,30 @@ int32_t list_box_add(ListBox* self, const char* text, int32_t id, uint32_t singl
 	int32_t lines = width ? static_cast<int32_t>(surface->lines) : 1;
 	self->lines = self->lines + lines;
 	if (single & 0xff) lines = 1;
-	return name_list_add_named(&b->rows, text, id, 0, static_cast<uint32_t>(lines));
+	return b->rows.add_named(text, id, 0, static_cast<uint32_t>(lines));
 }
 
-int32_t list_box_find(ListBox* self, const char* text) {
+int32_t civ3::ListBox::find(const char* text) {
+	ListBox* self = this;
 	NameList* rows = &self->base()->rows;
 	if (!rows->count || !text) return -1;
 	const int32_t at = rows->index;
 	int32_t found = -1;
 	for (int32_t k = 0; k < rows->count; ++k) {
-		if (!strcasecmp((name_list_next_name(rows)), text)) {
+		if (!strcasecmp((rows->next_name()), text)) {
 			found = rows->index;
 			break;
 		}
 	}
-	name_list_seek(rows, at);
+	rows->seek(at);
 	return found;
 }
 
-void list_box_clear(ListBox* self) {
+void civ3::ListBox::clear() {
+	ListBox* self = this;
 	ListBoxBase* b = self->base();
 	engine::form_reset(self->window());
-	list_part_reset(b);
+	ui::list_part_reset(b);
 	self->mouse_x = -1;
 	self->mouse_y = -1;
 	self->unknown_0c = 0;
@@ -155,12 +160,14 @@ void list_box_clear(ListBox* self) {
 	self->layout = 0;
 }
 
-void list_box_select(ListBox* self, int32_t id) {
+void civ3::ListBox::select(int32_t id) {
+	ListBox* self = this;
 	NameList* rows = &self->base()->rows;
-	list_box_select_row(self, name_list_find_id(rows, id) ? rows->index : -1, 1);
+	self->select_row(rows->find_id(id) ? rows->index : -1, 1);
 }
 
-void list_box_select_row(ListBox* self, int32_t row, int32_t notify) {
+void civ3::ListBox::select_row(int32_t row, int32_t notify) {
+	ListBox* self = this;
 	ListBoxBase* b = self->base();
 	Form* w = self->window();
 	if (row == b->selected && !self->selecting) return;
@@ -180,49 +187,52 @@ void list_box_select_row(ListBox* self, int32_t row, int32_t notify) {
 				moved = true;
 			}
 		}
-		if (moved && b->rows.count > self->shown) scroll_to(b, w, self->top);
+		if (moved && b->rows.count > self->shown) ui::scroll_to(b, w, self->top);
 		if (const auto on_select(self->on_select); on_select)
-			on_select(list_box_selected_id(b));
+			on_select(ui::list_box_selected_id(b));
 		if (notify && w->parent) {
-			const int32_t id = list_box_id_at(b, row);
+			const int32_t id = ui::list_box_id_at(b, row);
 			w->parent->list_selection(id);
 			const uint32_t notice = list_box_notice();
-			const int32_t chosen = list_box_id_at(b, row);
+			const int32_t chosen = ui::list_box_id_at(b, row);
 			w->parent->list_selection_notice(chosen, notice);
-			update_holder(w->parent);
+			ui::update_holder(w->parent);
 		}
 	}
 	static_cast<Window*>(w)->refresh();
 }
 
-int32_t list_box_refresh(ListBox* self) {
+int32_t civ3::ListBox::refresh_list() {
+	ListBox* self = this;
 	ListBoxBase* b = self->base();
 	Form* w = self->window();
 	const uint32_t shown = engine::window_shown(static_cast<Window*>(w));
 	// Side effect: moves the rows cursor to the selected row.
-	list_box_selected_id(b);
+	ui::list_box_selected_id(b);
 	const int32_t layout = self->layout;
 	const int32_t selected = b->selected;
-	list_box_draw(self);
+	self->draw_list();
 	if (layout != self->layout) {
-		if (const int32_t error = list_box_set_up(self, w->parent, w->flags))
+		if (const int32_t error = self->set_up(w->parent, w->flags))
 			return error;
-		list_box_select_row(self, selected == -1 ? -1 : 0, 1);
+		self->select_row(selected == -1 ? -1 : 0, 1);
 		// The original lets go of the mouse capture (ReleaseCapture) here,
 		// which the game never takes.
-		if (shown) window_open(w, 0u);
+		if (shown) ui::window_open(w, 0u);
 	} else {
-		list_box_select_row(self, selected, 1);
+		self->select_row(selected, 1);
 	}
-	scroll_ranges(b, w, w->flags);
+	ui::scroll_ranges(b, w, w->flags);
 	if (const auto on_select(self->on_select); on_select)
-		on_select(list_box_selected_id(b));
+		on_select(ui::list_box_selected_id(b));
 	if (Window* parent = static_cast<Window*>(w->parent))
-		parent->list_selection(list_box_selected_id(b));
-	if (Form* parent = w->parent) update_holder(parent);
+		parent->list_selection(ui::list_box_selected_id(b));
+	if (Form* parent = w->parent) ui::update_holder(parent);
 	if (shown) static_cast<Window*>(w)->refresh();
 	return 0;
 }
+
+namespace civ3::ui {
 
 int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
@@ -231,7 +241,7 @@ int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y,
 	Form* w = box->window();
 	flags = (flags & ~(ListBox::scrolls_across | ListBox::scrolls_down)) | ListBox::always;
 	w->flags = flags;
-	if (const int32_t drawn = list_box_draw(box)) {
+	if (const int32_t drawn = box->draw_list()) {
 		if (drawn != 7) return drawn;
 		b->window_width = b->width;
 		b->window_height = b->height;
@@ -265,10 +275,15 @@ int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y,
 	return 0;
 }
 
-int32_t list_box_set_up(ListBox* self, Window* parent, uint32_t flags) {
+} // namespace civ3::ui
+
+int32_t civ3::ListBox::set_up(Window* parent, uint32_t flags) {
+	ListBox* self = this;
 	ListBoxBase* b = self->base();
-	return list_box_attach(self->base(), parent, b->x, b->y, flags);
+	return ui::list_box_attach(self->base(), parent, b->x, b->y, flags);
 }
+
+namespace civ3::ui {
 
 int32_t list_box_selected(ListBoxBase* self) { return self->selected; }
 
@@ -276,8 +291,8 @@ int32_t list_box_selected_id(ListBoxBase* self) { return list_box_id_at(self, se
 
 int32_t list_box_id_at(ListBoxBase* self, int32_t row) {
 	NameList* rows = &self->rows;
-	name_list_seek(rows, row);
-	return name_list_cursor_id(rows);
+	rows->seek(row);
+	return rows->cursor_id();
 }
 
 void list_part_select_id(ListBoxBase* self, int32_t id) {
@@ -343,12 +358,16 @@ void list_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int3
 	image.flags = static_cast<uint32_t>(dy);
 }
 
-char* name_list_next_name(NameList* self) {
-	name_list_next(self);
-	return self->cursor ? name_list_cursor_name(self) : static_cast<char*>(nullptr);
+} // namespace civ3::ui
+
+char* civ3::NameList::next_name() {
+	NameList* self = this;
+	self->next();
+	return self->cursor ? self->cursor_name() : static_cast<char*>(nullptr);
 }
 
-int32_t name_list_find_id(NameList* self, int32_t id) {
+int32_t civ3::NameList::find_id(int32_t id) {
+	NameList* self = this;
 	if (!self->first) return 0;
 	const int32_t count = self->count;
 	self->index = 0;
@@ -361,4 +380,3 @@ int32_t name_list_find_id(NameList* self, int32_t id) {
 	return 0;
 }
 
-} // namespace civ3::ui

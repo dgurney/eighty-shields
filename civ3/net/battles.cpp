@@ -115,9 +115,9 @@ bool fight_one(MpObject* self, Unit* u) {
 	TileHolders* target = &target_storage;
 	u->holders_toward(u->attack_direction, static_cast<TileHolders*>(target));
 	MainScreen* screen = &the_main_screen();
-	if (u == civ3::the_main_screen().current_unit_holder.current_unit) ui::main_screen_select_unit(screen, nullptr, 0u);
+	if (u == civ3::the_main_screen().current_unit_holder.current_unit) screen->select_unit(nullptr, 0u);
 	Unit* current = civ3::the_main_screen().current_unit_holder.current_unit;
-	if (opponent(u) == current) ui::main_screen_select_unit(screen, nullptr, 0u);
+	if (opponent(u) == current) screen->select_unit(nullptr, 0u);
 	if (!self->battle_tiles) return false;
 	const uint32_t at = battle_tile(u->x, u->y);
 	if (self->battle_tiles[static_cast<int32_t>(at)]) return false;
@@ -430,7 +430,7 @@ void Walk::play(uint32_t a) {
 				case 5:
 				case 9:
 					if (u->owner == civ3::screen_player())
-						ui::main_screen_map_message(&the_main_screen(), q->by[static_cast<int32_t>(a)], q->facing[static_cast<int32_t>(a)], static_cast<const char*>(q->action[static_cast<int32_t>(a)] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
+						the_main_screen().map_message(q->by[static_cast<int32_t>(a)], q->facing[static_cast<int32_t>(a)], static_cast<const char*>(q->action[static_cast<int32_t>(a)] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
 						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr()), 0);
 					break;
 				case 6: set_other(unit(q->other[static_cast<int32_t>(a)])); break;
@@ -438,7 +438,7 @@ void Walk::play(uint32_t a) {
 				}
 			}
 		} else if (!window_open(static_cast<Window*>(&the_city_form())) && !window_open(static_cast<Window*>(&the_advisors()))) {
-			ui::animator_play_unit(&the_animator(), u, q->kind[static_cast<int32_t>(a)], uint8_t{0});
+			the_animator().play_unit(u, q->kind[static_cast<int32_t>(a)], uint8_t{0});
 		}
 		after(a, u);
 	}
@@ -456,7 +456,7 @@ void Walk::after(uint32_t a, Unit* u) {
 	}
 	if (q->flag_b[static_cast<int32_t>(a)] && q->kind[static_cast<int32_t>(a)] != kind_12 && q->action[static_cast<int32_t>(a)] != 6) {
 		set_kind(u, battle_over);
-		ui::animator_run(&the_animator());
+		the_animator().run();
 		animating() = 0;
 	}
 	if (q->player[static_cast<int32_t>(a)] != -1 && plays(u)) {
@@ -639,9 +639,9 @@ void play_animations(MpObject* self) {
 	self->animating = 1;
 	UnitIdList* attacks = &self->attacks;
 	const auto modal = [&] { return engine::window_system().modal_count != 0; };
-	if (!modal() && attacks->count == 0) ui::main_screen_mp_tick(&the_main_screen());
-	if (attacks->count != 0) ui::animator_run(&the_animator());
-	if (!modal()) civ3::ui::main_screen_edge_scroll(&civ3::the_main_screen());
+	if (!modal() && attacks->count == 0) the_main_screen().mp_tick();
+	if (attacks->count != 0) the_animator().run();
+	if (!modal()) civ3::the_main_screen().edge_scroll();
 	Walk w{self, &self->animation_queues, &the_unit_list()};
 	mp::Queues* q = w.q;
 	uint32_t last_move = 0, last = 0;

@@ -43,13 +43,13 @@ int32_t building_kind(biq::Building* b) {
 // or small, as the screen's player's civilization has it: empty for none.
 const char* art_path(CivilopediaEntry* self, bool large) {
 	ImprovementArt* art = &the_improvement_art()[self->record];
-	return improvement_art_path(art, the_main_screen().screen_player, large);
+	return art->path(the_main_screen().screen_player, large);
 }
 
 // The city screen's icon of the building, which stands for a picture it
 // has no file of.
 Sprite* city_icon(CivilopediaEntry* self) {
-	return city_form_building_icon(&the_city_form(), self->record, false);
+	return the_city_form().building_icon(self->record, false);
 }
 
 } // namespace
@@ -73,15 +73,23 @@ CivilopediaEntry* civilopedia_building_construct(CivilopediaEntry* self, int32_t
 	return self;
 }
 
-CivilopediaEntry* civilopedia_building_delete(CivilopediaEntry* self, uint32_t flags) {
-	return delete_entry<civilopedia_building_destruct>(self, flags);
+} // namespace civ3::ui
+
+civ3::CivilopediaEntry* civ3::CivilopediaBuilding::delete_entry(uint32_t flags) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	return ui::civilopedia_page::delete_entry<ui::civilopedia_building_destruct>(self, flags);
 }
+
+namespace civ3::ui {
 
 void civilopedia_building_destruct(CivilopediaEntry* self) {
 	destruct(self);
 }
 
-void civilopedia_building_page(CivilopediaEntry* self) {
+} // namespace civ3::ui
+
+void civ3::CivilopediaBuilding::draw_page() {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	civ3::FixedString<0x104> key_buffer{};
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
@@ -89,19 +97,19 @@ void civilopedia_building_page(CivilopediaEntry* self) {
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
-	Page page(depth);
+	ui::civilopedia_page::Page page(depth);
 	biq::Building* b = civ3::scenario::building(self->record);
-	record_at(self) = b;
+	ui::civilopedia_page::record_at(self) = b;
 	page.head(self, 0x80004200);
 	page.blue_links();
 	page.read_texts(self, reader, key);
-	if (Page::describes(self)) {
+	if (ui::civilopedia_page::Page::describes(self)) {
 		page.paragraphs(self->more_lines, self->more_count);
 		return;
 	}
-	DrawingFont* heading = page.font(heading_font), *plain = page.font(text_font);
+	DrawingFont* heading = page.font(ui::civilopedia_page::heading_font), *plain = page.font(ui::civilopedia_page::text_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x20a);
-	int32_t y = page.baseline(heading_font) + 0x21d;
+	int32_t y = page.baseline(ui::civilopedia_page::heading_font) + 0x21d;
 	page.text_in(plain, page.label(labels::advances), 0x33, y - 2);
 	bool requires_nothing = true;
 	const int32_t tech = b->required_tech;
@@ -117,9 +125,9 @@ void civilopedia_building_page(CivilopediaEntry* self) {
 	for (uint32_t k = 0; k < 2; ++k) {
 		const int32_t needed = b->required_resources[k];
 		if (needed == -1) break;
-		if (page.pedia->link(resource_kind(resource(needed)), needed) == -1) continue;
+		if (page.pedia->link(ui::civilopedia_page::resource_kind(ui::civilopedia_page::resource(needed)), needed) == -1) continue;
 		requires_nothing = false;
-		const int32_t place = page.pedia->link(resource_kind(resource(needed)), needed);
+		const int32_t place = page.pedia->link(ui::civilopedia_page::resource_kind(ui::civilopedia_page::resource(needed)), needed);
 		page.link_at(place, k ? 0x136 : 0xae, y);
 	}
 	page.blue_links();
@@ -131,10 +139,10 @@ void civilopedia_building_page(CivilopediaEntry* self) {
 		line();
 	}
 	page.format_number(labels::cost, static_cast<int32_t>(static_cast<uint32_t>(b->cost) * 10));
-	page.icon_after_text(shield_icon(), 0xb7, y);
+	page.icon_after_text(ui::civilopedia_page::shield_icon(), 0xb7, y);
 	line();
 	page.format_number(labels::maintenance, b->maintenance);
-	page.icon_after_text(commerce_icon(), 0xb7, y);
+	page.icon_after_text(ui::civilopedia_page::commerce_icon(), 0xb7, y);
 	line();
 	if (b->culture != 0) {
 		civ3::temp_str()[0] = 0;
@@ -152,34 +160,35 @@ void civilopedia_building_page(CivilopediaEntry* self) {
 	if (requires_nothing) page.cover(6);
 }
 
-void civilopedia_building_link(CivilopediaEntry* self) {
-	biq::Building* b = static_cast<biq::Building*>(record_at(self));
-	allow_by(self, CivilopediaEntry::tech, b->required_tech);
-	if (const int32_t needed = b->required_building; needed != -1) allow_by(self, building_kind(civ3::scenario::building(needed)), needed);
+void civ3::CivilopediaBuilding::link_entry() {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	biq::Building* b = static_cast<biq::Building*>(ui::civilopedia_page::record_at(self));
+	ui::civilopedia_page::allow_by(self, CivilopediaEntry::tech, b->required_tech);
+	if (const int32_t needed = b->required_building; needed != -1) ui::civilopedia_page::allow_by(self, ui::building_kind(civ3::scenario::building(needed)), needed);
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
 	Civilopedia* pedia = &the_civilopedia();
 	for (uint32_t k = 0; k < 2; ++k) {
 		const int32_t needed = b->required_resources[k];
 		if (needed == -1) break;
-		if (pedia->link(resource_kind(resource(needed)), needed) == -1) continue;
-		allow(self, pedia->link(resource_kind(resource(needed)), needed));
+		if (pedia->link(ui::civilopedia_page::resource_kind(ui::civilopedia_page::resource(needed)), needed) == -1) continue;
+		ui::civilopedia_page::allow(self, pedia->link(ui::civilopedia_page::resource_kind(ui::civilopedia_page::resource(needed)), needed));
 	}
-	allow_by(self, CivilopediaEntry::government, b->required_government);
+	ui::civilopedia_page::allow_by(self, CivilopediaEntry::government, b->required_government);
 }
 
-void civilopedia_building_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
-	const char* const path = art_path(self, true);
-	if (!path[0]) draw_scaled(city_icon(self), form_surface(), x - 7, y - 7, 0x80);
-	else draw_file(path, form_surface(), x + 1, y + 1);
+void civ3::CivilopediaBuilding::draw_picture(int32_t x, int32_t y) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	const char* const path = ui::art_path(self, true);
+	if (!path[0]) ui::civilopedia_page::draw_scaled(ui::city_icon(self), ui::civilopedia_page::form_surface(), x - 7, y - 7, 0x80);
+	else ui::civilopedia_page::draw_file(path, ui::civilopedia_page::form_surface(), x + 1, y + 1);
 }
 
-void civilopedia_building_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* window) {
-	small_ground(window, x, y, 0x80007fe0);
-	const char* const path = art_path(self, false);
-	if (!path[0]) draw_scaled(city_icon(self), window_surface(window), x + 2, y + 2, 0x20);
-	else draw_file(path, window_surface(window), x + 2, y + 2);
+void civ3::CivilopediaBuilding::draw_icon(int32_t x, int32_t y, Form* window) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	ui::civilopedia_page::small_ground(window, x, y, 0x80007fe0);
+	const char* const path = ui::art_path(self, false);
+	if (!path[0]) ui::civilopedia_page::draw_scaled(ui::city_icon(self), ui::civilopedia_page::window_surface(window), x + 2, y + 2, 0x20);
+	else ui::civilopedia_page::draw_file(path, ui::civilopedia_page::window_surface(window), x + 2, y + 2);
 }
-
-} // namespace civ3::ui
 

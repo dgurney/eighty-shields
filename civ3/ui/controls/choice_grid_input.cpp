@@ -17,8 +17,8 @@ int32_t picture_at(ChoiceGrid* grid, int32_t x, int32_t y, uint32_t& id) {
 
 uint32_t redraw_selection(ChoiceGrid* grid, uint32_t old) {
 	ChoiceGrid* self = grid;
-	civ3::ui::choice_grid_draw_item(self, static_cast<int32_t>(old));
-	civ3::ui::choice_grid_draw_item(self, self->part()->selected);
+	self->draw_item(static_cast<int32_t>(old));
+	self->draw_item(self->part()->selected);
 	return self->form()->present();
 }
 
@@ -45,7 +45,7 @@ civ3::Word civ3::ui::choice_grid_paint(Form* input) {
 	civ3::engine::surface_copy_area(parent, form, static_cast<uint32_t>(part->x), static_cast<uint32_t>(part->y), 0, 0, width, height);
 	ChoiceGrid* self = grid;
 	for (int32_t i = 0; i < self->pictures.count; ++i)
-		civ3::ui::choice_grid_draw_item(self, i);
+		self->draw_item(i);
 	return static_cast<uint32_t>(grid->pictures.count);
 }
 uint32_t civ3::ui::choice_grid_select_at(Form* input, int32_t x, int32_t y) {
@@ -58,7 +58,7 @@ uint32_t civ3::ui::choice_grid_select_at(Form* input, int32_t x, int32_t y) {
 	if (const auto select = grid->select_picture; select) select(id);
 	ListBoxBase* part = grid->part();
 	const uint32_t old = static_cast<uint32_t>(part->selected);
-	const uint32_t index = static_cast<uint32_t>(civ3::ui::choice_grid_find(grid, static_cast<int32_t>(id_slot)));
+	const uint32_t index = static_cast<uint32_t>(grid->find(static_cast<int32_t>(id_slot)));
 	grid->part()->selected = static_cast<int32_t>(index);
 	return redraw_selection(grid, old);
 }

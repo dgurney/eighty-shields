@@ -8,7 +8,6 @@
 // original's frame or its argument's slot, and calls below them.
 
 #include "civ3/guest/global.h"
-#include "civ3/game/biq/map_records.h"
 #include "civ3/game/continents.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/map_slots.h"

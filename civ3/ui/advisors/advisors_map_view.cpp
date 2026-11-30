@@ -15,13 +15,14 @@ using namespace civ3;
 
 } // namespace
 
-// map_view_tint_land(target, tile, colour): where `tile` is land, each of its
+// target->tint_land(tile, colour): where `tile` is land, each of its
 // points' pixels on the target three parts `colour` and one part the view's
 // pixel there, a channel at a time in RGB555: the original asks jgl's
 // IsRGB565 (slot 0xb4) for each, five times a point, which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat). An image that is null gives a
 // null pixel, as the original's.
-uint32_t civ3::ui::map_view_tint_land(MapView* self, Surface* target, MapViewTile* tile, int32_t colour) {
+uint32_t civ3::MapView::tint_land(Surface* target, MapViewTile* tile, int32_t colour) {
+	MapView* self = this;
 	Surface* source = &self->terrain;
 	const auto pixel = [&](Surface* surface, Point16* point) {
 		JglSurface* image = drawing_surface(surface);

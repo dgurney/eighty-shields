@@ -146,7 +146,10 @@ CIV3_GLOBAL(loaded_combo_buttons, loaded_combo_buttons, ::civ3::FixedString<0x10
 
 } // namespace
 
-void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_game) {
+} // namespace civ3::ui
+
+void civ3::WorldSetup::load_art(WorldCharacteristics*, uint8_t new_game) {
+	WorldSetup* self = this;
 	// The pictures' surface, the window's rectangle and the seed's digits,
 	// where the original's frame has them; the calls go below it.
 
@@ -261,11 +264,11 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 	const auto button = [&](Button* control, int32_t id, int32_t x, Sprite (&pictures)[3],
 	                        civ3::FixedString<0x100>& tooltip, uint32_t tip) {
 		Sprite* p = &pictures[0];
-		button_create(control, static_cast<const char*>(nullptr), id, x, 0x2da, p->width, p->height, f, 0u);
+		control->create_button(static_cast<const char*>(nullptr), id, x, 0x2da, p->width, p->height, f, 0u);
 		for (uint32_t k = 0; k < 3; ++k) control->images[k] = &pictures[k];
 		tooltip[0] = 0;
 		tooltip.assign(cstr::view((label(tip))));
-		button_set_tooltip(control, static_cast<const char*>(tooltip.ptr()));
+		control->set_tooltip(static_cast<const char*>(tooltip.ptr()));
 		control->close();
 	};
 	button(&self->ok_button, 0, 0x3c0, ok_button_sprites(), self->ok_tip, labels::continue_label);
@@ -277,15 +280,15 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 	DrawingFont* font = self->heading_font;
 	const int32_t w = static_cast<int32_t>(civ3::engine::font_text_width(font, ::source_literals::str_widest_letter.ptr()));
 	const int32_t x = static_cast<int32_t>(civ3::engine::font_text_width(font, label(labels::enter_seed)));
-	civ3::ui::text_field_create(seed, static_cast<uint32_t>(x + 0x267), 0x18, w * 11, 0x14, static_cast<civ3::Window*>(f), 0);
+	seed->create(static_cast<uint32_t>(x + 0x267), 0x18, w * 11, 0x14, static_cast<civ3::Window*>(f), 0);
 	const char* text = ::civ3::source_literals::str_zero.ptr();
 	if (new_game) {
 		text = settings->seed_name.ptr();
 		if (settings->seed && cstr::view(text) == ::civ3::source_literals::str_zero.get())
 			text = crt::write_unsigned_decimal(digits.ptr(), static_cast<uint32_t>(settings->seed));
 	}
-	text_field_set_text(seed, reinterpret_cast<int8_t*>(const_cast<char*>(text)));
-	civ3::ui::text_field_set_limit(seed, 10);
+	seed->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(text)));
+	seed->set_limit(10);
 	// The field's colours, RGB555's (the original asks jgl's IsRGB565, slot
 	// 0xb4, for each, even black, which answers 0: jgl/include/jgl/surface.h,
 	// SurfaceFormat), and its text's style and font.
@@ -304,7 +307,8 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 	civ3::engine::surface_destruct(surface);
 }
 
-void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
+void civ3::PlayerSetup::load_art(uint8_t new_game) {
+	PlayerSetup* self = this;
 	// The pictures' surface and the window's rectangle, where the
 	// original's frame has them; the calls go below it.
 
@@ -385,7 +389,7 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	for (uint32_t k = 0; k < std::size(self->victory); ++k) self->victory[k] = victory[k];
 	the_game().flags = the_game().flags | 0x3ffff;
 	civ3::engine::surface_init(&self->leader_surface, 0xc8, 0xf0, 0, 1, 0, 0);
-	player_setup_list_civs(self, new_game);
+	self->list_civs(new_game);
 	const auto label = [&](uint32_t offset) {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
@@ -393,13 +397,13 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	const auto button = [&](Button* control, int32_t id, int32_t x, Sprite (&pictures)[3],
 	                        civ3::FixedString<0x100>& tooltip, uint32_t tip) {
 		Sprite* p = &pictures[0];
-		button_create(control, static_cast<const char*>(nullptr), id, x, 0x2da, p->width, p->height, f, 0u);
+		control->create_button(static_cast<const char*>(nullptr), id, x, 0x2da, p->width, p->height, f, 0u);
 		for (uint32_t k = 0; k < 3; ++k) control->images[k] = &pictures[k];
 		civ3::temp_str()[0] = 0;
 		tooltip[0] = 0;
 		civ3::temp_str().assign(cstr::view((label(tip))));
 		tooltip.assign(civ3::temp_str().view());
-		button_set_tooltip(control, static_cast<const char*>(tooltip.ptr()));
+		control->set_tooltip(static_cast<const char*>(tooltip.ptr()));
 		control->unknown_630 = 0;
 		control->close();
 	};
@@ -409,7 +413,7 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	// 0x202: Description and Game Limits (label 0x8c).
 	const auto text_button = [&](Button* control, int32_t id, int32_t y, uint32_t text) {
 		const int32_t w = self->description_box[0].width, h = self->description_box[0].height;
-		button_create(control, static_cast<const char*>(label(text)), id, 0x202 - w / 2, y, w, h, f, 0u);
+		control->create_button(static_cast<const char*>(label(text)), id, 0x202 - w / 2, y, w, h, f, 0u);
 		for (uint32_t k = 0; k < 3; ++k) control->images[k] = &self->description_box[k];
 		Surface* font_surface = control;
 		DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
@@ -427,7 +431,7 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	// and gender where it has its own, its civilization unless any (-2).
 	const int32_t leader = civ3::the_scenario().first_human_player;
 	if (civ3::the_scenario().leader_count > 0 && leader > -1) {
-		player_setup_make_civ_list(self);
+		self->make_civ_list();
 		const auto lead = [&]() -> biq::Leader& { return civ3::the_scenario().leaders[leader]; };
 		if (lead().custom_civ_data) {
 			// The original's strcpy of a name of up to 39 letters into a field
@@ -435,26 +439,27 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 			civ3::ui::TextSpill(lead().name.view()).into(self->custom_leader.leader_name).into(self->custom_leader.leader_title).end("CustomLeader::leader_title");
 			self->custom_leader.gender = lead().gender;
 		}
-		player_setup_count_civs(self);
+		self->count_civs();
 		if (lead().difficulty != -2) self->difficulty = lead().difficulty;
 	}
 	if (static_cast<uint32_t>(civ3::the_scenario().game_setup.use_time_limit)) self->turn_limit = civ3::the_scenario().game_setup.turn_limit;
-	player_setup_read_rules(self);
+	self->read_rules();
 	// The chosen civilization's leader, animated, but for random (the
 	// count).
 	if (self->civilization < civ3::the_scenario().civilization_count) {
 		self->leader_time = platform::timer::milliseconds();
 		LeaderArt* art = &self->leader;
-		leader_art_load(art, self->civilization, true, ::civ3::player_setup_leader_era());
-		leader_art_reset(art);
-		leader_art_set_mood(art, ::civ3::player_setup_leader_mood());
+		art->load(self->civilization, true, ::civ3::player_setup_leader_era());
+		art->reset();
+		art->set_mood(::civ3::player_setup_leader_mood());
 	}
-	player_setup_fill_lists(self);
+	self->fill_lists();
 	civ3::engine::surface_destruct(surface);
 }
 
-int32_t world_setup_run(WorldSetup* self, WorldCharacteristics* world, uint8_t new_game) {
-	world_setup_load_art(self, world, new_game);
+int32_t civ3::WorldSetup::run_setup(WorldCharacteristics* world, uint8_t new_game) {
+	WorldSetup* self = this;
+	self->load_art(world, new_game);
 	civ3::ui::window_open(static_cast<civ3::Window*>(self), 0);
 	for (Button* b : {&self->ok_button, &self->back_button}) static_cast<::civ3::Window*>(b)->open(0);
 	civ3::ui::close_popups(false);
@@ -487,9 +492,11 @@ int32_t world_setup_run(WorldSetup* self, WorldCharacteristics* world, uint8_t n
 	world->landmass = std::clamp(self->landmass, 0, 3);
 	world->temperature = std::clamp(self->temperature, 0, 3);
 	world->chosen_barbarian_activity = std::clamp(self->barbarian_activity - 1, -1, 4);
-	world_setup_release_art(self);
+	self->release_art();
 	return self->result;
 }
+
+namespace civ3::ui {
 
 namespace {
 
@@ -510,30 +517,34 @@ void finish(WorldSetup* self, int32_t result, uint32_t sound) {
 
 } // namespace
 
-void world_setup_mouse_move(WorldSetup* self, int32_t x, int32_t y) {
+} // namespace civ3::ui
+
+void civ3::WorldSetup::move(int32_t x, int32_t y) {
+	WorldSetup* self = this;
 	const int32_t before = self->hovered;
-	const uint32_t spot = spot_at(self, x, y);
+	const uint32_t spot = ui::spot_at(self, x, y);
 	self->hovered = static_cast<int32_t>(spot);
 	if (spot == 0xff) self->hovered = -1;
 	if (self->hovered == before) return;
 	if (self->hovered != -1 && civ3::engine::feedback_on())
 		civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
-	refresh(self);
+	ui::refresh(self);
 }
 
-void world_setup_left_up(WorldSetup* self, int32_t x, int32_t y) {
+void civ3::WorldSetup::left_up(int32_t x, int32_t y) {
+	WorldSetup* self = this;
 	using S = WorldSetup;
 	const auto sound = [&](uint32_t s) { civ3::game::play_sound_effect(s); };
-	const int32_t spot = static_cast<int32_t>(spot_at(self, x, y));
+	const int32_t spot = static_cast<int32_t>(ui::spot_at(self, x, y));
 	self->hovered = spot;
 	if (spot < S::spot_barbarians) {
 		self->world_size = spot;
-		sound(sound_size);
+		sound(ui::sound_size);
 	} else if (spot < S::spot_landmass) {
 		self->barbarian_activity = spot - S::spot_barbarians;
-		sound(sound_size);
+		sound(ui::sound_size);
 	} else if (spot < S::spot_climate) {
-		sound(sound_world);
+		sound(ui::sound_world);
 		if (self->hovered == S::spot_landmass_random) {
 			self->landmass = S::random_choice;
 			self->ocean_coverage = S::random_choice;
@@ -553,32 +564,36 @@ void world_setup_left_up(WorldSetup* self, int32_t x, int32_t y) {
 			self->temperature = 1, self->age = 1;
 		}
 		self->aridity = chosen;
-		sound(sound_world);
+		sound(ui::sound_world);
 	} else if (spot < S::spot_age) {
 		if (self->temperature == S::random_choice) self->aridity = 1, self->age = 1;
 		self->temperature = spot - S::spot_temperature;
-		sound(sound_world);
+		sound(ui::sound_world);
 		if (self->temperature != S::random_choice) self->temperature = 2 - self->temperature;
 	} else if (spot < S::spot_end) {
 		if (self->age == S::random_choice) self->aridity = 1, self->temperature = 1;
 		self->age = spot - S::spot_age;
-		sound(sound_world);
+		sound(ui::sound_world);
 	} else {
 		self->hovered = -1;
 	}
-	refresh(self);
+	ui::refresh(self);
 }
 
-uint32_t world_setup_key(WorldSetup* self, int32_t, int32_t key) {
-	if (key == key_return) finish(self, 0, sound_accept);
-	else if (key == key_escape) finish(self, -1, sound_cancel);
+uint32_t civ3::WorldSetup::on_key(int32_t, int32_t key) {
+	WorldSetup* self = this;
+	if (key == ui::key_return) ui::finish(self, 0, ui::sound_accept);
+	else if (key == ui::key_escape) ui::finish(self, -1, ui::sound_cancel);
 	return 1;
 }
 
-void world_setup_command(WorldSetup* self, int32_t id) {
-	if (id == -1) finish(self, -1, sound_cancel);
-	else if (id == 0) finish(self, 0, sound_accept);
+void civ3::WorldSetup::command(int32_t id) {
+	WorldSetup* self = this;
+	if (id == -1) ui::finish(self, -1, ui::sound_cancel);
+	else if (id == 0) ui::finish(self, 0, ui::sound_accept);
 }
+
+namespace civ3::ui {
 
 void title_load_art() {
 	// The pictures' surface and the combo boxes' three sprites, where the
@@ -719,8 +734,8 @@ bool main_menu_new_game(int32_t mode) {
 	for (;;) {
 		if (interactive) {
 			world_setup_construct(screen);
-			const int32_t result = world_setup_run(screen, world, uint8_t{mode == 0});
-			world_setup_destruct(screen);
+			const int32_t result = screen->run_setup(world, uint8_t{mode == 0});
+			screen->destruct();
 			if (result == -1) return true;
 		} else {
 			world->aridity = std::clamp(settings->aridity, 0, 3);
@@ -738,12 +753,17 @@ bool main_menu_new_game(int32_t mode) {
 	}
 }
 
-bool campaign_chosen(CampaignScreen* self) {
+} // namespace civ3::ui
+
+bool civ3::CampaignScreen::chosen() {
+	CampaignScreen* self = this;
 	CrtFile* const file = crt::fopen(static_cast<const char*>(self->next_path.ptr()), ::civ3::source_literals::str_rb.ptr());
 	if (!file) return false;
 	crt::fclose(file);
 	return true;
 }
+
+namespace civ3::ui {
 
 int32_t format_version_line() {
 	char* const line = civ3::host_buffer(::civ3::version_line().ptr());
@@ -892,11 +912,11 @@ int32_t game_start(uint8_t quick) {
 		}
 		settings->top_menu = choice;
 		civ3::prefs::write_setup();
-		domestic_advisor_reset_for_game(&the_domestic_advisor());
-		trade_advisor_reset_for_game(&the_trade_advisor());
-		military_advisor_reset_for_game(&the_military_advisor());
-		foreign_advisor_reset_for_game(&the_foreign_advisor());
-		culture_advisor_reset_for_game(&the_culture_advisor());
+		the_domestic_advisor().reset_for_game();
+		the_trade_advisor().reset_for_game();
+		the_military_advisor().reset_for_game();
+		the_foreign_advisor().reset_for_game();
+		the_culture_advisor().reset_for_game();
 		the_tutorial().set_on(false);
 		const auto load_default = [&](bool with_third) { return civ3::the_scenario().load_default(with_third) != 0; };
 		const auto new_game = [&](int32_t mode) { return main_menu_new_game(mode); };
@@ -906,14 +926,14 @@ int32_t game_start(uint8_t quick) {
 			return static_cast<uint32_t>(civ3::the_scenario().load(path, nullptr, reinterpret_cast<const uint32_t*>(&choices), flag)) != 0;
 		};
 		const auto mp_end = [&] { civ3::net::host_end(); };
-		const auto clear_player_records = [&] { net::player_records_clear(&the_mp_session()); };
+		const auto clear_player_records = [&] { the_mp_session().clear_player_records(); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		const auto message = [&](int32_t r) {
 			const char* const texts[] = {::source_literals::str_mp_got_kicked.ptr(), ::source_literals::str_mp_game_cancelled.ptr(), ::source_literals::str_mp_game_full.ptr(),
 			                          ::source_literals::str_mp_bad_version.ptr()};
 			form->set_script_text(civ3::script_path().ptr(), texts[r - 2], -1, 0, 0u, 0u);
-			civ3::ui::popup_show(form, 0, 0);
+			form->show(0, 0);
 		};
 		// Whether the menu shows again (the choice came back to it), or ends
 		// with the game it started.
@@ -924,7 +944,7 @@ int32_t game_start(uint8_t quick) {
 			if (grand) {
 				construct_game_popup(rules_popup);
 				static_cast<Popup*>(rules_popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_choose_default.ptr(), -1, 0, 0, 0);
-				const uint32_t r = static_cast<uint32_t>(civ3::ui::popup_show(static_cast<civ3::Popup*>(rules_popup), 0, 0));
+				const uint32_t r = static_cast<uint32_t>(static_cast<civ3::Popup*>(rules_popup)->show(0, 0));
 				scenario_rules_choice()[0] = r ? 2 : 1;
 				destroy_game_popup(rules_popup);
 			}
@@ -935,7 +955,7 @@ int32_t game_start(uint8_t quick) {
 			const uint8_t rules = civ3::the_scenario().rules_kind;
 			const bool same = scenario_rules_choice()[2] && rules &&
 			                  scenario_rules_choice()[1] == rules;
-			civ3::ui::message_log_begin_progress(&civ3::the_main_gui(), same ? 0x23u : 0x16u, 1, nullptr);
+			civ3::the_main_gui().log_begin_progress(same ? 0x23u : 0x16u, 1, nullptr);
 			again = load_default(false) || new_game(2);
 			if (civ3::the_main_screen().cursor_busy_flag() || civ3::engine::window_shown(static_cast<civ3::Window*>(civ3::the_main_screen().cursor_object()))) {
 				platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle()));
@@ -959,8 +979,8 @@ int32_t game_start(uint8_t quick) {
 		case 4: again = load_scenario(result_storage, 0, 0) || new_game(3); break;
 		case 5: again = load_scenario(result_value, 0, 1) || new_game(3); break;
 		case 6:
-			if (load_default(false) || static_cast<uint32_t>(civ3::hall_of_fame::screen_show(&the_campaign_screen(), 1)) != 1 ||
-			    !campaign_chosen(&the_campaign_screen())) {
+			if (load_default(false) || static_cast<uint32_t>(the_campaign_screen().show(1)) != 1 ||
+			    !the_campaign_screen().chosen()) {
 				again = true;
 					break;
 			}
@@ -968,7 +988,7 @@ int32_t game_start(uint8_t quick) {
 			break;
 		case 7:
 			::civ3::main_menu_shown() = 1;
-			civ3::ui::main_screen_preferences(static_cast<civ3::MainScreen*>(screen));
+			static_cast<civ3::MainScreen*>(screen)->preferences();
 			::civ3::main_menu_shown() = 0;
 			again = true;
 			break;
@@ -985,7 +1005,7 @@ int32_t game_start(uint8_t quick) {
 			}
 			unknown_00b64a00() = 0;
 			net::game_type_reset(&mp_setup::the_mp_setup(), true);
-			mp_session_reset(&the_mp_session());
+			the_mp_session().reset_session();
 			clear_player_records();
 			net::reset_players(&the_mp_players());
 			net::reset(&civ3::the_mp_object());
@@ -1000,7 +1020,7 @@ int32_t game_start(uint8_t quick) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).
 				form->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_choose_gametype.ptr(), -1, 0, 0x40u, 0u);
-				const auto r = civ3::ui::popup_show(form, 0, 0);
+				const auto r = form->show(0, 0);
 				if (r < 0 || r > 3) {
 					if (civ3::quit_game()) return end(static_cast<int32_t>(civ3::quit_game()));
 					continue;
@@ -1031,7 +1051,7 @@ int32_t game_start(uint8_t quick) {
 					civ3::the_mp_session().session_name_flag = 0;
 					::civ3::the_mp_session().session_joining = 1;
 				}
-				const auto r = mp_session_run(&the_mp_session());
+				const auto r = the_mp_session().run_session();
 				if (r == 0) {
 					mp_end();
 					clear_player_records();
@@ -1051,7 +1071,7 @@ int32_t game_start(uint8_t quick) {
 			for (;;) {
 				int32_t lobby;
 				if (!::civ3::mp_email_chosen() && !::civ3::mp_hotseat_chosen()) {
-					lobby = civ3::ui::mp_lobby_run(&::civ3::the_mp_lobby());
+					lobby = ::civ3::the_mp_lobby().run_screen();
 				} else {
 					game_name[0] = 0;
 					player_name[0] = 0;
@@ -1078,7 +1098,7 @@ int32_t game_start(uint8_t quick) {
 				// peer is connected, which the dropped SDK's never is
 				// (civ3/libs/gamespy.cpp, civ3/ui/mp_lobby.cpp).
 				::civ3::the_mp_session().session_joining = 0;
-				const auto r = mp_session_run(&the_mp_session());
+				const auto r = the_mp_session().run_session();
 				bl = r == 1;
 				if (r >= 2 && r <= 5) message(r);
 				break;
@@ -1106,7 +1126,7 @@ int32_t game_start(uint8_t quick) {
 				volumes();
 				civ3::engine::sound_play(credits_track);
 			}
-			civ3::ui::credits_run(&the_credits());
+			the_credits().run_credits();
 			if (playing(credits_track)) fade(credits_track, 0x7d0);
 			again = true;
 			break;

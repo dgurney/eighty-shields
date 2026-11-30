@@ -51,7 +51,7 @@ struct Frame {
 		civ3::engine::surface_replace_colour(surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<uint32_t>(from), static_cast<uint32_t>(to));
 	}
 	int32_t line_at(int32_t offset, const char** lines, int32_t count) {
-		return civ3::ui::text_field_line_at(f, offset, lines, count);
+		return f->line_at(offset, lines, count);
 	}
 	int32_t first_line() { return scroll()->position; }
 };
@@ -62,7 +62,8 @@ struct Frame {
 // padding (and its scroll bar's width where that is shown) wraps its text
 // (or its asterisks) into, to `lines`, and their count to `count`: 1 and no
 // wrap for a field of one line.
-void civ3::ui::edit_field_wrap(TextField* f, const char** lines, int32_t* count) {
+void civ3::TextField::wrap(const char** lines, int32_t* count) {
+	TextField* f = this;
 	::Frame fr{f, 0x124};
 
 	civ3::FixedString<ef::mask_size> buffer_storage{};
@@ -84,8 +85,9 @@ void civ3::ui::edit_field_wrap(TextField* f, const char** lines, int32_t* count)
 // Where its text's `offset` is drawn (0x00623c60), from the starts of its
 // lines and their count: to `x` the width of its line up to it and the
 // padding, to `y` the line's top, its index from the first shown.
-void civ3::ui::edit_field_caret_point(TextField* f, const char** lines, int32_t count,
+void civ3::TextField::caret_point(const char** lines, int32_t count,
 	int32_t offset, int32_t* x, int32_t* y) {
+	TextField* f = this;
 	::Frame fr{f, 0};
 	const int32_t line = fr.line_at(offset, lines, count);
 	const char* const start = lines[fr.first_line() + line];
@@ -94,7 +96,8 @@ void civ3::ui::edit_field_caret_point(TextField* f, const char** lines, int32_t 
 	(*y) = top;
 }
 // Its paint (slot 0x58, 0x00623cd0).
-void civ3::ui::edit_field_paint(TextField* f) {
+void civ3::TextField::paint() {
+	TextField* f = this;
 	::Frame fr{f, 0x1144};
 
 	int32_t line_count{};
@@ -152,14 +155,14 @@ void civ3::ui::edit_field_paint(TextField* f) {
 		}
 		const int32_t last = count() - rows + 1;
 		if (!fr.shown() || scroll->maximum != last) {
-			civ3::ui::scroll_bar_set_range(scroll, 0, last);
+			scroll->set_range(0, last);
 			scroll->open(0u);
 		}
 		rect->right -= fr.scroll_width();
 		line_count = 1;
 		if (rows > 1) wrap();
 	} else if (fr.shown()) {
-		civ3::ui::scroll_bar_set_range(scroll, 0, 0);
+		scroll->set_range(0, 0);
 		scroll->close();
 	} else {
 		wrap();
@@ -168,7 +171,7 @@ void civ3::ui::edit_field_paint(TextField* f) {
 	// A change scrolls the caret's line into view.
 	const auto line = [&](int32_t k) -> decltype(auto) { return lines_data[k]; };
 	const auto caret_at = [&] { return reinterpret_cast<const char*>(f->text) + f->caret; };
-	const auto set_first = [&](int32_t k) { civ3::ui::scroll_bar_set_position(scroll, k); };
+	const auto set_first = [&](int32_t k) { scroll->set_position(k); };
 	if (rows > 1 && f->changed && count() > rows) {
 		while (signed_below(caret_at(), line(fr.first_line()))) set_first(fr.first_line() - 1);
 		if ((fr.first_line() + 1) * rows < count() && signed_below(line(fr.first_line() + rows - 1), caret_at())) {
@@ -228,7 +231,7 @@ void civ3::ui::edit_field_paint(TextField* f) {
 		f->changed = 0;
 	};
 	if (f->selection == f->caret) return finish();
-	if (!edit_field_focused(f)) return finish();
+	if (!f->focused()) return finish();
 	const int32_t text_color = f->text_colors[0];
 	const auto swap = [&](int32_t x, int32_t y, int32_t w, const auto& height) {
 		const int32_t marked = f->selected_background != -1 ? f->selected_background : text_color;

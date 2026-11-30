@@ -764,7 +764,7 @@ inline int32_t corner_y(int32_t row, int32_t column) {
 	return grid_y()[row * 18 + column];
 }
 
-// The shape of a building's art (aerial_view_art_of's: -0xb to 0x4e, the
+// The shape of a building's art (AerialView::building_art's: -0xb to 0x4e, the
 // table's first entries lying before it, in the layouts'): the lots it
 // takes from its own, 0 the lot alone, 1 and 2 one and two more across, 3
 // one more down, 4 two by two, 5 two more down.

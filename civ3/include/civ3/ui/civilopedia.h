@@ -48,7 +48,7 @@ struct CivilopediaEntry {
 	const char** lines;    // 0x11c
 	int32_t line_count;                // 0x120
 	// The entries whose records need this one's, by kind once sorted
-	// (civilopedia_entry_sort_allowed), and their count.
+	// (CivilopediaEntry::sort_allowed), and their count.
 	CivilopediaAllowed* allowed; // 0x124
 	int32_t allowed_count;             // 0x128
 	CIV3_FIELDS(vtable, name, key, small_picture, large_picture, shown_more, place, kind, record, more_lines,
@@ -92,6 +92,27 @@ struct CivilopediaEntry {
 	virtual void leave_page();
 
 	bool is_section() const { return kind == section || kind == resource_section || kind == main_section; }
+
+	// An entry's name and its small picture's path (0x004cd720, 0x004cd730).
+	char* get_name();
+	char* get_small_picture();
+	// An entry's links put in the order its page shows them, by the linked
+	// entries' kinds (0x004cda00): the techs, governments, small wonders, great
+	// wonders, improvements, units, resources and worker jobs, each kind's
+	// last first; those of other kinds are dropped.
+	void sort_allowed();
+	// An entry as another's page shows it (0x004cdc00): its small picture at
+	// (x, y) of the form, and its name in the form's small font by `style`: to
+	// the picture's right (1, 2), right-aligned under it (3), left-aligned (4),
+	// wrapped in 0x5a pixels (5), centred in them (6), or centred under it;
+	// styles 3, 4 and 6 cut a name too wide and end it with "...".
+	void draw_link(int32_t x, int32_t y, int32_t style);
+	// The original's strcpy of `text` into one of the entry's four texts (name,
+	// key, small_picture, large_picture): a longer one runs on into the texts
+	// after it and then the entry's numbers, as their bytes, as far as `record`;
+	// past that are its pointers, whose original 4-byte addresses the host's
+	// cannot hold, so the game ends there.
+	void copy_text(FixedString<0x40>& field, std::string_view text);
 };
 
 // A record's entry (0x130 bytes): a resource's, government's, building's,
@@ -112,15 +133,28 @@ struct CivilopediaMadeEntry : CivilopediaEntry {
 
 struct CivilopediaConcept : CivilopediaEntry {
 	Vtable class_vtable() const override;
+	// A concept's or a civilization's entry (vtable civilopedia_concept_vtable).
+	// Its deleting destructor and destructor (0x004ce040, 0x004ce060): its
+	// texts and links freed.
 	CivilopediaEntry* delete_entry(uint32_t) override;
+	// Its page (0x004ce140): its kind's bar, its large picture and its name;
+	// its texts read where they are not yet; then its text's paragraphs, or its
+	// description's where its second page is shown and it has one.
 	void draw_page() override;
 	void link_entry() override;
+	// Its pictures (0x004ce420, 0x004ce570): its own, or the Civilopedia's
+	// icon where it has none, read and drawn at (x, y) of the Civilopedia, and
+	// the small one in a red square of `form`.
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
 };
 
 struct CivilopediaInvalid : CivilopediaEntry {
 	Vtable class_vtable() const override;
+	// The entry of what has no text (vtable civilopedia_invalid_vtable): as a
+	// concept's (0x004d6d50, 0x004d6d70), but its page (0x004d6e50) shows its
+	// text and then its description, and its pictures (0x004d7110, 0x004d7150)
+	// are a black square of the Civilopedia and a red one of `form`.
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
@@ -130,6 +164,9 @@ struct CivilopediaInvalid : CivilopediaEntry {
 
 struct CivilopediaGovernment : CivilopediaRecordEntry {
 	Vtable class_vtable() const override;
+	// A government's (vtable 0x0066af8c): it requires its tech, and shows what
+	// it allows as links in a row. Without picture files it shows its tech's
+	// pictures, and without a tech the concepts'.
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
@@ -139,6 +176,11 @@ struct CivilopediaGovernment : CivilopediaRecordEntry {
 
 struct CivilopediaUnit : CivilopediaRecordEntry {
 	Vtable class_vtable() const override;
+	// A unit type's (vtable 0x0066afa4): it requires its tech and resources (up
+	// to the first of the three that is none), and shows its figures, its cost
+	// and the type it upgrades to: the first of its upgrades that the screen's
+	// player's civilization may build, or the barbarians' where it may not build
+	// this one.
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
@@ -148,12 +190,30 @@ struct CivilopediaUnit : CivilopediaRecordEntry {
 
 struct CivilopediaTech : CivilopediaRecordEntry {
 	Vtable class_vtable() const override;
+	// A tech's (vtable 0x0066afbc), made inline by the Civilopedia's reading. Its
+	// page shows the techs it requires, each a link in the box of as many; the
+	// techs it allows likewise (their names, each a link, where they are more
+	// than four); itself between them; and a row of links per run of a kind in
+	// the rest of what it allows, three rows of four at a time by the form's two
+	// scroll bars. The cover-ups go over the rows where it allows techs alone,
+	// and over its text where that has nothing to show. Its pictures are the
+	// tech's own: the large one tech_picture's, the small one the tech tree's.
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
+	// Slot 0x14, its page left: the two scroll bars closed and the rows back at
+	// their start.
 	void leave_page() override;
+
+	void destruct();
+	// Its small picture at (x, y) of the page and its name, by style: beside
+	// the picture with its cost under it (1) or alone (2), under the picture to
+	// its right (3) or its left (4), cut with an ellipsis where it is wider than
+	// 0x82, on one line of that width (5), which is all its page asks for, or
+	// centred.
+	void draw_link(int32_t x, int32_t y, int32_t style);
 };
 
 struct CivilopediaGood : CivilopediaRecordEntry {
@@ -181,6 +241,8 @@ struct CivilopediaTerrain : CivilopediaMadeEntry {
 	void link_entry() override;
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
+
+	void destruct();
 };
 
 struct CivilopediaWorkerJob : CivilopediaMadeEntry {
@@ -190,6 +252,8 @@ struct CivilopediaWorkerJob : CivilopediaMadeEntry {
 	void link_entry() override;
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
+
+	void destruct();
 };
 
 // A step of the pages' history (0x10 bytes, operator new's).
@@ -208,21 +272,33 @@ struct Civilopedia : Form {
 	void delete_instance(uint32_t) override;
 	uint32_t is_running_modal() override;
 	uint32_t invoke_button(int32_t) override;
+	// Slot 0x6c: the pointer moved: the letter it is on lit (with a sound), or
+	// the hand's cursor over a link of the page's text.
 	void mouse_move(uint32_t, uint32_t) override;
 	uint32_t follow_number_link(uint32_t, int32_t) override;
+	// Slots 0x164 and 0x160: a link of the page's text followed, by an entry's
+	// key (none shown where no entry has it) and by its place. 0.
 	uint32_t follow_name_link(uint32_t, const char*) override;
 	uint32_t left_button_up(int32_t, int32_t) override;
 	uint32_t scroll_tracked(int32_t, int32_t) override;
+	// Slot 0xe8: a scroll bar moved: its position kept, the form redrawn.
 	uint32_t scroll_moved(int32_t, int32_t) override;
+	// Slot 0x8c: a key. Escape closes it; left and right (and 4 and 6 of the
+	// number pad) go back and forward in the history; up (and 8) goes up. 1.
 	uint32_t key_down(uint32_t, int32_t) override;
+	// Slot 0x58: its own drawing. Its background (by the shown entry's kind,
+	// the first on a second page), its title, its alphabet, its buttons (the
+	// arrows lit only where they lead somewhere), and the entry's page with the
+	// button of its second page where it has a description; "Invalid Entry"
+	// for none shown.
 	void paint() override;
 	void delete_owned(uint32_t) override;
-	FixedString<0x104> icons;          // 0x0574, the path of the icons' file read (civilopedia_read)
+	FixedString<0x104> icons;          // 0x0574, the path of the icons' file read (Civilopedia::read)
 	GamePopup popup;     // 0x0678, a popup of its own, which nothing shows [guess]
 	// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1, 2
 	// and 4.
 	DrawingFont* fonts[7];       // 0x2d2c
-	// Its art (civilopedia_show): the backgrounds of its eight looks; the
+	// Its art (Civilopedia::show): the backgrounds of its eight looks; the
 	// boxes of one to four advances, of those a tech requires and of those
 	// it allows ((4 - count) * 2, and the next); the heading's bars, by the
 	// entry's kind; the history's arrows forward and back and the second
@@ -309,75 +385,88 @@ struct Civilopedia : Form {
 	static constexpr uint32_t close_slot = 0x114, refresh_slot = 0x124;
 	// Its buttons' ids.
 	enum ButtonId : int32_t { close_id, next_id, back_id, up_id, forward_id, backward_id, more_id };
+
+	// The next entry of the shown one's kind, around from the last to the
+	// first (0x004cbe90); the main section for none shown, and nothing from
+	// the main section.
+	void next();
+	// The section the shown entry is of (0x004cbf00): an entry's section's
+	// head, a resources' head's resources, and from a head, none shown or an
+	// invalid entry the main section or the index.
+	void up();
+	// Its alphabet drawn (0x004cc600): 26 letters, four in a row, the one the
+	// pointer is on lit, and the shown entry's (a head's list's chosen row's)
+	// marked.
+	void draw_alphabet();
+	// Slot 0x74: a click. On a letter of the alphabet: the shown entry's
+	// section's head (the head itself, for one) opened at the letter. Off it,
+	// the lit letter put out.
+	void click(int32_t x, int32_t y);
+	// The Civilopedia closed (0x004cd590): its buttons hidden, its art and the
+	// history freed, its scroll bars reset, its window closed and the shown
+	// entry's page left.
+	void close_civilopedia();
+	void destruct();
+	// The entry of a kind's `index`th item (0x004cbba0), which
+	// the game's texts link to: the kind's table (0x3618) read at `index`.
+	int32_t linked_entry(int32_t index, int32_t kind);
+	// The record (0x004cbbf0) and the kind (0x004cbbc0) of the entry a link
+	// names, -1 for a link below 0 or past the count; a link of the count
+	// passes, reading the pointer after the last.
+	int32_t link_record(int32_t link);
+	int32_t link_kind(int32_t link);
+	// The place of the entry of a kind (CivilopediaEntry::kind) whose name is
+	// `name` (0x004cbb20), -1 for none.
+	int32_t find(const char* name, int32_t kind);
+	// Its entries freed, and the tables of links of the first sixteen kinds.
+	void clear();
+	// The index of the entry of `key`, or -1.
+	int32_t find_key(const char* key);
+	// The Civilopedia opened (0x004ccf10): its fonts; the art of
+	// art\civilopedia cut (the pages' cover-ups into globals, its eight
+	// backgrounds, the sections' 17 bars, the arrows, the description box's
+	// three parts and the advances' eight boxes); its window made in the
+	// middle of the screen, its close and three arrow buttons and its two
+	// scroll bars; then opened (sound 0x15) and run.
+	void show();
+	// The Civilopedia's entries read (0x004c9930), once a session
+	// where `keep` and the two files (`texts`, Text\Civilopedia.txt's, and
+	// `icons`, as the scenario resolves them) are those read before: the old
+	// entries freed; the game concepts' keys (GAME_CONCEPTS_KEYS) listed; the
+	// tables of each kind's records' entries made; then the entries: the 17
+	// sections' heads, the concepts (each from Text\Civilopedia.txt where the
+	// scenario's file has not its section), the techs, buildings, goods, unit
+	// types (but those that are another's, which share its entry), worker
+	// jobs (and one more), terrains (and those up to 17), governments and
+	// civilizations (but the barbarians), each the invalid entry ("INVALID")
+	// where its key is empty. Sorted, each kind's table of them filled, their
+	// icons' two lines read (#ICON_<key>), and each added to the lists of
+	// what its record needs, which are then sorted.
+	void read(const char* texts, const char* icons, uint8_t keep);
+
+	// The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
+	// C3X's Civilopedia_open), or at none (-1) where no entry has
+	// it: show_entry with `remember`.
+	void open_entry(const char* key, uint8_t remember);
+	// The Civilopedia at entry `index` (0x004cbc20): the page
+	// shown left; the entry made current where 0 <= index <= count (one past
+	// the last passes too), its second page left and, for a section's head
+	// with a letter chosen, its letter kept, else none (-1). A form
+	// not shown starts its history at it and opens (Civilopedia::show); one
+	// shown, where `remember`, drops the history after its step and adds one
+	// for a new entry; then it turns the page (sound 0x1a, unless a button
+	// sounded) and redraws.
+	void show_entry(int32_t index, uint8_t remember);
+	// Slot 0xd4: a button (Civilopedia::ButtonId), each with its sound.
+	void button(int32_t id);
 };
 
 namespace ui {
 
-// The entry of a kind's `index`th item (0x004cbba0), which
-// the game's texts link to: the kind's table (0x3618) read at `index`.
-int32_t civilopedia_link(Civilopedia* self, int32_t index, int32_t kind);
-
-// The record (0x004cbbf0) and the kind (0x004cbbc0) of the entry a link
-// names, -1 for a link below 0 or past the count; a link of the count
-// passes, reading the pointer after the last.
-int32_t civilopedia_link_record(Civilopedia* self, int32_t link);
-int32_t civilopedia_link_kind(Civilopedia* self, int32_t link);
-
-// The place of the entry of a kind (CivilopediaEntry::kind) whose name is
-// `name` (0x004cbb20), -1 for none.
-int32_t civilopedia_find(Civilopedia* self, const char* name, int32_t kind);
-// Its entries freed, and the tables of links of the first sixteen kinds.
-void civilopedia_clear(Civilopedia* self);
 // The entries' order (qsort's comparison, of two places in the entries'
 // array): by their names, German letters spelt out, raised and without a
 // leading "THE ", then by their keys raised.
 int32_t civilopedia_compare(const void* a, const void* b);
-// The original's strcpy of `text` into one of the entry's four texts (name,
-// key, small_picture, large_picture): a longer one runs on into the texts
-// after it and then the entry's numbers, as their bytes, as far as `record`;
-// past that are its pointers, whose original 4-byte addresses the host's
-// cannot hold, so the game ends there.
-void civilopedia_entry_copy_text(CivilopediaEntry* e, FixedString<0x40>& field, std::string_view text);
-// The index of the entry of `key`, or -1.
-int32_t civilopedia_find_key(Civilopedia* self, const char* key);
-
-// The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
-// C3X's Civilopedia_open), or at none (-1) where no entry has
-// it: civilopedia_show_entry with `remember`.
-void civilopedia_open(Civilopedia* self, const char* key, uint8_t remember);
-
-// The Civilopedia at entry `index` (0x004cbc20): the page
-// shown left; the entry made current where 0 <= index <= count (one past
-// the last passes too), its second page left and, for a section's head
-// with a letter chosen, its letter kept, else none (-1). A form
-// not shown starts its history at it and opens (civilopedia_show); one
-// shown, where `remember`, drops the history after its step and adds one
-// for a new entry; then it turns the page (sound 0x1a, unless a button
-// sounded) and redraws.
-void civilopedia_show_entry(Civilopedia* self, int32_t index, uint8_t remember);
-
-// The Civilopedia opened (0x004ccf10): its fonts; the art of
-// art\civilopedia cut (the pages' cover-ups into globals, its eight
-// backgrounds, the sections' 17 bars, the arrows, the description box's
-// three parts and the advances' eight boxes); its window made in the
-// middle of the screen, its close and three arrow buttons and its two
-// scroll bars; then opened (sound 0x15) and run.
-void civilopedia_show(Civilopedia* self);
-
-// The Civilopedia's entries read (0x004c9930), once a session
-// where `keep` and the two files (`texts`, Text\Civilopedia.txt's, and
-// `icons`, as the scenario resolves them) are those read before: the old
-// entries freed; the game concepts' keys (GAME_CONCEPTS_KEYS) listed; the
-// tables of each kind's records' entries made; then the entries: the 17
-// sections' heads, the concepts (each from Text\Civilopedia.txt where the
-// scenario's file has not its section), the techs, buildings, goods, unit
-// types (but those that are another's, which share its entry), worker
-// jobs (and one more), terrains (and those up to 17), governments and
-// civilizations (but the barbarians), each the invalid entry ("INVALID")
-// where its key is empty. Sorted, each kind's table of them filled, their
-// icons' two lines read (#ICON_<key>), and each added to the lists of
-// what its record needs, which are then sorted.
-void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, uint8_t keep);
 
 } // namespace ui
 } // namespace civ3

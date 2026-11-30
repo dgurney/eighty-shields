@@ -120,7 +120,8 @@ civ3::Control* civ3::ui::control_construct(civ3::Control* self) {
 	self->min_press = civ3::the_control_settings().min_press;
 	return self;
 }
-uint32_t civ3::ui::control_reset(civ3::Control* self) {
+void civ3::Control::reset() {
+	civ3::Control* self = this;
 	eng::form_reset(self);
 	self->unknown_5ec = control_defaults()[0];
 	self->unknown_5f0 = control_defaults()[1];
@@ -150,39 +151,43 @@ uint32_t civ3::ui::control_reset(civ3::Control* self) {
 		self->tooltip = nullptr;
 	}
 	self->group = 0;
-	return 0;
 }
-uint32_t civ3::ui::button_base_destruct(civ3::Control* self) {
+uint32_t civ3::Button::base_destruct() {
+	civ3::Control* self = this;
 	new (self) civ3::Control;
-	civ3::ui::control_reset(self);
+	self->Control::reset();
 	eng::timer_destruct(&self->repeat_timer);
 	eng::timer_destruct(&self->hover_timer);
 	return eng::form_destruct(self);
 }
-civ3::Control* civ3::ui::control_delete(Control* self, uint32_t flags) {
-	button_base_destruct(self);
+void civ3::Control::delete_instance(uint32_t flags) {
+	Control* self = this;
+	static_cast<civ3::Button*>(self)->base_destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
-civ3::Control* civ3::ui::control_part_delete(Surface* surface, uint32_t flags) {
-	return control_delete(static_cast<Control*>(Form::from_surface(surface)), flags);
+void civ3::Control::delete_owned(uint32_t flags) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<Control*>(Form::from_surface(surface))->Control::delete_instance(flags);
 }
 
-uint32_t civ3::ui::button_set_text_style0(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy) {
+uint32_t civ3::Control::set_text_style0(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy) {
+	Control* self = this;
 	if (!parent_of(self)) return 0;
 	Surface* surface = self;
 	eng::surface_set_palette(surface, engine::window_palette());
 	eng::surface_set_style0(surface, colour, shadow, dx, dy);
 	return 0u;
 }
-uint32_t civ3::ui::button_set_text_style1(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy) {
+uint32_t civ3::Control::set_text_style1(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy) {
+	Control* self = this;
 	if (!parent_of(self)) return 0;
 	Surface* surface = self;
 	eng::surface_set_palette(surface, engine::window_palette());
 	eng::surface_set_style_braces(surface, colour, shadow, dx, dy);
 	return 0u;
 }
-uint32_t civ3::ui::button_set_text_style2(Control* self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy) {
+uint32_t civ3::Control::set_text_style2(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy) {
+	Control* self = this;
 	if (!parent_of(self)) return 0;
 	Surface* surface = self;
 	eng::surface_set_palette(surface, engine::window_palette());
@@ -203,7 +208,8 @@ uint32_t civ3::ui::button_set_default_fonts(DrawingFont* main, DrawingFont* hove
 	button_fonts()[2] = pressed;
 	return 0;
 }
-uint32_t civ3::ui::button_set_text(Control* self, const char* text) {
+uint32_t civ3::Button::set_text(const char* text) {
+	Control* self = this;
 	if (self->text) {
 		crt::free(static_cast<void*>(self->text));
 		self->text = nullptr;
@@ -223,20 +229,23 @@ void civ3::ui::control_static_init() {
 	return;
 }
 
-uint32_t civ3::ui::button_mouse_move(Button* self, int32_t x, int32_t y) {
+void civ3::Button::mouse_move(uint32_t a0, uint32_t a1) {
+	Button* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
 	Control* control = self;
-	if (pointer_window() == self) return button_drag(control, x, y);
+	if (pointer_window() == self) { control->Control::mouse_move(x, y); return; }
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	own_area(control, rect);
 	const bool inside = contains(x, y, rect);
 	if (!inside) {
-		if (control->hovered != 1) return 0u;
+		if (control->hovered != 1) return;
 		eng::window_set_cursor(control, 0x7f00u);
 		leave(control);
-		return 0u;
+		return;
 	}
-	if (control->hovered) return 0u;
+	if (control->hovered) return;
 	if (const auto hook = engine::window_system().button_hover) hook();
 	control->hovered = 1;
 	tell_hook(control, hook_hover);
@@ -246,25 +255,25 @@ uint32_t civ3::ui::button_mouse_move(Button* self, int32_t x, int32_t y) {
 	if (control->tooltip) {
 		const int32_t delay = self->unknown_630;
 		if (delay) {
-			eng::timer_configure_method(&control->hover_timer, &button_timer, 0u, self, static_cast<uint32_t>(delay), 5u);
+			eng::timer_configure_method(&control->hover_timer, &ui::button_timer, 0u, self, static_cast<uint32_t>(delay), 5u);
 			eng::timer_start_window(&control->hover_timer);
-			refresh(control);
-			return 0u;
+			::refresh(control);
+			return;
 		}
-		button_timer_event(control, 0u);
+		static_cast<civ3::Button*>(control)->timer_event(0u);
 	}
-	refresh(control);
-	return 0u;
+	::refresh(control);
 }
-uint32_t civ3::ui::button_mouse_leave(Control* self, int32_t x, int32_t y) {
+void civ3::Button::input_leave(int32_t x, int32_t y) {
+	Control* self = static_cast<civ3::Control*>(this);
 	if (pointer_window() == self && window_system().left_pressed == 1) {
 		self->mouse_move(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
-		return 0u;
+		return;
 	}
 	if (self->hovered == 1) leave(self);
-	return 0u;
 }
-void civ3::ui::button_press(civ3::Control* self, uint32_t, uint32_t) {
+void civ3::Control::press(uint32_t, uint32_t) {
+	civ3::Control* self = this;
 	auto& input = window_system();
 	if (!input.input_holder) {
 		input.input_holder = self;
@@ -275,7 +284,7 @@ void civ3::ui::button_press(civ3::Control* self, uint32_t, uint32_t) {
 		self->pressed = 1;
 		tell_hook(self, hook_press);
 		parent_of(self)->button_pressed(self->id);
-		refresh(self);
+		::refresh(self);
 		if (self->repeat_delay == -1) return;
 		start_repeat(self, 1, self->repeat_delay, true);
 		return;
@@ -290,7 +299,8 @@ void civ3::ui::button_press(civ3::Control* self, uint32_t, uint32_t) {
 	if (const auto press = self->press_callback; press) press(self->id);
 	return;
 }
-void civ3::ui::button_release(civ3::Control* self, uint32_t, uint32_t) {
+void civ3::Control::button_up(uint32_t, uint32_t) {
+	civ3::Control* self = this;
 	release_input(self);
 	if (!parent_of(self)) return;
 	eng::timer_stop(&self->repeat_timer);
@@ -300,51 +310,54 @@ void civ3::ui::button_release(civ3::Control* self, uint32_t, uint32_t) {
 	self->pressed = 0;
 	tell_hook(self, hook_release);
 	parent_of(self)->button_released(self->id);
-	refresh(self);
+	::refresh(self);
 	return;
 }
 uint32_t civ3::ui::control_ignore(uint32_t, uint32_t, uint32_t) {
 		return 0;
 }
-uint32_t civ3::ui::button_forward_held(Control* self, int32_t x, int32_t y) {
+void civ3::Control::input_leave(int32_t x, int32_t y) {
+	Control* self = this;
 	if (pointer_window() == self && window_system().left_pressed == 1) {
 		self->mouse_move(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
-		return 0u;
+		return;
 	}
-	return 0u;
 }
-uint32_t civ3::ui::button_drag(Control* self, int32_t x, int32_t y) {
+void civ3::Control::mouse_move(uint32_t a0, uint32_t a1) {
+	Control* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	own_area(self, rect);
-	if (pointer_window() != self || !window_system().left_pressed) return 0u;
+	if (pointer_window() != self || !window_system().left_pressed) return;
 	const bool inside = contains(x, y, rect);
 	if (!inside && self->pressed == 1) {
 		eng::timer_stop(&self->repeat_timer);
 		self->pressed = 0;
 		tell_hook(self, hook_release);
 		parent_of(self)->button_released(self->id);
-		refresh(self);
-		return 0u;
+		::refresh(self);
+		return;
 	}
-	if (!inside) return 0u;
+	if (!inside) return;
 	if (self->pressed) {
 		if (eng::engine_primary_mouse_down())
-			return self->left_button_down(x, y);
-		return 0u;
+			{ self->left_button_down(x, y); return; }
+		return;
 	}
 	if (self->repeat_delay != -1) start_repeat(self, 1, self->repeat_delay, false);
 	self->pressed = 1;
 	tell_hook(self, hook_press);
 	parent_of(self)->button_pressed(self->id);
-	refresh(self);
-	return 0u;
+	::refresh(self);
 }
-uint32_t civ3::ui::button_show_tip_now(Control* self, int32_t, int32_t) {
-	if (self->tooltip) button_timer_event(self, 0u);
-	return 0u;
+void civ3::Control::right_up(uint32_t, uint32_t) {
+	Control* self = this;
+	if (self->tooltip) static_cast<civ3::Button*>(self)->timer_event(0u);
 }
-void civ3::ui::button_click(civ3::Control* self, uint32_t, uint32_t) {
+void civ3::Control::click(uint32_t, uint32_t) {
+	civ3::Control* self = this;
 	release_input(self);
 	civ3::engine::window_handling() = parent_of(self);
 	if (!self->quiet) {
@@ -359,16 +372,20 @@ void civ3::ui::button_click(civ3::Control* self, uint32_t, uint32_t) {
 	if (const auto click = self->click_callback; click) click(self->id);
 	if (self->pressed == 1) {
 		self->pressed = 0;
-		refresh(self);
+		::refresh(self);
 	}
 	return;
 }
-uint32_t civ3::ui::control_refresh1(Control* self, uint32_t) { return self->refresh(); }
+void civ3::Control::set_focus(uint32_t) {
+	Control* self = this;
+	self->refresh();
+}
 uint32_t civ3::ui::button_timer(Word event, Word receiver) {
-	if (Control* self = receiver.pointer<Control>()) return button_timer_event(self, event.integer());
+	if (Control* self = receiver.pointer<Control>()) return static_cast<civ3::Button*>(self)->timer_event(event.integer());
 	return 0u;
 }
-uint32_t civ3::ui::button_timer_event(Control* self, uint32_t event) {
+uint32_t civ3::Button::timer_event(uint32_t event) {
+	Control* self = this;
 	int32_t y_storage = static_cast<int32_t>(event);
 	if (event == 0) {
 		eng::timer_stop(&self->hover_timer);
@@ -401,10 +418,11 @@ uint32_t civ3::ui::button_timer_event(Control* self, uint32_t event) {
 	}
 	return self->left_button_down(0, 0);
 }
-void civ3::ui::control_set_state(civ3::Control* self, const int32_t value) {
+void civ3::Control::set_state(const int32_t value) {
+	civ3::Control* self = this;
 	if (value == self->unknown_578) return;
 	self->unknown_578 = value;
-	refresh(self);
+	::refresh(self);
 	if (Window* parent = parent_of(self)) parent->button_state(self->id, value);
 	return;
 }
@@ -502,11 +520,12 @@ void draw_pieces(Draw& d, uint32_t st) {
 
 } // namespace
 
-uint32_t civ3::ui::button_draw(Button* button) {
+void civ3::Button::paint() {
+	Button* button = this;
 	Control* self = button;
 	Window* parent = parent_of(self);
 	engine::window_handling() = parent;
-	if (!parent) return 0u;
+	if (!parent) return;
 	if (JglObject* graphics = the_jgl()) graphics->set_sprite_scale(1u, 1u, 1u);
 
 	UiRect d_storage{};
@@ -578,13 +597,13 @@ uint32_t civ3::ui::button_draw(Button* button) {
 		}
 	}
 	const char* const text = reinterpret_cast<const char*>(self->text);
-	if (!text || !text[0]) return 0u;
+	if (!text || !text[0]) return;
 	if (const int32_t style = button->unknown_63c[static_cast<int32_t>(s)]; style >= 0)
-		button_set_text_style0(self, static_cast<uint32_t>(style), 0xffffffffu, 1, 1);
+		self->set_text_style0(static_cast<uint32_t>(style), 0xffffffffu, 1, 1);
 	Window* text_parent = parent_of(self);
-	if (!text_parent) return 0u;
+	if (!text_parent) return;
 	if (text_parent->draw_button_text(self, reinterpret_cast<const char*>(self->text), self->id))
-		return 0u;
+		return;
 	if (s == 2) {
 		const int32_t dx = static_cast<int32_t>(self->unknown_5ec), dy = static_cast<int32_t>(self->unknown_5f0);
 		d.rect->left += dx;
@@ -607,7 +626,7 @@ uint32_t civ3::ui::button_draw(Button* button) {
 		}
 		if (fits) {
 			const int32_t left = d.rect->left;
-			return eng::surface_draw_text_fit(d.surface, reinterpret_cast<const char*>(self->text), left + 3, y, d.rect->right - left - 6);
+			{ eng::surface_draw_text_fit(d.surface, reinterpret_cast<const char*>(self->text), left + 3, y, d.rect->right - left - 6); return; }
 		}
 	}
 	// Truncate text with "..." when it does not fit.
@@ -624,10 +643,11 @@ uint32_t civ3::ui::button_draw(Button* button) {
 	const int32_t span = d.rect->right - d.rect->left;
 	d.rect->right = d.rect->right + span;
 	d.rect->left = d.rect->left + span;
-	return eng::surface_draw_text_left_in_rect(d.surface, ellipsis, clip, 3);
+	eng::surface_draw_text_left_in_rect(d.surface, ellipsis, clip, 3);
 }
 
-uint32_t civ3::ui::control_close(civ3::Control* control) {
+uint32_t civ3::Control::close() {
+	civ3::Control* control = this;
 	if (!control->group) control->pressed = 0;
 	civ3::ui::window_close(control);
 	return 0u;

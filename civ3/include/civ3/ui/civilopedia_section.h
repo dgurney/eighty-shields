@@ -15,11 +15,20 @@ namespace civ3 {
 // A section's head, its `record` the section's number (Civilopedia::Section).
 struct CivilopediaSection : CivilopediaEntry {
 	Vtable class_vtable() const override;
+	// Its deleting destructor and destructor (0x004d5d10, 0x004d5d30).
 	CivilopediaEntry* delete_entry(uint32_t) override;
+	// Its page (0x004d5fc0): the head as an entry's; the history's step's
+	// letter taken; the first time its list made (the main one's of the
+	// sections, the others' of the entries of their kinds, in the entries'
+	// order); the list scrolled to the first row at or past the letter (the
+	// last where none is), that row's entry chosen, and the list shown.
 	void draw_page() override;
 	void link_entry() override;
+	// Its pictures (0x004d68b0, 0x004d6ac0): its section's, of
+	// art\Civilopedia\Icons.
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
+	// Its page left (0x004d6d20): nothing chosen, its list's window closed.
 	void leave_page() override;
 	uint32_t kinds;                    // 0x12c, a bit for each kind of entry it lists
 	int8_t page;                       // 0x130, the letter its list is at, where `paged`
@@ -29,6 +38,8 @@ struct CivilopediaSection : CivilopediaEntry {
 	int32_t chosen;                    // 0x134, the entry chosen in its list, which choosing again opens, or -1
 	TaggedListBox list;         // 0x138
 	CIV3_FIELDS(kinds, page, paged, listed, chosen, list)
+
+	void destruct();
 };
 
 namespace ui {
@@ -38,10 +49,6 @@ namespace ui {
 // section's (civilopedia_section_keys), and nothing chosen in its list.
 CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, const char* name, int32_t kind);
 
-// Its deleting destructor and destructor (0x004d5d10, 0x004d5d30).
-CivilopediaSection* civilopedia_section_delete(CivilopediaSection* self, uint32_t flags);
-void civilopedia_section_destruct(CivilopediaSection* self);
-
 // Its list's callbacks. A row's picture (0x004d5ea0, ListBox::row_draw):
 // the row's entry's small one. A row chosen (0x004d5ed0, ListBox::
 // on_select), for the head shown: chosen again, the list closed and the
@@ -50,21 +57,6 @@ void civilopedia_section_destruct(CivilopediaSection* self);
 // alphabet is redrawn.
 void civilopedia_section_draw_row(Form* form, int32_t id, int32_t row, int32_t left, int32_t top, int32_t height);
 void civilopedia_section_choose(int32_t id);
-
-// Its page (0x004d5fc0): the head as an entry's; the history's step's
-// letter taken; the first time its list made (the main one's of the
-// sections, the others' of the entries of their kinds, in the entries'
-// order); the list scrolled to the first row at or past the letter (the
-// last where none is), that row's entry chosen, and the list shown.
-void civilopedia_section_page(CivilopediaSection* self);
-
-// Its pictures (0x004d68b0, 0x004d6ac0): its section's, of
-// art\Civilopedia\Icons.
-void civilopedia_section_picture(CivilopediaSection* self, int32_t x, int32_t y);
-void civilopedia_section_icon(CivilopediaSection* self, int32_t x, int32_t y, Form* form);
-
-// Its page left (0x004d6d20): nothing chosen, its list's window closed.
-void civilopedia_section_leave(CivilopediaSection* self);
 
 } // namespace ui
 } // namespace civ3

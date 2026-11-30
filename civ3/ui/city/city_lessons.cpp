@@ -53,18 +53,18 @@ bool city_screen_lessons(Tutorial* self) {
 		const char* const file = civ3::image_strings::tutorial_file();
 		char* const path = the_scenario().resolve(static_cast<const char*>(file), true);
 		before(path);
-		ui::popup_show(popup, 0, 0);
+		popup->show(0, 0);
 	};
 	const auto text = [&](const char* key) {
 		return [&, key](char* path) {
-			ui::popup_set_text_key(popup, static_cast<const char*>(path), static_cast<const char*>(key), -1, nullptr, 0u);
+			popup->set_text_key(static_cast<const char*>(path), static_cast<const char*>(key), -1, nullptr, 0u);
 		};
 	};
 	// The screen drawn anew after a lesson: refreshed where it shows, and its
 	// citizens.
 	const auto redraw = [&] {
 		if (civ3::engine::window_shown(static_cast<civ3::Window*>(form))) window_refresh(static_cast<civ3::Form*>(form));
-		city_form_draw_citizens(form);
+		form->draw_citizens();
 	};
 	const char* const first = civ3::image_strings::tutorial_key_first_city_management();
 	lesson(text(first));
@@ -89,7 +89,7 @@ bool city_screen_lessons(Tutorial* self) {
 	screen->showing[2] = 1;
 	const char* const citizens = civ3::image_strings::tutorial_key_citizens();
 	lesson([&](char* path) {
-		ui::popup_form_set_text(popup, static_cast<const char*>(path), static_cast<const char*>(citizens), -1, nullptr, 0u, nullptr);
+		popup->form_set_text(static_cast<const char*>(path), static_cast<const char*>(citizens), -1, nullptr, 0u, nullptr);
 	});
 	screen->showing[2] = 0;
 	self->given[Tutorial::citizens] += 1;

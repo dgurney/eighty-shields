@@ -8,13 +8,6 @@
 
 namespace civ3::ui {
 
-// The advisors' pictures and backgrounds released, each screen's rows and
-// sprites freed through its slot 0x180 and its cursor refreshed, and the
-// form reset (0x0049dad0, the run's).
-void advisors_free_art(AdvisorsForm* advisors);
-// The main screen's scroll speed written to the preferences' ScrollSpeed
-// (0x004e2ae0).
-void main_screen_save_scroll_speed(MainScreen* screen);
 // The combo boxes' top bars' and buttons' sprites freed (0x0054a540).
 void combo_art_free();
 // The improvements' art (an array that operator new[] made, its count

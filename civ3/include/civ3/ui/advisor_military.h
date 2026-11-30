@@ -130,7 +130,7 @@ struct MilitaryAdvisor : Advisor {
 	int32_t row_ranges[2][6];        // 0x28cf4
 	int32_t capture_ranges[4];        // 0x28d24
 	uint8_t map_cursor;                // 0x28d34
-	uint8_t closing;                   // 0x28d35, returned by military_advisor_closing
+	uint8_t closing;                   // 0x28d35, returned by frame_extent
 	uint8_t pad4[2];
 	int32_t unknown_28d38;             // 0x28d38, set to 4 while the player menu is open
 	Form* form() { return this; }
@@ -143,6 +143,54 @@ struct MilitaryAdvisor : Advisor {
 
 	std::span<FixedString<0x104>, 37> labels() { return std::span<FixedString<0x104>, 37>(&section_labels[1], 37); }
 	std::span<FixedString<0x104>, 5> capture_text() { return std::span<FixedString<0x104>, 5>(&section_labels[33], 5); }
+
+	int32_t player_shown();
+	void lay_out_rows();
+	void destruct();
+	// 0x0056e830, 0x0056ec30, 0x0056f0a0, 0x0056f6b0
+	void draw_maintenance();
+	void draw_tabs();
+	void draw_titles();
+	void draw_leaders();
+	// 0x0056f970
+	void scrolled(int32_t id);
+	// 0x00570010
+	void draw_map(bool redraw, int32_t x, int32_t y);
+	// 0x005748f0, 0x00574ae0
+	void track_scroll(int32_t id, uint32_t position);
+	void set_scroll(int32_t id, uint32_t position);
+	// 0x00574ce0, 0x00575000
+	void draw_panel_headings();
+	void draw_taken_units();
+	// 0x00572fd0, 0x00572990, 0x005741c0
+	void draw_type_row(int32_t i, int32_t row_on_page, int32_t player);
+	void list_by_type(int32_t player);
+	void arrange();
+	// Hit testing (0x005701c0, 0x00575ae0, 0x00575ca0, 0x00575e20, 0x00576610, 0x00570680, 0x00570780, 0x00570a70).
+	void hit(int32_t x, int32_t y, Unit** out_unit, City** out_city);
+	void panels_hit(int32_t x, int32_t y, Unit** out);
+	void taken_unit(Unit** out, int32_t column, int32_t player);
+	void lost_unit(Unit** out, int32_t column, int32_t player);
+	bool sees(int32_t player);
+	void row_hit(UiRect* rect, int32_t x, int32_t y, int32_t row, int32_t list, Unit** out_unit, City** out_city);
+	void city_row_hit(int32_t player, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city);
+	void type_row_hit(int32_t player, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city);
+	// Input handlers (0x00575fa0, 0x005710d0, 0x00571d00); the mouse's move
+	// (0x0056fbc0) is mouse_move.
+	void wheel(int32_t delta, int32_t x, int32_t y);
+	void right_click(int32_t x, int32_t y);
+	void left_click(int32_t x, int32_t y);
+	// Context menus (0x00570e20, 0x005711c0).
+	void choose_player();
+	void unit_menu(int32_t x, int32_t y, Unit* unit);
+	// 0x005736d0
+	void draw();
+	// 0x00572340, 0x00572190
+	void draw_city_row(City* city, int32_t row, bool, uint32_t unused);
+	void draw_cities(int32_t player);
+	// The screen made ready for a new game.
+	void reset_for_game();
+	bool unit_captured(int32_t player, Unit* unit);
 };
 
 // MSVC 6 vector<UnitRow> operations (0x00576db0 - 0x005778e0).
@@ -151,69 +199,8 @@ void unit_rows_reset(UnitRows* self);
 // Its row `i`, after the range error for one past its rows (the vector's
 // checked subscript).
 UnitRow* unit_rows_at(UnitRows* self, uint32_t i);
-
-int32_t military_advisor_shown_player(MilitaryAdvisor* self);
-// 0x0042b580
-void advisor_say_snippet(AdvisorWords* self, int32_t advisor, const char* snippet);
-void military_advisor_lay_out_rows(MilitaryAdvisor* self);
-bool military_unit_captured(MilitaryAdvisor* self, int32_t player, Unit* unit);
 void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect);
-int32_t military_advisor_kind(MilitaryAdvisor* self);
-bool military_advisor_closing(MilitaryAdvisor* self);
 MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self);
-void military_advisor_destruct(MilitaryAdvisor* self);
-MilitaryAdvisor* military_advisor_delete(MilitaryAdvisor* self, int32_t flags);
-MilitaryAdvisor* military_advisor_surface_delete(Surface* surface, int32_t flags);
-
-// 0x0056e830, 0x0056ec30, 0x0056f0a0, 0x0056f6b0
-void military_advisor_draw_maintenance(MilitaryAdvisor* self);
-void military_advisor_draw_tabs(MilitaryAdvisor* self);
-void military_advisor_draw_titles(MilitaryAdvisor* self);
-void military_advisor_draw_leaders(MilitaryAdvisor* self);
-
-// 0x0056f970
-void military_advisor_scrolled(MilitaryAdvisor* self, int32_t id);
-// 0x00570010
-void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y);
-// 0x005748f0, 0x00574ae0
-void military_advisor_scroll_tracked(MilitaryAdvisor* self, int32_t id, uint32_t position);
-void military_advisor_scroll_set(MilitaryAdvisor* self, int32_t id, uint32_t position);
-// 0x00574ce0, 0x00575000
-void military_advisor_draw_panel_headings(MilitaryAdvisor* self);
-void military_advisor_draw_taken_units(MilitaryAdvisor* self);
-// 0x00572fd0, 0x00572990, 0x005741c0
-void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t row_on_page, int32_t player);
-void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t player);
-void military_advisor_arrange(MilitaryAdvisor* self);
-
-// Hit testing (0x005701c0, 0x00575ae0, 0x00575ca0, 0x00575e20, 0x00576610, 0x00570680, 0x00570780, 0x00570a70).
-void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** out_unit,
-                          City** out_city);
-void military_advisor_panels_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** out);
-void military_advisor_taken_unit(MilitaryAdvisor* self, Unit** out, int32_t column, int32_t player);
-void military_advisor_lost_unit(MilitaryAdvisor* self, Unit** out, int32_t column, int32_t player);
-bool military_advisor_sees(MilitaryAdvisor* self, int32_t player);
-void military_advisor_row_hit(MilitaryAdvisor* self, UiRect* rect, int32_t x, int32_t y, int32_t row, int32_t list, Unit** out_unit, City** out_city);
-void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t player, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city);
-void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t player, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city);
-
-// Input handlers (0x00575fa0, 0x0056fbc0, 0x005710d0, 0x00571d00).
-void military_advisor_wheel(MilitaryAdvisor* self, int32_t delta, int32_t x, int32_t y);
-void military_advisor_mouse_move(Advisor* self, int32_t x, int32_t y);
-void military_advisor_right_click(MilitaryAdvisor* self, int32_t x, int32_t y);
-void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y);
-
-// Context menus (0x00570e20, 0x005711c0).
-void military_advisor_choose_player(MilitaryAdvisor* self);
-void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Unit* unit);
-
-// 0x0056da90
-void military_advisor_reset(MilitaryAdvisor* self);
-// 0x005736d0
-void military_advisor_draw(MilitaryAdvisor* self);
-// 0x00572340, 0x00572190
-void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t row, bool, uint32_t unused);
-void military_advisor_draw_cities(MilitaryAdvisor* self, int32_t player);
 
 } // namespace civ3::ui
 

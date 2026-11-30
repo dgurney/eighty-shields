@@ -22,7 +22,7 @@ namespace {
 
 // The rows emptied and made in `arena` (0 for the heap).
 void reset_rows(NameList* rows, Arena* arena) {
-	name_list_clear_inline(rows);
+	rows->clear_inline();
 	rows->arena = arena;
 	rows->index = 0;
 }
@@ -77,12 +77,17 @@ void set_defaults(ListBoxBase* self) {
 
 } // namespace
 
+} // namespace civ3::ui
+
 // The name list's clear, inlined: each node's item given to the list's slot
 // 4, then deleted, and the node deleted; the list then empty.
-void name_list_clear_inline(NameList* rows) {
+void civ3::NameList::clear_inline() {
+	NameList* rows = this;
 	rows->clear();
 	rows->index = 0;
 }
+
+namespace civ3::ui {
 
 // The constructor: its arena, its rows (a complete name list, whose
 // virtual base takes the arena of the object being made) and the defaults.
@@ -101,7 +106,7 @@ ListBoxBase* list_part_construct(ListBoxBase* self) {
 void list_part_destruct(ListBoxBase* self) {
 	new (self) ListBoxBase;
 	list_part_reset(self);
-	name_list_destruct_base(&self->rows);
+	self->rows.destruct_base();
 	engine::arena_destruct(&self->arena);
 }
 
@@ -113,7 +118,7 @@ ListBoxBase* list_part_delete(ListBoxBase* self, uint8_t flags) {
 
 // The reset: the rows emptied, the arena's buffer freed and the defaults.
 void list_part_reset(ListBoxBase* self) {
-	name_list_clear_inline(&self->rows);
+	self->rows.clear_inline();
 	engine::arena_reset(&self->arena);
 	self->external_arena = 0;
 	set_defaults(self);
@@ -123,7 +128,7 @@ void list_part_reset(ListBoxBase* self) {
 // (the heap for 0). 1 if none is set, 4 if the arena cannot have it.
 uint32_t list_part_prepare(ListBoxBase* self) {
 	if (self->allocation_bytes < 0) return 1;
-	name_list_clear_inline(&self->rows);
+	self->rows.clear_inline();
 	Arena* arena;
 	if (resize(self, self->allocation_bytes, arena)) return 4;
 	reset_rows(&self->rows, arena);
@@ -179,7 +184,7 @@ uint32_t choice_list_add(ListBoxBase* self, const char* text, int32_t id) {
 	rows->name = reinterpret_cast<int8_t*>(const_cast<char*>(text));
 	rows->unknown_20 = 0;
 	rows->tag = 1;
-	return name_list_add(rows, id);
+	return rows->add(id);
 }
 
 } // namespace civ3::ui

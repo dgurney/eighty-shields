@@ -30,8 +30,11 @@ int32_t away(int32_t v) { return -(v / (v < 0 ? -v : v)); }
 
 } // namespace
 
+} // namespace civ3::ui
+
 // 0x004dd800
-void main_screen_draw_city_site(MainScreen* self) {
+void civ3::MainScreen::draw_city_site() {
+	MainScreen* self = this;
 	if (self->city_site_drawn) return;
 	int32_t dy_storage{};
 	int32_t dx_storage{};
@@ -42,7 +45,7 @@ void main_screen_draw_city_site(MainScreen* self) {
 	Map* map = &the_map();
 	const auto unit = [&] { return static_cast<Unit*>(self->current_unit_holder.current_unit); };
 	int32_t x = -1, y = -1;
-	if (static_cast<uint8_t>(unit()->can_perform_command(build_city))) {
+	if (static_cast<uint8_t>(unit()->can_perform_command(ui::build_city))) {
 		const int32_t tx = self->drag[2], ty = self->drag[3];
 		if (!map->in_bounds(tx, ty)) {
 			y = unit()->y;
@@ -67,21 +70,21 @@ void main_screen_draw_city_site(MainScreen* self) {
 			self->site_unit = unit()->id;
 			self->site_x = x;
 			self->site_y = y;
-			for (int32_t row = 0; row < site_tiles; ++row)
+			for (int32_t row = 0; row < ui::site_tiles; ++row)
 				for (int32_t side = 0; side < 4; ++side) self->site_sides[row][side] = 0;
 			if (!map->city_site_blocked(x, y, self->screen_player, true)) {
 				// True if tile at neighbor index n would belong to the founded city.
 				const auto would_be = [&](int32_t n, int32_t tx, int32_t ty, int32_t claimant) {
-					if (n < near_tiles) return claimant == unit()->owner || claimant == 0;
-					if (n >= site_tiles) return false;
+					if (n < ui::near_tiles) return claimant == unit()->owner || claimant == 0;
+					if (n >= ui::site_tiles) return false;
 					Tile* t = map->tile_at(tx, ty);
 					if ((static_cast<uint32_t>(t->get_territory()) & 0xff) == static_cast<uint32_t>(unit()->owner)) return true;
 					const int32_t owner = unit()->owner;
 					const auto hole = static_cast<int32_t>(
-					    static_cast<uint32_t>(civ3::map::neighbor_index_of_offset(away(dx), away(dy), 9)));
+					    static_cast<uint32_t>(civ3::map::neighbor_index_of_offset(ui::away(dx), ui::away(dy), 9)));
 					return map->hole_owner(tx, ty, hole, owner) == owner;
 				};
-				for (int32_t k = 0; k < site_tiles; ++k) {
+				for (int32_t k = 0; k < ui::site_tiles; ++k) {
 					map::neighbor_offset(k, &dx, &dy);
 					const int32_t nx = map->wrap_x(dx + x);
 					const int32_t ny = map->wrap_y(dy + y);
@@ -104,7 +107,7 @@ void main_screen_draw_city_site(MainScreen* self) {
 			if (!(map->wrap_flags & flag)) return v;
 			return v < 0 ? v + size : v >= size ? v - size : v;
 		};
-for (int32_t k = 0; k < site_tiles; ++k) {
+for (int32_t k = 0; k < ui::site_tiles; ++k) {
 			map::neighbor_offset(k, &dx, &dy);
 			const int32_t sx = wrap(dx + x, map->width, Map::wraps_x);
 			const int32_t sy = wrap(dy + y, map->height, Map::wraps_y);
@@ -113,7 +116,7 @@ for (int32_t k = 0; k < site_tiles; ++k) {
 				const int32_t ox = ::civ3::source_literals::diagonal_dx.get()[j], oy = ::civ3::source_literals::diagonal_dy.get()[j];
 				if (!map->in_bounds(wrap(ox + sx, map->width, Map::wraps_x), wrap(oy + sy, map->height, Map::wraps_y))) continue;
 				if (!self->site_sides[k][j]) continue;
-				main_screen_tile_to_point(&the_main_screen(), sx, sy, &point_x, &point_y);
+				the_main_screen().tile_to_point(sx, sy, &point_x, &point_y);
 				const bool zoom = map->zoomed();
 				const int32_t across = (zoom ? 0x40 : 0x80) >> 1, down = (zoom ? 0x20 : 0x40) >> 1;
 				const int32_t px = point_x + across, py = point_y + down;
@@ -124,6 +127,4 @@ for (int32_t k = 0; k < site_tiles; ++k) {
 	self->city_site_drawn = 1;
 	self->animator.present_all = 1;
 }
-
-} // namespace civ3::ui
 

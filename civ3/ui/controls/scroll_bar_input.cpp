@@ -133,7 +133,8 @@ civ3::ScrollBar* civ3::ui::scroll_bar_construct(civ3::ScrollBar* self) {
 }
 // The reset: the defaults, its arrows' resets (their slot 0x170) and the
 // cursor refreshed.
-uint32_t civ3::ui::scroll_bar_reset(civ3::ScrollBar* self) {
+uint32_t civ3::ScrollBar::reset_bar() {
+	ScrollBar* self = this;
 	set_defaults(self);
 	self->first.reset();
 	self->last.reset();
@@ -149,14 +150,15 @@ void civ3::ui::scroll_bar_destruct(ScrollBar* self) {
 // child window, 2 leaves out its arrows), running across if wider than
 // high; its arrows (ids 1 and 2) at its ends. 3 without a parent or a size,
 // or the error of a window or button that is not made.
-uint32_t civ3::ui::scroll_bar_create(ScrollBar* self, int32_t x, int32_t y, int32_t width, int32_t height, Window* parent, int32_t id, uint32_t flags) {
+uint32_t civ3::ScrollBar::create(int32_t x, int32_t y, int32_t width, int32_t height, Window* parent, int32_t id, uint32_t flags) {
+	ScrollBar* self = this;
 	if (!parent || !width || !height) return 3;
-	civ3::ui::scroll_bar_reset(self);
+	self->reset_bar();
 	self->background |= flags;
 	self->id = id;
 	self->minimum = 0;
 	const bool across = width > height;
-	civ3::ui::scroll_bar_set_button_size(self, across ? height : width);
+	self->set_button_size(across ? height : width);
 	const uint32_t first_images = across ? 2 : 5, last_images = across ? 8 : 11;
 	self->maximum = (across ? width : height) - 2 * (across ? height : width);
 	uint32_t style = self->background & 1 ? 0x80000 : 0;
@@ -168,19 +170,19 @@ uint32_t civ3::ui::scroll_bar_create(ScrollBar* self, int32_t x, int32_t y, int3
 		const int32_t bs = self->button_size;
 		const int32_t side = inset ? bs - 2 : bs;
 		const uint32_t at = inset ? 1 : 0;
-		if (const uint32_t error = static_cast<uint32_t>(civ3::ui::button_create(&self->first, nullptr, 1, static_cast<int32_t>(at), static_cast<int32_t>(at), side, side, self, 0)))
+		if (const uint32_t error = static_cast<uint32_t>(self->first.create_button(nullptr, 1, static_cast<int32_t>(at), static_cast<int32_t>(at), side, side, self, 0)))
 			return error;
 		set_arrow(self, &self->first, first_images);
 		int32_t lx, ly;
 		if (!inset) {
-			ly = across ? 0 : size(self, height_slot) - self->button_size;
-			lx = across ? size(self, width_slot) - self->button_size : 0;
+			ly = across ? 0 : ::size(self, height_slot) - self->button_size;
+			lx = across ? ::size(self, width_slot) - self->button_size : 0;
 		} else {
-			ly = across ? 1 : size(self, height_slot) - self->button_size + 1;
-			lx = across ? size(self, width_slot) - self->button_size + 1 : 1;
+			ly = across ? 1 : ::size(self, height_slot) - self->button_size + 1;
+			lx = across ? ::size(self, width_slot) - self->button_size + 1 : 1;
 		}
 		const int32_t lside = inset ? self->button_size - 2 : self->button_size;
-		if (const uint32_t error = static_cast<uint32_t>(civ3::ui::button_create(&self->last, nullptr, 2, lx, ly, lside, lside, self, 0)))
+		if (const uint32_t error = static_cast<uint32_t>(self->last.create_button(nullptr, 2, lx, ly, lside, lside, self, 0)))
 			return error;
 		set_arrow(self, &self->last, last_images);
 	}
@@ -195,29 +197,34 @@ uint32_t civ3::ui::scroll_bar_create(ScrollBar* self, int32_t x, int32_t y, int3
 	return 0;
 }
 // A bar of the system's thickness, up and down or across.
-uint32_t civ3::ui::scroll_bar_create_vertical(ScrollBar* self, int32_t x, int32_t y, int32_t height, Window* parent, int32_t id) {
+uint32_t civ3::ScrollBar::create_vertical(int32_t x, int32_t y, int32_t height, Window* parent, int32_t id) {
+	ScrollBar* self = this;
 	if (!parent || !height) return 3;
-	return scroll_bar_create(self, x, y, civ3::scroll_bar_width(), height, parent, id, 0);
+	return self->create(x, y, civ3::scroll_bar_width(), height, parent, id, 0);
 }
-uint32_t civ3::ui::scroll_bar_create_horizontal(ScrollBar* self, int32_t x, int32_t y, int32_t width, Window* parent, int32_t id) {
+uint32_t civ3::ScrollBar::create_horizontal(int32_t x, int32_t y, int32_t width, Window* parent, int32_t id) {
+	ScrollBar* self = this;
 	if (!parent || !width) return 3;
-	return scroll_bar_create(self, x, y, width, civ3::scroll_bar_width(), parent, id, 0);
+	return self->create(x, y, width, civ3::scroll_bar_width(), parent, id, 0);
 }
 // The same as a child window (the windows' scroll bars).
-uint32_t civ3::ui::scroll_bar_create_child_vertical(ScrollBar* self, int32_t x, int32_t y, int32_t height, Window* parent, int32_t id) {
+uint32_t civ3::ScrollBar::create_child_vertical(int32_t x, int32_t y, int32_t height, Window* parent, int32_t id) {
+	ScrollBar* self = this;
 	scroll_bar_child() = 1;
-	return scroll_bar_create_vertical(self, x, y, height, parent, id);
+	return self->create_vertical(x, y, height, parent, id);
 }
-uint32_t civ3::ui::scroll_bar_create_child_horizontal(ScrollBar* self, int32_t x, int32_t y, int32_t width, Window* parent, int32_t id) {
+uint32_t civ3::ScrollBar::create_child_horizontal(int32_t x, int32_t y, int32_t width, Window* parent, int32_t id) {
+	ScrollBar* self = this;
 	scroll_bar_child() = 1;
-	return scroll_bar_create_horizontal(self, x, y, width, parent, id);
+	return self->create_horizontal(x, y, width, parent, id);
 }
 // ------------------------------------------------------------ the thumb and the draw
 
 // The thumb's rectangle, also kept as the bar's: at its position along the
 // track, or during a drag (drag the pointer's place), centred on the pointer
 // within the track, the drag then over.
-uint32_t civ3::ui::scroll_bar_thumb_rect(civ3::ScrollBar* self, civ3::UiRect* rect) {
+uint32_t civ3::ScrollBar::thumb_rect(civ3::UiRect* rect) {
+	ScrollBar* self = this;
 	civ3::UiRect* thumb = &self->thumb;
 	rect->left = 0;
 	rect->top = 0;
@@ -235,8 +242,8 @@ uint32_t civ3::ui::scroll_bar_thumb_rect(civ3::ScrollBar* self, civ3::UiRect* re
 		int32_t offset = bare ? 0 : w + 1;
 		int32_t track = bare ? -1 - w : -1 - 3 * w;
 		if (self->border != -1) track -= 2;
-		const int32_t across = size(self, width_slot) > size(self, height_slot);
-		const int32_t length = size(self, across ? width_slot : height_slot);
+		const int32_t across = ::size(self, width_slot) > ::size(self, height_slot);
+		const int32_t length = ::size(self, across ? width_slot : height_slot);
 		if (self->maximum != self->minimum)
 			offset += civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(self->position - self->minimum) * static_cast<uint32_t>(length + track)), self->maximum - self->minimum, "scroll_bar_thumb_rect");
 		if (across) {
@@ -249,10 +256,10 @@ uint32_t civ3::ui::scroll_bar_thumb_rect(civ3::ScrollBar* self, civ3::UiRect* re
 	} else {
 		const int32_t end = left + w;
 		self->drag = self->drag + (w >> 1);
-		const bool across = size(self, width_slot) > size(self, height_slot);
+		const bool across = ::size(self, width_slot) > ::size(self, height_slot);
 		const Dimension slot = across ? width_slot : height_slot;
 		const int32_t inner = bare ? end : 2 * end, lowest = bare ? 0 : end;
-		const auto limit = [&] { return size(self, slot) - inner; };
+		const auto limit = [&] { return ::size(self, slot) - inner; };
 		int32_t v = self->drag < limit() ? self->drag : limit();
 		if (v < lowest) v = lowest;
 		else v = self->drag < limit() ? self->drag : limit();
@@ -275,7 +282,8 @@ uint32_t civ3::ui::scroll_bar_thumb_rect(civ3::ScrollBar* self, civ3::UiRect* re
 // The draw: its arrows refreshed, its frame (inset by its border), the
 // thumb's place, its track's picture tiled, the thumb's picture centred on
 // it and the thumb's frames.
-void civ3::ui::scroll_bar_draw(ScrollBar* self) {
+void civ3::ScrollBar::paint() {
+	ScrollBar* self = this;
 	if (civ3::JglObject* jgl = civ3::the_jgl()) jgl->set_sprite_scale(1u, 1u, 1u);
 	self->first.refresh();
 	self->last.refresh();
@@ -289,11 +297,11 @@ void civ3::ui::scroll_bar_draw(ScrollBar* self) {
 	}
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
-	civ3::ui::scroll_bar_thumb_rect(self, rect);
+	self->thumb_rect(rect);
 	eng::form_fill_area(self, rect, self->settings[0]);
 	if (const civ3::Sprite* track = self->colors[1]) {
-		const int32_t h = size(self, height_slot);
-		const int32_t w = size(self, width_slot);
+		const int32_t h = ::size(self, height_slot);
+		const int32_t w = ::size(self, width_slot);
 		eng::surface_tile_sprite(surface, const_cast<civ3::Sprite*>(track), 0u, 0u, 0u, 0u, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 	}
 	if (civ3::Sprite* picture(self->colors[0]); picture) {
@@ -311,9 +319,10 @@ void civ3::ui::scroll_bar_draw(ScrollBar* self) {
 }
 // The resize to width and height: the arrows' size, the last arrow resized
 // (its slot 0xc) and moved to the far end.
-uint32_t civ3::ui::scroll_bar_resize(ScrollBar* self, int32_t width, int32_t height) {
+uint32_t civ3::ScrollBar::resize_bar(int32_t width, int32_t height) {
+	ScrollBar* self = this;
 	self->button_size = width > height ? height : width;
-	civ3::ui::scroll_bar_reset_thumb(self);
+	self->reset_thumb();
 	Window* last = &self->last;
 	const bool inset = self->border != -1;
 	const int32_t side = inset ? self->button_size - 2 : self->button_size;
@@ -328,7 +337,8 @@ uint32_t civ3::ui::scroll_bar_resize(ScrollBar* self, int32_t width, int32_t hei
 // The pointer moved while it holds the press: the thumb dragged to it, or
 // the page's repeat (once its first delay has passed) while the pointer is
 // past the thumb; the parent told of a change.
-void civ3::ui::scroll_bar_mouse_move(ScrollBar* self, int32_t input_px, int32_t input_py) {
+void civ3::ScrollBar::move(int32_t input_px, int32_t input_py) {
+	ScrollBar* self = this;
 	if (!self->pointer_entered) {
 		self->pointer_entered = 1;
 		if (eng::feedback_on()) eng::feedback_play(civ3::source_literals::str_mouseoverleft.ptr());
@@ -347,9 +357,9 @@ void civ3::ui::scroll_bar_mouse_move(ScrollBar* self, int32_t input_px, int32_t 
 		const int32_t w = thumb->right - thumb->left;
 		int32_t track = -3 * w;
 		if (self->border != -1) track -= 2;
-		const int32_t width = size(self, width_slot);
-		const bool across = width > size(self, height_slot);
-		track += size(self, across ? width_slot : height_slot);
+		const int32_t width = ::size(self, width_slot);
+		const bool across = width > ::size(self, height_slot);
+		track += ::size(self, across ? width_slot : height_slot);
 		int32_t& place = across ? px : py;
 		int32_t p = place - w;
 		if (self->border != -1) --p;
@@ -368,8 +378,8 @@ void civ3::ui::scroll_bar_mouse_move(ScrollBar* self, int32_t input_px, int32_t 
 			return;
 		}
 		if (!since) self->repeating = static_cast<int32_t>(platform::timer::milliseconds());
-		const int32_t width = size(self, width_slot);
-		const bool across = width > size(self, height_slot);
+		const int32_t width = ::size(self, width_slot);
+		const bool across = width > ::size(self, height_slot);
 		const int32_t p = (across ? px : py);
 		const int32_t far = across ? thumb->right : thumb->bottom, near = across ? thumb->left : thumb->top;
 		if (p > far && self->repeat_direction > 0) {
@@ -384,18 +394,20 @@ void civ3::ui::scroll_bar_mouse_move(ScrollBar* self, int32_t input_px, int32_t 
 	}
 	civ3::engine::window_handling() = parent_of(self);
 	if (before != self->position) tell(self, true);
-	refresh(self);
+	::refresh(self);
 }
 // The pointer has left it.
-void civ3::ui::scroll_bar_mouse_leave(ScrollBar* self, int32_t, int32_t) {
+void civ3::ScrollBar::leave(int32_t, int32_t) {
+	ScrollBar* self = this;
 	self->pointer_entered = 0;
 }
 // The press: on the track before or after the thumb, a page's repeat that
 // way (the move's handler, slot 0x6c, at once); on the thumb, a drag. The
 // sound, and the input held.
-void civ3::ui::scroll_bar_press(ScrollBar* self, int32_t x, int32_t y) {
-	const int32_t width = size(self, width_slot);
-	const bool across = width > size(self, height_slot);
+void civ3::ScrollBar::press(int32_t x, int32_t y) {
+	ScrollBar* self = this;
+	const int32_t width = ::size(self, width_slot);
+	const bool across = width > ::size(self, height_slot);
 	const int32_t p = across ? x : y;
 	civ3::UiRect* thumb = &self->thumb;
 	const int32_t near = across ? thumb->left : thumb->top, far = across ? thumb->right : thumb->bottom;
@@ -414,8 +426,9 @@ void civ3::ui::scroll_bar_press(ScrollBar* self, int32_t x, int32_t y) {
 	}
 }
 // The release: refreshed, the sound stopped and the input let go.
-void civ3::ui::scroll_bar_release(civ3::ScrollBar* self, uint32_t, uint32_t) {
-	refresh(self);
+void civ3::ScrollBar::release_drag(uint32_t, uint32_t) {
+	ScrollBar* self = this;
+	::refresh(self);
 	if (eng::feedback_on()) eng::feedback_stop(civ3::source_literals::str_mousescroll.ptr());
 	auto& state = window_system();
 	if (state.input_holder == static_cast<civ3::Window*>(self)) {
@@ -426,20 +439,22 @@ void civ3::ui::scroll_bar_release(civ3::ScrollBar* self, uint32_t, uint32_t) {
 	return;
 }
 // The end of a drag or a repeat: the parent told of the value.
-void civ3::ui::scroll_bar_drop(civ3::ScrollBar* self, uint32_t, uint32_t) {
+void civ3::ScrollBar::drop(uint32_t, uint32_t) {
+	ScrollBar* self = this;
 	civ3::scroll_bar_keyed() = 0;
 	civ3::engine::window_handling() = parent_of(self);
 	tell(self, false);
 	self->drag = -1;
-	refresh(self);
+	::refresh(self);
 	return;
 }
 // A key (unused, key): Home and End to the ends, and up and down Page Up and
 // Page Down by a page; 1 if it moved, 0 for another key or an end already.
-uint32_t civ3::ui::scroll_bar_key(ScrollBar* self, uint32_t, uint32_t key) {
+uint32_t civ3::ScrollBar::on_key(uint32_t, uint32_t key) {
+	ScrollBar* self = this;
 	civ3::scroll_bar_keyed() = 1;
-	const int32_t width = size(self, width_slot);
-	const bool across = width > size(self, height_slot);
+	const int32_t width = ::size(self, width_slot);
+	const bool across = width > ::size(self, height_slot);
 	enum : uint32_t { page_up = 0x21, page_down = 0x22, end = 0x23, home = 0x24 };
 	if (key == end) self->position = self->maximum;
 	else if (key == home) self->position = self->minimum;
@@ -457,13 +472,14 @@ uint32_t civ3::ui::scroll_bar_key(ScrollBar* self, uint32_t, uint32_t key) {
 	civ3::engine::window_handling() = parent_of(self);
 	tell(self, false);
 	self->drag = -1;
-	refresh(self);
+	::refresh(self);
 	return 1;
 }
 // An arrow held (1 back, 2 on): a step at the arrows' rate (arrow_repeat_interval's
 // word, a step at most each such ms after the first, and arrow_repeats_per_second's steps
 // a second, the thread sleeping the rest), the parent told during it.
-uint32_t civ3::ui::scroll_bar_arrow_repeat(ScrollBar* self, uint32_t arrow) {
+uint32_t civ3::ScrollBar::arrow_repeat(uint32_t arrow) {
+	ScrollBar* self = this;
 	const uint32_t start = platform::timer::milliseconds();
 	const uint32_t since = static_cast<uint32_t>(self->repeating);
 	if (since) {
@@ -479,7 +495,7 @@ uint32_t civ3::ui::scroll_bar_arrow_repeat(ScrollBar* self, uint32_t arrow) {
 	civ3::engine::window_handling() = parent_of(self);
 	if (before != self->position) tell(self, true);
 	self->drag = -1;
-	refresh(self);
+	::refresh(self);
 	const uint32_t elapsed = platform::timer::milliseconds() - start;
 	const uint32_t rate = self->arrow_repeats_per_second;
 	if (!rate) civ3::divide_error("scroll_bar_arrow_repeat");
@@ -488,7 +504,8 @@ uint32_t civ3::ui::scroll_bar_arrow_repeat(ScrollBar* self, uint32_t arrow) {
 	return 1;
 }
 // An arrow clicked (1 back, 2 on): a step, the parent told.
-void civ3::ui::scroll_bar_arrow_click(ScrollBar* self, uint32_t arrow) {
+void civ3::ScrollBar::arrow_click(uint32_t arrow) {
+	ScrollBar* self = this;
 	self->repeating = 0;
 	civ3::engine::window_handling() = parent_of(self);
 	civ3::scroll_bar_keyed() = 0;
@@ -496,5 +513,5 @@ void civ3::ui::scroll_bar_arrow_click(ScrollBar* self, uint32_t arrow) {
 	else if (arrow == 2 && self->position < self->maximum) self->position = self->position + 1;
 	tell(self, false);
 	self->drag = -1;
-	refresh(self);
+	::refresh(self);
 }

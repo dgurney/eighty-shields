@@ -52,7 +52,8 @@ void text_of_player(MilitaryAdvisor* self, int32_t p) {
 
 } // namespace
 
-void military_advisor_draw_maintenance(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw_maintenance() {
+	MilitaryAdvisor* self = this;
 	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xe);
 	const auto at = [&](uint32_t x, uint32_t y) { draw_text_at(surface, font, x, y); };
@@ -87,7 +88,8 @@ void military_advisor_draw_maintenance(MilitaryAdvisor* self) {
 	text_clear();
 }
 
-void military_advisor_draw_tabs(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw_tabs() {
+	MilitaryAdvisor* self = this;
 	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xc);
 	MilitaryAdvisor* screen = self;
@@ -129,7 +131,8 @@ void military_advisor_draw_tabs(MilitaryAdvisor* self) {
 	set_style(surface, civ3::engine::color_from_rgb(0, 0, 0));
 }
 
-void military_advisor_draw_titles(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw_titles() {
+	MilitaryAdvisor* self = this;
 	// The title's rectangle, where the original's frame has it.
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
@@ -177,7 +180,8 @@ void military_advisor_draw_titles(MilitaryAdvisor* self) {
 	style_black(surface);
 }
 
-void military_advisor_draw_leaders(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw_leaders() {
+	MilitaryAdvisor* self = this;
 	// The palette and the name's rectangle, where the original's frame has
 	// them.
 
@@ -227,7 +231,8 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 }
 
-void military_advisor_scrolled(MilitaryAdvisor* self, int32_t id) {
+void MilitaryAdvisor::scrolled(int32_t id) {
+	MilitaryAdvisor* self = this;
 	// The last bar is its window's business.
 	if (id == 0x17) {
 		static_cast<Window*>(self)->parent->invoke_button(0);
@@ -258,7 +263,8 @@ void military_advisor_scrolled(MilitaryAdvisor* self, int32_t id) {
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
-void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
+void MilitaryAdvisor::draw_map(bool redraw, int32_t x, int32_t y) {
+	Form* self = this;
 	// The rectangle and the tile's place on the map, where the original's
 	// frame has them.
 
@@ -302,7 +308,8 @@ void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	if (redraw) civ3::engine::window_redraw_rect(self, rect, 0);
 }
 
-void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t row, bool, uint32_t) {
+void MilitaryAdvisor::draw_city_row(City* city, int32_t row, bool, uint32_t) {
+	MilitaryAdvisor* self = this;
 	// What city_draw_units and city_order_turns are given, and the palette,
 	// where the original's frame has them.
 
@@ -376,9 +383,9 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	ScrollBar* bar = &screen->row_bars[mine() ? 0 : 1][static_cast<int32_t>(k)];
 	int32_t& range = screen->row_ranges[mine() ? 0 : 1][static_cast<int32_t>(k)];
 	if (over || more) {
-		civ3::ui::scroll_bar_set_range(bar, 0, more_count);
+		bar->set_range(0, more_count);
 		range = more_count;
-		civ3::ui::scroll_bar_set_position(bar, scroll);
+		bar->set_position(scroll);
 		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
 		static_cast<Window*>(bar)->close();
@@ -386,7 +393,8 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	}
 }
 
-void military_advisor_draw_cities(MilitaryAdvisor* self, int32_t p) {
+void MilitaryAdvisor::draw_cities(int32_t p) {
+	MilitaryAdvisor* self = this;
 	const int32_t first = self->first_city_row[p != civ3::screen_player()];
 	IdList* cities = &the_city_list();
 	int32_t row = 0;
@@ -403,7 +411,7 @@ void military_advisor_draw_cities(MilitaryAdvisor* self, int32_t p) {
 			stopped = true;
 			break;
 		}
-		military_advisor_draw_city_row(self, city, row - first, true, 0u);
+		draw_city_row(city, row - first, true, 0u);
 		++row;
 	}
 	const int32_t total = stopped ? player(p)->city_count : row;

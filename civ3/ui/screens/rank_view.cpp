@@ -209,7 +209,10 @@ std::optional<uint32_t> blink_still(RankView* self, uint32_t reading) {
 
 } // namespace
 
-void rank_view_set_up(RankView* self) {
+} // namespace civ3::ui
+
+void civ3::RankView::set_up() {
+	RankView* self = this;
 
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
@@ -234,7 +237,7 @@ void rank_view_set_up(RankView* self) {
 	};
 	const auto art = image_strings::rank_view_art();
 	uint32_t w, h;
-	read(art[static_cast<int32_t>(background_art)]);
+	read(art[static_cast<int32_t>(ui::background_art)]);
 	size(w, h);
 	copy(&self->background, 0, 0, w, h);
 	const int32_t left = (sw - self->background.width) / 2, top = (sh - self->background.height) / 2;
@@ -244,11 +247,11 @@ void rank_view_set_up(RankView* self) {
 	rect->right = left + static_cast<int32_t>(w);
 	rect->bottom = top + static_cast<int32_t>(h);
 	if (!engine::window_set_rect(self, rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
-		read(art[static_cast<int32_t>(banner_art)]);
-		for (int32_t k = 0, y = 1; y < 1 + 2 * banner_step; ++k, y += banner_step)
-			copy(&self->banners[k], 1, y, banner_width, banner_height);
+		read(art[static_cast<int32_t>(ui::banner_art)]);
+		for (int32_t k = 0, y = 1; y < 1 + 2 * ui::banner_step; ++k, y += ui::banner_step)
+			copy(&self->banners[k], 1, y, ui::banner_width, ui::banner_height);
 		for (uint32_t k = 0; k < RankView::bulb_count; ++k) {
-			read(art[static_cast<int32_t>(bulb_art + k)]);
+			read(art[static_cast<int32_t>(ui::bulb_art + k)]);
 			size(w, h);
 			copy(&self->bulbs[k], 0, 0, w, h);
 		}
@@ -256,7 +259,7 @@ void rank_view_set_up(RankView* self) {
 		for (uint32_t k = 0; k < 4; ++k) {
 			Flc* flc = &self->flcs[k];
 			char* const path =
-			    the_scenario().resolve(art[static_cast<int32_t>(flc_art + k)], true);
+			    the_scenario().resolve(art[static_cast<int32_t>(ui::flc_art + k)], true);
 			engine::flc_open(flc, path, flc->load_flags, nullptr, 1);
 			engine::flc_player_attach(&self->players[k], flc, 0);
 		}
@@ -266,9 +269,10 @@ void rank_view_set_up(RankView* self) {
 	engine::surface_destruct(surface);
 }
 
-void rank_view_show(RankView* self) {
+void civ3::RankView::show() {
+	RankView* self = this;
 	const uint64_t invocation = platform::window::begin_round_loop();
-	rank_view_set_up(self);
+	self->set_up();
 	engine::window_show(self);
 	self->bulb_sounded = -1;
 	self->phase = 0;
@@ -276,7 +280,7 @@ void rank_view_show(RankView* self) {
 	self->victory_sounded = 0;
 	self->smash_sounded = 0;
 	self->result_sounded = 0;
-	window_open(static_cast<Window*>(self), 0u);
+	ui::window_open(static_cast<Window*>(self), 0u);
 	// Each phase until its draw or the input ends it, all until Escape
 	// does.
 	if (!self->closed) {
@@ -290,7 +294,7 @@ void rank_view_show(RankView* self) {
 				engine::pump_keyboard();
 				// The only change from the original, which goes round again at
 				// once here (0x005896b1): the round waited out where it repeats.
-				platform::window::frame_wait(rounds::Proven::rank_view_show_round, invocation, [self](uint32_t t) { return blink_still(self, t); });
+				platform::window::frame_wait(rounds::Proven::rank_view_show_round, invocation, [self](uint32_t t) { return ui::blink_still(self, t); });
 			}
 			self->phase += 1;
 			if (self->closed) break;
@@ -307,193 +311,199 @@ void rank_view_show(RankView* self) {
 	engine::form_reset(self);
 }
 
-void rank_view_draw(RankView* self) {
+void civ3::RankView::paint() {
+	RankView* self = this;
 	Surface* surface = self;
-	draw_at(&self->background, surface_or_null(self), 0, 0);
-	const char* const title = label_text(labels::rank_view_title);
-	DrawingFont* font = font_get(static_cast<int32_t>(title_font), 0);
+	ui::draw_at(&self->background, ui::surface_or_null(self), 0, 0);
+	const char* const title = ui::label_text(labels::rank_view_title);
+	DrawingFont* font = ui::font_get(static_cast<int32_t>(ui::title_font), 0);
 	if (title) {
 		const int32_t length = static_cast<int32_t>(std::strlen(title));
-		engine::surface_draw_text_centered_at_with_font(surface, font, title, static_cast<uint32_t>(title_x), static_cast<uint32_t>(title_y), length);
+		engine::surface_draw_text_centered_at_with_font(surface, font, title, static_cast<uint32_t>(ui::title_x), static_cast<uint32_t>(ui::title_y), length);
 	}
 	const int32_t elapsed = static_cast<int32_t>(platform::timer::milliseconds() - self->phase_started);
 	switch (self->phase) {
-	case 0: rank_view_draw_wait(self, elapsed); break;
-	case 1: rank_view_draw_smash(self, elapsed); break;
-	case 2: rank_view_draw_result(self, elapsed); break;
+	case 0: self->draw_wait(elapsed); break;
+	case 1: self->draw_smash(elapsed); break;
+	case 2: self->draw_result(elapsed); break;
 	default: break;
 	}
-	draw_at(&art_assets::exit_box_sprite(), surface, close_x, close_y);
+	ui::draw_at(&art_assets::exit_box_sprite(), surface, ui::close_x, ui::close_y);
 	Sprite* box = &close_button_sprites()[self->hovered == RankView::close_box ? 1 : 0];
-	draw_at(box, surface, close_x + 0x1d, close_y + 0xf);
+	ui::draw_at(box, surface, ui::close_x + 0x1d, ui::close_y + 0xf);
 }
 
-void rank_view_draw_wait(RankView* self, int32_t elapsed) {
+void civ3::RankView::draw_wait(int32_t elapsed) {
+	RankView* self = this;
 	// The bulb the cycle is at: up the first half, down the second.
-	const int32_t k = civ3::ftol(std::floor(static_cast<double>(elapsed % wait_cycle) * static_cast<double>(wait_bulbs_a_ms)));
-	set_font(self, heading_font);
+	const int32_t k = civ3::ftol(std::floor(static_cast<double>(elapsed % ui::wait_cycle) * static_cast<double>(ui::wait_bulbs_a_ms)));
+	ui::set_font(self, ui::heading_font);
 	Surface* surface = self;
-	engine::surface_draw_text_fit(surface, label_text(labels::rank_view_heading), column_x, heading_y, column_width);
-	Surface* drawn_on = surface_or_null(self);
+	engine::surface_draw_text_fit(surface, ui::label_text(labels::rank_view_heading), ui::column_x, ui::heading_y, ui::column_width);
+	Surface* drawn_on = ui::surface_or_null(self);
 	if (k < RankView::bulb_count - 1) {
-		draw_tinted(&self->bulbs[k], drawn_on, bulbs_x, 0, half_tint);
-		draw_at(&self->bulbs[k + 1], drawn_on, bulbs_x, 0);
+		ui::draw_tinted(&self->bulbs[k], drawn_on, ui::bulbs_x, 0, ui::half_tint);
+		ui::draw_at(&self->bulbs[k + 1], drawn_on, ui::bulbs_x, 0);
 		if (k + 1 != self->bulb_sounded) {
-			sound_bulb((k + 1) * 1200, thirteenth);
+			ui::sound_bulb((k + 1) * 1200, ui::thirteenth);
 			self->bulb_sounded = k + 1;
 		}
 	} else {
 		const int32_t down = 2 * (RankView::bulb_count - 1) - 1 - k;
-		draw_tinted(&self->bulbs[down + 1], drawn_on, bulbs_x, 0, half_tint);
-		draw_at(&self->bulbs[down], drawn_on, bulbs_x, 0);
+		ui::draw_tinted(&self->bulbs[down + 1], drawn_on, ui::bulbs_x, 0, ui::half_tint);
+		ui::draw_at(&self->bulbs[down], drawn_on, ui::bulbs_x, 0);
 		// Kept negative (-1 less the bulb) while the cycle comes down.
 		if (down != -1 - self->bulb_sounded) {
-			sound_bulb(down * 1000, fourteenth);
+			ui::sound_bulb(down * 1000, ui::fourteenth);
 			self->bulb_sounded = -1 - down;
 		}
 	}
-	draw_at(&self->banners[0], surface, banner_x(self), banner_floor - self->banners[0].height);
-	draw_warrior(self, RankView::smash, 0);
-	if (elapsed > wait_end) self->phase_done = 1;
+	ui::draw_at(&self->banners[0], surface, ui::banner_x(self), ui::banner_floor - self->banners[0].height);
+	ui::draw_warrior(self, RankView::smash, 0);
+	if (elapsed > ui::wait_end) self->phase_done = 1;
 }
 
-void rank_view_draw_smash(RankView* self, int32_t elapsed) {
-	const int32_t lit = civ3::ftol(bulbs_held());
+void civ3::RankView::draw_smash(int32_t elapsed) {
+	RankView* self = this;
+	const int32_t lit = civ3::ftol(ui::bulbs_held());
 	// The ms that each of the strike's frames shows.
-	const uint32_t frame_ms = divide(smash_length, frames_of(&self->flcs[RankView::smash]) - 1, "rank_view_draw_smash");
-	set_font(self, heading_font);
-	const Rows r = lay_out(self);
-	const int32_t floor_y = banner_floor - r.height;
+	const uint32_t frame_ms = ui::divide(ui::smash_length, ui::frames_of(&self->flcs[RankView::smash]) - 1, "rank_view_draw_smash");
+	ui::set_font(self, ui::heading_font);
+	const ui::Rows r = ui::lay_out(self);
+	const int32_t floor_y = ui::banner_floor - r.height;
 	const int32_t raised_y = (RankView::bulb_count - lit) * r.height + r.top;
-	const int32_t bx = banner_x(self);
+	const int32_t bx = ui::banner_x(self);
 	int32_t frame = 0;
-	set_font(self, rank_font);
+	ui::set_font(self, ui::rank_font);
 	Surface* surface = self;
 	const auto titles = [&](int32_t count) {
 		int32_t row = RankView::bulb_count;
 		for (int32_t k = 0; k < count; ++k, --row) {
-			draw_at(&self->bulbs[k], surface, bulbs_x, 0);
-			draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(k), self->banners[0].height * row + r.text_dy + r.top);
+			ui::draw_at(&self->bulbs[k], surface, ui::bulbs_x, 0);
+			ui::draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(k), self->banners[0].height * row + r.text_dy + r.top);
 		}
 	};
-	if (elapsed < smash_start) {
+	if (elapsed < ui::smash_start) {
 		self->bulb_sounded = -1;
-		draw_at(&self->banners[0], surface, bx, floor_y);
-	} else if (elapsed - smash_start < smash_length) {
-		const int32_t since = elapsed - smash_start;
+		ui::draw_at(&self->banners[0], surface, bx, floor_y);
+	} else if (elapsed - ui::smash_start < ui::smash_length) {
+		const int32_t since = elapsed - ui::smash_start;
 		if (!frame_ms) divide_error("rank_view_draw_smash");
 		frame = since / static_cast<int32_t>(frame_ms);
 		// The light's rise once the strike's 13th frame is on: a quarter of
 		// a sine over the frames left.
 		const int32_t rise_start = static_cast<int32_t>(frame_ms * 13u);
-		const double angle = (static_cast<double>(since - rise_start) * static_cast<double>(quarter_turn)) /
-		                     static_cast<double>(smash_length - rise_start);
+		const double angle = (static_cast<double>(since - rise_start) * static_cast<double>(ui::quarter_turn)) /
+		                     static_cast<double>(ui::smash_length - rise_start);
 		double rise = std::sin(angle);
 		int32_t at;
 		if (frame < 13) {
 			rise = 0.0;
 			at = civ3::ftol(-1.0);
 		} else {
-			at = civ3::ftol(std::floor(static_cast<double>(lit) * rise + half));
+			at = civ3::ftol(std::floor(static_cast<double>(lit) * rise + ui::half));
 		}
 		if (at > 0) titles(at);
 		if (at != -1) {
 			if (at != self->bulb_sounded) {
-				sound_bulb(at * 1000, fourteenth);
+				ui::sound_bulb(at * 1000, ui::fourteenth);
 				self->bulb_sounded = at;
 			}
-			draw_at(&self->bulbs[at], surface, bulbs_x, 0);
+			ui::draw_at(&self->bulbs[at], surface, ui::bulbs_x, 0);
 		}
 		int32_t y;
 		if (frame < 13) {
 			y = civ3::ftol(static_cast<double>(floor_y));
 		} else {
 			const double up = static_cast<double>(raised_y - floor_y) * rise + static_cast<double>(floor_y);
-			y = civ3::ftol(std::floor(up) - one);
+			y = civ3::ftol(std::floor(up) - ui::one);
 		}
-		draw_at(&self->banners[1], surface, bx, y);
-		if (y == raised_y) draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(at), r.text_dy + y);
+		ui::draw_at(&self->banners[1], surface, bx, y);
+		if (y == raised_y) ui::draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(at), r.text_dy + y);
 	} else {
-		frame = static_cast<int32_t>(frames_of(&self->flcs[RankView::smash])) - 1;
-		draw_at(&self->banners[1], surface, bx, raised_y);
+		frame = static_cast<int32_t>(ui::frames_of(&self->flcs[RankView::smash])) - 1;
+		ui::draw_at(&self->banners[1], surface, bx, raised_y);
 		if (lit >= 0) titles(lit + 1);
 		if (lit != self->bulb_sounded) {
-			sound_bulb(lit * 1000, fourteenth);
+			ui::sound_bulb(lit * 1000, ui::fourteenth);
 			self->bulb_sounded = lit;
 		}
 		self->phase_done = 1;
 	}
-	draw_warrior(self, RankView::smash, frame);
+	ui::draw_warrior(self, RankView::smash, frame);
 	if (!self->smash_sounded) {
 		self->smash_sounded = 1;
-		game::play_sound_effect(smash_sound);
+		game::play_sound_effect(ui::smash_sound);
 	}
 }
 
-void rank_view_draw_result(RankView* self, int32_t elapsed) {
-	set_font(self, heading_font);
+void civ3::RankView::draw_result(int32_t elapsed) {
+	RankView* self = this;
+	ui::set_font(self, ui::heading_font);
 	// The bulbs, from none to most_lit: none where fewer than most_lit are none or fewer.
-	const double f = std::floor(score_bulbs());
-	const bool none = f < most_lit && !(f > 0.0);
-	const int32_t lit = civ3::ftol(none ? 0.0 : bulbs_held());
-	const Rows r = lay_out(self);
-	set_font(self, rank_font);
+	const double f = std::floor(ui::score_bulbs());
+	const bool none = f < ui::most_lit && !(f > 0.0);
+	const int32_t lit = civ3::ftol(none ? 0.0 : ui::bulbs_held());
+	const ui::Rows r = ui::lay_out(self);
+	ui::set_font(self, ui::rank_font);
 	Surface* surface = self;
 	for (int32_t k = 0, row = RankView::bulb_count; k < lit; ++k, --row) {
-		draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(k), self->banners[0].height * row + r.text_dy + r.top);
-		draw_at(&self->bulbs[k], surface, bulbs_x, 0);
+		ui::draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(k), self->banners[0].height * row + r.text_dy + r.top);
+		ui::draw_at(&self->bulbs[k], surface, ui::bulbs_x, 0);
 	}
-	const int32_t blink = elapsed % blink_cycle;
-	const int32_t bx = banner_x(self);
+	const int32_t blink = elapsed % ui::blink_cycle;
+	const int32_t bx = ui::banner_x(self);
 	const int32_t row = RankView::bulb_count - lit;
-	if (blink > blink_on) {
+	if (blink > ui::blink_on) {
 		if (lit != self->bulb_sounded) {
-			sound_bulb(lit * 1000, fourteenth);
+			ui::sound_bulb(lit * 1000, ui::fourteenth);
 			self->bulb_sounded = lit;
 		}
-		draw_at(&self->bulbs[lit], surface, bulbs_x, 0);
-		draw_at(&self->banners[1], surface, bx, self->banners[0].height * row + r.top);
+		ui::draw_at(&self->bulbs[lit], surface, ui::bulbs_x, 0);
+		ui::draw_at(&self->banners[1], surface, bx, self->banners[0].height * row + r.top);
 	} else {
 		self->bulb_sounded = -1;
-		draw_at(&self->banners[0], surface, bx, self->banners[0].height * row + r.top);
-		if (blink < blink_fade) {
-			const float tint = static_cast<float>(one - static_cast<double>(blink) * static_cast<double>(fade_a_ms));
-			draw_tinted(&self->bulbs[lit], surface, bulbs_x, 0, tint);
-			draw_tinted(&self->banners[1], surface, bx, self->banners[0].height * row + r.top, tint);
+		ui::draw_at(&self->banners[0], surface, bx, self->banners[0].height * row + r.top);
+		if (blink < ui::blink_fade) {
+			const float tint = static_cast<float>(ui::one - static_cast<double>(blink) * static_cast<double>(ui::fade_a_ms));
+			ui::draw_tinted(&self->bulbs[lit], surface, ui::bulbs_x, 0, tint);
+			ui::draw_tinted(&self->banners[1], surface, bx, self->banners[0].height * row + r.top, tint);
 		}
 	}
-	draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(lit), self->banners[0].height * row + r.text_dy + r.top);
+	ui::draw_title(self, labels::rank_titles + 4 * static_cast<uint32_t>(lit), self->banners[0].height * row + r.text_dy + r.top);
 	// The warrior's FLC by the rank: its last frame once the strike's time
 	// is over, -1 where it has none. The fall's frames are counted with the
 	// scratch's (0x0058a578).
 	const auto frame_of = [&](uint32_t shown, uint32_t counted) {
-		if (elapsed >= smash_length) {
+		if (elapsed >= ui::smash_length) {
 			Flc* flc = &self->flcs[static_cast<int32_t>(shown)];
-			return flc->data ? static_cast<int32_t>(frames_of(flc)) - 1 : -1;
+			return flc->data ? static_cast<int32_t>(ui::frames_of(flc)) - 1 : -1;
 		}
-		const uint32_t frame_ms = divide(smash_length, frames_of(&self->flcs[static_cast<int32_t>(counted)]), "rank_view_draw_result");
-		return static_cast<int32_t>(divide(static_cast<uint32_t>(elapsed), frame_ms, "rank_view_draw_result"));
+		const uint32_t frame_ms = ui::divide(ui::smash_length, ui::frames_of(&self->flcs[static_cast<int32_t>(counted)]), "rank_view_draw_result");
+		return static_cast<int32_t>(ui::divide(static_cast<uint32_t>(elapsed), frame_ms, "rank_view_draw_result"));
 	};
-	if (lit < falls_below) {
-		draw_warrior(self, RankView::death, frame_of(RankView::death, RankView::scratch));
+	if (lit < ui::falls_below) {
+		ui::draw_warrior(self, RankView::death, frame_of(RankView::death, RankView::scratch));
 		if (!self->result_sounded) {
 			self->result_sounded = 1;
-			game::play_sound_effect(death_sound);
+			game::play_sound_effect(ui::death_sound);
 		}
-	} else if (lit >= cheers_from) {
-		draw_warrior(self, RankView::victory, frame_of(RankView::victory, RankView::victory));
+	} else if (lit >= ui::cheers_from) {
+		ui::draw_warrior(self, RankView::victory, frame_of(RankView::victory, RankView::victory));
 		if (!self->victory_sounded) {
 			self->victory_sounded = 1;
-			game::play_sound_effect(victory_sound);
+			game::play_sound_effect(ui::victory_sound);
 		}
 	} else {
-		draw_warrior(self, RankView::scratch, frame_of(RankView::scratch, RankView::scratch));
+		ui::draw_warrior(self, RankView::scratch, frame_of(RankView::scratch, RankView::scratch));
 		if (!self->result_sounded) {
 			self->result_sounded = 1;
-			game::play_sound_effect(scratch_sound);
+			game::play_sound_effect(ui::scratch_sound);
 		}
 	}
 }
+
+namespace civ3::ui {
 
 namespace {
 
@@ -504,8 +514,11 @@ bool in_close_box(int32_t x, int32_t y) {
 
 } // namespace
 
-void rank_view_mouse_move(RankView* self, int32_t x, int32_t y) {
-	if (!in_close_box(x, y)) {
+} // namespace civ3::ui
+
+void civ3::RankView::move(int32_t x, int32_t y) {
+	RankView* self = this;
+	if (!ui::in_close_box(x, y)) {
 		self->hovered = -1;
 		return;
 	}
@@ -514,12 +527,14 @@ void rank_view_mouse_move(RankView* self, int32_t x, int32_t y) {
 	self->hovered = RankView::close_box;
 }
 
-void rank_view_click(RankView* self, int32_t x, int32_t y) {
-	self->hovered = in_close_box(x, y) ? RankView::close_box : -1;
+void civ3::RankView::click(int32_t x, int32_t y) {
+	RankView* self = this;
+	self->hovered = ui::in_close_box(x, y) ? RankView::close_box : -1;
 	self->phase_done = self->hovered == RankView::close_box;
 }
 
-uint32_t rank_view_key_down(RankView* self, uint32_t, uint32_t key) {
+uint32_t civ3::RankView::on_key(uint32_t, uint32_t key) {
+	RankView* self = this;
 	if (key == 0xd) {
 		self->phase_done = 1;
 		return 1;
@@ -532,7 +547,8 @@ uint32_t rank_view_key_down(RankView* self, uint32_t, uint32_t key) {
 	return 0;
 }
 
-void rank_view_destruct(RankView* self) {
+void civ3::RankView::destruct() {
+	RankView* self = this;
 	crt::eh_vector_destructor_iterator(&self->players[0], uint32_t{sizeof(FlcPlayer)}, 4, &engine::flc_player_destruct);
 	crt::eh_vector_destructor_iterator(&self->flcs[0], uint32_t{sizeof(Flc)}, 4, &engine::flc_destruct);
 	crt::eh_vector_destructor_iterator(&self->bulbs[0], Sprite::size, RankView::bulb_count, &engine::sprite_destruct);
@@ -541,16 +557,20 @@ void rank_view_destruct(RankView* self) {
 	engine::form_destruct(self);
 }
 
+namespace civ3::ui {
+
 // Slot 0 deletes the full object. The surface part's slot 3 adjusts this.
-RankView* rank_view_delete(RankView* self, uint32_t flags) {
-	rank_view_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
-}
-
-RankView* rank_view_part_delete(Surface* part, uint32_t flags) {
-	return rank_view_delete(static_cast<RankView*>(Form::from_surface(part)), flags);
-}
-
 } // namespace civ3::ui
+
+void civ3::RankView::delete_instance(uint32_t a0) {
+	RankView* self = this;
+	uint32_t flags = a0;
+	destruct();
+	if (flags & 1) crt::operator_delete(self);
+}
+
+void civ3::RankView::delete_owned(uint32_t a0) {
+	civ3::Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<RankView*>(Form::from_surface(surface))->RankView::delete_instance(a0);
+}
 

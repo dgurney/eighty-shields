@@ -53,11 +53,11 @@ int32_t item_at_row(ContextMenu* self, int32_t row) {
 }
 
 void change_chosen(ContextMenu* self, int32_t old, int32_t chosen) {
-	civ3::ui::context_menu_draw_item(self, old, 1u);
+	self->draw_item(old, 1u);
 	if (old == chosen) return;
 	if (chosen != -1 && civ3::engine::feedback_on())
 		civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
-	civ3::ui::context_menu_draw_item(self, chosen, 1u);
+	self->draw_item(chosen, 1u);
 }
 
 void hover(ContextMenu* self, int32_t y) {
@@ -99,7 +99,8 @@ int32_t scale(int32_t size, int32_t by, int32_t over) { return static_cast<int32
 } // namespace
 
 // 0x0061b320
-void civ3::ui::context_menu_draw_item(ContextMenu* self, int32_t index, uint32_t blit) {
+void civ3::ContextMenu::draw_item(int32_t index, uint32_t blit) {
+	ContextMenu* self = this;
 	if (index == -1) return;
 	MenuItem* item = &self->items[index];
 	if (!(item->flags & MenuItem::used)) return;
@@ -177,7 +178,8 @@ void civ3::ui::context_menu_draw_item(ContextMenu* self, int32_t index, uint32_t
 	if (after)
 		civ3::engine::surface_draw_text_right_in_rect(surface, reinterpret_cast<const char*>(after), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(std::strlen((reinterpret_cast<const char*>(after)))));
 }
-void civ3::ui::context_menu_draw(civ3::ContextMenu* self) {
+void civ3::ContextMenu::paint() {
+	civ3::ContextMenu* self = this;
 	if (!context_menu_font())
 		context_menu_font() = default_font();
 	civ3::Surface* surface = surface_of(self);
@@ -201,27 +203,32 @@ void civ3::ui::context_menu_draw(civ3::ContextMenu* self) {
 			rect->bottom = rect->bottom - 1;
 		}
 	}
-	for (int32_t k = 0; k < self->count; ++k) context_menu_draw_item(self, k, 0u);
+	for (int32_t k = 0; k < self->count; ++k) draw_item(k, 0u);
 	return;
 }
 // 0x0061b230
-void civ3::ui::context_menu_change_chosen(ContextMenu* self, int32_t old, int32_t chosen) {
-	change_chosen(self, old, chosen);
+void civ3::ContextMenu::change_chosen(int32_t old, int32_t chosen) {
+	ContextMenu* self = this;
+	::change_chosen(self, old, chosen);
 }
 
 // 0x0061aa90
-void civ3::ui::context_menu_hover(ContextMenu* self, int32_t, int32_t y) {
-	hover(self, y);
+void civ3::ContextMenu::hover(int32_t, int32_t y) {
+	ContextMenu* self = this;
+	::hover(self, y);
 }
 
-uint32_t civ3::ui::context_menu_mouse_move(ContextMenu* self, int32_t x, int32_t y) {
+void civ3::ContextMenu::mouse_move(uint32_t a0, uint32_t a1) {
+	ContextMenu* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
 	int32_t x_slot_storage = x;
 	int32_t y_slot_storage = y;
 	JglSurface* jgl = drawing_surface(self);
 	Clip* area = jgl ? jgl->bounds_rect() : nullptr;
 	if (civ3::ui::rect_contains(x, y, static_cast<UiRect*>(area))) {
-		hover(self, y);
-		return 0u;
+		::hover(self, y);
+		return;
 	}
 	if (self->chosen != -1) {
 		self->chosen = -1;
@@ -231,12 +238,12 @@ uint32_t civ3::ui::context_menu_mouse_move(ContextMenu* self, int32_t x, int32_t
 
 		int32_t& at_x = x_slot_storage, &at_y = y_slot_storage;
 		civ3::engine::window_to_screen(self, &at_x, &at_y);
-		menu_bar_hover(reinterpret_cast<MenuBar*>(self->owner), at_x, at_y);
-		return 0u;
+		reinterpret_cast<ui::MenuBar*>(self->owner)->hover(at_x, at_y);
+		return;
 	}
-	return 0;
 }
-uint32_t civ3::ui::context_menu_mouse_down(ContextMenu* self, int32_t x, int32_t y) {
+uint32_t civ3::ContextMenu::left_button_down(int32_t x, int32_t y) {
+	ContextMenu* self = this;
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
 	surface_rect(self, rect);
@@ -254,7 +261,8 @@ uint32_t civ3::ui::context_menu_mouse_down(ContextMenu* self, int32_t x, int32_t
 	}
 	return result;
 }
-uint32_t civ3::ui::context_menu_mouse_up(ContextMenu* self, int32_t x, int32_t y) {
+uint32_t civ3::ContextMenu::left_released(int32_t x, int32_t y) {
+	ContextMenu* self = this;
 	civ3::UiRect rect_storage{};
 	civ3::UiRect* rect = &rect_storage;
 	surface_rect(self, rect);
@@ -274,14 +282,23 @@ uint32_t civ3::ui::context_menu_mouse_up(ContextMenu* self, int32_t x, int32_t y
 	}
 	return static_cast<::civ3::Window*>(self)->close();
 }
-uint32_t civ3::ui::context_menu_right_down(ContextMenu* self, int32_t x, int32_t y) {
-	return self->left_button_down(x, y);
+void civ3::ContextMenu::right_down(uint32_t a0, uint32_t a1) {
+	ContextMenu* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
+	self->left_button_down(x, y);
 }
-uint32_t civ3::ui::context_menu_right_up(ContextMenu* self, int32_t x, int32_t y) {
-	return self->left_released(x, y);
+void civ3::ContextMenu::right_released(uint32_t a0, uint32_t a1) {
+	ContextMenu* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
+	self->left_released(x, y);
 }
 
-uint32_t civ3::ui::context_menu_key_down(ContextMenu* self, int32_t ch, uint32_t key) {
+uint32_t civ3::ContextMenu::key_down(uint32_t a0, int32_t a1) {
+	ContextMenu* self = this;
+	int32_t ch = static_cast<int32_t>(a0);
+	uint32_t key = static_cast<uint32_t>(a1);
 	uint32_t key_slot = key;
 	key &= ~0x40000u;
 	key_slot = key;
@@ -305,7 +322,7 @@ uint32_t civ3::ui::context_menu_key_down(ContextMenu* self, int32_t ch, uint32_t
 		while (k >= 0 && !selectable(k)) --k;
 		self->chosen = k < 0 ? -1 : k;
 		menu_keyboard() = 1;
-		change_chosen(self, old, self->chosen);
+		::change_chosen(self, old, self->chosen);
 		return 1;
 	}
 	case 0x28:
@@ -316,7 +333,7 @@ uint32_t civ3::ui::context_menu_key_down(ContextMenu* self, int32_t ch, uint32_t
 		while (k < count && !selectable(k)) ++k;
 		self->chosen = k == count ? -1 : k;
 		menu_keyboard() = 1;
-		change_chosen(self, old, self->chosen);
+		::change_chosen(self, old, self->chosen);
 		return 1;
 	}
 	default:

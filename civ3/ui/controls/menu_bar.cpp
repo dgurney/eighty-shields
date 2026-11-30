@@ -21,21 +21,23 @@ CIV3_GLOBAL(last_y, menu_bar_hover_y, int32_t);
 
 // The open menu closed and none open, the bar redrawn and the screens
 // prepared again.
-uint32_t menu_bar_close(MenuBar* self) {
+uint32_t MenuBar::close() {
+	MenuBar* self = this;
 	const int32_t open = self->open_menu;
 	if (open == -1) return static_cast<uint32_t>(open);
 	self->menu_window(open)->close();
 	self->open_menu = -1;
-	open_menu() = -1;
+	ui::open_menu() = -1;
 	self->form.refresh();
 	return engine::game_prepare_screens();
 }
 
 // Its menus closed, the window too unless it stays open, and the id given
 // to its callback, with the parent's sound where it has one.
-uint32_t menu_bar_choose(MenuBar* self, int32_t id) {
+uint32_t MenuBar::choose(int32_t id) {
+	MenuBar* self = this;
 	Window* window = &self->form;
-	menu_bar_close(self);
+	self->close();
 	if (!(self->flags & MenuBar::stays_open)) window->close();
 	const auto callback = self->chosen;
 	if (!callback) return 0;
@@ -52,7 +54,8 @@ uint32_t menu_bar_choose(MenuBar* self, int32_t id) {
 
 // Another title under the pointer closes the open menu and opens the new
 // one a space's width left of its title. The same point again does nothing.
-void menu_bar_hover(MenuBar* self, int32_t x, int32_t y) {
+void MenuBar::hover(int32_t x, int32_t y) {
+	MenuBar* self = this;
 	int32_t x_slot_storage = x;
 	int32_t y_slot_storage = y;
 	if (self->open_menu == -1 || (last_x() == x && last_y() == y)) return;
@@ -80,7 +83,7 @@ void menu_bar_hover(MenuBar* self, int32_t x, int32_t y) {
 	px = static_cast<int32_t>(left);
 	py = static_cast<int32_t>(height);
 	form->menu_to_screen(&px, &py);
-	context_menu_open(self->entries[title].menu, px, py, 0);
+	self->entries[title].menu->run_at(px, py, 0);
 }
 
 } // namespace civ3::ui

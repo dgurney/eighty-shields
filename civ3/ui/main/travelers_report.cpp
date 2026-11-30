@@ -46,19 +46,22 @@ namespace civ3::ui {
 // The summary's callback of a travelers' report: the culture advisor opened
 // unless the summary was closed [likely].
 void summary_open_culture_advisor(int32_t closed) {
-	if (!closed) civ3::ui::advisors_open(&civ3::the_advisors(), static_cast<int32_t>(culture_advisor));
+	if (!closed) civ3::the_advisors().open_advisor(static_cast<int32_t>(culture_advisor));
 }
 
 // The same of a civilization destroyed (main_screen_civ_destroyed's): the
 // foreign advisor.
 void summary_open_foreign_advisor(int32_t closed) {
-	if (!closed) civ3::ui::advisors_open(&civ3::the_advisors(), static_cast<int32_t>(foreign_advisor));
+	if (!closed) civ3::the_advisors().open_advisor(static_cast<int32_t>(foreign_advisor));
 }
+
+} // namespace civ3::ui
 
 // Another `player` in contact with the screen's player begun wonder
 // `building` (its absolute value): the travelers' report shown and summed up,
 // where the game reports them and the screen's player's turn does not wait.
-void main_screen_wonder_started(MainScreen* self, int32_t player, int32_t building) {
+void civ3::MainScreen::wonder_started(int32_t player, int32_t building) {
+	MainScreen* self = this;
 	const int32_t b = building < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(building)) : building;
 	if (!(the_game().preferences & travelers_reports)) return;
 	const int32_t screen = self->screen_player;
@@ -69,10 +72,9 @@ void main_screen_wonder_started(MainScreen* self, int32_t player, int32_t buildi
 	char* const name = civ3::scenario::building(b)->name.ptr();
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), b, static_cast<int32_t>(kind)));
+	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(b, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, name, static_cast<int32_t>(link));
 	self->game_popup()->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);
-	civ3::ui::main_gui_show_notice(static_cast<MainGui*>(&self->main_gui), ::source_literals::str_summary_travelers_report.ptr(), &summary_open_culture_advisor);
+	static_cast<MainGui*>(&self->main_gui)->show_notice(::source_literals::str_summary_travelers_report.ptr(), &ui::summary_open_culture_advisor);
 }
 
-} // namespace civ3::ui

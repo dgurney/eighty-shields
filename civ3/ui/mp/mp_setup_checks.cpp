@@ -44,7 +44,7 @@ bool human_leader() {
 void refuse(Popup* shown, const char* key) {
 	Popup* popup(shown);
 	popup->set_script_text(civ3::script_path().ptr(), key, -1, 0, 0, 0);
-	popup_show(popup, 0, 0);
+	popup->show(0, 0);
 }
 void refuse(const char* key) { refuse(get_popup_form(), key); }
 
@@ -59,41 +59,45 @@ bool launch_timed_out(MpSession* self) {
 
 } // namespace
 
-uint8_t mp_session_check_exit(MpSession* self, uint8_t tell) {
+} // namespace civ3::ui
+
+uint8_t civ3::MpSession::check_exit(uint8_t tell) {
+	MpSession* self = this;
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
 		if (!self->ready[k] && (self->from_save || self->sends_scenario)) ok = false;
-	if (launch_timed_out(self)) ok = false;
+	if (ui::launch_timed_out(self)) ok = false;
 	else if (ok) return 1;
-	if (tell) refuse(::source_literals::str_mp_no_exit.ptr());
+	if (tell) ui::refuse(::source_literals::str_mp_no_exit.ptr());
 	return ok;
 }
 
-uint8_t mp_session_check_ready(MpSession*, uint8_t tell) {
-	if (offline()) return 1;
+uint8_t civ3::MpSession::check_ready(uint8_t tell) {
+	if (ui::offline()) return 1;
 	for (int32_t k = 1; k <= 8; ++k) {
 		mp_player::Record* r = mp_player::record(k);
 		if (r->kind == mp_player::remote && !r->ready) {
-			if (tell) refuse(::source_literals::str_mp_not_everyone_ready.ptr());
+			if (tell) ui::refuse(::source_literals::str_mp_not_everyone_ready.ptr());
 			return 0;
 		}
 	}
 	return 1;
 }
 
-uint8_t mp_session_check_turnless_ai(MpSession*) {
+uint8_t civ3::MpSession::check_turnless_ai() {
 	if (mp_setup::the_mp_setup().game_type != 2) return 1;
 	for (int32_t k = 2; k <= 8; ++k) {
 		if (mp_player::record(k)->kind == mp_player::ai) {
-			refuse(::source_literals::str_mp_no_ai_in_turnless.ptr());
+			ui::refuse(::source_literals::str_mp_no_ai_in_turnless.ptr());
 			return 0;
 		}
 	}
 	return 1;
 }
 
-uint8_t mp_session_check_numbers(MpSession* self) {
-	if (!human_leader() && !self->from_save) return 1;
+uint8_t civ3::MpSession::check_numbers() {
+	MpSession* self = this;
+	if (!ui::human_leader() && !self->from_save) return 1;
 	uint32_t taken = 0;
 	for (int32_t k = 1; k <= 8; ++k) {
 		mp_player::Record* r = mp_player::record(k);
@@ -101,7 +105,7 @@ uint8_t mp_session_check_numbers(MpSession* self) {
 		const int32_t p = r->player;
 		const uint32_t bit = 1u << (static_cast<uint32_t>(p) & 31);
 		if (p > 0 && (taken & bit)) {
-			refuse(::source_literals::str_mp_two_players_with_same_number.ptr());
+			ui::refuse(::source_literals::str_mp_two_players_with_same_number.ptr());
 			return 0;
 		}
 		taken |= bit;
@@ -109,16 +113,17 @@ uint8_t mp_session_check_numbers(MpSession* self) {
 	return 1;
 }
 
-uint8_t mp_session_check_races(MpSession* self) {
+uint8_t civ3::MpSession::check_races() {
+	MpSession* self = this;
 	if (self->from_save) return 1;
 	const int32_t count = civ3::the_scenario().civilization_count;
 	for (int32_t i = 1; i <= 8; ++i) {
 		mp_player::Record* a = mp_player::record(i);
-		if (!plays(a->kind) || i + 1 > 8) continue;
+		if (!ui::plays(a->kind) || i + 1 > 8) continue;
 		for (int32_t j = i + 1; j <= 8; ++j) {
 			mp_player::Record* b = mp_player::record(j);
-			if (plays(b->kind) && a->civ == b->civ && a->civ < count) {
-				refuse(::source_literals::str_mp_no_same_races.ptr());
+			if (ui::plays(b->kind) && a->civ == b->civ && a->civ < count) {
+				ui::refuse(::source_literals::str_mp_no_same_races.ptr());
 				return 0;
 			}
 		}
@@ -126,12 +131,12 @@ uint8_t mp_session_check_races(MpSession* self) {
 	return 1;
 }
 
-uint8_t mp_session_check_people(MpSession*) {
-	Popup* popup = get_popup_form();
-	if (!offline()) {
+uint8_t civ3::MpSession::check_people() {
+	Popup* popup = ui::get_popup_form();
+	if (!ui::offline()) {
 		for (int32_t k = 1; k <= 8; ++k) {
 			if (mp_player::record(k)->kind == mp_player::person) {
-				refuse(popup, ::source_literals::str_mp_hotseat_player_in_normal_game.ptr());
+				ui::refuse(popup, ::source_literals::str_mp_hotseat_player_in_normal_game.ptr());
 				return 0;
 			}
 		}
@@ -147,35 +152,37 @@ uint8_t mp_session_check_people(MpSession*) {
 		if (k == local) continue;
 		mp_player::Record* r = mp_player::record(k);
 		if (r->id != 0 || r->kind == mp_player::remote) {
-			refuse(popup, ::source_literals::str_mp_other_players_connected.ptr());
+			ui::refuse(popup, ::source_literals::str_mp_other_players_connected.ptr());
 			return 0;
 		}
 	}
 	return 1;
 }
 
-uint8_t mp_session_check_player_count(MpSession*) {
+uint8_t civ3::MpSession::check_player_count() {
 	int32_t count = 0;
 	for (int32_t k = 1; k <= 8; ++k) {
 		const int32_t kind = mp_player::record(k)->kind;
 		if (kind != mp_player::open && kind != mp_player::closed) ++count;
 	}
-	const int32_t most = human_leader() ? civ3::the_scenario().leader_count : 8;
+	const int32_t most = ui::human_leader() ? civ3::the_scenario().leader_count : 8;
 	if (count <= most) return 1;
-	refuse(::source_literals::str_mp_too_many_players.ptr());
+	ui::refuse(::source_literals::str_mp_too_many_players.ptr());
 	return 0;
 }
 
-uint8_t mp_session_check_all_received(MpSession* self) {
+uint8_t civ3::MpSession::check_all_received() {
+	MpSession* self = this;
 	if (mp_setup::the_mp_setup().game_type == 4) return 1;
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
 		if (!self->ready[k]) ok = false;
-	if (!ok) refuse(::source_literals::str_mp_no_exit.ptr());
+	if (!ok) ui::refuse(::source_literals::str_mp_no_exit.ptr());
 	return ok;
 }
 
-void mp_session_fit_world_size(MpSession* self) {
+void civ3::MpSession::fit_world_size() {
+	MpSession* self = this;
 	if (civ3::the_scenario().sections_loaded[1] || self->from_save ||
 	    mp_setup::the_mp_setup().game_kind == 3)
 		return;
@@ -195,6 +202,4 @@ void mp_session_fit_world_size(MpSession* self) {
 		size = s;
 	}
 }
-
-} // namespace civ3::ui
 

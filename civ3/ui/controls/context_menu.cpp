@@ -35,10 +35,13 @@ int32_t line_height(DrawingFont* font) {
 
 } // namespace
 
-int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool checked, Sprite* icon) {
+} // namespace civ3::ui
+
+int32_t civ3::ContextMenu::add_item(int32_t id, int8_t* text, bool checked, Sprite* icon) {
+	ContextMenu* self = this;
 	if (self->count >= ContextMenu::capacity) return ContextMenu::full;
 	if (!text || id == -1) return ContextMenu::bad_argument;
-	if (civ3::ui::context_menu_find(self, id) != -1)
+	if (find(id) != -1)
 		return ContextMenu::full;
 	MenuItem* item = &self->items[self->count];
 	item->id = id;
@@ -46,7 +49,7 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 	if (item->text) return ContextMenu::slot_taken;
 	// Temporarily NUL-terminate at '|' to copy prefix before suffix.
 	char* const source = (reinterpret_cast<char*>(text));
-	char* const bar = find_char(source, '|');
+	char* const bar = ui::find_char(source, '|');
 	if (bar) bar[0] = 0;
 	void* const copy = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
 	item->text = static_cast<int8_t*>(copy);
@@ -58,7 +61,7 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 	output[0] = 0;
 	item->key = nullptr;
 	// Strip '&' mnemonic marker ('&&' escapes literal '&'; '& ' kept verbatim).
-	char* const amp = find_char(source, '&');
+	char* const amp = ui::find_char(source, '&');
 	if (!amp || amp[1] == ' ') {
 		cstr::copy(output, source);
 	} else {
@@ -70,7 +73,7 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 		cstr::append(output, amp + 1);
 	}
 	if (bar) {
-		void* const after = copy_string(bar + 1);
+		void* const after = ui::copy_string(bar + 1);
 		item->after_bar = static_cast<int8_t*>(after);
 		if (!after) {
 			item->id = -1;
@@ -80,17 +83,18 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool 
 	}
 	item->flags = MenuItem::used;
 	self->dirty = 1;
-	civ3::ui::context_menu_measure(self, reinterpret_cast<const char*>(text));
+	measure(reinterpret_cast<const char*>(text));
 	++self->rows;
 	++self->count;
 	int32_t result = ContextMenu::ok;
-	if (checked) result = civ3::ui::context_menu_check(self, id);
+	if (checked) result = check(id);
 	if (result == ContextMenu::ok && icon)
-		result = civ3::ui::context_menu_set_state(self, id, icon);
+		result = set_state(id, icon);
 	return result;
 }
 
-int32_t context_menu_add_separator(ContextMenu* self, int32_t id) {
+int32_t civ3::ContextMenu::add_separator(int32_t id) {
+	ContextMenu* self = this;
 	++self->count;
 	if (self->count > ContextMenu::capacity) {
 		--self->count;
@@ -114,7 +118,8 @@ int32_t context_menu_add_separator(ContextMenu* self, int32_t id) {
 	return ContextMenu::ok;
 }
 
-int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag) {
+int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, int32_t flag) {
+	ContextMenu* self = this;
 	Form* form = self;
 	self->run_flag = flag;
 	if (self->dirty) {
@@ -122,46 +127,46 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 		const int32_t border = context_menu_border();
 		int32_t width = self->text_width + 2 * margin + 2 * border;
 		DrawingFont* font = context_menu_font();
-		const int32_t row = line_height(font) > self->row_height ? line_height(font) : self->row_height;
+		const int32_t row = ui::line_height(font) > self->row_height ? ui::line_height(font) : self->row_height;
 		const int32_t height = self->rows * row + 2 * border;
-		if (width != form_width(form) || height != form_height(form)) {
+		if (width != ui::form_width(form) || height != ui::form_height(form)) {
 			if (width > 1 && (width & 1)) --width;
 			civ3::engine::window_resize(static_cast<civ3::Form*>(self), width, height, 0, 0);
 		}
 		self->dirty = 0;
 	}
 	self->chosen = -1;
-	if (self->style & ContextMenu::from_right) x -= form_width(form);
+	if (self->style & ContextMenu::from_right) x -= ui::form_width(form);
 	// The getters are called in the original's order, the form's first.
 	const auto too_wide = [&] {
-		const int32_t w = form_width(form);
-		return screen_width() < x + w;
+		const int32_t w = ui::form_width(form);
+		return ui::screen_width() < x + w;
 	};
 	const auto too_high = [&] {
-		const int32_t h = form_height(form);
-		return screen_height() < y + h;
+		const int32_t h = ui::form_height(form);
+		return ui::screen_height() < y + h;
 	};
 	if (!form->parent) {
 		++x;
 		++y;
-		if (too_wide()) x -= form_width(form);
-		if (too_high()) y -= form_height(form);
+		if (too_wide()) x -= ui::form_width(form);
+		if (too_high()) y -= ui::form_height(form);
 		if (x < 0) x = 0;
 		if (y < 0) y = 0;
 	} else {
 		if (x < 0) x = 0;
 		if (y < 0) y = 0;
 		if (too_wide()) {
-			const int32_t screen = screen_width();
-			x = screen - form_width(form);
+			const int32_t screen = ui::screen_width();
+			x = screen - ui::form_width(form);
 		}
 		if (too_high()) {
-			const int32_t screen = screen_height();
-			y = screen - form_height(form);
+			const int32_t screen = ui::screen_height();
+			y = screen - ui::form_height(form);
 		}
 	}
-	menu_hover()[0] = 0;
-	menu_hover()[1] = 0;
+	ui::menu_hover()[0] = 0;
+	ui::menu_hover()[1] = 0;
 	civ3::engine::window_move(static_cast<civ3::Window*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const bool own = !form->parent;
 	engine::WindowSystemState* input = &engine::window_system();
@@ -169,9 +174,9 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 		input->input_holder = static_cast<civ3::Window*>(self);
 		input->secondary_input_holder = nullptr;
 	}
-	open_context_menu() = self;
+	ui::open_context_menu() = self;
 	static_cast<::civ3::Window*>(self)->run(1, static_cast<uint32_t>(flag), 0);
-	open_context_menu() = nullptr;
+	ui::open_context_menu() = nullptr;
 	if (own) {
 		if (input->input_holder == self) {
 			input->input_holder = nullptr;
@@ -184,13 +189,11 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 	if (chosen != -1 && self->owner) {
 		if (!(self->items[chosen].flags & MenuItem::submenu)) {
 			const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? self->items[chosen].id : -1;
-			menu_bar_choose(reinterpret_cast<MenuBar*>(self->owner), id);
+			reinterpret_cast<ui::MenuBar*>(self->owner)->choose(id);
 		} else {
-			menu_bar_close(reinterpret_cast<MenuBar*>(self->owner));
+			reinterpret_cast<ui::MenuBar*>(self->owner)->close();
 		}
 	}
 	return self->chosen;
 }
-
-} // namespace civ3::ui
 

@@ -97,7 +97,7 @@ void draw_texts(B* self, UiRect* title) {
 	set_font(surface, 0x12);
 	set_temp(labels::replay_date);
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
-	replay_screen_add_date(self);
+	self->add_date();
 	engine::surface_draw_text(surface, temp_str().ptr(), 0x192, 0x70, length(temp_str().ptr()));
 	set_font(surface, 0xe);
 	set_temp(labels::replay_histograph_by);
@@ -117,15 +117,15 @@ void draw_button(B* self, uint32_t pictures, uint32_t rect, uint32_t state) {
 void draw_map(B* self) {
 	UiRect* rect = &self->rects[B::map_rect];
 	engine::form_fill_area(self, rect, black);
-	map_view_draw(&self->view, self, rect, map_view_flags);
+	self->view.draw(self, rect, map_view_flags);
 }
 
 // The turn shown found where there is none, the events then emptied (the
 // name list's clear), and their selection, top row and lines none.
 void find_turn(B* self) {
 	if (self->turn) return;
-	self->turn = the_replay()->first_turn_caught_up(&self->view);
-	name_list_clear(&self->events.base()->rows);
+	self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
+	self->events.base()->rows.clear_names();
 	self->events.base()->selected = 0;
 	self->events.top = 0;
 	self->events.lines = 0;
@@ -142,9 +142,9 @@ void draw_progress(B* self, UiRect* rest) {
 	VictoryStatus* status = &the_victory_status();
 	if (self->the_picker()->chosen != -1) status->page = self->the_picker()->chosen;
 	const int32_t turn = static_cast<ReplayTurn*>(self->turn)->turn;
-	histograph_draw_graph(status, 0, turn > 0 ? turn : 0, static_cast<Surface*>(surface), graph_x, graph_y, graph_width, graph_height, true);
+	status->draw_graph(0, turn > 0 ? turn : 0, static_cast<Surface*>(surface), graph_x, graph_y, graph_width, graph_height, true);
 	static_cast<::civ3::Window*>(self->events.window())->refresh();
-	Replay* log = the_replay();
+	Replay* log = ui::the_replay();
 	int32_t last = 1;
 	if (log->last_turn_number() >= 1) last = log->last_turn_number();
 	const int32_t shown = log->cursor_turn_number();
@@ -158,54 +158,59 @@ void draw_progress(B* self, UiRect* rest) {
 
 } // namespace
 
-void replay_screen_draw(B* self) {
+} // namespace civ3::ui
+
+void civ3::ReplayScreen::paint() {
+	ReplayScreen* self = this;
 	// The title's box and the progress bar's rest, locals at the
 	// original's places.
 	UiRect rest_storage{};
 	UiRect title_storage{};
 	UiRect* title = &title_storage, *rest = &rest_storage;
 	engine::tooltip_hide();
-	draw_texts(self, title);
-	draw_button(self, B::back_pictures, B::back_rect, self->hovered == B::back);
-	draw_button(self, B::play_pictures, B::play_rect, self->hovered == B::play);
-	if (self->playing) draw_button(self, B::play_pictures, B::play_rect, 2);
-	draw_button(self, B::stop_pictures, B::stop_rect, self->hovered == B::stop);
-	draw_button(self, B::forward_pictures, B::forward_rect, self->hovered == B::forward);
-	draw_button(self, B::rewind_pictures, B::rewind_rect, self->hovered == B::rewind);
-	draw_progress(self, rest);
-	draw_map(self);
+	ui::draw_texts(self, title);
+	ui::draw_button(self, ui::B::back_pictures, ui::B::back_rect, self->hovered == ui::B::back);
+	ui::draw_button(self, ui::B::play_pictures, ui::B::play_rect, self->hovered == ui::B::play);
+	if (self->playing) ui::draw_button(self, ui::B::play_pictures, ui::B::play_rect, 2);
+	ui::draw_button(self, ui::B::stop_pictures, ui::B::stop_rect, self->hovered == ui::B::stop);
+	ui::draw_button(self, ui::B::forward_pictures, ui::B::forward_rect, self->hovered == ui::B::forward);
+	ui::draw_button(self, ui::B::rewind_pictures, ui::B::rewind_rect, self->hovered == ui::B::rewind);
+	ui::draw_progress(self, rest);
+	ui::draw_map(self);
 }
 
-void replay_screen_popup_tick(B* self) {
+void civ3::ReplayScreen::popup_tick() {
+	ReplayScreen* self = this;
 	UiRect rest_storage{};
 	UiRect title_storage{};
 	UiRect* title = &title_storage, *rest = &rest_storage;
 	if (!self->popup_open) return;
-	if (platform::timer::milliseconds() - self->popup_at <= popup_ms) return;
+	if (platform::timer::milliseconds() - self->popup_at <= ui::popup_ms) return;
 	engine::tooltip_hide();
 	static_cast<::civ3::Window*>(self->popup_form)->close();
 	self->popup_open = 0;
-	draw_texts(self, title);
+	ui::draw_texts(self, title);
 	// The buttons plain, but play's on while it plays; the map before the
 	// histograph.
-	draw_button(self, B::back_pictures, B::back_rect, 0);
-	draw_button(self, B::play_pictures, B::play_rect, self->playing ? 2 : 0);
-	draw_button(self, B::stop_pictures, B::stop_rect, 0);
-	draw_button(self, B::forward_pictures, B::forward_rect, 0);
-	draw_button(self, B::rewind_pictures, B::rewind_rect, 0);
-	draw_map(self);
-	draw_progress(self, rest);
+	ui::draw_button(self, ui::B::back_pictures, ui::B::back_rect, 0);
+	ui::draw_button(self, ui::B::play_pictures, ui::B::play_rect, self->playing ? 2 : 0);
+	ui::draw_button(self, ui::B::stop_pictures, ui::B::stop_rect, 0);
+	ui::draw_button(self, ui::B::forward_pictures, ui::B::forward_rect, 0);
+	ui::draw_button(self, ui::B::rewind_pictures, ui::B::rewind_rect, 0);
+	ui::draw_map(self);
+	ui::draw_progress(self, rest);
 }
 
-void replay_screen_add_date(B* self) {
+void civ3::ReplayScreen::add_date() {
+	ReplayScreen* self = this;
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	if (!self->turn) {
-		self->turn = the_replay()->first_turn_caught_up(&self->view);
+		self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
 		// The events' rows emptied, the name list's clear inlined: its body,
 		// called as C++ rather than through the guest (replay_screen.cpp's
 		// clear_rows_inline).
-		name_list_clear(&self->events.base()->rows);
+		self->events.base()->rows.clear_names();
 		self->events.base()->selected = 0;
 		self->events.top = 0;
 		self->events.lines = 0;
@@ -218,7 +223,8 @@ void replay_screen_add_date(B* self) {
 	engine::dataio_destruct(date);
 }
 
-void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t remove) {
+void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t remove) {
+	ReplayScreen* self = this;
 	// The entry's place on the map view's picture, locals at the original's
 	// places whose addresses go to map_minimap_place; the progress bar's
 	// rest after them.
@@ -235,13 +241,13 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 	if (kind == Replay::scenario_placed) {
 		static_cast<::civ3::Window*>(self)->refresh();
 	} else if (kind != Replay::territory && kind != Replay::city_founded_0) {
-		replay_screen_list_entry(self, entry, turn, remove);
+		self->list_entry(entry, turn, remove);
 		if (self->locate.base()->selected) {
 			// The REPLAY_WIN popup over a side of the screen, a line from it to
 			// the entry's tile on the view, for a second.
 			Popup* popup = static_cast<Popup*>(self->popup_form);
 			popup->set_script_text(script_path().ptr(), ::source_literals::str_replay_win.ptr(), -1, 0, 0, 0);
-			popup->flags |= popup_flags;
+			popup->flags |= ui::popup_flags;
 			MapView* view = &self->view;
 			map::minimap_place(int32_t{uint16_t(entry->x)}, int32_t{uint16_t(entry->y)}, &px, &py, view->width, view->height);
 			// The view's picture is centred in its box across or down, as the
@@ -262,8 +268,8 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 				engine::opengl_draw_line(&the_line_renderer(), 0x50, 0x50, end_x, end_y);
 				left += 10;
 			}
-			popup_set_position(popup, left, top + 0x1e);
-			popup_show(popup, 0, 0);
+			popup->set_position(left, top + 0x1e);
+			popup->show(0, 0);
 			self->popup_at = platform::timer::milliseconds();
 			self->popup_open = 1;
 			static_cast<::civ3::Window*>(popup)->open(0);
@@ -271,17 +277,18 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 			static_cast<::civ3::Window*>(self)->present();
 		}
 		if (!self->popup_open) {
-			draw_map(self);
-			draw_progress(self, rest);
+			ui::draw_map(self);
+			ui::draw_progress(self, rest);
 		}
 	}
 	while (self->popup_open) {
 		engine::pump_messages_idle();
-		replay_screen_popup_tick(self);
+		self->popup_tick();
 	}
 }
 
-void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t remove) {
+void civ3::ReplayScreen::list_entry(ReplayEntry* entry, int32_t turn, uint8_t remove) {
+	ReplayScreen* self = this;
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	Date date_storage;
@@ -373,7 +380,7 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 		if (!remove) {
 			const int32_t row = self->rows;
 			self->rows = row + 1;
-			list_box_add(events, static_cast<const char*>(civ3::temp_str().ptr()), row, 0u);
+			events->add(static_cast<const char*>(civ3::temp_str().ptr()), row, 0u);
 		} else {
 			// The last row taken off: the rows' cursor put on it and its node
 			// taken out. The original inlines both, but calls the removal for
@@ -382,18 +389,16 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 			const int32_t row = self->rows;
 			self->rows = row - 1;
 			NameList* rows = &events->base()->rows;
-			name_list_seek(rows, row);
-			if (entry->kind == Replay::golden_age) name_list_remove_cursor(rows);
-			else name_list_remove_cursor(rows);
+			rows->seek(row);
+			if (entry->kind == Replay::golden_age) rows->remove_cursor();
+			else rows->remove_cursor();
 		}
-		list_box_refresh(events);
+		events->refresh_list();
 	}
-	list_box_select_row(events, self->rows - 2, 1);
+	events->select_row(self->rows - 2, 1);
 	engine::window_scroll_v_to(events->window(), self->rows - 2);
 	static_cast<::civ3::Window*>(events->window())->refresh();
 	param(0, civ3::temp_str().ptr());
 	engine::dataio_destruct(date);
 }
-
-} // namespace civ3::ui
 

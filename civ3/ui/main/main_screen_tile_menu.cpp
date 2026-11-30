@@ -77,7 +77,10 @@ int32_t first_unit(int32_t* next, int32_t x, int32_t y) {
 
 } // namespace
 
-void main_screen_wake_transported(MainScreen* self, int32_t transport) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::wake_transported(int32_t transport) {
+	MainScreen* self = this;
 	int32_t transport_slot_storage = transport;
 	// The units loaded on the transport's tile (any loaded unit there, not
 	// only the transport's), but in armies, woken; the walk's cursor in the
@@ -86,10 +89,10 @@ void main_screen_wake_transported(MainScreen* self, int32_t transport) {
 	Unit* t = find_unit(&the_unit_list(), transport);
 	if (!t) return;
 	const int32_t first = civ3::map::first_unit_at(t->x, t->y, next);
-	walk(next, first, [&](Unit* u) {
+	ui::walk(next, first, [&](Unit* u) {
 		const auto loaded = [&] {
 			if (!u->state || u->container == -1) return false;
-			Unit* in = container_of(u);
+			Unit* in = ui::container_of(u);
 			return in && !in->has_ability(0x12);
 		};
 		if (civ3::net::is_multiplayer()) {
@@ -101,20 +104,21 @@ void main_screen_wake_transported(MainScreen* self, int32_t transport) {
 	});
 }
 
-void main_screen_wake_all(MainScreen* self, int32_t of) {
+void civ3::MainScreen::wake_all(int32_t of) {
+	MainScreen* self = this;
 	int32_t of_slot_storage = of;
 	// The tile's units with orders outside transports and armies woken; in a
 	// network game each sent, and the walk stops at a unit a battle holds.
 	int32_t* const next = &of_slot_storage;
 	Unit* unit = find_unit(&the_unit_list(), of);
 	if (!unit) return;
-	const int32_t first = first_unit(next, unit->x, unit->y);
-	walk(next, first, [&](Unit* u) {
+	const int32_t first = ui::first_unit(next, unit->x, unit->y);
+	ui::walk(next, first, [&](Unit* u) {
 		if (civ3::net::is_multiplayer()) {
 			if (!u->state || u->container != -1) return true;
-			if (in_battle(u)) return false;
+			if (ui::in_battle(u)) return false;
 			u->activate();
-			net::send_unit_moved(&the_mp_object(), u, u->id + moved_code);
+			net::send_unit_moved(&the_mp_object(), u, u->id + ui::moved_code);
 		} else if (u->owner == self->screen_player && u->state && u->container == -1) {
 			u->select();
 		}
@@ -122,7 +126,8 @@ void main_screen_wake_all(MainScreen* self, int32_t of) {
 	});
 }
 
-void main_screen_fortify_all(MainScreen* self, int32_t of) {
+void civ3::MainScreen::fortify_all(int32_t of) {
+	MainScreen* self = this;
 	int32_t of_slot_storage = of;
 	// The tile's idle units fortified; in a network game each one's
 	// animation and move sent, the selected one selected again, and the walk
@@ -130,27 +135,28 @@ void main_screen_fortify_all(MainScreen* self, int32_t of) {
 	int32_t* const next = &of_slot_storage;
 	Unit* unit = find_unit(&the_unit_list(), of);
 	if (!unit) return;
-	const int32_t first = first_unit(next, unit->x, unit->y);
-	walk(next, first, [&](Unit* u) {
+	const int32_t first = ui::first_unit(next, unit->x, unit->y);
+	ui::walk(next, first, [&](Unit* u) {
 		if (civ3::net::is_multiplayer()) {
-			if (u->state != no_orders) return true;
-			if (in_battle(u)) return false;
+			if (u->state != ui::no_orders) return true;
+			if (ui::in_battle(u)) return false;
 			// The animation's time, taken with -1 already pushed as its last
 			// argument, as the original has it.
 			const uint32_t now = platform::timer::milliseconds();
-			net::queue_animation(&the_mp_object(), u, fortify_animation, -1, uint8_t{0}, -1, -1, -1, uint8_t{0}, now, -1);
-			u->set_state(fortified);
-			net::send_unit_moved(&the_mp_object(), u, u->id + moved_code);
+			net::queue_animation(&the_mp_object(), u, ui::fortify_animation, -1, uint8_t{0}, -1, -1, -1, uint8_t{0}, now, -1);
+			u->set_state(ui::fortified);
+			net::send_unit_moved(&the_mp_object(), u, u->id + ui::moved_code);
 			if (u == civ3::the_main_screen().current_unit_holder.current_unit)
-				civ3::ui::main_screen_select_unit(&civ3::the_main_screen(), nullptr, 0);
-		} else if (u->owner == self->screen_player && u->state == no_orders) {
-			u->set_state(fortified);
+				civ3::the_main_screen().select_unit(nullptr, 0);
+		} else if (u->owner == self->screen_player && u->state == ui::no_orders) {
+			u->set_state(ui::fortified);
 		}
 		return true;
 	});
 }
 
-void main_screen_abandon_city(MainScreen* self, int32_t id, int32_t by) {
+void civ3::MainScreen::abandon_city(int32_t id, int32_t by) {
+	MainScreen* self = this;
 	City* city = find_city(&the_city_list(), id);
 	if (!city) return;
 	// The player of the most of its citizens' race (the last of a tie)
@@ -170,7 +176,7 @@ void main_screen_abandon_city(MainScreen* self, int32_t id, int32_t by) {
 	const int32_t x = city->x, y = city->y;
 	city->raze(int32_t{city->owner}, false);
 	// The map drawn anew where the screen's player sees the tile.
-	if (!civ3::ui::main_screen_tile_on_screen(self, x, y, 0, 0)) return;
+	if (!self->tile_on_screen(x, y, 0, 0)) return;
 	const auto tile = [&] {
 		const uint32_t index = (static_cast<uint32_t>((the_map().width >> 1) * y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		return the_map().tile(static_cast<int32_t>(index));
@@ -183,6 +189,8 @@ void main_screen_abandon_city(MainScreen* self, int32_t id, int32_t by) {
 	if (((recon | d) | b | a) & 1u << (seen & 31)) self->animator.map_redraw = 1;
 }
 
+namespace civ3::ui {
+
 namespace {
 
 // A city box's icons (City::hud_icons' kinds): the spy's, the capital's
@@ -194,18 +202,22 @@ constexpr uint32_t espionage_own = 0x2ec, embassy_own = 0x2f0, espionage_other =
 
 } // namespace
 
-void main_screen_box_action(MainScreen*, City*, int32_t icon, int32_t button) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::box_action(City*, int32_t icon, int32_t button) {
 	// The right button opens the icon's Civilopedia page; the left the
 	// espionage screen, but on the capital's icon.
-	if (button == right_button) {
-		if (icon == embassy_icon)
-			civ3::ui::civilopedia_open(&the_civilopedia(), ::civ3::source_literals::str_gcon_embassies.ptr(), 1);
-		else if (icon == spy_icon)
-			civ3::ui::civilopedia_open(&the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
-	} else if (button == left_button && icon != -1 && icon != capital_icon) {
-		civ3::ui::espionage_screen_open(static_cast<civ3::ui::EspionageState*>(&the_espionage_screen()), static_cast<int32_t>(0xffffffff));
+	if (button == ui::right_button) {
+		if (icon == ui::embassy_icon)
+			the_civilopedia().open_entry(::civ3::source_literals::str_gcon_embassies.ptr(), 1);
+		else if (icon == ui::spy_icon)
+			the_civilopedia().open_entry(::civ3::source_literals::str_gcon_espionage.ptr(), 1);
+	} else if (button == ui::left_button && icon != -1 && icon != ui::capital_icon) {
+		the_espionage_screen().open_on(static_cast<int32_t>(0xffffffff));
 	}
 }
+
+namespace civ3::ui {
 
 void city_espionage_menu(City* self) {
 	// The box's icons but the capital's: one acted on at once; of more, the
@@ -238,13 +250,13 @@ void city_espionage_menu(City* self) {
 				char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), entry);
 				temp_str().append(cstr::view(text));
 			}
-			popup_add_choice(form->choices(), temp_str().ptr(), kind);
+			form->choices()->add_choice(temp_str().ptr(), kind);
 		}
-		icon = civ3::ui::popup_show(popup, 0, 0);
-		game_popup_destruct(static_cast<GamePopup*>(popup));
+		icon = popup->show(0, 0);
+		static_cast<GamePopup*>(popup)->GamePopup::destruct();
 	}
 	if (icon != -1)
-		civ3::ui::main_screen_box_action(&civ3::the_main_screen(), self, icon, left_button);
+		civ3::the_main_screen().box_action(self, icon, left_button);
 }
 
 } // namespace civ3::ui

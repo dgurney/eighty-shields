@@ -25,15 +25,23 @@ biq::Government* government(CivilopediaEntry* self) {
 
 } // namespace
 
-CivilopediaEntry* civilopedia_government_delete(CivilopediaEntry* self, uint32_t flags) {
-	return delete_entry<civilopedia_government_destruct>(self, flags);
+} // namespace civ3::ui
+
+civ3::CivilopediaEntry* civ3::CivilopediaGovernment::delete_entry(uint32_t flags) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	return ui::civilopedia_page::delete_entry<ui::civilopedia_government_destruct>(self, flags);
 }
+
+namespace civ3::ui {
 
 void civilopedia_government_destruct(CivilopediaEntry* self) {
 	destruct(self);
 }
 
-void civilopedia_government_page(CivilopediaEntry* self) {
+} // namespace civ3::ui
+
+void civ3::CivilopediaGovernment::draw_page() {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	uint8_t key_storage[0x104]{};
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
@@ -41,19 +49,19 @@ void civilopedia_government_page(CivilopediaEntry* self) {
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	char* const key = reinterpret_cast<char*>(key_storage);
-	Page page(depth);
-	biq::Government* g = government(self);
-	record_at(self) = g;
+	ui::civilopedia_page::Page page(depth);
+	biq::Government* g = ui::government(self);
+	ui::civilopedia_page::record_at(self) = g;
 	page.head(self, 0x80002ceb);
 	page.read_texts(self, reader, key);
-	if (Page::describes(self)) {
+	if (ui::civilopedia_page::Page::describes(self)) {
 		page.plain_blue_links();
 		page.paragraphs(self->more_lines, self->more_count);
 		return;
 	}
-	DrawingFont* heading = page.font(heading_font);
+	DrawingFont* heading = page.font(ui::civilopedia_page::heading_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x1ed);
-	const int32_t tech_y = page.baseline(heading_font) + 0x1fe;
+	const int32_t tech_y = page.baseline(ui::civilopedia_page::heading_font) + 0x1fe;
 	page.text(page.label(labels::advances), 0x35, tech_y);
 	bool no_tech = true, allows_nothing = true;
 	if (g->required_tech != -1 && page.pedia->link(CivilopediaEntry::tech, g->required_tech) != -1) {
@@ -71,7 +79,7 @@ void civilopedia_government_page(CivilopediaEntry* self) {
 	if (const int32_t count = self->allowed_count) {
 		allows_nothing = false;
 		CivilopediaAllowed* allowed = self->allowed;
-		const int32_t y = page.baseline(heading_font) + 0x263;
+		const int32_t y = page.baseline(ui::civilopedia_page::heading_font) + 0x263;
 		if (count == 1) {
 			page.draw_link(allowed->entry, 0xf2, y);
 			page.add_link(allowed->entry, 0xf2, y);
@@ -88,11 +96,13 @@ void civilopedia_government_page(CivilopediaEntry* self) {
 	if (allows_nothing) page.cover(5);
 }
 
-void civilopedia_government_link(CivilopediaEntry* self) {
-	allow_by(self, CivilopediaEntry::tech, government(self)->required_tech);
+void civ3::CivilopediaGovernment::link_entry() {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
+	ui::civilopedia_page::allow_by(self, CivilopediaEntry::tech, ui::government(self)->required_tech);
 }
 
-void civilopedia_government_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
+void civ3::CivilopediaGovernment::draw_picture(int32_t x, int32_t y) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	// The surface and sprite of the entry's own file, and below them those
 	// of the picture that stands for it, where the original's frame has
 	// them; the calls go below them.
@@ -105,38 +115,39 @@ void civilopedia_government_picture(CivilopediaEntry* self, int32_t x, int32_t y
 	Sprite other_sprite_storage{};
 	Sprite* other_sprite = &other_sprite_storage;
 	const auto draw = [&](Sprite* picture) {
-		civ3::engine::sprite_draw(picture, form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
+		civ3::engine::sprite_draw(picture, ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	};
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
 	if (!self->large_picture.empty()) {
-		cut_whole(surface, sprite, self->large_picture.ptr());
+		ui::civilopedia_page::cut_whole(surface, sprite, self->large_picture.ptr());
 		draw(sprite);
-	} else if (const int32_t tech = government(self)->required_tech; tech != -1) {
+	} else if (const int32_t tech = ui::government(self)->required_tech; tech != -1) {
 		// Its tech's picture.
 		civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(other_sprite));
 		civ3::ui::tech_picture(the_tech_tree().form(), tech, static_cast<civ3::Sprite*>(other_sprite));
 		draw(other_sprite);
 		civ3::engine::sprite_release(static_cast<civ3::Sprite*>(other_sprite));
-		end_sprite(other_sprite);
+		ui::civilopedia_page::end_sprite(other_sprite);
 	} else {
 		// The concepts'.
 		civ3::engine::surface_construct(other_surface);
 		civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(other_sprite));
 		civ3::engine::surface_init(other_surface, 0x80, 0x80, 0, 1, 0, 0);
-		cut_whole(other_surface, other_sprite, ::civ3::source_literals::str_concepts_large.ptr());
+		ui::civilopedia_page::cut_whole(other_surface, other_sprite, ::civ3::source_literals::str_concepts_large.ptr());
 		draw(other_sprite);
 		civ3::engine::surface_release(other_surface);
 		civ3::engine::sprite_release(static_cast<civ3::Sprite*>(other_sprite));
-		end_sprite(other_sprite);
+		ui::civilopedia_page::end_sprite(other_sprite);
 		civ3::engine::surface_destruct(other_surface);
 	}
-	end_sprite(sprite);
+	ui::civilopedia_page::end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);
 }
 
-void civilopedia_government_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* window) {
+void civ3::CivilopediaGovernment::draw_icon(int32_t x, int32_t y, Form* window) {
+	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	// The surface and sprite of a file's picture, where the original's
 	// frame has them; the calls go below them.
 	Surface surface_storage{};
@@ -144,27 +155,25 @@ void civilopedia_government_icon(CivilopediaEntry* self, int32_t x, int32_t y, F
 	Sprite sprite_storage{};
 	Sprite* sprite = &sprite_storage;
 	const auto draw = [&](Sprite* picture) {
-		civ3::engine::sprite_draw(picture, window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
+		civ3::engine::sprite_draw(picture, ui::civilopedia_page::window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	};
-	small_ground(window, x, y, 0x80005dd7);
+	ui::civilopedia_page::small_ground(window, x, y, 0x80005dd7);
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
 	if (!self->small_picture.empty()) {
-		cut_whole(surface, sprite, self->small_picture.ptr());
+		ui::civilopedia_page::cut_whole(surface, sprite, self->small_picture.ptr());
 		draw(sprite);
-	} else if (const int32_t tech = government(self)->required_tech; tech != -1) {
+	} else if (const int32_t tech = ui::government(self)->required_tech; tech != -1) {
 		// Its tech's small picture, which the game holds.
 		draw(&tech_icons()[tech]);
 	} else {
-		cut_whole(surface, sprite, ::civ3::source_literals::str_concepts_small.ptr());
+		ui::civilopedia_page::cut_whole(surface, sprite, ::civ3::source_literals::str_concepts_small.ptr());
 		draw(sprite);
 		civ3::engine::surface_release(surface);
 		civ3::engine::sprite_release(static_cast<civ3::Sprite*>(sprite));
 	}
-	end_sprite(sprite);
+	ui::civilopedia_page::end_sprite(sprite);
 	civ3::engine::surface_destruct(surface);
 }
-
-} // namespace civ3::ui
 

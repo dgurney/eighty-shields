@@ -140,15 +140,12 @@ void civ3::ProgressWindow::delete_owned(uint32_t a0) { civ3::engine::progress_wi
 civ3::Vtable civ3::ui::UnusedForm::class_vtable() const { return CIV3_VTABLE(unused_form_vtable); }
 civ3::Vtable civ3::ui::UnusedForm::surface_class() const { return CIV3_VTABLE(unused_form_part_vtable); }
 uint32_t civ3::ui::UnusedForm::attach_window(Window*) { return static_cast<uint32_t>(civ3::ui::screen_no_advisor(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this)))); }
-void civ3::ui::UnusedForm::delete_instance(uint32_t a0) { civ3::ui::unused_form_delete(this, a0); }
-uint32_t civ3::ui::UnusedForm::is_running_modal() { return static_cast<uint32_t>(civ3::ui::advisor_poll(reinterpret_cast<civ3::Advisor*>(this))); }
+uint32_t civ3::ui::UnusedForm::is_running_modal() { return static_cast<uint32_t>(reinterpret_cast<civ3::Advisor*>(this)->poll_words()); }
 void civ3::ui::UnusedForm::menu_to_screen(int32_t*, int32_t*) { civ3::engine::biq_record_destruct(); }
-void civ3::ui::UnusedForm::advisor_screen_made() { return civ3::ui::advisor_reset(reinterpret_cast<civ3::Advisor*>(this)); }
-void civ3::ui::UnusedForm::mouse_move(uint32_t a0, uint32_t a1) { return civ3::ui::advisor_mouse_move(reinterpret_cast<civ3::Advisor*>(this), static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::ui::UnusedForm::left_button_up(int32_t a0, int32_t a1) { civ3::ui::advisor_click(reinterpret_cast<civ3::Advisor*>(this), a0, a1); return 0; }
-void civ3::ui::UnusedForm::paint() { civ3::ui::unused_form_draw(this); }
+void civ3::ui::UnusedForm::advisor_screen_made() { reinterpret_cast<civ3::Advisor*>(this)->Advisor::advisor_screen_made(); }
+void civ3::ui::UnusedForm::mouse_move(uint32_t a0, uint32_t a1) { reinterpret_cast<civ3::Advisor*>(this)->word_box_move(static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
+uint32_t civ3::ui::UnusedForm::left_button_up(int32_t a0, int32_t a1) { reinterpret_cast<civ3::Advisor*>(this)->word_box_click(a0, a1); return 0; }
 void civ3::ui::UnusedForm::reset() { civ3::ui::screen_no_advisor(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this))); }
 uint32_t civ3::ui::UnusedForm::frame_extent() { return static_cast<uint32_t>(civ3::ui::slot_answers_no(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this)))); }
-void civ3::ui::UnusedForm::delete_owned(uint32_t a0) { civ3::ui::unused_form_delete_from_surface(static_cast<civ3::Surface*>(this), a0); }
 
 // MapRendererStorage: 

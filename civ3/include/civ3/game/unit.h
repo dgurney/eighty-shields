@@ -79,6 +79,8 @@ struct UnitBase : DataIO, IdItem {
 	uint32_t write(void*) override;
 	uint32_t read(void*) override;
 	uint32_t record_size() override;
+	// The vtable's small slots (civ3/game/unit_slots.cpp), as Unit::Slot names
+	// them.
 	virtual void ai_pillage(int32_t, int32_t);
 	virtual void set_target(int32_t, int32_t);
 	virtual int32_t adjacent_sea();
@@ -168,8 +170,8 @@ struct UnitBase : DataIO, IdItem {
 	uint8_t unknown_250;               // 0x250, 0
 	uint8_t pad6[0x254 - 0x251];
 	int32_t attack_target_holder;      // 0x254, the target tile's holder (0x005b92e5, 0x004a55eb)
-	uint8_t network_ready;             // 0x258, a network game's: it may act (unit_orders.cpp) and its attack is animated (animator_draw_units); 1 from init, cleared as its air strike is sent to the others (unit_strikes.cpp), set by unit_set_network_ready (0x005cd490)
-	uint8_t spent;                     // 0x259, a cruise missile whose death has played (strike_animations.cpp, 0x005c928e), which the animator no longer gathers (animator_collect_units); 0 from init and spawn
+	uint8_t network_ready;             // 0x258, a network game's: it may act (unit_orders.cpp) and its attack is animated (Animator::draw_units); 1 from init, cleared as its air strike is sent to the others (unit_strikes.cpp), set by unit_set_network_ready (0x005cd490)
+	uint8_t spent;                     // 0x259, a cruise missile whose death has played (strike_animations.cpp, 0x005c928e), which the animator no longer gathers (Animator::collect_units); 0 from init and spawn
 	uint8_t pad7[0x25c - 0x25a];
 	int32_t screen_rect[4];            // 0x25c, nothing of the constructor's [guess: where it was last drawn]
 	int32_t unknown_26c[4];            // 0x26c, from init
@@ -264,8 +266,8 @@ struct UnitBase : DataIO, IdItem {
 		is_enemy_of_unit_slot = 0x40,           // (Unit*, by_contact) -> bool, through is_enemy_of_player
 		ai_upgrade_slot = 0x44,                 // (): its AI's upgrade where it may
 		has_strong_escorts_slot = 0x48,         // (Unit* other) -> bool, units::has_strong_escorts
-		step_slot = 0x4c,                       // (direction, fast): units::escorted_step, moves to the neighbouring tile; the go-to's
-		teleport_slot = 0x50,                   // (x, y, Unit* telepad): units::escorted_teleport
+		step_slot = 0x4c,                       // (direction, fast): Unit::step, moves to the neighbouring tile; the go-to's
+		teleport_slot = 0x50,                   // (x, y, Unit* telepad): Unit::teleport
 		take_turn_slot = 0x54,                  // (): the unit's turn, its orders carried out
 		standing_orders_slot = 0x58,            // (pass, 0 to 14): take_turn if the type's AI strategy has the pass's bit
 		carry_out_orders_slot = 0x5c,           // (): what `state` asks, auto-bombardment among it
@@ -933,9 +935,6 @@ uint32_t int_vector_destruct(biq::IntVector* v);
 void flak_units_construct();
 
 } // namespace units
-
-// The vtable's small slots (civ3/game/unit_slots.cpp), as Unit::Slot names
-// them.
 
 // The units' queries (civ3/game/unit_queries.cpp). An army is a unit whose
 // type has the army ability, and the units whose `container` is its id, on

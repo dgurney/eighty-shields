@@ -63,7 +63,7 @@ namespace civ3::ui {
 namespace {
 
 // The frame of the words' functions: the line's parse position and
-// advisors_evaluate's two results, below the entry esp; the calls go
+// AdvisorsForm::evaluate's two results, below the entry esp; the calls go
 // below them.
 // A section said, its lines' conditions walked; whether it opened.
 bool say(const char* name, char* text) {
@@ -77,40 +77,44 @@ bool say(const char* name, char* text) {
 
 } // namespace
 
+} // namespace civ3::ui
+
 // The domestic advisor's word (0x004292f0), by its count: 0 the player's
 // rank (DOMESTICADVICERANK), not where a city of the domestic advisor's
 // list has its word; 1 that city's growth (DOMESTICADVICECITYSIZE); 2 a
 // city's mood (DOMESTICADVICEHAPPINESS, its lines skipped as
 // script_line_skip says); 3 the anarchy's turns left (DOMESTICADVICEANARCHY).
 // Whether a word was said: the rank's where the section is missing too.
-bool domestic_advisor_advice(AdvisorWords* self, char* text) {
+bool civ3::AdvisorWords::domestic_advice(char* text) {
+	AdvisorWords* self = this;
 
 	Form* domestic = the_domestic_advisor().form();
 	switch (self->said[0]) {
 	case 0:
-		if (domestic_advisor_city_advice(domestic)) return false;
-		say(::source_literals::str_domesticadvicerank.ptr(), text);
+		if (static_cast<ui::DomesticAdvisor*>(domestic)->city_advice()) return false;
+		ui::say(::source_literals::str_domesticadvicerank.ptr(), text);
 		return true;
 	case 1: {
-		const bool city = domestic_advisor_city_advice(domestic);
-		if (city) say(::source_literals::str_domesticadvicecitysize.ptr(), text);
+		const bool city = static_cast<ui::DomesticAdvisor*>(domestic)->city_advice();
+		if (city) ui::say(::source_literals::str_domesticadvicecitysize.ptr(), text);
 		return city;
 	}
 	case 2: {
-		const bool city = domestic_advisor_happiness_advice(domestic);
-		if (city) advisor_say_skipping(self, ::source_literals::str_domesticadvicehappiness.ptr(), text);
+		const bool city = static_cast<ui::DomesticAdvisor*>(domestic)->happiness_advice();
+		if (city) ui::advisor_say_skipping(self, ::source_literals::str_domesticadvicehappiness.ptr(), text);
 		return city;
 	}
 	case 3: {
 		const int32_t turns = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->anarchy_turns;
 		if (turns < 1) return false;
 		civ3::engine::text_param_int(0, turns);
-		say(::source_literals::str_domesticadviceanarchy.ptr(), text);
+		ui::say(::source_literals::str_domesticadviceanarchy.ptr(), text);
 		return true;
 	}
 	default: return false;
 	}
 }
+
 
 // The trade advisor's word (0x004295f0), by its count: 1 a good the
 // player has none of to spare (TRADEADVICEMORE), 2 a civilization to make
@@ -119,47 +123,51 @@ bool domestic_advisor_advice(AdvisorWords* self, char* text) {
 // (TRADEADVICEWEHAVENOTHING), each where its helper finds one; 5 always
 // TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
 // Whether a word was said.
-bool trade_advisor_advice(AdvisorWords* self, char* text) {
+bool civ3::AdvisorWords::trade_advice(char* text) {
+	AdvisorWords* self = this;
 
 	TradeAdvisor* trade = &the_trade_advisor();
 	const auto word = [&](bool found, const char* name) {
-		if (found) say(name, text);
+		if (found) ui::say(name, text);
 		return found;
 	};
 	switch (self->said[1]) {
-	case 1: return word(trade_advisor_more_advice(trade), ::source_literals::str_tradeadvicemore.ptr());
-	case 2: return word(trade_advisor_route_advice(trade), ::source_literals::str_tradeadviceroute.ptr());
-	case 3: return word(trade_advisor_embargo_advice(trade), ::source_literals::str_tradeadviceembargo.ptr());
-	case 4: return word(trade_advisor_has_nothing(trade), ::source_literals::str_tradeadvicewehavenothing.ptr());
+	case 1: return word(trade->more_advice(), ::source_literals::str_tradeadvicemore.ptr());
+	case 2: return word(trade->route_advice(), ::source_literals::str_tradeadviceroute.ptr());
+	case 3: return word(trade->embargo_advice(), ::source_literals::str_tradeadviceembargo.ptr());
+	case 4: return word(trade->has_nothing(), ::source_literals::str_tradeadvicewehavenothing.ptr());
 	case 5:
-		advisor_say_skipping(self, ::source_literals::str_tradeadviceacquiremore.ptr(), text);
+		ui::advisor_say_skipping(self, ::source_literals::str_tradeadviceacquiremore.ptr(), text);
 		return true;
 	default: return false;
 	}
 }
+
 
 // The cultural advisor's word (0x0042a200), by its count: 2 an
 // improvement that gives culture (CULTURALADVICEIMPROVEMENT), 3 how a
 // civilization's culture compares (CULTURALADVICEOPINION), 4 a wonder
 // (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
 // arts (CULTURALADVICEARTS). Whether a word was said.
-bool culture_advisor_advice(AdvisorWords* self, char* text) {
+bool civ3::AdvisorWords::culture_advice(char* text) {
+	AdvisorWords* self = this;
 
-	CultureAdvisor* culture = &the_culture_advisor();
+	ui::CultureAdvisor* culture = &ui::the_culture_advisor();
 	const auto word = [&](bool found, const char* name) {
-		if (found) say(name, text);
+		if (found) ui::say(name, text);
 		return found;
 	};
 	switch (self->said[4]) {
-	case 2: return word(culture_advisor_improvement_advice(culture), ::source_literals::str_culturaladviceimprovement.ptr());
-	case 3: return word(culture_advisor_opinion_advice(culture), ::source_literals::str_culturaladviceopinion.ptr());
-	case 4: return word(culture_advisor_wonder_advice(culture), ::source_literals::str_culturaladvicewonder.ptr());
+	case 2: return word(culture->improvement_advice(), ::source_literals::str_culturaladviceimprovement.ptr());
+	case 3: return word(culture->opinion_advice(), ::source_literals::str_culturaladviceopinion.ptr());
+	case 4: return word(culture->wonder_advice(), ::source_literals::str_culturaladvicewonder.ptr());
 	case 5:
-		say(::source_literals::str_culturaladvicearts.ptr(), text);
+		ui::say(::source_literals::str_culturaladvicearts.ptr(), text);
 		return true;
 	default: return false;
 	}
 }
+
 
 // The science advisor's word (0x0042a4f0), by its count: 0 the player's
 // rank in techs among the civilizations in the game it has met (the
@@ -170,11 +178,12 @@ bool culture_advisor_advice(AdvisorWords* self, char* text) {
 // 2 where it researches nothing, the tech it would choose
 // (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
 // said: the ranks' where their section is missing too.
-bool science_advisor_advice(AdvisorWords* self, char* text) {
+bool civ3::AdvisorWords::science_advice(char* text) {
+	AdvisorWords* self = this;
 
 	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	const auto skipping = [&](const char* name) {
-		advisor_say_skipping(self, name, text);
+		ui::advisor_say_skipping(self, name, text);
 		return true;
 	};
 	switch (self->said[5]) {
@@ -202,12 +211,14 @@ bool science_advisor_advice(AdvisorWords* self, char* text) {
 		const int32_t tech = me()->choose_research(0u);
 		if (tech == -1 || tech == static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().tech_count))) return false;
 		civ3::engine::text_param_string(0, civ3::the_scenario().techs[tech].name.ptr(), -1, -1);
-		say(::source_literals::str_scienceadvicetechrecommend.ptr(), text);
+		ui::say(::source_literals::str_scienceadvicetechrecommend.ptr(), text);
 		return true;
 	}
 	default: return false;
 	}
 }
+
+namespace civ3::ui {
 
 namespace {
 // A unit's weight in the military advisor's rank: its attack by its hit
@@ -229,6 +240,8 @@ int32_t military_weight(Unit* u) {
 }
 } // namespace
 
+} // namespace civ3::ui
+
 // The military advisor's word (0x00429970), by its count, each section's
 // lines skipped as script_line_skip says but the last's:
 // 0 the player's military against the civilization the screen shows, which
@@ -242,15 +255,16 @@ int32_t military_weight(Unit* u) {
 //   and a civilization in the game it has met has a capital and none of
 //   its spies (MILITARYADVICEMOLE).
 // Whether a word was said: where its section is missing too.
-bool military_advisor_advice(AdvisorWords* self, char* text) {
+bool civ3::AdvisorWords::military_advice(char* text) {
+	AdvisorWords* self = this;
 	char* result_storage{};
 	int32_t result_value{};
 	int32_t result_value_2{};
 	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
-	MilitaryAdvisor* military = &the_military_advisor();
-	const auto shown = [&] { return military_advisor_shown_player(military); };
+	ui::MilitaryAdvisor* military = &ui::the_military_advisor();
+	const auto shown = [&] { return military->player_shown(); };
 	const auto skipping = [&](const char* name) {
-		advisor_say_skipping(self, name, text);
+		ui::advisor_say_skipping(self, name, text);
 		return true;
 	};
 	switch (self->said[2]) {
@@ -262,9 +276,9 @@ bool military_advisor_advice(AdvisorWords* self, char* text) {
 		for (int32_t k = 0; k <= units->last; ++k) {
 			Unit* u = find_unit(units, k);
 			if (!u) continue;
-			if (u->owner == shown()) theirs = static_cast<int32_t>(static_cast<uint32_t>(theirs) + static_cast<uint32_t>(military_weight(u)));
+			if (u->owner == shown()) theirs = static_cast<int32_t>(static_cast<uint32_t>(theirs) + static_cast<uint32_t>(ui::military_weight(u)));
 			else if (u->owner == civ3::the_main_screen().screen_player)
-				mine = static_cast<int32_t>(static_cast<uint32_t>(mine) + static_cast<uint32_t>(military_weight(u)));
+				mine = static_cast<int32_t>(static_cast<uint32_t>(mine) + static_cast<uint32_t>(ui::military_weight(u)));
 		}
 		const auto four_fifths = [](int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) * 4u) / 5; };
 		return skipping(mine < four_fifths(theirs)   ? ::source_literals::str_militaryadvicerank_weak.ptr()
@@ -306,9 +320,9 @@ bool military_advisor_advice(AdvisorWords* self, char* text) {
 			if (them->capital != -1) break;
 		}
 		if (p == 32) return false;
-		// The line's parse position and advisors_evaluate's results, deeper
+		// The line's parse position and AdvisorsForm::evaluate's results, deeper
 		// in this frame than the other words'.
-		advisor_say_script(::source_literals::str_militaryadvicemole.ptr(), text, &result_storage, &result_value,
+		ui::advisor_say_script(::source_literals::str_militaryadvicemole.ptr(), text, &result_storage, &result_value,
 		                   &result_value_2);
 		return true;
 	}
@@ -316,5 +330,4 @@ bool military_advisor_advice(AdvisorWords* self, char* text) {
 	}
 }
 
-} // namespace civ3::ui
 

@@ -76,14 +76,18 @@ MpJoining* mp_joining_construct(MpJoining* self) {
 	return self;
 }
 
-void mp_joining_destruct(MpJoining* self) {
+} // namespace civ3::ui
+
+void civ3::MpJoining::destruct() {
+	MpJoining* self = this;
 	new (self) civ3::MpJoining;
 	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	button_destruct(&self->cancel_button);
+	ui::button_destruct(&self->cancel_button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
-void mp_joining_setup(MpJoining* self) {
+void civ3::MpJoining::setup() {
+	MpJoining* self = this;
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	constexpr int32_t width = 400, height = 200;
@@ -105,7 +109,7 @@ void mp_joining_setup(MpJoining* self) {
 	const int32_t w = image->width, h = image->height;
 	Button* button = &self->cancel_button;
 	char* const text = civ3::labels::get(labels::cancel);
-	button_create(button, static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
+	button->create_button(static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
 	civ3::engine::surface_set_font(button, font, nullptr, nullptr, nullptr);
@@ -119,26 +123,30 @@ void mp_joining_setup(MpJoining* self) {
 	civ3::engine::surface_destruct(surface);
 }
 
-uint8_t mp_joining_run_listed(MpJoining* self, const char* player, int32_t game) {
-	net::player_records_clear(&the_mp_session());
+uint8_t civ3::MpJoining::run_listed(const char* player, int32_t game) {
+	MpJoining* self = this;
+	the_mp_session().clear_player_records();
 	self->connect = static_cast<int32_t>(civ3::net::join_found_host(player, game, uint8_t{0}));
-	mp_joining_setup(self);
-	open_and_run(self);
+	self->setup();
+	ui::open_and_run(self);
 	return self->connected;
 }
 
-uint8_t mp_joining_run_address(MpJoining* self, const char* player, uint32_t ip) {
-	net::player_records_clear(&the_mp_session());
+uint8_t civ3::MpJoining::run_address(const char* player, uint32_t ip) {
+	MpJoining* self = this;
+	the_mp_session().clear_player_records();
 	self->connect = static_cast<int32_t>(civ3::net::connect_ip(player, ip, uint8_t{0}, self->attempts));
 	++self->attempts;
-	mp_joining_setup(self);
-	open_and_run(self);
-	return settle(self, [&] {
-		return mp_joining_run_address(&::civ3::the_mp_joining(), player, ip);
+	self->setup();
+	ui::open_and_run(self);
+	return ui::settle(self, [&] {
+		return ::civ3::the_mp_joining().run_address(player, ip);
 	});
 }
 
-void mp_joining_draw(MpJoining* self) {
+// The popup drawn (slot 0x58): its frame, its text and the seconds left.
+void civ3::MpJoining::paint() {
+	MpJoining* self = this;
 	civ3::FixedString<0x104> line{};
 	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
@@ -150,60 +158,67 @@ void mp_joining_draw(MpJoining* self) {
 	// May be negative until the next poll expires the timeout.
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), MpJoining::timeout - self->seconds);
-	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
-	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
+	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
+	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, 0x17c);
 }
 
-int32_t mp_joining_on_key(MpJoining* self, int32_t unused, int32_t key) {
+int32_t civ3::MpJoining::on_key(int32_t unused, int32_t key) {
+	MpJoining* self = this;
 	(void)unused;
 	if (key == 0x1b) {
 		self->connected = 0;
 		self->cancelled = 1;
-		end(self);
+		ui::end(self);
 	}
 	return 1;
 }
 
-void mp_joining_on_button(MpJoining* self, int32_t id) {
+void civ3::MpJoining::on_button(int32_t id) {
+	MpJoining* self = this;
 	if (id == 0) {
 		self->connected = 0;
 		self->cancelled = 1;
 	}
-	end(self);
+	ui::end(self);
 }
 
-int32_t mp_joining_poll(MpJoining* self) {
-	if (seconds_since(self) != self->seconds) {
-		self->seconds = seconds_since(self);
+int32_t civ3::MpJoining::poll() {
+	MpJoining* self = this;
+	if (ui::seconds_since(self) != self->seconds) {
+		self->seconds = ui::seconds_since(self);
 		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	const bool timed_out = self->seconds == MpJoining::timeout;
 	if (timed_out || self->connect <= 0) {
 		if (timed_out || self->connect < 0) self->connected = 0;
-		end(self);
+		ui::end(self);
 	}
 	if (self->connect > 0) self->connect = static_cast<int32_t>(civ3::net::join_complete());
 	return 1;
 }
 
-MpJoining* mp_joining_delete(MpJoining* self, int32_t flags) {
-	mp_joining_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+// The deleting destructor (its vtable's slot 0): the destructor, and the
+// memory freed where `flags` has 1. The same from its surface's vtable
+// (0x00666b3c, slot 0xc), the object 0x274 before the surface.
+void civ3::MpJoining::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) crt::operator_delete(this);
 }
 
-MpJoining* mp_joining_delete_from_surface(Surface* surface, int32_t flags) {
-	return mp_joining_delete(static_cast<MpJoining*>(Form::from_surface(surface)), flags);
+void civ3::MpJoining::delete_owned(uint32_t flags) {
+	static_cast<MpJoining*>(Form::from_surface(static_cast<Surface*>(this)))->MpJoining::delete_instance(flags);
 }
+
+namespace civ3::ui {
 
 int32_t mp_joining_static_initialize() {
 	mp_joining_construct(&::civ3::the_mp_joining());
 	return platform::lifetime::on_exit(&civ3::ui::mp_joining_static_destroy);
 }
 
-void mp_joining_static_destroy() { mp_joining_destruct(&::civ3::the_mp_joining()); }
+void mp_joining_static_destroy() { ::civ3::the_mp_joining().destruct(); }
 
 } // namespace civ3::ui
 

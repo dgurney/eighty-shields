@@ -27,7 +27,7 @@ bool handle_window_close() {
 	if (civ3::engine::engine_input_target() != static_cast<civ3::Window*>(screen)) return true;
 	static_cast<civ3::Window*>(screen)->refresh();
 	static_cast<civ3::Window*>(&screen->main_gui)->refresh();
-	civ3::ui::main_screen_cancel(screen);
+	screen->cancel();
 	return true;
 }
 

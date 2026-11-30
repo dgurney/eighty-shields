@@ -242,12 +242,17 @@ void cursors_load_art() {
 		cut(art, &art_assets::unit_oval_sprite(), 0x103, 0x9b, 0x80, 0x40);
 		cut(art, &art_assets::worked_elsewhere_sprite(), 1, 0xdc, 0x80, 0x40);
 	});
-	animator_load_cursor(&the_animator());
+	the_animator().load_cursor();
 }
 
-void animator_load_cursor(Animator* self) {
+} // namespace civ3::ui
+
+void civ3::Animator::load_cursor() {
+	Animator* self = this;
 	engine::unit_art_load_animation(&the_unit_art(), ::source_literals::str_cursor_ini.ptr(), &self->marker.value, 0, ~0u, 1, true);
 }
+
+namespace civ3::ui {
 
 void popup_paint_background(Form* window, const char* text, Surface* surface) {
 	if (!text) return;

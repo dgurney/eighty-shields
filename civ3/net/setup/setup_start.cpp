@@ -141,14 +141,17 @@ void set_up_scenario_map(int32_t players) {
 
 } // namespace
 
-void setup_start_game(MpSession* self) {
+} // namespace civ3::net
+
+void civ3::MpSession::start_game() {
+	MpSession* self = this;
 	Game* game = &the_game();
 	game->is_offline_mp = 1;
 	if (mp_setup::the_mp_setup().game_type == mp_setup::email) game->is_pbem = 1;
-	if (!self->from_save) take_limits();
+	if (!self->from_save) net::take_limits();
 	civ3::ui::mp_sort_player_records();
 	if (self->from_save) {
-		start_saved();
+		net::start_saved();
 		return;
 	}
 	// The players: the slots somebody plays, each of whom takes its name, and
@@ -164,15 +167,15 @@ void setup_start_game(MpSession* self) {
 		// strcpy into a field of 0x20 bytes, which a record's name of up to
 		// 0x103 characters runs past into the player's fields after it.
 		player(k)->copy_custom_text(civ3::Player::CustomText::leader_name, r->name.view());
-		if (r->civ >= civ3::the_scenario().civilization_count) draw_civ(r);
+		if (r->civ >= civ3::the_scenario().civilization_count) net::draw_civ(r);
 	}
 	civ3::the_map().civ_count = players < 1 ? 1 : players > 0x1f ? 0x1f : players;
 	const bool scenario_map = the_scenario().sections_loaded[1] != 0;
-	if (!scenario_map) generate_map();
-	else set_up_scenario_map(players);
+	if (!scenario_map) net::generate_map();
+	else net::set_up_scenario_map(players);
 	// The progress's steps: a scenario's map of a new setup takes nine more.
 	const uint32_t steps = static_cast<uint32_t>(players) + (scenario_map && !self->from_save ? 0xe : 5);
-	ui::message_log_begin_progress(&civ3::the_main_gui(), steps, 1, nullptr);
+	civ3::the_main_gui().log_begin_progress(steps, 1, nullptr);
 	// The custom leader passed is the frame's, which a hotseat game's start
 	// never reads (game_start.cpp): a frame of zeros, but the adjective's first
 	// byte, which the original clears (0x0048e010).
@@ -183,6 +186,4 @@ void setup_start_game(MpSession* self) {
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
 	game::initialize_map_music(sp, static_cast<uint32_t>(player(sp)->era), uint8_t{1});
 }
-
-} // namespace civ3::net
 

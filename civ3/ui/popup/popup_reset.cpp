@@ -26,9 +26,9 @@ constexpr uint32_t owner_size_flags = ListBoxBase::fixed_height | ListBoxBase::f
 // The popup shown in its owner: its choices' height and spacing and its
 // place the owner's, its choices' flags 1 and 2 set.
 void place_in_owner(Popup* self) {
-	popup_set_choice_height(self, self->owner_width);
-	popup_set_choice_spacing(self, self->owner_height);
-	popup_set_position(self, self->owner_x, self->owner_y);
+	self->set_choice_height(self->owner_width);
+	self->set_choice_spacing(self->owner_height);
+	self->set_position(self->owner_x, self->owner_y);
 	self->choices_part()->flags |= owner_size_flags;
 }
 
@@ -84,32 +84,35 @@ void delete_text(int8_t*& text) {
 
 } // namespace
 
+} // namespace civ3::ui
+
 // The reset, which the popups' destructors and popup_begin call: its own
 // texts freed, its members and lists emptied, its buttons and place reset
 // and its look and owner the defaults'. A popup whose byte 0x574 is set
 // keeps its sprite and its look.
-void popup_reset(Popup* self) {
+void civ3::Popup::reset_popup() {
+	Popup* self = this;
 	self->reset_contents();
-	self->style = popup_style();
+	self->style = ui::popup_style();
 	self->choices_hook = popup_choices_hook();
-	std::memmove(raw_bytes(&self->choices_shown), raw_bytes(&popup_choices_shown()), sizeof(PopupSound));
-	std::memmove(raw_bytes(&self->choices_hidden), raw_bytes(&popup_choices_hidden()), sizeof(PopupSound));
-	free_text(self->ok_text);
-	free_text(self->cancel_text);
-	delete_text(self->ok_tooltip);
-	delete_text(self->cancel_tooltip);
+	std::memmove(raw_bytes(&self->choices_shown), raw_bytes(&ui::popup_choices_shown()), sizeof(PopupSound));
+	std::memmove(raw_bytes(&self->choices_hidden), raw_bytes(&ui::popup_choices_hidden()), sizeof(PopupSound));
+	ui::free_text(self->ok_text);
+	ui::free_text(self->cancel_text);
+	ui::delete_text(self->ok_tooltip);
+	ui::delete_text(self->cancel_tooltip);
 	self->frame = self;
-	reset_button_art(self);
+	ui::reset_button_art(self);
 	for (uint32_t k = 0; k < 3; ++k) {
-		self->ok_pictures[k] = popup_button_images()[0][k];
-		self->cancel_pictures[k] = popup_button_images()[1][k];
+		self->ok_pictures[k] = ui::popup_button_images()[0][k];
+		self->cancel_pictures[k] = ui::popup_button_images()[1][k];
 	}
 	PopupChoices* choices = &self->choices_storage;
-	list_box_clear(choices->list_box());
-	civ3::ui::check_box_reset(choices->check_box());
-	civ3::ui::radio_list_reset(choices->radio_list());
-	civ3::ui::choice_grid_reset(self->picture_grid());
-	civ3::ui::text_field_group_reset(choices->text_fields());
+	choices->list_box()->clear();
+	choices->check_box()->reset_control();
+	choices->radio_list()->reset_list();
+	self->picture_grid()->reset_control();
+	choices->text_fields()->reset_fields();
 	engine::form_reset(self);
 	self->script_button_count = 0;
 	const bool keep_look = self->unknown_574 != 0;
@@ -128,7 +131,7 @@ void popup_reset(Popup* self) {
 	self->text_style = -1;
 	self->ok_button.reset();
 	self->cancel_button.reset();
-	for (NameList* list : {&self->texts, &self->script_button_labels}) name_list_clear_inline(list);
+	for (NameList* list : {&self->texts, &self->script_button_labels}) list->clear_inline();
 	for (uint32_t k = 0; k < 8; ++k) {
 		if (Button*& button = self->choice_buttons[k]) {
 			button->delete_instance(1);
@@ -137,9 +140,9 @@ void popup_reset(Popup* self) {
 	}
 	// The last two the other way round, as in the constructor.
 	for (uint32_t k = 0; k < 4; ++k)
-		self->text_margins[k] = popup_text_margins()[static_cast<int32_t>(k < 2 ? k : 5 - k)];
-	self->text_flags[0] = popup_text_flags()[0];
-	self->text_flags[1] = popup_text_flags()[1];
+		self->text_margins[k] = ui::popup_text_margins()[static_cast<int32_t>(k < 2 ? k : 5 - k)];
+	self->text_flags[0] = ui::popup_text_flags()[0];
+	self->text_flags[1] = ui::popup_text_flags()[1];
 	self->want_x = Popup::centred;
 	self->want_y = Popup::centred;
 	self->unknown_1f88 = 0;
@@ -159,15 +162,15 @@ void popup_reset(Popup* self) {
 	self->flags = 0;
 	self->unknown_1f84 = 0;
 	self->unknown_1fd8 = 0;
-	if (!keep_look) reset_look(self);
-	self->default_parent = popup_parent();
+	if (!keep_look) ui::reset_look(self);
+	self->default_parent = ui::popup_parent();
 	self->button_setting_5fc = popup_defaults().button_setting_5fc.value;
 	self->owner = popup_owner().window;
 	self->owner_x = static_cast<int32_t>(popup_owner().x);
 	self->owner_y = static_cast<int32_t>(popup_owner().y);
 	self->owner_width = static_cast<int32_t>(popup_owner_size()[0]);
 	self->owner_height = static_cast<int32_t>(popup_owner_size()[1]);
-	if (self->owner) place_in_owner(self);
+	if (self->owner) ui::place_in_owner(self);
 	engine::arena_reset(&self->choices_arena);
 }
 
@@ -176,8 +179,9 @@ void popup_reset(Popup* self) {
 // lists' and choices' arena of `bytes` (none, the heap, for 0, or with the
 // flag 0x40000): 0, or 4 if the arena cannot have them. Every caller
 // passes 0 bytes. Without the flag 0x100000 it is not shown in its owner.
-uint32_t popup_clear_choices(Popup* self, uint32_t flags, int32_t bytes) {
-	popup_reset(self);
+uint32_t civ3::Popup::clear_choices(uint32_t flags, int32_t bytes) {
+	Popup* self = this;
+	self->reset_popup();
 	if (!(flags & Popup::in_owner)) self->owner = 0;
 	PopupChoices* choices = &self->choices_storage;
 	const uint32_t kind = flags & 1 ? PopupChoices::check_kind :
@@ -188,32 +192,30 @@ uint32_t popup_clear_choices(Popup* self, uint32_t flags, int32_t bytes) {
 	if (bytes && engine::arena_resize(arena, static_cast<uint32_t>(bytes))) return 4;
 	if (bytes && !(flags & 0x40000)) {
 		for (NameList* list : {&self->texts, &self->script_button_labels}) {
-			name_list_clear(list);
+			list->clear_names();
 			list->index = 0;
 			list->arena = arena;
 		}
-		popup_choices_set_arena(choices, static_cast<Arena*>(arena));
+		choices->set_arena(static_cast<Arena*>(arena));
 	} else {
 		for (NameList* list : {&self->texts, &self->script_button_labels}) {
-			name_list_clear_inline(list);
+			list->clear_inline();
 			list->arena = 0;
 		}
-		popup_choices_set_allocation(choices, 0);
+		choices->set_allocation(0);
 	}
 	self->flags = flags;
 	if (!self->owner) {
-		self->choices_part()->flags &= ~owner_size_flags;
-		popup_set_position(self, Popup::centred, Popup::centred);
+		self->choices_part()->flags &= ~ui::owner_size_flags;
+		self->set_position(Popup::centred, Popup::centred);
 	} else {
-		place_in_owner(self);
+		ui::place_in_owner(self);
 	}
-	if (flags & 0x1000) popup_set_position(self, Popup::centred, Popup::centred);
-	region_map_reset(&self->table, 10);
+	if (flags & 0x1000) self->set_position(Popup::centred, Popup::centred);
+	ui::region_map_reset(&self->table, 10);
 	self->begin_contents();
 	return 0;
 }
-
-} // namespace civ3::ui
 
 // close_popups(force): where it is a network game or `force`, the popups
 // that are shown and close for it (their flag 0x4000) reset: the popup form,
@@ -228,7 +230,7 @@ void civ3::ui::close_popups(bool force) {
 	};
 	const auto close = [&](Popup* popup) {
 		if (shown(popup) && (popup->flags & Popup::not_now))
-			popup_reset(popup);
+			popup->reset_popup();
 	};
 	close(&civ3::the_popup_form());
 	close(the_main_screen().game_popup());
@@ -238,7 +240,7 @@ void civ3::ui::close_popups(bool force) {
 	if (shown(tile_info)) engine::form_reset(tile_info);
 	Popup*& mp = civ3::mp_popup();
 	if (mp && shown(mp)) {
-		popup_reset(mp);
+		mp->reset_popup();
 		mp = 0;
 	}
 }

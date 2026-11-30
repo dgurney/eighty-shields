@@ -131,7 +131,7 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 	self->state = state;
 	put(self->opened_in.ptr(), file::current_directory());
 	put(self->folder.ptr(), self->opened_in.view());
-	file_browser_list(self, static_cast<const char*>(self->start_folder.ptr()));
+	self->list_folder(static_cast<const char*>(self->start_folder.ptr()));
 	if (rd8(self->file.ptr())) {
 		char* const file = self->file.ptr();
 		if (char* const dot = last_dot(file)) {
@@ -142,17 +142,17 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 		} else {
 			append(file, text(self->extension(0)));
 		}
-		const file::Found f = find(path, text(file));
+		const file::Found f = ui::find(path, text(file));
 		if (f.error != file::Error::none) {
 			if (state == FileBrowser::saving) {
-				text_field_set_text(field, reinterpret_cast<int8_t*>(file));
-				text_field_caret_to_end(field);
+				field->set_text(reinterpret_cast<int8_t*>(file));
+				field->caret_to_end();
 			}
 		} else {
 			put(found, f.entry.name);
-			const int32_t row = list_box_find(box, found);
+			const int32_t row = box->find(found);
 			if (row >= 0) {
-				list_box_select_row(box, row, 1);
+				box->select_row(row, 1);
 				if (state == FileBrowser::saving) static_cast<::civ3::Window*>(box->window())->refresh();
 			}
 		}
@@ -165,7 +165,7 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 	static_cast<::civ3::Window*>(self->window)->close();
 	if (self->state != FileBrowser::cancelled) {
 		put(self->folder.ptr(), file::current_directory());
-		file_browser_set_start_folder(self, static_cast<const char*>(self->folder.ptr()));
+		self->set_start_folder(static_cast<const char*>(self->folder.ptr()));
 	}
 	move_to(self->opened_in.ptr());
 	if (self->state == FileBrowser::cancelled) return static_cast<char*>(nullptr);
@@ -174,11 +174,20 @@ char* run(FileBrowser* self, FileBrowser::State state) {
 
 } // namespace
 
-char* file_browser_save(FileBrowser* self) { return run(self, FileBrowser::saving); }
+} // namespace civ3::ui
 
-char* file_browser_load(FileBrowser* self) { return run(self, FileBrowser::loading); }
+char* civ3::FileBrowser::save() {
+	FileBrowser* self = this;
+	return ui::run(self, FileBrowser::saving);
+}
 
-int32_t file_browser_list(FileBrowser* self, const char* to) {
+char* civ3::FileBrowser::load() {
+	FileBrowser* self = this;
+	return ui::run(self, FileBrowser::loading);
+}
+
+int32_t civ3::FileBrowser::list_folder(const char* to) {
+	FileBrowser* self = this;
 	civ3::FixedString<0x104> found_storage{};
 	civ3::FixedString<0x104> pattern_storage{};
 	// The lists of the folders and of the files, the name of each entry
@@ -188,62 +197,62 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 	NameList files_storage{};
 	NameList* files = &files_storage, *folders = &folders_storage;
 	char* const found = found_storage.ptr(), *pattern = pattern_storage.ptr();
-	name_list_construct(files);
-	name_list_construct(folders);
+	ui::name_list_construct(files);
+	ui::name_list_construct(folders);
 	const auto done = [&](int32_t result) {
-		name_list_destruct_base(folders);
-		name_list_destruct_base(files);
+		folders->destruct_base();
+		files->destruct_base();
 		return result;
 	};
 	if (!to) return done(0);
 	// The folder that `to` names, moved to; else the one the browser shows
 	// is listed again, where it can be moved back to.
 	int32_t result = 1;
-	put(self->folder.ptr(), file::current_directory());
-	if (!move_to(to)) {
+	ui::put(self->folder.ptr(), platform::file::current_directory());
+	if (!ui::move_to(to)) {
 		result = 0;
-		if (!move_to(self->folder.ptr())) return done(0);
+		if (!ui::move_to(self->folder.ptr())) return done(0);
 	}
-	file::Found f = find(pattern, ".\\*");
+	platform::file::Found f = ui::find(pattern, ".\\*");
 
 	ListBox* box = &self->list;
 	ListBoxBase* base = box->base();
-	civ3::ui::name_list_clear(&base->rows);
+	base->rows.clear_names();
 	base->selected = 0;
 	box->top = 0;
 	box->lines = 0;
 	bool above = false;
-	if (f.error == file::Error::none) {
-		file::Entry e = f.entry;
+	if (f.error == platform::file::Error::none) {
+		platform::file::Entry e = f.entry;
 		do {
-			put(found, e.name);
+			ui::put(found, e.name);
 			if (e.directory) {
 				if (e.name == "..") above = true;
-				else if (e.name != ".") name_list_add_named(folders, found, 0, 0, 0);
-			} else if (!file_browser_hides(self, found)) {
-				name_list_add_named(files, found, 1, 0, 0);
+				else if (e.name != ".") folders->add_named(found, 0, 0, 0);
+			} else if (!self->hides(found)) {
+				files->add_named(found, 1, 0, 0);
 			}
-		} while (file::find_next(f.search, e));
+		} while (platform::file::find_next(f.search, e));
 	}
 
 	Surface* surface = box->window();
-	surface_set_markup(surface, 0);
+	ui::surface_set_markup(surface, 0);
 	// Each list's rows, sorted without case, their ids the lists' (0 for a
 	// folder, 1 for a file, 2 for the folder above).
 	const auto add_rows = [&](NameList* list) {
-		name_list_sort(list, 1);
-		name_list_seek(list, -1);
+		list->sort(1);
+		list->seek(-1);
 		for (int32_t k = 0; k < list->count; ++k) {
-			name_list_next(list);
-			const int32_t id = name_list_cursor_id(list);
-			char* const name = name_list_cursor_name(list);
-			list_box_add(box, static_cast<const char*>(name), id, 0);
+			list->next();
+			const int32_t id = list->cursor_id();
+			char* const name = list->cursor_name();
+			box->add(static_cast<const char*>(name), id, 0);
 		}
 	};
 	if (!(self->flags & FileBrowser::files_only)) {
 		if (above) {
-			list_box_add(box, ::source_literals::str_dot_dot.ptr(), 2, 0);
-			text_field_set_text(&self->field, reinterpret_cast<int8_t*>(const_cast<char*>(::source_literals::str_dot_dot.ptr())));
+			box->add(::source_literals::str_dot_dot.ptr(), 2, 0);
+			self->field.set_text(reinterpret_cast<int8_t*>(const_cast<char*>(::source_literals::str_dot_dot.ptr())));
 		}
 		add_rows(folders);
 	}
@@ -255,17 +264,18 @@ int32_t file_browser_list(FileBrowser* self, const char* to) {
 	JglSurface* jgl = surface->jgl_surface;
 	if (!jgl || !jgl->lock_pixels()) {
 		const uint32_t settings = the_file_browser_settings().flags;
-		error = list_box_set_up(box, self->window, settings ? settings : default_list_flags);
+		error = box->set_up(self->window, settings ? settings : ui::default_list_flags);
 	} else {
 		jgl->unlock(1);
-		error = list_box_refresh(box);
+		error = box->refresh_list();
 	}
 	if (error) return done(1);
 	static_cast<::civ3::Window*>(box->window())->open(0);
 	return done(result);
 }
 
-void file_browser_accept(FileBrowser* self) {
+void civ3::FileBrowser::accept() {
+	FileBrowser* self = this;
 	civ3::FixedString<0x104> checked_storage{};
 	civ3::FixedString<0x104> script_storage{};
 	civ3::FixedString<0x104> path_storage{};
@@ -275,51 +285,51 @@ void file_browser_accept(FileBrowser* self) {
 	Popup popup_storage{};
 	Popup* popup = &popup_storage;
 	char* const checked = checked_storage.ptr(), *script = script_storage.ptr(), *path = path_storage.ptr();
-	popup_construct(popup);
+	ui::popup_construct(popup);
 	const auto say = [&](const char* key, uint32_t flags) {
-		put(script, std::string(self->opened_in.view()) + "\\jackal");
-		popup_set_text_key(popup, script, key, -1, nullptr, flags);
-		return popup_show(popup, 0, 0);
+		ui::put(script, std::string(self->opened_in.view()) + "\\jackal");
+		popup->set_text_key(script, key, -1, nullptr, flags);
+		return popup->show(0, 0);
 	};
 	Window* window(self->window);
 	ListBox* box = &self->list;
 	ListBoxBase* base = box->base();
 	TextField* field = &self->field;
-	const bool typed = control_list_current(&window->controls) == field;
+	const bool typed = ui::control_list_current(&window->controls) == field;
 
 	// The name: the text field's (trimmed), or the chosen row's, and what
 	// the row is (its id: 0 for a folder, 1 for a file, 2 for the folder
 	// above). A name typed is a folder until it is known to be a file.
 	int32_t kind;
 	char* name;
-	if (typed || self->state != FileBrowser::saving || list_box_selected_id(base) == 1) {
+	if (typed || self->state != FileBrowser::saving || ui::list_box_selected_id(base) == 1) {
 		kind = 0;
-		name = reinterpret_cast<char*>(text_field_text(field));
-		text_field_caret_to_end(field);
+		name = reinterpret_cast<char*>(field->get_text());
+		field->caret_to_end();
 		civ3::engine::string_trim(name);
 	} else {
-		const int32_t row = list_box_selected(base);
-		kind = list_box_selected_id(base);
-		name_list_seek(&base->rows, row);
-		name = name_list_cursor_name(&base->rows);
+		const int32_t row = ui::list_box_selected(base);
+		kind = ui::list_box_selected_id(base);
+		base->rows.seek(row);
+		name = base->rows.cursor_name();
 	}
-	if (!rd8(name)) {
-		say(::source_literals::str_filewin_illegalchar.ptr(), text_flags);
-		popup_destruct(static_cast<GamePopup*>(popup));
+	if (!ui::rd8(name)) {
+		say(::source_literals::str_filewin_illegalchar.ptr(), ui::text_flags);
+		static_cast<GamePopup*>(popup)->Popup::destruct();
 		return;
 	}
-	if (text(name) == "..") kind = 2;
+	if (ui::text(name) == "..") kind = 2;
 
 	// A name with an extension is a folder where it names one, else a file;
 	// one without is a file with the first extension it is found with.
 	if (kind != 2) {
-		put(checked, text(name));
-		char* const dot = last_dot(checked);
+		ui::put(checked, ui::text(name));
+		char* const dot = ui::last_dot(checked);
 		bool folder = false;
-		put(path, text(checked));
+		ui::put(path, ui::text(checked));
 		if (crt::_access(path, 0) == 0) {
-			const file::Found f = find(path, text(checked));
-			if (f.error == file::Error::none && f.entry.directory) {
+			const platform::file::Found f = ui::find(path, ui::text(checked));
+			if (f.error == platform::file::Error::none && f.entry.directory) {
 				folder = true;
 				kind = 0;
 			}
@@ -328,11 +338,11 @@ void file_browser_accept(FileBrowser* self) {
 			kind = 0;
 			for (int32_t k = 0; k < self->extension_count; ++k) {
 				if (!dot) {
-					if (char* const d = last_dot(checked)) d[0] = 0;
-					append(checked, text(self->extension(k)));
+					if (char* const d = ui::last_dot(checked)) d[0] = 0;
+					ui::append(checked, ui::text(self->extension(k)));
 				}
-				const file::Found f = find(path, text(checked));
-				if (f.error == file::Error::none) {
+				const platform::file::Found f = ui::find(path, ui::text(checked));
+				if (f.error == platform::file::Error::none) {
 					kind = 1;
 					break;
 				}
@@ -344,43 +354,43 @@ void file_browser_accept(FileBrowser* self) {
 	// popup that says why not.
 	const auto choose = [&] {
 		char* const to = self->path.ptr(), *alone = self->name.ptr();
-		put(to, "");
-		put(alone, "");
-		const std::string checked_name = text(checked);
+		ui::put(to, "");
+		ui::put(alone, "");
+		const std::string checked_name = ui::text(checked);
 		if (checked_name.find('\\') != std::string::npos) {
 			if (checked[1] != ':') {
-				put(to, file::current_directory());
-				if (rd8(checked) != '\\') append(to, "\\");
+				ui::put(to, platform::file::current_directory());
+				if (ui::rd8(checked) != '\\') ui::append(to, "\\");
 			}
-			append(to, checked_name);
-			const std::string full = text(to);
-			put(alone, full.substr(full.rfind('\\') + 1));
+			ui::append(to, checked_name);
+			const std::string full = ui::text(to);
+			ui::put(alone, full.substr(full.rfind('\\') + 1));
 		} else {
-			put(to, file::current_directory());
-			if (rd8(checked) != '\\' && self->path.data()[static_cast<int32_t>(self->path.size()) - 1] != '\\')
-				append(to, "\\");
-			append(to, checked_name);
-			put(alone, checked_name);
+			ui::put(to, platform::file::current_directory());
+			if (ui::rd8(checked) != '\\' && self->path.data()[static_cast<int32_t>(self->path.size()) - 1] != '\\')
+				ui::append(to, "\\");
+			ui::append(to, checked_name);
+			ui::put(alone, checked_name);
 		}
-		const file::Found f = find(path, checked_name);
-		const bool exists = f.error == file::Error::none;
+		const platform::file::Found f = ui::find(path, checked_name);
+		const bool exists = f.error == platform::file::Error::none;
 		const auto param = [&] { civ3::engine::text_param_string(0, checked, ~0u, ~0u); };
 		if (self->state == FileBrowser::loading) {
 			if (exists) {
 				window->end_modal();
 			} else {
 				param();
-				say(::source_literals::str_filewin_load.ptr(), text_flags);
+				say(::source_literals::str_filewin_load.ptr(), ui::text_flags);
 			}
 		} else if (self->state == FileBrowser::saving) {
-			const std::string alone_name = text(alone);
+			const std::string alone_name = ui::text(alone);
 			if (exists) {
 				param();
-				if (!say(::source_literals::str_filewin_saveexists.ptr(), ask_flags)) window->end_modal();
-			} else if (std::strcspn(alone_name.c_str(), illegal_characters) == alone_name.size()) {
+				if (!say(::source_literals::str_filewin_saveexists.ptr(), ui::ask_flags)) window->end_modal();
+			} else if (std::strcspn(alone_name.c_str(), ui::illegal_characters) == alone_name.size()) {
 				window->end_modal();
 			} else {
-				say(::source_literals::str_filewin_illegalchar.ptr(), illegal_flags);
+				say(::source_literals::str_filewin_illegalchar.ptr(), ui::illegal_flags);
 			}
 		}
 	};
@@ -389,7 +399,7 @@ void file_browser_accept(FileBrowser* self) {
 		// A folder, unless the browser shows none or the name is no folder
 		// to move to.
 		if (self->flags & FileBrowser::files_only) break;
-		if (file_browser_list(self, name)) break;
+		if (self->list_folder(name)) break;
 		choose();
 		break;
 	case 1:
@@ -397,8 +407,8 @@ void file_browser_accept(FileBrowser* self) {
 		break;
 	case 2:
 		if (self->flags & FileBrowser::files_only) break;
-		put(checked, "..");
-		file_browser_list(self, checked);
+		ui::put(checked, "..");
+		self->list_folder(checked);
 		break;
 	default:
 		break;
@@ -408,10 +418,11 @@ void file_browser_accept(FileBrowser* self) {
 	// the choices' list, its members and the name lists whole, the buttons
 	// a level (0x0062a817); above, the choices' list a level alone
 	// (0x0062a153).
-	popup_destruct(static_cast<GamePopup*>(popup));
+	static_cast<GamePopup*>(popup)->Popup::destruct();
 }
 
-void file_browser_clicked(FileBrowser* self, int32_t id) {
+void civ3::FileBrowser::clicked(int32_t id) {
+	FileBrowser* self = this;
 	switch (id) {
 	case FileBrowser::cancel:
 		self->state = FileBrowser::cancelled;
@@ -421,19 +432,17 @@ void file_browser_clicked(FileBrowser* self, int32_t id) {
 		// Restore focus to the text field only if it lost focus while this
 		// browser ran: an earlier lost_focus pointer may belong to a destroyed
 		// or unrelated window that reused the same address.
-		if ((!g_run_writes || focus_lost_writes() != *g_run_writes) &&
+		if ((!ui::g_run_writes || ui::focus_lost_writes() != *ui::g_run_writes) &&
 		    focus_lost() == &self->field)
-			control_list_has(&static_cast<Window*>(self->window)->controls, &self->field);
-		file_browser_accept(self);
+			ui::control_list_has(&static_cast<Window*>(self->window)->controls, &self->field);
+		self->accept();
 		break;
 	case FileBrowser::up:
-		move_to(::source_literals::str_dot_dot.ptr());
-		file_browser_list(self, ::civ3::source_literals::str_dot.ptr());
+		ui::move_to(::source_literals::str_dot_dot.ptr());
+		self->list_folder(::civ3::source_literals::str_dot.ptr());
 		break;
 	default:
 		break;
 	}
 }
-
-} // namespace civ3::ui
 

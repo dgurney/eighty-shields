@@ -12,7 +12,8 @@
 #include "civ3/ui/scenario_art_free.h"
 #include "civ3/ui/state.h"
 
-void civ3::ui::advisors_free_art(AdvisorsForm* advisors) {
+void civ3::AdvisorsForm::free_art() {
+	AdvisorsForm* advisors = this;
 	auto& pictures = advisors->advisor_pictures;
 	auto& backgrounds = advisors->background_sprites;
 	for (uint32_t i = 0; i < std::size(pictures); ++i) engine::sprite_release(&pictures[i]);
@@ -26,7 +27,8 @@ void civ3::ui::advisors_free_art(AdvisorsForm* advisors) {
 	engine::window_reset(advisors);
 }
 
-void civ3::ui::main_screen_save_scroll_speed(MainScreen* screen) {
+void civ3::MainScreen::save_scroll_speed() {
+	MainScreen* screen = this;
 	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr(), static_cast<uint32_t>(screen->scroll_speed), 0);
 }
 

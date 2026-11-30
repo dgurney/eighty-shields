@@ -126,7 +126,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	}
 	if (a->unknown_12c & 1) {
 		a->unknown_12c = a->unknown_12c & ~1;
-		if (Unit* other = civ3::ui::main_screen_unit_at(&civ3::the_main_screen(), self->x, self->y, self))
+		if (Unit* other = civ3::the_main_screen().unit_at(self->x, self->y, self))
 			civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(civ3::ui::unit_frame_rect(other, dx, dy, 0))));
 	}
 	biq::UnitType* type = &the_scenario().unit_types[self->type];
@@ -213,9 +213,9 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(x - (w >> 2)), static_cast<uint32_t>(y - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
 	}
 	if (civ3::the_main_screen().current_unit_holder.current_unit == self) {
-		civ3::ui::animator_draw_marker(&civ3::the_animator(), x, y);
+		civ3::the_animator().draw_marker(x, y);
 		if (static_cast<uint8_t>(self->can_perform_command(build_city)) && a->kind == 1)
-			civ3::ui::main_screen_draw_city_site(&civ3::the_main_screen());
+			civ3::the_main_screen().draw_city_site();
 	}
 	// Its frame, its size asked anew for each half, drawn blended onto
 	// `surface`, with the screen's under it where that has its key colour.
@@ -311,7 +311,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(tx - (w >> 2)), static_cast<uint32_t>(ty - (h >> 2)), colour, 1u, 1u, 2u, nullptr);
 	}
 	if (civ3::the_main_screen().current_unit_holder.current_unit == self)
-		civ3::ui::animator_draw_marker(&civ3::the_animator(), tx, ty);
+		civ3::the_animator().draw_marker(tx, ty);
 	// The army's frame and then its defender's, each its size asked anew
 	// for each half, drawn blended onto `surface`, with the screen's under it
 	// where that has its key colour.

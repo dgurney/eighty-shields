@@ -34,11 +34,10 @@ civ3::Point16* on(civ3::Point16* p, uint32_t k) { return (p + static_cast<int32_
 
 } // namespace
 
-namespace civ3::ui {
-
 // Each bound becomes x or y where it is -1 (none yet), else the lesser or
 // the greater.
-void main_screen_extend_dirty(MainScreen* self, int32_t x, int32_t y) {
+void civ3::MainScreen::extend_dirty(int32_t x, int32_t y) {
+	MainScreen* self = this;
 	auto& area = self->dirty_area;
 	const auto extend = [&](uint32_t k, int32_t v, bool least) {
 		const int32_t now = area[static_cast<int32_t>(k)];
@@ -52,14 +51,17 @@ void main_screen_extend_dirty(MainScreen* self, int32_t x, int32_t y) {
 
 // The place's words go to the x argument's slot, whose address the insert
 // takes.
-void main_screen_redraw_tile(MainScreen* self, int32_t x, int32_t y) {
+void civ3::MainScreen::redraw_tile(int32_t x, int32_t y) {
+	MainScreen* self = this;
 	Point16 coordinates{};
 	Point16* value = native_view<Point16>(coordinates);
 	value->x = static_cast<uint16_t>(x);
 	value->y = static_cast<uint16_t>(y);
 	MapRedrawList* list = &self->map_list;
-	place_vector_insert(list, list->last, 1u, reinterpret_cast<uint32_t*>(value));
+	ui::place_vector_insert(list, list->last, 1u, reinterpret_cast<uint32_t*>(value));
 }
+
+namespace civ3::ui {
 
 void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, uint32_t* value) {
 	Point16* first = vector->first, *last = vector->last;

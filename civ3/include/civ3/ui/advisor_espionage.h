@@ -9,9 +9,6 @@
 // Espionage screen: uses an offscreen hit_surface with control indices as pixel colors.
 namespace civ3::ui {
 
-struct EspionageState;
-EspionageState* espionage_screen_delete(EspionageState* self, uint32_t flags);
-EspionageState* espionage_screen_base_delete(Surface* surface, uint32_t flags);
 uint32_t window_scroll_notice(Window* self, uint32_t bar, uint32_t position);
 
 struct EspionageState : Form {
@@ -63,23 +60,23 @@ struct EspionageState : Form {
 	Sprite* plain_button() { return &button_sprites[3]; }
 	Sprite* embassy_icon() { return &intelligence_icons[0]; }
 	Sprite* spy_icon() { return &intelligence_icons[1]; }
+
+	void open_on(int32_t row);
+	void setup(int32_t row);
+	// Returns 1 (hovered), 2 (target), 0 (available), or 3 (unselectable).
+	int32_t city_state(City* city, int32_t row);
+	void close_screen();
+	void on_button(int32_t id);
+	int32_t on_key(int32_t unused, int32_t key);
+	void scrolled(int32_t bar, int32_t position);
+	void on_wheel(int32_t delta, int32_t x, int32_t y);
+	void on_move(int32_t x, int32_t y);
+	void on_right(int32_t x, int32_t y);
+	void on_left(int32_t x, int32_t y);
+	uint32_t destruct();
 };
 
-void espionage_screen_open(EspionageState* self, int32_t row);
-void espionage_screen_setup(EspionageState* self, int32_t row);
-void espionage_screen_draw(EspionageState* self);
-// Returns 1 (hovered), 2 (target), 0 (available), or 3 (unselectable).
-int32_t espionage_screen_city_state(EspionageState* self, City* city, int32_t row);
-void espionage_screen_close(EspionageState* self);
-void espionage_screen_on_button(EspionageState* self, int32_t id);
-int32_t espionage_screen_on_key(EspionageState* self, int32_t unused, int32_t key);
-void espionage_screen_scrolled(EspionageState* self, int32_t bar, int32_t position);
-void espionage_screen_on_wheel(EspionageState* self, int32_t delta, int32_t x, int32_t y);
-void espionage_screen_on_move(EspionageState* self, int32_t x, int32_t y);
-void espionage_screen_on_right(EspionageState* self, int32_t x, int32_t y);
-void espionage_screen_on_left(EspionageState* self, int32_t x, int32_t y);
 bool player_knows_building_with_flags(Player* self, uint32_t flags);
 EspionageState* espionage_screen_construct(EspionageState* a);
-uint32_t espionage_screen_destruct(EspionageState* a);
 
 } // namespace civ3::ui

@@ -251,78 +251,327 @@ struct DiplomacyForm : Form {
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
 	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
+
+	// (0x0051c550, diplomacy_form_set_expression) The other party's leader's
+	// mood by a received expression: 10 for 2, 50 for 1, else 90.
+	void set_expression(int32_t expression);
+	// The diplomacy screen's table in a network game (civ3/ui/diplomacy_network.cpp),
+	// as the received offers change it. An offer is of a category, a sub (an
+	// item's index in the category's items, `items`) and an amount.
+	// (0x0051b730, diplomacy_form_offer_mutual) A mutual offer (a treaty, an
+	// alliance, an embargo) put on both sides of the table, unless either side
+	// has it: its item offered by both and counted out of both; for a treaty,
+	// what can be traded assembled anew.
+	void offer_mutual(int32_t category, int32_t sub, int32_t amount, TradableItem* items);
+	// (0x0051b820, diplomacy_form_offer_one) An offer put on the side of `from`'s
+	// party, ours for the screen player, unless it has it already.
+	void offer_one(int32_t category, int32_t sub, int32_t amount, TradableItem* items, int32_t from);
+	// (0x0051b930, diplomacy_form_withdraw_mutual) A mutual offer taken off: its
+	// item no longer offered and counted back on both sides; peace (category 0,
+	// sub 0) ends the two parties' deals instead (mp_send_end_deals); else the
+	// other side's offers like it and the offer itself, on `from`'s side,
+	// deleted.
+	void withdraw_mutual(int32_t category, int32_t sub, int32_t amount, TradableItem* items, TripleNode* offer, int32_t from);
+	// (0x0051bb60, diplomacy_form_receive_put) A received offer of `from` put on
+	// the table, then the screen drawn.
+	void receive_put(int32_t from, int32_t category, int32_t sub, int32_t amount);
+	// (0x0051bc80, diplomacy_form_receive_clear) The side of `from`'s party
+	// cleared: the other side's offers that it has too deleted and counted back,
+	// its own deleted, its first row reset; then what can be traded assembled,
+	// the choices of what to say reset and the screen drawn.
+	void receive_clear(int32_t from);
+	// (0x0051c060, diplomacy_form_receive_withdraw) The offer at `index` of the
+	// side of `from`'s party taken off, where its item is offered: a mutual one
+	// on both sides, else its item's mark of that side cleared and counted back.
+	void receive_withdraw(int32_t from, int32_t category, int32_t sub, int32_t amount, int32_t index);
+	// (0x0051c300, diplomacy_form_send_deal) The table sent as the deal
+	// (mp_send_deal, each side's offers in arrays of the frame) and the other's
+	// machine told to clear it (mp_send_clear_deal).
+	void send_deal();
+	// (0x0051c6b0, diplomacy_form_clear_deal) The table cleared: the AI's
+	// proposal over, both sides' offers deleted; a meeting ended, its deals with
+	// it (sent to the others in a network game); the first rows reset, what can
+	// be traded assembled and the screen marked drawn.
+	void clear_deal();
+
+	// A click on the screen (0x00507600, its slot 0x74; C3X's
+	// DiploForm_handle_left_click), at (x, y) of its 1024 by 768:
+	// - on one of the player's choices of what to say, with an AI: what the
+	//   choice does (the AI's answer and proposals, the deal made, war, the
+	//   screen left), with the popups that ask before a war;
+	// - on a row of a side's list of what can be traded, while a deal is being
+	//   made: a category opened or shut, or an item put on the table (gold
+	//   after the popup that asks how much; a treaty, an alliance or an
+	//   embargo on both sides);
+	// - on one of the screen's 16 boxes: the table cleared, the new deal or
+	//   the deals in force shown, the lists and the table scrolled, an offer
+	//   taken off the table, a deal in force ended to be made anew, the
+	//   advisor asked, and in a game of several people the deal accepted and
+	//   the screen left.
+	// Then, in a network game with a person, a click on the three radio
+	// buttons sends the expression chosen [guess]; and the screen is painted.
+	void left_click(int32_t x, int32_t y);
+	// The screen's window run (0x0050d810): its slot 0x110 with `flags`, 0
+	// and `a`; its result.
+	uint32_t run_form(uint32_t flags, uint32_t a);
+	// Whether the other party is played by a person (0x0051cad0).
+	bool other_is_person();
+
+	// The player asks for peace (0x00516e80): the AI's peace as it offers it
+	// (its words 0x18, the screen showing its proposal unless trading), else
+	// its terms for peace (0x15, as a proposal to accept or refuse), each with
+	// what can be traded and the player's choices anew and the leader's mood
+	// up; or its refusal (0x19), after which the player cannot ask again
+	// [guess], with the mood down.
+	void ask_peace();
+	// The deal on the table made (0x005171f0): `counted`, each side's count of
+	// trades with the other raised; the two sides' offers applied to both
+	// players (in a network game sent, as copies of at most 0x264 items a
+	// side); with peace among the other's offers, peace between the alliances
+	// (player_make_alliance_peace); the offers deleted and, unless peace was
+	// offered, the two's deals in progress ended; then what can be traded
+	// anew, for an AI the player's choices and the leader's mood up, and the
+	// message log refreshed.
+	void accept_deal(bool counted);
+	// The player's proposal put to the AI (0x00517610), a demand (`how` 0), a
+	// trade (1) or a gift (2), by its answer to the deal (slot 0x94). Accepted:
+	// a gift's value counted in its relations; its words (0x22 to a demand,
+	// 0x23 to a gift, else the answer) and the deal made, counted for a trade.
+	// A demand refused that it yields to (player_would_yield_to_demand) is
+	// accepted so, with its relations' count of that; one it does not yield to
+	// counts there too and gets 0x29; anything else refused gets the answer
+	// as its words, about the third player the answer names. A refusal turns
+	// the leader's mood down.
+	void propose_deal(int32_t how);
+	// The foreign advisor's word on trade with the other party (0x00517ee0),
+	// into the advisors' words: none at war; DIPLOADVICETRADE_OUREMBARGO or
+	// _THEIREMBARGO where one has an embargo against the other; none with a
+	// trade route to it; else _LAND or _WATER by whether the capitals share a
+	// landmass.
+	void advise_trade();
+
+	// An item's name in the screen's lists (0x0050e4a0), added to `out`: the
+	// label its list gives, if any, else by its kind a resource's, a tech's, a
+	// city's or a unit's (its own, else its type's, with its nation's in
+	// brackets); none for others or for a city or a unit the lists lack. The
+	// last two of the item's words go unread.
+	void print_tradable_item_name(char* out, int32_t kind, int32_t id, const char* label, uint32_t, uint32_t);
+	// An item of a deal as text (0x0050e6a0), added to `out`: "Alliance",
+	// "Embargo" or "Contact" and the third player's civilization, an amount of
+	// gold (with the item's name in brackets unless it is the item 1), or else
+	// the item's name in the screen's lists.
+	void deal_item_text(char* out, int32_t kind, int32_t id, int32_t amount);
+	// The foreign advisor's box (0x005182f0): its picture, the advisor's words in
+	// their shade of grey, and "More" in red at its right.
+	void draw_advice();
+	// The other party's words (0x005184f0): its civilization's formal name with
+	// its mood toward the player in brackets (and, with the debug bits' 4
+	// outside a network game, its attitude), in its colour, or grey once a
+	// trade has ended; then what it says.
+	void draw_their_message();
+	// The player's choices of what to say (0x005187a0), their last line on the
+	// ninth row: grey once a trade has ended; the one under the mouse, or else
+	// the last where it takes one line, blue, or red where it ends the talk or
+	// brings war; the others black.
+	void draw_our_choices();
+	// The table (0x00519500). While the two trade: with a person the buttons'
+	// words and who has accepted; the tabs; the offers of both sides from their
+	// first rows shown, the one under the mouse blue (a treaty's on both
+	// sides), with their arrows; how long the deal lasts where an offer lasts;
+	// and the two sides' heads ("We Offer"). While it shows the deals in force:
+	// the tabs, each deal's items of both sides side by side, greyer the fewer
+	// turns they are bound for, with those turns in brackets, the deal under
+	// the mouse blue once it can be ended; the arrows and the heads.
+	void draw_table();
+	// A network game's expressions (0x0051c3e0): the three radio buttons, the
+	// one under the mouse and the one chosen marked, and with `labels` their
+	// names and the title.
+	void draw_expressions(bool labels);
+	// The mouse moved (0x0050c190, the vtable's slot 0x6c): what it is over
+	// found anew (a choice, a row of each list, a row of the table, an
+	// expression), the Civilopedia's cursor set over an item that has an entry
+	// where the preferences ask for it, the force feedback's effects played, and
+	// the parts whose row changed drawn again (the whole screen in a network
+	// game).
+	void move(int32_t x, int32_t y);
+
+	// A poll (0x0051b5e0, slot 0x118): the network's; a network game one of
+	// whose two players has left the game closes the screen; then the
+	// advisor's words, which fade out a step each 50 ms once they have stood
+	// their time, and at the last step are said anew, with the screen's sound
+	// and its paint. 1.
+	int32_t poll();
+	// The window opened (0x00505bb0, slot 0x4): the menu bar dismissed, the
+	// map's music faded, and for another party than the barbarians its
+	// culture group's tune started: the early or the late one by the player's
+	// era, of war or of peace.
+	void open_form(uint32_t how);
+	// Whether the player leaves a meeting, or with war declared, on `other`
+	// (0x0050dbc0): a popup says that it cannot where a treaty binds the two
+	// [guess: an alliance], else asks.
+	bool confirm_war(int32_t other);
+	// The player whom `me` talks to, as a popup asks (0x0050df80, for the
+	// player's own command): of the others in the game that it has met, each
+	// with its formal name and whether the two are at war; the one chosen, or
+	// -1 where there is none to choose.
+	int32_t choose_player(int32_t me);
+	// The chat's line sent (0x0051c590), unless it is empty: the field
+	// emptied, and the line as a network message to the player's own slot and
+	// to the other's.
+	void send_chat();
+	// A key (0x005072f0, slot 0x8c). Escape and Return close the screen, a
+	// meeting or a declared war only once the player confirms it; with a person
+	// in a network game Escape ends the audience for both and Return sends the
+	// chat's line, as the character 0x60 does anywhere in a network game, and
+	// with those keys the characters h, a and n send an expression of the
+	// player's instead [guess]. 1.
+	int32_t on_key(int32_t character, int32_t key);
+	// A right click (0x0050b830, slot 0x80), then the screen's paint. While the
+	// two trade, on a row of the lists of what can be traded (ours alone with
+	// a person): the Civilopedia at the treaties' concept for the first three
+	// categories and their items, at the resources' concepts for theirs, at a
+	// resource's or a technology's page for its item. On an offer of gold on
+	// the table: a popup asks its amount anew; none takes the offer off the
+	// table, one beyond the side's treasury (of a lump sum [guess]) is
+	// refused, another replaces it, and the player's choices are made anew.
+	void right_click(int32_t x, int32_t y);
+	// A key's press or release (0x00507290, slot 0x148): Tab's, the voice
+	// chat's key, starts the player's transmission to the other and ends it;
+	// then the window's.
+	void route_key(int32_t key, uint32_t down);
+	// Its pictures and names read (0x00504da0), as a game starts: each picture
+	// that the scenario resolves to another path than the one read last (the
+	// screen's three, the two arrows, a network game's, the categories' icons
+	// and the advisor's box) into its sprites; then from Text\diplomacy.txt
+	// the names of the AI's moods, of the categories and of the treaties',
+	// alliances', embargoes', maps', contacts' and gold's items, in lists made
+	// anew, until a section is missing.
+	void load_art();
+	// The screen set as at its start (0x00505670, which its constructor, the
+	// tables' load and a save's load call): no other party, meeting (1), every
+	// flag, hover and first row cleared, the offers and the player's choices
+	// deleted, the other's words none; the categories tradable on both sides,
+	// the lists' items on neither, as many as each kind's table holds.
+	void reset_form();
+	// The meeting ended (0x00517150): no longer meeting, and the deals between
+	// the two that it left ended on both sides, or in a network game sent to
+	// end.
+	void end_meeting();
+	// The screen's idle (0x0051b4e0, which the window's run takes): the
+	// global form's parts drawn since it last ran put on the screen
+	// (0x0051b270). Where the window is shown, the leader's art first drawn
+	// anew into its surface and that copied onto the form's; then the
+	// messages pumped. The whole window where it was drawn whole, else each
+	// part drawn again (the player's choices, taller in a trade, their list,
+	// ours, both shorter by the chat in a network game with a person, the
+	// table, the advisor's words and the expressions, whose height is the
+	// radio buttons') and always the leader's. The flags cleared; 1.
+	int32_t show_drawn();
+
+	// The diplomacy form's art and tables (0x00505550).
+	void load_tables();
+
+	// The diplomacy screen (0x005049d0): its window over the whole screen, a
+	// child of the main screen; its 16 boxes [guess]; the leader's surface of
+	// 200 by 240; the chat field made, empty, of 0x104 characters, focused, in
+	// colours by jgl's pixels and a font of size 16, with a padding of 4; its
+	// tables of what can be traded of the cities and the units made anew.
+	void init();
+
+	uint32_t destruct();
+	// The other party's words (0x005161c0, C3X's
+	// DiploForm_set_their_message) in the text buffer, in the screen's font of
+	// size 0xe: the AI's line for a message below 0x35, the others' for the
+	// rest; it returns the lines they take at `width`.
+	int32_t set_their_message(int32_t message, int32_t arg, int32_t width);
+	// The screen closed (0x0050d830, C3X's DiploForm_close): the
+	// two parties' deals in progress ended (sent in a network game), the war
+	// the player declared declared, or, where the other took offence, its
+	// count of that raised and its roll to declare war made; in a network
+	// game with a person on the other side, the chat field emptied; unless
+	// its mode is 2, the offers of both sides deleted; then the window closed
+	// and the message log refreshed.
+	void close_form();
+	// The player's choices of what to say anew (0x00516260,
+	// C3X's DiploForm_reset_our_message_choices), each with the lines its text
+	// takes at the width of 0x1a8, by the screen's mode (0xed8): meeting (1),
+	// trading (2), the other's proposal (3) or its demand (4). Then, unless
+	// the other is a person: in a trade of two filled sides that the screen
+	// has not yet asked about, the AI's answer; otherwise the foreign
+	// advisor's word, the screen's sound (0x13) and the time it opened; and
+	// the AI's mood.
+	void reset_our_message_choices();
+	// One side's list of what it can trade (0x00518aa0, C3X's
+	// DiploForm_draw_tradeable_items), ours for `whose` 2, theirs else, in the
+	// font of size 0xe: the arrows where it scrolls; then from its first row
+	// shown, each of the 11 categories that is open (its name, the side's
+	// treasury for gold, its icon of expanded or not) and, under an expanded
+	// one, its items that the side has and has not offered (their names, a
+	// player's civilization's noun, or the side's copies of a resource to
+	// spare), grey where they cannot be traded or the trade ended, the selected
+	// row coloured; until the list's room, less the chat's lines in a network
+	// game with a person, is full.
+	void draw_tradeable_items(int32_t whose);
+	// What each side can trade assembled (0x0050ec10, C3X's
+	// DiploForm_assemble_tradable_items): of the 11 categories (the treaties,
+	// alliances and embargoes against a third, the maps, contact with a third,
+	// the strategic and the luxury resources, gold, the technologies, the
+	// cities but the capitals, and the units of the captured type in a capital
+	// [guess]), each item's having and being able to trade it on both sides,
+	// by the players' rules; while at war or meeting, only peace unless the
+	// player offers it. Then the offers checked against them (marked offered
+	// and counted out, or taken off; peace that cannot be offered ends the
+	// trade and starts over), gold beyond a treasury taken off, and in a
+	// hotseat game an offer unlike the deals the two keep clears their flags
+	// of each other.
+	void assemble_tradable_items();
+	// The AI's words (0x00510730): for each of its 53 messages,
+	// the names (the two players', a third's), offers, unit or city the words
+	// take as parameters, and the section of Text\diplomacy.txt that has
+	// them. The section's head groups its lines by the other's civilization,
+	// the players' power [guess] and the other's mood; its messages so far
+	// pick the line in its group, which becomes temp_str (and the section's
+	// name after it, with a debugging flag [guess] outside a network game).
+	void print_ai_message(int32_t message, int32_t arg);
+	// The player's words (0x005157e0), the messages from 0x35: the name of the
+	// other's leader, the offers of a side or a city where the words take one
+	// as their parameter, and their section of Text\diplomacy.txt, read as the
+	// AI's are.
+	void print_message(int32_t message, int32_t arg);
+	// The offers of `list` as the text parameter `index` (0x0050ea80): up to
+	// six items' texts (deal_item_text), without peace's (kind 0, item 0) where
+	// `skip_peace`, joined by commas and the label "and": "a and b", "a, b, and
+	// c". The text is built in the frame's 0x100 bytes below the entry esp.
+	void param_offers(uint32_t index, TripleList* list, uint8_t skip_peace);
+	// The other party's words or the player's by the message (0x005161a0):
+	// the AI's below 0x35, the player's from it.
+	void print_any_message(int32_t message, int32_t arg);
+	void print_section(const FixedString<0x100>& section);
+	// The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
+	// its attitude toward the player, within 20 and 80, then by what it makes
+	// of the offers on the table (20 more for those it accepts, none, 10 or 20
+	// less by how far it is from that), within 0 and 100.
+	void ai_mood();
+	// The foreign advisor's word on the trade (0x00517b70): emptied, then the
+	// AI's answer to the offers on the table said from the script's section of
+	// that answer (accepted, or rejected weakly, neutrally or strongly), or
+	// for any other answer the total rejection's lines with script_line_skip.
+	// The words then stay their longer time, from now.
+	void ai_answer();
+	// The screen opened with a player (0x00505f40, C3X's
+	// DiploForm_do_diplomacy): a war the player starts confirmed first (and
+	// refused while a pending deal of a network game is busy), an AI's
+	// audience asked for (and refused when it won't meet), the offers copied
+	// in, the leader's art loaded and the message set; for message -1 a third
+	// civ the AI talks of chosen by a random draw among those it knows. Then
+	// the window runs until it closes, its outcome becomes the result, and in
+	// a network game the relation sent.
+	void do_diplomacy(int32_t message, int32_t arg, int32_t civ, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList* our_offers, TripleList* their_offers);
 };
 
 namespace ui {
 
 DiplomacyForm* diplomacy_form_construct(DiplomacyForm* self);
-uint32_t diplomacy_form_destruct(DiplomacyForm* self);
-
-// The other party's words (0x005161c0, C3X's
-// DiploForm_set_their_message) in the text buffer, in the screen's font of
-// size 0xe: the AI's line for a message below 0x35, the others' for the
-// rest; it returns the lines they take at `width`.
-int32_t diplomacy_form_set_their_message(DiplomacyForm* self, int32_t message, int32_t arg, int32_t width);
-
-// The screen closed (0x0050d830, C3X's DiploForm_close): the
-// two parties' deals in progress ended (sent in a network game), the war
-// the player declared declared, or, where the other took offence, its
-// count of that raised and its roll to declare war made; in a network
-// game with a person on the other side, the chat field emptied; unless
-// its mode is 2, the offers of both sides deleted; then the window closed
-// and the message log refreshed.
-void diplomacy_form_close(DiplomacyForm* self);
-
-// The player's choices of what to say anew (0x00516260,
-// C3X's DiploForm_reset_our_message_choices), each with the lines its text
-// takes at the width of 0x1a8, by the screen's mode (0xed8): meeting (1),
-// trading (2), the other's proposal (3) or its demand (4). Then, unless
-// the other is a person: in a trade of two filled sides that the screen
-// has not yet asked about, the AI's answer; otherwise the foreign
-// advisor's word, the screen's sound (0x13) and the time it opened; and
-// the AI's mood.
-void diplomacy_form_reset_our_message_choices(DiplomacyForm* self);
-
-// One side's list of what it can trade (0x00518aa0, C3X's
-// DiploForm_draw_tradeable_items), ours for `whose` 2, theirs else, in the
-// font of size 0xe: the arrows where it scrolls; then from its first row
-// shown, each of the 11 categories that is open (its name, the side's
-// treasury for gold, its icon of expanded or not) and, under an expanded
-// one, its items that the side has and has not offered (their names, a
-// player's civilization's noun, or the side's copies of a resource to
-// spare), grey where they cannot be traded or the trade ended, the selected
-// row coloured; until the list's room, less the chat's lines in a network
-// game with a person, is full.
-void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose);
-
-// What each side can trade assembled (0x0050ec10, C3X's
-// DiploForm_assemble_tradable_items): of the 11 categories (the treaties,
-// alliances and embargoes against a third, the maps, contact with a third,
-// the strategic and the luxury resources, gold, the technologies, the
-// cities but the capitals, and the units of the captured type in a capital
-// [guess]), each item's having and being able to trade it on both sides,
-// by the players' rules; while at war or meeting, only peace unless the
-// player offers it. Then the offers checked against them (marked offered
-// and counted out, or taken off; peace that cannot be offered ends the
-// trade and starts over), gold beyond a treasury taken off, and in a
-// hotseat game an offer unlike the deals the two keep clears their flags
-// of each other.
-void diplomacy_form_assemble_tradable_items(DiplomacyForm* self);
-
-// The AI's words (0x00510730): for each of its 53 messages,
-// the names (the two players', a third's), offers, unit or city the words
-// take as parameters, and the section of Text\diplomacy.txt that has
-// them. The section's head groups its lines by the other's civilization,
-// the players' power [guess] and the other's mood; its messages so far
-// pick the line in its group, which becomes temp_str (and the section's
-// name after it, with a debugging flag [guess] outside a network game).
-void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32_t arg);
-
-// The player's words (0x005157e0), the messages from 0x35: the name of the
-// other's leader, the offers of a side or a city where the words take one
-// as their parameter, and their section of Text\diplomacy.txt, read as the
-// AI's are.
-void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t arg);
 
 // The words of a section of Text\diplomacy.txt in temp_str, for the two
 // functions above, whose frames have the section's name 0x100 below their
@@ -333,44 +582,10 @@ void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t 
 // debugging flag [guess] adds the section's name.
 constexpr uint32_t words_depth = 0x118;
 
-// The offers of `list` as the text parameter `index` (0x0050ea80): up to
-// six items' texts (deal_item_text), without peace's (kind 0, item 0) where
-// `skip_peace`, joined by commas and the label "and": "a and b", "a, b, and
-// c". The text is built in the frame's 0x100 bytes below the entry esp.
-void diplomacy_form_param_offers(DiplomacyForm* self, uint32_t index, TripleList* list, uint8_t skip_peace);
-
-// The other party's words or the player's by the message (0x005161a0):
-// the AI's below 0x35, the player's from it.
-void diplomacy_form_print_any_message(DiplomacyForm* self, int32_t message, int32_t arg);
-
 // The next line of `text` that fits in `width` (0x0050ea50), or none for no
 // text: the surface's wrapping from the text's start, with the width's own
 // argument slot for the wrapping to write its line's width back to.
 const char* surface_wrap_line(Surface* surface, const char* text, int32_t width);
-void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>& section);
-
-// The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
-// its attitude toward the player, within 20 and 80, then by what it makes
-// of the offers on the table (20 more for those it accepts, none, 10 or 20
-// less by how far it is from that), within 0 and 100.
-void diplomacy_form_ai_mood(DiplomacyForm* self);
-
-// The foreign advisor's word on the trade (0x00517b70): emptied, then the
-// AI's answer to the offers on the table said from the script's section of
-// that answer (accepted, or rejected weakly, neutrally or strongly), or
-// for any other answer the total rejection's lines with script_line_skip.
-// The words then stay their longer time, from now.
-void diplomacy_form_ai_answer(DiplomacyForm* self);
-
-// The screen opened with a player (0x00505f40, C3X's
-// DiploForm_do_diplomacy): a war the player starts confirmed first (and
-// refused while a pending deal of a network game is busy), an AI's
-// audience asked for (and refused when it won't meet), the offers copied
-// in, the leader's art loaded and the message set; for message -1 a third
-// civ the AI talks of chosen by a random draw among those it knows. Then
-// the window runs until it closes, its outcome becomes the result, and in
-// a network game the relation sent.
-void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t arg, int32_t civ, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList* our_offers, TripleList* their_offers);
 
 } // namespace ui
 } // namespace civ3

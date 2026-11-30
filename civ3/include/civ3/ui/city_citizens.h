@@ -56,7 +56,7 @@ void city_citizen_menu(City* self, int32_t x, int32_t y, Citizen* citizen, bool 
 // production (none where it makes no shields), its id the Civilopedia's
 // link of its entry and its icon: a unit's, in the screen player's
 // colours, or an improvement's of the city screen. The rows are those of
-// the city screen's production list (city_form_production_open), but for
+// the city screen's production list (CityForm::production_open), but for
 // the order, which comes first here.
 void city_production_menu(City* self, ContextMenu* menu);
 

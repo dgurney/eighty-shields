@@ -49,6 +49,25 @@ struct CampaignScreen : Form {
 
 	// A button's images, normal, highlighted and pressed [guess].
 	static constexpr uint32_t button_images = 0x654;
+
+	// The Campaigns screen set up (civ3/ui/screens/campaign_screen.cpp): the
+	// record read again (or made), the background and the buttons, the Hall
+	// of Fame and Next ones only with `show_next`. 1.
+	bool init(uint8_t show_next);
+	// Its show (set up with `show_next`,
+	// opened over the popups closed, and run), whose result is 1 where Next
+	// closed it; its paint (the vtable's slot 0x58) and the table of the
+	// record it draws; the search of Conquests!' folder for the file of the
+	// campaign `name` into next_path; and its buttons (slot 0xd4).
+	void destruct();
+	int32_t show(uint8_t show_next);
+	void draw_table();
+	bool find_next(const char* name);
+	void button(int32_t id);
+	uint32_t list_chosen(int32_t id);
+	// Whether the Conquests screen's choice can be played: its scenario's
+	// file (campaign_path, at its 0x1aa8) opens for reading.
+	bool chosen();
 };
 
 // A high score as the Hall of Fame keeps it, 0x11c bytes, in a list by score.
@@ -78,6 +97,13 @@ struct HighScoreList {
 	HighScore* first;            // 0x4
 	HighScore* cursor;           // 0x8
 	CIV3_FIELDS(vtable, first, cursor)
+
+	// A copy of `from` put in the list before the first score not above its
+	// own.
+	void insert(HighScore* from);
+	// The list sorted by a column (0 to 4, the heads'; none for another), the
+	// other way where `reversed`.
+	void sort(int32_t column, int32_t reversed);
 };
 
 // A rectangle the Hall of Fame's mouse is tested against, its edges
@@ -174,81 +200,56 @@ struct HallOfFame : Form {
 	// `hovered` of nothing, and of head k.
 	static constexpr int32_t nothing = -1;
 	static constexpr int32_t head(int32_t k) { return -2 - k; }
+
+	// The Hall of Fame's lists emptied, and the file's lines read into the
+	// first, by score, up to the end of the file (which stays open).
+	void read_scores();
+	// The Hall of Fame's screen (civ3/ui/hall_of_fame_screen.cpp). Its set-up:
+	// the background, the form made in the middle of the screen and shown over
+	// the main screen, its labels, its button, the boxes of the civilizations'
+	// names and of the heads, the order by score and the scores read; 1. Its
+	// show (game_end's and the Campaigns screen's): set up, opened over the
+	// popups closed, and run.
+	bool set_up();
+	void show();
+	// Its drawing (its vtable's slot 0x58): white, the background, the title
+	// and the check box, the civilizations, the table and the button. The
+	// title with the check box (checked where all_checked) and its label; the
+	// civilizations' names, the one under the mouse and those checked in their
+	// colours; the table: its heads, then a row of the shown list for each of
+	// its first ten scores of a civilization of the scenario's (the others'
+	// rows left empty), its lines in the civilization's colour, its rank,
+	// score, name, civilization, difficulty and kind of end, with "(Won)" or
+	// "(Lost)"; and the heads, the one under the mouse and the column's in
+	// their colours.
+	void draw_title();
+	void draw_civilizations();
+	void draw_table();
+	void draw_heads();
+	// The shown list made again: a copy of each score of a civilization checked
+	// (of all where none or all are), sorted by the column.
+	void fill_shown();
+	// Its vtable's timer (slot 0x118: refreshed while the check box is checked
+	// or after it cleared them all; 1), button (0xd4: any closes it), mouse
+	// (0x6c: what it is over, refreshed with the feedback's sound where that
+	// is new) and left button (0x74: a civilization's box checked or not, a
+	// head's column chosen or its order reversed, the corner's box closing the
+	// form, the check box checking all or none).
+	uint32_t tick();
+	void command(int32_t id);
+	void move(int32_t x, int32_t y);
+	void left_down(int32_t x, int32_t y);
+	uint32_t destruct();
 };
 
 namespace hall_of_fame {
 
-// The Campaigns screen set up (civ3/ui/screens/campaign_screen.cpp): the
-// record read again (or made), the background and the buttons, the Hall
-// of Fame and Next ones only with `show_next`. 1.
-bool screen_init(CampaignScreen* screen, uint8_t show_next);
-// The screen's constructor (0x004a9c00), its show (set up with `show_next`,
-// opened over the popups closed, and run), whose result is 1 where Next
-// closed it; its paint (the vtable's slot 0x58) and the table of the
-// record it draws; the search of Conquests!' folder for the file of the
-// campaign `name` into next_path; and its buttons (slot 0xd4).
+// The Campaigns screen's constructor (0x004a9c00).
 CampaignScreen* screen_construct(CampaignScreen* self);
-void screen_destruct(CampaignScreen* self);
-int32_t screen_show(CampaignScreen* self, uint8_t show_next);
-void screen_paint(CampaignScreen* self);
-void screen_draw_table(CampaignScreen* self);
-bool screen_find_next(CampaignScreen* self, const char* name);
-void screen_button(CampaignScreen* self, int32_t id);
-uint32_t screen_list_chosen(CampaignScreen* self, int32_t id);
 // A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
 // the same): Escape and Return close the screen, each with its sound. 1.
 uint32_t screen_key_down(Form* self, int32_t character, int32_t key);
 
-// The Hall of Fame's lists emptied, and the file's lines read into the
-// first, by score, up to the end of the file (which stays open).
-void scores_read(HallOfFame* hall);
-
-// The Hall of Fame's screen (civ3/ui/hall_of_fame_screen.cpp). Its set-up:
-// the background, the form made in the middle of the screen and shown over
-// the main screen, its labels, its button, the boxes of the civilizations'
-// names and of the heads, the order by score and the scores read; 1. Its
-// show (game_end's and the Campaigns screen's): set up, opened over the
-// popups closed, and run.
-bool hall_set_up(HallOfFame* self);
-void hall_show(HallOfFame* self);
-// Its drawing (its vtable's slot 0x58): white, the background, the title
-// and the check box, the civilizations, the table and the button. The
-// title with the check box (checked where all_checked) and its label; the
-// civilizations' names, the one under the mouse and those checked in their
-// colours; the table: its heads, then a row of the shown list for each of
-// its first ten scores of a civilization of the scenario's (the others'
-// rows left empty), its lines in the civilization's colour, its rank,
-// score, name, civilization, difficulty and kind of end, with "(Won)" or
-// "(Lost)"; and the heads, the one under the mouse and the column's in
-// their colours.
-void hall_draw(HallOfFame* self);
-void hall_draw_title(HallOfFame* self);
-void hall_draw_civilizations(HallOfFame* self);
-void hall_draw_table(HallOfFame* self);
-void hall_draw_heads(HallOfFame* self);
-// The shown list made again: a copy of each score of a civilization checked
-// (of all where none or all are), sorted by the column.
-void hall_fill_shown(HallOfFame* self);
-// Its vtable's timer (slot 0x118: refreshed while the check box is checked
-// or after it cleared them all; 1), button (0xd4: any closes it), mouse
-// (0x6c: what it is over, refreshed with the feedback's sound where that
-// is new) and left button (0x74: a civilization's box checked or not, a
-// head's column chosen or its order reversed, the corner's box closing the
-// form, the check box checking all or none).
-uint32_t hall_tick(HallOfFame* self);
-void hall_command(HallOfFame* self, int32_t id);
-void hall_mouse_move(HallOfFame* self, int32_t x, int32_t y);
-void hall_left_down(HallOfFame* self, int32_t x, int32_t y);
-// A copy of `from` put in the list before the first score not above its
-// own.
-void scores_insert(HighScoreList* list, HighScore* from);
-// The list sorted by a column (0 to 4, the heads'; none for another), the
-// other way where `reversed`.
-void scores_sort(HighScoreList* list, int32_t column, int32_t reversed);
-// The scalar deleting destructors of a high score (its vtable's slot 0)
-// and of a list, which deletes its scores.
-HighScore* score_delete(HighScore* self, uint8_t flags);
-HighScoreList* score_list_delete(HighScoreList* self, uint8_t flags);
 // The sort's orders (cdecl, of two places of its array of scores): by score
 // (the higher first), by name, civilization or kind of end (their texts
 // with the German letters spelt out, then by score), by difficulty (the

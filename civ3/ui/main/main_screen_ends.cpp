@@ -56,7 +56,7 @@ void destroy_button_inline(civ3::Button* button) {
 	civ3::Form* form = control;
 	new (form) civ3::Button;
 	civ3::engine::button_destruct_members(button);
-	civ3::ui::button_base_destruct(control);
+	static_cast<civ3::Button*>(control)->base_destruct();
 }
 
 void erase_vector(civ3::PointerVector* vector) {
@@ -77,12 +77,13 @@ void free_vector(civ3::PointerVector* vector) {
 // The main interface's destructor (0x004edf50): its vtables, its command
 // buttons reset (main_gui_reset_commands), its popup reset where it has
 // one, then its members from the last.
-void civ3::ui::main_gui_destruct(MainGui* self) {
+void civ3::MainGui::destruct() {
+	MainGui* self = this;
 	MainGui* gui_view = self;
 	new (gui_view) civ3::MainGui;
-	main_gui_reset_commands(gui_view);
+	gui_view->reset_commands();
 	if (Popup* popup = static_cast<Popup*>(gui_view->notice)) {
-		popup_reset(popup);
+		popup->reset_popup();
 		gui_view->notice = nullptr;
 	}
 	destroy_array(&gui_view->command_buttons, sizeof(CommandButton), 0x2a, &civ3::ui::command_button_destruct);
@@ -92,8 +93,8 @@ void civ3::ui::main_gui_destruct(MainGui* self) {
 	engine::sprite_destruct(&gui_view->player_list_divider);
 	engine::sprite_destruct(&gui_view->game_end_image);
 	civ3::engine::form_destruct(&gui_view->progress);
-	civ3::ui::game_popup_destruct(&gui_view->notice_window);
-	civ3::ui::map_view_destruct(&gui_view->navigator);
+	gui_view->notice_window.GamePopup::destruct();
+	gui_view->navigator.destruct();
 	destroy_array(&gui_view->screen_buttons, sizeof(Button), 7, &civ3::ui::button_destruct);
 	destroy_array(&gui_view->navigator_buttons, sizeof(Button), 8, &civ3::ui::button_destruct);
 	for (Button* button : {&gui_view->civilopedia_button, &gui_view->map_button,
@@ -115,10 +116,10 @@ void civ3::ui::progress_window_destruct(Form* form) {
 void civ3::ui::map_message_destruct(MapMessage* message) {
 	civ3::engine::timer_destruct(&message->timer);
 }
-civ3::MapMessage* civ3::ui::map_message_delete(MapMessage* message, uint32_t flags) {
-	map_message_destruct(message);
+void civ3::MapMessage::delete_with(uint32_t flags) {
+	MapMessage* message = this;
+	ui::map_message_destruct(message);
 	if (flags & 1) civ3::crt::operator_delete(message);
-	return message;
 }
 // The redraw list destroys each point in [first, last) at 0x004ed380.
 void civ3::ui::map_list_destroy_range(Point16* first, Point16* last) {
@@ -132,7 +133,8 @@ void civ3::ui::map_list_destroy_range(Point16* first, Point16* last) {
 // of the animations and of a strike's effects erased (their elements'
 // destroy is method_noop_2's), its animation's destructor, then their
 // storage freed in their members' reverse order.
-void civ3::ui::animator_destruct(civ3::Animator* self) {
+void civ3::Animator::destruct() {
+	civ3::Animator* self = this;
 	civ3::Animator* animator = self;
 	for (civ3::PointerVector* vector : {&animator->battle_units, &animator->animations, &animator->battle_effects})
 		erase_vector(vector);
@@ -219,7 +221,7 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 	s->mouse_y = 0;
 	civ3::ui::animator_construct(&s->animator);
 	new (s) civ3::MainScreen;
-	civ3::ui::main_screen_select_unit(s, nullptr, 0u);
+	s->select_unit(nullptr, 0u);
 	s->site_unit = -1;
 	s->site_x = -1;
 	s->site_y = -1;
@@ -269,13 +271,14 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 // selectable units' nodes each deleted (their slot 0, with 1); then the
 // interface, the turn's window, two timers, the unit holder's vtable and
 // unit, the map's messages, the CNSL record and the form.
-void civ3::ui::main_screen_destruct(MainScreen* self) {
+void civ3::MainScreen::destruct() {
+	MainScreen* self = this;
 	MainScreen* s = self;
 	MapRedrawList* list = &s->map_list;
 	Point16* first = list->first;
-	map_list_destroy_range(first, list->last);
+	ui::map_list_destroy_range(first, list->last);
 	list->last = first;
-	animator_destruct(&s->animator);
+	s->animator.destruct();
 	for (Point16* address = list->first; address != list->last; address = (address + 1)) {
 		Point16* point(address);
 		point->x = -1;
@@ -295,7 +298,7 @@ void civ3::ui::main_screen_destruct(MainScreen* self) {
 	units->first = 0;
 	units->last = 0;
 	units->count = 0;
-	civ3::ui::main_gui_destruct(static_cast<MainGui*>(&s->main_gui));
+	static_cast<MainGui*>(&s->main_gui)->destruct();
 	civ3::engine::form_destruct(&s->turn_window);
 	civ3::engine::timer_destruct(&s->hold_timer);
 	civ3::engine::timer_destruct(&s->click_timer);

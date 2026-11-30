@@ -290,7 +290,7 @@ void Session::created(pn::Player p) {
 	std::string name = text(info->name);
 	char* const at = pointer_from_host<char>(name.data());
 	net_globals::players_lock().lock();
-	session_add_player(&the_mp_session(), at, p);
+	the_mp_session().add_player(at, p);
 	net_globals::players_lock().unlock();
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only

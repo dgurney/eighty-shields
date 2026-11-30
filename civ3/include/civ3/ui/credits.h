@@ -18,6 +18,9 @@ struct CreditsEntry {
 	CIV3_FIELDS(first_line, second_line, sprite, next)
 
 	static const uint32_t size;
+
+	// 0x004f7650
+	void destruct();
 };
 inline constexpr uint32_t CreditsEntry::size = sizeof(CreditsEntry);
 
@@ -26,11 +29,14 @@ struct Credits : Form {
 	Vtable surface_class() const override;
 	void delete_instance(uint32_t) override;
 	uint32_t is_running_modal() override;
+	// 0x004f89a0 (slot 0xd4)
 	uint32_t invoke_button(int32_t) override;
 	void mouse_move(uint32_t, uint32_t) override;
 	uint32_t left_button_up(int32_t, int32_t) override;
 	uint32_t left_button_down(int32_t, int32_t) override;
+	// 0x004f8970 (slot 0x8c)
 	uint32_t key_down(uint32_t, int32_t) override;
+	// 0x004f89c0 (slot 0x58)
 	void paint() override;
 	void right_down(uint32_t, uint32_t) override;
 	void delete_owned(uint32_t) override;
@@ -61,37 +67,19 @@ struct Credits : Form {
 	            max_line_width, started, entry_shown, sprite_1498, form_14c4, scroll_font, surface_1a3c, button_1cf4, timer)
 
 	static constexpr uint32_t entry_second_line = 0x40, entry_sprite = 0x80, entry_next = 0xac;
+
+	// 0x004f7580
+	void free();
+	// 0x004f7670
+	void set_up();
+	// 0x004f77b0: loads art\Credits\ and Text\complete_credits.txt.
+	void load();
+	// 0x004f7d80
+	void draw();
+	// 0x004f8a00
+	void run_credits();
+	uint32_t destruct();
 };
 
-namespace ui {
-
-// 0x004f7580
-void credits_free(Credits* self);
-// 0x004f7650
-void credits_entry_destruct(CreditsEntry* entry);
-// 0x004f7670
-void credits_set_up(Credits* self);
-// 0x004f77b0: loads art\Credits\ and Text\complete_credits.txt.
-void credits_load(Credits* self);
-// 0x004f7d80
-void credits_draw(Credits* self);
-// 0x004f89c0 (slot 0x58)
-void credits_paint(Credits* self);
-// 0x004f8970 (slot 0x8c)
-uint32_t credits_key(Credits* self, int32_t character, int32_t key);
-// 0x004f89a0 (slot 0xd4)
-uint32_t credits_command(Credits* self, int32_t id);
-// 0x004f8a00
-void credits_run(Credits* self);
-
-} // namespace ui
 } // namespace civ3
 
-namespace civ3::ui {
-
-Credits* credits_delete(Credits* self, uint32_t flags);
-Credits* credits_delete_from_surface(Surface* surface, uint32_t flags);
-
-uint32_t credits_destruct(civ3::Credits* self);
-
-} // namespace civ3::ui

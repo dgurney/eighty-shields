@@ -147,21 +147,22 @@ int32_t percent(int32_t part, float whole) {
 }
 
 } // namespace
+} // namespace civ3::ui
 
-void victory_status_leaders(VictoryStatus*, int32_t* values, int32_t* mine, int32_t* best, bool alliances) {
+void civ3::VictoryStatus::leaders(int32_t* values, int32_t* mine, int32_t* best, bool alliances) {
 	const int32_t sp = civ3::screen_player();
-	const Values v = values;
+	const ui::Values v = values;
 	int32_t& own = (*mine), &lead = (*best);
 	own = -1;
 	lead = -1;
-	if (alliances && alliances_win()) {
+	if (alliances && ui::alliances_win()) {
 		for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
 			Player* pl = civ3::player(p);
 			if (!civ3::game::player_in_game(pl->id)) continue;
-			const int32_t a = alliance_of(pl->race);
+			const int32_t a = ui::alliance_of(pl->race);
 			if (a) {
-				if (p == sp) own = a + int32_t{alliance_base};
-				v[static_cast<int32_t>(static_cast<uint32_t>(a) + alliance_base)] += v[p];
+				if (p == sp) own = a + int32_t{ui::alliance_base};
+				v[static_cast<int32_t>(static_cast<uint32_t>(a) + ui::alliance_base)] += v[p];
 				v[p] = -1;
 			} else if (p == sp) {
 				own = p;
@@ -170,28 +171,29 @@ void victory_status_leaders(VictoryStatus*, int32_t* values, int32_t* mine, int3
 	} else {
 		own = sp;
 	}
-	for (int32_t k = 1; k < int32_t{entry_count}; ++k) {
-		if (!rival(k, own)) continue;
+	for (int32_t k = 1; k < int32_t{ui::entry_count}; ++k) {
+		if (!ui::rival(k, own)) continue;
 		const int32_t value = v[k];
 		if (value > 0 && (lead == -1 || v[lead] < value)) lead = k;
 	}
 }
 
-void victory_status_draw_domination(VictoryStatus* self, int32_t* y_at, int32_t line, int32_t left, int32_t) {
+void civ3::VictoryStatus::draw_domination(int32_t* y_at, int32_t line, int32_t left, int32_t) {
+	VictoryStatus* self = this;
 	int32_t& y = (*y_at);
 	// The buffer of its numbers, in the original's frame; the calls below.
 	constexpr uint32_t depth = 0x258;
 	civ3::FixedString<0x100> w_storage{};
-	Writer w{depth, self, w_storage.ptr()};
+	ui::Writer w{depth, self, w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
-	int32_t people[entry_count] = {}, land[entry_count] = {};
+	int32_t people[ui::entry_count] = {}, land[ui::entry_count] = {};
 	int32_t all_people = 0, all_land = 0, mine = 0;
-	const bool alliances = alliances_win();
+	const bool alliances = ui::alliances_win();
 	// The land of each territory, a lake counting as land.
 	Map* map = &the_map();
 	for (int32_t t = 0; t < map->tile_count; ++t) {
 		const auto tile = [&] { return map->tile(t); };
-		if (tile()->is_water() && tile()->terrain_type() != lake) continue;
+		if (tile()->is_water() && tile()->terrain_type() != ui::lake) continue;
 		const uint32_t owner = tile()->get_territory();
 		++land[owner];
 		++all_land;
@@ -212,14 +214,14 @@ void victory_status_draw_domination(VictoryStatus* self, int32_t* y_at, int32_t 
 				land[p] = -1;
 				continue;
 			}
-			const int32_t a = alliance_of(pl->race);
+			const int32_t a = ui::alliance_of(pl->race);
 			if (!a) {
 				if (p == sp) mine = p;
 				continue;
 			}
-			if (p == sp) mine = a + int32_t{alliance_base};
-			people[a + int32_t{alliance_base}] += people[p];
-			land[a + int32_t{alliance_base}] += land[p];
+			if (p == sp) mine = a + int32_t{ui::alliance_base};
+			people[a + int32_t{ui::alliance_base}] += people[p];
+			land[a + int32_t{ui::alliance_base}] += land[p];
 			people[p] = -1;
 			land[p] = -1;
 		}
@@ -227,14 +229,14 @@ void victory_status_draw_domination(VictoryStatus* self, int32_t* y_at, int32_t 
 		mine = sp;
 	}
 	int32_t most_people = -1, most_land = -1;
-	for (int32_t k = 1; k < int32_t{entry_count}; ++k) {
-		if (!rival(k, mine)) continue;
+	for (int32_t k = 1; k < int32_t{ui::entry_count}; ++k) {
+		if (!ui::rival(k, mine)) continue;
 		if (people[k] > 0 && (most_people == -1 || people[most_people] < people[k])) most_people = k;
 		if (land[k] > 0 && (most_land == -1 || land[most_land] < land[k])) most_land = k;
 	}
 
 	Game* game = &the_game();
-	w.label_at(self->label_font, label::domination, left + 0xa7, y);
+	w.label_at(self->label_font, ui::label::domination, left + 0xa7, y);
 	y += line;
 	// Each row: its label, the game's percentage to win, the screen
 	// player's own, and the leading rival's.
@@ -243,25 +245,26 @@ void victory_status_draw_domination(VictoryStatus* self, int32_t* y_at, int32_t 
 		w.number(game->unknown_340[static_cast<int32_t>(condition)], left + 0x1a6, y);
 		w.label_plain(own, left + 0x1c4, y);
 		const float whole = static_cast<float>(total);
-		w.number(percent(counts[mine], whole), left + 0x29b, y);
+		w.number(ui::percent(counts[mine], whole), left + 0x29b, y);
 		if (most <= 0) return;
 		if (char* const name = w.entry_name(most)) w.plain(name, left + 0x2b9, y);
-		w.number(percent(counts[most], whole), left + 0x3a4, y);
+		w.number(ui::percent(counts[most], whole), left + 0x3a4, y);
 	};
-	row(label::world_area, label::own_area, domination_land, land, all_land, most_land);
+	row(ui::label::world_area, ui::label::own_area, ui::domination_land, land, all_land, most_land);
 	y += line;
-	row(label::world_population, label::own_population, domination_population, people, all_people, most_people);
+	row(ui::label::world_population, ui::label::own_population, ui::domination_population, people, all_people, most_people);
 	y += 2 * line;
 }
 
-void victory_status_draw_culture(VictoryStatus* self, int32_t* y_at, int32_t line, int32_t left, int32_t) {
+void civ3::VictoryStatus::draw_culture(int32_t* y_at, int32_t line, int32_t left, int32_t) {
+	VictoryStatus* self = this;
 	int32_t& y = (*y_at);
 	constexpr uint32_t depth = 0x2c8;
 	civ3::FixedString<0x100> w_storage{};
-	Writer w{depth, self, w_storage.ptr()};
+	ui::Writer w{depth, self, w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
-	const bool alliances = alliances_win();
-	int32_t culture[entry_count] = {};
+	const bool alliances = ui::alliances_win();
+	int32_t culture[ui::entry_count] = {};
 	// The screen player's city of the most culture, and its rivals' that it
 	// has met: the first of the list where every one has none.
 	int32_t own_most = 0, rival_most = 0;
@@ -290,25 +293,25 @@ void victory_status_draw_culture(VictoryStatus* self, int32_t* y_at, int32_t lin
 		if (!civ3::game::player_in_game(pl->id) && p != sp) continue;
 		if (p == sp) mine = p;
 		const int32_t total = pl->culture.total;
-		const int32_t a = alliances ? alliance_of(pl->race) : 0;
+		const int32_t a = alliances ? ui::alliance_of(pl->race) : 0;
 		if (!a) {
 			culture[p] = total;
 			continue;
 		}
-		culture[a + int32_t{alliance_base}] += total;
-		if (p == sp) mine = a + int32_t{alliance_base};
+		culture[a + int32_t{ui::alliance_base}] += total;
+		if (p == sp) mine = a + int32_t{ui::alliance_base};
 	}
 	int32_t best = -1;
-	for (int32_t k = 1; k < int32_t{entry_count}; ++k) {
-		if (!rival(k, mine)) continue;
+	for (int32_t k = 1; k < int32_t{ui::entry_count}; ++k) {
+		if (!ui::rival(k, mine)) continue;
 		if (culture[k] > 0 && (best == -1 || culture[best] < culture[k])) best = k;
 	}
 
 	Game* game = &the_game();
-	w.label_at(self->label_font, label::cultural, left + 0xa7, y);
+	w.label_at(self->label_font, ui::label::cultural, left + 0xa7, y);
 	y += line;
-	w.label_plain(label::one_city, left + 0xb1, y);
-	w.number(game->unknown_340[static_cast<int32_t>(city_culture_to_win)], left + 0x1a6, y);
+	w.label_plain(ui::label::one_city, left + 0xb1, y);
+	w.number(game->unknown_340[static_cast<int32_t>(ui::city_culture_to_win)], left + 0x1a6, y);
 	if (own_city) {
 		w.plain(own_city->name.ptr(), left + 0x1c4, y);
 		w.number(own_most, left + 0x29b, y);
@@ -320,9 +323,9 @@ void victory_status_draw_culture(VictoryStatus* self, int32_t* y_at, int32_t lin
 		w.number(rival_most, left + 0x3a4, y);
 	}
 	y += line;
-	w.label_plain(label::entire_civilization, left + 0xb1, y);
+	w.label_plain(ui::label::entire_civilization, left + 0xb1, y);
 	w.number(game->culture_to_win(), left + 0x1a6, y);
-	w.label_plain(label::entire_civilization, left + 0x1c4, y);
+	w.label_plain(ui::label::entire_civilization, left + 0x1c4, y);
 	w.number(culture[mine], left + 0x29b, y);
 	if (best > 0) {
 		if (char* const name = w.entry_name(best)) w.plain(name, left + 0x2b9, y);
@@ -330,6 +333,8 @@ void victory_status_draw_culture(VictoryStatus* self, int32_t* y_at, int32_t lin
 	}
 	y += 2 * line;
 }
+
+namespace civ3::ui {
 
 namespace {
 
@@ -357,7 +362,7 @@ void draw_conditions(VictoryStatus* self) {
 	const int32_t top = centred(civ3::the_scenario().screen_height, self->status_art.height);
 	DrawingFont* label_font = self->label_font;
 	engine::sprite_draw(&self->status_art, w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
-	if (char* const t = w.text(label::title)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
+	if (char* const t = w.text(ui::label::title)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
 	engine::surface_set_style0(w.surface, black, ~0u, 2, 2);
 	DrawingFont* default_font(0);
 	engine::surface_set_font(w.surface, self->text_font, default_font, default_font, default_font);
@@ -366,8 +371,8 @@ void draw_conditions(VictoryStatus* self) {
 	// The header: the columns' titles, and the screen player's civilization
 	// (with its alliance where the alliances win together).
 	int32_t at_y = top + 0x82;
-	w.label_at(label_font, label::condition, left + 0xa7, at_y);
-	if (char* const t = w.text(label::to_win)) w.right_with(static_cast<DrawingFont*>(label_font), t, left + 0x1a6, at_y);
+	w.label_at(label_font, ui::label::condition, left + 0xa7, at_y);
+	if (char* const t = w.text(ui::label::to_win)) w.right_with(static_cast<DrawingFont*>(label_font), t, left + 0x1a6, at_y);
 	char* const buffer = w.buffer;
 	cstr::copy(buffer, cstr::view((own->civ_formal_name())));
 	if (alliances && own_alliance) {
@@ -376,15 +381,15 @@ void draw_conditions(VictoryStatus* self) {
 		cstr::append(buffer, ::civ3::source_literals::str_close_paren.get());
 	}
 	w.centred_in(label_font, w.buffer, left + 0x1c4, at_y, 0xd7);
-	if (char* const t = w.text(label::rivals)) w.centred_in(label_font, t, left + 0x2b9, at_y, 0xeb);
+	if (char* const t = w.text(ui::label::rivals)) w.centred_in(label_font, t, left + 0x2b9, at_y, 0xeb);
 	at_y += line;
-	w.label_at(self->heading_font, label::top_rival, left + 0x2b9, at_y);
+	w.label_at(self->heading_font, ui::label::top_rival, left + 0x2b9, at_y);
 	at_y += line;
 	y = at_y;
 
 	Game* game = &the_game();
-	if (game->flags & allows_domination) victory_status_draw_domination(self, &y, line, left, top);
-	if (game->flags & allows_culture) victory_status_draw_culture(self, &y, line, left, top);
+	if (game->flags & allows_domination) self->draw_domination(&y, line, left, top);
+	if (game->flags & allows_culture) self->draw_culture(&y, line, left, top);
 	at_y = y;
 	// Each player's value of a victory into `values`, by `of` for those in
 	// the game, from player `first`; then the leaders.
@@ -394,7 +399,7 @@ void draw_conditions(VictoryStatus* self) {
 			Player* pl = civ3::player(p);
 			if (civ3::game::player_in_game(pl->id)) values[p] = of(pl);
 		}
-		victory_status_leaders(self, values, &mine, &best, with_alliances);
+		self->leaders(values, &mine, &best, with_alliances);
 	};
 	// The screen player's value: none where it has no entry (-1, out of the
 	// game while the alliances win together), where the original reads out of
@@ -413,14 +418,14 @@ void draw_conditions(VictoryStatus* self) {
 
 	if (!(game->flags & point_games)) {
 		fill(1, [](Player* pl) { return civ3::ftol(static_cast<double>(pl->score)); }, true);
-		w.label_at(label_font, label::score_row, left + 0xa7, at_y);
-		w.label_right(label::tie_breaker, left + 0x1a6, at_y);
-		w.label_plain(label::current_score, left + 0x1c4, at_y);
+		w.label_at(label_font, ui::label::score_row, left + 0xa7, at_y);
+		w.label_right(ui::label::tie_breaker, left + 0x1a6, at_y);
+		w.label_plain(ui::label::current_score, left + 0x1c4, at_y);
 		w.number(own_value(), left + 0x29b, at_y);
 		w.rival_columns(values, best, at_y, left);
 	} else {
 		fill(1, [](Player* pl) { return pl->victory_points[0]; }, true);
-		row(label::points_row, label::limit, game->victory_point_limit, label::current_points);
+		row(ui::label::points_row, ui::label::limit, game->victory_point_limit, ui::label::current_points);
 	}
 	at_y += 2 * line;
 
@@ -432,14 +437,14 @@ void draw_conditions(VictoryStatus* self) {
 				if (pl->spaceship_parts[k] >= the_scenario().rules.spaceship_parts[k]) ++built;
 			return built;
 		}, false);
-		row(label::space_race, label::parts_built, parts, label::parts_built);
+		row(ui::label::space_race, ui::label::parts_built, parts, ui::label::parts_built);
 		at_y += 2 * line;
 	}
 
 	if (game->flags & allows_diplomatic) {
-		w.label_at(label_font, label::diplomatic, left + 0xa7, at_y);
-		w.label_right(label::elected, left + 0x1a6, at_y);
-		w.label_plain(label::united_nations_built_by, left + 0x2b9, at_y);
+		w.label_at(label_font, ui::label::diplomatic, left + 0xa7, at_y);
+		w.label_right(ui::label::elected, left + 0x1a6, at_y);
+		w.label_plain(ui::label::united_nations_built_by, left + 0x2b9, at_y);
 		// The first player in the game with the United Nations, or no one.
 		best = -1;
 		char* name = nullptr;
@@ -452,15 +457,15 @@ void draw_conditions(VictoryStatus* self) {
 			name = pl->civ_formal_name();
 			found = true;
 		}
-		if (!found) name = w.text(label::no_one);
+		if (!found) name = w.text(ui::label::no_one);
 		if (name) w.right(name, left + 0x3a4, at_y);
 		at_y += 2 * line;
 	}
 
 	if (game->flags & allows_conquest) {
-		w.label_at(label_font, label::conquest, left + 0xa7, at_y);
-		w.label_right(label::eliminate, left + 0x1a6, at_y);
-		w.label_plain(label::rivals_alive, left + 0x2b9, at_y);
+		w.label_at(label_font, ui::label::conquest, left + 0xa7, at_y);
+		w.label_right(ui::label::eliminate, left + 0x1a6, at_y);
+		w.label_plain(ui::label::rivals_alive, left + 0x2b9, at_y);
 		// The rivals in the game, but the screen player's allies where the
 		// scenario has alliances (whatever their victory).
 		auto&& alive = victory_row_count();
@@ -478,7 +483,7 @@ void draw_conditions(VictoryStatus* self) {
 		at_y += 2 * line;
 	}
 
-	w.label_at(label_font, label::time_limits, left + 0xa7, at_y);
+	w.label_at(label_font, ui::label::time_limits, left + 0xa7, at_y);
 	at_y += 2 * line;
 
 	if (game->flags & allows_wonders) {
@@ -499,66 +504,72 @@ void draw_conditions(VictoryStatus* self) {
 				else ++others_built;
 			}
 		}
-		w.label_at(label_font, label::wonder, left + 0xa7, at_y);
-		w.label_right(label::total_to_build, left + 0x174, at_y);
+		w.label_at(label_font, ui::label::wonder, left + 0xa7, at_y);
+		w.label_right(ui::label::total_to_build, left + 0x174, at_y);
 		w.number(wonders, left + 0x1a6, at_y);
-		w.label_plain(label::wonders_built, left + 0x1c4, at_y);
+		w.label_plain(ui::label::wonders_built, left + 0x1c4, at_y);
 		w.number(own_built, left + 0x29b, at_y);
-		w.label_plain(label::built_by_rivals, left + 0x2b9, at_y);
+		w.label_plain(ui::label::built_by_rivals, left + 0x2b9, at_y);
 		w.number(others_built, left + 0x3a4, at_y);
 		at_y += line;
 	}
 
-	w.label_at(label_font, label::turns, left + 0xa7, at_y);
-	w.label_right(label::turns_in_game, left + 0x174, at_y);
+	w.label_at(label_font, ui::label::turns, left + 0xa7, at_y);
+	w.label_right(ui::label::turns_in_game, left + 0x174, at_y);
 	w.number(game->turn_limit, left + 0x1a6, at_y);
-	w.label_plain(label::current_turn, left + 0x2b9, at_y);
+	w.label_plain(ui::label::current_turn, left + 0x2b9, at_y);
 	w.number(game->turn, left + 0x3a4, at_y);
 	at_y += 2 * line;
 
 	if (game->flags & instant_losses) {
-		w.label_at(label_font, label::instant_elimination, left + 0xa7, at_y);
+		w.label_at(label_font, ui::label::instant_elimination, left + 0xa7, at_y);
 		at_y += 2 * line;
 	}
 
 	if (game->flags & elimination_games) {
 		fill(0, [](Player* pl) { return pl->cities_lost; }, false);
-		row(label::elimination, label::lose_cities, game->unknown_340[static_cast<int32_t>(cities_to_lose)], label::cities_lost);
+		row(ui::label::elimination, ui::label::lose_cities, game->unknown_340[static_cast<int32_t>(cities_to_lose)], ui::label::cities_lost);
 		at_y += line;
 	}
 
 	if (game->flags & regicide_games) {
 		fill(0, [&](Player* pl) { return players::count_kings(pl); }, false);
-		w.label_at(label_font, label::regicide, left + 0xa7, at_y);
-		w.label_right((game->flags & all_kings_games) ? label::lose_all_kings : label::lose_one_king, left + 0x174, at_y);
-		w.label_plain(label::kings_left, left + 0x1c4, at_y);
+		w.label_at(label_font, ui::label::regicide, left + 0xa7, at_y);
+		w.label_right((game->flags & all_kings_games) ? ui::label::lose_all_kings : ui::label::lose_one_king, left + 0x174, at_y);
+		w.label_plain(ui::label::kings_left, left + 0x1c4, at_y);
 		w.number(own_value(), left + 0x29b, at_y);
 		w.rival_columns(values, best, at_y, left);
 	}
 
-	w.label_plain(label::show, left + 0x96, top + 0x2a2);
+	w.label_plain(ui::label::show, left + 0x96, top + 0x2a2);
 }
 
 } // namespace
 
-void victory_status_draw(VictoryStatus* self) {
+} // namespace civ3::ui
+
+// Its drawing (slot 0x58): the first page, the victory conditions (which the
+// original's tail jump reaches, 0x00544250), else the histograph, its
+// legend of the civilizations shown and its side.
+void civ3::VictoryStatus::paint() {
+	VictoryStatus* self = this;
 	constexpr uint32_t depth = 0x3c;
 	ScrollBar* bar = &self->scroll_bar;
 	const bool scrolls = victory_status_scrolls() != 0;
 	if (self->page == VictoryStatus::status) {
 		if (scrolls) static_cast<::civ3::Window*>(bar)->close();
-		draw_conditions(self);
+		ui::draw_conditions(self);
 		return;
 	}
 	if (scrolls) static_cast<::civ3::Window*>(bar)->open(0);
-	Writer w{depth, self, 0};
-	const int32_t left = centred(civ3::the_scenario().screen_width, self->histograph_art.width);
-	const int32_t top = centred(civ3::the_scenario().screen_height, self->histograph_art.height);
+	ui::Writer w{depth, self, 0};
+	const int32_t left = ui::centred(civ3::the_scenario().screen_width, self->histograph_art.width);
+	const int32_t top = ui::centred(civ3::the_scenario().screen_height, self->histograph_art.height);
 	engine::sprite_draw(&self->histograph_art, w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
-	if (char* const t = w.text(label::histograph)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
-	if (char* const t = w.text(label::histograph_score))
+	if (char* const t = w.text(ui::label::histograph)) w.centred_in(self->title_font, t, left + 0x8e, top + 0x15, 0x258);
+	if (char* const t = w.text(ui::label::histograph_score))
 		engine::surface_draw_text_centered_at_with_font(w.surface, self->title_font, t, static_cast<uint32_t>(left + 0x369), static_cast<uint32_t>(top + 0x15), static_cast<uint32_t>(std::strlen(t)));
-	histograph_draw_graph(self, self->range_from, self->range_to, static_cast<Surface*>(w.surface), 0x8e, 0x5f, 0x25b, 0x23b, false);
+	self->draw_graph(self->range_from, self->range_to, static_cast<Surface*>(w.surface), 0x8e, 0x5f, 0x25b, 0x23b, false);
 	DrawingFont* default_font(0);
 	engine::surface_set_font(w.surface, self->text_font, default_font, default_font, default_font);
 
@@ -566,25 +577,25 @@ void victory_status_draw(VictoryStatus* self) {
 	// name (its alliance's where the alliances win together), spread across
 	// the graph's width; its rows go up from the first.
 	const int32_t height = self->text_font->baseline_height + 6;
-	const bool alliances = alliances_win();
+	const bool alliances = ui::alliances_win();
 	const auto name_of = [&](int32_t k, int32_t a) {
-		if (alliances && a) return alliance_name(a);
+		if (alliances && a) return ui::alliance_name(a);
 		return civ3::player(k)->civ_formal_name();
 	};
 	const auto width_of = [&](char* name) { return static_cast<int32_t>(engine::surface_text_width(w.surface, name)); };
 	int32_t widths = 0, count = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) {
-		if (!shown(self, k) || !(the_history().players & civ3::bit(k))) continue;
+		if (!ui::shown(self, k) || !(the_history().players & civ3::bit(k))) continue;
 		++count;
-		const int32_t a = alliances ? alliance_of(civ3::player(k)->race) : 0;
+		const int32_t a = alliances ? ui::alliance_of(civ3::player(k)->race) : 0;
 		widths += width_of(name_of(k, a)) + 6;
 	}
 	const int32_t gap = count <= 1 ? 0 : widths < 0x251 ? (0x251 - widths) / (count - 1) : 5;
 	int32_t x = 0x96, y = 0x50;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) {
-		if (!shown(self, k) || !(the_history().players & civ3::bit(k))) continue;
+		if (!ui::shown(self, k) || !(the_history().players & civ3::bit(k))) continue;
 		Player* pl = civ3::player(k);
-		const int32_t a = alliances ? alliance_of(pl->race) : 0;
+		const int32_t a = alliances ? ui::alliance_of(pl->race) : 0;
 		const int32_t box = width_of(name_of(k, a)) + 6;
 		if (x + box > 0x2e7) {
 			y -= height;
@@ -598,12 +609,10 @@ void victory_status_draw(VictoryStatus* self) {
 		if (char* const name = name_of(k, a)) w.plain(name, x + left + 3, y + top + 3);
 		x += gap + box;
 	}
-	engine::surface_set_style0(w.surface, black, ~0u, 2, 2);
-	if (self->page == VictoryStatus::victory_points) histograph_draw_points_side(self);
-	else histograph_draw_side(self);
-	w.label_plain(label::show, left + 0x96, top + 0x2a2);
+	engine::surface_set_style0(w.surface, ui::black, ~0u, 2, 2);
+	if (self->page == VictoryStatus::victory_points) self->draw_points_side();
+	else self->draw_side();
+	w.label_plain(ui::label::show, left + 0x96, top + 0x2a2);
 	if (engine::window_shown(static_cast<Window*>(bar))) static_cast<::civ3::Window*>(bar)->refresh();
 }
-
-} // namespace civ3::ui
 

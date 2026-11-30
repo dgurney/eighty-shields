@@ -67,14 +67,18 @@ GamespyConnecting* gamespy_connecting_construct(GamespyConnecting* self) {
 	return self;
 }
 
-void gamespy_connecting_destruct(GamespyConnecting* self) {
+} // namespace civ3::ui
+
+void civ3::GamespyConnecting::destruct() {
+	GamespyConnecting* self = this;
 	new (self) civ3::GamespyConnecting;
 	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	button_destruct(&self->cancel_button);
+	ui::button_destruct(&self->cancel_button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
-void gamespy_connecting_setup(GamespyConnecting* self) {
+void civ3::GamespyConnecting::setup() {
+	GamespyConnecting* self = this;
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	constexpr int32_t width = 400, height = 200;
@@ -96,7 +100,7 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	const int32_t w = image->width, h = image->height;
 	Button* button = &self->cancel_button;
 	char* const text = civ3::labels::get(labels::cancel);
-	button_create(button, static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
+	button->create_button(static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
 	civ3::engine::surface_set_font(button, font, nullptr, nullptr, nullptr);
@@ -110,16 +114,19 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	civ3::engine::surface_destruct(surface);
 }
 
-uint8_t gamespy_connecting_run(GamespyConnecting* self, const char* nick) {
-	gamespy_connecting_setup(self);
+uint8_t civ3::GamespyConnecting::run_screen(const char* nick) {
+	GamespyConnecting* self = this;
+	self->setup();
 	// Stub peer_connect never invokes the nick-error callback (0x0053a580), so pass 0.
 	civ3::gamespy::peer_connect(::civ3::gamespy_peer(), nick, 0, 0, &::civ3::ui::gamespy_connecting_answer, nullptr, 0);
 	if (!self->answered) {
-		window_open(static_cast<Window*>(self), 0u);
+		ui::window_open(static_cast<Window*>(self), 0u);
 		static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 	}
 	return self->connected;
 }
+
+namespace civ3::ui {
 
 void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param) {
 	(void)peer;
@@ -135,7 +142,11 @@ void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param) {
 	end(self);
 }
 
-void gamespy_connecting_draw(GamespyConnecting* self) {
+} // namespace civ3::ui
+
+// The popup drawn (slot 0x58): its frame, its text and the seconds left.
+void civ3::GamespyConnecting::paint() {
+	GamespyConnecting* self = this;
 	civ3::FixedString<0x104> line{};
 	Surface* surface = self;
 	engine::WindowSurface* jgl_surface = static_cast<engine::WindowSurface*>(surface->jgl_surface);
@@ -147,57 +158,54 @@ void gamespy_connecting_draw(GamespyConnecting* self) {
 	// May be negative until the next poll expires the timeout.
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), GamespyConnecting::timeout - self->seconds);
-	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
-	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
+	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
+	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, 0x17c);
 }
 
-int32_t gamespy_connecting_on_key(GamespyConnecting* self, int32_t unused, int32_t key) {
+int32_t civ3::GamespyConnecting::on_key(int32_t unused, int32_t key) {
+	GamespyConnecting* self = this;
 	(void)unused;
 	if (key == 0x1b) {
 		self->connected = 0;
-		end(self);
+		ui::end(self);
 	}
 	return 1;
 }
 
-void gamespy_connecting_on_button(GamespyConnecting* self, int32_t id) {
+void civ3::GamespyConnecting::on_button(int32_t id) {
+	GamespyConnecting* self = this;
 	if (id == 0) self->connected = 0;
-	end(self);
+	ui::end(self);
 }
 
-int32_t gamespy_connecting_poll(GamespyConnecting* self) {
+int32_t civ3::GamespyConnecting::poll() {
+	GamespyConnecting* self = this;
 	const uint32_t peer = ::civ3::gamespy_peer();
 	if (peer) civ3::gamespy::peer_think(peer);
-	if (seconds_since(self) != self->seconds) {
-		self->seconds = seconds_since(self);
+	if (ui::seconds_since(self) != self->seconds) {
+		self->seconds = ui::seconds_since(self);
 		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	const uint32_t connecting = ::civ3::gamespy_peer();
 	if (connecting && civ3::gamespy::peer_is_connected(connecting)) {
 		self->connected = 1;
-		end(self);
+		ui::end(self);
 	} else if (self->seconds >= GamespyConnecting::timeout) {
 		self->connected = 0;
-		if (civ3::engine::window_shown(static_cast<civ3::Window*>(self))) end(self);
+		if (civ3::engine::window_shown(static_cast<civ3::Window*>(self))) ui::end(self);
 	}
 	return 1;
 }
 
-} // namespace civ3::ui
-
-civ3::GamespyConnecting* civ3::ui::gamespy_connecting_delete(GamespyConnecting* self, uint32_t flags) {
-	civ3::ui::gamespy_connecting_destruct(self);
-	if (flags & 1) civ3::crt::operator_delete(self);
-	return self;
+void civ3::GamespyConnecting::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) civ3::crt::operator_delete(this);
 }
 
-civ3::GamespyConnecting* civ3::ui::gamespy_connecting_base_delete(Surface* base, uint32_t flags) {
-	civ3::GamespyConnecting* self = static_cast<civ3::GamespyConnecting*>(Form::from_surface(base));
-	civ3::ui::gamespy_connecting_destruct(self);
-	if (flags & 1) civ3::crt::operator_delete(self);
-	return self;
+void civ3::GamespyConnecting::delete_owned(uint32_t flags) {
+	static_cast<GamespyConnecting*>(Form::from_surface(static_cast<Surface*>(this)))->GamespyConnecting::delete_instance(flags);
 }
 
 uint32_t civ3::ui::gamespy_connecting_static_initialize() {
@@ -206,6 +214,6 @@ uint32_t civ3::ui::gamespy_connecting_static_initialize() {
 }
 
 void civ3::ui::gamespy_connecting_static_destroy() {
-	civ3::ui::gamespy_connecting_destruct(&::civ3::the_gamespy_connecting());
+	::civ3::the_gamespy_connecting().destruct();
 	return;
 }

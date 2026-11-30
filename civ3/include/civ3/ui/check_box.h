@@ -37,6 +37,22 @@ struct CheckBox : virtual Form, virtual ListBoxBase {
 	Form* window() { return this; }
 	ListBoxBase* base() { return this; }
 	bool any_checked() { return base()->selected != 0; }
+
+	// 0x0061df70
+	void reset_control();
+	// 0x0061e130
+	int32_t set_text(const char* text, int32_t id, uint32_t checked);
+	// 0x0061e1a0 / 0x0061e200 / 0x0061e290 (by id); 0x0061e1d0 / 0x0061e300 / 0x0061e340 (by row)
+	void toggle_id(int32_t id);
+	void mark_id(int32_t id, uint32_t on);
+	uint32_t marked_id(int32_t id);
+	void toggle(uint32_t row);
+	void mark(uint32_t row, uint32_t on);
+	uint32_t marked(uint32_t row);
+	// 0x0061e360
+	void set_checked(uint32_t mask);
+	uint32_t measure();
+	uint32_t draw_row(int32_t row, uint32_t checked, uint32_t);
 };
 
 namespace ui {
@@ -47,25 +63,6 @@ CheckBox* check_box_construct(CheckBox* self, uint32_t most_derived);
 // 0x0061df10
 void check_box_destruct(Form* self);
 void check_box_complete_destruct(CheckBox* self);
-
-// 0x0061df70
-void check_box_reset(CheckBox* self);
-
-// 0x0061e130
-int32_t check_box_set_text(CheckBox* self, const char* text, int32_t id, uint32_t checked);
-
-// 0x0061e1a0 / 0x0061e200 / 0x0061e290 (by id); 0x0061e1d0 / 0x0061e300 / 0x0061e340 (by row)
-void check_box_toggle_id(CheckBox* self, int32_t id);
-void check_box_mark_id(CheckBox* self, int32_t id, uint32_t on);
-uint32_t check_box_marked_id(CheckBox* self, int32_t id);
-void check_box_toggle(CheckBox* self, uint32_t row);
-void check_box_mark(CheckBox* self, uint32_t row, uint32_t on);
-uint32_t check_box_marked(CheckBox* self, uint32_t row);
-
-// 0x0061e360
-void check_box_set_checked(CheckBox* self, uint32_t mask);
-
-uint32_t check_box_measure(CheckBox* self);
 
 } // namespace ui
 } // namespace civ3
@@ -79,7 +76,6 @@ Word check_box_paint(Form* self);
 uint32_t check_box_refresh(Form* self, uint32_t);
 Word check_box_mouse_move(Form* self, int32_t x, int32_t y);
 uint32_t check_box_forget_hover(Form* self, int32_t, int32_t);
-uint32_t check_box_draw_row(CheckBox* box, int32_t row, uint32_t checked, uint32_t);
 
 CheckBox* check_box_delete(Form* form, uint32_t flags);
 CheckBox* check_box_surface_delete(Surface* surface, uint32_t flags);

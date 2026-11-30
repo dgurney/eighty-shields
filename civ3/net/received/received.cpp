@@ -92,7 +92,7 @@ void save_path(civ3::FixedString<save_path_room>& path, std::string_view name) {
 // where it is open, and the marks of a deal's acceptance set.
 void end_audience(MpObject* self) {
 	if (diplomacy_form_is_open())
-		ui::diplomacy_form_leave(&the_diplomacy_form(), uint8_t{0});
+		the_diplomacy_form().leave(uint8_t{0});
 	self->in_audience = 0;
 	the_mp_object().we_have_not_accepted = 1;
 	the_mp_object().they_have_not_accepted = 1;
@@ -214,7 +214,7 @@ void handle_message(MpObject* self, MessageHead* m) {
 		auto&& production = production_storage;
 		for (uint32_t k = 0; k < 30; ++k) production[k] = g->production[k];
 		for (uint32_t k = 0; k < 14; ++k) general[k] = g->general[k];
-		ui::governor_apply(&the_governor(), g->city, g->player, static_cast<int32_t*>(general), static_cast<int32_t*>(production));
+		the_governor().apply(g->city, g->player, static_cast<int32_t*>(general), static_cast<int32_t*>(production));
 		return;
 	}
 	case MessageKind::air_action: hand<receive_air_action, AirActionMessage>(self, m); return;
@@ -238,8 +238,8 @@ void handle_message(MpObject* self, MessageHead* m) {
 	case MessageKind::create_unit: {
 		CreateUnitMessage* u = reinterpret_cast<CreateUnitMessage*>(m);
 		MainScreen* screen = &the_main_screen();
-		ui::main_screen_set_debug_unit(screen, u->player, u->type, u->experience);
-		ui::main_screen_create_unit(screen, u->x, u->y);
+		screen->set_debug_unit(u->player, u->type, u->experience);
+		screen->create_unit(u->x, u->y);
 		keep_cursor() = 1;
 		return;
 	}
@@ -277,13 +277,13 @@ void handle_message(MpObject* self, MessageHead* m) {
 	case MessageKind::fortify_all: {
 		FortifyAllMessage* f = reinterpret_cast<FortifyAllMessage*>(m);
 		if (Unit* u = civ3::find_unit(f->unit)) move_to(u, f->x, f->y);
-		ui::main_screen_fortify_all(&the_main_screen(), f->unit);
+		the_main_screen().fortify_all(f->unit);
 		return;
 	}
 	case MessageKind::wake_all: {
 		WakeAllMessage* w = reinterpret_cast<WakeAllMessage*>(m);
 		if (Unit* u = civ3::find_unit(w->unit)) move_to(u, w->x, w->y);
-		ui::main_screen_wake_all(&the_main_screen(), w->unit);
+		the_main_screen().wake_all(w->unit);
 		return;
 	}
 	case MessageKind::unit_name: {

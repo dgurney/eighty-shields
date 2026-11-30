@@ -76,7 +76,7 @@ void audience_params(int32_t other) {
 // The diplomacy screen opened with `civ` for an audience.
 void open_audience(MpObject* self, int32_t civ) {
 	self->in_audience = 1;
-	ui::diplomacy_form_do_diplomacy(&the_diplomacy_form(), -1, 0, civ, uint8_t{0}, uint8_t{0}, uint8_t{0}, nullptr, nullptr);
+	the_diplomacy_form().do_diplomacy(-1, 0, civ, uint8_t{0}, uint8_t{0}, uint8_t{0}, nullptr, nullptr);
 }
 
 // A label of the text (Text\labels.txt's, by its offset in the table).
@@ -109,7 +109,7 @@ void audience_received(MpObject* self, AudienceMessage* message) {
 			ui::construct_game_popup(popup);
 			audience_params(message->asker);
 			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
-			int32_t chosen = ui::popup_show(static_cast<Popup*>(popup), 0, 0);
+			int32_t chosen = static_cast<Popup*>(popup)->show(0, 0);
 			if (chosen < 0) {
 				chosen = static_cast<int32_t>(AudienceAnswer::refused);
 			} else if (chosen == static_cast<int32_t>(AudienceAnswer::twenty_turns)) {
@@ -169,7 +169,7 @@ void audience_reply_received(MpObject* self, AudienceReplyMessage* message) {
 	case AudienceAnswer::busy: show(::source_literals::str_mp_diplo_busy.ptr()); break;
 	default: break;
 	}
-	ui::popup_show(form, 0, 0);
+	form->show(0, 0);
 	self->in_audience = 0;
 }
 
@@ -183,7 +183,7 @@ void pause_received(MpObject* self, PauseMessage* message) {
 	text[0] = 0;
 	const bool paused = the_mp_object().paused != 0;
 	const auto log = [&] {
-		ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(text.ptr()), -1, -1);
+		civ3::the_main_gui().log_add(static_cast<const char*>(text.ptr()), -1, -1);
 		the_mp_object().paused = !the_mp_object().paused;
 	};
 	if (message->player == -1) {
@@ -227,7 +227,7 @@ void player_upgrade_all(Player* self, int32_t type) {
 		if (u == civ3::the_main_screen().current_unit_holder.current_unit && self->id == civ3::screen_player() &&
 		    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 			Unit* upgraded = u->upgrade(false);
-			ui::main_screen_select_unit(&the_main_screen(), upgraded, 0u);
+			the_main_screen().select_unit(upgraded, 0u);
 		} else {
 			u->upgrade(false);
 		}

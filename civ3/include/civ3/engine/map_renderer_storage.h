@@ -24,8 +24,8 @@ struct MapRendererStorage : Surface {
 	FixedString<0x104> cached_art_paths[47];
 	FixedString<0x104> cached_river_paths[2];
 	FixedString<0x104> cached_terrain_paths[9];
-	// The city of the open city screen (city_form_button sets the map's
-	// renderer's, 0x0041b7a4; city_form_close clears it, 0x00421bfd), or
+	// The city of the open city screen (CityForm::button sets the map's
+	// renderer's, 0x0041b7a4; CityForm::close_screen clears it, 0x00421bfd), or
 	// null: the fog leaves only the tiles it works lit.
 	City* city;                  // 0x3e94
 	int32_t unknown_3e98;              // 0x3e98, 0 from its constructor

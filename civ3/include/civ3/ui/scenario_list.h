@@ -52,30 +52,50 @@ struct ScenarioScreen : Form {
 	CIV3_FIELDS(frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)
 
 	static constexpr uint32_t redraw = 0x124, show = 0x128;
+
+	// The lists made from the folders: Conquests!' (`scenarios` 0), its BIQ
+	// files, or the Scenarios folders of the current folder, Play the World's
+	// and Civilization III's, each BIQ, BIX and BIC file, the current folder's
+	// BIQs in the first list, the BICs in the third and the rest in the
+	// second, each tagged with its folder's game; then each list sorted by
+	// name, without case. The lists are empty, as the screen's destructor
+	// leaves them.
+	void fill_list();
+	// The first BIQ file of Conquests!' folder whose name has `name` in it,
+	// listed into a static list of its own: the path into the screen's `path`
+	// and true; else the list emptied and false. The list keeps what it found,
+	// and a later search lists the folder after it again.
+	bool find_scenario(const char* name);
+	// The list box set up and given the lists' files, and the scenario of
+	// conquests.ini's Latest Scenario* selected, or the first file listed.
+	void show_screen();
+	// The list box's choice of the file `id`: its path into the screen's
+	// `path`, and where the scenario loads for its description, the screen
+	// shows it.
+	void choose(int32_t id);
+
+	// Its labels (0x0059eb70), its art (0x0059dab0) and its buttons
+	// (0x0059d150).
+	void load_labels();
+	void load_art();
+	void make_buttons();
+	// The screen run (0x0059ec50): made, filled, shown, played and ended.
+	void run_screen();
+	// The chosen scenario's map's picture made (0x0059ed20).
+	void describe();
+	// The description's part of the paint (0x0059fc70), which its tail jump
+	// reaches.
+	void draw_description();
+	// Its buttons' handler (0x0059f620) and its selection's slot (0x0059f670).
+	void button(int32_t id);
+	void select_scenario(uint32_t arg);
+	// Its end (0x0059ce50): its buttons hidden, its list and Conquests!'s lists
+	// of scenarios cleared, its art and surfaces released.
+	uint32_t end_screen();
+	uint32_t destruct();
 };
 
 namespace scenario_list {
-
-// The lists made from the folders: Conquests!' (`scenarios` 0), its BIQ
-// files, or the Scenarios folders of the current folder, Play the World's
-// and Civilization III's, each BIQ, BIX and BIC file, the current folder's
-// BIQs in the first list, the BICs in the third and the rest in the
-// second, each tagged with its folder's game; then each list sorted by
-// name, without case. The lists are empty, as the screen's destructor
-// leaves them.
-void fill(ScenarioScreen* screen);
-// The first BIQ file of Conquests!' folder whose name has `name` in it,
-// listed into a static list of its own: the path into the screen's `path`
-// and true; else the list emptied and false. The list keeps what it found,
-// and a later search lists the folder after it again.
-bool find(ScenarioScreen* screen, const char* name);
-// The list box set up and given the lists' files, and the scenario of
-// conquests.ini's Latest Scenario* selected, or the first file listed.
-void show(ScenarioScreen* screen);
-// The list box's choice of the file `id`: its path into the screen's
-// `path`, and where the scenario loads for its description, the screen
-// shows it.
-void choose(ScenarioScreen* screen, int32_t id);
 
 } // namespace scenario_list
 

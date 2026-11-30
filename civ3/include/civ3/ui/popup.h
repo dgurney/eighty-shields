@@ -171,6 +171,17 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	static PopupChoices* from_form(Form* form) { return dynamic_cast<PopupChoices*>(form); }
 	static PopupChoices* from_part(ListBoxBase* part) { return dynamic_cast<PopupChoices*>(part); }
 	static Form* form_for_surface(Surface* surface) { return static_cast<Form*>(surface); }
+
+	// A choice in the popup's list, `text` with its `value`, as the list's kind
+	// takes one. 0 for a kind that takes none.
+	int32_t add_choice(const char* text, int32_t value);
+	void destruct();
+	uint32_t set_kind(uint32_t kind, Window* parent, int32_t x, int32_t y, uint32_t flags);
+	uint32_t attach(Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice);
+	uint32_t measure_choices();
+	uint32_t choice_count();
+	uint32_t set_allocation(int32_t bytes);
+	uint32_t set_arena(Arena* arena);
 };
 
 // The sound stored for each popup transition by popup_read_script
@@ -366,6 +377,69 @@ struct Popup : Form {
 
 	// The game's popup form, which derives from the popup.
 	static constexpr uint32_t game_popup_size = 0x26b4;
+
+	// The popup's picture (its 0x13d8) dropped where it is `picture`, a sprite
+	// of its caller's frame that is about to go, so that no later show draws a
+	// dangling sprite.
+	void drop_picture(Sprite* picture);
+	// The popup's text: through its vtable's slot 0x170 (Popup's text slot),
+	// from the script `script`'s entry `key`, with its flags, and 0 for the
+	// slot's last argument. What the slot returns.
+	int32_t set_text_key(const char* script, const char* key, int32_t a, const char* b, uint32_t flags);
+	// The same with all six of the slot's arguments.
+	int32_t form_set_text(const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6);
+	// A line of the popup's text, its alignment from a leading "^" (alone 3,
+	// before another byte 1, "^^" 2), first (`first`) or
+	// last in its list. 1 if the list took it, 0 if not, 3 for no text.
+	int32_t add_text(const char* text, bool first);
+	// Lays the popup out and runs it, unless it is quiet or `no_run`: its
+	// window, its OK, Cancel and choices' buttons, its texts' and buttons'
+	// styles, then its modal loop with `a`. The result: the popup's `result`,
+	// or the loop's own (popup_cancelled) where it was cancelled, -1 with a
+	// Cancel button; -1 if it cannot be shown, 0 if it is not, or the error of
+	// one of its steps.
+	int32_t show(int32_t no_run, int32_t a);
+	// The popup reset to its defaults, its lists and members emptied
+	// (civ3/ui/popup_reset.cpp), and the start of its filling: the reset, its
+	// flags, its choices' kind and their arena of `bytes`; 0, or 4 if the
+	// arena cannot have them.
+	void reset_popup();
+	uint32_t clear_choices(uint32_t flags, int32_t bytes);
+	// The popup's slots ready (0x184) and place (0x58), which popup_show calls
+	// (civ3/ui/popup_layout.cpp): its text measured and its size laid out, 0
+	// or the choices' layout's error; and its background, picture and text
+	// drawn.
+	uint32_t prepare();
+	// The popup's slot 0x170 (civ3/ui/popup_script.cpp): its text, choices,
+	// look and sounds from a section of a script (Text\script.txt), after
+	// a reset and the start of its filling unless the flags have 0x80. 0 at
+	// the section's end, 1 if the section is not found or the file ends, 3
+	// without a section, or the start's error.
+	uint32_t load_script(const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
+	void draw_text();
+	uint32_t none_shown();
+	uint32_t take_answer(uint32_t unused_arg_0);
+	uint32_t movable2(uint32_t unused_arg_0, uint32_t unused_arg_1);
+	uint32_t movable1(uint32_t unused_arg_0);
+	void destruct();
+	uint32_t set_ok_button_text(const char* text);
+	uint32_t set_cancel_button_text(const char* text);
+	uint32_t set_ok_tooltip(const char* text);
+	uint32_t set_cancel_tooltip(const char* text);
+	uint32_t set_title(const char* text);
+	uint32_t add_script_button(const char* text);
+	uint32_t set_choice_spacing(int32_t value);
+	uint32_t set_choice_height(int32_t value);
+	uint32_t set_position(int32_t x, int32_t y);
+	uint32_t set_checked(uint32_t checked);
+	uint32_t is_checked();
+	uint32_t hit_test(int32_t x, int32_t y);
+	Sprite* set_choices_radio_sprites(Sprite* first, Sprite* second, Sprite* third);
+	uint32_t set_choices_word_14e0(uint32_t value);
+	uint32_t set_choices_word_14e4(uint32_t value);
+	uint32_t click_region(int32_t x, int32_t y);
+	uint32_t answer(int32_t id);
+	uint32_t draw_picture(int32_t part);
 };
 inline constexpr uint32_t Popup::size = sizeof(Popup);
 
@@ -408,85 +482,48 @@ struct GamePopup : Popup {
 	CIV3_FIELDS(with_advisor, centred, head, advisor, mood)
 
 	static constexpr int32_t no_advisor = 6;
+
+	uint32_t load_game_script(const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
+	void destruct();
+	void game_answer(int32_t answer);
+	void close_with_head(uint32_t unused_arg_0, uint32_t unused_arg_1);
+	uint32_t reset_style();
+	uint32_t poll();
+	uint32_t close_head();
+	void hide_head();
+	uint32_t show_head();
+	uint32_t place_beside_head();
+	uint32_t open_civilopedia(int32_t category, const char* key);
+	uint32_t show_civilopedia_entry(int32_t category, int32_t entry);
+	void move(int32_t x, int32_t y);
+	void text_limit(int32_t* out, uint32_t, uint32_t);
+	uint32_t game_directive(char* text);
+	void center_on_city(const char* number);
+	// The game's popup form's slot can_show (0x19c), which popup_show asks
+	// first: in a network game whose AI turn runs [guess] with no screen open
+	// (or the preference 0x20000000 set), a popup that is not now
+	// (Popup::not_now) is not shown: its text's lines go to the message log
+	// instead, and 0 is returned. Otherwise it is shown: its texts in the
+	// interface's colours, its choices' list's colour by the screen's pixel
+	// format, and either the advisor's head of the screen player's era and its
+	// mood with the advisor's sound, or (centred) its place in the middle of
+	// the screen; 1.
+	int32_t begin_showing();
 };
 // Original offsetof(GamePopup, head) + offsetof(Form, surface) == 0x23ac.
 // Original GamePopup* size = Popup::game_popup_size.
 
 namespace ui {
 
-uint32_t game_popup_read_script(GamePopup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
-void game_popup_center_on_city(GamePopup* self, const char* number);
 void close_popups(bool force);
 
 // The game's popup form (popup): what most of the game's messages and
 // questions are shown on.
 Popup* get_popup_form();
 
-// The popup's picture (its 0x13d8) dropped where it is `picture`, a sprite
-// of its caller's frame that is about to go, so that no later show draws a
-// dangling sprite.
-void popup_drop_picture(Popup* popup, Sprite* picture);
-
-// The popup's text: through its vtable's slot 0x170 (Popup's text slot),
-// from the script `script`'s entry `key`, with its flags, and 0 for the
-// slot's last argument. What the slot returns.
-int32_t popup_set_text_key(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags);
-
-// The same with all six of the slot's arguments.
-int32_t popup_form_set_text(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6);
-
-// A line of the popup's text, its alignment from a leading "^" (alone 3,
-// before another byte 1, "^^" 2), first (`first`) or
-// last in its list. 1 if the list took it, 0 if not, 3 for no text.
-int32_t popup_add_text(Popup* self, const char* text, bool first);
-
-// A choice in the popup's list, `text` with its `value`, as the list's kind
-// takes one. 0 for a kind that takes none.
-int32_t popup_add_choice(PopupChoices* choices, const char* text, int32_t value);
-
 // The popup's constructor: its form, members and buttons, and its
 // settings from the popups' defaults. Its `this`.
 Popup* popup_construct(Popup* self);
-
-// Lays the popup out and runs it, unless it is quiet or `no_run`: its
-// window, its OK, Cancel and choices' buttons, its texts' and buttons'
-// styles, then its modal loop with `a`. The result: the popup's `result`,
-// or the loop's own (popup_cancelled) where it was cancelled, -1 with a
-// Cancel button; -1 if it cannot be shown, 0 if it is not, or the error of
-// one of its steps.
-int32_t popup_show(Popup* self, int32_t no_run, int32_t a);
-
-// The game's popup form's slot can_show (0x19c), which popup_show asks
-// first: in a network game whose AI turn runs [guess] with no screen open
-// (or the preference 0x20000000 set), a popup that is not now
-// (Popup::not_now) is not shown: its text's lines go to the message log
-// instead, and 0 is returned. Otherwise it is shown: its texts in the
-// interface's colours, its choices' list's colour by the screen's pixel
-// format, and either the advisor's head of the screen player's era and its
-// mood with the advisor's sound, or (centred) its place in the middle of
-// the screen; 1.
-int32_t popup_begin_showing(GamePopup* self);
-
-// The popup reset to its defaults, its lists and members emptied
-// (civ3/ui/popup_reset.cpp), and the start of its filling: the reset, its
-// flags, its choices' kind and their arena of `bytes`; 0, or 4 if the
-// arena cannot have them.
-void popup_reset(Popup* self);
-uint32_t popup_clear_choices(Popup* self, uint32_t flags, int32_t bytes);
-
-// The popup's slots ready (0x184) and place (0x58), which popup_show calls
-// (civ3/ui/popup_layout.cpp): its text measured and its size laid out, 0
-// or the choices' layout's error; and its background, picture and text
-// drawn.
-uint32_t popup_prepare(Popup* self);
-
-// The popup's slot 0x170 (civ3/ui/popup_script.cpp): its text, choices,
-// look and sounds from a section of a script (Text\script.txt), after
-// a reset and the start of its filling unless the flags have 0x80. 0 at
-// the section's end, 1 if the section is not found or the file ends, 3
-// without a section, or the start's error.
-uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
-void popup_draw_text(Popup* self);
 
 } // namespace ui
 } // namespace civ3
@@ -534,25 +571,16 @@ Word popup_choices_part_paint(ListBoxBase* part);
 uint32_t popup_choices_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 
 void popup_choices_destruct_members(Form* form);
-void popup_choices_destruct(PopupChoices* self);
 PopupChoices* popup_choices_delete(Form* form, uint32_t flags);
 PopupChoices* popup_choices_surface_delete(Surface* surface, uint32_t flags);
 PopupChoices* popup_choices_part_delete(ListBoxBase* part, uint32_t flags);
 
 PopupChoices* popup_choices_construct(PopupChoices* self, uint32_t most_derived);
-uint32_t popup_choices_set_kind(PopupChoices* self, uint32_t kind, Window* parent, int32_t x, int32_t y, uint32_t flags);
-uint32_t attach_popup_choices(PopupChoices* self, Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice);
-uint32_t popup_choices_measure(PopupChoices* self);
-uint32_t popup_choices_count(PopupChoices* self);
-uint32_t popup_choices_set_allocation(PopupChoices* self, int32_t bytes);
-uint32_t popup_choices_set_arena(PopupChoices* self, Arena* arena);
 
-uint32_t popup_none_shown(Popup* self);
 uint32_t popup_defaults_init();
 void popup_defaults_release();
 uint32_t script_set_path(const char* path);
 Popup* popup_new();
-uint32_t popup_take_answer(Popup* popup, uint32_t unused_arg_0);
 uint32_t popup_answer_running();
 // The same as each kind of choices' callback, which passes its value; the
 // popup's answer reads it from the choices.
@@ -561,50 +589,12 @@ void popup_answer_chosen(int32_t);
 uint32_t popup_answer_choice(int32_t);
 uint32_t popup_set_ok_text(const char* text);
 uint32_t popup_set_cancel_text(const char* text);
-uint32_t popup_movable2(civ3::Popup* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-uint32_t popup_movable1(civ3::Popup* self, uint32_t unused_arg_0);
-
-uint32_t popup_set_ok_button_text(Popup* p, const char* text);
-
-uint32_t popup_set_cancel_button_text(Popup* p, const char* text);
-
-uint32_t popup_set_ok_tooltip(Popup* p, const char* text);
-
-uint32_t popup_set_cancel_tooltip(Popup* p, const char* text);
-
-uint32_t popup_set_title(Popup* p, const char* text);
-
-uint32_t popup_add_script_button(Popup* p, const char* text);
-
-uint32_t popup_set_choice_spacing(Popup* p, int32_t value);
-
-uint32_t popup_set_choice_height(Popup* p, int32_t value);
-
-uint32_t popup_set_position(Popup* p, int32_t x, int32_t y);
-
-uint32_t popup_set_checked(Popup* p, uint32_t checked);
-
-uint32_t popup_checked(Popup* p);
 
 uint32_t popup_set_default_fonts(DrawingFont* main, DrawingFont* second, DrawingFont* third, DrawingFont* fourth);
 
 uint32_t popup_set_heading_fonts(DrawingFont* main, DrawingFont* second, DrawingFont* third);
 
-uint32_t popup_hit_test(Popup* p, int32_t x, int32_t y);
-
-Sprite* popup_set_choices_radio_sprites(Popup* p, Sprite* first, Sprite* second, Sprite* third);
-
-uint32_t popup_set_choices_word_14e0(Popup* p, uint32_t value);
-
-uint32_t popup_set_choices_word_14e4(Popup* p, uint32_t value);
-
 uint32_t popup_set_owner(Window* window, int32_t x, int32_t y, int32_t width, int32_t height);
-
-uint32_t popup_click_region(Popup* p, int32_t x, int32_t y);
-
-uint32_t popup_answer(Popup* popup, int32_t id);
-
-uint32_t popup_draw_picture(Popup* popup, int32_t part);
 
 uint32_t list_part_set_flag1(ListBoxBase* list, uint32_t enabled);
 

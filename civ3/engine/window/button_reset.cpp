@@ -13,7 +13,7 @@ void civ3::engine::button_destruct_members(civ3::Button* button) {
 	button->unknown_578 = 0;
 	button->unknown_574 = 0;
 	button->unknown_634 = -1;
-	civ3::ui::control_reset(button);
+	button->Control::reset();
 	civ3::ButtonArt* defaults = &civ3::button_art();
 	for (uint32_t i = 0; i < 3; ++i) {
 		button->unknown_63c[i] = -1;

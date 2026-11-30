@@ -152,7 +152,7 @@ inline constexpr uint32_t show_expression = 0xbf4;    // "Show Expression"
 // The city screen's buttons' tooltips and its culture line ("Expand in 3
 // turns").
 inline constexpr uint32_t production = 0x258;  // "Production"
-// The Civilopedia's sections (civilopedia_read), and its entry of what
+// The Civilopedia's sections (Civilopedia::read), and its entry of what
 // has no text ("INVALID").
 inline constexpr uint32_t civilopedia_main = 0x594;       // "Main"
 inline constexpr uint32_t game_concepts = 0x598;          // "Game Concepts"

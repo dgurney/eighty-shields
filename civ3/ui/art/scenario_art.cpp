@@ -142,8 +142,11 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 	return result;
 }
 
+} // namespace civ3::ui
+
 // Load Art\SmallHeads\popHeads.pcx (4 eras x 4 kinds x 10 moods, plus specialists).
-void citizen_art_load_heads(CitizenArt* self) {
+void civ3::CitizenArt::load_heads() {
+	CitizenArt* self = this;
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
@@ -175,7 +178,8 @@ void citizen_art_load_heads(CitizenArt* self) {
 }
 
 // Reads both sections even if open fails, matching the original.
-void citizen_art_load_texts(CitizenArt* self) {
+void civ3::CitizenArt::load_texts() {
+	CitizenArt* self = this;
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	engine::text_reader_construct(reader);
@@ -184,23 +188,23 @@ void citizen_art_load_texts(CitizenArt* self) {
 		engine::text_reader_init(reader, 0x104);
 		engine::text_reader_open(reader, static_cast<const char*>(file), ::source_literals::str_citizen_descriptions.ptr());
 		for (uint32_t k = 0; k < std::size(self->description_templates); ++k)
-			copy_art_line(self->description_templates[k], engine::text_reader_read_line(reader));
+			ui::copy_art_line(self->description_templates[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
 		engine::text_reader_open(reader, static_cast<const char*>(file), ::source_literals::str_citizen_unhappy_reasons.ptr());
 		for (uint32_t k = 0; k < std::size(self->unhappiness_reasons); ++k)
-			copy_art_line(self->unhappiness_reasons[k], engine::text_reader_read_line(reader));
+			ui::copy_art_line(self->unhappiness_reasons[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
 	}
 	engine::text_reader_base_destruct(reader);
 }
 
-void citizen_art_load(CitizenArt* self) {
-	citizen_art_load_texts(self);
-	citizen_art_load_heads(self);
+void civ3::CitizenArt::load() {
+	load_texts();
+	load_heads();
 }
 
 // Load 12 leader portraits per civ (3 moods x 4 eras), falling back to foreignMYSTERY.pcx.
-void main_screen_load_leaders(MainScreen*) {
+void civ3::MainScreen::load_leaders() {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
@@ -229,7 +233,8 @@ void main_screen_load_leaders(MainScreen*) {
 	engine::surface_destruct(surface);
 }
 
-void advisors_load_texts(AdvisorsForm* self) {
+void civ3::AdvisorsForm::load_texts() {
+	AdvisorsForm* self = this;
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	engine::text_reader_construct(reader);
@@ -243,7 +248,8 @@ void advisors_load_texts(AdvisorsForm* self) {
 	engine::text_reader_base_destruct(reader);
 }
 
-void advisors_load(AdvisorsForm* self) {
+void civ3::AdvisorsForm::load() {
+	AdvisorsForm* self = this;
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
@@ -284,19 +290,21 @@ void advisors_load(AdvisorsForm* self) {
 		for (uint32_t k = 0; k < std::size(self->close_pictures); ++k)
 			cut(&self->close_pictures[k], surface, 1 + 0x1a * static_cast<int32_t>(k), 1, 0x1a, 0x1e);
 	}
-	advisors_load_texts(self);
+	self->load_texts();
 	engine::surface_destruct(surface);
 }
 
-void advisors_load_all(AdvisorsForm* self) {
-	advisors_load(self);
+void civ3::AdvisorsForm::load_all() {
+	AdvisorsForm* self = this;
+	self->load();
 	for (uint32_t k = 0; k < 8; ++k)
 		if (Advisor* screen = static_cast<Advisor*>(self->screens[k])) screen->load_art();
 }
 
 // Rebuild resource/tech tables; a count of 0 frees the old buffer without clearing its pointer.
-void diplomacy_form_load_tables(DiplomacyForm* self) {
-	diplomacy_form_load_art(self);
+void civ3::DiplomacyForm::load_tables() {
+	DiplomacyForm* self = this;
+	self->load_art();
 	Scenario* scenario = &the_scenario();
 	const auto table = [&](TradableItem*& items, int32_t& count) {
 		if (items) crt::operator_delete(static_cast<void*>(items));
@@ -308,10 +316,11 @@ void diplomacy_form_load_tables(DiplomacyForm* self) {
 	table(self->items[DiplomacyForm::strategic_resources], scenario->resource_count);
 	table(self->items[DiplomacyForm::luxuries], scenario->resource_count);
 	table(self->items[DiplomacyForm::technologies], scenario->tech_count);
-	diplomacy_form_reset(self);
+	self->reset_form();
 }
 
-Sprite* citizen_head_sprite(CitizenArt* self, uint32_t era, uint32_t kind, uint32_t mood, uint32_t variant, int32_t culture) {
+Sprite* civ3::CitizenArt::head_sprite(uint32_t era, uint32_t kind, uint32_t mood, uint32_t variant, int32_t culture) {
+	CitizenArt* self = this;
 	uint32_t group = culture >= 0 && culture < 5 ? static_cast<uint32_t>(culture) : 0;
 	uint32_t row = mood;
 	if (static_cast<int32_t>(kind) != the_scenario().default_citizen) {
@@ -320,6 +329,4 @@ Sprite* citizen_head_sprite(CitizenArt* self, uint32_t era, uint32_t kind, uint3
 	}
 	return &self->sprites[static_cast<int32_t>(era + 4 * (row + 13 * (5 * variant + group)))];
 }
-
-} // namespace civ3::ui
 

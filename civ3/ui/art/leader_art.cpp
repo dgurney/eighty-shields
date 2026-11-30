@@ -83,28 +83,34 @@ LeaderArt* leader_art_construct(LeaderArt* self) {
 	return self;
 }
 
-LeaderArt* leader_art_delete(LeaderArt* self, int32_t flags) {
-	leader_art_destruct(self);
+} // namespace civ3::ui
+
+// The deleting destructor (0x004c80d0), the vtable's slot 0.
+void civ3::LeaderArt::delete_with(uint32_t a0) {
+	LeaderArt* self = this;
+	int32_t flags = static_cast<int32_t>(a0);
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-void leader_art_destruct(LeaderArt* self) {
-	release_player(&self->backward_player);
-	destruct_flc(&self->backward);
-	release_player(&self->forward_player);
-	destruct_flc(&self->forward);
+void civ3::LeaderArt::destruct() {
+	LeaderArt* self = this;
+	ui::release_player(&self->backward_player);
+	ui::destruct_flc(&self->backward);
+	ui::release_player(&self->forward_player);
+	ui::destruct_flc(&self->forward);
 	civ3::engine::surface_destruct(&self->surface);
 }
 
-int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int32_t era) {
+int32_t civ3::LeaderArt::load(int32_t who, bool is_civilization, int32_t era) {
+	LeaderArt* self = this;
 	char* forward_name_storage{};
 	char*& forward_name = forward_name_storage;
 	char* backward_name_storage{};
 	char*& backward_name = backward_name_storage;
 	forward_name = nullptr;
 	backward_name = nullptr;
-	leader_art_files(self, &forward_name, &backward_name, who, is_civilization, era);
+	self->files(&forward_name, &backward_name, who, is_civilization, era);
 	const auto open = [&](Flc* flc, FlcPlayer* player, const char* name) {
 		char* const path = the_scenario().resolve(name, true);
 		civ3::engine::flc_open(flc, path, flc->load_flags, nullptr, 1u);
@@ -121,7 +127,7 @@ int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int3
 	self->pending_mood = -1;
 	const int32_t middle = count / 2;
 	self->frame = middle;
-	rest_around(self, rest_frame(middle), static_cast<int32_t>(static_cast<uint32_t>(count) - 1));
+	ui::rest_around(self, ui::rest_frame(middle), static_cast<int32_t>(static_cast<uint32_t>(count) - 1));
 	self->forward_shown = 1;
 	self->reacting = 0;
 	self->hold = -1;
@@ -130,16 +136,17 @@ int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int3
 	return 0;
 }
 
-uint32_t leader_art_draw(LeaderArt* self, uint32_t since, Surface* surface) {
+uint32_t civ3::LeaderArt::draw(uint32_t since, Surface* surface) {
+	LeaderArt* self = this;
 	const uint32_t now = platform::timer::milliseconds();
-	leader_art_advance(self, static_cast<int32_t>(now - since));
+	self->advance(static_cast<int32_t>(now - since));
 	FlcPlayer* player = self->forward_shown ? &self->forward_player : &self->backward_player;
 	civ3::engine::sprite_draw(&player->sprite, surface, 0, 0, engine::window_palette());
 	return now;
 }
 
-int32_t leader_art_files(LeaderArt*, char** forward, char** backward, int32_t who,
-                         bool is_civilization, int32_t era) {
+int32_t civ3::LeaderArt::files(char** forward, char** backward, int32_t who,
+                               bool is_civilization, int32_t era) {
 	const auto names = [&](int32_t civilization, int32_t of_era) {
 		biq::Civilization* record = &the_scenario().civilizations[civilization];
 		(*forward) = record->forward_animations[of_era].ptr();
@@ -154,12 +161,14 @@ int32_t leader_art_files(LeaderArt*, char** forward, char** backward, int32_t wh
 	return 0;
 }
 
-int32_t leader_art_reset(LeaderArt* self) {
+int32_t civ3::LeaderArt::reset() {
+	LeaderArt* self = this;
 	self->elapsed = 0;
 	return 0;
 }
 
-int32_t leader_art_advance(LeaderArt* self, int32_t ms) {
+int32_t civ3::LeaderArt::advance(int32_t ms) {
+	LeaderArt* self = this;
 	self->elapsed = self->elapsed + static_cast<uint32_t>(ms);
 	const int32_t away = static_cast<int32_t>(static_cast<uint32_t>(self->target) - static_cast<uint32_t>(self->frame));
 	// The original's absolute value, which leaves INT_MIN as it is.
@@ -175,10 +184,10 @@ int32_t leader_art_advance(LeaderArt* self, int32_t ms) {
 			if (self->pending_mood >= 0) {
 				const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self->frame_count) - 1);
 				self->target =
-				    leader_art_rest_frame(self, frame_at(last, static_cast<int32_t>(100 - static_cast<uint32_t>(self->pending_mood))));
+				    self->rest_frame(ui::frame_at(last, static_cast<int32_t>(100 - static_cast<uint32_t>(self->pending_mood))));
 				self->pending_mood = -1;
-				leader_art_set_low(self, static_cast<int32_t>(static_cast<uint32_t>(self->target) - 5));
-				leader_art_set_high(self, static_cast<int32_t>(static_cast<uint32_t>(self->target) + 5));
+				self->set_low(static_cast<int32_t>(static_cast<uint32_t>(self->target) - 5));
+				self->set_high(static_cast<int32_t>(static_cast<uint32_t>(self->target) + 5));
 				self->pending_mood = -1;
 			}
 			self->hold = -1;
@@ -219,34 +228,36 @@ int32_t leader_art_advance(LeaderArt* self, int32_t ms) {
 	return 0;
 }
 
-void leader_art_set_mood(LeaderArt* self, int32_t mood) {
+void civ3::LeaderArt::set_mood(int32_t mood) {
+	LeaderArt* self = this;
 	const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self->frame_count) - 1);
-	const int32_t frame = rest_frame(frame_at(last, static_cast<int32_t>(100 - static_cast<uint32_t>(mood))));
+	const int32_t frame = ui::rest_frame(ui::frame_at(last, static_cast<int32_t>(100 - static_cast<uint32_t>(mood))));
 	self->pending_mood = -1;
-	rest_around(self, frame, last);
+	ui::rest_around(self, frame, last);
 }
 
-void leader_art_close(LeaderArt* self) {
+void civ3::LeaderArt::close() {
+	LeaderArt* self = this;
 	civ3::engine::flc_close(&self->forward);
 	civ3::engine::flc_close(&self->backward);
 }
 
-void leader_art_mood_up(LeaderArt* self) { react(self, -10, "leader_art_mood_up"); }
+void civ3::LeaderArt::mood_up() { ui::react(this, -10, "leader_art_mood_up"); }
 
-void leader_art_mood_down(LeaderArt* self) { react(self, 10, "leader_art_mood_down"); }
+void civ3::LeaderArt::mood_down() { ui::react(this, 10, "leader_art_mood_down"); }
 
-int32_t leader_art_rest_frame(LeaderArt*, int32_t frame) { return rest_frame(frame); }
+int32_t civ3::LeaderArt::rest_frame(int32_t frame) { return ui::rest_frame(frame); }
 
-void leader_art_set_low(LeaderArt* self, int32_t frame) {
+void civ3::LeaderArt::set_low(int32_t frame) {
+	LeaderArt* self = this;
 	self->low = frame < 0 ? 0 : frame;
 	if (self->high < self->low) self->high = self->low;
 }
 
-void leader_art_set_high(LeaderArt* self, int32_t frame) {
+void civ3::LeaderArt::set_high(int32_t frame) {
+	LeaderArt* self = this;
 	const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self->frame_count) - 1);
 	self->high = last < frame ? last : frame;
 	if (self->low > self->high) self->low = self->high;
 }
-
-} // namespace civ3::ui
 

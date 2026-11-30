@@ -30,21 +30,20 @@ CIV3_STRING(str_victory_movie_file, "Art\\Movies\\victory_movie.bik");
 } // namespace source_literals
 } // namespace
 
-namespace civ3::ui {
-
 // The screen is the main screen, which the retirement reaches through the
 // rules' interface.
-void main_screen_retire(MainScreen*) {
+void civ3::MainScreen::retire() {
 	civ3::GamePopup popup_storage{};
 	civ3::GamePopup* popup = &popup_storage;
 	civ3::ui::construct_game_popup(popup);
 	// The game popup's own slot, called explicitly.
 	popup->civ3::GamePopup::set_script_text(civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
-	if (popup_show(popup, 0, 0) != 0) victory::retire();
-	game_popup_destruct(popup);
+	if (popup->show(0, 0) != 0) victory::retire();
+	popup->GamePopup::destruct();
 }
 
-void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
+void civ3::MainScreen::victory_movie(uint8_t race) {
+	MainScreen* screen = this;
 	MoviePlayer playback{};
 	MoviePlayer* player = civ3::native_view<MoviePlayer>(playback);
 	civ3::FixedString<0x104> path{};
@@ -86,4 +85,3 @@ void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
 	civ3::engine::movie_player_destruct(player);
 }
 
-} // namespace civ3::ui

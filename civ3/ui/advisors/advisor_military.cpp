@@ -29,14 +29,20 @@ uint32_t text_length(const char* text) { return static_cast<uint32_t>(std::strle
 
 } // namespace
 
-void advisor_say_snippet(AdvisorWords* self, int32_t advisor, const char* snippet) {
+} // namespace civ3::ui
+
+void civ3::AdvisorWords::say_snippet(int32_t advisor, const char* snippet) {
+	AdvisorWords* self = this;
 	if (advisor == 6) return;
 	civ3::FixedString<0x100>& word = self->words[advisor];
 	word[0] = 0;
 	civ3::engine::process_text_snippet(snippet, word.ptr());
 }
 
-void military_advisor_lay_out_rows(MilitaryAdvisor* self) {
+namespace civ3::ui {
+
+void MilitaryAdvisor::lay_out_rows() {
+	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
 	for (uint32_t k = 0; k < 6; ++k) {
 		const int32_t y = 0x190 + 0x2d * static_cast<int32_t>(k);
@@ -59,7 +65,7 @@ void military_advisor_lay_out_rows(MilitaryAdvisor* self) {
 	edge(&screen->right_list_edge, 0x3cc);
 }
 
-bool military_unit_captured(MilitaryAdvisor*, int32_t p, Unit* unit) {
+bool MilitaryAdvisor::unit_captured(int32_t p, Unit* unit) {
 	return unit->owner == p && unit->race != player(p)->race;
 }
 
@@ -108,7 +114,7 @@ namespace {
 // A scroll bar's destructor inlined with both its buttons' called.
 void destruct_bar_calling(ScrollBar* bar) {
 	new (bar) civ3::ScrollBar;
-	civ3::ui::scroll_bar_reset(bar);
+	bar->reset_bar();
 	destruct_button(&bar->last);
 	destruct_button(&bar->first);
 	civ3::engine::form_destruct(bar);
@@ -118,7 +124,8 @@ void destruct_bar_calling(ScrollBar* bar) {
 
 // Its members' destructors, in the reverse of their construction, as the
 // original inlines them.
-void military_advisor_destruct(MilitaryAdvisor* self) {
+void MilitaryAdvisor::destruct() {
+	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
 	new (screen->form()) civ3::ui::MilitaryAdvisor;
 	destruct_scroll_bar(&screen->capture_bars[3]);
@@ -146,18 +153,20 @@ void military_advisor_destruct(MilitaryAdvisor* self) {
 	civ3::engine::form_destruct(screen->form());
 }
 
-int32_t military_advisor_kind(MilitaryAdvisor*) { return 2; }
+int32_t MilitaryAdvisor::kind() { return 2; }
 
-bool military_advisor_closing(MilitaryAdvisor* self) { return self->closing != 0; }
+uint32_t MilitaryAdvisor::frame_extent() { return closing != 0; }
 
-MilitaryAdvisor* military_advisor_delete(MilitaryAdvisor* self, int32_t flags) {
-	civ3::ui::military_advisor_destruct(self);
+void MilitaryAdvisor::delete_instance(uint32_t a0) {
+	MilitaryAdvisor* self = this;
+	int32_t flags = static_cast<int32_t>(a0);
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-MilitaryAdvisor* military_advisor_surface_delete(Surface* surface, int32_t flags) {
-	return military_advisor_delete(static_cast<MilitaryAdvisor*>(Form::from_surface(surface)), flags);
+void MilitaryAdvisor::delete_owned(uint32_t a0) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<MilitaryAdvisor*>(Form::from_surface(surface))->MilitaryAdvisor::delete_instance(a0);
 }
 
 } // namespace civ3::ui

@@ -742,7 +742,7 @@ void send_build_city(MpObject* self, Unit* unit) {
 	    !unit->confirm_war(territory_under(unit), true))
 		return;
 	if (unit->status & Unit::founding_sent) return;
-	if (!ask_city_name(&the_main_screen())) return;
+	if (!the_main_screen().ask_city_name()) return;
 	message->name.assign(snippet_state::entered_text()[0].view());
 	message->unit = unit->id;
 	message->x = unit->x;
@@ -822,7 +822,7 @@ void un_election(MpObject* self) {
 	message_make(&message->head, UnElectionMessage::kind, sizeof(UnElectionMessage), 0u, int32_t{to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message->candidates[p] = candidates[p];
 	send_to_all(self, &message->head);
-	ui::game_popup_destruct(popup);
+	popup->GamePopup::destruct();
 }
 
 void save_game(MpObject* self) {
@@ -874,7 +874,7 @@ void send_end_turn(MpObject* self) {
 	message->player = civ3::screen_player();
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 	self->end_turn_step = self->step;
-	if (game_type() == game_type_1) ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
+	if (game_type() == game_type_1) the_main_screen().select_unit(nullptr, 0u);
 }
 
 void send_production(MpObject* self, City* city, int32_t type, int32_t id) {
@@ -922,7 +922,7 @@ void send_battle(MpObject* self, Unit* unit, int32_t direction) {
 	default: break;
 	}
 	if (why)
-		ui::main_screen_map_message(&the_main_screen(), unit->x, unit->y, why, 0);
+		the_main_screen().map_message(unit->x, unit->y, why, 0);
 	BattleMessage message_storage{};
 	BattleMessage* message = make_message<BattleMessage>(message_storage);
 	message->player = civ3::screen_player();
@@ -1088,7 +1088,7 @@ void send_unit_command(MpObject* self, int32_t unit, uint32_t command) {
 		return;
 	}
 	if (command == upgrade_command &&
-	    !ui::main_screen_confirm_upgrade(&the_main_screen(), find_unit(&the_unit_list(), unit)))
+	    !the_main_screen().confirm_upgrade(find_unit(&the_unit_list(), unit)))
 		return;
 	const int32_t y = u->y, x = u->x;
 	UnitCommandMessage message_storage{};
@@ -1230,7 +1230,7 @@ void send_audience(MpObject* self, int32_t asker, int32_t asked) {
 	civ3::engine::text_param_string(1, name, -1, -1);
 	Popup* popup = static_cast<Popup*>(ui::get_popup_form());
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);
-	ui::popup_show(popup, 0, 0);
+	popup->show(0, 0);
 }
 
 } // namespace civ3::net

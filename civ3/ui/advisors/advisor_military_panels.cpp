@@ -50,10 +50,11 @@ void set_position(MilitaryAdvisor* self, int32_t id, uint32_t v) {
 
 } // namespace
 
-void military_advisor_scroll_tracked(MilitaryAdvisor* self, int32_t id, uint32_t v) { set_position(self, id, v); }
-void military_advisor_scroll_set(MilitaryAdvisor* self, int32_t id, uint32_t v) { set_position(self, id, v); }
+void MilitaryAdvisor::track_scroll(int32_t id, uint32_t v) { set_position(this, id, v); }
+void MilitaryAdvisor::set_scroll(int32_t id, uint32_t v) { set_position(this, id, v); }
 
-void military_advisor_draw_panel_headings(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw_panel_headings() {
+	MilitaryAdvisor* self = this;
 	Surface* surface = self->form();
 	DrawingFont* font = get_font(0xa);
 	const auto centered = [&](uint32_t x, uint32_t w) {
@@ -82,7 +83,8 @@ void military_advisor_draw_panel_headings(MilitaryAdvisor* self) {
 	centered(0x304, 0xa8);
 }
 
-void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw_taken_units() {
+	MilitaryAdvisor* self = this;
 	// The four palettes, where the original's frame has them.
 
 	MilitaryAdvisor* screen = self;
@@ -156,9 +158,9 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 		ScrollBar* bar = panel->bar;
 		if (panel->more) {
 			const int32_t range = panel->count - panel->shows;
-			civ3::ui::scroll_bar_set_range(bar, 0, range);
+			bar->set_range(0, range);
 			panel->range = range;
-			civ3::ui::scroll_bar_set_position(bar, panel->page);
+			bar->set_position(panel->page);
 			if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 		} else {
 			static_cast<Window*>(bar)->close();

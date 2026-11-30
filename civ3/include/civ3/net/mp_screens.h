@@ -46,11 +46,5 @@ void run_game(MpObject* self);
 // opponent's, or the tile its unit faces.
 bool check_current_combat(MpObject* self, int32_t x, int32_t y);
 
-// (0x004da070, main_screen_ask_city_name) The name of the screen player's
-// next city (players::next_city_name): in a network game taken as it is
-// into globals::entered_text, with true, else asked in the game's popup
-// (NEWCITY, at most 0x17 characters), true where the person accepts it.
-bool ask_city_name(MainScreen* self);
-
 } // namespace civ3::net
 

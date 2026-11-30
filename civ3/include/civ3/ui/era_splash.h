@@ -33,16 +33,17 @@ struct EraSplash : Form {
 	CIV3_FIELDS(next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close_button)
 
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;
+
+	// 0x00523080: show splash for era (1-based).
+	void show(int32_t era);
+	uint32_t on_key(int32_t character, int32_t key);
+	void command(int32_t id);
+	uint32_t tick();
+	uint32_t destruct();
 };
 
 namespace ui {
 
-// 0x00523080: show splash for era (1-based).
-void era_splash_show(EraSplash* self, int32_t era);
-void era_splash_draw(EraSplash* self);
-uint32_t era_splash_key(EraSplash* self, int32_t character, int32_t key);
-void era_splash_command(EraSplash* self, int32_t id);
-uint32_t era_splash_tick(EraSplash* self);
 // Its choices' callback; what it returns nothing reads but the list's
 // answer.
 uint32_t era_splash_answer(int32_t choice);
@@ -54,9 +55,5 @@ uint32_t era_splash_answer(int32_t choice);
 namespace civ3::ui {
 
 civ3::EraSplash* era_splash_construct(civ3::EraSplash* self);
-uint32_t era_splash_destruct(civ3::EraSplash* self);
-
-EraSplash* era_splash_delete(EraSplash* self, uint32_t flags);
-EraSplash* era_splash_delete_from_surface(Surface* surface, uint32_t flags);
 
 } // namespace civ3::ui

@@ -16,14 +16,13 @@ struct GameMenu : GamePopup {
 	uint32_t flags;
 	DrawingFont* fonts[3];
 	CIV3_FIELDS(screen, flags, fonts)
+
+	void destruct();
+	uint32_t on_key(uint32_t character, uint32_t key);
+	uint32_t show_map();
+	uint32_t show();
 };
 
 GamePopup* game_menu_construct(GamePopup* self);
-void game_menu_destruct(GamePopup* self);
-GamePopup* game_menu_delete(GamePopup* self, uint32_t flags);
-GamePopup* game_menu_part_delete(Surface* part, uint32_t flags);
-uint32_t game_menu_key(GameMenu* self, uint32_t character, uint32_t key);
-uint32_t game_menu_show_map(GameMenu* self);
-uint32_t game_menu_show(GameMenu* self);
 
 } // namespace civ3::ui

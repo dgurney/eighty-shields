@@ -118,7 +118,7 @@ h.load_save("saves/aztecs_captive_worker.SAV");
 
 CIV3_RULE_TEST("engine", "unit_ai_dispatch", "0x004611f0", test_sacrifice_wait);
 
-// city_read (0x004bbed0) takes the founding date of a saved game before
+// CityBase::read (0x004bbed0) takes the founding date of a saved game before
 // minor 4 from old_founding_year through year_to_turn (0x004bc380), where
 // the save has no DATE record (0x004bc351). load_game (0x005920e0) reads
 // such minors from major 0x11 on (0x005921ec), and below 0x11 sets 0
@@ -257,22 +257,22 @@ CIV3_RULE_TEST("engine", "flavors_read", "0x0052d2c0", test_flavor_counts);
 
 // The Histograph's ranking page shows its scroll bar (0x00545950, as in
 // the scenario group's victory_status_wheel case). A press held on its
-// down arrow starts the arrow's repeat at its delay (button_press, a
+// down arrow starts the arrow's repeat at its delay (Control::press, a
 // window timer); the first tick, event 1, restarts it at the repeat
-// interval through timer_set_method (0x0060b9ea in button_timer_event);
+// interval through timer_set_method (0x0060b9ea in Button::timer_event);
 // later ticks press the arrow again (slot 0x78).
 void test_scroll_arrow_repeat(Harness& h) {
 h.load_save("saves/middle_ages_histograph.SAV");
 	VictoryStatus* screen = &civ3::the_victory_status();
 	History* history = &civ3::the_history();
 	screen->game_over = 1;
-	ui::victory_status_set_up(screen, false);
+	screen->set_up(false);
 	h.require(history->first && history->last, "The saved game has a history range");
 	screen->range_from = history->first->turn;
 	screen->range_to = history->last->turn;
 	ui::window_open(screen, 0u);
-	ui::victory_status_key_down(screen, 's', 0x53);
-	ui::victory_status_draw(screen);
+	screen->on_key('s', 0x53);
+	screen->paint();
 	ScrollBar* bar = &screen->scroll_bar;
 	h.require(engine::window_shown(static_cast<Window*>(bar)), "The ranking scrollbar is shown");
 	Control* arrow = static_cast<Control*>(&bar->last);
@@ -283,13 +283,13 @@ h.load_save("saves/middle_ages_histograph.SAV");
 		    .add("timer_interval", timer->interval).add("thumb", bar->position)
 		    .add("top", screen->scroll);
 	};
-	ui::button_press(arrow, 0u, 0u);
+	arrow->press(0u, 0u);
 	h.check("button_press", "0x0060b400", "arrow_held", record());
-	ui::button_timer_event(arrow, 1u);
+	static_cast<civ3::Button*>(arrow)->timer_event(1u);
 	h.check("timer_set_method", "0x00620600", "first_tick_restarts_repeat", record());
-	ui::button_timer_event(arrow, 2u);
+	static_cast<civ3::Button*>(arrow)->timer_event(2u);
 	h.check("button_timer_event", "0x0060b900", "repeat_tick_presses_again", record());
-	ui::button_release(arrow, 0u, 0u);
+	arrow->button_up(0u, 0u);
 	h.check("button_release", "0x0060b530", "arrow_released", record());
 
 	screen->close();
@@ -338,10 +338,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString key("EDITORUNIT");
 	popup->set_script_text(script_path().ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
 	const ScratchString choice("Warrior");
-	ui::popup_add_choice(popup->choices(), choice.ptr(), 0);
-	ui::popup_set_position(popup, 200, 200);
+	popup->choices()->add_choice(choice.ptr(), 0);
+	popup->set_position(200, 200);
 	h.queue_input("mouse down 260 201; move 300 260; move 340 300; mouse up 340 300; key ESCAPE");
-	const int32_t result = ui::popup_show(popup, 0, 0);
+	const int32_t result = popup->show(0, 0);
 	Window* w = popup;
 	h.check("window_drag", "0x006094b0", "popup_frame_dragged",
 	        Record().add("result", result).add("left", w->left).add("top", w->top)
@@ -382,7 +382,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		r.add(prefix + "link", text_param_links()[0].text.view()).add(prefix + "target", text_param_links()[0].target);
 	};
 	h.queue_input("key ESCAPE");
-	ui::main_screen_wonder_started(screen, rival, wonder);
+	screen->wonder_started(rival, wonder);
 	Record shown;
 	shown.add("rival", rival).add("wonder", wonder).add("notice", gui->notice != 0)
 	    .add("notice_shown", gui->notice_shown).add("advisor", gui->notice_advisor)
@@ -394,7 +394,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const ScratchString other("Intervening");
 	engine::text_param_string(0u, other.ptr(), -1, -1);
 	engine::text_param_string(1u, other.ptr(), -1, -1);
-	ui::main_gui_click_players_panel(gui, 2, 760);
+	gui->click_players_panel(2, 760);
 	Record clicked;
 	clicked.add("notice", gui->notice != 0).add("notice_shown", gui->notice_shown);
 	texts(clicked, "text");

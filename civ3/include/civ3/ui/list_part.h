@@ -33,8 +33,6 @@ struct ListPartLiveDefaults {
 };
 
 namespace ui {
-// The name list's clear as the original inlines it (list_part.cpp).
-void name_list_clear_inline(NameList* rows);
 ListBoxBase* list_part_construct(ListBoxBase* self);
 void list_part_destruct(ListBoxBase* self);
 ListBoxBase* list_part_delete(ListBoxBase* self, uint8_t flags);

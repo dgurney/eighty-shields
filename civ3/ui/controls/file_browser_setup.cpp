@@ -103,15 +103,20 @@ FileBrowser* file_browser_construct(FileBrowser* self) {
 	return self;
 }
 
-void file_browser_close(FileBrowser* self) {
+} // namespace civ3::ui
+
+void civ3::FileBrowser::close() {
+	FileBrowser* self = this;
 	self->ok_button.reset();
 	self->cancel_button.reset();
-	civ3::ui::text_field_destroy(&self->field);
-	list_box_clear(&self->list);
-	clear_strings(self);
-	for (const Icon* icon : {&folder_icon, &file_icon, &up_icon}) civ3::engine::sprite_release(&icon->sprite());
+	self->field.clear_field();
+	self->list.clear();
+	ui::clear_strings(self);
+	for (const ui::Icon* icon : {&ui::folder_icon, &ui::file_icon, &ui::up_icon}) civ3::engine::sprite_release(&icon->sprite());
 	self->window = 0;
 }
+
+namespace civ3::ui {
 
 int32_t file_browser_load_icons() {
 	// The scratch surface jackal.pcx is read into, where the original's
@@ -138,42 +143,47 @@ int32_t file_browser_load_icons() {
 	return static_cast<int32_t>(result);
 }
 
-int32_t file_browser_add_extension(FileBrowser* self, const char* extension) {
+} // namespace civ3::ui
+
+int32_t civ3::FileBrowser::add_extension(const char* extension) {
+	FileBrowser* self = this;
 	if (self->extension_count == 4) return 1;
 	if (!extension) return 0x10;
 	char* const slot = self->extension(self->extension_count);
 	slot[0] = 0;
 	if (static_cast<uint32_t>(std::strlen(extension)) > FileBrowser::extension_size - 1) return 3;
-	append(slot, extension);
+	ui::append(slot, extension);
 	self->extension_count += 1;
 	return 0;
 }
 
-int32_t file_browser_set_start_folder(FileBrowser* self, const char* folder) {
+int32_t civ3::FileBrowser::set_start_folder(const char* folder) {
+	FileBrowser* self = this;
 	char* const to = self->start_folder.ptr();
 	if (!folder) {
 		to[0] = 0;
 		return 0;
 	}
-	if (static_cast<uint32_t>(std::strlen(folder)) > path_max) return 3;
+	if (static_cast<uint32_t>(std::strlen(folder)) > ui::path_max) return 3;
 	to[0] = 0;
-	append(to, folder);
+	ui::append(to, folder);
 	return 0;
 }
 
-int32_t file_browser_set_file(FileBrowser* self, const char* path) {
+int32_t civ3::FileBrowser::set_file(const char* path) {
+	FileBrowser* self = this;
 	civ3::FixedString<0x104> copy_storage{};
 	if (!path) {
 		self->file[0] = 0;
 		return 0;
 	}
-	if (static_cast<uint32_t>(std::strlen(path)) > path_max) return 3;
+	if (static_cast<uint32_t>(std::strlen(path)) > ui::path_max) return 3;
 	// The path's copy, cut at its last '\' (but its first byte), stays where
 	// the original's frame has it: its folder goes to the start folder's
 	// setter, whose call goes below it.
 	char* const copy = copy_storage.ptr();
 	copy[0] = 0;
-	append(copy, path);
+	ui::append(copy, path);
 	char* slash = copy + static_cast<int32_t>(std::strlen(copy));
 	while (slash != copy && slash[0] != '\\') slash -= 1;
 	char* name = copy, *folder = nullptr;
@@ -183,14 +193,15 @@ int32_t file_browser_set_file(FileBrowser* self, const char* path) {
 		folder = copy;
 	}
 	self->file[0] = 0;
-	append(self->file.ptr(), name);
+	ui::append(self->file.ptr(), name);
 	// A drive's folder ends with its '\' again.
-	if (folder && (folder + 1)[0] == ':') append(folder, ::civ3::source_literals::str_backslash.ptr());
-	file_browser_set_start_folder(self, static_cast<const char*>(folder));
+	if (folder && (folder + 1)[0] == ':') ui::append(folder, ::civ3::source_literals::str_backslash.ptr());
+	self->set_start_folder(static_cast<const char*>(folder));
 	return 0;
 }
 
-bool file_browser_hides(FileBrowser* self, const char* name) {
+bool civ3::FileBrowser::hides(const char* name) {
+	FileBrowser* self = this;
 	if (!self->extension_count) return false;
 	const size_t dot = cstr::view(name).rfind('.');
 	if (dot == std::string_view::npos) return true;
@@ -199,14 +210,16 @@ bool file_browser_hides(FileBrowser* self, const char* name) {
 	return true;
 }
 
-uint32_t file_browser_cancel(FileBrowser* self) {
+uint32_t civ3::FileBrowser::cancel_pressed() {
+	FileBrowser* self = this;
 	self->state = FileBrowser::cancelled;
 	return static_cast<::civ3::Window*>(self->window)->end_modal();
 }
 
-void file_browser_ok(FileBrowser* self, uint32_t) { file_browser_accept(self); }
-
-} // namespace civ3::ui
+void civ3::FileBrowser::ok_pressed(uint32_t) {
+	FileBrowser* self = this;
+	self->accept();
+}
 
 // The icons' static constructors, the exit callbacks they register and those
 // callbacks, which release each icon once.
@@ -272,7 +285,8 @@ void civ3::ui::file_window_row_icon(Form* form, int32_t kind, int32_t row, int32
 // 0x104 characters, its buttons with the popups' images, its list box in
 // its rectangle with the row icons, and its LISTBOX. 0x10 without a parent
 // or layout, a part's error, or 1 where the LISTBOX cannot be made.
-uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner, FileBrowserSettings* settings, uint32_t flags) {
+uint32_t civ3::FileBrowser::open(uint32_t, Window* owner, FileBrowserSettings* settings, uint32_t flags) {
+	FileBrowser* self = this;
 	// The scratch surface the original constructs (and nothing uses), where
 	// its frame has it; the calls go below it.
 	Surface surface_storage{};
@@ -285,7 +299,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 	Window* parent = owner;
 	FileBrowserSettings* layout = settings;
 	if (!layout || !parent) return done(0x10);
-	ui::file_browser_close(self);
+	self->close();
 	civ3::copy_forward(civ3::raw_bytes(&the_file_browser_settings()), civ3::raw_bytes(settings), sizeof(FileBrowserSettings));
 	self->window = parent;
 	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
@@ -301,12 +315,12 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 	};
 	TextField* field = &self->field;
 	const auto [fx, fy, fw, fh] = place(&self->field_rect);
-	ui::text_field_create(field, fx, fy, fw, fh, parent, 0);
-	ui::text_field_set_limit(field, 0x104);
+	field->create(fx, fy, fw, fh, parent, 0);
+	field->set_limit(0x104);
 	static_cast<Window*>(field)->open(0);
 	const auto button = [&](Button* button, int32_t id, UiRect* rect) {
 		const auto [x, y, w, h] = place(rect);
-		return static_cast<uint32_t>(ui::button_create(button, nullptr, id, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), parent, 0u));
+		return static_cast<uint32_t>(button->create_button(nullptr, id, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), parent, 0u));
 	};
 	const auto images = [&](Button* button, uint32_t first) {
 		for (uint32_t k = 0; k < 3; ++k)
@@ -317,12 +331,12 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 	const uint32_t error = button(&self->cancel_button, -2, &settings->cancel);
 	images(&self->cancel_button, 3);
 	if (error) return done(error);
-	ui::list_box_clear(&self->list);
+	self->list.clear();
 	if (const uint32_t e = ui::list_part_set_bounds_rect(self->list.base(), &self->list_rect, 0))
 		return done(e);
 	// The rows' text starts one and a half file icons in.
 	self->list.base()->text_indent = civ3::file_browser_file_icon().width * 3 / 2;
-	self->list.row_draw = &file_browser_row_icon;
+	self->list.row_draw = &ui::file_browser_row_icon;
 	// The original makes a hidden LISTBOX window here, which it only keeps
 	// (list_window) and destroys on closing; it fails only where that window
 	// cannot be made.

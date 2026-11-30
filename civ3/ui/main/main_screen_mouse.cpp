@@ -94,7 +94,7 @@ void select_tile(MainScreen* self, int32_t x, int32_t y) {
 	civ3::engine::timer_reset(&self->click_timer);
 	self->clicked_box_part = no_box;
 	self->clicked_city = 0;
-	civ3::ui::main_screen_center_on(self, x, y, 1, 0, 0);
+	self->center_on(x, y, 1, 0, 0);
 	int32_t id = -1;
 	if (the_map().in_bounds(x, y)) {
 		Tile* tile = tile_at_index(x, y);
@@ -105,7 +105,7 @@ void select_tile(MainScreen* self, int32_t x, int32_t y) {
 	Unit* top = find_unit(&the_unit_list(), id);
 	if (!top || top->owner != self->screen_player) return;
 	if (Unit* current{self->current_unit_holder.current_unit}; current && current->x == x && current->y == y) return;
-	Unit* unit = civ3::ui::main_screen_unit_at(self, x, y, nullptr);
+	Unit* unit = self->unit_at(x, y, nullptr);
 	if (unit) unit->select();
 }
 
@@ -124,7 +124,7 @@ void end_drag(MainScreen* self) {
 // go-to's command given where no mode is, the drag's end moved, and the
 // drag's sound.
 void drag_to(MainScreen* self, int32_t x, int32_t y) {
-	if (!self->mode) civ3::ui::main_screen_issue_command(self, command_go_to, nullptr);
+	if (!self->mode) self->issue_command(command_go_to, nullptr);
 	self->drag[2] = x;
 	self->drag[3] = y;
 	if (engine::feedback_on()) engine::feedback_play(::source_literals::str_consoledrag.ptr());
@@ -139,14 +139,17 @@ bool drag_from_on_map(MainScreen* self) {
 // where it showed one.
 void end_mode(MainScreen* self) {
 	const int32_t shown = map_range_shown();
-	civ3::ui::main_screen_set_mode(self, 0, static_cast<int32_t>(0xffffffff));
+	self->set_mode(0, static_cast<int32_t>(0xffffffff));
 	map_range_shown() = 0;
 	if (shown) static_cast<::civ3::Window*>(self)->refresh();
 }
 
 } // namespace
 
-void main_screen_left_released(MainScreen* self, int32_t sx, int32_t sy) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::on_left_released(int32_t sx, int32_t sy) {
+	MainScreen* self = this;
 	int32_t sx_slot_storage = sx;
 	int32_t sy_slot_storage = sy;
 	// The tile under the point, written in the arguments' slots as the
@@ -158,39 +161,40 @@ void main_screen_left_released(MainScreen* self, int32_t sx, int32_t sy) {
 	MainGui* gui = static_cast<MainGui*>(&self->main_gui);
 	if (gui->unknown_587) gui->unknown_587 = 0;
 	// A mode's command ended; a go-to's carried out on the tile.
-	const int32_t m = mode(self);
-	if (m) end_mode(self);
-	if (m != go_to && m != like_go_to) return;
+	const int32_t m = ui::mode(self);
+	if (m) ui::end_mode(self);
+	if (m != ui::go_to && m != ui::like_go_to) return;
 	self->left_held = 0;
 	civ3::engine::timer_reset(&self->hold_timer);
-	end_drag(self);
-	clear_drag(self);
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
+	ui::end_drag(self);
+	ui::clear_drag(self);
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
 	if (!self->current_unit_holder.current_unit) return;
 	civ3::the_animator().keep_cursor = 1;
-	if (static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(can_redraw))
+	if (static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(ui::can_redraw))
 		civ3::the_animator().map_redraw = 1;
-	civ3::ui::main_screen_perform_action(self, m, tx, ty);
+	self->perform_action(m, tx, ty);
 }
 
-void main_screen_left_down(MainScreen* self, int32_t sx, int32_t sy) {
+void civ3::MainScreen::left_down(int32_t sx, int32_t sy) {
+	MainScreen* self = this;
 	int32_t sx_slot_storage = sx;
 	int32_t sy_slot_storage = sy;
 
 	int32_t& tx = sx_slot_storage, &ty = sy_slot_storage;
-	if (input_off()) return;
+	if (ui::input_off()) return;
 	// The press that ends a double click does nothing else.
 	if (self->double_clicked) {
 		self->double_clicked = 0;
 		return;
 	}
 	if (self->mode) return;
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
 	if (!self->current_unit_holder.current_unit) return;
 	// Held on the tile, the selected unit's go-to can be dragged from it.
 	self->left_held = 1;
 	const int32_t x = tx, y = ty;
-	civ3::engine::timer_set_window(&self->hold_timer, &main_screen_hold_timer, self, pack(x, y), hold_wait, timer_mode);
+	civ3::engine::timer_set_window(&self->hold_timer, &ui::main_screen_hold_timer, self, ui::pack(x, y), ui::hold_wait, ui::timer_mode);
 	Unit* u(self->current_unit_holder.current_unit);
 	self->drag[0] = u->x;
 	self->drag[1] = u->y;
@@ -198,6 +202,8 @@ void main_screen_left_down(MainScreen* self, int32_t sx, int32_t sy) {
 	self->drag[2] = x;
 	self->dragging = 0;
 }
+
+namespace civ3::ui {
 
 uint32_t main_screen_hold_timer(Word timer_screen, Word timer_packed) {
 	MainScreen* screen = timer_screen.pointer<MainScreen>();
@@ -213,7 +219,7 @@ uint32_t main_screen_hold_timer(Word timer_screen, Word timer_packed) {
 	if (!self->left_held) return 0;
 	int32_t x, y;
 	unpack(packed, x, y);
-	civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tx, &ty);
+	self->tile_from_point(self->mouse_x, self->mouse_y, &tx, &ty);
 	if (tx != x || ty != y || !drag_from_on_map(self)) return 0;
 	drag_to(self, x, y);
 	return 0;
@@ -230,7 +236,10 @@ uint32_t main_screen_click_timer(Word timer_screen, Word timer_packed) {
 	return 0;
 }
 
-void main_screen_left_up(MainScreen* self, int32_t sx, int32_t sy) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::left_up(int32_t sx, int32_t sy) {
+	MainScreen* self = this;
 	int32_t sy_slot_storage = sy;
 	// The tile under the point, x below the frame and y in the argument's
 	// slot, as the original has them.
@@ -249,34 +258,35 @@ void main_screen_left_up(MainScreen* self, int32_t sx, int32_t sy) {
 	if (main_screen_input_disabled()) return;
 	self->left_held = 0;
 	civ3::engine::timer_reset(&self->hold_timer);
-	end_drag(self);
-	clear_drag(self);
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
+	ui::end_drag(self);
+	ui::clear_drag(self);
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
 	// A mode's command carried out on the tile.
-	const int32_t m = mode(self);
-	if (m) end_mode(self);
-	if (m == mode_5) return;
+	const int32_t m = ui::mode(self);
+	if (m) ui::end_mode(self);
+	if (m == ui::mode_5) return;
 	if (m) {
 		civ3::the_animator().keep_cursor = 1;
-		civ3::ui::main_screen_perform_action(self, m, tx, ty);
+		self->perform_action(m, tx, ty);
 		return;
 	}
 	// Else what the click came on: a city's box, else a city's tile, and the
 	// unit there; with neither, the tile selected now, else after the wait
 	// for a double click.
 	self->clicked_box_part = static_cast<int32_t>(
-		static_cast<uint32_t>(civ3::ui::main_screen_city_box_at(self, sx, sy, &self->clicked_city)));
+		static_cast<uint32_t>(self->city_box_at(sx, sy, &self->clicked_city)));
 	const int32_t x = tx, y = ty;
-	if (self->clicked_box_part == no_box) self->clicked_city = civ3::map::city_at(x, y);
-	self->clicked_unit = civ3::ui::main_screen_unit_at(self, x, y, nullptr);
-	if (!self->clicked_city && self->clicked_box_part == no_box) {
-		select_tile(self, x, y);
+	if (self->clicked_box_part == ui::no_box) self->clicked_city = civ3::map::city_at(x, y);
+	self->clicked_unit = self->unit_at(x, y, nullptr);
+	if (!self->clicked_city && self->clicked_box_part == ui::no_box) {
+		ui::select_tile(self, x, y);
 		return;
 	}
-	civ3::engine::timer_set_window(&self->click_timer, &main_screen_click_timer, self, pack(x, y), click_wait, timer_mode);
+	civ3::engine::timer_set_window(&self->click_timer, &ui::main_screen_click_timer, self, ui::pack(x, y), ui::click_wait, ui::timer_mode);
 }
 
-void main_screen_right_up(MainScreen* self, int32_t sx, int32_t sy) {
+void civ3::MainScreen::on_right_up(int32_t sx, int32_t sy) {
+	MainScreen* self = this;
 	int32_t sx_slot_storage = sx;
 	int32_t sy_slot_storage = sy;
 	// The tile under the point in the arguments' slots, and the mouse's tile
@@ -285,20 +295,20 @@ void main_screen_right_up(MainScreen* self, int32_t sx, int32_t sy) {
 	int32_t mx_storage{};
 	int32_t& tx = sx_slot_storage, &ty = sy_slot_storage, &mx = mx_storage, &my = sx_slot_storage;
 	last_zoom_city() = -1;
-	if (input_off()) return;
-	end_drag(self);
-	clear_drag(self);
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
-	if (mode(self)) {
+	if (ui::input_off()) return;
+	ui::end_drag(self);
+	ui::clear_drag(self);
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
+	if (ui::mode(self)) {
 		// A mode cancelled: the arrow back, and the mode's target and path
 		// worked out again for the mouse's tile where it is off the map.
 		const bool shown = map_range_shown() != 0;
 		if (self->mode)
-			civ3::ui::main_screen_mode_cursor(self, 0, cursor_hot_x()[0], cursor_hot_y()[0]);
+			self->mode_cursor(0, cursor_hot_x()[0], cursor_hot_y()[0]);
 		self->unknown_4ed4 = -1;
-		if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &mx, &my))) {
-			civ3::ui::main_screen_mode_target(self, mx, my);
-			if (self->mode && self->mode != no_cursor) civ3::ui::main_screen_mode_path(self);
+		if (static_cast<uint32_t>(self->tile_from_point(self->mouse_x, self->mouse_y, &mx, &my))) {
+			self->mode_target(mx, my);
+			if (self->mode && self->mode != ui::no_cursor) self->mode_path();
 		}
 		map_range_shown() = 0;
 		if (shown) static_cast<::civ3::Window*>(self)->refresh();
@@ -307,16 +317,17 @@ void main_screen_right_up(MainScreen* self, int32_t sx, int32_t sy) {
 	// A city's box's icons open their Civilopedia pages; elsewhere the tile's
 	// menu.
 	City* city{};
-	const int32_t part = civ3::ui::main_screen_city_box_at(self, sx, sy, &city);
-	if (part == no_box)
-		civ3::ui::main_screen_right_click_tile(self, tx, ty, sx, sy);
-	else if (part == box_embassies)
-		civ3::ui::civilopedia_open(&the_civilopedia(), ::civ3::source_literals::str_gcon_embassies.ptr(), 1);
-	else if (part == box_espionage)
-		civ3::ui::civilopedia_open(&the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
+	const int32_t part = self->city_box_at(sx, sy, &city);
+	if (part == ui::no_box)
+		self->right_click_tile(tx, ty, sx, sy);
+	else if (part == ui::box_embassies)
+		the_civilopedia().open_entry(::civ3::source_literals::str_gcon_embassies.ptr(), 1);
+	else if (part == ui::box_espionage)
+		the_civilopedia().open_entry(::civ3::source_literals::str_gcon_espionage.ptr(), 1);
 }
 
-void main_screen_mouse_move(MainScreen* self, int32_t sx, int32_t sy) {
+void civ3::MainScreen::move(int32_t sx, int32_t sy) {
+	MainScreen* self = this;
 	int32_t sx_slot_storage = sx;
 	int32_t sy_slot_storage = sy;
 	// The tile under the point in the arguments' slots, x in y's and y in
@@ -325,34 +336,35 @@ void main_screen_mouse_move(MainScreen* self, int32_t sx, int32_t sy) {
 	int32_t& tx = sy_slot_storage, &ty = sx_slot_storage;
 	self->mouse_x = sx;
 	self->mouse_y = sy;
-	if (input_off()) return;
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
+	if (ui::input_off()) return;
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
 	// A drag's go-to follows the mouse onto another tile.
-	if (drag_from_on_map(self)) {
+	if (ui::drag_from_on_map(self)) {
 		const int32_t x = tx, y = ty;
-		if (x != self->drag[2] || y != self->drag[3]) drag_to(self, x, y);
+		if (x != self->drag[2] || y != self->drag[3]) ui::drag_to(self, x, y);
 		return;
 	}
 	// Else the mode's target for the tile; where it has none the mode ends,
 	// and the target and path are worked out for the mouse's tile where it is
 	// off the map.
-	if (!civ3::ui::main_screen_mode_target(self, tx, ty)) {
+	if (!self->mode_target(tx, ty)) {
 		if (self->mode) {
 			self->mode = 0;
 			self->mode_5 = 0;
-			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(no_cursor));
+			civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(ui::no_cursor));
 			civ3::engine::cursor_update();
 		}
 		self->unknown_4ed4 = -1;
-		if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tx, &ty))) {
-			civ3::ui::main_screen_mode_target(self, tx, ty);
-			if (self->mode && self->mode != no_cursor) civ3::ui::main_screen_mode_path(self);
+		if (static_cast<uint32_t>(self->tile_from_point(self->mouse_x, self->mouse_y, &tx, &ty))) {
+			self->mode_target(tx, ty);
+			if (self->mode && self->mode != ui::no_cursor) self->mode_path();
 		}
 	}
 	static_cast<Window*>(&self->main_gui)->mouse_move(static_cast<uint32_t>(sx), static_cast<uint32_t>(sy));
 }
 
-void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy) {
+void civ3::MainScreen::double_click(int32_t sx, int32_t sy) {
+	MainScreen* self = this;
 	int32_t sx_slot_storage = sx;
 	int32_t sy_slot_storage = sy;
 
@@ -362,29 +374,29 @@ void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy) {
 		return;
 	}
 	if (main_screen_input_disabled()) return;
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
 	civ3::engine::timer_reset(&self->click_timer);
-	end_drag(self);
-	clear_drag(self);
+	ui::end_drag(self);
+	ui::clear_drag(self);
 	const int32_t screen = self->screen_player;
-	if (mode(self)) {
-		civ3::ui::main_screen_mode_reset(self);
-	} else if (self->clicked_box_part != no_box) {
+	if (ui::mode(self)) {
+		self->mode_reset();
+	} else if (self->clicked_box_part != ui::no_box) {
 		// A city's box: its espionage, but on its name.
-		if (self->clicked_box_part != box_name)
-			civ3::ui::espionage_screen_open(static_cast<civ3::ui::EspionageState*>(&the_espionage_screen()), static_cast<int32_t>(0xffffffff));
+		if (self->clicked_box_part != ui::box_name)
+			the_espionage_screen().open_on(static_cast<int32_t>(0xffffffff));
 	} else {
 		// The clicked city opened: the screen player's where it has explored
 		// the city's tile, another's only with the debug mode's show-all.
 		if (City* city{self->clicked_city}) {
 			bool open = false;
-			if (city->owner == screen || reveals_all()) {
-				if (reveals_all()) {
+			if (city->owner == screen || ui::reveals_all()) {
+				if (ui::reveals_all()) {
 					open = true;
 				} else {
 					Player* p = player(screen);
 					open = static_cast<uint8_t>(civ3::ui::player_has_explored_tile(p, static_cast<uint32_t>(int32_t{city->x}), int32_t{city->y})) ||
-					       reveals_all();
+					       ui::reveals_all();
 				}
 			}
 			if (open) city->zoom_to(0);
@@ -393,25 +405,29 @@ void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy) {
 		// sees its tile.
 		if (Unit* u{self->clicked_unit}; u && u->owner != screen) {
 			const int32_t x = u->x, y = u->y;
-			Tile* t0 = tile_at_index(x, y);
+			Tile* t0 = ui::tile_at_index(x, y);
 			const uint32_t a = t0->visible[0];
-			const uint32_t b = (tile_at_index(x, y))->visible[1];
-			const uint32_t d = (tile_at_index(x, y))->visible[2];
-			const uint32_t recon = (tile_at_index(x, y))->visible_by_recon;
+			const uint32_t b = (ui::tile_at_index(x, y))->visible[1];
+			const uint32_t d = (ui::tile_at_index(x, y))->visible[2];
+			const uint32_t recon = (ui::tile_at_index(x, y))->visible_by_recon;
 			const uint32_t id = static_cast<uint32_t>(player(screen)->id);
-			if (((recon | d) | b | a) & 1u << (id & 31) || reveals_all())
-				civ3::ui::main_screen_other_unit(self, static_cast<civ3::Unit*>(self->clicked_unit), 0);
+			if (((recon | d) | b | a) & 1u << (id & 31) || ui::reveals_all())
+				self->other_unit(static_cast<civ3::Unit*>(self->clicked_unit), 0);
 		}
 	}
-	self->clicked_box_part = no_box;
+	self->clicked_box_part = ui::no_box;
 	self->clicked_city = 0;
 	self->double_clicked = 1;
 }
+
+namespace civ3::ui {
 
 uint32_t player_has_explored_tile(Player* self, uint32_t x, int32_t y) {
 	Tile* tile = the_map().tile(static_cast<int32_t>(tile_index(int32_t(x & 0xffff), y)));
 	return (1u << (static_cast<uint32_t>(self->id) & 31) & tile->explored) != 0;
 }
+
+} // namespace civ3::ui
 
 // The part of a city's box under the screen's point (sx, sy) of the tile
 // it is on, and the city in `city`: for each city of the list in order, it
@@ -421,7 +437,8 @@ uint32_t player_has_explored_tile(Player* self, uint32_t x, int32_t y) {
 // where its HUD was drawn; the first icon found, else -1 and no city (none
 // for a point on no tile). The tile is locals 0x10 and 4 below the entry
 // esp, as the original's.
-int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, City** city) {
+int32_t civ3::MainScreen::city_box_at(int32_t sx, int32_t sy, City** city) {
+	MainScreen* self = this;
 	int32_t ty_storage{};
 	int32_t tx_storage{};
 	int32_t* const tx = &tx_storage, *ty = &ty_storage;
@@ -429,7 +446,7 @@ int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, City**
 		(*city) = nullptr;
 		return -1;
 	};
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, tx, ty))) return none();
+	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, tx, ty))) return none();
 	Map* map = &the_map();
 	IdList* cities = &the_city_list();
 	const int32_t x = (*tx);
@@ -464,6 +481,4 @@ int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, City**
 	}
 	return none();
 }
-
-} // namespace civ3::ui
 

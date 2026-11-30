@@ -104,48 +104,43 @@ struct DomesticAdvisor : Advisor {
 	            science_track, luxury_track, minus_art, plus_art, arrows, close_button,
 	            panel_highlighted, hovered_panel, hovered_row,
 	            sounded_row, keeps_art)
+
+	void init();
+	// 0x0051f280
+	void list_cities();
+	// 0x00522080, 0x00522260
+	void set_science(int32_t delta);
+	void set_luxury(int32_t delta);
+	// 0x00522890
+	void arrange();
+	// 0x00520c60
+	void draw_government();
+	void draw_cities();
+	void draw_income();
+	void draw_title();
+	void draw_icons();
+	void draw_sliders();
+	void left_up(int32_t x, int32_t y);
+	int32_t column_tip(int32_t x, int32_t y);
+	void press(int32_t x, int32_t y);
+	void release_drag(int32_t x, int32_t y);
+	void scrolled(int32_t which, int32_t position);
+	void help_at(int32_t x, int32_t y);
+	void header_click(int32_t x, int32_t y, bool shift);
+	void sort();
+	void wheel(int32_t delta, int32_t x, int32_t y);
+	void command(int32_t id);
+	bool city_advice();
+	bool happiness_advice();
+	void destruct();
+	// The screen made ready for a new game.
+	void reset_for_game();
 };
 // Original DomesticAdvisor.first_city = domestic::top_at.
 // Original DomesticAdvisor.city_ids = domestic::ids_at.
 
-void domestic_advisor_init(Form* self);
-int32_t domestic_advisor_key(Form* self, uint32_t character, int32_t key);
-void domestic_advisor_paint(Form* self);
-// 0x0051f280
-void domestic_advisor_list_cities(Form* self);
-// 0x00522080, 0x00522260
-void domestic_advisor_set_science(Form* self, int32_t delta);
-void domestic_advisor_set_luxury(Form* self, int32_t delta);
-// 0x00522890
-void domestic_advisor_arrange(Form* self);
-// 0x00520c60
-void domestic_advisor_draw_government(Form* self);
-void domestic_advisor_draw_cities(Form* self);
-void domestic_advisor_draw_income(Form* self);
-void domestic_advisor_draw_title(Form* self);
-void domestic_advisor_draw_icons(Form* self);
-void domestic_advisor_draw_sliders(Form* self);
-void domestic_advisor_left_up(Form* self, int32_t x, int32_t y);
-void domestic_advisor_right_up(Form* self, int32_t x, int32_t y);
-void domestic_advisor_mouse_move(Form* self, int32_t x, int32_t y);
-int32_t domestic_advisor_column_tip(Form* self, int32_t x, int32_t y);
-void domestic_advisor_press(Form* self, int32_t x, int32_t y);
-void domestic_advisor_release_drag(Form* self, int32_t x, int32_t y);
-void domestic_advisor_scrolled(Form* self, int32_t which, int32_t position);
-void domestic_advisor_help_at(Form* self, int32_t x, int32_t y);
-void domestic_advisor_header_click(Form* self, int32_t x, int32_t y, bool shift);
-void domestic_advisor_sort(Form* self);
-bool domestic_advisor_release(Form* self);
-void domestic_advisor_wheel(Form* self, int32_t delta, int32_t x, int32_t y);
-void domestic_advisor_command(Form* self, int32_t id);
 void city_draw_order_icon(City* city, Surface* surface, int32_t x, int32_t y);
-bool domestic_advisor_city_advice(Form* self);
-bool domestic_advisor_happiness_advice(Form* self);
-uint8_t domestic_advisor_keeps_art(Form* self);
 Form* domestic_advisor_construct(Form* self);
-void domestic_advisor_destruct(Form* self);
-Form* domestic_advisor_delete(Form* self, int32_t flags);
-Form* domestic_advisor_delete_from_surface(Surface* surface, int32_t flags);
 
 } // namespace civ3::ui
 

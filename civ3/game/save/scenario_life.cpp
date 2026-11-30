@@ -12,7 +12,7 @@
 // built so far; guest exceptions are never dispatched, so the frames and
 // their funclets are omitted. The
 // destructor inlines the RULE object's and the landmasses' list's
-// destructors: RULE's is called by its name (biq_rules_destruct), whose
+// destructors: RULE's is called by its name (biq::Rules::destruct), whose
 // writes are the same (the inlined copy's clamp_int(0, 0, 100) for the
 // array's size gives 0, so that it allocates nothing, as the call's does),
 // and GAME's (biq_game_setup_destruct), which is the inlined call of

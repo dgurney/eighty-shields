@@ -24,7 +24,7 @@ struct CitizenArt {
 	Vtable vtable() const { return class_vtable(); }
 	// (flags): the scalar deleting destructor.
 	virtual void delete_with(uint32_t flags);
-	FixedString<0x104> description_templates[5]; // citizen_art_load_texts, 0x004abb40
+	FixedString<0x104> description_templates[5]; // CitizenArt::load_texts, 0x004abb40
 	FixedString<0x104> unhappiness_reasons[9];
 	FixedString<0x104> heads_file;
 	FixedString<0x104> texts_file;
@@ -32,6 +32,14 @@ struct CitizenArt {
 	CIV3_FIELDS(vtable, description_templates, unhappiness_reasons, heads_file, texts_file, sprites)
 	static constexpr int32_t sprite_count = std::extent_v<decltype(CitizenArt::sprites)>;
 
+	void destruct();
+	// The citizens' heads (0x004ab900) and texts (0x004abb40), and both
+	// (0x004abc80), of globals::citizen_art.
+	void load_heads();
+	void load_texts();
+	void load();
+	// The head selector at 0x004abc90 indexes the same array as the loader.
+	Sprite* head_sprite(uint32_t era, uint32_t kind, uint32_t mood, uint32_t variant, int32_t culture);
 };
 // Original CitizenArt.description_templates = 4.
 
@@ -40,24 +48,6 @@ namespace ui {
 // The units' thirty-two palettes (0x00406540, of globals::unit_art): 0, or
 // 7 where one fails to read.
 int32_t unit_art_load_palettes(UnitArt* self);
-// The citizens' heads (0x004ab900) and texts (0x004abb40), and both
-// (0x004abc80), of globals::citizen_art.
-void citizen_art_load_heads(CitizenArt* self);
-void citizen_art_load_texts(CitizenArt* self);
-void citizen_art_load(CitizenArt* self);
-// The leaders' pictures of the main screen (0x004ec400, of
-// globals::main_screen, which it does not read).
-void main_screen_load_leaders(MainScreen* self);
-// The advisors' texts (0x0049cb60), their art (0x0049cca0) and both with
-// each screen's own (0x0049dc70).
-void advisors_load_texts(AdvisorsForm* self);
-void advisors_load(AdvisorsForm* self);
-void advisors_load_all(AdvisorsForm* self);
-// The diplomacy form's art and tables (0x00505550).
-void diplomacy_form_load_tables(DiplomacyForm* self);
-
-// The head selector at 0x004abc90 indexes the same array as the loader.
-Sprite* citizen_head_sprite(CitizenArt* self, uint32_t era, uint32_t kind, uint32_t mood, uint32_t variant, int32_t culture);
 
 } // namespace ui
 } // namespace civ3

@@ -96,19 +96,19 @@ int32_t spot_at(PlayerSetup* self, int32_t x, int32_t y) {
 void close_open_picker(PlayerSetup* screen) {
 	const int32_t open = screen->open_picker;
 	if (open == -1) return;
-	civ3::ui::picker_close(static_cast<civ3::Picker*>(&screen->pickers[open]));
-	civ3::ui::picker_reset(static_cast<civ3::Picker*>(&screen->pickers[screen->open_picker]));
+	static_cast<civ3::Picker*>(&screen->pickers[open])->close();
+	static_cast<civ3::Picker*>(&screen->pickers[screen->open_picker])->reset();
 	const int32_t k = screen->open_picker;
-	civ3::ui::picker_select(static_cast<civ3::Picker*>(&screen->pickers[k]), screen->civs[k]);
+	static_cast<civ3::Picker*>(&screen->pickers[k])->select(screen->civs[k]);
 	screen->open_picker = -1;
 }
 
 // A civilization's Civilopedia* page, the civilizations' where it is random.
 void show_civilization(int32_t civ) {
 	Civilopedia* pedia = &the_civilopedia();
-	const int32_t link = civ < civ3::the_scenario().civilization_count ? civilopedia_link(pedia, civ, pedia_civilization)
-	                                        : civilopedia_link(pedia, 1, pedia_civilizations);
-	civilopedia_show_entry(pedia, link, static_cast<uint8_t>(1));
+	const int32_t link = civ < civ3::the_scenario().civilization_count ? pedia->linked_entry(civ, pedia_civilization)
+	                                        : pedia->linked_entry(1, pedia_civilizations);
+	pedia->show_entry(link, static_cast<uint8_t>(1));
 }
 
 // The custom leader's names and gender cleared, its unknown_b4 set (as its
@@ -125,98 +125,106 @@ void clear_custom_leader(PlayerSetup* self) {
 }
 
 void select(PlayerSetup* self, int32_t k, int32_t civ) {
-	civ3::ui::picker_select(static_cast<civ3::Picker*>(&self->pickers[k]), civ);
+	static_cast<civ3::Picker*>(&self->pickers[k])->select(civ);
 }
 
 } // namespace
 
-void player_setup_mouse_move(PlayerSetup* self, int32_t x, int32_t y) {
+} // namespace civ3::ui
+
+void civ3::PlayerSetup::move(int32_t x, int32_t y) {
+	PlayerSetup* self = this;
 	const int32_t before = self->hovered;
-	const int32_t spot = spot_at(self, x, y);
+	const int32_t spot = ui::spot_at(self, x, y);
 	self->hovered = spot;
 	if (spot == 0xff) self->hovered = -1;
 	if (self->hovered == before) return;
 	if (self->hovered != -1 && civ3::engine::feedback_on())
 		civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
-	refresh(self);
+	ui::refresh(self);
 }
 
-void player_setup_left_up(PlayerSetup* self, int32_t x, int32_t y) {
-	self->hovered = spot_at(self, x, y);
-	close_open_picker(self);
+void civ3::PlayerSetup::left_up(int32_t x, int32_t y) {
+	PlayerSetup* self = this;
+	self->hovered = ui::spot_at(self, x, y);
+	ui::close_open_picker(self);
 	const int32_t spot = self->hovered, count = civ3::the_scenario().civilization_count;
-	const int32_t d = difficulty_count();
+	const int32_t d = ui::difficulty_count();
 	if (spot <= count) {
 		// A civilization: its leader shown (but for random), and the other
 		// players that had it made random but those the scenario fixes.
-		if (spot == self->civilization) return refresh(self);
-		sound(sound_choice);
-		if (!has_human_leader() ||
+		if (spot == self->civilization) return ui::refresh(self);
+		ui::sound(ui::sound_choice);
+		if (!ui::has_human_leader() ||
 		    !civ3::the_scenario().leaders[civ3::the_scenario().first_human_player].custom_civ_data)
-			clear_custom_leader(self);
+			ui::clear_custom_leader(self);
 		const int32_t before = self->civilization;
 		self->civilization = self->hovered;
-		if (self->civilization >= civ3::the_scenario().civilization_count) return refresh(self);
+		if (self->civilization >= civ3::the_scenario().civilization_count) return ui::refresh(self);
 		if (self->civilization != before) {
 			self->leader_time = platform::timer::milliseconds();
-			leader_art_load(&self->leader, self->civilization, true, ::civ3::player_setup_leader_era());
-			leader_art_reset(&self->leader);
-			leader_art_set_mood(&self->leader, ::civ3::player_setup_leader_mood());
+			self->leader.load(self->civilization, true, ::civ3::player_setup_leader_era());
+			self->leader.reset();
+			self->leader.set_mood(::civ3::player_setup_leader_mood());
 		}
 		int32_t fixed = 0;
-		for (int32_t k = 0; k < players(); ++k)
-			if (has_human_leader() && (self->fixed_players & civ3::bit(k))) ++fixed;
-		if (fixed >= players()) return refresh(self);
-		for (int32_t k = 0; k < players(); ++k) {
+		for (int32_t k = 0; k < ui::players(); ++k)
+			if (ui::has_human_leader() && (self->fixed_players & civ3::bit(k))) ++fixed;
+		if (fixed >= ui::players()) return ui::refresh(self);
+		for (int32_t k = 0; k < ui::players(); ++k) {
 			const int32_t civ = self->civilization;
 			if (civ == civ3::the_scenario().civilization_count || civ == 0 || self->civs[k] != civ) continue;
 			self->civs[k] = civ3::the_scenario().civilization_count;
-			select(self, k, civ3::the_scenario().civilization_count);
+			ui::select(self, k, civ3::the_scenario().civilization_count);
 		}
 	} else if (spot == count + 1) {
-		player_setup_name_leader(self);
-		sound(sound_choice);
+		self->name_leader();
+		ui::sound(ui::sound_choice);
 	} else if (spot < d + count + 2) {
-		sound(sound_choice);
+		ui::sound(ui::sound_choice);
 		self->difficulty = self->hovered - civ3::the_scenario().civilization_count - 2;
 	} else if (spot < d + count + 0x14) {
 		// A rule's check box, its bit toggled.
-		sound(sound_rule);
-		const int32_t k = self->hovered - difficulty_count() - civ3::the_scenario().civilization_count - 2;
+		ui::sound(ui::sound_rule);
+		const int32_t k = self->hovered - ui::difficulty_count() - civ3::the_scenario().civilization_count - 2;
 		const uint32_t rule = static_cast<uint32_t>(::civ3::source_literals::player_setup_rule_bits.get()[k]);
 		self->rules = (self->rules & rule) ? self->rules & ~rule : self->rules | rule;
 		self->hovered = -1;
 	} else if (spot == d + count + 0x14) {
-		sound(sound_choice);
-		self->rules = player_setup_all_rules();
+		ui::sound(ui::sound_choice);
+		self->rules = ui::player_setup_all_rules();
 	} else if (spot == d + count + 0x15) {
 		// All random: every other player but those the scenario fixes.
-		for (int32_t k = 0; k < players(); ++k) {
-			if (has_human_leader() && (self->fixed_players & civ3::bit(k))) continue;
+		for (int32_t k = 0; k < ui::players(); ++k) {
+			if (ui::has_human_leader() && (self->fixed_players & civ3::bit(k))) continue;
 			self->civs[k] = civ3::the_scenario().civilization_count;
-			select(self, k, civ3::the_scenario().civilization_count);
+			ui::select(self, k, civ3::the_scenario().civilization_count);
 		}
 	} else if (spot < d + count + 0x1b) {
-		sound(sound_choice);
-		self->aggression = self->hovered - difficulty_count() - civ3::the_scenario().civilization_count - 0x16;
+		ui::sound(ui::sound_choice);
+		self->aggression = self->hovered - ui::difficulty_count() - civ3::the_scenario().civilization_count - 0x16;
 	} else {
 		self->hovered = -1;
 	}
-	refresh(self);
+	ui::refresh(self);
 }
 
-void player_setup_right_up(PlayerSetup* self, int32_t x, int32_t y) {
-	self->hovered = spot_at(self, x, y);
-	close_open_picker(self);
+void civ3::PlayerSetup::right_click(int32_t x, int32_t y) {
+	PlayerSetup* self = this;
+	self->hovered = ui::spot_at(self, x, y);
+	ui::close_open_picker(self);
 	const int32_t spot = self->hovered;
-	if (spot <= civ3::the_scenario().civilization_count) show_civilization(spot);
+	if (spot <= civ3::the_scenario().civilization_count) ui::show_civilization(spot);
 }
 
-uint32_t player_setup_key_down(PlayerSetup* self, int32_t, int32_t key) {
-	if (key == key_return) finish(self, 0, sound_accept);
-	else if (key == key_escape) finish(self, -1, sound_cancel);
+uint32_t civ3::PlayerSetup::on_key(int32_t, int32_t key) {
+	PlayerSetup* self = this;
+	if (key == ui::key_return) ui::finish(self, 0, ui::sound_accept);
+	else if (key == ui::key_escape) ui::finish(self, -1, ui::sound_cancel);
 	return 1;
 }
+
+namespace civ3::ui {
 
 namespace {
 
@@ -259,7 +267,7 @@ void limits(PlayerSetup* self) {
 		const char* const key = defaults() ? ::source_literals::str_end_game_limits.ptr() : ::source_literals::str_end_game_limits_scenario.ptr();
 		form->set_script_text(civ3::script_path().ptr(), key, -1, 0, Popup::cancel, 0);
 		form->preset = choice;
-		const int32_t picked = civ3::ui::popup_show(form, 0, 0);
+		const int32_t picked = form->show(0, 0);
 		if (!defaults() || static_cast<uint32_t>(picked) > 0xd) break;
 		const Limit& limit = table[picked];
 		limit_key_at.assign(cstr::view(limit.key));
@@ -269,40 +277,44 @@ void limits(PlayerSetup* self) {
 		choice = picked;
 		civ3::temp_str()[0] = 0;
 		crt::write_decimal(civ3::temp_str().ptr(), v);
-		civ3::ui::text_field_group_add(entry->choices_storage.text_fields(), limit_label_at.ptr(), civ3::temp_str().ptr(), 0x14);
-		if (static_cast<uint32_t>(civ3::ui::popup_show(static_cast<civ3::Popup*>(entry), 0, 0)) != 0) continue;
+		entry->choices_storage.text_fields()->add(limit_label_at.ptr(), civ3::temp_str().ptr(), 0x14);
+		if (static_cast<uint32_t>(static_cast<civ3::Popup*>(entry)->show(0, 0)) != 0) continue;
 		const int32_t n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
 		if (n == 0 ? snippet_state::entered_text()[0].view() != std::string_view(::civ3::source_literals::str_zero.get()) : n < 0) continue;
 		v = n;
 		if (n < limit.least) v = limit.least;
 		else if (n > limit.most) v = limit.most;
 	}
-	game_popup_destruct(entry);
+	entry->GamePopup::destruct();
 }
 
 } // namespace
 
-void player_setup_command(PlayerSetup* self, int32_t id) {
+} // namespace civ3::ui
+
+void civ3::PlayerSetup::command(int32_t id) {
+	PlayerSetup* self = this;
 	switch (id) {
 	case -1:
-		finish(self, -1, sound_cancel);
+		ui::finish(self, -1, ui::sound_cancel);
 		break;
 	case 0:
-		finish(self, 0, sound_accept);
+		ui::finish(self, 0, ui::sound_accept);
 		break;
 	case 1:
-		show_civilization(self->civilization);
-		sound(sound_pedia);
+		ui::show_civilization(self->civilization);
+		ui::sound(ui::sound_pedia);
 		break;
 	case 2:
-		limits(self);
+		ui::limits(self);
 		break;
 	default:
 		break;
 	}
 }
 
-void player_setup_name_leader(PlayerSetup* self) {
+void civ3::PlayerSetup::name_leader() {
+	PlayerSetup* self = this;
 	// The five names' texts, which the popup's fields start from.
 	civ3::FixedString<32> name_at{};
 	civ3::FixedString<24> title_at{};
@@ -312,8 +324,8 @@ void player_setup_name_leader(PlayerSetup* self) {
 	Popup* popup = static_cast<Popup*>(civ3::ui::get_popup_form());
 	const int32_t count = civ3::the_scenario().civilization_count;
 	civ3::engine::sprite_draw(&self->custom_leader_buttons[2], self, 0x1a0, 0x11b, nullptr);
-	player_setup_draw_leader_title(self, count);
-	sound(sound_pedia);
+	self->draw_leader_title(count);
+	ui::sound(ui::sound_pedia);
 	CustomLeader* l = &self->custom_leader;
 	int32_t gender;
 	for (;;) {
@@ -321,7 +333,7 @@ void player_setup_name_leader(PlayerSetup* self) {
 		// Each name the custom leader's, else (but for random) the civilization's.
 		if (self->civilization != civ3::the_scenario().civilization_count) {
 			const auto name = [&](auto& into, char* own, auto default_name) {
-				const char* const text = empty(own) ? default_name(record(self->civilization)) : own;
+				const char* const text = ui::empty(own) ? default_name(ui::record(self->civilization)) : own;
 				into.assign(cstr::view(text));
 			};
 			name(adjective_at, l->adjective.ptr(), [&](biq::Civilization* civ) { return civ->get_adjective(); });
@@ -329,8 +341,8 @@ void player_setup_name_leader(PlayerSetup* self) {
 			name(name_at, l->leader_name.ptr(), [&](biq::Civilization* civ) { return civ->get_leader_name_text(); });
 			name(noun_at, l->noun.ptr(), [&](biq::Civilization* civ) { return civ->get_noun(); });
 			name(title_at, l->leader_title.ptr(), [&](biq::Civilization* civ) { return civ->get_leader_title_text(); });
-			gender = !empty(l->leader_name.ptr()) ? l->gender
-			                                         : record(self->civilization)->leader_gender;
+			gender = !ui::empty(l->leader_name.ptr()) ? l->gender
+			                                         : ui::record(self->civilization)->leader_gender;
 		} else {
 			adjective_at.assign(l->adjective.view());
 			formal_at.assign(l->formal_name.view());
@@ -340,17 +352,17 @@ void player_setup_name_leader(PlayerSetup* self) {
 			gender = l->gender;
 		}
 		const auto field = [&](uint32_t label_at, const char* text, uint32_t size) {
-			civ3::ui::text_field_group_add(popup->choices_storage.text_fields(), civ3::labels::get(label_at), text, size);
+			popup->choices_storage.text_fields()->add(civ3::labels::get(label_at), text, size);
 		};
 		field(0x388, name_at.ptr(), 0x14);
 		field(0x38c, formal_at.ptr(), 0x14);
 		field(0x390, noun_at.ptr(), 0x14);
 		field(0x394, adjective_at.ptr(), 0xf);
 		field(0x3ec, title_at.ptr(), 0x17);
-		if (civ3::ui::popup_show(popup, 0, 0) < 0) return;
+		if (popup->show(0, 0) < 0) return;
 		// [guess] The script's reset button, which clears the names and asks again.
 		if (popup->unknown_1fd8 == 0) break;
-		clear_custom_leader(self);
+		ui::clear_custom_leader(self);
 	}
 	// The names the player changed taken; a new leader's name asks for its
 	// gender too.
@@ -367,27 +379,28 @@ void player_setup_name_leader(PlayerSetup* self) {
 	if (!renamed) return;
 	civ3::engine::text_param_string(0, l->leader_name.ptr(), -1, -1);
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_customgender.ptr(), -1, 0, 0, 0);
-	civ3::ui::popup_add_choice(popup->choices(), civ3::labels::get(0x41c), 0);
-	civ3::ui::popup_add_choice(popup->choices(), civ3::labels::get(0x420), 1);
+	popup->choices()->add_choice(civ3::labels::get(0x41c), 0);
+	popup->choices()->add_choice(civ3::labels::get(0x420), 1);
 	popup->preset = gender;
-	l->gender = civ3::ui::popup_show(popup, 0, 0);
+	l->gender = popup->show(0, 0);
 }
 
-void player_setup_picker_open(PlayerSetupPicker* self) {
+void civ3::PlayerSetupPicker::open_picker() {
+	PlayerSetupPicker* self = this;
 	PlayerSetup* screen(self->screen);
 	const int32_t count = civ3::the_scenario().civilization_count;
 	// The civilizations taken: the player's and the other players'.
 	uint32_t taken = screen->civilization >= 0 && screen->civilization != count ? civ3::bit(screen->civilization) : 0;
-	for (int32_t k = 0; k < players(); ++k) taken |= civ3::bit(screen->civs[k]);
+	for (int32_t k = 0; k < ui::players(); ++k) taken |= civ3::bit(screen->civs[k]);
 	// Its list emptied.
 	ListBox* drop = self->drop()->box();
-	civ3::ui::name_list_clear(&drop->base()->rows);
+	drop->base()->rows.clear_names();
 	drop->base()->selected = 0;
 	drop->top = 0;
 	drop->lines = 0;
 	const auto own = [&] { return int32_t{screen->civs[self->player]}; };
-	const auto add = [&](const char* text, int32_t id) { civ3::ui::picker_add(self, text, id); };
-	const auto civ_name = [&](int32_t civ) { return record(civ)->get_name(); };
+	const auto add = [&](const char* text, int32_t id) { self->add(text, id); };
+	const auto civ_name = [&](int32_t civ) { return ui::record(civ)->get_name(); };
 	// Its own first (none, random or a civilization), then none, random and
 	// each civilization that no one has and is playable, but its own.
 	{
@@ -412,32 +425,31 @@ void player_setup_picker_open(PlayerSetupPicker* self) {
 	const int32_t first = field_height();
 	const int32_t most = field_height() + 0x156;
 	const int32_t height = lines + first < most ? field_height() + lines : field_height() + 0x156;
-	civ3::ui::picker_create(self, self->x, self->y, self->width, static_cast<uint32_t>(height), static_cast<civ3::Window*>(screen), 0);
+	self->create(self->x, self->y, self->width, static_cast<uint32_t>(height), static_cast<civ3::Window*>(screen), 0);
 	ListBoxBase* font_list = self->drop()->box()->base();
 	DrawingFont* list_font = civ3::ui::font_get(0xe, 0);
 	ui::list_part_set_fonts(font_list, list_font, nullptr, nullptr);
 	Surface* font_surface = &self->field;
 	DrawingFont* main_font = civ3::ui::font_get(0xe, 0);
 	engine::surface_set_font(font_surface, main_font, nullptr, nullptr, nullptr);
-	close_open_picker(screen);
+	ui::close_open_picker(screen);
 	screen->open_picker = self->player;
-	civ3::ui::picker_open(static_cast<civ3::Picker*>(self));
-	civ3::ui::picker_reset(static_cast<civ3::Picker*>(self));
-	civ3::ui::picker_select(static_cast<civ3::Picker*>(self), own());
-	sound(sound_picker);
+	static_cast<civ3::Picker*>(self)->open_list();
+	static_cast<civ3::Picker*>(self)->reset();
+	static_cast<civ3::Picker*>(self)->select(own());
+	ui::sound(ui::sound_picker);
 }
 
-void player_setup_picker_chosen(PlayerSetupPicker* self) {
+void civ3::PlayerSetupPicker::choice_changed() {
+	PlayerSetupPicker* self = this;
 	PlayerSetup* screen(self->screen);
 	int32_t& civ = screen->civs[self->player];
 	const int32_t chosen = self->chosen;
 	if (chosen != civ && chosen != -1) {
 		civ = chosen;
-		refresh(static_cast<PlayerSetup*>(self->screen));
+		ui::refresh(static_cast<PlayerSetup*>(self->screen));
 	}
-	sound(sound_choice);
-	civ3::ui::picker_reset(static_cast<civ3::Picker*>(self));
+	ui::sound(ui::sound_choice);
+	static_cast<civ3::Picker*>(self)->reset();
 }
-
-} // namespace civ3::ui
 

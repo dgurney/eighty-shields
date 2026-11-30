@@ -61,25 +61,30 @@ RadioList* radio_list_construct(RadioList* self, uint32_t most_derived) {
 	return self;
 }
 
-uint32_t radio_list_reset(RadioList* self) {
-	reset_fields(self);
-	list_part_reset(self->base());
+} // namespace civ3::ui
+
+uint32_t civ3::RadioList::reset_list() {
+	RadioList* self = this;
+	ui::reset_fields(self);
+	ui::list_part_reset(self->base());
 	return engine::form_reset(self->window());
 }
+
+namespace civ3::ui {
 
 // The list part's attach (slot 4; 0x0061c910): measure the rows, then
 // create the window. Return 3 without a parent or pass through either error.
 uint32_t radio_list_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
 	RadioList* self = RadioList::from_part(part);
-	if (const uint32_t error = radio_list_measure(self)) return error;
+	if (const uint32_t error = self->measure()) return error;
 	return make_window(self->base(), self->window(), parent, x, y, flags);
 }
 
 uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
 	CheckBox* self = CheckBox::from_part(part);
-	check_box_measure(self);
+	self->measure();
 	if (const uint32_t error = make_window(self->base(), self->window(), parent, x, y, flags)) return error;
 	ListBoxBase* base = self->base();
 	Surface* surface = self->window();
@@ -117,7 +122,7 @@ uint32_t radio_list_forget_hover(Form* form, int32_t, int32_t) {
 
 void radio_list_destruct(Form* form) {
 	RadioList* self = RadioList::from_form(form);
-	radio_list_reset(self);
+	self->reset_list();
 }
 
 } // namespace civ3::ui

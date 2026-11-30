@@ -43,7 +43,7 @@ int32_t& they_have_not_accepted() { return the_mp_object().they_have_not_accepte
 
 // The meeting over: the screen left where it is open, both marks set.
 void end_meeting(MpObject* self) {
-	if (diplomacy_open()) ui::diplomacy_form_leave(&the_diplomacy_form(), uint8_t{0});
+	if (diplomacy_open()) the_diplomacy_form().leave(uint8_t{0});
 	self->in_audience = 0;
 	we_have_not_accepted() = 1;
 	they_have_not_accepted() = 1;
@@ -163,7 +163,7 @@ void receive_espionage(MpObject* self, EspionageMessage* message) {
 	if (screen->restart) {
 		screen->restart = 0;
 		if (screens_free(self, false, true)) {
-			ui::espionage_screen_open(screen, screen->selected);
+			screen->open_on(screen->selected);
 			return;
 		}
 	}
@@ -184,17 +184,17 @@ void receive_accept_deal(MpObject* self, AcceptDealMessage* message) {
 			// Both have accepted: the lower of the two players sends the
 			// deal.
 			DiplomacyForm* form = &the_diplomacy_form();
-			if (screen < form->other) ui::diplomacy_form_send_deal(form);
+			if (screen < form->other) form->send_deal();
 			we_have_not_accepted() = 1;
 			they_have_not_accepted() = 1;
 			civ3::temp_str()[0] = 0;
 			char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
 			civ3::temp_str().append(text);
-			ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(civ3::temp_str().ptr()), -1, -1);
+			civ3::the_main_gui().log_add(static_cast<const char*>(civ3::temp_str().ptr()), -1, -1);
 			end_meeting(self);
 		}
 	}
-	if (diplomacy_open()) ui::diplomacy_form_draw(&the_diplomacy_form());
+	if (diplomacy_open()) the_diplomacy_form().paint();
 }
 
 void receive_offer(MpObject*, OfferMessage* message) {
@@ -202,11 +202,11 @@ void receive_offer(MpObject*, OfferMessage* message) {
 	DiplomacyForm* form = &the_diplomacy_form();
 	switch (message->change) {
 	case OfferMessage::put:
-		ui::diplomacy_form_receive_put(form, message->player, message->category, message->sub, message->amount);
+		form->receive_put(message->player, message->category, message->sub, message->amount);
 		break;
-	case OfferMessage::clear: ui::diplomacy_form_receive_clear(form, message->player); break;
+	case OfferMessage::clear: form->receive_clear(message->player); break;
 	default:
-		ui::diplomacy_form_receive_withdraw(form, message->player, message->category, message->sub, message->amount, message->index);
+		form->receive_withdraw(message->player, message->category, message->sub, message->amount, message->index);
 		break;
 	}
 	they_have_not_accepted() = 1;
@@ -230,7 +230,7 @@ void receive_deal(MpObject*, DealMessage* message) {
 }
 
 void receive_clear_deal(MpObject*, MessageHead*) {
-	if (diplomacy_open()) ui::diplomacy_form_clear_deal(&the_diplomacy_form());
+	if (diplomacy_open()) the_diplomacy_form().clear_deal();
 }
 
 void player_carry_out_espionage(Player* self, int32_t chance, int32_t city, int32_t unknown_34, int32_t cost, int32_t mission, int32_t agent) {

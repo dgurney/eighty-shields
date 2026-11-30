@@ -42,9 +42,8 @@ CIV3_STRING(str_advice_deal_weak_reject, "DIPLOADVICETRADE_DEAL_WEAKREJECT");
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
-namespace civ3::ui {
-
-void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>& section) {
+void civ3::DiplomacyForm::print_section(const FixedString<0x100>& section) {
+	DiplomacyForm* self = this;
 
 	char* line_at_storage{};
 	char*& line_at = line_at_storage;
@@ -116,7 +115,8 @@ void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>&
 	}
 }
 
-void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t arg) {
+void civ3::DiplomacyForm::print_message(int32_t message, int32_t arg) {
+	DiplomacyForm* self = this;
 	// The name of the script's section, made where the original's frame
 	// has it; the calls go below it.
 	civ3::FixedString<0x100> section{};
@@ -127,7 +127,7 @@ void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t 
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.
 	const auto leader = [&] { param(player(self->other)->leader_name()); };
-	const auto offers = [&](TripleList* list) { civ3::ui::diplomacy_form_param_offers(self, 0, list, 0); };
+	const auto offers = [&](TripleList* list) { self->param_offers(0, list, 0); };
 	const auto theirs = [&] () -> civ3::TripleList* { return &self->their_offers[self->other]; };
 	const auto ours = [&] () -> civ3::TripleList* { return &self->our_offers[self->other]; };
 	switch (message) {
@@ -167,11 +167,12 @@ void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t 
 	case 0x4d: leader(), name("USEREXIT"); break;
 	default: break;
 	}
-	diplomacy_form_print_section(self, section);
+	self->print_section(section);
 }
 
-void diplomacy_form_ai_answer(DiplomacyForm* self) {
-	// The script's line parse position and advisors_evaluate's two results,
+void civ3::DiplomacyForm::ai_answer() {
+	DiplomacyForm* self = this;
+	// The script's line parse position and AdvisorsForm::evaluate's two results,
 	// where the original's frame has them; the calls go below it.
 
 	char* line_at_storage{};
@@ -186,17 +187,18 @@ void diplomacy_form_ai_answer(DiplomacyForm* self) {
 	const int32_t answer = player(self->other)->consider_trade(ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
 	char* const into = words->trade_word.ptr();
 	switch (answer) {
-	case 0x24: advisor_say_script(::source_literals::str_advice_deal_accept.ptr(), into, &line_at, &other_at, &value_at); break;
-	case 0x25: advisor_say_script(::source_literals::str_advice_deal_weak_reject.ptr(), into, &line_at, &other_at, &value_at); break;
-	case 0x26: advisor_say_script(::source_literals::str_advice_deal_neutral_reject.ptr(), into, &line_at, &other_at, &value_at); break;
-	case 0x27: advisor_say_script(::source_literals::str_advice_deal_strong_reject.ptr(), into, &line_at, &other_at, &value_at); break;
-	default: advisor_say_skipping(self, ::source_literals::str_advice_deal_total_reject.ptr(), into); break;
+	case 0x24: ui::advisor_say_script(::source_literals::str_advice_deal_accept.ptr(), into, &line_at, &other_at, &value_at); break;
+	case 0x25: ui::advisor_say_script(::source_literals::str_advice_deal_weak_reject.ptr(), into, &line_at, &other_at, &value_at); break;
+	case 0x26: ui::advisor_say_script(::source_literals::str_advice_deal_neutral_reject.ptr(), into, &line_at, &other_at, &value_at); break;
+	case 0x27: ui::advisor_say_script(::source_literals::str_advice_deal_strong_reject.ptr(), into, &line_at, &other_at, &value_at); break;
+	default: ui::advisor_say_skipping(self, ::source_literals::str_advice_deal_total_reject.ptr(), into); break;
 	}
 	self->advice_stays = 1;
 	self->advice_time = platform::timer::milliseconds();
 }
 
-void diplomacy_form_ai_mood(DiplomacyForm* self) {
+void civ3::DiplomacyForm::ai_mood() {
+	DiplomacyForm* self = this;
 	const auto me = civ3::the_main_screen().screen_player;
 	int32_t mood = 0x32 - 3 * player(self->other)->attitude_toward(me, false);
 	mood = mood < 0x14 ? 0x14 : mood > 0x50 ? 0x50 : mood;
@@ -210,8 +212,6 @@ void diplomacy_form_ai_mood(DiplomacyForm* self) {
 	default: mood -= 0xa; break;
 	}
 	mood = mood < 0 ? 0 : mood > 100 ? 100 : mood;
-	leader_art_set_mood(&self->leader, mood);
+	self->leader.set_mood(mood);
 }
-
-} // namespace civ3::ui
 

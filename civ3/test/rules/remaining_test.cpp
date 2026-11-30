@@ -23,7 +23,7 @@ namespace {
 using namespace civ3;
 using namespace civ3::rule_test;
 
-// The City screen's strategic resources (city_form_button, 0x0041b6c0) as
+// The City screen's strategic resources (CityForm::button, 0x0041b6c0) as
 // the ui_screens group's grid case shows them: a picture per strategic
 // resource of the player's city with the most, in a grid popup. Two clicks
 // of a button at one point within 500 ms make a double click (the
@@ -61,9 +61,9 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	ChoiceGrid* grid = popup->picture_grid();
 	RegionMap* regions = &grid->regions;
 	const auto run = [&](const std::string& steps) {
-		ui::popup_clear_choices(popup, 0u, 0);
-		ui::popup_set_position(popup, Popup::keep, 0x28);
-		ui::popup_set_title(popup, static_cast<const char*>(civ3::the_city_form().section_labels[CityForm::resources_label]));
+		popup->clear_choices(0u, 0);
+		popup->set_position(Popup::keep, 0x28);
+		popup->set_title(static_cast<const char*>(civ3::the_city_form().section_labels[CityForm::resources_label]));
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
 			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];
@@ -71,12 +71,12 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			const std::string caption = std::string(good->name.view()) + ": " +
 			                            std::to_string(player(static_cast<uint32_t>(me))->spare_resources[g] + 1);
 			const ScratchString text(caption);
-			civ3::Sprite* sprite = ui::map_renderer_resource_sprite(&civ3::the_map_renderer(), good->icon, false);
+			civ3::Sprite* sprite = civ3::the_map_renderer().resource_sprite(good->icon, false);
 			popup->unknown_13d8 = popup->picture_grid()->pictures.count ? nullptr : sprite;
 			ui::popup_picture_set(popup->picture_grid(), sprite, text.ptr(), g);
 		}
 		h.queue_input(steps);
-		const int32_t result = ui::popup_show(popup, 0, 0);
+		const int32_t result = popup->show(0, 0);
 		return Record().add("result", result).add("selected", grid->part()->selected)
 		       .add("shown", engine::window_shown(popup) != 0);
 	};
@@ -88,7 +88,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	h.check("left_double_click_second", run("click " + at + "; click " + at + "; key RETURN").add("at", at));
 	h.check("choice_grid_press_9c", "0x00615780", "right_double_click_second",
 	        run("click " + at + " right; click " + at + " right; key RETURN"));
-	ui::popup_reset(popup);
+	popup->reset_popup();
 }
 
 CIV3_RULE_TEST("remaining", "choice_grid_press_98", "0x00615740", test_resource_grid_double_click);
@@ -152,20 +152,20 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		return Record().add("result", result).add("mode", screen->mode).add("mode_5", screen->mode_5)
 		       .add("target", screen->unknown_4ed4).add("range_shown", civ3::map_range_shown());
 	};
-	h.check("no_mode", record(ui::main_screen_end_mode(screen)));
-	ui::main_screen_set_mode(screen, 0xa, -1);
+	h.check("no_mode", record(screen->end_mode()));
+	screen->set_mode(0xa, -1);
 	h.check("rebase_mode_entered", record(0));
-	h.check("rebase_mode", record(ui::main_screen_end_mode(screen)));
+	h.check("rebase_mode", record(screen->end_mode()));
 	IdList* units = &the_unit_list();
 	const int32_t me = screen->screen_player;
 	for (int32_t id = 0; id <= units->last && screen->mode != 0xf; ++id) {
 		Unit* u = find_unit(units, id);
 		if (u && u->owner == me && the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_range > 0)
-			ui::main_screen_auto_bombard(screen, u);
+			screen->auto_bombard(u);
 	}
 	h.require(screen->mode == 0xf, "A unit of the player's can bombard");
 	h.check("bombard_mode_entered", record(0));
-	h.check("bombard_mode", record(ui::main_screen_end_mode(screen)));
+	h.check("bombard_mode", record(screen->end_mode()));
 }
 
 CIV3_RULE_TEST("remaining", "main_screen_end_mode", "0x004df5d0", test_end_mode);

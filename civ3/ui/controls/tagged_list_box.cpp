@@ -37,35 +37,38 @@ TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_deri
 
 void tagged_list_box_destruct(Form* form) {
 	TaggedListBox* self = TaggedListBox::from_form(form);
-	tagged_list_box_clear_values(self);
+	self->clear_values();
 	civ3::ui::list_box_destruct(self->box()->window());
 }
 
-void tagged_list_box_clear_values(TaggedListBox* self) {
+} // namespace civ3::ui
+
+void civ3::TaggedListBox::clear_values() {
+	TaggedListBox* self = this;
 	if (self->values) crt::operator_delete(self->values);
 	self->values = nullptr;
 }
 
-void tagged_list_box_set_up(TaggedListBox* self, void* rect, int32_t capacity, void* parent) {
+void civ3::TaggedListBox::set_up(void* rect, int32_t capacity, void* parent) {
+	TaggedListBox* self = this;
 	self->parent = static_cast<CityForm*>(parent);
 	self->capacity = capacity;
 	if (!self->values) self->values = static_cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(capacity) * 4));
 	self->count = 0;
-	list_box_clear(self->box());
+	self->box()->clear();
 	civ3::ui::list_part_set_bounds_rect(self->box()->base(), static_cast<civ3::UiRect*>(rect), 0);
 }
 
-void tagged_list_box_add(TaggedListBox* self, const char* text, int32_t id, uint32_t value, uint32_t tag) {
+void civ3::TaggedListBox::add(const char* text, int32_t id, uint32_t value, uint32_t tag) {
+	TaggedListBox* self = this;
 	if (self->capacity <= self->count) return;
 	self->values[self->count] = value;
 	++self->count;
-	list_box_add(self->box(), text, id, 1u);
+	self->box()->add(text, id, 1u);
 	// The row added, which the rows' cursor is on.
 	NameList* rows = &self->box()->base()->rows;
 	(rows->first ? rows->current() : nullptr)->unknown_8 = tag;
 }
-
-} // namespace civ3::ui
 
 // Its deleting destructor (0x00427270, which nothing calls but its thunks)
 // from its form's vtable (0x00427260), its surface's (0x004272c0) and its

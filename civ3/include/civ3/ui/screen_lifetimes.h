@@ -49,7 +49,7 @@ inline void destruct_button(Button* at) { button_destruct(at); }
 inline void destruct_scroll_bar(Form* at) {
 	ScrollBar* bar = static_cast<ScrollBar*>(at);
 	new (at) civ3::ScrollBar;
-	scroll_bar_reset(bar);
+	bar->reset_bar();
 	button_destruct(&bar->last);
 	button_destruct(&bar->first);
 	engine::form_destruct(at);

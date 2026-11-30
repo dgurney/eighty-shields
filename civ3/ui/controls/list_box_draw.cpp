@@ -128,7 +128,8 @@ void draw_text(ListBox* b, UiRect* rect) {
 // layout's bits where they do not fit (1 a box of columns, 2 of one). The
 // rows of more than a line wrapped to the column's width, each row's lines
 // what the wrap left. The window's width made even. 0.
-uint32_t civ3::ui::list_box_draw(ListBox* b) {
+uint32_t civ3::ListBox::draw_list() {
+	ListBox* b = this;
 	static constexpr const char* fn = "list_box_draw";
 	ListBoxBase* p = b->base();
 	NameList* rows = &p->rows;
@@ -233,7 +234,8 @@ uint32_t civ3::ui::list_box_draw(ListBox* b) {
 // colour (and loses the hover); then the box's row callback, the text
 // (in the background colour or the box's own where it is chosen), and the
 // chosen row's frame lines, where no one else drew its background.
-void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
+void civ3::ListBox::draw_list_row(int32_t row) {
+	ListBox* b = this;
 	static constexpr const char* fn = "list_box_draw_row";
 	ListBoxBase* p = b->base();
 	Form* form = b->window();

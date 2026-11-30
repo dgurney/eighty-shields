@@ -48,12 +48,15 @@ Button* button_construct(Button* self) {
 	return self;
 }
 
-int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle) {
+} // namespace civ3::ui
+
+int32_t civ3::Button::create_button(const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle) {
+	Button* self = this;
 	self->reset();
 	if (!parent) return Button::no_parent;
 	Control* control = self;
 	if (text) {
-		control->text = reinterpret_cast<int8_t*>(copy_string(text));
+		control->text = reinterpret_cast<int8_t*>(ui::copy_string(text));
 		if (!control->text) return Button::out_of_memory;
 	}
 	const uint32_t style = (toggle ? Button::toggle_style : 0) | Button::style | Button::made_style;
@@ -61,39 +64,43 @@ int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int
 		return static_cast<int32_t>(error);
 	control->id = id;
 	Surface* surface = control;
-	set_text_styles(surface);
-	const auto fonts = button_fonts();
+	ui::set_text_styles(surface);
+	const auto fonts = ui::button_fonts();
 	engine::surface_set_font(surface, fonts[0], fonts[1], fonts[2], nullptr);
 	self->open(0);
 	return Button::ok;
 }
 
-int32_t button_set_tooltip(Button* self, const char* text) {
+int32_t civ3::Button::set_tooltip(const char* text) {
+	Button* self = this;
 	Control* control = self;
 	if (control->tooltip) {
 		crt::free(static_cast<void*>(control->tooltip));
 		control->tooltip = nullptr;
 	}
 	if (text) {
-		control->tooltip = reinterpret_cast<int8_t*>(copy_string(text));
+		control->tooltip = reinterpret_cast<int8_t*>(ui::copy_string(text));
 		if (!control->tooltip) return Button::out_of_memory;
 	}
 	return Button::ok;
 }
 
+namespace civ3::ui {
+
 void button_destruct(Button* self) {
 	new (self) civ3::Button;
 	engine::button_destruct_members(self);
-	civ3::ui::button_base_destruct(self);
+	static_cast<civ3::Button*>(self)->base_destruct();
 }
 
 } // namespace civ3::ui
 
-civ3::Button* civ3::ui::button_delete(Button* self, uint32_t flags) {
-	button_destruct(self);
+void civ3::Button::delete_instance(uint32_t flags) {
+	Button* self = this;
+	ui::button_destruct(self);
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
-civ3::Button* civ3::ui::button_surface_delete(Surface* surface, uint32_t flags) {
-	return button_delete(static_cast<Button*>(Form::from_surface(surface)), flags);
+void civ3::Button::delete_owned(uint32_t flags) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<Button*>(Form::from_surface(surface))->Button::delete_instance(flags);
 }

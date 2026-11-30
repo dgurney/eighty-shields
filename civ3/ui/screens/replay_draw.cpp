@@ -90,7 +90,7 @@ void replay_draw_turn(Replay* self, MapView* view) {
 		const auto entry = [&] { return static_cast<ReplayEntry*>(node->value); };
 		const auto x = [&] { return int32_t{uint16_t(entry()->x)}; };
 		const auto y = [&] { return int32_t{uint16_t(entry()->y)}; };
-		const auto mark = [&] { replay_mark_city(view, x(), y()); };
+		const auto mark = [&] { view->mark_city(x(), y()); };
 		switch (uint8_t{entry()->kind}) {
 		case Replay::city_founded_0:
 		case Replay::city_founded:
@@ -101,10 +101,10 @@ void replay_draw_turn(Replay* self, MapView* view) {
 		case Replay::city_razed_own: {
 			if (entry()->kind == Replay::city_razed) {
 				the_jgl()->is_rgb565();
-				replay_mark_razed_city(view, x(), y(), no_colour);
+				view->mark_razed_city(x(), y(), no_colour);
 			} else {
 				const uint32_t colour = colour_of(entry()->player);
-				replay_mark_razed_city(view, x(), y(), colour);
+				view->mark_razed_city(x(), y(), colour);
 			}
 			if (ReplayCityTile* tile = find(x(), y())) {
 				tile->y = free_slot;
@@ -116,16 +116,16 @@ void replay_draw_turn(Replay* self, MapView* view) {
 		case Replay::territory:
 			if (entry()->player) {
 				const uint32_t colour = colour_of(entry()->player);
-				replay_paint_tile_territory(view, x(), y(), colour);
+				view->paint_tile_territory(x(), y(), colour);
 			} else {
-				replay_clear_tile_territory(view, x(), y());
+				view->clear_tile_territory(x(), y());
 			}
 			if (find(x(), y())) mark();
 			break;
 		default: break;
 		}
 		const int32_t turn = turn_of(self->cursor)->turn;
-		replay_screen_show_entry(&the_replay_screen(), entry(), turn, uint8_t{0});
+		the_replay_screen().show_entry(entry(), turn, uint8_t{0});
 	}
 }
 
@@ -145,25 +145,25 @@ void replay_undraw_turn(Replay* self, MapView* view, uint8_t quiet) {
 		case Replay::city_founded_0:
 		case Replay::city_founded:
 			the_jgl()->is_rgb565();
-			replay_mark_razed_city(view, x(), y(), no_colour);
+			view->mark_razed_city(x(), y(), no_colour);
 			break;
 		case Replay::city_razed:
 		case Replay::city_razed_own:
-		case Replay::city_taken: replay_mark_city(view, x(), y()); break;
+		case Replay::city_taken: view->mark_city(x(), y()); break;
 		case Replay::territory:
 			if (const uint8_t old = entry()->other) {
 				const uint32_t colour = colour_of(old);
-				replay_paint_tile_territory(view, x(), y(), colour);
+				view->paint_tile_territory(x(), y(), colour);
 			} else {
-				replay_clear_tile_territory(view, x(), y());
+				view->clear_tile_territory(x(), y());
 			}
 			break;
 		default: break;
 		}
-		map_view_redraw_tiles(view, uint8_t{0});
+		view->redraw_tiles(uint8_t{0});
 		if (!quiet) {
 			const int32_t turn = turn_of(self->cursor)->turn;
-			replay_screen_show_entry(&the_replay_screen(), entry(), turn, uint8_t{1});
+			the_replay_screen().show_entry(entry(), turn, uint8_t{1});
 		}
 	}
 }

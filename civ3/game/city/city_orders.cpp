@@ -50,7 +50,7 @@ int32_t civ3::City::order_cost() {
 	case City::nothing: return 0;
 	case City::improvement: return owner->improvement_cost(id, false);
 	case City::unit: return owner->unit_cost(id, false);
-	// Unchecked saves can supply an unknown order kind (city_read, 0x004bbed0).
+	// Unchecked saves can supply an unknown order kind (CityBase::read, 0x004bbed0).
 	default: return 0;
 	}
 }

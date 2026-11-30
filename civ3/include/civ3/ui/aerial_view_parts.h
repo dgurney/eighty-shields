@@ -14,14 +14,14 @@
 namespace civ3::ui::aerial {
 
 // The scenario's building that has the original game's building `art`'s
-// picture (aerial_view_building_of), and whether the city has it
-// (aerial_view_city_has), called `depth` below the caller's esp, under the
+// picture (AerialView::building_of), and whether the city has it
+// (AerialView::city_has), called `depth` below the caller's esp, under the
 // locals of its frame.
 inline int32_t building_of(AerialView* self, int32_t art) {
-	return aerial_view_building_of(self, art);
+	return self->building_of(art);
 }
 inline bool city_has(AerialView* self, int32_t b) {
-	return aerial_view_city_has(self, b);
+	return self->city_has(b);
 }
 inline bool has_art(AerialView* self, int32_t art) {
 	return city_has(self, building_of(self, art));

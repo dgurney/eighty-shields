@@ -82,7 +82,7 @@ int8_t letter_at(int32_t x, int32_t y, bool& on) {
 void unlight(Civilopedia* self) {
 	if (self->hover_letter == -1) return;
 	self->hover_letter = -1;
-	civilopedia_draw_alphabet(self);
+	self->draw_alphabet();
 	civ3::engine::window_blit(static_cast<civ3::Form*>(self));
 }
 
@@ -90,36 +90,41 @@ void unlight(Civilopedia* self) {
 void go(Civilopedia* self, CivilopediaStep* step) {
 	if (!step) return;
 	self->step = step;
-	civilopedia_show_entry(self, static_cast<CivilopediaStep*>(step)->entry, uint8_t{0});
+	self->show_entry(static_cast<CivilopediaStep*>(step)->entry, uint8_t{0});
 }
 
 } // namespace
 
-void civilopedia_next(Civilopedia* self) {
+} // namespace civ3::ui
+
+void civ3::Civilopedia::next() {
+	Civilopedia* self = this;
 	int32_t i = self->current;
 	if (i == -1) {
-		civilopedia_show_entry(self, self->section(Civilopedia::main), uint8_t{1});
+		self->show_entry(self->section(Civilopedia::main), uint8_t{1});
 		return;
 	}
 	const int32_t kind = self->entry(i)->kind;
-	if (kind == Entry::main_section) return;
+	if (kind == ui::Entry::main_section) return;
 	do {
 		if (++i == self->count) i = 0;
 	} while (self->entry(i)->kind != kind);
-	civilopedia_show_entry(self, i, uint8_t{1});
+	self->show_entry(i, uint8_t{1});
 }
 
-void civilopedia_up(Civilopedia* self) {
+void civ3::Civilopedia::up() {
+	Civilopedia* self = this;
 	uint32_t section = Civilopedia::main;
 	if (self->current != -1) {
 		const int32_t kind = self->entry(self->current)->kind;
-		if (kind == Entry::resource_section) section = Civilopedia::resources;
-		else if (kind != Entry::section && kind != Entry::main_section) section = section_of(kind);
+		if (kind == ui::Entry::resource_section) section = Civilopedia::resources;
+		else if (kind != ui::Entry::section && kind != ui::Entry::main_section) section = ui::section_of(kind);
 	}
-	civilopedia_show_entry(self, self->section(section), uint8_t{1});
+	self->show_entry(self->section(section), uint8_t{1});
 }
 
-void civilopedia_paint(Civilopedia* self) {
+void civ3::Civilopedia::paint() {
+	Civilopedia* self = this;
 	Surface* surface = self->surface();
 	civ3::engine::surface_reset_links(surface);
 	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
@@ -128,16 +133,16 @@ void civilopedia_paint(Civilopedia* self) {
 	// second page.
 	uint32_t look = 0;
 	if (self->current != -1) {
-		Entry* e = self->entry(self->current);
+		ui::Entry* e = self->entry(self->current);
 		if (!e->shown_more) look = static_cast<uint32_t>(::source_literals::civilopedia_kind_backgrounds.get()[e->kind]);
 	}
 	civ3::engine::sprite_draw(&self->backgrounds[static_cast<int32_t>(look)], surface, 0, 0, nullptr);
-	if (char* const title = civ3::labels::get(title_label))
+	if (char* const title = civ3::labels::get(ui::title_label))
 		civ3::engine::surface_draw_text_right_with_font(surface, static_cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
-	civilopedia_draw_alphabet(self);
+	draw_alphabet();
 
 	const auto create = [&](Button* button, char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
-		button_create(button, static_cast<const char*>(text), id, x, y, width, height, self, 0u);
+		button->create_button(static_cast<const char*>(text), id, x, y, width, height, self, 0u);
 	};
 	const auto show = [&](Button* button) { button->refresh(); };
 	const auto pictures = [&](Button* button, Sprite* normal, Sprite* lit, Sprite* pressed) {
@@ -184,39 +189,40 @@ void civilopedia_paint(Civilopedia* self) {
 	Button* more = &self->more_button;
 	if (self->current == -1) {
 		more->close();
-		civ3::engine::sprite_draw(&self->bars[Entry::invalid], surface, 0x1a, 0x3b, nullptr);
-		if (char* const text = civ3::labels::get(invalid_entry_label))
+		civ3::engine::sprite_draw(&self->bars[ui::Entry::invalid], surface, 0x1a, 0x3b, nullptr);
+		if (char* const text = civ3::labels::get(ui::invalid_entry_label))
 			civ3::engine::surface_draw_text_at(surface, static_cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
 		return;
 	}
 	self->entry(self->current)->draw_page();
-	Entry* e = self->entry(self->current);
+	ui::Entry* e = self->entry(self->current);
 	if (e->more_count <= 0) {
 		more->close();
 		return;
 	}
 	// The second page's button: a concept's and a civilization's have more
 	// text, the others a description.
-	const bool text_only = e->kind == Entry::concept_kind || e->kind == Entry::civilization;
-	const uint32_t name = text_only ? (e->shown_more ? previous_label : more_label)
-	                                : (e->shown_more ? effects_label : labels::description);
+	const bool text_only = e->kind == ui::Entry::concept_kind || e->kind == ui::Entry::civilization;
+	const uint32_t name = text_only ? (e->shown_more ? ui::previous_label : ui::more_label)
+	                                : (e->shown_more ? ui::effects_label : labels::description);
 	create(more, civ3::labels::get(name), Civilopedia::more_id, 0x217, 0xde, 0x66, 0x11);
 	pictures(more, &self->more_pictures[0], &self->more_pictures[1], &self->more_pictures[2]);
 	show(more);
 }
 
-void civilopedia_draw_alphabet(Civilopedia* self) {
+void civ3::Civilopedia::draw_alphabet() {
+	Civilopedia* self = this;
 	// The shown entry's letter: a head's is its list's chosen row's.
 	int8_t marked = -1;
 	if (self->current != -1) {
-		Entry* e = self->entry(self->current);
+		ui::Entry* e = self->entry(self->current);
 		char* name = e->name.ptr();
 		if (e->is_section()) {
 			ListBox* list = static_cast<CivilopediaSection*>(e)->list.box();
-			const int32_t id = list_box_selected_id(list->base());
+			const int32_t id = ui::list_box_selected_id(list->base());
 			name = id == -1 ? 0 : self->entry(id)->name.ptr();
 		}
-		if (name) marked = civilopedia_first_letter(name);
+		if (name) marked = ui::civilopedia_first_letter(name);
 	}
 	Surface* surface = self->surface();
 	char* const temp = civ3::temp_str().ptr();
@@ -235,83 +241,91 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
 }
 
-uint32_t civilopedia_key(Civilopedia* self, uint32_t, int32_t key) {
+uint32_t civ3::Civilopedia::key_down(uint32_t, int32_t key) {
+	Civilopedia* self = this;
 	switch (key) {
-	case 0x1b: civilopedia_close(self); break;
+	case 0x1b: close_civilopedia(); break;
 	case 0x25:
-	case 0x64: go(self, self->step->previous); break;
+	case 0x64: ui::go(self, self->step->previous); break;
 	case 0x26:
-	case 0x68: civilopedia_up(self); break;
+	case 0x68: up(); break;
 	case 0x27:
-	case 0x66: go(self, self->step->next); break;
+	case 0x66: ui::go(self, self->step->next); break;
 	}
 	return 1;
 }
 
-void civilopedia_click(Civilopedia* self, int32_t x, int32_t y) {
+void civ3::Civilopedia::click(int32_t x, int32_t y) {
+	Civilopedia* self = this;
 	bool on;
-	const int8_t letter = letter_at(x, y, on);
+	const int8_t letter = ui::letter_at(x, y, on);
 	if (!on) {
-		unlight(self);
+		ui::unlight(self);
 		return;
 	}
 	if (self->current == -1 || letter > 'Z') return;
 	self->hover_letter = letter;
-	Entry* e = self->entry(self->current);
-	CivilopediaSection* head = static_cast<CivilopediaSection*>((e->is_section() ? e : self->entry(self->section(section_of(e->kind)))));
+	ui::Entry* e = self->entry(self->current);
+	CivilopediaSection* head = static_cast<CivilopediaSection*>((e->is_section() ? e : self->entry(self->section(ui::section_of(e->kind)))));
 	head->page = letter;
 	head->paged = 1;
 	// The game's one Civilopedia, whichever this is.
-	civilopedia_show_entry(&the_civilopedia(), head->place, uint8_t{1});
+	the_civilopedia().show_entry(head->place, uint8_t{1});
 }
 
-void civilopedia_move(Civilopedia* self, int32_t x, int32_t y) {
+void civ3::Civilopedia::mouse_move(uint32_t a0, uint32_t a1) {
+	Civilopedia* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
 	const uint32_t pixel = civ3::engine::surface_get_pixel(&self->hit_surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const auto sound = [&] {
 		if (civ3::engine::feedback_on())
 			civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 	};
 	bool on;
-	const int8_t letter = letter_at(x, y, on);
+	const int8_t letter = ui::letter_at(x, y, on);
 	if (on) {
 		if (letter > 'Z') {
-			unlight(self);
+			ui::unlight(self);
 		} else if (self->hover_letter != letter) {
 			sound();
 			self->hover_letter = letter;
-			civilopedia_draw_alphabet(self);
+			draw_alphabet();
 			civ3::engine::window_blit(static_cast<civ3::Form*>(self));
 		}
-		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(arrow_cursor));
+		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(ui::arrow_cursor));
 		self->hover = static_cast<int32_t>(pixel);
 		return;
 	}
-	unlight(self);
+	ui::unlight(self);
 	// The link of the page's text under the pointer.
 	RegionMap* links = &self->surface()->link_spots;
-	const int32_t link = region_map_at(links, x, y, static_cast<uint32_t*>(nullptr), static_cast<uint32_t*>(nullptr));
+	const int32_t link = ui::region_map_at(links, x, y, static_cast<uint32_t*>(nullptr), static_cast<uint32_t*>(nullptr));
 	if (link != -1 && link != self->hover) sound();
-	civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(link != -1 ? hand_cursor : arrow_cursor));
+	civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), static_cast<int32_t>(link != -1 ? ui::hand_cursor : ui::arrow_cursor));
 	self->hover = link;
 }
 
-uint32_t civilopedia_follow_key(Civilopedia* self, uint32_t, const char* key) {
+uint32_t civ3::Civilopedia::follow_name_link(uint32_t, const char* key) {
+	Civilopedia* self = this;
 	int32_t found = -1;
 	for (int32_t i = 0; i < self->count; ++i)
 		if (cstr::view(key) == self->entry(i)->key.view()) {
 			found = i;
 			break;
 		}
-	civilopedia_show_entry(self, found, uint8_t{1});
+	self->show_entry(found, uint8_t{1});
 	return 0;
 }
 
-uint32_t civilopedia_follow(Civilopedia* self, uint32_t, int32_t index) {
-	civilopedia_show_entry(self, index, uint8_t{1});
+uint32_t civ3::Civilopedia::follow_number_link(uint32_t, int32_t index) {
+	Civilopedia* self = this;
+	self->show_entry(index, uint8_t{1});
 	return 0;
 }
 
-void civilopedia_button(Civilopedia* self, int32_t id) {
+void civ3::Civilopedia::button(int32_t id) {
+	Civilopedia* self = this;
 	const auto sound = [&](uint32_t effect, bool turns) {
 		if (turns) self->page_sound = 0;
 		civ3::game::play_sound_effect(effect);
@@ -319,11 +333,11 @@ void civilopedia_button(Civilopedia* self, int32_t id) {
 	switch (id) {
 	case Civilopedia::close_id:
 		sound(1, false);
-		civilopedia_close(self);
+		self->close_civilopedia();
 		break;
 	case Civilopedia::next_id:
 		sound(0x20, true);
-		civilopedia_next(self);
+		self->next();
 		break;
 	case Civilopedia::back_id: {
 		// The entry before of the shown one's kind, around from the first
@@ -331,33 +345,33 @@ void civilopedia_button(Civilopedia* self, int32_t id) {
 		sound(0x20, true);
 		int32_t i = self->current;
 		if (i == -1) {
-			civilopedia_show_entry(self, self->section(Civilopedia::main), uint8_t{1});
+			self->show_entry(self->section(Civilopedia::main), uint8_t{1});
 			break;
 		}
 		const int32_t kind = self->entry(i)->kind;
-		if (kind == Entry::main_section) break;
+		if (kind == ui::Entry::main_section) break;
 		do {
 			if (i <= 0) i = self->count;
 			--i;
 		} while (self->entry(i)->kind != kind);
-		civilopedia_show_entry(self, i, uint8_t{1});
+		self->show_entry(i, uint8_t{1});
 		break;
 	}
 	case Civilopedia::up_id:
 		sound(0x20, true);
-		civilopedia_up(self);
+		self->up();
 		break;
 	case Civilopedia::forward_id:
 		sound(0x1f, true);
-		go(self, self->step->next);
+		ui::go(self, self->step->next);
 		break;
 	case Civilopedia::backward_id:
 		sound(0x1f, true);
-		go(self, self->step->previous);
+		ui::go(self, self->step->previous);
 		break;
 	case Civilopedia::more_id: {
 		sound(0x1a, false);
-		Entry* e = self->entry(self->current);
+		ui::Entry* e = self->entry(self->current);
 		e->shown_more = !e->shown_more;
 		self->refresh();
 		break;
@@ -365,12 +379,14 @@ void civilopedia_button(Civilopedia* self, int32_t id) {
 	}
 }
 
-uint32_t civilopedia_scrolled(Civilopedia* self, int32_t which, int32_t position) {
+uint32_t civ3::Civilopedia::scroll_moved(int32_t which, int32_t position) {
+	Civilopedia* self = this;
 	(which == 0 ? self->row : self->column) = position;
 	return self->refresh();
 }
 
-void civilopedia_close(Civilopedia* self) {
+void civ3::Civilopedia::close_civilopedia() {
+	Civilopedia* self = this;
 	const auto release = [&](Sprite* sprite) { civ3::engine::sprite_release(sprite); };
 	for (Button* button : {&self->close_button, &self->up_button, &self->back_button, &self->next_button,
 	                            &self->forward_button, &self->backward_button})
@@ -393,12 +409,14 @@ void civilopedia_close(Civilopedia* self) {
 	for (uint32_t k = 0; k < 8; ++k) release(&self->backgrounds[k]);
 	for (uint32_t k = 0; k < 17; ++k) release(&self->bars[k]);
 	// The game's one Civilopedia's scroll bars, whichever this is.
-	civ3::ui::scroll_bar_reset(&civilopedia_row_scroll());
-	civ3::ui::scroll_bar_reset(&civilopedia_column_scroll());
+	civilopedia_row_scroll().reset_bar();
+	civilopedia_column_scroll().reset_bar();
 	self->end_modal();
 	if (self->current != -1) self->entry(self->current)->leave_page();
 	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 }
+
+namespace civ3::ui {
 
 namespace {
 
@@ -430,30 +448,32 @@ Civilopedia* civilopedia_construct(Civilopedia* self) {
 	return self;
 }
 
-void civilopedia_destruct(Civilopedia* self) {
+} // namespace civ3::ui
+
+void civ3::Civilopedia::destruct() {
+	Civilopedia* self = this;
 	new (self) civ3::Civilopedia;
-	civ3::ui::civilopedia_clear(self);
-	crt::eh_vector_destructor_iterator(&self->row_scroll, scroll_bar_size, 2, &::civ3::ui::scroll_bar_destruct);
+	clear();
+	crt::eh_vector_destructor_iterator(&self->row_scroll, ui::scroll_bar_size, 2, &::civ3::ui::scroll_bar_destruct);
 	civ3::engine::surface_destruct(&self->hit_surface);
 	for (Button* button : {&self->more_button, &self->backward_button, &self->forward_button, &self->back_button,
 	                            &self->next_button, &self->up_button, &self->close_button})
-		button_destruct(button);
-	const auto arrays = sprite_arrays(self);
+		ui::button_destruct(button);
+	const auto arrays = ui::sprite_arrays(self);
 	for (size_t k = arrays.size(); k-- > 0;)
 		crt::eh_vector_destructor_iterator(arrays[k].data(), Sprite::size, static_cast<int32_t>(arrays[k].size()), &::civ3::engine::sprite_destruct);
-	game_popup_destruct(&self->popup);
+	self->popup.GamePopup::destruct();
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
-Civilopedia* civilopedia_delete(Civilopedia* self, uint32_t flags) {
-	civilopedia_destruct(self);
+void civ3::Civilopedia::delete_instance(uint32_t flags) {
+	Civilopedia* self = this;
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-Civilopedia* civilopedia_delete_from_surface(Surface* surface, uint32_t flags) {
-	return civilopedia_delete(static_cast<Civilopedia*>(Form::from_surface(surface)), flags);
+void civ3::Civilopedia::delete_owned(uint32_t flags) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<Civilopedia*>(Form::from_surface(surface))->Civilopedia::delete_instance(flags);
 }
-
-} // namespace civ3::ui
 

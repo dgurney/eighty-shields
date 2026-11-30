@@ -40,19 +40,15 @@ struct ScienceAdvisor : Advisor {
 
 	Button* next_arrow() { return &arrows[0]; }
 	Button* back_arrow() { return &arrows[1]; }
+
+	void click(int32_t x, int32_t y);
+	void button(int32_t id);
+	void destruct();
 };
 
 namespace ui {
 
-void science_advisor_click(Advisor* self, int32_t x, int32_t y);
-int32_t science_advisor_key(ScienceAdvisor* self, int32_t character, int32_t key);
-void science_advisor_button(ScienceAdvisor* self, int32_t id);
-void science_advisor_reset(ScienceAdvisor* self);
 ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self);
-void science_advisor_destruct(ScienceAdvisor* self);
-ScienceAdvisor* science_advisor_delete(ScienceAdvisor* self, uint32_t flags);
-ScienceAdvisor* science_advisor_surface_delete(Surface* surface, uint32_t flags);
-void science_advisor_draw(ScienceAdvisor* self);
 
 } // namespace ui
 } // namespace civ3

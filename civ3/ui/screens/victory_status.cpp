@@ -61,7 +61,7 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b, key_f1 = 0x70, key_f8 = 0
 bool function_key(int32_t key) { return key >= key_f1 && key <= key_f11 && key != key_f8; }
 
 void close(VictoryStatus* self) { static_cast<::civ3::Window*>(self)->close(); }
-void reset(VictoryStatus* self) { victory_status_reset(self); }
+void reset(VictoryStatus* self) { self->reset_status(); }
 void refresh(VictoryStatus* self) { static_cast<::civ3::Window*>(self)->refresh(); }
 
 // The range of the graph converted to the axis it now has, through the
@@ -106,15 +106,18 @@ int32_t width_of(VictoryStatus* self, uint32_t label) {
 
 } // namespace
 
+} // namespace civ3::ui
+
 // The screen made ready to show anew (0x00542e70): its first picker's list
 // prepared and its field refreshed, its art released, the scroll at the
 // top, the scroll bar reset where more players are listed than the
 // ranking's rows, the form reset and its game-over mark cleared.
-void victory_status_reset(VictoryStatus* self) {
+void civ3::VictoryStatus::reset_status() {
+	VictoryStatus* self = this;
 	Picker* picker = &self->pickers[0];
 	ListBox* list = picker->drop()->box();
 	ui::list_part_prepare(list->base());
-	civ3::ui::picker_field_refresh(picker);
+	picker->refresh_field();
 	engine::sprite_release(&self->histograph_art);
 	engine::sprite_release(&self->status_art);
 	self->scroll = 0;
@@ -126,56 +129,62 @@ void victory_status_reset(VictoryStatus* self) {
 		const uint32_t contact = player(sp)->contact[k];
 		if (all || self->game_over || k == sp || (contact & Player::has_contact)) ++listed;
 	}
-	if (listed > VictoryStatus::ranking_rows) ui::scroll_bar_reset(&self->scroll_bar);
+	if (listed > VictoryStatus::ranking_rows) self->scroll_bar.reset_bar();
 	engine::form_reset(self);
 	self->game_over = 0;
 }
 
-void victory_status_destruct(VictoryStatus* self) {
-	crt::eh_vector_destructor_iterator(&self->pickers[0], uint32_t{sizeof(VictoryStatusPicker)}, 2, &picker_destruct_thunk);
-	button_destruct(&self->close_button);
-	destruct_scroll_bar(&self->scroll_bar);
-	destruct_sprite(&self->histograph_art);
-	destruct_sprite(&self->status_art);
+void civ3::VictoryStatus::destruct() {
+	VictoryStatus* self = this;
+	crt::eh_vector_destructor_iterator(&self->pickers[0], uint32_t{sizeof(VictoryStatusPicker)}, 2, &ui::picker_destruct_thunk);
+	ui::button_destruct(&self->close_button);
+	ui::destruct_scroll_bar(&self->scroll_bar);
+	ui::destruct_sprite(&self->histograph_art);
+	ui::destruct_sprite(&self->status_art);
 	engine::form_destruct(self);
 }
 
-VictoryStatus* victory_status_delete(VictoryStatus* self, uint8_t flags) {
-	victory_status_destruct(self);
+void civ3::VictoryStatus::delete_instance(uint32_t a0) {
+	VictoryStatus* self = this;
+	uint8_t flags = static_cast<uint8_t>(a0);
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-VictoryStatus* victory_status_delete_from_surface(Surface* part, uint8_t flags) {
-	return victory_status_delete(static_cast<VictoryStatus*>(Form::from_surface(part)), flags);
+void civ3::VictoryStatus::delete_owned(uint32_t a0) {
+	Surface* part = static_cast<civ3::Surface*>(this);
+	static_cast<VictoryStatus*>(Form::from_surface(part))->VictoryStatus::delete_instance(a0);
 }
 
-void victory_status_command(VictoryStatus* self, int32_t id) {
+void civ3::VictoryStatus::command(int32_t id) {
+	VictoryStatus* self = this;
 	if (id != VictoryStatus::close_id) return;
-	game::play_sound_effect(sound_button);
-	close(self);
-	reset(self);
+	game::play_sound_effect(ui::sound_button);
+	ui::close(self);
+	ui::reset(self);
 }
 
-uint32_t victory_status_raw_key(VictoryStatus* self, int32_t key) {
-	if (function_key(key)) {
-		close(self);
-		reset(self);
+uint32_t civ3::VictoryStatus::raw_key(int32_t key) {
+	VictoryStatus* self = this;
+	if (ui::function_key(key)) {
+		ui::close(self);
+		ui::reset(self);
 		self->key_after = static_cast<uint32_t>(key);
 	}
 	return 1;
 }
 
-uint32_t victory_status_key_down(VictoryStatus* self, int32_t character, int32_t key) {
-	if (key == key_return || key == key_escape) {
-		game::play_sound_effect(sound_close);
-		close(self);
-		reset(self);
+uint32_t civ3::VictoryStatus::on_key(int32_t character, int32_t key) {
+	VictoryStatus* self = this;
+	if (key == ui::key_return || key == ui::key_escape) {
+		game::play_sound_effect(ui::sound_close);
+		ui::close(self);
+		ui::reset(self);
 		return 1;
 	}
-	if (function_key(key)) {
-		close(self);
-		reset(self);
+	if (ui::function_key(key)) {
+		ui::close(self);
+		ui::reset(self);
 		self->key_after = static_cast<uint32_t>(key);
 		return 1;
 	}
@@ -186,33 +195,35 @@ uint32_t victory_status_key_down(VictoryStatus* self, int32_t character, int32_t
 		// time unit 0; otherwise the drawing alone).
 		if (civ3::the_scenario().game_setup.base_time_unit == 0) {
 			self->axis = (self->axis + 1) % 2;
-			convert_range(self, the_history().first);
+			ui::convert_range(self, the_history().first);
 		}
-		refresh(self);
+		ui::refresh(self);
 		return 1;
 	case 'S':
 	case 's': {
-		const int32_t pages = (the_game().flags & point_games) ? 5 : 4;
+		const int32_t pages = (the_game().flags & ui::point_games) ? 5 : 4;
 		self->page = (self->page + 1) % pages;
-		civ3::ui::picker_select(static_cast<civ3::Picker*>(&self->pickers[0]), self->page);
-		refresh(self);
+		static_cast<civ3::Picker*>(&self->pickers[0])->select(self->page);
+		ui::refresh(self);
 		return 1;
 	}
 	case 't':
 		self->turn_scores = !self->turn_scores;
-		refresh(self);
+		ui::refresh(self);
 		return 1;
 	default:
 		return 0;
 	}
 }
 
-void victory_status_scroll_dragged(VictoryStatus* self, int32_t, int32_t position) {
+void civ3::VictoryStatus::scroll_dragged(int32_t, int32_t position) {
+	VictoryStatus* self = this;
 	self->scroll = position;
-	refresh(self);
+	ui::refresh(self);
 }
 
-void victory_status_wheel(VictoryStatus* self, int32_t delta, int32_t, int32_t) {
+void civ3::VictoryStatus::wheel(int32_t delta, int32_t, int32_t) {
+	VictoryStatus* self = this;
 	ScrollBar* bar = &self->scroll_bar;
 	if (!engine::window_shown(static_cast<Window*>(bar))) return;
 	if (delta > 0) {
@@ -222,32 +233,35 @@ void victory_status_wheel(VictoryStatus* self, int32_t delta, int32_t, int32_t) 
 		if (delta == 0 || self->scroll >= bar->maximum) return;
 		self->scroll += 1;
 	}
-	scroll_bar_set_position(bar, self->scroll);
-	refresh(self);
+	bar->set_position(self->scroll);
+	ui::refresh(self);
 }
 
-void victory_status_picker_open(VictoryStatusPicker* self) {
+void civ3::VictoryStatusPicker::open_picker() {
+	VictoryStatusPicker* self = this;
 	// The pages' picker closes the axis's, which nothing makes.
-	if (self->which == 0) civ3::ui::picker_close(static_cast<civ3::Picker*>(&(static_cast<VictoryStatus*>(self->screen)->pickers[1])));
-	game::play_sound_effect(sound_picker_open);
-	civ3::ui::picker_open(static_cast<civ3::Picker*>(self));
+	if (self->which == 0) static_cast<civ3::Picker*>(&(static_cast<VictoryStatus*>(self->screen)->pickers[1]))->close();
+	game::play_sound_effect(ui::sound_picker_open);
+	static_cast<civ3::Picker*>(self)->open_list();
 }
 
-void victory_status_picker_chosen(VictoryStatusPicker* self) {
+void civ3::VictoryStatusPicker::choice_changed() {
+	VictoryStatusPicker* self = this;
 	VictoryStatus* screen(self->screen);
 	HistoryTurn* first = the_history().first;
 	if (self->which == 0) {
 		screen->page = self->chosen;
 	} else if (self->which == 1) {
 		screen->axis = self->chosen;
-		convert_range(screen, first);
+		ui::convert_range(screen, first);
 	}
-	game::play_sound_effect(sound_choice);
-	civ3::ui::picker_reset(static_cast<civ3::Picker*>(self));
-	refresh(static_cast<VictoryStatus*>(self->screen));
+	game::play_sound_effect(ui::sound_choice);
+	static_cast<civ3::Picker*>(self)->reset();
+	ui::refresh(static_cast<VictoryStatus*>(self->screen));
 }
 
-void victory_status_set_up(VictoryStatus* self, bool small) {
+void civ3::VictoryStatus::set_up(bool small) {
+	VictoryStatus* self = this;
 	// The surface the backgrounds are read into and its rectangle, in the
 	// original's frame (their addresses go to the callees); the calls below.
 
@@ -270,7 +284,7 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 		engine::surface_init(surface, static_cast<uint32_t>(the_scenario().screen_width), static_cast<uint32_t>(the_scenario().screen_height), 0, 1, 0, 0);
 		char* const path = the_scenario().resolve(name, true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
-		const Size z = jgl_size(surface);
+		const ui::Size z = ui::jgl_size(surface);
 		engine::sprite_copy_surface(into, surface, 0, 0, z.width, z.height, 1, 1);
 		engine::surface_release(surface);
 	};
@@ -289,42 +303,42 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	Surface* surface_to_draw = self;
 	DrawingFont* default_font(0);
 	engine::surface_set_font(surface_to_draw, self->text_font, default_font, default_font, default_font);
-	const int32_t picker_x = width_of(self, label::show) + left + 0xa0;
+	const int32_t picker_x = ui::width_of(self, ui::label::show) + left + 0xa0;
 
 	// The pages' picker: its drop list emptied, then its choices.
 	Picker* picker = &self->pickers[0];
 	ListBox* drop_list = static_cast<ListBox*>(picker->drop());
 	ListBoxBase* part = drop_list->base();
-	name_list_clear(&part->rows);
+	part->rows.clear_names();
 	part->selected = 0;
 	drop_list->top = 0;
 	drop_list->lines = 0;
 	const auto add = [&](uint32_t text, int32_t id) {
-		picker_add(picker, civ3::labels::get(text), id);
+		picker->add(civ3::labels::get(text), id);
 	};
-	add(label::victory_status, VictoryStatus::status);
-	if (the_game().flags & point_games) add(label::victory_points, VictoryStatus::victory_points);
-	else add(label::score, VictoryStatus::score);
-	add(label::power, VictoryStatus::power);
-	add(label::culture, VictoryStatus::culture);
+	add(ui::label::victory_status, VictoryStatus::status);
+	if (the_game().flags & ui::point_games) add(ui::label::victory_points, VictoryStatus::victory_points);
+	else add(ui::label::score, VictoryStatus::score);
+	add(ui::label::power, VictoryStatus::power);
+	add(ui::label::culture, VictoryStatus::culture);
 	// Its width: the widest of its last three choices, 100 at least, as the
 	// original's nested max measures them (each again where it is taken).
 	const auto power = [&] {
-		return width_of(self, label::power) < 100 ? 100 : width_of(self, label::power);
+		return ui::width_of(self, ui::label::power) < 100 ? 100 : ui::width_of(self, ui::label::power);
 	};
 	const auto score_or_culture = [&] {
-		const int32_t score = width_of(self, label::score), culture = width_of(self, label::culture);
-		return width_of(self, score > culture ? label::score : label::culture);
+		const int32_t score = ui::width_of(self, ui::label::score), culture = ui::width_of(self, ui::label::culture);
+		return ui::width_of(self, score > culture ? ui::label::score : ui::label::culture);
 	};
 	const int32_t power_width = power();
 	const int32_t other_width = score_or_culture();
 	const int32_t most = power_width > other_width ? power() : score_or_culture();
 	self->pickers[0].which = 0;
 	self->pickers[0].screen = self;
-	picker_create(picker, picker_x, top + 0x29c, most + 0x19, self->histograph_art.height - 0x29f, self, 0);
+	picker->create(picker_x, top + 0x29c, most + 0x19, self->histograph_art.height - 0x29f, self, 0);
 	civ3::ui::list_part_set_fonts(drop_list->base(), static_cast<civ3::DrawingFont*>(self->graph_font), nullptr, nullptr);
 	engine::surface_set_font(&picker->field, self->graph_font, default_font, default_font, default_font);
-	civ3::ui::picker_select(picker, self->page);
+	picker->select(self->page);
 	// The drop list's cursor on the row of the page, as the original inlines
 	// its seek, and that row's id the page.
 	const int32_t page = self->page;
@@ -339,29 +353,29 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 		}
 	}
 	if (rows->first && rows->cursor) rows->at_cursor()->id = self->page;
-	civ3::ui::picker_reset(picker);
+	picker->reset();
 
 	// The close button, over the exit box's picture.
 	const int32_t bx = left + 0x3b8, by = top + 0x2ce;
 	engine::sprite_draw(&art_assets::exit_box_sprite(), surface_to_draw, static_cast<uint32_t>(bx), static_cast<uint32_t>(by), nullptr);
 	Button* close_button = &self->close_button;
-	button_create(close_button, static_cast<const char*>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self, 0u);
+	close_button->create_button(static_cast<const char*>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close_button->images[k] = &advisor_close_sprites()[k];
 	civ3::temp_str()[0] = 0;
-	civ3::temp_append(civ3::labels::get(label::exit));
-	button_set_tooltip(close_button, static_cast<const char*>(civ3::temp_str().ptr()));
+	civ3::temp_append(civ3::labels::get(ui::label::exit));
+	close_button->set_tooltip(static_cast<const char*>(civ3::temp_str().ptr()));
 	static_cast<::civ3::Window*>(close_button)->close();
 
 	// The scroll bar, where the ranking lists more than its rows.
 	self->scroll = 0;
 	int32_t listed = 0;
 	for (int32_t p = 1; p < int32_t{Player::count}; ++p)
-		if (the_history().players & civ3::bit(p) && shown(self, p)) ++listed;
+		if (the_history().players & civ3::bit(p) && ui::shown(self, p)) ++listed;
 	if (listed > VictoryStatus::ranking_rows) {
 		ScrollBar* bar = &self->scroll_bar;
-		scroll_bar_create(bar, left + 0x3b0, top + 0x74, 0x14, 0xec, self, 0, 0);
-		scroll_bar_set_range(bar, 0, listed - VictoryStatus::ranking_rows);
-		scroll_bar_set_position(bar, self->scroll);
+		bar->create(left + 0x3b0, top + 0x74, 0x14, 0xec, self, 0, 0);
+		bar->set_range(0, listed - VictoryStatus::ranking_rows);
+		bar->set_position(self->scroll);
 		static_cast<::civ3::Window*>(bar)->open(0);
 		victory_status_scrolls() = 1;
 		static_cast<::civ3::Window*>(bar)->close();
@@ -371,14 +385,15 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	engine::surface_destruct(surface);
 }
 
-void victory_status_show(VictoryStatus* self) {
+void civ3::VictoryStatus::show() {
+	VictoryStatus* self = this;
 	if (civ3::net::is_multiplayer() && engine::window_shown(&the_right_click_menu()))
 		window_dismiss(&the_right_click_menu());
 	self->key_after = 0;
 	self->game_over = the_game().end_kind != Game::end_none;
-	victory_status_set_up(self, false);
+	self->set_up(false);
 	the_history().rank_cities();
-	game::play_sound_effect(sound_close);
+	game::play_sound_effect(ui::sound_close);
 	History* h = &the_history();
 	if (self->axis == VictoryStatus::turns) {
 		self->range_from = h->first->turn;
@@ -387,17 +402,15 @@ void victory_status_show(VictoryStatus* self) {
 		self->range_from = h->first->year;
 		self->range_to = h->last->year;
 	}
-	window_open(self, 0u);
+	ui::window_open(self, 0u);
 	static_cast<::civ3::Window*>(&self->close_button)->open(0);
-	close_popups(false);
+	ui::close_popups(false);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 	if (const uint32_t key = self->key_after) {
 		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self->key_after = 0;
 	}
 }
-
-} // namespace civ3::ui
 
 namespace civ3::players {
 

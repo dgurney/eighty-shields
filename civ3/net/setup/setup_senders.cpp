@@ -56,7 +56,7 @@ char* label(uint32_t offset) {
 }
 
 // A message of the setup, which begins with its head.
-template <class M> void send(int32_t to, M* message) {
+template <class M> void send_to(int32_t to, M* message) {
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 }
 
@@ -74,7 +74,7 @@ void line_to_machines(MpSession* self, const std::string& text, uint32_t colour)
 		else
 			message->text.assign_n(text, message->text.capacity);
 		message->colour = colour;
-		send(static_cast<int32_t>(k), message);
+		send_to(static_cast<int32_t>(k), message);
 	}
 }
 
@@ -90,10 +90,12 @@ std::string name_line(MpSession* self, mp_player::Record* r, uint32_t offset) {
 
 } // namespace
 
-void send_game_setup(MpSession*, int32_t) {
+} // namespace civ3::net
+
+void civ3::MpSession::send_game_setup(int32_t) {
 	if (!civ3::net::is_multiplayer_host()) return;
-	SetupGameMessage message_storage{};
-	SetupGameMessage* message = make_message<SetupGameMessage>(message_storage);
+	net::SetupGameMessage message_storage{};
+	net::SetupGameMessage* message = make_message<net::SetupGameMessage>(message_storage);
 	mp_setup::MpSetup* s = &mp_setup::the_mp_setup();
 	s->version_major = ::civ3::source_literals::version_major.get();
 	s->version_minor = ::civ3::source_literals::version_minor.get();
@@ -102,12 +104,12 @@ void send_game_setup(MpSession*, int32_t) {
 	std::memmove(civ3::raw_bytes(&message->setup), civ3::raw_bytes(s), sizeof(mp_setup::MpSetup));
 	// To every machine, once for each record that has a machine.
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
-		if (mp_player::record(k)->id) send(to_all, message);
+		if (mp_player::record(k)->id) net::send_to(net::to_all, message);
 }
 
-void send_player(MpSession*, int32_t slot, int32_t) {
-	SetupPlayerMessage message_storage{};
-	SetupPlayerMessage* message = make_message<SetupPlayerMessage>(message_storage);
+void civ3::MpSession::send_player(int32_t slot, int32_t) {
+	net::SetupPlayerMessage message_storage{};
+	net::SetupPlayerMessage* message = make_message<net::SetupPlayerMessage>(message_storage);
 	if (mp_player::local_slot() != slot && !civ3::net::is_multiplayer_host()) return;
 	civ3::session_lock().lock();
 	mp_player::Record* r = mp_player::record(static_cast<uint32_t>(slot));
@@ -117,12 +119,13 @@ void send_player(MpSession*, int32_t slot, int32_t) {
 	std::memmove(civ3::raw_bytes(&message->record), civ3::raw_bytes(r), mp_player::size);
 	message->record.slot = slot;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
-		if (mp_player::record(k)->id) send(static_cast<int32_t>(k), message);
+		if (mp_player::record(k)->id) net::send_to(static_cast<int32_t>(k), message);
 	civ3::session_lock().unlock();
 }
 
-void send_records(MpSession* self, int32_t mode) {
-	const auto pending = [&]() -> auto& { return mp_records_pending(); };
+void civ3::MpSession::send_records(int32_t mode) {
+	MpSession* self = this;
+	const auto pending = [&]() -> auto& { return net::mp_records_pending(); };
 	if (mode == 2) {
 		pending() = 1;
 		return;
@@ -131,33 +134,34 @@ void send_records(MpSession* self, int32_t mode) {
 		if (!pending()) return;
 		pending() = 0;
 	}
-	send_game_setup(self, 1);
+	self->send_game_setup(1);
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (!mp_player::record(k)->id) continue;
-		SetupRecordsMessage message_storage{};
-		SetupRecordsMessage* message = make_message<SetupRecordsMessage>(message_storage);
+		net::SetupRecordsMessage message_storage{};
+		net::SetupRecordsMessage* message = make_message<net::SetupRecordsMessage>(message_storage);
 		// The records' array constructed and destroyed around the copy of
 		// every record over it, as the original's.
 		void* const records(&message->records);
 		crt::eh_vector_constructor_iterator(records, mp_player::size, int32_t{mp_player::records}, &ui::mp_player_record_construct, &engine::biq_record_destruct_element);
 		std::memmove(civ3::raw_bytes(records), civ3::raw_bytes(mp_player::record(0)), mp_player::size * mp_player::records);
-		send(static_cast<int32_t>(k), message);
+		net::send_to(static_cast<int32_t>(k), message);
 		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, &engine::biq_record_destruct_element);
 		if (!self->owes_files[k] || !civ3::net::is_multiplayer_host()) continue;
-		if (mp_player::record(k)->id != mp_local_id()) {
+		if (mp_player::record(k)->id != net::mp_local_id()) {
 			const int32_t kind = mp_setup::the_mp_setup().game_kind;
 			if (kind == mp_setup::new_map) {
-				send_rules_file(static_cast<int32_t>(k));
+				net::send_rules_file(static_cast<int32_t>(k));
 			} else if (kind == mp_setup::scenario || kind == mp_setup::tournament) {
 				if (!self->joined[k]) self->owes_scenario[k] = 1;
-				else send_scenario_file(self, static_cast<int32_t>(k));
+				else self->send_scenario_file(static_cast<int32_t>(k));
 			}
 		}
 		self->owes_files[k] = 0;
 	}
 }
 
-void session_add_player(MpSession* self, const char* name, uint32_t id) {
+void civ3::MpSession::add_player(const char* name, uint32_t id) {
+	MpSession* self = this;
 	if (!civ3::net::is_multiplayer_host()) return;
 	civ3::session_lock().lock();
 	// The first slot from 2 that no machine holds and nobody plays, or 9.
@@ -166,16 +170,16 @@ void session_add_player(MpSession* self, const char* name, uint32_t id) {
 		mp_player::Record* r = mp_player::record(slot);
 		if (r->kind == mp_player::open && r->id == 0) break;
 	}
-	if (mp_local_id() == id) slot = 1;
+	if (net::mp_local_id() == id) slot = 1;
 	if (slot > mp_player::machines || self->counting_down) {
 		// The session full: a head alone of kind 8, from slot 1, to the
 		// machine itself through the layer, past mp_message_send.
-		MessageHead head_storage{};
-		MessageHead* head = &head_storage;
-		message_make(head, MessageKind{0}, 0u, 0u, int32_t{to_all});
-		head->kind = MessageKind::setup_full;
+		net::MessageHead head_storage{};
+		net::MessageHead* head = &head_storage;
+		message_make(head, net::MessageKind{0}, 0u, 0u, int32_t{net::to_all});
+		head->kind = net::MessageKind::setup_full;
 		head->from = 1;
-		head->to = to_host;
+		head->to = net::to_host;
 		head->send_flags = 0;
 		head->to_id = id;
 		civ3::net::layer_send(head);
@@ -201,11 +205,11 @@ void session_add_player(MpSession* self, const char* name, uint32_t id) {
 	}
 	r->id = id;
 	self->owes_files[static_cast<int32_t>(slot)] = 1;
-	const std::string line = name_line(self, r, labels::has_joined);
+	const std::string line = net::name_line(self, r, labels::has_joined);
 	if (slot == 1) {
-		session_add_line(self, pointer_from_host<const char>(line.c_str()), MpSession::log_black);
+		self->add_line(pointer_from_host<const char>(line.c_str()), MpSession::log_black);
 	} else {
-		line_to_machines(self, line, MpSession::log_black);
+		net::line_to_machines(self, line, MpSession::log_black);
 	}
 	self->joined_at[static_cast<int32_t>(slot)] = platform::timer::milliseconds();
 	if (static_cast<int32_t>(slot) == mp_player::local_slot()) {
@@ -225,7 +229,8 @@ void session_add_player(MpSession* self, const char* name, uint32_t id) {
 	civ3::session_lock().unlock();
 }
 
-void session_player_left(MpSession* self, const char*, uint32_t id) {
+void civ3::MpSession::player_left(const char*, uint32_t id) {
+	MpSession* self = this;
 	int32_t slot = 0;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (mp_player::record(k)->id == id) {
@@ -234,19 +239,20 @@ void session_player_left(MpSession* self, const char*, uint32_t id) {
 		}
 	}
 	if (slot <= 0) return;
-	const std::string line = name_line(self, mp_player::record(static_cast<uint32_t>(slot)), labels::has_left);
+	const std::string line = net::name_line(self, mp_player::record(static_cast<uint32_t>(slot)), labels::has_left);
 	if (slot == 1) {
-		session_add_line(self, pointer_from_host<const char>(line.c_str()), MpSession::log_black);
+		self->add_line(pointer_from_host<const char>(line.c_str()), MpSession::log_black);
 	} else {
-		line_to_machines(self, line, MpSession::log_black);
+		net::line_to_machines(self, line, MpSession::log_black);
 	}
-	SetupLeaveMessage message_storage{};
-	SetupLeaveMessage* message = make_message<SetupLeaveMessage>(message_storage);
+	net::SetupLeaveMessage message_storage{};
+	net::SetupLeaveMessage* message = make_message<net::SetupLeaveMessage>(message_storage);
 	message->slot = slot;
-	send(to_all, message);
+	net::send_to(net::to_all, message);
 }
 
-void session_send_chat(MpSession* self) {
+void civ3::MpSession::send_chat() {
+	MpSession* self = this;
 	TextField* field = &self->chat_field;
 	const char* const chat = (reinterpret_cast<const char*>(field->text));
 	if (!*chat) return;
@@ -256,41 +262,40 @@ void session_send_chat(MpSession* self) {
 	const size_t room = 0x103u - static_cast<uint32_t>(line.size());
 	const size_t length = std::strlen(chat);
 	line.append(chat, room < length ? room : length);
-	ui::text_field_set_text(field, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
+	field->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for each,
 	// which answers 0).
-	line_to_machines(self, line, 0x80007fd9);
+	net::line_to_machines(self, line, 0x80007fd9);
 }
 
-void session_make_speed_picker(MpSession* self) {
+void civ3::MpSession::make_speed_picker() {
+	MpSession* self = this;
 	if (!civ3::net::is_multiplayer_host()) return;
 	Picker* p = self->speed_picker();
 	// The drop list's choices emptied.
 	ListBox* list = p->drop()->box();
 	ListBoxBase* base = list->base();
-	civ3::ui::name_list_clear(&base->rows);
+	base->rows.clear_names();
 	base->selected = 0;
 	list->top = 0;
 	list->lines = 0;
 	char* const text = self->text.ptr();
 	int32_t id = 0;
 	for (uint32_t l = labels::speed_slow; l < labels::speed_end; l += 4, ++id) {
-		self->text.assign((label(l)));
-		ui::picker_add(p, text, id);
+		self->text.assign((net::label(l)));
+		p->add(text, id);
 	}
 	if (mp_setup::the_mp_setup().game_type != 2) {
-		self->text.assign((label(labels::none)));
-		ui::picker_add(p, text, id);
+		self->text.assign((net::label(labels::none)));
+		p->add(text, id);
 	}
-	ui::picker_create(p, 0x2c, 0x104, 0x111, 0x96u, static_cast<Window*>(self), 0u);
+	p->create(0x2c, 0x104, 0x111, 0x96u, static_cast<Window*>(self), 0u);
 	DrawingFont* font = ui::font_get(0xe, 0);
 	DrawingFont* none = nullptr;
 	engine::surface_set_font(&p->field, font, none, none, none);
 	// The dword after the picker, of the screen's slot of it.
 	static_cast<MpSetupSlot*>(p)->id = 2;
-	civ3::ui::picker_select(p, mp_setup::the_mp_setup().turn_timer);
-	civ3::ui::picker_reset(p);
+	p->select(mp_setup::the_mp_setup().turn_timer);
+	p->reset();
 }
-
-} // namespace civ3::net
 

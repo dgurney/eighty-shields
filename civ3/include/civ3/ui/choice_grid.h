@@ -53,33 +53,27 @@ struct ChoiceGrid : virtual Form, virtual ListBoxBase {
 	static ChoiceGrid* from_part(ListBoxBase* part) { return dynamic_cast<ChoiceGrid*>(part); }
 	Form* form() { return this; }
 	ListBoxBase* part() { return this; }
+
+	void reset_control();
+	uint32_t layout();
+	void draw_item(int32_t at);
+	int32_t find(int32_t id);
+	int32_t id_at(int32_t at);
 };
 
 } // namespace civ3
 
 namespace civ3::ui {
 
-void choice_grid_reset(ChoiceGrid* self);
-uint32_t choice_grid_layout(ChoiceGrid* self);
-void choice_grid_draw_item(ChoiceGrid* self, int32_t at);
-
 uint32_t choice_grid_prepare(ChoiceGrid* self, int32_t bytes);
 uint32_t choice_grid_set_arena(ChoiceGrid* self, Arena* arena);
 uint32_t popup_picture_set(ChoiceGrid* self, Sprite* picture, const char* caption, int32_t id);
-int32_t choice_grid_find(ChoiceGrid* self, int32_t id);
-int32_t choice_grid_id_at(ChoiceGrid* self, int32_t at);
 
 ChoiceGrid* choice_grid_construct(ChoiceGrid* self, uint32_t most_derived);
 void choice_grid_destruct(Form* form);
-void choice_grid_names_clear(PictureList* list);
-PictureList* choice_grid_names_delete(PictureList* list, uint32_t flags);
 
 uint32_t choice_grid_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);
 uint32_t choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);
-
-} // namespace civ3::ui
-
-namespace civ3::ui {
 
 Word choice_grid_paint(Form* form);
 uint32_t choice_grid_select_at(Form* form, int32_t x, int32_t y);

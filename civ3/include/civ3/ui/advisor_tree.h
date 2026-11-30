@@ -67,44 +67,39 @@ struct TechTree : Advisor {
 	            boxes, rows, ring)
 
 	uint32_t& text_colour() { return colours[0]; }
+
+	void build();
+	void load_tree_art();
+	void read_labels();
+	void make_buttons();
+	bool can_close();
+	bool show();
+	int32_t on_key(int32_t character, int32_t key);
+	void click(int32_t x, int32_t y);
+	void right_click(int32_t x, int32_t y);
+	void describe(int32_t tech);
+	void move(int32_t x, int32_t y);
+	void button(int32_t id);
+	void free_tree_art();
+	void reset_tree();
+	int32_t advisor_index();
+	// 0x005a71a0, 0x005a72f0
+	void sync_rows();
+	void count_rows();
+	// 0x005a91f0
+	int32_t hit(int32_t x, int32_t y);
+	// 0x005a8350, 0x005a7f20, 0x005a8410
+	void draw_icon(Sprite* sprite, UiRect* place, int32_t slot, int32_t tech, bool crossed);
+	void draw_icons(int32_t tech, UiRect* place);
+	void draw_box(int32_t tech);
+	void destruct();
 };
 
-void tech_tree_build(TechTree* tree);
-void tech_tree_load_art(TechTree* tree);
-void tech_tree_read_labels(TechTree* tree);
-void tech_tree_make_buttons(TechTree* tree);
-bool tech_tree_can_close(TechTree* tree);
-bool tech_tree_show(TechTree* tree);
-void tech_tree_paint(TechTree* tree);
-int32_t tech_tree_key(TechTree* tree, int32_t character, int32_t key);
-void tech_tree_click(TechTree* tree, int32_t x, int32_t y);
-void tech_tree_right_click(TechTree* tree, int32_t x, int32_t y);
-void tech_tree_describe(TechTree* tree, int32_t tech);
-void tech_tree_move(TechTree* tree, int32_t x, int32_t y);
 void ring_remove_at(Ring* ring, int32_t index);
-void tech_tree_button(TechTree* tree, int32_t id);
-void tech_tree_free(TechTree* tree);
-void tech_tree_reset(TechTree* tree);
 void tech_row_queue(TechRow* row, uint32_t* order, Ring* ring);
 void mp_send_goals(MpObject* self, int32_t p);
-int32_t tech_tree_advisor(TechTree* tree);
-
-// 0x005a71a0, 0x005a72f0
-void tech_tree_sync_rows(TechTree* tree);
-void tech_tree_count_rows(TechTree* tree);
-
-// 0x005a91f0
-int32_t tech_tree_hit(TechTree* tree, int32_t x, int32_t y);
-
-// 0x005a8350, 0x005a7f20, 0x005a8410
-void tech_tree_draw_icon(TechTree* tree, Sprite* sprite, UiRect* place, int32_t slot, int32_t tech, bool crossed);
-void tech_tree_draw_icons(TechTree* tree, int32_t tech, UiRect* place);
-void tech_tree_draw_box(TechTree* tree, int32_t tech);
 
 TechTree* tech_tree_construct(TechTree* tree);
-void tech_tree_destruct(TechTree* tree);
-TechTree* tech_tree_delete(TechTree* tree, uint32_t flags);
-TechTree* tech_tree_delete_from_surface(Surface* surface, uint32_t flags);
 Ring* player_ring_of(Player* player);
 uint32_t tech_tree_static_init();
 

@@ -332,61 +332,64 @@ void hover_expressions(DiplomacyForm* self, int32_t x, int32_t y) {
 	else if (self->hovered_expression == -1)
 		return;
 	self->hovered_expression = hovered;
-	diplomacy_form_draw_expressions(self, false);
+	self->draw_expressions(false);
 	self->drawn_expressions = 1;
 }
 
 } // namespace
 
-void diplomacy_form_mouse_move(DiplomacyForm* self, int32_t x, int32_t y) {
-	Surface* surface = surface_of(self);
+} // namespace civ3::ui
+
+void civ3::DiplomacyForm::move(int32_t x, int32_t y) {
+	DiplomacyForm* self = this;
+	Surface* surface = ui::surface_of(self);
 	const bool book_cursor = (the_game().preferences & 0x80000) != 0;
 	bool redraw_choices = false, redraw_ours = false, redraw_theirs = false, redraw_table = false;
 
-	ListHover list;
-	if (book_cursor || feedback_on()) list = find_list_hover(self, x, y);
-	if (book_cursor) set_cursor(self, list.has_entry);
+	ui::ListHover list;
+	if (book_cursor || ui::feedback_on()) list = ui::find_list_hover(self, x, y);
+	if (book_cursor) ui::set_cursor(self, list.has_entry);
 
-	const int32_t choice = find_choice(self, x, y);
+	const int32_t choice = ui::find_choice(self, x, y);
 	if (choice != self->hovered_choice) {
-		if (self->trade_state != 2 && choice != -1 && feedback_on()) play_left();
+		if (self->trade_state != 2 && choice != -1 && ui::feedback_on()) ui::play_left();
 		self->hovered_choice = choice;
 		redraw_choices = true;
 	}
 
 	if (self->mode == 2) {
 		int32_t row = -1;
-		if (x >= 0x319 && x <= 0x3de && y >= 0xe4 && y <= list_bottom(self))
-			row = civ3::checked_div(y - 0xe4, line_height(surface), name);
+		if (x >= 0x319 && x <= 0x3de && y >= 0xe4 && y <= ui::list_bottom(self))
+			row = civ3::checked_div(y - 0xe4, ui::line_height(surface), ui::name);
 		if (row != self->hovered_ours) {
-			if (feedback_on() && row != -1) play_list_effect(self, list);
+			if (ui::feedback_on() && row != -1) play_list_effect(self, list);
 			self->hovered_ours = row;
 			redraw_ours = true;
 		}
 		row = -1;
-		if (x >= 0x2c && x <= 0xf1 && y >= 0xe4 && y <= 0x266 && !with_person(self))
-			row = civ3::checked_div(y - 0xe4, line_height(surface), name);
+		if (x >= 0x2c && x <= 0xf1 && y >= 0xe4 && y <= 0x266 && !ui::with_person(self))
+			row = civ3::checked_div(y - 0xe4, ui::line_height(surface), ui::name);
 		if (row != self->hovered_theirs) {
-			if (feedback_on() && row != -1) play_list_effect(self, list);
+			if (ui::feedback_on() && row != -1) play_list_effect(self, list);
 			self->hovered_theirs = row;
 			redraw_theirs = true;
 		}
 		if (self->trade_state == 1)
-			redraw_table = hover_offers(self, x, y);
+			redraw_table = ui::hover_offers(self, x, y);
 		else if (self->trade_state == 2)
-			redraw_table = hover_deals(self, x, y);
+			redraw_table = ui::hover_deals(self, x, y);
 	}
 
 	int32_t box = -1;
-	if (feedback_on()) {
+	if (ui::feedback_on()) {
 		// The box's id, where the original's frame has it for the search to
 		// fill; the search's call goes below it.
 		int32_t found{};
-		if (region_map_at(&self->boxes, x, y, reinterpret_cast<uint32_t*>(&found), static_cast<uint32_t*>(nullptr)) != -1)
-			box = box_effect(self, found);
+		if (ui::region_map_at(&self->boxes, x, y, reinterpret_cast<uint32_t*>(&found), static_cast<uint32_t*>(nullptr)) != -1)
+			box = ui::box_effect(self, found);
 	}
 
-	if (with_person(self) && !the_game().is_offline_mp) hover_expressions(self, x, y);
+	if (ui::with_person(self) && !the_game().is_offline_mp) ui::hover_expressions(self, x, y);
 
 	// A network game draws the whole screen again.
 	if (civ3::net::is_multiplayer()) {
@@ -394,24 +397,22 @@ void diplomacy_form_mouse_move(DiplomacyForm* self, int32_t x, int32_t y) {
 		self->hovered_box = box;
 		return;
 	}
-	if (redraw_choices && !with_person(self)) {
-		diplomacy_form_draw_our_choices(self);
+	if (redraw_choices && !ui::with_person(self)) {
+		self->draw_our_choices();
 		self->drawn_choices = 1;
 	}
 	if (redraw_ours) {
-		diplomacy_form_draw_tradeable_items(self, 2);
+		self->draw_tradeable_items(2);
 		self->drawn_ours = 1;
 	}
-	if (redraw_theirs && !with_person(self)) {
-		diplomacy_form_draw_tradeable_items(self, 1);
+	if (redraw_theirs && !ui::with_person(self)) {
+		self->draw_tradeable_items(1);
 		self->drawn_theirs = 1;
 	}
 	if (redraw_table) {
-		diplomacy_form_draw_table(self);
+		self->draw_table();
 		self->drawn_table = 1;
 	}
 	self->hovered_box = box;
 }
-
-} // namespace civ3::ui
 

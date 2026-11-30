@@ -64,7 +64,7 @@ void draw_pointers(TutorialScreen* self) {
 // pressed on the main screen asks.
 void tutorial_key_check() {
 	Window* popup = static_cast<Window*>(&the_tutorial_screen().lesson_popup);
-	if (civ3::engine::window_shown(popup)) civ3::ui::popup_reset(static_cast<civ3::Popup*>(popup));
+	if (civ3::engine::window_shown(popup)) static_cast<civ3::Popup*>(popup)->reset_popup();
 }
 
 // (0x005b1ac0) After the city screen's lessons, a red line 4 pixels wide
@@ -96,13 +96,13 @@ void tutorial_draw_pointer(Tutorial* self, int32_t x1, int32_t y1, int32_t x2, i
 void tutorial_popup_close(Window* popup) {
 	if (civ3::engine::window_shown(popup) && civ3::engine::window_shown(civ3::the_city_form().window()))
 		civ3::ui::window_refresh(&civ3::the_city_form());
-	civ3::ui::game_popup_hide_head(static_cast<civ3::GamePopup*>(popup));
+	static_cast<civ3::GamePopup*>(popup)->hide_head();
 }
 
 // (0x005b2140, the popup's slot 0x58) Its text drawn, then the lessons'
 // pointers.
 void tutorial_popup_paint(Popup* popup) {
-	civ3::ui::popup_draw_text(popup);
+	popup->draw_text();
 	draw_pointers(&the_tutorial_screen());
 }
 

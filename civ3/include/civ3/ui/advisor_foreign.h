@@ -38,8 +38,6 @@ inline constexpr SavedRange<ForeignRecord> foreign_block = CIV3_SAVED(ForeignRec
 namespace civ3::ui {
 
 struct ForeignAdvisor;
-ForeignAdvisor* foreign_advisor_delete(ForeignAdvisor* self, uint32_t flags);
-ForeignAdvisor* foreign_advisor_base_delete(Surface* surface, uint32_t flags);
 ForeignAdvisor* foreign_advisor_dataio_delete(DataIO* record, uint32_t flags);
 uint32_t window_scroll_tracked(Window* self, uint32_t bar, uint32_t position);
 
@@ -113,45 +111,45 @@ struct ForeignAdvisor : Advisor, ForeignRecord {
 	            more_civs_box, more_civs_button, close_button, check_boxes, deals_bar, deals_of)
 
 	static ForeignAdvisor* from_record_io(DataIO* io) { return static_cast<ForeignAdvisor*>(static_cast<ForeignRecord*>(io)); }
+
+	bool knows_pair(int32_t a, int32_t b);
+	bool knows_triple(int32_t a, int32_t b, int32_t d);
+	void count_crossing(int32_t a, int32_t b, int32_t d);
+	void draw_line(int32_t a, int32_t b, uint32_t color);
+	void draw_triangle(int32_t a, int32_t b, int32_t d, uint32_t color);
+	void draw_relations();
+	void draw_trade();
+	void draw_leaders();
+	void draw_relations_panel();
+	void draw_trade_panel();
+	void draw_deals_panel();
+	void draw_title();
+	void draw_names();
+	void draw_buttons();
+	void draw();
+	int32_t poll();
+	bool can_close();
+	void scrolled(int32_t unused, int32_t position);
+	// 0x0052fb40
+	void arrange();
+	void on_move(int32_t x, int32_t y);
+	void on_left(int32_t x, int32_t y);
+	void on_button(int32_t id);
+	void on_double(int32_t x, int32_t y);
+	void on_right(int32_t x, int32_t y);
+	// 0x00535680
+	int32_t next_word_kind();
+	// 0x005356b0
+	int32_t first_spoken();
+	void destruct();
+	// The screen made ready for a new game.
+	void reset_for_game();
+	// 0x00534cf0: sets the foreign advisor's line for compared leader `which` (-1 picks randomly) and topic `kind`.
+	bool advice_text(int32_t which, int32_t kind);
 };
 
-bool foreign_advisor_knows_pair(ForeignAdvisor* self, int32_t a, int32_t b);
-bool foreign_advisor_knows_triple(ForeignAdvisor* self, int32_t a, int32_t b, int32_t d);
-void foreign_advisor_count_crossing(ForeignAdvisor* self, int32_t a, int32_t b, int32_t d);
-void foreign_advisor_draw_line(ForeignAdvisor* self, int32_t a, int32_t b, uint32_t color);
-void foreign_advisor_draw_triangle(ForeignAdvisor* self, int32_t a, int32_t b, int32_t d, uint32_t color);
-void foreign_advisor_draw_relations(ForeignAdvisor* self);
-void foreign_advisor_draw_trade(ForeignAdvisor* self);
-void foreign_advisor_draw_leaders(ForeignAdvisor* self);
-void foreign_advisor_draw_relations_panel(ForeignAdvisor* self);
-void foreign_advisor_draw_trade_panel(ForeignAdvisor* self);
-void foreign_advisor_draw_deals_panel(ForeignAdvisor* self);
-void foreign_advisor_draw_title(ForeignAdvisor* self);
-void foreign_advisor_draw_names(ForeignAdvisor* self);
-void foreign_advisor_draw_buttons(ForeignAdvisor* self);
-void foreign_advisor_draw(ForeignAdvisor* self);
-int32_t foreign_advisor_poll(ForeignAdvisor* self);
-bool foreign_advisor_can_close(ForeignAdvisor* self);
 int32_t foreign_advisor_kind(uint32_t self);
-bool foreign_advisor_in_diplomacy(ForeignAdvisor* self);
-void foreign_advisor_scrolled(ForeignAdvisor* self, int32_t unused, int32_t position);
-void foreign_advisor_reset(Advisor* self);
-// 0x0052fb40
-void foreign_advisor_arrange(ForeignAdvisor* self);
-void foreign_advisor_on_move(ForeignAdvisor* self, int32_t x, int32_t y);
-void foreign_advisor_on_left(ForeignAdvisor* self, int32_t x, int32_t y);
-void foreign_advisor_on_button(ForeignAdvisor* self, int32_t id);
-void foreign_advisor_on_double(Window* self, int32_t x, int32_t y);
-void foreign_advisor_on_right(ForeignAdvisor* self, int32_t x, int32_t y);
-
-// 0x00535680
-int32_t foreign_advisor_next_word_kind(ForeignAdvisor* self);
-// 0x005356b0
-int32_t foreign_advisor_first_spoken(ForeignAdvisor* self);
-// 0x00534cf0: sets the foreign advisor's line for compared leader `which` (-1 picks randomly) and topic `kind`.
-bool foreign_advice_text(Advisor* self, int32_t which, int32_t kind);
 
 ForeignAdvisor* foreign_advisor_construct(ForeignAdvisor* a);
-void foreign_advisor_destruct(ForeignAdvisor* a);
 
 } // namespace civ3::ui

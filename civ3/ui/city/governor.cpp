@@ -113,15 +113,15 @@ void each_field(Governor* self) {
 	uint32_t production = 0;
 	for (uint32_t column = 0; column < 2; ++column) {
 		for (uint32_t row = 0; row < Governor::production_rows; ++row) {
-			if (row < Governor::general_rows) Fn(&self->general_pickers[static_cast<int32_t>(7 * column + row)]);
-			Fn(&self->production_pickers[static_cast<int32_t>(production++)]);
+			if (row < Governor::general_rows) (self->general_pickers[static_cast<int32_t>(7 * column + row)].*Fn)();
+			(self->production_pickers[static_cast<int32_t>(production++)].*Fn)();
 		}
 	}
 }
 
 // The settings sent or applied (OK and RETURN), and the dialog closed.
 void finish(Governor* self, bool apply) {
-	each_field<picker_field_refresh>(self);
+	each_field<&Picker::refresh_field>(self);
 	const int32_t player = civ3::the_main_screen().screen_player;
 	int32_t* const general = self->general, *production = self->production;
 	if (civ3::net::is_multiplayer()) {
@@ -129,7 +129,7 @@ void finish(Governor* self, bool apply) {
 		if (apply)
 			net::send_governor(&the_mp_object(), self->city, player, general, production);
 	} else if (apply) {
-		governor_apply(self, self->city, player, static_cast<int32_t*>(general), static_cast<int32_t*>(production));
+		self->apply(self->city, player, static_cast<int32_t*>(general), static_cast<int32_t*>(production));
 	}
 	static_cast<::civ3::Window*>(self)->end_modal();
 	static_cast<::civ3::Window*>(self)->close();
@@ -170,31 +170,37 @@ Governor* governor_construct(Governor* self) {
 	return self;
 }
 
-void governor_destruct(Governor* self) {
+} // namespace civ3::ui
+
+void civ3::Governor::destruct() {
+	Governor* self = this;
 	new (self) civ3::Governor;
-	crt::eh_vector_destructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, &picker_destruct_thunk);
-	crt::eh_vector_destructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, &picker_destruct_thunk);
+	crt::eh_vector_destructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, &ui::picker_destruct_thunk);
+	crt::eh_vector_destructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, &ui::picker_destruct_thunk);
 	// The sprite's and the check box's destructors, inlined: the sprite's
 	// vtable and its release, then the box's form's part, its list's part
 	// and its form.
 	engine::sprite_release(&self->sprite_c08);
 	CheckBox* box = &self->defaults_box;
-	check_box_destruct(box->fixed_form());
-	list_part_destruct(box->fixed_part());
+	ui::check_box_destruct(box->fixed_form());
+	ui::list_part_destruct(box->fixed_part());
 	engine::form_destruct(box->fixed_form());
 	engine::form_destruct(self);
 }
 
-void governor_close_picker(Governor* self) {
+void civ3::Governor::close_picker() {
+	Governor* self = this;
 	// The ids follow the arrays, as governor_picker_chosen's do (the
 	// original finds the column and row of each tab's and puts them back
 	// together).
 	const int32_t id = self->open_picker;
 	GovernorPicker* p = id < 2 * Governor::general_rows ? &self->general_pickers[id]
 	                                                    : &self->production_pickers[id - 2 * Governor::general_rows];
-	civ3::ui::picker_close(static_cast<civ3::Picker*>(p));
+	static_cast<civ3::Picker*>(p)->close();
 	self->open_picker = -1;
 }
+
+namespace civ3::ui {
 
 GovernorPicker* governor_picker_construct(GovernorPicker* self) {
 	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
@@ -203,14 +209,18 @@ GovernorPicker* governor_picker_construct(GovernorPicker* self) {
 	return self;
 }
 
-void governor_open(Governor* self) {
-	governor_setup(self);
-	window_open(static_cast<Window*>(self), 0u);
-	close_popups(false);
+} // namespace civ3::ui
+
+void civ3::Governor::open_dialog() {
+	Governor* self = this;
+	self->setup();
+	ui::window_open(static_cast<Window*>(self), 0u);
+	ui::close_popups(false);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
 }
 
-void governor_setup(Governor* self) {
+void civ3::Governor::setup() {
+	Governor* self = this;
 	// The text reader and the surface the background is read into, where
 	// the original's frame has them; the calls go below them.
 	TextReader reader_storage{};
@@ -245,23 +255,23 @@ void governor_setup(Governor* self) {
 	self->close_rect.left = 0x28b;
 	self->close_rect.right = 0x29b;
 	self->close_rect.bottom = 0x262;
-	governor_read_city(self);
+	self->read_city();
 
 	// A picker's choices (where it has none yet), each copied to temp_str
 	// as it is added, with their index as the id.
 	const auto add_choices = [&](Picker* p, std::initializer_list<uint32_t> lines) {
-		if (drop_list_rows(p)) return;
+		if (ui::drop_list_rows(p)) return;
 		int32_t id = 0;
-		for (const uint32_t line : lines) picker_add(p, static_cast<const char*>(temp_text(self->texts[line])), id++);
+		for (const uint32_t line : lines) p->add(static_cast<const char*>(ui::temp_text(self->texts[line])), id++);
 	};
 	// Its fonts and colours: its field's and its drop list's.
 	const auto style = [&](Picker* p) {
 		Surface* field = &p->field;
-		set_font(field, font(0xe));
-		DrawingFont* field_font = font(0xc);
-		set_font(p->drop()->box()->window(), field_font);
-		black(field);
-		black(p->drop()->box()->window());
+		ui::set_font(field, ui::font(0xe));
+		DrawingFont* field_font = ui::font(0xc);
+		ui::set_font(p->drop()->box()->window(), field_font);
+		ui::black(field);
+		ui::black(p->drop()->box()->window());
 	};
 	for (uint32_t column = 0; column < 2; ++column) {
 		const int32_t x = column ? 0x1bd : 0xb9;
@@ -274,10 +284,10 @@ void governor_setup(Governor* self) {
 					add_choices(g, {Governor::no_text, Governor::yes_text});
 				else
 					add_choices(g, {Governor::this_city_text, Governor::all_cities_text, Governor::continental_text});
-				picker_create(g, x, y, 200, 0x6e, self, 0);
+				g->create(x, y, 200, 0x6e, self, 0);
 				g->id = static_cast<int32_t>(at);
-				civ3::ui::picker_reset(static_cast<civ3::Picker*>(g));
-				civ3::ui::picker_select(static_cast<civ3::Picker*>(g), self->general[static_cast<int32_t>(at)]);
+				static_cast<civ3::Picker*>(g)->reset();
+				static_cast<civ3::Picker*>(g)->select(self->general[static_cast<int32_t>(at)]);
 				style(g);
 			}
 			const uint32_t at = Governor::production_rows * column + row;
@@ -286,18 +296,18 @@ void governor_setup(Governor* self) {
 				add_choices(p, {Governor::never_text, Governor::sometimes_text, Governor::often_text});
 			else
 				add_choices(p, {Governor::this_city_text, Governor::all_cities_text, Governor::continental_text});
-			picker_create(p, x, y, 200, 0x6e, self, 0);
+			p->create(x, y, 200, 0x6e, self, 0);
 			p->id = static_cast<int32_t>(2 * Governor::general_rows + at);
-			civ3::ui::picker_select(static_cast<civ3::Picker*>(p), self->production[static_cast<int32_t>(at)]);
+			static_cast<civ3::Picker*>(p)->select(self->production[static_cast<int32_t>(at)]);
 			style(p);
 		}
 	}
 
 	// The check box of the new game's defaults.
 	CheckBox* box = &self->defaults_box;
-	check_box_reset(box);
-	list_part_set_bounds(box->base(), 0x1e, 0x23a, 0x10, 0x10, 0);
-	check_box_set_text(box, ::civ3::source_literals::str_none.ptr(), 0, 0u);
+	box->reset_control();
+	ui::list_part_set_bounds(box->base(), 0x1e, 0x23a, 0x10, 0x10, 0);
+	box->set_text(::civ3::source_literals::str_none.ptr(), 0, 0u);
 	box->base()->attach_to(self, 0x1e, 0x23a, 0x1000120);
 	static_cast<::civ3::Window*>(box->window())->open(0);
 	static_cast<::civ3::Window*>(box->window())->refresh();
@@ -305,7 +315,8 @@ void governor_setup(Governor* self) {
 	engine::surface_destruct(surface);
 }
 
-void governor_read_city(Governor* self) {
+void civ3::Governor::read_city() {
+	Governor* self = this;
 	City* city = find_city(&the_city_list(), self->city);
 	const uint32_t bits = city->governor;
 	for (uint32_t k = 0; k < Governor::general_rows; ++k) {
@@ -324,10 +335,11 @@ void governor_read_city(Governor* self) {
 	self->hover_button = Governor::no_button;
 }
 
-void governor_apply(Governor* self, int32_t city_id, int32_t player, int32_t* general, int32_t* production) {
+void civ3::Governor::apply(int32_t city_id, int32_t player, int32_t* general, int32_t* production) {
+	Governor* self = this;
 	City* city = find_city(&the_city_list(), city_id);
 	if (!city || city->owner != player) return;
-	const int32_t landmass = landmass_of(city);
+	const int32_t landmass = ui::landmass_of(city);
 	const auto setting = [&](uint32_t k) { return static_cast<int32_t>(general[static_cast<int32_t>(k)]); };
 	const auto build = [&](uint32_t k) { return static_cast<int32_t>(production[static_cast<int32_t>(k)]); };
 
@@ -345,7 +357,7 @@ void governor_apply(Governor* self, int32_t city_id, int32_t player, int32_t* ge
 		change(city);
 		const int32_t scope = setting(Governor::general_rows + k);
 		if (scope == Governor::all_cities || scope == Governor::continental_cities)
-			each_city(player, scope, landmass, change);
+			ui::each_city(player, scope, landmass, change);
 	}
 	// The builds it never makes, then those it makes often: those of the
 	// cities the row names, or the city's alone.
@@ -361,7 +373,7 @@ void governor_apply(Governor* self, int32_t city_id, int32_t player, int32_t* ge
 			};
 			const int32_t scope = build(Governor::production_rows + k);
 			if (scope == Governor::all_cities || scope == Governor::continental_cities)
-				each_city(player, scope, landmass, change);
+				ui::each_city(player, scope, landmass, change);
 			else
 				change(city);
 		}
@@ -384,112 +396,119 @@ void governor_apply(Governor* self, int32_t city_id, int32_t player, int32_t* ge
 	}
 }
 
-void governor_draw(Governor* self) {
+// The dialog drawn (slot 0x58): the frame, the title and tabs, the rows'
+// names and the buttons, and its pickers shown.
+void civ3::Governor::paint() {
+	Governor* self = this;
 	Surface* surface = self;
-	draw_popup_frame(surface);
-	governor_draw_tabs(self);
-	black(surface);
-	governor_draw_labels(self);
+	ui::draw_popup_frame(surface);
+	self->draw_tabs();
+	ui::black(surface);
+	self->draw_labels();
 	engine::sprite_draw(&ok_button_sprites()[self->ok_sprite], surface, 0x26d, 0x24e, nullptr);
 	engine::sprite_draw(&close_button_sprites()[self->close_sprite], surface, 0x28b, 0x24e, nullptr);
-	governor_show_pickers(self);
+	self->show_pickers();
 }
 
-void governor_draw_tabs(Governor* self) {
+void civ3::Governor::draw_tabs() {
+	Governor* self = this;
 	Surface* surface = self;
-	black(surface);
-	DrawingFont* title_font = font(0x18);
-	char* const title = temp_text(self->texts[Governor::title]);
+	ui::black(surface);
+	DrawingFont* title_font = ui::font(0x18);
+	char* const title = ui::temp_text(self->texts[Governor::title]);
 	engine::surface_draw_text_area_with_font(surface, title_font, static_cast<const char*>(title), 0, 5, 0x2a5, 0x10, static_cast<int32_t>(std::strlen(title)));
 	// Two of the tabs' font, which the tab shown and the other each take one of.
-	DrawingFont* font_a = font(0x10), *font_b = font(0x10);
-	set_font(surface, font_b);
+	DrawingFont* font_a = ui::font(0x10), *font_b = ui::font(0x10);
+	ui::set_font(surface, font_b);
 	const bool general_shown = self->tab == 0;
-	char* const general = temp_text(self->texts[Governor::general_title]);
-	set_font(surface, font_a);
+	char* const general = ui::temp_text(self->texts[Governor::general_title]);
+	ui::set_font(surface, font_a);
 	if (general_shown)
-		tab_shown_colour(surface);
+		ui::tab_shown_colour(surface);
 	else if (self->hover_tab == Governor::general_tab)
-		tab_hovered_colour(surface);
+		ui::tab_hovered_colour(surface);
 	else
-		black(surface);
-	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(general), 5, 0x2c, text_width(surface, general));
-	const int32_t general_right = text_width(surface, general) + 5;
+		ui::black(surface);
+	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(general), 5, 0x2c, ui::text_width(surface, general));
+	const int32_t general_right = ui::text_width(surface, general) + 5;
 	self->general_tab_rect.left = 5;
 	self->general_tab_rect.top = 0x2c;
 	self->general_tab_rect.right = general_right;
 	self->general_tab_rect.bottom = 0x3a;
-	const int32_t x = text_width(surface, general) + 0x19;
-	char* const production = temp_text(self->texts[Governor::production_title]);
-	set_font(surface, general_shown ? font_a : font_b);
+	const int32_t x = ui::text_width(surface, general) + 0x19;
+	char* const production = ui::temp_text(self->texts[Governor::production_title]);
+	ui::set_font(surface, general_shown ? font_a : font_b);
 	if (!general_shown)
-		tab_shown_colour(surface);
+		ui::tab_shown_colour(surface);
 	else if (self->hover_tab == Governor::production_tab)
-		tab_hovered_colour(surface);
+		ui::tab_hovered_colour(surface);
 	else
-		black(surface);
-	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(production), x, 0x2c, text_width(surface, production));
-	const int32_t width = text_width(surface, production);
+		ui::black(surface);
+	engine::surface_draw_wrapped_at(surface, static_cast<const char*>(production), x, 0x2c, ui::text_width(surface, production));
+	const int32_t width = ui::text_width(surface, production);
 	self->production_tab_rect.left = x;
 	self->production_tab_rect.top = 0x2c;
 	self->production_tab_rect.right = x + width;
 	self->production_tab_rect.bottom = 0x3a;
 }
 
-void governor_draw_labels(Governor* self) {
+void civ3::Governor::draw_labels() {
+	Governor* self = this;
 	Surface* surface = self;
-	set_font(surface, font(0xe));
+	ui::set_font(surface, ui::font(0xe));
 	const bool general = self->tab == 0;
 	const uint32_t first = general ? Governor::first_setting : Governor::first_kind;
 	const uint32_t rows = general ? Governor::general_rows : Governor::production_rows;
 	for (uint32_t row = 0; row < rows; ++row) {
 		const uint32_t y = 0x5e + 0x1e * row;
-		engine::surface_draw_wrapped_at(surface, static_cast<const char*>(temp_text(self->texts[static_cast<int32_t>(first + row)])), 5, y, 0xb4);
-		char* const in = temp_text(self->texts[Governor::in_text]);
+		engine::surface_draw_wrapped_at(surface, static_cast<const char*>(ui::temp_text(self->texts[static_cast<int32_t>(first + row)])), 5, y, 0xb4);
+		char* const in = ui::temp_text(self->texts[Governor::in_text]);
 		engine::surface_draw_text(surface, static_cast<const char*>(in), 0x195, y, static_cast<int32_t>(std::strlen(in)));
 	}
 	static_cast<::civ3::Window*>(self->defaults_box.window())->refresh();
-	char* const text = temp_text(cstr::view((label(labels::default_setting_for_new_cities))));
+	char* const text = ui::temp_text(cstr::view((ui::label(labels::default_setting_for_new_cities))));
 	engine::surface_draw_text(surface, static_cast<const char*>(text), 0x30, 0x23d, static_cast<int32_t>(std::strlen(text)));
 }
 
-void governor_show_pickers(Governor* self) {
-	each_field<picker_field_close>(self);
+void civ3::Governor::show_pickers() {
+	Governor* self = this;
+	ui::each_field<&Picker::close_field>(self);
 	for (uint32_t column = 0; column < 2; ++column) {
 		for (uint32_t row = 0; row < Governor::production_rows; ++row) {
 			const bool general = self->tab == 0;
 			if (general && row < Governor::general_rows) {
 				const uint32_t at = 7 * column + row;
 				GovernorPicker* g = &self->general_pickers[static_cast<int32_t>(at)];
-				civ3::ui::picker_reset(static_cast<civ3::Picker*>(g));
-				civ3::ui::picker_select(static_cast<civ3::Picker*>(g), self->general[static_cast<int32_t>(at)]);
+				static_cast<civ3::Picker*>(g)->reset();
+				static_cast<civ3::Picker*>(g)->select(self->general[static_cast<int32_t>(at)]);
 			}
 			if (self->tab != 0) {
 				const uint32_t at = Governor::production_rows * column + row;
 				GovernorPicker* p = &self->production_pickers[static_cast<int32_t>(at)];
-				civ3::ui::picker_reset(static_cast<civ3::Picker*>(p));
-				civ3::ui::picker_select(static_cast<civ3::Picker*>(p), self->production[static_cast<int32_t>(at)]);
+				static_cast<civ3::Picker*>(p)->reset();
+				static_cast<civ3::Picker*>(p)->select(self->production[static_cast<int32_t>(at)]);
 			}
 		}
 	}
 }
 
-void governor_on_move(Governor* self, int32_t x, int32_t y) {
+void civ3::Governor::on_move(int32_t x, int32_t y) {
+	Governor* self = this;
 	const auto hover_tab = [&](int32_t tab) {
 		self->hover_tab = tab;
 		if (self->hover_tab_shown == tab) return;
 		static_cast<::civ3::Window*>(self)->refresh();
 		self->hover_tab_shown = self->hover_tab;
 	};
-	if (inside(&self->general_tab_rect, x, y))
+	if (ui::inside(&self->general_tab_rect, x, y))
 		hover_tab(Governor::general_tab);
-	else if (inside(&self->production_tab_rect, x, y))
+	else if (ui::inside(&self->production_tab_rect, x, y))
 		hover_tab(Governor::production_tab);
 	else
 		hover_tab(Governor::no_tab);
-	const bool ok = inside(&self->ok_rect, x, y);
+	const bool ok = ui::inside(&self->ok_rect, x, y);
 	int32_t button = Governor::no_button;
-	if (ok || inside(&self->close_rect, x, y)) button = ok ? Governor::ok_button : Governor::close_button;
+	if (ok || ui::inside(&self->close_rect, x, y)) button = ok ? Governor::ok_button : Governor::close_button;
 	self->ok_sprite = button == Governor::ok_button;
 	self->close_sprite = button == Governor::close_button;
 	if (self->hover_button == button) return;
@@ -497,19 +516,20 @@ void governor_on_move(Governor* self, int32_t x, int32_t y) {
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
-void governor_on_left(Governor* self, int32_t x, int32_t y) {
-	if (self->open_picker != -1) governor_close_picker(self);
-	if (inside(&self->general_tab_rect, x, y)) {
+void civ3::Governor::on_left(int32_t x, int32_t y) {
+	Governor* self = this;
+	if (self->open_picker != -1) self->close_picker();
+	if (ui::inside(&self->general_tab_rect, x, y)) {
 		self->tab = 0;
 		static_cast<::civ3::Window*>(self)->refresh();
 	}
-	if (inside(&self->production_tab_rect, x, y)) {
+	if (ui::inside(&self->production_tab_rect, x, y)) {
 		self->tab = 1;
 		static_cast<::civ3::Window*>(self)->refresh();
 	}
-	if (inside(&self->ok_rect, x, y)) finish(self, true);
-	if (inside(&self->close_rect, x, y)) {
-		each_field<picker_field_refresh>(self);
+	if (ui::inside(&self->ok_rect, x, y)) ui::finish(self, true);
+	if (ui::inside(&self->close_rect, x, y)) {
+		ui::each_field<&Picker::refresh_field>(self);
 		static_cast<::civ3::Window*>(self)->end_modal();
 		static_cast<::civ3::Window*>(self)->close();
 		engine::form_reset(self);
@@ -517,21 +537,28 @@ void governor_on_left(Governor* self, int32_t x, int32_t y) {
 	}
 }
 
-int32_t governor_on_key(Governor* self, int32_t character, int32_t key) {
+int32_t civ3::Governor::on_key(int32_t character, int32_t key) {
+	Governor* self = this;
 	(void)character;
-	if (key == 0x1b || key == 0xd) finish(self, key == 0xd);
+	if (key == 0x1b || key == 0xd) ui::finish(self, key == 0xd);
 	return 1;
 }
 
-uint32_t governor_picker_open(GovernorPicker* self) {
+// A picker opened (its slot 0): the one open before closed, its drop
+// list's frame drawn; picker_open's result.
+uint32_t civ3::GovernorPicker::open_choices() {
+	GovernorPicker* self = this;
 	Governor* governor = &the_governor();
-	if (governor->open_picker != -1) governor_close_picker(governor);
+	if (governor->open_picker != -1) governor->close_picker();
 	governor->open_picker = self->id;
-	draw_popup_frame(self->drop()->box()->window());
-	return civ3::ui::picker_open(static_cast<civ3::Picker*>(self));
+	ui::draw_popup_frame(self->drop()->box()->window());
+	return static_cast<civ3::Picker*>(self)->open_list();
 }
 
-void governor_picker_chosen(GovernorPicker* self) {
+// A picker's choice made (its slot 8): the setting it shows, the dialog
+// refreshed and no picker open.
+void civ3::GovernorPicker::choice_changed() {
+	GovernorPicker* self = this;
 	Governor* governor = &the_governor();
 	const int32_t id = self->id;
 	const int32_t chosen = self->chosen;
@@ -546,17 +573,17 @@ void governor_picker_chosen(GovernorPicker* self) {
 	governor->open_picker = -1;
 }
 
-} // namespace civ3::ui
-
 // The deleting destructor (the vtable's slot 0).
-civ3::Governor* civ3::ui::governor_delete(Governor* self, uint32_t flags) {
-	governor_destruct(self);
+void civ3::Governor::delete_instance(uint32_t a0) {
+	Governor* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 // The same from its surface's vtable (0x0066ce78, slot 0xc).
-civ3::Governor* civ3::ui::governor_base_delete(Surface* surface, uint32_t flags) {
-	return governor_delete(static_cast<Governor*>(Form::from_surface(surface)), flags);
+void civ3::Governor::delete_owned(uint32_t a0) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<Governor*>(Form::from_surface(surface))->Governor::delete_instance(a0);
 }
 // The static constructor of the global `governor` (in the C runtime's table
 // of initialisers), and its destructor registered.
@@ -566,12 +593,12 @@ uint32_t civ3::ui::governor_static_initialize() {
 }
 // That destructor, which exit calls.
 void civ3::ui::governor_static_destroy() {
-	civ3::ui::governor_destruct(&civ3::the_governor());
+	civ3::the_governor().destruct();
 	return;
 }
 // The picker's destructor as the arrays of pickers of the governor and of
 // two other dialogs give it to the array iterators (0x0053abd0, a jump to
 // it).
 uint32_t civ3::ui::picker_destruct_thunk(Picker* p) {
-	return civ3::ui::picker_destruct(p);
+	return p->destruct();
 }

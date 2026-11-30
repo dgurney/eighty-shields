@@ -299,10 +299,10 @@ void improvement_art_load(const char* file) {
 	const auto record = [&](int32_t k) -> auto& { return records[k]; };
 	const auto init = [&](int32_t kind, int32_t k, const char* at) {
 		if (crt::is_digit(static_cast<int8_t>(at[0]))) {
-			improvement_art_init(&record(k), kind, crt::read_decimal(const_cast<char*>(at)));
+			record(k).init(kind, crt::read_decimal(const_cast<char*>(at)));
 			return line();
 		}
-		improvement_art_init(&record(k), kind, k);
+		record(k).init(kind, k);
 		return at;
 	};
 	const auto keep = [&](char*& name, const char* at) {
@@ -331,7 +331,7 @@ void improvement_art_load(const char* file) {
 			engine::text_param_string(0, static_cast<const char*>(list), -1, -1);
 			engine::text_param_string(1, entry, -1, -1);
 			error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
-			improvement_art_init(&record(k), ImprovementArt::single, k);
+			record(k).init(ImprovementArt::single, k);
 			continue;
 		}
 		const std::string_view kind = cstr::view((line()));
@@ -350,11 +350,14 @@ void improvement_art_load(const char* file) {
 	engine::text_reader_base_destruct(reader);
 }
 
-Sprite* improvement_art_load_icon(ImprovementArt* self, int32_t player, bool large) {
+} // namespace civ3::ui
+
+civ3::Sprite* civ3::ImprovementArt::load_icon(int32_t player, bool large) {
+	ImprovementArt* self = this;
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
-	const char* const path = improvement_art_path(self, player, large);
+	const char* const path = self->path(player, large);
 	char* const file = the_scenario().resolve(path, true);
 	engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
 	const int32_t size = large ? 0x80 : 0x20;
@@ -364,7 +367,8 @@ Sprite* improvement_art_load_icon(ImprovementArt* self, int32_t player, bool lar
 	return sprite;
 }
 
-void improvement_art_init(ImprovementArt* self, int32_t kind, int32_t number) {
+void civ3::ImprovementArt::init(int32_t kind, int32_t number) {
+	ImprovementArt* self = this;
 	self->kind = kind;
 	self->number = number;
 	self->unknown_08 = -1;
@@ -396,6 +400,8 @@ void improvement_art_init(ImprovementArt* self, int32_t kind, int32_t number) {
 	}
 }
 
+namespace civ3::ui {
+
 void improvement_art_destruct(ImprovementArt* self) {
 	const auto free_names = [&](uint32_t n) {
 		for (uint32_t k = 0; k < n; ++k)
@@ -419,8 +425,11 @@ void improvement_art_destruct(ImprovementArt* self) {
 	engine::sprite_release(&self->sprite);
 }
 
-void main_gui_load_art(MainGui* self) {
-	Art art;
+} // namespace civ3::ui
+
+void civ3::MainGui::load_art() {
+	MainGui* self = this;
+	ui::Art art;
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
 	engine::text_reader_construct(reader);
@@ -431,7 +440,7 @@ void main_gui_load_art(MainGui* self) {
 		const auto section = [&]<size_t N>(const char* key, civ3::FixedString<0x104> (&output)[N]) {
 			if (engine::text_reader_open(reader, static_cast<const char*>(labels), key)) return;
 			for (uint32_t k = 0; k < N; ++k)
-				copy_art_line(output[k], engine::text_reader_read_line(reader));
+				ui::copy_art_line(output[k], engine::text_reader_read_line(reader));
 		};
 		section(::source_literals::str_interface_labels.ptr(), self->labels);
 		section(::source_literals::str_unit_actions.ptr(), self->unit_actions);
@@ -539,7 +548,8 @@ void main_gui_load_art(MainGui* self) {
 	engine::text_reader_base_destruct(reader);
 }
 
-const char* improvement_art_path(ImprovementArt* self, int32_t player, bool large) {
+const char* civ3::ImprovementArt::path(int32_t player, bool large) {
+	ImprovementArt* self = this;
 	auto&& table = ((large ? self->large : self->small));
 	const auto at_least_0 = [](int32_t v) { return v < 1 ? 0u : static_cast<uint32_t>(v); };
 	uint32_t index = 0;
@@ -558,6 +568,8 @@ const char* improvement_art_path(ImprovementArt* self, int32_t player, bool larg
 	const char* const path = table[static_cast<int32_t>(index)];
 	return path ? path : ::civ3::source_literals::str_none.ptr();
 }
+
+namespace civ3::ui {
 
 // 0x0054c820
 ImprovementArt* improvement_art_construct(ImprovementArt* art) {

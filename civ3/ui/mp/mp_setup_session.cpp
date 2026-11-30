@@ -59,11 +59,11 @@ void destruct_slots(MpSetupSlot* first, int32_t count) {
 // calls), and its form's.
 void destruct_text_field(TextField* field) {
 	new (static_cast<civ3::Form*>(field)) civ3::TextField;
-	civ3::ui::text_field_destroy(field);
+	field->clear_field();
 	civ3::engine::timer_destruct(&field->blink_timer);
 	ScrollBar* bar = &field->scroll_bar;
 	new (static_cast<civ3::Form*>(bar)) civ3::ScrollBar;
-	civ3::ui::scroll_bar_reset(bar);
+	bar->reset_bar();
 	destruct_button(&bar->last);
 	destruct_button(&bar->first);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(bar));
@@ -93,35 +93,39 @@ MpSession* mp_session_construct(MpSession* self) {
 	return self;
 }
 
-void mp_session_destruct(MpSession* self) {
+} // namespace civ3::ui
+
+void civ3::MpSession::destruct() {
+	MpSession* self = this;
 	new (static_cast<civ3::Form*>(self)) civ3::MpSession;
-	destruct_scroll_bar(&self->rules_bar);
-	destruct_scroll_bar(&self->messages_bar);
-	destruct_text_field(&self->chat_field);
-	destruct_slots(&self->players[0], 8);
-	destruct_slots(&self->civs[0], 8);
+	ui::destruct_scroll_bar(&self->rules_bar);
+	ui::destruct_scroll_bar(&self->messages_bar);
+	ui::destruct_text_field(&self->chat_field);
+	ui::destruct_slots(&self->players[0], 8);
+	ui::destruct_slots(&self->civs[0], 8);
 	crt::eh_vector_destructor_iterator(&self->ready_buttons[0], Button::size, 8, &::civ3::ui::button_destruct);
 	civ3::engine::surface_destruct(&self->surface);
-	destruct_sprites(&self->unknown_sprites_2591c[0]);
-	destruct_sprites(&self->unknown_sprites_25898[0]);
-	destruct_sprites(&self->ready_sprites[0]);
-	destruct_sprite(&self->background);
-	button_destruct(&self->close_button);
-	destruct_slots(&self->settings[0], 11);
-	button_destruct(&self->limits_button);
-	destruct_sprites(&self->limits_sprites[0]);
+	ui::destruct_sprites(&self->unknown_sprites_2591c[0]);
+	ui::destruct_sprites(&self->unknown_sprites_25898[0]);
+	ui::destruct_sprites(&self->ready_sprites[0]);
+	ui::destruct_sprite(&self->background);
+	ui::button_destruct(&self->close_button);
+	ui::destruct_slots(&self->settings[0], 11);
+	ui::button_destruct(&self->limits_button);
+	ui::destruct_sprites(&self->limits_sprites[0]);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
-MpSession* mp_session_delete(MpSession* self, int32_t flags) {
-	mp_session_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+void civ3::MpSession::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) crt::operator_delete(this);
 }
 
-MpSession* mp_session_delete_from_surface(Surface* surface, int32_t flags) {
-	return mp_session_delete(static_cast<MpSession*>(Form::from_surface(surface)), flags);
+void civ3::MpSession::delete_owned(uint32_t flags) {
+	static_cast<MpSession*>(Form::from_surface(static_cast<Surface*>(this)))->MpSession::delete_instance(flags);
 }
+
+namespace civ3::ui {
 
 MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self) {
 	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
@@ -132,7 +136,7 @@ MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self) {
 
 void mp_setup_slot_destruct(MpSetupSlot* self) {
 	self->id = 0;
-	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(self));
+	static_cast<civ3::Picker*>(self)->destruct();
 }
 
 mp_player::Record* mp_player_record_construct(mp_player::Record* self) {
@@ -278,7 +282,7 @@ uint32_t civ3::ui::mp_session_static_initialize() {
 }
 
 // That destructor, which exit calls.
-void civ3::ui::mp_session_static_destroy() { mp_session_destruct(&civ3::the_mp_session()); }
+void civ3::ui::mp_session_static_destroy() { civ3::the_mp_session().destruct(); }
 
 // A static object of no constructor and an empty destructor after the
 // screen's [what: which global], whose destructor it registers.

@@ -126,7 +126,7 @@ ExpectedFile load_expected(const fs::path& file) {
 	return out;
 }
 
-// Runs WinMain's pre-loop initialization through scenario_start_up and
+// Runs WinMain's pre-loop initialization through Scenario::start_up and
 // game_prepare_{start,screens}, stopping before world::game_loop.
 void init_engine_and_scenario() {
 	civ3::the_game().random.state = 1;
@@ -190,7 +190,7 @@ public:
 		// Allocate MapView tile records and surfaces just as load_game_dialog
 		// does after loading, so rules that refresh territory borders (city
 		// capture, culture expansion, founding, razing) have valid map views.
-		civ3::ui::map_view_lay_out(&civ3::map_view(), 160, 120, uint8_t{0});
+		civ3::map_view().lay_out(160, 120, uint8_t{0});
 	}
 
 	void set_game_rng(uint32_t seed) override { civ3::the_game().random.state = seed; }

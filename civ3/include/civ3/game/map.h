@@ -401,6 +401,7 @@ struct Tile : TileBase, TileIO {
 	void set_flags_by(int32_t kind, uint32_t mask, int32_t x, int32_t y, Unit* u);
 
 	// A tile's BIQ record, its version set to Tile::current_version first.
+	// Returns fseek's result.
 	int32_t write_biq(CrtFile* file);
 	// The tile reset to ocean and its record read, as far as the record holds
 	// it; its version 2 where the record has none or the scenario's is below
@@ -433,7 +434,7 @@ struct Continent : DataIO, IdItem {
 	void reset(int32_t water);
 	int32_t read_biq(CrtFile* file);
 
-	// A landmass.
+	// A landmass. Returns fseek's result.
 	int32_t write_biq(CrtFile* file);
 };
 
@@ -469,7 +470,7 @@ struct WorldCharacteristics {
 	// The landmass's values.
 	enum Landmass : int32_t { archipelago, continents, pangaea };
 
-	// The world's settings and size (map+4).
+	// The world's settings and size (map+4). Returns fseek's result.
 	int32_t write_biq(CrtFile* file);
 	// Its 13 fields, as far as the record holds them.
 	int32_t read_biq(CrtFile* file);
@@ -615,7 +616,7 @@ struct MapBase {
 		find_landmasses_slot = 0x07c,
 		// (): the terrain's fixes after a reset (0x005ebe80).
 		fix_terrain_slot = 0x080,
-		// (index) -> &continents[index], unchecked (map::continent_at).
+		// (index) -> &continents[index], unchecked (Map::continent).
 		continent_slot = 0x084,
 		// () -> the count of the landmasses (continent_count).
 		continent_count_slot = 0x088,
@@ -902,7 +903,7 @@ struct Map : MapBase, WorldRecord {
 
 	// The map's resources' count, as the map's lookup gives the game's GOOD
 	// count, its counts of each where it has both, and its fields from 0x150
-	// to the wrap flags.
+	// to the wrap flags. Returns fseek's result.
 	int32_t write_biq(CrtFile* file);
 	// Its fields as WMAP's reset leaves them: 100 by 100, the players' distance
 	// 1 and count 8, wrapping both ways with flag 4 (5), no seed or
@@ -971,7 +972,7 @@ int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t
 int32_t building_defence_bonus_at(int32_t x, int32_t y, int32_t player);
 
 // qsort's comparison of two landmasses' numbers, of the map at
-// landmass_sort_map, which sort_continents sets: -1 where a's comes first
+// landmass_sort_map, which MapBase::finish_sorted_continents sets: -1 where a's comes first
 // (land before water, then the larger), 1 where b's does, else 0.
 int32_t compare_continents(const void* a, const void* b);
 } // namespace map

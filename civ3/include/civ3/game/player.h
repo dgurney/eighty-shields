@@ -213,10 +213,11 @@ struct PlayerHashBase {
 	static constexpr uint32_t bucket_size = sizeof(PlayerHashBucket);
 };
 
-// The hash's slots that are called through it (thiscall): its first 32
-// buckets, empty (allocate); the buckets doubled, with the keys put back
-// (grow); whether it is more than half full, which grows it before a key
-// goes in (too_full); and a key's first bucket ((key) -> index).
+// The hash's slots that are called through it (thiscall,
+// civ3/game/player_hash.cpp): its first 32 buckets, empty (allocate); the
+// buckets doubled, with the keys put back (grow); whether it is more than
+// half full, which grows it before a key goes in (too_full); and a key's
+// first bucket ((key) -> index).
 struct PlayerHash : PlayerHashBase {
 	Vtable class_vtable() const override;
 	void allocate_buckets() override;
@@ -1202,8 +1203,6 @@ inline void unlink(TripleList* list, TripleNode* node) {
 	}
 }
 } // namespace triple_list
-
-// A PlayerHash's slots 4, 8 and 0xc (civ3/game/player_hash.cpp).
 
 // Whether a deal's item of `kind` and `sub_kind` lasts over turns
 // (civ3/game/diplomacy.cpp); stdcall, its third argument unread.

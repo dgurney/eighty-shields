@@ -82,7 +82,7 @@ void resize(Form* form, uint32_t width, uint32_t height) {
 // new place.
 void fit_advisors(AdvisorsForm* advisors) {
 	const int32_t left = advisors->area_left, top = advisors->area_top;
-	advisors_place_area(advisors);
+	advisors->place_area();
 	const int32_t dx = advisors->area_left - left, dy = advisors->area_top - top;
 	shift(advisors, dx, dy);
 	for (uint32_t k = 0; k < 8; ++k)
@@ -98,10 +98,10 @@ void fit_advisors(AdvisorsForm* advisors) {
 void fit_city_form(CityForm* city, std::pair<int32_t, int32_t> block_before, std::pair<int32_t, int32_t> before,
                    uint32_t width, uint32_t height) {
 	resize(city, width, height);
-	city_form_place_boxes(city);
+	city->place_boxes();
 	const auto [block_x, block_y] = centred_block_corner();
 	shift(static_cast<Window*>(&city->units_scroll_bar), block_x - block_before.first, block_y - block_before.second);
-	const auto [x, y] = city_form_background_corner(city);
+	const auto [x, y] = city->background_corner();
 	const int32_t dx = x - before.first, dy = y - before.second;
 	shift(&city->queue_window, dx, dy);
 	const auto button = [&](Button* b, auto box) {
@@ -136,24 +136,24 @@ void fit_main_gui(MainGui* gui, uint32_t width, uint32_t height) {
 	const int32_t status_x = gui->status_left, status_y = gui->status_top;
 	UiRect* map_box = reinterpret_cast<UiRect*>(gui->boxes[0]);
 	const int32_t map_x = map_box->left, map_y = map_box->top;
-	main_gui_place_boxes(gui);
+	gui->place_boxes();
 	resize(gui, width, height);
-	main_gui_clear(gui);
-	main_gui_remake_command_buttons(gui);
+	gui->clear();
+	gui->remake_command_buttons();
 	shift(static_cast<Window*>(&gui->map_button), map_box->left - map_x, map_box->top - map_y);
 	const int32_t dx = gui->status_left - status_x, dy = gui->status_top - status_y;
 	for (uint32_t k = 0; k < 6; ++k) shift(static_cast<Window*>(&gui->screen_buttons[k]), dx, dy);
 	shift(static_cast<Window*>(&gui->button_ff44), dx, dy);
 	for (uint32_t k = 0; k < 8; ++k) shift(static_cast<Window*>(&gui->navigator_buttons[k]), dx, dy);
 	const uint8_t expanded = gui->players_expanded, hovered = gui->toggle_hovered;
-	main_gui_lay_out_players_panel(gui);
+	gui->lay_out_players_panel();
 	gui->players_expanded = expanded;
 	gui->toggle_hovered = hovered;
 	// As a game's start lays them out (main_gui_start, game_loop). A load
 	// in a game (views_steps) also draws them again, which a fresh start
 	// does not: the cities' marks would come out otherwise.
-	map_view_lay_out(&gui->navigator, -1, -1, 1);
-	map_view_lay_out(&the_advisor_map_view(), 0x12c, 0x91, 1);
+	gui->navigator.lay_out(-1, -1, 1);
+	the_advisor_map_view().lay_out(0x12c, 0x91, 1);
 }
 
 // What the start-up sets by the screen's size, set again for the new size,
@@ -161,7 +161,7 @@ void fit_main_gui(MainGui* gui, uint32_t width, uint32_t height) {
 void fit_screens(uint32_t width, uint32_t height) {
 	MainScreen* screen = &the_main_screen();
 	const auto block_before = centred_block_corner();
-	const auto city_before = city_form_background_corner(&the_city_form());
+	const auto city_before = the_city_form().background_corner();
 	engine::tooltip_hide();
 	the_scenario().screen_width = static_cast<int32_t>(width);
 	the_scenario().screen_height = static_cast<int32_t>(height);
@@ -175,9 +175,9 @@ void fit_screens(uint32_t width, uint32_t height) {
 	engine::opengl_init(&the_line_renderer(), screen->surface());
 	popup_set_owner(static_cast<Window*>(screen), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height));
 	resize(&screen->turn_window, width, height);
-	turn_window_restyle(screen);
+	screen->restyle_turn_window();
 	Map* map = &the_scenario().map;
-	map_renderer_init(static_cast<MapRenderer*>(&map->renderer), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), map);
+	static_cast<MapRenderer*>(&map->renderer)->init(0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), map);
 	fit_advisors(&the_advisors());
 	fit_city_form(&the_city_form(), block_before, city_before, width, height);
 	resize(&the_diplomacy_form(), width, height);
@@ -191,7 +191,7 @@ void screen_fit_at_menu() {
 	if (!size) return;
 	fit_screens(size->width, size->height);
 	MainGui* gui = static_cast<MainGui*>(&the_main_screen().main_gui);
-	if (gui->boxes_placed) main_gui_place_boxes(gui);
+	if (gui->boxes_placed) gui->place_boxes();
 	engine::windows_update();
 	main_menu_style();
 	main_menu_draw();
@@ -215,7 +215,7 @@ void screen_fit_on_map() {
 	engine::windows_update();
 	// The map and the interface drawn again, as main_screen_debug_start
 	// asks for them.
-	main_screen_scroll_to(screen, middle_x - static_cast<int32_t>(size->width) / 2, middle_y - static_cast<int32_t>(size->height) / 2, 0, 1);
+	screen->scroll_to(middle_x - static_cast<int32_t>(size->width) / 2, middle_y - static_cast<int32_t>(size->height) / 2, 0, 1);
 	request_redraw();
 	screen->animator.map_redraw = 1;
 	static_cast<Window*>(gui)->refresh();

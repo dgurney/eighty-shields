@@ -101,7 +101,7 @@ void receive_run_game(MpObject*, RunGameMessage* message) {
 
 void receive_wake_transported(MpObject*, WakeTransportedMessage* message) {
 	const int32_t id = message->transport;
-	if (find_unit(&the_unit_list(), id)) ui::main_screen_wake_transported(&the_main_screen(), id);
+	if (find_unit(&the_unit_list(), id)) the_main_screen().wake_transported(id);
 }
 
 void receive_check_elimination(MpObject* self, CheckEliminationMessage* message) {
@@ -123,13 +123,10 @@ void receive_landmass_rally(MpObject*, LandmassRallyMessage* message) {
 
 } // namespace civ3::net
 
-namespace civ3::ui {
-
-void main_screen_set_debug_unit(MainScreen* self, int32_t player, int32_t type, int32_t experience) {
+void civ3::MainScreen::set_debug_unit(int32_t player, int32_t type, int32_t experience) {
+	MainScreen* self = this;
 	self->debug_player = player;
 	self->debug_type = type;
 	self->debug_experience = experience;
 }
-
-} // namespace civ3::ui
 

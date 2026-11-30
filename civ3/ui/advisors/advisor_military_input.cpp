@@ -58,20 +58,20 @@ namespace {
 // place.
 int32_t chosen_value(ContextMenu* menu) {
 	ContextMenu* items = menu;
-	const int32_t i = civ3::ui::context_menu_chosen(items);
+	const int32_t i = items->get_chosen();
 	return i >= 0 && i < 0x100 ? items->items[i].id : -1;
 }
 
 void close_advisors() {
 	Window* form = static_cast<Window*>(&the_advisors());
-	if (civ3::engine::window_shown(form) && advisors_can_close(static_cast<AdvisorsForm*>(form))) {
+	if (civ3::engine::window_shown(form) && static_cast<AdvisorsForm*>(form)->can_close_shown()) {
 		form->end_modal();
 		civ3::ui::window_close(form);
 	}
 }
 
 void center_on(Unit* unit) {
-	civ3::ui::main_screen_center_on(&civ3::the_main_screen(), unit->x, unit->y, 0, 0, 0);
+	civ3::the_main_screen().center_on(unit->x, unit->y, 0, 0, 0);
 }
 
 void hide_list_bars(MilitaryAdvisor* self) {
@@ -103,7 +103,8 @@ void reset_row_scrolls(MilitaryAdvisor* self) {
 
 } // namespace
 
-void military_advisor_wheel(MilitaryAdvisor* self, int32_t delta, int32_t x, int32_t y) {
+void MilitaryAdvisor::wheel(int32_t delta, int32_t x, int32_t y) {
+	MilitaryAdvisor* self = this;
 	engine::tooltip_hide();
 	MilitaryAdvisor* screen = self;
 	const bool shift = platform::input::is_key_down(platform::input::Key::shift);
@@ -154,7 +155,10 @@ void military_advisor_wheel(MilitaryAdvisor* self, int32_t delta, int32_t x, int
 	}
 }
 
-void military_advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
+void MilitaryAdvisor::mouse_move(uint32_t a0, uint32_t a1) {
+	Advisor* self = this;
+	int32_t x = static_cast<int32_t>(a0);
+	int32_t y = static_cast<int32_t>(a1);
 	// What the region and the hit test leave, where the original's frame has
 	// them.
 
@@ -185,7 +189,7 @@ void military_advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
 			refresh();
 		}
 	};
-	civ3::ui::advisor_mouse_move(self, x, y);
+	self->word_box_move(x, y);
 	pointed = -1;
 	// The original leaves the unit and the city at 0 before its calls.
 	unit_at = nullptr;
@@ -241,7 +245,7 @@ void military_advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
 		civ3::engine::window_set_cursor(static_cast<civ3::Window*>(self), 0x7f00);
 		static_cast<MilitaryAdvisor*>(self)->map_cursor = 0;
 	}
-	civ3::ui::military_advisor_hit(static_cast<MilitaryAdvisor*>(self), x, y, &unit_at, &city_at);
+	this->hit(x, y, &unit_at, &city_at);
 	Unit* unit = unit_at;
 	City* city = city_at;
 	if (static_cast<MilitaryAdvisor*>(self)->hovered_unit != unit || static_cast<MilitaryAdvisor*>(self)->hovered_city != city) {
@@ -254,10 +258,11 @@ void military_advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
 		static_cast<MilitaryAdvisor*>(self)->hovered_city = city;
 		refresh();
 	}
-	civ3::ui::advisors_hover_tabs(&the_advisors(), x, y);
+	the_advisors().hover_tabs(x, y);
 }
 
-void military_advisor_choose_player(MilitaryAdvisor* self) {
+void MilitaryAdvisor::choose_player() {
+	MilitaryAdvisor* self = this;
 	// The menu, where the original's frame has it.
 	ContextMenu menu_storage{};
 	ContextMenu* menu = &menu_storage;
@@ -266,7 +271,7 @@ void military_advisor_choose_player(MilitaryAdvisor* self) {
 	civ3::ui::context_menu_construct(menu);
 	self->unknown_28d38 = 4;
 	static_cast<::civ3::Window*>(self)->refresh();
-	civ3::ui::context_menu_create(menu, nullptr);
+	menu->create_menu(nullptr);
 	int32_t count = 0;
 	for (int32_t p = 1; p < 32; ++p) {
 		if (!(the_game().player_bits & (1u << (player(p)->id & 31))) || p == civ3::screen_player()) continue;
@@ -282,18 +287,19 @@ void military_advisor_choose_player(MilitaryAdvisor* self) {
 		text_add(::civ3::source_literals::str_colon_short.ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(player(p)->civ_formal_name());
-		civ3::ui::context_menu_add_item(menu, p, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+		menu->add_item(p, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 		++count;
 	}
 	if (count) {
-		civ3::ui::context_menu_open(menu, static_cast<int32_t>(static_cast<uint32_t>(self->chooser_box.right) + static_cast<uint32_t>(across)), static_cast<int32_t>(static_cast<uint32_t>(self->chooser_box.top) + static_cast<uint32_t>(down)), 0);
+		menu->run_at(static_cast<int32_t>(static_cast<uint32_t>(self->chooser_box.right) + static_cast<uint32_t>(across)), static_cast<int32_t>(static_cast<uint32_t>(self->chooser_box.top) + static_cast<uint32_t>(down)), 0);
 		if (chosen_value(menu) >= 0) self->shown_player = chosen_value(menu);
 	}
 	self->unknown_28d38 = saved;
-	civ3::ui::context_menu_destruct(menu);
+	menu->destruct();
 }
 
-void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Unit* unit) {
+void MilitaryAdvisor::unit_menu(int32_t x, int32_t y, Unit* unit) {
+	MilitaryAdvisor* self = this;
 	// The menu and its place, where the original's frame has them.
 	int32_t at_x_storage{};
 	int32_t at_y_storage{};
@@ -303,7 +309,7 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 	at_y = y;
 	at_x = x;
 	civ3::ui::context_menu_construct(menu);
-	civ3::ui::context_menu_create(menu, nullptr);
+	menu->create_menu(nullptr);
 	if (unit) {
 		Unit* u = unit;
 		const auto can = [&](uint32_t command) { return static_cast<uint8_t>(unit->can_perform_command(command)) != 0; };
@@ -335,9 +341,9 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 			const int32_t most = unit->max_move_points();
 			if (rate2 == 0) divide_error("military_advisor_unit_menu");
 			text_add_number(most / rate2);
-			civ3::ui::context_menu_add_item(menu, 0, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
-			if (can(8)) civ3::ui::context_menu_add_item(menu, 2, reinterpret_cast<int8_t*>(self->labels()[15].ptr()), false, nullptr);
-			if (u->state != 1 && can(4)) civ3::ui::context_menu_add_item(menu, 1, reinterpret_cast<int8_t*>(self->labels()[16].ptr()), false, nullptr);
+			menu->add_item(0, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+			if (can(8)) menu->add_item(2, reinterpret_cast<int8_t*>(self->labels()[15].ptr()), false, nullptr);
+			if (u->state != 1 && can(4)) menu->add_item(1, reinterpret_cast<int8_t*>(self->labels()[16].ptr()), false, nullptr);
 			if (can(0x10000100)) {
 				text_clear();
 				text_add(self->labels()[17].ptr());
@@ -350,17 +356,17 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 				text_add(::civ3::source_literals::str_space.ptr());
 				text_add(self->labels()[19].ptr());
 				text_add(self->labels()[20].ptr());
-				civ3::ui::context_menu_add_item(menu, 3, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+				menu->add_item(3, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 			}
 		}
 		text_clear();
 		text_add(self->labels()[31].ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(civ3::the_scenario().unit_types[u->type].name.ptr());
-		civ3::ui::context_menu_add_item(menu, 8, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
+		menu->add_item(8, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 	}
 	civ3::engine::window_to_screen(static_cast<Window*>(self), &at_x, &at_y);
-	civ3::ui::context_menu_open(menu, at_x, at_y, 0);
+	menu->run_at(at_x, at_y, 0);
 	// The two lists start anew.
 	const auto reset_lists = [&](bool refresh) {
 		self->leader_count = 0;
@@ -369,7 +375,7 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 		unit_rows_reset(&self->shown_rows.value);
 		if (refresh) static_cast<Window*>(self)->refresh();
 	};
-	const int32_t chosen = civ3::ui::context_menu_chosen(menu);
+	const int32_t chosen = menu->get_chosen();
 	const int32_t action = chosen >= 0 && chosen < 0x100 ? menu->items[chosen].id : -1;
 	const auto mp = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto send = [&](uint32_t command) {
@@ -394,7 +400,7 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 		}
 		break;
 	case 2:
-		if (!civ3::ui::main_screen_confirm_disband(&civ3::the_main_screen(), unit)) break;
+		if (!civ3::the_main_screen().confirm_disband(unit)) break;
 		if (mp()) {
 			send(8);
 			reset_lists(false);
@@ -414,18 +420,19 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 		break;
 	case 8:
 		if (unit->has_ability(0x13)) {
-			civ3::ui::civilopedia_open(&the_civilopedia(), ::source_literals::str_gcon_leaders.ptr(), 1);
+			the_civilopedia().open_entry(::source_literals::str_gcon_leaders.ptr(), 1);
 		} else {
-			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), unit->type, 9));
-			civ3::ui::civilopedia_show_entry(&the_civilopedia(), static_cast<int32_t>(link), 1);
+			const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(unit->type, 9));
+			the_civilopedia().show_entry(static_cast<int32_t>(link), 1);
 		}
 		break;
 	default: break;
 	}
-	civ3::ui::context_menu_destruct(menu);
+	menu->destruct();
 }
 
-void military_advisor_right_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
+void MilitaryAdvisor::right_click(int32_t x, int32_t y) {
+	MilitaryAdvisor* self = this;
 	uint32_t region_at = static_cast<uint32_t>(y);
 	// The hit's unit and city, where the original's frame has them, and the
 	// region in `y`'s slot, which it pops.
@@ -436,24 +443,25 @@ void military_advisor_right_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 	auto&& city_at = city_at_storage;
 	unit_at = nullptr;
 	city_at = nullptr;
-	civ3::ui::military_advisor_hit(static_cast<MilitaryAdvisor*>(self), x, y, &unit_at, &city_at);
+	hit(x, y, &unit_at, &city_at);
 	if (civ3::ui::region_map_at(&self->hit_regions, x, y, &region_at, static_cast<uint32_t*>(nullptr)) != -1) {
 		const int32_t region = region_at;
 		if (region == 6) {
-			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), player(civ3::screen_player())->government, 4));
-			civ3::ui::civilopedia_show_entry(&the_civilopedia(), static_cast<int32_t>(link), 1);
+			const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(player(civ3::screen_player())->government, 4));
+			the_civilopedia().show_entry(static_cast<int32_t>(link), 1);
 		} else if (region == 7 && !unit_at) {
-			civ3::ui::civilopedia_open(&the_civilopedia(), ::source_literals::str_gcon_leaders.ptr(), 1);
+			the_civilopedia().open_entry(::source_literals::str_gcon_leaders.ptr(), 1);
 		}
 	}
 	if (Unit* unit = unit_at) {
-		military_advisor_unit_menu(self, x, y, unit);
+		unit_menu(x, y, unit);
 	} else if (City* city = city_at; city && city->owner == civ3::screen_player()) {
-		civ3::ui::main_screen_production_menu(&civ3::the_main_screen(), city, x, y);
+		civ3::the_main_screen().production_menu(city, x, y);
 	}
 }
 
-void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
+void MilitaryAdvisor::left_click(int32_t x, int32_t y) {
+	MilitaryAdvisor* self = this;
 	uint32_t region_at = static_cast<uint32_t>(y);
 	// The hit's unit and city and the region, as in the right click.
 
@@ -463,7 +471,7 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 	auto&& city_at = city_at_storage;
 	unit_at = nullptr;
 	city_at = nullptr;
-	civ3::ui::advisor_click(static_cast<civ3::Advisor*>(self), x, y);
+	static_cast<civ3::Advisor*>(self)->word_box_click(x, y);
 	const auto refresh = [&] { static_cast<::civ3::Window*>(self)->refresh(); };
 	UiRect* panel = &self->leaders_panel;
 	// The leaders' panel: the map centred on each of the player's leaders.
@@ -513,7 +521,7 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 			tab_sound();
 			return;
 		case 4:
-			military_advisor_choose_player(self);
+			choose_player();
 			self->first_city_row[1] = 0;
 			self->first_type_row[1] = 0;
 			for (uint32_t k = 0; k < 6; ++k) {
@@ -527,7 +535,7 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 		default: return;
 		}
 	}
-	civ3::ui::military_advisor_hit(static_cast<MilitaryAdvisor*>(self), x, y, &unit_at, &city_at);
+	hit(x, y, &unit_at, &city_at);
 	Unit* unit = unit_at;
 	if (unit) {
 		const int32_t owner = unit->owner;
@@ -543,7 +551,8 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 	}
 }
 
-void military_advisor_reset(MilitaryAdvisor* self) {
+void MilitaryAdvisor::advisor_screen_made() {
+	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
 	Advisor* base = static_cast<Advisor*>(self);
 	screen->leader_count = 0;
@@ -615,7 +624,7 @@ void military_advisor_reset(MilitaryAdvisor* self) {
 	screen->shown_player = -1;
 	screen->hovered_unit = 0;
 	screen->hovered_city = 0;
-	military_advisor_lay_out_rows(self);
+	lay_out_rows();
 	for (uint32_t k = 0; k < 2; ++k) screen->first_type_row[k] = 0;
 	for (uint32_t k = 0; k < 2; ++k) screen->type_row_count[k] = 0;
 	for (uint32_t k = 0; k < 2; ++k) screen->first_city_row[k] = 0;
@@ -627,7 +636,7 @@ void military_advisor_reset(MilitaryAdvisor* self) {
 	screen->chooser_pointed_at = 0;
 	screen->chooser_highlighted = 0;
 	const auto make_bar = [&](ScrollBar* bar, int32_t x, int32_t y, int32_t w, int32_t h, int32_t id) {
-		scroll_bar_create(bar, x, y, w, h, static_cast<Window*>(self), id, 0);
+		bar->create(x, y, w, h, static_cast<Window*>(self), id, 0);
 	};
 	for (uint32_t k = 0; k < 6; ++k) {
 		const int32_t x = screen->our_type_scrolls[k][0];
@@ -655,11 +664,11 @@ void military_advisor_reset(MilitaryAdvisor* self) {
 		bar->colors[1] = &art_assets::list_bar_sprite();
 	}
 	Button* button = &screen->close_button;
-	button_create(button, nullptr, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
+	button->create_button(nullptr, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &advisor_close_sprites()[k];
 	text_clear();
 	text_add(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[0x6f0 / sizeof(uint32_t)]));
-	civ3::ui::button_set_tooltip(button, civ3::temp_str().ptr());
+	button->set_tooltip(civ3::temp_str().ptr());
 	static_cast<Window*>(button)->close();
 }
 

@@ -25,10 +25,10 @@ struct MenuBar {
 	CIV3_FIELDS(form, chosen, open_menu, flags, titles, entries)
 	enum : uint8_t { holds_menu = 0x1, stays_open = 0x4 };
 	Window* menu_window(int32_t index) const { return static_cast<Window*>(entries[index].menu); }
-};
 
-uint32_t menu_bar_close(MenuBar* self);
-uint32_t menu_bar_choose(MenuBar* self, int32_t id);
-void menu_bar_hover(MenuBar* self, int32_t x, int32_t y);
+	uint32_t close();
+	uint32_t choose(int32_t id);
+	void hover(int32_t x, int32_t y);
+};
 
 } // namespace civ3::ui

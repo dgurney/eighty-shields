@@ -121,18 +121,18 @@ struct MapRenderer : MapRendererStorage {
 		tile = 0x04c,                  // 19 (player, px, py, surface, neighbours, x, y, layers)
 		draw_area_slot = 0x050,             // 20 (player, px, py, surface, rect, x, y): the layers' passes, the player cleared where the debug bits show everything
 		tiles_slot = 0x054,                 // 21 (player, px, py, surface, rect, x, y, layers)
-		terrain_images = 0x060,        // 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
+		terrain_images_slot = 0x060,        // 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
 		flood_plains_slot = 0x06c,          // 27 (sides, surface, px, py)
-		forests_large = 0x070,         // 28 (kind, picture, surface, px, py, landmark)
-		forests_pines = 0x074,         // 29
-		forests_small = 0x078,         // 30
+		forests_large_slot = 0x070,         // 28 (kind, picture, surface, px, py, landmark)
+		forests_pines_slot = 0x074,         // 29
+		forests_small_slot = 0x078,         // 30
 		grid_outline = 0x08c,          // 35 (surface, x, y, px, py)
 		range_outline = 0x090,         // 36 (surface, x, y, px, py)
-		hills = 0x094,                 // 37 (kind, corners, surface, px, py, landmark)
+		hills_slot = 0x094,                 // 37 (kind, corners, surface, px, py, landmark)
 		irrigation_picture = 0x098,    // 38 (base terrain, corners, surface, px, py)
 		jungles_large = 0x09c,         // 39 (kind, picture, surface, px, py)
 		jungles_small = 0x0a0,         // 40
-		mountains_picture = 0x0a8,     // 42 (kind, corners, surface, px, py, landmark)
+		mountains_picture_slot = 0x0a8,     // 42 (kind, corners, surface, px, py, landmark)
 		marsh_large = 0x0ac,           // 43 (kind, picture, surface, px, py)
 		marsh_small = 0x0b0,           // 44
 		volcano_slot = 0x0b4,               // 45 (kind, corners, surface, px, py)
@@ -143,7 +143,7 @@ struct MapRenderer : MapRendererStorage {
 		landmark_terrain = 0x0e8,      // 58 (terrain, surface, px, py)
 		layer_10000 = 0x104,           // 65 (player, x, y, surface, px, py)
 		toggle_grid_slot = 0x110,           // 68 (): the grid flipped (0x004c39a0) and its preference written
-		set_map = 0x114,               // 69 (map): the grid's and the range's colours by jgl's pixels, and the map
+		set_map_slot = 0x114,               // 69 (map): the grid's and the range's colours by jgl's pixels, and the map
 		airfield = 0x058,              // 22 (player, x, y, surface, px, py)
 		camp_slot = 0x05c,                  // 23 (tribe, surface, px, py)
 		city_image = 0x064,            // 25 (player, x, y, surface, px, py)
@@ -161,11 +161,11 @@ struct MapRenderer : MapRendererStorage {
 		ruins = 0x0d4,                 // 53 (picture, surface, px, py)
 		border_slot = 0x0dc,                // 55 (player, side, outer, x, y, surface, px, py)
 		radar = 0x0e4,                 // 57 (player, x, y, surface, px, py)
-		yields_desert = 0x0ec,         // 59 (picture, surface, px, py, landmark)
+		yields_desert_slot = 0x0ec,         // 59 (picture, surface, px, py, landmark)
 		yields_flood_plain = 0x0f0,    // 60 (picture, surface, px, py)
-		yields_grassland = 0x0f4,      // 61 (picture, surface, px, py, landmark)
-		yields_shield_grassland = 0x0f8, // 62
-		yields_plains = 0x0fc,         // 63
+		yields_grassland_slot = 0x0f4,      // 61 (picture, surface, px, py, landmark)
+		yields_shield_grassland_slot = 0x0f8, // 62
+		yields_plains_slot = 0x0fc,         // 63
 		yields_tundra = 0x100,         // 64 (picture, surface, px, py)
 		victory_point = 0x108,         // 66 (player, x, y, surface, px, py)
 		draw_info_tile_slot = 0x118,  // 70 (player, px, py, surface, x, y)
@@ -178,85 +178,84 @@ struct MapRenderer : MapRendererStorage {
 	// an odd x + y take the first four and those of an even one the rest
 	// [guess: the two halves of a tile's diamond].
 	static constexpr uint32_t odd_layers = 0xfffe000f, even_layers = 0xfffffff0;
+
+	// The map's renderer (0x004c3080): a surface of `width` by `height` at 16
+	// bits, its place on the screen from (left, top), the map it draws
+	// (map_renderer_set_map, its slot 0x114), and its 0x3e94 cleared.
+	void init(int32_t left, int32_t top, int32_t width, int32_t height, Map* map);
+
+	// The sprite of a resource's icon, or of its shadow where `shadow` is set;
+	// unchecked.
+	Sprite* resource_sprite(int32_t icon, bool shadow);
+	// The arrays of the resources' sprites deleted (the map's destructor).
+	void free_resource_sprites();
+	void base_destruct();
+	// Base renderer vtable slots 0x110 and 0x0c.
+	void base_toggle();
+	MapRenderer* base_delete(uint32_t flags);
+	// Slot 5: whether the clean map (Game::debug_bits' 1) is shown, after a
+	// network game clears its debug bits 4 and 8.
+	bool shows_clean_map();
+	// Slot 24: the terrain's art: of the landmark's file or the plain one, of
+	// the file `file` the picture `picture` (81 a file); clipped to the tile
+	// unless `neighbours`' bit 0.
+	void terrain_images(int32_t file, int32_t picture, Surface* surface, int32_t px, int32_t py, uint32_t neighbours, bool landmark);
+	void draw_waterfall(int32_t picture, Surface* surface, int32_t px, int32_t py);
+	// Slots 28 to 30: the forests' pictures of a kind (grassland, plains,
+	// tundra), or the landmark's.
+	void forests_large(int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py, bool landmark);
+	void forests_pines(int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py, bool landmark);
+	void forests_small(int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py, bool landmark);
+	// Slots 37, 42 and 45: the hills', mountains' and volcanoes' pictures of a
+	// kind by the corners joined; the landmark's for the first two.
+	void hills(int32_t kind, int32_t corners, Surface* surface, int32_t px, int32_t py, bool landmark);
+	void mountains_picture(int32_t kind, int32_t corners, Surface* surface, int32_t px, int32_t py, bool landmark);
+	// Slots 59 to 64: a picture of the yields (tnt.pcx's) of a terrain, by
+	// the yields' layer (0x005f5f80): desert's (row 3), flood plains' (5),
+	// grassland's (0), with its shield (1), plains' (2) and tundra's (4), where
+	// the map shows them (Game::yields_shown); with the shield's slot drawing
+	// desert's where it does not. `landmark` is whether the tile is one, which
+	// they do not read.
+	void yields_desert(int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
+	void yields_grassland(int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
+	void yields_shield_grassland(int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
+	void yields_plains(int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
+	// The animator's redraw of the tiles on the main screen's list to redraw
+	// (0x004c4c50): with the debug bits showing everything, the whole of the
+	// renderer copied to `surface`; else, where the list holds a tile, the
+	// bounding rectangle of its tiles (starting from an empty rect instead of an
+	// unset stack rect), within the renderer's surface, copied and fogged.
+	void draw_changed(int32_t player, Surface* surface);
+	// The fog over the tiles under `rect` on the main screen, or the screen's
+	// tiles for none (0x004c4ef0), unless the debug bits show everything: each
+	// tile of an odd x + y by its four neighbours' corners, explored and lit
+	// (seen now, or explored under the clean map; with a city screen open, the
+	// city's worked tiles alone lit); then the surface's jgl surface's slot
+	// 0xc4.
+	void draw_screen_fog(int32_t player, Surface* surface, int32_t* rect);
+	// A tile's fog (0x004c4e40) by its corners (top, left, right and bottom,
+	// bits 0 to 3): a picture of FogOfWar.pcx's 81 by each corner's 0
+	// (unexplored), 1 (explored) or 2 (lit), none for all lit.
+	void draw_fog_tile(int32_t player, int32_t px, int32_t py, Surface* surface, uint32_t explored, uint32_t lit, int32_t x, int32_t y);
+	// The renderer base's slot 20's body (0x005f4570): where the map has its
+	// tiles, slot 21 for the layers 9, 4, 0x1fef0 and 2 in turn, each less the
+	// renderer's flags where the clean map is shown, then 0x100 (the units).
+	void base_draw_layers(int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y);
+	// Slot 20 for all the tiles the screen shows (0x005f4550): no place, no
+	// tile, -1s.
+	void base_forward(int32_t player, Surface* surface, int32_t* a2);
+	// Slot 69 (0x005f44b0): the grid's and the range's colours by jgl's pixel
+	// format (its slot 0xb4), each with its 1, and the map.
+	void set_map(Map* map);
+	void destruct();
+	void destroy_sprites();
 };
 
 namespace ui {
 
-// The sprite of a resource's icon, or of its shadow where `shadow` is set;
-// unchecked.
-Sprite* map_renderer_resource_sprite(MapRenderer* self, int32_t icon, bool shadow);
-// The arrays of the resources' sprites deleted (the map's destructor).
-void map_renderer_free_resource_sprites(MapRenderer* self);
 // The constructor of the renderer's base class, which the renderer's own
 // calls first.
 MapRenderer* map_renderer_base_construct(MapRenderer* self);
-void map_renderer_base_destruct(MapRenderer* self);
-// Base renderer vtable slots 0x110 and 0x0c.
-void map_renderer_base_toggle(MapRenderer* self);
-MapRenderer* map_renderer_base_delete(MapRenderer* self, uint32_t flags);
-
-// A tile's layers drawn by `layers` (0x005f46e0, slot 19): the
-// renderer's slots of each layer the tile's parity leaves, in their order.
-void map_renderer_draw_tile(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, uint32_t neighbours, int32_t x, int32_t y, uint32_t layers);
-
-// The tiles drawn (0x004c3210, slot 21): with (x, y) on the
-// map, it and its neighbours, each with the neighbour it faces of the tile
-// (px, py) is drawn at; else those under `rect` on the main screen, clipped
-// to it, or with none the tiles the screen shows, each with the
-// neighbours `player` sees (all for none). Wrapped, slot 19 of each.
-void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y, uint32_t layers);
-
-// The map's art read (0x004c5a10, slot 72, C3X's
-// Map_Renderer_load_images): of each of the terrain's files that the
-// scenario resolves to another than it read last, the picture read and cut
-// into the renderer's sprites (the fog's pixels the exe's own, the
-// territory's two colours transparent); then the resources' and their
-// shadows' cells anew, where the scenario has goods.
-void map_renderer_load_images(MapRenderer* self);
-
-// The terrain (0x005f4990, slot 6): the art of the tile below
-// (x, y) where it is on the map, by slot 24, with the neighbours and
-// whether (x, y) is a landmark; then on a map that does not wrap north to
-// south and has its flag 4, the polar caps on the two rows at each end, by
-// the game's generator seeded from the tile (8 pictures a row).
-void map_renderer_draw_terrain(MapRenderer* self, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py, uint32_t neighbours);
-
-// The forests, jungles and marshes (0x005f6370, slot 8): of
-// a tile of one of them, a picture drawn by the game's generator seeded
-// from the tile, small where a diagonal neighbour is coast or hills and the
-// like, of a kind by the base terrain, by slots 28 to 30 (forests, with
-// whether it is a landmark), 39 and 40 (jungles) and 43 and 44 (marshes).
-void map_renderer_draw_forests(MapRenderer* self, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-
-// The mountains, hills and volcanoes (0x005f4be0, slot 10): of
-// a tile of one of them, its corners joined to its high diagonal neighbours
-// (but for the midpoints' pattern, as irrigation's), its pictures' kind
-// (snow-capped 3, else by the forests and jungles around it, a draw of the
-// game's generator on a tie), and by `layers` slot 42, 37 or 45, raised.
-void map_renderer_draw_mountains(MapRenderer* self, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py, uint32_t layers);
-
-// The rivers and flood plains (0x005f53d0, slot 15): the
-// rivers of the four neighbours on its sides that run into the tile, the
-// flood plains' among them by slot 27, then by `layers` (2 where nothing on
-// the neighbours blocks them, 4 where something does) slot 51 of the
-// rivers, picture by a draw of the game's generator seeded from the tile
-// above, or the mouth where one river ends by the sea.
-void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py, uint32_t layers);
-
-// Irrigation (0x005f61a0, slot 11, C3X's
-// Map_Renderer_m11_Draw_Tile_Irrigation): where `player` sees irrigation on
-// (x, y), slot 38 of its base terrain with the corners joined to its
-// irrigated diagonal neighbours, but for some of them by their middles'
-// coordinates [guess: to break the pattern up].
-void map_renderer_draw_irrigation(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-
-// The tile's outline, of the grid (0x004c5570, slot 35) where
-// it is shown (or the achievements' byte outside a network game [guess]),
-// and of a mode's range (0x004c57a0, slot 36) where it is
-// shown and the tile is within it: four lines of a diamond of the zoom's
-// size.
-void map_renderer_draw_grid(MapRenderer* self, Surface* surface, int32_t x, int32_t y, int32_t px, int32_t py);
-void map_renderer_draw_range(MapRenderer* self, Surface* surface, int32_t x, int32_t y, int32_t px, int32_t py);
 
 // The slots that draw one of the renderer's pictures (C3X's names by slot
 // number), at (px, py) on `surface`, scaled by map_zoomed, each where the
@@ -264,167 +263,11 @@ void map_renderer_draw_range(MapRenderer* self, Surface* surface, int32_t x, int
 // (map_renderer_load_images) are the callers'. The arguments the original
 // takes and does not read are kept for its stack.
 
-// Slot 5: whether the clean map (Game::debug_bits' 1) is shown, after a
-// network game clears its debug bits 4 and 8.
-bool map_renderer_clean_map(MapRenderer* self);
-// Slot 20: the tiles' layers in their passes (map_renderer_base_draw_layers) for
-// `player`, for none where the debug bits show everything, then the
-// surface's jgl surface's slot 0xc4 [guess: its update].
-void map_renderer_draw_view(MapRenderer* self, int32_t player, int32_t a1, int32_t a2, Surface* surface, int32_t* a4, int32_t a5, int32_t a6);
-// Slot 22: the airfield, its shadow shaded first: the second picture in the
-// player's fourth era, else the first.
-void map_renderer_draw_airfield(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slot 23: the barbarian camp.
-void map_renderer_draw_camp(MapRenderer* self, int32_t unused, Surface* surface, int32_t px, int32_t py);
-// Slot 24: the terrain's art: of the landmark's file or the plain one, of
-// the file `file` the picture `picture` (81 a file); clipped to the tile
-// unless `neighbours`' bit 0.
-void map_renderer_draw_terrain_images(MapRenderer* self, int32_t file, int32_t picture, Surface* surface, int32_t px, int32_t py, uint32_t neighbours, bool landmark);
-// Slot 25: the city at (x, y), framed, where `player` has explored its tile
-// or the debug bits show everything.
-void map_renderer_draw_city(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slots 26, 31 and 32: the colony, fortress and barricade of the player's
-// era.
-void map_renderer_draw_colony(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_fortress(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_barricade(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slots 27, 34, 47 to 50, 52 and 67: a picture of the flood plains, the goody
-// huts, the polar caps, pollution, craters, railroads, roads and waterfalls.
-void map_renderer_draw_flood_plains(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_goody_hut(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_polar_icecaps(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_pollution_picture(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_craters(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_railroads_picture(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_roads_picture(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_waterfall(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-// Slots 28 to 30: the forests' pictures of a kind (grassland, plains,
-// tundra), or the landmark's.
-void map_renderer_draw_forests_large(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py, bool landmark);
-void map_renderer_draw_forests_pines(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py, bool landmark);
-void map_renderer_draw_forests_small(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py, bool landmark);
-// Slot 33: the resource's icon `icon`, its shadow shaded first, centred on
-// the tile, where `player` sees the tile's resource or the debug bits show
-// everything.
-void map_renderer_draw_resource(MapRenderer* self, int32_t icon, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slots 37, 42 and 45: the hills', mountains' and volcanoes' pictures of a
-// kind by the corners joined; the landmark's for the first two.
-void map_renderer_draw_hills(MapRenderer* self, int32_t kind, int32_t corners, Surface* surface, int32_t px, int32_t py, bool landmark);
-void map_renderer_draw_mountains_picture(MapRenderer* self, int32_t kind, int32_t corners, Surface* surface, int32_t px, int32_t py, bool landmark);
-void map_renderer_draw_volcano(MapRenderer* self, int32_t kind, int32_t corners, Surface* surface, int32_t px, int32_t py);
-// Slot 38: irrigation of a base terrain (above 3 the third's) by the
-// corners joined.
-void map_renderer_draw_irrigation_picture(MapRenderer* self, int32_t terrain, int32_t corners, Surface* surface, int32_t px, int32_t py);
-// Slots 39, 40, 43 and 44: the jungles' and marshes' pictures of a kind.
-void map_renderer_draw_jungles_large(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_jungles_small(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_marsh_large(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_marsh_small(MapRenderer* self, int32_t kind, int32_t picture, Surface* surface, int32_t px, int32_t py);
-// Slot 41: the mine.
-void map_renderer_draw_mine(MapRenderer* self, Surface* surface, int32_t px, int32_t py);
-// Slots 46 and 57: the outpost (of the owner's era, at most the third) and
-// the radar tower (the first picture, for an owner of any era) on (x, y),
-// their shadows shaded first, raised by half a tile; the owner is the
-// building's in its list by the tile's `building`, else `player`.
-void map_renderer_draw_outpost(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_radar(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slot 51: the rivers' picture by the sides they run on (none for 0) and
-// the picture (the delta's or the mountains').
-void map_renderer_draw_rivers_picture(MapRenderer* self, int32_t sides, int32_t picture, Surface* surface, int32_t px, int32_t py);
-// Slot 53: the ruins' sprite `index` of the destroyed cities' (their
-// global array), centred on the tile.
-void map_renderer_draw_ruins(MapRenderer* self, int32_t index, Surface* surface, int32_t px, int32_t py);
-// Slot 55: the border of the territory of `player` on the side `side`
-// (`outer` its other half), blended in the player's colours: the player's
-// palette's entries 0x40 and 0x41 copied into a palette of its own.
-void map_renderer_draw_border(MapRenderer* self, int32_t player, int32_t side, bool outer, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slots 54 and 56, and slot 65 (the tile's layer 0x10000): nothing.
-void map_renderer_draw_none(MapRenderer* self, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t);
-void map_renderer_draw_layer_10000(MapRenderer* self, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t);
-// Slot 58: landmark terrain's marker by the terrain type, where the map
-// shows the yields (Game::yields_shown); none for floodplains, marsh,
-// volcanoes, coast and ocean.
-void map_renderer_draw_landmark_terrain(MapRenderer* self, int32_t terrain, Surface* surface, int32_t px, int32_t py);
-// Slots 59 to 64: a picture of the yields (tnt.pcx's) of a terrain, by
-// the yields' layer (0x005f5f80): desert's (row 3), flood plains' (5),
-// grassland's (0), with its shield (1), plains' (2) and tundra's (4), where
-// the map shows them (Game::yields_shown); with the shield's slot drawing
-// desert's where it does not. `landmark` is whether the tile is one, which
-// they do not read.
-void map_renderer_draw_yields_desert(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
-void map_renderer_draw_yields_flood_plain(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_yields_grassland(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
-void map_renderer_draw_yields_shield_grassland(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
-void map_renderer_draw_yields_plains(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py, int32_t landmark);
-void map_renderer_draw_yields_tundra(MapRenderer* self, int32_t picture, Surface* surface, int32_t px, int32_t py);
-// Slot 66: the victory point's marker.
-void map_renderer_draw_victory_point(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slot 68: the grid flipped and its preference ("GridOn") written.
-void map_renderer_toggle_grid(MapRenderer* self);
-// Slot 71: the screen's tiles drawn on the renderer, its area cleared first
-// where a city's screen is open, then the city's display and the colonies'
-// labels on it where the clean map is not shown, and the changed rectangles
-// copied to `surface` within the area.
-void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2);
-// The animator's redraw of the tiles on the main screen's list to redraw
-// (0x004c4c50): with the debug bits showing everything, the whole of the
-// renderer copied to `surface`; else, where the list holds a tile, the
-// bounding rectangle of its tiles (starting from an empty rect instead of an
-// unset stack rect), within the renderer's surface, copied and fogged.
-void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surface);
-// The fog over the tiles under `rect` on the main screen, or the screen's
-// tiles for none (0x004c4ef0), unless the debug bits show everything: each
-// tile of an odd x + y by its four neighbours' corners, explored and lit
-// (seen now, or explored under the clean map; with a city screen open, the
-// city's worked tiles alone lit); then the surface's jgl surface's slot
-// 0xc4.
-void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, int32_t* rect);
-// A tile's fog (0x004c4e40) by its corners (top, left, right and bottom,
-// bits 0 to 3): a picture of FogOfWar.pcx's 81 by each corner's 0
-// (unexplored), 1 (explored) or 2 (lit), none for all lit.
-void map_renderer_draw_fog_tile(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, uint32_t explored, uint32_t lit, int32_t x, int32_t y);
-// The renderer base's slot 20's body (0x005f4570): where the map has its
-// tiles, slot 21 for the layers 9, 4, 0x1fef0 and 2 in turn, each less the
-// renderer's flags where the clean map is shown, then 0x100 (the units).
-void map_renderer_base_draw_layers(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y);
-// Slot 20 for all the tiles the screen shows (0x005f4550): no place, no
-// tile, -1s.
-void map_renderer_base_forward(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2);
-// The renderer's layers of a tile (the `layers` of slots 19 and 21), its
-// slots 9, 7, 13, 12, 16, 14, 18 and 17: the resource's icon of the tile's
-// GOOD record, where it has one (a resource of none taken off the tile);
-// the city and the victory point on a city's tile; craters and pollution,
-// each by its diagonal neighbours' or one of ten drawn; the buildings and
-// such (ruins, airfield, mine, barricade or fortress, goody hut, camp,
-// colony, radar, outpost and a victory point off a city); the roads and the
-// railroads by their eight neighbours'; the yields by the terrain; and the
-// territory's borders with the diagonal neighbours of other owners. Their
-// pictures' draws are of a generator seeded from the tile's index and the
-// map's seed.
-void map_renderer_draw_resources(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_city_and_victory(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_pollution(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_buildings(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_roads(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_railroads(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_yields(MapRenderer* self, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-void map_renderer_draw_territory(MapRenderer* self, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
-// Slot 69 (0x005f44b0): the grid's and the range's colours by jgl's pixel
-// format (its slot 0xb4), each with its 1, and the map.
-void map_renderer_set_map(MapRenderer* self, Map* map);
-// Slot 70 (0x005f4520, C3X's m70_Draw_Info_Dialog_Tile): slot 20 with no
-// rectangle.
-void map_renderer_draw_info_tile(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t x, int32_t y);
 // The renderer made (0x004c2980): its base, its sprites and arrays of
 // sprites, no city, its area empty, no resources' arrays and the names of
 // the art it read last emptied; and destroyed (0x004c7ae0): the resources'
 // arrays deleted, its sprites destroyed in reverse, then its surface.
 MapRenderer* map_renderer_construct(MapRenderer* self);
-void map_renderer_destruct(MapRenderer* self);
-void destroy_map_renderer_sprites(MapRenderer* self);
-// Slot 3: the renderer destroyed (map_renderer_destruct), and deleted for
-// flag 1.
-MapRenderer* map_renderer_delete(MapRenderer* self, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

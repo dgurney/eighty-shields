@@ -121,7 +121,7 @@ bool draw_offers(DiplomacyForm* self, bool ours) {
 				else
 					style_black(surface);
 				civ3::temp_str()[0] = 0;
-				deal_item_text(self, civ3::temp_str().ptr(), kind, id, amount);
+				self->deal_item_text(civ3::temp_str().ptr(), kind, id, amount);
 				if (ours)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
 				else
@@ -230,7 +230,7 @@ void draw_deals(DiplomacyForm* self) {
 					civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
 					civ3::temp_str().append(::civ3::source_literals::str_space.get());
 				}
-				deal_item_text(self, civ3::temp_str().ptr(), item->item[0], item->item[1], item->item[2]);
+				self->deal_item_text(civ3::temp_str().ptr(), item->item[0], item->item[1], item->item[2]);
 				if (our_side)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
 				else
@@ -250,31 +250,32 @@ void draw_deals(DiplomacyForm* self) {
 
 } // namespace
 
-void diplomacy_form_draw_table(DiplomacyForm* self) {
-	Surface* surface = surface_of(self);
-	set_font(surface, 0);
+} // namespace civ3::ui
+
+void civ3::DiplomacyForm::draw_table() {
+	DiplomacyForm* self = this;
+	Surface* surface = ui::surface_of(self);
+	ui::set_font(surface, 0);
 	if (self->trade_state == 1) {
-		if (with_person(self)) draw_acceptance(self);
+		if (ui::with_person(self)) ui::draw_acceptance(self);
 		if (self->mode == 2) {
 			TripleList* theirs = &self->their_offers[self->other], *ours = &self->our_offers[self->other];
 			if (theirs->count != 0 || ours->count != 0) {
-				style_black(surface);
-				draw_centered_label(surface, labels::clear_table, 0x16e, 0x2da, 0x61);
+				ui::style_black(surface);
+				ui::draw_centered_label(surface, labels::clear_table, 0x16e, 0x2da, 0x61);
 			}
-			draw_view_tabs(self, false);
+			ui::draw_view_tabs(self, false);
 		}
-		const bool theirs_last = draw_offers(self, false);
-		const bool ours_last = draw_offers(self, true);
-		draw_duration(self, theirs_last, ours_last);
-		draw_offer_heads(self);
+		const bool theirs_last = ui::draw_offers(self, false);
+		const bool ours_last = ui::draw_offers(self, true);
+		ui::draw_duration(self, theirs_last, ours_last);
+		ui::draw_offer_heads(self);
 	} else if (self->trade_state == 2) {
-		if (self->mode == 2) draw_view_tabs(self, true);
-		draw_deals(self);
+		if (self->mode == 2) ui::draw_view_tabs(self, true);
+		ui::draw_deals(self);
 		const auto leader = [&] { return player(self->other)->leader_name(); };
-		if (deals(self->other, civ3::screen_player())) draw_head(surface, false, leader, labels::gives);
-		if (deals(civ3::screen_player(), self->other)) draw_head(surface, true, [&] { return civ3::labels::get(labels::we); }, labels::give);
+		if (ui::deals(self->other, civ3::screen_player())) ui::draw_head(surface, false, leader, labels::gives);
+		if (ui::deals(civ3::screen_player(), self->other)) ui::draw_head(surface, true, [&] { return civ3::labels::get(labels::we); }, labels::give);
 	}
 }
-
-} // namespace civ3::ui
 

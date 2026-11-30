@@ -48,6 +48,46 @@ struct MpJoining : Form {
 
 	// The seconds it waits for the connect.
 	static constexpr int32_t timeout = 20;
+
+	// (0x0047aea0, mp_connect_direct) The session at `address` joined as `name`
+	// (the records emptied first), "IP is <address>, name is <name>" appended to
+	// IPLogfile.txt, and the popup run until the connect ends it. The line is
+	// made in 0x100 bytes of the original's frame, right below its return address
+	// (its sprintf at 0x0047af15), which an address and a name of 239 characters
+	// or more together overrun, the original then returning to an address of the
+	// line's text; the rewrite sizes its buffer to fit the full line. Where it
+	// did not connect and nobody cancelled, the connect cancelled and the join
+	// tried again, on the other port, until one of them; the connect cancelled
+	// after a cancel too. Whether it connected.
+	uint8_t connect_direct(const char* name, const char* address);
+
+	// The destructor (0x0047abb0): its vtables, its sprites', its button's
+	// (inlined: its vtables, its members' and its base's) and its form's.
+	void destruct();
+	// The set-up (0x0047ac50): its window, centred on the screen over the main
+	// screen; the cancel button's images from the Civilopedia's description
+	// box, the button "Cancel" below the text; the clock started, connected
+	// until it is not and nothing cancelled.
+	void setup();
+	// The join of the lobby's game `game` (0x0047ae40), as `player`: the
+	// players' records cleared, the network layer's join started, and the
+	// popup set up and run. Whether it connected.
+	uint8_t run_listed(const char* player, int32_t game);
+	// The join of the session at the IPv4 address `ip` (0x0047afa0, its bytes
+	// in order from the lowest), as `player`: the same, with the joins tried; a
+	// join that neither connected nor was cancelled is called off and tried
+	// again, a cancelled one called off. Whether it connected.
+	uint8_t run_address(const char* player, uint32_t ip);
+	// A key (slot 0x8c): ESC cancels. 1.
+	int32_t on_key(int32_t unused, int32_t key);
+	// A button's press (slot 0xd4): the popup ended, cancelled where it is the
+	// cancel button's (0).
+	void on_button(int32_t id);
+	// A poll (slot 0x118): the seconds counted and drawn when they change; the
+	// popup closed, not connected, once the time is up or the connect failed,
+	// and connected once it did; then the network layer asked again while the
+	// connect goes on. 1.
+	int32_t poll();
 };
 
 namespace ui {
@@ -57,42 +97,7 @@ namespace ui {
 // (0x0047aae0) constructs the global with it and gives atexit its
 // destructor (0x0047ab00).
 MpJoining* mp_joining_construct(MpJoining* self);
-// The destructor (0x0047abb0): its vtables, its sprites', its button's
-// (inlined: its vtables, its members' and its base's) and its form's.
-void mp_joining_destruct(MpJoining* self);
-// The set-up (0x0047ac50): its window, centred on the screen over the main
-// screen; the cancel button's images from the Civilopedia's description
-// box, the button "Cancel" below the text; the clock started, connected
-// until it is not and nothing cancelled.
-void mp_joining_setup(MpJoining* self);
-// The join of the lobby's game `game` (0x0047ae40), as `player`: the
-// players' records cleared, the network layer's join started, and the
-// popup set up and run. Whether it connected.
-uint8_t mp_joining_run_listed(MpJoining* self, const char* player, int32_t game);
-// The join of the session at the IPv4 address `ip` (0x0047afa0, its bytes
-// in order from the lowest), as `player`: the same, with the joins tried; a
-// join that neither connected nor was cancelled is called off and tried
-// again, a cancelled one called off. Whether it connected.
-uint8_t mp_joining_run_address(MpJoining* self, const char* player, uint32_t ip);
 
-// The popup drawn (slot 0x58): its frame, its text and the seconds left.
-void mp_joining_draw(MpJoining* self);
-// A key (slot 0x8c): ESC cancels. 1.
-int32_t mp_joining_on_key(MpJoining* self, int32_t unused, int32_t key);
-// A button's press (slot 0xd4): the popup ended, cancelled where it is the
-// cancel button's (0).
-void mp_joining_on_button(MpJoining* self, int32_t id);
-// A poll (slot 0x118): the seconds counted and drawn when they change; the
-// popup closed, not connected, once the time is up or the connect failed,
-// and connected once it did; then the network layer asked again while the
-// connect goes on. 1.
-int32_t mp_joining_poll(MpJoining* self);
-
-// The deleting destructor (its vtable's slot 0): the destructor, and the
-// memory freed where `flags` has 1. Its `this`. The same from its surface's
-// vtable (0x00666b3c, slot 0xc), the object 0x274 before the surface.
-MpJoining* mp_joining_delete(MpJoining* self, int32_t flags);
-MpJoining* mp_joining_delete_from_surface(Surface* surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

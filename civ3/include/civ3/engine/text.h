@@ -145,13 +145,6 @@ uint32_t sort_by_values(int32_t count, uint32_t* indices, int32_t* values, bool 
 
 } // namespace civ3::engine
 
-namespace civ3::engine {
-
-uint32_t text_list_fill_item(civ3::PictureList* list, civ3::PictureItem* item);
-
-uint32_t text_list_free_item(civ3::PictureList* list, civ3::PictureItem* item);
-
-} // namespace civ3::engine
 
 namespace civ3::engine {
 

@@ -105,11 +105,14 @@ void empty(TripleList* list) {
 
 } // namespace
 
-int32_t diplomacy_form_poll(DiplomacyForm* self) {
+} // namespace civ3::ui
+
+int32_t civ3::DiplomacyForm::poll() {
+	DiplomacyForm* self = this;
 	civ3::net::poll();
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
 	if (civ3::net::is_multiplayer() && (!in_game(self->other) || !in_game(civ3::screen_player()))) {
-		diplomacy_form_close(self);
+		self->close_form();
 		return 1;
 	}
 	const auto now = [&] { return platform::timer::milliseconds(); };
@@ -121,7 +124,7 @@ int32_t diplomacy_form_poll(DiplomacyForm* self) {
 			self->advice_shade = 0;
 			self->advice_stays = 0;
 			// The original reads the other party at the global form's.
-			civ3::ui::advisor_say(&the_advisor_words(), the_diplomacy_form().other);
+			the_advisor_words().say(the_diplomacy_form().other);
 			civ3::game::play_sound_effect(0x13);
 			static_cast<::civ3::Window*>(self)->paint();
 			self->advice_time = now();
@@ -135,7 +138,8 @@ int32_t diplomacy_form_poll(DiplomacyForm* self) {
 	return 1;
 }
 
-void diplomacy_form_open(DiplomacyForm* self, uint32_t how) {
+void civ3::DiplomacyForm::open_form(uint32_t how) {
+	DiplomacyForm* self = this;
 	if (civ3::engine::window_shown(&the_right_click_menu())) window_dismiss(&the_right_click_menu());
 	if (SoundProxy* music = map_music()) static_cast<civ3::SoundPlaylist*>(music)->fade(0, ~0u, 3000);
 	self->book_cursor = 0;
@@ -160,16 +164,23 @@ void diplomacy_form_open(DiplomacyForm* self, uint32_t how) {
 		civ3::engine::sound_fade_parameters(tune, ~0u, 0, 1500);
 		civ3::engine::sound_play(tune);
 	}
-	window_open(static_cast<Window*>(self), how);
+	ui::window_open(static_cast<Window*>(self), how);
 }
 
-void diplomacy_form_leave(DiplomacyForm* self, uint8_t keep_art) {
+// The window left (0x00505da0, slot 0x170, which close_form and
+// the network's messages call): no longer open, its modal run ended and
+// its window closed, the map's music back and the tune faded, the
+// leader's art closed unless `keep_art`. In a network game also the table
+// cleared, a meeting's deals ended, and the lists of what can be traded
+// and said made anew.
+void civ3::DiplomacyForm::leave(uint8_t keep_art) {
+	DiplomacyForm* self = this;
 	self->is_open = 0;
 	static_cast<::civ3::Window*>(self)->end_modal();
-	window_close(static_cast<Window*>(self));
+	ui::window_close(static_cast<Window*>(self));
 	if (SoundProxy* music = map_music()) static_cast<civ3::SoundPlaylist*>(music)->fade(~0u, 0, 2000);
 	civ3::engine::sound_fade_out(&diplomacy_music(), 2000);
-	if (!keep_art) leader_art_close(&self->leader);
+	if (!keep_art) self->leader.close();
 	if (!civ3::net::is_multiplayer()) return;
 	// A network game's screen stays as it is for the next audience: the
 	// table cleared, the meeting's deals ended, and its lists made anew.
@@ -177,42 +188,42 @@ void diplomacy_form_leave(DiplomacyForm* self, uint8_t keep_art) {
 	the_mp_object().we_have_not_accepted = 1;
 	the_mp_object().they_have_not_accepted = 1;
 	self->their_proposal = 0;
-	empty(&self->their_offers[self->other]);
-	empty(&self->our_offers[self->other]);
-	if (self->meeting) diplomacy_form_end_meeting(self);
+	ui::empty(&self->their_offers[self->other]);
+	ui::empty(&self->our_offers[self->other]);
+	if (self->meeting) self->end_meeting();
 	self->first_their_offer = 0;
 	self->first_our_offer = 0;
-	diplomacy_form_assemble_tradable_items(self);
-	diplomacy_form_reset_our_message_choices(self);
+	self->assemble_tradable_items();
+	self->reset_our_message_choices();
 }
 
-bool diplomacy_form_confirm_war(DiplomacyForm*, int32_t other) {
+bool civ3::DiplomacyForm::confirm_war(int32_t other) {
 	// The popup, where the original's frame has it; the calls go below it.
 	GamePopup popup_storage{};
 	GamePopup* popup = &popup_storage;
-	construct_game_popup(popup);
+	ui::construct_game_popup(popup);
 	const auto ask = [&](const char* key) {
 		static_cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(~0u), 0, 0, 0);
-		return civ3::ui::popup_show(static_cast<civ3::Popup*>(popup), 0, 0);
+		return static_cast<civ3::Popup*>(popup)->show(0, 0);
 	};
 	// An alliance [guess: the treaties' bit 4] with the other forbids it.
 	if (player(civ3::screen_player())->treaties[other] & 4) {
 		ask(::civ3::source_literals::str_cant_confirm_war.ptr());
-		destroy_game_popup(popup);
+		ui::destroy_game_popup(popup);
 		return false;
 	}
 	const bool confirmed = ask(::civ3::source_literals::str_confirm_war.ptr()) != 1;
-	game_popup_destruct(popup);
+	popup->GamePopup::destruct();
 	return confirmed;
 }
 
-int32_t diplomacy_form_choose_player(DiplomacyForm*, int32_t me) {
+int32_t civ3::DiplomacyForm::choose_player(int32_t me) {
 	// The popup, where the original's frame has it; the calls go below it.
 	GamePopup popup_storage{};
 	GamePopup* popup = &popup_storage;
-	construct_game_popup(popup);
+	ui::construct_game_popup(popup);
 	popup_player_list() = 6;
-	civ3::ui::popup_form_set_text(static_cast<civ3::Popup*>(popup), civ3::script_path().ptr(), ::source_literals::str_pick_whom.ptr(), -1, nullptr, 0x40, nullptr);
+	static_cast<civ3::Popup*>(popup)->form_set_text(civ3::script_path().ptr(), ::source_literals::str_pick_whom.ptr(), -1, nullptr, 0x40, nullptr);
 	const auto append = [&](const char* text) { civ3::temp_str().append(cstr::view(text)); };
 	bool any = false;
 	// Each other player in the game whom it has met: the civilization's
@@ -229,20 +240,21 @@ int32_t diplomacy_form_choose_player(DiplomacyForm*, int32_t me) {
 		append(::civ3::source_literals::str_open_paren.ptr());
 		append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[(war ? labels::at_war : labels::at_peace) / sizeof(uint32_t)]));
 		append(::civ3::source_literals::str_close_paren.ptr());
-		civ3::ui::popup_add_choice(popup->choices(), civ3::temp_str().ptr(), p);
+		popup->choices()->add_choice(civ3::temp_str().ptr(), p);
 		any = true;
 	}
 	if (!any) {
-		game_popup_destruct(popup);
+		popup->GamePopup::destruct();
 		return -1;
 	}
-	const auto chosen = civ3::ui::popup_show(static_cast<civ3::Popup*>(popup), 0, 0);
+	const auto chosen = static_cast<civ3::Popup*>(popup)->show(0, 0);
 	popup_player_list() = 0;
-	game_popup_destruct(popup);
+	popup->GamePopup::destruct();
 	return chosen;
 }
 
-void diplomacy_form_send_chat(DiplomacyForm* self) {
+void civ3::DiplomacyForm::send_chat() {
+	DiplomacyForm* self = this;
 	// The text's copy and the message, where the original's frame has them;
 	// the calls go below both.
 
@@ -260,7 +272,7 @@ void diplomacy_form_send_chat(DiplomacyForm* self) {
 	const std::string_view typed = cstr::view((reinterpret_cast<char*>(chat->text)));
 	if (typed == std::string_view(::civ3::source_literals::str_none.get())) return;
 	copy.assign(typed);
-	text_field_set_text(chat, reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
+	chat->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(::civ3::source_literals::str_none.ptr())));
 	// To the player's own slot, then to the other's.
 	for (const bool own : {true, false}) {
 		const int32_t me = civ3::screen_player();
@@ -273,13 +285,14 @@ void diplomacy_form_send_chat(DiplomacyForm* self) {
 	}
 }
 
-int32_t diplomacy_form_key(DiplomacyForm* self, int32_t character, int32_t key) {
+int32_t civ3::DiplomacyForm::on_key(int32_t character, int32_t key) {
+	DiplomacyForm* self = this;
 	// Its calls go where the original's do, under its two saved registers:
 	// the popup that asks leaves its frame there, and what the close runs
 	// after it copies unset bytes of its locals into memory.
 	const auto in_network_game = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	const auto close = [&] { diplomacy_form_close(self); };
-	const auto chat = [&] { diplomacy_form_send_chat(self); };
+	const auto close = [&] { self->close_form(); };
+	const auto chat = [&] { self->send_chat(); };
 	if (key == 0x1b || key == 0xd) {
 		const int32_t other = self->other;
 		const auto send = [&](uint32_t expression) {
@@ -302,7 +315,7 @@ int32_t diplomacy_form_key(DiplomacyForm* self, int32_t character, int32_t key) 
 				chat();
 				return 1;
 			}
-		} else if (!(self->meeting || self->outcome == 5) || diplomacy_form_confirm_war(self, other)) {
+		} else if (!(self->meeting || self->outcome == 5) || self->confirm_war(other)) {
 			// Leaving a meeting, or with war declared, asks first.
 			close();
 		}
@@ -311,7 +324,8 @@ int32_t diplomacy_form_key(DiplomacyForm* self, int32_t character, int32_t key) 
 	return 1;
 }
 
-void diplomacy_form_route_key(DiplomacyForm* self, int32_t key, uint32_t down) {
+void civ3::DiplomacyForm::route_key(int32_t key, uint32_t down) {
+	DiplomacyForm* self = this;
 	// Tab is the voice chat's key: held, the player talks to the other.
 	if (key == 9) {
 		if (down) {
@@ -325,15 +339,16 @@ void diplomacy_form_route_key(DiplomacyForm* self, int32_t key, uint32_t down) {
 	civ3::engine::window_route_key(static_cast<civ3::Window*>(self), static_cast<uint32_t>(key), down);
 }
 
-DiplomacyForm* diplomacy_form_delete(DiplomacyForm* self, uint32_t flags) {
-	diplomacy_form_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+void civ3::DiplomacyForm::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) crt::operator_delete(this);
 }
 
-DiplomacyForm* diplomacy_form_surface_delete(Surface* surface, uint32_t flags) {
-	return diplomacy_form_delete(DiplomacyForm::from_surface(surface), flags);
+void civ3::DiplomacyForm::delete_owned(uint32_t flags) {
+	DiplomacyForm::from_surface(static_cast<Surface*>(this))->DiplomacyForm::delete_instance(flags);
 }
+
+namespace civ3::ui {
 
 TripleNode* message_node_delete(TripleNode* self, uint32_t flags) {
 	if (flags & 1) crt::operator_delete(self);
@@ -346,7 +361,10 @@ TripleList* message_list_delete(TripleList* self, uint32_t flags) {
 	return self;
 }
 
-void diplomacy_form_reset(DiplomacyForm* self) {
+} // namespace civ3::ui
+
+void civ3::DiplomacyForm::reset_form() {
+	DiplomacyForm* self = this;
 	self->mode = 1;
 	self->trade_state = 1;
 	self->other = -1;
@@ -387,10 +405,10 @@ void diplomacy_form_reset(DiplomacyForm* self) {
 		self->their_counts[k] = 0;
 	}
 	for (uint32_t p = 0; p < 32; ++p) {
-		empty(&self->their_offers[p]);
-		empty(&self->our_offers[p]);
+		ui::empty(&self->their_offers[p]);
+		ui::empty(&self->our_offers[p]);
 	}
-	empty(&self->our_choices);
+	ui::empty(&self->our_choices);
 	self->their_message = -1;
 	self->their_message_arg = 0;
 	self->their_message_lines = 0;
@@ -421,7 +439,8 @@ void diplomacy_form_reset(DiplomacyForm* self) {
 	self->book_cursor = 0;
 }
 
-void diplomacy_form_end_meeting(DiplomacyForm* self) {
+void civ3::DiplomacyForm::end_meeting() {
+	DiplomacyForm* self = this;
 	self->meeting = 0;
 	if (civ3::net::is_multiplayer()) {
 		net::send_end_deals(&the_mp_object(), civ3::screen_player(), self->other);
@@ -430,6 +449,8 @@ void diplomacy_form_end_meeting(DiplomacyForm* self) {
 	player(civ3::screen_player())->end_deal_item(self->other, 0, 0, 0);
 	player(self->other)->end_deal_item(civ3::screen_player(), 0, 0, 0);
 }
+
+namespace civ3::ui {
 
 void message_list_append(TripleList* self, int32_t message, int32_t arg, int32_t lines) {
 	TripleNode* n{static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
@@ -452,9 +473,12 @@ void message_list_append(TripleList* self, int32_t message, int32_t arg, int32_t
 	self->count += 1;
 }
 
-int32_t diplomacy_form_show_drawn(DiplomacyForm* self) {
+} // namespace civ3::ui
+
+int32_t civ3::DiplomacyForm::show_drawn() {
+	DiplomacyForm* self = this;
 	if (civ3::engine::window_shown(static_cast<civ3::Window*>(self))) {
-		self->leader_time = leader_art_draw(&self->leader, self->leader_time, &self->leader_surface);
+		self->leader_time = self->leader.draw(self->leader_time, &self->leader_surface);
 		civ3::engine::surface_copy_at(&self->leader_surface, self, 0x19b, 0x3b);
 	}
 	civ3::engine::pump_messages_idle();
@@ -463,7 +487,7 @@ int32_t diplomacy_form_show_drawn(DiplomacyForm* self) {
 	};
 	// A list's room, less the chat's lines in a network game with a person.
 	const auto list_room = [&] {
-		const bool chat = civ3::net::is_multiplayer() && diplomacy_screen::with_person(self);
+		const bool chat = civ3::net::is_multiplayer() && ui::diplomacy_screen::with_person(self);
 		return chat ? static_cast<int32_t>(0x193 - static_cast<uint32_t>(radio_button_sprites()[0].height) * 4) : 0x182;
 	};
 	if (self->drawn) {
@@ -496,7 +520,9 @@ int32_t diplomacy_form_show_drawn(DiplomacyForm* self) {
 	return 1;
 }
 
-uint32_t diplomacy_form_idle() { return static_cast<uint32_t>(diplomacy_form_show_drawn(&the_diplomacy_form())); }
+namespace civ3::ui {
+
+uint32_t diplomacy_form_idle() { return static_cast<uint32_t>(the_diplomacy_form().show_drawn()); }
 
 } // namespace civ3::ui
 

@@ -121,46 +121,48 @@ ChoiceGrid* civ3::ui::choice_grid_construct(ChoiceGrid* self, uint32_t most_deri
 	styles_from_defaults(self, true);
 	return self;
 }
-void civ3::ui::choice_grid_reset(ChoiceGrid* self) {
+void civ3::ChoiceGrid::reset_control() {
+	ChoiceGrid* self = this;
 	civ3::engine::form_reset(self->form());
-	list_part_reset(self->part());
+	ui::list_part_reset(self->part());
 	reset_picture_settings(self);
 	self->pictures.clear();
 	self->pictures.index = 0;
-	region_map_clear(&self->regions);
+	ui::region_map_clear(&self->regions);
 	self->frame_color = choice_grid_frame_color();
 	styles_from_defaults(self, false);
 	civ3::engine::surface_set_font(self->form(), nullptr, nullptr, nullptr, nullptr);
 }
 void civ3::ui::choice_grid_destruct(Form* form) {
 	ChoiceGrid* self = ChoiceGrid::from_form(form);
-	choice_grid_reset(self);
-	choice_grid_names_clear(&self->pictures);
+	self->reset_control();
+	self->pictures.clear_names();
 	civ3::object_arena() = self->pictures.base_arena();
 	table_destruct(&self->regions);
 }
-void civ3::ui::choice_grid_names_clear(PictureList* list) {
+void civ3::PictureList::clear_names() {
+	PictureList* list = this;
 	list->clear(true);
 	list->index = 0;
 }
-PictureList* civ3::ui::choice_grid_names_delete(PictureList* list, uint32_t flags) {
-	choice_grid_names_clear(list);
+void civ3::PictureList::destroy(uint32_t flags) {
+	PictureList* list = this;
+	list->clear_names();
 	civ3::Arena* arena = list->base_arena();
 	civ3::object_arena() = arena;
 	if (flags & 1) {
 		if (!arena) crt::free(list);
 		civ3::object_arena() = nullptr;
 	}
-	return list;
 }
 
 uint32_t civ3::ui::choice_grid_prepare(ChoiceGrid* self, int32_t bytes) {
-	choice_grid_reset(self);
+	self->reset_control();
 	styles_from_defaults(self, true);
 	return list_part_set_allocation(self->part(), bytes);
 }
 uint32_t civ3::ui::choice_grid_set_arena(ChoiceGrid* self, Arena* arena) {
-	choice_grid_reset(self);
+	self->reset_control();
 	return list_part_set_arena(self->part(), arena);
 }
 uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, const char* caption, int32_t id) {
@@ -169,15 +171,16 @@ uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, const ch
 	list->picture = picture;
 	list->text = nullptr;
 	list->kind = 0;
-	if (civ3::ui::picture_list_add(list, static_cast<uint32_t>(id))) return 4;
+	if (list->add(static_cast<uint32_t>(id))) return 4;
 	if (!caption) return 0;
 	NameList* rows = &self->part()->rows;
 	rows->name = reinterpret_cast<int8_t*>(const_cast<char*>(caption));
 	rows->unknown_20 = 0;
 	rows->tag = 0;
-	return civ3::ui::name_list_add(rows, id) ? 4 : 0;
+	return rows->add(id) ? 4 : 0;
 }
-uint32_t civ3::ui::choice_grid_layout(ChoiceGrid* self) {
+uint32_t civ3::ChoiceGrid::layout() {
+	ChoiceGrid* self = this;
 	PictureList* list = &self->pictures;
 	if (!static_cast<uint32_t>(list->count)) return 7;
 	styles_from_part(self);
@@ -228,7 +231,7 @@ uint32_t civ3::ui::choice_grid_layout(ChoiceGrid* self) {
 uint32_t civ3::ui::choice_grid_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style) {
 	if (!parent) return 3;
 	ChoiceGrid* self = ChoiceGrid::from_part(entry);
-	choice_grid_layout(self);
+	self->layout();
 	self->part()->x = x;
 	self->part()->y = y;
 	if (!(parent->flags & 0x1000)) style |= 0x100000;
@@ -268,7 +271,8 @@ uint32_t civ3::ui::choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, 
 	return choice_grid_attach(entry, parent, x, y, style);
 }
 
-void civ3::ui::choice_grid_draw_item(ChoiceGrid* self, int32_t at) {
+void civ3::ChoiceGrid::draw_item(int32_t at) {
+	ChoiceGrid* self = this;
 	Form* parent = self->form()->parent;
 	if (!parent) return;
 	if (civ3::JglObject* jgl = civ3::the_jgl(); jgl)
@@ -320,7 +324,8 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid* self, int32_t at) {
 	const uint32_t n = static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(text))));
 	civ3::engine::surface_draw_text_left_in_rect(self->form(), reinterpret_cast<const char*>(text), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(n));
 }
-int32_t civ3::ui::choice_grid_find(ChoiceGrid* self, int32_t id) {
+int32_t civ3::ChoiceGrid::find(int32_t id) {
+	ChoiceGrid* self = this;
 	PictureList* list = &self->pictures;
 	if (!list->first) return list->index;
 	list->index = 0;
@@ -332,7 +337,8 @@ int32_t civ3::ui::choice_grid_find(ChoiceGrid* self, int32_t id) {
 	}
 	return list->index;
 }
-int32_t civ3::ui::choice_grid_id_at(ChoiceGrid* self, int32_t at) {
+int32_t civ3::ChoiceGrid::id_at(int32_t at) {
+	ChoiceGrid* self = this;
 	PictureList* list = &self->pictures;
 	seek(list, at);
 	return list->first ? list->at_cursor()->id : 0;

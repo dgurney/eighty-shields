@@ -41,9 +41,21 @@ struct MpWaiting : Form {
 	static constexpr int32_t timeout = 60, offer = 30;
 	// The widest its first line is drawn, in pixels.
 	static constexpr int32_t line_width = 0x118;
+
+	// The destructor (0x0047d8a0): its vtables, its sprites', its button's
+	// (inlined: its vtables, its members' and its base's) and its form's.
+	void destruct();
+	// A key (slot 0x8c), which it ignores. 1.
+	int32_t on_key(int32_t unused, int32_t key);
+	// A button's press (slot 0xd4): the drop button's (0) drops the player;
+	// any ends the popup.
+	void on_button(int32_t id);
+	// A poll (slot 0x118): the network game's poll, the seconds counted and
+	// drawn when they change, the drop button shown after half a minute where
+	// it waits on one player, and the player dropped and the popup ended at a
+	// minute. 1.
+	int32_t poll();
 };
-
-
 
 // The dialog that waits for a machine that has not replied
 // (globals::mp_wait_dialog), a form: its Drop Player button and the
@@ -65,8 +77,6 @@ struct MpWaitDialog {
 	CIV3_FIELDS(form, drop, drop_images, player, rect, opened_at, unknown_ce4)
 };
 
-
-
 namespace ui {
 
 // The constructor (0x0047d800): its form's, its button's and its sprites',
@@ -74,28 +84,7 @@ namespace ui {
 // constructs the global with it and gives atexit its destructor
 // (0x0047d7f0).
 MpWaiting* mp_waiting_construct(MpWaiting* self);
-// The destructor (0x0047d8a0): its vtables, its sprites', its button's
-// (inlined: its vtables, its members' and its base's) and its form's.
-void mp_waiting_destruct(MpWaiting* self);
-// The popup drawn (slot 0x58): its frame, whom it waits on, cut to its
-// width with "..." where it is wider, and the seconds left.
-void mp_waiting_draw(MpWaiting* self);
-// A key (slot 0x8c), which it ignores. 1.
-int32_t mp_waiting_on_key(MpWaiting* self, int32_t unused, int32_t key);
-// A button's press (slot 0xd4): the drop button's (0) drops the player;
-// any ends the popup.
-void mp_waiting_on_button(MpWaiting* self, int32_t id);
-// A poll (slot 0x118): the network game's poll, the seconds counted and
-// drawn when they change, the drop button shown after half a minute where
-// it waits on one player, and the player dropped and the popup ended at a
-// minute. 1.
-int32_t mp_waiting_poll(MpWaiting* self);
 
-// The deleting destructor (its vtable's slot 0): the destructor, and the
-// memory freed where `flags` has 1. Its `this`. The same from its surface's
-// vtable (0x00666e60, slot 0xc), the object 0x274 before the surface.
-MpWaiting* mp_waiting_delete(MpWaiting* self, int32_t flags);
-MpWaiting* mp_waiting_delete_from_surface(Surface* surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

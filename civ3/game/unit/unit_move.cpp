@@ -131,7 +131,7 @@ constexpr uint32_t has_attacked = 4;
 // The city's virtual method that its moves ask after its tiles change
 // [what: not known].
 // The unit's virtual method at a step's end: its AI's pillage of the tile
-// (Unit::ai_pillage_at).
+// (Unit::ai_pillage).
 // The worker job (TFRM) whose tech lets a unit take an enemy's airfield.
 constexpr uint32_t airfield_job = 9;
 

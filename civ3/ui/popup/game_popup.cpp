@@ -30,30 +30,35 @@ void construct_game_popup(GamePopup* self) {
 	self->with_advisor = 0;
 }
 
+} // namespace civ3::ui
+
 // 0x00425a60
-void popup_destruct(GamePopup* self) {
-	Popup* popup = self;
+void civ3::Popup::destruct() {
+	Popup* popup = this;
 	Form* form = popup;
 	new (form) civ3::Popup;
-	popup_reset(popup);
-	table_destruct(&popup->table);
-	popup_choices_destruct(&popup->choices_storage);
-	name_list_destruct_base(&popup->texts);
-	name_list_destruct_base(&popup->script_button_labels);
+	popup->reset_popup();
+	ui::table_destruct(&popup->table);
+	popup->choices_storage.destruct();
+	popup->texts.destruct_base();
+	popup->script_button_labels.destruct_base();
 	engine::sprite_release(&popup->picture_sprite);
-	button_destruct(&popup->cancel_button);
-	button_destruct(&popup->ok_button);
+	ui::button_destruct(&popup->cancel_button);
+	ui::button_destruct(&popup->ok_button);
 	engine::arena_destruct(&popup->choices_arena);
 	engine::form_destruct(form);
 }
 
-void game_popup_destruct(GamePopup* self) {
+void civ3::GamePopup::destruct() {
+	GamePopup* self = this;
 	engine::form_destruct(&self->head);
-	popup_destruct(self);
+	self->Popup::destruct();
 }
 
+namespace civ3::ui {
+
 void destroy_game_popup(GamePopup* self) {
-	game_popup_destruct(self);
+	self->GamePopup::destruct();
 }
 
 GamePopup* game_popup_construct(GamePopup* self) {
@@ -61,37 +66,47 @@ GamePopup* game_popup_construct(GamePopup* self) {
 	return self;
 }
 
-GamePopup* popup_delete(GamePopup* self, uint32_t flags) {
-	popup_destruct(self);
+} // namespace civ3::ui
+
+void civ3::Popup::delete_instance(uint32_t a0) {
+	Popup* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-GamePopup* popup_surface_delete(Surface* self, uint32_t flags) {
-	GamePopup* popup = static_cast<GamePopup*>(Form::from_surface(self));
-	popup_destruct(popup);
+void civ3::Popup::delete_owned(uint32_t a0) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	uint32_t flags = a0;
+	Popup* popup = static_cast<Popup*>(Form::from_surface(surface));
+	popup->Popup::destruct();
 	if (flags & 1) crt::operator_delete(popup);
-	return popup;
 }
 
-GamePopup* game_popup_delete(GamePopup* self, uint32_t flags) {
-	game_popup_destruct(self);
+void civ3::GamePopup::delete_instance(uint32_t a0) {
+	GamePopup* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
-GamePopup* game_popup_surface_delete(Surface* self, uint32_t flags) {
-	GamePopup* popup = static_cast<GamePopup*>(Form::from_surface(self));
-	game_popup_destruct(popup);
+void civ3::GamePopup::delete_owned(uint32_t a0) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	uint32_t flags = a0;
+	GamePopup* popup = static_cast<GamePopup*>(Form::from_surface(surface));
+	popup->GamePopup::destruct();
 	if (flags & 1) crt::operator_delete(popup);
-	return popup;
 }
+
+namespace civ3::ui {
 
 uint32_t popup_slot_1ac(uint32_t, uint32_t) { return 0u; }
 
 // "map_center <n>": centers on an explored city matching entered_text[n].
 // Unparseable numbers do nothing instead of reading an unset local.
-void game_popup_center_on_city(GamePopup*, const char* number) {
+} // namespace civ3::ui
+
+void civ3::GamePopup::center_on_city(const char* number) {
 	int32_t n;
 	if (std::sscanf(number, "%d", &n) != 1) return;
 	const std::string_view wanted = cstr::view(snippet_state::entered_text()[0].data() + static_cast<int32_t>(static_cast<uint32_t>(n) << 12));
@@ -106,8 +121,7 @@ void game_popup_center_on_city(GamePopup*, const char* number) {
 		Tile* tile = map->tile(static_cast<int32_t>(index));
 		const int32_t player_id = player(static_cast<uint32_t>(screen->screen_player))->id;
 		if (tile->explored & (1u << (static_cast<uint32_t>(player_id) & 31)))
-			main_screen_center_on(screen, city->x, city->y, 0, 0, 0);
+			screen->center_on(city->x, city->y, 0, 0, 0);
 	}
 }
 
-} // namespace civ3::ui

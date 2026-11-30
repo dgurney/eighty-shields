@@ -33,7 +33,10 @@ int32_t scroll_bar_defaults_small() {
 	return set_defaults(small_scroll_arrow_sprites(), &small_scroll_thumb_sprite(), &small_scroll_track_sprite());
 }
 
-void scroll_bar_set_range(ScrollBar* self, int32_t minimum, int32_t maximum) {
+} // namespace civ3::ui
+
+void civ3::ScrollBar::set_range(int32_t minimum, int32_t maximum) {
+	ScrollBar* self = this;
 	self->reversed = minimum >= maximum;
 	if (minimum >= maximum) std::swap(minimum, maximum);
 	self->minimum = minimum;
@@ -42,7 +45,8 @@ void scroll_bar_set_range(ScrollBar* self, int32_t minimum, int32_t maximum) {
 	self->refresh();
 }
 
-void scroll_bar_set_position(ScrollBar* self, int32_t position) {
+void civ3::ScrollBar::set_position(int32_t position) {
+	ScrollBar* self = this;
 	engine::window_handling() = static_cast<Window*>(self->parent);
 	const int32_t low = self->minimum, high = self->maximum;
 	if (position < low) position = low;
@@ -54,7 +58,8 @@ void scroll_bar_set_position(ScrollBar* self, int32_t position) {
 	self->refresh();
 }
 
-void scroll_bar_reset_thumb(ScrollBar* self) {
+void civ3::ScrollBar::reset_thumb() {
+	ScrollBar* self = this;
 	self->thumb.left = 0;
 	self->thumb.top = 0;
 	self->thumb.right = self->button_size;
@@ -67,9 +72,9 @@ void scroll_bar_reset_thumb(ScrollBar* self) {
 	}
 }
 
-void scroll_bar_set_button_size(ScrollBar* self, int32_t size) {
+void civ3::ScrollBar::set_button_size(int32_t size) {
+	ScrollBar* self = this;
 	self->button_size = size;
-	scroll_bar_reset_thumb(self);
+	self->reset_thumb();
 }
 
-} // namespace civ3::ui

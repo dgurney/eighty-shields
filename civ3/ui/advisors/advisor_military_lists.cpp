@@ -59,9 +59,9 @@ void show_bar(MilitaryAdvisor* self, bool mine, uint32_t k, bool more, int32_t r
 	ScrollBar* bar = &screen->row_bars[!mine][static_cast<int32_t>(k)];
 	int32_t& range_at = screen->row_ranges[!mine][static_cast<int32_t>(k)];
 	if (more) {
-		civ3::ui::scroll_bar_set_range(bar, 0, range);
+		bar->set_range(0, range);
 		range_at = range;
-		civ3::ui::scroll_bar_set_position(bar, scroll);
+		bar->set_position(scroll);
 		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
 		static_cast<Window*>(bar)->close();
@@ -84,9 +84,9 @@ bool sees(int32_t other) {
 // hidden, with the range kept.
 void arrange_bar(ScrollBar* bar, int32_t& range, int32_t& page, bool more, int32_t count) {
 	if (more) {
-		civ3::ui::scroll_bar_set_range(bar, 0, count - 6);
+		bar->set_range(0, count - 6);
 		range = count - 6;
-		civ3::ui::scroll_bar_set_position(bar, page);
+		bar->set_position(page);
 		if (!civ3::engine::window_shown(static_cast<Window*>(bar))) static_cast<Window*>(bar)->open(0);
 	} else {
 		static_cast<Window*>(bar)->close();
@@ -96,7 +96,8 @@ void arrange_bar(ScrollBar* bar, int32_t& range, int32_t& page, bool more, int32
 
 } // namespace
 
-void military_advisor_arrange(MilitaryAdvisor* self) {
+void MilitaryAdvisor::arrange() {
+	MilitaryAdvisor* self = this;
 	const auto by_city = [&](bool mine) { return (mine ? self->our_cities : self->shown_cities) != 0; };
 	MilitaryAdvisor* screen = self;
 	const auto off_page = [](int32_t n, int32_t& page) { return n < page || page + 6 < n; };
@@ -119,9 +120,9 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 		bool more = false;
 		for (int32_t id = 0; id <= cities->last; ++id) {
 			City* at = static_cast<City*>(cities->object(id));
-			const int32_t shown = shown_player(self);
+			const int32_t shown = ui::shown_player(self);
 			if (!at || at->owner != static_cast<uint32_t>(shown)) continue;
-			if (shown == civ3::screen_player() || sees(shown)) ++n;
+			if (shown == civ3::screen_player() || ui::sees(shown)) ++n;
 			if (off_page(n, screen->first_city_row[1])) more = true;
 		}
 		arrange_bar(&screen->page_bars[1], screen->panel_row_limits[1], screen->first_city_row[1], more && by_city(false), n);
@@ -173,13 +174,13 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 		bool more = false;
 		IdList* units = &the_unit_list();
 		for (int32_t t = 0; t < type_count(); ++t) {
-			const int32_t shown = shown_player(self);
+			const int32_t shown = ui::shown_player(self);
 			if (shown == -1) break;
 			if (family(t) != -1) continue;
 			bool found = false;
 			if (n < screen->first_type_row[1]) more = true;
 			for (int32_t k = 0; k < type_count(); ++k) {
-				const int32_t q = shown_player(self);
+				const int32_t q = ui::shown_player(self);
 				if (!kin(k, t) || has_units(q, k) <= 0) continue;
 				bool own_race = false;
 				for (int32_t id = 0; id <= units->last && !own_race; ++id) {
@@ -190,8 +191,8 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 				for (int32_t id = 0; id <= units->last; ++id) {
 					Unit* at = static_cast<Unit*>(units->object(id));
 					if (!at || at->owner != q || at->type != k) continue;
-					if (q != civ3::screen_player() && !sees(q) &&
-					    !player(civ3::screen_player())->spy[shown_player(self)])
+					if (q != civ3::screen_player() && !ui::sees(q) &&
+					    !player(civ3::screen_player())->spy[ui::shown_player(self)])
 						continue;
 					found = true;
 					break;
@@ -207,7 +208,8 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 	}
 }
 
-void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
+void MilitaryAdvisor::list_by_type(int32_t p) {
+	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
 	const bool mine_at_entry = p == civ3::screen_player();
 	const int32_t page = screen->first_type_row[!mine_at_entry];
@@ -217,14 +219,14 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 	if (!made()) {
 		civ3::ui::unit_rows_reset(rows);
 		rows->player = static_cast<uint32_t>(p);
-		const auto watched = [&] { return p == shown_player(self) && shown_player(self) != civ3::screen_player(); };
+		const auto watched = [&] { return p == ui::shown_player(self) && ui::shown_player(self) != civ3::screen_player(); };
 		bool listed = true;
-		if (watched()) listed = see_units(shown_player(self), debug_inline);
+		if (watched()) listed = see_units(ui::shown_player(self), debug_inline);
 		IdList* units = &the_unit_list();
 		for (int32_t t = 0; listed && t < type_count(); ++t) {
 			biq::UnitType* record = &types()[t];
 			if (record->base_type != -1) continue;
-			if (p != shown_player(self) && static_cast<uint8_t>(record->has_ability(civ3::biq::UnitType::great_leader))) continue;
+			if (p != ui::shown_player(self) && static_cast<uint8_t>(record->has_ability(civ3::biq::UnitType::great_leader))) continue;
 			// Any of its family, of the player's own, not taken from another.
 			bool any = false;
 			for (int32_t j = 0; !any && j < type_count(); ++j) {
@@ -232,11 +234,11 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 				if (player(p)->unit_type_counts[j] <= 0) continue;
 				for (int32_t id = 0; !any && id <= units->last; ++id) {
 					Unit* u = static_cast<Unit*>(civ3::id_list::object(&the_unit_list(), id));
-					if (u && u->owner == p && !military_unit_captured(self, p, u)) any = true;
+					if (u && u->owner == p && !self->unit_captured(p, u)) any = true;
 				}
 			}
 			if (!any) continue;
-			if (p == shown_player(self)) {
+			if (p == ui::shown_player(self)) {
 				bool has = false;
 				for (int32_t id = 0; !has && id <= units->last; ++id) {
 					Unit* u = static_cast<Unit*>(units->object(id));
@@ -252,7 +254,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 			for (int32_t id = 0; id <= units->last; ++id) {
 				Unit* u = static_cast<Unit*>(units->object(id));
 				if (!u || u->owner != p || !of_family(u->type, t)) continue;
-				if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
+				if (p == ui::shown_player(self) && ui::shown_player(self) != civ3::screen_player() && !see_units(ui::shown_player(self), debug_called)) continue;
 				if (u->race != player(p)->race) continue;
 				UnitRow* row = unit_rows_at(rows, static_cast<uint32_t>(i));
 				// Ten more of its units' places, made 0, where it lists all
@@ -277,13 +279,14 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 		for (uint32_t k = 0; k < 6; ++k) screen->row_bars[p != civ3::screen_player()][k].close();
 		int32_t i = 0;
 		for (; i < static_cast<int32_t>(rows->row_count); ++i)
-			if (i >= page && i < page + 6) military_advisor_draw_type_row(self, i, i - page, p);
+			if (i >= page && i < page + 6) draw_type_row(i, i - page, p);
 		total = i;
 	}
 	screen->type_row_count[p != civ3::screen_player()] = total;
 }
 
-void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t row_on_page, int32_t p) {
+void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
+	MilitaryAdvisor* self = this;
 	// The palette, where the original's frame has it.
 	uint8_t palette_storage[0x300]{};
 	uint8_t* const palette = palette_storage;
@@ -315,7 +318,7 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 		IdList* units = &the_unit_list();
 		Unit* u = static_cast<Unit*>(units->object(row->units[static_cast<uint32_t>(j)]));
 		if (!u || u->owner != p || !of_family(u->type, type)) continue;
-		if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
+		if (p == ui::shown_player(self) && ui::shown_player(self) != civ3::screen_player() && !see_units(ui::shown_player(self), debug_called)) continue;
 		if (u->race != player(p)->race) continue;
 		Sprite* icon = &the_unit_icons()[static_cast<int32_t>(icon_index)];
 		if (count < scroll || x + 0x20 > rest->right - rest->left) {
@@ -344,7 +347,8 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 	text_clear();
 }
 
-void military_advisor_draw(MilitaryAdvisor* self) {
+void MilitaryAdvisor::draw() {
+	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
 	Surface* surface = screen->form();
 	civ3::engine::opengl_init(&the_line_renderer(), self ? surface : nullptr);
@@ -369,10 +373,10 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 	const auto say_hidden = [&] {
 		text_clear();
 		text_add(self->labels()[11].ptr());
-		advisor_say_snippet(&the_advisor_words(), 2, civ3::temp_str().ptr());
+		the_advisor_words().say_snippet(2, civ3::temp_str().ptr());
 	};
 	const auto sees = [&](int32_t owner) { return owner == civ3::screen_player() || debug_bit(8) || (player(civ3::screen_player())->contact[owner] & Player::military_map); };
-	const auto map = [&](bool redraw, int32_t x, int32_t y) { military_advisor_draw_map(static_cast<Form*>(self), redraw, x, y); };
+	const auto map = [&](bool redraw, int32_t x, int32_t y) { draw_map(redraw, x, y); };
 	Unit* unit = self->hovered_unit;
 	City* city = self->hovered_city;
 	const auto fire = [&](auto& last, auto now) {
@@ -402,21 +406,21 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 	} else {
 		map(false, -1, -1);
 	}
-	military_advisor_draw_titles(self);
-	military_advisor_draw_maintenance(self);
-	military_advisor_draw_tabs(self);
-	military_advisor_draw_leaders(self);
-	military_advisor_draw_panel_headings(self);
-	military_advisor_draw_taken_units(self);
+	draw_titles();
+	draw_maintenance();
+	draw_tabs();
+	draw_leaders();
+	draw_panel_headings();
+	draw_taken_units();
 	if (self->our_cities)
-		military_advisor_draw_cities(self, civ3::screen_player());
+		draw_cities(civ3::screen_player());
 	else
-		military_advisor_list_by_type(self, civ3::screen_player());
-	const int32_t shown = shown_player(self);
+		list_by_type(civ3::screen_player());
+	const int32_t shown = ui::shown_player(self);
 	if (self->shown_cities) {
 		if (shown > 0) {
 			if (shown == civ3::screen_player() || debug_bit(8) || (player(civ3::screen_player())->contact[shown] & Player::military_map)) {
-				military_advisor_draw_cities(self, shown_player(self));
+				draw_cities(ui::shown_player(self));
 			} else {
 				get_font(0x14);
 				style_red(surface);
@@ -424,14 +428,14 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 			}
 		}
 	} else if (shown > 0) {
-		military_advisor_list_by_type(self, shown);
+		list_by_type(shown);
 	}
-	civ3::ui::military_advisor_arrange(self);
-	civ3::ui::advisor_draw(static_cast<civ3::Advisor*>(self));
+	arrange();
+	static_cast<civ3::Advisor*>(self)->Advisor::paint();
 }
 
 // The player the screen shows (0x00574cd0), or -1.
-int32_t military_advisor_shown_player(MilitaryAdvisor* self) { return shown_player(self); }
+int32_t MilitaryAdvisor::player_shown() { return ui::shown_player(this); }
 
 } // namespace civ3::ui
 

@@ -41,9 +41,8 @@ CIV3_STRING(str_maps, "MAPS");
 #include "civ3/game/scenario.h"
 #include "civ3/game/state.h"
 
-namespace civ3::ui {
-
-void diplomacy_form_load_art(DiplomacyForm* self) {
+void civ3::DiplomacyForm::load_art() {
+	DiplomacyForm* self = this;
 	// The pictures' surface, where the original's frame has it; the calls go
 	// below it.
 	Surface surface_storage{};
@@ -145,6 +144,4 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 	names();
 	civ3::engine::surface_destruct(surface);
 }
-
-} // namespace civ3::ui
 

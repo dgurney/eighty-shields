@@ -66,7 +66,10 @@ void draw_step(MainScreen* self, int32_t& x1, int32_t& y1, int32_t& x2, int32_t&
 
 } // namespace
 
-int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y) {
+} // namespace civ3::ui
+
+int32_t civ3::MainScreen::draw_goto_path(int32_t to_x, int32_t to_y) {
+	MainScreen* self = this;
 	int32_t cost_storage{};
 	int32_t dx_storage{};
 	int32_t dy_storage{};
@@ -93,7 +96,7 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 	cost = -1;
 	if (to_x == self->drag[0] && to_y == self->drag[1]) return -1;
 	if (!self->current_unit_holder.current_unit) return -1;
-	const uint32_t first = static_cast<uint32_t>(the_trade_net().set_unit_path(self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, path_flags, &cost));
+	const uint32_t first = static_cast<uint32_t>(the_trade_net().set_unit_path(self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, ui::path_flags, &cost));
 	if (static_cast<int32_t>(first) <= 0) return cost;
 	// Back from the drag's tile, a step's line where either tile is on the
 	// screen, until the unit's tile. At a tile without a step back, which a
@@ -105,12 +108,12 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 		const int32_t step = the_trade_net().back_direction(x, y, 1);
 		if (step <= 0) {
 			// Only the second point's x is kept in its slot.
-			civ3::ui::main_screen_tile_to_point(self, self->drag[0], self->drag[1], &px2, &prev_x);
-			civ3::ui::main_screen_tile_to_point(self, x, y, &next_x, &next_y);
-			const int32_t x1 = px2 + half_width(), y1 = prev_x + half_height();
-			next_x = next_x + half_width();
-			const int32_t y2 = next_y + half_height();
-			const uint32_t color = path_color;
+			self->tile_to_point(self->drag[0], self->drag[1], &px2, &prev_x);
+			self->tile_to_point(x, y, &next_x, &next_y);
+			const int32_t x1 = px2 + ui::half_width(), y1 = prev_x + ui::half_height();
+			next_x = next_x + ui::half_width();
+			const int32_t y2 = next_y + ui::half_height();
+			const uint32_t color = ui::path_color;
 			civ3::engine::surface_draw_line(&self->turn_window, static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(next_x), static_cast<uint32_t>(y2), color);
 			return cost;
 		}
@@ -129,11 +132,11 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 			else if (ny >= map->height) ny -= map->height;
 		}
 		next_y = ny;
-		if (civ3::ui::main_screen_tile_on_screen(self, x, prev_y, 0, 0) ||
-		    civ3::ui::main_screen_tile_on_screen(self, nx, ny, 0, 0)) {
-			civ3::ui::main_screen_tile_to_point(self, prev_x, prev_y, &px1, &py1);
-			civ3::ui::main_screen_tile_to_point(self, nx, ny, &px2, &py2);
-			draw_step(self, px1, py1, px2, py2);
+		if (self->tile_on_screen(x, prev_y, 0, 0) ||
+		    self->tile_on_screen(nx, ny, 0, 0)) {
+			self->tile_to_point(prev_x, prev_y, &px1, &py1);
+			self->tile_to_point(nx, ny, &px2, &py2);
+			ui::draw_step(self, px1, py1, px2, py2);
 		}
 		x = walked;
 		y = ny;
@@ -141,7 +144,7 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 	}
 }
 
-void main_screen_draw_goto_marker(MainScreen*, int32_t x, int32_t y) {
+void civ3::MainScreen::draw_goto_marker(int32_t x, int32_t y) {
 	// The animated marker of the screen's player's colours, centred on
 	// (x, y), shaded onto the screen from the turn window's surface; half
 	// as large zoomed out.
@@ -160,7 +163,8 @@ void main_screen_draw_goto_marker(MainScreen*, int32_t x, int32_t y) {
 	}
 }
 
-void main_screen_goto_path(MainScreen* self) {
+void civ3::MainScreen::goto_path() {
+	MainScreen* self = this;
 	int32_t px_storage{};
 	int32_t py_storage{};
 	civ3::FixedString<4> digits{};
@@ -169,16 +173,16 @@ void main_screen_goto_path(MainScreen* self) {
 
 	int32_t& px = px_storage, &py = py_storage;
 	const int32_t to_x = self->drag[2], to_y = self->drag[3];
-	int32_t cost = main_screen_draw_goto_path(self, to_x, to_y);
-	civ3::ui::main_screen_tile_to_point(self, to_x, to_y, &px, &py);
-	const int32_t hw = half_width(), hh = half_height();
-	civ3::ui::main_screen_draw_goto_marker(&civ3::the_main_screen(), px + hw, py + hh);
+	int32_t cost = self->draw_goto_path(to_x, to_y);
+	self->tile_to_point(to_x, to_y, &px, &py);
+	const int32_t hw = ui::half_width(), hh = ui::half_height();
+	civ3::the_main_screen().draw_goto_marker(px + hw, py + hh);
 	if (cost < 0) return;
 	// The map drawn anew where the drag reached another tile.
-	if ((last_goto_x() != self->drag[2] || last_goto_y() != self->drag[3]) &&
-	    static_cast<uint8_t>(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(can_redraw))) {
-		last_goto_x() = self->drag[2];
-		last_goto_y() = self->drag[3];
+	if ((ui::last_goto_x() != self->drag[2] || ui::last_goto_y() != self->drag[3]) &&
+	    static_cast<uint8_t>(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(ui::can_redraw))) {
+		ui::last_goto_x() = self->drag[2];
+		ui::last_goto_y() = self->drag[3];
 		self->animator.map_redraw = 1;
 	}
 	civ3::temp_str()[0] = 0;
@@ -199,11 +203,9 @@ void main_screen_goto_path(MainScreen* self) {
 	}
 	crt::write_decimal(digits.ptr(), turns);
 	temp_str().append(digits.view());
-	if (self->mode == like_go_to) temp_str().append(::source_literals::str_plus.get());
+	if (self->mode == ui::like_go_to) temp_str().append(::source_literals::str_plus.get());
 	const int32_t width = civ3::the_map().zoomed() ? 0x40 : 0x80, height = civ3::the_map().zoomed() ? 0x20 : 0x40;
-	DrawingFont* font = font_get(0x10, 1);
+	DrawingFont* font = ui::font_get(0x10, 1);
 	engine::surface_draw_text_area_with_font(&self->turn_window, font, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(px), static_cast<uint32_t>(py), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
 }
-
-} // namespace civ3::ui
 

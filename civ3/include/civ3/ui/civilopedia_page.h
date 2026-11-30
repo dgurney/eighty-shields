@@ -178,9 +178,9 @@ struct Page {
 	}
 
 	// The entry at `place` shown as a link at (x, y), its small picture and
-	// its name, in a style of civilopedia_entry_draw_link's.
+	// its name, in a style of CivilopediaEntry::draw_link's.
 	void draw_link(int32_t place, int32_t x, int32_t y, int32_t style = 0) {
-		civilopedia_entry_draw_link(pedia->entry(place), x, y, style);
+		pedia->entry(place)->draw_link(x, y, style);
 	}
 	// The picture's place made a link to the entry, one more of the
 	// surface's. The page takes a link more than the surface has targets

@@ -55,6 +55,17 @@ struct VictoryScreen : Form {
 		victory_points = 9,
 	};
 	static constexpr uint32_t leader_slots = 8;
+
+	void show(int32_t kind, int32_t winner);
+	// 0x005cdea0
+	void set_up();
+	// Its slots 0x6c, 0x78 and 0x8c: the close box lit under the mouse and
+	// clicked, Return's next remark and Escape's close.
+	void move(int32_t x, int32_t y);
+	void click(int32_t x, int32_t y);
+	int32_t on_key(uint32_t character, uint32_t key);
+	// 0x004f1990 / 0x004f1b20 / 0x004f73d0
+	void destruct();
 };
 
 // Historical Ranking high-striker screen (0xb98 bytes; vtables 0x0066b700 / 0x0066b6ec).
@@ -88,44 +99,28 @@ struct RankView : Form {
 	static constexpr int32_t close_box = 0x1f;
 	static constexpr int32_t bulb_count = 14;
 	enum Warrior : uint32_t { smash = 0, scratch = 1, victory = 2, death = 3 };
+
+	void show();
+	// 0x00589370
+	void set_up();
+	void draw_wait(int32_t elapsed);
+	void draw_smash(int32_t elapsed);
+	void draw_result(int32_t elapsed);
+	void move(int32_t x, int32_t y);
+	void click(int32_t x, int32_t y);
+	uint32_t on_key(uint32_t character, uint32_t key);
+	// 0x004f1a60
+	void destruct();
 };
 
 namespace ui {
 
-void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner);
-// 0x005cdea0
-void victory_screen_set_up(VictoryScreen* self);
-void victory_screen_draw(VictoryScreen* self);
-// Its slots 0x6c, 0x78 and 0x8c: the close box lit under the mouse and
-// clicked, Return's next remark and Escape's close.
-void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y);
-void victory_screen_click(VictoryScreen* self, int32_t x, int32_t y);
-int32_t victory_screen_key_down(VictoryScreen* self, uint32_t character, uint32_t key);
-// 0x004f1990 / 0x004f1b20 / 0x004f73d0
-void victory_screen_destruct(VictoryScreen* self);
-VictoryScreen* victory_screen_delete(VictoryScreen* self, uint32_t flags);
-VictoryScreen* victory_screen_part_delete(Surface* surface, uint32_t flags);
 
 // The screens of a game's end of `kind` won by `winner`, in the end's
 // order, each run until it closes; then the high scores written and shown
 // where the game has its own rules, a campaign's win added, and the music
 // faded where the preferences fade it.
 void end_screens_show(int32_t kind, int32_t winner);
-
-void rank_view_show(RankView* self);
-// 0x00589370
-void rank_view_set_up(RankView* self);
-void rank_view_draw(RankView* self);
-void rank_view_draw_wait(RankView* self, int32_t elapsed);
-void rank_view_draw_smash(RankView* self, int32_t elapsed);
-void rank_view_draw_result(RankView* self, int32_t elapsed);
-void rank_view_mouse_move(RankView* self, int32_t x, int32_t y);
-void rank_view_click(RankView* self, int32_t x, int32_t y);
-uint32_t rank_view_key_down(RankView* self, uint32_t character, uint32_t key);
-// 0x004f1a60
-void rank_view_destruct(RankView* self);
-RankView* rank_view_delete(RankView* self, uint32_t flags);
-RankView* rank_view_part_delete(Surface* part, uint32_t flags);
 
 } // namespace ui
 

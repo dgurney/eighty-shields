@@ -11,6 +11,8 @@
 // constructed by reset. Their writes (writer.h) are native, beside the
 // readers; no caller in the game writes these sections: the save's and the
 // network transfer's masks leave them out.
+// Each write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
 namespace civ3::biq {
 
 // A city of the scenario: its buildings are an array of the count's,
@@ -110,9 +112,6 @@ struct Unit {
 	int32_t read(CrtFile* file);
 	int32_t write(CrtFile* file);
 };
-
-// Each write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
 
 } // namespace civ3::biq
 

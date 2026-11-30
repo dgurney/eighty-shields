@@ -55,7 +55,10 @@ const char* next_name(NameList* list) {
 
 } // namespace
 
-void text_field_set_text(TextField* self, int8_t* text) {
+} // namespace civ3::ui
+
+void civ3::TextField::set_text(int8_t* text) {
+	TextField* self = this;
 	if (!self->text) return;
 	self->first_shown = 0;
 	char* const buffer = (reinterpret_cast<char*>(self->text));
@@ -66,12 +69,20 @@ void text_field_set_text(TextField* self, int8_t* text) {
 			s[static_cast<uint32_t>(n) - 1] = 0;
 		cstr::copy(buffer, s);
 	}
-	caret_to_end(self);
+	ui::caret_to_end(self);
 }
 
-void text_field_caret_to_end(TextField* self) { caret_to_end(self); }
+void civ3::TextField::caret_to_end() {
+	TextField* self = this;
+	ui::caret_to_end(self);
+}
 
-int8_t* text_field_text(TextField* self) { return static_cast<int8_t*>(self->text); }
+int8_t* civ3::TextField::get_text() {
+	TextField* self = this;
+	return static_cast<int8_t*>(self->text);
+}
+
+namespace civ3::ui {
 
 Window* control_list_current(ControlList* self) {
 	return self->first ? self->cursor->control : nullptr;
@@ -111,28 +122,36 @@ TextFieldGroup* text_field_group_construct(TextFieldGroup* self, uint32_t most_d
 	return self;
 }
 
-void text_field_group_reset(TextFieldGroup* self) {
+} // namespace civ3::ui
+
+void civ3::TextFieldGroup::reset_fields() {
+	TextFieldGroup* self = this;
 	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
 		if (TextField* field = self->fields[k]; field) {
 			field->delete_instance(1u);
 			self->fields[k] = nullptr;
-			self->limits[k] = default_limit;
+			self->limits[k] = ui::default_limit;
 		}
 		if (const char* const label = self->labels[k]) {
 			crt::free(reinterpret_cast<void*>(const_cast<char*>(label)));
 			self->labels[k] = nullptr;
 		}
 	}
-	self->unknown_84 = default_group_state();
-	list_part_reset(self->part());
+	self->unknown_84 = ui::default_group_state();
+	ui::list_part_reset(self->part());
 }
+
+namespace civ3::ui {
 
 void text_field_group_destruct(Form* form) {
 	TextFieldGroup* self = TextFieldGroup::from_form(form);
-	text_field_group_reset(self);
+	self->reset_fields();
 }
 
-uint32_t text_field_group_add(TextFieldGroup* self, const char* name, const char* label, uint32_t limit) {
+} // namespace civ3::ui
+
+uint32_t civ3::TextFieldGroup::add(const char* name, const char* label, uint32_t limit) {
+	TextFieldGroup* self = this;
 	NameList* list = &self->part()->rows;
 	const uint32_t n = static_cast<uint32_t>(list->count);
 	if (n == TextFieldGroup::count) return 1;
@@ -148,25 +167,26 @@ uint32_t text_field_group_add(TextFieldGroup* self, const char* name, const char
 	list->name = reinterpret_cast<int8_t*>(const_cast<char*>(name));
 	list->unknown_20 = 0;
 	list->tag = 0;
-	if (name_list_add(list, static_cast<int32_t>(n))) return 4;
+	if (list->add(static_cast<int32_t>(n))) return 4;
 	self->limits[static_cast<int32_t>(n)] = limit;
 	return 0;
 }
 
 // 0x0061fc60
-uint32_t text_field_group_layout(TextFieldGroup* self) {
+uint32_t civ3::TextFieldGroup::layout() {
+	TextFieldGroup* self = this;
 	ListBoxBase* part = self->part();
 	NameList* list = &part->rows;
 	if (!list->count) return 7;
 	Surface* surface = self->form();
-	style(surface, part);
+	ui::style(surface, part);
 	part->column_rows = list->count < part->most_column_rows ? list->count : part->most_column_rows;
-	seek_last(list);
+	ui::seek_last(list);
 	self->widest_name = 0;
 	self->widest_label = 0;
 	const int32_t n = list->count;
 	for (int32_t k = 0; k < n; ++k) {
-		const char* const name = next_name(list);
+		const char* const name = ui::next_name(list);
 		const int32_t width = static_cast<int32_t>(engine::surface_text_width(surface, name));
 		if (width > self->widest_name) self->widest_name = width;
 		const char* const label = self->labels[k];
@@ -195,11 +215,13 @@ uint32_t text_field_group_layout(TextFieldGroup* self) {
 	return 0;
 }
 
+namespace civ3::ui {
+
 // 0x0061f610
 uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
 	TextFieldGroup* self = TextFieldGroup::from_part(base);
-	text_field_group_layout(self);
+	self->layout();
 	ListBoxBase* part = self->part();
 	Form* form = self->form();
 	part->x = x;
@@ -222,15 +244,15 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 			if (field) field = text_field_construct(field);
 			self->fields[static_cast<int32_t>(k)] = field;
 			if (!field) return 4;
-			if (const uint32_t error = text_field_create(field, static_cast<uint32_t>(left), static_cast<uint32_t>(top), right - left, static_cast<uint32_t>(bottom - top), static_cast<Window*>(form), 1))
+			if (const uint32_t error = field->create(static_cast<uint32_t>(left), static_cast<uint32_t>(top), right - left, static_cast<uint32_t>(bottom - top), static_cast<Window*>(form), 1))
 				return error;
 			if (part->flags & 0x1000) field->flags |= TextField::masked;
 			Form* input = static_cast<Form*>(field);
 			Surface* surface = input;
 			engine::surface_set_style0(surface, static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
 			engine::surface_set_font(surface, static_cast<DrawingFont*>(part->fonts[0]), static_cast<DrawingFont*>(part->fonts[1]), static_cast<DrawingFont*>(part->fonts[2]), nullptr);
-			text_field_set_limit(field, self->limits[static_cast<int32_t>(k)]);
-			text_field_set_text(field, reinterpret_cast<int8_t*>(const_cast<char*>(self->labels[static_cast<int32_t>(k)])));
+			field->set_limit(self->limits[static_cast<int32_t>(k)]);
+			field->set_text(reinterpret_cast<int8_t*>(const_cast<char*>(self->labels[static_cast<int32_t>(k)])));
 			field->background = static_cast<int32_t>(part->background);
 			field->frame_light = static_cast<int32_t>(part->frame_colors[0]);
 			field->frame_dark = static_cast<int32_t>(part->frame_colors[1]);

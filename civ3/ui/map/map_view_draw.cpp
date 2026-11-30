@@ -86,10 +86,12 @@ void present(MapView* self, MapViewTile* t) {
 	copy_pixels(t, [&] { return jgl_of(self->shown); }, [&] { return jgl_of(&self->drawn); });
 	t->dirty = 0;
 	if (map::city_at(int32_t{t->x}, int32_t{t->y}))
-		civ3::ui::map_view_draw_city(self, t);
+		self->draw_city(t);
 }
 
 } // namespace
+
+} // namespace civ3::ui
 
 // (0x00578780) Its terrain drawn (minimap_draw) and copied to the shaded
 // surface, each of whose pixels goes halfway to a grey (0x1ce7) by its red,
@@ -97,26 +99,27 @@ void present(MapView* self, MapViewTile* t) {
 // surface cleared, each of the view's pixels listed first among its tile's
 // (map_minimap_tile), the tile dirty; the territory drawn over, and the
 // tiles drawn.
-void map_view_update(MapView* self) {
+void civ3::MapView::update() {
+	MapView* self = this;
 	// Its locals that the original passes on: the pixel's tile and point.
 
 	int32_t ty_storage{};
 	int32_t tx_storage{};
 	int32_t& tx = tx_storage, &ty = ty_storage;
 	Surface* shaded = &self->shaded, *territory = &self->territory;
-	minimap_draw(&self->terrain, self->width, self->height);
+	ui::minimap_draw(&self->terrain, self->width, self->height);
 	const auto bounds = [&](Surface* surface) {
-		JglSurface* jgl = jgl_of(surface);
+		JglSurface* jgl = ui::jgl_of(surface);
 		return jgl ? jgl->bounds_rect() : nullptr;
 	};
 	engine::surface_copy_same_rect(&self->terrain, &self->shaded, bounds(shaded));
 	const uint32_t grey = 0x80001ce7u;
 	const auto surface_width = [&] {
-		JglSurface* jgl = jgl_of(shaded);
+		JglSurface* jgl = ui::jgl_of(shaded);
 		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
-		JglSurface* jgl = jgl_of(shaded);
+		JglSurface* jgl = ui::jgl_of(shaded);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	const int32_t w = surface_width();
@@ -141,30 +144,31 @@ void map_view_update(MapView* self) {
 		for (int32_t x = 0; x < self->width; ++x) {
 			civ3::map::minimap_tile(x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
 			Point16* point = &self->points[self->width * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
-			MapViewTile* tile = record(self, tx, ty);
-			prepend_point(tile, point);
+			MapViewTile* tile = ui::record(self, tx, ty);
+			ui::prepend_point(tile, point);
 			tile->dirty = 1;
 		}
-	civ3::ui::map_view_draw_territory(self);
-	civ3::ui::map_view_redraw_tiles(self, 0);
+	self->draw_territory();
+	self->redraw_tiles(0);
 }
 
 // (0x00578a00) Of each tile the screen's player has explored, all or the
 // dirty ones: its pixels presented (present); after one of all, a dirty
 // record (which a city's drawing may set) is cleared.
-void map_view_redraw_tiles(MapView* self, uint8_t all) {
+void civ3::MapView::redraw_tiles(uint8_t all) {
+	MapView* self = this;
 	if (!self->tiles) return;
 	Map* map = &the_map();
 	for (int32_t y = 0; y < map->height; ++y)
 		for (int32_t x = 0; x < map->width; ++x) {
 			if ((x + y) & 1) continue;
-			if (!explored(x, y)) continue;
-			MapViewTile* t = record(self, x, y);
+			if (!ui::explored(x, y)) continue;
+			MapViewTile* t = ui::record(self, x, y);
 			if (all) {
-				present(self, t);
+				ui::present(self, t);
 				if (t->dirty) t->dirty = 0;
 			} else if (t->dirty) {
-				present(self, t);
+				ui::present(self, t);
 			}
 		}
 }
@@ -174,7 +178,8 @@ void map_view_redraw_tiles(MapView* self, uint8_t all) {
 // territory's surface given the owner's colour where a player owns it, else
 // the shaded terrain's pixels; and where the territory's surface is shown,
 // a tile not dirty presented.
-void map_view_refresh(MapView* self, int32_t x, int32_t y, int32_t level) {
+void civ3::MapView::refresh_at(int32_t x, int32_t y, int32_t level) {
+	MapView* self = this;
 	Map* map = &the_map();
 	const int32_t reach = level + level;
 	for (int32_t row = y - reach; row <= y + reach; ++row)
@@ -188,27 +193,28 @@ void map_view_refresh(MapView* self, int32_t x, int32_t y, int32_t level) {
 			if (tx < 0 || tx >= w) continue;
 			Tile* tile = map->tile_at(tx, row);
 			const uint8_t owner = static_cast<uint8_t>(tile->get_territory());
-			MapViewTile* t = record(self, tx, row);
+			MapViewTile* t = ui::record(self, tx, row);
 			if (owner > 0 && owner < 0x20) {
 				const uint32_t colour = civ3::player(owner)->civ_color();
-				map_view_tint_land(self, &self->territory, t, static_cast<int32_t>(colour));
+				self->tint_land(&self->territory, t, static_cast<int32_t>(colour));
 			} else {
-				copy_pixels(t, [&] { return jgl_of(&self->shaded); }, [&] { return jgl_of(&self->territory); });
+				ui::copy_pixels(t, [&] { return ui::jgl_of(&self->shaded); }, [&] { return ui::jgl_of(&self->territory); });
 			}
-			if (!t->dirty && self->shown == &self->territory) present(self, t);
+			if (!t->dirty && self->shown == &self->territory) ui::present(self, t);
 		}
 }
 
 // (0x0057af90) The tile at the view's pixel (x, y), written over the
 // arguments as the original has it: where there is one, the click's sound
 // and the main screen centred on it.
-void map_view_click(MapView* self, int32_t input_x, int32_t input_y) {
+void civ3::MapView::click(int32_t input_x, int32_t input_y) {
+	MapView* self = this;
 
 	int32_t& x = input_x, &y = input_y;
 	if (static_cast<uint32_t>(civ3::map::minimap_tile(x, y, &x, &y, self->width, self->height, nullptr, nullptr)))
 		return;
 	game::play_sound_effect(2);
-	main_screen_center_on(&the_main_screen(), x, y, 0, 0, uint8_t{0});
+	the_main_screen().center_on(x, y, 0, 0, uint8_t{0});
 }
 
 // (0x005780e0) Laid out at (width, height), or, where either is negative,
@@ -223,13 +229,14 @@ void map_view_click(MapView* self, int32_t input_x, int32_t input_y) {
 // destroyed and made anew (new[]'s), each its tile's place and dirty; its
 // pixels a tile; its surfaces made (map_view_make_surfaces), and with
 // `draw` its territory and tiles drawn.
-void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw) {
+void civ3::MapView::lay_out(int32_t width, int32_t height, uint8_t draw) {
+	MapView* self = this;
 	MainGui* gui = &civ3::the_main_gui();
 	auto& box = gui->boxes[0];
 	auto& nav = gui->navigator_rect;
 	const auto from_box = [&] {
 		for (uint32_t k = 0; k < 4; ++k) nav[k] = int32_t{box[k]};
-		rect_deflate(reinterpret_cast<UiRect*>(nav), 0x1a, 0xc);
+		ui::rect_deflate(reinterpret_cast<UiRect*>(nav), 0x1a, 0xc);
 	};
 	self->laid_out = 1;
 	if (width < 0 || height < 0) {
@@ -279,7 +286,7 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	if (MapViewTile* records = self->tiles) {
 		// new[]'s block: the count in the dword before the records.
 		crt::ArrayHeader* const block = reinterpret_cast<crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(tile_array_header));
-		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), static_cast<crt::ArrayHeader*>(block)->count, &map_view_tile_destruct);
+		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), static_cast<crt::ArrayHeader*>(block)->count, &ui::map_view_tile_destruct);
 		crt::operator_delete(block);
 		self->tiles = nullptr;
 	}
@@ -289,21 +296,21 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	if (block) {
 		(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
 		records = reinterpret_cast<MapViewTile*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(tile_array_header)));
-		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTile), count, &map_view_tile_construct, &map_view_tile_destruct);
+		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTile), count, &ui::map_view_tile_construct, &ui::map_view_tile_destruct);
 	}
 	self->tiles = records;
 	for (int32_t y = 0; y < map().height; ++y)
 		for (int32_t x = 0; x < map().width; ++x) {
-			MapViewTile* t = record(self, x, y);
+			MapViewTile* t = ui::record(self, x, y);
 			t->x = static_cast<uint16_t>(x);
 			t->y = static_cast<uint16_t>(y);
 			t->dirty = 1;
 		}
 	self->tile_pixels = self->width / map().width;
-	civ3::ui::map_view_make_surfaces(self);
+	self->make_surfaces();
 	if (!draw) return;
-	civ3::ui::map_view_draw_territory(self);
-	civ3::ui::map_view_redraw_tiles(self, 0);
+	self->draw_territory();
+	self->redraw_tiles(0);
 }
 
 // (0x005784c0) Its four surfaces made at its size (surface_init, 16 bits),
@@ -311,7 +318,8 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 // whose pixels goes halfway to a grey (0x1ce7), that copied to the
 // territory's, the drawn surface cleared, and each of its pixels listed
 // first among its tile's (map_minimap_tile).
-void map_view_make_surfaces(MapView* self) {
+void civ3::MapView::make_surfaces() {
+	MapView* self = this;
 	// Its locals that the original passes on: the pixel's tile and point.
 
 	int32_t ty_storage{};
@@ -320,19 +328,19 @@ void map_view_make_surfaces(MapView* self) {
 	Surface* shaded = &self->shaded, *territory = &self->territory;
 	for (Surface* surface : {&self->terrain, territory, shaded, &self->drawn})
 		engine::surface_init(surface, static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height), 0x10, 1, 0, 0);
-	minimap_draw(&self->terrain, self->width, self->height);
+	ui::minimap_draw(&self->terrain, self->width, self->height);
 	const auto bounds = [&](Surface* surface) {
-		JglSurface* jgl = jgl_of(surface);
+		JglSurface* jgl = ui::jgl_of(surface);
 		return jgl ? jgl->bounds_rect() : nullptr;
 	};
 	engine::surface_copy_same_rect(&self->terrain, &self->shaded, bounds(shaded));
 	const uint32_t grey = 0x80001ce7u;
 	const auto surface_width = [&] {
-		JglSurface* jgl = jgl_of(shaded);
+		JglSurface* jgl = ui::jgl_of(shaded);
 		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
-		JglSurface* jgl = jgl_of(shaded);
+		JglSurface* jgl = ui::jgl_of(shaded);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	const int32_t w = surface_width();
@@ -358,10 +366,12 @@ void map_view_make_surfaces(MapView* self) {
 			civ3::map::minimap_tile(x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
 			Point16* point = &self->points[self->width * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 			MapViewTile* t =
-			    record(self, tx, ty);
-			prepend_point(t, point);
+			    ui::record(self, tx, ty);
+			ui::prepend_point(t, point);
 		}
 }
+
+namespace civ3::ui {
 
 MapViewTile* map_view_tile_construct(MapViewTile* self) {
 	// The vector's allocator, an empty class's byte that nothing reads, is 0
@@ -374,6 +384,8 @@ MapViewTile* map_view_tile_construct(MapViewTile* self) {
 	return self;
 }
 
+} // namespace civ3::ui
+
 // (0x00579120) The city's mark on the tile of `tile` (a record of the view,
 // or none): the tile's place, wrapped (map_wrap_x, map_wrap_y), at its
 // pixel in the view; a square of 2 * r + 1 pixels around it, r a quarter
@@ -381,7 +393,8 @@ MapViewTile* map_view_tile_construct(MapViewTile* self) {
 // sixteenth down from it, white (0xffff, 0x7fff in RGB555) on the
 // territory's surface where inside it; and where the territory is shown,
 // the square copied from it to the drawn surface.
-void map_view_draw_city(MapView* self, MapViewTile* tile) {
+void civ3::MapView::draw_city(MapViewTile* tile) {
+	MapView* self = this;
 	int32_t r = self->tile_pixels >> 2;
 	if (r < 1) r = 1;
 	else if (r > 4) r = 4;
@@ -397,11 +410,11 @@ void map_view_draw_city(MapView* self, MapViewTile* tile) {
 	const int32_t px = x * self->width / map->width, py = y * self->height / (map->height - 1);
 	Surface* territory = &self->territory;
 	const auto surface_width = [&] {
-		JglSurface* jgl = jgl_of(territory);
+		JglSurface* jgl = ui::jgl_of(territory);
 		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
-		JglSurface* jgl = jgl_of(territory);
+		JglSurface* jgl = ui::jgl_of(territory);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	for (int32_t row = (self->tile_pixels >> 4) - r + py; row < self->height; ++row) {
@@ -411,7 +424,7 @@ void map_view_draw_city(MapView* self, MapViewTile* tile) {
 			if (col <= 0 || row <= 0) continue;
 			if (col >= surface_width() || row >= surface_height()) continue;
 			const uint32_t white = 0x80007fffu;
-			JglSurface* jgl = jgl_of(territory);
+			JglSurface* jgl = ui::jgl_of(territory);
 			uint16_t* const at = jgl ? jgl->pixel16(static_cast<uint32_t>(col), static_cast<uint32_t>(row)) : nullptr;
 			(*at) = static_cast<uint16_t>(white);
 		}
@@ -428,11 +441,12 @@ void map_view_draw_city(MapView* self, MapViewTile* tile) {
 // the territory shows. Unlike map_view_draw_city, the loops do not stop at
 // the view's width and height and instead test each pixel against the
 // territory surface's size.
-void replay_mark_city(MapView* self, int32_t tx, int32_t ty) {
+void civ3::MapView::mark_city(int32_t tx, int32_t ty) {
+	MapView* self = this;
 	int32_t r = self->tile_pixels >> 2;
 	if (r < 1) r = 1;
 	else if (r > 4) r = 4;
-	MapViewTile* tile = record(self, tx, ty);
+	MapViewTile* tile = ui::record(self, tx, ty);
 	if (!tile) return;
 	Map* map = &the_map();
 	const int32_t x = map->wrap_x(int32_t{tile->x});
@@ -445,11 +459,11 @@ void replay_mark_city(MapView* self, int32_t tx, int32_t ty) {
 	const int32_t px = x * self->width / map->width, py = y * self->height / (map->height - 1);
 	Surface* territory = &self->territory;
 	const auto surface_width = [&] {
-		JglSurface* jgl = jgl_of(territory);
+		JglSurface* jgl = ui::jgl_of(territory);
 		return jgl ? static_cast<int32_t>(jgl->get_width()) : 0;
 	};
 	const auto surface_height = [&] {
-		JglSurface* jgl = jgl_of(territory);
+		JglSurface* jgl = ui::jgl_of(territory);
 		return jgl ? static_cast<int32_t>(jgl->get_height()) : 0;
 	};
 	for (int32_t row = (self->tile_pixels >> 4) - r + py; row <= (self->tile_pixels >> 4) + py + r; ++row)
@@ -457,7 +471,7 @@ void replay_mark_city(MapView* self, int32_t tx, int32_t ty) {
 			if (col <= 0 || row <= 0) continue;
 			if (col >= surface_width() || row >= surface_height()) continue;
 			const uint32_t white = 0x80007fffu;
-			JglSurface* jgl = jgl_of(territory);
+			JglSurface* jgl = ui::jgl_of(territory);
 			uint16_t* const at = jgl ? jgl->pixel16(static_cast<uint32_t>(col), static_cast<uint32_t>(row)) : nullptr;
 			(*at) = static_cast<uint16_t>(white);
 		}
@@ -469,7 +483,8 @@ void replay_mark_city(MapView* self, int32_t tx, int32_t ty) {
 // (0x00579e20) Of each tile of the map (those of an even x + y), owned by
 // a player (its territory 1 to 31): its pixels on the territory's surface
 // in the owner's colour (map_view_tint_land).
-void map_view_draw_territory(MapView* self) {
+void civ3::MapView::draw_territory() {
+	MapView* self = this;
 	Map* map = &the_map();
 	for (int32_t y = 0; y < map->height; ++y)
 		for (int32_t x = 0; x < map->width; ++x) {
@@ -478,15 +493,20 @@ void map_view_draw_territory(MapView* self) {
 			const uint8_t owner = static_cast<uint8_t>(tile->get_territory());
 			if (owner == 0 || owner >= 0x20) continue;
 			const uint32_t colour = civ3::player(owner)->civ_color();
-			map_view_tint_land(self, &self->territory, record(self, x, y), static_cast<int32_t>(colour));
+			self->tint_land(&self->territory, ui::record(self, x, y), static_cast<int32_t>(colour));
 		}
 }
+
+namespace civ3::ui {
 
 // The debug bits (Game::debug_bits) that a network game clears, and the one
 // that shows everything.
 constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
-bool map_view_draw(MapView* self, Surface* target, UiRect* box, uint32_t flags) {
+} // namespace civ3::ui
+
+bool civ3::MapView::draw(Surface* target, UiRect* box, uint32_t flags) {
+	MapView* self = this;
 	const bool laid_out = (static_cast<uint8_t>(self->laid_out) & 1) != 0;
 	int32_t dx = 0, dy = 0;
 	if (self->aspect > 1) dy = (self->box_height - self->height) / 2;
@@ -503,20 +523,21 @@ bool map_view_draw(MapView* self, Surface* target, UiRect* box, uint32_t flags) 
 		biq::IntVector* list = reinterpret_cast<biq::IntVector*>(&the_main_screen().map_list);
 		for (int32_t* at = list->first; at != list->last; at = (at + 1)) {
 			Point16* place(reinterpret_cast<Point16*>(at));
-			MapViewTile* t = record(self, place->x, place->y);
-			if (t->dirty) present(self, t);
+			MapViewTile* t = ui::record(self, place->x, place->y);
+			if (t->dirty) ui::present(self, t);
 		}
 	}
 	Game* game = &the_game();
-	if (civ3::net::is_multiplayer()) game->debug_bits &= ~network_cleared;
-	const bool whole = (game->debug_bits & reveal_all) == reveal_all || (flags & map_view_draw_whole);
+	if (civ3::net::is_multiplayer()) game->debug_bits &= ~ui::network_cleared;
+	const bool whole = (game->debug_bits & ui::reveal_all) == ui::reveal_all || (flags & ui::map_view_draw_whole);
 	engine::surface_copy_area(whole ? static_cast<Surface*>(self->shown) : &self->drawn, target, 0, 0, static_cast<uint32_t>(self->place[0]), static_cast<uint32_t>(self->place[1]), static_cast<uint32_t>(self->width), static_cast<uint32_t>(self->height));
-	if (!(flags & map_view_no_view_box)) map_view_draw_view_box(self);
+	if (!(flags & ui::map_view_no_view_box)) self->draw_view_box();
 	self->laid_out = 0;
 	return laid_out;
 }
 
-void map_view_draw_view_box(MapView* self) {
+void civ3::MapView::draw_view_box() {
+	MapView* self = this;
 	// Its locals that the original passes on: the box's rectangle (to
 	// surface_draw_frame_rect) and the target's clip, which its jgl surface
 	// copies out and surface_set_clip puts back.
@@ -609,11 +630,12 @@ void map_view_draw_view_box(MapView* self) {
 	engine::surface_set_clip(target, clip);
 }
 
-void navigator_toggle(MapView* self) {
+void civ3::MapView::toggle_navigator() {
+	MapView* self = this;
 	self->shown = self->shown == &self->territory ? &self->terrain : &self->territory;
-	const auto jgl_of_drawn = [&] { return jgl_of(&self->drawn); };
+	const auto jgl_of_drawn = [&] { return ui::jgl_of(&self->drawn); };
 	uint16_t* const to = jgl_of_drawn() ? jgl_of_drawn()->bits16() : nullptr;
-	JglSurface* shown = jgl_of(self->shown);
+	JglSurface* shown = ui::jgl_of(self->shown);
 	uint16_t* const from = shown ? shown->bits16() : nullptr;
 	const uint32_t w = jgl_of_drawn() ? jgl_of_drawn()->get_width() : 0;
 	const uint32_t h = jgl_of_drawn() ? jgl_of_drawn()->get_height() : 0;
@@ -628,6 +650,8 @@ void navigator_toggle(MapView* self) {
 		at += 1;
 	} while (--n);
 }
+
+namespace civ3::ui {
 
 void rect_deflate(UiRect* rect, int32_t dx, int32_t dy) {
 	rect->left += dx;

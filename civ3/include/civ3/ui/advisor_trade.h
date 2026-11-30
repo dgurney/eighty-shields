@@ -40,7 +40,7 @@ struct TradeAdvisor : Advisor {
 	int32_t offset_civs;               // 0x2234
 	int32_t civ_ids[35];               // 0x2238
 	int32_t hover[7];                  // 0x22c4, rows and boxes last explained
-	int32_t unknown_22e0;              // 0x22e0, cleared by trade_reset
+	int32_t unknown_22e0;              // 0x22e0, cleared by TradeAdvisor::advisor_screen_made
 	uint8_t cursor_set;                // 0x22e4
 	uint8_t busy;                      // 0x22e5, opening diplomacy
 	uint8_t pad1[2];
@@ -60,57 +60,47 @@ struct TradeAdvisor : Advisor {
 	            cursor_set, busy, close, received_box, spare_box, unused_box, city_boxes, civ_boxes, tip_rect, regions,
 	            scroll_connected, scroll_civs, scroll_cities)
 
+	void button(int32_t id);
+	// Hover tooltips and Civilopedia clicks for each panel (0x005adb20, 0x005ae060, 0x005ae460, 0x005ae8a0, 0x005aeb80).
+	bool explain_received(int32_t x, int32_t y, bool pressed);
+	bool explain_spare(int32_t x, int32_t y, bool pressed);
+	bool explain_unused(int32_t x, int32_t y, bool pressed);
+	bool explain_city(int32_t x, int32_t y, bool pressed);
+	bool explain_civ(int32_t x, int32_t y, bool pressed);
+	// 0x005ad4c0, 0x005ad5b0
+	int32_t count_routed();
+	int32_t count_no_route();
+	// 0x005ab680
+	void arrange();
+	void draw_heading();
+	void draw_resources();
+	void draw_connected();
+	void draw_unconnected();
+	void draw_civs();
+	void click(int32_t x, int32_t y);
+	void right_click(int32_t x, int32_t y);
+	void draw_received();
+	void draw_spare();
+	void draw_unused();
+	void draw_city_goods(UiRect* box, City* city);
+	void draw_civ(UiRect* box, int32_t other);
+	void move(int32_t x, int32_t y);
+	void scrolled(int32_t which, int32_t position);
+	void double_click(int32_t x, int32_t y);
+	void wheel(int32_t delta, int32_t x, int32_t y);
+	bool more_advice();
+	bool route_advice();
+	bool embargo_advice();
+	bool has_nothing();
+	uint32_t net_resource_amount(int32_t good, int32_t from, int32_t to);
+	void destruct();
+	// The screen made ready for a new game.
+	void reset_for_game();
 };
 
 namespace ui {
 
-void trade_reset(TradeAdvisor* self);
-void trade_button(Window* self, int32_t id);
-
-// Hover tooltips and Civilopedia clicks for each panel (0x005adb20, 0x005ae060, 0x005ae460, 0x005ae8a0, 0x005aeb80).
-bool trade_explain_received(TradeAdvisor* self, int32_t x, int32_t y, bool pressed);
-bool trade_explain_spare(TradeAdvisor* self, int32_t x, int32_t y, bool pressed);
-bool trade_explain_unused(TradeAdvisor* self, int32_t x, int32_t y, bool pressed);
-bool trade_explain_city(TradeAdvisor* self, int32_t x, int32_t y, bool pressed);
-bool trade_explain_civ(TradeAdvisor* self, int32_t x, int32_t y, bool pressed);
-
-// 0x005ad4c0, 0x005ad5b0
-int32_t trade_count_routed(TradeAdvisor* self);
-int32_t trade_count_no_route(TradeAdvisor* self);
-// 0x005ab680
-void trade_arrange(TradeAdvisor* self);
-
-void trade_paint(TradeAdvisor* self);
-void trade_draw_heading(TradeAdvisor* self);
-void trade_draw_resources(TradeAdvisor* self);
-void trade_draw_connected(TradeAdvisor* self);
-void trade_draw_unconnected(TradeAdvisor* self);
-void trade_draw_civs(TradeAdvisor* self);
-
-void trade_click(Advisor* self, int32_t x, int32_t y);
-void trade_right_click(TradeAdvisor* self, int32_t x, int32_t y);
-
-void trade_draw_received(TradeAdvisor* self);
-void trade_draw_spare(TradeAdvisor* self);
-void trade_draw_unused(TradeAdvisor* self);
-void trade_draw_city_goods(TradeAdvisor* self, UiRect* box, City* city);
-void trade_draw_civ(TradeAdvisor* self, UiRect* box, int32_t other);
-
-void trade_move(TradeAdvisor* self, int32_t x, int32_t y);
-void trade_scrolled(TradeAdvisor* self, int32_t which, int32_t position);
-void trade_double_click(TradeAdvisor* self, int32_t x, int32_t y);
-void trade_wheel(TradeAdvisor* self, int32_t delta, int32_t x, int32_t y);
-uint8_t trade_busy(TradeAdvisor* self);
-
-bool trade_advisor_more_advice(TradeAdvisor* self);
-bool trade_advisor_route_advice(TradeAdvisor* self);
-bool trade_advisor_embargo_advice(TradeAdvisor* self);
-bool trade_advisor_has_nothing(TradeAdvisor* self);
-uint32_t trade_net_resource_amount(TradeAdvisor* self, int32_t good, int32_t from, int32_t to);
 TradeAdvisor* trade_construct(TradeAdvisor* self);
-void trade_destruct(Form* self);
-Form* trade_delete(Form* self, uint32_t flags);
-Form* trade_delete_from_surface(Surface* surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

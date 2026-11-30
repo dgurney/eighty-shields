@@ -374,7 +374,7 @@ struct Scenario : ScenarioBase {
 	// civilizations kept to them (0x00599ef0, a new game's).
 	void set_up_leaders();
 	// The game's run (0x004c9170), WinMain's once the engine is up: the screen's
-	// size kept, the start-up (scenario_start_up) and, unless it failed, the
+	// size kept, the start-up (Scenario::start_up) and, unless it failed, the
 	// game's loop from `quick_start`; then the interface's art and texts freed,
 	// the main screen's scroll speed saved, the map emptied and the explosions'
 	// palette freed.

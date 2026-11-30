@@ -317,7 +317,7 @@ uint32_t civ3::engine::process_text_snippet(const char* in, char* out) {
 			} else {
 				SnippetChoice* choice = &text_param_choices()[index];
 				ContextMenu* popup(choice->menu);
-				const int32_t row = ui::context_menu_find(popup, choice->id);
+				const int32_t row = popup->find(choice->id);
 				if (row < ContextMenu::capacity) chosen = reinterpret_cast<const char*>(popup->items[row].text);
 			}
 			append(output, chosen);

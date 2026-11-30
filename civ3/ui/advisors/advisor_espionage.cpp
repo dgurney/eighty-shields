@@ -105,7 +105,7 @@ void show_cities_bar(EspionageState* self) {
 	ScrollBar* bar = &self->bars[1];
 	if (self->city_count > 0xd) {
 		self->first_shown[1] = 0;
-		scroll_bar_set_range(bar, 0, self->city_count - 0xd);
+		bar->set_range(0, self->city_count - 0xd);
 		static_cast<::civ3::Window*>(bar)->open(0);
 	} else {
 		static_cast<::civ3::Window*>(bar)->close();
@@ -116,10 +116,10 @@ void show_cities_bar(EspionageState* self) {
 void reopen(EspionageState* self, int32_t row) {
 	if (civ3::net::is_multiplayer() && the_mp_object().paused) {
 		char* const text = civ3::labels::get(0x80);
-		civ3::ui::message_log_add(&civ3::the_main_gui(), text, -1, -1);
+		civ3::the_main_gui().log_add(text, -1, -1);
 		return;
 	}
-	espionage_screen_setup(self, row);
+	self->setup(row);
 	window_open(static_cast<Window*>(self), 0u);
 	self->ok_button.open(0);
 	self->close_button.open(0);
@@ -143,9 +143,10 @@ bool over_missions(int32_t x, int32_t y, int32_t x0, int32_t y0) {
 
 } // namespace
 
-void espionage_screen_open(EspionageState* self, int32_t row) { reopen(self, row); }
+void EspionageState::open_on(int32_t row) { reopen(this, row); }
 
-void espionage_screen_setup(EspionageState* self, int32_t row) {
+void EspionageState::setup(int32_t row) {
+	EspionageState* self = this;
 	// The surface and the screen's rectangle, where the original's frame has
 	// them; the calls go below it.
 
@@ -198,9 +199,9 @@ void espionage_screen_setup(EspionageState* self, int32_t row) {
 	self->restart = 0;
 	civ3::engine::form_clear(static_cast<Form*>(self), 0x80000000);
 	const auto make_button = [&](Button* button, int32_t id, int32_t x, Sprite (&sprites)[3], uint32_t tooltip) {
-		button_create(button, static_cast<const char*>(nullptr), id, x, y0 + 0x2da, sprites[0].width, sprites[0].height, self, 0u);
+		button->create_button(static_cast<const char*>(nullptr), id, x, y0 + 0x2da, sprites[0].width, sprites[0].height, self, 0u);
 		for (uint32_t k = 0; k < 3; ++k) button->images[k] = &sprites[k];
-		button_set_tooltip(button, static_cast<const char*>(civ3::labels::get(tooltip)));
+		button->set_tooltip(static_cast<const char*>(civ3::labels::get(tooltip)));
 		button->unknown_630 = 0;
 		static_cast<::civ3::Window*>(button)->close();
 	};
@@ -236,21 +237,22 @@ for (int32_t p = 0; p < 32; ++p) {
 	self->city_count = 0;
 	civ3::ui::scroll_bar_defaults_large();
 	self->first_shown[1] = 0;
-	civ3::ui::scroll_bar_create(&self->bars[1], x0 + 0x3d1, y0 + 0x6a, 0x14, 0x138, static_cast<Window*>(self), 1, 0);
+	self->bars[1].create(x0 + 0x3d1, y0 + 0x6a, 0x14, 0x138, static_cast<Window*>(self), 1, 0);
 	if (count) count_cities(self);
 	show_cities_bar(self);
 	if (count > 10) {
 		const int32_t last = count - 10;
 		self->first_shown[0] = row == -1 ? 0 : last < row ? last : row;
 		ScrollBar* bar = &self->bars[0];
-		civ3::ui::scroll_bar_create(bar, x0 + 0xe, y0 + 0x5f, 0x14, 0x24e, static_cast<Window*>(self), 0, 0);
-		scroll_bar_set_range(bar, 0, count - 10);
-		scroll_bar_set_position(bar, self->first_shown[0]);
+		bar->create(x0 + 0xe, y0 + 0x5f, 0x14, 0x24e, static_cast<Window*>(self), 0, 0);
+		bar->set_range(0, count - 10);
+		bar->set_position(self->first_shown[0]);
 	}
 	civ3::engine::surface_destruct(surface);
 }
 
-int32_t espionage_screen_city_state(EspionageState* self, City* city, int32_t row) {
+int32_t EspionageState::city_state(City* city, int32_t row) {
+	EspionageState* self = this;
 	const int32_t mission = self->mission;
 	if (mission == -1) return 3;
 	Player* civ = player(self->civs[self->selected]);
@@ -261,7 +263,8 @@ int32_t espionage_screen_city_state(EspionageState* self, City* city, int32_t ro
 	return city->id != self->target ? 0 : 2;
 }
 
-void espionage_screen_draw(EspionageState* self) {
+void EspionageState::paint() {
+	EspionageState* self = this;
 	const int32_t chosen = self->chosen;
 	if (chosen > 0 && !civ3::game::player_in_game(civ3::player(chosen)->id)) {
 		static_cast<Window*>(self)->close();
@@ -379,7 +382,7 @@ void espionage_screen_draw(EspionageState* self) {
 			continue;
 		}
 		const uint32_t civ = static_cast<uint32_t>(screen->civs[k]);
-		const int32_t link = civilopedia_link(pedia, player(civ)->race, 0xc);
+		const int32_t link = pedia->linked_entry(player(civ)->race, 0xc);
 		CivilopediaEntry* entry = pedia->entry(link);
 		entry->draw_icon(x + 6, y + 6, self);
 		text_at(font(0x10), entry->name.ptr(), x + 0x3a, y + 0x12);
@@ -462,7 +465,7 @@ void espionage_screen_draw(EspionageState* self) {
 			if (city_known(city) && shown++ >= screen->first_shown[1]) break;
 		}
 		screen->row_cities[row] = id;
-		const int32_t state = espionage_screen_city_state(self, city, row);
+		const int32_t state = self->city_state(city, row);
 		draw_sprite(&screen->city_sprites[state], x, y);
 		if (state != 3) draw_keyed(&screen->city_sprites[0], x, y, row + 0x29);
 		DrawingFont* with = font(0xe);
@@ -516,7 +519,8 @@ void espionage_screen_draw(EspionageState* self) {
 	last_button(levels_x + 0x82, 0x3c, 0x378);
 }
 
-void espionage_screen_close(EspionageState* self) {
+void EspionageState::close_screen() {
+	EspionageState* self = this;
 	const bool shown = civ3::engine::window_shown(static_cast<civ3::Window*>(self)) != 0;
 	window_close(static_cast<Window*>(self));
 	self->bars[0].close();
@@ -542,13 +546,15 @@ void espionage_screen_close(EspionageState* self) {
 	civ3::engine::form_reset(static_cast<civ3::Form*>(self));
 }
 
-void espionage_screen_on_button(EspionageState* self, int32_t id) {
+void EspionageState::on_button(int32_t id) {
+	EspionageState* self = this;
 	if (id != -1 && id != 0) return;
 	self->open = 0;
 	static_cast<::civ3::Window*>(self)->close();
 }
 
-int32_t espionage_screen_on_key(EspionageState* self, int32_t, int32_t key) {
+int32_t EspionageState::on_key(int32_t, int32_t key) {
+	EspionageState* self = this;
 	if (key == 0xd || key == 0x1b) {
 		self->open = 0;
 		static_cast<::civ3::Window*>(self)->close();
@@ -556,12 +562,14 @@ int32_t espionage_screen_on_key(EspionageState* self, int32_t, int32_t key) {
 	return 1;
 }
 
-void espionage_screen_scrolled(EspionageState* self, int32_t bar, int32_t position) {
+void EspionageState::scrolled(int32_t bar, int32_t position) {
+	EspionageState* self = this;
 	self->first_shown[bar] = position;
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
-void espionage_screen_on_wheel(EspionageState* self, int32_t delta, int32_t x, int32_t y) {
+void EspionageState::on_wheel(int32_t delta, int32_t x, int32_t y) {
+	EspionageState* self = this;
 	uint32_t bar;
 	if (x >= 0 && x <= 0x184 && y <= 0x2c8 && y >= 0x3e) {
 		bar = 0;
@@ -584,11 +592,12 @@ void espionage_screen_on_wheel(EspionageState* self, int32_t delta, int32_t x, i
 		++position;
 	}
 	first = position;
-	scroll_bar_set_position(&self->bars[static_cast<int32_t>(bar)], position);
+	self->bars[static_cast<int32_t>(bar)].set_position(position);
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
-void espionage_screen_on_move(EspionageState* self, int32_t x, int32_t y) {
+void EspionageState::on_move(int32_t x, int32_t y) {
+	EspionageState* self = this;
 	const int32_t before = self->hover;
 	const int32_t x0 = left_of(self), y0 = top_of(self);
 	hover_at(self, x, y);
@@ -606,21 +615,23 @@ void espionage_screen_on_move(EspionageState* self, int32_t x, int32_t y) {
 	if (before != now) static_cast<Window*>(self)->refresh();
 }
 
-void espionage_screen_on_right(EspionageState* self, int32_t x, int32_t y) {
+void EspionageState::on_right(int32_t x, int32_t y) {
+	EspionageState* self = this;
 	const int32_t x0 = left_of(self), y0 = top_of(self);
 	hover_at(self, x, y);
 	Civilopedia* pedia = &the_civilopedia();
 	if (over_missions(x, y, x0, y0)) {
-		const auto entry = civ3::ui::civilopedia_find_key(pedia, ::source_literals::str_gcon_espionage_missions.ptr());
-		civilopedia_show_entry(pedia, entry, static_cast<uint8_t>(1));
+		const auto entry = pedia->find_key(::source_literals::str_gcon_espionage_missions.ptr());
+		pedia->show_entry(entry, static_cast<uint8_t>(1));
 	}
 	const int32_t hover = self->hover;
 	if (hover == -1 || hover >= 0x20) return;
 	const int32_t race = player(self->civs[hover])->race;
-	civilopedia_show_entry(pedia, civilopedia_link(pedia, race, 0xc), static_cast<uint8_t>(1));
+	pedia->show_entry(pedia->linked_entry(race, 0xc), static_cast<uint8_t>(1));
 }
 
-void espionage_screen_on_left(EspionageState* self, int32_t x, int32_t y) {
+void EspionageState::on_left(int32_t x, int32_t y) {
+	EspionageState* self = this;
 	// The mission's choice, where the original's frame has it; the calls go
 	// below it.
 	EspionageChoice choice_storage{};
@@ -722,8 +733,8 @@ civ3::ui::EspionageState* civ3::ui::espionage_screen_construct(EspionageState* a
 	screen->open = 0;
 	return a;
 }
-uint32_t civ3::ui::espionage_screen_destruct(EspionageState* a) {
-	EspionageState* screen = a;
+uint32_t civ3::ui::EspionageState::destruct() {
+	EspionageState* screen = this;
 	new (screen) civ3::ui::EspionageState;
 	civ3::engine::surface_destruct(&screen->hit_surface);
 	civ3::crt::eh_vector_destructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), &civ3::ui::scroll_bar_destruct);
@@ -740,15 +751,17 @@ uint32_t civ3::ui::espionage_screen_destruct(EspionageState* a) {
 	return civ3::engine::form_destruct(screen);
 }
 // The deleting destructor (the vtable's slot 0).
-civ3::ui::EspionageState* civ3::ui::espionage_screen_delete(EspionageState* self, uint32_t flags) {
-	civ3::ui::espionage_screen_destruct(self);
+void civ3::ui::EspionageState::delete_instance(uint32_t a0) {
+	EspionageState* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
-	return self;
 }
 // The same from the second base's vtable (0x66c5cc, slot 0xc).
-civ3::ui::EspionageState* civ3::ui::espionage_screen_base_delete(Surface* surface, uint32_t flags) {
+void civ3::ui::EspionageState::delete_owned(uint32_t a0) {
+	Surface* surface = static_cast<civ3::Surface*>(this);
+	uint32_t flags = a0;
 	EspionageState* self = static_cast<EspionageState*>(Form::from_surface(surface));
-	civ3::ui::espionage_screen_destruct(self);
+	self->destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
-	return self;
 }

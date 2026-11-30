@@ -25,18 +25,23 @@ void drop_list_form_destruct(Form* form) {
 	list_box_destruct(list_box_form(form));
 }
 
-void drop_list_destruct(DropList* self) {
+} // namespace civ3::ui
+
+void civ3::DropList::destruct() {
+	DropList* self = this;
 	Form* form = self->fixed_form();
-	drop_list_form_destruct(form);
-	list_part_destruct(self->fixed_part());
+	ui::drop_list_form_destruct(form);
+	ui::list_part_destruct(self->fixed_part());
 	engine::form_destruct(form);
 }
+
+namespace civ3::ui {
 
 namespace {
 
 DropList* delete_drop_list(Form* form, uint32_t flags) {
 	DropList* self = drop_list_of(form);
-	drop_list_destruct(self);
+	self->destruct();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
@@ -72,11 +77,11 @@ DropList* drop_list_part_delete(ListBoxBase* part, uint32_t flags) {
 }
 
 ScrollBar* drop_list_slot_18(Form* form) {
-	return control_parent_slot_20(list_box_form(form));
+	return static_cast<civ3::Control*>(list_box_form(form))->parent_slot_20();
 }
 
 uint32_t drop_list_slot_1c(Form* form, uint32_t value) {
-	return control_parent_slot_24(list_box_form(form), value);
+	return static_cast<civ3::Control*>(list_box_form(form))->parent_slot_24(value);
 }
 
 uint32_t drop_list_slot_58(Form* form) {

@@ -42,21 +42,23 @@ struct WonderSplash : Form {
 	UiRect movie;               // 0x1b5c
 	CIV3_FIELDS(background, picture, eye, text, building, fade_started, faded, fade, city_cursor_set,
 	            choices, eye_button, close_button, city, movie)
+
+	// The splash of wonder `building` built in `city`, on the splash's window
+	// `self`.
+	void play(int32_t building, City* city);
+	// The splash's key, button, idle, pointer's move and click (its vtable's
+	// slots 0x8c, 0xd4, 0x118, 0x6c, 0x74 and 0x80).
+	int32_t on_key(uint32_t modifiers, int32_t key);
+	void button(int32_t id);
+	int32_t idle();
+	void move(int32_t x, int32_t y);
+	void click(int32_t x, int32_t y);
+	// 0x005cfec0
+	uint32_t destruct();
 };
 
 } // namespace civ3
 
 namespace civ3::ui {
-
-// The splash of wonder `building` built in `city`, on the splash's window
-// `self`.
-void wonder_movie_play(WonderSplash* self, int32_t building, City* city);
-// The splash's key, button, idle, pointer's move and click (its vtable's
-// slots 0x8c, 0xd4, 0x118, 0x6c, 0x74 and 0x80).
-int32_t wonder_movie_key(WonderSplash* self, uint32_t modifiers, int32_t key);
-void wonder_movie_button(WonderSplash* self, int32_t id);
-int32_t wonder_movie_idle(WonderSplash* self);
-void wonder_movie_mouse_move(WonderSplash* self, int32_t x, int32_t y);
-void wonder_movie_click(WonderSplash* self, int32_t x, int32_t y);
 
 } // namespace civ3::ui

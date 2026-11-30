@@ -9,20 +9,6 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/word.h"
 
-namespace civ3::ui {
-bool edit_field_caret_fits(TextField* field);
-int32_t edit_field_hit(TextField* field, int32_t x, int32_t y, const char** lines, int32_t line_count);
-int32_t edit_field_character(TextField* field, int32_t character, uint32_t key);
-int32_t edit_field_key(TextField* field, uint32_t key);
-void edit_field_press(TextField* field, int32_t x, int32_t y);
-void edit_field_release(TextField* field, int32_t x, int32_t y);
-void edit_field_mouse_move(TextField* field, int32_t x, int32_t y);
-void edit_field_wrap(TextField* field, const char** lines, int32_t* count);
-void edit_field_caret_point(TextField* field, const char** lines, int32_t count,
-	int32_t offset, int32_t* x, int32_t* y);
-void edit_field_paint(TextField* field);
-int32_t text_field_line_at(TextField* field, int32_t offset, const char** lines, int32_t count);
-} // namespace civ3::ui
 
 namespace civ3::edit_field {
 
@@ -84,20 +70,9 @@ inline bool masked(TextField* f) { return f->flags & TextField::masked; }
 
 namespace civ3::ui {
 
-civ3::Word text_field_set_limit(TextField* f, uint32_t limit);
-
 // The caret's timer's callback, its word the field.
 uint32_t text_field_blink(Word field);
 civ3::TextField* text_field_construct(civ3::TextField* f);
-uint32_t text_field_destroy(civ3::TextField* f);
-uint32_t edit_field_focus_next(civ3::TextField* f);
-uint32_t text_field_destruct(civ3::TextField* self);
-uint32_t text_field_redraw_2(TextField* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
-uint32_t text_field_create(civ3::TextField* f, uint32_t x, uint32_t y, int32_t width, uint32_t height, civ3::Window* parent, uint32_t tab_out);
 
-void edit_field_set_focus(TextField* field, uint32_t has_focus);
-bool edit_field_focused(TextField* field);
-TextField* edit_field_delete(TextField* field, uint32_t flags);
-TextField* edit_field_surface_delete(Surface* surface, uint32_t flags);
 
 } // namespace civ3::ui

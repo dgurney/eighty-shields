@@ -76,7 +76,7 @@ void show_rank_view() {
 	construct_array<&flc_construct, &flc_destruct>(view->flcs);
 	construct_array<&flc_player_construct, &flc_player_destruct>(view->players);
 	new (view) civ3::RankView;
-	civ3::ui::rank_view_show(view);
+	view->show();
 	destruct_array<&flc_player_destruct>(view->players);
 	destruct_array<&flc_destruct>(view->flcs);
 	destruct_array<&sprite_destruct>(view->bulbs);
@@ -106,8 +106,8 @@ void add_campaign_win(Game* game) {
 	if (!record->add(campaign, name.ptr(), race, score, int32_t{civ3::player(screen)->difficulty}, int32_t{game->end_kind}, race))
 		return;
 	if (record->all_won())
-		civ3::ui::main_screen_victory_movie(&civ3::the_main_screen(), 0);
-	civ3::hall_of_fame::screen_show(&civ3::the_campaign_screen(), 0);
+		civ3::the_main_screen().victory_movie(0);
+	civ3::the_campaign_screen().show(0);
 }
 
 bool in_close_box(civ3::VictoryScreen* self, civ3::UiRect* rect, int32_t x, int32_t y) {
@@ -134,17 +134,17 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	for (civ3::Sprite* sprite : {&screen->loved, &screen->bubble_bottom, &screen->bubble_middle, &screen->bubble_top})
 		civ3::engine::sprite_construct(sprite);
 	new (screen) civ3::VictoryScreen;
-	civ3::ui::victory_screen_show(screen, kind, winner);
-	civ3::ui::replay_screen_show(&the_replay_screen());
-	civ3::ui::demographics_show(&the_demographics());
-	civ3::ui::victory_status_show(&the_victory_status());
+	screen->show(kind, winner);
+	the_replay_screen().show();
+	the_demographics().show();
+	the_victory_status().show();
 	if (!civ3::the_scenario().game_setup.unknown_1a72) show_rank_view();
 
 	if (!civ3::the_game().has_setup_kind(setup_own_rules)) {
 		const bool won = game->winner == screen_player() && game->end_kind != Game::end_retirement;
 		civ3::HallOfFame* hall = &the_hall_of_fame();
 		civ3::hall_of_fame::scores_write(hall, int32_t{game->end_kind}, int32_t{won});
-		civ3::hall_of_fame::hall_show(hall);
+		hall->show();
 	}
 	add_campaign_win(game);
 	if (civ3::the_new_game().preferences & prefs_fade_music) {
@@ -155,7 +155,10 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	destruct_victory_screen(screen);
 }
 
-void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y) {
+} // namespace civ3::ui
+
+void civ3::VictoryScreen::move(int32_t x, int32_t y) {
+	VictoryScreen* self = this;
 	UiRect ui_rect_storage{};
 	if (in_close_box(self, &ui_rect_storage, x, y)) {
 		if (self->hovered == VictoryScreen::close_box) return;
@@ -168,14 +171,16 @@ void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y) {
 	self->refresh();
 }
 
-void victory_screen_click(VictoryScreen* self, int32_t x, int32_t y) {
+void civ3::VictoryScreen::click(int32_t x, int32_t y) {
+	VictoryScreen* self = this;
 	UiRect ui_rect_storage{};
 	if (!in_close_box(self, &ui_rect_storage, x, y)) return;
 	civ3::game::play_sound_effect(1);
 	self->done = 1;
 }
 
-int32_t victory_screen_key_down(VictoryScreen* self, uint32_t, uint32_t key) {
+int32_t civ3::VictoryScreen::on_key(uint32_t, uint32_t key) {
+	VictoryScreen* self = this;
 	if (key == 0xd) {
 		self->next_change = platform::timer::milliseconds();
 	} else if (key == 0x1b) {
@@ -185,16 +190,19 @@ int32_t victory_screen_key_down(VictoryScreen* self, uint32_t, uint32_t key) {
 	return 0;
 }
 
-void victory_screen_destruct(VictoryScreen* self) {
+void civ3::VictoryScreen::destruct() {
+	VictoryScreen* self = this;
 	destruct_victory_screen(self);
 }
-VictoryScreen* victory_screen_delete(VictoryScreen* self, uint32_t flags) {
-	victory_screen_destruct(self);
+
+void civ3::VictoryScreen::delete_instance(uint32_t a0) {
+	VictoryScreen* self = this;
+	uint32_t flags = a0;
+	destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
-VictoryScreen* victory_screen_part_delete(Surface* surface, uint32_t flags) {
-	return victory_screen_delete(static_cast<VictoryScreen*>(Form::from_surface(surface)), flags);
+void civ3::VictoryScreen::delete_owned(uint32_t a0) {
+	civ3::Surface* surface = static_cast<civ3::Surface*>(this);
+	static_cast<VictoryScreen*>(Form::from_surface(surface))->VictoryScreen::delete_instance(a0);
 }
 
-} // namespace civ3::ui

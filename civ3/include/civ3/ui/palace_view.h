@@ -55,6 +55,50 @@ struct PalaceView : Form {
 	static constexpr uint32_t sprite_size = sizeof(Sprite);
 	static constexpr uint32_t styles = 5;
 	static constexpr int32_t close_id = 5;
+
+	// (0x0057c8a0) The view of `palace`, shown and run: the right-click menu
+	// dismissed first in a network game, the screen player's culture group's
+	// style the first time, the view loaded (load) and, where it
+	// loaded, its parts to choose drawn and the view opened and run; then a key
+	// that closed it posted on to the game's window.
+	void show(Palace* palace);
+	// (0x0057b540) The style none, so that the next showing takes the screen
+	// player's.
+	void reset_style();
+	// (0x0057b550) Its surface of the parts to choose made at the screen's size
+	// and filled with 0xff, its window the screen's size, its picture
+	// (art\PalaceView\bkgr.pcx) read, and of each style from Text\PalaceView.txt
+	// its parts' sprites (PVFNAME_), the places each needs built first
+	// (PVRULES_, a string of 0 and 1 a part) and its button's three pictures
+	// (PVICONS_); then the parts' places (PV_SPRITE_XLOCS and _YLOCS) and its
+	// close button at the picture's top right. 0, or 1 where its window, a
+	// section, a picture or a line is missing or wrong, which leaves what was
+	// read so far.
+	int32_t load();
+	// (0x0057bff0) What the load made let go of, and the form reset.
+	void unload();
+	// (0x0057ca80, its slot 0x6c) The pointer at (x, y): the part to choose
+	// under it, its sound where it may be built and the view repainted, where it
+	// changed.
+	void hover_at(int32_t x, int32_t y);
+	// (0x0057c990, its slot 0x74) A click at (x, y): on the part under the
+	// mouse, with levels to build, a level built there in the style shown (and
+	// told the other players in a network game); its parts to choose drawn anew
+	// and the view repainted.
+	void click(int32_t x, int32_t y);
+	// (0x0057c7c0, its slot 0x8c) A key: Return and Escape close it, as do F1 to
+	// F8, F10 and F11, which it keeps to post on as it closes; 1.
+	uint32_t on_key(int32_t character, int32_t key);
+	// (0x0057c750, its slot 0xd4) A button: the close button's sound and the
+	// view unloaded and closed; a style's, its sound and the style shown, with
+	// its parts to choose drawn and the view repainted where it has levels to
+	// build.
+	void command(int32_t id);
+	uint32_t destruct();
+	// The palace's view (0x0057b4d0): its rows cleared, each palace reset as
+	// palace_reset does, and the view's reset (0x3410 to -1) with the dword
+	// after it.
+	void init();
 };
 
 // The network's message of a player's palace (mp_send_palace's, of kind
@@ -82,65 +126,15 @@ static_assert(sizeof(PalaceMessage) == 0xc4);
 
 namespace civ3::ui {
 
-// (0x0057c8a0) The view of `palace`, shown and run: the right-click menu
-// dismissed first in a network game, the screen player's culture group's
-// style the first time, the view loaded (palace_view_load) and, where it
-// loaded, its parts to choose drawn and the view opened and run; then a key
-// that closed it posted on to the game's window.
-void palace_view_show(PalaceView* self, Palace* palace);
-// (0x0057b540) The style none, so that the next showing takes the screen
-// player's.
-void palace_view_reset(PalaceView* self);
-// (0x0057b550) Its surface of the parts to choose made at the screen's size
-// and filled with 0xff, its window the screen's size, its picture
-// (art\PalaceView\bkgr.pcx) read, and of each style from Text\PalaceView.txt
-// its parts' sprites (PVFNAME_), the places each needs built first
-// (PVRULES_, a string of 0 and 1 a part) and its button's three pictures
-// (PVICONS_); then the parts' places (PV_SPRITE_XLOCS and _YLOCS) and its
-// close button at the picture's top right. 0, or 1 where its window, a
-// section, a picture or a line is missing or wrong, which leaves what was
-// read so far.
-int32_t palace_view_load(PalaceView* self);
-// (0x0057bff0) What the load made let go of, and the form reset.
-void palace_view_unload(PalaceView* self);
-// (0x0057c0d0, its slot 0x58) Its paint: unless it loaded, closed; else the
-// picture centred on the screen, the parts built at their places in their
-// styles, the part under the mouse shaded over its place where it may be
-// built, the close button made; with levels to build and places left, the
-// styles' buttons made (the style shown's pictured as pressed) and the first
-// time for the screen player PALACE_INSTRUCTIONS on a game popup on the
-// frame; else the styles' buttons closed.
-void palace_view_paint(PalaceView* self);
-// (0x0057ca80, its slot 0x6c) The pointer at (x, y): the part to choose
-// under it, its sound where it may be built and the view repainted, where it
-// changed.
-void palace_view_hover(PalaceView* self, int32_t x, int32_t y);
-// (0x0057c990, its slot 0x74) A click at (x, y): on the part under the
-// mouse, with levels to build, a level built there in the style shown (and
-// told the other players in a network game); its parts to choose drawn anew
-// and the view repainted.
-void palace_view_click(PalaceView* self, int32_t x, int32_t y);
-// (0x0057c7c0, its slot 0x8c) A key: Return and Escape close it, as do F1 to
-// F8, F10 and F11, which it keeps to post on as it closes; 1.
-uint32_t palace_view_key(PalaceView* self, int32_t character, int32_t key);
-// (0x0057c750, its slot 0xd4) A button: the close button's sound and the
-// view unloaded and closed; a style's, its sound and the style shown, with
-// its parts to choose drawn and the view repainted where it has levels to
-// build.
-void palace_view_command(PalaceView* self, int32_t id);
 // (0x00475830) The network object's message of a player's palace
-// (palace_view_click's level built), to all, where the connection is up.
+// (PalaceView::click's level built), to all, where the connection is up.
 void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const int32_t* parts, int32_t levels_offered, int32_t levels_built, uint32_t built);
 
 } // namespace civ3::ui
 
 namespace civ3::ui {
 
-PalaceView* palace_view_delete(PalaceView* self, uint32_t flags);
-PalaceView* palace_view_delete_from_surface(Surface* surface, uint32_t flags);
-
 civ3::PalaceView* palace_view_construct(civ3::PalaceView* self);
-uint32_t palace_view_destruct(civ3::PalaceView* self);
 uint32_t palace_view_destroy();
 
 } // namespace civ3::ui

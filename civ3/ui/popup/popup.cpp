@@ -75,10 +75,10 @@ constexpr uint32_t white = 0x80007FFFu;
 // The name list's cursor before its first node (the last), and its next
 // node's name, or none past the list's end.
 // Both from `depth` below the entry esp.
-void list_seek_last(NameList* list) { name_list_seek(list, -1); }
+void list_seek_last(NameList* list) { list->seek(-1); }
 char* list_next_name(NameList* l) {
-	name_list_next(l);
-	return l->cursor ? name_list_cursor_name(l) : nullptr;
+	l->next();
+	return l->cursor ? l->cursor_name() : nullptr;
 }
 
 // The text of an OK or Cancel button: the popup's own, made from the label
@@ -116,11 +116,11 @@ void style_button(Popup* self, Button* b, Sprite** pictures) {
 	static_cast<::civ3::Window*>(b)->refresh();
 	Control* control = b;
 	const auto style = [&]<auto SetStyle>(uint32_t k) {
-		SetStyle(control, self->button_text_colors[static_cast<int32_t>(k)], static_cast<uint32_t>(self->button_shadow_colors[static_cast<int32_t>(k)]), self->button_shadow_dx[static_cast<int32_t>(k)], self->button_shadow_dy[static_cast<int32_t>(k)]);
+		(control->*SetStyle)(self->button_text_colors[static_cast<int32_t>(k)], static_cast<uint32_t>(self->button_shadow_colors[static_cast<int32_t>(k)]), self->button_shadow_dx[static_cast<int32_t>(k)], self->button_shadow_dy[static_cast<int32_t>(k)]);
 	};
-	style.operator()<button_set_text_style0>(0);
-	style.operator()<button_set_text_style1>(1);
-	style.operator()<button_set_text_style2>(2);
+	style.operator()<&Control::set_text_style0>(0);
+	style.operator()<&Control::set_text_style1>(1);
+	style.operator()<&Control::set_text_style2>(2);
 	control->setting_5fc = self->button_setting_5fc;
 	control->setting_600 = self->button_settings[0];
 	control->setting_604 = self->button_settings[1];
@@ -133,19 +133,25 @@ void style_button(Popup* self, Button* b, Sprite** pictures) {
 
 Popup* get_popup_form() { return static_cast<Popup*>(&the_popup_form()); }
 
-void popup_drop_picture(Popup* popup, Sprite* picture) {
+} // namespace civ3::ui
+
+void civ3::Popup::drop_picture(Sprite* picture) {
+	Popup* popup = this;
 	if (popup->unknown_13d8 == picture) popup->unknown_13d8 = nullptr;
 }
 
-int32_t popup_set_text_key(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags) {
+int32_t civ3::Popup::set_text_key(const char* script, const char* key, int32_t a, const char* b, uint32_t flags) {
+	Popup* self = this;
 	return self->read_script(script, key, a, b, flags, static_cast<Window*>(nullptr));
 }
 
-int32_t popup_form_set_text(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6) {
+int32_t civ3::Popup::form_set_text(const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6) {
+	Popup* self = this;
 	return self->read_script(script, key, a, b, flags, c6);
 }
 
-int32_t popup_add_text(Popup* self, const char* text, bool first) {
+int32_t civ3::Popup::add_text(const char* text, bool first) {
+	Popup* self = this;
 	if (!text) return 3;
 	// The prefix of its alignment: "^" alone is 3, "^" and another byte 1,
 	// "^^" 2 (the byte after it skipped too if it is a third "^").
@@ -167,21 +173,22 @@ int32_t popup_add_text(Popup* self, const char* text, bool first) {
 	NameList* texts = &self->texts;
 	uint32_t added;
 	if (first) {
-		added = name_list_add_first(texts, static_cast<const char*>(t), 0, align, 0);
+		added = texts->add_first(static_cast<const char*>(t), 0, align, 0);
 	} else {
 		texts->name = reinterpret_cast<int8_t*>(const_cast<char*>(t));
 		texts->unknown_20 = align;
 		texts->tag = 0;
-		added = name_list_add(texts, 0);
+		added = texts->add(0);
 	}
 	return added ? 1 : 0;
 }
 
-int32_t popup_add_choice(PopupChoices* choices, const char* text, int32_t value) {
+int32_t civ3::PopupChoices::add_choice(const char* text, int32_t value) {
+	PopupChoices* choices = this;
 	PopupChoices* storage = static_cast<PopupChoices*>(choices);
 	switch (storage->kind) {
-	case kind_list_box:
-		return civ3::ui::list_box_add(static_cast<civ3::ListBox*>(choices), text, value, 0);
+	case ui::kind_list_box:
+		return static_cast<civ3::ListBox*>(choices)->add(text, value, 0);
 	case 1:
 	case 4:
 	case 8:
@@ -192,6 +199,8 @@ int32_t popup_add_choice(PopupChoices* choices, const char* text, int32_t value)
 		return 0;
 	}
 }
+
+namespace civ3::ui {
 
 Popup* popup_construct(Popup* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
@@ -282,15 +291,18 @@ Popup* popup_construct(Popup* self) {
 	self->owner_width = static_cast<int32_t>(popup_owner_size()[0]);
 	self->owner_height = static_cast<int32_t>(popup_owner_size()[1]);
 	if (self->owner) {
-		popup_set_choice_height(self, self->owner_width);
-		popup_set_choice_spacing(self, self->owner_height);
-		popup_set_position(self, self->owner_x, self->owner_y);
+		self->set_choice_height(self->owner_width);
+		self->set_choice_spacing(self->owner_height);
+		self->set_position(self->owner_x, self->owner_y);
 		self->choices_part()->flags |= 3;
 	}
 	return self;
 }
 
-int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
+} // namespace civ3::ui
+
+int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
+	Popup* self = this;
 	const platform::host::autotest::WaitSite wait_site(0x00611530u /* popup_show */);
 	if (!self->can_show()) return -1;
 	uint32_t& kind = self->choices_storage.kind;
@@ -299,9 +311,9 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	if (!self->choices_part()->rows.count) kind = static_cast<uint32_t>(-1);
 	if (self->picture_grid()->pictures.count > 1 && !self->owner) kind = 8;
 	if (self->owner && civ3::engine::window_shown(static_cast<civ3::Window*>(self->owner))) {
-		popup_set_choice_height(self, self->owner_width);
-		popup_set_choice_spacing(self, self->owner_height);
-		popup_set_position(self, self->owner_x, self->owner_y);
+		self->set_choice_height(self->owner_width);
+		self->set_choice_spacing(self->owner_height);
+		self->set_position(self->owner_x, self->owner_y);
 		self->choices_part()->flags |= 3;
 	} else {
 		self->owner = 0;
@@ -313,12 +325,12 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	Window* parent(self->owner ? self->owner : self->default_parent);
 	const uint32_t flags = self->flags;
 	uint32_t style = self->style;
-	if (flags & 0x20) style |= style_20;
-	style |= self->owner ? owned : framed;
-	if (civ3::engine::window_frame_defaults()[0]) style |= topmost;
-	if (self->picture) style |= pictured;
-	if (flags & (Popup::hidden | Popup::not_now)) style |= hidden_style;
-	if ((flags & Popup::no_frame) || self->owner) style |= unframed;
+	if (flags & 0x20) style |= ui::style_20;
+	style |= self->owner ? ui::owned : ui::framed;
+	if (civ3::engine::window_frame_defaults()[0]) style |= ui::topmost;
+	if (self->picture) style |= ui::pictured;
+	if (flags & (Popup::hidden | Popup::not_now)) style |= ui::hidden_style;
+	if ((flags & Popup::no_frame) || self->owner) style |= ui::unframed;
 	Form* form = self;
 	Window* window = form;
 	const bool own_frame = self->frame == self;
@@ -342,12 +354,12 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 		rect->title_height = width;
 		rect->border = window->frame_top;
 		rect->bottom_border = window->frame_bottom;
-		if (!window->frame_top) style &= ~framed;
-		if (const uint32_t error = civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, self->width, self->height, static_cast<const char*>(self->title), style | popup_style_bit, parent, nullptr, rect))
+		if (!window->frame_top) style &= ~ui::framed;
+		if (const uint32_t error = civ3::engine::window_create(static_cast<civ3::Form*>(self), 0, 0, self->width, self->height, static_cast<const char*>(self->title), style | ui::popup_style_bit, parent, nullptr, rect))
 			return static_cast<int32_t>(error);
 		Surface* surface = form;
 		for (uint32_t k = 0; k < 4; ++k) {
-			surface->text_colors[k] = static_cast<int32_t>(white);
+			surface->text_colors[k] = static_cast<int32_t>(ui::white);
 			surface->shadow_colors[k] = self->shadow_colors[k];
 			surface->shadow_dx[k] = self->shadow_dx[k];
 			surface->shadow_dy[k] = self->shadow_dy[k];
@@ -372,50 +384,50 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	if (own_frame) {
 		if (!(frame->style & Window::child)) {
 			if (self->want_x == Popup::centred || self->want_x < 0) {
-				const int32_t screen = screen_width();
-				self->x = place_x(screen, form_width(frame));
+				const int32_t screen = ui::screen_width();
+				self->x = place_x(screen, ui::form_width(frame));
 			} else {
 				self->x = self->want_x;
 			}
 			if (self->want_y != Popup::centred && self->want_y < 0) {
-				const int32_t screen = screen_height();
-				self->y = place_y(screen, form_height(frame));
+				const int32_t screen = ui::screen_height();
+				self->y = place_y(screen, ui::form_height(frame));
 			} else {
 				self->y = place_y(0, 0);
 			}
 		} else {
 			Window* w = frame;
 			if (self->want_x == Popup::centred || self->want_x < 0) {
-				const int32_t screen = screen_width();
+				const int32_t screen = ui::screen_width();
 				self->x = place_x(screen, w->right - w->left);
 			} else {
 				self->x = self->want_x;
 			}
 			if (self->want_y != Popup::centred && self->want_y < 0) {
-				const int32_t screen = screen_height();
+				const int32_t screen = ui::screen_height();
 				self->y = place_y(screen, w->bottom - w->top);
 			} else {
 				self->y = place_y(0, 0);
 			}
 		}
 	} else {
-		if (self->want_x == Popup::centred || self->want_x < 0) self->x = place_x(form_width(frame), self->width);
+		if (self->want_x == Popup::centred || self->want_x < 0) self->x = place_x(ui::form_width(frame), self->width);
 		else self->x = self->want_x;
-		if (self->want_y != Popup::centred && self->want_y < 0) self->y = place_y(form_height(frame), self->height);
+		if (self->want_y != Popup::centred && self->want_y < 0) self->y = place_y(ui::form_height(frame), self->height);
 		else self->y = place_y(0, 0);
 	}
 	self->paint();
 
 	// The choices' list, of its kind, in the frame, at its line's place.
-	int32_t top = static_cast<int32_t>(popup_choices_top());
+	int32_t top = static_cast<int32_t>(ui::popup_choices_top());
 	if (self->unknown_1fac[0]) top += self->button_gap;
-	const int32_t left = self->text_style < 0 ? static_cast<int32_t>(popup_choices_left()) : self->text_style;
+	const int32_t left = self->text_style < 0 ? static_cast<int32_t>(ui::popup_choices_left()) : self->text_style;
 	if (static_cast<int32_t>(kind) != -1) {
 		if (self->flags & Popup::text_framed) {
 			self->choices_part()->flags |= 0x1000;
 		}
 		self->picture_grid()->selected_frame = self->flags & 0x800;
-		popup_choices_set_kind(&self->choices_storage, kind, self->frame, left, top, 0x80000);
+		self->choices_storage.set_kind(kind, self->frame, left, top, 0x80000);
 		self->choices_window()->open(0);
 	}
 
@@ -427,7 +439,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	at_x = first_x;
 	toggle = 0;
 	if (self->ok_pictures[0] && self->ok_pictures[1] && self->ok_pictures[2] && !(self->flags & Popup::no_ok)) {
-		const int32_t fw = form_width(form);
+		const int32_t fw = ui::form_width(form);
 		at_x = fw - 3 * (*self->ok_pictures[0]).width;
 	}
 	self->position_buttons(&at_x, &at_y, &toggle);
@@ -445,56 +457,56 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 			if (bx < 0) bx -= step;
 			else if (!self->ok_pictures[0]) bx += self->script_button_count * step;
 			at_x = bx;
-			button_text(self, self->ok_text, popup_ok_label(), ::civ3::source_literals::str_ok.ptr());
+			ui::button_text(self, self->ok_text, popup_ok_label(), ::civ3::source_literals::str_ok.ptr());
 			int32_t bw = self->button_width, bh = self->button_height;
 			if (self->ok_pictures[0]) {
 				bw = (*self->ok_pictures[0]).width;
 				bh = (*self->ok_pictures[0]).height;
 			}
 			Button* ok = &self->ok_button;
-			button_create(ok, reinterpret_cast<const char*>(self->ok_text), -1, bx, y, bw, bh, self, toggled);
+			ok->create_button(reinterpret_cast<const char*>(self->ok_text), -1, bx, y, bw, bh, self, toggled);
 			Sprite* pictures[3];
-			style_button(self, ok, own_pictures(self->ok_pictures, pictures));
+			ui::style_button(self, ok, own_pictures(self->ok_pictures, pictures));
 			int8_t* const tip = self->ok_tooltip ? self->ok_tooltip
 			                     : self->ok_text  ? self->ok_text
 			                                       : popup_ok_label();
-			button_set_tooltip(ok, reinterpret_cast<const char*>(tip));
+			ok->set_tooltip(reinterpret_cast<const char*>(tip));
 			static_cast<::civ3::Window*>(ok)->close();
 		}
 		int32_t bx = first_x;
 		if (first_x < 0) bx = first_x - (self->unknown_1f88 - 1) * step;
 		NameList* names = &self->script_button_labels;
-		list_seek_last(names);
+		ui::list_seek_last(names);
 		for (int32_t k = 0; k < names->count; ++k) {
 			Button* block = static_cast<Button*>(crt::operator_new(Button::size));
-			Button* made_button = block ? button_construct(block) : nullptr;
+			Button* made_button = block ? ui::button_construct(block) : nullptr;
 			self->choice_buttons[k] = made_button;
-			char* const text = list_next_name(names);
+			char* const text = ui::list_next_name(names);
 			Button* b = made_button;
-			button_create(b, text, k + 1, bx, y, self->button_width, self->button_height, self, toggled);
-			style_button(self, b, nullptr);
+			b->create_button(text, k + 1, bx, y, self->button_width, self->button_height, self, toggled);
+			ui::style_button(self, b, nullptr);
 			static_cast<::civ3::Window*>(b)->close();
 			bx += step;
 		}
 		if (self->flags & Popup::cancel) {
 			bx = placed_x;
 			if (bx >= 0) bx += (self->unknown_1f88 - 1) * step;
-			button_text(self, self->cancel_text, popup_cancel_label(), ::civ3::source_literals::str_cancel.ptr());
+			ui::button_text(self, self->cancel_text, popup_cancel_label(), ::civ3::source_literals::str_cancel.ptr());
 			int32_t bw = self->button_width, bh = self->button_height;
 			if (self->cancel_pictures[0]) {
-				const int32_t fw = form_width(form);
+				const int32_t fw = ui::form_width(form);
 				bx = fw - 2 * (*self->cancel_pictures[0]).width;
 				bw = (*self->cancel_pictures[0]).width;
 				bh = (*self->cancel_pictures[0]).height;
 			}
 			Button* cancel = &self->cancel_button;
-			button_create(cancel, reinterpret_cast<const char*>(self->cancel_text), -2, bx, y, bw, bh, self, toggled);
+			cancel->create_button(reinterpret_cast<const char*>(self->cancel_text), -2, bx, y, bw, bh, self, toggled);
 			Sprite* pictures[3];
-			style_button(self, cancel, own_pictures(self->cancel_pictures, pictures));
+			ui::style_button(self, cancel, own_pictures(self->cancel_pictures, pictures));
 			int8_t* const tip = self->cancel_tooltip ? self->cancel_tooltip
 			                     : self->cancel_text  ? self->cancel_text
 			                                           : popup_cancel_label();
-			button_set_tooltip(cancel, reinterpret_cast<const char*>(tip));
+			cancel->set_tooltip(reinterpret_cast<const char*>(tip));
 			static_cast<::civ3::Window*>(cancel)->close();
 		}
 	}
@@ -511,7 +523,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	if (!(self->flags & Popup::buttons_hidden)) {
 		if (!(self->flags & Popup::no_ok)) static_cast<::civ3::Window*>(&self->ok_button)->open(0);
 		NameList* names = &self->script_button_labels;
-		list_seek_last(names);
+		ui::list_seek_last(names);
 		for (int32_t k = 0; k < names->count; ++k)
 			static_cast<::civ3::Window*>(self->choice_buttons[k])->open(0);
 		if (self->flags & Popup::cancel) static_cast<::civ3::Window*>(&self->cancel_button)->open(0);
@@ -520,19 +532,19 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	Popup* running = popup_running();
 	const uint32_t run_flag = (self->flags & Popup::modal_flags) ? 1 : 0;
 	if (!(self->flags & (Popup::hidden | Popup::not_now)) && own_frame) {
-		++popup_depth();
+		++ui::popup_depth();
 		popup_running() = self;
 		ran = static_cast<int32_t>(
 			static_cast<::civ3::Window*>(self->owner ? self->owner : static_cast<Window*>(self))->run(run_flag, static_cast<uint32_t>(a), 0));
 		popup_running() = running;
-		popup_last_place()[0] = window->left;
-		popup_last_place()[1] = window->top;
+		ui::popup_last_place()[0] = window->left;
+		ui::popup_last_place()[1] = window->top;
 	}
 	if ((self->flags & Popup::not_now) && engine::window_system().modal_window && !popup_running())
 		static_cast<::civ3::Window*>(self)->run(run_flag | 2, static_cast<uint32_t>(a), 0);
 	if (!(self->flags & (Popup::hidden | Popup::not_now | Popup::stays_open)) && own_frame) {
-		const uint32_t d = popup_depth() - 1;
-		popup_depth() = d;
+		const uint32_t d = ui::popup_depth() - 1;
+		ui::popup_depth() = d;
 		if (!d) popup_depth_reset() = 0;
 		self->refresh_answer();
 		static_cast<::civ3::Window*>(self)->close();
@@ -541,12 +553,13 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	// A list of names [guess]: its values as the texts' parameters.
 	if (static_cast<int32_t>(kind) == 4)
 		for (uint32_t k = 0; k < 8; ++k)
-			engine::text_param_string(k, text_field_group_text(self->choices_storage.text_fields(), k), -1, -1);
+			engine::text_param_string(k, self->choices_storage.text_fields()->field_text(k), -1, -1);
 	if (!ran) return self->result;
-	return (self->flags & Popup::cancel) ? -1 : static_cast<int32_t>(popup_cancelled());
+	return (self->flags & Popup::cancel) ? -1 : static_cast<int32_t>(ui::popup_cancelled());
 }
 
-int32_t popup_begin_showing(GamePopup* self) {
+int32_t civ3::GamePopup::begin_showing() {
+	GamePopup* self = this;
 	Popup* popup = self;
 	const auto screens_taken = [&] {
 		return (the_game().preferences & 0x20000000) ||
@@ -557,16 +570,16 @@ int32_t popup_begin_showing(GamePopup* self) {
 		civ3::FixedString<0x100> line{};
 		line[0] = 0;
 		NameList* texts = &popup->texts;
-		list_seek_last(texts);
+		ui::list_seek_last(texts);
 		for (int32_t k = 0; k < texts->count; ++k) {
-			const std::string_view name = cstr::view((list_next_name(texts)));
+			const std::string_view name = cstr::view((ui::list_next_name(texts)));
 			const size_t used = line.size();
 			if (name.size() + 1 >= 0x100 - used) break;
 			line.append(name);
 			if (k < texts->count - 1)
 				line.append(cstr::view((::civ3::source_literals::str_space.ptr())));
 		}
-		civ3::ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(line.ptr()), -1, -1);
+		civ3::the_main_gui().log_add(static_cast<const char*>(line.ptr()), -1, -1);
 		return 0;
 	}
 	engine::window_frame_set_defaults(engine::window_frame_initial());
@@ -592,10 +605,8 @@ int32_t popup_begin_showing(GamePopup* self) {
 		popup->prepare_to_show();
 		const int32_t y = (civ3::the_scenario().screen_height - popup->height) / 2;
 		const int32_t x = (civ3::the_scenario().screen_width - popup->width) / 2;
-		popup_set_position(popup, x, y);
+		popup->set_position(x, y);
 	}
 	return 1;
 }
-
-} // namespace civ3::ui
 

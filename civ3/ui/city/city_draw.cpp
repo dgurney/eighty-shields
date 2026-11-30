@@ -93,7 +93,7 @@ void city_draw_citizens(City* self, Surface* surface, UiRect* rect, uint8_t comp
 			if (!citizen || citizen->mood != mood) continue;
 			any = true;
 			biq::Civilization* civ = &civilizations[citizen->race];
-			Sprite* sprite = citizen_head_sprite(&the_citizen_art(), static_cast<uint32_t>(owner->era), static_cast<uint32_t>(citizen->worker_type), static_cast<uint32_t>(citizen->mood), static_cast<uint32_t>(citizen->unknown_12c), static_cast<uint32_t>(civ->culture_group));
+			Sprite* sprite = the_citizen_art().head_sprite(static_cast<uint32_t>(owner->era), static_cast<uint32_t>(citizen->worker_type), static_cast<uint32_t>(citizen->mood), static_cast<uint32_t>(citizen->unknown_12c), static_cast<uint32_t>(civ->culture_group));
 			const auto race_owner = static_cast<uint32_t>(civ->player());
 			recolour_icon(player_palette(player(race_owner)->colour), sprite, colours);
 			const int32_t x = rect->left + at;

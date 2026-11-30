@@ -50,7 +50,10 @@ void set_text(Popup* popup, const char* key, int32_t choice) {
 
 } // namespace
 
-void main_screen_zoom_key(MainScreen* self, uint32_t back, int32_t filter) {
+} // namespace civ3::ui
+
+void civ3::MainScreen::zoom_key(uint32_t back, int32_t filter) {
+	MainScreen* self = this;
 	IdList* cities = &the_city_list();
 	auto& zoom = last_zoom_city();
 	// Start after the last zoomed city if still ours, else from the nearest city to screen center.
@@ -59,7 +62,7 @@ void main_screen_zoom_key(MainScreen* self, uint32_t back, int32_t filter) {
 	City* found(0);
 	City* last_city = start != -1 ? find_city(cities, start) : nullptr;
 	if (last_city && last_city->owner == civ3::screen_player()) {
-		i = next_index(start, cities->last, back);
+		i = ui::next_index(start, cities->last, back);
 	} else {
 		int32_t x = (self->screen_tile_left + self->screen_tile_right) / 2;
 		const int32_t y = (self->screen_tile_top + self->screen_tile_bottom) / 2;
@@ -86,64 +89,68 @@ void main_screen_zoom_key(MainScreen* self, uint32_t back, int32_t filter) {
 			city = find_city(cities, i);
 		}
 		if (city && city->owner == civ3::screen_player() && (filter == 0 || (filter == 1 && (city->status & 1)))) {
-			main_screen_center_on(self, int32_t{city->x}, int32_t{city->y}, 0, 0, uint8_t{0});
+			self->center_on(int32_t{city->x}, int32_t{city->y}, 0, 0, uint8_t{0});
 			zoom = i;
 			self->animator.map_redraw = 1;
 			return;
 		}
-		i = next_index(i, cities->last, back);
+		i = ui::next_index(i, cities->last, back);
 		if (i < 0) return;
 	}
 }
 
-void main_screen_bracket_key(MainScreen* self, uint32_t back, int32_t filter) {
+void civ3::MainScreen::bracket_key(uint32_t back, int32_t filter) {
+	MainScreen* self = this;
 	if (!self->current_unit_holder.current_unit) return;
 	IdList* units = &the_unit_list();
 	const int32_t start = static_cast<Unit*>(self->current_unit_holder.current_unit)->id;
 	// Filter 0: any movable owned unit; filter 1: same type as selected.
-	for (int32_t i = next_index(start, units->last, back); i != start; i = next_index(i, units->last, back)) {
+	for (int32_t i = ui::next_index(start, units->last, back); i != start; i = ui::next_index(i, units->last, back)) {
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner != civ3::screen_player() || !u->can_move()) continue;
 		if (filter == 0 || (filter == 1 && u->type == static_cast<Unit*>(self->current_unit_holder.current_unit)->type)) {
-			main_screen_select_unit(self, u, 0u);
+			self->select_unit(u, 0u);
 			return;
 		}
 	}
 }
 
-uint8_t main_screen_group_move(MainScreen* self, Unit* u, uint8_t ctrl) {
+uint8_t civ3::MainScreen::group_move(Unit* u, uint8_t ctrl) {
+	MainScreen* self = this;
 	const int32_t unit_class = civ3::the_scenario().unit_types[u->type].unit_class;
 	self->joining = 1;
 	self->joining_ctrl = ctrl;
-	const uint8_t done = main_screen_issue_command(self, unit_class == 2 ? 0x30000008u : 0x10u, u);
+	const uint8_t done = self->issue_command(unit_class == 2 ? 0x30000008u : 0x10u, u);
 	self->joining = 0;
 	return done;
 }
 
-void main_screen_cancel(MainScreen* self) {
+void civ3::MainScreen::cancel() {
+	MainScreen* self = this;
 	civ3::GamePopup popup_storage{};
 	Popup* popup = &popup_storage;
-	construct_game_popup(static_cast<GamePopup*>(popup));
-	set_text(popup, ::source_literals::str_reallyquit.ptr(), none);
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
-		close_popups(false);
+	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ui::set_text(popup, ::source_literals::str_reallyquit.ptr(), ui::none);
+	if (static_cast<uint32_t>(popup->show(0, 0))) {
+		ui::close_popups(false);
 		quit_game() = 1;
 		civ3::engine::timer_stop(&self->turn_timer);
 		if (SoundProxy* music = map_music()) music->stop();
 	}
-	game_popup_destruct(static_cast<GamePopup*>(popup));
+	static_cast<GamePopup*>(popup)->GamePopup::destruct();
 }
 
-void main_screen_m_key(MainScreen* self) {
+void civ3::MainScreen::m_key() {
+	MainScreen* self = this;
 	// Mobilization requires a tech with flag 0x20 and is disallowed in anarchy or when already mobilized.
 	Player* p = player(self->screen_player);
 	if (p->government == the_scenario().transition_government || p->mobilized == 1) return;
 	if (!p->knows_tech_with_flags(0x20u)) return;
 	civ3::GamePopup popup_storage{};
 	Popup* popup = &popup_storage;
-	construct_game_popup(static_cast<GamePopup*>(popup));
-	set_text(popup, ::source_literals::str_changemobilization.ptr(), player(self->screen_player)->mobilized);
-	const int32_t chosen = civ3::ui::popup_show(popup, 0, 0);
+	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ui::set_text(popup, ::source_literals::str_changemobilization.ptr(), player(self->screen_player)->mobilized);
+	const int32_t chosen = popup->show(0, 0);
 	if (civ3::net::is_multiplayer()) {
 		if (chosen)
 			net::send_mobilization(&the_mp_object(), self->screen_player, chosen);
@@ -152,8 +159,6 @@ void main_screen_m_key(MainScreen* self) {
 		q->mobilized = chosen;
 		q->recompute_gains();
 	}
-	game_popup_destruct(static_cast<GamePopup*>(popup));
+	static_cast<GamePopup*>(popup)->GamePopup::destruct();
 }
-
-} // namespace civ3::ui
 

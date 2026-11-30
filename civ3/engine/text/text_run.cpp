@@ -296,14 +296,14 @@ uint32_t civ3::engine::surface_render_text_run(Surface* surface, const char* inp
 			if (dropdown_list() && surface->delegate_window()) {
 				surface->delegate_window();
 				Picker* picker = dropdown_list();
-				const char* const name = ui::picker_selected_text(picker);
+				const char* const name = picker->selected_text();
 				const int32_t width =
 					std::max<int32_t>(static_cast<int32_t>(surface_text_width(surface, name)) + 30, 200);
-				ui::picker_create(picker, x, y, width, 0x138, static_cast<Window*>(surface->delegate_window()), 7);
+				picker->create(x, y, width, 0x138, static_cast<Window*>(surface->delegate_window()), 7);
 				DrawingFont* none = nullptr;
 				surface_set_font(&picker->field, surface->fonts[surface->draw_style], none, none, none);
-				ui::picker_reset(dropdown_list());
-				x = static_cast<int32_t>(static_cast<uint32_t>(x) + ui::picker_field_width(picker));
+				dropdown_list()->reset();
+				x = static_cast<int32_t>(static_cast<uint32_t>(x) + picker->field_width());
 			}
 		} else {
 			x = draw(start, at, x);

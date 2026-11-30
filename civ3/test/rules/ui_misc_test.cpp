@@ -47,7 +47,7 @@ uint32_t pixels(Surface* surface, int32_t left, int32_t top, int32_t right, int3
 std::pair<int32_t, int32_t> tile_point(int32_t x, int32_t y) {
 	MainScreen* screen = &the_main_screen();
 	const Scratch<int32_t> sx{}, sy{};
-	ui::main_screen_tile_to_point(screen, x, y, sx.ptr(), sy.ptr());
+	screen->tile_to_point(x, y, sx.ptr(), sy.ptr());
 	return {sx.get(), sy.get()};
 }
 
@@ -57,7 +57,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	Game* game = &the_game();
 	const int32_t me = screen->screen_player;
 	const auto civ = [&]() -> auto& { return the_scenario().civilizations[static_cast<uint32_t>(player(static_cast<uint32_t>(me))->race)]; };
-	ui::main_screen_debug_start(screen);
+	screen->debug_start();
 	h.check("main_screen_debug_start", "0x004e3210", "single_player", Record().hex("debug_bits", game->debug_bits)
 	        .add("score", static_cast<int32_t>(player(static_cast<uint32_t>(me))->score))
 	        .add("name", std::string(civ().name.view())).add("noun", std::string(civ().noun.view())));
@@ -66,24 +66,24 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		       .add("player", screen->debug_player).add("experience", screen->debug_experience);
 	};
 	h.queue_input("key ESCAPE");
-	ui::main_screen_debug_key(screen);
+	screen->debug_key();
 	h.check("escape", record());
 
 	// The Player button (button 2) asks for the player (EDITORWHO), the
 	// next one taken; back in the unit list, Return takes its unit.
 	h.queue_input("click 373 627; wait idle; key DOWN; key RETURN; wait idle; key RETURN");
-	ui::main_screen_debug_key(screen);
+	screen->debug_key();
 	h.check("main_screen_choose_player", "0x004e3370", "next_player", record());
 	// The Experience button (button 3) lists the levels, the second taken.
 	h.queue_input("click 508 627; wait idle; key DOWN; key RETURN; wait idle; key RETURN");
-	ui::main_screen_debug_key(screen);
+	screen->debug_key();
 	h.check("experience_button", record());
 	// The list's down arrow clicked twice, then held: a press and the
 	// press again (the button's repeat), the list moved before the
 	// first row shown is clicked and taken.
 	h.queue_input("click 842 599; click 842 599; mouse down 842 599; mouse down 842 599; mouse up 842 599; wait idle; "
 	        "click 300 170; key RETURN");
-	ui::main_screen_debug_key(screen);
+	screen->debug_key();
 	h.check("popup_choices_slot_e4", "0x00426e30", "unit_list_scrolled", record());
 	// The pointer over the caption (the frame's hit test, the popup's slot
 	// 0x144), then the caption dragged 20 pixels right and down: the
@@ -91,7 +91,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// before the drag).
 	h.queue_input("move 500 115; wait idle; mouse down 500 115; move 520 135; mouse up 520 135; wait idle; "
 	        "click 320 215; key RETURN");
-	ui::main_screen_debug_key(screen);
+	screen->debug_key();
 	h.check("popup_hit_test", "0x00613860", "caption_dragged", record());
 
 	// The mode's click on a tile makes the unit (perform_action's mode 12).
@@ -99,7 +99,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	h.require(static_cast<bool>(capital), "The player has a capital");
 	IdList* units = &the_unit_list();
 	const int32_t last = units->last;
-	ui::main_screen_perform_action(screen, screen->mode, capital->x, capital->y);
+	screen->perform_action(screen->mode, capital->x, capital->y);
 	std::string made;
 	for (int32_t id = 0; id <= units->last; ++id) {
 		Unit* u = find_unit(units, id);
@@ -190,10 +190,10 @@ h.load_save("saves/pacific_kamikaze.SAV");
 	};
 	Record sits;
 	for (int32_t p = 1; p <= 3; ++p)
-		sits.add("sits_out" + std::to_string(p), ui::main_screen_player_sits_out(screen, p) != 0);
+		sits.add("sits_out" + std::to_string(p), screen->player_sits_out(p) != 0);
 	h.check("main_screen_player_sits_out", "0x004dfb10", "hotseat_first_turn", sits);
 	h.check("player_2_before", record(2));
-	ui::main_screen_skip_units(screen, 2);
+	screen->skip_units(2);
 	h.check("player_2_skipped", record(2));
 	h.check("player_1_untouched", record(1));
 }
@@ -233,7 +233,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	RuleEdits<uint8_t> edits;
 	const bool edited = !type_of(gun).creates_craters;
 	if (edited) edits.set(type_of(gun).creates_craters, uint8_t{1});
-	ui::main_screen_center_on(screen, x, y, 0, 1, uint8_t{1});
+	screen->center_on(x, y, 0, 1, uint8_t{1});
 	const auto [sx, sy] = tile_point(x, y);
 	Surface* surface = static_cast<civ3::Surface*>(static_cast<Form*>(screen));
 	// The tile's pollution layer (0x8000 of map_renderer_draw_tile's
@@ -242,7 +242,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// otherwise show around the layer.
 	const auto drawn = [&] {
 		engine::surface_fill(surface, static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
-		ui::map_renderer_draw_tile(&civ3::the_map_renderer(), me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
+		civ3::the_map_renderer().draw_tile(me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
 		return pixels(surface, sx - 64, sy - 32, sx + 64, sy + 32);
 	};
 	const uint32_t before = drawn();
@@ -274,7 +274,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	Picker* picker = replay->the_picker();
 	VictoryStatus* status = &civ3::the_victory_status();
 	h.queue_input("click 436 446; wait idle; click 420 491; wait idle; key ESCAPE");
-	ui::replay_screen_show(replay);
+	replay->show();
 	h.check("score_clicked", Record().add("chosen", picker->chosen).add("page", status->page));
 }
 
@@ -291,17 +291,17 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	int32_t x = -1, y = -1;
 	for (int32_t d = 2; d < 12 && x < 0; d += 2) {
 		const int32_t tx = capital->x + d, ty = capital->y;
-		if (!map::city_at(tx, ty) && !ui::main_screen_unit_at(screen, tx, ty, nullptr)) x = tx, y = ty;
+		if (!map::city_at(tx, ty) && !screen->unit_at(tx, ty, nullptr)) x = tx, y = ty;
 	}
 	h.require(x >= 0, "A tile east of the capital has no city and no unit");
-	ui::main_screen_center_on(screen, x, y, 0, 1, uint8_t{1});
+	screen->center_on(x, y, 0, 1, uint8_t{1});
 	const auto [sx, sy] = tile_point(x, y);
 	const auto run = [&](const char* name, const char* button) {
 		// The box's place as open_tile_info gives it: half a tile left of
 		// the tile's point and 9 pixels below its top.
 		const int32_t left = sx - 64, top = sy + 9 - 32;
 		h.queue_input("click " + std::to_string(left + 100) + " " + std::to_string(top + 120) + button);
-		ui::main_screen_right_click_tile(screen, x, y, sx, sy);
+		screen->right_click_tile(x, y, sx, sy);
 		// The click ended the box's modal run, so the right-click returned.
 		h.check("tile_info_click", "0x005ab2a0", name, Record().add("x", x).add("y", y).add("sx", sx).add("sy", sy)
 		        .add("modal_count", engine::window_system().modal_count));
@@ -324,7 +324,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	CivilopediaSection* head = static_cast<CivilopediaSection*>(pedia->entry(at));
 	h.queue_input("click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; "
 	        "click 300 263 right; wait idle; key ESCAPE");
-	ui::civilopedia_show_entry(pedia, at, uint8_t{1});
+	pedia->show_entry(at, uint8_t{1});
 	ListBox* box = head->list.box();
 	// The click and the repeated press each moved the list a row.
 	h.check("list_scrolled", Record().add("top", box->top));

@@ -51,9 +51,15 @@ struct MpSetupSlot : Picker {
 		first_player = 11,
 		first_civ = 19,
 	};
+
+	// The pickers' own slots (civ3/ui/mp_setup_pickers.cpp): a picker's open
+	// (slot 0 of mp_setup_slot_vtable, 0x00484a00), the others closed and a
+	// civilization's choices made anew; and its choice (slot 8, 0x00484dc0):
+	// the settings taken (0x0048fc80), and the game mode's: a standard game,
+	// a scenario, a saved game asked of every machine, or the tournament.
+	void open_slot();
 };
 inline constexpr uint32_t MpSetupSlot::size = sizeof(MpSetupSlot);
-
 
 // The screen (constructor 0x00496010, vtables mp_session_vtable and, of its
 // surface, mp_session_surface_vtable), 0x73fc8 bytes, as far as its code
@@ -198,9 +204,209 @@ struct MpSession : Form {
 	static constexpr uint32_t messages_count = 256, message_size = 0x104;
 	// Its rows: the eight slots, 0x23 pixels apart.
 	static constexpr int32_t row_height = 0x23;
+
+	// (0x0048b7e0, mp_session_poll) The staging screen's tick while no game runs
+	// (game_popup_poll): the network's messages taken in (the layer's receive,
+	// 0x00495b00, which ends the tick where it says so), the slots' widgets of
+	// the machines gone closed, the screen drawn again every three seconds, and
+	// every five what is due to each machine sent (records, scenarios, the
+	// setup, the saved game's queries) with the records to all; then one of the
+	// setup's messages handled, and the countdown's lines, sounds and end.
+	// Always 1.
+	int32_t poll();
+	// (0x00490400, mp_session_handle) A setup message (net/setup_messages.h) acted
+	// on.
+	void handle(net::MessageHead* message);
+	// (0x00491460, mp_session_add_line) `text` added to the log's ring in
+	// `colour`, and the log's scroll bar shown to its end, or hidden while the
+	// lines shown are fewer than five.
+	void add_line(const char* text, uint32_t colour);
+	// (0x004917c0, mp_session_add_player) On the host, a machine's joining as
+	// `name` with DirectPlay id `id`: the first free slot from 2 (1 for the
+	// host's own id) made its record, "<name> has joined the game." in the log
+	// and to the other machines, and the records due; where no slot is free or
+	// the countdown runs, the machine told the session is full by the layer
+	// (0x0049b290) instead.
+	void add_player(const char* name, uint32_t id);
+	// (0x00491be0, mp_session_player_left) A machine of id `id` gone: "<name>
+	// has left the game." in the log or to the other machines, and its slot to
+	// every machine (kind 5). `name` is not read.
+	void player_left(const char* name, uint32_t id);
+	// (0x00491590, mp_session_remove_player) The record of `slot` emptied and
+	// its widget closed; the screen ended where it is this machine's (kicked)
+	// or the host's (host_left, every record emptied).
+	void remove_player(int32_t slot);
+	// (0x00492c10, mp_session_send_chat) The chat's field, where it is not
+	// empty, sent as "<name>:>  <text>" to every machine with its record, and
+	// the field emptied.
+	void send_chat();
+	// (0x0048aaf0, mp_session_make_speed_picker) On the host, the picker of the
+	// game's speed made anew: Slow, Normal and Fast, and None but in a game of
+	// type 2, the setup's speed chosen.
+	void make_speed_picker();
+	// (0x0048fa60, mp_send_game_setup) On the host, the setup with this
+	// version (mp_setup.h) to every machine. The argument is not read.
+	void send_game_setup(int32_t unused);
+	// (0x0048fb30, mp_send_player) The record of `slot` to every machine, by
+	// this machine where it is its own or on the host, where the record has an
+	// id or a kind other than remote. The second argument is not read.
+	void send_player(int32_t slot, int32_t unused);
+	// (0x0048f7d0, mp_send_records) `mode` 2 marks the records due; 1 sends
+	// them only where they were; otherwise, and then, the host's setup and
+	// every record to every machine, and on the host the files owed to those
+	// that joined (the rules for a new map, the scenario for a scenario's).
+	void send_records(int32_t mode);
+	// (0x00493300, mp_send_save_file) The saved game `path`, compressed into
+	// iskeuvha.tmp, to the machine of record `to`, and this machine ready.
+	void send_save_file(int32_t to, const char* path);
+	// (0x004935b0, mp_send_scenario_file) The scenario's file, compressed into
+	// MPScenario.tmp, to the machine of record `to`, and this machine ready.
+	void send_scenario_file(int32_t to);
+	// (0x00493730, mp_receive_rules_file) The host's rules written to
+	// MPRules.tmp: for the scenario's own rules (`defaults` 0) loaded as the
+	// scenario, else, for a scenario of default rules, the defaults loaded;
+	// with the log's line of which.
+	void receive_rules_file(const uint8_t* data, uint32_t size, int32_t defaults);
+	// (0x004938d0, mp_receive_scenario_file) The host's scenario written to
+	// MPScenario.tmp and loaded as `path` (with MPRules.tmp's rules where the
+	// host sent the scenario's own), and the log's line of it.
+	void receive_scenario_file(const uint8_t* data, uint32_t size, const char* path);
+	// (0x00493a30, mp_receive_save_file) The host's saved game written to
+	// MPSave.tmp and loaded, the default rules loaded again where neither the
+	// save nor the scenario before it had a setup of kind 2, on a machine that
+	// does not host; the game's preferences kept.
+	void receive_save_file(const uint8_t* data, uint32_t size);
+	void close_setup_pickers();
+	// (0x00493ea0, mp_session_take_leader_civs) Each slot's civilization (1 to
+	// the civilizations less one and the map's count) from its leader where a
+	// person or the AI plays it, its picker chosen so, and this machine's
+	// record due.
+	void take_leader_civs();
+	// (0x00494000, mp_setup_take_rules_flags) The setup's rules from the GAME
+	// record's, unless it keeps the default rules and victory conditions; and
+	// every rule on for a saved game's start.
+	void take_rules_flags();
+	// (0x00494070, mp_records_take_save_players) For a saved game's start, this
+	// machine's record takes the saved game's player whose leader's name is
+	// its own, and is due.
+	void take_save_players();
+	// (0x0048dde0, mp_setup_start_game) The game started from the setup: its
+	// limits and rules, a saved game's players out of the game where their slots
+	// are, or a new game's civilizations drawn for the random slots, the map
+	// generated or the scenario's set up, and the players started.
+	void start_game();
+
+	// (0x00485870, mp_player_records_clear) Every one of the 32 players' records
+	// (globals::mp_player_records) as its constructor leaves it. A method of the
+	// staging screen that reads nothing of it.
+	void clear_player_records();
+
+	void destruct();
+	// Its reset and run from the main menu (civ3/ui/mp_setup_run.cpp): the
+	// reset (0x004858f0) makes and fills the screen; the run (0x00486710)
+	// makes it again for the game's type, runs it, and keeps its choices: the
+	// new game's rules, the preferences' setup, the network object's type and
+	// timer; then forgets a join, and resets the game where it was not
+	// started. The run's result (MpSession::result).
+	uint8_t reset_session();
+	int32_t run_session();
+	// Its art (0x00485a90): the background, the ready buttons' and others'
+	// images, and Game Limits' from the Civilopedia's description box.
+	void load_art();
+	// Its set-up (0x00485d30): its state cleared, its spots placed, the chat's
+	// field, the scroll bars, the messages emptied, Game* Limits, the host's
+	// rules, a join's connect (0 where it fails, after its popup), a mode's
+	// victory rule and the close box. 1, or 0.
+	uint8_t set_up();
+	// The host's ready buttons (0x004865d0), and the local player's row's mark
+	// (0x00486650).
+	void make_ready_buttons();
+	void place_own_row();
+	// The pickers' choices: the civilizations' (0x0048f5c0), random chosen;
+	// the game's settings (0x0048ac90), with the players' and the defaults;
+	// the players' slots (0x0048b340, whose argument nothing reads): open,
+	// closed, the AI, and in a hotseat or e-mail game the record's leader or
+	// "Add Human Player". The turn timer's (0x0048aaf0) is net::session_make_speed_picker.
+	void fill_civs();
+	void fill_settings();
+	void fill_players(int32_t unused);
+	void draw_session_frame();
+	void draw_numbers();
+	void draw_rules();
+	void draw_messages();
+	// The settings as the host sees them while not ready (0x00487590): the
+	// settings' pickers, or a scenario's or saved game's texts for the map's;
+	// the players' and civilizations' pickers, the hosts' rows as texts, and
+	// a saved game's players.
+	void draw_host_settings();
+	// The settings as texts (0x00488ca0), as the other machines and a ready
+	// host see them, with the players' rows: a hotseat or e-mail game's, a
+	// saved network game's, or a new network game's, whose own row keeps its
+	// civilization's picker while it is not ready.
+	void draw_settings();
+	// Its input (civ3/ui/mp_setup_input.cpp), its vtable's slots
+	// (MpSession::Slot): the wheel over the rules or the messages (0x00493210),
+	// the mouse's move (0x0048f250), with the rules' hit (0x0048e450), which a
+	// hover marks and a click turns on or off, and the mouse's leave
+	// (0x0048f210, which leaves 0xffffff00 in eax); a scroll bar's change
+	// (0x004931b0) and a key (0x0048b690): Return sends the chat's line,
+	// Escape drops this machine's player and leaves. 1.
+	void wheel(int32_t delta, int32_t x, int32_t y);
+	void move(int32_t x, int32_t y);
+	void rules_hit(int32_t x, int32_t y, int32_t hovering);
+	uint32_t mouse_leave(int32_t x, int32_t y);
+	void scrolled(int32_t bar, int32_t position);
+	uint32_t on_key(int32_t character, int32_t key);
+	// The left click (slot 0x74, 0x0048bdf0): the pickers closed; then, by its
+	// place, the names of this machine's player's leader, its readiness,
+	// its number, the game's name, Launch after the checks below (a network
+	// game's setup and records sent to each machine, or a hotseat or e-mail
+	// game started), a rule, or an AI's or a person's number.
+	void left_up(int32_t x, int32_t y);
+	// The right click (slot 0x80, 0x0048d200): the local player's number, or
+	// an AI's or a person's, back by one.
+	void on_right_up(int32_t x, int32_t y);
+	// A button's command (slot 0xd4, 0x00491db0): Game Limits (0x10), the
+	// close box (0x11), which drops this machine's player and leaves, or the
+	// host's kick of the player in a row (0 to 7).
+	void command(int32_t id);
+	// The checks before Launch (civ3/ui/mp_setup_checks.cpp), each a popup of
+	// the script's key where the slots do not allow the game, and whether they
+	// do: every machine's setup received, not in a scenario or loaded game, nor
+	// within 7 s of Launch (0x00496610, MP_NO_EXIT where `tell`); every host
+	// ready (0x00493140, MP_NOT_EVERYONE_READY where `tell`); no AI in a game
+	// of type 2 (0x00493c60, MP_NO_AI_IN_TURNLESS); no two players of the same
+	// number (0x00493d80); no two players of the same civilization
+	// (0x00493cc0, MP_NO_SAME_RACES); no person's slot in a network game, and
+	// no other machine in a hotseat or e-mail game (0x0048dc10,
+	// MP_HOTSEAT_PLAYER_IN_NORMAL_GAME, MP_OTHER_PLAYERS_CONNECTED); not more
+	// players than the scenario's leaders or eight (0x0048dba0,
+	// MP_TOO_MANY_PLAYERS); and every machine's setup received but by e-mail
+	// (0x004965a0, MP_NO_EXIT). And the world's size made large enough for
+	// the players (0x00495f00).
+	uint8_t check_exit(uint8_t tell);
+	uint8_t check_ready(uint8_t tell);
+	uint8_t check_turnless_ai();
+	uint8_t check_numbers();
+	uint8_t check_races();
+	uint8_t check_people();
+	uint8_t check_player_count();
+	uint8_t check_all_received();
+	void fit_world_size();
+	// The settings taken on a picker's choice (0x0048fc80), and a loaded
+	// game's players taken (0x0048dd40).
+	void settings_changed(int32_t id);
+	void take_loaded_players();
+	// (0x00493b40) The scenario at `path` loaded for the session, and sent to
+	// the other machines' people: whether it loaded.
+	uint8_t load_scenario(const char* path);
+	// A slot's leader of a scenario (0x00490280).
+	void take_leader(int32_t slot);
+	// The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
+	// asked until they are not empty and no other machine's player has the
+	// same name; then the machine's name in the session set to it.
+	void name_leader(int32_t record);
 };
-
-
 
 } // namespace civ3
 
@@ -213,9 +419,6 @@ namespace civ3::ui {
 // 0x004961d0), its pickers' constructor (0x004961e0) and destructor
 // (0x00496200), and a player's record's constructor (0x00495fa0).
 MpSession* mp_session_construct(MpSession* self);
-void mp_session_destruct(MpSession* self);
-MpSession* mp_session_delete(MpSession* self, int32_t flags);
-MpSession* mp_session_delete_from_surface(Surface* surface, int32_t flags);
 MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self);
 void mp_setup_slot_destruct(MpSetupSlot* self);
 mp_player::Record* mp_player_record_construct(mp_player::Record* self);
@@ -261,131 +464,6 @@ void mp_waiting_popup_destruct(GamePopup* self);
 // (0x00495f70, Form::surface_at into it), which its vtables hold.
 GamePopup* mp_waiting_popup_delete(GamePopup* self, int32_t flags);
 GamePopup* mp_waiting_popup_surface_delete(Surface* surface, int32_t flags);
-
-// Its reset and run from the main menu (civ3/ui/mp_setup_run.cpp): the
-// reset (0x004858f0) makes and fills the screen; the run (0x00486710)
-// makes it again for the game's type, runs it, and keeps its choices: the
-// new game's rules, the preferences' setup, the network object's type and
-// timer; then forgets a join, and resets the game where it was not
-// started. The run's result (MpSession::result).
-uint8_t mp_session_reset(MpSession* self);
-int32_t mp_session_run(MpSession* self);
-// Its art (0x00485a90): the background, the ready buttons' and others'
-// images, and Game Limits' from the Civilopedia's description box.
-void mp_session_load_art(MpSession* self);
-// Its set-up (0x00485d30): its state cleared, its spots placed, the chat's
-// field, the scroll bars, the messages emptied, Game* Limits, the host's
-// rules, a join's connect (0 where it fails, after its popup), a mode's
-// victory rule and the close box. 1, or 0.
-uint8_t mp_session_set_up(MpSession* self);
-// The host's ready buttons (0x004865d0), and the local player's row's mark
-// (0x00486650).
-void mp_session_make_ready_buttons(MpSession* self);
-void mp_session_place_own_row(MpSession* self);
-// The pickers' choices: the civilizations' (0x0048f5c0), random chosen;
-// the game's settings (0x0048ac90), with the players' and the defaults;
-// the players' slots (0x0048b340, whose argument nothing reads): open,
-// closed, the AI, and in a hotseat or e-mail game the record's leader or
-// "Add Human Player". The turn timer's (0x0048aaf0) is net::session_make_speed_picker.
-void mp_session_fill_civs(MpSession* self);
-void mp_session_fill_settings(MpSession* self);
-void mp_session_fill_players(MpSession* self, int32_t unused);
-
-// Its drawing (civ3/ui/mp_setup_draw.cpp): the paint (slot 0x58 of
-// mp_session_vtable, 0x00486990): the frame, the settings as the host or
-// the others see them, and the messages; the frame (0x00486a70): the
-// background, the titles and headings, the game's name, the buttons'
-// texts, the local row's mark and the other hosts', the rules and the
-// players' numbers; the players' numbers (0x0048a500); the rules' list,
-// five rows of it from the scroll bar's place (0x0048a820); and the
-// messages, the newest at the foot (0x00492df0).
-void mp_session_draw(MpSession* self);
-void mp_session_draw_frame(MpSession* self);
-void mp_session_draw_numbers(MpSession* self);
-void mp_session_draw_rules(MpSession* self);
-void mp_session_draw_messages(MpSession* self);
-// The settings as the host sees them while not ready (0x00487590): the
-// settings' pickers, or a scenario's or saved game's texts for the map's;
-// the players' and civilizations' pickers, the hosts' rows as texts, and
-// a saved game's players.
-void mp_session_draw_host_settings(MpSession* self);
-// The settings as texts (0x00488ca0), as the other machines and a ready
-// host see them, with the players' rows: a hotseat or e-mail game's, a
-// saved network game's, or a new network game's, whose own row keeps its
-// civilization's picker while it is not ready.
-void mp_session_draw_settings(MpSession* self);
-
-// Its input (civ3/ui/mp_setup_input.cpp), its vtable's slots
-// (MpSession::Slot): the wheel over the rules or the messages (0x00493210),
-// the mouse's move (0x0048f250), with the rules' hit (0x0048e450), which a
-// hover marks and a click turns on or off, and the mouse's leave
-// (0x0048f210, which leaves 0xffffff00 in eax); a scroll bar's change
-// (0x004931b0) and a key (0x0048b690): Return sends the chat's line,
-// Escape drops this machine's player and leaves. 1.
-void mp_session_wheel(MpSession* self, int32_t delta, int32_t x, int32_t y);
-void mp_session_mouse_move(MpSession* self, int32_t x, int32_t y);
-void mp_session_rules_hit(MpSession* self, int32_t x, int32_t y, int32_t hovering);
-uint32_t mp_session_mouse_leave(MpSession* self, int32_t x, int32_t y);
-void mp_session_scrolled(MpSession* self, int32_t bar, int32_t position);
-uint32_t mp_session_key_down(MpSession* self, int32_t character, int32_t key);
-
-// The left click (slot 0x74, 0x0048bdf0): the pickers closed; then, by its
-// place, the names of this machine's player's leader, its readiness,
-// its number, the game's name, Launch after the checks below (a network
-// game's setup and records sent to each machine, or a hotseat or e-mail
-// game started), a rule, or an AI's or a person's number.
-void mp_session_left_up(MpSession* self, int32_t x, int32_t y);
-// The right click (slot 0x80, 0x0048d200): the local player's number, or
-// an AI's or a person's, back by one.
-void mp_session_right_up(MpSession* self, int32_t x, int32_t y);
-// A button's command (slot 0xd4, 0x00491db0): Game Limits (0x10), the
-// close box (0x11), which drops this machine's player and leaves, or the
-// host's kick of the player in a row (0 to 7).
-void mp_session_command(MpSession* self, int32_t id);
-
-// The checks before Launch (civ3/ui/mp_setup_checks.cpp), each a popup of
-// the script's key where the slots do not allow the game, and whether they
-// do: every machine's setup received, not in a scenario or loaded game, nor
-// within 7 s of Launch (0x00496610, MP_NO_EXIT where `tell`); every host
-// ready (0x00493140, MP_NOT_EVERYONE_READY where `tell`); no AI in a game
-// of type 2 (0x00493c60, MP_NO_AI_IN_TURNLESS); no two players of the same
-// number (0x00493d80); no two players of the same civilization
-// (0x00493cc0, MP_NO_SAME_RACES); no person's slot in a network game, and
-// no other machine in a hotseat or e-mail game (0x0048dc10,
-// MP_HOTSEAT_PLAYER_IN_NORMAL_GAME, MP_OTHER_PLAYERS_CONNECTED); not more
-// players than the scenario's leaders or eight (0x0048dba0,
-// MP_TOO_MANY_PLAYERS); and every machine's setup received but by e-mail
-// (0x004965a0, MP_NO_EXIT). And the world's size made large enough for
-// the players (0x00495f00).
-uint8_t mp_session_check_exit(MpSession* self, uint8_t tell);
-uint8_t mp_session_check_ready(MpSession* self, uint8_t tell);
-uint8_t mp_session_check_turnless_ai(MpSession* self);
-uint8_t mp_session_check_numbers(MpSession* self);
-uint8_t mp_session_check_races(MpSession* self);
-uint8_t mp_session_check_people(MpSession* self);
-uint8_t mp_session_check_player_count(MpSession* self);
-uint8_t mp_session_check_all_received(MpSession* self);
-void mp_session_fit_world_size(MpSession* self);
-
-// The pickers' own slots (civ3/ui/mp_setup_pickers.cpp): a picker's open
-// (slot 0 of mp_setup_slot_vtable, 0x00484a00), the others closed and a
-// civilization's choices made anew; and its choice (slot 8, 0x00484dc0):
-// the settings taken (0x0048fc80), and the game mode's: a standard game,
-// a scenario, a saved game asked of every machine, or the tournament.
-// A loaded game's players taken (0x0048dd40), and a slot's leader of a
-// scenario (0x00490280).
-void mp_setup_slot_open(MpSetupSlot* self);
-void mp_setup_slot_chosen(MpSetupSlot* self);
-void mp_session_settings_changed(MpSession* self, int32_t id);
-void mp_session_take_loaded_players(MpSession* self);
-// (0x00493b40) The scenario at `path` loaded for the session, and sent to
-// the other machines' people: whether it loaded.
-uint8_t mp_session_load_scenario(MpSession* self, const char* path);
-void mp_session_take_leader(MpSession* self, int32_t slot);
-// The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
-// asked until they are not empty and no other machine's player has the
-// same name; then the machine's name in the session set to it.
-void mp_session_name_leader(MpSession* self, int32_t record);
 
 } // namespace civ3::ui
 

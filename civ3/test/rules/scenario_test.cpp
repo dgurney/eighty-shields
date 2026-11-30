@@ -238,7 +238,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	// The original show sets this on retirement before it lays out all
 	// ranked civilizations (0x00545eb0 and 0x005426c0).
 	screen->game_over = 1;
-	ui::victory_status_set_up(screen, false);
+	screen->set_up(false);
 	h.require(history->first && history->last, "The saved game has a history range");
 	screen->range_from = history->first->turn;
 	screen->range_to = history->last->turn;
@@ -248,7 +248,7 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	h.require(bar->minimum == 0 && bar->maximum == listed - VictoryStatus::ranking_rows,
 	          "The scroll range fits the rows beyond the first screen");
 	const auto wheel = [&](int32_t ticks) {
-		ui::victory_status_wheel(screen, ticks, 700, 250);
+		screen->wheel(ticks, 700, 250);
 	};
 	const auto record = [&] {
 		return Record().add("rows", listed).add("top", screen->scroll)
@@ -259,12 +259,12 @@ h.load_save("saves/middle_ages_histograph.SAV");
 	h.check("victory_status_wheel", "0x005432d0", "hidden_bar_ignores_wheel", record());
 
 	// On the ranking page the original draw opens the bar (0x00545950).
-	ui::victory_status_key_down(screen, 's', 0x53);
-	ui::victory_status_draw(screen);
+	screen->on_key('s', 0x53);
+	screen->paint();
 	h.require(engine::window_shown(window), "The ranking scrollbar is shown");
 	// The original mouse drag moves the thumb before notifying the screen.
-	ui::scroll_bar_set_position(bar, 1);
-	ui::victory_status_scroll_dragged(screen, 0, 1);
+	bar->set_position(1);
+	screen->scroll_dragged(0, 1);
 	h.check("drag_sets_first_visible_row", record());
 	wheel(-120);
 	h.check("victory_status_wheel", "0x005432d0", "wheel_down_one_row", record());
@@ -381,7 +381,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		          "The original constructed the shield-grassland description");
 		h.check(sample.name, Record().add("defence", shown->defence_bonus)
 		        .add("shields", shown->shields).add("movement", shown->movement_cost));
-		ui::civilopedia_terrain_destruct(entry);
+		static_cast<civ3::CivilopediaTerrain*>(entry)->destruct();
 	}
 }
 

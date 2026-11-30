@@ -73,7 +73,7 @@ bool no_moves_left(Unit* u) {
 // next unit selected where the preference 0x40000000 is set, else this
 // machine's wait for one (mp_unit_wait).
 void select_or_wait(MpObject* self) {
-	if (the_game().preferences & 0x40000000u) ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
+	if (the_game().preferences & 0x40000000u) the_main_screen().select_unit(nullptr, 0u);
 	else unit_wait(self);
 }
 
@@ -190,7 +190,7 @@ void receive_found_city(MpObject* self, FoundCityMessage* message) {
 	city->ai_set_production(1);
 	the_trade_net().road_changed(int32_t{city->x}, int32_t{city->y});
 	if (city->owner == civ3::the_main_screen().screen_player)
-		ui::main_screen_city_founded(&the_main_screen(), city, false);
+		the_main_screen().city_founded(city, false);
 	if (mp_setup::the_mp_setup().game_type == 2) send_city(self, city->id, 0);
 }
 
@@ -221,10 +221,10 @@ void receive_air_action(MpObject* self, AirActionMessage* message) {
 		case rebase: u->rebase(x, y); break;
 		case precision_strike: u->precision_strike(x, y); break;
 		case unit_action_20:
-			ui::main_screen_unit_action(&the_main_screen(), u, x, y, 0x20);
+			the_main_screen().unit_action(u, x, y, 0x20);
 			break;
 		case unit_action_21:
-			ui::main_screen_unit_action(&the_main_screen(), u, x, y, 0x21);
+			the_main_screen().unit_action(u, x, y, 0x21);
 			break;
 		default: break;
 		}
@@ -291,7 +291,7 @@ void receive_unit_experience(MpObject*, UnitExperienceMessage* message) {
 	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
 	char* const name = u->name.empty() ? type->name.ptr() : u->name.ptr();
 	civ3::engine::text_param_string(0, name, -1, -1);
-	ui::main_screen_map_message(&the_main_screen(), u->x, u->y, static_cast<const char*>(civ3::temp_str().ptr()), 0);
+	the_main_screen().map_message(u->x, u->y, static_cast<const char*>(civ3::temp_str().ptr()), 0);
 	if (!u->animation.holds_art) return;
 	if (!(the_game().preferences_for(type->unit_class) & 0x400u)) return;
 	if (type->unit_class == biq::UnitType::air) return;
@@ -302,16 +302,12 @@ void receive_unit_experience(MpObject*, UnitExperienceMessage* message) {
 
 } // namespace civ3::net
 
-namespace civ3::ui {
-
-void main_screen_city_founded(MainScreen*, City* city, bool zoom) {
+void civ3::MainScreen::city_founded(City* city, bool zoom) {
 	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
 	civ3::engine::text_param_string(0, city->name.ptr(), -1, -1);
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), -1, -1);
-	main_screen_map_message(&the_main_screen(), int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr(), 1);
+	the_main_screen().map_message(int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr(), 1);
 	if (zoom) city->zoom_to(0);
 }
-
-} // namespace civ3::ui
 

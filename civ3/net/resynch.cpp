@@ -171,7 +171,7 @@ void apply_resynch(MpObject* self, ResynchMessage* message) {
 	civ3::the_main_screen().screen_player = static_cast<int32_t>(screen);
 	scenario_load_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
 	the_game().preferences = preferences;
-	ui::map_view_update(&map_view());
+	map_view().update();
 	the_game().random.state = mp_setup::the_mp_setup().seed;
 	save::temp_file_destruct(temp);
 }

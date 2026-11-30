@@ -41,21 +41,15 @@ struct Advisor : Form {
 
 	// Vtable slot returning the advisor index (6 for none).
 	static constexpr uint32_t kind_slot = 0x170;
+
+	void word_box_click(int32_t x, int32_t y);
+	void word_box_move(int32_t x, int32_t y);
+	int32_t poll_words();
+	int32_t poll_jump();
+	void destruct();
 };
 
 namespace ui {
-
-char* advisor_word(AdvisorWords* self, int32_t advisor);
-void advisor_click(Advisor* self, int32_t x, int32_t y);
-void advisor_mouse_move(Advisor* self, int32_t x, int32_t y);
-void advisor_draw(Advisor* self);
-int32_t advisor_poll(Advisor* self);
-int32_t advisor_poll_jump(Advisor* self);
-bool advisor_shows_itself(Advisor* self);
-void advisor_reset(Advisor* self);
-void advisor_destruct(Advisor* self);
-Advisor* advisor_delete(Advisor* self, uint32_t flags);
-Advisor* advisor_surface_delete(Surface* surface, uint32_t flags);
 
 bool advisor_may_close(uint32_t self);
 bool slot_answers_yes(uint32_t self);

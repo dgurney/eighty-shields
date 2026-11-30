@@ -163,7 +163,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	TileUnits* list = &the_tile_units();
 	for (int32_t slot = next; id != -1;) {
 		Unit* other(static_cast<Unit*>(units->object(id)));
-		if (other && other != self && !main_screen_hides_unit(&civ3::the_main_screen(), other)) ++count;
+		if (other && other != self && !civ3::the_main_screen().hides_unit(other)) ++count;
 		if (list->slots && slot >= 0 && slot <= list->last) {
 			TileUnitSlot* s = &list->slots[slot];
 			slot = s->next;

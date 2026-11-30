@@ -17,62 +17,38 @@
 // CityProductionButton: city_production_button_vtable, 0x00665f20, city_production_button_part_vtable, 0x00665f08
 civ3::Vtable civ3::CityProductionButton::class_vtable() const { return CIV3_VTABLE(city_production_button_vtable); }
 civ3::Vtable civ3::CityProductionButton::surface_class() const { return CIV3_VTABLE(city_production_button_part_vtable); }
-void civ3::CityProductionButton::delete_instance(uint32_t a0) { civ3::ui::city_production_button_delete(static_cast<civ3::Button*>(this), a0); }
-void civ3::CityProductionButton::paint() { civ3::ui::city_production_button_draw(static_cast<civ3::Button*>(this)); }
-void civ3::CityProductionButton::right_up(uint32_t a0, uint32_t a1) { civ3::ui::city_production_button_right_click(static_cast<civ3::Button*>(this), a0, a1); }
-void civ3::CityProductionButton::delete_owned(uint32_t a0) { civ3::ui::city_production_button_part_delete(static_cast<civ3::Surface*>(this), a0); }
 
 // AerialView: aerial_view_vtable, 0x00665538, aerial_view_surface_vtable, 0x00665520
 civ3::Vtable civ3::AerialView::class_vtable() const { return CIV3_VTABLE(aerial_view_vtable); }
 civ3::Vtable civ3::AerialView::surface_class() const { return CIV3_VTABLE(aerial_view_surface_vtable); }
-void civ3::AerialView::delete_instance(uint32_t a0) { civ3::ui::aerial_view_delete(this, static_cast<int32_t>(a0)); }
 uint32_t civ3::AerialView::is_running_modal() { return civ3::game::form_poll_network(); }
-uint32_t civ3::AerialView::invoke_button(int32_t a0) { civ3::ui::aerial_view_command(this, a0); return 0; }
-void civ3::AerialView::mouse_move(uint32_t a0, uint32_t a1) { return civ3::ui::aerial_view_mouse_move(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::AerialView::left_button_up(int32_t a0, int32_t a1) { civ3::ui::aerial_view_left_up(this, a0, a1); return 0; }
+uint32_t civ3::AerialView::invoke_button(int32_t a0) { command(a0); return 0; }
+uint32_t civ3::AerialView::left_button_up(int32_t a0, int32_t a1) { left_up(a0, a1); return 0; }
 uint32_t civ3::AerialView::left_button_down(int32_t a0, int32_t a1) { return civ3::ui::engine_noop_2(static_cast<const void*>(this), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1)); }
-uint32_t civ3::AerialView::key_down(uint32_t a0, int32_t a1) { return civ3::ui::aerial_view_key(this, static_cast<int32_t>(a0), a1); }
-void civ3::AerialView::paint() { return civ3::ui::aerial_view_paint(this); }
 uint32_t civ3::AerialView::left_released(int32_t a0, int32_t a1) { return civ3::ui::engine_noop_2(this, a0, a1); }
-void civ3::AerialView::right_up(uint32_t a0, uint32_t a1) { return civ3::ui::aerial_view_right_up(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-void civ3::AerialView::delete_owned(uint32_t a0) { civ3::ui::aerial_view_delete_from_surface(static_cast<civ3::Surface*>(this), static_cast<int32_t>(a0)); }
 
 // CityForm: city_form_vtable, 0x006658b0, city_form_surface_vtable, 0x00665898
 civ3::Vtable civ3::CityForm::class_vtable() const { return CIV3_VTABLE(city_form_vtable); }
 civ3::Vtable civ3::CityForm::surface_class() const { return CIV3_VTABLE(city_form_surface_vtable); }
-void civ3::CityForm::delete_instance(uint32_t a0) { civ3::ui::city_form_delete(this, a0); }
-uint32_t civ3::CityForm::is_running_modal() { return civ3::ui::city_form_poll(this); }
-uint32_t civ3::CityForm::input_wheel(int32_t a0, int32_t a1, int32_t a2) { civ3::ui::city_form_wheel(this, a0, a1, a2); return 0; }
-void civ3::CityForm::input_key(uint32_t a0, uint32_t a1) { civ3::ui::city_form_key_up_down(this, a0, a1); }
-uint32_t civ3::CityForm::invoke_button(int32_t a0) { civ3::ui::city_form_button(this, a0); return 0; }
-void civ3::CityForm::mouse_move(uint32_t a0, uint32_t a1) { return civ3::ui::city_form_mouse_move(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::CityForm::left_button_up(int32_t a0, int32_t a1) { civ3::ui::city_form_left_up(this, a0, a1); return 0; }
+uint32_t civ3::CityForm::input_wheel(int32_t a0, int32_t a1, int32_t a2) { wheel(a0, a1, a2); return 0; }
+uint32_t civ3::CityForm::invoke_button(int32_t a0) { button(a0); return 0; }
+uint32_t civ3::CityForm::left_button_up(int32_t a0, int32_t a1) { left_up(a0, a1); return 0; }
 uint32_t civ3::CityForm::scroll_tracked(int32_t a0, int32_t a1) { return civ3::ui::window_scroll_tracked(static_cast<civ3::Window*>(this), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1)); }
-uint32_t civ3::CityForm::scroll_moved(int32_t a0, int32_t a1) { civ3::ui::city_form_units_scroll(this, a0, a1); return 0; }
-uint32_t civ3::CityForm::key_down(uint32_t a0, int32_t a1) { return civ3::ui::city_form_key_down(this, a0, static_cast<uint32_t>(a1)); }
-void civ3::CityForm::paint() { return civ3::ui::city_form_draw(this); }
-void civ3::CityForm::right_up(uint32_t a0, uint32_t a1) { return civ3::ui::city_form_right_click(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-void civ3::CityForm::delete_owned(uint32_t a0) { civ3::ui::city_form_surface_delete(static_cast<civ3::Surface*>(this), a0); }
+uint32_t civ3::CityForm::scroll_moved(int32_t a0, int32_t a1) { units_scroll(a0, a1); return 0; }
 
 // Governor: governor_vtable, 0x0066ce90, governor_surface_vtable, 0x0066ce78
 civ3::Vtable civ3::Governor::class_vtable() const { return CIV3_VTABLE(governor_vtable); }
 civ3::Vtable civ3::Governor::surface_class() const { return CIV3_VTABLE(governor_surface_vtable); }
-void civ3::Governor::delete_instance(uint32_t a0) { civ3::ui::governor_delete(this, a0); }
 uint32_t civ3::Governor::is_running_modal() { return civ3::game::form_poll_network(); }
-void civ3::Governor::mouse_move(uint32_t a0, uint32_t a1) { return civ3::ui::governor_on_move(this, static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::Governor::left_button_up(int32_t a0, int32_t a1) { civ3::ui::governor_on_left(this, a0, a1); return 0; }
-uint32_t civ3::Governor::key_down(uint32_t a0, int32_t a1) { return static_cast<uint32_t>(civ3::ui::governor_on_key(this, static_cast<int32_t>(a0), a1)); }
-void civ3::Governor::paint() { return civ3::ui::governor_draw(this); }
-void civ3::Governor::delete_owned(uint32_t a0) { civ3::ui::governor_base_delete(static_cast<civ3::Surface*>(this), a0); }
+void civ3::Governor::mouse_move(uint32_t a0, uint32_t a1) { on_move(static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
+uint32_t civ3::Governor::left_button_up(int32_t a0, int32_t a1) { on_left(a0, a1); return 0; }
+uint32_t civ3::Governor::key_down(uint32_t a0, int32_t a1) { return static_cast<uint32_t>(on_key(static_cast<int32_t>(a0), a1)); }
 
 // CityList: city_list_vtable, 0x00665ef8, city_list_form_vtable, 0x00665d88, city_list_surface_vtable, 0x00665d70, city_list_part_vtable, 0x00665d64
 civ3::Vtable civ3::CityList::list_box_class() const { return CIV3_VTABLE(city_list_vtable); }
 civ3::Vtable civ3::CityList::class_vtable() const { return CIV3_VTABLE(city_list_form_vtable); }
 civ3::Vtable civ3::CityList::surface_class() const { return CIV3_VTABLE(city_list_surface_vtable); }
 civ3::Vtable civ3::CityList::part_class() const { return CIV3_VTABLE(city_list_part_vtable); }
-void civ3::CityList::delete_instance(uint32_t a0) { civ3::ui::city_list_delete(static_cast<civ3::Form*>(this), a0); }
-void civ3::CityList::right_down(uint32_t a0, uint32_t a1) { civ3::ui::city_list_right_press(static_cast<civ3::Form*>(this), static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-void civ3::CityList::delete_owned(uint32_t a0) { civ3::ui::city_list_surface_delete(static_cast<civ3::Surface*>(this), a0); }
 
 // ProductionList: production_list_vtable, 0x00665d60, production_list_form_vtable, 0x00665bf0, production_list_surface_vtable, 0x00665bd8, production_list_part_vtable, 0x00665bcc
 civ3::Vtable civ3::ProductionList::list_box_class() const { return CIV3_VTABLE(production_list_vtable); }

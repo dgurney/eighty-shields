@@ -99,9 +99,9 @@ void tile_of(int32_t index, int32_t& x, int32_t& y) {
 void open_main_screen() {
 	civ3::ui::window_open(&the_turn_window(), 0);
 	civ3::engine::form_clear(static_cast<civ3::Form*>(&civ3::the_main_screen()), 0x80000000);
-	civ3::ui::main_gui_start(&civ3::the_main_gui());
-	civ3::ui::map_view_lay_out(&map_view(), -1, -1, 1);
-	civ3::ui::map_view_update(&map_view());
+	civ3::the_main_gui().start();
+	map_view().lay_out(-1, -1, 1);
+	map_view().update();
 }
 
 // A new game's settings from the setup: the game's limits and victory
@@ -281,7 +281,7 @@ void start_saved_game() {
 		}
 		p->check_elimination(-1, 0, true);
 	}
-	civ3::ui::main_screen_select_unit(&civ3::the_main_screen(), nullptr, 0);
+	civ3::the_main_screen().select_unit(nullptr, 0);
 }
 
 } // namespace
@@ -339,9 +339,9 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	popup->with_advisor = 0;
 	popup->set_script_text(script_path().ptr(), ::source_literals::str_waiting_for_session.ptr(), -1, 0, 0, 0);
 	static_cast<Popup*>(popup)->flags = 0x16040;
-	popup_show(static_cast<Popup*>(popup), 0, 0);
-	civ3::ui::main_screen_start_turns(&civ3::the_main_screen());
-	civ3::ui::map_view_lay_out(&the_advisor_map_view(), 0x12c, 0x91, 1);
+	static_cast<Popup*>(popup)->show(0, 0);
+	civ3::the_main_screen().start_turns();
+	the_advisor_map_view().lay_out(0x12c, 0x91, 1);
 	// The view on this machine's start, or its current unit (the flag just
 	// cleared, the screen player's start).
 	int32_t x, y;
@@ -350,9 +350,9 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	Unit* unit = civ3::the_main_screen().current_unit_holder.current_unit;
 	if (unit) {
 		Unit* u = unit;
-		civ3::ui::main_screen_center_on(&civ3::the_main_screen(), u->x, u->y, 0, 0, 0);
+		civ3::the_main_screen().center_on(u->x, u->y, 0, 0, 0);
 	} else {
-		civ3::ui::main_screen_center_on(&civ3::the_main_screen(), x & 0xffff, y & 0xffff, 0, 0, 0);
+		civ3::the_main_screen().center_on(x & 0xffff, y & 0xffff, 0, 0, 0);
 	}
 	civ3::the_map().reveal(static_cast<bool>(civ3::the_scenario().game_setup.map_visible));
 	if (civ3::the_scenario().sections_loaded[1] != 0 && !screen->from_save) {
@@ -400,10 +400,10 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	}
 	civ3::the_main_screen().turn_waiting = 1;
 	civ3::engine::timer_set(&input_timer(), &input_tick, 1, 0x42, 0x42);
-	civ3::ui::animator_collect_units(&civ3::the_animator());
-	civ3::ui::popup_reset(static_cast<civ3::Popup*>(popup));
+	civ3::the_animator().collect_units();
+	static_cast<civ3::Popup*>(popup)->reset_popup();
 	const uint32_t result = civ3::quit_game() == 0;
-	game_popup_destruct(popup);
+	popup->GamePopup::destruct();
 	return result;
 }
 
@@ -691,7 +691,7 @@ void mp_start_players() {
 
 void mp_waiting_popup_destruct(GamePopup* self) {
 	// Its frame: the handler's record and five registers.
-	game_popup_destruct(self);
+	self->GamePopup::destruct();
 }
 
 GamePopup* mp_waiting_popup_delete(GamePopup* self, int32_t flags) {

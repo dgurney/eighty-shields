@@ -48,58 +48,65 @@ CheckBox* check_box_construct(CheckBox* self, uint32_t most_derived) {
 
 void check_box_destruct(Form* form) {
 	CheckBox* self = CheckBox::from_form(form);
-	check_box_reset(self);
+	self->reset_control();
 }
 
-void check_box_reset(CheckBox* self) {
-	reset_fields(self);
+} // namespace civ3::ui
+
+void civ3::CheckBox::reset_control() {
+	CheckBox* self = this;
+	ui::reset_fields(self);
 	civ3::ui::list_part_reset(self->base());
 	engine::form_reset(self->window());
 }
 
-int32_t check_box_set_text(CheckBox* self, const char* text, int32_t id, uint32_t checked) {
+int32_t civ3::CheckBox::set_text(const char* text, int32_t id, uint32_t checked) {
+	CheckBox* self = this;
 	if (!text) return 3;
 	ListBoxBase* base = self->base();
-	check_box_mark(self, static_cast<uint32_t>(base->rows.count), checked);
+	mark(static_cast<uint32_t>(base->rows.count), checked);
 	NameList* rows = &base->rows;
 	rows->name = reinterpret_cast<int8_t*>(const_cast<char*>(text));
 	rows->unknown_20 = 0;
 	rows->tag = 0;
-	return name_list_add(rows, id) ? 4 : 0;
+	return rows->add(id) ? 4 : 0;
 }
 
-void check_box_toggle_id(CheckBox* self, int32_t id) {
-	check_box_mark_id(self, id, check_box_marked_id(self, id) ? 0u : 1u);
+void civ3::CheckBox::toggle_id(int32_t id) {
+	mark_id(id, marked_id(id) ? 0u : 1u);
 }
 
-void check_box_mark_id(CheckBox* self, int32_t id, uint32_t on) {
-	check_box_mark(self, seek(self, id), on);
+void civ3::CheckBox::mark_id(int32_t id, uint32_t on) {
+	CheckBox* self = this;
+	mark(ui::seek(self, id), on);
 }
 
-uint32_t check_box_marked_id(CheckBox* self, int32_t id) {
-	return check_box_marked(self, seek(self, id));
+uint32_t civ3::CheckBox::marked_id(int32_t id) {
+	CheckBox* self = this;
+	return marked(ui::seek(self, id));
 }
 
-void check_box_toggle(CheckBox* self, uint32_t row) {
-	check_box_mark(self, row, check_box_marked(self, row) ? 0u : 1u);
+void civ3::CheckBox::toggle(uint32_t row) {
+	mark(row, marked(row) ? 0u : 1u);
 }
 
-void check_box_mark(CheckBox* self, uint32_t row, uint32_t on) {
+void civ3::CheckBox::mark(uint32_t row, uint32_t on) {
+	CheckBox* self = this;
 	ListBoxBase* base = self->base();
 	const uint32_t mask = static_cast<uint32_t>(base->selected);
 	base->selected = static_cast<int32_t>(on ? mask | civ3::bit(row) : mask & ~civ3::bit(row));
 }
 
-uint32_t check_box_marked(CheckBox* self, uint32_t row) {
+uint32_t civ3::CheckBox::marked(uint32_t row) {
+	CheckBox* self = this;
 	return static_cast<uint32_t>(self->base()->selected) & civ3::bit(row);
 }
 
-void check_box_set_checked(CheckBox* self, uint32_t mask) {
+void civ3::CheckBox::set_checked(uint32_t mask) {
+	CheckBox* self = this;
 	self->base()->selected = static_cast<int32_t>(mask);
 	static_cast<::civ3::Window*>(self->window())->refresh();
 }
-
-} // namespace civ3::ui
 
 // 0x0052e3e0
 void civ3::ui::check_box_complete_destruct(CheckBox* self) {

@@ -39,9 +39,9 @@ void receive_production(MpObject*, ProductionMessage* message) {
 		map_redraw() = 1;
 		return;
 	}
-	ui::city_form_list_refresh(&form->production_list);
+	form->production_list.city_refresh();
 	City* shown_city(form->city);
-	if (shown_city->order.type == City::unit) ui::city_form_load_unit_art(form, shown_city->order.id);
+	if (shown_city->order.type == City::unit) form->load_unit_art(shown_city->order.id);
 	ui::window_refresh(static_cast<Form*>(form));
 }
 
@@ -52,7 +52,7 @@ void receive_queue_set(MpObject*, QueueSetMessage* message) {
 	if (city->owner != civ3::the_main_screen().screen_player) return;
 	CityForm* form = &the_city_form();
 	if (civ3::engine::is_window_shown(form))
-		ui::city_form_queue_changed(form, message->type, message->id, static_cast<uint32_t>(message->add), message->selected);
+		form->queue_changed(message->type, message->id, static_cast<uint32_t>(message->add), message->selected);
 }
 
 void receive_city_citizens(MpObject*, CityCitizensMessage* message) {
@@ -92,7 +92,7 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 	const int32_t choice = message->choice;
 	if (choice == SpaceshipChoiceMessage::show_city) {
 		if (message->player != civ3::the_main_screen().screen_player) return;
-		ui::spaceship_screen_close(&the_spaceship_screen());
+		the_spaceship_screen().close_screen();
 		engine::window_show(static_cast<Window*>(&the_main_screen()));
 		city->zoom_to(0);
 		return;

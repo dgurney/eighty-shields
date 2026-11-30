@@ -27,9 +27,13 @@ void reset_players(MpPlayers* self) {
 	for (uint32_t k = 0; k < 9; ++k) self->turn_ended[k] = 0;
 }
 
-void player_records_clear(MpSession*) {
+} // namespace civ3::net
+
+void civ3::MpSession::clear_player_records() {
 	for (uint32_t k = 0; k < mp_player::all; ++k) mp_player::record(k)->reset();
 }
+
+namespace civ3::net {
 
 void game_type_reset(mp_setup::MpSetup* self, bool fresh) {
 	self->game_type = 0;

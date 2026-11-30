@@ -62,7 +62,7 @@ int32_t hit_points_left(Unit* u) {
 // 0x40000000 is set, else this machine's wait for one (mp_unit_wait).
 void after_command(MpObject* self, Unit* u) {
 	if (the_main_screen().current_unit_holder.current_unit != u) return;
-	if (the_game().preferences & 0x40000000u) ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
+	if (the_game().preferences & 0x40000000u) the_main_screen().select_unit(nullptr, 0u);
 	else unit_wait(self);
 }
 
@@ -95,7 +95,7 @@ void receive_unit_target(MpObject* self, UnitTargetMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (u) {
 		move_to(u, message->x, message->y);
-		ui::main_screen_unit_target(&the_main_screen(), u, message->target_x, message->target_y, message->mode);
+		the_main_screen().unit_target(u, message->target_x, message->target_y, message->mode);
 		u->take_turn();
 		if (sends_units()) send_unit(self, u);
 	}
@@ -114,9 +114,9 @@ void receive_join(MpObject* self, JoinMessage* message) {
 		};
 		if (fighting(message->target_x, message->target_y) || fighting(u->x, u->y)) return;
 		if (message->air)
-			ui::main_screen_join_air(&the_main_screen(), u, message->target_x, message->target_y, message->like);
+			the_main_screen().join_air(u, message->target_x, message->target_y, message->like);
 		else
-			ui::main_screen_join(&the_main_screen(), u, message->target_x, message->target_y, message->like);
+			the_main_screen().join(u, message->target_x, message->target_y, message->like);
 	}
 	after_command(self, u);
 }
@@ -156,7 +156,7 @@ void receive_unit_command(MpObject* self, UnitCommandMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	move_to(u, message->x, message->y);
-	const bool issued = ui::main_screen_issue_command(&the_main_screen(), message->command, u) != 0;
+	const bool issued = the_main_screen().issue_command(message->command, u) != 0;
 	// The commands that take the unit off the map or out of the game
 	// (disband, the city's founding and joining, the upgrade, the
 	// pillage's 0x10000040 and 0x10000080) [guess: which each is], and the
@@ -173,7 +173,7 @@ void receive_unit_command(MpObject* self, UnitCommandMessage* message) {
 		}
 	}
 	CityForm* form = &the_city_form();
-	if (civ3::engine::window_shown(static_cast<civ3::Window*>(form))) ui::city_form_units_scroll(form, 0, 0);
+	if (civ3::engine::window_shown(static_cast<civ3::Window*>(form))) form->units_scroll(0, 0);
 	after_command(self, u);
 }
 
@@ -182,8 +182,8 @@ void receive_unit_wake(MpObject*, UnitWakeMessage* message) {
 	if (!u) return;
 	// Its hit points left, unclamped: none or fewer leaves it.
 	if (u->max_hit_points() - u->damage <= 0) return;
-	if (ui::main_screen_player_sits_out(&the_main_screen(), u->owner)) {
-		ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
+	if (the_main_screen().player_sits_out(u->owner)) {
+		the_main_screen().select_unit(nullptr, 0u);
 		return;
 	}
 	move_to(u, message->x, message->y);
@@ -198,7 +198,7 @@ void receive_unit_order(MpObject* self, BombardTileMessage* message) {
 		if (!(u->status & 4u)) {
 			u->bombard(message->target_x, message->target_y);
 			if (message->by_command) {
-				ui::main_screen_unit_action(&the_main_screen(), u, message->target_x, message->target_y, 0x1f);
+				the_main_screen().unit_action(u, message->target_x, message->target_y, 0x1f);
 				send_unit(self, u);
 			} else {
 				send_moved(self, u);

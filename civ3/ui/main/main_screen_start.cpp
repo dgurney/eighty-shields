@@ -42,9 +42,8 @@ CIV3_STRING(str_play_intro, "PlayIntro");
 
 #include <cstddef>
 
-namespace civ3::ui {
-
-void main_screen_new_game(MainScreen* self) {
+void civ3::MainScreen::new_game() {
+	MainScreen* self = this;
 	if (mp_join_pending()) return;
 	if (prefs::read_int(::source_literals::str_play_intro.ptr(), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
@@ -76,7 +75,8 @@ void main_screen_new_game(MainScreen* self) {
 	civ3::engine::movie_player_destruct(movie);
 }
 
-void main_screen_debug_start(MainScreen* self) {
+void civ3::MainScreen::debug_start() {
+	MainScreen* self = this;
 	// The debug mode's show-all bit (4) toggled, its copy (8) set to it,
 	// neither in a network game.
 	Game* game = &the_game();
@@ -106,8 +106,9 @@ void main_screen_debug_start(MainScreen* self) {
 	mark(civilization().noun);
 }
 
-void main_screen_start_turns(MainScreen* self) {
-	main_screen_scroll_to(self, 0, 0, 0, uint8_t{0});
+void civ3::MainScreen::start_turns() {
+	MainScreen* self = this;
+	self->scroll_to(0, 0, 0, uint8_t{0});
 	self->city_font_size = 0xa;
 	self->map_font_size = 0xc;
 	self->city_font = civ3::ui::font_get(0xa, 0);
@@ -124,7 +125,8 @@ void main_screen_start_turns(MainScreen* self) {
 	}
 }
 
-uint8_t main_screen_watches_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* u) {
+uint8_t civ3::MainScreen::watches_unit_at(int32_t x, int32_t y, Unit* u) {
+	MainScreen* self = this;
 	// What the screen player sees of the tile: by its units, cities and
 	// other means, and by air reconnaissance.
 	Tile* t = map::tile_at(x, y);
@@ -133,7 +135,8 @@ uint8_t main_screen_watches_unit_at(MainScreen* self, int32_t x, int32_t y, Unit
 	return (seen & 1u << (id & 31)) || u->owner == self->screen_player;
 }
 
-uint8_t main_screen_hides_unit(MainScreen* self, Unit* u) {
+uint8_t civ3::MainScreen::hides_unit(Unit* u) {
+	MainScreen* self = this;
 	// The debug mode's show-all hides nothing outside a network game.
 	if (!civ3::net::is_multiplayer()) {
 		Game* game = &the_game();
@@ -154,6 +157,4 @@ uint8_t main_screen_hides_unit(MainScreen* self, Unit* u) {
 	if (army && army->container == -1) return 0;
 	return 1;
 }
-
-} // namespace civ3::ui
 

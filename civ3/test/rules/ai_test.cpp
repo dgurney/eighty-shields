@@ -765,7 +765,7 @@ constexpr const char* save = "saves/rome_multiplayer.SAV";
 	const auto assign_worker = [&] {
 		Unit* worker = ruler->spawn_unit(type, capital->x, capital->y, -1, -1, 1, 0, -1);
 		h.require(static_cast<bool>(worker), "The capital can hold a worker");
-		ui::main_screen_auto_trade_routes(screen, worker);
+		screen->auto_trade_routes(worker);
 		h.require(worker->state == Unit::trade_routes, "The Worker accepted the trade route order");
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);

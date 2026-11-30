@@ -65,14 +65,20 @@ MpWaiting* mp_waiting_construct(MpWaiting* self) {
 	return self;
 }
 
-void mp_waiting_destruct(MpWaiting* self) {
+} // namespace civ3::ui
+
+void civ3::MpWaiting::destruct() {
+	MpWaiting* self = this;
 	new (self) civ3::MpWaiting;
 	crt::eh_vector_destructor_iterator(&self->drop_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	button_destruct(&self->drop_button);
+	ui::button_destruct(&self->drop_button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
-void mp_waiting_draw(MpWaiting* self) {
+// The popup drawn (slot 0x58): its frame, whom it waits on, cut to its
+// width with "..." where it is wider, and the seconds left.
+void civ3::MpWaiting::paint() {
+	MpWaiting* self = this;
 	// Whom it waits on is written to a line in the frame, where the
 	// original has it, as its address is passed on; the calls go below it.
 	civ3::FixedString<0x104> line{};
@@ -99,35 +105,38 @@ void mp_waiting_draw(MpWaiting* self) {
 			line.data()[static_cast<int32_t>(line.size()) - 1] = 0;
 			room = MpWaiting::line_width - width(::civ3::source_literals::str_ellipsis.ptr());
 		}
-		append(line.ptr(), ::civ3::source_literals::str_ellipsis.ptr());
+		ui::append(line.ptr(), ::civ3::source_literals::str_ellipsis.ptr());
 	}
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, MpWaiting::line_width);
 	// The seconds left, which may be fewer than none: the time runs out at
 	// the poll whose seconds reach it.
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), MpWaiting::timeout - self->seconds);
-	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
-	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
+	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
+	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, MpWaiting::line_width);
 }
 
-int32_t mp_waiting_on_key(MpWaiting* self, int32_t unused, int32_t key) {
+int32_t civ3::MpWaiting::on_key(int32_t unused, int32_t key) {
+	MpWaiting* self = this;
 		(void)self;
 	(void)unused;
 	(void)key;
 	return 1;
 }
 
-void mp_waiting_on_button(MpWaiting* self, int32_t id) {
-	if (id == 0) drop(self);
-	end(self);
+void civ3::MpWaiting::on_button(int32_t id) {
+	MpWaiting* self = this;
+	if (id == 0) ui::drop(self);
+	ui::end(self);
 }
 
-int32_t mp_waiting_poll(MpWaiting* self) {
+int32_t civ3::MpWaiting::poll() {
+	MpWaiting* self = this;
 	net::poll();
-	if (seconds_since(self) != self->seconds) {
-		self->seconds = seconds_since(self);
+	if (ui::seconds_since(self) != self->seconds) {
+		self->seconds = ui::seconds_since(self);
 		static_cast<::civ3::Window*>(self)->refresh();
 	}
 	if (self->seconds == MpWaiting::offer && self->player != -1) {
@@ -135,28 +144,32 @@ int32_t mp_waiting_poll(MpWaiting* self) {
 		if (!civ3::engine::window_shown(static_cast<civ3::Window*>(button))) static_cast<::civ3::Window*>(button)->open(0);
 	}
 	if (self->seconds == MpWaiting::timeout) {
-		drop(self);
-		end(self);
+		ui::drop(self);
+		ui::end(self);
 	}
 	return 1;
 }
 
-MpWaiting* mp_waiting_delete(MpWaiting* self, int32_t flags) {
-	mp_waiting_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+// The deleting destructor (its vtable's slot 0): the destructor, and the
+// memory freed where `flags` has 1. The same from its surface's vtable
+// (0x00666e60, slot 0xc), the object 0x274 before the surface.
+void civ3::MpWaiting::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) crt::operator_delete(this);
 }
 
-MpWaiting* mp_waiting_delete_from_surface(Surface* surface, int32_t flags) {
-	return mp_waiting_delete(static_cast<MpWaiting*>(Form::from_surface(surface)), flags);
+void civ3::MpWaiting::delete_owned(uint32_t flags) {
+	static_cast<MpWaiting*>(Form::from_surface(static_cast<Surface*>(this)))->MpWaiting::delete_instance(flags);
 }
+
+namespace civ3::ui {
 
 int32_t mp_waiting_static_initialize() {
 	mp_waiting_construct(&the_mp_waiting());
 	return platform::lifetime::on_exit(&civ3::ui::mp_waiting_static_destroy);
 }
 
-void mp_waiting_static_destroy() { mp_waiting_destruct(&the_mp_waiting()); }
+void mp_waiting_static_destroy() { the_mp_waiting().destruct(); }
 
 } // namespace civ3::ui
 

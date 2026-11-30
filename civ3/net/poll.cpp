@@ -133,9 +133,9 @@ int32_t interval_of(MpObject* mp) {
 void play_moves() {
 	engine::units_set_animations();
 	Animator* animator = &the_animator();
-	ui::animator_end_moves(animator);
-	ui::animator_collect_units(animator);
-	ui::animator_run(animator);
+	animator->end_moves();
+	animator->collect_units();
+	animator->run();
 }
 
 // The step's end: its clock begins again, the step and the steps since the
@@ -246,8 +246,8 @@ void turn_begin_received(MpObject* self) {
 	self->turn_begun = 1;
 	Popup* form = static_cast<Popup*>(ui::get_popup_form());
 	const uint32_t flags = the_game().preferences >> 15 & 0x4000;
-	ui::popup_form_set_text(form, static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_mp_turn_begin.ptr(), -1, nullptr, flags, nullptr);
-	ui::popup_show(form, 0, 0);
+	form->form_set_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_mp_turn_begin.ptr(), -1, nullptr, flags, nullptr);
+	form->show(0, 0);
 }
 
 // A slot joined (kind 0x68): the name of the record's player copied into the
@@ -412,7 +412,7 @@ void wait_dialog_build(MpWaitDialog* self) {
 		Sprite* normal = &self->drop_images[0];
 		const int32_t w = normal->width, h = normal->height;
 		Button* drop = &self->drop;
-		ui::button_create(drop, static_cast<const char*>(text), 0, (300 - w) / 2, 0x46 - h, w, h, self, 0u);
+		drop->create_button(static_cast<const char*>(text), 0, (300 - w) / 2, 0x46 - h, w, h, self, 0u);
 		drop->images[0] = &self->drop_images[0];
 		drop->images[1] = &self->drop_images[1];
 		drop->images[2] = &self->drop_images[2];
@@ -446,7 +446,7 @@ void game_poll(MpObject* self) {
 		case MessageKind::turn_begin: turn_begin_received(self); break;
 		case MessageKind::latency: latency_received(self, reinterpret_cast<LatencyMessage*>(m)); break;
 		case MessageKind::chat:
-			ui::message_log_add_chat(&civ3::the_main_gui(), static_cast<const char*>(reinterpret_cast<ChatMessage*>(m)->text.ptr()), reinterpret_cast<ChatMessage*>(m)->player);
+			civ3::the_main_gui().log_add_chat(static_cast<const char*>(reinterpret_cast<ChatMessage*>(m)->text.ptr()), reinterpret_cast<ChatMessage*>(m)->player);
 			break;
 		case MessageKind::audience: audience_received(self, reinterpret_cast<AudienceMessage*>(m)); break;
 		case MessageKind::audience_reply:
@@ -482,7 +482,7 @@ void game_poll(MpObject* self) {
 		open_pending_diplomacy(self);
 	}
 	if (civ3::the_main_screen().main_gui_open())
-		ui::main_gui_draw_players_panel(&civ3::the_main_gui());
+		civ3::the_main_gui().draw_players_panel();
 	if (paused()) return;
 	if (check_replies(self) && !waiting()) {
 		for (MessageHead* m = queue_take(&self->queue, static_cast<uint32_t>(self->step)); m;
@@ -536,7 +536,7 @@ void game_poll(MpObject* self) {
 		send_turn_end(self);
 	}
 	if (game_type() == 1)
-		ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
+		the_main_screen().select_unit(nullptr, 0u);
 	end_step(self);
 }
 
@@ -563,7 +563,7 @@ void open_pending_diplomacy(MpObject* self) {
 	if (!deal->open || !screens_free(self, 1, 1)) return;
 	TripleList* theirs = deal->their_offers.head ? &deal->their_offers : nullptr;
 	TripleList* ours = deal->our_offers.head ? &deal->our_offers : nullptr;
-	ui::diplomacy_form_do_diplomacy(&the_diplomacy_form(), deal->message, deal->arg, deal->civ, deal->no_audience, deal->meeting, deal->their_proposal, ours, theirs);
+	the_diplomacy_form().do_diplomacy(deal->message, deal->arg, deal->civ, deal->no_audience, deal->meeting, deal->their_proposal, ours, theirs);
 	deal->open = 0;
 	deal->message = -1;
 	deal->arg = -1;
@@ -611,7 +611,7 @@ void check_draws(MpObject* self, int32_t step, int32_t draw, int32_t player) {
 			GamePopup* popup = &popup_storage;
 			ui::construct_game_popup(popup);
 			set_text(static_cast<Popup*>(popup), ::source_literals::str_mp_resynch.ptr());
-			ui::popup_show(static_cast<Popup*>(popup), 0, 0);
+			static_cast<Popup*>(popup)->show(0, 0);
 			quit_game() = 1;
 			net_globals::back_to_menu() = 1;
 			ui::destroy_game_popup(popup);
@@ -620,10 +620,10 @@ void check_draws(MpObject* self, int32_t step, int32_t draw, int32_t player) {
 			GamePopup* popup = &popup_value;
 			ui::construct_game_popup(popup);
 			set_text(static_cast<Popup*>(popup), ::source_literals::str_mp_client_resynch.ptr());
-			ui::popup_show(static_cast<Popup*>(popup), 0, 0);
+			static_cast<Popup*>(popup)->show(0, 0);
 			quit_game() = 1;
 			net_globals::back_to_menu() = 1;
-			ui::game_popup_destruct(popup);
+			popup->GamePopup::destruct();
 		}
 	}
 	draw_of(player) = draw;

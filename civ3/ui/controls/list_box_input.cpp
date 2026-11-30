@@ -130,7 +130,7 @@ uint32_t civ3::ui::list_box_mouse_move(Form* self, int32_t x, int32_t y) {
 		draw_row(b, old);
 	} else {
 		p->hovered_row = row;
-		if (b->look & 1) civ3::ui::list_box_select_row(b, row, 1);
+		if (b->look & 1) b->select_row(row, 1);
 		if (p->hovered_row == old) return 0;
 		if (old != -1) draw_row(b, old);
 		draw_row(b, p->hovered_row);
@@ -176,7 +176,7 @@ uint32_t civ3::ui::list_box_mouse_down(Form* self, int32_t x, int32_t y) {
 			cursor_item(rows)->unknown_8 = cursor_item(rows)->unknown_8 ? 0 : 1;
 		}
 	}
-	civ3::ui::list_box_select_row(b, row, 1);
+	b->select_row(row, 1);
 	if (p->flags & ListBoxBase::tells_parent)
 		if (civ3::Window* parent = static_cast<Window*>(parent_of(b))) parent->invoke_button(-1);
 	return 0;
@@ -330,7 +330,7 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 			int8_t* const name = rows->cursor ? rows->current()->name : 0;
 			const int32_t first = static_cast<int8_t>((reinterpret_cast<const char*>(name))[0]);
 			if (first == letter || first == lower) {
-				civ3::ui::list_box_select_row(b, rows->index, 1);
+				b->select_row(rows->index, 1);
 				return 1;
 			}
 		}

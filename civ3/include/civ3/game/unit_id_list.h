@@ -10,7 +10,7 @@
 namespace civ3 {
 
 // A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
-// bytes, which the list's add (unit_id_list_append) makes with operator new
+// bytes, which the list's add (UnitIdList::append) makes with operator new
 // and whose slot 0 deletes one.
 struct UnitIdNode {
 	virtual Vtable class_vtable() const;

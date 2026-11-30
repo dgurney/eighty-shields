@@ -5,7 +5,6 @@
 // setters but the text's setter.
 #pragma once
 
-
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
@@ -75,24 +74,40 @@ struct TextField : Form {
 		masked = 0x2,
 	};
 	enum Modifier : uint32_t { shift = 0x1, control = 0x2 };
+
+	bool caret_fits();
+	int32_t hit(int32_t x, int32_t y, const char** lines, int32_t line_count);
+	int32_t on_char(int32_t character, uint32_t key);
+	int32_t on_key(uint32_t key);
+	void press_at(int32_t x, int32_t y);
+	void release_at(int32_t x, int32_t y);
+	void move(int32_t x, int32_t y);
+	void wrap(const char** lines, int32_t* count);
+	void caret_point(const char** lines, int32_t count, int32_t offset, int32_t* x, int32_t* y);
+	int32_t line_at(int32_t offset, const char** lines, int32_t count);
+	civ3::Word set_limit(uint32_t limit);
+	uint32_t clear_field();
+	uint32_t focus_next();
+	uint32_t destruct();
+	uint32_t redraw_2(uint32_t unused_arg_0, uint32_t unused_arg_1);
+	uint32_t create(uint32_t x, uint32_t y, int32_t width, uint32_t height, civ3::Window* parent, uint32_t tab_out);
+	bool focused();
+
+	// The field's text (0x006239d0): a field without a buffer is
+	// left alone; otherwise the text, cut (in the caller's string, a character
+	// at a time from its end) to the field's length, is copied into it, the
+	// caret put at its end and the field redrawn.
+	void set_text(int8_t* text);
+	// The caret at the text's end and the field redrawn, inlined in the
+	// original: the redraw is called from `depth` bytes below c.esp, below the
+	// caller's frame (civ3::call_at).
+	void caret_to_end();
+	// The field's text.
+	int8_t* get_text();
 };
 inline constexpr uint32_t TextField::size = sizeof(TextField);
 
 namespace ui {
-
-// The field's text (0x006239d0): a field without a buffer is
-// left alone; otherwise the text, cut (in the caller's string, a character
-// at a time from its end) to the field's length, is copied into it, the
-// caret put at its end and the field redrawn.
-void text_field_set_text(TextField* self, int8_t* text);
-
-// The caret at the text's end and the field redrawn, inlined in the
-// original: the redraw is called from `depth` bytes below c.esp, below the
-// caller's frame (civ3::call_at).
-void text_field_caret_to_end(TextField* self);
-
-// The field's text.
-int8_t* text_field_text(TextField* self);
 
 // The control the list's cursor is on, or none for an
 // empty list.

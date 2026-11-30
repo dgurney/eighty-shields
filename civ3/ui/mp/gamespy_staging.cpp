@@ -25,7 +25,7 @@ GamespyPicker* gamespy_picker_construct(GamespyPicker* self) {
 
 void gamespy_picker_destruct(GamespyPicker* self) {
 	self->unknown_34bc = 0;
-	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(self));
+	static_cast<civ3::Picker*>(self)->destruct();
 }
 
 GamespyStaging* gamespy_staging_construct(GamespyStaging* self) {
@@ -44,16 +44,19 @@ GamespyStaging* gamespy_staging_construct(GamespyStaging* self) {
 	return self;
 }
 
-void gamespy_staging_destruct(GamespyStaging* self) {
+} // namespace civ3::ui
+
+void civ3::GamespyStaging::destruct() {
+	GamespyStaging* self = this;
 	new (self) civ3::GamespyStaging;
 	crt::eh_vector_destructor_iterator(&self->buttons[0], Button::size, 8, &::civ3::ui::button_destruct);
-	destruct_scroll_bar(&self->scroll);
+	ui::destruct_scroll_bar(&self->scroll);
 	TextField* field = &self->chat_field;
 	Form* form = static_cast<Form*>(field);
 	new (form) civ3::TextField;
-	civ3::ui::text_field_destroy(field);
+	field->clear_field();
 	civ3::engine::timer_destruct(&field->blink_timer);
-	destruct_scroll_bar(&field->scroll_bar);
+	ui::destruct_scroll_bar(&field->scroll_bar);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
 	crt::eh_vector_destructor_iterator(&self->pickers[0], GamespyPicker::size, 2, &::civ3::ui::gamespy_picker_destruct);
 	civ3::engine::sprite_release(&self->sprite_e00);
@@ -61,19 +64,22 @@ void gamespy_staging_destruct(GamespyStaging* self) {
 	for (Sprite* sprites : sprite_groups)
 		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	civ3::engine::sprite_release(&self->sprite_c48);
-	button_destruct(&self->button);
+	ui::button_destruct(&self->button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
 
-GamespyStaging* gamespy_staging_delete(GamespyStaging* self, int32_t flags) {
-	gamespy_staging_destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+// The deleting destructor (its vtable's slot 0, 0x004968c0) and the same
+// from its surface's (0x004997e0).
+void civ3::GamespyStaging::delete_instance(uint32_t flags) {
+	destruct();
+	if (flags & 1) crt::operator_delete(this);
 }
 
-GamespyStaging* gamespy_staging_delete_from_surface(Surface* surface, int32_t flags) {
-	return gamespy_staging_delete(static_cast<GamespyStaging*>(Form::from_surface(surface)), flags);
+void civ3::GamespyStaging::delete_owned(uint32_t flags) {
+	static_cast<GamespyStaging*>(Form::from_surface(static_cast<Surface*>(this)))->GamespyStaging::delete_instance(flags);
 }
+
+namespace civ3::ui {
 
 int32_t gamespy_staging_static_initialize() {
 	gamespy_staging_construct(&::civ3::the_gamespy_staging());
@@ -81,7 +87,7 @@ int32_t gamespy_staging_static_initialize() {
 }
 
 void gamespy_staging_static_destroy() {
-	gamespy_staging_destruct(&::civ3::the_gamespy_staging());
+	::civ3::the_gamespy_staging().destruct();
 }
 
 } // namespace civ3::ui

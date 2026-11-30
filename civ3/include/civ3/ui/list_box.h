@@ -180,6 +180,39 @@ struct ListBox : virtual Form, virtual ListBoxBase {
 	ListBoxBase* base() { return this; }
 	Form* fixed_form() { return this; }
 	ListBoxBase* fixed_part() { return this; }
+
+	// A row of `text` and `id` added (0x00618a10): its height the
+	// lines its text wraps to in the box's width, but 1 for a `single` one (a
+	// byte's worth) and where nothing is left of the width, added to the
+	// box's lines either way. The rows' add's result, or 3 without a text.
+	int32_t add(const char* text, int32_t id, uint32_t single);
+	// The row whose text is `text` but for its case (0x006188c0),
+	// or -1 (also for no text or no rows); the rows' cursor back where it was.
+	int32_t find(const char* text);
+	// The box emptied (0x00615e80): the cursor's refresh, the
+	// list's part reset and the box's fields from their defaults.
+	void clear();
+	void draw_list_row(int32_t row);
+	uint32_t draw_list();
+	// The row of `id` selected (0x00615f20), or none where no row
+	// has it, the parent told.
+	void select(int32_t id);
+	// Row `row` selected, or none for a negative one (0x00615fa0):
+	// unless it is selected already (and the box is not
+	// `selecting`), the box scrolled to show it, its callback called with its
+	// id, the parent told where `notify` asks (its slots 0x104 with the id and
+	// 0x100 with the id and list_box_notice, and slot 0x1c of what it holds at
+	// 0x94), and the box redrawn.
+	void select_row(int32_t row, int32_t notify);
+	// The box drawn anew (0x00618af0): where its rows no longer
+	// fit as they did, attached again (whose error it returns), its first row
+	// selected (or none, where none was) and the input let go; otherwise the
+	// selected row selected again. Then its scroll bars' ranges, its callback
+	// and its parent told of the selected row. 0.
+	int32_t refresh_list();
+	// The attach at the list's place, inlined in the original: attach is called
+	// from `depth` bytes below c.esp, below the caller's frame (civ3::call_at).
+	int32_t set_up(Window* parent, uint32_t flags);
 };
 
 struct ListBoxLook {
@@ -235,6 +268,24 @@ struct TaggedListBox : ListBox {
 	ListBox* box() { return this; }
 	static TaggedListBox* from_form(Form* form) { return dynamic_cast<TaggedListBox*>(form); }
 	static TaggedListBox* from_part(ListBoxBase* part) { return dynamic_cast<TaggedListBox*>(part); }
+
+	// The production list's rows' values made anew (0x00425060) for the shown
+	// city (city_form_city): an improvement's 1 where the city cannot build it
+	// yet or has it queued or builds it, else 0 (0 for each with Shift held);
+	// then the list refreshed.
+	void city_refresh();
+	// A list's rows cleared and its part placed at `rect` (0x004256c0), with
+	// the bounds' `flag`.
+	void set_rect(void* rect, uint32_t flag);
+
+	// Its rows' values freed (0x00427570).
+	void clear_values();
+	// Set up for `capacity` rows in `parent` (0x00423660): its values' array
+	// made where it has none, the box emptied and placed at `rect`.
+	void set_up(void* rect, int32_t capacity, void* parent);
+	// A row of `text` and `id` added, of one line (0x00423750), where there is
+	// room: `value` kept for it, and `tag` given to its item.
+	void add(const char* text, int32_t id, uint32_t value, uint32_t tag);
 };
 
 namespace ui {
@@ -258,52 +309,6 @@ TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_deri
 // its rows' values freed, then the list box's destructor.
 void tagged_list_box_destruct(Form* form);
 
-// Its rows' values freed (0x00427570).
-void tagged_list_box_clear_values(TaggedListBox* self);
-
-// Set up for `capacity` rows in `parent` (0x00423660): its values' array
-// made where it has none, the box emptied and placed at `rect`.
-void tagged_list_box_set_up(TaggedListBox* self, void* rect, int32_t capacity, void* parent);
-
-// A row of `text` and `id` added, of one line (0x00423750), where there is
-// room: `value` kept for it, and `tag` given to its item.
-void tagged_list_box_add(TaggedListBox* self, const char* text, int32_t id, uint32_t value, uint32_t tag);
-
-// A row of `text` and `id` added (0x00618a10): its height the
-// lines its text wraps to in the box's width, but 1 for a `single` one (a
-// byte's worth) and where nothing is left of the width, added to the
-// box's lines either way. The rows' add's result, or 3 without a text.
-int32_t list_box_add(ListBox* self, const char* text, int32_t id, uint32_t single);
-
-// The row whose text is `text` but for its case (0x006188c0),
-// or -1 (also for no text or no rows); the rows' cursor back where it was.
-int32_t list_box_find(ListBox* self, const char* text);
-
-// The box emptied (0x00615e80): the cursor's refresh, the
-// list's part reset and the box's fields from their defaults.
-void list_box_clear(ListBox* self);
-void list_box_draw_row(ListBox* box, int32_t row);
-uint32_t list_box_draw(ListBox* self);
-
-// The row of `id` selected (0x00615f20), or none where no row
-// has it, the parent told.
-void list_box_select(ListBox* self, int32_t id);
-
-// Row `row` selected, or none for a negative one (0x00615fa0):
-// unless it is selected already (and the box is not
-// `selecting`), the box scrolled to show it, its callback called with its
-// id, the parent told where `notify` asks (its slots 0x104 with the id and
-// 0x100 with the id and list_box_notice, and slot 0x1c of what it holds at
-// 0x94), and the box redrawn.
-void list_box_select_row(ListBox* self, int32_t row, int32_t notify);
-
-// The box drawn anew (0x00618af0): where its rows no longer
-// fit as they did, attached again (whose error it returns), its first row
-// selected (or none, where none was) and the input let go; otherwise the
-// selected row selected again. Then its scroll bars' ranges, its callback
-// and its parent told of the selected row. 0.
-int32_t list_box_refresh(ListBox* self);
-
 // The box made in `parent` at (`x`, `y`) with `flags` (ListBox::Flag), a
 // method of the list's part (its slot 4; 0x00616720): its
 // window's flags, the draw (whose result 7 asks for the box's own size, and
@@ -311,10 +316,6 @@ int32_t list_box_refresh(ListBox* self);
 // scrolled to show the selected row, and its surface's fonts and styles. 3
 // without a parent, else 0 or an error.
 int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y, uint32_t flags);
-
-// The attach at the list's place, inlined in the original: attach is called
-// from `depth` bytes below c.esp, below the caller's frame (civ3::call_at).
-int32_t list_box_set_up(ListBox* self, Window* parent, uint32_t flags);
 
 // The selected row, and its id or that of row `row`
 // (0x0060c900, 0x0060c9e0), 0 for no rows; the
@@ -333,8 +334,6 @@ int32_t list_box_id_at(ListBoxBase* self, int32_t row);
 // a row chosen (the callback and the parent told); and the wheel.
 void list_box_destruct(Form* form);
 ListBox* list_box_delete(Form* form, uint32_t flags);
-ScrollBar* control_parent_slot_20(Form* form);
-uint32_t control_parent_slot_24(Form* form, uint32_t value);
 void list_box_forget_hover(Form* form, uint32_t, uint32_t);
 void list_box_parent_slot_74(Form* form, uint32_t x, uint32_t y);
 uint32_t list_box_notice_78(Form* form, uint32_t x, uint32_t y);
@@ -343,14 +342,6 @@ uint32_t list_box_form_slot_e8(Form* form, uint32_t how, uint32_t value);
 void list_box_scroll(Form* form, int32_t how, int32_t value);
 void list_box_chosen(Form* form, uint32_t, uint32_t);
 void list_box_wheel(Form* form, int32_t delta, uint32_t, uint32_t);
-
-// The name list's cursor on its next node, and that node's name, or none
-// for no node.
-char* name_list_next_name(NameList* self);
-
-// The cursor on the node of `id`: 1, or 0 with it past
-// the last where none has it.
-int32_t name_list_find_id(NameList* self, int32_t id);
 
 uint32_t list_part_set_fonts(ListBoxBase* self, DrawingFont* main, DrawingFont* selected, DrawingFont* alternate);
 void list_set_normal_text_style(ListBoxBase* self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
@@ -366,9 +357,6 @@ int32_t list_part_find_id(ListBoxBase* self, int32_t id);
 
 namespace civ3::ui {
 civ3::ListBox* list_box_construct(ListBox* self, uint32_t most_derived);
-} // namespace civ3::ui
-
-namespace civ3::ui {
 
 ListBox* list_box_delete_thunk(Form* form, uint32_t flags);
 ListBox* list_box_surface_delete(Surface* surface, uint32_t flags);
