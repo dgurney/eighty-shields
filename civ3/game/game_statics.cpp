@@ -187,15 +187,9 @@ uint32_t civ3::game::trade_net_initialize() {
 	return at_exit<&trade_net_destroy>();
 }
 // The stealth attack's candidates (unit_choose_stealth_target), an empty
-// vector. Its allocator, an empty class's byte that nothing reads, is 0
-// (the original copies the top byte of the dword that `push ecx` reserves).
+// vector.
 uint32_t civ3::game::stealth_target_candidates_initialize() {
-	civ3::biq::IntVector* v = &civ3::stealth_target_candidates();
-	v->allocator = 0;
-
-	v->first = 0;
-	v->last = 0;
-	v->end = 0;
+	new (&civ3::stealth_target_candidates()) std::vector<int32_t>;
 	return at_exit<&stealth_target_candidates_destroy>();
 }
 // The arrays of objects, through the C runtime's array iterators.
@@ -453,17 +447,9 @@ civ3::Palace::Palace() {
 civ3::Palace* civ3::game::palace_construct(civ3::Palace* p) { return new (p) Palace; }
 // The game, its base's constructor's object with the game's own vtable.
 civ3::Game* civ3::game::game_construct(Game* self) { return new (self) Game; }
-// An int vector with no storage. The allocator, an empty class's byte
-// that nothing reads, is 0 (the original takes the byte at esp+3 after its
-// `push ecx`: the top byte of `this`).
-civ3::biq::IntVector* civ3::game::int_vector_construct_empty(civ3::biq::IntVector* v) {
-	v->allocator = 0;
-
-	v->first = 0;
-	v->last = 0;
-	v->end = 0;
-	return v;
-}
+// A vector of places with no storage, as the original's initialisers make
+// one.
+void construct_places(std::vector<civ3::TilePlace>* v) { new (v) std::vector<civ3::TilePlace>; }
 // The objects constructed by their classes' constructors.
 uint32_t civ3::game::unit_art_initialize() {
 	engine::unit_art_construct(&civ3::the_unit_art());
@@ -473,7 +459,7 @@ uint32_t civ3::game::input_timer_initialize() {
 	return construct_global<&engine::timer_construct, &input_timer_destroy>(civ3::input_timer());
 }
 uint32_t civ3::game::lava_initialize() {
-	return construct_global<&int_vector_construct_empty, &lava_destroy>(civ3::the_lava());
+	return construct_global<&construct_places, &lava_destroy>(civ3::the_lava());
 }
 uint32_t civ3::game::game_initialize() {
 	return construct_global<&game_construct, &game_destroy>(the_game());
@@ -488,7 +474,7 @@ uint32_t civ3::game::static_palette_initialize() {
 	return construct_global<&engine::palette_construct, &static_palette_destroy>(civ3::the_static_palette());
 }
 uint32_t civ3::game::replay_city_tiles_initialize() {
-	return construct_global<&int_vector_construct_empty, &replay_city_tiles_destroy>(civ3::the_replay_city_tiles());
+	return construct_global<&construct_places, &replay_city_tiles_destroy>(civ3::the_replay_city_tiles());
 }
 uint32_t civ3::game::flak_units_initialize() {
 	units::flak_units_construct();
@@ -507,12 +493,16 @@ uint32_t civ3::game::replay_initialize() {
 }
 // Their destroyers, each its class's destructor on its global.
 uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct(&civ3::input_timer()); }
-uint32_t civ3::game::lava_destroy() { return civ3::units::int_vector_destruct(&civ3::the_lava()); }
+uint32_t civ3::game::lava_destroy() {
+	std::destroy_at(&civ3::the_lava());
+	return 0;
+}
 void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(&civ3::the_campaign_record()); }
 void civ3::game::history_destroy() { history_destruct(&the_history()); }
 void civ3::game::static_palette_destroy() { engine::palette_destruct(&civ3::the_static_palette()); }
 uint32_t civ3::game::replay_city_tiles_destroy() {
-	return civ3::units::int_vector_destruct(&civ3::the_replay_city_tiles());
+	std::destroy_at(&civ3::the_replay_city_tiles());
+	return 0;
 }
 void civ3::game::replay_destroy() {
 	civ3::replay::destruct(&civ3::the_replay());

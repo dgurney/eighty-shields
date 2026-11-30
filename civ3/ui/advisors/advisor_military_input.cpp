@@ -62,26 +62,6 @@ int32_t chosen_value(ContextMenu* menu) {
 	return i >= 0 && i < 0x100 ? items->items[i].id : -1;
 }
 
-// The two lists' next list starts anew: their rows, as many as the types,
-// from a new row, with `make` to make the temporary one (`row`, of the frame).
-void reset_table(UnitRows* rows, UnitRow* row, bool clear_only, uint8_t* allocator) {
-	rows->row_count = 0;
-	rows->player = -1;
-	if (clear_only)
-		unit_rows_clear(rows);
-	else
-		unit_rows_erase(rows, rows->first, rows->last);
-	UnitRow* made = row;
-	if (allocator) {
-		civ3::units::int_vector_construct(reinterpret_cast<civ3::biq::IntVector*>(row), allocator);
-		civ3::ui::unit_row_reset(row);
-	} else {
-		made = civ3::ui::unit_row_make(row);
-	}
-	civ3::ui::unit_rows_resize(rows, static_cast<uint32_t>(civ3::the_scenario().unit_type_count), made);
-	civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(row));
-	rows->listed = 0;
-}
 
 void close_advisors() {
 	Window* form = static_cast<Window*>(&the_advisors());
@@ -315,13 +295,7 @@ void military_advisor_choose_player(MilitaryAdvisor* self) {
 }
 
 void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Unit* unit) {
-	uint8_t allocator_storage{};
-	// The menu, its place and a row with its allocator's byte, where the
-	// original's frame has them.
-
-	uint8_t& allocator = allocator_storage;
-	UnitRow row_storage{};
-	UnitRow* row = &row_storage;
+	// The menu and its place, where the original's frame has them.
 	int32_t at_x_storage{};
 	int32_t at_y_storage{};
 	int32_t& at_y = at_y_storage, &at_x = at_x_storage;
@@ -388,12 +362,12 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 	}
 	civ3::engine::window_to_screen(static_cast<Window*>(self), &at_x, &at_y);
 	civ3::ui::context_menu_open(menu, at_x, at_y, 0);
-	const auto reset_lists = [&](bool upgraded, bool clear_second, bool refresh) {
+	// The two lists start anew.
+	const auto reset_lists = [&](bool refresh) {
 		self->leader_count = 0;
 		self->first_leader = nullptr;
-		uint8_t* const with = upgraded ? &allocator : static_cast<uint8_t*>(nullptr);
-		reset_table(&self->our_rows, row, false, with);
-		reset_table(&self->shown_rows, row, clear_second, with);
+		unit_rows_reset(&self->our_rows.value);
+		unit_rows_reset(&self->shown_rows.value);
 		if (refresh) static_cast<Window*>(self)->refresh();
 	};
 	const int32_t chosen = civ3::ui::context_menu_chosen(menu);
@@ -424,19 +398,19 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 		if (!civ3::ui::main_screen_confirm_disband(&civ3::the_main_screen(), unit)) break;
 		if (mp()) {
 			send(8);
-			reset_lists(false, false, false);
+			reset_lists(false);
 		} else {
 			civ3::units::disband(unit);
-			reset_lists(false, true, true);
+			reset_lists(true);
 		}
 		break;
 	case 3:
 		if (mp()) {
 			send(0x10000100);
-			reset_lists(true, false, false);
+			reset_lists(false);
 		} else {
 			civ3::units::upgrade(unit, false);
-			reset_lists(true, false, true);
+			reset_lists(true);
 		}
 		break;
 	case 8:
@@ -512,8 +486,8 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 	const auto reset_lists = [&] {
 		self->leader_count = 0;
 		self->first_leader = nullptr;
-		civ3::ui::unit_rows_reset(&self->our_rows);
-		civ3::ui::unit_rows_reset(&self->shown_rows);
+		civ3::ui::unit_rows_reset(&self->our_rows.value);
+		civ3::ui::unit_rows_reset(&self->shown_rows.value);
 	};
 	if (civ3::ui::region_map_at(&self->hit_regions, x, y, &region_at, static_cast<uint32_t*>(nullptr)) != -1) {
 		switch (static_cast<uint32_t>(region_at)) {
@@ -575,8 +549,8 @@ void military_advisor_reset(MilitaryAdvisor* self) {
 	Advisor* base = static_cast<Advisor*>(self);
 	screen->leader_count = 0;
 	screen->first_leader = nullptr;
-	unit_rows_reset(&screen->our_rows);
-	unit_rows_reset(&screen->shown_rows);
+	unit_rows_reset(&screen->our_rows.value);
+	unit_rows_reset(&screen->shown_rows.value);
 	screen->unknown_34b0 = 0;
 	screen->map_cursor = 0;
 	screen->closing = 0;

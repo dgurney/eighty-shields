@@ -754,18 +754,13 @@ bool domestic_advisor_show(Advisor* self) {
 }
 
 bool military_advisor_show(Advisor* self) {
-	uint8_t allocator_storage{};
-	// The picture's surface, the text reader, and a row and its allocator's
-	// byte, where the original's frame has them; the calls go below it.
-
+	// The picture's surface and the text reader, where the original's frame
+	// has them; the calls go below it.
 	MilitaryAdvisor* military = static_cast<MilitaryAdvisor*>(self);
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
 	TextReader* reader = &reader_storage;
-	UnitRow row_storage{};
-	UnitRow* row = &row_storage;
-	uint8_t& allocator = allocator_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	// The navigation's three arrows.
@@ -807,17 +802,7 @@ bool military_advisor_show(Advisor* self) {
 	military->first_leader = nullptr;
 	// Its two tables of the unit types, emptied and made a row per type
 	// anew.
-	for (UnitRows* rows : {&military->our_rows, &military->shown_rows}) {
-		UnitRow* first = rows->first, *last = rows->last;
-		rows->row_count = 0;
-		rows->player = -1;
-		civ3::ui::unit_rows_erase(rows, first, last);
-		civ3::units::int_vector_construct(reinterpret_cast<civ3::biq::IntVector*>(row), &allocator);
-		civ3::ui::unit_row_reset(row);
-		civ3::ui::unit_rows_resize(rows, static_cast<uint32_t>(civ3::the_scenario().unit_type_count), row);
-		civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(row));
-		rows->listed = 0;
-	}
+	for (UnitRows* rows : {&military->our_rows.value, &military->shown_rows.value}) civ3::ui::unit_rows_reset(rows);
 	const bool result = military->closing == 0;
 	destruct_reader(reader);
 	civ3::engine::surface_destruct(surface);

@@ -17,6 +17,8 @@
 #include "civ3/guest/view.h"
 #include "civ3/game/biq/unit_type.h"
 
+#include <vector>
+
 // The city screen (C3X's City_Form): the form, the global object city_form,
 // that shows a city, its tiles, citizens, production and improvements.
 namespace civ3 {
@@ -398,32 +400,21 @@ static_assert(sizeof(MpClearQueue) == 0x34);
 
 // The luxuries the city screen draws, a static std::vector of {good,
 // icon} pairs (luxury_list, which the C runtime's initialiser 0x0041c7d0
-// constructs): the vector's allocator byte, then its first, last and end.
+// constructs).
 struct LuxuryEntry {
 	int32_t good;                      // 0x0, a GOOD record's index, -1 for a reset one
 	int32_t icon;                      // 0x4, its icon (biq::Resource::icon), 1000 for a reset one
 	CIV3_FIELDS(good, icon)
 };
 static_assert(sizeof(LuxuryEntry) == 8);
-
-struct LuxuryList {
-	uint8_t allocator;                 // 0x0
-	uint8_t pad0[3];
-	LuxuryEntry* first;          // 0x4
-	LuxuryEntry* last;           // 0x8
-	LuxuryEntry* end;            // 0xc
-	CIV3_FIELDS(allocator, first, last, end)
-
-	// Its size, as the vector's inlines it: none without storage.
-	int32_t size() const { return first ? static_cast<int32_t>(last - first) : 0; }
-};
+using LuxuryList = std::vector<LuxuryEntry>;
 
 namespace ui {
 
 uint32_t city_production_button_right_click(Button* button, uint32_t x, uint32_t y);
 void city_form_production_choose(int32_t id);
-biq::IntVector* luxury_list_construct(biq::IntVector* v);
-uint32_t luxury_list_reset(biq::IntVector* v, uint32_t count);
+LuxuryList* luxury_list_construct(LuxuryList* v);
+uint32_t luxury_list_reset(LuxuryList* v, uint32_t count);
 
 CityForm* city_form_surface_delete(Surface* surface, uint32_t flags);
 Button* city_production_button_delete(Button* self, uint32_t flags);
@@ -907,8 +898,8 @@ namespace civ3::ui {
 
 uint32_t luxury_list_static_initialize();
 uint32_t luxury_list_static_destroy();
-uint32_t luxury_list_destruct(civ3::biq::IntVector* v);
-LuxuryEntry* luxury_list_at(civ3::biq::IntVector* v, uint32_t i);
+uint32_t luxury_list_destruct(LuxuryList* v);
+LuxuryEntry* luxury_list_at(LuxuryList* v, uint32_t i);
 
 } // namespace civ3::ui
 

@@ -656,7 +656,7 @@ uint32_t flak_units_destroy() {
 	return 0;
 }
 uint32_t stealth_target_candidates_destroy() {
-	destroy(&civ3::stealth_target_candidates());
+	std::destroy_at(&civ3::stealth_target_candidates());
 	return 0;
 }
 

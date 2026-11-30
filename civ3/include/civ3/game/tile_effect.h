@@ -30,6 +30,5 @@ uint32_t tile_effect_destruct(TileEffect*);
 
 namespace civ3::game {
 
-int32_t* lava_at(civ3::biq::IntVector* v, uint32_t i);
 
 } // namespace civ3::game

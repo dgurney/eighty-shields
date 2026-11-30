@@ -226,14 +226,10 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 
 void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city) {
 	MilitaryAdvisor* screen = self;
-	UnitRows* rows = p == civ3::screen_player() ? &screen->our_rows : &screen->shown_rows;
+	UnitRows* rows = p == civ3::screen_player() ? &screen->our_rows.value : &screen->shown_rows.value;
 	const uint32_t i = static_cast<uint32_t>(page + row);
-	const auto check = [&] {
-		UnitRow* first = rows->first;
-		if (!first || static_cast<uint32_t>(static_cast<int32_t>(rows->last - first)) <= i)
-			civ3::game::unit_rows_out_of_range(rows);
-	};
-	const auto row_at = [&]() -> auto& { return rows->first[static_cast<int32_t>(i)]; };
+	const auto check = [&] { unit_rows_at(rows, i); };
+	const auto row_at = [&]() -> auto& { return rows->rows[i]; };
 	const auto hides = [&](Unit* unit) {
 		if (civ3::ui::main_screen_hides_unit(&civ3::the_main_screen(), unit)) put(out_unit, nullptr);
 	};
@@ -246,10 +242,11 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		}
 		check();
 		if (column < row_at().count) {
-			if (static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::unit_rows_size(rows)))) <= i) civ3::game::unit_rows_out_of_range(rows);
-			int32_t* const slot = civ3::game::int_vector_at(reinterpret_cast<civ3::biq::IntVector*>(&row_at()), static_cast<uint32_t>(column));
+			unit_rows_at(rows, i);
+			std::vector<int32_t>& ids = row_at().units;
+			if (ids.size() <= static_cast<uint32_t>(column)) civ3::game::vector_out_of_range(&ids);
 			IdList* units = &the_unit_list();
-			Unit* unit = static_cast<Unit*>(units->object((*slot)));
+			Unit* unit = static_cast<Unit*>(units->object(ids[static_cast<uint32_t>(column)]));
 			put(out_unit, unit);
 			hides(unit);
 			return;

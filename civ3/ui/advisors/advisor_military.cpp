@@ -67,54 +67,15 @@ void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text
 	if (text) civ3::engine::surface_draw_text_rect_with_font(surface, font, text, rect, static_cast<int32_t>(text_length(text)));
 }
 
-void unit_rows_clear(UnitRows* rows) {
-	UnitRows* entries = rows;
-	UnitRow* first = entries->first, *end = entries->last;
-	for (UnitRow* row = first; row != end; row = (row + 1)) civ3::units::int_vector_destruct(reinterpret_cast<biq::IntVector*>(row));
-	entries->last = first;
-}
-
 MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
-	uint8_t allocator_storage{};
-	// The blank row its tables grow with and the allocator's byte it is made
-	// with, where the original's frame has them; the calls go below the frame.
-
-	UnitRow blank_storage{};
-	UnitRow* blank = &blank_storage;
-	uint8_t& allocator = allocator_storage;
 	MilitaryAdvisor* screen = self;
 	civ3::engine::form_construct(screen->form());
 	civ3::engine::sprite_construct(&static_cast<Advisor*>(self)->sprite);
 	new (screen->form()) civ3::Advisor;
-	// The original's allocators are a byte of its frame that nothing set: an
-	// empty class's, which nothing reads; the rewrite's are 0.
-	allocator = 0;
-	const auto types = [&] { return static_cast<uint32_t>(civ3::the_scenario().unit_type_count); };
-	const auto blank_row = [&] {
-		civ3::units::int_vector_construct(reinterpret_cast<civ3::biq::IntVector*>(blank), &allocator);
-		civ3::ui::unit_row_reset(blank);
-	};
-	for (UnitRows* rows : {&screen->our_rows, &screen->shown_rows}) {
-		rows->allocator = 0;
-
-		rows->first = nullptr;
-		rows->last = nullptr;
-		rows->end = nullptr;
-		rows->row_count = 0;
-		rows->player = -1;
-		civ3::ui::unit_rows_erase(rows, static_cast<UnitRow*>(nullptr), static_cast<UnitRow*>(nullptr));
-		blank_row();
-		const uint32_t n = types();
-		const uint32_t size = static_cast<uint32_t>(civ3::ui::unit_rows_size(rows));
-		if (size < n) {
-			UnitRow* last = rows->last;
-			const uint32_t remaining = n - static_cast<uint32_t>(unit_rows_size(rows));
-			unit_rows_insert(rows, last, remaining, blank);
-		} else if (n < static_cast<uint32_t>(civ3::ui::unit_rows_size(rows))) {
-			civ3::ui::unit_rows_erase(rows, (rows->first + static_cast<int32_t>(n)), rows->last);
-		}
-		civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(blank));
-		rows->listed = 0;
+	// Its tables: a blank row per unit type.
+	for (UnitRows* rows : {&screen->our_rows.value, &screen->shown_rows.value}) {
+		new (rows) UnitRows;
+		unit_rows_reset(rows);
 	}
 	civ3::ui::button_construct(&screen->close_button);
 	const auto construct_buttons = [&](auto& buttons) {
@@ -137,21 +98,8 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 	new (screen->form()) civ3::ui::MilitaryAdvisor;
 	screen->leader_count = 0;
 	screen->first_leader = nullptr;
-	// Both tables emptied and made anew, as many rows as the unit types: the
-	// first from a blank row made as before, the second from a new one.
-	for (UnitRows* rows : {&screen->our_rows, &screen->shown_rows}) {
-		rows->row_count = 0;
-		rows->player = -1;
-		civ3::ui::unit_rows_erase(rows, rows->first, rows->last);
-		UnitRow* value = blank;
-		if (rows == &screen->our_rows)
-			blank_row();
-		else
-			value = civ3::ui::unit_row_make(blank);
-		civ3::ui::unit_rows_resize(rows, types(), value);
-		civ3::units::int_vector_destruct(reinterpret_cast<civ3::biq::IntVector*>(blank));
-		rows->listed = 0;
-	}
+	// Both tables emptied and made anew.
+	for (UnitRows* rows : {&screen->our_rows.value, &screen->shown_rows.value}) unit_rows_reset(rows);
 	return self;
 }
 
@@ -192,8 +140,8 @@ void military_advisor_destruct(MilitaryAdvisor* self) {
 	destruct_buttons(screen->shown_city_buttons);
 	destruct_buttons(screen->our_city_buttons);
 	button_destruct(&screen->close_button);
-	civ3::ui::unit_rows_free(&screen->shown_rows);
-	civ3::ui::unit_rows_free(&screen->our_rows);
+	std::destroy_at(&screen->shown_rows.value);
+	std::destroy_at(&screen->our_rows.value);
 	destruct_sprite(&static_cast<Advisor*>(self)->sprite);
 	civ3::engine::form_destruct(screen->form());
 }

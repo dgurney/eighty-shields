@@ -31,12 +31,21 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/timer.h"
 
+#include <vector>
+
 namespace civ3 {
 
 // One object, zero-filled before the game starts and never constructed as a
 // whole (the start-up constructs its members where the original does);
 // each member is named after its original symbol and registered under its
 // address.
+// A tile's place: the pair of ints that the lava's and the replay's
+// vectors hold (std::pair<int, int> in the original).
+struct TilePlace {
+	int32_t x;
+	int32_t y;
+};
+
 struct GameState {
 	Float<float> flavor_tech_base_portion;
 	int32_t date_calendar;
@@ -46,8 +55,8 @@ struct GameState {
 	// The object leader_title is called on, which it never reads; its users
 	// take it as a byte or as a dword, so it spans the dword.
 	uint32_t leader_titles;
-	// The lava flows' vector (LavaFlows over it in the world's turn).
-	biq::IntVector lava;
+	// The lava flows of the world's turn, which nothing hashes or saves.
+	std::vector<TilePlace> lava;
 	int32_t tech_trade_flavor_min;
 	SoundProxy* map_music;
 	// The game's cities by id (a static object, not the game's).
@@ -85,7 +94,7 @@ struct GameState {
 	UnitList unit_list;
 	TileUnits tile_units;
 	struct Unit* flak_units[flak_slots];
-	biq::IntVector stealth_target_candidates;
+	std::vector<int32_t> stealth_target_candidates;
 	uint16_t sound_system;
 	uint32_t remarks_on;
 	uint64_t remark_groups_enabled;
@@ -108,7 +117,7 @@ struct GameState {
 	SoundProxy button_hover_sound;
 	uint32_t (*popup_choices_hook)(void*, uint32_t);
 	EngineTimer input_timer;
-	biq::IntVector replay_city_tiles;
+	std::vector<TilePlace> replay_city_tiles;
 	uint32_t no_game_running;
 	int32_t quit_game;
 	FixedString<0x104> campaign_labels[19];
@@ -125,7 +134,7 @@ CIV3_SHARED_INIT(flavor_relation_portion, game_state, flavor_relation_portion, F
 CIV3_SHARED(flavor_relation_type, game_state, flavor_relation_type, int32_t);
 CIV3_SHARED(the_deferred_deletions, game_state, deferred_deletions, DeferredDeletions);
 CIV3_SHARED(leader_titles, game_state, leader_titles, uint32_t);
-CIV3_SHARED(the_lava, game_state, lava, biq::IntVector);
+CIV3_SHARED(the_lava, game_state, lava, std::vector<TilePlace>);
 CIV3_SHARED(map_music, game_state, map_music, SoundProxy*);
 CIV3_SHARED(the_city_list, game_state, city_list, CityIdList);
 CIV3_SHARED(zoom_to_city, game_state, zoom_to_city, uint8_t);
@@ -171,7 +180,7 @@ CIV3_GLOBAL_PART(tutorial_on, tutorial_on, uint8_t, &(the_tutorial().on));
 CIV3_SHARED(the_unit_list, game_state, unit_list, UnitList);
 CIV3_SHARED(the_tile_units, game_state, tile_units, TileUnits);
 CIV3_SHARED(flak_units, game_state, flak_units, struct Unit*[flak_slots]);
-CIV3_SHARED(stealth_target_candidates, game_state, stealth_target_candidates, biq::IntVector);
+CIV3_SHARED(stealth_target_candidates, game_state, stealth_target_candidates, std::vector<int32_t>);
 
 } // namespace civ3
 
@@ -336,7 +345,7 @@ CIV3_SHARED(input_timer, game_state, input_timer, EngineTimer);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(the_replay_city_tiles, game_state, replay_city_tiles, biq::IntVector);
+CIV3_SHARED(the_replay_city_tiles, game_state, replay_city_tiles, std::vector<TilePlace>);
 } // namespace civ3
 
 namespace civ3 {

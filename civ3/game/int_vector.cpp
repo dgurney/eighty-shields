@@ -1,8 +1,8 @@
 // The C++ library's vector of ints (civ3/include/civ3/game/biq/unit_type.h's
-// IntVector) and of pairs of ints (the lava's), as MSVC 6 instantiates
-// them: their size, checked subscript, insert, resize, assignment and
-// erase, the uninitialised copies and fills they use, and the range error
-// that every vector's check throws. Their storage comes from operator new
+// IntVector), as MSVC 6 instantiates it for the vectors whose storage the
+// value hash sees: its size, checked subscript, insert, resize, assignment
+// and erase, the uninitialised copies and fills they use, and the range
+// error that every vector's check throws. Their storage comes from operator new
 // and goes back to operator delete; a failed allocation leaves a vector
 // without storage, whose elements' constructions skip the null places.
 #include "civ3/game/int_vector.h"
@@ -11,13 +11,13 @@
 #include "civ3/engine/animation.h"
 #include "civ3/guest/global.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/game/cxx_string.h"
 #include "civ3/guest/diagnostics.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 
 #include <cstring>
 #include <exception>
+#include <string>
 
 namespace {
 
@@ -145,7 +145,6 @@ struct Elements {
 };
 
 using Ints = Elements<2>;
-using Pairs = Elements<3>;
 
 Place value_place(const void* value) { return const_cast<uint8_t*>(static_cast<const uint8_t*>(value)); }
 
@@ -154,36 +153,9 @@ Place value_place(const void* value) { return const_cast<uint8_t*>(static_cast<c
 void civ3::int_vector::resize(IntVector* v, uint32_t n, const void* value) {
 	Ints::resize(v, n, value_place(value));
 }
-uint32_t civ3::int_vector::pairs_count(IntVector* v) { return Pairs::count(v); }
-void civ3::int_vector::pairs_insert(IntVector* v, int32_t* at, uint32_t n, const void* value) {
-	Pairs::insert(v, place(at), n, value_place(value));
-}
-void civ3::int_vector::pairs_erase(IntVector* v, int32_t* from, int32_t* to) {
-	Pairs::erase(v, place(from), place(to));
-}
 
 uint32_t civ3::int_vector::size(biq::IntVector* v) {
 	return Ints::count(v);
-}
-
-uint32_t civ3::int_vector::lava_size(biq::IntVector* v) {
-	return Pairs::count(v);
-}
-
-int32_t* civ3::int_vector::uninitialized_copy(int32_t* first, int32_t* last, int32_t* to) {
-	return element(Ints::copy(place(first), place(last), place(to)));
-}
-
-int32_t* civ3::int_vector::uninitialized_fill(int32_t* to, uint32_t n, const void* value) {
-	return element(Ints::fill(place(to), n, value_place(value)));
-}
-
-int32_t* civ3::int_vector::lava_uninitialized_copy(int32_t* first, int32_t* last, int32_t* to) {
-	return element(Pairs::copy(place(first), place(last), place(to)));
-}
-
-int32_t* civ3::int_vector::lava_uninitialized_fill(int32_t* to, uint32_t n, const void* value) {
-	return element(Pairs::fill(place(to), n, value_place(value)));
 }
 
 // The plain copy (std::copy), which writes every place: the end of the copy.
@@ -191,12 +163,6 @@ int32_t* civ3::int_vector::copy(int32_t* first, int32_t* last, int32_t* to) {
 	Place from = place(first), at = place(to);
 	for (; from != place(last); from = step(from, 4), at = step(at, 4)) wr(at, rd(from));
 	return element(at);
-}
-
-// An element made at a place, unless it is null: the place.
-int32_t* civ3::int_vector::construct(int32_t* at, const void* value) {
-	if (at) wr(place(at), rd(value_place(value)));
-	return at;
 }
 
 // erase(from, to): [to, last) moved down to `from`, the end with it.
@@ -208,10 +174,6 @@ int32_t* civ3::int_vector::erase(biq::IntVector* v, int32_t* from, int32_t* to) 
 
 void civ3::int_vector::resize_entry(biq::IntVector* v, uint32_t n, const void* value) {
 	Ints::resize(v, n, value_place(value));
-}
-
-void civ3::int_vector::lava_resize(biq::IntVector* v, uint32_t n, const void* value) {
-	Pairs::resize(v, n, value_place(value));
 }
 
 // The checked subscript: the place of element `i`, after the range error
@@ -292,40 +254,19 @@ namespace {
 CIV3_STRING(str_invalid_vector_subscript, "invalid vector<T> subscript");
 CIV3_LITERAL(out_of_range_throw_info, uint32_t[4], {0, 0x00426170u, 0, 0x0067413cu});
 
+// The exception the check throws (out_of_range_vtable, 0x00666a7c), whose
+// slots nothing reaches before the process ends.
 struct VectorRangeError {
-	// out_of_range_vtable (0x00666a7c), whose slots nothing reaches before
-	// the process ends.
-	virtual civ3::Vtable class_vtable() const { return CIV3_VTABLE(out_of_range_vtable); }
-	civ3::Vtable vtable() const { return class_vtable(); }
 	uint8_t exception_base[8];
-	civ3::CxxString message;
-	CIV3_FIELDS(vtable, message)
+	std::string message; // 0xc
 };
-// Original VectorRangeError.message = 0xc.
 
 [[noreturn]] void throw_out_of_range(civ3::DiagnosticSite thrown) {
-
-	civ3::CxxString text_storage{};
-	civ3::CxxString* text = &text_storage;
-	VectorRangeError error_storage{};
-	VectorRangeError* error = &error_storage;
-	civ3::CxxString* message = &error->message;
-	constexpr uint32_t size = sizeof("invalid vector<T> subscript") - 1;
-	text->allocator = 0;
-	text->text = nullptr;
-	text->size = 0;
-	text->capacity = 0;
-	if (civ3::cxx_string::grow(text, size, 1u) & 0xff) {
-		char* const dst = text->text;
-		std::memmove(dst, (str_invalid_vector_subscript.ptr()), size);
-		text->size = size;
-		dst[size] = 0;
-	}
-	message->allocator = text->allocator;
-	civ3::cxx_string::tidy(message, 0u);
-	civ3::cxx_string::assign(message, text, 0u, 0xffffffffu);
-	civ3::uncaught_throw_at(thrown, "std::out_of_range",
-		str_invalid_vector_subscript.get());
+	// Its message copied from a string of the text, as the original builds it.
+	const std::string text(str_invalid_vector_subscript.get());
+	VectorRangeError error{};
+	error.message = text;
+	civ3::uncaught_throw_at(thrown, "std::out_of_range", error.message);
 }
 
 } // namespace

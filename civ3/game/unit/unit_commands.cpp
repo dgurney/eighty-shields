@@ -806,11 +806,8 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 		chooser.text(::source_literals::str_select_assassin.ptr(), static_cast<int32_t>(M32), nullptr, 0);
 	if (!map::in_bounds(&the_map(), x, y)) return false;
 	IdList* units = &the_unit_list();
-	biq::IntVector* candidates = &civ3::stealth_target_candidates();
-	const auto size = [&]() -> uint32_t {
-		int32_t* const first = candidates->first;
-		return first ? static_cast<uint32_t>(static_cast<int32_t>(candidates->last - first)) : 0;
-	};
+	std::vector<int32_t>& candidates = civ3::stealth_target_candidates();
+	const auto size = [&] { return static_cast<uint32_t>(candidates.size()); };
 	const Stack s{&next};
 	int32_t count = 0;
 	for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
@@ -828,9 +825,9 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 		}
 		if (static_cast<uint32_t>(count) > size()) {
 			fill = 0;
-			civ3::int_vector::insert(candidates, candidates->last, static_cast<uint32_t>(count) + candidates_room - size(), &fill);
+			candidates.insert(candidates.end(), static_cast<uint32_t>(count) + candidates_room - size(), fill);
 		}
-		candidates->first[count - 1] = v->id;
+		candidates[static_cast<uint32_t>(count - 1)] = v->id;
 	}
 	if (count <= 1 || !out) return false;
 	if (popup) {
@@ -842,7 +839,7 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 	// Its AI's choice: the one it values most, a king at once.
 	int32_t best = -1;
 	for (int32_t i = 0; i < count; ++i) {
-		Unit* v = find_unit(units, candidates->first[i]);
+		Unit* v = find_unit(units, candidates[static_cast<uint32_t>(i)]);
 		const auto value = static_cast<int32_t>(u->ai_target_value(v));
 		if (value <= best && !type_or_army_has(v, UnitType::king)) continue;
 		best = value;

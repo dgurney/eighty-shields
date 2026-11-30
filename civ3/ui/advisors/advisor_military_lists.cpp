@@ -38,13 +38,6 @@ int32_t shown_player(MilitaryAdvisor* self) { return self->shown_player; }
 biq::UnitType* types() { return the_scenario().unit_types; }
 int32_t type_count() { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().unit_type_count)); }
 
-// A vector's checked element, whose failure throws as std::vector::at does.
-UnitRow* row_at(UnitRows* rows, uint32_t i) {
-	UnitRow* first = rows->first;
-	if (!first || static_cast<uint32_t>(static_cast<int32_t>(rows->last - first)) <= i) civ3::game::unit_rows_out_of_range(rows);
-	return &rows->first[static_cast<int32_t>(i)];
-}
-
 // Whether a type is `family` or one of its kin (its record's 0xa0).
 bool of_family(int32_t type, int32_t family) {
 	return type == family || types()[type].base_type == family;
@@ -215,13 +208,10 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 }
 
 void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
-	// The 0 that a row's vector grows with, where the original's frame has
-	// it.
-	int32_t zero{};
 	MilitaryAdvisor* screen = self;
 	const bool mine_at_entry = p == civ3::screen_player();
 	const int32_t page = screen->first_type_row[!mine_at_entry];
-	UnitRows* rows = mine_at_entry ? &screen->our_rows : &screen->shown_rows;
+	UnitRows* rows = mine_at_entry ? &screen->our_rows.value : &screen->shown_rows.value;
 	const auto made = [&] { return static_cast<int32_t>(rows->player) == p && rows->listed && static_cast<int32_t>(rows->row_count) >= 1; };
 	int32_t total = 0;
 	if (!made()) {
@@ -256,32 +246,29 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 			}
 			const int32_t i = total++;
 			{
-				UnitRow* row = row_at(rows, static_cast<uint32_t>(i));
-				int32_t* const emptied = civ3::int_vector::copy(row->last, row->last, row->first);
-				game::method_noop_2(emptied, row->last);
-				row->last = emptied;
+				// Its units emptied; what it lists it keeps counting from.
+				unit_rows_at(rows, static_cast<uint32_t>(i))->units.clear();
 			}
 			for (int32_t id = 0; id <= units->last; ++id) {
 				Unit* u = static_cast<Unit*>(units->object(id));
 				if (!u || u->owner != p || !of_family(u->type, t)) continue;
 				if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
 				if (u->race != player(p)->race) continue;
-				UnitRow* row = row_at(rows, static_cast<uint32_t>(i));
-				int32_t* const first = row->first;
-				const int32_t room = first ? static_cast<int32_t>(row->last - first) : 0;
+				UnitRow* row = unit_rows_at(rows, static_cast<uint32_t>(i));
+				// Ten more of its units' places, made 0, where it lists all
+				// but one of them.
+				const int32_t room = static_cast<int32_t>(row->units.size());
 				const int32_t used = static_cast<int32_t>(row->count);
-				if (used >= room - 1) {
-					zero = 0;
-					civ3::int_vector::resize_entry(reinterpret_cast<biq::IntVector*>(row), static_cast<uint32_t>(used + 0xa), &zero);
-				}
+				if (used >= room - 1) row->units.resize(static_cast<uint32_t>(used + 0xa), 0);
 				const uint32_t next = row->count;
 				row->count = next + 1;
-				// The cached row refers to the unit by its list id.
-				int32_t* const slot = game::int_vector_at(reinterpret_cast<biq::IntVector*>(row), next);
-				(*slot) = id;
+				// The cached row refers to the unit by its list id, through the
+				// vector's checked subscript.
+				if (row->units.size() <= next) game::vector_out_of_range(&row->units);
+				row->units[next] = id;
 			}
-			row_at(rows, static_cast<uint32_t>(i))->type = t;
-			row_at(rows, static_cast<uint32_t>(i))->listed = 1;
+			unit_rows_at(rows, static_cast<uint32_t>(i))->type = t;
+			unit_rows_at(rows, static_cast<uint32_t>(i))->listed = 1;
 			if (i >= static_cast<int32_t>(rows->row_count)) rows->row_count = static_cast<uint32_t>(total);
 		}
 		rows->listed = 1;
@@ -303,8 +290,8 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 	Surface* surface = self->form();
 	const bool mine = p == civ3::screen_player();
 	MilitaryAdvisor* screen = self;
-	UnitRows* rows = mine ? &screen->our_rows : &screen->shown_rows;
-	UnitRow* row = row_at(rows, static_cast<uint32_t>(i));
+	UnitRows* rows = mine ? &screen->our_rows.value : &screen->shown_rows.value;
+	UnitRow* row = unit_rows_at(rows, static_cast<uint32_t>(i));
 	const int32_t type = static_cast<int32_t>(row->type);
 	const uint32_t k = static_cast<uint32_t>(row_on_page);
 	const int32_t scroll = self->row_columns[mine ? 2 : 3][static_cast<int32_t>(k)];
@@ -324,10 +311,9 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 	const uint32_t icon_index = static_cast<uint32_t>(civ3::units::icon_index(type, civ3::screen_player(), 0));
 	int32_t count = 0, over = 0, x = 0;
 	for (int32_t j = 0; j < static_cast<int32_t>(row->count); ++j) {
-		int32_t* const first = row->first;
-		if (!first || static_cast<uint32_t>(static_cast<int32_t>(row->last - first)) <= static_cast<uint32_t>(j)) civ3::game::vector_out_of_range(row);
+		if (row->units.size() <= static_cast<uint32_t>(j)) civ3::game::vector_out_of_range(&row->units);
 		IdList* units = &the_unit_list();
-		Unit* u = static_cast<Unit*>(units->object(row->first[j]));
+		Unit* u = static_cast<Unit*>(units->object(row->units[static_cast<uint32_t>(j)]));
 		if (!u || u->owner != p || !of_family(u->type, type)) continue;
 		if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
 		if (u->race != player(p)->race) continue;

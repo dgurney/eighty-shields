@@ -12,6 +12,7 @@
 #include "civ3/ui/map_view.h"
 #include "civ3/guest/view.h"
 #include <span>
+#include <vector>
 
 namespace civ3 {
 struct Advisor;
@@ -19,34 +20,22 @@ struct Advisor;
 
 namespace civ3::ui {
 
-// Unit type row backed by an MSVC 6 vector<int> of unit ids.
+// A unit type's row: its units by their ids, how many it lists (which a
+// list's start leaves as it is), its type and whether it is listed. A
+// blank row lists none of no type.
 struct UnitRow {
-	uint8_t allocator;                 // 0x00
-	uint8_t pad1[3];
-	int32_t* first;              // 0x04
-	int32_t* last;               // 0x08
-	int32_t* end;                // 0x0c
-	int32_t count;                     // 0x10
-	int32_t type;                      // 0x14, -1 for none
-	uint8_t listed;                    // 0x18
-	uint8_t pad19[3];
-	CIV3_FIELDS(allocator, first, last, end, count, type, listed)
-	static const uint32_t size;
+	std::vector<int32_t> units;
+	int32_t count = 0;
+	int32_t type = -1;
+	uint8_t listed = 0;
 };
-inline constexpr uint32_t UnitRow::size = sizeof(UnitRow);
 
-// MSVC 6 vector<UnitRow> plus list state.
+// A list's rows and its state.
 struct UnitRows {
-	uint8_t allocator;                 // 0x00
-	uint8_t pad1[3];
-	UnitRow* first;        // 0x04
-	UnitRow* last;         // 0x08
-	UnitRow* end;          // 0x0c
-	uint8_t listed;                    // 0x10
-	uint8_t pad11[3];
-	int32_t row_count;                 // 0x14
-	int32_t player;                    // 0x18, -1 for none
-	CIV3_FIELDS(allocator, first, last, end, listed, row_count, player)
+	std::vector<UnitRow> rows;
+	uint8_t listed;
+	int32_t row_count;
+	int32_t player;                    // -1 for none
 };
 
 // The screen's two type lists and the state shared by input and drawing.
@@ -73,8 +62,10 @@ struct MilitaryAdvisor : Advisor {
 	uint8_t may_close() override;
 	uint8_t show_self() override;
 
-	UnitRows our_rows;          // 0x05b8
-	UnitRows shown_rows;        // 0x05d4
+	// Made and ended by its constructor and destructor, which its
+	// vtables' writes come between.
+	detail::Unconstructed<UnitRows> our_rows;   // 0x05b8
+	detail::Unconstructed<UnitRows> shown_rows; // 0x05d4
 	Unit* first_leader;          // 0x05f0
 	int32_t leader_count;              // 0x05f4
 	FixedString<0x104> section_labels[38]; // 0x05f8, MILITARY_ADVISOR
@@ -155,21 +146,11 @@ struct MilitaryAdvisor : Advisor {
 };
 
 // MSVC 6 vector<UnitRow> operations (0x00576db0 - 0x005778e0).
-UnitRow* unit_row_make(UnitRow* self);
-void unit_row_reset(UnitRow* self);
-void unit_row_copy(UnitRow* to, UnitRow* from);
-UnitRow* unit_row_assign(UnitRow* self, UnitRow* other);
-int32_t unit_rows_size(UnitRows* self);
-void unit_rows_destroy(UnitRows* self, UnitRow* first, UnitRow* last);
-UnitRow* unit_rows_copy(UnitRows* self, UnitRow* first, UnitRow* last, UnitRow* to);
-void unit_rows_fill_n(UnitRows* self, UnitRow* to, uint32_t n, UnitRow* value);
-void unit_rows_fill(UnitRow* first, UnitRow* last, UnitRow* value);
-UnitRow* unit_rows_copy_backward(UnitRow* first, UnitRow* last, UnitRow* to);
-UnitRow* unit_rows_erase(UnitRows* self, UnitRow* first, UnitRow* last);
-void unit_rows_insert(UnitRows* self, UnitRow* at, uint32_t n, UnitRow* value);
-void unit_rows_resize(UnitRows* self, uint32_t n, UnitRow* value);
-void unit_rows_free(UnitRows* self);
+// A list's rows made anew: a blank one per unit type, none listed.
 void unit_rows_reset(UnitRows* self);
+// Its row `i`, after the range error for one past its rows (the vector's
+// checked subscript).
+UnitRow* unit_rows_at(UnitRows* self, uint32_t i);
 
 int32_t military_advisor_shown_player(MilitaryAdvisor* self);
 // 0x0042b580
@@ -177,7 +158,6 @@ void advisor_say_snippet(AdvisorWords* self, int32_t advisor, const char* snippe
 void military_advisor_lay_out_rows(MilitaryAdvisor* self);
 bool military_unit_captured(MilitaryAdvisor* self, int32_t player, Unit* unit);
 void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect);
-void unit_rows_clear(UnitRows* rows);
 int32_t military_advisor_kind(MilitaryAdvisor* self);
 bool military_advisor_closing(MilitaryAdvisor* self);
 MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self);

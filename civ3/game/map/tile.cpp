@@ -234,9 +234,3 @@ uint32_t civ3::game::tile_read(DataIO* io, void* bytes) {
 	return r + offset;
 }
 
-int32_t* civ3::game::lava_at(civ3::biq::IntVector* v, const uint32_t i) {
-	int32_t* const first = v->first;
-	if (!first || static_cast<uint32_t>(static_cast<int32_t>(v->last - first) >> 1) <= i)
-		civ3::game::lava_out_of_range(v);
-	return (v->first + static_cast<int32_t>(i * 2));
-}

@@ -1011,10 +1011,11 @@ void luxury_entry_set(LuxuryEntry* self, int32_t good) {
 
 void luxury_list_sort(LuxuryList* self) {
 	bool swapped = true;
-	for (int32_t pass = 0; self->first && pass < self->size() && swapped; ++pass) {
+	const int32_t size = static_cast<int32_t>(self->size());
+	for (int32_t pass = 0; pass < size && swapped; ++pass) {
 		swapped = false;
-		for (int32_t k = 0; k < self->size() - 1; ++k) {
-			LuxuryEntry* a = &self->first[k], *b = &self->first[k + 1];
+		for (int32_t k = 0; k < size - 1; ++k) {
+			LuxuryEntry* a = &(*self)[static_cast<uint32_t>(k)], *b = &(*self)[static_cast<uint32_t>(k + 1)];
 			if (a->icon <= b->icon) continue;
 			swapped = true;
 			const int32_t good = a->good, icon = a->icon;
@@ -1050,13 +1051,12 @@ void city_form_draw_luxuries(CityForm* self) {
 	const auto goods = [&] { return civ3::the_scenario().resource_count; };
 	const auto good = [&](int32_t g) -> auto& { return civ3::the_scenario().resources[g]; };
 	const auto luxury = [&](int32_t g) { return (static_cast<uint8_t>(static_cast<uint32_t>(civ3::biq::resource::is_luxury(&good(g)))) != 0); };
-	civ3::ui::luxury_list_reset(reinterpret_cast<civ3::biq::IntVector*>(list), static_cast<uint32_t>(goods() + 1));
+	civ3::ui::luxury_list_reset(list, static_cast<uint32_t>(goods() + 1));
 	for (int32_t g = 0, n = 0; g < goods(); ++g) {
 		if (!luxury(g)) continue;
 		const int32_t k = n++;
-		if (static_cast<int32_t>(civ3::int_vector::lava_size(reinterpret_cast<civ3::biq::IntVector*>(list))) <= k)
-			civ3::game::vector_out_of_range(list);
-		luxury_entry_set(&list->first[k], g);
+		if (static_cast<int32_t>(list->size()) <= k) civ3::game::vector_out_of_range(list);
+		luxury_entry_set(&(*list)[static_cast<uint32_t>(k)], g);
 	}
 	luxury_list_sort(list);
 	const auto& faces = ::civ3::source_literals::marketplace_luxury_faces.get();
@@ -1068,8 +1068,8 @@ void city_form_draw_luxuries(CityForm* self) {
 		++luxuries;
 		// Its place among the sorted ones, its icon's.
 		int32_t index = -1;
-		for (int32_t k = 0; list->first && k < list->size(); ++k) {
-			if ((civ3::ui::luxury_list_at(reinterpret_cast<civ3::biq::IntVector*>(list), static_cast<uint32_t>(k)))->good == g) {
+		for (int32_t k = 0; k < static_cast<int32_t>(list->size()); ++k) {
+			if (civ3::ui::luxury_list_at(list, static_cast<uint32_t>(k))->good == g) {
 				index = k;
 				break;
 			}
@@ -1179,86 +1179,39 @@ void civ3::ui::city_form_production_choose(int32_t id) {
 // The luxuries' list's static constructor, entry 0x00680010 of the C
 // runtime's table of initialisers, and the destructor it gives atexit.
 uint32_t civ3::ui::luxury_list_static_initialize() {
-	civ3::ui::luxury_list_construct(reinterpret_cast<civ3::biq::IntVector*>(&civ3::the_luxury_list()));
+	civ3::ui::luxury_list_construct(&civ3::the_luxury_list());
 	return platform::lifetime::on_exit(&civ3::ui::luxury_list_static_destroy);
 }
 uint32_t civ3::ui::luxury_list_static_destroy() {
-	return civ3::ui::luxury_list_destruct(reinterpret_cast<civ3::biq::IntVector*>(&civ3::the_luxury_list()));
+	return civ3::ui::luxury_list_destruct(&civ3::the_luxury_list());
 }
-// The luxuries' list's own methods, the C++ library's vector of pairs as
-// MSVC 6 instantiates it: its constructor (100 reset entries), destructor,
-// reset (to `n` reset entries) and checked subscript. The vector's insert
-// and erase are the lava's (civ3/game/int_vector.cpp), with the pair's
-// copy and construction (0x0041c7b0, 0x00426cd0) inlined, as the original
-// inlines them elsewhere. A reset entry is no good and the icon 1000.
+// The luxuries' list's own methods: its constructor (100 reset entries),
+// destructor, reset (to `n` reset entries) and checked subscript. A reset
+// entry is no good and the icon 1000.
 namespace {
 
-using civ3::biq::IntVector;
-constexpr int32_t reset_good = -1, reset_icon = 1000;
-
-// Every entry from first to last reset.
-void reset_all(IntVector* v) {
-	for (civ3::LuxuryEntry* at = reinterpret_cast<civ3::LuxuryEntry*>(v->first); at != reinterpret_cast<civ3::LuxuryEntry*>(v->last); at = (at + 1)) {
-		civ3::LuxuryEntry* e(at);
-		e->good = reset_good;
-		e->icon = reset_icon;
-	}
-}
-
-// The vector made `n` long by the original's resize: the reset entry at
-// `value` (a local of the caller's frame, its calls `depth` below c.esp)
-// added at the end, or the entries past `n` erased.
-void resize(IntVector* v, uint32_t n, civ3::LuxuryEntry* entry) {
-	entry->good = reset_good;
-	entry->icon = reset_icon;
-	const uint32_t size = civ3::int_vector::pairs_count(v);
-	if (size < n) {
-		civ3::int_vector::pairs_insert(v, v->last, n - size, entry);
-	} else if (v->first && n < size) {
-		civ3::int_vector::pairs_erase(v, (v->first + static_cast<int32_t>(2 * n)), v->last);
-	}
-}
+constexpr civ3::LuxuryEntry reset_entry{-1, 1000};
 
 } // namespace
 
-// The allocator's byte, an empty class's, is initialized to 0; the original
-// copies an unset stack byte ([esp+3] at 0x0041c868).
-civ3::biq::IntVector* civ3::ui::luxury_list_construct(IntVector* v) {
-	LuxuryEntry initial_storage{};
-	LuxuryEntry* initial = &initial_storage;
-	v->allocator = 0;
-
-	v->first = nullptr;
-	v->last = nullptr;
-	v->end = nullptr;
-	resize(v, 100, initial);
-	reset_all(v);
+civ3::LuxuryList* civ3::ui::luxury_list_construct(LuxuryList* v) {
+	new (v) LuxuryList(100, reset_entry);
 	return v;
 }
-// Its entries' destruction (none to do), its storage freed and the vector
-// emptied.
-uint32_t civ3::ui::luxury_list_destruct(civ3::biq::IntVector* v) {
-	v->last = v->first;
-	civ3::crt::operator_delete(static_cast<void*>(v->first));
-	v->first = nullptr;
-	v->last = nullptr;
-	v->end = nullptr;
+uint32_t civ3::ui::luxury_list_destruct(LuxuryList* v) {
+	std::destroy_at(v);
 	return 0;
 }
 // The vector emptied, then made `n` reset entries long. Its one caller
 // reads nothing of eax.
-uint32_t civ3::ui::luxury_list_reset(IntVector* v, uint32_t count) {
-	LuxuryEntry initial_storage{};
-	LuxuryEntry* initial = &initial_storage;
-	v->last = v->first;
-	resize(v, count, initial);
-	reset_all(v);
+uint32_t civ3::ui::luxury_list_reset(LuxuryList* v, uint32_t count) {
+	v->assign(count, reset_entry);
 	return 0u;
 }
 // The checked subscript: the place of entry `i`, after the vectors' range
 // error (which the original's copy of it, 0x00425ee0, throws alike) for one
 // past the end.
-civ3::LuxuryEntry* civ3::ui::luxury_list_at(civ3::biq::IntVector* v, const uint32_t i) {
-	if (!v->first || civ3::int_vector::pairs_count(v) <= i) civ3::game::vector_out_of_range(v);
-	return reinterpret_cast<civ3::LuxuryEntry*>(v->first) + static_cast<int32_t>(i);
+civ3::LuxuryEntry* civ3::ui::luxury_list_at(LuxuryList* v, const uint32_t i) {
+	if (v->size() <= i) civ3::game::vector_out_of_range(v);
+	return &(*v)[i];
 }

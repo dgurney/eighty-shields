@@ -63,27 +63,7 @@ using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
 using civ3::Unit;
-struct LavaFlow {
-	int32_t x;
-	int32_t y;
-	CIV3_FIELDS(x, y)
-};
-static_assert(sizeof(LavaFlow) == 8);
-
-struct LavaFlows {
-	uint8_t allocator;
-	uint8_t padding[3];
-	LavaFlow* first;
-	LavaFlow* last;
-	LavaFlow* end;
-	CIV3_FIELDS(first, last)
-
-	// The same MSVC vector layout is used by the original's pair specializations.
-	civ3::biq::IntVector* vector() const { return reinterpret_cast<civ3::biq::IntVector*>(const_cast<LavaFlows*>(this)); }
-};
-// Original LavaFlows.first = offsetof(civ3::biq::IntVector, first).
-// Original LavaFlows.last = offsetof(civ3::biq::IntVector, last).
-// Original LavaFlows* size = sizeof(civ3::biq::IntVector).
+using LavaFlow = civ3::TilePlace;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 
@@ -523,14 +503,15 @@ void climate() {
 						tile::start_effect(tile, smoke_effect, x, y, effect_random_start, effect_unread);
 					tile->set_unknown_34(stage + 1);
 				} else {
-					LavaFlows* lava = reinterpret_cast<LavaFlows*>(&civ3::the_lava());
-					int_vector::lava_resize(lava->vector(), lava_tiles, fill);
+					std::vector<LavaFlow>& lava = civ3::the_lava();
+					lava.resize(lava_tiles, *fill);
+					// Each flow cleared through the vector's checked subscript,
+					// its y then its x.
 					for (uint32_t i = 0; i < lava_tiles; ++i) {
-						if (int_vector::lava_size(lava->vector()) <= i)
-							game::lava_out_of_range(lava);
-						lava->first[i].y = -1;
-						LavaFlow* flow(reinterpret_cast<LavaFlow*>(game::lava_at(lava->vector(), i)));
-						flow->x = -1;
+						if (lava.size() <= i) game::lava_out_of_range(&lava);
+						lava[i].y = -1;
+						if (lava.size() <= i) game::lava_out_of_range(&lava);
+						lava[i].x = -1;
 					}
 					if (seen(x, y)) map_message(x, y, ::source_literals::str_vlc_erupts.ptr());
 					tile->set_unknown_34(0);
@@ -545,11 +526,9 @@ void climate() {
 							map::neighbor_offset(j, &dx2, &dy2);
 							const auto [ax, ay] = wrapped(nx, ny, dx2, dy2);
 							if (!map::in_bounds(map, ax, ay)) continue;
-							LavaFlow* begin = lava->first, *end = lava->last;
 							bool beside = false;
-							for (uint32_t n = 0; begin && n < static_cast<uint32_t>(static_cast<int32_t>(end - begin)); ++n) {
-								LavaFlow* flow = &lava->first[static_cast<int32_t>(n)];
-								if (ax == flow->x && ay == flow->y) {
+							for (const LavaFlow& flow : lava) {
+								if (ax == flow.x && ay == flow.y) {
 									beside = true;
 									break;
 								}
@@ -560,9 +539,7 @@ void climate() {
 							}
 						}
 						if (draw(lava_draw) >= chance) continue;
-						LavaFlow* flow = &lava->first[static_cast<int32_t>(flows)];
-						flow->x = nx;
-						flow->y = ny;
+						lava[flows] = {nx, ny};
 						volcano_lava(nx, ny);
 						++flows;
 					}

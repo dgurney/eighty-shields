@@ -365,7 +365,10 @@ void aerial_view_draw_roads(AerialView* self) {
 		case 0: return self->unknown_2948;
 		case 1: return self->terrain;
 		case 2: return self->water;
-		case 4: return the_luxury_list().allocator;
+		// The luxury list's first word, its allocator's byte, which the
+		// original copies from an unset byte of its constructor's frame
+		// (0x0041c868), taken as 0.
+		case 4: return 0;
 		case 8: return city_form_shift_held() && !city_form_kept_military_advisor() &&
 		               !city_form_kept_domestic_advisor() && !city_form_kept_zoom();
 		case 9: return city_form_kept_log();
