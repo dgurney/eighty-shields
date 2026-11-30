@@ -28,7 +28,9 @@ int32_t region_map_add(RegionMap* map, int32_t id, int32_t detail, int32_t x, in
 void region_map_show_tip(RegionMap* map, int32_t index);
 void region_map_hover(RegionMap* map, int32_t id, int32_t detail, Window* owner);
 void region_map_hide_tip(RegionMap* map);
-void region_map_timer(int32_t index, RegionMap* map);
+// The hover timer's method, its words the index and the map; what it
+// returns nothing reads.
+uint32_t region_map_timer(Word index, Word map);
 RegionMap* table_delete(RegionMap* map, uint8_t flags);
 } // namespace ui
 } // namespace civ3

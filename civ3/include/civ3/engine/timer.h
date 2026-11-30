@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/code.h"
 #include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
 
@@ -10,17 +9,13 @@ namespace civ3 {
 // event_sink dispatches the arguments in this order. Button timers take
 // the event then the button, while main_screen_hold_timer takes the screen
 // then a packed tile.
-using TimerCallback = Code<uint32_t(Word)>;
-using TimerMethod = Code<uint32_t(Word, Word)>;
-// A native function as a timer's callback or method, whatever the types it
-// takes its arguments as.
-template <auto Fn> TimerCallback timer_callback() { return code_of<Fn>().template as<uint32_t(Word)>(); }
-template <auto Fn> TimerMethod timer_method() { return code_of<Fn>().template as<uint32_t(Word, Word)>(); }
+using TimerCallback = uint32_t (*)(Word);
+using TimerMethod = uint32_t (*)(Word, Word);
 
 struct EngineTimer {
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
-	Code<uint32_t()> direct_callback;
+	uint32_t (*direct_callback)();
 	uint32_t flags;
 	uint32_t id;
 	TimerCallback callback;

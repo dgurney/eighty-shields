@@ -3,7 +3,6 @@
 #include "civ3/ui/credits.h"
 #include "civ3/game/prefs.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"

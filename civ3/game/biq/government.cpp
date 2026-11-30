@@ -2,7 +2,6 @@
 // destructor, relations, reader and write, the array's resize and the
 // section's reader.
 
-#include "civ3/guest/code.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
@@ -76,7 +75,7 @@ void* civ3::game::biq_government_delete(civ3::biq::Government* g, uint32_t flags
 	uint8_t* block = reinterpret_cast<uint8_t*>(g);
 	if (flags & 2) {
 		block = block - static_cast<int32_t>(array_header);
-		civ3::crt::eh_vector_destructor_iterator(g, government_record_size, civ3::crt::array_header<civ3::biq::Government>(g)->count, civ3::code_of<&civ3::game::biq_government_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(g, government_record_size, civ3::crt::array_header<civ3::biq::Government>(g)->count, &civ3::game::biq_government_destruct);
 	} else {
 		civ3::game::biq_government_set_relations(g, 0, 1);
 	}
@@ -163,7 +162,7 @@ civ3::Word civ3::biq::resize_governments(ScenarioBase* s, int32_t count) {
 		if (block) {
 			(reinterpret_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
 			array = block + static_cast<int32_t>(array_header);
-			result = civ3::crt::eh_vector_constructor_iterator(array, government_record_size, static_cast<int32_t>(n), civ3::code_of<&civ3::game::biq_government_construct>(), civ3::code_of<&civ3::game::biq_government_destruct>());
+			result = civ3::crt::eh_vector_constructor_iterator(array, government_record_size, static_cast<int32_t>(n), &civ3::game::biq_government_construct, &civ3::game::biq_government_destruct);
 		}
 		s->governments = reinterpret_cast<Government*>(array);
 	}

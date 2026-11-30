@@ -109,7 +109,7 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 		self->shown = 1;
 		animator_add_message(animator, self);
 		self->waiting = 1;
-		engine::timer_set(&self->timer, civ3::timer_callback<&map_message_first_second>(), self, first_second, timer_mode);
+		engine::timer_set(&self->timer, &map_message_first_second, self, first_second, timer_mode);
 		if (wait) {
 			while (self->waiting) {
 				engine::pump_discard_keys();
@@ -188,15 +188,17 @@ MapMessage* map_message_construct(MapMessage* self) {
 	return self;
 }
 
-uint32_t map_message_first_second(MapMessage* message) {
+uint32_t map_message_first_second(Word timer_message) {
 	// The first second over, the timer starts its time again in four.
+	MapMessage* message = timer_message.pointer<MapMessage>();
 	if (!message) return 0;
 	MapMessage* self = message;
 	self->waiting = 0;
-	return engine::timer_set(&self->timer, civ3::timer_callback<&map_message_time_restart>(), message, rest, timer_mode);
+	return engine::timer_set(&self->timer, &map_message_time_restart, message, rest, timer_mode);
 }
 
-uint32_t map_message_time_restart(MapMessage* message) {
+uint32_t map_message_time_restart(Word timer_message) {
+	MapMessage* message = timer_message.pointer<MapMessage>();
 	if (!message) return 0;
 	MapMessage* self = message;
 	engine::timer_reset(&self->timer);

@@ -150,7 +150,7 @@ template <class F> void rank_page(HistoryBook* self, char** lines, F value_of) {
 		r->value = value_of(p);
 		++n;
 	}
-	crt::qsort(ranking, static_cast<uint32_t>(n), sizeof(HistoryRank), code_of<&history_book_compare_ranks>().as<int32_t(const void*, const void*)>());
+	crt::qsort(ranking, static_cast<uint32_t>(n), sizeof(HistoryRank), &history_book_compare_ranks);
 	for (int32_t i = 0; i < (n < 8 ? n : 8); ++i) {
 		HistoryRank* r(reinterpret_cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(i) * uint32_t{sizeof(HistoryRank)}))));
 		if (r->player <= 0) continue;
@@ -287,7 +287,9 @@ int32_t history_book_show(HistoryBook* self) {
 
 void history_book_free_lines(HistoryBook*, char** lines) { free_texts(HistoryBook::rank_count, [&](uint32_t k) -> char*& { return lines[static_cast<int32_t>(k)]; }); }
 
-int32_t history_book_compare_ranks(HistoryRank* a, HistoryRank* b) {
+int32_t history_book_compare_ranks(const void* first, const void* second) {
+	const auto* a = static_cast<const HistoryRank*>(first);
+	const auto* b = static_cast<const HistoryRank*>(second);
 	if (a->value > b->value) return -1;
 	return a->value < b->value ? 1 : 0;
 }

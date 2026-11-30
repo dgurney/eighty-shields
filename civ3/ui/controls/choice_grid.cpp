@@ -297,7 +297,7 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid* self, int32_t at) {
 	civ3::Sprite* sprite2 = sprite_of(list);
 	const int32_t w = civ3::checked_div(sprite2->width * num, den, "choice_grid_draw_item");
 	x += (self->cell_width - w) / 2;
-	if (const civ3::Code<void(civ3::Sprite*, Form*, uint32_t, int32_t, int32_t)> hook = self->draw_picture; hook) {
+	if (const auto hook = self->draw_picture; hook) {
 		const uint32_t id = list->first ? static_cast<uint32_t>(list->at_cursor()->id) : 0;
 		civ3::Sprite* picture = sprite_of(list);
 		hook(picture, self->form(), id, x, y);

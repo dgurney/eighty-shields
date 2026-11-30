@@ -381,7 +381,8 @@ uint32_t play_unit_sound(uint32_t index) {
 }
 }
 void civ3::game::play_city_sound(uint32_t index) { play_unit_sound(index); }
-uint32_t civ3::game::unit_sound_event(civ3::AudioEvent* event) {
+uint32_t civ3::game::unit_sound_event(void* sounds, uint32_t) {
+	civ3::AudioEvent* event = static_cast<civ3::AudioEvent*>(sounds);
 	if (!event) return 0;
 	civ3::AudioEvent* item = event;
 	const int32_t index = item->sound;
@@ -399,11 +400,11 @@ uint32_t civ3::game::ok_click_sound_play() {
 }
 uint32_t civ3::game::button_hover_sound_play() { return civ3::engine::sound_play(&civ3::button_hover_sound()); }
 uint32_t civ3::game::sound_set_up(uint16_t* system) {
-	civ3::popup_choices_hook() = code_of<&unit_sound_event>().as<void(void*, uint32_t)>();
+	civ3::popup_choices_hook() = &unit_sound_event;
 	civ3::copy_forward(civ3::raw_bytes(&civ3::ui::popup_choices_shown()), civ3::raw_bytes(&default_sound_events()), std::size(civ3::ui::popup_choices_shown()));
-	civ3::engine::window_system().after_key = code_of<&engine::debug_trace>();
-	civ3::engine::window_system().ok_click = code_of<&ok_click_sound_play>();
-	civ3::engine::window_system().button_hover = code_of<&button_hover_sound_play>();
+	civ3::engine::window_system().after_key = &engine::debug_trace;
+	civ3::engine::window_system().ok_click = &ok_click_sound_play;
+	civ3::engine::window_system().button_hover = &button_hover_sound_play;
 	civ3::game::main_menu_music();
 	civ3::game::interface_sound_load(system);
 	char* const menu = resolve_sound(reinterpret_cast<const char*>(menu_music_name()), true);
@@ -447,27 +448,27 @@ uint32_t civ3::game::credits_sound_destroy() {
 	return civ3::engine::sound_wave_destroy(&civ3::credits_music());
 }
 uint32_t civ3::game::unit_sounds_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(static_cast<void*>(&unit_sounds()), sizeof(civ3::SoundProxy), 5, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_constructor_iterator(static_cast<void*>(&unit_sounds()), sizeof(civ3::SoundProxy), 5, &civ3::engine::sound_wave_construct, &civ3::engine::sound_wave_destroy);
 	return platform::lifetime::on_exit(&unit_sounds_destroy);
 }
 uint32_t civ3::game::unit_sounds_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(&unit_sounds()), sizeof(civ3::SoundProxy), 5, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(&unit_sounds()), sizeof(civ3::SoundProxy), 5, &civ3::engine::sound_wave_destroy);
 	return 0;
 }
 uint32_t civ3::game::interface_sounds_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(static_cast<void*>(&civ3::interface_sounds()), sizeof(civ3::SoundProxy), 63, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_constructor_iterator(static_cast<void*>(&civ3::interface_sounds()), sizeof(civ3::SoundProxy), 63, &civ3::engine::sound_wave_construct, &civ3::engine::sound_wave_destroy);
 	return platform::lifetime::on_exit(&interface_sounds_destroy);
 }
 uint32_t civ3::game::interface_sounds_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(&civ3::interface_sounds()), sizeof(civ3::SoundProxy), 63, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(&civ3::interface_sounds()), sizeof(civ3::SoundProxy), 63, &civ3::engine::sound_wave_destroy);
 	return 0;
 }
 uint32_t civ3::game::diplomacy_sounds_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(static_cast<void*>(&diplomacy_sounds()), sizeof(civ3::SoundProxy), 3, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_constructor_iterator(static_cast<void*>(&diplomacy_sounds()), sizeof(civ3::SoundProxy), 3, &civ3::engine::sound_wave_construct, &civ3::engine::sound_wave_destroy);
 	return platform::lifetime::on_exit(&diplomacy_sounds_destroy);
 }
 uint32_t civ3::game::diplomacy_sounds_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(&diplomacy_sounds()), sizeof(civ3::SoundProxy), 3, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(&diplomacy_sounds()), sizeof(civ3::SoundProxy), 3, &civ3::engine::sound_wave_destroy);
 	return 0;
 }
 uint32_t civ3::game::button_hover_sound_initialize() {

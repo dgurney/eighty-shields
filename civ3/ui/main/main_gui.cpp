@@ -1530,11 +1530,11 @@ civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
 	civ3::engine::form_construct(gui);
 	for (civ3::Button* b : {&gui->advisors_button, &gui->menu_button, &gui->map_button, &gui->civilopedia_button})
 		civ3::ui::button_construct(b);
-	const auto array = [&](void* at, uint32_t size, int32_t n, civ3::crt::ElementFunction ctor, civ3::crt::ElementFunction dtor) {
+	const auto array = [&](void* at, uint32_t size, int32_t n, auto ctor, auto dtor) {
 		civ3::crt::eh_vector_constructor_iterator(at, size, n, ctor, dtor);
 	};
-	array(&gui->navigator_buttons, civ3::Button::size, 8, civ3::code_of<&civ3::ui::button_construct>(), civ3::code_of<&civ3::ui::button_destruct>());
-	array(&gui->screen_buttons, civ3::Button::size, 7, civ3::code_of<&civ3::ui::button_construct>(), civ3::code_of<&civ3::ui::button_destruct>());
+	array(&gui->navigator_buttons, civ3::Button::size, 8, &civ3::ui::button_construct, &civ3::ui::button_destruct);
+	array(&gui->screen_buttons, civ3::Button::size, 7, &civ3::ui::button_construct, &civ3::ui::button_destruct);
 	civ3::ui::map_view_construct(&gui->navigator);
 	GamePopup* notice = &gui->notice_window;
 	popup_construct(notice);
@@ -1544,7 +1544,7 @@ civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
 	civ3::engine::progress_window_construct(&gui->progress);
 	const auto sprite = [&](civ3::Sprite* at) { civ3::engine::sprite_construct(at); };
 	const auto sprites = [&](Sprite* at, int32_t n) {
-		array(at, civ3::MainGui::sprite_size, n, civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
+		array(at, civ3::MainGui::sprite_size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	};
 	sprite(&gui->game_end_image);
 	sprite(&gui->player_list_divider);
@@ -1558,8 +1558,8 @@ civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
 	for (const uint32_t k : {249u, 250u, 251u}) sprite(gui->image(k));
 	civ3::engine::timer_construct(&gui->timer);
 	civ3::engine::timer_construct(&gui->second_timer);
-	array(&gui->command_buttons, sizeof(civ3::CommandButton), 42, civ3::code_of<&civ3::ui::command_button_construct>(),
-	      civ3::code_of<&civ3::ui::command_button_destruct>());
+	array(&gui->command_buttons, sizeof(civ3::CommandButton), 42, &civ3::ui::command_button_construct,
+	      &civ3::ui::command_button_destruct);
 	new (gui) civ3::MainGui;
 	gui->painted_unit = -1;
 	gui->picture_unit = -1;

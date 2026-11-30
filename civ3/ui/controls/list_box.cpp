@@ -181,7 +181,7 @@ void list_box_select_row(ListBox* self, int32_t row, int32_t notify) {
 			}
 		}
 		if (moved && b->rows.count > self->shown) scroll_to(b, w, self->top);
-		if (const Code<void(int32_t)> on_select(self->on_select); on_select)
+		if (const auto on_select(self->on_select); on_select)
 			on_select(list_box_selected_id(b));
 		if (notify && w->parent) {
 			const int32_t id = list_box_id_at(b, row);
@@ -215,7 +215,7 @@ int32_t list_box_refresh(ListBox* self) {
 		list_box_select_row(self, selected, 1);
 	}
 	scroll_ranges(b, w, w->flags);
-	if (const Code<void(int32_t)> on_select(self->on_select); on_select)
+	if (const auto on_select(self->on_select); on_select)
 		on_select(list_box_selected_id(b));
 	if (Window* parent = static_cast<Window*>(w->parent))
 		parent->list_selection(list_box_selected_id(b));

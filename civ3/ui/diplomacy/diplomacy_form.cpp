@@ -18,7 +18,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/global.h"
-#include "civ3/guest/code.h"
 #include "civ3/text.h"
 #include "civ3/net/meetings.h"
 #include "civ3/source_literals.h"
@@ -1131,7 +1130,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 	civ3::ui::window_refresh(static_cast<civ3::Form*>(&civ3::the_main_gui()));
 	self->is_open = 1;
 	civ3::ui::close_popups(false);
-	self->run_polled(0, code_of<&diplomacy_form_idle>().as<uint32_t()>(), nullptr);
+	self->run_polled(0, &diplomacy_form_idle, nullptr);
 }
 
 void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32_t arg) {
@@ -1299,7 +1298,7 @@ civ3::DiplomacyForm* civ3::ui::diplomacy_form_construct(DiplomacyForm* f) {
 	namespace crt = civ3::crt;
 	civ3::engine::form_construct(static_cast<civ3::Form*>(f));
 	for (civ3::TripleList* offers : {&f->their_offers[0], &f->our_offers[0]})
-		crt::eh_vector_constructor_iterator(offers, sizeof(civ3::TripleList), 32, civ3::code_of<&civ3::triple_list::construct>(), civ3::code_of<&civ3::triple_list::destruct>());
+		crt::eh_vector_constructor_iterator(offers, sizeof(civ3::TripleList), 32, &civ3::triple_list::construct, &civ3::triple_list::destruct);
 	civ3::TripleList* choices = &f->our_choices;
 	new (choices) civ3::ui::MessageList;
 	choices->head = 0;
@@ -1309,7 +1308,7 @@ civ3::DiplomacyForm* civ3::ui::diplomacy_form_construct(DiplomacyForm* f) {
 	for (civ3::Sprite* s : {&f->talk_art, &f->proposal_art, &f->trade_art, &f->up_arrow, &f->down_arrow, &f->person_art})
 		civ3::engine::sprite_construct(s);
 	for (civ3::Sprite* icons : {&f->expanded_icons[0], &f->icons[0]})
-		crt::eh_vector_constructor_iterator(icons, civ3::Sprite::size, 11, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(icons, civ3::Sprite::size, 11, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	civ3::engine::sprite_construct(&f->advice_box);
 	civ3::engine::surface_construct(&f->leader_surface);
 	civ3::ui::leader_art_construct(&f->leader);
@@ -1350,7 +1349,7 @@ uint32_t civ3::ui::diplomacy_form_destruct(DiplomacyForm* f) {
 	civ3::engine::surface_destruct(&f->leader_surface);
 	civ3::ui::destruct_sprite(&f->advice_box);
 	for (civ3::Sprite* icons : {&f->icons[0], &f->expanded_icons[0]})
-		crt::eh_vector_destructor_iterator(icons, civ3::Sprite::size, 11, ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(icons, civ3::Sprite::size, 11, &civ3::engine::sprite_destruct);
 	for (civ3::Sprite* s : {&f->person_art, &f->down_arrow, &f->up_arrow, &f->trade_art, &f->proposal_art, &f->talk_art})
 		civ3::ui::destruct_sprite(s);
 	civ3::ui::table_destruct(&f->boxes);
@@ -1364,7 +1363,7 @@ uint32_t civ3::ui::diplomacy_form_destruct(DiplomacyForm* f) {
 	choices->tail = 0;
 	choices->count = 0;
 	for (civ3::TripleList* offers : {&f->our_offers[0], &f->their_offers[0]})
-		crt::eh_vector_destructor_iterator(offers, sizeof(civ3::TripleList), 32, civ3::code_of<&civ3::triple_list::destruct>());
+		crt::eh_vector_destructor_iterator(offers, sizeof(civ3::TripleList), 32, &civ3::triple_list::destruct);
 	return civ3::engine::form_destruct(static_cast<civ3::Form*>(f));
 }
 

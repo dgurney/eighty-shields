@@ -424,7 +424,7 @@ civ3::AudioPreferences* civ3::ui::preferences_construct(civ3::AudioPreferences* 
 	civ3::engine::sprite_construct(&prefs->background);
 	civ3::ui::button_construct(&prefs->ok_button);
 	civ3::ui::button_construct(&prefs->cancel_button);
-	civ3::crt::eh_vector_vb_constructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), civ3::code_of<&civ3::ui::check_box_construct>(), civ3::code_of<&civ3::ui::check_box_complete_destruct>());
+	civ3::crt::eh_vector_vb_constructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), &civ3::ui::check_box_construct, &civ3::ui::check_box_complete_destruct);
 	civ3::ui::picker_construct(&prefs->speed_picker);
 	new (&prefs->speed_picker) AudioPicker;
 	civ3::ui::scroll_bar_construct(&prefs->effects_slider);
@@ -455,7 +455,7 @@ uint32_t civ3::ui::preferences_destruct(civ3::AudioPreferences* prefs) {
 	destroy_preference_slider(&prefs->music_slider, true);
 	destroy_preference_slider(&prefs->effects_slider, true);
 	civ3::ui::picker_destruct(&prefs->speed_picker);
-	civ3::crt::eh_vector_destructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), civ3::code_of<&civ3::ui::check_box_complete_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), &civ3::ui::check_box_complete_destruct);
 	destroy_preference_button(&prefs->cancel_button);
 	destroy_preference_button(&prefs->ok_button);
 	civ3::engine::sprite_release(&prefs->background);

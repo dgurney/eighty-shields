@@ -18,8 +18,11 @@ using NativeSlot = uintptr_t(std::span<const uintptr_t>);
 // The value hash identifies a callback by its original source entry, even
 // when two processes load their native functions at different addresses.
 inline auto& function_identities() {
-	static std::unordered_map<NativeSlot*, uint32_t> ids;
+	static std::unordered_map<const void*, uint32_t> ids;
 	return ids;
+}
+template <class R, class... A> uint32_t function_identity(R (*f)(A...)) {
+	return function_identities().at(reinterpret_cast<const void*>(f));
 }
 
 // MSVC 6 _ftol: truncate double toward zero to 64 bits and return low 32 bits

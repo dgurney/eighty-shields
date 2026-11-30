@@ -2,7 +2,6 @@
 #include "platform/lifetime.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/audio.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/host.h"
 

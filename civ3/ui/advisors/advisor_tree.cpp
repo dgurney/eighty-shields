@@ -20,7 +20,6 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/controls.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/screen_statics.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/sprites.h"
@@ -297,7 +296,7 @@ void tech_tree_build(TechTree* tree) {
 			// The array's count, before its sprites, for its vector delete.
 			(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
 			icons = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(civ3::SpriteArray::header_size)));
-			civ3::crt::eh_vector_constructor_iterator(icons, Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+			civ3::crt::eh_vector_constructor_iterator(icons, Sprite::size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 		}
 		tree->icons = icons;
 	}
@@ -859,10 +858,10 @@ int32_t tech_tree_advisor(TechTree*) { return 5; }
 TechTree* tech_tree_construct(TechTree* tree) {
 	Form* self = static_cast<Form*>(tree);
 	construct_advisor_base(static_cast<Advisor*>(self));
-	crt::eh_vector_constructor_iterator(&tree->era_buttons, Button::size, 2, ::civ3::code_of<&civ3::ui::button_construct>(), ::civ3::code_of<&civ3::ui::button_destruct>());
+	crt::eh_vector_constructor_iterator(&tree->era_buttons, Button::size, 2, &civ3::ui::button_construct, &civ3::ui::button_destruct);
 	construct_button(&tree->close);
-	crt::eh_vector_constructor_iterator(&tree->nav_sprites, Sprite::size, std::size(tree->nav_sprites), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
-	crt::eh_vector_constructor_iterator(&tree->boxes, Sprite::size, std::size(tree->boxes), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&tree->nav_sprites, Sprite::size, std::size(tree->nav_sprites), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
+	crt::eh_vector_constructor_iterator(&tree->boxes, Sprite::size, std::size(tree->boxes), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	new (self) civ3::ui::TechTree;
 	tree->stole = 0;
 	for (uint32_t k = 0; k < 4; ++k) tree->labels[k][0] = 0;
@@ -892,10 +891,10 @@ void tech_tree_destruct(TechTree* tree) {
 		crt::operator_delete(static_cast<void*>(block));
 		tree->rows = nullptr;
 	}
-	crt::eh_vector_destructor_iterator(&tree->boxes, Sprite::size, std::size(tree->boxes), ::civ3::code_of<&civ3::engine::sprite_destruct>());
-	crt::eh_vector_destructor_iterator(&tree->nav_sprites, Sprite::size, std::size(tree->nav_sprites), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&tree->boxes, Sprite::size, std::size(tree->boxes), &civ3::engine::sprite_destruct);
+	crt::eh_vector_destructor_iterator(&tree->nav_sprites, Sprite::size, std::size(tree->nav_sprites), &civ3::engine::sprite_destruct);
 	button_destruct(&tree->close);
-	crt::eh_vector_destructor_iterator(&tree->era_buttons, Button::size, 2, ::civ3::code_of<&civ3::ui::button_destruct>());
+	crt::eh_vector_destructor_iterator(&tree->era_buttons, Button::size, 2, &civ3::ui::button_destruct);
 	destruct_advisor_base(static_cast<Advisor*>(self));
 }
 

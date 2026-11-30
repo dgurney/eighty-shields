@@ -8,7 +8,6 @@
 #include "civ3/engine/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/window_hooks.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/frame_sprites.h"
 
 namespace civ3 {
@@ -288,7 +287,7 @@ void window_center(civ3::Window* window);
 
 namespace civ3::engine {
 
-uint32_t window_run_modal(civ3::Window* window, uint32_t flags, Code<uint32_t()> poll, civ3::Window* other);
+uint32_t window_run_modal(civ3::Window* window, uint32_t flags, uint32_t (*poll)(), civ3::Window* other);
 
 } // namespace civ3::engine
 

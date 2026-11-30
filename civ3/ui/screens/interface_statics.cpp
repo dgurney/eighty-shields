@@ -9,7 +9,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/hall_of_fame.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/advisors.h"
@@ -88,24 +87,24 @@ civ3::AdvisorWords* civ3::ui::advisor_words_delete(AdvisorWords* self, uint32_t 
 // The cursor's sprites, each element's constructor and destructor through
 // the C runtime's iterators.
 uint32_t civ3::ui::cursor_sprites_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, &engine::sprite_construct, &engine::sprite_destruct);
 	return at_exit<&cursor_sprites_destroy>();
 }
 void civ3::ui::cursor_sprites_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, &engine::sprite_destruct);
 	return;
 }
 // The constructor at 0x004ac290 builds the 0x208 sprites and empties the
 // two cached paths that the art loaders check.
 civ3::CitizenArt* civ3::ui::citizen_art_construct(CitizenArt* self) {
 	new (self) CitizenArt;
-	civ3::crt::eh_vector_constructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, &engine::sprite_construct, &engine::sprite_destruct);
 	self->heads_file[0] = 0;
 	self->texts_file[0] = 0;
 	return self;
 }
 void civ3::ui::citizen_art_destruct(CitizenArt* self) {
-	civ3::crt::eh_vector_destructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, &engine::sprite_destruct);
 	return;
 }
 civ3::CitizenArt* civ3::ui::citizen_art_delete(CitizenArt* self, uint32_t flags) {

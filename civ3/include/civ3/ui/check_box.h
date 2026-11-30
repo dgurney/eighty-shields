@@ -1,7 +1,6 @@
 #pragma once
 
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/word.h"
@@ -25,8 +24,8 @@ struct CheckBox : virtual Form, virtual ListBoxBase {
 	void delete_owned(uint32_t) override;
 	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 	int32_t cursor_row;                 // 0x04
-	Code<uint32_t(uint32_t)> on_change; // 0x08, receives checked-row bitmask
-	Code<uint32_t(uint32_t)> on_choose; // 0x0c, receives checked-row bitmask
+	uint32_t (*on_change)(uint32_t); // 0x08, receives checked-row bitmask
+	uint32_t (*on_choose)(uint32_t); // 0x0c, receives checked-row bitmask
 	Sprite* images[3];            // 0x10, unchecked, hovered, checked
 	CIV3_FIELDS(cursor_row, on_change, on_choose, images)
 

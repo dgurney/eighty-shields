@@ -106,7 +106,7 @@ void civ3::Window::released() { return civ3::detail::call_slot_no_this<&civ3::en
 void civ3::Window::reset() { civ3::detail::vtable_dropped_trap("window_vtable", 0x170, "past the class's vtable"); }
 uint32_t civ3::Window::resize(int32_t a0, int32_t a1, uint32_t a2, uint32_t a3) { return civ3::detail::call_slot<&civ3::engine::window_resize_base, uint32_t>(this, a0, a1, a2, a3); }
 int32_t civ3::Window::run(uint32_t a0, uint32_t a1, uint32_t a2) { return civ3::detail::call_slot<&civ3::engine::window_run_modal, int32_t>(this, a0, a1, a2); }
-int32_t civ3::Window::run_polled(uint32_t a0, Code<uint32_t()> a1, Window* a2) { return civ3::detail::call_slot<&civ3::engine::window_run_modal, int32_t>(this, a0, a1, a2); }
+int32_t civ3::Window::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return civ3::detail::call_slot<&civ3::engine::window_run_modal, int32_t>(this, a0, a1, a2); }
 void civ3::Window::set_focus(uint32_t a0) { return civ3::detail::call_slot_no_this<&civ3::game::method_noop_1, void>(a0); }
 uint32_t civ3::Window::frame_extent() { civ3::detail::vtable_dropped_trap("window_vtable", 0x174, "past the class's vtable"); }
 uint32_t civ3::Window::region_left_double_click(uint32_t a0, uint32_t a1, UiRect* a2) { return civ3::detail::call_slot_no_this<&civ3::game::method_zero_3, uint32_t>(a0, a1, a2); }
@@ -532,7 +532,7 @@ void civ3::PopupChoices::released() { return civ3::detail::call_slot_no_this<&ci
 void civ3::PopupChoices::reset() { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x170, "past the class's vtable"); }
 uint32_t civ3::PopupChoices::resize(int32_t a0, int32_t a1, uint32_t a2, uint32_t a3) { return civ3::detail::call_slot<&civ3::engine::window_resize, uint32_t>(static_cast<civ3::Form*>(this), a0, a1, a2, a3); }
 int32_t civ3::PopupChoices::run(uint32_t a0, uint32_t a1, uint32_t a2) { return civ3::detail::call_slot<&civ3::engine::window_run_modal, int32_t>(static_cast<civ3::Form*>(this), a0, a1, a2); }
-int32_t civ3::PopupChoices::run_polled(uint32_t a0, Code<uint32_t()> a1, Window* a2) { return civ3::detail::call_slot<&civ3::engine::window_run_modal, int32_t>(static_cast<civ3::Form*>(this), a0, a1, a2); }
+int32_t civ3::PopupChoices::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return civ3::detail::call_slot<&civ3::engine::window_run_modal, int32_t>(static_cast<civ3::Form*>(this), a0, a1, a2); }
 void civ3::PopupChoices::set_focus(uint32_t a0) { return civ3::detail::call_slot<&civ3::ui::popup_choices_slot_f0, void>(static_cast<civ3::Form*>(this), a0); }
 void civ3::PopupChoices::draw_caption(const char* a0, Surface* a1) { return civ3::detail::call_slot_no_this<&civ3::game::method_noop_2, void>(a0, a1); }
 uint32_t civ3::PopupChoices::frame_extent() { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x174, "past the class's vtable"); }

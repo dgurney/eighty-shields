@@ -145,7 +145,7 @@ uint32_t timer_message_tick(uint32_t, uint32_t, EngineTimer* timer, uint32_t) {
 
 uint32_t timer_callback_tick(uint32_t, uint32_t, EngineTimer* timer, uint32_t, uint32_t) {
 	if (timer) {
-		if (const Code<uint32_t()> callback = timer->direct_callback) return callback();
+		if (const auto callback = timer->direct_callback) return callback();
 		post_tick(timer);
 	}
 	return 0;

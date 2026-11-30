@@ -200,16 +200,16 @@ uint32_t civ3::game::stealth_target_candidates_initialize() {
 }
 // The arrays of objects, through the C runtime's array iterators.
 uint32_t civ3::game::players_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(&the_players(), sizeof(Player), Player::count, code_of<&player_construct>(), code_of<&players::destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&the_players(), sizeof(Player), Player::count, &player_construct, &players::destruct);
 	return at_exit<&players_destroy>();
 }
 uint32_t civ3::game::palaces_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(&civ3::the_palaces(), sizeof(Palace), Palace::count, code_of<&palace_construct>(), code_of<&dataio_only_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&civ3::the_palaces(), sizeof(Palace), Palace::count, &palace_construct, &dataio_only_destruct);
 	return at_exit<&palaces_destroy>();
 }
 // That destructor, which exit calls: the 32 palaces' DataIO parts.
 void civ3::game::palaces_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(&civ3::the_palaces(), sizeof(Palace), Palace::count, code_of<&dataio_only_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&civ3::the_palaces(), sizeof(Palace), Palace::count, &dataio_only_destruct);
 	return;
 }
 // The destructor of the classes whose own destructor is DataIO's alone (the
@@ -228,7 +228,7 @@ namespace {
 
 CIV3_GLOBAL(remark_return_address, remark_return_address, uint32_t);
 CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
-                 civ3::code_of<&civ3::game::remark_output_debug_string>().as<uint32_t(const char*, int32_t)>());
+                 &civ3::game::remark_output_debug_string);
 
 } // namespace
 
@@ -247,7 +247,7 @@ uint32_t civ3::game::remark_groups_initialize() {
 const char* civ3::game::command_line() { return civ3::pointer_from_host<const char>(""); }
 
 // The debug remarks' output (0x0072d6b8's function): the text to the debugger.
-uint32_t civ3::game::remark_output_debug_string(const char* text) {
+uint32_t civ3::game::remark_output_debug_string(const char* text, int32_t) {
 	platform::process::debug_output(civ3::host_text(text));
 	return 0;
 }

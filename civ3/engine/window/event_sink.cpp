@@ -25,9 +25,9 @@ constexpr uint32_t shift_bit = 0x10000, control_bit = 0x20000, alt_bit = 0x40000
 CIV3_GLOBAL(selected_timer, timer_selected, EngineTimer*);
 CIV3_GLOBAL(legacy_network_manager, legacy_network_manager, void*);
 
-uint32_t press_hooks(Code<uint32_t(int32_t, int32_t)> callback, int32_t x, int32_t y) {
+uint32_t press_hooks(uint32_t (*callback)(int32_t, int32_t), int32_t x, int32_t y) {
 	if (callback) callback(x, y);
-	const Code<uint32_t()> after = window_system().after_key;
+	const auto after = window_system().after_key;
 	return after ? after() : 0;
 }
 
@@ -323,8 +323,8 @@ uint32_t engine_sink_key(WindowEventSink*, uint32_t key, uint32_t down) {
 	if (platform::input::was_key_down(control_key)) key |= control_bit;
 	if (platform::input::was_key_down(alt_key)) key |= alt_bit;
 	if (Window* window = engine_input_target(); window) window->input_key(key, down);
-	if (const Code<void(uint32_t)> hook = window_system().key_hook; hook && down) hook(key);
-	const Code<uint32_t()> after = window_system().after_key;
+	if (const auto hook = window_system().key_hook; hook && down) hook(key);
+	const auto after = window_system().after_key;
 	return after ? after() : 0;
 }
 

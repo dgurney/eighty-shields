@@ -342,7 +342,7 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	Form* form = b->window();
 	civ3::engine::window_scroll_v_to(static_cast<civ3::Window*>(form), b->top);
 	civ3::engine::window_scroll_h_to(form, civ3::checked_div(b->top, p->columns, "list_box_key_down"));
-	if (const civ3::Code<void(int32_t)> on_select(b->on_select); on_select) on_select(static_cast<int32_t>(selected_id(b)));
+	if (const auto on_select(b->on_select); on_select) on_select(static_cast<int32_t>(selected_id(b)));
 	if (civ3::Window* parent = static_cast<Window*>(parent_of(b))) parent->list_selection(static_cast<int32_t>(selected_id(b)));
 	if (civ3::Window* parent = static_cast<Window*>(parent_of(b)))
 		if (civ3::SoundProxy* hook = parent->event_hooks[32]; hook) hook->play();

@@ -71,7 +71,7 @@ int32_t rival_player_bit(int32_t k) {
 	default: {
 		const auto callback = g->general_pickers[1].popup.cancel_button
 		                          .input_callbacks[0];
-		return callback ? int32_t(function_identities().at(callback.target()) & 31) : 0;
+		return callback ? int32_t(function_identity(callback) & 31) : 0;
 	}
 	}
 }

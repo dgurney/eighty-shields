@@ -241,7 +241,7 @@ void radio_tell_parent(Choices& l) {
 }
 
 void radio_on_row(RadioList* r, Choices& l) {
-	const Code<void(int32_t)> callback = r->on_row;
+	const auto callback = r->on_row;
 	if (callback) callback(l.part->selected);
 }
 
@@ -364,7 +364,7 @@ uint32_t civ3::ui::radio_list_mouse_down(Form* self, int32_t x, int32_t y) {
 	ListBoxBase* p = l.part;
 	const int32_t row = radio_row_under(l, x);
 	if (p->selected == row) {
-		const Code<void(int32_t)> callback(r->on_choice);
+		const auto callback(r->on_choice);
 		if (callback) callback(ui::list_box_selected_id(p));
 		radio_tell_parent(l);
 		return 0;

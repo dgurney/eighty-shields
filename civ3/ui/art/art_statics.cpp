@@ -26,12 +26,12 @@ uint32_t surface_destroy(Surface* object) {
 
 template <size_t N>
 uint32_t surfaces(Surface (&array)[N], uint32_t (*destroy)()) {
-	crt::eh_vector_constructor_iterator(&array, Surface::size, N, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
+	crt::eh_vector_constructor_iterator(&array, Surface::size, N, &engine::surface_construct, &engine::surface_destruct);
 	return platform::lifetime::on_exit(destroy);
 }
 template <size_t N>
 uint32_t surfaces_destroy(Surface (&array)[N]) {
-	crt::eh_vector_destructor_iterator(&array, Surface::size, N, code_of<&engine::surface_destruct>());
+	crt::eh_vector_destructor_iterator(&array, Surface::size, N, &engine::surface_destruct);
 	return 0;
 }
 
@@ -47,12 +47,12 @@ uint32_t sprite_destroy(Sprite* object) {
 
 template <size_t N>
 uint32_t sprites(Sprite (&array)[N], uint32_t (*destroy)()) {
-	crt::eh_vector_constructor_iterator(&array, Sprite::size, N, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&array, Sprite::size, N, &engine::sprite_construct, &engine::sprite_destruct);
 	return platform::lifetime::on_exit(destroy);
 }
 template <size_t N>
 uint32_t sprites_destroy(Sprite (&array)[N]) {
-	crt::eh_vector_destructor_iterator(&array, Sprite::size, N, code_of<&engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&array, Sprite::size, N, &engine::sprite_destruct);
 	return 0;
 }
 

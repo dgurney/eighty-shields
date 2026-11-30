@@ -8,7 +8,6 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/global.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -295,7 +294,7 @@ uint32_t civ3::engine::surface_draw_paragraphs(Surface* surface, NameList* list,
 	const auto kind_now = [&]() -> uint32_t { return list->first ? node()->item->unknown_8 : 0; };
 	const auto text_now = [&]() -> const char* { return list->first ? reinterpret_cast<const char*>(node()->item->name) : nullptr; };
 	const auto notify = [&](uint32_t kind) {
-		if (const Code<void(int32_t, uint32_t)> hook(surface->paragraph_hook); hook)
+		if (const auto hook(surface->paragraph_hook); hook)
 			hook(list->first ? node()->id : 0, kind);
 	};
 	// A flow started for a paragraph of `kind`; y as it starts.

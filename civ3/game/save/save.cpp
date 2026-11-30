@@ -240,7 +240,7 @@ uint32_t civ3::save::compress_file(TempFile* temp, const char* path, const char*
 	uint32_t dict{};
 	mode = dcl::binary;
 	dict = 0x1000;
-	const uint32_t r = dcl::implode(code_of<&dcl_read_file>(), code_of<&dcl_write_file>(), work, reinterpret_cast<dcl::Param*>(streams), static_cast<const uint32_t*>(&mode), static_cast<const uint32_t*>(&dict));
+	const uint32_t r = dcl::implode(&dcl_read_file, &dcl_write_file, work, reinterpret_cast<dcl::Param*>(streams), static_cast<const uint32_t*>(&mode), static_cast<const uint32_t*>(&dict));
 	close_streams(streams);
 	crt::operator_delete(work);
 	replace(temp, out ? out : path);
@@ -254,7 +254,7 @@ const char* civ3::save::decompress_file(TempFile* temp, const char* path, const 
 	if (!streams->in || !streams->out) return path;
 	ExplodeWork* work = static_cast<ExplodeWork*>(crt::operator_new(explode_work));
 	if (!work) return path;
-	const uint32_t r = dcl::explode(code_of<&dcl_read_file>(), code_of<&dcl_write_file>(), work, reinterpret_cast<dcl::Param*>(streams));
+	const uint32_t r = dcl::explode(&dcl_read_file, &dcl_write_file, work, reinterpret_cast<dcl::Param*>(streams));
 	close_streams(streams);
 	crt::operator_delete(work);
 	if (r != dcl::ok) return path;

@@ -4,7 +4,6 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/global.h"
-#include "civ3/guest/code.h"
 #include "jgl/surface.h"
 
 #include <cstddef>

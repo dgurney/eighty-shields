@@ -133,7 +133,7 @@ void victory_status_reset(VictoryStatus* self) {
 
 
 void victory_status_destruct(VictoryStatus* self) {
-	crt::eh_vector_destructor_iterator(&self->pickers[0], uint32_t{sizeof(VictoryStatusPicker)}, 2, code_of<&picker_destruct_thunk>());
+	crt::eh_vector_destructor_iterator(&self->pickers[0], uint32_t{sizeof(VictoryStatusPicker)}, 2, &picker_destruct_thunk);
 	button_destruct(&self->close_button);
 	destruct_scroll_bar(&self->scroll_bar);
 	destruct_sprite(&self->histograph_art);

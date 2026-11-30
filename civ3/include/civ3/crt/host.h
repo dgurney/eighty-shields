@@ -1,7 +1,7 @@
 // The host owns process lifetime.
 #pragma once
 
-#include "civ3/guest/code.h"
+#include <cstdint>
 
 namespace civ3::crt {
 

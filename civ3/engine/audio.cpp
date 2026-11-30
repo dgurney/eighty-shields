@@ -342,7 +342,7 @@ uint32_t shutdown_device(SoundDevice* device) {
 civ3::SoundDevice* civ3::engine::sound_device_construct(SoundDevice* self) { return new (self) SoundDevice; }
 // The wave manager: its device, then its 16 channels.
 civ3::SoundWaveManager::SoundWaveManager() {
-	civ3::crt::eh_vector_constructor_iterator(channel(0), sizeof(civ3::SoundChannel), 16, civ3::code_of<&civ3::engine::sound_channel_construct>(), civ3::code_of<&civ3::engine::sound_channel_destroy>());
+	civ3::crt::eh_vector_constructor_iterator(channel(0), sizeof(civ3::SoundChannel), 16, &civ3::engine::sound_channel_construct, &civ3::engine::sound_channel_destroy);
 	reserved_20 = 0;
 }
 civ3::SoundMidiManager::SoundMidiManager() {}
@@ -798,7 +798,7 @@ void destroy_device_base(SoundDevice* device) {
 	if (kind != Device::none) audio::shutdown_device(kind);
 }
 void destroy_wave_manager(SoundDevice* device) {
-	civ3::crt::eh_vector_destructor_iterator(device->channel(0), sizeof(civ3::SoundChannel), 16, civ3::code_of<&civ3::engine::sound_channel_destroy>());
+	civ3::crt::eh_vector_destructor_iterator(device->channel(0), sizeof(civ3::SoundChannel), 16, &civ3::engine::sound_channel_destroy);
 	destroy_device_base(device);
 }
 void destroy_proxy(SoundProxy* sound) {

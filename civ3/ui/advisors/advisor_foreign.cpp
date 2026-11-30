@@ -10,7 +10,6 @@
 #include "civ3/engine/window.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/sprites.h"
@@ -1445,7 +1444,7 @@ civ3::ui::ForeignAdvisor* civ3::ui::foreign_advisor_construct(ForeignAdvisor* a)
 	civ3::ui::construct_button(&screen->more_civs_button);
 	civ3::ui::construct_button(&screen->close_button);
 	const auto construct_boxes = [&](uint32_t first, int32_t count) {
-		civ3::crt::eh_vector_vb_constructor_iterator(&screen->check_boxes[static_cast<int32_t>(first)], sizeof(CheckBox), count, ::civ3::code_of<&civ3::ui::check_box_construct>(), ::civ3::code_of<&civ3::ui::check_box_complete_destruct>());
+		civ3::crt::eh_vector_vb_constructor_iterator(&screen->check_boxes[static_cast<int32_t>(first)], sizeof(CheckBox), count, &civ3::ui::check_box_construct, &civ3::ui::check_box_complete_destruct);
 	};
 	construct_boxes(0, relation_box_count);
 	construct_boxes(relation_box_count, trade_box_count);
@@ -1492,7 +1491,7 @@ void civ3::ui::foreign_advisor_destruct(ForeignAdvisor* a) {
 	ForeignAdvisor* screen = a;
 	civ3::ui::destruct_scroll_bar(&screen->deals_bar);
 	const auto destruct_boxes = [&](uint32_t first, uint32_t count) {
-		civ3::crt::eh_vector_destructor_iterator(&screen->check_boxes[static_cast<int32_t>(first)], sizeof(CheckBox), count, ::civ3::code_of<&civ3::ui::check_box_complete_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(&screen->check_boxes[static_cast<int32_t>(first)], sizeof(CheckBox), count, &civ3::ui::check_box_complete_destruct);
 	};
 	destruct_boxes(relation_box_count, trade_box_count);
 	destruct_boxes(0, relation_box_count);

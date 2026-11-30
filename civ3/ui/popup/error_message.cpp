@@ -3,7 +3,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/startup.h"
-#include "civ3/guest/code.h"
 // The game's fatal error (0x005cdac0): a message in a game popup of its
 // frame, then the game shut down and the process ended; and that shutdown
 // (0x0056c540), which win_main's end does inline.

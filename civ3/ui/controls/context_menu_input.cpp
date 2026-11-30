@@ -267,7 +267,7 @@ uint32_t civ3::ui::context_menu_mouse_up(ContextMenu* self, int32_t x, int32_t y
 	const int32_t k = self->chosen;
 	if (k == -1) return self->refresh();
 	if (k < ContextMenu::capacity && k >= 0 && self->items[k].id == -2) {
-		if (const Code<uint32_t(int32_t, void*)> hook = self->hook; hook) {
+		if (const auto hook = self->hook; hook) {
 			if (hook(-2, self))
 				return self->refresh();
 		}

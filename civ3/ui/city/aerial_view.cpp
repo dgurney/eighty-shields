@@ -5,7 +5,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/art_assets.h"
-#include "civ3/guest/code.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/startup.h"
@@ -134,7 +133,7 @@ AerialView* aerial_view_construct(AerialView* self) {
 	civ3::engine::sprite_construct(&self->background);
 	civ3::engine::sprite_construct(fifth_piece(self));
 	civ3::engine::sprite_construct(&self->spare_sprite);
-	crt::eh_vector_constructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, &engine::sprite_construct, &engine::sprite_destruct);
 	new (self) civ3::AerialView;
 	return self;
 }
@@ -142,7 +141,7 @@ AerialView* aerial_view_construct(AerialView* self) {
 void aerial_view_destruct(AerialView* self) {
 	new (self) civ3::AerialView;
 	aerial_view_free_art(self);
-	crt::eh_vector_destructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, code_of<&engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, &engine::sprite_destruct);
 	destroy_sprite(&self->spare_sprite);
 	destroy_sprite(fifth_piece(self));
 	destroy_sprite(&self->background);

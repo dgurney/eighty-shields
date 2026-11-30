@@ -190,7 +190,7 @@ void main_screen_left_down(MainScreen* self, int32_t sx, int32_t sy) {
 	// Held on the tile, the selected unit's go-to can be dragged from it.
 	self->left_held = 1;
 	const int32_t x = tx, y = ty;
-	civ3::engine::timer_set_window(&self->hold_timer, civ3::timer_method<&main_screen_hold_timer>(), self, pack(x, y), hold_wait, timer_mode);
+	civ3::engine::timer_set_window(&self->hold_timer, &main_screen_hold_timer, self, pack(x, y), hold_wait, timer_mode);
 	Unit* u(self->current_unit_holder.current_unit);
 	self->drag[0] = u->x;
 	self->drag[1] = u->y;
@@ -199,7 +199,9 @@ void main_screen_left_down(MainScreen* self, int32_t sx, int32_t sy) {
 	self->dragging = 0;
 }
 
-uint32_t main_screen_hold_timer(MainScreen* screen, uint32_t packed) {
+uint32_t main_screen_hold_timer(Word timer_screen, Word timer_packed) {
+	MainScreen* screen = timer_screen.pointer<MainScreen>();
+	const uint32_t packed = timer_packed.integer();
 	int32_t tx_storage{};
 	int32_t ty_storage = static_cast<int32_t>(packed);
 	// The mouse's tile, written in the arguments' slots as the original has
@@ -217,8 +219,10 @@ uint32_t main_screen_hold_timer(MainScreen* screen, uint32_t packed) {
 	return 0;
 }
 
-uint32_t main_screen_click_timer(MainScreen* screen, uint32_t packed) {
+uint32_t main_screen_click_timer(Word timer_screen, Word timer_packed) {
 	// No double click came: the tile of the click selected.
+	MainScreen* screen = timer_screen.pointer<MainScreen>();
+	const uint32_t packed = timer_packed.integer();
 	if (!screen) return 0;
 	int32_t x, y;
 	unpack(packed, x, y);
@@ -269,7 +273,7 @@ void main_screen_left_up(MainScreen* self, int32_t sx, int32_t sy) {
 		select_tile(self, x, y);
 		return;
 	}
-	civ3::engine::timer_set_window(&self->click_timer, civ3::timer_method<&main_screen_click_timer>(), self, pack(x, y), click_wait, timer_mode);
+	civ3::engine::timer_set_window(&self->click_timer, &main_screen_click_timer, self, pack(x, y), click_wait, timer_mode);
 }
 
 void main_screen_right_up(MainScreen* self, int32_t sx, int32_t sy) {

@@ -48,7 +48,7 @@ void civilopedia_section_destruct(CivilopediaSection* self);
 // entry opened; else the head's letter becomes the entry's name's first
 // (without a leading "THE "), which the history's step keeps, and the
 // alphabet is redrawn.
-void civilopedia_section_draw_row(Form* form, int32_t id, int32_t row, int32_t left, int32_t top);
+void civilopedia_section_draw_row(Form* form, int32_t id, int32_t row, int32_t left, int32_t top, int32_t height);
 void civilopedia_section_choose(int32_t id);
 
 // Its page (0x004d5fc0): the head as an entry's; the history's step's

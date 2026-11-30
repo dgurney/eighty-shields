@@ -1,4 +1,3 @@
-#include "civ3/guest/code.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/map_objects.h"
@@ -31,9 +30,7 @@ civ3::Word free_array(void* array) {
 
 // The records' destructor of CLNY, SLOC and UNIT: an empty function,
 // which the iterator calls as a thiscall destructor of each record.
-civ3::crt::ElementFunction record_destruct() {
-	return civ3::code_of<&civ3::engine::biq_record_destruct>().as<void(void*)>();
-}
+constexpr auto record_destruct = &civ3::engine::biq_record_destruct_element;
 
 } // namespace
 
@@ -232,22 +229,22 @@ civ3::Word civ3::biq::resize_world_sizes(ScenarioBase* s, int32_t count) {
 // the array iterators (biq::resize_array); CLNY's, SLOC's and UNIT's
 // destructor is an empty function.
 uint32_t civ3::biq::resize_cities(ScenarioBase* s, int32_t count) {
-	return biq::resize_array(s->cities, s->city_count, count, civ3::code_of<&civ3::game::biq_city_construct>(), civ3::code_of<&civ3::game::biq_city_destruct>());
+	return biq::resize_array(s->cities, s->city_count, count, &civ3::game::biq_city_construct, &civ3::game::biq_city_destruct);
 }
 
 uint32_t civ3::biq::resize_colonies(ScenarioBase* s, int32_t count) {
-	return biq::resize_array(s->colonies, s->colony_count, count, civ3::code_of<&civ3::game::biq_colony_construct>(), record_destruct());
+	return biq::resize_array(s->colonies, s->colony_count, count, &civ3::game::biq_colony_construct, record_destruct);
 }
 
 uint32_t civ3::biq::resize_leaders(ScenarioBase* s, int32_t count) {
-	return biq::resize_array(s->leaders, s->leader_count, count, civ3::code_of<&civ3::game::biq_leader_construct>(), civ3::code_of<&civ3::game::biq_leader_destruct>());
+	return biq::resize_array(s->leaders, s->leader_count, count, &civ3::game::biq_leader_construct, &civ3::game::biq_leader_destruct);
 }
 
 uint32_t civ3::biq::resize_start_locations(ScenarioBase* s, int32_t count) {
-	return biq::resize_array(s->start_locations, s->start_location_count, count, civ3::code_of<&civ3::game::biq_start_location_construct>(), record_destruct());
+	return biq::resize_array(s->start_locations, s->start_location_count, count, &civ3::game::biq_start_location_construct, record_destruct);
 }
 
 uint32_t civ3::biq::resize_units(ScenarioBase* s, int32_t count) {
-	return biq::resize_array(s->units, s->unit_count, count, civ3::code_of<&civ3::game::biq_unit_construct>(), record_destruct());
+	return biq::resize_array(s->units, s->unit_count, count, &civ3::game::biq_unit_construct, record_destruct);
 }
 

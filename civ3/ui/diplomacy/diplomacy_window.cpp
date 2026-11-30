@@ -496,7 +496,7 @@ int32_t diplomacy_form_show_drawn(DiplomacyForm* self) {
 	return 1;
 }
 
-int32_t diplomacy_form_idle() { return diplomacy_form_show_drawn(&the_diplomacy_form()); }
+uint32_t diplomacy_form_idle() { return static_cast<uint32_t>(diplomacy_form_show_drawn(&the_diplomacy_form())); }
 
 } // namespace civ3::ui
 

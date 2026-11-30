@@ -623,7 +623,7 @@ void start_locations_from_tiles(Scenario* s) {
 	if (biq::StartLocation* old = s->start_locations) {
 		// The array's count is the dword before it, where its block begins.
 		uint8_t* const block = reinterpret_cast<uint8_t*>(old) - header;
-		crt::eh_vector_destructor_iterator(old, sizeof(biq::StartLocation), crt::array_header<biq::StartLocation>(old)->count, code_of<&engine::biq_record_destruct>().as<void(void*)>());
+		crt::eh_vector_destructor_iterator(old, sizeof(biq::StartLocation), crt::array_header<biq::StartLocation>(old)->count, &engine::biq_record_destruct_element);
 		crt::operator_delete(block);
 	}
 	s->start_locations = nullptr;

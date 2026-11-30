@@ -34,7 +34,6 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/global.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map_yields.h"
@@ -382,7 +381,7 @@ void city_form_lay_out_production(CityForm* self) {
 	const int32_t top = queue_list_form(self)->area_bottom + 0x14;
 	part->attach_to(window, 5, top, 0x20);
 	list->flags |= production_list_flag;
-	box->on_select = code_of<&city_form_production_choose>();
+	box->on_select = &city_form_production_choose;
 	static_cast<::civ3::Window*>(list)->open(0);
 	static_cast<::civ3::Window*>(window)->refresh();
 	const int32_t bottom = queue_list_form(self)->area_bottom;
@@ -735,7 +734,7 @@ void city_form_load_improvement_art(CityForm* self) {
 		if (!block) return nullptr;
 		(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
 		void* const first = static_cast<void*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-		crt::eh_vector_constructor_iterator(first, Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(first, Sprite::size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 		return static_cast<Sprite*>(first);
 	};
 	const auto read = [&](const char* name) {
@@ -815,8 +814,8 @@ void city_form_fill_improvements(CityForm* self) {
 	list->count = 0;
 	tagged_list_box_set_rect(list, rect, 0u);
 	ListBox* box = list->box();
-	box->row_draw = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_icons>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
-	box->draw_entire_row = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_text>();
+	box->row_draw = &civ3::ui::city_form_draw_improvement_icons;
+	box->draw_entire_row = &civ3::ui::city_form_draw_improvement_text;
 	ListBoxBase* part = list_part(list);
 	part->unknown_4c = 0x20;
 	DrawingFont* a = civ3::ui::font_get(0xa, 0);
@@ -835,7 +834,7 @@ void city_form_fill_improvements(CityForm* self) {
 	part->unknown_b8 = 0;
 	part->text_indent = 0x20;
 	part->gap = 0;
-	box->on_select = ::civ3::code_of<&civ3::engine::debug_trace>().as<void(int32_t)>();
+	box->on_select = &civ3::engine::debug_trace_id;
 	// The city's improvements: the plain ones, those of the capitalization's
 	// kind, the wonders, the small wonders and the spaceship's parts, each a
 	// row of its name, of a value and a tag of 0.
@@ -1153,7 +1152,7 @@ void city_form_draw_production_art(CityForm* self, int32_t type, int32_t id, For
 	// Three surfaces of the original's frame, made and destroyed unused.
 	Surface surfaces_storage[3]{};
 	auto&& surfaces = surfaces_storage;
-	crt::eh_vector_constructor_iterator(surfaces, Surface::size, 3, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
+	crt::eh_vector_constructor_iterator(surfaces, Surface::size, 3, &engine::surface_construct, &engine::surface_destruct);
 	if (type == City::improvement) {
 		// The improvement's large icon, centred on the form, 0x13 pixels up.
 		city_form_load_improvement_art(&the_city_form());
@@ -1168,15 +1167,14 @@ void city_form_draw_production_art(CityForm* self, int32_t type, int32_t id, For
 	} else if (type == City::unit) {
 		city_form_draw_unit_art(self, 0u, 4u, form ? static_cast<Surface*>(&*form) : nullptr, id);
 	}
-	crt::eh_vector_destructor_iterator(surfaces, Surface::size, 3, code_of<&engine::surface_destruct>());
+	crt::eh_vector_destructor_iterator(surfaces, Surface::size, 3, &engine::surface_destruct);
 }
 
 } // namespace civ3::ui
 
 // The production list's choice (its on_select, cdecl), of the global screen.
-uint32_t civ3::ui::city_form_production_choose(int32_t id) {
+void civ3::ui::city_form_production_choose(int32_t id) {
 	city_form_choose_order(&civ3::the_city_form(), id);
-	return 0u;
 }
 // The luxuries' list's static constructor, entry 0x00680010 of the C
 // runtime's table of initialisers, and the destructor it gives atexit.

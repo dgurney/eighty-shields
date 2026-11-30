@@ -122,7 +122,7 @@ T* make_art_array(int32_t count) {
 	ArtArray<T>* array = static_cast<ArtArray<T>*>(block);
 	array->count = count;
 	T* first = &array->first;
-	crt::eh_vector_constructor_iterator(first, T::size, count, code_of<Construct>(), code_of<Destroy>());
+	crt::eh_vector_constructor_iterator(first, T::size, count, Construct, Destroy);
 	return first;
 }
 
@@ -274,7 +274,7 @@ void improvement_art_free() {
 	ImprovementArt*& records = the_improvement_art();
 	if (ImprovementArt* first = records; first) {
 		crt::ArrayHeader* array = crt::array_header<ImprovementArt>(first);
-		crt::eh_vector_destructor_iterator(first, ImprovementArt::size, array->count, code_of<&improvement_art_destruct>());
+		crt::eh_vector_destructor_iterator(first, ImprovementArt::size, array->count, &improvement_art_destruct);
 		crt::operator_delete(array);
 		records = 0;
 	}

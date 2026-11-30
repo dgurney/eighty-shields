@@ -156,11 +156,12 @@ void main_screen_ambient_sound(MainScreen* self) {
 	civ3::engine::sound_set_pitch(&sound(), static_cast<uint32_t>(pitch));
 	civ3::engine::sound_play(&sound());
 	const uint32_t wait = (static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % 0x7530) & 0xffff) + 0x7530;
-	civ3::engine::timer_set(&self->turn_timer, civ3::timer_callback<&main_screen_timer_tick>(), self, wait, 5);
+	civ3::engine::timer_set(&self->turn_timer, &main_screen_timer_tick, self, wait, 5);
 }
 
-void main_screen_timer_tick(MainScreen* screen) {
-	if (screen) main_screen_ambient_sound(screen);
+uint32_t main_screen_timer_tick(Word screen) {
+	if (MainScreen* s = screen.pointer<MainScreen>()) main_screen_ambient_sound(s);
+	return 0;
 }
 
 void right_click_menu_flip_scroll(ContextMenu* self) {
@@ -175,7 +176,7 @@ void right_click_menu_flip_scroll(ContextMenu* self) {
 void right_click_menu_wheel(ContextMenu* self, int32_t delta, int32_t, int32_t) {
 	// The menu's hook, for its More item, where `delta` goes against the
 	// scroll's direction; the menu refreshed where it answers.
-	const Code<uint32_t(int32_t, void*)> hook = self->hook;
+	const auto hook = self->hook;
 	if (!hook) return;
 	const int32_t direction = right_click_scroll(self)->direction;
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
@@ -193,7 +194,7 @@ void context_menu_split(ContextMenu* self, int32_t first, int32_t last, int32_t 
 	scroll->direction = 1;
 	scroll->page = count;
 	scroll->split = 1;
-	self->hook = code_of<&context_menu_more>();
+	self->hook = &context_menu_more;
 	scroll->arrow_shown = 1;
 	for (int32_t i = self->count - 1; i >= scroll->first + scroll->page; --i) context_menu_hide(self, i);
 	const char* const label = text_labels()[0xb98 / sizeof(uint32_t)];

@@ -61,7 +61,6 @@ CIV3_LITERAL(art_terrain_files, char[9][260], {
 #include "civ3/engine/flc.h"
 
 #include <bit>
-#include "civ3/guest/code.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/drawing.h"
@@ -900,7 +899,7 @@ void map_renderer_load_images(MapRenderer* self) {
 				// new[]'s block: the count in the dword before the sprites.
 				(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
 				sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-				crt::eh_vector_constructor_iterator(sprites, sprite_size, static_cast<int32_t>(count), code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+				crt::eh_vector_constructor_iterator(sprites, sprite_size, static_cast<int32_t>(count), &engine::sprite_construct, &engine::sprite_destruct);
 			}
 			at = sprites;
 			for (int32_t r = 0; r < rows; ++r)
@@ -1781,7 +1780,7 @@ MapRenderer* map_renderer_construct(MapRenderer* self) {
 	civ3::ui::map_renderer_base_construct(self);
 	for (const auto field : own_sprites) engine::sprite_construct(&(self->*field));
 	for (const SpriteArray& a : sprite_arrays)
-		crt::eh_vector_constructor_iterator(a.at(self, 0), sprite_size, a.count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(a.at(self, 0), sprite_size, a.count, &engine::sprite_construct, &engine::sprite_destruct);
 	new (self) MapRenderer;
 	self->city = 0;
 	self->unknown_3e98 = 0;
@@ -1814,7 +1813,7 @@ void map_renderer_destruct(MapRenderer* self) {
 // call of map_renderer_free_resource_sprites.
 void destroy_map_renderer_sprites(MapRenderer* self) {
 	for (auto a = std::rbegin(sprite_arrays); a != std::rend(sprite_arrays); ++a)
-		crt::eh_vector_destructor_iterator(a->at(self, 0), sprite_size, a->count, code_of<&engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(a->at(self, 0), sprite_size, a->count, &engine::sprite_destruct);
 	for (auto at = std::rbegin(own_sprites); at != std::rend(own_sprites); ++at) {
 		Sprite* sprite = &(self->**at);
 		engine::sprite_release(sprite);

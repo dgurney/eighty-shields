@@ -97,7 +97,7 @@ void tell(ScrollBar* self, bool dragging) {
 	Window* parent = parent_of(self);
 	if (dragging) parent->scroll_moved(self->id, static_cast<int32_t>(value(self)));
 	else parent->scroll_tracked(self->id, static_cast<int32_t>(value(self)));
-	const civ3::Code<void(uint32_t, uint32_t)> callback = dragging ? self->on_drag : self->on_change;
+	const auto callback = dragging ? self->on_drag : self->on_change;
 	if (callback) callback(static_cast<uint32_t>(self->id), value(self));
 	civ3::SoundProxy* hook = parent_of(self)->event_hooks[dragging ? 29 : 28];
 	if (hook) hook->play();

@@ -41,9 +41,9 @@ struct ChoiceGrid : virtual Form, virtual ListBoxBase {
 	int32_t caption_width;
 	int32_t line_height;
 	// Signature: (sprite, form, item_id, x, y).
-	Code<void(Sprite*, Form*, uint32_t, int32_t, int32_t)> draw_picture;
-	Code<uint32_t(uint32_t)> select_picture;
-	Code<uint32_t(uint32_t)> press_handlers[7];
+	void (*draw_picture)(Sprite*, Form*, uint32_t, int32_t, int32_t);
+	uint32_t (*select_picture)(uint32_t);
+	uint32_t (*press_handlers[7])(uint32_t);
 	CIV3_FIELDS(selected_frame, frame_color, regions, scale_num, scale_den, pictures, cell_width, cell_height,
 	            caption_width, line_height, draw_picture, select_picture, press_handlers)
 

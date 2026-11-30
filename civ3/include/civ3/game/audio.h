@@ -43,7 +43,9 @@ uint32_t map_music_next_track();
 uint32_t map_music_poll();
 uint32_t interface_sound_load(uint16_t* system);
 void play_city_sound(uint32_t index);
-uint32_t unit_sound_event(AudioEvent* event);
+// The popups' sound hook: the choices' sounds, which it reads as audio
+// events, and whether they are shown, which it ignores.
+uint32_t unit_sound_event(void* sounds, uint32_t shown);
 uint32_t ok_click_sound_play();
 uint32_t button_hover_sound_play();
 uint32_t sound_set_up(uint16_t* system);

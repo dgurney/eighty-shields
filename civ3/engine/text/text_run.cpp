@@ -7,7 +7,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/picker.h"
 #include "civ3/engine/source_literals.h"
 #include "civ3/guest/override.h"
@@ -91,7 +90,7 @@ civ3::DrawingFont* font_or_first(Surface* surface, uint32_t style) {
 // which a longer piece runs past into its return address; this one makes
 // room for any.
 uint32_t civ3::engine::surface_draw_plain_text(Surface* surface, const char* input_text, int32_t x, int32_t y, int32_t count) {
-	using DrawHook = Code<uint32_t(const char*, int32_t, int32_t, int32_t)>;
+	using DrawHook = uint32_t (*)(const char*, int32_t, int32_t, int32_t);
 	if (const DrawHook hook = surface->draw_text_hook; hook) {
 		if (const uint32_t drawn = hook(input_text, x, y, count))
 			return drawn;

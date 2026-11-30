@@ -19,8 +19,8 @@ namespace civ3::biq {
 // the records' constructor and destructor. The array pointer and count
 // fields belong to the scenario. Returns what the original
 // leaves in eax.
-template <class V, class Count>
-uint32_t resize_array(V*& array, Count&& count_field, int32_t count, crt::ElementFunction construct, crt::ElementFunction destruct) {
+template <class V, class Count, class Construct, class Destroy>
+uint32_t resize_array(V*& array, Count&& count_field, int32_t count, Construct construct, Destroy destruct) {
 	constexpr uint32_t size = sizeof(V);
 	constexpr uint32_t header = std::max(alignof(V), sizeof(uint32_t));
 	// The array's pointer, which is null where no old array is freed.

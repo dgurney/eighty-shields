@@ -29,8 +29,8 @@ struct RadioList : virtual Form, virtual ListBoxBase {
 	// Its pictures, radio_list_defaults' first three words: a row not
 	// chosen, the chosen row and the row under the mouse.
 	Sprite* images[3];           // 0x04
-	Code<void(int32_t)> on_row; // 0x10, cdecl, called with the chosen row's index, or null
-	Code<void(int32_t)> on_choice; // 0x14, cdecl, called with the chosen row's id, or null
+	void (*on_row)(int32_t); // 0x10, cdecl, called with the chosen row's index, or null
+	uint32_t (*on_choice)(int32_t); // 0x14, cdecl, called with the chosen row's id, or null
 	// The text colours of the row under the mouse and of the chosen row:
 	// the list part's first colour, from the constructor.
 	int32_t hover_color;               // 0x18

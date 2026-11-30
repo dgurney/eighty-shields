@@ -533,10 +533,10 @@ uint32_t rank_view_key_down(RankView* self, uint32_t, uint32_t key) {
 }
 
 void rank_view_destruct(RankView* self) {
-	crt::eh_vector_destructor_iterator(&self->players[0], uint32_t{sizeof(FlcPlayer)}, 4, code_of<&engine::flc_player_destruct>());
-	crt::eh_vector_destructor_iterator(&self->flcs[0], uint32_t{sizeof(Flc)}, 4, code_of<&engine::flc_destruct>());
-	crt::eh_vector_destructor_iterator(&self->bulbs[0], Sprite::size, RankView::bulb_count, code_of<&engine::sprite_destruct>());
-	crt::eh_vector_destructor_iterator(&self->banners[0], Sprite::size, 2, code_of<&engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->players[0], uint32_t{sizeof(FlcPlayer)}, 4, &engine::flc_player_destruct);
+	crt::eh_vector_destructor_iterator(&self->flcs[0], uint32_t{sizeof(Flc)}, 4, &engine::flc_destruct);
+	crt::eh_vector_destructor_iterator(&self->bulbs[0], Sprite::size, RankView::bulb_count, &engine::sprite_destruct);
+	crt::eh_vector_destructor_iterator(&self->banners[0], Sprite::size, 2, &engine::sprite_destruct);
 	engine::sprite_release(&self->background);
 	engine::form_destruct(self);
 }

@@ -113,7 +113,7 @@ CampaignScreen* screen_construct(CampaignScreen* self) {
 	engine::sprite_construct(&self->background);
 	ui::button_construct(&self->exit_button);
 	ui::button_construct(&self->hall_of_fame_button);
-	crt::eh_vector_constructor_iterator(&self->next_images, Sprite::size, 3, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->next_images, Sprite::size, 3, &engine::sprite_construct, &engine::sprite_destruct);
 	ui::button_construct(&self->next_button);
 	Form* form = self;
 	new (form) civ3::CampaignScreen;
@@ -126,7 +126,7 @@ void screen_destruct(CampaignScreen* self) {
 	Form* form = self;
 	new (form) civ3::CampaignScreen;
 	ui::button_destruct(&self->next_button);
-	crt::eh_vector_destructor_iterator(&self->next_images, Sprite::size, 3, code_of<&engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->next_images, Sprite::size, 3, &engine::sprite_destruct);
 	ui::button_destruct(&self->hall_of_fame_button);
 	ui::button_destruct(&self->exit_button);
 	engine::sprite_release(&self->background);

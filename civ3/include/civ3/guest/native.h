@@ -35,7 +35,6 @@ template <class T> concept dword_param = view<T> || std::is_pointer_v<T> || gues
 template <class T> uintptr_t slot_value(T v) {
 	if constexpr (view<T>) return v ? reinterpret_cast<uintptr_t>(&v.native()) : 0;
 	else if constexpr (std::is_pointer_v<T>) return reinterpret_cast<uintptr_t>(v);
-	else if constexpr (requires { v.target(); }) return reinterpret_cast<uintptr_t>(v.target());
 	else if constexpr (std::is_same_v<T, Vtable>) return reinterpret_cast<uintptr_t>(v.table());
 	else if constexpr (std::is_same_v<T, Word>) return v.bits();
 	else if constexpr (std::is_same_v<T, double>) return std::bit_cast<uint64_t>(v);
@@ -48,7 +47,6 @@ template <class T> T slot_argument(uintptr_t value) {
 	else if constexpr (view<T>) return Backing::at_storage<T>(reinterpret_cast<void*>(value));
 	else if constexpr (std::is_pointer_v<T>) return reinterpret_cast<T>(value);
 	else if constexpr (is_by_value<T>::value) return T(slot_argument<decltype(T::in)>(value));
-	else if constexpr (requires(T t) { t.target(); }) return T(reinterpret_cast<NativeSlot*>(value));
 	else if constexpr (std::is_same_v<T, Vtable>) return Vtable(reinterpret_cast<const NativeTable*>(value));
 	else if constexpr (std::is_same_v<T, Word>) return Word::from_bits(value);
 	else if constexpr (std::is_same_v<T, double>) return std::bit_cast<double>(static_cast<uint64_t>(value));

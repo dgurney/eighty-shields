@@ -155,7 +155,7 @@ uint32_t civ3::engine::font_table_create(DrawingFontTable* table, const char* pa
 	table->fonts = fonts ? &fonts->first : nullptr;
 	if (!fonts) return 4;
 	fonts->count = all;
-	civ3::crt::eh_vector_constructor_iterator(&fonts->first, font_size, all, code_of<&font_construct>(), code_of<&font_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&fonts->first, font_size, all, &font_construct, &font_destruct);
 	for (uint32_t style = 0; style < 8; ++style) {
 		int32_t size = low;
 		for (uint32_t i = 0; size <= high; ++i, size = static_cast<int32_t>(static_cast<uint32_t>(size) + step)) {
@@ -170,7 +170,7 @@ uint32_t civ3::engine::font_table_create(DrawingFontTable* table, const char* pa
 void* civ3::engine::font_delete(DrawingFont* font, uint32_t flags) {
 	if (flags & 2) {
 		civ3::crt::ArrayHeader* array = civ3::crt::array_header<DrawingFont>(font);
-		civ3::crt::eh_vector_destructor_iterator(font, sizeof(DrawingFont), array->count, code_of<&font_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(font, sizeof(DrawingFont), array->count, &font_destruct);
 		if (flags & 1) civ3::crt::operator_delete(array);
 		return array;
 	}

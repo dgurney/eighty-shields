@@ -8,7 +8,6 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
@@ -70,7 +69,7 @@ Continent* new_continents(uint32_t count) {
 	ContinentArray* array = static_cast<ContinentArray*>(block);
 	array->count = static_cast<int32_t>(count);
 	Continent* first = &array->first;
-	crt::eh_vector_constructor_iterator(first, sizeof(Continent), static_cast<int32_t>(count), code_of<&continent::construct>(), code_of<&map_object::destruct>());
+	crt::eh_vector_constructor_iterator(first, sizeof(Continent), static_cast<int32_t>(count), &continent::construct, &map_object::destruct);
 	return first;
 }
 
@@ -131,7 +130,7 @@ Continent* scalar_deleting_destructor(Continent* self, uint32_t flags) {
 Continent* vector_deleting_destructor(Continent* self, uint32_t flags) {
 	if (flags & 2) {
 		crt::ArrayHeader* array = crt::array_header<Continent>(self);
-		crt::eh_vector_destructor_iterator(self, sizeof(Continent), array->count, code_of<&map_object::destruct>());
+		crt::eh_vector_destructor_iterator(self, sizeof(Continent), array->count, &map_object::destruct);
 		if (flags & 1) crt::operator_delete(array);
 		return reinterpret_cast<Continent*>(array);
 	}
@@ -256,7 +255,7 @@ void sort_continents(Map* map) {
 	int32_t* const order = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count()) * 4));
 	for (int32_t i = 0; i < count(); ++i) order[i] = i;
 	landmass_sort_map() = map;
-	crt::qsort(order, static_cast<uint32_t>(count()), 4, code_of<&compare_continents>());
+	crt::qsort(order, static_cast<uint32_t>(count()), 4, &compare_continents);
 	map->reorder_continents(order);
 	for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
 		for (int32_t j = 0; j < count(); ++j) {

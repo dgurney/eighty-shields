@@ -2,7 +2,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/control_node.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/window.h"
 // The window's methods that the controls and the forms that hold them run
@@ -140,7 +139,7 @@ void window_refresh(Form* self) {
 	engine::window_system().handling = static_cast<Window*>(self);
 	// The original leaves in ecx what window_shown left there: the hook
 	// takes no `this`.
-	if (const Code<void()> hook = self->draw_hook) hook();
+	if (const auto hook = self->draw_hook) hook();
 	static_cast<::civ3::Window*>(self)->paint();
 	w->state &= ~Window::painting;
 	civ3::engine::window_blit(self);

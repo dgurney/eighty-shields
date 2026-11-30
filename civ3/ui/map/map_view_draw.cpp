@@ -279,7 +279,7 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	if (MapViewTile* records = self->tiles) {
 		// new[]'s block: the count in the dword before the records.
 		crt::ArrayHeader* const block = reinterpret_cast<crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(tile_array_header));
-		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), static_cast<crt::ArrayHeader*>(block)->count, code_of<&map_view_tile_destruct>());
+		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), static_cast<crt::ArrayHeader*>(block)->count, &map_view_tile_destruct);
 		crt::operator_delete(block);
 		self->tiles = nullptr;
 	}
@@ -289,7 +289,7 @@ void map_view_lay_out(MapView* self, int32_t width, int32_t height, uint8_t draw
 	if (block) {
 		(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
 		records = reinterpret_cast<MapViewTile*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(tile_array_header)));
-		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTile), count, code_of<&map_view_tile_construct>(), code_of<&map_view_tile_destruct>());
+		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTile), count, &map_view_tile_construct, &map_view_tile_destruct);
 	}
 	self->tiles = records;
 	for (int32_t y = 0; y < map().height; ++y)

@@ -220,7 +220,7 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	list->images[1] = &radio_sprites[2];
 	list->images[2] = &radio_sprites[1];
 	civ3::ui::list_part_select_id(list->base(), 1);
-	list->on_choice = civ3::code_of<&era_splash_answer>();
+	list->on_choice = &era_splash_answer;
 	list->base()->attach_to(self, 0xf, 0x22b, 0x20);
 	list->window()->close();
 
@@ -306,9 +306,10 @@ uint32_t era_splash_tick(EraSplash* self) {
 	return 1;
 }
 
-void era_splash_answer(int32_t choice) {
+uint32_t era_splash_answer(int32_t choice) {
 	take(choice == 0);
 	civ3::engine::form_reset(&the_era_splash());
+	return 0;
 }
 
 } // namespace civ3::ui

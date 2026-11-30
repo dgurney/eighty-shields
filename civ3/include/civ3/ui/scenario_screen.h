@@ -22,7 +22,7 @@ void scenario_screen_describe(civ3::ScenarioScreen* self);
 void scenario_screen_paint(civ3::ScenarioScreen* self);
 void scenario_screen_draw_description(civ3::ScenarioScreen* self);
 // A row's icon, the list box's callback (0x0059fa80).
-void scenario_row_draw(Form* owner, int32_t id, uint32_t unused, int32_t x, int32_t y, int32_t height);
+void scenario_row_draw(Form* owner, int32_t id, int32_t row, int32_t x, int32_t y, int32_t height);
 // Its buttons' handler (0x0059f620) and its selection's slot (0x0059f670).
 void scenario_screen_button(civ3::ScenarioScreen* self, int32_t id);
 void scenario_screen_select(civ3::ScenarioScreen* self, uint32_t arg);

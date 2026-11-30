@@ -4,7 +4,6 @@
 
 #include "platform/log.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/code.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
@@ -279,7 +278,7 @@ private:
 	}
 	// Hash vtable and function pointers by their original image address.
 	void any(const Vtable& v) { image_word(v ? v.table()->identity : 0); }
-	template <class Sig> void any(const Code<Sig>& c) { image_word(c ? function_identities().at(c.target()) : 0); }
+	template <class R, class... A> void any(R (*f)(A...)) { image_word(f ? function_identity(f) : 0); }
 	void any(const Word& w) {
 		const auto word = w.bits();
 		image_word(image_symbol(reinterpret_cast<inspect::Address>(word)).value_or(static_cast<uint32_t>(word)));

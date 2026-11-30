@@ -124,7 +124,7 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	void reset() override;
 	uint32_t resize(int32_t, int32_t, uint32_t, uint32_t) override;
 	int32_t run(uint32_t, uint32_t, uint32_t) override;
-	int32_t run_polled(uint32_t, Code<uint32_t()>, Window*) override;
+	int32_t run_polled(uint32_t, uint32_t (*)(), Window*) override;
 	void set_focus(uint32_t) override;
 	void draw_caption(const char*, Surface*) override;
 	uint32_t frame_extent() override;
@@ -275,7 +275,7 @@ struct Popup : Form {
 	PopupChoices choices_storage;            // 0x1468
 	PopupSound choices_shown;      // 0x1ce8, from popup_choices_shown
 	PopupSound choices_hidden;     // 0x1e00, from popup_choices_hidden
-	Code<void(void*, uint32_t)> choices_hook;             // 0x1f18, cdecl (state, shown), or null; from popup_choices_hook
+	uint32_t (*choices_hook)(void*, uint32_t);         // 0x1f18, cdecl (state, shown), or null; from popup_choices_hook
 	RegionMap table;               // 0x1f1c, a table (table_construct)
 	uint32_t style;                    // 0x1f7c, of its window, from popup_style
 	uint32_t flags;                    // 0x1f80, Popup's flags
@@ -307,7 +307,9 @@ struct Popup : Form {
 	int32_t shadow_colors[4];          // 0x2008
 	int32_t shadow_dx[4];              // 0x2018
 	int32_t shadow_dy[4];              // 0x2028
-	Code<uint32_t(uint32_t)> unknown_2038[3]; // 0x2038, a choice grid's handlers (ChoiceGrid's select_picture, press_handlers[5], draw_picture), or null
+	// 0x2038, a choice grid's handlers (ChoiceGrid's select_picture,
+	// press_handlers[5], draw_picture, each read as its type), or null.
+	void (*unknown_2038[3])();
 	// Its buttons' fonts, their text's three styles (a palette index for
 	// the text's colour, and their shadows' colours and offsets) and settings
 	// (Control's settings), from popup_button_fonts and popup_defaults.
@@ -552,6 +554,11 @@ uint32_t script_set_path(const char* path);
 Popup* popup_new();
 uint32_t popup_take_answer(Popup* popup, uint32_t unused_arg_0);
 uint32_t popup_answer_running();
+// The same as each kind of choices' callback, which passes its value; the
+// popup's answer reads it from the choices.
+uint32_t popup_answer_checked(uint32_t);
+void popup_answer_chosen(int32_t);
+uint32_t popup_answer_choice(int32_t);
 uint32_t popup_set_ok_text(const char* text);
 uint32_t popup_set_cancel_text(const char* text);
 uint32_t popup_movable2(civ3::Popup* self, uint32_t unused_arg_0, uint32_t unused_arg_1);

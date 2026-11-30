@@ -458,11 +458,11 @@ void scores_sort(HighScoreList* list, int32_t column, int32_t reversed) {
 	int32_t k = 0;
 	for (HighScore* s = list->first; s; s = s->next) (*(nodes + k++)) = s;
 	const crt::SortCompare orders[5][2] = {
-	    {crt::SortCompare(code_of<&order_score>()), crt::SortCompare(code_of<&order_score_reverse>())},
-	    {crt::SortCompare(code_of<&order_name>()), crt::SortCompare(code_of<&order_name_reverse>())},
-	    {crt::SortCompare(code_of<&order_civilization>()), crt::SortCompare(code_of<&order_civilization_reverse>())},
-	    {crt::SortCompare(code_of<&order_difficulty>()), crt::SortCompare(code_of<&order_difficulty_reverse>())},
-	    {crt::SortCompare(code_of<&order_victory>()), crt::SortCompare(code_of<&order_victory_reverse>())},
+	    {crt::SortCompare(&order_score), crt::SortCompare(&order_score_reverse)},
+	    {crt::SortCompare(&order_name), crt::SortCompare(&order_name_reverse)},
+	    {crt::SortCompare(&order_civilization), crt::SortCompare(&order_civilization_reverse)},
+	    {crt::SortCompare(&order_difficulty), crt::SortCompare(&order_difficulty_reverse)},
+	    {crt::SortCompare(&order_victory), crt::SortCompare(&order_victory_reverse)},
 	};
 	if (static_cast<uint32_t>(column) <= 4) crt::qsort(nodes, static_cast<uint32_t>(k), sizeof(HighScore*), orders[column][reversed != 0]);
 	HighScore* last = (*nodes);

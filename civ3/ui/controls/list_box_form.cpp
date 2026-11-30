@@ -101,7 +101,7 @@ void list_box_chosen(Form* form, uint32_t, uint32_t) {
 	ListBox* box = box_of(form);
 	engine::window_handling() = parent_of(box);
 	forget_hover(box);
-	if (const Code<void(int32_t)> callback = box->on_chosen)
+	if (const auto callback = box->on_chosen)
 		callback(list_box_selected_id(box->base()));
 	Window* parent = parent_of(box);
 	if (!parent) return;

@@ -11,7 +11,6 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/global.h"
@@ -63,14 +62,14 @@ void end(GamespyConnecting* self) {
 GamespyConnecting* gamespy_connecting_construct(GamespyConnecting* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	button_construct(&self->cancel_button);
-	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	new (self) civ3::GamespyConnecting;
 	return self;
 }
 
 void gamespy_connecting_destruct(GamespyConnecting* self) {
 	new (self) civ3::GamespyConnecting;
-	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	button_destruct(&self->cancel_button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }
@@ -114,7 +113,7 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 uint8_t gamespy_connecting_run(GamespyConnecting* self, const char* nick) {
 	gamespy_connecting_setup(self);
 	// Stub peer_connect never invokes the nick-error callback (0x0053a580), so pass 0.
-	civ3::gamespy::peer_connect(::civ3::gamespy_peer(), nick, 0, 0, ::civ3::code_of<&::civ3::ui::gamespy_connecting_answer>(), nullptr, 0);
+	civ3::gamespy::peer_connect(::civ3::gamespy_peer(), nick, 0, 0, &::civ3::ui::gamespy_connecting_answer, nullptr, 0);
 	if (!self->answered) {
 		window_open(static_cast<Window*>(self), 0u);
 		static_cast<::civ3::Window*>(self)->run(0, 0, 0);

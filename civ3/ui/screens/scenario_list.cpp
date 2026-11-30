@@ -243,7 +243,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	civ3::ui::list_box_clear(box);
 	ListBoxBase* base = box->base();
 	civ3::ui::list_part_set_bounds(base, 0x49, 0x73, 0x190, 0x21c, 0);
-	box->row_draw = code_of<&ui::scenario_row_draw>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	box->row_draw = &ui::scenario_row_draw;
 	// The rows 1.5 times as high as the wider of the BIC and BIX icons is
 	// wide, truncated.
 	const int32_t icon = std::max(civ3::scenario_icon_bic().width,

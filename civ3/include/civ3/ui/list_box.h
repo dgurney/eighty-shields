@@ -2,7 +2,6 @@
 
 #include "civ3/engine/arena.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
@@ -98,9 +97,9 @@ struct ListBoxBase {
 };
 
 // A list box's callbacks of its rows, as it calls them.
-using ListRowDraw = Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>;
-using ListRowText = Code<uint32_t(Form*, int32_t, int32_t, UiRect*, const char*)>;
-using ListRowBackground = Code<uint32_t(Form*, int32_t, int32_t, UiRect*)>;
+using ListRowDraw = void (*)(Form*, int32_t, int32_t, int32_t, int32_t, int32_t);
+using ListRowText = uint32_t (*)(Form*, int32_t, int32_t, UiRect*, const char*);
+using ListRowBackground = uint32_t (*)(Form*, int32_t, int32_t, UiRect*);
 
 // The list box (constructor 0x00615ce0), 0x6d8 bytes with its virtual
 // bases: the form it is drawn in and the list's part. Its own fields are
@@ -157,8 +156,8 @@ struct ListBox : virtual Form, virtual ListBoxBase {
 	ListRowDraw row_draw;              // 0x4c, (form, id, row shown, left, top, height), which draws on a row
 	ListRowText draw_entire_row;       // 0x50, (form, id, row, rect, text), handles the row when it returns nonzero
 	ListRowBackground draw_row_background; // 0x54, cdecl (form, id, row shown, rect), handles the background when it returns nonzero
-	Code<void(int32_t)> on_select;     // 0x58, called with the selected row's id, or null
-	Code<void(int32_t)> on_chosen;     // 0x5c, chosen row's id (0x006187e0), or null
+	void (*on_select)(int32_t);     // 0x58, called with the selected row's id, or null
+	void (*on_chosen)(int32_t);     // 0x5c, chosen row's id (0x006187e0), or null
 	CIV3_FIELDS(vtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y, top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row, draw_row_background, on_select, on_chosen)
 
 	static ListBox* from_form(Form* form) { return dynamic_cast<ListBox*>(form); }

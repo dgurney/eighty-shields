@@ -421,7 +421,7 @@ struct LuxuryList {
 namespace ui {
 
 uint32_t city_production_button_right_click(Button* button, uint32_t x, uint32_t y);
-uint32_t city_form_production_choose(int32_t id);
+void city_form_production_choose(int32_t id);
 biq::IntVector* luxury_list_construct(biq::IntVector* v);
 uint32_t luxury_list_reset(biq::IntVector* v, uint32_t count);
 
@@ -710,7 +710,7 @@ void city_form_draw_food(CityForm* self);
 // (from where the first group ended), the culture it earns its owner, and,
 // for a building of characteristic 4 that its owner's government allows
 // and that is not obsolete, its happy faces, doubled by a wonder.
-void city_form_draw_improvement_icons(Form* list, int32_t building, uint32_t unused, int32_t x, int32_t y);
+void city_form_draw_improvement_icons(Form* list, int32_t building, int32_t row, int32_t x, int32_t y, int32_t height);
 
 struct CityProductionText {
 	FixedString<0x100> order;
@@ -816,7 +816,7 @@ void city_form_button(CityForm* self, int32_t id);
 // improvement's, at (x, y) on `form`; and a row's text (0x004237c0,
 // ListBox::unknown_50), the order's name and its turns apart at their `|`,
 // in the row's two halves: 1, or 0 for a text without one.
-void city_form_draw_production_row(Form* form, int32_t id, int32_t row, int32_t x, int32_t y);
+void city_form_draw_production_row(Form* form, int32_t id, int32_t row, int32_t x, int32_t y, int32_t height);
 uint32_t city_form_draw_production_text(Form* form, int32_t id, int32_t row, UiRect* box, const char* text);
 
 // The production list made and shown in the queue's window (0x0041cd80;
@@ -918,7 +918,8 @@ struct City;
 
 namespace civ3::ui {
 
-City* city_form_queue_choose();
+// The queue's list's on_select, whose id it ignores.
+void city_form_queue_choose(int32_t);
 
 } // namespace civ3::ui
 

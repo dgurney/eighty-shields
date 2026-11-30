@@ -15,7 +15,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/multiplayer.h"
@@ -257,7 +256,7 @@ void city_form_draw_food(CityForm* self) {
 	}
 }
 
-void city_form_draw_improvement_icons(Form* list, int32_t building, uint32_t, int32_t x, int32_t y) {
+void city_form_draw_improvement_icons(Form* list, int32_t building, int32_t, int32_t x, int32_t y, int32_t) {
 	CityForm* form = &the_city_form();
 	city_form_load_improvement_art(form);
 	Sprite* icon = &building_icons()[building];
@@ -1004,7 +1003,7 @@ void city_form_load_art(CityForm* self) {
 			if (block) {
 				(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
 				sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-				crt::eh_vector_constructor_iterator(sprites, Sprite::size, static_cast<int32_t>(count), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+				crt::eh_vector_constructor_iterator(sprites, Sprite::size, static_cast<int32_t>(count), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 			}
 			self->luxury_icons = sprites;
 			Sprite* icons = sprites;

@@ -12,7 +12,6 @@
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/audio.h"
 #include "civ3/ui/scroll_bar.h"
@@ -711,13 +710,13 @@ civ3::ui::EspionageState* civ3::ui::espionage_screen_construct(EspionageState* a
 	civ3::ui::construct_button(&screen->ok_button);
 	civ3::ui::construct_button(&screen->close_button);
 	const auto construct_sprites = [&](auto& sprites) {
-		civ3::crt::eh_vector_constructor_iterator(sprites, civ3::Sprite::size, std::size(sprites), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		civ3::crt::eh_vector_constructor_iterator(sprites, civ3::Sprite::size, std::size(sprites), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	};
 	construct_sprites(screen->row_sprites);
 	construct_sprites(screen->city_sprites);
 	construct_sprites(screen->button_sprites);
 	construct_sprites(screen->intelligence_icons);
-	civ3::crt::eh_vector_constructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), ::civ3::code_of<&civ3::ui::scroll_bar_construct>(), ::civ3::code_of<&civ3::ui::scroll_bar_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), &civ3::ui::scroll_bar_construct, &civ3::ui::scroll_bar_destruct);
 	civ3::engine::surface_construct(&screen->hit_surface);
 	new (screen) civ3::ui::EspionageState;
 	screen->open = 0;
@@ -727,9 +726,9 @@ uint32_t civ3::ui::espionage_screen_destruct(EspionageState* a) {
 	EspionageState* screen = a;
 	new (screen) civ3::ui::EspionageState;
 	civ3::engine::surface_destruct(&screen->hit_surface);
-	civ3::crt::eh_vector_destructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), ::civ3::code_of<&civ3::ui::scroll_bar_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), &civ3::ui::scroll_bar_destruct);
 	const auto destruct_sprites = [&](auto& sprites) {
-		civ3::crt::eh_vector_destructor_iterator(sprites, civ3::Sprite::size, std::size(sprites), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(sprites, civ3::Sprite::size, std::size(sprites), &civ3::engine::sprite_destruct);
 	};
 	destruct_sprites(screen->intelligence_icons);
 	destruct_sprites(screen->button_sprites);

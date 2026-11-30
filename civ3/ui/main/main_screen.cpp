@@ -1020,7 +1020,7 @@ void main_screen_civ_destroyed(MainScreen* self, int32_t dead, int32_t killer) {
 		self->game_popup()->set_script_text(script_path().ptr(), text.ptr(), -1, 0, 0, 0);
 		text.assign(::source_literals::str_summary_prefix.get());
 		text.append(key.view());
-		main_gui_show_notice(static_cast<MainGui*>(&self->main_gui), text.ptr(), code_of<&summary_open_foreign_advisor>());
+		main_gui_show_notice(static_cast<MainGui*>(&self->main_gui), text.ptr(), &summary_open_foreign_advisor);
 	}
 	if (player_of(dead)->id != 0)
 		civ3::palaces::earn_upgrade(&the_palaces()[killer], 0x8000000);

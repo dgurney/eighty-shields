@@ -114,7 +114,7 @@ void message_list_append(TripleList* self, int32_t message, int32_t arg, int32_t
 // table, the advisor's words and the expressions, whose height is the
 // radio buttons') and always the leader's. The flags cleared; 1.
 int32_t diplomacy_form_show_drawn(DiplomacyForm* self);
-int32_t diplomacy_form_idle();
+uint32_t diplomacy_form_idle();
 
 } // namespace ui
 

@@ -182,11 +182,11 @@ void civ3::ui::game_popup_mouse_move(GamePopup* self, int32_t x, int32_t y) {
 // whose form_reset first overwrites the hook at +0x56c with [0xcac324]
 // (0x0060200f), so form_draw_frame_parts stops at 0x00602b39/0x00602b40 or
 // 0x00602be2 before calling it.
-uint32_t civ3::ui::game_popup_draw_title(Form*, const char* text, Surface* surface) {
+void civ3::ui::game_popup_draw_title(Form*, const char* text, Surface* surface) {
 	JglSurface* drawing = drawing_surface(surface);
 	const int32_t height = drawing ? drawing->get_height() : 0;
-	if (!text) return 0u;
-	return engine::surface_draw_text_at(surface, nullptr, text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(std::strlen(text)));
+	if (!text) return;
+	engine::surface_draw_text_at(surface, nullptr, text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(std::strlen(text)));
 }
 // The popup's style: of its window 1, the radio buttons' sprites for its
 // choices, the surface's text style, the choices' two colours (of the
@@ -203,7 +203,7 @@ uint32_t civ3::ui::game_popup_reset_style(civ3::GamePopup* self) {
 	popup_set_choices_word_14e0(popup, 0x80005960u);
 	const uint32_t result = popup_set_choices_word_14e4(popup, 0x800001d7u);
 	self->centred = 0;
-	popup->background_hook = code_of<&game_popup_draw_title>();
+	popup->background_hook = &game_popup_draw_title;
 	return result;
 }
 // The poll: the modal window registered where this one is it and shown;

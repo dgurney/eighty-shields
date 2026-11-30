@@ -11,7 +11,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/global.h"
@@ -61,14 +60,14 @@ void end(MpWaiting* self) {
 MpWaiting* mp_waiting_construct(MpWaiting* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	button_construct(&self->drop_button);
-	crt::eh_vector_constructor_iterator(&self->drop_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->drop_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	new (self) civ3::MpWaiting;
 	return self;
 }
 
 void mp_waiting_destruct(MpWaiting* self) {
 	new (self) civ3::MpWaiting;
-	crt::eh_vector_destructor_iterator(&self->drop_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->drop_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	button_destruct(&self->drop_button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }

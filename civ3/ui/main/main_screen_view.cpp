@@ -294,9 +294,9 @@ bool modal_open() { return engine::window_system().modal_count != 0; }
 
 } // namespace
 
-void input_tick() {
-	if (no_game_running() || quit_game()) return;
-	if (civ3::net::is_multiplayer()) return;
+uint32_t input_tick(Word) {
+	if (no_game_running() || quit_game()) return 0;
+	if (civ3::net::is_multiplayer()) return 0;
 	const int64_t frequency = platform::timer::frequency();
 	input_clock_now() = platform::timer::counter();
 	const auto waiting = [&] { return turn_waiting() && !modal_open(); };
@@ -304,6 +304,7 @@ void input_tick() {
 	civ3::game::map_music_poll();
 	civ3::ui::animator_run(&civ3::the_animator());
 	if (waiting()) main_screen_edge_scroll(&the_main_screen());
+	return 0;
 }
 
 void main_screen_mp_tick(MainScreen* self) {
@@ -319,7 +320,7 @@ void input_pause() { civ3::engine::timer_reset(&input_timer()); }
 // The input timer started again: input_tick each 0x42 milliseconds (its
 // user 1, its delay 0x42).
 void input_resume() {
-	civ3::engine::timer_set(&input_timer(), civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
+	civ3::engine::timer_set(&input_timer(), &input_tick, 1, 0x42, 0x42);
 }
 
 // The main screen left for the menu: its modes cancelled, and back to the

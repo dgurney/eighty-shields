@@ -1,6 +1,5 @@
 #include "civ3/ui/controls.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"

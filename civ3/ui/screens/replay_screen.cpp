@@ -136,7 +136,7 @@ void replay_screen_destruct(B* self) {
 	civ3::ui::picker_destruct(static_cast<civ3::Picker*>(&self->picker));
 	destruct_sprite(&self->progress);
 	for (uint32_t k = 5; k-- > 0;)
-		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, code_of<&engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, &engine::sprite_destruct);
 	destruct_sprite(&self->background);
 	engine::form_destruct(self);
 }

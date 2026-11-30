@@ -1,4 +1,3 @@
-#include "civ3/guest/code.h"
 #include "civ3/net/state.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/audio.h"

@@ -55,7 +55,8 @@ uint32_t civ3::ui::text_field_redraw_2(TextField* self, uint32_t, uint32_t) {
 	return self->refresh();
 }
 // Its caret's timer: the blink turned over and the field redrawn.
-uint32_t civ3::ui::text_field_blink(TextField* field) {
+uint32_t civ3::ui::text_field_blink(Word timer_field) {
+	TextField* field = timer_field.pointer<TextField>();
 	field->blink = field->blink == 0;
 	return field->refresh();
 }
@@ -167,7 +168,7 @@ uint32_t civ3::ui::text_field_create(civ3::TextField* f, const uint32_t x, const
 	f->selection = 0;
 	f->caret = static_cast<int32_t>(std::strlen((reinterpret_cast<char*>(f->text))));
 	f->refresh();
-	civ3::engine::timer_configure_callback(&f->blink_timer, civ3::timer_callback<&text_field_blink>(), f, blink_interval, blink_resolution);
+	civ3::engine::timer_configure_callback(&f->blink_timer, &text_field_blink, f, blink_interval, blink_resolution);
 	f->refresh();
 	if (tab_out) f->flags |= TextField::tab_out;
 	else f->flags &= ~TextField::tab_out;

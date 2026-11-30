@@ -16,7 +16,6 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/code.h"
 #include "civ3/game/map.h"
 #include "civ3/ui/mp_setup_screen.h"
 
@@ -40,20 +39,19 @@ namespace {
 
 // The players' records' destructor, which the vector iterators call: an
 // empty one that the linker folded with the scenario records' base's.
-const crt::ElementFunction record_destruct =
-	::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(void*)>();
+constexpr auto record_destruct = &::civ3::engine::biq_record_destruct_element;
 
 void construct_sprites(Sprite* first) {
-	crt::eh_vector_constructor_iterator(first, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(first, Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 }
 void destruct_sprites(Sprite* first) {
-	crt::eh_vector_destructor_iterator(first, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(first, Sprite::size, 3, &::civ3::engine::sprite_destruct);
 }
 void construct_slots(MpSetupSlot* first, int32_t count) {
-	crt::eh_vector_constructor_iterator(first, MpSetupSlot::size, count, ::civ3::code_of<&::civ3::ui::mp_setup_slot_construct>(), ::civ3::code_of<&::civ3::ui::mp_setup_slot_destruct>());
+	crt::eh_vector_constructor_iterator(first, MpSetupSlot::size, count, &::civ3::ui::mp_setup_slot_construct, &::civ3::ui::mp_setup_slot_destruct);
 }
 void destruct_slots(MpSetupSlot* first, int32_t count) {
-	crt::eh_vector_destructor_iterator(first, MpSetupSlot::size, count, ::civ3::code_of<&::civ3::ui::mp_setup_slot_destruct>());
+	crt::eh_vector_destructor_iterator(first, MpSetupSlot::size, count, &::civ3::ui::mp_setup_slot_destruct);
 }
 
 // The chat field's destructor, inlined: its vtables, its own destroy, its
@@ -85,7 +83,7 @@ MpSession* mp_session_construct(MpSession* self) {
 	construct_sprites(&self->unknown_sprites_25898[0]);
 	construct_sprites(&self->unknown_sprites_2591c[0]);
 	civ3::engine::surface_construct(&self->surface);
-	crt::eh_vector_constructor_iterator(&self->ready_buttons[0], Button::size, 8, ::civ3::code_of<&::civ3::ui::button_construct>(), ::civ3::code_of<&::civ3::ui::button_destruct>());
+	crt::eh_vector_constructor_iterator(&self->ready_buttons[0], Button::size, 8, &::civ3::ui::button_construct, &::civ3::ui::button_destruct);
 	construct_slots(&self->civs[0], 8);
 	construct_slots(&self->players[0], 8);
 	civ3::ui::text_field_construct(&self->chat_field);
@@ -102,7 +100,7 @@ void mp_session_destruct(MpSession* self) {
 	destruct_text_field(&self->chat_field);
 	destruct_slots(&self->players[0], 8);
 	destruct_slots(&self->civs[0], 8);
-	crt::eh_vector_destructor_iterator(&self->ready_buttons[0], Button::size, 8, ::civ3::code_of<&::civ3::ui::button_destruct>());
+	crt::eh_vector_destructor_iterator(&self->ready_buttons[0], Button::size, 8, &::civ3::ui::button_destruct);
 	civ3::engine::surface_destruct(&self->surface);
 	destruct_sprites(&self->unknown_sprites_2591c[0]);
 	destruct_sprites(&self->unknown_sprites_25898[0]);
@@ -290,7 +288,7 @@ void civ3::ui::mp_empty_static_destroy() {}
 // The players' records' static constructor: the 33 records constructed,
 // and their destructor registered.
 uint32_t civ3::ui::mp_player_records_static_initialize() {
-	crt::eh_vector_constructor_iterator(mp_player::record(0), mp_player::size, mp_player::count, ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), record_destruct);
+	crt::eh_vector_constructor_iterator(mp_player::record(0), mp_player::size, mp_player::count, &::civ3::ui::mp_player_record_construct, record_destruct);
 	return platform::lifetime::on_exit(&civ3::ui::mp_player_records_static_destroy);
 }
 

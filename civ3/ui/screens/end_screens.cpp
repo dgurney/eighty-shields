@@ -45,12 +45,12 @@ constexpr uint32_t fade_ms = 2000;
 
 template <auto Construct, auto Destroy, class Item, size_t N>
 void construct_array(Item (&items)[N]) {
-	civ3::crt::eh_vector_constructor_iterator(&items, sizeof(Item), N, civ3::code_of<Construct>(), civ3::code_of<Destroy>());
+	civ3::crt::eh_vector_constructor_iterator(&items, sizeof(Item), N, Construct, Destroy);
 }
 
 template <auto Destroy, class Item, size_t N>
 void destruct_array(Item (&items)[N]) {
-	civ3::crt::eh_vector_destructor_iterator(&items, sizeof(Item), N, civ3::code_of<Destroy>());
+	civ3::crt::eh_vector_destructor_iterator(&items, sizeof(Item), N, Destroy);
 }
 
 void destruct_member(civ3::Sprite* sprite) {

@@ -2,7 +2,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/strings.h"
-#include "civ3/guest/code.h"
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"

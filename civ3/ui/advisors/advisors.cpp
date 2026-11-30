@@ -7,7 +7,6 @@
 #include "civ3/image_strings.h"
 #include "civ3/guest/global.h"
 #include "civ3/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/ui/game_popup.h"
@@ -179,7 +178,7 @@ Sprite* new_sprites() {
 	if (!block) return nullptr;
 	(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(3);
 	Sprite* sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(civ3::SpriteArray::header_size)));
-	crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	return sprites;
 }
 

@@ -244,7 +244,7 @@ void window_focus_next(Window* window) {
 }
 
 // 0x00605400: push modal window onto stack (max 4), open it, and pump frames until closed or poll returns 0.
-uint32_t window_run_modal(Window* window, uint32_t flags, Code<uint32_t()> poll, Window* other) {
+uint32_t window_run_modal(Window* window, uint32_t flags, uint32_t (*poll)(), Window* other) {
 	const platform::host::autotest::WaitSite wait_site(0x00605400u /* window_run_modal */);
 	WindowSystemState* state = &window_system();
 	const int32_t count = state->modal_count;

@@ -24,7 +24,7 @@ using civ3::DrawingFont;
 using civ3::UiRect;
 
 CIV3_GLOBAL_INIT(tooltip_color, window_tooltip_color, uint32_t, 0xff);
-CIV3_GLOBAL(before_present, window_present_hook, Code<void()>);
+CIV3_GLOBAL(before_present, window_present_hook, void (*)());
 
 DrawingFont* font() { return window_system().tooltip_font; }
 int32_t line_height(DrawingFont* font) {
@@ -54,7 +54,7 @@ void grow(UiRect* r, int32_t by) {
 // centred), the software cursor drawn, and jgl's present (slot 0xa4) of
 // the rectangle.
 void window_present_rectangle(UiRect* rect) {
-	if (const Code<void()> before = before_present()) before();
+	if (const auto before = before_present()) before();
 	Surface* screen = &screen_surface();
 	if (char* const text = tooltip_text(); text) {
 		if (rect) surface_set_clip(screen, static_cast<Clip*>(rect));

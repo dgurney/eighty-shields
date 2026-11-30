@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/code.h"
 #include "platform/audio.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"

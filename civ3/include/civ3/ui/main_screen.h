@@ -155,7 +155,7 @@ struct CommandButton : Button {
 // which the screen's code calls its units' control): a form with the
 // command buttons, the map's navigator and the unit's status panel, as far
 // as its hand-written methods read it.
-using NoticeAction = Code<void(int32_t)>;
+using NoticeAction = void (*)(int32_t);
 
 struct MainGui : Form {
 	static constexpr bool partial = true;
@@ -501,8 +501,9 @@ MapMessage* map_message_construct(MapMessage* self);
 void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, uint8_t wait);
 void map_message_draw(MapMessage* self, Surface* surface, Surface* screen);
 int32_t* map_message_rect(MapMessage* self);
-uint32_t map_message_first_second(MapMessage* message);
-uint32_t map_message_time_restart(MapMessage* message);
+// A map message's timer's callbacks, their word the message.
+uint32_t map_message_first_second(Word message);
+uint32_t map_message_time_restart(Word message);
 
 // A message of the script's `key` shown on the map at (`x`, `y`)
 // (0x004ed220), with the sound 0x17: in the first slot that
@@ -901,7 +902,9 @@ void input_pause();
 // The map scrolled at its edges under the pointer (0x004de430), and the
 // input timer's tick (0x004de5c0), which input_resume sets it to call.
 void main_screen_edge_scroll(MainScreen* self);
-void input_tick();
+// The input timer's callback, whose word it ignores; what it returns
+// nothing reads.
+uint32_t input_tick(Word);
 // (0x004dd740) A network game's tick of the main screen, as the game poll's
 // animations run it: input_tick's blink of the selected unit where the turn
 // waits with no unit selected and no modal window open, without input_tick's
@@ -990,8 +993,9 @@ void main_screen_left_up(MainScreen* self, int32_t sx, int32_t sy);
 void main_screen_right_up(MainScreen* self, int32_t sx, int32_t sy);
 void main_screen_mouse_move(MainScreen* self, int32_t sx, int32_t sy);
 void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy);
-uint32_t main_screen_hold_timer(MainScreen* screen, uint32_t packed);
-uint32_t main_screen_click_timer(MainScreen* screen, uint32_t packed);
+// The mouse's timers' methods, their words the screen and a packed tile.
+uint32_t main_screen_hold_timer(Word screen, Word packed);
+uint32_t main_screen_click_timer(Word screen, Word packed);
 uint32_t player_has_explored_tile(Player* self, uint32_t x, int32_t y);
 
 // A dragged go-to (civ3/ui/main_screen_goto.cpp): its path from the
@@ -1021,7 +1025,9 @@ int32_t main_screen_end_mode(MainScreen* self);
 void main_screen_toggle_zoom(MainScreen* self);
 void main_screen_route_key(MainScreen* self, int32_t key, int32_t down);
 void main_screen_ambient_sound(MainScreen* self);
-void main_screen_timer_tick(MainScreen* screen);
+// The turn's timer's callback, its word the screen; what it returns
+// nothing reads.
+uint32_t main_screen_timer_tick(Word screen);
 void right_click_menu_flip_scroll(ContextMenu* self);
 void right_click_menu_wheel(ContextMenu* self, int32_t delta, int32_t unused_a, int32_t unused_b);
 void unused_game_popup_a_destroy();

@@ -22,7 +22,6 @@ namespace {
 
 using civ3::Button;
 using civ3::Control;
-using civ3::Code;
 using civ3::Form;
 using civ3::Window;
 using civ3::engine::window_system;
@@ -83,7 +82,7 @@ void release_input(Control* self) {
 }
 
 void start_repeat(Control* self, uint32_t event, int32_t delay, bool window) {
-	const civ3::TimerMethod timer = civ3::timer_method<&ui::button_timer>();
+	const civ3::TimerMethod timer = &ui::button_timer;
 	if (window)
 		eng::timer_set_window(&self->repeat_timer, timer, event, self, static_cast<uint32_t>(delay), 5u);
 	else
@@ -247,7 +246,7 @@ uint32_t civ3::ui::button_mouse_move(Button* self, int32_t x, int32_t y) {
 	if (control->tooltip) {
 		const int32_t delay = self->unknown_630;
 		if (delay) {
-			eng::timer_configure_method(&control->hover_timer, civ3::timer_method<&button_timer>(), 0u, self, static_cast<uint32_t>(delay), 5u);
+			eng::timer_configure_method(&control->hover_timer, &button_timer, 0u, self, static_cast<uint32_t>(delay), 5u);
 			eng::timer_start_window(&control->hover_timer);
 			refresh(control);
 			return 0u;
@@ -288,7 +287,7 @@ void civ3::ui::button_press(civ3::Control* self, uint32_t, uint32_t) {
 		const uint32_t again = parent_of(self)->button_repeated(self->id);
 		if (again && self->repeat_delay != -1) start_repeat(self, 1, self->repeat_delay, true);
 	}
-	if (const civ3::Code<void(int32_t)> press = self->press_callback; press) press(self->id);
+	if (const auto press = self->press_callback; press) press(self->id);
 	return;
 }
 void civ3::ui::button_release(civ3::Control* self, uint32_t, uint32_t) {
@@ -350,14 +349,14 @@ void civ3::ui::button_click(civ3::Control* self, uint32_t, uint32_t) {
 	civ3::engine::window_handling() = parent_of(self);
 	if (!self->quiet) {
 		const int32_t id = self->id;
-		const Code<void()> hook = id == -1 ? engine::window_system().ok_click
-		                         : id == -2 ? engine::window_system().cancel_click : Code<void()>(nullptr);
+		const auto hook = id == -1 ? engine::window_system().ok_click
+		                         : id == -2 ? engine::window_system().cancel_click : nullptr;
 		if (hook) hook();
 		tell_hook(self, hook_click);
 		// Original checks the button's radio group here, but nothing ever assigns one.
 		parent_of(self)->invoke_button(self->id);
 	}
-	if (const civ3::Code<void(int32_t)> click = self->click_callback; click) click(self->id);
+	if (const auto click = self->click_callback; click) click(self->id);
 	if (self->pressed == 1) {
 		self->pressed = 0;
 		refresh(self);
@@ -365,8 +364,8 @@ void civ3::ui::button_click(civ3::Control* self, uint32_t, uint32_t) {
 	return;
 }
 uint32_t civ3::ui::control_refresh1(Control* self, uint32_t) { return self->refresh(); }
-uint32_t civ3::ui::button_timer(uint32_t event, Control* receiver) {
-	if (Control* self = receiver) return button_timer_event(self, event);
+uint32_t civ3::ui::button_timer(Word event, Word receiver) {
+	if (Control* self = receiver.pointer<Control>()) return button_timer_event(self, event.integer());
 	return 0u;
 }
 uint32_t civ3::ui::button_timer_event(Control* self, uint32_t event) {

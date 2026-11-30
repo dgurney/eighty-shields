@@ -12,7 +12,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/text.h"
-#include "civ3/guest/code.h"
 #include <cstring>
 
 namespace {
@@ -23,16 +22,14 @@ CIV3_STRING(str_jackal, "jackal");
 
 } // namespace source_literals
 
-using civ3::Code;
-
 struct DirectDraw;
 struct DirectDrawSurface;
 
 struct DirectDrawTable {
 	uint32_t before_release[2];
-	Code<uint32_t(DirectDraw*)> release;
+	uint32_t (*release)(DirectDraw*);
 	uint32_t before_restore_display_mode[16];
-	Code<int32_t(DirectDraw*)> restore_display_mode;
+	int32_t (*restore_display_mode)(DirectDraw*);
 	CIV3_FIELDS(release, restore_display_mode)
 };
 // Original DirectDrawTable.release = 0x08.
@@ -40,7 +37,7 @@ struct DirectDrawTable {
 
 struct DirectDrawSurfaceTable {
 	uint32_t before_set_clipper[32];
-	Code<int32_t(DirectDrawSurface*, void*)> set_clipper;
+	int32_t (*set_clipper)(DirectDrawSurface*, void*);
 	CIV3_FIELDS(set_clipper)
 };
 // Original DirectDrawSurfaceTable.set_clipper = 0x80.

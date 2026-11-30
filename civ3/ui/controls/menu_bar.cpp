@@ -37,7 +37,7 @@ uint32_t menu_bar_choose(MenuBar* self, int32_t id) {
 	Window* window = &self->form;
 	menu_bar_close(self);
 	if (!(self->flags & MenuBar::stays_open)) window->close();
-	const Code<uint32_t(int32_t)> callback = self->chosen;
+	const auto callback = self->chosen;
 	if (!callback) return 0;
 	const uint32_t result = callback(id);
 	Window* parent = static_cast<Window*>(window->parent);

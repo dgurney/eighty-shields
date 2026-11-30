@@ -4,7 +4,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/audio.h"
@@ -417,12 +416,12 @@ Civilopedia* civilopedia_construct(Civilopedia* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	construct_game_popup(&self->popup);
 	for (const std::span<Sprite> a : sprite_arrays(self))
-		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	for (Button* button : {&self->close_button, &self->up_button, &self->next_button, &self->back_button,
 	                            &self->forward_button, &self->backward_button, &self->more_button})
 		button_construct(button);
 	civ3::engine::surface_construct(&self->hit_surface);
-	crt::eh_vector_constructor_iterator(&self->row_scroll, scroll_bar_size, 2, ::civ3::code_of<&::civ3::ui::scroll_bar_construct>(), ::civ3::code_of<&::civ3::ui::scroll_bar_destruct>());
+	crt::eh_vector_constructor_iterator(&self->row_scroll, scroll_bar_size, 2, &::civ3::ui::scroll_bar_construct, &::civ3::ui::scroll_bar_destruct);
 	new (self) civ3::Civilopedia;
 	self->entries = nullptr;
 	self->count = 0;
@@ -434,14 +433,14 @@ Civilopedia* civilopedia_construct(Civilopedia* self) {
 void civilopedia_destruct(Civilopedia* self) {
 	new (self) civ3::Civilopedia;
 	civ3::ui::civilopedia_clear(self);
-	crt::eh_vector_destructor_iterator(&self->row_scroll, scroll_bar_size, 2, ::civ3::code_of<&::civ3::ui::scroll_bar_destruct>());
+	crt::eh_vector_destructor_iterator(&self->row_scroll, scroll_bar_size, 2, &::civ3::ui::scroll_bar_destruct);
 	civ3::engine::surface_destruct(&self->hit_surface);
 	for (Button* button : {&self->more_button, &self->backward_button, &self->forward_button, &self->back_button,
 	                            &self->next_button, &self->up_button, &self->close_button})
 		button_destruct(button);
 	const auto arrays = sprite_arrays(self);
 	for (size_t k = arrays.size(); k-- > 0;)
-		crt::eh_vector_destructor_iterator(arrays[k].data(), Sprite::size, static_cast<int32_t>(arrays[k].size()), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(arrays[k].data(), Sprite::size, static_cast<int32_t>(arrays[k].size()), &::civ3::engine::sprite_destruct);
 	game_popup_destruct(&self->popup);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }

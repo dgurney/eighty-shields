@@ -11,7 +11,6 @@
 #include "civ3/game/game.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/engine/timer.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
@@ -400,7 +399,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 		object->step_began = now();
 	}
 	civ3::the_main_screen().turn_waiting = 1;
-	civ3::engine::timer_set(&input_timer(), civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
+	civ3::engine::timer_set(&input_timer(), &input_tick, 1, 0x42, 0x42);
 	civ3::ui::animator_collect_units(&civ3::the_animator());
 	civ3::ui::popup_reset(static_cast<civ3::Popup*>(popup));
 	const uint32_t result = civ3::quit_game() == 0;

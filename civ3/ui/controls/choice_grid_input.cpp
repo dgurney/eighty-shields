@@ -26,7 +26,7 @@ uint32_t press(ChoiceGrid* grid, int32_t x, int32_t y, uint32_t handler) {
 	uint32_t id_slot = static_cast<uint32_t>(x);
 	const int32_t at = picture_at(grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
-	const civ3::Code<uint32_t(uint32_t)> on_press = grid->press_handlers[static_cast<int32_t>(handler)];
+	const auto on_press = grid->press_handlers[static_cast<int32_t>(handler)];
 	return on_press ? on_press(id_slot) : 0;
 }
 
@@ -55,7 +55,7 @@ uint32_t civ3::ui::choice_grid_select_at(Form* input, int32_t x, int32_t y) {
 	const int32_t at = picture_at(grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
 	const uint32_t id = id_slot;
-	if (const civ3::Code<uint32_t(uint32_t)> select = grid->select_picture; select) select(id);
+	if (const auto select = grid->select_picture; select) select(id);
 	ListBoxBase* part = grid->part();
 	const uint32_t old = static_cast<uint32_t>(part->selected);
 	const uint32_t index = static_cast<uint32_t>(civ3::ui::choice_grid_find(grid, static_cast<int32_t>(id_slot)));

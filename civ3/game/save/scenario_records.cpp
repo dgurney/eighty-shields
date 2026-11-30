@@ -121,13 +121,13 @@ void add_start_location(Scenario* s, biq::StartLocation* from) {
 	if (void* const block = crt::operator_new(static_cast<uint32_t>(n) * size + header)) {
 		(static_cast<crt::ArrayHeader*>(block))->count = n;
 		array = static_cast<uint8_t*>(block) + static_cast<int32_t>(header);
-		crt::eh_vector_constructor_iterator(array, size, n, code_of<&game::biq_start_location_construct>(), code_of<&engine::biq_record_destruct>().as<void(void*)>());
+		crt::eh_vector_constructor_iterator(array, size, n, &game::biq_start_location_construct, &engine::biq_record_destruct_element);
 	}
 	for (int32_t i = 0; i < s->start_location_count; ++i)
 		std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(i) * size, civ3::raw_bytes(&s->start_locations[i]), size);
 	if (biq::StartLocation* old = s->start_locations) {
 		uint8_t* const old_block = reinterpret_cast<uint8_t*>(old) - header;
-		crt::eh_vector_destructor_iterator(old, size, crt::array_header<biq::StartLocation>(old)->count, code_of<&engine::biq_record_destruct>().as<void(void*)>());
+		crt::eh_vector_destructor_iterator(old, size, crt::array_header<biq::StartLocation>(old)->count, &engine::biq_record_destruct_element);
 		crt::operator_delete(old_block);
 		s->start_locations = nullptr;
 	}

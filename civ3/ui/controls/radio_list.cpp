@@ -10,7 +10,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/list_part.h"
@@ -98,7 +97,7 @@ uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t 
 uint32_t radio_list_chosen(Form* form, int32_t, int32_t) {
 	RadioList* self = RadioList::from_form(form);
 	engine::window_handling() = static_cast<Window*>(self->window()->parent);
-	const Code<uint32_t(int32_t)> callback = self->on_choice.as<uint32_t(int32_t)>();
+	const auto callback = self->on_choice;
 	if (!callback) return 0;
 	const int32_t id = list_box_selected_id(self->base());
 	return callback(id);

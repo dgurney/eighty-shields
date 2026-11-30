@@ -5,7 +5,6 @@
 #include "civ3/engine/timer.h"
 #include "civ3/engine/form.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -56,8 +55,8 @@ struct Control : Form {
 	uint32_t pressed_at;               // 0x61c, timeGetTime at press
 	uint32_t group;                    // 0x620
 	uint32_t quiet;                    // 0x624, suppresses click/press notifications
-	Code<void(int32_t)> click_callback; // 0x628, cdecl (id)
-	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id)
+	void (*click_callback)(int32_t); // 0x628, cdecl (id)
+	void (*press_callback)(int32_t); // 0x62c, cdecl (id)
 	CIV3_FIELDS(unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
 	            unknown_5ec, unknown_5f0, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c,
 	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
@@ -153,7 +152,8 @@ Control* control_delete(Control* self, uint32_t flags);
 Control* control_part_delete(Surface* surface, uint32_t flags);
 uint32_t button_set_text(Control* self, const char* text);
 uint32_t control_refresh1(Control* self, uint32_t);
-uint32_t button_timer(uint32_t event, Control* receiver);
+// The button's timer's method: its words the event and the button.
+uint32_t button_timer(Word event, Word receiver);
 uint32_t button_draw(Button* self);
 uint32_t button_mouse_move(Button* self, int32_t x, int32_t y);
 uint32_t button_mouse_leave(Control* self, int32_t x, int32_t y);

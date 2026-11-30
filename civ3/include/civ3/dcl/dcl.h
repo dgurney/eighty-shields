@@ -3,7 +3,7 @@
 // their state, the callbacks among it.
 #pragma once
 
-#include "civ3/guest/code.h"
+#include <cstdint>
 
 namespace civ3 {
 
@@ -21,8 +21,8 @@ inline constexpr uint32_t binary = 0, ascii = 1;
 // (literal - 0xfe), the end of the data and an error.
 inline constexpr uint32_t end_of_data = 0x305, decode_error = 0x306;
 struct Param;
-using Read = Code<uint32_t(uint8_t*, const uint32_t*, dcl::Param*)>;
-using Write = Code<uint32_t(const uint8_t*, const uint32_t*, dcl::Param*)>;
+using Read = uint32_t (*)(uint8_t*, const uint32_t*, dcl::Param*);
+using Write = uint32_t (*)(const uint8_t*, const uint32_t*, dcl::Param*);
 } // namespace dcl
 
 // implode's work buffer, 0x8dd8 bytes. The data to compress is read into

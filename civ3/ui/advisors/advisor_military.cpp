@@ -1,6 +1,5 @@
 // The military advisor's screen (civ3/include/civ3/ui/advisor_military.h).
 
-#include "civ3/guest/code.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
@@ -119,7 +118,7 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 	}
 	civ3::ui::button_construct(&screen->close_button);
 	const auto construct_buttons = [&](auto& buttons) {
-		crt::eh_vector_constructor_iterator(buttons, Button::size, std::size(buttons), ::civ3::code_of<&civ3::ui::button_construct>(), ::civ3::code_of<&civ3::ui::button_destruct>());
+		crt::eh_vector_constructor_iterator(buttons, Button::size, std::size(buttons), &civ3::ui::button_construct, &civ3::ui::button_destruct);
 	};
 	construct_buttons(screen->our_city_buttons);
 	construct_buttons(screen->shown_city_buttons);
@@ -128,11 +127,11 @@ MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
 	construct_buttons(screen->our_list_buttons);
 	construct_buttons(screen->shown_list_buttons);
 	civ3::ui::table_construct(&screen->hit_regions);
-	crt::eh_vector_constructor_iterator(&screen->sprites_before_navigation, Sprite::size, std::size(screen->sprites_before_navigation) + std::size(screen->navigation), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&screen->sprites_before_navigation, Sprite::size, std::size(screen->sprites_before_navigation) + std::size(screen->navigation), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	for (uint32_t k = 0; k < std::size(screen->page_bars); ++k)
 		civ3::ui::scroll_bar_construct(&screen->page_bars[k]);
 	for (uint32_t k = 0; k < std::size(screen->row_bars); ++k)
-		crt::eh_vector_constructor_iterator(&screen->row_bars[k], uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[k]), ::civ3::code_of<&civ3::ui::scroll_bar_construct>(), ::civ3::code_of<&civ3::ui::scroll_bar_destruct>());
+		crt::eh_vector_constructor_iterator(&screen->row_bars[k], uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[k]), &civ3::ui::scroll_bar_construct, &civ3::ui::scroll_bar_destruct);
 	for (uint32_t k = 0; k < std::size(screen->capture_bars); ++k)
 		civ3::ui::scroll_bar_construct(&screen->capture_bars[k]);
 	new (screen->form()) civ3::ui::MilitaryAdvisor;
@@ -179,12 +178,12 @@ void military_advisor_destruct(MilitaryAdvisor* self) {
 	destruct_bar_calling(&screen->capture_bars[1]);
 	destruct_bar_calling(&screen->capture_bars[0]);
 	for (ScrollBar* bars : {screen->row_bars[1], screen->row_bars[0]})
-		crt::eh_vector_destructor_iterator(bars, uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[0]), ::civ3::code_of<&civ3::ui::scroll_bar_destruct>());
+		crt::eh_vector_destructor_iterator(bars, uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[0]), &civ3::ui::scroll_bar_destruct);
 	for (int k = 3; k >= 0; --k) destruct_bar_calling(&screen->page_bars[k]);
-	crt::eh_vector_destructor_iterator(&screen->sprites_before_navigation, Sprite::size, std::size(screen->sprites_before_navigation) + std::size(screen->navigation), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&screen->sprites_before_navigation, Sprite::size, std::size(screen->sprites_before_navigation) + std::size(screen->navigation), &civ3::engine::sprite_destruct);
 	destruct_table(&screen->hit_regions);
 	const auto destruct_buttons = [&](auto& buttons) {
-		crt::eh_vector_destructor_iterator(buttons, Button::size, std::size(buttons), ::civ3::code_of<&civ3::ui::button_destruct>());
+		crt::eh_vector_destructor_iterator(buttons, Button::size, std::size(buttons), &civ3::ui::button_destruct);
 	};
 	destruct_buttons(screen->shown_list_buttons);
 	destruct_buttons(screen->our_list_buttons);

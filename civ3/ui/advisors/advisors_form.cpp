@@ -19,7 +19,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/audio.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
@@ -289,7 +288,7 @@ void advisors_open(F* self, int32_t which) {
 
 F* advisors_construct(F* self) {
 	const auto sprites = [&](Sprite* first, int32_t count) {
-		crt::eh_vector_constructor_iterator(first, Sprite::size, count, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(first, Sprite::size, count, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	};
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	sprites(&self->background_sprites[0], 0xa);
@@ -324,7 +323,7 @@ F* advisors_construct(F* self) {
 
 void advisors_destruct(F* self) {
 	const auto sprites = [&](Sprite* first, int32_t count) {
-		crt::eh_vector_destructor_iterator(first, Sprite::size, count, ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(first, Sprite::size, count, &civ3::engine::sprite_destruct);
 	};
 	civ3::ui::map_view_destruct(&self->advisor_map);
 	sprites(&self->advisor_pictures[0], 0x60);
@@ -379,7 +378,7 @@ void civ3::ui::map_view_destruct(civ3::MapView* view) {
 	if (civ3::MapViewTile* records = self->tiles) {
 		// The array allocation stores the element count before the first record.
 		civ3::crt::ArrayHeader* const cookie = reinterpret_cast<civ3::crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(civ3::tile_array_header));
-		civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(records), sizeof(civ3::MapViewTile), static_cast<civ3::crt::ArrayHeader*>(cookie)->count, ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(records), sizeof(civ3::MapViewTile), static_cast<civ3::crt::ArrayHeader*>(cookie)->count, &civ3::ui::map_view_tile_destruct);
 		civ3::crt::operator_delete(cookie);
 	}
 	if (civ3::Point16* points = self->points)

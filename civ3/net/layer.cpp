@@ -251,7 +251,6 @@ uint32_t port_of(int32_t attempt) { return 0x8fe + (attempt % 2 != 0 ? 1 : 0); }
 // ---------------------------------------------------------------- the handler
 
 void Session::event(const pn::Event& e) {
-	const Code<uint32_t(uint32_t)> trace_value = code_of<&engine::debug_trace>().as<uint32_t(uint32_t)>();
 	switch (e.kind) {
 	case pn::Event::Kind::player_created: created(e.player); break;
 	case pn::Event::Kind::player_destroyed: destroyed(e.player, e.reason); break;
@@ -263,11 +262,11 @@ void Session::event(const pn::Event& e) {
 		// DPNERR_HOSTREJECTEDCONNECTION.
 		const uint32_t result = e.result == pn::Result::not_allowed ? hr::host_rejected : join_hresult(e.result);
 		mp_join_result() = result;
-		trace_value(result);
+		engine::debug_trace();
 		break;
 	}
 	case pn::Event::Kind::host_migrated:
-		trace_value(e.player);
+		engine::debug_trace();
 		mp_host_id() = e.player;
 		if (e.player == mp_local_id()) set_state(layer_host);
 		break;

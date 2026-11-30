@@ -82,7 +82,7 @@ int32_t history_book_show(HistoryBook* self);
 // The pages' texts in `lines` (eight) freed.
 void history_book_free_lines(HistoryBook* self, char** lines);
 // qsort's order of the ranks (cdecl): the greater value first.
-int32_t history_book_compare_ranks(HistoryRank* a, HistoryRank* b);
+int32_t history_book_compare_ranks(const void* a, const void* b);
 // The pages: the civilizations in the game (but the barbarians) ranked by
 // the page's measure, and for the first eight a text of a new block in
 // `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by

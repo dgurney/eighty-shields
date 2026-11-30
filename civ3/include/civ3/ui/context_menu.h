@@ -52,8 +52,8 @@ struct MenuItem {
 };
 
 struct ContextMenu;
-using ContextMenuItemDrawHook = Code<void(ContextMenu*, uint32_t, UiRect*)>;
-using ContextMenuDrawHook = Code<void(ContextMenu*)>;
+using ContextMenuItemDrawHook = void (*)(ContextMenu*, uint32_t, UiRect*);
+using ContextMenuDrawHook = void (*)(ContextMenu*);
 
 struct ContextMenuDrawHooks {
 	ContextMenuItemDrawHook item;
@@ -81,7 +81,7 @@ struct ContextMenu : Form {
 	MenuItem items[0x100];      // 0x0578
 	int32_t unknown_2178;              // 0x2178
 	int32_t run_flag;                  // 0x217c, modal loop flag passed to open
-	Code<uint32_t(int32_t, void*)> hook; // 0x2180, cdecl (item, menu)
+	uint32_t (*hook)(int32_t, ContextMenu*); // 0x2180, cdecl (item, menu)
 	int32_t count;                     // 0x2184, slots in use (including separators)
 	int32_t text_width;                // 0x2188
 	int32_t row_height;                // 0x218c

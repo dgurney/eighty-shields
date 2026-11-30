@@ -67,7 +67,7 @@ using jgl::Rect;
 JGL_GLOBAL(owned_graphsy, graphsy_owned, jgl::Graphsy*);
 JGL_GLOBAL(global_palette_second_holder, global_palette_second_holder, jgl::PaletteHolder*);
 
-using CopyDataCallback = civ3::Code<void(uint32_t, const void*)>;
+using CopyDataCallback = void (*)(uint32_t, const void*);
 JGL_GLOBAL(copy_data_callback, copy_data_callback, CopyDataCallback);
 
 platform::Rect read_rect(Rect* r) {

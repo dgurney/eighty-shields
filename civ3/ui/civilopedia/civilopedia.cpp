@@ -21,7 +21,6 @@
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/terrain.h"
@@ -672,7 +671,7 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 	}
 	// In order (civilopedia_compare), each its place, and the kinds' tables
 	// of them (all past 0xd in 0xd's, none of the concepts' or invalid's).
-	crt::qsort(static_cast<void*>(self->entries), static_cast<uint32_t>(self->count), sizeof(CivilopediaEntry*), code_of<&civilopedia_compare>());
+	crt::qsort(static_cast<void*>(self->entries), static_cast<uint32_t>(self->count), sizeof(CivilopediaEntry*), &civilopedia_compare);
 	for (int32_t i = 0; i < self->count; ++i) {
 		CivilopediaEntry* e = self->entry(i);
 		e->place = i;

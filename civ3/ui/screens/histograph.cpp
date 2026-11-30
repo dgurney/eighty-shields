@@ -1,4 +1,3 @@
-#include "civ3/guest/code.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/dataio.h"
@@ -114,7 +113,7 @@ void clear_ranks(Ranks ranks) {
 	}
 }
 void sort_ranks(Ranks ranks, int32_t count) {
-	crt::qsort(ranks, static_cast<uint32_t>(count), sizeof(HistographRank), code_of<&histograph_compare>().as<int32_t(const void*, const void*)>());
+	crt::qsort(ranks, static_cast<uint32_t>(count), sizeof(HistographRank), &histograph_compare);
 }
 
 // A ranked civilization's name into temp_str, with a colon, cut with
@@ -143,8 +142,10 @@ bool page_value(VictoryStatus* self, HistoryTurn* turn, int32_t k, double& v) {
 
 } // namespace
 
-int32_t histograph_compare(HistographRank* a, HistographRank* b) {
+int32_t histograph_compare(const void* first, const void* second) {
 	// The larger value first; equal (or unordered) ones as they are.
+	const auto* a = static_cast<const HistographRank*>(first);
+	const auto* b = static_cast<const HistographRank*>(second);
 	const double x = static_cast<double>(a->value), y = static_cast<double>(b->value);
 	if (x > y) return -1;
 	return x < y ? 1 : 0;

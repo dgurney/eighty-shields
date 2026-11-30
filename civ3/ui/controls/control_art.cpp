@@ -249,7 +249,7 @@ void animator_load_cursor(Animator* self) {
 	engine::unit_art_load_animation(&the_unit_art(), ::source_literals::str_cursor_ini.ptr(), &self->marker.value, 0, ~0u, 1, true);
 }
 
-void popup_paint_background(Window* window, const char* text, Surface* surface) {
+void popup_paint_background(Form* window, const char* text, Surface* surface) {
 	if (!text) return;
 	// The original passes the bounds along from its frame.
 	UiRect bounds_storage{};

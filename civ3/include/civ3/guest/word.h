@@ -19,8 +19,7 @@ public:
 		requires(std::is_pointer_v<X> || requires { typename X::Layout; } ||
 	             requires { X::guest_word; } || std::is_same_v<X, Vtable>)
 	Word(const X& p) {
-		if constexpr (requires { p.target(); }) addr = reinterpret_cast<uintptr_t>(p.target());
-		else if constexpr (std::is_same_v<X, Vtable>) addr = reinterpret_cast<uintptr_t>(p.table());
+		if constexpr (std::is_same_v<X, Vtable>) addr = reinterpret_cast<uintptr_t>(p.table());
 		else addr = reinterpret_cast<uintptr_t>(detail::Backing::pointer(p));
 	}
 	template <class T> T* pointer() const { return detail::Backing::pointer_to<T*>(reinterpret_cast<void*>(addr)); }

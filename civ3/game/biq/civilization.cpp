@@ -4,7 +4,6 @@
 // reads each record into a local one and assigns it to the scenario's at the
 // index it names.
 
-#include "civ3/guest/code.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/crt/runtime.h"
@@ -267,7 +266,7 @@ civ3::biq::Civilization* civ3::game::biq_civilization_assign(civ3::biq::Civiliza
 // allocation fails. The count is stored anyway. Returns what the original's
 // path leaves in eax.
 uint32_t civ3::biq::resize_civilizations(ScenarioBase* s, int32_t count) {
-	return civ3::biq::resize_array(s->civilizations, s->civilization_count, count, civ3::code_of<&civ3::game::biq_civilization_construct>(), civ3::code_of<&civ3::game::biq_civilization_destruct>());
+	return civ3::biq::resize_array(s->civilizations, s->civilization_count, count, &civ3::game::biq_civilization_construct, &civ3::game::biq_civilization_destruct);
 }
 
 // The section's reader: a local record of the base class, the tag and
@@ -292,7 +291,7 @@ void civ3::biq::read_civilizations(Scenario* s, CrtFile* file) {
 	const int32_t n = count < Civilization::most ? count : Civilization::most;
 	// The resize, inline.
 	if (uint8_t* const array = reinterpret_cast<uint8_t*>(s->civilizations)) {
-		crt::eh_vector_destructor_iterator(array, record_size, (*reinterpret_cast<uint32_t*>((array - static_cast<int32_t>(array_header)))), civ3::code_of<&civ3::game::biq_civilization_destruct>());
+		crt::eh_vector_destructor_iterator(array, record_size, (*reinterpret_cast<uint32_t*>((array - static_cast<int32_t>(array_header)))), &civ3::game::biq_civilization_destruct);
 		crt::operator_delete(array - static_cast<int32_t>(array_header));
 	}
 	s->civilizations = nullptr;
@@ -303,7 +302,7 @@ void civ3::biq::read_civilizations(Scenario* s, CrtFile* file) {
 		if (block) {
 			(*reinterpret_cast<int32_t*>(block)) = n;
 			array = block + static_cast<int32_t>(array_header);
-			crt::eh_vector_constructor_iterator(array, record_size, n, civ3::code_of<&civ3::game::biq_civilization_construct>(), civ3::code_of<&civ3::game::biq_civilization_destruct>());
+			crt::eh_vector_constructor_iterator(array, record_size, n, &civ3::game::biq_civilization_construct, &civ3::game::biq_civilization_destruct);
 		}
 		s->civilizations = reinterpret_cast<Civilization*>(array);
 	}

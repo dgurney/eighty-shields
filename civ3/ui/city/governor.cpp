@@ -164,16 +164,16 @@ Governor* governor_construct(Governor* self) {
 	engine::form_construct(self);
 	check_box_construct(&self->defaults_box, 1u);
 	engine::sprite_construct(&self->sprite_c08);
-	crt::eh_vector_constructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, code_of<&governor_picker_construct>(), code_of<&picker_destruct_thunk>());
-	crt::eh_vector_constructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, code_of<&governor_picker_construct>(), code_of<&picker_destruct_thunk>());
+	crt::eh_vector_constructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, &governor_picker_construct, &picker_destruct_thunk);
+	crt::eh_vector_constructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, &governor_picker_construct, &picker_destruct_thunk);
 	new (self) civ3::Governor;
 	return self;
 }
 
 void governor_destruct(Governor* self) {
 	new (self) civ3::Governor;
-	crt::eh_vector_destructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, code_of<&picker_destruct_thunk>());
-	crt::eh_vector_destructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, code_of<&picker_destruct_thunk>());
+	crt::eh_vector_destructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, &picker_destruct_thunk);
+	crt::eh_vector_destructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, &picker_destruct_thunk);
 	// The sprite's and the check box's destructors, inlined: the sprite's
 	// vtable and its release, then the box's form's part, its list's part
 	// and its form.

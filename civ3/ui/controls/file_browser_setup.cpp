@@ -2,7 +2,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/strings.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/raw.h"
@@ -244,7 +243,8 @@ uint32_t civ3::ui::file_browser_up_icon_destroy() { return civ3::ui::destroy_ico
 // width into the row and centred in the row's height by its own, after
 // jgl's slot 0x9c.
 
-void civ3::ui::file_browser_row_icon(Form* form, uint32_t kind, uint32_t, int32_t x, int32_t y, int32_t height) {
+void civ3::ui::file_browser_row_icon(Form* form, int32_t kind_id, int32_t, int32_t x, int32_t y, int32_t height) {
+	const uint32_t kind = static_cast<uint32_t>(kind_id);
 	if (!civ3::list_box_drawing()) return;
 	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	Sprite* sprite = nullptr;
@@ -260,7 +260,7 @@ void civ3::ui::file_browser_row_icon(Form* form, uint32_t kind, uint32_t, int32_
 	engine::sprite_draw(icon, form ? form : nullptr, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 }
 // The game's file window's row callback: the browser's while the window is open.
-void civ3::ui::file_window_row_icon(Form* form, uint32_t kind, uint32_t row, int32_t x, int32_t y, int32_t height) {
+void civ3::ui::file_window_row_icon(Form* form, int32_t kind, int32_t row, int32_t x, int32_t y, int32_t height) {
 	if (civ3::list_box_drawing() && civ3::open_file_window())
 		file_browser_row_icon(form, kind, row, x, y, height);
 }
@@ -322,7 +322,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 		return done(e);
 	// The rows' text starts one and a half file icons in.
 	self->list.base()->text_indent = civ3::file_browser_file_icon().width * 3 / 2;
-	self->list.row_draw = code_of<&file_browser_row_icon>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	self->list.row_draw = &file_browser_row_icon;
 	// The original makes a hidden LISTBOX window here, which it only keeps
 	// (list_window) and destroys on closing; it fails only where that window
 	// cannot be made.

@@ -5,7 +5,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/list_part.h"
@@ -161,7 +160,7 @@ void civilopedia_section_destruct(CivilopediaSection* self) {
 	civ3::engine::form_destruct(list->fixed_form());
 }
 
-void civilopedia_section_draw_row(Form* form, int32_t id, int32_t, int32_t left, int32_t top) {
+void civilopedia_section_draw_row(Form* form, int32_t id, int32_t, int32_t left, int32_t top, int32_t) {
 	the_form()->entry(id)->draw_icon(left, top, form);
 }
 
@@ -226,7 +225,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		rect->right = 0x1d9;
 		rect->bottom = 0x2b1;
 		tagged_list_box_set_up(&self->list, rect, form->count, form);
-		list->row_draw = ::civ3::code_of<&::civ3::ui::civilopedia_section_draw_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+		list->row_draw = &::civ3::ui::civilopedia_section_draw_row;
 		ListBoxBase* part = list->base();
 		civ3::ui::list_part_set_fonts(part, static_cast<civ3::DrawingFont*>(form->fonts[2]), nullptr, nullptr);
 		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
@@ -244,7 +243,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		list->look |= 1;
 		list->selecting = 1;
 		list_box_select_row(list, -1, 1);
-		list->on_select = ::civ3::code_of<&::civ3::ui::civilopedia_section_choose>();
+		list->on_select = &::civ3::ui::civilopedia_section_choose;
 		list->base()->unknown_4c = 0x26;
 		list->base()->text_indent = 0x2f;
 		const auto add = [&](int32_t i) {

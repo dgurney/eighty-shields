@@ -43,7 +43,9 @@ void era_splash_draw(EraSplash* self);
 uint32_t era_splash_key(EraSplash* self, int32_t character, int32_t key);
 void era_splash_command(EraSplash* self, int32_t id);
 uint32_t era_splash_tick(EraSplash* self);
-void era_splash_answer(int32_t choice);
+// Its choices' callback; what it returns nothing reads but the list's
+// answer.
+uint32_t era_splash_answer(int32_t choice);
 
 } // namespace ui
 

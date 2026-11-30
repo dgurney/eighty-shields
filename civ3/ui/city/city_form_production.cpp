@@ -18,7 +18,6 @@
 #include "civ3/ui/choice_grid.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/files.h"
@@ -234,7 +233,7 @@ void city_form_button(CityForm* self, int32_t id) {
 	}
 }
 
-void city_form_draw_production_row(Form* form, int32_t id, int32_t, int32_t x, int32_t y) {
+void city_form_draw_production_row(Form* form, int32_t id, int32_t, int32_t x, int32_t y, int32_t) {
 	// The palette's 0x40 colours that the unit's icon takes from its
 	// owner's colours, a local whose address the original passes on.
 	uint8_t colours_storage[0x300]{};
@@ -330,8 +329,8 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	tagged_list_box_set_rect(list, rect, 0u);
 	ListBox* box = list->box();
 	box->selecting = 1;
-	box->row_draw = ::civ3::code_of<&civ3::ui::city_form_draw_production_row>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
-	box->draw_entire_row = ::civ3::code_of<&civ3::ui::city_form_draw_production_text>();
+	box->row_draw = &civ3::ui::city_form_draw_production_row;
+	box->draw_entire_row = &civ3::ui::city_form_draw_production_text;
 	ListBoxBase* part = list_part(list);
 	part->unknown_4c = 0x2a;
 	set_list_fonts(part);
@@ -347,7 +346,7 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	part->text_indent = 0x20;
 	part->gap = 0;
 	part->height = rect->bottom - rect->top;
-	box->on_select = ::civ3::code_of<&civ3::ui::city_form_production_choose>();
+	box->on_select = &civ3::ui::city_form_production_choose;
 	list_form(list)->flags |= list_flag_80000 | ListBox::scrolls_down;
 	const auto add = [&](int32_t id, uint32_t type, uint32_t value) {
 		char* const text = city_form_order_text(self, id, 1, static_cast<int32_t>(type));
@@ -478,7 +477,7 @@ void city_form_queue_fill(CityForm* self) {
 	} else {
 		list_box_select_row(list->box(), city()->queue_row, 1);
 	}
-	box->on_select = ::civ3::code_of<&civ3::ui::city_form_queue_choose>().as<void(int32_t)>();
+	box->on_select = &civ3::ui::city_form_queue_choose;
 	list_form(list)->flags |= list_flag_80000;
 	self->queue_shown = 1;
 	static_cast<::civ3::Window*>(list_form(list))->open(0);
@@ -606,10 +605,9 @@ char* city_form_order_text(CityForm* self, int32_t id, int32_t use_stored, int32
 
 } // namespace civ3::ui
 
-civ3::City* civ3::ui::city_form_queue_choose() {
+void civ3::ui::city_form_queue_choose(int32_t) {
 	// The queue's chosen row (its list part's) kept as the shown city's.
 	civ3::CityForm* form = &civ3::the_city_form();
 	civ3::City* city(civ3::the_city_form().city);
 	city->queue_row = form->queue_list.box()->base()->selected;
-	return city;
 }

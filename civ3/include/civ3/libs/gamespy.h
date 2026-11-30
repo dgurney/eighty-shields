@@ -1,11 +1,11 @@
 // The lobby's peer operations and the callback delivered by peer_think.
 #pragma once
 
-#include "civ3/guest/code.h"
+#include <cstdint>
 
 namespace civ3::gamespy {
 
-using ConnectCallback = Code<void(uint32_t, int32_t, void*)>;
+using ConnectCallback = void (*)(uint32_t, int32_t, void*);
 
 uint32_t peer_initialize(void* callbacks);
 uint32_t peer_set_title(uint32_t peer, const char*, const char*, const char*, const char*, uint32_t, void*, void*);

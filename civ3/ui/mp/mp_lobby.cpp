@@ -18,7 +18,6 @@
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/timer.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/global.h"
@@ -262,10 +261,10 @@ MpLobby* mp_lobby_construct(MpLobby* self) {
 	button_construct(&self->exit_button);
 	for (Sprite* s : {&self->background, &self->bar, &self->arrow_descending, &self->arrow_ascending})
 		civ3::engine::sprite_construct(s);
-	crt::eh_vector_constructor_iterator(&self->small_boxes[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->small_boxes[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	civ3::engine::sprite_construct(&self->wide_box);
 	for (MpGame* list : {&self->rooms[0], &self->games[0]})
-		crt::eh_vector_constructor_iterator(list, MpGame::size, MpLobby::games_max, ::civ3::code_of<&::civ3::ui::mp_game_construct>(), ::civ3::code_of<&::civ3::ui::mp_game_destruct>());
+		crt::eh_vector_constructor_iterator(list, MpGame::size, MpLobby::games_max, &::civ3::ui::mp_game_construct, &::civ3::ui::mp_game_destruct);
 	civ3::ui::text_field_construct(&self->chat_field);
 	civ3::ui::scroll_bar_construct(&self->chat_scroll);
 	civ3::ui::scroll_bar_construct(&self->games_scroll);
@@ -274,7 +273,7 @@ MpLobby* mp_lobby_construct(MpLobby* self) {
 	self->type_filters = 0;
 	self->rules_filters = 0;
 	self->state_filters = 0;
-	crt::eh_vector_constructor_iterator(&self->direct_ip_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->direct_ip_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	button_construct(&self->direct_ip_button);
 	new (self) civ3::MpLobby;
 	self->gamespy_tried = 0;
@@ -299,7 +298,7 @@ void destruct_scroll_bar(ScrollBar* bar) {
 void mp_lobby_destruct(MpLobby* self) {
 	new (self) civ3::MpLobby;
 	button_destruct(&self->direct_ip_button);
-	crt::eh_vector_destructor_iterator(&self->direct_ip_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->direct_ip_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	self->ping_filter = 2;
 	self->player_filters = 0;
 	self->type_filters = 0;
@@ -317,13 +316,13 @@ void mp_lobby_destruct(MpLobby* self) {
 	civ3::ui::scroll_bar_destruct(&field->scroll_bar);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
 	for (MpGame* list : {&self->games[0], &self->rooms[0]})
-		crt::eh_vector_destructor_iterator(list, MpGame::size, MpLobby::games_max, ::civ3::code_of<&::civ3::ui::mp_game_destruct>());
+		crt::eh_vector_destructor_iterator(list, MpGame::size, MpLobby::games_max, &::civ3::ui::mp_game_destruct);
 	// The sprites' destructors, inlined: each one's vtable, then its release.
 	const auto release = [&](Sprite* s) {
 		civ3::engine::sprite_release(s);
 	};
 	release(&self->wide_box);
-	crt::eh_vector_destructor_iterator(&self->small_boxes[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->small_boxes[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	release(&self->arrow_ascending);
 	release(&self->arrow_descending);
 	release(&self->bar);

@@ -5,7 +5,6 @@
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
@@ -78,7 +77,7 @@ void* region_entry_delete(RegionEntry* entry, uint8_t flags) {
 		// new[]'s block: the count in the dword before the entries.
 		block = reinterpret_cast<uint8_t*>(entry) - static_cast<int32_t>(region_array_header);
 		const int32_t count = (static_cast<civ3::crt::ArrayHeader*>(block))->count;
-		crt::eh_vector_destructor_iterator(entry, sizeof(RegionEntry), count, code_of<&region_entry_destruct>());
+		crt::eh_vector_destructor_iterator(entry, sizeof(RegionEntry), count, &region_entry_destruct);
 	} else region_entry_destruct(entry);
 	if (flags & 1) crt::operator_delete(block);
 	return block;
@@ -125,7 +124,7 @@ RegionEntry* allocate(uint32_t count) {
 	if (!block) return nullptr;
 	(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
 	RegionEntry* result = reinterpret_cast<RegionEntry*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(region_array_header)));
-	crt::eh_vector_constructor_iterator(reinterpret_cast<void*>(result), sizeof(RegionEntry), static_cast<int32_t>(count), code_of<&region_entry_construct>(), code_of<&region_entry_destruct>());
+	crt::eh_vector_constructor_iterator(reinterpret_cast<void*>(result), sizeof(RegionEntry), static_cast<int32_t>(count), &region_entry_construct, &region_entry_destruct);
 	return result;
 }
 }
@@ -227,7 +226,7 @@ void region_map_hover(RegionMap* map, int32_t id, int32_t detail, Window* owner)
 		RegionEntry* entry = &map->entries[i];
 		if (entry->id != id || entry->detail != detail) continue;
 		if (entry->tooltip) {
-			civ3::engine::timer_configure_method(&map->timer, civ3::timer_method<&region_map_timer>(), static_cast<uint32_t>(i), map, map->hover_delay, 5);
+			civ3::engine::timer_configure_method(&map->timer, &region_map_timer, static_cast<uint32_t>(i), map, map->hover_delay, 5);
 			civ3::engine::timer_start_window(&map->timer);
 		}
 		map->hover_id = id;
@@ -252,9 +251,10 @@ RegionMap* table_delete(RegionMap* map, uint8_t flags) {
 	return map;
 }
 
-// The hover timer's callback (index, map).
-void region_map_timer(int32_t index, RegionMap* map) {
-	if (map) region_map_show_tip(map, index);
+// The hover timer's method (index, map).
+uint32_t region_map_timer(Word index, Word map) {
+	if (RegionMap* m = map.pointer<RegionMap>()) region_map_show_tip(m, static_cast<int32_t>(index.integer()));
+	return 0;
 }
 
 } // namespace civ3::ui

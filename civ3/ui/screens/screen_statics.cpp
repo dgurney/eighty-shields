@@ -73,8 +73,6 @@ CIV3_STRING(str_tutr, "TUTR");
 namespace {
 using civ3::Sprite;
 
-using civ3::code_of;
-
 CIV3_GLOBAL(unused_popup_sprites, unused_popup_sprites, civ3::Sprite[22]);
 CIV3_GLOBAL(static_unused_form, unused_form, civ3::ui::UnusedForm);
 CIV3_GLOBAL(static_science_advisor, science_advisor, civ3::ScienceAdvisor);
@@ -132,11 +130,11 @@ void civ3::ui::civilopedia_destroy() {
 	return;
 }
 uint32_t civ3::ui::civilopedia_covers_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(&civ3::civilopedia_covers(), Sprite::size, 8, code_of<&civ3::engine::sprite_construct>(), code_of<&civ3::engine::sprite_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&civ3::civilopedia_covers(), Sprite::size, 8, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	return at_exit<&civ3::ui::civilopedia_covers_destroy>();
 }
 uint32_t civ3::ui::civilopedia_covers_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(&civ3::civilopedia_covers(), Sprite::size, 8, code_of<&civ3::engine::sprite_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&civ3::civilopedia_covers(), Sprite::size, 8, &civ3::engine::sprite_destruct);
 	return 0;
 }
 uint32_t civ3::ui::advisors_initialize() {
@@ -228,7 +226,7 @@ civ3::ReplayScreen* civ3::ui::replay_screen_construct(civ3::ReplayScreen* screen
 	civ3::engine::form_construct(screen);
 	civ3::engine::sprite_construct(&screen->background);
 	for (uint32_t k = 0; k < 5; ++k)
-		civ3::crt::eh_vector_constructor_iterator(&screen->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, code_of<&civ3::engine::sprite_construct>(), code_of<&civ3::engine::sprite_destruct>());
+		civ3::crt::eh_vector_constructor_iterator(&screen->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	civ3::engine::sprite_construct(&screen->progress);
 	civ3::ui::picker_construct(&screen->picker);
 	new (&screen->picker) civ3::ReplayPicker;
@@ -252,7 +250,7 @@ civ3::VictoryStatus* civ3::ui::victory_status_construct(VictoryStatus* self) {
 	civ3::engine::sprite_construct(&self->histograph_art);
 	civ3::ui::scroll_bar_construct(&self->scroll_bar);
 	civ3::ui::button_construct(&self->close_button);
-	civ3::crt::eh_vector_constructor_iterator(&self->pickers, sizeof(VictoryStatusPicker), 2, code_of<&victory_status_picker_construct>(), code_of<&civ3::ui::picker_destruct_thunk>());
+	civ3::crt::eh_vector_constructor_iterator(&self->pickers, sizeof(VictoryStatusPicker), 2, &victory_status_picker_construct, &civ3::ui::picker_destruct_thunk);
 	new (self) civ3::VictoryStatus;
 	return self;
 }
@@ -502,8 +500,8 @@ civ3::HistoryBook* civ3::ui::history_book_construct(civ3::HistoryBook* book) {
 	civ3::GamePopup* popup = book;
 	civ3::ui::construct_game_popup(popup);
 	constexpr uint32_t entry_size = sizeof(civ3::HistoryBookEntry);
-	civ3::crt::eh_vector_constructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, code_of<&history_book_entry_construct>(), code_of<&civ3::ui::history_book_entry_destruct>());
-	civ3::crt::eh_vector_constructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, code_of<&history_book_entry_construct>(), code_of<&civ3::ui::history_book_entry_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, &history_book_entry_construct, &civ3::ui::history_book_entry_destruct);
+	civ3::crt::eh_vector_constructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, &history_book_entry_construct, &civ3::ui::history_book_entry_destruct);
 	civ3::engine::sprite_construct(&book->picture);
 	civ3::Form* form = popup;
 	new (form) civ3::HistoryBook;
@@ -540,8 +538,8 @@ void civ3::ui::history_book_destruct(civ3::HistoryBook* book) {
 	book->picture_path[0] = 0;
 	book->text_path[0] = 0;
 	civ3::engine::sprite_release(&book->picture);
-	civ3::crt::eh_vector_destructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, code_of<&civ3::ui::history_book_entry_destruct>());
-	civ3::crt::eh_vector_destructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, code_of<&civ3::ui::history_book_entry_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&book->titles, entry_size, civ3::HistoryBook::title_count, &civ3::ui::history_book_entry_destruct);
+	civ3::crt::eh_vector_destructor_iterator(&book->historians, entry_size, civ3::HistoryBook::historian_count, &civ3::ui::history_book_entry_destruct);
 	civ3::ui::game_popup_destruct(book);
 	return;
 }
@@ -671,7 +669,7 @@ uint32_t civ3::ui::tile_info_key_down(TileInfo* self, uint32_t, uint32_t key) {
 }
 civ3::ui::WonderMovie* civ3::ui::wonder_movie_construct(WonderMovie* self) {
 	civ3::engine::form_construct(self);
-	civ3::crt::eh_vector_constructor_iterator(&self->eye, Sprite::size, std::size(self->eye), code_of<&civ3::engine::sprite_construct>(), code_of<&civ3::engine::sprite_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&self->eye, Sprite::size, std::size(self->eye), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	civ3::ui::radio_list_construct(&self->choices, 1);
 	civ3::ui::button_construct(&self->eye_button);
 	civ3::ui::button_construct(&self->close_button);
@@ -692,7 +690,7 @@ uint32_t civ3::ui::wonder_movie_destruct(WonderMovie* self) {
 	civ3::ui::radio_list_destruct(choices->fixed_form());
 	civ3::ui::list_part_destruct(choices->fixed_part());
 	civ3::engine::form_destruct(choices->fixed_form());
-	civ3::crt::eh_vector_destructor_iterator(&self->eye, Sprite::size, std::size(self->eye), code_of<&civ3::engine::sprite_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&self->eye, Sprite::size, std::size(self->eye), &civ3::engine::sprite_destruct);
 	return civ3::engine::form_destruct(self);
 }
 civ3::ui::WonderMovie* civ3::ui::wonder_movie_delete(WonderMovie* self, uint32_t flags) { return delete_with<&civ3::ui::wonder_movie_destruct>(self, flags); }

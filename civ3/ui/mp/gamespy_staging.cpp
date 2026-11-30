@@ -7,7 +7,6 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/timer.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/gamespy_staging.h"
 
 #include "civ3/crt/runtime.h"
@@ -35,19 +34,19 @@ GamespyStaging* gamespy_staging_construct(GamespyStaging* self) {
 	civ3::engine::sprite_construct(&self->sprite_c48);
 	const auto sprite_groups = std::array{&self->sprites_c74[0], &self->sprites_cf8[0], &self->sprites_d7c[0]};
 	for (Sprite* sprites : sprite_groups)
-		crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	civ3::engine::sprite_construct(&self->sprite_e00);
-	crt::eh_vector_constructor_iterator(&self->pickers[0], GamespyPicker::size, 2, ::civ3::code_of<&::civ3::ui::gamespy_picker_construct>(), ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>());
+	crt::eh_vector_constructor_iterator(&self->pickers[0], GamespyPicker::size, 2, &::civ3::ui::gamespy_picker_construct, &::civ3::ui::gamespy_picker_destruct);
 	civ3::ui::text_field_construct(&self->chat_field);
 	civ3::ui::scroll_bar_construct(&self->scroll);
-	crt::eh_vector_constructor_iterator(&self->buttons[0], Button::size, 8, ::civ3::code_of<&::civ3::ui::button_construct>(), ::civ3::code_of<&::civ3::ui::button_destruct>());
+	crt::eh_vector_constructor_iterator(&self->buttons[0], Button::size, 8, &::civ3::ui::button_construct, &::civ3::ui::button_destruct);
 	new (self) civ3::GamespyStaging;
 	return self;
 }
 
 void gamespy_staging_destruct(GamespyStaging* self) {
 	new (self) civ3::GamespyStaging;
-	crt::eh_vector_destructor_iterator(&self->buttons[0], Button::size, 8, ::civ3::code_of<&::civ3::ui::button_destruct>());
+	crt::eh_vector_destructor_iterator(&self->buttons[0], Button::size, 8, &::civ3::ui::button_destruct);
 	destruct_scroll_bar(&self->scroll);
 	TextField* field = &self->chat_field;
 	Form* form = static_cast<Form*>(field);
@@ -56,11 +55,11 @@ void gamespy_staging_destruct(GamespyStaging* self) {
 	civ3::engine::timer_destruct(&field->blink_timer);
 	destruct_scroll_bar(&field->scroll_bar);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(field));
-	crt::eh_vector_destructor_iterator(&self->pickers[0], GamespyPicker::size, 2, ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>());
+	crt::eh_vector_destructor_iterator(&self->pickers[0], GamespyPicker::size, 2, &::civ3::ui::gamespy_picker_destruct);
 	civ3::engine::sprite_release(&self->sprite_e00);
 	const auto sprite_groups = std::array{&self->sprites_d7c[0], &self->sprites_cf8[0], &self->sprites_c74[0]};
 	for (Sprite* sprites : sprite_groups)
-		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	civ3::engine::sprite_release(&self->sprite_c48);
 	button_destruct(&self->button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));

@@ -345,7 +345,7 @@ void civ3::ui::list_box_draw_row(ListBox* b, int32_t row) {
 			p->hovered_row = -1;
 		}
 	}
-	if (const civ3::Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b->row_draw); draw) {
+	if (const auto draw(b->row_draw); draw) {
 		civ3::list_box_drawing() = b;
 		draw(form, static_cast<int32_t>(id), b->top + shown(), rect->left, rect->top, rect->bottom - rect->top);
 	}

@@ -1,20 +1,21 @@
 #pragma once
 
 #include "civ3/game/image_strings.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/format_arguments.h"
 #include "civ3/guest/override.h"
 
 // The game's debug remark groups and their original variadic call sites.
 namespace civ3::game {
 
-using RemarkOutput = Code<uint32_t(const char*, int32_t)>;
+using RemarkOutput = uint32_t (*)(const char*, int32_t);
 
 // GetCommandLineA's line, which the remarks' and WinMain's switches are read
 // from: the remaster starts the game without one, so it is empty.
 const char* command_line();
 
-uint32_t remark_output_debug_string(const char* text);
+// The remarks' output, which takes the text of the two words its callers
+// pass.
+uint32_t remark_output_debug_string(const char* text, int32_t);
 void remark_parse_command_line(const char* line);
 
 } // namespace civ3::game

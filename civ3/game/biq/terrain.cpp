@@ -8,7 +8,6 @@
 // what files of older versions lack.
 
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/code.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/guest/override.h"
 #include "platform/process.h"
@@ -290,7 +289,7 @@ int32_t civ3::biq::terrain::read(Terrain* t, CrtFile* stream) {
 // resize(count), the scenario's (records.h); the TERR section's reader
 // always makes 14.
 uint32_t civ3::biq::terrains_resize(ScenarioBase* s, int32_t count) {
-	return civ3::biq::resize_array(s->terrains, s->terrain_count, count, civ3::code_of<&civ3::game::terrain_construct>(), civ3::code_of<&civ3::game::terrain_destruct>());
+	return civ3::biq::resize_array(s->terrains, s->terrain_count, count, &civ3::game::terrain_construct, &civ3::game::terrain_destruct);
 }
 
 // The TERR section's reader: its tag again and count, the array of 14 made,

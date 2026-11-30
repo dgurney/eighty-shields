@@ -5,14 +5,13 @@
 #include "civ3/ui/control_node.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "platform/input.h"
 
 namespace civ3::engine {
 namespace {
 
-using PointerCallback = Code<uint32_t(uint32_t, uint32_t)>;
+using PointerCallback = uint32_t (*)(uint32_t, uint32_t);
 
 bool disabled(civ3::Window* window) {
 	return (window->flags & 0x200000) || (window->style & 8);
@@ -39,7 +38,7 @@ uint32_t window_key_down(Window* window, uint32_t character, uint32_t key) {
 		else if (window_key_down(control, character, key)) return 1;
 	}
 	window_system().handling = window;
-	const Code<uint32_t(uint32_t, uint32_t)> callback = window->input_callbacks[8].as<uint32_t(uint32_t, uint32_t)>();
+	const auto callback = reinterpret_cast<uint32_t (*)(uint32_t, uint32_t)>(window->input_callbacks[8]);
 	const uint32_t handled = callback ? callback(character, key) : 0;
 	const uint32_t result = window->key_down(character, static_cast<int32_t>(key));
 	notify(window->event_hooks[9]);
@@ -51,7 +50,7 @@ uint32_t window_key_up(civ3::Window* window, const uint32_t character) {
 	if (window->controls.count && civ3::engine::window_key_up(selected(window), character))
 		return 1;
 	window_system().handling = window;
-	const Code<uint32_t(uint32_t)> callback = window->input_callbacks[10].as<uint32_t(uint32_t)>();
+	const auto callback = reinterpret_cast<uint32_t (*)(uint32_t)>(window->input_callbacks[10]);
 	const uint32_t handled = callback ? callback(character) : 0;
 	const uint32_t result = window->release_key(character);
 	notify(window->event_hooks[11]);
@@ -67,11 +66,11 @@ void pointer_event(Window& window, uint32_t x, uint32_t y, uint32_t alternate, u
 	if (disabled(&window)) return;
 	if (!alternate) {
 		window_system().handling = &window;
-		const PointerCallback callback = window.input_callbacks[static_cast<int32_t>(event)].as<uint32_t(uint32_t, uint32_t)>();
+		const auto callback = reinterpret_cast<PointerCallback>(window.input_callbacks[static_cast<int32_t>(event)]);
 		if (callback) callback(x, y);
 	}
 	if (event == 3) {
-		if (const PointerCallback callback = window_system().left_press_callback.as<uint32_t(uint32_t, uint32_t)>()) callback(x, y);
+		if (const auto callback = window_system().left_press_callback) callback(static_cast<int32_t>(x), static_cast<int32_t>(y));
 	}
 	if (alternate) {
 		on_alternate(x, y);
@@ -188,7 +187,7 @@ uint32_t window_raw_key_down(civ3::Window* window, const uint32_t key) {
 	if (!window->scroll_v && !window->scroll_h && !handled && non_character_key(key) &&
 	    window_key_down(window, 0, key)) return 1;
 	window_system().handling = window;
-	const Code<uint32_t(uint32_t)> callback = window->input_callbacks[9].as<uint32_t(uint32_t)>();
+	const auto callback = reinterpret_cast<uint32_t (*)(uint32_t)>(window->input_callbacks[9]);
 	const uint32_t result = callback ? callback(key) : 0;
 	const uint32_t answer = window->press_key(key);
 	notify(window->event_hooks[10]);

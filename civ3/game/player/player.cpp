@@ -139,7 +139,7 @@ civ3::PlayerBase::PlayerBase() {
 	p->tech_acquired_second_source[0] = 0;
 	p->acquired_tech = -1;
 	const auto lists = [&](TripleList (&l)[list_count]) {
-		civ3::crt::eh_vector_constructor_iterator(&l, sizeof(civ3::TripleList), list_count, civ3::code_of<&civ3::triple_list::construct>(), civ3::code_of<&civ3::triple_list::destruct>());
+		civ3::crt::eh_vector_constructor_iterator(&l, sizeof(civ3::TripleList), list_count, &civ3::triple_list::construct, &civ3::triple_list::destruct);
 	};
 	lists(p->lists);
 	// The two espionages, the diplomat's and the spy's, each a class of its

@@ -14,7 +14,6 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/global.h"

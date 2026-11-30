@@ -10,7 +10,6 @@
 #include "civ3/ui/picker.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/map.h"
@@ -62,11 +61,11 @@ PlayerSetup* player_setup_screen_construct(PlayerSetup* self) {
 	civ3::engine::sprite_construct(&self->background);
 	civ3::engine::sprite_construct(&self->leader_frame);
 	for (Sprite* sprites : {&self->description_box[0], &self->custom_leader_buttons[0]})
-		crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	for (Button* b : {&self->ok_button, &self->back_button, &self->description_button, &self->limits_button})
 		button_construct(b);
 	civ3::engine::surface_construct(&self->hit_map);
-	crt::eh_vector_constructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, ::civ3::code_of<&::civ3::ui::player_setup_picker_construct>(), civ3::code_of<&civ3::ui::picker_destruct_thunk>());
+	crt::eh_vector_constructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, &::civ3::ui::player_setup_picker_construct, &civ3::ui::picker_destruct_thunk);
 	new (self) civ3::PlayerSetup;
 	self->free_civs = nullptr;
 	return self;
@@ -74,12 +73,12 @@ PlayerSetup* player_setup_screen_construct(PlayerSetup* self) {
 
 void player_setup_screen_destruct(PlayerSetup* self) {
 	new (self) civ3::PlayerSetup;
-	crt::eh_vector_destructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, civ3::code_of<&civ3::ui::picker_destruct_thunk>());
+	crt::eh_vector_destructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, &civ3::ui::picker_destruct_thunk);
 	civ3::engine::surface_destruct(&self->hit_map);
 	for (Button* b : {&self->limits_button, &self->description_button, &self->back_button, &self->ok_button})
 		button_destruct(b);
 	for (Sprite* sprites : {&self->custom_leader_buttons[0], &self->description_box[0]})
-		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	for (Sprite* s : {&self->leader_frame, &self->background}) {
 		civ3::engine::sprite_release(s);
 	}
@@ -113,7 +112,7 @@ int32_t player_setup_screen_run(PlayerSetup* self, int32_t* civ_out, int32_t* ci
 	for (Button* b : {&self->back_button, &self->ok_button, &self->description_button, &self->limits_button})
 		static_cast<::civ3::Window*>(b)->open(0);
 	civ3::ui::close_popups(false);
-	static_cast<::civ3::Window*>(self)->run_polled(0, ::civ3::code_of<&::civ3::ui::player_setup_animate>(), nullptr);
+	static_cast<::civ3::Window*>(self)->run_polled(0, &::civ3::ui::player_setup_animate, nullptr);
 	player_setup_place_players(self);
 	// The choices kept: the difficulty and the aggression, the limits (a
 	// turn limit of 1 to 1000, 540 for none) and the victory conditions,

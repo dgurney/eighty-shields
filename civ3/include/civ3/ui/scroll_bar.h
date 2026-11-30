@@ -46,8 +46,8 @@ struct ScrollBar : Form {
 	Sprite* colors[14];          // 0x5d8
 	Button first;              // 0x610
 	Button last;                // 0xce4
-	Code<void(uint32_t, uint32_t)> on_change;                // 0x13b8, cdecl (id, value), or null
-	Code<void(uint32_t, uint32_t)> on_drag;
+	void (*on_change)(uint32_t, uint32_t);                // 0x13b8, cdecl (id, value), or null
+	void (*on_drag)(uint32_t, uint32_t);
 	CIV3_FIELDS(background, id, border, minimum, maximum, reversed, position, arrow_repeat_interval, arrow_repeats_per_second,
 	            repeating, drag, page, repeat_direction, initial_delay, thumb, repeat_delay, button_size,
 	            settings, pointer_entered, colors, first, last, on_change, on_drag)

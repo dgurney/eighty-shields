@@ -9,7 +9,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/global.h"
@@ -71,7 +70,7 @@ template <class Again> uint8_t settle(MpJoining* self, Again again) {
 MpJoining* mp_joining_construct(MpJoining* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	button_construct(&self->cancel_button);
-	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
 	new (self) civ3::MpJoining;
 	self->attempts = 0;
 	return self;
@@ -79,7 +78,7 @@ MpJoining* mp_joining_construct(MpJoining* self) {
 
 void mp_joining_destruct(MpJoining* self) {
 	new (self) civ3::MpJoining;
-	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
 	button_destruct(&self->cancel_button);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }

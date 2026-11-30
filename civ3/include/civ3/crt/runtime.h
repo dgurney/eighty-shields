@@ -2,8 +2,8 @@
 #pragma once
 
 #include "civ3/crt/host.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/word.h"
 
 #include <string_view>
 
@@ -76,16 +76,41 @@ uint32_t rand_state();
 uint32_t rand();
 void srand(uint32_t seed);
 
-using SortCompare = Code<int32_t(const void*, const void*)>;
+using SortCompare = int32_t (*)(const void*, const void*);
 void qsort(void* array, uint32_t count, uint32_t width, SortCompare compare);
 char* strncpy_msvc(char* dst, const char* src, uint32_t count);
 
-// MSVC array construction/destruction helpers.
-using ElementFunction = Code<void(void*)>;
-using VirtualBaseConstructor = Code<void(void*, uint32_t)>;
-uint32_t eh_vector_constructor_iterator(void* array, uint32_t size, int32_t count, ElementFunction ctor, ElementFunction dtor);
-uint32_t eh_vector_vb_constructor_iterator(void* array, uint32_t size, int32_t count, VirtualBaseConstructor ctor, ElementFunction dtor);
-void eh_vector_destructor_iterator(void* array, uint32_t size, int32_t count, ElementFunction dtor);
+// MSVC array construction/destruction helpers (without exception unwind):
+// each of `count` elements `size` bytes apart from `array`, built or
+// destroyed by a function of the element. The constructors' iterators take
+// the destructor too, for the unwind they leave out.
+namespace detail {
+template <class F> struct element_of;
+template <class R, class E, class... A> struct element_of<R (*)(E, A...)> {
+	using type = E;
+};
+template <class F> typename element_of<F>::type element(void* array, uint32_t size, uint32_t n) {
+	return static_cast<typename element_of<F>::type>(static_cast<void*>(static_cast<uint8_t*>(array) + static_cast<int32_t>(n * size)));
+}
+} // namespace detail
+template <class Destroy> void eh_vector_destructor_iterator(void* array, uint32_t size, int32_t count, Destroy destroy) {
+	// Decrements until negative, so INT_MIN wraps to INT_MAX as in the original.
+	for (uint32_t n = static_cast<uint32_t>(count) - 1; static_cast<int32_t>(n) >= 0; --n)
+		destroy(detail::element<Destroy>(array, size, n));
+}
+template <class Construct, class Destroy>
+uint32_t eh_vector_constructor_iterator(void* array, uint32_t size, int32_t count, Construct construct, Destroy) {
+	int32_t index = 0;
+	for (; index < count; ++index) construct(detail::element<Construct>(array, size, static_cast<uint32_t>(index)));
+	return static_cast<uint32_t>(index);
+}
+// The same, passing 1 to construct virtual bases (0x0064bdea).
+template <class Construct, class Destroy>
+uint32_t eh_vector_vb_constructor_iterator(void* array, uint32_t size, int32_t count, Construct construct, Destroy) {
+	int32_t index = 0;
+	for (; index < count; ++index) construct(detail::element<Construct>(array, size, static_cast<uint32_t>(index)), 1);
+	return static_cast<uint32_t>(index);
+}
 
 // new[] of elements with a destructor keeps their count in a header before
 // them, padded to the elements' alignment.

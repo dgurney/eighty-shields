@@ -1,6 +1,5 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -135,7 +134,7 @@ WorldSetup* world_setup_construct(WorldSetup* self) {
 	      std::pair{self->climate_pictures, 3}, std::pair{self->climate_buttons, 9},
 	      std::pair{self->temperature_pictures, 3}, std::pair{self->temperature_buttons, 9},
 	      std::pair{self->age_pictures, 3}, std::pair{self->age_buttons, 9}})
-		crt::eh_vector_constructor_iterator(sprites, Sprite::size, count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(sprites, Sprite::size, count, &engine::sprite_construct, &engine::sprite_destruct);
 	civ3::ui::text_field_construct(self->seed());
 	button_construct(&self->ok_button);
 	button_construct(&self->back_button);
@@ -169,7 +168,7 @@ void world_setup_destruct(WorldSetup* self) {
 	      std::pair{self->temperature_buttons, 9}, std::pair{self->temperature_pictures, 3},
 	      std::pair{self->climate_buttons, 9}, std::pair{self->climate_pictures, 3},
 	      std::pair{self->landmass_buttons, 27}, std::pair{self->landmass_pictures, 9}})
-		crt::eh_vector_destructor_iterator(sprites, Sprite::size, count, code_of<&engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(sprites, Sprite::size, count, &engine::sprite_destruct);
 	civ3::engine::sprite_release(&self->background);
 	civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }

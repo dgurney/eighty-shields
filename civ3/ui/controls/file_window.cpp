@@ -155,7 +155,7 @@ void file_window_create(FileWindow* self) {
 	browser->list.base()->unknown_4c = 0x18;
 	browser->list.base()->column_count = 1;
 	browser->list.base()->unknown_b8 = 0;
-	box->row_draw = code_of<&file_window_row_icon>().as<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	box->row_draw = &file_window_row_icon;
 	box->unknown_40 = 2;
 	box->row_color = 0xffffffffu;
 	box->unknown_20 = 0;

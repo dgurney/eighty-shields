@@ -120,7 +120,7 @@ void window_route_move(Window* window, uint32_t x, uint32_t y, uint32_t alternat
 		return;
 	}
 	window_system().handling = window;
-	if (const Code<void(uint32_t, uint32_t)> callback = window->unknown_238; callback) callback(x, y);
+	if (const auto callback = window->unknown_238; callback) callback(x, y);
 
 	uint32_t& id = x_slot_storage, &detail = y_slot_storage;
 	UiRect rect_storage{};

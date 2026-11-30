@@ -14,7 +14,7 @@ struct MenuBarEntry {
 struct MenuBar {
 	static constexpr bool partial = true;
 	Form form;
-	Code<uint32_t(int32_t)> chosen;
+	uint32_t (*chosen)(int32_t);
 	uint8_t before_open[0xc];
 	int32_t open_menu;
 	uint8_t flags;

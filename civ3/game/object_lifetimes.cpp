@@ -12,7 +12,6 @@
 #include "civ3/game/object_lifetimes.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/animation.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/unit.h"
@@ -271,7 +270,7 @@ void civ3::game::tile_units_destroy() {
 // The players' array, each element's destructor through the C runtime's
 // iterator, and the game's and the renderer's destructors on their globals.
 void civ3::game::players_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(&the_players(), sizeof(Player), Player::count, code_of<&players::destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&the_players(), sizeof(Player), Player::count, &players::destruct);
 	return;
 }
 civ3::Word civ3::game::game_destroy() { return game_destruct(&the_game()); }
@@ -434,7 +433,7 @@ uint32_t destruct_player_base(Player* p) {
 	if (p->hash.buckets) civ3::crt::operator_delete(p->hash.buckets);
 	p->hash.buckets = 0;
 	const auto lists = [&](civ3::TripleList* at) {
-		civ3::crt::eh_vector_destructor_iterator(at, uint32_t{sizeof(TripleList)}, int32_t{Player::count}, civ3::code_of<&civ3::triple_list::destruct>());
+		civ3::crt::eh_vector_destructor_iterator(at, uint32_t{sizeof(TripleList)}, int32_t{Player::count}, &civ3::triple_list::destruct);
 	};
 	lists(&p->lists_1ed0[0]);
 	lists(&p->hotseat_offers[0]);

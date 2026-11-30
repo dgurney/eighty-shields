@@ -161,7 +161,7 @@ void histograph_draw_points_side(VictoryStatus* self);
 void histograph_draw_side(VictoryStatus* self);
 // The ranking's order (qsort's comparator): of (civilization, value) pairs,
 // the larger value first.
-int32_t histograph_compare(HistographRank* a, HistographRank* b);
+int32_t histograph_compare(const void* a, const void* b);
 // The graph (0x005479f0), which the replay's screen shares: the history's
 // turns from `from` to `to` (turns or years by the axis), `rows` rows of a
 // pixel down from (x, y) on `surface`, `width` wide, each row the shares of

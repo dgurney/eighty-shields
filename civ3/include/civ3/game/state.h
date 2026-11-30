@@ -106,7 +106,7 @@ struct GameState {
 	SoundProxy credits_music;
 	SoundProxy diplomacy_music;
 	SoundProxy button_hover_sound;
-	Code<void(void*, uint32_t)> popup_choices_hook;
+	uint32_t (*popup_choices_hook)(void*, uint32_t);
 	EngineTimer input_timer;
 	biq::IntVector replay_city_tiles;
 	uint32_t no_game_running;
@@ -328,7 +328,7 @@ CIV3_SHARED(button_hover_sound, game_state, button_hover_sound, SoundProxy);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(popup_choices_hook, game_state, popup_choices_hook, Code<void(void*, uint32_t)>);
+CIV3_SHARED(popup_choices_hook, game_state, popup_choices_hook, uint32_t (*)(void*, uint32_t));
 } // namespace civ3
 
 namespace civ3 {

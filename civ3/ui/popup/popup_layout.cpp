@@ -161,27 +161,26 @@ uint32_t popup_prepare(Popup* self) {
 	self->unknown_1f9c[0] = part->window_height;
 
 	// Each control gives its selected value to the running popup.
-	const Code<uint32_t()> answer = code_of<&popup_answer_running>();
 	const int32_t preset = self->preset;
 	switch (choices->kind) {
 	case uint32_t(-1):
 		break;
 	case Choices::check_kind:
-		choices->check_box()->on_choose = answer.as<uint32_t(uint32_t)>();
+		choices->check_box()->on_choose = &popup_answer_checked;
 		break;
 	case Choices::list_kind:
 		if (preset != -1) list_box_select(choices->list_box(), preset);
 		else list_box_select_row(choices->list_box(), 0, 1);
-		choices->list_box()->on_chosen = answer.as<void(int32_t)>();
+		choices->list_box()->on_chosen = &popup_answer_chosen;
 		break;
 	case Choices::text_kind:
 		if (preset != -1) text_field_group_set_limits(choices->text_fields(), static_cast<uint32_t>(preset));
 		break;
 	case Choices::grid_kind: {
 		ChoiceGrid* grid = choices->grid();
-		grid->select_picture = self->unknown_2038[0];
-		grid->press_handlers[5] = self->unknown_2038[1];
-		grid->draw_picture = self->unknown_2038[2].as<void(Sprite*, Form*, uint32_t, int32_t, int32_t)>();
+		grid->select_picture = reinterpret_cast<uint32_t (*)(uint32_t)>(self->unknown_2038[0]);
+		grid->press_handlers[5] = reinterpret_cast<uint32_t (*)(uint32_t)>(self->unknown_2038[1]);
+		grid->draw_picture = reinterpret_cast<void (*)(Sprite*, Form*, uint32_t, int32_t, int32_t)>(self->unknown_2038[2]);
 		grid->scale_num = self->unknown_1fdc[0];
 		grid->scale_den = self->unknown_1fdc[1];
 		break;
@@ -189,7 +188,7 @@ uint32_t popup_prepare(Popup* self) {
 	default:
 		if (preset != -1) list_part_select_id(part, preset);
 		else part->selected = 0;
-		choices->radio_list()->on_choice = answer.as<void(int32_t)>();
+		choices->radio_list()->on_choice = &popup_answer_choice;
 		break;
 	}
 

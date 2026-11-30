@@ -11,7 +11,6 @@
 #include "civ3/net/received.h"
 #include "civ3/ui/animator.h"
 #include "civ3/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
@@ -873,10 +872,10 @@ void spaceship_screen_parts_popup(Form*) {
 namespace {
 constexpr uint32_t part_pictures = 17, launch_pictures = 6, info_pictures = 3;
 void construct_sprites(Sprite* at, uint32_t n) {
-	crt::eh_vector_constructor_iterator(static_cast<void*>(at), Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_constructor_iterator(static_cast<void*>(at), Sprite::size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 }
 void destruct_sprites(Sprite* at, uint32_t n) {
-	crt::eh_vector_destructor_iterator(static_cast<void*>(at), Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_destruct>());
+	crt::eh_vector_destructor_iterator(static_cast<void*>(at), Sprite::size, n, &civ3::engine::sprite_destruct);
 }
 } // namespace
 Form* spaceship_screen_construct(Form* self) {

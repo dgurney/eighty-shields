@@ -146,7 +146,7 @@ void window_fit(Window* window, uint32_t width, uint32_t height) {
 			static_cast<Window*>(window->scroll_h)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
 	}
-	if (const civ3::Code<void(uint32_t, uint32_t)> resized = window->resize_callback) resized(width, height);
+	if (const auto resized = window->resize_callback) resized(width, height);
 	window->resized(width, height);
 	window_place_caption_buttons(window);
 }

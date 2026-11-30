@@ -7,7 +7,6 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/timer.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -112,7 +111,7 @@ struct Window : WindowHooks {
 	virtual uint32_t resize(int32_t, int32_t, uint32_t, uint32_t);
 	virtual int32_t run(uint32_t, uint32_t, uint32_t);
 	// Modal loop overload taking (flags, poll_callback, companion_window).
-	virtual int32_t run_polled(uint32_t, Code<uint32_t()>, Window*);
+	virtual int32_t run_polled(uint32_t, uint32_t (*)(), Window*);
 	virtual void set_focus(uint32_t);
 	// The size conversions at 0x00606430 and 0x00606500 use this extent.
 	virtual uint32_t frame_extent();
@@ -194,11 +193,12 @@ struct Window : WindowHooks {
 	Window** descendants;  // 0x224
 	int32_t descendant_capacity;       // 0x228
 	int32_t descendant_count;          // 0x22c
-	Code<void(uint32_t, uint32_t)> resize_callback; // 0x230, (width, height)
+	void (*resize_callback)(uint32_t, uint32_t); // 0x230, (width, height)
 	uint32_t unknown_234;              // 0x234
-	Code<void(uint32_t, uint32_t)> unknown_238; // 0x238, (x, y)
+	void (*unknown_238)(uint32_t, uint32_t); // 0x238, (x, y)
 	// cdecl callbacks invoked before virtual dispatch.
-	Code<void()> input_callbacks[11];  // 0x23c
+	// 0x23c, each of its own type by its event: read as that type.
+	void (*input_callbacks[11])();
 	uint32_t unknown_268;              // 0x268
 	Window* scroll_v;            // 0x26c
 	Window* scroll_h;            // 0x270
@@ -267,8 +267,8 @@ struct Form : Window, Surface {
 	void delete_owned(uint32_t) override;
 	Sprite* frame_sprites[15];   // 0x52c, corners, edges, and caption controls
 	Surface* background_surface; // 0x568
-	Code<void(struct Form*, const char*, Surface*)> background_hook; // 0x56c, cdecl
-	Code<void()> draw_hook;            // 0x570, thiscall, called before paint on refresh
+	void (*background_hook)(struct Form*, const char*, Surface*); // 0x56c, cdecl
+	void (*draw_hook)();            // 0x570, thiscall, called before paint on refresh
 	CIV3_FIELDS(vtable, hook4, hook8, opened_hook, closed_hook, event_hooks, frame_sprites, background_surface,
 	            background_hook, draw_hook)
 

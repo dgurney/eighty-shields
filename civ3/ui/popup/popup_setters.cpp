@@ -348,6 +348,9 @@ uint32_t civ3::ui::popup_take_answer(Popup* popup, uint32_t) {
 	popup->result = chosen(popup);
 	return 1;
 }
+uint32_t civ3::ui::popup_answer_checked(uint32_t) { return popup_answer_running(); }
+void civ3::ui::popup_answer_chosen(int32_t) { popup_answer_running(); }
+uint32_t civ3::ui::popup_answer_choice(int32_t) { return popup_answer_running(); }
 // The running popup's answer from outside it (a key's): its result, the
 // answer 0, and its end; not for a check box's.
 uint32_t civ3::ui::popup_answer_running() {

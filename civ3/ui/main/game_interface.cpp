@@ -414,7 +414,7 @@ public:
 	void debug_start() override { main_screen_debug_start(&the_main_screen()); }
 	void start_turn_timer() override {
 		MainScreen* s = &the_main_screen();
-		engine::timer_set(&s->turn_timer, timer_callback<&main_screen_timer_tick>(), s, 30000, 5);
+		engine::timer_set(&s->turn_timer, &main_screen_timer_tick, s, 30000, 5);
 	}
 	void stop_turn_timer() override { engine::timer_stop(&the_main_screen().turn_timer); }
 	bool turn_waiting() override { return the_main_screen().turn_waiting != 0; }
@@ -550,8 +550,8 @@ void GameInterface::notice(const char* key, game::NoticeAction action) {
 	NoticeAction call{};
 	switch (action) {
 	case game::NoticeAction::none: break;
-	case game::NoticeAction::culture_advisor: call = code_of<&summary_open_culture_advisor>(); break;
-	case game::NoticeAction::foreign_advisor: call = code_of<&summary_open_foreign_advisor>(); break;
+	case game::NoticeAction::culture_advisor: call = &summary_open_culture_advisor; break;
+	case game::NoticeAction::foreign_advisor: call = &summary_open_foreign_advisor; break;
 	}
 	main_gui_show_notice(&the_main_gui(), key, call);
 }

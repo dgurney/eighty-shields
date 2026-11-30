@@ -8,7 +8,6 @@
 #include "civ3/ui/controls.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
@@ -91,7 +90,7 @@ void science_advisor_reset(S* self) {
 // 0x25e0 none.
 ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self) {
 	construct_advisor_base(static_cast<Advisor*>(self));
-	crt::eh_vector_constructor_iterator(&self->arrows, Button::size, 2, code_of<&button_construct>(), code_of<&button_destruct>());
+	crt::eh_vector_constructor_iterator(&self->arrows, Button::size, 2, &button_construct, &button_destruct);
 	new (self->form()) civ3::ScienceAdvisor;
 	for (uint32_t k = 0; k < std::size(self->player_texts); ++k) self->player_texts[k][0] = 0;
 	for (uint32_t k = 0; k < std::size(self->colors); ++k) self->colors[k] = 0xffffffffu;
@@ -102,7 +101,7 @@ ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self) {
 	return self;
 }
 void science_advisor_destruct(ScienceAdvisor* self) {
-	crt::eh_vector_destructor_iterator(&self->arrows, Button::size, 2, code_of<&button_destruct>());
+	crt::eh_vector_destructor_iterator(&self->arrows, Button::size, 2, &button_destruct);
 	destruct_advisor_base(static_cast<Advisor*>(self));
 }
 

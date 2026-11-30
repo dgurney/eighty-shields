@@ -16,7 +16,6 @@
 #include "civ3/ui/picker.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/game_rules.h"
@@ -589,7 +588,7 @@ void title_load_art() {
 	Sprite* parts_storage[3]{};
 	const auto parts = parts_storage;
 	civ3::engine::surface_construct(surface);
-	popup_background_hook() = code_of<&popup_paint_background>().as<void(Form*, const char*, Surface*)>();
+	popup_background_hook() = &popup_paint_background;
 	// A picture's path, where the scenario resolves it to another than the
 	// one kept at `loaded` (kept there anew), else none.
 	const auto changed = [&](const char* name, civ3::FixedString<0x104>& loaded) -> char* {

@@ -336,7 +336,7 @@ void set_up_leaders(Scenario* s) {
 			civ3::game::biq_leader_assign((s->leaders + at), (old + at));
 		}
 		if (old) {
-			crt::eh_vector_destructor_iterator(static_cast<void*>(old), leader_size, crt::array_header<biq::Leader>(old)->count, code_of<&game::biq_leader_destruct>());
+			crt::eh_vector_destructor_iterator(static_cast<void*>(old), leader_size, crt::array_header<biq::Leader>(old)->count, &game::biq_leader_destruct);
 			crt::operator_delete(reinterpret_cast<uint8_t*>(old) - header);
 		}
 		write_mask(s, mask);

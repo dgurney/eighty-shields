@@ -92,7 +92,7 @@ void* civ3::engine::sprite_vector_delete(Sprite* s, uint32_t flags) {
 	if (flags & 2) {
 		civ3::crt::ArrayHeader* array = civ3::crt::array_header<Sprite>(s);
 		block = array;
-		civ3::crt::eh_vector_destructor_iterator(s, Sprite::size, array->count, code_of<&sprite_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(s, Sprite::size, array->count, &sprite_destruct);
 	} else {
 		sprite_release(s);
 	}
@@ -328,7 +328,7 @@ uint32_t civ3::engine::flc_player_attach(FlcPlayer* p, Flc* flc, uint32_t cache)
 		p->cache = array ? &array->first : nullptr;
 		if (array) {
 			array->count = count;
-			civ3::crt::eh_vector_constructor_iterator(&array->first, Sprite::size, count, code_of<&sprite_construct>(), code_of<&sprite_destruct>());
+			civ3::crt::eh_vector_constructor_iterator(&array->first, Sprite::size, count, &sprite_construct, &sprite_destruct);
 			const uint32_t mask = header->direction_mask;
 			for (uint32_t i = 0; i < header->directions; ++i) {
 				if (mask && !(mask & (1u << (i & 31)))) continue;

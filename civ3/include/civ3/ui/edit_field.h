@@ -86,7 +86,8 @@ namespace civ3::ui {
 
 civ3::Word text_field_set_limit(TextField* f, uint32_t limit);
 
-uint32_t text_field_blink(TextField* field);
+// The caret's timer's callback, its word the field.
+uint32_t text_field_blink(Word field);
 civ3::TextField* text_field_construct(civ3::TextField* f);
 uint32_t text_field_destroy(civ3::TextField* f);
 uint32_t edit_field_focus_next(civ3::TextField* f);

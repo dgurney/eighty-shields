@@ -10,7 +10,6 @@
 
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/scroll_bar.h"
 
 namespace civ3::engine {
@@ -201,7 +200,7 @@ uint32_t form_draw_frame_parts(Form* form, int32_t which) {
 			tile(f, edge, sw(left), 0, span, height(f));
 		}
 		if (w->title && (w->flags & titled)) {
-			if (const Code<void(Form*, const char*, Surface*)> hook = form->background_hook)
+			if (const auto hook = form->background_hook)
 				hook(form, static_cast<const char*>(w->title), f);
 			form->draw_caption(static_cast<const char*>(w->title), f);
 		}

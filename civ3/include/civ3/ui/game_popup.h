@@ -81,7 +81,7 @@ int32_t script_line_condition(char** line);
 NoticePopup* notice_popup_delete(NoticePopup* self, uint32_t flags);
 NoticePopup* notice_popup_surface_delete(Surface* self, uint32_t flags);
 
-uint32_t game_popup_draw_title(Form* form, const char* text, Surface* surface);
+void game_popup_draw_title(Form* form, const char* text, Surface* surface);
 void game_popup_text_limit(GamePopup* self, int32_t* out, uint32_t, uint32_t);
 uint32_t game_popup_read_directive(GamePopup* self, char* text);
 uint32_t script_line_skip(char* line);

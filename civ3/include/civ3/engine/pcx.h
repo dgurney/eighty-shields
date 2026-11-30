@@ -87,8 +87,8 @@ struct Surface {
 	// text drawing calls with (text, x, y, length) and whose result, if not
 	// 0, it returns instead of drawing, and one that the paragraph drawing
 	// calls with each paragraph's (node id, kind) before it draws it.
-	Code<uint32_t(const char*, int32_t, int32_t, int32_t)> draw_text_hook; // 0x0c
-	Code<void(int32_t, uint32_t)> paragraph_hook; // 0x10
+	uint32_t (*draw_text_hook)(const char*, int32_t, int32_t, int32_t); // 0x0c
+	void (*paragraph_hook)(int32_t, uint32_t); // 0x10
 	// Wrapped text: the indent of the lines after the first, which the
 	// surface's own code never sets; what is left of it to apply, taken from `indent`
 	// as a text starts and cleared after its first line; and the count of

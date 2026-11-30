@@ -502,7 +502,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	// Shown, with its buttons, and run.
 	const auto hook = [&](PopupSound* states, uint32_t shown) {
 		if (!(self->flags & Popup::no_hook)) {
-			if (const Code<void(void*, uint32_t)> callback = self->choices_hook)
+			if (const auto callback = self->choices_hook)
 				callback(states, shown);
 		}
 	};

@@ -10,7 +10,6 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/code.h"
 #include "civ3/text.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/drawing.h"
@@ -189,13 +188,13 @@ uint32_t civ3::ui::city_list_draw_row(TaggedListBox* list, int32_t row) {
 		frame->bottom = frame->bottom - 1;
 	}
 	seek(rows, row);
-	if (const Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b->row_draw); draw) {
+	if (const auto draw(b->row_draw); draw) {
 		if (rect->bottom > p->height) return 0;
 		civ3::list_box_drawing() = static_cast<civ3::ListBox*>(list);
 		const int32_t shown = civ3::list_box_shown_row();
 		draw(form, id, b->top + shown, rect->left, rect->top, rect->bottom - rect->top);
 	}
-	if (const Code<uint32_t(Form*, int32_t, int32_t, UiRect*, const char*)> whole(b->draw_entire_row); whole) {
+	if (const auto whole(b->draw_entire_row); whole) {
 		const char* const name = cursor_name(rows);
 		const int32_t at = civ3::ui::list_box_id_at(p, row);
 		if (whole(form, at, row, rect, name)) return 0;

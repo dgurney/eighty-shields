@@ -4,7 +4,6 @@
 #include "civ3/ui/palace_view.h"
 #include "civ3/game/prefs.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/guest/code.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/sprites.h"
@@ -220,7 +219,7 @@ int32_t palace_view_load(PalaceView* self) {
 			// new[]'s block: the count in the dword before the sprites.
 			(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
 			sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-			crt::eh_vector_constructor_iterator(sprites, PalaceView::sprite_size, count, civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
+			crt::eh_vector_constructor_iterator(sprites, PalaceView::sprite_size, count, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 		}
 		self->style_sprites[k] = sprites;
 		self->part_counts[k] = count;
@@ -468,8 +467,8 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 civ3::PalaceView* civ3::ui::palace_view_construct(civ3::PalaceView* self) {
 	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
 	civ3::ui::button_construct(&self->close_button);
-	civ3::crt::eh_vector_constructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, civ3::code_of<&civ3::ui::button_construct>(), civ3::code_of<&civ3::ui::button_destruct>());
-	civ3::crt::eh_vector_constructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, &civ3::ui::button_construct, &civ3::ui::button_destruct);
+	civ3::crt::eh_vector_constructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	civ3::engine::sprite_construct(&self->picture);
 	civ3::engine::surface_construct(&self->surface);
 	new (self) civ3::PalaceView;
@@ -488,8 +487,8 @@ uint32_t civ3::ui::palace_view_destruct(civ3::PalaceView* self) {
 	if (civ3::PalacePlace* places = self->places) civ3::crt::operator_delete(places);
 	civ3::engine::surface_destruct(&self->surface);
 	civ3::engine::sprite_release(&self->picture);
-	civ3::crt::eh_vector_destructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, civ3::code_of<&civ3::engine::sprite_destruct>());
-	civ3::crt::eh_vector_destructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, civ3::code_of<&civ3::ui::button_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, &civ3::engine::sprite_destruct);
+	civ3::crt::eh_vector_destructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, &civ3::ui::button_destruct);
 	civ3::ui::button_destruct(&self->close_button);
 	return civ3::engine::form_destruct(static_cast<civ3::Form*>(self));
 }

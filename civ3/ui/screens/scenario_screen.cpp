@@ -369,7 +369,7 @@ void scenario_screen_draw_description(civ3::ScenarioScreen* self) {
 // in the first list that has it, BIQs', BICs' then BIXs', centred in the
 // row's height a quarter of the icon's width in. Each list's cursor is left
 // at its search's end.
-void scenario_row_draw(Form* owner, int32_t id, uint32_t, int32_t x, int32_t y, int32_t height) {
+void scenario_row_draw(Form* owner, int32_t id, int32_t, int32_t x, int32_t y, int32_t height) {
 	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	const struct {
 		NameList* list;

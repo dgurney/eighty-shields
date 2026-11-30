@@ -2,7 +2,6 @@
 #pragma once
 
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 
 namespace civ3 {
@@ -18,10 +17,13 @@ struct WindowSystemState {
 	uint8_t pad0b[0x28 - 0x14];
 	Window* moved_over;
 	uint8_t pad1[0x34 - 0x2c];
-	Code<uint32_t()> after_key;
-	Code<void(uint32_t)> key_hook;
-	Code<uint32_t(int32_t, int32_t)> left_press_callback, right_press_callback;
-	Code<void()> ok_click, cancel_click, button_hover;
+	uint32_t (*after_key)();
+	void (*key_hook)(uint32_t);
+	uint32_t (*left_press_callback)(int32_t, int32_t);
+	uint32_t (*right_press_callback)(int32_t, int32_t);
+	uint32_t (*ok_click)();
+	uint32_t (*cancel_click)();
+	uint32_t (*button_hover)();
 	uint32_t pointer_in_frame;
 	uint32_t drag_hit;
 	Window* drag_window;

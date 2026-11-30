@@ -12,7 +12,6 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/list_box.h"
-#include "civ3/guest/code.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/window.h"
@@ -110,7 +109,7 @@ CityForm* city_form_construct(CityForm* self) {
 	civ3::engine::sprite_construct(&self->background);
 	const auto arrays = sprite_arrays(self);
 	const auto sprites = [&](std::span<Sprite> a) {
-		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
 	};
 	for (uint32_t k = 0; k < 4; ++k) sprites(arrays[k]);
 	civ3::engine::sprite_construct(&self->citizens_head);
@@ -193,7 +192,7 @@ void city_form_destruct(CityForm* self) {
 	for (size_t k = bars.size(); k-- > 0;) destruct_sprite(bars[k]);
 	const auto arrays = sprite_arrays(self);
 	const auto sprites = [&](std::span<Sprite> a) {
-		crt::eh_vector_destructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), &civ3::engine::sprite_destruct);
 	};
 	sprites(arrays[7]);
 	sprites(arrays[6]);

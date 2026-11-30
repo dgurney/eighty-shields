@@ -1,6 +1,5 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/code.h"
 #include "civ3/guest/global.h"
 #include "civ3/engine/window.h"
 // The interface's message log (civ3/include/civ3/ui/main_screen.h's

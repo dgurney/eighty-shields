@@ -139,10 +139,10 @@ void send_records(MpSession* self, int32_t mode) {
 		// The records' array constructed and destroyed around the copy of
 		// every record over it, as the original's.
 		void* const records(&message->records);
-		crt::eh_vector_constructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&ui::mp_player_record_construct>(), code_of<&engine::biq_record_destruct>().as<void(void*)>());
+		crt::eh_vector_constructor_iterator(records, mp_player::size, int32_t{mp_player::records}, &ui::mp_player_record_construct, &engine::biq_record_destruct_element);
 		std::memmove(civ3::raw_bytes(records), civ3::raw_bytes(mp_player::record(0)), mp_player::size * mp_player::records);
 		send(static_cast<int32_t>(k), message);
-		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&engine::biq_record_destruct>().as<void(void*)>());
+		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, &engine::biq_record_destruct_element);
 		if (!self->owes_files[k] || !civ3::net::is_multiplayer_host()) continue;
 		if (mp_player::record(k)->id != mp_local_id()) {
 			const int32_t kind = mp_setup::the_mp_setup().game_kind;

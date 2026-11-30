@@ -233,13 +233,13 @@ int32_t civ3::engine::text_indexes_init() {
 	return text_indexes_register();
 }
 uint32_t civ3::engine::text_indexes_construct() {
-	return crt::eh_vector_constructor_iterator(&the_text_indexes(), TextIndex::size, TextIndex::count_of, civ3::code_of<&text_index_construct>(), civ3::code_of<&text_index_destruct>());
+	return crt::eh_vector_constructor_iterator(&the_text_indexes(), TextIndex::size, TextIndex::count_of, &text_index_construct, &text_index_destruct);
 }
 int32_t civ3::engine::text_indexes_register() {
 	return platform::lifetime::on_exit(&text_indexes_destruct);
 }
 void civ3::engine::text_indexes_destruct() {
-	crt::eh_vector_destructor_iterator(&the_text_indexes(), TextIndex::size, TextIndex::count_of, civ3::code_of<&text_index_destruct>());
+	crt::eh_vector_destructor_iterator(&the_text_indexes(), TextIndex::size, TextIndex::count_of, &text_index_destruct);
 }
 // ------------------------------------------------------------ the string pool
 
