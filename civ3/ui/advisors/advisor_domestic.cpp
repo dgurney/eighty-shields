@@ -1098,7 +1098,7 @@ void DomesticAdvisor::draw_income() {
 		ui::style(surface, 0x80000de5);
 		word = 11;
 	}
-	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[static_cast<int32_t>(word)].ptr());
+	civ3::temp_str().append(labels[word].view());
 	draw_temp_at(surface, big, 0x187, 0xc6);
 	ui::style(surface, 0x800035b4);
 	temp_clear();

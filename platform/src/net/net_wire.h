@@ -81,7 +81,7 @@ struct Writer {
 		return bytes({reinterpret_cast<const uint8_t*>(s.data()), s.size()});
 	}
 	Writer& guid(const Guid& g) {
-		b.insert(b.end(), g.begin(), g.end());
+		for (uint8_t byte : g) u8(byte);
 		return *this;
 	}
 	Writer& description(const Description& d) {
