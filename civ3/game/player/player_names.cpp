@@ -159,7 +159,9 @@ uint32_t civ3::Player::text_color() {
 // on, its NUL included, into the fields after it in the player, as far as
 // hotseat_accepted: 0x104 bytes from custom_leader_name end at 0x1200,
 // before password. Those fields are saved, so the spill is written into each
-// in turn.
+// in turn. Only a crafted network record, which the setup takes whole from
+// another machine, runs a text past hotseat_accepted: the original's goes on
+// into the password and after, and the rewrite's stops there.
 void civ3::Player::copy_custom_text(CustomText field, std::string_view text) {
 	Player* p = this;
 	text = text.substr(0, text.find('\0'));
@@ -185,7 +187,6 @@ void civ3::Player::copy_custom_text(CustomText field, std::string_view text) {
 		if (to && at + n == total) to[n - 1] = 0;
 		at += n;
 	}
-	if (at < total) platform::fatal("a custom leader's text past Player::hotseat_accepted");
 }
 
 // The record's `this` is unread: the colours are the scheme's.

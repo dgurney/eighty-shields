@@ -65,31 +65,17 @@ constexpr std::string_view scenarios = "Scenarios\\";
 // folder, "Scenarios\\" and a file name of up to MAX_PATH - 1 bytes.
 constexpr size_t finder_size = platform::vfs::kInstallRoot.size() + sizeof("\\civ3PTW\\") - 1 + scenarios.size() + max_path;
 
-// The resolver's strcpy into found (0x104 bytes): a longer path, from a
-// scenario's folder and search folders, runs on past pad4 into the
-// scenario's sections_loaded, so the spill is written into it.
-void put_found(Scenario* scenario, std::string_view s) {
-	std::string text(s.substr(0, s.find('\0')));
-	text += '\0';
-	std::string_view rest = text;
-	const auto take = [&](uint8_t* to, size_t n) {
-		n = std::min(n, rest.size());
-		std::memcpy(to, rest.data(), n);
-		rest.remove_prefix(n);
-	};
-	take(reinterpret_cast<uint8_t*>(scenario->found.data()), max_path);
-	// pad4 (0x847, 1 byte) comes next; nothing reads it, so its bytes are
-	// passed over.
-	rest.remove_prefix(std::min(rest.size(), sizeof(civ3::Scenario::pad4)));
-	for (uint32_t k = 0; k < std::size(scenario->sections_loaded) && !rest.empty(); ++k) {
-		uint32_t word = scenario->sections_loaded[k];
-		for (uint32_t b = 0; b < 4 && !rest.empty(); ++b) {
-			word = (word & ~(0xffu << (8 * b))) | uint32_t{static_cast<uint8_t>(rest[0])} << (8 * b);
-			rest.remove_prefix(1);
-		}
-		scenario->sections_loaded[k] = word;
-	}
-	if (!rest.empty()) platform::fatal("a resolved path past the scenario's sections_loaded");
+// The resolver's strcpy into found (0x104 bytes), and whether the path fit.
+// One that does not, as a scenario's long file name makes with its art's
+// names, runs the original's on past pad4 into the
+// scenario's sections_loaded and the counts after it, which the game then
+// reads; it is 260 characters or more, which Windows' file calls refuse, so
+// the original's test of it finds nothing. The rewrite cuts the path to
+// found and finds nothing there either.
+bool put_found(Scenario* scenario, std::string_view s) {
+	s = s.substr(0, s.find('\0'));
+	scenario->found.assign_truncated(s);
+	return s.size() < scenario->found.capacity;
 }
 
 // _access's test for reading, its calls `depth` bytes below c.esp.
@@ -249,10 +235,7 @@ char* civ3::Scenario::resolve(const char* name, bool fatal) {
 	Scenario* scenario = this;
 	civ3::FixedString<max_path>& found = scenario->found;
 	const std::string file = text(name);
-	const auto try_at = [&](std::string candidate) {
-		put_found(scenario, candidate + file);
-		return exists(found.ptr());
-	};
+	const auto try_at = [&](std::string candidate) { return put_found(scenario, candidate + file) && exists(found.ptr()); };
 	// A folder and the file: a '\' between them where the folder has none at
 	// its end, or, for an empty one, where the byte before the buffer is none.
 	const auto in = [&](std::string dir) {
@@ -274,7 +257,7 @@ char* civ3::Scenario::resolve(const char* name, bool fatal) {
 		}
 		for (size_t at = 0; at < list.size();) {
 			const size_t end = std::min(list.find(';', at), list.size());
-			found.assign(dir);
+			found.assign_truncated(dir);
 			if (dir.back() == '\\') found[dir.size() - 1] = 0;
 			found[parent.size()] = 0;
 			if (in(parent + list.substr(at, end - at))) return found.ptr();

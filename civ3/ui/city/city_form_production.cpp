@@ -275,7 +275,9 @@ uint32_t city_form_draw_production_text(Form* form, int32_t, int32_t, UiRect* bo
 	rect->top = box->top;
 	rect->right = box->right;
 	rect->bottom = box->bottom;
-	line.assign(cstr::view(text));
+	// Cut to the buffer, which a long labels.txt name runs the original's on
+	// past.
+	line.assign_truncated(cstr::view(text));
 	const size_t bar = line.view().find('|');
 	if (bar == std::string_view::npos) return 0;
 	line[bar] = 0;

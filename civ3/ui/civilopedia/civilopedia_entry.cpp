@@ -251,9 +251,8 @@ constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 namespace {
 
 // The fields the Civilopedia's reading sets as it makes an entry inline: no
-// texts nor links, of `kind`; then its name and key, each copied whole (on
-// into the fields after it, as the original's strcpy does) and cut to its
-// field.
+// texts nor links, of `kind`; then its name and key, each copied and cut
+// to its field.
 void fill(civ3::CivilopediaEntry* e, int32_t kind, const char* name, const char* key) {
 	e->allowed = nullptr;
 	e->allowed_count = 0;

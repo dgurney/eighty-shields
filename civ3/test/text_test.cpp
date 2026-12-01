@@ -1,7 +1,7 @@
 // FixedString's copies against the C calls they stand for, as the code they
 // replace made them: strcpy and strcat through memmove, strncpy, and
-// lstrcpynA a byte at a time. "overflow" runs a copy that does not fit,
-// which must end the process.
+// lstrcpynA a byte at a time, and the cut copies. "overflow" runs a copy
+// that does not fit, which must end the process.
 #include "civ3/text.h"
 
 #include <array>
@@ -87,6 +87,28 @@ void copies() {
 	fill(s, r);
 	s.assign_capped("abc", 0);
 	expect(same(s, r), "assign_capped of no bytes writes nothing");
+
+	fill(s, r);
+	s.assign_truncated("abc");
+	reference_strcpy(r.data(), "abc");
+	expect(same(s, r), "assign_truncated of a text that fits is strcpy");
+
+	fill(s, r);
+	s.assign_truncated("abcdefghij");
+	reference_lstrcpyn(r.data(), "abcdefghij", 8);
+	expect(same(s, r), "assign_truncated keeps 7 bytes and a NUL");
+
+	fill(s, r);
+	s.assign("abcde");
+	reference_strcpy(r.data(), "abcde");
+	s.append_truncated("fghij");
+	reference_lstrcpyn(r.data() + 5, "fghij", 3);
+	expect(same(s, r), "append_truncated fills to the last byte");
+
+	fill(s, r);
+	s.append_truncated("xyz");
+	r[7] = 0;
+	expect(same(s, r) && s.view() == "abcdefg", "append_truncated onto a field without a NUL ends it");
 }
 
 void overlaps() {

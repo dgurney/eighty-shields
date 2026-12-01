@@ -21,6 +21,7 @@ files file_dialog_save 0x0062e250 chosen_name | chosen=true result=Rule Dialog.S
 files file_dialog_open 0x0062e360 chosen_name | chosen=true result=Cheaper Upgrades.biq is_title=true title=Cheaper Upgrades.biq file=C:\Civ3\Conquests\Scenarios\Cheaper Upgrades.biq
 files high_scores_write 0x00540710 spaced_leader | file=Gaius_Julius
 files high_scores_read 0x00540820 underscores | count=2 names=Abe Lincoln/1200;Gaius Julius/25;
+files high_scores_read 0x00540820 long_name | name_length=256 race=2 score=1200 next=false
 files compress_file 0x005f7540 pedia_icons | result=0 size=16011 hash=0x6467d3db
 files decompress_file 0x005f76c0 pedia_icons | to_out=true same=true
 files save_game 0x00591bb0 compressed_custom_names | written=true hash=0x31987f80
@@ -42,6 +43,7 @@ files prefs_write_setup 0x00587090 game_preferences | format_first=true setup_is
 files save_game 0x00591bb0 two_saves | written=true first_added=1 second_added_past_stamp=0 uncompressed=true
 files save_game_dialog 0x00592c50 players_turn | size_nonzero=true compressed=true latest=C:\Civ3\Conquests\Saves\RuleTest\Rule Saved
 files scenario_find_folder 0x00597fe0 other_file_of_its_name | path= file= changed=0
+files scenario_resolve 0x00598580 folder_too_long | found=C:\Civ3\Art\Units\Palettes\ntp00.pcx sections_kept=true counts_kept=true
 files scenario_lists_fill 0x0059dd50 players_files | biq=1 MP Mesopotamia.biq#0;2 MP Rise of Rome.biq#1;3 MP Fall of Rome.biq#2;4 MP Middle Ages.biq#3;5 MP Mesoamerica.biq#4;6 MP Age of Discovery.biq#5;7 MP Sengoku - Sword of the Shogun.biq#6;8 MP Napoleonic Europe.biq#7;9 MP WWII in the Pacific.biq#8;Cheaper Upgrades.biq#9;MPFastCiv3Conquests.biq#10;MPTournament.biq#11;No Civ Traits.biq#12;No Unique Units.biq#13;Quick Civ.biq#14;With Plague.biq#15; bix_count=60 bix_players=Rule World Civ3.biq#17;Rule World PTW.biq#16;
 files scenario_screen_list 0x0059d220 latest_in_other_case | rows=107 selected=9 path=Scenarios\Cheaper Upgrades.biq
 files scenario_screen_list 0x0059d220 no_files | rows=0 selected=0 path=

@@ -70,11 +70,13 @@ template <auto Fn, class M> void hand(MpObject* self, MessageHead* m) { (self->*
 // 0x17c below the entry esp (its `sub esp, 0x1c8` and four pushes), and the
 // governor's two arrays, 0x1b4 and 0x78 below it.
 
-// The save's path's room: its 0x104 bytes, and past them the governor's
-// production array (0x78 bytes), which this case leaves unused, up to the
-// entry esp. A folder and a name of 0x104 bytes between them run on into
-// that array in the original; past it they would end its run.
-constexpr size_t save_path_room = 0x104 + 0x78;
+// The save's path's room: the longest folder GetCurrentDirectoryA gives
+// (0x103 characters), "\Saves\" (7) and the message's whole name (0x100
+// bytes, which need not end in a NUL), and a NUL. A folder and a name of
+// over 0x103 characters together run the original's on over the governor's
+// production array above its 0x104 bytes, which this case leaves unused,
+// and past that over its caller's frame.
+constexpr size_t save_path_room = 0x103 + 7 + 0x100 + 1;
 
 // The save's path (0x29): the current folder, "\Saves\" and the message's
 // name, as GetCurrentDirectoryA (0x104 bytes at most, else nothing), the

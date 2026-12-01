@@ -54,7 +54,6 @@ CIV3_STRING(str_password, "Password");
 #include "civ3/net/layer.h"
 #include "platform/timer.h"
 #include "civ3/ui/mp_lobby.h"
-#include "civ3/ui/text_spill.h"
 
 #include <algorithm>
 #include <cstring>
@@ -96,33 +95,23 @@ template <size_t N> void append(FixedString<N>& to, const char* text) { to.appen
 
 bool empty(const char* text) { return text[0] == 0; }
 
-// A name copied into the nick as the original's strcpy: a longer one (the
-// Net Name reads up to 0xff bytes) runs on into the lobby's numbers after
-// it, as their bytes, as far as its last padding; past that are the Direct
-// IP button's sprites, whose vtables and pointers no text can make, so the
-// game ends there.
-void set_nick(civ3::MpLobby* self, std::string_view name) {
-	civ3::ui::TextSpill spill(name);
-	spill.into(self->nick).into(self->selected).into(self->hovered).into(self->chat_first).into(self->chat_last);
-	spill.into(self->chat_scrolled).into(self->games_scrolled).into(self->games_count).into(self->tip_shown);
-	spill.into(self->refreshed_at).into(self->sort_column).into(self->result).into(self->gamespy_tried);
-	// pad_141812 (1 byte at 0x141812) and pad_141816 (2 bytes at 0x141816):
-	// nothing reads them, so their bytes are passed over.
-	spill.into(self->refreshing).skip(sizeof(civ3::MpLobby::pad_141812)).into(self->ascending).into(self->password);
-	spill.into(self->chat_overflowed).skip(sizeof(civ3::MpLobby::pad_141816));
-	spill.end("MpLobby::pad_141816");
-}
+// A name copied into the nick: the nick popups' (0x16 characters at most)
+// or the Net Name, which read_net_name cuts to fit.
+void set_nick(civ3::MpLobby* self, std::string_view name) { self->nick.assign(name); }
 
 } // namespace
 
 void mp_session_address_copy(std::string_view text) {
-	civ3::mp_setup::MpSetup* setup = &civ3::mp_setup::the_mp_setup();
-	civ3::ui::TextSpill spill(text);
-	spill.into(setup->session_address).into(setup->difficulty).into(setup->turn_limit).into(setup->victory_points);
-	spill.into(setup->time_limit).into(setup->ai_patrol).into(setup->version_major).into(setup->version_minor);
-	// pad1 (0x359, 3 bytes): nothing reads it.
-	spill.into(setup->version_letter).skip(sizeof(civ3::mp_setup::MpSetup::pad1));
-	spill.end("MpSetup::pad1");
+	civ3::mp_setup::the_mp_setup().session_address.assign_truncated(text);
+}
+
+char* read_net_name(const char* fallback) {
+	char* const line = prefs::read_string(::civ3::source_literals::str_net_name.ptr(), fallback, 0);
+	constexpr size_t most = decltype(civ3::MpLobby::nick)::capacity - 1;
+	// The reader's result and its buffer, which the callers read either of.
+	for (char* name : {line, civ3::prefs_value()})
+		if (std::strlen(name) > most) name[most] = 0;
+	return line;
 }
 
 namespace {
@@ -458,7 +447,7 @@ void civ3::MpLobby::connect_gamespy() {
 	default_nick[0] = 0;
 	ui::append(nick_default, civ3::labels::get(labels::player_word));
 	// The nick from the reader's buffer (0x0047eeea), not its result.
-	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(nick_default), 0);
+	ui::read_net_name(static_cast<const char*>(nick_default));
 	char* const nick = self->nick.ptr();
 	nick[0] = 0;
 	ui::set_nick(self, cstr::view((civ3::prefs_value())));
@@ -508,8 +497,7 @@ int32_t civ3::MpLobby::run_screen() {
 	MpLobby* self = this;
 	self->load_art();
 	self->setup();
-	char* const net_name =
-	    prefs::read_string(::civ3::source_literals::str_net_name.ptr(), ::civ3::source_literals::str_none.ptr(), 0);
+	char* const net_name = ui::read_net_name(::civ3::source_literals::str_none.ptr());
 	ui::set_nick(self, cstr::view(net_name));
 	if (!self->gamespy_tried) {
 		self->connect_gamespy();
@@ -653,12 +641,14 @@ void civ3::MpLobby::host_game() {
 	player[0] = 0;
 	fallback[0] = 0;
 	fallback.append(cstr::view((civ3::labels::get(labels::player_word))));
-	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(fallback.ptr()), 0);
+	ui::read_net_name(static_cast<const char*>(fallback.ptr()));
 	player.assign(cstr::view((civ3::prefs_value())));
 	session.assign(player.view());
 	civ3::temp_str()[0] = 0;
 	ui::append(civ3::temp_str(), civ3::labels::get(labels::s_game));
-	session.append(civ3::temp_str().view());
+	// Cut to the name's buffer, which a long labels.txt label runs the
+	// original's on past.
+	session.append_truncated(civ3::temp_str().view());
 	ui::mp_session_address_copy(session.view());
 	ui::mp_session_describe();
 	ui::mp_lobby_hosting() = 1;
@@ -739,7 +729,7 @@ void civ3::MpLobby::join_game() {
 	player[0] = 0;
 	fallback[0] = 0;
 	fallback.append(cstr::view((civ3::labels::get(labels::player_word))));
-	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(fallback.ptr()), 0);
+	ui::read_net_name(static_cast<const char*>(fallback.ptr()));
 	player.assign(cstr::view((civ3::prefs_value())));
 	ui::mp_session_address_copy(game->name.view());
 	if (self->location == 0) {
@@ -944,7 +934,7 @@ void civ3::MpLobby::on_button(int32_t id) {
 	fallback[0] = 0;
 	player[0] = 0;
 	fallback.append(cstr::view((civ3::labels::get(labels::player_word))));
-	prefs::read_string(::civ3::source_literals::str_net_name.ptr(), static_cast<const char*>(fallback.ptr()), 0);
+	ui::read_net_name(static_cast<const char*>(fallback.ptr()));
 	player.assign(cstr::view((civ3::prefs_value())));
 	if (civ3::the_mp_joining().connect_direct(static_cast<const char*>(player.ptr()), static_cast<const char*>(snippet_state::entered_text()[0].ptr()))) {
 		self->result = 2;

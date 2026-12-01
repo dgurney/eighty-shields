@@ -265,11 +265,18 @@ void mp_session_game_destroy();
 int32_t mp_lobby_static_initialize();
 void mp_lobby_static_destroy();
 
-// A name copied into the session address as the original's strcpy: a longer
-// one runs on into the setup's fields after it (the difficulty, the limits,
-// the version), as their bytes; past the setup's padding there the game
-// ends, as nothing names what follows.
+// A name copied into the session address, cut to it. The original's strcpy
+// runs a longer one on into the setup's fields after it (the difficulty,
+// the limits, the version); only a hand-edited Net Name or labels.txt makes
+// one that long.
 void mp_session_address_copy(std::string_view text);
+
+// conquests.ini's Net Name, read as prefs::read_string reads it (`fallback`
+// where the file has none), cut to the 31 bytes the lobby's nick holds in
+// both the read's result and prefs_value. The game's own nick popups take at most 0x16
+// characters, but the file can give up to 0xff, which the original copies
+// on past the nick and the frames' buffers it builds names in.
+char* read_net_name(const char* fallback);
 
 } // namespace ui
 } // namespace civ3

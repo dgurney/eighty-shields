@@ -58,7 +58,6 @@ CIV3_STRING(str_the, "THE ");
 } // namespace
 
 #include "civ3/ui/civilopedia.h"
-#include "civ3/ui/text_spill.h"
 #include "civ3/raw.h"
 
 #include <cstring>
@@ -186,25 +185,13 @@ void civ3::Civilopedia::clear() {
 	self->count = 0;
 }
 
-// The qsort order of the entries (Civilopedia::read's): by their names as
-// sorting_name makes them, then by their keys raised. The two texts are
-// made where the original's frame has them, 0x48 bytes each.
-void civ3::CivilopediaEntry::copy_text(FixedString<0x40>& field, std::string_view text) {
-	CivilopediaEntry* e = this;
-	ui::TextSpill spill(text);
-	FixedString<0x40>* const texts[] = {&e->name, &e->key, &e->small_picture, &e->large_picture};
-	uint32_t k = 0;
-	while (texts[k] != &field) ++k;
-	for (; k < std::size(texts); ++k) spill.into(*texts[k]);
-	spill.into(e->shown_more);
-	// pad0 (0x105, 3 bytes): nothing reads it.
-	spill.skip(sizeof(CivilopediaEntry::pad0));
-	spill.into(e->place).into(e->kind).into(e->record);
-	spill.end("CivilopediaEntry::record");
-}
+void civ3::CivilopediaEntry::copy_text(FixedString<0x40>& field, std::string_view text) { field.assign_truncated(text); }
 
 namespace civ3::ui {
 
+// The qsort order of the entries (Civilopedia::read's): by their names as
+// sorting_name makes them, then by their keys raised. The two texts are
+// made where the original's frame has them, 0x48 bytes each.
 int32_t civilopedia_compare(const void* a, const void* b) {
 
 	civ3::FixedString<0x48> second{};
@@ -653,7 +640,7 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 		// Its icons' two lines (#ICON_<key> of the icons' file), none for
 		// buildings or for a line of '#'.
 		const auto icon = [&](civ3::FixedString<0x40>& to, const char* from) {
-			// Copied whole and cut, as the entry's texts are.
+			// Copied and cut, as the entry's texts are.
 			if (from && static_cast<uint8_t>(from[0]) != '#') e->copy_text(to, cstr::view(from));
 			else to[0] = 0;
 			to[0x3f] = 0;

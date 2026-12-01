@@ -584,9 +584,13 @@ void civ3::MpObject::open_pending_diplomacy() {
 
 void civ3::MpObject::check_draws(int32_t step, int32_t draw, int32_t player) {
 	MpObject* self = this;
-	civ3::FixedString<0x104> path{};
 	// The path of the save sits 0x4e78 below the entry esp and the popups
 	// 0x26c0 and 0x4d74 below it (0x0046f02e's frame), the calls under them.
+	// Its 0x104 bytes and 0x12 more: the current folder (0x103 characters
+	// at most), '\' and "Saves\resynch.sav" pass the 0x104 bytes where the
+	// folder is over about 0xee characters, and the original writes the rest
+	// over the popup above, before the popup is made.
+	civ3::FixedString<0x104 + 0x12> path{};
 	if (!mp_player::id_of(player)) return;
 	const int32_t at = step % 100;
 	const auto draw_of = [&](int32_t k) -> auto& { return self->draws[at * 9 + k]; };

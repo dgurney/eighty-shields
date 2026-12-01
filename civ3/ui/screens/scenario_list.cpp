@@ -91,7 +91,10 @@ std::string text(const int8_t* a) { return text(reinterpret_cast<const char*>(a)
 
 // strcpy into the screen's path (0x104 bytes): the originals' longer paths
 // (a folder of up to 0x103 bytes and a file name) run on into the labels
-// after it, so the spill is written into them in turn.
+// after it, so the spill is written into them in turn. The paths the screen
+// makes are 286 bytes at most (an install folder of 16 characters,
+// "Scenarios\\" and a listed name of up to 259), far short of the labels'
+// end.
 void put_path(ScenarioScreen* screen, std::string_view s) {
 	std::string text(s.substr(0, s.find('\0')));
 	text += '\0';

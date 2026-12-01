@@ -426,7 +426,12 @@ void civ3::HighScoreList::insert(HighScore* from) {
 	HighScore* node = static_cast<HighScore*>(crt::operator_new(uint32_t{sizeof(HighScore)}));
 	if (node) {
 		new (node) HighScore;
-		node->name.assign(from->name.view());
+		// strcpy of the name. One of 0x100 bytes without a NUL, from an edited
+		// file's name of 0x100 bytes or more (read_scores), runs the
+		// original's on into the numbers after it to their first zero byte,
+		// and the copies below write them again: the whole field stays.
+		if (from->name.view().size() < from->name.capacity) node->name.assign(from->name.view());
+		else node->name = from->name;
 		node->race = from->race;
 		node->victory = from->victory;
 		node->score = from->score;
@@ -659,7 +664,9 @@ namespace crt = civ3::crt;
 // up to the first that does not convert or the stream's end; what is not
 // read keeps what it held.
 // The scores' writer puts a leader's name of at most 0x27 bytes, so a word
-// that does not fit the name's 0x104 bytes is no file the game wrote.
+// that does not fit the name's 0x104 bytes is no file the game wrote: the
+// original reads the rest on over its frame, and the rewrite keeps the
+// word's first 0x103 bytes and reads the rest of it without keeping it.
 void read_score(uint32_t depth, civ3::CrtFile* f, civ3::FixedString<0x104>& name, std::initializer_list<int32_t*> targets) {
 	namespace scan = crt::scan;
 	scan::Stream in{depth, f};
@@ -671,8 +678,7 @@ void read_score(uint32_t depth, civ3::CrtFile* f, civ3::FixedString<0x104>& name
 	} unlock{depth, f};
 	uint32_t at = 0;
 	const scan::Read word = scan::word(in, [&](uint8_t b) {
-		if (at + 1 >= name.capacity) platform::fatal("a high score's name past 0x103 bytes");
-		name[at++] = static_cast<char>(b);
+		if (at + 1 < name.capacity) name[at++] = static_cast<char>(b);
 	});
 	if (!word.converted) return;
 	name[at] = 0;

@@ -110,11 +110,12 @@ struct CivilopediaEntry {
 	// wrapped in 0x5a pixels (5), centred in them (6), or centred under it;
 	// styles 3, 4 and 6 cut a name too wide and end it with "...".
 	void draw_link(int32_t x, int32_t y, int32_t style);
-	// The original's strcpy of `text` into one of the entry's four texts (name,
-	// key, small_picture, large_picture): a longer one runs on into the texts
-	// after it and then the entry's numbers, as their bytes, as far as `record`;
-	// past that are its pointers, whose original 4-byte addresses the host's
-	// cannot hold, so the game ends there.
+	// `text` copied into one of the entry's four texts (name, key,
+	// small_picture, large_picture), cut to it. The original's strcpy runs a
+	// text of 0x40 bytes or more on into the texts after it and the entry's
+	// numbers (its kind and record among them), and from 0x110 bytes into its
+	// pointers; only hand-edited text files hold texts that long. The callers
+	// then cut each at 0x3f, as the original does.
 	void copy_text(FixedString<0x40>& field, std::string_view text);
 };
 

@@ -65,11 +65,15 @@ void civ3::DiplomacyForm::param_offers(uint32_t index, TripleList* list, uint8_t
 	civ3::FixedString<0x100> text{};
 	// deal_item_text appends without a bound, as the original's does, so each
 	// item is made in room enough for one item's labels and names past the
-	// text's 0x100 bytes, and the text taken from it at once: a text past
-	// 0x100 bytes ends the game there.
+	// text's 0x100 bytes, and the text taken from it at once, cut to the
+	// text: the original's runs on over its frame, which only long labels.txt
+	// texts make. Once the text is full nothing after changes it, so no more
+	// is made.
 	civ3::FixedString<0x800> room{};
-	const auto take = [&]() { text.assign(room.view()); };
+	const auto take = [&]() { text.assign_truncated(room.view()); };
+	const auto full = [&]() { return text.size() + 1 == text.capacity; };
 	const auto append = [&](const char* s) {
+		if (full()) return;
 		room.append(cstr::view(s));
 		take();
 	};
@@ -82,7 +86,7 @@ void civ3::DiplomacyForm::param_offers(uint32_t index, TripleList* list, uint8_t
 			if (peace(n)) --count;
 	count = std::min(count, 6);
 	int32_t shown = 0;
-	for (TripleNode* n{list->head}; n; n = static_cast<TripleNode*>(n->next)) {
+	for (TripleNode* n{list->head}; n && !full(); n = static_cast<TripleNode*>(n->next)) {
 		if (!peace(n)) {
 			self->deal_item_text(static_cast<char*>(room.ptr()), n->item[0], n->item[1], n->item[2]);
 			take();

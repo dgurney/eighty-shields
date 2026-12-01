@@ -892,18 +892,23 @@ void DomesticAdvisor::draw_cities() {
 	civ3::FixedString<0x104> line{};
 	CityOrder order_storage{};
 	CityOrder* order = &order_storage;
-	const auto put_line = [&](const std::string& s) { line.assign(s); };
+	// Each line cut to the buffer, which long labels.txt texts run the
+	// original's on past.
+	const auto put_line = [&](const std::string& s) {
+		line.assign_truncated(s);
+		return static_cast<int32_t>(line.size());
+	};
 	const auto line_at = [&](const std::string& s, DrawingFont* f, int32_t x, int32_t y) {
-		put_line(s);
-		surface->Surface::draw_text_at(f, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
+		const int32_t n = put_line(s);
+		surface->Surface::draw_text_at(f, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), n);
 	};
 	const auto line_right = [&](const std::string& s, int32_t x, int32_t y) {
-		put_line(s);
-		surface->Surface::draw_text_right_width_with_font(static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, static_cast<int32_t>(s.size()));
+		const int32_t n = put_line(s);
+		surface->Surface::draw_text_right_width_with_font(static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, n);
 	};
 	const auto line_centered = [&](const std::string& s, int32_t x, int32_t y) {
-		put_line(s);
-		surface->Surface::draw_text_centered_at_with_font(static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
+		const int32_t n = put_line(s);
+		surface->Surface::draw_text_centered_at_with_font(static_cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), n);
 	};
 	DomesticAdvisor* advisor = static_cast<DomesticAdvisor*>(self);
 	const auto label = [&](uint32_t index) { return std::string(advisor->labels[static_cast<int32_t>(index)].view()); };

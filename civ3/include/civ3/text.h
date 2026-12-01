@@ -5,6 +5,7 @@
 #include "civ3/classes.h"
 #include "platform/log.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -42,6 +43,12 @@ template <size_t N> struct FixedString {
 	void assign(std::string_view s) { place(0, s); }
 	// strcat.
 	void append(std::string_view s) { place(size(), s); }
+	// strcpy and strcat cut to the field: as much of the text as fits before
+	// the last byte, and a NUL. For the copies where the original's runs past
+	// the field only on hand-edited input, and the rewrite keeps the start of
+	// the text instead of ending the game.
+	void assign_truncated(std::string_view s) { place_truncated(0, s); }
+	void append_truncated(std::string_view s) { place_truncated(size(), s); }
 	// strncpy: at most n bytes, the rest of the n NUL; no NUL when s fills them.
 	void assign_n(std::string_view s, size_t n) {
 		fits(n);
@@ -72,6 +79,12 @@ private:
 	void place(size_t at, std::string_view s) {
 		s = s.substr(0, s.find('\0'));
 		fits(at + s.size() + 1);
+		if (!s.empty()) std::memmove(chars + at, s.data(), s.size());
+		chars[at + s.size()] = 0;
+	}
+	void place_truncated(size_t at, std::string_view s) {
+		at = std::min(at, N - 1);
+		s = s.substr(0, std::min(s.find('\0'), N - 1 - at));
 		if (!s.empty()) std::memmove(chars + at, s.data(), s.size());
 		chars[at + s.size()] = 0;
 	}

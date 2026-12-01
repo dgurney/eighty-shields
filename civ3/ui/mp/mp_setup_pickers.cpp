@@ -319,10 +319,12 @@ uint8_t civ3::MpSession::load_scenario(const char* path) {
 		else static_cast<civ3::net::MpSession*>(self)->send_scenario_file(static_cast<int32_t>(k));
 	}
 	char* const label = civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((labels::scenario) / 4)]);
+	// Cut to the line, which a long label or file name runs the original's
+	// on past.
 	civ3::FixedString<260> line{};
-	line.assign(cstr::view(label));
-	line.append(cstr::view((::civ3::source_literals::str_colon_space.ptr())));
-	line.append(civ3::the_scenario().file.view());
+	line.assign_truncated(cstr::view(label));
+	line.append_truncated(cstr::view((::civ3::source_literals::str_colon_space.ptr())));
+	line.append_truncated(civ3::the_scenario().file.view());
 	static_cast<civ3::net::MpSession*>(self)->add_line(static_cast<const char*>(line.ptr()), 0);
 	return 1;
 }

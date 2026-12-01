@@ -547,6 +547,16 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.check("high_scores_write", "0x00540710", "spaced_leader", Record()
 	        .add("file", written.bytes.substr(written.bytes.find('\n') + 1, written.bytes.find(' ', written.bytes.find('\n')) - written.bytes.find('\n') - 1)));
 	h.check("high_scores_read", "0x00540820", "underscores", Record().add("count", n).add("names", names));
+	// An edited file's name of 300 bytes: its first 0x103 kept, the rest of
+	// the word read past, and the numbers after it read.
+	h.require(write_file(path, std::string(300, 'A') + " 2 1200 3 1 1\r\n"), "The high scores can be written");
+	hall.get()->read_scores();
+	HighScore* const first = hall->scores.first;
+	h.check("high_scores_read", "0x00540820", "long_name", Record()
+	        .add("name_length", static_cast<int32_t>(first->name.view().size()))
+	        .add("race", first->race)
+	        .add("score", first->score)
+	        .add("next", first->next != nullptr));
 }
 
 CIV3_RULE_TEST("files", "high_scores_read", "0x00540820", test_high_scores);
@@ -673,6 +683,29 @@ h.load_save("saves/rome_multiplayer.SAV");
 }
 
 CIV3_RULE_TEST("files", "scenario_find_folder", "0x00597fe0", test_find_folder);
+
+// A file looked for in a scenario's folder too long for the resolver's
+// `found` with the file's name (0x00598580): nothing found there, as Windows
+// finds no path that long, the scenario's fields after `found` left as they
+// were, and the file found in the game's folder.
+void test_resolve_long_folder(Harness& h) {
+h.load_save("saves/rome_multiplayer.SAV");
+	Scenario* s = &the_scenario();
+	const std::string path(s->path.view());
+	const std::string folder = R"(C:\Civ3\Conquests\Scenarios\)" + std::string(220, 'x') + "\\";
+	s->path.assign_padded(folder);
+	const auto sections = std::to_array(s->sections_loaded);
+	const int32_t citizen = s->default_citizen, buildings = s->building_count;
+	const ScratchString name(R"(Art\Units\Palettes\ntp00.pcx)");
+	const std::string found(s->resolve(name.ptr(), false));
+	h.check("scenario_resolve", "0x00598580", "folder_too_long", Record()
+	        .add("found", found)
+	        .add("sections_kept", std::to_array(s->sections_loaded) == sections)
+	        .add("counts_kept", s->default_citizen == citizen && s->building_count == buildings));
+	s->path.assign_padded(path);
+}
+
+CIV3_RULE_TEST("files", "scenario_resolve", "0x00598580", test_resolve_long_folder);
 
 // The game's exit removes the scenario's two temporary files (0x0059a240).
 void test_remove_temp_files(Harness& h) {

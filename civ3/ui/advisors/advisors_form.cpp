@@ -234,7 +234,9 @@ bool civ3::AdvisorsForm::hover_tabs(int32_t x, int32_t y) {
 		tip.append(" ").append(word).append(":  ").append(name);
 	else
 		tip.append(name).append(" ").append(word);
-	text.assign(tip);
+	// Cut to the buffer, which long labels.txt names run the original's on
+	// past.
+	text.assign_truncated(tip);
 	surface->Surface::set_font(civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	const uint32_t width = surface->Surface::text_width(text.ptr());
 	civ3::FixedString<0x104>& stored_tip = self->tip;

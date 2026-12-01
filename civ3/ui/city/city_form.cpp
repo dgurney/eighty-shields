@@ -1083,8 +1083,9 @@ void civ3::CityForm::load_art() {
 				const auto& [at, sign] = signs[k];
 				region(10 + k, at[2] + 0xf, at[1], sign->width, sign->height);
 			}
-			// The last line, kept anew.
-			line_copy.assign(cstr::view((line())));
+			// The last line, kept anew, cut to the frame's buffer, which a
+			// longer labels.txt line runs the original's on past.
+			line_copy.assign_truncated(cstr::view((line())));
 			if (char* const old = self->line_copy) {
 				crt::operator_delete(old);
 				self->line_copy = nullptr;

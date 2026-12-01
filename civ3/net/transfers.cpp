@@ -234,10 +234,11 @@ void civ3::MpSession::receive_scenario_file(const uint8_t* data, uint32_t size, 
 			s->rules_file[0] = 0;
 	}
 	net::load_scenario(net::scenario_temp(), path, {~0u, ~0u, ~0u, ~0u, ~0u});
-	// "Scenario: <its file>".
-	line.assign((net::label(labels::scenario)));
-	line.append((::civ3::source_literals::str_colon_space.ptr()));
-	line.append(the_scenario().file.view());
+	// "Scenario: <its file>", cut to the line: a file name of over about
+	// 0xf8 characters runs the original's on over its frame.
+	line.assign_truncated(net::label(labels::scenario));
+	line.append_truncated(::civ3::source_literals::str_colon_space.ptr());
+	line.append_truncated(the_scenario().file.view());
 	self->add_line(line.ptr(), 0u);
 	self->sends_scenario = 1;
 	self->from_save = 0;

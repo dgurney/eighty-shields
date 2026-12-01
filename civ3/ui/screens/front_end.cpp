@@ -1052,12 +1052,14 @@ int32_t game_start(uint8_t quick) {
 					player_name[0] = 0;
 					fallback[0] = 0;
 					fallback.assign(cstr::view((label(0x5c))));
-					civ3::prefs::read_string(::civ3::source_literals::str_net_name.ptr(), fallback.ptr(), 0);
+					civ3::ui::read_net_name(fallback.ptr());
 					player_name.assign(cstr::view((civ3::prefs_value())));
 					game_name.assign(player_name.view());
 					civ3::temp_str()[0] = 0;
 					civ3::temp_str().assign(cstr::view((label(0x94))));
-					game_name.append(civ3::temp_str().view());
+					// Cut to the name's buffer, which a long labels.txt label runs
+					// the original's on past.
+					game_name.append_truncated(civ3::temp_str().view());
 					// The original's strcpy from a buffer of 0x104 into a field of 0x100.
 					civ3::ui::mp_session_address_copy(game_name.view());
 					clear_player_records();

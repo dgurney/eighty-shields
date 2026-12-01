@@ -134,7 +134,7 @@ civ3::CivilopediaSection::CivilopediaSection(int32_t number, uint32_t kinds, con
 	// The original leaves this unset on the heap, and its first choice
 	// reads it; initialize to -1.
 	self->chosen = -1;
-	// Its name and key copied whole, then cut to their fields.
+	// Its name and key copied, then cut to their fields.
 	e->copy_text(e->name, cstr::view(name));
 	e->name[0x3f] = 0;
 	e->copy_text(e->key, cstr::view(::source_literals::civilopedia_section_keys.get()[number]));

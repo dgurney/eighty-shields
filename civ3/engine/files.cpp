@@ -24,8 +24,10 @@
 #include "civ3/text.h"
 #include "platform/file.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <functional>
 
 namespace {
 
@@ -47,16 +49,35 @@ enum class SearchString : uint32_t { last = 0x000, folder = 0x100, buffer = 0x20
 
 char* search_string(SearchString at) { return reinterpret_cast<char*>(civ3::raw_bytes(&search_strings())) + static_cast<uint32_t>(at); }
 
+bool in_strings(const char* s) {
+	const std::less<const char*> before;
+	return !before(s, search_string(SearchString::last)) && before(s, search_string(SearchString::strings_end));
+}
+
+// A string's length: to its NUL, and for one in the search strings at most
+// to their end, where the rewrite's copies stop.
+size_t search_length(const char* s) {
+	if (!in_strings(s)) return std::strlen(s);
+	return strnlen(s, static_cast<size_t>(search_string(SearchString::strings_end) - s));
+}
+
 // strcat as the compiler inlines it, onto the string at `to` in the search
 // strings: the source's length, then the copy, forwards, of it and its NUL,
 // which run on through the strings after `to`'s. Past the last the original
-// writes on into memory at 0x00ccc8f0 that nothing reads.
-void search_append(char* to, const char* text) {
+// writes on into memory at 0x00ccc8f0 that nothing reads; the rewrite stops
+// at their end and answers false, as it does where the source already runs
+// to it. A path that long is over 0x100 bytes from the base folder's start
+// and 0x200 from the buffer's, past the 259 characters Windows' file calls
+// take, so the original's lookup along it finds nothing either.
+bool search_append(char* to, const char* text) {
 	char* const end = search_string(SearchString::strings_end);
-	const size_t n = std::strlen(text) + 1;
-	char* const at = to + std::strlen(to);
-	if (n > static_cast<size_t>(end - at)) platform::fatal("a search path of %zu bytes past its strings", n);
-	civ3::copy_forward(reinterpret_cast<uint8_t*>(at), reinterpret_cast<const uint8_t*>(text), static_cast<uint32_t>(n));
+	const size_t length = search_length(text);
+	const bool ended = !in_strings(text) || text + length < end;
+	const size_t n = length + (ended ? 1 : 0);
+	char* const at = to + search_length(to);
+	const size_t room = static_cast<size_t>(end - at);
+	civ3::copy_forward(reinterpret_cast<uint8_t*>(at), reinterpret_cast<const uint8_t*>(text), static_cast<uint32_t>(std::min(n, room)));
+	return ended && n <= room;
 }
 
 using civ3::FixedString;
@@ -222,14 +243,14 @@ char* civ3::engine::search_path_find(const char* name) {
 	const char* const filename = name;
 	if (filename[1] == ':') {
 		buffer[0] = 0;
-		search_append(buffer, filename);
-		return exists(found) ? found : static_cast<char*>(nullptr);
+		const bool fits = search_append(buffer, filename);
+		return fits && exists(found) ? found : static_cast<char*>(nullptr);
 	}
 	const auto found_in = [&](const char* directory) {
 		buffer[0] = 0;
-		search_append(buffer, directory);
-		search_append(buffer, filename);
-		return exists(found);
+		const bool fits = search_append(buffer, directory);
+		const bool name_fits = search_append(buffer, filename);
+		return fits && name_fits && exists(found);
 	};
 	const char* const folder = search_string(SearchString::folder);
 	const char* const last = search_string(SearchString::last);
@@ -297,10 +318,11 @@ bool civ3::TextReader::open(const char* name, const char* key) {
 		CrtFile* const stream = engine::search_path_fopen(own_name.ptr(), ::source_literals::str_rt.ptr());
 		reader->stream = stream;
 		if (!stream) return true;
-		// Where it was found, which with a folder and a name of over 0x103
-		// characters together would run on past `path` over the reader's
-		// pointers, whose host values no text reproduces.
-		reader->path.assign(search_string(SearchString::buffer));
+		// Where it was found, cut to `path`: the original's strcpy of a folder
+		// and a name of over 0x103 characters together runs on over the
+		// reader's pointers, but Windows opens no file by a path that long,
+		// so only the rewrite's platform reaches it. Nothing reads `path`.
+		reader->path.assign_truncated(search_string(SearchString::buffer));
 	}
 	if (!key) return false;
 

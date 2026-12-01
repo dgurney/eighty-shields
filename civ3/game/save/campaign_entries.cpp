@@ -53,7 +53,9 @@ enum class EntryText : uint32_t { name = 0, civilization_name = 8, difficulty_na
 // The assignment strcpys each name. A name that fills its 0x104 bytes
 // without a NUL, as only an edited record file holds, copies on byte by
 // byte from the source's members after it into the destination's, to the
-// first NUL; past the entry it would reach the heap beside it.
+// first NUL: the bytes the members' own copies write after it. The
+// original's goes on past the entry into the heap beside it; the rewrite's
+// stops at the entry's end, the last name then the source's, without a NUL.
 void copy_name(CampaignEntry* dst, CampaignEntry* src, EntryText first) {
 	using Members = std::array<std::pair<uint8_t*, size_t>, 10>;
 	const auto members = [](CampaignEntry* e) {
@@ -69,7 +71,6 @@ void copy_name(CampaignEntry* dst, CampaignEntry* src, EntryText first) {
 			to[k].first[i] = b;
 			if (!b) return;
 		}
-	platform::fatal("a campaign entry's name past the entry");
 }
 
 void assign(CampaignEntry* dst, CampaignEntry* src) {
