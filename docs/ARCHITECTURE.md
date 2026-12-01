@@ -443,30 +443,46 @@ is back at one of these points.
   where the settings leave its size to decide, and is recorded in
   `CIV3R_CONTROL_LOG` like any other step.
 
-## Remembered enemy scans
+## Remembered path-search work
 
-The path search (`trade_net::set_unit_path` at `0x00580540`) prices every
+The path search (`TradeNet::set_unit_path` at `0x00580540`) prices every
 step with `movement_cost` (`0x0057f360`), which asks
-`players::find_enemy_near` (`0x00449810`) about the step's destination: up
-to 48 tiles each time, and the same tiles again for every step into them
-(#63). While it explores, the search installs a host-side memo
-(`civ3/include/civ3/game/enemy_scan.h`, `players::EnemyScanMemo::Scope`):
+`Player::find_enemy_near` (`0x00449810`) about the step's destination (up
+to 48 tiles each time) and recomputes per-unit, per-player, and per-tile
+answers for every incoming and outgoing step (#63, #495). While it
+explores, the search installs host-side memos (`civ3/include/civ3/game/enemy_scan.h`,
+`players::EnemyScanMemo::Scope`, and `PathTileMemo` / `SearchContext` /
+`FrontierIndex` in `civ3/game/map/path_search.cpp`):
 
-- A centre scanned before in the search returns its remembered word and
-  `found`; a new one walks its neighbours in the original's order, each
-  tile's landmass and verdict (whether its enemy counts) asked once per
-  search.
-- It rests on a proof, recorded on the memo, that nothing between the
-  guard's start and end writes what a scan reads or draws a random number.
+- **Enemy scans:** a centre scanned before in the search returns its
+  remembered word and `found`; a new one checks lazy 8×8 tile-block
+  summaries once the search widens (skipping the 48-neighbour walk whenever
+  no surrounding block holds a qualifying enemy on the centre's landmass)
+  and otherwise walks its neighbours in the original's order, each tile's
+  landmass and verdict asked once per search.
+- **Per-search and per-tile path state:** unit and player invariants
+  (abilities, class, attack/defence, max moves, moves left, tech/wonder
+  flags, terrain masks) are read once per search; per-tile queries (holder,
+  defenders, terrain, water, city, camp, territory, rivers, roads,
+  railroads, barricades, movement cost, enemy scan, and AI defence/crowd
+  terms) are remembered once per tile through `Tile`'s virtual methods.
+  When `can_pass_between` runs with `transport == false`, land-to-water
+  steps fail directly without invoking the read-only `select_transport`.
+- **Frontier index:** a host-side bucket-tail index speeds up insertion
+  into the sorted frontier linked list while producing the exact same
+  list, extraction order, and `kept_steps` / `kept_frontier` bytes.
+- It rests on a proof, recorded on the memos, that nothing between the
+  guard's start and end writes what they read or draws a random number.
   The guard ends before the unit's path is written, and a scan under another
-  player, flags, or reach starts the memo afresh.
-- Every scan still happens, in order, with the same results, so this is not
-  a departure; only the work of answering it is shared.
-- In real time the memo is trusted. In deterministic mode every remembered
-  scan is also made in full and the two are compared (trapping on any
-  difference), so all sessions check it. `CIV3R_SCAN_MEMO=off` disables the
-  memo, `=check` checks it in real time, and `=on` trusts it in
-  deterministic mode (for `tools/tests/bench.sh`).
+  player, flags, or reach starts the enemy memo afresh.
+- Every step and scan still happens, in order, with the same results, so
+  this is not a departure; only the work of answering it is shared.
+- In real time the memos are trusted. In deterministic mode every
+  remembered enemy scan, step cost, per-tile `set_unit_path` value, and
+  frontier insertion point is also computed in full and compared (trapping
+  on any difference), so all sessions check them. `CIV3R_SCAN_MEMO=off`
+  disables the memos, `=check` checks them in real time, and `=on` trusts
+  them in deterministic mode (for `tools/tests/bench.sh`).
 
 ## Display and presentation
 

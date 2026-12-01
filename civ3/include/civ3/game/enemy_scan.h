@@ -9,6 +9,13 @@
 
 namespace civ3::players {
 
+// How the path search's memos run (CIV3R_SCAN_MEMO=off|check|on): off runs the
+// full computations directly, check runs both and traps on any disagreement
+// (default in deterministic mode), and on trusts the memos (default in real
+// time).
+enum class MemoMode : uint8_t { off, check, on };
+MemoMode scan_memo_mode();
+
 // What the scans of one path search have learnt, by tile index: host state,
 // never part of the game, hashed or saved. Each entry is valid only under
 // the generation it was written in, so a new search starts in O(1).
