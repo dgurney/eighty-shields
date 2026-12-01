@@ -77,7 +77,7 @@ bug.
 | [A civilopedia text past its entry's numbers](#a-civilopedia-text-past-its-entrys-numbers) | A civilopedia text of 0x110 bytes or more from an edited text file | The game ends | The run, where the original goes on with the entry's pointers overwritten |
 | [A renamed leader past its frame](#a-renamed-leader-past-its-frame) | A network player's name of 0x102 or 0x103 bytes that another machine's player has | A buffer that holds the name and "_1" | Nothing the game keeps |
 | [The map renderer's terrain names past the nine](#the-map-renderers-terrain-names-past-the-nine) | Every map renderer's construction | The nine names and the seven sprites' flags | The low byte of seven sprites' vtable words, which nothing reads |
-| [A loaded network game's eighth slot](#a-loaded-network-games-eighth-slot) | A network game loaded in the set-up, its eighth player an AI's or another machine's | The game ends | The run, where the original goes on until the mouse moves over the chat field |
+| [A loaded network game's eighth slot](#a-loaded-network-games-eighth-slot) | A network game loaded in the set-up, its eighth player an AI's or another machine's | Each slot's kind in its own picker | The original's crash at the chat field's next mouse move |
 
 ## Adding a case
 
@@ -1449,7 +1449,9 @@ zero for the two address bytes, as it does for an entry with no text.
 - **Original:** shows each slot's kind in the next slot's picker, so the last select runs
   on the chat field past the slots: it writes the kind (2 or 4) into the field's mouse-move
   sound, `event_hooks[2]`, then finds the messages' bar's up arrow's `input_callbacks[3]`
-  none and returns. The field's next mouse move plays a sound at that address and fails.
-- **Rewrite:** ends the game at the write.
-- **Differs:** the run between the write and the original's failure. An open eighth slot
-  writes no sound, which the rewrite does too.
+  none and returns. The field's next mouse move plays a sound at that address and crashes.
+- **Rewrite:** shows each slot's kind in its own picker.
+- **Differs:** only the crash. `fill_players` chooses every slot's picker again from its
+  record before the choice returns, and nothing reads the pickers in between. Where the
+  eighth slot is open, the original writes 0 over the field's sound, which is 0 already
+  (`window_hook_defaults` gives windows no mouse-move sound), so nothing differs there.
