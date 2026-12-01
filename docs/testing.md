@@ -14,6 +14,14 @@ compare a native build against the old guest-machine oracle, check out
 `recompiler-final` in a separate directory, build it there, and pass
 `--oracle=<oracle-build>` to `golden check` or `golden mp check`.
 
+The network checks run with `ctest --test-dir build -R '^net(_rust)?$'`.
+They cover the Rust packet codec, peer roles, LAN discovery, and the
+game-facing C++ API over loopback. Sanitizer builds also instrument the Rust transport and its
+standard library, except with Apple's clang, whose AddressSanitizer runtime rejects
+objects from other compilers: there only the C++ side of the bridge is instrumented. Install the sanitizer toolchain once with
+`rustup toolchain install nightly --profile minimal --component rust-src`.
+A compatible installed nightly can be selected with `CIV3_RUST_SANITIZER_TOOLCHAIN`.
+
 ## The gate
 
 ```sh
@@ -128,7 +136,7 @@ Pass `-DCIV3_SANITIZER=<mode>` to CMake in a separate warm build directory (at
 | Mode | Flags and scope | Notes |
 |---|---|---|
 | `none` (default) | Uninstrumented | Regular GCC and Clang builds |
-| `address-undefined` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` | Works with GCC and Clang; `CIV3_GAME_FLAGS` keeps `-fwrapv` and adds `-fno-sanitize-signed-integer-overflow` because game arithmetic relies on two's-complement wrap. Third-party `enet` narrows out `null,object-size,shift-base,pointer-overflow` (`protocol.c:627, 631, 1021, 1031, 1573`). |
+| `address-undefined` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` | Works with GCC and Clang; `CIV3_GAME_FLAGS` keeps `-fwrapv` and adds `-fno-sanitize-signed-integer-overflow` because game arithmetic relies on two's-complement wrap. |
 | `memory` | `-fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer -fno-sanitize-recover=all` | Clang on Linux only. Builds and caches MSan-instrumented `libc++`/`libc++abi` (without `libunwind`, using host `libgcc_s`) via `cmake/MsanLibcxx.cmake` (override with `-DCIV3_MSAN_LIBCXX=<prefix>`), builds headless SDL3 and FreeType from source, and configures FFmpeg with `--disable-asm`. |
 
 Uninitialised-memory checking uses Clang MSan rather than Valgrind Memcheck:
@@ -417,7 +425,7 @@ downloads results to `build-boat/<run>/`:
 
 | Mode | What it runs |
 |---|---|
-| `setup` | One-time apt packages and upload of the game install (`CIV3_DIR` or `game_gog`). |
+| `setup` | One-time apt packages, the nightly Rust toolchain for sanitizer builds, and upload of the game install (`CIV3_DIR` or `game_gog`). |
 | `gate [--full]` | `civ3-golden golden gate` on warm sandbox builds (`build-gcc`, `build-clang`); brings back the `.gate` receipt and installs it locally if its key matches the uploaded snapshot. |
 | `verify [args]` | Clang build, `ctest`, and `civ3-golden golden verify --no-build`. |
 | `collect <run>` | Re-attaches to an existing detached run, fetches results, and installs any passing receipt. |

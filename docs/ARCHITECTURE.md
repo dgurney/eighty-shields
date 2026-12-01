@@ -507,16 +507,25 @@ explores, the search installs host-side memos (`civ3/include/civ3/game/enemy_sca
 
 ## Network sessions
 
-Multiplayer runs over `platform/include/platform/net.h` and
-`platform/src/net/net_node.cpp` (#88, #266), called directly by
-`civ3/net/layer.cpp`:
+Multiplayer runs over `platform/include/platform/net.h` from `civ3/net/layer.cpp`. The
+C++ adapter in `platform/src/net/net_node.cpp` owns the game listener and a
+Rust session. The CXX declarations in `platform/net/src/bridge.rs` define
+the shared types and ownership at that boundary. The session releases its
+state borrow before invoking a listener so game callbacks can query the
+roster, send messages, leave, or stop the session synchronously.
 
 - Hot seat and play-by-email run locally; LAN and Direct IP use ENet over
   UDP (reliable ordered channel for session links, UDP datagrams on ports
   from 2302 for LAN discovery and Direct IP queries) in a star topology
   around the host, with automatic host migration when the host leaves.
-- Sockets run on a dedicated transport thread and deliver events to the game
-  thread through `net::dispatch()` in the message pump.
+- The worker in `platform/net/src/transport.rs` owns a `rusty_enet` host
+  and its peer handles. Its nonblocking UDP socket separates discovery
+  datagrams from ENet traffic on the same port. Socket readiness, queued
+  commands, and retransmission timers wake the worker. Owned arrivals cross
+  to the game thread for `net::dispatch()` in the message pump.
+- Session, wire, discovery, and transport code use safe Rust. The bridge
+  declares the C++ callbacks as trusted. The ENet crate exposes a safe API
+  over its translated implementation, which uses unsafe Rust.
 - Each build embeds a protocol version and the source tree's inputs key
   (`cmake/BuildIdentity.cmake`, `tools/hooks/inputs-tree.sh`). Players on
   different platforms and CPUs play together as long as their build

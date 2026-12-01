@@ -1,5 +1,5 @@
 // Standalone checks of the network session (platform/net.h) and its backend,
-// several machines' nodes (platform/src/net_node.h) in one process over
+// several machines' nodes (platform/src/net/net_node.h) in one process over
 // 127.0.0.1: what each call returns and which events reach each listener, and
 // when. Run with `ctest --test-dir build`, which sets CIV3R_DETERMINISTIC=1,
 // so that the clock moves only when the test moves it and what a node sends
@@ -7,21 +7,16 @@
 // scripted session.
 
 #include "net_node.h"
-#include "net_wire.h"
 
 #include "platform/clock.h"
 #include "platform/host/net.h"
 #include "platform/net.h"
 
-#include <enet/enet.h>
-
-#include <algorithm>
+#include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -311,6 +306,56 @@ static void join_fails() {
 	CHECK(j.flush());
 }
 
+// A host can have accepted a join while the game is still showing Cancel.
+// Retrying before dispatch must never install the first host's welcome.
+static void cancel_accepted_join() {
+	Machine first("first", port(47140)), other("other", port(47160)), guest("guest", port(47180));
+	CHECK(first.node.host(game("First"), named("Alice")) == Result::ok);
+	CHECK(other.node.host(game("Second"), named("Carol")) == Result::ok);
+	CHECK(guest.node.join(first.at(), named("Bob"), {}, false) == Result::pending);
+	CHECK(guest.flush());
+	first.step();
+	// The host has accepted the guest. Even an immediate count must observe
+	// that decision before a later disconnect can return it to one player.
+	std::string error;
+	CHECK(first.node.wait_players(2, 0, error));
+	CHECK(first.flush());
+	guest.node.take();
+	guest.node.stop_joining();
+	CHECK(guest.node.join(other.at(), named("Bob"), {}, false) == Result::pending);
+	CHECK(guest.flush());
+	other.step();
+	CHECK(other.flush());
+	guest.step();
+	const auto d = guest.node.description();
+	CHECK(d && d->name == "Second");
+	CHECK(guest.r.count(Event::Kind::join_result) == 2);
+	CHECK(!guest.r.events.empty() && guest.r.events.front().result == Result::cancelled);
+	CHECK(first.node.wait_players(1, 2000, error));
+}
+
+// Synchronous join pumps the host on its own game thread. The joiner's
+// listener must have seen the whole roster and result when join returns.
+static void blocking_join() {
+	Machine host("host", port(47140)), guest("guest", port(47160));
+	CHECK(host.node.host(game("Sync"), named("Alice")) == Result::ok);
+	const auto at = host.at();
+	std::atomic<bool> stop = false;
+	std::thread pump([&] {
+		while (!stop) {
+			host.step();
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+	});
+	const Result joined = guest.node.join(at, named("Bob"), {}, true);
+	stop = true;
+	pump.join();
+	CHECK(joined == Result::ok);
+	CHECK(guest.r.events.size() == 3);
+	CHECK(guest.r.count(Event::Kind::player_created) == 2);
+	CHECK(guest.r.last(Event::Kind::join_result) && guest.r.events.back().kind == Event::Kind::join_result);
+}
+
 static void session() {
 	Machine a("host", port(47160)), b("b", port(47180)), c("c", port(47200));
 	a.r.join_reply = bytes("come in");
@@ -404,8 +449,11 @@ static void session() {
 	std::string error;
 	CHECK(a.node.wait_players(2, 5000, error));
 	a.step();
-	CHECK(a.r.last(Event::Kind::player_destroyed)->player == 4 &&
-	      a.r.last(Event::Kind::player_destroyed)->reason == Reason::connection_lost);
+	const auto* lost = a.r.last(Event::Kind::player_destroyed);
+	if (lost && (lost->player != 4 || lost->reason != Reason::connection_lost))
+		std::printf("host reported player %u, reason %u after player 4 lost its connection\n",
+		            lost->player, static_cast<unsigned>(lost->reason));
+	CHECK(lost && lost->player == 4 && lost->reason == Reason::connection_lost);
 	CHECK(a.flush());
 	b.step();
 	CHECK(b.r.last(Event::Kind::player_destroyed)->player == 4 && b.node.players() == (std::vector<Player>{1, 2}));
@@ -504,455 +552,33 @@ static void uncompared() {
 	}
 }
 
-// ------------------------------------------------------- malformed input
-
-namespace w = platform::net::wire;
-
-static std::vector<uint8_t> operator+(std::vector<uint8_t> a, const std::vector<uint8_t>& b) {
-	a.insert(a.end(), b.begin(), b.end());
-	return a;
-}
-static w::Writer kind(w::Kind k) { return std::move(w::Writer{}.u8(uint8_t(k))); }
-
-// A machine that speaks the protocol by hand, on ENet's link: whatever it is
-// told to send, to a node that listens at `port`; or, as a host of its own at
-// `port`, to the node that joins it. Its ENet host runs on a thread of its
-// own, so that its link stays up while the test waits on a node, and it
-// answers a flush as a transport does.
-struct Raw {
-	ENetHost* h = nullptr;
-	ENetPeer* p = nullptr;
-	std::thread thread;
-	std::mutex lock;
-	std::condition_variable changed;
-	std::vector<std::vector<uint8_t>> out, got;
-	bool quit = false;
-	uint32_t token = 7000;
-	explicit Raw(uint16_t port, bool listen = false) {
-		enet_initialize();
-		ENetAddress a{};
-		enet_address_set_host_ip(&a, "127.0.0.1");
-		a.port = port;
-		h = listen ? enet_host_create(&a, 4, w::kChannels, 0, 0) : enet_host_create(nullptr, 1, w::kChannels, 0, 0);
-		CHECK(h != nullptr);
-		if (!h) return;
-		if (!listen) p = enet_host_connect(h, &a, w::kChannels, 0);
-		thread = std::thread([this] { run(); });
-		if (!listen) CHECK(await([&] { return connected; }));
-	}
-	~Raw() {
-		{
-			std::lock_guard lk(lock);
-			quit = true;
-		}
-		if (thread.joinable()) thread.join();
-		if (p) enet_peer_reset(p);
-		if (h) enet_host_destroy(h);
-	}
-	bool connected = false;
-	void run() {
-		for (;;) {
-			std::vector<std::vector<uint8_t>> todo;
-			{
-				std::lock_guard lk(lock);
-				if (quit) return;
-				todo.swap(out);
-			}
-			for (const auto& b : todo) {
-				ENetPacket* pk = enet_packet_create(b.data(), b.size(), ENET_PACKET_FLAG_RELIABLE);
-				if (!p || enet_peer_send(p, 0, pk) != 0) enet_packet_destroy(pk);
-			}
-			ENetEvent ev;
-			while (enet_host_service(h, &ev, 2) > 0) {
-				std::lock_guard lk(lock);
-				if (ev.type == ENET_EVENT_TYPE_CONNECT) {
-					p = ev.peer;
-					connected = true;
-				} else if (ev.type == ENET_EVENT_TYPE_RECEIVE) {
-					std::vector<uint8_t> b(ev.packet->data, ev.packet->data + ev.packet->dataLength);
-					enet_packet_destroy(ev.packet);
-					w::Reader r(b);
-					if (r.u8() == uint8_t(w::Kind::flush)) {
-						const uint32_t t = r.u32();
-						if (r.done()) out.push_back(w::Writer{}.u8(uint8_t(w::Kind::flushed)).u32(t).b);
-					}
-					got.push_back(std::move(b));
-				}
-				changed.notify_all();
-			}
-		}
-	}
-	template <class F> bool await(F done) {
-		std::unique_lock lk(lock);
-		return changed.wait_for(lk, std::chrono::seconds(3), done);
-	}
-	void send(const std::vector<uint8_t>& b) {
-		std::lock_guard lk(lock);
-		out.push_back(b);
-	}
-	bool has(uint8_t kind_byte) {
-		std::lock_guard lk(lock);
-		return std::any_of(got.begin(), got.end(), [&](const auto& b) { return !b.empty() && b[0] == kind_byte; });
-	}
-	// A host's: until a node has joined and its join has come.
-	bool accept() { return await([&] { return std::any_of(got.begin(), got.end(), [](const auto& b) {
-		return !b.empty() && b[0] == uint8_t(w::Kind::join);
-	}); }); }
-	// Until the node's transport has read all that was sent before: its
-	// answer to a flush follows it on the link.
-	bool sync() {
-		const uint32_t t = ++token;
-		const auto want = w::Writer{}.u8(uint8_t(w::Kind::flushed)).u32(t).b;
-		send(w::Writer{}.u8(uint8_t(w::Kind::flush)).u32(t).b);
-		return await([&] { return std::find(got.begin(), got.end(), want) != got.end(); });
-	}
-};
-
-static w::Writer identity_of(const hn::Identity& id) { return std::move(w::Writer{}.identity(id)); }
-
-// What a reader takes: nothing past the end, no length past its ceiling, and
-// no allocation from a length alone.
-static void reader_bounds() {
-	{
-		w::Reader r({});
-		CHECK(r.u8() == 0 && !r.ok && !r.done());
-	}
-	{
-		const auto b = w::Writer{}.u32(5).u8(1).u8(2).b; // a length of 5 with 2 bytes
-		w::Reader r(b);
-		CHECK(r.bytes().empty() && !r.ok);
-	}
-	{
-		const auto b = w::Writer{}.u32(0xffffffffu).b;
-		w::Reader r(b);
-		CHECK(r.bytes().empty() && !r.ok);
-		w::Reader s(b);
-		CHECK(s.str(w::kMaxText).empty() && !s.ok);
-	}
-	{
-		// Within the packet but past the ceiling.
-		std::vector<uint8_t> big(w::kMaxShort + 1, 'k');
-		const auto b = w::Writer{}.bytes(big).b;
-		w::Reader r(b);
-		CHECK(r.str().empty() && !r.ok);
-		w::Reader s(b);
-		CHECK(s.bytes().size() == big.size() && s.done());
-	}
-	{
-		// A name's bytes go as they are, NULs and bytes past 0x7f included.
-		const std::string name("N\xe9\x80\0\xff", 5);
-		const auto a = w::Writer{}.info(PlayerInfo{name, {}}).b;
-		w::Reader q(a);
-		CHECK(q.info().name == name && q.done());
-		const auto b = w::Writer{}.str(std::string(w::kMaxText + 1, 'n')).b;
-		w::Reader r(b);
-		CHECK(r.str(w::kMaxText).empty() && !r.ok);
-	}
-	{
-		PlayerInfo i = named("Bob");
-		i.data.assign(w::kMaxBlob + 1, 0);
-		const auto b = w::Writer{}.info(i).b;
-		w::Reader r(b);
-		r.info();
-		CHECK(!r.ok && !w::fits(i));
-		Description d = game("Game");
-		CHECK(w::fits(d));
-		d.password = std::string(w::kMaxText + 1, 'p');
-		CHECK(!w::fits(d));
-	}
-	{
-		const auto b = w::Writer{}.u8(1).u8(2).b;
-		w::Reader r(b);
-		r.u8();
-		CHECK(r.ok && !r.done());
-	}
-	{
-		auto b = w::Writer{}.description(game("Game")).b;
-		b[0] = 2; // migrate_host's byte
-		w::Reader r(b);
-		r.description();
-		CHECK(!r.ok);
-		const auto c = w::Writer{}.u8(3).b;
-		w::Reader s(c);
-		s.reason();
-		CHECK(!s.ok);
-	}
+static void outbound_limits() {
 	// What this machine would send that others would refuse, it refuses.
 	Machine a("ceilings", port(47600));
 	PlayerInfo long_name = named("");
-	long_name.name.assign(w::kMaxText + 1, 'x');
+	long_name.name.assign(1025, 'x');
 	CHECK(a.node.set_local_info(long_name) == Result::not_allowed);
 	CHECK(a.node.host(game("Game"), long_name) == Result::not_allowed);
 	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
-	std::vector<uint8_t> huge(size_t{w::kMaxMessage} + 1);
+	std::vector<uint8_t> huge((64u << 20) + 1);
 	CHECK(a.node.send(everyone, huge, true) == Result::not_allowed);
 }
 
-// A host's transport, sent nonsense on a link: what is malformed, of a kind
-// it does not expect from a stranger, or names no member, changes nothing,
-// and the session goes on.
-static void malformed_to_host() {
-	Machine a("host", port(47620)), b("b", port(47640));
-	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
-	const Player alice = a.node.players()[0];
-	a.r.clear();
-	Raw x(a.node.port());
-	const hn::Identity me = hn::identity();
-	PlayerInfo long_name = named("");
-	long_name.name.assign(w::kMaxText + 1, 'x');
-	const std::vector<std::vector<uint8_t>> nonsense = {
-		{},
-		{200},
-		kind(w::Kind::join).b,
-		kind(w::Kind::join).u32(me.protocol).u32(40).b, // the identity cut short
-		kind(w::Kind::join).b + identity_of(me).b,      // no flag, info or data
-		kind(w::Kind::join).b + identity_of(me).u8(0).info(named("Mallory")).u32(0xffffffffu).b,
-		kind(w::Kind::join).b + identity_of(me).u8(0).info(long_name).bytes({}).b,
-		kind(w::Kind::join).b + identity_of(me).u8(0).info(named("Mallory")).bytes({}).u8(0).b, // a byte too many
-		kind(w::Kind::welcome).u32(9).u32(alice).b,
-		kind(w::Kind::refuse).u32(1).bytes({}).b + identity_of(me).b,
-		kind(w::Kind::joined).u32(9).info(named("Mallory")).address({"1.2.3.4", 1}).b,
-		kind(w::Kind::left).u32(alice).reason(Reason::left).b,
-		kind(w::Kind::send).u32(everyone).bytes(bytes("before joining")).b,
-		kind(w::Kind::deliver).u32(alice).bytes(bytes("forged")).b,
-		kind(w::Kind::info).info(named("Mallory")).b,
-		kind(w::Kind::description).description(game("Mallory's")).b,
-		kind(w::Kind::end).reason(Reason::session_ended).b,
-		kind(w::Kind::rejoin).u32(alice).b,
-		kind(w::Kind::rejoin).u32(77).b,
-		kind(w::Kind::flushed).u32(12345).b,
-		kind(w::Kind::flush).b,
-	};
-	for (const auto& n : nonsense) x.send(n);
-	CHECK(x.sync());
-	a.step();
-	CHECK(a.r.events.empty() && a.r.join_data.empty() && a.node.players().size() == 1);
-
-	// Two joins on one link: the game is asked once, and one player joins.
-	const auto join = kind(w::Kind::join).b + identity_of(me).u8(0).info(named("Xavier")).bytes(bytes("Firaxis")).b;
-	x.send(join);
-	x.send(join);
-	CHECK(x.sync());
-	a.step();
-	CHECK(a.r.join_data.size() == 1 && a.node.players().size() == 2);
-	CHECK(a.flush());
-	CHECK(x.has(uint8_t(w::Kind::welcome)));
-	const Player xavier = a.node.players()[1];
-	admit(a, b, "Bob");
-	CHECK(a.node.players().size() == 3);
-	a.r.clear(), b.r.clear();
-
-	// A member's sends to no member, cut short, or of a kind only a host
-	// sends: nothing reaches anyone.
-	x.send(kind(w::Kind::send).u32(99).bytes(bytes("to nobody")).b);
-	x.send(kind(w::Kind::send).u32(everyone).u32(100).u8(1).b);
-	x.send(kind(w::Kind::send).u32(everyone).bytes(bytes("x")).u8(0).b);
-	x.send(kind(w::Kind::info).info(long_name).b);
-	x.send(kind(w::Kind::left).u32(alice).reason(Reason::left).b);
-	x.send(kind(w::Kind::joined).u32(50).info(named("Ghost")).address({"1.2.3.4", 1}).b);
-	x.send(kind(w::Kind::end).reason(Reason::session_ended).b);
-	x.send(kind(w::Kind::rejoin).u32(xavier).b);
-	CHECK(x.sync());
-	CHECK(a.flush());
-	a.step();
-	b.step();
-	CHECK(a.r.events.empty() && b.r.events.empty());
-	CHECK(a.node.players().size() == 3 && b.node.players().size() == 3);
-
-	// The session goes on.
-	x.send(kind(w::Kind::send).u32(everyone).bytes(bytes("fine")).b);
-	CHECK(x.sync());
-	a.step();
-	CHECK(a.flush());
-	b.step();
-	const Event* got_a = a.r.last(Event::Kind::received);
-	const Event* got_b = b.r.last(Event::Kind::received);
-	CHECK(got_a && got_a->player == xavier && got_a->data == bytes("fine"));
-	CHECK(got_b && got_b->player == xavier && got_b->data == bytes("fine"));
-	CHECK(b.node.send(everyone, bytes("still here"), false) == Result::ok);
-	CHECK(b.flush());
-	a.step();
-	CHECK(a.r.last(Event::Kind::received)->data == bytes("still here"));
-}
-
-// A member's transport, sent what only its host may tell it, by another
-// machine that reaches its port: nothing changes.
-static void malformed_to_member() {
-	Machine a("host", port(47660)), b("b", port(47680));
-	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
-	admit(a, b, "Bob");
-	const Player alice = a.node.players()[0], bob = a.node.players()[1];
-	b.r.clear();
-	Raw s(b.node.port());
-	s.send(kind(w::Kind::deliver).u32(alice).bytes(bytes("forged")).b);
-	s.send(kind(w::Kind::joined).u32(50).info(named("Ghost")).address({"1.2.3.4", 1}).b);
-	s.send(kind(w::Kind::left).u32(alice).reason(Reason::left).b);
-	s.send(kind(w::Kind::info).u32(alice).info(named("Mallory")).b);
-	s.send(kind(w::Kind::description).description(game("Mallory's")).b);
-	s.send(kind(w::Kind::welcome).u32(bob).u32(alice).b);
-	s.send(kind(w::Kind::end).reason(Reason::session_ended).b);
-	CHECK(s.sync());
-	b.step();
-	CHECK(b.r.events.empty() && b.node.players().size() == 2 && b.node.player_info(alice)->name == "Alice");
-	CHECK(b.node.description()->name == "Game");
-	// Its host's own, but naming no member, itself, or its host.
-	CHECK(a.node.send(everyone, bytes("real"), false) == Result::ok);
-	CHECK(a.flush());
-	b.step();
-	CHECK(b.r.events.size() == 1 && b.r.events[0].data == bytes("real") && b.r.events[0].player == alice);
-}
-
-// A joiner, answered with nonsense by what it took for a host: no player is
-// created, and its join fails.
-static void malformed_welcome() {
-	Raw fake(port(47700), true);
-	Machine j("joiner", port(47720));
-	CHECK(j.node.join({"127.0.0.1", port(47700)}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
-	CHECK(fake.accept());
-	const auto welcome = [](Player you, Player host, std::vector<Player> ids, uint32_t count) {
-		w::Writer m = kind(w::Kind::welcome);
-		m.u32(you).u32(host).description(game("Fake")).u32(count);
-		for (Player id : ids) m.u32(id).info(named("P")).address({"127.0.0.1", port(47700)});
-		return m.bytes({}).b;
-	};
-	fake.send(welcome(2, 1, {1}, 1));                      // this machine isn't a member
-	fake.send(welcome(2, 1, {2}, 1));                      // nor is the host
-	fake.send(welcome(1, 1, {1}, 1));                      // this machine is the host
-	fake.send(welcome(2, 1, {1, 2, 2}, 3));                // an id twice
-	fake.send(welcome(2, 1, {0, 1, 2}, 3));                // 0, which addresses everyone
-	fake.send(welcome(2, 1, {1, 2}, 0xffffffffu));         // a count past any session's
-	fake.send(welcome(2, 1, {1, 2}, 3));                   // a count past what follows
-	CHECK(fake.sync());
-	j.step();
-	CHECK(j.r.events.empty());
-	// A refusal for a reason no host gives, which ends the link: a refusal all
-	// the same.
-	fake.send(kind(w::Kind::refuse).u32(0x7fffffff).bytes(bytes("no")).b + identity_of(hn::identity()).b);
-	for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-	     j.r.events.empty() && std::chrono::steady_clock::now() < until;) {
-		std::this_thread::sleep_for(std::chrono::milliseconds(5));
-		j.step();
-	}
-	CHECK(j.r.events.size() == 1 && j.r.events[0].kind == Event::Kind::join_result &&
-	      j.r.events[0].result == Result::not_allowed && j.r.events[0].data == bytes("no"));
-	CHECK(j.node.players().empty());
-}
-
-// Machines of the previous protocol version, which sent names as UTF-16 and
-// described sessions with DirectPlay's flags, and this one refuse each other
-// as other builds, on either side of the join, and each says why.
+// A protocol mismatch is reported to both players before the host's game
+// handles a join. Protocol 3 and protocol 4 use different player records.
 static void other_protocol() {
-	hn::Identity old = hn::identity();
-	old.protocol = w::kProtocol - 1;
-	const auto old_info = [](const char* name) {
-		w::Writer m;
-		m.u32(static_cast<uint32_t>(std::string(name).size()));
-		for (const char* c = name; *c; ++c) m.u16(uint8_t(*c));
-		return m.bytes({});
-	};
-	{
-		Machine h("host", port(47960));
-		CHECK(h.node.host(game("Game"), named("Alice")) == Result::ok);
-		Raw j(h.node.port());
-		j.send(kind(w::Kind::join).b + identity_of(old).u8(0).b + old_info("Old").bytes(bytes("Firaxis")).b);
-		CHECK(j.await([&] {
-			return std::any_of(j.got.begin(), j.got.end(), [](const auto& b) {
-				w::Reader r(b);
-				return r.u8() == uint8_t(w::Kind::refuse) && r.u32() == uint32_t(Result::other_build);
-			});
-		}));
-		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-		     h.node.told().empty() && std::chrono::steady_clock::now() < until;) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(5));
-			h.step();
-		}
-		CHECK(h.node.players().size() == 1 && h.r.join_data.empty());
-		const auto said = h.node.told();
-		CHECK(said.size() == 1 && said[0].find("version " + std::to_string(old.protocol)) != std::string::npos);
+	auto old = hn::identity();
+	--old.protocol;
+	Machine host("host", port(47960)), guest("guest", port(47980), old);
+	CHECK(host.node.host(game("Game"), named("Alice")) == Result::ok);
+	admit(host, guest, "Jo");
+	const auto* answer = guest.r.last(Event::Kind::join_result);
+	CHECK(answer && answer->result == Result::other_build);
+	CHECK(host.r.join_data.empty() && host.node.players().size() == 1 && guest.node.players().empty());
+	const auto host_messages = host.node.told(), guest_messages = guest.node.told();
+	for (const auto& messages : {host_messages, guest_messages}) {
+		CHECK(messages.size() == 1 && messages[0].find("version " + std::to_string(old.protocol)) != std::string::npos);
 	}
-	{
-		Raw fake(port(47980), true);
-		Machine j("joiner", port(47900));
-		CHECK(j.node.join({"127.0.0.1", port(47980)}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
-		CHECK(fake.accept());
-		fake.send(kind(w::Kind::refuse).u32(uint32_t(Result::other_build)).bytes({}).b + identity_of(old).b);
-		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-		     j.r.events.empty() && std::chrono::steady_clock::now() < until;) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(5));
-			j.step();
-		}
-		CHECK(j.r.events.size() == 1 && j.r.events[0].kind == Event::Kind::join_result &&
-		      j.r.events[0].result == Result::other_build);
-		const auto said = j.node.told();
-		CHECK(said.size() == 1 && said[0].find("version " + std::to_string(old.protocol)) != std::string::npos);
-	}
-}
-
-// Datagrams from anywhere on the network: a host answers only a well-formed search.
-static void malformed_datagrams() {
-	Machine a("host", port(47740) + 200);
-	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
-	enet_initialize();
-	ENetSocket s = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
-	CHECK(s != ENET_SOCKET_NULL);
-	ENetAddress to{};
-	enet_address_set_host_ip(&to, "127.0.0.1");
-	to.port = a.node.port();
-	const auto dgram = [&](std::vector<uint8_t> d) {
-		ENetBuffer b;
-		b.data = d.data();
-		b.dataLength = d.size();
-		enet_socket_send(s, &to, &b, 1);
-	};
-	const std::vector<uint8_t> magic(w::kMagic, w::kMagic + 4);
-	const auto of = [](w::Datagram k) { return w::datagram(k, {}); };
-	dgram({'C', '3', 'R'});
-	dgram(magic);
-	dgram(magic + w::Writer{}.u32(w::kProtocol).b);
-	dgram(of(w::Datagram::query));
-	dgram(of(w::Datagram::query) + w::Writer{}.u32(1).u8(0).guid({}).u32(0xffffffffu).b);
-	dgram(of(w::Datagram::query) + w::Writer{}.u32(2).u8(0).guid({}).bytes({}).u8(9).b);
-	dgram(of(w::Datagram::answer) + w::Writer{}.u32(3).u8(0).b);
-	dgram(of(w::Datagram::ack) + w::Writer{}.u32(4).b);
-	dgram(of(w::Datagram(99)) + std::vector<uint8_t>{1, 2, 3});
-	// Searches of the previous version, which put the kind straight after the
-	// magic, and a well-formed search of another version: each asks for an
-	// ack, and neither is answered.
-	dgram(magic + w::Writer{}.u8(uint8_t(w::Datagram::query)).u32(6).u8(1).guid({}).bytes(bytes("q")).b);
-	auto other = w::datagram(w::Datagram::query, w::Writer{}.u32(7).u8(1).guid({}).bytes(bytes("q")).b);
-	other[4] = uint8_t(w::kProtocol + 1);
-	dgram(other);
-	// A well-formed one that asks for an ack, which comes after the rest
-	// were read.
-	const auto query5 = of(w::Datagram::query) + w::Writer{}.u32(5).u8(1).guid({}).bytes(bytes("q")).b;
-	const auto wait_ack5 = [&] {
-		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-		     std::chrono::steady_clock::now() < until;) {
-			enet_uint32 cond = ENET_SOCKET_WAIT_RECEIVE;
-			if (enet_socket_wait(s, &cond, 10) != 0 || !(cond & ENET_SOCKET_WAIT_RECEIVE)) continue;
-			uint8_t buf[256];
-			ENetBuffer b;
-			b.data = buf;
-			b.dataLength = sizeof buf;
-			ENetAddress from{};
-			const int n = enet_socket_receive(s, &from, &b, 1);
-			w::Reader r({buf, n > 0 ? size_t(n) : 0});
-			for (int k = 0; k < 4; ++k) r.u8();
-			CHECK(r.u32() == w::kProtocol);
-			if (r.u8() == uint8_t(w::Datagram::ack) && r.u32() == 5 && r.u8() == 0 && r.done()) return true;
-		}
-		return false;
-	};
-	dgram(query5);
-	CHECK(wait_ack5());
-	a.step();
-	CHECK(a.r.found_queries == 1);
-	// A resent copy of the same acked query is acked again without delivering a second query.
-	dgram(query5);
-	CHECK(wait_ack5());
-	a.step();
-	CHECK(a.r.found_queries == 1);
-	enet_socket_destroy(s);
 }
 
 static void migration() {
@@ -1102,15 +728,13 @@ int main() {
 	not_started();
 	hosting_alone();
 	join_fails();
+	cancel_accepted_join();
+	blocking_join();
 	session();
 	refusals();
 	uncompared();
-	reader_bounds();
-	malformed_to_host();
-	malformed_to_member();
-	malformed_welcome();
+	outbound_limits();
 	other_protocol();
-	malformed_datagrams();
 	migration();
 	finding();
 	ungated();

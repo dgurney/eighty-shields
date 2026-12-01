@@ -164,6 +164,8 @@ sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
 	libasound2-dev libpulse-dev libudev-dev libdbus-1-dev glslang-tools
 mkdir -p /home/user/civ3-tests/runs /home/user/civ3-tests/cache
 cargo --version
+# Sanitizer builds instrument the Rust network library and its standard library.
+rustup toolchain install nightly --profile minimal --component rust-src --no-self-update
 REMOTE
 	game=${CIV3_DIR:-$repo/game_gog}
 	COPYFILE_DISABLE=1 tar -C "$game" -czf "$scratch/game.tar.gz" .

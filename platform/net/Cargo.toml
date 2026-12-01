@@ -1,0 +1,22 @@
+[package]
+name = "civ3-net"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+cxx = "=1.0.205"
+rusty_enet = "0.4.1"
+if-addrs = "0.15"
+mio = { version = "1", features = ["net", "os-poll"] }
+
+[build-dependencies]
+cxx-build = "=1.0.205"
+
+[profile.release]
+debug = "line-tables-only"
+panic = "abort"

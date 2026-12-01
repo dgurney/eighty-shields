@@ -116,32 +116,3 @@ if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 	target_link_libraries(imgui PUBLIC SDL3::SDL3)
 endif()
-
-# ENet: the network session's reliable, ordered transport over UDP and its
-# sockets (platform/src/net/net_node.cpp). Built from its sources here rather than
-# by its own CMake project, whose settings are directory-wide and which links
-# Winsock only for MinGW. Every host the build targets has the POSIX calls
-# that its unix.c asks about (Linux, macOS, iOS), or is Windows (win32.c).
-FetchContent_Declare(enet
-	GIT_REPOSITORY https://github.com/lsalzman/enet.git
-	GIT_TAG 2662c0de09e36f2a2030ccc2c528a3e4c9e8138a # v1.3.18
-	SOURCE_SUBDIR do-not-build)
-FetchContent_MakeAvailable(enet)
-add_library(enet STATIC
-	${enet_SOURCE_DIR}/callbacks.c ${enet_SOURCE_DIR}/compress.c ${enet_SOURCE_DIR}/host.c
-	${enet_SOURCE_DIR}/list.c ${enet_SOURCE_DIR}/packet.c ${enet_SOURCE_DIR}/peer.c
-	${enet_SOURCE_DIR}/protocol.c ${enet_SOURCE_DIR}/unix.c ${enet_SOURCE_DIR}/win32.c)
-target_include_directories(enet SYSTEM PUBLIC ${enet_SOURCE_DIR}/include)
-if(WIN32)
-	target_link_libraries(enet PUBLIC ws2_32 winmm)
-else()
-	target_compile_definitions(enet PRIVATE HAS_FCNTL=1 HAS_POLL=1 HAS_GETADDRINFO=1 HAS_GETNAMEINFO=1
-		HAS_INET_PTON=1 HAS_INET_NTOP=1 HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1)
-endif()
-if(CIV3_SANITIZER STREQUAL "address-undefined")
-	# ENet 1.3.18 writes offsetof as (size_t)&((ENetProtocolHeader*)0)->sentTime
-	# (protocol.c:1021, 1031) and shifts signed 1 by 31 in its fragment bitmap
-	# (protocol.c:627, 631), and adds a zero fragment offset to a zero-length
-	# packet's null data (protocol.c:1573).
-	target_compile_options(enet PRIVATE -fno-sanitize=null,object-size,shift-base,pointer-overflow)
-endif()

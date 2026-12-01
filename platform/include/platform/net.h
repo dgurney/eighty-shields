@@ -34,7 +34,7 @@
 //   session replays the same, as the timers do. A failed join's result is
 //   due when DirectPlay would give up.
 //
-// The backend (platform/src/net/net_node.cpp) serves a session on this
+// The backend (platform/net/src/session.rs) serves a session on this
 // machine alone, for hot seat and play by e-mail, and one with other
 // machines that run the same build of the remaster, over UDP with ENet: on
 // the local network, found by broadcast, or at an address (Direct IP). It

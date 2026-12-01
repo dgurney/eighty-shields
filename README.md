@@ -42,11 +42,11 @@ Configuring and building require no `CIV3_DIR` or game files.
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, FreeType, and on
+Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, Rust 1.88+ with Cargo, FreeType, and on
 Linux the Vulkan loader. On macOS, Xcode command line tools plus:
 
 ```sh
-brew install cmake ninja freetype sdl3 glslang innoextract   # sdl3, glslang optional
+brew install cmake ninja rust freetype sdl3 glslang innoextract   # sdl3, glslang optional
 ```
 
 ```sh
@@ -54,8 +54,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 is built from source if not installed; FFmpeg (Bink and PCX decoders),
-miniaudio, ENet, and Dear ImGui are fetched automatically. For playing, a
+SDL3 is built from source if not installed. The build fetches FFmpeg (Bink and PCX decoders),
+miniaudio and Dear ImGui. Cargo builds the native Rust ENet transport. For playing, a
 release build enables `-O3` and LTO with the debug overlay off by default
 (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh --release` builds and runs it
 in `build-release/`):
@@ -68,7 +68,8 @@ ninja -C build-release
 ### Windows
 
 Install Visual Studio 2022+ with "Desktop development with C++", "C++ Clang
-tools for Windows", and "vcpkg package manager". From a Developer PowerShell
+tools for Windows", and "vcpkg package manager". Install Rust 1.88+ with Cargo
+and the MSVC Rust target for the build architecture. From a Developer PowerShell
 for VS:
 
 ```powershell
@@ -78,6 +79,16 @@ cmake --build --preset windows
 
 The preset uses Visual Studio's clang and static vcpkg libraries
 (`vcpkg.json`), producing a standalone executable with no extra DLLs.
+
+### iOS and iPadOS
+
+For iPhone and iPad builds, install Rust with rustup and add the target for
+the device or simulator on the build Mac:
+
+```sh
+rustup target add aarch64-apple-ios       # device
+rustup target add aarch64-apple-ios-sim   # Apple silicon simulator
+```
 
 ## Running
 

@@ -261,7 +261,9 @@ file(GLOB_RECURSE PLATFORM_SOURCES CONFIGURE_DEPENDS platform/src/*.cpp)
 if(NOT CIV3_DEBUG_OVERLAY)
 	list(REMOVE_ITEM PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/platform/src/video/overlay.cpp)
 endif()
+include(cmake/RustNetwork.cmake)
 add_library(platform STATIC ${PLATFORM_SOURCES})
+add_dependencies(platform build_rust_network)
 if(IOS)
 	target_sources(platform PRIVATE platform/src/window/haptic_ios.mm)
 	set_source_files_properties(platform/src/window/haptic_ios.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
@@ -275,7 +277,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	set_source_files_properties(tools/slot/civ3_slot.c PROPERTIES COMPILE_DEFINITIONS CIV3_SLOT_LIBRARY)
 	target_include_directories(platform PRIVATE tools/slot)
 endif()
-target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
+target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads rust_network)
 # The build's identity (net_identity.h) and commit hash (build_version.h),
 # written by a step of every build, which only build_stamp's one object sees:
 # a commit that changes nothing else rebuilds that object alone, and golden
@@ -597,9 +599,25 @@ add_test(NAME gesture COMMAND gesture_test)
 # one process over 127.0.0.1, on the virtual clock.
 add_executable(net_test platform/test/net_test.cpp)
 target_include_directories(net_test PRIVATE platform/src/net)
-target_link_libraries(net_test PRIVATE platform enet)
+target_link_libraries(net_test PRIVATE platform)
 target_compile_options(net_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME net COMMAND net_test)
+if(NOT CMAKE_CROSSCOMPILING)
+	# Cargo links the unit-test executable itself and supplies its Rust sanitizer runtime.
+	set(net_test_env "CXX_${net_env_target}=${CMAKE_CXX_COMPILER}")
+	if(APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		# GCC on macOS builds the bridge against libstdc++, where Cargo's default
+		# link uses the system compiler and libc++.
+		list(APPEND net_test_env "CARGO_TARGET_${net_env_upper}_LINKER=${CMAKE_CXX_COMPILER}" "CXXSTDLIB=stdc++")
+	endif()
+	if(net_instrument)
+		list(APPEND net_test_env "CARGO_TARGET_${net_env_upper}_RUSTFLAGS=${net_instrument} -Cforce-frame-pointers=yes")
+		set(net_test_panic -Zpanic-abort-tests)
+	endif()
+	add_test(NAME net_rust COMMAND "${CMAKE_COMMAND}" -E env ${net_test_env}
+		"${CIV3_CARGO}" ${net_toolchain} test --locked --release --lib --target "${net_target}" ${net_build_std} ${net_test_panic}
+		--manifest-path "${net_crate}/Cargo.toml" --target-dir "${net_target_dir}/tests")
+endif()
 set_tests_properties(net PROPERTIES ENVIRONMENT "CIV3R_DETERMINISTIC=1")
 add_executable(rounds_test platform/test/rounds_test.cpp)
 target_include_directories(rounds_test PRIVATE platform/include)
