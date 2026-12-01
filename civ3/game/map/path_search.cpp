@@ -181,6 +181,7 @@ struct SearchContext {
 	uint32_t flags;
 	bool rules;
 	bool roads;
+	bool check_mode;
 	bool knows_bridges_known = false, knows_bridges = false;
 	bool player_sea_trade_known = false, player_sea_trade = false;
 	bool player_ocean_trade_known = false, player_ocean_trade = false;
@@ -211,13 +212,13 @@ struct SearchContext {
 	uint8_t enemy_of_leaving[32]{};
 	uint8_t enemy_of_entering[32]{};
 
-	SearchContext(civ3::GameState& rules_state, TradeNet* net, Unit* unit, int32_t p, uint32_t f)
+	SearchContext(civ3::GameState& rules_state, TradeNet* net, Unit* unit, int32_t p, uint32_t f, bool check)
 		: map(&rules_state.scenario.map), half(net->map_width / 2), map_width(map->width), map_height(map->height),
 		  wraps_x((map->wrap_flags & Map::wraps_x) != 0), wraps_y((map->wrap_flags & Map::wraps_y) != 0),
 		  rate(static_cast<int32_t>(static_cast<uint32_t>(rules_state.scenario.rules.road_movement_rate))),
 		  player(p), player_bit(id_bit(rules_state, p)),
 		  player_is_human((rules_state.game.human_players & player_bit) != 0), ai(!player_is_human), flags(f),
-		  rules(!(f & PathFlag::terrain_only)), roads((f & PathFlag::roads_only) != 0), u(unit) {
+		  rules(!(f & PathFlag::terrain_only)), roads((f & PathFlag::roads_only) != 0), check_mode(check), u(unit) {
 		if (!u) return;
 		u_owner = u->owner;
 		u_owner_is_human = is_human(rules_state, u_owner);
@@ -641,6 +642,14 @@ inline bool tile_enemy_near(civ3::GameState& rules_state, const SearchContext& c
 		if (static_cast<uint8_t>(p->find_enemy_near_memo(rules_state, static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, ctx.u_enemy_at_war_only, false, true, false, ctx.u_enemy_reach, &f)) != 0)
 			e.flags |= PathTileMemo::f_enemy_near_hit;
 		e.enemy_found = f;
+	} else if (ctx.check_mode) {
+		int32_t full_found{};
+		Player* p = civ3::player(rules_state, static_cast<uint32_t>(ctx.player));
+		const bool full_hit = static_cast<uint8_t>(p->find_enemy_near(rules_state, static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, ctx.u_enemy_at_war_only, false, true, false, ctx.u_enemy_reach, &full_found)) != 0;
+		const bool cached_hit = (e.flags & PathTileMemo::f_enemy_near_hit) != 0;
+		if (cached_hit != full_hit || e.enemy_found != full_found)
+			platform::fatal("path tile memo: enemy_near at (%d, %d) player %d got hit=%d found=%d, full hit=%d found=%d",
+			                x, y, ctx.player, int32_t{cached_hit}, e.enemy_found, int32_t{full_hit}, full_found);
 	}
 	found = e.enemy_found;
 	return (e.flags & PathTileMemo::f_enemy_near_hit) != 0;
@@ -1236,7 +1245,7 @@ int32_t civ3::TradeNet::set_unit_path(civ3::GameState& rules_state, int32_t x, i
 		PathTileMemoScope tile_memo_scope(memo_mode != players::MemoMode::off);
 		PathTileMemo* tile_memo = tile_memo_scope.get();
 		std::optional<SearchContext> search_ctx;
-		if (tile_memo) search_ctx.emplace(rules_state, net, u, player, flags);
+		if (tile_memo) search_ctx.emplace(rules_state, net, u, player, flags, memo_mode == players::MemoMode::check);
 		FrontierIndex* frontier_index = (!roads && tile_memo) ? &tile_memo->frontier_index : nullptr;
 		if (frontier_index) frontier_index->rebuild(frontier_at);
 		const int32_t map_width = map->width, map_height = map->height;
