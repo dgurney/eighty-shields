@@ -4,8 +4,8 @@
 // are the library's, an entry 0x348 bytes: its copy assignment (the version,
 // the three names as strcpy copies them and the fields between) and its copy
 // constructor (the DataIO's fields, then the same fields whole). Their
-// allocations and the entries' destructors, slot 0 of their vtables, are
-// what the game sees of them, in the library's order.
+// allocations and the entries' destructors are what the game sees of them,
+// in the library's order.
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/campaign_entries.h"
@@ -20,6 +20,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <utility>
 
 namespace {
@@ -79,14 +80,16 @@ void assign(CampaignEntry* dst, CampaignEntry* src) {
 	copy_name(dst, src, EntryText::difficulty_name);
 }
 
+// An entry copied into the vector's storage at `dst`, where nothing lives.
 void construct_copy(CampaignEntry* dst, CampaignEntry* src) {
 	if (!dst) return;
 	new (dst) CampaignEntry(*src);
 }
 
-// Each entry of the range is destroyed through its DataIO's deleting destructor.
+// Each entry of the range destroyed, as the original's call of its slot 0
+// with 0 does: its destructor without the free.
 void destroy(CampaignEntry* first, CampaignEntry* last) {
-	for (CampaignEntry* e = first; e != last; e = (e + 1)) e->delete_this(0u);
+	for (CampaignEntry* e = first; e != last; e = (e + 1)) std::destroy_at(e);
 }
 
 CampaignEntry* construct_range(CampaignEntry* first, CampaignEntry* last, CampaignEntry* to) {
@@ -168,19 +171,15 @@ void resize(CampaignEntries* v, uint32_t n, CampaignEntry* value) {
 	else if (v->first) erase(v, (v->first + static_cast<int32_t>(n)), v->last);
 }
 
-// An entry in the original's frame, after its constructor; and its
-// destructor. The original's last_error is the stack's dword there, which
-// no constructor sets and the copies take into each entry; nothing reads an
-// entry's (DataIO's code only sets it, on a failure, and the records keep
-// none of the DataIO), so this one's is no error.
+// An entry in the original's frame, after its constructor. The original's
+// last_error is the stack's dword there, which no constructor sets and the
+// copies take into each entry; nothing reads an entry's (DataIO's code only
+// sets it, on a failure, and the records keep none of the DataIO), so this
+// one's is no error.
 CampaignEntry* temporary(CampaignEntry* e) {
 	e->last_error = 0;
 	return e;
 }
-void temporary_end(CampaignEntry* e) { e->DataIO::destruct(); }
-
-// The fill entry of the reset and the read, where the original's frame has
-// it.
 
 } // namespace
 
@@ -192,28 +191,11 @@ CampaignEntry* civ3::CampaignEntry::assign(CampaignEntry* from) {
 	return to;
 }
 
-namespace civ3::game {
-
-CampaignEntry* campaign_entry_construct_copy(CampaignEntry* to, CampaignEntry* from) {
-	construct_copy(to, from);
-	return to;
-}
-
-} // namespace civ3::game
-
 void civ3::CampaignEntries::destroy(CampaignEntry* first, CampaignEntry* last) {
 	::destroy(first, last);
 }
 
 namespace civ3::game {
-
-CampaignEntry* campaign_entries_construct_range(CampaignEntries*, CampaignEntry* first, CampaignEntry* last, CampaignEntry* to) {
-	return construct_range(first, last, to);
-}
-
-void campaign_entries_construct_n(CampaignEntries*, CampaignEntry* to, uint32_t n, CampaignEntry* value) {
-	construct_n(to, n, value);
-}
 
 void campaign_entries_fill(CampaignEntry* first, CampaignEntry* last, CampaignEntry* value) {
 	fill(first, last, value);
@@ -249,18 +231,33 @@ void civ3::CampaignEntries::resize(uint32_t n, CampaignEntry* value) {
 	::resize(entries, n, value);
 }
 
+// The vector's allocator, an empty class's byte that nothing reads, is 0
+// (the original copies a byte of its frame that nothing writes).
+civ3::CampaignEntries::CampaignEntries() {
+	allocator = 0;
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
+}
+civ3::CampaignEntries::~CampaignEntries() {
+	CampaignEntries* entries = this;
+	::destroy(entries->first, entries->last);
+	civ3::crt::operator_delete(entries->first);
+	entries->first = nullptr;
+	entries->last = nullptr;
+	entries->end = nullptr;
+}
+
 // The vector emptied and made ten cleared entries long.
 void civ3::CampaignEntries::reset() {
 	CampaignEntries* entries = this;
 	::erase(entries, entries->first, entries->last);
 	CampaignEntry fill_storage;
-	CampaignEntry* fill = temporary(&fill_storage);
-	::resize(entries, CampaignEntries::least, fill);
-	temporary_end(fill);
+	::resize(entries, CampaignEntries::least, temporary(&fill_storage));
 }
 
-// An entry: cleared (its names empty, its fields 0, its version 1), its
-// FOURCC set, and its destructor.
+// An entry: cleared (its names empty, its fields 0, its version 1) and its
+// FOURCC set.
 uint32_t civ3::CampaignEntry::clear() {
 	CampaignEntry* e = this;
 	for (civ3::FixedString<name_size>* name : {&e->name, &e->civilization_name, &e->difficulty_name})
@@ -281,11 +278,6 @@ uint32_t civ3::CampaignEntry::set_fourcc(const char* text) {
 	const uint32_t fourcc = civ3::record_code(civ3::raw_bytes(text), true);
 	e->fourcc = fourcc;
 	return fourcc;
-}
-
-void civ3::CampaignEntry::destruct() {
-	CampaignEntry* e = this;
-	e->DataIO::destruct();
 }
 
 // An entry: "GMRC", cleared.
@@ -332,14 +324,15 @@ uint32_t civ3::CampaignRecord::read(void* bytes) {
 	CampaignRecord* r = this;
 	uint32_t n = read_saved_record(r, r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
 	n += read_saved_record(r, r, civ3::campaign_record_count, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
-	CampaignEntry fill_storage;
-	CampaignEntry* fill = temporary(&fill_storage);
-	const uint32_t target = static_cast<uint32_t>(r->count) + static_cast<uint32_t>(spare);
-	CampaignEntries* v = &r->entries;
-	const uint32_t have = static_cast<uint32_t>(vector_size(v));
-	if (have < target) insert(v, v->last, target - have, fill);
-	else if (v->first && target < have) erase(v, (v->first + static_cast<int32_t>(target)), v->last);
-	temporary_end(fill);
+	{
+		CampaignEntry fill_storage;
+		CampaignEntry* fill = temporary(&fill_storage);
+		const uint32_t target = static_cast<uint32_t>(r->count) + static_cast<uint32_t>(spare);
+		CampaignEntries* v = &r->entries;
+		const uint32_t have = static_cast<uint32_t>(vector_size(v));
+		if (have < target) insert(v, v->last, target - have, fill);
+		else if (v->first && target < have) erase(v, (v->first + static_cast<int32_t>(target)), v->last);
+	}
 	for (int32_t i = 0; i < r->count; ++i) n += r->entry(i)->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 	return n;
 }
@@ -371,7 +364,7 @@ uint32_t civ3::CampaignRecord::clear() {
 }
 civ3::DataIO* civ3::CampaignRecord::delete_this(uint32_t flags) {
 	CampaignRecord* record = this;
-	record->destruct();
+	record->~CampaignRecord();
 	if (flags & 1) crt::operator_delete(record);
 	return record;
 }

@@ -83,6 +83,10 @@ struct MpObject : DataIO {
 	// 0x00468100).
 	// The DataIO base: 0x00
 	const DataIO& io() const { return *this; }
+	// (0x00468100, mp_object_construct) The DataIO "PEER" with the steps'
+	// fields as its block (0x20 to 0x37), the held messages' list, the
+	// attacks' and the pending deal's lists empty, the clock's fields clear
+	// but 0x2c, -1, and no block at 0x2164.
 	MpObject();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
@@ -315,7 +319,7 @@ struct MpObject : DataIO {
 	// (0x00468210, mp_object_destruct) The block at 0x2164 freed, the pending
 	// deal's and the attacks' lists' nodes deleted, the held messages' list's
 	// end and the DataIO's.
-	void destruct();
+	~MpObject();
 	// (0x004681f0, mp_object_delete) The destructor, then the object freed
 	// where bit 0 of `flags` says so; the vtable's slot 0.
 	MpObject* delete_object(uint32_t flags);

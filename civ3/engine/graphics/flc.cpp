@@ -192,7 +192,7 @@ void fill_packet(uint8_t* to, uint8_t byte, uint32_t n) {
 // The palette's destructor and operator delete, its deleting destructor
 // inlined.
 void delete_palette(civ3::Palette* palette) {
-	palette->destruct();
+	std::destroy_at(palette);
 	civ3::crt::operator_delete(palette);
 }
 
@@ -249,12 +249,7 @@ void add_list_palette() {
 } // namespace
 
 // The constructor: the player's, then the FLC's fields cleared.
-civ3::Flc* civ3::engine::flc_construct(civ3::Flc* flc) {
-	civ3::engine::flc_player_construct(flc);
-	new (flc) civ3::Flc;
-	clear(flc);
-	return flc;
-}
+civ3::Flc::Flc() { clear(this); }
 // close(): the file, its data and tables, and the objects the FLC owns
 // deleted, and its fields cleared; the palette it loads is only forgotten.
 // The palettes' deleting destructor is inlined. The callers discard EAX
@@ -315,16 +310,12 @@ void civ3::Flc::close() {
 // The destructor (0x004c8c80): its vtable, its close, then its base's, the
 // FLC player's, inlined (flc_player_destruct, civ3/engine/animation_ends.cpp):
 // the player's vtable and release and its sprite.
-void civ3::engine::flc_destruct(civ3::FlcPlayer* player) {
-	static_cast<civ3::Flc*>(player)->close();
-	player->FlcPlayer::release();
-	player->sprite.release();
-}
+civ3::Flc::~Flc() { close(); }
 // The deleting destructor (0x004c8cf0): the destructor, then the FLC freed
 // where the flags' bit 0 is set.
 void civ3::Flc::delete_with(uint32_t flags) {
-	FlcPlayer* self = this;
-	civ3::engine::flc_destruct(self);
+	Flc* self = this;
+	self->~Flc();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 // load(flags): the open file's bytes as the FLC's data, the file's view
@@ -437,8 +428,8 @@ uint32_t civ3::Flc::open(const char* source, uint32_t open_flags, Palette* palet
 			file->delete_file(1);
 			flc->file = nullptr;
 		}
-		civ3::MappedFile* block = static_cast<MappedFile*>(civ3::crt::operator_new(civ3::MappedFile::size));
-		civ3::MappedFile* file = block ? civ3::engine::mapped_file_construct(block) : nullptr;
+		void* const block = civ3::crt::operator_new(civ3::MappedFile::size);
+		civ3::MappedFile* file = block ? new (block) civ3::MappedFile : nullptr;
 		flc->file = file;
 		if (!file->open(path, civ3::MappedFile::sequential))
 			return fail(Flc::not_found);
@@ -446,8 +437,8 @@ uint32_t civ3::Flc::open(const char* source, uint32_t open_flags, Palette* palet
 		if (mode & Flc::own_palette_mode) {
 			if (palette) return fail(Flc::has_palette);
 			if (!flc->own_palette) {
-				civ3::Palette* made = static_cast<Palette*>(civ3::crt::operator_new(Palette::size));
-				flc->own_palette = made ? civ3::engine::palette_construct(made) : nullptr;
+				void* const made = civ3::crt::operator_new(Palette::size);
+				flc->own_palette = made ? new (made) civ3::Palette : nullptr;
 				if (!flc->own_palette) return fail(Flc::out_of_memory);
 			}
 			palette = flc->own_palette;

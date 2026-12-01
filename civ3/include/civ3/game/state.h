@@ -68,7 +68,7 @@ struct GameState {
 	const char** text_labels;
 	// The tile the map lookups return for an index outside the map.
 	Tile dummy_tile;
-	Map* tile_map;
+	MapBase* tile_map;
 	Palace palaces[Palace::count];
 	PathFinder path_finder;
 	// The 32 players, constructed in place by a static initialiser.
@@ -148,7 +148,7 @@ CIV3_GLOBAL_PART(sound_volume_setting, sound_volume, int32_t, &(the_new_game().s
 CIV3_SHARED(the_campaign_record, game_state, campaign_record, CampaignRecord);
 CIV3_SHARED(text_labels, game_state, text_labels, const char**);
 CIV3_SHARED(dummy_tile, game_state, dummy_tile, Tile);
-CIV3_SHARED(tile_map, game_state, tile_map, Map*);
+CIV3_SHARED(tile_map, game_state, tile_map, MapBase*);
 CIV3_SHARED(the_palaces, game_state, palaces, Palace[Palace::count]);
 CIV3_SHARED(the_path_finder, game_state, path_finder, PathFinder);
 CIV3_SHARED(the_players, game_state, players, Player[Player::count]);

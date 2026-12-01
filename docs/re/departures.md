@@ -76,6 +76,8 @@ bug.
 | [Label texts past their buffers](#label-texts-past-their-buffers) | An edited labels.txt or scenario whose texts make a line longer than its buffer | The game ends | The run, where the original goes on with its frame overwritten |
 | [A civilopedia text past its entry's numbers](#a-civilopedia-text-past-its-entrys-numbers) | A civilopedia text of 0x110 bytes or more from an edited text file | The game ends | The run, where the original goes on with the entry's pointers overwritten |
 | [A renamed leader past its frame](#a-renamed-leader-past-its-frame) | A network player's name of 0x102 or 0x103 bytes that another machine's player has | A buffer that holds the name and "_1" | Nothing the game keeps |
+| [The map renderer's terrain names past the nine](#the-map-renderers-terrain-names-past-the-nine) | Every map renderer's construction | The nine names and the seven sprites' flags | The low byte of seven sprites' vtable words, which nothing reads |
+| [A loaded network game's eighth slot](#a-loaded-network-games-eighth-slot) | A network game loaded in the set-up, its eighth player an AI's or another machine's | The game ends | The run, where the original goes on until the mouse moves over the chat field |
 
 ## Adding a case
 
@@ -1422,3 +1424,32 @@ zero for the two address bytes, as it does for an entry with no text.
   wider pointers cannot hold, so there is nothing determinate to reproduce.
 - **Known:** none needed; the install's concept titles, icon paths and labels are far shorter
   than 0x40 bytes.
+
+## The map renderer's terrain names past the nine
+
+- **Where:** `MapRenderer::MapRenderer`, 0x004c2980, the scenario's map's renderer.
+- **When:** every construction of the renderer (the scenario's static constructor).
+- **Original:** empties 81 terrain names 0x104 bytes apart from 0x3570 where the renderer
+  has nine, so it writes a 0 byte every 0x104 bytes from the city's field (0x3e94) on, into
+  the sprites made before it: the city, the sprites' pointers and sizes it meets are 0
+  already, it clears the low byte of seven sprites' flags, and the low byte of seven other
+  sprites' vtable words (14 of the flood plains', 63 of the fog's, 15, 80, 145 and 210 of
+  the railroads' and 3 of the roads').
+- **Rewrite:** empties the nine names and clears the seven flags' low bytes by name; it does
+  not write into the seven sprites' vtable words, which are no field of its objects.
+- **Differs:** the seven vtable words' low bytes in the original's memory. No call goes
+  through them and no value the game keeps reads them.
+
+## A loaded network game's eighth slot
+
+- **Where:** the set-up's choice of a loaded game, `MpSetupSlot::choice_changed`'s loop
+  over the players' slots (civ3/ui/mp/mp_setup_pickers.cpp).
+- **When:** a game loaded in the network set-up whose eighth player is an AI's or another
+  machine's.
+- **Original:** shows each slot's kind in the next slot's picker, so the last select runs
+  on the chat field past the slots: it writes the kind (2 or 4) into the field's mouse-move
+  sound, `event_hooks[2]`, then finds the messages' bar's up arrow's `input_callbacks[3]`
+  none and returns. The field's next mouse move plays a sound at that address and fails.
+- **Rewrite:** ends the game at the write.
+- **Differs:** the run between the write and the original's failure. An open eighth slot
+  writes no sound, which the rewrite does too.

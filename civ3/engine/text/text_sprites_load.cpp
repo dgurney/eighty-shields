@@ -12,25 +12,18 @@
 #include "civ3/engine/flc.h"
 #include "civ3/exe_names.h"
 
-namespace {
-// The surface local: 0x2c4 bytes below the entry esp, below the
-// exception frame's three words.
-}
-
 // 0, or pcx_read's error.
 uint32_t civ3::engine::text_sprites_load() {
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	surface_construct(surface);
-	if (const uint32_t error = surface->Surface::read_pcx(::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 0, 0x100, 2)) {
-		surface_destruct(surface);
+	// The surface local: 0x2c4 bytes below the entry esp, below the
+	// exception frame's three words.
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	if (const uint32_t error = surface->Surface::read_pcx(::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 0, 0x100, 2))
 		return error;
-	}
 	// The first and third at (1, 0x23), the second at (0x22, 0x23), 32 by 32.
 	text_sprites()[0].from_surface(surface, 1, 0x23, 0x20, 0x20, 1, 1);
 	text_sprites()[2].from_surface(surface, 1, 0x23, 0x20, 0x20, 1, 1);
 	text_sprites()[1].from_surface(surface, 0x22, 0x23, 0x20, 0x20, 1, 1);
-	surface_destruct(surface);
 	return 0;
 }
 uint32_t civ3::engine::text_sprites_release() {

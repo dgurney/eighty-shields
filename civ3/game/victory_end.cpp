@@ -131,10 +131,7 @@ void end(int32_t kind, int32_t winner) {
 	Date* date = &date_storage;
 	uint8_t& running = the_mp_object().game_end_running;
 	if (civ3::net::is_multiplayer()) {
-		if (running) {
-			static_cast<civ3::DataIO*>(date)->DataIO::destruct();
-			return;
-		}
+		if (running) return;
 		running = 1;
 	}
 	civ3::game::the_interface().close_popups(true);
@@ -150,7 +147,6 @@ void end(int32_t kind, int32_t winner) {
 		show_end_screens(game, kind, winner);
 	}
 	if (civ3::net::is_multiplayer()) running = 0;
-	static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 }
 
 void retire() {

@@ -23,13 +23,6 @@ template <class V> V* delete_if(V* self, uint32_t flags) {
 	return self;
 }
 
-// An FLC player's end as the animation's destructor inlines
-// flc_player_destruct: its vtable, its release, then its sprite's.
-void end_player(civ3::FlcPlayer* player) {
-	player->FlcPlayer::release();
-	player->sprite.release();
-}
-
 // The animation's random wait to its next idle fidget, of 90 to 189.9
 // seconds: (rand() % 1000) * 0.1f + 90.0f, stored as a float.
 float idle_wait(int32_t r) {
@@ -40,11 +33,8 @@ float idle_wait(int32_t r) {
 // The animation's constructor (0x00402270): its base, its two FLC players,
 // its vtable and its state, and its idle wait drawn from rand (the C
 // runtime's, as the step's later waits are).
-civ3::Animation* civ3::engine::animation_construct(civ3::Animation* a) { return new (a) Animation; }
 civ3::Animation::Animation() {
 	Animation* a = this;
-	civ3::engine::flc_player_construct(&a->player);
-	civ3::engine::flc_player_construct(&a->player2);
 	for (uint32_t k = 0; k < 19; ++k) a->sounds[k] = 0;
 	a->info = nullptr;
 	a->frame_time = 0.0f;
@@ -69,43 +59,41 @@ civ3::Animation::Animation() {
 }
 // Its destructor (0x004023a0): its vtable, each kind's sound taken out of the
 // sound mixer and deleted (its slot 0), its FLC players ended, then its base.
-void civ3::Animation::destruct() {
+civ3::Animation::~Animation() {
 	Animation* animation = this;
 	SoundDevice* mixer = &the_sound_wave_manager();
+	const bool mixing = !engine::sound_wave_manager_ended();
 	for (uint32_t kind = 0; kind < std::size(animation->sounds); ++kind) {
 		SoundProxy* sound(animation->sounds[kind]);
 		if (!sound) continue;
-		mixer->mixer_remove(sound);
+		if (mixing) mixer->mixer_remove(sound);
 		if (SoundProxy* held{animation->sounds[kind]}) held->delete_sound(1);
 		animation->sounds[kind] = 0;
 	}
-	end_player(&animation->player2);
-	end_player(&animation->player);
-	animation->AnimationBase::destruct();
 }
 // The scalar deleting destructors (slot 0 of their vtables): the
 // animation's, the FLC player's, the animation's base's and the animations'
 // info's, each its destructor, then the block freed where the flags ask.
 civ3::Animation* civ3::Animation::scalar_deleting_destructor(uint32_t flags) {
 	Animation* self = this;
-	self->destruct();
+	self->~Animation();
 	delete_if(self, flags);
 	return self;
 }
 void civ3::FlcPlayer::delete_with(uint32_t flags) {
 	FlcPlayer* self = this;
-	engine::flc_player_destruct(self);
+	self->~FlcPlayer();
 	delete_if(self, flags);
 }
 civ3::AnimationBase* civ3::AnimationBase::scalar_deleting_destructor(uint32_t flags) {
 	AnimationBase* self = this;
-	self->AnimationBase::destruct();
+	self->~AnimationBase();
 	delete_if(self, flags);
 	return self;
 }
 void civ3::AnimationInfo::delete_with(uint32_t flags) {
 	AnimationInfo* self = this;
-	self->AnimationInfo::destruct();
+	self->~AnimationInfo();
 	delete_if(self, flags);
 }
 // The summary's and the animations' info's base's deleting destructors
@@ -121,11 +109,18 @@ void civ3::AnimationInfoBase::delete_with(uint32_t flags) {
 	AnimationInfoBase* self = this;
 	delete_if(self, flags);
 }
+civ3::DwordList::DwordList() {
+	array = nullptr;
+	capacity = 0;
+	count = 0;
+}
+civ3::DwordList::~DwordList() {
+	if (civ3::Word* const words = array) civ3::crt::operator_delete(words);
+	array = nullptr;
+}
 namespace {
-civ3::DwordList* delete_list(civ3::DwordList* self, uint32_t flags) {
-	civ3::DwordList* list = self;
-	if (civ3::Word* const array = list->array) civ3::crt::operator_delete(array);
-	list->array = nullptr;
+template <class List> civ3::DwordList* delete_list(List* self, uint32_t flags) {
+	self->~List();
 	return delete_if(self, flags);
 }
 } // namespace
@@ -134,11 +129,7 @@ void civ3::UnitArtPalettes::delete_with(uint32_t flags) { delete_list(this, flag
 void civ3::UnitArtSheets::delete_with(uint32_t flags) { delete_list(this, flags); }
 // The animation's base's constructor (0x004036a0): its summary at 4, its
 // list empty, its vtable and its state.
-civ3::AnimationBase* civ3::engine::animation_base_construct(civ3::AnimationBase* a) { return new (a) AnimationBase; }
 civ3::AnimationBase::AnimationBase() {
-	list.array = nullptr;
-	list.capacity = 0;
-	list.count = 0;
 	base_unknown_38 = 0;
 	base_unknown_3c = 0;
 	base_unknown_34 = -1;
@@ -146,7 +137,6 @@ civ3::AnimationBase::AnimationBase() {
 }
 // The summary's constructor (0x00403c00): facing 3, the idle kind in
 // direction 3, nothing queued, at 0, and its 0x2c 0.5.
-civ3::AnimationSummary* civ3::engine::animation_summary_construct(AnimationSummary* summary) { return new (summary) AnimationSummary; }
 civ3::AnimationSummary::AnimationSummary() {
 	AnimationSummary* summary = this;
 	summary->x = 0;
@@ -161,34 +151,17 @@ civ3::AnimationSummary::AnimationSummary() {
 	summary->direction = 3;
 	summary->unknown_2c = 0.5f;
 }
-civ3::AnimationInfoBase* civ3::engine::animation_info_base_construct(AnimationInfoBase* info) { return new (info) AnimationInfoBase; }
 // The FLC player's destructor (0x004034e0): its vtable, its release, then
 // its sprite (the sprite's vtable and release).
-void civ3::engine::flc_player_destruct(FlcPlayer* player) { end_player(player); }
-// The animation's base's destructor (0x00403700), which Animation::destruct
+civ3::FlcPlayer::~FlcPlayer() { FlcPlayer::release(); }
+// The animation's base's destructor (0x00403700), which the animation's destructor
 // and the base's deleting destructor (0x004036e0) end with: its vtable and
 // its list's (at 0x44), the list's array at 0x48 freed, then its
-// summary's at 4 (a tail jump).
-void civ3::AnimationBase::destruct() {
-	AnimationBase* animation = this;
-	if (civ3::Word* const array = animation->list.array) crt::operator_delete(static_cast<void*>(array));
-	animation->list.array = nullptr;
-	animation->summary()->AnimationSummary::destruct();
-}
-// The summary's destructor, which only restores its vtable.
-void civ3::AnimationSummary::destruct() {}
-// The base's destructor, which only restores its vtable.
-void civ3::AnimationInfoBase::destruct() {}
+// summary's at 4 (a tail jump), which only restores its vtable.
+civ3::AnimationBase::~AnimationBase() = default;
 // An animation's info's destructor (0x00405c70) frees the INI path before
-// returning to the base type.
-void civ3::AnimationInfo::destruct() {
+// its base's, which only restores its vtable.
+civ3::AnimationInfo::~AnimationInfo() {
 	AnimationInfo* info = this;
 	if (int8_t* const path = info->path) crt::operator_delete(static_cast<void*>(path));
-	info->AnimationInfoBase::destruct();
-}
-// The tile effect's destructor (0x004efb60) jumps to its animation's.
-uint32_t civ3::TileEffect::destruct() {
-	TileEffect* effect = this;
-	effect->animation.destruct();
-	return 0u;
 }

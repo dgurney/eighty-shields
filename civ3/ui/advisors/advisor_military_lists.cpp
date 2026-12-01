@@ -213,7 +213,7 @@ void MilitaryAdvisor::list_by_type(int32_t p) {
 	MilitaryAdvisor* screen = self;
 	const bool mine_at_entry = p == civ3::screen_player();
 	const int32_t page = screen->first_type_row[!mine_at_entry];
-	UnitRows* rows = mine_at_entry ? &screen->our_rows.value : &screen->shown_rows.value;
+	UnitRows* rows = mine_at_entry ? &screen->our_rows : &screen->shown_rows;
 	const auto made = [&] { return static_cast<int32_t>(rows->player) == p && rows->listed && static_cast<int32_t>(rows->row_count) >= 1; };
 	int32_t total = 0;
 	if (!made()) {
@@ -293,7 +293,7 @@ void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
 	Surface* surface = self->form();
 	const bool mine = p == civ3::screen_player();
 	MilitaryAdvisor* screen = self;
-	UnitRows* rows = mine ? &screen->our_rows.value : &screen->shown_rows.value;
+	UnitRows* rows = mine ? &screen->our_rows : &screen->shown_rows;
 	UnitRow* row = unit_rows_at(rows, static_cast<uint32_t>(i));
 	const int32_t type = static_cast<int32_t>(row->type);
 	const uint32_t k = static_cast<uint32_t>(row_on_page);

@@ -138,7 +138,7 @@ struct Building {
 	// treasury_earns_5_percent).
 	static constexpr uint32_t treasury_interest = 1u << 3;
 
-	uint32_t init();
+	Building();
 	int32_t read(CrtFile* file);
 	// write(file): the record's length and fields (writer.h), as its reader
 	// reads them. Returns fseek's result.

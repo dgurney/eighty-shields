@@ -9,7 +9,7 @@ namespace {
 CIV3_GLOBAL(destructed_sprites, text_sprite_destructed, uint8_t);
 
 civ3::Sprite* construct(uint32_t index) {
-	return civ3::engine::sprite_construct(&civ3::engine::text_sprites()[static_cast<int32_t>(index)]);
+	return new (&civ3::engine::text_sprites()[static_cast<int32_t>(index)]) civ3::Sprite;
 }
 
 void destroy(uint32_t index, uint8_t bit) {

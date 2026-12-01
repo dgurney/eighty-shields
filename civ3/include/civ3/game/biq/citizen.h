@@ -10,6 +10,8 @@
 namespace civ3::biq {
 
 struct Citizen {
+	// Not the default, no names, no tech, no effects.
+	Citizen();
 	uint32_t unread;                   // 0x00, the record's length, then what is left of it
 	int32_t is_default;                // 0x04, the scenario's default_citizen is the last with it set
 	FixedString<32> name;              // 0x08
@@ -30,12 +32,6 @@ struct Citizen {
 	// reads them. Returns fseek's result.
 	int32_t write(CrtFile* file);
 };
-
-namespace citizen {
-
-Citizen* construct(Citizen* z);
-
-} // namespace citizen
 
 } // namespace civ3::biq
 

@@ -7,28 +7,19 @@
 #include "platform/input.h"
 #include "platform/movie.h"
 
-namespace civ3::engine {
-namespace {
-namespace movie = platform::movie;
-}
-
-MoviePlayer* movie_player_construct(MoviePlayer* player) {
-	new (player) civ3::MoviePlayer;
-	player->playback = nullptr;
-	player->window = 0;
-	return player;
-}
-
-} // namespace civ3::engine
-
 civ3::MoviePlayer* civ3::MoviePlayer::scalar_deleting_destructor(uint32_t flags) {
 	MoviePlayer* player = this;
-	player->destruct();
+	player->~MoviePlayer();
 	if (flags & 1) crt::operator_delete(player);
 	return player;
 }
 
-void civ3::MoviePlayer::destruct() {
+civ3::MoviePlayer::MoviePlayer() {
+	playback = nullptr;
+	window = 0;
+}
+
+civ3::MoviePlayer::~MoviePlayer() {
 	MoviePlayer* player = this;
 	platform::movie::close(player->playback);
 	player->playback = nullptr;

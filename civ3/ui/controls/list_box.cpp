@@ -54,16 +54,11 @@ void scroll_ranges(ListBoxBase* b, Form* w, uint32_t flags) {
 
 } // namespace
 
-ListBox* list_box_construct(ListBox* self, uint32_t most_derived) {
-	// Where it is the most derived class: its class, through which its
-	// virtual bases are found, its virtual bases, then its class again over
-	// them. A derived class's constructor makes them and its own.
-	if (most_derived) {
-		new (self) ListBox;
-		engine::form_construct(self);
-		list_part_construct(self);
-		new (self) ListBox;
-	}
+} // namespace civ3::ui
+
+// 0x00615ce0, after its virtual bases where it is the most derived class.
+civ3::ListBox::ListBox() {
+	ListBox* self = this;
 	ListBoxLook* look = &the_list_box_look();
 	ListBoxSettings* settings = &the_list_box_settings();
 	self->mouse_x = -1;
@@ -89,15 +84,10 @@ ListBox* list_box_construct(ListBox* self, uint32_t most_derived) {
 	self->base()->unknown_b8 = 1;
 	self->layout = 0;
 	self->look = 0;
-	return self;
 }
 
-void list_box_destruct(Form* form) {
-	ListBox* box = ListBox::from_form(form);
-	box->clear();
-}
-
-} // namespace civ3::ui
+// Before its virtual bases' destructors where it is the most derived class.
+civ3::ListBox::~ListBox() { clear(); }
 
 int32_t civ3::ListBox::add(const char* text, int32_t id, uint32_t single) {
 	ListBox* self = this;

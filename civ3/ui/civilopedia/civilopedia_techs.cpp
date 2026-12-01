@@ -67,16 +67,10 @@ uint32_t row_label(int32_t kind) {
 
 } // namespace civ3::ui
 
-civ3::CivilopediaEntry* civ3::CivilopediaTech::delete_entry(uint32_t flags) {
-	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	destruct();
-	if (flags & 1) crt::operator_delete(self);
-	return self;
-}
+civ3::CivilopediaTech::~CivilopediaTech() { ui::civilopedia_page::free_entry(this); }
 
-void civ3::CivilopediaTech::destruct() {
-	CivilopediaEntry* self = this;
-	ui::civilopedia_page::destruct(self);
+civ3::CivilopediaEntry* civ3::CivilopediaTech::delete_entry(uint32_t flags) {
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
 
 void civ3::CivilopediaTech::draw_page() {
@@ -85,8 +79,6 @@ void civ3::CivilopediaTech::draw_page() {
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
 	ui::civilopedia_page::Page page(depth);
 	Civilopedia* pedia = page.pedia;
@@ -94,7 +86,7 @@ void civ3::CivilopediaTech::draw_page() {
 	biq::Tech* tech = &civ3::the_scenario().techs[self->record];
 	ui::civilopedia_page::record_at(self) = tech;
 	page.head(self, 0x80002108);
-	page.read_texts(self, reader, key);
+	page.read_texts(self, key);
 	if (ui::civilopedia_page::Page::describes(self)) {
 		static_cast<::civ3::Window*>(rows_bar)->close();
 		static_cast<::civ3::Window*>(columns_bar)->close();
@@ -271,13 +263,11 @@ void civ3::CivilopediaTech::draw_picture(int32_t x, int32_t y) {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	// The picture's sprite, where the original's frame has it; the calls
 	// go below it.
-	Sprite picture_storage{};
-	Sprite* picture = &picture_storage;
-	civ3::engine::sprite_construct(picture);
+	ZeroFilled<Sprite> picture_storage;
+	Sprite* picture = picture_storage.get();
 	civ3::ui::tech_picture(the_tech_tree().form(), self->record, picture);
 	picture->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	picture->release();
-	ui::civilopedia_page::end_sprite(picture);
 }
 
 void civ3::CivilopediaTech::draw_icon(int32_t x, int32_t y, Form* form) {
@@ -301,9 +291,8 @@ void civ3::CivilopediaTech::leave_page() {
 // PEDIAICONS_MISSING_ENTRY. Its `this` (the tech tree) is unread; its
 // surface is a local 0x2c4 below the entry esp, as the original's.
 void civ3::ui::tech_picture(Form*, int32_t tech, Sprite* sprite) {
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	civ3::temp_str().assign(civ3::the_scenario().techs[static_cast<uint32_t>(tech)].civilopedia.view());
 	civ3::temp_str().append(::source_literals::str_large.get());
 	const auto resolve = [&](const char* name) {
@@ -320,5 +309,4 @@ void civ3::ui::tech_picture(Form*, int32_t tech, Sprite* sprite) {
 		civ3::engine::text_param_string(1, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	}
-	civ3::engine::surface_destruct(surface);
 }

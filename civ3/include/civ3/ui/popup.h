@@ -49,7 +49,7 @@ static_assert(offsetof(PopupDefaults, button_text_colors) == 0x4c);
 static_assert(offsetof(PopupDefaults, button_setting_5fc) == 0x7c);
 static_assert(sizeof(PopupDefaults) == 0x8c);
 
-// The popup's choices (popup_choices_construct, 0x00619150): its list
+// The popup's choices (constructor 0x00619150): its list
 // box, radio list, check box, picture grid and text fields, which share one
 // form and one list part; `kind` says which of them is shown.
 struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
@@ -175,7 +175,6 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	// A choice in the popup's list, `text` with its `value`, as the list's kind
 	// takes one. 0 for a kind that takes none.
 	int32_t add_choice(const char* text, int32_t value);
-	void destruct();
 	uint32_t set_kind(uint32_t kind, Window* parent, int32_t x, int32_t y, uint32_t flags);
 	uint32_t attach(Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice);
 	uint32_t measure_choices();
@@ -199,7 +198,7 @@ static_assert(offsetof(PopupSound, number) == 0x104);
 static_assert(offsetof(PopupSound, pan) == 0x114);
 static_assert(sizeof(PopupSound) == 0x118);
 
-// The popup (constructor popup_construct, vtable popup_base_vtable, its
+// The popup (vtable popup_base_vtable, its
 // surface's popup_part_base_vtable; C3X's PopupForm), 0x2134 bytes. The
 // game's popup form derives from it (Popup::game_popup_size).
 struct Popup : Form {
@@ -421,7 +420,8 @@ struct Popup : Form {
 	uint32_t take_answer(uint32_t unused_arg_0);
 	uint32_t movable2(uint32_t unused_arg_0, uint32_t unused_arg_1);
 	uint32_t movable1(uint32_t unused_arg_0);
-	void destruct();
+	Popup();
+	~Popup();
 	uint32_t set_ok_button_text(const char* text);
 	uint32_t set_cancel_button_text(const char* text);
 	uint32_t set_ok_tooltip(const char* text);
@@ -483,8 +483,8 @@ struct GamePopup : Popup {
 
 	static constexpr int32_t no_advisor = 6;
 
+	GamePopup();
 	uint32_t load_game_script(const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
-	void destruct();
 	void game_answer(int32_t answer);
 	void close_with_head(uint32_t unused_arg_0, uint32_t unused_arg_1);
 	uint32_t reset_style();
@@ -523,7 +523,7 @@ Popup* get_popup_form();
 
 // The popup's constructor: its form, members and buttons, and its
 // settings from the popups' defaults. Its `this`.
-Popup* popup_construct(Popup* self);
+
 
 } // namespace ui
 } // namespace civ3
@@ -570,12 +570,9 @@ uint32_t popup_choices_slot_12c(Form* entry);
 Word popup_choices_part_paint(ListBoxBase* part);
 uint32_t popup_choices_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 
-void popup_choices_destruct_members(Form* form);
 PopupChoices* popup_choices_delete(Form* form, uint32_t flags);
 PopupChoices* popup_choices_surface_delete(Surface* surface, uint32_t flags);
 PopupChoices* popup_choices_part_delete(ListBoxBase* part, uint32_t flags);
-
-PopupChoices* popup_choices_construct(PopupChoices* self, uint32_t most_derived);
 
 uint32_t popup_defaults_init();
 void popup_defaults_release();

@@ -36,6 +36,10 @@ struct GovernorPicker : Picker {
 	int32_t id;                        // 0x34bc
 	CIV3_FIELDS(id)
 
+	// Its constructor (0x0053e0a0): the picker's, then its vtable, and its
+	// id 0.
+	GovernorPicker();
+
 	static const uint32_t size;
 };
 inline constexpr uint32_t GovernorPicker::size = sizeof(GovernorPicker);
@@ -105,9 +109,12 @@ struct Governor : Form {
 	};
 	static constexpr uint32_t text_count = 37;
 
-	// Its destructor (0x0053b6b0): its vtables, its pickers' destructors, the
-	// last first, its sprite's, its check box's, then its form's.
-	void destruct();
+	// Its constructor (0x0053ab00) is its form's, its check box's, its
+	// sprite's and its pickers'; the static constructor (0x0053aad0)
+	// constructs the global `governor` and gives atexit its destructor
+	// (0x0053aaf0). Its destructor (0x0053b6b0): its vtables, its pickers'
+	// destructors, the last first, its sprite's, its check box's, then its
+	// form's.
 	// The picker open closed (0x0053dff0), and none open; the callers call it
 	// only where one is (open_picker is not -1), the ids of the pickers being
 	// 0 to 43.
@@ -147,19 +154,6 @@ struct Governor : Form {
 	int32_t on_key(int32_t character, int32_t key);
 };
 
-namespace ui {
-
-// The dialog's constructor (0x0053ab00): its form's, its check box's, its
-// sprite's and its pickers' (governor_picker_construct, the picker's
-// destructor for an unwinding, which the game never does), then its
-// vtables. Its `this`. The static constructor (0x0053aad0) constructs the
-// global `governor` with it and gives atexit its destructor (0x0053aaf0).
-Governor* governor_construct(Governor* self);
-// The dialog's picker's constructor (0x0053e0a0): the picker's, then its
-// vtable, and its id 0. Its `this`.
-GovernorPicker* governor_picker_construct(GovernorPicker* self);
-
-} // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {

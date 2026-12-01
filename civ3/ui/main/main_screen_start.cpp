@@ -48,12 +48,10 @@ void civ3::MainScreen::new_game() {
 	if (prefs::read_int(::source_literals::str_play_intro.ptr(), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
-
-	MoviePlayer playback{};
-	MoviePlayer* movie = &playback;
 	civ3::FixedString<0x110> path{};
 	engine::WindowGraphics* graphics = engine::window_graphics();
-	civ3::engine::movie_player_construct(movie);
+	ZeroFilled<MoviePlayer> playback;
+	MoviePlayer* movie = playback.get();
 	movie->window = graphics->window_handle();
 	char* const source = the_scenario().resolve(::source_literals::str_intro_movie.ptr(), false);
 	path.assign(cstr::view(source));
@@ -72,7 +70,6 @@ void civ3::MainScreen::new_game() {
 	}
 	static_cast<Form*>(self)->Form::clear(0x80000000u);
 	key_swallowed() = 0;
-	movie->destruct();
 }
 
 void civ3::MainScreen::debug_start() {

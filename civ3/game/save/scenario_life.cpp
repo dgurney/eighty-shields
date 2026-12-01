@@ -10,12 +10,11 @@
 //
 // The original's constructors register an exception frame for the members
 // built so far; guest exceptions are never dispatched, so the frames and
-// their funclets are omitted. The
-// destructor inlines the RULE object's and the landmasses' list's
-// destructors: RULE's is called by its name (biq::Rules::destruct), whose
-// writes are the same (the inlined copy's clamp_int(0, 0, 100) for the
-// array's size gives 0, so that it allocates nothing, as the call's does),
-// and GAME's (biq_game_setup_destruct), which is the inlined call of
+// their funclets are omitted. The destructor inlines the RULE object's and
+// the landmasses' list's destructors, which here are their own: RULE's
+// writes are the same as its inlined copy's (that copy's
+// clamp_int(0, 0, 100) for the array's size gives 0, so that it allocates
+// nothing, as the call's does), and GAME's is the inlined call of
 // biq_game_setup_set_playable_civ_count(0). Its test of the map's DataIO for
 // null before its destructor (0x004c95c8) is MSVC's cast of a member, which
 // is never null, and is left out.
@@ -134,8 +133,8 @@ void civ3::map::construct_job(MapJob* job, int32_t index) {
 	}
 }
 
-civ3::Map* civ3::Map::set_tile_map() {
-	Map* map = this;
+civ3::MapBase* civ3::MapBase::set_tile_map() {
+	MapBase* map = this;
 	tile_map() = map;
 	return map;
 }
@@ -145,7 +144,7 @@ civ3::Map* civ3::Map::set_tile_map() {
 // civilization distance of 1 and 8 civilizations (each through clamp_int to
 // the setup's bounds), the wrap flags 5, no start locations, the worker
 // jobs' records, and the tiles' map set to it, which is a Map once its own
-// constructor has run.
+// constructor has run (its tiles' methods ask it after that).
 civ3::MapBase::MapBase() {
 	using namespace civ3::map;
 	MapBase* map = this;
@@ -183,19 +182,12 @@ civ3::MapBase::MapBase() {
 	map->seed = 0;
 	for (uint32_t i = 0; i < 32; ++i) map->start_locations[i] = -1;
 	for (int32_t i = 0; i < 13; ++i) construct_job(&map->jobs[i], i);
-	reinterpret_cast<Map*>(map)->set_tile_map();
+	map->set_tile_map();
 }
 
 // The map built (0x005d8990): its base, its DataIO ("WRLD"), its list of
 // landmasses empty, its renderer and no landmasses.
 civ3::Map::Map() {
-	IdList* landmasses = &this->landmasses;
-	landmasses->slots = nullptr;
-	landmasses->free_head = -1;
-	landmasses->free_count = 0;
-	landmasses->last = -1;
-	landmasses->capacity = 0;
-	civ3::game::the_interface().construct_map_renderer(this);
 	unknown_210 = 0;
 	continents = nullptr;
 	WorldRecord::fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
@@ -221,11 +213,6 @@ civ3::ScenarioBase::ScenarioBase() {
 	version->minor = 8;
 	version->description.assign_padded(std::string_view{});
 	version->BiqVersion::set_title(::civ3::image_strings::ansi_empty.ptr());
-	civ3::game::biq_game_setup_construct(&s->game_setup);
-	biq::Rules* rules = &s->rules;
-	rules->spaceship_parts = nullptr;
-	rules->culture_level_names = nullptr;
-	rules->reset();
 	biq::remove_temp_files();
 	s->fourcc = civ3::fourcc("BIC ");
 	s->path_changed = 0;
@@ -267,56 +254,17 @@ civ3::Scenario::Scenario() { explosion_palette = nullptr; }
 // The battle, cleared.
 civ3::Fighter::Fighter() { civ3::fighter::construct(this); }
 
-civ3::Scenario* civ3::scenario::construct(Scenario* s) { return new (s) Scenario; }
-
-void civ3::Scenario::destruct() {
-	Scenario* s = this;
-	Map* map = &s->map;
-	civ3::game::the_interface().destruct_map_renderer(map);
-	// The landmasses' list's destructor: each landmass deleted through its
-	// scalar deleting destructor, and the slots freed.
-	IdList* landmasses = &map->landmasses;
-	if (landmasses->slots) {
-		landmasses->free_head = -1;
-		landmasses->last = -1;
-		landmasses->free_count = 0;
-		for (int32_t i = 0; i < landmasses->capacity; ++i) {
-			IdSlot* slot = &landmasses->slots[i];
-			slot->next_free = -1;
-			if (Continent* item = static_cast<Continent*>(slot->item); item) (void)item->delete_this(1);
-			landmasses->slots[i].item = 0;
-		}
-		crt::operator_delete(static_cast<void*>(landmasses->slots));
-		landmasses->slots = nullptr;
-	}
-	static_cast<WorldRecord*>(map)->DataIO::destruct();
-	map->base_destruct();
-	// The base's destructor, which the original inlines.
-	s->base_destruct();
-}
-
-void civ3::Scenario::base_destruct() {
-	Scenario* s = this;
+// The base's destructor (which the original inlines into the whole
+// object's, after the map's end): the set-up's reset, the temporary files
+// removed, then GAME's and RULE's ends and the DataIO's.
+civ3::ScenarioBase::~ScenarioBase() {
+	ScenarioBase* s = this;
 	s->set_up();
 	biq::remove_temp_files();
-	s->rules.destruct();
-	s->game_setup.destruct();
-	s->DataIO::destruct();
 }
 
-civ3::DataIO* civ3::ScenarioBase::delete_this(uint32_t flags) {
-	Scenario* s = static_cast<civ3::Scenario*>(this);
-	s->base_destruct();
-	if (flags & 1) crt::operator_delete(s);
-	return s;
-}
-
-civ3::DataIO* civ3::Scenario::delete_this(uint32_t flags) {
-	Scenario* s = this;
-	s->destruct();
-	if (flags & 1) crt::operator_delete(s);
-	return s;
-}
+civ3::DataIO* civ3::ScenarioBase::delete_this(uint32_t flags) { return delete_object(flags); }
+civ3::DataIO* civ3::Scenario::delete_this(uint32_t flags) { return delete_object(flags); }
 
 void civ3::Scenario::run(int32_t width, int32_t height, int32_t quick_start) {
 	Scenario* s = this;
@@ -330,9 +278,7 @@ void civ3::Scenario::run(int32_t width, int32_t height, int32_t quick_start) {
 }
 
 int32_t civ3::scenario::static_init() {
-	construct(&the_scenario());
+	new (&the_scenario()) Scenario;
 	return platform::lifetime::on_exit(&static_destroy);
 }
-void civ3::scenario::static_destroy() {
-	the_scenario().destruct();
-}
+void civ3::scenario::static_destroy() { std::destroy_at(&the_scenario()); }

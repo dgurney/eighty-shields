@@ -25,9 +25,10 @@ struct FileDialog {
 	// argument nothing reads.
 	char* save(bool name, uint32_t);
 	char* open(bool name, uint32_t);
-	// The destructor, which only sets the vtable, and the deleting one, which
-	// frees the dialog where `flags` has bit 0.
-	void destruct();
+	// The constructor: no file, title, filter, extension or folder. The
+	// deleting destructor frees the dialog where `flags` has bit 0.
+	FileDialog();
+	virtual ~FileDialog() = default;
 	FileDialog* scalar_deleting_destructor(uint32_t flags);
 	// A pair of the filter added, its description first: 0, or 3 where either
 	// string is null, or 4 where the filter has no room for them.
@@ -37,13 +38,6 @@ struct FileDialog {
 	int32_t set_extension(const char* extension);
 	int32_t set_title(const char* title);
 };
-
-namespace file_dialog {
-
-// The constructor: no file, title, filter, extension or folder.
-FileDialog* construct(FileDialog* self);
-
-} // namespace file_dialog
 
 } // namespace civ3
 

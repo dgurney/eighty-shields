@@ -420,12 +420,12 @@ int32_t civ3::Player::choose_next_research(uint32_t goal_reached_arg) {
 	Player* p = this;
 	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
 
-	Sprite picture_storage{};
-	Sprite* picture = &picture_storage;
 	civ3::FixedString<16> turns_text{};
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	ui.research_menu_open();
-	civ3::engine::sprite_construct(picture);
+	// The popup's picture, a sprite of the frame's made here.
+	ZeroFilled<Sprite> picture_storage;
+	Sprite* picture = picture_storage.get();
 	ui.research_list_open();
 	// The game's popup, where the person chose on it.
 	std::optional<civ3::game::Popup> shown_on;

@@ -73,10 +73,9 @@ struct EspionageState : Form {
 	void on_move(int32_t x, int32_t y);
 	void on_right(int32_t x, int32_t y);
 	void on_left(int32_t x, int32_t y);
-	uint32_t destruct();
+	EspionageState();
 };
 
 bool player_knows_building_with_flags(Player* self, uint32_t flags);
-EspionageState* espionage_screen_construct(EspionageState* a);
 
 } // namespace civ3::ui

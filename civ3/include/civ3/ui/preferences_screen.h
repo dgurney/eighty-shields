@@ -84,8 +84,10 @@ struct AudioPreferences : Form {
 	uint32_t scrolled(uint32_t id, int32_t position);
 	uint32_t command(int32_t command);
 	uint32_t on_key(uint32_t unused_arg_0, uint32_t key);
-	uint32_t destruct();
 	uint32_t paint_prefs();
+	// Its constructor is its form's and its members', and its destructor
+	// theirs, the last first (the original inlines its sliders' and its
+	// buttons').
 };
 // Original offsetof(AudioPreferences, boxes) + 30 * sizeof(CheckBox) == 0xd8a0.
 // Original offsetof(AudioPreferences, boxes) + 31 * sizeof(CheckBox) == 0xdf34.
@@ -97,6 +99,5 @@ namespace civ3::ui {
 
 uint32_t preferences_speed_open(civ3::AudioPicker* picker);
 uint32_t preferences_speed_picked(civ3::AudioPicker* picker);
-civ3::AudioPreferences* preferences_construct(civ3::AudioPreferences* prefs);
 
 } // namespace civ3::ui

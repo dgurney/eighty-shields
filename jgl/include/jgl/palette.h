@@ -38,6 +38,8 @@ inline constexpr uint32_t entry_rgb = 0x20; // (index): the address of jgl's tri
 } // namespace palette_slot
 
 struct Palette : Object {
+	explicit Palette(PaletteHolder* holder);
+	~Palette() override;
 	civ3::Vtable class_vtable() const override;
 	civ3::Vtable vtable() const { return class_vtable(); }
 	uint32_t delete_object(uint32_t) override;
@@ -107,9 +109,4 @@ uint32_t random_below(uint32_t* seed, uint32_t n);
 } // namespace palette
 
 } // namespace jgl
-
-namespace jgl::palette {
-Palette* construct(Palette* self, PaletteHolder* holder);
-void destruct(Palette* self);
-}
 

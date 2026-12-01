@@ -29,7 +29,7 @@ struct Tech {
 	static constexpr int32_t current_format = 1;
 	static constexpr uint32_t old_flavours = 0x1fc00;
 
-	int32_t* init();
+	Tech();
 	int32_t read(CrtFile* file);
 	// write(file): the record's length and fields (writer.h), as its reader
 	// reads them. Returns fseek's result.

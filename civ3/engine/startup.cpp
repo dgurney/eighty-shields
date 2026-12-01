@@ -28,12 +28,9 @@ WindowGraphics* engine_load_jgl(const char* path) {
 uint32_t engine_ui_init() {
 	// Its region-table destructors flush timer messages even with no active
 	// timer. Keep this lifetime: an empty drawing surface still pumps events.
-	Surface temporary_storage{};
-	Surface* temporary = &temporary_storage;
-	surface_construct(temporary);
+	ZeroFilled<Surface> temporary;
 	for (uint32_t i = 0; i < 4; ++i) modal_windows()[i] = nullptr;
 	debug_trace();
-	surface_destruct(temporary);
 	return 0;
 }
 

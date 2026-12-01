@@ -54,14 +54,16 @@ Sprite* city_icon(CivilopediaEntry* self) {
 
 } // namespace
 
-CivilopediaEntry* civilopedia_building_construct(CivilopediaEntry* self, int32_t record) {
-	biq::Building* b = civ3::scenario::building(record);
-	new (self) CivilopediaBuilding;
+} // namespace civ3::ui
+
+civ3::CivilopediaBuilding::CivilopediaBuilding(int32_t index) {
+	CivilopediaBuilding* self = this;
+	biq::Building* b = civ3::scenario::building(index);
 	self->allowed = nullptr;
 	self->allowed_count = 0;
-	self->kind = building_kind(b);
-	self->record = record;
-	record_at(self) = b;
+	self->kind = ui::building_kind(b);
+	self->record = index;
+	self->record_at = b;
 	self->more_count = -1;
 	self->line_count = -1;
 	self->lines = 0;
@@ -70,39 +72,27 @@ CivilopediaEntry* civilopedia_building_construct(CivilopediaEntry* self, int32_t
 	self->name[0x3f] = 0;
 	self->key.assign(b->civilopedia.view());
 	self->key[0x3f] = 0;
-	return self;
 }
 
-} // namespace civ3::ui
+civ3::CivilopediaBuilding::~CivilopediaBuilding() { ui::civilopedia_page::free_entry(this); }
 
 civ3::CivilopediaEntry* civ3::CivilopediaBuilding::delete_entry(uint32_t flags) {
-	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	return ui::civilopedia_page::delete_entry<ui::civilopedia_building_destruct>(self, flags);
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
-
-namespace civ3::ui {
-
-void civilopedia_building_destruct(CivilopediaEntry* self) {
-	destruct(self);
-}
-
-} // namespace civ3::ui
 
 void civ3::CivilopediaBuilding::draw_page() {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	civ3::FixedString<0x104> key_buffer{};
-	// The text reader and the second text's key, where the original's frame
-	// has them; the calls go below it.
+	// The second text's key, where the original's frame has it beside the
+	// text reader; the calls go below it.
 	constexpr uint32_t depth = 0x28c;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
 	ui::civilopedia_page::Page page(depth);
 	biq::Building* b = civ3::scenario::building(self->record);
 	ui::civilopedia_page::record_at(self) = b;
 	page.head(self, 0x80004200);
 	page.blue_links();
-	page.read_texts(self, reader, key);
+	page.read_texts(self, key);
 	if (ui::civilopedia_page::Page::describes(self)) {
 		page.paragraphs(self->more_lines, self->more_count);
 		return;

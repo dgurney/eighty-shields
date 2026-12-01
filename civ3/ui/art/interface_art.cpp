@@ -22,7 +22,7 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/image_strings.h"
 #include "civ3/ui/interface_art.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
@@ -107,36 +107,21 @@ const char* temp(std::string_view text) {
 	return civ3::temp_str().ptr();
 }
 
-// MSVC vector allocations store the element count before the first object (0x0054a2c0, 0x0054bef0).
-template <class T> struct ArtArray {
-	int32_t count;
-	T first;
-	CIV3_FIELDS(count, first)
-	static constexpr uint32_t header_size = sizeof(int32_t) > alignof(T) ? sizeof(int32_t) : alignof(T);
-};
-
-template <class T, auto Construct, auto Destroy>
-T* make_art_array(int32_t count) {
-	void* const block = crt::operator_new(static_cast<uint32_t>(count) * T::size + ArtArray<T>::header_size);
-	if (!block) return nullptr;
-	ArtArray<T>* array = static_cast<ArtArray<T>*>(block);
-	array->count = count;
-	T* first = &array->first;
-	crt::eh_vector_constructor_iterator(first, T::size, count, Construct, Destroy);
-	return first;
-}
+// The arts' arrays, new[]'s (0x0054a2c0, 0x0054bef0): the element count
+// before the first object.
+template <class T> T* make_art_array(int32_t count) { return crt::new_array<T>(count); }
 
 constexpr std::string_view culture_groups[5] = {"AMER", "EURO", "ROMAN", "MIDEAST", "ASIAN"};
 
 } // namespace
 
 uint32_t font_table_static_initialize() {
-	engine::font_table_construct(&font_table());
+	new (&font_table()) DrawingFontTable;
 	return platform::lifetime::on_exit(&font_table_static_destroy);
 }
 
 void font_table_static_destroy() {
-	font_table().release();
+	std::destroy_at(&font_table());
 }
 
 void startup_load_art() {
@@ -209,7 +194,7 @@ void units_load_art() {
 		const int32_t across = art.width() / 0x21, down = art.height() / 0x21;
 		if (across && down) {
 			const int32_t n = down * across;
-			icons = make_art_array<Sprite, &engine::sprite_construct, &engine::sprite_destruct>(n);
+			icons = make_art_array<Sprite>(n);
 			for (int32_t k = 0; k < n; ++k)
 				art.cut(&icons[k], k % across * 0x21 + 1, k / across * 0x21 + 1, 0x20, 0x20, 0);
 		}
@@ -273,27 +258,24 @@ void movement_leds_load() {
 void improvement_art_free() {
 	ImprovementArt*& records = the_improvement_art();
 	if (ImprovementArt* first = records; first) {
-		crt::ArrayHeader* array = crt::array_header<ImprovementArt>(first);
-		crt::eh_vector_destructor_iterator(first, ImprovementArt::size, array->count, &improvement_art_destruct);
-		crt::operator_delete(array);
+		crt::delete_array(first);
 		records = 0;
 	}
 }
 
 void improvement_art_load(const char* file) {
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::text_reader_construct(reader);
-	engine::surface_construct(surface);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
+	// The scratch surface the original constructs (and nothing uses), where
+	// its frame has it.
+	ZeroFilled<Surface> surface_storage;
 	reader->init(0x400);
 	const char* const name = file ? file : ::civ3::source_literals::str_pedia_icons.ptr();
 	ImprovementArt*& records = the_improvement_art();
 	improvement_art_free();
 	Scenario* scenario = &the_scenario();
 	if (const int32_t count = scenario->building_count) {
-		records = make_art_array<ImprovementArt, &improvement_art_construct, &improvement_art_destruct>(count);
+		records = make_art_array<ImprovementArt>(count);
 	}
 	const auto line = [&] { return static_cast<const char*>(reader->read_line()); };
 	const auto record = [&](int32_t k) -> auto& { return records[k]; };
@@ -346,24 +328,20 @@ void improvement_art_load(const char* file) {
 		}
 	}
 	reader->close();
-	engine::surface_destruct(surface);
-	reader->base_destruct();
 }
 
 } // namespace civ3::ui
 
 civ3::Sprite* civ3::ImprovementArt::load_icon(int32_t player, bool large) {
 	ImprovementArt* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const char* const path = self->path(player, large);
 	char* const file = the_scenario().resolve(path, true);
 	surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1);
 	const int32_t size = large ? 0x80 : 0x20;
 	Sprite* sprite = &self->sprite;
 	sprite->copy_surface(surface, 0, 0, size, size, 1, 1);
-	engine::surface_destruct(surface);
 	return sprite;
 }
 
@@ -400,9 +378,8 @@ void civ3::ImprovementArt::init(int32_t kind, int32_t number) {
 	}
 }
 
-namespace civ3::ui {
-
-void improvement_art_destruct(ImprovementArt* self) {
+civ3::ImprovementArt::~ImprovementArt() {
+	ImprovementArt* self = this;
 	const auto free_names = [&](uint32_t n) {
 		for (uint32_t k = 0; k < n; ++k)
 			for (char** const array : {self->small, self->large}) {
@@ -422,17 +399,13 @@ void improvement_art_destruct(ImprovementArt* self) {
 	}
 	for (char** const array : {self->small, self->large})
 		if (array) crt::operator_delete(array);
-	self->sprite.release();
 }
-
-} // namespace civ3::ui
 
 void civ3::MainGui::load_art() {
 	MainGui* self = this;
 	ui::Art art;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	char* const labels = art.resolve(::civ3::source_literals::str_main_gui_labels.ptr());
 	if (art.changed(labels, self->loaded_labels)) {
 		for (uint32_t k = 0; k < 26; ++k) self->labels[k][0] = 0;
@@ -545,7 +518,6 @@ void civ3::MainGui::load_art() {
 		art.cut(&list(right), 0x2b, 0x32, 0x28, 0x1e, flag);
 		art.release();
 	}
-	reader->base_destruct();
 }
 
 const char* civ3::ImprovementArt::path(int32_t player, bool large) {
@@ -569,17 +541,10 @@ const char* civ3::ImprovementArt::path(int32_t player, bool large) {
 	return path ? path : ::civ3::source_literals::str_none.ptr();
 }
 
-namespace civ3::ui {
-
-// 0x0054c820
-ImprovementArt* improvement_art_construct(ImprovementArt* art) {
-	engine::sprite_construct(&art->sprite);
-	art->kind = -1;
-	art->number = -1;
-	art->unknown_08 = -1;
-	art->small = nullptr;
-	art->large = nullptr;
-	return art;
+civ3::ImprovementArt::ImprovementArt() {
+	kind = -1;
+	number = -1;
+	unknown_08 = -1;
+	small = nullptr;
+	large = nullptr;
 }
-
-} // namespace civ3::ui

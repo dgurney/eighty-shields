@@ -71,6 +71,6 @@ namespace civ3::ui {
 
 // The caret's timer's callback, its word the field.
 uint32_t text_field_blink(Word field);
-civ3::TextField* text_field_construct(civ3::TextField* f);
+
 
 } // namespace civ3::ui

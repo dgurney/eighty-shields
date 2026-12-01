@@ -49,7 +49,7 @@
 #include "civ3/ui/game_menu.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/governor.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/palace_view.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/source_literals.h"
@@ -131,13 +131,12 @@ void civ3::MainScreen::right_click_tile(int32_t x, int32_t y, int32_t sx, int32_
 // 0x004e3680
 void civ3::MainScreen::debug_key() {
 	MainScreen* self = this;
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
 	int32_t tile_x_storage{};
 	int32_t player_at_storage{};
 	int32_t& player_at = player_at_storage, &tile_x = tile_x_storage;
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	Popup* p = static_cast<Popup*>(popup);
-	ui::construct_game_popup(popup);
 	player_at = self->screen_player;
 	// A choice of each name of a table, the one of `chosen` selected.
 	const auto choose_from = [&](const char* names, uint32_t stride, int32_t count, int32_t chosen) {
@@ -160,10 +159,7 @@ void civ3::MainScreen::debug_key() {
 		}
 		const int32_t chosen = p->show(0, 0);
 		popup_player_list() = 0;
-		if (chosen < 0) {
-			ui::destroy_game_popup(popup);
-			return;
-		}
+		if (chosen < 0) return;
 		ui::debug_unit_type() = chosen;
 		switch (p->unknown_1fd8) {
 		case 1:
@@ -199,7 +195,6 @@ void civ3::MainScreen::debug_key() {
 			self->mode_target(tile_x, player_at);
 			if (self->mode && self->mode != MainScreen::mode_7f00) self->mode_path();
 		}
-		popup->GamePopup::destruct();
 		return;
 	}
 }
@@ -343,10 +338,6 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 	MenuUnitItem blank_storage{};
 	MenuUnitItem* blank = &blank_storage;
 	civ3::FixedString<4> digits{};
-	GamePopup rename_popup_storage{};
-	Popup* rename_popup = &rename_popup_storage;
-	GamePopup abandon_popup_storage{};
-	Popup* abandon_popup = &abandon_popup_storage;
 	ContextMenu* menu = &the_right_click_menu();
 	Game* game = &the_game();
 	IdList* units = &the_unit_list();
@@ -598,7 +589,8 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 		case 5: city->zoom_to(0); break;
 		case 6: {
 			char* const name = city->name.ptr();
-			ui::construct_game_popup(static_cast<GamePopup*>(rename_popup));
+			ZeroFilled<GamePopup> rename_popup_storage;
+			Popup* rename_popup = rename_popup_storage.get();
 			for (;;) {
 				civ3::engine::text_param_string(0, name, static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 				rename_popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_rename_city.ptr(), 0x17, name, 0x44, 0);
@@ -624,7 +616,6 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 				city->name.assign_capped(snippet_state::entered_text()[0].data(), 0x18);
 				static_cast<Window*>(self)->refresh();
 			}
-			ui::destroy_game_popup(static_cast<GamePopup*>(rename_popup));
 			break;
 		}
 		case 7:
@@ -669,7 +660,8 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 		case 17: city->set_landmass_rally(static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none)); break;
 		case 18: {
 			char* const name = city->name.ptr();
-			ui::construct_game_popup(static_cast<GamePopup*>(abandon_popup));
+			ZeroFilled<GamePopup> abandon_popup_storage;
+			Popup* abandon_popup = abandon_popup_storage.get();
 			civ3::engine::text_param_string(0, name, static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 			abandon_popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_confirm_abandon_city.ptr(), ui::none, 0, Popup::cancel, 0);
 			if (!static_cast<uint32_t>(abandon_popup->show(0, 0))) {
@@ -690,7 +682,6 @@ void civ3::MainScreen::open_right_click_menu(int32_t x, int32_t y, int32_t sx, i
 					self->abandon_city(city->id, self->screen_player);
 				}
 			}
-			static_cast<GamePopup*>(abandon_popup)->GamePopup::destruct();
 			break;
 		}
 		default: {
@@ -724,8 +715,6 @@ namespace civ3::ui {
 void open_tile_info(Form* self, int32_t sx, int32_t sy, int32_t player) {
 	int32_t sx_slot_storage = sx;
 	int32_t sy_slot_storage = sy;
-	Surface art_storage{};
-	Surface* art = &art_storage;
 	int32_t tile_y_storage{};
 	int32_t tile_x_storage{};
 	int32_t& tile_x = tile_x_storage, &tile_y = tile_y_storage;
@@ -739,16 +728,14 @@ void open_tile_info(Form* self, int32_t sx, int32_t sy, int32_t player) {
 	Sprite* sprite = &info->background;
 	Button* button = &info->close_button;
 	Surface* box = info;
-	civ3::engine::surface_construct(art);
+	ZeroFilled<Surface> art_storage;
+	Surface* art = art_storage.get();
 	char* const path = the_scenario().resolve(::source_literals::str_tile_info_pcx.ptr(), true);
 	art->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 	sprite->from_surface(art, 0, 0, 0x100, 0xad, 1, 1);
 	art->Surface::release_surface();
 	// Nothing where the point gives no tile (0 is the place's, here).
-	if (static_cast<uint32_t>(civ3::the_main_screen().tile_from_point(sx, sy, &tile_x, &tile_y))) {
-		civ3::engine::surface_destruct(art);
-		return;
-	}
+	if (static_cast<uint32_t>(civ3::the_main_screen().tile_from_point(sx, sy, &tile_x, &tile_y))) return;
 	const int32_t x = tile_x, y = tile_y;
 	civ3::the_main_screen().tile_to_point(x, y, &at_x, &at_y);
 int32_t left = at_x - ((the_map().zoomed() ? 0x40 : 0x80) >> 1);
@@ -869,15 +856,13 @@ Game* game = &the_game();
 	static_cast<::civ3::Window*>(self)->open(0);
 	static_cast<Window*>(button)->open(0);
 	static_cast<::civ3::Window*>(self)->run(0, 0, 0);
-	civ3::engine::surface_destruct(art);
 }
 
 } // namespace civ3::ui
 
 int32_t civ3::MainScreen::choose_player(int32_t chosen, int32_t first) {
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	popup_player_list() = 6;
 	// The game popup's own slot, called explicitly.
 	static_cast<GamePopup*>(popup)->GamePopup::set_script_text(script_path().ptr(), ::source_literals::str_editor_who.ptr(), -1, 0, 0x40, 0);
@@ -891,7 +876,6 @@ int32_t civ3::MainScreen::choose_player(int32_t chosen, int32_t first) {
 	if (chosen >= 0) popup->preset = chosen;
 	const int32_t picked = popup->show(0, 0);
 	popup_player_list() = 0;
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
 	return picked;
 }
 

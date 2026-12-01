@@ -18,10 +18,6 @@ namespace civ3::ui {
 // 0 then).
 void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first);
 
-void civilopedia_concept_destruct(CivilopediaEntry* self);
-
-void civilopedia_invalid_destruct(CivilopediaEntry* self);
-
 // The letter a name is listed under: its first in upper case, past a
 // leading "THE " (in any case).
 int8_t civilopedia_first_letter(char* name);

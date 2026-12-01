@@ -78,18 +78,17 @@ bool civ3::IniFile::build_path() {
 	return true;
 }
 
-void civ3::IniFile::destruct() {
+// Then the reader's own destructor.
+civ3::IniFile::~IniFile() {
 	IniFile* file = this;
 	for (char* const block : {file->folder, file->name})
 		if (block) crt::operator_delete(block);
-	TextReader* reader = &file->reader;
-	reader->close();
-	reader->base_destruct();
+	file->reader.close();
 }
 
 civ3::IniFile* civ3::IniFile::scalar_deleting_destructor(uint32_t flags) {
 	IniFile* file = this;
-	file->destruct();
+	file->~IniFile();
 	if (flags & 1) crt::operator_delete(file);
 	return file;
 }
@@ -258,14 +257,10 @@ uint32_t civ3::IniFile::read_string(const char* key, char* output, const char* f
 }
 // The constructor (0x00427a00): its text reader made and given a line of
 // 0x104, no folder, name, path or section, then its path set.
-civ3::IniFile* civ3::ini_file::construct(IniFile* file, char* path) {
-	new (file) civ3::IniFile;
-	engine::text_reader_construct(&file->reader);
-	file->reader.init(0x104);
-	file->folder = nullptr;
-	file->name = nullptr;
-	file->section[0] = 0;
-	file->path[0] = 0;
-	file->set_path(path);
-	return file;
+civ3::IniFile::IniFile(char* path) : reader(0x104) {
+	folder = nullptr;
+	name = nullptr;
+	section[0] = 0;
+	this->path[0] = 0;
+	set_path(path);
 }

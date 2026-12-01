@@ -148,7 +148,7 @@ void civ3::MainScreen::draw_goto_marker(int32_t x, int32_t y) {
 	// The animated marker of the screen's player's colours, centred on
 	// (x, y), shaded onto the screen from the turn window's surface; half
 	// as large zoomed out.
-	Animation* animation = &the_animator().marker.value;
+	Animation* animation = &the_animator().marker;
 	MainScreen* self = &the_main_screen();
 	Palette* palette = animation->player_palette(self->screen_player);
 	animation->decode_frame(5, 1);

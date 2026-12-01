@@ -37,9 +37,12 @@ struct LeaderArt {
 	CIV3_FIELDS(vtable, surface, forward, forward_player, backward, backward_player, elapsed, low, high, pending_mood,
 	            reacting, hold, target, frame, forward_shown, frame_count)
 
+	// The constructor (0x004c8050): its surface, animations and their
+	// players.
+	LeaderArt();
 	// The destructor (0x004c80f0): the players and animations, the backward
 	// ones first, then the surface.
-	void destruct();
+	virtual ~LeaderArt();
 	// A leader's two animations opened (0x004c8220) and the head put at the
 	// middle frame, facing forward, both players showing it: `who` is a
 	// civilization if `is_civilization`, else a player, whose civilization and
@@ -83,12 +86,5 @@ struct LeaderArt {
 	void set_high(int32_t frame);
 };
 
-namespace ui {
-
-// The constructor (0x004c8050): its surface, animations and their players
-// constructed.
-LeaderArt* leader_art_construct(LeaderArt* self);
-
-} // namespace ui
 } // namespace civ3
 

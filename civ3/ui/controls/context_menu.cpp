@@ -189,9 +189,9 @@ int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, int32_t flag) {
 	if (chosen != -1 && self->owner) {
 		if (!(self->items[chosen].flags & MenuItem::submenu)) {
 			const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? self->items[chosen].id : -1;
-			reinterpret_cast<ui::MenuBar*>(self->owner)->choose(id);
+			self->owner->choose(id);
 		} else {
-			reinterpret_cast<ui::MenuBar*>(self->owner)->close();
+			self->owner->close();
 		}
 	}
 	return self->chosen;

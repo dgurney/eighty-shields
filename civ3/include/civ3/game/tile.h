@@ -142,7 +142,6 @@ enum Improvement : int32_t {
 
 namespace civ3::game {
 
-civ3::Tile* tile_construct(civ3::Tile* t);
 uint32_t tile_record_size(DataIO* io);
 uint32_t tile_read(DataIO* io, void* bytes);
 uint32_t tile_write(DataIO* io, void* bytes);

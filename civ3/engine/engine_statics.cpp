@@ -13,6 +13,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/text.h"
 #include <cstring>
+#include <memory>
 
 namespace {
 namespace source_literals {
@@ -70,7 +71,7 @@ uint32_t civ3::engine::sprite_temporary_initialize() {
 	return civ3::engine::sprite_temporary_register();
 }
 civ3::Surface* civ3::engine::sprite_temporary_construct() {
-	return surface_construct(&civ3::sprite_temporary_surface());
+	return new (&civ3::sprite_temporary_surface()) civ3::Surface;
 }
 uint32_t civ3::engine::sprite_temporary_register() {
 	return platform::lifetime::on_exit(&sprite_temporary_destroy);
@@ -80,7 +81,7 @@ void civ3::engine::sprite_temporary_destroy() {
 	const uint8_t old = guard;
 	if (old & 1) return;
 	guard = old | 1;
-	surface_destruct(&civ3::sprite_temporary_surface());
+	std::destroy_at(&civ3::sprite_temporary_surface());
 }
 // A static constructor's: a dword that nothing else writes or reads.
 void civ3::engine::unread_dword_initialize() {

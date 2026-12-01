@@ -50,9 +50,11 @@ constexpr uint32_t clear_rgb555 = 0x80007c1f;
 
 } // namespace
 
-Surface* construct(Surface* self, EngineSurface* holder) {
-	object::construct(self);
-	new (self) Surface;
+} // namespace jgl::surface
+
+jgl::Surface::Surface(EngineSurface* holder) {
+	using namespace surface;
+	Surface* self = this;
 	self->unknown_08 = 0;
 	self->rgb565 = 0;
 	self->width = 0;
@@ -96,22 +98,18 @@ Surface* construct(Surface* self, EngineSurface* holder) {
 	// The original asks graphsy's IsRGB565 (slot 0xb4) to pick RGB565's
 	// magenta or this one; it answers 0 (SurfaceFormat).
 	self->clear_colour = clear_rgb555;
-	return self;
 }
 
-} // namespace jgl::surface
-
-void jgl::Surface::destruct() {
+jgl::Surface::~Surface() {
 	Surface* self = this;
 	// The holder's jgl_surface (the engine surface's +4).
 	if (EngineSurface* holder = self->holder) holder->jgl_surface = nullptr;
 	self->Surface::destroy();
-	self->Object::destruct();
 }
 
 jgl::Surface* jgl::Surface::scalar_deleting_destructor(uint32_t flags) {
 	Surface* self = this;
-	self->Surface::destruct();
+	self->~Surface();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }

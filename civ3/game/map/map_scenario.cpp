@@ -22,7 +22,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/biq/civilization.h"
-#include "civ3/game/continents.h"
+#include "civ3/game/map.h"
 #include "civ3/game/map_sight.h"
 #include "civ3/game/map_slots.h"
 #include "civ3/game/player.h"
@@ -619,16 +619,9 @@ void civ3::Map::reveal(bool all) {
 // game's map's, unchecked.
 void civ3::Scenario::start_locations_from_tiles() {
 	Scenario* s = this;
-	constexpr int32_t header = crt::array_header_size<biq::StartLocation>;
-	biq::StartLocation r_storage{};
-	biq::StartLocation* r = &r_storage;
-	r->reset();
-	if (biq::StartLocation* old = s->start_locations) {
-		// The array's count is the dword before it, where its block begins.
-		uint8_t* const block = reinterpret_cast<uint8_t*>(old) - header;
-		crt::eh_vector_destructor_iterator(old, sizeof(biq::StartLocation), crt::array_header<biq::StartLocation>(old)->count, &engine::biq_record_destruct_element);
-		crt::operator_delete(block);
-	}
+	ZeroFilled<biq::StartLocation> r_storage;
+	biq::StartLocation* r = r_storage.get();
+	if (biq::StartLocation* old = s->start_locations) crt::delete_array(old);
 	s->start_locations = nullptr;
 	s->start_location_count = 0;
 	Map* map = &the_map();

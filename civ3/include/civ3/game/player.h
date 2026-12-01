@@ -26,6 +26,11 @@ struct MapBuilding;
 
 // A node of a TripleList: three dwords, linked both ways.
 struct TripleNode {
+	// Its vtable alone; its makers fill it in.
+	TripleNode() = default;
+	// A node of the item, linked to none.
+	TripleNode(int32_t a, int32_t b, int32_t item);
+	virtual ~TripleNode() = default;
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	// Slot 0, its scalar deleting destructor.
@@ -39,6 +44,10 @@ struct TripleNode {
 // A list of three-dword items, of which a player has three arrays of 32, one
 // list per other player; its methods are hand-written (triple_list below).
 struct TripleList {
+	// Empty.
+	TripleList();
+	// Its nodes deleted, and it emptied.
+	virtual ~TripleList();
 	// Its vtable's one slot, its scalar deleting destructor, is called by
 	// nothing.
 	virtual Vtable class_vtable() const;
@@ -73,8 +82,6 @@ struct Culture : DataIO {
 	CIV3_FIELDS(io, level, total, per_turn, owner)
 	CIV3_SAVE_FIELDS((level, 0x1c, 0x4), (total, 0x20, 0x4), (per_turn, 0x24, 0x4), (owner, 0x28, 0x4))
 
-	uint32_t destruct();
-
 	// Its points more by n, not below 0 (a sacrifice's, civ3/game/unit_life.cpp).
 	// Returns them.
 	int32_t add(int32_t n);
@@ -97,8 +104,6 @@ struct Espionage : DataIO {
 	// The DataIO base: 0x00
 	const DataIO& io() const { return *this; }
 	explicit Espionage(int32_t kind);
-	// Only the vtable: the array's slots are made as the two kinds.
-	Espionage() = default;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t record_size() override;
@@ -147,8 +152,6 @@ struct Espionage : DataIO {
 	void sabotage_production();
 	void expose_spy();
 	bool can_run(int32_t m, int32_t q);
-
-	uint32_t destruct();
 };
 
 struct SpyEspionage : Espionage {
@@ -167,6 +170,10 @@ inline constexpr SavedRange<Espionage> espionage_block = CIV3_SAVED(Espionage, o
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.
 struct Ring {
+	// Empty and unchanged.
+	Ring();
+	// Its fields cleared as at its construction.
+	virtual ~Ring();
 	// Its vtable's slots are called by nothing.
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
@@ -197,6 +204,10 @@ static_assert(sizeof(PlayerHashBucket) == 8);
 // The hash's base, whose vtable (player_hash_base_vtable) has its
 // destructor and pure slots, and the hash (player_hash_vtable).
 struct PlayerHashBase {
+	// No buckets, and the mask of the first 32.
+	PlayerHashBase();
+	// Its buckets freed.
+	virtual ~PlayerHashBase();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	virtual void allocate_buckets();
@@ -225,9 +236,7 @@ struct PlayerHash : PlayerHashBase {
 	bool is_too_full() override;
 	uint32_t bucket_for(int32_t key) override;
 
-	civ3::Word destruct();
 	PlayerHash* delete_with(uint32_t flags);
-	PlayerHash* base_delete_with(uint32_t flags);
 	uint32_t too_sparse();
 
 	void shrink();
@@ -249,6 +258,13 @@ struct PlayerBase : DataIO {
 	// The DataIO base: 0x0000, "LEAD"; its vtable is the player's
 	const DataIO& io() const { return *this; }
 	PlayerBase();
+	// Its arrays freed, then its members' destructors: the table's buckets,
+	// its lists' nodes, the ring cleared, its records'. The player's own
+	// destructor (0x005399b0) is the same code.
+	~PlayerBase() override;
+	// Its arrays by record and by landmass freed.
+	void free_arrays();
+	void free_landmass_arrays();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t write(void*) override;
@@ -409,10 +425,14 @@ struct PlayerBase : DataIO {
 	uint8_t* spare_resources;       // 0x1618, by GOOD record: its spare copies of the resource
 	TripleList lists[32];       // 0x161c, by other: the deals with it
 	Culture culture;            // 0x181c
-	Espionage espionage[2];     // 0x1848, of kinds 1 and 2
-	// An espionage record: the diplomat's and the spy's classes made in the
-	// array's slots, which only a laundered pointer reaches as what they are.
-	Espionage* espionage_record(int32_t k) { return std::launder(&espionage[k]); }
+	// The original's array of two espionages, its slots made as the two
+	// kinds, each a class of its own.
+	DiplomatEspionage diplomat_espionage; // 0x1848, kind 1
+	SpyEspionage spy_espionage;     // 0x1884, kind 2
+	// An espionage record by its slot: the diplomat's (0) or the spy's (1).
+	Espionage* espionage_record(int32_t k) {
+		return k == 0 ? static_cast<Espionage*>(&diplomat_espionage) : &spy_espionage;
+	}
 	Ring research_goals;        // 0x18c0, the science advisor's queue of techs to research
 	TripleList hotseat_offers[32]; // 0x1cd0, by other: what it offers it in a hotseat game's deal; saved from minor 3 on
 	TripleList lists_1ed0[32];  // 0x1ed0, by other; saved from minor 6 on
@@ -437,7 +457,7 @@ struct PlayerBase : DataIO {
 	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, small_wonders_announced,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
-	            espionage, research_goals, hotseat_offers, lists_1ed0, hash)
+	            diplomat_espionage, spy_espionage, research_goals, hotseat_offers, lists_1ed0, hash)
 	CIV3_SAVE_FIELDS((id, 0x1c, 0x4), (race, 0x20, 0x4), (unknown_24, 0x24, 0x4), (unknown_28, 0x28, 0x4), (capital, 0x2c, 0x4),
 	                 (difficulty, 0x30, 0x4), (government_timer, 0x34, 0x4), (next_military_leader, 0x38, 0x4),
 	                 (golden_age_end, 0x3c, 0x4), (flags, 0x40, 0x4), (gold_key, 0x44, 0x4), (gold_rest, 0x48, 0x4),
@@ -651,7 +671,6 @@ struct Player : PlayerBase {
 	void spy_caught(int32_t spy, bool by_spy);
 	// find_enemy_near, through the installed memo where there is one.
 	uint32_t find_enemy_near_memo(uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found);
-	uint32_t destruct_base();
 	uint32_t find_enemy_near(uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found);
 	uint32_t is_human();
 	void set_relation(uint32_t other, uint32_t kind, int32_t value);
@@ -1047,14 +1066,12 @@ struct Player : PlayerBase {
 	// Its table of improvements without building them anew, from its great
 	// wonders (civ3/game/player_hash.cpp).
 	void recompute_auto_improvements();
-	// Its arrays by record (civ3/game/object_lifetimes.cpp): freed, allocated
-	// (the resources' trades of none), cleared, and those by landmass allocated
-	// and freed.
-	void free_arrays();
+	// Its arrays by record (civ3/game/object_lifetimes.cpp): allocated (the
+	// resources' trades of none) and cleared, and those by landmass
+	// allocated; the base frees them.
 	void allocate_arrays();
 	void clear_arrays();
 	void allocate_landmass_arrays(int32_t count);
-	void free_landmass_arrays();
 	// The AI's offers at the start of its turn and what it keeps for a person of
 	// a hotseat game (civ3/game/ai_offers.cpp): a mutual protection pact with q,
 	// and an alliance and an embargo with q against a third player (into
@@ -1147,8 +1164,6 @@ struct Player : PlayerBase {
 
 namespace players {
 
-uint32_t destruct(Player* self);
-
 bool in_game(Player* self);
 
 bool viewer_has_tech(int32_t viewer, int32_t tech);
@@ -1176,15 +1191,6 @@ void unit_support(int32_t player, int32_t gov, int32_t* cost, int32_t* free);
 int32_t anarchy_length(int32_t id);
 
 } // namespace players
-
-// A TripleList's methods (civ3/game/diplomacy_deals.cpp): constructed
-// empty, destructed and emptied, a node constructed, an item appended,
-// and a node removed, which gives the one after it.
-namespace triple_list {
-TripleList* construct(TripleList* l);
-void destruct(TripleList* l);
-TripleNode* construct_node(TripleNode* n, int32_t a, int32_t b, int32_t item);
-} // namespace triple_list
 
 // A node taken out of its list's chain, as the original's code does it
 // inline wherever it removes one: its neighbours joined, or the list's ends
@@ -1223,9 +1229,3 @@ int32_t opinion(void* unused, int32_t mine, int32_t theirs);
 
 } // namespace civ3::culture
 
-namespace civ3::game {
-
-civ3::Player* player_construct(civ3::Player* p);
-civ3::Player* player_base_construct(civ3::Player* p);
-
-} // namespace civ3::game

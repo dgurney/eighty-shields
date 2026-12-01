@@ -64,12 +64,9 @@ void free_texts(ContextMenu* self, bool forget) {
 
 } // namespace
 
-MenuItem* context_menu_item_construct(MenuItem* self) {
-	self->clear();
-	return self;
-}
-
 } // namespace civ3::ui
+
+civ3::MenuItem::MenuItem() { clear(); }
 
 void civ3::MenuItem::clear() {
 	MenuItem* self = this;
@@ -82,12 +79,9 @@ void civ3::MenuItem::clear() {
 	self->marked = 0;
 }
 
-namespace civ3::ui {
-
-ContextMenu* context_menu_construct(ContextMenu* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) context_menu_item_construct(&self->items[k]);
-	new (self) civ3::ContextMenu;
+// Its form and its items, then its items cleared again and its state.
+civ3::ContextMenu::ContextMenu() {
+	ContextMenu* self = this;
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) self->items[k].clear();
 	self->unknown_2178 = 0;
 	self->hook = 0;
@@ -103,28 +97,23 @@ ContextMenu* context_menu_construct(ContextMenu* self) {
 	self->icon_scale_x = 1;
 	self->icon_scale_y = 1;
 	self->icon_scale = 1;
-	reset_hooks(self);
-	return self;
+	ui::reset_hooks(self);
 }
 
-} // namespace civ3::ui
-
-void civ3::ContextMenu::destruct() {
+civ3::ContextMenu::~ContextMenu() {
 	ContextMenu* self = this;
-	new (self) civ3::ContextMenu;
 	ui::free_texts(self, false);
 	self->dirty = 1;
 	ui::reset_hooks(self);
-	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::ContextMenu::delete_instance(uint32_t flags) {
 	ContextMenu* self = this;
-	destruct();
+	this->~ContextMenu();
 	if (flags & 1) crt::operator_delete(self);
 }
 
-int32_t civ3::ContextMenu::create_menu(Window* owner) {
+int32_t civ3::ContextMenu::create_menu(ui::MenuBar* owner) {
 	ContextMenu* self = this;
 	ui::menu_font();
 	self->owner = owner;

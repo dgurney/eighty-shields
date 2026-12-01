@@ -364,15 +364,10 @@ uint32_t civ3::GamePopup::game_directive(char* text) {
 	return 1;
 }
 
-void civ3::NoticePopup::destruct() {
-	NoticePopup* self = this;
-	self->timer.destruct();
-	self->GamePopup::destruct();
-}
 void civ3::NoticePopup::delete_instance(uint32_t a0) {
 	NoticePopup* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~NoticePopup();
 	if (flags & 1) crt::operator_delete(self);
 }
 void civ3::NoticePopup::delete_owned(uint32_t a0) {

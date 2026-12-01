@@ -180,20 +180,12 @@ Unit* civ3::Player::spawn_unit(int32_t type, int32_t x, int32_t y, int32_t tribe
 	if (type == -1) return nullptr;
 	const int32_t occupier = map::occupier_at(x, y, -1, true);
 	if (occupier != -1 && occupier != p->id && !occupied_ok) return nullptr;
-	// The unit list's insert, inlined: at `id`, the new unit constructed
-	// with unit_construct inlined; for -1, by unit_construct.
-	const bool given = id >= 0;
+	// The unit list's insert, inlined: the new unit constructed, its
+	// constructor inlined at `id` and called for -1. The original keeps the
+	// block in the argument's slot, which holds the owner's id later.
 	Unit* obj = static_cast<Unit*>(units->insert(id, [&]() -> void* {
-		Unit* at(static_cast<Unit*>(civ3::crt::operator_new(unit_size)));
-		// The original keeps it in the argument's slot, which holds the
-		// owner's id later.
-		if (!at) return nullptr;
-		if (given) {
-			new (at) Unit;
-		} else {
-			at->construct();
-		}
-		return at;
+		void* const at = civ3::crt::operator_new(unit_size);
+		return at ? new (at) Unit : nullptr;
 	}));
 	Unit* u = obj;
 	if (!u) return u;

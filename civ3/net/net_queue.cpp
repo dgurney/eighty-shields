@@ -59,18 +59,13 @@ NetQueue::NetQueue() {
 	cursor = 0;
 }
 
-NetQueue* queue_construct(NetQueue* q) { return new (q) NetQueue; }
-
 } // namespace civ3::net
 
-void civ3::net::NetQueue::destruct() {
-	NetQueue* q = this;
-	static_cast<civ3::DataIO*>(q)->DataIO::destruct();
-}
+civ3::net::NetQueue::~NetQueue() = default;
 
 civ3::net::NetQueue* civ3::net::NetQueue::delete_queue(uint32_t flags) {
 	NetQueue* q = this;
-	q->NetQueue::destruct();
+	q->~NetQueue();
 	if (flags & 1) crt::operator_delete(q);
 	return q;
 }

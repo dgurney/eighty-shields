@@ -130,21 +130,17 @@ namespace {
 // The work of one loader: its surface and its buffer for a path, where the
 // original's frame has them (the calls go below its frame), on the view.
 struct Loader {
-		AerialView* self;
+	AerialView* self;
 	uint32_t depth;
-	Surface surface_storage{};
+	ZeroFilled<Surface> surface_storage;
 	civ3::FixedString<0x104> path_storage{};
-	Surface* surface;  // a Surface, constructed by the loader
+	Surface* surface;
 	char* path; // a path built here, where one is
 
 	Loader(AerialView* view, uint32_t frame)
-	    : self(view), depth(frame), surface(&surface_storage), path(path_storage.ptr()) {
-		civ3::engine::surface_construct(surface);
-	}
-	void finish() {
-		surface->Surface::release_surface();
-		civ3::engine::surface_destruct(surface);
-	}
+	    : self(view), depth(frame), surface(surface_storage.get()), path(path_storage.ptr()) {}
+	// The surface released, at its loader's end, before its destructor.
+	void finish() { surface->Surface::release_surface(); }
 
 	// A picture read where the scenario resolves `name` (`fatal`: a missing
 	// file ends the game): whether it was read.
@@ -158,7 +154,7 @@ struct Loader {
 	bool read_forwarded(const char* name) {
 		char* const file =
 		    aerial_view_resolve(&the_scenario(), static_cast<const char*>(name), 0u);
-		return static_cast<civ3::AerialView*>(surface)->pcx_read(static_cast<const char*>(file), 0, 0x100, 1) == 0;
+		return aerial_view_pcx_read(surface, static_cast<const char*>(file), 0, 0x100, 1) == 0;
 	}
 	// A path of the folder and the name, built in the buffer.
 	char* build(std::string_view folder, std::string_view name) {
@@ -190,7 +186,7 @@ struct Loader {
 // A sprite made in a block of the heap, or none.
 Sprite* new_sprite() {
 	Sprite* sprite = static_cast<Sprite*>(crt::operator_new(Sprite::size));
-	return sprite ? civ3::engine::sprite_construct(sprite) : nullptr;
+	return sprite ? new (sprite) civ3::Sprite : nullptr;
 }
 // The sprite of a slot, made where it is none.
 void ensure(Sprite*& slot) {
@@ -272,12 +268,11 @@ constexpr std::string_view culture_names[5] = {"AMR", "EUR", "ROM", "MEA", "FEA"
 
 } // namespace civ3::ui
 
-int32_t civ3::AerialView::pcx_read(const char* path, int32_t first, int32_t count, int32_t flags) {
-	Surface* surface = this;
+namespace civ3::ui {
+
+int32_t aerial_view_pcx_read(Surface* surface, const char* path, int32_t first, int32_t count, int32_t flags) {
 	return static_cast<int32_t>(surface->Surface::read_pcx(path, nullptr, static_cast<uint32_t>(first), static_cast<uint32_t>(count), static_cast<uint32_t>(flags)));
 }
-
-namespace civ3::ui {
 
 char* aerial_view_resolve(Scenario* scenario, const char* name, uint32_t fatal) {
 	return scenario->resolve(name, static_cast<uint8_t>(fatal) != 0);
@@ -289,10 +284,7 @@ void civ3::AerialView::load_terrain() {
 	AerialView* self = this;
 	ui::Loader l(self, 0x35c);
 	const int32_t water = self->water;
-	if (water <= AerialView::inland) {
-		civ3::engine::surface_destruct(l.surface);
-		return;
-	}
+	if (water <= AerialView::inland) return;
 	// The terrain's folder of its pictures by water (the terrain is one of
 	// the four: the site's reading set it).
 	const int32_t terrain = self->terrain;
@@ -329,9 +321,8 @@ int32_t civ3::AerialView::load_background(int32_t, uint8_t keep_roads) {
 	// Two surfaces, where the original's frame has them; the second is only
 	// made and released.
 	ui::Loader l(self, 0x58c);
-	Surface unused_storage{};
-	Surface* unused = &unused_storage;
-	civ3::engine::surface_construct(unused);
+	ZeroFilled<Surface> unused_storage;
+	Surface* unused = unused_storage.get();
 	const int32_t layout = self->layout;
 	// The pictures by terrain, from plains' back to grassland's, each of the
 	// three sizes (aerial_view_background_paths), and their loaded flags by
@@ -377,8 +368,6 @@ int32_t civ3::AerialView::load_background(int32_t, uint8_t keep_roads) {
 	}
 	l.surface->Surface::release_surface();
 	unused->Surface::release_surface();
-	civ3::engine::surface_destruct(unused);
-	civ3::engine::surface_destruct(l.surface);
 	return layout;
 }
 

@@ -48,7 +48,6 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(advisors_close_sound, advisors_close_sound, SoundProxy);
 using F = AdvisorsForm;
 
 constexpr int32_t tab_count = 6, tab_first_y = 0xf2, tab_height = 0x3e, tab_x = 4, tab_width = 0x40;
@@ -273,7 +272,10 @@ void civ3::AdvisorsForm::paint() {
 void civ3::AdvisorsForm::button(int32_t id) {
 	AdvisorsForm* self = this;
 	if (id) return;
-	ui::advisors_close_sound().wave_play();
+	// The original plays its close sound here (wave_play on 0x00a50b94), a
+	// sound that nothing constructs or loads: its zeroed storage has no
+	// inner sound and no deferred flag, so whatever channel 0's state, the
+	// call does nothing and returns 0x14, which is dropped.
 	static_cast<::civ3::Window*>(self)->close();
 	ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 }
@@ -308,20 +310,11 @@ void civ3::AdvisorsForm::open_advisor(int32_t which) {
 	}
 }
 
-namespace civ3::ui {
-
-F* advisors_construct(F* self) {
-	const auto sprites = [&](Sprite* first, int32_t count) {
-		crt::eh_vector_constructor_iterator(first, Sprite::size, count, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	};
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	sprites(&self->background_sprites[0], 0xa);
-	sprites(&self->tab_sprites[0][0], 0x12);
-	sprites(&self->close_pictures[0], 3);
-	button_construct(&self->dismiss_button);
-	sprites(&self->advisor_pictures[0], 0x60);
-	civ3::ui::map_view_construct(&self->advisor_map);
-	new (self) civ3::AdvisorsForm;
+// The form, its backgrounds, tabs and close pictures, its dismiss button,
+// its advisors' pictures and its map; then nothing loaded and its screens.
+civ3::AdvisorsForm::AdvisorsForm() {
+	using namespace ui;
+	AdvisorsForm* self = this;
 	for (uint32_t k = 0; k < 10; ++k) self->loaded_backgrounds[k][0] = 0;
 	for (uint32_t k = 0; k < 6; ++k) self->loaded_pictures[k][0] = 0;
 	self->loaded_tabs[0] = 0;
@@ -342,33 +335,12 @@ F* advisors_construct(F* self) {
 	self->area_left = 0;
 	self->area_bottom = 0;
 	self->area_right = 0;
-	return self;
-}
-
-} // namespace civ3::ui
-
-void civ3::AdvisorsForm::destruct() {
-	AdvisorsForm* self = this;
-	const auto sprites = [&](Sprite* first, int32_t count) {
-		crt::eh_vector_destructor_iterator(first, Sprite::size, count, &civ3::engine::sprite_destruct);
-	};
-	self->advisor_map.destruct();
-	sprites(&self->advisor_pictures[0], 0x60);
-	Button* button = &self->dismiss_button;
-	Control* control = button;
-	new (control) civ3::Button;
-	button->Button::destruct_members();
-	static_cast<civ3::Button*>(control)->base_destruct();
-	sprites(&self->close_pictures[0], 3);
-	sprites(&self->tab_sprites[0][0], 0x12);
-	sprites(&self->background_sprites[0], 0xa);
-	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::AdvisorsForm::delete_instance(uint32_t a0) {
 	AdvisorsForm* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~AdvisorsForm();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -379,38 +351,25 @@ void civ3::AdvisorsForm::delete_owned(uint32_t a0) {
 
 // A map view's tile record (MapViewTile, map_view.h): its vector
 // at 4's storage freed and its first, last and end cleared.
-uint32_t civ3::ui::map_view_tile_destruct(civ3::MapViewTile* record) {
-	civ3::MapViewTile* tile = record;
-	civ3::crt::operator_delete(static_cast<void*>(tile->first));
-	tile->first = nullptr;
-	tile->last = nullptr;
-	tile->end = nullptr;
-	return 0;
+civ3::MapViewTile::~MapViewTile() {
+	civ3::crt::operator_delete(static_cast<void*>(first));
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
 }
 // The map view's constructor (0x00577f80): its four surfaces made, no
 // points and no tile records.
-civ3::MapView* civ3::ui::map_view_construct(civ3::MapView* view) {
-	civ3::MapView* self = view;
-	for (civ3::Surface* surface : {&self->terrain, &self->territory, &self->shaded, &self->drawn})
-		civ3::engine::surface_construct(surface);
-	self->tiles = nullptr;
-	self->points = nullptr;
-	return view;
+civ3::MapView::MapView() {
+	tiles = nullptr;
+	points = nullptr;
 }
 // The map view's destructor (the advisors' form's at 0x41e0, the main
 // screen's and another's): its tile records' array, new[]'s, and its
 // pixels' points freed, then its four surfaces, the last first.
-void civ3::MapView::destruct() {
+civ3::MapView::~MapView() {
 	MapView* view = this;
 	civ3::MapView* self = view;
-	if (civ3::MapViewTile* records = self->tiles) {
-		// The array allocation stores the element count before the first record.
-		civ3::crt::ArrayHeader* const cookie = reinterpret_cast<civ3::crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(civ3::tile_array_header));
-		civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(records), sizeof(civ3::MapViewTile), static_cast<civ3::crt::ArrayHeader*>(cookie)->count, &civ3::ui::map_view_tile_destruct);
-		civ3::crt::operator_delete(cookie);
-	}
+	if (civ3::MapViewTile* records = self->tiles) civ3::crt::delete_array(records);
 	if (civ3::Point16* points = self->points)
 		civ3::crt::operator_delete(static_cast<void*>(points));
-	for (civ3::Surface* surface : {&self->drawn, &self->shaded, &self->territory, &self->terrain})
-		civ3::engine::surface_destruct(surface);
 }

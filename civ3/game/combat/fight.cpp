@@ -188,14 +188,9 @@ struct Battle {
 bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 	Fighter* f = this;
 	Battle b{f};
-	civ3::Surface surface_storage{};
-	civ3::Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
-	const auto end = [&](bool result) {
-		civ3::engine::surface_destruct(surface);
-		return result;
-	};
-
+	// A surface the original makes in its frame and never uses; its
+	// constructor and destructor still run around the battle.
+	ZeroFilled<civ3::Surface> unused_surface;
 	bool began = false, decided = false, won = false;
 	if (civ3::net::is_multiplayer() && b.opponent(attacker)) {
 		if (civ3::net::is_multiplayer()) f->begin_against(attacker, b.opponent(attacker), direction);
@@ -237,10 +232,10 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 			    owner == b.def()->owner && static_cast<uint8_t>(civ3::net::is_multiplayer_host()))
 				the_mp_object().MpObject::send_battle(b.att(), static_cast<uint32_t>(direction));
 			b.set_ready(b.att(), true);
-			return end(false);
+			return false;
 		}
 	}
-	if (!b.def()) return end(true);
+	if (!b.def()) return true;
 
 	b.att()->status = b.att()->status | attacked;
 	if (civ3::net::is_multiplayer()) {
@@ -277,7 +272,7 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 			f->defensive_bombard_damage(bombarder, b.att());
 		}
 	}
-	if (civ3::net::is_multiplayer() && b.att()->unknown_244) return end(false);
+	if (civ3::net::is_multiplayer() && b.att()->unknown_244) return false;
 
 	if (b.shows()) {
 		if (!civ3::net::is_multiplayer())
@@ -543,6 +538,6 @@ bool civ3::Fighter::fight(Unit* attacker, int32_t direction, Unit* candidate) {
 		f->attacker_y = -1;
 		f->attacker_x = -1;
 	}
-	return end(won);
+	return won;
 }
 

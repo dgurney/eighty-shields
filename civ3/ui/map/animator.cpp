@@ -25,13 +25,30 @@
 #include "civ3/ui/animator.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
 #include <bit>
 #include <cstring>
+
+// Empty, as the animator's constructor inlines it. Its allocator, an empty
+// class's byte that nothing reads, is not kept: the original copies a byte
+// of its frame that nothing set there (a known difference).
+civ3::PointerVector::PointerVector() {
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
+}
+// The vector's destructor as the animator's inlines it: its storage freed
+// and its pointers null (its elements' destroy is the animator's erase's).
+civ3::PointerVector::~PointerVector() {
+	crt::operator_delete(static_cast<void*>(first));
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
+}
 
 void civ3::PointerVector::append(void* item) {
 	if (last == end) {
@@ -388,7 +405,7 @@ void civ3::Animator::draw_marker(int32_t x, int32_t y) {
 	// blended onto the turn window's surface, with the screen's under it
 	// where that has its key colour.
 	if (self->battle_shown & 1) return;
-	Animation* animation = &self->marker.value;
+	Animation* animation = &self->marker;
 	Palette* palette = animation->player_palette(the_main_screen().screen_player);
 	animation->decode_frame(5, -1);
 	MainScreen* screen = &the_main_screen();
@@ -473,12 +490,12 @@ civ3::TileEffect* civ3::Animator::remove_animation(TileEffect* effect, uint8_t f
 	if (TileEffect* prev = e->prev) prev->next = next;
 	if (tile_effects() == effect) tile_effects() = next;
 	civ3::the_unit_art().release_animation(&e->animation);
-	e->TileEffect::destruct();
+	std::destroy_at(e);
 	civ3::crt::operator_delete(effect);
 	return next;
 }
 
-void civ3::Animator::forget_unit(Unit* u) {
+void civ3::Animator::forget_unit(UnitBase* u) {
 	Animator* self = this;
 	const int32_t count = self->timer_count;
 	int32_t i = 0;
@@ -712,18 +729,10 @@ void civ3::Animator::queue_animations(PointerVector* v) {
 		v->append(effects->first[static_cast<int32_t>(j)]);
 }
 
-namespace civ3::ui {
-
-Animator* animator_construct(Animator* self) {
-	// The vectors empty, their allocators (an empty class's byte, which
-	// nothing reads) 0: the original's copy a byte of its frame that nothing
-	// set (a known difference), which the shadow check is told of.
-	for (PointerVector* v : {&self->animations, &self->battle_effects, &self->battle_units}) {
-		v->first = nullptr;
-		v->last = nullptr;
-		v->end = nullptr;
-	}
-	civ3::engine::animation_construct(&self->marker.value);
+// 0x004ee7c0: its vectors empty and its marker's animation made, by their
+// constructors; then its counts and flags cleared.
+civ3::Animator::Animator() {
+	Animator* self = this;
 	self->moving_count = 0;
 	self->timer_count = 0;
 	self->message_count = 0;
@@ -736,8 +745,9 @@ Animator* animator_construct(Animator* self) {
 	self->animating = 0;
 	self->shaking = 0;
 	for (uint32_t k = 0; k < 4; ++k) self->dirty[k] = 0;
-	return self;
 }
+
+namespace civ3::ui {
 
 Point16* map_list_erase(MapRedrawList* list, Point16* first, Point16* last) {
 	Point16* end = list->last;

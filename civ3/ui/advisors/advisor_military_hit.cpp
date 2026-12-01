@@ -231,7 +231,7 @@ void MilitaryAdvisor::city_row_hit(int32_t p, int32_t page, int32_t row, int32_t
 void MilitaryAdvisor::type_row_hit(int32_t p, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city) {
 	MilitaryAdvisor* self = this;
 	MilitaryAdvisor* screen = self;
-	UnitRows* rows = p == civ3::screen_player() ? &screen->our_rows.value : &screen->shown_rows.value;
+	UnitRows* rows = p == civ3::screen_player() ? &screen->our_rows : &screen->shown_rows;
 	const uint32_t i = static_cast<uint32_t>(page + row);
 	const auto check = [&] { unit_rows_at(rows, i); };
 	const auto row_at = [&]() -> auto& { return rows->rows[i]; };

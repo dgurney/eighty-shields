@@ -28,6 +28,8 @@ static_assert(sizeof(LeaderName) == 32);
 
 struct CivilizationBase {
 	CivilizationBase();
+	// The destructor frees the lists; the scenario's class's is the same.
+	virtual ~CivilizationBase();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	uint32_t city_names_borrowed;      // 0x004, `city_names` is not this record's to free
@@ -80,11 +82,11 @@ struct CivilizationBase {
 	// gender and plurality for the text that follows [guess].
 	enum Slot : uint32_t {
 		has_trait_slot = 0x00,               // (trait) -> 0 or 1, its bit of traits
-		get_traits = 0x04,              // () -> traits
+		get_traits_slot = 0x04,              // () -> traits
 		get_adjective_slot = 0x08,           // () -> &adjective
 		get_name_slot = 0x0c,                // () -> &name
-		get_leader_name = 0x10,         // () -> &leader_name
-		get_leader_title = 0x14,        // () -> &leader_title
+		get_leader_name_slot = 0x10,         // () -> &leader_name
+		get_leader_title_slot = 0x14,        // () -> &leader_title
 		get_noun_slot = 0x18,                // () -> &noun
 		get_free_tech_slot = 0x1c,           // (i) -> free_techs[i]
 		effective_aggression_slot = 0x20,    // () -> aggression adjusted by the game's difficulty and aggression setting, -2 to 2
@@ -114,6 +116,7 @@ struct CivilizationBase {
 	uint32_t set_scientific_leaders(uint32_t count, uint32_t allocate);
 
 	int32_t read(CrtFile* file);
+	uint32_t get_traits();
 };
 
 struct Civilization : CivilizationBase {
@@ -143,15 +146,6 @@ struct Civilization : CivilizationBase {
 	uint32_t text_color(int32_t scheme);
 	int32_t player();
 	uint32_t in_play();
-
-	uint32_t get_traits();
 };
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::Civilization* biq_civilization_construct(civ3::biq::Civilization* r);
-uint32_t biq_civilization_destruct(civ3::biq::Civilization* r);
-
-} // namespace civ3::game

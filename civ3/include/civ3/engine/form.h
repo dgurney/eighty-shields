@@ -33,6 +33,9 @@ struct ControlList {
 	Arena* arena;                // 0x14, null for malloc-owned nodes
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena)
 
+	ControlList();
+	virtual ~ControlList();
+
 	static constexpr uint32_t node_control = 0x04, node_next = 0x0c;
 };
 
@@ -297,8 +300,9 @@ struct Window : WindowHooks {
 	void fit(uint32_t width, uint32_t height);
 	void set_margin(int32_t value);
 	void set_bottom_border(int32_t value);
+	Window();
+	~Window();
 	uint32_t reset_window();
-	uint32_t destruct();
 	void register_window();
 	void append_drawing_order();
 	void update_clip(civ3::UiRect* enclosing);
@@ -352,7 +356,8 @@ struct Form : Window, Surface {
 	// The form whose surface `surface` is.
 	static Form* from_surface(Surface* surface) { return static_cast<Form*>(surface); }
 
-	uint32_t destruct();
+	Form();
+	~Form();
 	uint32_t reset_form();
 	uint32_t measure_frame();
 	void blit_rect(UiRect*);
@@ -371,17 +376,34 @@ struct Form : Window, Surface {
 	void present_window(uint32_t unused_arg_0);
 };
 
-// A window in the host's storage, zeroed as the original's frame or heap is
-// where it was made, freed once its own destructor has ended it: the
-// windows' classes have no virtual destructor to delete them through.
-template <class T> struct WindowStorage {
+// A window of the game's in zero-filled storage of the host's heap, as the
+// original's frame or heap is where it is made, so that the fields its
+// constructor leaves unwritten read zero; its destructor runs as the
+// storage is freed.
+template <class T> struct OwnedWindowDelete {
 	void operator()(T* window) const {
-		window->T::~T();
+		window->~T();
 		::operator delete(window);
 	}
 };
-template <class T> using OwnedWindow = std::unique_ptr<T, WindowStorage<T>>;
-template <class T> OwnedWindow<T> make_owned_window() { return OwnedWindow<T>(new T()); }
+template <class T> using OwnedWindow = std::unique_ptr<T, OwnedWindowDelete<T>>;
+template <class T, class... A> OwnedWindow<T> make_owned_window(A&&... arguments) {
+	void* const block = ::operator new(sizeof(T));
+	std::memset(block, 0, sizeof(T));
+	return OwnedWindow<T>(new (block) T(static_cast<A&&>(arguments)...));
+}
+
+// Zero-filled storage of the host's heap for a window that the game makes
+// and ends in it itself, perhaps more than once, each time over what the
+// last one left, as in a slot of the original's frame.
+template <class T> class WindowSlot {
+public:
+	WindowSlot() : bytes_(new unsigned char[sizeof(T)]()) {}
+	T* make() { return new (bytes_.get()) T; }
+
+private:
+	std::unique_ptr<unsigned char[]> bytes_;
+};
 
 } // namespace civ3
 

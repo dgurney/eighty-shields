@@ -29,7 +29,7 @@ CIV3_STRING(str_mp_no_load, "MP_NO_LOAD");
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
@@ -64,24 +64,13 @@ void set_list_fonts(GameMenu* menu, Popup* popup) {
 
 } // namespace
 
-civ3::GamePopup* civ3::ui::game_menu_construct(civ3::GamePopup* self) {
-	civ3::ui::popup_construct(self);
-	civ3::engine::form_construct(&self->head);
-	self->with_advisor = 0;
-	new (self) civ3::ui::GameMenu;
-	return self;
-}
-
-// 0x0056c590
-void civ3::ui::GameMenu::destruct() {
-	GamePopup* self = this;
-	self->GamePopup::destruct();
-}
+civ3::ui::GameMenu::GameMenu() = default;
+civ3::ui::GameMenu::~GameMenu() = default;
 
 void civ3::ui::GameMenu::delete_instance(uint32_t a0) {
 	GamePopup* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~GameMenu();
 	if (flags & 1) crt::operator_delete(self);
 }
 

@@ -58,7 +58,6 @@ struct CampaignEntry : DataIO {
 	uint32_t clear();
 	CampaignEntry* assign(CampaignEntry* from);
 	uint32_t set_fourcc(const char* text);
-	void destruct();
 };
 inline constexpr uint32_t CampaignEntry::size = sizeof(CampaignEntry);
 
@@ -71,6 +70,13 @@ inline constexpr SavedRange<CampaignEntry> campaign_entry_names =
 
 // The record's std::vector<CampaignEntry>.
 struct CampaignEntries {
+	// Empty, as the record's constructor inlines it.
+	CampaignEntries();
+	// Each entry destroyed (its slot 0 with 0), then the storage freed.
+	~CampaignEntries();
+	CampaignEntries(const CampaignEntries&) = delete;
+	CampaignEntries& operator=(const CampaignEntries&) = delete;
+
 	uint8_t allocator;                 // 0x00, an empty class's byte
 	uint8_t pad0[3];
 	CampaignEntry* first;        // 0x04
@@ -94,6 +100,10 @@ struct CampaignEntries {
 struct CampaignRecord : DataIO {
 	// The DataIO base: 0x00, "CMRC", globals::campaign_record_vtable
 	const DataIO& io() const { return *this; }
+	// The record's constructor, before WinMain: its entries ten cleared ones,
+	// the campaigns' names read from text\Labels.txt's #CAMPAIGN_RECORD once,
+	// and the file made where it cannot be opened (create), but not read. Its
+	// destructor, at the exit, is its entries' and its DataIO's.
 	CampaignRecord();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
@@ -119,9 +129,6 @@ struct CampaignRecord : DataIO {
 
 	uint32_t clear();
 
-	// Its destructor at the exit: each entry destroyed through its slot 0 (with
-	// 0), the entries' storage freed, then the record's DataIO.
-	void destruct();
 	// The file made from what the folder of Conquests!' scenarios holds: an
 	// entry for each BIQ file whose name starts with a campaign's, not won
 	// yet, and the file written after each. Whether it added any.
@@ -134,9 +141,9 @@ struct CampaignRecord : DataIO {
 	// difficulty is not above the new one's; the file is then written. Whether
 	// the entry took it.
 	bool add(int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
-	// The record cleared and read again through `mapped`, its caller's local,
-	// or the file made, as the Campaigns screen's set-up reads it.
-	void read_file(MappedFile* mapped);
+	// The record cleared and read again through a mapped file of its own, or
+	// the file made, as the Campaigns screen's set-up reads it.
+	void read_file();
 	bool all_won();
 };
 
@@ -146,10 +153,6 @@ inline constexpr SavedRange<CampaignRecord> campaign_record_count = CIV3_SAVED(C
 
 namespace hall_of_fame {
 
-// The record's constructor, before WinMain: its entries ten cleared ones,
-// the campaigns' names read from text\Labels.txt's #CAMPAIGN_RECORD once,
-// and the file made where it cannot be opened (create), but not read.
-CampaignRecord* record_construct(CampaignRecord* record);
 // A campaign's score weighed by its difficulty (cdecl), and whether every
 // campaign of the record is won.
 int32_t score(int32_t score, int32_t difficulty);

@@ -67,6 +67,9 @@ inline constexpr uint32_t pump_message = 0x128; // (): a message taken off the q
 } // namespace graphsy_slot
 
 struct GraphsyBase {
+	GraphsyBase();
+	// Its destructor only puts the vtables back.
+	virtual ~GraphsyBase() = default;
 	virtual civ3::Vtable class_vtable() const;
 	civ3::Vtable vtable() const { return class_vtable(); }
 	virtual uint32_t delete_object(uint32_t);

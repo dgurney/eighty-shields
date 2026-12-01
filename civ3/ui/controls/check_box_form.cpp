@@ -172,9 +172,7 @@ namespace {
 // 0x0061f360
 civ3::CheckBox* delete_check_box(civ3::Form* form, uint32_t flags) {
 	civ3::CheckBox* box = civ3::CheckBox::from_form(form);
-	civ3::ui::check_box_destruct(form);
-	civ3::ui::list_part_destruct(box->fixed_part());
-	form->Form::destruct();
+	box->~CheckBox();
 	if (flags & 1) civ3::crt::operator_delete(box);
 	return box;
 }

@@ -31,6 +31,12 @@ struct ImprovementArt {
 
 	static const uint32_t size;
 	static constexpr int32_t single = 0, by_era = 1, by_culture = 2;
+	// The constructor (0x0054c820): its sprite, no kind, number or names.
+	ImprovementArt();
+	// Its destructor (0x0054bac0): the names of its kind's arrays freed (one,
+	// the scenario's eras' or the culture groups'), the arrays, then its
+	// sprite.
+	~ImprovementArt();
 	// The pictures of each by_culture record: one per culture group.
 	static constexpr uint32_t cultures = 5;
 
@@ -100,10 +106,6 @@ void movement_leds_load();
 // a single record without pictures.
 void improvement_art_load(const char* file);
 
-// Its destructor (0x0054bac0): the names of its kind's arrays freed (one, the
-// scenario's eras' or the culture groups'), the arrays, then its sprite.
-void improvement_art_destruct(ImprovementArt* self);
-
 } // namespace ui
 } // namespace civ3
 
@@ -111,11 +113,5 @@ namespace civ3::ui {
 
 uint32_t font_table_static_initialize();
 void font_table_static_destroy();
-
-} // namespace civ3::ui
-
-namespace civ3::ui {
-
-civ3::ImprovementArt* improvement_art_construct(civ3::ImprovementArt* art);
 
 } // namespace civ3::ui

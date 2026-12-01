@@ -10,9 +10,8 @@
 
 namespace civ3 {
 
-// A section's head (constructor civilopedia_section_construct, vtable
-// civilopedia_section_vtable), 0x820 bytes.
-// A section's head, its `record` the section's number (Civilopedia::Section).
+// A section's head (vtable civilopedia_section_vtable), 0x820 bytes, its
+// `record` the section's number (Civilopedia::Section).
 struct CivilopediaSection : CivilopediaEntry {
 	Vtable class_vtable() const override;
 	// Its deleting destructor and destructor (0x004d5d10, 0x004d5d30).
@@ -39,15 +38,14 @@ struct CivilopediaSection : CivilopediaEntry {
 	TaggedListBox list;         // 0x138
 	CIV3_FIELDS(kinds, page, paged, listed, chosen, list)
 
-	void destruct();
+	// A section's head made (0x004d5c30): section `number`, which lists the
+	// entries of `kinds`, under `name`, an entry of `kind`; its key the
+	// section's (civilopedia_section_keys), and nothing chosen in its list.
+	CivilopediaSection(int32_t number, uint32_t kinds, const char* name, int32_t kind);
+	~CivilopediaSection() override;
 };
 
 namespace ui {
-
-// A section's head made (0x004d5c30): section `number`, which lists the
-// entries of `kinds`, under `name`, an entry of `kind`; its key the
-// section's (civilopedia_section_keys), and nothing chosen in its list.
-CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, const char* name, int32_t kind);
 
 // Its list's callbacks. A row's picture (0x004d5ea0, ListBox::row_draw):
 // the row's entry's small one. A row chosen (0x004d5ed0, ListBox::

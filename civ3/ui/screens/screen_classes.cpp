@@ -6,7 +6,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/city.h"
-#include "civ3/game/continents.h"
+#include "civ3/game/map.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/game/game.h"
 #include "civ3/game/object_lifetimes.h"

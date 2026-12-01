@@ -13,12 +13,12 @@
 // writes it, which the host's formatting does for a string and integers;
 // the Hall of Fame reads it (civ3/ui/screens/hall_of_fame_screen.cpp).
 //
-// The locals whose addresses go to the callees stay where the originals'
-// frames have them (the entries, the mapped files, the text reader), and
-// the calls go from the
-// originals' depths but in the record's create, once its search has found a
-// file. What else the frames hold nothing reads: the copies of the file
-// names that the create makes before it compares them, and the find data.
+// The locals whose addresses go to the callees are frame locals made and
+// ended where the originals make and end them (the entries, the mapped
+// files, the text reader); a write's mapped file, which the originals make
+// in the caller's frame around each write, is the write's own. What else
+// the frames hold nothing reads: the copies of the file names that the
+// create makes before it compares them, and the find data.
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/engine/state.h"
@@ -94,9 +94,6 @@ void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
 
 const char* record_file() { return civ3::image_strings::campaign_record_file(); }
 
-// Its destructor, inlined: the entry's vtable again, and the DataIO's.
-void entry_destruct(CampaignEntry* e) { static_cast<civ3::DataIO*>(e)->DataIO::destruct(); }
-
 // The vector made `target` entries long: copies of `fill` added at its end,
 // or the entries past `target` erased (vector::resize, inlined). Every fill
 // is entry_at's, whose DataIO's last_error the constructor leaves as the
@@ -134,15 +131,14 @@ void read_or_create(CampaignRecord* record, MappedFile* mapped) {
 	mapped->close();
 }
 
-// The file made anew through `mapped` and the record written into it.
-void write(CampaignRecord* record, MappedFile* mapped) {
-	engine::mapped_file_construct(mapped);
+// The file made anew through a mapped file and the record written into it.
+void write(CampaignRecord* record) {
+	civ3::ZeroFilled<MappedFile> mapped;
 	const uint32_t size = file_size(record);
 	uint8_t* const view =
 		mapped->create(record_file(), size, 1u);
 	static_cast<::civ3::DataIO*>(record)->write(view);
 	mapped->close();
-	mapped->destruct();
 }
 
 // The campaigns' labels of #CAMPAIGN_RECORD (Labels.txt), 0x104 bytes each:
@@ -185,51 +181,26 @@ constexpr uint32_t victory_point_flags = 0x26000;
 
 } // namespace
 
-void civ3::CampaignRecord::destruct() {
-	CampaignRecord* record = this;
-	CampaignEntries* entries = &record->entries;
-	for (CampaignEntry* e = entries->first; e != entries->last; e = (e + 1))
-		e->delete_this(0u);
-	crt::operator_delete(entries->first);
-	entries->first = nullptr;
-	entries->last = nullptr;
-	entries->end = nullptr;
-	static_cast<civ3::DataIO*>(record)->DataIO::destruct();
-}
-
-civ3::CampaignRecord* civ3::hall_of_fame::record_construct(CampaignRecord* record) { return new (record) CampaignRecord; }
-
 // The record: no entries, then the least of them, each a copy of a cleared
 // entry; the labels read once; "CMRC"; the least again, emptied; and the
 // file made where it is not there.
 civ3::CampaignRecord::CampaignRecord() {
 	using namespace civ3::hall_of_fame;
 	CampaignRecord* record = this;
-	MappedFile mapped_storage{};
-	TextReader reader_storage{};
-	// The vector's allocator, an empty class's byte that nothing reads, is 0
-	// (the original copies a byte of its frame that nothing writes).
 	CampaignEntries* entries = &record->entries;
-	entries->allocator = 0;
-
-	entries->first = 0;
-	entries->last = 0;
-	entries->end = 0;
 	{
 		CampaignEntry fill_storage;
 		CampaignEntry* fill = &fill_storage;
 		fill->set_fourcc(::civ3::source_literals::str_gmrc.ptr());
 		entries->resize(CampaignEntries::least, fill);
-		fill->destruct();
 	}
-	MappedFile* mapped = &mapped_storage;
-	engine::mapped_file_construct(mapped);
+	ZeroFilled<MappedFile> mapped_storage;
+	MappedFile* mapped = mapped_storage.get();
 	if (!campaign_labels_loaded()) {
-		TextReader* reader = &reader_storage;
-		civ3::engine::text_reader_construct(reader);
-		reader->init(label_size);
+		ZeroFilled<TextReader> reader_storage(label_size);
+		TextReader* reader = reader_storage.get();
 		const char* const labels = image_strings::labels_file();
-		char* const path = the_scenario().resolve(labels, true);
+		char* const path = paths::resolve_before_scenario(labels, true);
 		if (!reader->open(path, ::source_literals::str_campaign_record.ptr())) {
 			// lstrcpynA's: at most 0x103 bytes and a NUL. read_line is called
 			// below lstrcpynA's count, which the original pushes first.
@@ -241,26 +212,23 @@ civ3::CampaignRecord::CampaignRecord() {
 		}
 		reader->close();
 		campaign_labels_loaded() = 1;
-		reader->base_destruct();
 	}
 	record->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cmrc.get()), true);
 	entries->erase(entries->first, entries->last);
-	CampaignEntry empty_storage;
-	CampaignEntry* empty = &empty_storage;
-	resize(record, CampaignEntries::least, empty);
-	empty->destruct();
+	{
+		CampaignEntry empty_storage;
+		resize(record, CampaignEntries::least, &empty_storage);
+	}
 	record->unknown_1c = 0;
 	record->count = 0;
 	if (mapped->open(record_file(), 1u))
 		mapped->close();
 	else
 		record->create();
-	mapped->destruct();
 }
 
 bool civ3::CampaignRecord::create() {
 	CampaignRecord* record = this;
-	MappedFile mapped_storage{};
 	// The calls are below a frame of their own (the original's is a dword
 	// deeper once the search has found a file).
 	// The pattern: the folder of Conquests!' scenarios (0x00593f30's
@@ -296,27 +264,23 @@ bool civ3::CampaignRecord::create() {
 			e->campaign = 1;
 			if (record->size() <= record->count) {
 				CampaignEntry empty_storage;
-				CampaignEntry* empty = &empty_storage;
-				resize(record, record->count + 10, empty);
-				entry_destruct(empty);
+				resize(record, record->count + 10, &empty_storage);
 			}
 			const int32_t k = record->count;
 			record->count = k + 1;
 			CampaignEntry* to = record->entry(k);
 			to->assign(e);
-			::write(record, &mapped_storage);
+			::write(record);
 			added = true;
 		}
-		entry_destruct(e);
 	} while (file::find_next(first.search, found));
 	return added;
 }
 
 bool civ3::CampaignRecord::reload() {
 	CampaignRecord* record = this;
-	MappedFile mapped_storage{};
-	MappedFile* mapped = &mapped_storage;
-	engine::mapped_file_construct(mapped);
+	ZeroFilled<MappedFile> mapped_storage;
+	MappedFile* mapped = mapped_storage.get();
 	// The entries erased (erase(first, last), inlined): the copy of none of
 	// them to the first, and what is left destroyed.
 	CampaignEntries* entries = &record->entries;
@@ -324,21 +288,19 @@ bool civ3::CampaignRecord::reload() {
 	CampaignEntry* kept = game::campaign_entries_copy(last, last, entries->first);
 	entries->destroy(kept, last);
 	entries->last = kept;
-	CampaignEntry empty_storage;
-	CampaignEntry* empty = &empty_storage;
-	resize(record, CampaignEntries::least, empty);
-	entry_destruct(empty);
+	{
+		CampaignEntry empty_storage;
+		resize(record, CampaignEntries::least, &empty_storage);
+	}
 	record->unknown_1c = 0;
 	record->count = 0;
 	read_or_create(record, mapped);
-	mapped->destruct();
 	return true;
 }
 
 bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race) {
 	CampaignRecord* record = this;
 	CampaignEntry won_storage;
-	MappedFile mapped_storage{};
 	constexpr uint32_t depth = 0x380;
 	CampaignEntry* won = &won_storage;
 	won->set_fourcc(::civ3::source_literals::str_gmrc.ptr());
@@ -349,11 +311,11 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	put(won->difficulty_name.ptr(), text(difficulty_name(difficulty)));
 	put(won->civilization_name.ptr(), text(civilization_noun(civilization)));
 	const int32_t weight = weighed(depth, score, difficulty);
-	MappedFile* mapped = &mapped_storage;
-	engine::mapped_file_construct(mapped);
-	record->clear();
-	read_or_create(record, mapped);
-	mapped->destruct();
+	{
+		ZeroFilled<MappedFile> mapped;
+		record->clear();
+		read_or_create(record, mapped.get());
+	}
 	int32_t i = 0;
 	while (i < record->count && std::strcmp(record->entry(i)->name.view().data(), won->name.view().data()) != 0) ++i;
 	CampaignEntry* e = record->entry(i);
@@ -361,10 +323,7 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	const auto old_weight = [&] {
 		return civ3::hall_of_fame::score(e->score, e->difficulty);
 	};
-	if (i >= record->count || old_weight() > weight) {
-		entry_destruct(won);
-		return false;
-	}
+	if (i >= record->count || old_weight() > weight) return false;
 	e->score = score;
 	e->civilization = civilization;
 	e->race = race;
@@ -378,19 +337,17 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	if (won->civilization_name.view().empty())
 		put(won->civilization_name.ptr(), text(civilization_noun(won->civilization)));
 	put(e->civilization_name.ptr(), text(won->civilization_name.ptr()));
-	::write(record, mapped);
-	entry_destruct(won);
+	::write(record);
 	return true;
 }
 
-void civ3::CampaignRecord::read_file(MappedFile* mapped) {
+void civ3::CampaignRecord::read_file() {
 	CampaignRecord* record = this;
-	engine::mapped_file_construct(mapped);
+	ZeroFilled<MappedFile> mapped;
 	record->entries.reset();
 	record->unknown_1c = 0;
 	record->count = 0;
-	read_or_create(record, mapped);
-	mapped->destruct();
+	read_or_create(record, mapped.get());
 }
 
 void civ3::hall_of_fame::scores_write(void*, int32_t victory, int32_t won) {
@@ -439,7 +396,7 @@ bool civ3::CampaignRecord::all_won() {
 // An entry's scalar deleting destructor, slot 0 of its vtable.
 civ3::DataIO* civ3::CampaignEntry::delete_this(uint32_t flags) {
 	CampaignEntry* entry = this;
-	entry->destruct();
+	entry->~CampaignEntry();
 	if (flags & 1) crt::operator_delete(entry);
 	return entry;
 }

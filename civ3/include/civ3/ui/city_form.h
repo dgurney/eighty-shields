@@ -70,7 +70,7 @@ struct ImprovementsList : CityList {
 	void right_down(uint32_t, uint32_t) override;
 };
 
-// The screen (constructor city_form_construct, 0x00416170), 0x9a08 bytes:
+// The screen (constructor 0x00416170), 0x9a08 bytes:
 // a form, its controls and their art, its three lists and the production
 // queue's window.
 struct CityForm : Form {
@@ -298,7 +298,7 @@ struct CityForm : Form {
 	uint8_t pad4[0x96c8 - 0x96c5];
 	// Constructed where the original constructs it, not with its owner:
 	// its class's constructor draws from the game's random numbers.
-	detail::Unconstructed<Animation> unit_animation; // 0x96c8, of the unit it builds
+	Animation unit_animation;  // 0x96c8, of the unit it builds
 	// Text\labels.txt's lines (blocks of the heap): the screen's labels, the
 	// city's name's, the culture's, the queue's and the garrison's sections,
 	// and a copy of a line.
@@ -620,7 +620,8 @@ struct CityForm : Form {
 	void load_art();
 	// The form ended (0x004168c0): its texts and arrays of sprites freed, its
 	// members destroyed, last constructed first.
-	void destruct();
+	CityForm();
+	~CityForm();
 	// A button of the screen pressed (0x0041b6c0, its vtable's slot 0xd4), by
 	// its id (CityForm::ButtonId), only the close and the City View for
 	// another's city (but outside a network game with the debug bits' 4): the
@@ -804,7 +805,6 @@ static_assert(sizeof(CityProductionText) == 0x200);
 
 // The form made (0x00416170): its members constructed, its vtables put in,
 // its lists of their classes, nothing shown, read or held.
-CityForm* city_form_construct(CityForm* self);
 
 // The production list's callbacks (cdecl): a row's picture (0x0041c680,
 // ListBox::row_draw), the unit's icon in its owner's colours or the

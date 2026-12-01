@@ -33,8 +33,6 @@ struct ListPartLiveDefaults {
 };
 
 namespace ui {
-ListBoxBase* list_part_construct(ListBoxBase* self);
-void list_part_destruct(ListBoxBase* self);
 ListBoxBase* list_part_delete(ListBoxBase* self, uint8_t flags);
 void list_part_reset(ListBoxBase* self);
 uint32_t list_part_prepare(ListBoxBase* self);

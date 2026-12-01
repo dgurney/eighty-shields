@@ -233,9 +233,8 @@ void city_espionage_menu(City* self) {
 	}
 	if (!n) return;
 	if (n > 1) {
-		civ3::GamePopup popup_storage{};
-		Popup* popup = &popup_storage;
-		construct_game_popup(static_cast<GamePopup*>(popup));
+		ZeroFilled<GamePopup> popup_storage;
+		Popup* popup = popup_storage.get();
 		Popup* form = popup;
 		// The game popup's own slot, called explicitly rather than virtually.
 		static_cast<GamePopup*>(form)->GamePopup::set_script_text(script_path().ptr(), ::source_literals::str_whichicon.ptr(), -1, 0, 0, 0);
@@ -253,7 +252,6 @@ void city_espionage_menu(City* self) {
 			form->choices()->add_choice(temp_str().ptr(), kind);
 		}
 		icon = popup->show(0, 0);
-		static_cast<GamePopup*>(popup)->GamePopup::destruct();
 	}
 	if (icon != -1)
 		civ3::the_main_screen().box_action(self, icon, left_button);

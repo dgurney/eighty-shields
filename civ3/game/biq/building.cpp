@@ -44,12 +44,12 @@ constexpr float added_in = 2.08f, removed_in = 11.18f;
 
 } // namespace
 
-// The init, which the resize calls for each record of a new array: the name
-// "New Building", no key, no building, tech or resource it depends on, the
-// editor's least values, which its limits give through clamp_int, and the
-// current format's defaults. The description and flavours are left as they
-// are. Returns the last limit's value, 0.
-uint32_t civ3::biq::Building::init() {
+// The constructor, which the resize runs for each record of a new array: the
+// name "New Building", no key, no building, tech or resource it depends on,
+// the editor's least values, which its limits give through clamp_int, and
+// the current format's defaults. The description is left as the storage
+// has it.
+civ3::biq::Building::Building() {
 	biq::Building* b = this;
 	b->unread = 0;
 	b->name.assign_padded(::source_literals::str_new_building.get());
@@ -62,10 +62,8 @@ uint32_t civ3::biq::Building::init() {
 		&b->happy_all_cities, &b->happy, &b->unhappy_all_cities, &b->unhappy, &b->required_building_count,
 		&b->air_power, &b->naval_power, &b->pollution, &b->production,
 	};
-	int32_t result = 0;
 	for (uint32_t k = 0; k < 15; ++k) {
-		result = civ3::clamp_int(clamps[k].value, clamps[k].least, clamps[k].most);
-		*limited[k] = result;
+		*limited[k] = civ3::clamp_int(clamps[k].value, clamps[k].least, clamps[k].most);
 		// naval_defence_bonus, which has no limit, is set with defence_bonus.
 		if (k == 4) b->naval_defence_bonus = 0;
 	}
@@ -86,7 +84,6 @@ uint32_t civ3::biq::Building::init() {
 	// Older .bic files omit flavours and OR converted bits into it; start at 0
 	// rather than reading unset heap bytes.
 	b->flavours = 0;
-	return static_cast<uint32_t>(result);
 }
 
 // read(file): the record, then the conversion of an older format (a format
@@ -134,7 +131,7 @@ int32_t civ3::biq::Building::read(CrtFile* file) {
 // original's path leaves in eax.
 void civ3::ScenarioBase::resize_buildings(int32_t count) {
 	ScenarioBase* s = this;
-	civ3::biq::resize_records<&biq::Building::init>(s->buildings, s->building_count, count);
+	civ3::biq::resize_records(s->buildings, s->building_count, count);
 }
 
 // The section's reader: the tag and count, the array resized, each record

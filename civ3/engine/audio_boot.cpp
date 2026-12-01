@@ -5,42 +5,36 @@
 #include "civ3/exe_names.h"
 #include "civ3/crt/host.h"
 
-civ3::SoundDevice* civ3::engine::sound_wave_static_construct() {
-	return civ3::engine::sound_wave_manager_construct(&civ3::the_sound_wave_manager());
-}
-uint32_t civ3::engine::sound_wave_static_destroy() {
-	return civ3::the_sound_wave_manager().wave_manager_destroy();
-}
-uint32_t civ3::engine::sound_wave_register_exit() {
-	return platform::lifetime::on_exit(&civ3::engine::sound_wave_static_destroy);
+#include <memory>
+
+// Each manager's class made in its global's storage, a device's, which a
+// manager's fields fill without adding to.
+static_assert(sizeof(civ3::SoundWaveManager) == sizeof(civ3::SoundDevice));
+static_assert(sizeof(civ3::SoundMidiManager) == sizeof(civ3::SoundDevice));
+static_assert(sizeof(civ3::SoundInputManager) == sizeof(civ3::SoundDevice));
+
+namespace {
+// Whether the wave manager is between its constructor and its destructor.
+bool sound_wave_manager_live = false;
+} // namespace
+
+void civ3::engine::sound_wave_static_destroy() {
+	sound_wave_manager_live = false;
+	std::destroy_at(&civ3::the_sound_wave_manager());
 }
 uint32_t civ3::engine::sound_wave_static_initialize() {
-	civ3::engine::sound_wave_manager_construct(&civ3::the_sound_wave_manager());
+	new (&civ3::the_sound_wave_manager()) SoundWaveManager;
+	sound_wave_manager_live = true;
 	return platform::lifetime::on_exit(&civ3::engine::sound_wave_static_destroy);
 }
-civ3::SoundDevice* civ3::engine::sound_midi_static_construct() {
-	return civ3::engine::sound_midi_manager_construct(&civ3::the_sound_midi_manager());
-}
-uint32_t civ3::engine::sound_midi_static_destroy() {
-	return civ3::the_sound_midi_manager().midi_manager_destroy();
-}
-uint32_t civ3::engine::sound_midi_register_exit() {
-	return platform::lifetime::on_exit(&civ3::engine::sound_midi_static_destroy);
-}
+bool civ3::engine::sound_wave_manager_ended() { return !sound_wave_manager_live; }
+void civ3::engine::sound_midi_static_destroy() { std::destroy_at(&civ3::the_sound_midi_manager()); }
 uint32_t civ3::engine::sound_midi_static_initialize() {
-	civ3::engine::sound_midi_manager_construct(&civ3::the_sound_midi_manager());
+	new (&civ3::the_sound_midi_manager()) SoundMidiManager;
 	return platform::lifetime::on_exit(&civ3::engine::sound_midi_static_destroy);
 }
-civ3::SoundDevice* civ3::engine::sound_input_static_construct() {
-	return civ3::engine::sound_input_manager_construct(&civ3::the_sound_input_manager());
-}
-uint32_t civ3::engine::sound_input_static_destroy() {
-	return civ3::the_sound_input_manager().input_manager_destroy();
-}
-uint32_t civ3::engine::sound_input_register_exit() {
-	return platform::lifetime::on_exit(&civ3::engine::sound_input_static_destroy);
-}
+void civ3::engine::sound_input_static_destroy() { std::destroy_at(&civ3::the_sound_input_manager()); }
 uint32_t civ3::engine::sound_input_static_initialize() {
-	civ3::engine::sound_input_manager_construct(&civ3::the_sound_input_manager());
+	new (&civ3::the_sound_input_manager()) SoundInputManager;
 	return platform::lifetime::on_exit(&civ3::engine::sound_input_static_destroy);
 }

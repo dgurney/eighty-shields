@@ -199,9 +199,8 @@ void civ3::DiplomacyForm::leave(uint8_t keep_art) {
 
 bool civ3::DiplomacyForm::confirm_war(int32_t other) {
 	// The popup, where the original's frame has it; the calls go below it.
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	const auto ask = [&](const char* key) {
 		static_cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(~0u), 0, 0, 0);
 		return static_cast<civ3::Popup*>(popup)->show(0, 0);
@@ -209,19 +208,16 @@ bool civ3::DiplomacyForm::confirm_war(int32_t other) {
 	// An alliance [guess: the treaties' bit 4] with the other forbids it.
 	if (player(civ3::screen_player())->treaties[other] & 4) {
 		ask(::civ3::source_literals::str_cant_confirm_war.ptr());
-		ui::destroy_game_popup(popup);
 		return false;
 	}
 	const bool confirmed = ask(::civ3::source_literals::str_confirm_war.ptr()) != 1;
-	popup->GamePopup::destruct();
 	return confirmed;
 }
 
 int32_t civ3::DiplomacyForm::choose_player(int32_t me) {
 	// The popup, where the original's frame has it; the calls go below it.
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	popup_player_list() = 6;
 	static_cast<civ3::Popup*>(popup)->form_set_text(civ3::script_path().ptr(), ::source_literals::str_pick_whom.ptr(), -1, nullptr, 0x40, nullptr);
 	const auto append = [&](const char* text) { civ3::temp_str().append(cstr::view(text)); };
@@ -243,13 +239,9 @@ int32_t civ3::DiplomacyForm::choose_player(int32_t me) {
 		popup->choices()->add_choice(civ3::temp_str().ptr(), p);
 		any = true;
 	}
-	if (!any) {
-		popup->GamePopup::destruct();
-		return -1;
-	}
+	if (!any) return -1;
 	const auto chosen = static_cast<civ3::Popup*>(popup)->show(0, 0);
 	popup_player_list() = 0;
-	popup->GamePopup::destruct();
 	return chosen;
 }
 
@@ -340,7 +332,7 @@ void civ3::DiplomacyForm::route_key(int32_t key, uint32_t down) {
 }
 
 void civ3::DiplomacyForm::delete_instance(uint32_t flags) {
-	destruct();
+	this->~DiplomacyForm();
 	if (flags & 1) crt::operator_delete(this);
 }
 

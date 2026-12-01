@@ -53,7 +53,9 @@ CIV3_STRING(str_gcon_espionage_missions, "GCON_Espionage_Missions");
 #include "civ3/game/map.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"
 #include "civ3/game/state.h"
@@ -150,11 +152,10 @@ void EspionageState::setup(int32_t row) {
 	// The surface and the screen's rectangle, where the original's frame has
 	// them; the calls go below it.
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	civ3::engine::surface_construct(surface);
 	self->open = 1;
 	self->cursor_set = 0;
 	surface->Surface::init(static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
@@ -192,10 +193,7 @@ void EspionageState::setup(int32_t row) {
 	rect->top = 0;
 	rect->right = screen_w();
 	rect->bottom = screen_h();
-	if (static_cast<Form*>(self)->Form::set_rect(rect, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr)) {
-		civ3::engine::surface_destruct(surface);
-		return;
-	}
+	if (static_cast<Form*>(self)->Form::set_rect(rect, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr)) return;
 	self->restart = 0;
 	static_cast<Form*>(self)->Form::clear(0x80000000);
 	const auto make_button = [&](Button* button, int32_t id, int32_t x, Sprite (&sprites)[3], uint32_t tooltip) {
@@ -248,7 +246,6 @@ for (int32_t p = 0; p < 32; ++p) {
 		bar->set_range(0, count - 10);
 		bar->set_position(self->first_shown[0]);
 	}
-	civ3::engine::surface_destruct(surface);
 }
 
 int32_t EspionageState::city_state(City* city, int32_t row) {
@@ -713,48 +710,14 @@ uint32_t civ3::ui::window_scroll_notice(Window* self, uint32_t bar, uint32_t pos
 }
 // The screen's members: its form, a sprite (0x574), two buttons (0x5a0
 // and 0xc74), four arrays of sprites, two scroll bars (0x158c) and its
-// surface (0x3dc8), and its vtables; its byte at 0x40a0 clear.
-civ3::ui::EspionageState* civ3::ui::espionage_screen_construct(EspionageState* a) {
-	EspionageState* screen = a;
-	civ3::engine::form_construct(screen);
-	civ3::ui::construct_sprite(&screen->background);
-	civ3::ui::construct_button(&screen->ok_button);
-	civ3::ui::construct_button(&screen->close_button);
-	const auto construct_sprites = [&](auto& sprites) {
-		civ3::crt::eh_vector_constructor_iterator(sprites, civ3::Sprite::size, std::size(sprites), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	};
-	construct_sprites(screen->row_sprites);
-	construct_sprites(screen->city_sprites);
-	construct_sprites(screen->button_sprites);
-	construct_sprites(screen->intelligence_icons);
-	civ3::crt::eh_vector_constructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), &civ3::ui::scroll_bar_construct, &civ3::ui::scroll_bar_destruct);
-	civ3::engine::surface_construct(&screen->hit_surface);
-	new (screen) civ3::ui::EspionageState;
-	screen->open = 0;
-	return a;
-}
-uint32_t civ3::ui::EspionageState::destruct() {
-	EspionageState* screen = this;
-	new (screen) civ3::ui::EspionageState;
-	civ3::engine::surface_destruct(&screen->hit_surface);
-	civ3::crt::eh_vector_destructor_iterator(&screen->bars, sizeof(civ3::ScrollBar), std::size(screen->bars), &civ3::ui::scroll_bar_destruct);
-	const auto destruct_sprites = [&](auto& sprites) {
-		civ3::crt::eh_vector_destructor_iterator(sprites, civ3::Sprite::size, std::size(sprites), &civ3::engine::sprite_destruct);
-	};
-	destruct_sprites(screen->intelligence_icons);
-	destruct_sprites(screen->button_sprites);
-	destruct_sprites(screen->city_sprites);
-	destruct_sprites(screen->row_sprites);
-	civ3::ui::button_destruct(&screen->close_button);
-	civ3::ui::button_destruct(&screen->ok_button);
-	civ3::ui::destruct_sprite(&screen->background);
-	return screen->Form::destruct();
-}
+// surface (0x3dc8), and its vtables; its byte at 0x40a0 clear. Its
+// destructor is its members'.
+civ3::ui::EspionageState::EspionageState() { open = 0; }
 // The deleting destructor (the vtable's slot 0).
 void civ3::ui::EspionageState::delete_instance(uint32_t a0) {
 	EspionageState* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~EspionageState();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 // The same from the second base's vtable (0x66c5cc, slot 0xc).
@@ -762,6 +725,6 @@ void civ3::ui::EspionageState::delete_owned(uint32_t a0) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	uint32_t flags = a0;
 	EspionageState* self = static_cast<EspionageState*>(Form::from_surface(surface));
-	self->destruct();
+	self->~EspionageState();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }

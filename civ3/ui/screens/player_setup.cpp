@@ -54,46 +54,20 @@ int32_t& civ_of(PlayerSetup* self, int32_t k) { return self->civs[k]; }
 
 } // namespace
 
-PlayerSetup* player_setup_screen_construct(PlayerSetup* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	civ3::engine::surface_construct(&self->leader_surface);
-	leader_art_construct(&self->leader);
-	civ3::engine::sprite_construct(&self->background);
-	civ3::engine::sprite_construct(&self->leader_frame);
-	for (Sprite* sprites : {&self->description_box[0], &self->custom_leader_buttons[0]})
-		crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
-	for (Button* b : {&self->ok_button, &self->back_button, &self->description_button, &self->limits_button})
-		button_construct(b);
-	civ3::engine::surface_construct(&self->hit_map);
-	crt::eh_vector_constructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, &::civ3::ui::player_setup_picker_construct, &civ3::ui::picker_destruct_thunk);
-	new (self) civ3::PlayerSetup;
-	self->free_civs = nullptr;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::PlayerSetup::destruct() {
-	PlayerSetup* self = this;
-	new (self) civ3::PlayerSetup;
-	crt::eh_vector_destructor_iterator(&self->pickers[0], PlayerSetupPicker::size, 32, &civ3::ui::picker_destruct_thunk);
-	civ3::engine::surface_destruct(&self->hit_map);
-	for (Button* b : {&self->limits_button, &self->description_button, &self->back_button, &self->ok_button})
-		ui::button_destruct(b);
-	for (Sprite* sprites : {&self->custom_leader_buttons[0], &self->description_box[0]})
-		crt::eh_vector_destructor_iterator(sprites, Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	for (Sprite* s : {&self->leader_frame, &self->background}) {
-		s->release();
-	}
-	self->leader.destruct();
-	civ3::engine::surface_destruct(&self->leader_surface);
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+// Its constructor: its form and its members (its leader's surface and
+// head, its sprites, its four buttons, its hit map and its 32 pickers),
+// then no civilizations free yet. Its destructor is its members', the last
+// first, and its form's.
+civ3::PlayerSetup::PlayerSetup() { free_civs = nullptr; }
 
+// Its deleting destructor: the vtable's slot 0, and the same from its
+// surface's vtable's slot 3.
 void civ3::PlayerSetup::delete_instance(uint32_t a0) {
 	PlayerSetup* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	self->~PlayerSetup();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -101,16 +75,6 @@ void civ3::PlayerSetup::delete_owned(uint32_t a0) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	static_cast<PlayerSetup*>(Form::from_surface(surface))->PlayerSetup::delete_instance(a0);
 }
-
-namespace civ3::ui {
-
-PlayerSetupPicker* player_setup_picker_construct(PlayerSetupPicker* self) {
-	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
-	new (self) PlayerSetupPicker;
-	return self;
-}
-
-} // namespace civ3::ui
 
 int32_t civ3::PlayerSetup::run_setup(int32_t* civ_out, int32_t* civs, CustomLeader* leader, uint8_t new_game) {
 	PlayerSetup* self = this;

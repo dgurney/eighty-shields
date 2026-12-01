@@ -66,16 +66,14 @@ uint32_t civ3::biq::City::set_building_count(const uint32_t n) {
 	allocate_buildings(r, n);
 	return 0xFFFFFFFFu;
 }
-civ3::biq::City* civ3::game::biq_city_construct(civ3::biq::City* r) {
-	r->buildings = nullptr;
-	r->reset();
-	return r;
+// The constructor: no buildings, then the reset.
+civ3::biq::City::City() {
+	buildings = nullptr;
+	reset();
 }
 // The destructor, which the arrays' destructor iterator calls: the buildings
-// freed. Returns what that leaves.
-uint32_t civ3::game::biq_city_destruct(civ3::biq::City* r) {
-	return r->set_building_count(0u);
-}
+// freed.
+civ3::biq::City::~City() { set_building_count(0u); }
 // reset(): a civilization's (owner_type 2) without coordinates. Returns -1,
 // what the original leaves.
 uint32_t civ3::biq::Colony::reset() {
@@ -87,10 +85,8 @@ uint32_t civ3::biq::Colony::reset() {
 	r->improvement = 0;
 	return 0xFFFFFFFFu;
 }
-civ3::biq::Colony* civ3::game::biq_colony_construct(civ3::biq::Colony* r) {
-	r->reset();
-	return r;
-}
+// The constructor is the reset.
+civ3::biq::Colony::Colony() { reset(); }
 // reset(): no owner and no coordinates. Returns -1, what the original leaves.
 uint32_t civ3::biq::StartLocation::reset() {
 	civ3::biq::StartLocation* r = this;
@@ -100,10 +96,8 @@ uint32_t civ3::biq::StartLocation::reset() {
 	r->y = -1;
 	return 0xFFFFFFFFu;
 }
-civ3::biq::StartLocation* civ3::game::biq_start_location_construct(civ3::biq::StartLocation* r) {
-	r->reset();
-	return r;
-}
+// The constructor is the reset.
+civ3::biq::StartLocation::StartLocation() { reset(); }
 // reset(): no names, a barbarian (owner_type 1) of the default owner, regular
 // (1), without coordinates. Returns the custom name's address, as strncpy
 // leaves it.
@@ -121,10 +115,8 @@ char* civ3::biq::Unit::reset() {
 	r->use_civ_king = 0;
 	return r->custom_name.ptr();
 }
-civ3::biq::Unit* civ3::game::biq_unit_construct(civ3::biq::Unit* r) {
-	r->reset();
-	return r;
-}
+// The constructor is the reset.
+civ3::biq::Unit::Unit() { reset(); }
 // The readers. Return fseek's result.
 
 int32_t civ3::biq::City::read(CrtFile* file) {

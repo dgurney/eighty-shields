@@ -32,7 +32,10 @@ struct CitizenArt {
 	CIV3_FIELDS(vtable, description_templates, unhappiness_reasons, heads_file, texts_file, sprites)
 	static constexpr int32_t sprite_count = std::extent_v<decltype(CitizenArt::sprites)>;
 
-	void destruct();
+	// 0x004ac290: its sprites, and the two cached paths that the art
+	// loaders check emptied.
+	CitizenArt();
+	virtual ~CitizenArt() = default;
 	// The citizens' heads (0x004ab900) and texts (0x004abb40), and both
 	// (0x004abc80), of globals::citizen_art.
 	void load_heads();

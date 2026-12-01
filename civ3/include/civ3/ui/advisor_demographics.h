@@ -61,13 +61,7 @@ struct Demographics : Form {
 	// The demographics screen (0x004fcfc0): its labels empty, no cities, each
 	// statistic -1.0 and unranked, no background. It returns 1.
 	bool init();
-	void destruct();
 };
 
-namespace ui {
-
-Demographics* demographics_construct(Demographics* self);
-
-} // namespace ui
 } // namespace civ3
 

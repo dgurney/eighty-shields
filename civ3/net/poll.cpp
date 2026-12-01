@@ -166,7 +166,7 @@ bool game_ending() { return the_mp_object().game_end_running != 0; }
 // The dialog that waits for a machine that has not replied (0x0047db00),
 // shown, and closed.
 bool wait_dialog_shown() { return static_cast<civ3::Window*>(&the_mp_waiting())->Window::shown() != 0; }
-void close_wait_dialog() { wait_dialog_close(reinterpret_cast<MpWaitDialog*>(&the_mp_waiting())); }
+void close_wait_dialog() { wait_dialog_close(&the_mp_waiting()); }
 
 // This machine's go reply of the step, `step`, made where the poll makes its
 // messages and sent to every player as mp_send_to_all sends it (inlined).
@@ -360,7 +360,7 @@ bool civ3::MpObject::check_replies() {
 		self->dropped[player] = 1;
 		if (slot == civ3::screen_player()) continue;
 		if (self->step - self->progress_from <= 2 && silent() <= 60000) continue;
-		MpWaitDialog* dialog = reinterpret_cast<MpWaitDialog*>(&the_mp_waiting());
+		MpWaiting* dialog = &the_mp_waiting();
 		const auto due = [&] { return self->step - self->elimination_step > 4; };
 		if (missing > 1) {
 			if (net::wait_dialog_shown() && dialog->player != -1 && due()) {
@@ -378,32 +378,31 @@ bool civ3::MpObject::check_replies() {
 
 namespace civ3::net {
 
-void wait_dialog_open(MpWaitDialog* self, int32_t player) {
+void wait_dialog_open(MpWaiting* self, int32_t player) {
 	// The calls follow the saved esi at 0x0047db04.
 	self->player = player;
 	wait_dialog_build(self);
-	ui::window_open(&self->form, 0);
-	self->form.run(0, 0, 0);
+	ui::window_open(self, 0);
+	self->run(0, 0, 0);
 }
 
-void wait_dialog_close(MpWaitDialog* self) {
-	self->form.close();
+void wait_dialog_close(MpWaiting* self) {
+	self->close();
 	// The original's tail jump.
-	self->form.end_modal();
+	self->end_modal();
 }
 
-void wait_dialog_build(MpWaitDialog* self) {
+void wait_dialog_build(MpWaiting* self) {
 	// The surface of the pictures sits 0x2c4 below the entry esp
 	// (0x0047d955's frame), the calls under it.
-	UiRect* rect = reinterpret_cast<UiRect*>(self->rect);
-	self->rect[0] = 0x32;
-	self->rect[1] = 0x1f4;
-	self->rect[2] = 0x15e;
-	self->rect[3] = 0x244;
-	self->form.Form::set_rect(rect, static_cast<const char*>(nullptr), 0x1000020, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	UiRect* rect = &self->rect;
+	rect->left = 0x32;
+	rect->top = 0x1f4;
+	rect->right = 0x15e;
+	rect->bottom = 0x244;
+	self->Form::set_rect(rect, static_cast<const char*>(nullptr), 0x1000020, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	char* const path =
 	    the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
 	        ;
@@ -411,25 +410,24 @@ void wait_dialog_build(MpWaitDialog* self) {
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
 	// 0x67 apart.
 	for (uint32_t k = 0, x = 1; x < 0x136; ++k, x += 0x67)
-		self->drop_images[static_cast<int32_t>(k)].copy_surface(surface, static_cast<int32_t>(x), 1, 0x66, 0x11, 1, 1);
+		self->drop_sprites[static_cast<int32_t>(k)].copy_surface(surface, static_cast<int32_t>(x), 1, 0x66, 0x11, 1, 1);
 	surface->Surface::release_surface();
 	if (self->player != -1) {
 		char* const text = civ3::the_text_buffer().check_ptr(civ3::text_labels()[label_drop_player / sizeof(uint32_t)]);
-		Sprite* normal = &self->drop_images[0];
+		Sprite* normal = &self->drop_sprites[0];
 		const int32_t w = normal->width, h = normal->height;
-		Button* drop = &self->drop;
+		Button* drop = &self->drop_button;
 		drop->create_button(static_cast<const char*>(text), 0, (300 - w) / 2, 0x46 - h, w, h, self, 0u);
-		drop->images[0] = &self->drop_images[0];
-		drop->images[1] = &self->drop_images[1];
-		drop->images[2] = &self->drop_images[2];
+		drop->images[0] = &self->drop_sprites[0];
+		drop->images[1] = &self->drop_sprites[1];
+		drop->images[2] = &self->drop_sprites[2];
 		DrawingFont* font = ui::font_get(0xe, 0);
 		drop->Surface::set_font(font, nullptr, nullptr, nullptr);
 		static_cast<::civ3::Window*>(drop)->refresh();
 		drop->close();
 	}
-	self->unknown_ce4 = 0;
-	self->opened_at = platform::timer::milliseconds();
-	civ3::engine::surface_destruct(surface);
+	self->seconds = 0;
+	self->started = platform::timer::milliseconds();
 }
 
 } // namespace civ3::net
@@ -586,7 +584,6 @@ void civ3::MpObject::open_pending_diplomacy() {
 
 void civ3::MpObject::check_draws(int32_t step, int32_t draw, int32_t player) {
 	MpObject* self = this;
-	GamePopup popup_value{};
 	civ3::FixedString<0x104> path{};
 	// The path of the save sits 0x4e78 below the entry esp and the popups
 	// 0x26c0 and 0x4d74 below it (0x0046f02e's frame), the calls under them.
@@ -619,23 +616,20 @@ void civ3::MpObject::check_draws(int32_t step, int32_t draw, int32_t player) {
 			self->resynching = 0;
 			turn_waiting() = 1;
 			the_mp_object().game_end_running = 1;
-			GamePopup popup_storage{};
-			GamePopup* popup = &popup_storage;
-			ui::construct_game_popup(popup);
+			ZeroFilled<GamePopup> popup_storage;
+			GamePopup* popup = popup_storage.get();
 			set_text(static_cast<Popup*>(popup), ::source_literals::str_mp_resynch.ptr());
 			static_cast<Popup*>(popup)->show(0, 0);
 			quit_game() = 1;
 			net::net_globals::back_to_menu() = 1;
-			ui::destroy_game_popup(popup);
 		} else {
 			the_mp_object().game_end_running = 1;
-			GamePopup* popup = &popup_value;
-			ui::construct_game_popup(popup);
+			ZeroFilled<GamePopup> popup_storage;
+			GamePopup* popup = popup_storage.get();
 			set_text(static_cast<Popup*>(popup), ::source_literals::str_mp_client_resynch.ptr());
 			static_cast<Popup*>(popup)->show(0, 0);
 			quit_game() = 1;
 			net::net_globals::back_to_menu() = 1;
-			popup->GamePopup::destruct();
 		}
 	}
 	draw_of(player) = draw;

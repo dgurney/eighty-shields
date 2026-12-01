@@ -21,6 +21,7 @@ struct Tutorial : DataIO {
 	// The DataIO base: 0x0000, "TUTR"
 	const DataIO& io() const { return *this; }
 	Tutorial();
+	~Tutorial();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t record_size() override;

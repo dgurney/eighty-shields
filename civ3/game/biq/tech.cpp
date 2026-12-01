@@ -22,11 +22,10 @@ using civ3::biq::Tech;
 
 } // namespace
 
-// The init, which the resize calls for each record of a new array: the name
-// "Tech Name", no key, no era and no prerequisites. The icon, flavours and
-// format are left as they are. Returns the address of the prerequisites,
-// which the original's stores leave in eax.
-int32_t* civ3::biq::Tech::init() {
+// The constructor, which the resize runs for each record of a new array: the
+// name "Tech Name", no key, no era and no prerequisites. The icon, flavours
+// and format are left as the storage has them.
+civ3::biq::Tech::Tech() {
 	biq::Tech* t = this;
 	t->unread = 0;
 	t->name.assign_padded(::source_literals::str_tech_name.get());
@@ -37,7 +36,6 @@ int32_t* civ3::biq::Tech::init() {
 	t->y = 0;
 	t->flags = 0;
 	for (uint32_t k = 0; k < 4; ++k) t->prerequisites[k] = -1;
-	return t->prerequisites;
 }
 
 // read(file): the record, a format of 0 converted (its flavours were in bits
@@ -74,7 +72,7 @@ int32_t civ3::biq::Tech::read(CrtFile* file) {
 // original's path leaves in eax.
 void civ3::ScenarioBase::resize_techs(int32_t count) {
 	ScenarioBase* s = this;
-	civ3::biq::resize_records<&biq::Tech::init>(s->techs, s->tech_count, count);
+	civ3::biq::resize_records(s->techs, s->tech_count, count);
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields

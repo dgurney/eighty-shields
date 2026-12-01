@@ -3,7 +3,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/game/continents.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
@@ -55,23 +54,8 @@ void reset_counts(IdList* list) {
 	list->last = -1;
 }
 
-// Header count preceding Continent[] allocations (new[] cookie).
-struct ContinentArray {
-	int32_t count;
-	civ3::Continent first;
-	CIV3_FIELDS(count, first)
-};
-
-Continent* new_continents(uint32_t count) {
-	using namespace civ3;
-	const auto block = crt::operator_new(count * sizeof(Continent) + offsetof(ContinentArray, first));
-	if (!block) return nullptr;
-	ContinentArray* array = static_cast<ContinentArray*>(block);
-	array->count = static_cast<int32_t>(count);
-	Continent* first = &array->first;
-	crt::eh_vector_constructor_iterator(first, sizeof(Continent), static_cast<int32_t>(count), &continent::construct, &map_object::destruct);
-	return first;
-}
+// The map's continents, new[]'s array of them.
+Continent* new_continents(uint32_t count) { return civ3::crt::new_array<Continent>(count); }
 
 void copy_landmass(Continent* to, Continent* from) {
 	to->tile_count = from->tile_count;
@@ -88,12 +72,6 @@ civ3::Continent::Continent() {
 	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cont.get()), true);
 	set_block(this, civ3::continent_block);
 }
-
-namespace civ3::continent {
-
-Continent* construct(Continent* self) { return new (self) Continent; }
-
-} // namespace civ3::continent
 
 void civ3::Continent::reset(int32_t water) {
 	Continent* self = this;
@@ -117,43 +95,18 @@ int32_t civ3::Continent::read_biq(CrtFile* file) {
 	return crt::fseek(file, static_cast<int32_t>(left), 1);
 }
 
-namespace civ3::map_object {
-
-void destruct(Continent* self) {
-	self->DataIO::destruct();
-}
-
-Continent* scalar_deleting_destructor(Continent* self, uint32_t flags) {
-	destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
-}
-
-Continent* vector_deleting_destructor(Continent* self, uint32_t flags) {
-	if (flags & 2) {
-		crt::ArrayHeader* array = crt::array_header<Continent>(self);
-		crt::eh_vector_destructor_iterator(self, sizeof(Continent), array->count, &map_object::destruct);
-		if (flags & 1) crt::operator_delete(array);
-		return reinterpret_cast<Continent*>(array);
+// The vector deleting destructor, slot 0 of both its vtables: for `flags`
+// bit 1 the array that it begins ended (each continent's destructor, from the
+// last) and for bit 0 freed with its count; else the continent's own
+// destructor and for bit 0 its free.
+void civ3::Continent::vector_delete(uint32_t flags) {
+	if (!(flags & 2)) {
+		delete_object(flags);
+		return;
 	}
-	destruct(self);
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+	if (flags & 1) crt::delete_array(this);
+	else crt::destroy_array_elements(this);
 }
-
-Continent* continent_item_delete(IdItem* item, uint32_t flags) {
-	return vector_deleting_destructor(static_cast<Continent*>(item), flags);
-}
-
-Continent* item_delete(IdItem* item, uint32_t flags) {
-	return scalar_deleting_destructor(static_cast<Continent*>(item), flags);
-}
-
-int32_t record_size(Continent* self) {
-	return static_cast<int32_t>(self->DataIO::block_record_size());
-}
-
-} // namespace civ3::map_object
 
 Continent* civ3::LandmassList::add(int32_t* id_out) {
 	LandmassList* list = this;
@@ -190,9 +143,7 @@ Continent* civ3::LandmassList::add(int32_t* id_out) {
 		id = ++list->last;
 	}
 	IdItem* item = nullptr;
-	if (Continent* block{static_cast<Continent*>(crt::operator_new(sizeof(Continent)))})
-		if (Continent* made = continent::construct(block))
-			item = made;
+	if (void* const block = crt::operator_new(sizeof(Continent))) item = new (block) Continent;
 	list->slots[id].item = item;
 	list->slots[id].next_free = -1;
 	if (id_out) (*id_out) = static_cast<uint32_t>(id);

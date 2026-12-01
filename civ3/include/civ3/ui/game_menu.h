@@ -17,12 +17,13 @@ struct GameMenu : GamePopup {
 	DrawingFont* fonts[3];
 	CIV3_FIELDS(screen, flags, fonts)
 
-	void destruct();
+	// Its constructor is the game popup's with its own vtables; its
+	// destructor (0x0056c590) the game popup's.
+	GameMenu();
+	~GameMenu() override;
 	uint32_t on_key(uint32_t character, uint32_t key);
 	uint32_t show_map();
 	uint32_t show();
 };
-
-GamePopup* game_menu_construct(GamePopup* self);
 
 } // namespace civ3::ui

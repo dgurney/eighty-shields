@@ -13,7 +13,7 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/globals.h"
 #include "civ3/source_literals.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/source_literals.h"
 #include "platform/timer.h"
 #include "civ3/ui/screens_start_up.h"
@@ -216,9 +216,8 @@ void civ3::CityForm::init() {
 	CityForm* self = this;
 	// The background's surface, where the original's frame has it; the
 	// calls go below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const int32_t left = ui::left_margin(), top = ui::top_margin();
 	self->Form::create(0, 0, ui::the_screen_width(), ui::the_screen_height(), static_cast<const char*>(nullptr), ui::child_flags, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	static_cast<::civ3::Window*>(self)->close();
@@ -264,7 +263,6 @@ void civ3::CityForm::init() {
 	// address for null, which the global screen's never is.
 	self->queue_box.draw(queue, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	self->unknown_19c4 = 1;
-	engine::surface_destruct(surface);
 }
 
 std::pair<int32_t, int32_t> civ3::CityForm::background_corner() {

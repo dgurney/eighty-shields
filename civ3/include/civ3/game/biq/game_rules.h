@@ -94,8 +94,9 @@ struct GameSetup {
 	// [what it enables: not known].
 	static constexpr uint32_t added_in_12_08 = 0x40000;
 
+	GameSetup();
+	~GameSetup();
 	uint32_t set_playable_civ_count(uint32_t count);
-	uint32_t destruct();
 	uint32_t reset();
 	int32_t read(CrtFile* file, uint32_t version_bits);
 	// The alliance of a playable civilization (a RACE record's index): its
@@ -198,8 +199,9 @@ struct Rules {
 	// The most spaceship parts the reader allocates for.
 	static constexpr int32_t max_spaceship_part_count = 100;
 
+	Rules();
+	~Rules();
 	uint32_t reset();
-	uint32_t destruct();
 	civ3::biq::Rules* delete_with(uint32_t flags);
 
 	int32_t read(CrtFile* f);
@@ -213,9 +215,3 @@ struct Rules {
 };
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::GameSetup* biq_game_setup_construct(civ3::biq::GameSetup* g);
-
-} // namespace civ3::game

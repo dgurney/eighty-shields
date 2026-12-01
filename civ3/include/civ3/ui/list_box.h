@@ -92,6 +92,9 @@ struct ListBoxBase {
 
 	static constexpr uint32_t attach = 0x4;
 
+	ListBoxBase();
+	virtual ~ListBoxBase();
+
 	// The rows a step of the scroll bar moves by: a column's.
 	int32_t step() const { return columns > 1 ? column_rows : 1; }
 };
@@ -174,6 +177,9 @@ struct ListBox : virtual Form, virtual ListBoxBase {
 		parent_flag = 0x1000,          // the parent's, without which the box takes flag_100000
 		flag_100000 = 0x100000,
 	};
+
+	ListBox();
+	~ListBox();
 
 	// The virtual bases.
 	Form* window() { return this; }
@@ -265,6 +271,9 @@ struct TaggedListBox : ListBox {
 	struct CityForm* parent;     // 0x06c, the form it is shown in
 	CIV3_FIELDS(values, count, capacity, parent)
 
+	TaggedListBox();
+	~TaggedListBox();
+
 	ListBox* box() { return this; }
 	static TaggedListBox* from_form(Form* form) { return dynamic_cast<TaggedListBox*>(form); }
 	static TaggedListBox* from_part(ListBoxBase* part) { return dynamic_cast<TaggedListBox*>(part); }
@@ -295,19 +304,11 @@ uint32_t list_box_mouse_move(Form* self, int32_t x, int32_t y);
 uint32_t list_box_mouse_down(Form* self, int32_t x, int32_t y);
 uint32_t list_box_key_down(Form* self, uint32_t key);
 
-// Its constructor (0x00423500): its virtual bases (its form and its list
-// part) where it is the most derived class, the list
-// box's own fields, its vtables, and no rows' values or parent.
 TaggedListBox* tagged_list_box_form_delete(Form* self, uint32_t flags);
 TaggedListBox* tagged_list_box_surface_delete(Surface* self, uint32_t flags);
 TaggedListBox* tagged_list_box_part_delete(ListBoxBase* self, uint32_t flags);
 uint32_t tagged_list_box_slot_84(Form* self, uint32_t x, uint32_t y);
 
-TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_derived);
-
-// Its destructor (0x004235e0), entered at its form: its vtables put back,
-// its rows' values freed, then the list box's destructor.
-void tagged_list_box_destruct(Form* form);
 
 // The box made in `parent` at (`x`, `y`) with `flags` (ListBox::Flag), a
 // method of the list's part (its slot 4; 0x00616720): its
@@ -332,7 +333,6 @@ int32_t list_box_id_at(ListBoxBase* self, int32_t row);
 // 0x74); the form's slots 0x78 and 0x98 with list_box_notice set; the
 // form's slot 0xe8; the scroll bar's notice (`how` -2 a column, -1 a row);
 // a row chosen (the callback and the parent told); and the wheel.
-void list_box_destruct(Form* form);
 ListBox* list_box_delete(Form* form, uint32_t flags);
 void list_box_forget_hover(Form* form, uint32_t, uint32_t);
 void list_box_parent_slot_74(Form* form, uint32_t x, uint32_t y);
@@ -356,7 +356,6 @@ int32_t list_part_find_id(ListBoxBase* self, int32_t id);
 } // namespace civ3
 
 namespace civ3::ui {
-civ3::ListBox* list_box_construct(ListBox* self, uint32_t most_derived);
 
 ListBox* list_box_delete_thunk(Form* form, uint32_t flags);
 ListBox* list_box_surface_delete(Surface* surface, uint32_t flags);

@@ -52,7 +52,6 @@ struct WondersScreen : Form {
 	uint32_t set_up();
 	// It set up, opened and run, and a key it kept posted after.
 	void show();
-	void destruct();
 };
 // Original WondersScreen.background = 0x574.
 // Original WondersScreen.row_back = 0x5a0.
@@ -71,7 +70,6 @@ struct WondersScreen : Form {
 bool player_building_wonder(Player* p, int32_t building);
 
 // Its constructor.
-Form* wonders_screen_construct(Form* self);
 
 } // namespace civ3::ui
 

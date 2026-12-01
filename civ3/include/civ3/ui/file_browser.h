@@ -92,14 +92,14 @@ struct FileBrowser {
 	void ok_pressed(uint32_t);
 	uint32_t open(uint32_t unused, Window* parent, FileBrowserSettings* settings, uint32_t flags);
 
-	void destruct();
+	FileBrowser();
+	virtual ~FileBrowser();
 };
 inline constexpr uint32_t FileBrowser::extension_size = 5;
 
 namespace ui {
 
 // 0x00628c20
-FileBrowser* file_browser_construct(FileBrowser* self);
 // 0x006290d0: loads icons from jackal.pcx.
 int32_t file_browser_load_icons();
 

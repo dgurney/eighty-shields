@@ -39,7 +39,8 @@ struct EraSplash : Form {
 	uint32_t on_key(int32_t character, int32_t key);
 	void command(int32_t id);
 	uint32_t tick();
-	uint32_t destruct();
+	EraSplash();
+	~EraSplash();
 };
 
 namespace ui {
@@ -51,9 +52,3 @@ uint32_t era_splash_answer(int32_t choice);
 } // namespace ui
 
 } // namespace civ3
-
-namespace civ3::ui {
-
-civ3::EraSplash* era_splash_construct(civ3::EraSplash* self);
-
-} // namespace civ3::ui

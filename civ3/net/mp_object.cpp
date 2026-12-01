@@ -81,24 +81,20 @@ void empty_list(UnitIdList* list) {
 
 } // namespace
 
-MpObject* construct(MpObject* self) { return new (self) MpObject; }
-
 } // namespace civ3::net
 
-void civ3::MpObject::destruct() {
+civ3::MpObject::~MpObject() {
 	MpObject* self = this;
 	if (self->battle_tiles) crt::operator_delete(static_cast<void*>(self->battle_tiles));
 	for (TripleList* list : {&self->pending_deal.their_offers, &self->pending_deal.our_offers}) {
 		net::empty_list(list);
 	}
 	net::empty_list(&self->attacks);
-	self->queue.NetQueue::destruct();
-	static_cast<civ3::DataIO*>(self)->DataIO::destruct();
 }
 
 civ3::MpObject* civ3::MpObject::delete_object(uint32_t flags) {
 	MpObject* self = this;
-	self->MpObject::destruct();
+	self->~MpObject();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
@@ -228,10 +224,10 @@ void civ3::MpObject::reset() {
 namespace civ3::net {
 
 int32_t init() {
-	construct(&the_mp_object());
+	new (&the_mp_object()) MpObject;
 	return platform::lifetime::on_exit(&civ3::net::end);
 }
 
-void end() { the_mp_object().MpObject::destruct(); }
+void end() { std::destroy_at(&the_mp_object()); }
 
 } // namespace civ3::net

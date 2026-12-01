@@ -108,38 +108,15 @@ void end(MpFilters* self) {
 
 } // namespace
 
-MpFilters* mp_filters_construct(MpFilters* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	civ3::engine::sprite_construct(&self->background);
-	button_construct(&self->ok_button);
-	button_construct(&self->cancel_button);
-	Picker* picker = &self->ping_picker;
-	civ3::ui::picker_construct(picker);
-	new (&self->ping_picker) civ3::MpFiltersPicker;
-	self->ping_picker_unknown = 0;
-	new (self) civ3::MpFilters;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::MpFilters::destruct() {
-	MpFilters* self = this;
-	new (self) civ3::MpFilters;
-	Picker* picker = &self->ping_picker;
-	self->ping_picker_unknown = 0;
-	picker->destruct();
-	ui::button_destruct(&self->cancel_button);
-	ui::button_destruct(&self->ok_button);
-	self->background.release();
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+civ3::MpFilters::MpFilters() { ping_picker_unknown = 0; }
+civ3::MpFilters::~MpFilters() { ping_picker_unknown = 0; }
 
 void civ3::MpFilters::load_background() {
 	MpFilters* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	char* const path = civ3::the_scenario().resolve(::source_literals::str_filters_background.ptr(), true);
 	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
@@ -151,7 +128,6 @@ void civ3::MpFilters::load_background() {
 	}
 	self->background.from_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	surface->Surface::release_surface();
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::MpFilters::setup() {
@@ -352,7 +328,7 @@ int32_t civ3::MpFilters::poll() {
 // memory freed where `flags` has 1. The same from its surface's vtable
 // (0x00666cc8, slot 0xc), the object 0x274 before the surface.
 void civ3::MpFilters::delete_instance(uint32_t flags) {
-	destruct();
+	this->~MpFilters();
 	if (flags & 1) crt::operator_delete(this);
 }
 
@@ -363,11 +339,11 @@ void civ3::MpFilters::delete_owned(uint32_t flags) {
 namespace civ3::ui {
 
 int32_t mp_filters_static_initialize() {
-	mp_filters_construct(&::civ3::the_mp_filters());
+	new (&::civ3::the_mp_filters()) MpFilters;
 	return platform::lifetime::on_exit(&civ3::ui::mp_filters_static_destroy);
 }
 
-void mp_filters_static_destroy() { ::civ3::the_mp_filters().destruct(); }
+void mp_filters_static_destroy() { std::destroy_at(&::civ3::the_mp_filters()); }
 
 } // namespace civ3::ui
 

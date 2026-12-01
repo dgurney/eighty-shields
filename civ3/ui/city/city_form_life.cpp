@@ -34,100 +34,20 @@ namespace civ3::ui {
 
 namespace {
 
-// The arrays of sprites in the form, as the constructor makes them and the
-// destructor ends them, in the constructor's order. The original makes the
-// previous, next, City View and close buttons' pictures as one array of 12.
-std::array<std::span<Sprite>, 8> sprite_arrays(CityForm* f) {
-	return {f->hurry_pictures, f->governor_pictures, f->draft_pictures, f->production_pictures, f->icons, f->large_icons,
-	        f->resources_pictures, std::span<Sprite>(f->previous_pictures, 12)};
-}
-
-// The sprites of their own after the arrays, in the constructor's order.
-std::array<Sprite*, 8> bar_sprites(CityForm* f) {
-	return {&f->bottom_bar, &f->bottom_alpha, &f->top_bar, &f->top_alpha, &f->queue_box, &f->queue_bar, &f->sprite_6664, &f->sprite_6690};
-}
-
-// The buttons, in the constructor's order: the production's first, of its
-// own class.
-std::array<Button*, 9> buttons(CityForm* f) {
-	return {&f->production_button, &f->city_view_button, &f->close_button,  &f->next_button,     &f->previous_button,
-	        &f->hurry_button,      &f->draft_button,     &f->governor_button, &f->resources_button};
-}
-
-// A list made: its class, the city screen's list or one derived from it,
-// through which its virtual bases are found; its virtual bases (its form
-// and its list part), the tagged list box without them, then its class
-// again over them.
-template <class List> void construct_list(List* list) {
-	new (list) List;
-	civ3::engine::form_construct(list->box()->window());
-	list_part_construct(list->box()->base());
-	tagged_list_box_construct(list, 0u);
-	new (list) List;
-}
-
-// A list ended: the tagged list box's destructor, which takes its form,
-// then its list part's and its form's.
-void destruct_list(TaggedListBox* list) {
-	tagged_list_box_destruct(list->box()->window());
-	list_part_destruct(list->box()->base());
-	list->box()->window()->Form::destruct();
-}
-
-} // namespace
-
-// A button's destructor, inlined: the button's own vtables put back over a
-// derived class's, then its members' and its base's.
-void destruct_button(Button* button) {
-	new (button) civ3::Button;
-	button->Button::destruct_members();
-	static_cast<civ3::Button*>(static_cast<civ3::Control*>(button))->base_destruct();
-}
-
-namespace {
-
-// A sprite's destructor, inlined: the sprite's own vtable put back, then
-// its release.
-void destruct_sprite(Sprite* sprite) {
-	sprite->release();
-}
-
 // An array of new[]'s deleting destructor (its slot 0) and its flags of an
 // array freed.
 constexpr uint32_t delete_array = 3;
 
 } // namespace
 
-CityForm* city_form_construct(CityForm* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	for (Button* b : buttons(self)) {
-		button_construct(b);
-		if (b == &self->production_button) {
-			new (b) civ3::CityProductionButton;
-		}
-	}
-	civ3::engine::sprite_construct(&self->background);
-	const auto arrays = sprite_arrays(self);
-	const auto sprites = [&](std::span<Sprite> a) {
-		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	};
-	for (uint32_t k = 0; k < 4; ++k) sprites(arrays[k]);
-	civ3::engine::sprite_construct(&self->citizens_head);
-	civ3::engine::surface_construct(&self->surface_59cc);
-	sprites(arrays[4]);
-	sprites(arrays[5]);
-	civ3::engine::sprite_construct(&self->sprite_6180);
-	sprites(arrays[6]);
-	sprites(arrays[7]);
-	for (Sprite* s : bar_sprites(self)) civ3::engine::sprite_construct(s);
-	civ3::ui::scroll_bar_construct(&self->units_scroll_bar);
-	construct_list(&self->production_list);
-	construct_list(&self->queue_list);
-	construct_list(&self->improvements_list);
-	civ3::engine::form_construct(&self->queue_window);
-	civ3::engine::animation_construct(&self->unit_animation.value);
-	civ3::engine::sprite_construct(&self->queue_base);
-	new (self) civ3::CityForm;
+} // namespace civ3::ui
+
+// The screen (0x00416170): its form, its buttons (the production's of its
+// own class), its sprites, its surface, its scroll bar, its three lists, the
+// queue's window, its unit's animation and the queue's base, in the order
+// of their places; then its state.
+civ3::CityForm::CityForm() {
+	CityForm* self = this;
 	self->city = 0;
 	self->unknown_19c4 = 0;
 	self->list_shown = 0;
@@ -149,12 +69,11 @@ CityForm* city_form_construct(CityForm* self) {
 	for (uint32_t k = 0; k < 5; ++k) self->garrison_texts[k] = 0;
 	// The paths it read its art from last: none yet.
 	for (uint32_t k = 0; k < 20; ++k) self->paths[k][0] = 0;
-	return self;
 }
 
-} // namespace civ3::ui
-
-void civ3::CityForm::destruct() {
+// Its texts and its icons freed, then its members' destructors, the last
+// first, and its form's.
+civ3::CityForm::~CityForm() {
 	CityForm* self = this;
 	// Its texts of Text\labels.txt, each a block of the heap, and the copy
 	// of a line.
@@ -177,43 +96,11 @@ void civ3::CityForm::destruct() {
 			*icons = nullptr;
 		}
 	}
-	ui::destruct_sprite(&self->queue_base);
-	self->unit_animation.value.destruct();
-	self->queue_window.Form::destruct();
-	ui::destruct_list(&self->improvements_list);
-	ui::destruct_list(&self->queue_list);
-	ui::destruct_list(&self->production_list);
-	// The scroll bar's destructor, which the original inlines but for its
-	// first button's.
-	ScrollBar* units = &self->units_scroll_bar;
-	new (units) civ3::ScrollBar;
-	units->reset_bar();
-	ui::destruct_button(&units->last);
-	civ3::ui::button_destruct(&units->first);
-	static_cast<civ3::Form*>(units)->Form::destruct();
-	const auto bars = ui::bar_sprites(self);
-	for (size_t k = bars.size(); k-- > 0;) ui::destruct_sprite(bars[k]);
-	const auto arrays = ui::sprite_arrays(self);
-	const auto sprites = [&](std::span<Sprite> a) {
-		crt::eh_vector_destructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), &civ3::engine::sprite_destruct);
-	};
-	sprites(arrays[7]);
-	sprites(arrays[6]);
-	ui::destruct_sprite(&self->sprite_6180);
-	sprites(arrays[5]);
-	sprites(arrays[4]);
-	civ3::engine::surface_destruct(&self->surface_59cc);
-	ui::destruct_sprite(&self->citizens_head);
-	for (int32_t k = 4; k-- > 0;) sprites(arrays[k]);
-	ui::destruct_sprite(&self->background);
-	const auto all = ui::buttons(self);
-	for (size_t k = all.size(); k-- > 0;) ui::destruct_button(all[k]);
-	static_cast<civ3::Form*>(self)->Form::destruct();
 }
 
 void civ3::CityForm::delete_instance(uint32_t flags) {
 	CityForm* self = this;
-	destruct();
+	this->CityForm::~CityForm();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -246,9 +133,7 @@ civ3::ListBoxBase* box_part(civ3::ListBoxBase* base) { return list_of_part(base)
 // with `flags`' 1 (the original's 0x00426ed0, which its three thunks jump
 // to).
 TaggedListBox* delete_list(TaggedListBox* list, uint32_t flags) {
-	civ3::ui::tagged_list_box_destruct(list->box()->window());
-	civ3::ui::list_part_destruct(list->box()->base());
-	list->box()->window()->Form::destruct();
+	list->~TaggedListBox();
 	if (flags & 1) civ3::crt::operator_delete(list);
 	return list;
 }
@@ -258,24 +143,21 @@ TaggedListBox* delete_list(TaggedListBox* list, uint32_t flags) {
 // The global's static constructor, entry 0x0068000c of the C runtime's
 // table of initialisers, and the destructor it gives atexit.
 uint32_t civ3::ui::city_form_static_initialize() {
-	civ3::ui::city_form_construct(&civ3::the_city_form());
+	new (&civ3::the_city_form()) CityForm;
 	return platform::lifetime::on_exit(&civ3::ui::city_form_static_destroy);
 }
-void civ3::ui::city_form_static_destroy() {
-	civ3::the_city_form().destruct();
-	return;
-}
+void civ3::ui::city_form_static_destroy() { std::destroy_at(&civ3::the_city_form()); }
 // The deleting destructors of the screen's surface (its second vtable's
 // slot 0) and its production button's, from the button's window and its
-// surface. The button's destructor is the button's own (button_destruct),
-// of which the original calls a copy, 0x00416800.
+// surface. The button's destructor is the button's own, of which the
+// original calls a copy, 0x00416800.
 void civ3::CityForm::delete_owned(uint32_t flags) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	static_cast<civ3::CityForm*>(Form::from_surface(surface))->CityForm::delete_instance(flags);
 }
 void civ3::CityProductionButton::delete_instance(uint32_t flags) {
-	Button* self = static_cast<civ3::Button*>(this);
-	civ3::ui::destruct_button(self);
+	CityProductionButton* self = this;
+	self->~CityProductionButton();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 void civ3::CityProductionButton::delete_owned(uint32_t flags) {
@@ -286,7 +168,7 @@ void civ3::CityProductionButton::delete_owned(uint32_t flags) {
 void civ3::ScrollBar::delete_instance(uint32_t a0) {
 	ScrollBar* self = this;
 	uint32_t flags = a0;
-	civ3::ui::scroll_bar_destruct(self);
+	self->~ScrollBar();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 void civ3::ScrollBar::delete_owned(uint32_t a0) {

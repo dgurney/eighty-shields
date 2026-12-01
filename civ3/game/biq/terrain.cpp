@@ -71,7 +71,8 @@ constexpr bool has_landmark(uint32_t index) {
 // pollution, every building allowed but no impassability, the default
 // disease strength and the low four flags cleared, and 3 in unknown_80. The
 // landmark's fields and the other flags it leaves as they are.
-civ3::biq::Terrain* civ3::game::terrain_construct(civ3::biq::Terrain* t) {
+civ3::biq::Terrain::Terrain() {
+	Terrain* t = this;
 	t->resource_bits_borrowed = 0;
 	t->unread = 0;
 	t->resource_bits = 0;
@@ -115,7 +116,6 @@ civ3::biq::Terrain* civ3::game::terrain_construct(civ3::biq::Terrain* t) {
 	t->landmark_civilopedia_entry.assign_padded("");
 	t->flags = 0;
 	t->unknown_80 = 3;
-	return t;
 }
 // set_resource_count(count, allocate): the bits freed if they are the
 // terrain's own, and the count set; for a count other than 0, new zeroed
@@ -149,9 +149,7 @@ uint8_t* civ3::biq::Terrain::share_resource_count(civ3::biq::Terrain* other) {
 	return 0;
 }
 // The destructor: no bits.
-uint32_t civ3::game::terrain_destruct(civ3::biq::Terrain* t) {
-	return t->set_resource_count(0, 1u);
-}
+civ3::biq::Terrain::~Terrain() { set_resource_count(0, 1u); }
 // default_landmark(index): the landmark's yields, bonuses, movement cost and
 // names those of the terrain itself, the names copied as a plain strncpy
 // would, without their last byte; and whether the terrain at `index` has
@@ -319,7 +317,7 @@ int32_t civ3::biq::Terrain::read(CrtFile* stream) {
 // always makes 14.
 uint32_t civ3::ScenarioBase::terrains_resize(int32_t count) {
 	ScenarioBase* s = this;
-	return civ3::biq::resize_array(s->terrains, s->terrain_count, count, &civ3::game::terrain_construct, &civ3::game::terrain_destruct);
+	return civ3::biq::resize_array(s->terrains, s->terrain_count, count);
 }
 
 // The TERR section's reader: its tag again and count, the array of 14 made,

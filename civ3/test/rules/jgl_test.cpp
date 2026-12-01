@@ -24,10 +24,7 @@ constexpr int32_t width = 7, height = 5;
 
 class TestSurface {
 public:
-	TestSurface() : storage_{} {
-		jgl::surface::construct(view(), nullptr);
-	}
-	~TestSurface() { view()->Surface::destruct(); }
+	TestSurface() : storage_(nullptr) {}
 
 	jgl::Surface* view() const { return storage_.get(); }
 
@@ -37,10 +34,7 @@ private:
 
 class TestSprite {
 public:
-	TestSprite() : storage_{} {
-		jgl::sprite::construct(view(), nullptr);
-	}
-	~TestSprite() { view()->Sprite::destruct(); }
+	TestSprite() : storage_(nullptr) {}
 
 	jgl::Sprite* view() const { return storage_.get(); }
 
@@ -54,7 +48,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// cannot be read (0x00629126, 0x0062913e, 0x00629152). The original
 	// passes the screen format's zero to JGL (0x005f8c1d).
 	const ScratchObject<Sprite> storage{};
-	Sprite* icon = engine::sprite_construct(storage.get());
+	Sprite* icon = storage.get();
 	const uint32_t status = icon->create_screen(16u, 16u);
 	JglSprite* drawable = drawing_sprite(icon);
 	h.require(static_cast<bool>(drawable), "The fallback creates a JGL sprite");
@@ -63,7 +57,6 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.check("blank_file_icon", Record().add("status", status).add("outer_width", icon->width)
 	        .add("outer_height", icon->height).add("width", drawable->get_width())
 	        .add("height", drawable->get_height()).add("pitch", drawable->get_pitch()));
-	engine::sprite_destruct(icon);
 }
 
 CIV3_RULE_TEST("jgl", "sprite_create_screen", "0x005f8be0", test_file_icon_fallback);
@@ -300,15 +293,12 @@ CIV3_RULE_TEST("jgl", "palette_rgb565_table", "0x1003d420", test_rgb565_table);
 
 class TestDrawingSurface {
 public:
-	explicit TestDrawingSurface() : storage_() {
-		engine::surface_construct(view());
-	}
-	~TestDrawingSurface() { engine::surface_destruct(view()); }
+	explicit TestDrawingSurface() : storage_() {}
 
 	Surface* view() const { return storage_.get(); }
 
 private:
-		ScratchObject<Surface> storage_;
+	ScratchObject<Surface> storage_;
 };
 
 std::string drawing_pixels(Surface* surface, uint32_t bits) {
@@ -419,7 +409,7 @@ static_assert(sizeof(FliLine) == 14);
 void test_fli_and_black_chunks(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchObject<Flc> storage{};
-	Flc* flc = engine::flc_construct(storage.get());
+	Flc* flc = storage.get();
 	FlcPlayer* player = static_cast<FlcPlayer*>(flc);
 	Sprite* sprite = &player->sprite;
 	constexpr uint32_t width = 4, height = 2;
@@ -462,7 +452,6 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const uint32_t black = flc->chunk(chunk, player, nullptr);
 	h.check("flc_black", "0x00601b10", "black_chunk_clears_frame",
 	        Record().add("status", black).add("pixels", indices()));
-	engine::flc_destruct(player);
 }
 
 CIV3_RULE_TEST("jgl", "flc_delta_fli", "0x005f9870", test_fli_and_black_chunks);

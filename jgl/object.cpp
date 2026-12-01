@@ -13,18 +13,14 @@ JGL_GLOBAL(the_object_list, object_list, ObjectList);
 
 } // namespace
 
-Object* construct(Object* self) {
-	new (self) Object;
-	the_object_list().ObjectList::add(self, uint8_t{0});
-	return self;
-}
-
 } // namespace jgl::object
+
+jgl::Object::Object() { object::the_object_list().ObjectList::add(this, uint8_t{0}); }
 
 // The node of `self` is looked for from the head backwards. One that is not
 // found leaves the cursor's node to be taken out in its place; and with a
 // single node in the ring, that node goes whichever object it holds.
-void jgl::Object::destruct() {
+jgl::Object::~Object() {
 	Object* self = this;
 	ObjectList* list = &object::the_object_list();
 	ObjectNode* head(list->head);
@@ -113,11 +109,13 @@ int32_t list_delete_all() {
 
 } // namespace jgl::object
 
-// The node's vtable, which the original sets again first, is its own already.
+jgl::ObjectNode::~ObjectNode() {
+	next = nullptr;
+	prev = nullptr;
+}
 jgl::ObjectNode* jgl::ObjectNode::scalar_deleting_destructor(uint32_t flags) {
 	ObjectNode* node = this;
-	node->next = nullptr;
-	node->prev = nullptr;
+	node->~ObjectNode();
 	if (flags & 1) jgl::crt::operator_delete(node);
 	return node;
 }

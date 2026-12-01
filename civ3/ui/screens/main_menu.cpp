@@ -158,14 +158,10 @@ uint32_t civ3::ui::main_menu_pick(int32_t item) {
 // marked; then the screen presented. A text reader and a surface that it
 // makes and destroys again, unused, stay at the original's places.
 uint32_t civ3::ui::main_menu_draw() {
-
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	Surface unused_storage{};
-	Surface* unused = &unused_storage;
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	reader->init(0x104);
-	civ3::engine::surface_construct(unused);
+	ZeroFilled<Surface> unused_storage;
 	const Place at = place();
 	const auto style = [&](uint32_t colour, uint32_t shadow, uint32_t dx, uint32_t dy) {
 		civ3::the_main_screen().surface()->Surface::set_style0(colour, shadow, dx, dy);
@@ -225,6 +221,6 @@ uint32_t civ3::ui::main_menu_draw() {
 			civ3::the_main_screen().surface()->Surface::draw_text_at(big, text, static_cast<uint32_t>(at.left + 0x2c), static_cast<uint32_t>(top + 10), static_cast<int32_t>(length(text)));
 	}
 	static_cast<civ3::Form*>(&civ3::the_main_screen())->Form::present_window(0);
-	civ3::engine::surface_destruct(unused);
-	return reader->base_destruct();
+	// What the reader's release returns as its destructor ends it.
+	return 0;
 }

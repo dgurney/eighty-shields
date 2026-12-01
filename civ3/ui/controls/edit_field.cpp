@@ -10,7 +10,9 @@
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/exe_names.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/ui/state.h"
 #include "civ3/text.h"
@@ -131,15 +133,10 @@ constexpr uint32_t no_parent = 3;
 
 // The constructor (0x00623700): the form's, its scroll bar's and its caret
 // timer's, then its vtables, no text and the defaults.
-civ3::TextField* civ3::ui::text_field_construct(civ3::TextField* f) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(f));
-	civ3::ui::scroll_bar_construct(&f->scroll_bar);
-	civ3::engine::timer_construct(&f->blink_timer);
-	new (f) civ3::TextField;
-	f->text = 0;
-	f->length = 0;
-	defaults(f);
-	return f;
+civ3::TextField::TextField() {
+	text = 0;
+	length = 0;
+	defaults(this);
 }
 // Its text freed and its state the constructor's again (0x006237f0), its
 // timer reset and the form's cursor refreshed.
@@ -222,18 +219,11 @@ uint32_t civ3::TextField::focus_next() {
 }
 // The edit field's destructor (0x00483df0) and its scalar deleting destructors
 // for the window (0x00483f00) and surface (0x00483f20) vtables.
-uint32_t civ3::TextField::destruct() {
-	TextField* self = this;
-	new (self) civ3::TextField;
-	self->clear_field();
-	self->blink_timer.destruct();
-	civ3::ui::destruct_scroll_bar(&self->scroll_bar);
-	return static_cast<civ3::Form*>(self)->Form::destruct();
-}
+civ3::TextField::~TextField() { clear_field(); }
 void civ3::TextField::delete_instance(uint32_t a0) {
 	TextField* field = this;
 	uint32_t flags = a0;
-	destruct();
+	field->~TextField();
 	if (flags & 1) crt::operator_delete(field);
 }
 void civ3::TextField::delete_owned(uint32_t a0) {

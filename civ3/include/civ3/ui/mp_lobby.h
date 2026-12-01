@@ -48,6 +48,14 @@ struct MpGame {
 	CIV3_FIELDS(name, turns, rules, state, players, most_players, ping, version_major, version_minor, version_letter)
 
 	static const uint32_t size;
+
+	// Its constructor (0x00483f40) and destructor (0x00483f80), which reset
+	// it alike.
+	MpGame();
+	~MpGame();
+	// The reset: no name, its kinds, players and ping -1 and at most 8
+	// players.
+	void reset();
 };
 inline constexpr uint32_t MpGame::size = sizeof(MpGame);
 static_assert(offsetof(MpGame, turns) == 0x104);
@@ -170,8 +178,12 @@ struct MpLobby : Form {
 	// Its vtable's slot of a scroll bar's move (MpLobby::on_scroll).
 	static constexpr uint32_t scroll_slot = 0xe8;
 
+	// The constructor (0x0047dfe0): its form's, its buttons', its sprites',
+	// its lists' games', its chat's field and its scroll bars, and its
+	// filters' defaults; then its vtables and GameSpy not tried.
+	MpLobby();
 	// The destructor (0x0047e1a0): the same, back.
-	void destruct();
+	~MpLobby();
 	// Its art read (0x0047e4a0): the background, the bar and the buttons' parts.
 	void load_art();
 	// The set-up (0x0047e6a0): its window; the lists, the chat and the scroll
@@ -244,21 +256,12 @@ struct MpLobby : Form {
 
 namespace ui {
 
-// A game's constructor (0x00483f40), and its destructor (0x00483f80), which
-// resets it alike: no name, its kinds, players and ping -1 and at most 8
-// players. The constructor's `this`.
-MpGame* mp_game_construct(MpGame* self);
-void mp_game_destruct(MpGame* self);
 // The session's description (0x0048f960), a game of the lobby's kind at
 // mp_session_game, made once (its destructor given atexit, 0x0048fa30): the
 // session's name, kinds, players and version, given to the network layer.
 void mp_session_describe();
 void mp_session_game_destroy();
 
-// The constructor (0x0047dfe0): its form's, its buttons', its sprites', its
-// lists' games', its chat's field and its scroll bars, and its filters'
-// defaults; then its vtables and GameSpy not tried. Its `this`.
-MpLobby* mp_lobby_construct(MpLobby* self);
 int32_t mp_lobby_static_initialize();
 void mp_lobby_static_destroy();
 

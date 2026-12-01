@@ -880,9 +880,7 @@ void civ3::MpObject::un_election() {
 	}
 	// The popup the original makes and destroys around the message, which
 	// it never shows.
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
 	if (count == 1) {
 		// The most populous other player in the game, where there is one.
 		int32_t most = 0, other = -1;
@@ -898,7 +896,6 @@ void civ3::MpObject::un_election() {
 	message->head.MessageHead::make(net::UnElectionMessage::kind, sizeof(net::UnElectionMessage), 0u, int32_t{net::to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message->candidates[p] = candidates[p];
 	send_to_all(self, &message->head);
-	popup->GamePopup::destruct();
 }
 
 void civ3::MpObject::save_game() {

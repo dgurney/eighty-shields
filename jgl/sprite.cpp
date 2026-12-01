@@ -45,11 +45,9 @@ uint32_t make(Sprite* s, const uint8_t* from, uint32_t width, uint32_t height, i
 
 // The constructor (0x10007e80): of `holder`'s, with no pixels and the key
 // colour index 0xff.
-Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
-	Sprite* s = self;
-	jgl::object::construct(s);
+jgl::Sprite::Sprite(struct Sprite** holder) {
+	Sprite* s = this;
 	s->holder = holder;
-	new (s) Sprite;
 	s->unknown_08 = 0;
 	s->palette = nullptr;
 	s->pixels = nullptr;
@@ -63,7 +61,6 @@ Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
 	s->height = 0;
 	// The original initializes the critical section `lock` here, which
 	// nothing ever enters.
-	return s;
 }
 
 // The destructor (0x10007ed0): the holder's pointer to it cleared, its
@@ -71,18 +68,16 @@ Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
 // left out. The original stores its abstract base's vtable (0x100684e8)
 // before the base's destructor, which stores its own over it before
 // anything reads it.
-void jgl::Sprite::destruct() {
-	Sprite* self = this;
-	Sprite* s = self;
+jgl::Sprite::~Sprite() {
+	Sprite* s = this;
 	if (s->holder) *s->holder = 0;
 	s->Sprite::release_pixels();
-	s->Object::destruct();
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
 jgl::Sprite* jgl::Sprite::do_delete_object(uint32_t flags) {
 	Sprite* self = this;
-	self->Sprite::destruct();
+	self->~Sprite();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }

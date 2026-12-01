@@ -80,7 +80,7 @@ CIV3_RULE_TEST("ui_lists", "player_capitals_share_landmass", "0x00501390", test_
 void test_campaign_chosen(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchObject<CampaignScreen> storage{};
-	CampaignScreen* screen = hall_of_fame::screen_construct(storage.get());
+	CampaignScreen* screen = storage.get();
 	for (const auto& [case_name, campaign] : {std::pair{"mesopotamia", "1 Mesopotamia"},
 	                                          std::pair{"wwii_in_the_pacific", "9 WWII in the Pacific"}}) {
 		const ScratchString name(campaign);
@@ -89,7 +89,6 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const bool chosen = screen->chosen();
 		h.check(case_name, Record().add("chosen", chosen).add("path", screen->next_path.view()));
 	}
-	screen->destruct();
 }
 
 CIV3_RULE_TEST("ui_lists", "campaign_chosen", "0x004aaa40", test_campaign_chosen);
@@ -136,13 +135,12 @@ CIV3_RULE_TEST("ui_lists", "gamespy_connecting_on_key", "0x0053a730", test_games
 // size.
 struct ScenarioList {
 	Harness& h;
-		ScratchObject<ScenarioScreen> storage;
+	ScratchObject<ScenarioScreen> storage;
 	ScenarioScreen* screen;
 	ListBox* list;
 
 	explicit ScenarioList(Harness& harness)
-	    : h(harness), storage(),
-	      screen(ui::scenario_screen_construct(storage.get(), 1)), list(&screen->list) {
+	    : h(harness), storage(1), screen(storage.get()), list(&screen->list) {
 		screen->load_labels();
 		screen->load_art();
 		screen->fill_list();
@@ -155,10 +153,7 @@ struct ScenarioList {
 		screen->ok_button.open(0);
 		screen->close_button.open(0);
 	}
-	~ScenarioList() {
-		screen->end_screen();
-		screen->destruct();
-	}
+	~ScenarioList() { screen->end_screen(); }
 	ScenarioList(const ScenarioList&) = delete;
 	ScenarioList& operator=(const ScenarioList&) = delete;
 
@@ -475,11 +470,10 @@ CIV3_RULE_TEST("ui_lists", "diplomacy_form_clear_deal", "0x0051c6b0", test_netwo
 // and its rows of the menu font's line height (or the menu's row height
 // where that is more), then moved to the click.
 struct CitizenMenu {
-		ScratchObject<ContextMenu> storage;
+	ScratchObject<ContextMenu> storage;
 	ContextMenu* menu;
 
 	explicit CitizenMenu() : storage(), menu(storage.get()) {
-		ui::context_menu_construct(menu);
 		menu->create_menu(nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {
 			char* const text = the_text_buffer().check_ptr(text_labels()[static_cast<int32_t>(label / 4)]);
@@ -498,10 +492,7 @@ struct CitizenMenu {
 		static_cast<Window*>(menu)->Window::move(300u, 200u);
 		static_cast<Window*>(menu)->open(0);
 	}
-	~CitizenMenu() {
-		ui::window_close(static_cast<Window*>(menu));
-		menu->destruct();
-	}
+	~CitizenMenu() { ui::window_close(static_cast<Window*>(menu)); }
 	CitizenMenu(const CitizenMenu&) = delete;
 	CitizenMenu& operator=(const CitizenMenu&) = delete;
 

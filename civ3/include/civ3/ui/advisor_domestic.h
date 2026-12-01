@@ -10,7 +10,6 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
-#include "civ3/game/player.h"
 
 namespace civ3::game {
 
@@ -132,7 +131,6 @@ struct DomesticAdvisor : Advisor {
 	void command(int32_t id);
 	bool city_advice();
 	bool happiness_advice();
-	void destruct();
 	// The screen made ready for a new game.
 	void reset_for_game();
 };
@@ -140,7 +138,6 @@ struct DomesticAdvisor : Advisor {
 // Original DomesticAdvisor.city_ids = domestic::ids_at.
 
 void city_draw_order_icon(City* city, Surface* surface, int32_t x, int32_t y);
-Form* domestic_advisor_construct(Form* self);
 
 } // namespace civ3::ui
 

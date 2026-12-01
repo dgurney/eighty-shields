@@ -136,8 +136,8 @@ uint32_t civ3::Control::left_released(int32_t a0, int32_t a1) { button_up(static
 // Button: button_vtable, 0x006656c0, button_part_vtable, 0x006656a8
 civ3::Vtable civ3::Button::class_vtable() const { return CIV3_VTABLE(button_vtable); }
 civ3::Vtable civ3::Button::surface_class() const { return CIV3_VTABLE(button_part_vtable); }
-uint32_t civ3::Button::attach_window(Window*) { destruct_members(); return 0; }
-void civ3::Button::reset() { return destruct_members(); }
+uint32_t civ3::Button::attach_window(Window*) { reset_button(); return 0; }
+void civ3::Button::reset() { return reset_button(); }
 
 // ScrollBar: scroll_bar_vtable, 0x006660a8, scroll_bar_part_vtable, 0x00666094
 civ3::Vtable civ3::ScrollBar::class_vtable() const { return CIV3_VTABLE(scroll_bar_vtable); }

@@ -89,29 +89,21 @@ void civ3::NameList::clear_inline() {
 
 namespace civ3::ui {
 
+} // namespace civ3::ui
+
 // The constructor: its arena, its rows (a complete name list, whose
 // virtual base takes the arena of the object being made) and the defaults.
-ListBoxBase* list_part_construct(ListBoxBase* self) {
-	engine::arena_construct(&self->arena);
-	name_list_construct(&self->rows);
-	new (self) ListBoxBase;
-	set_defaults(self);
-	return self;
-}
+civ3::ListBoxBase::ListBoxBase() { ui::set_defaults(this); }
 
-// The destructor: the reset, the rows' destruction through their classes'
-// (the list's, which clears them, then its base's, which clears them again)
-// and the arena's. The virtual base gives the arena it held back as the
-// one being deleted.
-void list_part_destruct(ListBoxBase* self) {
-	new (self) ListBoxBase;
-	list_part_reset(self);
-	self->rows.destruct_base();
-	self->arena.Arena::destruct();
-}
+// The destructor: the reset, then the rows' destructors (the list's, which
+// clears them, then its base's, which clears them again; the virtual base
+// gives the arena it held back as the one being deleted) and the arena's.
+civ3::ListBoxBase::~ListBoxBase() { ui::list_part_reset(this); }
+
+namespace civ3::ui {
 
 ListBoxBase* list_part_delete(ListBoxBase* self, uint8_t flags) {
-	list_part_destruct(self);
+	self->~ListBoxBase();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }

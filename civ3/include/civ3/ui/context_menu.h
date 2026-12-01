@@ -50,10 +50,15 @@ struct MenuItem {
 		has_icon = 0x10,
 	};
 
+	// 0x00619be0, 0x00619bf0
+	MenuItem();
 	void clear();
 };
 
 struct ContextMenu;
+namespace ui {
+struct MenuBar;
+}
 using ContextMenuItemDrawHook = void (*)(ContextMenu*, uint32_t, UiRect*);
 using ContextMenuDrawHook = void (*)(ContextMenu*);
 
@@ -89,7 +94,7 @@ struct ContextMenu : Form {
 	int32_t row_height;                // 0x218c
 	int32_t chosen;                    // 0x2190, chosen item index or -1
 	int32_t rows;                      // 0x2194
-	Window* owner;               // 0x2198
+	ui::MenuBar* owner;          // 0x2198, the menu bar whose title opened it, or null (no caller gives one)
 	uint8_t dirty;                     // 0x219c, needs layout
 	uint8_t pad3[0x21a0 - 0x219d];
 	int32_t icon_scale_x;              // 0x21a0
@@ -119,9 +124,11 @@ struct ContextMenu : Form {
 	int32_t add_separator(int32_t id);
 	// Lays out and runs the modal menu at (x, y); returns the chosen item or -1.
 	int32_t run_at(int32_t x, int32_t y, int32_t flag);
-	void destruct();
+	// 0x00619c10, 0x00619d30, 0x00619d10, 0x0061b780
+	ContextMenu();
+	~ContextMenu();
 	// 0x00619db0
-	int32_t create_menu(Window* owner);
+	int32_t create_menu(ui::MenuBar* owner);
 	// 0x00619e10
 	void reset_menu();
 	// 0x0061a410
@@ -151,12 +158,6 @@ struct ContextMenu : Form {
 };
 
 namespace ui {
-
-// 0x00619be0 / 0x00619bf0
-MenuItem* context_menu_item_construct(MenuItem* self);
-
-// 0x00619c10 / 0x00619d30 / 0x00619d10 / 0x0061b780
-ContextMenu* context_menu_construct(ContextMenu* self);
 
 uint32_t context_menu_more(int32_t item, ContextMenu* menu);
 

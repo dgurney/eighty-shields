@@ -144,6 +144,9 @@ struct DataIO {
 	// The constructor: no block, and the FOURCC "XXXX", which
 	// the derived classes' constructors replace. It leaves last_error alone.
 	DataIO();
+	// The destructor only puts the base's vtable back. Virtual, so that a
+	// deleting destructor inherited from a base ends the whole object.
+	virtual ~DataIO();
 
 	// The original's vtable of the object's class, its identity.
 	virtual Vtable dataio_class() const;
@@ -196,12 +199,16 @@ struct DataIO {
 	uint32_t set_block(void* begin, void* last, uint32_t last_size);
 	std::optional<uint32_t> payload_size(const uint8_t* record);
 	DataIO* assign(DataIO* other);
-	void destruct();
 	uint32_t fail(uint32_t has_code, uint32_t code);
 	uint32_t block_record_size();
 	uint32_t block_size();
 
-	DataIO* folded_delete(uint32_t flags);
+	// The scalar deleting destructor of the classes whose slot 0 is no more
+	// than their destructor and, for `flags` bit 0, the free (the original's
+	// linker folded those of several into one function, e.g. 0x004ac3d0 for
+	// the palace's and three other classes'): the object's own destructor,
+	// the most derived class's, then the free. `this`.
+	DataIO* delete_object(uint32_t flags);
 
 };
 
@@ -262,6 +269,5 @@ template <class V> void copy_saved(const std::type_identity_t<V>* object, const 
 
 namespace civ3::engine {
 
-civ3::DataIO* dataio_construct(civ3::DataIO* io);
 
 } // namespace civ3::engine

@@ -80,8 +80,9 @@ CIV3_STRING(str_tech_theft_confirmation, "TECH_THEFT_CONFIRMATION");
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"
 #include "civ3/game/state.h"
 
@@ -213,14 +214,13 @@ void step_labels(TechTree* self) {
 
 void TechTree::load_tree_art() {
 	TechTree* tree = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const auto read = [&](const char* path) { surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2); };
 	const auto cut = [&](Sprite* sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t a) {
 		sprite->from_surface(surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, a);
 	};
 	const auto done = [&] { surface->Surface::release_surface(); };
-	civ3::engine::surface_construct(surface);
 	if (char* const path = changed_path(::source_literals::str_art_science_nav.ptr(), tree->art_paths[0])) {
 		read(path);
 		for (uint32_t k = 0; k < 3; ++k) cut(&tree->nav_sprites[k], 1, 1 + k * 0x22, 0x80, 0x21, 1);
@@ -256,14 +256,12 @@ void TechTree::load_tree_art() {
 		cut(&tree->nav_sprites[6], 1, 1, w - 1, h - 1, 0);
 		done();
 	}
-	civ3::engine::surface_destruct(surface);
 }
 
 void TechTree::build() {
 	TechTree* tree = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	if (TechRow* rows = tree->rows) {
 		civ3::crt::operator_delete(rows);
 		tree->rows = 0;
@@ -291,17 +289,9 @@ void TechTree::build() {
 		icons->delete_with(3);
 		tree->icons = nullptr;
 	}
-	if (const int32_t n = techs()) {
-		void* const block = civ3::crt::operator_new(static_cast<uint32_t>(n) * Sprite::size + civ3::SpriteArray::header_size);
-		Sprite* icons = nullptr;
-		if (block) {
-			// The array's count, before its sprites, for its vector delete.
-			(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
-			icons = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(civ3::SpriteArray::header_size)));
-			civ3::crt::eh_vector_constructor_iterator(icons, Sprite::size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-		}
-		tree->icons = icons;
-	}
+	// new[] of a sprite per tech, its count before them for its vector
+	// delete.
+	if (const int32_t n = techs()) tree->icons = crt::new_array<Sprite>(static_cast<uint32_t>(n));
 	if (tree->icons) {
 		// Each tech's icon, from the file its PediaIcons entry names.
 		for (int32_t k = 0; k < techs(); ++k) {
@@ -322,14 +312,12 @@ void TechTree::build() {
 		surface->Surface::release_surface();
 	}
 	tree->load_tree_art();
-	civ3::engine::surface_destruct(surface);
 }
 
 void TechTree::read_labels() {
 	TechTree* tree = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	if (char* const path = changed_path(::civ3::image_strings::tech_labels_file(), tree->art_paths[4])) {
 		reader->init(0x104);
 		reader->open(path, ::source_literals::str_tech_button_labels.ptr());
@@ -340,7 +328,6 @@ void TechTree::read_labels() {
 		}
 		reader->close();
 	}
-	reader->base_destruct();
 }
 
 void TechTree::make_buttons() {
@@ -641,9 +628,8 @@ void TechTree::click(int32_t x, int32_t y) {
 		refuse(::source_literals::str_tech_has_not_learned.ptr(), false);
 		return;
 	}
-	GamePopup ask_storage{};
-	GamePopup* ask = &ask_storage;
-	construct_game_popup(ask);
+	ZeroFilled<GamePopup> ask_storage;
+	GamePopup* ask = ask_storage.get();
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(static_cast<int32_t>(tech), 6));
 	civ3::engine::text_param_link(0, the_scenario().techs[tech].name.ptr(), static_cast<int32_t>(link));
 	title(civ3::player(thief_at()));
@@ -672,7 +658,6 @@ void TechTree::click(int32_t x, int32_t y) {
 		else
 			thief->unlock_technology(static_cast<int32_t>(tech), 0, 1, 1);
 	}
-	destroy_game_popup(ask);
 }
 
 void TechTree::right_click(int32_t x, int32_t y) {
@@ -870,14 +855,8 @@ int32_t TechTree::advisor_index() { return 5; }
 // The advisors' base, two arrows (0x12e8), a button (0x2090) and two arrays
 // of sprites (7 at 0x27b0 and the techs' 64 at 0x28e4), and its vtables;
 // its texts empty, its rows' dwords none, its pointers null.
-TechTree* tech_tree_construct(TechTree* tree) {
-	Form* self = static_cast<Form*>(tree);
-	construct_advisor_base(static_cast<Advisor*>(self));
-	crt::eh_vector_constructor_iterator(&tree->era_buttons, Button::size, 2, &civ3::ui::button_construct, &civ3::ui::button_destruct);
-	construct_button(&tree->close);
-	crt::eh_vector_constructor_iterator(&tree->nav_sprites, Sprite::size, std::size(tree->nav_sprites), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	crt::eh_vector_constructor_iterator(&tree->boxes, Sprite::size, std::size(tree->boxes), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	new (self) civ3::ui::TechTree;
+TechTree::TechTree() {
+	TechTree* tree = this;
 	tree->stole = 0;
 	for (uint32_t k = 0; k < 4; ++k) tree->labels[k][0] = 0;
 	for (uint32_t k = 0; k < 4; ++k) tree->art_paths[k][0] = 0;
@@ -893,12 +872,10 @@ TechTree* tech_tree_construct(TechTree* tree) {
 	tree->rows = nullptr;
 	tree->ring = nullptr;
 	tree->icons = nullptr;
-	return tree;
 }
-void TechTree::destruct() {
+// Its icons and rows freed, then its members' destructors.
+TechTree::~TechTree() {
 	TechTree* tree = this;
-	Form* self = static_cast<Form*>(tree);
-	new (self) civ3::ui::TechTree;
 	if (Sprite*& icons = tree->icons) {
 		icons->delete_with(3);
 		tree->icons = nullptr;
@@ -907,18 +884,13 @@ void TechTree::destruct() {
 		crt::operator_delete(static_cast<void*>(block));
 		tree->rows = nullptr;
 	}
-	crt::eh_vector_destructor_iterator(&tree->boxes, Sprite::size, std::size(tree->boxes), &civ3::engine::sprite_destruct);
-	crt::eh_vector_destructor_iterator(&tree->nav_sprites, Sprite::size, std::size(tree->nav_sprites), &civ3::engine::sprite_destruct);
-	button_destruct(&tree->close);
-	crt::eh_vector_destructor_iterator(&tree->era_buttons, Button::size, 2, &civ3::ui::button_destruct);
-	destruct_advisor_base(static_cast<Advisor*>(self));
 }
 
 void TechTree::delete_instance(uint32_t a0) {
 	TechTree* tree = this;
 	uint32_t flags = a0;
 	TechTree* self = tree;
-	destruct();
+	this->~TechTree();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 
@@ -1040,9 +1012,8 @@ void TechTree::draw_icons(int32_t tech, UiRect* place) {
 	TechTree* self = tree;
 	// The surface a unit's own picture is read into, where the original's
 	// frame has it; the calls go below its frame.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	Surface* target = self ? tree->form() : nullptr;
 	tree->icons[tech].draw(target, static_cast<uint32_t>(place->left + 0xc), static_cast<uint32_t>(place->top + 0x20), nullptr);
 	int32_t slot = 0;
@@ -1070,7 +1041,7 @@ void TechTree::draw_icons(int32_t tech, UiRect* place) {
 			continue;
 		}
 		void* const block = civ3::crt::operator_new(Sprite::size);
-		Sprite* sprite = block ? civ3::engine::sprite_construct(static_cast<Sprite*>(block)) : nullptr;
+		Sprite* sprite = block ? new (block) Sprite : nullptr;
 		char* const path = the_scenario().resolve(picture(), true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 		engine::WindowSurface* jgl = static_cast<civ3::engine::WindowSurface*>(surface->jgl_surface);
@@ -1103,7 +1074,6 @@ void TechTree::draw_icons(int32_t tech, UiRect* place) {
 	if (room())
 		for (int32_t b = 0; b < built; ++b)
 			if (buildings[b].obsolete_by == tech) icon(building_icon(b), true);
-	civ3::engine::surface_destruct(surface);
 }
 
 void TechTree::draw_box(int32_t tech) {
@@ -1224,6 +1194,6 @@ void TechTree::draw_box(int32_t tech) {
 // The static form's constructor, and its destructor registered.
 
 uint32_t civ3::ui::tech_tree_static_init() {
-	civ3::ui::tech_tree_construct(&civ3::the_tech_tree());
+	new (&civ3::the_tech_tree()) TechTree;
 	return platform::lifetime::on_exit(&civ3::ui::tech_tree_static_destruct);
 }

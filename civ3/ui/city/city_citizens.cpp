@@ -114,13 +114,13 @@ void set_kind(Citizen* z, int32_t t) {
 }
 
 // The question whether the player takes the citizens over from the
-// governor, a game popup at `at` (CANCELGOVCITIZENS): its choice.
-int32_t ask_governor(GamePopup* popup) {
-	construct_game_popup(popup);
+// governor, a game popup of the caller's frame (CANCELGOVCITIZENS): its
+// choice.
+int32_t ask_governor() {
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	popup->set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
-	const int32_t chosen = popup->show(0, 0);
-	destroy_game_popup(popup);
-	return chosen;
+	return popup->show(0, 0);
 }
 
 constexpr uint32_t governs_citizens = 1;
@@ -128,7 +128,6 @@ constexpr uint32_t governs_citizens = 1;
 } // namespace
 
 void city_toggle_tile(City* city, int32_t index) {
-	GamePopup game_popup_storage{};
 	// The tile's offset, locals whose addresses the original passes on.
 
 	int32_t dy_storage{};
@@ -140,7 +139,7 @@ void city_toggle_tile(City* city, int32_t index) {
 	const int32_t y = m->wrap_y(int32_t{city->y} + dy);
 	if (x < 0 || x >= m->width || y < 0 || y >= m->height) return;
 	if (city->governor & governs_citizens) {
-		if (!civ3::net::is_multiplayer() && ask_governor(&game_popup_storage) == 1) return;
+		if (!civ3::net::is_multiplayer() && ask_governor() == 1) return;
 		city->governor &= ~governs_citizens;
 	}
 	if (index == 0) {
@@ -168,16 +167,11 @@ void city_toggle_tile(City* city, int32_t index) {
 bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, Window* form) {
 	if (!is_specialist(citizen)) return false;
 	if (city->governor & governs_citizens) {
-		GamePopup popup_storage{};
-		GamePopup* popup = &popup_storage;
-		construct_game_popup(popup);
+		ZeroFilled<GamePopup> popup_storage;
+		GamePopup* popup = popup_storage.get();
 		popup->set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
-		if (popup->show(0, 0) == 1) {
-			destroy_game_popup(popup);
-			return false;
-		}
+		if (popup->show(0, 0) == 1) return false;
 		if (!civ3::net::is_multiplayer()) city->governor &= ~governs_citizens;
-		destroy_game_popup(popup);
 	}
 	for (int32_t k = 0; k < citizen_kinds() - 1; ++k) {
 		const int32_t kinds = citizen_kinds();
@@ -206,8 +200,8 @@ bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, 
 
 void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool offer) {
 	// The context menu, a local whose address the original passes on.
-	ContextMenu menu_storage{};
-	ContextMenu* menu = &menu_storage;
+	ZeroFilled<ContextMenu> menu_storage;
+	ContextMenu* menu = menu_storage.get();
 	enum : int32_t { convert = 6, draft = 7 };
 	const auto label = [&](uint32_t at) {
 		return the_text_buffer().check_ptr(text_labels()[at / sizeof(uint32_t)]);
@@ -221,7 +215,6 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	const auto add = [&](int32_t id, char* text) {
 		menu->add_item(id, reinterpret_cast<int8_t*>(text), false, nullptr);
 	};
-	context_menu_construct(menu);
 	Popup* popup = static_cast<Popup*>(get_popup_form());
 	menu->create_menu(nullptr);
 	int32_t items = 0;
@@ -233,8 +226,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		add(draft, label(labels::draft_citizen));
 		++items;
 	}
-	const auto done = [&] { menu->destruct(); };
-	if (items == 0) return done();
+	if (items == 0) return;
 	menu->run_at(x, y, 0);
 	const int32_t row = menu->get_chosen();
 	const int32_t chosen = row < ContextMenu::capacity && row >= 0 ? menu->items[row].id : -1;
@@ -243,9 +235,9 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 			the_mp_object().MpObject::send_city_citizens(city->id, ~0u, ~0u, ~0u, 0);
 		else
 			city->draft();
-		return done();
+		return;
 	}
-	if (chosen != convert) return done();
+	if (chosen != convert) return;
 	popup->clear_choices(0x40, 0);
 	popup->set_title(static_cast<const char*>(label(labels::select_specialist)));
 	for (int32_t t = 0; t < citizen_kinds(); ++t) {
@@ -253,30 +245,30 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		popup->choices()->add_choice(static_cast<const char*>(citizen_kind(t)->name.ptr()), t);
 	}
 	const int32_t kind = popup->show(0, 0);
-	if (kind < 0) return done();
+	if (kind < 0) return;
 	if (is_specialist(citizen)) {
 		if (civ3::net::is_multiplayer()) {
 			the_mp_object().MpObject::send_city_citizens(city->id, kind, citizen->index, ~0u, 1);
-			return done();
+			return;
 		}
 		set_kind(citizen, kind);
 		recompute_after_kind(city, [&] { return static_cast<int32_t>(static_cast<uint32_t>(city->resisting_citizens(-1))); });
-		return done();
+		return;
 	}
 	const int32_t spare = static_cast<int32_t>(static_cast<uint32_t>(city->worst_worked_tile()));
 	Citizen* worker = worker_of(city, spare);
-	if (!worker) return done();
+	if (!worker) return;
 	const bool network = civ3::net::is_multiplayer();
 	if (worker == citizen) {
 		if (network)
 			the_mp_object().MpObject::send_city_citizens(city->id, kind, ~0u, worker->index, 0);
 		else
 			city->make_specialist(worker, kind);
-		return done();
+		return;
 	}
 	if (network) {
 		the_mp_object().MpObject::send_city_citizens(city->id, kind, citizen->index, worker->index, 0);
-		return done();
+		return;
 	}
 	const int32_t freed = int32_t{citizen->tile};
 	if (freed) let_go(city, freed, recompute_food);
@@ -290,7 +282,6 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		city->recompute_food_and_yields();
 		break;
 	}
-	return done();
 }
 
 // The citizen's tip (0x004abce0): its kind's name and its nation's in the

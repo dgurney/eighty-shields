@@ -97,6 +97,11 @@ struct ScenarioBase : DataIO {
 	// The DataIO base: 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
 	const DataIO& io() const { return *this; }
 	ScenarioBase();
+	// The BIQ data's destructor (0x004c9340), which the whole object's
+	// inlines: the BIQ data's reset, its temporary files removed, RULE's and
+	// GAME's ends and its DataIO's; its deleting destructor (0x004c94c0) is
+	// slot 0 of its vtable.
+	~ScenarioBase() override;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	// The "BIC " record's write (bytes): the record of the scenario's 0x124 to
@@ -247,6 +252,11 @@ struct ScenarioBase : DataIO {
 // constructor builds after the base's.
 struct Scenario : ScenarioBase {
 	Scenario();
+	// Its destructor (0x004c9500), which only the game's own exit reaches
+	// (static_destroy, through atexit): the map's (its renderer, landmasses,
+	// DataIO and base) as a member's, then the BIQ data's; the deleting
+	// destructor of the whole object (0x004c94e0) is slot 0 of its vtable.
+	~Scenario() override = default;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint8_t* explosion_palette;  // 0x3e3c, Art\ExplosionPalette.pcx's palette, which the interface's art loads
@@ -365,22 +375,12 @@ struct Scenario : ScenarioBase {
 	// ones or the scenario names a rules file; `with_third`, the mask's third
 	// word. Answers the load sequence's result, 0 without a load.
 	int32_t load_default(bool with_third);
-	// Its destructor (0x004c9500), which only the game's own exit reaches
-	// (static_destroy, through atexit): the map's renderer, landmasses, DataIO
-	// and base, then the BIQ data's reset, its temporary files removed, RULE's
-	// and GAME's ends and its DataIO's.
-	void destruct();
 	// A scenario loaded (0x0059b030): `path`, or the one the scenario screen
 	// chooses where it is none or empty (which Latest Scenario* keeps), in its
 	// folder unless a saved game's record gave it (found from `folder` where
 	// that is given); `screen_arg` is the screen's constructor's argument.
 	// Answers the load sequence's result, 1 where nothing was chosen.
 	int32_t load(const char* path, const char* folder, const uint32_t* mask, uint32_t screen_arg);
-	// The BIQ data's destructor (0x004c9340), which the destructor inlines: the
-	// BIQ data's reset, its temporary files removed, RULE's and GAME's ends and
-	// its DataIO's; and the deleting destructors of the BIQ data (0x004c94c0)
-	// and of the whole object (0x004c94e0), slot 0 of their vtables.
-	void base_destruct();
 	// The LEAD records of players `a` and `b` swapped, and the map's objects of
 	// each the other's (0x00599cf0; the load sequence's move of the first human
 	// player to the first).

@@ -77,6 +77,11 @@ struct Record {
 	CIV3_FIELDS(id, name, formal_name, noun, adjective, title, gender, unknown_51c, slot, ready, unknown_628, civ,
 	            player, kind, repeat_unit_production)
 
+	// The constructor (0x00484830, which the setup's message of a player
+	// constructs its record with, 0x0048fb69; and its copy 0x00495fa0, which
+	// the records' arrays are constructed with): the fields reset() writes.
+	// Its destructor is empty.
+	Record() { reset(); }
 	// The constructor's fields (0x00484830), which a record emptied takes too
 	// (0x004916c1, 0x0049170b).
 	void reset() {
@@ -114,12 +119,3 @@ static_assert(sizeof(Record) == size);
 static_assert(offsetof(Record, player) - offsetof(Record, name) == player_at);
 
 } // namespace civ3::mp_player
-
-namespace civ3::net {
-
-// The record's constructor (0x00484830), which the setup's message of a
-// record makes one in its frame with (0x0048fb69).
-void player_record_reset(mp_player::Record* self);
-
-} // namespace civ3::net
-

@@ -61,46 +61,21 @@ void react(LeaderArt* self, int32_t by, const char* fn) {
 	self->reacting = 1;
 }
 
-void release_player(FlcPlayer* player) {
-	player->FlcPlayer::release();
-	player->sprite.release();
-}
-
-void destruct_flc(Flc* flc) {
-	flc->close();
-	release_player(flc);
-}
-
 } // namespace
 
-LeaderArt* leader_art_construct(LeaderArt* self) {
-	new (self) LeaderArt;
-	civ3::engine::surface_construct(&self->surface);
-	civ3::engine::flc_construct(&self->forward);
-	civ3::engine::flc_player_construct(&self->forward_player);
-	civ3::engine::flc_construct(&self->backward);
-	civ3::engine::flc_player_construct(&self->backward_player);
-	return self;
-}
-
 } // namespace civ3::ui
+
+civ3::LeaderArt::LeaderArt() = default;
 
 // The deleting destructor (0x004c80d0), the vtable's slot 0.
 void civ3::LeaderArt::delete_with(uint32_t a0) {
 	LeaderArt* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	this->~LeaderArt();
 	if (flags & 1) crt::operator_delete(self);
 }
 
-void civ3::LeaderArt::destruct() {
-	LeaderArt* self = this;
-	ui::release_player(&self->backward_player);
-	ui::destruct_flc(&self->backward);
-	ui::release_player(&self->forward_player);
-	ui::destruct_flc(&self->forward);
-	civ3::engine::surface_destruct(&self->surface);
-}
+civ3::LeaderArt::~LeaderArt() = default;
 
 int32_t civ3::LeaderArt::load(int32_t who, bool is_civilization, int32_t era) {
 	LeaderArt* self = this;

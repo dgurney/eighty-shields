@@ -33,7 +33,7 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/main_menu.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screens_start_up.h"

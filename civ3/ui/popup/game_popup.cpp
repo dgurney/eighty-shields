@@ -20,58 +20,16 @@
 
 #include <cstdio>
 
-namespace civ3::ui {
+// The game's popup: the popup's, its head's form, and no advisor.
+civ3::GamePopup::GamePopup() { with_advisor = 0; }
 
-void construct_game_popup(GamePopup* self) {
-	popup_construct(static_cast<Popup*>(self));
-	engine::form_construct(&self->head);
-	Form* form = static_cast<Popup*>(self);
-	new (form) civ3::GamePopup;
-	self->with_advisor = 0;
-}
-
-} // namespace civ3::ui
-
-// 0x00425a60
-void civ3::Popup::destruct() {
-	Popup* popup = this;
-	Form* form = popup;
-	new (form) civ3::Popup;
-	popup->reset_popup();
-	ui::table_destruct(&popup->table);
-	popup->choices_storage.destruct();
-	popup->texts.destruct_base();
-	popup->script_button_labels.destruct_base();
-	popup->picture_sprite.release();
-	ui::button_destruct(&popup->cancel_button);
-	ui::button_destruct(&popup->ok_button);
-	popup->choices_arena.Arena::destruct();
-	form->Form::destruct();
-}
-
-void civ3::GamePopup::destruct() {
-	GamePopup* self = this;
-	self->head.Form::destruct();
-	self->Popup::destruct();
-}
-
-namespace civ3::ui {
-
-void destroy_game_popup(GamePopup* self) {
-	self->GamePopup::destruct();
-}
-
-GamePopup* game_popup_construct(GamePopup* self) {
-	construct_game_popup(self);
-	return self;
-}
-
-} // namespace civ3::ui
+// 0x00425a60: the reset, then its members' and its form's destructors.
+civ3::Popup::~Popup() { reset_popup(); }
 
 void civ3::Popup::delete_instance(uint32_t a0) {
 	Popup* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~Popup();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -79,14 +37,14 @@ void civ3::Popup::delete_owned(uint32_t a0) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	uint32_t flags = a0;
 	Popup* popup = static_cast<Popup*>(Form::from_surface(surface));
-	popup->Popup::destruct();
+	popup->~Popup();
 	if (flags & 1) crt::operator_delete(popup);
 }
 
 void civ3::GamePopup::delete_instance(uint32_t a0) {
 	GamePopup* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~GamePopup();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -94,7 +52,7 @@ void civ3::GamePopup::delete_owned(uint32_t a0) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	uint32_t flags = a0;
 	GamePopup* popup = static_cast<GamePopup*>(Form::from_surface(surface));
-	popup->GamePopup::destruct();
+	popup->~GamePopup();
 	if (flags & 1) crt::operator_delete(popup);
 }
 

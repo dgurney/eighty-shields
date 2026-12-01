@@ -2,8 +2,9 @@
 // game's end shows them in turn: the victory screen, the replay, the
 // demographics, the victory status and the Historical Ranking; the high
 // scores and their Hall of Fame; a campaign's win and its screen. The
-// victory screen and the ranking are the end's locals, ended inline, and
-// the victory screen's run: its close box, its keys and its destructors.
+// victory screen and the ranking are locals of the end's frame, and the
+// victory screen's run: its close box, its keys and its deleting
+// destructors.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/audio.h"
@@ -42,47 +43,12 @@ constexpr uint32_t prefs_fade_music = 0x1;
 constexpr uint32_t setup_own_rules = 2;
 constexpr uint32_t fade_ms = 2000;
 
-template <auto Construct, auto Destroy, class Item, size_t N>
-void construct_array(Item (&items)[N]) {
-	civ3::crt::eh_vector_constructor_iterator(&items, sizeof(Item), N, Construct, Destroy);
-}
-
-template <auto Destroy, class Item, size_t N>
-void destruct_array(Item (&items)[N]) {
-	civ3::crt::eh_vector_destructor_iterator(&items, sizeof(Item), N, Destroy);
-}
-
-void destruct_member(civ3::Sprite* sprite) {
-	sprite->release();
-}
-
-// 0x004f1990
-void destruct_victory_screen(civ3::VictoryScreen* screen) {
-	for (civ3::Sprite* sprite : {&screen->bubble_top, &screen->bubble_middle, &screen->bubble_bottom, &screen->loved})
-		destruct_member(sprite);
-	destruct_array<&civ3::engine::sprite_destruct>(screen->leader_pictures);
-	destruct_member(&screen->picture);
-	screen->Form::destruct();
-}
-
+// The Historical Ranking, a local of the end's frame, where the original
+// has it, run until it closes.
 void show_rank_view() {
-	using namespace civ3::engine;
-	civ3::RankView view_storage{};
-	civ3::RankView* view = &view_storage;
-	form_construct(view);
-	sprite_construct(&view->background);
-	construct_array<&sprite_construct, &sprite_destruct>(view->banners);
-	construct_array<&sprite_construct, &sprite_destruct>(view->bulbs);
-	construct_array<&flc_construct, &flc_destruct>(view->flcs);
-	construct_array<&flc_player_construct, &flc_player_destruct>(view->players);
-	new (view) civ3::RankView;
+	civ3::ZeroFilled<civ3::RankView> view_storage;
+	civ3::RankView* view = view_storage.get();
 	view->show();
-	destruct_array<&flc_player_destruct>(view->players);
-	destruct_array<&flc_destruct>(view->flcs);
-	destruct_array<&sprite_destruct>(view->bulbs);
-	destruct_array<&sprite_destruct>(view->banners);
-	destruct_member(&view->background);
-	view->Form::destruct();
 }
 
 void add_campaign_win(Game* game) {
@@ -126,14 +92,10 @@ namespace civ3::ui {
 
 void end_screens_show(int32_t kind, int32_t winner) {
 	Game* game = &civ3::the_game();
-	civ3::VictoryScreen screen_storage{};
-	civ3::VictoryScreen* screen = &screen_storage;
-	civ3::engine::form_construct(screen);
-	civ3::engine::sprite_construct(&screen->picture);
-	construct_array<&civ3::engine::sprite_construct, &civ3::engine::sprite_destruct>(screen->leader_pictures);
-	for (civ3::Sprite* sprite : {&screen->loved, &screen->bubble_bottom, &screen->bubble_middle, &screen->bubble_top})
-		civ3::engine::sprite_construct(sprite);
-	new (screen) civ3::VictoryScreen;
+	// The victory screen, a local of the end's frame, where the original
+	// has it; its destructor (0x004f1990) ends the end.
+	civ3::ZeroFilled<civ3::VictoryScreen> screen_storage;
+	civ3::VictoryScreen* screen = screen_storage.get();
 	screen->show(kind, winner);
 	the_replay_screen().show();
 	the_demographics().show();
@@ -151,8 +113,6 @@ void end_screens_show(int32_t kind, int32_t winner) {
 		menu_music().fade_out(fade_ms);
 		credits_music().fade_out(fade_ms);
 	}
-
-	destruct_victory_screen(screen);
 }
 
 } // namespace civ3::ui
@@ -190,15 +150,10 @@ int32_t civ3::VictoryScreen::on_key(uint32_t, uint32_t key) {
 	return 0;
 }
 
-void civ3::VictoryScreen::destruct() {
-	VictoryScreen* self = this;
-	destruct_victory_screen(self);
-}
-
 void civ3::VictoryScreen::delete_instance(uint32_t a0) {
 	VictoryScreen* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~VictoryScreen();
 	if (flags & 1) crt::operator_delete(self);
 }
 void civ3::VictoryScreen::delete_owned(uint32_t a0) {

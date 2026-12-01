@@ -132,17 +132,17 @@ civ3::biq::Leader* civ3::biq::Leader::assign(civ3::biq::Leader* o) {
 	r->start_embassies = o->start_embassies;
 	return r;
 }
-civ3::biq::Leader* civ3::game::biq_leader_construct(civ3::biq::Leader* r) {
-	r->start_units = nullptr;
-	r->start_techs = nullptr;
-	r->reset(0);
-	return r;
+// The constructor: no arrays, then the reset of a computer player's.
+civ3::biq::Leader::Leader() {
+	start_units = nullptr;
+	start_techs = nullptr;
+	reset(0);
 }
 // The destructor, which the arrays' destructor iterator calls: both arrays
-// freed. Returns what the last setter leaves.
-uint32_t civ3::game::biq_leader_destruct(civ3::biq::Leader* r) {
-	r->set_start_tech_count(0);
-	return r->set_start_unit_count(0);
+// freed.
+civ3::biq::Leader::~Leader() {
+	set_start_tech_count(0);
+	set_start_unit_count(0);
 }
 // The reader (civ3/include/civ3/game/biq/reader.h): the arrays of starting
 // units and techs reallocated from their counts in the file as the setters

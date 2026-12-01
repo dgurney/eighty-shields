@@ -10,8 +10,6 @@
 
 namespace civ3::game {
 
-Date* date_construct_turn(Date* self, int32_t turn);
-Espionage* espionage_construct(Espionage* self, int32_t kind);
 
 void city_list_destroy();
 void colony_list_destroy();
@@ -22,7 +20,7 @@ void victory_location_list_destroy();
 void unit_list_destroy();
 void tile_units_destroy();
 void players_destroy();
-civ3::Word game_destroy();
-uint32_t opengl_renderer_destroy();
+void game_destroy();
+void opengl_renderer_destroy();
 
 } // namespace civ3::game

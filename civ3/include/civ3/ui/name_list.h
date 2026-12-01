@@ -60,12 +60,8 @@ struct NameList : ArenaList<NameItem> {
 	// The cursor's node taken out: its item given to the list's slot 4 and
 	// deleted, the node deleted, the cursor on to the next node.
 	void remove_cursor();
-	// The destructor, but its virtual base's: the list's clear, then its
-	// template's, which frees no item.
-	void destruct();
-	// The destructor of a complete list: the list's, then its virtual base's,
-	// which makes the arena it held the one being deleted (object_arena).
-	void destruct_base();
+	// The list's clear, before its template's destructor.
+	~NameList();
 	// The count.
 	int32_t item_count();
 	// The cursor at index `at` (from the end for a negative one), with the
@@ -123,22 +119,4 @@ extern template struct ArenaListNode<NameItem>;
 extern template struct ArenaListNode<PictureItem>;
 extern template struct ArenaList<NameItem>;
 extern template struct ArenaList<PictureItem>;
-
-namespace ui {
-
-// The constructor of a complete list, whose virtual base takes the arena
-// of the object being made (object_arena, then cleared). Its `this`.
-NameList* name_list_construct(NameList* self);
-
-} // namespace ui
 } // namespace civ3
-
-namespace civ3::ui {
-
-// The deleting destructors' last part, the arena object's (`object` the
-// block it is in): the arena it was made in made the one being deleted
-// (object_arena), and the block freed for bit 0 of `flags` where it is the
-// heap's.
-void* delete_arena_object(void* object, ArenaVirtualBase* base, uint32_t flags, bool may_be_null);
-
-} // namespace civ3::ui

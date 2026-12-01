@@ -51,6 +51,8 @@ struct Leader {
 	static constexpr int32_t default_civ = -3;
 	static constexpr int32_t old_default_difficulty = 6;
 
+	Leader();
+	~Leader();
 	uint32_t reset(uint32_t human);
 	uint32_t set_start_tech_count(uint32_t n);
 	uint32_t set_start_unit_count(uint32_t n);
@@ -64,10 +66,3 @@ struct Leader {
 };
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::Leader* biq_leader_construct(civ3::biq::Leader* r);
-uint32_t biq_leader_destruct(civ3::biq::Leader* r);
-
-} // namespace civ3::game

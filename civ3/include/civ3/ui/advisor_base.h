@@ -46,7 +46,6 @@ struct Advisor : Form {
 	void word_box_move(int32_t x, int32_t y);
 	int32_t poll_words();
 	int32_t poll_jump();
-	void destruct();
 };
 
 namespace ui {

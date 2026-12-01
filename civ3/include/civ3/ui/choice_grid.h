@@ -54,6 +54,8 @@ struct ChoiceGrid : virtual Form, virtual ListBoxBase {
 	Form* form() { return this; }
 	ListBoxBase* part() { return this; }
 
+	ChoiceGrid();
+	~ChoiceGrid();
 	void reset_control();
 	uint32_t layout();
 	void draw_item(int32_t at);
@@ -69,8 +71,6 @@ uint32_t choice_grid_prepare(ChoiceGrid* self, int32_t bytes);
 uint32_t choice_grid_set_arena(ChoiceGrid* self, Arena* arena);
 uint32_t popup_picture_set(ChoiceGrid* self, Sprite* picture, const char* caption, int32_t id);
 
-ChoiceGrid* choice_grid_construct(ChoiceGrid* self, uint32_t most_derived);
-void choice_grid_destruct(Form* form);
 
 uint32_t choice_grid_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);
 uint32_t choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);

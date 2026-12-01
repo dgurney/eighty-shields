@@ -130,7 +130,7 @@ void civ3::Credits::free() {
 	}
 	while (CreditsEntry* entry = self->entries) {
 		self->entries = entry->next;
-		entry->destruct();
+		std::destroy_at(entry);
 		civ3::crt::operator_delete(entry);
 	}
 	self->count = 0;
@@ -162,8 +162,8 @@ void civ3::Credits::load() {
 	Credits* self = this;
 	// Original frame: 12-byte SEH record, 0x2c4-byte locals (Surface at esp+0x1c = entry_esp-0x2c4),
 	// and four saved registers (total depth 0x2e0).
-	Surface surf_storage{};
-	Surface* surf = &surf_storage;
+	ZeroFilled<Surface> surf_storage;
+	Surface* surf = surf_storage.get();
 	const auto resolve = [&](const char* name) {
 		return the_scenario().resolve(static_cast<const char*>(name), true);
 	};
@@ -184,12 +184,11 @@ void civ3::Credits::load() {
 		read_pcx(name);
 		if (self->sprites[static_cast<int32_t>(index)]) return;
 		Sprite* mem = static_cast<Sprite*>(crt::operator_new(Sprite::size));
-		Sprite* sprite = mem ? civ3::engine::sprite_construct(mem) : nullptr;
+		Sprite* sprite = mem ? new (mem) civ3::Sprite : nullptr;
 		self->sprites[static_cast<int32_t>(index)] = sprite;
 		copy_surface_sized(self->sprites[static_cast<int32_t>(index)]);
 	};
 
-	civ3::engine::surface_construct(surf);
 	self->count = 0;
 	self->entries = 0;
 	free();
@@ -200,7 +199,7 @@ void civ3::Credits::load() {
 	read_pcx(::source_literals::str_credits_background.ptr());
 	if (!self->sprites[0]) {
 		Sprite* mem = static_cast<Sprite*>(crt::operator_new(Sprite::size));
-		Sprite* sprite = mem ? civ3::engine::sprite_construct(mem) : nullptr;
+		Sprite* sprite = mem ? new (mem) civ3::Sprite : nullptr;
 		self->sprites[0] = sprite;
 		sprite->copy_surface(surf, 0, 0, static_cast<uint32_t>(ui::screen_w), static_cast<uint32_t>(ui::screen_h), 1, 1);
 	}
@@ -233,8 +232,8 @@ void civ3::Credits::load() {
 			civ3::temp_str().append(cstr::view(art_name));
 			read_pcx(civ3::temp_str().ptr());
 
-			CreditsEntry* mem = static_cast<CreditsEntry*>(crt::operator_new(CreditsEntry::size));
-			if (mem) civ3::engine::sprite_construct(&mem->sprite);
+			void* const block = crt::operator_new(CreditsEntry::size);
+			CreditsEntry* mem = block ? new (block) CreditsEntry : nullptr;
 			if (self->entries) {
 				tail->next = mem;
 			} else {
@@ -280,8 +279,6 @@ void civ3::Credits::load() {
 		}
 		civ3::engine::text_close();
 	}
-
-	civ3::engine::surface_destruct(surf);
 }
 
 void civ3::Credits::draw() {
@@ -511,32 +508,14 @@ void civ3::Credits::run_credits() {
 	}
 }
 
-void civ3::CreditsEntry::destruct() {
-	CreditsEntry* entry = this;
-	Sprite* sprite = &entry->sprite;
-	sprite->release();
-}
-
 // Its destructor (0x004f8b20): its vtables, its form reset, then its
-// members' destructors, the last first, its buttons' and its sprite's
-// inlined.
-uint32_t civ3::Credits::destruct() {
-	civ3::Credits* self = this;
-	new (self) civ3::Credits;
-	static_cast<civ3::Form*>(self)->Form::reset_form();
-	self->timer.destruct();
-	civ3::ui::button_destruct(&self->button_1cf4);
-	civ3::engine::surface_destruct(&self->surface_1a3c);
-	self->form_14c4.Form::destruct();
-	self->sprite_1498.release();
-	civ3::ui::button_destruct(&self->button_59c);
-	return static_cast<civ3::Form*>(self)->Form::destruct();
-}
+// members' destructors, the last first.
+civ3::Credits::~Credits() { static_cast<civ3::Form*>(this)->Form::reset_form(); }
 // Its scalar deleting destructor, slot 0 of its vtable, and the same from its
 // surface's (slot 0xc), which `this` 0x274 into the form is.
 void civ3::Credits::delete_instance(uint32_t flags) {
 	civ3::Credits* self = this;
-	destruct();
+	self->~Credits();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 void civ3::Credits::delete_owned(uint32_t flags) {

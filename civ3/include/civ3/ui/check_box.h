@@ -6,7 +6,10 @@
 #include "civ3/word.h"
 
 // Check box control (constructor 0x0061de30): virtual bases Form and ListBoxBase;
-// base().selected() stores the checked rows as a bitmask.
+// base().selected() stores the checked rows as a bitmask. The original
+// builds its arrays of them (the foreign advisor's, the preferences') with
+// the C runtime's vector iterator for classes with virtual bases
+// (0x0064bdea), which C++'s member arrays are here.
 namespace civ3 {
 
 struct CheckBox : virtual Form, virtual ListBoxBase {
@@ -38,6 +41,8 @@ struct CheckBox : virtual Form, virtual ListBoxBase {
 	ListBoxBase* base() { return this; }
 	bool any_checked() { return base()->selected != 0; }
 
+	CheckBox();
+	~CheckBox();
 	// 0x0061df70
 	void reset_control();
 	// 0x0061e130
@@ -57,12 +62,6 @@ struct CheckBox : virtual Form, virtual ListBoxBase {
 
 namespace ui {
 
-// 0x0061de30
-CheckBox* check_box_construct(CheckBox* self, uint32_t most_derived);
-
-// 0x0061df10
-void check_box_destruct(Form* self);
-void check_box_complete_destruct(CheckBox* self);
 
 } // namespace ui
 } // namespace civ3

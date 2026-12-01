@@ -115,10 +115,11 @@ constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
 } // namespace
 
-CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, const char* name, int32_t kind) {
+} // namespace civ3::ui
+
+civ3::CivilopediaSection::CivilopediaSection(int32_t number, uint32_t kinds, const char* name, int32_t kind) {
+	CivilopediaSection* self = this;
 	CivilopediaEntry* e = self;
-	new (self) CivilopediaSection;
-	tagged_list_box_construct(&self->list, 1u);
 	e->kind = kind;
 	e->more_count = -1;
 	e->line_count = -1;
@@ -138,30 +139,24 @@ CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int3
 	e->name[0x3f] = 0;
 	e->copy_text(e->key, cstr::view(::source_literals::civilopedia_section_keys.get()[number]));
 	e->key[0x3f] = 0;
-	return self;
 }
-
-} // namespace civ3::ui
 
 civ3::CivilopediaEntry* civ3::CivilopediaSection::delete_entry(uint32_t flags) {
 	CivilopediaSection* self = this;
-	destruct();
+	self->~CivilopediaSection();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-void civ3::CivilopediaSection::destruct() {
+// Then its list's destructor.
+civ3::CivilopediaSection::~CivilopediaSection() {
 	CivilopediaSection* self = this;
 	CivilopediaEntry* e = self;
 	self->paged = 0;
 	self->listed = 0;
 	ui::civilopedia_page::free_texts(e);
 	ui::civilopedia_page::free_allowed(e);
-	TaggedListBox* list = &self->list;
 	self->list.box()->clear();
-	ui::tagged_list_box_destruct(list->fixed_form());
-	civ3::ui::list_part_destruct(list->fixed_part());
-	list->fixed_form()->Form::destruct();
 }
 
 namespace civ3::ui {
@@ -302,19 +297,15 @@ void civ3::CivilopediaSection::draw_page() {
 // surface.
 void civ3::CivilopediaSection::draw_picture(int32_t x, int32_t y) {
 	CivilopediaSection* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	Sprite sprite_storage{};
-	Sprite* sprite = &sprite_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<Sprite> sprite_storage;
+	Sprite* sprite = sprite_storage.get();
 	surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	ui::civilopedia_page::cut_whole(surface, sprite, ui::large_icons[self->record]);
 	static_cast<civ3::Sprite*>(sprite)->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	static_cast<civ3::Sprite*>(sprite)->release();
 	surface->Surface::release_surface();
-	ui::civilopedia_page::end_sprite(sprite);
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::CivilopediaSection::draw_icon(int32_t x, int32_t y, Form* form) {

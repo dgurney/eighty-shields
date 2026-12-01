@@ -72,7 +72,7 @@ void civ3::Map::progress() {
 
 // Each tile deleted through its vtable, then the array; no tiles either way.
 void civ3::MapBase::free_tiles() {
-	Map* map = static_cast<civ3::Map*>(this);
+	MapBase* map = this;
 	if (map->tiles) {
 		for (uint32_t i = 0; i < map->tile_count; ++i) {
 			if (Tile* t = map->tiles[i]) {

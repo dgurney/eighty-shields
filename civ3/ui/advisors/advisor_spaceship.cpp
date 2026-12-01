@@ -75,7 +75,10 @@ CIV3_STRING(str_ssview_switch_prod, "SSVIEW_SWITCH_PROD");
 #include "civ3/net/message.h"
 #include "civ3/game/player.h"
 #include "civ3/ui/art_assets.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"
 #include "civ3/game/state.h"
 
@@ -630,11 +633,10 @@ void Spaceship::load() {
 	Form* self = this;
 	Spaceship* ship = static_cast<Spaceship*>(self);
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	civ3::engine::surface_construct(surface);
 	const uint32_t sw = static_cast<uint32_t>(civ3::the_scenario().screen_width), sh = static_cast<uint32_t>(civ3::the_scenario().screen_height);
 	rect->right = static_cast<int32_t>(sw);
 	rect->bottom = static_cast<int32_t>(sh);
@@ -650,13 +652,9 @@ void Spaceship::load() {
 	};
 	if (!race()) {
 		ship->loaded = 0;
-		civ3::engine::surface_destruct(surface);
 		return;
 	}
-	if (self->Form::set_rect(rect, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr)) {
-		civ3::engine::surface_destruct(surface);
-		return;
-	}
+	if (self->Form::set_rect(rect, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr)) return;
 	ship->hover = -1;
 	Surface* spots = &ship->hot_spots;
 	spots->Surface::init(sw, sh, 8, 1, 0, 0);
@@ -708,7 +706,6 @@ void Spaceship::load() {
 	cut(&ship->info_sprites[1], 0x21, 1, 0x20, 0x20);
 	cut(&ship->info_sprites[2], 0x40, 1, 0x20, 0x20);
 	surface->Surface::release_surface();
-	civ3::engine::surface_destruct(surface);
 }
 
 // The hot spots' map marked: the surface cleared to none, then each part's
@@ -877,49 +874,14 @@ void Spaceship::parts_popup() {
 	popup->show(0, 0);
 }
 
-// Its form, its hot spots' surface, its background's and its progress
-// bar's sprites, its 17 parts' pictures, the launch button's six (three
-// each of launch and launched, one array) and the info buttons' three, and
-// its vtables.
-namespace {
-constexpr uint32_t part_pictures = 17, launch_pictures = 6, info_pictures = 3;
-void construct_sprites(Sprite* at, uint32_t n) {
-	crt::eh_vector_constructor_iterator(static_cast<void*>(at), Sprite::size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-}
-void destruct_sprites(Sprite* at, uint32_t n) {
-	crt::eh_vector_destructor_iterator(static_cast<void*>(at), Sprite::size, n, &civ3::engine::sprite_destruct);
-}
-} // namespace
-Form* spaceship_screen_construct(Form* self) {
-	Spaceship* ship = static_cast<Spaceship*>(self);
-	Form* a = self;
-	civ3::engine::form_construct(a);
-	civ3::engine::surface_construct(&ship->hot_spots);
-	construct_sprite(&ship->background);
-	construct_sprites(ship->parts, part_pictures);
-	construct_sprite(&ship->bar);
-	construct_sprites(ship->launch_sprites, launch_pictures);
-	construct_sprites(ship->info_sprites, info_pictures);
-	new (self) civ3::ui::Spaceship;
-	return self;
-}
-void Spaceship::destruct() {
-	Form* self = this;
-	Spaceship* ship = static_cast<Spaceship*>(self);
-	Form* a = self;
-	destruct_sprites(ship->info_sprites, info_pictures);
-	destruct_sprites(ship->launch_sprites, launch_pictures);
-	destruct_sprite(&ship->bar);
-	destruct_sprites(ship->parts, part_pictures);
-	destruct_sprite(&ship->background);
-	civ3::engine::surface_destruct(&ship->hot_spots);
-	a->Form::destruct();
-}
-
+// Its constructor and destructor are its members': its form, its hot
+// spots' surface, its background's and its progress bar's sprites, its 17
+// parts' pictures, the launch button's six (three each of launch and
+// launched, one array) and the info buttons' three.
 void Spaceship::delete_instance(uint32_t a0) {
 	Form* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~Spaceship();
 	if (flags & 1) crt::operator_delete(self);
 }
 

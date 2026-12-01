@@ -24,8 +24,10 @@ struct IniFile {
 	bool build_path();
 	// Splits `path` at its last '\' into heap-allocated folder and name (0x00427590).
 	void set_path(char* path);
+	// 0x00427a00
+	explicit IniFile(char* path);
 	// 0x00427a80
-	void destruct();
+	virtual ~IniFile();
 	// 0x004279e0
 	IniFile* scalar_deleting_destructor(uint32_t flags);
 	void set_section(const char* name);
@@ -35,12 +37,6 @@ struct IniFile {
 	uint32_t read_float(const char* key, float* output, uint32_t fallback_bits);
 	uint32_t read_string(const char* key, char* output, const char* fallback);
 };
-
-namespace ini_file {
-
-IniFile* construct(IniFile*, char* path);
-
-} // namespace ini_file
 
 } // namespace civ3
 

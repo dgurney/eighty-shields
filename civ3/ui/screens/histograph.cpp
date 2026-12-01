@@ -210,12 +210,6 @@ void civ3::VictoryStatus::draw_row(int32_t x, int32_t y, int32_t width, HistoryT
 
 void civ3::VictoryStatus::draw_graph(int32_t from, int32_t to, Surface* surface, int32_t x, int32_t y, int32_t width, int32_t rows, bool plain) {
 	VictoryStatus* self = this;
-	// The two dates' objects, in the original's frame, which is aligned to 8
-	// bytes; the calls below them.
-	Date first_date_storage;
-	Date* first_date = &first_date_storage;
-	Date last_date_storage;
-	Date* last_date = &last_date_storage;
 	Surface* own = self;
 	// The rows' step through the span: the span over the rows less one.
 	const float step = static_cast<float>(static_cast<double>(to - from) / static_cast<double>(rows - 1));
@@ -238,12 +232,16 @@ void civ3::VictoryStatus::draw_graph(int32_t from, int32_t to, Surface* surface,
 		t = t->next;
 		if (!t) return;
 	}
+	// A date of the span's frame at `turn`, as text in temp_str. The first
+	// date is made here and the last after the rows, as the original makes
+	// them; both end with the frame, the last first.
 	const auto date_of = [&](Date* d, int32_t turn) {
 		ui::temp_clear();
-		new (d) Date;
 		d->set_turn(turn);
 		civ3::game::date_format(civ3::temp_str().ptr(), d);
 	};
+	ZeroFilled<Date> first_date_storage;
+	Date* first_date = first_date_storage.get();
 	date_of(first_date, t->turn);
 	if (!plain)
 		static_cast<civ3::Surface*>(surface)->Surface::draw_text_right(civ3::temp_str().ptr(), static_cast<uint32_t>(left + x - 10), static_cast<uint32_t>(top + y + 6), static_cast<uint32_t>(civ3::temp_str().size()));
@@ -319,13 +317,13 @@ void civ3::VictoryStatus::draw_graph(int32_t from, int32_t to, Surface* surface,
 		}
 		self->draw_row(row_x, row_y, width, row_turn, key, std::bit_cast<uint32_t>(weight), std::bit_cast<uint32_t>(next_share), surface, plain);
 	}
+	ZeroFilled<Date> last_date_storage;
+	Date* last_date = last_date_storage.get();
 	date_of(last_date, row_turn->turn);
 	if (!plain) {
 		const int32_t h = self->graph_font->baseline_height;
 		own->Surface::draw_text_right(civ3::temp_str().ptr(), static_cast<uint32_t>(left + x - 10), static_cast<uint32_t>(top - h + y + 0x237), static_cast<uint32_t>(civ3::temp_str().size()));
 	}
-	last_date->DataIO::destruct();
-	first_date->DataIO::destruct();
 }
 
 void civ3::VictoryStatus::draw_side() {

@@ -11,6 +11,8 @@
 namespace civ3::biq {
 
 struct Resource {
+	// The default name and an empty entry, no tech, the rest 0.
+	Resource();
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	FixedString<24> name;              // 0x04
 	FixedString<32> civilopedia_entry; // 0x1c
@@ -49,12 +51,6 @@ static_assert(offsetof(Resource, food) == 0x50);
 static_assert(offsetof(Resource, shields) == 0x54);
 static_assert(offsetof(Resource, commerce) == 0x58);
 static_assert(sizeof(Resource) == 0x5c);
-
-namespace resource {
-
-int32_t* construct(Resource* r);
-
-} // namespace resource
 
 } // namespace civ3::biq
 

@@ -147,6 +147,9 @@ struct Sprite {
 	virtual void delete_with(uint32_t);
 	CIV3_FIELDS(vtable, jgl_sprite, path, palette, trimmed_width, trimmed_height, width, height, origin_x, origin_y, flags)
 
+	Sprite();
+	virtual ~Sprite();
+
 	// The size of one, as the players' caches have them in an array.
 	static const uint32_t size;
 
@@ -179,18 +182,6 @@ struct Sprite {
 };
 inline constexpr uint32_t Sprite::size = sizeof(Sprite);
 
-// The count precedes the first sprite in the MSVC array allocation
-// (Sprite::vector_deleting_destructor, 0x00419160).
-struct SpriteArray {
-	int32_t count;
-	civ3::Sprite first;
-	CIV3_FIELDS(count, first)
-
-	static const uint32_t header_size;
-};
-// The original array starts at offset 4.
-inline constexpr uint32_t SpriteArray::header_size = offsetof(SpriteArray, first);
-
 // The vtable slots of jgl's sprites that the decoder calls, all thiscall.
 namespace jgl_sprite {
 inline constexpr uint32_t palette = 0x14;  // (): its jgl palette (Palette::jgl_get and jgl_set)
@@ -220,6 +211,9 @@ struct FlcPlayer {
 	int32_t direction;                 // 0x40, -1 for none yet
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
 	virtual void delete_with(uint32_t);
+
+	FlcPlayer();
+	virtual ~FlcPlayer();
 
 	void release();
 	Sprite* loaded_sprite();
@@ -260,10 +254,11 @@ struct Palette {
 	virtual uint32_t make_palette();
 	static constexpr uint32_t entries = 0x100;
 
+	Palette();
+	virtual ~Palette();
 	void assign(Palette* unused_arg_0);
 	void release();
 	uint32_t present();
-	void destruct();
 	uint32_t set_quads(BitmapInfo* info, uint32_t first, uint32_t count);
 };
 inline constexpr uint32_t Palette::size = sizeof(Palette);
@@ -300,6 +295,9 @@ struct Flc : FlcPlayer {
 	// open's and load's flags: keep a copy of the file rather than its view
 	// (`copy`), and give the player a cache of each direction's first frame
 	// (`cache`).
+	Flc();
+	~Flc();
+
 	static constexpr uint32_t copy = 4, cache = 2;
 	// open's palette modes: a palette of the FLC's own, or a new one added to
 	// the engine's palette list; otherwise the one open is given.
@@ -353,8 +351,8 @@ struct PaletteList : ArenaList<PaletteListItem> {
 	Palette* made; // the palette the last add made
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena, made)
 
+	~PaletteList();
 	uint32_t add(uint32_t id);
-	void destruct();
 	PaletteList* scalar_deleting_destructor(uint32_t flags);
 };
 
@@ -367,7 +365,5 @@ extern template struct ArenaList<PaletteListItem>;
 
 namespace civ3::engine {
 
-civ3::Flc* flc_construct(civ3::Flc* flc);
-void flc_destruct(civ3::FlcPlayer* player);
 
 } // namespace civ3::engine

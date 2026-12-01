@@ -35,8 +35,13 @@ struct TextReader {
 	bool open(const char* name, const char* key);
 	int32_t close();
 
+	// No file, its name empty; with a size, its buffers made (the global
+	// reader's).
+	TextReader();
+	explicit TextReader(uint32_t size);
+	virtual ~TextReader();
 	uint32_t init(uint32_t size);
-	uint32_t base_destruct();
+	uint32_t release();
 	TextReader* scalar_deleting_destructor(uint32_t flags);
 	char* read_field();
 	char* read_line_pooled();
@@ -61,6 +66,8 @@ struct TextIndex {
 	static const uint32_t size;
 	static constexpr uint32_t count_of = 4;
 
+	TextIndex();
+	virtual ~TextIndex();
 	TextIndex* scalar_deleting_destructor(uint32_t flags);
 	int32_t lookup(const char* name, const char* key);
 };
@@ -75,7 +82,7 @@ struct StringPool : Arena {
 	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
 	CIV3_FIELDS(arena, filled)
 
-	void destruct();
+	StringPool();
 	StringPool* scalar_deleting_destructor(uint32_t flags);
 	uint32_t clear();
 	bool reset(uint32_t size);
@@ -85,7 +92,8 @@ struct StringPool : Arena {
 // Original StringPool.arena = 0.
 
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
-// into memory whole, read-only.
+// into memory whole, read-only. Its methods are platform::file's: open maps
+// read-only, create a zero-filled writable view flushed on close.
 struct MappedFile {
 	// Its vtable: its slot 0 the scalar deleting destructor
 	virtual Vtable class_vtable() const;
@@ -102,7 +110,8 @@ struct MappedFile {
 	static constexpr uint32_t sequential = 1;
 	static const uint32_t size;
 
-	void destruct();
+	MappedFile();
+	virtual ~MappedFile();
 	MappedFile* scalar_deleting_destructor(uint32_t flags);
 	uint8_t* open(const char* path, uint32_t sequential);
 	uint8_t* create(const char* path, uint32_t size, uint32_t sequential);
@@ -110,17 +119,10 @@ struct MappedFile {
 };
 inline constexpr uint32_t MappedFile::size = sizeof(MappedFile);
 
-// MappedFile methods backed by platform::file: open maps read-only, create allocates a
-// zero-filled writable view flushed on close.
-namespace engine {
-MappedFile* mapped_file_construct(MappedFile* file);
-} // namespace engine
-
 } // namespace civ3
 
 namespace civ3::engine {
 
-civ3::TextReader* text_reader_construct(civ3::TextReader* reader);
 void search_path_set_folder(const char* folder);
 char* search_path_find(const char* name);
 CrtFile* search_path_fopen(const char* name, const char* mode);

@@ -49,7 +49,9 @@ CIV3_STRING(str_wonder_win, "WONDER_WIN");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/art_assets.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/text.h"
 #include "civ3/globals.h"
 #include "civ3/ui/front_end.h"
@@ -224,10 +226,10 @@ void WondersScreen::draw_row(int32_t player_id, int32_t building, uint32_t build
 	// them; the calls go below them.
 	Surface* surface = self;
 
-	Surface picture_storage{};
-	Surface* picture = &picture_storage;
-	Sprite sprite_storage{};
-	Sprite* sprite = &sprite_storage;
+	ZeroFilled<Surface> picture_storage;
+	Surface* picture = picture_storage.get();
+	ZeroFilled<Sprite> sprite_storage;
+	Sprite* sprite = sprite_storage.get();
 	Clip box_storage{};
 	Clip* box = &box_storage;
 	const int32_t count = screen->count;
@@ -240,8 +242,6 @@ void WondersScreen::draw_row(int32_t player_id, int32_t building, uint32_t build
 		the_line_renderer().draw_line(x0, y0, x1, y1);
 	};
 	const auto font_of = [&](uint32_t size, uint32_t bold) { return civ3::ui::font_get(size, bold); };
-	civ3::engine::surface_construct(picture);
-	civ3::engine::sprite_construct(sprite);
 	box->left = x + 0x7c;
 	box->top = y + 0x6f;
 	box->right = x + 0x7c + 0x14e;
@@ -325,8 +325,7 @@ void WondersScreen::draw_row(int32_t player_id, int32_t building, uint32_t build
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(city->name.ptr());
 	surface->Surface::draw_text_at(small, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
-	sprite->release();
-	civ3::engine::surface_destruct(picture);
+	// Then the sprite's destructor and the picture's.
 }
 
 // Escape and Enter close it; a function key but F7 closes it too and is kept
@@ -413,13 +412,11 @@ uint32_t WondersScreen::set_up() {
 	// The surface and the text reader, where the original's frame has them;
 	// the calls go below its frame.
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	Form* a = self;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
 	const auto resolve = [&](const char* name) { return the_scenario().resolve(name, true); };
 	const auto art = [&](const char* name, Sprite* sprite, uint32_t w, uint32_t h) {
 		surface->Surface::read_pcx(resolve(name), nullptr, 0, 0x100, 2);
@@ -460,8 +457,6 @@ uint32_t WondersScreen::set_up() {
 	civ3::temp_str().assign(cstr::view(exit));
 	button->set_tooltip(civ3::temp_str().ptr());
 	static_cast<::civ3::Window*>(button)->close();
-	reader->base_destruct();
-	civ3::engine::surface_destruct(surface);
 	return 1;
 }
 
@@ -487,33 +482,13 @@ void WondersScreen::show() {
 	}
 }
 
-Form* wonders_screen_construct(Form* self) {
-	WondersScreen* screen = static_cast<WondersScreen*>(self);
-	Form* a = self;
-	civ3::engine::form_construct(a);
-	for (Sprite* sprite : {&screen->background, &screen->row_back, &screen->row_front})
-		construct_sprite(sprite);
-	construct_scroll_bar(&screen->scroll);
-	construct_button(&screen->close_button);
-	new (self) civ3::ui::WondersScreen;
-	return self;
-}
-void WondersScreen::destruct() {
-	Form* self = this;
-	WondersScreen* screen = static_cast<WondersScreen*>(self);
-	Form* a = self;
-	new (self) civ3::ui::WondersScreen;
-	button_destruct(&screen->close_button);
-	destruct_scroll_bar(&screen->scroll);
-	for (Sprite* sprite : {&screen->row_front, &screen->row_back, &screen->background})
-		destruct_sprite(sprite);
-	a->Form::destruct();
-}
+// Its constructor and destructor are its members': its form, its three
+// sprites, its scroll bar and its close button.
 
 void WondersScreen::delete_instance(uint32_t a0) {
 	Form* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~WondersScreen();
 	if (flags & 1) crt::operator_delete(self);
 }
 

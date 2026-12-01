@@ -107,8 +107,8 @@ void civ3::MpSession::load_art() {
 	MpSession* self = this;
 	// The surface the art is read into, where the original's frame has it;
 	// the calls go below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	Scenario* scenario = &civ3::the_scenario();
 	const auto read = [&](const char* name, uint32_t flags) {
 		char* const path = scenario->resolve(static_cast<const char*>(name), true);
@@ -117,7 +117,6 @@ void civ3::MpSession::load_art() {
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 		sprite->from_surface(surface, x, y, w, h, 1, 1);
 	};
-	civ3::engine::surface_construct(surface);
 	read(::source_literals::str_mp_setup_background.ptr(), 2);
 	int32_t width = 0, height = 0;
 	if (engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface)) {
@@ -143,7 +142,6 @@ void civ3::MpSession::load_art() {
 	for (uint32_t k = 0; k < 3; ++k)
 		self->limits_sprites[k].copy_surface(surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
 	surface->Surface::release_surface();
-	civ3::engine::surface_destruct(surface);
 }
 
 namespace civ3::ui {
@@ -452,14 +450,12 @@ uint8_t civ3::MpSession::set_up() {
 			self->session_joining = 0;
 		};
 		if (!joined) {
-			GamePopup popup_storage{};
-			GamePopup* popup = &popup_storage;
-			ui::construct_game_popup(popup);
+			ZeroFilled<GamePopup> popup_storage;
+			GamePopup* popup = popup_storage.get();
 			// The game popup's own slot, called explicitly rather than virtually.
 			popup->GamePopup::set_script_text(script_path().ptr(), ::civ3::source_literals::str_mp_connect_failed.ptr(), -1, 0, 0, 0);
 			static_cast<Popup*>(popup)->show(0, 0);
 			forget();
-			popup->GamePopup::destruct();
 			return 0;
 		}
 		forget();

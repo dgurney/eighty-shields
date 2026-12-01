@@ -150,6 +150,19 @@ Place value_place(const void* value) { return const_cast<uint8_t*>(static_cast<c
 
 } // namespace
 
+civ3::biq::IntVector::IntVector() {
+	allocator = 0;
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
+}
+civ3::biq::IntVector::~IntVector() {
+	civ3::crt::operator_delete(first);
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
+}
+
 void civ3::biq::IntVector::resize(uint32_t n, const void* value) {
 	IntVector* v = this;
 	Ints::resize(v, n, value_place(value));

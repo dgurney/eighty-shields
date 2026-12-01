@@ -9,11 +9,6 @@
 
 namespace civ3::net {
 
-// (0x00468100, mp_object_construct) The DataIO "PEER" with the steps'
-// fields as its block (0x20 to 0x37), the held messages' list, the
-// attacks' and the pending deal's lists empty, the clock's fields clear
-// but 0x2c, -1, and no block at 0x2164.
-MpObject* construct(MpObject* self);
 // (0x004680d0, mp_object_init) The static object's construction, with its
 // end (mp_object_end) registered with atexit; returns atexit's result.
 int32_t init();

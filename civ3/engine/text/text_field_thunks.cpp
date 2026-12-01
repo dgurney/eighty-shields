@@ -17,9 +17,7 @@ Form* form_of(ListBoxBase* entry) {
 
 TextFieldGroup* destroy(Form* form, uint32_t flags) {
 	TextFieldGroup* group = TextFieldGroup::from_form(form);
-	ui::text_field_group_destruct(form);
-	ui::list_part_destruct(group->fixed_part());
-	form->Form::destruct();
+	group->~TextFieldGroup();
 	if (flags & 1) crt::operator_delete(group);
 	return group;
 }

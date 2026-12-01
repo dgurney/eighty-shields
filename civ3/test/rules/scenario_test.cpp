@@ -293,7 +293,7 @@ h.load_save("saves/xerxes_espionage.SAV");
 	// Both callers leave their output unchanged on cancellation.
 	const auto check = [&](const char* function, const char* address, auto choose) {
 		const ScratchObject<FileDialog> storage{};
-		FileDialog* dialog = file_dialog::construct(storage.get());
+		FileDialog* dialog = storage.get();
 		h.require(dialog->set_title(path.ptr()) == 0 &&
 		          dialog->set_extension(extension.ptr()) == 0 &&
 		          dialog->add_filter(pattern.ptr(), description.ptr()) == 0,
@@ -303,7 +303,6 @@ h.load_save("saves/xerxes_espionage.SAV");
 		        .add("same_title", dialog->title.view() == path.str())
 		        .add("same_extension", dialog->extension.view() == "SAV")
 		        .add("same_filter", dialog->filter.view() == "Save Files"));
-		dialog->destruct();
 	};
 	check("file_dialog_save", "0x0062e250", [&](FileDialog* dialog) {
 		return dialog->save(false, 1u);
@@ -374,14 +373,13 @@ h.load_save("saves/rome_multiplayer.SAV");
 		// bonus. The original shield-grassland Civilopedia entry
 		// clamps it to -100..1000 at 0x004d2b31.
 		rules.set(grassland->defence_bonus, sample.defence);
-		const ScratchObject<CivilopediaMadeEntry> storage{};
-		CivilopediaMadeEntry* entry = ui::civilopedia_terrain_construct(storage.get(), scenario->terrain_count + 1, 1);
+		const ScratchObject<CivilopediaTerrain> storage(scenario->terrain_count + 1, uint8_t{1});
+		CivilopediaMadeEntry* entry = storage.get();
 		biq::Terrain* shown = static_cast<biq::Terrain*>(entry->record_at);
 		h.require(shown && entry->key.view() == "TERR_Grassland_with_Shield",
 		          "The original constructed the shield-grassland description");
 		h.check(sample.name, Record().add("defence", shown->defence_bonus)
 		        .add("shields", shown->shields).add("movement", shown->movement_cost));
-		static_cast<civ3::CivilopediaTerrain*>(entry)->destruct();
 	}
 }
 

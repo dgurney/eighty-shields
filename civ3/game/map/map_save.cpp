@@ -11,7 +11,6 @@
 #include "civ3/raw.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/classes.h"
-#include "civ3/game/continents.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_save.h"
@@ -138,12 +137,6 @@ uint32_t civ3::WorldRecord::record_size() {
 		n += landmass->record_size();
 	}
 	if (m->resource_counts) n += good_count() * 4;
-	// The tile's destructor, inlined as the original's.
-	if (TileEffect* effect = copy->effect)
-		civ3::game::the_interface().remove_tile_effect(static_cast<civ3::TileEffect*>(effect));
-	copy->effect = 0;
-	static_cast<civ3::TileIO*>(copy)->DataIO::destruct();
-	copy->TileBase::destruct();
 	return n;
 }
 

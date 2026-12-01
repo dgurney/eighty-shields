@@ -79,9 +79,8 @@ void civ3::MainScreen::fortify(Unit* u) {
 uint8_t civ3::MainScreen::confirm_disband(Unit* u) {
 	MainScreen* self = this;
 	if (u->owner != self->screen_player) return 0;
-	civ3::GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	civ3::engine::text_param_string(0, ui::name_of(u), static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 	// Combat, bombard, and ability-0x10 units use DISBAND; others use DISBAND_NONCOM.
 	const auto key = [&] {
@@ -95,40 +94,32 @@ uint8_t civ3::MainScreen::confirm_disband(Unit* u) {
 	};
 	ui::set_text(static_cast<Popup*>(popup), key());
 	const bool chosen = static_cast<uint32_t>(static_cast<civ3::Popup*>(popup)->show(0, 0)) == 0;
-	popup->GamePopup::destruct();
 	return chosen;
 }
 
 uint8_t civ3::MainScreen::confirm_sacrifice(Unit* u) {
 	MainScreen* self = this;
 	if (u->owner != self->screen_player) return 0;
-	civ3::GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	civ3::game::play_sound_effect(0x31);
 	civ3::engine::text_param_string(0, ui::name_of(u), static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 	engine::text_param_int(1, u->sacrifice_culture());
 	ui::set_text(static_cast<Popup*>(popup), ::source_literals::str_sacrifice.ptr());
 	const bool chosen = static_cast<uint32_t>(static_cast<civ3::Popup*>(popup)->show(0, 0)) == 0;
 	civ3::game::play_sound_effect(chosen ? 0x33u : 0x32u);
-	popup->GamePopup::destruct();
 	return chosen;
 }
 
 uint8_t civ3::MainScreen::confirm_upgrade(Unit* u) {
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	civ3::engine::text_param_string(0, civ3::scenario::unit_type(u->type)->name.ptr(), static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 	const int32_t to = u->upgrade_type();
 	civ3::engine::text_param_string(1, civ3::scenario::unit_type(to)->name.ptr(), static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 	engine::text_param_int(0, u->upgrade_cost());
 	ui::set_text(popup, ::source_literals::str_upgrade.ptr());
-	if (static_cast<uint32_t>(popup->show(0, 0)) == 1) {
-		static_cast<GamePopup*>(popup)->GamePopup::destruct();
-		return 0;
-	}
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
+	if (static_cast<uint32_t>(popup->show(0, 0)) == 1) return 0;
 	return 1;
 }
 
@@ -136,12 +127,11 @@ void civ3::MainScreen::found_city() {
 	MainScreen* self = this;
 	civ3::FixedString<0x104> offered{};
 	civ3::FixedString<0x100> name{};
-	civ3::GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
 	name[0] = 0;
 	Unit* u(self->current_unit_holder.current_unit);
 	if (u->owner == self->screen_player) {
-		ui::construct_game_popup(popup);
+		ZeroFilled<GamePopup> popup_storage;
+		GamePopup* popup = popup_storage.get();
 		for (;;) {
 			Popup* form = static_cast<Popup*>(ui::get_popup_form());
 			player(self->screen_player)->name_next_city(offered.ptr(), nullptr);
@@ -150,10 +140,7 @@ void civ3::MainScreen::found_city() {
 				snippet_state::entered_text()[0].assign(offered.view());
 			} else {
 				form->set_text_key(static_cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_newcity.ptr(), 0x17, offered.ptr(), 0x44u);
-				if (static_cast<uint32_t>(form->show(0, 0))) {
-					ui::destroy_game_popup(popup);
-					return;
-				}
+				if (static_cast<uint32_t>(form->show(0, 0))) return;
 			}
 			name.assign(snippet_state::entered_text()[0].view());
 			civ3::engine::string_trim(name.ptr());
@@ -168,7 +155,6 @@ void civ3::MainScreen::found_city() {
 			ui::set_text(static_cast<Popup*>(popup), ::civ3::source_literals::str_bad_city_name.ptr());
 			static_cast<civ3::Popup*>(popup)->show(0, 0);
 		}
-		ui::destroy_game_popup(popup);
 	}
 	City* city = u->found_city(static_cast<const char*>(name.ptr()), -1);
 	if (!city) return;

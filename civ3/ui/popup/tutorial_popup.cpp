@@ -109,7 +109,7 @@ void tutorial_popup_paint(Popup* popup) {
 // (0x005b2150, the popup's part's slot 0xc) The popup's deletion, of the
 // popup the part (at its 0x274) belongs to.
 GamePopup* tutorial_popup_part_delete(Surface* part, uint32_t flags) {
-	return ui::tutorial_popup_delete(static_cast<GamePopup*>(Form::from_surface(part)), flags);
+	return ui::tutorial_popup_delete(static_cast<TutorialPopup*>(Form::from_surface(part)), flags);
 }
 
 } // namespace civ3::ui

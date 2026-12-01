@@ -34,6 +34,9 @@ struct DrawingFont {
 	virtual void delete_fonts(uint32_t);
 	CIV3_FIELDS(vtable, jgl_font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
 
+	DrawingFont();
+	virtual ~DrawingFont();
+
 	void release();
 	uint32_t text_width(const char* text);
 	uint32_t text_width_n(const char* text, int32_t count);
@@ -60,6 +63,8 @@ struct DrawingFontTable {
 	DrawingFont* fonts;
 	CIV3_FIELDS(vtable,count,step,maximum,minimum,fonts)
 
+	DrawingFontTable();
+	virtual ~DrawingFontTable();
 	void release();
 	DrawingFont* get(int32_t size, int32_t style);
 	DrawingFontTable* scalar_deleting_destructor(uint32_t flags);
@@ -79,11 +84,12 @@ struct LineRenderer {
 	Float<float> rgba[4];
 	CIV3_FIELDS(vtable,nt_dib_order,active,context,mode,rgba)
 
+	LineRenderer();
+	virtual ~LineRenderer() = default;
 	void close();
 	void set_color(uint32_t pixel);
 	void stipple_on();
 	void stipple_off();
-	void destruct();
 	LineRenderer* scalar_deleting_destructor(uint32_t flags);
 	uint32_t init(Surface* surface);
 	void configure();
@@ -104,19 +110,14 @@ struct MoviePlayer {
 	platform::movie::Playback* playback;
 	CIV3_FIELDS(vtable, window)
 
+	MoviePlayer();
+	virtual ~MoviePlayer();
 	civ3::MoviePlayer* scalar_deleting_destructor(uint32_t flags);
-	void destruct();
 	uint32_t play(const char* path, int32_t x, int32_t y, void* sound);
 	uint32_t frame();
 };
 
 } // namespace civ3
-
-namespace civ3::engine {
-
-civ3::Palette* palette_construct(civ3::Palette* p);
-
-} // namespace civ3::engine
 
 namespace civ3::engine {
 
@@ -138,14 +139,11 @@ uint32_t color_from_rgb(uint32_t red, uint32_t green, uint32_t blue);
 
 namespace civ3::engine {
 
-civ3::LineRenderer* opengl_construct(civ3::LineRenderer* line);
 
 } // namespace civ3::engine
 
 namespace civ3::engine {
 
-civ3::Surface* surface_construct(civ3::Surface* s);
-void surface_destruct(civ3::Surface* s);
 
 } // namespace civ3::engine
 

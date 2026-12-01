@@ -216,11 +216,9 @@ void civ3::ReplayScreen::add_date() {
 		self->events.lines = 0;
 	}
 	const int32_t turn = static_cast<ReplayTurn*>(self->turn)->turn;
-	Date date_storage;
-	Date* date = &date_storage;
-	date->set_turn(turn);
+	ZeroFilled<Date> date_storage(turn);
+	Date* date = date_storage.get();
 	game::date_format(temp_str().ptr(), date);
-	date->DataIO::destruct();
 }
 
 void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t remove) {
@@ -291,8 +289,8 @@ void civ3::ReplayScreen::list_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 	ReplayScreen* self = this;
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
-	Date date_storage;
-	Date* date = &date_storage;
+	ZeroFilled<Date> date_storage;
+	Date* date = date_storage.get();
 	civ3::temp_str()[0] = 0;
 	engine::tooltip_hide();
 	ListBox* events = &self->events;
@@ -399,6 +397,5 @@ void civ3::ReplayScreen::list_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 	events->window()->Window::scroll_v_to(self->rows - 2);
 	static_cast<::civ3::Window*>(events->window())->refresh();
 	param(0, civ3::temp_str().ptr());
-	date->DataIO::destruct();
 }
 

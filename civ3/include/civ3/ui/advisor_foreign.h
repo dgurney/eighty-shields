@@ -141,7 +141,7 @@ struct ForeignAdvisor : Advisor, ForeignRecord {
 	int32_t next_word_kind();
 	// 0x005356b0
 	int32_t first_spoken();
-	void destruct();
+	ForeignAdvisor();
 	// The screen made ready for a new game.
 	void reset_for_game();
 	// 0x00534cf0: sets the foreign advisor's line for compared leader `which` (-1 picks randomly) and topic `kind`.
@@ -150,6 +150,5 @@ struct ForeignAdvisor : Advisor, ForeignRecord {
 
 int32_t foreign_advisor_kind(uint32_t self);
 
-ForeignAdvisor* foreign_advisor_construct(ForeignAdvisor* a);
 
 } // namespace civ3::ui

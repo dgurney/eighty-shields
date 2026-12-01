@@ -155,18 +155,33 @@ mechanics decide:
 - **Class identity:** a class with a vtable names its original vtable in
   `class_vtable()` (`CIV3_VTABLE(name)`, `JGL_VTABLE(name)`), and
   `vtable()` returns it as a `Vtable`, which hashes as the original
-  vtable's address (`symbols.h`). The construct functions write an
-  object's fields and give it its class with a placement `new` of the
-  class, and the hand-written destructors (`destruct`) set the class back
-  the same way.
+  vtable's address (`symbols.h`). An object has its class from the start
+  of its constructor to the end of its destructor, at each level of its
+  bases as C++ sets it, so nothing reads or calls through a class an
+  object does not have (GCC's UBSan `vptr` check holds the sanitizer
+  builds to it).
 - **Slots with no function:** a pure virtual call ends the process
   (`vtable_purecall_trap`, `civ3/include/civ3/vtable_traps.h`), and so does
   a call of a slot whose function the port left out (`vtable_dropped_trap`).
   Where the original loads a slot before calls that change the object, a
   method chooses the function first and calls it later
   (`MapBase::capture_scenario_record`).
-- **Construction:** constructors write what the original's write and leave
-  the rest unwritten on the zeroed heap.
+- **Construction:** the original's constructors and destructors are the
+  classes' own. A constructor writes what the original's writes and leaves
+  the rest unwritten on the zeroed heap; bases and members are constructed
+  by C++ in the original's order (their declaration order) and destroyed in
+  reverse, so a destructor keeps only its own work. Root classes have
+  virtual destructors, and a deleting destructor (a vtable's slot 0) is
+  `this->~X()` and the free (`DataIO::delete_object`).
+- **Where objects live:** a heap object is made in its zeroed block with
+  `block ? new (block) X : nullptr`, a `new[]` with `crt::new_array` and
+  `crt::delete_array`, and an interface window the interface owns with
+  `make_owned_window` / `WindowSlot` (`civ3/include/civ3/engine/form.h`).
+  A frame local is a `ZeroFilled<X>` (`civ3/include/civ3/classes.h`),
+  made where the original constructs it and ended by its scope, or a block
+  where the original ends it early. A static is made with `new (&x) X` by
+  its initialiser and ended by `std::destroy_at` in its atexit callback;
+  a static array with `crt::construct_array` and `crt::destroy_array`.
 - **Floats:** `Float<T>` (`civ3/include/civ3/float.h`) keeps a NaN with the
   sign the original's x87 code stores, so records hold the original's bits
   on ARM64 too.

@@ -59,15 +59,12 @@ void civ3::engine::shade_tables_make(uint8_t** tables_out, const char* path) {
 	// The palette, the surface it is read with and the palette's RGB
 	// entries, where the original's frame has them, as their addresses are
 	// passed on; the calls go below them.
-
-	Palette palette_storage{};
-	Palette* palette = &palette_storage;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Palette> palette_storage;
+	Palette* palette = palette_storage.get();
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	uint8_t rgb_storage[3 * Palette::entries]{};
 	auto&& rgb = rgb_storage;
-	palette_construct(palette);
-	surface_construct(surface);
 	surface->Surface::read_pcx(path, palette, 0, Palette::entries, 0);
 	JglPalette* jgl_palette(palette->jgl_palette);
 	if (jgl_palette) jgl_palette->get_entries(rgb, 0, Palette::entries);
@@ -94,6 +91,4 @@ void civ3::engine::shade_tables_make(uint8_t** tables_out, const char* path) {
 		const int32_t from[3] = {colour.r * weight, colour.g * weight, colour.b * weight};
 		fill(base, static_cast<uint32_t>(t) << 15, (0x100 - weight) * 8, [&](int i) { return from[i]; });
 	}
-	surface_destruct(surface);
-	palette->destruct();
 }

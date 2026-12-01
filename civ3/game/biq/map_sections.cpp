@@ -8,7 +8,6 @@
 // original's frame or its argument's slot, and calls below them.
 
 #include "civ3/globals.h"
-#include "civ3/game/continents.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/map_slots.h"
 #include "version.h"
@@ -97,14 +96,13 @@ void civ3::Scenario::read_tiles(CrtFile* file) {
 // CONT: the map's landmasses cleared (but its largest_sea, which the clear
 // sets to -1, kept), then each record reset, read into a local
 // landmass and added to the map, and the map told that they are all there.
-// The local one is destroyed as its DataIO.
+// The local one is destroyed at the end.
 void civ3::Scenario::read_continents(CrtFile* file) {
 	uint32_t result_storage{};
 	// The local landmass, the tag and the count are in the frame, and the
 	// calls below them.
-
-	Continent local_storage;
-	Continent* local = &local_storage;
+	ZeroFilled<Continent> local_storage;
+	Continent* local = local_storage.get();
 	uint32_t count{};
 	read_header(file, result_storage, count);
 	Map* map = &the_map();
@@ -117,6 +115,5 @@ void civ3::Scenario::read_continents(CrtFile* file) {
 		map->add_continent(local);
 	}
 	map->finish_continents();
-	local->DataIO::destruct();
 }
 

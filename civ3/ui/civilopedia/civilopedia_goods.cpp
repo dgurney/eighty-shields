@@ -16,7 +16,7 @@
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/game/state.h"
 
 namespace civ3::ui {
@@ -49,53 +49,46 @@ Sprite* map_sprite(CivilopediaEntry* self) {
 
 } // namespace
 
-CivilopediaEntry* civilopedia_good_construct(CivilopediaEntry* self, int32_t record) {
-	new (self) CivilopediaGood;
+} // namespace civ3::ui
+
+civ3::CivilopediaGood::CivilopediaGood(int32_t index) {
+	CivilopediaGood* self = this;
+	using ui::civilopedia_page::resource;
 	self->allowed = nullptr;
 	self->allowed_count = 0;
-	self->kind = resource_kind(resource(record));
-	biq::Resource* r = resource(record);
+	self->kind = ui::civilopedia_page::resource_kind(resource(index));
+	biq::Resource* r = resource(index);
 	self->more_count = -1;
 	self->line_count = -1;
-	record_at(self) = r;
-	self->record = record;
+	self->record_at = r;
+	self->record = index;
 	self->lines = 0;
 	self->more_lines = 0;
 	self->name.assign(r->name.view());
 	self->name[0x3f] = 0;
-	self->key.assign(static_cast<biq::Resource*>(record_at(self))->civilopedia_entry.view());
+	self->key.assign(static_cast<biq::Resource*>(self->record_at)->civilopedia_entry.view());
 	self->key[0x3f] = 0;
-	return self;
 }
 
-} // namespace civ3::ui
+civ3::CivilopediaGood::~CivilopediaGood() { ui::civilopedia_page::free_entry(this); }
 
 civ3::CivilopediaEntry* civ3::CivilopediaGood::delete_entry(uint32_t flags) {
-	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	return ui::civilopedia_page::delete_entry<ui::civilopedia_good_destruct>(self, flags);
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
-
-namespace civ3::ui {
-
-void civilopedia_good_destruct(CivilopediaEntry* self) { destruct(self); }
-
-} // namespace civ3::ui
 
 void civ3::CivilopediaGood::draw_page() {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	civ3::FixedString<0x104> key_buffer{};
-	// The text reader and the second text's key, where the original's frame
-	// has them; the calls go below it.
+	// The second text's key, where the original's frame has it beside the
+	// text reader; the calls go below it.
 	constexpr uint32_t depth = 0x298;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
 	ui::civilopedia_page::Page page(depth);
 	biq::Resource* r = ui::civilopedia_page::resource(self->record);
 	ui::civilopedia_page::record_at(self) = r;
 	page.head(self, 0x80004163);
 	page.blue_links();
-	page.read_texts(self, reader, key);
+	page.read_texts(self, key);
 	if (ui::civilopedia_page::Page::describes(self)) {
 		page.paragraphs(self->more_lines, self->more_count);
 		return;

@@ -30,10 +30,10 @@ using civ3::Form;
 using civ3::Window;
 
 // A new object of the class, or none if its heap allocation fails.
-template <class Object, auto Construct>
+template <class Object>
 Object* make() {
-	Object* object = static_cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
-	return object ? Construct(object) : object;
+	void* const block = civ3::crt::operator_new(sizeof(Object));
+	return block ? new (block) Object : nullptr;
 }
 
 constexpr int32_t out_of_memory = 4, not_a_form = 3;
@@ -65,7 +65,7 @@ uint32_t civ3::Window::create_base(int32_t x, int32_t y, int32_t width, int32_t 
 	}
 	w->state |= Window::opened;
 	for (uint32_t i = 0; i < 4; ++i) {
-		Surface* surface = ::make<Surface, engine::surface_construct>();
+		Surface* surface = ::make<Surface>();
 		w->frame_surfaces[i] = surface;
 		if (!surface) return out_of_memory;
 	}
@@ -157,7 +157,7 @@ uint32_t civ3::Window::create_base(int32_t x, int32_t y, int32_t width, int32_t 
 	if (flags & 4) {
 		if (flags & 0x40) w->scroll_h = w->inherited_scroll_bar();
 		if (!w->scroll_h) {
-			ScrollBar* scroll = ::make<ScrollBar, ui::scroll_bar_construct>();
+			ScrollBar* scroll = ::make<ScrollBar>();
 			w->scroll_h = static_cast<Window*>(scroll);
 			if (!scroll) return out_of_memory;
 			const uint32_t span = (w->flags & 8) ? static_cast<uint32_t>(w->area_right) - static_cast<uint32_t>(w->area_left) - bar
@@ -169,7 +169,7 @@ uint32_t civ3::Window::create_base(int32_t x, int32_t y, int32_t width, int32_t 
 	if (w->flags & 8) {
 		if (w->flags & 0x40) w->scroll_v = w->inherited_scroll_bar();
 		if (!w->scroll_v) {
-			ScrollBar* scroll = ::make<ScrollBar, ui::scroll_bar_construct>();
+			ScrollBar* scroll = ::make<ScrollBar>();
 			w->scroll_v = static_cast<Window*>(scroll);
 			if (!scroll) return out_of_memory;
 			const uint32_t span = (w->flags & 4) ? static_cast<uint32_t>(w->area_bottom) - static_cast<uint32_t>(w->area_top) - bar
@@ -203,7 +203,7 @@ uint32_t civ3::Form::create(int32_t x, int32_t y, int32_t width, int32_t height,
 		for (uint32_t i = 0; i < 11; ++i)
 			form->frame_sprites[i] = civ3::engine::window_frame_defaults()[static_cast<int32_t>(from[i])];
 	}
-	if (flags & 0x40000000) form->background_surface = ::make<Surface, engine::surface_construct>();
+	if (flags & 0x40000000) form->background_surface = ::make<Surface>();
 	if (const uint32_t error = form->Window::create_base(x, y, width, height, title, flags, parent, refreshed, frame))
 		return error;
 	form->Form::measure_frame();

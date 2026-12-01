@@ -37,6 +37,9 @@ struct City {
 	CIV3_FIELDS(has_walls, has_palace, name, owner_type, buildings, culture, building_count, owner, size, x, y,
 	            city_level, border_level, use_auto_name)
 
+	City();
+	~City();
+
 	uint32_t reset();
 	uint32_t set_building_count(uint32_t n);
 
@@ -58,6 +61,7 @@ struct Colony {
 	static constexpr uint32_t tag = fourcc("CLNY");
 	CIV3_FIELDS(owner_type, owner, x, y, improvement)
 
+	Colony();
 	uint32_t reset();
 
 	int32_t read(CrtFile* file);
@@ -78,6 +82,7 @@ struct StartLocation {
 	static constexpr uint32_t tag = fourcc("SLOC");
 	CIV3_FIELDS(owner_type, owner, x, y)
 
+	StartLocation();
 	uint32_t reset();
 
 	int32_t read(CrtFile* file);
@@ -107,6 +112,7 @@ struct Unit {
 	// Reset's owner [what it stands for: not known].
 	static constexpr int32_t default_owner = 75;
 
+	Unit();
 	char* reset();
 
 	int32_t read(CrtFile* file);
@@ -114,14 +120,3 @@ struct Unit {
 };
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::City* biq_city_construct(civ3::biq::City* r);
-civ3::biq::Colony* biq_colony_construct(civ3::biq::Colony* r);
-civ3::biq::StartLocation* biq_start_location_construct(civ3::biq::StartLocation* r);
-civ3::biq::Unit* biq_unit_construct(civ3::biq::Unit* r);
-
-uint32_t biq_city_destruct(civ3::biq::City* r);
-
-} // namespace civ3::game

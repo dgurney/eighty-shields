@@ -48,16 +48,6 @@ int32_t swap(NameList* self, int32_t a, int32_t b) {
 
 } // namespace
 
-void* delete_arena_object(void* object, ArenaVirtualBase* base, uint32_t flags, bool may_be_null) {
-	Arena* arena = base->arena;
-	object_arena() = arena;
-	if ((flags & 1) && (object || !may_be_null)) {
-		if (!arena) crt::free(object);
-		object_arena() = nullptr;
-	}
-	return object;
-}
-
 } // namespace civ3::ui
 
 void civ3::NameList::clear_names() {
@@ -88,32 +78,12 @@ void civ3::NameList::remove_cursor() {
 
 namespace civ3::ui {
 
-NameList* name_list_construct(NameList* self) {
-	new (self) NameList;
-	self->base_arena() = object_arena();
-	object_arena() = nullptr;
-	self->first = 0;
-	self->cursor = 0;
-	self->count = 0;
-	self->index = 0;
-	self->arena = 0;
-	return self;
-}
 
 } // namespace civ3::ui
 
-void civ3::NameList::destruct() {
-	NameList* self = this;
-	self->clear();
-	self->index = 0;
-	self->clear(true);
-	self->index = 0;
-}
-
-void civ3::NameList::destruct_base() {
-	NameList* self = this;
-	self->destruct();
-	object_arena() = self->base_arena();
+civ3::NameList::~NameList() {
+	clear();
+	index = 0;
 }
 
 int32_t civ3::NameList::item_count() {
@@ -242,16 +212,27 @@ uint32_t civ3::PictureList::add(uint32_t id) {
 	return list_template::add(self, id);
 }
 
-void civ3::ArenaVirtualBase::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, false); }
+void civ3::ArenaVirtualBase::destroy(uint32_t flags) {
+	this->~ArenaVirtualBase();
+	delete_arena_object(this, flags, false);
+}
 
-void civ3::NameItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }
+void civ3::NameItem::destroy(uint32_t flags) {
+	this->~NameItem();
+	delete_arena_object(this, flags, true);
+}
 
-void civ3::PictureItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }
+void civ3::PictureItem::destroy(uint32_t flags) {
+	this->~PictureItem();
+	delete_arena_object(this, flags, true);
+}
 
-void civ3::PaletteListItem::destroy(uint32_t flags) { ui::delete_arena_object(this, this, flags, true); }
+void civ3::PaletteListItem::destroy(uint32_t flags) {
+	this->~PaletteListItem();
+	delete_arena_object(this, flags, true);
+}
 
 void civ3::NameList::destroy(uint32_t flags) {
-	NameList* self = this;
-	self->NameList::destruct();
-	ui::delete_arena_object(self, self, flags, true);
+	this->~NameList();
+	delete_arena_object(this, flags, true);
 }

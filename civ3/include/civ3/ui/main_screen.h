@@ -52,6 +52,12 @@ struct MapMessage {
 	uint32_t duration;                 // 0x16c, in milliseconds
 	CIV3_FIELDS(vtable, waiting, font, flags, back_color, color, x, y, index, lowered, on_screen, shown, rect, timer, text, shown_at, duration)
 
+	// Made (0x004ee490): its timer, not waiting, lowered or on the screen, no
+	// text, no font, its colours, flags and tile -1. Its destructor
+	// (0x004ee4d0) is its timer's.
+	MapMessage();
+	virtual ~MapMessage() = default;
+
 	// Its show above (x, y) of the script's text under `key`, waiting out its
 	// first second where `wait` asks (0x004d7810); its drawing on `surface`,
 	// shaded from the screen's surface `screen` (0x004d7d40); and its place on
@@ -87,6 +93,12 @@ inline constexpr uint32_t MenuUnitItem::size = sizeof(MenuUnitItem);
 // MenuUnitItem): its allocator, an empty class's byte, then its items'
 // first, their end and the end of its room.
 struct MenuUnitItems {
+	// Room for 0x400 empty items (0x004e8760); its destructor (0x004e86f0)
+	// frees the room.
+	MenuUnitItems();
+	~MenuUnitItems();
+	MenuUnitItems(const MenuUnitItems&) = delete;
+	MenuUnitItems& operator=(const MenuUnitItems&) = delete;
 	uint8_t allocator;                 // 0x00
 	MenuUnitItem* first;         // 0x04, or null without room
 	MenuUnitItem* last;          // 0x08
@@ -105,12 +117,12 @@ struct CurrentUnitHolder {
 	virtual void delete_with(uint32_t flags);
 	Unit* current_unit;          // the selected unit, or null
 	CIV3_FIELDS(vtable, current_unit)
-};
 
-namespace ui {
-// Its scalar deleting destructor, slot 0 of its vtable.
-CurrentUnitHolder* current_unit_holder_delete(CurrentUnitHolder* self, uint32_t flags);
-} // namespace ui
+	// Made without a unit, as the main screen's constructor inlines it; its
+	// destructor (0x004ee550) puts its vtable back and clears the unit.
+	CurrentUnitHolder() { current_unit = 0; }
+	virtual ~CurrentUnitHolder() { current_unit = 0; }
+};
 
 // The redraw list holds four-byte places in an MSVC 6 vector.
 struct MapRedrawList {
@@ -119,6 +131,14 @@ struct MapRedrawList {
 	Point16* last;
 	Point16* end;
 	CIV3_FIELDS(allocator, first, last, end)
+
+	// Empty, as the main screen's constructor inlines it: its allocator, an
+	// empty class's byte that nothing reads, 0 (the original copies a byte of
+	// its frame that nothing sets) and its pointers null.
+	MapRedrawList();
+	// The vector's destructor as the main screen's inlines it: its places
+	// destroyed (-1 words), its storage freed and its pointers null.
+	~MapRedrawList();
 };
 // Original MapRedrawList.first = 4.
 
@@ -442,7 +462,19 @@ struct MainGui : Form {
 	// panel with the screen player's row or a row of each player in the game,
 	// the turn's progress bar and the game's clock.
 	void draw_players_panel();
-	void destruct();
+
+	// (0x005587e0) Its constructor: its form; its advisors', menu's, map's
+	// and Civilopedia's buttons, the navigator's eight and the screens'
+	// seven; the navigator's map view; the notice window; the progress
+	// window; its sprites; its two timers; its 42 command buttons; its
+	// vtables; and its fields as a game finds them: no unit painted or
+	// pictured (-1), no notice (its advisor 6), open, its panel's mode 0,
+	// and its art's loaded paths empty.
+	MainGui();
+	// Its destructor (0x004edf50): its vtables, its command buttons reset
+	// (MainGui::reset_commands), its popup reset where it has one, then its
+	// members from the last.
+	~MainGui() override;
 };
 
 // The main screen's CNSL record (main_screen_cnsl_vtable), whose methods
@@ -1017,14 +1049,26 @@ struct MainScreen : Form, ConsoleRecord {
 	void disorder_report(City* city, uint8_t deferred);
 	void other_unit(Unit* u, uint8_t no_ask);
 	void name_unit(Unit* u, uint8_t leader);
-	void destruct();
+
+	// The main screen's constructor (0x004df0d0): its form, its CNSL record,
+	// the map's 50 messages, the unit holder (its vtable, no unit), two
+	// timers, the turn's window, the interface, the selectable units' list
+	// (empty), the turn's timer, the redraw list (empty) and the animator;
+	// then its vtables, no unit selected (MainScreen::select_unit), its fields
+	// set, the selectable units' nodes deleted (there are none) and the CNSL
+	// record's fourcc and block, its 0x4dbc to 0x4e98.
+	MainScreen();
+	// The main screen's destructor (0x004df360): its vtables; the redraw list
+	// erased, its points set to -1, the animator's end, its points destroyed
+	// again (none are left) and its storage freed; the turn's timer; the
+	// selectable units' nodes each deleted (their slot 0, with 1); then the
+	// interface, the turn's window, two timers, the unit holder's vtable and
+	// unit, the map's messages, the CNSL record and the form.
+	~MainScreen() override;
 };
 
 namespace ui {
 
-// A map message made (0x004ee490): its timer, not waiting, lowered or on the
-// screen, no text, no font, its colours, flags and tile -1.
-MapMessage* map_message_construct(MapMessage* self);
 // A map message's timer's callbacks, their word the message: the first
 // second's end (0x004ee500) and its time's restart (0x004ee4e0).
 uint32_t map_message_first_second(Word message);
@@ -1045,8 +1089,6 @@ void summary_open_foreign_advisor(int32_t closed);
 // the resource the player sees; else the label 0x548 [guess: unexplored];
 // with the debug bits' 4, the tile's place. Then it runs as a modal window.
 void open_tile_info(Form* self, int32_t sx, int32_t sy, int32_t player);
-
-MainGui* main_gui_construct(MainGui* gui);
 
 // The screen player's password changed (Ctrl+P), in a hotseat or email game.
 void player_change_password(Player* self);
@@ -1101,11 +1143,10 @@ void unused_game_popup_b_destroy();
 uint32_t unit_is_military_leader(Unit* u);
 void menu_unit_item_construct(MenuUnitItem* self, Unit* u);
 uint8_t menu_units_before(Unit* first, Unit* second);
-// The list's methods (civ3/ui/menu_unit_items.cpp): its constructor, which
-// makes room for 0x400 empty items (0x004e8760); its atexit destructor
-// (0x004e86f0); the erase of [from, to) (0x004edb80), which gives `from`;
-// and its resize to n items, new ones copies of `value` (0x004ed3b0).
-MenuUnitItems* menu_unit_items_construct(MenuUnitItems* self);
+// The list's methods (civ3/ui/menu_unit_items.cpp): its atexit destroyer,
+// its destructor on the global; the erase of [from, to) (0x004edb80), which
+// gives `from`; and its resize to n items, new ones copies of `value`
+// (0x004ed3b0).
 uint32_t menu_unit_items_destroy();
 
 } // namespace ui
@@ -1116,11 +1157,7 @@ class SavedFields;
 namespace civ3::ui {
 
 void console_fields(DataIO* io, const SavedFields& fields);
-MainScreen* main_screen_construct(MainScreen* self);
 
-void command_button_destruct(Button* button);
-void progress_window_destruct(Form* form);
-void map_message_destruct(MapMessage* message);
 void map_list_destroy_range(Point16* first, Point16* last);
 
 } // namespace civ3::ui

@@ -15,7 +15,9 @@
 #include "civ3/game/unit.h"
 #include "civ3/text.h"
 #include "civ3/exe_names.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/game/state.h"
 
 #include <cstring>
@@ -73,84 +75,15 @@ void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text
 	if (text) surface->Surface::draw_text_rect_with_font(font, text, rect, static_cast<int32_t>(text_length(text)));
 }
 
-MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
-	MilitaryAdvisor* screen = self;
-	civ3::engine::form_construct(screen->form());
-	civ3::engine::sprite_construct(&static_cast<Advisor*>(self)->sprite);
-	new (screen->form()) civ3::Advisor;
-	// Its tables: a blank row per unit type.
-	for (UnitRows* rows : {&screen->our_rows.value, &screen->shown_rows.value}) {
-		new (rows) UnitRows;
-		unit_rows_reset(rows);
-	}
-	civ3::ui::button_construct(&screen->close_button);
-	const auto construct_buttons = [&](auto& buttons) {
-		crt::eh_vector_constructor_iterator(buttons, Button::size, std::size(buttons), &civ3::ui::button_construct, &civ3::ui::button_destruct);
-	};
-	construct_buttons(screen->our_city_buttons);
-	construct_buttons(screen->shown_city_buttons);
-	construct_buttons(screen->our_type_buttons);
-	construct_buttons(screen->shown_type_buttons);
-	construct_buttons(screen->our_list_buttons);
-	construct_buttons(screen->shown_list_buttons);
-	civ3::ui::table_construct(&screen->hit_regions);
-	crt::eh_vector_constructor_iterator(&screen->sprites_before_navigation, Sprite::size, std::size(screen->sprites_before_navigation) + std::size(screen->navigation), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	for (uint32_t k = 0; k < std::size(screen->page_bars); ++k)
-		civ3::ui::scroll_bar_construct(&screen->page_bars[k]);
-	for (uint32_t k = 0; k < std::size(screen->row_bars); ++k)
-		crt::eh_vector_constructor_iterator(&screen->row_bars[k], uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[k]), &civ3::ui::scroll_bar_construct, &civ3::ui::scroll_bar_destruct);
-	for (uint32_t k = 0; k < std::size(screen->capture_bars); ++k)
-		civ3::ui::scroll_bar_construct(&screen->capture_bars[k]);
-	new (screen->form()) civ3::ui::MilitaryAdvisor;
-	screen->leader_count = 0;
-	screen->first_leader = nullptr;
-	// Both tables emptied and made anew.
-	for (UnitRows* rows : {&screen->our_rows.value, &screen->shown_rows.value}) unit_rows_reset(rows);
-	return self;
-}
-
-namespace {
-
-// A scroll bar's destructor inlined with both its buttons' called.
-void destruct_bar_calling(ScrollBar* bar) {
-	new (bar) civ3::ScrollBar;
-	bar->reset_bar();
-	destruct_button(&bar->last);
-	destruct_button(&bar->first);
-	bar->Form::destruct();
-}
-
-} // namespace
-
-// Its members' destructors, in the reverse of their construction, as the
-// original inlines them.
-void MilitaryAdvisor::destruct() {
-	MilitaryAdvisor* self = this;
-	MilitaryAdvisor* screen = self;
-	new (screen->form()) civ3::ui::MilitaryAdvisor;
-	destruct_scroll_bar(&screen->capture_bars[3]);
-	destruct_scroll_bar(&screen->capture_bars[2]);
-	destruct_bar_calling(&screen->capture_bars[1]);
-	destruct_bar_calling(&screen->capture_bars[0]);
-	for (ScrollBar* bars : {screen->row_bars[1], screen->row_bars[0]})
-		crt::eh_vector_destructor_iterator(bars, uint32_t{sizeof(ScrollBar)}, std::size(screen->row_bars[0]), &civ3::ui::scroll_bar_destruct);
-	for (int k = 3; k >= 0; --k) destruct_bar_calling(&screen->page_bars[k]);
-	crt::eh_vector_destructor_iterator(&screen->sprites_before_navigation, Sprite::size, std::size(screen->sprites_before_navigation) + std::size(screen->navigation), &civ3::engine::sprite_destruct);
-	destruct_table(&screen->hit_regions);
-	const auto destruct_buttons = [&](auto& buttons) {
-		crt::eh_vector_destructor_iterator(buttons, Button::size, std::size(buttons), &civ3::ui::button_destruct);
-	};
-	destruct_buttons(screen->shown_list_buttons);
-	destruct_buttons(screen->our_list_buttons);
-	destruct_buttons(screen->shown_type_buttons);
-	destruct_buttons(screen->our_type_buttons);
-	destruct_buttons(screen->shown_city_buttons);
-	destruct_buttons(screen->our_city_buttons);
-	button_destruct(&screen->close_button);
-	std::destroy_at(&screen->shown_rows.value);
-	std::destroy_at(&screen->our_rows.value);
-	destruct_sprite(&static_cast<Advisor*>(self)->sprite);
-	screen->form()->Form::destruct();
+// Its advisor's base, its two tables (a blank row per unit type), its
+// buttons, its regions, its sprites and its scroll bars; then no leaders,
+// and both tables emptied and made anew. Its destructor is its members',
+// in the reverse of their construction.
+MilitaryAdvisor::MilitaryAdvisor() {
+	for (UnitRows* rows : {&our_rows, &shown_rows}) unit_rows_reset(rows);
+	leader_count = 0;
+	first_leader = nullptr;
+	for (UnitRows* rows : {&our_rows, &shown_rows}) unit_rows_reset(rows);
 }
 
 int32_t MilitaryAdvisor::kind() { return 2; }
@@ -160,7 +93,7 @@ uint32_t MilitaryAdvisor::frame_extent() { return closing != 0; }
 void MilitaryAdvisor::delete_instance(uint32_t a0) {
 	MilitaryAdvisor* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	this->~MilitaryAdvisor();
 	if (flags & 1) crt::operator_delete(self);
 }
 

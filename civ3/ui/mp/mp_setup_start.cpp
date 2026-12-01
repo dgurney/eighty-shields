@@ -328,15 +328,11 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	if (screen->from_save) start_saved_game();
 	else start_new_game(host_count);
 
-	// The wait for the other machines, under the popup that says so.
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
+	// The wait for the other machines, under the popup that says so, which
+	// the original constructs inline in its frame.
 	civ3::the_mp_object().unknown_1c = 0;
-	civ3::ui::popup_construct(static_cast<civ3::Popup*>(popup));
-	civ3::engine::form_construct(&popup->head);
-	Form* form = static_cast<Popup*>(popup);
-	new (form) civ3::MpWaitingPopup;
-	popup->with_advisor = 0;
+	ZeroFilled<MpWaitingPopup> popup_storage;
+	MpWaitingPopup* popup = popup_storage.get();
 	popup->set_script_text(script_path().ptr(), ::source_literals::str_waiting_for_session.ptr(), -1, 0, 0, 0);
 	static_cast<Popup*>(popup)->flags = 0x16040;
 	static_cast<Popup*>(popup)->show(0, 0);
@@ -402,9 +398,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	input_timer().set(&input_tick, 1, 0x42, 0x42);
 	civ3::the_animator().collect_units();
 	static_cast<civ3::Popup*>(popup)->reset_popup();
-	const uint32_t result = civ3::quit_game() == 0;
-	popup->GamePopup::destruct();
-	return result;
+	return civ3::quit_game() == 0;
 }
 
 void mp_start_players() {
@@ -689,19 +683,14 @@ void mp_start_players() {
 	platform::input::set_cursor(old_cursor);
 }
 
-void mp_waiting_popup_destruct(GamePopup* self) {
-	// Its frame: the handler's record and five registers.
-	self->GamePopup::destruct();
-}
-
-GamePopup* mp_waiting_popup_delete(GamePopup* self, int32_t flags) {
-	mp_waiting_popup_destruct(self);
+MpWaitingPopup* mp_waiting_popup_delete(MpWaitingPopup* self, int32_t flags) {
+	self->~MpWaitingPopup();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-GamePopup* mp_waiting_popup_surface_delete(Surface* surface, int32_t flags) {
-	return mp_waiting_popup_delete(static_cast<GamePopup*>(Form::from_surface(surface)), flags);
+MpWaitingPopup* mp_waiting_popup_surface_delete(Surface* surface, int32_t flags) {
+	return mp_waiting_popup_delete(static_cast<MpWaitingPopup*>(Form::from_surface(surface)), flags);
 }
 
 } // namespace civ3::ui

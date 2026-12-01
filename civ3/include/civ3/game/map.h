@@ -5,7 +5,7 @@
 // (civ3/game/tile.h).
 #pragma once
 
-#include "civ3/engine/map_renderer_storage.h"
+#include "civ3/engine/map_renderer.h"
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
@@ -38,6 +38,8 @@ struct Tile;
 struct TileBase {
 	// Its vtable: Tile's, or TileBase's while the base's constructor runs
 	TileBase();
+	// The base's destructor (0x005e9890) does nothing but restore its vtable.
+	virtual ~TileBase();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	uint8_t rivers;                    // 0x04, a bit per river edge [guess]; 0 for none
@@ -239,7 +241,7 @@ struct TileBase {
 	virtual void remove_river();
 	// The base's fields, the version and the terrain.
 	virtual void reset(int32_t);
-	virtual Tile* scalar_deleting_destructor(uint32_t);
+	virtual TileBase* scalar_deleting_destructor(uint32_t);
 	virtual void set_barbarian_tribe(int16_t);
 	virtual void set_building(int16_t);
 	// A city or building that is not -1 sets unknown_24 to 0 too.
@@ -279,8 +281,6 @@ struct TileBase {
 	int16_t landmass_of() { return get_landmass(); }
 	int32_t terrain_of() { return terrain_type(); }
 	uint32_t overlays_seen_by(uint32_t player) { return get_overlays(player); }
-
-	void destruct();
 };
 
 // Its TILE record is its second base, after the base: four records, 0x04
@@ -349,9 +349,9 @@ struct Tile : TileBase, TileIO {
 	// Adds and removes an improvement through the flag methods.
 	void add_improvement(uint32_t which);
 	void remove_improvement(uint32_t which);
-	// The destructor: its effect released, the DataIO's destructor, then the
-	// base's.
-	void destruct();
+	// The destructor: its effect released, then its bases' (the DataIO's,
+	// then the base's).
+	~Tile() override;
 	// The tile's methods outside the vtable that the road methods and the path
 	// search call.
 	// get_city is not -1.
@@ -424,6 +424,7 @@ struct Continent : DataIO, IdItem {
 	void delete_with(uint32_t flags) override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t record_size() override;
+	void vector_delete(uint32_t flags);
 	// The list-item base: 0x1c
 	Vtable item_vtable() const { return item_class(); }
 	int32_t is_land;                   // 0x20, 1 for land, 0 for water: its reset's argument is whether it is water
@@ -530,6 +531,12 @@ struct MapBase {
 
 	// Its vtable: the map's (0x00670120) but while its base is built or destroyed
 	MapBase();
+	// Its resource counts and tiles freed: from here the map is its base,
+	// whose methods its calls reach.
+	virtual ~MapBase();
+	// The map the tiles' methods ask (globals::tile_map, 0x005ea600), which
+	// its constructor sets. It gives the map back.
+	MapBase* set_tile_map();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	WorldCharacteristics world; // 0x004, the WCHR record
@@ -705,10 +712,10 @@ struct Map : MapBase, WorldRecord {
 	LandmassList landmasses;    // 0x218
 	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
 	uint8_t pad5[0x234 - 0x232];
-	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
-	// past the fields above, the global map_renderer of the scenario's
-	// map.
-	MapRendererStorage renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
+	// Its renderer (civ3/include/civ3/engine/map_renderer.h), a member in
+	// place past the fields above, the global map_renderer of the scenario's
+	// map; made last and ended first of its members.
+	MapRenderer renderer;       // 0x234
 	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
 	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
 	            world_record, unknown_210, continents, landmasses, stored_continent_count, renderer)
@@ -769,7 +776,6 @@ struct Map : MapBase, WorldRecord {
 
 	// Recomputes the 25-tile line-of-sight mask around (x, y).
 	void refresh_tile(int32_t x, int32_t y);
-	void destruct();
 	Map* scalar_deleting_destructor(uint32_t flags);
 	// Tile yields for player/city; assume_improved counts missing irrigation, mine, or road.
 	int32_t food_yield_at(int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
@@ -779,11 +785,8 @@ struct Map : MapBase, WorldRecord {
 	Tile* tile_xy_forward(int32_t x, int32_t y);
 	// 0x005d1840
 	void set_up_scenario(int32_t player_count, int32_t* player_civs);
-	void base_destruct();
-	Map* base_scalar_deleting_destructor(uint32_t flags);
 	// 0x005d1980
 	void place_scenario_start_locations(int32_t player_count, int32_t* player_civs);
-	void base_free();
 	// 0x005d1ea0
 	void place_scenario_things();
 	int32_t resource_count(int32_t resource);
@@ -809,9 +812,6 @@ struct Map : MapBase, WorldRecord {
 	bool territory_near(int32_t x, int32_t y, int32_t player);
 	// 0x005d2cc0
 	void place_scenario_units();
-	// The map the tiles' methods ask (globals::tile_map, 0x005ea600). It gives
-	// the map back.
-	Map* set_tile_map();
 	int32_t colony_block_at(int32_t x, int32_t y, int32_t player, uint32_t colonies);
 	// 0x005d2e40
 	void place_scenario_unit(int32_t player, biq::Unit* record);

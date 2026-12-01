@@ -160,33 +160,11 @@ void each_city(int32_t player, int32_t scope, int32_t landmass, Change change) {
 
 } // namespace
 
-Governor* governor_construct(Governor* self) {
-	engine::form_construct(self);
-	check_box_construct(&self->defaults_box, 1u);
-	engine::sprite_construct(&self->sprite_c08);
-	crt::eh_vector_constructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, &governor_picker_construct, &picker_destruct_thunk);
-	crt::eh_vector_constructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, &governor_picker_construct, &picker_destruct_thunk);
-	new (self) civ3::Governor;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::Governor::destruct() {
-	Governor* self = this;
-	new (self) civ3::Governor;
-	crt::eh_vector_destructor_iterator(&self->production_pickers[0], GovernorPicker::size, 2 * Governor::production_rows, &ui::picker_destruct_thunk);
-	crt::eh_vector_destructor_iterator(&self->general_pickers[0], GovernorPicker::size, 2 * Governor::general_rows, &ui::picker_destruct_thunk);
-	// The sprite's and the check box's destructors, inlined: the sprite's
-	// vtable and its release, then the box's form's part, its list's part
-	// and its form.
-	self->sprite_c08.release();
-	CheckBox* box = &self->defaults_box;
-	ui::check_box_destruct(box->fixed_form());
-	ui::list_part_destruct(box->fixed_part());
-	box->fixed_form()->Form::destruct();
-	self->Form::destruct();
-}
+// Its constructor and destructor are its members': its form, its check box
+// of the defaults, its sprite (which nothing draws) and its two arrays of
+// pickers.
 
 void civ3::Governor::close_picker() {
 	Governor* self = this;
@@ -200,16 +178,7 @@ void civ3::Governor::close_picker() {
 	self->open_picker = -1;
 }
 
-namespace civ3::ui {
-
-GovernorPicker* governor_picker_construct(GovernorPicker* self) {
-	civ3::ui::picker_construct(static_cast<civ3::Picker*>(self));
-	new (self) GovernorPicker;
-	self->id = 0;
-	return self;
-}
-
-} // namespace civ3::ui
+civ3::GovernorPicker::GovernorPicker() { id = 0; }
 
 void civ3::Governor::open_dialog() {
 	Governor* self = this;
@@ -222,13 +191,12 @@ void civ3::Governor::open_dialog() {
 void civ3::Governor::setup() {
 	Governor* self = this;
 	// The text reader and the surface the background is read into, where
-	// the original's frame has them; the calls go below them.
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
-	engine::text_reader_construct(reader);
+	// the original's frame has them; the calls go below them. The surface is
+	// made first and ends last.
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	self->open_picker = -1;
 	// The background, read and let go at once: nothing draws it.
 	char* const background = the_scenario().resolve(::source_literals::str_governor_background.ptr(), true);
@@ -311,8 +279,6 @@ void civ3::Governor::setup() {
 	box->base()->attach_to(self, 0x1e, 0x23a, 0x1000120);
 	static_cast<::civ3::Window*>(box->window())->open(0);
 	static_cast<::civ3::Window*>(box->window())->refresh();
-	reader->base_destruct();
-	engine::surface_destruct(surface);
 }
 
 void civ3::Governor::read_city() {
@@ -577,7 +543,7 @@ void civ3::GovernorPicker::choice_changed() {
 void civ3::Governor::delete_instance(uint32_t a0) {
 	Governor* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->Governor::~Governor();
 	if (flags & 1) crt::operator_delete(self);
 }
 // The same from its surface's vtable (0x0066ce78, slot 0xc).
@@ -588,17 +554,10 @@ void civ3::Governor::delete_owned(uint32_t a0) {
 // The static constructor of the global `governor` (in the C runtime's table
 // of initialisers), and its destructor registered.
 uint32_t civ3::ui::governor_static_initialize() {
-	civ3::ui::governor_construct(&civ3::the_governor());
+	new (&civ3::the_governor()) Governor;
 	return platform::lifetime::on_exit(&civ3::ui::governor_static_destroy);
 }
 // That destructor, which exit calls.
 void civ3::ui::governor_static_destroy() {
-	civ3::the_governor().destruct();
-	return;
-}
-// The picker's destructor as the arrays of pickers of the governor and of
-// two other dialogs give it to the array iterators (0x0053abd0, a jump to
-// it).
-uint32_t civ3::ui::picker_destruct_thunk(Picker* p) {
-	return p->destruct();
+	std::destroy_at(&civ3::the_governor());
 }

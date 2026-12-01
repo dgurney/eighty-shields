@@ -88,7 +88,8 @@ struct TextField : Form {
 	civ3::Word set_limit(uint32_t limit);
 	uint32_t clear_field();
 	uint32_t focus_next();
-	uint32_t destruct();
+	TextField();
+	~TextField();
 	uint32_t redraw_2(uint32_t unused_arg_0, uint32_t unused_arg_1);
 	uint32_t create(uint32_t x, uint32_t y, int32_t width, uint32_t height, civ3::Window* parent, uint32_t tab_out);
 	bool focused();
@@ -115,7 +116,7 @@ Window* control_list_current(ControlList* self);
 
 // Whether `control` is in the list, the cursor on it
 // (past the end without it).
-int32_t control_list_has(ControlList* self, TextField* control);
+int32_t control_list_has(ControlList* self, Window* control);
 
 // The surface's markup: whether its text is read with
 // it.

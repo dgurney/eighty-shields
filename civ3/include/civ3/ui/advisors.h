@@ -20,6 +20,7 @@ namespace civ3 {
 // hand-written functions read it: each advisor's word (0x108, 0x100 bytes
 // each) and how many times each has spoken (0x708) [guess].
 struct AdvisorWords {
+	virtual ~AdvisorWords() = default;
 	static constexpr bool partial = true;
 
 	virtual Vtable class_vtable() const;

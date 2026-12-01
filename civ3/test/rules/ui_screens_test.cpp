@@ -28,7 +28,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"

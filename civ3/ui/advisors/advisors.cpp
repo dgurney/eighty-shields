@@ -142,10 +142,6 @@ void read_section(TextReader* reader, const char* name, civ3::FixedString<0x104>
 		copy_line(lines[k].ptr(), reader->read_line(), 0x104);
 }
 
-void destruct_reader(TextReader* reader) {
-	reader->base_destruct();
-}
-
 // A button shown (its slot 4, with 0) or hidden (8).
 // The control is a button, a check box's form or a scroll bar: a window at
 // its start.
@@ -168,19 +164,12 @@ void read_picture(Surface* surface, const char* name, uint32_t mode) {
 // A sprite made in a block of the heap, or none.
 Sprite* new_sprite() {
 	void* const block = crt::operator_new(Sprite::size);
-	return block ? civ3::engine::sprite_construct(static_cast<Sprite*>(block)) : nullptr;
+	return block ? new (block) Sprite : nullptr;
 }
 
-// An array of three sprites in a block of the heap (its count before it),
-// or none.
-Sprite* new_sprites() {
-	void* const block = crt::operator_new(3 * Sprite::size + civ3::SpriteArray::header_size);
-	if (!block) return nullptr;
-	(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(3);
-	Sprite* sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(civ3::SpriteArray::header_size)));
-	crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	return sprites;
-}
+// An array of three sprites in a block of the heap (new[], its count before
+// it), or none.
+Sprite* new_sprites() { return crt::new_array<Sprite>(3); }
 
 } // namespace
 } // namespace civ3::ui
@@ -638,9 +627,8 @@ uint8_t civ3::TradeAdvisor::show_self() {
 	// The text reader, where the original's frame has it; the calls go
 	// below it.
 	TradeAdvisor* screen = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	reader->init(0x104);
 	ui::read_section(reader, ::source_literals::str_trade_advisor.ptr(), screen->labels);
 	ui::read_section(reader, ::source_literals::str_trade_advisor_buttons.ptr(), screen->button_text);
@@ -648,7 +636,7 @@ uint8_t civ3::TradeAdvisor::show_self() {
 	self->kind();
 	screen->close.open(0);
 	const bool shown = screen->busy == 0;
-	ui::destruct_reader(reader);
+	// Then the reader's destructor.
 	return shown;
 }
 
@@ -664,9 +652,8 @@ uint8_t civ3::ScienceAdvisor::show_self() {
 	// The text reader, where the original's frame has it; the calls go
 	// below it.
 	ScienceAdvisor* screen = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	reader->init(0x104);
 	ui::read_section(reader, ::source_literals::str_soren_advisor.ptr(), screen->player_texts);
 	ui::read_section(reader, ::source_literals::str_soren_advisor_buttons.ptr(), screen->arrow_texts);
@@ -687,7 +674,7 @@ uint8_t civ3::ScienceAdvisor::show_self() {
 	}
 	ui::show_button(screen->back_arrow(), first != 0);
 	ui::show_button(screen->next_arrow(), first + 8 < count);
-	ui::destruct_reader(reader);
+	// Then the reader's destructor.
 	return true;
 }
 
@@ -707,12 +694,10 @@ uint8_t CultureAdvisor::show_self() {
 	// has them; the calls go below it.
 
 	CultureAdvisor* screen = static_cast<CultureAdvisor*>(self);
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	static_cast<civ3::MapView*>(screen->map)->redraw_tiles(0);
 	static_cast<civ3::MapView*>(screen->map)->update();
 	announce(self, 0x15);
@@ -746,8 +731,7 @@ uint8_t CultureAdvisor::show_self() {
 	show_button(&screen->close_button, true);
 	show_button(city_view, !civ3::the_scenario().game_setup.unknown_1a72);
 	const bool shown = screen->keeps_art == 0;
-	destruct_reader(reader);
-	civ3::engine::surface_destruct(surface);
+	// Then the reader's destructor and the surface's.
 	return shown;
 }
 
@@ -764,12 +748,10 @@ uint8_t DomesticAdvisor::show_self() {
 	// has them; the calls go below it.
 
 	DomesticAdvisor* screen = static_cast<DomesticAdvisor*>(self);
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	announce(self, 0x15);
 	self->kind();
 	// Its labels and art, unless it has them (0x7c04): the plus's and the
@@ -799,8 +781,7 @@ uint8_t DomesticAdvisor::show_self() {
 	for (const uint32_t index : {0u, 2u, 1u, 3u, 4u})
 		show_button(&(index < 4 ? screen->arrows[index] : screen->close_button), true);
 	const bool shown = screen->keeps_art == 0;
-	destruct_reader(reader);
-	civ3::engine::surface_destruct(surface);
+	// Then the reader's destructor and the surface's.
 	return shown;
 }
 
@@ -818,12 +799,10 @@ uint8_t MilitaryAdvisor::show_self() {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 	MilitaryAdvisor* military = static_cast<MilitaryAdvisor*>(self);
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	// The navigation's three arrows.
 	read_picture(surface, ::source_literals::str_art_military_nav.ptr(), 2);
 	for (uint32_t k = 0; k < 3; ++k)
@@ -863,10 +842,9 @@ uint8_t MilitaryAdvisor::show_self() {
 	military->first_leader = nullptr;
 	// Its two tables of the unit types, emptied and made a row per type
 	// anew.
-	for (UnitRows* rows : {&military->our_rows.value, &military->shown_rows.value}) civ3::ui::unit_rows_reset(rows);
+	for (UnitRows* rows : {&military->our_rows, &military->shown_rows}) civ3::ui::unit_rows_reset(rows);
 	const bool result = military->closing == 0;
-	destruct_reader(reader);
-	civ3::engine::surface_destruct(surface);
+	// Then the reader's destructor and the surface's.
 	return result;
 }
 
@@ -887,12 +865,10 @@ uint8_t ForeignAdvisor::show_self() {
 	// has them; the calls go below it.
 
 	ForeignAdvisor* screen = static_cast<ForeignAdvisor*>(self);
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	// Its labels and art, unless it has them (0x37f0): the leader's
 	// highlight, twice (0x35f4, 0x35f8), from one picture read anew.
 	if (!screen->in_diplomacy) {
@@ -1015,8 +991,7 @@ uint8_t ForeignAdvisor::show_self() {
 	arrange();
 	static_cast<Window*>(self)->refresh();
 	const bool result = screen->in_diplomacy == 0;
-	destruct_reader(reader);
-	civ3::engine::surface_destruct(surface);
+	// Then the reader's destructor and the surface's.
 	return result;
 }
 

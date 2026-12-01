@@ -27,22 +27,19 @@ void color(LineRenderer* line) {
 } // namespace
 
 // 0x0062b110
-civ3::LineRenderer* civ3::engine::opengl_construct(civ3::LineRenderer* line) {
-	new (line) civ3::LineRenderer;
+civ3::LineRenderer::LineRenderer() {
+	LineRenderer* line = this;
 	// The original sets this on Windows 2000 and later (GetVersionExA's
 	// major version 5 or more), which the game is taken to run on.
 	line->nt_dib_order = 1;
 	line->context = 0;
 	line->mode = 3;
 	for (uint32_t i = 0; i < 4; ++i) line->rgba[i] = 1.0f;
-	return line;
 }
-// The destructor, which only restores the class's vtable.
-void civ3::LineRenderer::destruct() {}
-// 0x0062b170
+// 0x0062b170, whose destructor only restores the class's vtable.
 LineRenderer* civ3::LineRenderer::scalar_deleting_destructor(uint32_t flags) {
 	LineRenderer* line = this;
-	line->destruct();
+	std::destroy_at(line);
 	if (flags & 1) civ3::crt::operator_delete(line);
 	return line;
 }

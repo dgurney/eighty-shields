@@ -11,37 +11,19 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
 
-namespace civ3::ui {
-
-namespace {
-
-} // namespace
-
-TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_derived) {
-	// Where it is the most derived class: its class, through which its
-	// virtual bases are found, its virtual bases, then its class again over
-	// them. A derived class's constructor makes them and its own.
-	if (most_derived) {
-		new (self) TaggedListBox;
-		civ3::engine::form_construct(self->fixed_form());
-		list_part_construct(self->fixed_part());
-		new (self) TaggedListBox;
-	}
-	list_box_construct(self->box(), 0);
-	self->parent = nullptr;
-	self->values = nullptr;
-	self->count = 0;
-	self->capacity = 0;
-	return self;
+// Its constructor (0x00423500): its virtual bases (its form and its list
+// part) where it is the most derived class, the list box's own fields, its
+// vtables, and no rows' values or parent.
+civ3::TaggedListBox::TaggedListBox() {
+	parent = nullptr;
+	values = nullptr;
+	count = 0;
+	capacity = 0;
 }
 
-void tagged_list_box_destruct(Form* form) {
-	TaggedListBox* self = TaggedListBox::from_form(form);
-	self->clear_values();
-	civ3::ui::list_box_destruct(self->box()->window());
-}
-
-} // namespace civ3::ui
+// Its destructor (0x004235e0), entered at its form: its vtables put back,
+// its rows' values freed, then the list box's destructor.
+civ3::TaggedListBox::~TaggedListBox() { clear_values(); }
 
 void civ3::TaggedListBox::clear_values() {
 	TaggedListBox* self = this;
@@ -82,9 +64,7 @@ using civ3::Form;
 // part and its form, and freed where `flags` has 1. Its `this`.
 civ3::TaggedListBox* delete_from(Form* form, uint32_t flags) {
 	civ3::TaggedListBox* self = civ3::TaggedListBox::from_form(form);
-	civ3::ui::tagged_list_box_destruct(form);
-	civ3::ui::list_part_destruct(self->fixed_part());
-	form->Form::destruct();
+	self->~TaggedListBox();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }

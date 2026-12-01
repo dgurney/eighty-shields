@@ -44,8 +44,6 @@ Sprite* sprite_global_construct();
 uint32_t sprite_global_register();
 void sprite_global_destruct();
 
-PaletteList* palette_list_construct(PaletteList* list);
-
 } // namespace civ3::engine
 
 namespace civ3::engine {
@@ -79,8 +77,5 @@ void text_sprite_second_destroy();
 
 namespace civ3::engine {
 
-civ3::Sprite* sprite_construct(civ3::Sprite* s);
-void sprite_destruct(civ3::Sprite* s);
-civ3::FlcPlayer* flc_player_construct(civ3::FlcPlayer* p);
 
 } // namespace civ3::engine

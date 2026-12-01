@@ -19,7 +19,18 @@ struct ArenaVirtualBase {
 	virtual void destroy(uint32_t flags);
 	Arena* arena;
 	CIV3_FIELDS(vtable, arena)
+
+	// The arena of the object being made (object_arena, then cleared), and
+	// at the end that arena made the one being deleted.
+	ArenaVirtualBase();
+	virtual ~ArenaVirtualBase();
 };
+
+// The scalar deleting destructors' last part, once the object's destructor
+// has run: the block, `object`, freed for bit 0 of `flags` where it is the
+// heap's, that is where the arena its virtual base's destructor left in
+// object_arena is none.
+void* delete_arena_object(void* object, uint32_t flags, bool may_be_null);
 
 // A node, in a circle through `next` and `prev`. Every list's nodes share
 // one vtable (name_node_vtable).
@@ -50,6 +61,13 @@ template <class Item> struct ArenaList : virtual ArenaVirtualBase {
 	int32_t index; // the cursor's
 	Arena* arena;  // that the nodes and items are made in, or null
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena)
+
+	ArenaList() : first(nullptr), cursor(nullptr), count(0), index(0), arena(nullptr) {}
+	// The template's clear, which frees no item.
+	~ArenaList() {
+		clear(true);
+		index = 0;
+	}
 
 	// The arena of its virtual base, which nodes and items are made in when
 	// the list has none of its own.

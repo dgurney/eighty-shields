@@ -40,7 +40,9 @@ CIV3_STRING(str_histograph_win5, "art\\histograph-win5_final.pcx");
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/scroll_bar.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/ui/state.h"
 #include "civ3/ui/victory_status_text.h"
 #include "civ3/game/state.h"
@@ -134,20 +136,10 @@ void civ3::VictoryStatus::reset_status() {
 	self->game_over = 0;
 }
 
-void civ3::VictoryStatus::destruct() {
-	VictoryStatus* self = this;
-	crt::eh_vector_destructor_iterator(&self->pickers[0], uint32_t{sizeof(VictoryStatusPicker)}, 2, &ui::picker_destruct_thunk);
-	ui::button_destruct(&self->close_button);
-	ui::destruct_scroll_bar(&self->scroll_bar);
-	ui::destruct_sprite(&self->histograph_art);
-	ui::destruct_sprite(&self->status_art);
-	self->Form::destruct();
-}
-
 void civ3::VictoryStatus::delete_instance(uint32_t a0) {
 	VictoryStatus* self = this;
 	uint8_t flags = static_cast<uint8_t>(a0);
-	destruct();
+	self->~VictoryStatus();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -265,21 +257,17 @@ void civ3::VictoryStatus::set_up(bool small) {
 	// The surface the backgrounds are read into and its rectangle, in the
 	// original's frame (their addresses go to the callees); the calls below.
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	engine::surface_construct(surface);
 	self->turn_scores = 0;
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = sw;
 	rect->bottom = sh;
-	if (self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr) != 0) {
-		engine::surface_destruct(surface);
-		return;
-	}
+	if (self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr) != 0) return;
 	const auto load = [&](const char* name, Sprite* into) {
 		surface->Surface::init(static_cast<uint32_t>(the_scenario().screen_width), static_cast<uint32_t>(the_scenario().screen_height), 0, 1, 0, 0);
 		char* const path = the_scenario().resolve(name, true);
@@ -382,7 +370,6 @@ void civ3::VictoryStatus::set_up(bool small) {
 	} else {
 		victory_status_scrolls() = 0;
 	}
-	engine::surface_destruct(surface);
 }
 
 void civ3::VictoryStatus::show() {

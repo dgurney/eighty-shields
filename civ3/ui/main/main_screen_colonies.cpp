@@ -10,7 +10,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_slots.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/id_list.h"

@@ -245,7 +245,6 @@ void civ3::City::catch_plague() {
 		Date* d = &d_storage;
 		d->set_turn(turn);
 		plague->year = d->year == 0 ? 1 : d->year;
-		d->DataIO::destruct();
 	}
 	plague->infected = 1;
 	plague->losses = plague->losses + 1;
@@ -340,7 +339,6 @@ void plague() {
 			setup->plague_earliest_start = spread() + year_of(now->year) + grace;
 		}
 	}
-	now->DataIO::destruct();
 }
 
 // Every fifth turn, a luxury or strategic resource on a tile that its owner
@@ -464,7 +462,7 @@ void climate() {
 		const int32_t turn = game->turn;
 		now->set_turn(turn);
 		Date* last = &game->date;
-		if (last->unit != now->unit) civ3::date::construct(last);
+		if (last->unit != now->unit) last->reset_to_start();
 		int32_t years = year_of(now->year) - year_of(last->year);
 		if (years > 1) {
 			if (years > most_years) years = most_years;
@@ -555,7 +553,6 @@ void climate() {
 			last->year = now->year;
 			last->unknown_6c = now->unknown_6c;
 		}
-		now->DataIO::destruct();
 	}
 	int32_t pollution = 0;
 	each_city([&](City* city) { pollution = pollution + city->total_pollution(); });

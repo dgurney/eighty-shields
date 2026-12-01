@@ -227,9 +227,8 @@ City* civ3::Player::create_city(int32_t x, int32_t y, int32_t race, int32_t id, 
 
 	// At an id the original inlines the city's constructor.
 	City* city = static_cast<City*>(cities->insert(id, [&]() -> void* {
-		City* mem(static_cast<City*>(crt::operator_new(city_size)));
-		if (!mem) return nullptr;
-		return civ3::game::city_construct(mem);
+		void* const mem = crt::operator_new(city_size);
+		return mem ? new (mem) City : nullptr;
 	}));
 	if (!city) return city;
 	// Until its set-up the city is no player's: the corruption of the city

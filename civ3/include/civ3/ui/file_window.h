@@ -34,12 +34,8 @@ struct FileWindow : Form {
 	char* save();
 	char* load();
 	// The Save and Load dialogs' window (save_file_dialog, load_game_dialog):
-	// made with a caption label's text, and the destructor each inlines where
-	// it ends, as the load's cancel, the save and the load end it.
+	// made with a caption label's text.
 	void create_titled(uint32_t caption);
-	void destruct_cancelled();
-	void destruct_saved();
-	void destruct_loaded();
 	void create();
 	// 0x004a0690 / 0x004a07c0 / 0x004a0800 / 0x004a0860 / 0x004a0940 / 0x004a09a0
 	void show(uint32_t unused);
@@ -47,19 +43,12 @@ struct FileWindow : Form {
 	void on_key(uint32_t arg, uint32_t key);
 	void chosen(uint32_t unused);
 	// 0x004a0c60 / 0x004a0c40 / 0x004a0a10 / 0x004a0bb0
-	void destruct();
+	~FileWindow();
 	void clicked(int32_t id);
 	void ok(uint32_t flags);
 	uint32_t list_slot_e4(int32_t how, int32_t value);
 	uint32_t list_slot_e8(int32_t how, int32_t value);
 };
-
-namespace ui {
-
-// 0x004a0110 / 0x004a0180
-FileWindow* file_window_construct(FileWindow* self);
-
-} // namespace ui
 
 } // namespace civ3
 

@@ -148,18 +148,6 @@ int32_t show_game_popup(const char* key, int32_t a, const char* b, uint32_t flag
 	return show_popup(static_cast<Popup*>(get_popup_form()), key, a, b, flags);
 }
 
-// A game of the lobby's lists reset, as its constructor and destructor and
-// the lobby's set-up and fill (inlined) reset it.
-void reset_game(MpGame* g) {
-	g->name[0] = 0;
-	g->turns = -1;
-	g->rules = -1;
-	g->state = -1;
-	g->players = -1;
-	g->most_players = 8;
-	g->ping = -1;
-}
-
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void copy_line(MpGame* to, const char* from, uint32_t n) {
 	char* const out = to->name.data();
@@ -210,21 +198,12 @@ bool in(UiRect* r, int32_t x, int32_t y) { return x >= r->left && x <= r->right 
 
 } // namespace
 
-MpGame* mp_game_construct(MpGame* self) {
-	reset_game(self);
-	return self;
-}
-
-void mp_game_destruct(MpGame* self) {
-	reset_game(self);
-}
-
 void mp_session_describe() {
 	MpGame* game = &the_mp_session_game();
 	const uint8_t made = mp_session_game_made();
 	if (!(made & 1)) {
 		mp_session_game_made() = made | 1;
-		mp_game_destruct(game);
+		new (game) MpGame;
 		platform::lifetime::on_exit(&civ3::ui::mp_session_game_destroy);
 	}
 	copy_line(game, ::civ3::mp_setup::the_mp_setup().session_address.ptr(), sizeof(MpGame::name));
@@ -247,97 +226,45 @@ void mp_session_describe() {
 	civ3::net::set_search_reply(game, static_cast<uint32_t>(MpGame::size));
 }
 
-void mp_session_game_destroy() {
-	MpGame* game = &the_mp_session_game();
-	game->name[0] = 0;
-	game->turns = -1;
-	game->rules = -1;
-	game->state = -1;
-	game->players = -1;
-	game->most_players = 8;
-	game->ping = -1;
-}
-
-MpLobby* mp_lobby_construct(MpLobby* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	button_construct(&self->exit_button);
-	for (Sprite* s : {&self->background, &self->bar, &self->arrow_descending, &self->arrow_ascending})
-		civ3::engine::sprite_construct(s);
-	crt::eh_vector_constructor_iterator(&self->small_boxes[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
-	civ3::engine::sprite_construct(&self->wide_box);
-	for (MpGame* list : {&self->rooms[0], &self->games[0]})
-		crt::eh_vector_constructor_iterator(list, MpGame::size, MpLobby::games_max, &::civ3::ui::mp_game_construct, &::civ3::ui::mp_game_destruct);
-	civ3::ui::text_field_construct(&self->chat_field);
-	civ3::ui::scroll_bar_construct(&self->chat_scroll);
-	civ3::ui::scroll_bar_construct(&self->games_scroll);
-	self->ping_filter = 2;
-	self->player_filters = 0;
-	self->type_filters = 0;
-	self->rules_filters = 0;
-	self->state_filters = 0;
-	crt::eh_vector_constructor_iterator(&self->direct_ip_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
-	button_construct(&self->direct_ip_button);
-	new (self) civ3::MpLobby;
-	self->gamespy_tried = 0;
-	return self;
-}
-
-namespace {
-
-// A scroll bar's destructor as the lobby's inlines it: its vtables, its
-// reset, its buttons (the second's members' and base's, the first's own
-// destructor) and its form.
-void destruct_scroll_bar(ScrollBar* bar) {
-	new (bar) civ3::ScrollBar;
-	bar->reset_bar();
-	button_destruct(&bar->last);
-	civ3::ui::button_destruct(&bar->first);
-	static_cast<civ3::Form*>(bar)->Form::destruct();
-}
-
-} // namespace
+void mp_session_game_destroy() { std::destroy_at(&the_mp_session_game()); }
 
 } // namespace civ3::ui
 
-void civ3::MpLobby::destruct() {
-	MpLobby* self = this;
-	new (self) civ3::MpLobby;
-	ui::button_destruct(&self->direct_ip_button);
-	crt::eh_vector_destructor_iterator(&self->direct_ip_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	self->ping_filter = 2;
-	self->player_filters = 0;
-	self->type_filters = 0;
-	self->rules_filters = 0;
-	self->state_filters = 0;
-	ui::destruct_scroll_bar(&self->games_scroll);
-	ui::destruct_scroll_bar(&self->chat_scroll);
-	// The chat's field, inlined: its vtables, its text, its caret's timer, its
-	// scroll bar and its form.
-	TextField* field = &self->chat_field;
-	Form* form = static_cast<Form*>(field);
-	new (form) civ3::TextField;
-	field->clear_field();
-	field->blink_timer.destruct();
-	civ3::ui::scroll_bar_destruct(&field->scroll_bar);
-	static_cast<civ3::Form*>(field)->Form::destruct();
-	for (MpGame* list : {&self->games[0], &self->rooms[0]})
-		crt::eh_vector_destructor_iterator(list, MpGame::size, MpLobby::games_max, &::civ3::ui::mp_game_destruct);
-	// The sprites' destructors, inlined: each one's vtable, then its release.
-	const auto release = [&](Sprite* s) {
-		s->release();
-	};
-	release(&self->wide_box);
-	crt::eh_vector_destructor_iterator(&self->small_boxes[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	release(&self->arrow_ascending);
-	release(&self->arrow_descending);
-	release(&self->bar);
-	release(&self->background);
-	ui::button_destruct(&self->exit_button);
-	static_cast<civ3::Form*>(self)->Form::destruct();
+// A game of the lobby's lists reset, as its constructor and destructor and
+// the lobby's set-up and fill (inlined) reset it.
+void civ3::MpGame::reset() {
+	name[0] = 0;
+	turns = -1;
+	rules = -1;
+	state = -1;
+	players = -1;
+	most_players = 8;
+	ping = -1;
+}
+civ3::MpGame::MpGame() { reset(); }
+civ3::MpGame::~MpGame() { reset(); }
+
+civ3::MpLobby::MpLobby() {
+	ping_filter = 2;
+	player_filters = 0;
+	type_filters = 0;
+	rules_filters = 0;
+	state_filters = 0;
+	gamespy_tried = 0;
+}
+
+// The members' destructors the original inlines (the scroll bars', the chat
+// field's and the sprites') are theirs.
+civ3::MpLobby::~MpLobby() {
+	ping_filter = 2;
+	player_filters = 0;
+	type_filters = 0;
+	rules_filters = 0;
+	state_filters = 0;
 }
 
 void civ3::MpLobby::delete_instance(uint32_t flags) {
-	destruct();
+	this->~MpLobby();
 	if (flags & 1) crt::operator_delete(this);
 }
 
@@ -348,11 +275,11 @@ void civ3::MpLobby::delete_owned(uint32_t flags) {
 namespace civ3::ui {
 
 int32_t mp_lobby_static_initialize() {
-	mp_lobby_construct(&::civ3::the_mp_lobby());
+	new (&::civ3::the_mp_lobby()) MpLobby;
 	return platform::lifetime::on_exit(&civ3::ui::mp_lobby_static_destroy);
 }
 
-void mp_lobby_static_destroy() { ::civ3::the_mp_lobby().destruct(); }
+void mp_lobby_static_destroy() { std::destroy_at(&::civ3::the_mp_lobby()); }
 
 } // namespace civ3::ui
 
@@ -360,9 +287,8 @@ void civ3::MpLobby::load_art() {
 	MpLobby* self = this;
 	// The surface the pictures are read into, where the original's frame has
 	// it; the calls go below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const auto read = [&](const char* path) {
 		char* const file =
 		    civ3::the_scenario().resolve(static_cast<const char*>(path), true);
@@ -392,20 +318,15 @@ void civ3::MpLobby::load_art() {
 	self->arrow_descending.from_surface(surface, 0x1d, 0x3d, 0x1d, 0x18, 1, 1);
 	self->wide_box.from_surface(surface, 0, 0xa6, 0x36, 0x10, 1, 1);
 	surface->Surface::release_surface();
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::MpLobby::setup() {
 	MpLobby* self = this;
-	// The surface the Direct IP button's images are cut from, where the
-	// original's frame has it; the calls go below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	static_cast<civ3::Form*>(self)->Form::create((sw - 0x400) / 2, (sh - 0x300) / 2, 0x400, 0x300, nullptr, 0x20, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	for (uint32_t k = 0; k < MpLobby::games_max; ++k) {
-		ui::reset_game(&self->rooms[k]);
-		ui::reset_game(&self->games[k]);
+		self->rooms[k].reset();
+		self->games[k].reset();
 		self->games_count = 0;
 	}
 	self->nick[0] = 0;
@@ -491,8 +412,9 @@ void civ3::MpLobby::setup() {
 	exit->unknown_630 = 0;
 	static_cast<::civ3::Window*>(exit)->close();
 	// The Direct IP button (0), its images from the Civilopedia's
-	// description box.
-	civ3::engine::surface_construct(surface);
+	// description box, cut from a surface where the original's frame has it.
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	surface->Surface::read_pcx(boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
@@ -508,7 +430,6 @@ void civ3::MpLobby::setup() {
 	static_cast<::civ3::Window*>(direct_ip)->refresh();
 	static_cast<::civ3::Window*>(direct_ip)->close();
 	static_cast<::civ3::Window*>(direct_ip)->open(0);
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::MpLobby::connect_gamespy() {
@@ -765,8 +686,8 @@ void civ3::MpLobby::fill() {
 		civ3::gamespy::peer_is_connected(::civ3::gamespy_peer());
 	}
 	for (uint32_t k = 0; k < MpLobby::games_max; ++k) {
-		ui::reset_game(&self->rooms[k]);
-		ui::reset_game(&self->games[k]);
+		self->rooms[k].reset();
+		self->games[k].reset();
 		self->games_count = 0;
 	}
 	if (self->location == 0) {
@@ -1010,18 +931,14 @@ void civ3::MpLobby::on_button(int32_t id) {
 	// original has it, which asks for the address (conquests.ini's DirectIP
 	// the default); then the join of it, as the player's Net Name, whose
 	// name is made in the frame too. The calls go below them.
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	snippet_state::entered_text()[0][0] = 0;
 	char* const last =
 	    prefs::read_string(::source_literals::str_direct_ip_key.ptr(), ::civ3::source_literals::str_none.ptr(), 0);
 	snippet_state::entered_text()[0].assign(cstr::view(last));
 	static_cast<Popup*>(popup)->form_set_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_direct_ip_connect.ptr(), 0x103, nullptr, 0x44u, nullptr);
-	if (static_cast<Popup*>(popup)->show(0, 0) != 0 || ui::empty(snippet_state::entered_text()[0].ptr())) {
-		ui::destroy_game_popup(popup);
-		return;
-	}
+	if (static_cast<Popup*>(popup)->show(0, 0) != 0 || ui::empty(snippet_state::entered_text()[0].ptr())) return;
 	prefs::write_string(::source_literals::str_direct_ip_key.ptr(), static_cast<const char*>(snippet_state::entered_text()[0].ptr()));
 	prefs::write_setup();
 	fallback[0] = 0;
@@ -1044,6 +961,5 @@ void civ3::MpLobby::on_button(int32_t id) {
 	}
 	static_cast<::civ3::Window*>(self)->close();
 	static_cast<::civ3::Window*>(self)->end_modal();
-	popup->GamePopup::destruct();
 }
 

@@ -27,9 +27,7 @@ constexpr uint32_t choice_hook = 33;
 
 ListBox* list_box_delete(Form* form, uint32_t flags) {
 	ListBox* box = box_of(form);
-	list_box_destruct(form);
-	list_part_destruct(box->base());
-	form->Form::destruct();
+	box->~ListBox();
 	if (flags & 1) crt::operator_delete(box);
 	return box;
 }

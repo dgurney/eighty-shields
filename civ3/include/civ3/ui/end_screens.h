@@ -64,8 +64,8 @@ struct VictoryScreen : Form {
 	void move(int32_t x, int32_t y);
 	void click(int32_t x, int32_t y);
 	int32_t on_key(uint32_t character, uint32_t key);
-	// 0x004f1990 / 0x004f1b20 / 0x004f73d0
-	void destruct();
+	// Its destructor (0x004f1990 / 0x004f1b20 / 0x004f73d0) is its sprites',
+	// the last first, and its form's.
 };
 
 // Historical Ranking high-striker screen (0xb98 bytes; vtables 0x0066b700 / 0x0066b6ec).
@@ -109,8 +109,8 @@ struct RankView : Form {
 	void move(int32_t x, int32_t y);
 	void click(int32_t x, int32_t y);
 	uint32_t on_key(uint32_t character, uint32_t key);
-	// 0x004f1a60
-	void destruct();
+	// Its destructor (0x004f1a60) is its members', the last first, and its
+	// form's.
 };
 
 namespace ui {

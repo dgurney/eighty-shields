@@ -58,7 +58,6 @@ void remove_effect(Tile* t) {
 
 } // namespace
 
-civ3::Tile* civ3::game::tile_construct(civ3::Tile* t) { return new (t) Tile; }
 
 // The tile: its base, its DataIO ("TILE") and no effect.
 civ3::Tile::Tile() {
@@ -114,19 +113,14 @@ void civ3::Tile::reset(int32_t type) {
 	t->TileBase::reset(type);
 }
 
-void civ3::Tile::destruct() {
-	Tile* t = this;
-	remove_effect(t);
-	static_cast<TileIO*>(t)->DataIO::destruct();
-	t->TileBase::destruct();
-}
+civ3::Tile::~Tile() { remove_effect(this); }
 
 void civ3::Tile::start_effect(int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t) {
 	Tile* t = this;
 	remove_effect(t);
-	TileEffect* at(static_cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
+	void* const block = civ3::crt::operator_new(uint32_t{sizeof(TileEffect)});
+	TileEffect* const at = block ? new (block) TileEffect : nullptr;
 	TileEffect* e = at;
-	if (e) engine::animation_construct(&e->animation);
 	t->effect = at;
 	e->x = x;
 	e->y = y;

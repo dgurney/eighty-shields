@@ -120,7 +120,7 @@ void civ3::engine::engine_cursor_sprite_release() {
 	engine_cursor_sprite().release();
 }
 civ3::Sprite* civ3::engine::engine_cursor_sprite_construct() {
-	return civ3::engine::sprite_construct(&engine_cursor_sprite());
+	return new (&engine_cursor_sprite()) civ3::Sprite;
 }
 // Its destructor, run once at exit: the sprite's vtable put back, then the
 // release.

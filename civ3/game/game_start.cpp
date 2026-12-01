@@ -711,7 +711,6 @@ void civ3::game::game_start_single() {
 			biq::Era* era = &civ3::the_scenario().eras[p->era];
 			popup.title(era->name.ptr());
 		}
-		static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 	}
 	popup.show();
 }

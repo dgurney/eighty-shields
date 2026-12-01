@@ -68,9 +68,9 @@ static_assert(offsetof(MpPlayers, started_at) == 0x10);
 static_assert(offsetof(MpPlayers, turn_player) == 0x14);
 static_assert(offsetof(MpPlayers, turn_ended) == 0x1c);
 
-// The dialog that waits for a machine that has not replied
+// The popup that waits for a machine that has not replied
 // (civ3/include/civ3/ui/mp_waiting.h).
-struct MpWaitDialog;
+struct MpWaiting;
 
 namespace net {
 
@@ -80,15 +80,15 @@ namespace net {
 void poll();
 // (0x0047db00, mp_wait_dialog_open) The wait dialog (globals::mp_wait_dialog)
 // for the player (-1 for every one), built (0x0047d940) and opened.
-void wait_dialog_open(MpWaitDialog* self, int32_t player);
+void wait_dialog_open(MpWaiting* self, int32_t player);
 // (0x0047de70, mp_wait_dialog_close) The wait dialog's slots 0x08 and 0x114.
-void wait_dialog_close(MpWaitDialog* self);
+void wait_dialog_close(MpWaiting* self);
 // (0x0047d940, mp_wait_dialog_build) The wait dialog's window placed (50,
 // 500 to 350, 580 on the main screen), its button's pictures cut from the
 // Civilopedia's description box, and where it waits for one player its Drop
 // Player button made, centred above its bottom, and drawn; then its time of
 // opening.
-void wait_dialog_build(MpWaitDialog* self);
+void wait_dialog_build(MpWaiting* self);
 // (0x0056af00, player_upgrade_all) Every unit of the player's of `type`
 // that can upgrade upgraded (unit_upgrade, paid), the main screen's selected
 // unit selected again as the upgraded one where it is the screen player's

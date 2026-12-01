@@ -38,7 +38,8 @@
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/regions.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
@@ -958,39 +959,13 @@ int32_t CultureAdvisor::kind() { return 4; }
 
 uint32_t CultureAdvisor::frame_extent() { return keeps_art; }
 
-// Its buttons, its regions' table and its two scroll bars.
-
-Form* culture_advisor_construct(Form* self) {
-	construct_advisor_base(static_cast<Advisor*>(self));
-	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
-	for (uint32_t i = 0; i < std::size(advisor->unused_buttons); ++i) construct_button(&advisor->unused_buttons[i]);
-	construct_button(&advisor->view_button);
-	construct_button(&advisor->close_button);
-	construct_table(&advisor->regions);
-	construct_scroll_bar(&advisor->rows_bar);
-	construct_scroll_bar(&advisor->buildings_bar);
-	new (self) civ3::ui::CultureAdvisor;
-	return self;
-}
-
-// The members' destructors, the last first, the buttons' inlined.
-void CultureAdvisor::destruct() {
-	Form* self = this;
-	new (self) civ3::ui::CultureAdvisor;
-	CultureAdvisor* advisor = static_cast<CultureAdvisor*>(self);
-	destruct_scroll_bar(&advisor->buildings_bar);
-	destruct_scroll_bar(&advisor->rows_bar);
-	destruct_table(&advisor->regions);
-	button_destruct(&advisor->close_button);
-	button_destruct(&advisor->view_button);
-	for (size_t i = std::size(advisor->unused_buttons); i-- > 0;) button_destruct(&advisor->unused_buttons[i]);
-	destruct_advisor_base(static_cast<Advisor*>(self));
-}
+// Its constructor and destructor are its members': its advisor's base,
+// its buttons, its regions' table and its two scroll bars.
 
 void CultureAdvisor::delete_instance(uint32_t a0) {
 	Form* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	this->~CultureAdvisor();
 	if (flags & 1) crt::operator_delete(self);
 }
 

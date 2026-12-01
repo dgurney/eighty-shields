@@ -46,7 +46,10 @@ CIV3_STRING(str_replay_progressbar, "art\\Replay\\replay_progressbar.pcx");
 #include "civ3/game/scenario.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"
 #include "civ3/ui/victory_status.h"
 #include "civ3/game/state.h"
@@ -121,33 +124,10 @@ int32_t last_turn() { return ui::the_replay()->last_turn_number(); }
 
 } // namespace civ3::ui
 
-void civ3::ReplayScreen::destruct() {
-	ReplayScreen* self = this;
-	new (self) civ3::ReplayScreen;
-	self->view.destruct();
-	// The check box's and the list box's destructors, inlined: their own
-	// part's, then their list part's and their form's.
-	CheckBox* box = &self->locate;
-	civ3::ui::check_box_destruct(box->fixed_form());
-	civ3::ui::list_part_destruct(box->fixed_part());
-	box->fixed_form()->Form::destruct();
-	ui::button_destruct(&self->exit);
-	ListBox* events = &self->events;
-	ui::list_box_destruct(events->window());
-	civ3::ui::list_part_destruct(events->base());
-	events->window()->Form::destruct();
-	static_cast<civ3::Picker*>(&self->picker)->destruct();
-	ui::destruct_sprite(&self->progress);
-	for (uint32_t k = 5; k-- > 0;)
-		crt::eh_vector_destructor_iterator(&self->buttons[static_cast<int32_t>(3 * k)], Sprite::size, 3, &engine::sprite_destruct);
-	ui::destruct_sprite(&self->background);
-	self->Form::destruct();
-}
-
 void civ3::ReplayScreen::delete_instance(uint32_t a0) {
 	ReplayScreen* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~ReplayScreen();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -183,9 +163,8 @@ void civ3::ReplayScreen::set_up() {
 	ReplayScreen* self = this;
 	// Its local surface, which the pictures are read into, at the
 	// original's place below its exception registration.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const int32_t left = (civ3::the_scenario().screen_width - 0x400) / 2;
 	self->left = left;
 	const int32_t top = (civ3::the_scenario().screen_height - 0x300) / 2;
@@ -318,7 +297,6 @@ void civ3::ReplayScreen::set_up() {
 	ui::set_temp(labels::exit_word);
 	exit->set_tooltip(civ3::temp_str().ptr());
 	static_cast<::civ3::Window*>(exit)->close();
-	engine::surface_destruct(surface);
 }
 
 void civ3::ReplayScreen::move(int32_t x, int32_t y) {

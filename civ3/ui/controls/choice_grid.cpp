@@ -96,30 +96,13 @@ void reset_picture_settings(ChoiceGrid* grid) {
 
 } // namespace
 
-ChoiceGrid* civ3::ui::choice_grid_construct(ChoiceGrid* self, uint32_t most_derived) {
-	// Where it is the most derived class: its class, through which its
-	// virtual bases are found, its virtual bases, then its class again over
-	// them. A derived class's constructor makes them and its own.
-	if (most_derived) {
-		new (self) ChoiceGrid;
-		civ3::engine::form_construct(self->fixed_form());
-		list_part_construct(self->fixed_part());
-		new (self) ChoiceGrid;
-	}
-	table_construct(&self->regions);
-	PictureList* list = &self->pictures;
-	new (list) PictureList;
-	list->base_arena() = civ3::object_arena();
-	civ3::object_arena() = nullptr;
-	list->first = 0;
-	list->cursor = 0;
-	list->count = 0;
-	list->index = 0;
-	list->arena = 0;
-	reset_picture_settings(self);
-	self->frame_color = choice_grid_frame_color();
-	styles_from_defaults(self, true);
-	return self;
+// After its virtual bases where it is the most derived class: its regions,
+// its pictures (a complete picture list, whose virtual base takes the arena
+// of the object being made) and its settings.
+civ3::ChoiceGrid::ChoiceGrid() {
+	reset_picture_settings(this);
+	frame_color = choice_grid_frame_color();
+	styles_from_defaults(this, true);
 }
 void civ3::ChoiceGrid::reset_control() {
 	ChoiceGrid* self = this;
@@ -133,27 +116,17 @@ void civ3::ChoiceGrid::reset_control() {
 	styles_from_defaults(self, false);
 	self->form()->Surface::set_font(nullptr, nullptr, nullptr, nullptr);
 }
-void civ3::ui::choice_grid_destruct(Form* form) {
-	ChoiceGrid* self = ChoiceGrid::from_form(form);
-	self->reset_control();
-	self->pictures.clear_names();
-	civ3::object_arena() = self->pictures.base_arena();
-	table_destruct(&self->regions);
-}
+// Before its pictures' destructor (the list's clear, which frees no item,
+// and its virtual base's), its regions' and its virtual bases'.
+civ3::ChoiceGrid::~ChoiceGrid() { reset_control(); }
 void civ3::PictureList::clear_names() {
 	PictureList* list = this;
 	list->clear(true);
 	list->index = 0;
 }
 void civ3::PictureList::destroy(uint32_t flags) {
-	PictureList* list = this;
-	list->clear_names();
-	civ3::Arena* arena = list->base_arena();
-	civ3::object_arena() = arena;
-	if (flags & 1) {
-		if (!arena) crt::free(list);
-		civ3::object_arena() = nullptr;
-	}
+	this->~PictureList();
+	delete_arena_object(this, flags, false);
 }
 
 uint32_t civ3::ui::choice_grid_prepare(ChoiceGrid* self, int32_t bytes) {

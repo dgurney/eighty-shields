@@ -123,12 +123,6 @@ enum Choice : int32_t {
 struct Click {
 		DiplomacyForm* self;
 	const int32_t x, y;
-	// The popup of most questions, the one a deal in force is ended on, and
-	// the war's question while that one lives.
-	GamePopup popup_storage{};
-	GamePopup popup_value{};
-	GamePopup popup_value_2{};
-	GamePopup* popup = &popup_storage, *deals_popup = &popup_value, *war_popup = &popup_value_2;
 
 	// The two parties.
 	int32_t me() { return civ3::the_main_screen().screen_player; }
@@ -223,16 +217,8 @@ struct Click {
 
 	// An offer made, and put first or last on a list.
 	TripleNode* new_offer(int32_t kind, int32_t id, int32_t amount) const {
-		TripleNode* node = static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
-		if (node) {
-			new (node) civ3::TripleNode;
-			node->item[0] = kind;
-			node->item[1] = id;
-			node->item[2] = amount;
-			node->next = nullptr;
-			node->prev = nullptr;
-		}
-		return node;
+		void* const block = crt::operator_new(sizeof(TripleNode));
+		return block ? new (block) TripleNode(kind, id, amount) : nullptr;
 	}
 	void put_first(TripleList* list, TripleNode* node) const {
 		if (TripleNode* head = list->head) {
@@ -328,25 +314,18 @@ struct Click {
 		return answer == 1 ? War::refused : War::confirmed;
 	}
 
-	// Leaving a meeting [guess] is war: asked first, then the screen closes.
-	// The popup is made by its constructor or with it inlined, and the
-	// treaties asked accordingly; one place destroys it inline where the war
-	// is forbidden.
-	void leave_meeting(By popup_by, By forbidden_end) {
-		bool forbidden;
-		if (popup_by == By::method) {
-			civ3::ui::game_popup_construct(popup);
-			forbidden = bound_by_treaty();
-		} else {
-			construct_game_popup(popup);
-			forbidden = has_treaty();
+	// Leaving a meeting [guess] is war: asked first on a popup of the frame,
+	// then the screen closes. Where the original calls the popup's
+	// constructor the treaties are asked by their method, where it inlines it
+	// by the inlined test.
+	void leave_meeting(By popup_by) {
+		War answer;
+		{
+			ZeroFilled<GamePopup> popup_storage;
+			GamePopup* popup = popup_storage.get();
+			const bool forbidden = popup_by == By::method ? bound_by_treaty() : has_treaty();
+			answer = ask_war(popup, forbidden);
 		}
-		const War answer = ask_war(popup, forbidden);
-		if (answer == War::forbidden && forbidden_end == By::inline_code) {
-			destroy_game_popup(popup);
-			return;
-		}
-		popup->GamePopup::destruct();
 		if (answer == War::confirmed) close();
 	}
 
@@ -364,7 +343,7 @@ struct Click {
 			say(asks_for_counter, 0);
 			table_changed();
 		} else if (self->meeting) {
-			leave_meeting(By::method, By::method);
+			leave_meeting(By::method);
 		} else {
 			self->mode = 1;
 			self->outcome = 0;
@@ -441,7 +420,7 @@ struct Click {
 
 	void say_never_mind() {
 		if (self->meeting) {
-			leave_meeting(By::method, By::method);
+			leave_meeting(By::method);
 			return;
 		}
 		self->mode = 1;
@@ -461,7 +440,7 @@ struct Click {
 
 	void say_understand() {
 		if (self->meeting) {
-			leave_meeting(By::method, By::method);
+			leave_meeting(By::method);
 			return;
 		}
 		self->mode = 1;
@@ -626,9 +605,11 @@ struct Click {
 	}
 
 	void say_declare_war() {
-		construct_game_popup(popup);
-		const War answer = ask_war(popup, has_treaty());
-		popup->GamePopup::destruct();
+		War answer;
+		{
+			ZeroFilled<GamePopup> popup_storage;
+			answer = ask_war(popup_storage.get(), has_treaty());
+		}
 		if (answer != War::confirmed || (theirs()->treaties[me()] & 4)) return;
 		if (multiplayer())
 			the_mp_object().MpObject::send_war(me(), other());
@@ -641,7 +622,7 @@ struct Click {
 		if (!self->meeting && self->outcome != 5)
 			close();
 		else
-			leave_meeting(By::inline_code, By::method);
+			leave_meeting(By::inline_code);
 	}
 
 	// Where the choices' rows start: lower while the table is shown.
@@ -782,7 +763,8 @@ struct Click {
 		constexpr int32_t per_turn = 0, sum = 1;
 		civ3::FixedString<16> digits{};
 		char* const text = civ3::temp_str().ptr(), *entered = snippet_state::entered_text()[0].ptr();
-		construct_game_popup(popup);
+		ZeroFilled<GamePopup> popup_storage;
+		GamePopup* popup = popup_storage.get();
 		civ3::temp_str()[0] = 0;
 		crt::write_decimal(digits.ptr(), 0);
 		civ3::temp_str().append(digits.view());
@@ -807,7 +789,6 @@ struct Click {
 				if (*amount > income) amount = static_cast<int32_t>(static_cast<uint32_t>(side->total_income()));
 			}
 		}
-		destroy_game_popup(popup);
 		return amount;
 	}
 
@@ -906,7 +887,7 @@ struct Click {
 		const int32_t kind = offer->item[0], id = offer->item[1];
 		TradableItem* item = &self->items[kind][id];
 		const bool peace = kind == DiplomacyForm::treaties && id == 0;
-		if (peace && self->meeting) return leave_meeting(By::inline_code, By::method);
+		if (peace && self->meeting) return leave_meeting(By::inline_code);
 		if (kind == DiplomacyForm::treaties || kind == DiplomacyForm::alliances || kind == DiplomacyForm::embargoes) {
 			item->offered = 0;
 			count(true, kind) += 1;
@@ -938,7 +919,7 @@ struct Click {
 			return;
 		}
 		const bool peace = kind == DiplomacyForm::treaties && id == 0;
-		if (peace && self->meeting) return leave_meeting(By::inline_code, By::inline_code);
+		if (peace && self->meeting) return leave_meeting(By::inline_code);
 		const auto withdraw = [&](Player* from, int32_t to) {
 			from->hotseat_withdraw(offer->item[0], offer->item[1], offer->item[2], to);
 		};
@@ -996,14 +977,17 @@ struct Click {
 	// A deal in force ended, to make it anew: its items, the other's after
 	// its head `theirs_head` and the player's after `ours_head`, go back on
 	// the table. Not before the deal's end (its head's turn), nor in a meeting
-	// without the war that leaving it is; peace asks first.
-	void renegotiate(TripleNode* theirs_head, TripleNode* ours_head) {
+	// without the war that leaving it is (asked on a popup of the frame);
+	// peace asks first, on the caller's `deals_popup`.
+	void renegotiate(GamePopup* deals_popup, TripleNode* theirs_head, TripleNode* ours_head) {
 		const int32_t theirs_items = theirs_head->item[1], ours_items = ours_head->item[1];
 		if (ours_head->item[2] > the_game().turn) return;
 		if (self->meeting) {
-			construct_game_popup(war_popup);
-			const War answer = ask_war(war_popup, bound_by_treaty());
-			war_popup->GamePopup::destruct();
+			War answer;
+			{
+				ZeroFilled<GamePopup> war_popup_storage;
+				answer = ask_war(war_popup_storage.get(), bound_by_treaty());
+			}
 			if (answer == War::confirmed) close();
 			return;
 		}
@@ -1039,7 +1023,7 @@ struct Click {
 			end_item(ours_item, other(), me());
 			const uint32_t kind = static_cast<uint32_t>(ours_item->item[0]), id = static_cast<uint32_t>(ours_item->item[1]), amount = static_cast<uint32_t>(ours_item->item[2]);
 			TripleNode* offer = static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
-			if (offer) offer = triple_list::construct_node(offer, static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
+			if (offer) offer = new (offer) TripleNode(static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
 			put_last(our_offers(), offer);
 			ours_item = player(civ3::screen_player())->remove_deal_node(other(), ours_item);
 		}
@@ -1053,7 +1037,8 @@ struct Click {
 	void click_deals() {
 		sound(0x15);
 		if (x < 0x13c || x > 0x2ce || !on_table_rows()) return;
-		construct_game_popup(deals_popup);
+		ZeroFilled<GamePopup> deals_popup_storage;
+		GamePopup* deals_popup = deals_popup_storage.get();
 		int32_t row = civ3::checked_div(y - 0x1cc, line_height(), "DiplomacyForm::left_click") + self->first_deal;
 		TripleNode* theirs_head(theirs()->lists[me()].head);
 		TripleNode* ours_head(mine()->lists[other()].head);
@@ -1061,7 +1046,7 @@ struct Click {
 			const int32_t theirs_items = theirs_head->item[1], ours_items = ours_head->item[1];
 			const int32_t deal_rows = theirs_items > ours_items ? theirs_items : ours_items;
 			if (row < deal_rows) {
-				renegotiate(theirs_head, ours_head);
+				renegotiate(deals_popup, theirs_head, ours_head);
 				break;
 			}
 			row -= deal_rows;
@@ -1070,7 +1055,6 @@ struct Click {
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(ours_items) + 1); k > 0; --k)
 				ours_head = player(civ3::screen_player())->next_deal_node(other(), ours_head);
 		}
-		deals_popup->GamePopup::destruct();
 	}
 
 	// The rows of all the deals in force.
@@ -1102,7 +1086,7 @@ struct Click {
 			empty(&mine()->hotseat_offers[other()]);
 			empty(&theirs()->hotseat_offers[me()]);
 		} else if (self->meeting) {
-			return leave_meeting(By::inline_code, By::method);
+			return leave_meeting(By::inline_code);
 		} else {
 			say_counted(asks_for_proposal);
 		}

@@ -293,17 +293,13 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 	CityForm* self = this;
 	// The context menu and the slot of the units' walk on the tile, locals
 	// whose addresses the original passes on.
-	ContextMenu menu_storage{};
-	ContextMenu* menu = &menu_storage;
+	ZeroFilled<ContextMenu> menu_storage;
+	ContextMenu* menu = menu_storage.get();
 	int32_t slot{};
 	const auto city = [&] { return static_cast<City*>(self->city); };
-	ui::context_menu_construct(menu);
 	ui::get_popup_form();
 	const int32_t units = map::count_units_at(int32_t{city()->x}, int32_t{city()->y}, 0u, -1, -1, -1);
-	if (units == 0 || row > units - 1) {
-		menu->destruct();
-		return;
-	}
+	if (units == 0 || row > units - 1) return;
 	// The unit of the row: the tile's `row`th unit of the list, or where the
 	// walk finds none, the slot it ends on taken for one.
 	Map* map = &the_map();
@@ -422,21 +418,17 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 		}
 	}
 	static_cast<::civ3::Window*>(self)->paint();
-	menu->destruct();
 }
 
 void civ3::CityForm::improvement_popup(int32_t building) {
 	CityForm* self = this;
 	// The context menu, the popup of the sale's question and the pointer's
 	// place, locals whose addresses the original passes on.
-	ContextMenu menu_storage{};
-	ContextMenu* menu = &menu_storage;
-
+	ZeroFilled<ContextMenu> menu_storage;
+	ContextMenu* menu = menu_storage.get();
 	int32_t pointer_y_storage{};
 	int32_t pointer_x_storage{};
 	int32_t& pointer_x = pointer_x_storage, &pointer_y = pointer_y_storage;
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
 	const auto label = [&](uint32_t offset) {
 		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
@@ -457,7 +449,6 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 		CivilopediaEntry* e = pedia->entry(entry);
 		return e->get_name();
 	};
-	ui::context_menu_construct(menu);
 	menu->create_menu(nullptr);
 	const uint32_t b = static_cast<uint32_t>(building);
 	if ((static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->has_unprotected_improvement(static_cast<int32_t>(b)))) != 0)) add(ui::sell, label(labels::sell));
@@ -476,7 +467,8 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 		switch (menu->items[chosen].id) {
 		case ui::sell: {
 			// Its sale, when the player answers the question's first choice.
-			ui::construct_game_popup(popup);
+			ZeroFilled<GamePopup> popup_storage;
+			GamePopup* popup = popup_storage.get();
 			const int32_t gold = static_cast<City*>(self->city)->improvement_gold(b);
 			engine::text_param_int(0, gold);
 			const int32_t shields = static_cast<City*>(self->city)->improvement_shields(b);
@@ -489,7 +481,6 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 					static_cast<City*>(self->city)->sell_improvement(building, 1u);
 				static_cast<::civ3::Window*>(self)->refresh();
 			}
-			popup->GamePopup::destruct();
 			break;
 		}
 		case ui::improvement_entry: {
@@ -505,7 +496,6 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 		default: break;
 		}
 	}
-	menu->destruct();
 }
 
 namespace {

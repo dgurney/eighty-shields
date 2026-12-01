@@ -159,6 +159,9 @@ struct Surface {
 	            text_colors, shadow_colors, shadow_dx, shadow_dy, own_palette, link_count, link_spots, link_targets, link_names, dropdown_spots,
 	            dropdown_count)
 
+	Surface();
+	virtual ~Surface();
+
 	static const uint32_t size;
 	// The vtable's slots: 0 (width, height, bits, flags), which is
 	// Surface::init's with a kind of 0; 1 Surface::create (width, height,

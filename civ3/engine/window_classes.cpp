@@ -26,7 +26,6 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/campaign_entries.h"
 #include "civ3/game/city.h"
-#include "civ3/game/continents.h"
 #include "civ3/game/dates.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/folded_methods.h"
@@ -82,7 +81,7 @@
 #include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/mp_filters.h"
 #include "civ3/ui/mp_joining.h"
 #include "civ3/ui/mp_lobby.h"
@@ -125,16 +124,18 @@ civ3::Vtable civ3::ProgressWindow::surface_class() const { return CIV3_VTABLE(pr
 void civ3::ProgressWindow::draw_frame_surfaces(int32_t a0) { draw_progress_frame(a0); }
 void civ3::ProgressWindow::paint() { paint_progress(); }
 
-// UnusedForm: unused_form_vtable, 0x0066c768, unused_form_part_vtable, 0x0066c754
+// UnusedForm: unused_form_vtable, 0x0066c768, unused_form_part_vtable, 0x0066c754.
+// Its slots that hold the advisors' functions would run them on a form that
+// is not an advisor; the form is only made and ended, never shown, so the
+// port leaves them out.
 civ3::Vtable civ3::ui::UnusedForm::class_vtable() const { return CIV3_VTABLE(unused_form_vtable); }
 civ3::Vtable civ3::ui::UnusedForm::surface_class() const { return CIV3_VTABLE(unused_form_part_vtable); }
 uint32_t civ3::ui::UnusedForm::attach_window(Window*) { return static_cast<uint32_t>(civ3::ui::screen_no_advisor(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this)))); }
-uint32_t civ3::ui::UnusedForm::is_running_modal() { return static_cast<uint32_t>(reinterpret_cast<civ3::Advisor*>(this)->poll_words()); }
+uint32_t civ3::ui::UnusedForm::is_running_modal() { civ3::detail::vtable_dropped_trap("unused_form_vtable", 0x118, "Advisor::poll_words"); }
 void civ3::ui::UnusedForm::menu_to_screen(int32_t*, int32_t*) { civ3::engine::biq_record_destruct(); }
-void civ3::ui::UnusedForm::advisor_screen_made() { reinterpret_cast<civ3::Advisor*>(this)->Advisor::advisor_screen_made(); }
-void civ3::ui::UnusedForm::mouse_move(uint32_t a0, uint32_t a1) { reinterpret_cast<civ3::Advisor*>(this)->word_box_move(static_cast<int32_t>(a0), static_cast<int32_t>(a1)); }
-uint32_t civ3::ui::UnusedForm::left_button_up(int32_t a0, int32_t a1) { reinterpret_cast<civ3::Advisor*>(this)->word_box_click(a0, a1); return 0; }
+void civ3::ui::UnusedForm::advisor_screen_made() { civ3::detail::vtable_dropped_trap("unused_form_vtable", 0x184, "Advisor::advisor_screen_made"); }
+void civ3::ui::UnusedForm::mouse_move(uint32_t, uint32_t) { civ3::detail::vtable_dropped_trap("unused_form_vtable", 0x6c, "Advisor::word_box_move"); }
+uint32_t civ3::ui::UnusedForm::left_button_up(int32_t, int32_t) { civ3::detail::vtable_dropped_trap("unused_form_vtable", 0x74, "Advisor::word_box_click"); }
 void civ3::ui::UnusedForm::reset() { civ3::ui::screen_no_advisor(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this))); }
 uint32_t civ3::ui::UnusedForm::frame_extent() { return static_cast<uint32_t>(civ3::ui::slot_answers_no(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this)))); }
 
-// MapRendererStorage: 

@@ -177,11 +177,8 @@ int32_t* civ3::MapMessage::place() {
 	return self->rect;
 }
 
-namespace civ3::ui {
-
-MapMessage* map_message_construct(MapMessage* self) {
-	new (self) MapMessage;
-	engine::timer_construct(&self->timer);
+civ3::MapMessage::MapMessage() {
+	MapMessage* self = this;
 	self->waiting = 0;
 	self->lowered = 0;
 	self->on_screen = 0;
@@ -192,8 +189,10 @@ MapMessage* map_message_construct(MapMessage* self) {
 	self->color = 0xffffffff;
 	self->x = -1;
 	self->y = -1;
-	return self;
 }
+
+namespace civ3::ui {
+
 
 uint32_t map_message_first_second(Word timer_message) {
 	// The first second over, the timer starts its time again in four.

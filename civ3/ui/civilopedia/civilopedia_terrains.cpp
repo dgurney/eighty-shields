@@ -51,13 +51,15 @@ void set_name(CivilopediaEntry* e, const char* name) {
 
 } // namespace
 
-CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, int32_t index, uint8_t made) {
+} // namespace civ3::ui
+
+civ3::CivilopediaTerrain::CivilopediaTerrain(int32_t index, uint8_t made_record) {
+	CivilopediaMadeEntry* self = this;
 	CivilopediaEntry* e = self;
 	civ3::biq::Terrain* terrains = civ3::the_scenario().terrains;
-	new (self) CivilopediaTerrain;
 	e->allowed = 0;
 	e->allowed_count = 0;
-	self->made = made;
+	self->made = made_record;
 	e->kind = CivilopediaEntry::terrain;
 	e->record = index;
 	const auto set_key = [&](const char* key) {
@@ -67,25 +69,25 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 	const auto label = [&](uint32_t offset) {
 		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	};
-	if (!made) {
+	if (!made_record) {
 		self->record_at = (terrains + index);
-		set_name(e, static_cast<civ3::biq::Terrain*>(self->record_at)->get_name());
+		ui::set_name(e, static_cast<civ3::biq::Terrain*>(self->record_at)->get_name());
 		e->key.assign(static_cast<biq::Terrain*>(self->record_at)->civilopedia_entry.view());
 		e->key[0x3f] = 0;
 	} else {
-		biq::Terrain* record(static_cast<biq::Terrain*>(crt::operator_new(sizeof(biq::Terrain))));
-		self->record_at = record ? civ3::game::terrain_construct(record) : nullptr;
+		void* const block = crt::operator_new(sizeof(biq::Terrain));
+		self->record_at = block ? new (block) biq::Terrain : nullptr;
 		const auto own = [&] { return static_cast<biq::Terrain*>(self->record_at); };
 		switch (static_cast<int32_t>(static_cast<uint32_t>(e->record) - static_cast<uint32_t>(civ3::the_scenario().terrain_count))) {
-		case river:
-			set_name(e, label(labels::river));
+		case ui::river:
+			ui::set_name(e, label(labels::river));
 			set_key("TERR_River");
 			own()->food = civ3::clamp_int(0, 0, 25);
 			own()->shields = civ3::clamp_int(0, 0, 25);
 			own()->commerce = civ3::clamp_int(1, 0, 25);
 			break;
-		case grassland_with_shield: {
-			set_name(e, label(labels::grassland_with_shield));
+		case ui::grassland_with_shield: {
+			ui::set_name(e, label(labels::grassland_with_shield));
 			set_key("TERR_Grassland_with_Shield");
 			const auto of = [&] { return (terrains + static_cast<int32_t>(biq::Terrain::grassland)); };
 			own()->food = civ3::clamp_int(of()->food, 0, 25);
@@ -98,8 +100,8 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 			own()->movement_cost = civ3::clamp_int(of()->movement_cost, 0, 1000);
 			break;
 		}
-		case fresh_water_lake: {
-			set_name(e, label(labels::fresh_water_lake));
+		case ui::fresh_water_lake: {
+			ui::set_name(e, label(labels::fresh_water_lake));
 			set_key("TERR_Fresh_Water_Lake");
 			const auto of = [&] { return (terrains + static_cast<int32_t>(biq::Terrain::coast)); };
 			own()->food = civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(of()->food) + 1), 0, 25);
@@ -119,26 +121,21 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 	e->line_count = -1;
 	e->lines = 0;
 	e->more_lines = 0;
-	return self;
 }
 
-} // namespace civ3::ui
 
 civ3::CivilopediaEntry* civ3::CivilopediaTerrain::delete_entry(uint32_t flags) {
-	CivilopediaMadeEntry* self = static_cast<civ3::CivilopediaMadeEntry*>(this);
-	destruct();
-	if (flags & 1) crt::operator_delete(self);
-	return self;
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
 
-void civ3::CivilopediaTerrain::destruct() {
+civ3::CivilopediaTerrain::~CivilopediaTerrain() {
 	CivilopediaMadeEntry* self = this;
 	CivilopediaEntry* e = self;
 	ui::civilopedia_page::free_texts(e);
 	if (self->made) {
-		// Its own record, as a terrain's destructor frees one.
+		// Its own record's destructor, and the record freed.
 		if (biq::Terrain* record = static_cast<biq::Terrain*>(self->record_at)) {
-			record->set_resource_count(0, 1);
+			std::destroy_at(record);
 			crt::operator_delete(record);
 		}
 		self->record_at = nullptr;
@@ -152,15 +149,13 @@ void civ3::CivilopediaTerrain::draw_page() {
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
 	char* const key = key_buffer.ptr();
 	ui::civilopedia_page::Page page(depth);
 	CivilopediaEntry* e = self;
 	if (!self->made) self->record_at = &civ3::the_scenario().terrains[e->record];
 	page.head(e, 0x80000200, 0x41);
 	page.blue_links();
-	page.read_texts(e, reader, key);
+	page.read_texts(e, key);
 	if (ui::civilopedia_page::Page::describes(e)) {
 		page.paragraphs(e->more_lines, e->more_count, false, 0x33);
 		return;
@@ -246,12 +241,10 @@ void civ3::CivilopediaTerrain::draw_icon(int32_t x, int32_t y, Form* form) {
 	// The picture's surface and the sprite cut of it, where the original's
 	// frame has them; the calls go below them.
 	CivilopediaEntry* e = self;
-	Surface picture_storage{};
-	Surface* picture = &picture_storage;
-	Sprite cut_storage{};
-	Sprite* cut = &cut_storage;
-	civ3::engine::surface_construct(picture);
-	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(cut));
+	ZeroFilled<Surface> picture_storage;
+	Surface* picture = picture_storage.get();
+	ZeroFilled<Sprite> cut_storage;
+	Sprite* cut = cut_storage.get();
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	form->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
@@ -260,7 +253,5 @@ void civ3::CivilopediaTerrain::draw_icon(int32_t x, int32_t y, Form* form) {
 	static_cast<civ3::Sprite*>(cut)->draw(ui::civilopedia_page::window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	picture->Surface::release_surface();
 	static_cast<civ3::Sprite*>(cut)->release();
-	ui::civilopedia_page::end_sprite(cut);
-	civ3::engine::surface_destruct(picture);
 }
 

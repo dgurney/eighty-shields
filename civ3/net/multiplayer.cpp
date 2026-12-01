@@ -28,11 +28,4 @@ bool civ3::net::is_multiplayer_host() {
 // The original calls is_multiplayer and inverts al.
 bool civ3::net::is_single_player() { return !is_multiplayer(); }
 
-namespace civ3::net {
-
-void player_record_reset(mp_player::Record* self) {
-		self->reset();
-}
-
-} // namespace civ3::net
 

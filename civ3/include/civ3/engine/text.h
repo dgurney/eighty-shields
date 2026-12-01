@@ -13,11 +13,8 @@ struct PictureList;
 
 namespace civ3::engine {
 
-civ3::DrawingFont* font_construct(civ3::DrawingFont* font);
-void font_destruct(civ3::DrawingFont* font);
 uint32_t fonts_initialize(civ3::DrawingFont* font);
 void fonts_shutdown();
-civ3::DrawingFontTable* font_table_construct(civ3::DrawingFontTable* table);
 uint32_t font_global_initialize();
 DrawingFont* font_global_construct();
 uint32_t font_global_register();
@@ -34,7 +31,6 @@ const char* text_scan_dropdown_boundary(const char* text, uint32_t* left);
 
 namespace civ3::engine {
 
-TextReader* text_reader_construct_sized(TextReader* reader, uint32_t size);
 
 char* text_read_line_pooled();
 char* text_read_field();
@@ -49,19 +45,23 @@ void text_reader_global_destruct();
 char* prefs_value_init();
 char* prefs_value2_init();
 
-TextIndex* text_index_construct(TextIndex* index);
-void text_index_destruct(TextIndex* index);
 int32_t text_index_find(const char* name, const char* key);
 int32_t text_indexes_init();
 uint32_t text_indexes_construct();
 int32_t text_indexes_register();
 void text_indexes_destruct();
 
-StringPool* string_pool_construct(StringPool* pool);
 int32_t text_buffer_init();
 StringPool* text_buffer_construct();
 int32_t text_buffer_register();
 void text_buffer_destruct();
+// Whether the text buffer holds the labels: its `filled`, and false while
+// the buffer is not constructed. The scenario's static constructor resets
+// its flavours, which ask this, before the start-up constructs the buffer,
+// where the original reads the buffer's zero-filled storage; its exit
+// destructor does after the exit has destroyed the buffer, which the
+// engine's shutdown has cleared (filled 0) before.
+bool text_buffer_filled();
 
 void text_labels_free();
 bool labels_load();

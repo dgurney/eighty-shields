@@ -11,7 +11,7 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/globals.h"
 #include "platform/timer.h"
-#include "civ3/game/continents.h"
+#include "civ3/game/map.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/exe_names.h"
@@ -540,6 +540,5 @@ void civ3::MapBase::find_landmasses() {
 	}
 	map->finish_sorted_continents();
 	crt::operator_delete(static_cast<void*>(queue));
-	local->DataIO::destruct();
 }
 

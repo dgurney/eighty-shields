@@ -121,9 +121,8 @@ int32_t load_scenario(const char* path, const char* folder, std::initializer_lis
 
 void civ3::MpSession::send_save_file(int32_t to, const char* path) {
 	MpSession* self = this;
-	TempFile temp_storage{};
-	TempFile* temp = &temp_storage;
-	save::temp_file_construct(temp);
+	ZeroFilled<TempFile> temp_storage;
+	TempFile* temp = temp_storage.get();
 	CrtFile* const stream = net::compress_to(temp, path, net::save_temp());
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
@@ -140,15 +139,13 @@ void civ3::MpSession::send_save_file(int32_t to, const char* path) {
 	}
 	crt::remove(net::save_temp());
 	self->ready[mp_player::local_slot()] = 1;
-	temp->TempFile::destruct();
 }
 
 namespace civ3::net {
 
 void send_rules_file(int32_t to) {
-	TempFile temp_storage{};
-	TempFile* temp = &temp_storage;
-	save::temp_file_construct(temp);
+	ZeroFilled<TempFile> temp_storage;
+	TempFile* temp = temp_storage.get();
 	// civ3F.bix for a scenario of the Fantasy rules, else conquests.biq.
 	const char* const rules = civ3::the_scenario().rules_kind == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr()
 	                                                                           : ::civ3::source_literals::str_conquests_biq.ptr();
@@ -173,16 +170,14 @@ void send_rules_file(int32_t to) {
 		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), reinterpret_cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message);
 	}
-	temp->TempFile::destruct();
 }
 
 } // namespace civ3::net
 
 void civ3::MpSession::send_scenario_file(int32_t to) {
 	MpSession* self = this;
-	TempFile temp_storage{};
-	TempFile* temp = &temp_storage;
-	save::temp_file_construct(temp);
+	ZeroFilled<TempFile> temp_storage;
+	TempFile* temp = temp_storage.get();
 	CrtFile* const stream =
 		net::compress_to(temp, static_cast<const char*>(the_scenario().file.ptr()), net::scenario_temp());
 	if (stream) {
@@ -207,7 +202,6 @@ void civ3::MpSession::send_scenario_file(int32_t to) {
 	}
 	self->ready[mp_player::local_slot()] = 1;
 	crt::remove(net::scenario_temp());
-	temp->TempFile::destruct();
 }
 
 void civ3::MpSession::receive_rules_file(const uint8_t* data, uint32_t size, int32_t defaults) {

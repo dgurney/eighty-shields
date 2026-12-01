@@ -87,7 +87,7 @@ CIV3_STRING(str_verbose_prefix, "VERBOSE_");
 #include "civ3/net/mp_keys.h"
 #include "civ3/net/senders.h"
 #include "civ3/ui/aerial_view.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
@@ -430,15 +430,12 @@ void civ3::MainScreen::end_human_turn() {
 }
 
 int32_t civ3::MainScreen::confirm_population_unit(int32_t type, City* city) {
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 	civ3::engine::text_param_string(1, ui::type_name(type), static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 	popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_abandonbase.ptr(), ui::none, 0, 0, 0);
-	const uint32_t chosen = static_cast<uint32_t>(popup->show(0, 0));
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
-	return static_cast<int32_t>(chosen);
+	return popup->show(0, 0);
 }
 
 int32_t civ3::MainScreen::on_key(int32_t ch, int32_t key) {
@@ -992,8 +989,6 @@ Game* game = &the_game();
 void civ3::MainScreen::civ_destroyed(int32_t dead, int32_t killer) {
 	MainScreen* self = this;
 
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
 	civ3::FixedString<64> key{};
 	civ3::FixedString<64> text{};
 	const auto param = [&](uint32_t index, const char* value) {
@@ -1011,7 +1006,8 @@ void civ3::MainScreen::civ_destroyed(int32_t dead, int32_t killer) {
 	param(3, reinterpret_cast<const char*>(the_scenario().rules.culture_level_names + level));
 
 	if (killer == self->screen_player) {
-		ui::construct_game_popup(popup);
+		ZeroFilled<GamePopup> popup_storage;
+		GamePopup* popup = popup_storage.get();
 		if (static_cast<uint32_t>(civ3::net::is_multiplayer()) & 0xff) {
 			Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 			form->form_set_text(civ3::script_path().ptr(), ::source_literals::str_civ_destroyed_by_player_no_modal.ptr(), static_cast<int32_t>(ui::none), nullptr, 0x4000, nullptr);
@@ -1020,7 +1016,6 @@ void civ3::MainScreen::civ_destroyed(int32_t dead, int32_t killer) {
 			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_civ_destroyed_by_player.ptr(), ui::none, 0, 0, 0);
 			if (static_cast<uint32_t>(static_cast<civ3::Popup*>(popup)->show(0, 0)) == 0) the_advisors().open_advisor(3);
 		}
-		ui::destroy_game_popup(popup);
 	} else {
 		const bool met = killer > 0 && (player_of(s)->contact[killer] & Player::has_contact);
 		key.assign(met ? ::source_literals::str_civ_destroyed_by_civ.get() : ::source_literals::str_civ_destroyed.get());
@@ -1066,9 +1061,8 @@ void civ3::MainScreen::clean_map_popup() {
 	// map's bits and the game's, which the setup's file keeps. With the
 	// clean map on, the map is drawn anew where they changed; else it is
 	// turned on and the screen redrawn.
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	const uint32_t old = clean_map_bits();
 	popup->form_set_text(civ3::script_path().ptr(), ::source_literals::str_clean_map_prefs.ptr(), static_cast<int32_t>(0xffffffff), nullptr, 0x41, nullptr);
 	for (uint32_t k = 0; k < std::size(ui::clean_map_boxes); ++k) {
@@ -1099,7 +1093,6 @@ void civ3::MainScreen::clean_map_popup() {
 			static_cast<Window*>(self)->refresh();
 		}
 	}
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
 }
 
 // The clean map turned on or off (Ctrl-M's, the game menu's): the map's
@@ -1136,12 +1129,10 @@ void civ3::MainScreen::cities_popup() {
 	// text that there are none. The city picked is centred on. The list and
 	// the popup are where the original has them.
 	constexpr uint32_t no_cities = 0x7dc, title = 0x7d8;
-	NameList list_storage{};
-	NameList* list = &list_storage;
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	civ3::ui::name_list_construct(list);
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<NameList> list_storage;
+	NameList* list = list_storage.get();
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	popup->clear_choices(0x42, 0);
 	IdList* cities = &the_city_list();
 	const auto label = [&](uint32_t at) {
@@ -1195,8 +1186,6 @@ void civ3::MainScreen::cities_popup() {
 	if (picked >= 0)
 		if (City* city{static_cast<City*>(cities->object(picked))})
 			self->center_on(city->x, city->y, 0, 0, 0);
-	ui::destroy_game_popup(static_cast<GamePopup*>(popup));
-	list->destruct_base();
 }
 
 void civ3::MainScreen::go_to_city_popup(Unit* u) {
@@ -1211,21 +1200,14 @@ void civ3::MainScreen::go_to_city_popup(Unit* u) {
 	// whose first bytes the rest take, and reads them back after it made it.
 
 	constexpr uint32_t sea_label = 0x7e8, air_label = 0x7e0, land_label = 0x7e4;
-	NameList list_storage{};
-	NameList* list = &list_storage;
-
-	GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
 	int32_t landmasses_storage[8]{};
 	auto&& landmasses = landmasses_storage;
 	int32_t offset_y_storage{};
 	int32_t offset_x_storage{};
 	int32_t& offset_x = offset_x_storage, &offset_y = offset_y_storage;
-	civ3::ui::name_list_construct(list);
-	if (!u) {
-		list->destruct_base();
-		return;
-	}
+	ZeroFilled<NameList> list_storage;
+	NameList* list = list_storage.get();
+	if (!u) return;
 	Map* map = &the_map();
 	const auto tile = [&](int32_t x, int32_t y) {
 		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map->width) >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
@@ -1257,7 +1239,8 @@ void civ3::MainScreen::go_to_city_popup(Unit* u) {
 			++count;
 		}
 	}
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	popup->form_set_text(civ3::script_path().ptr(), ::source_literals::str_goto_city.ptr(), static_cast<int32_t>(0xffffffff), nullptr, 0x40, nullptr);
 	IdList* cities = &the_city_list();
 	const int32_t screen = self->screen_player;
@@ -1343,9 +1326,6 @@ const int32_t cx = city->x, cy = city->y;
 			u->goto_y = cy;
 		}
 	}
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
-	// The list's destructor, inlined whole.
-	list->destruct_base();
 }
 
 namespace civ3::ui {
@@ -1384,20 +1364,6 @@ void player_change_password(Player* self) {
 	const bool cancelled = static_cast<uint32_t>(popup->show(0, 0)) != 0;
 	if (cancelled) me()->password.assign(::civ3::source_literals::str_none.get());
 	else me()->password.assign(snippet_state::entered_text()[0].view());
-}
-
-} // namespace civ3::ui
-
-// The deleting destructor (its vtable's only slot) of the main screen's
-// member at 0x4d70, a class of that vtable and the current unit (0x4d74):
-// its vtable put back and the unit cleared, as its destructor does
-// (0x004ee550), then operator delete where bit 0 of the flags is set.
-namespace civ3::ui {
-
-CurrentUnitHolder* current_unit_holder_delete(CurrentUnitHolder* self, uint32_t flags) {
-	self->current_unit = 0;
-	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
 
 } // namespace civ3::ui

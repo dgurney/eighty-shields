@@ -147,20 +147,7 @@ struct AdvisorsForm : Form {
 	// sprites freed through its slot 0x180 and its cursor refreshed, and the
 	// form reset (0x0049dad0, the run's).
 	void free_art();
-	void destruct();
+	AdvisorsForm();
 };
 
-namespace ui {
-
-// Its constructor.
-AdvisorsForm* advisors_construct(AdvisorsForm* self);
-
-} // namespace ui
 } // namespace civ3
-
-namespace civ3::ui {
-
-uint32_t map_view_tile_destruct(MapViewTile* record);
-MapView* map_view_construct(MapView* view);
-
-} // namespace civ3::ui

@@ -35,13 +35,11 @@ struct MapViewTile {
 	uint8_t dirty;                     // 0x14
 	uint8_t pad0[0x18 - 0x15];
 	CIV3_FIELDS(x, y, allocator, first, last, end, dirty)
-};
 
-struct MapViewTileArray {
-	int32_t count;
-	MapViewTile first;
+	// (0x005784a0) A tile record made: its vector empty, its allocator 0.
+	MapViewTile();
+	~MapViewTile();
 };
-inline constexpr uint32_t tile_array_header = offsetof(MapViewTileArray, first);
 
 // A map view: its surfaces of the terrain (minimap_draw's), of the
 // territory over it, of the terrain shaded and the one drawn on the
@@ -77,7 +75,8 @@ struct MapView {
 	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,
 	            width, height, laid_out)
 
-	void destruct();
+	MapView();
+	~MapView();
 
 	uint32_t tint_land(Surface* target, MapViewTile* tile, int32_t colour);
 	// The view drawn anew: its terrain, shaded half toward grey, the territory
@@ -139,9 +138,6 @@ struct MapView {
 namespace ui {
 
 uint32_t minimap_draw(Surface* surface, int32_t width, int32_t height);
-
-// (0x005784a0) A tile record made: its vector empty, its allocator 0.
-MapViewTile* map_view_tile_construct(MapViewTile* self);
 
 // What MapView::draw is asked: no box of the main screen's view, and the
 // surface shown whole rather than its explored tiles.

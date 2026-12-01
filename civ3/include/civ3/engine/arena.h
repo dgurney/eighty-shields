@@ -26,9 +26,10 @@ struct Arena {
 	// What each growth adds to the buffer.
 	static constexpr int32_t growth = 0x400;
 
+	Arena();
+	virtual ~Arena();
 	uint8_t* alloc(int32_t size);
 	void reset();
-	void destruct();
 	uint32_t resize(uint32_t size);
 };
 
@@ -42,8 +43,6 @@ void* new_in_arena(uint32_t size, Arena* arena);
 namespace engine {
 
 void* arena_new(uint32_t size, Arena* arena);
-
-Arena* arena_construct(Arena* self);
 
 } // namespace engine
 

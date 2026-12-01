@@ -9,7 +9,6 @@
 
 namespace civ3::game {
 
-void dataio_only_destruct(DataIO* self);
 
 void save_guid_initialize();
 uint32_t city_list_initialize();
@@ -32,11 +31,6 @@ uint32_t players_initialize();
 uint32_t palaces_initialize();
 void palaces_destroy();
 uint32_t remark_groups_initialize();
-civ3::Game* game_base_construct(civ3::Game* g);
-History* history_construct(History* self);
-civ3::Palace* palace_construct(civ3::Palace* p);
-Game* game_construct(Game* self);
-civ3::biq::IntVector* int_vector_construct_empty(civ3::biq::IntVector* v);
 uint32_t unit_art_initialize();
 uint32_t input_timer_initialize();
 uint32_t lava_initialize();
@@ -49,7 +43,7 @@ uint32_t flak_units_initialize();
 uint32_t dummy_tile_initialize();
 uint32_t campaign_record_initialize();
 uint32_t replay_initialize();
-uint32_t input_timer_destroy();
+void input_timer_destroy();
 uint32_t lava_destroy();
 void campaign_record_destroy();
 void history_destroy();

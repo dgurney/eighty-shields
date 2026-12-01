@@ -43,12 +43,11 @@ struct ScienceAdvisor : Advisor {
 
 	void click(int32_t x, int32_t y);
 	void button(int32_t id);
-	void destruct();
+	ScienceAdvisor();
 };
 
 namespace ui {
 
-ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self);
 
 } // namespace ui
 } // namespace civ3

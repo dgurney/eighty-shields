@@ -82,7 +82,7 @@ CIV3_STRING(str_editorbldg, "EDITORBLDG");
 #include "civ3/game/player.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/art_assets.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/city_form.h"
@@ -111,7 +111,7 @@ void load_animation_of(CityForm* self, int32_t type) {
 	civ3::temp_str()[0] = 0;
 	const uint32_t owner = city->owner;
 	the_scenario().type_art_path(type, player(owner)->era, civ3::temp_str().ptr(), static_cast<int32_t>(owner));
-	civ3::the_unit_art().load_animation(civ3::temp_str().ptr(), &self->unit_animation.value, static_cast<City*>(self->city)->owner, 0xffffffff, 0xffffffff, false);
+	civ3::the_unit_art().load_animation(civ3::temp_str().ptr(), &self->unit_animation, static_cast<City*>(self->city)->owner, 0xffffffff, 0xffffffff, false);
 }
 
 } // namespace
@@ -123,7 +123,7 @@ void civ3::CityForm::load_unit_animation() { ui::load_animation_of(this, static_
 bool civ3::CityForm::load_unit_art(int32_t type) {
 	CityForm* self = this;
 	ui::load_animation_of(self, type);
-	return self->unit_animation.value.holds_art != 0;
+	return self->unit_animation.holds_art != 0;
 }
 
 void civ3::CityForm::draw_citizens() {
@@ -855,12 +855,9 @@ void civ3::CityForm::load_art() {
 	// The picture's surface, the text reader and a line's copy, where the
 	// original's frame has them; the calls go below it.
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	civ3::FixedString<0x104> line_copy{};
-	civ3::engine::surface_construct(surface);
 	surface->Surface::init(static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0, 1, 0, 0);
 	using Box = int32_t[4];
 	// A picture read where the scenario resolves it to another path than
@@ -1018,13 +1015,7 @@ void civ3::CityForm::load_art() {
 		}
 		if (cols && rows) {
 			const uint32_t count = static_cast<uint32_t>(rows) * static_cast<uint32_t>(cols);
-			void* const block = crt::operator_new(count * Sprite::size + SpriteArray::header_size);
-			Sprite* sprites = nullptr;
-			if (block) {
-				(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-				sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-				crt::eh_vector_constructor_iterator(sprites, Sprite::size, static_cast<int32_t>(count), &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-			}
+			Sprite* const sprites = crt::new_array<Sprite>(count);
 			self->luxury_icons = sprites;
 			Sprite* icons = sprites;
 			uint32_t sprite = 0;
@@ -1041,7 +1032,8 @@ void civ3::CityForm::load_art() {
 	char* const labels_kept = self->paths[CityForm::labels_path].ptr();
 	if (!crt::same_ignoring_case(labels, labels_kept)) {
 		self->paths[CityForm::labels_path].assign(cstr::view(labels));
-		civ3::engine::text_reader_construct(reader);
+		ZeroFilled<TextReader> reader_storage;
+		TextReader* reader = reader_storage.get();
 		reader->init(0x400);
 		const auto line = [&] { return reader->read_line(); };
 		const auto keep = [&](char* from) {
@@ -1100,7 +1092,6 @@ void civ3::CityForm::load_art() {
 			self->line_copy = keep(line_copy.ptr());
 			self->window()->regions.hover_delay = 500;
 		}
-		reader->base_destruct();
 	}
 	for (Sprite** icons : {&self->improvement_icons_small, &self->improvement_icons_large}) {
 		if (Sprite* old = *icons) {
@@ -1108,7 +1099,6 @@ void civ3::CityForm::load_art() {
 			*icons = nullptr;
 		}
 	}
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::CityForm::paint() {

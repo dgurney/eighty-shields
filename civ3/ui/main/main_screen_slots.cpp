@@ -44,7 +44,7 @@ RightClickScroll* right_click_scroll(ContextMenu* menu) {
 void RightClickMenu::delete_instance(uint32_t a0) {
 	ContextMenu* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~RightClickMenu();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -66,7 +66,7 @@ uint32_t main_screen_record_size(DataIO* dataio) { return dataio->DataIO::block_
 } // namespace civ3::ui
 
 void civ3::MainScreen::delete_instance(uint32_t flags) {
-	destruct();
+	this->~MainScreen();
 	if (flags & 1) crt::operator_delete(this);
 }
 
@@ -258,8 +258,8 @@ uint32_t context_menu_more(int32_t item, ContextMenu* menu) {
 	return 1;
 }
 
-void unused_game_popup_a_destroy() { unused_game_popup_a().GamePopup::destruct(); }
-void unused_game_popup_b_destroy() { unused_game_popup_b().GamePopup::destruct(); }
+void unused_game_popup_a_destroy() { std::destroy_at(&unused_game_popup_a()); }
+void unused_game_popup_b_destroy() { std::destroy_at(&unused_game_popup_b()); }
 
 } // namespace civ3::ui
 

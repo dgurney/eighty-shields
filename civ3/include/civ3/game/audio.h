@@ -55,24 +55,24 @@ uint32_t sound_set_up(uint16_t* system);
 namespace civ3::game {
 
 uint32_t unused_playlist_initialize();
-uint32_t unused_playlist_destroy();
+void unused_playlist_destroy();
 uint32_t menu_sound_initialize();
-uint32_t menu_sound_destroy();
+void menu_sound_destroy();
 uint32_t credits_sound_initialize();
-uint32_t credits_sound_destroy();
+void credits_sound_destroy();
 uint32_t unit_sounds_initialize();
-uint32_t unit_sounds_destroy();
+void unit_sounds_destroy();
 uint32_t interface_sounds_initialize();
-uint32_t interface_sounds_destroy();
+void interface_sounds_destroy();
 uint32_t diplomacy_sounds_initialize();
-uint32_t diplomacy_sounds_destroy();
+void diplomacy_sounds_destroy();
 uint32_t button_hover_sound_initialize();
-uint32_t button_hover_sound_destroy();
+void button_hover_sound_destroy();
 uint32_t ok_click_sound_initialize();
-uint32_t ok_click_sound_destroy();
+void ok_click_sound_destroy();
 uint32_t diplomacy_sound_initialize();
-uint32_t diplomacy_sound_destroy();
+void diplomacy_sound_destroy();
 uint32_t title_sound_initialize();
-uint32_t title_sound_destroy();
+void title_sound_destroy();
 
 } // namespace civ3::game

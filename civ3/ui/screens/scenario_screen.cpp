@@ -154,19 +154,15 @@ void rules(civ3::Surface* surface, const int32_t* bits, uint32_t first, uint32_t
 
 namespace civ3::ui {
 
-// The atexit end of Conquests!' list (0x0059eb50): its list's base's.
-void conquests_scenario_list_destruct() {
-	NameList* list = &the_conquests_scenario_list();
-	list->destruct_base();
-}
+// The atexit end of Conquests!' list (0x0059eb50): its destructor.
+void conquests_scenario_list_destroy() { std::destroy_at(&the_conquests_scenario_list()); }
 
 } // namespace civ3::ui
 
 void civ3::ScenarioScreen::load_labels() {
 	ScenarioScreen* self = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	reader->init(0x104);
 	char* const file = resolve(::civ3::source_literals::str_main_gui_labels.ptr());
 	if (!reader->open(file, ::source_literals::str_scenario_window_labels.ptr())) {
@@ -176,7 +172,6 @@ void civ3::ScenarioScreen::load_labels() {
 		}
 		reader->close();
 	}
-	reader->base_destruct();
 }
 
 namespace civ3::ui {
@@ -187,9 +182,8 @@ namespace civ3::ui {
 } // namespace civ3::ui
 
 void civ3::ScenarioScreen::load_art() {
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const auto read = [&](const char* name) {
 		surface->Surface::read_pcx(resolve(name), nullptr, 0, 0x100, 2);
 	};
@@ -218,7 +212,6 @@ void civ3::ScenarioScreen::load_art() {
 	cut(&scenario_icon_bix(), surface, 0x31, 1, 0x10, 0xe);
 	cut(&scenario_icon_file(), surface, 0x51, 1, 0x10, 0xe);
 	surface->Surface::release_surface();
-	civ3::engine::surface_destruct(surface);
 }
 
 // OK (-1) and close (-2), with their tooltips (the labels' 0x104 and 0)
@@ -470,30 +463,15 @@ uint32_t civ3::ScenarioScreen::end_screen() {
 	return self->preview.Surface::release_surface();
 }
 
-// The destructor (0x0059cd50): its vtables; its end (as its run's), its
-// list box (its own destructor's, its list part's, then its form's), its
-// two buttons (their destructors inlined), its surface
-// at 0x59c, then its form.
-uint32_t civ3::ScenarioScreen::destruct() {
-	ScenarioScreen* self = this;
-	new (self) civ3::ScenarioScreen;
-	self->end_screen();
-	// The list box's own destructor and its form's take its form part, 0x64
-	// into it, as the popup's choices' do (popup_choices_life.cpp).
-	civ3::ListBox* list = &self->list;
-	civ3::ui::list_box_destruct(list->window());
-	civ3::ui::list_part_destruct(list->base());
-	list->window()->Form::destruct();
-	for (Button* button : {&self->ok_button, &self->close_button})
-		civ3::ui::button_destruct(button);
-	civ3::engine::surface_destruct(&self->preview);
-	return self->Form::destruct();
-}
+// The destructor (0x0059cd50): its end (as its run's), then its members'
+// destructors, the last first: its list box (complete), its two buttons
+// (their destructors inlined) and its surface at 0x59c; then its form's.
+civ3::ScenarioScreen::~ScenarioScreen() { end_screen(); }
 // Its deleting destructor (0x0059cd30).
 void civ3::ScenarioScreen::delete_instance(uint32_t a0) {
 	ScenarioScreen* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~ScenarioScreen();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 
@@ -504,18 +482,6 @@ void civ3::ScenarioScreen::delete_owned(uint32_t a0) {
 	static_cast<ScenarioScreen*>(Form::from_surface(surface))->ScenarioScreen::delete_instance(a0);
 }
 
-// The constructor (scenario_screen_construct): the form, its surface at
-// 0x59c, its two buttons and its list box (complete), then its argument at
-// 0x2908 and the screen's vtables. Its `this`.
-civ3::ScenarioScreen* civ3::ui::scenario_screen_construct(ScenarioScreen* screen, int32_t scenarios) {
-	ScenarioScreen* self = screen;
-	civ3::engine::form_construct(self);
-	civ3::engine::surface_construct(&self->preview);
-	civ3::ui::button_construct(&self->close_button);
-	civ3::ui::button_construct(&self->ok_button);
-	civ3::ui::list_box_construct(&self->list, 1);
-	screen->scenarios = scenarios;
-	new (self) civ3::ScenarioScreen;
-	return screen;
-}
-
+// The constructor (0x0059cc90): the form, its surface at 0x59c, its two
+// buttons and its list box (complete), then its argument at 0x2908.
+civ3::ScenarioScreen::ScenarioScreen(int32_t scenarios) { this->scenarios = scenarios; }

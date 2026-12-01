@@ -53,7 +53,8 @@ CIV3_STRING(str_gcon_mobilization, "GCON_Mobilization");
 #include "civ3/game/biq/government.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_culture.h"
@@ -817,42 +818,13 @@ bool DomesticAdvisor::happiness_advice() {
 
 uint32_t DomesticAdvisor::frame_extent() { return keeps_art; }
 
-// The advisors' base, two fonts (0x3eb8 and 0x3ed8), its regions' table
-// (0x4020), a sprite (0x4570), its scroll bar (0x45a8) and five buttons,
-// and its vtables.
-Form* domestic_advisor_construct(Form* self) {
-	DomesticAdvisor* advisor = static_cast<DomesticAdvisor*>(self);
-	construct_advisor_base(static_cast<Advisor*>(self));
-	for (uint32_t i = 0; i < std::size(advisor->fonts); ++i)
-		engine::font_construct(&advisor->fonts[i]);
-	construct_table(&advisor->regions);
-	construct_sprite(&advisor->panel_sprite);
-	construct_scroll_bar(&advisor->scroll_bar);
-	for (uint32_t i = 0; i < std::size(advisor->arrows); ++i)
-		construct_button(&advisor->arrows[i]);
-	construct_button(&advisor->close_button);
-	new (self) civ3::ui::DomesticAdvisor;
-	return self;
-}
-void DomesticAdvisor::destruct() {
-	Form* self = this;
-	DomesticAdvisor* advisor = static_cast<DomesticAdvisor*>(self);
-	new (self) civ3::ui::DomesticAdvisor;
-	button_destruct(&advisor->close_button);
-	for (size_t i = std::size(advisor->arrows); i-- > 0;)
-		button_destruct(&advisor->arrows[i]);
-	destruct_scroll_bar(&advisor->scroll_bar);
-	destruct_sprite(&advisor->panel_sprite);
-	destruct_table(&advisor->regions);
-	destruct_font(&advisor->fonts[1]);
-	destruct_font(&advisor->fonts[0]);
-	destruct_advisor_base(static_cast<Advisor*>(self));
-}
-
+// Its constructor and destructor are its members': the advisors' base, two
+// fonts (0x3eb8 and 0x3ed8), its regions' table (0x4020), a sprite
+// (0x4570), its scroll bar (0x45a8) and five buttons.
 void DomesticAdvisor::delete_instance(uint32_t a0) {
 	Form* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	this->~DomesticAdvisor();
 	if (flags & 1) crt::operator_delete(self);
 }
 

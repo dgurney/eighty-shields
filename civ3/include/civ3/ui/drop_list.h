@@ -39,14 +39,14 @@ struct DropList : ListBox {
 	static DropList* from_part(ListBoxBase* part) { return dynamic_cast<DropList*>(part); }
 	ListBox* box() { return this; }
 
-	void destruct();
+	DropList();
+	~DropList();
 };
 
 } // namespace civ3
 
 namespace civ3::ui {
 
-void drop_list_form_destruct(Form* form);
 uint32_t drop_list_mouse_move(Form* form, int32_t x, int32_t y);
 void drop_list_chosen(Form* form, int32_t x, int32_t y);
 

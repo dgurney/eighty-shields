@@ -118,9 +118,6 @@ void read_lists(TripleList (&lists)[list_count], const uint8_t* buffer, uint32_t
 
 } // namespace
 
-civ3::Player* civ3::game::player_construct(civ3::Player* p) { return new (p) Player; }
-civ3::Player* civ3::game::player_base_construct(civ3::Player* p) { return static_cast<Player*>(new (p) PlayerBase); }
-
 // A player's culture: none, of no player, "CULT" and its block.
 civ3::Culture::Culture() {
 	level = 0;
@@ -138,25 +135,7 @@ civ3::PlayerBase::PlayerBase() {
 	p->tech_acquired_first_source[0] = 0;
 	p->tech_acquired_second_source[0] = 0;
 	p->acquired_tech = -1;
-	const auto lists = [&](TripleList (&l)[list_count]) {
-		civ3::crt::eh_vector_constructor_iterator(&l, sizeof(civ3::TripleList), list_count, &civ3::triple_list::construct, &civ3::triple_list::destruct);
-	};
-	lists(p->lists);
-	// The two espionages, the diplomat's and the spy's, each a class of its
-	// own in the array's slots.
-	new (&p->espionage[0]) DiplomatEspionage;
-	new (&p->espionage[1]) SpyEspionage;
 	civ3::Ring* ring = &p->research_goals;
-	ring->start = 0;
-	ring->count = 0;
-	ring->changed = 0;
-	lists(p->hotseat_offers);
-	lists(p->lists_1ed0);
-	civ3::PlayerHash* hash = &p->hash;
-	hash->count = 0;
-	hash->bucket_count = 0;
-	hash->buckets = 0;
-	hash->mask = 0x1f;
 	p->fourcc =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_lead.get()), true);
 	ring->start = 0;
@@ -465,11 +444,19 @@ uint32_t civ3::PlayerBase::read(void* bytes) {
 }
 
 // 0x0047a960
+civ3::Ring::Ring() {
+	start = 0;
+	count = 0;
+	changed = 0;
+}
+civ3::Ring::~Ring() {
+	start = 0;
+	count = 0;
+	changed = 0;
+}
 civ3::Ring* civ3::Ring::delete_with(uint32_t flags) {
 	Ring* ring = this;
-	ring->start = 0;
-	ring->count = 0;
-	ring->changed = 0;
+	ring->~Ring();
 	if (flags & 1) crt::operator_delete(ring);
 	return ring;
 }

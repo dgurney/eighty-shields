@@ -18,12 +18,6 @@ bool rect_contains(int32_t x, int32_t y, UiRect* rect) {
 }
 
 namespace {
-struct RegionArray {
-	int32_t count;
-	civ3::RegionEntry first;
-};
-constexpr uint32_t region_array_header = offsetof(RegionArray, first);
-
 CIV3_GLOBAL(region_entries_moving, region_entries_moving, uint32_t);
 
 int32_t hit(RegionMap* map, int32_t x, int32_t y, uint32_t* id, uint32_t* detail, UiRect* rect) {
@@ -54,12 +48,6 @@ int32_t region_map_at_rect(RegionMap* map, int32_t x, int32_t y, uint32_t* id, u
 	return hit(map, x, y, id, detail, rect);
 }
 
-RegionEntry* region_entry_construct(RegionEntry* entry) {
-	new (entry) RegionEntry;
-	entry->tooltip = 0;
-	return entry;
-}
-
 void region_entry_clear(RegionEntry* entry) {
 	if (!region_entries_moving() && entry->tooltip) {
 		crt::free(static_cast<void*>(entry->tooltip));
@@ -67,18 +55,13 @@ void region_entry_clear(RegionEntry* entry) {
 	}
 }
 
-void region_entry_destruct(RegionEntry* entry) {
-	region_entry_clear(entry);
-}
-
 void* region_entry_delete(RegionEntry* entry, uint8_t flags) {
 	void* block = reinterpret_cast<void*>(entry);
 	if (flags & 2) {
 		// new[]'s block: the count in the dword before the entries.
-		block = reinterpret_cast<uint8_t*>(entry) - static_cast<int32_t>(region_array_header);
-		const int32_t count = (static_cast<civ3::crt::ArrayHeader*>(block))->count;
-		crt::eh_vector_destructor_iterator(entry, sizeof(RegionEntry), count, &region_entry_destruct);
-	} else region_entry_destruct(entry);
+		block = crt::array_header<RegionEntry>(entry);
+		crt::destroy_array_elements(entry);
+	} else entry->~RegionEntry();
 	if (flags & 1) crt::operator_delete(block);
 	return block;
 }
@@ -105,28 +88,9 @@ void region_map_clear(RegionMap* map) {
 	region_map_initialize(map);
 }
 
-RegionMap* table_construct(RegionMap* map) {
-	civ3::engine::timer_construct(&map->timer);
-	new (map) RegionMap;
-	map->hover_delay = 1000;
-	region_map_initialize(map);
-	return map;
-}
-
-void table_destruct(RegionMap* map) {
-	region_map_clear(map);
-	map->timer.destruct();
-}
-
 namespace {
-RegionEntry* allocate(uint32_t count) {
-	void* const block = crt::operator_new(count * sizeof(RegionEntry) + region_array_header);
-	if (!block) return nullptr;
-	(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-	RegionEntry* result = reinterpret_cast<RegionEntry*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(region_array_header)));
-	crt::eh_vector_constructor_iterator(reinterpret_cast<void*>(result), sizeof(RegionEntry), static_cast<int32_t>(count), &region_entry_construct, &region_entry_destruct);
-	return result;
-}
+// new[] of `count` entries.
+RegionEntry* allocate(uint32_t count) { return crt::new_array<RegionEntry>(static_cast<int32_t>(count)); }
 }
 
 void region_map_reset(RegionMap* map, uint32_t capacity) {
@@ -246,7 +210,7 @@ void region_map_hide_tip(RegionMap* map) {
 }
 
 RegionMap* table_delete(RegionMap* map, uint8_t flags) {
-	table_destruct(map);
+	map->~RegionMap();
 	if (flags & 1) crt::operator_delete(map);
 	return map;
 }
@@ -258,4 +222,14 @@ uint32_t region_map_timer(Word index, Word map) {
 }
 
 } // namespace civ3::ui
+
+civ3::RegionEntry::RegionEntry() { tooltip = 0; }
+civ3::RegionEntry::~RegionEntry() { ui::region_entry_clear(this); }
+
+// The table: its timer, a second's hover, and no entries.
+civ3::RegionMap::RegionMap() {
+	hover_delay = 1000;
+	ui::region_map_initialize(this);
+}
+civ3::RegionMap::~RegionMap() { ui::region_map_clear(this); }
 

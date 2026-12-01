@@ -33,6 +33,11 @@ struct MpSetupSlot : Picker {
 
 	static const uint32_t size;
 
+	// Its constructor (0x004961e0) and destructor (0x00496200): the
+	// picker's, and its id 0.
+	MpSetupSlot();
+	~MpSetupSlot();
+
 	// The pickers' ids: the game's settings in the screen's left column (0
 	// to 10), the players' slots (11 to 18) and their civilizations (19 to
 	// 26).
@@ -301,7 +306,12 @@ struct MpSession : Form {
 	// staging screen that reads nothing of it.
 	void clear_player_records();
 
-	void destruct();
+	// Its constructor (0x00496010): its form, sprites, buttons, pickers,
+	// surface, chat field and scroll bars. Its destructor (0x00496220) ends
+	// them, back; its deleting destructor is slot 0 of mp_session_vtable
+	// (0x004966d0), and the same from its surface's slot 3 (0x004961d0).
+	MpSession();
+	~MpSession();
 	// Its reset and run from the main menu (civ3/ui/mp_setup_run.cpp): the
 	// reset (0x004858f0) makes and fills the screen; the run (0x00486710)
 	// makes it again for the game's type, runs it, and keeps its choices: the
@@ -412,17 +422,6 @@ struct MpSession : Form {
 
 namespace civ3::ui {
 
-// Its life (civ3/ui/mp_setup_session.cpp): its constructor (0x00496010,
-// its form, sprites, buttons, pickers, surface, chat field and scroll
-// bars), its destructor (0x00496220), its deleting destructor (slot 0 of
-// mp_session_vtable, 0x004966d0, and the same from its surface's slot 3,
-// 0x004961d0), its pickers' constructor (0x004961e0) and destructor
-// (0x00496200), and a player's record's constructor (0x00495fa0).
-MpSession* mp_session_construct(MpSession* self);
-MpSetupSlot* mp_setup_slot_construct(MpSetupSlot* self);
-void mp_setup_slot_destruct(MpSetupSlot* self);
-mp_player::Record* mp_player_record_construct(mp_player::Record* self);
-
 // The most players the screen takes (0x004966b0, which its callers call
 // with the screen in ecx, unread): the map's, at most the scenario's
 // civilizations less random.
@@ -456,14 +455,13 @@ uint32_t mp_setup_screen(int32_t, int32_t);
 // records' custom names, civilizations (random ones drawn), start
 // locations by the sea, colours, a scenario's alliances and embassies.
 void mp_start_players();
-// The start's waiting popup's destructor (0x00495870): the game popup's, as
-// Popup::destruct inlines its members. Only its deleting destructor and the
-// start's unwinding call it; the start inlines its own (mp_setup_start.cpp).
-void mp_waiting_popup_destruct(GamePopup* self);
-// Its deleting destructor (0x00495a50), and its surface part's thunk
-// (0x00495f70, Form::surface_at into it), which its vtables hold.
-GamePopup* mp_waiting_popup_delete(GamePopup* self, int32_t flags);
-GamePopup* mp_waiting_popup_surface_delete(Surface* surface, int32_t flags);
+// The start's waiting popup's deleting destructor (0x00495a50), and its
+// surface part's thunk (0x00495f70, Form::surface_at into it), which its
+// vtables hold. Its destructor (0x00495870) is the game popup's, as
+// Popup's inlines its members; only the deleting destructor and the start's
+// unwinding call it, the start inlining its own (mp_setup_start.cpp).
+MpWaitingPopup* mp_waiting_popup_delete(MpWaitingPopup* self, int32_t flags);
+MpWaitingPopup* mp_waiting_popup_surface_delete(Surface* surface, int32_t flags);
 
 } // namespace civ3::ui
 

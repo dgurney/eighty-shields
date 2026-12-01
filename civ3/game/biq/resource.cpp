@@ -23,9 +23,8 @@ using civ3::biq::Resource;
 
 } // namespace
 
-// The constructor: the default name and an empty entry, no tech, the rest 0.
-// Returns what the original leaves in eax, the yields' address.
-int32_t* civ3::biq::resource::construct(Resource* r) {
+civ3::biq::Resource::Resource() {
+	Resource* r = this;
 	r->unread = 0;
 	r->name.assign_padded(::source_literals::str_good_name.get());
 	r->civilopedia_entry.assign_padded("");
@@ -37,7 +36,6 @@ int32_t* civ3::biq::resource::construct(Resource* r) {
 	r->food = 0;
 	r->shields = 0;
 	r->commerce = 0;
-	return &r->food;
 }
 
 // resize(count): the array freed as one block, without destructors, and a
@@ -47,7 +45,7 @@ int32_t* civ3::biq::resource::construct(Resource* r) {
 // the free left.
 void civ3::ScenarioBase::resources_resize(int32_t count) {
 	ScenarioBase* s = this;
-	civ3::biq::resize_records<biq::resource::construct>(s->resources, s->resource_count, count);
+	civ3::biq::resize_records(s->resources, s->resource_count, count);
 }
 
 // read(stream): the record from its length on. Returns

@@ -12,44 +12,19 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/exe_names.h"
 
-namespace civ3::engine {
-namespace {
-
-void set_vtables(DebugWindow* self) {
-	new (self) civ3::engine::DebugWindow;
-}
-
-} // namespace
-
-DebugWindow* debug_window_construct(DebugWindow* self) {
-	form_construct(self);
-	font_construct(&self->font);
-	timer_construct(&self->timer);
-	set_vtables(self);
-	self->pending = 0;
-	return self;
-}
-
-} // namespace civ3::engine
+civ3::engine::DebugWindow::DebugWindow() { pending = 0; }
 
 void civ3::engine::DebugWindow::reset_debug() {
 	DebugWindow* self = this;
 	self->pending = 0;
 }
 
-void civ3::engine::DebugWindow::destruct() {
-	DebugWindow* self = this;
-	set_vtables(self);
-	self->reset_debug();
-	self->timer.destruct();
-	self->font.release();
-	self->Form::destruct();
-}
+civ3::engine::DebugWindow::~DebugWindow() { reset_debug(); }
 
 namespace civ3::engine {
 
 void civ3::engine::DebugWindow::delete_instance(uint32_t flags) {
-	destruct();
+	this->~DebugWindow();
 	if (flags & 1) crt::operator_delete(this);
 }
 
@@ -63,15 +38,13 @@ uint32_t debug_window_initialize() {
 	return debug_window_register();
 }
 
-DebugWindow* debug_window_construct_static() {
-	return debug_window_construct(&debug_window());
-}
+DebugWindow* debug_window_construct_static() { return new (&debug_window()) DebugWindow; }
 
 uint32_t debug_window_register() {
 	return platform::lifetime::on_exit(&debug_window_destroy);
 }
 
-void debug_window_destroy() { debug_window().destruct(); }
+void debug_window_destroy() { std::destroy_at(&debug_window()); }
 
 } // namespace civ3::engine
 

@@ -119,18 +119,13 @@ void civ3::MainScreen::other_unit(Unit* u, uint8_t no_ask) {
 	if (!(seen & 1u << (static_cast<uint32_t>(player(self->screen_player)->id) & 31))) return;
 	// The popup that offers to talk to its player, but with `no_ask`.
 	if (!no_ask) {
-		civ3::GamePopup popup_storage{};
-		Popup* popup = &popup_storage;
-		ui::construct_game_popup(static_cast<GamePopup*>(popup));
+		ZeroFilled<GamePopup> popup_storage;
+		Popup* popup = popup_storage.get();
 		engine::text_param_string(0, static_cast<const char*>(player(u->owner)->civ_adjective()), -1, -1);
 		char* const type = civ3::the_scenario().unit_types[u->type].name.ptr();
 		civ3::engine::text_param_string(1, type, static_cast<int32_t>(ui::none), static_cast<int32_t>(ui::none));
 		popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_enemy_unit_doubleclick.ptr(), ui::none, 0, 0, 0);
-		if (static_cast<uint32_t>(popup->show(0, 0)) == 1) {
-			static_cast<GamePopup*>(popup)->GamePopup::destruct();
-			return;
-		}
-		ui::destroy_game_popup(static_cast<GamePopup*>(popup));
+		if (static_cast<uint32_t>(popup->show(0, 0)) == 1) return;
 	}
 	the_diplomacy_form().do_diplomacy(-1, 0, u->owner, uint8_t{1}, uint8_t{0}, uint8_t{0}, nullptr, nullptr);
 }
@@ -138,11 +133,9 @@ void civ3::MainScreen::other_unit(Unit* u, uint8_t no_ask) {
 void civ3::MainScreen::name_unit(Unit* u, uint8_t leader) {
 	// The name offered, the unit's or its type's, in the frame where the
 	// original has it for the popup's edit field: 0x38 characters, padded.
-
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
 	civ3::FixedString<0x39> offered{};
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	char* const name = u->name[0] ? u->name.ptr() : the_scenario().unit_types[u->type].name.ptr();
 	offered.assign_n(std::string_view(name, 0x38), 0x38);
 	offered[0x38] = 0;
@@ -160,7 +153,6 @@ void civ3::MainScreen::name_unit(Unit* u, uint8_t leader) {
 			u->name.assign(snippet_state::entered_text()[0].view());
 		}
 	}
-	popup->GamePopup::destruct();
 }
 
 // The screen's player's popup that `city` needs `building` to grow

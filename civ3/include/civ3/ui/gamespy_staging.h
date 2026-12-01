@@ -26,6 +26,11 @@ struct GamespyPicker : Picker {
 	CIV3_FIELDS(unknown_34bc)
 
 	static const uint32_t size;
+
+	// Its constructor (0x00496880) and destructor (0x004968a0): the
+	// picker's, its class's vtable and its dword.
+	GamespyPicker();
+	~GamespyPicker();
 };
 inline constexpr uint32_t GamespyPicker::size = sizeof(GamespyPicker);
 
@@ -60,20 +65,15 @@ struct GamespyStaging : Form {
 	CIV3_FIELDS(button, sprite_c48, sprites_c74, sprites_cf8, sprites_d7c, sprite_e00, pickers, chat_field, scroll,
 	            buttons)
 
+	// The constructor (0x00496740): its form's, its buttons', its sprites',
+	// its pickers', its chat's field and its scroll bar, then its vtables.
+	GamespyStaging();
 	// The destructor (0x004968e0): the same, back.
-	void destruct();
+	~GamespyStaging();
 };
 
 namespace ui {
 
-// A picker's constructor (0x00496880) and destructor (0x004968a0): the
-// picker's, its class's vtable and its dword.
-GamespyPicker* gamespy_picker_construct(GamespyPicker* self);
-void gamespy_picker_destruct(GamespyPicker* self);
-// The room's constructor (0x00496740): its form's, its buttons', its
-// sprites', its pickers', its chat's field and its scroll bar, then its
-// vtables. Its `this`.
-GamespyStaging* gamespy_staging_construct(GamespyStaging* self);
 // The static constructor (0x00496720) and destructor (0x00496b70) of the
 // global.
 int32_t gamespy_staging_static_initialize();

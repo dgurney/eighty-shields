@@ -2,7 +2,6 @@
 // mouse's hovers, the wheel, the scroll bars, the rules' check boxes and
 // the keys.
 
-#include "civ3/engine/biq_record_destruct.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
@@ -281,8 +280,8 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 	MpSession* self = this;
 	// The messages of Launch, where the original's frame has them; the
 	// calls go below them.
-	net::SetupRecordsMessage state_storage{};
-	net::SetupRecordsMessage* state = &state_storage;
+	ZeroFilled<net::SetupRecordsMessage> state_storage;
+	net::SetupRecordsMessage* state = state_storage.get();
 	net::MessageHead closing_storage{};
 	net::MessageHead* closing = &closing_storage;
 	const auto local = [&] { return ui::local_slot(); };
@@ -410,11 +409,12 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 			}
 			for (int32_t k = 1; k <= 8; ++k) {
 				if (mp_player::record(k)->id == 0) continue;
+				// The message's records, constructed with it, take every
+				// record; the original constructs them anew before each copy
+				// and ends them after each send, with an empty destructor.
 				state->head.MessageHead::make(net::MessageKind::setup_records, uint32_t{sizeof(net::SetupRecordsMessage)}, 0u, 0);
-				crt::eh_vector_constructor_iterator(&state->records[0], mp_player::size, 9, &::civ3::ui::mp_player_record_construct, &::civ3::engine::biq_record_destruct_element);
 				std::memmove(raw_bytes(&state->records[0]), raw_bytes(mp_player::record(0)), mp_player::size * 9);
 				civ3::net::message_send(k, reinterpret_cast<civ3::net::MessageHead*>(state), net::guaranteed);
-				crt::eh_vector_destructor_iterator(&state->records[0], mp_player::size, 9, &::civ3::engine::biq_record_destruct_element);
 			}
 			closing->MessageHead::make(net::MessageKind::setup_countdown, net::head_size, 0u, 0);
 			civ3::net::message_send(static_cast<int32_t>(net::to_all), closing, net::guaranteed);
@@ -583,9 +583,8 @@ void command_limits(MpSession* self) {
 	civ3::FixedString<0x104> key_at{};
 	civ3::FixedString<0x104> label_at{};
 	if (mp_player::record(local_slot())->ready) return;
-	GamePopup entry_storage{};
-	GamePopup* entry = &entry_storage;
-	construct_game_popup(entry);
+	ZeroFilled<GamePopup> entry_storage;
+	GamePopup* entry = entry_storage.get();
 	Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 	mp_setup::MpSetup* game = &mp_setup::the_mp_setup();
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
@@ -666,7 +665,6 @@ void command_limits(MpSession* self) {
 		}
 	}
 	self->hosting = 1;
-	entry->GamePopup::destruct();
 }
 
 } // namespace

@@ -42,7 +42,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/city.h"
 #include "civ3/game/replay.h"
-#include "civ3/game/map_life.h"
+#include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/exe_names.h"
 #include "platform/process.h"
@@ -146,7 +146,7 @@ struct Records {
 	template <class Object, class Make, class Each>
 	bool read_list(IdList* list, int32_t& count, Make make, Each each) {
 		for (int32_t i = 0; i < count; ++i) {
-			Object* block = static_cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
+			void* const block = civ3::crt::operator_new(sizeof(Object));
 			Object* object = block ? make(block) : nullptr;
 			if (!add(object->read(here()))) return false;
 			list->put(object->id, object);
@@ -162,9 +162,11 @@ struct Records {
 	}
 };
 
-// A constructor that returns the object.
-template <auto Construct> auto constructed() {
-	return [](civ3::MapBuilding* building) { return Construct(building); };
+// A map building of the class made in a block of its base's size, which
+// the classes do not add to.
+template <class Building> auto made() {
+	static_assert(sizeof(Building) == sizeof(civ3::MapBuilding));
+	return [](void* block) -> civ3::MapBuilding* { return new (block) Building; };
 }
 
 // GAME's save_nonce from rand(): its remainder by 1024 as the original's
@@ -265,16 +267,16 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		// The units' list is emptied with the animator's and the tiles' chains.
 		empty_units();
 		const auto place = [&](Unit* unit) { place_unit(unit, selected); };
-		const auto make_unit = [&](Unit* unit) {
+		const auto make_unit = [&](void* unit) {
 			return new (unit) Unit;
 		};
-		const auto make_city = [&](City* city) {
+		const auto make_city = [&](void* city) {
 			return new (city) City;
 		};
 		if (!r.read_list<Unit>(&the_unit_list(), game->unit_count, make_unit, place) ||
 		    !r.read_list<City>(&the_city_list(), game->city_count, make_city) ||
 		    !r.read_list<MapBuilding>(&civ3::the_colony_list(), game->colony_count,
-		                 constructed<game::colony_construct>()))
+		                 made<civ3::Colony>()))
 			return 0;
 	}
 	{
@@ -337,13 +339,13 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		           ? r.total
 		           : 0;
 	r.progress();
-	if (!r.read_list<MapBuilding>(&civ3::the_airbase_list(), game->airbase_count, constructed<game::airfield_construct>()) ||
+	if (!r.read_list<MapBuilding>(&civ3::the_airbase_list(), game->airbase_count, made<civ3::Airfield>()) ||
 	    !r.read_list<MapBuilding>(&the_victory_location_list(), game->victory_location_count,
-	                 constructed<game::victory_location_construct>()) ||
+	                 made<civ3::VictoryLocation>()) ||
 	    !r.read_list<MapBuilding>(&civ3::the_radar_tower_list(), game->radar_tower_count,
-	                 constructed<game::radar_tower_construct>()) ||
+	                 made<civ3::RadarTower>()) ||
 	    !r.read_list<MapBuilding>(&civ3::the_outpost_list(), game->outpost_count,
-	                 constructed<game::outpost_construct>()))
+	                 made<civ3::Outpost>()))
 		return 0;
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	if (!ui.turns_started()) ui.start_turns();
@@ -389,22 +391,12 @@ uint32_t civ3::Tutorial::load() {
 	Tutorial* self = this;
 	// The reader is a local of the original's frame, below its saved ebx;
 	// the reads go on below the three registers more it saves.
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::text_reader_construct(reader);
-	const auto destruct = [&]() {
-		reader->base_destruct();
-	};
-	if (self->on) {
-		destruct();
-		return 0;
-	}
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
+	if (self->on) return 0;
 	reader->init(0x104);
 	char* const path = the_scenario().resolve(::civ3::image_strings::tutorial_file(), true);
-	if (static_cast<uint32_t>(reader->open(path, ::source_literals::str_variables.ptr())) != 0) {
-		destruct();
-		return 1;
-	}
+	if (static_cast<uint32_t>(reader->open(path, ::source_literals::str_variables.ptr())) != 0) return 1;
 	for (uint32_t k = 0; k < 4; ++k) {
 		const char* const line = (reader->read_line());
 		const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
@@ -414,7 +406,6 @@ uint32_t civ3::Tutorial::load() {
 	}
 	reader->close();
 	self->on = 1;
-	destruct();
 	return 0;
 }
 

@@ -280,9 +280,11 @@ void civ3::Civilopedia::show_entry(int32_t index, uint8_t remember) {
 		self->current = index;
 		self->entry(index)->shown_more = 0;
 		CivilopediaEntry* e = self->entry(self->current);
-		if (CivilopediaSection* head = static_cast<CivilopediaSection*>(e); e->is_section() && head->paged) {
-			paged = true;
-			page = head->page;
+		if (e->is_section()) {
+			if (CivilopediaSection* head = static_cast<CivilopediaSection*>(e); head->paged) {
+				paged = true;
+				page = head->page;
+			}
 		}
 	} else {
 		self->current = -1;
@@ -325,9 +327,8 @@ void civ3::Civilopedia::show() {
 	Civilopedia* self = this;
 	// The pictures' surface, where the original's frame has it; the calls
 	// go below it.
-	Surface storage{};
-	Surface* surface = &storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> storage;
+	Surface* surface = storage.get();
 	self->hover_letter = -1;
 	self->hover = -1;
 	self->page_sound = 1;
@@ -415,15 +416,14 @@ void civ3::Civilopedia::show() {
 	civ3::game::play_sound_effect(0x15);
 	civ3::ui::close_popups(false);
 	self->run(0, 0, 0);
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep) {
 	Civilopedia* self = this;
 	// The text reader and the two files' paths, where the original's frame
-	// has them; the calls go below it.
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
+	// has them; the calls go below it. The reader ends at each return.
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	civ3::FixedString<260> icons_path{}, texts_path{};
 	char* const texts_at = self->texts.ptr(), *icons_at = self->icons.ptr();
 	const auto alloc = [&](uint32_t size) { return crt::operator_new(size); };
@@ -437,16 +437,12 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	const auto resolve = [&](const char* name) {
 		return civ3::the_scenario().resolve(name, true);
 	};
-	civ3::engine::text_reader_construct(reader);
 	self->current = -1;
 	self->step = nullptr;
 	icons_path.assign(cstr::view((resolve(icons))));
 	texts_path.assign(cstr::view((resolve(texts))));
 	// The same files read before are kept, where `keep`.
-	if (keep && crt::same_ignoring_case(texts_at, texts_path.ptr()) && crt::same_ignoring_case(icons_at, icons_path.ptr())) {
-		reader->base_destruct();
-		return;
-	}
+	if (keep && crt::same_ignoring_case(texts_at, texts_path.ptr()) && crt::same_ignoring_case(icons_at, icons_path.ptr())) return;
 	self->texts.assign(texts_path.view());
 	self->icons.assign(icons_path.view());
 	clear();
@@ -528,35 +524,14 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	    {labels::luxury_resources, 0xe, 4, 0xe},             {labels::strategic_resources, 0xf, 8, 0xe},
 	    {labels::resource_index, 0x10, 0xe, 0xe}};
 	for (const Section& sec : sections) {
-		CivilopediaSection* e = static_cast<CivilopediaSection*>(alloc(sizeof(CivilopediaSection)));
-		add(e ? static_cast<CivilopediaEntry*>(ui::civilopedia_section_construct(e, sec.number, sec.kinds, label(sec.label), sec.kind))
+		void* const e = alloc(sizeof(CivilopediaSection));
+		add(e ? static_cast<CivilopediaEntry*>(new (e) CivilopediaSection(sec.number, sec.kinds, label(sec.label), sec.kind))
 		      : nullptr);
 	}
-	// The fields set by the inlined constructors.
-	const auto initialize = [](CivilopediaEntry* e, int32_t kind) {
-		e->allowed = nullptr;
-		e->allowed_count = 0;
-		e->lines = 0;
-		e->more_lines = 0;
-		e->kind = kind;
-		e->more_count = -1;
-		e->line_count = -1;
-	};
-	// Copied whole, then cut to the field.
-	const auto text = [&](CivilopediaEntry* e, civ3::FixedString<0x40>& field, const char* value) {
-		e->copy_text(field, cstr::view(value));
-		field[0x3f] = 0;
-	};
-	const auto fill = [&](CivilopediaEntry* e, int32_t kind, const char* name, const char* key) {
-		initialize(e, kind);
-		text(e, e->name, name);
-		text(e, e->key, key);
-	};
-	const auto invalid = [&](CivilopediaEntry* addr, const char* key) {
-		CivilopediaEntry* e = new (addr) civ3::CivilopediaInvalid;
-		initialize(e, CivilopediaEntry::invalid);
-		text(e, e->name, label(labels::invalid));
-		text(e, e->key, key);
+	// The entries the original makes inline: the invalid one of a key, a
+	// concept's and a record's.
+	const auto invalid = [&](void* addr, const char* key) {
+		return static_cast<CivilopediaEntry*>(new (addr) civ3::CivilopediaInvalid(label(labels::invalid), key));
 	};
 	// The concepts, each its first line from Text\Civilopedia.txt where the
 	// scenario's file has not its section; the keys freed.
@@ -569,17 +544,10 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 		char* line = nullptr;
 		if (!failed) line = read_line();
 		const bool found = !failed && static_cast<uint8_t>(line[0]) != '#';
-		CivilopediaEntry* e = static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaEntry)));
-		if (found) {
-			if (e) {
-				CivilopediaEntry* entry = new (e) civ3::CivilopediaConcept;
-				fill(entry, CivilopediaEntry::concept_kind, line, key);
-				entry->record = -1;
-			}
-		} else if (e) {
-			invalid(e, key);
-		}
-		add(e);
+		void* const e = alloc(sizeof(CivilopediaEntry));
+		if (!e) add(nullptr);
+		else if (found) add(new (e) civ3::CivilopediaConcept(line, key));
+		else add(invalid(e, key));
 		ui::ConceptKey* next = node->next;
 		crt::operator_delete(reinterpret_cast<void*>(const_cast<char*>(node->key)));
 		crt::operator_delete(addr);
@@ -588,21 +556,15 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	// A record's entry, the invalid one where its key is empty.
 	const auto record = [&](auto& name, auto& key, auto make) {
 		if (!key[0]) {
-			CivilopediaEntry* e(static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaEntry))));
-			if (e) invalid(e, name.ptr());
-			add(e);
+			void* const e = alloc(sizeof(CivilopediaEntry));
+			add(e ? invalid(e, name.ptr()) : nullptr);
 		} else {
 			add(make());
 		}
 	};
 	const auto inline_entry = [&]<class Entry>(std::type_identity<Entry>, int32_t kind, int32_t i, void* rec, char* name, char* key) {
 		void* const e = alloc(sizeof(Entry));
-		if (!e) return static_cast<CivilopediaEntry*>(nullptr);
-		CivilopediaRecordEntry* entry = new (e) Entry;
-		fill(entry, kind, name, key);
-		entry->record = i;
-		entry->record_at = rec;
-		return static_cast<CivilopediaEntry*>(entry);
+		return e ? static_cast<CivilopediaEntry*>(new (e) Entry(kind, i, rec, name, key)) : nullptr;
 	};
 	for (int32_t i = 0; i < techs; ++i) {
 		biq::Tech* tech = &scenario->techs[i];
@@ -614,15 +576,15 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	for (int32_t i = 0; i < buildings; ++i) {
 		biq::Building* building = &scenario->buildings[i];
 		record(building->name, building->civilopedia, [&] {
-			CivilopediaEntry* e = static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaRecordEntry)));
-			return e ? ui::civilopedia_building_construct(e, i) : nullptr;
+			void* const e = alloc(sizeof(CivilopediaRecordEntry));
+			return e ? static_cast<CivilopediaEntry*>(new (e) CivilopediaBuilding(i)) : nullptr;
 		});
 	}
 	for (int32_t i = 0; i < goods; ++i) {
 		biq::Resource* good = &scenario->resources[i];
 		record(good->name, good->civilopedia_entry, [&] {
-			CivilopediaEntry* e = static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaRecordEntry)));
-			return e ? ui::civilopedia_good_construct(e, i) : nullptr;
+			void* const e = alloc(sizeof(CivilopediaRecordEntry));
+			return e ? static_cast<CivilopediaEntry*>(new (e) CivilopediaGood(i)) : nullptr;
 		});
 	}
 	for (int32_t i = 0; i < unit_types; ++i) {
@@ -634,8 +596,8 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 		});
 	}
 	const auto job = [&](int32_t i, uint8_t made) {
-		CivilopediaMadeEntry* e = static_cast<CivilopediaMadeEntry*>(alloc(sizeof(CivilopediaMadeEntry)));
-		return e ? static_cast<CivilopediaEntry*>(ui::civilopedia_worker_job_construct(e, i, made)) : nullptr;
+		void* const e = alloc(sizeof(CivilopediaMadeEntry));
+		return e ? static_cast<CivilopediaEntry*>(new (e) CivilopediaWorkerJob(i, made)) : nullptr;
 	};
 	for (int32_t i = 0; i < jobs; ++i) {
 		biq::WorkerJob* worker = &scenario->worker_jobs[i];
@@ -646,15 +608,14 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	// The terrains, their names asked of the records, and those up to 17
 	// that the scenario has not, the game's own.
 	const auto terrain = [&](int32_t i, uint8_t made) {
-		CivilopediaMadeEntry* e = static_cast<CivilopediaMadeEntry*>(alloc(sizeof(CivilopediaMadeEntry)));
-		return e ? static_cast<CivilopediaEntry*>(ui::civilopedia_terrain_construct(e, i, made)) : nullptr;
+		void* const e = alloc(sizeof(CivilopediaMadeEntry));
+		return e ? static_cast<CivilopediaEntry*>(new (e) CivilopediaTerrain(i, made)) : nullptr;
 	};
 	for (int32_t i = 0; i < terrains; ++i) {
 		biq::Terrain* ground = &scenario->terrains[i];
 		if (!ground->civilopedia_entry[0]) {
-			CivilopediaEntry* e(static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaEntry))));
-			if (e) invalid(e, ground->get_name());
-			add(e);
+			void* const e = alloc(sizeof(CivilopediaEntry));
+			add(e ? invalid(e, ground->get_name()) : nullptr);
 		} else {
 			add(terrain(i, 0));
 		}
@@ -672,19 +633,13 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	for (int32_t i = 1; i < civs; ++i) {
 		biq::Civilization* rec = &civ3::the_scenario().civilizations[i];
 		const bool missing = !rec->civilopedia[0];
-		CivilopediaEntry* e = static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaEntry)));
-		if (e) {
-			const char* const name = rec->get_name();
-			if (missing) {
-				invalid(e, name);
-			} else {
-				CivilopediaEntry* entry = new (e) civ3::CivilopediaConcept;
-				entry->record = i;
-				fill(entry, CivilopediaEntry::civilization,
-				     name, rec->civilopedia.ptr());
-			}
+		void* const e = alloc(sizeof(CivilopediaEntry));
+		if (!e) {
+			add(nullptr);
+			continue;
 		}
-		add(e);
+		const char* const name = rec->get_name();
+		add(missing ? invalid(e, name) : new (e) civ3::CivilopediaConcept(i, name, rec->civilopedia.ptr()));
 	}
 	// In order (civilopedia_compare), each its place, and the kinds' tables
 	// of them (all past 0xd in 0xd's, none of the concepts' or invalid's).
@@ -733,6 +688,5 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	const auto screen_h = civ3::the_scenario().screen_height;
 	surface->Surface::init(static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), 8, 1, 0, 0);
 	surface->Surface::fill(0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0xff);
-	reader->base_destruct();
 }
 

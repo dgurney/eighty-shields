@@ -22,7 +22,7 @@
 #include "civ3/ui/error_message.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/map_view.h"
 #include "platform/input.h"
 #include "civ3/ui/front_end.h"
@@ -53,17 +53,9 @@
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/popup.h"
-#include "civ3/source_literals.h"
-#include "civ3/engine/unit_art.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/audio.h"
-#include "civ3/ui/diplomacy_window.h"
-#include "civ3/ui/screen_clears.h"
-#include "civ3/ui/interface_art.h"
-#include "civ3/ui/scenario_art.h"
-#include "civ3/ui/scenario_art_free.h"
 #include "civ3/ui/screens_start_up.h"
-#include "civ3/ui/end_screens.h"
 #include "civ3/exe_names.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/ui/animator_state.h"
@@ -77,10 +69,11 @@
 namespace civ3::game {
 
 // A popup form that a rule builds: the game's own popup or a lasting one of
-// the interface's, or one of the rule's own, which only its storage here
-// stands for (zeroed, as the original's frame is where it is constructed).
+// the interface's, or one of the rule's own, made in its storage here
+// (zeroed, as the original's frame is where it is constructed), where the
+// rule opens it again over what the last one left.
 struct PopupForm {
-	OwnedWindow<GamePopup> own;
+	std::unique_ptr<WindowSlot<GamePopup>> own;
 	::civ3::Popup* popup;
 };
 
@@ -131,9 +124,8 @@ public:
 		case PopupKind::shared: return new PopupForm{nullptr, static_cast<::civ3::Popup*>(get_popup_form())};
 		case PopupKind::own:
 		case PopupKind::own_slot: {
-			auto storage = make_owned_window<GamePopup>();
-			GamePopup* popup = &(*storage);
-			if (kind == PopupKind::own) construct_game_popup(popup);
+			auto storage = std::make_unique<WindowSlot<GamePopup>>();
+			GamePopup* popup = kind == PopupKind::own ? storage->make() : nullptr;
 			return new PopupForm{std::move(storage), popup};
 		}
 		case PopupKind::telepad: return new PopupForm{nullptr, &telepad_popup()};
@@ -174,13 +166,9 @@ public:
 	void large_scroll_bars() override { scroll_bar_defaults_large(); }
 	void research_menu_open() override {
 		research_menu_ = make_owned_window<ContextMenu>();
-		context_menu_construct(&(*research_menu_));
 	}
 	void research_list_open() override {
-		research_list_ = std::make_unique<CivilopediaPicker>();
-		Picker* list = research_list();
-		picker_construct(list);
-		new (&*research_list_) CivilopediaPicker;
+		research_list_ = make_owned_window<CivilopediaPicker>();
 	}
 	void research_menu_create() override { (&(*research_menu_))->create_menu(nullptr); }
 	void research_list_first(const char* text, int32_t link) override {
@@ -193,23 +181,15 @@ public:
 	}
 	void research_list_add(const char* text, int32_t link) override { research_list()->add(text, link); }
 	int32_t research_list_chosen() override { return the_civilopedia().link_record(research_list()->chosen); }
-	void research_list_close() override {
-		research_list()->destruct();
-		research_list_.reset();
-	}
-	void research_menu_close() override {
-		(&(*research_menu_))->destruct();
-		research_menu_.reset();
-	}
+	void research_list_close() override { research_list_.reset(); }
+	void research_menu_close() override { research_menu_.reset(); }
 	void take_down_lesson() override { tutorial_key_check(); }
 	void popup_picture(PopupForm* form, PopupPicture picture, int32_t id, int32_t kind) override;
 	int32_t popup_show(PopupForm* form) override { return form->popup->show(0, 0); }
-	void popup_end(PopupForm* form, PopupEnd how) override {
-		GamePopup* popup = &(*form->own);
-		if (how == PopupEnd::destroy) destroy_game_popup(popup);
-		else popup->GamePopup::destruct();
-	}
-	void popup_reopen(PopupForm* form) override { construct_game_popup(&(*form->own)); }
+	// Either end is the popup's destructor, which the original calls or
+	// inlines.
+	void popup_end(PopupForm* form, PopupEnd) override { std::destroy_at(static_cast<GamePopup*>(form->popup)); }
+	void popup_reopen(PopupForm* form) override { form->popup = form->own->make(); }
 	void popup_release(PopupForm* form) override { delete form; }
 	void close_popups(bool force) override { ui::close_popups(force); }
 	uint32_t error(const char* key, int32_t code) override { return error_message(key, code); }
@@ -239,7 +219,6 @@ public:
 	void end_screens(int32_t kind, int32_t winner) override { end_screens_show(kind, winner); }
 	void file_window_open() override {
 		file_window_ = make_owned_window<FileWindow>();
-		file_window_construct(file_window());
 	}
 	void file_window_create(uint32_t caption) override { file_window()->create_titled(caption); }
 	void file_window_set_file(const char* path) override { file_window()->browser.set_file(path); }
@@ -248,14 +227,9 @@ public:
 	}
 	char* file_window_choose(bool save) override { return save ? file_window()->save() : file_window()->load(); }
 	void file_window_reset() override { static_cast<Form*>(file_window())->Form::reset_form(); }
-	void file_window_close(game::FileWindowEnd how) override {
-		switch (how) {
-		case game::FileWindowEnd::cancelled: file_window()->destruct_cancelled(); break;
-		case game::FileWindowEnd::saved: file_window()->destruct_saved(); break;
-		case game::FileWindowEnd::loaded: file_window()->destruct_loaded(); break;
-		}
-		file_window_.reset();
-	}
+	// Each end is the window's destructor, which the load's cancel, the save
+	// and the load inline as far as differing parts of it.
+	void file_window_close(game::FileWindowEnd) override { file_window_.reset(); }
 	bool in_game() override { return no_game_running() == 0; }
 	void lay_out_loaded_views() override {
 		MapView* view = &map_view();
@@ -270,15 +244,11 @@ public:
 	}
 	void player_setup_open() override {
 		player_setup_ = make_owned_window<PlayerSetup>();
-		player_setup_screen_construct(&(*player_setup_));
 	}
 	int32_t player_setup_run(int32_t* civ_out, int32_t* civs, CustomLeader* leader, bool new_game) override {
 		return (*player_setup_).run_setup(civ_out, civs, leader, uint8_t{new_game});
 	}
-	void player_setup_close() override {
-		(*player_setup_).destruct();
-		player_setup_.reset();
-	}
+	void player_setup_close() override { player_setup_.reset(); }
 	void victory_movie(bool race) override { the_main_screen().victory_movie(race); }
 	void popup_player_list(int32_t list) override { civ3::popup_player_list() = static_cast<uint32_t>(list); }
 
@@ -319,14 +289,6 @@ public:
 	void redraw_all_tiles() override { map_view().redraw_tiles(1); }
 	void refresh_map_view(uint32_t bits) override { the_main_screen().map_view_flags() |= bits; }
 	void remove_tile_effect(TileEffect* effect) override { the_animator().remove_animation(effect, 1); }
-	// The renderer's teardown as the map's destructor inlines it.
-	void free_map_renderer(Map* map) override {
-		MapRenderer* renderer = static_cast<MapRenderer*>(&map->renderer);
-		renderer->free_resource_sprites();
-		renderer->destroy_sprites();
-	}
-	void construct_map_renderer(Map* map) override { map_renderer_construct(static_cast<MapRenderer*>(&map->renderer)); }
-	void destruct_map_renderer(Map* map) override { static_cast<MapRenderer*>(&map->renderer)->destruct(); }
 	void redraw_tile(int32_t x, int32_t y) override { the_main_screen().redraw_tile(x, y); }
 	void redraw_explored_tile(int32_t x, int32_t y) override { the_main_screen().redraw_explored_tile(x, y); }
 	void draw_tile(int32_t x, int32_t y) override { the_main_screen().draw_tile(x, y, 0, 0); }
@@ -360,7 +322,7 @@ public:
 	void collect_units() override { the_animator().collect_units(); }
 	int32_t add_moving(Unit* u) override { return the_animator().add_moving(u); }
 	void drop_moving(Unit* u) override { the_animator().drop_unit(u); }
-	void forget_unit(Unit* u) override { the_animator().forget_unit(u); }
+	void forget_unit(UnitBase* u) override { the_animator().forget_unit(u); }
 	void set_animating(bool on) override { the_animator().animating = on; }
 	bool animating() override { return the_animator().animating != 0; }
 	void show_battle(bool on) override {
@@ -481,18 +443,14 @@ public:
 	void reset_palace_view() override { the_palace_view().reset_style(); }
 	void set_popup_script(const char* path) override { script_set_path(path); }
 	void scenario_screen_open(int32_t scenarios) override {
-		scenario_screen_ = make_owned_window<ScenarioScreen>();
-		scenario_screen_construct(&(*scenario_screen_), scenarios);
+		scenario_screen_ = make_owned_window<ScenarioScreen>(scenarios);
 	}
 	char* scenario_screen_run() override {
 		ScenarioScreen* screen = &(*scenario_screen_);
 		screen->run_screen();
 		return screen->path.ptr();
 	}
-	void scenario_screen_close() override {
-		(*scenario_screen_).destruct();
-		scenario_screen_.reset();
-	}
+	void scenario_screen_close() override { scenario_screen_.reset(); }
 	void reset_animations() override { the_animator().reset(); }
 	void reset_screens() override {
 		the_diplomacy_form().reset_form();
@@ -517,7 +475,7 @@ public:
 private:
 	// The research's context menu and list of techs while it chooses.
 	OwnedWindow<ContextMenu> research_menu_;
-	std::unique_ptr<CivilopediaPicker> research_list_;
+	OwnedWindow<CivilopediaPicker> research_list_;
 	Picker* research_list() const { return &(*research_list_); }
 	// The player setup screen while a new game has it open.
 	OwnedWindow<PlayerSetup> player_setup_;

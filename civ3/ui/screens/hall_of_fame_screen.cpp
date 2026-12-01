@@ -189,14 +189,11 @@ int32_t order(Column column, const void* a_at, const void* b_at) {
 
 bool civ3::HallOfFame::set_up() {
 	HallOfFame* self = this;
-
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	Scenario* scenario = &the_scenario();
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
 	char* const art =
 	    scenario->resolve(::source_literals::str_hall_of_fame_background.ptr(), true);
 	surface->Surface::read_pcx(art, nullptr, 0, 0x100, 2);
@@ -255,8 +252,6 @@ bool civ3::HallOfFame::set_up() {
 	self->column = 0;
 	self->reversed = 0;
 	self->read_scores();
-	reader->base_destruct();
-	civ3::engine::surface_destruct(surface);
 	return true;
 }
 
@@ -574,18 +569,28 @@ void civ3::HallOfFame::left_down(int32_t x, int32_t y) {
 void civ3::HighScore::delete_with(uint32_t a0) {
 	HighScore* self = this;
 	uint8_t flags = static_cast<uint8_t>(a0);
+	self->~HighScore();
 	if (flags & 1) crt::operator_delete(self);
 }
 
-void civ3::HighScoreList::delete_with(uint32_t a0) {
+civ3::HighScoreList::HighScoreList() {
+	first = 0;
+	cursor = 0;
+}
+// Each score deleted, from the first.
+civ3::HighScoreList::~HighScoreList() {
 	HighScoreList* self = this;
-	uint8_t flags = static_cast<uint8_t>(a0);
 	self->cursor = self->first;
 	while (self->cursor) {
 		self->cursor = self->cursor->next;
 		if (HighScore* first = self->first) first->delete_with(1);
 		self->first = self->cursor;
 	}
+}
+void civ3::HighScoreList::delete_with(uint32_t a0) {
+	HighScoreList* self = this;
+	uint8_t flags = static_cast<uint8_t>(a0);
+	self->~HighScoreList();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -687,7 +692,7 @@ void read_score(uint32_t depth, civ3::CrtFile* f, civ3::FixedString<0x104>& name
 
 void civ3::HallOfFame::read_scores() {
 	HallOfFame* hall = this;
-	HighScore entry_storage{};
+	ZeroFilled<HighScore> entry_storage;
 	civ3::FixedString<0x104> name_storage{};
 	int32_t race_storage{};
 	int32_t score_storage{};
@@ -698,8 +703,7 @@ void civ3::HallOfFame::read_scores() {
 	// file is open.
 	constexpr uint32_t reading = 0x248;
 
-	HighScore* entry = &entry_storage;
-	new (entry) HighScore;
+	HighScore* entry = entry_storage.get();
 	entry->name[0] = 0;
 	entry->race = -1;
 	entry->score = -1;

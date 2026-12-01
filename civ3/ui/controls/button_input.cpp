@@ -91,11 +91,8 @@ void start_repeat(Control* self, uint32_t event, int32_t delay, bool window) {
 
 } // namespace
 
-civ3::Control* civ3::ui::control_construct(civ3::Control* self) {
-	eng::form_construct(self);
-	eng::timer_construct(&self->hover_timer);
-	eng::timer_construct(&self->repeat_timer);
-	new (self) civ3::Control;
+civ3::Control::Control() {
+	civ3::Control* self = this;
 	self->unknown_5ec = control_defaults()[0];
 	self->unknown_5f0 = control_defaults()[1];
 	self->unknown_574 = 0;
@@ -118,7 +115,6 @@ civ3::Control* civ3::ui::control_construct(civ3::Control* self) {
 	self->setting_610 = civ3::the_control_setting_defaults().setting_610;
 	self->pressed_at = 0;
 	self->min_press = civ3::the_control_settings().min_press;
-	return self;
 }
 void civ3::Control::reset() {
 	civ3::Control* self = this;
@@ -152,17 +148,11 @@ void civ3::Control::reset() {
 	}
 	self->group = 0;
 }
-uint32_t civ3::Button::base_destruct() {
-	civ3::Control* self = this;
-	new (self) civ3::Control;
-	self->Control::reset();
-	self->repeat_timer.destruct();
-	self->hover_timer.destruct();
-	return self->Form::destruct();
-}
+// The control's destructor: its reset, then its timers' and its form's.
+civ3::Control::~Control() { Control::reset(); }
 void civ3::Control::delete_instance(uint32_t flags) {
 	Control* self = this;
-	static_cast<civ3::Button*>(self)->base_destruct();
+	self->~Control();
 	if (flags & 1) crt::operator_delete(self);
 }
 void civ3::Control::delete_owned(uint32_t flags) {
@@ -546,9 +536,8 @@ void civ3::Button::paint() {
 		Surface* canvas(button->unknown_664);
 		if (alpha && canvas) {
 			// Blend picture over parent background using the alpha sprite.
-			Surface local_storage{};
-			Surface* local = &local_storage;
-			eng::surface_construct(local);
+			ZeroFilled<Surface> local_storage;
+			Surface* local = local_storage.get();
 			const int32_t h0 = d.height(), w0 = d.width();
 			local->Surface::init(static_cast<uint32_t>(w0), static_cast<uint32_t>(h0), 0x10u, 1u, 0u, 0u);
 			const int32_t h1 = d.height(), w1 = d.width(), h2 = d.height(), w2 = d.width();
@@ -558,7 +547,6 @@ void civ3::Button::paint() {
 			const int32_t ph = Draw::h_of(picture);
 			const int32_t w = d.width();
 			picture->draw_for_hud(alpha, local, d.surface, static_cast<uint32_t>((w - Draw::w_of(picture)) / 2), static_cast<uint32_t>((h - ph) / 2), nullptr);
-			eng::surface_destruct(local);
 		} else {
 			const int32_t h = d.height();
 			const int32_t ph = Draw::h_of(picture);

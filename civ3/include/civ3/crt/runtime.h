@@ -80,38 +80,6 @@ using SortCompare = int32_t (*)(const void*, const void*);
 void qsort(void* array, uint32_t count, uint32_t width, SortCompare compare);
 char* strncpy_msvc(char* dst, const char* src, uint32_t count);
 
-// MSVC array construction/destruction helpers (without exception unwind):
-// each of `count` elements `size` bytes apart from `array`, built or
-// destroyed by a function of the element. The constructors' iterators take
-// the destructor too, for the unwind they leave out.
-namespace detail {
-template <class F> struct element_of;
-template <class R, class E, class... A> struct element_of<R (*)(E, A...)> {
-	using type = E;
-};
-template <class F> typename element_of<F>::type element(void* array, uint32_t size, uint32_t n) {
-	return static_cast<typename element_of<F>::type>(static_cast<void*>(static_cast<uint8_t*>(array) + static_cast<int32_t>(n * size)));
-}
-} // namespace detail
-template <class Destroy> void eh_vector_destructor_iterator(void* array, uint32_t size, int32_t count, Destroy destroy) {
-	// Decrements until negative, so INT_MIN wraps to INT_MAX as in the original.
-	for (uint32_t n = static_cast<uint32_t>(count) - 1; static_cast<int32_t>(n) >= 0; --n)
-		destroy(detail::element<Destroy>(array, size, n));
-}
-template <class Construct, class Destroy>
-uint32_t eh_vector_constructor_iterator(void* array, uint32_t size, int32_t count, Construct construct, Destroy) {
-	int32_t index = 0;
-	for (; index < count; ++index) construct(detail::element<Construct>(array, size, static_cast<uint32_t>(index)));
-	return static_cast<uint32_t>(index);
-}
-// The same, passing 1 to construct virtual bases (0x0064bdea).
-template <class Construct, class Destroy>
-uint32_t eh_vector_vb_constructor_iterator(void* array, uint32_t size, int32_t count, Construct construct, Destroy) {
-	int32_t index = 0;
-	for (; index < count; ++index) construct(detail::element<Construct>(array, size, static_cast<uint32_t>(index)), 1);
-	return static_cast<uint32_t>(index);
-}
-
 // new[] of elements with a destructor keeps their count in a header before
 // them, padded to the elements' alignment.
 struct ArrayHeader {
@@ -123,6 +91,38 @@ template <class Layout> inline constexpr uint32_t array_header_size = alignof(La
 // The header of an array that new[] made, from its first element.
 template <class Layout, class V> ArrayHeader* array_header(V* array) {
 	return reinterpret_cast<ArrayHeader*>(reinterpret_cast<uint8_t*>(array) - static_cast<int32_t>(array_header_size<Layout>));
+}
+
+// new[] of `count` elements with a destructor: the block (its size of the
+// count taken unsigned, as the original's multiply does) with the header
+// first, then each element constructed in order, none for a count below 1.
+// Its first element, or null where the heap gives no block.
+template <class T> T* new_array(int32_t count) {
+	void* const block = operator_new(static_cast<uint32_t>(count) * uint32_t{sizeof(T)} + array_header_size<T>);
+	if (!block) return nullptr;
+	new (block) ArrayHeader{count};
+	uint8_t* const elements = static_cast<uint8_t*>(block) + array_header_size<T>;
+	for (int32_t k = 0; k < count; ++k) new (elements + static_cast<size_t>(k) * sizeof(T)) T;
+	return std::launder(reinterpret_cast<T*>(elements));
+}
+// A static array's elements constructed in order, and destroyed from the
+// last, as the C runtime's array iterators do.
+template <class T, size_t N> void construct_array(T (&array)[N]) {
+	for (T& element : array) new (&element) T;
+}
+template <class T, size_t N> void destroy_array(T (&array)[N]) {
+	for (size_t k = N; k-- > 0;) std::destroy_at(&array[k]);
+}
+// The elements of an array that new_array made, each destroyed from the
+// last, its block kept (a vector deleting destructor without its free).
+template <class T> void destroy_array_elements(T* first) {
+	for (int32_t k = array_header<T>(first)->count; k-- > 0;) std::destroy_at(first + k);
+}
+// delete[] of what new_array made: its elements destroyed, from the last,
+// then the block freed with its header. operator delete's eax.
+template <class T> Word delete_array(T* first) {
+	destroy_array_elements(first);
+	return operator_delete(array_header<T>(first));
 }
 
 } // namespace crt

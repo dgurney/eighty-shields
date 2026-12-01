@@ -92,14 +92,14 @@ struct TechTree : Advisor {
 	void draw_icon(Sprite* sprite, UiRect* place, int32_t slot, int32_t tech, bool crossed);
 	void draw_icons(int32_t tech, UiRect* place);
 	void draw_box(int32_t tech);
-	void destruct();
+	TechTree();
+	~TechTree();
 };
 
 void ring_remove_at(Ring* ring, int32_t index);
 void tech_row_queue(TechRow* row, uint32_t* order, Ring* ring);
 void mp_send_goals(MpObject* self, int32_t p);
 
-TechTree* tech_tree_construct(TechTree* tree);
 Ring* player_ring_of(Player* player);
 uint32_t tech_tree_static_init();
 

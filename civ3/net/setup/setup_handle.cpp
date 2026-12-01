@@ -316,8 +316,8 @@ void civ3::MpSession::handle(net::MessageHead* message) {
 	case net::MessageKind::setup_records: {
 		if (!civ3::net::is_multiplayer_host()) {
 			// Each record through a copy in the frame (SetupRecordsMessage::copy_record).
-			mp_player::Record record_storage{};
-			mp_player::Record* copy = &record_storage;
+			ZeroFilled<mp_player::Record> record_storage;
+			mp_player::Record* copy = record_storage.get();
 			for (uint32_t k = 0; k < mp_player::records; ++k) {
 				mp_player::Record* from = (reinterpret_cast<net::SetupRecordsMessage*>(message))->SetupRecordsMessage::copy_record(copy, static_cast<int32_t>(k))
 				                          ;

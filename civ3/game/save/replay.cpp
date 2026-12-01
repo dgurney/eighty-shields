@@ -65,15 +65,13 @@ void push_back(ListNode* head, void* value) {
 // DataIO's, its list of entries and its record's FOURCC. Null where there is no
 // memory, which the callers then write through.
 ReplayTurn* new_turn() {
-	ReplayTurn* t{static_cast<ReplayTurn*>(civ3::crt::operator_new(sizeof(ReplayTurn)))};
-	if (!t) return t;
-	return new (t) ReplayTurn;
+	void* const block = civ3::crt::operator_new(sizeof(ReplayTurn));
+	return block ? new (block) ReplayTurn : nullptr;
 }
 
 ReplayEntry* new_entry() {
-	ReplayEntry* e{static_cast<ReplayEntry*>(civ3::crt::operator_new(sizeof(ReplayEntry)))};
-	if (!e) return e;
-	return new (e) ReplayEntry;
+	void* const block = civ3::crt::operator_new(sizeof(ReplayEntry));
+	return block ? new (block) ReplayEntry : nullptr;
 }
 
 ReplayTurn* turn_of(ListNode* node) { return static_cast<ReplayTurn*>(node->value); }
@@ -171,31 +169,20 @@ void civ3::Replay::clear() {
 
 // A turn's and an entry's destructors (the turn's leaves its entries to
 // the clear) and the deleting destructors of the three.
-void civ3::ReplayTurn::destruct() {
+civ3::ReplayTurn::~ReplayTurn() {
 	ReplayTurn* t = this;
 	free_nodes(t->entries, t->entry_count);
 	crt::operator_delete(t->entries);
 	t->entries = nullptr;
 	t->entry_count = 0;
-	t->DataIO::destruct();
 }
 
-uint32_t civ3::ReplayEntry::destruct() {
+civ3::ReplayEntry::~ReplayEntry() {
 	ReplayEntry* e = this;
 	if (e->text) crt::operator_delete(e->text);
 	e->x = -1;
 	e->y = -1;
-	e->DataIO::destruct();
-	return 0xffff;
 }
-
-namespace civ3::replay {
-
-// The log's byte at 0x1c and its first turn's at 0x24 are a byte of the
-// original's frame that nothing set, which nothing reads either.
-Replay* construct(Replay* r) { return new (r) Replay; }
-
-} // namespace civ3::replay
 
 // A turn as the original's constructors inline it, but for its turn: the
 // DataIO's, its list of entries and its record's FOURCC.
@@ -233,14 +220,13 @@ civ3::Replay::Replay() {
 
 // The clear deletes the turns and their entries and adds a first turn,
 // which the nodes' deletion here leaves allocated.
-void civ3::Replay::destruct() {
+civ3::Replay::~Replay() {
 	Replay* r = this;
 	r->clear();
 	free_nodes(r->turns, r->turn_count);
 	crt::operator_delete(r->turns);
 	r->turns = nullptr;
 	r->turn_count = 0;
-	r->DataIO::destruct();
 }
 
 // The turns up to the game's added (0x0058b7b0, which add inlines): their
@@ -466,19 +452,19 @@ uint32_t civ3::ReplayEntry::record_size() {
 
 civ3::DataIO* civ3::Replay::delete_this(uint32_t flags) {
 	Replay* self = this;
-	self->destruct();
+	self->~Replay();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
 civ3::DataIO* civ3::ReplayTurn::delete_this(uint32_t flags) {
 	ReplayTurn* self = this;
-	self->destruct();
+	self->~ReplayTurn();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
 civ3::DataIO* civ3::ReplayEntry::delete_this(uint32_t flags) {
 	ReplayEntry* self = this;
-	self->destruct();
+	self->~ReplayEntry();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }

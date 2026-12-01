@@ -480,7 +480,13 @@ struct DiplomacyForm : Form {
 	// tables of what can be traded of the cities and the units made anew.
 	void init();
 
-	uint32_t destruct();
+	// The constructor (0x00504450), of the global diplomacy_form alone: the
+	// form, its members, then its own vtables; no categories or items yet
+	// and no path read, then the reset.
+	DiplomacyForm();
+	// The destructor: the vtables, the tradable items' lists freed, its
+	// members from the last, and the form's.
+	~DiplomacyForm() override;
 	// The other party's words (0x005161c0, C3X's
 	// DiploForm_set_their_message) in the text buffer, in the screen's font of
 	// size 0xe: the AI's line for a message below 0x35, the others' for the
@@ -572,8 +578,6 @@ struct DiplomacyForm : Form {
 };
 
 namespace ui {
-
-DiplomacyForm* diplomacy_form_construct(DiplomacyForm* self);
 
 // The words of a section of Text\diplomacy.txt in temp_str, for the two
 // functions above, whose frames have the section's name 0x100 below their

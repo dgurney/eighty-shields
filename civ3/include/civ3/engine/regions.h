@@ -22,6 +22,9 @@ struct RegionEntry {
 	int8_t* tooltip;               // 0x1c, owned; null when none
 	virtual void delete_with(uint32_t);
 	CIV3_FIELDS(vtable, rect, detail, id, tooltip)
+
+	RegionEntry();
+	virtual ~RegionEntry();
 };
 // Original RegionEntry.rect = 4.
 
@@ -41,6 +44,9 @@ struct RegionMap {
 	uint32_t hover_delay;              // 0x5c, milliseconds
 	CIV3_FIELDS(vtable, hover_id, hover_detail, owner, font, unused_14, color, background,
 	            timer, entries, capacity, count, hover_delay)
+
+	RegionMap();
+	virtual ~RegionMap();
 };
 // Original RegionMap.hover_id = 4.
 

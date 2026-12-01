@@ -15,6 +15,15 @@ namespace civ3::biq {
 // and the start, end and capacity of its block of ints, all null when it has
 // none.
 struct IntVector {
+	// Empty (its constructor, which the original inlines), its allocator, an
+	// empty class's byte that nothing reads, 0 where the original copies a
+	// byte of its frame that nothing set.
+	IntVector();
+	// Its block freed and the vector emptied (its destructor, which the
+	// original inlines).
+	~IntVector();
+	IntVector(const IntVector&) = delete;
+	IntVector& operator=(const IntVector&) = delete;
 	uint8_t allocator;                 // 0x00
 	uint8_t pad0[3];
 	int32_t* first;              // 0x04
@@ -152,6 +161,7 @@ struct UnitType {
 	// cost of a record of an older one by 10.
 	static constexpr int32_t current_cost_format = 7;
 
+	UnitType();
 	uint32_t upgrade_actions();
 	Word reset();
 
@@ -174,10 +184,3 @@ struct UnitType {
 };
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::UnitType* unit_type_construct(civ3::biq::UnitType* t);
-uint32_t unit_type_destruct(civ3::biq::UnitType* t);
-
-} // namespace civ3::game

@@ -248,27 +248,58 @@ constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
 } // namespace civ3::ui
 
+namespace {
+
+// The fields the Civilopedia's reading sets as it makes an entry inline: no
+// texts nor links, of `kind`; then its name and key, each copied whole (on
+// into the fields after it, as the original's strcpy does) and cut to its
+// field.
+void fill(civ3::CivilopediaEntry* e, int32_t kind, const char* name, const char* key) {
+	e->allowed = nullptr;
+	e->allowed_count = 0;
+	e->lines = 0;
+	e->more_lines = 0;
+	e->kind = kind;
+	e->more_count = -1;
+	e->line_count = -1;
+	for (auto [field, value] : {std::pair{&e->name, name}, std::pair{&e->key, key}}) {
+		e->copy_text(*field, civ3::cstr::view(value));
+		(*field)[0x3f] = 0;
+	}
+}
+
+} // namespace
+
+civ3::CivilopediaConcept::CivilopediaConcept(const char* name, const char* key) {
+	fill(this, CivilopediaEntry::concept_kind, name, key);
+	record = -1;
+}
+civ3::CivilopediaConcept::CivilopediaConcept(int32_t civilization, const char* name, const char* key) {
+	record = civilization;
+	fill(this, CivilopediaEntry::civilization, name, key);
+}
+
+civ3::CivilopediaInvalid::CivilopediaInvalid(const char* name, const char* key) { fill(this, CivilopediaEntry::invalid, name, key); }
+
+civ3::CivilopediaRecordEntry::CivilopediaRecordEntry(int32_t kind, int32_t index, void* at, const char* name, const char* key) {
+	fill(this, kind, name, key);
+	record = index;
+	record_at = at;
+}
+
+civ3::CivilopediaConcept::~CivilopediaConcept() { ui::civilopedia_page::free_entry(this); }
+
 civ3::CivilopediaEntry* civ3::CivilopediaConcept::delete_entry(uint32_t flags) {
-	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	return ui::civilopedia_page::delete_entry<ui::civilopedia_concept_destruct>(self, flags);
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
-
-namespace civ3::ui {
-
-void civilopedia_concept_destruct(CivilopediaEntry* self) {
-	destruct(self);
-}
-
-} // namespace civ3::ui
 
 void civ3::CivilopediaConcept::draw_page() {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	TextReader reader_storage{};
 	civ3::FixedString<0x104> key_at{};
 	ui::civilopedia_page::Page p(ui::page_depth);
 	p.head(self, ui::green);
 	p.plain_blue_links();
-	p.read_texts(self, &reader_storage, key_at.ptr());
+	p.read_texts(self, key_at.ptr());
 	if (ui::civilopedia_page::Page::describes(self)) p.paragraphs(self->more_lines, self->more_count);
 	else p.paragraphs(self->lines, self->line_count);
 }
@@ -286,30 +317,22 @@ void civ3::CivilopediaConcept::draw_icon(int32_t x, int32_t y, Form* form) {
 	ui::civilopedia_page::draw_file_sized(path, 0x20, ui::civilopedia_page::window_surface(form), x + 2, y + 2);
 }
 
+civ3::CivilopediaInvalid::~CivilopediaInvalid() { ui::civilopedia_page::free_entry(this); }
+
 civ3::CivilopediaEntry* civ3::CivilopediaInvalid::delete_entry(uint32_t flags) {
-	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	return ui::civilopedia_page::delete_entry<ui::civilopedia_invalid_destruct>(self, flags);
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
-
-namespace civ3::ui {
-
-void civilopedia_invalid_destruct(CivilopediaEntry* self) {
-	destruct(self);
-}
-
-} // namespace civ3::ui
 
 // What differs from the other classes' pages: no picture, its name two
 // pixels higher, and both its texts, one under the other.
 void civ3::CivilopediaInvalid::draw_page() {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	TextReader reader_storage{};
 	civ3::FixedString<0x104> key_at{};
 	ui::civilopedia_page::Page p(ui::page_depth);
 	p.bar(self);
 	p.title(self, ui::green, 0x41);
 	p.plain_blue_links();
-	p.read_texts(self, &reader_storage, key_at.ptr());
+	p.read_texts(self, key_at.ptr());
 	int32_t y = p.paragraphs_from(0x36, 0x77, self->lines, self->line_count, false);
 	if (self->line_count != 0) y += 0x14;
 	p.paragraphs_from(0x36, y, self->more_lines, self->more_count, false);

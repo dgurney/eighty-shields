@@ -16,10 +16,12 @@ namespace civ3 {
 
 struct CampaignScreen;
 
-// The world setup screen (constructor world_setup_construct, vtables
-// world_setup_vtable and, of its surface, world_setup_surface_vtable),
-// which main_menu_new_game makes on its stack: its art, its controls and
-// its choices, by the screen's buttons.
+// The world setup screen (vtables world_setup_vtable and, of its surface,
+// world_setup_surface_vtable), which main_menu_new_game makes on its
+// stack: its art, its controls and its choices, by the screen's buttons.
+// Its constructor is its form's and its members' (its sprites, its seed's
+// field, its two buttons and its hit map), and its destructor theirs, the
+// last first (the original inlines its seed's field's).
 struct WorldSetup : Form {
 	static constexpr bool partial = true;
 	Vtable class_vtable() const override;
@@ -103,7 +105,10 @@ struct WorldSetup : Form {
 	// choice, clamped, made the world's. Its art released; it returns its
 	// result (-1 cancelled).
 	int32_t run_setup(WorldCharacteristics* world, uint8_t new_game);
-	void destruct();
+	// The release of its art as its run ends: its hit map and its sprites,
+	// the climate's and the temperature's buttons but their first state's
+	// three released three times each and the other states' not at all; its
+	// cursor refreshed.
 	uint32_t release_art();
 	void draw_sizes();
 	void draw_barbarians();
@@ -156,15 +161,6 @@ int32_t game_start(uint8_t quick);
 // art (popup_load_art); and the combo boxes' top bar and buttons. A
 // failed read of the background or a combo box's picture ends it.
 void title_load_art();
-
-// The world setup screen's life: its constructor (its form, its sprites,
-// its seed's field, its two buttons and its hit map), its destructor, its
-// deleting destructor (the vtable's slot 0, and the same from its
-// surface's vtable's slot 3), and the release of its art as its run ends
-// (its hit map and its sprites, the climate's and the temperature's
-// buttons but their first state's three released three times each and the
-// other states' not at all; its cursor refreshed).
-WorldSetup* world_setup_construct(WorldSetup* self);
 
 // A new game from the main menu (0x0054ea40), of `mode` (0 a
 // new game, 1, 3 a scenario's, 2 a quick start): the first two, and a

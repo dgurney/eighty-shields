@@ -26,6 +26,9 @@ struct TextFieldGroup : virtual Form, virtual ListBoxBase {
 	uint32_t unknown_84;
 	CIV3_FIELDS(fields, labels, limits, widest_name, widest_label, unknown_84)
 
+	TextFieldGroup();
+	~TextFieldGroup();
+
 	static const uint32_t count;
 	static TextFieldGroup* from_form(Form* form) { return dynamic_cast<TextFieldGroup*>(form); }
 	static TextFieldGroup* from_part(ListBoxBase* part) { return dynamic_cast<TextFieldGroup*>(part); }
@@ -48,8 +51,6 @@ inline constexpr uint32_t TextFieldGroup::count = 10;
 
 namespace civ3::ui {
 
-TextFieldGroup* text_field_group_construct(TextFieldGroup* self, uint32_t most_derived);
-void text_field_group_destruct(Form* form);
 uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int32_t y, uint32_t flags);
 void text_field_group_paint(Form* entry);
 

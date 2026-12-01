@@ -106,51 +106,23 @@ void rule_style() {
 
 } // namespace
 
-namespace civ3::hall_of_fame {
-
-CampaignScreen* screen_construct(CampaignScreen* self) {
-	engine::form_construct(self);
-	engine::sprite_construct(&self->background);
-	ui::button_construct(&self->exit_button);
-	ui::button_construct(&self->hall_of_fame_button);
-	crt::eh_vector_constructor_iterator(&self->next_images, Sprite::size, 3, &engine::sprite_construct, &engine::sprite_destruct);
-	ui::button_construct(&self->next_button);
-	Form* form = self;
-	new (form) civ3::CampaignScreen;
-	return self;
-}
-
-} // namespace civ3::hall_of_fame
-
-// Its destructor at the exit: its vtables, then its members from the last,
-// the buttons' destructors inlined.
-void civ3::CampaignScreen::destruct() {
-	CampaignScreen* self = this;
-	Form* form = self;
-	new (form) civ3::CampaignScreen;
-	ui::button_destruct(&self->next_button);
-	crt::eh_vector_destructor_iterator(&self->next_images, Sprite::size, 3, &engine::sprite_destruct);
-	ui::button_destruct(&self->hall_of_fame_button);
-	ui::button_destruct(&self->exit_button);
-	self->background.release();
-	form->Form::destruct();
-}
+// Its constructor (0x004a9c00) and its destructor at the exit are its
+// members': its form, its background, its exit and Hall of Fame buttons,
+// Next's three images and its button.
 
 // The screen set up (campaign_screen_init): its record read again (or
 // made), the background and the buttons, the Hall of Fame and Next ones
-// only with `show_next`. 1. The surface, the record's mapped file and the
-// rectangle are where the original's frame has them.
+// only with `show_next`. 1. The surface and the rectangle are where the
+// original's frame has them; the record's read makes and ends its mapped
+// file, which the original keeps in this frame too.
 bool civ3::CampaignScreen::init(uint8_t show_next) {
 	CampaignScreen* screen = this;
-	Surface surface_storage{};
-	MappedFile mapped_storage{};
+	ZeroFilled<Surface> surface_storage;
 	UiRect rect_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	Surface* surface = surface_storage.get();
 	screen->show_next = show_next;
 	CampaignRecord* record = &the_campaign_record();
-	MappedFile* mapped = &mapped_storage;
-	record->read_file(mapped);
+	record->read_file();
 	const auto resolve = [&](const char* name) {
 		return the_scenario().resolve(name, true);
 	};
@@ -206,7 +178,6 @@ bool civ3::CampaignScreen::init(uint8_t show_next) {
 	exit->create_button(nullptr, 2, left + 0x3de, top + 0x2da, sprites[0].width, sprites[0].height, screen, 0);
 	images(exit, sprites);
 	exit->set_tooltip(label(2));
-	engine::surface_destruct(surface);
 	return true;
 }
 
@@ -316,12 +287,10 @@ void civ3::CampaignScreen::draw_table() {
 // (of Conquests!' folder).
 bool civ3::CampaignScreen::find_next(const char* name) {
 	CampaignScreen* self = this;
-	ScenarioScreen screen_storage{};
-	ScenarioScreen* screen = &screen_storage;
-	ui::scenario_screen_construct(screen, 0);
+	ZeroFilled<ScenarioScreen> screen_storage(0);
+	ScenarioScreen* screen = screen_storage.get();
 	const bool found = screen->find_scenario(name);
 	if (found) self->next_path.assign(screen->path.view());
-	screen->destruct();
 	return found;
 }
 

@@ -79,6 +79,8 @@ struct Terrain {
 	// The disease strength of a record that has none in the file.
 	static constexpr int32_t default_disease_strength = 50;
 
+	Terrain();
+	~Terrain();
 	uint8_t* share_resource_count(civ3::biq::Terrain* other);
 	uint32_t default_landmark(uint32_t index);
 	uint32_t set_resource_count(int32_t count, uint32_t allocate_flag);
@@ -103,11 +105,3 @@ struct Terrain {
 };
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::Terrain* terrain_construct(civ3::biq::Terrain* t);
-
-uint32_t terrain_destruct(civ3::biq::Terrain* t);
-
-} // namespace civ3::game

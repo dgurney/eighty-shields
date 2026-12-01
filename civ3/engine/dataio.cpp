@@ -5,6 +5,7 @@
 // through them.
 
 #include "civ3/engine/dataio.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/object_lifetimes.h"
 #include "civ3/vtable_traps.h"
 #include "platform/log.h"
@@ -115,7 +116,13 @@ civ3::Vtable civ3::DataIO::dataio_class() const { return CIV3_VTABLE(dataio_vtab
 uint32_t civ3::DataIO::record_size() {
 	civ3::detail::vtable_purecall_trap("dataio_vtable", DataIO::record_size_slot, "_purecall");
 }
-civ3::DataIO* civ3::engine::dataio_construct(DataIO* io) { return new (io) DataIO; }
+civ3::DataIO::~DataIO() = default;
+civ3::DataIO* civ3::DataIO::delete_object(uint32_t flags) {
+	DataIO* self = this;
+	self->~DataIO();
+	if (flags & 1) crt::operator_delete(self);
+	return self;
+}
 // operator=: the other's fields after the vtable. `this`.
 DataIO* civ3::DataIO::assign(DataIO* other) {
 	DataIO* io = this;
@@ -126,12 +133,6 @@ DataIO* civ3::DataIO::assign(DataIO* other) {
 	io->block_begin = other->block_begin;
 	io->block_end = other->block_end;
 	return io;
-}
-// The destructor, which only puts the base's vtable back; eax is the
-// caller's.
-void civ3::DataIO::destruct() {
-	DataIO* io = this;
-	io->DataIO::~DataIO();
 }
 // set_block(begin, last, last_size): the block from `begin` to the end of the
 // field at `last`, which is `last_size` bytes. 0, or 1 without a change when

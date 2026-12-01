@@ -195,7 +195,15 @@ uint32_t item_count(MenuUnitItems* v) {
 
 } // namespace
 
-MenuUnitItems* menu_unit_items_construct(MenuUnitItems* self) {
+uint32_t menu_unit_items_destroy() {
+	std::destroy_at(&the_menu_unit_items());
+	return 0;
+}
+
+} // namespace civ3::ui
+
+civ3::MenuUnitItems::MenuUnitItems() {
+	MenuUnitItems* self = this;
 	// Room for 0x400 items, as the original's insert of that many into the
 	// empty list makes, each of no unit.
 	constexpr uint32_t n = 0x400;
@@ -203,9 +211,7 @@ MenuUnitItems* menu_unit_items_construct(MenuUnitItems* self) {
 	// after `idle`, which the original copies from bytes of its frame that
 	// nothing set (the allocator's and its inserted item's): nothing reads
 	// them, and the shadow check is told of them.
-
 	self->allocator = 0;
-
 	self->first = nullptr;
 	self->last = nullptr;
 	self->end = nullptr;
@@ -217,26 +223,21 @@ MenuUnitItems* menu_unit_items_construct(MenuUnitItems* self) {
 		item->in_army = 0;
 		item->colored = 0;
 		item->idle = 1;
-
 	}
 	// The old room freed, which an empty list has none of.
 	crt::operator_delete(self->first);
 	self->first = room;
 	self->last = (room + static_cast<int32_t>(n));
 	self->end = self->last;
-	return self;
 }
 
-uint32_t menu_unit_items_destroy() {
-	MenuUnitItems* self = &the_menu_unit_items();
+civ3::MenuUnitItems::~MenuUnitItems() {
+	MenuUnitItems* self = this;
 	crt::operator_delete(self->first);
 	self->first = nullptr;
 	self->last = nullptr;
 	self->end = nullptr;
-	return 0;
 }
-
-} // namespace civ3::ui
 
 civ3::MenuUnitItem* civ3::MenuUnitItems::erase(MenuUnitItem* from, MenuUnitItem* to) {
 	MenuUnitItems* self = this;

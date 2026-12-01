@@ -5,14 +5,100 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/game/map.h"
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
 
 namespace civ3 {
-struct Surface;
+struct City;
+struct Map;
 
-struct MapRenderer : MapRendererStorage {
+// The game's map holds its renderer in place (Map::renderer), so the class is
+// declared where the rules can name it; its methods are the interface's
+// (civ3/ui/map/).
+struct MapRenderer : Surface {
+	static constexpr bool partial = true;
+
+	int32_t grid;                      // 0x2b8, the map's grid shown (C3X's MapGrid_Flag)
+	int32_t range_shown;               // 0x2bc, a mode's range around a tile shown (C3X's b_Action_Mode)
+	uint32_t grid_color;               // 0x2c0
+	int32_t unknown_2c4;               // 0x2c4, 1 from the base's constructor
+	uint32_t range_color;              // 0x2c8
+	int32_t unknown_2cc;               // 0x2cc, 1 from the base's constructor
+	int32_t range;                     // 0x2d0, the mode's range (C3X's Action_Mode_Range)
+	int32_t range_x;                   // 0x2d4, the tile it is around
+	int32_t range_y;                   // 0x2d8
+	uint32_t flags;                    // 0x2dc
+	Map* map_at;                 // 0x2e0, the map it draws
+	uint8_t pad3[0x3ac - 0x2e4];
+	FixedString<0x104> cached_art_paths[47];
+	FixedString<0x104> cached_river_paths[2];
+	FixedString<0x104> cached_terrain_paths[9];
+	// The city of the open city screen (CityForm::button sets the map's
+	// renderer's, 0x0041b7a4; CityForm::close_screen clears it, 0x00421bfd), or
+	// null: the fog leaves only the tiles it works lit.
+	City* city;                  // 0x3e94
+	int32_t unknown_3e98;              // 0x3e98, 0 from its constructor
+	// Its place on the screen, right and bottom exclusive, which its
+	// start-up sets [guess: the map's area].
+	int32_t area_left;                 // 0x3e9c
+	int32_t area_top;                  // 0x3ea0
+	int32_t area_right;                // 0x3ea4
+	int32_t area_bottom;               // 0x3ea8
+	// The resources' pictures (Art\resources.pcx) and their shadows
+	// (Art\resources_shadows.pcx), cells of the heap's arrays of sprites
+	// (0x2c bytes each) by a GOOD record's icon, or null
+	// (MapRenderer::load_images).
+	Sprite* resource_sprites;         // 0x3eac
+	Sprite* resource_shadow_sprites;  // 0x3eb0
+	Sprite camp_sprite; // 0x3eb4
+	Sprite mine_sprite; // 0x3ee0
+	Sprite victory_sprite; // 0x3f0c
+	Sprite flood_plain_tiles[16]; // 0x3f38
+	Sprite fog_tiles[81]; // 0x41f8
+	Sprite polar_icecap_tiles[32]; // 0x4fe4
+	Sprite railroad_tiles[272]; // 0x5564
+	Sprite road_tiles[256]; // 0x8424
+	Sprite airfields[2]; // 0xb024
+	Sprite airfield_shadows[2]; // 0xb07c
+	Sprite colonies[4]; // 0xb0d4
+	Sprite fortresses[4]; // 0xb184
+	Sprite barricades[4]; // 0xb234
+	Sprite goody_huts[8]; // 0xb2e4
+	Sprite outpost_sprites[3]; // 0xb444
+	Sprite outpost_shadows[3]; // 0xb4c8
+	Sprite pollution_tiles[25]; // 0xb54c
+	Sprite crater_tiles[25]; // 0xb998
+	Sprite radar_sprites[1]; // 0xbde4
+	Sprite radar_shadows[1]; // 0xbe10
+	Sprite desert_yields[3]; // 0xbe3c
+	Sprite flood_plain_yields[3]; // 0xbec0
+	Sprite grassland_yields[3]; // 0xbf44
+	Sprite shield_grassland_yields[3]; // 0xbfc8
+	Sprite plains_yields[3]; // 0xc04c
+	Sprite tundra_yields[3]; // 0xc0d0
+	Sprite waterfall_tiles[4]; // 0xc154
+	Sprite landmark_markers[7]; // 0xc204
+	Sprite large_marsh[8]; // 0xc338
+	Sprite small_marsh[12]; // 0xc498
+	Sprite volcano_tiles[64]; // 0xc6a8
+	Sprite large_forests[24]; // 0xd1a8
+	Sprite small_forests[30]; // 0xd5c8
+	Sprite pine_forests[36]; // 0xdaf0
+	Sprite irrigation_tiles[64]; // 0xe120
+	Sprite large_jungles[8]; // 0xec20
+	Sprite small_jungles[12]; // 0xed80
+	Sprite mountain_tiles[64]; // 0xef90
+	Sprite hill_sprites[48]; // 0xfa90
+	Sprite terrain_sprites[729]; // 0x102d0
+	Sprite river_sprites[32]; // 0x1801c
+	Sprite border_sprites[8]; // 0x1859c
+	Sprite landmark_mountains[16]; // 0x186fc
+	Sprite landmark_large_forests[8]; // 0x189bc
+	Sprite landmark_small_forests[10]; // 0x18b1c
+	Sprite landmark_pines[12]; // 0x18cd4
+	Sprite landmark_hills[16]; // 0x18ee4
+	Sprite landmark_terrain_sprites[729]; // 0x191a4
+
 	Vtable surface_class() const override;
 	void delete_owned(uint32_t) override;
 	virtual void border(int32_t, int32_t, bool, int32_t, int32_t, Surface*, int32_t, int32_t);
@@ -189,10 +275,8 @@ struct MapRenderer : MapRendererStorage {
 	Sprite* resource_sprite(int32_t icon, bool shadow);
 	// The arrays of the resources' sprites deleted (the map's destructor).
 	void free_resource_sprites();
-	void base_destruct();
-	// Base renderer vtable slots 0x110 and 0x0c.
+	// Base renderer vtable slot 0x110.
 	void base_toggle();
-	MapRenderer* base_delete(uint32_t flags);
 	// Slot 5: whether the clean map (Game::debug_bits' 1) is shown, after a
 	// network game clears its debug bits 4 and 8.
 	bool shows_clean_map();
@@ -247,28 +331,14 @@ struct MapRenderer : MapRendererStorage {
 	// Slot 69 (0x005f44b0): the grid's and the range's colours by jgl's pixel
 	// format (its slot 0xb4), each with its 1, and the map.
 	void set_map(Map* map);
-	void destruct();
-	void destroy_sprites();
+
+	// The renderer made (0x004c2980): its base (a surface, the base's vtable
+	// and fields), its sprites and arrays of sprites, no city, its area
+	// empty, no resources' arrays and the names of the art it read last
+	// emptied; and destroyed (0x004c7ae0): the resources' arrays deleted, its
+	// sprites destroyed in reverse, then its surface.
+	MapRenderer();
+	~MapRenderer() override;
 };
 
-namespace ui {
-
-// The constructor of the renderer's base class, which the renderer's own
-// calls first.
-MapRenderer* map_renderer_base_construct(MapRenderer* self);
-
-// The slots that draw one of the renderer's pictures (C3X's names by slot
-// number), at (px, py) on `surface`, scaled by map_zoomed, each where the
-// original reads it: the picture's index and the cuts it indexes
-// (MapRenderer::load_images) are the callers'. The arguments the original
-// takes and does not read are kept for its stack.
-
-// The renderer made (0x004c2980): its base, its sprites and arrays of
-// sprites, no city, its area empty, no resources' arrays and the names of
-// the art it read last emptied; and destroyed (0x004c7ae0): the resources'
-// arrays deleted, its sprites destroyed in reverse, then its surface.
-MapRenderer* map_renderer_construct(MapRenderer* self);
-
-} // namespace ui
 } // namespace civ3
-

@@ -341,29 +341,19 @@ void civ3::VictoryScreen::show(int32_t kind, int32_t winner) {
 
 void civ3::VictoryScreen::set_up() {
 	VictoryScreen* self = this;
-
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	engine::surface_construct(surface);
-	engine::text_reader_construct(reader);
 	const bool alliances = civ3::the_scenario().game_setup.has_alliances();
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = sw;
 	rect->bottom = sh;
-	const auto end = [&] {
-		reader->base_destruct();
-		engine::surface_destruct(surface);
-	};
-	if (self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr)) {
-		end();
-		return;
-	}
+	if (self->Form::set_rect(rect, nullptr, 0u, nullptr, nullptr, nullptr)) return;
 	self->hovered = -1;
 	reader->init(0x400);
 	surface->Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
@@ -448,7 +438,6 @@ void civ3::VictoryScreen::set_up() {
 			self->loved.copy_surface_scaled(surface, 0, 0, w, h, 0xfe, 0xef, 0xff, 1, 1);
 		}
 	}
-	end();
 }
 
 void civ3::VictoryScreen::paint() {

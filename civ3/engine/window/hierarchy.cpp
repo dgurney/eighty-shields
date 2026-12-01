@@ -73,6 +73,19 @@ void* allocate_control(civ3::ControlList* list, uint32_t size) {
 
 } // namespace civ3::engine
 
+civ3::WindowHooks::WindowHooks() { WindowHooks::reset_hooks(); }
+civ3::WindowHooks::~WindowHooks() { WindowHooks::reset_hooks(); }
+
+// The list as the window's constructor leaves it: empty, with no arena.
+civ3::ControlList::ControlList() {
+	first = 0;
+	cursor = 0;
+	count = 0;
+	index = 0;
+	arena = 0;
+}
+civ3::ControlList::~ControlList() { ui::clear_control_list(this); }
+
 // 0x0062bf30
 void civ3::WindowHooks::reset_hooks() {
 	WindowHooks* hooks = this;
@@ -85,12 +98,6 @@ void civ3::WindowHooks::reset_hooks() {
 }
 
 namespace civ3::engine {
-
-WindowHooks* window_hooks_construct(WindowHooks* hooks) {
-	new (hooks) civ3::WindowHooks;
-	hooks->WindowHooks::reset_hooks();
-	return hooks;
-}
 
 void window_grow_children(Window* window) {
 	resize_children(window, window->descendant_capacity + 10);
@@ -226,12 +233,8 @@ void civ3::Window::unregister_control() {
 
 namespace civ3::engine {
 
-void control_list_destruct(ControlList* controls) {
-	ui::clear_control_list(controls);
-}
-
 ControlList* control_list_delete(ControlList* controls, uint32_t flags) {
-	control_list_destruct(controls);
+	controls->~ControlList();
 	if (flags & 1) crt::operator_delete(controls);
 	return controls;
 }

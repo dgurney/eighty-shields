@@ -88,12 +88,12 @@ Window* control_list_current(ControlList* self) {
 	return self->first ? self->cursor->control : nullptr;
 }
 
-int32_t control_list_has(ControlList* self, TextField* control) {
+int32_t control_list_has(ControlList* self, Window* control) {
 	if (!self->first) return 0;
 	self->index = 0;
 	self->cursor = self->first;
 	for (int32_t k = 0; k < self->count; ++k) {
-		if (static_cast<ControlNode*>(self->cursor)->control == static_cast<Window*>(control)) return 1;
+		if (static_cast<ControlNode*>(self->cursor)->control == control) return 1;
 		self->index += 1;
 		self->cursor = static_cast<ControlNode*>(self->cursor)->next;
 	}
@@ -102,27 +102,17 @@ int32_t control_list_has(ControlList* self, TextField* control) {
 
 void surface_set_markup(Surface* self, uint32_t markup) { self->markup = markup; }
 
-// 0x0061f460
-TextFieldGroup* text_field_group_construct(TextFieldGroup* self, uint32_t most_derived) {
-	// Where it is the most derived class: its class, through which its
-	// virtual bases are found, its virtual bases, then its class again over
-	// them. A derived class's constructor makes them and its own.
-	if (most_derived) {
-		new (self) TextFieldGroup;
-		engine::form_construct(self->fixed_form());
-		list_part_construct(self->fixed_part());
-		new (self) TextFieldGroup;
-	}
-	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
-		self->fields[k] = nullptr;
-		self->labels[k] = nullptr;
-		self->limits[k] = default_limit;
-	}
-	self->unknown_84 = default_group_state();
-	return self;
-}
-
 } // namespace civ3::ui
+
+// 0x0061f460, after its virtual bases where it is the most derived class.
+civ3::TextFieldGroup::TextFieldGroup() {
+	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
+		fields[k] = nullptr;
+		labels[k] = nullptr;
+		limits[k] = ui::default_limit;
+	}
+	unknown_84 = ui::default_group_state();
+}
 
 void civ3::TextFieldGroup::reset_fields() {
 	TextFieldGroup* self = this;
@@ -143,12 +133,9 @@ void civ3::TextFieldGroup::reset_fields() {
 
 namespace civ3::ui {
 
-void text_field_group_destruct(Form* form) {
-	TextFieldGroup* self = TextFieldGroup::from_form(form);
-	self->reset_fields();
-}
-
 } // namespace civ3::ui
+
+civ3::TextFieldGroup::~TextFieldGroup() { reset_fields(); }
 
 uint32_t civ3::TextFieldGroup::add(const char* name, const char* label, uint32_t limit) {
 	TextFieldGroup* self = this;
@@ -240,8 +227,8 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 		int32_t top = top0, bottom = bottom0;
 		for (int32_t col = 0; col < part->column_rows; ++col, ++k) {
 			if (TextField* old = self->fields[static_cast<int32_t>(k)]; old) old->delete_instance(1u);
-			TextField* field = static_cast<TextField*>(crt::operator_new(TextField::size));
-			if (field) field = text_field_construct(field);
+			void* const block = crt::operator_new(TextField::size);
+			TextField* field = block ? new (block) TextField : nullptr;
 			self->fields[static_cast<int32_t>(k)] = field;
 			if (!field) return 4;
 			if (const uint32_t error = field->create(static_cast<uint32_t>(left), static_cast<uint32_t>(top), right - left, static_cast<uint32_t>(bottom - top), static_cast<Window*>(form), 1))

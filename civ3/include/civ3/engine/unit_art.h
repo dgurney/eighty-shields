@@ -46,7 +46,8 @@ struct UnitArt {
 	void load_animation(const char* path, Animation* animation, int32_t player, uint32_t flags, uint32_t unused, bool sounds);
 	uint32_t set_worker_animation(Unit* unit, uint32_t job);
 	void clear_worker_animation(Unit* unit);
-	void destruct();
+	UnitArt();
+	virtual ~UnitArt();
 	UnitArt* scalar_deleting_destructor(uint32_t flags);
 	void refresh();
 	void refresh_unit(civ3::Unit* u);
@@ -67,9 +68,6 @@ void units_set_animations();
 
 namespace civ3::engine {
 
-civ3::AnimationInfo* animation_info_construct(civ3::AnimationInfo* info);
-UnitTypeArt* unit_type_art_construct(UnitTypeArt* art);
-civ3::UnitArt* unit_art_construct(civ3::UnitArt* art);
 uint32_t unit_art_release_lists();
 uint32_t unit_art_free_shades();
 void player_fortify_unit_animations(int32_t player);

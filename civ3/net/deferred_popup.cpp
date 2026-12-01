@@ -374,64 +374,61 @@ void civ3::MpObject::show_deferred_popup() {
 		self->deferred_popup = 0;
 		return;
 	}
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
-	net::Shower s{self, popup};
-	const uint32_t kinds = self->deferred_popup;
-	// The kinds whose city is gone end with the popup destroyed by its
-	// destructor's call, as the original's early returns do.
-	const auto gone = [&] {
-		ui::destroy_game_popup(popup);
-		return;
-	};
-	if (kinds & net::espionage) {
-		self->deferred_popup = 0;
-		s.show_espionage();
-	} else if (kinds & net::change_government) {
-		self->deferred_popup = 0;
-		s.show_change_government();
-	} else if (kinds & net::city_flag) {
-		self->deferred_popup = 0;
-		if (!s.city(self->deferred_args[0])) return gone();
-		Player* p = player(civ3::screen_player());
-		p->flags = p->flags | 0x10;
-	} else if (kinds & net::meltdown) {
-		self->deferred_popup = 0;
-		City* city = s.city(self->deferred_args[0]);
-		if (!city) return gone();
-		s.show_meltdown(city);
-	} else if (kinds & net::wonder_change) {
-		self->deferred_popup = 0;
-		s.show_wonder_change();
-	} else if (kinds & net::maintenance_short) {
-		self->deferred_popup = 0;
-		s.show_maintenance_short();
-	} else if (kinds & net::new_government) {
-		self->deferred_popup = 0;
-		s.show_new_governments();
-	} else if (kinds & net::disorder) {
-		self->deferred_popup = 0;
-		s.show_disorder();
-	} else if (kinds & net::population_limit) {
-		self->deferred_popup = 0;
-		s.show_population_limit();
-	} else if (kinds & net::un_vote) {
-		self->deferred_popup = 0;
-		s.show_un_vote();
-	} else if (kinds & net::diplomacy) {
-		self->deferred_popup = 0;
-		s.show_diplomacy();
-	} else if (kinds & net::convert_city_wonder) {
-		self->deferred_popup = 0;
-		City* city = s.city(self->deferred_args[0]);
-		if (city) s.show_convert_city(true, city);
-	} else if (kinds & net::convert_city) {
-		self->deferred_popup = 0;
-		City* city = s.city(self->deferred_args[0]);
-		if (city) s.show_convert_city(false, city);
+	{
+		// The popup, made in the frame where the original has it, ends before
+		// the deferred kinds are cleared; the kinds whose city is gone return
+		// with it ended, as the original's early returns do.
+		ZeroFilled<GamePopup> popup_storage;
+		GamePopup* popup = popup_storage.get();
+		net::Shower s{self, popup};
+		const uint32_t kinds = self->deferred_popup;
+		if (kinds & net::espionage) {
+			self->deferred_popup = 0;
+			s.show_espionage();
+		} else if (kinds & net::change_government) {
+			self->deferred_popup = 0;
+			s.show_change_government();
+		} else if (kinds & net::city_flag) {
+			self->deferred_popup = 0;
+			if (!s.city(self->deferred_args[0])) return;
+			Player* p = player(civ3::screen_player());
+			p->flags = p->flags | 0x10;
+		} else if (kinds & net::meltdown) {
+			self->deferred_popup = 0;
+			City* city = s.city(self->deferred_args[0]);
+			if (!city) return;
+			s.show_meltdown(city);
+		} else if (kinds & net::wonder_change) {
+			self->deferred_popup = 0;
+			s.show_wonder_change();
+		} else if (kinds & net::maintenance_short) {
+			self->deferred_popup = 0;
+			s.show_maintenance_short();
+		} else if (kinds & net::new_government) {
+			self->deferred_popup = 0;
+			s.show_new_governments();
+		} else if (kinds & net::disorder) {
+			self->deferred_popup = 0;
+			s.show_disorder();
+		} else if (kinds & net::population_limit) {
+			self->deferred_popup = 0;
+			s.show_population_limit();
+		} else if (kinds & net::un_vote) {
+			self->deferred_popup = 0;
+			s.show_un_vote();
+		} else if (kinds & net::diplomacy) {
+			self->deferred_popup = 0;
+			s.show_diplomacy();
+		} else if (kinds & net::convert_city_wonder) {
+			self->deferred_popup = 0;
+			City* city = s.city(self->deferred_args[0]);
+			if (city) s.show_convert_city(true, city);
+		} else if (kinds & net::convert_city) {
+			self->deferred_popup = 0;
+			City* city = s.city(self->deferred_args[0]);
+			if (city) s.show_convert_city(false, city);
+		}
 	}
-	popup->GamePopup::destruct();
 	self->deferred_popup = 0;
 }
 

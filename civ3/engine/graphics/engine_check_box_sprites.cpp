@@ -13,7 +13,7 @@
 namespace {
 CIV3_GLOBAL(destructed_sprites, engine_check_box_sprite_destructed, uint8_t);
 civ3::Sprite* construct(uint32_t index) {
-	return civ3::engine::sprite_construct(&civ3::engine::engine_check_box_sprites()[static_cast<int32_t>(index)]);
+	return new (&civ3::engine::engine_check_box_sprites()[static_cast<int32_t>(index)]) civ3::Sprite;
 }
 uint32_t destroy(uint32_t index, uint8_t bit) {
 	const uint8_t old = destructed_sprites();

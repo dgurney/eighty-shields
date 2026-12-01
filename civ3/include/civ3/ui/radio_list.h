@@ -38,6 +38,9 @@ struct RadioList : virtual Form, virtual ListBoxBase {
 	const char* sound;           // 0x20, the mouse's moving onto a row's, radio_list_defaults' fourth word
 	CIV3_FIELDS(images, on_row, on_choice, hover_color, chosen_color, sound)
 
+	RadioList();
+	~RadioList();
+
 	Form* fixed_form() { return this; }
 	ListBoxBase* fixed_part() { return this; }
 	static RadioList* from_form(Form* form) { return dynamic_cast<RadioList*>(form); }
@@ -64,14 +67,12 @@ uint32_t radio_list_paint(Form* self);
 uint32_t radio_list_mouse_move(Form* self, int32_t x, int32_t y);
 uint32_t radio_list_mouse_down(Form* self, int32_t x, int32_t y);
 uint32_t radio_list_key_down(Form* self, uint32_t key);
-void radio_list_destruct(Form* form); // 0x004259d0
 
 } // namespace ui
 } // namespace civ3
 
 namespace civ3::ui {
 
-RadioList* radio_list_construct(RadioList* self, uint32_t most_derived);
 uint32_t radio_list_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 uint32_t check_box_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags);
 uint32_t radio_list_chosen(Form* form, int32_t x, int32_t y);

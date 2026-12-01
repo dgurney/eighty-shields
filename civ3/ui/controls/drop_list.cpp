@@ -18,22 +18,10 @@ Form* list_box_form(Form* form) {
 
 } // namespace
 
-// 0x00621fb0
-void drop_list_form_destruct(Form* form) {
-	DropList* self = drop_list_of(form);
-	self->picker = nullptr;
-	list_box_destruct(list_box_form(form));
-}
-
 } // namespace civ3::ui
 
-void civ3::DropList::destruct() {
-	DropList* self = this;
-	Form* form = self->fixed_form();
-	ui::drop_list_form_destruct(form);
-	ui::list_part_destruct(self->fixed_part());
-	form->Form::destruct();
-}
+// 0x00621fb0: no picker, then the list box's destructor.
+civ3::DropList::~DropList() { picker = nullptr; }
 
 namespace civ3::ui {
 
@@ -41,7 +29,7 @@ namespace {
 
 DropList* delete_drop_list(Form* form, uint32_t flags) {
 	DropList* self = drop_list_of(form);
-	self->destruct();
+	self->~DropList();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }

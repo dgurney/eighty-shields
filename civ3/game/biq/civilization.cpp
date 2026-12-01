@@ -21,8 +21,6 @@ namespace {
 using civ3::Scenario;
 using civ3::biq::Civilization;
 using civ3::biq::CivilizationBase;
-constexpr uint32_t array_header = std::max(alignof(civ3::biq::Civilization), sizeof(uint32_t));
-constexpr uint32_t civilization_size = sizeof(civ3::biq::Civilization);
 constexpr uint32_t animation_size = 260;
 
 template <class T> struct NameList {
@@ -157,12 +155,12 @@ civ3::biq::CivilizationBase::CivilizationBase() {
 }
 // The constructor of the scenario's class: the base's, then its vtable.
 civ3::biq::Civilization::Civilization() {}
-civ3::biq::Civilization* civ3::game::biq_civilization_construct(civ3::biq::Civilization* r) { return new (r) Civilization; }
-// The destructor, the base's: its vtable, and the lists freed.
-uint32_t civ3::game::biq_civilization_destruct(civ3::biq::Civilization* r) {
-	r->set_city_names(0, 1);
-	r->set_military_leaders(0, 1);
-	return r->set_scientific_leaders(0, 1);
+// The destructor, the scenario's class's too: its vtable, and the lists
+// freed.
+civ3::biq::CivilizationBase::~CivilizationBase() {
+	set_city_names(0, 1);
+	set_military_leaders(0, 1);
+	set_scientific_leaders(0, 1);
 }
 uint32_t civ3::biq::CivilizationBase::set_city_names(uint32_t count, uint32_t allocate) {
 	civ3::biq::CivilizationBase* r = this;
@@ -272,7 +270,7 @@ civ3::biq::Civilization* civ3::biq::Civilization::assign(civ3::biq::Civilization
 // path leaves in eax.
 uint32_t civ3::ScenarioBase::resize_civilizations(int32_t count) {
 	ScenarioBase* s = this;
-	return civ3::biq::resize_array(s->civilizations, s->civilization_count, count, &civ3::game::biq_civilization_construct, &civ3::game::biq_civilization_destruct);
+	return civ3::biq::resize_array(s->civilizations, s->civilization_count, count);
 }
 
 // The section's reader: a local record of the base class, the tag and
@@ -287,33 +285,18 @@ void civ3::Scenario::read_civilizations(CrtFile* file) {
 	// The local record, the tag and the count, which fread fills, are in the
 	// frame, and the calls are below them. The record's bytes are 0 before
 	// its base's constructor runs: the fields it leaves (the flavours and the
-	// format), which the original's frame has unset, reach the records.
-	alignas(biq::CivilizationBase) uint8_t temp_bytes[sizeof(biq::CivilizationBase)]{};
-	biq::CivilizationBase* temp = new (temp_bytes) biq::CivilizationBase;
+	// format), which the original's frame has unset, reach the records. Its
+	// destructor frees its lists at the end.
+	ZeroFilled<biq::CivilizationBase> temp_storage;
+	biq::CivilizationBase* temp = temp_storage.get();
 	uint32_t tag{};
 	int32_t count_slot{};
 	crt::fread(&tag, 4u, 1u, file);
 	crt::fread(&count_slot, 4u, 1u, file);
 	const int32_t count = count_slot;
 	const int32_t n = count < biq::Civilization::most ? count : biq::Civilization::most;
-	// The resize, inline.
-	if (uint8_t* const array = reinterpret_cast<uint8_t*>(s->civilizations)) {
-		crt::eh_vector_destructor_iterator(array, civilization_size, (*reinterpret_cast<uint32_t*>((array - static_cast<int32_t>(array_header)))), &civ3::game::biq_civilization_destruct);
-		crt::operator_delete(array - static_cast<int32_t>(array_header));
-	}
-	s->civilizations = nullptr;
-	if (n > 0) {
-		const uint32_t size = static_cast<uint32_t>(n) * civilization_size + array_header;
-		uint8_t* const block = static_cast<uint8_t*>(crt::operator_new(size));
-		uint8_t* array = nullptr;
-		if (block) {
-			(*reinterpret_cast<int32_t*>(block)) = n;
-			array = block + static_cast<int32_t>(array_header);
-			crt::eh_vector_constructor_iterator(array, civilization_size, n, &civ3::game::biq_civilization_construct, &civ3::game::biq_civilization_destruct);
-		}
-		s->civilizations = reinterpret_cast<biq::Civilization*>(array);
-	}
-	s->civilization_count = n;
+	// The resize, which the original inlines.
+	s->resize_civilizations(n);
 	for (int32_t k = 0; k < count; ++k) {
 		temp->read(file);
 		if (k >= biq::Civilization::most) continue;
@@ -321,9 +304,6 @@ void civ3::Scenario::read_civilizations(CrtFile* file) {
 		const uint32_t index = id > s->civilization_count ? 0 : static_cast<uint32_t>(id);
 		s->civilizations[index].assign(temp);
 	}
-	temp->set_city_names(0, 1);
-	temp->set_military_leaders(0, 1);
-	temp->set_scientific_leaders(0, 1);
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
@@ -408,35 +388,37 @@ int32_t civ3::biq::Civilization::get_free_tech(int32_t a0) {
 // The base class's slots (civilization_base_vtable, which a record has
 // while it is read): the trait's bit and the free tech as the scenario's
 // class's, and its names' addresses without the grammar's gender and
-// plurality. Its traits' slot is biq::Civilization::get_traits, both classes',
-// and its adjective's a folded method (method_address_of_0x74).
-uint32_t civ3::biq::Civilization::get_traits() {
-	Civilization* self = this;
+// plurality. Its traits' slot is both classes', and its adjective's a
+// folded method (method_address_of_0x74). They read only the record's own
+// fields, which the base class has: a record read into the base class (the
+// section reader's local one) has no more.
+uint32_t civ3::biq::CivilizationBase::get_traits() {
+	CivilizationBase* self = this;
 	return self->traits;
 }
 uint32_t civ3::biq::CivilizationBase::has_trait(int32_t a0) {
-	civ3::biq::Civilization* r = static_cast<civ3::biq::Civilization*>(this);
+	civ3::biq::CivilizationBase* r = this;
 	uint32_t trait = static_cast<uint32_t>(a0);
 	return (r->traits & (1u << (trait & 31))) != 0 ? 1u : 0u;
 }
 const char* civ3::biq::CivilizationBase::get_name() {
-	civ3::biq::Civilization* self = static_cast<civ3::biq::Civilization*>(this);
+	civ3::biq::CivilizationBase* self = this;
 	return self->name.ptr();
 }
 const char* civ3::biq::CivilizationBase::get_leader_name_text() {
-	civ3::biq::Civilization* self = static_cast<civ3::biq::Civilization*>(this);
+	civ3::biq::CivilizationBase* self = this;
 	return self->leader_name.ptr();
 }
 const char* civ3::biq::CivilizationBase::get_leader_title_text() {
-	civ3::biq::Civilization* self = static_cast<civ3::biq::Civilization*>(this);
+	civ3::biq::CivilizationBase* self = this;
 	return self->leader_title.ptr();
 }
 const char* civ3::biq::CivilizationBase::get_noun() {
-	civ3::biq::Civilization* self = static_cast<civ3::biq::Civilization*>(this);
+	civ3::biq::CivilizationBase* self = this;
 	return self->noun.ptr();
 }
 int32_t civ3::biq::CivilizationBase::get_free_tech(int32_t a0) {
-	civ3::biq::Civilization* r = static_cast<civ3::biq::Civilization*>(this);
+	civ3::biq::CivilizationBase* r = this;
 	uint32_t index = static_cast<uint32_t>(a0);
 	return static_cast<uint32_t>(r->free_techs[index]);
 }

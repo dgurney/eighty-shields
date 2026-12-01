@@ -93,23 +93,18 @@ char* copy_string(char* dest, char* src) {
 
 // ------------------------------------------------------------ mapped files
 
-civ3::MappedFile* civ3::engine::mapped_file_construct(MappedFile* file) {
-	new (file) civ3::MappedFile;
-	file->view = nullptr;
-	file->handle = invalid_handle;
-	return file;
+civ3::MappedFile::MappedFile() {
+	view = nullptr;
+	handle = invalid_handle;
 }
 
-void civ3::MappedFile::destruct() {
-	MappedFile* file = this;
-	file->close();
-}
+civ3::MappedFile::~MappedFile() { close(); }
 
 // The deleting destructor (its vtable's slot 0): destroyed, and freed for
 // flag 1.
 MappedFile* civ3::MappedFile::scalar_deleting_destructor(uint32_t flags) {
 	MappedFile* file = this;
-	file->destruct();
+	file->~MappedFile();
 	if (flags & 1) civ3::crt::operator_delete(file);
 	return file;
 }
@@ -180,14 +175,12 @@ void civ3::MappedFile::close() {
 }
 
 // The reader's constructor: no file, its name empty.
-civ3::TextReader* civ3::engine::text_reader_construct(civ3::TextReader* reader) {
-	new (reader) civ3::TextReader;
-	reader->name[0] = 0;
-	reader->next = nullptr;
-	reader->stream = nullptr;
-	reader->line = nullptr;
-	reader->field = nullptr;
-	return reader;
+civ3::TextReader::TextReader() {
+	name[0] = 0;
+	next = nullptr;
+	stream = nullptr;
+	line = nullptr;
+	field = nullptr;
 }
 // ------------------------------------------------------------ strings
 

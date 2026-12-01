@@ -47,11 +47,12 @@ CIV3_STRING(str_two_texts_exclaimed, "%s %s!");
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/ui/screen_lifetimes.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/map_renderer.h"
-#include "civ3/ui/civilopedia_records.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/controls.h"
+#include "civ3/engine/map_renderer.h"
+#include "civ3/ui/civilopedia_records.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/state.h"
@@ -1117,30 +1118,11 @@ void civ3::TradeAdvisor::wheel(int32_t delta, int32_t x, int32_t y) {
 
 uint32_t civ3::TradeAdvisor::frame_extent() { return busy; }
 
-namespace civ3::ui {
-
 // The advisors' base, a button (0x22e8), its regions' table (0x2b2c) and
-// three scroll bars, and its vtables; the six dwords at 0x22c8 none.
-TradeAdvisor* trade_construct(TradeAdvisor* self) {
-	construct_advisor_base(static_cast<Advisor*>(self));
-	construct_button(&self->close);
-	construct_table(&self->regions);
-	for (ScrollBar* bar : {&self->scroll_connected, &self->scroll_civs, &self->scroll_cities}) construct_scroll_bar(bar);
-	for (uint32_t k = 1; k < 7; ++k) self->hover[k] = -1;
-	new (static_cast<civ3::Form*>(self)) civ3::TradeAdvisor;
-	return self;
-}
-
-} // namespace civ3::ui
-
-void civ3::TradeAdvisor::destruct() {
-	Form* self = this;
-	new (self) civ3::TradeAdvisor;
-	TradeAdvisor* trade = static_cast<TradeAdvisor*>(self);
-	for (ScrollBar* bar : {&trade->scroll_cities, &trade->scroll_civs, &trade->scroll_connected}) ui::destruct_scroll_bar(bar);
-	ui::destruct_table(&trade->regions);
-	ui::button_destruct(&trade->close);
-	ui::destruct_advisor_base(static_cast<Advisor*>(self));
+// three scroll bars, and its vtables; the six dwords at 0x22c8 none. Its
+// destructor is its members'.
+civ3::TradeAdvisor::TradeAdvisor() {
+	for (uint32_t k = 1; k < 7; ++k) hover[k] = -1;
 }
 
 // The trade advisor's words' parameters (AdvisorWords::trade_advice): each counts
@@ -1276,7 +1258,7 @@ uint32_t civ3::TradeAdvisor::net_resource_amount(int32_t good, int32_t from, int
 void civ3::TradeAdvisor::delete_instance(uint32_t a0) {
 	Form* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~TradeAdvisor();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 

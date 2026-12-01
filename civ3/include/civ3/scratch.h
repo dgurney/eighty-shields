@@ -4,10 +4,11 @@
 #include "civ3/classes.h"
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace civ3 {
@@ -28,22 +29,29 @@ private:
 	mutable T storage_;
 };
 
-// A few screen layouts exceed the Windows thread stack limit.
+// An object on the heap, as a few screen layouts exceed the Windows thread
+// stack limit: constructed with `args` in zero-filled storage, as the game's
+// heap gives its objects, and ended by its destructor.
 template <class V> class ScratchObject {
 public:
-	ScratchObject() : object_(new V()) {}
+	template <class... A> explicit ScratchObject(A&&... args) : object_(make(std::forward<A>(args)...)) {}
 	V* get() const { return object_.get(); }
 	operator V*() const { return get(); }
 	V* operator->() const { return get(); }
 	V* ptr() const { return get(); }
+	// The object ended before the holder's scope ends.
+	void end() { object_.reset(); }
 
 private:
-	// The game's classes have no virtual destructors: the object is ended as
-	// its own class, where its destructor does anything.
+	template <class... A> static V* make(A&&... args) {
+		void* const bytes = ::operator new(sizeof(V));
+		std::memset(bytes, 0, sizeof(V));
+		return new (bytes) V(std::forward<A>(args)...);
+	}
 	struct Destroy {
 		void operator()(V* v) const {
-			if constexpr (!std::is_trivially_destructible_v<V>) v->~V();
-			::operator delete(v);
+			v->~V();
+			::operator delete(static_cast<void*>(v));
 		}
 	};
 	std::unique_ptr<V, Destroy> object_;

@@ -10,10 +10,6 @@
 
 namespace {
 
-void vtables(civ3::Form* form) {
-	new (form) civ3::Form;
-}
-
 void clear_frame(civ3::Form* form) {
 	form->draw_hook = 0;
 	form->minimum_frame_width = 0;
@@ -24,24 +20,15 @@ void clear_frame(civ3::Form* form) {
 
 } // namespace
 
-civ3::Form* civ3::engine::form_construct(civ3::Form* form) {
-	civ3::engine::window_construct(static_cast<civ3::Window*>(form));
-	surface_construct(form);
-	vtables(form);
-	clear_frame(form);
-	form->background_surface = 0;
-	return form;
+// The form: its window and its surface, then its frame.
+civ3::Form::Form() {
+	clear_frame(this);
+	background_surface = 0;
 }
-uint32_t civ3::Form::destruct() {
-	Form* form = this;
-	vtables(form);
-	form->draw_hook = 0;
-	engine::surface_destruct(form);
-	return static_cast<civ3::Window*>(form)->Window::destruct();
-}
+civ3::Form::~Form() { draw_hook = 0; }
 void civ3::Form::delete_instance(uint32_t flags) {
 	Form* form = this;
-	form->Form::destruct();
+	form->~Form();
 	if (flags & 1) crt::operator_delete(form);
 }
 // The surface entry at 0x00603310 is reached with the embedded surface as this.

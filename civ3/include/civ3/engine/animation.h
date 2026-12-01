@@ -31,6 +31,10 @@ struct DwordList {
 	uint32_t count;                    // 0x0c
 	CIV3_FIELDS(vtable, array, capacity, count)
 
+	// Empty, with no array; at the end its array freed.
+	DwordList();
+	virtual ~DwordList();
+
 	// The elements as what the list holds: pointers (an FLC or a sound of
 	// each kind), floats or counts.
 	template <class T> T* items() const {
@@ -95,8 +99,8 @@ struct AnimationSummary {
 
 	bool complete();
 	void arrive();
+	virtual ~AnimationSummary() = default;
 	AnimationSummary* scalar_deleting_destructor(uint32_t flags);
-	void destruct();
 };
 
 struct Animation;
@@ -116,7 +120,32 @@ struct AnimationBase : AnimationSummary {
 	uint8_t pad40[3];
 	AnimationList list;                // 0x044, a list of dwords
 	uint32_t unknown_54;               // 0x054
-	FlcPlayer player;              // 0x058, an FlcPlayer, which plays its kind's FLC
+	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, playing_direction, kind, to_x, to_y,
+	            unknown_2c, base_unknown_34, base_unknown_38, base_unknown_3c, base_unknown_40, list, unknown_54)
+
+	// The kinds of animation, by C3X's AnimationType, of those the code plays.
+	enum Kind : int32_t {
+		idle = 1,     // C3X's AT_DEFAULT
+		attack = 3,   // AT_ATTACK1
+		death = 6,    // AT_DEATH
+		fortify = 7,  // AT_FORTIFY
+	};
+
+	// Its summary (AnimationSummary::arrive's and AnimationSummary::complete's `this`).
+	AnimationSummary* summary() const { return const_cast<AnimationBase*>(this); }
+
+	virtual ~AnimationBase();
+	AnimationBase* scalar_deleting_destructor(uint32_t flags);
+};
+
+// The animation: its base, then its own state from 0x58, which the base's
+// constructor and destructor leave alone.
+struct Animation : AnimationBase {
+	Animation();
+	~Animation();
+	Vtable class_vtable() const override;
+	uint32_t update(uint32_t) override;
+	FlcPlayer player;              // 0x058, which plays its kind's FLC; its sprite is the frame (0x004e45e0 draws it)
 	FlcPlayer player2;             // 0x09c, another
 	uint32_t unknown_e0;               // 0x0e0, 0 where its art is given
 	void* info;                  // 0x0e4, the unit's art (C3X's Animation_Info, AnimationInfo), or null
@@ -156,28 +185,8 @@ struct AnimationBase : AnimationSummary {
 	            last_kind, next_kind, last_direction, next_direction, unknown_124, restarted, started, race,
 	            unknown_12c, idle_countdown, object, sounds, unknown_184, moving, unknown_186)
 
-	// The kinds of animation, by C3X's AnimationType, of those the code plays.
-	enum Kind : int32_t {
-		idle = 1,     // C3X's AT_DEFAULT
-		attack = 3,   // AT_ATTACK1
-		death = 6,    // AT_DEATH
-		fortify = 7,  // AT_FORTIFY
-	};
-
-	// Its FLC players, the first's sprite its frame (0x004e45e0 draws it).
-	// Its summary (AnimationSummary::arrive's and AnimationSummary::complete's `this`).
-	AnimationSummary* summary() const { return const_cast<AnimationBase*>(this); }
 	UnitTypeArt* art() const { return static_cast<UnitTypeArt*>(info); }
 	void set_pending_bits(uint32_t bits) { pending.stored = std::bit_cast<float>(bits); }
-
-	void destruct();
-	AnimationBase* scalar_deleting_destructor(uint32_t flags);
-};
-
-struct Animation : AnimationBase {
-	Animation();
-	Vtable class_vtable() const override;
-	uint32_t update(uint32_t) override;
 
 	void set_position(int32_t x, int32_t y);
 	// Where it goes (0x00403a70): to_x and to_y of the map's pixels at (x, y),
@@ -192,7 +201,6 @@ struct Animation : AnimationBase {
 	uint32_t show_attack_once();
 	uint32_t load_sounds();
 	void sounds_release();
-	void destruct();
 	Animation* scalar_deleting_destructor(uint32_t flags);
 	uint32_t play(int32_t kind, uint32_t direction);
 	uint32_t step_move();
@@ -220,7 +228,7 @@ struct AnimationInfoBase {
 	uint32_t unknown_24;               // 0x24, which slot 0x50 gives
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24)
 
-	void destruct();
+	virtual ~AnimationInfoBase() = default;
 };
 struct AnimationInfo : AnimationInfoBase {
 	AnimationInfo();
@@ -229,7 +237,7 @@ struct AnimationInfo : AnimationInfoBase {
 	virtual uint32_t read_ini(const char* path, uint32_t flags);
 	virtual const char* ini_path();
 
-	void destruct();
+	virtual ~AnimationInfo();
 };
 
 // A unit type's art (0x006654ac, the rest of C3X's Animation_Info), which
@@ -280,20 +288,10 @@ struct UnitTypeArt : AnimationInfo {
 	uint32_t play_sound(uint32_t kind, Animation* animation);
 
 	uint32_t reset();
-	void destruct();
+	~UnitTypeArt();
 	uint32_t load_flc(const char* path, uint32_t flags);
 	uint32_t finish();
 };
 
 } // namespace civ3
 
-namespace civ3::engine {
-
-civ3::Animation* animation_construct(civ3::Animation* a);
-civ3::AnimationBase* animation_base_construct(civ3::AnimationBase* a);
-void flc_player_destruct(civ3::FlcPlayer* player);
-
-AnimationSummary* animation_summary_construct(AnimationSummary*);
-AnimationInfoBase* animation_info_base_construct(AnimationInfoBase*);
-
-} // namespace civ3::engine

@@ -238,7 +238,7 @@ void civ3::ContextMenu::mouse_move(uint32_t a0, uint32_t a1) {
 
 		int32_t& at_x = x_slot_storage, &at_y = y_slot_storage;
 		self->Window::to_screen(&at_x, &at_y);
-		reinterpret_cast<ui::MenuBar*>(self->owner)->hover(at_x, at_y);
+		self->owner->hover(at_x, at_y);
 		return;
 	}
 }
@@ -252,8 +252,8 @@ uint32_t civ3::ContextMenu::left_button_down(int32_t x, int32_t y) {
 	static_cast<::civ3::Window*>(self)->close();
 	result = civ3::engine::game_prepare_screens();
 	self->chosen = -1;
-	if (civ3::Window* owner = self->owner) {
-		civ3::Window* bar = owner;
+	if (ui::MenuBar* owner = self->owner) {
+		civ3::Window* bar = &owner->form;
 		civ3::Window* own = self;
 		const int32_t at_y = own->area_top - bar->area_top + y;
 		const int32_t at_x = own->area_left - bar->area_left + x;

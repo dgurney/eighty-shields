@@ -2,7 +2,6 @@
 // original vtable, and the methods called through it, each the function its
 // vtable's slot holds.
 #include "civ3/game/city.h"
-#include "civ3/game/continents.h"
 #include "civ3/game/game_statics.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
@@ -37,27 +36,27 @@ civ3::Vtable civ3::Citizen::item_class() const { return CIV3_VTABLE(citizen_item
 
 // continent_item_vtable, 0x00670508
 civ3::Vtable civ3::Continent::item_class() const { return CIV3_VTABLE(continent_item_vtable); }
-void civ3::Continent::delete_with(uint32_t flags) { civ3::map_object::continent_item_delete(this, flags); }
+void civ3::Continent::delete_with(uint32_t flags) { vector_delete(flags); }
 
 // colony_item_vtable, 0x00670314
 civ3::Vtable civ3::Colony::item_class() const { return CIV3_VTABLE(colony_item_vtable); }
-void civ3::Colony::delete_with(uint32_t flags) { civ3::map_object::item_delete(this, flags); }
+void civ3::Colony::delete_with(uint32_t flags) { delete_this(flags); }
 
 // airfield_item_vtable, 0x0067032c
 civ3::Vtable civ3::Airfield::item_class() const { return CIV3_VTABLE(airfield_item_vtable); }
-void civ3::Airfield::delete_with(uint32_t flags) { civ3::map_object::item_delete(this, flags); }
+void civ3::Airfield::delete_with(uint32_t flags) { delete_this(flags); }
 
 // outpost_item_vtable, 0x00670344
 civ3::Vtable civ3::Outpost::item_class() const { return CIV3_VTABLE(outpost_item_vtable); }
-void civ3::Outpost::delete_with(uint32_t flags) { civ3::map_object::item_delete(this, flags); }
+void civ3::Outpost::delete_with(uint32_t flags) { delete_this(flags); }
 
 // radar_tower_item_vtable, 0x0067035c
 civ3::Vtable civ3::RadarTower::item_class() const { return CIV3_VTABLE(radar_tower_item_vtable); }
-void civ3::RadarTower::delete_with(uint32_t flags) { civ3::map_object::item_delete(this, flags); }
+void civ3::RadarTower::delete_with(uint32_t flags) { delete_this(flags); }
 
 // victory_location_item_vtable, 0x006702fc
 civ3::Vtable civ3::VictoryLocation::item_class() const { return CIV3_VTABLE(victory_location_item_vtable); }
-void civ3::VictoryLocation::delete_with(uint32_t flags) { civ3::map_object::item_delete(this, flags); }
+void civ3::VictoryLocation::delete_with(uint32_t flags) { delete_this(flags); }
 
 // citizens_list_vtable, 0x00669040
 civ3::Vtable civ3::CitizensList::list_class() const { return CIV3_VTABLE(citizens_list_vtable); }

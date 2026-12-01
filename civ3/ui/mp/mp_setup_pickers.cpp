@@ -677,12 +677,24 @@ void civ3::MpSetupSlot::choice_changed() {
 	game->victory[10] = 1000;
 	game->gold_for_capture = 0;
 	// Each slot's kind but the hosts' and the AI's open, shown in the next
-	// slot's picker; the original goes on into the chat's field after the
-	// last (kept).
+	// slot's picker. After the last the original's select runs on the chat
+	// field, which is no picker: its id lands on the field's mouse-move sound
+	// (event_hooks[2], where the picker has `chosen`), and its test of its
+	// field's open style reads the messages' bar's up arrow's
+	// input_callbacks[3], which nothing sets, so it stops there. An open
+	// slot's id is no sound; another's is a bad pointer that the field's next
+	// mouse move plays, where the original fails, so the rewrite ends the
+	// game at the write.
 	for (int32_t k = 0; k < 8; ++k) {
 		mp_player::Record* r = mp_player::record(k + 1);
 		if (r->kind != mp_player::remote && r->kind != mp_player::ai) r->kind = mp_player::open;
-		select(&screen->players[k + 1], r->kind);
+		if (k + 1 < static_cast<int32_t>(std::size(screen->players))) {
+			select(&screen->players[k + 1], r->kind);
+			continue;
+		}
+		if (r->kind != mp_player::open)
+			platform::fatal("a loaded game's eighth slot's kind written over the chat field's mouse-move sound");
+		screen->chat_field.event_hooks[2] = nullptr;
 	}
 	screen->from_save = 1;
 	screen->sends_scenario = 0;

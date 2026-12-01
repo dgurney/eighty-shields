@@ -2,6 +2,8 @@
 // identity, its original vtable, and the methods called through it, each the
 // function its vtable's slot holds.
 #include "civ3/engine/sprites.h"
+#include "civ3/engine/state.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/exe_names.h"
@@ -12,10 +14,25 @@
 // arena_object_vtable, 0x006653c8
 civ3::Vtable civ3::ArenaVirtualBase::class_vtable() const { return CIV3_VTABLE(arena_object_vtable); }
 
+civ3::ArenaVirtualBase::ArenaVirtualBase() {
+	arena = object_arena();
+	object_arena() = nullptr;
+}
+civ3::ArenaVirtualBase::~ArenaVirtualBase() { object_arena() = arena; }
+
+void* civ3::delete_arena_object(void* object, uint32_t flags, bool may_be_null) {
+	if ((flags & 1) && (object || !may_be_null)) {
+		if (!object_arena()) crt::free(object);
+		object_arena() = nullptr;
+	}
+	return object;
+}
+
 // name_node_vtable, 0x006653e0, which every list's nodes share
 template <class Item> civ3::Vtable civ3::ArenaListNode<Item>::class_vtable() const { return CIV3_VTABLE(name_node_vtable); }
 template <class Item> void civ3::ArenaListNode<Item>::destroy(uint32_t flags) {
-	civ3::ui::delete_arena_object(this, this, flags, true);
+	this->~ArenaListNode();
+	civ3::delete_arena_object(this, flags, true);
 }
 
 // The template's own slots, which every list's base vtable holds (its
@@ -29,9 +46,8 @@ template <class Item> void civ3::ArenaList<Item>::free_item(Item* a0) {
 	civ3::game::method_noop_1(civ3::Word(a0));
 }
 template <class Item> void civ3::ArenaList<Item>::destroy(uint32_t flags) {
-	clear(true);
-	index = 0;
-	civ3::ui::delete_arena_object(this, this, flags, true);
+	this->~ArenaList();
+	civ3::delete_arena_object(this, flags, true);
 }
 
 // name_list_base_vtable, 0x006653c0, and name_list_base_vbase_vtable,

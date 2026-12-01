@@ -9,7 +9,10 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/exe_names.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 
 namespace civ3::ui {
 
@@ -87,37 +90,24 @@ void civ3::ScienceAdvisor::advisor_screen_made() {
 	}
 }
 
-namespace civ3::ui {
-
 // The advisors' base, its two arrows (0x1800) and its vtables; its lines
 // of text empty (0x5b8, 14 of 0x104 bytes), the dwords at 0x25b4 none (6)
 // and at 0x25cc clear (4), the words at 0x25dc clear and the 16 dwords at
-// 0x25e0 none.
-ScienceAdvisor* science_advisor_construct(ScienceAdvisor* self) {
-	construct_advisor_base(static_cast<Advisor*>(self));
-	crt::eh_vector_constructor_iterator(&self->arrows, Button::size, 2, &button_construct, &button_destruct);
-	new (self->form()) civ3::ScienceAdvisor;
+// 0x25e0 none. Its destructor is its arrows' and its base's.
+civ3::ScienceAdvisor::ScienceAdvisor() {
+	ScienceAdvisor* self = this;
 	for (uint32_t k = 0; k < std::size(self->player_texts); ++k) self->player_texts[k][0] = 0;
 	for (uint32_t k = 0; k < std::size(self->colors); ++k) self->colors[k] = 0xffffffffu;
 	for (uint32_t k = 0; k < std::size(self->arrow_places); ++k) self->arrow_places[k] = 0;
 	self->first = 0;
 	self->count = 0;
 	for (uint32_t k = 0; k < std::size(self->players); ++k) self->players[k] = -1;
-	return self;
-}
-
-} // namespace civ3::ui
-
-void civ3::ScienceAdvisor::destruct() {
-	ScienceAdvisor* self = this;
-	crt::eh_vector_destructor_iterator(&self->arrows, Button::size, 2, &ui::button_destruct);
-	ui::destruct_advisor_base(static_cast<Advisor*>(self));
 }
 
 void civ3::ScienceAdvisor::delete_instance(uint32_t a0) {
 	ScienceAdvisor* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~ScienceAdvisor();
 	if (flags & 1) crt::operator_delete(self);
 }
 

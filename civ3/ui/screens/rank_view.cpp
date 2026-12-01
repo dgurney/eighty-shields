@@ -213,12 +213,10 @@ std::optional<uint32_t> blink_still(RankView* self, uint32_t reading) {
 
 void civ3::RankView::set_up() {
 	RankView* self = this;
-
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
-	engine::surface_construct(surface);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	surface->Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
@@ -266,7 +264,6 @@ void civ3::RankView::set_up() {
 		self->closed = 0;
 		self->phase_done = 0;
 	}
-	engine::surface_destruct(surface);
 }
 
 void civ3::RankView::show() {
@@ -547,25 +544,11 @@ uint32_t civ3::RankView::on_key(uint32_t, uint32_t key) {
 	return 0;
 }
 
-void civ3::RankView::destruct() {
-	RankView* self = this;
-	crt::eh_vector_destructor_iterator(&self->players[0], uint32_t{sizeof(FlcPlayer)}, 4, &engine::flc_player_destruct);
-	crt::eh_vector_destructor_iterator(&self->flcs[0], uint32_t{sizeof(Flc)}, 4, &engine::flc_destruct);
-	crt::eh_vector_destructor_iterator(&self->bulbs[0], Sprite::size, RankView::bulb_count, &engine::sprite_destruct);
-	crt::eh_vector_destructor_iterator(&self->banners[0], Sprite::size, 2, &engine::sprite_destruct);
-	self->background.release();
-	self->Form::destruct();
-}
-
-namespace civ3::ui {
-
 // Slot 0 deletes the full object. The surface part's slot 3 adjusts this.
-} // namespace civ3::ui
-
 void civ3::RankView::delete_instance(uint32_t a0) {
 	RankView* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~RankView();
 	if (flags & 1) crt::operator_delete(self);
 }
 

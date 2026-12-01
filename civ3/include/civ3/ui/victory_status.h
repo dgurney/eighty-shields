@@ -20,7 +20,7 @@
 
 namespace civ3 {
 
-// Its pickers (victory_status_picker_construct, vtable
+// Its pickers (vtable
 // victory_status_picker_vtable): a picker with the screen it is in and which
 // of the two it is. Only the first, the pages', is ever made (the set-up's
 // Picker::create); the second's fields keep the static object's zeros.
@@ -37,7 +37,7 @@ struct VictoryStatusPicker : Picker {
 	void open_picker();
 };
 
-// The screen (0x8a18 bytes, constructor victory_status_construct).
+// The screen (0x8a18 bytes).
 struct VictoryStatus : Form {
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
@@ -106,9 +106,9 @@ struct VictoryStatus : Form {
 	// modal run; a function key that closed it posted again for the main screen.
 	void show();
 	void reset_status();
-	// Its destructor and its deleting destructors (slot 0, and slot 3 of the
-	// surface part's vtable, whose `this` is the part's).
-	void destruct();
+	// Its deleting destructors (slot 0, and slot 3 of the surface part's
+	// vtable, whose `this` is the part's); its constructor and destructor are
+	// its members'.
 	// Its slots: a button pressed (0xd4: the close button closes it), a key
 	// down (0x8c: Return and Escape close it, as do the function keys but F8,
 	// which it keeps for the main screen; M turns the graph's axis, S the page,

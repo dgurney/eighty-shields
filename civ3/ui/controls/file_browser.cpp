@@ -193,25 +193,19 @@ int32_t civ3::FileBrowser::list_folder(const char* to) {
 	// The lists of the folders and of the files, the name of each entry
 	// found, which the lists copy, and the search's pattern, where the
 	// original's frame has them (it searches ".\*"); the calls go below.
-	NameList folders_storage{};
-	NameList files_storage{};
-	NameList* files = &files_storage, *folders = &folders_storage;
+	// The files' list is made first, and ends last.
+	ZeroFilled<NameList> files_storage;
+	ZeroFilled<NameList> folders_storage;
+	NameList* files = files_storage.get(), *folders = folders_storage.get();
 	char* const found = found_storage.ptr(), *pattern = pattern_storage.ptr();
-	ui::name_list_construct(files);
-	ui::name_list_construct(folders);
-	const auto done = [&](int32_t result) {
-		folders->destruct_base();
-		files->destruct_base();
-		return result;
-	};
-	if (!to) return done(0);
+	if (!to) return 0;
 	// The folder that `to` names, moved to; else the one the browser shows
 	// is listed again, where it can be moved back to.
 	int32_t result = 1;
 	ui::put(self->folder.ptr(), platform::file::current_directory());
 	if (!ui::move_to(to)) {
 		result = 0;
-		if (!ui::move_to(self->folder.ptr())) return done(0);
+		if (!ui::move_to(self->folder.ptr())) return 0;
 	}
 	platform::file::Found f = ui::find(pattern, ".\\*");
 
@@ -269,9 +263,9 @@ int32_t civ3::FileBrowser::list_folder(const char* to) {
 		jgl->unlock(1);
 		error = box->refresh_list();
 	}
-	if (error) return done(1);
+	if (error) return 1;
 	static_cast<::civ3::Window*>(box->window())->open(0);
-	return done(result);
+	return result;
 }
 
 void civ3::FileBrowser::accept() {
@@ -282,10 +276,9 @@ void civ3::FileBrowser::accept() {
 	// The popup, the name checked and the popups' script, where the
 	// original's frame has them; the paths given to the platform, and the
 	// calls, below the frame.
-	Popup popup_storage{};
-	Popup* popup = &popup_storage;
+	ZeroFilled<Popup> popup_storage;
+	Popup* popup = popup_storage.get();
 	char* const checked = checked_storage.ptr(), *script = script_storage.ptr(), *path = path_storage.ptr();
-	ui::popup_construct(popup);
 	const auto say = [&](const char* key, uint32_t flags) {
 		ui::put(script, std::string(self->opened_in.view()) + "\\jackal");
 		popup->set_text_key(script, key, -1, nullptr, flags);
@@ -315,7 +308,6 @@ void civ3::FileBrowser::accept() {
 	}
 	if (!ui::rd8(name)) {
 		say(::source_literals::str_filewin_illegalchar.ptr(), ui::text_flags);
-		static_cast<GamePopup*>(popup)->Popup::destruct();
 		return;
 	}
 	if (ui::text(name) == "..") kind = 2;
@@ -414,11 +406,10 @@ void civ3::FileBrowser::accept() {
 		break;
 	}
 	window->focus(typed ? field : box->window());
-	// The popup's destructor as the original inlines it at each end: here
-	// the choices' list, its members and the name lists whole, the buttons
-	// a level (0x0062a817); above, the choices' list a level alone
+	// Then the popup's destructor, which the original inlines at each end:
+	// here the choices' list, its members and the name lists whole, the
+	// buttons a level (0x0062a817); above, the choices' list a level alone
 	// (0x0062a153).
-	static_cast<GamePopup*>(popup)->Popup::destruct();
 }
 
 void civ3::FileBrowser::clicked(int32_t id) {

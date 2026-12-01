@@ -52,51 +52,8 @@ namespace {
 using civ3::FileBrowser;
 using civ3::FileWindow;
 
-// The text field's destructor as both destructors inline it, with its
-// scroll bar's (`whole_last`: its last button's destructor inlined, the
-// first it destroys, as the browser's has it).
-void destruct_field(civ3::TextField* field, bool whole_last) {
-	civ3::Form* form = field;
-	new (form) civ3::TextField;
-	field->clear_field();
-	field->blink_timer.destruct();
-	civ3::ScrollBar* bar = &field->scroll_bar;
-	new (bar) civ3::ScrollBar;
-	bar->reset_bar();
-	if (whole_last) civ3::ui::button_destruct(&bar->last);
-	else civ3::ui::button_destruct(&bar->last);
-	civ3::ui::button_destruct(&bar->first);
-	bar->Form::destruct();
-	form->Form::destruct();
-}
-
-// The browser's destructor, as its own and the window's have it.
-void destruct_browser(FileBrowser* browser, bool own) {
-	browser->close();
-	civ3::ListBox* list = &browser->list;
-	civ3::ui::list_box_destruct(list->window());
-	civ3::ui::list_part_destruct(list->base());
-	list->window()->Form::destruct();
-	destruct_field(&browser->field, own);
-	civ3::ui::button_destruct(&browser->cancel_button);
-	civ3::ui::button_destruct(&browser->ok_button);
-	civ3::Sprite* sprite = &browser->sprite;
-	sprite->release();
-}
-
 } // namespace
 
-namespace civ3::ui {
-
-FileWindow* file_window_construct(FileWindow* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	file_browser_construct(&self->browser);
-	civ3::ui::scroll_bar_construct(&self->scroll_bar);
-	new (self) civ3::FileWindow;
-	return self;
-}
-
-} // namespace civ3::ui
 
 // The window over the main screen, centred, framed with the popups' frame;
 // the browser opened in it with its layout (the list box's, the text
@@ -108,14 +65,13 @@ FileWindow* file_window_construct(FileWindow* self) {
 void civ3::FileWindow::create() {
 	FileWindow* self = this;
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	UiRect rect_storage{};
 	UiRect* rect = &rect_storage;
 	FileBrowserSettings layout_storage{};
 	FileBrowserSettings* layout = &layout_storage;
 	FileBrowser* browser = &self->browser;
-		civ3::engine::surface_construct(surface);
 	civ3::ui::scroll_bar_defaults_large();
 	self->title[0] = 0;
 	self->Form::create((civ3::the_scenario().screen_width - 0x13c) / 2, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_height) - 0x25a), 0x156, 0x192, ::civ3::source_literals::str_none.ptr(), 0, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
@@ -176,7 +132,6 @@ void civ3::FileWindow::create() {
 	field_form->Surface::set_font(file_field_font(), nullptr, nullptr, nullptr);
 	browser->ok_button.close();
 	browser->cancel_button.close();
-	civ3::engine::surface_destruct(surface);
 }
 
 // Shown (its vtable's slot 4, where it is not shown already): opened, its
@@ -187,10 +142,8 @@ void civ3::FileWindow::create() {
 void civ3::FileWindow::show(uint32_t) {
 	FileWindow* self = this;
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
 	FileBrowser* browser = &self->browser;
-	engine::surface_construct(surface);
 	if (!self->Window::shown()) {
 		ui::window_open(self, 2);
 		browser->ok_button.open(0);
@@ -204,7 +157,6 @@ void civ3::FileWindow::show(uint32_t) {
 			if (Window* bar(address); bar) bar->refresh();
 		open_file_window() = self;
 	}
-	engine::surface_destruct(surface);
 }
 
 // Closed (slot 8) where it shows: no open file window.
@@ -262,35 +214,26 @@ void civ3::FileWindow::paint() {
 	surface->Surface::draw_text_in(static_cast<const char*>(self->title.ptr()), 0, 4, 0x156, 0x16, static_cast<int32_t>(self->title.size()));
 }
 
-void civ3::FileWindow::destruct() {
-	FileWindow* self = this;
-	new (self) civ3::FileWindow;
-	static_cast<civ3::Form*>(self)->Form::reset_form();
-	ScrollBar* bar = &self->scroll_bar;
-	new (bar) civ3::ScrollBar;
-	bar->reset_bar();
-	ui::button_destruct(&bar->last);
-	ui::button_destruct(&bar->first);
-	bar->Form::destruct();
-	destruct_browser(&self->browser, false);
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+// Its constructor (0x004a0110, 0x004a0180) is its members': its form, its
+// browser and its scroll bar. Its destructor (0x004a0c60 and the inlined
+// ones of the Save and Load dialogs' ends): its form reset (0x004a0640, a
+// jmp to Form::reset_form), then its members' destructors.
+civ3::FileWindow::~FileWindow() { static_cast<civ3::Form*>(this)->Form::reset_form(); }
 
 void civ3::FileWindow::delete_instance(uint32_t a0) {
 	FileWindow* self = this;
 	uint32_t flags = a0;
-	destruct();
+	this->~FileWindow();
 	if (flags & 1) crt::operator_delete(self);
 }
 
-void civ3::FileBrowser::destruct() {
-	FileBrowser* self = this;
-	destruct_browser(self, true);
-}
+// Its close, then its members' destructors: its list's, its field's, its
+// buttons' and its sprite's.
+civ3::FileBrowser::~FileBrowser() { close(); }
 
 void civ3::FileBrowser::delete_with(uint32_t flags) {
 	FileBrowser* self = this;
-	destruct();
+	this->~FileBrowser();
 	if (flags & 1) crt::operator_delete(self);
 }
 

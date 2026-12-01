@@ -18,13 +18,9 @@ inline void copy_art_line(FixedString<0x104>& destination, const char* source) {
 
 class Art {
 public:
-	Art()
-		: surface_(&storage_) {
-		engine::surface_construct(surface_);
-	}
+	Art() : surface_(storage_.get()) {}
 	Art(const Art&) = delete;
 	Art& operator=(const Art&) = delete;
-	~Art() { engine::surface_destruct(surface_); }
 
 	Surface* surface() { return surface_; }
 	Surface* surface_view() { return surface_; }
@@ -58,7 +54,7 @@ public:
 	void release() { surface_->Surface::release_surface(); }
 
 private:
-	Surface storage_{};
+	ZeroFilled<Surface> storage_;
 	Surface* surface_;
 };
 

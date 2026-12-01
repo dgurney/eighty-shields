@@ -27,11 +27,11 @@ struct DebugWindow : Form {
 	EngineTimer timer;
 	CIV3_FIELDS(font, pending, timer)
 
-	void destruct();
+	DebugWindow();
+	~DebugWindow();
 	void reset_debug();
 };
 
-DebugWindow* debug_window_construct(DebugWindow*);
 uint32_t debug_window_initialize();
 DebugWindow* debug_window_construct_static();
 uint32_t debug_window_register();
@@ -41,7 +41,6 @@ void debug_window_destroy();
 
 namespace civ3::engine {
 
-civ3::Form* form_construct(civ3::Form* form);
 
 } // namespace civ3::engine
 
@@ -89,6 +88,7 @@ struct ProgressWindow : Form {
 	UiRect area;
 	CIV3_FIELDS(frame, label, scale, steps_done, bar_colour, bar_end, text_colour, background_colour, steps, area)
 
+	ProgressWindow();
 	void reset_progress();
 	uint32_t open_progress(UiRect*, Window* parent, int32_t steps, DrawingFont*);
 	uint32_t draw_progress_frame(int32_t part);
@@ -98,12 +98,6 @@ struct ProgressWindow : Form {
 #pragma pack(pop)
 
 } // namespace civ3
-
-namespace civ3::engine {
-
-ProgressWindow* progress_window_construct(ProgressWindow* storage);
-
-} // namespace civ3::engine
 
 namespace civ3::engine {
 
@@ -132,7 +126,6 @@ uint32_t window_present_pending();
 
 namespace civ3::engine {
 
-civ3::Window* window_construct(civ3::Window* window);
 
 } // namespace civ3::engine
 
@@ -190,6 +183,8 @@ uint32_t engine_init_surface_a();
 uint32_t engine_init_surface_b();
 void engine_destruct_surface_a();
 void engine_destruct_surface_b();
+// Whether the exit has destroyed the screen's surface (its guard's bit).
+bool screen_surface_ended();
 
 } // namespace civ3::engine
 

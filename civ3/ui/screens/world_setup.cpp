@@ -126,60 +126,14 @@ int32_t picture_of(int32_t choice) { return choice == WorldSetup::random_choice 
 
 } // namespace
 
-WorldSetup* world_setup_construct(WorldSetup* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	civ3::engine::sprite_construct(&self->background);
-	for (const auto& [sprites, count] :
-	     {std::pair{self->landmass_pictures, 9}, std::pair{self->landmass_buttons, 27},
-	      std::pair{self->climate_pictures, 3}, std::pair{self->climate_buttons, 9},
-	      std::pair{self->temperature_pictures, 3}, std::pair{self->temperature_buttons, 9},
-	      std::pair{self->age_pictures, 3}, std::pair{self->age_buttons, 9}})
-		crt::eh_vector_constructor_iterator(sprites, Sprite::size, count, &engine::sprite_construct, &engine::sprite_destruct);
-	civ3::ui::text_field_construct(self->seed());
-	button_construct(&self->ok_button);
-	button_construct(&self->back_button);
-	civ3::engine::surface_construct(&self->hit_map);
-	new (self) civ3::WorldSetup;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::WorldSetup::destruct() {
-	WorldSetup* self = this;
-	new (self) civ3::WorldSetup;
-	civ3::engine::surface_destruct(&self->hit_map);
-	ui::button_destruct(&self->back_button);
-	ui::button_destruct(&self->ok_button);
-	// The seed's field, inlined: its vtables, its text, its caret's timer,
-	// then its scroll bar's (its vtables, its reset, its two buttons and its
-	// form) and its form.
-	TextField* field = self->seed();
-	Form* form = static_cast<Form*>(field);
-	new (form) civ3::TextField;
-	field->clear_field();
-	field->blink_timer.destruct();
-	ScrollBar* bar = &field->scroll_bar;
-	new (bar) civ3::ScrollBar;
-	bar->reset_bar();
-	ui::button_destruct(&bar->last);
-	ui::button_destruct(&bar->first);
-	static_cast<civ3::Form*>(bar)->Form::destruct();
-	static_cast<civ3::Form*>(field)->Form::destruct();
-	for (const auto& [sprites, count] :
-	     {std::pair{self->age_buttons, 9}, std::pair{self->age_pictures, 3},
-	      std::pair{self->temperature_buttons, 9}, std::pair{self->temperature_pictures, 3},
-	      std::pair{self->climate_buttons, 9}, std::pair{self->climate_pictures, 3},
-	      std::pair{self->landmass_buttons, 27}, std::pair{self->landmass_pictures, 9}})
-		crt::eh_vector_destructor_iterator(sprites, Sprite::size, count, &engine::sprite_destruct);
-	self->background.release();
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
-
+// Its deleting destructor: the vtable's slot 0, and the same from its
+// surface's vtable's slot 3.
 void civ3::WorldSetup::delete_instance(uint32_t a0) {
 	WorldSetup* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	self->~WorldSetup();
 	if (flags & 1) crt::operator_delete(self);
 }
 

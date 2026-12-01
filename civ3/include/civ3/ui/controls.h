@@ -61,6 +61,8 @@ struct Control : Form {
 	            unknown_5ec, unknown_5f0, text, tooltip, setting_5fc, setting_600, setting_604, setting_608, setting_60c,
 	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
 
+	Control();
+	~Control();
 	void press(uint32_t unused_arg_0, uint32_t unused_arg_1);
 	void button_up(uint32_t unused_arg_0, uint32_t unused_arg_1);
 	void click(uint32_t unused_arg_0, uint32_t unused_arg_1);
@@ -108,12 +110,14 @@ struct Button : Control {
 	};
 
 	int32_t create_button(const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle);
+	Button();
+	~Button();
 	int32_t set_tooltip(const char* text);
-	uint32_t base_destruct();
 	uint32_t set_text(const char* text);
 	uint32_t timer_event(uint32_t event);
 
-	void destruct_members();
+	// Its reset (0x0060a030), which its destructor and its re-making run.
+	void reset_button();
 };
 inline constexpr uint32_t Button::size = sizeof(Button);
 
@@ -141,9 +145,6 @@ inline int32_t form_height(Form* f) {
 int32_t screen_width();
 int32_t screen_height();
 
-Button* button_construct(Button* self);
-void button_destruct(Button* self);
-
 } // namespace ui
 } // namespace civ3
 
@@ -151,7 +152,6 @@ namespace civ3::ui {
 
 int32_t button_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 uint32_t button_set_default_fonts(DrawingFont* main, DrawingFont* hover, DrawingFont* pressed);
-civ3::Control* control_construct(civ3::Control* self);
 void control_static_init();
 uint32_t control_ignore(uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1);
 

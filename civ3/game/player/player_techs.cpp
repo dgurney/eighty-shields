@@ -153,9 +153,8 @@ void give(Player* p, int32_t t, uint32_t researched, uint32_t silent, uint32_t e
 void civ3::Player::unlock_technology(int32_t t, uint32_t researched_arg, uint32_t silent_arg, uint32_t era_check) {
 	Player* p = this;
 	const bool researched = static_cast<uint8_t>(researched_arg) != 0, silent = static_cast<uint8_t>(silent_arg) != 0;
-	Sprite picture_storage{};
-	Sprite* picture = &picture_storage;
-	civ3::engine::sprite_construct(picture);
+	ZeroFilled<Sprite> picture_storage;
+	Sprite* picture = picture_storage.get();
 	bool free_tech = false;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const auto finish = [&] {

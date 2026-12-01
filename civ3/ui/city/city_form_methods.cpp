@@ -725,9 +725,8 @@ void civ3::CityForm::load_improvement_art() {
 	CityForm* self = this;
 	// The picture's surface, where the original's frame has it; the calls go
 	// below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	// The era and the culture group of the shown city's owner, or the screen
 	// player's without a city, which the art's columns are of.
 	const uint32_t owner = self->city ? uint32_t{static_cast<City*>(self->city)->owner} : static_cast<uint32_t>(civ3::the_main_screen().screen_player);
@@ -748,21 +747,11 @@ void civ3::CityForm::load_improvement_art() {
 		}
 	};
 	// Read again where they are missing or the era or culture changed.
-	if (self->improvement_icons_small && self->improvement_icons_large && !changed) {
-		civ3::engine::surface_destruct(surface);
-		return;
-	}
+	if (self->improvement_icons_small && self->improvement_icons_large && !changed) return;
 	delete_array(self->improvement_icons_small);
 	delete_array(self->improvement_icons_large);
 	// An array of the heap of `n` sprites, new[]'s, its count before it.
-	const auto sprites = [&](int32_t n) -> Sprite* {
-		void* const block = crt::operator_new(static_cast<uint32_t>(n) * Sprite::size + SpriteArray::header_size);
-		if (!block) return nullptr;
-		(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
-		void* const first = static_cast<void*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-		crt::eh_vector_constructor_iterator(first, Sprite::size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-		return static_cast<Sprite*>(first);
-	};
+	const auto sprites = [&](int32_t n) { return crt::new_array<Sprite>(static_cast<uint32_t>(n)); };
 	const auto read = [&](const char* name) {
 		char* const path =
 		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
@@ -795,7 +784,6 @@ void civ3::CityForm::load_improvement_art() {
 		const int32_t row = art->number, col = column(art);
 		cut(&self->improvement_icons_large[b], col * 0x33 + 0x21, row * 0x29 + 0x21, 0x32, 0x28);
 	}
-	civ3::engine::surface_destruct(surface);
 }
 
 namespace civ3::ui {
@@ -1147,7 +1135,7 @@ void civ3::CityForm::draw_unit_art(uint32_t, uint32_t, Surface* surface_addr, in
 	// them; the calls go below it.
 	uint8_t colours_storage[0x300]{};
 	auto&& colours = colours_storage;
-	Animation* animation = &self->unit_animation.value;
+	Animation* animation = &self->unit_animation;
 	if (!animation->holds_art) return;
 	animation->decode_frame(3, 0);
 	// The city screen draws only when the art's version is nonzero.
@@ -1190,9 +1178,7 @@ void civ3::CityForm::draw_unit_art(uint32_t, uint32_t, Surface* surface_addr, in
 
 void civ3::CityForm::draw_production_art(int32_t type, int32_t id, Form* form) {
 	// Three surfaces of the original's frame, made and destroyed unused.
-	Surface surfaces_storage[3]{};
-	auto&& surfaces = surfaces_storage;
-	crt::eh_vector_constructor_iterator(surfaces, Surface::size, 3, &engine::surface_construct, &engine::surface_destruct);
+	ZeroFilled<Surface[3]> surfaces_storage;
 	if (type == City::improvement) {
 		// The improvement's large icon, centred on the form, 0x13 pixels up.
 		the_city_form().load_improvement_art();
@@ -1207,7 +1193,6 @@ void civ3::CityForm::draw_production_art(int32_t type, int32_t id, Form* form) {
 	} else if (type == City::unit) {
 		draw_unit_art(0u, 4u, form ? static_cast<Surface*>(&*form) : nullptr, id);
 	}
-	crt::eh_vector_destructor_iterator(surfaces, Surface::size, 3, &engine::surface_destruct);
 }
 
 // The production list's choice (its on_select, cdecl), of the global screen.

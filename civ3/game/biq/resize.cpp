@@ -1,6 +1,3 @@
-#include "civ3/engine/biq_record_destruct.h"
-#include "civ3/game/biq/leader.h"
-#include "civ3/game/biq/map_objects.h"
 // The scenario's resize functions of the other sections: each frees its
 // section's array and allocates `count` records again, constructing them, and
 // stores the count as given, even when it is not positive or the allocation
@@ -12,6 +9,8 @@
 
 #include "records.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/leader.h"
+#include "civ3/game/biq/map_objects.h"
 #include "civ3/game/scenario.h"
 #include "civ3/exe_names.h"
 
@@ -27,10 +26,6 @@ civ3::Word free_array(void* array) {
 	civ3::crt::operator_delete(array);
 	return 0u;
 }
-
-// The records' destructor of CLNY, SLOC and UNIT: an empty function,
-// which the iterator calls as a thiscall destructor of each record.
-constexpr auto record_destruct = &civ3::engine::biq_record_destruct_element;
 
 } // namespace
 
@@ -189,13 +184,12 @@ civ3::Word civ3::ScenarioBase::resize_worker_jobs(int32_t count) {
 	civ3::Word result = free_array(s->worker_jobs);
 	s->worker_jobs = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::WorkerJob* array = static_cast<biq::WorkerJob*>(civ3::crt::operator_new(n * sizeof(biq::WorkerJob)));
-		result = array;
-		if (array) {
-			for (uint32_t i = 0; i < n; ++i) {
-				biq::WorkerJob* r = array + i;
-				result = biq::worker_job::construct(r);
-			}
+		uint8_t* const block = static_cast<uint8_t*>(civ3::crt::operator_new(n * sizeof(biq::WorkerJob)));
+		result = block;
+		biq::WorkerJob* array = nullptr;
+		if (block) {
+			for (uint32_t i = 0; i < n; ++i) result = new (block + i * sizeof(biq::WorkerJob)) biq::WorkerJob;
+			array = std::launder(reinterpret_cast<biq::WorkerJob*>(block));
 		}
 		s->worker_jobs = array;
 	}
@@ -234,29 +228,30 @@ civ3::Word civ3::ScenarioBase::resize_world_sizes(int32_t count) {
 
 // CITY, CLNY, LEAD, SLOC and UNIT: the records destroyed and constructed by
 // the array iterators (biq::resize_array); CLNY's, SLOC's and UNIT's
-// destructor is an empty function.
+// destructor does nothing (the original's iterator calls an empty function,
+// 0x005f9920, for each).
 uint32_t civ3::ScenarioBase::resize_cities(int32_t count) {
 	ScenarioBase* s = this;
-	return biq::resize_array(s->cities, s->city_count, count, &civ3::game::biq_city_construct, &civ3::game::biq_city_destruct);
+	return biq::resize_array(s->cities, s->city_count, count);
 }
 
 uint32_t civ3::ScenarioBase::resize_colonies(int32_t count) {
 	ScenarioBase* s = this;
-	return biq::resize_array(s->colonies, s->colony_count, count, &civ3::game::biq_colony_construct, record_destruct);
+	return biq::resize_array(s->colonies, s->colony_count, count);
 }
 
 uint32_t civ3::ScenarioBase::resize_leaders(int32_t count) {
 	ScenarioBase* s = this;
-	return biq::resize_array(s->leaders, s->leader_count, count, &civ3::game::biq_leader_construct, &civ3::game::biq_leader_destruct);
+	return biq::resize_array(s->leaders, s->leader_count, count);
 }
 
 uint32_t civ3::ScenarioBase::resize_start_locations(int32_t count) {
 	ScenarioBase* s = this;
-	return biq::resize_array(s->start_locations, s->start_location_count, count, &civ3::game::biq_start_location_construct, record_destruct);
+	return biq::resize_array(s->start_locations, s->start_location_count, count);
 }
 
 uint32_t civ3::ScenarioBase::resize_units(int32_t count) {
 	ScenarioBase* s = this;
-	return biq::resize_array(s->units, s->unit_count, count, &civ3::game::biq_unit_construct, record_destruct);
+	return biq::resize_array(s->units, s->unit_count, count);
 }
 

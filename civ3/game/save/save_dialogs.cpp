@@ -97,18 +97,12 @@ void popup_text(civ3::game::Popup& popup, const char* key) {
 	popup.text(key, static_cast<int32_t>(none), nullptr, flags);
 }
 
-// The dialog and the window as both make them.
-void construct(FileDialog* dialog) {
-	civ3::file_dialog::construct(dialog);
-	the_ui().file_window_open();
-}
+// The window, which both open once they have made the dialog.
+void open_window() { the_ui().file_window_open(); }
 
-// The window and the dialog as the load's cancel, the save and the load
-// leave them.
-void destruct(FileWindowEnd how, FileDialog* dialog) {
-	the_ui().file_window_close(how);
-	dialog->destruct();
-}
+// The window as the load's cancel, the save and the load leave it, before
+// the dialog's destructor, which only restores its vtable.
+void close_window(FileWindowEnd how) { the_ui().file_window_close(how); }
 
 } // namespace
 
@@ -139,9 +133,9 @@ template <auto Name> void add_player_text() {
 } // namespace
 
 int32_t civ3::save::save_file_dialog(char* out, uint32_t) {
-	FileDialog dialog_storage{};
-	FileDialog* dialog = &dialog_storage;
-	construct(dialog);
+	civ3::ZeroFilled<FileDialog> dialog_storage;
+	FileDialog* dialog = dialog_storage.get();
+	open_window();
 	if (window_can_show()) the_ui().file_window_create(save_game_label);
 	// The name it starts with: saves\<leader> of the <civilization>, <date>.SAV.
 	put(civ3::temp_str().ptr(), "saves\\");
@@ -168,7 +162,7 @@ int32_t civ3::save::save_file_dialog(char* out, uint32_t) {
 	                               : dialog->save(false, 1u);
 	civ3::engine::flush_paint_messages();
 	if (chosen) put(out, text(chosen));
-	destruct(FileWindowEnd::saved, dialog);
+	close_window(FileWindowEnd::saved);
 	return chosen ? 0 : 1;
 }
 
@@ -233,11 +227,11 @@ void loaded_texts() {
 } // namespace
 
 int32_t civ3::save::load_game_dialog(char* path) {
-	FileDialog dialog_storage{};
-	FileDialog* dialog = &dialog_storage;
+	civ3::ZeroFilled<FileDialog> dialog_storage;
+	FileDialog* dialog = dialog_storage.get();
 	civ3::FixedString<path_size> chosen_storage{};
 	char* const chosen = chosen_storage.ptr();
-	construct(dialog);
+	open_window();
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const auto given = [&] { return path && path[0]; };
 	// The saved game's search folder as it was, which the dialog takes. A
@@ -272,7 +266,7 @@ int32_t civ3::save::load_game_dialog(char* path) {
 		}
 		civ3::engine::flush_paint_messages();
 		if (!file) {
-			destruct(FileWindowEnd::cancelled, dialog);
+			close_window(FileWindowEnd::cancelled);
 			return cancelled;
 		}
 		const std::string name = text(file);
@@ -339,7 +333,7 @@ int32_t civ3::save::load_game_dialog(char* path) {
 		civ3::game::map_music_next_track();
 	}
 	civ3::engine::flush_paint_messages();
-	destruct(FileWindowEnd::loaded, dialog);
+	close_window(FileWindowEnd::loaded);
 	return r;
 }
 

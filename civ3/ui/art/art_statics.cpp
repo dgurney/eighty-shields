@@ -11,48 +11,52 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/scroll_bar.h"
 
+#include <memory>
+#include <new>
+
 namespace {
 
 using namespace civ3;
 
 uint32_t surface(Surface* object, uint32_t (*destroy)()) {
-	engine::surface_construct(object);
+	new (object) Surface;
 	return platform::lifetime::on_exit(destroy);
 }
 uint32_t surface_destroy(Surface* object) {
-	engine::surface_destruct(object);
+	std::destroy_at(object);
 	return 0u;
 }
 
 template <size_t N>
 uint32_t surfaces(Surface (&array)[N], uint32_t (*destroy)()) {
-	crt::eh_vector_constructor_iterator(&array, Surface::size, N, &engine::surface_construct, &engine::surface_destruct);
+	crt::construct_array(array);
 	return platform::lifetime::on_exit(destroy);
 }
 template <size_t N>
 uint32_t surfaces_destroy(Surface (&array)[N]) {
-	crt::eh_vector_destructor_iterator(&array, Surface::size, N, &engine::surface_destruct);
+	crt::destroy_array(array);
 	return 0;
 }
 
 uint32_t sprite(Sprite* object, uint32_t (*destroy)()) {
-	engine::sprite_construct(object);
+	new (object) Sprite;
 	return platform::lifetime::on_exit(destroy);
 }
-// These initializers' matching destructors inline the sprite destructor.
+// These initializers' matching destructors inline the sprite destructor,
+// which is its release.
 uint32_t sprite_destroy(Sprite* object) {
-	object->release();
+	std::destroy_at(object);
 	return 0u;
 }
 
 template <size_t N>
 uint32_t sprites(Sprite (&array)[N], uint32_t (*destroy)()) {
-	crt::eh_vector_constructor_iterator(&array, Sprite::size, N, &engine::sprite_construct, &engine::sprite_destruct);
+	crt::construct_array(array);
 	return platform::lifetime::on_exit(destroy);
 }
 template <size_t N>
 uint32_t sprites_destroy(Sprite (&array)[N]) {
-	crt::eh_vector_destructor_iterator(&array, Sprite::size, N, &engine::sprite_destruct);
+	crt::destroy_array(array);
 	return 0;
 }
 

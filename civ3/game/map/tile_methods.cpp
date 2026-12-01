@@ -52,16 +52,16 @@ constexpr uint32_t yield_overlays = Tile::road | Tile::railroad | Tile::mine | T
 bool overlay_bit(TileBase* t, uint32_t player, uint32_t bit) {
 	return (t->get_overlays(player) & bit) != 0;
 }
-bool feature_bit(Tile* t, uint32_t bit) {
+bool feature_bit(TileBase* t, uint32_t bit) {
 	return (t->get_features() & bit) != 0;
 }
-int32_t terrain_type_of(Tile* t) { return static_cast<int32_t>(t->terrain_type()); }
+int32_t terrain_type_of(TileBase* t) { return static_cast<int32_t>(t->terrain_type()); }
 int32_t base_terrain_of(TileBase* t) { return static_cast<int32_t>(t->base_terrain()); }
 
-void put_flags(Tile* t, Tile::Flags kind, uint32_t mask) {
+void put_flags(TileBase* t, Tile::Flags kind, uint32_t mask) {
 	t->set_flags(static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
 }
-void drop_flags(Tile* t, Tile::Flags kind, uint32_t mask) {
+void drop_flags(TileBase* t, Tile::Flags kind, uint32_t mask) {
 	t->clear_flags(static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
 }
 
@@ -114,7 +114,7 @@ bool owners_way(Tile* t, civ3::biq::WorkerJob::Job job, BaseMethod base_method) 
 // A value of the terrain's TERR record at `plain`, or for a landmark tile
 // its landmark's at `landmark`; the original reads the landmark's through
 // the record's getter.
-template <auto plain, auto landmark> int32_t terrain_value(Tile* t) {
+template <auto plain, auto landmark> int32_t terrain_value(TileBase* t) {
 	const bool is_landmark = static_cast<uint8_t>(t->is_landmark()) != 0;
 	civ3::biq::Terrain* rec = &terrains()[static_cast<uint32_t>(terrain_type_of(t))];
 	return is_landmark ? rec->*landmark : rec->*plain;
@@ -125,7 +125,7 @@ template <auto plain, auto landmark> int32_t terrain_value(Tile* t) {
 // calls are: the slot that the original's `push ecx` reserves, so `this`
 // until the lookup writes it. The original reads the lookup's slot before it
 // asks for the terrain.
-civ3::biq::Terrain* terrain_record(Tile* t) {
+civ3::biq::Terrain* terrain_record(TileBase* t) {
 	void* record_storage{};
 	void*& record = record_storage;
 	record = t;
@@ -134,30 +134,30 @@ civ3::biq::Terrain* terrain_record(Tile* t) {
 	lookup(*civ3::tile_map(), civ3::biq::Terrain::tag, type, &record);
 	return static_cast<civ3::biq::Terrain*>(record);
 }
-int32_t or_base(Tile* t, int32_t type) { return type == Tile::any ? base_terrain_of(t) : type; }
+int32_t or_base(TileBase* t, int32_t type) { return type == Tile::any ? base_terrain_of(t) : type; }
 
 } // namespace
 
 uint32_t civ3::TileBase::terrain_flags() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->flags[Tile::terrain];
 }
 
 void civ3::TileBase::set_land_base(int32_t type) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	drop_flags(t, Tile::terrain, base_bits);
 	put_flags(t, Tile::terrain, type < Tile::flood_plain ? static_cast<uint32_t>(type) << base_shift : Tile::grassland << base_shift);
 }
 
 void civ3::TileBase::set_water_base(int32_t type) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	drop_flags(t, Tile::terrain, base_bits);
 	const int32_t base = type < Tile::coast ? int32_t{Tile::coast} : type >= Tile::any ? int32_t{Tile::ocean} : type;
 	put_flags(t, Tile::terrain, static_cast<uint32_t>(base) << base_shift);
 }
 
 void civ3::TileBase::set_terrain(int32_t type) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	drop_flags(t, Tile::terrain, type_bits);
 	if (type == Tile::any) type = base_terrain_of(t);
 	put_flags(t, Tile::terrain, static_cast<uint32_t>(type) << type_shift);
@@ -166,7 +166,7 @@ void civ3::TileBase::set_terrain(int32_t type) {
 // The old format's terrain types are mapped in the order coast, volcano and
 // marsh, each test of the type it has after the one before.
 void civ3::TileBase::upgrade(bool old_format) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	const int8_t version = t->version;
 	if (version < 5) t->unknown_34 = 0;
 	if (old_format || version < 4) {
@@ -195,17 +195,17 @@ void civ3::TileBase::upgrade(bool old_format) {
 }
 
 uint8_t civ3::TileBase::has_airfield(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::airfield);
 }
 
 uint8_t civ3::TileBase::has_camp(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::camp);
 }
 
 uint8_t civ3::TileBase::is_chokepoint() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return feature_bit(t, 1u << 23);
 }
 
@@ -221,254 +221,254 @@ bool civ3::Tile::in_stage() {
 }
 
 void civ3::TileBase::set_stage(int32_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->version = static_cast<int8_t>(v >= 2 && v <= 4 ? v : 0);
 }
 
 uint8_t civ3::TileBase::is_pine_forest() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return terrain_type_of(t) == Tile::forest && feature_bit(t, pine_feature);
 }
 
 uint8_t civ3::TileBase::has_fortress(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::fortress);
 }
 
 uint8_t civ3::TileBase::has_barricade(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::barricade);
 }
 
 uint8_t civ3::TileBase::has_goody_hut(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::goody_hut);
 }
 
 uint8_t civ3::TileBase::is_hills_or_mountains() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return terrain_type_of(t) == Tile::hills || terrain_type_of(t) == Tile::mountains;
 }
 
 uint8_t civ3::TileBase::has_irrigation(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::irrigation);
 }
 
 uint8_t civ3::TileBase::has_mine(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::mine);
 }
 
 uint8_t civ3::TileBase::has_outpost(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::outpost);
 }
 
 uint8_t civ3::TileBase::has_pollution(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::pollution);
 }
 
 uint8_t civ3::TileBase::has_craters(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::craters);
 }
 
 uint8_t civ3::TileBase::has_pollution_or_craters(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->has_pollution(player) || t->has_craters(player);
 }
 
 uint8_t civ3::TileBase::has_river() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return static_cast<uint8_t>(t->get_rivers()) != 0;
 }
 
 uint8_t civ3::TileBase::has_building() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->get_building() != -1;
 }
 
 uint8_t civ3::TileBase::has_feature_16() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return feature_bit(t, 1u << 16);
 }
 
 uint8_t civ3::TileBase::has_feature_15() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return feature_bit(t, 1u << 15);
 }
 
 uint8_t civ3::TileBase::is_snowcapped() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return terrain_type_of(t) == Tile::mountains && feature_bit(t, snow_feature);
 }
 
 uint32_t civ3::TileBase::is_landmark() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return feature_bit(t, landmark_feature);
 }
 
 void civ3::TileBase::set_landmark(bool on) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	const uint32_t features = t->flags[Tile::features];
 	t->flags[Tile::features] = on ? features | landmark_feature : features & ~landmark_feature;
 }
 
 uint8_t civ3::TileBase::has_feature_19() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return feature_bit(t, feature_19_bit);
 }
 
 uint8_t civ3::TileBase::has_radar(uint32_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return overlay_bit(t, player, Tile::radar);
 }
 
 uint8_t civ3::TileBase::has_victory_location() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->get_victory_location() != -1;
 }
 
 uint8_t civ3::TileBase::is_water() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return terrain_type_of(t) >= Tile::coast && terrain_type_of(t) < Tile::any;
 }
 
 int32_t civ3::TileBase::get_unknown_24() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->unknown_24;
 }
 
 uint8_t civ3::TileBase::get_rivers() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->rivers;
 }
 
 uint8_t civ3::TileBase::get_territory() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->territory;
 }
 
 int32_t civ3::TileBase::get_art() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->art;
 }
 
 uint32_t civ3::TileBase::get_features() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->flags[Tile::features];
 }
 
 uint32_t civ3::TileBase::get_barbarian_tribe() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->barbarian_tribe;
 }
 
 uint32_t civ3::TileBase::get_city() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->city;
 }
 
 int16_t civ3::TileBase::get_landmass() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->landmass;
 }
 
 int16_t civ3::TileBase::get_building() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->building;
 }
 
 int16_t civ3::TileBase::get_victory_location() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->victory_location;
 }
 
 int32_t civ3::TileBase::base_terrain() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return static_cast<int32_t>(t->terrain_flags() >> base_shift & 0xF);
 }
 
 int32_t civ3::TileBase::terrain_type() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return static_cast<int32_t>(t->terrain_flags() >> type_shift & 0xF);
 }
 
 void civ3::TileBase::clear_rivers(uint8_t mask) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->rivers = static_cast<uint8_t>(t->rivers & ~mask);
 	if (!t->rivers) t->remove_river();
 }
 
 void civ3::TileBase::remove_river() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->rivers = 0;
 	drop_flags(t, Tile::features, river_features);
 	if (terrain_type_of(t) == Tile::flood_plain) t->set_terrain(static_cast<int32_t>(Tile::desert));
 }
 
 void civ3::TileBase::set_art(int32_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->art = v;
 }
 
 void civ3::TileBase::set_barbarian_tribe(int16_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->barbarian_tribe = v;
 }
 
 void civ3::TileBase::set_city(int16_t id) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	if (id != -1) t->unknown_24 = 0;
 	t->city = id;
 }
 
 void civ3::TileBase::set_landmass(int16_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->landmass = v;
 }
 
 void civ3::TileBase::set_unknown_24(int32_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->unknown_24 = v;
 }
 
 void civ3::TileBase::add_rivers(uint8_t mask) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->rivers = static_cast<uint8_t>(t->rivers | mask);
 	if (terrain_type_of(t) == Tile::desert) t->set_terrain(static_cast<int32_t>(Tile::flood_plain));
 }
 
 void civ3::TileBase::set_building(int16_t id) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	if (id != -1) t->unknown_24 = 0;
 	t->building = id;
 }
 
 int32_t civ3::TileBase::get_unknown_34() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return t->unknown_34;
 }
 
 void civ3::TileBase::set_unknown_34(int32_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->unknown_34 = v;
 }
 
 void civ3::TileBase::set_unit(int32_t id) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->unit = id;
 }
 
 void civ3::TileBase::set_territory(uint8_t player) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->territory = player;
 }
 
 void civ3::TileBase::set_victory_location(int16_t v) {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	t->victory_location = v;
 }
 
@@ -504,14 +504,14 @@ uint8_t civ3::Tile::has_improvement(uint32_t which) {
 }
 
 int32_t civ3::TileBase::terrain_rule_70() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	const int32_t job = terrain_record(t)->worker_job;
 	if (job == -1) return -1;
 	return or_base(t, tile_map()->jobs[job].changes_terrain);
 }
 
 int32_t civ3::TileBase::terrain_rule_74() {
-	Tile* t = static_cast<civ3::Tile*>(this);
+	TileBase* t = this;
 	return or_base(t, terrain_record(t)->pollution_effect);
 }
 
@@ -576,7 +576,7 @@ void civ3::Tile::remove_improvement(uint32_t which) {
 
 civ3::Tile* civ3::Tile::scalar_deleting_destructor(uint32_t flags) {
 	Tile* t = this;
-	t->destruct();
+	t->~Tile();
 	if (flags & 1) crt::operator_delete(t);
 	return t;
 }
@@ -726,15 +726,13 @@ void civ3::Tile::set_resource(int32_t v) {
 	recompute_area(t);
 }
 
-// The base's destructor (0x005e9890), which does nothing but restore its
-// vtable.
-void civ3::TileBase::destruct() {
-}
+civ3::TileBase::~TileBase() = default;
 
-civ3::Tile* civ3::TileBase::scalar_deleting_destructor(uint32_t flags) {
+civ3::TileBase* civ3::TileBase::scalar_deleting_destructor(uint32_t flags) {
 	TileBase* t = this;
+	t->~TileBase();
 	if (flags & 1) crt::operator_delete(t);
-	return static_cast<civ3::Tile*>(t);
+	return t;
 }
 
 uint8_t civ3::TileBase::has_railroad(uint32_t player) {
@@ -817,7 +815,7 @@ void civ3::TileBase::set_terrain_at(int32_t type, int32_t x, int32_t y) {
 			t->set_water_base(type);
 		}
 	}
-	Map* map = tile_map();
+	MapBase* map = tile_map();
 	if (map && (x != -1 || y != -1)) map->tile_changed(x, y);
 }
 

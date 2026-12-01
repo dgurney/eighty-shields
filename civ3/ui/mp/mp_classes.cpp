@@ -1,7 +1,6 @@
 // The windows' classes: each class's identity, its original vtables, and the
 // methods called through them, each the function its vtable's slot holds.
 #include "civ3/engine/audio.h"
-#include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/exe_names.h"
@@ -23,7 +22,7 @@
 // MpWaitingPopup: mp_waiting_popup_vtable, 0x00667378, mp_waiting_popup_part_vtable, 0x00667364
 civ3::Vtable civ3::MpWaitingPopup::class_vtable() const { return CIV3_VTABLE(mp_waiting_popup_vtable); }
 civ3::Vtable civ3::MpWaitingPopup::surface_class() const { return CIV3_VTABLE(mp_waiting_popup_part_vtable); }
-void civ3::MpWaitingPopup::delete_instance(uint32_t a0) { civ3::ui::mp_waiting_popup_delete(static_cast<civ3::GamePopup*>(this), static_cast<int32_t>(a0)); }
+void civ3::MpWaitingPopup::delete_instance(uint32_t a0) { civ3::ui::mp_waiting_popup_delete(this, static_cast<int32_t>(a0)); }
 void civ3::MpWaitingPopup::delete_owned(uint32_t a0) { civ3::ui::mp_waiting_popup_surface_delete(static_cast<civ3::Surface*>(this), static_cast<int32_t>(a0)); }
 
 // GamespyConnecting: gamespy_connecting_vtable, 0x0066ccf0, gamespy_connecting_surface_vtable, 0x0066ccdc

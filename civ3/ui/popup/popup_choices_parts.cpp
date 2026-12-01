@@ -26,49 +26,13 @@ uint32_t prepare(Choices* self, T value) {
 }
 
 Choices* delete_choices(Choices* self, uint32_t flags) {
-	self->destruct();
+	self->~PopupChoices();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
 } // namespace
 
-Choices* popup_choices_construct(Choices* self, uint32_t most_derived) {
-	// Its class first, through which its virtual bases are found.
-	if (most_derived) {
-		new (self) Choices;
-		engine::form_construct(self->virtual_form());
-		list_part_construct(self->virtual_part());
-	}
-	list_box_construct(self->list_box(), 0);
-	radio_list_construct(self->radio_list(), 0);
-	check_box_construct(self->check_box(), 0);
-	choice_grid_construct(self->grid(), 0);
-	text_field_group_construct(self->text_fields(), 0);
-	// The class, made last over the controls that share its bases.
-	if (most_derived) new (self) Choices;
-	return self;
-}
-
-void popup_choices_destruct_members(Form* form) {
-	Choices* self = Choices::from_form(form);
-	text_field_group_destruct(self->virtual_form());
-	choice_grid_destruct(self->virtual_form());
-	check_box_destruct(self->virtual_form());
-	radio_list_destruct(self->virtual_form());
-	list_box_destruct(self->virtual_form());
-}
-
-} // namespace civ3::ui
-
-void civ3::PopupChoices::destruct() {
-	PopupChoices* self = this;
-	ui::popup_choices_destruct_members(self->virtual_form());
-	ui::list_part_destruct(self->virtual_part());
-	self->virtual_form()->Form::destruct();
-}
-
-namespace civ3::ui {
 
 Choices* popup_choices_delete(Form* form, uint32_t flags) {
 	return delete_choices(Choices::from_form(form), flags);

@@ -59,7 +59,6 @@ struct CampaignScreen : Form {
 	// closed it; its paint (the vtable's slot 0x58) and the table of the
 	// record it draws; the search of Conquests!' folder for the file of the
 	// campaign `name` into next_path; and its buttons (slot 0xd4).
-	void destruct();
 	int32_t show(uint8_t show_next);
 	void draw_table();
 	bool find_next(const char* name);
@@ -72,6 +71,7 @@ struct CampaignScreen : Form {
 
 // A high score as the Hall of Fame keeps it, 0x11c bytes, in a list by score.
 struct HighScore {
+	virtual ~HighScore() = default;
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	// (flags): the scalar deleting destructor.
@@ -97,6 +97,9 @@ struct HighScoreList {
 	HighScore* first;            // 0x4
 	HighScore* cursor;           // 0x8
 	CIV3_FIELDS(vtable, first, cursor)
+
+	HighScoreList();
+	virtual ~HighScoreList();
 
 	// A copy of `from` put in the list before the first score not above its
 	// own.
@@ -239,13 +242,10 @@ struct HallOfFame : Form {
 	void command(int32_t id);
 	void move(int32_t x, int32_t y);
 	void left_down(int32_t x, int32_t y);
-	uint32_t destruct();
 };
 
 namespace hall_of_fame {
 
-// The Campaigns screen's constructor (0x004a9c00).
-CampaignScreen* screen_construct(CampaignScreen* self);
 // A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
 // the same): Escape and Return close the screen, each with its sound. 1.
 uint32_t screen_key_down(Form* self, int32_t character, int32_t key);

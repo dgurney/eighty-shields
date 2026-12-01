@@ -15,7 +15,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/drop_list.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/replay_screen.h"

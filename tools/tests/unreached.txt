@@ -6,12 +6,12 @@
 # _lock and _unlock, whose only callers were the standard streams' locks; 841 remain.
 #
 # disposition                        game engine/crt         ui        net        jgl      total
-# session                               2          1         66         69          0        138
+# session                               2          1         66         70          0        139
 # session (original build)              4          6          1          0          0         11
 # rule                                 33         22         82          1          0        138
 # unreachable                          97         76        230         12          0        415
 # unreachable (pattern scan)            0          0          6          0          0          6
-# folded                               17         51          9          8          0         85
+# folded                               17         51          9          7          0         84
 # untested                              1         13         15         14          0         43
 # none                                  2          3          0          0          0          5
 # total                               156        172        409        104          0        841
@@ -425,8 +425,8 @@
 	unreachable: sole call 0x0046f843 (mp_forget_city) needs queued kind 0x2e, made only by mp_send_city, which returns unless Turnless (0x00470bf7)
 0x004847f0 mp_player_record_swap civ3/ui/mp/mp_setup_session.cpp
 	session mp/lobby_input (55f79dbee)
-0x00484830 mp_player_record_reset civ3/net/multiplayer.cpp
-	folded: the setup sender (civ3/net/setup/setup_senders.cpp) fills the record; original calls 0x0048fb69 and 0x004976dc (GameSpy staging, not entered: 0x005502c4)
+0x00484830 mp_player::Record::Record civ3/include/civ3/net/mp_player.h
+	session mp/lan
 0x0048d200 mp_session_right_up civ3/ui/mp/mp_setup_input.cpp
 	session mp/staging_modes (55f79dbee)
 0x0048dd40 mp_session_take_loaded_players civ3/ui/mp/mp_setup_pickers.cpp

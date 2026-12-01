@@ -113,26 +113,17 @@ int32_t civ3::Scenario::record(uint32_t tag, int32_t index, void** out) {
 // `from` copied last.
 void civ3::Scenario::add_start_location(biq::StartLocation* from) {
 	Scenario* s = this;
-	constexpr uint32_t header = crt::array_header_size<biq::StartLocation>;
 	constexpr uint32_t size = sizeof(biq::StartLocation);
 	const int32_t n = s->start_location_count + 1;
-	// The array follows its count, the dword its block begins with.
-	uint8_t* array = nullptr;
-	if (void* const block = crt::operator_new(static_cast<uint32_t>(n) * size + header)) {
-		(static_cast<crt::ArrayHeader*>(block))->count = n;
-		array = static_cast<uint8_t*>(block) + static_cast<int32_t>(header);
-		crt::eh_vector_constructor_iterator(array, size, n, &game::biq_start_location_construct, &engine::biq_record_destruct_element);
-	}
+	biq::StartLocation* const array = crt::new_array<biq::StartLocation>(static_cast<uint32_t>(n));
 	for (int32_t i = 0; i < s->start_location_count; ++i)
 		std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(i) * size, civ3::raw_bytes(&s->start_locations[i]), size);
 	if (biq::StartLocation* old = s->start_locations) {
-		uint8_t* const old_block = reinterpret_cast<uint8_t*>(old) - header;
-		crt::eh_vector_destructor_iterator(old, size, crt::array_header<biq::StartLocation>(old)->count, &engine::biq_record_destruct_element);
-		crt::operator_delete(old_block);
+		crt::delete_array(old);
 		s->start_locations = nullptr;
 	}
 	std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(s->start_location_count) * size, civ3::raw_bytes(from), size);
-	s->start_locations = reinterpret_cast<biq::StartLocation*>(array);
+	s->start_locations = array;
 	s->start_location_count += 1;
 }
 

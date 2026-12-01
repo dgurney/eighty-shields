@@ -381,30 +381,24 @@ uint32_t shutdown_device(SoundDevice* device) {
 	return 0;
 }
 }
-civ3::SoundDevice* civ3::engine::sound_device_construct(SoundDevice* self) { return new (self) SoundDevice; }
-// The wave manager: its device, then its 16 channels.
+// The channels are the device's members in this layout, as all three
+// managers' storage is a device's; only the wave manager's are made and ended
+// as channels.
 civ3::SoundWaveManager::SoundWaveManager() {
-	civ3::crt::eh_vector_constructor_iterator(channel(0), sizeof(civ3::SoundChannel), 16, &civ3::engine::sound_channel_construct, &civ3::engine::sound_channel_destroy);
+	for (SoundChannel& c : channels) c.start();
 	reserved_20 = 0;
+}
+civ3::SoundWaveManager::~SoundWaveManager() {
+	for (uint32_t k = 16; k-- > 0;) channels[k].release_members();
 }
 civ3::SoundMidiManager::SoundMidiManager() {}
 civ3::SoundInputManager::SoundInputManager() {}
-civ3::SoundDevice* civ3::engine::sound_wave_manager_construct(civ3::SoundDevice* device) { return new (device) SoundWaveManager; }
-civ3::SoundDevice* civ3::engine::sound_midi_manager_construct(SoundDevice* self) { return new (self) SoundMidiManager; }
-civ3::SoundDevice* civ3::engine::sound_input_manager_construct(SoundDevice* self) { return new (self) SoundInputManager; }
-civ3::SoundChannel* civ3::engine::sound_channel_construct(civ3::SoundChannel* channel) {
-	new (channel) SoundChannel;
-	channel->first = channel->last = channel->cursor = 0;
-	channel->count = 0;
-	channel->volume = 127;
-	channel->enabled = 1;
-	return channel;
+void civ3::SoundChannel::start() {
+	first = last = cursor = 0;
+	count = 0;
+	volume = 127;
+	enabled = 1;
 }
-civ3::SoundProxy* civ3::engine::sound_base_construct(SoundProxy* self) {
-	new (self) SoundBase;
-	return self;
-}
-civ3::SoundProxy* civ3::engine::sound_proxy_construct(SoundProxy* self) { return new (self) SoundProxy; }
 // The wave: no flags of its own, a wave's type, no pitch, a frequency of 1,
 // no channel, length or play.
 civ3::SoundWave::SoundWave() {
@@ -417,14 +411,12 @@ civ3::SoundWave::SoundWave() {
 	length = 0;
 	played_at = 0;
 }
-civ3::SoundProxy* civ3::engine::sound_wave_construct(civ3::SoundProxy* sound) { return new (sound) SoundWave; }
 // The stream: streamed, no pitch.
 civ3::SoundStream::SoundStream() {
 	wave_flags_byte() = 1;
 	flags |= 8;
 	pitch = 0;
 }
-civ3::SoundProxy* civ3::engine::sound_stream_construct(civ3::SoundProxy* sound) { return new (sound) SoundStream; }
 // The AMB set: streamed, no pitch, its flags and type.
 civ3::SoundAmb::SoundAmb() {
 	wave_flags_byte() = 1;
@@ -432,7 +424,6 @@ civ3::SoundAmb::SoundAmb() {
 	flags = 0x28;
 	type = 5;
 }
-civ3::SoundProxy* civ3::engine::sound_amb_construct(civ3::SoundProxy* sound) { return new (sound) SoundAmb; }
 uint32_t civ3::SoundWaveManager::create_device(uint32_t) {
 	SoundDevice* self = this;
 	return device_create(self, Device::wave);
@@ -867,37 +858,18 @@ uint32_t civ3::SoundProxy::wave_open(const char* filename, uint32_t flags) {
 	return (flags & 4) ? 0 : wave->finish_open();
 }
 namespace {
-void destroy_channel(SoundChannel* channel) {
-	while (SoundMember* first = channel->first) {
-		SoundMember* member = first;
-		SoundMember* next = member->next;
-		SoundProxy* sound = member->sound;
-		channel->first = next;
-		if (next) next->previous = 0;
-		else channel->last = 0;
-		release(first);
-		channel->count -= 1;
-		if (!sound) break;
-	}
-}
-void destroy_device_base(SoundDevice* device) {
-	const Device kind = device->device;
-	if (kind != Device::none) audio::shutdown_device(kind);
-}
-void destroy_wave_manager(SoundDevice* device) {
-	civ3::crt::eh_vector_destructor_iterator(device->channel(0), sizeof(civ3::SoundChannel), 16, &civ3::engine::sound_channel_destroy);
-	destroy_device_base(device);
-}
-void destroy_proxy(SoundProxy* sound) {
-	const char* const filename = sound->filename;
-	if (filename) { release(filename); sound->filename = nullptr; }
-	civ3::SoundProxy* inner = sound->inner;
-	if (inner) { delete_sound(inner); sound->inner = nullptr; }
-	unlink(sound, false);
-}
+// A channel's member taken off the wave manager's channel of the sound, and
+// the sound of no channel. The exit ends the manager before the sounds that
+// are left; what the original's walk changes then is the ended manager's
+// channels, which nothing reads again, so the sound is only marked as on
+// no channel.
 void remove_channel(SoundProxy* sound) {
 	const uint32_t index = sound->channel;
 	if (index >= 16) return;
+	if (civ3::engine::sound_wave_manager_ended()) {
+		sound->channel = 16;
+		return;
+	}
 	SoundChannel* channel = civ3::the_sound_wave_manager().channel(index);
 	SoundMember* at = channel->first;
 	while (at && at->sound != sound) at = at->next;
@@ -914,105 +886,54 @@ void remove_channel(SoundProxy* sound) {
 	}
 	sound->channel = 16;
 }
-void destroy_wave(SoundProxy* sound) {
+}
+void civ3::SoundChannel::release_members() {
+	SoundChannel* channel = this;
+	while (SoundMember* first = channel->first) {
+		SoundMember* member = first;
+		SoundMember* next = member->next;
+		SoundProxy* sound = member->sound;
+		channel->first = next;
+		if (next) next->previous = 0;
+		else channel->last = 0;
+		release(first);
+		channel->count -= 1;
+		if (!sound) break;
+	}
+}
+civ3::SoundDevice::~SoundDevice() {
+	const Device kind = device;
+	if (kind != Device::none) audio::shutdown_device(kind);
+}
+civ3::SoundProxy::~SoundProxy() {
+	SoundProxy* sound = this;
+	const char* const name = sound->filename;
+	if (name) { release(name); sound->filename = nullptr; }
+	civ3::SoundProxy* held = sound->inner;
+	if (held) { ::delete_sound(held); sound->inner = nullptr; }
+	unlink(sound, false);
+}
+civ3::SoundWave::~SoundWave() {
+	SoundProxy* sound = this;
 	remove_channel(sound);
-	const char* const filename = sound->filename;
-	if (filename) release(filename);
+	const char* const name = sound->filename;
+	if (name) release(name);
 	sound->filename = nullptr;
 	unlink(sound, false);
-	destroy_proxy(sound);
 }
-void destroy_stream(SoundProxy* sound) {
-	const char* const filename = sound->filename;
-	if (filename) release(filename);
+civ3::SoundStream::~SoundStream() {
+	SoundProxy* sound = this;
+	const char* const name = sound->filename;
+	if (name) release(name);
 	sound->filename = nullptr;
-	civ3::SoundProxy* inner = sound->inner;
-	if (inner) delete_sound(inner);
+	civ3::SoundProxy* held = sound->inner;
+	if (held) ::delete_sound(held);
 	sound->inner = nullptr;
 	sound->pitch = 0;
-	destroy_proxy(sound);
-}
-}
-uint32_t civ3::engine::sound_channel_destroy(SoundChannel* self) { destroy_channel(self); return 0; }
-uint32_t civ3::SoundDevice::device_destroy() {
-	SoundDevice* self = this;
-	destroy_device_base(self); return 0;
-}
-uint32_t civ3::SoundDevice::wave_manager_destroy() {
-	SoundDevice* self = this;
-	destroy_wave_manager(self); return 0;
-}
-uint32_t civ3::SoundDevice::midi_manager_destroy() {
-	SoundDevice* self = this;
-	destroy_device_base(self); return 0;
-}
-uint32_t civ3::SoundDevice::input_manager_destroy() {
-	SoundDevice* self = this;
-	destroy_device_base(self); return 0;
-}
-// The base's destructor, which only restores its vtable.
-uint32_t civ3::SoundProxy::base_destroy() {
-	return 0;
-}
-uint32_t civ3::SoundProxy::destroy() {
-	SoundProxy* self = this;
-	destroy_proxy(self); return 0;
-}
-uint32_t civ3::engine::sound_wave_destroy(SoundProxy* self) { destroy_wave(self); return 0; }
-uint32_t civ3::SoundProxy::stream_destroy() {
-	SoundProxy* self = this;
-	destroy_stream(self); return 0;
-}
-uint32_t civ3::SoundProxy::amb_destroy() {
-	SoundProxy* self = this;
-	destroy_stream(self); return 0;
-}
-civ3::SoundDevice* civ3::SoundDevice::device_delete(uint32_t flags) {
-	SoundDevice* self = this;
-	destroy_device_base(self);
-	if (flags & 1) release(self);
-	return self;
-}
-civ3::SoundDevice* civ3::SoundDevice::wave_manager_delete(uint32_t flags) {
-	SoundDevice* self = this;
-	destroy_wave_manager(self);
-	if (flags & 1) release(self);
-	return self;
-}
-civ3::SoundDevice* civ3::SoundDevice::midi_manager_delete(uint32_t flags) {
-	SoundDevice* self = this;
-	destroy_device_base(self);
-	if (flags & 1) release(self);
-	return self;
-}
-civ3::SoundDevice* civ3::SoundDevice::input_manager_delete(uint32_t flags) {
-	SoundDevice* self = this;
-	destroy_device_base(self);
-	if (flags & 1) release(self);
-	return self;
-}
-void civ3::SoundProxy::delete_sound(uint32_t flags) {
-	SoundProxy* self = this;
-	destroy_proxy(self);
-	if (flags & 1) release(self);
-}
-void civ3::SoundWave::delete_sound(uint32_t flags) {
-	SoundProxy* self = this;
-	destroy_wave(self);
-	if (flags & 1) release(self);
-}
-void civ3::SoundStream::delete_sound(uint32_t flags) {
-	SoundProxy* self = this;
-	destroy_stream(self);
-	if (flags & 1) release(self);
-}
-void civ3::SoundAmb::delete_sound(uint32_t flags) {
-	SoundProxy* self = this;
-	destroy_stream(self);
-	if (flags & 1) release(self);
 }
 void civ3::SoundBase::delete_sound(uint32_t flags) {
-	SoundProxy* self = static_cast<SoundProxy*>(this);
+	SoundBase* self = this;
+	self->~SoundBase();
 	if (flags & 1) release(self);
 }
 uint32_t civ3::SoundProxy::sound_type() {

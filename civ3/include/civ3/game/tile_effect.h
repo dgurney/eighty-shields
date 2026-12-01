@@ -20,8 +20,8 @@ struct TileEffect {
 	uint8_t random_start;              // 0x1a0
 	uint8_t pad0[3];
 	CIV3_FIELDS(x, y, kind, animation, unknown_194, next, prev, random_start)
-
-	uint32_t destruct();
+	// Its construction is its animation's, the rest left as the heap has
+	// it; its destructor (0x004efb60) is its animation's too.
 };
 
 } // namespace civ3

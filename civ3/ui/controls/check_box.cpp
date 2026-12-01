@@ -31,27 +31,17 @@ uint32_t seek(CheckBox* self, int32_t id) {
 
 } // namespace
 
-CheckBox* check_box_construct(CheckBox* self, uint32_t most_derived) {
-	// Where it is the most derived class: its class, through which its
-	// virtual bases are found, its virtual bases, then its class again over
-	// them. A derived class's constructor makes them and its own.
-	if (most_derived) {
-		new (self) CheckBox;
-		engine::form_construct(self->fixed_form());
-		civ3::ui::list_part_construct(self->fixed_part());
-		new (self) CheckBox;
-	}
-	reset_fields(self);
-	self->base()->unknown_f8 = 0;
-	return self;
-}
-
-void check_box_destruct(Form* form) {
-	CheckBox* self = CheckBox::from_form(form);
-	self->reset_control();
-}
-
 } // namespace civ3::ui
+
+// 0x0061de30, after its virtual bases where it is the most derived class.
+civ3::CheckBox::CheckBox() {
+	ui::reset_fields(this);
+	base()->unknown_f8 = 0;
+}
+
+// 0x0061df10, before its virtual bases' destructors where it is the most
+// derived class (0x0052e3e0).
+civ3::CheckBox::~CheckBox() { reset_control(); }
 
 void civ3::CheckBox::reset_control() {
 	CheckBox* self = this;
@@ -108,9 +98,4 @@ void civ3::CheckBox::set_checked(uint32_t mask) {
 	static_cast<::civ3::Window*>(self->window())->refresh();
 }
 
-// 0x0052e3e0
-void civ3::ui::check_box_complete_destruct(CheckBox* self) {
-	check_box_destruct(self->fixed_form());
-	list_part_destruct(self->fixed_part());
-	self->fixed_form()->Form::destruct();
-}
+

@@ -212,6 +212,39 @@ void civ3::Scenario::find_folder(const char* path) {
 
 // ------------------------------------------------------------ the resolver
 
+// The scenario's storage is zero there: no folder, so no search folders;
+// fantasy mode off; no install folder asked for yet. So the search tries the
+// name as it is, then in Play the World's folder and Civilization III's,
+// and takes the name where none has it. The found path is a buffer of its
+// own: the original's lands in the scenario's `found` and folder fields,
+// which the start-up's resolve of the same file on the constructed scenario
+// (labels_load) writes again with the same paths before anything reads
+// them.
+char* civ3::paths::resolve_before_scenario(const char* name, bool fatal) {
+	static civ3::FixedString<max_path> found;
+	const std::string file = text(name);
+	const auto try_at = [&](const std::string& candidate) {
+		found.assign(candidate + file);
+		return exists(found.ptr());
+	};
+	const auto install_folder = [](auto set) {
+		civ3::FixedString<max_path> folder{};
+		if (!set(folder.ptr(), max_path)) civ3::game::the_interface().error(error_installation, 1);
+		const size_t n = folder.size();
+		if (!n || folder[n - 1] != '\\') folder.append("\\");
+		return text(folder.ptr());
+	};
+	if (try_at("")) return found.ptr();
+	if (try_at(install_folder(&paths::ptw_folder))) return found.ptr();
+	if (try_at(install_folder(&paths::civ3_folder))) return found.ptr();
+	found.assign(file);
+	if (fatal) {
+		engine::text_param_string(0, name, -1, -1);
+		civ3::game::the_interface().error(error_not_found, 1);
+	}
+	return found.ptr();
+}
+
 char* civ3::Scenario::resolve(const char* name, bool fatal) {
 	Scenario* scenario = this;
 	civ3::FixedString<max_path>& found = scenario->found;

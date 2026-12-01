@@ -45,8 +45,8 @@ void civ3::DiplomacyForm::load_art() {
 	DiplomacyForm* self = this;
 	// The pictures' surface, where the original's frame has it; the calls go
 	// below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const auto resolve = [&](const char* name) {
 		return civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 	};
@@ -83,7 +83,6 @@ void civ3::DiplomacyForm::load_art() {
 		cut(sprite, 0, 0, 0x1a, 0x18);
 		done();
 	};
-	civ3::engine::surface_construct(surface);
 	whole(::source_literals::str_art_diplomacy_talk_offer.ptr(), DiplomacyForm::talk_art_path, &self->talk_art);
 	whole(::source_literals::str_art_diplomacy_consider.ptr(), DiplomacyForm::proposal_art_path, &self->proposal_art);
 	whole(::source_literals::str_art_diplomacy_counter.ptr(), DiplomacyForm::trade_art_path, &self->trade_art);
@@ -142,6 +141,5 @@ void civ3::DiplomacyForm::load_art() {
 		civ3::engine::text_close();
 	};
 	names();
-	civ3::engine::surface_destruct(surface);
 }
 

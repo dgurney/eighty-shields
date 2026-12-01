@@ -59,28 +59,13 @@ void end(GamespyConnecting* self) {
 
 } // namespace
 
-GamespyConnecting* gamespy_connecting_construct(GamespyConnecting* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	button_construct(&self->cancel_button);
-	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
-	new (self) civ3::GamespyConnecting;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::GamespyConnecting::destruct() {
-	GamespyConnecting* self = this;
-	new (self) civ3::GamespyConnecting;
-	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	ui::button_destruct(&self->cancel_button);
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+civ3::GamespyConnecting::GamespyConnecting() = default;
+civ3::GamespyConnecting::~GamespyConnecting() = default;
 
 void civ3::GamespyConnecting::setup() {
 	GamespyConnecting* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
 	constexpr int32_t width = 400, height = 200;
 	const int32_t top = (civ3::the_scenario().screen_height - height) / 2;
 	const int32_t left = (civ3::the_scenario().screen_width - width) / 2;
@@ -90,7 +75,9 @@ void civ3::GamespyConnecting::setup() {
 	rect->right = left + width;
 	rect->bottom = top + height;
 	self->Form::set_rect(rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
-	civ3::engine::surface_construct(surface);
+	// The pictures' surface, in the frame as the original's.
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	surface->Surface::read_pcx(boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
@@ -111,7 +98,6 @@ void civ3::GamespyConnecting::setup() {
 	self->started = platform::timer::milliseconds();
 	self->connected = 1;
 	self->answered = 0;
-	civ3::engine::surface_destruct(surface);
 }
 
 uint8_t civ3::GamespyConnecting::run_screen(const char* nick) {
@@ -200,7 +186,7 @@ int32_t civ3::GamespyConnecting::poll() {
 }
 
 void civ3::GamespyConnecting::delete_instance(uint32_t flags) {
-	destruct();
+	this->~GamespyConnecting();
 	if (flags & 1) civ3::crt::operator_delete(this);
 }
 
@@ -209,11 +195,11 @@ void civ3::GamespyConnecting::delete_owned(uint32_t flags) {
 }
 
 uint32_t civ3::ui::gamespy_connecting_static_initialize() {
-	civ3::ui::gamespy_connecting_construct(&::civ3::the_gamespy_connecting());
+	new (&::civ3::the_gamespy_connecting()) GamespyConnecting;
 	return platform::lifetime::on_exit(&civ3::ui::gamespy_connecting_static_destroy);
 }
 
 void civ3::ui::gamespy_connecting_static_destroy() {
-	::civ3::the_gamespy_connecting().destruct();
+	std::destroy_at(&::civ3::the_gamespy_connecting());
 	return;
 }

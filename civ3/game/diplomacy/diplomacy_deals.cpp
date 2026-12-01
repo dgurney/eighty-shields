@@ -103,18 +103,14 @@ TripleNode* next_of(TripleNode* n) { return n ? n->next : n; }
 
 } // namespace
 
-namespace civ3::triple_list {
-
-// An empty list, which it gives back.
-TripleList* construct(TripleList* l) {
-	new (l) civ3::TripleList;
-	l->head = nullptr;
-	l->tail = nullptr;
-	l->count = 0;
-	return l;
+// An empty list (0x0051c800).
+civ3::TripleList::TripleList() {
+	head = nullptr;
+	tail = nullptr;
+	count = 0;
 }
-
-} // namespace civ3::triple_list
+// Its destructor (0x00441c60): the base's vtable, and it emptied.
+civ3::TripleList::~TripleList() { clear(); }
 
 // Its nodes deleted through their vtables, and it emptied.
 void civ3::TripleList::clear() {
@@ -129,32 +125,20 @@ void civ3::TripleList::clear() {
 	l->count = 0;
 }
 
-namespace civ3::triple_list {
-
-// Its destructor: the base's vtable, and it emptied.
-void destruct(TripleList* l) {
-	l->clear();
+civ3::TripleNode::TripleNode(int32_t a, int32_t b, int32_t value) {
+	item[0] = a;
+	item[1] = b;
+	item[2] = value;
+	next = nullptr;
+	prev = nullptr;
 }
-
-// A node of the item, which it gives back.
-TripleNode* construct_node(TripleNode* n, int32_t a, int32_t b, int32_t item) {
-	new (n) civ3::TripleNode;
-	n->item[0] = a;
-	n->item[1] = b;
-	n->item[2] = item;
-	n->next = nullptr;
-	n->prev = nullptr;
-	return n;
-}
-
-} // namespace civ3::triple_list
 
 // A node of the item at its end. A failed allocation leaves no node, whose
 // links the original writes even so.
 void civ3::TripleList::append(int32_t a, int32_t b, int32_t item) {
 	TripleList* l = this;
-	TripleNode* n{static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
-	if (n) triple_list::construct_node(n, a, b, item);
+	void* const block = crt::operator_new(sizeof(TripleNode));
+	TripleNode* n = block ? new (block) TripleNode(a, b, item) : nullptr;
 	if (TripleNode* tail{l->tail}) {
 		tail->next = n;
 		n->prev = static_cast<TripleNode*>(l->tail);
@@ -170,8 +154,8 @@ void civ3::TripleList::append(int32_t a, int32_t b, int32_t item) {
 // whose links the original writes even so.
 void civ3::TripleList::prepend(int32_t a, int32_t b, int32_t item) {
 	TripleList* l = this;
-	TripleNode* n{static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)))};
-	if (n) triple_list::construct_node(n, a, b, item);
+	void* const block = crt::operator_new(sizeof(TripleNode));
+	TripleNode* n = block ? new (block) TripleNode(a, b, item) : nullptr;
 	if (TripleNode* head{l->head}) {
 		head->prev = n;
 		n->next = static_cast<TripleNode*>(l->head);

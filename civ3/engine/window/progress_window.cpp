@@ -45,20 +45,17 @@ uint32_t height_at(ProgressWindow* window) {
 
 } // namespace
 
-ProgressWindow* progress_window_construct(ProgressWindow* storage) {
-	ProgressWindow* window = static_cast<ProgressWindow*>(storage);
-	form_construct(window);
-	new (window) civ3::ProgressWindow;
+} // namespace civ3::engine
+
+civ3::ProgressWindow::ProgressWindow() {
+	ProgressWindow* window = this;
 	window->frame = nullptr;
 	window->reset_progress();
 	window->area.left = 0;
 	window->area.top = 0;
 	window->area.right = 0;
 	window->area.bottom = 0;
-	return window;
 }
-
-} // namespace civ3::engine
 
 // No steps done of none, and the default label.
 void civ3::ProgressWindow::reset_progress() {
@@ -98,7 +95,7 @@ uint32_t civ3::ProgressWindow::draw_progress_frame(int32_t part) {
 
 void civ3::ProgressWindow::delete_instance(uint32_t flags) {
 	ProgressWindow* window = this;
-	window->Form::destruct();
+	window->~ProgressWindow();
 	if (flags & 1) crt::operator_delete(window);
 }
 

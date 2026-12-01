@@ -149,8 +149,8 @@ void civ3::Game::allocate_kind_arrays() {
 	if (civ3::the_scenario().tech_count) g->tech_kinds = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2));
 }
 
-void civ3::Game::free_kind_arrays() {
-	Game* g = this;
+void civ3::GameBase::free_kind_arrays() {
+	GameBase* g = this;
 	release(g->building_kinds);
 	release(g->building_kinds_often);
 	release(g->unit_type_kinds);
@@ -359,17 +359,6 @@ uint32_t civ3::Plague::record_size() {
 	n += static_cast<civ3::DataIO*>(&p->start)->DataIO::block_record_size();
 	return n + static_cast<civ3::DataIO*>(&p->checked)->DataIO::block_record_size();
 }
-// Its destructor: its dates' DataIOs', then its own; and its deleting
+// Its destructor is its dates' DataIOs', then its own; its deleting
 // destructor (slot 0).
-void civ3::Plague::destruct() {
-	Plague* p = this;
-	static_cast<civ3::DataIO*>(&p->checked)->DataIO::destruct();
-	static_cast<civ3::DataIO*>(&p->start)->DataIO::destruct();
-	p->DataIO::destruct();
-}
-civ3::DataIO* civ3::Plague::delete_this(uint32_t flags) {
-	Plague* p = this;
-	p->destruct();
-	if (flags & 1) civ3::crt::operator_delete(p);
-	return p;
-}
+civ3::DataIO* civ3::Plague::delete_this(uint32_t flags) { return delete_object(flags); }

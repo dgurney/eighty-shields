@@ -6,6 +6,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
+#include "platform/log.h"
 #include "platform/rect.h"
 
 #include "civ3/engine/text.h"
@@ -94,10 +95,12 @@ void civ3::Window::draw_frame_surfaces(int32_t which) {
 	auto end = [&](Surface* f) {
 		if (JglSurface* jgl = drawing_surface(f)) jgl->reset_clip();
 	};
-	auto background = [&](Surface* f, int32_t x, int32_t y) {
-		if (Sprite* sprite = w->background_sprite)
-			f->Surface::tile(reinterpret_cast<Surface*>(sprite), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height));
-		else f->Surface::clear(w->background_color);
+	// No window has a background sprite: each takes the windows' defaults'
+	// one, which nothing sets. The original gives one to the surface tiler,
+	// which would read the sprite as a surface; the port stops there.
+	auto background = [&](Surface* f, int32_t, int32_t) {
+		if (w->background_sprite) platform::fatal("a window's background sprite given to the surface tiler");
+		f->Surface::clear(w->background_color);
 	};
 	// The bevels: `margin` rectangles from the outer one inwards in light
 	// over dark, then from the inner one outwards in dark over light.

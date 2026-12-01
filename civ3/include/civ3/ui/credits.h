@@ -18,9 +18,7 @@ struct CreditsEntry {
 	CIV3_FIELDS(first_line, second_line, sprite, next)
 
 	static const uint32_t size;
-
-	// 0x004f7650
-	void destruct();
+	// Its destructor (0x004f7650) is its sprite's.
 };
 inline constexpr uint32_t CreditsEntry::size = sizeof(CreditsEntry);
 
@@ -78,7 +76,8 @@ struct Credits : Form {
 	void draw();
 	// 0x004f8a00
 	void run_credits();
-	uint32_t destruct();
+	Credits();
+	~Credits();
 };
 
 } // namespace civ3

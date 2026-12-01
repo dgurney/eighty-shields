@@ -29,9 +29,10 @@ void set_text_styles(Surface* s) {
 
 } // namespace
 
-Button* button_construct(Button* self) {
-	civ3::ui::control_construct(self);
-	new (self) civ3::Button;
+} // namespace civ3::ui
+
+civ3::Button::Button() {
+	Button* self = this;
 	self->unknown_630 = 1000;
 	self->unknown_578 = 0;
 	self->unknown_574 = 0;
@@ -45,10 +46,7 @@ Button* button_construct(Button* self) {
 		for (uint32_t kind = 0; kind < 9; ++kind) self->piece_sprites[kind][k] = button_art().piece_sprites[kind][k];
 		self->images[k] = 0;
 	}
-	return self;
 }
-
-} // namespace civ3::ui
 
 int32_t civ3::Button::create_button(const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle) {
 	Button* self = this;
@@ -85,19 +83,12 @@ int32_t civ3::Button::set_tooltip(const char* text) {
 	return Button::ok;
 }
 
-namespace civ3::ui {
-
-void button_destruct(Button* self) {
-	new (self) civ3::Button;
-	self->Button::destruct_members();
-	static_cast<civ3::Button*>(self)->base_destruct();
-}
-
-} // namespace civ3::ui
+// The button's destructor: its reset, then the control's destructor.
+civ3::Button::~Button() { Button::reset_button(); }
 
 void civ3::Button::delete_instance(uint32_t flags) {
 	Button* self = this;
-	ui::button_destruct(self);
+	self->~Button();
 	if (flags & 1) crt::operator_delete(self);
 }
 void civ3::Button::delete_owned(uint32_t flags) {

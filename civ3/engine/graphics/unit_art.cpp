@@ -67,24 +67,11 @@ template <class V> V* delete_if(V* self, uint32_t flags) {
 	return self;
 }
 
-// An empty list of the art's: no array.
-void empty_list(DwordList* list) {
-	list->array = nullptr;
-	list->capacity = 0;
-	list->count = 0;
-}
-
-// A list's destructor, inlined: its array freed and none.
-void end_list(DwordList* list) {
-	if (civ3::Word* const array = list->array) free_block(array);
-	list->array = nullptr;
-}
 
 } // namespace
 
 // The animations' info's constructor (0x00405c10): its base's, its vtable,
 // no path or palette, its 0xc -1 and the rest 0.
-civ3::AnimationInfo* civ3::engine::animation_info_construct(civ3::AnimationInfo* info) { return new (info) AnimationInfo; }
 civ3::AnimationInfo::AnimationInfo() {
 	AnimationInfo* info = this;
 	info->width = 0;
@@ -99,16 +86,8 @@ civ3::AnimationInfo::AnimationInfo() {
 }
 // A unit type's art's constructor (0x00404360): its info's, its lists empty,
 // no sounds' paths, its INI's flags as unread (ShowLaunch and ShowDrop 1).
-UnitTypeArt* civ3::engine::unit_type_art_construct(UnitTypeArt* art) { return new (art) UnitTypeArt; }
 civ3::UnitTypeArt::UnitTypeArt() {
 	UnitTypeArt* art = this;
-	empty_list(&art->flcs);
-	empty_list(&art->flcs2);
-	empty_list(&art->loaded);
-	empty_list(&art->loaded2);
-	empty_list(&art->sounds);
-	empty_list(&art->frame_lengths);
-	empty_list(&art->frame_counts);
 	for (uint32_t k = 0; k < 19; ++k) art->sound_paths[k] = nullptr;
 	for (uint32_t k = 0; k < 6; ++k) art->unknown_1f4[k] = 0;
 	art->show_launch = 1;
@@ -133,7 +112,7 @@ uint32_t civ3::UnitTypeArt::reset() {
 // too where its version is 0), its sounds' paths freed, its sounds taken out
 // of the mixer (the null ones too) and deleted, then its lists ended, last
 // to first, and its info's.
-void civ3::UnitTypeArt::destruct() {
+civ3::UnitTypeArt::~UnitTypeArt() {
 	UnitTypeArt* art = this;
 	for (uint32_t k = 0; k < art->loaded.count; ++k) {
 		if (Flc* flc = art->loaded.items<Flc*>()[k]) flc->delete_with(1);
@@ -146,7 +125,7 @@ void civ3::UnitTypeArt::destruct() {
 		art->sound_paths[k] = nullptr;
 	}
 	for (uint32_t k = 0; k < art->sounds.count; ++k) {
-		the_sound_wave_manager().mixer_remove(art->sounds.items<SoundProxy*>()[k]);
+		if (!engine::sound_wave_manager_ended()) the_sound_wave_manager().mixer_remove(art->sounds.items<SoundProxy*>()[k]);
 		if (SoundProxy* sound = art->sounds.items<SoundProxy*>()[k]) sound->delete_sound(1);
 		art->sounds.array[k] = 0;
 	}
@@ -154,26 +133,18 @@ void civ3::UnitTypeArt::destruct() {
 	art->sounds.array = nullptr;
 	art->sounds.capacity = 0;
 	art->sounds.count = 0;
-	end_list(&art->frame_counts);
-	end_list(&art->frame_lengths);
-	end_list(&art->sounds);
-	end_list(&art->loaded2);
-	end_list(&art->loaded);
-	end_list(&art->flcs2);
-	end_list(&art->flcs);
-	art->info()->AnimationInfo::destruct();
 }
 void civ3::UnitTypeArt::delete_with(uint32_t flags) {
 	UnitTypeArt* self = this;
-	self->destruct();
+	self->~UnitTypeArt();
 	delete_if(self, flags);
 }
 // The deleting destructors of the art's lists (of the FLCs, the sounds, the
 // frames' lengths and counts) and of the INI reader's list of the FLCs'
 // names: the vtable, the array freed, then the block where the flags ask.
 namespace {
-DwordList* delete_list(DwordList* list, uint32_t flags) {
-	end_list(list);
+template <class List> DwordList* delete_list(List* list, uint32_t flags) {
+	list->~List();
 	delete_if(list, flags);
 	return list;
 }
@@ -228,8 +199,8 @@ void erase_all(civ3::ListNode* head, uint32_t& size) {
 // with operator new, and its vtable. Each list's allocator, an empty class's
 // byte that nothing reads, is 0 (the original copies bytes of its frame that
 // nothing sets, 0x00405d58 and 0x00405d85).
-civ3::UnitArt* civ3::engine::unit_art_construct(civ3::UnitArt* art) {
-	new (art) UnitArt;
+civ3::UnitArt::UnitArt() {
+	UnitArt* art = this;
 	art->released_allocator = 0;
 
 	art->released = make_head();
@@ -238,12 +209,11 @@ civ3::UnitArt* civ3::engine::unit_art_construct(civ3::UnitArt* art) {
 
 	art->loaded = make_head();
 	art->loaded_count = 0;
-	return art;
 }
 // Its destructor (0x00405df0): the arts it loaded deleted and both lists
 // emptied, its palettes ended, the palettes' and sheets' lists released and
 // the dimmed colour tables freed, then each list's head freed.
-void civ3::UnitArt::destruct() {
+civ3::UnitArt::~UnitArt() {
 	UnitArt* art = this;
 	civ3::ListNode* loaded = static_cast<ListNode*>(art->loaded);
 	for (civ3::ListNode* node = loaded->next; node != loaded; node = node->next)
@@ -253,7 +223,7 @@ void civ3::UnitArt::destruct() {
 	for (uint32_t k = 0; k < 32; ++k) {
 		Palette* palette = art->palettes[k];
 		if (!palette) continue;
-		palette->destruct();
+		std::destroy_at(palette);
 		free_block(palette);
 	}
 	engine::unit_art_release_lists();
@@ -266,18 +236,15 @@ void civ3::UnitArt::destruct() {
 	};
 	end_list_of(art->loaded, art->loaded_count);
 	end_list_of(art->released, art->released_count);
-	return;
 }
 civ3::UnitArt* civ3::UnitArt::scalar_deleting_destructor(uint32_t flags) {
 	UnitArt* self = this;
-	self->destruct();
+	self->~UnitArt();
 	delete_if(self, flags);
 	return self;
 }
 // Its static initialiser's atexit destructor (0x00405d30).
-void civ3::engine::unit_art_destroy() {
-	the_unit_art().destruct();
-}
+void civ3::engine::unit_art_destroy() { std::destroy_at(&the_unit_art()); }
 // The palettes' and the sheets' lists released (0x004039b0): each palette
 // ended and freed, each sheet deleted (its slot 0), then each list deleted
 // (its slot 0) and none. 0.
@@ -295,7 +262,7 @@ uint32_t civ3::engine::unit_art_release_lists() {
 		for (uint32_t k = 0; k < palettes->count; ++k) {
 			Palette* palette = palettes->items<Palette*>()[k];
 			if (!palette) continue;
-			palette->destruct();
+			std::destroy_at(palette);
 			free_block(palette);
 		}
 		palettes->delete_with(1);
@@ -414,7 +381,7 @@ void civ3::UnitArt::load_animation(const char* path, Animation* a, int32_t playe
 	}
 	if (!found) {
 		UnitTypeArt* block = static_cast<UnitTypeArt*>(crt::operator_new(sizeof(UnitTypeArt)));
-		if (block) art = engine::unit_type_art_construct(block);
+		if (block) art = new (block) UnitTypeArt;
 		art->reset();
 		if (art->read_ini(path, flags) == 0) {
 			push_back(units->loaded, units->loaded_count, art);
@@ -499,7 +466,7 @@ void civ3::UnitArt::step_animations(uint32_t seconds_bits, Unit** list, int32_t 
 	const double half = static_cast<double>(::civ3::source_literals::float_half.get());
 	// fcom sets C0|C3 for <= or unordered (NaN), keeping the incoming bits.
 	units->set_step_bits(!(seconds > half) ? seconds_bits : units->default_step_bits());
-	the_animator().marker.value.update(units->step_bits());
+	the_animator().marker.update(units->step_bits());
 	auto&& drawing_units = list;
 	civ3::IdList* ids = &civ3::the_unit_list();
 	for (int32_t i = 0; i < count; ++i) {
@@ -642,8 +609,8 @@ int8_t* copy_of(const char* text) {
 // without an FLC (none, and no second one), the debugger told, and 0x16.
 uint32_t civ3::UnitTypeArt::load_flc(const char* path, uint32_t flags) {
 	UnitTypeArt* art = this;
-	Flc* block = static_cast<Flc*>(crt::operator_new(sizeof(Flc)));
-	Flc* flc = block ? engine::flc_construct(block) : block;
+	void* const block = crt::operator_new(sizeof(Flc));
+	Flc* flc = block ? new (block) Flc : nullptr;
 	if (flc->open(path, flc->load_flags, nullptr, flags == 0xffffffffu ? 1u : 0u)) {
 		flc->delete_with(1);
 		append_dword(&art->flcs, 0);
@@ -691,13 +658,9 @@ uint32_t civ3::UnitTypeArt::finish() {
 // sound mixer. Then its extent. 0.
 uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 	UnitTypeArt* art = this;
-	IniFile file_storage{};
-	IniFile* file = &file_storage;
 	civ3::FixedString<0x400> folder{};
 	civ3::FixedString<100> value{};
 	float seconds{};
-	UnitArtNames names_storage{};
-	DwordList* names = &names_storage;
 	char* const resolved = resolve(path);
 	// The path is one the resolver has just found (a file of at most
 	// MAX_PATH bytes), so it and a 100-byte name after it fit the folder.
@@ -713,7 +676,8 @@ uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 		folder[end] = 0;
 		folder.append(value);
 	};
-	ini_file::construct(file, resolved);
+	ZeroFilled<IniFile> file_storage(resolved);
+	IniFile* file = file_storage.get();
 	art->path = copy_of(resolved);
 	const auto section = [&](const char* name) { file->set_section(name); };
 	const auto number = [&](const char* key, int32_t& out, int32_t fallback) {
@@ -741,7 +705,8 @@ uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 	number(::source_literals::str_ini_show_launch.ptr(), art->show_launch, 1);
 	number(::source_literals::str_ini_show_drop.ptr(), art->show_drop, 1);
 	number(::source_literals::str_ini_show_attack_once.ptr(), art->show_attack_once, 0);
-	empty_list(names);
+	UnitArtNames names_storage;
+	DwordList* names = &names_storage;
 	const auto kind_name = [](uint32_t k) -> decltype(auto) { return image_strings::animation_kind_names()[static_cast<int32_t>(k)]; };
 	for (uint32_t k = 0; k < 19; ++k) {
 		text(kind_name(k));
@@ -807,11 +772,11 @@ uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 			append_dword(&art->sounds, 0);
 			continue;
 		}
-		SoundProxy* block = static_cast<SoundProxy*>(crt::operator_new(sizeof(SoundProxy)));
-		SoundProxy* sound = block ? engine::sound_wave_construct(block) : block;
+		void* const block = crt::operator_new(sizeof(SoundWave));
+		SoundWave* sound = block ? new (block) SoundWave : nullptr;
 		if (sound) {
 			char* const sound_path = resolve(folder.ptr());
-			if (static_cast<civ3::SoundWave*>(sound)->open_wave_file(static_cast<const char*>(sound_path), 0) == 0) {
+			if (sound->open_wave_file(static_cast<const char*>(sound_path), 0) == 0) {
 				the_sound_wave_manager().mixer_add(1, sound);
 				append_dword(&art->sounds, sound);
 				continue;
@@ -821,7 +786,6 @@ uint32_t civ3::UnitTypeArt::read_ini(const char* path, uint32_t flags) {
 		append_dword(&art->sounds, 0);
 	}
 	art->finish();
-	if (civ3::Word* const array = names->array) free_at(array);
-	file->destruct();
+	// The names' list's destructor, then the INI file's.
 	return 0;
 }

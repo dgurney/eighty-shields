@@ -115,13 +115,6 @@ void add_shields(City* city, int32_t sum) {
 	city->shields = sum < cost() ? sum : cost();
 }
 
-void destroy(IntVector* v) {
-	civ3::crt::operator_delete(static_cast<void*>(v->first));
-	v->first = 0;
-	v->last = 0;
-	v->end = 0;
-}
-
 } // namespace
 
 bool civ3::City::not_capped_or_starving() {
@@ -620,22 +613,8 @@ void civ3::Unit::leave_group() {
 
 namespace civ3::units {
 
-IntVector* int_vector_construct(IntVector* v, const uint8_t* allocator) {
-	(void)allocator;
-	v->allocator = 0;
-	v->first = 0;
-	v->last = 0;
-	v->end = 0;
-	return v;
-}
-
-uint32_t int_vector_destruct(IntVector* v) {
-	destroy(v);
-	return 0;
-}
-
 // try_flying_over_tile clears and uses four candidates (0x005c68a0).
-void flak_units_construct() {
+void flak_units_clear() {
 	for (uint32_t i = 0; i < flak_slots; ++i) flak_units()[i] = nullptr;
 }
 
@@ -660,7 +639,7 @@ void unit_set_moving(civ3::Unit* u, const uint8_t moving) {
 }
 
 uint32_t flak_units_destroy() {
-	units::flak_units_construct();
+	units::flak_units_clear();
 	return 0;
 }
 uint32_t stealth_target_candidates_destroy() {

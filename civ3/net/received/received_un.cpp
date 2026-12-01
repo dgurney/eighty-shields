@@ -43,12 +43,6 @@ int32_t show(Popup* popup) {
 	return popup->show(0, 0);
 }
 
-// The popups' destructors, as these handlers inline them: the choices' list,
-// the lists' arena parts and the buttons a level each.
-void destroy(GamePopup* popup) {
-	popup->GamePopup::destruct();
-}
-
 // The election handler's frame: the vote's message 0x26f8 and the ballot's
 // popup 0x26c0 below the entry esp (its _chkstk of 0x26f0, its exception
 // frame and four pushes).
@@ -60,9 +54,8 @@ void destroy(GamePopup* popup) {
 
 void civ3::MpObject::receive_un_election(net::UnElectionMessage* message) {
 	MpObject* self = this;
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	// The ballot, which the original's text sets through the popup class's
 	// vtable (0x00479062) rather than the popup's, which holds it.
 	net::set_text(static_cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote.ptr());
@@ -85,14 +78,12 @@ void civ3::MpObject::receive_un_election(net::UnElectionMessage* message) {
 	vote->choice = choice;
 	if (self->started() || sent_before_start(vote->head.kind))
 		message_send(int32_t{net::to_all}, &vote->head, static_cast<uint32_t>(net::guaranteed));
-	net::destroy(popup);
 }
 
 void civ3::MpObject::receive_un_vote(net::UnVoteMessage* message) {
 	MpObject* self = this;
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	self->un_votes[message->voter] = message->choice;
 	self->un_voted[message->voter] = 1;
 	int32_t voted = 0, people = 0;
@@ -150,18 +141,15 @@ void civ3::MpObject::receive_un_vote(net::UnVoteMessage* message) {
 				net::net_globals::back_to_menu() = 1;
 				quit_game() = 1;
 			} else {
-				GamePopup over_storage{};
-				GamePopup* over = &over_storage;
-				ui::construct_game_popup(over);
+				ZeroFilled<GamePopup> over_storage;
+				GamePopup* over = over_storage.get();
 				net::set_text(static_cast<Popup*>(over), ::civ3::source_literals::str_game_over_man.ptr());
 				if (net::show(static_cast<Popup*>(over)) == 0) {
 					net::net_globals::back_to_menu() = 1;
 					quit_game() = 1;
 				}
-				net::destroy(over);
 			}
 		}
 	}
-	net::destroy(popup);
 }
 

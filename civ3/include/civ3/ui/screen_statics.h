@@ -33,10 +33,10 @@ struct RightClickMenu : ContextMenu {
 	uint8_t arrow_shown;
 	CIV3_FIELDS(first_visible, direction, split, last, first, page_size, arrow_shown)
 
-	// Its destructor (0x004d7a70), the menu's; its More item's direction
+	// Its destructor (0x004d7a70) is the menu's. Its More item's direction
 	// flipped (0x004d7ba0); and its hook asked where the wheel goes against
 	// the direction (0x004d7cf0).
-	void destruct();
+	RightClickMenu();
 	void flip_scroll();
 	void wheel(int32_t delta, int32_t unused_a, int32_t unused_b);
 };
@@ -58,9 +58,7 @@ struct UnusedForm : Form {
 	uint8_t pad0[0xc];
 	Sprite sprite;
 	CIV3_FIELDS(sprite)
-
-	// 0x0052bcf0
-	uint32_t destruct();
+	// Its destructor (0x0052bcf0) is its sprite's and its form's.
 };
 
 struct TileInfo : Form {
@@ -80,8 +78,7 @@ struct TileInfo : Form {
 	void click(int32_t, int32_t);
 	uint32_t command(int32_t command);
 	uint32_t on_key(uint32_t, uint32_t key);
-	// 0x005aa780
-	uint32_t destruct();
+	// Its destructor (0x005aa780) is its members' and its form's.
 };
 
 using WonderMovie = civ3::WonderSplash;
@@ -114,10 +111,6 @@ uint32_t trade_advisor_initialize();
 uint32_t tutorial_initialize();
 uint32_t wonder_movie_initialize();
 uint32_t wonders_screen_initialize();
-civ3::Credits* credits_construct(civ3::Credits* credits);
-civ3::ReplayScreen* replay_screen_construct(civ3::ReplayScreen* screen);
-VictoryStatusPicker* victory_status_picker_construct(VictoryStatusPicker* self);
-VictoryStatus* victory_status_construct(VictoryStatus* self);
 uint32_t campaign_screen_destroy();
 uint32_t credits_destroy();
 uint32_t espionage_screen_destroy();
@@ -227,26 +220,14 @@ uint32_t scenario_list_biq_initialize();
 Word scenario_list_biq_destroy();
 uint32_t right_click_menu_initialize();
 uint32_t right_click_menu_destroy();
-civ3::NoticePopup* notice_popup_construct(civ3::NoticePopup* popup);
 uint32_t notice_popup_initialize();
-civ3::HistoryBook* history_book_construct(civ3::HistoryBook* book);
-void history_book_entry_destruct(civ3::HistoryBookEntry* entry);
 uint32_t history_book_initialize();
 uint32_t history_book_destroy();
-civ3::HallOfFame* hall_of_fame_construct(civ3::HallOfFame* hof);
 uint32_t hall_of_fame_initialize();
 uint32_t hall_of_fame_destroy();
 uint32_t diplomacy_form_initialize();
 uint32_t diplomacy_form_destroy();
-UnusedForm* unused_form_construct(UnusedForm* self);
-TileInfo* tile_info_construct(TileInfo* self);
-WonderMovie* wonder_movie_construct(WonderMovie* self);
-civ3::Tutorial* tutorial_construct(civ3::Tutorial* self);
-uint32_t tutorial_destruct(civ3::Tutorial* self);
-RightClickMenu* right_click_menu_construct(RightClickMenu* menu);
-uint32_t tutorial_popup_destruct(civ3::GamePopup* self);
 
-HistoryBookEntry* history_book_entry_construct(HistoryBookEntry* entry);
 civ3::Tutorial* tutorial_delete(Tutorial* self, uint32_t flags);
-civ3::GamePopup* tutorial_popup_delete(GamePopup* self, uint32_t flags);
+civ3::GamePopup* tutorial_popup_delete(TutorialPopup* self, uint32_t flags);
 } // namespace civ3::ui

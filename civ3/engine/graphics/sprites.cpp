@@ -70,32 +70,27 @@ uint32_t scaled_draw(Sprite* s, Surface* dest, uint32_t x, uint32_t y, Mode mode
 	return result;
 }
 
-using civ3::SpriteArray;
 } // namespace
 
-civ3::Sprite* civ3::engine::sprite_construct(civ3::Sprite* s) {
-	new (s) civ3::Sprite;
-	s->jgl_sprite = 0;
-	s->path = nullptr;
-	s->palette = nullptr;
-	dimensions(s, 0, 0);
-	return s;
+civ3::Sprite::Sprite() {
+	jgl_sprite = 0;
+	path = nullptr;
+	palette = nullptr;
+	dimensions(this, 0, 0);
 }
-void civ3::engine::sprite_destruct(civ3::Sprite* s) {
-	s->release();
-}
-// The vector deleting destructor (slot 0): with the flags' bit 1 an array
-// of sprites, its count in the dword before it, destroyed by the iterator,
-// else the one sprite; then the block freed where bit 0 asks.
+civ3::Sprite::~Sprite() { release(); }
+// The vector deleting destructor (slot 0, 0x00419160): with the flags' bit
+// 1 an array of sprites, its count in the dword before it, each destroyed
+// from the last, else the one sprite; then the block freed where bit 0
+// asks.
 void* civ3::Sprite::vector_deleting_destructor(uint32_t flags) {
 	Sprite* s = this;
 	void* block = s;
 	if (flags & 2) {
-		civ3::crt::ArrayHeader* array = civ3::crt::array_header<Sprite>(s);
-		block = array;
-		civ3::crt::eh_vector_destructor_iterator(s, Sprite::size, array->count, &engine::sprite_destruct);
+		block = civ3::crt::array_header<Sprite>(s);
+		civ3::crt::destroy_array_elements(s);
 	} else {
-		s->release();
+		s->~Sprite();
 	}
 	if (flags & 1) civ3::crt::operator_delete(block);
 	return block;
@@ -109,7 +104,7 @@ void civ3::Sprite::release() {
 		s->path = nullptr;
 	}
 	if (Palette* p = s->palette; p) {
-		p->destruct();
+		std::destroy_at(p);
 		civ3::crt::operator_delete(p);
 		s->palette = nullptr;
 	}
@@ -254,15 +249,12 @@ uint32_t civ3::Sprite::create_screen(uint32_t w, uint32_t h) {
 	if (result) dimensions(s, w, h);
 	return 0;
 }
-civ3::FlcPlayer* civ3::engine::flc_player_construct(civ3::FlcPlayer* p) {
-	new (p) civ3::FlcPlayer;
-	sprite_construct(&p->sprite);
-	p->flc = nullptr;
-	p->cache = nullptr;
-	p->chunk = nullptr;
-	p->frame = 0;
-	p->direction = -1;
-	return p;
+civ3::FlcPlayer::FlcPlayer() {
+	flc = nullptr;
+	cache = nullptr;
+	chunk = nullptr;
+	frame = 0;
+	direction = -1;
 }
 void civ3::FlcPlayer::release() {
 	FlcPlayer* p = this;
@@ -350,13 +342,9 @@ uint32_t civ3::FlcPlayer::attach(Flc* flc, uint32_t cache) {
 	Palette* pal = flc->palette ? flc->palette : default_palette();
 	if (main->jgl_sprite && pal) drawing_sprite(main)->set_palette(::palette(pal));
 	if (cache) {
-		const uint32_t count = header->directions;
-		void* const block = civ3::crt::operator_new(count * Sprite::size + SpriteArray::header_size);
-		SpriteArray* array = static_cast<SpriteArray*>(block);
-		p->cache = array ? &array->first : nullptr;
-		if (array) {
-			array->count = count;
-			civ3::crt::eh_vector_constructor_iterator(&array->first, Sprite::size, count, &engine::sprite_construct, &engine::sprite_destruct);
+		// new[] of a sprite per direction.
+		p->cache = civ3::crt::new_array<Sprite>(header->directions);
+		if (p->cache) {
 			const uint32_t mask = header->direction_mask;
 			for (uint32_t i = 0; i < header->directions; ++i) {
 				if (mask && !(mask & (1u << (i & 31)))) continue;

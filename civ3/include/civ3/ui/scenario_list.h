@@ -13,6 +13,7 @@
 #pragma once
 
 #include "civ3/by_value.h"
+#include "civ3/engine/frame.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/classes.h"
@@ -39,8 +40,7 @@ struct ScenarioScreen : Form {
 	void paint() override;
 	void delete_owned(uint32_t) override;
 
-	Sprite* frame[9];            // 0x0574, the list box's frame: the corners, the edges and the middle
-	int32_t unknown_598;               // 0x0598, 7
+	SurfaceFrame frame;          // 0x0574, the list box's frame: the corners, the edges, the middle and its key 7
 	Surface preview;            // 0x059c
 	FixedString<0x104> path;           // 0x0854, the chosen scenario's file
 	FixedString<0x104> labels[11];      // 0x0958, SCENARIO_WINDOW_LABELS
@@ -49,7 +49,7 @@ struct ScenarioScreen : Form {
 	Button ok_button;           // 0x1b5c
 	ListBox list;               // 0x2230
 	int32_t scenarios;                 // 0x2908, 0 for Conquests!' folder, else the Scenarios folders
-	CIV3_FIELDS(frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)
+	CIV3_FIELDS(frame, preview, path, labels, previewed, close_button, ok_button, list, scenarios)
 
 	static constexpr uint32_t redraw = 0x124, show = 0x128;
 
@@ -92,7 +92,8 @@ struct ScenarioScreen : Form {
 	// Its end (0x0059ce50): its buttons hidden, its list and Conquests!'s lists
 	// of scenarios cleared, its art and surfaces released.
 	uint32_t end_screen();
-	uint32_t destruct();
+	explicit ScenarioScreen(int32_t scenarios);
+	~ScenarioScreen() override;
 };
 
 } // namespace civ3

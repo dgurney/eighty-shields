@@ -625,7 +625,7 @@ namespace {
 // heap's afterwards, so decompress is called where the original calls it,
 // with the temporary file in slot 0x80's frame.
 void unpack_jaimo() {
-	civ3::TempFile temp_storage{};
+	civ3::TempFile temp_storage;
 	civ3::TempFile* temp = &temp_storage;
 	if (platform::timer::local_time().fields.tm_year + 1900 < 2003) return;
 	if (civ3::crt::_access(::source_literals::str_jaimo_zip.ptr(), 4) != -1) return;
@@ -633,7 +633,6 @@ void unpack_jaimo() {
 	const char* const file =
 		temp->TempFile::decompress_file(::source_literals::str_civ3xinf_dat.ptr(), nullptr);
 	platform::file::rename(civ3::cstr::view(file), ::source_literals::str_jaimo_zip.get());
-	temp->TempFile::destruct();
 }
 
 } // namespace

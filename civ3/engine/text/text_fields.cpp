@@ -60,14 +60,14 @@ bool same_ignoring_case(std::string_view a, std::string_view b) {
 // reader's earlier ones are freed: 0, or 4 if the heap has no room for one.
 uint32_t civ3::TextReader::init(uint32_t size) {
 	TextReader* reader = this;
-	reader->base_destruct();
+	reader->release();
 	reader->line = static_cast<char*>(crt::malloc(size));
 	if (!reader->line) return 4;
 	reader->field = static_cast<char*>(crt::malloc(size));
 	return reader->field ? 0 : 4;
 }
 // The reader's release of its file and buffers, which its destructors call.
-uint32_t civ3::TextReader::base_destruct() {
+uint32_t civ3::TextReader::release() {
 	TextReader* reader = this;
 	reader->close();
 	if (reader->line) {
@@ -80,25 +80,17 @@ uint32_t civ3::TextReader::base_destruct() {
 	}
 	return 0;
 }
+civ3::TextReader::~TextReader() { release(); }
 // The deleting destructor (slot 0): the reader's vtable put back, its
 // release, then the block freed where the flags' bit 0 asks.
 TextReader* civ3::TextReader::scalar_deleting_destructor(uint32_t flags) {
 	TextReader* reader = this;
-	reader->base_destruct();
+	reader->~TextReader();
 	if (flags & 1) crt::operator_delete(reader);
 	return reader;
 }
 // The global reader's constructor allocates its line and field buffers.
-TextReader* civ3::engine::text_reader_construct_sized(TextReader* reader, uint32_t size) {
-	new (reader) civ3::TextReader;
-	reader->name[0] = 0;
-	reader->next = nullptr;
-	reader->stream = nullptr;
-	reader->line = nullptr;
-	reader->field = nullptr;
-	reader->init(size);
-	return reader;
-}
+civ3::TextReader::TextReader(uint32_t size) : TextReader() { init(size); }
 // read_field(): the line from `next` up to a comma or its end, trimmed, in
 // the field buffer, which it returns; `next` goes on past the comma.
 char* civ3::TextReader::read_field() {
@@ -164,16 +156,11 @@ int32_t civ3::engine::text_reader_global_init() {
 	text_reader_global_construct();
 	return text_reader_global_register();
 }
-TextReader* civ3::engine::text_reader_global_construct() {
-	return text_reader_construct_sized(&the_text_reader(), 0x200);
-}
+TextReader* civ3::engine::text_reader_global_construct() { return new (&the_text_reader()) TextReader(0x200); }
 int32_t civ3::engine::text_reader_global_register() {
 	return platform::lifetime::on_exit(&text_reader_global_destruct);
 }
-void civ3::engine::text_reader_global_destruct() {
-	TextReader* reader = &the_text_reader();
-	reader->base_destruct();
-}
+void civ3::engine::text_reader_global_destruct() { std::destroy_at(&the_text_reader()); }
 // The preferences' static initialization at 0x0060e600 and 0x0060e620
 // captures the buffers allocated by the global reader's constructor.
 char* civ3::engine::prefs_value_init() {
@@ -188,21 +175,17 @@ char* civ3::engine::prefs_value2_init() {
 }
 // ------------------------------------------------------------ the key indexes
 
-civ3::TextIndex* civ3::engine::text_index_construct(civ3::TextIndex* index) {
-	new (index) civ3::TextIndex;
-	civ3::engine::arena_construct(&index->arena);
-	index->count = 0;
-	index->name[0] = 0;
-	return index;
+civ3::TextIndex::TextIndex() {
+	count = 0;
+	name[0] = 0;
 }
-void civ3::engine::text_index_destruct(civ3::TextIndex* index) {
-	index->count = 0;
-	index->name[0] = 0;
-	index->arena.Arena::destruct();
+civ3::TextIndex::~TextIndex() {
+	count = 0;
+	name[0] = 0;
 }
 TextIndex* civ3::TextIndex::scalar_deleting_destructor(uint32_t flags) {
 	TextIndex* index = this;
-	engine::text_index_destruct(index);
+	index->~TextIndex();
 	if (flags & 1) crt::operator_delete(index);
 	return index;
 }
@@ -228,7 +211,17 @@ int32_t civ3::TextIndex::lookup(const char* filename, const char* key) {
 	return -1;
 }
 // The offset from the first nonempty index that has the key, or -1.
+namespace {
+// Whether the indexes are between their constructor and their destructor.
+bool text_indexes_live = false;
+} // namespace
+
+// The indexes' storage is zero before their static constructor runs (the
+// campaign record's static constructor reads its labels then), and their
+// destructor leaves each count 0: the original's search finds no index with
+// a count there, as it finds none here.
 int32_t civ3::engine::text_index_find(const char* name, const char* key) {
+	if (!text_indexes_live) return -1;
 	for (uint32_t k = 0; k < TextIndex::count_of; ++k) {
 		TextIndex* index = &the_text_indexes()[k];
 		if (!index->count) continue;
@@ -242,30 +235,25 @@ int32_t civ3::engine::text_indexes_init() {
 	text_indexes_construct();
 	return text_indexes_register();
 }
+// The constructor iterator's count, which no caller reads.
 uint32_t civ3::engine::text_indexes_construct() {
-	return crt::eh_vector_constructor_iterator(&the_text_indexes(), TextIndex::size, TextIndex::count_of, &text_index_construct, &text_index_destruct);
+	crt::construct_array(the_text_indexes());
+	text_indexes_live = true;
+	return TextIndex::count_of;
 }
 int32_t civ3::engine::text_indexes_register() {
 	return platform::lifetime::on_exit(&text_indexes_destruct);
 }
 void civ3::engine::text_indexes_destruct() {
-	crt::eh_vector_destructor_iterator(&the_text_indexes(), TextIndex::size, TextIndex::count_of, &text_index_destruct);
+	text_indexes_live = false;
+	crt::destroy_array(the_text_indexes());
 }
 // ------------------------------------------------------------ the string pool
 
-civ3::StringPool* civ3::engine::string_pool_construct(civ3::StringPool* pool) {
-	civ3::engine::arena_construct(pool);
-	new (pool) civ3::StringPool;
-	pool->filled = 0;
-	return pool;
-}
-void civ3::StringPool::destruct() {
-	StringPool* pool = this;
-	pool->Arena::destruct();
-}
+civ3::StringPool::StringPool() { filled = 0; }
 StringPool* civ3::StringPool::scalar_deleting_destructor(uint32_t flags) {
 	StringPool* pool = this;
-	pool->destruct();
+	pool->~StringPool();
 	if (flags & 1) crt::operator_delete(pool);
 	return pool;
 }
@@ -333,19 +321,27 @@ bool civ3::engine::labels_load() {
 	return false;
 }
 // The text buffer's static constructor and its destructor at exit.
+namespace {
+// Whether the text buffer is between its constructor and its destructor.
+bool text_buffer_live = false;
+} // namespace
 int32_t civ3::engine::text_buffer_init() {
 	text_buffer_construct();
 	return text_buffer_register();
 }
 StringPool* civ3::engine::text_buffer_construct() {
-	return string_pool_construct(&the_text_buffer());
+	StringPool* const pool = new (&the_text_buffer()) StringPool;
+	text_buffer_live = true;
+	return pool;
 }
 int32_t civ3::engine::text_buffer_register() {
 	return platform::lifetime::on_exit(&text_buffer_destruct);
 }
 void civ3::engine::text_buffer_destruct() {
-	the_text_buffer().destruct();
+	text_buffer_live = false;
+	std::destroy_at(&the_text_buffer());
 }
+bool civ3::engine::text_buffer_filled() { return text_buffer_live && the_text_buffer().filled; }
 // Match the first keyword prefix in the image table's order (0x0060f6f0).
 int32_t civ3::engine::script_keyword(char** cursor) {
 	if (!cursor) return -1;

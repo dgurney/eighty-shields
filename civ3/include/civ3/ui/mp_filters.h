@@ -57,9 +57,15 @@ struct MpFilters : Form {
 	static constexpr uint32_t boxes_count = 15;
 	static constexpr uint32_t players_first = 0, types_first = 2, states_first = 5, rules_first = 8;
 
-	// The destructor (0x0047b680): its vtables, its picker's, its buttons'
-	// (inlined), its background's and its form's.
-	void destruct();
+	// The constructor (0x0047b5c0): its form's, its background's, its
+	// buttons' and its picker's, the picker's vtable and its dword, and its
+	// own. The static constructor (0x0047b5a0) constructs the global with it
+	// and gives atexit its destructor (0x0047b770).
+	MpFilters();
+	// The destructor (0x0047b680): its vtables, the picker's dword cleared
+	// and its picker's, its buttons' (inlined), its background's and its
+	// form's.
+	~MpFilters();
 	// The background read (0x0047b780), from the scenario's art or the game's.
 	void load_background();
 	// The set-up (0x0047b850): its window, centred on the screen over the main
@@ -96,12 +102,6 @@ struct MpFilters : Form {
 };
 
 namespace ui {
-
-// The constructor (0x0047b5c0): its form's, its background's, its buttons'
-// and its picker's, the picker's vtable, and its own. Its `this`. The
-// static constructor (0x0047b5a0) constructs the global with it and gives
-// atexit its destructor (0x0047b770).
-MpFilters* mp_filters_construct(MpFilters* self);
 
 // The ping's picker's choice (its vtable's slot 8), with the sound of a
 // pick: the choice kept as the ping where it changed. It reads the global's

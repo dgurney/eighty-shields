@@ -13,6 +13,8 @@
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <memory>
+#include <new>
 #include <string_view>
 #include <type_traits>
 
@@ -68,6 +70,50 @@ struct Vtable {
 
 private:
 	const NativeTable* table_;
+};
+
+// An object of the game's that a function makes in its frame: its storage
+// is zero-filled before its constructor runs, so the fields the constructor
+// leaves unwritten read zero rather than what an earlier frame left, and
+// it is destroyed at the end of its scope.
+template <class T> class ZeroFilled {
+public:
+	template <class... A> explicit ZeroFilled(A&&... arguments) {
+		std::memset(bytes_, 0, sizeof bytes_);
+		object_ = new (bytes_) T(static_cast<A&&>(arguments)...);
+	}
+	~ZeroFilled() { object_->~T(); }
+	ZeroFilled(const ZeroFilled&) = delete;
+	ZeroFilled& operator=(const ZeroFilled&) = delete;
+	T* get() const { return object_; }
+	T* operator->() const { return object_; }
+	T& operator*() const { return *object_; }
+
+private:
+	alignas(T) unsigned char bytes_[sizeof(T)];
+	T* object_;
+};
+
+// The same of an array of them, made from the first and ended from the
+// last.
+template <class T, size_t N> class ZeroFilled<T[N]> {
+public:
+	ZeroFilled() {
+		std::memset(bytes_, 0, sizeof bytes_);
+		for (size_t k = 0; k < N; ++k) new (bytes_ + k * sizeof(T)) T;
+		first_ = std::launder(reinterpret_cast<T*>(bytes_));
+	}
+	~ZeroFilled() {
+		for (size_t k = N; k-- > 0;) first_[k].~T();
+	}
+	ZeroFilled(const ZeroFilled&) = delete;
+	ZeroFilled& operator=(const ZeroFilled&) = delete;
+	T* get() const { return first_; }
+	T& operator[](size_t k) const { return first_[k]; }
+
+private:
+	alignas(T) unsigned char bytes_[sizeof(T) * N];
+	T* first_;
 };
 
 

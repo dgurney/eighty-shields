@@ -17,7 +17,10 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/exe_names.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/engine/window.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
@@ -160,15 +163,10 @@ void civ3::Advisor::advisor_screen_made() {
 }
 
 
-// 0x004fc730
-void civ3::Advisor::destruct() {
-	Advisor* self = this;
-	ui::destruct_advisor_base(static_cast<Advisor*>(self));
-}
-
+// Its destructor (0x004fc730) only ends its sprite and its form.
 void civ3::Advisor::delete_instance(uint32_t flags) {
 	Advisor* self = this;
-	destruct();
+	self->~Advisor();
 	if (flags & 1) crt::operator_delete(self);
 }
 

@@ -69,10 +69,10 @@ constexpr uint32_t line_size = 0x104;
 void civ3::WonderSplash::play(int32_t building, City* city) {
 	WonderSplash* self = this;
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	civ3::FixedString<line_size> line{};
 	const auto resolve = [&](const char* name) {
 		return the_scenario().resolve(static_cast<const char*>(name), true);
@@ -90,10 +90,8 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	};
 	const auto new_sprite = [&] {
 		Sprite* at(static_cast<Sprite*>(crt::operator_new(sprite_size)));
-		return at ? civ3::engine::sprite_construct(at) : nullptr;
+		return at ? new (at) civ3::Sprite : nullptr;
 	};
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	self->Form::create((sw - splash_w) / 2, (sh - splash_h) / 2, splash_w, splash_h, nullptr, splash_style, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	self->city = city;
@@ -167,8 +165,6 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	self->close_button.open(0);
 	ui::close_popups(false);
 	self->run(0, 0, 0);
-	reader->base_destruct();
-	civ3::engine::surface_destruct(surface);
 }
 
 namespace civ3::ui {

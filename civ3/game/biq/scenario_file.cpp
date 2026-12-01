@@ -634,7 +634,7 @@ int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
 			put(s->game_setup.scenario_name.ptr(), text(name_copy));
 		}
 	}
-	temp->TempFile::destruct();
+	// The temporary file's destructor, the last of the frame's, deletes it.
 	return r;
 }
 

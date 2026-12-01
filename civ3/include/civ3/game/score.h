@@ -10,6 +10,12 @@ namespace civ3 {
 // One turn entry in the histograph list (vtable 0x0066d4fc).
 struct HistoryTurn;
 struct HistoryTurn {
+	// As the save's read makes it, its fields left as the heap has them.
+	HistoryTurn() = default;
+	// A turn's entry of the players in the game, `player_count` of them.
+	HistoryTurn(int32_t of_turn, int32_t of_year, int32_t player_count);
+	// Its five arrays freed.
+	virtual ~HistoryTurn();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	// Slot 0, its scalar deleting destructor.
@@ -46,7 +52,8 @@ struct History : DataIO {
 	CIV3_FIELDS(io, turn_count, players, first, last, top_cities)
 
 	void clear();
-	void destruct();
+	// Its turns cleared, then its DataIO's destructor.
+	~History() override;
 
 	void record_turn();
 	void rank_cities();
@@ -58,11 +65,5 @@ namespace score {
 int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* territory, int32_t* future_techs);
 
 } // namespace score
-
-namespace history {
-
-HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t count);
-
-} // namespace history
 
 } // namespace civ3

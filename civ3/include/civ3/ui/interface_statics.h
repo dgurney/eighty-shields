@@ -17,9 +17,6 @@ uint32_t advisor_words_initialize();
 void advisor_words_destroy();
 uint32_t cursor_sprites_initialize();
 void cursor_sprites_destroy();
-// The citizens' art (0x004ac290): its 0x208 sprites, and the two cached
-// paths that the art loaders check emptied.
-CitizenArt* citizen_art_construct(CitizenArt* self);
 uint32_t citizen_art_initialize();
 uint32_t citizen_art_destroy();
 uint32_t victory_status_initialize();

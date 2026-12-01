@@ -200,20 +200,12 @@ int32_t civ3::PopupChoices::add_choice(const char* text, int32_t value) {
 	}
 }
 
-namespace civ3::ui {
-
-Popup* popup_construct(Popup* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	civ3::engine::arena_construct(&self->choices_arena);
-	button_construct(&self->ok_button);
-	button_construct(&self->cancel_button);
-	civ3::engine::sprite_construct(&self->picture_sprite);
-	name_list_construct(&self->script_button_labels);
-	name_list_construct(&self->texts);
-	popup_choices_construct(&self->choices_storage, 1);
-	civ3::ui::table_construct(&self->table);
-	Form* form = self;
-	new (form) civ3::Popup;
+// The popup: its form, its choices' arena, its buttons, its picture, its
+// lists of the script's buttons and of its text, its choices and its
+// table, then its own fields from the popups' defaults.
+civ3::Popup::Popup() {
+	using namespace ui;
+	Popup* self = this;
 	self->unknown_574 = 0;
 	self->style = popup_style();
 	self->choices_hook = popup_choices_hook();
@@ -296,10 +288,7 @@ Popup* popup_construct(Popup* self) {
 		self->set_position(self->owner_x, self->owner_y);
 		self->choices_part()->flags |= 3;
 	}
-	return self;
 }
-
-} // namespace civ3::ui
 
 int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 	Popup* self = this;
@@ -479,7 +468,7 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 		ui::list_seek_last(names);
 		for (int32_t k = 0; k < names->count; ++k) {
 			Button* block = static_cast<Button*>(crt::operator_new(Button::size));
-			Button* made_button = block ? ui::button_construct(block) : nullptr;
+			Button* made_button = block ? new (block) civ3::Button : nullptr;
 			self->choice_buttons[k] = made_button;
 			char* const text = ui::list_next_name(names);
 			Button* b = made_button;

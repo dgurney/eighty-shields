@@ -103,15 +103,6 @@ void delete_sprite(Sprite*& slot) {
 	slot = nullptr;
 }
 
-// A sprite in place destroyed, as the original inlines its destructor.
-void destroy_sprite(Sprite* sprite) {
-	sprite->release();
-}
-
-// The sprite constructed in place at the walls' fifth place, whose first
-// dword is the fifth piece's slot.
-Sprite* fifth_piece(AerialView* self) { return reinterpret_cast<Sprite*>(&self->pieces[4]); }
-
 // Whether the plan's table has a lot of building `b`: of its 13 rows of 17
 // lots, or, as the original reads 14 rows of 18 at the table's stride, also
 // the next row's first lot after each row and the next plan's first row and
@@ -126,32 +117,22 @@ bool has_lot(int32_t layout, int32_t b, bool overread) {
 
 } // namespace
 
-AerialView* aerial_view_construct(AerialView* self) {
-	civ3::engine::form_construct(self);
-	button_construct(&self->close_button);
-	civ3::engine::surface_construct(&self->hit_map);
-	civ3::engine::sprite_construct(&self->background);
-	civ3::engine::sprite_construct(fifth_piece(self));
-	civ3::engine::sprite_construct(&self->spare_sprite);
-	crt::eh_vector_constructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, &engine::sprite_construct, &engine::sprite_destruct);
-	new (self) civ3::AerialView;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::AerialView::destruct() {
-	AerialView* self = this;
-	new (self) civ3::AerialView;
-	free_art();
-	crt::eh_vector_destructor_iterator(&self->terrain_sprites, Sprite::size, 4 * 7, &engine::sprite_destruct);
-	ui::destroy_sprite(&self->spare_sprite);
-	ui::destroy_sprite(ui::fifth_piece(self));
-	ui::destroy_sprite(&self->background);
-	civ3::engine::surface_destruct(&self->hit_map);
-	ui::button_destruct(&self->close_button);
-	self->Form::destruct();
-}
+// The view's constructor is its members': its form, its close button, its
+// hit map, its background, its spare sprite and its terrain's sprites. The
+// original's also constructs a sprite at 0x1820, the fifth piece's place:
+// its vtable in pieces[4] and its other fields over pieces[5] to
+// pieces[13]. Nothing reads them before the start-up's AerialView::init
+// zeroes all fourteen pieces, and the destructor's release of what is left
+// there reads only pieces the art's freeing has cleared, so neither is
+// written here. Its destructor: the art freed, then its members'
+// destructors. The original releases the sprite at the fifth piece's place
+// between the spare sprite's and the background's: after free_art its JGL
+// sprite, path and palette (pieces[5] to pieces[7]) are none, so it frees
+// nothing, and its size and origin (pieces[8] to pieces[13]) are zero,
+// which it writes again.
+civ3::AerialView::~AerialView() { free_art(); }
 
 void civ3::AerialView::free_art() {
 	AerialView* self = this;
@@ -178,9 +159,10 @@ void civ3::AerialView::free_art() {
 		ui::delete_sprite(self->house_shadows[k]);
 	}
 	for (uint32_t k = 0; k < 18; ++k) ui::delete_sprite(self->road_sprites[k]);
-	// The fifth piece is the sprite in place, which the destructor releases.
-	// (The original then deletes the third and fourth pieces again where
-	// they are not null, which this loop has made them.)
+	// The fifth piece is left where the original's destructor releases the
+	// sprite it constructed in its place (AerialView's destructor). (The
+	// original then deletes the third and fourth pieces again where they are
+	// not null, which this loop has made them.)
 	for (uint32_t k = 0; k < 14; ++k)
 		if (k != 4) ui::delete_sprite(self->pieces[k]);
 }
@@ -229,7 +211,7 @@ void civ3::AerialView::choose_layout() {
 void civ3::AerialView::delete_instance(uint32_t a0) {
 	AerialView* self = this;
 	int32_t flags = static_cast<int32_t>(a0);
-	destruct();
+	this->AerialView::~AerialView();
 	if (flags & 1) crt::operator_delete(self);
 }
 
@@ -467,10 +449,10 @@ uint32_t civ3::AerialView::key_down(uint32_t, int32_t key) {
 
 // The global view's static constructor, and its destructor registered.
 uint32_t civ3::ui::aerial_view_static_init() {
-	civ3::ui::aerial_view_construct(&civ3::the_aerial_view());
+	new (&civ3::the_aerial_view()) AerialView;
 	return platform::lifetime::on_exit(&civ3::ui::aerial_view_static_destruct);
 }
 void civ3::ui::aerial_view_static_destruct() {
-	civ3::the_aerial_view().destruct();
+	std::destroy_at(&civ3::the_aerial_view());
 	return;
 }

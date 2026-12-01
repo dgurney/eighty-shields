@@ -113,9 +113,8 @@ namespace civ3::ui {
 
 // Load Art\Units\Palettes\ntp00..31.pcx; returns 7 on the first read failure.
 int32_t unit_art_load_palettes(UnitArt* self) {
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	int32_t result = 0;
 	for (uint32_t k = 0; k < std::size(self->palettes); ++k) {
 		std::string path(::source_literals::str_unit_palettes.get());
@@ -125,12 +124,12 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 		temp_str().assign(path);
 		Palette*& slot = self->palettes[k];
 		if (Palette* old = slot; old) {
-			old->destruct();
+			std::destroy_at(old);
 			crt::operator_delete(old);
 			slot = nullptr;
 		}
 		Palette* palette = static_cast<Palette*>(crt::operator_new(Palette::size));
-		if (palette) palette = engine::palette_construct(palette);
+		if (palette) palette = new (palette) Palette;
 		slot = palette;
 		char* const file = resolve(temp_str().ptr());
 		if (surface->Surface::read_pcx(file, slot, 0, 0xff, 0)) {
@@ -138,7 +137,6 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 			break;
 		}
 	}
-	engine::surface_destruct(surface);
 	return result;
 }
 
@@ -147,9 +145,8 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 // Load Art\SmallHeads\popHeads.pcx (4 eras x 4 kinds x 10 moods, plus specialists).
 void civ3::CitizenArt::load_heads() {
 	CitizenArt* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	constexpr int32_t rows[4] = {1, 0, 3, 2};
 	char* const file = resolve(::civ3::image_strings::citizen_heads_file());
 	if (changed(file, self->heads_file)) {
@@ -174,15 +171,13 @@ void civ3::CitizenArt::load_heads() {
 		}
 		surface->Surface::release_surface();
 	}
-	engine::surface_destruct(surface);
 }
 
 // Reads both sections even if open fails, matching the original.
 void civ3::CitizenArt::load_texts() {
 	CitizenArt* self = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	char* const file = resolve(::civ3::image_strings::citizen_labels_file());
 	if (changed(file, self->texts_file)) {
 		reader->init(0x104);
@@ -195,7 +190,6 @@ void civ3::CitizenArt::load_texts() {
 			ui::copy_art_line(self->unhappiness_reasons[k], reader->read_line());
 		reader->close();
 	}
-	reader->base_destruct();
 }
 
 void civ3::CitizenArt::load() {
@@ -205,9 +199,8 @@ void civ3::CitizenArt::load() {
 
 // Load 12 leader portraits per civ (3 moods x 4 eras), falling back to foreignMYSTERY.pcx.
 void civ3::MainScreen::load_leaders() {
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	Scenario* scenario = &the_scenario();
 	const int32_t count = scenario->civilization_count;
 	auto& pictures = art_assets::leader_pictures();
@@ -230,14 +223,12 @@ void civ3::MainScreen::load_leaders() {
 					cut(&pictures[static_cast<int32_t>(to++)], surface, x, y, 0x72, 0x72);
 		}
 	}
-	engine::surface_destruct(surface);
 }
 
 void civ3::AdvisorsForm::load_texts() {
 	AdvisorsForm* self = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	engine::text_reader_construct(reader);
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	char* const file = resolve(::civ3::image_strings::labels_file());
 	if (changed(file, self->loaded_labels)) {
 		reader->init(0x104);
@@ -245,14 +236,12 @@ void civ3::AdvisorsForm::load_texts() {
 		read_lines(reader, file, ::source_literals::str_advisor_moods.ptr(), self->mood_names);
 		reader->close();
 	}
-	reader->base_destruct();
 }
 
 void civ3::AdvisorsForm::load() {
 	AdvisorsForm* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const auto read = [&](char* file, civ3::FixedString<0x104>& kept, uint32_t mode, const char* name) {
 		if (!changed(file, kept)) return false;
 		return surface->Surface::read_pcx(name, nullptr, 0, 0x100, mode) == 0;
@@ -291,7 +280,6 @@ void civ3::AdvisorsForm::load() {
 			cut(&self->close_pictures[k], surface, 1 + 0x1a * static_cast<int32_t>(k), 1, 0x1a, 0x1e);
 	}
 	self->load_texts();
-	engine::surface_destruct(surface);
 }
 
 void civ3::AdvisorsForm::load_all() {

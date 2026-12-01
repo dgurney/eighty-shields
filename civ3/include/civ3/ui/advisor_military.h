@@ -62,10 +62,8 @@ struct MilitaryAdvisor : Advisor {
 	uint8_t may_close() override;
 	uint8_t show_self() override;
 
-	// Made and ended by its constructor and destructor, which its
-	// vtables' writes come between.
-	detail::Unconstructed<UnitRows> our_rows;   // 0x05b8
-	detail::Unconstructed<UnitRows> shown_rows; // 0x05d4
+	UnitRows our_rows;   // 0x05b8
+	UnitRows shown_rows; // 0x05d4
 	Unit* first_leader;          // 0x05f0
 	int32_t leader_count;              // 0x05f4
 	FixedString<0x104> section_labels[38]; // 0x05f8, MILITARY_ADVISOR
@@ -146,7 +144,7 @@ struct MilitaryAdvisor : Advisor {
 
 	int32_t player_shown();
 	void lay_out_rows();
-	void destruct();
+	MilitaryAdvisor();
 	// 0x0056e830, 0x0056ec30, 0x0056f0a0, 0x0056f6b0
 	void draw_maintenance();
 	void draw_tabs();
@@ -200,7 +198,6 @@ void unit_rows_reset(UnitRows* self);
 // checked subscript).
 UnitRow* unit_rows_at(UnitRows* self, uint32_t i);
 void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect);
-MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self);
 
 } // namespace civ3::ui
 

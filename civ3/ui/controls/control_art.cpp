@@ -83,10 +83,10 @@ enum Piece : uint32_t { top_left, top_right, bottom_left, bottom_right, top, bot
 
 void popup_load_art() {
 	// The pictures' surface and the style's background picture, where the
-	// original's frame has them; the calls go below them.
+	// original's frame has them; the calls go below them. The picture is
+	// made and ended for each style, its fields but its flags written by its
+	// constructor and the rest by its cut before anything reads them.
 	Art art;
-	Sprite picture_storage{};
-	Sprite* picture = &picture_storage;
 	// The three styles of the controls' frames, side by side: each one's
 	// eight pieces, its centre made its background surface (none where its
 	// first pixel is 0xff, the transparent colour) with the pieces'
@@ -110,7 +110,8 @@ void popup_load_art() {
 			cut(art, piece(right), x + 0x21, 8, 6, 0x20);
 			Surface* background = &art_assets::control_style_backgrounds()[k];
 			background->Surface::init(0x20, 0x20, 8, 1, 0, 0);
-			engine::sprite_construct(picture);
+			ZeroFilled<Sprite> picture_storage;
+			Sprite* picture = picture_storage.get();
 			cut(art, picture, x, 8, 0x20, 0x20);
 			picture->draw(background, 0, 0, nullptr);
 			JglSprite* frame_corner(piece(top_left)->jgl_sprite);
@@ -127,7 +128,6 @@ void popup_load_art() {
 				table->background = background;
 			}
 			table->key = 0xfd;
-			picture->release();
 		}
 		art.release();
 	}
@@ -249,7 +249,7 @@ void cursors_load_art() {
 
 void civ3::Animator::load_cursor() {
 	Animator* self = this;
-	the_unit_art().load_animation(::source_literals::str_cursor_ini.ptr(), &self->marker.value, 0, ~0u, 1, true);
+	the_unit_art().load_animation(::source_literals::str_cursor_ini.ptr(), &self->marker, 0, ~0u, 1, true);
 }
 
 namespace civ3::ui {

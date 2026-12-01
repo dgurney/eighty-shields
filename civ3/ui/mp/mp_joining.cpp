@@ -67,29 +67,13 @@ template <class Again> uint8_t settle(MpJoining* self, Again again) {
 
 } // namespace
 
-MpJoining* mp_joining_construct(MpJoining* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	button_construct(&self->cancel_button);
-	crt::eh_vector_constructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
-	new (self) civ3::MpJoining;
-	self->attempts = 0;
-	return self;
-}
-
 } // namespace civ3::ui
 
-void civ3::MpJoining::destruct() {
-	MpJoining* self = this;
-	new (self) civ3::MpJoining;
-	crt::eh_vector_destructor_iterator(&self->cancel_sprites[0], Sprite::size, 3, &::civ3::engine::sprite_destruct);
-	ui::button_destruct(&self->cancel_button);
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+civ3::MpJoining::MpJoining() { attempts = 0; }
+civ3::MpJoining::~MpJoining() = default;
 
 void civ3::MpJoining::setup() {
 	MpJoining* self = this;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
 	constexpr int32_t width = 400, height = 200;
 	const int32_t top = (civ3::the_scenario().screen_height - height) / 2;
 	const int32_t left = (civ3::the_scenario().screen_width - width) / 2;
@@ -99,7 +83,9 @@ void civ3::MpJoining::setup() {
 	rect->right = left + width;
 	rect->bottom = top + height;
 	self->Form::set_rect(rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
-	civ3::engine::surface_construct(surface);
+	// The pictures' surface, in the frame as the original's.
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	surface->Surface::read_pcx(boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
@@ -120,7 +106,6 @@ void civ3::MpJoining::setup() {
 	self->started = platform::timer::milliseconds();
 	self->connected = 1;
 	self->cancelled = 0;
-	civ3::engine::surface_destruct(surface);
 }
 
 uint8_t civ3::MpJoining::run_listed(const char* player, int32_t game) {
@@ -203,7 +188,7 @@ int32_t civ3::MpJoining::poll() {
 // memory freed where `flags` has 1. The same from its surface's vtable
 // (0x00666b3c, slot 0xc), the object 0x274 before the surface.
 void civ3::MpJoining::delete_instance(uint32_t flags) {
-	destruct();
+	this->~MpJoining();
 	if (flags & 1) crt::operator_delete(this);
 }
 
@@ -214,11 +199,11 @@ void civ3::MpJoining::delete_owned(uint32_t flags) {
 namespace civ3::ui {
 
 int32_t mp_joining_static_initialize() {
-	mp_joining_construct(&::civ3::the_mp_joining());
+	new (&::civ3::the_mp_joining()) MpJoining;
 	return platform::lifetime::on_exit(&civ3::ui::mp_joining_static_destroy);
 }
 
-void mp_joining_static_destroy() { ::civ3::the_mp_joining().destruct(); }
+void mp_joining_static_destroy() { std::destroy_at(&::civ3::the_mp_joining()); }
 
 } // namespace civ3::ui
 

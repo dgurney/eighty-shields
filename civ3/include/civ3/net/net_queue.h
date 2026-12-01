@@ -37,6 +37,8 @@ struct QueueNode {
 struct NetQueue : DataIO {
 	// The DataIO base: 0x00, "NETQ"
 	const DataIO& io() const { return *this; }
+	// (0x00483fb0, net_queue_construct) The DataIO "NETQ" (0x00685248), its
+	// vtable the queue's (0x006672fc), with no nodes and no cursor.
 	NetQueue();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
@@ -64,9 +66,8 @@ struct NetQueue : DataIO {
 	// (0x00484000, net_queue_destruct) The queue's vtable put back, then the
 	// DataIO's end, which puts the base's back. The nodes stay allocated: no
 	// caller clears the queue first (the network object's destructor,
-	// 0x00468210, and the end of its static object, 0x004680f0). Its eax is
-	// the caller's, as the DataIO's end leaves it.
-	void destruct();
+	// 0x00468210, and the end of its static object, 0x004680f0).
+	~NetQueue();
 	// (0x00483fe0, net_queue_delete) The vtable's slot 0, the scalar deleting
 	// destructor: the destructor, then the queue freed where bit 0 of `flags`
 	// is set. Its eax is the queue.
@@ -109,11 +110,6 @@ struct NetQueue : DataIO {
 	// (0x004845b0, net_queue_current) The cursor's message, or none.
 	MessageHead* current();
 };
-
-// (0x00483fb0, net_queue_construct) The DataIO "NETQ" (0x00685248), its
-// vtable the queue's (0x006672fc), with no nodes and no cursor. Its eax is
-// the queue.
-NetQueue* queue_construct(NetQueue* q);
 
 } // namespace civ3::net
 

@@ -15,12 +15,15 @@
 namespace civ3 {
 
 // A historian or a title: its text (a block of operator new, or none) and
-// whether a book has used it (history_book_entry_construct: none, 0).
+// whether a book has used it (none, 0, from its constructor).
 struct HistoryBookEntry {
 	char* text;                  // 0x0
 	uint8_t used;                      // 0x4
 	uint8_t pad0[3];
 	CIV3_FIELDS(text, used)
+
+	HistoryBookEntry();
+	~HistoryBookEntry();
 };
 
 // A civilization's place in a ranking (the pages' qsort array): its player
@@ -33,7 +36,7 @@ struct HistoryRank {
 static_assert(offsetof(HistoryRank, value) == 0x4);
 static_assert(sizeof(HistoryRank) == 0x8);
 
-// The book (constructor history_book_construct, vtables history_book_vtable
+// The book (vtables history_book_vtable
 // and history_book_part_vtable), 0x2990 bytes.
 struct HistoryBook : GamePopup {
 	Vtable class_vtable() const override;
@@ -87,8 +90,8 @@ struct HistoryBook : GamePopup {
 	void rank_techs(char** lines);
 	void rank_happiness(char** lines);
 	void rank_cities(char** lines);
-	// 0x0053e200
-	void destruct();
+	HistoryBook();
+	~HistoryBook();
 };
 
 namespace ui {

@@ -1,7 +1,6 @@
 // The map's and its tiles' classes: each class's identity, its original
 // vtable, and the methods called through it, each the function its vtable's
 // slot holds.
-#include "civ3/game/continents.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/map_generation.h"

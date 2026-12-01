@@ -617,25 +617,16 @@ void civ3::City::add_building_if_done() {
 // food, production, commerce and happiness, and its culture income.
 void civ3::City::add_or_remove_improvement(int32_t b, uint32_t add, uint32_t quiet) {
 	City* city = this;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	Date date_storage{};
-	Date* date = &date_storage;
-	civ3::engine::text_reader_construct(reader);
-	civ3::engine::surface_construct(surface);
-	const auto end = [&] {
-		civ3::engine::surface_destruct(surface);
-		reader->base_destruct();
-	};
+	// A text reader and a surface the original makes in its frame and never
+	// uses; their constructors and destructors still run around the rest.
+	ZeroFilled<TextReader> unused_reader;
+	ZeroFilled<Surface> unused_surface;
 	if (add) {
 		const int32_t part = civ3::scenario::building(b)->spaceship_part;
 		if (part != -1) {
 			civ3::player(city->owner)->spaceship_parts[part] += 1;
 			if (!static_cast<uint8_t>(quiet) && on_screen_player(city) && !civ3::net::is_multiplayer())
 				civ3::game::the_interface().spaceship_changed(false);
-			end();
 			return;
 		}
 		if (civ3::scenario::building(b)->flags & Building::center_of_empire) {
@@ -646,12 +637,13 @@ void civ3::City::add_or_remove_improvement(int32_t b, uint32_t add, uint32_t qui
 		}
 		city->improvements.set(b, true);
 		city->improvements_too.set(b, true);
-		game::date_construct_turn(date, the_game().turn);
-		const int32_t year = date->year ? date->year : 1;
-		city->buildings.entries[b].year = year;
-		city->buildings.entries[b].civ = city->owner;
-		city->buildings.entries[b].culture = 0;
-		date->DataIO::destruct();
+		{
+			// The turn's date, a local of the frame that ends here.
+			ZeroFilled<Date> date(the_game().turn);
+			city->buildings.entries[b].year = date->year ? date->year : 1;
+			city->buildings.entries[b].civ = city->owner;
+			city->buildings.entries[b].culture = 0;
+		}
 		civ3::player(city->owner)->building_counts[b] += 1;
 		const int32_t upkeep = city->upkeep;
 		city->upkeep = city->improvement_maintenance(b) + upkeep;
@@ -781,7 +773,6 @@ void civ3::City::add_or_remove_improvement(int32_t b, uint32_t add, uint32_t qui
 			city->culture_income = sum <= 0 ? 0 : sum;
 		}
 	}
-	end();
 }
 
 // The new citizen's id is a local 0x20 below the entry esp, and

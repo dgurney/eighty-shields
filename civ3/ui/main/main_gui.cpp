@@ -41,7 +41,6 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/game/labels.h"
-#include "civ3/ui/main_gui.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/advisor_spaceship.h"
@@ -101,7 +100,9 @@ CIV3_STRING(str_space_open_paren, " (");
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/palace_view.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"
 #include "civ3/ui/unit_draw.h"
 #include "civ3/ui/victory_status.h"
@@ -1308,14 +1309,6 @@ void civ3::MainGui::open_progress(int32_t steps, UiRect* rect, DrawingFont* font
 	self->progress_open = 1;
 }
 
-// A command button as the interface's constructor makes its 42 (the vector
-// constructor's callback, 0x005587e0): its button alone, its command and
-// text left as they are.
-civ3::CommandButton* civ3::ui::command_button_construct(CommandButton* self) {
-	button_construct(self);
-	// 0x00558c18 returns the saved receiver; the callee leaves ecx at 12.
-	return self;
-}
 namespace {
 
 // A box (left, top, right, bottom) holds (x, y).
@@ -1542,50 +1535,14 @@ void civ3::MainGui::draw_messages() {
 	}
 	surface->Surface::set_clip(clip);
 }
-// (0x005587e0) Its constructor: its form; its advisors', menu's, map's and
-// Civilopedia's buttons, the navigator's eight and the screens' seven; the
-// navigator's map view; the notice window (a popup and a form after it, of
-// the popup's vtables, its 0x2134 cleared); the progress window; its
-// sprites; its two timers; its 42 command buttons; its vtables; and its
-// fields as a game finds them: no unit painted or pictured (-1), no
-// notice (its advisor 6), open, its panel's mode 0, and its art's loaded
-// paths empty.
-civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
-	MainGui* self = gui;
-	civ3::engine::form_construct(gui);
-	for (civ3::Button* b : {&gui->advisors_button, &gui->menu_button, &gui->map_button, &gui->civilopedia_button})
-		civ3::ui::button_construct(b);
-	const auto array = [&](void* at, uint32_t size, int32_t n, auto ctor, auto dtor) {
-		civ3::crt::eh_vector_constructor_iterator(at, size, n, ctor, dtor);
-	};
-	array(&gui->navigator_buttons, civ3::Button::size, 8, &civ3::ui::button_construct, &civ3::ui::button_destruct);
-	array(&gui->screen_buttons, civ3::Button::size, 7, &civ3::ui::button_construct, &civ3::ui::button_destruct);
-	civ3::ui::map_view_construct(&gui->navigator);
-	GamePopup* notice = &gui->notice_window;
-	popup_construct(notice);
-	engine::form_construct(&notice->head);
-	new (notice) civ3::GamePopup;
-	notice->with_advisor = 0;
-	civ3::engine::progress_window_construct(&gui->progress);
-	const auto sprite = [&](civ3::Sprite* at) { civ3::engine::sprite_construct(at); };
-	const auto sprites = [&](Sprite* at, int32_t n) {
-		array(at, civ3::MainGui::sprite_size, n, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	};
-	sprite(&gui->game_end_image);
-	sprite(&gui->player_list_divider);
-	sprite(gui->image(0));
-	for (const uint32_t k : {1u, 4u, 7u}) sprites(gui->image(k), k == 7 ? 0x20 : 3);
-	for (const uint32_t k : {39u, 42u, 45u, 48u, 51u}) sprites(gui->image(k), 3);
-	sprites(gui->image(54), 0xba);
-	for (const uint32_t k : {240u, 241u, 242u}) sprite(gui->image(k));
-	sprites(gui->image(243), 3);
-	sprites(gui->image(246), 3);
-	for (const uint32_t k : {249u, 250u, 251u}) sprite(gui->image(k));
-	civ3::engine::timer_construct(&gui->timer);
-	civ3::engine::timer_construct(&gui->second_timer);
-	array(&gui->command_buttons, sizeof(civ3::CommandButton), 42, &civ3::ui::command_button_construct,
-	      &civ3::ui::command_button_destruct);
-	new (gui) civ3::MainGui;
+// Its members are made by their own constructors, in their order: the
+// four buttons, the navigator's and the screens' (seven, the last its
+// button_ff44), the navigator's map view, the notice window (a popup and a
+// form after it, of the popup's vtables, its 0x2134 cleared), the progress
+// window, its sprites, its two timers and its 42 command buttons (each its
+// button alone, its command and text left as they are).
+civ3::MainGui::MainGui() {
+	MainGui* gui = this;
 	gui->painted_unit = -1;
 	gui->picture_unit = -1;
 	gui->notice_mood = 0;
@@ -1610,7 +1567,6 @@ civ3::MainGui* civ3::ui::main_gui_construct(MainGui* gui) {
 	gui->loaded_player_list_parts[0] = 0;
 	gui->loaded_labels[0] = 0;
 	for (uint32_t k = 0; k < 4; ++k) gui->loaded_buttons[k][0] = 0;
-	return self;
 }
 // (0x005574d0) It started for a game: its fonts (12 points, 16, and three
 // more of 12), its window the screen's size (of the main screen) cleared,
@@ -2055,7 +2011,7 @@ void civ3::MainGui::on_left_released(int32_t, int32_t) {
 // Its deleting destructor (its vtable's slot 0), and its surface part's
 // (0x0066b558's slot 0xc), of the interface the part (at its 0x274) is of.
 void civ3::MainGui::delete_instance(uint32_t flags) {
-	destruct();
+	this->~MainGui();
 	if (flags & 1) civ3::crt::operator_delete(this);
 }
 void civ3::MainGui::delete_owned(uint32_t flags) {

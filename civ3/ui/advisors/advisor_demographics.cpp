@@ -52,7 +52,10 @@ CIV3_STRING(str_demo_win, "DEMO_WIN");
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/paths.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/state.h"
 #include "civ3/game/state.h"
@@ -587,12 +590,10 @@ void civ3::Demographics::show() {
 	// The surface and the text reader, where the original's frame has them;
 	// the calls go below its frame.
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	if (civ3::net::is_multiplayer() &&
 	    the_right_click_menu().Window::shown())
 		civ3::ui::window_dismiss(&the_right_click_menu());
@@ -608,8 +609,7 @@ void civ3::Demographics::show() {
 	}
 	reader->close();
 	void* const block = crt::operator_new(Sprite::size);
-	self->background = block ? civ3::engine::sprite_construct(static_cast<Sprite*>(block))
-	                          : nullptr;
+	self->background = block ? new (block) Sprite : nullptr;
 	self->key_after = 0;
 	civ3::game::play_sound_effect(0x15);
 	surface->Surface::read_pcx(resolve(::source_literals::str_art_demographics.ptr()), nullptr, 0, 0x100, 1);
@@ -624,33 +624,14 @@ void civ3::Demographics::show() {
 		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self->key_after = 0;
 	}
-	reader->base_destruct();
-	civ3::engine::surface_destruct(surface);
 }
 
-namespace civ3::ui {
-
-// Its form and its button (0x1f5c), and its vtables.
-Demographics* demographics_construct(Demographics* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	construct_button(&self->exit);
-	new (static_cast<civ3::Form*>(self)) civ3::Demographics;
-	return self;
-}
-
-} // namespace civ3::ui
-
-void civ3::Demographics::destruct() {
-	Demographics* self = this;
-	new (static_cast<civ3::Form*>(self)) civ3::Demographics;
-	ui::button_destruct(&self->exit);
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+// Its constructor and destructor are its form's and its button's (0x1f5c).
 
 void civ3::Demographics::delete_instance(uint32_t a0) {
 	Demographics* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~Demographics();
 	if (flags & 1) crt::operator_delete(self);
 }
 

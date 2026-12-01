@@ -243,9 +243,8 @@ struct Limit {
 void limits(PlayerSetup* self) {
 	civ3::FixedString<0x104> limit_key_at{};
 	civ3::FixedString<0x104> limit_label_at{};
-	GamePopup entry_storage{};
-	GamePopup* entry = &entry_storage;
-	construct_game_popup(entry);
+	ZeroFilled<GamePopup> entry_storage;
+	GamePopup* entry = entry_storage.get();
 	Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 	int32_t choice = civ3::the_scenario().game_setup.use_time_limit != 0;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
@@ -285,7 +284,6 @@ void limits(PlayerSetup* self) {
 		if (n < limit.least) v = limit.least;
 		else if (n > limit.most) v = limit.most;
 	}
-	entry->GamePopup::destruct();
 }
 
 } // namespace

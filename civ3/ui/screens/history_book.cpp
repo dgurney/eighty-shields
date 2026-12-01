@@ -172,38 +172,30 @@ template <class F> void rank_page(HistoryBook* self, char** lines, F value_of) {
 
 int32_t civ3::HistoryBook::load_art() {
 	HistoryBook* self = this;
-
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::text_reader_construct(reader);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<TextReader> reader_storage;
+	TextReader* reader = reader_storage.get();
 	reader->init(ui::line_size);
 	Scenario* scenario = &civ3::the_scenario();
 	char* const text = scenario->resolve(::source_literals::str_great_books_path.ptr(), true);
-	const auto finish = [&](int32_t result) {
-		reader->base_destruct();
-		civ3::engine::surface_destruct(surface);
-		return result;
-	};
 	if (!crt::same_ignoring_case(text, self->text_path.ptr())) {
 		self->text_path.assign(cstr::view(text));
 		const auto open = [&](const char* key) { return reader->open(text, key) == 0; };
 		const auto historian = [&](uint32_t k) -> auto& { return self->historians[static_cast<int32_t>(k)].text; };
 		const auto title = [&](uint32_t k) -> auto& { return self->titles[static_cast<int32_t>(k)].text; };
-		if (!open(::source_literals::str_historian.ptr())) return finish(3);
+		if (!open(::source_literals::str_historian.ptr())) return 3;
 		for (uint32_t k = 0; k < HistoryBook::historian_count; ++k) ::civ3::ui::take_line(reader, self->historians[k].text, false);
 		if (!open(::source_literals::str_book_title.ptr())) {
 			ui::free_texts(HistoryBook::historian_count, historian);
 			ui::free_texts(HistoryBook::title_count, title);
-			return finish(3);
+			return 3;
 		}
 		for (uint32_t k = 0; k < HistoryBook::title_count; ++k) ::civ3::ui::take_line(reader, self->titles[k].text, false);
 		if (!open(::source_literals::str_history_rank.ptr())) {
 			ui::free_texts(HistoryBook::historian_count, historian);
 			ui::free_texts(HistoryBook::title_count, title);
-			return finish(3);
+			return 3;
 		}
 		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) ::civ3::ui::take_line(reader, self->ranks[k], true);
 		reader->close();
@@ -215,19 +207,15 @@ int32_t civ3::HistoryBook::load_art() {
 		self->picture.from_surface(surface, ui::picture_x, ui::picture_y, ui::picture_width, ui::picture_height, 1, 1);
 		surface->Surface::release_surface();
 	}
-	return finish(0);
+	return 0;
 }
 
 int32_t civ3::HistoryBook::years() {
 	HistoryBook* self = this;
-	Date now_storage;
-	Date* now = &now_storage;
-	const int32_t turn = the_game().turn;
-	now->set_turn(turn);
+	ZeroFilled<Date> now_storage(the_game().turn);
+	Date* now = now_storage.get();
 	const int32_t year = now->year ? int32_t{now->year} : 1;
-	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(self->year));
-	static_cast<civ3::DataIO*>(now)->DataIO::destruct();
-	return years;
+	return static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(self->year));
 }
 
 void civ3::HistoryBook::turn(int32_t era) {
@@ -238,13 +226,10 @@ void civ3::HistoryBook::turn(int32_t era) {
 
 void civ3::HistoryBook::start() {
 	HistoryBook* self = this;
-	Date date_storage;
-	Date* date = &date_storage;
-	const int32_t turn = the_game().turn;
-	date->set_turn(turn);
+	ZeroFilled<Date> date_storage(the_game().turn);
+	Date* date = date_storage.get();
 	self->year = date->year ? int32_t{date->year} : 1;
 	self->started |= 1;
-	date->DataIO::destruct();
 }
 
 int32_t civ3::HistoryBook::show() {
@@ -284,11 +269,9 @@ int32_t civ3::HistoryBook::show() {
 	popup->title_indent = self->picture.width;
 	popup->show(0, 0);
 	self->free_lines(lines);
-	Date date_storage;
-	Date* date = &date_storage;
-	civ3::game::date_construct_turn(date, static_cast<uint32_t>(the_game().turn));
+	ZeroFilled<Date> date_storage(the_game().turn);
+	Date* date = date_storage.get();
 	self->year = date->year ? int32_t{date->year} : 1;
-	date->DataIO::destruct();
 	return 0;
 }
 

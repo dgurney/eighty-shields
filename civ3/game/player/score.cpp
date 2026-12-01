@@ -230,12 +230,10 @@ void civ3::History::rank_cities() {
 // scenario's alliances unchecked.
 void civ3::History::add_turn() {
 	History* h = this;
-	Date now_storage;
+	Date now_storage(the_game().turn);
 	Date* now = &now_storage;
 	int32_t counts_storage[5]{};
 	const auto counts = counts_storage;
-	const int32_t turn = the_game().turn;
-	now->set_turn(turn);
 	for (uint32_t k = 0; k < 5; ++k) counts[k] = 0;
 	int32_t count = 0;
 	const bool alliances = alliance_victories();
@@ -252,34 +250,31 @@ void civ3::History::add_turn() {
 		++count;
 	}
 	h->turn_count += 1;
-	HistoryTurn* block = static_cast<HistoryTurn*>(crt::operator_new(sizeof(HistoryTurn)));
+	void* const block = crt::operator_new(sizeof(HistoryTurn));
 	HistoryTurn* added = nullptr;
 	if (block) {
 		const int32_t year = now->year;
-		added = history::construct_turn(static_cast<HistoryTurn*>(block), the_game().turn, year ? year : 1, count);
+		added = new (block) HistoryTurn(the_game().turn, year ? year : 1, count);
 	}
 	if (!h->first) h->first = added;
 	else h->last->next = added;
 	h->last = added;
-	static_cast<civ3::DataIO*>(now)->DataIO::destruct();
 }
-
-namespace civ3::history {
 
 // An entry per player in the game but the barbarians; where the victories go
 // to alliances, an alliance's first player's entry takes its later members'
 // sums but for their index. The alliances' entries are a frame's locals,
 // indexed by the scenario's alliances unchecked.
-HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t count) {
+civ3::HistoryTurn::HistoryTurn(int32_t of_turn, int32_t of_year, int32_t player_count) {
+	HistoryTurn* t = this;
 	constexpr uint32_t depth = 0x28;
 	int32_t entries_storage[5]{};
 	const auto entries = entries_storage;
-	const uint32_t size = static_cast<uint32_t>(count) * 4;
-	new (t) civ3::HistoryTurn;
+	const uint32_t size = static_cast<uint32_t>(player_count) * 4;
 	t->next = 0;
-	t->count = count;
-	t->turn = turn;
-	t->year = year;
+	t->count = player_count;
+	t->turn = of_turn;
+	t->year = of_year;
 	t->players = static_cast<int32_t*>(crt::operator_new(size));
 	t->power = static_cast<int32_t*>(crt::operator_new(size));
 	t->scores = static_cast<int32_t*>(crt::operator_new(size));
@@ -313,8 +308,5 @@ HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t 
 		if (the_game().flags & point_games) t->victory_points[n] = p->victory_points[0];
 		++n;
 	}
-	return t;
 }
-
-} // namespace civ3::history
 

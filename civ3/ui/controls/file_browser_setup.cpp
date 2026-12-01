@@ -62,7 +62,7 @@ CIV3_GLOBAL(icons_destructed, file_browser_icons_destructed, uint8_t);
 const Icon folder_icon{file_browser_folder_icon, 1}, file_icon{file_browser_file_icon, 2},
 	up_icon{file_browser_up_icon, 4};
 
-Sprite* construct_icon(const Icon& icon) { return civ3::engine::sprite_construct(&icon.sprite()); }
+Sprite* construct_icon(const Icon& icon) { return new (&icon.sprite()) civ3::Sprite; }
 
 uint32_t destroy_icon(const Icon& icon) {
 	auto& guard = icons_destructed();
@@ -90,20 +90,15 @@ void clear_strings(FileBrowser* self) {
 
 } // namespace
 
-FileBrowser* file_browser_construct(FileBrowser* self) {
-	new (self) FileBrowser;
-	civ3::engine::sprite_construct(&self->sprite);
-	button_construct(&self->ok_button);
-	button_construct(&self->cancel_button);
-	civ3::ui::text_field_construct(&self->field);
-	civ3::ui::list_box_construct(&self->list, 1);
-	clear_strings(self);
-	self->window = 0;
-	self->list_window = 0;
-	return self;
-}
-
 } // namespace civ3::ui
+
+// Its sprite, its buttons, its text field and its list, then no strings,
+// window or list window.
+civ3::FileBrowser::FileBrowser() {
+	ui::clear_strings(this);
+	window = 0;
+	list_window = 0;
+}
 
 void civ3::FileBrowser::close() {
 	FileBrowser* self = this;
@@ -121,9 +116,8 @@ namespace civ3::ui {
 int32_t file_browser_load_icons() {
 	// The scratch surface jackal.pcx is read into, where the original's
 	// frame has it; the calls go below it.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const uint32_t error = surface->Surface::read_pcx(::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 10, 0xec, 0);
 	uint32_t result = 0;
 	if (error) {
@@ -139,7 +133,6 @@ int32_t file_browser_load_icons() {
 			x += 17;
 		}
 	}
-	civ3::engine::surface_destruct(surface);
 	return static_cast<int32_t>(result);
 }
 
@@ -289,22 +282,16 @@ uint32_t civ3::FileBrowser::open(uint32_t, Window* owner, FileBrowserSettings* s
 	FileBrowser* self = this;
 	// The scratch surface the original constructs (and nothing uses), where
 	// its frame has it; the calls go below it.
-	Surface surface_storage{};
-	civ3::Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
-	const auto done = [&](uint32_t result) {
-		civ3::engine::surface_destruct(surface);
-		return result;
-	};
+	ZeroFilled<Surface> surface_storage;
 	Window* parent = owner;
 	FileBrowserSettings* layout = settings;
-	if (!layout || !parent) return done(0x10);
+	if (!layout || !parent) return 0x10;
 	self->close();
 	civ3::copy_forward(civ3::raw_bytes(&the_file_browser_settings()), civ3::raw_bytes(settings), sizeof(FileBrowserSettings));
 	self->window = parent;
 	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	if (flags & FileBrowser::own_icons) {
-		if (const auto error = static_cast<uint32_t>(ui::file_browser_load_icons())) return done(error);
+		if (const auto error = static_cast<uint32_t>(ui::file_browser_load_icons())) return error;
 	}
 	self->flags = flags;
 	civ3::copy_forward(civ3::raw_bytes(&self->field_rect), civ3::raw_bytes(&settings->field), sizeof(UiRect));
@@ -326,20 +313,20 @@ uint32_t civ3::FileBrowser::open(uint32_t, Window* owner, FileBrowserSettings* s
 		for (uint32_t k = 0; k < 3; ++k)
 			button->images[k] = civ3::ui::popup_button_images()[static_cast<int32_t>(first / 3)][k];
 	};
-	if (const uint32_t error = button(&self->ok_button, -1, &settings->ok)) return done(error);
+	if (const uint32_t error = button(&self->ok_button, -1, &settings->ok)) return error;
 	images(&self->ok_button, 0);
 	const uint32_t error = button(&self->cancel_button, -2, &settings->cancel);
 	images(&self->cancel_button, 3);
-	if (error) return done(error);
+	if (error) return error;
 	self->list.clear();
 	if (const uint32_t e = ui::list_part_set_bounds_rect(self->list.base(), &self->list_rect, 0))
-		return done(e);
+		return e;
 	// The rows' text starts one and a half file icons in.
 	self->list.base()->text_indent = civ3::file_browser_file_icon().width * 3 / 2;
 	self->list.row_draw = &ui::file_browser_row_icon;
 	// The original makes a hidden LISTBOX window here, which it only keeps
 	// (list_window) and destroys on closing; it fails only where that window
 	// cannot be made.
-	return done(0);
+	return 0;
 }
 

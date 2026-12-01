@@ -151,9 +151,11 @@ int32_t civ3::PalaceView::load() {
 	UiRect rect_storage{};
 	// Its locals that the original passes on: the surface each picture is
 	// read into, the name buffer of the pictures' paths and the text's
-	// sections, and the window's rectangle.
-	Surface pictures_storage{};
-	Surface* pictures = &pictures_storage;
+	// sections, and the window's rectangle. The surface is made here, before
+	// the helpers that use it; the original makes it just after them, which
+	// only defines them.
+	ZeroFilled<Surface> pictures_storage;
+	Surface* pictures = pictures_storage.get();
 	UiRect* rect = &rect_storage;
 	Scenario* scenario = &civ3::the_scenario();
 	const auto resolve = [&](const char* path) {
@@ -189,12 +191,9 @@ int32_t civ3::PalaceView::load() {
 		name.assign(ui::art_folder);
 		name.append(cstr::view(field));
 	};
-	const auto failed = [&] {
-		civ3::engine::surface_destruct(pictures);
-		return 1;
-	};
+	// A failed load's result.
+	constexpr int32_t failed = 1;
 
-	civ3::engine::surface_construct(pictures);
 	self->loaded = 0;
 	const int32_t sw = ui::screen_w(), sh = ui::screen_h();
 	self->surface.Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 8, 1, 0, 0);
@@ -203,7 +202,7 @@ int32_t civ3::PalaceView::load() {
 	rect->top = 0;
 	rect->right = ui::screen_w();
 	rect->bottom = ui::screen_h();
-	if (self->Form::set_rect(rect, nullptr, 0, nullptr, nullptr, nullptr)) return failed();
+	if (self->Form::set_rect(rect, nullptr, 0, nullptr, nullptr, nullptr)) return failed;
 	set_name(ui::art_folder, "bkgr.pcx");
 	// The background's read is not checked.
 	read_picture(&self->picture, false);
@@ -211,60 +210,53 @@ int32_t civ3::PalaceView::load() {
 	self->most_parts = 0;
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
 		set_name("PVFNAME_", ui::style_names[k]);
-		if (!open(name.ptr())) return failed();
+		if (!open(name.ptr())) return failed;
 		civ3::engine::text_read_line();
 		int32_t count = static_cast<int32_t>(civ3::engine::text_read_number());
 		if (count > ui::parts_most) count = ui::parts_most;
 		if (self->most_parts < count) self->most_parts = count;
-		void* const block = crt::operator_new(static_cast<uint32_t>(count) * PalaceView::sprite_size + SpriteArray::header_size);
-		Sprite* sprites = nullptr;
-		if (block) {
-			// new[]'s block: the count in the dword before the sprites.
-			(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-			sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-			crt::eh_vector_constructor_iterator(sprites, PalaceView::sprite_size, count, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-		}
-		self->style_sprites[k] = sprites;
+		// new[]'s array: the count in the dword before the sprites.
+		self->style_sprites[k] = crt::new_array<Sprite>(count);
 		self->part_counts[k] = count;
 		self->part_needs[k] = static_cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
 		for (int32_t i = 0; i < count; ++i) {
 			read_path();
-			if (!read_picture(&self->style_sprites[k][i], true)) return failed();
+			if (!read_picture(&self->style_sprites[k][i], true)) return failed;
 		}
 		set_name("PVRULES_", ui::style_names[k]);
-		if (!open(name.ptr())) return failed();
+		if (!open(name.ptr())) return failed;
 		for (int32_t i = 0; i < count; ++i) {
 			const auto needs = [&]() -> auto& { return self->part_needs[k][i]; };
 			needs() = 0;
 			civ3::engine::text_read_line();
 			char* const field = civ3::engine::text_read_field();
 			const std::string_view digits = cstr::view(field);
-			if (static_cast<int32_t>(digits.size()) != count) return failed();
+			if (static_cast<int32_t>(digits.size()) != count) return failed;
 			for (int32_t j = 0; j < count; ++j) {
 				const uint8_t digit = static_cast<uint8_t>(digits[static_cast<uint32_t>(j)]);
-				if (digit != '0' && digit != '1') return failed();
+				if (digit != '0' && digit != '1') return failed;
 				if (digit == '1') needs() |= 1u << (static_cast<uint32_t>(j) & 31);
 			}
 		}
 		set_name("PVICONS_", ui::style_names[k]);
-		if (!open(name.ptr())) return failed();
+		if (!open(name.ptr())) return failed;
 		for (uint32_t j = 0; j < ui::pictures_per_style; ++j) {
 			read_path();
-			if (!read_picture(&self->style_pictures[static_cast<int32_t>(ui::pictures_per_style * k + j)], true)) return failed();
+			if (!read_picture(&self->style_pictures[static_cast<int32_t>(ui::pictures_per_style * k + j)], true)) return failed;
 		}
 	}
 	self->places = static_cast<PalacePlace*>(crt::operator_new(static_cast<uint32_t>(self->most_parts) << 3));
-	if (!open(::source_literals::str_pv_sprite_xlocs.ptr()) || !self->places) return failed();
+	if (!open(::source_literals::str_pv_sprite_xlocs.ptr()) || !self->places) return failed;
 	for (int32_t i = 0; i < self->most_parts; ++i) {
 		civ3::engine::text_read_line();
 		ui::place(self, i)->x = static_cast<int32_t>(civ3::engine::text_read_number());
-		if (ui::place(self, i)->x < 0) return failed();
+		if (ui::place(self, i)->x < 0) return failed;
 	}
-	if (!open(::source_literals::str_pv_sprite_ylocs.ptr())) return failed();
+	if (!open(::source_literals::str_pv_sprite_ylocs.ptr())) return failed;
 	for (int32_t i = 0; i < self->most_parts; ++i) {
 		civ3::engine::text_read_line();
 		ui::place(self, i)->y = static_cast<int32_t>(civ3::engine::text_read_number());
-		if (ui::place(self, i)->y < 0) return failed();
+		if (ui::place(self, i)->y < 0) return failed;
 	}
 	self->loaded = 1;
 	pictures->Surface::release_surface();
@@ -275,7 +267,6 @@ int32_t civ3::PalaceView::load() {
 	const auto box = [&](uint32_t k) { return int32_t{self->close_box[static_cast<int32_t>(k)]}; };
 	self->close_button.create_button(nullptr, PalaceView::close_id, box(0), box(1), box(2) - box(0), box(3) - box(1), self, 0);
 	for (uint32_t k = 0; k < 3; ++k) self->close_button.images[k] = &art_assets::exit_x_sprites()[k];
-	civ3::engine::surface_destruct(pictures);
 	return 0;
 }
 
@@ -362,14 +353,12 @@ void civ3::PalaceView::paint() {
 	Player* viewer = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	if (viewer->flags & ui::instructions_shown) return;
 	if (!ui::palace_of(self)->levels_to_build) return;
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	net::set_base_script_text(popup, ::source_literals::str_palace_instructions.ptr());
 	static_cast<civ3::Popup*>(popup)->show(0, 0);
 	Player* again = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	again->flags = again->flags | ui::instructions_shown;
-	popup->GamePopup::destruct();
 }
 
 void civ3::PalaceView::hover_at(int32_t x, int32_t y) {
@@ -480,47 +469,30 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 
 } // namespace civ3::ui
 
-// The view's constructor (0x0057b2c0): its form, its close button, its five
-// styles' buttons and fifteen pictures (the iterators' arrays), its picture
-// and its surface of the parts to choose; then its vtables.
-civ3::PalaceView* civ3::ui::palace_view_construct(civ3::PalaceView* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	civ3::ui::button_construct(&self->close_button);
-	civ3::crt::eh_vector_constructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, &civ3::ui::button_construct, &civ3::ui::button_destruct);
-	civ3::crt::eh_vector_constructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, &civ3::engine::sprite_construct, &civ3::engine::sprite_destruct);
-	civ3::engine::sprite_construct(&self->picture);
-	civ3::engine::surface_construct(&self->surface);
-	new (self) civ3::PalaceView;
-	return self;
-}
-// Its destructor (0x0057b3a0): its vtables, each style's sprites (their
-// new[]'s array's vector deleting destructor) and places to build first, the
-// places, then its members' destructors, the last first, the close button's
-// inlined.
-uint32_t civ3::PalaceView::destruct() {
+// The view's constructor (0x0057b2c0) is its form's and its members': its
+// close button, its five styles' buttons and fifteen pictures, its picture
+// and its surface of the parts to choose.
+civ3::PalaceView::PalaceView() = default;
+// Its destructor (0x0057b3a0): each style's sprites (their new[]'s array's
+// vector deleting destructor) and places to build first, the places, then
+// its members' destructors, the last first, the close button's inlined.
+civ3::PalaceView::~PalaceView() {
 	PalaceView* self = this;
-	new (self) civ3::PalaceView;
 	for (uint32_t k = 0; k < civ3::PalaceView::styles; ++k) {
 		if (civ3::Sprite* sprites = self->style_sprites[k]) sprites->delete_with(3);
 		if (uint32_t* const needs = self->part_needs[k]) civ3::crt::operator_delete(needs);
 	}
 	if (civ3::PalacePlace* places = self->places) civ3::crt::operator_delete(places);
-	civ3::engine::surface_destruct(&self->surface);
-	self->picture.release();
-	civ3::crt::eh_vector_destructor_iterator(&self->style_pictures[0], civ3::Sprite::size, int32_t{3 * civ3::PalaceView::styles}, &civ3::engine::sprite_destruct);
-	civ3::crt::eh_vector_destructor_iterator(&self->style_buttons[0], civ3::Button::size, int32_t{civ3::PalaceView::styles}, &civ3::ui::button_destruct);
-	civ3::ui::button_destruct(&self->close_button);
-	return static_cast<civ3::Form*>(self)->Form::destruct();
 }
 // The global view's destroyer at exit (0x0057b2b0), which
 // palace_view_initialize registers.
-uint32_t civ3::ui::palace_view_destroy() { return civ3::the_palace_view().destruct(); }
+void civ3::ui::palace_view_destroy() { std::destroy_at(&civ3::the_palace_view()); }
 // Its scalar deleting destructor, slot 0 of its vtable, and the same from its
 // surface's (slot 0xc), which `this` 0x274 into the form is.
 void civ3::PalaceView::delete_instance(uint32_t a0) {
 	PalaceView* self = this;
 	uint32_t flags = a0;
-	destruct();
+	self->~PalaceView();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 void civ3::PalaceView::delete_owned(uint32_t a0) {

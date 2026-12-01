@@ -97,8 +97,6 @@ void civ3::MainScreen::new_government_available(int32_t t) {
 // its vtable's slot, read from the vtable the original stores.
 void civ3::MainScreen::confirm_revolution() {
 	MainScreen* screen = this;
-	GamePopup popup_local_storage{};
-	GamePopup* popup_local = &popup_local_storage;
 	const auto who = [&] { return screen->screen_player; };
 	Popup* popup{civ3::ui::get_popup_form()};
 	Scenario* scenario = &the_scenario();
@@ -120,7 +118,8 @@ void civ3::MainScreen::confirm_revolution() {
 		popup->show(0, 0);
 		return;
 	}
-	civ3::ui::construct_game_popup(popup_local);
+	ZeroFilled<GamePopup> popup_local_storage;
+	GamePopup* popup_local = popup_local_storage.get();
 	net::set_base_script_text(popup_local, ::source_literals::str_confirm_revolution.ptr());
 	if (static_cast<uint32_t>(popup_local->show(0, 0)) == 0) {
 		if (civ3::net::is_multiplayer())
@@ -128,6 +127,5 @@ void civ3::MainScreen::confirm_revolution() {
 		else
 			player(who())->start_revolution();
 	}
-	popup_local->GamePopup::destruct();
 }
 

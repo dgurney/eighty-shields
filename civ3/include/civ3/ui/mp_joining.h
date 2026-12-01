@@ -61,9 +61,14 @@ struct MpJoining : Form {
 	// after a cancel too. Whether it connected.
 	uint8_t connect_direct(const char* name, const char* address);
 
+	// The constructor (0x0047ab10): its form's, its button's and its
+	// sprites', its vtables and no join tried. The static constructor
+	// (0x0047aae0) constructs the global with it and gives atexit its
+	// destructor (0x0047ab00).
+	MpJoining();
 	// The destructor (0x0047abb0): its vtables, its sprites', its button's
 	// (inlined: its vtables, its members' and its base's) and its form's.
-	void destruct();
+	~MpJoining();
 	// The set-up (0x0047ac50): its window, centred on the screen over the main
 	// screen; the cancel button's images from the Civilopedia's description
 	// box, the button "Cancel" below the text; the clock started, connected
@@ -91,12 +96,6 @@ struct MpJoining : Form {
 };
 
 namespace ui {
-
-// The constructor (0x0047ab10): its form's, its button's and its sprites',
-// its vtables and no join tried. Its `this`. The static constructor
-// (0x0047aae0) constructs the global with it and gives atexit its
-// destructor (0x0047ab00).
-MpJoining* mp_joining_construct(MpJoining* self);
 
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,

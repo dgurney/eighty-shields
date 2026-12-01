@@ -161,10 +161,9 @@ uint32_t civ3::Animation::load_sounds() {
 	uint32_t set = 0;
 	for (uint32_t kind = 0; kind < 19; ++kind) {
 		if (!animation->art()->sound_paths[kind]) continue;
-		void* const block = crt::operator_new(sizeof(SoundProxy));
-		SoundProxy* sound = static_cast<SoundProxy*>(block);
-		if (sound) sound = engine::sound_amb_construct(sound);
-		if (static_cast<civ3::SoundAmb*>(sound)->open_amb_file(reinterpret_cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
+		void* const block = crt::operator_new(sizeof(SoundAmb));
+		SoundAmb* sound = block ? new (block) SoundAmb : nullptr;
+		if (sound->open_amb_file(reinterpret_cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
 			sound->delete_sound(1);
 			continue;
 		}
@@ -222,8 +221,8 @@ void civ3::Animation::sounds_release() {
 // its kind (its info's 0x13c, its 0x78) given the player's colour scheme's
 // first 0x40 entries (made first where it has none, its slot 0), through a
 // buffer of RGB entries of the frame; returns that palette. A scheme's
-// palette always has its jgl palette, which palette_construct (0x005fbfa0)
-// gives it, so the buffer is always filled before it is used.
+// palette always has its jgl palette, which the palette's constructor
+// (0x005fbfa0) gives it, so the buffer is always filled before it is used.
 
 civ3::Palette* civ3::Animation::player_palette(int32_t player_id) {
 	Animation* animation = this;

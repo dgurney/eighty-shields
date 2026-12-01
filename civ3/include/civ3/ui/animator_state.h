@@ -8,6 +8,8 @@ namespace civ3 {
 struct PointerVector {
 	void **first, **last, **end;
 	CIV3_FIELDS(first, last, end)
+	PointerVector();
+	~PointerVector();
 	uint32_t size() const { return first ? static_cast<uint32_t>(last - first) : 0; }
 	void append(void* item);
 };
@@ -39,7 +41,7 @@ struct Animator {
 	int32_t views[8];                  // 0x191c, center tile view origins (including wrapped copies)
 	// Constructed where the original constructs it, not with its owner:
 	// its class's constructor draws from the game's random numbers.
-	detail::Unconstructed<Animation> marker; // 0x193c, animated tile marker (goto target / cursor)
+	Animation marker;                  // 0x193c, animated tile marker (goto target / cursor)
 	int32_t dirty[4];                  // 0x1ac4
 	int32_t scroll_x;                  // 0x1ad4
 	int32_t scroll_y;                  // 0x1ad8
@@ -88,14 +90,16 @@ struct Animator {
 	// its frequency.
 	void init();
 	// 0x004ef740: remove a unit from timers and battle_units.
-	void forget_unit(Unit* u);
+	void forget_unit(UnitBase* u);
 	// 0x004f08f0
 	void draw_units(int32_t* changed, uint8_t x_wrap, uint8_t y_wrap);
 	// 0x004ef410: rebuild the list of visible animated units.
 	void collect_units();
 	// 0x004efb70: populate v with city, tile-effect, and battle animations to step.
 	void queue_animations(PointerVector* v);
-	void destruct();
+
+	Animator();
+	~Animator();
 };
 
 } // namespace civ3

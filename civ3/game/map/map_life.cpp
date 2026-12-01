@@ -29,22 +29,13 @@ using civ3::IdList;
 using civ3::Map;
 using civ3::MapBuilding;
 
-void free_resource_counts(Map* self) {
+void free_resource_counts(civ3::MapBase* self) {
 	if (!self->resource_counts) return;
 	civ3::crt::operator_delete(static_cast<void*>(self->resource_counts));
 	self->resource_counts = 0;
 }
 
 } // namespace
-
-void civ3::Map::destruct() {
-	Map* self = this;
-	// Inlines renderer teardown after freeing resource sprites (0x005dc3cf).
-	civ3::game::the_interface().free_map_renderer(self);
-	self->landmasses.destruct();
-	static_cast<WorldRecord*>(self)->DataIO::destruct();
-	self->base_destruct();
-}
 
 void civ3::Map::free_all() {
 	Map* self = this;
@@ -54,29 +45,18 @@ void civ3::Map::free_all() {
 }
 
 // The base's destructor: from here the map is its base, whose methods its
-// calls reach.
-void civ3::Map::base_destruct() {
-	Map* self = this;
+// calls reach. The map's own (0x005dc3cf) has nothing of its own: its
+// renderer's end (its resource sprites freed, then its sprites and surface),
+// its landmasses' list's, and its DataIO's come as its members' and bases'.
+civ3::MapBase::~MapBase() {
+	MapBase* self = this;
 	free_resource_counts(self);
 	self->MapBase::free_tiles();
 }
 
-Map* civ3::Map::base_scalar_deleting_destructor(uint32_t flags) {
-	Map* self = this;
-	self->base_destruct();
-	if (flags & 1) crt::operator_delete(self);
-	return self;
-}
-
-void civ3::Map::base_free() {
-	Map* self = this;
-	free_resource_counts(self);
-	self->free_tiles();
-}
-
 Map* civ3::Map::scalar_deleting_destructor(uint32_t flags) {
 	Map* self = this;
-	self->destruct();
+	self->~Map();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
@@ -86,25 +66,11 @@ civ3::DataIO* civ3::WorldRecord::delete_this(uint32_t flags) {
 	return static_cast<Map*>(static_cast<WorldRecord*>(io))->scalar_deleting_destructor(flags);
 }
 
-void civ3::LandmassList::destruct() {
-	LandmassList* self = this;
-	if (!self->slots) return;
-	self->free_head = -1;
-	self->free_count = 0;
-	self->last = -1;
-	for (int32_t i = 0; i < self->capacity; ++i) {
-		IdSlot* slot = &self->slots[i];
-		slot->next_free = -1;
-		if (IdItem* item = slot->item) static_cast<IdItem*>(item)->delete_with(1);
-		slot->item = 0;
-	}
-	crt::operator_delete(static_cast<void*>(self->slots));
-	self->slots = 0;
-}
+civ3::LandmassList::~LandmassList() { delete_items(); }
 
 void civ3::LandmassList::delete_with(uint32_t flags) {
 	LandmassList* self = this;
-	self->destruct();
+	self->~LandmassList();
 	if (flags & 1) crt::operator_delete(self);
 }
 

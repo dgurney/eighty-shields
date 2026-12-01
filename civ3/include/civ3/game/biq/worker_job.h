@@ -9,6 +9,8 @@
 namespace civ3::biq {
 
 struct WorkerJob {
+	// No names, one turn, nothing required.
+	WorkerJob();
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	FixedString<32> name;              // 0x04
 	FixedString<32> civilopedia_entry; // 0x24
@@ -44,7 +46,6 @@ static_assert(sizeof(WorkerJob) == 0x74);
 
 namespace worker_job {
 
-WorkerJob* construct(WorkerJob* r);
 
 } // namespace worker_job
 

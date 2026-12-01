@@ -370,7 +370,7 @@ void civ3::AerialView::draw_roads() {
 	// row's below runs on past the grid, into the view's fields after it
 	// and beyond it, as the original's does).
 	const auto road = [&](int32_t i) -> int32_t {
-		constexpr int32_t count = std::size(AerialView{}.roads);
+		constexpr int32_t count = std::extent_v<decltype(AerialView::roads)>;
 		if (i < count) return self->roads[i];
 		// Below the last row the neighbour test compares the next
 		// 18 words with one. Addresses of allocated objects and vtables

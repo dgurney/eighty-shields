@@ -50,6 +50,13 @@ static_assert(sizeof(SaveHeader) == 0x1e);
 // "save<N>.tmp", once one of them has made it, and empty before. Its
 // destructor deletes the file. Nothing reads past the name's NUL.
 struct TempFile {
+	// Its 0x400 bytes zeroed (0x005f7800).
+	TempFile();
+	// The file deleted, if it has a name and is there.
+	~TempFile();
+	TempFile(const TempFile&) = delete;
+	TempFile& operator=(const TempFile&) = delete;
+
 	FixedString<0x400> name;           // 0x000
 	CIV3_FIELDS(name)
 
@@ -67,7 +74,6 @@ struct TempFile {
 	// temporary file without one; `path` itself where it cannot be exploded, as
 	// a file the game wrote uncompressed cannot.
 	const char* decompress_file(const char* path, const char* out);
-	void destruct();
 };
 static_assert(sizeof(TempFile) == 0x400);
 
@@ -91,10 +97,6 @@ namespace save {
 // with (the bytes counted, only where there are some).
 uint32_t dcl_read_file(uint8_t* buffer, const uint32_t* size, dcl::Param* param);
 uint32_t dcl_write_file(const uint8_t* buffer, const uint32_t* size, dcl::Param* param);
-
-// The temporary file made, its bytes zeroed; and deleted, if it has a name
-// and is there.
-TempFile* temp_file_construct(TempFile* temp);
 
 // The bytes a saved game of the game's state takes at most: the header's,
 // each object's records' (DataIO's record_size, vtable slot 4) and 0x100.

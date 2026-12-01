@@ -18,9 +18,7 @@
 
 namespace jgl::graphsy {
 Graphsy* get_object();
-Graphsy* construct(Graphsy* self);
 void* clear_copy_data(void* self);
-void destruct(Graphsy* self);
 uint32_t unimplemented_4(void*, uint32_t, uint32_t, uint32_t, uint32_t);
 void ignored_1(void*, uint32_t);
 uint32_t is_rgb565(void*);
@@ -87,17 +85,18 @@ jgl::Graphsy* jgl::open_graphics() {
 }
 
 jgl::Graphsy* jgl::graphsy::get_object() {
-	Graphsy* memory = static_cast<Graphsy*>(jgl::crt::operator_new(sizeof(Graphsy)));
-	Graphsy* object = memory ? construct(memory) : memory;
+	void* const memory = jgl::crt::operator_new(sizeof(Graphsy));
+	Graphsy* object = memory ? new (memory) Graphsy : nullptr;
 	owned_graphsy() = object;
 	graphsy_object() = object;
 	return object;
 }
 
 // The constructor (0x1003b2e0): no window and no screen yet, and no
-// copy-data callback. +0x13c it leaves.
-jgl::Graphsy* jgl::graphsy::construct(Graphsy* self) {
-	new (self) GraphsyBase;
+// copy-data callback. +0x13c it leaves. The library object's own part of
+// it is its vtable alone.
+jgl::GraphsyBase::GraphsyBase() {
+	GraphsyBase* self = this;
 	jgl::graphsy::clear_copy_data(&self->desktop_mode);
 	// The original's debug heap fills both DEVMODEAs with 0xcd (0x1004e1c0),
 	// whose dmSize declares no DEVMODEA's size until EnumDisplaySettingsA
@@ -111,8 +110,6 @@ jgl::Graphsy* jgl::graphsy::construct(Graphsy* self) {
 	self->instance = 0;
 	self->window = 0;
 	self->screen = nullptr;
-	new (self) Graphsy;
-	return self;
 }
 
 // The constructor of its member at +0x04 (0x1003c720): the window's
@@ -122,13 +119,11 @@ void* jgl::graphsy::clear_copy_data(void* self) {
 	return self;
 }
 
-// The destructor (0x1003b380) and slot 0x00, which frees it for bit 0 of
-// `flags` (0x1003b360).
-void jgl::graphsy::destruct(Graphsy*) {}
-
+// The destructor (0x1003b380), which only puts the vtables back, and slot
+// 0x00, which frees it for bit 0 of `flags` (0x1003b360).
 jgl::Graphsy* jgl::Graphsy::do_delete_object(uint32_t flags) {
 	Graphsy* self = this;
-	jgl::graphsy::destruct(self);
+	self->~Graphsy();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }
@@ -349,23 +344,23 @@ uint32_t jgl::Graphsy::restore_mode() {
 // new font, palette, surface or sprite of `holder`, or null where the heap
 // has no room. The surface's and the sprite's second argument nothing reads.
 jgl::Font* jgl::Graphsy::new_font(FontHolder* holder) {
-	Font* memory = static_cast<Font*>(jgl::crt::operator_new(sizeof(Font)));
-	return memory ? jgl::font::construct(memory, holder) : memory;
+	void* const memory = jgl::crt::operator_new(sizeof(Font));
+	return memory ? new (memory) Font(holder) : nullptr;
 }
 
 jgl::Palette* jgl::Graphsy::new_palette(PaletteHolder* holder) {
-	Palette* memory = static_cast<Palette*>(jgl::crt::operator_new(sizeof(Palette)));
-	return memory ? jgl::palette::construct(memory, holder) : memory;
+	void* const memory = jgl::crt::operator_new(sizeof(Palette));
+	return memory ? new (memory) Palette(holder) : nullptr;
 }
 
 jgl::Surface* jgl::Graphsy::new_surface(EngineSurface* holder, uint32_t) {
-	Surface* memory = static_cast<Surface*>(jgl::crt::operator_new(sizeof(Surface)));
-	return memory ? jgl::surface::construct(memory, holder) : memory;
+	void* const memory = jgl::crt::operator_new(sizeof(Surface));
+	return memory ? new (memory) Surface(holder) : nullptr;
 }
 
 jgl::Sprite* jgl::Graphsy::new_sprite(struct Sprite** holder, uint32_t) {
-	Sprite* memory = static_cast<Sprite*>(jgl::crt::operator_new(sizeof(Sprite)));
-	return memory ? jgl::sprite::construct(memory, holder) : memory;
+	void* const memory = jgl::crt::operator_new(sizeof(Sprite));
+	return memory ? new (memory) Sprite(holder) : nullptr;
 }
 
 // Slots 0x88..0x94 (0x1003c0c0): delete a JGL graphics object via slot 0x00.

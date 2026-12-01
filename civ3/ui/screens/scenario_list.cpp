@@ -198,8 +198,8 @@ bool civ3::ScenarioScreen::find_scenario(const char* name) {
 	const uint8_t made = conquests_list_made();
 	if (!(made & 1)) {
 		conquests_list_made() = made | 1;
-		civ3::ui::name_list_construct(list);
-		platform::lifetime::on_exit(&ui::conquests_scenario_list_destruct);
+		new (list) civ3::NameList;
+		platform::lifetime::on_exit(&ui::conquests_scenario_list_destroy);
 	}
 	std::memset(screen->path.data(), 0, path_size);
 	int32_t id = 0;
@@ -237,12 +237,17 @@ void civ3::ScenarioScreen::show_screen() {
 	ScenarioScreen* screen = this;
 	ListBox* box = &screen->list;
 	screen->path[0] = 0;
-	civ3::Sprite* const frame[] = {
-		&civ3::scenario_pane_top_left(), &civ3::scenario_pane_top_right(), &civ3::scenario_pane_bottom_left(),
-		&civ3::scenario_pane_bottom_right(), &civ3::scenario_pane_top(), &civ3::scenario_pane_bottom(),
-		&civ3::scenario_pane_left(), &civ3::scenario_pane_right(), reinterpret_cast<civ3::Sprite*>(&civ3::scenario_pane_middle())};
-	for (uint32_t k = 0; k < 9; ++k) screen->frame[k] = frame[k];
-	screen->unknown_598 = 7;
+	civ3::SurfaceFrame* const frame = &screen->frame;
+	frame->corners[0] = &civ3::scenario_pane_top_left();
+	frame->corners[1] = &civ3::scenario_pane_top_right();
+	frame->corners[2] = &civ3::scenario_pane_bottom_left();
+	frame->corners[3] = &civ3::scenario_pane_bottom_right();
+	frame->horizontal[0] = &civ3::scenario_pane_top();
+	frame->horizontal[1] = &civ3::scenario_pane_bottom();
+	frame->vertical[0] = &civ3::scenario_pane_left();
+	frame->vertical[1] = &civ3::scenario_pane_right();
+	frame->background = &civ3::scenario_pane_middle();
+	frame->key = 7;
 	box->clear();
 	ListBoxBase* base = box->base();
 	civ3::ui::list_part_set_bounds(base, 0x49, 0x73, 0x190, 0x21c, 0);
@@ -254,7 +259,7 @@ void civ3::ScenarioScreen::show_screen() {
 	base->text_indent = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
 	base->unknown_4c = 0x1e;
 	box->unknown_40 = 0;
-	box->frame = reinterpret_cast<civ3::SurfaceFrame*>(screen->frame);
+	box->frame = &screen->frame;
 	box->unknown_18 = -1;
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).

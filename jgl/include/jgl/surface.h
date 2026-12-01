@@ -76,6 +76,11 @@ static_assert(sizeof(BitmapInfoHeader) == 0x28);
 
 // Surface (0x4d4 bytes, ctor 0x100015f0; DIB section allocated by slot 0x04, 0x10001800).
 struct Surface : Object {
+	// Of `holder`'s (0x100015f0); the destructor (0x10001710) clears the
+	// holder's pointer to it and destroys its drawing surface. Its scalar
+	// deleting destructor is 0x100015d0.
+	explicit Surface(EngineSurface* holder);
+	~Surface() override;
 	civ3::Vtable class_vtable() const override;
 	civ3::Vtable vtable() const { return class_vtable(); }
 	uint32_t delete_object(uint32_t) override;
@@ -181,7 +186,6 @@ struct Surface : Object {
 	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
 
-	void destruct();
 	Surface* scalar_deleting_destructor(uint32_t flags);
 	// Slot 0x04: make its drawing surface, top down (terminates on failure).
 	uint32_t do_create(int32_t width, int32_t height, int32_t bits, uint32_t flags);
@@ -210,14 +214,6 @@ struct Surface : Object {
 	int32_t do_unlock(int32_t count);
 	int32_t do_width();
 };
-
-// Surface lifecycle and the operations on its drawing surface (shared with the exe's blits and lines).
-namespace surface {
-
-// Constructor (0x100015f0), destructor (0x10001710), scalar deleting dtor (0x100015d0).
-Surface* construct(Surface* self, EngineSurface* holder);
-
-} // namespace surface
 
 } // namespace jgl
 

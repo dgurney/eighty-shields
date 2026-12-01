@@ -11,7 +11,7 @@
 #include "civ3/ui/choice_grid.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/popup.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"

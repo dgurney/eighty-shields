@@ -87,10 +87,11 @@ struct ReplayScreen : Form {
 	static constexpr uint32_t back_pictures = 0, stop_pictures = 3, play_pictures = 6, forward_pictures = 9,
 	                          rewind_pictures = 12;
 
-	// (0x0058c630) Its destructor, its members' in the reverse of the
-	// constructor's order; (0x0058c610) and its deleting destructor (the
-	// window vtable's slot 0), and the surface part's (0x0058ff40, its slot 0xc).
-	void destruct();
+	// Its constructor; its destructor (0x0058c630), its members' in the
+	// reverse of the constructor's order; (0x0058c610) and its deleting
+	// destructor (the window vtable's slot 0), and the surface part's
+	// (0x0058ff40, its slot 0xc).
+	ReplayScreen();
 	// (0x0058c7d0) The screen shown at the end of a game: set up, its
 	// buttons' rectangles, opened and run.
 	void show();

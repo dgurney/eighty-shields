@@ -837,7 +837,6 @@ int32_t civ3::CityBuildings::age(uint32_t improvement) {
 	now->set_turn(turn);
 	const int32_t year = now->year == 0 ? 1 : now->year;
 	const int32_t built = buildings->entries[static_cast<int32_t>(improvement)].year;
-	now->DataIO::destruct();
 	return static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(built));
 }
 

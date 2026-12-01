@@ -47,8 +47,7 @@ civ3::SoundPlaylistProxy::SoundPlaylistProxy() {
 	for (uint32_t i = 0; i < 40; ++i) tracks[i] = nullptr;
 	count = 0;
 }
-civ3::SoundPlaylistProxy* civ3::engine::sound_playlist_proxy_construct(civ3::SoundPlaylistProxy* playlist) { return new (playlist) SoundPlaylistProxy; }
-uint32_t civ3::SoundPlaylistProxy::destroy() {
+civ3::SoundPlaylistProxy::~SoundPlaylistProxy() {
 	SoundPlaylistProxy* playlist = this;
 	for (uint32_t i = 0; i < 40; ++i) {
 		char* const track = playlist->tracks[i];
@@ -57,5 +56,4 @@ uint32_t civ3::SoundPlaylistProxy::destroy() {
 			playlist->tracks[i] = nullptr;
 		}
 	}
-	return civ3::engine::sound_wave_destroy(static_cast<civ3::SoundProxy*>(playlist));
 }

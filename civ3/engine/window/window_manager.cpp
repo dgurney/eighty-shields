@@ -34,7 +34,13 @@ void to_front(int32_t i, Window* window) {
 	set_root(0, window);
 }
 
-WindowSurface* screen_jgl_surface() { return static_cast<WindowSurface*>(screen_surface().jgl_surface); }
+// The screen surface's jgl surface. The exit destroys the surface before the
+// roots that are still open, whose ends refresh the clips; its destructor's
+// release has cleared the field the original reads then, so none.
+WindowSurface* screen_jgl_surface() {
+	if (screen_surface_ended()) return nullptr;
+	return static_cast<WindowSurface*>(screen_surface().jgl_surface);
+}
 
 platform::Rect read(UiRect* r) { return {r->left, r->top, r->right, r->bottom}; }
 void write(UiRect* r, const platform::Rect& v) {

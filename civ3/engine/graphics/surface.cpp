@@ -72,7 +72,6 @@ void reset_fields(Surface* s) {
 // What the constructor writes, but for the tables, which their constructors
 // make, and the first font.
 void construct_fields(Surface* s) {
-	new (s) civ3::Surface;
 	s->jgl_surface = 0;
 	for (uint32_t i = 0; i < 0x28; ++i) {
 		s->link_names[i] = 0;
@@ -109,7 +108,7 @@ namespace {
 // The palette deleted, its destructor and operator delete inlined, from
 // `depth` below the caller's entry.
 void delete_palette(civ3::Palette* palette) {
-	palette->destruct();
+	std::destroy_at(palette);
 	civ3::crt::operator_delete(palette);
 }
 
@@ -117,28 +116,19 @@ void delete_palette(civ3::Palette* palette) {
 
 // The constructor: the base's (inlined), the two tables', and the fields
 // cleared, the default font the first.
-civ3::Surface* civ3::engine::surface_construct(civ3::Surface* s) {
-	s->jgl_surface = 0;
-	civ3::ui::table_construct(&s->link_spots);
-	civ3::ui::table_construct(&s->dropdown_spots);
-	construct_fields(s);
-	s->fonts[0] = civ3::default_font();
-	return s;
+civ3::Surface::Surface() {
+	construct_fields(this);
+	fonts[0] = civ3::default_font();
 }
 // The scalar deleting destructor: the destructor, and the block freed with
 // operator delete if `flags` has bit 0.
 void civ3::Surface::delete_owned(uint32_t flags) {
 	Surface* s = this;
-	civ3::engine::surface_destruct(s);
+	s->~Surface();
 	if (flags & 1) civ3::crt::operator_delete(s);
 }
 // The destructor: release, and the tables' destructors.
-void civ3::engine::surface_destruct(civ3::Surface* s) {
-	new (s) civ3::Surface;
-	s->Surface::release_surface();
-	civ3::ui::table_destruct(&s->dropdown_spots);
-	civ3::ui::table_destruct(&s->link_spots);
-}
+civ3::Surface::~Surface() { Surface::release_surface(); }
 // release(): the jgl surface destroyed through jgl's object (whose
 // destructor clears `jgl_surface`), the own palette deleted unless
 // Surface::create is making a jgl surface, the links' names freed, and the
@@ -216,19 +206,18 @@ uint32_t civ3::Surface::read_pcx(const char* path, Palette* given, uint32_t firs
 	Surface* s = this;
 	// The mapped file and the name, and the calls below them.
 
-	MappedFile mapped_storage{};
-	MappedFile* mapped = &mapped_storage;
+	ZeroFilled<MappedFile> mapped_storage;
+	MappedFile* mapped = mapped_storage.get();
 	civ3::FixedString<0x110> name_storage{};
 	char* const name = name_storage.ptr();
-	civ3::engine::mapped_file_construct(mapped);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!path) return Surface::bad_argument;
 		Palette* palette = given;
 		if (flags & Surface::own_palette_mode) {
 			if (given) return Surface::bad_argument;
 			if (!s->own_palette) {
-				civ3::Palette* block = static_cast<Palette*>(civ3::crt::operator_new(Palette::size));
-				s->own_palette = block ? civ3::engine::palette_construct(block) : nullptr;
+				void* const block = civ3::crt::operator_new(Palette::size);
+				s->own_palette = block ? new (block) civ3::Palette : nullptr;
 				if (!s->own_palette) return Surface::out_of_memory;
 			}
 			palette = s->own_palette;
@@ -264,7 +253,6 @@ uint32_t civ3::Surface::read_pcx(const char* path, Palette* given, uint32_t firs
 			drawing_surface(s)->set_palette(palette->jgl_palette);
 		return decoded;
 	}();
-	mapped->destruct();
 	return r;
 }
 // The surface's width: its jgl surface's, or 0 without one.

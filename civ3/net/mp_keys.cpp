@@ -52,7 +52,7 @@ CIV3_STRING(str_mp_dialog, "MP_DIALOG");
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/palace_view.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/state.h"
@@ -492,8 +492,8 @@ void civ3::MpObject::chat() {
 	// line's local above it, which no call is given; the calls go below.
 	constexpr uint32_t line_limit = 200;
 	if (self->game_end_running) return;
-	GamePopup* popup = static_cast<GamePopup*>(crt::operator_new(uint32_t{sizeof(GamePopup)}));
-	if (popup) ui::construct_game_popup(popup);
+	void* const block = crt::operator_new(uint32_t{sizeof(GamePopup)});
+	GamePopup* popup = block ? new (block) GamePopup : nullptr;
 	mp_popup() = static_cast<Popup*>(popup);
 	snippet_state::entered_text()[0][0] = 0;
 	static_cast<Popup*>(popup)->form_set_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_mp_dialog.ptr(), int32_t{line_limit}, nullptr, 0x44u, nullptr);
@@ -533,13 +533,6 @@ void civ3::MpObject::chat() {
 
 namespace civ3::net {
 
-namespace {
-
-// The popup's destructor, as player_upgrade_all_units inlines it: each
-// member a level.
-
-} // namespace
-
 void player_upgrade_all_units(Player* self, int32_t type) {
 	// The popup's place in the original's frame, and the frame's bottom,
 	// from which its calls go.
@@ -575,9 +568,8 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 		form->show(0, 0);
 		return;
 	}
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_int(0, count);
 	civ3::engine::text_param_int(1, static_cast<int32_t>(cost));
@@ -588,7 +580,6 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 		else
 			player_upgrade_all(self, type);
 	}
-	popup->GamePopup::destruct();
 }
 
 } // namespace civ3::net

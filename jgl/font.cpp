@@ -14,7 +14,6 @@
 #include <string>
 
 namespace jgl::font {
-void destruct(Font* self);
 Font* delete_from_base(Object* self, uint32_t flags);
 }
 
@@ -37,32 +36,28 @@ constexpr uint32_t no_face = 3, no_path = 0x10, not_made = 0xd, not_a_font = 0x1
 
 // The constructor (0x1003c190): of `holder`'s, with no font, its base
 // registered in jgl's list of objects.
-Font* jgl::font::construct(Font* self, FontHolder* holder) {
-	Font* f = self;
-	jgl::object::construct(f);
-	new (f) Font;
+jgl::Font::Font(FontHolder* holder) {
+	Font* f = this;
 	f->holder = holder;
 	f->unknown_10 = 0;
 	f->flags = 0;
 	f->font = 0;
 	f->unknown_1c = 0;
 	f->resource = nullptr;
-	return f;
 }
 
 // The destructor (0x1003c200): its holder's pointer to it cleared, its font
 // released (slot 0x0c's, called directly), then its base's.
-void jgl::font::destruct(Font* self) {
-	Font* f = self;
+jgl::Font::~Font() {
+	Font* f = this;
 	if (FontHolder* holder = f->holder) holder->font = 0;
 	f->Font::release_font();
-	f->Object::destruct();
 }
 
 // Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
 jgl::Font* jgl::Font::do_delete_object(uint32_t flags) {
 	Font* self = this;
-	jgl::font::destruct(self);
+	self->~Font();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }

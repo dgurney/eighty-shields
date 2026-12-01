@@ -133,22 +133,7 @@ bool civ3::UnitEscorters::any() {
 	return false;
 }
 
-void civ3::UnitEscorters::destruct() {
-	UnitEscorters* e = this;
-	crt::operator_delete(static_cast<void*>(e->first()));
-	e->first() = 0;
-	e->last() = 0;
-	e->end() = 0;
-	static_cast<civ3::DataIO*>(e)->DataIO::destruct();
-}
-
-civ3::DataIO* civ3::UnitEscorters::delete_this(uint32_t a0) {
-	UnitEscorters* e = this;
-	int32_t flags = static_cast<int32_t>(a0);
-	e->destruct();
-	if (flags & 1) crt::operator_delete(e);
-	return e;
-}
+civ3::DataIO* civ3::UnitEscorters::delete_this(uint32_t a0) { return delete_object(a0); }
 
 // The IDLS record: unknown_1c and the count, then that many ids.
 uint32_t civ3::UnitEscorters::record_size() {
@@ -258,48 +243,23 @@ void civ3::Unit::release_escorters() {
 	reset(e, true);
 }
 
-// The base's destructor: the animator forgets it, its animation goes, then
-// its escorters' record and the DataIO's.
-void civ3::Unit::base_destruct() {
-	Unit* u = this;
+// The base's destructor: the animator forgets it and its animation goes,
+// then its members' (its animation's, its escorters' record's) and the
+// DataIO's. The unit's own destructor is the base's.
+civ3::UnitBase::~UnitBase() {
+	UnitBase* u = this;
 	civ3::game::the_interface().forget_unit(u);
 	civ3::the_unit_art().release_animation(&u->animation);
 	u->unknown_1dc = 0;
-	u->animation.destruct();
-	UnitEscorters* e = &u->escorters;
-	crt::operator_delete(static_cast<void*>(e->first()));
-	e->first() = 0;
-	e->last() = 0;
-	e->end() = 0;
-	static_cast<civ3::DataIO*>(e)->DataIO::destruct();
-	static_cast<civ3::DataIO*>(u)->DataIO::destruct();
 }
 
-civ3::DataIO* civ3::UnitBase::delete_this(uint32_t a0) {
-	Unit* u = static_cast<civ3::Unit*>(this);
-	int32_t flags = static_cast<int32_t>(a0);
-	u->base_destruct();
-	if (flags & 1) crt::operator_delete(u);
-	return u;
-}
+civ3::DataIO* civ3::UnitBase::delete_this(uint32_t a0) { return delete_object(a0); }
 
 // The base item vtable's slot 0, for the list item's place in the unit.
 void civ3::UnitBase::delete_with(uint32_t a0) {
 	civ3::IdItem* item = this;
-	int32_t flags = static_cast<int32_t>(a0);
-	static_cast<Unit*>(item)->UnitBase::delete_this(flags);
+	static_cast<UnitBase*>(item)->delete_this(a0);
 }
 
-void civ3::Unit::destruct() {
-	Unit* u = this;
-	u->base_destruct();
-}
-
-civ3::DataIO* civ3::Unit::delete_this(uint32_t a0) {
-	Unit* u = this;
-	int32_t flags = static_cast<int32_t>(a0);
-	u->destruct();
-	if (flags & 1) crt::operator_delete(u);
-	return u;
-}
+civ3::DataIO* civ3::Unit::delete_this(uint32_t a0) { return delete_object(a0); }
 

@@ -1,4 +1,4 @@
-// The map's renderer (civ3/include/civ3/ui/map_renderer.h): the slots that
+// The map's renderer (civ3/include/civ3/engine/map_renderer.h): the slots that
 // draw a tile's layers and the tiles.
 
 #include "civ3/ui/city_form.h"
@@ -69,7 +69,7 @@ CIV3_LITERAL(art_terrain_files, char[9][260], {
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
@@ -171,8 +171,6 @@ CIV3_GLOBAL_INIT(art_names, art_names, MapArtNames, {
 	{"Art\\Terrain\\polarICEcaps-final.pcx"},
 });
 
-// A sprite's bytes, in the arrays of the resources' sprites.
-constexpr uint32_t sprite_size = Sprite::size;
 // The vector deleting destructor's flags for an array.
 constexpr uint32_t delete_array = 3;
 
@@ -882,9 +880,8 @@ void civ3::MapRenderer::load_images() {
 	MapRenderer* self = this;
 	// The picture's surface, where the original's frame has it; the calls go
 	// below the frame.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	const auto read = [&](char* path) { return surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2); };
 	const auto resolve = [&](const char* file) {
 		return civ3::the_scenario().resolve(file, true);
@@ -943,16 +940,8 @@ void civ3::MapRenderer::load_images() {
 		const int32_t rows = static_cast<int32_t>(jgl2 ? jgl2->get_height() : 0) / 50;
 		const auto cells = [&](Sprite*& at) {
 			if (!cols || !rows) return;
-			const uint32_t count = static_cast<uint32_t>(cols) * static_cast<uint32_t>(rows);
-			void* const block = crt::operator_new(count * ui::sprite_size + SpriteArray::header_size);
-			Sprite* sprites = nullptr;
-			if (block) {
-				// new[]'s block: the count in the dword before the sprites.
-				(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-				sprites = reinterpret_cast<Sprite*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
-				crt::eh_vector_constructor_iterator(sprites, ui::sprite_size, static_cast<int32_t>(count), &engine::sprite_construct, &engine::sprite_destruct);
-			}
-			at = sprites;
+			// new[]'s array: the count in the dword before the sprites.
+			at = crt::new_array<Sprite>(static_cast<uint32_t>(cols) * static_cast<uint32_t>(rows));
 			for (int32_t r = 0; r < rows; ++r)
 				for (int32_t col = 0; col < cols; ++col)
 					cut(&at[r * static_cast<uint32_t>(cols) + static_cast<uint32_t>(col)], 1 + 50 * col, 1 + 50 * r, 0x31, 0x31);
@@ -962,7 +951,6 @@ void civ3::MapRenderer::load_images() {
 		cells(self->resource_shadow_sprites);
 	}
 	surface->Surface::release_surface();
-	engine::surface_destruct(surface);
 }
 
 // Irrigation (0x005f61a0, slot 11, C3X's
@@ -1027,43 +1015,12 @@ void civ3::MapRenderer::free_resource_sprites() {
 	}
 }
 
-// The base's destructor: its surface's, which it is (a jump to it).
-void civ3::MapRenderer::base_destruct() {
-	MapRenderer* self = this;
-	engine::surface_destruct(self->surface());
-}
-
 void civ3::MapRenderer::base_toggle() {
 	MapRenderer* self = this;
 	self->grid = self->grid ^ 1;
 }
 
-civ3::MapRenderer* civ3::MapRenderer::base_delete(uint32_t flags) {
-	MapRenderer* self = this;
-	self->base_destruct();
-	if (flags & 1) crt::operator_delete(self);
-	return self;
-}
-
 namespace civ3::ui {
-
-// A surface with the base's vtable, no grid nor range shown, both colours
-// none (-1), no tile to show the range around and no map.
-MapRenderer* map_renderer_base_construct(MapRenderer* self) {
-	engine::surface_construct(self);
-	self->grid = 0;
-	self->range_shown = 0;
-	self->grid_color = 0xffffffffu;
-	self->unknown_2c4 = 1;
-	self->range_color = 0xffffffffu;
-	self->unknown_2cc = 1;
-	self->range = 0;
-	self->range_x = -1;
-	self->range_y = -1;
-	self->flags = 0x1ae80;
-	self->map_at = 0;
-	return self;
-}
 
 namespace {
 
@@ -1372,13 +1329,12 @@ void civ3::MapRenderer::draw_ruins(int32_t index, Surface* surface, int32_t px, 
 // palette's entries 0x40 and 0x41 copied into a palette of its own.
 void civ3::MapRenderer::border(int32_t player, int32_t side, bool outer, int32_t, int32_t, Surface* surface, int32_t px, int32_t py) {
 	MapRenderer* self = this;
-	// The palette and the two colours, where the original's frame has them,
+	// The two colours and the palette, where the original's frame has them,
 	// as their addresses are passed on.
-	Palette palette_storage{};
-	Palette* palette = &palette_storage;
 	uint8_t colours_storage[8]{};
 	const auto colours = colours_storage;
-	engine::palette_construct(palette);
+	ZeroFilled<Palette> palette_storage;
+	Palette* palette = palette_storage.get();
 	Palette* own = ui::player_palette(civ3::player(player)->colour);
 	if (JglPalette* jgl = own->jgl_palette) jgl->get_entries(colours, 0x40, 2);
 	if (!palette->jgl_palette) palette->make_palette();
@@ -1389,7 +1345,6 @@ void civ3::MapRenderer::border(int32_t player, int32_t side, bool outer, int32_t
 		sprite->draw_blended(surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), shades, palette);
 	else
 		sprite->draw_blended_scaled(surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, 2, shades, palette);
-	palette->destruct();
 }
 
 // Slot 58: landmark terrain's marker by the terrain type, where the map
@@ -1923,61 +1878,6 @@ namespace civ3::ui {
 
 namespace {
 
-// The renderer's arrays of sprites, as its constructor makes them and its
-// destructor destroys them in reverse.
-struct SpriteArray {
-	SpriteAt at;
-	int32_t count;
-};
-constexpr SpriteArray sprite_arrays[] = {
-	{atlas_sprite<&MapRenderer::flood_plain_tiles>, 16},
-	{atlas_sprite<&MapRenderer::fog_tiles>, 81},
-	{atlas_sprite<&MapRenderer::polar_icecap_tiles>, 32},
-	{atlas_sprite<&MapRenderer::railroad_tiles>, 272},
-	{atlas_sprite<&MapRenderer::road_tiles>, 256},
-	{atlas_sprite<&MapRenderer::airfields>, 2},
-	{atlas_sprite<&MapRenderer::airfield_shadows>, 2},
-	{atlas_sprite<&MapRenderer::colonies>, 4},
-	{atlas_sprite<&MapRenderer::fortresses>, 4},
-	{atlas_sprite<&MapRenderer::barricades>, 4},
-	{atlas_sprite<&MapRenderer::goody_huts>, 8},
-	{atlas_sprite<&MapRenderer::outpost_sprites>, 3},
-	{atlas_sprite<&MapRenderer::outpost_shadows>, 3},
-	{atlas_sprite<&MapRenderer::pollution_tiles>, 25},
-	{atlas_sprite<&MapRenderer::crater_tiles>, 25},
-	{atlas_sprite<&MapRenderer::radar_sprites>, 1},
-	{atlas_sprite<&MapRenderer::radar_shadows>, 1},
-	{atlas_sprite<&MapRenderer::desert_yields>, 3},
-	{atlas_sprite<&MapRenderer::flood_plain_yields>, 3},
-	{atlas_sprite<&MapRenderer::grassland_yields>, 3},
-	{atlas_sprite<&MapRenderer::shield_grassland_yields>, 3},
-	{atlas_sprite<&MapRenderer::plains_yields>, 3},
-	{atlas_sprite<&MapRenderer::tundra_yields>, 3},
-	{atlas_sprite<&MapRenderer::waterfall_tiles>, 4},
-	{atlas_sprite<&MapRenderer::landmark_markers>, 7},
-	{atlas_sprite<&MapRenderer::large_marsh>, 8},
-	{atlas_sprite<&MapRenderer::small_marsh>, 12},
-	{atlas_sprite<&MapRenderer::volcano_tiles>, 64},
-	{atlas_sprite<&MapRenderer::large_forests>, 24},
-	{atlas_sprite<&MapRenderer::small_forests>, 30},
-	{atlas_sprite<&MapRenderer::pine_forests>, 36},
-	{atlas_sprite<&MapRenderer::irrigation_tiles>, 64},
-	{atlas_sprite<&MapRenderer::large_jungles>, 8},
-	{atlas_sprite<&MapRenderer::small_jungles>, 12},
-	{atlas_sprite<&MapRenderer::mountain_tiles>, 64},
-	{atlas_sprite<&MapRenderer::hill_sprites>, 48},
-	{atlas_sprite<&MapRenderer::terrain_sprites>, 729},
-	{atlas_sprite<&MapRenderer::river_sprites>, 32},
-	{atlas_sprite<&MapRenderer::border_sprites>, 8},
-	{atlas_sprite<&MapRenderer::landmark_mountains>, 16},
-	{atlas_sprite<&MapRenderer::landmark_large_forests>, 8},
-	{atlas_sprite<&MapRenderer::landmark_small_forests>, 10},
-	{atlas_sprite<&MapRenderer::landmark_pines>, 12},
-	{atlas_sprite<&MapRenderer::landmark_hills>, 16},
-	{atlas_sprite<&MapRenderer::landmark_terrain_sprites>, 729},
-};
-// Its three sprites of their own.
-constexpr auto own_sprites = {&MapRenderer::camp_sprite, &MapRenderer::mine_sprite, &MapRenderer::victory_sprite};
 // The names of the art files it read last, emptied: each one's first byte.
 constexpr uint32_t loaded_names[] = {
 	0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
@@ -1986,58 +1886,58 @@ constexpr uint32_t loaded_names[] = {
 
 } // namespace
 
-MapRenderer* map_renderer_construct(MapRenderer* self) {
-	civ3::ui::map_renderer_base_construct(self);
-	for (const auto field : own_sprites) engine::sprite_construct(&(self->*field));
-	for (const SpriteArray& a : sprite_arrays)
-		crt::eh_vector_constructor_iterator(a.at(self, 0), sprite_size, a.count, &engine::sprite_construct, &engine::sprite_destruct);
-	new (self) MapRenderer;
+} // namespace civ3::ui
+
+// Its surface and its sprites and arrays of sprites, in their order, are
+// made by their own constructors (the surface first, with the base's
+// fields below, as the base's constructor makes them).
+civ3::MapRenderer::MapRenderer() {
+	MapRenderer* self = this;
+	// The base's: no grid nor range shown, both colours none (-1), no tile to
+	// show the range around and no map.
+	self->grid = 0;
+	self->range_shown = 0;
+	self->grid_color = 0xffffffffu;
+	self->unknown_2c4 = 1;
+	self->range_color = 0xffffffffu;
+	self->unknown_2cc = 1;
+	self->range = 0;
+	self->range_x = -1;
+	self->range_y = -1;
+	self->flags = 0x1ae80;
+	self->map_at = 0;
 	self->city = 0;
 	self->unknown_3e98 = 0;
 	civ3::set_rect(self->area(), {});
 	self->resource_sprites = 0;
 	self->resource_shadow_sprites = 0;
-	for (const uint32_t at : loaded_names) self->cached_art_paths[at][0] = 0;
-	// The rivers' two names, and the terrain's: 81 a 0x104 apart from
-	// 0x3570, which the original empties though the terrain's files are
-	// nine, past them into its arrays of sprites made above.
+	for (const uint32_t at : ui::loaded_names) self->cached_art_paths[at][0] = 0;
+	// The rivers' two names, and the terrain's nine.
 	for (uint32_t k = 0; k < 2; ++k) self->cached_river_paths[k][0] = 0;
-	uint8_t* const terrain_paths = civ3::raw_bytes(&self->cached_terrain_paths);
-	for (uint32_t k = 0; k < 0x51; ++k) terrain_paths[k * sizeof(self->cached_terrain_paths[0])] = 0;
-	return self;
+	for (uint32_t k = 0; k < std::size(self->cached_terrain_paths); ++k) self->cached_terrain_paths[k][0] = 0;
+	// The original empties 81 terrain names 0x104 bytes apart from 0x3570,
+	// past the nine into the fields after them: a byte each 0x104 bytes from
+	// the city's (0x3e94) on, into the sprites made above. Of the fields it
+	// meets, the city and the sprites' pointers and sizes are 0 already; the
+	// low byte of seven sprites' flags, which their constructor leaves, is
+	// cleared here; and the low byte of seven others' vtable words (the
+	// sprites 14 of the flood plains', 63 of the fog's, 15, 80, 145 and 210 of
+	// the railroads' and 3 of the roads'), which no call goes through, is no
+	// field of the port's objects.
+	for (Sprite* sprite : {&self->fog_tiles[3], &self->fog_tiles[68], &self->railroad_tiles[20], &self->railroad_tiles[85],
+	                       &self->railroad_tiles[150], &self->railroad_tiles[215], &self->road_tiles[8]})
+		sprite->flags &= ~0xffu;
 }
 
-} // namespace civ3::ui
-
-void civ3::MapRenderer::destruct() {
-	MapRenderer* self = this;
-	// The resources' arrays, through their first sprite's vector deleting
-	// destructor, as MapRenderer::free_resource_sprites does.
-	for (Sprite** sprites : {&self->resource_sprites, &self->resource_shadow_sprites}) {
-		if (Sprite* array = *sprites) {
-			array->delete_with(ui::delete_array);
-			*sprites = nullptr;
-		}
-	}
-	self->destroy_sprites();
-}
-
-// map_destruct (0x005dc3d4 onward) inlines the same teardown after its
-// call of MapRenderer::free_resource_sprites.
-void civ3::MapRenderer::destroy_sprites() {
-	MapRenderer* self = this;
-	for (auto a = std::rbegin(ui::sprite_arrays); a != std::rend(ui::sprite_arrays); ++a)
-		crt::eh_vector_destructor_iterator(a->at(self, 0), ui::sprite_size, a->count, &engine::sprite_destruct);
-	for (auto at = std::rbegin(ui::own_sprites); at != std::rend(ui::own_sprites); ++at) {
-		Sprite* sprite = &(self->**at);
-		sprite->release();
-	}
-	engine::surface_destruct(self->surface());
-}
+// The resources' arrays in the body, through their first sprite's vector
+// deleting destructor, as MapRenderer::free_resource_sprites does; its
+// sprites (in reverse) and its surface follow as members and base. The
+// map's destructor (0x005dc3d4 onward) inlines the same teardown.
+civ3::MapRenderer::~MapRenderer() { free_resource_sprites(); }
 
 // Slot 3: the renderer destroyed, and deleted for flag 1.
 void civ3::MapRenderer::delete_owned(uint32_t flags) {
-	destruct();
+	this->~MapRenderer();
 	if (flags & 1) crt::operator_delete(this);
 }
 

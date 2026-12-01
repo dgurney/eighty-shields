@@ -27,7 +27,6 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/city.h"
-#include "civ3/game/continents.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/hall_of_fame_screen.h"
@@ -81,7 +80,7 @@
 #include "civ3/ui/governor.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/mp_filters.h"
 #include "civ3/ui/mp_joining.h"
 #include "civ3/ui/mp_lobby.h"
@@ -101,8 +100,8 @@
 
 // bitmap_vtable, 0x00669018
 civ3::Vtable civ3::Bitmap::dataio_class() const { return CIV3_VTABLE(bitmap_vtable); }
-civ3::DataIO* civ3::Bitmap::delete_this(uint32_t a0) { return folded_delete(a0); }
-uint32_t civ3::Bitmap::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::Bitmap::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::Bitmap::record_size() { return block_record_size(); }
 
 // campaign_entry_vtable, 0x00668d98
 civ3::Vtable civ3::CampaignEntry::dataio_class() const { return CIV3_VTABLE(campaign_entry_vtable); }
@@ -112,7 +111,7 @@ civ3::Vtable civ3::CampaignRecord::dataio_class() const { return CIV3_VTABLE(cam
 
 // citizen_vtable, 0x00669074
 civ3::Vtable civ3::Citizen::dataio_class() const { return CIV3_VTABLE(citizen_vtable); }
-uint32_t civ3::Citizen::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+uint32_t civ3::Citizen::record_size() { return block_record_size(); }
 
 // city_base_vtable, 0x00668fa8
 civ3::Vtable civ3::CityBase::dataio_class() const { return CIV3_VTABLE(city_base_vtable); }
@@ -148,27 +147,30 @@ civ3::Vtable civ3::CityBuildings::dataio_class() const { return CIV3_VTABLE(city
 
 // city_ctpg_vtable, 0x00668f8c
 civ3::Vtable civ3::CityCtpg::dataio_class() const { return CIV3_VTABLE(city_ctpg_vtable); }
-civ3::DataIO* civ3::CityCtpg::delete_this(uint32_t a0) { return folded_delete(a0); }
+civ3::DataIO* civ3::CityCtpg::delete_this(uint32_t a0) { return delete_object(a0); }
 
 // city_population_vtable, 0x0066902c
 civ3::Vtable civ3::CityPopulation::dataio_class() const { return CIV3_VTABLE(city_population_vtable); }
 
 // continent_vtable, 0x0067050c
 civ3::Vtable civ3::Continent::dataio_class() const { return CIV3_VTABLE(continent_vtable); }
-civ3::DataIO* civ3::Continent::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::map_object::vector_deleting_destructor(this, a0)); }
-uint32_t civ3::Continent::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(this)); }
+civ3::DataIO* civ3::Continent::delete_this(uint32_t a0) {
+	vector_delete(a0);
+	return this;
+}
+uint32_t civ3::Continent::record_size() { return block_record_size(); }
 
 // culture_vtable, 0x0066cbe4
 civ3::Vtable civ3::Culture::dataio_class() const { return CIV3_VTABLE(culture_vtable); }
-uint32_t civ3::Culture::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+uint32_t civ3::Culture::record_size() { return block_record_size(); }
 
 // date_vtable, 0x00668f74
 civ3::Vtable civ3::Date::dataio_class() const { return CIV3_VTABLE(date_vtable); }
-civ3::DataIO* civ3::Date::delete_this(uint32_t a0) { return folded_delete(a0); }
+civ3::DataIO* civ3::Date::delete_this(uint32_t a0) { return delete_object(a0); }
 
 // espionage_base_vtable, 0x0066cbf8
 civ3::Vtable civ3::Espionage::dataio_class() const { return CIV3_VTABLE(espionage_base_vtable); }
-uint32_t civ3::Espionage::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+uint32_t civ3::Espionage::record_size() { return block_record_size(); }
 uint8_t civ3::Espionage::can_run_mission() { civ3::detail::vtable_purecall_trap("espionage_base_vtable", 0x14, "_purecall"); }
 
 // espionage_vtable_1, 0x0066dc54
@@ -190,7 +192,7 @@ civ3::Vtable civ3::History::dataio_class() const { return CIV3_VTABLE(history_vt
 civ3::Vtable civ3::MpObject::dataio_class() const { return CIV3_VTABLE(mp_object_vtable); }
 civ3::DataIO* civ3::MpObject::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(delete_object(a0)); }
 uint32_t civ3::MpObject::read(void* a0) { return static_cast<uint32_t>(read_file(static_cast<civ3::CrtFile*>(a0))); }
-uint32_t civ3::MpObject::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+uint32_t civ3::MpObject::record_size() { return block_record_size(); }
 
 // net_queue_vtable, 0x006672fc
 civ3::Vtable civ3::net::NetQueue::dataio_class() const { return CIV3_VTABLE(net_queue_vtable); }
@@ -199,8 +201,8 @@ uint32_t civ3::net::NetQueue::read(void* a0) { return read_bytes(static_cast<con
 
 // palace_vtable, 0x0066e268
 civ3::Vtable civ3::Palace::dataio_class() const { return CIV3_VTABLE(palace_vtable); }
-civ3::DataIO* civ3::Palace::delete_this(uint32_t a0) { return folded_delete(a0); }
-uint32_t civ3::Palace::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::Palace::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::Palace::record_size() { return block_record_size(); }
 
 // plague_vtable, 0x0066caf0
 civ3::Vtable civ3::Plague::dataio_class() const { return CIV3_VTABLE(plague_vtable); }
@@ -256,7 +258,7 @@ civ3::Vtable civ3::Scenario::dataio_class() const { return CIV3_VTABLE(scenario_
 // tutorial_vtable, 0x0066f8e8
 civ3::Vtable civ3::Tutorial::dataio_class() const { return CIV3_VTABLE(tutorial_vtable); }
 civ3::DataIO* civ3::Tutorial::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::ui::tutorial_delete(this, a0)); }
-uint32_t civ3::Tutorial::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+uint32_t civ3::Tutorial::record_size() { return block_record_size(); }
 
 // unit_base_vtable, 0x0066fae0
 civ3::Vtable civ3::UnitBase::dataio_class() const { return CIV3_VTABLE(unit_base_vtable); }
@@ -290,28 +292,28 @@ civ3::Vtable civ3::UnitEscorters::dataio_class() const { return CIV3_VTABLE(unit
 
 // colony_vtable, 0x00670318
 civ3::Vtable civ3::Colony::dataio_class() const { return CIV3_VTABLE(colony_vtable); }
-civ3::DataIO* civ3::Colony::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::map_object::scalar_deleting_destructor(reinterpret_cast<civ3::Continent*>(this), a0)); }
-uint32_t civ3::Colony::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::Colony::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::Colony::record_size() { return block_record_size(); }
 
 // airfield_vtable, 0x00670330
 civ3::Vtable civ3::Airfield::dataio_class() const { return CIV3_VTABLE(airfield_vtable); }
-civ3::DataIO* civ3::Airfield::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::map_object::scalar_deleting_destructor(reinterpret_cast<civ3::Continent*>(this), a0)); }
-uint32_t civ3::Airfield::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::Airfield::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::Airfield::record_size() { return block_record_size(); }
 
 // outpost_vtable, 0x00670348
 civ3::Vtable civ3::Outpost::dataio_class() const { return CIV3_VTABLE(outpost_vtable); }
-civ3::DataIO* civ3::Outpost::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::map_object::scalar_deleting_destructor(reinterpret_cast<civ3::Continent*>(this), a0)); }
-uint32_t civ3::Outpost::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::Outpost::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::Outpost::record_size() { return block_record_size(); }
 
 // radar_tower_vtable, 0x00670360
 civ3::Vtable civ3::RadarTower::dataio_class() const { return CIV3_VTABLE(radar_tower_vtable); }
-civ3::DataIO* civ3::RadarTower::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::map_object::scalar_deleting_destructor(reinterpret_cast<civ3::Continent*>(this), a0)); }
-uint32_t civ3::RadarTower::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::RadarTower::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::RadarTower::record_size() { return block_record_size(); }
 
 // victory_location_vtable, 0x00670300
 civ3::Vtable civ3::VictoryLocation::dataio_class() const { return CIV3_VTABLE(victory_location_vtable); }
-civ3::DataIO* civ3::VictoryLocation::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::map_object::scalar_deleting_destructor(reinterpret_cast<civ3::Continent*>(this), a0)); }
-uint32_t civ3::VictoryLocation::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+civ3::DataIO* civ3::VictoryLocation::delete_this(uint32_t a0) { return delete_object(a0); }
+uint32_t civ3::VictoryLocation::record_size() { return block_record_size(); }
 
 // tile_dataio_vtable, 0x006701b0
 civ3::Vtable civ3::TileIO::dataio_class() const { return CIV3_VTABLE(tile_dataio_vtable); }
@@ -330,4 +332,4 @@ uint32_t civ3::ConsoleRecord::record_size() { return civ3::ui::main_screen_recor
 // foreign_advisor_dataio_vtable, 0x0066c908
 civ3::Vtable civ3::ForeignRecord::dataio_class() const { return CIV3_VTABLE(foreign_advisor_dataio_vtable); }
 civ3::DataIO* civ3::ForeignRecord::delete_this(uint32_t a0) { return static_cast<civ3::DataIO*>(civ3::ui::foreign_advisor_dataio_delete(static_cast<civ3::DataIO*>(this), a0)); }
-uint32_t civ3::ForeignRecord::record_size() { return static_cast<uint32_t>(civ3::map_object::record_size(reinterpret_cast<civ3::Continent*>(this))); }
+uint32_t civ3::ForeignRecord::record_size() { return block_record_size(); }

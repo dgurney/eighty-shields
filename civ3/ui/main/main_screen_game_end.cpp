@@ -33,22 +33,19 @@ CIV3_STRING(str_victory_movie_file, "Art\\Movies\\victory_movie.bik");
 // The screen is the main screen, which the retirement reaches through the
 // rules' interface.
 void civ3::MainScreen::retire() {
-	civ3::GamePopup popup_storage{};
-	civ3::GamePopup* popup = &popup_storage;
-	civ3::ui::construct_game_popup(popup);
+	ZeroFilled<civ3::GamePopup> popup_storage;
+	civ3::GamePopup* popup = popup_storage.get();
 	// The game popup's own slot, called explicitly.
 	popup->civ3::GamePopup::set_script_text(civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
 	if (popup->show(0, 0) != 0) victory::retire();
-	popup->GamePopup::destruct();
 }
 
 void civ3::MainScreen::victory_movie(uint8_t race) {
 	MainScreen* screen = this;
-	MoviePlayer playback{};
-	MoviePlayer* player = &playback;
 	civ3::FixedString<0x104> path{};
 	civ3::game::game_cleanup();
-	civ3::engine::movie_player_construct(player);
+	ZeroFilled<MoviePlayer> playback;
+	MoviePlayer* player = playback.get();
 	player->window = civ3::the_jgl()->window_handle();
 	civ3::install::min_install();
 	const char* const movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
@@ -82,6 +79,5 @@ void civ3::MainScreen::victory_movie(uint8_t race) {
 	clear(form);
 	if (civ3::net::is_multiplayer()) clear(&screen->turn_window);
 	civ3::engine::pump_messages_idle();
-	player->destruct();
 }
 

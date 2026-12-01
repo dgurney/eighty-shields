@@ -37,6 +37,10 @@ static_assert(offsetof(PathStep, next) == 0xe);
 static_assert(sizeof(PathStep) == 0x10);
 
 struct TradeNet {
+	// Without its arrays: their pointers null.
+	TradeNet();
+	// Its arrays freed.
+	virtual ~TradeNet();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	int32_t map_width;                 // 0x04

@@ -13,8 +13,8 @@ using civ3::biq::Citizen;
 
 } // namespace
 
-// The constructor: not the default, no names, no tech, no effects.
-civ3::biq::Citizen* civ3::biq::citizen::construct(Citizen* z) {
+civ3::biq::Citizen::Citizen() {
+	Citizen* z = this;
 	z->unread = 0;
 	z->is_default = 0;
 	z->name.assign_padded("");
@@ -26,7 +26,6 @@ civ3::biq::Citizen* civ3::biq::citizen::construct(Citizen* z) {
 	z->required_tech = -1;
 	z->corruption = 0;
 	z->construction = 0;
-	return z;
 }
 
 // read(file): the record, and the rest skipped. Returns fseek's result.
@@ -48,7 +47,7 @@ int32_t civ3::biq::Citizen::read(CrtFile* file) {
 // path leaves in eax.
 void civ3::ScenarioBase::resize_citizens(int32_t count) {
 	ScenarioBase* s = this;
-	civ3::biq::resize_records<biq::citizen::construct>(s->citizens, s->citizen_count, count);
+	civ3::biq::resize_records(s->citizens, s->citizen_count, count);
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields

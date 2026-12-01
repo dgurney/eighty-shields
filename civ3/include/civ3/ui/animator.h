@@ -14,8 +14,6 @@ namespace civ3 {
 
 namespace ui {
 
-// 0x004ee7c0
-Animator* animator_construct(Animator* self);
 // 0x004f0d20: whether player sees unit at (x, y), or at its own tile when -1.
 uint8_t unit_seen_by(Unit* u, int32_t player, int32_t x, int32_t y);
 // 0x004f0cd0: erase [first, last) from the map redraw list; returns first.

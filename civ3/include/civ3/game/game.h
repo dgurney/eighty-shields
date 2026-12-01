@@ -22,6 +22,8 @@ struct Date : DataIO {
 	// The DataIO base: 0x00, "DATE": its record is 0x1c to 0x6f
 	const DataIO& io() const { return *this; }
 	Date();
+	// A date of a turn: as made, then the turn's date.
+	explicit Date(int32_t turn);
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t write(void*) override;
@@ -57,6 +59,8 @@ struct Date : DataIO {
 	// same year is earlier there, and any unit but the three is later.
 	game::Order compare_founding(Date* b);
 
+	// The date at the time scale's start, as its constructor leaves it.
+	void reset_to_start();
 	void set_turn(int32_t turn);
 	int32_t units_at_turn(uint32_t turn);
 	// The date at `turn` of a scale of weeks: its week and year; the week from 1.
@@ -87,7 +91,6 @@ struct Plague : DataIO {
 	CIV3_FIELDS(io, unknown_1c, occurrences, unknown_24, start, checked)
 	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (occurrences, 0x20, 0x4), (unknown_24, 0x24, 0x4))
 
-	void destruct();
 };
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME
@@ -98,6 +101,13 @@ struct GameBase : DataIO {
 	// The DataIO base: 0x000, "GAME"
 	const DataIO& io() const { return *this; }
 	GameBase();
+	// Its arrays by continent (with their count), tech and building freed,
+	// the rest of its arrays, then its members' destructors (its plague's
+	// and the plague's dates', its date's) and its records'. The game's own
+	// destructor (0x00539860) is the same code.
+	~GameBase() override;
+	// The arrays of the builds' kinds freed.
+	void free_kind_arrays();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	// The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
@@ -250,8 +260,6 @@ struct Game : GameBase {
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 
-	civ3::Word base_destruct();
-	civ3::Word destruct();
 	void resize_continents(int32_t count);
 	// The id of the city that has a wonder, by its BLDG record's index; the
 	// callers look it up in the city list.
@@ -291,7 +299,6 @@ struct Game : GameBase {
 	void reset_wonder_arrays();
 	void reset_building_arrays();
 	void allocate_kind_arrays();
-	void free_kind_arrays();
 	// The kinds of builds that a BLDG, a PRTO or a TECH record is
 	// (civ3/game/build_kinds.cpp), those its often counts for with `often`.
 	int32_t kinds_of_building(int32_t building, bool often);
@@ -446,13 +453,6 @@ int32_t year_to_turn(int32_t year);
 
 } // namespace game
 
-// A turn's date: its year, and its month or week, by the GAME section's
-// time scale (civ3/game/turn_loop.cpp).
-namespace date {
-// A date reset to the time scale's start (its year in eax), and the time
-// units `turn` turns come to (civ3/game/dates.cpp).
-uint32_t construct(Date* d);
-} // namespace date
 
 // The world's turn (civ3/game/world_turn.cpp), cdecl: the plague, the
 // resources that run out every fifth turn, and the volcanoes and global

@@ -154,9 +154,7 @@ void civ3::MpObject::apply_resynch(net::ResynchMessage* message) {
 	MpObject* self = this;
 	// The compressor's temporary file, which nothing names, so that its
 	// destructor removes nothing: where the original's frame has it.
-	TempFile temp_storage{};
-	TempFile* temp = &temp_storage;
-	save::temp_file_construct(temp);
+	ZeroFilled<TempFile> temp_storage;
 	const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
 	net::scenario_write_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr());
 	const uint32_t preferences = the_game().preferences;
@@ -177,6 +175,5 @@ void civ3::MpObject::apply_resynch(net::ResynchMessage* message) {
 	the_game().preferences = preferences;
 	map_view().update();
 	the_game().random.state = mp_setup::the_mp_setup().seed;
-	temp->TempFile::destruct();
 }
 

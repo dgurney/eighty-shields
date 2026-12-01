@@ -93,14 +93,13 @@ struct TradeAdvisor : Advisor {
 	bool embargo_advice();
 	bool has_nothing();
 	uint32_t net_resource_amount(int32_t good, int32_t from, int32_t to);
-	void destruct();
+	TradeAdvisor();
 	// The screen made ready for a new game.
 	void reset_for_game();
 };
 
 namespace ui {
 
-TradeAdvisor* trade_construct(TradeAdvisor* self);
 
 } // namespace ui
 } // namespace civ3

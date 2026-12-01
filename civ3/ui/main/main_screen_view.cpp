@@ -360,7 +360,7 @@ namespace civ3::ui {
 // The map view to be drawn anew (its flags' bit 0).
 void request_redraw() { the_main_screen().map_view_flags() |= 1; }
 
-void main_screen_destroy() { civ3::the_main_screen().destruct(); }
+void main_screen_destroy() { std::destroy_at(&civ3::the_main_screen()); }
 
 } // namespace civ3::ui
 

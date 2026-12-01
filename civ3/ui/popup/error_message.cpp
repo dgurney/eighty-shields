@@ -51,9 +51,9 @@ uint32_t civ3::ui::game_shutdown() {
 // fatal error's label as a line after it; the popup shown, the game shut
 // down, and the process ended with `code`.
 uint32_t civ3::ui::error_message(const char* key, int32_t code) {
-	civ3::GamePopup popup_storage{};
-	civ3::GamePopup* popup = &popup_storage;
-	civ3::ui::construct_game_popup(popup);
+	// Never destroyed: the process ends without unwinding its frame.
+	ZeroFilled<civ3::GamePopup> popup_storage;
+	civ3::GamePopup* popup = popup_storage.get();
 	if (civ3::net::is_multiplayer()) {
 		const int32_t word_slot = net::local_player_slot();
 		const uint32_t word = civ3::mp_player::player_records()[word_slot].id;

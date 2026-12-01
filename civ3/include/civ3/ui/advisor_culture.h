@@ -106,7 +106,6 @@ struct CultureAdvisor : Advisor {
 	bool opinion_advice();
 	bool wonder_advice();
 	bool improvement_advice();
-	void destruct();
 	// The screen made ready for a new game.
 	void reset_for_game();
 };
@@ -119,7 +118,6 @@ bool date_before(Date* self, Date* other);
 void culture_city_points(Culture* self, City* city, int32_t* wonders, int32_t* buildings, int32_t* rest);
 
 char* culture_compare_text(void* self, int32_t mine, int32_t theirs);
-Form* culture_advisor_construct(Form* self);
 
 } // namespace civ3::ui
 

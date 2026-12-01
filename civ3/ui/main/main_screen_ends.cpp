@@ -1,11 +1,9 @@
 // The main screen's ends (civ3/include/civ3/ui/main_screen.h): its
 // constructor, which the game's static initialisers run
 // (main_screen_initialize), and at the game's exit (main_screen_destroy,
-// MainScreen::delete_instance) its destructor, the main interface's, the animator's
-// and those of its members that have their own code: the map's messages,
-// the interface's command buttons, the redraw list's points and the
-// progress window's. Each member goes in the reverse of its construction,
-// as the compiler's destructors take them.
+// MainScreen::delete_instance) its destructor, the main interface's, the
+// animator's and the redraw list's. Each member goes in the reverse of its
+// construction, as the compiler's destructors take them.
 #include "civ3/engine/flc.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/engine/animation.h"
@@ -43,82 +41,30 @@ namespace source_literals {
 CIV3_STRING(str_cnsl, "CNSL");
 } // namespace source_literals
 
-// The array of `n` objects of `size` bytes at `at` destroyed back to front,
-// each by `destructor` (the compiler's `eh vector destructor iterator`).
-template <class Destroy> void destroy_array(void* at, uint32_t size, uint32_t n, Destroy destructor) {
-	civ3::crt::eh_vector_destructor_iterator(at, size, static_cast<int32_t>(n), destructor);
-}
-
-// A button's destructor as the compiler inlines it: its form's vtables, its
-// members', then its base's.
-void destroy_button_inline(civ3::Button* button) {
-	civ3::Control* control = button;
-	civ3::Form* form = control;
-	new (form) civ3::Button;
-	button->Button::destruct_members();
-	static_cast<civ3::Button*>(control)->base_destruct();
-}
-
 void erase_vector(civ3::PointerVector* vector) {
 	const auto first = vector->first;
 	civ3::game::method_noop_2(first, vector->last);
 	vector->last = first;
 }
 
-void free_vector(civ3::PointerVector* vector) {
-	civ3::crt::operator_delete(static_cast<void*>(vector->first));
-	vector->first = nullptr;
-	vector->last = nullptr;
-	vector->end = nullptr;
-}
-
 } // namespace
 
-// The main interface's destructor (0x004edf50): its vtables, its command
-// buttons reset (MainGui::reset_commands), its popup reset where it has
-// one, then its members from the last.
-void civ3::MainGui::destruct() {
-	MainGui* self = this;
-	MainGui* gui_view = self;
-	new (gui_view) civ3::MainGui;
+// The interface's buttons (each a button's destructor, inlined in the
+// original), its timers, sprites, progress window, notice window and
+// navigator go after the body by their own destructors, from the last.
+civ3::MainGui::~MainGui() {
+	MainGui* gui_view = this;
 	gui_view->reset_commands();
 	if (Popup* popup = static_cast<Popup*>(gui_view->notice)) {
 		popup->reset_popup();
 		gui_view->notice = nullptr;
 	}
-	destroy_array(&gui_view->command_buttons, sizeof(CommandButton), 0x2a, &civ3::ui::command_button_destruct);
-	for (EngineTimer* timer : {&gui_view->second_timer, &gui_view->timer})
-		timer->destruct();
-	destroy_array(&gui_view->images, sizeof(Sprite), std::size(gui_view->images), &engine::sprite_destruct);
-	engine::sprite_destruct(&gui_view->player_list_divider);
-	engine::sprite_destruct(&gui_view->game_end_image);
-	gui_view->progress.Form::destruct();
-	gui_view->notice_window.GamePopup::destruct();
-	gui_view->navigator.destruct();
-	destroy_array(&gui_view->screen_buttons, sizeof(Button), 7, &civ3::ui::button_destruct);
-	destroy_array(&gui_view->navigator_buttons, sizeof(Button), 8, &civ3::ui::button_destruct);
-	for (Button* button : {&gui_view->civilopedia_button, &gui_view->map_button,
-	                            &gui_view->menu_button, &gui_view->advisors_button})
-		destroy_button_inline(button);
-	static_cast<civ3::Form*>(self)->Form::destruct();
-	return;
 }
-// A command button's destructor (0x004ee430), a button's inlined.
-void civ3::ui::command_button_destruct(Button* button) {
-	destroy_button_inline(button);
-}
-// The progress window's destructor (0x004ee420), the form's tail jump.
-void civ3::ui::progress_window_destruct(Form* form) {
-	form->Form::destruct();
-}
-// The map message's destructor (0x004ee4d0), its timer's; the deleting
-// destructor at 0x004ee530 then tests its flags.
-void civ3::ui::map_message_destruct(MapMessage* message) {
-	message->timer.destruct();
-}
+// The map message's deleting destructor (0x004ee530): its destructor, then
+// its flags tested.
 void civ3::MapMessage::delete_with(uint32_t flags) {
 	MapMessage* message = this;
-	ui::map_message_destruct(message);
+	message->~MapMessage();
 	if (flags & 1) civ3::crt::operator_delete(message);
 }
 // The redraw list destroys each point in [first, last) at 0x004ed380.
@@ -131,17 +77,12 @@ void civ3::ui::map_list_destroy_range(Point16* first, Point16* last) {
 }
 // The animator's destructor (0x004ee8c0): its vectors of a strike's units,
 // of the animations and of a strike's effects erased (their elements'
-// destroy is method_noop_2's), its animation's destructor, then their
-// storage freed in their members' reverse order.
-void civ3::Animator::destruct() {
-	civ3::Animator* self = this;
-	civ3::Animator* animator = self;
+// destroy is method_noop_2's); then its members' destructors, its
+// animation's and the vectors' (their storage freed) in their reverse order.
+civ3::Animator::~Animator() {
+	civ3::Animator* animator = this;
 	for (civ3::PointerVector* vector : {&animator->battle_units, &animator->animations, &animator->battle_effects})
 		erase_vector(vector);
-	animator->marker.value.destruct();
-	for (civ3::PointerVector* vector : {&animator->battle_units, &animator->battle_effects, &animator->animations})
-		free_vector(vector);
-	return;
 }
 // The CNSL block at the main screen spans 0x4dbc..0x4e9f.
 // Its timer uses the screen as its first argument and a packed tile as
@@ -183,44 +124,21 @@ void civ3::ui::console_fields(DataIO* io, const civ3::SavedFields& fields) {
 	fields.scalar(0xe0, screen->scroll_y);
 }
 
-// The main screen's constructor (0x004df0d0): its form, its CNSL record,
-// the map's 50 messages, the unit holder (its vtable, no unit), two timers,
-// the turn's window, the interface, the selectable units' list (empty), the
-// turn's timer, the redraw list (empty) and the animator; then its
-// vtables, no unit selected (MainScreen::select_unit), its fields set, the
-// selectable units' nodes deleted (there are none) and the CNSL record's
-// fourcc and block, its 0x4dbc to 0x4e98.
-civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
+// Its members are made by their own constructors, in their order: the map's
+// messages, the unit holder, the two timers, the turn's window, the
+// interface, the selectable units' list, the turn's timer, the redraw list
+// and the animator.
+civ3::MainScreen::MainScreen() {
 	// Below the four registers it saves and its two locals.
-	civ3::MainScreen* s = self;
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	new (static_cast<civ3::ConsoleRecord*>(s)) civ3::ConsoleRecord;
-	civ3::crt::eh_vector_constructor_iterator(&s->map_messages, sizeof(civ3::MapMessage), int32_t{0x32}, &civ3::ui::map_message_construct, &civ3::ui::map_message_destruct);
-	new (&s->current_unit_holder) civ3::CurrentUnitHolder;
-	s->current_unit_holder.current_unit = 0;
-	civ3::engine::timer_construct(&s->click_timer);
-	civ3::engine::timer_construct(&s->hold_timer);
-	civ3::engine::form_construct(&s->turn_window);
-	main_gui_construct(static_cast<MainGui*>(&s->main_gui));
+	civ3::MainScreen* s = this;
+	// The selectable units' list, empty, as the original inlines its
+	// constructor.
 	civ3::UnitIdList* units = &s->selectable;
-	new (units) civ3::UnitIdList;
 	units->first = 0;
 	units->last = 0;
 	units->count = 0;
-	civ3::engine::timer_construct(&s->turn_timer);
-	// The redraw list's vector: its allocator, an empty class's byte that
-	// nothing reads, is 0 (the original copies a byte of its frame that
-	// nothing sets), and its pointers null.
-	civ3::MapRedrawList* list = &s->map_list;
-	list->allocator = 0;
-
-	list->first = nullptr;
-	list->last = nullptr;
-	list->end = nullptr;
 	s->mouse_x = 0;
 	s->mouse_y = 0;
-	civ3::ui::animator_construct(&s->animator);
-	new (s) civ3::MainScreen;
 	s->select_unit(nullptr, 0u);
 	s->site_unit = -1;
 	s->site_x = -1;
@@ -263,32 +181,21 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 	cnsl->block_end = reinterpret_cast<uint8_t*>(&s->scroll_x);
 	cnsl->size = 0xe4;
 	saved_hold_timer_vtable = gog_timer_vtable_word;
-	return self;
 }
-// The main screen's destructor (0x004df360): its vtables; the redraw list
-// erased, its points set to -1, the animator's end, its points destroyed
-// again (none are left) and its storage freed; the turn's timer; the
-// selectable units' nodes each deleted (their slot 0, with 1); then the
-// interface, the turn's window, two timers, the unit holder's vtable and
-// unit, the map's messages, the CNSL record and the form.
-void civ3::MainScreen::destruct() {
-	MainScreen* self = this;
-	MainScreen* s = self;
+// The redraw list erased in the body; the animator's destructor, the redraw
+// list's (its storage freed), the turn's timer's, then the selectable units'
+// teardown, the interface's, the turn's window's, two timers', the unit
+// holder's, the map's messages', the CNSL record's and the form's follow as
+// members and bases. The selectable units' list's class has no destructor
+// of its own, so its nodes are deleted in the body: before the animator's
+// and the turn's timer's destructors rather than after them, which read
+// nothing of it.
+civ3::MainScreen::~MainScreen() {
+	MainScreen* s = this;
 	MapRedrawList* list = &s->map_list;
 	Point16* first = list->first;
 	ui::map_list_destroy_range(first, list->last);
 	list->last = first;
-	s->animator.destruct();
-	for (Point16* address = list->first; address != list->last; address = (address + 1)) {
-		Point16* point(address);
-		point->x = -1;
-		point->y = -1;
-	}
-	crt::operator_delete(list->first);
-	list->first = nullptr;
-	list->last = nullptr;
-	list->end = nullptr;
-	s->turn_timer.destruct();
 	civ3::UnitIdList* units = &s->selectable;
 	for (civ3::UnitIdNode* node = units->first; node;) {
 		const civ3::UnitIdNode* next = node->next;
@@ -298,13 +205,24 @@ void civ3::MainScreen::destruct() {
 	units->first = 0;
 	units->last = 0;
 	units->count = 0;
-	static_cast<MainGui*>(&s->main_gui)->destruct();
-	s->turn_window.Form::destruct();
-	s->hold_timer.destruct();
-	s->click_timer.destruct();
-	s->current_unit_holder.current_unit = 0;
-	destroy_array(&s->map_messages, sizeof(civ3::MapMessage), 0x32, &civ3::ui::map_message_destruct);
-	static_cast<civ3::ConsoleRecord*>(s)->DataIO::destruct();
-	static_cast<civ3::Form*>(self)->Form::destruct();
-	return;
+}
+// The redraw list made empty, and destroyed: its places (none are left after
+// the screen's erase) set to -1, its storage freed.
+civ3::MapRedrawList::MapRedrawList() {
+	allocator = 0;
+	first = nullptr;
+	last = nullptr;
+	end = nullptr;
+}
+civ3::MapRedrawList::~MapRedrawList() {
+	MapRedrawList* list = this;
+	for (Point16* address = list->first; address != list->last; address = (address + 1)) {
+		Point16* point(address);
+		point->x = -1;
+		point->y = -1;
+	}
+	crt::operator_delete(list->first);
+	list->first = nullptr;
+	list->last = nullptr;
+	list->end = nullptr;
 }

@@ -27,33 +27,24 @@ biq::Government* government(CivilopediaEntry* self) {
 
 } // namespace civ3::ui
 
+civ3::CivilopediaGovernment::~CivilopediaGovernment() { ui::civilopedia_page::free_entry(this); }
+
 civ3::CivilopediaEntry* civ3::CivilopediaGovernment::delete_entry(uint32_t flags) {
-	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
-	return ui::civilopedia_page::delete_entry<ui::civilopedia_government_destruct>(self, flags);
+	return ui::civilopedia_page::delete_entry(this, flags);
 }
-
-namespace civ3::ui {
-
-void civilopedia_government_destruct(CivilopediaEntry* self) {
-	destruct(self);
-}
-
-} // namespace civ3::ui
 
 void civ3::CivilopediaGovernment::draw_page() {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	uint8_t key_storage[0x104]{};
-	// The text reader and the second text's key, where the original's frame
-	// has them; the calls go below it.
+	// The second text's key, where the original's frame has it beside the
+	// text reader; the calls go below it.
 	constexpr uint32_t depth = 0x280;
-	TextReader reader_storage{};
-	TextReader* reader = &reader_storage;
 	char* const key = reinterpret_cast<char*>(key_storage);
 	ui::civilopedia_page::Page page(depth);
 	biq::Government* g = ui::government(self);
 	ui::civilopedia_page::record_at(self) = g;
 	page.head(self, 0x80002ceb);
-	page.read_texts(self, reader, key);
+	page.read_texts(self, key);
 	if (ui::civilopedia_page::Page::describes(self)) {
 		page.plain_blue_links();
 		page.paragraphs(self->more_lines, self->more_count);
@@ -105,61 +96,52 @@ void civ3::CivilopediaGovernment::draw_picture(int32_t x, int32_t y) {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	// The surface and sprite of the entry's own file, and below them those
 	// of the picture that stands for it, where the original's frame has
-	// them; the calls go below them.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	Sprite sprite_storage{};
-	Sprite* sprite = &sprite_storage;
-	Surface other_surface_storage{};
-	Surface* other_surface = &other_surface_storage;
-	Sprite other_sprite_storage{};
-	Sprite* other_sprite = &other_sprite_storage;
+	// them; the calls go below them. Each ends at the end of its block, a
+	// sprite before its surface.
 	const auto draw = [&](Sprite* picture) {
 		picture->draw(ui::civilopedia_page::form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	};
-	civ3::engine::surface_construct(surface);
-	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<Sprite> sprite_storage;
+	Sprite* sprite = sprite_storage.get();
 	surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	if (!self->large_picture.empty()) {
 		ui::civilopedia_page::cut_whole(surface, sprite, self->large_picture.ptr());
 		draw(sprite);
 	} else if (const int32_t tech = ui::government(self)->required_tech; tech != -1) {
 		// Its tech's picture.
-		civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(other_sprite));
-		civ3::ui::tech_picture(the_tech_tree().form(), tech, static_cast<civ3::Sprite*>(other_sprite));
+		ZeroFilled<Sprite> other_sprite_storage;
+		Sprite* other_sprite = other_sprite_storage.get();
+		civ3::ui::tech_picture(the_tech_tree().form(), tech, other_sprite);
 		draw(other_sprite);
-		static_cast<civ3::Sprite*>(other_sprite)->release();
-		ui::civilopedia_page::end_sprite(other_sprite);
+		other_sprite->release();
 	} else {
 		// The concepts'.
-		civ3::engine::surface_construct(other_surface);
-		civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(other_sprite));
+		ZeroFilled<Surface> other_surface_storage;
+		Surface* other_surface = other_surface_storage.get();
+		ZeroFilled<Sprite> other_sprite_storage;
+		Sprite* other_sprite = other_sprite_storage.get();
 		other_surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 		ui::civilopedia_page::cut_whole(other_surface, other_sprite, ::civ3::source_literals::str_concepts_large.ptr());
 		draw(other_sprite);
 		other_surface->Surface::release_surface();
-		static_cast<civ3::Sprite*>(other_sprite)->release();
-		ui::civilopedia_page::end_sprite(other_sprite);
-		civ3::engine::surface_destruct(other_surface);
+		other_sprite->release();
 	}
-	ui::civilopedia_page::end_sprite(sprite);
-	civ3::engine::surface_destruct(surface);
 }
 
 void civ3::CivilopediaGovernment::draw_icon(int32_t x, int32_t y, Form* window) {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	// The surface and sprite of a file's picture, where the original's
 	// frame has them; the calls go below them.
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	Sprite sprite_storage{};
-	Sprite* sprite = &sprite_storage;
 	const auto draw = [&](Sprite* picture) {
 		picture->draw(ui::civilopedia_page::window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	};
 	ui::civilopedia_page::small_ground(window, x, y, 0x80005dd7);
-	civ3::engine::surface_construct(surface);
-	civ3::engine::sprite_construct(static_cast<civ3::Sprite*>(sprite));
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<Sprite> sprite_storage;
+	Sprite* sprite = sprite_storage.get();
 	surface->Surface::init(0x80, 0x80, 0, 1, 0, 0);
 	if (!self->small_picture.empty()) {
 		ui::civilopedia_page::cut_whole(surface, sprite, self->small_picture.ptr());
@@ -171,9 +153,7 @@ void civ3::CivilopediaGovernment::draw_icon(int32_t x, int32_t y, Form* window) 
 		ui::civilopedia_page::cut_whole(surface, sprite, ::civ3::source_literals::str_concepts_small.ptr());
 		draw(sprite);
 		surface->Surface::release_surface();
-		static_cast<civ3::Sprite*>(sprite)->release();
+		sprite->release();
 	}
-	ui::civilopedia_page::end_sprite(sprite);
-	civ3::engine::surface_destruct(surface);
 }
 

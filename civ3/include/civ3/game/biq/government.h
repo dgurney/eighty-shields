@@ -24,6 +24,8 @@ static_assert(offsetof(GovernmentRelation, resistance_modifier) == 0x08);
 static_assert(sizeof(GovernmentRelation) == 0x0c);
 
 struct Government {
+	Government();
+	~Government();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	uint32_t relations_borrowed;       // 0x004, `relations` is not this record's to free
@@ -98,10 +100,3 @@ char* leader_title(const void* unread, int32_t gov, int32_t gender);
 } // namespace government
 
 } // namespace civ3::biq
-
-namespace civ3::game {
-
-civ3::biq::Government* biq_government_construct(civ3::biq::Government* g);
-uint32_t biq_government_destruct(civ3::biq::Government* g);
-
-} // namespace civ3::game

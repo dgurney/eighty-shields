@@ -7,7 +7,7 @@
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
 
-// The picker (constructor `picker_construct`, 0x006208a0): a drop-down
+// The picker (constructor 0x006208a0): a drop-down
 // choice, its current choice shown in a field with a button beside it, which
 // opens either a popup of the choices (where it has a parent,
 // Picker::set_parent) or its own drop list, a list box. The game's screens
@@ -29,8 +29,8 @@ struct PickerField : Form {
 	UiRect text_area;            // 0x578, the field less the button
 	CIV3_FIELDS(picker, text_area)
 
-
-	uint32_t destruct();
+	PickerField();
+	~PickerField();
 	uint32_t toggle(uint32_t unused_arg_0);
 	civ3::Word move_over(uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
 	uint32_t press(int32_t x, int32_t y);
@@ -46,6 +46,9 @@ struct PickerPopup : Popup {
 	void delete_owned(uint32_t) override;
 	Picker* picker;                   // 0x2134, owner notified on a choice
 	CIV3_FIELDS(picker)
+
+	PickerPopup();
+	~PickerPopup();
 };
 // Original PickerPopup.picker = Popup::size.
 
@@ -103,7 +106,8 @@ struct Picker {
 	uint32_t open_list();
 	uint32_t open_with_sound();
 	uint32_t select(int32_t id);
-	uint32_t destruct();
+	Picker();
+	virtual ~Picker();
 	int32_t add(const char* text, int32_t id);
 	uint32_t field_width();
 	uint32_t create(int32_t x, int32_t y, int32_t width, uint32_t height, Window* parent, uint32_t flags);
@@ -151,11 +155,8 @@ namespace civ3::ui {
 
 uint32_t combo_free_topbar();
 uint32_t combo_free_buttons();
-civ3::PickerField* picker_field_construct(civ3::PickerField* f);
-civ3::Picker* picker_construct(civ3::Picker* p);
 void picker_click_sound(uint32_t unused_self);
 
-uint32_t picker_destruct_thunk(Picker* p);
 
 uint32_t* combo_set_topbar(Sprite** sprites);
 uint32_t* combo_set_buttons(Sprite** sprites);
@@ -165,6 +166,5 @@ uint32_t picker_show_civilopedia(Picker*, int32_t id);
 uint32_t picker_popup_chosen(Popup* popup, int32_t, int32_t);
 uint32_t drop_list_form_chosen(Form* form, int32_t, int32_t);
 uint32_t drop_list_slot_74(Form* form, int32_t x, int32_t y);
-uint32_t picker_popup_destruct(Popup* popup);
 
 } // namespace civ3::ui

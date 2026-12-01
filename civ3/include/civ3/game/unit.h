@@ -55,7 +55,6 @@ struct UnitEscorters : DataIO {
 	int32_t next(int32_t* cursor, bool restart);
 	// Whether a slot of them holds an id.
 	bool any();
-	void destruct();
 };
 
 // A unit: a class whose base derives from DataIO, at 0, and from a class of
@@ -72,6 +71,9 @@ struct UnitBase : DataIO, IdItem {
 	// The DataIO base: 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
 	const DataIO& io() const { return *this; }
 	UnitBase();
+	// The animator and the unit's art forget it, and its escorters' record
+	// goes with it.
+	~UnitBase() override;
 	Vtable dataio_class() const override;
 	Vtable item_class() const override;
 	void delete_with(uint32_t flags) override;
@@ -404,11 +406,6 @@ struct Unit : UnitBase {
 	void set_escortee(int32_t id);
 	// Its escorters let go, and their record reset.
 	void release_escorters();
-	// The destructors of the unit and of its base, which the animator and the
-	// unit's art forget and whose escorters' record goes with it, and the
-	// vtables' scalar deleting destructors, the base item's for its list item.
-	void base_destruct();
-	void destruct();
 	// Whether it has an ability: its type has it, or the type of the units in it
 	// if it is an army of one type (army_type), but for the army ability itself.
 	bool has_ability(int32_t ability);
@@ -844,8 +841,6 @@ struct Unit : UnitBase {
 	// bring one, its owner's new city, which it leaves the game for; for none,
 	// the message of too many cities to its owner on the screen.
 	City* found_city(const char* name, int32_t id);
-	Unit* construct_base();
-	Unit* construct();
 
 	// The unit put first on the tile's chain (the tile's get_unit, then `unit`):
 	// in a free slot, or a new one after the last, the list grown where it is
@@ -881,6 +876,11 @@ static_assert(offsetof(TileUnitSlot, unit) == 0x4);
 static_assert(sizeof(TileUnitSlot) == 0x8);
 
 struct TileUnits {
+	// Empty, with no slots, and a lookup outside them 0 until the game's
+	// start sets it to -1.
+	TileUnits();
+	// Its slots freed.
+	virtual ~TileUnits();
 	// Its vtable's one slot, its scalar deleting destructor, is called by
 	// nothing.
 	virtual Vtable class_vtable() const;
@@ -927,9 +927,7 @@ namespace units {
 // the original copies from the byte at `allocator`), and destroyed, its storage
 // freed (the advisors' rows of units are such vectors); and the flak list of
 // four slots of 0.
-biq::IntVector* int_vector_construct(biq::IntVector* v, const uint8_t* allocator);
-uint32_t int_vector_destruct(biq::IntVector* v);
-void flak_units_construct();
+void flak_units_clear();
 
 } // namespace units
 

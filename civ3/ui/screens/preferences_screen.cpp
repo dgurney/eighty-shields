@@ -244,9 +244,8 @@ void preference_slider(civ3::ScrollBar* slider, civ3::AudioPreferences* prefs, i
 void civ3::AudioPreferences::run_prefs() {
 	AudioPreferences* prefs = this;
 
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	civ3::engine::surface_construct(surface);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
 	surface->Surface::init(civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
 	char* const file = civ3::the_scenario().resolve(::source_literals::str_preferences_background.ptr(), true);
 	surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1);
@@ -338,7 +337,6 @@ void civ3::AudioPreferences::run_prefs() {
 		civ3::ui::close_popups(false);
 		prefs->window()->run(0, 0, 0);
 	}
-	civ3::engine::surface_destruct(surface);
 }
 uint32_t civ3::AudioPreferences::scrolled(uint32_t id, int32_t scroll_position) {
 	AudioPreferences* prefs = this;
@@ -427,53 +425,10 @@ uint32_t civ3::AudioPreferences::on_key(uint32_t, const uint32_t key) {
 	}
 	return 1;
 }
-civ3::AudioPreferences* civ3::ui::preferences_construct(civ3::AudioPreferences* prefs) {
-	civ3::engine::form_construct(prefs);
-	civ3::engine::sprite_construct(&prefs->background);
-	civ3::ui::button_construct(&prefs->ok_button);
-	civ3::ui::button_construct(&prefs->cancel_button);
-	civ3::crt::eh_vector_vb_constructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), &civ3::ui::check_box_construct, &civ3::ui::check_box_complete_destruct);
-	civ3::ui::picker_construct(&prefs->speed_picker);
-	new (&prefs->speed_picker) AudioPicker;
-	civ3::ui::scroll_bar_construct(&prefs->effects_slider);
-	civ3::ui::scroll_bar_construct(&prefs->music_slider);
-	civ3::ui::scroll_bar_construct(&prefs->main_slider);
-	new (prefs->window()) civ3::AudioPreferences;
-	return prefs;
-}
-namespace {
-void destroy_preference_button(civ3::Button* button) {
-	civ3::Form* form = button;
-	new (form) civ3::Button;
-	button->Button::destruct_members();
-	static_cast<civ3::Button*>(static_cast<civ3::Control*>(button))->base_destruct();
-}
-void destroy_preference_slider(civ3::ScrollBar* slider, bool whole_first_button) {
-	new (slider) civ3::ScrollBar;
-	slider->reset_bar();
-	destroy_preference_button(&slider->last);
-	if (whole_first_button) civ3::ui::button_destruct(&slider->first);
-	else destroy_preference_button(&slider->first);
-	static_cast<civ3::Form*>(slider)->Form::destruct();
-}
-}
-uint32_t civ3::AudioPreferences::destruct() {
-	AudioPreferences* prefs = this;
-	new (prefs->window()) civ3::AudioPreferences;
-	destroy_preference_slider(&prefs->main_slider, false);
-	destroy_preference_slider(&prefs->music_slider, true);
-	destroy_preference_slider(&prefs->effects_slider, true);
-	prefs->speed_picker.destruct();
-	civ3::crt::eh_vector_destructor_iterator(&prefs->boxes, sizeof(CheckBox), std::size(prefs->boxes), &civ3::ui::check_box_complete_destruct);
-	destroy_preference_button(&prefs->cancel_button);
-	destroy_preference_button(&prefs->ok_button);
-	prefs->background.release();
-	return prefs->Form::destruct();
-}
 void civ3::AudioPreferences::delete_instance(uint32_t a0) {
 	AudioPreferences* prefs = this;
 	uint32_t flags = a0;
-	destruct();
+	prefs->~AudioPreferences();
 	if (flags & 1) crt::operator_delete(prefs);
 }
 // The same deleting destructor through the form's surface (slot 0xc).

@@ -162,7 +162,7 @@ void window_focus(Window* self, Window* control) {
 	Window* old = focused(controls);
 	if (control == old) return;
 	set_focus_lost(static_cast<Window*>(old));
-	if (!control_list_has(controls, static_cast<TextField*>(control))) return;
+	if (!control_list_has(controls, control)) return;
 	if (old && controls->count > 1) static_cast<::civ3::Window*>(old)->set_focus(0);
 	if (Window* now = focused(controls)) static_cast<::civ3::Window*>(now)->set_focus(1);
 }

@@ -79,17 +79,31 @@ void civ3::TradeNet::free_arrays() {
 	free(net->frontier);
 }
 
+civ3::TradeNet::TradeNet() {
+	per_tile = 0;
+	kept_steps = 0;
+	kept_frontier = 0;
+	steps = 0;
+	frontier = 0;
+}
+civ3::TradeNet::~TradeNet() { free_arrays(); }
+
 TradeNet* civ3::TradeNet::scalar_deleting_destructor(uint32_t flags) {
 	TradeNet* net = this;
-	net->free_arrays();
+	net->~TradeNet();
 	if (flags & 1) crt::operator_delete(net);
 	return net;
 }
 
-// The path finder holds nothing to release: its destructor only puts its
-// vtable back.
+// Its dword at 0x18, which nothing else writes, and its building flags.
+civ3::PathFinder::PathFinder() {
+	ability = 0;
+	improvement_flags = 0;
+}
+
 civ3::PathFinder* civ3::PathFinder::scalar_deleting_destructor(uint32_t flags) {
 	PathFinder* finder = this;
+	finder->~PathFinder();
 	if (flags & 1) crt::operator_delete(finder);
 	return finder;
 }

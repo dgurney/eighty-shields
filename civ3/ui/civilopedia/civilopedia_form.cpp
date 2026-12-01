@@ -416,59 +416,22 @@ void civ3::Civilopedia::close_civilopedia() {
 	static_cast<civ3::Form*>(self)->Form::reset_form();
 }
 
-namespace civ3::ui {
-
-namespace {
-
-// Its arrays of sprites, as its constructor makes them. The original makes
-// the back, next and up arrows as one array of 9.
-std::array<std::span<Sprite>, 7> sprite_arrays(Civilopedia* c) {
-	return {c->backgrounds, c->advance_boxes, c->bars, c->forward_arrows, c->backward_arrows, c->more_pictures,
-	        std::span<Sprite>(c->back_arrows, 9)};
-}
-constexpr uint32_t scroll_bar_size = sizeof(ScrollBar);
-
-} // namespace
-
-Civilopedia* civilopedia_construct(Civilopedia* self) {
-	civ3::engine::form_construct(static_cast<civ3::Form*>(self));
-	construct_game_popup(&self->popup);
-	for (const std::span<Sprite> a : sprite_arrays(self))
-		crt::eh_vector_constructor_iterator(a.data(), Sprite::size, static_cast<int32_t>(a.size()), &::civ3::engine::sprite_construct, &::civ3::engine::sprite_destruct);
-	for (Button* button : {&self->close_button, &self->up_button, &self->next_button, &self->back_button,
-	                            &self->forward_button, &self->backward_button, &self->more_button})
-		button_construct(button);
-	civ3::engine::surface_construct(&self->hit_surface);
-	crt::eh_vector_constructor_iterator(&self->row_scroll, scroll_bar_size, 2, &::civ3::ui::scroll_bar_construct, &::civ3::ui::scroll_bar_destruct);
-	new (self) civ3::Civilopedia;
-	self->entries = nullptr;
-	self->count = 0;
-	self->texts[0] = 0;
-	self->icons[0] = 0;
-	return self;
+// The Civilopedia: its form, its popup, its sprites (the original makes the
+// back, next and up arrows as one array of 9), its buttons, its hit surface
+// and its two scroll bars, then no entries and no files read.
+civ3::Civilopedia::Civilopedia() {
+	entries = nullptr;
+	count = 0;
+	texts[0] = 0;
+	icons[0] = 0;
 }
 
-} // namespace civ3::ui
-
-void civ3::Civilopedia::destruct() {
-	Civilopedia* self = this;
-	new (self) civ3::Civilopedia;
-	clear();
-	crt::eh_vector_destructor_iterator(&self->row_scroll, ui::scroll_bar_size, 2, &::civ3::ui::scroll_bar_destruct);
-	civ3::engine::surface_destruct(&self->hit_surface);
-	for (Button* button : {&self->more_button, &self->backward_button, &self->forward_button, &self->back_button,
-	                            &self->next_button, &self->up_button, &self->close_button})
-		ui::button_destruct(button);
-	const auto arrays = ui::sprite_arrays(self);
-	for (size_t k = arrays.size(); k-- > 0;)
-		crt::eh_vector_destructor_iterator(arrays[k].data(), Sprite::size, static_cast<int32_t>(arrays[k].size()), &::civ3::engine::sprite_destruct);
-	self->popup.GamePopup::destruct();
-	static_cast<civ3::Form*>(self)->Form::destruct();
-}
+// Its entries freed, then its members' destructors.
+civ3::Civilopedia::~Civilopedia() { clear(); }
 
 void civ3::Civilopedia::delete_instance(uint32_t flags) {
 	Civilopedia* self = this;
-	destruct();
+	this->Civilopedia::~Civilopedia();
 	if (flags & 1) crt::operator_delete(self);
 }
 

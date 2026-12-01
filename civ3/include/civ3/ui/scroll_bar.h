@@ -57,6 +57,8 @@ struct ScrollBar : Form {
 	void set_position(int32_t position);
 	void reset_thumb();
 	void set_button_size(int32_t size);
+	ScrollBar();
+	~ScrollBar();
 	uint32_t reset_bar();
 	uint32_t thumb_rect(civ3::UiRect* rect);
 	void release_drag(uint32_t unused_arg_0, uint32_t unused_arg_1);
@@ -104,10 +106,3 @@ int32_t scroll_bar_defaults_small();
 } // namespace ui
 } // namespace civ3
 
-namespace civ3::ui {
-
-civ3::ScrollBar* scroll_bar_construct(civ3::ScrollBar* self);
-
-void scroll_bar_destruct(ScrollBar* self);
-
-} // namespace civ3::ui

@@ -43,6 +43,8 @@ inline constexpr uint32_t draw_blended = 0x8c; // (under, onto, x, y, shades, pa
 } // namespace sprite_slot
 
 struct Sprite : Object {
+	explicit Sprite(struct Sprite** holder);
+	~Sprite() override;
 	civ3::Vtable class_vtable() const override;
 	civ3::Vtable vtable() const { return class_vtable(); }
 	uint32_t delete_object(uint32_t) override;
@@ -93,7 +95,6 @@ struct Sprite : Object {
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
 	            height, lock)
 
-	void destruct();
 	// Sprite slot 0x44: draws the sprite onto `surface` with its top left
 	// corner at (x, y), with `palette` for its own if not null.
 	uint32_t do_draw(Surface* surface, int32_t x, int32_t y, Palette* palette);
@@ -146,8 +147,6 @@ struct Sprite : Object {
 	int32_t do_width();
 };
 namespace sprite {
-
-Sprite* construct(Sprite* self, struct Sprite** holder);
 
 // An 8-bit sprite onto a 16-bit RGB555 surface, each pixel `Sixteenths` of
 // the sprite's and the rest the surface's (jgl.dll has one function for each).

@@ -53,11 +53,9 @@ void end_meeting(MpObject* self) {
 // original's `and 0x800000ff` and its fix of a negative remainder give it.
 uint32_t ring_index(int32_t start, int32_t i) { return static_cast<uint32_t>((start + i) % 256); }
 
-// A TripleList of the frame at `at`, empty, as the original constructs its
-// locals.
-TripleList* frame_list(TripleList* at) {
-	TripleList* l = at;
-	new (l) civ3::TripleList;
+// A TripleList of the frame, empty, as the original's inlined constructor
+// of its locals writes it.
+TripleList* frame_list(TripleList* l) {
 	l->count = 0;
 	l->head = nullptr;
 	l->tail = nullptr;
@@ -93,16 +91,6 @@ void fill_list(TripleList* l, int32_t* items) {
 		}
 		l->head = n;
 		++l->count;
-	}
-}
-
-// The list's nodes deleted by their destructors (slot 0, 1).
-void delete_nodes(TripleNode* first) {
-	for (TripleNode* n = first; n;) {
-		TripleNode* item(n);
-		TripleNode* next = item->next;
-		item->delete_with(1);
-		n = next;
 	}
 }
 
@@ -221,7 +209,9 @@ void civ3::MpObject::receive_offer(net::OfferMessage* message) {
 
 void civ3::MpObject::receive_deal(net::DealMessage* message) {
 	// The two lists in the frame, as the original's: the player's offers'
-	// 0x1c and the other's 0x2c below the entry esp; the calls go below.
+	// 0x1c and the other's 0x2c below the entry esp; the calls go below. Their
+	// destructors, which the original inlines, delete their nodes at the
+	// end, the other's first.
 	TripleList players_offers_storage{};
 	TripleList* players_offers = net::frame_list(&players_offers_storage);
 	TripleList others_offers_storage{};
@@ -231,8 +221,6 @@ void civ3::MpObject::receive_deal(net::DealMessage* message) {
 	const int32_t p = message->player, q = message->other;
 	player(p)->apply_trade(q, others_offers, players_offers);
 	player(q)->apply_trade(p, players_offers, others_offers);
-	net::delete_nodes(others_offers->head);
-	net::delete_nodes(players_offers->head);
 }
 
 void civ3::MpObject::receive_clear_deal(net::MessageHead*) {

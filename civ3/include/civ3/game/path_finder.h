@@ -8,6 +8,10 @@
 namespace civ3 {
 
 struct PathFinder {
+	// The fields its constructor sets: the ability and the building flags.
+	PathFinder();
+	// It holds nothing to release.
+	virtual ~PathFinder() = default;
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	int32_t unit;                      // 0x04, searching unit id

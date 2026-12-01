@@ -53,7 +53,8 @@ struct CityBuildings : DataIO {
 	CIV3_FIELDS(io, entries, count)
 	CIV3_SAVE_FIELDS((count, 0x20, 0x4))
 
-	civ3::Word destruct();
+	// Its entries freed.
+	~CityBuildings() override;
 	void resize(int32_t count);
 	int32_t age(uint32_t improvement);
 };
@@ -75,8 +76,6 @@ struct CityPopulation : DataIO {
 	int32_t size;                      // 0x20, the number of citizens
 	CIV3_FIELDS(io, specialists, size)
 	CIV3_SAVE_FIELDS((specialists, 0x1c, 0x4), (size, 0x20, 0x4))
-
-	uint32_t destruct();
 };
 
 // Its record's block, both counts as dwords (CityPopulation::read reads
@@ -178,8 +177,6 @@ struct Citizen : DataIO, IdItem {
 	// for one of another worker_type than the scenario's default citizen 4
 	// [likely: a specialist].
 	enum Mood : int32_t { happy = 0, content = 1, unhappy = 2, resisting = 3, specialist = 4 };
-
-	uint32_t destruct();
 
 	// A citizen under a player: owner_race and owner_turn that player's race
 	// and the turn, or for its own nationality -1 and its resistance ended;
@@ -832,8 +829,6 @@ struct City : CityBase {
 	// (Building::unit_telepad), once a turn (City::teleports).
 	bool can_teleport(Unit* u);
 
-	civ3::Word base_destruct();
-	civ3::Word destruct();
 	uint32_t set_governor(uint32_t settings);
 	uint32_t get_governor();
 	uint32_t set_build_never(uint32_t settings);
@@ -863,10 +858,3 @@ enum QueueOp : int32_t { queue_remove = 0, queue_put = 1 };
 } // namespace cities
 } // namespace civ3
 
-namespace civ3::game {
-
-City* city_base_construct(City* city);
-City* city_construct(City* city);
-CityCtpg* city_ctpg_construct(CityCtpg* p);
-
-} // namespace civ3::game

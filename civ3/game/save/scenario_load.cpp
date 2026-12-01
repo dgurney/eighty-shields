@@ -54,7 +54,6 @@ constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor
 constexpr uint32_t load_steps = 0xd;
 // The masks' words (biq::load_sequence's and biq::write_file's).
 constexpr uint32_t mask_words = 5;
-constexpr uint32_t leader_size = static_cast<uint32_t>(sizeof(civ3::biq::Leader));
 
 // The scenario's sections emptied, in the original's order, each by its
 // resize to 0.
@@ -162,9 +161,8 @@ void civ3::ScenarioBase::set_up() {
 void civ3::ScenarioBase::renew_flavors() {
 	ScenarioBase* s = this;
 	if (biq::Flavors* old = s->flavors) (void)old->delete_with(1);
-	biq::Flavors* made = static_cast<biq::Flavors*>(crt::operator_new(sizeof(biq::Flavors)));
-	if (made) made = biq::flavors::construct(made);
-	s->flavors = made;
+	void* const made = crt::operator_new(sizeof(biq::Flavors));
+	s->flavors = made ? new (made) biq::Flavors : nullptr;
 }
 
 uint32_t civ3::ScenarioBase::record_size() {
@@ -290,11 +288,8 @@ void read_calendar() {
 // player's (owner type 3) the other's.
 void civ3::Scenario::swap_players(int32_t a, int32_t b) {
 	Scenario* s = this;
-	biq::Leader temp_storage{};
-	biq::Leader* temp = &temp_storage;
-	temp->start_units = nullptr;
-	temp->start_techs = nullptr;
-	temp->reset(0);
+	ZeroFilled<biq::Leader> temp_storage;
+	biq::Leader* temp = temp_storage.get();
 	if (s->leader_count > 0 && s->first_human_player > -1) {
 		const auto leader = [&](int32_t i) -> biq::Leader* { return (s->leaders + static_cast<uint32_t>(i)); };
 		temp->assign(leader(a));
@@ -323,8 +318,6 @@ void civ3::Scenario::swap_players(int32_t a, int32_t b) {
 		biq::Colony* col = &s->colonies[static_cast<uint32_t>(i)];
 		swap(col->owner_type, col->owner);
 	}
-	temp->set_start_tech_count(0);
-	temp->set_start_unit_count(0);
 }
 
 // The LEAD records cut to the playable civilizations' count (GAME's, else
@@ -333,7 +326,6 @@ void civ3::Scenario::swap_players(int32_t a, int32_t b) {
 // file written; then the map's count of civilizations kept to it, 1 to 31.
 void civ3::Scenario::set_up_leaders() {
 	Scenario* s = this;
-	constexpr int32_t header = crt::array_header_size<biq::Leader>;
 	uint32_t mask_storage[5]{};
 	const auto mask = mask_storage;
 	int32_t civs = s->game_setup.playable_civ_count;
@@ -346,10 +338,7 @@ void civ3::Scenario::set_up_leaders() {
 			const uint32_t at = static_cast<uint32_t>(i);
 			((s->leaders + at))->assign((old + at));
 		}
-		if (old) {
-			crt::eh_vector_destructor_iterator(static_cast<void*>(old), leader_size, crt::array_header<biq::Leader>(old)->count, &game::biq_leader_destruct);
-			crt::operator_delete(reinterpret_cast<uint8_t*>(old) - header);
-		}
+		if (old) crt::delete_array(old);
 		write_mask(s, mask);
 		write_biq(s, mask);
 	}

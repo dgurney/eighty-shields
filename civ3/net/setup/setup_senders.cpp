@@ -6,7 +6,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/engine/biq_record_destruct.h"
 #include "civ3/ui/mp_setup_screen.h"
 #include "civ3/engine/text.h"
 #include "civ3/net/source_literals.h"
@@ -108,8 +107,8 @@ void civ3::MpSession::send_game_setup(int32_t) {
 }
 
 void civ3::MpSession::send_player(int32_t slot, int32_t) {
-	net::SetupPlayerMessage message_storage{};
-	net::SetupPlayerMessage* message = make_message<net::SetupPlayerMessage>(message_storage);
+	ZeroFilled<net::SetupPlayerMessage> message_storage;
+	net::SetupPlayerMessage* message = make_message<net::SetupPlayerMessage>(*message_storage.get());
 	if (mp_player::local_slot() != slot && !civ3::net::is_multiplayer_host()) return;
 	civ3::session_lock().lock();
 	mp_player::Record* r = mp_player::record(static_cast<uint32_t>(slot));
@@ -137,15 +136,13 @@ void civ3::MpSession::send_records(int32_t mode) {
 	self->send_game_setup(1);
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (!mp_player::record(k)->id) continue;
-		net::SetupRecordsMessage message_storage{};
-		net::SetupRecordsMessage* message = make_message<net::SetupRecordsMessage>(message_storage);
-		// The records' array constructed and destroyed around the copy of
-		// every record over it, as the original's.
-		void* const records(&message->records);
-		crt::eh_vector_constructor_iterator(records, mp_player::size, int32_t{mp_player::records}, &ui::mp_player_record_construct, &engine::biq_record_destruct_element);
-		std::memmove(civ3::raw_bytes(records), civ3::raw_bytes(mp_player::record(0)), mp_player::size * mp_player::records);
+		// The message's records are constructed with it, then every record
+		// copied over them; the original constructs them just before the copy
+		// and ends them after the send, with an empty destructor.
+		ZeroFilled<net::SetupRecordsMessage> message_storage;
+		net::SetupRecordsMessage* message = make_message<net::SetupRecordsMessage>(*message_storage.get());
+		std::memmove(civ3::raw_bytes(&message->records), civ3::raw_bytes(mp_player::record(0)), mp_player::size * mp_player::records);
 		net::send_to(static_cast<int32_t>(k), message);
-		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, &engine::biq_record_destruct_element);
 		if (!self->owes_files[k] || !civ3::net::is_multiplayer_host()) continue;
 		if (mp_player::record(k)->id != net::mp_local_id()) {
 			const int32_t kind = mp_setup::the_mp_setup().game_kind;

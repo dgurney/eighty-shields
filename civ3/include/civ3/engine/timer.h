@@ -29,7 +29,8 @@ struct EngineTimer {
 	CIV3_FIELDS(vtable, direct_callback, flags, id, callback, method, second_argument, first_argument, interval, posted,
 	            resolution, reserved)
 
-	uint32_t destruct();
+	EngineTimer();
+	virtual ~EngineTimer();
 	uint32_t stop();
 	uint32_t reset();
 	EngineTimer* scalar_deleting_destructor(uint32_t flags);
@@ -46,7 +47,6 @@ struct EngineTimer {
 
 namespace civ3::engine {
 
-civ3::EngineTimer* timer_construct(civ3::EngineTimer* timer);
 uint32_t timer_callback_tick(uint32_t unused_arg_0, uint32_t unused_arg_1, EngineTimer* timer, uint32_t unused_arg_3, uint32_t unused_arg_4);
 uint32_t timer_system_init();
 uint32_t timer_system_shutdown();

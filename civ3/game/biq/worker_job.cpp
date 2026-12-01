@@ -6,8 +6,8 @@
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/exe_names.h"
 
-// The constructor: no names, one turn, nothing required. Returns the record.
-civ3::biq::WorkerJob* civ3::biq::worker_job::construct(WorkerJob* r) {
+civ3::biq::WorkerJob::WorkerJob() {
+	WorkerJob* r = this;
 	r->unread = 0;
 	r->name.assign_padded("");
 	r->civilopedia_entry.assign_padded("");
@@ -16,7 +16,6 @@ civ3::biq::WorkerJob* civ3::biq::worker_job::construct(WorkerJob* r) {
 	r->required_resources[0] = -1;
 	r->required_resources[1] = -1;
 	r->order.assign_padded("");
-	return r;
 }
 
 // The record reader (civ3/include/civ3/game/biq/reader.h): the name and the

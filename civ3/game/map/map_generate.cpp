@@ -16,7 +16,7 @@
 #include "civ3/globals.h"
 #include "platform/timer.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/game/continents.h"
+#include "civ3/game/map.h"
 #include "civ3/game/map_sight.h"
 #include "civ3/game/interface.h"
 #include "platform/input.h"

@@ -317,9 +317,8 @@ void civ3::MainScreen::upgrade_all_units(int32_t type) {
 		tell(::civ3::source_literals::str_no_gold_to_upgrade_all.ptr());
 		return;
 	}
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	ui::construct_game_popup(popup);
+	ZeroFilled<GamePopup> popup_storage;
+	GamePopup* popup = popup_storage.get();
 	engine::text_param_string(0, name, -1, -1);
 	engine::text_param_int(0, count);
 	engine::text_param_int(1, static_cast<int32_t>(cost));
@@ -332,6 +331,5 @@ void civ3::MainScreen::upgrade_all_units(int32_t type) {
 				u->upgrade(false);
 		});
 	}
-	popup->GamePopup::destruct();
 }
 

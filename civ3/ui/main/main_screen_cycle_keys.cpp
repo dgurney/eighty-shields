@@ -127,9 +127,8 @@ uint8_t civ3::MainScreen::group_move(Unit* u, uint8_t ctrl) {
 
 void civ3::MainScreen::cancel() {
 	MainScreen* self = this;
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	ui::set_text(popup, ::source_literals::str_reallyquit.ptr(), ui::none);
 	if (static_cast<uint32_t>(popup->show(0, 0))) {
 		ui::close_popups(false);
@@ -137,7 +136,6 @@ void civ3::MainScreen::cancel() {
 		self->turn_timer.stop();
 		if (SoundProxy* music = map_music()) music->stop();
 	}
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
 }
 
 void civ3::MainScreen::m_key() {
@@ -146,9 +144,8 @@ void civ3::MainScreen::m_key() {
 	Player* p = player(self->screen_player);
 	if (p->government == the_scenario().transition_government || p->mobilized == 1) return;
 	if (!p->knows_tech_with_flags(0x20u)) return;
-	civ3::GamePopup popup_storage{};
-	Popup* popup = &popup_storage;
-	ui::construct_game_popup(static_cast<GamePopup*>(popup));
+	ZeroFilled<GamePopup> popup_storage;
+	Popup* popup = popup_storage.get();
 	ui::set_text(popup, ::source_literals::str_changemobilization.ptr(), player(self->screen_player)->mobilized);
 	const int32_t chosen = popup->show(0, 0);
 	if (civ3::net::is_multiplayer()) {
@@ -159,6 +156,5 @@ void civ3::MainScreen::m_key() {
 		q->mobilized = chosen;
 		q->recompute_gains();
 	}
-	static_cast<GamePopup*>(popup)->GamePopup::destruct();
 }
 

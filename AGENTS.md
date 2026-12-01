@@ -79,7 +79,9 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   "The rules' interface"), never a `civ3/ui/` header; enforced by ctest's `ui_ban`.
 - **Game classes:** game structs are ordinary classes in `civ3/include/civ3/` that list
   their data members with `CIV3_FIELDS(...)` (`civ3/classes.h`) and name their original
-  vtable in `class_vtable()`; functions that take the object first are its methods.
+  vtable in `class_vtable()`; functions that take the object first are its methods. The
+  original's constructors and destructors are the classes' own; frame locals are
+  `ZeroFilled<X>` (`docs/ARCHITECTURE.md`, "Game classes").
 - **Globals:** each original writable global has one declaration. One file's global sits
   in that file's unnamed namespace (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`); a global several
   files use is a member of its layer's owner struct (`civ3/include/civ3/{game,ui,engine,net}/state.h`,

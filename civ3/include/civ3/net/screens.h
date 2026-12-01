@@ -14,7 +14,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/governor.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/victory_status.h"
 #include "civ3/ui/mp_waiting.h"

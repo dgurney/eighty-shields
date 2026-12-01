@@ -53,8 +53,8 @@ struct WonderSplash : Form {
 	int32_t idle();
 	void move(int32_t x, int32_t y);
 	void click(int32_t x, int32_t y);
-	// 0x005cfec0
-	uint32_t destruct();
+	WonderSplash();
+	// Its destructor (0x005cfec0) is its members' and its form's.
 };
 
 } // namespace civ3

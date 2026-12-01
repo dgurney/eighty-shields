@@ -24,31 +24,15 @@ using civ3::DrawingFont;
 using civ3::DrawingFontTable;
 using civ3::JglFont;
 
-struct FontArray {
-	int32_t count;
-	civ3::DrawingFont first;
-	CIV3_FIELDS(count, first)
-
-	static const uint32_t header_size;
-};
-inline constexpr uint32_t FontArray::header_size = offsetof(FontArray, first);
-// The original array starts at offset 4.
-
 } // namespace
 
-civ3::DrawingFont* civ3::engine::font_construct(civ3::DrawingFont* font) {
-	new (font) civ3::DrawingFont;
-	font->jgl_font=0;
-	return font;
-}
+civ3::DrawingFont::DrawingFont() { jgl_font = 0; }
+civ3::DrawingFont::~DrawingFont() { release(); }
 void civ3::DrawingFont::release() {
 	DrawingFont* font = this;
 	if (font->jgl_font) the_jgl()->destroy_font(font->jgl_font);
 	font->baseline_height=0;font->line_height=0;font->ascent=0;font->descent=0;font->extra_height=-1;
 	return;
-}
-void civ3::engine::font_destruct(civ3::DrawingFont* font) {
-	font->release();
 }
 uint32_t civ3::DrawingFont::create(const char* name, uint32_t size, uint32_t style) {
 	DrawingFont* font = this;
@@ -130,11 +114,11 @@ void civ3::engine::fonts_shutdown() {
 	default_font() = nullptr;
 	return;
 }
-civ3::DrawingFontTable* civ3::engine::font_table_construct(civ3::DrawingFontTable* table) {
-	new (table) civ3::DrawingFontTable;
-	table->count=0;table->fonts=nullptr;
-	return table;
+civ3::DrawingFontTable::DrawingFontTable() {
+	count = 0;
+	fonts = nullptr;
 }
+civ3::DrawingFontTable::~DrawingFontTable() { release(); }
 void civ3::DrawingFontTable::release() {
 	DrawingFontTable* table = this;
 	if (table->fonts) table->fonts->delete_fonts(3);
@@ -144,7 +128,7 @@ void civ3::DrawingFontTable::release() {
 // Its deleting destructor (slot 0): its own vtable, its fonts released.
 civ3::DrawingFontTable* civ3::DrawingFontTable::scalar_deleting_destructor(uint32_t flags) {
 	DrawingFontTable* table = this;
-	table->release();
+	table->~DrawingFontTable();
 	if (flags & 1) civ3::crt::operator_delete(table);
 	return table;
 }
@@ -157,14 +141,10 @@ uint32_t civ3::DrawingFontTable::create(const char* path, const char* name, int3
 	table->minimum = low;
 	const int32_t count = static_cast<int32_t>(static_cast<uint32_t>(high) - static_cast<uint32_t>(low)) / step + 1;
 	table->count = count;
-	const uint32_t all = static_cast<uint32_t>(count) * 8;
-	constexpr uint32_t font_size = sizeof(DrawingFont);
-	void* const block = civ3::crt::operator_new(all * font_size + FontArray::header_size);
-	FontArray* fonts = static_cast<FontArray*>(block);
-	table->fonts = fonts ? &fonts->first : nullptr;
+	// new[] of 8 styles of each size.
+	DrawingFont* const fonts = civ3::crt::new_array<DrawingFont>(static_cast<uint32_t>(count) * 8);
+	table->fonts = fonts;
 	if (!fonts) return 4;
-	fonts->count = all;
-	civ3::crt::eh_vector_constructor_iterator(&fonts->first, font_size, all, &engine::font_construct, &engine::font_destruct);
 	for (uint32_t style = 0; style < 8; ++style) {
 		int32_t size = low;
 		for (uint32_t i = 0; size <= high; ++i, size = static_cast<int32_t>(static_cast<uint32_t>(size) + step)) {
@@ -180,11 +160,11 @@ void* civ3::DrawingFont::vector_deleting_destructor(uint32_t flags) {
 	DrawingFont* font = this;
 	if (flags & 2) {
 		civ3::crt::ArrayHeader* array = civ3::crt::array_header<DrawingFont>(font);
-		civ3::crt::eh_vector_destructor_iterator(font, sizeof(DrawingFont), array->count, &engine::font_destruct);
+		civ3::crt::destroy_array_elements(font);
 		if (flags & 1) civ3::crt::operator_delete(array);
 		return array;
 	}
-	font->release();
+	font->~DrawingFont();
 	if (flags & 1) civ3::crt::operator_delete(font);
 	return font;
 }
@@ -200,8 +180,6 @@ DrawingFont* civ3::DrawingFontTable::get(const int32_t size, int32_t style) {
 	return &table->fonts[count * static_cast<uint32_t>(style) + static_cast<uint32_t>(index)];
 }
 uint32_t civ3::engine::font_global_initialize() {civ3::engine::font_global_construct();return civ3::engine::font_global_register();}
-civ3::DrawingFont* civ3::engine::font_global_construct() {return civ3::engine::font_construct(&civ3::global_font());}
+civ3::DrawingFont* civ3::engine::font_global_construct() { return new (&civ3::global_font()) DrawingFont; }
 uint32_t civ3::engine::font_global_register() {return platform::lifetime::on_exit(&civ3::engine::font_global_destruct);}
-void civ3::engine::font_global_destruct() {
-	civ3::global_font().release();
-}
+void civ3::engine::font_global_destruct() { std::destroy_at(&civ3::global_font()); }

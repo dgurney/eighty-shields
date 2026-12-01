@@ -52,7 +52,6 @@ struct PalaceView : Form {
 	CIV3_FIELDS(palace, close_box, close_button, style_buttons, style_pictures, picture, style_sprites, surface,
 	            places, style, part_counts, part_needs, most_parts, hover, pending_key, loaded)
 
-	static constexpr uint32_t sprite_size = sizeof(Sprite);
 	static constexpr uint32_t styles = 5;
 	static constexpr int32_t close_id = 5;
 
@@ -94,7 +93,8 @@ struct PalaceView : Form {
 	// its parts to choose drawn and the view repainted where it has levels to
 	// build.
 	void command(int32_t id);
-	uint32_t destruct();
+	PalaceView();
+	~PalaceView() override;
 	// The palace's view (0x0057b4d0): its rows cleared, each palace reset as
 	// palace_reset does, and the view's reset (0x3410 to -1) with the dword
 	// after it.
@@ -134,7 +134,6 @@ void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const
 
 namespace civ3::ui {
 
-civ3::PalaceView* palace_view_construct(civ3::PalaceView* self);
-uint32_t palace_view_destroy();
+void palace_view_destroy();
 
 } // namespace civ3::ui

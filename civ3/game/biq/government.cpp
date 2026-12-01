@@ -15,17 +15,15 @@ using civ3::Scenario;
 using civ3::biq::Government;
 using civ3::biq::GovernmentRelation;
 
-constexpr uint32_t array_header = civ3::crt::array_header_size<civ3::biq::Government>;
 constexpr uint32_t relation_size = sizeof(civ3::biq::GovernmentRelation);
-constexpr uint32_t government_record_size = sizeof(civ3::biq::Government);
 
 } // namespace
 
 // The constructor: no flags or names, the levels and rates of a new
 // government, no tech, and no relations. unknown_18 and unknown_1c4 are left
 // as they are.
-civ3::biq::Government* civ3::game::biq_government_construct(civ3::biq::Government* g) {
-	new (g) civ3::biq::Government;
+civ3::biq::Government::Government() {
+	Government* g = this;
 	g->relations_borrowed = 0;
 	g->unread = 0;
 	g->is_default = 0;
@@ -61,24 +59,21 @@ civ3::biq::Government* civ3::game::biq_government_construct(civ3::biq::Governmen
 	g->free_units_per_town = 0;
 	g->free_units_per_city = 0;
 	g->free_units_per_metropolis = 0;
-	return g;
 }
 // The destructor: the vtable, and the relations freed.
-uint32_t civ3::game::biq_government_destruct(civ3::biq::Government* g) {
-	return g->set_relations(0, 1);
-}
+civ3::biq::Government::~Government() { set_relations(0, 1); }
 // The deleting destructor (0x00403460, the vtable's slot 0): with flag 2 the
 // array whose count is before `this`, each record destructed, last first;
 // else this record's destructor, inlined. With flag 1 the block freed too.
 // Returns the block.
 void* civ3::biq::Government::delete_records(uint32_t flags) {
 	civ3::biq::Government* g = this;
-	uint8_t* block = reinterpret_cast<uint8_t*>(g);
+	void* block = g;
 	if (flags & 2) {
-		block = block - static_cast<int32_t>(array_header);
-		civ3::crt::eh_vector_destructor_iterator(g, government_record_size, civ3::crt::array_header<civ3::biq::Government>(g)->count, &civ3::game::biq_government_destruct);
+		block = civ3::crt::array_header<civ3::biq::Government>(g);
+		civ3::crt::destroy_array_elements(g);
 	} else {
-		g->set_relations(0, 1);
+		g->~Government();
 	}
 	if (flags & 1) civ3::crt::operator_delete(block);
 	return block;
@@ -157,18 +152,12 @@ civ3::Word civ3::ScenarioBase::resize_governments(int32_t count) {
 		result = (*s->governments).delete_records(biq::Government::delete_array);
 	s->governments = nullptr;
 	if (count > 0) {
+		// new[]'s: the null block where the allocation fails, else the
+		// constructor iterator's count.
 		const uint32_t n = static_cast<uint32_t>(count);
-		uint8_t* const block =
-			static_cast<uint8_t*>(civ3::crt::operator_new(n * government_record_size + array_header));
-		// The original keeps the block in its argument's slot, for its unwind.
-		result = block;
-		uint8_t* array = nullptr;
-		if (block) {
-			(reinterpret_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
-			array = block + static_cast<int32_t>(array_header);
-			result = civ3::crt::eh_vector_constructor_iterator(array, government_record_size, static_cast<int32_t>(n), &civ3::game::biq_government_construct, &civ3::game::biq_government_destruct);
-		}
-		s->governments = reinterpret_cast<biq::Government*>(array);
+		biq::Government* const array = civ3::crt::new_array<biq::Government>(n);
+		result = array ? civ3::Word(n) : civ3::Word(0u);
+		s->governments = array;
 	}
 	s->government_count = count;
 	return result;

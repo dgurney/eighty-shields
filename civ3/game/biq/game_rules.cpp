@@ -37,12 +37,12 @@ constexpr int32_t timescale_units[7] = {50, 40, 25, 20, 10, 5, 2};
 
 } // namespace
 
-civ3::biq::GameSetup* civ3::game::biq_game_setup_construct(civ3::biq::GameSetup* g) {
-	g->playable_civs = nullptr;
-	g->civ_alliances = nullptr;
-	g->fantasy_mode = 0;
-	g->reset();
-	return g;
+// The constructor: no arrays, not in fantasy mode, then the reset.
+civ3::biq::GameSetup::GameSetup() {
+	playable_civs = nullptr;
+	civ_alliances = nullptr;
+	fantasy_mode = 0;
+	reset();
 }
 // set_playable_civ_count(n): both arrays freed, and n of each allocated, the
 // civilizations -1 and the alliances 0. Returns what the original leaves:
@@ -66,10 +66,8 @@ uint32_t civ3::biq::GameSetup::set_playable_civ_count(uint32_t n) {
 	return static_cast<uint32_t>(i);
 }
 
-uint32_t civ3::biq::GameSetup::destruct() {
-	biq::GameSetup* g = this;
-	return g->set_playable_civ_count(0u);
-}
+// The destructor: both arrays freed.
+civ3::biq::GameSetup::~GameSetup() { set_playable_civ_count(0u); }
 
 // reset(): the defaults of a new scenario, as the editor's [guess]: every
 // civilization's alliances and arrays gone, the standard timescale from 4000
@@ -138,6 +136,12 @@ uint32_t civ3::biq::GameSetup::reset() {
 	return 0;
 }
 
+// The constructor: no arrays, then the reset.
+civ3::biq::Rules::Rules() {
+	spaceship_parts = nullptr;
+	culture_level_names = nullptr;
+	reset();
+}
 // reset(): the defaults of the rules, nothing allocated. Leaves unknown_90,
 // unknown_94 and unknown_cc. Returns shield_cost_in_gold, the last clamp's.
 uint32_t civ3::biq::Rules::reset() {
@@ -198,33 +202,20 @@ uint32_t civ3::biq::Rules::reset() {
 	r->golden_age_turns = 0;
 	return static_cast<uint32_t>(cost);
 }
-// The destructor: both arrays freed, the vtable the class's own. Returns
-// what the original leaves: the last delete's result, or 0 without the
-// spaceship parts.
-uint32_t civ3::biq::Rules::destruct() {
-	civ3::biq::Rules* r = this;
-	if (civ3::biq::CultureLevelName* names = r->culture_level_names) civ3::crt::operator_delete(names);
-	r->culture_level_names = nullptr;
-	r->culture_level_count = 0;
-	uint32_t result = 0;
-	if (int32_t* const parts = r->spaceship_parts) {
-		civ3::crt::operator_delete(parts);
-		result = 0u;
-	}
-	r->spaceship_parts = nullptr;
-	r->spaceship_part_count = 0;
-	return result;
+// The destructor: both arrays freed, the vtable the class's own.
+civ3::biq::Rules::~Rules() {
+	if (civ3::biq::CultureLevelName* names = culture_level_names) civ3::crt::operator_delete(names);
+	culture_level_names = nullptr;
+	culture_level_count = 0;
+	if (int32_t* const parts = spaceship_parts) civ3::crt::operator_delete(parts);
+	spaceship_parts = nullptr;
+	spaceship_part_count = 0;
 }
-// The vtable's scalar deleting destructor(flags): the destructor's work, and
-// the object deleted if bit 0 is set. Returns the object.
+// The vtable's scalar deleting destructor(flags): the destructor, and the
+// object deleted if bit 0 is set. Returns the object.
 civ3::biq::Rules* civ3::biq::Rules::delete_with(const uint32_t flags) {
 	civ3::biq::Rules* r = this;
-	if (civ3::biq::CultureLevelName* names = r->culture_level_names) civ3::crt::operator_delete(names);
-	r->culture_level_names = nullptr;
-	r->culture_level_count = 0;
-	if (int32_t* const parts = r->spaceship_parts) civ3::crt::operator_delete(parts);
-	r->spaceship_parts = nullptr;
-	r->spaceship_part_count = 0;
+	r->~Rules();
 	if (flags & 1) civ3::crt::operator_delete(r);
 	return r;
 }

@@ -26,7 +26,10 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/ui/state.h"
 
 namespace {
@@ -122,14 +125,9 @@ void set_arrow(ScrollBar* self, civ3::Button* arrow, uint32_t first_image) {
 
 // ------------------------------------------------------------ making
 
-civ3::ScrollBar* civ3::ui::scroll_bar_construct(civ3::ScrollBar* self) {
-	eng::form_construct(self);
-	civ3::ui::button_construct(&self->first);
-	civ3::ui::button_construct(&self->last);
-	new (self) civ3::ScrollBar;
-	set_defaults(self);
-	self->pointer_entered = 0;
-	return self;
+civ3::ScrollBar::ScrollBar() {
+	set_defaults(this);
+	pointer_entered = 0;
 }
 // The reset: the defaults, its arrows' resets (their slot 0x170) and the
 // cursor refreshed.
@@ -142,9 +140,7 @@ uint32_t civ3::ScrollBar::reset_bar() {
 }
 // The destructor: its vtables, its reset, its two arrows' destructors
 // inlined, the last's first, and its form's.
-void civ3::ui::scroll_bar_destruct(ScrollBar* self) {
-	civ3::ui::destruct_scroll_bar(self);
-}
+civ3::ScrollBar::~ScrollBar() { reset_bar(); }
 // create(x, y, width, height, parent, id, style): the bar's window in
 // `parent`, of `style`'s bits added to its background's (1 makes it a
 // child window, 2 leaves out its arrows), running across if wider than

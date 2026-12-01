@@ -269,13 +269,12 @@ void civ3::Unit::animate_cruise_missile(int32_t x, int32_t y) {
 
 void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 	Unit* u = this;
-	// Zeroed storage, which animation_construct builds where the original does.
-	alignas(Animation) uint8_t effect_bytes[sizeof(Animation)]{};
-	Animation* effect = reinterpret_cast<Animation*>(effect_bytes);
 	int32_t center_x = (civ3::game::the_interface().screen_tiles().left + civ3::game::the_interface().screen_tiles().right) / 2;
 	const int32_t center_y = (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
 	if ((center_x & 1) != (center_y & 1)) center_x += (center_y & 1) ? 1 : -1;
-	civ3::engine::animation_construct(effect);
+	// The effect's animation, a local of the frame made here.
+	ZeroFilled<Animation> effect_storage;
+	Animation* effect = effect_storage.get();
 	if (!(preferences(u) & 0x400)) {
 		show(x, y);
 		reveal(u, x, y);
@@ -333,7 +332,6 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		civ3::game::the_interface().clear_battle_effects();
 		civ3::the_unit_art().release_animation(effect);
 	}
-	effect->destruct();
 }
 
 // Animate an air drop flight onto (x, y) and restore camera and unit position.
@@ -502,9 +500,6 @@ void civ3::Unit::animate_strike_flight(int32_t x, int32_t y, int32_t direction, 
 // 0x005ca860: Animate an air strike flyover and hit effect on (x, y).
 void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 	Unit* u = this;
-	// Zeroed storage, which animation_construct builds where the original does.
-	alignas(Animation) uint8_t effect_bytes[sizeof(Animation)]{};
-	Animation* effect = reinterpret_cast<Animation*>(effect_bytes);
 	// The original's path is MAX_PATH bytes. The INI's path names the unit
 	// icons' folder line twice, and a line is up to TextReader::line_max - 1
 	// bytes, so this one holds Art\Units\, both, \, .INI and the NUL.
@@ -520,7 +515,9 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 		if (centre_x & 1) --centre_x;
 		if (centre_y & 1) ++centre_x;
 	}
-	civ3::engine::animation_construct(effect);
+	// The effect's animation, a local of the frame made here.
+	ZeroFilled<Animation> effect_storage;
+	Animation* effect = effect_storage.get();
 	if (!(preferences(u) & 0x400)) {
 		show(x, y);
 		reveal(u, x, y);
@@ -528,7 +525,6 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 		running(true);
 		wait(200);
 		running(false);
-		effect->destruct();
 		return;
 	}
 	const int32_t direction =
@@ -597,7 +593,6 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 	u->update_strike_sight(x, y);
 	civ3::game::the_interface().clear_battle_effects();
 	civ3::the_unit_art().release_animation(effect);
-	effect->destruct();
 }
 
 // 0x005caf80: Spawn a bombardment hit or miss tile effect on (x, y).
@@ -616,9 +611,9 @@ void civ3::Unit::bombard_animation(int32_t x, int32_t y, bool hit) {
 	seen |= map::tile_at(x, y)->visible[2];
 	seen |= map::tile_at(x, y)->visible_by_recon;
 	if (!(seen & (1u << (static_cast<uint32_t>(civ3::player(screen)->id) & 31)))) return;
-	TileEffect* at(static_cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
+	void* const block = civ3::crt::operator_new(uint32_t{sizeof(TileEffect)});
+	TileEffect* const at = block ? new (block) TileEffect : nullptr;
 	TileEffect* e = at;
-	if (e) civ3::engine::animation_construct(&e->animation);
 	const auto draw = [&] { return static_cast<int32_t>(civ3::crt::rand()); };
 	const int32_t across = draw() % 21, up = draw() % 21, which = draw() % 4;
 	e->x = x;
@@ -724,9 +719,6 @@ void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
 // 0x005cb2a0: Animate a SAM interception on (x, y).
 void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	Unit* u = this;
-	// Zeroed storage, which animation_construct builds where the original does.
-	alignas(Animation) uint8_t effect_bytes[sizeof(Animation)]{};
-	Animation* effect = reinterpret_cast<Animation*>(effect_bytes);
 	int32_t offset_a{}, offset_b_storage{};
 	int32_t& offset_b = offset_b_storage;
 	int32_t step_dx{}, step_dy_storage{};
@@ -738,7 +730,9 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 		if (centre_x & 1) --centre_x;
 		if (centre_y & 1) ++centre_x;
 	}
-	civ3::engine::animation_construct(effect);
+	// The effect's animation, a local of the frame made here.
+	ZeroFilled<Animation> effect_storage;
+	Animation* effect = effect_storage.get();
 	if (!(preferences(u) & 0x400)) {
 		show(x, y);
 		reveal(u, x, y);
@@ -746,7 +740,6 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 		running(true);
 		wait(200);
 		running(false);
-		effect->destruct();
 		return;
 	}
 	const int32_t direction =
@@ -812,7 +805,6 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	u->update_strike_sight(x, y);
 	civ3::game::the_interface().clear_battle_effects();
 	civ3::the_unit_art().release_animation(effect);
-	effect->destruct();
 }
 
 // 0x005c9f10: Animate air combat between `u` and `interceptor` over (x, y).

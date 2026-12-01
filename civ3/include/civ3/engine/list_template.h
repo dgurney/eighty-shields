@@ -11,14 +11,11 @@ namespace civ3::list_template {
 
 // The item and node constructors inlined by add (0x004017e0 and
 // 0x00401130): an object made in `arena` (the heap for none), whose arena
-// object takes the arena it was made in (object_arena, then cleared).
+// object takes the arena it was made in.
 template <class T> T* make(Arena* arena) {
 	void* const block = new_in_arena(sizeof(T), arena);
 	if (!block) return nullptr;
-	T* const object = new (block) T;
-	object->ArenaVirtualBase::arena = object_arena();
-	object_arena() = nullptr;
-	return object;
+	return new (block) T;
 }
 
 // A node of `id` and an item, made in the list's arena or else its virtual

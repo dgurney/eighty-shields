@@ -1,7 +1,5 @@
 // The file window as the Save and Load dialogs (civ3/game/save/save_dialogs.cpp)
-// make and end it: its caption, its show for a save or a load, and its
-// destructor, which both inline, the load's twice and to two depths; each
-// calls what its original calls, in its order.
+// make it: its caption and its show for a save or a load.
 
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/timer.h"
@@ -27,88 +25,7 @@ namespace {
 
 using civ3::FileWindow;
 
-// Its first steps, which every inlining has: its vtables, and its form reset
-// (0x004a0640, a jmp to Form::reset_form).
-void destruct_window_start(FileWindow* window) {
-	new (window) civ3::FileWindow;
-	static_cast<civ3::Form*>(window)->Form::reset_form();
-}
-
-// A scroll bar, inlined whole: its vtables and reset, its buttons, then its
-// form's part.
-void destruct_scroll_bar(civ3::ScrollBar* bar) {
-	new (bar) civ3::ScrollBar;
-	bar->reset_bar();
-	civ3::ui::button_destruct(&bar->last);
-	civ3::ui::button_destruct(&bar->first);
-	static_cast<civ3::Form*>(bar)->Form::destruct();
-}
-
-// The browser's list box's parts (its virtual bases, list_box.h): its form,
-// whose destructor list_box_destruct is and which ends with the form's
-// part, and the list's part.
-
-// The browser inlined as far as its text field: its vtable and close, its
-// list box's parts.
-void destruct_browser_start(civ3::FileBrowser* browser) {
-	browser->close();
-	civ3::ListBox* list = &browser->list;
-	civ3::ui::list_box_destruct(list->window());
-	civ3::ui::list_part_destruct(list->fixed_part());
-	list->window()->Form::destruct();
-}
-
-// The browser's sprite, the last of its parts.
-void destruct_browser_sprite(civ3::FileBrowser* browser) {
-	browser->sprite.release();
-}
-
 } // namespace
-
-// The window as the load's cancel leaves it: the scroll bar's and the
-// browser's destructors called.
-void civ3::FileWindow::destruct_cancelled() {
-	FileWindow* window = this;
-	destruct_window_start(window);
-	civ3::ui::scroll_bar_destruct(&window->scroll_bar);
-	window->browser.destruct();
-	static_cast<civ3::Form*>(window)->Form::destruct();
-}
-
-// As the Save dialog leaves it: the scroll bar inlined, and the browser as far
-// as its text field, whose destructor and its buttons' it calls.
-void civ3::FileWindow::destruct_saved() {
-	FileWindow* window = this;
-	destruct_window_start(window);
-	destruct_scroll_bar(&window->scroll_bar);
-	civ3::FileBrowser* browser = &window->browser;
-	destruct_browser_start(browser);
-	browser->field.destruct();
-	civ3::ui::button_destruct(&browser->cancel_button);
-	civ3::ui::button_destruct(&browser->ok_button);
-	destruct_browser_sprite(browser);
-	static_cast<civ3::Form*>(window)->Form::destruct();
-}
-
-// As the load leaves it after a load: everything inlined.
-void civ3::FileWindow::destruct_loaded() {
-	FileWindow* window = this;
-	destruct_window_start(window);
-	destruct_scroll_bar(&window->scroll_bar);
-	civ3::FileBrowser* browser = &window->browser;
-	destruct_browser_start(browser);
-	civ3::TextField* field = &browser->field;
-	civ3::Form* form = static_cast<civ3::Form*>(field);
-	new (form) civ3::TextField;
-	field->clear_field();
-	field->blink_timer.destruct();
-	destruct_scroll_bar(&field->scroll_bar);
-	static_cast<civ3::Form*>(field)->Form::destruct();
-	civ3::ui::button_destruct(&browser->cancel_button);
-	civ3::ui::button_destruct(&browser->ok_button);
-	destruct_browser_sprite(browser);
-	static_cast<civ3::Form*>(window)->Form::destruct();
-}
 
 // The window made over the main screen, with its caption: at most 0xff
 // bytes of the label at `caption` and a NUL, as lstrcpynA copies.

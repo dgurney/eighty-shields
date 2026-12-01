@@ -55,7 +55,6 @@ struct Spaceship : Form {
 	void right_click(int32_t x, int32_t y);
 	void button(int32_t id);
 	void parts_popup();
-	void destruct();
 };
 // Original Spaceship.hot_spots = 0x574.
 // Original Spaceship.font = 0x82c.
@@ -83,7 +82,6 @@ struct Spaceship : Form {
 // Original Spaceship.animating = 0xe56.
 // Original Spaceship.locked = 0xe57.
 
-Form* spaceship_screen_construct(Form* self);
 void mp_send_spaceship_choice(MpObject* self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice);
 
 } // namespace civ3::ui

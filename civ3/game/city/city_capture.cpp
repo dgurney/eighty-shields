@@ -472,15 +472,14 @@ bool civ3::Player::capture_city(City* city, Unit* u, bool involuntary, bool conv
 bool civ3::Player::do_capture_city(City* city, bool involuntary, bool converted) {
 	Player* p = this;
 
-	CityCtpg saved_storage{};
-	CityCtpg* saved = &saved_storage;
 	int32_t direction{};
 	int32_t dy_storage{};
 	int32_t dx_storage{};
 	int32_t& dx = dx_storage, &dy = dy_storage;
 
 	// The city's CTPG is kept through the change and put back after it.
-	civ3::game::city_ctpg_construct(saved);
+	ZeroFilled<CityCtpg> saved_storage;
+	CityCtpg* saved = saved_storage.get();
 	saved->DataIO::assign(&city->ctpg);
 	saved->unknown_1c = city->ctpg.unknown_1c;
 	saved->unknown_20 = city->ctpg.unknown_20;
@@ -697,7 +696,6 @@ bool civ3::Player::do_capture_city(City* city, bool involuntary, bool converted)
 		Player* q = player(k);
 		if (game->player_bits & civ3::bit(q->id)) q->recompute_landmasses(true);
 	}
-	saved->DataIO::destruct();
 	return false;
 }
 

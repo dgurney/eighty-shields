@@ -5,7 +5,6 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/city.h"
-#include "civ3/game/continents.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -30,9 +29,8 @@
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/game_menu.h"
 #include "civ3/ui/game_popup.h"
-#include "civ3/ui/main_gui.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screen_statics.h"
 #include "civ3/ui/tutorial_popup.h"
@@ -64,7 +62,7 @@ uint32_t civ3::ui::GameMenu::key_down(uint32_t a0, int32_t a1) { return on_key(a
 // TutorialPopup: tutorial_popup_vtable, 0x0066f910, tutorial_popup_part_vtable, 0x0066f8fc
 civ3::Vtable civ3::TutorialPopup::class_vtable() const { return CIV3_VTABLE(tutorial_popup_vtable); }
 civ3::Vtable civ3::TutorialPopup::surface_class() const { return CIV3_VTABLE(tutorial_popup_part_vtable); }
-void civ3::TutorialPopup::delete_instance(uint32_t a0) { civ3::ui::tutorial_popup_delete(static_cast<civ3::GamePopup*>(this), a0); }
+void civ3::TutorialPopup::delete_instance(uint32_t a0) { civ3::ui::tutorial_popup_delete(this, a0); }
 void civ3::TutorialPopup::paint() { return civ3::ui::tutorial_popup_paint(static_cast<civ3::Popup*>(this)); }
 void civ3::TutorialPopup::delete_owned(uint32_t a0) { civ3::ui::tutorial_popup_part_delete(static_cast<civ3::Surface*>(this), a0); }
 void civ3::TutorialPopup::reset_contents() { return civ3::ui::tutorial_popup_close(static_cast<civ3::Window*>(this)); }
@@ -104,4 +102,10 @@ void civ3::ui::TileInfo::right_down(uint32_t a0, uint32_t a1) { click(static_cas
 
 // current_unit_holder_vtable, 0x0066b548
 civ3::Vtable civ3::CurrentUnitHolder::class_vtable() const { return CIV3_VTABLE(current_unit_holder_vtable); }
-void civ3::CurrentUnitHolder::delete_with(uint32_t flags) { civ3::ui::current_unit_holder_delete(this, flags); }
+// Its scalar deleting destructor, slot 0 of its vtable: its destructor, then
+// operator delete where bit 0 of the flags is set.
+void civ3::CurrentUnitHolder::delete_with(uint32_t flags) {
+	CurrentUnitHolder* self = this;
+	self->~CurrentUnitHolder();
+	if (flags & 1) crt::operator_delete(self);
+}

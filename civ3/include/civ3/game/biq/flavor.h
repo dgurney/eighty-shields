@@ -20,8 +20,15 @@ struct Flavor {
 	IntVector relations;               // 0x108, by flavour: the reset's 100 for itself, 50 for the others
 	CIV3_FIELDS(version, name, relation_count, relations)
 
+	// Its constructor makes the relations empty and leaves the rest as the
+	// storage has it; its copy (the vector's insert's) copies the relations
+	// into a block of their own, which its destructor frees. Its assignment
+	// is the vector's insert's and erase's own (civ3/game/biq/flavor.cpp).
+	Flavor() = default;
+	Flavor(const Flavor& from);
+	Flavor& operator=(const Flavor&) = delete;
+
 	uint32_t set_defaults();
-	uint32_t destruct();
 	// A flavour's record read from `file` (FLAV's reader's, for each flavour):
 	// the defaults first (version 1, no name, seven relations of 0), then the
 	// version, which must be 1, the name, the count, and as many relations.
@@ -37,6 +44,9 @@ struct FlavorVector {
 	Flavor* end;                       // 0x0c
 	CIV3_FIELDS(allocator, first, last, end)
 
+	// Empty; the destructor destroys the flavours and frees their block.
+	FlavorVector();
+	~FlavorVector();
 	uint32_t size();
 	// std::vector<Flavor>'s insert(pos, n, &value) and erase(first, last).
 	void vector_insert(Flavor* pos, uint32_t n, Flavor* value);
@@ -55,13 +65,18 @@ struct Flavors {
 	CIV3_FIELDS(vtable, version, count, flavors)
 	virtual Flavors* delete_with(uint32_t);
 
+	// The constructor (the scenario's, which makes the object on the heap):
+	// its vector empty, then the reset. The destructor resets it first, which
+	// leaves as many flavours as its count, and then the vector's.
+	Flavors();
+	~Flavors();
+
 	// What a new flavour is (the reset's and the flavour reader's defaults).
 	static constexpr int32_t current_version = 1, default_relation_count = 7;
 
 	// write(file): the version, the count and each flavour, after the vector is
 	// made as many as the count.
 	void write(CrtFile* file);
-	void destruct();
 	// The seven default flavours, and FLAV's section read from `file`.
 	void reset();
 	void read(CrtFile* file);
@@ -71,15 +86,6 @@ struct Flavors {
 
 	void append_trait_name(int32_t trait);
 };
-
-namespace flavors {
-
-// The constructor (the scenario's, which makes the object on the heap),
-// its vector empty and then reset; the destructor and the scalar deleting
-// destructor, slot 0 of the vtable.
-Flavors* construct(Flavors* f);
-
-} // namespace flavors
 
 } // namespace civ3::biq
 

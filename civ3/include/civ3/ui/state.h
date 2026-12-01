@@ -52,7 +52,7 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/ui/mp_filters.h"
 #include "civ3/ui/mp_joining.h"
 #include "civ3/ui/mp_lobby.h"

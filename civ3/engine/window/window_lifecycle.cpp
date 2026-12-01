@@ -9,7 +9,24 @@
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
 
+#include <unordered_set>
+
 namespace {
+
+// The windows that have ended. A window's destructor resets its children,
+// but as the original's it skips every other one as they take themselves
+// out of its list, so a child can outlive its parent and still name it. The
+// original's reset of that child later calls the ended parent's
+// remove_child, which finds no child there (the parent's reset left its
+// count 0) and at most shrinks the parent's array, which nothing reads
+// again; the rewrite does not reach into an ended window for it.
+// Never destroyed: the game's own exit destroys windows after the host's
+// statics are gone.
+std::unordered_set<const civ3::Window*>& ended_windows() {
+	static auto* const windows = new std::unordered_set<const civ3::Window*>;
+	return *windows;
+}
+
 
 void defaults(civ3::Window* window) {
 	civ3::WindowResourceDefaults* resources = &civ3::window_resources();
@@ -92,17 +109,10 @@ void clear_fields(civ3::Window* window) {
 
 } // namespace
 
-civ3::Window* civ3::engine::window_construct(civ3::Window* window) {
-	window_hooks_construct(static_cast<WindowHooks*>(window));
-	civ3::ui::table_construct(&window->regions);
-	civ3::ControlList* controls = &window->controls;
-	new (controls) civ3::ControlList;
-	controls->first = 0;
-	controls->cursor = 0;
-	controls->count = 0;
-	controls->index = 0;
-	controls->arena = 0;
-	new (window) civ3::Window;
+// The window: its hooks, hit regions and control list, then its fields.
+civ3::Window::Window() {
+	Window* window = this;
+	ended_windows().erase(window);
 	clear_fields(window);
 	window->descendants = 0;
 	window->descendant_capacity = 0;
@@ -113,7 +123,6 @@ civ3::Window* civ3::engine::window_construct(civ3::Window* window) {
 	window->title_indent = 0;
 	window->scroll_v = 0;
 	window->scroll_h = 0;
-	return window;
 }
 uint32_t civ3::Window::reset_window() {
 	Window* window = this;
@@ -146,8 +155,11 @@ uint32_t civ3::Window::reset_window() {
 	// original advances its index anyway, so retain that iteration order.
 	for (int32_t i = 0; i < window->descendant_count; ++i)
 		static_cast<civ3::Window*>(window->descendants[i])->Window::reset_window();
-	if (Window* parent = static_cast<Window*>(window->parent)) parent->Window::remove_child(window);
-	else civ3::engine::window_unregister_root(window);
+	if (Window* parent = static_cast<Window*>(window->parent)) {
+		if (!ended_windows().contains(parent)) parent->Window::remove_child(window);
+	} else {
+		civ3::engine::window_unregister_root(window);
+	}
 	window->parent = 0;
 	window->layout_state = 0;
 	for (uint32_t i = 0; i < 2; ++i) window->routing_related[i] = 0;
@@ -189,30 +201,19 @@ uint32_t civ3::Window::reset_window() {
 	static_cast<WindowHooks*>(window)->WindowHooks::reset_hooks();
 	return 0u;
 }
-uint32_t civ3::Window::destruct() {
-	Window* window = this;
-	new (window) civ3::Window;
-	window->Window::reset_window();
-	civ3::ui::clear_control_list(&window->controls);
-	civ3::ui::table_destruct(&window->regions);
-	new (window) civ3::WindowHooks;
-	static_cast<WindowHooks*>(window)->WindowHooks::reset_hooks();
-	return 0u;
+// The destructor: the reset, then the control list's, the regions' and the
+// hooks' destructors.
+civ3::Window::~Window() {
+	Window::reset_window();
+	ended_windows().insert(this);
 }
 void civ3::Window::delete_instance(uint32_t flags) {
 	Window* window = this;
-	window->Window::destruct();
+	window->~Window();
 	if (flags & 1) crt::operator_delete(window);
-}
-uint32_t civ3::WindowHooks::destruct() {
-	WindowHooks* hooks = this;
-	new (hooks) civ3::WindowHooks;
-	hooks->WindowHooks::reset_hooks();
-	return 0u;
 }
 void civ3::WindowHooks::delete_instance(uint32_t flags) {
 	WindowHooks* hooks = this;
-	new (hooks) civ3::WindowHooks;
-	hooks->WindowHooks::reset_hooks();
+	hooks->~WindowHooks();
 	if (flags & 1) crt::operator_delete(hooks);
 }

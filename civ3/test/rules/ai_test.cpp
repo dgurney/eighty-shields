@@ -251,10 +251,7 @@ struct Fixture {
 
 class OfferList {
 public:
-	OfferList() : storage_{} {
-		triple_list::construct(storage_.get());
-	}
-	~OfferList() { triple_list::destruct(storage_.get()); }
+	OfferList() : storage_{} {}
 
 	TripleList* list() const { return storage_.get(); }
 	std::string terms() const { return terms(list()); }
@@ -272,7 +269,7 @@ public:
 	}
 
 private:
-		ScratchObject<TripleList> storage_;
+	ScratchObject<TripleList> storage_;
 };
 
 void test_pact_offer(Harness& h) {

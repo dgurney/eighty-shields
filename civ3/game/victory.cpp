@@ -504,7 +504,6 @@ struct Check {
 		set_text(form, ::source_literals::str_retire_warning.ptr(), flags);
 		form.show();
 		turn_limit_warned() = 1;
-		static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 	}
 
 	bool score() {

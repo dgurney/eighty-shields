@@ -311,6 +311,9 @@ template <> struct Layout<Espionage> {
 		MEMBER(cost, 0x38),
 	};
 };
+// The player's two espionages, each its kind's class, have the record's layout.
+template <> struct Embedded<DiplomatEspionage> { using type = Espionage; };
+template <> struct Embedded<SpyEspionage> { using type = Espionage; };
 
 template <> struct Layout<Ring> {
 	using L = Ring;
@@ -370,7 +373,8 @@ template <> struct Layout<Player> {
 		MEMBER(unit_weights, 0x15f8), MEMBER(spaceship_parts, 0x15fc), MEMBER(unknown_1600, 0x1600),
 		MEMBER(unknown_1604, 0x1604), MEMBER(unknown_1608, 0x1608), MEMBER(unknown_160c, 0x160c),
 		MEMBER(cities_on_landmass, 0x1610), MEMBER(unknown_1614, 0x1614), MEMBER(spare_resources, 0x1618),
-		MEMBER(lists, 0x161c), MEMBER(culture, 0x181c), MEMBER(espionage, 0x1848),
+		MEMBER(lists, 0x161c), MEMBER(culture, 0x181c), MEMBER(diplomat_espionage, 0x1848),
+		MEMBER(spy_espionage, 0x1884),
 		MEMBER(research_goals, 0x18c0), MEMBER(hotseat_offers, 0x1cd0), MEMBER(lists_1ed0, 0x1ed0),
 		MEMBER(hash, 0x20d0),
 	};

@@ -67,7 +67,9 @@ CIV3_STRING(str_more_civs, "MORE_CIVS_FA_1");
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/check_box.h"
@@ -75,8 +77,6 @@ CIV3_STRING(str_more_civs, "MORE_CIVS_FA_1");
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/scroll_bar.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
@@ -1146,15 +1146,11 @@ void each_unlisted(ForeignAdvisor* self, F f) {
 void ForeignAdvisor::on_button(int32_t id) {
 	ForeignAdvisor* self = this;
 	// The menu and the popup, where the original's frame has them; the calls
-	// go below them.
-	ContextMenu menu_storage{};
-	ContextMenu* menu = &menu_storage;
-	GamePopup popup_storage{};
-	GamePopup* popup = &popup_storage;
-	civ3::ui::context_menu_construct(menu);
+	// go below them. The menu ends at each return.
+	ZeroFilled<ContextMenu> menu_storage;
+	ContextMenu* menu = menu_storage.get();
 	if (id == 0x17) {
 		static_cast<Window*>(self)->parent->invoke_button(0);
-		menu->destruct();
 		return;
 	}
 	const int32_t mode = self->mode;
@@ -1201,16 +1197,15 @@ void ForeignAdvisor::on_button(int32_t id) {
 					});
 				}
 			} else {
-				construct_game_popup(popup);
+				ZeroFilled<GamePopup> popup_storage;
+				GamePopup* popup = popup_storage.get();
 				static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_more_civs.ptr(), -1, 0, 0, 0);
 				static_cast<civ3::Popup*>(popup)->show(0, 0);
-				destroy_game_popup(popup);
 			}
 		}
 	}
 	static_cast<::civ3::Window*>(self)->refresh();
 	static_cast<Window*>(self)->present();
-	menu->destruct();
 }
 
 void ForeignAdvisor::on_double(int32_t x, int32_t y) {
@@ -1246,9 +1241,8 @@ void ForeignAdvisor::on_double(int32_t x, int32_t y) {
 void ForeignAdvisor::on_right(int32_t x, int32_t y) {
 	ForeignAdvisor* self = this;
 	// The menu, where the original's frame has it; the calls go below it.
-	ContextMenu menu_storage{};
-	ContextMenu* menu = &menu_storage;
-	civ3::ui::context_menu_construct(menu);
+	ZeroFilled<ContextMenu> menu_storage;
+	ContextMenu* menu = menu_storage.get();
 	const bool row = y >= 0x122 && y < 0x136;
 	Civilopedia* pedia = &the_civilopedia();
 	if (row && x >= 0x2df && x < 0x327) {
@@ -1294,7 +1288,6 @@ void ForeignAdvisor::on_right(int32_t x, int32_t y) {
 			break;
 		}
 	}
-	menu->destruct();
 }
 
 int32_t ForeignAdvisor::next_word_kind() {
@@ -1451,9 +1444,6 @@ uint32_t civ3::ui::window_scroll_tracked(Window* self, uint32_t bar, uint32_t po
 namespace {
 using civ3::ForeignRecord;
 
-// The constructor and destructor each call the vector helper for the
-// six relation boxes and the three trade boxes separately.
-constexpr uint32_t relation_box_count = 6, trade_box_count = 3;
 // The leaders' places, by the slot of the screen: the corners of each
 // leader's box (0x3830, 16 bytes each, their right and bottom 0x72 past
 // their left and top) and the two dwords at 0x3614 and 0x3634.
@@ -1463,35 +1453,27 @@ constexpr int32_t leader_3614[8] = {0x1a4, 0xf2, 0x249, 0xa4, 0x29c, 0xf2, 0x249
 constexpr int32_t leader_3634[8] = {0x9c, 0xe6, 0xe6, 0x197, 0x197, 0x247, 0x247, 0x28e};
 } // namespace
 
-civ3::ui::ForeignAdvisor* civ3::ui::foreign_advisor_construct(ForeignAdvisor* a) {
-	ForeignAdvisor* screen = a;
-	civ3::ui::construct_advisor_base(static_cast<Advisor*>(a));
-	new (static_cast<ForeignRecord*>(screen)) ForeignRecord;
-	civ3::ui::construct_button(&screen->more_civs_button);
-	civ3::ui::construct_button(&screen->close_button);
-	const auto construct_boxes = [&](uint32_t first, int32_t count) {
-		civ3::crt::eh_vector_vb_constructor_iterator(&screen->check_boxes[static_cast<int32_t>(first)], sizeof(CheckBox), count, &civ3::ui::check_box_construct, &civ3::ui::check_box_complete_destruct);
-	};
-	construct_boxes(0, relation_box_count);
-	construct_boxes(relation_box_count, trade_box_count);
-	civ3::ui::construct_scroll_bar(&screen->deals_bar);
-	new (screen->form()) civ3::ui::ForeignAdvisor;
+// Its advisor's base and its record, its two buttons, its nine check boxes
+// (the six relations' and the three trades') and its scroll bar; then its
+// labels, colours, people, leaders' places and boxes, and its record's
+// block.
+civ3::ui::ForeignAdvisor::ForeignAdvisor() {
+	ForeignAdvisor* screen = this;
 	for (uint32_t k = 0; k < 0x2c; ++k) screen->labels[k][0] = 0;
 	for (uint32_t k = 0; k < 6; ++k) screen->relation_colors[k] = 0xffffffffu;
 	// The screen player, then for each of the players 1 to 7 the last
 	// player from it on who is in the game, played by a person and not the
 	// screen player (the original's loop, which starts each search at the
-	// slot's own player).
+	// slot's own player and reads the game's player_bits and human_players
+	// and each player's id). The screen is a static object, and the start-up
+	// constructs it before the players and the game (foreign_advisor_initialize
+	// comes before players_initialize and game_initialize in
+	// initialize_game_objects, src/game_start.cpp): the original's loop reads
+	// their zero-filled storage, finds no player in the game, and leaves
+	// people[1] to people[7] at the zeros of the screen's own storage.
 	const int32_t me = civ3::the_main_screen().screen_player;
 	ForeignRecord* record = screen;
 	record->people[0] = me;
-	civ3::Game* game = &civ3::the_game();
-	for (int32_t k = 1; k < 8; ++k)
-		for (int32_t j = k; j < 32; ++j) {
-			const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::the_players()[j].id) & 31);
-			if ((game->player_bits & bit) && j != me && (game->human_players & bit))
-				record->people[k] = j;
-		}
 	for (uint32_t k = 0; k < 8; ++k) {
 		screen->spoken[k] = 0;
 		record->compared_flags[k] = 0;
@@ -1509,35 +1491,19 @@ civ3::ui::ForeignAdvisor* civ3::ui::foreign_advisor_construct(ForeignAdvisor* a)
 	record->mode = 0;
 	record->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_faxx.get()), true);
 	record->set_block(record, foreign_block);
-	return a;
 }
-// The members' destructors, the last first; it leaves the vtables as they
-// are.
-void civ3::ui::ForeignAdvisor::destruct() {
-	ForeignAdvisor* a = this;
-	ForeignAdvisor* screen = a;
-	civ3::ui::destruct_scroll_bar(&screen->deals_bar);
-	const auto destruct_boxes = [&](uint32_t first, uint32_t count) {
-		civ3::crt::eh_vector_destructor_iterator(&screen->check_boxes[static_cast<int32_t>(first)], sizeof(CheckBox), count, &civ3::ui::check_box_complete_destruct);
-	};
-	destruct_boxes(relation_box_count, trade_box_count);
-	destruct_boxes(0, relation_box_count);
-	civ3::ui::button_destruct(&screen->close_button);
-	civ3::ui::button_destruct(&screen->more_civs_button);
-	static_cast<ForeignRecord*>(screen)->DataIO::destruct();
-	civ3::ui::destruct_advisor_base(static_cast<Advisor*>(a));
-}
+// Its destructor is its members', the last first, then its bases'.
 // The deleting destructor (the vtable's slot 0).
 void civ3::ui::ForeignAdvisor::delete_instance(uint32_t flags) {
 	ForeignAdvisor* self = this;
-	destruct();
+	this->~ForeignAdvisor();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 // The same from the second base's vtable (0x66c91c, slot 0xc).
 void civ3::ui::ForeignAdvisor::delete_owned(uint32_t flags) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	ForeignAdvisor* self = static_cast<ForeignAdvisor*>(Form::from_surface(surface));
-	self->destruct();
+	self->~ForeignAdvisor();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 // The same from its DataIO base's vtable (0x66c908, slot 0), the base at

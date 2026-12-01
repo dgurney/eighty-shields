@@ -44,24 +44,15 @@ uint32_t make_window(ListBoxBase* part, Form* form, Window* parent, int32_t x, i
 
 } // namespace
 
-RadioList* radio_list_construct(RadioList* self, uint32_t most_derived) {
-	// Where it is the most derived class: its class, through which its
-	// virtual bases are found, its virtual bases, then its class again over
-	// them. A derived class's constructor makes them and its own.
-	if (most_derived) {
-		new (self) RadioList;
-		engine::form_construct(self->fixed_form());
-		list_part_construct(self->fixed_part());
-		new (self) RadioList;
-	}
-	reset_fields(self);
-	self->sound = radio_list_defaults().sound;
-	self->hover_color = self->base()->text_colors[0];
-	self->chosen_color = self->base()->text_colors[0];
-	return self;
-}
-
 } // namespace civ3::ui
+
+// 0x0061c7e0, after its virtual bases where it is the most derived class.
+civ3::RadioList::RadioList() {
+	ui::reset_fields(this);
+	sound = ui::radio_list_defaults().sound;
+	hover_color = base()->text_colors[0];
+	chosen_color = base()->text_colors[0];
+}
 
 uint32_t civ3::RadioList::reset_list() {
 	RadioList* self = this;
@@ -120,12 +111,11 @@ uint32_t radio_list_forget_hover(Form* form, int32_t, int32_t) {
 	return self->window()->refresh();
 }
 
-void radio_list_destruct(Form* form) {
-	RadioList* self = RadioList::from_form(form);
-	self->reset_list();
-}
-
 } // namespace civ3::ui
+
+// 0x004259d0, before its virtual bases' destructors where it is the most
+// derived class.
+civ3::RadioList::~RadioList() { reset_list(); }
 
 namespace {
 
@@ -133,9 +123,7 @@ namespace {
 // then destroys the list part and form at their own subobject offsets.
 civ3::RadioList* delete_radio_list(civ3::Form* form, uint32_t flags) {
 	civ3::RadioList* self = civ3::RadioList::from_form(form);
-	civ3::ui::radio_list_destruct(form);
-	civ3::ui::list_part_destruct(self->fixed_part());
-	form->Form::destruct();
+	self->~RadioList();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }

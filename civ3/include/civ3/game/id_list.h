@@ -46,6 +46,10 @@ struct IdSlot {
 // The list. Each kind of list is a class of its own, whose vtable's one
 // slot is its scalar deleting destructor.
 struct IdList {
+	// Empty, with no slots.
+	IdList();
+	// The base's destructor does nothing; each kind's is its own.
+	virtual ~IdList();
 	virtual Vtable list_class() const = 0;
 	Vtable vtable() const { return list_class(); }
 	virtual void delete_with(uint32_t flags) = 0;
@@ -58,6 +62,12 @@ struct IdList {
 
 	// Where the objects' list-item base is, whose address a slot holds.
 	static constexpr uint32_t item_base = IdSlot::item_base;
+
+	// The end of the lists that own their objects (their destructors): where
+	// it has slots, its last and free ones none and its count 0, each slot's
+	// id none and object deleted (its slot 0 with 1) and cleared, and the
+	// slots freed.
+	void delete_items();
 
 	// The object with the id, or 0, as the game's lookup does it (id_list::object,
 	// and inlined at hundreds of places): none without slots, below 0, above
@@ -98,50 +108,56 @@ struct IdList {
 // game's cities, colonies, airbases, radar towers, outposts, victory
 // locations and units, and the objects whose deletion waits.
 struct CitizensList : IdList {
+	~CitizensList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
-	// The list ended, as the deleting destructor does first.
-	void destruct();
 
 	Citizen* add(int32_t* id);
 };
 struct LandmassList : IdList {
+	~LandmassList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
-
-	void destruct();
 
 	Continent* add(int32_t* id_out);
 };
 struct CityIdList : IdList {
+	~CityIdList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct ColonyIdList : IdList {
+	~ColonyIdList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct AirbaseIdList : IdList {
+	~AirbaseIdList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct RadarTowerIdList : IdList {
+	~RadarTowerIdList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct OutpostIdList : IdList {
+	~OutpostIdList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct VictoryLocationIdList : IdList {
+	~VictoryLocationIdList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct UnitList : IdList {
+	~UnitList() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };
 struct DeferredDeletions : IdList {
+	~DeferredDeletions() override;
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
 };

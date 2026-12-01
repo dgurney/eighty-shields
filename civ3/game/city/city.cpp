@@ -134,16 +134,6 @@ civ3::CityCtpg::CityCtpg() { init(); }
 // its animation, then the base's vtables, "CITY" and its fields.
 civ3::CityBase::CityBase()
     : improvements(civ3::the_scenario().building_count), improvements_too(civ3::the_scenario().building_count) {
-	IdList* citizens = &this->citizens;
-	citizens->slots = 0;
-	citizens->free_head = -1;
-	citizens->free_count = 0;
-	citizens->last = -1;
-	citizens->capacity = 0;
-	timers_allocator() = 0;
-	timers() = 0;
-	timers_last() = 0;
-	timers_end() = 0;
 	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_city.get()), true);
 	queue_row = 0;
 	extra_shields = 0;
@@ -178,8 +168,6 @@ civ3::Citizen::Citizen() {
 	set_block(this, civ3::citizen_block);
 }
 
-City* civ3::game::city_base_construct(City* city) { return static_cast<City*>(new (city) CityBase); }
-City* civ3::game::city_construct(City* city) { return new (city) City; }
 
 uint32_t civ3::CityBase::record_size() {
 	City* city = static_cast<civ3::City*>(this);
@@ -428,7 +416,7 @@ constexpr auto ctpg_version = CIV3_SAVED(civ3::CityCtpg, unknown_1c, unknown_1c)
 constexpr auto ctpg_fields = CIV3_SAVED(civ3::CityCtpg, unknown_20, losses);
 
 void ctpg_reset(civ3::CityCtpg* p, civ3::Date* d) {
-	civ3::date::construct(d);
+	d->reset_to_start();
 	p->unknown_20 = 0;
 	const int32_t year = d->year;
 	p->year = year ? year : 1;
@@ -439,7 +427,6 @@ void ctpg_reset(civ3::CityCtpg* p, civ3::Date* d) {
 
 } // namespace
 
-civ3::CityCtpg* civ3::game::city_ctpg_construct(CityCtpg* p) { return new (p) CityCtpg; }
 
 void civ3::CityCtpg::init() {
 	CityCtpg* p = this;

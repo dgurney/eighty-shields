@@ -41,9 +41,14 @@ struct GamespyConnecting : Form {
 	// The seconds it waits for the connect.
 	static constexpr int32_t timeout = 120;
 
+	// The constructor (0x0053a160): its form's, its button's and its
+	// sprites', then its vtables. The static constructor (0x0053a130)
+	// constructs the global with it and gives atexit its destructor
+	// (0x0053a150).
+	GamespyConnecting();
 	// The destructor (0x0053a200): its vtables, its sprites', its button's
 	// (inlined: its vtables, its members' and its base's) and its form's.
-	void destruct();
+	~GamespyConnecting();
 	// The set-up (0x0053a2a0): its window, centred on the screen over the main
 	// screen; the cancel button's images from the Civilopedia's description
 	// box, the button "Cancel" below the text; and the clock started, nothing
@@ -67,11 +72,6 @@ struct GamespyConnecting : Form {
 
 namespace ui {
 
-// The constructor (0x0053a160): its form's, its button's and its sprites',
-// then its vtables. Its `this`. The static constructor (0x0053a130)
-// constructs the global with it and gives atexit its destructor
-// (0x0053a150).
-GamespyConnecting* gamespy_connecting_construct(GamespyConnecting* self);
 // The connect's callback (0x0053a4f0), whose `peer` and `param` it does
 // not read: the answer kept, and the popup closed and its modal loop left.
 void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param);

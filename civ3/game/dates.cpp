@@ -180,12 +180,11 @@ uint32_t civ3::game::date_format(char* const out, civ3::Date* d) {
 	// The original's string copy leaves eax 0.
 	return 0;
 }
-namespace civ3::date {
-
-// A date at the time scale's start: "DATE" and its block (0x1c to 0x6f), no
-// text, the start's unit, month and week (from 0) and year. The original
-// leaves eax the year.
-uint32_t construct(Date* d) {
+// The date at the time scale's start: "DATE" and its block (0x1c to 0x6f),
+// no text, the start's unit, month and week (from 0) and year. Its
+// constructor's own part, which the original repeats on live dates.
+void civ3::Date::reset_to_start() {
+	Date* d = this;
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	d->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_date.get()), true);
 	d->set_block(d, date_block);
@@ -195,10 +194,7 @@ uint32_t construct(Date* d) {
 	d->week = setup->start_week - 1;
 	d->unknown_6c = 1;
 	d->year = setup->start_year;
-	return static_cast<uint32_t>(d->year);
 }
-
-} // namespace civ3::date
 
 // The time units that `turn` turns come to on the time scale, a unit a turn
 // past its parts; `this` is unread. The units per turn immediately follow
@@ -228,11 +224,11 @@ uint32_t civ3::Date::set_turn_weeks(uint32_t turn) {
 }
 
 // A date: its DataIO, then the time scale's start.
-civ3::Date::Date() { civ3::date::construct(this); }
+civ3::Date::Date() { reset_to_start(); }
 
 // The text of the game's date into `out` (format_current(out)): a date of
 // the frame's, at the start, brought to the game's turn by its unit, then
-// formatted and destructed. The date stays at the original's place in the
+// formatted. The date stays at the original's place in the
 // frame, which its calls take.
 uint32_t civ3::game::date_format_current(char* out) {
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
@@ -252,7 +248,7 @@ uint32_t civ3::game::date_format_current(char* out) {
 	default: break;
 	}
 	civ3::game::date_format(out, d);
-	return (static_cast<civ3::DataIO*>(d)->DataIO::destruct(), 0u);
+	return 0;
 }
 
 // The game's date appended to temp_str.

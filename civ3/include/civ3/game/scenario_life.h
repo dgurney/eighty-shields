@@ -32,10 +32,6 @@ namespace scenario {
 
 int32_t static_init();
 void static_destroy();
-// The global object built (0x004c92d0): the BIQ data, the battle and the
-// map, the whole object's vtable and no explosions' palette. It gives it
-// back.
-Scenario* construct(Scenario* s);
 } // namespace scenario
 
 } // namespace civ3

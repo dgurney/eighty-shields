@@ -172,36 +172,12 @@ civ3::Word civ3::biq::UnitType::reset() {
 	t->air_defence = 0;
 	return result;
 }
-// The constructor: the lists made empty, their allocators 0 (an empty
-// class's byte that nothing reads, which the original copies from an
-// uninitialised byte of its frame), then the reset.
-civ3::biq::UnitType* civ3::game::unit_type_construct(civ3::biq::UnitType* t) {
-	IntList* const lists[3] = {&t->unit_telepads, &t->stealth_targets, &t->building_telepads};
-	for (IntList* list : lists) {
-		IntVector* v = &list->items;
-		v->allocator = 0;
-
-		v->first = 0;
-		v->last = 0;
-		v->end = 0;
-		list->reset();
-	}
-	t->reset();
-	return t;
-}
-// The destructor: the lists' blocks freed, last first.
-uint32_t civ3::game::unit_type_destruct(civ3::biq::UnitType* t) {
-	IntVector* const vectors[3] = {&t->building_telepads.items, &t->stealth_targets.items,
-	                               &t->unit_telepads.items};
-	uint32_t result = 0;
-	for (uint32_t k = 0; k < 3; ++k) {
-		civ3::crt::operator_delete(vectors[k]->first);
-		result = 0u;
-		vectors[k]->first = 0;
-		vectors[k]->last = 0;
-		vectors[k]->end = 0;
-	}
-	return result;
+// The constructor: the lists made empty (their vectors' constructors), then
+// each list's reset and the record's. Its destructor is its lists' vectors',
+// last first.
+civ3::biq::UnitType::UnitType() {
+	for (IntList* list : {&unit_telepads, &stealth_targets, &building_telepads}) list->reset();
+	reset();
 }
 
 // The original leaves the record's address in the rest of eax, which its
@@ -319,7 +295,7 @@ int32_t civ3::biq::UnitType::write(CrtFile* file) {
 // resize(count), the scenario's (records.h).
 uint32_t civ3::ScenarioBase::unit_types_resize(int32_t count) {
 	ScenarioBase* s = this;
-	return civ3::biq::resize_array(s->unit_types, s->unit_type_count, count, &civ3::game::unit_type_construct, &civ3::game::unit_type_destruct);
+	return civ3::biq::resize_array(s->unit_types, s->unit_type_count, count);
 }
 
 // The PRTO section's reader: its tag again and count, the array made for

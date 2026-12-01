@@ -1,5 +1,4 @@
-// The player setup screen (constructor player_setup_screen_construct,
-// vtables player_setup_vtable and, of its surface,
+// The player setup screen (vtables player_setup_vtable and, of its surface,
 // player_setup_surface_vtable), which game_set_up makes on its stack: the
 // player's civilization, its leader and the custom leader's names, the
 // difficulty, the aggression, the rules, the limits and the victory
@@ -19,9 +18,9 @@
 
 namespace civ3 {
 
-// A picker of the screen's other players (constructor
-// player_setup_picker_construct, vtable player_setup_picker_vtable): which
-// player it is and where the screen made it.
+// A picker of the screen's other players (vtable
+// player_setup_picker_vtable): which player it is and where the screen made
+// it. Its constructor (0x005814f0) and destructor are its picker's.
 struct PlayerSetupPicker : Picker {
 	Vtable class_vtable() const override;
 	uint32_t open_choices() override;
@@ -114,7 +113,7 @@ struct PlayerSetup : Form {
 	// chosen civilization's leader animated.
 	void load_art(uint8_t new_game);
 
-	void destruct();
+	PlayerSetup();
 	// The screen run (0x005816d0) for the players' civilizations `civs` (the
 	// second player's first) and the custom leader `leader`: its art for a new
 	// game's or a scenario's settings, opened and run with its leader animated
@@ -191,13 +190,6 @@ struct PlayerSetup : Form {
 };
 
 namespace ui {
-
-// The screen's life: its constructor (its form, its leader, its sprites,
-// its four buttons, its hit map and its 32 pickers), its destructor, its
-// deleting destructor (the vtable's slot 0, and the same from its
-// surface's vtable's slot 3), and its pickers' constructor.
-PlayerSetup* player_setup_screen_construct(PlayerSetup* self);
-PlayerSetupPicker* player_setup_picker_construct(PlayerSetupPicker* self);
 
 // The idle work of the run (0x00585280, cdecl): the current screen's
 // leader drawn on and put on the screen (but for random), the messages

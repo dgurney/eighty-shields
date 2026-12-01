@@ -30,9 +30,10 @@ uint32_t at_exit() {
 	return platform::lifetime::on_exit(Destroy);
 }
 
-template <auto Construct, auto Destroy, class Object>
+// A static object made in its storage, and its destructor given atexit.
+template <auto Destroy, class Object>
 uint32_t construct_global(Object& object) {
-	Construct(&object);
+	new (&object) Object;
 	return at_exit<Destroy>();
 }
 
@@ -73,60 +74,45 @@ void civ3::ui::unread_spaceship_ready_colors_initialize() {
 // The objects whose constructors are inlined: a vtable and the fields the
 // constructor sets, and the destructor, which only puts the class's vtable
 // back.
-uint32_t civ3::ui::advisor_words_initialize() {
-	new (&civ3::the_advisor_words()) AdvisorWords;
-	return at_exit<&advisor_words_destroy>();
-}
-void civ3::ui::advisor_words_destroy() { return; }
+uint32_t civ3::ui::advisor_words_initialize() { return construct_global<&advisor_words_destroy>(civ3::the_advisor_words()); }
+void civ3::ui::advisor_words_destroy() { std::destroy_at(&civ3::the_advisor_words()); }
 // The advisors' words' scalar deleting destructor, slot 0 of their vtable.
 void civ3::AdvisorWords::delete_with(uint32_t flags) {
 	AdvisorWords* self = this;
+	self->~AdvisorWords();
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
-// The cursor's sprites, each element's constructor and destructor through
-// the C runtime's iterators.
+// The cursor's sprites, each element constructed in order and destroyed
+// from the last, as the C runtime's iterators do.
 uint32_t civ3::ui::cursor_sprites_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, &engine::sprite_construct, &engine::sprite_destruct);
+	civ3::crt::construct_array(civ3::screen_cursor_sprites());
 	return at_exit<&cursor_sprites_destroy>();
 }
-void civ3::ui::cursor_sprites_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(&civ3::screen_cursor_sprites(), sizeof(Sprite), 23, &engine::sprite_destruct);
-	return;
-}
+void civ3::ui::cursor_sprites_destroy() { civ3::crt::destroy_array(civ3::screen_cursor_sprites()); }
 // The constructor at 0x004ac290 builds the 0x208 sprites and empties the
-// two cached paths that the art loaders check.
-civ3::CitizenArt* civ3::ui::citizen_art_construct(CitizenArt* self) {
-	new (self) CitizenArt;
-	civ3::crt::eh_vector_constructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, &engine::sprite_construct, &engine::sprite_destruct);
-	self->heads_file[0] = 0;
-	self->texts_file[0] = 0;
-	return self;
-}
-void civ3::CitizenArt::destruct() {
-	CitizenArt* self = this;
-	civ3::crt::eh_vector_destructor_iterator(&self->sprites, sizeof(Sprite), CitizenArt::sprite_count, &engine::sprite_destruct);
-	return;
+// two cached paths that the art loaders check; the destructor is the
+// sprites'.
+civ3::CitizenArt::CitizenArt() {
+	heads_file[0] = 0;
+	texts_file[0] = 0;
 }
 void civ3::CitizenArt::delete_with(uint32_t flags) {
 	CitizenArt* self = this;
-	self->destruct();
+	self->~CitizenArt();
 	delete_if(self, flags);
 }
-uint32_t civ3::ui::citizen_art_destroy() { return (civ3::the_citizen_art().destruct(), 0u); }
+uint32_t civ3::ui::citizen_art_destroy() { return (std::destroy_at(&civ3::the_citizen_art()), 0u); }
 uint32_t civ3::ui::citizen_art_initialize() {
-	return construct_global<&citizen_art_construct, &citizen_art_destroy>(civ3::the_citizen_art());
+	return construct_global<&citizen_art_destroy>(civ3::the_citizen_art());
 }
 uint32_t civ3::ui::victory_status_initialize() {
-	return construct_global<&ui::victory_status_construct, &victory_status_destroy>(civ3::the_victory_status());
+	return construct_global<&victory_status_destroy>(civ3::the_victory_status());
 }
-void civ3::ui::victory_status_destroy() {
-	civ3::the_victory_status().destruct();
-	return;
-}
+void civ3::ui::victory_status_destroy() { std::destroy_at(&civ3::the_victory_status()); }
 uint32_t civ3::ui::preferences_initialize() {
-	return construct_global<&civ3::ui::preferences_construct, &preferences_destroy>(civ3::the_audio_preferences());
+	return construct_global<&preferences_destroy>(civ3::the_audio_preferences());
 }
-uint32_t civ3::ui::preferences_destroy() { return civ3::the_audio_preferences().destruct(); }
+uint32_t civ3::ui::preferences_destroy() { return (std::destroy_at(&civ3::the_audio_preferences()), 0u); }
 // A network game's join: no name, nothing to connect to (the empty string
 // appended to what the loader left, zeros), not direct and not pending.
 void civ3::ui::mp_join_initialize() {
@@ -139,7 +125,7 @@ void civ3::ui::mp_join_initialize() {
 // into it).
 void civ3::CampaignScreen::delete_instance(uint32_t flags) {
 	CampaignScreen* self = this;
-	self->destruct();
+	self->~CampaignScreen();
 	delete_if(self, flags);
 }
 void civ3::CampaignScreen::delete_owned(uint32_t flags) {

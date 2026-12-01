@@ -14,16 +14,19 @@ namespace jgl {
 // The objects' fields from 0x04 on are their own classes' (the base
 // constructor and destructor touch none of them).
 struct Object {
+	// The base constructor (0x10001310): the base's vtable, and the object
+	// added to the list.
+	Object();
+	// The base destructor (0x10001350): the base's vtable, and the object's
+	// node taken out of the list and deleted. Virtual, so that a deleting
+	// destructor ends the whole object.
+	virtual ~Object();
 	virtual civ3::Vtable class_vtable() const;
 	civ3::Vtable vtable() const { return class_vtable(); }
 	virtual uint32_t delete_object(uint32_t);
 	static constexpr bool partial = true;
 
 	CIV3_FIELDS(vtable)
-
-	// The base destructor (0x10001350): the base's vtable, and the object's node
-	// taken out of the list and deleted.
-	void destruct();
 };
 // Original Object* size = 4.
 
@@ -43,6 +46,8 @@ struct ObjectNode {
 	uint8_t pad_11[3];
 	CIV3_FIELDS(vtable, prev, next, object, flag)
 
+	// The node's destructor unlinks nothing but clears its links.
+	virtual ~ObjectNode();
 	// The node's scalar deleting destructor (0x10001530).
 	ObjectNode* scalar_deleting_destructor(uint32_t flags);
 };
@@ -72,10 +77,6 @@ struct ObjectList {
 };
 
 namespace object {
-
-// The base constructor (0x10001310): the base's vtable, and the object added
-// to the list.
-Object* construct(Object* self);
 
 // Deletes each object of the list in turn (0x10001410, which graphsy's
 // slot 0x0c calls), through its own scalar deleting destructor, until none

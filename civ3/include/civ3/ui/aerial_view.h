@@ -90,10 +90,9 @@ struct AerialView : Form {
 	// The walls', palisade's, trees' and harbour's pieces, each a sprite of
 	// the heap or null (AerialView::load_walls, AerialView::load_wonders,
 	// AerialView::load_cultures; their order in aerial_view_draw.cpp). The
-	// constructor makes a sprite in place at 0x1820, the fifth's place,
-	// whose first field the start-up's zeroing of these 14 clears
-	// (AerialView::init), so that it is a sprite of the heap there too;
-	// the destructor releases what is left there as a sprite.
+	// original's constructor makes a sprite in place at 0x1820, the fifth's
+	// place, and its destructor releases what is left there as a sprite
+	// (AerialView's destructor).
 	Sprite* pieces[14];          // 0x1810
 	uint32_t unknown_1848;             // 0x1848
 	// A sprite that the constructor makes and the destructor releases,
@@ -186,7 +185,7 @@ struct AerialView : Form {
 	// sprites' places cleared and its tables reset, its art released
 	// (AerialView::release_art), and its two tables of -8 and -1 filled.
 	void init();
-	void destruct();
+	~AerialView();
 	void free_art();
 	void release_art();
 	// The size of the plan (AerialView::layout): the one the city's size gives
@@ -232,9 +231,9 @@ struct AerialView : Form {
 	// harbour (by its water); the roads (of the era); the buildings' (all their
 	// sprites made, and the culture's houses, the ages', monuments' and empty
 	// plots' sheets), then the harbour's and towers', the walls' and the
-	// Conquests' landmarks', the wonders' and the culture's; and two
-	// forwarders, to pcx_read and Scenario::resolve, that its later sheets
-	// read through.
+	// Conquests' landmarks', the wonders' and the culture's. Its later sheets
+	// read through two forwarders (aerial_view_pcx_read, of the surface it is
+	// given, and aerial_view_resolve).
 	void load_terrain();
 	void load_roads();
 	void load_buildings();
@@ -242,7 +241,6 @@ struct AerialView : Form {
 	void load_walls();
 	void load_wonders();
 	void load_cultures();
-	int32_t pcx_read(const char* path, int32_t first, int32_t count, int32_t flags);
 	// The drawing (civ3/ui/aerial_view_draw.cpp): the terrain's pieces; the
 	// water's lots; the city, lot by lot; the walls behind and in front; a
 	// landmark by its art; a lot of houses (`spread` 1 to 5, the lots around it
@@ -280,7 +278,6 @@ namespace ui {
 // released (the start-up, and the close button and keys as it closes): the
 // hit map's surface, the roads', buildings', houses' and walls' sprites,
 // and no building hovered; the plots' and towers' stay.
-AerialView* aerial_view_construct(AerialView* self);
 
 // The Civilopedia key of the original game's building `art` ("BLDG_Palace"
 // for 0 and 0x4e, BLDG_Empty for one it has no name for, unsigned, so a
@@ -290,6 +287,7 @@ const char* aerial_view_art_key(int32_t art);
 // ignored, else 0x4f + art.
 int32_t aerial_view_building_of_key(const char* key, int32_t art);
 
+int32_t aerial_view_pcx_read(Surface* surface, const char* path, int32_t first, int32_t count, int32_t flags);
 char* aerial_view_resolve(Scenario* scenario, const char* name, uint32_t fatal);
 
 } // namespace ui

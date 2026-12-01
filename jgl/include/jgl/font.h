@@ -47,6 +47,8 @@ struct FontBase {
 };
 
 struct Font : FontBase, Object {
+	explicit Font(FontHolder* holder);
+	~Font() override;
 	civ3::Vtable font_class() const override;
 	civ3::Vtable vtable() const { return font_class(); }
 	civ3::Vtable class_vtable() const override;
@@ -79,8 +81,4 @@ struct Font : FontBase, Object {
 	int32_t do_text_width(const char* text, uint32_t length);
 };
 } // namespace jgl
-
-namespace jgl::font {
-Font* construct(Font* self, FontHolder* holder);
-}
 

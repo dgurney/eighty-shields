@@ -54,22 +54,11 @@ void free_defaults(SpritePointers defaults) {
 
 // These named layout fields are still exposed as dwords in other controls.
 
-void set_field_vtables(PickerField* field) {
-	new (field) civ3::PickerField;
-}
-
 void clear_rect(UiRect* rect) {
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = 0;
 	rect->bottom = 0;
-}
-
-PickerField* field_destruct(PickerField* f) {
-	set_field_vtables(f);
-	f->picker = 0;
-	f->Form::destruct();
-	return f;
 }
 
 } // namespace
@@ -188,51 +177,40 @@ uint32_t civ3::ui::combo_free_buttons() {
 	return 0u;
 }
 // The field's constructor: the form's, then its vtables and fields.
-civ3::PickerField* civ3::ui::picker_field_construct(civ3::PickerField* f) {
-	civ3::engine::form_construct(f);
-	set_field_vtables(f);
-	f->picker = 0;
-	clear_rect(&f->text_area);
-	return f;
+civ3::PickerField::PickerField() {
+	picker = 0;
+	clear_rect(&text_area);
 }
 // Its destructor: its vtables back, then the form's.
-uint32_t civ3::PickerField::destruct() {
-	PickerField* f = this;
-	field_destruct(f);
-	return 0u;
-}
+civ3::PickerField::~PickerField() { picker = 0; }
 // Its deleting destructor, through the form's vtable or (`this` its
 // surface's part) through the surface's.
 void civ3::PickerField::delete_instance(uint32_t a0) {
 	uint32_t flags = a0;
-	PickerField* f = ::field_destruct(this);
+	PickerField* f = this;
+	f->~PickerField();
 	if (flags & 1) crt::operator_delete(f);
 }
 void civ3::PickerField::delete_owned(uint32_t a0) {
 	Surface* surface = static_cast<civ3::Surface*>(this);
 	uint32_t flags = a0;
-	PickerField* f = ::field_destruct(static_cast<PickerField*>(Form::from_surface(surface)));
+	PickerField* f = static_cast<PickerField*>(Form::from_surface(surface));
+	f->~PickerField();
 	if (flags & 1) crt::operator_delete(f);
 }
-namespace {
 
-} // namespace
+civ3::PickerPopup::PickerPopup() { picker = 0; }
+// Its popup's destructor (0x00622010): no picker, then the popup's.
+civ3::PickerPopup::~PickerPopup() { picker = 0; }
 
-civ3::Picker* civ3::ui::picker_construct(civ3::Picker* p) {
+civ3::DropList::DropList() { picker = 0; }
+
+// The picker: its popup, its field, its button and its drop list, then its
+// own fields, the parts given their picker.
+civ3::Picker::Picker() {
+	Picker* p = this;
 	PickerPopup* popup = &p->popup;
 	DropList* drop = p->drop();
-	popup_construct(popup);
-	new (popup) civ3::PickerPopup;
-	popup->picker = 0;
-	civ3::ui::picker_field_construct(&p->field);
-	civ3::ui::button_construct(&p->button);
-	new (drop) DropList;
-	engine::form_construct(drop->fixed_form());
-	list_part_construct(drop->fixed_part());
-	list_box_construct(drop->box(), 0);
-	new (drop) DropList;
-	drop->picker = 0;
-	new (p) Picker;
 	p->enabled = 1;
 	p->flags = 0;
 	for (uint32_t k = 0; k < 3; ++k) p->field_sprites[k] = 0;
@@ -249,7 +227,6 @@ civ3::Picker* civ3::ui::picker_construct(civ3::Picker* p) {
 	p->chosen = -1;
 	p->list_font = nullptr;
 	p->unknown_34b8 = 0;
-	return p;
 }
 namespace {
 
@@ -279,13 +256,6 @@ void seek(NameList* list, int32_t id) {
 		list->index += 1;
 		list->cursor = node->next;
 	}
-}
-
-uint32_t destruct_picker_popup(PickerPopup* self) {
-	using namespace civ3::ui;
-	self->picker = 0;
-	reinterpret_cast<GamePopup*>(&*self)->Popup::destruct();
-	return 0;
 }
 
 } // namespace
@@ -637,40 +607,26 @@ uint32_t civ3::ui::drop_list_form_chosen(Form* form, int32_t, int32_t) {
 uint32_t civ3::ui::drop_list_slot_74(Form* form, int32_t x, int32_t y) {
 	return drop_list_form_chosen(form, x, y);
 }
-// Its popup's destructor (0x00622010), and its deleting destructors
-// through the form's vtable (0x006221d0) and the surface's (0x006221f0,
-// `this` the surface part).
-uint32_t civ3::ui::picker_popup_destruct(Popup* popup) {
-	return destruct_picker_popup(static_cast<PickerPopup*>(popup));
-}
+// Its popup's deleting destructors through the form's vtable (0x006221d0)
+// and the surface's (0x006221f0, `this` the surface part).
 civ3::Popup* civ3::ui::picker_popup_delete(Popup* self, uint32_t flags) {
-	Popup* popup = self;
-	picker_popup_destruct(self);
+	PickerPopup* popup = static_cast<PickerPopup*>(self);
+	popup->~PickerPopup();
 	if (flags & 1) civ3::crt::operator_delete(popup);
 	return popup;
 }
 civ3::Popup* civ3::ui::picker_popup_surface_delete(Surface* surface, uint32_t flags) {
-	Popup* popup = static_cast<Popup*>(Form::from_surface(surface));
-	picker_popup_destruct(popup);
+	PickerPopup* popup = static_cast<PickerPopup*>(Form::from_surface(surface));
+	popup->~PickerPopup();
 	if (flags & 1) civ3::crt::operator_delete(popup);
 	return popup;
 }
 // Its destructor (0x00620a30): its field's cursor refreshed and its drop
 // list emptied, then its members' destructors in the reverse of their
-// construction, the drop list's, the button's and the popup's inlined.
-uint32_t civ3::Picker::destruct() {
-	Picker* p = this;
-	p->field.Form::reset_form();
-	DropList* drop = p->drop();
-	Form* form = drop->fixed_form();
-	drop->box()->clear();
-	drop->picker = 0;
-	ui::list_box_destruct(drop->box()->window());
-	ui::list_part_destruct(drop->fixed_part());
-	form->Form::destruct();
-	ui::button_destruct(&p->button);
-	p->field.destruct();
-	return destruct_picker_popup(&p->popup);
+// construction.
+civ3::Picker::~Picker() {
+	field.Form::reset_form();
+	drop()->box()->clear();
 }
 // The picker base's default slots after its destructor: a choice opens its
 // entry's page of the Civilopedia, and a hover plays the click.

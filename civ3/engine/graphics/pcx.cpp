@@ -189,44 +189,39 @@ uint32_t civ3::Surface::decode_pcx16(PcxHeader* data, uint32_t, civ3::Palette* t
 	Surface* surface = this;
 	// The local palette and the header's copy, and the calls below them.
 
-	Palette palette_storage{};
-	civ3::Palette* palette = &palette_storage;
+	ZeroFilled<Palette> palette_storage;
+	civ3::Palette* palette = palette_storage.get();
 	PcxHeader header_at_storage{};
 	civ3::PcxHeader* header_at = &header_at_storage;
-	civ3::engine::palette_construct(palette);
-	const uint32_t r = [&]() -> uint32_t {
-		if (!data) return 3;
-		// The original asks the surface's format (slot 0xe4) whether it is
-		// RGB565 to pick the palette's table; it never is
-		// (jgl/include/jgl/surface.h, SurfaceFormat), so the table is RGB555's.
-		if (const auto graphics = civ3::drawing_surface(surface)) graphics->format();
-		const auto graphics_palette = civ3::drawing_palette(palette);
-		const uint16_t* const table = graphics_palette ? graphics_palette->rgb555_table() : nullptr;
-		data = past_prefix(::source_literals::pcx_magic16.get(), data);
-		PcxHeader* h = copy_header(header_at, data);
-		if (!readable(h, to)) return 3;
-		const uint32_t height = height_of(h);
-		if (const uint32_t error = surface->Surface::create(width_of(h), height, 16))
-			return error;
-		if (!of_256_colours(h)) return 3;
-		const uint32_t line = line_of(h);
-		const auto graphics = civ3::drawing_surface(surface);
-		if (!graphics) return 7;
-		uint16_t* const dst = graphics->bits16();
-		if (!dst) return 7;
-		decode_runs(bytes_past(data, PcxHeader::size), reinterpret_cast<uint8_t*>(dst), line, line * height, first, 2, [&](uint8_t* at, uint32_t b, uint32_t n) {
-			    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(reinterpret_cast<const uint8_t*>(table) + static_cast<int32_t>(2 * b)));
-			    civ3::engine::fill16(at, word, n);
-		    }, [&] {
-			    const auto current = civ3::drawing_surface(surface);
-			    return current ? current->get_pitch() : 0;
-		    });
-		if (const auto current = civ3::drawing_surface(surface)) current->unlock(1);
-		if (to) to->assign(palette);
-		return 0;
-	}();
-	palette->destruct();
-	return r;
+	if (!data) return 3;
+	// The original asks the surface's format (slot 0xe4) whether it is
+	// RGB565 to pick the palette's table; it never is
+	// (jgl/include/jgl/surface.h, SurfaceFormat), so the table is RGB555's.
+	if (const auto graphics = civ3::drawing_surface(surface)) graphics->format();
+	const auto graphics_palette = civ3::drawing_palette(palette);
+	const uint16_t* const table = graphics_palette ? graphics_palette->rgb555_table() : nullptr;
+	data = past_prefix(::source_literals::pcx_magic16.get(), data);
+	PcxHeader* h = copy_header(header_at, data);
+	if (!readable(h, to)) return 3;
+	const uint32_t height = height_of(h);
+	if (const uint32_t error = surface->Surface::create(width_of(h), height, 16))
+		return error;
+	if (!of_256_colours(h)) return 3;
+	const uint32_t line = line_of(h);
+	const auto graphics = civ3::drawing_surface(surface);
+	if (!graphics) return 7;
+	uint16_t* const dst = graphics->bits16();
+	if (!dst) return 7;
+	decode_runs(bytes_past(data, PcxHeader::size), reinterpret_cast<uint8_t*>(dst), line, line * height, first, 2, [&](uint8_t* at, uint32_t b, uint32_t n) {
+		    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(reinterpret_cast<const uint8_t*>(table) + static_cast<int32_t>(2 * b)));
+		    civ3::engine::fill16(at, word, n);
+	    }, [&] {
+		    const auto current = civ3::drawing_surface(surface);
+		    return current ? current->get_pitch() : 0;
+	    });
+	if (const auto current = civ3::drawing_surface(surface)) current->unlock(1);
+	if (to) to->assign(palette);
+	return 0;
 }
 // decode8(data, size, palette, first, count): as decode16, into a surface of
 // 8 bits, each pixel plus `first`. The file's 256 colours (its last 0x300

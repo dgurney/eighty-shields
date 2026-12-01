@@ -65,14 +65,6 @@ uint32_t oldest_end() { return civ3::save_minor() ? 1 : 0; }
 // The escorters' record: no slots, then ten free ones, "IDLS".
 civ3::UnitEscorters::UnitEscorters() {
 	UnitEscorters* e = this;
-	e->first() = 0;
-	// The vector's allocator, an empty class's byte that nothing reads, is 0
-	// (the original copies the top byte of a local of its frame that
-	// nothing writes).
-	e->allocator() = 0;
-
-	e->last() = 0;
-	e->end() = 0;
 	e->fourcc =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_idls.get()), true);
 	e->reset();
@@ -110,20 +102,11 @@ civ3::UnitBase::UnitBase() {
 	u->record_version = Unit::current_record_version;
 	u->spent = 0;
 }
-civ3::Unit* civ3::Unit::construct_base() {
-	Unit* u = this;
-	return static_cast<Unit*>(new (u) UnitBase);
-}
-
 // The unit's constructor: the base's, below the esi the original saves,
 // then the unit's vtables. The base writes 0 for the escorters'
 // allocator, which nothing reads, where the original copies a byte of its
 // frame that nothing writes.
 civ3::Unit::Unit() {}
-civ3::Unit* civ3::Unit::construct() {
-	Unit* u = this;
-	return new (u) Unit;
-}
 
 // The record's size: the UNIT record's, and the escorters', through their
 // vtable.

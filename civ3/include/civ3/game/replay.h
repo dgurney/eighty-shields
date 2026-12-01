@@ -47,6 +47,7 @@ struct ReplayEntry : DataIO {
 	// The DataIO base: 0x00, "RPLE"
 	const DataIO& io() const { return *this; }
 	ReplayEntry();
+	~ReplayEntry() override;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t write(void*) override;
@@ -60,8 +61,6 @@ struct ReplayEntry : DataIO {
 	uint8_t pad0;
 	char* text;                  // 0x24, the text's copy, or 0
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
-
-	uint32_t destruct();
 };
 
 // A turn, `new 0x34`: its record is 0x1c to 0x20, then the count and the
@@ -70,6 +69,7 @@ struct ReplayTurn : DataIO {
 	// The DataIO base: 0x00, "RPLT"
 	const DataIO& io() const { return *this; }
 	ReplayTurn();
+	~ReplayTurn() override;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	uint32_t write(void*) override;
@@ -85,14 +85,17 @@ struct ReplayTurn : DataIO {
 	ListNode* cursor;            // 0x30, the node the write or read is at
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
 	CIV3_SAVE_FIELDS((turn, 0x1c, 0x4), (unknown_20, 0x20, 0x1))
-
-	void destruct();
 };
 
 struct Replay : DataIO {
 	// The DataIO base: 0x00, "RPLS"
 	const DataIO& io() const { return *this; }
+	// The log with its first turn, 0. Its byte at 0x1c and its first turn's
+	// at 0x24 are a byte of the original's frame that nothing set, which
+	// nothing reads either.
 	Replay();
+	// The log emptied by the clear first, which adds a first turn again.
+	~Replay() override;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	// The records' write, read and size (the DataIO vtable's slots 8, 0xc and
@@ -115,7 +118,6 @@ struct Replay : DataIO {
 		leader = 0xd, golden_age = 0xe, scenario_placed = 0xf,
 	};
 
-	void destruct();
 	// An entry for now: first a turn for each turn since the last one's, then
 	// the entry, with a copy of `text` where it is not null.
 	void add(uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other);
@@ -136,14 +138,6 @@ struct Replay : DataIO {
 	int32_t cursor_turn_number();
 	int32_t last_turn_number();
 };
-
-namespace replay {
-
-// The log's constructor (with its first turn, 0) and destructor (which
-// empties it by the clear first, which adds a first turn again).
-Replay* construct(Replay* r);
-
-} // namespace replay
 
 } // namespace civ3
 

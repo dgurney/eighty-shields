@@ -49,7 +49,7 @@ struct ScreenTiles {
 };
 
 // Which popup form a rule builds: the game's one popup (get_popup_form), one
-// of its own (construct_game_popup), which it closes by its destructor or by
+// of its own (a GamePopup it constructs), which it closes by its destructor or by
 // its deleting destructor as the rule's original does, or one of the
 // interface's lasting ones: the unit lists of a teleport, a stealth attack's
 // target and a stack's selection, and the tutorial's lesson. A frame slot
@@ -99,7 +99,7 @@ public:
 		no_texts = 0x1000000,          // no text on its OK and Cancel buttons
 	};
 
-	// The form opened (get_popup_form, construct_game_popup) where the
+	// The form opened (get_popup_form, or a GamePopup constructed) where the
 	// original opens it.
 	explicit Popup(PopupKind kind);
 	// Only the host's record of the form goes: a form of the rule's own is
@@ -312,12 +312,6 @@ public:
 	virtual void refresh_map_view(uint32_t bits) = 0;
 	// A tile's animated effect taken off the animator as the tile goes.
 	virtual void remove_tile_effect(TileEffect* effect) = 0;
-	// A map's renderer's sprites freed as the map is destructed.
-	virtual void free_map_renderer(Map* map) = 0;
-	// The renderer the map record holds, constructed with the map and
-	// destructed with the scenario.
-	virtual void construct_map_renderer(Map* map) = 0;
-	virtual void destruct_map_renderer(Map* map) = 0;
 	virtual void redraw_tile(int32_t x, int32_t y) = 0;
 	virtual void redraw_explored_tile(int32_t x, int32_t y) = 0;
 	virtual void draw_tile(int32_t x, int32_t y) = 0;
@@ -347,7 +341,7 @@ public:
 	virtual void collect_units() = 0;
 	virtual int32_t add_moving(Unit* u) = 0;
 	virtual void drop_moving(Unit* u) = 0;
-	virtual void forget_unit(Unit* u) = 0;
+	virtual void forget_unit(UnitBase* u) = 0;
 	virtual void set_animating(bool on) = 0;
 	virtual bool animating() = 0;
 	virtual void show_battle(bool on) = 0;

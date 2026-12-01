@@ -57,7 +57,7 @@ CIV3_STRING(str_bar, "|");
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/controls.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/engine/map_renderer.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 

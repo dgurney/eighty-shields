@@ -217,16 +217,17 @@ struct Page {
 
 	// The entry's two texts read from the texts' file, where either is not
 	// yet (-1): the key's section, without its first line for a kind of 0,
-	// and DESC_<key>'s. `reader` and `key` are the builder's frame's text
-	// reader and buffer for the key.
-	void read_texts(CivilopediaEntry* self, TextReader* reader, char* key) const {
+	// and DESC_<key>'s. `key` is the builder's frame's buffer for the key;
+	// the text reader is the frame's too, made and ended here.
+	void read_texts(CivilopediaEntry* self, char* key) const {
 		if (self->line_count != -1 && self->more_count != -1) return;
 		char* const file = pedia->texts.ptr();
+		ZeroFilled<TextReader> reader_storage;
+		TextReader* reader = reader_storage.get();
 		const auto read = [&](char* section, const char*** lines, int32_t* count,
 		                      bool skip_first) {
 			civilopedia_entry_read_text(static_cast<const char*>(file), static_cast<const char*>(section), reader, reinterpret_cast<uint32_t*>(const_cast<char***>(lines)), count, skip_first);
 		};
-		civ3::engine::text_reader_construct(reader);
 		reader->init(0x400);
 		reader->open(file, static_cast<const char*>(nullptr));
 		if (self->line_count == -1) read(self->key.ptr(), &self->lines, &self->line_count, self->kind == 0);
@@ -235,7 +236,6 @@ struct Page {
 			cstr::copy(key + 5, self->key.view());
 			read(key, &self->more_lines, &self->more_count, false);
 		}
-		reader->base_destruct();
 	}
 	// Whether none of the text's lines has something to show: a printable
 	// character that is no mark of the text's.
@@ -297,8 +297,9 @@ inline void free_allowed(CivilopediaEntry* self) {
 		crt::operator_delete(first);
 	}
 }
-// An entry's end: its texts and its list of what it allows freed.
-inline void destruct(CivilopediaEntry* self) {
+// What most entries' destructors free: its texts and its list of what it
+// allows.
+inline void free_entry(CivilopediaEntry* self) {
 	free_texts(self);
 	free_allowed(self);
 }
@@ -319,28 +320,19 @@ inline void cut_whole(Surface* surface, Sprite* sprite, const char* name) {
 	sprite->copy_surface(surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 }
 
-// The frame's sprite's end as the compiler wrote it for one that is a
-// local: its class's vtable back, then its release.
-inline void end_sprite(Sprite* sprite) {
-	sprite->release();
-}
-
 // A picture file drawn whole at (x, y) of `target`, read through a surface
 // of `side` pixels square.
 inline void draw_file_sized(const char* name, uint32_t side, Surface* target, int32_t x, int32_t y) {
-	Surface surface_storage{};
-	Surface* surface = &surface_storage;
-	Sprite sprite_storage{};
-	Sprite* sprite = &sprite_storage;
-	civ3::engine::surface_construct(surface);
-	civ3::engine::sprite_construct(sprite);
+	ZeroFilled<Surface> surface_storage;
+	Surface* surface = surface_storage.get();
+	ZeroFilled<Sprite> sprite_storage;
+	Sprite* sprite = sprite_storage.get();
 	surface->Surface::init(side, side, 0, 1, 0, 0);
 	cut_whole(surface, sprite, name);
 	sprite->draw(target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	surface->Surface::release_surface();
 	sprite->release();
-	end_sprite(sprite);
-	civ3::engine::surface_destruct(surface);
+	// Then the sprite's destructor (its release again) and the surface's.
 }
 inline void draw_file(const char* name, Surface* target, int32_t x, int32_t y) {
 	draw_file_sized(name, 0x80, target, x, y);
@@ -366,10 +358,10 @@ inline void small_ground(Form* window, int32_t x, int32_t y, uint32_t colour) {
 	window->Form::fill_rect(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, colour);
 }
 
-// An entry deleted: destructed by its class's `Destruct`, and freed where
-// `flags` say so.
-template <auto Destruct> CivilopediaEntry* delete_entry(CivilopediaEntry* self, uint32_t flags) {
-	Destruct(self);
+// An entry deleted: its own class's destructor, and freed where `flags` say
+// so.
+inline CivilopediaEntry* delete_entry(CivilopediaEntry* self, uint32_t flags) {
+	self->~CivilopediaEntry();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }

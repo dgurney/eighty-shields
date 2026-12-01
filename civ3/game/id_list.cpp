@@ -36,6 +36,30 @@ void empty(IdList* list) {
 
 } // namespace civ3::id_list
 
+civ3::IdList::IdList() {
+	slots = nullptr;
+	free_head = -1;
+	free_count = 0;
+	last = -1;
+	capacity = 0;
+}
+civ3::IdList::~IdList() = default;
+
+void civ3::IdList::delete_items() {
+	IdList* list = this;
+	if (!list->slots) return;
+	list->free_head = -1;
+	list->free_count = 0;
+	list->last = -1;
+	for (int32_t i = 0; i < list->capacity; ++i) {
+		list->slots[i].next_free = -1;
+		if (IdItem* object = list->slots[i].item) object->delete_with(1u);
+		list->slots[i].item = nullptr;
+	}
+	crt::operator_delete(list->slots);
+	list->slots = nullptr;
+}
+
 void civ3::IdList::reset(int32_t capacity) {
 	IdList* list = this;
 	if (list->slots) {

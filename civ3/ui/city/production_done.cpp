@@ -47,7 +47,7 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 
 // The popup and the picker, at their places in the original's frame until
 // the city has taken the choice.
-std::unique_ptr<CivilopediaPicker> picker_storage;
+OwnedWindow<CivilopediaPicker> picker_storage;
 OwnedWindow<GamePopup> popup_storage;
 
 } // namespace
@@ -61,13 +61,10 @@ OwnedWindow<GamePopup> popup_storage;
 game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	constexpr int32_t unit_link = 9;
 
-	picker_storage = std::make_unique<CivilopediaPicker>();
+	picker_storage = make_owned_window<CivilopediaPicker>();
 	popup_storage = make_owned_window<GamePopup>();
 	Picker* picker = &(*picker_storage);
 	GamePopup* popup = &(*popup_storage);
-	civ3::ui::picker_construct(picker);
-	new (&*picker_storage) CivilopediaPicker;
-	ui::construct_game_popup(popup);
 	picker->set_parent(static_cast<Window*>(&the_main_screen()));
 	ui::city_production_picker(city, picker);
 	const uint8_t own = city->owner;
@@ -114,8 +111,6 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 void production_done_end() {
 	// The first text parameter's list, the picker, dropped.
 	text_param_lists()[0].picker = 0;
-	(*popup_storage).GamePopup::destruct();
-	(*picker_storage).destruct();
 	popup_storage.reset();
 	picker_storage.reset();
 }

@@ -107,19 +107,22 @@ void civ3::MpObject::audience_received(net::AudienceMessage* message) {
 		if (self->audience_wait[message->asker]) {
 			answer = net::AudienceAnswer::refused;
 		} else {
-			GamePopup popup_storage{};
-			GamePopup* popup = &popup_storage;
-			ui::construct_game_popup(popup);
-			net::audience_params(message->asker);
-			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
-			int32_t chosen = static_cast<Popup*>(popup)->show(0, 0);
-			if (chosen < 0) {
-				chosen = static_cast<int32_t>(net::AudienceAnswer::refused);
-			} else if (chosen == static_cast<int32_t>(net::AudienceAnswer::twenty_turns)) {
-				self->audience_wait[message->asker] = 0x14;
-			}
-			ui::destroy_game_popup(popup);
-			answer = static_cast<net::AudienceAnswer>(chosen);
+			// The question's popup, made in the frame, ends before the answer
+			// is checked again.
+			const auto ask = [&] {
+				ZeroFilled<GamePopup> popup_storage;
+				GamePopup* popup = popup_storage.get();
+				net::audience_params(message->asker);
+				static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
+				int32_t chosen = static_cast<Popup*>(popup)->show(0, 0);
+				if (chosen < 0) {
+					chosen = static_cast<int32_t>(net::AudienceAnswer::refused);
+				} else if (chosen == static_cast<int32_t>(net::AudienceAnswer::twenty_turns)) {
+					self->audience_wait[message->asker] = 0x14;
+				}
+				return chosen;
+			};
+			answer = static_cast<net::AudienceAnswer>(ask());
 			if (answer == net::AudienceAnswer::met) answer = unavailable();
 		}
 	}

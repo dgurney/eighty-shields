@@ -264,13 +264,9 @@ const char* civ3::TempFile::decompress_file(const char* path, const char* out) {
 	return out;
 }
 
-// Its 0x400 bytes zeroed (0x005f7800). Returns it.
-TempFile* civ3::save::temp_file_construct(TempFile* temp) {
-	std::memset(civ3::raw_bytes(temp), 0, sizeof(TempFile));
-	return temp;
-}
+civ3::TempFile::TempFile() { std::memset(name.data(), 0, sizeof(name)); }
 
-void civ3::TempFile::destruct() {
+civ3::TempFile::~TempFile() {
 	TempFile* temp = this;
 	if (temp->name[0] && crt::_access(temp->name.ptr(), 0) == 0) crt::remove(temp->name.ptr());
 }
@@ -345,9 +341,8 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 	if (with_extension.find('.') == std::string::npos)
 		with_extension += "." + text(::civ3::image_strings::save_extension());
 	put(name, with_extension);
-	MappedFile mapped_storage{};
-	MappedFile* mapped = &mapped_storage;
-	engine::mapped_file_construct(mapped);
+	ZeroFilled<MappedFile> mapped_storage;
+	MappedFile* mapped = mapped_storage.get();
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
 	Game* game = &the_game();
@@ -375,14 +370,11 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 		written = records ? header_size + records : 0;
 		mapped->close();
 		if (compress) {
-			TempFile temp_storage{};
-			TempFile* temp = &temp_storage;
-			temp->TempFile::compress_file(name, nullptr);
-			temp->TempFile::destruct();
+			TempFile temp;
+			temp.compress_file(name, nullptr);
 		}
 	}
 	platform::input::set_cursor(old_cursor);
-	mapped->destruct();
 	return written;
 }
 
@@ -427,11 +419,10 @@ Load read_header(uint8_t* view, uint8_t*& records) {
 } // namespace
 
 int32_t civ3::save::load_game(const char* path) {
-	MappedFile mapped_storage{};
-	MappedFile* mapped = &mapped_storage;
-	engine::mapped_file_construct(mapped);
+	ZeroFilled<MappedFile> mapped_storage;
+	MappedFile* mapped = mapped_storage.get();
 	const platform::input::SystemCursor old_cursor = wait_cursor();
-	TempFile temp_storage{};
+	TempFile temp_storage;
 	TempFile* temp = &temp_storage;
 	const char* const file = temp->TempFile::decompress_file(path, nullptr);
 	uint8_t* const view = mapped->open(file, MappedFile::sequential);
@@ -466,8 +457,6 @@ int32_t civ3::save::load_game(const char* path) {
 		civ3::engine::flush_paint_messages();
 	}
 	platform::input::set_cursor(old_cursor);
-	temp->TempFile::destruct();
-	mapped->destruct();
 	return r;
 }
 
@@ -480,7 +469,7 @@ namespace {
 } // namespace
 
 bool civ3::save::save_present_with_guid(const char* path, const uint8_t* guid) {
-	TempFile temp_storage{};
+	TempFile temp_storage;
 	TempFile* temp = &temp_storage;
 	temp->name[0] = 0;
 	const char* const file = temp->TempFile::decompress_file(path, nullptr);
@@ -504,7 +493,6 @@ bool civ3::save::save_present_with_guid(const char* path, const uint8_t* guid) {
 		}
 		crt::fclose(stream);
 	}
-	temp->TempFile::destruct();
 	return present;
 }
 
@@ -572,13 +560,10 @@ void civ3::save::autosave() {
 	const int32_t oldest = static_cast<int32_t>(turn - static_cast<uint32_t>(kept));
 	if (oldest > 0) {
 		autosave_prefix();
-		Date date_storage;
-		Date* date = &date_storage;
-		date->set_turn(oldest);
-		civ3::game::date_format(civ3::temp_str().ptr(), date);
+		Date date(oldest);
+		civ3::game::date_format(civ3::temp_str().ptr(), &date);
 		add_extension();
 		crt::remove(civ3::temp_str().ptr());
-		static_cast<civ3::DataIO*>(date)->DataIO::destruct();
 	}
 	autosave_prefix();
 	civ3::game::date_format_current(civ3::temp_str().ptr());

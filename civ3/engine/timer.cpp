@@ -45,35 +45,30 @@ void post_tick(EngineTimer* timer) {
 
 } // namespace
 
-civ3::EngineTimer* timer_construct(civ3::EngineTimer* timer) {
-	new (timer) civ3::EngineTimer;
-	timer->direct_callback = nullptr;
-	timer->flags = 0;
-	timer->id = 0;
-	timer->callback = nullptr;
-	timer->method = nullptr;
-	timer->second_argument = 0;
-	timer->first_argument = 0;
-	timer->interval = 0;
-	timer->posted = 0;
-	timer->resolution = 5;
-	timer->reserved = 0;
-	return timer;
-}
-
 } // namespace civ3::engine
+
+civ3::EngineTimer::EngineTimer() {
+	direct_callback = nullptr;
+	flags = 0;
+	id = 0;
+	callback = nullptr;
+	method = nullptr;
+	second_argument = 0;
+	first_argument = 0;
+	interval = 0;
+	posted = 0;
+	resolution = 5;
+	reserved = 0;
+}
 
 civ3::EngineTimer* civ3::EngineTimer::scalar_deleting_destructor(uint32_t flags) {
 	EngineTimer* timer = this;
-	timer->destruct();
+	timer->~EngineTimer();
 	if (flags & 1) crt::operator_delete(timer);
 	return timer;
 }
 
-uint32_t civ3::EngineTimer::destruct() {
-	EngineTimer* timer = this;
-	return timer->reset();
-}
+civ3::EngineTimer::~EngineTimer() { reset(); }
 
 uint32_t civ3::EngineTimer::configure_callback(TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution) {
 	EngineTimer* timer = this;

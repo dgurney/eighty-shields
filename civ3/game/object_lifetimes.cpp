@@ -70,44 +70,13 @@ template <class V> void delete_if(V* self, uint32_t flags) {
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 
-// An IdList's end (civ3/include/civ3/game/id_list.h): where it has slots, its last and free ones none and its count 0, each slot's id
-// none and object deleted (its slot 0 with 1) and cleared, and the slots
-// freed.
-void id_list_end(civ3::IdList* list) {
-	if (!list->slots) return;
-	list->free_head = -1;
-	list->free_count = 0;
-	list->last = -1;
-	for (int32_t i = 0; i < list->capacity; ++i) {
-		list->slots[i].next_free = -1;
-		if (civ3::IdItem* object = list->slots[i].item) object->delete_with(1u);
-		list->slots[i].item = 0;
-	}
-	civ3::crt::operator_delete(list->slots);
-	list->slots = nullptr;
-}
-
-// A list of three-dword nodes emptied (civ3/game/diplomacy_deals.cpp's
-// TripleList, and the like): each node deleted (its slot 0 with 1), the next
-// read first, then its head, tail and count cleared.
-void node_list_end(civ3::TripleList* list) {
-	for (civ3::TripleNode* node = list->head; node;) {
-		civ3::TripleNode* next = node->next;
-		node->delete_with(1u);
-		node = next;
-	}
-	list->head = nullptr;
-	list->tail = nullptr;
-	list->count = 0;
-}
-
 void release_array(auto& array) {
 	if (!array) return;
 	civ3::crt::operator_delete(array);
 	array = nullptr;
 }
 
-std::array<int32_t**, 5> landmass_arrays(Player* p) {
+std::array<int32_t**, 5> landmass_arrays(civ3::PlayerBase* p) {
 	return {&p->unknown_1600, &p->unknown_1604, &p->unknown_1608, &p->unknown_160c, &p->cities_on_landmass};
 }
 
@@ -125,62 +94,28 @@ void civ3::IdItem::delete_with(uint32_t flags) {
 	IdItem* self = this;
 	delete_if(self, flags);
 }
-// A date of a turn: the DataIO, the date's vtable and its reset, then the
-// turn's date.
-civ3::Date* civ3::game::date_construct_turn(Date* date, int32_t turn) {
-	new (date) Date;
-	date->set_turn(turn);
-	return date;
-}
+civ3::Date::Date(int32_t turn) : Date() { set_turn(turn); }
 // The city's citizens' list (an IdList of its citizens) ended, and deleted.
-void civ3::CitizensList::destruct() {
-	CitizensList* self = this;
-	id_list_end(self);
-}
+civ3::CitizensList::~CitizensList() { delete_items(); }
 void civ3::CitizensList::delete_with(uint32_t flags) {
 	CitizensList* self = this;
-	id_list_end(self);
+	self->~CitizensList();
 	delete_if(self, flags);
 }
 // A citizen's list item's slot 0: the citizen's deleting destructor, from the
-// item 0x1c into it.
+// item 0x1c into it. A citizen's destructor is its bases' (its item's as it
+// ends, then the DataIO's).
 void civ3::Citizen::delete_with(uint32_t flags) {
 	IdItem* part = this;
 	Citizen::from_list_item(part)->delete_this(flags);
 }
-// A citizen's destructor: its vtables, its item's as it ends, then the
-// DataIO's.
-uint32_t civ3::Citizen::destruct() {
-	Citizen* self = this;
-	return (self->DataIO::destruct(), 0u);
-}
-civ3::DataIO* civ3::Citizen::delete_this(uint32_t flags) {
-	Citizen* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
+civ3::DataIO* civ3::Citizen::delete_this(uint32_t flags) { return delete_object(flags); }
 // A city's buildings' record: its block freed, then the DataIO's
 // destructor.
-civ3::Word civ3::CityBuildings::destruct() {
-	CityBuildings* self = this;
-	const civ3::Word result = free_field(self->entries);
-	self->DataIO::destruct();
-	return result;
-}
-civ3::DataIO* civ3::CityBuildings::delete_this(uint32_t flags) {
-	CityBuildings* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
-// A city's population's record: the DataIO's destructor; its size and write
-// with its block, the two dwords at 0x1c, set first.
-uint32_t civ3::CityPopulation::destruct() {
-	CityPopulation* self = this;
-	self->DataIO::destruct();
-	return 0u;
-}
+civ3::CityBuildings::~CityBuildings() { free_field(entries); }
+civ3::DataIO* civ3::CityBuildings::delete_this(uint32_t flags) { return delete_object(flags); }
+// A city's population's record: its size and write with its block, the two
+// dwords at 0x1c, set first; its destructor is the DataIO's.
 uint32_t civ3::CityPopulation::record_size() {
 	civ3::CityPopulation* p = this;
 	p->set_block(p, civ3::city_population_block);
@@ -191,108 +126,90 @@ uint32_t civ3::CityPopulation::write(void* a0) {
 	void* const bytes = a0;
 	return civ3::write_saved_record(p, p, civ3::city_population_block, civ3::raw_bytes(bytes));
 }
-civ3::DataIO* civ3::CityPopulation::delete_this(uint32_t flags) {
-	CityPopulation* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
+civ3::DataIO* civ3::CityPopulation::delete_this(uint32_t flags) { return delete_object(flags); }
 // The game's lists by id (cities, colonies, airbases, radar towers,
 // outposts, victory locations, units) deleted, each an IdList of its own
 // vtable; the tiles' units' list's block freed.
+civ3::CityIdList::~CityIdList() { delete_items(); }
 void civ3::CityIdList::delete_with(uint32_t flags) {
 	CityIdList* self = this;
-	id_list_end(self);
+	self->~CityIdList();
 	delete_if(self, flags);
 }
+civ3::ColonyIdList::~ColonyIdList() { delete_items(); }
 void civ3::ColonyIdList::delete_with(uint32_t flags) {
 	ColonyIdList* self = this;
-	id_list_end(self);
+	self->~ColonyIdList();
 	delete_if(self, flags);
 }
+civ3::AirbaseIdList::~AirbaseIdList() { delete_items(); }
 void civ3::AirbaseIdList::delete_with(uint32_t flags) {
 	AirbaseIdList* self = this;
-	id_list_end(self);
+	self->~AirbaseIdList();
 	delete_if(self, flags);
 }
+civ3::OutpostIdList::~OutpostIdList() { delete_items(); }
 void civ3::OutpostIdList::delete_with(uint32_t flags) {
 	OutpostIdList* self = this;
-	id_list_end(self);
+	self->~OutpostIdList();
 	delete_if(self, flags);
 }
+civ3::RadarTowerIdList::~RadarTowerIdList() { delete_items(); }
 void civ3::RadarTowerIdList::delete_with(uint32_t flags) {
 	RadarTowerIdList* self = this;
-	id_list_end(self);
+	self->~RadarTowerIdList();
 	delete_if(self, flags);
 }
+civ3::VictoryLocationIdList::~VictoryLocationIdList() { delete_items(); }
 void civ3::VictoryLocationIdList::delete_with(uint32_t flags) {
 	VictoryLocationIdList* self = this;
-	id_list_end(self);
+	self->~VictoryLocationIdList();
 	delete_if(self, flags);
 }
+civ3::UnitList::~UnitList() { delete_items(); }
 void civ3::UnitList::delete_with(uint32_t flags) {
 	UnitList* self = this;
-	id_list_end(self);
+	self->~UnitList();
 	delete_if(self, flags);
+}
+civ3::TileUnits::TileUnits() {
+	slots = nullptr;
+	free_head = -1;
+	free_count = 0;
+	last = -1;
+	capacity = 0;
+	no_unit = 0;
+}
+civ3::TileUnits::~TileUnits() {
+	if (slots) civ3::crt::operator_delete(slots);
+	slots = nullptr;
 }
 civ3::TileUnits* civ3::TileUnits::delete_with(uint32_t flags) {
 	TileUnits* self = this;
-	if (self->slots) civ3::crt::operator_delete(self->slots);
-	self->slots = nullptr;
+	self->~TileUnits();
 	delete_if(self, flags);
 	return self;
 }
 // The exit's destroyers of the game's lists by id (civ3/game/game_statics.cpp
-// constructs them): each list's end on its global, and the tiles' units'
-// block freed. What they leave in eax no caller reads.
-void civ3::game::city_list_destroy() {
-	id_list_end(&the_city_list());
-	return;
-}
-void civ3::game::colony_list_destroy() {
-	id_list_end(&civ3::the_colony_list());
-	return;
-}
-void civ3::game::airbase_list_destroy() {
-	id_list_end(&civ3::the_airbase_list());
-	return;
-}
-void civ3::game::radar_tower_list_destroy() {
-	id_list_end(&civ3::the_radar_tower_list());
-	return;
-}
-void civ3::game::outpost_list_destroy() {
-	id_list_end(&civ3::the_outpost_list());
-	return;
-}
-void civ3::game::victory_location_list_destroy() {
-	id_list_end(&civ3::the_victory_location_list());
-	return;
-}
-void civ3::game::unit_list_destroy() {
-	id_list_end(&the_unit_list());
-	return;
-}
-void civ3::game::tile_units_destroy() {
-	TileUnits* self = &the_tile_units();
-	if (self->slots) civ3::crt::operator_delete(self->slots);
-	self->slots = nullptr;
-	return;
-}
-// The players' array, each element's destructor through the C runtime's
-// iterator, and the game's and the renderer's destructors on their globals.
+// constructs them): each list's destructor on its global, and the tiles'
+// units' block freed.
+void civ3::game::city_list_destroy() { std::destroy_at(&the_city_list()); }
+void civ3::game::colony_list_destroy() { std::destroy_at(&civ3::the_colony_list()); }
+void civ3::game::airbase_list_destroy() { std::destroy_at(&civ3::the_airbase_list()); }
+void civ3::game::radar_tower_list_destroy() { std::destroy_at(&civ3::the_radar_tower_list()); }
+void civ3::game::outpost_list_destroy() { std::destroy_at(&civ3::the_outpost_list()); }
+void civ3::game::victory_location_list_destroy() { std::destroy_at(&civ3::the_victory_location_list()); }
+void civ3::game::unit_list_destroy() { std::destroy_at(&the_unit_list()); }
+void civ3::game::tile_units_destroy() { std::destroy_at(&the_tile_units()); }
+// The players' array, each element's destructor from the last, and the
+// game's and the renderer's destructors on their globals.
 void civ3::game::players_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(&the_players(), sizeof(Player), Player::count, &players::destruct);
-	return;
+	for (uint32_t k = Player::count; k-- > 0;) std::destroy_at(&the_players()[k]);
 }
-civ3::Word civ3::game::game_destroy() { return the_game().destruct(); }
-uint32_t civ3::game::opengl_renderer_destroy() { return (civ3::the_line_renderer().destruct(), 0u); }
-// The game's base class's destructor: its arrays by continent (with their
-// count), tech and building freed, the rest of its arrays, then its date's,
-// plague's and its records' DataIO destructors. The game's own destructor
-// (0x00539860) is the same code.
-namespace {
-civ3::Word destruct_game_base(Game* g) {
+void civ3::game::game_destroy() { std::destroy_at(&the_game()); }
+void civ3::game::opengl_renderer_destroy() { std::destroy_at(&civ3::the_line_renderer()); }
+civ3::GameBase::~GameBase() {
+	GameBase* g = this;
 	if (g->per_continent) {
 		civ3::crt::operator_delete(g->per_continent);
 		g->per_continent = nullptr;
@@ -300,94 +217,37 @@ civ3::Word destruct_game_base(Game* g) {
 	}
 	free_field(g->per_tech_1);
 	free_field(g->wonder_cities);
-	const civ3::Word wonders_result = free_field(g->wonders_built);
-	const bool has_kinds = g->building_kinds || g->building_kinds_often
-		|| g->unit_type_kinds || g->unit_type_kinds_often || g->tech_kinds;
+	free_field(g->wonders_built);
 	g->free_kind_arrays();
-	civ3::Plague* plague = &g->plague;
-	plague->checked.DataIO::destruct();
-	plague->start.DataIO::destruct();
-	plague->DataIO::destruct();
-	g->date.DataIO::destruct();
-	g->DataIO::destruct();
-	return has_kinds ? civ3::Word(0u) : wonders_result;
 }
-} // namespace
-civ3::Word civ3::Game::base_destruct() {
-	Game* self = this;
-	return destruct_game_base(self);
+civ3::DataIO* civ3::GameBase::delete_this(uint32_t flags) { return delete_object(flags); }
+civ3::DataIO* civ3::Game::delete_this(uint32_t flags) { return delete_object(flags); }
+// A player's table of improvements without building them: no buckets and
+// the mask of the first 32; its destructor (the base's, which the table's
+// leaves it) frees its buckets. Its deleting destructor.
+civ3::PlayerHashBase::PlayerHashBase() {
+	count = 0;
+	bucket_count = 0;
+	buckets = 0;
+	mask = 0x1f;
 }
-civ3::Word civ3::Game::destruct() {
-	Game* self = this;
-	return destruct_game_base(self);
+civ3::PlayerHashBase::~PlayerHashBase() {
+	if (buckets) crt::operator_delete(buckets);
+	buckets = 0;
 }
-civ3::DataIO* civ3::GameBase::delete_this(uint32_t flags) {
-	Game* self = static_cast<civ3::Game*>(this);
-	self->base_destruct();
-	delete_if(self, flags);
-	return self;
-}
-civ3::DataIO* civ3::Game::delete_this(uint32_t flags) {
-	Game* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
-// A player's table of improvements without building them, as its base
-// class: its buckets freed.
-civ3::PlayerHash* civ3::PlayerHash::base_delete_with(uint32_t flags) {
+civ3::PlayerHash* civ3::PlayerHash::delete_with(uint32_t flags) {
 	PlayerHash* self = this;
-	self->destruct();
+	self->~PlayerHash();
 	delete_if(self, flags);
 	return self;
 }
 // A player's culture: the DataIO's destructor.
-uint32_t civ3::Culture::destruct() {
-	Culture* self = this;
-	self->DataIO::destruct();
-	return 0u;
-}
-civ3::DataIO* civ3::Culture::delete_this(uint32_t flags) {
-	Culture* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
+civ3::DataIO* civ3::Culture::delete_this(uint32_t flags) { return delete_object(flags); }
 // The DataIO base's deleting destructor (dataio_vtable's slot 0).
-civ3::DataIO* civ3::DataIO::delete_this(uint32_t flags) {
-	DataIO* self = this;
-	self->DataIO::destruct();
-	delete_if(self, flags);
-	return self;
-}
-// A player's table of improvements without building them: its destructor
-// leaves it its base's, its buckets freed; and its deleting destructor.
-civ3::Word civ3::PlayerHash::destruct() {
-	PlayerHash* self = this;
-	void* const buckets = self->buckets;
-	const civ3::Word result = buckets ? crt::operator_delete(buckets) : civ3::Word(0);
-	self->buckets = 0;
-	return result;
-}
-civ3::PlayerHash* civ3::PlayerHash::delete_with(uint32_t flags) {
-	PlayerHash* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
-// A player's espionage: its base's vtable, then the DataIO's destructor;
-// and its deleting destructor, which its two kinds' vtables share.
-uint32_t civ3::Espionage::destruct() {
-	Espionage* self = this;
-	self->DataIO::destruct();
-	return 0u;
-}
-civ3::DataIO* civ3::Espionage::delete_this(uint32_t flags) {
-	Espionage* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
+civ3::DataIO* civ3::DataIO::delete_this(uint32_t flags) { return delete_object(flags); }
+// A player's espionage's deleting destructor, which its two kinds' vtables
+// share.
+civ3::DataIO* civ3::Espionage::delete_this(uint32_t flags) { return delete_object(flags); }
 // The table's fill: too full for more than half its buckets' count of
 // keys, too sparse past 64 buckets for fewer than a sixteenth of them; and
 // a key's bucket, by the mask of the buckets' count less one.
@@ -409,49 +269,16 @@ uint32_t civ3::PlayerHash::bucket_for(int32_t a0) {
 	uint32_t key = static_cast<uint32_t>(a0);
 	return self->mask & key;
 }
-// The city base's destructor: its vtables the base's, its animation's end,
-// its CTPG's DataIO, its timers' storage freed, its date's and bitmaps'
-// DataIOs, its population's, its citizens' list ended (each citizen
-// deleted), its buildings' entries freed and their DataIO's, then its own,
-// its item's vtable the list item's.
-civ3::Word civ3::City::base_destruct() {
-	civ3::City* city = this;
-	city->animation.destruct();
-	static_cast<civ3::DataIO*>(&city->ctpg)->DataIO::destruct();
-	civ3::crt::operator_delete(city->timers());
-	city->timers() = 0;
-	city->timers_last() = 0;
-	city->timers_end() = 0;
-	static_cast<civ3::DataIO*>(&city->founded)->DataIO::destruct();
-	static_cast<civ3::DataIO*>(&city->improvements_too)->DataIO::destruct();
-	static_cast<civ3::DataIO*>(&city->improvements)->DataIO::destruct();
-	static_cast<civ3::DataIO*>(&city->population)->DataIO::destruct();
-	id_list_end(&city->citizens);
-	civ3::CityBuildings* buildings = &city->buildings;
-	const civ3::Word result = free_field(buildings->entries);
-	static_cast<civ3::DataIO*>(buildings)->DataIO::destruct();
-	city->DataIO::destruct();
-	return result;
-}
-civ3::DataIO* civ3::CityBase::delete_this(uint32_t flags) {
-	City* self = static_cast<civ3::City*>(this);
-	self->base_destruct();
-	delete_if(self, flags);
-	return self;
-}
+// The city base's destructor: its vtables the base's, then its members'
+// (its animation's end, its CTPG's DataIO, its timers' storage freed, its
+// date's and bitmaps' DataIOs, its population's, its citizens' list ended
+// with each citizen deleted, its buildings' entries freed and their
+// DataIO's), then its own, its item's vtable the list item's.
+civ3::DataIO* civ3::CityBase::delete_this(uint32_t flags) { return delete_object(flags); }
 // The city's destructor: its vtables the city's, then the base's; its
 // deleting destructor, and its list item's (0x1c into it). A unit's list
 // item's is the unit's deleting destructor the same way.
-civ3::Word civ3::City::destruct() {
-	civ3::City* city = this;
-	return city->base_destruct();
-}
-civ3::DataIO* civ3::City::delete_this(uint32_t flags) {
-	City* self = this;
-	self->destruct();
-	delete_if(self, flags);
-	return self;
-}
+civ3::DataIO* civ3::City::delete_this(uint32_t flags) { return delete_object(flags); }
 void civ3::City::delete_with(uint32_t flags) {
 	IdItem* part = this;
 	City::from_list_item(part)->delete_this(flags);
@@ -460,61 +287,23 @@ void civ3::Unit::delete_with(uint32_t flags) {
 	IdItem* part = this;
 	static_cast<Unit*>(part)->delete_this(flags);
 }
-// The player's base class's destructor: its arrays freed, its table's
-// buckets, its lists' of three kinds by their destructor, the ring's fields
-// cleared, its espionages' and culture's DataIO* destructors, then its own.
-// The player's own destructor (0x005399b0) is the same code.
-namespace {
-uint32_t destruct_player_base(Player* p) {
-	p->free_arrays();
-	p->free_landmass_arrays();
-	if (p->hash.buckets) civ3::crt::operator_delete(p->hash.buckets);
-	p->hash.buckets = 0;
-	const auto lists = [&](civ3::TripleList* at) {
-		civ3::crt::eh_vector_destructor_iterator(at, uint32_t{sizeof(TripleList)}, int32_t{Player::count}, &civ3::triple_list::destruct);
-	};
-	lists(&p->lists_1ed0[0]);
-	lists(&p->hotseat_offers[0]);
-	Ring* ring = &p->research_goals;
-	ring->start = 0;
-	ring->count = 0;
-	ring->changed = 0;
-	for (uint32_t k = 2; k-- > 0;) {
-		(static_cast<civ3::DataIO*>(p->espionage_record(static_cast<int32_t>(k))))->DataIO::destruct();
-	}
-	static_cast<civ3::DataIO*>(&p->culture)->DataIO::destruct();
-	lists(&p->lists[0]);
-	return (static_cast<civ3::DataIO*>(p)->DataIO::destruct(), 0u);
-}
-} // namespace
-uint32_t civ3::Player::destruct_base() {
-	Player* self = this;
-	return destruct_player_base(self);
-}
-uint32_t civ3::players::destruct(Player* self) { return destruct_player_base(self); }
-
-civ3::DataIO* civ3::PlayerBase::delete_this(uint32_t flags) {
-	Player* self = static_cast<civ3::Player*>(this);
-	self->destruct_base();
-	delete_if(self, flags);
-	return self;
+civ3::PlayerBase::~PlayerBase() {
+	free_arrays();
+	free_landmass_arrays();
 }
 
-civ3::DataIO* civ3::Player::delete_this(uint32_t flags) {
-	Player* self = this;
-	players::destruct(self);
-	delete_if(self, flags);
-	return self;
-}
+civ3::DataIO* civ3::PlayerBase::delete_this(uint32_t flags) { return delete_object(flags); }
+civ3::DataIO* civ3::Player::delete_this(uint32_t flags) { return delete_object(flags); }
 
 // The deleting destructors of a deal's node and list (triple_list's).
 void civ3::TripleNode::delete_with(uint32_t flags) {
 	TripleNode* self = this;
+	self->~TripleNode();
 	delete_if(self, flags);
 }
 civ3::TripleList* civ3::TripleList::delete_with(uint32_t flags) {
 	TripleList* self = this;
-	node_list_end(self);
+	self->~TripleList();
 	delete_if(self, flags);
 	return self;
 }
@@ -528,10 +317,9 @@ civ3::Espionage::Espionage(int32_t kind) {
 }
 civ3::DiplomatEspionage::DiplomatEspionage() : Espionage(1) {}
 civ3::SpyEspionage::SpyEspionage() : Espionage(2) {}
-civ3::Espionage* civ3::game::espionage_construct(Espionage* e, int32_t kind) { return new (e) Espionage(kind); }
 
-void civ3::Player::free_arrays() {
-	Player* p = this;
+void civ3::PlayerBase::free_arrays() {
+	PlayerBase* p = this;
 	release_array(p->building_counts);
 	release_array(p->improvements_ordered);
 	release_array(p->improvement_weights);
@@ -620,8 +408,8 @@ void civ3::Player::allocate_landmass_arrays(int32_t count) {
 	for (int32_t** array : landmass_arrays(p)) allocate(*array, static_cast<uint32_t>(count) * sizeof(int32_t));
 }
 
-void civ3::Player::free_landmass_arrays() {
-	Player* p = this;
+void civ3::PlayerBase::free_landmass_arrays() {
+	PlayerBase* p = this;
 	for (int32_t** array : landmass_arrays(p)) release_array(*array);
 	p->landmass_count = 0;
 }

@@ -10,6 +10,9 @@ namespace civ3 {
 
 struct SoundBase {
 	SoundBase();
+	// The base's destructor only restores its vtable. Virtual, so that the
+	// deleting destructor ends the whole sound.
+	virtual ~SoundBase() = default;
 	// The sound library's objects, whose fields start at 0.
 	struct Library {};
 	explicit SoundBase(Library)
@@ -38,6 +41,8 @@ struct SoundBase {
 	CIV3_FIELDS(vtable, volume, pan, properties, loop, delay, fade_time, channel, inner,
 	            flags, previous, next, filename, type, wave_flags, pitch, frequency, length, played_at)
 	uint8_t& wave_flags_byte() { return *reinterpret_cast<uint8_t*>(&wave_flags); }
+	// Slot 0, the scalar deleting destructor: the sound's own destructor, and
+	// for `flags` bit 0 its free. Every class of the game's shares it.
 	virtual void delete_sound(uint32_t);
 	virtual uint32_t set_fade_duration(uint32_t);
 };
@@ -45,8 +50,11 @@ struct SoundBase {
 struct SoundProxy : SoundBase {
 	SoundProxy();
 	explicit SoundProxy(Library l) : SoundBase(l) {}
+	// Its name freed, its inner sound deleted and it taken off the loaded
+	// sounds. The sound library's objects, which have none of those and are
+	// never linked, pass through it unchanged.
+	~SoundProxy() override;
 	Vtable class_vtable() const override;
-	void delete_sound(uint32_t) override;
 	uint32_t set_fade_duration(uint32_t) override;
 	virtual uint32_t load(const char*);
 	virtual uint32_t unload();
@@ -88,19 +96,18 @@ struct SoundProxy : SoundBase {
 	uint32_t delete_object();
 	uint32_t wave_unload();
 	uint32_t wave_open(const char* filename, uint32_t flags);
-	uint32_t base_destroy();
-	uint32_t destroy();
-	uint32_t stream_destroy();
-	uint32_t amb_destroy();
 	uint32_t is_loaded();
 	uint32_t sound_length();
 	uint32_t wave_create(const char* filename);
 };
 
 struct SoundWave : SoundProxy {
+	// Its constructor (0x005fa5c0) and destructor (0x005fa640): its channel
+	// left, its name freed and it taken off the loaded sounds, then the
+	// proxy's destructor.
 	SoundWave();
+	~SoundWave() override;
 	Vtable class_vtable() const override;
-	void delete_sound(uint32_t) override;
 	virtual uint32_t open_wave_file(const char*, uint32_t);
 	uint32_t load(const char*) override;
 	uint32_t unload() override;
@@ -115,8 +122,10 @@ struct SoundWave : SoundProxy {
 
 struct SoundStream : SoundProxy {
 	SoundStream();
+	// Its name freed, its inner sound deleted and its position none, then the
+	// proxy's destructor. An AMB set's is the same.
+	~SoundStream() override;
 	Vtable class_vtable() const override;
-	void delete_sound(uint32_t) override;
 	virtual uint32_t open_amb_file(const char*, uint32_t);
 	uint32_t load(const char*) override;
 	uint32_t unload() override;
@@ -130,7 +139,6 @@ struct SoundStream : SoundProxy {
 struct SoundAmb : SoundStream {
 	SoundAmb();
 	Vtable class_vtable() const override;
-	void delete_sound(uint32_t) override;
 	uint32_t open_amb_file(const char*, uint32_t) override;
 	uint32_t load(const char*) override;
 	uint32_t unload() override;
@@ -163,10 +171,19 @@ struct SoundMemberList {
 };
 struct SoundChannel : SoundChannelState, SoundMemberList {
 	CIV3_FIELDS(enabled, paused, volume, vtable, first, last, cursor, count)
+
+	// The fields its constructor (0x005f9560) sets, which only the wave
+	// manager's channels get: no members, full volume, enabled.
+	void start();
+	// Its members' nodes freed from the first, up to one without a sound (its
+	// destructor's work, 0x005f8e30, which only the wave manager's get).
+	void release_members();
 };
 
 struct SoundDevice {
 	SoundDevice();
+	// Its device shut down where it has one.
+	virtual ~SoundDevice();
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	uint32_t device_id;
@@ -197,18 +214,13 @@ struct SoundDevice {
 	void* wave_device_direct_sound();
 	uint32_t mixer_add(uint32_t index, civ3::SoundProxy* sound);
 	uint32_t mixer_remove(civ3::SoundProxy* sound);
-	uint32_t device_destroy();
-	uint32_t wave_manager_destroy();
-	uint32_t midi_manager_destroy();
-	uint32_t input_manager_destroy();
-	SoundDevice* device_delete(uint32_t flags);
-	SoundDevice* wave_manager_delete(uint32_t flags);
-	SoundDevice* midi_manager_delete(uint32_t flags);
-	SoundDevice* input_manager_delete(uint32_t flags);
 };
 
 struct SoundWaveManager : SoundDevice {
+	// Its device, then its 16 channels.
 	SoundWaveManager();
+	// Its channels ended, from the last, then the device's destructor.
+	~SoundWaveManager() override;
 	Vtable class_vtable() const override;
 	uint32_t create_device(uint32_t) override;
 	uint32_t delete_device() override;
@@ -265,35 +277,24 @@ struct SoundPlaylistProxy : SoundWave {
 	uint32_t count;
 	CIV3_FIELDS(wave, tracks, count)
 
-	uint32_t destroy();
+	// Its tracks' names freed, then the wave's destructor.
+	~SoundPlaylistProxy() override;
 };
 
 } // namespace civ3
 
 namespace civ3::engine {
 
-civ3::SoundDevice* sound_wave_manager_construct(civ3::SoundDevice* device);
-civ3::SoundChannel* sound_channel_construct(civ3::SoundChannel* channel);
-civ3::SoundProxy* sound_wave_construct(civ3::SoundProxy* sound);
-civ3::SoundProxy* sound_stream_construct(civ3::SoundProxy* sound);
-civ3::SoundProxy* sound_amb_construct(civ3::SoundProxy* sound);
 uint32_t sound_library_load();
 uint32_t sound_library_unload();
 uint32_t sound_exports_clear();
 uint32_t sound_version();
 uint32_t sound_shutdown();
 
-SoundDevice* sound_device_construct(SoundDevice* self);
-SoundDevice* sound_midi_manager_construct(SoundDevice* self);
-SoundDevice* sound_input_manager_construct(SoundDevice* self);
-SoundProxy* sound_base_construct(SoundProxy* self);
-SoundProxy* sound_proxy_construct(SoundProxy* self);
 uint32_t sound_member_add(void* self, SoundProxy* sound);
 uint32_t sound_timer_initialize(uint32_t window, uint32_t flags);
 uint32_t sound_object_create(SoundProxy** out, const char* filename, uint32_t type);
 uint32_t sound_open_device(uint32_t window, uint32_t flags);
-uint32_t sound_channel_destroy(SoundChannel* self);
-uint32_t sound_wave_destroy(SoundProxy* self);
 uint32_t sound_unlink_owned(SoundProxy* proxy);
 
 } // namespace civ3::engine
@@ -304,17 +305,16 @@ struct SoundDevice;
 
 namespace civ3::engine {
 
-SoundDevice* sound_wave_static_construct();
-uint32_t sound_wave_static_destroy();
-uint32_t sound_wave_register_exit();
+void sound_wave_static_destroy();
+// Whether the wave manager is not (or no longer) constructed. The exit ends
+// it before sounds, animations and unit art that still name it; what the
+// original's mixer changes on the ended manager then (its channels' members)
+// nothing reads again, so those ends leave it out.
+bool sound_wave_manager_ended();
 uint32_t sound_wave_static_initialize();
-SoundDevice* sound_midi_static_construct();
-uint32_t sound_midi_static_destroy();
-uint32_t sound_midi_register_exit();
+void sound_midi_static_destroy();
 uint32_t sound_midi_static_initialize();
-SoundDevice* sound_input_static_construct();
-uint32_t sound_input_static_destroy();
-uint32_t sound_input_register_exit();
+void sound_input_static_destroy();
 uint32_t sound_input_static_initialize();
 
 } // namespace civ3::engine
@@ -323,7 +323,6 @@ namespace civ3::engine {
 
 uint32_t engine_noop_argument(Word unused_arg_0);
 uint32_t engine_zero_argument(uint32_t unused_arg_0);
-civ3::SoundPlaylistProxy* sound_playlist_proxy_construct(civ3::SoundPlaylistProxy* playlist);
 
 uint32_t engine_zero();
 uint32_t engine_method_zero();

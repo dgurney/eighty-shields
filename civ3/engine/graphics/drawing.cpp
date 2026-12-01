@@ -27,8 +27,8 @@ void style(Surface* s, uint32_t index, uint32_t color, uint32_t shadow, uint32_t
 
 } // namespace
 
-civ3::Palette* civ3::engine::palette_construct(civ3::Palette* p) {
-	new (p) civ3::Palette;
+civ3::Palette::Palette() {
+	Palette* p = this;
 	p->jgl_palette = 0;
 	for (uint32_t k = 0; k < 5; ++k) {
 		civ3::PaletteEffect* effect = &p->effects[k];
@@ -38,12 +38,8 @@ civ3::Palette* civ3::engine::palette_construct(civ3::Palette* p) {
 		effect->running = 0;
 		effect->buffer = 0;
 	}
-	return p;
 }
-void civ3::Palette::destruct() {
-	Palette* p = this;
-	p->release();
-}
+civ3::Palette::~Palette() { release(); }
 // Assignment is empty in the original, including between two live palettes.
 void civ3::Palette::assign(Palette*) {
 	return;

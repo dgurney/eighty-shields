@@ -897,9 +897,8 @@ namespace {
 // surface's palette (slot 0xe8), and then the sprite gives the pixels back
 // (they are not its own to free) and is destroyed.
 template <class Blit> uint32_t through_sprite(Surface* s, Blit blit) {
-	Sprite sprite_storage{};
-	Sprite* sprite = &sprite_storage;
-	sprite::construct(sprite, nullptr);
+	civ3::ZeroFilled<Sprite> sprite_storage(nullptr);
+	Sprite* sprite = sprite_storage.get();
 	sprite->bits = s->bits;
 	sprite->pixels = s->lock_pixels();
 	sprite->flags = 0;
@@ -912,7 +911,6 @@ template <class Blit> uint32_t through_sprite(Surface* s, Blit blit) {
 	const uint32_t result = blit(sprite, palette);
 	s->unlock(1);
 	sprite->pixels = nullptr;
-	sprite->Sprite::destruct();
 	return result;
 }
 

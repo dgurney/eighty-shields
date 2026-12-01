@@ -13,12 +13,6 @@ void arena_initialize(Arena* self) {
 	self->size = 0;
 }
 
-Arena* arena_construct(Arena* self) {
-	new (self) civ3::Arena;
-	arena_initialize(self);
-	return self;
-}
-
 } // namespace civ3::engine
 
 void civ3::Arena::reset() {
@@ -30,10 +24,8 @@ void civ3::Arena::reset() {
 	engine::arena_initialize(self);
 }
 
-void civ3::Arena::destruct() {
-	Arena* self = this;
-	self->reset();
-}
+civ3::Arena::Arena() { engine::arena_initialize(this); }
+civ3::Arena::~Arena() { reset(); }
 
 uint32_t civ3::Arena::resize(uint32_t size) {
 	Arena* self = this;
@@ -51,7 +43,7 @@ namespace civ3::engine {
 
 // 0x005f7880 destroys the arena and frees it when the low flag bit is set.
 Arena* arena_delete(Arena* self, uint32_t flags) {
-	self->Arena::destruct();
+	self->~Arena();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }

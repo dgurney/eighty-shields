@@ -300,9 +300,8 @@ uint32_t civ3::ui::popup_set_owner(Window* window, int32_t x, int32_t y, int32_t
 }
 // A new popup of operator new, constructed, or null without room.
 civ3::Popup* civ3::ui::popup_new() {
-	civ3::Popup* popup = static_cast<civ3::Popup*>(crt::operator_new(Popup::size));
-	if (!popup) return popup;
-	return civ3::ui::popup_construct(popup);
+	void* const block = crt::operator_new(Popup::size);
+	return block ? new (block) civ3::Popup : nullptr;
 }
 // A click on the popup's region table (+0x1f1c): a link of detail 0 (not a
 // dropdown's arrow) is chosen through the popup's slot 0xd4. The id and

@@ -25,6 +25,9 @@ struct CivilopediaAllowed {
 // An entry (C3X's Civilopedia_Article), the part every class of them has:
 // 0x12c bytes. A class's own fields follow it.
 struct CivilopediaEntry {
+	// The base's destructor does nothing of its own: each class's frees what
+	// it holds. Virtual, so that a deleting destructor ends the whole entry.
+	virtual ~CivilopediaEntry() = default;
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	FixedString<0x40> name;            // 0x004
@@ -120,6 +123,13 @@ struct CivilopediaEntry {
 struct CivilopediaRecordEntry : CivilopediaEntry {
 	void* record_at;             // 0x12c, its record (of its kind), which its page finds again
 	CIV3_FIELDS(record_at)
+
+	// The fields its class's constructor sets.
+	CivilopediaRecordEntry() = default;
+	// A tech's, unit type's or government's, as the Civilopedia's reading
+	// makes it inline: no texts nor links, of `kind`, its name and key copied
+	// whole and cut to their fields, then record `record` at `at`.
+	CivilopediaRecordEntry(int32_t kind, int32_t record, void* at, const char* name, const char* key);
 };
 
 // A terrain's or a worker job's entry (0x134 bytes), whose record is the
@@ -132,10 +142,16 @@ struct CivilopediaMadeEntry : CivilopediaEntry {
 };
 
 struct CivilopediaConcept : CivilopediaEntry {
-	Vtable class_vtable() const override;
-	// A concept's or a civilization's entry (vtable civilopedia_concept_vtable).
+	// A concept's or a civilization's entry (vtable civilopedia_concept_vtable),
+	// as the Civilopedia's reading makes it inline: no texts nor links, its
+	// name and key copied whole and cut to their fields. A concept's has no
+	// record, set last; a civilization's its RACE record, set first.
+	CivilopediaConcept(const char* name, const char* key);
+	CivilopediaConcept(int32_t civilization, const char* name, const char* key);
 	// Its deleting destructor and destructor (0x004ce040, 0x004ce060): its
 	// texts and links freed.
+	~CivilopediaConcept() override;
+	Vtable class_vtable() const override;
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	// Its page (0x004ce140): its kind's bar, its large picture and its name;
 	// its texts read where they are not yet; then its text's paragraphs, or its
@@ -150,11 +166,15 @@ struct CivilopediaConcept : CivilopediaEntry {
 };
 
 struct CivilopediaInvalid : CivilopediaEntry {
+	// The entry of what has no text (vtable civilopedia_invalid_vtable), made
+	// inline as a concept's is, of its own kind.
+	CivilopediaInvalid(const char* name, const char* key);
+	// As a concept's (0x004d6d50, 0x004d6d70), but its page (0x004d6e50) shows
+	// its text and then its description, and its pictures (0x004d7110,
+	// 0x004d7150) are a black square of the Civilopedia and a red one of
+	// `form`.
+	~CivilopediaInvalid() override;
 	Vtable class_vtable() const override;
-	// The entry of what has no text (vtable civilopedia_invalid_vtable): as a
-	// concept's (0x004d6d50, 0x004d6d70), but its page (0x004d6e50) shows its
-	// text and then its description, and its pictures (0x004d7110, 0x004d7150)
-	// are a black square of the Civilopedia and a red one of `form`.
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
@@ -163,6 +183,8 @@ struct CivilopediaInvalid : CivilopediaEntry {
 };
 
 struct CivilopediaGovernment : CivilopediaRecordEntry {
+	using CivilopediaRecordEntry::CivilopediaRecordEntry;
+	~CivilopediaGovernment() override;
 	Vtable class_vtable() const override;
 	// A government's (vtable 0x0066af8c): it requires its tech, and shows what
 	// it allows as links in a row. Without picture files it shows its tech's
@@ -175,6 +197,8 @@ struct CivilopediaGovernment : CivilopediaRecordEntry {
 };
 
 struct CivilopediaUnit : CivilopediaRecordEntry {
+	using CivilopediaRecordEntry::CivilopediaRecordEntry;
+	~CivilopediaUnit() override;
 	Vtable class_vtable() const override;
 	// A unit type's (vtable 0x0066afa4): it requires its tech and resources (up
 	// to the first of the three that is none), and shows its figures, its cost
@@ -189,6 +213,8 @@ struct CivilopediaUnit : CivilopediaRecordEntry {
 };
 
 struct CivilopediaTech : CivilopediaRecordEntry {
+	using CivilopediaRecordEntry::CivilopediaRecordEntry;
+	~CivilopediaTech() override;
 	Vtable class_vtable() const override;
 	// A tech's (vtable 0x0066afbc), made inline by the Civilopedia's reading. Its
 	// page shows the techs it requires, each a link in the box of as many; the
@@ -207,7 +233,6 @@ struct CivilopediaTech : CivilopediaRecordEntry {
 	// their start.
 	void leave_page() override;
 
-	void destruct();
 	// Its small picture at (x, y) of the page and its name, by style: beside
 	// the picture with its cost under it (1) or alone (2), under the picture to
 	// its right (3) or its left (4), cut with an ellipsis where it is wider than
@@ -216,7 +241,15 @@ struct CivilopediaTech : CivilopediaRecordEntry {
 	void draw_link(int32_t x, int32_t y, int32_t style);
 };
 
+// A resource's (vtable 0x0066b01c): it requires its tech, shows its tile
+// bonus, and lists what it allows by kind in the text, the buildings that
+// are spaceship parts as one link to the spaceship's concept.
 struct CivilopediaGood : CivilopediaRecordEntry {
+	// Its constructor (0x004ce710), of the GOOD record's index: the kind is
+	// the record's (a luxury's 2, a strategic one's 3, else 1), the name and
+	// key its, cut to 0x3f bytes.
+	explicit CivilopediaGood(int32_t record);
+	~CivilopediaGood() override;
 	Vtable class_vtable() const override;
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
@@ -225,7 +258,15 @@ struct CivilopediaGood : CivilopediaRecordEntry {
 	void draw_icon(int32_t, int32_t, Form*) override;
 };
 
+// A building's (vtable 0x0066b034): it requires its tech, building,
+// resources (up to the first of the two that is none) and government, and
+// shows its government, cost, maintenance, culture and the tech that makes
+// it obsolete.
 struct CivilopediaBuilding : CivilopediaRecordEntry {
+	// Its constructor (0x004d04e0), of the BLDG record's index: the kind is a
+	// great wonder's (0xa), a small wonder's (0xb) or an improvement's (5).
+	explicit CivilopediaBuilding(int32_t record);
+	~CivilopediaBuilding() override;
 	Vtable class_vtable() const override;
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
@@ -234,26 +275,42 @@ struct CivilopediaBuilding : CivilopediaRecordEntry {
 	void draw_icon(int32_t, int32_t, Form*) override;
 };
 
+// A terrain's (vtable 0x0066b04c): its page shows its movement cost and
+// defensive bonus, its yield of food, shields and commerce, each number by
+// its icon, and the bonuses of irrigation, mining and roads.
 struct CivilopediaTerrain : CivilopediaMadeEntry {
+	// Of the TERR record's index, the entry's name the terrain's
+	// (terrain_name); or, where `made`, an index past the scenario's, for a
+	// record of its own: a river (0, 0 and 1 of food, shields and commerce),
+	// grassland with one more shield, or the coast with one more food, each
+	// with the bonuses, defence and movement of its terrain, clamped as a
+	// record's are. One further past has a record as constructed and no name.
+	CivilopediaTerrain(int32_t index, uint8_t made);
+	// Its texts freed, its own record ended and freed, then its links.
+	~CivilopediaTerrain() override;
 	Vtable class_vtable() const override;
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
-
-	void destruct();
 };
 
+// A worker job's (vtable 0x0066b064): it requires its tech and resources (up
+// to the first of the two that is none), and shows its turns.
 struct CivilopediaWorkerJob : CivilopediaMadeEntry {
+	// Of the TFRM record's index; or, where `made`, the index past the
+	// scenario's, for a record of its own as constructed: "Build Colony",
+	// under TFRM_Build_Colony.
+	CivilopediaWorkerJob(int32_t index, uint8_t made);
+	// Its texts and links freed, then its own record.
+	~CivilopediaWorkerJob() override;
 	Vtable class_vtable() const override;
 	CivilopediaEntry* delete_entry(uint32_t) override;
 	void draw_page() override;
 	void link_entry() override;
 	void draw_picture(int32_t, int32_t) override;
 	void draw_icon(int32_t, int32_t, Form*) override;
-
-	void destruct();
 };
 
 // A step of the pages' history (0x10 bytes, operator new's).
@@ -265,7 +322,7 @@ struct CivilopediaStep {
 	CIV3_FIELDS(previous, next, entry, page)
 };
 
-// The form (constructor civilopedia_construct), 0x917c bytes.
+// The form, 0x917c bytes.
 struct Civilopedia : Form {
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
@@ -406,7 +463,11 @@ struct Civilopedia : Form {
 	// history freed, its scroll bars reset, its window closed and the shown
 	// entry's page left.
 	void close_civilopedia();
-	void destruct();
+	// Its constructor and destructor (0x004d71c0, 0x004d73f0), its deleting
+	// destructor (slot 0, 0x004d77c0) and that of its surface's vtable
+	// (civilopedia_surface_vtable's slot 0xc, 0x004d73e0).
+	Civilopedia();
+	~Civilopedia();
 	// The entry of a kind's `index`th item (0x004cbba0), which
 	// the game's texts link to: the kind's table (0x3618) read at `index`.
 	int32_t linked_entry(int32_t index, int32_t kind);

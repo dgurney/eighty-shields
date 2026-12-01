@@ -105,32 +105,29 @@ uint32_t jgl::Palette::renew() {
 
 // The constructor (0x1003cee0, of graphsy slot 0x78): of `holder`'s, with no
 // entries and no serial number.
-Palette* jgl::palette::construct(Palette* self, PaletteHolder* holder) {
-	Palette* palette = self;
-	jgl::object::construct(palette);
-	new (palette) Palette;
+jgl::Palette::Palette(PaletteHolder* holder) {
+	Palette* palette = this;
 	palette->holder = holder;
 	palette->version = 0;
 	palette->count = 0;
 	palette->serial = 0;
 	palette->tables_serial = 0;
-	return palette;
 }
 
-// The destructor: the holder's pointer to it cleared, then the base's. The
-// original stores its abstract base's vtable (0x1006895c) before the base's
-// destructor, which stores its own over it before anything reads it.
-void jgl::palette::destruct(Palette* self) {
-	Palette* palette = self;
+// The destructor (0x1003cf30): the holder's pointer to it cleared, its
+// serial number dropped, then the base's. The original stores its abstract
+// base's vtable (0x1006895c) before the base's destructor, which stores its
+// own over it before anything reads it.
+jgl::Palette::~Palette() {
+	Palette* palette = this;
 	if (PaletteHolder* holder = palette->holder) holder->jgl_palette = nullptr;
 	palette->Palette::invalidate();
-	palette->Object::destruct();
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
 jgl::Palette* jgl::Palette::do_delete_object(uint32_t flags) {
 	Palette* self = this;
-	jgl::palette::destruct(self);
+	self->~Palette();
 	if (flags & 1) jgl::crt::operator_delete(self);
 	return self;
 }

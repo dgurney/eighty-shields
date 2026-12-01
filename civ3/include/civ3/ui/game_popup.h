@@ -19,7 +19,7 @@ struct NoticePopup : GamePopup {
 	CIV3_FIELDS(timer, flags)
 	static NoticePopup* from_surface(Surface* surface) { return static_cast<NoticePopup*>(Form::from_surface(surface)); }
 
-	void destruct();
+	NoticePopup();
 	void on_closed();
 	uint32_t close_notice_head();
 };
@@ -43,14 +43,6 @@ struct MpWaitingPopup : GamePopup {
 } // namespace civ3
 
 namespace civ3::ui {
-
-void construct_game_popup(GamePopup* self);
-void destroy_game_popup(GamePopup* self);
-
-} // namespace civ3::ui
-
-namespace civ3::ui {
-GamePopup* game_popup_construct(GamePopup* self);
 uint32_t popup_slot_1ac(uint32_t unused_self, uint32_t unused_arg_0);
 
 } // namespace civ3::ui

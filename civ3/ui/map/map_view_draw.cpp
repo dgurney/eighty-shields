@@ -283,22 +283,12 @@ void civ3::MapView::lay_out(int32_t width, int32_t height, uint8_t draw) {
 			point->x = static_cast<uint16_t>(x);
 			point->y = static_cast<uint16_t>(y);
 		}
+	// The records' array, new[]'s, made anew.
 	if (MapViewTile* records = self->tiles) {
-		// new[]'s block: the count in the dword before the records.
-		crt::ArrayHeader* const block = reinterpret_cast<crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(tile_array_header));
-		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTile), static_cast<crt::ArrayHeader*>(block)->count, &ui::map_view_tile_destruct);
-		crt::operator_delete(block);
+		crt::delete_array(records);
 		self->tiles = nullptr;
 	}
-	const int32_t count = map().height * map().width;
-	void* const block = crt::operator_new(static_cast<uint32_t>(count) * sizeof(MapViewTile) + tile_array_header);
-	MapViewTile* records = nullptr;
-	if (block) {
-		(static_cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
-		records = reinterpret_cast<MapViewTile*>((static_cast<uint8_t*>(block) + static_cast<int32_t>(tile_array_header)));
-		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTile), count, &ui::map_view_tile_construct, &ui::map_view_tile_destruct);
-	}
-	self->tiles = records;
+	self->tiles = crt::new_array<MapViewTile>(map().height * map().width);
 	for (int32_t y = 0; y < map().height; ++y)
 		for (int32_t x = 0; x < map().width; ++x) {
 			MapViewTile* t = ui::record(self, x, y);
@@ -371,20 +361,15 @@ void civ3::MapView::make_surfaces() {
 		}
 }
 
-namespace civ3::ui {
-
-MapViewTile* map_view_tile_construct(MapViewTile* self) {
+civ3::MapViewTile::MapViewTile() {
 	// The vector's allocator, an empty class's byte that nothing reads, is 0
 	// (the original copies the top byte of `this` from its spill of ecx).
-	self->allocator = 0;
+	allocator = 0;
 
-	self->first = 0;
-	self->last = 0;
-	self->end = 0;
-	return self;
+	first = 0;
+	last = 0;
+	end = 0;
 }
-
-} // namespace civ3::ui
 
 // (0x00579120) The city's mark on the tile of `tile` (a record of the view,
 // or none): the tile's place, wrapped (map_wrap_x, map_wrap_y), at its
