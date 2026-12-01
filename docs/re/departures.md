@@ -43,6 +43,7 @@ Anything that differs from the original and is not listed here is a bug.
 | [A city's order of no kind](#a-citys-order-of-no-kind) | A city's production of an order whose kind is none of 0, 1 and 2, from a save | A cost of 0 | The city's shields |
 | [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
 | [Map dimensions that disagree with the tiles](#map-dimensions-that-disagree-with-the-tiles) | A BIQ map whose WMAP dimensions disagree with its TILE count, or a BIQ or SAV map whose dimensions cannot describe a 16-bit tile count | The load reports invalid records | Whether the map loads and goes on to index beyond the tile arrays |
+| [Tile terrain IDs past the terrain records](#tile-terrain-ids-past-the-terrain-records) | A BIQ or SAV tile has an out-of-range terrain ID after legacy conversion | The load reports invalid records | Whether the map loads and goes on to read beyond the terrain arrays |
 | [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
 | [The culture of a player not started](#the-culture-of-a-player-not-started) | A new game's random rival with culturally linked start locations, after another player is placed | No culture group | The rivals' civilizations, and the C runtime's draws |
 | [The message pump's earliest message](#the-message-pumps-earliest-message) | jgl.dll's pump of a message neither a key's nor the mouse's, found past its first range, whose time is 0xffffffff | The message found | The message taken off the queue and handled |
@@ -657,6 +658,23 @@ table (`tools/tester/crates/gen/src/known/table.rs` at git tag
   a representable `(width / 2) * height`. A BIQ map must also supply both
   records for a full map load, with a TILE count equal to that product.
 - **Differs:** an inconsistent map triggers the existing scenario or save
+  load error.
+
+## Tile terrain IDs past the terrain records
+
+- **Where:** the BIQ TILE record reader (0x005ea1f0) and the SAV TILE record
+  reader (0x005d9ba0).
+- **When:** either four-bit terrain field in a loaded tile is outside
+  the terrain records after upgrading the tile to the current format.
+- **Original:** accepts both values as written. Movement cost and other
+  terrain queries use them to index the TERR and unit-type arrays. The
+  terrain type 14 is reserved for the setter's request to use the base
+  terrain. Neither 14 nor 15 names a terrain record.
+- **Rewrite:** the tile readers reject IDs outside the terrain records and
+  the range from desert through ocean after applying legacy conversions.
+  When a map-only BIQ has yet to inherit its rules, the reader uses the
+  14-entry limit. The TERR reader expands legacy tables to that size.
+- **Differs:** an invalid terrain triggers the existing scenario or save
   load error.
 
 ## A city's order of no kind

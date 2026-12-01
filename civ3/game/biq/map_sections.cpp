@@ -90,7 +90,7 @@ bool civ3::Scenario::read_tiles(civ3::GameState& rules_state, CrtFile* file, boo
 		Tile* t = map->tile(rules_state, i);
 		t->set_stage(0);
 		const bool old_version = biq::Version(s).unrounded_below(tile_format_below);
-		t->read_biq(rules_state, file, s->old_format, old_version);
+		if (t->read_biq(rules_state, file, s->old_format, old_version) != 0) return false;
 		t->set_city(-1);
 		t->set_building(-1);
 		t->set_unit(-1);

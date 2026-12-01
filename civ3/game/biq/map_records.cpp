@@ -12,6 +12,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/writer.h"
+#include "civ3/game/state.h"
 #include "civ3/exe_names.h"
 #include "civ3/raw.h"
 
@@ -132,6 +133,7 @@ int32_t civ3::Tile::read_biq(civ3::GameState& rules_state, CrtFile* file, int32_
 	biq::RecordReader r(file);
 	r.read_length();
 	t->reset(rules_state, ocean);
+	const uint32_t reset_terrain = t->flags[Tile::terrain];
 	r.fields(t->rivers, t->territory);
 	r.fields(t->resource, t->art, t->old_flags);
 	r.fields(t->barbarian_tribe, t->city, t->building, t->landmass);
@@ -141,6 +143,12 @@ int32_t civ3::Tile::read_biq(civ3::GameState& rules_state, CrtFile* file, int32_
 	r.field(t->flags);
 	r.field(t->unknown_34);
 	t->upgrade(rules_state, old_format != 0);
+	// A map-only BIQ can load its tiles before it inherits the default TERR records.
+	const int32_t terrain_count = rules_state.scenario.terrain_count;
+	if (!t->has_valid_terrain(terrain_count == 0 ? int32_t{Tile::any} : terrain_count)) {
+		t->flags[Tile::terrain] = reset_terrain;
+		return -1;
+	}
 	t->version = int8_t{Tile::current_version};
 	return static_cast<int32_t>(r.finish());
 }

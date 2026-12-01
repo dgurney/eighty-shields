@@ -202,6 +202,7 @@ uint32_t civ3::game::tile_write(DataIO* io, void* bytes) {
 // Reads up to 4 TILE records depending on version; first tile latches tile_record_version.
 uint32_t civ3::game::tile_read(civ3::GameState& rules_state, DataIO* io, void* bytes) {
 	Tile* t = tile_of(io);
+	const uint32_t previous_terrain = t->flags[Tile::terrain];
 	const uint32_t n = civ3::read_saved_record(io, t, blocks[0], civ3::raw_bytes(bytes));
 	if (!n) return 0;
 	if (rules_state.save_major < first_major_with_version) t->version = 0;
@@ -229,6 +230,10 @@ uint32_t civ3::game::tile_read(civ3::GameState& rules_state, DataIO* io, void* b
 	if (t->version >= Tile::current_version && rules_state.save_minor < first_minor_without_gap)
 		offset += gap_before_view;
 	t->upgrade(rules_state, rules_state.scenario.old_format != 0);
+	if (!t->has_valid_terrain(rules_state.scenario.terrain_count)) {
+		t->flags[Tile::terrain] = previous_terrain;
+		return 0;
+	}
 	const uint32_t r = civ3::read_saved_record(io, t, blocks[3], civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset)));
 	if (!r) return 0;
 	t->unit = -1;

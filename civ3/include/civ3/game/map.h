@@ -282,6 +282,7 @@ struct TileBase {
 
 	int16_t landmass_of() { return get_landmass(); }
 	int32_t terrain_of() { return terrain_type(); }
+	bool has_valid_terrain(int32_t terrain_count);
 	uint32_t overlays_seen_by(uint32_t player) { return get_overlays(player); }
 };
 

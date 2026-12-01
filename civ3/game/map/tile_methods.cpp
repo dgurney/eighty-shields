@@ -18,6 +18,8 @@
 #include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
+#include <algorithm>
+
 namespace {
 
 using civ3::Tile;
@@ -394,6 +396,11 @@ int32_t civ3::TileBase::base_terrain() {
 int32_t civ3::TileBase::terrain_type() {
 	TileBase* t = this;
 	return static_cast<int32_t>(t->terrain_flags() >> type_shift & 0xF);
+}
+
+bool civ3::TileBase::has_valid_terrain(int32_t terrain_count) {
+	const int32_t limit = std::min<int32_t>(terrain_count, Tile::any);
+	return terrain_type() < limit && base_terrain() < limit;
 }
 
 void civ3::TileBase::clear_rivers(civ3::GameState& rules_state, uint8_t mask) {
