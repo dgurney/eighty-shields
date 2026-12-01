@@ -25,7 +25,6 @@ inline constexpr uint32_t __lookuptable = 0x00672ef8u;
 inline constexpr uint32_t __nullstring = 0x0073cca0u;
 inline constexpr uint32_t __wnullstring = 0x0073cca4u;
 inline constexpr uint32_t _ctype = 0x0073a958u;
-inline constexpr uint32_t _pctype = 0x0073a950u;
 inline constexpr uint32_t achievement_city_tries = 0x00c9c474u;
 inline constexpr uint32_t advice_value = 0x009b22b0u;
 inline constexpr uint32_t advisor_background = 0x009b000cu;
@@ -774,6 +773,8 @@ inline constexpr uint32_t path_explore_order = 0x0067057cu;
 inline constexpr uint32_t path_finder = 0x00a46958u;
 inline constexpr uint32_t path_finder_vtable = 0x0066c8f8u;
 inline constexpr uint32_t path_opposite = 0x006705e8u;
+// The CRT's _pctype; the UCRT's ctype.h defines that name as a macro.
+inline constexpr uint32_t pctype = 0x0073a950u;
 inline constexpr uint32_t pcx_list_palette = 0x00cab2b0u;
 inline constexpr uint32_t pcx_magic = 0x0072fe70u;
 inline constexpr uint32_t pcx_magic16 = 0x00738f34u;

@@ -74,8 +74,6 @@ CIV3_STRING(str_editorbldg, "EDITORBLDG");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 
-#include <strings.h>
-
 #include <cstring>
 #include <utility>
 #include "civ3/game/map.h"

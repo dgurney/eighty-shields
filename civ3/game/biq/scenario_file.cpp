@@ -86,6 +86,7 @@ CIV3_STRING(str_version_format, "%d.%02d");
 #define strcasecmp _stricmp
 #else
 #include <strings.h>
+#endif
 
 namespace civ3::image_strings {
 namespace {
@@ -94,8 +95,6 @@ CIV3_GLOBAL_INIT(conquests_mb_name, conquests_mb_name, const char*, str_conquest
 
 } // namespace
 } // namespace civ3::image_strings
-
-#endif
 
 namespace {
 

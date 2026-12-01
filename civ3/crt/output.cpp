@@ -36,7 +36,7 @@ CIV3_STRING(str_ind, "1#IND");
 CIV3_STRING(str_snan, "1#SNAN");
 CIV3_GLOBAL_INIT(null_string, __nullstring, const char*, str_null.ptr());
 CIV3_GLOBAL_INIT(null_wide_string, __wnullstring, const uint16_t*, str_wnull.ptr());
-CIV3_GLOBAL_INIT(character_types, _pctype, const uint16_t*, (civ3::crt::_ctype.ptr() + 1));
+CIV3_GLOBAL_INIT(character_types, pctype, const uint16_t*, (civ3::crt::_ctype.ptr() + 1));
 
 struct CountedString {
 	uint16_t length;

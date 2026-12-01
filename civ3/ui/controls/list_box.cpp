@@ -12,7 +12,12 @@
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"
 
+#ifdef _WIN32
+// The UCRT's name for it; it folds ASCII only in the C locale.
+#define strcasecmp _stricmp
+#else
 #include <strings.h>
+#endif
 
 namespace civ3::ui {
 

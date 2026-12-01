@@ -59,6 +59,7 @@ CIV3_STRING(str_scenarios, "Scenarios\\");
 #define strcasecmp _stricmp
 #else
 #include <strings.h>
+#endif
 
 namespace civ3::image_strings {
 namespace {
@@ -71,8 +72,6 @@ CIV3_GLOBAL_INIT(scenario_extensions, scenario_extensions, const char*[3], {
 
 } // namespace
 } // namespace civ3::image_strings
-
-#endif
 
 namespace {
 
