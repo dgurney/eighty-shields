@@ -19,6 +19,8 @@
 #include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
+#include <limits>
+
 namespace {
 
 using civ3::Map;
@@ -60,6 +62,13 @@ uint32_t civ3::MapBase::allocate_tiles_for_size(civ3::GameState& rules_state) {
 	Map* map = static_cast<civ3::Map*>(this);
 	const int32_t area = static_cast<int32_t>(static_cast<uint32_t>(map->height) * static_cast<uint32_t>(map->width));
 	return map->allocate_tiles(rules_state, static_cast<uint32_t>(area / 2));
+}
+
+uint16_t civ3::MapBase::tile_count_for_dimensions() const {
+	if (width <= 0 || height <= 0 || (width & 1)) return 0;
+	const int64_t count = int64_t{width / 2} * height;
+	if (count > std::numeric_limits<uint16_t>::max()) return 0;
+	return static_cast<uint16_t>(count);
 }
 
 int32_t civ3::Map::city_site_value(civ3::GameState& rules_state, int32_t x, int32_t y) {

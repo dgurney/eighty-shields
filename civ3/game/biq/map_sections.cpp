@@ -17,6 +17,8 @@
 #include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
+#include <limits>
+
 namespace {
 
 using civ3::Continent;
@@ -71,7 +73,7 @@ void civ3::Scenario::read_world_map(civ3::GameState& rules_state, CrtFile* file)
 // with the scenario's old format and whether its version is below 12.00, and
 // then emptied of a city, a building, a unit and a territory, which the
 // scenario's other sections give it.
-void civ3::Scenario::read_tiles(civ3::GameState& rules_state, CrtFile* file) {
+bool civ3::Scenario::read_tiles(civ3::GameState& rules_state, CrtFile* file, bool check_dimensions) {
 	Scenario* s = this;
 	uint32_t count_storage{};
 	uint32_t result_storage{};
@@ -80,7 +82,10 @@ void civ3::Scenario::read_tiles(civ3::GameState& rules_state, CrtFile* file) {
 	uint32_t& count = count_storage;
 	read_header(file, result_storage, count);
 	Map* map = &rules_state.scenario.map;
-	map->allocate_tiles(rules_state, count);
+	// Allocation keeps only the low 16 bits of the section count.
+	if (!count || count > std::numeric_limits<uint16_t>::max()) return false;
+	if (check_dimensions && count != map->tile_count_for_dimensions()) return false;
+	if (!map->allocate_tiles(rules_state, count)) return false;
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		Tile* t = map->tile(rules_state, i);
 		t->set_stage(0);
@@ -91,6 +96,7 @@ void civ3::Scenario::read_tiles(civ3::GameState& rules_state, CrtFile* file) {
 		t->set_unit(-1);
 		t->set_territory(0);
 	}
+	return true;
 }
 
 // CONT: the map's landmasses cleared (but its largest_sea, which the clear

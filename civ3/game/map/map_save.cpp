@@ -76,10 +76,21 @@ uint32_t civ3::WorldRecord::write(civ3::GameState& rules_state, void* bytes) {
 uint32_t civ3::WorldRecord::read(civ3::GameState& rules_state, void* bytes) {
 	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
+	const int32_t previous_width = m->width, previous_height = m->height;
+	const uint32_t previous_wraps = m->wrap_flags;
+	const uint16_t previous_continents = m->stored_continent_count;
 	uint32_t n = civ3::read_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
 	if (!n) return 0;
 	const uint32_t k = civ3::read_saved_record(io, m, wmap_part, civ3::raw_bytes(bytes) + n);
 	if (!k) return 0;
+	// WRLD derives its tile count from the dimensions before allocating the map and path arrays.
+	if (!m->tile_count_for_dimensions()) {
+		m->width = previous_width;
+		m->height = previous_height;
+		m->wrap_flags = previous_wraps;
+		m->stored_continent_count = previous_continents;
+		return 0;
+	}
 	n += k;
 	if (rules_state.save_major >= 13) {
 		const uint32_t r = civ3::read_saved_record(io, m, own_part, civ3::raw_bytes(bytes) + n);
@@ -87,7 +98,7 @@ uint32_t civ3::WorldRecord::read(civ3::GameState& rules_state, void* bytes) {
 		n += r;
 	}
 	const uint32_t wraps = m->wrap_flags;
-	if (static_cast<uint8_t>(m->prepare_generation(rules_state))) return n;
+	if (static_cast<uint8_t>(m->prepare_generation(rules_state))) return 0;
 	m->wrap_flags = wraps;
 	rules_state.tile_record_version = -1;
 	for (uint16_t i = 0; i < m->tile_count; ++i) {

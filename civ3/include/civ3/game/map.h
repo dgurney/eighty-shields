@@ -654,6 +654,8 @@ struct MapBase {
 	virtual uint32_t allocate_tiles_for_size(GameState&);
 	// map_allocate_tiles_for_size forwards the whole result (0x005dc190).
 	virtual uint32_t allocate_tiles(GameState&, uint32_t);
+	// Zero if the dimensions cannot describe a map with a 16-bit tile count.
+	uint16_t tile_count_for_dimensions() const;
 	virtual void clear_continents();
 	virtual int32_t colony_block(GameState&, Tile*, int32_t, bool);
 	virtual void find_landmasses(GameState&);

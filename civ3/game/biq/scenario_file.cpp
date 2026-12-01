@@ -173,7 +173,9 @@ uint32_t civ3::Scenario::file_adler32(const char* path) {
 namespace {
 
 // The loader's results.
-enum Load : int32_t { loaded = 0, truncated = 2, too_large = 3, bad_magic = 4, cannot_open = 6, bad_version = 7 };
+enum Load : int32_t {
+	loaded = 0, truncated = 2, too_large = 3, bad_magic = 4, cannot_open = 6, bad_version = 7, bad_map = 8,
+};
 
 // The largest file the loader takes, as ftell gives its size.
 constexpr uint32_t largest_file = 0xfffffffd;
@@ -196,6 +198,7 @@ constexpr Header version_header{0x10, 0x34}, game_header{0x24, 0x1c}, resources_
 constexpr uint32_t version_tag = civ3::fourcc("VER#"), flavors_tag = civ3::fourcc("FLAV"),
                    continents_tag = civ3::fourcc("CONT"), tiles_tag = civ3::fourcc("TILE"),
                    world_characteristics_tag = civ3::fourcc("WCHR"), world_map_tag = civ3::fourcc("WMAP");
+constexpr uint32_t world_map_bit = 0x10, tiles_bit = 0x40, map_geometry_bits = world_map_bit | tiles_bit;
 
 // The versions that the loader compares the scenario's with.
 constexpr float old_format_below = 12.03f, game_rules_below = 12.08f, cultures_padded_below = 4.0f;
@@ -213,19 +216,28 @@ public:
 	Loader(Scenario* s, civ3::CrtFile* f, const uint32_t* mask) : s_(s), f_(f), mask_(mask) {}
 
 	// The section at the stream's position, whose tag is `tag`: read where
-	// the mask has it, or skipped. The result is the loader's, which only
-	// VER# changes.
+	// the mask has it, or skipped.
 	Load section(civ3::GameState& rules_state, uint32_t tag, int32_t start) {
 		Load r = loaded;
 		dispatch(rules_state, tag, r);
-		if (crt::ftell(f_) == start) skip(tag);
+		if (r == loaded && crt::ftell(f_) == start) skip(tag);
 		return r;
+	}
+
+	bool valid_map(const civ3::Map& map) const {
+		if (!map_geometry_read_) return true;
+		// When reading a complete map, both dimensions and tiles must come from this file.
+		if ((mask_[1] & map_geometry_bits) == map_geometry_bits && map_geometry_read_ != map_geometry_bits)
+			return false;
+		const uint16_t count = map.tile_count_for_dimensions();
+		return count && count == map.tile_count;
 	}
 
 private:
 		Scenario* s_;
 	civ3::CrtFile* const f_;
 	const uint32_t* const mask_;
+	uint32_t map_geometry_read_ = 0;
 
 	bool wanted(uint32_t word, uint32_t bits) { return (*(mask_ + static_cast<int32_t>(word))) & bits; }
 	void done(uint32_t word, uint32_t bits) { s_->sections_loaded[static_cast<int32_t>(word)] |= bits; }
@@ -322,9 +334,22 @@ void Loader::dispatch(civ3::GameState& rules_state, uint32_t tag, Load& r) {
 	case biq::WorkerJob::tag: return reader<&Scenario::read_worker_jobs>(0, 0x4000, rules_state);
 	case biq::WorldSize::tag: return reader<&Scenario::read_world_sizes>(0, 0x8000);
 	case biq::Unit::tag: return reader<&Scenario::read_units>(1, 8);
-	case world_map_tag: return reader<&Scenario::read_world_map>(1, 0x10, rules_state);
+	case world_map_tag:
+		if (!wanted(1, world_map_bit)) return;
+		s->read_world_map(rules_state, f_);
+		map_geometry_read_ |= world_map_bit;
+		done(1, world_map_bit);
+		return;
 	case continents_tag: return reader<&Scenario::read_continents>(1, 0x20, rules_state);
-	case tiles_tag: return reader<&Scenario::read_tiles>(1, 0x40, rules_state);
+	case tiles_tag:
+		if (!wanted(1, tiles_bit)) return;
+		if (!s->read_tiles(rules_state, f_, map_geometry_read_ & world_map_bit)) {
+			r = bad_map;
+			return;
+		}
+		map_geometry_read_ |= tiles_bit;
+		done(1, tiles_bit);
+		return;
 	case world_characteristics_tag: return reader<&Scenario::read_world_characteristics>(1, 0x80, rules_state);
 	case flavors_tag:
 		// FLAV's reader takes the section after its tag, which the loader reads.
@@ -457,6 +482,9 @@ int32_t civ3::Scenario::load_file(civ3::GameState& rules_state, const char* path
 	           magic != Scenario::magic_bic && magic != Scenario::magic_bicx && magic != Scenario::magic_bicq) {
 		r = bad_magic;
 	} else {
+		Map& map = rules_state.scenario.map;
+		const int32_t previous_width = map.width, previous_height = map.height;
+		const uint16_t previous_count = map.tile_count;
 		Loader loader(s, f, mask);
 		do {
 			const int32_t start = crt::ftell(f);
@@ -464,6 +492,18 @@ int32_t civ3::Scenario::load_file(civ3::GameState& rules_state, const char* path
 			crt::fseek(f, start, seek_set);
 			r = loader.section(rules_state, tag, start);
 		} while (r == Load::loaded);
+		if (r == bad_map || !loader.valid_map(map)) {
+			if (r == loaded) r = bad_map;
+			// A rejected load must leave dimensions that fit the tiles still held.
+			if (map.tile_count == previous_count) {
+				map.width = previous_width;
+				map.height = previous_height;
+			} else {
+				map.free_tiles();
+				map.width = map.height = 0;
+			}
+			s->sections_loaded[1] = 0;
+		}
 	}
 	crt::fclose(f);
 	return r;

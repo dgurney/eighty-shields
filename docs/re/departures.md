@@ -42,6 +42,7 @@ Anything that differs from the original and is not listed here is a bug.
 | [The map's changed tiles' rectangle](#the-maps-changed-tiles-rectangle) | The map's redraw of its changed tiles, unless the debug bits show everything | An empty rectangle | The rectangle copied to the screen and fogged |
 | [A city's order of no kind](#a-citys-order-of-no-kind) | A city's production of an order whose kind is none of 0, 1 and 2, from a save | A cost of 0 | The city's shields |
 | [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
+| [Map dimensions that disagree with the tiles](#map-dimensions-that-disagree-with-the-tiles) | A BIQ map whose WMAP dimensions disagree with its TILE count, or a BIQ or SAV map whose dimensions cannot describe a 16-bit tile count | The load reports invalid records | Whether the map loads and goes on to index beyond the tile arrays |
 | [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
 | [The culture of a player not started](#the-culture-of-a-player-not-started) | A new game's random rival with culturally linked start locations, after another player is placed | No culture group | The rivals' civilizations, and the C runtime's draws |
 | [The message pump's earliest message](#the-message-pumps-earliest-message) | jgl.dll's pump of a message neither a key's nor the mouse's, found past its first range, whose time is 0xffffffff | The message found | The message taken off the queue and handled |
@@ -639,6 +640,24 @@ table (`tools/tester/crates/gen/src/known/table.rs` at git tag
 - **Known:** none needed: a state whose read flag is clear runs both alike, and one whose
   flag is set never runs the original to its end, which fails a tester state ("Reachable
   states", tools/tester/README.md).
+
+## Map dimensions that disagree with the tiles
+
+- **Where:** the BIQ WMAP and TILE readers (0x00596f80 and 0x00596ce0) and the
+  SAV WRLD reader (0x005d9580).
+- **When:** a scenario supplies an incorrect TILE count, or a scenario or
+  save supplies nonpositive dimensions, an odd width, or more tiles than
+  the map's 16-bit count can represent.
+- **Original:** WMAP loads the dimensions independently of TILE's count.
+  The WRLD reader derives its count from the dimensions and hands it to
+  the same allocator, which keeps only the low 16 bits. Path searches
+  (0x00580540) size their buffers using the stored count and can index them
+  using coordinates accepted by the larger dimensions.
+- **Rewrite:** the readers require positive dimensions, an even width and
+  a representable `(width / 2) * height`. A BIQ map must also supply both
+  records for a full map load, with a TILE count equal to that product.
+- **Differs:** an inconsistent map triggers the existing scenario or save
+  load error.
 
 ## A city's order of no kind
 

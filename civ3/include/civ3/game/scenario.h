@@ -341,7 +341,7 @@ struct Scenario : ScenarioBase {
 	// WCHR's and WMAP's read a count that nothing uses: their record is one.
 	void read_world_characteristics(GameState&, CrtFile* file);
 	void read_world_map(GameState&, CrtFile* file);
-	void read_tiles(GameState&, CrtFile* file);
+	bool read_tiles(GameState&, CrtFile* file, bool check_dimensions);
 	void read_continents(GameState&, CrtFile* file);
 	// The Adler-32 of the file at `path` (paths::file_adler32), which the load
 	// sequence compares with conquests.mb's.
