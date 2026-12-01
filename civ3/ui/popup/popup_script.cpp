@@ -84,7 +84,7 @@ uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t cho
 				self->add_text(static_cast<const char*>(expanded_line), false);
 			} else if (self->flags & ui::Choices::text_kind) {
 				const char* buffer;
-				if (static_cast<int32_t>(choices->choice_count()) >= static_cast<int32_t>(TextFieldGroup::count))
+				if (static_cast<int32_t>(choices->choice_count()) >= static_cast<int32_t>(TextFieldGroupState::count))
 					buffer = 0;
 				else if (text && !choices->choice_count())
 					buffer = text;
@@ -97,7 +97,7 @@ uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t cho
 				self->choices()->add_choice(static_cast<const char*>(expanded_line), next_id);
 				numbered = false;
 			} else {
-				self->choices()->add_choice(static_cast<const char*>(expanded_line), choices->virtual_part()->rows.count);
+				self->choices()->add_choice(static_cast<const char*>(expanded_line), choices->base()->rows.count);
 			}
 			continue;
 		}
@@ -135,7 +135,7 @@ uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t cho
 			self->set_position(Popup::keep, number(argument));
 			break;
 		case ui::Word::col:
-			choices->virtual_part()->column_count = number(argument);
+			choices->base()->column_count = number(argument);
 			break;
 		case ui::Word::caption:
 			self->set_title(static_cast<const char*>(argument));
@@ -145,7 +145,7 @@ uint32_t civ3::Popup::load_script(const char* path, const char* key, int32_t cho
 			const uint32_t kind = word == ui::Word::checkbox ? ui::Choices::check_kind : ui::Choices::list_kind;
 			self->flags = self->flags | kind;
 			choices->kind = kind;
-			if (const int32_t rows = number(argument)) choices->virtual_part()->most_column_rows = rows;
+			if (const int32_t rows = number(argument)) choices->base()->most_column_rows = rows;
 			break;
 		}
 		case ui::Word::editbox:

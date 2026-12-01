@@ -528,7 +528,7 @@ uint32_t civ3::Picker::create(int32_t x, int32_t y, int32_t width, uint32_t heig
 	p->list_height = static_cast<int32_t>(height);
 	p->window = parent;
 	const uint32_t result = p->place(static_cast<uint32_t>(button_width), height);
-	if (p->flags & Picker::with_popup) static_cast<ListBox*>(p->popup.choices())->look |= 1;
+	if (p->flags & Picker::with_popup) p->popup.choices()->list_box()->look |= 1;
 	ListBox* drop = p->drop()->box();
 	drop->unknown_40 = 1;
 	drop->unknown_3c = static_cast<int32_t>(0x800056b2u);
@@ -602,7 +602,7 @@ uint32_t civ3::ui::picker_popup_chosen(Popup* popup, int32_t, int32_t) {
 	return chosen(static_cast<PickerPopup*>(popup)->picker);
 }
 uint32_t civ3::ui::drop_list_form_chosen(Form* form, int32_t, int32_t) {
-	return chosen(DropList::from_form(form)->picker);
+	return chosen(static_cast<DropList*>(form)->picker);
 }
 uint32_t civ3::ui::drop_list_slot_74(Form* form, int32_t x, int32_t y) {
 	return drop_list_form_chosen(form, x, y);

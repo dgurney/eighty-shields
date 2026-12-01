@@ -24,12 +24,12 @@ namespace {
 
 namespace crt = civ3::crt;
 
-using civ3::ChoiceGrid;
+using civ3::ChoiceGridState;
 using civ3::NameList;
 using civ3::PictureList;
 
-civ3::ListBoxBase* part_of(ChoiceGrid* grid) { return grid->part(); }
-civ3::Surface* surface_of(ChoiceGrid* grid) { return grid->form(); }
+civ3::ListBoxBase* part_of(ChoiceGridState* grid) { return grid->part(); }
+civ3::Surface* surface_of(ChoiceGridState* grid) { return grid->form(); }
 
 template <class List> bool seek(List* list, int32_t at) {
 	const int32_t count = list->count;
@@ -57,7 +57,7 @@ civ3::Sprite* cursor_picture(PictureList* list) {
 	return list->first ? list->current()->picture : static_cast<civ3::PictureItem*>(nullptr)->picture;
 }
 
-void styles_from_part(ChoiceGrid* grid) {
+void styles_from_part(ChoiceGridState* grid) {
 	civ3::ListBoxBase* part = part_of(grid);
 	const auto set = [&]<auto fn>(uint32_t k) {
 		(surface_of(grid)->*fn)(static_cast<uint32_t>(part->text_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_colors[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_dx[static_cast<int32_t>(k)]), static_cast<uint32_t>(part->shadow_dy[static_cast<int32_t>(k)]));
@@ -68,7 +68,7 @@ void styles_from_part(ChoiceGrid* grid) {
 	surface_of(grid)->Surface::set_font(static_cast<civ3::DrawingFont*>(part->fonts[0]), static_cast<civ3::DrawingFont*>(part->fonts[1]), static_cast<civ3::DrawingFont*>(part->fonts[2]), nullptr);
 }
 
-void styles_from_defaults(ChoiceGrid* grid, bool font_too) {
+void styles_from_defaults(ChoiceGridState* grid, bool font_too) {
 	civ3::ListPartImageDefaults& image = civ3::list_image_defaults();
 	const auto set = [&]<auto fn>(uint32_t k) {
 		(surface_of(grid)->*fn)(static_cast<uint32_t>(image.colors[k]), static_cast<uint32_t>(image.shadows[k]), static_cast<uint32_t>(image.dx[k]), static_cast<uint32_t>(image.dy[k]));
@@ -81,7 +81,7 @@ void styles_from_defaults(ChoiceGrid* grid, bool font_too) {
 	surface_of(grid)->Surface::set_font(static_cast<civ3::DrawingFont*>(live.fonts[0]), static_cast<civ3::DrawingFont*>(live.fonts[1]), static_cast<civ3::DrawingFont*>(live.fonts[2]), nullptr);
 }
 
-void reset_picture_settings(ChoiceGrid* grid) {
+void reset_picture_settings(ChoiceGridState* grid) {
 	grid->selected_frame = 0;
 	grid->scale_num = 1;
 	grid->scale_den = 1;
@@ -99,13 +99,14 @@ void reset_picture_settings(ChoiceGrid* grid) {
 // After its virtual bases where it is the most derived class: its regions,
 // its pictures (a complete picture list, whose virtual base takes the arena
 // of the object being made) and its settings.
-civ3::ChoiceGrid::ChoiceGrid() {
+civ3::ChoiceGridState::ChoiceGridState(Form* form, ListBoxBase* part)
+	: ChoiceControl(form, part) {
 	reset_picture_settings(this);
 	frame_color = choice_grid_frame_color();
 	styles_from_defaults(this, true);
 }
-void civ3::ChoiceGrid::reset_control() {
-	ChoiceGrid* self = this;
+void civ3::ChoiceGridState::reset_control() {
+	ChoiceGridState* self = this;
 	self->form()->Form::reset_form();
 	ui::list_part_reset(self->part());
 	reset_picture_settings(self);
@@ -118,7 +119,7 @@ void civ3::ChoiceGrid::reset_control() {
 }
 // Before its pictures' destructor (the list's clear, which frees no item,
 // and its virtual base's), its regions' and its virtual bases'.
-civ3::ChoiceGrid::~ChoiceGrid() { reset_control(); }
+civ3::ChoiceGridState::~ChoiceGridState() { reset_control(); }
 void civ3::PictureList::clear_names() {
 	PictureList* list = this;
 	list->clear(true);
@@ -129,16 +130,16 @@ void civ3::PictureList::destroy(uint32_t flags) {
 	delete_arena_object(this, flags, false);
 }
 
-uint32_t civ3::ui::choice_grid_prepare(ChoiceGrid* self, int32_t bytes) {
+uint32_t civ3::ui::choice_grid_prepare(ChoiceGridState* self, int32_t bytes) {
 	self->reset_control();
 	styles_from_defaults(self, true);
 	return list_part_set_allocation(self->part(), bytes);
 }
-uint32_t civ3::ui::choice_grid_set_arena(ChoiceGrid* self, Arena* arena) {
+uint32_t civ3::ui::choice_grid_set_arena(ChoiceGridState* self, Arena* arena) {
 	self->reset_control();
 	return list_part_set_arena(self->part(), arena);
 }
-uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, const char* caption, int32_t id) {
+uint32_t civ3::ui::popup_picture_set(ChoiceGridState* self, Sprite* picture, const char* caption, int32_t id) {
 	if (!picture) return 3;
 	PictureList* list = &self->pictures;
 	list->picture = picture;
@@ -152,8 +153,8 @@ uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, const ch
 	rows->tag = 0;
 	return rows->add(id) ? 4 : 0;
 }
-uint32_t civ3::ChoiceGrid::layout() {
-	ChoiceGrid* self = this;
+uint32_t civ3::ChoiceGridState::layout() {
+	ChoiceGridState* self = this;
 	PictureList* list = &self->pictures;
 	if (!static_cast<uint32_t>(list->count)) return 7;
 	styles_from_part(self);
@@ -201,9 +202,8 @@ uint32_t civ3::ChoiceGrid::layout() {
 	part->window_width = part->width > wide ? part->width : wide;
 	return 0;
 }
-uint32_t civ3::ui::choice_grid_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style) {
+uint32_t civ3::ui::choice_grid_attach(ChoiceGridState* self, Window* parent, int32_t x, int32_t y, uint32_t style) {
 	if (!parent) return 3;
-	ChoiceGrid* self = ChoiceGrid::from_part(entry);
 	self->layout();
 	self->part()->x = x;
 	self->part()->y = y;
@@ -241,11 +241,11 @@ uint32_t civ3::ui::choice_grid_attach(ListBoxBase* entry, Window* parent, int32_
 	return 0;
 }
 uint32_t civ3::ui::choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style) {
-	return choice_grid_attach(entry, parent, x, y, style);
+	return choice_grid_attach(static_cast<ChoiceGrid*>(entry), parent, x, y, style);
 }
 
-void civ3::ChoiceGrid::draw_item(int32_t at) {
-	ChoiceGrid* self = this;
+void civ3::ChoiceGridState::draw_item(int32_t at) {
+	ChoiceGridState* self = this;
 	Form* parent = self->form()->parent;
 	if (!parent) return;
 	if (civ3::JglObject* jgl = civ3::the_jgl(); jgl)
@@ -297,8 +297,8 @@ void civ3::ChoiceGrid::draw_item(int32_t at) {
 	const uint32_t n = static_cast<uint32_t>(std::strlen((reinterpret_cast<const char*>(text))));
 	self->form()->Surface::draw_text_left_in_rect(reinterpret_cast<const char*>(text), static_cast<civ3::Clip*>(rect), static_cast<int32_t>(n));
 }
-int32_t civ3::ChoiceGrid::find(int32_t id) {
-	ChoiceGrid* self = this;
+int32_t civ3::ChoiceGridState::find(int32_t id) {
+	ChoiceGridState* self = this;
 	PictureList* list = &self->pictures;
 	if (!list->first) return list->index;
 	list->index = 0;
@@ -310,8 +310,8 @@ int32_t civ3::ChoiceGrid::find(int32_t id) {
 	}
 	return list->index;
 }
-int32_t civ3::ChoiceGrid::id_at(int32_t at) {
-	ChoiceGrid* self = this;
+int32_t civ3::ChoiceGridState::id_at(int32_t at) {
+	ChoiceGridState* self = this;
 	PictureList* list = &self->pictures;
 	seek(list, at);
 	return list->first ? list->at_cursor()->id : 0;

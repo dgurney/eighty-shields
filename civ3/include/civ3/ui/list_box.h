@@ -99,6 +99,22 @@ struct ListBoxBase {
 	int32_t step() const { return columns > 1 ? column_rows : 1; }
 };
 
+// A choice control can use its own form and list part or the popup's shared pair.
+struct ChoiceControl {
+	Form* form() const { return form_; }
+	ListBoxBase* part() const { return part_; }
+
+protected:
+	ChoiceControl(Form* form, ListBoxBase* part) : form_(form), part_(part) {}
+	ChoiceControl(const ChoiceControl&) = delete;
+	ChoiceControl& operator=(const ChoiceControl&) = delete;
+
+private:
+	Form* const form_;
+	ListBoxBase* const part_;
+	CIV3_FIELDS(form_, part_)
+};
+
 // A list box's callbacks of its rows, as it calls them.
 using ListRowDraw = void (*)(Form*, int32_t, int32_t, int32_t, int32_t, int32_t);
 using ListRowText = uint32_t (*)(Form*, int32_t, int32_t, UiRect*, const char*);
@@ -108,7 +124,7 @@ using ListRowBackground = uint32_t (*)(Form*, int32_t, int32_t, UiRect*);
 // bases: the form it is drawn in and the list's part. Its own fields are
 // its look and the rows it shows. The popup's choices share one form and
 // one list part among their controls.
-struct ListBox : virtual Form, virtual ListBoxBase {
+struct ListBox : Form, ListBoxBase {
 	virtual Vtable list_box_class() const;
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
@@ -163,9 +179,6 @@ struct ListBox : virtual Form, virtual ListBoxBase {
 	void (*on_chosen)(int32_t);     // 0x5c, chosen row's id (0x006187e0), or null
 	CIV3_FIELDS(vtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y, top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row, draw_row_background, on_select, on_chosen)
 
-	static ListBox* from_form(Form* form) { return dynamic_cast<ListBox*>(form); }
-	static ListBox* from_part(ListBoxBase* part) { return dynamic_cast<ListBox*>(part); }
-
 	// The window's flags (Window::flags) that the attach sets: the scroll
 	// bars, and the bits it adds.
 	enum Flag : uint32_t {
@@ -181,7 +194,6 @@ struct ListBox : virtual Form, virtual ListBoxBase {
 	ListBox();
 	~ListBox();
 
-	// The virtual bases.
 	Form* window() { return this; }
 	ListBoxBase* base() { return this; }
 	Form* fixed_form() { return this; }
@@ -275,8 +287,6 @@ struct TaggedListBox : ListBox {
 	~TaggedListBox();
 
 	ListBox* box() { return this; }
-	static TaggedListBox* from_form(Form* form) { return dynamic_cast<TaggedListBox*>(form); }
-	static TaggedListBox* from_part(ListBoxBase* part) { return dynamic_cast<TaggedListBox*>(part); }
 
 	// The production list's rows' values made anew (0x00425060) for the shown
 	// city (city_form_city): an improvement's 1 where the city cannot build it

@@ -212,8 +212,8 @@ uint32_t civ3::PictureList::add(uint32_t id) {
 	return list_template::add(self, id);
 }
 
-void civ3::ArenaVirtualBase::destroy(uint32_t flags) {
-	this->~ArenaVirtualBase();
+void civ3::ArenaObject::destroy(uint32_t flags) {
+	this->~ArenaObject();
 	delete_arena_object(this, flags, false);
 }
 

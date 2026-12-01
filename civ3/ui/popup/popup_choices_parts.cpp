@@ -14,15 +14,16 @@ namespace {
 
 template <auto set_part, auto set_grid, class T>
 uint32_t prepare(Choices* self, T value) {
+	ListBoxBase* part = self->base();
 	self->radio_list()->reset_list();
-	if (const uint32_t error = set_part(self->radio_list()->base(), value)) return error;
+	if (const uint32_t error = set_part(part, value)) return error;
 	self->list_box()->clear();
-	if (const uint32_t error = set_part(self->virtual_part(), value)) return error;
+	if (const uint32_t error = set_part(part, value)) return error;
 	self->check_box()->reset_control();
-	if (const uint32_t error = set_part(self->check_box()->base(), value)) return error;
+	if (const uint32_t error = set_part(part, value)) return error;
 	if (const uint32_t error = set_grid(self->grid(), value)) return error;
 	self->text_fields()->reset_fields();
-	return set_part(self->text_fields()->part(), value);
+	return set_part(part, value);
 }
 
 Choices* delete_choices(Choices* self, uint32_t flags) {
@@ -35,16 +36,16 @@ Choices* delete_choices(Choices* self, uint32_t flags) {
 
 
 Choices* popup_choices_delete(Form* form, uint32_t flags) {
-	return delete_choices(Choices::from_form(form), flags);
+	return delete_choices(static_cast<Choices*>(form), flags);
 }
 
 Choices* popup_choices_surface_delete(Surface* surface, uint32_t flags) {
-	Form* form = Choices::form_for_surface(surface);
-	return delete_choices(Choices::from_form(form), flags);
+	Form* form = Form::from_surface(surface);
+	return delete_choices(static_cast<Choices*>(form), flags);
 }
 
 Choices* popup_choices_part_delete(ListBoxBase* part, uint32_t flags) {
-	return delete_choices(Choices::from_part(part), flags);
+	return delete_choices(static_cast<Choices*>(part), flags);
 }
 
 } // namespace civ3::ui
@@ -52,11 +53,11 @@ Choices* popup_choices_part_delete(ListBoxBase* part, uint32_t flags) {
 uint32_t civ3::PopupChoices::attach(Window* parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice) {
 	PopupChoices* self = this;
 	switch (self->kind) {
-	case ui::Choices::check_kind: return ui::check_box_attach(self->virtual_part(), parent, x, y, flags);
-	case ui::Choices::list_kind: return ui::list_box_attach(self->virtual_part(), parent, x, y, flags);
-	case ui::Choices::text_kind: return ui::text_field_group_make(self->virtual_part(), parent, x, y, flags);
-	case ui::Choices::grid_kind: return ui::choice_grid_attach(self->virtual_part(), parent, x, y, flags);
-	case ui::Choices::radio_kind: return ui::radio_list_attach(self->virtual_part(), parent, x, y, flags);
+	case ui::Choices::check_kind: return ui::check_box_attach(self->check_box(), parent, x, y, flags);
+	case ui::Choices::list_kind: return ui::list_box_attach(self->base(), parent, x, y, flags);
+	case ui::Choices::text_kind: return ui::text_field_group_make(self->text_fields(), parent, x, y, flags);
+	case ui::Choices::grid_kind: return ui::choice_grid_attach(self->grid(), parent, x, y, flags);
+	case ui::Choices::radio_kind: return ui::radio_list_attach(self->radio_list(), parent, x, y, flags);
 	default: return no_choice;
 	}
 }
@@ -76,7 +77,7 @@ uint32_t civ3::PopupChoices::measure_choices() {
 	case ui::Choices::grid_kind: return self->grid()->layout();
 	case ui::Choices::radio_kind: return self->radio_list()->measure();
 	default: {
-		ListBoxBase* part = self->virtual_part();
+		ListBoxBase* part = self->base();
 		part->window_width = 0;
 		part->window_height = 0;
 		return 0;
@@ -90,7 +91,7 @@ uint32_t civ3::PopupChoices::choice_count() {
 	case ui::Choices::check_kind:
 	case ui::Choices::list_kind:
 	case ui::Choices::text_kind:
-	case ui::Choices::radio_kind: return static_cast<uint32_t>(self->virtual_part()->rows.count);
+	case ui::Choices::radio_kind: return static_cast<uint32_t>(self->base()->rows.count);
 	case ui::Choices::grid_kind: return static_cast<uint32_t>(self->grid()->pictures.count);
 	default: return 0;
 	}

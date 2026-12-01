@@ -226,7 +226,7 @@ void Shower::show_new_governments() {
 		// The popup's picture: the tech's icon, kept unless it has one of
 		// its own.
 		Sprite* icon = &civ3::tech_icons()[tech];
-		ChoiceGrid* grid = form()->picture_grid();
+		ChoiceGridState* grid = form()->picture_grid();
 		form()->unknown_13d8 = grid->pictures.count == 0 ? icon : static_cast<Sprite*>(nullptr);
 		ui::popup_picture_set(grid, icon, static_cast<const char*>(nullptr), tech);
 		const int32_t answer = show();

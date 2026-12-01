@@ -745,7 +745,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	// choices a grid (popup.cpp's kind 8), shown and run until the player
 	// leaves it. Each run makes it anew, as each press of the button does.
 	Popup* popup(ui::get_popup_form());
-	ChoiceGrid* grid = popup->picture_grid();
+	ChoiceGridState* grid = popup->picture_grid();
 	RegionMap* regions = &grid->regions;
 	const auto run = [&](const std::string& steps) {
 		popup->clear_choices(0u, 0);

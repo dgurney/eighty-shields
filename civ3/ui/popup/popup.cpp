@@ -45,11 +45,6 @@ namespace civ3::ui {
 
 namespace {
 
-// The kinds of the choices' list at its 0x204 (its virtual base's), which
-// popup_add_choice tells apart: a list box's, and the kinds whose choices
-// are its text's lines.
-constexpr uint32_t kind_list_box = 2;
-
 CIV3_GLOBAL(popup_depth, popup_depth, uint32_t);
 CIV3_GLOBAL(popup_last_place, popup_last_place, int32_t[2]);
 CIV3_GLOBAL_INIT(popup_cancelled, popup_cancelled, int32_t, -1);
@@ -183,18 +178,17 @@ int32_t civ3::Popup::add_text(const char* text, bool first) {
 	return added ? 1 : 0;
 }
 
+// The original checks the kind at 0x204 to distinguish wrapped list-box rows
+// from the single-line rows added for the other controls.
 int32_t civ3::PopupChoices::add_choice(const char* text, int32_t value) {
-	PopupChoices* choices = this;
-	PopupChoices* storage = static_cast<PopupChoices*>(choices);
-	switch (storage->kind) {
-	case ui::kind_list_box:
-		return static_cast<civ3::ListBox*>(choices)->add(text, value, 0);
-	case 1:
-	case 4:
-	case 8:
-	case 16:
-		return static_cast<int32_t>(
-			civ3::ui::choice_list_add(storage->virtual_part(), text, value));
+	switch (kind) {
+	case list_kind:
+		return add(text, value, 0);
+	case check_kind:
+	case text_kind:
+	case grid_kind:
+	case radio_kind:
+		return static_cast<int32_t>(ui::choice_list_add(base(), text, value));
 	default:
 		return 0;
 	}

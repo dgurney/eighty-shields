@@ -9,11 +9,11 @@ namespace civ3::ui {
 
 namespace {
 
-DropList* drop_list_of(Form* form) { return DropList::from_form(form); }
+DropList* drop_list_of(Form* form) { return static_cast<DropList*>(form); }
 
 // Base form methods address the control through ListBox::form_at.
 Form* list_box_form(Form* form) {
-	return DropList::from_form(form)->box()->window();
+	return static_cast<DropList*>(form)->box()->window();
 }
 
 } // namespace
@@ -60,7 +60,7 @@ DropList* drop_list_surface_delete(Surface* surface, uint32_t flags) {
 }
 
 DropList* drop_list_part_delete(ListBoxBase* part, uint32_t flags) {
-	Form* form = DropList::from_part(part)->fixed_form();
+	Form* form = static_cast<DropList*>(part)->fixed_form();
 	return delete_drop_list(form, flags);
 }
 
@@ -121,11 +121,11 @@ uint32_t drop_list_slot_f0(Form*, uint32_t state) {
 }
 
 int32_t drop_list_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags) {
-	return list_box_attach(DropList::from_part(part)->box()->base(), parent, x, y, flags);
+	return list_box_attach(static_cast<DropList*>(part)->box()->base(), parent, x, y, flags);
 }
 
 uint32_t drop_list_part_paint(ListBoxBase* part) {
-	Form* form = DropList::from_part(part)->fixed_form();
+	Form* form = static_cast<DropList*>(part)->fixed_form();
 	return list_box_paint(list_box_form(form));
 }
 

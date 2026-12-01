@@ -226,7 +226,7 @@ namespace civ3::ui {
 
 int32_t list_box_attach(ListBoxBase* self, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
-	ListBox* box = ListBox::from_part(self);
+	ListBox* box = static_cast<ListBox*>(self);
 	ListBoxBase* b = box->base();
 	Form* w = box->window();
 	flags = (flags & ~(ListBox::scrolls_across | ListBox::scrolls_down)) | ListBox::always;

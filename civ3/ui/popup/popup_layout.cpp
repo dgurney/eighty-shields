@@ -133,7 +133,7 @@ uint32_t civ3::Popup::prepare() {
 	// The width: in its owner, the choices'; else the widest of the
 	// choices, the picture, the title and a picker's choice, and the margins.
 	ui::Choices* choices = &self->choices_storage;
-	ListBoxBase* part = choices->virtual_part();
+	ListBoxBase* part = choices->base();
 	Surface* own = self;
 	const auto choice_width = [&] { return part->window_width ? part->window_width : part->width; };
 	if (self->owner) {
@@ -180,7 +180,7 @@ uint32_t civ3::Popup::prepare() {
 		if (preset != -1) choices->text_fields()->set_limits(static_cast<uint32_t>(preset));
 		break;
 	case ui::Choices::grid_kind: {
-		ChoiceGrid* grid = choices->grid();
+		ChoiceGridState* grid = choices->grid();
 		grid->select_picture = reinterpret_cast<uint32_t (*)(uint32_t)>(self->unknown_2038[0]);
 		grid->press_handlers[5] = reinterpret_cast<uint32_t (*)(uint32_t)>(self->unknown_2038[1]);
 		grid->draw_picture = reinterpret_cast<void (*)(Sprite*, Form*, uint32_t, int32_t, int32_t)>(self->unknown_2038[2]);

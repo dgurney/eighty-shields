@@ -141,8 +141,8 @@ ARM64 Linux, and macOS Apple silicon.
 ## Game classes
 
 Game structures are ordinary C++ classes in `civ3/include/civ3/` and
-`jgl/include/jgl/`: the original's data members in the original's order,
-its inheritance (virtual bases included), and `virtual` methods. Functions
+`jgl/include/jgl/`. They keep the original's data members and use C++
+inheritance and virtual methods for dispatch. Functions
 that took the object first are member functions, pointers are C++ pointers,
 and callbacks are function pointers of their slot's exact type. Integer
 arithmetic wraps (`-fwrapv`). The classes keep what the original's object

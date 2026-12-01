@@ -13,7 +13,7 @@ namespace civ3::ui {
 
 namespace {
 
-ListBox* box_of(Form* form) { return ListBox::from_form(form); }
+ListBox* box_of(Form* form) { return static_cast<ListBox*>(form); }
 
 Window* parent_of(ListBox* box) { return static_cast<Window*>(box->window()->parent); }
 
@@ -144,7 +144,7 @@ ListBox* list_box_surface_delete(Surface* surface, uint32_t flags) {
 }
 
 ListBox* list_box_part_delete(ListBoxBase* part, uint32_t flags) {
-	Form* form = ListBox::from_part(part)->window();
+	Form* form = static_cast<ListBox*>(part)->window();
 	return list_box_delete(form, flags);
 }
 
@@ -213,7 +213,7 @@ int32_t list_box_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32
 }
 
 uint32_t list_box_part_paint(ListBoxBase* part) {
-	Form* form = ListBox::from_part(part)->window();
+	Form* form = static_cast<ListBox*>(part)->window();
 	return list_box_paint(form);
 }
 

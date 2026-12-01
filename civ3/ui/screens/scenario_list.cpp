@@ -161,7 +161,7 @@ void list_files(uint32_t, NameList* list, const std::string& pattern, uint32_t t
 }
 
 // An object deleted through its virtual base: the base's slot 0 with 1.
-void delete_object(civ3::ArenaVirtualBase* object) { object->destroy(1); }
+void delete_object(civ3::ArenaObject* object) { object->destroy(1); }
 
 } // namespace
 

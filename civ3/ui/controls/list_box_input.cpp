@@ -27,7 +27,7 @@ using civ3::NameList;
 
 // idiv's quotient, which traps as the original's does.
 
-ListBox* box_of(Form* form) { return ListBox::from_form(form); }
+ListBox* box_of(Form* form) { return static_cast<ListBox*>(form); }
 civ3::Surface* surface_of(ListBox* b) { return b->window(); }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the

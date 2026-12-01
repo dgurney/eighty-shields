@@ -47,7 +47,7 @@ void text_param(uint32_t i, char* text) {
 // The popup's picture: the government's tech's, kept in the popup unless
 // it has one of its own.
 void show_picture(civ3::Popup* popup, civ3::Sprite* picture, int32_t t) {
-	civ3::ChoiceGrid* grid = popup->picture_grid();
+	civ3::ChoiceGridState* grid = popup->picture_grid();
 	popup->unknown_13d8 = grid->pictures.count == 0 ? picture : nullptr;
 	civ3::ui::popup_picture_set(grid, picture, nullptr, t);
 }

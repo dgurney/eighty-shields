@@ -15,7 +15,7 @@ namespace civ3 {
 
 // A name list's item: its text, and what the list's other staged fields
 // gave it.
-struct NameItem : virtual ArenaVirtualBase {
+struct NameItem : ArenaObject {
 	Vtable class_vtable() const override;
 	void destroy(uint32_t flags) override;
 	int8_t* name;                // a copy of the list's `name`
@@ -25,7 +25,7 @@ struct NameItem : virtual ArenaVirtualBase {
 };
 
 // A picture list's item: the choice grid's picture and its caption.
-struct PictureItem : virtual ArenaVirtualBase {
+struct PictureItem : ArenaObject {
 	Vtable class_vtable() const override;
 	void destroy(uint32_t flags) override;
 	struct Sprite* picture;
@@ -54,7 +54,7 @@ struct NameList : ArenaList<NameItem> {
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena, name, unknown_20, tag)
 
 	// The clear: each node's item given to the list's slot 4 (its free), then
-	// each item and node deleted through its virtual base; the list then
+	// each item and node deleted through its arena base; the list then
 	// empty. A list with no first node is left as it is.
 	void clear_names();
 	// The cursor's node taken out: its item given to the list's slot 4 and

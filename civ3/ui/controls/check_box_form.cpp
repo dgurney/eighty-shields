@@ -12,12 +12,10 @@
 
 namespace {
 
-using civ3::CheckBox;
+using civ3::CheckBoxState;
 using civ3::Form;
 using civ3::ListBoxBase;
 using civ3::Window;
-
-CheckBox* box_of(Form* form) { return CheckBox::from_form(form); }
 
 int32_t row_at(ListBoxBase* base, int32_t x, int32_t y) {
 	const int32_t gap = base->gap;
@@ -26,28 +24,27 @@ int32_t row_at(ListBoxBase* base, int32_t x, int32_t y) {
 	return static_cast<int32_t>(static_cast<uint32_t>(column) * static_cast<uint32_t>(base->column_rows) + static_cast<uint32_t>(row));
 }
 
-void draw_row(CheckBox* box, int32_t row, uint32_t marked, uint32_t focus) {
+void draw_row(CheckBoxState* box, int32_t row, uint32_t marked, uint32_t focus) {
 	box->draw_row(row, marked, focus);
 }
 
-uint32_t marked(CheckBox* box, int32_t row) {
+uint32_t marked(CheckBoxState* box, int32_t row) {
 	return box->marked(static_cast<uint32_t>(row));
 }
 
-void changed(CheckBox* box) {
+void changed(CheckBoxState* box) {
 	if (const auto callback = box->on_change) callback(static_cast<uint32_t>(box->base()->selected));
 }
 
-uint32_t refresh(CheckBox* box) { return box->window()->refresh(); }
+uint32_t refresh(CheckBoxState* box) { return box->window()->refresh(); }
 
-void set_dispatch(CheckBox* box) {
+void set_dispatch(CheckBoxState* box) {
 	civ3::engine::window_handling() = box->window()->parent;
 }
 
 } // namespace
 
-uint32_t civ3::ui::check_box_press(Form* self, int32_t x, int32_t y) {
-	CheckBox* box = box_of(self);
+uint32_t civ3::ui::check_box_press(CheckBoxState* box, int32_t x, int32_t y) {
 	set_dispatch(box);
 	ListBoxBase* base = box->base();
 	const int32_t id = civ3::ui::list_box_id_at(base, row_at(base, x, y));
@@ -63,8 +60,7 @@ uint32_t civ3::ui::check_box_press(Form* self, int32_t x, int32_t y) {
 	return box->window()->Form::blit();
 }
 // Original quirk: left arrow advances a column, right arrow moves back.
-uint32_t civ3::ui::check_box_key_down(Form* self, uint32_t key) {
-	CheckBox* box = box_of(self);
+uint32_t civ3::ui::check_box_key_down(CheckBoxState* box, uint32_t key) {
 	set_dispatch(box);
 	const int32_t at = box->cursor_row;
 	draw_row(box, at, marked(box, at), 0);
@@ -108,8 +104,7 @@ uint32_t civ3::ui::check_box_key_down(Form* self, uint32_t key) {
 	box->window()->Form::blit();
 	return 1;
 }
-uint32_t civ3::ui::check_box_chosen(Form* self, int32_t, int32_t) {
-	CheckBox* box = box_of(self);
+uint32_t civ3::ui::check_box_chosen(CheckBoxState* box, int32_t, int32_t) {
 	set_dispatch(box);
 	const auto callback = box->on_choose;
 	if (!callback) return 0;
@@ -118,8 +113,7 @@ uint32_t civ3::ui::check_box_chosen(Form* self, int32_t, int32_t) {
 
 // Its result is what the original's EAX holds (the row count where it has
 // none), which no caller reads.
-civ3::Word civ3::ui::check_box_paint(Form* self) {
-	CheckBox* box = box_of(self);
+civ3::Word civ3::ui::check_box_paint(CheckBoxState* box) {
 	Form* form = box->window();
 	Window* parent = form->parent;
 	// The original returns what its EAX holds, which no caller reads.
@@ -139,10 +133,9 @@ civ3::Word civ3::ui::check_box_paint(Form* self) {
 		draw_row(box, row, marked(box, row), box->cursor_row == row);
 	return 0u;
 }
-uint32_t civ3::ui::check_box_refresh(Form* self, uint32_t) { return refresh(box_of(self)); }
+uint32_t civ3::ui::check_box_refresh(CheckBoxState* box, uint32_t) { return refresh(box); }
 
-civ3::Word civ3::ui::check_box_mouse_move(Form* self, int32_t x, int32_t y) {
-	CheckBox* box = box_of(self);
+civ3::Word civ3::ui::check_box_mouse_move(CheckBoxState* box, int32_t x, int32_t y) {
 	ListBoxBase* base = box->base();
 	const int32_t row = row_at(base, x, y);
 	if (!base->unknown_f8) {
@@ -161,8 +154,7 @@ civ3::Word civ3::ui::check_box_mouse_move(Form* self, int32_t x, int32_t y) {
 	return refresh(box);
 }
 
-uint32_t civ3::ui::check_box_forget_hover(Form* self, int32_t, int32_t) {
-	CheckBox* box = box_of(self);
+uint32_t civ3::ui::check_box_forget_hover(CheckBoxState* box, int32_t, int32_t) {
 	box->base()->unknown_f8 = 0;
 	box->base()->hovered_row = -1;
 	return refresh(box);
@@ -170,8 +162,7 @@ uint32_t civ3::ui::check_box_forget_hover(Form* self, int32_t, int32_t) {
 namespace {
 
 // 0x0061f360
-civ3::CheckBox* delete_check_box(civ3::Form* form, uint32_t flags) {
-	civ3::CheckBox* box = civ3::CheckBox::from_form(form);
+civ3::CheckBox* delete_check_box(civ3::CheckBox* box, uint32_t flags) {
 	box->~CheckBox();
 	if (flags & 1) civ3::crt::operator_delete(box);
 	return box;
@@ -181,56 +172,54 @@ civ3::CheckBox* delete_check_box(civ3::Form* form, uint32_t flags) {
 
 namespace civ3::ui {
 
-// The form and list-part thunks undo the construction displacement of their virtual base.
+// The original thunks adjust the form and list-part entries to the complete control.
 CheckBox* check_box_delete(Form* form, uint32_t flags) {
-	return delete_check_box(form, flags);
+	return delete_check_box(static_cast<CheckBox*>(form), flags);
 }
 
 CheckBox* check_box_surface_delete(Surface* surface, uint32_t flags) {
 	Form* form = Form::from_surface(surface);
-	return delete_check_box(form, flags);
+	return delete_check_box(static_cast<CheckBox*>(form), flags);
 }
 
 CheckBox* check_box_part_delete(ListBoxBase* part, uint32_t flags) {
-	Form* form = CheckBox::from_part(part)->fixed_form();
-	return delete_check_box(form, flags);
+	return delete_check_box(static_cast<CheckBox*>(part), flags);
 }
 
 Word check_box_slot_58(Form* form) {
-	return check_box_paint(form);
+	return check_box_paint(static_cast<CheckBox*>(form));
 }
 
 Word check_box_slot_6c(Form* form, int32_t x, int32_t y) {
-	return check_box_mouse_move(form, x, y);
+	return check_box_mouse_move(static_cast<CheckBox*>(form), x, y);
 }
 
 uint32_t check_box_slot_70(Form* form, int32_t x, int32_t y) {
-	return check_box_forget_hover(form, x, y);
+	return check_box_forget_hover(static_cast<CheckBox*>(form), x, y);
 }
 
 uint32_t check_box_slot_78(Form* form, int32_t x, int32_t y) {
-	return check_box_press(form, x, y);
+	return check_box_press(static_cast<CheckBox*>(form), x, y);
 }
 
 uint32_t check_box_slot_90(Form* form, uint32_t key) {
-	return check_box_key_down(form, key);
+	return check_box_key_down(static_cast<CheckBox*>(form), key);
 }
 
 uint32_t check_box_slot_98(Form* form, int32_t x, int32_t y) {
-	return check_box_chosen(form, x, y);
+	return check_box_chosen(static_cast<CheckBox*>(form), x, y);
 }
 
 uint32_t check_box_slot_f0(Form* form, uint32_t state) {
-	return check_box_refresh(form, state);
+	return check_box_refresh(static_cast<CheckBox*>(form), state);
 }
 
 uint32_t check_box_part_attach(ListBoxBase* part, Window* parent, int32_t x, int32_t y, uint32_t flags) {
-	return check_box_attach(part, parent, x, y, flags);
+	return check_box_attach(static_cast<CheckBox*>(part), parent, x, y, flags);
 }
 
 Word check_box_part_paint(ListBoxBase* part) {
-	Form* form = CheckBox::from_part(part)->fixed_form();
-	return check_box_paint(form);
+	return check_box_paint(static_cast<CheckBox*>(part));
 }
 
 } // namespace civ3::ui

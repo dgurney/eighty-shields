@@ -157,7 +157,7 @@ public:
 		(&static_cast<GamePopup*>(p)->head)->Window::move(static_cast<uint32_t>(p->want_x), static_cast<uint32_t>(p->want_y));
 	}
 	void popup_sprite_picture(PopupForm* form, Sprite* picture, int32_t id) override {
-		ChoiceGrid* grid = form->popup->picture_grid();
+		ChoiceGridState* grid = form->popup->picture_grid();
 		form->popup->unknown_13d8 = grid->pictures.count == 0 ? picture : nullptr;
 		popup_picture_set(grid, picture, nullptr, id);
 	}
@@ -517,7 +517,7 @@ void GameInterface::notice(const char* key, game::NoticeAction action) {
 // it has none yet.
 void GameInterface::popup_picture(PopupForm* form, PopupPicture, int32_t, int32_t kind) {
 	Sprite* sprite = &art_assets::embassy_picture();
-	ChoiceGrid* grid = form->popup->picture_grid();
+	ChoiceGridState* grid = form->popup->picture_grid();
 	form->popup->unknown_13d8 = grid->pictures.count == 0 ? sprite : nullptr;
 	popup_picture_set(grid, sprite, nullptr, kind);
 }

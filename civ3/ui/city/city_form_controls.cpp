@@ -272,7 +272,7 @@ void civ3::CityList::right_down(uint32_t a0, uint32_t a1) {
 	int32_t y = static_cast<int32_t>(a1);
 	static constexpr const char* fn = "city_list_right_press";
 	civ3::Form* form = form_base;
-	civ3::TaggedListBox* list = civ3::TaggedListBox::from_form(form);
+	civ3::TaggedListBox* list = static_cast<civ3::TaggedListBox*>(form);
 	ListBox* b = list->box();
 	ListBoxBase* p = b->base();
 	NameList* rows = &p->rows;

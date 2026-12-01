@@ -58,7 +58,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	}
 	h.require(most >= 2, "A city of the player's has two strategic resources or more");
 	Popup* popup(ui::get_popup_form());
-	ChoiceGrid* grid = popup->picture_grid();
+	ChoiceGridState* grid = popup->picture_grid();
 	RegionMap* regions = &grid->regions;
 	const auto run = [&](const std::string& steps) {
 		popup->clear_choices(0u, 0);

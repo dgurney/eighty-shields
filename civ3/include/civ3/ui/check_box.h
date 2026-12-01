@@ -5,44 +5,26 @@
 #include "civ3/classes.h"
 #include "civ3/word.h"
 
-// Check box control (constructor 0x0061de30): virtual bases Form and ListBoxBase;
-// base().selected() stores the checked rows as a bitmask. The original
+// Check box control (constructor 0x0061de30). The list part's selected
+// field stores the checked rows as a bitmask. The original
 // builds its arrays of them (the foreign advisor's, the preferences') with
 // the C runtime's vector iterator for classes with virtual bases
 // (0x0064bdea), which C++'s member arrays are here.
 namespace civ3 {
 
-struct CheckBox : virtual Form, virtual ListBoxBase {
-	Vtable class_vtable() const override;
-	Vtable surface_class() const override;
-	Vtable part_class() const override;
-	void delete_instance(uint32_t) override;
-	void input_leave(int32_t, int32_t) override;
-	void mouse_move(uint32_t, uint32_t) override;
-	uint32_t press_key(uint32_t) override;
-	uint32_t left_button_down(int32_t, int32_t) override;
-	uint32_t left_double_click(int32_t, int32_t) override;
-	void paint() override;
-	void set_focus(uint32_t) override;
-	void delete_owned(uint32_t) override;
-	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
+struct CheckBoxState : ChoiceControl {
 	int32_t cursor_row;                 // 0x04
 	uint32_t (*on_change)(uint32_t); // 0x08, receives checked-row bitmask
 	uint32_t (*on_choose)(uint32_t); // 0x0c, receives checked-row bitmask
 	Sprite* images[3];            // 0x10, unchecked, hovered, checked
 	CIV3_FIELDS(cursor_row, on_change, on_choose, images)
 
-	Form* fixed_form() { return this; }
-	ListBoxBase* fixed_part() { return this; }
-	static CheckBox* from_form(Form* form) { return dynamic_cast<CheckBox*>(form); }
-	static CheckBox* from_part(ListBoxBase* part) { return dynamic_cast<CheckBox*>(part); }
-
-	Form* window() { return this; }
-	ListBoxBase* base() { return this; }
+	Form* window() { return form(); }
+	ListBoxBase* base() { return part(); }
 	bool any_checked() { return base()->selected != 0; }
 
-	CheckBox();
-	~CheckBox();
+	CheckBoxState(Form*, ListBoxBase*);
+	~CheckBoxState();
 	// 0x0061df70
 	void reset_control();
 	// 0x0061e130
@@ -60,21 +42,40 @@ struct CheckBox : virtual Form, virtual ListBoxBase {
 	uint32_t draw_row(int32_t row, uint32_t checked, uint32_t);
 };
 
-namespace ui {
+struct CheckBox : Form, ListBoxBase, CheckBoxState {
+	Vtable class_vtable() const override;
+	Vtable surface_class() const override;
+	Vtable part_class() const override;
+	void delete_instance(uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	uint32_t press_key(uint32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_double_click(int32_t, int32_t) override;
+	void paint() override;
+	void set_focus(uint32_t) override;
+	void delete_owned(uint32_t) override;
+	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 
+	using CheckBoxState::civ3_fields;
+	using CheckBoxState::civ3_fields_class;
+	using CheckBoxState::for_each_field;
+	using CheckBoxState::for_each_layout_field;
 
-} // namespace ui
+	CheckBox() : CheckBoxState(this, this) {}
+};
+
 } // namespace civ3
 
 namespace civ3::ui {
 
-uint32_t check_box_press(Form* self, int32_t x, int32_t y);
-uint32_t check_box_key_down(Form* self, uint32_t key);
-uint32_t check_box_chosen(Form* self, int32_t, int32_t);
-Word check_box_paint(Form* self);
-uint32_t check_box_refresh(Form* self, uint32_t);
-Word check_box_mouse_move(Form* self, int32_t x, int32_t y);
-uint32_t check_box_forget_hover(Form* self, int32_t, int32_t);
+uint32_t check_box_press(CheckBoxState* self, int32_t x, int32_t y);
+uint32_t check_box_key_down(CheckBoxState* self, uint32_t key);
+uint32_t check_box_chosen(CheckBoxState* self, int32_t, int32_t);
+Word check_box_paint(CheckBoxState* self);
+uint32_t check_box_refresh(CheckBoxState* self, uint32_t);
+Word check_box_mouse_move(CheckBoxState* self, int32_t x, int32_t y);
+uint32_t check_box_forget_hover(CheckBoxState* self, int32_t, int32_t);
 
 CheckBox* check_box_delete(Form* form, uint32_t flags);
 CheckBox* check_box_surface_delete(Surface* surface, uint32_t flags);

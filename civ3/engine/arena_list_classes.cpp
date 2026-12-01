@@ -12,13 +12,13 @@
 #include "civ3/ui/name_list.h"
 
 // arena_object_vtable, 0x006653c8
-civ3::Vtable civ3::ArenaVirtualBase::class_vtable() const { return CIV3_VTABLE(arena_object_vtable); }
+civ3::Vtable civ3::ArenaObject::class_vtable() const { return CIV3_VTABLE(arena_object_vtable); }
 
-civ3::ArenaVirtualBase::ArenaVirtualBase() {
+civ3::ArenaObject::ArenaObject() {
 	arena = object_arena();
 	object_arena() = nullptr;
 }
-civ3::ArenaVirtualBase::~ArenaVirtualBase() { object_arena() = arena; }
+civ3::ArenaObject::~ArenaObject() { object_arena() = arena; }
 
 void* civ3::delete_arena_object(void* object, uint32_t flags, bool may_be_null) {
 	if ((flags & 1) && (object || !may_be_null)) {

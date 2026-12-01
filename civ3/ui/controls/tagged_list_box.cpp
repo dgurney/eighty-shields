@@ -63,7 +63,7 @@ using civ3::Form;
 // The body the thunks jump to, entered at the form: destroyed with its list
 // part and its form, and freed where `flags` has 1. Its `this`.
 civ3::TaggedListBox* delete_from(Form* form, uint32_t flags) {
-	civ3::TaggedListBox* self = civ3::TaggedListBox::from_form(form);
+	civ3::TaggedListBox* self = static_cast<civ3::TaggedListBox*>(form);
 	self->~TaggedListBox();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
@@ -79,10 +79,10 @@ civ3::TaggedListBox* civ3::ui::tagged_list_box_surface_delete(civ3::Surface* sel
 	return delete_from(form, flags);
 }
 civ3::TaggedListBox* civ3::ui::tagged_list_box_part_delete(civ3::ListBoxBase* self, uint32_t flags) {
-	civ3::Form* form = TaggedListBox::from_part(self)->fixed_form();
+	civ3::Form* form = static_cast<TaggedListBox*>(self)->fixed_form();
 	return delete_from(form, flags);
 }
 uint32_t civ3::ui::tagged_list_box_slot_84(Form* self, uint32_t x, uint32_t y) {
-	Form* box_form = TaggedListBox::from_form(self)->box()->window();
+	Form* box_form = static_cast<TaggedListBox*>(self)->box()->window();
 	return list_box_notice_78(box_form, x, y);
 }

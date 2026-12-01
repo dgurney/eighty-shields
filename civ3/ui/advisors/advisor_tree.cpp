@@ -178,7 +178,7 @@ void leader_title_param(uint32_t index, Player* p) {
 // list [guess].
 void popup_icon(Popup* popup, Sprite* icon) {
 	Popup* form = popup;
-	ChoiceGrid* grid = form->choices_storage.grid();
+	ChoiceGridState* grid = form->choices_storage.grid();
 	form->unknown_13d8 = grid->pictures.count ? static_cast<Sprite*>(nullptr) : icon;
 	popup_picture_set(grid, icon, static_cast<const char*>(nullptr), 0);
 }

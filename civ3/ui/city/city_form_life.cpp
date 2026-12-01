@@ -114,10 +114,10 @@ using civ3::TaggedListBox;
 // vtordisp; its list part's (TaggedListBox::part_at) and its surface's
 // slots reach the tagged list box from theirs.
 TaggedListBox* list_of(Form* base) {
-	return TaggedListBox::from_form(base);
+	return static_cast<TaggedListBox*>(base);
 }
 TaggedListBox* list_of_part(civ3::ListBoxBase* base) {
-	return TaggedListBox::from_part(base);
+	return static_cast<TaggedListBox*>(base);
 }
 // The `this` that the list box's own methods of its form take: where a list
 // box's own class has its form (ListBox::form_at from the box), 0x10 bytes
@@ -202,7 +202,7 @@ void civ3::CityList::delete_instance(uint32_t flags) {
 void civ3::CityList::delete_owned(uint32_t flags) {
 	Surface* base = static_cast<civ3::Surface*>(this);
 	Form* form = Form::from_surface(base);
-	delete_list(TaggedListBox::from_form(form), flags);
+	delete_list(static_cast<TaggedListBox*>(form), flags);
 }
 civ3::TaggedListBox* civ3::CityList::part_delete(uint32_t flags) {
 	civ3::ListBoxBase* base = this;

@@ -50,9 +50,9 @@ static_assert(offsetof(PopupDefaults, button_setting_5fc) == 0x7c);
 static_assert(sizeof(PopupDefaults) == 0x8c);
 
 // The popup's choices (constructor 0x00619150): its list
-// box, radio list, check box, picture grid and text fields, which share one
-// form and one list part; `kind` says which of them is shown.
-struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
+// box supplies the form and list part that every kind uses. In particular,
+// the rows are filled before the popup chooses which control to display.
+struct PopupChoices : ListBox {
 	Vtable list_box_class() const override;
 	Vtable class_vtable() const override;
 	Vtable surface_class() const override;
@@ -153,23 +153,21 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	int32_t attach_to(Window*, int32_t, int32_t, uint32_t) override;
 	uint32_t make(int32_t, int32_t, int32_t, uint32_t) override;
 	uint32_t release() override;
+	RadioListState radio_list_storage{this, this};
+	CheckBoxState check_box_storage{this, this};
+	ChoiceGridState grid_storage{this, this};
+	TextFieldGroupState text_fields_storage{this, this};
 	uint32_t kind;
-	CIV3_FIELDS(kind)
+	CIV3_FIELDS(radio_list_storage, check_box_storage, grid_storage, text_fields_storage, kind)
 
 	enum Kind : uint32_t { check_kind = 1, list_kind = 2, text_kind = 4, grid_kind = 8, radio_kind = 16 };
 	static constexpr uint32_t kind_mask = check_kind | list_kind | text_kind | grid_kind | radio_kind;
 
 	ListBox* list_box() { return this; }
-	RadioList* radio_list() { return this; }
-	CheckBox* check_box() { return this; }
-	ChoiceGrid* grid() { return this; }
-	TextFieldGroup* text_fields() { return this; }
-	Form* virtual_form() { return this; }
-	ListBoxBase* virtual_part() { return this; }
-
-	static PopupChoices* from_form(Form* form) { return dynamic_cast<PopupChoices*>(form); }
-	static PopupChoices* from_part(ListBoxBase* part) { return dynamic_cast<PopupChoices*>(part); }
-	static Form* form_for_surface(Surface* surface) { return static_cast<Form*>(surface); }
+	RadioListState* radio_list() { return &radio_list_storage; }
+	CheckBoxState* check_box() { return &check_box_storage; }
+	ChoiceGridState* grid() { return &grid_storage; }
+	TextFieldGroupState* text_fields() { return &text_fields_storage; }
 
 	// A choice in the popup's list, `text` with its `value`, as the list's kind
 	// takes one. 0 for a kind that takes none.
@@ -276,8 +274,7 @@ struct Popup : Form {
 	uint32_t text_flags[2];            // 0x1458, from popup_text_flags
 	int32_t unknown_1460;              // 0x1460
 	int32_t text_style;                // 0x1464, -1 from the constructor: the line's style, or the default
-	// The list of the choices (popup_choices, 0x00619150), whose form and
-	// list part are virtual bases. Of it, the popup's constructor sets the texts
+	// The popup's choices (0x00619150). The constructor sets the texts
 	// of its states and the hook it calls as the popup is shown and hidden.
 	PopupChoices choices_storage;            // 0x1468
 	PopupSound choices_shown;      // 0x1ce8, from popup_choices_shown
@@ -353,16 +350,15 @@ struct Popup : Form {
 	static const uint32_t size;
 	// The list of its choices, the `this` of popup_add_choice.
 	PopupChoices* choices() { return &choices_storage; }
-	// The list part of its choices, their list's virtual base.
-	ListBoxBase* choices_part() { return choices_storage.virtual_part(); }
+	ListBoxBase* choices_part() { return choices_storage.base(); }
 	Form* drawing_frame() const { return static_cast<Form*>(frame); }
-	Window* choices_window() { return choices_storage.virtual_form(); }
-	CheckBox* choices_check_box() { return choices_storage.check_box(); }
+	Window* choices_window() { return choices_storage.window(); }
+	CheckBoxState* choices_check_box() { return choices_storage.check_box(); }
 	// Its text from a script's entry (Popup::set_text_key, Popup::form_set_text):
 	// its vtable's slot, thiscall (script, key, a, b, flags, c).
 	static constexpr uint32_t text_slot = 0x170;
 	// The picture grid of its choices, popup_picture_set's `this`.
-	ChoiceGrid* picture_grid() { return choices_storage.grid(); }
+	ChoiceGridState* picture_grid() { return choices_storage.grid(); }
 	// `want_x` and `want_y`: centred, and kept as they are by
 	// Popup::set_position.
 	static constexpr int32_t centred = 0x1000, keep = 0x2000;

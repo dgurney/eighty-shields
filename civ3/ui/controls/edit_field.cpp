@@ -66,21 +66,21 @@ uint32_t civ3::ui::text_field_blink(Word timer_field) {
 	return field->refresh();
 }
 // The text of the group's field `index`, or 0 for none.
-const char* civ3::TextFieldGroup::field_text(uint32_t index) {
-	TextFieldGroup* self = this;
+const char* civ3::TextFieldGroupState::field_text(uint32_t index) {
+	TextFieldGroupState* self = this;
 	TextField* field = self->fields[static_cast<int32_t>(index)];
 	return field ? reinterpret_cast<const char*>(static_cast<TextField*>(field)->text) : static_cast<const char*>(nullptr);
 }
 // The limit of every field of the group.
-uint32_t civ3::TextFieldGroup::set_limits(uint32_t limit) {
-	TextFieldGroup* self = this;
-	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) self->limits[k] = limit;
+uint32_t civ3::TextFieldGroupState::set_limits(uint32_t limit) {
+	TextFieldGroupState* self = this;
+	for (uint32_t k = 0; k < TextFieldGroupState::count; ++k) self->limits[k] = limit;
 	return limit;
 }
 // The label of the group's field `index`: a copy of `text`, or (`text`
 // null) the old one emptied. 0, or 4 where the copy's block is not had.
-uint32_t civ3::TextFieldGroup::set_label(const char* text, uint32_t index) {
-	TextFieldGroup* self = this;
+uint32_t civ3::TextFieldGroupState::set_label(const char* text, uint32_t index) {
+	TextFieldGroupState* self = this;
 	const char*& slot = self->labels[static_cast<int32_t>(index)];
 	if (!text) {
 		if (slot) (const_cast<char*>(slot))[0] = 0;

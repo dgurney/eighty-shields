@@ -35,8 +35,6 @@ struct DropList : ListBox {
 	CIV3_FIELDS(picker)
 	Form* fixed_form() { return this; }
 	ListBoxBase* fixed_part() { return this; }
-	static DropList* from_form(Form* form) { return dynamic_cast<DropList*>(form); }
-	static DropList* from_part(ListBoxBase* part) { return dynamic_cast<DropList*>(part); }
 	ListBox* box() { return this; }
 
 	DropList();

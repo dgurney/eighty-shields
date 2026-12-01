@@ -105,8 +105,9 @@ void surface_set_markup(Surface* self, uint32_t markup) { self->markup = markup;
 } // namespace civ3::ui
 
 // 0x0061f460, after its virtual bases where it is the most derived class.
-civ3::TextFieldGroup::TextFieldGroup() {
-	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
+civ3::TextFieldGroupState::TextFieldGroupState(Form* form, ListBoxBase* part)
+	: ChoiceControl(form, part) {
+	for (uint32_t k = 0; k < TextFieldGroupState::count; ++k) {
 		fields[k] = nullptr;
 		labels[k] = nullptr;
 		limits[k] = ui::default_limit;
@@ -114,9 +115,9 @@ civ3::TextFieldGroup::TextFieldGroup() {
 	unknown_84 = ui::default_group_state();
 }
 
-void civ3::TextFieldGroup::reset_fields() {
-	TextFieldGroup* self = this;
-	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
+void civ3::TextFieldGroupState::reset_fields() {
+	TextFieldGroupState* self = this;
+	for (uint32_t k = 0; k < TextFieldGroupState::count; ++k) {
 		if (TextField* field = self->fields[k]; field) {
 			field->delete_instance(1u);
 			self->fields[k] = nullptr;
@@ -135,13 +136,13 @@ namespace civ3::ui {
 
 } // namespace civ3::ui
 
-civ3::TextFieldGroup::~TextFieldGroup() { reset_fields(); }
+civ3::TextFieldGroupState::~TextFieldGroupState() { reset_fields(); }
 
-uint32_t civ3::TextFieldGroup::add(const char* name, const char* label, uint32_t limit) {
-	TextFieldGroup* self = this;
+uint32_t civ3::TextFieldGroupState::add(const char* name, const char* label, uint32_t limit) {
+	TextFieldGroupState* self = this;
 	NameList* list = &self->part()->rows;
 	const uint32_t n = static_cast<uint32_t>(list->count);
-	if (n == TextFieldGroup::count) return 1;
+	if (n == TextFieldGroupState::count) return 1;
 	if (label) {
 		if (const char* const old = self->labels[static_cast<int32_t>(n)]) crt::free(reinterpret_cast<void*>(const_cast<char*>(old)));
 		const uint32_t size = static_cast<uint32_t>(std::strlen(label)) + 1;
@@ -160,8 +161,8 @@ uint32_t civ3::TextFieldGroup::add(const char* name, const char* label, uint32_t
 }
 
 // 0x0061fc60
-uint32_t civ3::TextFieldGroup::layout() {
-	TextFieldGroup* self = this;
+uint32_t civ3::TextFieldGroupState::layout() {
+	TextFieldGroupState* self = this;
 	ListBoxBase* part = self->part();
 	NameList* list = &part->rows;
 	if (!list->count) return 7;
@@ -205,9 +206,8 @@ uint32_t civ3::TextFieldGroup::layout() {
 namespace civ3::ui {
 
 // 0x0061f610
-uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int32_t y, uint32_t flags) {
+uint32_t text_field_group_make(TextFieldGroupState* self, Window* parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
-	TextFieldGroup* self = TextFieldGroup::from_part(base);
 	self->layout();
 	ListBoxBase* part = self->part();
 	Form* form = self->form();
@@ -257,8 +257,7 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 }
 
 // 0x0061ff50
-void text_field_group_paint(Form* entry) {
-	TextFieldGroup* self = TextFieldGroup::from_form(entry);
+void text_field_group_paint(TextFieldGroupState* self) {
 	Form* form = self->form();
 	ListBoxBase* part = self->part();
 	Form* parent = form->parent;

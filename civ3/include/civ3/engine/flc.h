@@ -330,7 +330,7 @@ struct Flc : FlcPlayer {
 };
 
 // An item of the palette list: the palette its fill made.
-struct PaletteListItem : virtual ArenaVirtualBase {
+struct PaletteListItem : ArenaObject {
 	Vtable class_vtable() const override;
 	void destroy(uint32_t flags) override;
 	Palette* palette;

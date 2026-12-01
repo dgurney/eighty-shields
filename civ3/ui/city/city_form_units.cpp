@@ -517,7 +517,7 @@ bool controls_shown() {
 // popup of the row's improvement.
 void civ3::ui::improvements_list_click(Form* form, uint32_t, uint32_t) {
 	if (!controls_shown()) return;
-	civ3::TaggedListBox* list = civ3::TaggedListBox::from_form(form);
+	civ3::TaggedListBox* list = static_cast<civ3::TaggedListBox*>(form);
 	const int32_t id = civ3::ui::list_box_selected_id(list->box()->base());
 	civ3::the_city_form().improvement_popup(id);
 	return;

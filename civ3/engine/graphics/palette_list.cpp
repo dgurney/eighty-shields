@@ -10,7 +10,6 @@
 #include "civ3/exe_names.h"
 
 namespace {
-using civ3::ArenaVirtualBase;
 using civ3::Palette;
 using civ3::PaletteList;
 using civ3::PaletteListItem;
