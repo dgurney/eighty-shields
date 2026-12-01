@@ -132,7 +132,7 @@ void read_or_create(civ3::GameState& rules_state, CampaignRecord* record, Mapped
 }
 
 // The file made anew through a mapped file and the record written into it.
-void write(civ3::GameState& rules_state, CampaignRecord* record) {
+void write_file(civ3::GameState& rules_state, CampaignRecord* record) {
 	civ3::ZeroFilled<MappedFile> mapped;
 	const uint32_t size = file_size(rules_state, record);
 	uint8_t* const view =
@@ -271,7 +271,7 @@ bool civ3::CampaignRecord::create(civ3::GameState& rules_state) {
 			record->count = k + 1;
 			CampaignEntry* to = record->entry(k);
 			to->assign(e);
-			::write(rules_state, record);
+			write_file(rules_state, record);
 			added = true;
 		}
 	} while (file::find_next(first.search, found));
@@ -339,7 +339,7 @@ bool civ3::CampaignRecord::add(civ3::GameState& rules_state, int32_t campaign, c
 	if (won->civilization_name.empty())
 		won->civilization_name.assign(text(civilization_noun(rules_state, won->civilization)));
 	e->civilization_name.assign(won->civilization_name_text());
-	::write(rules_state, record);
+	write_file(rules_state, record);
 	return true;
 }
 
