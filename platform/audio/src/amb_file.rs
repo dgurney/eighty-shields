@@ -353,8 +353,8 @@ fn parse(data: &[u8], path: &GuestPath, relative: bool) -> Result<AmbFile, u32> 
 	let mut tracks = Vec::new();
 	for _ in 0..count {
 		let Some(chunk) = reader.take(8) else {
-			// FUN_1001e110 uses an unset length on a short read. Keep
-			// the tracks already loaded and fail if there weren't any.
+			// On a short read, FUN_1001e110 uses leftover or unset length
+			// bytes. Keep the tracks already loaded.
 			if tracks.is_empty() {
 				return Err(bad_wave);
 			}

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
-use std::io::Cursor;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
@@ -9,7 +9,7 @@ use symphonia::core::{
 	codecs::{CODEC_TYPE_MP3, Decoder as Codec},
 	errors::Error,
 	formats::{FormatOptions, FormatReader, SeekMode, SeekTo},
-	io::{MediaSourceStream, MediaSourceStreamOptions},
+	io::{MediaSource, MediaSourceStream, MediaSourceStreamOptions},
 	probe::Hint,
 };
 
@@ -201,6 +201,33 @@ fn parse_wav(file: Vec<u8>) -> Result<Pcm, u32> {
 	})
 }
 
+struct Mp3Source(Cursor<Arc<[u8]>>);
+
+impl Read for Mp3Source {
+	fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+		self.0.read(buf)
+	}
+}
+
+impl Seek for Mp3Source {
+	fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+		self.0.seek(position)
+	}
+}
+
+impl MediaSource for Mp3Source {
+	fn is_seekable(&self) -> bool {
+		true
+	}
+
+	fn byte_len(&self) -> Option<u64> {
+		// Symphonia uses the byte length to estimate the frame count of
+		// untagged MP3s. Hiding it keeps gapless trimming based on tags
+		// and lets untagged tracks play to EOF, as they did with dr_mp3.
+		None
+	}
+}
+
 pub(crate) struct Decoder {
 	format: Box<dyn FormatReader>,
 	codec: Box<dyn Codec>,
@@ -213,10 +240,13 @@ pub(crate) struct Decoder {
 
 impl Decoder {
 	fn open(bytes: Arc<[u8]>, mp3: bool) -> Result<Self, Error> {
-		let stream = MediaSourceStream::new(
-			Box::new(Cursor::new(bytes)),
-			MediaSourceStreamOptions::default(),
-		);
+		let cursor = Cursor::new(bytes);
+		let source: Box<dyn MediaSource> = if mp3 {
+			Box::new(Mp3Source(cursor))
+		} else {
+			Box::new(cursor)
+		};
+		let stream = MediaSourceStream::new(source, MediaSourceStreamOptions::default());
 		let mut hint = Hint::new();
 		hint.with_extension(if mp3 { "mp3" } else { "wav" });
 		let options = FormatOptions {
@@ -356,6 +386,36 @@ fn decode_wav(file: Arc<[u8]>) -> Result<(Vec<i16>, u32, usize), Error> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn untagged_vbr_mp3_plays_to_eof_and_rewinds() {
+		// Symphonia estimates untagged duration from the first 17 frames.
+		// These MPEG-1 Layer III frames drop from 128 to 32 kbps at 44.1 kHz.
+		let mut large = [0; 417];
+		large[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0]);
+		let mut small = [0; 104];
+		small[..4].copy_from_slice(&[0xff, 0xfb, 0x10, 0]);
+		let mut bytes = large.repeat(17);
+		bytes.extend(small.repeat(100));
+		let mut decoder = Decoder::open(bytes.into(), true).unwrap();
+		for _ in 0..2 {
+			assert_eq!(std::iter::from_fn(|| decoder.frame()).count(), 117 * 1152);
+			decoder.rewind();
+		}
+	}
+
+	#[test]
+	fn tagged_mp3_uses_the_declared_frame_count() {
+		let mut silent = [0; 417];
+		silent[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0]);
+		let mut tagged = silent;
+		// MPEG-1 stereo has 32 side-information bytes before the Info tag.
+		// Its count flag declares two audio frames. The extra frame is padding.
+		tagged[36..48].copy_from_slice(b"Info\0\0\0\x01\0\0\0\x02");
+		let mut decoder =
+			Decoder::open([tagged, silent, silent, silent].concat().into(), true).unwrap();
+		assert_eq!(std::iter::from_fn(|| decoder.frame()).count(), 2 * 1152);
+	}
 
 	#[test]
 	fn mp3_playback_continues_after_a_bad_frame() {
