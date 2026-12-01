@@ -351,7 +351,14 @@ void civ3::Civilopedia::show() {
 	}
 	for (uint32_t k = 0; k < 8; ++k) {
 		read(image_strings::civilopedia_backgrounds()[k]);
-		cut(&self->backgrounds[k], 0xac, 0xb, 0x2a5, 0x2de);
+		// Capture the full 677-px background directly rather than through
+		// copy_surface (which rounds odd widths down to even), so the 677-px
+		// window does not leave a 1-px magenta strip along its right edge.
+		Sprite* background = &self->backgrounds[k];
+		if (surface->jgl_surface && drawing_surface(surface)->format()->bits == 8)
+			background->capture8(surface, 0xac, 0xb, 0x2a5, 0x2de, 1, 1);
+		background->palette = surface->own_palette;
+		surface->own_palette = nullptr;
 	}
 	self->Form::create((civ3::the_scenario().screen_width - 0x400) / 2 + 0xac, (civ3::the_scenario().screen_height - 0x300) / 2 + 0xb, 0x2a5, 0x2de, nullptr, 0, nullptr, nullptr, nullptr);
 	// The bars of the 17 sections, each its colour's picture.

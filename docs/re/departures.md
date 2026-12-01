@@ -7,8 +7,9 @@ Each case is one of:
   (`AGENTS.md`, "Unset reads that decide something aren't reproduced");
 - a fixable crash or memory-unsafety bug — null dereference, out-of-bounds
   read/write, or buffer/frame overrun (`AGENTS.md`, "Same game, gameplay bugs
-  included — fix crashes and memory unsafety"); or
-- an original hang ended where doing so changes no game state (#273).
+  included — fix crashes and memory unsafety");
+- an original hang ended where doing so changes no game state (#273); or
+- a deliberate drawing bug fix where doing so changes no game state (#18).
 
 Anything that differs from the original and is not listed here is a bug.
 
@@ -90,6 +91,7 @@ Anything that differs from the original and is not listed here is a bug.
 | [A high score's name read past its numbers](#a-high-scores-name-read-past-its-numbers) | An edited high scores file gives a name of 0x100 bytes or more, none of `race`, `score`, `difficulty`, `victory` and `won` has a zero byte, and `next` is non-null | The read stopped at `won` | The tail of the drawn or sorted name from `next` and the heap beside the node |
 | [The Hall of Fame sort's text buffers](#the-hall-of-fame-sorts-text-buffers) | Sorting the Hall of Fame by name, civilization or victory when a text expands through `spell_out_umlauts` to 0x48 bytes or more | Buffers sized to fit the expanded text | The sort order and the original's stack overflow |
 | [A campaign entry's text read past the entry](#a-campaign-entrys-text-read-past-the-entry) | An edited campaign record has a difficulty name of 0x104 bytes without a NUL, or an earlier name with no zero byte before the entry's end | The read stopped at the entry's end | The tail of the drawn or compared text from the next entry's vtable or the heap beside the entry |
+| [The Civilopedia's 677-px backgrounds](#the-civilopedias-677-px-backgrounds) | Opening the Civilopedia (`Civilopedia::show`) | The full 677×734 background cut | The 1-px magenta strip along the Civilopedia's right edge |
 
 ## Adding a case
 
@@ -1625,3 +1627,21 @@ zero for the two address bytes, as it does for an entry with no text.
 - **Differs:** the tail of the drawn or compared text past the entry's end; what lies past the
   entry in the original is the next entry's vtable or heap memory, which has no determinate
   content.
+
+## The Civilopedia's 677-px backgrounds
+
+- **Where:** `Civilopedia::show`, 0x004ccf10, `civ3/ui/civilopedia/civilopedia.cpp`.
+- **When:** opening the Civilopedia, which loads its eight 677×734 (`0x2a5 × 0x2de`)
+  background crops from `civilopediaBackground.pcx` and `civilopediaA.pcx`–`civilopediaG.pcx`
+  onto a 677×734 window surface.
+- **Original:** loads each background through `Sprite::copy_surface` → `Sprite::from_surface`
+  (0x005f7f90), which rounds odd widths greater than 1 down to even (`677 → 676`), dropping the
+  rightmost border column of the artwork. Because the 677-px window surface is pre-filled with
+  the RGB555 magenta colour key (`0x7C1F`) and copied to the screen opaquely, its last column
+  stays magenta (`x = 848` at 1024×768).
+- **Rewrite:** captures those eight backgrounds directly via `Sprite::capture8` at their full
+  677×734 width (keeping `Sprite::from_surface`'s odd-width rounding unchanged elsewhere, where
+  assets such as the 73-px `exitBox-background.pcx` placed at `x = 952` rely on it).
+- **Differs:** the Civilopedia's background sprites are 677 px wide instead of 676 px, drawing
+  the artwork's right frame border in place of the 1-px magenta strip. No game rules, RNG, or
+  saves depend on it (#18).
