@@ -8,7 +8,6 @@
 
 namespace platform::host {
 
-enum class ScaleFilter { nearest, linear, pixelart };
 // How the screen reaches the window: SDL_GPU (Vulkan, Metal, ...) with the
 // SDL_Renderer fallback, SDL_GPU only, or SDL_Renderer only.
 enum class PresentBackend { automatic, gpu, renderer };
@@ -27,7 +26,6 @@ struct Config {
 	int game_height = 0;
 	double scale = 0.0; // 0 = follow the desktop's content scale (HiDPI)
 	bool keep_aspect = true;
-	ScaleFilter filter = ScaleFilter::pixelart;
 	bool integer_scale = false; // whole multiples only (when the window is large enough)
 	// Presentation
 	PresentBackend backend = PresentBackend::automatic;
@@ -51,7 +49,6 @@ struct Config {
 struct RemasterSettings {
 	bool fullscreen = false;
 	double scale = 0.0;
-	ScaleFilter filter = ScaleFilter::pixelart;
 	bool skip_intro = false;
 };
 

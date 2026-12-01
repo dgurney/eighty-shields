@@ -377,15 +377,6 @@ std::string bytes_text(uint64_t n) {
 	return buf;
 }
 
-const char* filter_name(ScaleFilter f) {
-	switch (f) {
-	case ScaleFilter::nearest: return "nearest";
-	case ScaleFilter::linear: return "linear";
-	case ScaleFilter::pixelart: return "pixel art";
-	}
-	return "?";
-}
-
 void help_marker(const char* text) {
 	ImGui::SameLine();
 	ImGui::TextDisabled("(?)");
@@ -469,7 +460,7 @@ void performance_section() {
 		else row("GPU", "%s (%s)", g_presenter.device.c_str(), g_presenter.api.c_str());
 		row("Present mode", "%s", g_presenter.mode.c_str());
 		row("Game", "%ux%u in a %dx%d px window", m.width, m.height, pw, ph);
-		row("Scaling", "%s%s%s", filter_name(cfg.filter), cfg.keep_aspect ? ", keep aspect" : "",
+		row("Scaling", "pixel art%s%s", cfg.keep_aspect ? ", keep aspect" : "",
 		    cfg.integer_scale ? ", integer" : "");
 		ImGui::EndTable();
 	}

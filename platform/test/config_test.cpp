@@ -48,14 +48,13 @@ int main() {
 	const Config& c = config();
 	CHECK(c.window_width == 1600 && c.window_height == 900);
 	CHECK(c.scale == 1.5);
-	CHECK(c.filter == platform::host::ScaleFilter::nearest);
 	CHECK(c.present_mode == platform::host::PresentMode::immediate);
 	CHECK(c.skip_intro);
 	CHECK(c.update_rate == 90);
 	// Rewritten without them, keeping every value and moving SkipIntro to [General].
 	const std::string text = contents(path);
 	CHECK(text == platform::host::settings_text(c));
-	for (const char* gone : {"WindowWidth", "ForceKeepRes", "VSync", "FpsCap", "[Audio]", "MasterVolume"})
+	for (const char* gone : {"WindowWidth", "ForceKeepRes", "Filter", "VSync", "FpsCap", "[Audio]", "MasterVolume"})
 		CHECK(text.find(gone) == std::string::npos);
 	CHECK(text.find("[General]\n") != std::string::npos);
 	CHECK(text.find("\nSkipIntro=1\n") != std::string::npos);
@@ -88,17 +87,14 @@ int main() {
 	platform::host::RemasterSettings remaster{};
 	remaster.fullscreen = true;
 	remaster.scale = 2.0;
-	remaster.filter = platform::host::ScaleFilter::linear;
 	remaster.skip_intro = false;
 	CHECK(platform::host::save_remaster_settings(remaster));
 	CHECK(c.fullscreen);
 	CHECK(c.scale == 2.0);
-	CHECK(c.filter == platform::host::ScaleFilter::linear);
 	CHECK(!c.skip_intro);
 	const std::string updated = contents(path);
 	CHECK(updated.find("\nFullscreen=1\n") != std::string::npos);
 	CHECK(updated.find("\nScale=2\n") != std::string::npos);
-	CHECK(updated.find("\nFilter=linear\n") != std::string::npos);
 	CHECK(updated.find("\nSkipIntro=0\n") != std::string::npos);
 	CHECK(updated.find("\nUpdateRate=110\n") != std::string::npos);
 

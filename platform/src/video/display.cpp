@@ -70,8 +70,6 @@ public:
 	// The screen changed size (display mode switch). Contents are undefined
 	// until the next upload.
 	virtual void resize_screen(uint32_t w, uint32_t h) = 0;
-	// Re-applies ScaleFilter from config() without recreating the screen.
-	virtual void apply_filter() {}
 	// Draws into the window without waiting for vblank or frames in flight.
 	virtual Result present(const Rect* damage) = 0;
 	// Draws into an offscreen w x h image and reads it back, waiting for the
@@ -195,7 +193,7 @@ const char* present_mode_name(SDL_GPUPresentMode m) {
 // The fragment shader's uniforms (std140; see shaders/present.frag).
 struct ShaderParams {
 	int32_t dest[4]; // destination rectangle in the target: x, y, width, height
-	int32_t mode[4]; // screen width, height; filter (0 nearest, 1 linear, 2 sharp bilinear)
+	int32_t size[4]; // screen width, height, 0, 0
 };
 
 class GpuPresenter final : public Presenter {
@@ -514,14 +512,8 @@ private:
 			SDL_BindGPUGraphicsPipeline(pass, pipeline_);
 			const SDL_GPUTextureSamplerBinding binding{screen_, sampler_};
 			SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
-			int32_t filter = 2;
-			switch (config().filter) {
-			case ScaleFilter::nearest: filter = 0; break;
-			case ScaleFilter::linear: filter = 1; break;
-			case ScaleFilter::pixelart: filter = 2; break;
-			}
 			const ShaderParams params{{r.x, r.y, r.w, r.h},
-			                          {static_cast<int32_t>(screen_w_), static_cast<int32_t>(screen_h_), filter, 0}};
+			                          {static_cast<int32_t>(screen_w_), static_cast<int32_t>(screen_h_), 0, 0}};
 			SDL_PushGPUFragmentUniformData(cmd, 0, &params, sizeof params);
 			SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 		}
@@ -583,19 +575,8 @@ public:
 		texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING,
 		                             static_cast<int>(w), static_cast<int>(h));
 		if (!texture_) platform::fatal("SDL_CreateTexture: %s", SDL_GetError());
-		apply_filter();
+		SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_PIXELART);
 		screen_w_ = w;
-	}
-
-	void apply_filter() override {
-		if (!texture_) return;
-		SDL_ScaleMode sm = SDL_SCALEMODE_PIXELART;
-		switch (config().filter) {
-		case ScaleFilter::nearest: sm = SDL_SCALEMODE_NEAREST; break;
-		case ScaleFilter::linear: sm = SDL_SCALEMODE_LINEAR; break;
-		case ScaleFilter::pixelart: sm = SDL_SCALEMODE_PIXELART; break;
-		}
-		SDL_SetTextureScaleMode(texture_, sm);
 	}
 
 	Result present(const Rect* damage) override {
@@ -1027,7 +1008,6 @@ void set_fullscreen(bool on) {
 
 void apply_settings() {
 	std::lock_guard lk(g_lock);
-	if (g_presenter) g_presenter->apply_filter();
 	g_redraw = true;
 	note_window_size();
 }

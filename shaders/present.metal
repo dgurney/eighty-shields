@@ -19,24 +19,18 @@ vertex VertexOut present_vs(uint vid [[vertex_id]]) {
 
 struct Params {
 	int4 dest; // destination rectangle in the target, in pixels: x, y, width, height
-	int4 mode; // screen width, height; filter (0 nearest, 1 linear, 2 sharp bilinear)
+	int4 size; // screen width, height, 0, 0
 };
 
 fragment float4 present_fs(VertexOut in [[stage_in]], texture2d<float> screen [[texture(0)]],
                            sampler screen_sampler [[sampler(0)]], constant Params& params [[buffer(0)]]) {
-	const int2 size = params.mode.xy;
+	const int2 size = params.size.xy;
 	const int2 p = int2(in.position.xy) - params.dest.xy;
-	if (params.mode.z == 0) {
-		const int2 t = ((2 * p + 1) * size) / (2 * params.dest.zw);
-		return float4(screen.read(uint2(clamp(t, int2(0), size - 1))).rgb, 1.0);
-	}
 	float2 texel = (float2(p) + 0.5) * float2(size) / float2(params.dest.zw);
-	if (params.mode.z == 2) {
-		const float2 scale = max(float2(params.dest.zw) / float2(size), float2(1.0));
-		const float2 base = floor(texel);
-		const float2 d = texel - base - 0.5;
-		const float2 flat_r = 0.5 - 0.5 / scale;
-		texel = base + (d - clamp(d, -flat_r, flat_r)) * scale + 0.5;
-	}
+	const float2 scale = max(float2(params.dest.zw) / float2(size), float2(1.0));
+	const float2 base = floor(texel);
+	const float2 d = texel - base - 0.5;
+	const float2 flat_r = 0.5 - 0.5 / scale;
+	texel = base + (d - clamp(d, -flat_r, flat_r)) * scale + 0.5;
 	return float4(screen.sample(screen_sampler, texel / float2(size)).rgb, 1.0);
 }

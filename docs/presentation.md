@@ -173,20 +173,14 @@ Effects measured on the benchmark save (macOS, offscreen):
 The shaders draw one triangle covering a viewport set to that rectangle,
 with the scissor set to the same rectangle. Texel positions come from the
 pixel's position in the rectangle (`gl_FragCoord`), not from interpolated
-texture coordinates, so they are exact:
-
-- **nearest**: computed in integers,
-  `texel = ((2p + 1) * size) / (2 * dest)`. At 1.5x, pixel centres fall
-  exactly on texel edges, and interpolated coordinates would break those
-  ties inconsistently, giving irregular column widths.
-- **linear**: plain bilinear through a linear, clamp-to-edge sampler.
-- **pixelart** (default): sharp bilinear. With `s` = output pixels per texel
-  (at least 1), `d` = offset from the texel centre in -0.5..0.5 and
-  `r = 0.5 - 0.5/s`, the sample position is `base + (d - clamp(d, -r, r)) * s + 0.5`
-  through the linear sampler. A pixel more than half an output pixel from a
-  texel edge takes its texel unblended, and the edge is blended over exactly
-  one output pixel. At integer scales the output equals nearest; at 1.5x it
-  is crisp with even stroke widths. When downscaling it is plain bilinear.
+texture coordinates, so they are exact. Scaling is sharp bilinear: with `s` =
+output pixels per texel (at least 1), `d` = offset from the texel centre in
+-0.5..0.5 and `r = 0.5 - 0.5/s`, the sample position is
+`base + (d - clamp(d, -r, r)) * s + 0.5` through a linear, clamp-to-edge
+sampler. A pixel more than half an output pixel from a texel edge takes its
+texel unblended, and the edge is blended over exactly one output pixel. At
+integer scales the output equals nearest; at 1.5x it is crisp with even stroke
+widths. When downscaling it is plain bilinear.
 
 HiDPI: with `HighDPI=1` (default) the window is created with
 `SDL_WINDOW_HIGH_PIXEL_DENSITY` and the swapchain has the window's real
@@ -255,7 +249,7 @@ through `layout()`.
 - `shaders/present.vert`, `shaders/present.frag`: GLSL 450, written for
   SDL_GPU's conventions (fragment texture in set 2, uniforms in set 3, NDC
   +Y up; SDL flips Vulkan's viewport). Uniforms: the destination rectangle
-  and `(screen width, screen height, filter)` as `ivec4`s.
+  and `(screen width, screen height)` as `ivec4`s.
 - `shaders/present.metal`: the same in MSL (`present_vs`, `present_fs`).
   SDL_GPU compiles MSL source at runtime, so a macOS build needs no extra
   tool.
@@ -277,9 +271,9 @@ through `layout()`.
 
 ## Settings (`civ3remaster.ini`)
 
-The four settings most players change (`Fullscreen`, `Scale`, `Filter`, and
-`SkipIntro`) can also be edited from **Remaster Settings** on the Preferences
-screen (reachable from both the main menu and in-game).
+The three settings most players change (`Fullscreen`, `Scale`, and `SkipIntro`)
+can also be edited from **Remaster Settings** on the Preferences screen
+(reachable from both the main menu and in-game).
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -288,7 +282,6 @@ screen (reachable from both the main menu and in-game).
 | `HighDPI` | 1 | present at the display's full pixel density |
 | `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768, the width even; 0 = window pixels / `Scale`, following the window; both set: fixed |
 | `Scale` | 0 | UI scale; 0 = the desktop's |
-| `Filter` | pixelart | `pixelart`, `nearest`, `linear` |
 | `IntegerScale` | 0 | whole multiples only |
 | `KeepAspect` | 1 | letterbox instead of stretching |
 | `[Presentation] Backend` | auto | `auto` (SDL_GPU, else SDL_Renderer), `gpu` (fail without SDL_GPU), `renderer` |
@@ -300,11 +293,11 @@ screen (reachable from both the main menu and in-game).
 
 The file is rewritten whole when the game keeps the window's size, when settings
 are saved from the Remaster Settings popup, and when it still has settings the
-remaster no longer has (`WindowWidth`, `WindowHeight` and `ForceKeepRes` in
-`[Display]`, `VSync` and `FpsCap` in `[Presentation]`, `[Audio] MasterVolume`,
-and `[Debug] SkipIntro`), which are dropped or migrated; a
-`WindowWidth`/`WindowHeight` set there becomes the kept size. Comments added to
-the file are not kept.
+remaster no longer has (`WindowWidth`, `WindowHeight`, `ForceKeepRes`, and
+`Filter` in `[Display]`, `VSync` and `FpsCap` in `[Presentation]`,
+`[Audio] MasterVolume`, and `[Debug] SkipIntro`), which are dropped or
+migrated; a `WindowWidth`/`WindowHeight` set there becomes the kept size.
+Comments added to the file are not kept.
 
 ## Debugging aids
 
@@ -333,5 +326,4 @@ the file are not kept.
 - Downscaling below about 0.5x aliases (bilinear, no mipmaps). That only
   happens in windows smaller than half the 1024x768 minimum game
   resolution.
-- The SDL_Renderer fallback keeps SDL's filters: its nearest is not
-  tie-exact at 1.5x, and its pixel-art mode is SDL's own algorithm.
+- The SDL_Renderer fallback uses SDL's own pixel-art scale mode.

@@ -32,15 +32,6 @@ std::string lower(std::string s) {
 	return s;
 }
 
-const char* filter_name(ScaleFilter f) {
-	switch (f) {
-	case ScaleFilter::nearest: return "nearest";
-	case ScaleFilter::linear: return "linear";
-	case ScaleFilter::pixelart: break;
-	}
-	return "pixelart";
-}
-
 const char* backend_name(PresentBackend b) {
 	switch (b) {
 	case PresentBackend::gpu: return "gpu";
@@ -90,8 +81,6 @@ GameWidth=)" + n(c.game_width) + R"(
 GameHeight=)" + n(c.game_height) + R"(
 ; Scale factor for HiDPI displays (0 = follow the desktop setting).
 Scale=)" + scale + R"(
-; Scaling filter: pixelart (sharp, for any scale), nearest, linear
-Filter=)" + filter_name(c.filter) + R"(
 ; Scale by whole multiples only (when the window is large enough).
 IntegerScale=)" + flag(c.integer_scale) + R"(
 KeepAspect=)" + flag(c.keep_aspect) + R"(
@@ -251,8 +240,7 @@ Parsed parse_settings(const std::string& path, Config& c) {
 			else if (key == "highdpi") boolean(c.high_dpi);
 			else if (key == "keepaspect") boolean(c.keep_aspect);
 			else if (key == "integerscale") boolean(c.integer_scale);
-			else if (key == "filter")
-				choice(c.filter, {{"pixelart", ScaleFilter::pixelart}, {"nearest", ScaleFilter::nearest}, {"linear", ScaleFilter::linear}});
+			else if (key == "filter") retired();
 			// The window's size was a setting; a size set there is the one kept.
 			else if (key == "windowwidth") {
 				retired();
@@ -329,7 +317,6 @@ void load_config(const std::string& path) {
 bool save_remaster_settings(const RemasterSettings& s) {
 	g_config.fullscreen = s.fullscreen;
 	g_config.scale = s.scale;
-	g_config.filter = s.filter;
 	g_config.skip_intro = s.skip_intro;
 	if (g_path.empty()) return false;
 	// Re-read the file first so edits made by hand while the game ran are kept.
@@ -341,7 +328,6 @@ bool save_remaster_settings(const RemasterSettings& s) {
 	}
 	c.fullscreen = s.fullscreen;
 	c.scale = s.scale;
-	c.filter = s.filter;
 	c.skip_intro = s.skip_intro;
 	if (!write_settings(g_path, c)) {
 		PLATFORM_WARN("cannot save remaster settings to %s", g_path.c_str());

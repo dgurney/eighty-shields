@@ -1,5 +1,5 @@
 # End-to-end checks of the Remaster Settings popup (Preferences -> Remaster
-# Settings): saving all four settings to civ3remaster.ini, cancelling without
+# Settings): saving all three settings to civ3remaster.ini, cancelling without
 # writing, and disabling UI Scale when GameWidth and GameHeight are both set.
 
 string(RANDOM LENGTH 12 rand_tag)
@@ -50,26 +50,25 @@ function(expect_contains text needle)
 	endif()
 endfunction()
 
-# Title -> Preferences -> Remaster Settings -> change all four settings -> OK.
+# Title -> Preferences -> Remaster Settings -> change all three settings -> OK.
 function(case_save)
 	set(initial "[Debug]\nUpdateRate=90\n")
 	set(script "wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle")
-	string(APPEND script ";click 360 328;wait idle;click 685 373;wait idle;click 580 444;wait idle")
-	string(APPEND script ";click 685 425;wait idle;click 580 464;wait idle;click 360 462;wait idle;click 662 512;wait idle")
+	string(APPEND script ";click 360 342;wait idle;click 685 387;wait idle;click 580 458;wait idle")
+	string(APPEND script ";click 360 434;wait idle;click 662 492;wait idle")
 	run_game("${initial}" "${script}" saved)
 	expect_contains("${saved}" "[General]\n")
 	expect_contains("${saved}" "\nSkipIntro=1\n")
 	expect_contains("${saved}" "\nFullscreen=1\n")
 	expect_contains("${saved}" "\nScale=1.5\n")
-	expect_contains("${saved}" "\nFilter=nearest\n")
 	expect_contains("${saved}" "\nUpdateRate=90\n")
 endfunction()
 
 # Title -> Preferences -> Remaster Settings -> toggle settings -> Escape cancels.
 function(case_cancel)
-	set(initial "[General]\nSkipIntro=0\n[Display]\nFullscreen=0\nScale=1\nFilter=pixelart\n")
+	set(initial "[General]\nSkipIntro=0\n[Display]\nFullscreen=0\nScale=1\n")
 	set(script "wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle")
-	string(APPEND script ";click 360 328;wait idle;click 360 462;wait idle;key ESCAPE;wait idle")
+	string(APPEND script ";click 360 342;wait idle;click 360 434;wait idle;key ESCAPE;wait idle")
 	run_game("${initial}" "${script}" saved)
 	if(NOT saved STREQUAL initial)
 		fail("case_cancel: civ3remaster.ini changed after cancel:\n${saved}")
@@ -78,15 +77,15 @@ endfunction()
 
 # When both GameWidth and GameHeight are set, Scale is disabled and preserved.
 function(case_fixed_scale)
-	set(initial "[Display]\nGameWidth=1024\nGameHeight=768\nScale=1.25\nFilter=pixelart\n")
+	set(initial "[Display]\nGameWidth=1024\nGameHeight=768\nScale=1.25\n")
 	set(script "wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle")
-	# Click where the disabled Scale picker is, then pick Linear filter and OK.
-	string(APPEND script ";click 600 373;wait idle;click 580 444;wait idle")
-	string(APPEND script ";click 685 425;wait idle;click 580 482;wait idle;click 662 512;wait idle")
+	# Click where the disabled Scale picker is, then toggle SkipIntro and OK.
+	string(APPEND script ";click 600 387;wait idle;click 580 458;wait idle")
+	string(APPEND script ";click 360 434;wait idle;click 662 492;wait idle")
 	run_game("${initial}" "${script}" saved)
 	expect_contains("${saved}" "\nGameWidth=1024\nGameHeight=768\n")
 	expect_contains("${saved}" "\nScale=1.25\n")
-	expect_contains("${saved}" "\nFilter=linear\n")
+	expect_contains("${saved}" "\nSkipIntro=1\n")
 endfunction()
 
 if(NOT COMMAND case_${CASE})

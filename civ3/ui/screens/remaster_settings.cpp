@@ -1,7 +1,7 @@
 // Remaster Settings popup (civ3/include/civ3/ui/remaster_settings.h). New code
-// with no original address: lets the player adjust the four remaster settings
-// (Fullscreen, UI Scale, Scaling Filter, Skip Intro Movie) from a Civ3-styled
-// popup and saves them to civ3remaster.ini.
+// with no original address: lets the player adjust the remaster settings
+// (Fullscreen, UI Scale, Skip Intro Movie) from a Civ3-styled popup and saves
+// them to civ3remaster.ini.
 
 #include "civ3/ui/remaster_settings.h"
 
@@ -14,7 +14,6 @@
 #include "civ3/game/audio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/state.h"
-#include "civ3/net/multiplayer.h"
 #include "civ3/net/poll.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/art_assets.h"
@@ -31,7 +30,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -41,10 +39,9 @@ namespace {
 
 using platform::host::Config;
 using platform::host::RemasterSettings;
-using platform::host::ScaleFilter;
 
 constexpr int32_t client_w = 420;
-constexpr int32_t client_h = 232;
+constexpr int32_t client_h = 204;
 constexpr int32_t pad_x = 24;
 constexpr int32_t picker_x = 196;
 constexpr int32_t picker_w = 200;
@@ -52,9 +49,8 @@ constexpr int32_t picker_w = 200;
 constexpr int32_t fullscreen_y = 20;
 constexpr int32_t scale_y = 56;
 constexpr int32_t scale_note_y = 84;
-constexpr int32_t filter_y = 108;
-constexpr int32_t skip_intro_y = 152;
-constexpr int32_t button_y = 198;
+constexpr int32_t skip_intro_y = 112;
+constexpr int32_t button_y = 170;
 constexpr int32_t ok_x = 350;
 constexpr int32_t cancel_x = 380;
 
@@ -79,17 +75,6 @@ struct ScaleOption {
 	std::string label;
 };
 
-struct FilterOption {
-	ScaleFilter value;
-	const char* label;
-};
-
-constexpr FilterOption kFilterOptions[] = {
-    {ScaleFilter::pixelart, "Pixel Art"},
-    {ScaleFilter::nearest, "Nearest"},
-    {ScaleFilter::linear, "Linear"},
-};
-
 struct RemasterSettingsDialog;
 
 struct RemasterPicker final : Picker {
@@ -102,7 +87,6 @@ struct RemasterPicker final : Picker {
 
 struct RemasterSettingsDialog final : Form {
 	RemasterPicker scale_picker;
-	RemasterPicker filter_picker;
 	Button ok_button;
 	Button cancel_button;
 
@@ -112,7 +96,6 @@ struct RemasterSettingsDialog final : Form {
 	bool scale_fixed = false;
 	bool game_display = false;
 	int32_t scale_choice = 0;
-	int32_t filter_choice = 0;
 	int32_t hovered_box = -1; // 0 = fullscreen, 1 = skip_intro
 	bool accepted = false;
 
@@ -129,13 +112,10 @@ struct RemasterSettingsDialog final : Form {
 		return -1;
 	}
 
-	bool any_picker_open() const {
-		return ((scale_picker.flags | filter_picker.flags) & Picker::open) != 0;
-	}
+	bool picker_open() const { return (scale_picker.flags & Picker::open) != 0; }
 
-	void close_open_pickers(Picker* except = nullptr) {
-		if (except != &scale_picker && (scale_picker.flags & Picker::open)) scale_picker.close();
-		if (except != &filter_picker && (filter_picker.flags & Picker::open)) filter_picker.close();
+	void close_picker() {
+		if (picker_open()) scale_picker.close();
 	}
 
 	void init_options() {
@@ -165,35 +145,27 @@ struct RemasterSettingsDialog final : Form {
 			scale_choice = static_cast<int32_t>(scale_options.size());
 			scale_options.push_back({cfg.scale, buf});
 		}
-
-		filter_choice = 0;
-		for (int32_t i = 0; i < static_cast<int32_t>(std::size(kFilterOptions)); ++i) {
-			if (kFilterOptions[i].value == cfg.filter) {
-				filter_choice = i;
-				break;
-			}
-		}
 	}
 
-	void setup_picker(RemasterPicker& picker, int32_t y, uint32_t drop_h, int32_t* target_ptr,
-	                  const auto& labels, bool enabled) {
-		picker.owner = this;
-		picker.target = target_ptr;
-		ListBox* drop = picker.drop()->box();
+	void setup_scale_picker() {
+		scale_picker.owner = this;
+		scale_picker.target = &scale_choice;
+		ListBox* drop = scale_picker.drop()->box();
 		drop->base()->rows.clear_names();
 		drop->base()->selected = 0;
 		drop->top = 0;
 		drop->lines = 0;
-		for (int32_t i = 0; i < static_cast<int32_t>(labels.size()); ++i)
-			picker.add(labels[static_cast<size_t>(i)], i);
+		for (int32_t i = 0; i < static_cast<int32_t>(scale_options.size()); ++i)
+			scale_picker.add(scale_options[static_cast<size_t>(i)].label.c_str(), i);
+		const uint32_t drop_h = static_cast<uint32_t>(26 + 19 * scale_options.size());
 		DrawingFont* font = font_get(14, 0);
-		picker.list_font = font;
-		picker.create(picker_x, y, picker_w, drop_h, this, 0);
+		scale_picker.list_font = font;
+		scale_picker.create(picker_x, scale_y, picker_w, drop_h, this, 0);
 		list_part_set_fonts(drop->base(), font, nullptr, nullptr);
-		picker.field.Surface::set_style0(enabled ? color_ink : color_muted, no_shadow, 2, 2);
-		picker.field.Surface::set_font(font, nullptr, nullptr, nullptr);
-		picker.enable(enabled ? 1u : 0u);
-		picker.reset();
+		scale_picker.field.Surface::set_style0(scale_fixed ? color_muted : color_ink, no_shadow, 2, 2);
+		scale_picker.field.Surface::set_font(font, nullptr, nullptr, nullptr);
+		scale_picker.enable(scale_fixed ? 0u : 1u);
+		scale_picker.reset();
 	}
 
 	void setup_icon_button(Button& b, Sprite (&sprites)[3], int32_t id, int32_t x, const char* tip) {
@@ -224,31 +196,19 @@ struct RemasterSettingsDialog final : Form {
 		const int32_t sy = (the_scenario().screen_height - fh) / 2;
 		Window::move(static_cast<uint32_t>(sx), static_cast<uint32_t>(sy));
 
-		std::vector<const char*> scale_labels;
-		scale_labels.reserve(scale_options.size());
-		for (const auto& opt : scale_options) scale_labels.push_back(opt.label.c_str());
-		const uint32_t scale_drop_h = static_cast<uint32_t>(26 + 19 * scale_labels.size());
-		setup_picker(scale_picker, scale_y, scale_drop_h, &scale_choice, scale_labels, !scale_fixed);
-
-		std::vector<const char*> filter_labels;
-		for (const auto& opt : kFilterOptions) filter_labels.push_back(opt.label);
-		const uint32_t filter_drop_h = static_cast<uint32_t>(26 + 19 * filter_labels.size());
-		setup_picker(filter_picker, filter_y, filter_drop_h, &filter_choice, filter_labels, true);
-
+		setup_scale_picker();
 		setup_icon_button(ok_button, ok_button_sprites(), cmd_ok, ok_x, "OK");
 		setup_icon_button(cancel_button, close_button_sprites(), cmd_cancel, cancel_x, "Cancel");
 
 		game::play_sound_effect(game_state, sound_popup_open);
 		window_open(this, 0);
 		scale_picker.select(scale_choice);
-		filter_picker.select(filter_choice);
 		ok_button.open(0);
 		cancel_button.open(0);
 		run(0, nullptr, nullptr);
 
-		close_open_pickers();
+		close_picker();
 		scale_picker.close_field();
-		filter_picker.close_field();
 		ok_button.reset();
 		cancel_button.reset();
 		Form::reset_form();
@@ -258,7 +218,6 @@ struct RemasterSettingsDialog final : Form {
 		RemasterSettings next{};
 		next.fullscreen = fullscreen_checked;
 		next.scale = scale_options[static_cast<size_t>(scale_choice)].value;
-		next.filter = kFilterOptions[filter_choice].value;
 		next.skip_intro = skip_intro_checked;
 		platform::host::save_remaster_settings(next);
 		if (next.fullscreen != platform::host::display::fullscreen())
@@ -303,13 +262,11 @@ struct RemasterSettingsDialog final : Form {
 			draw_text(note, color_muted, reason, pad_x, scale_note_y);
 		}
 
-		draw_text(body, color_ink, "Scaling Filter", pad_x, filter_y + 4);
-
 		draw_checkbox(1, skip_intro_checked, "Skip Intro Movie", skip_intro_y);
 	}
 
 	void mouse_move(uint32_t x, uint32_t y) override {
-		if (any_picker_open()) return;
+		if (picker_open()) return;
 		const int32_t box = box_at(static_cast<int32_t>(x), static_cast<int32_t>(y));
 		if (box == hovered_box) return;
 		hovered_box = box;
@@ -326,8 +283,8 @@ struct RemasterSettingsDialog final : Form {
 	}
 
 	uint32_t left_button_down(int32_t x, int32_t y) override {
-		if (any_picker_open()) {
-			close_open_pickers();
+		if (picker_open()) {
+			close_picker();
 			refresh();
 			return 0;
 		}
@@ -348,15 +305,15 @@ struct RemasterSettingsDialog final : Form {
 		if (id != cmd_ok && id != cmd_cancel) return 0;
 		accepted = (id == cmd_ok);
 		game::play_sound_effect(game_state, accepted ? sound_accept : sound_cancel);
-		close_open_pickers();
+		close_picker();
 		close();
 		return 0;
 	}
 
 	uint32_t key_down(uint32_t, int32_t key) override {
 		if (static_cast<uint32_t>(key) == key_escape) {
-			if (any_picker_open()) {
-				close_open_pickers();
+			if (picker_open()) {
+				close_picker();
 				refresh();
 				return 1;
 			}
@@ -373,7 +330,6 @@ struct RemasterSettingsDialog final : Form {
 
 uint32_t RemasterPicker::open_choices() {
 	if (!enabled) return 0;
-	owner->close_open_pickers(this);
 	return open_with_sound();
 }
 
