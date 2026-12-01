@@ -1,0 +1,22 @@
+[workspace]
+members = ["audio", "net"]
+resolver = "3"
+
+[package]
+name = "civ3-platform"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[lib]
+path = "src/rust.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+civ3-audio = { path = "audio" }
+civ3-net = { path = "net" }
+
+[profile.release]
+debug = "line-tables-only"
+panic = "abort"

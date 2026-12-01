@@ -20,7 +20,7 @@ Civilization III Complete install.
 | Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
 | Text, input | FreeType with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
 | Saves | Original `.SAV` format, interchangeable with the original game |
-| Sound, music, movies | miniaudio + SDL3 software mixer; Bink video via FFmpeg |
+| Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink video via FFmpeg |
 | Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
 
 **Hosts:** Linux x86-64 and ARM64; macOS on Apple silicon; Windows on ARM64
@@ -55,9 +55,9 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 is built from source if not installed. The build fetches FFmpeg (Bink and PCX decoders),
-miniaudio and Dear ImGui. Cargo builds the native Rust ENet transport. For playing, a
-release build enables `-O3` and LTO with the debug overlay off by default
+SDL3 is built from source if not installed. The build fetches FFmpeg (Bink and PCX decoders)
+and Dear ImGui. Cargo builds the Rust audio engine with Symphonia and the ENet
+transport. A release build enables `-O3` and LTO with the debug overlay off by default
 (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh --release` builds and runs it
 in `build-release/`):
 
