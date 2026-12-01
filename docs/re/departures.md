@@ -80,6 +80,7 @@ bug.
 | [A loaded network game's eighth slot](#a-loaded-network-games-eighth-slot) | A network game loaded in the set-up, its eighth player an AI's or another machine's | Each slot's kind in its own picker | The original's crash at the chat field's next mouse move |
 | [A resolved path past the scenario's found](#a-resolved-path-past-the-scenarios-found) | A scenario file name of about 246 characters or more, or a hand-edited search folder that long | The path cut to `found`, and nothing found through it | The scenario's sections_loaded and counts, which the original overwrites |
 | [A custom leader's text past hotseat_accepted](#a-custom-leaders-text-past-hotseat_accepted) | A crafted network player record | The text stopped at hotseat_accepted's end | The player's password and the fields after it, which the original overwrites |
+| [A hotseat row's number without leaders](#a-hotseat-rows-number-without-leaders) | A click on the number strip left of an AI's or an added person's row in a hotseat or e-mail game's set-up, with no LEAD records and not from a save | The click ignored | The original's crash |
 
 ## Adding a case
 
@@ -1515,3 +1516,19 @@ zero for the two address bytes, as it does for an entry with no text.
 - **Rewrite:** stops at the end of `hotseat_accepted`.
 - **Differs:** the player's password and the fields after it, which the original overwrites.
 - **Known:** none needed: no machine running the game sends such a record.
+
+## A hotseat row's number without leaders
+
+- **Where:** `MpSession::on_left_up` (0x0048cf2f to 0x0048cf58, the read at 0x0048d0f2) and
+  `MpSession::on_right_up` (the read at 0x0048db34), civ3/ui/mp/mp_setup_input.cpp.
+- **When:** a hotseat or e-mail game's set-up, not from a save, whose scenario has no LEAD
+  records (the default rules), and a left or right click on the strip just left of an AI's
+  or an added person's row (x 370 to 392; the second row at (376, 167) on a 1024x768
+  screen). The handler lets the click through for every hotseat or e-mail game. The Steam
+  release has the same check (0x004916f8 to 0x00491721).
+- **Original:** steps the row's number and reads its civilization from the scenario's
+  leaders, a null array here, and faults (a left click at 0x130, a right click at 0x58).
+- **Rewrite:** ignores the click, where the scenario's leaders are null and the screen is
+  not from a save. No number is drawn on the strip there.
+- **Differs:** only the crash. It happens in the set-up, before any game exists, so no game
+  state or save depends on it.

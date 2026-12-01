@@ -444,10 +444,12 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 	// The AI's and the people's numbers, in a loaded game or a scenario of
 	// leaders, or a hotseat or e-mail game: the next number, and its
 	// civilization. A hotseat or e-mail game without the scenario's LEAD
-	// records (the default rules have none) takes it from their null array:
-	// the original's first click on such a row's strip faults at the new
-	// number times 0x6c less 0x14 (0x0048d0f2), a bug kept.
+	// records (the default rules have none) would take it from their null
+	// array: the original's click on such a row's strip faults at the new
+	// number times 0x6c less 0x14 (0x0048d0f2). The rewrite ignores that
+	// click instead, where no number is drawn and no game exists yet.
 	if (!self->from_save && !ui::human_leader() && !ui::offline()) return;
+	if (!self->from_save && !civ3::the_scenario().leaders) return;
 	if (own()->ready) return;
 	for (int32_t k = 0; k < 8; ++k) {
 		mp_player::Record* r = mp_player::record(k + 1);
@@ -530,9 +532,12 @@ void civ3::MpSession::on_right_up(int32_t x, int32_t y) {
 	if (!civ3::net::is_multiplayer_host()) return;
 	if (!ui::human_leader() && !ui::offline() && !self->from_save) return;
 	if (mp_player::record(civ3::net::local_player_slot())->ready) return;
+	// Without LEAD records the original reads their null array here too
+	// (0x0048db34) and faults; the rewrite ignores the click, as the left
+	// click's.
+	if (!self->from_save && !civ3::the_scenario().leaders) return;
 	// The AI's and the people's numbers back by one, with their
-	// civilizations: without LEAD records, from their null array, as the
-	// left click's (0x0048db34).
+	// civilizations.
 	for (int32_t k = 0; k < 8; ++k) {
 		mp_player::Record* r = mp_player::record(k + 1);
 		const int32_t kind = r->kind;
