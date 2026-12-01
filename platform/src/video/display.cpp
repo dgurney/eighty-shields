@@ -26,6 +26,7 @@
 #include "platform/host/overlay.h"
 #include "platform/host/rounds.h"
 #include "platform/host/game_window.h"
+#include "platform/host/process.h"
 
 #include "present_shaders.h"
 #include "surface_internal.h"
@@ -74,8 +75,6 @@ public:
 	// Draws into an offscreen w x h image and reads it back, waiting for the
 	// GPU (debugging only). Null on failure, with the SDL error set.
 	virtual SDL_Surface* capture(int w, int h, const Rect* damage) = 0;
-	// Whether presents are paced to the refresh rate (the VSync setting).
-	virtual bool vsync() const = 0;
 };
 
 std::recursive_mutex g_lock;
@@ -87,6 +86,9 @@ bool g_fullscreen = false;
 bool g_clip_wanted = false; // ClipCursor; the mouse is grabbed only while fullscreen
 bool g_alt_enter = false;   // the Return of an Alt+Enter is down
 bool g_hidden = false;      // nothing presented while hidden, minimized or occluded
+// The window's last size while neither fullscreen, maximized nor minimized,
+// in desktop units: the size the next run opens at.
+int g_windowed_w = 0, g_windowed_h = 0;
 
 Mode g_desktop;
 Mode g_mode;
@@ -98,7 +100,7 @@ bool g_dirty = false;
 int g_dirty_x0 = 0, g_dirty_y0 = 0, g_dirty_x1 = 0, g_dirty_y1 = 0;
 bool g_redraw = false;
 Clock::time_point g_last_present;
-Clock::duration g_min_interval{}; // fps cap and vsync pacing
+Clock::duration g_min_interval{}; // pacing to the refresh rate
 
 // How long present() takes when it reaches the presenter; logged at debug
 // level to check that it does not block.
@@ -143,8 +145,7 @@ void pixel_ratio(float* kx, float* ky, int* pw, int* ph) {
 
 void update_pacing() {
 	Clock::duration d{};
-	if (config().fps_cap > 0) d = std::chrono::nanoseconds(1000000000LL / config().fps_cap);
-	if (g_presenter && g_presenter->vsync()) {
+	if (g_presenter) {
 		double hz = 60;
 		if (const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_window))) {
 			if (m->refresh_rate_numerator > 0 && m->refresh_rate_denominator > 0)
@@ -152,7 +153,7 @@ void update_pacing() {
 			else if (m->refresh_rate > 0)
 				hz = m->refresh_rate;
 		}
-		d = std::max<Clock::duration>(d, std::chrono::nanoseconds(std::llround(1e9 / hz)));
+		d = std::chrono::nanoseconds(std::llround(1e9 / hz));
 	}
 	if (d != g_min_interval) {
 		if (d.count()) PLATFORM_INFO("presentation paced to %.2f Hz", 1.0 / std::chrono::duration<double>(d).count());
@@ -327,9 +328,6 @@ public:
 		return out;
 	}
 
-	// FIFO always; other modes when the VSync setting asks for it.
-	bool vsync() const override { return mode_ == SDL_GPU_PRESENTMODE_VSYNC || config().vsync; }
-
 private:
 	bool init(SDL_Window* window) {
 		const Config& cfg = config();
@@ -364,13 +362,12 @@ private:
 		}
 		window_ = window;
 
-		// VSync means no tearing and at most one frame per refresh (the pacing
-		// in present()). Mailbox gives that without the presentation engine
-		// ever holding back swapchain images. With FIFO ("vsync") a compositor
-		// that takes frames more slowly than the refresh rate (it throttles
+		// No tearing and at most one frame per refresh (the pacing in
+		// present()). Mailbox gives that without the presentation engine ever
+		// holding back swapchain images. With FIFO ("vsync") a compositor that
+		// takes frames more slowly than the refresh rate (it throttles
 		// windows, or is busy) makes the acquire wait for an image, inside
-		// SDL, so FIFO is only the fallback. Without vsync: mailbox if
-		// possible, else immediate.
+		// SDL, so FIFO is only the fallback.
 		const auto first_supported = [&](std::initializer_list<SDL_GPUPresentMode> modes) {
 			for (SDL_GPUPresentMode m : modes)
 				if (SDL_WindowSupportsGPUPresentMode(dev_, window, m)) return m;
@@ -379,8 +376,7 @@ private:
 		SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
 		switch (cfg.present_mode) {
 		case PresentMode::automatic:
-			mode = cfg.vsync ? first_supported({SDL_GPU_PRESENTMODE_MAILBOX})
-			                 : first_supported({SDL_GPU_PRESENTMODE_MAILBOX, SDL_GPU_PRESENTMODE_IMMEDIATE});
+			mode = first_supported({SDL_GPU_PRESENTMODE_MAILBOX});
 			break;
 		case PresentMode::vsync: mode = SDL_GPU_PRESENTMODE_VSYNC; break;
 		case PresentMode::mailbox: mode = first_supported({SDL_GPU_PRESENTMODE_MAILBOX}); break;
@@ -562,11 +558,11 @@ public:
 			return nullptr;
 		}
 		// Waiting for vblank in SDL_RenderPresent would block the game thread;
-		// with VSync presents are paced to the refresh rate instead.
+		// presents are paced to the refresh rate instead.
 		SDL_SetRenderVSync(r, SDL_RENDERER_VSYNC_DISABLED);
 		overlay::PresenterInfo info;
 		info.api = std::string("SDL_Renderer ") + SDL_GetRendererName(r);
-		info.mode = config().vsync ? "paced to the refresh rate, no waiting for vblank" : "unpaced";
+		info.mode = "paced to the refresh rate, no waiting for vblank";
 		PLATFORM_INFO("presentation: %s, %s", info.api.c_str(), info.mode.c_str());
 		auto p = std::make_unique<RendererPresenter>();
 		p->renderer_ = r;
@@ -618,8 +614,6 @@ public:
 		SDL_DestroyTexture(target);
 		return shot;
 	}
-
-	bool vsync() const override { return config().vsync; }
 
 private:
 	void upload(const Rect& r) {
@@ -711,7 +705,7 @@ std::optional<Size> g_fit_request;
 // pinned, nor while the game has its own mode set (the intro's 640x480).
 bool fit_offered() {
 	const Config& cfg = config();
-	return !platform::clock::deterministic() && cfg.force_keep_res && !(cfg.game_width > 0 && cfg.game_height > 0) &&
+	return !platform::clock::deterministic() && !game_chooses_display() && !(cfg.game_width > 0 && cfg.game_height > 0) &&
 	       g_ready && g_mode.width == g_desktop.width && g_mode.height == g_desktop.height;
 }
 
@@ -761,8 +755,10 @@ void init() {
 #else
 	const bool fullscreen = cfg.fullscreen;
 #endif
+	// The size the window had when the game last closed, if the desktop
+	// still has room for it.
 	int win_w = cfg.window_width, win_h = cfg.window_height;
-	if (win_w <= 0 || win_h <= 0) {
+	if (win_w <= 0 || win_h <= 0 || win_w > desk_w || win_h > desk_h) {
 		// Largest window that fits comfortably on the desktop.
 		win_w = static_cast<int>(desk_w * 0.85f);
 		win_h = static_cast<int>(desk_h * 0.85f);
@@ -786,6 +782,8 @@ void init() {
 	SDL_DestroyProperties(props);
 	if (!g_window) platform::fatal("SDL_CreateWindow: %s", SDL_GetError());
 	g_fullscreen = fullscreen;
+	g_windowed_w = win_w;
+	g_windowed_h = win_h;
 	// A test run that shows nothing needs no GPU or software renderer: the game
 	// draws into g_screen, which is what its screen hash and `shot` read.
 	if (const char* v = std::getenv("CIV3R_HEADLESS"); !v || !*v || std::strcmp(v, "0") == 0)
@@ -816,6 +814,17 @@ void init() {
 	for (auto& s : sizes) add_mode(s[0], s[1]);
 	resize_screen();
 	update_pacing();
+	// Test runs keep no size: theirs must not decide the next run's.
+	if (g_presenter && !platform::clock::deterministic())
+		platform::host::at_process_exit([] {
+			int w = 0, h = 0;
+			{
+				std::lock_guard lk(g_lock);
+				w = g_windowed_w;
+				h = g_windowed_h;
+			}
+			save_window_size(w, h);
+		});
 	g_ready = true;
 }
 
@@ -933,6 +942,13 @@ bool handle_event(const SDL_Event& ev) {
 	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 	case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: {
 		std::lock_guard lk(g_lock);
+		// g_fullscreen is set as fullscreen is asked for, before the window's
+		// flags say so: the resize into fullscreen is not kept either.
+		if (ev.type == SDL_EVENT_WINDOW_RESIZED && g_window && !g_fullscreen &&
+		    !(SDL_GetWindowFlags(g_window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED))) {
+			g_windowed_w = ev.window.data1;
+			g_windowed_h = ev.window.data2;
+		}
 		g_redraw = true;
 		note_window_size();
 		return false;

@@ -60,13 +60,14 @@ some of its loops need (next section).
   busy. Mailbox never holds images back (SDL gives it at least 3) and never
   tears, so it is used for vsync, paced to the refresh rate:
 
-  | Setting | Present mode | Pacing |
-  |---|---|---|
-  | `VSync=1` (default) | mailbox; FIFO if the window has no mailbox | at most one frame per display refresh |
-  | `VSync=0` | mailbox; else immediate | none (`FpsCap` only) |
-  | `PresentMode=vsync` | FIFO | refresh rate |
-  | `PresentMode=mailbox` | mailbox; else FIFO | as `VSync` says |
-  | `PresentMode=immediate` | immediate; else mailbox | as `VSync` says |
+  | Setting | Present mode |
+  |---|---|
+  | `PresentMode=auto` (default) | mailbox; FIFO if the window has no mailbox |
+  | `PresentMode=vsync` | FIFO |
+  | `PresentMode=mailbox` | mailbox; else FIFO |
+  | `PresentMode=immediate` | immediate (can tear); else mailbox |
+
+  Every mode is paced to at most one frame per display refresh.
 
   FIFO is always paced. Pacing uses the refresh rate of the window's current
   display (`SDL_EVENT_WINDOW_DISPLAY_CHANGED` updates it). With FIFO it
@@ -85,7 +86,7 @@ some of its loops need (next section).
   window's thread. `present()` from any other thread only leaves the frame
   pending for the main thread.
 - **SDL_Renderer fallback.** Its vsync blocks in `SDL_RenderPresent`, so it
-  runs with vsync off and is paced to the refresh rate when `VSync=1`.
+  runs with vsync off and is paced to the refresh rate.
 
 Stalls that remain:
 
@@ -117,8 +118,8 @@ blit counts towards the cost, so a pass takes the longer of its work and the
 cost, and small charges are carried until they add up to a millisecond.
 
 - The rate is fixed, not the display's refresh rate: at 240 Hz the 400 passes
-  would take 1.7 s again. `VSync`, `PresentMode` and `FpsCap` don't change
-  it, and `FpsCap` only drops presents, which doesn't slow the game.
+  would take 1.7 s again. `PresentMode` and the pacing of presents don't
+  change it.
 - The cost is charged whether or not the frame is shown (hidden window,
   offscreen driver), so tests run as play does.
 - Copies between surfaces (the game's software rendering), Bink's frames and
@@ -199,8 +200,13 @@ through `layout()`.
 
 ## Window
 
-- The default window is 85% of the desktop in desktop units. Scaled
-  desktops (Wayland, macOS) report their logical size plus a pixel density.
+- The window opens at the size it had when the game last closed, kept in
+  `[Window] Width` and `Height`: on exit the game rewrites the settings file
+  with the last size it had while neither fullscreen, maximized nor
+  minimized. Deterministic runs and runs that show nothing keep no size.
+  With no size kept, or one larger than the desktop, the window is 85% of
+  the desktop in desktop units. Scaled desktops (Wayland, macOS) report
+  their logical size plus a pixel density.
 - The window is created without a graphics API
   (`SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN`), and the
   presenter sets it up for its own: on macOS SDL would otherwise give it
@@ -217,7 +223,7 @@ through `layout()`.
 - **The resolution follows the window.** Resizing the window, changing the
   display scale or toggling fullscreen changes the game resolution by the
   same rule as at startup, unless both `GameWidth` and `GameHeight` are
-  set, `ForceKeepRes=0`, or the game has set a mode of its own (the intro's
+  set, `CIV3R_GAME_DISPLAY=1`, or the game has set a mode of its own (the intro's
   640x480). The game takes the new size at the main menu or on the main map
   with nothing open (`docs/ARCHITECTURE.md`, "The screen following the
   window"); until then, other screens keep the old size, scaled with bars
@@ -232,6 +238,12 @@ through `layout()`.
   never sees it. The game's cursor confinement (`platform::input::confine_cursor`,
   originally `ClipCursor`) grabs the mouse only while fullscreen. The runtime
   state is not written back to the ini.
+- **The game's own display mode.** The game's preferences (`conquests.ini`'s
+  `KeepRes`, `Video Mode` and `Refresh`) are answered with the remaster's
+  resolution, so the game never asks for a mode of its own. Tests of the
+  game's logic for them set `CIV3R_GAME_DISPLAY=1` (golden's `display=game`),
+  which lets those values through and stops the resolution from following
+  the window.
 - **Display mode changes** from the game (`platform::display::set_mode` /
   `restore_desktop_mode`, originally `ChangeDisplaySettings`, such as the
   640×480 intro and back) and new resolutions taken from the window recreate
@@ -268,21 +280,25 @@ through `layout()`.
 | Key | Default | Meaning |
 |---|---|---|
 | `[Display] Fullscreen` | 0 | borderless desktop fullscreen (Alt+Enter toggles) |
-| `WindowWidth`, `WindowHeight` | 0 | windowed size in desktop units; 0 = 85% of the desktop |
 | `HighDPI` | 1 | present at the display's full pixel density |
 | `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768, the width even; 0 = window pixels / `Scale`, following the window; both set: fixed |
 | `Scale` | 0 | UI scale; 0 = the desktop's |
 | `Filter` | pixelart | `pixelart`, `nearest`, `linear` |
 | `IntegerScale` | 0 | whole multiples only |
 | `KeepAspect` | 1 | letterbox instead of stretching |
-| `ForceKeepRes` | 1 | keep this resolution even if `conquests.ini` has `KeepRes=0` (`0` also stops the resolution from following the window) |
-| `[Presentation] VSync` | 1 | at most one frame per refresh, never torn |
-| `FpsCap` | 0 | presentation frame cap (0 = none) |
-| `Backend` | auto | `auto` (SDL_GPU, else SDL_Renderer), `gpu` (fail without SDL_GPU), `renderer` |
+| `[Presentation] Backend` | auto | `auto` (SDL_GPU, else SDL_Renderer), `gpu` (fail without SDL_GPU), `renderer` |
 | `GpuDriver` | (empty) | SDL_GPU driver: `vulkan`, `metal`, `direct3d12`; empty = SDL's choice, Metal on macOS |
 | `PresentMode` | auto | `auto`, `vsync` (FIFO), `mailbox`, `immediate` (see above) |
 | `FramesInFlight` | 3 | 1 to 3 |
 | `[Debug] UpdateRate` | 60 | full-window blits per second the game is charged for, 60 to 120 (see above) |
+| `[Window] Width`, `Height` | 0 | kept by the game: the windowed size when it last closed (see "Window") |
+
+The file is rewritten whole when the game keeps the window's size, and when
+it still has settings the remaster no longer has (`WindowWidth`,
+`WindowHeight` and `ForceKeepRes` in `[Display]`, `VSync` and `FpsCap` in
+`[Presentation]`, `[Audio] MasterVolume`), which are dropped; a
+`WindowWidth`/`WindowHeight` set there becomes the kept size. Comments
+added to the file are not kept.
 
 ## Debugging aids
 
@@ -311,7 +327,5 @@ through `layout()`.
 - Downscaling below about 0.5x aliases (bilinear, no mipmaps). That only
   happens in windows smaller than half the 1024x768 minimum game
   resolution.
-- `FpsCap` is an upper bound: a frame that is due waits for the game's next
-  `present()` call, so the effective rate can be below the cap.
 - The SDL_Renderer fallback keeps SDL's filters: its nearest is not
   tie-exact at 1.5x, and its pixel-art mode is SDL's own algorithm.

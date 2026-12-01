@@ -42,14 +42,14 @@ uint32_t* screen_without_waiting();
 bool shows_screen();
 // Marks part of the screen as changed; presentation happens later.
 void damage(int x, int y, int w, int h);
-// Presents if anything changed (respecting the fps cap and vsync pacing).
+// Presents if anything changed (at most once per display refresh).
 // Does not wait for vblank or for frames in flight: a frame that cannot go out
 // yet stays pending for a later call. Cheap when idle. Only the main thread presents; calls from
 // other threads leave the frame pending. `force` redraws the window even if
 // the screen did not change (resize, expose).
 void present(bool force = false);
-// The most frames a second present() shows (the refresh rate with vsync, or
-// FpsCap if lower); 0 when unpaced.
+// The most frames a second present() shows (the refresh rate); 0 when
+// unpaced (nothing is shown).
 double paced_rate();
 
 // Window events the display handles itself: Alt+Enter (fullscreen toggle),

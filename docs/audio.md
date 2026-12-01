@@ -23,7 +23,6 @@ original. The output path is new: miniaudio decodes, the mixer renders
 
 One hook lives outside these files: in deterministic mode the message pump
 (`platform/src/window/window_input.cpp`) calls `snd::advance_virtual_time()`.
-The mixer output is scaled by `[Audio] MasterVolume` (`config().master_volume`).
 
 ## Design
 
@@ -45,7 +44,7 @@ block:
 4. runs the post-mix cleanup (finished sounds leave the mix; the stop and
    unload notifications the original posted to its sound thread are handled
    here, at once);
-5. applies `MasterVolume`, clamps, and writes the dump if enabled.
+5. clamps, and writes the dump if enabled.
 
 Calls on a `Sound` come from the game's main thread. One recursive mutex
 (`Engine::mx`) guards all engine state. Files are read and decoded before a

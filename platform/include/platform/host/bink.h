@@ -78,7 +78,6 @@ private:
 	// Audio output
 	SDL_AudioStream* stream_ = nullptr;
 	int channels_ = 0, rate_ = 0;
-	float gain_ = 1.0f;
 	double device_latency_ = 0; // one device buffer, in seconds
 	std::vector<float> mix_;
 	std::FILE* dump_ = nullptr; // CIV3R_BINK_AUDIO_DUMP

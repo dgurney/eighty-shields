@@ -558,6 +558,9 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Overlays:** `CIV3R_OVERLAY=<dir>` redirects all game writes out of the
   install; `CIV3R_OVERLAY_HIDE=<folder>,...` hides install folders (e.g.
   `Conquests/Saves`) from the session.
+- **The game's own display mode (`CIV3R_GAME_DISPLAY=1`):** lets
+  `conquests.ini`'s `KeepRes`, `Video Mode` and `Refresh` reach the game's
+  startup logic instead of the remaster's answers (golden's `display=game`).
 - **Deterministic mode (`CIV3R_DETERMINISTIC=1`):** virtual clock, main-thread
   timers, deterministic network step barriers (`CIV3R_NET_PORT`,
   `CIV3R_NET_LAN`, `CIV3R_NET_TIMEOUT_MS`, `CIV3R_NET_BUILD_KEY`), and

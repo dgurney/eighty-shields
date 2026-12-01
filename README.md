@@ -137,13 +137,12 @@ run, next to the executable (or in the package's data folder). Key settings:
 | Setting | Meaning |
 |---|---|
 | `[Display] Fullscreen` | Borderless desktop fullscreen (`Alt+Enter` toggles) |
-| `WindowWidth`, `WindowHeight` | Window size in desktop units (`0` = fit desktop) |
 | `GameWidth`, `GameHeight` | Render resolution, ≥ 1024×768 with even width (`0` = follow window ÷ `Scale`) |
 | `Scale` | UI scale for HiDPI (`0` = desktop scale factor) |
 | `Filter` | `pixelart` (default, sharp at any scale), `nearest`, `linear` |
-| `ForceKeepRes` | Keep this resolution even when `conquests.ini` requests 1024×768 |
-| `[Presentation] VSync`, `FpsCap` | Presentation pacing; neither stalls the game thread |
-| `[Audio] MasterVolume` | Volume of sounds, music, and movies (`1.0` = original, `0` = mute) |
+
+The game also keeps the window's size there (`[Window]`), rewriting the file
+when it closes.
 
 ## Documentation
 

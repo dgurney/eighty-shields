@@ -3,7 +3,6 @@
 #include "platform/log.h"
 #include "platform/host/bink.h"
 
-#include "platform/host/config.h"
 #include "audio/playback_stream.h"
 
 #include <SDL3/SDL.h>
@@ -169,7 +168,6 @@ Movie::~Movie() {
 void Movie::open_audio_output() {
 	channels_ = adec_->ch_layout.nb_channels;
 	rate_ = adec_->sample_rate;
-	gain_ = config().master_volume;
 	if (channels_ <= 0 || rate_ <= 0) return;
 
 	if (const char* path = std::getenv("CIV3R_BINK_AUDIO_DUMP"); path && *path) {
@@ -272,11 +270,11 @@ void Movie::queue_audio(const AVFrame* f) {
 	if (av_sample_fmt_is_planar(static_cast<AVSampleFormat>(f->format))) {
 		for (int c = 0; c < ch; ++c) {
 			const float* src = reinterpret_cast<const float*>(f->extended_data[c]);
-			for (int i = 0; i < n; ++i) mix_[static_cast<size_t>(i) * ch + c] = src[i] * gain_;
+			for (int i = 0; i < n; ++i) mix_[static_cast<size_t>(i) * ch + c] = src[i];
 		}
 	} else {
 		const float* src = reinterpret_cast<const float*>(f->extended_data[0]);
-		for (size_t i = 0; i < mix_.size(); ++i) mix_[i] = src[i] * gain_;
+		std::copy(src, src + mix_.size(), mix_.begin());
 	}
 	if (stream_) {
 		const int bytes = static_cast<int>(mix_.size() * sizeof(float));

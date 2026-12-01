@@ -444,7 +444,7 @@ void performance_section() {
 	if (begin_facts("perf")) {
 		const double rate = display::paced_rate();
 		if (rate <= 0) row("Frame limit", "none");
-		else row("Frame limit", "%.0f/s (%s)", rate, cfg.fps_cap > 0 && std::lround(rate) == cfg.fps_cap ? "FpsCap" : "vsync");
+		else row("Frame limit", "%.0f/s (the refresh rate)", rate);
 		row("Slowest frame", "%.1f ms in the last %.0f s%s", worst, span_ms / 1000,
 		    hitches ? (", " + std::to_string(hitches) + " over 50 ms").c_str() : "");
 		help_marker("The longest time between two frames shown. With the overlay open the window is redrawn at "

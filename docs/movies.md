@@ -79,11 +79,10 @@ the original `BinkBuffer`.
 
 - **Audio output.** Decoded float32 audio goes to SDL's default playback
   device (`SDL_OpenAudioDeviceStream`) at the movie's sample rate and channel
-  count, scaled by `[Audio] MasterVolume` from `civ3remaster.ini`. The game's
-  in-game volume sliders do not affect movies, as in the original. If no
-  audio driver or device is available, or the device does not open within 2
-  seconds (`docs/audio.md`, "Output"), the movie plays silently on the wall
-  clock.
+  count. The game's in-game volume sliders do not affect movies, as in the
+  original. If no audio driver or device is available, or the device does
+  not open within 2 seconds (`docs/audio.md`, "Output"), the movie plays
+  silently on the wall clock.
 - **Clock.** Frame `k` (0-based from the first decoded frame) is due at
   `k * fps_den / fps_num` seconds. The clock tracks audio playback:
   - SDL's stream get-callback (`on_pull`) records how many bytes the device
@@ -103,7 +102,6 @@ the original `BinkBuffer`.
 
 ## Settings and debugging aids
 
-- `[Audio] MasterVolume` in `civ3remaster.ini` scales movie audio.
 - `[Debug] SkipIntro=1` causes `platform::movie::open` to return `nullptr`
   for `CivComplete.bik`, skipping the intro.
 - `CIV3R_DETERMINISTIC=1` skips all movies, since movie pacing tracks the
@@ -111,9 +109,9 @@ the original `BinkBuffer`.
 - `CIV3R_BINK_REPLACE=<file>` opens the specified file (host path starting
   with `/`, or game-relative path) instead of any movie requested by the
   game.
-- `CIV3R_BINK_AUDIO_DUMP=<file.wav>` writes the queued movie audio (after
-  `MasterVolume`) as 16-bit PCM WAV, updating the RIFF header on every write
-  so the file stays valid if the game exits mid-movie.
+- `CIV3R_BINK_AUDIO_DUMP=<file.wav>` writes the queued movie audio as
+  16-bit PCM WAV, updating the RIFF header on every write so the file stays
+  valid if the game exits mid-movie.
 
 ## Known gaps
 

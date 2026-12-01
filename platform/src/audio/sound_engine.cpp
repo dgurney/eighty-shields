@@ -15,7 +15,6 @@
 #include "core/profile.h"
 
 #include "platform/clock.h"
-#include "platform/host/config.h"
 #include "platform/vfs.h"
 
 #include <SDL3/SDL.h>
@@ -1040,8 +1039,7 @@ void Engine::render(float* out, uint32_t frames) {
 			}
 		}
 	}
-	const float master = config().master_volume;
-	for (uint32_t i = 0; i < 2 * frames; ++i) out[i] = std::clamp(out[i] * master, -1.0f, 1.0f);
+	for (uint32_t i = 0; i < 2 * frames; ++i) out[i] = std::clamp(out[i], -1.0f, 1.0f);
 	g_out.dump.write(out, frames, out_rate);
 }
 
