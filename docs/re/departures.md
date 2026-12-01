@@ -67,7 +67,7 @@ Anything that differs from the original and is not listed here is a bug.
 | [A map message's wait in a masked drain](#a-map-messages-wait-in-a-masked-drain-273) | A map message that waits, shown while a drain of the queue mutes the timers: a city traded in the diplomacy screen whose citizens stop resisting | Its first second ended as its tick would | Whether the game goes on at all |
 | [Window messages nothing sends](#window-messages-nothing-sends) | Never: the host sends the game's window none of these messages | Their handlers left out | Nothing |
 | [The AMB sound's name past its frame](#the-amb-sounds-name-past-its-frame) | An AMB path of 0x100 characters or more | The whole path | The original's frame past its copy |
-| [An AMB missing a MIDI track header](#an-amb-missing-a-midi-track-header) | An AMB's MIDI header declares more tracks than the file contains | The tracks already read, or a load error | Allocation and playback from an unset track length |
+| [An AMB missing a MIDI track header](#an-amb-missing-a-midi-track-header) | An AMB's MIDI header declares more tracks than the file contains | The tracks already read, or a load error | Allocation from leftover or unset length bytes and playback from unread data |
 | [jgl.dll's font path past its frame](#jgldlls-font-path-past-its-frame) | A current folder of about 0xfa characters or more | The whole path | The original's frame past its copy |
 | [A network save's path past its frame](#a-network-saves-path-past-its-frame) | A current folder and a saved game's name over 0x103 characters together | Room for the whole path | The original's frame past its copy |
 | [The search path's strings past their last](#the-search-paths-strings-past-their-last) | A search string of the four that runs past the base folder's end | The strings up to their end, and no file found | Memory at 0x00ccc8f0 that nothing reads |
@@ -1243,8 +1243,9 @@ zero for the two address bytes, as it does for an entry with no text.
 - **Where:** `sound.dll`'s MIDI reader at 0x1001e110, reached from the AMB
   loader at 0x10004200.
 - **When:** the MIDI header declares more tracks than the AMB file contains.
-- **Original:** ignores the byte count from `mmioRead` and uses the track
-  header's unset length bytes to allocate and read the track.
+- **Original:** ignores the byte count from `mmioRead`. Leftover or unset
+  track length bytes decide the allocation size, and the sequencer may use
+  bytes the file did not supply.
 - **Rewrite:** keeps tracks with readable headers and returns 0x12 if the
   first declared track's header is incomplete.
 - **Differs:** which tracks play and whether the file loads.
