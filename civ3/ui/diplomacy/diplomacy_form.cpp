@@ -1130,7 +1130,7 @@ void civ3::DiplomacyForm::do_diplomacy(int32_t message, int32_t arg, int32_t civ
 	civ3::ui::window_refresh(static_cast<civ3::Form*>(&civ3::the_main_gui()));
 	self->is_open = 1;
 	civ3::ui::close_popups(false);
-	self->run_polled(0, &ui::diplomacy_form_idle, nullptr);
+	self->run(0, &ui::diplomacy_form_idle, nullptr);
 }
 
 void civ3::DiplomacyForm::print_ai_message(int32_t message, int32_t arg) {

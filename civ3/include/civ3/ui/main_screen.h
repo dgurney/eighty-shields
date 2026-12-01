@@ -142,34 +142,6 @@ struct MapRedrawList {
 };
 // Original MapRedrawList.first = 4.
 
-// The main screen, as far as its hand-written methods read it. Its offsets
-// past 0x4e00 are C3X's guides where its names are [guess].
-// image also names the global menu's page state independently.
-struct RightClickScroll {
-	int32_t top;
-	int32_t direction;
-	uint8_t split;
-	uint8_t padding[3];
-	int32_t last;
-	int32_t first;
-	int32_t page;
-	uint8_t arrow_shown;
-	CIV3_FIELDS(top, direction, split, last, first, page, arrow_shown)
-
-	void reset() {
-		top = 0;
-		direction = 1;
-		split = 0;
-		last = 0;
-		first = 0;
-		page = 0;
-		arrow_shown = 1;
-	}
-};
-static_assert(offsetof(RightClickScroll, last) == 0xc);
-static_assert(offsetof(RightClickScroll, arrow_shown) == 0x18);
-static_assert(sizeof(RightClickScroll) == 0x1c);
-
 // A unit command's button on the main screen's interface (C3X's
 // Command_Button), 0x6dc bytes: a button, the command it issues and the
 // index of its text among the interface's command texts.
@@ -344,7 +316,7 @@ struct MainGui : Form {
 	            player_list_divider, images, timer, second_timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.
-	uint32_t& refresh_flags() { return *reinterpret_cast<uint32_t*>(&navigator.laid_out); }
+	uint32_t& refresh_flags() { return navigator.laid_out; }
 	static constexpr uint32_t sprite_size = sizeof(Sprite);
 	Sprite* image(uint32_t k) { return &images[static_cast<int32_t>(k)]; }
 	// The command buttons' pictures: three rows (normal, under the mouse,
@@ -1102,7 +1074,7 @@ void screen_shake();
 // 4-byte places): n copies of *value before `position`, the list grown to
 // its size plus the larger of its size and n where it has no room, the old
 // places' destructor (-1 words) run before their block is deleted.
-void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, uint32_t* value);
+void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, const Point16* value);
 
 void input_pause();
 // The input timer's callback, whose word it ignores; what it returns

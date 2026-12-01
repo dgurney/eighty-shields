@@ -42,12 +42,12 @@ civ3::ScrollBar* civ3::Control::parent_slot_20() {
 	return parent->make_scroll_bar();
 }
 
-uint32_t civ3::Control::parent_slot_24(uint32_t value) {
+civ3::Window* civ3::Control::parent_slot_24(Window* bar) {
 	Form* form = this;
 	Window* window = ui::box_of(form)->window();
 	Window* parent = static_cast<Window*>(window->parent);
-	if (!(window->flags & ListBox::flag_40) || !parent) return value;
-	return parent->translate_control_value(value);
+	if (!(window->flags & ListBox::flag_40) || !parent) return bar;
+	return parent->release_scroll_bar(bar);
 }
 
 namespace civ3::ui {
@@ -152,8 +152,8 @@ ScrollBar* list_box_slot_18(Form* form) {
 	return static_cast<civ3::Control*>(form)->parent_slot_20();
 }
 
-uint32_t list_box_slot_1c(Form* form, uint32_t value) {
-	return static_cast<civ3::Control*>(form)->parent_slot_24(value);
+Window* list_box_slot_1c(Form* form, Window* bar) {
+	return static_cast<civ3::Control*>(form)->parent_slot_24(bar);
 }
 
 uint32_t list_box_slot_58(Form* form) {

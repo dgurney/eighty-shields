@@ -1141,7 +1141,7 @@ struct Click {
 		self->leave(1);
 		self->is_open = 1;
 		the_advisors().open_advisor(3);
-		the_diplomacy_form().run_form(2u, 0u);
+		the_diplomacy_form().run_form(2u, nullptr);
 		civ3::ui::window_open(&the_diplomacy_form(), 0);
 		civ3::ui::window_open(static_cast<civ3::Window*>(self), 0);
 	}
@@ -1288,9 +1288,9 @@ void civ3::DiplomacyForm::left_click(int32_t x, int32_t y) {
 	self->paint();
 }
 
-uint32_t civ3::DiplomacyForm::run_form(uint32_t flags, uint32_t a) {
+uint32_t civ3::DiplomacyForm::run_form(uint32_t flags, Window* other) {
 	DiplomacyForm* self = this;
-	return static_cast<uint32_t>(static_cast<::civ3::Window*>(self)->run(flags, 0, a));
+	return static_cast<uint32_t>(static_cast<::civ3::Window*>(self)->run(flags, nullptr, other));
 }
 
 bool civ3::DiplomacyForm::other_is_person() {

@@ -98,7 +98,7 @@
 
 // Surface: surface_vtable, 0x006711d0
 civ3::Vtable civ3::Surface::surface_class() const { return CIV3_VTABLE(surface_vtable); }
-civ3::Window* civ3::Surface::delegate_window() { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::engine::engine_method_zero())); }
+civ3::Window* civ3::Surface::delegate_window() { return nullptr; }
 uint32_t civ3::Surface::make(int32_t a0, int32_t a1, int32_t a2, uint32_t a3) { return slot_init(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), static_cast<uint32_t>(a2), a3); }
 
 // Form: form_vtable, 0x00671218, form_surface_vtable, 0x00671200
@@ -106,7 +106,7 @@ civ3::Vtable civ3::Form::class_vtable() const { return CIV3_VTABLE(form_vtable);
 civ3::Vtable civ3::Form::surface_class() const { return CIV3_VTABLE(form_surface_vtable); }
 uint32_t civ3::Form::follow_number_link(uint32_t a0, int32_t a1) { return civ3::game::method_one_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); }
 uint32_t civ3::Form::follow_name_link(uint32_t a0, const char* a1) { return civ3::game::method_one_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word(a1)); }
-uint32_t civ3::Form::has_drawing_surface() { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(civ3::game::method_this(static_cast<void*>(this)))); }
+bool civ3::Form::has_drawing_surface() { return true; }
 void civ3::Form::draw_frame_surfaces(int32_t a0) { draw_frame_parts(a0); }
 uint32_t civ3::Form::present() { return civ3::game::form_slot_present(this); }
 uint32_t civ3::Form::refresh() { civ3::ui::window_refresh(this); return 0; }

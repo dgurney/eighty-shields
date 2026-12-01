@@ -211,8 +211,8 @@ civ3::TaggedListBox* civ3::CityList::part_delete(uint32_t flags) {
 // The lists' form slots that are the list box's, by their offsets in the
 // form's vtable.
 civ3::ScrollBar* civ3::ui::tagged_list_box_slot_18(Form* base) { return static_cast<civ3::Control*>(box_this(base))->parent_slot_20(); }
-uint32_t civ3::ui::tagged_list_box_slot_1c(Form* base, uint32_t attach) {
-	return static_cast<civ3::Control*>(box_this(base))->parent_slot_24(attach);
+civ3::Window* civ3::ui::tagged_list_box_slot_1c(Form* base, Window* bar) {
+	return static_cast<civ3::Control*>(box_this(base))->parent_slot_24(bar);
 }
 uint32_t civ3::ui::tagged_list_box_slot_58(Form* base) { return civ3::ui::list_box_paint(box_this(base)); }
 uint32_t civ3::ui::tagged_list_box_slot_64(Form* base, int32_t delta, uint32_t keys, uint32_t position) {

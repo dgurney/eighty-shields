@@ -36,7 +36,7 @@ void civ3::MainScreen::retire() {
 	ZeroFilled<civ3::GamePopup> popup_storage;
 	civ3::GamePopup* popup = popup_storage.get();
 	// The game popup's own slot, called explicitly.
-	popup->civ3::GamePopup::set_script_text(civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
+	popup->civ3::GamePopup::set_script_text(civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, nullptr, 0u, nullptr);
 	if (popup->show(0, 0) != 0) victory::retire();
 }
 

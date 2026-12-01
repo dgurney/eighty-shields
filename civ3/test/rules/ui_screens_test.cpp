@@ -644,7 +644,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	// script entry EDITORUNIT), whose #BUTTON lines (0x0061119f) give it
 	// three buttons of its own.
 	const ScratchString key("EDITORUNIT");
-	popup->set_script_text(script_path().ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
+	popup->set_script_text(script_path().ptr(), key.ptr(), -1, nullptr, Popup::cancel, nullptr);
 	const ScratchString choice("Warrior");
 	popup->choices()->add_choice(choice.ptr(), 0);
 	// The player cancels it.
@@ -664,7 +664,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	// Any later popup resets this one first, deleting its buttons through
 	// their windows' slot 0 (0x0061012d).
 	const ScratchString next("EDITORBLDG");
-	popup->set_script_text(script_path().ptr(), next.ptr(), -1, 0u, Popup::cancel, 0u);
+	popup->set_script_text(script_path().ptr(), next.ptr(), -1, nullptr, Popup::cancel, nullptr);
 	h.check("button_delete", "0x00416060", "script_buttons_deleted_by_next_popup",
 	        Record().add("result", result).add("made", made).add("popup_shown", popup_shown).add("after_reset", buttons())
 	        .add("labels", popup->script_button_labels.count));

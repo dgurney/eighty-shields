@@ -412,16 +412,14 @@ int32_t civ3::Unit::army_bonus(bool defending) {
 }
 
 // Network battle opponent reference (0x005b2820, 0x005b2800).
-int32_t civ3::UnitBattle::set_opponent(Unit* other) {
-	UnitBattle* battle = this;
+int32_t civ3::Unit::set_opponent(Unit* other) {
 	const int32_t id = other ? other->id : 0;
-	battle->opponent = other ? id : -1;
+	opponent = other ? id : -1;
 	return id;
 }
 
-Unit* civ3::UnitBattle::get_opponent() {
-	UnitBattle* battle = this;
-	return find_unit(&the_unit_list(), battle->opponent);
+Unit* civ3::Unit::get_opponent() {
+	return find_unit(&the_unit_list(), opponent);
 }
 
 int32_t civ3::biq::UnitType::max_move_points(int32_t owner) {

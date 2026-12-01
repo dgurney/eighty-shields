@@ -56,7 +56,7 @@ jgl::Surface::Surface(EngineSurface* holder) {
 	using namespace surface;
 	Surface* self = this;
 	self->unknown_08 = 0;
-	self->rgb565 = 0;
+	self->pixel_format.rgb565 = 0;
 	self->width = 0;
 	self->height = 0;
 	self->pitch = 0;
@@ -117,23 +117,23 @@ jgl::Surface* jgl::Surface::scalar_deleting_destructor(uint32_t flags) {
 uint32_t jgl::Surface::do_create(int32_t width, int32_t height, int32_t bits, uint32_t) {
 	Surface* self = this;
 	if (width < 0 || height < 0) return surface::bad_argument;
-	if (width == self->width && height == self->height && (self->bits == bits || bits == 0)) return 0;
+	if (width == self->width && height == self->height && (self->pixel_format.bits == bits || bits == 0)) return 0;
 	self->destroy();
 	if (bits == 0) {
 		const int32_t display = graphsy_object()->screen_bits();
-		self->bits = display != 0 ? display : 8;
+		self->pixel_format.bits = display != 0 ? display : 8;
 	} else {
-		self->bits = bits;
+		self->pixel_format.bits = bits;
 	}
 	// The original makes a memory DC, then a DIB section of the BITMAPINFO
 	// selected into it.
 	BitmapInfoHeader* info = &self->info;
 	info->height = -height;
-	info->bit_count = static_cast<uint16_t>(self->bits);
+	info->bit_count = static_cast<uint16_t>(self->pixel_format.bits);
 	info->width = width;
 	info->colours_used = 0;
 	const platform::surface::Created made =
-		platform::surface::create(width, height, static_cast<uint32_t>(self->bits), (*self).colours);
+		platform::surface::create(width, height, static_cast<uint32_t>(self->pixel_format.bits), (*self).colours);
 	self->dc = made.surface;
 	self->pixels = civ3::pointer_from_host<uint8_t>(made.pixels);
 	if (!made.surface) {
@@ -145,7 +145,7 @@ uint32_t jgl::Surface::do_create(int32_t width, int32_t height, int32_t bits, ui
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,
 	// whose rows the original rounds otherwise.
 	const uint32_t w = static_cast<uint32_t>(width);
-	switch (self->bits) {
+	switch (self->pixel_format.bits) {
 	case 8: self->pitch = static_cast<int32_t>((w + 3) & ~3u); break;
 	case 16: self->pitch = static_cast<int32_t>((w + 1) & ~1u); break;
 	case 24: self->pitch = static_cast<int32_t>(w + (w & 1)); break;
@@ -155,7 +155,7 @@ uint32_t jgl::Surface::do_create(int32_t width, int32_t height, int32_t bits, ui
 	self->width = width;
 	self->height = height;
 	// RGB555, whatever the bits.
-	self->rgb565 = 0;
+	self->pixel_format.rgb565 = 0;
 	self->red_shift = 10;
 	self->green_shift = 5;
 	self->blue_shift = 0;

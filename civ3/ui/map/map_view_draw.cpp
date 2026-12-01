@@ -492,7 +492,7 @@ constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
 bool civ3::MapView::draw(Surface* target, UiRect* box, uint32_t flags) {
 	MapView* self = this;
-	const bool laid_out = (static_cast<uint8_t>(self->laid_out) & 1) != 0;
+	const bool laid_out = (self->laid_out & 1u) != 0;
 	int32_t dx = 0, dy = 0;
 	if (self->aspect > 1) dy = (self->box_height - self->height) / 2;
 	else if (self->aspect < 1) dx = (self->box_width - self->width) / 2;
@@ -505,9 +505,8 @@ bool civ3::MapView::draw(Surface* target, UiRect* box, uint32_t flags) {
 		// The main screen's list of tiles to redraw (MainScreen's
 		// map_list, a vector of places), its last read anew for each tile, as
 		// the original's loop reads it.
-		biq::IntVector* list = reinterpret_cast<biq::IntVector*>(&the_main_screen().map_list);
-		for (int32_t* at = list->first; at != list->last; at = (at + 1)) {
-			Point16* place(reinterpret_cast<Point16*>(at));
+		MapRedrawList* list = &the_main_screen().map_list;
+		for (Point16* place = list->first; place != list->last; ++place) {
 			MapViewTile* t = ui::record(self, place->x, place->y);
 			if (t->dirty) ui::present(self, t);
 		}

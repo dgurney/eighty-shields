@@ -142,12 +142,12 @@ void civ3::Popup::drop_picture(Sprite* picture) {
 
 int32_t civ3::Popup::set_text_key(const char* script, const char* key, int32_t a, const char* b, uint32_t flags) {
 	Popup* self = this;
-	return self->read_script(script, key, a, b, flags, static_cast<Window*>(nullptr));
+	return self->set_script_text(script, key, a, b, flags, nullptr);
 }
 
 int32_t civ3::Popup::form_set_text(const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6) {
 	Popup* self = this;
-	return self->read_script(script, key, a, b, flags, c6);
+	return self->set_script_text(script, key, a, b, flags, c6);
 }
 
 int32_t civ3::Popup::add_text(const char* text, bool first) {
@@ -290,7 +290,7 @@ civ3::Popup::Popup() {
 	}
 }
 
-int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
+int32_t civ3::Popup::show(int32_t no_run, uint32_t (*poll)()) {
 	Popup* self = this;
 	const platform::host::autotest::WaitSite wait_site(0x00611530u /* popup_show */);
 	if (!self->can_show()) return -1;
@@ -526,13 +526,13 @@ int32_t civ3::Popup::show(int32_t no_run, int32_t a) {
 		// From `this`, which cannot be null: GCC's sanitizer build takes the
 		// null test of converting `self` for a value that may be unset.
 		Window* const runner = self->owner ? self->owner : static_cast<Window*>(this);
-		ran = static_cast<int32_t>(runner->run(run_flag, static_cast<uint32_t>(a), 0));
+		ran = static_cast<int32_t>(runner->run(run_flag, poll, nullptr));
 		popup_running() = running;
 		ui::popup_last_place()[0] = window->left;
 		ui::popup_last_place()[1] = window->top;
 	}
 	if ((self->flags & Popup::not_now) && engine::window_system().modal_window && !popup_running())
-		static_cast<::civ3::Window*>(self)->run(run_flag | 2, static_cast<uint32_t>(a), 0);
+		static_cast<::civ3::Window*>(self)->run(run_flag | 2, poll, nullptr);
 	if (!(self->flags & (Popup::hidden | Popup::not_now | Popup::stays_open)) && own_frame) {
 		const uint32_t d = ui::popup_depth() - 1;
 		ui::popup_depth() = d;

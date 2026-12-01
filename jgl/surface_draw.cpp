@@ -106,7 +106,7 @@ uint8_t* jgl::Surface::pixel(int32_t x, int32_t y) {
 	uint8_t* const pixels = s->lock_pixels();
 	if (!pixels) return nullptr;
 	const uint32_t at = static_cast<uint32_t>(s->pitch) * static_cast<uint32_t>(y) + static_cast<uint32_t>(x);
-	switch (s->bits) {
+	switch (s->pixel_format.bits) {
 	case 8: return pixels + static_cast<int32_t>(at);
 	case 16: return pixels + static_cast<int32_t>(2 * at);
 	case 24: return pixels + static_cast<int32_t>(3 * at);
@@ -203,7 +203,7 @@ int32_t jgl::Surface::do_pitch() {
 
 jgl::SurfaceFormat* jgl::Surface::do_format() {
 	Surface* s = this;
-	return reinterpret_cast<SurfaceFormat*>(&s->bits);
+	return &s->pixel_format;
 }
 
 jgl::Palette* jgl::Surface::do_palette() {
@@ -899,7 +899,7 @@ namespace {
 template <class Blit> uint32_t through_sprite(Surface* s, Blit blit) {
 	civ3::ZeroFilled<Sprite> sprite_storage(nullptr);
 	Sprite* sprite = sprite_storage.get();
-	sprite->bits = s->bits;
+	sprite->bits = s->pixel_format.bits;
 	sprite->pixels = s->lock_pixels();
 	sprite->flags = 0;
 	sprite->pitch = s->pitch;

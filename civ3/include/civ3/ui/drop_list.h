@@ -54,7 +54,7 @@ DropList* drop_list_delete(Form* form, uint32_t flags);
 DropList* drop_list_surface_delete(Surface* surface, uint32_t flags);
 DropList* drop_list_part_delete(ListBoxBase* part, uint32_t flags);
 ScrollBar* drop_list_slot_18(Form* form);
-uint32_t drop_list_slot_1c(Form* form, uint32_t value);
+Window* drop_list_slot_1c(Form* form, Window* bar);
 uint32_t drop_list_slot_58(Form* form);
 void drop_list_slot_64(Form* form, int32_t delta, int32_t x, int32_t y);
 uint32_t drop_list_slot_6c(Form* form, int32_t x, int32_t y);

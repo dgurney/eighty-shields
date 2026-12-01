@@ -315,7 +315,7 @@ struct DiplomacyForm : Form {
 	void left_click(int32_t x, int32_t y);
 	// The screen's window run (0x0050d810): its slot 0x110 with `flags`, 0
 	// and `a`; its result.
-	uint32_t run_form(uint32_t flags, uint32_t a);
+	uint32_t run_form(uint32_t flags, Window* other);
 	// Whether the other party is played by a person (0x0051cad0).
 	bool other_is_person();
 

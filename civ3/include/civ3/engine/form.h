@@ -76,10 +76,10 @@ struct Window : WindowHooks {
 	virtual uint32_t follow_name_link(uint32_t, const char*);
 	virtual uint32_t release_key(uint32_t);
 	virtual uint32_t press_key(uint32_t);
-	// The file window creates its bar (0x004a0940); the base answers zero.
+	// The file window creates its bar (0x004a0940); the base answers null.
 	virtual ScrollBar* make_scroll_bar();
-	// The base returns its argument (0x004115f0), the file window zero.
-	virtual uint32_t translate_control_value(uint32_t);
+	// The base returns its argument (0x004115f0), the file window null.
+	virtual Window* release_scroll_bar(Window*);
 	// A parent may paint a child's background (check_box_paint).
 	virtual uint32_t draw_control_background(Window*);
 	virtual uint32_t draw_control_row(Window*, int32_t, uint32_t, UiRect*);
@@ -97,7 +97,7 @@ struct Window : WindowHooks {
 	virtual void list_row_chosen(int32_t);
 	virtual void adjust_resize(int32_t*, int32_t*, uint32_t*);
 	virtual void resized(uint32_t, uint32_t);
-	virtual uint32_t has_drawing_surface();
+	virtual bool has_drawing_surface();
 	virtual void draw_frame();
 	virtual void draw_frame_surfaces(int32_t);
 	virtual void present_frame_part(Surface*, int32_t);
@@ -116,9 +116,8 @@ struct Window : WindowHooks {
 	virtual void released();
 	virtual void reset();
 	virtual uint32_t resize(int32_t, int32_t, uint32_t, uint32_t);
-	virtual int32_t run(uint32_t, uint32_t, uint32_t);
-	// Modal loop overload taking (flags, poll_callback, companion_window).
-	virtual int32_t run_polled(uint32_t, uint32_t (*)(), Window*);
+	// Modal loop taking (flags, poll_callback, companion_window).
+	virtual int32_t run(uint32_t, uint32_t (*)(), Window*);
 	virtual void set_focus(uint32_t);
 	// The size conversions at 0x00606430 and 0x00606500 use this extent.
 	virtual uint32_t frame_extent();
@@ -336,7 +335,7 @@ struct Form : Window, Surface {
 	void delete_instance(uint32_t) override;
 	uint32_t follow_number_link(uint32_t, int32_t) override;
 	uint32_t follow_name_link(uint32_t, const char*) override;
-	uint32_t has_drawing_surface() override;
+	bool has_drawing_surface() override;
 	void draw_frame() override;
 	void draw_frame_surfaces(int32_t) override;
 	void paint_surface(UiRect*) override;

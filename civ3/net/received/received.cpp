@@ -113,7 +113,7 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::battle: net::hand<&MpObject::receive_battle, net::BattleMessage>(self, m); return;
 	case net::MessageKind::unit_moved: {
 		Unit* u = civ3::find_unit(reinterpret_cast<net::UnitMovedMessage*>(m)->unit);
-		if (!u || u->battle()->get_opponent() != 0) return;
+		if (!u || u->get_opponent() != nullptr) return;
 		u->start_turn();
 		u->take_turn();
 		if (u->damage > 0 && mp_setup::the_mp_setup().game_type == 2 && !u->group_move)

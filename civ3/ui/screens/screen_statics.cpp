@@ -488,12 +488,12 @@ uint32_t civ3::ui::scenario_list_biq_initialize() {
 civ3::Word civ3::ui::scenario_list_biq_destroy() { return destroy_guarded_list(scenario_lists_destroyed(), 0x02, &civ3::scenario_biq_files()); }
 civ3::ui::RightClickMenu::RightClickMenu() {
 	RightClickMenu* self = this;
-	self->first_visible = 0;
-	self->last = 0;
-	self->first = 0;
-	self->page_size = 0;
-	self->split = 0;
-	self->direction = 1;
+	self->scroll.top = 0;
+	self->scroll.last = 0;
+	self->scroll.first = 0;
+	self->scroll.page = 0;
+	self->scroll.split = 0;
+	self->scroll.direction = 1;
 }
 uint32_t civ3::ui::right_click_menu_initialize() {
 	return construct_static<&civ3::ui::right_click_menu_destroy>(civ3::the_right_click_menu());

@@ -907,7 +907,7 @@ int32_t game_start(uint8_t quick) {
 		const auto message = [&](int32_t r) {
 			const char* const texts[] = {::source_literals::str_mp_got_kicked.ptr(), ::source_literals::str_mp_game_cancelled.ptr(), ::source_literals::str_mp_game_full.ptr(),
 			                          ::source_literals::str_mp_bad_version.ptr()};
-			form->set_script_text(civ3::script_path().ptr(), texts[r - 2], -1, 0, 0u, 0u);
+			form->set_script_text(civ3::script_path().ptr(), texts[r - 2], -1, nullptr, 0u, nullptr);
 			form->show(0, 0);
 		};
 		// Whether the menu shows again (the choice came back to it), or ends
@@ -994,7 +994,7 @@ int32_t game_start(uint8_t quick) {
 			if (!::civ3::mp_join_pending()) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).
-				form->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_choose_gametype.ptr(), -1, 0, 0x40u, 0u);
+				form->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_choose_gametype.ptr(), -1, nullptr, 0x40u, nullptr);
 				const auto r = form->show(0, 0);
 				if (r < 0 || r > 3) {
 					if (civ3::quit_game()) return static_cast<int32_t>(civ3::quit_game());

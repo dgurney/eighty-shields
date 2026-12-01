@@ -735,7 +735,7 @@ void city_form_production_choose(int32_t id);
 LuxuryList* luxury_list_construct(LuxuryList* v);
 uint32_t luxury_list_reset(LuxuryList* v, uint32_t count);
 
-uint32_t tagged_list_box_slot_1c(Form* base, uint32_t attach);
+Window* tagged_list_box_slot_1c(Form* base, Window* bar);
 uint32_t tagged_list_box_slot_64(Form* base, int32_t delta, uint32_t keys, uint32_t position);
 uint32_t tagged_list_box_slot_6c(Form* base, uint32_t x, uint32_t y);
 uint32_t tagged_list_box_slot_70(Form* base, uint32_t x, uint32_t y);

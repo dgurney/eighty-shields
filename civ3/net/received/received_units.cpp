@@ -46,7 +46,7 @@ void send_moved(MpObject* self, Unit* u) { self->MpObject::send_unit_moved(u, 0)
 // Whether a battle of the network game holds the unit: its opponent one the
 // unit list holds (unit_opponent).
 bool in_battle(Unit* u) {
-	return u->battle()->get_opponent() != 0;
+	return u->get_opponent() != nullptr;
 }
 
 // The hit points the unit has left, its type's and experience's less its

@@ -419,7 +419,7 @@ CIV3_SHARED(mp_popup, interface_state, mp_popup, Popup*);
 CIV3_SHARED(popup_running, interface_state, popup_running, Popup*);
 CIV3_SHARED(the_audio_preferences, interface_state, preferences_screen, AudioPreferences);
 CIV3_SHARED(the_right_click_menu, interface_state, right_click_menu, ui::RightClickMenu);
-CIV3_GLOBAL_PART(right_click_scroll, right_click_menu_scroll, RightClickScroll, &(civ3::the_right_click_menu().first_visible));
+CIV3_GLOBAL_PART(right_click_scroll, right_click_menu_scroll, RightClickScroll, &(civ3::the_right_click_menu().scroll));
 CIV3_SHARED(scenario_pane_middle, interface_state, scenario_pane_middle, Surface);
 CIV3_SHARED(spaceship_colors, interface_state, spaceship_colors, int32_t[2][3]);
 CIV3_SHARED(the_spaceship_screen, interface_state, spaceship_screen, ui::Spaceship);

@@ -22,8 +22,6 @@ uint32_t method_one();
 uint32_t method_one_second();
 uint32_t method_one_2(Word unused_arg_0, Word unused_arg_1);
 uint32_t form_poll_network();
-uint32_t method_first_argument(uint32_t argument);
-void* method_this(void* self);
 Form* method_this_from_surface(Surface* self);
 int8_t* method_dword_at_4(AnimationInfo* self);
 Word method_dword_at_8(void* self);

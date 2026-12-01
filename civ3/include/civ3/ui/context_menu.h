@@ -87,7 +87,7 @@ struct ContextMenu : Form {
 	uint32_t style;                    // 0x0574, ContextMenu::from_right
 	MenuItem items[0x100];      // 0x0578
 	int32_t unknown_2178;              // 0x2178
-	int32_t run_flag;                  // 0x217c, modal loop flag passed to open
+	uint32_t (*poll)();                // 0x217c, modal poll callback passed to run_at
 	uint32_t (*hook)(int32_t, ContextMenu*); // 0x2180, cdecl (item, menu)
 	int32_t count;                     // 0x2184, slots in use (including separators)
 	int32_t text_width;                // 0x2188
@@ -103,7 +103,7 @@ struct ContextMenu : Form {
 	// cdecl draw hooks initialized from menu_hooks.
 	ContextMenuItemDrawHook item_hook; // 0x21ac
 	ContextMenuDrawHook draw_hook;     // 0x21b0
-	CIV3_FIELDS(style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,
+	CIV3_FIELDS(style, items, unknown_2178, poll, hook, count, text_width, row_height, chosen, rows, owner,
 	            dirty, icon_scale_x, icon_scale_y, icon_scale, item_hook, draw_hook)
 
 	static constexpr int32_t capacity = 0x100;
@@ -123,7 +123,7 @@ struct ContextMenu : Form {
 	int32_t add_item(int32_t id, int8_t* text, bool checked, Sprite* icon);
 	int32_t add_separator(int32_t id);
 	// Lays out and runs the modal menu at (x, y); returns the chosen item or -1.
-	int32_t run_at(int32_t x, int32_t y, int32_t flag);
+	int32_t run_at(int32_t x, int32_t y, uint32_t (*poll)());
 	// 0x00619c10, 0x00619d30, 0x00619d10, 0x0061b780
 	ContextMenu();
 	~ContextMenu();
@@ -156,6 +156,33 @@ struct ContextMenu : Form {
 	void change_chosen(int32_t old, int32_t chosen);
 	void hover(int32_t x, int32_t y);
 };
+
+// The right-click menu's paging state, embedded at the end of RightClickMenu
+// and also named globally at right_click_menu_scroll.
+struct RightClickScroll {
+	int32_t top;
+	int32_t direction;
+	uint8_t split;
+	uint8_t padding[3];
+	int32_t last;
+	int32_t first;
+	int32_t page;
+	uint8_t arrow_shown;
+	CIV3_FIELDS(top, direction, split, last, first, page, arrow_shown)
+
+	void reset() {
+		top = 0;
+		direction = 1;
+		split = 0;
+		last = 0;
+		first = 0;
+		page = 0;
+		arrow_shown = 1;
+	}
+};
+static_assert(offsetof(RightClickScroll, last) == 0xc);
+static_assert(offsetof(RightClickScroll, arrow_shown) == 0x18);
+static_assert(sizeof(RightClickScroll) == 0x1c);
 
 namespace ui {
 

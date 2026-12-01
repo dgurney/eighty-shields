@@ -128,7 +128,7 @@ void underscore_spaces(char* nick) {
 // A popup's text from script.txt's entry `key` (its slot 0x170), and the
 // popup shown.
 int32_t show_popup(Popup* popup, const char* key, int32_t a, const char* b, uint32_t flags) {
-	popup->read_script(civ3::script_path().ptr(), key, a, b, flags, static_cast<Window*>(nullptr));
+	popup->set_script_text(civ3::script_path().ptr(), key, a, b, flags, nullptr);
 	return popup->show(0, 0);
 }
 

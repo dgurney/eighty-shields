@@ -39,8 +39,8 @@ civ3::Vtable civ3::WindowHooks::class_vtable() const { return CIV3_VTABLE(window
 // Window: window_vtable, 0x006713c8
 civ3::Vtable civ3::Window::class_vtable() const { return CIV3_VTABLE(window_vtable); }
 uint32_t civ3::Window::attach_window(Window*) { civ3::detail::vtable_dropped_trap("window_vtable", 0x170, "past the class's vtable"); }
-civ3::Window* civ3::Window::inherited_scroll_bar() { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::engine::engine_method_zero())); }
-civ3::Window* civ3::Window::detach_scroll_bar(Window* a0) { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::game::method_first_argument(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))))); }
+civ3::Window* civ3::Window::inherited_scroll_bar() { return nullptr; }
+civ3::Window* civ3::Window::detach_scroll_bar(Window* a0) { return a0; }
 uint32_t civ3::Window::is_running_modal() { return civ3::game::method_one(); }
 uint32_t civ3::Window::input_wheel(int32_t a0, int32_t a1, int32_t a2) { civ3::game::method_noop_3(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1)), civ3::Word::from_bits(static_cast<uintptr_t>(a2))); return 0; }
 uint32_t civ3::Window::input_move(int32_t a0, int32_t a1, uint32_t a2) { route_move(static_cast<uint32_t>(a0), static_cast<uint32_t>(a1), a2); return 0; }
@@ -67,8 +67,8 @@ uint32_t civ3::Window::follow_number_link(uint32_t, int32_t) { civ3::detail::vta
 uint32_t civ3::Window::follow_name_link(uint32_t, const char*) { civ3::detail::vtable_dropped_trap("window_vtable", 0x164, "past the class's vtable"); }
 uint32_t civ3::Window::release_key(uint32_t a0) { return civ3::game::method_zero_1(civ3::Word::from_bits(static_cast<uintptr_t>(a0))); }
 uint32_t civ3::Window::press_key(uint32_t a0) { return civ3::game::method_zero_1(a0); }
-civ3::ScrollBar* civ3::Window::make_scroll_bar() { return reinterpret_cast<civ3::ScrollBar*>(static_cast<uintptr_t>(civ3::engine::engine_method_zero())); }
-uint32_t civ3::Window::translate_control_value(uint32_t a0) { return civ3::game::method_first_argument(a0); }
+civ3::ScrollBar* civ3::Window::make_scroll_bar() { return nullptr; }
+civ3::Window* civ3::Window::release_scroll_bar(Window* a0) { return a0; }
 uint32_t civ3::Window::draw_control_background(Window* a0) { return civ3::game::method_zero_1(civ3::Word(a0)); }
 uint32_t civ3::Window::draw_control_row(Window* a0, int32_t a1, uint32_t a2, UiRect* a3) { return civ3::game::method_zero_4(civ3::Word(a0), civ3::Word::from_bits(static_cast<uintptr_t>(a1)), civ3::Word::from_bits(static_cast<uintptr_t>(a2)), civ3::Word(a3)); }
 uint32_t civ3::Window::left_button_up(int32_t a0, int32_t a1) { civ3::game::method_noop_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); return 0; }
@@ -82,7 +82,7 @@ void civ3::Window::list_row_notice(int32_t a0, uint32_t a1) { return civ3::game:
 void civ3::Window::list_row_chosen(int32_t a0) { return civ3::game::method_noop_1(a0); }
 void civ3::Window::adjust_resize(int32_t* a0, int32_t* a1, uint32_t* a2) { return civ3::game::method_noop_3(civ3::Word(a0), civ3::Word(a1), civ3::Word(a2)); }
 void civ3::Window::resized(uint32_t a0, uint32_t a1) { return civ3::game::method_noop_2(a0, a1); }
-uint32_t civ3::Window::has_drawing_surface() { return civ3::engine::engine_method_zero(); }
+bool civ3::Window::has_drawing_surface() { return false; }
 void civ3::Window::present_frame_part(Surface* a0, int32_t a1) { return civ3::game::method_noop_2(civ3::Word(a0), civ3::Word::from_bits(static_cast<uintptr_t>(a1))); }
 uint32_t civ3::Window::close() { civ3::ui::window_close(this); return 0; }
 void civ3::Window::closing() { civ3::engine::biq_record_destruct(); }
@@ -96,8 +96,7 @@ uint32_t civ3::Window::present() { return civ3::engine::biq_record_destruct(); }
 uint32_t civ3::Window::refresh() { return civ3::engine::biq_record_destruct(); }
 void civ3::Window::released() { civ3::engine::biq_record_destruct(); }
 void civ3::Window::reset() { civ3::detail::vtable_dropped_trap("window_vtable", 0x170, "past the class's vtable"); }
-int32_t civ3::Window::run(uint32_t a0, uint32_t a1, uint32_t a2) { return static_cast<int32_t>(run_modal(a0, reinterpret_cast<uint32_t (*)()>(static_cast<uintptr_t>(a1)), reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a2)))); }
-int32_t civ3::Window::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>(run_modal(a0, a1, a2)); }
+int32_t civ3::Window::run(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>(run_modal(a0, a1, a2)); }
 void civ3::Window::set_focus(uint32_t a0) { return civ3::game::method_noop_1(civ3::Word::from_bits(static_cast<uintptr_t>(a0))); }
 uint32_t civ3::Window::frame_extent() { civ3::detail::vtable_dropped_trap("window_vtable", 0x174, "past the class's vtable"); }
 uint32_t civ3::Window::region_left_double_click(uint32_t a0, uint32_t a1, UiRect* a2) { return civ3::game::method_zero_3(a0, a1, a2); }
@@ -180,7 +179,7 @@ uint32_t civ3::ui::RightClickMenu::input_wheel(int32_t a0, int32_t a1, int32_t a
 civ3::Vtable civ3::FileWindow::class_vtable() const { return CIV3_VTABLE(file_window_vtable); }
 civ3::Vtable civ3::FileWindow::surface_class() const { return CIV3_VTABLE(file_window_surface_vtable); }
 uint32_t civ3::FileWindow::invoke_button(int32_t a0) { clicked(a0); return 0; }
-uint32_t civ3::FileWindow::translate_control_value(uint32_t a0) { return civ3::engine::engine_zero_argument(a0); }
+civ3::Window* civ3::FileWindow::release_scroll_bar(Window*) { return nullptr; }
 uint32_t civ3::FileWindow::scroll_tracked(int32_t a0, int32_t a1) { return list_slot_e4(a0, a1); }
 uint32_t civ3::FileWindow::scroll_moved(int32_t a0, int32_t a1) { return list_slot_e8(a0, a1); }
 void civ3::FileWindow::list_selection(int32_t a0) { chosen(static_cast<uint32_t>(a0)); }
@@ -226,8 +225,7 @@ void civ3::Popup::finish_layout() { civ3::engine::biq_record_destruct(); }
 void civ3::Popup::reset_contents() { civ3::engine::biq_record_destruct(); }
 void civ3::Popup::begin_contents() { civ3::engine::biq_record_destruct(); }
 uint32_t civ3::Popup::read_directive(char* a0) { return civ3::ui::popup_slot_1ac(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this)), static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))); }
-int32_t civ3::Popup::set_script_text(const char* a0, const char* a1, int32_t a2, Word a3, uint32_t a4, uint32_t a5) { return static_cast<int32_t>(load_script(a0, a1, a2, reinterpret_cast<const char*>(a3.bits()), a4, reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a5)))); }
-int32_t civ3::Popup::read_script(const char* a0, const char* a1, int32_t a2, const char* a3, uint32_t a4, Window* a5) { return static_cast<int32_t>(load_script(a0, a1, a2, a3, a4, a5)); }
+int32_t civ3::Popup::set_script_text(const char* a0, const char* a1, int32_t a2, const char* a3, uint32_t a4, Window* a5) { return static_cast<int32_t>(load_script(a0, a1, a2, a3, a4, a5)); }
 
 // GamePopup: popup_vtable, 0x00666408, popup_part_vtable, 0x006663f0
 civ3::Vtable civ3::GamePopup::class_vtable() const { return CIV3_VTABLE(popup_vtable); }
@@ -250,8 +248,7 @@ void civ3::GamePopup::finish_layout() { place_beside_head(); }
 void civ3::GamePopup::reset_contents() { return hide_head(); }
 void civ3::GamePopup::begin_contents() { reset_style(); }
 uint32_t civ3::GamePopup::read_directive(char* a0) { return game_directive(a0); }
-int32_t civ3::GamePopup::set_script_text(const char* a0, const char* a1, int32_t a2, Word a3, uint32_t a4, uint32_t a5) { return static_cast<int32_t>(load_game_script(a0, a1, a2, reinterpret_cast<const char*>(a3.bits()), a4, reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a5)))); }
-int32_t civ3::GamePopup::read_script(const char* a0, const char* a1, int32_t a2, const char* a3, uint32_t a4, Window* a5) { return static_cast<int32_t>(load_game_script(a0, a1, a2, a3, a4, a5)); }
+int32_t civ3::GamePopup::set_script_text(const char* a0, const char* a1, int32_t a2, const char* a3, uint32_t a4, Window* a5) { return static_cast<int32_t>(load_game_script(a0, a1, a2, a3, a4, a5)); }
 
 // PickerPopup: picker_popup_vtable, 0x00672160, picker_popup_surface_vtable, 0x00672148
 civ3::Vtable civ3::PickerPopup::class_vtable() const { return CIV3_VTABLE(picker_popup_vtable); }
@@ -278,7 +275,7 @@ civ3::Vtable civ3::ListBox::class_vtable() const { return CIV3_VTABLE(list_box_f
 civ3::Vtable civ3::ListBox::surface_class() const { return CIV3_VTABLE(list_box_surface_vtable); }
 civ3::Vtable civ3::ListBox::part_class() const { return CIV3_VTABLE(list_box_part_vtable); }
 civ3::Window* civ3::ListBox::inherited_scroll_bar() { return static_cast<civ3::Window*>(civ3::ui::list_box_slot_18(static_cast<civ3::Form*>(this))); }
-civ3::Window* civ3::ListBox::detach_scroll_bar(Window* a0) { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::ui::list_box_slot_1c(static_cast<civ3::Form*>(this), static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))))); }
+civ3::Window* civ3::ListBox::detach_scroll_bar(Window* a0) { return civ3::ui::list_box_slot_1c(static_cast<civ3::Form*>(this), a0); }
 void civ3::ListBox::delete_instance(uint32_t a0) { civ3::ui::list_box_delete_thunk(static_cast<civ3::Form*>(this), a0); }
 uint32_t civ3::ListBox::input_wheel(int32_t a0, int32_t a1, int32_t a2) { civ3::ui::list_box_slot_64(static_cast<civ3::Form*>(this), a0, a1, a2); return 0; }
 void civ3::ListBox::input_leave(int32_t a0, int32_t a1) { return civ3::ui::list_box_slot_70(static_cast<civ3::Form*>(this), a0, a1); }
@@ -303,7 +300,7 @@ civ3::Vtable civ3::TaggedListBox::class_vtable() const { return CIV3_VTABLE(tagg
 civ3::Vtable civ3::TaggedListBox::surface_class() const { return CIV3_VTABLE(tagged_list_box_surface_vtable); }
 civ3::Vtable civ3::TaggedListBox::part_class() const { return CIV3_VTABLE(tagged_list_box_part_vtable); }
 civ3::Window* civ3::TaggedListBox::inherited_scroll_bar() { return static_cast<civ3::Window*>(civ3::ui::tagged_list_box_slot_18(static_cast<civ3::Form*>(this))); }
-civ3::Window* civ3::TaggedListBox::detach_scroll_bar(Window* a0) { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::ui::tagged_list_box_slot_1c(static_cast<civ3::Form*>(this), static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))))); }
+civ3::Window* civ3::TaggedListBox::detach_scroll_bar(Window* a0) { return civ3::ui::tagged_list_box_slot_1c(static_cast<civ3::Form*>(this), a0); }
 void civ3::TaggedListBox::delete_instance(uint32_t a0) { civ3::ui::tagged_list_box_form_delete(static_cast<civ3::Form*>(this), a0); }
 uint32_t civ3::TaggedListBox::input_wheel(int32_t a0, int32_t a1, int32_t a2) { return civ3::ui::tagged_list_box_slot_64(static_cast<civ3::Form*>(this), a0, static_cast<uint32_t>(a1), static_cast<uint32_t>(a2)); }
 void civ3::TaggedListBox::input_leave(int32_t a0, int32_t a1) { civ3::ui::tagged_list_box_slot_70(static_cast<civ3::Form*>(this), static_cast<uint32_t>(a0), static_cast<uint32_t>(a1)); }
@@ -327,7 +324,7 @@ civ3::Vtable civ3::DropList::class_vtable() const { return CIV3_VTABLE(drop_list
 civ3::Vtable civ3::DropList::surface_class() const { return CIV3_VTABLE(drop_list_surface_vtable); }
 civ3::Vtable civ3::DropList::part_class() const { return CIV3_VTABLE(drop_list_part_vtable); }
 civ3::Window* civ3::DropList::inherited_scroll_bar() { return static_cast<civ3::Window*>(civ3::ui::drop_list_slot_18(static_cast<civ3::Form*>(this))); }
-civ3::Window* civ3::DropList::detach_scroll_bar(Window* a0) { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::ui::drop_list_slot_1c(static_cast<civ3::Form*>(this), static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))))); }
+civ3::Window* civ3::DropList::detach_scroll_bar(Window* a0) { return civ3::ui::drop_list_slot_1c(static_cast<civ3::Form*>(this), a0); }
 void civ3::DropList::delete_instance(uint32_t a0) { civ3::ui::drop_list_delete(static_cast<civ3::Form*>(this), a0); }
 uint32_t civ3::DropList::input_wheel(int32_t a0, int32_t a1, int32_t a2) { civ3::ui::drop_list_slot_64(static_cast<civ3::Form*>(this), a0, a1, a2); return 0; }
 void civ3::DropList::input_leave(int32_t a0, int32_t a1) { return civ3::ui::drop_list_slot_70(static_cast<civ3::Form*>(this), a0, a1); }
@@ -414,7 +411,7 @@ civ3::Vtable civ3::PopupChoices::surface_class() const { return CIV3_VTABLE(popu
 civ3::Vtable civ3::PopupChoices::part_class() const { return CIV3_VTABLE(popup_choices_part_vtable); }
 uint32_t civ3::PopupChoices::attach_window(Window*) { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x170, "past the class's vtable"); }
 civ3::Window* civ3::PopupChoices::inherited_scroll_bar() { return static_cast<civ3::Window*>(civ3::ui::popup_choices_slot_18(static_cast<civ3::Form*>(this))); }
-civ3::Window* civ3::PopupChoices::detach_scroll_bar(Window* a0) { return reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(civ3::ui::popup_choices_slot_1c(static_cast<civ3::Form*>(this), static_cast<uint32_t>(reinterpret_cast<uintptr_t>(a0))))); }
+civ3::Window* civ3::PopupChoices::detach_scroll_bar(Window* a0) { return civ3::ui::popup_choices_slot_1c(static_cast<civ3::Form*>(this), a0); }
 void civ3::PopupChoices::delete_instance(uint32_t a0) { civ3::ui::popup_choices_delete(static_cast<civ3::Form*>(this), a0); }
 uint32_t civ3::PopupChoices::is_running_modal() { return civ3::game::method_one(); }
 uint32_t civ3::PopupChoices::input_wheel(int32_t a0, int32_t a1, int32_t a2) { return civ3::ui::popup_choices_slot_64(static_cast<civ3::Form*>(this), a0, a1, a2); }
@@ -444,8 +441,8 @@ uint32_t civ3::PopupChoices::follow_number_link(uint32_t a0, int32_t a1) { retur
 uint32_t civ3::PopupChoices::follow_name_link(uint32_t a0, const char* a1) { return civ3::game::method_one_2(civ3::Word::from_bits(static_cast<uintptr_t>(a0)), civ3::Word(a1)); }
 uint32_t civ3::PopupChoices::release_key(uint32_t a0) { return civ3::game::method_zero_1(a0); }
 uint32_t civ3::PopupChoices::press_key(uint32_t a0) { return civ3::ui::popup_choices_slot_90(static_cast<civ3::Form*>(this), a0); }
-civ3::ScrollBar* civ3::PopupChoices::make_scroll_bar() { return reinterpret_cast<civ3::ScrollBar*>(static_cast<uintptr_t>(civ3::engine::engine_method_zero())); }
-uint32_t civ3::PopupChoices::translate_control_value(uint32_t a0) { return civ3::game::method_first_argument(a0); }
+civ3::ScrollBar* civ3::PopupChoices::make_scroll_bar() { return nullptr; }
+civ3::Window* civ3::PopupChoices::release_scroll_bar(Window* a0) { return a0; }
 uint32_t civ3::PopupChoices::draw_control_background(Window* a0) { return civ3::game::method_zero_1(a0); }
 uint32_t civ3::PopupChoices::draw_control_row(Window* a0, int32_t a1, uint32_t a2, UiRect* a3) { return civ3::game::method_zero_4(a0, a1, a2, a3); }
 uint32_t civ3::PopupChoices::left_button_up(int32_t a0, int32_t a1) { return civ3::ui::popup_choices_slot_74(static_cast<civ3::Form*>(this), a0, a1); }
@@ -459,7 +456,7 @@ void civ3::PopupChoices::list_row_notice(int32_t a0, uint32_t a1) { return civ3:
 void civ3::PopupChoices::list_row_chosen(int32_t a0) { return civ3::game::method_noop_1(a0); }
 void civ3::PopupChoices::adjust_resize(int32_t* a0, int32_t* a1, uint32_t* a2) { return civ3::game::method_noop_3(a0, a1, a2); }
 void civ3::PopupChoices::resized(uint32_t a0, uint32_t a1) { return civ3::game::method_noop_2(a0, a1); }
-uint32_t civ3::PopupChoices::has_drawing_surface() { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(civ3::game::method_this(static_cast<void*>(static_cast<civ3::Form*>(this))))); }
+bool civ3::PopupChoices::has_drawing_surface() { return true; }
 void civ3::PopupChoices::draw_frame() { return Form::draw_frame(); }
 void civ3::PopupChoices::draw_frame_surfaces(int32_t a0) { Form::draw_frame_parts(a0); }
 void civ3::PopupChoices::present_frame_part(Surface* a0, int32_t a1) { return civ3::game::method_noop_2(a0, a1); }
@@ -478,8 +475,7 @@ uint32_t civ3::PopupChoices::refresh() { civ3::ui::window_refresh(static_cast<ci
 void civ3::PopupChoices::released() { civ3::engine::biq_record_destruct(); }
 void civ3::PopupChoices::reset() { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x170, "past the class's vtable"); }
 uint32_t civ3::PopupChoices::resize(int32_t a0, int32_t a1, uint32_t a2, uint32_t a3) { return Form::resize(a0, a1, a2, a3); }
-int32_t civ3::PopupChoices::run(uint32_t a0, uint32_t a1, uint32_t a2) { return static_cast<int32_t>((static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::run_modal(a0, reinterpret_cast<uint32_t (*)()>(static_cast<uintptr_t>(a1)), reinterpret_cast<civ3::Window*>(static_cast<uintptr_t>(a2)))); }
-int32_t civ3::PopupChoices::run_polled(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>((static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::run_modal(a0, a1, a2)); }
+int32_t civ3::PopupChoices::run(uint32_t a0, uint32_t (*a1)(), Window* a2) { return static_cast<int32_t>((static_cast<civ3::Window*>(static_cast<civ3::Form*>(this)))->Window::run_modal(a0, a1, a2)); }
 void civ3::PopupChoices::set_focus(uint32_t a0) { civ3::ui::popup_choices_slot_f0(static_cast<civ3::Form*>(this), a0); }
 void civ3::PopupChoices::draw_caption(const char* a0, Surface* a1) { return civ3::game::method_noop_2(civ3::Word(a0), civ3::Word(a1)); }
 uint32_t civ3::PopupChoices::frame_extent() { civ3::detail::vtable_dropped_trap("popup_choices_form_vtable", 0x174, "past the class's vtable"); }

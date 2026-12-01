@@ -68,7 +68,7 @@ struct Control : Form {
 	void click(uint32_t unused_arg_0, uint32_t unused_arg_1);
 	void set_state(int32_t value);
 	ScrollBar* parent_slot_20();
-	uint32_t parent_slot_24(uint32_t value);
+	Window* parent_slot_24(Window* bar);
 	
 	uint32_t set_text_style0(uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
 	

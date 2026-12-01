@@ -36,7 +36,7 @@ namespace civ3::ui {
 namespace {
 
 RightClickScroll* right_click_scroll(ContextMenu* menu) {
-	return reinterpret_cast<RightClickScroll*>(&static_cast<RightClickMenu*>(menu)->first_visible);
+	return &static_cast<RightClickMenu*>(menu)->scroll;
 }
 
 } // namespace
@@ -180,7 +180,7 @@ uint32_t main_screen_timer_tick(Word screen) {
 
 void RightClickMenu::flip_scroll() {
 	ContextMenu* self = this;
-	int32_t& direction = right_click_scroll(self)->direction;
+	int32_t& direction = scroll.direction;
 	direction = direction < 0 ? 1 : -1;
 	Sprite* state = &menu_scroll_arrows()[direction > 0 ? 1 : 0];
 	self->set_state(-2, state);
@@ -194,7 +194,7 @@ void RightClickMenu::wheel(int32_t delta, int32_t, int32_t) {
 	// scroll's direction; the menu refreshed where it answers.
 	const auto hook = self->hook;
 	if (!hook) return;
-	const int32_t direction = right_click_scroll(self)->direction;
+	const int32_t direction = scroll.direction;
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
 	if (hook(-2, self)) static_cast<::civ3::Window*>(self)->refresh();
 }

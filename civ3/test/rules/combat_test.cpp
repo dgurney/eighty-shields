@@ -488,10 +488,10 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	// unit_opponent_set & unit_opponent.
 	{
 		h.set_game_rng(kSeedA);
-		const int32_t set_ret = marauder->battle()->set_opponent(def);
-		Unit* got = marauder->battle()->get_opponent();
-		const int32_t clear_ret = marauder->battle()->set_opponent(nullptr);
-		Unit* cleared = marauder->battle()->get_opponent();
+		const int32_t set_ret = marauder->set_opponent(def);
+		Unit* got = marauder->get_opponent();
+		const int32_t clear_ret = marauder->set_opponent(nullptr);
+		Unit* cleared = marauder->get_opponent();
 
 		Record r;
 		r.add("set_ret", set_ret)

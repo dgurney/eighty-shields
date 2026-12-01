@@ -199,10 +199,8 @@ bool civ3::MpObject::check_current_combat(int32_t x, int32_t y) {
 			shown_here = true;
 			continue;
 		}
-		UnitBattle* part = u->battle();
-		if (part && part->get_opponent()) {
-			Unit* opponent = part->get_opponent();
-			if (opponent->x == x && part->get_opponent()->y == y) {
+		if (Unit* opponent = u->get_opponent()) {
+			if (opponent->x == x && opponent->y == y) {
 				shown_here = true;
 				continue;
 			}

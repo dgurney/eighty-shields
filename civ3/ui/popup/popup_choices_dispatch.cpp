@@ -37,10 +37,10 @@ ScrollBar* popup_choices_parent_slot_20(Form* entry) {
 	return static_cast<civ3::Control*>(self->virtual_form())->parent_slot_20();
 }
 
-uint32_t popup_choices_parent_slot_24(Form* entry, uint32_t value) {
+Window* popup_choices_parent_slot_24(Form* entry, Window* bar) {
 	Choices* self = Choices::from_form(entry);
-	if (self->kind != Choices::list_kind) return value;
-	return static_cast<civ3::Control*>(self->virtual_form())->parent_slot_24(value);
+	if (self->kind != Choices::list_kind) return bar;
+	return static_cast<civ3::Control*>(self->virtual_form())->parent_slot_24(bar);
 }
 
 Word popup_choices_paint(Form* entry) {
@@ -196,8 +196,8 @@ ScrollBar* popup_choices_slot_18(Form* entry) {
 	return popup_choices_parent_slot_20(entry);
 }
 
-uint32_t popup_choices_slot_1c(Form* entry, uint32_t value) {
-	return popup_choices_parent_slot_24(entry, value);
+Window* popup_choices_slot_1c(Form* entry, Window* bar) {
+	return popup_choices_parent_slot_24(entry, bar);
 }
 
 Word popup_choices_slot_58(Form* entry) {

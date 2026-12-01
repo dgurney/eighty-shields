@@ -336,7 +336,7 @@ void test_popup_drag(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	Popup* popup(ui::get_popup_form());
 	const ScratchString key("EDITORUNIT");
-	popup->set_script_text(script_path().ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
+	popup->set_script_text(script_path().ptr(), key.ptr(), -1, nullptr, Popup::cancel, nullptr);
 	const ScratchString choice("Warrior");
 	popup->choices()->add_choice(choice.ptr(), 0);
 	popup->set_position(200, 200);

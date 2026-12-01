@@ -86,7 +86,7 @@ int32_t civ3::PlayerSetup::run_setup(int32_t* civ_out, int32_t* civs, CustomLead
 	for (Button* b : {&self->back_button, &self->ok_button, &self->description_button, &self->limits_button})
 		static_cast<::civ3::Window*>(b)->open(0);
 	civ3::ui::close_popups(false);
-	static_cast<::civ3::Window*>(self)->run_polled(0, &::civ3::ui::player_setup_animate, nullptr);
+	static_cast<::civ3::Window*>(self)->run(0, &::civ3::ui::player_setup_animate, nullptr);
 	self->place_players();
 	// The choices kept: the difficulty and the aggression, the limits (a
 	// turn limit of 1 to 1000, 540 for none) and the victory conditions,

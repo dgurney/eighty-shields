@@ -361,7 +361,7 @@ ListBox* list_box_delete_thunk(Form* form, uint32_t flags);
 ListBox* list_box_surface_delete(Surface* surface, uint32_t flags);
 ListBox* list_box_part_delete(ListBoxBase* part, uint32_t flags);
 ScrollBar* list_box_slot_18(Form* form);
-uint32_t list_box_slot_1c(Form* form, uint32_t value);
+Window* list_box_slot_1c(Form* form, Window* bar);
 uint32_t list_box_slot_58(Form* form);
 void list_box_slot_64(Form* form, int32_t delta, int32_t x, int32_t y);
 uint32_t list_box_slot_6c(Form* form, int32_t x, int32_t y);

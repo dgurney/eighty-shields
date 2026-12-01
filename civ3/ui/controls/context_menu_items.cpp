@@ -85,7 +85,7 @@ civ3::ContextMenu::ContextMenu() {
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) self->items[k].clear();
 	self->unknown_2178 = 0;
 	self->hook = 0;
-	self->run_flag = 0;
+	self->poll = nullptr;
 	self->count = 0;
 	self->text_width = 0;
 	self->row_height = 0;
@@ -130,7 +130,7 @@ void civ3::ContextMenu::reset_menu() {
 	static_cast<civ3::Form*>(self)->Form::reset_form();
 	self->chosen = -1;
 	self->unknown_2178 = 0;
-	self->run_flag = 0;
+	self->poll = nullptr;
 	self->count = 0;
 	self->text_width = 0;
 	self->row_height = 0;

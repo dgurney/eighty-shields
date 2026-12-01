@@ -90,7 +90,7 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	uint32_t release_key(uint32_t) override;
 	uint32_t press_key(uint32_t) override;
 	ScrollBar* make_scroll_bar() override;
-	uint32_t translate_control_value(uint32_t) override;
+	Window* release_scroll_bar(Window*) override;
 	uint32_t draw_control_background(Window*) override;
 	uint32_t draw_control_row(Window*, int32_t, uint32_t, UiRect*) override;
 	uint32_t left_button_up(int32_t, int32_t) override;
@@ -104,7 +104,7 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	void list_row_chosen(int32_t) override;
 	void adjust_resize(int32_t*, int32_t*, uint32_t*) override;
 	void resized(uint32_t, uint32_t) override;
-	uint32_t has_drawing_surface() override;
+	bool has_drawing_surface() override;
 	void draw_frame() override;
 	void draw_frame_surfaces(int32_t) override;
 	void present_frame_part(Surface*, int32_t) override;
@@ -123,8 +123,7 @@ struct PopupChoices : ListBox, RadioList, CheckBox, ChoiceGrid, TextFieldGroup {
 	void released() override;
 	void reset() override;
 	uint32_t resize(int32_t, int32_t, uint32_t, uint32_t) override;
-	int32_t run(uint32_t, uint32_t, uint32_t) override;
-	int32_t run_polled(uint32_t, uint32_t (*)(), Window*) override;
+	int32_t run(uint32_t, uint32_t (*)(), Window*) override;
 	void set_focus(uint32_t) override;
 	void draw_caption(const char*, Surface*) override;
 	uint32_t frame_extent() override;
@@ -233,11 +232,9 @@ struct Popup : Form {
 	virtual void reset_contents();
 	virtual void begin_contents();
 	virtual uint32_t read_directive(char*);
-	virtual int32_t set_script_text(const char*, const char*, int32_t, Word, uint32_t, uint32_t);
-	// The same slot with its arguments typed as Popup::load_script takes
-	// them: the script, its section, the default choice, a text field's
-	// default text, the flags and the frame.
-	virtual int32_t read_script(const char*, const char*, int32_t, const char*, uint32_t, Window*);
+	// Script loader (slot 0x170, Popup::load_script): the script, its section,
+	// the default choice, a text field's default text, the flags and the frame.
+	virtual int32_t set_script_text(const char*, const char*, int32_t, const char*, uint32_t, Window*);
 	uint8_t unknown_574;               // 0x0574, 0 from the constructor
 	uint8_t pad0[3];                   // 0x0575
 	// What its script reader (its slot 0x170, Popup::load_script) was given:
@@ -397,7 +394,7 @@ struct Popup : Form {
 	// or the loop's own (popup_cancelled) where it was cancelled, -1 with a
 	// Cancel button; -1 if it cannot be shown, 0 if it is not, or the error of
 	// one of its steps.
-	int32_t show(int32_t no_run, int32_t a);
+	int32_t show(int32_t no_run, uint32_t (*poll)());
 	// The popup reset to its defaults, its lists and members emptied
 	// (civ3/ui/popup_reset.cpp), and the start of its filling: the reset, its
 	// flags, its choices' kind and their arena of `bytes`; 0, or 4 if the
@@ -470,8 +467,7 @@ struct GamePopup : Popup {
 	void reset_contents() override;
 	void begin_contents() override;
 	uint32_t read_directive(char*) override;
-	int32_t set_script_text(const char*, const char*, int32_t, Word, uint32_t, uint32_t) override;
-	int32_t read_script(const char*, const char*, int32_t, const char*, uint32_t, Window*) override;
+	int32_t set_script_text(const char*, const char*, int32_t, const char*, uint32_t, Window*) override;
 
 	uint8_t with_advisor;              // 0x2134, an advisor's head beside the text
 	uint8_t centred;                   // 0x2135, placed in the middle of the screen
@@ -531,7 +527,7 @@ Popup* get_popup_form();
 namespace civ3::ui {
 
 ScrollBar* popup_choices_parent_slot_20(Form* entry);
-uint32_t popup_choices_parent_slot_24(Form* entry, uint32_t value);
+Window* popup_choices_parent_slot_24(Form* entry, Window* bar);
 Word popup_choices_paint(Form* entry);
 uint32_t popup_choices_wheel(Form* entry, int32_t delta, int32_t x, int32_t y);
 uint32_t popup_choices_scroll(Form* entry, int32_t how, int32_t value);
@@ -550,7 +546,7 @@ uint32_t popup_choices_refresh(Form* entry, uint32_t state);
 uint32_t popup_choices_focus_next(Form* entry);
 uint32_t popup_choices_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t flags);
 ScrollBar* popup_choices_slot_18(Form* entry);
-uint32_t popup_choices_slot_1c(Form* entry, uint32_t value);
+Window* popup_choices_slot_1c(Form* entry, Window* bar);
 Word popup_choices_slot_58(Form* entry);
 uint32_t popup_choices_slot_64(Form* entry, int32_t delta, int32_t x, int32_t y);
 Word popup_choices_slot_6c(Form* entry, int32_t x, int32_t y);

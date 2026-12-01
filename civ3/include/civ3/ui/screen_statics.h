@@ -23,15 +23,8 @@ struct RightClickMenu : ContextMenu {
 	uint32_t is_running_modal() override;
 	uint32_t input_wheel(int32_t, int32_t, int32_t) override;
 	void delete_owned(uint32_t) override;
-	int32_t first_visible;
-	int32_t direction;
-	uint8_t split;
-	uint8_t pad0[3];
-	int32_t last;
-	int32_t first;
-	int32_t page_size;
-	uint8_t arrow_shown;
-	CIV3_FIELDS(first_visible, direction, split, last, first, page_size, arrow_shown)
+	RightClickScroll scroll;
+	CIV3_FIELDS(scroll)
 
 	// Its destructor (0x004d7a70) is the menu's. Its More item's direction
 	// flipped (0x004d7ba0); and its hook asked where the wheel goes against

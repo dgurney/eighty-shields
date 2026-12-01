@@ -71,7 +71,7 @@ struct MapView {
 	Surface drawn;              // 0x858, a Surface
 	int32_t width;                     // 0xb10
 	int32_t height;                    // 0xb14
-	int32_t laid_out;                  // 0xb18, 1 once MapView::lay_out ran
+	uint32_t laid_out;                 // 0xb18, bit 0 set once MapView::lay_out ran or a refresh is requested
 	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,
 	            width, height, laid_out)
 

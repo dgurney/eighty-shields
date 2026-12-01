@@ -118,10 +118,10 @@ int32_t civ3::ContextMenu::add_separator(int32_t id) {
 	return ContextMenu::ok;
 }
 
-int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, int32_t flag) {
+int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, uint32_t (*poll)()) {
 	ContextMenu* self = this;
 	Form* form = self;
-	self->run_flag = flag;
+	self->poll = poll;
 	if (self->dirty) {
 		const int32_t margin = context_menu_margin();
 		const int32_t border = context_menu_border();
@@ -175,7 +175,7 @@ int32_t civ3::ContextMenu::run_at(int32_t x, int32_t y, int32_t flag) {
 		input->secondary_input_holder = nullptr;
 	}
 	ui::open_context_menu() = self;
-	static_cast<::civ3::Window*>(self)->run(1, static_cast<uint32_t>(flag), 0);
+	static_cast<::civ3::Window*>(self)->run(1, poll, nullptr);
 	ui::open_context_menu() = nullptr;
 	if (own) {
 		if (input->input_holder == self) {

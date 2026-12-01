@@ -1449,16 +1449,15 @@ void civ3::MapRenderer::draw_changed(int32_t player, Surface* surface) {
 		return;
 	}
 	MainScreen* screen = &the_main_screen();
-	biq::IntVector* changed = reinterpret_cast<biq::IntVector*>(&screen->map_list);
-	int32_t* const first = changed->first;
+	MapRedrawList* changed = &screen->map_list;
+	Point16* const first = changed->first;
 	if (!first || changed->last == first) return;
 	Map* game_map = &the_map();
 	joined->left = 0;
 	joined->top = 0;
 	joined->right = 0;
 	joined->bottom = 0;
-	for (int32_t* at = first; at != changed->last; at = (at + 1)) {
-		Point16* tile(reinterpret_cast<Point16*>(at));
+	for (Point16* tile = first; tile != changed->last; ++tile) {
 		screen->tile_to_point(tile->x, tile->y, &px, &py);
 		const int32_t w = ui::tile_width(game_map), h = ui::tile_height(game_map) / 2;
 		const int32_t hw = ui::tile_width(game_map) / 2, th = ui::tile_height(game_map);

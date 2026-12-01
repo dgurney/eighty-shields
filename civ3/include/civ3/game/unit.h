@@ -63,7 +63,6 @@ struct UnitEscorters : DataIO {
 // The constructor writes none of the game's fields, which the spawning code
 // sets (init, 0x005bb9e0), nor clears them: a unit made in a session saves
 // what its memory held before.
-struct UnitBattle;
 struct MapBuilding;
 struct TileHolders;
 
@@ -199,8 +198,6 @@ struct UnitBase : DataIO, IdItem {
 	                 (group_move, 0x1e8, 0x1), (captive_type, 0x1ea, 0x2), (captive_race, 0x1ec, 0x1),
 	                 (unknown_1ed, 0x1ed, 0x1), (record_version, 0x1f0, 0x4), (leader_kind, 0x1f4, 0x4))
 
-	UnitBattle* battle() { return reinterpret_cast<UnitBattle*>(&unknown_22c); }
-
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
 	static constexpr int32_t current_record_version = 2;
@@ -306,6 +303,9 @@ struct Unit : UnitBase {
 	uint8_t is_enemy_of_player(int32_t, uint32_t) override;
 	uint8_t is_enemy_of_unit(Unit*, bool) override;
 	void standing_orders(int32_t) override;
+	// Network battle opponent reference (0x005b2820, 0x005b2800).
+	int32_t set_opponent(Unit* other);
+	Unit* get_opponent();
 	// The vtable's step (slot 0x4c) and teleport (slot 0x50): for the screen
 	// player outside a network game, the check of the move
 	// (can_move_to_adjacent_tile, can_teleport_to), a war confirmed with the
@@ -848,17 +848,6 @@ struct Unit : UnitBase {
 	// arrival and the save's reader inline it.
 	void enter(Tile* t);
 };
-// this pointer (0x005b2820 and 0x005b2800).
-struct UnitBattle {
-	uint8_t other_state[0x1c];
-	int32_t opponent;
-	CIV3_FIELDS(opponent)
-
-	int32_t set_opponent(Unit* other);
-	Unit* get_opponent();
-};
-static_assert(offsetof(UnitBattle, opponent) ==
-              offsetof(Unit, opponent) - offsetof(Unit, unknown_22c));
 
 // Original Unit.item_vtable = IdList::item_base.
 inline Unit* find_unit(IdList* units, int32_t id) { return static_cast<Unit*>(units->object(id)); }

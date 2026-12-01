@@ -29,9 +29,6 @@ uint32_t civ3::game::method_one_second() { return 1; }
 uint32_t civ3::game::method_one_2(civ3::Word, civ3::Word) { return 1; }
 namespace civ3::game {
 
-uint32_t method_first_argument(uint32_t argument) { return argument; }
-void* method_this(void* self) { return self; }
-
 // The form is recovered from its embedded surface.
 Form* method_this_from_surface(Surface* self) { return Form::from_surface(self); }
 

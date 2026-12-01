@@ -15,7 +15,7 @@ struct FileWindow : Form {
 	void delete_instance(uint32_t) override;
 	uint32_t invoke_button(int32_t) override;
 	ScrollBar* make_scroll_bar() override;
-	uint32_t translate_control_value(uint32_t) override;
+	Window* release_scroll_bar(Window*) override;
 	uint32_t scroll_tracked(int32_t, int32_t) override;
 	uint32_t scroll_moved(int32_t, int32_t) override;
 	void list_selection(int32_t) override;

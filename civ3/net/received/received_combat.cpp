@@ -50,7 +50,7 @@ void move_to(Unit* u, int32_t x, int32_t y) {
 
 // Whether a battle of the network game holds the unit (unit_opponent).
 bool in_battle(Unit* u) {
-	return u->battle()->get_opponent() != 0;
+	return u->get_opponent() != nullptr;
 }
 
 // Whether a battle is fought at (x, y) (mp_check_current_combat).

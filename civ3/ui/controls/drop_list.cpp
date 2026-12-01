@@ -68,8 +68,8 @@ ScrollBar* drop_list_slot_18(Form* form) {
 	return static_cast<civ3::Control*>(list_box_form(form))->parent_slot_20();
 }
 
-uint32_t drop_list_slot_1c(Form* form, uint32_t value) {
-	return static_cast<civ3::Control*>(list_box_form(form))->parent_slot_24(value);
+Window* drop_list_slot_1c(Form* form, Window* bar) {
+	return static_cast<civ3::Control*>(list_box_form(form))->parent_slot_24(bar);
 }
 
 uint32_t drop_list_slot_58(Form* form) {

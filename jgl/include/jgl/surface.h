@@ -131,8 +131,7 @@ struct Surface : Object {
 	uint8_t lock[0x18]; // a CRITICAL_SECTION
 	// Its pixel format, which slot 0xe4 points to: as SurfaceFormat,
 	// then the channels' shifts and masks of its 16-bit pixels, RGB555's.
-	int32_t bits;
-	int32_t rgb565;
+	SurfaceFormat pixel_format;
 	uint16_t red_shift;
 	uint16_t green_shift;
 	uint16_t blue_shift;
@@ -181,7 +180,7 @@ struct Surface : Object {
 	// constructor picks by graphsy's IsRGB565 (SurfaceFormat). Slot 0x84
 	// draws the surface with it as its sprite's key.
 	uint32_t clear_colour;
-	CIV3_FIELDS(vtable, unknown_04, unknown_08, lock, bits, rgb565, red_shift, green_shift, blue_shift, red_mask,
+	CIV3_FIELDS(vtable, unknown_04, unknown_08, lock, pixel_format, red_shift, green_shift, blue_shift, red_mask,
 	            green_mask, blue_mask, width, height, pitch, clip, bounds, unknown_64, unknown_74, unknown_75,
 	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
