@@ -263,8 +263,8 @@ void civ3::DiplomacyForm::clear_deal() {
 		if (civ3::net::is_multiplayer()) {
 			the_mp_object().MpObject::send_end_deals(screen, other);
 		} else {
-			player(screen)->end_deal_item(other, 0, 0, 0);
-			player(self->other)->end_deal_item(civ3::screen_player(), 0, 0, 0);
+			player(civ3::game_state, screen)->end_deal_item(civ3::game_state, other, 0, 0, 0);
+			player(civ3::game_state, self->other)->end_deal_item(civ3::game_state, civ3::screen_player(), 0, 0, 0);
 		}
 	}
 	self->first_their_offer = 0;

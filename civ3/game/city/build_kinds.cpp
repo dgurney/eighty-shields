@@ -63,13 +63,13 @@ bool happy(civ3::biq::Building* b) { return b->happy > 0 || b->happy_all_cities 
 } // namespace
 
 // Recursively includes kinds from buildings gained free in every city or on the continent.
-int32_t civ3::Game::kinds_of_building(int32_t building, bool often) {
+int32_t civ3::Game::kinds_of_building(civ3::GameState& rules_state, int32_t building, bool often) {
 	Game* g = this;
-	Scenario* s = &the_scenario();
+	Scenario* s = &rules_state.scenario;
 	biq::Building* b = &s->buildings[static_cast<uint32_t>(building)];
 	int32_t k = 0;
-	if (b->gain_in_every_city != -1) k = g->kinds_of_building(b->gain_in_every_city, often);
-	if (b->gain_on_continent != -1) k |= g->kinds_of_building(b->gain_on_continent, often);
+	if (b->gain_in_every_city != -1) k = g->kinds_of_building(rules_state, b->gain_in_every_city, often);
+	if (b->gain_on_continent != -1) k |= g->kinds_of_building(rules_state, b->gain_on_continent, often);
 	k |= of(b->flags, often, building_flags);
 	k |= of(b->wonder_flags, often, wonder_flags);
 	k |= of(b->small_wonder_flags, often, small_wonder_flags);
@@ -85,15 +85,15 @@ int32_t civ3::Game::kinds_of_building(int32_t building, bool often) {
 	return k;
 }
 
-int32_t civ3::Game::kinds_of_unit_type(int32_t type, bool often) {
-	return of(the_scenario().unit_types[static_cast<uint32_t>(type)].ai_strategies, often, unit_strategies);
+int32_t civ3::Game::kinds_of_unit_type(civ3::GameState& rules_state, int32_t type, bool often) {
+	return of(rules_state.scenario.unit_types[static_cast<uint32_t>(type)].ai_strategies, often, unit_strategies);
 }
 
-int32_t civ3::Game::kinds_of_tech(int32_t tech) {
+int32_t civ3::Game::kinds_of_tech(civ3::GameState& rules_state, int32_t tech) {
 	Game* g = this;
-	Scenario* s = &the_scenario();
+	Scenario* s = &rules_state.scenario;
 	int32_t k = of(s->techs[static_cast<uint32_t>(tech)].flags, false, tech_flags);
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	for (uint32_t j = 0; j < map_jobs; ++j)
 		if (s->worker_jobs[j].required_tech == tech) k |= of(map->jobs[j].adds, false, job_adds);
 	for (int32_t i = 0; i < s->resource_count; ++i) {
@@ -105,7 +105,7 @@ int32_t civ3::Game::kinds_of_tech(int32_t tech) {
 	}
 	const int32_t types = s->unit_type_count;
 	for (int32_t i = 0; i < types; ++i)
-		if (s->unit_types[static_cast<uint32_t>(i)].required_tech == tech) k |= g->kinds_of_unit_type(i, true);
+		if (s->unit_types[static_cast<uint32_t>(i)].required_tech == tech) k |= g->kinds_of_unit_type(rules_state, i, true);
 	const int32_t governments = s->government_count;
 	for (int32_t i = 0; i < governments; ++i) {
 		biq::Government* gov = &s->governments[static_cast<uint32_t>(i)];
@@ -115,7 +115,7 @@ int32_t civ3::Game::kinds_of_tech(int32_t tech) {
 	}
 	const int32_t buildings = s->building_count;
 	for (int32_t i = 0; i < buildings; ++i)
-		if (s->buildings[static_cast<uint32_t>(i)].required_tech == tech) k |= g->kinds_of_building(i, true);
+		if (s->buildings[static_cast<uint32_t>(i)].required_tech == tech) k |= g->kinds_of_building(rules_state, i, true);
 	const int32_t citizens = s->citizen_count;
 	for (int32_t i = 0; i < citizens; ++i) {
 		biq::Citizen* z = &s->citizens[static_cast<uint32_t>(i)];

@@ -5,6 +5,7 @@
 // territory's change redraws their marks over it and a city razed drops its;
 // and its undoing, as the screen steps back.
 
+#include "civ3/game/state.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/player.h"
@@ -66,7 +67,7 @@ ReplayCityTile* find(int32_t x, int32_t y) {
 }
 
 uint32_t colour_of(uint8_t player) {
-	return civ3::player(player)->civ_color();
+	return civ3::player(civ3::game_state, player)->civ_color(civ3::game_state);
 }
 
 // A node of the replay's list of turns, its turn.

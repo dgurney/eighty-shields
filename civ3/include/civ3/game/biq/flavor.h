@@ -9,6 +9,8 @@
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
 
+namespace civ3 { struct GameState; }
+
 namespace civ3::biq {
 
 // A flavour: the file's record, a version, a name and the relations, which
@@ -68,7 +70,7 @@ struct Flavors {
 	// The constructor (the scenario's, which makes the object on the heap):
 	// its vector empty, then the reset. The destructor resets it first, which
 	// leaves as many flavours as its count, and then the vector's.
-	Flavors();
+	explicit Flavors(GameState&);
 	~Flavors();
 
 	// What a new flavour is (the reset's and the flavour reader's defaults).
@@ -78,13 +80,13 @@ struct Flavors {
 	// made as many as the count.
 	void write(CrtFile* file);
 	// The seven default flavours, and FLAV's section read from `file`.
-	void reset();
-	void read(CrtFile* file);
+	void reset(GameState&);
+	void read(GameState&, CrtFile* file);
 	// The affinity of two sets of flavours, a bit each: the mean of their
 	// relations, 50 for none.
 	int32_t affinity(uint32_t ours, uint32_t theirs);
 
-	void append_trait_name(int32_t trait);
+	void append_trait_name(GameState&, int32_t trait);
 };
 
 } // namespace civ3::biq

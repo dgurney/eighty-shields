@@ -113,31 +113,31 @@ void resize(CampaignRecord* record, int32_t target, CampaignEntry* fill) {
 
 // The record's size in bytes, through its vtable, as the file's: 1.1 times
 // it, truncated.
-uint32_t file_size(CampaignRecord* record) {
-	const int32_t size = static_cast<int32_t>(static_cast<::civ3::DataIO*>(record)->record_size());
+uint32_t file_size(civ3::GameState& rules_state, CampaignRecord* record) {
+	const int32_t size = static_cast<int32_t>(static_cast<::civ3::DataIO*>(record)->record_size(rules_state));
 	return static_cast<uint32_t>(
 		civ3::ftol(static_cast<double>(size) * static_cast<double>(::civ3::source_literals::float_1_1.get())));
 }
 
 // The record read from its file through `mapped`, or the file made where it
 // cannot be opened.
-void read_or_create(CampaignRecord* record, MappedFile* mapped) {
+void read_or_create(civ3::GameState& rules_state, CampaignRecord* record, MappedFile* mapped) {
 	uint8_t* const view = mapped->open(record_file(), 1u);
 	if (!view) {
-		record->create();
+		record->create(rules_state);
 		return;
 	}
-	static_cast<::civ3::DataIO*>(record)->read(view);
+	static_cast<::civ3::DataIO*>(record)->read(rules_state, view);
 	mapped->close();
 }
 
 // The file made anew through a mapped file and the record written into it.
-void write(CampaignRecord* record) {
+void write(civ3::GameState& rules_state, CampaignRecord* record) {
 	civ3::ZeroFilled<MappedFile> mapped;
-	const uint32_t size = file_size(record);
+	const uint32_t size = file_size(rules_state, record);
 	uint8_t* const view =
 		mapped->create(record_file(), size, 1u);
-	static_cast<::civ3::DataIO*>(record)->write(view);
+	static_cast<::civ3::DataIO*>(record)->write(rules_state, view);
 	mapped->close();
 }
 
@@ -147,7 +147,7 @@ void write(CampaignRecord* record) {
 constexpr uint32_t label_size = 0x104, label_count = 19, first_campaign = 10, campaigns = 9;
 CIV3_GLOBAL(campaign_labels_loaded, campaign_labels_loaded, uint8_t);
 
-char* label(uint32_t i) { return civ3::campaign_labels()[static_cast<int32_t>(i)].ptr(); }
+char* label(civ3::GameState& rules_state, uint32_t i) { return rules_state.campaign_labels[static_cast<int32_t>(i)].ptr(); }
 
 // The score weighed by the difficulty, as the original's switch: twice it,
 // 1.8, 1.6, 1.4, 1.2, as it is and 0.8 times it from the hardest down, 0.6
@@ -167,11 +167,11 @@ int32_t weighed(uint32_t, int32_t score, int32_t difficulty) {
 }
 
 // The difficulty's name, the civilization's noun.
-char* difficulty_name(int32_t i) {
-	return civ3::the_scenario().difficulties[static_cast<uint32_t>(i)].name.ptr();
+char* difficulty_name(civ3::GameState& rules_state, int32_t i) {
+	return rules_state.scenario.difficulties[static_cast<uint32_t>(i)].name.ptr();
 }
-const char* civilization_noun(int32_t i) {
-	::civ3::biq::Civilization& civ = civ3::the_scenario().civilizations[static_cast<uint32_t>(i)];
+const char* civilization_noun(civ3::GameState& rules_state, int32_t i) {
+	::civ3::biq::Civilization& civ = rules_state.scenario.civilizations[static_cast<uint32_t>(i)];
 	return civ.get_noun();
 }
 
@@ -184,7 +184,7 @@ constexpr uint32_t victory_point_flags = 0x26000;
 // The record: no entries, then the least of them, each a copy of a cleared
 // entry; the labels read once; "CMRC"; the least again, emptied; and the
 // file made where it is not there.
-civ3::CampaignRecord::CampaignRecord() {
+civ3::CampaignRecord::CampaignRecord(civ3::GameState& rules_state) {
 	using namespace civ3::hall_of_fame;
 	CampaignRecord* record = this;
 	CampaignEntries* entries = &record->entries;
@@ -207,7 +207,7 @@ civ3::CampaignRecord::CampaignRecord() {
 			for (uint32_t i = 0; i < label_count; ++i) {
 				char* const line = reader->read_line();
 				const std::string s = text(line);
-				put(label(i), std::string_view(s).substr(0, label_size - 1));
+				put(label(rules_state, i), std::string_view(s).substr(0, label_size - 1));
 			}
 		}
 		reader->close();
@@ -224,10 +224,10 @@ civ3::CampaignRecord::CampaignRecord() {
 	if (mapped->open(record_file(), 1u))
 		mapped->close();
 	else
-		record->create();
+		record->create(rules_state);
 }
 
-bool civ3::CampaignRecord::create() {
+bool civ3::CampaignRecord::create(civ3::GameState& rules_state) {
 	CampaignRecord* record = this;
 	// The calls are below a frame of their own (the original's is a dword
 	// deeper once the search has found a file).
@@ -257,7 +257,7 @@ bool civ3::CampaignRecord::create() {
 		bool campaign = false;
 		const std::string entry_name = e->name_text();
 		for (uint32_t i = first_campaign; i < first_campaign + campaigns; ++i) {
-			const std::string l = text(label(i));
+			const std::string l = text(label(rules_state, i));
 			campaign = campaign || std::string_view(entry_name).starts_with(l);
 		}
 		if (campaign) {
@@ -271,14 +271,14 @@ bool civ3::CampaignRecord::create() {
 			record->count = k + 1;
 			CampaignEntry* to = record->entry(k);
 			to->assign(e);
-			::write(record);
+			::write(rules_state, record);
 			added = true;
 		}
 	} while (file::find_next(first.search, found));
 	return added;
 }
 
-bool civ3::CampaignRecord::reload() {
+bool civ3::CampaignRecord::reload(civ3::GameState& rules_state) {
 	CampaignRecord* record = this;
 	ZeroFilled<MappedFile> mapped_storage;
 	MappedFile* mapped = mapped_storage.get();
@@ -295,11 +295,11 @@ bool civ3::CampaignRecord::reload() {
 	}
 	record->unknown_1c = 0;
 	record->count = 0;
-	read_or_create(record, mapped);
+	read_or_create(rules_state, record, mapped);
 	return true;
 }
 
-bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race) {
+bool civ3::CampaignRecord::add(civ3::GameState& rules_state, int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race) {
 	CampaignRecord* record = this;
 	CampaignEntry won_storage;
 	constexpr uint32_t depth = 0x380;
@@ -309,13 +309,13 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	put(won->name.ptr(), text(name));
 	won->civilization = civilization;
 	won->score = score;
-	put(won->difficulty_name.ptr(), text(difficulty_name(difficulty)));
-	put(won->civilization_name.ptr(), text(civilization_noun(civilization)));
+	put(won->difficulty_name.ptr(), text(difficulty_name(rules_state, difficulty)));
+	put(won->civilization_name.ptr(), text(civilization_noun(rules_state, civilization)));
 	const int32_t weight = weighed(depth, score, difficulty);
 	{
 		ZeroFilled<MappedFile> mapped;
 		record->clear();
-		read_or_create(record, mapped.get());
+		read_or_create(rules_state, record, mapped.get());
 	}
 	int32_t i = 0;
 	const std::string won_name = won->name_text();
@@ -334,38 +334,38 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	// Names that the scenario left empty are asked for again: the
 	// difficulty's by the entry's own, which is the first.
 	if (won->difficulty_name.empty())
-		won->difficulty_name.assign(text(difficulty_name(won->difficulty)));
+		won->difficulty_name.assign(text(difficulty_name(rules_state, won->difficulty)));
 	e->difficulty_name.assign(won->difficulty_name_text());
 	if (won->civilization_name.empty())
-		won->civilization_name.assign(text(civilization_noun(won->civilization)));
+		won->civilization_name.assign(text(civilization_noun(rules_state, won->civilization)));
 	e->civilization_name.assign(won->civilization_name_text());
-	::write(record);
+	::write(rules_state, record);
 	return true;
 }
 
-void civ3::CampaignRecord::read_file() {
+void civ3::CampaignRecord::read_file(civ3::GameState& rules_state) {
 	CampaignRecord* record = this;
 	ZeroFilled<MappedFile> mapped;
 	record->entries.reset();
 	record->unknown_1c = 0;
 	record->count = 0;
-	read_or_create(record, mapped.get());
+	read_or_create(rules_state, record, mapped.get());
 }
 
-void civ3::hall_of_fame::scores_write(void*, int32_t victory, int32_t won) {
+void civ3::hall_of_fame::scores_write(civ3::GameState& rules_state, void*, int32_t victory, int32_t won) {
 	civ3::FixedString<0x100> buffer_storage{};
 	// The calls are below the original's frame, which saves edi only around
 	// the loop.
 	civ3::CrtFile* const f = crt::fopen(::source_literals::str_high_scores.ptr(), ::source_literals::str_append.ptr())
 	                       ;
 	const int32_t id = civ3::game::the_interface().screen_player();
-	Player* p = player(static_cast<uint32_t>(id));
-	std::string name = text(p->leader_name());
+	Player* p = player(rules_state, static_cast<uint32_t>(id));
+	std::string name = text(p->leader_name(rules_state));
 	for (char& ch : name)
 		if (ch == ' ') ch = '_';
 	buffer_storage.assign(name);
 	int32_t score;
-	if (the_game().flags & victory_point_flags) {
+	if (rules_state.game.flags & victory_point_flags) {
 		score = p->victory_points[0];
 	} else {
 		score = civ3::ftol(static_cast<double>(p->score));
@@ -386,9 +386,9 @@ int32_t civ3::hall_of_fame::score(int32_t score, int32_t difficulty) { return we
 
 // Whether every campaign of the record, read again, is won: its score weighed
 // by its difficulty at least 1. None where the read fails.
-bool civ3::CampaignRecord::all_won() {
+bool civ3::CampaignRecord::all_won(civ3::GameState& rules_state) {
 	CampaignRecord* record = this;
-	if (!record->reload()) return false;
+	if (!record->reload(rules_state)) return false;
 	const int32_t n = record->count;
 	for (int32_t i = 0; i < n; ++i)
 		if (weighed(0, record->entry(i)->score, record->entry(i)->difficulty) < 1) return false;
@@ -405,7 +405,7 @@ civ3::DataIO* civ3::CampaignEntry::delete_this(uint32_t flags) {
 // An entry's read (DataIO::read_slot, slot 0xc) from `bytes`: its version's
 // record, then the one of its fields from its name to its race, then, from
 // version 1, its names'. The bytes read.
-uint32_t civ3::CampaignEntry::read(void* a0) {
+uint32_t civ3::CampaignEntry::read(civ3::GameState&, void* a0) {
 	civ3::CampaignEntry* e = this;
 	uint8_t* const bytes = static_cast<uint8_t*>(a0);
 	const auto read = [&](const civ3::SavedRange<civ3::CampaignEntry>& r, uint8_t* at) {

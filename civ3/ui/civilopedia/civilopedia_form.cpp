@@ -1,5 +1,6 @@
 // The Civilopedia's form (civ3/include/civ3/ui/civilopedia_form.h).
 
+#include "civ3/game/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
@@ -137,7 +138,7 @@ void civ3::Civilopedia::paint() {
 		if (!e->shown_more) look = static_cast<uint32_t>(::source_literals::civilopedia_kind_backgrounds.get()[e->kind]);
 	}
 	self->backgrounds[static_cast<int32_t>(look)].draw(surface, 0, 0, nullptr);
-	if (char* const title = civ3::labels::get(ui::title_label))
+	if (char* const title = civ3::labels::get(civ3::game_state, ui::title_label))
 		surface->Surface::draw_text_right_with_font(static_cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
 	draw_alphabet();
 
@@ -190,7 +191,7 @@ void civ3::Civilopedia::paint() {
 	if (self->current == -1) {
 		more->close();
 		self->bars[ui::Entry::invalid].draw(surface, 0x1a, 0x3b, nullptr);
-		if (char* const text = civ3::labels::get(ui::invalid_entry_label))
+		if (char* const text = civ3::labels::get(civ3::game_state, ui::invalid_entry_label))
 			surface->Surface::draw_text_at(static_cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
 		return;
 	}
@@ -205,7 +206,7 @@ void civ3::Civilopedia::paint() {
 	const bool text_only = e->kind == ui::Entry::concept_kind || e->kind == ui::Entry::civilization;
 	const uint32_t name = text_only ? (e->shown_more ? ui::previous_label : ui::more_label)
 	                                : (e->shown_more ? ui::effects_label : labels::description);
-	create(more, civ3::labels::get(name), Civilopedia::more_id, 0x217, 0xde, 0x66, 0x11);
+	create(more, civ3::labels::get(civ3::game_state, name), Civilopedia::more_id, 0x217, 0xde, 0x66, 0x11);
 	pictures(more, &self->more_pictures[0], &self->more_pictures[1], &self->more_pictures[2]);
 	show(more);
 }
@@ -328,7 +329,7 @@ void civ3::Civilopedia::button(int32_t id) {
 	Civilopedia* self = this;
 	const auto sound = [&](uint32_t effect, bool turns) {
 		if (turns) self->page_sound = 0;
-		civ3::game::play_sound_effect(effect);
+		civ3::game::play_sound_effect(civ3::game_state, effect);
 	};
 	switch (id) {
 	case Civilopedia::close_id:

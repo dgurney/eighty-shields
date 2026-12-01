@@ -87,7 +87,7 @@ int32_t civ3::LeaderArt::load(int32_t who, bool is_civilization, int32_t era) {
 	backward_name = nullptr;
 	self->files(&forward_name, &backward_name, who, is_civilization, era);
 	const auto open = [&](Flc* flc, FlcPlayer* player, const char* name) {
-		char* const path = the_scenario().resolve(name, true);
+		char* const path = the_scenario().resolve(civ3::game_state, name, true);
 		flc->open(path, flc->load_flags, nullptr, 1u);
 		player->FlcPlayer::attach(flc, 0);
 	};
@@ -132,7 +132,7 @@ int32_t civ3::LeaderArt::files(char** forward, char** backward, int32_t who,
 	else if (is_civilization)
 		names(who, 0);
 	else
-		names(player(who)->race, player(who)->era);
+		names(player(civ3::game_state, who)->race, player(civ3::game_state, who)->era);
 	return 0;
 }
 

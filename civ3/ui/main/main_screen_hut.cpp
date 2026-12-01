@@ -79,7 +79,7 @@ void civ3::MainScreen::hut_message(int32_t player, int32_t x, int32_t y, int32_t
 	case settlers: {
 		tribe_name();
 		param(1, text());
-		biq::Government* government = &civ3::the_scenario().governments[civ3::player(player)->government];
+		biq::Government* government = &civ3::the_scenario().governments[civ3::player(civ3::game_state, player)->government];
 		param(2, government->name.ptr());
 		return tell(::source_literals::str_goody_settlers.ptr());
 	}

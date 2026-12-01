@@ -28,6 +28,6 @@ inline bool has_art(AerialView* self, int32_t art) {
 }
 
 // The city's owner's era.
-inline int32_t owner_era(AerialView* self) { return player(self->city->owner)->era; }
+inline int32_t owner_era(AerialView* self) { return player(civ3::game_state, self->city->owner)->era; }
 
 } // namespace civ3::ui::aerial

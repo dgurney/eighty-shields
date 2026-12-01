@@ -70,7 +70,7 @@ void civ3::MainScreen::zoom_key(uint32_t back, int32_t filter) {
 			if (x & 1) --x;
 			if (y & 1) ++x;
 		}
-		found = map::nearest_city(x, y, civ3::screen_player(), -1, -1, -1, nullptr);
+		found = map::nearest_city(civ3::game_state, x, y, civ3::screen_player(), -1, -1, -1, nullptr);
 		if (!found) return;
 		start = found->id;
 		zoom = start;
@@ -107,7 +107,7 @@ void civ3::MainScreen::bracket_key(uint32_t back, int32_t filter) {
 	// Filter 0: any movable owned unit; filter 1: same type as selected.
 	for (int32_t i = ui::next_index(start, units->last, back); i != start; i = ui::next_index(i, units->last, back)) {
 		Unit* u = find_unit(units, i);
-		if (!u || u->owner != civ3::screen_player() || !u->can_move()) continue;
+		if (!u || u->owner != civ3::screen_player() || !u->can_move(civ3::game_state)) continue;
 		if (filter == 0 || (filter == 1 && u->type == static_cast<Unit*>(self->current_unit_holder.current_unit)->type)) {
 			self->select_unit(u, 0u);
 			return;
@@ -141,20 +141,20 @@ void civ3::MainScreen::cancel() {
 void civ3::MainScreen::m_key() {
 	MainScreen* self = this;
 	// Mobilization requires a tech with flag 0x20 and is disallowed in anarchy or when already mobilized.
-	Player* p = player(self->screen_player);
+	Player* p = player(civ3::game_state, self->screen_player);
 	if (p->government == the_scenario().transition_government || p->mobilized == 1) return;
-	if (!p->knows_tech_with_flags(0x20u)) return;
+	if (!p->knows_tech_with_flags(civ3::game_state, 0x20u)) return;
 	ZeroFilled<GamePopup> popup_storage;
 	Popup* popup = popup_storage.get();
-	ui::set_text(popup, ::source_literals::str_changemobilization.ptr(), player(self->screen_player)->mobilized);
+	ui::set_text(popup, ::source_literals::str_changemobilization.ptr(), player(civ3::game_state, self->screen_player)->mobilized);
 	const int32_t chosen = popup->show(0, 0);
 	if (civ3::net::is_multiplayer()) {
 		if (chosen)
 			the_mp_object().MpObject::send_mobilization(self->screen_player, chosen);
 	} else if (chosen) {
-		Player* q = player(self->screen_player);
+		Player* q = player(civ3::game_state, self->screen_player);
 		q->mobilized = chosen;
-		q->recompute_gains();
+		q->recompute_gains(civ3::game_state);
 	}
 }
 

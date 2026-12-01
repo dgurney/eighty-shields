@@ -19,6 +19,8 @@
 // that shows the map, takes the player's keys and clicks and turns them into
 // the game's commands, and the messages it shows on the map.
 namespace civ3 {
+
+struct GameState;
 struct ContextMenu;
 }
 
@@ -454,7 +456,7 @@ struct MainGui : Form {
 struct ConsoleRecord : DataIO {
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t record_size() override;
+	uint32_t record_size(GameState&) override;
 };
 
 // Its CNSL record is its second base, after its form.

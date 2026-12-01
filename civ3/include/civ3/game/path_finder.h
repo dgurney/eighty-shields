@@ -7,6 +7,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 struct PathFinder {
 	// The fields its constructor sets: the ability and the building flags.
 	PathFinder();
@@ -42,11 +44,11 @@ struct PathFinder {
 		at_peace = 4,
 	};
 
-	int32_t find(uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
-	bool in_range(int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
-	int32_t find_unit();
-	int32_t find_city();
-	int32_t find_tile(uint32_t overlays, bool known_only);
+	int32_t find(GameState&, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
+	bool in_range(GameState&, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
+	int32_t find_unit(GameState&);
+	int32_t find_city(GameState&);
+	int32_t find_tile(GameState&, uint32_t overlays, bool known_only);
 
 	PathFinder* scalar_deleting_destructor(uint32_t flags);
 };

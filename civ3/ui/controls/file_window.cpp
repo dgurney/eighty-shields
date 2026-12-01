@@ -99,7 +99,7 @@ void civ3::FileWindow::create() {
 	JglSurface* list_drawing(list_surface->jgl_surface);
 	Clip* list_frame = list_drawing ? list_drawing->bounds_rect() : nullptr;
 	list_surface->Surface::draw_sprite_frame(list_frame, &the_popup_frame());
-	char* const file = civ3::the_scenario().resolve(::source_literals::str_file_window_icons.ptr(), true)
+	char* const file = civ3::the_scenario().resolve(civ3::game_state, ::source_literals::str_file_window_icons.ptr(), true)
 	                          ;
 	surface->Surface::read_pcx(file, nullptr, 0, 0x100, 2);
 	const struct {

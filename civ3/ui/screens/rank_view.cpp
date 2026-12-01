@@ -123,7 +123,7 @@ uint32_t frames_of(Flc* flc) { return flc->data ? flc->header->frames_per_direct
 // codes of its compare of the result with its argument (0x0064bf99).
 // The screen player's score's bulbs, before floor.
 double score_bulbs() {
-	Player* p = player(civ3::the_main_screen().screen_player);
+	Player* p = player(civ3::game_state, civ3::the_main_screen().screen_player);
 	return static_cast<double>(p->score) * static_cast<double>(bulbs_a_point);
 }
 double bulbs_held() {
@@ -140,7 +140,7 @@ uint32_t divide(uint32_t a, uint32_t b, const char* fn) {
 void sound_bulb(int32_t pitch_n, float per) {
 	const int32_t pitch = civ3::ftol(static_cast<double>(pitch_n) * static_cast<double>(per));
 	interface_sounds()[static_cast<int32_t>(bulb_sound)].set_pitch(static_cast<uint32_t>(pitch));
-	game::play_sound_effect(bulb_sound);
+	game::play_sound_effect(civ3::game_state, bulb_sound);
 }
 
 // The label beside bulb row `row`: "<the leader's name> <its title>",
@@ -148,8 +148,8 @@ void sound_bulb(int32_t pitch_n, float per) {
 void draw_title(RankView* self, uint32_t title_at, int32_t y) {
 	civ3::temp_str()[0] = 0;
 	const char* const title = label_text(title_at);
-	Player* p = player(civ3::the_main_screen().screen_player);
-	char* const name = p->leader_name();
+	Player* p = player(civ3::game_state, civ3::the_main_screen().screen_player);
+	char* const name = p->leader_name(civ3::game_state);
 	crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_two_texts.ptr(), crt::string_arg(name), crt::string_arg(title));
 	const int32_t length = static_cast<int32_t>(civ3::temp_str().size());
 	self->Surface::draw_text_centered(civ3::temp_str().ptr(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
@@ -220,7 +220,7 @@ void civ3::RankView::set_up() {
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	surface->Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
-		char* const path = the_scenario().resolve(name, true);
+		char* const path = the_scenario().resolve(civ3::game_state, name, true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	};
 	// The read picture's size, its height asked first.
@@ -257,7 +257,7 @@ void civ3::RankView::set_up() {
 		for (uint32_t k = 0; k < 4; ++k) {
 			Flc* flc = &self->flcs[k];
 			char* const path =
-			    the_scenario().resolve(art[static_cast<int32_t>(ui::flc_art + k)], true);
+			    the_scenario().resolve(civ3::game_state, art[static_cast<int32_t>(ui::flc_art + k)], true);
 			flc->open(path, flc->load_flags, nullptr, 1);
 			self->players[k].FlcPlayer::attach(flc, 0);
 		}
@@ -430,7 +430,7 @@ void civ3::RankView::draw_smash(int32_t elapsed) {
 	ui::draw_warrior(self, RankView::smash, frame);
 	if (!self->smash_sounded) {
 		self->smash_sounded = 1;
-		game::play_sound_effect(ui::smash_sound);
+		game::play_sound_effect(civ3::game_state, ui::smash_sound);
 	}
 }
 
@@ -483,19 +483,19 @@ void civ3::RankView::draw_result(int32_t elapsed) {
 		ui::draw_warrior(self, RankView::death, frame_of(RankView::death, RankView::scratch));
 		if (!self->result_sounded) {
 			self->result_sounded = 1;
-			game::play_sound_effect(ui::death_sound);
+			game::play_sound_effect(civ3::game_state, ui::death_sound);
 		}
 	} else if (lit >= ui::cheers_from) {
 		ui::draw_warrior(self, RankView::victory, frame_of(RankView::victory, RankView::victory));
 		if (!self->victory_sounded) {
 			self->victory_sounded = 1;
-			game::play_sound_effect(ui::victory_sound);
+			game::play_sound_effect(civ3::game_state, ui::victory_sound);
 		}
 	} else {
 		ui::draw_warrior(self, RankView::scratch, frame_of(RankView::scratch, RankView::scratch));
 		if (!self->result_sounded) {
 			self->result_sounded = 1;
-			game::play_sound_effect(ui::scratch_sound);
+			game::play_sound_effect(civ3::game_state, ui::scratch_sound);
 		}
 	}
 }

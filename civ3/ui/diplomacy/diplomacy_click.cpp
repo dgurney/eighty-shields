@@ -127,8 +127,8 @@ struct Click {
 	// The two parties.
 	int32_t me() { return civ3::the_main_screen().screen_player; }
 	int32_t other() { return self->other; }
-	Player* mine() { return player(me()); }
-	Player* theirs() { return player(other()); }
+	Player* mine() { return player(civ3::game_state, me()); }
+	Player* theirs() { return player(civ3::game_state, other()); }
 	bool person() { return (the_game().human_players & (1u << (theirs()->id & 31))) != 0; }
 	bool multiplayer() { return civ3::net::is_multiplayer(); }
 	int32_t screen_player() { return civ3::the_main_screen().shown_player(); }
@@ -139,7 +139,7 @@ struct Click {
 
 	Surface* surface() { return self; }
 	int32_t line_height() { return static_cast<int32_t>(surface()->Surface::line_height()); }
-	void sound(uint32_t effect) const { civ3::game::play_sound_effect(effect); }
+	void sound(uint32_t effect) const { civ3::game::play_sound_effect(civ3::game_state, effect); }
 
 	// The screen's parts.
 	void assemble() const { self->assemble_tradable_items(); }
@@ -279,7 +279,7 @@ struct Click {
 		if (multiplayer())
 			the_mp_object().MpObject::send_war(other(), me());
 		else
-			theirs()->declare_war(me(), 0);
+			theirs()->declare_war(civ3::game_state, me(), 0);
 		close();
 		noise(0);
 	}
@@ -291,7 +291,7 @@ struct Click {
 			mp_send_bounce_trespassers(&civ3::the_mp_object(), whose, from);
 			return false;
 		}
-		player(whose)->bounce_trespassers(from);
+		player(civ3::game_state, whose)->bounce_trespassers(civ3::game_state, from);
 		return true;
 	}
 
@@ -369,7 +369,7 @@ struct Click {
 	// What makes up the deal for `asked`, added to the list `first` of the
 	// two.
 	bool counter_offer(Player* asked, TripleList* first, TripleList* second, int32_t asker, bool demanding) {
-		return asked->make_up_deal(first, second, asker, 0u, 1u, demanding);
+		return asked->make_up_deal(civ3::game_state, first, second, asker, 0u, 1u, demanding);
 	}
 	void countered() {
 		say(counters, 0);
@@ -392,7 +392,7 @@ struct Click {
 
 	void say_ask_about_deal() {
 		noise(1);
-		const int32_t answer = theirs()->consider_trade(our_offers(), their_offers(), me(), 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
+		const int32_t answer = theirs()->consider_trade(civ3::game_state, our_offers(), their_offers(), me(), 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
 		if (answer == 0x24) {
 			say(would_accept, 0);
 			brighten();
@@ -469,7 +469,7 @@ struct Click {
 	void say_ask_for_loan() {
 		noise(1);
 		sound(0x15);
-		const bool lends = theirs()->propose_loan(our_offers(), their_offers(), me(), false, true);
+		const bool lends = theirs()->propose_loan(civ3::game_state, our_offers(), their_offers(), me(), false, true);
 		if (lends) {
 			self->mode = 3;
 			self->their_proposal = 1;
@@ -484,7 +484,7 @@ struct Click {
 	void say_ask_for_maps() {
 		noise(1);
 		sound(0x15);
-		const bool trades = theirs()->propose_map_0(our_offers(), their_offers(), me(), false, true);
+		const bool trades = theirs()->propose_map_0(civ3::game_state, our_offers(), their_offers(), me(), false, true);
 		self->can_say[ask_for_maps - ask_for_loan] = 0;
 		if (trades) {
 			self->mode = 3;
@@ -501,8 +501,8 @@ struct Click {
 	void say_demand_peace() {
 		noise(1);
 		const bool yields =
-		    theirs()->crowded_by(me()) &&
-		    mine()->ai_offer_peace(their_offers(), our_offers(), other(), false);
+		    theirs()->crowded_by(civ3::game_state, me()) &&
+		    mine()->ai_offer_peace(civ3::game_state, their_offers(), our_offers(), other(), false);
 		if (yields) {
 			self->mode = 3;
 			self->their_proposal = 1;
@@ -517,7 +517,7 @@ struct Click {
 	void say_ask_for_passage() {
 		noise(1);
 		const bool grants =
-		    theirs()->propose_passage(our_offers(), their_offers(), me(), false, true);
+		    theirs()->propose_passage(civ3::game_state, our_offers(), their_offers(), me(), false, true);
 		if (grants) {
 			self->mode = 1;
 			self->outcome = 0;
@@ -526,7 +526,7 @@ struct Click {
 		} else {
 			self->can_say[ask_for_passage - ask_for_loan] = 0;
 			// A third party whose regard of the other stands in the way.
-			const int32_t third = mine()->third_of_relation_3(other());
+			const int32_t third = mine()->third_of_relation_3(civ3::game_state, other());
 			if (third != -1)
 				say(refuses_over_third, third);
 			else
@@ -547,7 +547,7 @@ struct Click {
 	void say_threaten_trespassers() {
 		raise_relation(Player::threats);
 		noise(1);
-		const bool provoked = static_cast<bool>(theirs()->roll_to_declare_war(me()));
+		const bool provoked = static_cast<bool>(theirs()->roll_to_declare_war(civ3::game_state, me()));
 		if ((provoked || (theirs()->contact[me()] & 0x20)) && !(theirs()->treaties[me()] & 4)) {
 			war_by_them();
 			return;
@@ -571,7 +571,7 @@ struct Click {
 	void say_refuse_tribute() {
 		raise_relation(8);
 		noise(1);
-		if (theirs()->roll_to_declare_war(me()) && !(theirs()->treaties[me()] & 4)) {
+		if (theirs()->roll_to_declare_war(civ3::game_state, me()) && !(theirs()->treaties[me()] & 4)) {
 			war_by_them();
 			return;
 		}
@@ -614,7 +614,7 @@ struct Click {
 		if (multiplayer())
 			the_mp_object().MpObject::send_war(me(), other());
 		else
-			mine()->declare_war(other(), int32_t{self->outcome == 1});
+			mine()->declare_war(civ3::game_state, other(), int32_t{self->outcome == 1});
 		close();
 	}
 
@@ -785,8 +785,8 @@ struct Click {
 					amount.reset();
 				}
 			} else if (item == per_turn) {
-				const int32_t income = static_cast<int32_t>(static_cast<uint32_t>(side->total_income()));
-				if (*amount > income) amount = static_cast<int32_t>(static_cast<uint32_t>(side->total_income()));
+				const int32_t income = static_cast<int32_t>(static_cast<uint32_t>(side->total_income(civ3::game_state)));
+				if (*amount > income) amount = static_cast<int32_t>(static_cast<uint32_t>(side->total_income(civ3::game_state)));
 			}
 		}
 		return amount;
@@ -828,8 +828,8 @@ struct Click {
 				mp_send_offer(&civ3::the_mp_object(), other(), k, id, 0, 0, -1);
 				return table_changed();
 			}
-			mine()->hotseat_offer_first(k, id, 0, other());
-			theirs()->hotseat_offer_first(k, id, 0, me());
+			mine()->hotseat_offer_first(civ3::game_state, k, id, 0, other());
+			theirs()->hotseat_offer_first(civ3::game_state, k, id, 0, me());
 		}
 		put_first(their_offers(), new_offer(k, id, 0));
 		put_first(our_offers(), new_offer(k, id, 0));
@@ -867,7 +867,7 @@ struct Click {
 				mp_send_offer(&civ3::the_mp_object(), other(), k, id, amount, 0, -1);
 				return table_changed();
 			}
-			mine()->hotseat_offer(k, id, amount, other());
+			mine()->hotseat_offer(civ3::game_state, k, id, amount, other());
 		}
 		put_last(our_offers(), new_offer(k, id, amount));
 		item->offered |= DiplomacyForm::by_us;
@@ -921,7 +921,7 @@ struct Click {
 		const bool peace = kind == DiplomacyForm::treaties && id == 0;
 		if (peace && self->meeting) return leave_meeting(By::inline_code);
 		const auto withdraw = [&](Player* from, int32_t to) {
-			from->hotseat_withdraw(offer->item[0], offer->item[1], offer->item[2], to);
+			from->hotseat_withdraw(civ3::game_state, offer->item[0], offer->item[1], offer->item[2], to);
 		};
 		if (kind == DiplomacyForm::treaties || kind == DiplomacyForm::alliances || kind == DiplomacyForm::embargoes) {
 			item->offered = 0;
@@ -971,7 +971,7 @@ struct Click {
 		if (network)
 			the_mp_object().MpObject::send_end_deal_item(by, with, kind, id, amount);
 		else
-			player(by)->end_deal_item(with, static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
+			player(civ3::game_state, by)->end_deal_item(civ3::game_state, with, static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
 	}
 
 	// A deal in force ended, to make it anew: its items, the other's after
@@ -1025,7 +1025,7 @@ struct Click {
 			TripleNode* offer = static_cast<TripleNode*>(crt::operator_new(sizeof(TripleNode)));
 			if (offer) offer = new (offer) TripleNode(static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
 			put_last(our_offers(), offer);
-			ours_item = player(civ3::screen_player())->remove_deal_node(other(), ours_item);
+			ours_item = player(civ3::game_state, civ3::screen_player())->remove_deal_node(other(), ours_item);
 		}
 		self->trade_state = DiplomacyForm::new_deal;
 		assemble();
@@ -1053,7 +1053,7 @@ struct Click {
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(theirs_items) + 1); k > 0; --k)
 				theirs_head = theirs()->next_deal_node(civ3::screen_player(), theirs_head);
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(ours_items) + 1); k > 0; --k)
-				ours_head = player(civ3::screen_player())->next_deal_node(other(), ours_head);
+				ours_head = player(civ3::game_state, civ3::screen_player())->next_deal_node(other(), ours_head);
 		}
 	}
 
@@ -1061,14 +1061,14 @@ struct Click {
 	int32_t deals_rows() {
 		int32_t total = 0;
 		TripleNode* theirs_head = theirs()->first_deal_node(civ3::screen_player());
-		TripleNode* ours_head = player(civ3::screen_player())->first_deal_node(other());
+		TripleNode* ours_head = player(civ3::game_state, civ3::screen_player())->first_deal_node(other());
 		while (theirs_head && ours_head) {
 			const int32_t theirs_items = theirs_head->item[1], ours_items = ours_head->item[1];
 			total += theirs_items > ours_items ? theirs_items : ours_items;
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(theirs_items) + 1); k > 0; --k)
 				theirs_head = theirs()->next_deal_node(civ3::screen_player(), theirs_head);
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(ours_items) + 1); k > 0; --k)
-				ours_head = player(civ3::screen_player())->next_deal_node(other(), ours_head);
+				ours_head = player(civ3::game_state, civ3::screen_player())->next_deal_node(other(), ours_head);
 		}
 		return total;
 	}
@@ -1156,8 +1156,8 @@ struct Click {
 			sound(0xb);
 			return;
 		}
-		const auto screen = [&] { return player(civ3::screen_player()); };
-		const auto in_game = [&](Player* p) { return static_cast<uint8_t>(civ3::players::in_game(p)) != 0; };
+		const auto screen = [&] { return player(civ3::game_state, civ3::screen_player()); };
+		const auto in_game = [&](Player* p) { return static_cast<uint8_t>(civ3::players::in_game(civ3::game_state, p)) != 0; };
 		screen()->toggle_hotseat_accepted(other());
 		if (screen()->is_hotseat_accepted(other()) &&
 		    theirs()->is_hotseat_accepted(civ3::screen_player()) && in_game(screen()) && in_game(theirs())) {
@@ -1295,7 +1295,7 @@ uint32_t civ3::DiplomacyForm::run_form(uint32_t flags, Window* other) {
 
 bool civ3::DiplomacyForm::other_is_person() {
 	DiplomacyForm* self = this;
-	return (the_game().human_players & (1u << (player(self->other)->id & 31))) != 0;
+	return (the_game().human_players & (1u << (player(civ3::game_state, self->other)->id & 31))) != 0;
 }
 
 namespace civ3::ui {

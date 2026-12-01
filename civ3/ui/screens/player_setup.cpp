@@ -211,7 +211,7 @@ void civ3::PlayerSetup::list_civs(uint8_t new_game) {
 		} else if (v >= 0 && v <= count && ui::playable(v) && !(taken & civ3::bit(v))) {
 			ui::civ_of(self, k) = v;
 			if (ui::civ_of(self, k) != civ3::the_scenario().civilization_count && ui::civ_of(self, k) != 0) taken |= civ3::bit(ui::civ_of(self, k));
-		} else if (k >= 7 && !the_game().has_setup_kind(uint8_t{2})) {
+		} else if (k >= 7 && !the_game().has_setup_kind(civ3::game_state, uint8_t{2})) {
 			ui::civ_of(self, k) = 0;
 		} else {
 			ui::civ_of(self, k) = civ3::the_scenario().civilization_count;
@@ -289,8 +289,8 @@ void civ3::PlayerSetup::fill_lists() {
 			const auto add = [&](const char* text, int32_t value) {
 				p->add(text, value);
 			};
-			const auto none = [&] { add(civ3::labels::get(0x354), 0); };
-			const auto random = [&] { add(civ3::labels::get(0x884), civ3::the_scenario().civilization_count); };
+			const auto none = [&] { add(civ3::labels::get(civ3::game_state, 0x354), 0); };
+			const auto random = [&] { add(civ3::labels::get(civ3::game_state, 0x884), civ3::the_scenario().civilization_count); };
 			const int32_t v = ui::civ_of(self, k);
 			// Its own civilization first (none, random or its name), then random
 			// and none.

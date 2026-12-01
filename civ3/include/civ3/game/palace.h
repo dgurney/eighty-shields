@@ -8,13 +8,15 @@
 
 namespace civ3 {
 
+struct GameState;
+
 struct Palace : DataIO {
 	// The DataIO base: 0x00, "PALV"
 	const DataIO& io() const { return *this; }
 	Palace();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t record_size() override;
+	uint32_t record_size(GameState&) override;
 	uint32_t achievements;             // 0x1c, bit per achievement earned (0x0057ccd0)
 	int32_t parts[32];                 // 0x20, built style per slot, -1 if empty
 	int32_t levels_offered;            // 0xa0, total levels offered at last prompt (0x0057cd10)
@@ -32,7 +34,7 @@ struct Palace : DataIO {
 	// 0x0057ccd0
 	void earn_upgrade(uint32_t a);
 	// 0x0057cda0
-	void add_levels(int32_t player);
+	void add_levels(GameState&, int32_t player);
 	// (0x0057cd10) All the levels earned taken as offered.
 	void upgrade();
 	// (0x0057cd30) Whether a level earned is still to be offered: fewer offered

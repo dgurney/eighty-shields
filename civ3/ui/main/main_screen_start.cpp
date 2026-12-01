@@ -45,7 +45,7 @@ CIV3_STRING(str_play_intro, "PlayIntro");
 void civ3::MainScreen::new_game() {
 	MainScreen* self = this;
 	if (mp_join_pending()) return;
-	if (prefs::read_int(::source_literals::str_play_intro.ptr(), 1, 0) != 1) return;
+	if (prefs::read_int(civ3::game_state, ::source_literals::str_play_intro.ptr(), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 	civ3::FixedString<0x110> path{};
@@ -53,7 +53,7 @@ void civ3::MainScreen::new_game() {
 	ZeroFilled<MoviePlayer> playback;
 	MoviePlayer* movie = playback.get();
 	movie->window = graphics->window_handle();
-	char* const source = the_scenario().resolve(::source_literals::str_intro_movie.ptr(), false);
+	char* const source = the_scenario().resolve(civ3::game_state, ::source_literals::str_intro_movie.ptr(), false);
 	path.assign(cstr::view(source));
 	civ3::engine::pump_messages_idle();
 	static_cast<Form*>(self)->Form::clear(0x80000000u);
@@ -88,9 +88,9 @@ void civ3::MainScreen::debug_start() {
 	static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 	// The screen player's score and its civilization's names marked.
 	const int32_t p = civ3::the_main_screen().screen_player;
-	player(p)->score = 0;
+	player(civ3::game_state, p)->score = 0;
 	const auto civilization = [&]() -> auto& {
-		return civ3::the_scenario().civilizations[player(civ3::the_main_screen().screen_player)->race];
+		return civ3::the_scenario().civilizations[player(civ3::game_state, civ3::the_main_screen().screen_player)->race];
 	};
 	const std::string_view debug = "DEBUG";
 	// Each of the 0x28-byte names NUL-padded after the mark.
@@ -126,9 +126,9 @@ uint8_t civ3::MainScreen::watches_unit_at(int32_t x, int32_t y, Unit* u) {
 	MainScreen* self = this;
 	// What the screen player sees of the tile: by its units, cities and
 	// other means, and by air reconnaissance.
-	Tile* t = map::tile_at(x, y);
+	Tile* t = map::tile_at(civ3::game_state, x, y);
 	const uint32_t seen = t->visible[0] | t->visible[1] | t->visible[2] | t->visible_by_recon;
-	const uint32_t id = static_cast<uint32_t>(player(self->screen_player)->id);
+	const uint32_t id = static_cast<uint32_t>(player(civ3::game_state, self->screen_player)->id);
 	return (seen & 1u << (id & 31)) || u->owner == self->screen_player;
 }
 
@@ -142,15 +142,15 @@ uint8_t civ3::MainScreen::hides_unit(Unit* u) {
 	}
 	const int32_t screen = self->screen_player;
 	if (u->owner == screen) return 0;
-	if (player(screen)->contact[u->owner] >> 6 & 1) return 0;
-	if (!u->is_visible_to(screen, true)) return 1;
+	if (player(civ3::game_state, screen)->contact[u->owner] >> 6 & 1) return 0;
+	if (!u->is_visible_to(civ3::game_state, screen, true)) return 1;
 	Map* map = &the_map();
 	if (u->x < 0 || u->x >= map->width || u->y < 0 || u->y >= map->height) return 1;
-	if (map::tile_at(u->x, u->y)->has_city()) return 1;
+	if (map::tile_at(civ3::game_state, u->x, u->y)->has_city()) return 1;
 	// One in no transport or army shows, and one in an army that is in none;
 	// one in a transport, or in an army in one, does not.
 	if (u->container == -1) return 0;
-	Unit* army = u->containing_army();
+	Unit* army = u->containing_army(civ3::game_state);
 	if (army && army->container == -1) return 0;
 	return 1;
 }

@@ -8,6 +8,8 @@
 // Music, interface sounds, and the sound settings.
 namespace civ3 {
 
+struct GameState;
+
 struct MusicTrack {
 	FixedString<24> name;
 	int32_t introduction_count;
@@ -27,28 +29,28 @@ static_assert(offsetof(AudioEvent, sound) == 0x104);
 static_assert(offsetof(AudioEvent, enabled) == 0x108);
 
 namespace game {
-uint32_t play_sound_effect(uint32_t effect);
+uint32_t play_sound_effect(GameState&, uint32_t effect);
 } // namespace game
 
 } // namespace civ3
 
 namespace civ3::game {
 
-uint32_t map_music_custom(bool cd, const char* prefix);
-uint32_t initialize_map_music(uint32_t player, uint32_t era, uint8_t introduction);
-uint32_t main_menu_music();
-uint32_t map_music_stop();
-uint32_t game_cleanup();
-uint32_t map_music_next_track();
-uint32_t map_music_poll();
-uint32_t interface_sound_load(uint16_t* system);
-void play_city_sound(uint32_t index);
+uint32_t map_music_custom(GameState&, bool cd, const char* prefix);
+uint32_t initialize_map_music(GameState&, uint32_t player, uint32_t era, uint8_t introduction);
+uint32_t main_menu_music(GameState&);
+uint32_t map_music_stop(GameState&);
+uint32_t game_cleanup(GameState&);
+uint32_t map_music_next_track(GameState&);
+uint32_t map_music_poll(GameState&);
+uint32_t interface_sound_load(GameState&, uint16_t* system);
+void play_city_sound(GameState&, uint32_t index);
 // The popups' sound hook: the choices' sounds, which it reads as audio
 // events, and whether they are shown, which it ignores.
 uint32_t unit_sound_event(void* sounds, uint32_t shown);
 uint32_t ok_click_sound_play();
 uint32_t button_hover_sound_play();
-uint32_t sound_set_up(uint16_t* system);
+uint32_t sound_set_up(GameState&, uint16_t* system);
 
 } // namespace civ3::game
 
@@ -56,21 +58,21 @@ namespace civ3::game {
 
 uint32_t unused_playlist_initialize();
 void unused_playlist_destroy();
-uint32_t menu_sound_initialize();
+uint32_t menu_sound_initialize(GameState&);
 void menu_sound_destroy();
-uint32_t credits_sound_initialize();
+uint32_t credits_sound_initialize(GameState&);
 void credits_sound_destroy();
 uint32_t unit_sounds_initialize();
 void unit_sounds_destroy();
-uint32_t interface_sounds_initialize();
+uint32_t interface_sounds_initialize(GameState&);
 void interface_sounds_destroy();
 uint32_t diplomacy_sounds_initialize();
 void diplomacy_sounds_destroy();
-uint32_t button_hover_sound_initialize();
+uint32_t button_hover_sound_initialize(GameState&);
 void button_hover_sound_destroy();
 uint32_t ok_click_sound_initialize();
 void ok_click_sound_destroy();
-uint32_t diplomacy_sound_initialize();
+uint32_t diplomacy_sound_initialize(GameState&);
 void diplomacy_sound_destroy();
 uint32_t title_sound_initialize();
 void title_sound_destroy();

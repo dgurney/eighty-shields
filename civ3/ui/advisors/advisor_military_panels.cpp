@@ -73,7 +73,7 @@ void MilitaryAdvisor::draw_panel_headings() {
 		text_clear();
 		text_add(self->capture_text()[2].ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
-		text_add(player(self->shown_player)->civ_noun());
+		text_add(player(civ3::game_state, self->shown_player)->civ_noun(civ3::game_state));
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(self->capture_text()[label].ptr());
 	};
@@ -92,7 +92,7 @@ void MilitaryAdvisor::draw_taken_units() {
 	DrawingFont* font = get_font(0xa);
 	surface->Surface::set_font(font, nullptr, nullptr, nullptr);
 	const auto race_owner = [&](Unit* u) {
-		return the_scenario().civilizations[u->race].player();
+		return the_scenario().civilizations[u->race].player(civ3::game_state);
 	};
 	// A panel's four rows or two, each a unit's picture under what it says,
 	// from the panel's page, and whether more than fit (with the count).
@@ -125,8 +125,8 @@ void MilitaryAdvisor::draw_taken_units() {
 			return;
 		}
 		text_clear();
-		char* const said = adjective ? player(race_owner(u))->civ_adjective()
-		                                : player(u->owner)->civ_noun();
+		char* const said = adjective ? player(civ3::game_state, race_owner(u))->civ_adjective(civ3::game_state)
+		                                : player(civ3::game_state, u->owner)->civ_noun(civ3::game_state);
 		text_add(said);
 		if (static_cast<int32_t>(surface->Surface::text_width(civ3::temp_str().ptr())) > 0x3a) {
 			do {
@@ -147,12 +147,12 @@ void MilitaryAdvisor::draw_taken_units() {
 		Unit* at = static_cast<Unit*>(units->object(id));
 		if (!at) continue;
 		Unit* u = at;
-		if (u->race == player(u->owner)->race) continue;
+		if (u->race == player(civ3::game_state, u->owner)->race) continue;
 		const int32_t shown = self->shown_player;
 		if (u->owner == civ3::screen_player()) row(ours_taken, u, true);
-		if (u->race == player(civ3::screen_player())->race) row(ours_lost, u, false);
+		if (u->race == player(civ3::game_state, civ3::screen_player())->race) row(ours_lost, u, false);
 		if (u->owner == shown) row(theirs_taken, u, true);
-		if (u->race == player(shown)->race) row(theirs_lost, u, false);
+		if (u->race == player(civ3::game_state, shown)->race) row(theirs_lost, u, false);
 	}
 	for (Panel* panel : {&ours_taken, &ours_lost, &theirs_taken, &theirs_lost}) {
 		ScrollBar* bar = panel->bar;

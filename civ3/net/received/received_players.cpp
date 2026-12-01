@@ -30,15 +30,15 @@ bool in_game(Player* p) { return (the_game().player_bits >> (static_cast<uint32_
 } // namespace civ3::net
 
 void civ3::MpObject::receive_preferences(net::PreferencesMessage* message) {
-	player(message->player)->repeat_unit_production = message->set;
+	player(civ3::game_state, message->player)->repeat_unit_production = message->set;
 }
 
 void civ3::MpObject::receive_research(net::ResearchMessage* message) {
-	player(message->player)->research_bulbs = message->bulbs;
+	player(civ3::game_state, message->player)->research_bulbs = message->bulbs;
 }
 
 void civ3::MpObject::receive_diplomacy(net::DiplomacyMessage* message) {
-	uint32_t& contact = player(message->player)->contact[message->other];
+	uint32_t& contact = player(civ3::game_state, message->player)->contact[message->other];
 	if (message->clear) contact &= ~message->bits;
 	else contact |= message->bits;
 }
@@ -61,7 +61,7 @@ void civ3::MpObject::receive_contacts(net::ContactsMessage* message) {
 	// Each dword cleared and then or'ed with the message's, which sets it.
 	for (uint32_t p = 0; p < net::ContactsMessage::taken; ++p) {
 		for (uint32_t k = 0; k < net::ContactsMessage::taken; ++k) {
-			uint32_t& contact = player(p)->contact[k];
+			uint32_t& contact = player(civ3::game_state, p)->contact[k];
 			contact = 0;
 			contact |= message->contact[p][k];
 		}
@@ -95,11 +95,11 @@ void civ3::MpObject::receive_request_end(net::MessageHead*) {
 	MpObject* self = this;
 	if (self->end_requested) return;
 	self->end_requested = 1;
-	victory::check(true);
+	victory::check(civ3::game_state, true);
 }
 
 void civ3::MpObject::receive_run_game(net::RunGameMessage* message) {
-	player(message->player)->run_unit_orders(false);
+	player(civ3::game_state, message->player)->run_unit_orders(civ3::game_state, false);
 }
 
 void civ3::MpObject::receive_wake_transported(net::WakeTransportedMessage* message) {
@@ -109,9 +109,9 @@ void civ3::MpObject::receive_wake_transported(net::WakeTransportedMessage* messa
 
 void civ3::MpObject::receive_check_elimination(net::CheckEliminationMessage* message) {
 	MpObject* self = this;
-	if (!net::in_game(player(message->player))) return;
+	if (!net::in_game(player(civ3::game_state, message->player))) return;
 	self->elimination_step = self->step;
-	player(message->player)->check_elimination(-1, 0, true);
+	player(civ3::game_state, message->player)->check_elimination(civ3::game_state, -1, 0, true);
 }
 
 void civ3::MpObject::receive_queue_add(net::QueueAddMessage* message) {
@@ -122,7 +122,7 @@ void civ3::MpObject::receive_queue_add(net::QueueAddMessage* message) {
 void civ3::MpObject::receive_landmass_rally(net::LandmassRallyMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
 	if (!city) return;
-	city->set_landmass_rally(message->x, message->y);
+	city->set_landmass_rally(civ3::game_state, message->x, message->y);
 }
 
 void civ3::MainScreen::set_debug_unit(int32_t player, int32_t type, int32_t experience) {

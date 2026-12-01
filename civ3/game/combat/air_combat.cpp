@@ -27,15 +27,15 @@ CIV3_STRING(str_air_interceptor_destroyed, "AIRINTERCEPTORDESTROYED");
 
 using civ3::Unit;
 
-bool hit(Unit* u) {
+bool hit(civ3::GameState& rules_state, Unit* u) {
 	const int32_t damage = static_cast<int32_t>(static_cast<uint32_t>(u->damage) + 1);
 	u->damage = damage < 0 ? 0 : damage;
-	const int32_t maximum = u->max_hit_points();
+	const int32_t maximum = u->max_hit_points(rules_state);
 	return static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u->damage)) <= 0;
 }
 
-int32_t hit_points(Unit* u) {
-	const int32_t maximum = u->max_hit_points();
+int32_t hit_points(civ3::GameState& rules_state, Unit* u) {
+	const int32_t maximum = u->max_hit_points(rules_state);
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u->damage));
 	return std::clamp(left, 0, 9999);
 }
@@ -59,7 +59,7 @@ int32_t series(int32_t hits, int32_t losses, int32_t chance) {
 
 } // namespace
 
-void civ3::Fighter::finish_air_combat(Unit* interceptor, Unit* bomber, int32_t, int32_t, bool won) {
+void civ3::Fighter::finish_air_combat(civ3::GameState& rules_state, Unit* interceptor, Unit* bomber, int32_t, int32_t, bool won) {
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	const char* message = nullptr;
 	Unit* shown = interceptor;
@@ -73,46 +73,46 @@ void civ3::Fighter::finish_air_combat(Unit* interceptor, Unit* bomber, int32_t, 
 		civ3::game::the_interface().map_message(shown->x, shown->y, message, 0);
 	Unit* winner = won ? interceptor : bomber;
 	Unit* loser = won ? bomber : interceptor;
-	winner->score_kill(loser, false);
+	winner->score_kill(rules_state, loser, false);
 	if (civ3::net::is_multiplayer())
 		the_mp_object().MpObject::despawn(loser->id, winner->owner, 0, 1, 0, 0);
 	else
-		loser->despawn(winner->owner, false, true, false, false, false, false);
+		loser->despawn(rules_state, winner->owner, false, true, false, false, false, false);
 }
 
-void civ3::Fighter::air_combat(Unit* interceptor, Unit* bomber, int32_t x, int32_t y) {
+void civ3::Fighter::air_combat(civ3::GameState& rules_state, Unit* interceptor, Unit* bomber, int32_t x, int32_t y) {
 	Fighter* f = this;
-	if (interceptor->attack_strength() == 0 &&
-	    bomber->defence_strength() == 0)
+	if (interceptor->attack_strength(rules_state) == 0 &&
+	    bomber->defence_strength(rules_state) == 0)
 		return;
 	bool won;
 	for (;;) {
-		const int32_t chance = f->odds(interceptor, bomber, false, true);
-		const int32_t roll = the_game().random.draw(1024u);
+		const int32_t chance = f->odds(rules_state, interceptor, bomber, false, true);
+		const int32_t roll = rules_state.game.random.draw(1024u);
 		if (roll < chance) {
-			if (hit(interceptor)) { won = false; break; }
-		} else if (hit(bomber)) {
+			if (hit(rules_state, interceptor)) { won = false; break; }
+		} else if (hit(rules_state, bomber)) {
 			won = true;
 			break;
 		}
 	}
 	if (!civ3::net::is_multiplayer()) {
 		if (civ3::game::the_interface().watches(x, y, bomber))
-			bomber->animate_air_combat(x, y, interceptor, won);
-		f->finish_air_combat(interceptor, bomber, x, y, won);
+			bomber->animate_air_combat(rules_state, x, y, interceptor, won);
+		f->finish_air_combat(rules_state, interceptor, bomber, x, y, won);
 		return;
 	}
 	const int32_t owner = interceptor->owner;
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (owner != screen) {
 		if (!civ3::net::is_multiplayer_host()) return;
-		const uint32_t id = civ3::player(owner)->id;
-		if (the_game().human_players & (1u << (id & 31))) return;
+		const uint32_t id = civ3::player(rules_state, owner)->id;
+		if (rules_state.game.human_players & (1u << (id & 31))) return;
 	}
 	the_mp_object().MpObject::send_unit_action(interceptor->id, 0, ~0u, won, 6, x, y, 0, bomber->id);
 }
 
-int32_t civ3::Fighter::eval_tile_vulnerability(Unit* attacker, int32_t x, int32_t y) {
+int32_t civ3::Fighter::eval_tile_vulnerability(civ3::GameState& rules_state, Unit* attacker, int32_t x, int32_t y) {
 	Fighter* f = this;
 	f->attack_direction = -1;
 	f->attacker_x = attacker->x;
@@ -120,16 +120,16 @@ int32_t civ3::Fighter::eval_tile_vulnerability(Unit* attacker, int32_t x, int32_
 	f->defender_x = x;
 	f->defender_y = y;
 	f->attacker = attacker;
-	Unit* defender = f->choose_defender(x, y);
+	Unit* defender = f->choose_defender(rules_state, x, y);
 	f->defender = defender;
 	if (!defender) return 1024;
 
-	int32_t defending = hit_points(defender);
-	int32_t attacking = hit_points(attacker);
-	const int32_t chance = f->odds(attacker, defender, false, false);
-	Unit* bombarder = f->defensive_bombarder(attacker, defender);
+	int32_t defending = hit_points(rules_state, defender);
+	int32_t attacking = hit_points(rules_state, attacker);
+	const int32_t chance = f->odds(rules_state, attacker, defender, false, false);
+	Unit* bombarder = f->defensive_bombarder(rules_state, attacker, defender);
 	const int32_t bombard_damage = bombarder &&
-	                                     1024 - f->odds(bombarder, attacker, true, true) >= 512
+	                                     1024 - f->odds(rules_state, bombarder, attacker, true, true) >= 512
 	                                 ? 1 : 0;
 	attacking = std::max(attacking - bombard_damage, 1);
 

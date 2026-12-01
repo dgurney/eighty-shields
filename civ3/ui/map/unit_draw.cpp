@@ -76,12 +76,12 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	UiRect* tile_rect = &tile_rect_storage, *marker_rect = &marker_rect_storage;
 	Animation* a = &self->animation;
 	Unit* army = static_cast<Unit*>(id_list::object(&the_unit_list(), self->container));
-	if (army && !static_cast<uint8_t>(army->has_ability(static_cast<int32_t>(civ3::biq::UnitType::army))))
+	if (army && !static_cast<uint8_t>(army->has_ability(civ3::game_state, static_cast<int32_t>(civ3::biq::UnitType::army))))
 		army = nullptr;
 	Sprite* sprite = a->holds_art ? a->player.FlcPlayer::loaded_sprite() : nullptr;
 	int32_t x = a->x, y = a->y;
 	const bool zoomed = civ3::the_scenario().map_zoomed != 0;
-	if (self->has_ability(static_cast<int32_t>(civ3::biq::UnitType::army)) &&
+	if (self->has_ability(civ3::game_state, static_cast<int32_t>(civ3::biq::UnitType::army)) &&
 	    self->army_top_defender != -1) {
 		x += zoomed ? 20 : 40;
 		if (a->kind == 3 && a->playing_direction == 2) y += zoomed ? -10 : -20;
@@ -105,7 +105,7 @@ UiRect* unit_frame_rect(Unit* self, int32_t dx, int32_t dy, int32_t rest) {
 	}
 	// A tile's width or height, asked of the map anew each time.
 	const auto tile_size = [&](bool width) {
-		const bool z = static_cast<uint8_t>(the_map().zoomed()) != 0;
+		const bool z = static_cast<uint8_t>(the_map().zoomed(civ3::game_state)) != 0;
 		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
 	};
 	if (civ3::the_main_screen().current_unit_holder.current_unit == self || (the_game().preferences & 0x800) || army) {
@@ -156,7 +156,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	if ((debug_bits() & 1) == 1 && (clean_map_bits() & 0x10000)) return;
 	const auto screen_player = civ3::the_main_screen().screen_player;
 	const auto has = [&](uint32_t ability) {
-		return static_cast<uint8_t>(self->has_ability(ability)) != 0;
+		return static_cast<uint8_t>(self->has_ability(civ3::game_state, ability)) != 0;
 	};
 	int32_t owner = self->owner;
 	if ((debug_bits() & reveal_all) != reveal_all && has(civ3::biq::UnitType::hidden_nationality) && screen_player != -1 && screen_player != 0 &&
@@ -169,7 +169,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	if (has(civ3::biq::UnitType::army)) {
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
-		Palette* own = player_palettes()[player(self->owner)->colour];
+		Palette* own = player_palettes()[player(civ3::game_state, self->owner)->colour];
 		if (JglPalette* jgl = drawing_palette(own)) jgl->get_entries(colours, 0u, 0x10u);
 		repeat_colours(colours, 4);
 		if (!palette->jgl_palette) palette->make_palette();
@@ -188,13 +188,13 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	y -= dy;
 	x -= dx;
 	const auto viewer = civ3::the_main_screen().screen_player;
-	if (!static_cast<uint8_t>(self->is_visible_to(viewer, 1u)) &&
+	if (!static_cast<uint8_t>(self->is_visible_to(civ3::game_state, viewer, 1u)) &&
 	    (debug_bits() & reveal_all) != reveal_all)
 		return;
 	const auto on_city = [&] {
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(self->y) + ((static_cast<uint32_t>(self->x) & 0xffff) >> 1)) & 0xffff;
-		return static_cast<uint8_t>(map->tile(index)->has_city()) != 0;
+		return static_cast<uint8_t>(map->tile(civ3::game_state, index)->has_city()) != 0;
 	};
 	Unit* current = civ3::the_main_screen().current_unit_holder.current_unit;
 	if (!(the_game().preferences & units_on_cities) && on_city() && current != self && !self->unknown_24e) {
@@ -206,7 +206,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 		// colour is asked.
 		Sprite* s = zoomed ? &art_assets::unit_oval_zoomed_out_sprite() : &art_assets::unit_oval_sprite();
 		const int32_t w = s->width, h = s->height;
-		const uint32_t colour = civ3::player(owner)->civ_color();
+		const uint32_t colour = civ3::player(civ3::game_state, owner)->civ_color(civ3::game_state);
 		if (!zoomed)
 			s->draw_keyed_scaled(surface, static_cast<uint32_t>(x - (w >> 1)), static_cast<uint32_t>(y - (h >> 1)), colour, 1u, 1u, 1u, nullptr);
 		else
@@ -214,7 +214,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	}
 	if (civ3::the_main_screen().current_unit_holder.current_unit == self) {
 		civ3::the_animator().draw_marker(x, y);
-		if (static_cast<uint8_t>(self->can_perform_command(build_city)) && a->kind == 1)
+		if (static_cast<uint8_t>(self->can_perform_command(civ3::game_state, build_city)) && a->kind == 1)
 			civ3::the_main_screen().draw_city_site();
 	}
 	// Its frame, its size asked anew for each half, drawn blended onto
@@ -235,7 +235,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 	// it, though the bar reads only the flag.
 	const bool framed = (rest & 0xff) && !self->moving && !self->unknown_24e;
 	const auto tile_size = [&](bool width) {
-		const bool z = static_cast<uint8_t>(the_map().zoomed()) != 0;
+		const bool z = static_cast<uint8_t>(the_map().zoomed(civ3::game_state)) != 0;
 		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
 	};
 	const int32_t across = tile_size(true) >> 2, down = tile_size(false) >> 1;
@@ -275,14 +275,14 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	int32_t owner = self->owner;
 	if ((debug_bits() & reveal_all) != reveal_all) {
 		const auto screen_player = civ3::the_main_screen().screen_player;
-		if (static_cast<uint8_t>(self->has_ability(civ3::biq::UnitType::hidden_nationality)) && screen_player != -1 &&
+		if (static_cast<uint8_t>(self->has_ability(civ3::game_state, civ3::biq::UnitType::hidden_nationality)) && screen_player != -1 &&
 		    screen_player != 0 && screen_player != self->owner)
 			owner = 0;
 	}
 	// The defender's palette of the army's own owner either way: the
 	// original pushes the owner it compared, not the 0 it keeps for the oval.
 	Palette* top_palette = top->animation.player_palette(self->owner);
-	Palette* first = player_palettes()[player(0)->colour];
+	Palette* first = player_palettes()[player(civ3::game_state, 0)->colour];
 	if (JglPalette* jgl = drawing_palette(first)) jgl->get_entries(colours, 0u, 0x10u);
 	const int32_t size = self->army_size >= 4 ? 4 : self->army_size;
 	repeat_colours(colours, size);
@@ -290,13 +290,13 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	if (!mine->jgl_palette) mine->make_palette();
 	drawing_palette(mine)->set_entries(static_cast<const uint8_t*>(colours), 0x40u, static_cast<uint32_t>(size) << 4);
 	const auto viewer = civ3::the_main_screen().screen_player;
-	if (!static_cast<uint8_t>(self->is_visible_to(viewer, 1u)) &&
+	if (!static_cast<uint8_t>(self->is_visible_to(civ3::game_state, viewer, 1u)) &&
 	    (debug_bits() & reveal_all) != reveal_all)
 		return;
 	const auto on_city = [&] {
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(self->y) + ((static_cast<uint32_t>(self->x) & 0xffff) >> 1)) & 0xffff;
-		return static_cast<uint8_t>(map->tile(index)->has_city()) != 0;
+		return static_cast<uint8_t>(map->tile(civ3::game_state, index)->has_city()) != 0;
 	};
 	if (!(the_game().preferences & units_on_cities) && on_city() && civ3::the_main_screen().current_unit_holder.current_unit != self &&
 	    (a->kind < 3 || a->kind > 6))
@@ -304,7 +304,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	if ((the_game().preferences & unit_ovals) && !on_city()) {
 		Sprite* s = zoomed ? &art_assets::unit_oval_zoomed_out_sprite() : &art_assets::unit_oval_sprite();
 		const int32_t w = s->width, h = s->height;
-		const uint32_t colour = civ3::player(owner)->civ_color();
+		const uint32_t colour = civ3::player(civ3::game_state, owner)->civ_color(civ3::game_state);
 		if (!zoomed)
 			s->draw_keyed_scaled(surface, static_cast<uint32_t>(tx - (w >> 1)), static_cast<uint32_t>(ty - (h >> 1)), colour, 1u, 1u, 1u, nullptr);
 		else
@@ -329,7 +329,7 @@ void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palett
 	draw(a, x, y, mine);
 	draw(&top->animation, tx, ty, top_palette);
 	const auto tile_size = [&](bool width) {
-		const bool z = static_cast<uint8_t>(the_map().zoomed()) != 0;
+		const bool z = static_cast<uint8_t>(the_map().zoomed(civ3::game_state)) != 0;
 		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
 	};
 	const int32_t across = tile_size(true) >> 2, down = tile_size(false) >> 1;
@@ -358,8 +358,8 @@ void unit_draw_still(Unit* self, Surface* surface, int32_t* box) {
 	a->kind = 1;
 	Palette* palette = a->player_palette(the_main_screen().screen_player);
 	a->kind = kind;
-	if (static_cast<uint8_t>(self->has_ability(civ3::biq::UnitType::army))) {
-		Palette* own = player_palettes()[player(self->owner)->colour];
+	if (static_cast<uint8_t>(self->has_ability(civ3::game_state, civ3::biq::UnitType::army))) {
+		Palette* own = player_palettes()[player(civ3::game_state, self->owner)->colour];
 		if (JglPalette* jgl = drawing_palette(own)) jgl->get_entries(colours, 0u, 0x10u);
 		repeat_colours(colours, 4);
 		if (!palette->jgl_palette) palette->make_palette();

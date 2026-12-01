@@ -136,7 +136,7 @@ bool civ3::UnitEscorters::any() {
 civ3::DataIO* civ3::UnitEscorters::delete_this(uint32_t a0) { return delete_object(a0); }
 
 // The IDLS record: unknown_1c and the count, then that many ids.
-uint32_t civ3::UnitEscorters::record_size() {
+uint32_t civ3::UnitEscorters::record_size(civ3::GameState&) {
 	UnitEscorters* e = this;
 	e->set_block(e, escorter_block);
 	const uint32_t n = static_cast<civ3::DataIO*>(e)->DataIO::block_record_size();
@@ -146,7 +146,7 @@ uint32_t civ3::UnitEscorters::record_size() {
 
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
-uint32_t civ3::UnitEscorters::read(void* a0) {
+uint32_t civ3::UnitEscorters::read(civ3::GameState&, void* a0) {
 	UnitEscorters* e = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	uint32_t n = read_saved_record(e, e, escorter_block, civ3::raw_bytes(bytes));
@@ -155,7 +155,7 @@ uint32_t civ3::UnitEscorters::read(void* a0) {
 	return n;
 }
 
-uint32_t civ3::UnitEscorters::write(void* a0) {
+uint32_t civ3::UnitEscorters::write(civ3::GameState&, void* a0) {
 	UnitEscorters* e = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	uint32_t n = write_saved_record(e, e, escorter_block, civ3::raw_bytes(bytes));
@@ -175,18 +175,18 @@ bool civ3::Unit::has_escorters() {
 // new one takes the place of the farthest that is farther than the new one
 // (50000 for an id of no unit), which is let go and fortified; none such,
 // no place. The distances to its escorters are map_distance's, inlined.
-bool civ3::Unit::add_escorter(int32_t id) {
+bool civ3::Unit::add_escorter(civ3::GameState& rules_state, int32_t id) {
 	Unit* u = this;
 	if (id == -1) return false;
-	Map* map = &the_map();
-	Unit* added = civ3::find_unit(id);
+	Map* map = &rules_state.scenario.map;
+	Unit* added = civ3::find_unit(rules_state, id);
 	const int32_t new_distance = added ? map->distance(added->x, added->y, u->x, u->y) : no_distance;
 	UnitEscorters* e = &u->escorters;
 	int32_t farthest = -1, farthest_distance = 0, escorters = 0;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i) {
 		const int32_t other = id_at(e, i);
 		if (other == free_slot) continue;
-		Unit* v = civ3::find_unit(other);
+		Unit* v = civ3::find_unit(rules_state, other);
 		if (!v) continue;
 		++escorters;
 		int32_t dx = civ3::wrapping_abs(static_cast<int32_t>(static_cast<uint32_t>(v->x) - static_cast<uint32_t>(u->x)));
@@ -201,21 +201,21 @@ bool civ3::Unit::add_escorter(int32_t id) {
 			farthest = static_cast<int32_t>(i);
 		}
 	}
-	if (escorters >= static_cast<int32_t>(u->escorts_needed())) {
+	if (escorters >= static_cast<int32_t>(u->escorts_needed(rules_state))) {
 		if (farthest == -1) return false;
-		Unit* dropped = civ3::find_unit(id_at(e, static_cast<uint32_t>(farthest)));
-		dropped->set_escortee(-1);
-		dropped->set_state(Unit::fortified);
+		Unit* dropped = civ3::find_unit(rules_state, id_at(e, static_cast<uint32_t>(farthest)));
+		dropped->set_escortee(rules_state, -1);
+		dropped->set_state(rules_state, Unit::fortified);
 	}
 	return e->add(id);
 }
 
 // It leaves its escortee's escorters (its slot freed, where it is in them
 // at all) and escorts the new one where that takes it.
-void civ3::Unit::set_escortee(int32_t id) {
+void civ3::Unit::set_escortee(civ3::GameState& rules_state, int32_t id) {
 	Unit* u = this;
 	if (u->escortee == id) return;
-	if (Unit* old = civ3::find_unit(u->escortee)) {
+	if (Unit* old = civ3::find_unit(rules_state, u->escortee)) {
 		UnitEscorters* e = &old->escorters;
 		const int32_t self = u->id;
 		uint32_t i = 0;
@@ -226,19 +226,19 @@ void civ3::Unit::set_escortee(int32_t id) {
 		}
 	}
 	u->escortee = -1;
-	if (Unit* escortee = civ3::find_unit(id))
-		if (escortee->add_escorter(u->id)) u->escortee = id;
+	if (Unit* escortee = civ3::find_unit(rules_state, id))
+		if (escortee->add_escorter(rules_state, u->id)) u->escortee = id;
 }
 
 // Each escorter is let go, then the slots reset as the vector's calls cut
 // them. The zero to grow by is a local 4 below the entry esp.
-void civ3::Unit::release_escorters() {
+void civ3::Unit::release_escorters(civ3::GameState& rules_state) {
 	Unit* u = this;
 	UnitEscorters* e = &u->escorters;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i) {
 		const int32_t other = id_at(e, i);
 		if (other == free_slot) continue;
-		if (Unit* v = civ3::find_unit(other)) v->set_escortee(-1);
+		if (Unit* v = civ3::find_unit(rules_state, other)) v->set_escortee(rules_state, -1);
 	}
 	reset(e, true);
 }

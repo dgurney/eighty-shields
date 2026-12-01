@@ -55,7 +55,7 @@ uint32_t choose(Popup* self, int32_t item) {
 }
 
 void set_list_fonts(GameMenu* menu, Popup* popup) {
-	const int32_t size = civ3::prefs::read_int(::source_literals::str_main_font_size.ptr(), 0x10, 0);
+	const int32_t size = civ3::prefs::read_int(civ3::game_state, ::source_literals::str_main_font_size.ptr(), 0x10, 0);
 	constexpr int32_t styles[] = {0, 4, 2};
 	for (uint32_t k = 0; k < 3; ++k)
 		menu->fonts[k] = civ3::ui::font_get(size, styles[k]);
@@ -178,7 +178,7 @@ switch (item) {
 			civ3::the_mp_object().MpObject::save_game();
 			return 0u;
 		}
-		if (!game->is_pbem) return (civ3::save::save_game_dialog(), 0u);
+		if (!game->is_pbem) return (civ3::save::save_game_dialog(civ3::game_state), 0u);
 		return 0u;
 	case 6: return (civ3::the_main_screen().cancel(), 0u);
 	default: return item;

@@ -51,7 +51,7 @@ void civ3::MapMessage::show(int32_t x, int32_t y, const char* key, uint8_t wait)
 	self->x = x;
 	self->y = y;
 	self->text[0] = 0;
-	char* const path = the_scenario().resolve(image_strings::script_file(), true);
+	char* const path = the_scenario().resolve(civ3::game_state, image_strings::script_file(), true);
 	if (!engine::text_open(static_cast<const char*>(path), key)) {
 		for (char* line; (line = engine::text_read_line());) {
 			cursor = line;
@@ -163,10 +163,10 @@ int32_t* civ3::MapMessage::place() {
 	// A tile is 0x80 by 0x40, half that zoomed out; a lowered message is half
 	// a tile lower.
 	if (self->lowered) {
-		const uint32_t offset = the_map().zoomed() ? 0x10 : 0x20;
+		const uint32_t offset = the_map().zoomed(civ3::game_state) ? 0x10 : 0x20;
 		py = static_cast<int32_t>(static_cast<uint32_t>(py) + offset);
 	}
-	const int32_t tile_width = the_map().zoomed() ? 0x40 : 0x80;
+	const int32_t tile_width = the_map().zoomed(civ3::game_state) ? 0x40 : 0x80;
 	self->on_screen = 1;
 	const int32_t left = (tile_width >> 1) - width / 2 + px - 2;
 	const int32_t top = py - height - 2;

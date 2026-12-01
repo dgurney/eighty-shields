@@ -143,20 +143,20 @@ constexpr int32_t air = 2;
 // The kinds of aggression a pillage counts against a tile's owner.
 constexpr uint32_t aggression_pillage = 1;
 
-Tech* tech_of(int32_t t) { return &civ3::the_scenario().techs[t]; }
-Civilization* civ_of(int32_t race) {
-	return &civ3::the_scenario().civilizations[race];
+Tech* tech_of(civ3::GameState& rules_state, int32_t t) { return &rules_state.scenario.techs[t]; }
+Civilization* civ_of(civ3::GameState& rules_state, int32_t race) {
+	return &rules_state.scenario.civilizations[race];
 }
 
-bool type_has(int32_t type, int32_t ability) {
-	return civ3::scenario::unit_type(type)->has_ability(ability);
+bool type_has(civ3::GameState& rules_state, int32_t type, int32_t ability) {
+	return civ3::scenario::unit_type(rules_state, type)->has_ability(ability);
 }
 // What the original inlines of has_ability: the unit's type's ability, or
 // that of its army's units.
-bool type_or_army_has(Unit* u, int32_t ability) {
-	const int32_t of_army = u->army_type();
-	if (type_has(u->type, ability)) return true;
-	return of_army != -1 && type_has(of_army, ability);
+bool type_or_army_has(civ3::GameState& rules_state, Unit* u, int32_t ability) {
+	const int32_t of_army = u->army_type(rules_state);
+	if (type_has(rules_state, u->type, ability)) return true;
+	return of_army != -1 && type_has(rules_state, of_army, ability);
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
@@ -164,49 +164,49 @@ bool type_or_army_has(Unit* u, int32_t ability) {
 void text_param(uint32_t index, char* text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-void sound(Player* p, uint32_t effect) {
-	if (civ3::game::the_interface().screen_player() == p->id) civ3::game::play_sound_effect(effect);
+void sound(civ3::GameState& rules_state, Player* p, uint32_t effect) {
+	if (civ3::game::the_interface().screen_player() == p->id) civ3::game::play_sound_effect(rules_state, effect);
 }
 bool on_screen(int32_t x, int32_t y) {
 	return civ3::game::the_interface().tile_on_screen(x, y, 0, 0) != 0;
 }
 // Whether the screen player has explored the tile at (x, y) by its index.
-bool screen_explored(int32_t x, int32_t y) {
-	const int32_t id = civ3::player(civ3::game::the_interface().screen_player())->id;
-	return (civ3::map::tile_at(x, y)->explored & civ3::bit(id)) != 0;
+bool screen_explored(civ3::GameState& rules_state, int32_t x, int32_t y) {
+	const int32_t id = civ3::player(rules_state, civ3::game::the_interface().screen_player())->id;
+	return (civ3::map::tile_at(rules_state, x, y)->explored & civ3::bit(id)) != 0;
 }
 // Whether the screen player sees (x, y): the first of the tile's bits by
 // its index, the others by tile_at.
-bool screen_sees(int32_t x, int32_t y) {
-	const int32_t id = civ3::player(civ3::game::the_interface().screen_player())->id;
-	const uint32_t first = civ3::map::tile_at(x, y)->visible[0];
-	Tile* t = civ3::map::tile_at(x, y);
+bool screen_sees(civ3::GameState& rules_state, int32_t x, int32_t y) {
+	const int32_t id = civ3::player(rules_state, civ3::game::the_interface().screen_player())->id;
+	const uint32_t first = civ3::map::tile_at(rules_state, x, y)->visible[0];
+	Tile* t = civ3::map::tile_at(rules_state, x, y);
 	return ((first | t->visible[1] | t->visible[2] | t->visible_by_recon) & civ3::bit(id)) != 0;
 }
 
-int32_t draw(uint32_t limit) {
-	return civ3::the_game().random.draw(limit) & 0xffff;
+int32_t draw(civ3::GameState& rules_state, uint32_t limit) {
+	return rules_state.game.random.draw(limit) & 0xffff;
 }
-bool has_trait(Player* p, uint32_t trait) {
-	return static_cast<uint8_t>(civ_of(p->race)->has_trait(trait)) != 0;
+bool has_trait(civ3::GameState& rules_state, Player* p, uint32_t trait) {
+	return static_cast<uint8_t>(civ_of(rules_state, p->race)->has_trait(trait)) != 0;
 }
 
 // The tribe a hut's message names: the first not in use of the 15 of the
 // player's civilization's culture group, from one drawn, or none.
-int32_t hut_tribe(Player* p) {
-	const int32_t from = draw(tribes_per_group);
-	const int32_t base = civ_of(p->race)->culture_group * int32_t{tribes_per_group};
+int32_t hut_tribe(civ3::GameState& rules_state, Player* p) {
+	const int32_t from = draw(rules_state, tribes_per_group);
+	const int32_t base = civ_of(rules_state, p->race)->culture_group * int32_t{tribes_per_group};
 	for (int32_t k = 0; k < int32_t{tribes_per_group}; ++k) {
 		const int32_t tribe = base + (k + from) % int32_t{tribes_per_group};
-		if (!civ3::the_game().barbarian_tribes_in_use[tribe]) return tribe == -1 ? no_tribe : tribe;
+		if (!rules_state.game.barbarian_tribes_in_use[tribe]) return tribe == -1 ? no_tribe : tribe;
 	}
 	return no_tribe;
 }
 
 // The quotient of the game's cities by the other players in it, which a
 // game of one player divides by none.
-int32_t cities_each() {
-	Game* game = &civ3::the_game();
+int32_t cities_each(civ3::GameState& rules_state) {
+	Game* game = &rules_state.game;
 	const int32_t total = game->city_count;
 	const int32_t players = civ3::game::count_bits(game->player_bits);
 	if (players == 1 || (total == INT32_MIN && players == 0)) civ3::divide_error("Player::hut_outcome");
@@ -215,16 +215,16 @@ int32_t cities_each() {
 
 } // namespace
 
-int32_t civ3::Player::hut_kind() {
+int32_t civ3::Player::hut_kind(civ3::GameState& rules_state) {
 	Player* p = this;
 	static constexpr uint32_t levels = 9;
-	const int32_t r = draw(kind_draw);
-	const int32_t level = p->difficulty + (has_trait(p, trait_2) ? 0 : 1);
+	const int32_t r = draw(rules_state, kind_draw);
+	const int32_t level = p->difficulty + (has_trait(rules_state, p, trait_2) ? 0 : 1);
 	if (level < 0 || level >= int32_t{levels}) return nothing;
 	const auto odds = [&](uint32_t table) {
 		return ::source_literals::hut_odds.get()[table * levels + static_cast<uint32_t>(level)];
 	};
-	if (!(the_game().flags & no_hut_cities) && r < odds(0)) return city;
+	if (!(rules_state.game.flags & no_hut_cities) && r < odds(0)) return city;
 	if (r < odds(1)) return tech;
 	if (r < odds(2)) return gold;
 	if (r < odds(3)) return settler;
@@ -235,12 +235,12 @@ int32_t civ3::Player::hut_kind() {
 
 // The offsets are locals near the top of the frame (the original's are 4
 // lower).
-void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done, Unit* u) {
+void civ3::Player::hut_outcome(civ3::GameState& rules_state, int32_t x, int32_t y, int32_t kind, uint8_t* done, Unit* u) {
 	Player* p = this;
 	int32_t dx{};
 	int32_t dy{};
-	Map* map = &the_map();
-	const auto again = [&] { kind = p->hut_kind(); };
+	Map* map = &rules_state.scenario.map;
+	const auto again = [&] { kind = p->hut_kind(rules_state); };
 	// List initialization takes the player's id before the tribe draw.
 	struct Message {
 		int32_t player;
@@ -255,29 +255,29 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 			civ3::game::the_interface().hut_message(m.player, x, y, m.tribe, m.outcome, 0, 0);
 		(*done) = 1;
 	};
-	const int32_t landmass = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_landmass());
-	civ3::map::tile_at(x, y)->is_water();
-	civ3::map::nearest_city(x, y, p->id, landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
-	if (the_game().flags & no_hut_cities && kind == city) again();
+	const int32_t landmass = static_cast<int16_t>(civ3::map::tile_at(rules_state, x, y)->get_landmass());
+	civ3::map::tile_at(rules_state, x, y)->is_water();
+	civ3::map::nearest_city(rules_state, x, y, p->id, landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
+	if (rules_state.game.flags & no_hut_cities && kind == city) again();
 	const uint32_t at = static_cast<uint32_t>(x), up = static_cast<uint32_t>(y);
 	while (!(*done)) {
 		switch (kind) {
 		case gold: {
-			if (static_cast<int32_t>(civ3::map::tile_at(x, y)->get_resource()) != -1) {
+			if (static_cast<int32_t>(civ3::map::tile_at(rules_state, x, y)->get_resource()) != -1) {
 				again();
 				break;
 			}
-			const int32_t amount = the_game().turn >= late_turn ? late_gold : early_gold;
+			const int32_t amount = rules_state.game.turn >= late_turn ? late_gold : early_gold;
 			p->set_treasury(p->gold_rest + amount + p->gold_key);
-			const int32_t resource = civ3::the_scenario().rules.default_money_resource;
+			const int32_t resource = rules_state.scenario.rules.default_money_resource;
 			if (resource != -1) {
-				civ3::map::tile_at(x, y)->set_resource(resource);
-				const int32_t r = civ3::the_scenario().rules.default_money_resource;
+				civ3::map::tile_at(rules_state, x, y)->set_resource(rules_state, resource);
+				const int32_t r = rules_state.scenario.rules.default_money_resource;
 				const uint32_t count = static_cast<uint32_t>(map->resource_count(r));
 				map->set_resource_count(r, static_cast<int32_t>(count + 1));
 			}
-			sound(p, sound_gold);
-			message({p->id, hut_tribe(p), gold, static_cast<uint32_t>(amount)});
+			sound(rules_state, p, sound_gold);
+			message({p->id, hut_tribe(rules_state, p), gold, static_cast<uint32_t>(amount)});
 			break;
 		}
 		case map_around: {
@@ -286,25 +286,25 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 				const int32_t nx = map->wrap_x(dx + x);
 				const int32_t ny = map->wrap_y(dy + y);
 				if (!map->in_bounds(nx, ny)) continue;
-				if (static_cast<int16_t>(civ3::map::tile_at(nx, ny)->get_landmass()) != landmass &&
-				    static_cast<int32_t>(civ3::map::tile_at(nx, ny)->terrain_type()) != coast)
+				if (static_cast<int16_t>(civ3::map::tile_at(rules_state, nx, ny)->get_landmass()) != landmass &&
+				    static_cast<int32_t>(civ3::map::tile_at(rules_state, nx, ny)->terrain_type()) != coast)
 					continue;
-				if (draw(map_draw)) p->reveal_tile(nx, ny);
+				if (draw(rules_state, map_draw)) p->reveal_tile(rules_state, nx, ny);
 			}
 			civ3::game::the_interface().redraw_sight();
-			sound(p, sound_hut);
-			message({p->id, hut_tribe(p), map_around});
+			sound(rules_state, p, sound_hut);
+			message({p->id, hut_tribe(rules_state, p), map_around});
 			break;
 		}
 		case city: {
-			if (!has_trait(p, trait_2) || p->city_count > cities_each() ||
-			    civ3::map::nearest_city_distance() < city_unknown_least || p->city_count == 0 ||
-			    !static_cast<uint32_t>(civ3::the_game().city_site_value(static_cast<int32_t>(at), static_cast<int32_t>(up), p->id, false, nullptr)) ||
-			    the_game().flags & no_hut_cities) {
+			if (!has_trait(rules_state, p, trait_2) || p->city_count > cities_each(rules_state) ||
+			    rules_state.nearest_city_distance < city_unknown_least || p->city_count == 0 ||
+			    !static_cast<uint32_t>(rules_state.game.city_site_value(rules_state, static_cast<int32_t>(at), static_cast<int32_t>(up), p->id, false, nullptr)) ||
+			    rules_state.game.flags & no_hut_cities) {
 				again();
 				break;
 			}
-			City* made = p->create_city(x, y, -1, -1, static_cast<const char*>(nullptr), true);
+			City* made = p->create_city(rules_state, x, y, -1, -1, static_cast<const char*>(nullptr), true);
 			if (civ3::net::is_multiplayer()) {
 				the_mp_object().MpObject::send_city(made->id, 0);
 				if (int32_t{made->owner} == civ3::game::the_interface().screen_player()) {
@@ -316,48 +316,48 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 				again();
 				break;
 			}
-			if (the_game().turn > late_turn)
-				made->add_population(draw(people_draw), static_cast<int32_t>(none));
-			if (on_screen(x, y) && screen_explored(x, y))
+			if (rules_state.game.turn > late_turn)
+				made->add_population(rules_state, draw(rules_state, people_draw), static_cast<int32_t>(none));
+			if (on_screen(x, y) && screen_explored(rules_state, x, y))
 				// The original's further two arguments, 3 and 0, are unread.
 				civ3::game::the_interface().draw_tile(static_cast<int32_t>(at), static_cast<int32_t>(up));
-			sound(p, sound_hut);
-			message({p->id, hut_tribe(p), city});
+			sound(rules_state, p, sound_hut);
+			message({p->id, hut_tribe(rules_state, p), city});
 			break;
 		}
 		case nothing:
-			message({p->id, hut_tribe(p), nothing});
+			message({p->id, hut_tribe(rules_state, p), nothing});
 			break;
 		case settler: {
-			if (p->units_in_production[13] + p->units_by_strategy[13] > 0 || p->city_count > cities_each()) {
+			if (p->units_in_production[13] + p->units_by_strategy[13] > 0 || p->city_count > cities_each(rules_state)) {
 				again();
 				break;
 			}
-			const auto made = p->spawn_unit(civ3::the_scenario().rules.start_unit_1, static_cast<int32_t>(at), static_cast<int32_t>(up), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+			const auto made = p->spawn_unit(rules_state, rules_state.scenario.rules.start_unit_1, static_cast<int32_t>(at), static_cast<int32_t>(up), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 			if (!made) {
 				again();
 				break;
 			}
-			sound(p, sound_hut);
-			const int32_t type = civ3::the_scenario().rules.start_unit_1;
-			const int32_t tribe = hut_tribe(p);
-			message({p->id, tribe, settler, civ3::scenario::unit_type(type)->name.ptr()});
+			sound(rules_state, p, sound_hut);
+			const int32_t type = rules_state.scenario.rules.start_unit_1;
+			const int32_t tribe = hut_tribe(rules_state, p);
+			message({p->id, tribe, settler, civ3::scenario::unit_type(rules_state, type)->name.ptr()});
 			break;
 		}
 		case unit: {
-			const int32_t type = p->hut_unit_type(static_cast<int32_t>(at), static_cast<int32_t>(up));
-			if (type == civ3::the_scenario().unit_type_count) {
+			const int32_t type = p->hut_unit_type(rules_state, static_cast<int32_t>(at), static_cast<int32_t>(up));
+			if (type == rules_state.scenario.unit_type_count) {
 				again();
 				break;
 			}
-			Unit* made = p->spawn_unit(type, static_cast<int32_t>(at), static_cast<int32_t>(up), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+			Unit* made = p->spawn_unit(rules_state, type, static_cast<int32_t>(at), static_cast<int32_t>(up), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 			if (!made) {
 				again();
 				break;
 			}
 			made->experience = 0;
-			sound(p, sound_hut);
-			message({p->id, hut_tribe(p), unit, civ3::scenario::unit_type(type)->name.ptr()});
+			sound(rules_state, p, sound_hut);
+			message({p->id, hut_tribe(rules_state, p), unit, civ3::scenario::unit_type(rules_state, type)->name.ptr()});
 			break;
 		}
 		case tech: {
@@ -366,17 +366,17 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 				break;
 			}
 			int32_t best = -1, researching = -1, best_score = INT32_MAX;
-			const auto count = [&] { return civ3::the_scenario().tech_count; };
+			const auto count = [&] { return rules_state.scenario.tech_count; };
 			for (int32_t t = 0; t < count(); ++t) {
 				if (t == -1 || t == count()) continue;
-				const uint32_t known = static_cast<uint32_t>(the_game().per_tech_1[t]);
+				const uint32_t known = static_cast<uint32_t>(rules_state.game.per_tech_1[t]);
 				if (known & civ3::bit(p->id) || t >= count()) continue;
-				const int32_t era = tech_of(t)->era;
+				const int32_t era = tech_of(rules_state, t)->era;
 				if (era > p->era || era == -1) continue;
 				bool ready = true;
 				for (uint32_t k = 0; k < 4 && ready; ++k)
-					ready = p->has_tech(tech_of(t)->prerequisites[k]);
-				if (!ready || tech_of(t)->era > most_tech_era) continue;
+					ready = p->has_tech(rules_state, tech_of(rules_state, t)->prerequisites[k]);
+				if (!ready || tech_of(rules_state, t)->era > most_tech_era) continue;
 				civ3::net::is_multiplayer();
 				if (p->research == t) {
 					researching = t;
@@ -385,13 +385,13 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 				if (t >= 0 && t < count()) {
 					int32_t deepest = least_depth;
 					for (uint32_t k = 0; k < 4; ++k) {
-						const int32_t d = p->tech_chain_depth(tech_of(t)->prerequisites[k], 1);
+						const int32_t d = p->tech_chain_depth(rules_state, tech_of(rules_state, t)->prerequisites[k], 1);
 						if (d > deepest) deepest = d;
 					}
 					if (deepest > most_depth) continue;
 				}
-				const int32_t chance = draw(tech_draw);
-				const int32_t score = p->tech_value(t, false, false) + chance;
+				const int32_t chance = draw(rules_state, tech_draw);
+				const int32_t score = p->tech_value(rules_state, t, false, false) + chance;
 				if (score < best_score) {
 					best = t;
 					best_score = score;
@@ -402,35 +402,35 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 				again();
 				break;
 			}
-			sound(p, sound_hut);
-			const int32_t tribe = hut_tribe(p);
-			civ3::game::the_interface().hut_message(p->id, static_cast<int32_t>(at), static_cast<int32_t>(up), tribe, static_cast<int32_t>(tech), tech_of(best)->name.ptr(), best);
+			sound(rules_state, p, sound_hut);
+			const int32_t tribe = hut_tribe(rules_state, p);
+			civ3::game::the_interface().hut_message(p->id, static_cast<int32_t>(at), static_cast<int32_t>(up), tribe, static_cast<int32_t>(tech), tech_of(rules_state, best)->name.ptr(), best);
 			if (civ3::net::is_multiplayer())
 				the_mp_object().MpObject::unlock_technology(p->id, best, 0, 1, 1);
 			else
-				p->unlock_technology(best, 0, 1, 1);
+				p->unlock_technology(rules_state, best, 0, 1, 1);
 			(*done) = 1;
 			break;
 		}
 		case barbarians: {
-			if (has_trait(p, trait_2) || civ3::map::nearest_city_steps() < barbarian_city_distance ||
-			    p->city_count == 0 || p->military_unit_count == 0 || (u && u->has_ability(UnitType::all_terrain_as_roads))) {
+			if (has_trait(rules_state, p, trait_2) || rules_state.nearest_city_steps < barbarian_city_distance ||
+			    p->city_count == 0 || p->military_unit_count == 0 || (u && u->has_ability(rules_state, UnitType::all_terrain_as_roads))) {
 				again();
 				break;
 			}
-			const int32_t tribe = hut_tribe(p);
+			const int32_t tribe = hut_tribe(rules_state, p);
 			int32_t spawned = 0, left = barbarian_units, type = 0;
 			for (int32_t k = 1; k < 9; ++k) {
-				const int32_t direction = (the_game().turn + k) % 8 + 1;
+				const int32_t direction = (rules_state.game.turn + k) % 8 + 1;
 				map::neighbor_offset(direction, &dx, &dy);
 				const int32_t nx = map->wrap_x(x + dx);
 				const int32_t ny = map->wrap_y(y + dy);
 				if (!map->in_bounds(nx, ny)) continue;
-				if (static_cast<uint8_t>(civ3::map::tile_at(nx, ny)->is_water())) continue;
-				if (map::holder_at(nx, ny, -1, true) != -1) continue;
-				if (!draw(static_cast<uint32_t>(left < 1 ? 1 : left))) continue;
-				type = civ3::the_scenario().rules.basic_barbarian;
-				Unit* made = civ3::player(0)->spawn_unit(type, nx, ny, tribe, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+				if (static_cast<uint8_t>(civ3::map::tile_at(rules_state, nx, ny)->is_water())) continue;
+				if (map::holder_at(rules_state, nx, ny, -1, true) != -1) continue;
+				if (!draw(rules_state, static_cast<uint32_t>(left < 1 ? 1 : left))) continue;
+				type = rules_state.scenario.rules.basic_barbarian;
+				Unit* made = civ3::player(rules_state, 0)->spawn_unit(rules_state, type, nx, ny, tribe, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 				if (!made) continue;
 				made->experience = 0;
 				spawned += 1;
@@ -441,8 +441,8 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 				again();
 				break;
 			}
-			sound(p, sound_hut);
-			message({p->id, tribe, barbarians, civ3::scenario::unit_type(type)->name.ptr()});
+			sound(rules_state, p, sound_hut);
+			message({p->id, tribe, barbarians, civ3::scenario::unit_type(rules_state, type)->name.ptr()});
 			break;
 		}
 		default:
@@ -452,45 +452,45 @@ void civ3::Player::hut_outcome(int32_t x, int32_t y, int32_t kind, uint8_t* done
 }
 
 // The flag of the outcome is the x argument's slot.
-void civ3::Player::take_goody_hut(int32_t x, int32_t y, Unit* u) {
+void civ3::Player::take_goody_hut(civ3::GameState& rules_state, int32_t x, int32_t y, Unit* u) {
 	Player* p = this;
 	uint8_t done = static_cast<uint8_t>(x);
 	if (p->id == 0) return;
-	civ3::map::tile_at(x, y)->clear_flags(0, hut_bit, -1, -1);
-	if (on_screen(x, y) && screen_explored(x, y))
+	civ3::map::tile_at(rules_state, x, y)->clear_flags(rules_state, 0, hut_bit, -1, -1);
+	if (on_screen(x, y) && screen_explored(rules_state, x, y))
 		civ3::game::the_interface().redraw_explored_tile(x, y);
 	done = 0;
-	const int32_t kind = u ? p->hut_kind() : city;
-	p->hut_outcome(x, y, kind, &done, u);
-	if (p->id == civ3::game::the_interface().screen_player()) civ3::game::map_music_next_track();
+	const int32_t kind = u ? p->hut_kind(rules_state) : city;
+	p->hut_outcome(rules_state, x, y, kind, &done, u);
+	if (p->id == civ3::game::the_interface().screen_player()) civ3::game::map_music_next_track(rules_state);
 }
 
-void civ3::Player::capture_camp(int32_t x, int32_t y) {
+void civ3::Player::capture_camp(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Player* p = this;
 	p->set_treasury(p->gold_key + p->gold_rest + camp_gold);
 	if (civ3::game::the_interface().screen_player() == p->id) {
-		const int16_t tribe = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_barbarian_tribe());
-		text_param(0, civ3::the_scenario().civilizations[0].city_names[tribe].text.ptr());
+		const int16_t tribe = static_cast<int16_t>(civ3::map::tile_at(rules_state, x, y)->get_barbarian_tribe());
+		text_param(0, rules_state.scenario.civilizations[0].city_names[tribe].text.ptr());
 		civ3::game::the_interface().map_message(x, y, ::source_literals::str_capture_barbarian.ptr(), 0);
-		civ3::game::play_sound_effect(sound_gold);
+		civ3::game::play_sound_effect(rules_state, sound_gold);
 	}
-	civ3::map::tile_at(x, y)->clear_flags(0, camp_bit, -1, -1);
-	const int16_t tribe = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_barbarian_tribe());
-	civ3::the_game().barbarian_tribes_in_use[int32_t{tribe}] = 0;
-	civ3::map::tile_at(x, y)->set_barbarian_tribe(-1);
-	if (on_screen(x, y) && screen_explored(x, y)) civ3::game::the_interface().redraw_map();
+	civ3::map::tile_at(rules_state, x, y)->clear_flags(rules_state, 0, camp_bit, -1, -1);
+	const int16_t tribe = static_cast<int16_t>(civ3::map::tile_at(rules_state, x, y)->get_barbarian_tribe());
+	rules_state.game.barbarian_tribes_in_use[int32_t{tribe}] = 0;
+	civ3::map::tile_at(rules_state, x, y)->set_barbarian_tribe(-1);
+	if (on_screen(x, y) && screen_explored(rules_state, x, y)) civ3::game::the_interface().redraw_map();
 }
 
-void civ3::Player::spawn_at_capital(int32_t type) {
+void civ3::Player::spawn_at_capital(civ3::GameState& rules_state, int32_t type) {
 	Player* p = this;
-	Game* game = &the_game();
+	Game* game = &rules_state.game;
 	if (!(game->player_bits & civ3::bit(p->id)) || !(game->flags & flag_games)) return;
 	if (p->city_count <= 0) {
 		p->victory_points[1] += 1;
 		return;
 	}
-	City* capital{static_cast<City*>(civ3::the_city_list().object(p->capital))};
-	p->spawn_unit(type, int32_t{capital->x}, int32_t{capital->y}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	City* capital{static_cast<City*>(rules_state.city_list.object(p->capital))};
+	p->spawn_unit(rules_state, type, int32_t{capital->x}, int32_t{capital->y}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 }
 
 // From a random type on (the game's draw of the count), each type in steps
@@ -499,31 +499,31 @@ void civ3::Player::spawn_at_capital(int32_t type) {
 // on water), of the player's era (a type without a tech of the first), and
 // that every other player in the game has or can build. The count where
 // none is.
-int32_t civ3::Player::hut_unit_type(int32_t x, int32_t y) {
+int32_t civ3::Player::hut_unit_type(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Player* p = this;
-	Map* map = &the_map();
-	const int32_t cls = static_cast<uint8_t>(map->tile(static_cast<int32_t>(
+	Map* map = &rules_state.scenario.map;
+	const int32_t cls = static_cast<uint8_t>(map->tile(rules_state, static_cast<int32_t>(
 		(static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF))->is_water()) ? 1 : 0;
-	const auto count = [&] { return civ3::the_scenario().unit_type_count; };
+	const auto count = [&] { return rules_state.scenario.unit_type_count; };
 	const int32_t step = count() % 3 != 0 ? 3 : 1;
-	int32_t t = the_game().random.draw(static_cast<uint32_t>(count())) & 0xffff;
+	int32_t t = rules_state.game.random.draw(static_cast<uint32_t>(count())) & 0xffff;
 	for (int32_t k = 0; k < count(); ++k) {
-		auto& type = civ3::the_scenario().unit_types[t];
+		auto& type = rules_state.scenario.unit_types[t];
 		bool fits = !type.has_ability(0) && (type.available_to & 1) &&
 		            (type.available_to & 1u << (static_cast<uint32_t>(p->race) & 31)) && type.unit_class == cls;
 		if (fits) {
 			const int32_t tech = type.required_tech;
-			fits = p->era == (tech == -1 ? 0 : tech_of(tech)->era);
+			fits = p->era == (tech == -1 ? 0 : tech_of(rules_state, tech)->era);
 		}
 		if (fits) {
 			int32_t players = 0, have = 0;
 			for (uint32_t k2 = 1; k2 < Player::count; ++k2) {
-				Player* q = player(k2);
-				if (!(the_game().player_bits & 1u << (static_cast<uint32_t>(q->id) & 31))) continue;
+				Player* q = player(rules_state, k2);
+				if (!(rules_state.game.player_bits & 1u << (static_cast<uint32_t>(q->id) & 31))) continue;
 				++players;
 				const int16_t n = q->unit_type_counts[t];
 				if (n > 0) have += n;
-				else if (q->can_build_unit(t, 1, false)) ++have;
+				else if (q->can_build_unit(rules_state, t, 1, false)) ++have;
 			}
 			if (have >= players && players > 0) return t;
 		}
@@ -534,144 +534,144 @@ int32_t civ3::Player::hut_unit_type(int32_t x, int32_t y) {
 
 // `depth` plus the longest chain of prerequisites under a tech: `depth`
 // itself for a tech outside the scenario's, such as none (-1).
-int32_t civ3::Player::tech_chain_depth(int32_t tech, int32_t depth) {
+int32_t civ3::Player::tech_chain_depth(civ3::GameState& rules_state, int32_t tech, int32_t depth) {
 	Player* p = this;
-	if (tech < 0 || tech >= civ3::the_scenario().tech_count) return depth;
+	if (tech < 0 || tech >= rules_state.scenario.tech_count) return depth;
 	int32_t deepest = -9999;
 	for (uint32_t k = 0; k < 4; ++k) {
-		const int32_t d = p->tech_chain_depth(tech_of(tech)->prerequisites[k], depth + 1);
+		const int32_t d = p->tech_chain_depth(rules_state, tech_of(rules_state, tech)->prerequisites[k], depth + 1);
 		if (d > deepest) deepest = d;
 	}
 	return deepest;
 }
 
-bool civ3::Unit::can_pillage(int32_t x, int32_t y) {
+bool civ3::Unit::can_pillage(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
-	if (u->status & has_attacked && !type_or_army_has(u, UnitType::blitz)) return false;
-	if (civ3::map::tile_at(x, y)->has_city()) return false;
-	if (civ3::map::tile_at(x, y)->has_colony()) return false;
+	if (u->status & has_attacked && !type_or_army_has(rules_state, u, UnitType::blitz)) return false;
+	if (civ3::map::tile_at(rules_state, x, y)->has_city()) return false;
+	if (civ3::map::tile_at(rules_state, x, y)->has_colony()) return false;
 	// The buildings alone (airfield, radar tower, outpost) leave nothing to pillage.
-	return (civ3::map::tile_at(x, y)->get_overlays(0) & pillageable) != 0;
+	return (civ3::map::tile_at(rules_state, x, y)->get_overlays(0) & pillageable) != 0;
 }
 
-void civ3::Unit::destroy_tile_improvements(bool bombard, int32_t x, int32_t y, int32_t player) {
+void civ3::Unit::destroy_tile_improvements(civ3::GameState& rules_state, bool bombard, int32_t x, int32_t y, int32_t player) {
 	Unit* u = this;
 	const auto map_message = [&](const char* key) {
 		civ3::game::the_interface().map_message(x, y, key, 1);
 	};
-	if (bombard && !the_fighter().bombard_roll(u, x, y)) {
-		u->bombard_animation(x, y, false);
+	if (bombard && !rules_state.scenario.fighter.bombard_roll(rules_state, u, x, y)) {
+		u->bombard_animation(rules_state, x, y, false);
 		if (u->owner != civ3::game::the_interface().screen_player() && player != civ3::game::the_interface().screen_player()) return;
 		const bool own = u->owner == civ3::game::the_interface().screen_player();
-		if (civ3::scenario::unit_type(u->type)->unit_class == air)
+		if (civ3::scenario::unit_type(rules_state, u->type)->unit_class == air)
 			map_message(own ? ::civ3::source_literals::str_bomb_failed.ptr() : ::civ3::source_literals::str_their_bomb_failed.ptr());
 		else
 			map_message(own ? ::civ3::source_literals::str_bombard_failed.ptr() : ::civ3::source_literals::str_their_bombard_failed.ptr());
 		return;
 	}
-	civ3::player(u->owner)->count_aggression(player, static_cast<int32_t>(aggression_pillage));
-	Tile* t = civ3::map::tile_at(x, y);
+	civ3::player(rules_state, u->owner)->count_aggression(rules_state, player, static_cast<int32_t>(aggression_pillage));
+	Tile* t = civ3::map::tile_at(rules_state, x, y);
 	const auto overlays = [&] { return t->get_overlays(0); };
 	if (static_cast<uint8_t>(t->has_barricade(0))) {
 		// A barricade falls back to a fortress; the rest stays.
 		const uint32_t kept = overlays();
-		t->clear_flags(0, pillaged, x, y);
-		t->set_flags(0, (kept & ~barricade_bit) | fortress_bit, x, y);
-	} else if (static_cast<uint8_t>(t->has_railroad(0))) {
-		t->clear_flags(0, railroad_bit, x, y);
+		t->clear_flags(rules_state, 0, pillaged, x, y);
+		t->set_flags(rules_state, 0, (kept & ~barricade_bit) | fortress_bit, x, y);
+	} else if (static_cast<uint8_t>(t->has_railroad(rules_state, 0))) {
+		t->clear_flags(rules_state, 0, railroad_bit, x, y);
 	} else if (overlays() & land_improvements) {
-		t->clear_flags(0, land_improvements, x, y);
+		t->clear_flags(rules_state, 0, land_improvements, x, y);
 	} else {
 		if (static_cast<uint8_t>(t->has_airfield(0))) {
 			const auto id = static_cast<int16_t>(t->get_building());
-			if (MapBuilding* base = static_cast<MapBuilding*>(civ3::the_airbase_list().object(id)))
-				base->remove_airbase(true);
+			if (MapBuilding* base = static_cast<MapBuilding*>(rules_state.airbase_list.object(id)))
+				base->remove_airbase(rules_state, true);
 		}
 		if (static_cast<uint8_t>(t->has_outpost(0)))
-			civ3::the_map().remove_outpost(x, y);
+			rules_state.scenario.map.remove_outpost(rules_state, x, y);
 		if (static_cast<uint8_t>(t->has_radar(0)))
-			civ3::the_map().remove_radar_tower(x, y);
-		t->clear_flags(0, pillaged, x, y);
+			rules_state.scenario.map.remove_radar_tower(rules_state, x, y);
+		t->clear_flags(rules_state, 0, pillaged, x, y);
 	}
-	const int32_t owner_id = civ3::player(u->owner)->id;
-	if (civ3::map::tile_at(x, y)->explored & civ3::bit(owner_id))
-		civ3::player(u->owner)->reveal_tile(x, y);
-	u->bombard_animation(x, y, true);
+	const int32_t owner_id = civ3::player(rules_state, u->owner)->id;
+	if (civ3::map::tile_at(rules_state, x, y)->explored & civ3::bit(owner_id))
+		civ3::player(rules_state, u->owner)->reveal_tile(rules_state, x, y);
+	u->bombard_animation(rules_state, x, y, true);
 	if ((u->owner == civ3::game::the_interface().screen_player() || player == civ3::game::the_interface().screen_player()) && bombard) {
 		const bool own = u->owner == civ3::game::the_interface().screen_player();
-		if (civ3::scenario::unit_type(u->type)->unit_class == air)
+		if (civ3::scenario::unit_type(rules_state, u->type)->unit_class == air)
 			map_message(own ? ::source_literals::str_bomb_succeeded.ptr() : ::source_literals::str_their_bomb_succeeded.ptr());
 		else
 			map_message(own ? ::source_literals::str_bombard_succeeded.ptr() : ::source_literals::str_their_bombard_succeeded.ptr());
 	}
 	if (player > 0 && player != u->owner && player == civ3::game::the_interface().screen_player()) {
-		City* near = civ3::map::nearest_city(x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::game::the_interface().screen_player(), nullptr);
+		City* near = civ3::map::nearest_city(rules_state, x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::game::the_interface().screen_player(), nullptr);
 		if (near) {
-			text_param(0, civ3::player(u->owner)->civ_noun());
+			text_param(0, civ3::player(rules_state, u->owner)->civ_noun(rules_state));
 			text_param(1, near->name.ptr());
-			text_param(2, civ3::player(u->owner)->civ_adjective());
+			text_param(2, civ3::player(rules_state, u->owner)->civ_adjective(rules_state));
 			map_message(bombard ? ::source_literals::str_have_arty_destroyed.ptr() : ::source_literals::str_have_destroyed.ptr());
 		}
 	}
-	if (on_screen(x, y) && screen_explored(x, y)) civ3::game::the_interface().redraw_map();
-	if (bombard && civ3::scenario::unit_type(u->type)->creates_craters && !(overlays() & pillaged))
-		t->set_flags(0, overlays() | craters_bit, x, y);
+	if (on_screen(x, y) && screen_explored(rules_state, x, y)) civ3::game::the_interface().redraw_map();
+	if (bombard && civ3::scenario::unit_type(rules_state, u->type)->creates_craters && !(overlays() & pillaged))
+		t->set_flags(rules_state, 0, overlays() | craters_bit, x, y);
 }
 
-void civ3::Unit::attack_tile(int32_t x, int32_t y, bool bombard) {
+void civ3::Unit::attack_tile(civ3::GameState& rules_state, int32_t x, int32_t y, bool bombard) {
 	Unit* u = this;
-	Tile* t = civ3::map::tile_at(x, y);
+	Tile* t = civ3::map::tile_at(rules_state, x, y);
 	if (t->has_city() || t->has_colony()) return;
 	const int32_t territory = static_cast<uint8_t>(t->get_territory());
 	if (territory > 0) {
-		if (!civ3::net::is_multiplayer() && !u->confirm_war(territory, true)) return;
-		if (civ3::net::is_multiplayer() && (the_game().human_players & civ3::bit(civ3::player(u->owner)->id)))
-			civ3::player(u->owner)->declare_war(territory, 0);
-		u->may_declare_war(territory, true);
+		if (!civ3::net::is_multiplayer() && !u->confirm_war(rules_state, territory, true)) return;
+		if (civ3::net::is_multiplayer() && (rules_state.game.human_players & civ3::bit(civ3::player(rules_state, u->owner)->id)))
+			civ3::player(rules_state, u->owner)->declare_war(rules_state, territory, 0);
+		u->may_declare_war(rules_state, territory, true);
 	} else {
 		// Outside anyone's territory, each player near the tile counts it.
 		for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
-			if (!(the_game().player_bits & civ3::bit(civ3::player(p)->id)) || p == u->owner) continue;
-			if (civ3::the_map().territory_near(x, y, p))
-				civ3::player(p)->relations[u->owner][Player::incidents] += 1;
+			if (!(rules_state.game.player_bits & civ3::bit(civ3::player(rules_state, p)->id)) || p == u->owner) continue;
+			if (rules_state.scenario.map.territory_near(rules_state, x, y, p))
+				civ3::player(rules_state, p)->relations[u->owner][Player::incidents] += 1;
 		}
 	}
-	const int32_t kind = civ3::scenario::unit_type(u->type)->unit_class;
-	if (kind == air && u->try_flying_over_tile(x, y)) return;
+	const int32_t kind = civ3::scenario::unit_type(rules_state, u->type)->unit_class;
+	if (kind == air && u->try_flying_over_tile(rules_state, x, y)) return;
 	if (kind == air) {
 		if (civ3::game::the_interface().watches(x, y, u))
-			u->animate_strike(x, y);
+			u->animate_strike(rules_state, x, y);
 	} else {
 		const int32_t screen = civ3::game::the_interface().screen_player();
-		Game* game = &the_game();
+		Game* game = &rules_state.game;
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
-		const bool seen = (game->debug_bits & 8) || civ3::player(screen)->sees_tile(u->x, u->y) ||
-		                  (civ3::player(screen)->contact[u->owner] & Player::military_map);
-		if (seen && (civ3::the_game().preferences_for(kind) & watch_captures) &&
+		const bool seen = (game->debug_bits & 8) || civ3::player(rules_state, screen)->sees_tile(rules_state, u->x, u->y) ||
+		                  (civ3::player(rules_state, screen)->contact[u->owner] & Player::military_map);
+		if (seen && (rules_state.game.preferences_for(kind) & watch_captures) &&
 		    !civ3::net::is_multiplayer()) {
 			civ3::game::the_interface().show_tile(x, y);
 			u->unknown_1dc = 1;
-			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(x - u->x, y - u->y));
-			u->play_attack_animation(static_cast<int32_t>(facing));
+			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(rules_state, x - u->x, y - u->y));
+			u->play_attack_animation(rules_state, static_cast<int32_t>(facing));
 			u->unknown_1dc = 0;
 		}
 	}
 	// It spends all its moves on a barricade and a road move's elsewhere; an
 	// army spends them only on a barricade.
 	const auto barricade = [&] { return static_cast<uint8_t>(t->has_barricade(0)) != 0; };
-	if (!type_has(u->type, UnitType::army) || barricade()) {
+	if (!type_has(rules_state, u->type, UnitType::army) || barricade()) {
 		u->status |= has_attacked;
 		if (barricade())
-			u->moves_used = u->max_move_points();
+			u->moves_used = u->max_move_points(rules_state);
 		else
-			u->moves_used = u->moves_used + civ3::the_scenario().rules.road_movement_rate;
+			u->moves_used = u->moves_used + rules_state.scenario.rules.road_movement_rate;
 	}
 	if (!(t->get_overlays(0) & pillaged)) {
-		u->bombard_animation(x, y, false);
+		u->bombard_animation(rules_state, x, y, false);
 		return;
 	}
 	if (!civ3::net::is_multiplayer()) {
-		u->destroy_tile_improvements(bombard, x, y, territory);
+		u->destroy_tile_improvements(rules_state, bombard, x, y, territory);
 		return;
 	}
 	if (civ3::net::is_multiplayer_host())
@@ -680,30 +680,30 @@ void civ3::Unit::attack_tile(int32_t x, int32_t y, bool bombard) {
 
 // The walk's next slot is a local of the frame, at 0x20 below the entry
 // esp; the calls are below a frame a dword shorter than the original's.
-uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
+uint8_t civ3::Unit::capture_units(civ3::GameState& rules_state, int32_t x, int32_t y, int32_t player) {
 	Unit* u = this;
 	int32_t next{};
-	Game* game = &the_game();
+	Game* game = &rules_state.game;
 	// The player of a race, the whole of eax but in a flag's return, which
 	// takes its low byte.
 	const auto race_player = [&](int32_t race) {
-		civ3::biq::Civilization* civ = &civ3::the_scenario().civilizations[race];
-		return civ->player();
+		civ3::biq::Civilization* civ = &rules_state.scenario.civilizations[race];
+		return civ->player(rules_state);
 	};
 	const auto captive_player = [&](Unit* v) {
 		return v->captive_race == -1 ? -1 : int32_t{static_cast<int8_t>(race_player(v->captive_race))};
 	};
-	const auto flag = [&](Unit* v) { return v->has_ability(UnitType::flag_unit); };
+	const auto flag = [&](Unit* v) { return v->has_ability(rules_state, UnitType::flag_unit); };
 	const auto spawn = [&](int32_t owner, int32_t type, int32_t race) {
-		return civ3::player(owner)->spawn_unit(type, x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, race);
+		return civ3::player(rules_state, owner)->spawn_unit(rules_state, type, x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, race);
 	};
 	// 0x005b70b3 pushes the race's full player result. The other two
 	// paths push the attacker's owner dword (0x005b7154, 0x005b7818).
 	const auto replay = [&](int32_t who) {
-		civ3::the_replay().add(static_cast<uint8_t>(replay_flag), who, u->x, u->y, nullptr, 0);
+		rules_state.replay.add(rules_state, static_cast<uint8_t>(replay_flag), who, u->x, u->y, nullptr, 0);
 	};
 	const auto at_capital = [&](int32_t who, int32_t type) {
-		civ3::player(who)->spawn_at_capital(type);
+		civ3::player(rules_state, who)->spawn_at_capital(rules_state, type);
 	};
 	// The battle's animation of a unit of a kind, where the screen player
 	// watches: the network game's queue, or played here with the unit
@@ -716,21 +716,21 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 		civ3::game::the_interface().show_tile(v->x, v->y);
 		civ3::game::the_interface().set_animating(true);
 		v->unknown_1dc = 1;
-		v->animation.direction = civ3::map::direction(u->x - v->x, u->y - v->y);
+		v->animation.direction = civ3::map::direction(rules_state, u->x - v->x, u->y - v->y);
 		civ3::game::the_interface().play_unit(v, kind, 0);
 		v->unknown_1dc = 0;
 		civ3::game::the_interface().set_animating(false);
 	};
 	const auto watched = [&](Unit* v, bool art) {
-		return screen_sees(v->x, v->y) &&
-		       civ3::the_game().preferences_for(civ3::scenario::unit_type(u->type)->unit_class) &
+		return screen_sees(rules_state, v->x, v->y) &&
+		       rules_state.game.preferences_for(civ3::scenario::unit_type(rules_state, u->type)->unit_class) &
 		           watch_captures &&
 		       (!art || static_cast<uint8_t>(static_cast<civ3::UnitTypeArt*>(v->animation.info)->has(kind_captured)));
 	};
 	const auto walk = [&](auto&& each) {
-		if (!civ3::the_map().in_bounds(x, y)) return;
+		if (!rules_state.scenario.map.in_bounds(x, y)) return;
 		const Stack units{&next};
-		for (int32_t id = units.first(map::tile_at(x, y)); id != -1; id = units.after())
+		for (int32_t id = units.first(rules_state, map::tile_at(rules_state, x, y)); id != -1; id = units.after(rules_state))
 			each(id);
 	};
 	uint8_t nothing_captured = 1;
@@ -738,16 +738,16 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 	// The flags of a flag game the units of `player` carry go home.
 	if (game->flags & flag_games) {
 		walk([&](int32_t id) {
-			Unit* v = civ3::find_unit(id);
+			Unit* v = civ3::find_unit(rules_state, id);
 			if (!v || v->owner != player || v->captive_race == -1) return;
-			if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->is_water())) {
+			if (static_cast<uint8_t>(civ3::map::tile_at(rules_state, x, y)->is_water())) {
 				const int32_t ux = u->x, uy = u->y;
 				// 0x005b6e33 sign-extends the captive player's byte before the push.
-				civ3::the_replay().add(static_cast<uint8_t>(replay_flag), captive_player(v), ux, uy, nullptr, 0);
+				rules_state.replay.add(rules_state, static_cast<uint8_t>(replay_flag), captive_player(v), ux, uy, nullptr, 0);
 				const int16_t type = v->captive_type;
 				at_capital(captive_player(v), type);
 			} else {
-				Unit* made = civ3::player(player)->spawn_unit(int32_t{v->captive_type}, u->x, u->y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, static_cast<int32_t>(none));
+				Unit* made = civ3::player(rules_state, player)->spawn_unit(rules_state, int32_t{v->captive_type}, u->x, u->y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, static_cast<int32_t>(none));
 				if (made) made->race = v->captive_race;
 			}
 			v->captive_race = -1;
@@ -757,9 +757,9 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 	bool several_captured = false, several_destroyed = false;
 	int32_t captured = -1, destroyed = -1;
 	walk([&](int32_t id) {
-		Unit* v = civ3::find_unit(id);
+		Unit* v = civ3::find_unit(rules_state, id);
 		if (!v || v->owner != player || u->owner == player) return;
-		if (v->defence_strength() != 0 && civ3::scenario::unit_type(v->type)->unit_class != air) return;
+		if (v->defence_strength(rules_state) != 0 && civ3::scenario::unit_type(rules_state, v->type)->unit_class != air) return;
 		const auto count_captured = [&](int32_t type) {
 			if (captured == -1)
 				captured = type;
@@ -776,16 +776,16 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 		};
 		[&] {
 			if (u->owner == 0) return;
-			const bool water = static_cast<uint8_t>(civ3::map::tile_at(x, y)->is_water());
-			if (water && civ3::scenario::unit_type(v->type)->unit_class != UnitType::sea) {
+			const bool water = static_cast<uint8_t>(civ3::map::tile_at(rules_state, x, y)->is_water());
+			if (water && civ3::scenario::unit_type(rules_state, v->type)->unit_class != UnitType::sea) {
 				if (!(game->flags & flag_games) || !flag(v)) return;
 				replay(race_player(v->race));
 				at_capital(race_player(v->race), v->type);
 				return;
 			}
 			if (game->flags & capture_the_flag && flag(v)) {
-				if (v->race == civ3::player(u->owner)->race &&
-				    !civ3::the_scenario().game_setup.capture_any_flag) {
+				if (v->race == civ3::player(rules_state, u->owner)->race &&
+				    !rules_state.scenario.game_setup.capture_any_flag) {
 					replay(u->owner);
 					at_capital(u->owner, v->type);
 					return;
@@ -794,17 +794,17 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 				return;
 			}
 			if (game->flags & return_the_flag && flag(v)) {
-				if (!civ3::the_scenario().game_setup.capture_any_flag) {
-					biq::GameSetup* setup = &civ3::the_scenario().game_setup;
+				if (!rules_state.scenario.game_setup.capture_any_flag) {
+					biq::GameSetup* setup = &rules_state.scenario.game_setup;
 					const auto alliance = [&](int32_t p) {
-						return setup->civ_alliance(civ3::player(p)->race);
+						return setup->civ_alliance(civ3::player(rules_state, p)->race);
 					};
 					bool same;
 					if (!alliance(v->owner)) {
-						same = civ3::player(v->owner)->race ==
-						       civ3::player(u->owner)->race;
+						same = civ3::player(rules_state, v->owner)->race ==
+						       civ3::player(rules_state, u->owner)->race;
 					} else {
-						const int32_t theirs = civ3::player(v->owner)->race;
+						const int32_t theirs = civ3::player(rules_state, v->owner)->race;
 						const int32_t ours = alliance(u->owner);
 						same = setup->civ_alliance(theirs) == ours;
 					}
@@ -817,20 +817,20 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 				capture(true);
 				return;
 			}
-			if (v->defence_strength() != 0) return;
-			if (civ3::scenario::unit_type(v->type)->population_cost > 0) {
+			if (v->defence_strength(rules_state) != 0) return;
+			if (civ3::scenario::unit_type(rules_state, v->type)->population_cost > 0) {
 				nothing_captured = 0;
 				if (watched(v, false)) animate(v, kind_captured);
-				for (int32_t k = 0; k < civ3::scenario::unit_type(v->type)->population_cost; ++k) {
+				for (int32_t k = 0; k < civ3::scenario::unit_type(rules_state, v->type)->population_cost; ++k) {
 					count_captured(v->type);
-					spawn(u->owner, civ3::the_scenario().rules.captured_unit, v->race);
+					spawn(u->owner, rules_state.scenario.rules.captured_unit, v->race);
 				}
 				return;
 			}
-			if (!civ3::player(u->owner)->can_build_unit(v->type, 1, false))
+			if (!civ3::player(rules_state, u->owner)->can_build_unit(rules_state, v->type, 1, false))
 				return;
-			if (type_or_army_has(v, UnitType::nuclear) || type_has(v->type, UnitType::army) ||
-			    v->has_ability(UnitType::great_leader))
+			if (type_or_army_has(rules_state, v, UnitType::nuclear) || type_has(rules_state, v->type, UnitType::army) ||
+			    v->has_ability(rules_state, UnitType::great_leader))
 				return;
 			capture(true);
 		}();
@@ -838,17 +838,17 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 		// civilization's capital, the count of what was destroyed, its
 		// death's animation and the unit's end.
 		if (u->owner == 0 && game->flags & flag_games && flag(v) &&
-		    civ3::the_scenario().game_setup.respawn_flag_units == 1)
+		    rules_state.scenario.game_setup.respawn_flag_units == 1)
 			at_capital(race_player(v->race), v->type);
 		if (destroyed == -1) {
 			if (!(game->flags & flag_games) || !flag(v)) destroyed = v->type;
 		} else {
 			several_destroyed = true;
 		}
-		const bool shown = screen_sees(v->x, v->y) && captured == -1 &&
-		                   !type_or_army_has(v, UnitType::nuclear) &&
-		                   !type_or_army_has(v, UnitType::tactical_missile) &&
-		                   civ3::the_game().preferences_for(civ3::scenario::unit_type(u->type)->unit_class) & watch_captures;
+		const bool shown = screen_sees(rules_state, v->x, v->y) && captured == -1 &&
+		                   !type_or_army_has(rules_state, v, UnitType::nuclear) &&
+		                   !type_or_army_has(rules_state, v, UnitType::tactical_missile) &&
+		                   rules_state.game.preferences_for(civ3::scenario::unit_type(rules_state, u->type)->unit_class) & watch_captures;
 		if (civ3::net::is_multiplayer()) {
 			if (dying) mp::queue_animation(dying->id, kind_death, u->owner, platform::timer::milliseconds());
 			dying = v;
@@ -856,27 +856,27 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 			civ3::game::the_interface().show_tile(v->x, v->y);
 			civ3::game::the_interface().set_animating(true);
 			v->unknown_1dc = 1;
-			v->animation.direction = civ3::map::direction(u->x - v->x, u->y - v->y);
+			v->animation.direction = civ3::map::direction(rules_state, u->x - v->x, u->y - v->y);
 			civ3::game::the_interface().play_unit(v, static_cast<int32_t>(kind_death), 0);
 			v->unknown_1dc = 0;
 			civ3::game::the_interface().set_animating(false);
 		}
-		civ3::player(u->owner)->count_aggression(v->owner, 1);
-		if (!civ3::net::is_multiplayer()) v->despawn(u->owner, false, false, false, false, false, false);
+		civ3::player(rules_state, u->owner)->count_aggression(rules_state, v->owner, 1);
+		if (!civ3::net::is_multiplayer()) v->despawn(rules_state, u->owner, false, false, false, false, false, false);
 	});
 	if (civ3::net::is_multiplayer()) {
 		if (dying) {
 			const uint32_t now = platform::timer::milliseconds();
-			const auto facing = static_cast<uint32_t>(civ3::map::direction(dying->x - u->x, dying->y - u->y));
+			const auto facing = static_cast<uint32_t>(civ3::map::direction(rules_state, dying->x - u->x, dying->y - u->y));
 			mp::queue_animation(dying->id, kind_death, u->owner, now, 2, static_cast<uint32_t>(u->id), facing);
 			nothing_captured = 0;
 		} else if (civ3::net::is_multiplayer_host()) {
-			City* city = map::city_at(x, y);
+			City* city = map::city_at(rules_state, x, y);
 			if (city) {
-				if (City* listed{static_cast<City*>(civ3::the_city_list().object(city->id))})
+				if (City* listed{static_cast<City*>(rules_state.city_list.object(city->id))})
 					mp_city_flags()[listed->id] = 0;
 			}
-			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(x - u->x, y - u->y));
+			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(rules_state, x - u->x, y - u->y));
 			the_mp_object().MpObject::send_capture(u, facing);
 			nothing_captured = 0;
 		}
@@ -886,21 +886,21 @@ uint8_t civ3::Unit::capture_units(int32_t x, int32_t y, int32_t player) {
 	const auto message = [&](const char* key, uint32_t hidden) {
 		civ3::game::the_interface().map_message(x, y, key, static_cast<int32_t>(hidden));
 	};
-	const auto type_name = [&](int32_t type) { text_param(0, civ3::scenario::unit_type(type)->name.ptr()); };
+	const auto type_name = [&](int32_t type) { text_param(0, civ3::scenario::unit_type(rules_state, type)->name.ptr()); };
 	if (player == civ3::game::the_interface().screen_player()) {
 		if (captured != -1) {
 			if (several_captured) {
-				message(::source_literals::str_units_captured.ptr(), !screen_sees(x, y));
+				message(::source_literals::str_units_captured.ptr(), !screen_sees(rules_state, x, y));
 			} else {
 				type_name(captured);
-				message(::source_literals::str_unit_captured.ptr(), !screen_sees(x, y));
+				message(::source_literals::str_unit_captured.ptr(), !screen_sees(rules_state, x, y));
 			}
 		} else if (destroyed != -1) {
 			if (several_destroyed) {
-				message(::source_literals::str_units_destroyed.ptr(), !screen_sees(x, y));
+				message(::source_literals::str_units_destroyed.ptr(), !screen_sees(rules_state, x, y));
 			} else {
 				type_name(destroyed);
-				message(::source_literals::str_unit_destroyed.ptr(), !screen_sees(x, y));
+				message(::source_literals::str_unit_destroyed.ptr(), !screen_sees(rules_state, x, y));
 			}
 		}
 	} else if (u->owner == civ3::game::the_interface().screen_player() && captured != -1) {

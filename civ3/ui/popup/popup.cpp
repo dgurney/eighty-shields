@@ -575,9 +575,9 @@ int32_t civ3::GamePopup::begin_showing() {
 	list->frame_light = color;
 	list->frame_dark = color;
 	if (self->with_advisor) {
-		civ3::game::play_sound_effect(0x16);
+		civ3::game::play_sound_effect(civ3::game_state, 0x16);
 		if (self->advisor == GamePopup::no_advisor) return 1;
-		const int32_t era = civ3::player(civ3::the_main_screen().screen_player)->era;
+		const int32_t era = civ3::player(civ3::game_state, civ3::the_main_screen().screen_player)->era;
 		Form* head = &self->head;
 		Sprite* sprite = &advisor_sprites()[(era + self->advisor * 4) * 4 + self->mood];
 		head->open(0);
@@ -585,7 +585,7 @@ int32_t civ3::GamePopup::begin_showing() {
 		head->present();
 		return 1;
 	}
-	civ3::game::play_sound_effect(0x18);
+	civ3::game::play_sound_effect(civ3::game_state, 0x18);
 	if (self->centred) {
 		popup->prepare_to_show();
 		const int32_t y = (civ3::the_scenario().screen_height - popup->height) / 2;

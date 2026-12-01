@@ -75,8 +75,8 @@ constexpr uint32_t pact_alliance = 1, pact_embargo = 2;
 constexpr int32_t end_destroyed = 1;
 constexpr uint32_t mp_players = 8;
 
-Civilization* civ_of(int32_t race) {
-	return &civ3::the_scenario().civilizations[race];
+Civilization* civ_of(civ3::GameState& rules_state, int32_t race) {
+	return &rules_state.scenario.civilizations[race];
 }
 // The tile's index, as the original inlines tile_at's: unchecked.
 
@@ -97,13 +97,13 @@ template <class Remove> bool remove_buildings(IdList* list, int32_t owner, Remov
 } // namespace
 
 // neighbor_offset's offsets are at -8 and -4.
-bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forced) {
+bool civ3::Player::check_elimination(civ3::GameState& rules_state, int32_t landmass, int32_t killer, bool forced) {
 	Player* p = this;
 	int32_t dx{};
 	int32_t dy{};
 	if (p->id == 0) return false;
-	Game* game = &the_game();
-	IdList* units = &the_unit_list();
+	Game* game = &rules_state.game;
+	IdList* units = &rules_state.unit_list;
 	if (game->player_bits & civ3::bit(p->id)) {
 		// Not forced, a player of a city, or a unit that founds cities, stays;
 		// in regicide, one of a king, whatever its cities.
@@ -113,8 +113,8 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 				Unit* u = find_unit(units, i);
 				if (!u || u->owner != p->id) continue;
 				if (game->flags & regicide_games) {
-					if (u->has_ability(UnitType::king)) return false;
-				} else if (civ3::scenario::unit_type(u->type)->actions[UnitType::worker_actions] & founds_cities) {
+					if (u->has_ability(rules_state, UnitType::king)) return false;
+				} else if (civ3::scenario::unit_type(rules_state, u->type)->actions[UnitType::worker_actions] & founds_cities) {
 					return false;
 				}
 			}
@@ -122,11 +122,11 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 
 		// Its contacts both ways, and its bits in the game's.
 		for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
-			if (k == p->id || !(game->player_bits & civ3::bit(civ3::player(k)->id))) continue;
+			if (k == p->id || !(game->player_bits & civ3::bit(civ3::player(rules_state, k)->id))) continue;
 			p->embassy[k] = 0;
-			player(k)->embassy[p->id] = 0;
+			player(rules_state, k)->embassy[p->id] = 0;
 			p->spy[k] = 0;
-			player(k)->spy[p->id] = 0;
+			player(rules_state, k)->spy[p->id] = 0;
 		}
 		const bool was_human = (game->human_players & civ3::bit(p->id)) != 0;
 		game->human_players &= ~civ3::bit(p->id);
@@ -136,63 +136,63 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 		// Its cities razed, its colonies, airbases, radar towers and outposts
 		// removed, and its units despawned but those of one ability, and those
 		// without hit points that another does not take.
-		IdList* cities = &the_city_list();
+		IdList* cities = &rules_state.city_list;
 		for (int32_t i = 0; i <= cities->last; ++i) {
 			City* city = find_city(cities, i);
 			if (city && int32_t{city->owner} == p->id && city->population.size != 0)
-				city->raze(killer, true);
+				city->raze(rules_state, killer, true);
 		}
-		bool removed = remove_buildings(&the_colony_list(), p->id, [&](MapBuilding* b) {
-			b->remove_colony(false);
+		bool removed = remove_buildings(&rules_state.colony_list, p->id, [&](MapBuilding* b) {
+			b->remove_colony(rules_state, false);
 		});
-		removed = remove_buildings(&the_airbase_list(), p->id, [&](MapBuilding* b) {
-			b->remove_airbase(false);
+		removed = remove_buildings(&rules_state.airbase_list, p->id, [&](MapBuilding* b) {
+			b->remove_airbase(rules_state, false);
 		}) || removed;
-		remove_buildings(&the_radar_tower_list(), p->id, [&](MapBuilding* b) { b->remove_radar_tower(); });
-		remove_buildings(&the_outpost_list(), p->id, [&](MapBuilding* b) { b->remove_outpost(); });
+		remove_buildings(&rules_state.radar_tower_list, p->id, [&](MapBuilding* b) { b->remove_radar_tower(rules_state); });
+		remove_buildings(&rules_state.outpost_list, p->id, [&](MapBuilding* b) { b->remove_outpost(rules_state); });
 		for (int32_t i = 0; i <= units->last; ++i) {
 			Unit* u = find_unit(units, i);
 			if (!u || u->owner != p->id) continue;
-			if (u->has_ability(UnitType::flag_unit)) continue;
-			if (!u->has_ability(UnitType::army)) {
-				const int32_t most = u->max_hit_points();
+			if (u->has_ability(rules_state, UnitType::flag_unit)) continue;
+			if (!u->has_ability(rules_state, UnitType::army)) {
+				const int32_t most = u->max_hit_points(rules_state);
 				const int32_t left = most - u->damage;
 				if (!static_cast<uint32_t>(civ3::clamp_int(left, 0, most_hit_points))) continue;
 			}
-			u->despawn(killer, false, false, true, false, false, false);
+			u->despawn(rules_state, killer, false, false, true, false, false, false);
 		}
-		if (removed) civ3::the_trade_net().recompute_resources(false);
+		if (removed) rules_state.trade_net.recompute_resources(rules_state, false);
 
 		// An AI's new start, once: a city at the best place of its landmass
 		// that no one holds, with no one's territory or units around, and its
 		// units and gold.
 		if (!was_human && landmass != -1 && !(p->flags & respawned) && (game->flags & respawn_games)) {
-			Map* map = &the_map();
+			Map* map = &rules_state.scenario.map;
 			int32_t best = 0, best_x = -1, best_y = -1;
 			for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 				const int32_t half = map->width >> 1;
 				const int32_t row = civ3::checked_div(i & 0xffff, half, "Player::check_elimination");
 				const int32_t x = (row & 1) + ((i & 0xffff) - row * half) * 2;
-				Tile* t = map->tile_at(x, row);
+				Tile* t = map->tile_at(rules_state, x, row);
 				if (static_cast<int16_t>(t->get_landmass()) != landmass) continue;
 				const int32_t sx = x & 0xffff, sy = row & 0xffff;
-				if (map::holder_at(sx, sy, -1, true) != -1) continue;
+				if (map::holder_at(rules_state, sx, sy, -1, true) != -1) continue;
 				bool free = true;
 				for (int32_t k = 0; k < start_tiles && free; ++k) {
 					map::neighbor_offset(k, &dx, &dy);
 					const int32_t ax = map->wrap_x(sx + dx);
 					const int32_t ay = map->wrap_y(sy + dy);
 					if (!map->in_bounds(ax, ay)) continue;
-					if (static_cast<uint32_t>(civ3::map::tile_at(ax, ay)->get_territory()) & 0xff) {
+					if (static_cast<uint32_t>(civ3::map::tile_at(rules_state, ax, ay)->get_territory()) & 0xff) {
 						free = false;
 						continue;
 					}
-					const int32_t holder = map::occupier_at(ax, ay, -1, true);
+					const int32_t holder = map::occupier_at(rules_state, ax, ay, -1, true);
 					if (holder > 0 && holder != p->id) free = false;
 				}
 				if (!free) continue;
 				const int32_t score = static_cast<int32_t>(
-					static_cast<uint32_t>(game->city_site_value(sx, sy, p->id, false, nullptr)));
+					static_cast<uint32_t>(game->city_site_value(rules_state, sx, sy, p->id, false, nullptr)));
 				if (score > best) {
 					best = score;
 					best_x = sx;
@@ -200,20 +200,20 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 				}
 			}
 			if (map->in_bounds(best_x, best_y)) {
-				City* city = p->create_city(best_x, best_y, -1, -1, static_cast<const char*>(nullptr), true);
+				City* city = p->create_city(rules_state, best_x, best_y, -1, -1, static_cast<const char*>(nullptr), true);
 				if (city) {
 					const auto spawn = [&](uint32_t type) {
-						p->spawn_unit(static_cast<int32_t>(type), best_x, best_y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+						p->spawn_unit(rules_state, static_cast<int32_t>(type), best_x, best_y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 					};
-					for (int32_t k = 0; k < 3; ++k) spawn(static_cast<uint32_t>(city->best_defender(0, 1)));
-					spawn(static_cast<uint32_t>(city->best_attacker()));
-					spawn(static_cast<uint32_t>(the_scenario().rules.start_unit_1));
-					spawn(static_cast<uint32_t>(the_scenario().rules.start_unit_2));
-					if ((game->flags & regicide_games) && civ3::the_scenario().game_setup.auto_place_kings) {
+					for (int32_t k = 0; k < 3; ++k) spawn(static_cast<uint32_t>(city->best_defender(rules_state, 0, 1)));
+					spawn(static_cast<uint32_t>(city->best_attacker(rules_state)));
+					spawn(static_cast<uint32_t>(rules_state.scenario.rules.start_unit_1));
+					spawn(static_cast<uint32_t>(rules_state.scenario.rules.start_unit_2));
+					if ((game->flags & regicide_games) && rules_state.scenario.game_setup.auto_place_kings) {
 						for (int32_t k = 0; k < ((game->flags & mass_regicide) ? mass_kings : one_king); ++k)
-							spawn(static_cast<uint32_t>(civ_of(p->race)->king_unit));
+							spawn(static_cast<uint32_t>(civ_of(rules_state, p->race)->king_unit));
 					}
-					if ((game->flags & flag_games) && civ3::the_scenario().game_setup.place_captured_units) {
+					if ((game->flags & flag_games) && rules_state.scenario.game_setup.place_captured_units) {
 						bool has_flag = false;
 						for (int32_t i = 0; i <= units->last && !has_flag; ++i) {
 							Unit* u = find_unit(units, i);
@@ -221,14 +221,14 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 							int8_t captor = -1;
 							if (u->captive_race != -1)
 								captor = static_cast<int8_t>(
-									static_cast<uint32_t>(civ_of(u->captive_race)->player()));
+									static_cast<uint32_t>(civ_of(rules_state, u->captive_race)->player(rules_state)));
 							if (captor == p->id) has_flag = true;
-							else if (u->race == p->race && (civ3::scenario::unit_type(u->type)->ai_strategies & flag_strategy))
+							else if (u->race == p->race && (civ3::scenario::unit_type(rules_state, u->type)->ai_strategies & flag_strategy))
 								has_flag = true;
 						}
-						if (!has_flag) spawn(static_cast<uint32_t>(the_scenario().rules.flag_unit));
+						if (!has_flag) spawn(static_cast<uint32_t>(rules_state.scenario.rules.flag_unit));
 					}
-					const int32_t start = civ3::the_scenario().rules.starting_treasury * start_gold_times;
+					const int32_t start = rules_state.scenario.rules.starting_treasury * start_gold_times;
 					players::split_treasury(p->gold_key, p->gold_rest, p->gold_rest + start + p->gold_key);
 					p->flags |= respawned;
 					game->player_bits |= civ3::bit(p->id);
@@ -240,28 +240,28 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 
 		// Its deals with the others, and theirs against it.
 		for (int32_t j = 1; j < static_cast<int32_t>(Player::count); ++j) {
-			Player* q = player(j);
+			Player* q = player(rules_state, j);
 			if (j == p->id || !(game->player_bits & civ3::bit(q->id))) continue;
-			p->cancel_deals(j, false);
+			p->cancel_deals(rules_state, j, false);
 			for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
-				if (k == p->id || k == j || !(game->player_bits & civ3::bit(player(k)->id))) continue;
-				q->cancel_pact(k, pact_alliance, p->id, false);
-				q->cancel_pact(k, pact_embargo, p->id, false);
+				if (k == p->id || k == j || !(game->player_bits & civ3::bit(player(rules_state, k)->id))) continue;
+				q->cancel_pact(rules_state, k, pact_alliance, p->id, false);
+				q->cancel_pact(rules_state, k, pact_embargo, p->id, false);
 			}
 		}
 		// The others at war with it and mobilized are no longer.
 		for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
 			if (k == p->id) continue;
-			const int32_t id = civ3::player(k)->id;
+			const int32_t id = civ3::player(rules_state, k)->id;
 			if (!(game->player_bits & civ3::bit(id))) continue;
-			if (!player(k)->at_war[p->id]) continue;
-			int32_t& mobilized = civ3::player(k)->mobilized;
+			if (!player(rules_state, k)->at_war[p->id]) continue;
+			int32_t& mobilized = civ3::player(rules_state, k)->mobilized;
 			if (mobilized != 1) continue;
 			mobilized = 0;
 			for (int32_t i = 0; i <= cities->last; ++i) {
 				City* city = find_city(cities, i);
-				if (city && int32_t{city->owner} == civ3::player(k)->id)
-					city->recompute_yields_and_happiness();
+				if (city && int32_t{city->owner} == civ3::player(rules_state, k)->id)
+					city->recompute_yields_and_happiness(rules_state);
 			}
 		}
 
@@ -275,7 +275,7 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 				double best = static_cast<double>(::civ3::source_literals::float_minus_1.get());
 				for (int32_t k = static_cast<int32_t>(Player::count) - 1; k >= 1; --k) {
 					if (k == p->id || k > game->last_player) continue;
-					const double s = static_cast<double>(player(k)->score);
+					const double s = static_cast<double>(player(rules_state, k)->score);
 					if (!(s > best)) continue;
 					best = s;
 					winner = k;
@@ -286,10 +286,10 @@ bool civ3::Player::check_elimination(int32_t landmass, int32_t killer, bool forc
 				game->end_kind = end_destroyed;
 				game->winner = winner;
 				net::net_globals::back_to_menu() = 1;
-				quit_game() = 1;
+				rules_state.quit_game = 1;
 				if (was == -1) {
 					if (civ3::net::is_multiplayer()) civ3::net::close();
-					victory::end(int32_t{end_destroyed}, winner);
+					victory::end(rules_state, int32_t{end_destroyed}, winner);
 				}
 			}
 		} else {

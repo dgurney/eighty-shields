@@ -23,14 +23,16 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fs = std::filesystem;
 
 namespace {
 
+const std::string rules_owner = "civ3/include/civ3/game/state.h";
 const std::set<std::string> owner_headers = {
-	"civ3/include/civ3/game/state.h", "civ3/include/civ3/ui/state.h", "civ3/include/civ3/engine/state.h",
+	rules_owner, "civ3/include/civ3/ui/state.h", "civ3/include/civ3/engine/state.h",
 	"civ3/include/civ3/net/state.h", "jgl/include/jgl/state.h",
 };
 // The headers that define the declaration macros and the registry.
@@ -160,6 +162,60 @@ std::string read(const fs::path& p) {
 	return s.str();
 }
 
+// Use the registered names so a new shared global is covered immediately.
+std::set<std::string> rule_accessors(const std::string& header) {
+	const std::string src = code(header);
+	static const std::regex binding(R"(\bCIV3_(?:SHARED(?:_INIT)?|GLOBAL_PART)\s*\(\s*(\w+))");
+	std::set<std::string> names;
+	for (std::sregex_iterator it(src.begin(), src.end(), binding), end; it != end; ++it)
+		names.insert((*it)[1].str());
+	return names;
+}
+
+// The lifetime registry calls functions without arguments, C++ destructors have no
+// parameters, and the two audio callbacks have the sound engine's signature.
+bool callback_body(const std::string& src, size_t at) {
+	static const std::regex signature(
+		R"((?:(?:void|uint32_t) (?:civ3::(?:game|scenario)::)?\w+_destroy\(\)|civ3::(?:ScenarioBase::~ScenarioBase|biq::Flavors::~Flavors)\(\)|uint32_t civ3::game::(?:button_hover_sound_play\(\)|unit_sound_event\(void\* sounds, uint32_t\)))\s*\{)");
+	for (std::sregex_iterator it(src.begin(), src.end(), signature), end; it != end; ++it) {
+		const size_t body = it->position() + it->length();
+		if (body > at) break;
+		unsigned depth = 1;
+		for (size_t i = body; i < at && depth; ++i) {
+			if (src[i] == '{') ++depth;
+			if (src[i] == '}') --depth;
+		}
+		if (depth) return true;
+	}
+	return false;
+}
+
+std::vector<std::string> rule_state_reads(const std::string& rel, const std::string& text,
+                                         const std::set<std::string>& accessors) {
+	std::vector<std::string> out;
+	if (!rel.starts_with("civ3/game/") && !rel.starts_with("civ3/include/civ3/game/")) return out;
+	const std::string src = code(text);
+	static const std::regex use(R"(\b(\w+)\s*\(\s*\)|\bgame_state\b)");
+	for (std::sregex_iterator it(src.begin(), src.end(), use), end; it != end; ++it) {
+		const auto& match = *it;
+		const size_t at = match.position();
+		if (match[1].matched) {
+			if (!accessors.contains(match[1].str())) continue;
+		} else {
+			if (rel == rules_owner) {
+				const size_t start = src.rfind('\n', at) + 1;
+				const auto prefix = std::string_view(src).substr(start, at - start);
+				if (prefix.starts_with("CIV3_SHARED") || prefix.starts_with("CIV3_GLOBAL_PART(") ||
+				    prefix == "inline GameState& ") continue;
+			}
+			if (callback_body(src, at)) continue;
+		}
+		const auto line = 1 + std::count(src.begin(), src.begin() + at, '\n');
+		out.push_back(rel + ":" + std::to_string(line) + ": pass game state explicitly at " + match.str());
+	}
+	return out;
+}
+
 int check(const fs::path& root) {
 	std::vector<std::string> out;
 	std::vector<Declaration> all;
@@ -170,8 +226,12 @@ int check(const fs::path& root) {
 			if (e.is_regular_file() && (ext == ".cpp" || ext == ".h")) rels.push_back(fs::relative(e.path(), root).generic_string());
 		}
 	std::sort(rels.begin(), rels.end());
-	for (const auto& rel : rels)
-		for (auto& f : findings(rel, read(root / rel), all)) out.push_back(std::move(f));
+	const auto accessors = rule_accessors(read(root / rules_owner));
+	for (const auto& rel : rels) {
+		const std::string text = read(root / rel);
+		for (auto& f : findings(rel, text, all)) out.push_back(std::move(f));
+		for (auto& f : rule_state_reads(rel, text, accessors)) out.push_back(std::move(f));
+	}
 	for (auto& f : duplicates(all)) out.push_back(std::move(f));
 	for (const auto& f : out) std::cerr << f << "\n";
 	if (all.size() < 500) {
@@ -215,6 +275,16 @@ int self_test() {
 	findings("jgl/j.cpp", "namespace { JGL_GLOBAL(c, s, int32_t); }\n", twice);
 	if (duplicates(twice).size() != 1) {
 		std::cerr << "a symbol declared twice is not found once\n";
+		++failed;
+	}
+	const auto accessors = rule_accessors("CIV3_SHARED(x, game_state, x, X); CIV3_SHARED_INIT(y, game_state, y, Y, 1); CIV3_GLOBAL_PART(z, a, Z, &a);");
+	const std::string probes = "void f() { x(); ns::y (); z( ); game_state.x; } // x()\n"
+	                           "void civ3::game::city_list_destroy() { end(&game_state.city_list); }\n"
+	                           "void g(GameState& state) { take(state.x); take(\"game_state\"); }\n"
+	                           "void h() { end(&game_state.city_list); }";
+	if (rule_state_reads("civ3/game/probe.cpp", probes, accessors).size() != 5 ||
+	    !rule_state_reads("civ3/ui/probe.cpp", probes, accessors).empty()) {
+		std::cerr << "unexpected findings for explicit game state\n";
 		++failed;
 	}
 	return failed ? 1 : 0;

@@ -1,6 +1,7 @@
 // The city screen's lessons of the tutorial, the first time it shows
 // (civ3/include/civ3/ui/city_form.h).
 
+#include "civ3/game/state.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/paths.h"
@@ -51,7 +52,7 @@ bool city_screen_lessons(Tutorial* self) {
 	const auto lesson = [&](auto before) {
 		if (!self->on) return;
 		const char* const file = civ3::image_strings::tutorial_file();
-		char* const path = the_scenario().resolve(static_cast<const char*>(file), true);
+		char* const path = the_scenario().resolve(civ3::game_state, static_cast<const char*>(file), true);
 		before(path);
 		popup->show(0, 0);
 	};

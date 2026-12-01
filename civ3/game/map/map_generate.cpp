@@ -90,7 +90,7 @@ Tile* at_index(Map* map, uint32_t index) {
 // a chokepoint.
 //
 // The offsets are locals at the original's places.
-void civ3::Map::mark_chokepoints() {
+void civ3::Map::mark_chokepoints(civ3::GameState& rules_state) {
 	Map* map = this;
 	int32_t dx_at{};
 	int32_t dy_at{};
@@ -174,7 +174,7 @@ void civ3::Map::mark_chokepoints() {
 			const int32_t lm = at_index(map, i)->get_landmass();
 			Continent* whole = map->continent(lm);
 			if (size < whole->tile_count - part_min) {
-				at_index(map, i)->set_flags(static_cast<int32_t>(Tile::features), chokepoint, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+				at_index(map, i)->set_flags(rules_state, static_cast<int32_t>(Tile::features), chokepoint, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 				break;
 			}
 		}
@@ -186,18 +186,18 @@ void civ3::Map::mark_chokepoints() {
 // Slot 0x74. The arrays per landmass and per tile that the regions use are
 // the map's own, made here and freed after the climate's step; the seed is
 // stored after the reset, which clears it.
-void civ3::Map::generate(int32_t seed, bool several_people, int32_t seafaring) {
+void civ3::Map::generate(civ3::GameState& rules_state, int32_t seed, bool several_people, int32_t seafaring) {
 	Map* map = this;
-	map->reset_terrain(static_cast<uint32_t>(Tile::ocean), 0);
+	map->reset_terrain(rules_state, static_cast<uint32_t>(Tile::ocean), 0);
 	map->seed = seed;
 	map->finalize_settings();
 	map->progress();
-	map->make_land();
-	if (map->world.final_landmass == civ3::WorldCharacteristics::continents) map->separate_continents();
+	map->make_land(rules_state);
+	if (map->world.final_landmass == civ3::WorldCharacteristics::continents) map->separate_continents(rules_state);
 	map->progress();
-	map->make_coasts();
+	map->make_coasts(rules_state);
 	map->progress();
-	map->make_hills();
+	map->make_hills(rules_state);
 	map->progress();
 	if (map->continent_count() != 0) {
 		const uint32_t words = static_cast<uint32_t>(map->continent_count()) << 1;
@@ -213,16 +213,16 @@ void civ3::Map::generate(int32_t seed, bool several_people, int32_t seafaring) {
 	map->progress();
 	map->make_regions();
 	map->progress();
-	map->make_climate();
+	map->make_climate(rules_state);
 	map->progress();
 	crt::operator_delete(static_cast<void*>(map->landmass_regions));
 	map->landmass_regions = nullptr;
 	crt::operator_delete(static_cast<void*>(map->tile_regions));
 	map->tile_regions = nullptr;
 	map->progress();
-	map->make_lakes();
+	map->make_lakes(rules_state);
 	map->progress();
-	map->make_rivers();
+	map->make_rivers(rules_state);
 	map->progress();
 	// Deserts with a river become flood plains.
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
@@ -230,45 +230,45 @@ void civ3::Map::generate(int32_t seed, bool several_people, int32_t seafaring) {
 			continue;
 		if (static_cast<uint32_t>(map->tile_unchecked(i)->terrain_type()) != Tile::desert)
 			continue;
-		map->tile_unchecked(i)->set_terrain_at(Tile::flood_plain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+		map->tile_unchecked(i)->set_terrain_at(rules_state, Tile::flood_plain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	}
 	map->progress();
-	map->fix_terrain();
+	map->fix_terrain(rules_state);
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i)
-		map->tile_unchecked(i)->clear_flags(static_cast<int32_t>(Tile::features), kept, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+		map->tile_unchecked(i)->clear_flags(rules_state, static_cast<int32_t>(Tile::features), kept, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	map->progress();
-	map->place_resources(1);
+	map->place_resources(rules_state, 1);
 	map->progress();
-	map->place_huts(1);
+	map->place_huts(rules_state, 1);
 	map->progress();
-	map->add_bonus_grassland(1);
+	map->add_bonus_grassland(rules_state, 1);
 	map->progress();
-	map->place_start_locations(true, 0, several_people ? -1 : 1, !several_people, seafaring);
+	map->place_start_locations(rules_state, true, 0, several_people ? -1 : 1, !several_people, seafaring);
 	map->progress();
 }
 
 // The busy cursor, and the progress dialog of its steps started where no
 // busy cursor was up, as the scenario's map (map::set_up_scenario) has them.
 // A game of several people is a multiplayer game or a hotseat one.
-void civ3::Map::generate_world(int32_t seed, int32_t seafaring) {
+void civ3::Map::generate_world(civ3::GameState& rules_state, int32_t seed, int32_t seafaring) {
 	Map* map = this;
 	const platform::input::SystemCursor saved = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
 	const bool started = !civ3::game::the_interface().busy();
 	if (started) civ3::game::the_interface().progress_begin(generation_steps);
-	const bool several_people = static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0 || the_game().is_offline_mp != 0;
+	const bool several_people = static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0 || rules_state.game.is_offline_mp != 0;
 	if (seed == 0) seed = static_cast<int32_t>(platform::timer::milliseconds());
-	map->generate(seed, several_people, seafaring);
-	map->mark_chokepoints();
+	map->generate(rules_state, seed, several_people, seafaring);
+	map->mark_chokepoints(rules_state);
 	map->progress();
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 		const Place p = map->tile_coords(static_cast<uint32_t>(i), "map_generate_world");
-		map->refresh_tile(static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
+		map->refresh_tile(rules_state, static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
 	}
 	map->progress();
 	civ3::game::the_interface().redraw_screen();
 	const uint32_t landmasses = map->continent_count();
-	civ3::the_game().resize_continents(static_cast<int32_t>(landmasses));
+	rules_state.game.resize_continents(static_cast<int32_t>(landmasses));
 	map->progress();
 	if (started) civ3::game::the_interface().end_busy();
 	platform::input::set_cursor(saved);

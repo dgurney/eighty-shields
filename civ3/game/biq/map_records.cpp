@@ -32,14 +32,14 @@ int32_t civ3::WorldCharacteristics::write_biq(CrtFile* file) {
 // counts are written where the count is not 0 and the map has them,
 // count * 4 bytes (wrapping) whatever their block holds; the reader
 // allocates them for the count it reads.
-int32_t civ3::Map::write_biq(CrtFile* file) {
+int32_t civ3::Map::write_biq(civ3::GameState& rules_state, CrtFile* file) {
 	Map* map = this;
 	// The count is in the frame's dword below the entry, which fwrite reads,
 	// and the calls below it.
 
 	uint32_t count{};
 	biq::RecordWriter w(file);
-	count = map->scenario_record(biq::Resource::tag, -1, static_cast<void**>(nullptr));
+	count = map->scenario_record(rules_state, biq::Resource::tag, -1, static_cast<void**>(nullptr));
 	w.field(reinterpret_cast<int32_t*>(&count), 4);
 	if (const uint32_t n = count; n && map->resource_counts)
 		w.field(map->resource_counts, n * 4);
@@ -125,13 +125,13 @@ int32_t civ3::Map::read_biq(CrtFile* file) {
 
 // The length in the file argument's slot, the calls below three saved
 // registers.
-int32_t civ3::Tile::read_biq(CrtFile* file, int32_t old_format, bool old_version) {
+int32_t civ3::Tile::read_biq(civ3::GameState& rules_state, CrtFile* file, int32_t old_format, bool old_version) {
 	Tile* t = this;
 	// The reset's type: ocean.
 	constexpr uint32_t ocean = 0xd;
 	biq::RecordReader r(file);
 	r.read_length();
-	t->reset(ocean);
+	t->reset(rules_state, ocean);
 	r.fields(t->rivers, t->territory);
 	r.fields(t->resource, t->art, t->old_flags);
 	r.fields(t->barbarian_tribe, t->city, t->building, t->landmass);
@@ -140,7 +140,7 @@ int32_t civ3::Tile::read_biq(CrtFile* file, int32_t old_format, bool old_version
 	r.field(t->unknown_24);
 	r.field(t->flags);
 	r.field(t->unknown_34);
-	t->upgrade(old_format != 0);
+	t->upgrade(rules_state, old_format != 0);
 	t->version = int8_t{Tile::current_version};
 	return static_cast<int32_t>(r.finish());
 }

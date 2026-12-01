@@ -103,7 +103,7 @@ int32_t civ3::MpObject::read_file(CrtFile* file) {
 	MpObject* self = this;
 	// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 	constexpr int32_t unkept_type = 2;
-	const int32_t result = static_cast<int32_t>(static_cast<civ3::DataIO*>(self)->DataIO::read(file));
+	const int32_t result = static_cast<int32_t>(static_cast<civ3::DataIO*>(self)->DataIO::read(civ3::game_state, file));
 	if (self->game_type == unkept_type) self->game_type = 0;
 	return result;
 }

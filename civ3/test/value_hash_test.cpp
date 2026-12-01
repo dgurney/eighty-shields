@@ -103,7 +103,7 @@ bool check_pointers() {
 	// The constructor draws each animation's initial idle countdown.
 	b->animation.idle_countdown = a->animation.idle_countdown;
 	auto& units = civ3::the_unit_list();
-	units.reset(2);
+	units.reset(civ3::game_state, 2);
 	units.last = 0;
 	auto& fighter = civ3::the_fighter();
 	const bool attacker = check_fighter("attacker", fighter.attacker, a.get(), b.get());

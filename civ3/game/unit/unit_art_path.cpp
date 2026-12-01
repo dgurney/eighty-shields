@@ -92,7 +92,7 @@ void ini_path(char* out, const char* folder) {
 // era was found. Where neither entry is, an error says so and `out` keeps
 // the second key. The text file is closed only where its line was read,
 // and after a holiday's folder too.
-bool civ3::Scenario::type_art_path(int32_t type, int32_t era, char* output, int32_t) {
+bool civ3::Scenario::type_art_path(civ3::GameState& rules_state, int32_t type, int32_t era, char* output, int32_t) {
 	Scenario* s = this;
 	// The calls go below the frame, which has the time at 0x10 below the
 	// entry esp.
@@ -103,13 +103,13 @@ bool civ3::Scenario::type_art_path(int32_t type, int32_t era, char* output, int3
 		folder = holiday_today();
 		if (folder) {
 			ini_path(out_at, folder);
-			char* const path = s->resolve(out_at, false);
+			char* const path = s->resolve(rules_state, out_at, false);
 			if (civ3::crt::_access(static_cast<const char*>(path), 4) == -1) folder = 0;
 		}
 	}
 	bool found = false;
 	if (!folder) {
-		char* const file = s->resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
+		char* const file = s->resolve(rules_state, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 		const auto key = [&] {
 			civ3::cstr::copy(out_at, (::source_literals::str_anim_name.ptr()));
 			civ3::cstr::append(out_at, t->civilopedia_entry);
@@ -144,7 +144,7 @@ bool civ3::Scenario::type_art_path(int32_t type, int32_t era, char* output, int3
 // whose people is not its owner's, a slave's (_SLAVE_<era>, else _SLAVE),
 // where their line is there. Whether an entry of the era was found: only
 // those of the era say so. The icons' file is resolved again for each.
-bool civ3::Scenario::animation_path(Unit* u, int32_t era, char* output, int32_t) {
+bool civ3::Scenario::animation_path(civ3::GameState& rules_state, Unit* u, int32_t era, char* output, int32_t) {
 	Scenario* s = this;
 	UnitType* t = &s->unit_types[u->type];
 	char* const out_at = output;
@@ -153,14 +153,14 @@ bool civ3::Scenario::animation_path(Unit* u, int32_t era, char* output, int32_t)
 		folder = holiday_today();
 		if (folder) {
 			ini_path(out_at, folder);
-			char* const path = s->resolve(out_at, false);
+			char* const path = s->resolve(rules_state, out_at, false);
 			if (civ3::crt::_access(static_cast<const char*>(path), 4) == -1) folder = 0;
 		}
 	}
 	bool found = false;
 	if (!folder) {
 		const auto icons = [&] {
-			return s->resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
+			return s->resolve(rules_state, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 		};
 		const auto key = [&](const char* suffix) {
 			civ3::cstr::copy(out_at, (::source_literals::str_anim_name.ptr()));
@@ -185,9 +185,9 @@ bool civ3::Scenario::animation_path(Unit* u, int32_t era, char* output, int32_t)
 			key(suffix);
 			if (open(file)) folder = line();
 		};
-		if (u->is_scientific_leader())
+		if (u->is_scientific_leader(rules_state))
 			variant(::source_literals::str_anim_scientific_era.ptr(), ::civ3::source_literals::str_unit_icon_scientific.ptr());
-		if (!folder && u->race != civ3::player(static_cast<uint32_t>(u->owner))->race)
+		if (!folder && u->race != civ3::player(rules_state, static_cast<uint32_t>(u->owner))->race)
 			variant(::source_literals::str_anim_slave_era.ptr(), ::source_literals::str_anim_slave.ptr());
 		if (!folder) {
 			char* const file = icons();

@@ -124,8 +124,8 @@ struct Records {
 		return n != 0;
 	}
 	// DataIO's serialize(write, bytes) of a static object.
-	bool serialize(DataIO* record) {
-		return add(record->DataIO::serialize_record(write, here()));
+	bool serialize(civ3::GameState& rules_state, DataIO* record) {
+		return add(record->DataIO::serialize_record(rules_state, write, here()));
 	}
 	// The message log's progress bar, a step of a load's.
 	void progress() const {
@@ -133,10 +133,10 @@ struct Records {
 	}
 	// Each object of a list by id written (its vtable's write), by its slots
 	// in turn as far as its last, which each write could change.
-	bool write_list(IdList* list) {
+	bool write_list(civ3::GameState& rules_state, IdList* list) {
 		for (int32_t id = 0; id <= list->last; ++id)
 			if (DataIO* object = static_cast<DataIO*>(list->object(id)))
-				if (!add(object->write(here()))) return false;
+				if (!add(object->write(rules_state, here()))) return false;
 		return true;
 	}
 	// `count` objects read into a list (emptied before): each one allocated
@@ -144,21 +144,21 @@ struct Records {
 	// vtable the original then calls through), read (its vtable's read) and
 	// put in the list at the id its record gives; `each` then sees it.
 	template <class Object, class Make, class Each>
-	bool read_list(IdList* list, int32_t& count, Make make, Each each) {
+	bool read_list(civ3::GameState& rules_state, IdList* list, int32_t& count, Make make, Each each) {
 		for (int32_t i = 0; i < count; ++i) {
 			void* const block = civ3::crt::operator_new(sizeof(Object));
 			Object* object = block ? make(block) : nullptr;
-			if (!add(object->read(here()))) return false;
-			list->put(object->id, object);
+			if (!add(object->read(rules_state, here()))) return false;
+			list->put(rules_state, object->id, object);
 			each(object);
 		}
 		progress();
 		return true;
 	}
 	// The same into a list emptied first.
-	template <class Object, class Make> bool read_list(IdList* list, int32_t& count, Make make) {
+	template <class Object, class Make> bool read_list(civ3::GameState& rules_state, IdList* list, int32_t& count, Make make) {
 		clear(list);
-		return read_list<Object>(list, count, make, [](Object*) {});
+		return read_list<Object>(rules_state, list, count, make, [](Object*) {});
 	}
 };
 
@@ -175,27 +175,27 @@ int32_t nonce(uint32_t r) { return (static_cast<int32_t>(r) % 1024) & 0xffff; }
 
 // A player's unit count, which a corrupt save leaves below 0, given to the
 // game's count and cleared, with the debug string.
-void fix_unit_count(Player* p) {
+void fix_unit_count(civ3::GameState& rules_state, Player* p) {
 	if (p->unit_count >= 0) return;
 	platform::process::debug_output(civ3::host_text(::source_literals::str_fixing_corrupt_save.ptr()));
 	const int32_t n = p->unit_count;
 	p->unit_count = 0;
-	civ3::the_game().unit_count += n < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n;
+	rules_state.game.unit_count += n < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n;
 }
 
 // A unit just read: on its tile's chain, its animation's art loaded, its
 // animation placed on its tile where it has holds_art set, and its state
 // moved to the current numbering in an older save.
-void place_unit(Unit* u, Unit*& selected) {
-	civ3::Map* map = &civ3::the_map();
+void place_unit(civ3::GameState& rules_state, Unit* u, Unit*& selected) {
+	civ3::Map* map = &rules_state.scenario.map;
 	// The tile's index as map_tile_at computes it; the original asks
 	// map_tile for it twice, once for get_unit and once for the field.
 	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xffff) >> 1)) & 0xffff;
-	civ3::Tile* tile = map->tile(static_cast<int32_t>(index));
-	u->enter(tile);
+	civ3::Tile* tile = map->tile(rules_state, static_cast<int32_t>(index));
+	u->enter(rules_state, tile);
 	const int32_t owner = u->owner;
-	civ3::the_scenario().animation_path(u, civ3::player(owner)->era, civ3::temp_str().ptr(), owner);
+	rules_state.scenario.animation_path(rules_state, u, civ3::player(rules_state, owner)->era, civ3::temp_str().ptr(), owner);
 	civ3::Animation* a = &u->animation;
 	civ3::the_unit_art().load_animation(civ3::temp_str().ptr(), a, u->owner, 0xffffffff, 1, true);
 	if (a->holds_art) {
@@ -206,17 +206,17 @@ void place_unit(Unit* u, Unit*& selected) {
 		a->hold_position();
 		a->object = u;
 	}
-	if (civ3::save_minor() < first_minor_with_new_states && u->state >= first_moved_state)
+	if (rules_state.save_minor < first_minor_with_new_states && u->state >= first_moved_state)
 		u->state += moved_states_by;
 	if (u->selected) selected = u;
 }
 
 // The units emptied before the load's: the animator's, the unit list's and
 // the tiles' chains (whose slots the original takes as there).
-void empty_units() {
+void empty_units(civ3::GameState& rules_state) {
 	civ3::game::the_interface().reset_animations();
-	clear(&civ3::the_unit_list());
-	civ3::TileUnits* chains = &civ3::the_tile_units();
+	clear(&rules_state.unit_list);
+	civ3::TileUnits* chains = &rules_state.tile_units;
 	chains->free_head = -1;
 	chains->free_count = 0;
 	chains->last = -1;
@@ -224,107 +224,107 @@ void empty_units() {
 		chains->slots[i].next = -1;
 		chains->slots[i].unit = 0;
 	}
-	civ3::game::deferred_deletions_flush();
+	civ3::game::deferred_deletions_flush(rules_state);
 	civ3::game::the_interface().select_unit(nullptr, 0u);
 }
 
 } // namespace
 
-uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
+uint32_t civ3::save::serialize_game_data(civ3::GameState& rules_state, uint8_t* at, bool write) {
 	Records r{at, write};
-	Game* game = &the_game();
-	const auto world = [&] { return r.serialize(static_cast<WorldRecord*>(&the_map())); };
-	if (!write) civ3::game::deferred_deletions_flush();
-	if (!r.serialize(&the_scenario())) return 0;
+	Game* game = &rules_state.game;
+	const auto world = [&] { return r.serialize(rules_state, static_cast<WorldRecord*>(&rules_state.scenario.map)); };
+	if (!write) civ3::game::deferred_deletions_flush(rules_state);
+	if (!r.serialize(rules_state, &rules_state.scenario)) return 0;
 	if (write)
 		game->save_nonce = nonce(civ3::crt::rand());
 	else
 		r.progress();
-	if (!r.serialize(game)) return 0;
+	if (!r.serialize(rules_state, game)) return 0;
 	r.progress();
-	if (!r.serialize(civ3::game::the_interface().console_record())) return 0;
+	if (!r.serialize(rules_state, civ3::game::the_interface().console_record())) return 0;
 	r.progress();
-	if (save_minor() >= first_minor_with_early_world) {
+	if (rules_state.save_minor >= first_minor_with_early_world) {
 		if (!world()) return 0;
 		r.progress();
 	}
 	for (uint32_t i = 0; i < Player::count; ++i) {
-		Player* p = player(i);
-		if (!r.serialize(p)) return 0;
-		fix_unit_count(p);
+		Player* p = player(rules_state, i);
+		if (!r.serialize(rules_state, p)) return 0;
+		fix_unit_count(rules_state, p);
 	}
 	r.progress();
-	if (save_minor() < first_minor_with_early_world) {
+	if (rules_state.save_minor < first_minor_with_early_world) {
 		if (!world()) return 0;
 		r.progress();
 	}
 	Unit* selected = nullptr;
 	if (write) {
-		if (!r.write_list(&the_unit_list()) || !r.write_list(&the_city_list()) ||
-		    !r.write_list(&civ3::the_colony_list()))
+		if (!r.write_list(rules_state, &rules_state.unit_list) || !r.write_list(rules_state, &rules_state.city_list) ||
+		    !r.write_list(rules_state, &rules_state.colony_list))
 			return 0;
 	} else {
 		// The units' list is emptied with the animator's and the tiles' chains.
-		empty_units();
-		const auto place = [&](Unit* unit) { place_unit(unit, selected); };
+		empty_units(rules_state);
+		const auto place = [&](Unit* unit) { place_unit(rules_state, unit, selected); };
 		const auto make_unit = [&](void* unit) {
 			return new (unit) Unit;
 		};
 		const auto make_city = [&](void* city) {
-			return new (city) City;
+			return new (city) City(rules_state);
 		};
-		if (!r.read_list<Unit>(&the_unit_list(), game->unit_count, make_unit, place) ||
-		    !r.read_list<City>(&the_city_list(), game->city_count, make_city) ||
-		    !r.read_list<MapBuilding>(&civ3::the_colony_list(), game->colony_count,
+		if (!r.read_list<Unit>(rules_state, &rules_state.unit_list, game->unit_count, make_unit, place) ||
+		    !r.read_list<City>(rules_state, &rules_state.city_list, game->city_count, make_city) ||
+		    !r.read_list<MapBuilding>(rules_state, &rules_state.colony_list, game->colony_count,
 		                 made<civ3::Colony>()))
 			return 0;
 	}
 	{
-		uint8_t* const from = write ? reinterpret_cast<uint8_t*>(civ3::saved_search_folder().ptr()) : r.here();
-		uint8_t* const to = write ? r.here() : reinterpret_cast<uint8_t*>(civ3::saved_search_folder().ptr());
+		uint8_t* const from = write ? reinterpret_cast<uint8_t*>(rules_state.saved_search_folder.ptr()) : r.here();
+		uint8_t* const to = write ? r.here() : reinterpret_cast<uint8_t*>(rules_state.saved_search_folder.ptr());
 		civ3::copy_forward(civ3::raw_bytes(to), civ3::raw_bytes(from), scenario_bytes);
 		r.total += scenario_bytes;
 		if (!write) {
 			r.progress();
-			if (save_minor() < first_minor_without_slack) r.total += old_scenario_slack;
+			if (rules_state.save_minor < first_minor_without_slack) r.total += old_scenario_slack;
 			r.progress();
 		}
 	}
 	for (uint32_t i = 0; i < Palace::count; ++i) {
-		Palace* p = &civ3::the_palaces()[i];
+		Palace* p = &rules_state.palaces[i];
 		if (!write) p->reset();
 		DataIO* record = static_cast<DataIO*>(p);
-		if (!r.add(write ? record->DataIO::write(r.here())
-		                 : record->DataIO::read(r.here()))) return 0;
+		if (!r.add(write ? record->DataIO::write(rules_state, r.here())
+		                 : record->DataIO::read(rules_state, r.here()))) return 0;
 	}
-	Tutorial* tutorial = &the_tutorial();
+	Tutorial* tutorial = &rules_state.tutorial;
 	if (write) {
-		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().write(r.here()))))) return 0;
-		if (!r.add(static_cast<civ3::DataIO*>(tutorial)->DataIO::write(r.here()))) return 0;
+		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(rules_state.history.write(rules_state, r.here()))))) return 0;
+		if (!r.add(static_cast<civ3::DataIO*>(tutorial)->DataIO::write(rules_state, r.here()))) return 0;
 	} else {
 		civ3::game::the_interface().reset_palace_view();
 		r.progress();
-		civ3::the_history().clear();
-		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().read(r.here()))))) return 0;
+		rules_state.history.clear();
+		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(rules_state.history.read(rules_state, r.here()))))) return 0;
 		r.progress();
 		if (!civ3::net::is_multiplayer() && tutorial->on) tutorial->unload();
-		if (!r.add(static_cast<civ3::DataIO*>(tutorial)->DataIO::read(r.here()))) return 0;
+		if (!r.add(static_cast<civ3::DataIO*>(tutorial)->DataIO::read(rules_state, r.here()))) return 0;
 		if (!civ3::net::is_multiplayer() && tutorial->on) {
-			tutorial->set_on(false);
-			tutorial->load();
+			tutorial->set_on(rules_state, false);
+			tutorial->load(rules_state);
 		}
 		r.progress();
 	}
-	if (!r.serialize(civ3::game::the_interface().foreign_advisor_record())) return 0;
+	if (!r.serialize(rules_state, civ3::game::the_interface().foreign_advisor_record())) return 0;
 	r.progress();
-	if (!r.serialize(&the_replay())) return 0;
+	if (!r.serialize(rules_state, &rules_state.replay)) return 0;
 	r.progress();
-	const bool network = save_minor() >= first_minor_with_network;
-	if (network && !r.add(the_mp_object().queue.serialize_record(write, r.here())))
+	const bool network = rules_state.save_minor >= first_minor_with_network;
+	if (network && !r.add(the_mp_object().queue.serialize_record(rules_state, write, r.here())))
 		return 0;
 	r.progress();
 	if (network) {
-		const uint32_t n = the_mp_object().DataIO::serialize_record(static_cast<bool>(write), r.here());
+		const uint32_t n = the_mp_object().DataIO::serialize_record(rules_state, static_cast<bool>(write), r.here());
 		if (!n) return 0;
 		if (!write) {
 			int32_t& rewound = civ3::the_mp_object().step;
@@ -334,22 +334,22 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 		r.add(n);
 	}
 	if (write)
-		return r.write_list(&civ3::the_airbase_list()) && r.write_list(&the_victory_location_list()) &&
-		               r.write_list(&civ3::the_radar_tower_list()) && r.write_list(&civ3::the_outpost_list())
+		return r.write_list(rules_state, &rules_state.airbase_list) && r.write_list(rules_state, &rules_state.victory_location_list) &&
+		               r.write_list(rules_state, &rules_state.radar_tower_list) && r.write_list(rules_state, &rules_state.outpost_list)
 		           ? r.total
 		           : 0;
 	r.progress();
-	if (!r.read_list<MapBuilding>(&civ3::the_airbase_list(), game->airbase_count, made<civ3::Airfield>()) ||
-	    !r.read_list<MapBuilding>(&the_victory_location_list(), game->victory_location_count,
+	if (!r.read_list<MapBuilding>(rules_state, &rules_state.airbase_list, game->airbase_count, made<civ3::Airfield>()) ||
+	    !r.read_list<MapBuilding>(rules_state, &rules_state.victory_location_list, game->victory_location_count,
 	                 made<civ3::VictoryLocation>()) ||
-	    !r.read_list<MapBuilding>(&civ3::the_radar_tower_list(), game->radar_tower_count,
+	    !r.read_list<MapBuilding>(rules_state, &rules_state.radar_tower_list, game->radar_tower_count,
 	                 made<civ3::RadarTower>()) ||
-	    !r.read_list<MapBuilding>(&civ3::the_outpost_list(), game->outpost_count,
+	    !r.read_list<MapBuilding>(rules_state, &rules_state.outpost_list, game->outpost_count,
 	                 made<civ3::Outpost>()))
 		return 0;
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	if (!ui.turns_started()) ui.start_turns();
-	rebuild_trade_network();
+	rebuild_trade_network(rules_state);
 	ui.reset_screens();
 	r.progress();
 	if (!(game->flags & Game::keep_random_state)) game->random.state = platform::timer::milliseconds();
@@ -357,17 +357,17 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	return r.total;
 }
 
-void civ3::save::rebuild_trade_network() {
+void civ3::save::rebuild_trade_network(civ3::GameState& rules_state) {
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_building_trade_network.ptr()));
-	Game* game = &the_game();
+	Game* game = &rules_state.game;
 	const auto in_game = [&](Player* p) { return (game->player_bits & (1u << (static_cast<uint32_t>(p->id) & 31))) != 0; };
 	// Players 1 to 31: the barbarians have no network.
 	for (uint32_t i = 1; i < Player::count; ++i)
-		if (Player* p = player(i); in_game(p)) p->recompute_auto_improvements();
+		if (Player* p = player(rules_state, i); in_game(p)) p->recompute_auto_improvements(rules_state);
 	for (uint32_t i = 1; i < Player::count; ++i)
-		if (in_game(player(i)))
-			civ3::the_trade_net().recompute_player_connections(static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
-	civ3::the_trade_net().recompute_resources(true);
+		if (in_game(player(rules_state, i)))
+			rules_state.trade_net.recompute_player_connections(rules_state, static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
+	rules_state.trade_net.recompute_resources(rules_state, true);
 }
 
 void civ3::Tutorial::unload() {
@@ -380,14 +380,14 @@ void civ3::Tutorial::unload() {
 	self->on = 0;
 }
 
-uint32_t civ3::Tutorial::set_on(bool on) {
+uint32_t civ3::Tutorial::set_on(civ3::GameState& rules_state, bool on) {
 	Tutorial* self = this;
-	if (on) return self->on ? 0 : self->load();
+	if (on) return self->on ? 0 : self->load(rules_state);
 	self->unload();
 	return 0;
 }
 
-uint32_t civ3::Tutorial::load() {
+uint32_t civ3::Tutorial::load(civ3::GameState& rules_state) {
 	Tutorial* self = this;
 	// The reader is a local of the original's frame, below its saved ebx;
 	// the reads go on below the three registers more it saves.
@@ -395,7 +395,7 @@ uint32_t civ3::Tutorial::load() {
 	TextReader* reader = reader_storage.get();
 	if (self->on) return 0;
 	reader->init(0x104);
-	char* const path = the_scenario().resolve(::civ3::image_strings::tutorial_file(), true);
+	char* const path = rules_state.scenario.resolve(rules_state, rules_state.tutorial_file, true);
 	if (static_cast<uint32_t>(reader->open(path, ::source_literals::str_variables.ptr())) != 0) return 1;
 	for (uint32_t k = 0; k < 4; ++k) {
 		const char* const line = (reader->read_line());

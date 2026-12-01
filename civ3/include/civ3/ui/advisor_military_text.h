@@ -72,12 +72,12 @@ inline bool debug_bit(uint32_t bit) {
 }
 
 inline Sprite* unit_icon(int32_t type, int32_t owner) {
-	const int32_t index = civ3::units::icon_index(type, owner, 0);
+	const int32_t index = civ3::units::icon_index(civ3::game_state, type, owner, 0);
 	return &the_unit_icons()[index];
 }
 
 inline void give_owner_palette(int32_t owner, Sprite* sprite, uint8_t* palette) {
-	recolour_icon(player_palette(player(owner)->colour), sprite, palette);
+	recolour_icon(player_palette(player(civ3::game_state, owner)->colour), sprite, palette);
 }
 
 } // namespace civ3::ui::military

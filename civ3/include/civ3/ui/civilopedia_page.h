@@ -312,7 +312,7 @@ constexpr uint32_t icon_depth = 0x300;
 // A picture file read whole into `sprite` through `surface`: its height
 // asked first, none without the surface's jgl surface.
 inline void cut_whole(Surface* surface, Sprite* sprite, const char* name) {
-	char* const path = the_scenario().resolve(name, true);
+	char* const path = the_scenario().resolve(civ3::game_state, name, true);
 	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	const auto jgl = [&] { return static_cast<engine::WindowSurface*>(surface->jgl_surface); };
 	const uint32_t height = jgl() ? jgl()->get_height() : 0;

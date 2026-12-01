@@ -56,7 +56,7 @@ constexpr uint32_t trait_wonder_kind[trait_count] = {2, 0x40, 0x80, 0x20, 0x100,
 // yes; else as the screen's player answers the popup of the shields it
 // loses (CONFIRMSWITCH), a game popup on the frame (the unit's with its
 // destructor inlined).
-bool civ3::City::confirm_production_switch(int32_t type, int32_t id) {
+bool civ3::City::confirm_production_switch(civ3::GameState& rules_state, int32_t type, int32_t id) {
 	City* city = this;
 	int32_t first_id_storage{};
 	int32_t first_type_storage{};
@@ -66,7 +66,7 @@ bool civ3::City::confirm_production_switch(int32_t type, int32_t id) {
 	int32_t& unit_type_at = unit_type_at_storage, &unit_id_at = unit_id_at_storage;
 	if (type == city->order.type && id == city->order.id) return false;
 	if (int32_t{city->owner} != civ3::game::the_interface().screen_player()) return true;
-	Player* owner = player(city->owner);
+	Player* owner = player(rules_state, city->owner);
 	const auto toward = [&](int32_t& t, int32_t& i) {
 		const int32_t shields = city->shields;
 		city->get_order(&t, &i);
@@ -85,17 +85,17 @@ bool civ3::City::confirm_production_switch(int32_t type, int32_t id) {
 		return yes;
 	};
 	if (type == City::unit) {
-		if (!city->can_build_unit(id, true, 1, false)) return false;
-		const auto cost = [&] { return owner->unit_cost(id, false); };
+		if (!city->can_build_unit(rules_state, id, true, 1, false)) return false;
+		const auto cost = [&] { return owner->unit_cost(rules_state, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
-		char* const name = civ3::the_scenario().unit_types[id].name.ptr();
+		char* const name = rules_state.scenario.unit_types[id].name.ptr();
 		return ask(name, unit_type_at, unit_id_at, cost, civ3::game::PopupEnd::destruct);
 	}
 	if (type == City::improvement) {
-		if (!city->can_build_improvement(id, 1u)) return false;
-		const auto cost = [&] { return owner->improvement_cost(id, false); };
+		if (!city->can_build_improvement(rules_state, id, 1u)) return false;
+		const auto cost = [&] { return owner->improvement_cost(rules_state, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
-		return ask(civ3::scenario::building(id)->name.ptr(), first_type, first_id, cost, civ3::game::PopupEnd::destroy);
+		return ask(civ3::scenario::building(rules_state, id)->name.ptr(), first_type, first_id, cost, civ3::game::PopupEnd::destroy);
 	}
 	return false;
 }
@@ -103,29 +103,29 @@ bool civ3::City::confirm_production_switch(int32_t type, int32_t id) {
 // The popup of the city's (type, id) done and the choice of what it builds
 // next, which the city takes as the person leaves it; closed by OK, the map
 // zooms to the city.
-void civ3::City::show_production_done(int32_t type, int32_t id) {
+void civ3::City::show_production_done(civ3::GameState& rules_state, int32_t type, int32_t id) {
 	City* city = this;
 	const civ3::game::BuildChoice choice = civ3::game::the_interface().choose_build(city, type, id);
-	city->set_production(choice.type, choice.id, 1u);
-	if (choice.answer == 0) civ3::zoom_to_city() = 1;
+	city->set_production(rules_state, choice.type, choice.id, 1u);
+	if (choice.answer == 0) rules_state.zoom_to_city = 1;
 	civ3::game::the_interface().choose_build_end();
 }
 
 // Without a golden age begun: one begun where each trait of its civilization
 // has a great wonder of its kind in one of its cities.
-void civ3::Player::wonder_golden_age() {
+void civ3::Player::wonder_golden_age(civ3::GameState& rules_state) {
 	Player* p = this;
 	if (p->golden_age_end != -1) return;
-	biq::Civilization* civ = &the_scenario().civilizations[p->race];
+	biq::Civilization* civ = &rules_state.scenario.civilizations[p->race];
 	int32_t traits = 0, met = 0;
 	for (uint32_t t = 0; t < trait_count; ++t) {
 		if (!static_cast<uint8_t>(civ->has_trait(static_cast<int32_t>(t)))) continue;
 		++traits;
-		const int32_t count = civ3::the_scenario().building_count;
+		const int32_t count = rules_state.scenario.building_count;
 		for (int32_t b = 0; b < count; ++b) {
-			const uint32_t kinds = civ3::scenario::building(b)->characteristics;
+			const uint32_t kinds = civ3::scenario::building(rules_state, b)->characteristics;
 			if ((kinds & biq::Building::wonder) != biq::Building::wonder) continue;
-			City* city = find_city(&the_city_list(), the_game().wonder_city(b));
+			City* city = find_city(&rules_state.city_list, rules_state.game.wonder_city(b));
 			if (!city || static_cast<uint32_t>(int32_t{city->owner}) != static_cast<uint32_t>(p->id)) continue;
 			if ((kinds & trait_wonder_kind[t]) == trait_wonder_kind[t]) {
 				++met;
@@ -133,6 +133,6 @@ void civ3::Player::wonder_golden_age() {
 			}
 		}
 	}
-	if (met == traits) p->start_golden_age();
+	if (met == traits) p->start_golden_age(rules_state);
 }
 

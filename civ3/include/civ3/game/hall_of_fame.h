@@ -24,6 +24,8 @@
 // objects, ten or more of them, the first `count` in use.
 namespace civ3 {
 
+struct GameState;
+
 // A campaign's entry, a DataIO of three blocks, "GMRC" each: +0x1c, +0x20 to
 // +0x13f and +0x140 to +0x347.
 struct CampaignEntry : DataIO {
@@ -33,9 +35,9 @@ struct CampaignEntry : DataIO {
 	CampaignEntry(const CampaignEntry& src);
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	// Its format: 1 or more where its record holds the names (CampaignEntry::read).
 	int32_t version;                   // 0x01c, 1 from clear
 	FixedString<0x104> name;           // 0x020, the scenario's file name without its folder and extension
@@ -112,12 +114,12 @@ struct CampaignRecord : DataIO {
 	// the campaigns' names read from text\Labels.txt's #CAMPAIGN_RECORD once,
 	// and the file made where it cannot be opened (create), but not read. Its
 	// destructor, at the exit, is its entries' and its DataIO's.
-	CampaignRecord();
+	explicit CampaignRecord(GameState&);
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	int32_t unknown_1c;                // 0x1c, 0 from clear
 	int32_t count;                     // 0x20, the entries in use
 	CampaignEntries entries;    // 0x24
@@ -140,19 +142,19 @@ struct CampaignRecord : DataIO {
 	// The file made from what the folder of Conquests!' scenarios holds: an
 	// entry for each BIQ file whose name starts with a campaign's, not won
 	// yet, and the file written after each. Whether it added any.
-	bool create();
+	bool create(GameState&);
 	// The entries cleared and read again from the file, or the file made. 1.
-	bool reload();
+	bool reload(GameState&);
 	// A win of the campaign `name` (the scenario's file name without its folder
 	// and extension): the record read again (or made), and the campaign's
 	// entry, if it has one, takes the win where its score weighed by its
 	// difficulty is not above the new one's; the file is then written. Whether
 	// the entry took it.
-	bool add(int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
+	bool add(GameState&, int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
 	// The record cleared and read again through a mapped file of its own, or
 	// the file made, as the Campaigns screen's set-up reads it.
-	void read_file();
-	bool all_won();
+	void read_file(GameState&);
+	bool all_won(GameState&);
 };
 
 // The record's two blocks, of a dword each.
@@ -169,7 +171,7 @@ int32_t score(int32_t score, int32_t difficulty);
 // leader's name (its spaces '_'), race, score, difficulty, the end's kind
 // and whether the player won.
 // Its first argument, the Hall of Fame, is unread.
-void scores_write(void* hall, int32_t victory, int32_t won);
+void scores_write(GameState&, void* hall, int32_t victory, int32_t won);
 
 } // namespace hall_of_fame
 

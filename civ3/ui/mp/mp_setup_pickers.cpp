@@ -232,7 +232,7 @@ void civ3::MpSetupSlot::open_slot() {
 	screen->unknown_73f3c = self->id;
 	if (self->id < MpSetupSlot::first_civ) {
 		static_cast<civ3::Picker*>(self)->open_list();
-		civ3::game::play_sound_effect(0x27);
+		civ3::game::play_sound_effect(civ3::game_state, 0x27);
 		return;
 	}
 	// A civilization's picker made anew: the civilizations that no other
@@ -296,7 +296,7 @@ void civ3::MpSetupSlot::open_slot() {
 	static_cast<civ3::Picker*>(civ_slot)->reset();
 	static_cast<civ3::Picker*>(civ_slot)->select(civ3::the_scenario().civilization_count);
 	static_cast<civ3::Picker*>(self)->open_list();
-	civ3::game::play_sound_effect(0x27);
+	civ3::game::play_sound_effect(civ3::game_state, 0x27);
 }
 
 // The scenario at `path` loaded for the session, with its five choices none
@@ -311,7 +311,7 @@ uint8_t civ3::MpSession::load_scenario(const char* path) {
 	int32_t choices_storage[5]{};
 	auto&& choices = choices_storage;
 	for (uint32_t k = 0; k < std::size(choices); ++k) choices[k] = -1;
-	const uint32_t failed = static_cast<uint32_t>(civ3::the_scenario().load(path, nullptr, reinterpret_cast<const uint32_t*>(choices), 1));
+	const uint32_t failed = static_cast<uint32_t>(civ3::the_scenario().load(civ3::game_state, path, nullptr, reinterpret_cast<const uint32_t*>(choices), 1));
 	if (failed) return 0;
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
 		if (mp_player::record(k)->kind != mp_player::remote) continue;
@@ -336,7 +336,7 @@ void civ3::MpSession::take_loaded_players() {
 	game->is_offline_mp = 1;
 	static_cast<civ3::Picker*>(&self->settings[MpSetupSlot::game_type])->select(type);
 	for (int32_t k = 1; k <= 8; ++k) {
-		Player* p = player(k);
+		Player* p = player(civ3::game_state, k);
 		mp_player::Record* r = mp_player::record(k);
 		MpSetupSlot* slot = &self->players[k - 1];
 		r->civ = p->race;
@@ -518,7 +518,7 @@ void civ3::MpSetupSlot::choice_changed() {
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
 	const auto select = [&](MpSetupSlot* slot, int32_t id) { slot->select(id); };
 	const auto end = [&] {
-		civ3::game::play_sound_effect(0x1b);
+		civ3::game::play_sound_effect(civ3::game_state, 0x1b);
 		screen->unknown_73f3c = -1;
 	};
 	const auto refresh_end = [&] {
@@ -543,8 +543,8 @@ void civ3::MpSetupSlot::choice_changed() {
 		static_cast<civ3::net::MpSession*>(screen)->take_rules_flags();
 	};
 	const auto reset_game = [&] {
-		civ3::the_scenario().load_default(false);
-		game::reset();
+		civ3::the_scenario().load_default(civ3::game_state, false);
+		game::reset(civ3::game_state);
 		civ3::the_mp_object().MpObject::reset();
 	};
 	const auto clamp_civs = [&] {
@@ -630,7 +630,7 @@ void civ3::MpSetupSlot::choice_changed() {
 	if (choice != 2 || !hosts()) return end();
 	// A saved game, which every other machine is asked for.
 	path[0] = 0;
-	save::load_game_dialog(path.ptr());
+	save::load_game_dialog(civ3::game_state, path.ptr());
 	for (uint32_t k = 0; k < 11; ++k) static_cast<civ3::Picker*>(&screen->settings[k])->close();
 	for (uint32_t k = 0; k < 8; ++k) {
 		static_cast<civ3::Picker*>(&screen->players[k])->close();
@@ -714,7 +714,7 @@ void civ3::MpSetupSlot::choice_changed() {
 	// The loaded game's players: the AI's where no person plays, closed
 	// where none does.
 	for (int32_t k = 1; k <= 8; ++k) {
-		Player* p = player(k);
+		Player* p = player(civ3::game_state, k);
 		mp_player::Record* r = mp_player::record(k);
 		MpSetupSlot* players = &screen->players[k - 1], *civs = &screen->civs[k - 1];
 		uint32_t bit = 1u << (static_cast<uint32_t>(p->id) & 31);

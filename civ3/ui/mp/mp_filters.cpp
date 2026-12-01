@@ -54,7 +54,7 @@ namespace {
 
 char* set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	char* const text = civ3::labels::get(offset);
+	char* const text = civ3::labels::get(civ3::game_state, offset);
 	civ3::temp_str().append(cstr::view(text));
 	return civ3::temp_str().ptr();
 }
@@ -117,7 +117,7 @@ void civ3::MpFilters::load_background() {
 	MpFilters* self = this;
 	ZeroFilled<Surface> surface_storage;
 	Surface* surface = surface_storage.get();
-	char* const path = civ3::the_scenario().resolve(::source_literals::str_filters_background.ptr(), true);
+	char* const path = civ3::the_scenario().resolve(civ3::game_state, ::source_literals::str_filters_background.ptr(), true);
 	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	uint32_t height = 0, width = 0;
@@ -173,7 +173,7 @@ void civ3::MpFilters::setup() {
 		for (uint32_t k = 0; k < 3; ++k) b->images[k] = &sprites[k];
 		char* const s = tip;
 		s[0] = 0;
-		cstr::append(s, cstr::view((civ3::labels::get(text))));
+		cstr::append(s, cstr::view((civ3::labels::get(civ3::game_state, text))));
 		b->set_tooltip(static_cast<const char*>(tip));
 		static_cast<::civ3::Window*>(b)->open(0);
 		static_cast<::civ3::Window*>(b)->refresh();
@@ -200,11 +200,11 @@ void civ3::MpFilters::apply() {
 	const uint32_t rules = ui::bits(self, MpFilters::rules_first, 7);
 	const uint32_t states = ui::bits(self, MpFilters::states_first, 3);
 	const int32_t ping = self->ping;
-	prefs::write_int(::civ3::source_literals::str_type_filters.ptr(), types, 1);
-	prefs::write_int(::civ3::source_literals::str_player_filters.ptr(), players, 1);
-	prefs::write_int(::civ3::source_literals::str_rules_filters.ptr(), rules, 1);
-	prefs::write_int(::civ3::source_literals::str_state_filters.ptr(), states, 1);
-	prefs::write_int(::civ3::source_literals::str_ping_filters.ptr(), static_cast<uint32_t>(ping), 0);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_type_filters.ptr(), types, 1);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_player_filters.ptr(), players, 1);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_rules_filters.ptr(), rules, 1);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_state_filters.ptr(), states, 1);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_ping_filters.ptr(), static_cast<uint32_t>(ping), 0);
 	mp_filter_players() = players;
 	mp_filter_types() = types;
 	mp_filter_rules() = rules;
@@ -281,7 +281,7 @@ void civ3::MpFilters::on_left_click(int32_t x, int32_t y) {
 		uint8_t& checked = self->checked[box];
 		checked = checked == 0;
 	}
-	civ3::game::play_sound_effect(0xd);
+	civ3::game::play_sound_effect(civ3::game_state, 0xd);
 	static_cast<::civ3::Window*>(self)->refresh();
 }
 
@@ -300,7 +300,7 @@ void civ3::MpFilters::on_button(int32_t id) {
 	if (id != 0 && id != 1) return;
 	if (id == 0) self->apply();
 	static_cast<::civ3::Window*>(self)->close();
-	civ3::game::play_sound_effect(static_cast<uint32_t>(id));
+	civ3::game::play_sound_effect(civ3::game_state, static_cast<uint32_t>(id));
 	static_cast<::civ3::Window*>(self)->end_modal();
 }
 
@@ -308,7 +308,7 @@ namespace civ3::ui {
 
 int32_t mp_filters_ping_chosen(Picker* self) {
 	(void)self;
-	civ3::game::play_sound_effect(0x1b);
+	civ3::game::play_sound_effect(civ3::game_state, 0x1b);
 	MpFilters* filters = &::civ3::the_mp_filters();
 	const int32_t chosen = filters->ping_picker.chosen;
 	if (chosen != filters->ping) filters->ping = chosen;

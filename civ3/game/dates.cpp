@@ -134,12 +134,12 @@ char* civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t year) {
 // text. With the Mayan calendar (its FDT 1 to 4) a date of years or
 // months is its long count instead, made with the tzolkin and haab dates
 // (which the original makes for any FDT but none, and keeps the last).
-uint32_t civ3::game::date_format(char* const out, civ3::Date* d) {
+uint32_t civ3::game::date_format(civ3::GameState& rules_state, char* const out, civ3::Date* d) {
 	const auto year_or_1 = [&] { return d->year == 0 ? 1 : d->year; };
 	const int32_t year = year_or_1();
 	civ3::engine::text_param_int(0, static_cast<int32_t>(year < 0 ? 0u - static_cast<uint32_t>(year) : static_cast<uint32_t>(year)));
-	civ3::engine::text_param_string(0, civ3::labels::get(label_bc + (year_or_1() >= 0 ? 4 : 0)), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const int32_t calendar = civ3::date_calendar();
+	civ3::engine::text_param_string(0, civ3::labels::get(rules_state, label_bc + (year_or_1() >= 0 ? 4 : 0)), static_cast<int32_t>(none), static_cast<int32_t>(none));
+	const int32_t calendar = rules_state.date_calendar;
 	const bool mayan = calendar != 0;
 	// Zero-initialize so a date with no unit appends an empty string rather than unset stack bytes.
 	char mayan_text[0x100] = {};
@@ -164,7 +164,7 @@ uint32_t civ3::game::date_format(char* const out, civ3::Date* d) {
 		break;
 	case Date::months:
 		if (mayan) mayan_date(d->month + 1);
-		civ3::engine::text_param_string(1, civ3::labels::get(label_month + 4 * static_cast<uint32_t>(d->month)), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(1, civ3::labels::get(rules_state, label_month + 4 * static_cast<uint32_t>(d->month)), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		text = label_months;
 		break;
 	case Date::weeks:
@@ -173,7 +173,7 @@ uint32_t civ3::game::date_format(char* const out, civ3::Date* d) {
 		break;
 	default: break;
 	}
-	if (text) civ3::engine::process_text_snippet(civ3::labels::get(text), d->text.ptr());
+	if (text) civ3::engine::process_text_snippet(civ3::labels::get(rules_state, text), d->text.ptr());
 	const bool from_mayan = mayan && d->unit != Date::weeks && calendar >= 1 && calendar <= 4;
 	if (from_mayan) civ3::cstr::append(out, mayan_text);
 	else civ3::cstr::append(out, d->text);
@@ -183,9 +183,9 @@ uint32_t civ3::game::date_format(char* const out, civ3::Date* d) {
 // The date at the time scale's start: "DATE" and its block (0x1c to 0x6f),
 // no text, the start's unit, month and week (from 0) and year. Its
 // constructor's own part, which the original repeats on live dates.
-void civ3::Date::reset_to_start() {
+void civ3::Date::reset_to_start(civ3::GameState& rules_state) {
 	Date* d = this;
-	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
+	civ3::biq::GameSetup* setup = &rules_state.scenario.game_setup;
 	d->fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_date.get()), true);
 	d->set_block(d, date_block);
 	d->text[0] = 0;
@@ -199,8 +199,8 @@ void civ3::Date::reset_to_start() {
 // The time units that `turn` turns come to on the time scale, a unit a turn
 // past its parts; `this` is unread. The units per turn immediately follow
 // the turn counts in the setup (0x009c4114 and 0x009c4130).
-int32_t civ3::Date::units_at_turn(uint32_t turn) {
-	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
+int32_t civ3::Date::units_at_turn(civ3::GameState& rules_state, uint32_t turn) {
+	civ3::biq::GameSetup* setup = &rules_state.scenario.game_setup;
 	uint32_t units = 0;
 	for (uint32_t k = 0; k < parts; ++k) {
 		const uint32_t n = static_cast<uint32_t>(setup->turns_per_timescale_part[k]);
@@ -214,61 +214,61 @@ int32_t civ3::Date::units_at_turn(uint32_t turn) {
 // The date at `turn` of a scale of weeks (0x005df080): the time scale's
 // weeks then, from the start's week, as weeks (from 0) of years of 52 from
 // the start's year. Returns the week, from 1.
-uint32_t civ3::Date::set_turn_weeks(uint32_t turn) {
+uint32_t civ3::Date::set_turn_weeks(civ3::GameState& rules_state, uint32_t turn) {
 	Date* d = this;
-	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	const int32_t weeks = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(turn)) + static_cast<uint32_t>(setup->start_week) - 1);
+	civ3::biq::GameSetup* setup = &rules_state.scenario.game_setup;
+	const int32_t weeks = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(rules_state, turn)) + static_cast<uint32_t>(setup->start_week) - 1);
 	d->year = static_cast<int32_t>(static_cast<uint32_t>(setup->start_year) + static_cast<uint32_t>(weeks / 52));
 	d->week = weeks % 52;
 	return static_cast<uint32_t>(weeks % 52 + 1);
 }
 
 // A date: its DataIO, then the time scale's start.
-civ3::Date::Date() { reset_to_start(); }
+civ3::Date::Date(civ3::GameState& rules_state) { reset_to_start(rules_state); }
 
 // The text of the game's date into `out` (format_current(out)): a date of
 // the frame's, at the start, brought to the game's turn by its unit, then
 // formatted. The date stays at the original's place in the
 // frame, which its calls take.
-uint32_t civ3::game::date_format_current(char* out) {
-	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	Date d_storage;
+uint32_t civ3::game::date_format_current(civ3::GameState& rules_state, char* out) {
+	civ3::biq::GameSetup* setup = &rules_state.scenario.game_setup;
+	Date d_storage(rules_state);
 	Date* d = &d_storage;
-	const int32_t turn = civ3::the_game().turn;
+	const int32_t turn = rules_state.game.turn;
 	const int32_t month = setup->start_month, year = setup->start_year;
 	switch (int32_t{d->unit}) {
-	case Date::years: d->year = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(static_cast<uint32_t>(turn))) + static_cast<uint32_t>(year)); break;
+	case Date::years: d->year = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(rules_state, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(year)); break;
 	case Date::months: {
-		const int32_t i = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(static_cast<uint32_t>(turn))) + static_cast<uint32_t>(month) - 1);
+		const int32_t i = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(rules_state, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(month) - 1);
 		d->month = i % 12;
 		d->year = static_cast<int32_t>(static_cast<uint32_t>(i / 12) + static_cast<uint32_t>(year));
 		break;
 	}
-	case Date::weeks: d->set_turn_weeks(static_cast<uint32_t>(turn)); break;
+	case Date::weeks: d->set_turn_weeks(rules_state, static_cast<uint32_t>(turn)); break;
 	default: break;
 	}
-	civ3::game::date_format(out, d);
+	civ3::game::date_format(rules_state, out, d);
 	return 0;
 }
 
 // The game's date appended to temp_str.
-uint32_t civ3::game::date_append_text() { return date_format_current(civ3::temp_str().ptr()); }
+uint32_t civ3::game::date_append_text(civ3::GameState& rules_state) { return date_format_current(rules_state, civ3::temp_str().ptr()); }
 // The DATE record's block (0x1c to 0x6f) set, and its size, write and read;
 // and its slot after DataIO's, a read in place that copies a fixed 0x50
 // bytes of the record's (the block is 0x54) without its size, and returns
 // the record's size with the header.
-uint32_t civ3::Date::record_size() {
+uint32_t civ3::Date::record_size(civ3::GameState&) {
 	Date* d = this;
 	d->set_block(d, civ3::date_block);
 	return d->DataIO::block_record_size();
 }
 
-uint32_t civ3::Date::write(void* bytes) {
+uint32_t civ3::Date::write(civ3::GameState&, void* bytes) {
 	Date* d = this;
 	return write_saved_record(d, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
-uint32_t civ3::Date::read(void* bytes) {
+uint32_t civ3::Date::read(civ3::GameState&, void* bytes) {
 	Date* d = this;
 	return read_saved_record(d, d, civ3::date_block, civ3::raw_bytes(bytes));
 }

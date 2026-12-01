@@ -128,11 +128,11 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const KeptFile kept(ini);
 	const auto read_text = [&](std::string_view key, std::string_view value) {
 		const ScratchString k(key), v(value);
-		return std::string((prefs::read_string(k.ptr(), v.ptr(), 0)));
+		return std::string((prefs::read_string(civ3::game_state, k.ptr(), v.ptr(), 0)));
 	};
 	const auto read_number = [&](std::string_view key, int32_t value) {
 		const ScratchString k(key);
-		return prefs::read_int(k.ptr(), value, 0);
+		return prefs::read_int(civ3::game_state, k.ptr(), value, 0);
 	};
 	// A value that a player wrote in quotes keeps its white space
 	// (GetPrivateProfileStringA strips only the quotes): atoi's skip at the
@@ -180,7 +180,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// The setup's own differ from the game's: the options screen changes
 	// the game's (preferences 0x00585xxx keys of the in-game options).
 	setup->preferences = game_preferences ^ 0x00000101u;
-	prefs::write_setup();
+	prefs::write_setup(civ3::game_state);
 	const GameFile written = read_file(ini);
 	h.require(written.found, "The setup was written");
 	const size_t format_at = written.bytes.find("Prefs Format=");
@@ -229,21 +229,21 @@ h.load_save("saves/rome_multiplayer.SAV");
 	set_block(0x20);
 	io->last_error = 0;
 	fill(0x54494e56, size); // "VNIT": its low byte differs
-	h.check("other_fourcc", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("other_fourcc", record(io->DataIO::read(civ3::game_state, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	io->last_error = 0;
 	fill(0x55494e55, size); // "UNIU": only its high byte differs
-	h.check("other_fourcc_high_byte", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("other_fourcc_high_byte", record(io->DataIO::read(civ3::game_state, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	io->last_error = 0;
 	fill(0x54494e55, size + 1);
-	h.check("longer_by_one", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("longer_by_one", record(io->DataIO::read(civ3::game_state, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	fill(0x54494e55, size + 8);
-	h.check("longer", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("longer", record(io->DataIO::read(civ3::game_state, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	fill(0x54494e55, size - 4);
-	h.check("shorter", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), 0x20));
+	h.check("shorter", record(io->DataIO::read(civ3::game_state, static_cast<void*>(bytes.mut_ptr())), 0x20));
 	// The block four bytes past the record's own block.
 	set_block(DataIO::header + 4);
 	fill(0x54494e55, size);
-	h.check("overlapping", record(io->DataIO::read(static_cast<void*>(bytes.mut_ptr())), DataIO::header + 4));
+	h.check("overlapping", record(io->DataIO::read(civ3::game_state, static_cast<void*>(bytes.mut_ptr())), DataIO::header + 4));
 }
 
 CIV3_RULE_TEST("files", "dataio_read", "0x004fcbb0", test_dataio_read);
@@ -306,14 +306,14 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// which repeat an eleven-letter text twice before the third: implode
 	// takes the first repetition of exactly that length it finds.
 	{
-		Player* p = player(static_cast<uint32_t>(the_main_screen().screen_player));
+		Player* p = player(civ3::game_state, static_cast<uint32_t>(the_main_screen().screen_player));
 		p->custom_leader_name.assign_padded("Rule Harbor1");
 		p->custom_leader_title.assign_padded("Rule Harbor2");
 		p->custom_formal_name.assign_padded("The Rule Harbor3");
 		const std::string game_packed = R"(Saves\RuleTest\rule-dcl.SAV)";
 		// The network game's GUID, which a save of one keeps.
 		const ScratchString out(game_packed), guid("0123456789abcdef");
-		const uint32_t written = save::save_game(out.ptr(), true, reinterpret_cast<const uint8_t*>(guid.ptr()));
+		const uint32_t written = save::save_game(civ3::game_state, out.ptr(), true, reinterpret_cast<const uint8_t*>(guid.ptr()));
 		// The original file is 60370 bytes. Its checked prefix ends at
 		// 56274, even when the size of the trailing RPLE records changes.
 		constexpr size_t checked_bytes = 60370 - 0x1000;
@@ -476,7 +476,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const int32_t minor : {1, 2}) {
 		h.require(write_file(path, save_header(0x18, minor, "") + plain.bytes.substr(header_bytes)),
 		          "The saved game can be written");
-		const int32_t r = save::load_game(name.ptr());
+		const int32_t r = save::load_game(civ3::game_state, name.ptr());
 		the_scenario().clear_loaded();
 		h.check("load_game", "0x005920e0", "minor_" + std::to_string(minor), Record().add("result", r)
 		        .add("turn", the_game().turn));
@@ -500,12 +500,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString name(path);
 	Game* game = &the_game();
 	const uint32_t before = game->play_time;
-	const uint32_t first = save::save_game(name.ptr(), false, static_cast<const uint8_t*>(nullptr));
+	const uint32_t first = save::save_game(civ3::game_state, name.ptr(), false, static_cast<const uint8_t*>(nullptr));
 	const uint32_t after_first = game->play_time;
 	// The tick count of the last save ahead of the clock, as after a save
 	// on a machine whose clock has wrapped round since.
 	game->ticks_at_save = 0xffffffffu;
-	const uint32_t second = save::save_game(name.ptr(), false, static_cast<const uint8_t*>(nullptr));
+	const uint32_t second = save::save_game(civ3::game_state, name.ptr(), false, static_cast<const uint8_t*>(nullptr));
 	const uint32_t after_second = game->play_time;
 	// The second save adds the ticks from 0xffffffff to its own stamp, which
 	// is wherever the clock is after the cases before: what it adds beyond
@@ -530,11 +530,11 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const std::string path = "HighScores.cv3";
 	const KeptFile kept(path);
 	h.require(write_file(path, "Abe_Lincoln 2 1200 3 1 1\r\n"), "The high scores can be written");
-	Player* p = player(static_cast<uint32_t>(the_main_screen().screen_player));
+	Player* p = player(civ3::game_state, static_cast<uint32_t>(the_main_screen().screen_player));
 	// A custom leader's name of the new game's screen.
 	p->custom_leader_name.assign_padded("Gaius Julius");
 	const ScratchObject<HallOfFame> hall{};
-	hall_of_fame::scores_write(hall.get(), 3, 1);
+	hall_of_fame::scores_write(civ3::game_state, hall.get(), 3, 1);
 	const GameFile written = read_file(path);
 	hall.get()->read_scores();
 	std::string names;
@@ -632,11 +632,11 @@ h.load_save("saves/rome_multiplayer.SAV");
 	remove_file(guest);
 	civ3::turn_waiting() = 1;
 	answer_dialog(guest);
-	save::save_game_dialog();
+	save::save_game_dialog(civ3::game_state);
 	civ3::turn_waiting() = 0;
 	const GameFile saved = read_file(guest);
 	const ScratchString key("Latest Save"), none("none");
-	const std::string latest((prefs::read_string(key.ptr(), none.ptr(), 0)));
+	const std::string latest((prefs::read_string(civ3::game_state, key.ptr(), none.ptr(), 0)));
 	remove_file(guest);
 	h.check("save_game_dialog", "0x00592c50", "players_turn", Record()
 	        .add("size_nonzero", !saved.bytes.empty()).add("compressed", saved.bytes.substr(0, 4) != "CIV3")
@@ -671,12 +671,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const char* copy : copies) h.require(write_file(copy, "BICQ"), "The copy can be written");
 	remove_file(file);
 	CampaignRecord* record = &civ3::the_campaign_record();
-	record->reload();
+	record->reload(civ3::game_state);
 	const GameFile made = read_file(file);
 	h.check("campaign_record_create", "0x004a9050", "eleven_campaign_files", Record()
 	        .add("entries", campaign_entries(record)).add("file_size", static_cast<uint32_t>(made.bytes.size()))
 	        .hex("file_hash", fnv1a(made.bytes)));
-	record->reload();
+	record->reload(civ3::game_state);
 	h.check("campaign_record_reload", "0x004a9560", "from_its_file", Record()
 	        .add("entries", campaign_entries(record)));
 	// An entry whose text fields hold no NULs: each read runs across the named
@@ -701,12 +701,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const std::string saved_name(record->entry(1)->name.view());
 	{
 		ZeroFilled<MappedFile> mapped;
-		const uint32_t bytes = static_cast<uint32_t>(static_cast<DataIO*>(record)->record_size());
+		const uint32_t bytes = static_cast<uint32_t>(static_cast<DataIO*>(record)->record_size(civ3::game_state));
 		uint8_t* const view = mapped->create(file.c_str(), bytes, 1u);
-		static_cast<DataIO*>(record)->write(view);
+		static_cast<DataIO*>(record)->write(civ3::game_state, view);
 		mapped->close();
 	}
-	const bool added = record->add(1, saved_name.c_str(), 1, 500, 1, 0, 1);
+	const bool added = record->add(civ3::game_state, 1, saved_name.c_str(), 1, 500, 1, 0, 1);
 	h.check("campaign_record_add", "0x004a97a0", "unterminated_entry", Record()
 	        .add("name_into_campaign", name_into_campaign)
 	        .add("name_to_end", name_to_end)
@@ -753,7 +753,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const auto sections = std::to_array(s->sections_loaded);
 	const int32_t citizen = s->default_citizen, buildings = s->building_count;
 	const ScratchString name(R"(Art\Units\Palettes\ntp00.pcx)");
-	const std::string found(s->resolve(name.ptr(), false));
+	const std::string found(s->resolve(civ3::game_state, name.ptr(), false));
 	h.check("scenario_resolve", "0x00598580", "folder_too_long", Record()
 	        .add("found", found)
 	        .add("sections_kept", std::to_array(s->sections_loaded) == sections)
@@ -883,7 +883,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchString mask(std::string(20, '\0'));
 		store(raw_bytes(mask.mut_ptr()), word0);
 		store(raw_bytes(mask.mut_ptr()) + 4, word1);
-		return s->load_file(name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
+		return s->load_file(civ3::game_state, name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
 	};
 	for (const uint32_t major : {12u, 13u}) {
 		const int32_t r = load("BICQ" + version_section(major, 8, "Rule Version"), 0, 0);
@@ -1033,7 +1033,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// load_sequence passes this five-word mask when it reloads just the rules.
 	const decltype(Scenario::sections_loaded) sections = {UINT32_MAX};
 	const ScratchString rules(R"(C:\Civ3\civ3mod.bic)");
-	h.require(s->reload(rules.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
+	h.require(s->reload(civ3::game_state, rules.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
 	          "The installed Civ3 rules load");
 	const auto unknowns = [&] {
 		std::string v;
@@ -1045,7 +1045,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString name(path);
 	const ScratchString mask(std::string(20, '\0'));
 	store(raw_bytes(mask.mut_ptr()), UINT32_MAX);
-	const int32_t r = s->write_file(name.ptr(), reinterpret_cast<uint32_t*>(mask.mut_ptr()));
+	const int32_t r = s->write_file(civ3::game_state, name.ptr(), reinterpret_cast<uint32_t*>(mask.mut_ptr()));
 	const GameFile written = read_file(path);
 	remove_file(path);
 	h.check("terrain_write", "0x005e8ef0", "civ3_rules", Record().add("result", r).add("before", before)
@@ -1071,7 +1071,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const std::string& temp : temps) remove_file(temp);
 	const ScratchString name(path);
 	const ScratchString mask(std::string(20, '\xff'));
-	const int32_t r = s->load_sequence(name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
+	const int32_t r = s->load_sequence(civ3::game_state, name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
 	std::string left;
 	for (const std::string& temp : temps)
 		if (exists(temp)) left += temp + ";";
@@ -1111,12 +1111,12 @@ CIV3_RULE_TEST("files", "surface_init", "0x005fc710", test_surface_init);
 void test_start_embassy(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
 	const int32_t me = the_main_screen().screen_player;
-	Player* persia = player(static_cast<uint32_t>(me));
+	Player* persia = player(civ3::game_state, static_cast<uint32_t>(me));
 	Espionage* diplomat = persia->espionage_record(0);
 	h.set_game_rng(0x2468ace0);
 	h.set_crt_rng(0x2468ace0);
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
-	const bool started = diplomat->start_embassy(me, nullptr);
+	const bool started = diplomat->start_embassy(civ3::game_state, me, nullptr);
 	std::string embassies;
 	for (uint32_t j = 1; j < Player::count; ++j)
 		embassies += std::to_string(persia->contact[j]) + ",";

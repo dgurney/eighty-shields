@@ -126,7 +126,7 @@ void copy_line(char* to, const char* from, uint32_t n) {
 // The advisor's sound and word when shown, with its fade reset.
 void announce(Advisor* self, uint32_t sound) {
 	if (self->kind() == 6) return;
-	civ3::game::play_sound_effect(sound);
+	civ3::game::play_sound_effect(civ3::game_state, sound);
 	self->said_at = platform::timer::milliseconds();
 	self->fading = 0;
 	the_advisor_words().advice(self->kind());
@@ -136,7 +136,7 @@ void announce(Advisor* self, uint32_t sound) {
 // into the destination label buffers.
 template <size_t N>
 void read_section(TextReader* reader, const char* name, civ3::FixedString<0x104> (&lines)[N], uint32_t count = N) {
-	char* const labels = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
+	char* const labels = civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::labels_file()), true);
 	if (reader->open(labels, name)) return;
 	for (uint32_t k = 0; k < count; ++k)
 		copy_line(lines[k].ptr(), reader->read_line(), 0x104);
@@ -157,7 +157,7 @@ template <class Control> void show_button(Control* button, bool shown) {
 // `mode`.
 void read_picture(Surface* surface, const char* name, uint32_t mode) {
 	char* const path =
-	    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+	    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 	surface->Surface::read_pcx(path, nullptr, 0, 0x100, mode);
 }
 
@@ -215,7 +215,7 @@ void civ3::AdvisorWords::say_key(int32_t advisor, const char* name) {
 	if (advisor == 6) return;
 	char* const word = self->words[advisor].ptr();
 	self->words[advisor][0] = 0;
-	char* const script = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::script_file()), true);
+	char* const script = civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::script_file()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
 	civ3::engine::process_text_snippet(prefs_value(), word);
@@ -231,7 +231,7 @@ namespace civ3::ui {
 // position at `line_at`. Whether the section opened.
 bool advisor_say_script(const char* name, char* into, char** line_at, int32_t* other_at, int32_t* value_at) {
 	char*& parse = prefs_value();
-	char* const script = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::script_file()), true);
+	char* const script = civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::script_file()), true);
 	if (civ3::engine::text_open(script, name)) return false;
 	civ3::engine::text_read_line();
 	for (;;) {
@@ -255,7 +255,7 @@ bool advisor_say_script(const char* name, char* into, char** line_at, int32_t* o
 // skipped while script_line_skip says so, the next one's text made `into`.
 void advisor_say_skipping(const void*, const char* name, char* into) {
 	char*& parse = prefs_value();
-	char* const script = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::script_file()), true);
+	char* const script = civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::script_file()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
 	const auto line = [&] {
@@ -272,7 +272,7 @@ void advisor_say_skipping(const void*, const char* name, char* into) {
 namespace {
 
 biq::Civilization* player_civilization(int32_t player_id) {
-	return &the_scenario().civilizations[player(player_id)->race];
+	return &the_scenario().civilizations[player(civ3::game_state, player_id)->race];
 }
 
 } // namespace
@@ -294,7 +294,7 @@ bool civ3::AdvisorWords::foreign_word(char* text, int32_t other) {
 	char* const pronoun = pronoun_storage.ptr();
 	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	const auto param = [&](uint32_t index, char* s) { civ3::engine::text_param_string(index, s, -1, -1); };
-	const auto adjective = [&](int32_t p) { return player(p)->civ_adjective(); };
+	const auto adjective = [&](int32_t p) { return player(civ3::game_state, p)->civ_adjective(civ3::game_state); };
 	const auto skipping = [&](const char* name) {
 		ui::advisor_say_skipping(self, name, text);
 		return true;
@@ -316,27 +316,27 @@ bool civ3::AdvisorWords::foreign_word(char* text, int32_t other) {
 		param(0, adjective(other));
 		return conditions ? script(name) : skipping(name);
 	};
-	Player* them = player(other);
+	Player* them = player(civ3::game_state, other);
 	switch (self->kind) {
 	case 0: // a player not met, one who broke its word, or one who betrayed
-		if (!(player(me())->contact[other] & 1)) return skipping(::source_literals::str_dipl_foreign_have_not_met.ptr());
-		if (player(me())->relations[other][1] > 0) {
-			param(0, them->leader_name());
+		if (!(player(civ3::game_state, me())->contact[other] & 1)) return skipping(::source_literals::str_dipl_foreign_have_not_met.ptr());
+		if (player(civ3::game_state, me())->relations[other][1] > 0) {
+			param(0, them->leader_name(civ3::game_state));
 			// The possessive is written into the pronoun's buffer.
-			them->leader_possessive(pronoun, 0xa);
+			them->leader_possessive(civ3::game_state, pronoun, 0xa);
 			param(1, pronoun);
 			return skipping(::source_literals::str_dipl_foreign_liar.ptr());
 		} else {
 			const auto betrayed = static_cast<int32_t>(
-			    static_cast<uint32_t>(them->third_of_relation_1(me())));
+			    static_cast<uint32_t>(them->third_of_relation_1(civ3::game_state, me())));
 			if (betrayed == -1) return false;
-			param(0, them->leader_name());
-			param(1, player(betrayed)->civ_noun());
+			param(0, them->leader_name(civ3::game_state));
+			param(1, player(civ3::game_state, betrayed)->civ_noun(civ3::game_state));
 			return skipping(::source_literals::str_dipl_foreign_betrayal.ptr());
 		}
 	case 1: { // a trade of the two: what one has to spare that the other
 		      // lacks, or what the other can import
-		if (!player(me())->trade_route_to(other, true))
+		if (!player(civ3::game_state, me())->trade_route_to(civ3::game_state, other, true))
 			return false;
 		int32_t count = 0;
 		const int32_t way = static_cast<int32_t>(civ3::crt::rand()) % 3;
@@ -357,7 +357,7 @@ bool civ3::AdvisorWords::foreign_word(char* text, int32_t other) {
 		if (goods() <= 0) return false;
 		for (int32_t g = 0; g < goods(); ++g) {
 			if (amount(g) <= 1) continue;
-			if (way == 2 && !static_cast<uint8_t>(them->can_import_from(me(), g, false, 0, true)))
+			if (way == 2 && !static_cast<uint8_t>(them->can_import_from(civ3::game_state, me(), g, false, 0, true)))
 				continue;
 			if (pick) {
 				--pick;
@@ -365,44 +365,44 @@ bool civ3::AdvisorWords::foreign_word(char* text, int32_t other) {
 			}
 			if (way == 2) {
 				const int32_t n = amount(g);
-				param(0, them->civ_noun());
+				param(0, them->civ_noun(civ3::game_state));
 				param(1, good_name(g));
 				civ3::engine::text_param_int(0, n);
 				return skipping(::source_literals::str_dipl_trade_has_route_surplus.ptr());
 			}
-			param(0, them->civ_noun());
+			param(0, them->civ_noun(civ3::game_state));
 			param(1, good_name(g));
 			return skipping(way == 1 ? ::source_literals::str_dipl_trade_has_route_them.ptr() : ::source_literals::str_dipl_trade_has_route.ptr());
 		}
 		return false;
 	}
 	case 2: // the two militaries
-		return compare(player(me())->military_unit_count, them->military_unit_count, 4, 3, 2, 3,
+		return compare(player(civ3::game_state, me())->military_unit_count, them->military_unit_count, 4, 3, 2, 3,
 		               ::source_literals::str_dipl_military_more.ptr(), ::source_literals::str_dipl_military_less.ptr(), ::source_literals::str_dipl_military_equal.ptr(),
 		               false);
 	case 3: // the two sciences [guess: their technologies' counts]
-		return compare(player(me())->tech_count, them->tech_count, 5, 4, 3, 4, ::source_literals::str_dipl_science_more.ptr(),
+		return compare(player(civ3::game_state, me())->tech_count, them->tech_count, 5, 4, 3, 4, ::source_literals::str_dipl_science_more.ptr(),
 		               ::source_literals::str_dipl_science_less.ptr(), ::source_literals::str_dipl_science_equal.ptr(), true);
 	case 4: // the two cultures
-		param(0, civ3::ui::culture_compare_text(&culture::opinion_receiver(), them->culture.total, player(me())->culture.total));
+		param(0, civ3::ui::culture_compare_text(&culture::opinion_receiver(), them->culture.total, player(civ3::game_state, me())->culture.total));
 		param(1, adjective(other));
 		return script(::source_literals::str_dipl_cultural.ptr());
 	case 5: { // the other's best unit
-		const auto best = them->best_unit();
+		const auto best = them->best_unit(civ3::game_state);
 		if (best == -1) return false;
 		param(0, adjective(other));
 		param(1, civ3::the_scenario().unit_types[best].name.ptr());
 		return script(::source_literals::str_dipl_best_unit.ptr());
 	}
 	case 6: // its acts of aggression, at peace
-		if (player(me())->at_war[other]) return false;
-		if (player(me())->relations[other][5] <= 0) return false;
+		if (player(civ3::game_state, me())->at_war[other]) return false;
+		if (player(civ3::game_state, me())->relations[other][5] <= 0) return false;
 		param(0, adjective(other));
 		return script(::source_literals::str_dipl_act_of_aggression.ptr());
 	case 7: { // the other's culture against the player's, with the
 		      // condition's value turned over (0 and 2 swapped) and 0 unless
 		      // the player's is below three quarters of the other's
-		param(0, civ3::ui::culture_compare_text(&culture::opinion_receiver(), player(me())->culture.total, them->culture.total));
+		param(0, civ3::ui::culture_compare_text(&culture::opinion_receiver(), player(civ3::game_state, me())->culture.total, them->culture.total));
 		param(1, adjective(other));
 		ui::advisor_say_script(::source_literals::str_dipl_their_cultural.ptr(), text, line_at, other_at, value_at);
 		int32_t& value = the_advisors().mood;
@@ -410,17 +410,17 @@ bool civ3::AdvisorWords::foreign_word(char* text, int32_t other) {
 			value = 2;
 		else if (value == 2)
 			value = 0;
-		if (static_cast<int32_t>(static_cast<uint32_t>(player(me())->culture.total) * 4) >=
+		if (static_cast<int32_t>(static_cast<uint32_t>(player(civ3::game_state, me())->culture.total) * 4) >=
 		    static_cast<int32_t>(static_cast<uint32_t>(them->culture.total) * 3))
 			value = 0;
 		return true;
 	}
 	case 8: // the other's science
-		return compare(player(me())->tech_count, them->tech_count, 5, 4, 3, 4,
+		return compare(player(civ3::game_state, me())->tech_count, them->tech_count, 5, 4, 3, 4,
 		               ::source_literals::str_dipl_their_science_less.ptr(), ::source_literals::str_dipl_their_science_more.ptr(),
 		               ::source_literals::str_dipl_their_science_equal.ptr(), true);
 	case 9: { // the player's best unit, which the other fears
-		const auto best = player(me())->best_unit();
+		const auto best = player(civ3::game_state, me())->best_unit(civ3::game_state);
 		if (best == -1) return false;
 		param(0, adjective(other));
 		param(1, civ3::the_scenario().unit_types[best].name.ptr());
@@ -453,8 +453,8 @@ bool civ3::AdvisorWords::quip(int32_t advisor) {
 	// said; the eighth (0), the advisor's angry default, always is.
 	int32_t quip = (rand() % 8) & 0xffff;
 	City* city = last_city;
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
-	const auto met = [&](int32_t p) { return (player(me())->contact[p] & 1) != 0; };
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(civ3::game_state, p)->id & 31))) != 0; };
+	const auto met = [&](int32_t p) { return (player(civ3::game_state, me())->contact[p] & 1) != 0; };
 	IdList* cities = &the_city_list();
 	for (;;) {
 		switch (quip) {
@@ -488,7 +488,7 @@ bool civ3::AdvisorWords::quip(int32_t advisor) {
 			if (advisor != 2) break;
 			const auto buildings = civ3::the_scenario().buildings;
 			for (int32_t b = 0; !said && b < civ3::the_scenario().building_count; ++b) {
-				if (city && city->improvement_obsolete(b)) continue;
+				if (city && city->improvement_obsolete(civ3::game_state, b)) continue;
 				biq::Building* rec = &buildings[b];
 				if (!(rec->wonder_flags & 0x100)) continue;
 				if ((rec->characteristics & 4) == 4) {
@@ -497,7 +497,7 @@ bool civ3::AdvisorWords::quip(int32_t advisor) {
 					for (int32_t id = 0; id <= cities->last; ++id) {
 						city = static_cast<City*>(cities->object(id));
 						if (city && city->owner == static_cast<uint32_t>(me()) &&
-						    city->has_improvement(b, true))
+						    city->has_improvement(civ3::game_state, b, true))
 							said = true;
 					}
 				}
@@ -588,7 +588,7 @@ void civ3::AdvisorWords::advice(int32_t advisor) {
 			if (!self->said[3]) {
 				done = true;
 				if (!ui::the_foreign_advisor().advice_text(-1, 0)) {
-					char* const script = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::script_file()), true);
+					char* const script = civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::script_file()), true);
 					if (!civ3::engine::text_open(script, ::source_literals::str_foreign_advice_rank.ptr())) {
 						civ3::engine::text_read_line();
 						for (;;) {
@@ -667,7 +667,7 @@ uint8_t civ3::ScienceAdvisor::show_self() {
 	count = 0;
 	const int32_t me = civ3::the_main_screen().screen_player;
 	for (int32_t p = 1; p < 32; ++p) {
-		if (!(the_game().player_bits & (1u << (player(p)->id & 31))) || p == me) continue;
+		if (!(the_game().player_bits & (1u << (player(civ3::game_state, p)->id & 31))) || p == me) continue;
 		// Reset fills 16 dwords, but the active list holds 32 halfwords.
 		reinterpret_cast<int16_t*>(&screen->players)[count] = static_cast<int16_t>(p);
 		count = static_cast<int16_t>(count + 1);
@@ -817,7 +817,7 @@ uint8_t MilitaryAdvisor::show_self() {
 	// game with the debug bits' 4.
 	int32_t& shown = military->shown_player;
 	military->unknown_28d38 = 2;
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(civ3::game_state, p)->id & 31))) != 0; };
 	if (shown != -1 && !in_game(shown)) shown = -1;
 	if (shown == -1) {
 		const auto debug = [&] {
@@ -828,7 +828,7 @@ uint8_t MilitaryAdvisor::show_self() {
 		for (int32_t p = 1; p < 32; ++p) {
 			const int32_t me = civ3::the_main_screen().screen_player;
 			if (!in_game(p) || p == me) continue;
-			if ((player(me)->contact[p] & 1) || (!civ3::net::is_multiplayer() && debug())) {
+			if ((player(civ3::game_state, me)->contact[p] & 1) || (!civ3::net::is_multiplayer() && debug())) {
 				shown = p;
 				break;
 			}
@@ -874,7 +874,7 @@ uint8_t ForeignAdvisor::show_self() {
 	if (!screen->in_diplomacy) {
 		reader->init(0x104);
 		read_section(reader, ::source_literals::str_foreign_advisor.ptr(), screen->labels, 0x2c);
-		char* const labels = civ3::the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
+		char* const labels = civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::labels_file()), true);
 		if (!reader->open(labels, ::source_literals::str_foreign_advisor_buttons.ptr())) {
 			copy_line(screen->labels[44].ptr(), reader->read_line(), 0x104);
 			copy_line(screen->labels[45].ptr(), reader->read_line(), 0x104);
@@ -914,8 +914,8 @@ uint8_t ForeignAdvisor::show_self() {
 	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	ForeignRecord* record = screen;
 	const auto slot = [&](uint32_t k) -> auto& { return record->compared[static_cast<int32_t>(k)]; };
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
-	const auto met = [&](int32_t p) { return (player(me())->contact[p] & 1) != 0; };
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(civ3::game_state, p)->id & 31))) != 0; };
+	const auto met = [&](int32_t p) { return (player(civ3::game_state, me())->contact[p] & 1) != 0; };
 	if (const int32_t first = slot(0); first != -1 && first != me()) {
 		for (uint32_t k = 0; k < 8; ++k) {
 			if (slot(k) != me()) continue;
@@ -948,7 +948,7 @@ uint8_t ForeignAdvisor::show_self() {
 		record->compared_flags[k] = 0;
 		screen->spoken[k] = 0;
 	}
-	const auto listable = [&](int32_t p) { return in_game(p) && player(p)->id != 0 && p != me() && met(p); };
+	const auto listable = [&](int32_t p) { return in_game(p) && player(civ3::game_state, p)->id != 0 && p != me() && met(p); };
 	const auto listed = [&](int32_t p) {
 		for (uint32_t k = 0; k < 8; ++k)
 			if (slot(k) == p) return true;

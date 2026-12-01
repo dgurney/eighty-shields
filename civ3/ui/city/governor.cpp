@@ -142,7 +142,7 @@ int16_t landmass_of(City* city) {
 	const int32_t half = the_map().width >> 1;
 	const uint32_t index =
 	    (static_cast<uint32_t>(half) * static_cast<uint16_t>(city->y) + (static_cast<uint16_t>(city->x) >> 1)) & 0xffff;
-	return the_map().tile(static_cast<int32_t>(index))->get_landmass();
+	return the_map().tile(civ3::game_state, static_cast<int32_t>(index))->get_landmass();
 }
 
 // One of the person's cities' settings changed by `change`: every city of
@@ -199,7 +199,7 @@ void civ3::Governor::setup() {
 	TextReader* reader = reader_storage.get();
 	self->open_picker = -1;
 	// The background, read and let go at once: nothing draws it.
-	char* const background = the_scenario().resolve(::source_literals::str_governor_background.ptr(), true);
+	char* const background = the_scenario().resolve(civ3::game_state, ::source_literals::str_governor_background.ptr(), true);
 	surface->Surface::read_pcx(background, nullptr, 0, 0x100, 2);
 	surface->Surface::release_surface();
 	self->Form::create(0xac, 0x53, 0x2a5, 0x26c, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr);
@@ -208,7 +208,7 @@ void civ3::Governor::setup() {
 	self->hover_tab_shown = Governor::no_tab;
 	for (uint32_t line = 0; line < Governor::text_count; ++line) self->texts[line][0] = 0;
 	reader->init(0x104);
-	char* const labels = the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
+	char* const labels = the_scenario().resolve(civ3::game_state, static_cast<const char*>(::civ3::image_strings::labels_file()), true);
 	if (!reader->open(static_cast<const char*>(labels), ::source_literals::str_governor_win.ptr())) {
 		// read_line is called below lstrcpynA's count, which the original
 		// pushes first.
@@ -351,14 +351,14 @@ void civ3::Governor::apply(int32_t city_id, int32_t player, int32_t* general, in
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
 		City* other = find_city(cities, id);
-		if (other && other->owner == player) other->assign_citizens(0);
+		if (other && other->owner == player) other->assign_citizens(civ3::game_state, 0);
 	}
 	if (self->defaults_box.base()->selected == 1 && player == civ3::the_main_screen().screen_player) {
 		NewGame* defaults = &the_new_game();
 		defaults->governor = city->governor;
 		defaults->governor_never = city->build_never;
 		defaults->governor_often = city->build_often;
-		prefs::write_setup();
+		prefs::write_setup(civ3::game_state);
 	}
 }
 

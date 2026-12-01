@@ -14,6 +14,8 @@
 // SavedRange enforces at compile time that serialized blocks contain no pointers or vtables;
 // file offsets and widths are tracked independently from native struct offsets.
 namespace civ3 {
+
+struct GameState;
 struct DataIO;
 namespace engine {
 }
@@ -156,11 +158,11 @@ struct DataIO {
 	virtual DataIO* delete_this(uint32_t flags);
 	// Writes the object's record at `bytes` (`write`'s low byte not 0), or
 	// reads it from there.
-	virtual uint32_t serialize_record(bool write, void* bytes);
-	virtual uint32_t write(void* bytes);
-	virtual uint32_t read(void* bytes);
+	virtual uint32_t serialize_record(GameState&, bool write, void* bytes);
+	virtual uint32_t write(GameState&, void* bytes);
+	virtual uint32_t read(GameState&, void* bytes);
 	// The record's size with its header: pure in the base.
-	virtual uint32_t record_size();
+	virtual uint32_t record_size(GameState&);
 
 	int32_t last_error;                // 0x04, DataIO::Error; the constructor leaves it
 	uint32_t fourcc;                   // 0x08, the record's
@@ -194,7 +196,7 @@ struct DataIO {
 		this->DataIO::set_block(range + static_cast<int32_t>(r.native_first), range + static_cast<int32_t>(r.native_last), r.last_size);
 		size = static_cast<int32_t>(r.size());
 	}
-	uint32_t serialize_at(bool to_bytes, void* bytes) { return serialize_record(to_bytes, bytes); }
+	uint32_t serialize_at(GameState& rules_state, bool to_bytes, void* bytes) { return serialize_record(rules_state, to_bytes, bytes); }
 
 	uint32_t set_block(void* begin, void* last, uint32_t last_size);
 	std::optional<uint32_t> payload_size(const uint8_t* record);

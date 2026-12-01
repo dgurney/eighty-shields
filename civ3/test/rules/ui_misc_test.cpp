@@ -56,10 +56,10 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	MainScreen* screen = &the_main_screen();
 	Game* game = &the_game();
 	const int32_t me = screen->screen_player;
-	const auto civ = [&]() -> auto& { return the_scenario().civilizations[static_cast<uint32_t>(player(static_cast<uint32_t>(me))->race)]; };
+	const auto civ = [&]() -> auto& { return the_scenario().civilizations[static_cast<uint32_t>(player(civ3::game_state, static_cast<uint32_t>(me))->race)]; };
 	screen->debug_start();
 	h.check("main_screen_debug_start", "0x004e3210", "single_player", Record().hex("debug_bits", game->debug_bits)
-	        .add("score", static_cast<int32_t>(player(static_cast<uint32_t>(me))->score))
+	        .add("score", static_cast<int32_t>(player(civ3::game_state, static_cast<uint32_t>(me))->score))
 	        .add("name", std::string(civ().name.view())).add("noun", std::string(civ().noun.view())));
 	const auto record = [&] {
 		return Record().add("mode", screen->mode).add("type", screen->debug_type)
@@ -95,7 +95,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	h.check("popup_hit_test", "0x00613860", "caption_dragged", record());
 
 	// The mode's click on a tile makes the unit (perform_action's mode 12).
-	City* capital(static_cast<City*>(the_city_list().object(player(static_cast<uint32_t>(me))->capital)));
+	City* capital(static_cast<City*>(the_city_list().object(player(civ3::game_state, static_cast<uint32_t>(me))->capital)));
 	h.require(static_cast<bool>(capital), "The player has a capital");
 	IdList* units = &the_unit_list();
 	const int32_t last = units->last;
@@ -131,7 +131,7 @@ const auto run = [&](const char* name, const char* steps) {
 			if (scenario->unit_types[static_cast<uint32_t>(t)].population_cost > 0) settler = t;
 		city->order.type = City::unit;
 		city->order.id = settler;
-		city->shields = city->order_cost();
+		city->shields = city->order_cost(civ3::game_state);
 		civ3::zoom_to_city() = 0;
 		h.set_game_rng(0x1234);
 		h.set_crt_rng(0x1234);
@@ -147,7 +147,7 @@ const auto run = [&](const char* name, const char* steps) {
 		};
 		const int32_t before = settlers();
 		h.queue_input(steps);
-		city->spawn_unit_if_done();
+		city->spawn_unit_if_done(civ3::game_state);
 		City* after(static_cast<City*>(the_city_list().object(268)));
 		h.check("main_screen_confirm_population_unit", "0x004da120", name,
 		        Record().add("settler", settler).add("cost", scenario->unit_types[static_cast<uint32_t>(settler)].population_cost)
@@ -171,7 +171,7 @@ void test_skip_first_turn(Harness& h) {
 h.load_save("saves/pacific_kamikaze.SAV");
 	Game* game = &the_game();
 	MainScreen* screen = &the_main_screen();
-	h.require(game->turn == 0 && the_scenario().leaders[1].skip_first_turn == 1 && player(2)->id == 2,
+	h.require(game->turn == 0 && the_scenario().leaders[1].skip_first_turn == 1 && player(civ3::game_state, 2)->id == 2,
 	          "Player 2's leader sits out the first turn");
 	game->is_offline_mp = 1;
 	game->human_players |= 1u << 2;
@@ -222,8 +222,8 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		for (const auto& step : steps) {
 			const int32_t tx = u->x + step[0], ty = u->y + step[1];
 			if (!the_map().in_bounds(tx, ty)) continue;
-			Tile* t = map::tile_at(tx, ty);
-			if (t->is_water() || t->get_territory() != 0 || map::city_at(tx, ty)) continue;
+			Tile* t = map::tile_at(civ3::game_state, tx, ty);
+			if (t->is_water() || t->get_territory() != 0 || map::city_at(civ3::game_state, tx, ty)) continue;
 			gun = u, x = tx, y = ty;
 			break;
 		}
@@ -252,13 +252,13 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	for (uint32_t seed = 1; seed < 40; ++seed) {
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
-		gun->destroy_tile_improvements(true, x, y, territory);
-		if ((map::tile_at(x, y)->has_craters(0u) != 0)) {
+		gun->destroy_tile_improvements(civ3::game_state, true, x, y, territory);
+		if ((map::tile_at(civ3::game_state, x, y)->has_craters(0u) != 0)) {
 			h.check("bombarded", Record().add("seed", seed).add("territory", territory).add("edited", edited).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 			break;
 		}
 	}
-	h.require((map::tile_at(x, y)->has_craters(0u) != 0), "The tile has craters");
+	h.require((map::tile_at(civ3::game_state, x, y)->has_craters(0u) != 0), "The tile has craters");
 	h.check("map_renderer_draw_craters", "0x004c4500", "bombarded_tile",
 	        Record().add("x", x).add("y", y).add("sx", sx).add("sy", sy).hex("before", before).hex("after", drawn()));
 }
@@ -287,11 +287,11 @@ void test_tile_info(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	MainScreen* screen = &the_main_screen();
 	const int32_t me = screen->screen_player;
-	City* capital(static_cast<City*>(the_city_list().object(player(static_cast<uint32_t>(me))->capital)));
+	City* capital(static_cast<City*>(the_city_list().object(player(civ3::game_state, static_cast<uint32_t>(me))->capital)));
 	int32_t x = -1, y = -1;
 	for (int32_t d = 2; d < 12 && x < 0; d += 2) {
 		const int32_t tx = capital->x + d, ty = capital->y;
-		if (!map::city_at(tx, ty) && !screen->unit_at(tx, ty, nullptr)) x = tx, y = ty;
+		if (!map::city_at(civ3::game_state, tx, ty) && !screen->unit_at(tx, ty, nullptr)) x = tx, y = ty;
 	}
 	h.require(x >= 0, "A tile east of the capital has no city and no unit");
 	screen->center_on(x, y, 0, 1, uint8_t{1});

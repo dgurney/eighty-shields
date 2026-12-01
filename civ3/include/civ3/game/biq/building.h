@@ -7,6 +7,8 @@
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
 
+namespace civ3 { struct GameState; }
+
 namespace civ3::biq {
 
 struct Building {
@@ -185,7 +187,7 @@ static_assert(sizeof(Building) == 0x110);
 
 namespace building {
 
-uint32_t civilopedia_kind(uint32_t index);
+uint32_t civilopedia_kind(GameState&, uint32_t index);
 
 } // namespace building
 

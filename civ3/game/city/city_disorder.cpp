@@ -65,8 +65,8 @@ constexpr uint32_t disorder_reports = 0x40000;
 // More draws than its size that disorder makes for a building to destroy.
 constexpr int32_t extra_draws = 20;
 
-int32_t draw(int32_t range) {
-	return civ3::the_game().random.draw(static_cast<uint32_t>(range)) & 0xffff;
+int32_t draw(civ3::GameState& rules_state, int32_t range) {
+	return rules_state.game.random.draw(static_cast<uint32_t>(range)) & 0xffff;
 }
 
 } // namespace
@@ -74,13 +74,13 @@ int32_t draw(int32_t range) {
 // The tutorial's lesson of a city in disorder (TUT_CIVIL_DISORDER of
 // text\tutorial.txt) the first time: with the city's name, its popup shown
 // where it runs; whether it was the first time.
-bool civ3::Tutorial::disorder_lesson(City* city) {
+bool civ3::Tutorial::disorder_lesson(civ3::GameState& rules_state, City* city) {
 	Tutorial* self = this;
 	if (self->given[Tutorial::civil_disorder]) return false;
 	civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	if (self->on) {
-		const char* const file = civ3::image_strings::tutorial_file();
-		char* const path = the_scenario().resolve(static_cast<const char*>(file), true);
+		const char* const file = rules_state.tutorial_file;
+		char* const path = rules_state.scenario.resolve(rules_state, static_cast<const char*>(file), true);
 		civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
 		popup.text(static_cast<const char*>(path), civ3::image_strings::tutorial_key_civil_disorder(), -1, nullptr, 0);
 		popup.show();
@@ -102,7 +102,7 @@ bool civ3::Tutorial::disorder_lesson(City* city) {
 // - it starts: its animation of disorder set up, with the report or the map's
 //   message where the screen's player owns it (CIVIL_DISORDER).
 // The screen's player's messages come with one of three riot sounds.
-void civ3::City::disorder() {
+void civ3::City::disorder(civ3::GameState& rules_state) {
 	City* city = this;
 	int32_t happy = 0, unhappy = 0;
 	IdList* citizens = &city->citizens;
@@ -115,8 +115,8 @@ void civ3::City::disorder() {
 		if (z && z->mood == Citizen::unhappy) ++unhappy;
 	}
 	const bool rioting = happy < unhappy;
-	if (rioting && !static_cast<uint8_t>(civ3::net::is_multiplayer()) && the_tutorial().on)
-		the_tutorial().disorder_lesson(city);
+	if (rioting && !static_cast<uint8_t>(civ3::net::is_multiplayer()) && rules_state.tutorial.on)
+		rules_state.tutorial.disorder_lesson(rules_state, city);
 	const bool screens = int32_t{city->owner} == civ3::game::the_interface().screen_player();
 	const auto x = static_cast<uint32_t>(int32_t{city->x}), y = static_cast<uint32_t>(int32_t{city->y});
 	const auto message = [&](const char* key) {
@@ -125,7 +125,7 @@ void civ3::City::disorder() {
 	// The riot's sound: one of three as rand gives them.
 	const auto riot_sound = [&] {
 		const int32_t r = (static_cast<int32_t>(civ3::crt::rand()) % 3) & 0xffff;
-		game::play_city_sound(static_cast<uint32_t>(r + 1));
+		game::play_city_sound(rules_state, static_cast<uint32_t>(r + 1));
 	};
 	const auto release = [&] {
 		the_unit_art().release_animation(&city->animation);
@@ -134,25 +134,25 @@ void civ3::City::disorder() {
 	const auto redraw = [&] { civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y)); };
 	if (city->status & City::civil_disorder) {
 		if (rioting) {
-			biq::Rules* rules = &the_scenario().rules;
+			biq::Rules* rules = &rules_state.scenario.rules;
 			const int32_t chance = rules->riot_chance;
 			const int32_t size = city->population.size;
-			if (draw(100) < chance && city->id != player(city->owner)->capital &&
+			if (draw(rules_state, 100) < chance && city->id != player(rules_state, city->owner)->capital &&
 			    (size > rules->city_level_max_size[1] || size > rules->city_level_max_size[0] ||
-			     draw(100) < 2 * rules->riot_chance)) {
-				biq::Building* buildings = civ3::the_scenario().buildings;
+			     draw(rules_state, 100) < 2 * rules->riot_chance)) {
+				biq::Building* buildings = rules_state.scenario.buildings;
 				const int32_t draws = size + extra_draws;
 				for (int32_t k = 0; k <= draws; ++k) {
-					const int32_t b = draw(the_scenario().building_count);
-					if (!city->has_improvement(b, false)) continue;
+					const int32_t b = draw(rules_state, rules_state.scenario.building_count);
+					if (!city->has_improvement(rules_state, b, false)) continue;
 					biq::Building* building = &buildings[b];
 					if (building->characteristics & (biq::Building::wonder | biq::Building::small_wonder)) continue;
 					if (building->flags & spared_flags) continue;
-					city->add_or_remove_improvement(b, 0u, 0u);
+					city->add_or_remove_improvement(rules_state, b, 0u, 0u);
 					if (!screens) return;
 					civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 					civ3::engine::text_param_string(1, building->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-					game::play_city_sound(0);
+					game::play_city_sound(rules_state, 0);
 					message(::source_literals::str_civil_disorder_intensifies.ptr());
 					return;
 				}
@@ -179,7 +179,7 @@ void civ3::City::disorder() {
 	if (screens) {
 		civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		riot_sound();
-		if (the_game().preferences & disorder_reports)
+		if (rules_state.game.preferences & disorder_reports)
 			civ3::game::the_interface().disorder_report(city, 1);
 		else
 			message(::source_literals::str_civil_disorder.ptr());
@@ -193,7 +193,7 @@ void civ3::City::disorder() {
 // the screen's player has explored its tile (WELOVEKING, with a sound), and
 // as it ends (WELOVEKINGOVER), told the screen's player in a game that is
 // not a network game's.
-void civ3::City::celebration() {
+void civ3::City::celebration(civ3::GameState& rules_state) {
 	City* city = this;
 	IdList* citizens = &city->citizens;
 	const auto count = [&](auto pick) {
@@ -206,7 +206,7 @@ void civ3::City::celebration() {
 	};
 	const auto mood = [](int32_t m) { return [m](Citizen* z) { return z->mood == m; }; };
 	const bool celebrates = [&] {
-		if (city->population.size < the_scenario().rules.love_king_min_population) return false;
+		if (city->population.size < rules_state.scenario.rules.love_king_min_population) return false;
 		if (count(mood(Citizen::unhappy))) return false;
 		const int32_t happy = count(mood(Citizen::happy));
 		if (happy <= count(mood(Citizen::content))) return false;
@@ -216,7 +216,7 @@ void civ3::City::celebration() {
 	const auto tell = [&](const char* key) {
 		if (int32_t{city->owner} != civ3::game::the_interface().screen_player() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
 			return false;
-		char* const title = player(city->owner)->leader_title();
+		char* const title = player(rules_state, city->owner)->leader_title(rules_state);
 		civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::game::the_interface().map_message(int32_t{city->x}, int32_t{city->y}, key, 1);
 		return true;
@@ -228,13 +228,13 @@ void civ3::City::celebration() {
 	if (celebrates) {
 		if (city->status & City::celebrating) return;
 		if (city->animation_id) release();
-		Map* map = &the_map();
+		Map* map = &rules_state.scenario.map;
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{city->y}) + (static_cast<uint32_t>(city->x & 0xffff) >> 1)) & 0xffff);
-		const uint32_t seen = 1u << (civ3::player(civ3::game::the_interface().screen_player())->id & 31);
-		if (map->tile(index)->explored & seen)
+		const uint32_t seen = 1u << (civ3::player(rules_state, civ3::game::the_interface().screen_player())->id & 31);
+		if (map->tile(rules_state, index)->explored & seen)
 			city->animation_setup(celebration_animation, true, 5u);
 		city->status |= City::celebrating;
-		if (tell(::source_literals::str_we_love_king.ptr())) civ3::game::play_sound_effect(celebration_sound);
+		if (tell(::source_literals::str_we_love_king.ptr())) civ3::game::play_sound_effect(rules_state, celebration_sound);
 		return;
 	}
 	if (!(city->status & City::celebrating)) return;

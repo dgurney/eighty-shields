@@ -90,8 +90,8 @@ CIV3_GLOBAL(art_unread, unit_art_unread, uint32_t[2]);
 // The colours of one table of dimmed RGB555 values, one per colour.
 constexpr uint32_t shade_table_size = 0x8000;
 
-int32_t pref(const char* key, int32_t value) {
-	return prefs::read_int(static_cast<const char*>(key), value, 0);
+int32_t pref(civ3::GameState& rules_state, const char* key, int32_t value) {
+	return prefs::read_int(rules_state, static_cast<const char*>(key), value, 0);
 }
 
 // atoi's: white space, a sign and decimal digits, wrapping.
@@ -247,19 +247,19 @@ uint32_t civ3::unit_art::set_up(UnitArt* art, UiRect*) {
 	return 0;
 }
 
-void civ3::flavors::read_prefs() {
-	int32_t type = pref(::source_literals::str_flavor_relation_type.ptr(), 4);
+void civ3::flavors::read_prefs(civ3::GameState& rules_state) {
+	int32_t type = pref(rules_state, ::source_literals::str_flavor_relation_type.ptr(), 4);
 	if (type > 4 || type < 0) type = 4;
-	flavor_relation_type() = type;
+	rules_state.flavor_relation_type = type;
 	// Percentages, as floats.
 	const auto portion = [](int32_t percent) {
 		return static_cast<float>(static_cast<double>(percent) * ::source_literals::float_0_01.get());
 	};
-	flavor_relation_portion() = portion(pref(::source_literals::str_flavor_relation_portion.ptr(), 90));
-	flavor_tech_base_portion() = portion(pref(::source_literals::str_flavor_tech_base_portion.ptr(), 30));
+	rules_state.flavor_relation_portion = portion(pref(rules_state, ::source_literals::str_flavor_relation_portion.ptr(), 90));
+	rules_state.flavor_tech_base_portion = portion(pref(rules_state, ::source_literals::str_flavor_tech_base_portion.ptr(), 30));
 }
 
-int32_t civ3::win_main() {
+int32_t civ3::win_main(civ3::GameState& rules_state) {
 	UiRect rect_storage{};
 	// The original's named mutex, whose handle it keeps: here 1 while this
 	// copy holds the lock. Another copy holding it ends this one.
@@ -274,21 +274,21 @@ int32_t civ3::win_main() {
 	// left out.
 	read_switches(civ3::cstr::view((civ3::game::command_line())).data());
 	// The game's random numbers seeded with the time, and the C runtime's.
-	civ3::the_game().random.state = platform::timer::milliseconds();
+	rules_state.game.random.state = platform::timer::milliseconds();
 	civ3::crt::srand(platform::timer::milliseconds());
 	civ3::game::the_interface().add_list_defaults_flags(4);
-	const int32_t mode = pref(::source_literals::str_video_mode.ptr(), 0);
-	const int32_t keep_res = pref(::source_literals::str_keep_res.ptr(), 0);
-	const int32_t quick_start = pref(::source_literals::str_quick_start.ptr(), 0);
-	const int32_t no_sound = pref(::civ3::source_literals::str_no_sound.ptr(), 0);
-	const int32_t refresh = pref(::source_literals::str_refresh.ptr(), 0);
+	const int32_t mode = pref(rules_state, ::source_literals::str_video_mode.ptr(), 0);
+	const int32_t keep_res = pref(rules_state, ::source_literals::str_keep_res.ptr(), 0);
+	const int32_t quick_start = pref(rules_state, ::source_literals::str_quick_start.ptr(), 0);
+	const int32_t no_sound = pref(rules_state, ::civ3::source_literals::str_no_sound.ptr(), 0);
+	const int32_t refresh = pref(rules_state, ::source_literals::str_refresh.ptr(), 0);
 	// Yumbo's number, a debugging switch [guess].
-	yumbo() = pref(::source_literals::str_yumbo.ptr(), 0) == 0x38b;
-	const int32_t no_force_feedback = pref(::source_literals::str_no_force_feedback.ptr(), 0);
-	civ3::ai_patrol() = pref(::source_literals::str_no_ai_patrol.ptr(), 1) == 0;
-	civ3::flavors::read_prefs();
+	yumbo() = pref(rules_state, ::source_literals::str_yumbo.ptr(), 0) == 0x38b;
+	const int32_t no_force_feedback = pref(rules_state, ::source_literals::str_no_force_feedback.ptr(), 0);
+	rules_state.game.ai_patrol = pref(rules_state, ::source_literals::str_no_ai_patrol.ptr(), 1) == 0;
+	civ3::flavors::read_prefs(rules_state);
 	civ3::engine::debug_trace();
-	prefs::write_int(::civ3::source_literals::str_voice_quality.ptr(), static_cast<uint32_t>(pref(::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
+	prefs::write_int(rules_state, ::civ3::source_literals::str_voice_quality.ptr(), static_cast<uint32_t>(pref(rules_state, ::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
 	Size size{1024, 768};
 	if (keep_res) {
 		if (mode) {
@@ -330,8 +330,8 @@ int32_t civ3::win_main() {
 			rect->right = size.width;
 			rect->bottom = size.height;
 			unit_art::set_up(&the_unit_art(), rect);
-			civ3::game::save_version_reset();
-			civ3::the_scenario().run(size.width, size.height, quick_start);
+			civ3::game::save_version_reset(rules_state);
+			rules_state.scenario.run(rules_state, size.width, size.height, quick_start);
 			engine::feedback_shutdown();
 			civ3::engine::sound_shutdown();
 			civ3::engine::engine_shutdown();

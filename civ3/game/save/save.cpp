@@ -277,10 +277,10 @@ namespace {
 
 // The objects of a list by id (id_list.h) asked for their records' bytes,
 // by its slots in turn as far as its last, which each call can change.
-uint32_t list_records(civ3::IdList* l) {
+uint32_t list_records(civ3::GameState& rules_state, civ3::IdList* l) {
 	uint32_t n = 0;
 	for (int32_t id = 0; id <= l->last; ++id)
-		if (::civ3::DataIO* object = static_cast<::civ3::DataIO*>(l->object(id))) n += object->record_size();
+		if (::civ3::DataIO* object = static_cast<::civ3::DataIO*>(l->object(id))) n += object->record_size(rules_state);
 	return n;
 }
 
@@ -292,28 +292,28 @@ constexpr uint32_t slack = 0x100;
 
 } // namespace
 
-uint32_t civ3::save::save_size() {
+uint32_t civ3::save::save_size(civ3::GameState& rules_state) {
 	uint32_t n = header_size;
-	n += the_scenario().record_size();
-	n += the_game().record_size();
+	n += rules_state.scenario.record_size(rules_state);
+	n += rules_state.game.record_size(rules_state);
 	n += record_size(civ3::game::the_interface().console_record());
-	for (uint32_t i = 0; i < Player::count; ++i) n += player(i)->record_size();
-	n += static_cast<WorldRecord*>(&the_map())->record_size();
-	n += list_records(&the_unit_list());
-	n += list_records(&the_city_list());
-	n += list_records(&civ3::the_colony_list());
+	for (uint32_t i = 0; i < Player::count; ++i) n += player(rules_state, i)->record_size(rules_state);
+	n += static_cast<WorldRecord*>(&rules_state.scenario.map)->record_size(rules_state);
+	n += list_records(rules_state, &rules_state.unit_list);
+	n += list_records(rules_state, &rules_state.city_list);
+	n += list_records(rules_state, &rules_state.colony_list);
 	n += slack;
-	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(&civ3::the_palaces()[i]);
-	n += static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().record_size()));
-	n += record_size(&the_tutorial());
+	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(&rules_state.palaces[i]);
+	n += static_cast<uint32_t>(static_cast<int32_t>(rules_state.history.record_size(rules_state)));
+	n += record_size(&rules_state.tutorial);
 	n += record_size(civ3::game::the_interface().foreign_advisor_record());
-	n += static_cast<uint32_t>(static_cast<int32_t>(civ3::the_replay().record_size()));
-	n += static_cast<::civ3::DataIO*>(&civ3::the_mp_object().queue)->record_size();
+	n += static_cast<uint32_t>(static_cast<int32_t>(rules_state.replay.record_size(rules_state)));
+	n += static_cast<::civ3::DataIO*>(&civ3::the_mp_object().queue)->record_size(rules_state);
 	n += record_size(&the_mp_object());
-	n += list_records(&civ3::the_airbase_list());
-	n += list_records(&the_victory_location_list());
-	n += list_records(&civ3::the_radar_tower_list());
-	n += list_records(&civ3::the_outpost_list());
+	n += list_records(rules_state, &rules_state.airbase_list);
+	n += list_records(rules_state, &rules_state.victory_location_list);
+	n += list_records(rules_state, &rules_state.radar_tower_list);
+	n += list_records(rules_state, &rules_state.outpost_list);
 	return n;
 }
 
@@ -333,25 +333,25 @@ namespace {
 
 } // namespace
 
-uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* guid) {
+uint32_t civ3::save::save_game(civ3::GameState& rules_state, const char* path, bool compress, const uint8_t* guid) {
 	const platform::input::SystemCursor old_cursor = wait_cursor();
 	civ3::FixedString<0x104> name_storage{};
 	char* const name = name_storage.ptr();
 	std::string with_extension = text(path);
 	if (with_extension.find('.') == std::string::npos)
-		with_extension += "." + text(::civ3::image_strings::save_extension());
+		with_extension += "." + text(rules_state.save_extension);
 	put(name, with_extension);
 	ZeroFilled<MappedFile> mapped_storage;
 	MappedFile* mapped = mapped_storage.get();
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
-	Game* game = &the_game();
+	Game* game = &rules_state.game;
 	const uint32_t now = platform::timer::milliseconds(), last = game->ticks_at_save;
 	game->play_time += now > last ? now - last : now - last - 1;
 	game->ticks_at_save = platform::timer::milliseconds();
-	save_major() = SaveHeader::current_major;
-	save_minor() = SaveHeader::current_minor;
-	const uint32_t size = save_size();
+	rules_state.save_major = SaveHeader::current_major;
+	rules_state.save_minor = SaveHeader::current_minor;
+	const uint32_t size = save_size(rules_state);
 	uint32_t written = 0;
 	if (uint8_t* const view = mapped->create(name, size, MappedFile::sequential)) {
 		SaveHeader* header(reinterpret_cast<SaveHeader*>(view));
@@ -366,7 +366,7 @@ uint32_t civ3::save::save_game(const char* path, bool compress, const uint8_t* g
 			platform::process::make_guid(generated);
 			std::memmove(civ3::raw_bytes(&header->guid), generated, sizeof generated);
 		}
-		const uint32_t records = serialize_game_data(view + static_cast<int32_t>(header_size), true);
+		const uint32_t records = serialize_game_data(rules_state, view + static_cast<int32_t>(header_size), true);
 		written = records ? header_size + records : 0;
 		mapped->close();
 		if (compress) {
@@ -388,21 +388,21 @@ constexpr uint32_t fade_ms = 2000;
 
 // The header from the view: the format and the GUID into their globals, and
 // where the records start; or why the game refuses it.
-Load read_header(uint8_t* view, uint8_t*& records) {
+Load read_header(civ3::GameState& rules_state, uint8_t* view, uint8_t*& records) {
 	using civ3::save_major, civ3::save_minor;
 	if (!matches_magic(civ3::raw_bytes(view))) return bad_magic;
 	uint8_t* at = view + static_cast<int32_t>(magic_bytes);
 	const int32_t major = civ3::load<int32_t>(civ3::raw_bytes(at));
 	at += 4;
 	if (major < SaveHeader::oldest_major) return refused;
-	save_major() = major;
+	rules_state.save_major = major;
 	int32_t minor = 0;
 	if (major >= SaveHeader::first_major_with_minor) {
 		minor = civ3::load<int32_t>(civ3::raw_bytes(at));
 		at += 4;
 		if (minor == 1) return refused;
 	}
-	save_minor() = minor;
+	rules_state.save_minor = minor;
 	uint8_t guid_storage[guid_size]{};
 	uint8_t* const guid = guid_storage;
 	if (minor >= SaveHeader::first_minor_with_guid) {
@@ -411,14 +411,14 @@ Load read_header(uint8_t* view, uint8_t*& records) {
 	} else {
 		platform::process::make_guid(guid_storage);
 	}
-	std::memmove(civ3::raw_bytes(&civ3::save_guid()), civ3::raw_bytes(guid), guid_size);
+	std::memmove(civ3::raw_bytes(&rules_state.save_guid), civ3::raw_bytes(guid), guid_size);
 	records = at;
 	return loaded;
 }
 
 } // namespace
 
-int32_t civ3::save::load_game(const char* path) {
+int32_t civ3::save::load_game(civ3::GameState& rules_state, const char* path) {
 	ZeroFilled<MappedFile> mapped_storage;
 	MappedFile* mapped = mapped_storage.get();
 	const platform::input::SystemCursor old_cursor = wait_cursor();
@@ -428,21 +428,21 @@ int32_t civ3::save::load_game(const char* path) {
 	uint8_t* const view = mapped->open(file, MappedFile::sequential);
 	Load r = cannot_open;
 	if (view) {
-		if (civ3::menu_music().wave_is_playing())
-			civ3::menu_music().fade_out(fade_ms);
-		civ3::game::map_music_stop();
+		if (rules_state.menu_music.wave_is_playing())
+			rules_state.menu_music.fade_out(fade_ms);
+		civ3::game::map_music_stop(rules_state);
 		uint8_t* records = nullptr;
-		r = read_header(view, records);
+		r = read_header(rules_state, view, records);
 		if (r == loaded) {
 			civ3::game::Interface& ui = civ3::game::the_interface();
 			ui.select_unit(nullptr, 0u);
 			ui.set_turn_waiting(false);
 			civ3::game::the_interface().set_loading(true);
 			ui.progress(1, nullptr);
-			if (!serialize_game_data(records, false)) {
+			if (!serialize_game_data(rules_state, records, false)) {
 				r = bad_records;
 			} else {
-				the_game().ticks_at_save = platform::timer::milliseconds();
+				rules_state.game.ticks_at_save = platform::timer::milliseconds();
 				ui.redraw_map();
 				if (Unit* unit = ui.selected_unit())
 					ui.center_on(unit->x, unit->y, 1, false);
@@ -450,7 +450,7 @@ int32_t civ3::save::load_game(const char* path) {
 					ui.scroll_back();
 				engine::units_set_animations();
 				const int32_t id = ui.screen_player();
-				game::initialize_map_music(static_cast<uint32_t>(id), static_cast<uint32_t>(player(static_cast<uint32_t>(id))->era), 0);
+				game::initialize_map_music(rules_state, static_cast<uint32_t>(id), static_cast<uint32_t>(player(rules_state, static_cast<uint32_t>(id))->era), 0);
 			}
 		}
 		mapped->close();
@@ -506,19 +506,19 @@ constexpr uint32_t none = 0xffffffff;
 
 } // namespace
 
-void civ3::save::save_game_dialog() {
-	if (!civ3::game::the_interface().turn_waiting() && !the_game().is_pbem) return;
+void civ3::save::save_game_dialog(civ3::GameState& rules_state) {
+	if (!civ3::game::the_interface().turn_waiting() && !rules_state.game.is_pbem) return;
 
 	civ3::FixedString<path_size> chosen_storage{};
 	char* const chosen = chosen_storage.ptr();
 	civ3::FixedString<path_size> latest_storage{};
 	char* const latest = latest_storage.ptr();
-	if (save_file_dialog(chosen, path_size) != 0) return;
+	if (save_file_dialog(rules_state, chosen, path_size) != 0) return;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const std::string name = text(chosen);
 	put(latest, name.substr(0, name.find('.')));
-	prefs::write_string(::civ3::source_literals::str_latest_save.ptr(), latest);
-	if (save_game(chosen, true, nullptr)) return;
+	prefs::write_string(rules_state, ::civ3::source_literals::str_latest_save.ptr(), latest);
+	if (save_game(rules_state, chosen, true, nullptr)) return;
 	civ3::engine::text_param_string(0, chosen, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? civ3::game::Popup::not_now : 0u;
 	popup.text(::source_literals::str_savefailed.ptr(), -1, nullptr, flags);
@@ -536,43 +536,43 @@ constexpr int32_t default_autosaves = 5;
 
 // saves\auto\Conquests <label> into the temporary string, for a date to
 // follow.
-void autosave_prefix() {
-	const char* const label = civ3::text_labels()[civ3::labels::autosave / sizeof(uint32_t)];
+void autosave_prefix(civ3::GameState& rules_state) {
+	const char* const label = rules_state.text_labels[civ3::labels::autosave / sizeof(uint32_t)];
 	char* const checked = civ3::the_text_buffer().check_ptr(label);
 	put(civ3::temp_str().ptr(), text(::civ3::image_strings::autosave_folder()) + text(::civ3::image_strings::autosave_prefix()) +
 	                              text(checked) + text(::civ3::source_literals::str_space.ptr()));
 }
 
 // The extension after the date that the temporary string holds.
-void add_extension() {
-	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + text(::civ3::source_literals::str_dot.ptr()) + text(::civ3::image_strings::save_extension()));
+void add_extension(civ3::GameState& rules_state) {
+	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + text(::civ3::source_literals::str_dot.ptr()) + text(rules_state.save_extension));
 }
 
-bool autosaving() { return civ3::the_game().preferences & civ3::Game::autosaves; }
+bool autosaving(civ3::GameState& rules_state) { return rules_state.game.preferences & civ3::Game::autosaves; }
 
 } // namespace
 
-void civ3::save::autosave() {
-	if (!autosaving()) return;
-	const int32_t kept = prefs::read_int(::source_literals::str_max_autosaves.ptr(), default_autosaves, 0);
+void civ3::save::autosave(civ3::GameState& rules_state) {
+	if (!autosaving(rules_state)) return;
+	const int32_t kept = prefs::read_int(rules_state, ::source_literals::str_max_autosaves.ptr(), default_autosaves, 0);
 	// The turn whose autosave goes, as the original's subtraction wraps.
-	const uint32_t turn = static_cast<uint32_t>(the_game().turn);
+	const uint32_t turn = static_cast<uint32_t>(rules_state.game.turn);
 	const int32_t oldest = static_cast<int32_t>(turn - static_cast<uint32_t>(kept));
 	if (oldest > 0) {
-		autosave_prefix();
-		Date date(oldest);
-		civ3::game::date_format(civ3::temp_str().ptr(), &date);
-		add_extension();
+		autosave_prefix(rules_state);
+		Date date(rules_state, oldest);
+		civ3::game::date_format(rules_state, civ3::temp_str().ptr(), &date);
+		add_extension(rules_state);
 		crt::remove(civ3::temp_str().ptr());
 	}
-	autosave_prefix();
-	civ3::game::date_format_current(civ3::temp_str().ptr());
-	add_extension();
-	save_game(civ3::temp_str().ptr(), false, nullptr);
+	autosave_prefix(rules_state);
+	civ3::game::date_format_current(rules_state, civ3::temp_str().ptr());
+	add_extension(rules_state);
+	save_game(rules_state, civ3::temp_str().ptr(), false, nullptr);
 }
 
-void civ3::save::remove_autosaves() {
-	if (!autosaving()) return;
+void civ3::save::remove_autosaves(civ3::GameState& rules_state) {
+	if (!autosaving(rules_state)) return;
 	const std::string folder = text(::civ3::image_strings::autosave_folder());
 	civ3::FixedString<0x104> pattern_storage{};
 	char* const pattern = pattern_storage.ptr();

@@ -86,7 +86,7 @@ void civ3::MpJoining::setup() {
 	// The pictures' surface, in the frame as the original's.
 	ZeroFilled<Surface> surface_storage;
 	Surface* surface = surface_storage.get();
-	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
+	char* const boxes = civ3::the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	surface->Surface::read_pcx(boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		self->cancel_sprites[k].copy_surface(surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
@@ -94,7 +94,7 @@ void civ3::MpJoining::setup() {
 	Sprite* image = &self->cancel_sprites[0];
 	const int32_t w = image->width, h = image->height;
 	Button* button = &self->cancel_button;
-	char* const text = civ3::labels::get(labels::cancel);
+	char* const text = civ3::labels::get(civ3::game_state, labels::cancel);
 	button->create_button(static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
@@ -138,13 +138,13 @@ void civ3::MpJoining::paint() {
 	Clip* rect = jgl_surface ? jgl_surface->bounds_rect() : nullptr;
 	surface->Surface::draw_sprite_frame(rect, &the_popup_frame());
 	line[0] = 0;
-	line.assign(cstr::view((civ3::labels::get(labels::connecting_to_game))));
+	line.assign(cstr::view((civ3::labels::get(civ3::game_state, labels::connecting_to_game))));
 	surface->Surface::draw_wrapped_at(line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), MpJoining::timeout - self->seconds);
 	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
-	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
+	ui::append(civ3::temp_str(), civ3::labels::get(civ3::game_state, labels::seconds));
 	const int32_t y = static_cast<int32_t>(surface->Surface::baseline_height()) * 2 + 0xe;
 	surface->Surface::draw_wrapped_at(temp, 0xa, y, 0x17c);
 }

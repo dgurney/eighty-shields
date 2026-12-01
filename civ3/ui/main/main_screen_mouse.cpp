@@ -75,7 +75,7 @@ uint32_t tile_index(int32_t x, int32_t y) {
 	return (static_cast<uint32_t>((the_map().width >> 1) * y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 }
 Tile* tile_at_index(int32_t x, int32_t y) {
-	return the_map().tile(static_cast<int32_t>(tile_index(x, y)));
+	return the_map().tile(civ3::game_state, static_cast<int32_t>(tile_index(x, y)));
 }
 
 // A packed tile of a timer's context, and back: y half rows and x's half.
@@ -106,7 +106,7 @@ void select_tile(MainScreen* self, int32_t x, int32_t y) {
 	if (!top || top->owner != self->screen_player) return;
 	if (Unit* current{self->current_unit_holder.current_unit}; current && current->x == x && current->y == y) return;
 	Unit* unit = self->unit_at(x, y, nullptr);
-	if (unit) unit->select();
+	if (unit) unit->select(civ3::game_state);
 }
 
 void clear_drag(MainScreen* self) {
@@ -171,7 +171,7 @@ void civ3::MainScreen::on_left_released(int32_t sx, int32_t sy) {
 	if (static_cast<uint32_t>(self->tile_from_point(sx, sy, &tx, &ty))) return;
 	if (!self->current_unit_holder.current_unit) return;
 	civ3::the_animator().keep_cursor = 1;
-	if (static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(ui::can_redraw))
+	if (static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(civ3::game_state, ui::can_redraw))
 		civ3::the_animator().map_redraw = 1;
 	self->perform_action(m, tx, ty);
 }
@@ -276,7 +276,7 @@ void civ3::MainScreen::left_up(int32_t sx, int32_t sy) {
 	self->clicked_box_part = static_cast<int32_t>(
 		static_cast<uint32_t>(self->city_box_at(sx, sy, &self->clicked_city)));
 	const int32_t x = tx, y = ty;
-	if (self->clicked_box_part == ui::no_box) self->clicked_city = civ3::map::city_at(x, y);
+	if (self->clicked_box_part == ui::no_box) self->clicked_city = civ3::map::city_at(civ3::game_state, x, y);
 	self->clicked_unit = self->unit_at(x, y, nullptr);
 	if (!self->clicked_city && self->clicked_box_part == ui::no_box) {
 		ui::select_tile(self, x, y);
@@ -394,7 +394,7 @@ void civ3::MainScreen::double_click(int32_t sx, int32_t sy) {
 				if (ui::reveals_all()) {
 					open = true;
 				} else {
-					Player* p = player(screen);
+					Player* p = player(civ3::game_state, screen);
 					open = static_cast<uint8_t>(civ3::ui::player_has_explored_tile(p, static_cast<uint32_t>(int32_t{city->x}), int32_t{city->y})) ||
 					       ui::reveals_all();
 				}
@@ -410,7 +410,7 @@ void civ3::MainScreen::double_click(int32_t sx, int32_t sy) {
 			const uint32_t b = (ui::tile_at_index(x, y))->visible[1];
 			const uint32_t d = (ui::tile_at_index(x, y))->visible[2];
 			const uint32_t recon = (ui::tile_at_index(x, y))->visible_by_recon;
-			const uint32_t id = static_cast<uint32_t>(player(screen)->id);
+			const uint32_t id = static_cast<uint32_t>(player(civ3::game_state, screen)->id);
 			if (((recon | d) | b | a) & 1u << (id & 31) || ui::reveals_all())
 				self->other_unit(static_cast<civ3::Unit*>(self->clicked_unit), 0);
 		}
@@ -423,7 +423,7 @@ void civ3::MainScreen::double_click(int32_t sx, int32_t sy) {
 namespace civ3::ui {
 
 uint32_t player_has_explored_tile(Player* self, uint32_t x, int32_t y) {
-	Tile* tile = the_map().tile(static_cast<int32_t>(tile_index(int32_t(x & 0xffff), y)));
+	Tile* tile = the_map().tile(civ3::game_state, static_cast<int32_t>(tile_index(int32_t(x & 0xffff), y)));
 	return (1u << (static_cast<uint32_t>(self->id) & 31) & tile->explored) != 0;
 }
 

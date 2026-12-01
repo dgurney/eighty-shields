@@ -47,7 +47,7 @@ bool of_family(int32_t type, int32_t family) {
 // a spy, or the debug bit; `debug` is how this caller tests the bit.
 bool see_units(int32_t other, bool (*debug)()) {
 	if (debug()) return true;
-	Player* you = player(civ3::screen_player());
+	Player* you = player(civ3::game_state, civ3::screen_player());
 	return (you->contact[other] & Player::military_map) || you->spy[other];
 }
 bool debug_inline() { return debug_bit(8); }
@@ -77,7 +77,7 @@ namespace {
 // or the debug bit, as the original tests them inline.
 bool sees(int32_t other) {
 	if (debug_bit(8)) return true;
-	return (player(civ3::screen_player())->contact[other] & Player::military_map) != 0;
+	return (player(civ3::game_state, civ3::screen_player())->contact[other] & Player::military_map) != 0;
 }
 
 // A list's bar: shown with the rows past its page's six where `more`, else
@@ -132,7 +132,7 @@ void MilitaryAdvisor::arrange() {
 	const auto family = [&](int32_t t) { return records[t].base_type; };
 	const auto kin = [&](int32_t k, int32_t t) { return k == t || family(k) == t; };
 	const auto has_units = [&](int32_t p, int32_t k) {
-		return player(p)->unit_type_counts[k];
+		return player(civ3::game_state, p)->unit_type_counts[k];
 	};
 	// The player's types of no family that are not leaders: each that it has
 	// units of, or a city building, of its kin.
@@ -185,14 +185,14 @@ void MilitaryAdvisor::arrange() {
 				bool own_race = false;
 				for (int32_t id = 0; id <= units->last && !own_race; ++id) {
 					Unit* at = static_cast<Unit*>(units->object(id));
-					own_race = at && at->owner == q && at->race == player(q)->race;
+					own_race = at && at->owner == q && at->race == player(civ3::game_state, q)->race;
 				}
 				if (!own_race) continue;
 				for (int32_t id = 0; id <= units->last; ++id) {
 					Unit* at = static_cast<Unit*>(units->object(id));
 					if (!at || at->owner != q || at->type != k) continue;
 					if (q != civ3::screen_player() && !ui::sees(q) &&
-					    !player(civ3::screen_player())->spy[ui::shown_player(self)])
+					    !player(civ3::game_state, civ3::screen_player())->spy[ui::shown_player(self)])
 						continue;
 					found = true;
 					break;
@@ -231,7 +231,7 @@ void MilitaryAdvisor::list_by_type(int32_t p) {
 			bool any = false;
 			for (int32_t j = 0; !any && j < type_count(); ++j) {
 				if (j != t && types()[j].base_type != t) continue;
-				if (player(p)->unit_type_counts[j] <= 0) continue;
+				if (player(civ3::game_state, p)->unit_type_counts[j] <= 0) continue;
 				for (int32_t id = 0; !any && id <= units->last; ++id) {
 					Unit* u = static_cast<Unit*>(civ3::id_list::object(&the_unit_list(), id));
 					if (u && u->owner == p && !self->unit_captured(p, u)) any = true;
@@ -255,7 +255,7 @@ void MilitaryAdvisor::list_by_type(int32_t p) {
 				Unit* u = static_cast<Unit*>(units->object(id));
 				if (!u || u->owner != p || !of_family(u->type, t)) continue;
 				if (p == ui::shown_player(self) && ui::shown_player(self) != civ3::screen_player() && !see_units(ui::shown_player(self), debug_called)) continue;
-				if (u->race != player(p)->race) continue;
+				if (u->race != player(civ3::game_state, p)->race) continue;
 				UnitRow* row = unit_rows_at(rows, static_cast<uint32_t>(i));
 				// Ten more of its units' places, made 0, where it lists all
 				// but one of them.
@@ -311,7 +311,7 @@ void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
 	UiRect* rest = p == civ3::screen_player() ? &screen->our_unit_rows[static_cast<int32_t>(k)] : &screen->shown_unit_rows[static_cast<int32_t>(k)];
 	get_font(9);
 	style_gold(surface);
-	const uint32_t icon_index = static_cast<uint32_t>(civ3::units::icon_index(type, civ3::screen_player(), 0));
+	const uint32_t icon_index = static_cast<uint32_t>(civ3::units::icon_index(civ3::game_state, type, civ3::screen_player(), 0));
 	int32_t count = 0, over = 0, x = 0;
 	for (int32_t j = 0; j < static_cast<int32_t>(row->count); ++j) {
 		if (row->units.size() <= static_cast<uint32_t>(j)) civ3::game::vector_out_of_range(&row->units);
@@ -319,7 +319,7 @@ void MilitaryAdvisor::draw_type_row(int32_t i, int32_t row_on_page, int32_t p) {
 		Unit* u = static_cast<Unit*>(units->object(row->units[static_cast<uint32_t>(j)]));
 		if (!u || u->owner != p || !of_family(u->type, type)) continue;
 		if (p == ui::shown_player(self) && ui::shown_player(self) != civ3::screen_player() && !see_units(ui::shown_player(self), debug_called)) continue;
-		if (u->race != player(p)->race) continue;
+		if (u->race != player(civ3::game_state, p)->race) continue;
 		Sprite* icon = &the_unit_icons()[static_cast<int32_t>(icon_index)];
 		if (count < scroll || x + 0x20 > rest->right - rest->left) {
 			more = true;
@@ -375,12 +375,12 @@ void MilitaryAdvisor::draw() {
 		text_add(self->labels()[11].ptr());
 		the_advisor_words().say_snippet(2, civ3::temp_str().ptr());
 	};
-	const auto sees = [&](int32_t owner) { return owner == civ3::screen_player() || debug_bit(8) || (player(civ3::screen_player())->contact[owner] & Player::military_map); };
+	const auto sees = [&](int32_t owner) { return owner == civ3::screen_player() || debug_bit(8) || (player(civ3::game_state, civ3::screen_player())->contact[owner] & Player::military_map); };
 	const auto map = [&](bool redraw, int32_t x, int32_t y) { draw_map(redraw, x, y); };
 	Unit* unit = self->hovered_unit;
 	City* city = self->hovered_city;
 	const auto fire = [&](auto& last, auto now) {
-		if (last != now) civ3::game::play_sound_effect(0xf);
+		if (last != now) civ3::game::play_sound_effect(civ3::game_state, 0xf);
 		last = now;
 	};
 	const auto refused = [&] {
@@ -419,7 +419,7 @@ void MilitaryAdvisor::draw() {
 	const int32_t shown = ui::shown_player(self);
 	if (self->shown_cities) {
 		if (shown > 0) {
-			if (shown == civ3::screen_player() || debug_bit(8) || (player(civ3::screen_player())->contact[shown] & Player::military_map)) {
+			if (shown == civ3::screen_player() || debug_bit(8) || (player(civ3::game_state, civ3::screen_player())->contact[shown] & Player::military_map)) {
 				draw_cities(ui::shown_player(self));
 			} else {
 				get_font(0x14);

@@ -99,7 +99,7 @@ Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.curren
 Tile* tile_of(Unit* u) {
 	Map* map = &the_map();
 	const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xffff) >> 1)) & 0xffff;
-	return map->tile(static_cast<int32_t>(index));
+	return map->tile(civ3::game_state, static_cast<int32_t>(index));
 }
 
 } // namespace
@@ -218,9 +218,9 @@ if (vk == 0x1b) {
 	case 0x79: the_spaceship_screen().update(false); break;
 	case 0x7a: the_demographics().show(); break;
 	}
-	const auto strategy = [&](uint32_t bit) { return (civ3::scenario::unit_type(net::current_unit()->type)->ai_strategies >> bit) & 1; };
-	const auto unit_class = [&] { return civ3::scenario::unit_type(net::current_unit()->type)->unit_class; };
-	const auto capital = [&] { return find_city(&the_city_list(), civ3::player(civ3::screen_player())->capital); };
+	const auto strategy = [&](uint32_t bit) { return (civ3::scenario::unit_type(civ3::game_state, net::current_unit()->type)->ai_strategies >> bit) & 1; };
+	const auto unit_class = [&] { return civ3::scenario::unit_type(civ3::game_state, net::current_unit()->type)->unit_class; };
+	const auto capital = [&] { return find_city(&the_city_list(), civ3::player(civ3::game_state, civ3::screen_player())->capital); };
 	const auto civilopedia = [&] {
 		Civilopedia* pedia = &the_civilopedia();
 		pedia->show_entry(pedia->linked_entry(0, 0xd), uint8_t{1});
@@ -252,13 +252,13 @@ if (vk == 0x1b) {
 			break;
 		}
 		if (!net::current_unit()) break;
-		const uint32_t strategies = civ3::scenario::unit_type(net::current_unit()->type)->ai_strategies;
+		const uint32_t strategies = civ3::scenario::unit_type(civ3::game_state, net::current_unit()->type)->ai_strategies;
 		if ((strategies >> net::founder_strategy) & 1) {
 			if (net::tile_of(net::current_unit())->has_city()) {
 				send_command(0x20001000);
 			} else if (net::may_act(self) && !self->paused && self->steps_since_reset > 3 &&
 			           !self->MpObject::holds_unit(net::current_unit()) &&
-			           net::current_unit()->can_perform_command(0x20000002u)) {
+			           net::current_unit()->can_perform_command(civ3::game_state, 0x20000002u)) {
 				Unit* u = net::current_unit();
 				const uint32_t now = platform::timer::milliseconds();
 				the_mp_object().MpObject::queue_animation(u, net::build_city_animation, -1, uint8_t{0}, 0, -1, -1, uint8_t{0}, now, -1);
@@ -267,7 +267,7 @@ if (vk == 0x1b) {
 			send_command(net::tile_of(net::current_unit())->has_city() ? 0x20001000 : 0x20000001);
 		} else if ((strategies >> net::worker_strategy) & 1) {
 			send_command(0x10000040);
-		} else if (civ3::scenario::unit_type(net::current_unit()->type)->unit_class == net::air_class) {
+		} else if (civ3::scenario::unit_type(civ3::game_state, net::current_unit()->type)->unit_class == net::air_class) {
 			issue(character == 'b' ? 0x30000001 : 0x40001000);
 		} else {
 			issue(character == 'b' ? 0x10000010 : 0x40000002);
@@ -351,7 +351,7 @@ if (vk == 0x1b) {
 		break;
 	case 'U':
 		if (net::current_unit())
-			net::player_upgrade_all_units(civ3::player(civ3::screen_player()), net::current_unit()->type);
+			net::player_upgrade_all_units(civ3::player(civ3::game_state, civ3::screen_player()), net::current_unit()->type);
 		break;
 	case 'W':
 		if (net::current_unit() && strategy(net::settler_strategy)) send_command(0x40000100);
@@ -405,11 +405,11 @@ if (vk == 0x1b) {
 	case 'k': case 'l': {
 		Unit* u = net::current_unit();
 		if (!u) break;
-		int32_t capacity = civ3::scenario::unit_type(u->type)->capacity;
-		if (u->has_ability(net::extra_capacity_ability) &&
-		    civ3::player(u->owner)->count_wonders_with_small_flag(4u, nullptr) > 0)
-			capacity = static_cast<int32_t>(static_cast<uint32_t>(civ3::scenario::unit_type(u->type)->capacity) + 1);
-		if (capacity < 1 || net::current_unit()->has_ability(net::extra_capacity_ability))
+		int32_t capacity = civ3::scenario::unit_type(civ3::game_state, u->type)->capacity;
+		if (u->has_ability(civ3::game_state, net::extra_capacity_ability) &&
+		    civ3::player(civ3::game_state, u->owner)->count_wonders_with_small_flag(civ3::game_state, 4u, nullptr) > 0)
+			capacity = static_cast<int32_t>(static_cast<uint32_t>(civ3::scenario::unit_type(civ3::game_state, u->type)->capacity) + 1);
+		if (capacity < 1 || net::current_unit()->has_ability(civ3::game_state, net::extra_capacity_ability))
 			issue(0x10000001, net::current_unit());
 		else
 			send_command(0x10000002);
@@ -449,7 +449,7 @@ if (vk == 0x1b) {
 			issue(0x30000002);
 			break;
 		}
-		send_command(static_cast<uint8_t>(net::tile_of(net::current_unit())->has_road(0))
+		send_command(static_cast<uint8_t>(net::tile_of(net::current_unit())->has_road(civ3::game_state, 0))
 		                 ? 0x20000008
 		                 : 0x20000004);
 		break;
@@ -507,7 +507,7 @@ void civ3::MpObject::chat() {
 			int32_t place = 1;
 			bool listed = false;
 			for (uint32_t k = 1; k <= mp_player::machines; ++k) {
-				if (!(in_game & (1u << (static_cast<uint32_t>(civ3::player(k)->id) & 31)))) continue;
+				if (!(in_game & (1u << (static_cast<uint32_t>(civ3::player(civ3::game_state, k)->id) & 31)))) continue;
 				if (static_cast<int32_t>(k) == slot) {
 					listed = true;
 					break;
@@ -544,7 +544,7 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 		for (int32_t id = 0; id <= the_unit_list().last; ++id) {
 			Unit* u = find_unit(&the_unit_list(), id);
 			if (u && u->owner == self->id && u->type == type &&
-			    u->can_perform_command(upgrade_command))
+			    u->can_perform_command(civ3::game_state, upgrade_command))
 				fn(u);
 		}
 	};
@@ -552,7 +552,7 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 	uint32_t cost = 0;
 	each([&](Unit* u) {
 		++count;
-		cost += static_cast<uint32_t>(u->upgrade_cost());
+		cost += static_cast<uint32_t>(u->upgrade_cost(civ3::game_state));
 	});
 	char* const name = civ3::the_scenario().unit_types[type].name.ptr();
 	const auto not_now = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) ? Popup::not_now : 0u; };

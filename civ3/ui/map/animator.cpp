@@ -129,11 +129,11 @@ void civ3::Animator::update() {
 	bool x_wrap = false, y_wrap = false;
 	if (map->wrap_flags & Map::wraps_x) {
 		const int32_t cx = screen->scroll_x, width = map->width;
-		x_wrap = cx > static_cast<int32_t>(static_cast<uint32_t>((map->zoomed() ? 0x40 : 0x80) / 2) * static_cast<uint32_t>(width) - static_cast<uint32_t>(renderer->area_right) + static_cast<uint32_t>(renderer->area_left));
+		x_wrap = cx > static_cast<int32_t>(static_cast<uint32_t>((map->zoomed(civ3::game_state) ? 0x40 : 0x80) / 2) * static_cast<uint32_t>(width) - static_cast<uint32_t>(renderer->area_right) + static_cast<uint32_t>(renderer->area_left));
 	}
 	if (map->wrap_flags & Map::wraps_y) {
 		const int32_t cy = screen->scroll_y, height = map->height;
-		y_wrap = cy > static_cast<int32_t>(static_cast<uint32_t>((map->zoomed() ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(height) - static_cast<uint32_t>(renderer->area_bottom) + static_cast<uint32_t>(renderer->area_top));
+		y_wrap = cy > static_cast<int32_t>(static_cast<uint32_t>((map->zoomed(civ3::game_state) ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(height) - static_cast<uint32_t>(renderer->area_bottom) + static_cast<uint32_t>(renderer->area_top));
 	}
 	engine::WindowSurface* window = static_cast<engine::WindowSurface*>(screen->turn_window.jgl_surface);
 	const uint32_t state = window ? window->get_clear_colour() : 0xff;
@@ -163,8 +163,8 @@ void civ3::Animator::update() {
 		const int32_t cx = screen->scroll_x, cy = screen->scroll_y;
 		auto& views = self->views;
 		// A place a map's width (a tile's width by the zoom) or height back.
-		const auto back_x = [&] { return static_cast<int32_t>(static_cast<uint32_t>(cx) - static_cast<uint32_t>((map->zoomed() ? 0x40 : 0x80) / 2) * static_cast<uint32_t>(map->width)); };
-		const auto back_y = [&] { return static_cast<int32_t>(static_cast<uint32_t>(cy) - static_cast<uint32_t>((map->zoomed() ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(map->height)); };
+		const auto back_x = [&] { return static_cast<int32_t>(static_cast<uint32_t>(cx) - static_cast<uint32_t>((map->zoomed(civ3::game_state) ? 0x40 : 0x80) / 2) * static_cast<uint32_t>(map->width)); };
+		const auto back_y = [&] { return static_cast<int32_t>(static_cast<uint32_t>(cy) - static_cast<uint32_t>((map->zoomed(civ3::game_state) ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(map->height)); };
 		views[0] = cx;
 		views[1] = cy;
 		if (x_wrap) {
@@ -235,7 +235,7 @@ void civ3::Animator::update() {
 	for (uint32_t k = 0; k < count(); ++k) {
 		Animation* a = ui::element<Animation>(&self->animations, k);
 		if (!a->info || a->kind == 6) continue;
-		Tile* t = map::tile_at(a->tile_x, a->tile_y);
+		Tile* t = map::tile_at(civ3::game_state, a->tile_x, a->tile_y);
 		a->decode_frame(0, -1);
 		place(&place_x, &place_y, a->tile_x, a->tile_y, x_wrap, y_wrap);
 		at_x = place_x;
@@ -442,7 +442,7 @@ void civ3::Animator::draw_deaths(int32_t* changed, uint8_t x_wrap, uint8_t y_wra
 		if (!a->info || (a->kind == Animation::death) != (deaths != 0)) continue;
 		// Its tile by its x and y's words, as the original indexes it.
 		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map->width) >> 1) * static_cast<uint32_t>(a->tile_y) + (static_cast<uint16_t>(a->tile_x) >> 1)) & 0xffff;
-		Tile* tile = civ3::the_map().tile(static_cast<int32_t>(index));
+		Tile* tile = civ3::the_map().tile(civ3::game_state, static_cast<int32_t>(index));
 		a->decode_frame(0, -1);
 		place(&view_x, &view_y, a->tile_x, a->tile_y, x_wrap, y_wrap);
 		at_x = view_x;
@@ -543,7 +543,7 @@ void civ3::Animator::draw_units(int32_t* changed, uint8_t x_wrap, uint8_t y_wrap
 	IdList* units = &the_unit_list();
 	TileUnits* chains = &the_tile_units();
 	const auto has = [&](Unit* u, uint32_t ability) {
-		return static_cast<uint8_t>(u->has_ability(static_cast<int32_t>(ability))) != 0;
+		return static_cast<uint8_t>(u->has_ability(civ3::game_state, static_cast<int32_t>(ability))) != 0;
 	};
 	// An attack's animation (kinds 3 to 5) of a unit that is network_ready.
 	const auto attacking = [](Unit* u) {
@@ -562,7 +562,7 @@ void civ3::Animator::draw_units(int32_t* changed, uint8_t x_wrap, uint8_t y_wrap
 			const int32_t x = u->x, y = u->y;
 			int32_t id = -1;
 			if (civ3::the_map().in_bounds(x, y)) {
-				civ3::Tile* tile = civ3::map::tile_at(x, y);
+				civ3::Tile* tile = civ3::map::tile_at(civ3::game_state, x, y);
 				const uint32_t first = static_cast<uint32_t>(tile->get_unit());
 				id = civ3::the_tile_units().get(static_cast<int32_t>(first), &cursor);
 			}
@@ -639,8 +639,8 @@ void civ3::Animator::collect_units() {
 					bool shown = (game->debug_bits & ui::reveal_all) == ui::reveal_all;
 					if (!shown) {
 						const int32_t ty = wy == -1 ? under->y : wy, tx = wx == -1 ? under->x : wx;
-						shown = static_cast<uint8_t>(player(p)->sees_tile(tx, ty)) ||
-						        (player(p)->contact[under->owner] &
+						shown = static_cast<uint8_t>(player(civ3::game_state, p)->sees_tile(civ3::game_state, tx, ty)) ||
+						        (player(civ3::game_state, p)->contact[under->owner] &
 						         Player::military_map);
 					}
 					if (shown) {
@@ -672,17 +672,17 @@ void civ3::Animator::queue_animations(PointerVector* v) {
 	// effect's tile), then by place.
 	const auto seen = [&](int32_t x, int32_t y, bool two_by_index) {
 		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map->width) >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
-		const uint32_t bit = 1u << (player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->id & 0x1f);
-		const uint32_t v0 = civ3::the_map().tile(static_cast<int32_t>(index))->visible[0];
+		const uint32_t bit = 1u << (player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player))->id & 0x1f);
+		const uint32_t v0 = civ3::the_map().tile(civ3::game_state, static_cast<int32_t>(index))->visible[0];
 		uint32_t v1, v2, recon;
 		if (two_by_index) {
-			v1 = civ3::the_map().tile(static_cast<int32_t>(index))->visible[1];
-			v2 = civ3::map::tile_at(x, y)->visible[2];
-			recon = civ3::map::tile_at(x, y)->visible_by_recon;
+			v1 = civ3::the_map().tile(civ3::game_state, static_cast<int32_t>(index))->visible[1];
+			v2 = civ3::map::tile_at(civ3::game_state, x, y)->visible[2];
+			recon = civ3::map::tile_at(civ3::game_state, x, y)->visible_by_recon;
 		} else {
-			v1 = civ3::map::tile_at(x, y)->visible[1];
-			v2 = civ3::map::tile_at(x, y)->visible[2];
-			recon = civ3::map::tile_at(x, y)->visible_by_recon;
+			v1 = civ3::map::tile_at(civ3::game_state, x, y)->visible[1];
+			v2 = civ3::map::tile_at(civ3::game_state, x, y)->visible[2];
+			recon = civ3::map::tile_at(civ3::game_state, x, y)->visible_by_recon;
 		}
 		return ((recon | v2 | v1 | v0) & bit) != 0;
 	};
@@ -696,7 +696,7 @@ void civ3::Animator::queue_animations(PointerVector* v) {
 			const int32_t wx = civ3::the_map().wrap_x(x);
 			const int32_t wy = civ3::the_map().wrap_y(y);
 			if (wx < 0 || wx >= map->width || wy < 0 || wy >= map->height || ((wx ^ wy) & 1)) continue;
-			City* city = civ3::map::city_at(wx, wy);
+			City* city = civ3::map::city_at(civ3::game_state, wx, wy);
 			if (!city || !seen(wx, wy, false) || city->animation_id <= 0) continue;
 			v->append(&city->animation);
 		}
@@ -775,13 +775,13 @@ uint8_t unit_seen_by(Unit* u, int32_t player, int32_t x, int32_t y) {
 	Map* map = &the_map();
 	const auto tile = [&] {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
-		return map->tile(static_cast<int32_t>(index));
+		return map->tile(civ3::game_state, static_cast<int32_t>(index));
 	};
 	uint32_t seen = tile()->visible[0];
 	seen |= tile()->visible[1];
 	seen |= tile()->visible[2];
 	seen |= tile()->visible_by_recon;
-	Player* viewer = civ3::player(player);
+	Player* viewer = civ3::player(civ3::game_state, player);
 	const uint32_t id = static_cast<uint32_t>(viewer->id);
 	if (seen & (1u << (id & 31))) return 1;
 	const uint32_t contact = viewer->contact[u->owner];

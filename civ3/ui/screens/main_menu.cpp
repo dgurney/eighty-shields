@@ -97,7 +97,7 @@ void civ3::ui::main_menu_click(int32_t, int32_t) {
 		return;
 	}
 	screen->main_menu_line = item;
-	civ3::game::play_sound_effect(highlight_sound);
+	civ3::game::play_sound_effect(civ3::game_state, highlight_sound);
 	civ3::ui::main_menu_draw();
 }
 // The menu shown until an item is picked (main_menu_choice, which the
@@ -150,7 +150,7 @@ uint32_t civ3::ui::main_menu_pick(int32_t item) {
 		if (hit == -1) return none;
 	}
 	civ3::ui::main_menu_draw();
-	return civ3::game::play_sound_effect(pick_sound);
+	return civ3::game::play_sound_effect(civ3::game_state, pick_sound);
 }
 // The title drawn again with the menu: the title's background, the version
 // and its remark at the bottom left, the copyright's four lines, and each

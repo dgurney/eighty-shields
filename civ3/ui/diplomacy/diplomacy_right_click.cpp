@@ -46,7 +46,7 @@ void civ3::DiplomacyForm::right_click(int32_t x, int32_t y) {
 	Popup* popup = static_cast<Popup*>(civ3::ui::get_popup_form());
 	Civilopedia* pedia = &the_civilopedia();
 	const auto paint = [&] { static_cast<::civ3::Window*>(self)->paint(); };
-	const auto person = [&] { return (the_game().human_players & (1u << (player(self->other)->id & 31))) != 0; };
+	const auto person = [&] { return (the_game().human_players & (1u << (player(civ3::game_state, self->other)->id & 31))) != 0; };
 	const auto trading = [&] { return self->mode == 2 && self->trade_state == 1; };
 	// The rows that `pixels` are, in the screen's font.
 	const auto rows = [&](int32_t pixels) {
@@ -140,7 +140,7 @@ void civ3::DiplomacyForm::right_click(int32_t x, int32_t y) {
 		// The lump sum [guess: the gold's second item] cannot be more than
 		// the side's treasury.
 		if (offer->item[1] == 1) {
-			Player* payer = player(theirs ? self->other : civ3::the_main_screen().screen_player);
+			Player* payer = player(civ3::game_state, theirs ? self->other : civ3::the_main_screen().screen_player);
 			const int32_t treasury = payer->gold_rest + payer->gold_key;
 			if (entered() > treasury) {
 				const uint32_t flags = civ3::net::is_multiplayer() ? 0x4000 : 0;

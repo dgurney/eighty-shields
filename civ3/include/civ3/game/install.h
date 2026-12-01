@@ -7,6 +7,8 @@
 
 #include "civ3/by_value.h"
 
+namespace civ3 { struct GameState; }
+
 namespace civ3::install {
 
 // Whether the movies and the music are on a CD, which the original read from
@@ -18,7 +20,7 @@ bool min_install();
 // preferences' Language, the text labels with the popups' OK and Cancel, the
 // explosions' palette, and the interface's start-up (its fonts). true where
 // the labels cannot be read.
-bool startup_init();
+bool startup_init(GameState&);
 
 } // namespace civ3::install
 

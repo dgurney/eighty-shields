@@ -165,7 +165,7 @@ void civ3::Credits::load() {
 	ZeroFilled<Surface> surf_storage;
 	Surface* surf = surf_storage.get();
 	const auto resolve = [&](const char* name) {
-		return the_scenario().resolve(static_cast<const char*>(name), true);
+		return the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 	};
 	const auto read_pcx = [&](const char* name) {
 		char* const path = resolve(name);
@@ -475,7 +475,7 @@ void civ3::Credits::run_credits() {
 	};
 	set_up();
 	static_cast<civ3::Window*>(self)->Window::show();
-	civ3::game::play_sound_effect(whoosh);
+	civ3::game::play_sound_effect(civ3::game_state, whoosh);
 	self->done = 0;
 	load();
 	self->stage = 0;
@@ -500,7 +500,7 @@ void civ3::Credits::run_credits() {
 			platform::timer::wait_until(spins::Proven::credits_run_tick, self->ticked + tick_ms + 1);
 		}
 	}
-	civ3::game::play_sound_effect(whoosh);
+	civ3::game::play_sound_effect(civ3::game_state, whoosh);
 	static_cast<::civ3::Window*>(self)->close();
 	static_cast<civ3::Form*>(self)->Form::reset_form();
 	static_cast<civ3::Window*>(&civ3::the_main_screen())->Window::show();

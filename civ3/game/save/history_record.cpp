@@ -37,7 +37,7 @@ struct TurnHeader {
 constexpr uint32_t history_header = sizeof(Header), turn_header = sizeof(TurnHeader);
 static_assert(history_header == 0xc && turn_header == 0xc);
 
-bool point_game() { return (civ3::the_game().flags & point_games) != 0; }
+bool point_game(civ3::GameState& rules_state) { return (rules_state.game.flags & point_games) != 0; }
 
 // A turn's arrays' bytes, its count of dwords as the original shifts it.
 uint32_t array_bytes(HistoryTurn* t) { return static_cast<uint32_t>(t->count) << 2; }
@@ -79,7 +79,7 @@ void read_array(History* h, ArrayField array, const uint8_t* bytes, uint32_t& at
 
 } // namespace
 
-uint32_t civ3::History::write(void* a0) {
+uint32_t civ3::History::write(civ3::GameState& rules_state, void* a0) {
 	History* h = this;
 	uint8_t* record = static_cast<uint8_t*>(a0);
 	uint8_t* const bytes = civ3::raw_bytes(record);
@@ -90,7 +90,7 @@ uint32_t civ3::History::write(void* a0) {
 		civ3::store(bytes + at, TurnHeader{t->turn, t->year, t->count});
 		at += turn_header;
 		for (const ArrayField array : arrays) write_array(t, array, bytes, at);
-		if (point_game()) write_array(t, &HistoryTurn::victory_points, bytes, at);
+		if (point_game(rules_state)) write_array(t, &HistoryTurn::victory_points, bytes, at);
 		t = t->next;
 	}
 	return static_cast<int32_t>(at);
@@ -99,7 +99,7 @@ uint32_t civ3::History::write(void* a0) {
 // Each turn goes after the list's last, or starts the list where it has
 // none; where its allocation fails the last turn's next and the last are
 // cleared, and the reads of the turn crash.
-uint32_t civ3::History::read(void* a0) {
+uint32_t civ3::History::read(civ3::GameState& rules_state, void* a0) {
 	History* h = this;
 	const uint8_t* record = static_cast<const uint8_t*>(a0);
 	const uint8_t* const bytes = civ3::raw_bytes(record);
@@ -124,16 +124,16 @@ uint32_t civ3::History::read(void* a0) {
 		t->count = turn.count;
 		at += turn_header;
 		for (const ArrayField array : arrays) read_array(h, array, bytes, at);
-		if (point_game()) read_array(h, &HistoryTurn::victory_points, bytes, at);
+		if (point_game(rules_state)) read_array(h, &HistoryTurn::victory_points, bytes, at);
 	}
 	return static_cast<int32_t>(at);
 }
 
 // The turns of the list, whatever the count of turns says.
-uint32_t civ3::History::record_size() {
+uint32_t civ3::History::record_size(civ3::GameState& rules_state) {
 	History* h = this;
 	uint32_t n = history_header;
-	const bool points = h->first && point_game();
+	const bool points = h->first && point_game(rules_state);
 	for (HistoryTurn* t = h->first; t; t = t->next) {
 		const uint32_t count = static_cast<uint32_t>(t->count);
 		n += turn_header + (count << 4);

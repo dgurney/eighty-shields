@@ -4,6 +4,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/by_value.h"
 
+namespace civ3 { struct GameState; }
+
 namespace civ3::scenario {
 
 struct RulesHeader {
@@ -20,9 +22,9 @@ static_assert(offsetof(RulesHeader, file) == 3);
 void set_all_sections(uint32_t* mask);
 
 // The scripts' path (0x0054d380).
-void set_script_path();
+void set_script_path(GameState&);
 // The dates' calendar from the preferences (0x005dee10).
-void read_calendar();
+void read_calendar(GameState&);
 
 } // namespace civ3::scenario
 

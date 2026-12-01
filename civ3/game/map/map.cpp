@@ -140,8 +140,8 @@ namespace civ3::map {
 // (x, y), wrapped once, on a picture `width` by `height` of the game's map:
 // x by the map's width and y by its height less one, as the original
 // divides them. Answers 1 for a place off the map, which writes nothing.
-int32_t minimap_place(int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height) {
-	Map* map = &the_map();
+int32_t minimap_place(civ3::GameState& rules_state, int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height) {
+	Map* map = &rules_state.scenario.map;
 	const uint32_t wraps = map->wrap_flags;
 	x = civ3::map::wrap_coord(x, map->width, wraps & Map::wraps_x);
 	y = civ3::map::wrap_coord(y, map->height, wraps & Map::wraps_y);
@@ -161,8 +161,8 @@ int32_t minimap_place(int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int3
 // for a tile off the map, which it still writes. The original keeps the
 // first quotient in width's slot, which no caller reads; it reads the
 // results back from their pointers, as this does.
-int32_t minimap_tile(int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height, int32_t* rem_x, int32_t* rem_y) {
-	Map* map = &the_map();
+int32_t minimap_tile(civ3::GameState& rules_state, int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height, int32_t* rem_x, int32_t* rem_y) {
+	Map* map = &rules_state.scenario.map;
 	const int32_t across = map->width * px * height;
 	const int32_t down = (map->height - 1) * py * width;
 	const int32_t d = width * height * 2;
@@ -186,26 +186,26 @@ int32_t minimap_tile(int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int
 
 // The unit the tile units' list holds first at (x, y), its next in `next`
 // where that is not null; -1 off the map, which writes nothing.
-int32_t first_unit_at(int32_t x, int32_t y, int32_t* next) {
-	Map* map = &the_map();
+int32_t first_unit_at(civ3::GameState& rules_state, int32_t x, int32_t y, int32_t* next) {
+	Map* map = &rules_state.scenario.map;
 	if (!map->in_bounds(x, y)) return -1;
 	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	Tile* t = map->tile(static_cast<int32_t>(index));
+	Tile* t = map->tile(rules_state, static_cast<int32_t>(index));
 	const auto unit = static_cast<int32_t>(t->get_unit());
-	return the_tile_units().get(unit, next);
+	return rules_state.tile_units.get(unit, next);
 }
 
 // The original inlines tile_at, after checking the bounds, and the city
 // list's lookup.
-City* city_at(int32_t x, int32_t y) {
-	Map* map = &the_map();
+City* city_at(civ3::GameState& rules_state, int32_t x, int32_t y) {
+	Map* map = &rules_state.scenario.map;
 	if (!map->in_bounds(x, y)) return nullptr;
 	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	Tile* t = map->tile(static_cast<int32_t>(index));
+	Tile* t = map->tile(rules_state, static_cast<int32_t>(index));
 	const int16_t id = static_cast<int16_t>(t->get_city());
-	return find_city(&the_city_list(), id);
+	return find_city(&rules_state.city_list, id);
 }
 
 } // namespace civ3::map

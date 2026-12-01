@@ -31,6 +31,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 // The VER# record, the first of a BIQ file, which the loader reads into the
 // scenario as it is in the file from its length on.
 struct BiqVersion {
@@ -96,7 +98,7 @@ struct ScenarioBase : DataIO {
 
 	// The DataIO base: 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
 	const DataIO& io() const { return *this; }
-	ScenarioBase();
+	explicit ScenarioBase(GameState&);
 	// The BIQ data's destructor (0x004c9340), which the whole object's
 	// inlines: the BIQ data's reset, its temporary files removed, RULE's and
 	// GAME's ends and its DataIO's; its deleting destructor (0x004c94c0) is
@@ -108,17 +110,17 @@ struct ScenarioBase : DataIO {
 	// 0x32f (biq_size, the folder and the file) at `bytes`, the BIQ data after
 	// it (save_to_stream), then the record again, with biq_size the data's.
 	// The bytes of both, or 0 where the record cannot be written.
-	uint32_t write(void*) override;
+	uint32_t write(GameState&, void*) override;
 	// The "BIC " record's read (bytes): the record at `bytes`, then the BIQ
 	// data after it loaded (load_from_stream), with path_changed whether the
 	// folder differs from the one before, without case. The default rules'
 	// kind stays where the record was whole and the scenario had one, or where
 	// the load loaded the default rules again, and is 0 otherwise. The bytes
 	// of both.
-	uint32_t read(void*) override;
+	uint32_t read(GameState&, void*) override;
 	// The "BIC " record's size (0x0059a270): its block from biq_size to the
 	// file's name, with its header, and the BIQ data's bytes.
-	uint32_t record_size() override;
+	uint32_t record_size(GameState&) override;
 	uint8_t rules_kind;                // 0x001c, the default rules it has: 1 conquests.biq's, 2 civ3F.bix's, 0 others
 	uint8_t default_rules_kind;        // 0x001d, the rules_kind of the default rules the load sequence loaded last
 	uint8_t loaded;                    // 0x001e, the last load sequence's load succeeded
@@ -240,10 +242,10 @@ struct ScenarioBase : DataIO {
 	// The BIQ data emptied (0x005940f0): no folder, every section's array and
 	// count none, FLAV's object made anew, GAME and RULE reset, VER# 12.8
 	// without a description or title, no section loaded, and no default rules.
-	void set_up();
+	void set_up(GameState&);
 	// FLAV's object deleted and made anew (0x00595a70), or none where the
 	// allocation fails.
-	void renew_flavors();
+	void renew_flavors(GameState&);
 
 	void set_folder(const char* path);
 };
@@ -251,7 +253,7 @@ struct ScenarioBase : DataIO {
 // The global object: the BIQ data, then the battle and the map, which its
 // constructor builds after the base's.
 struct Scenario : ScenarioBase {
-	Scenario();
+	explicit Scenario(GameState&);
 	// Its destructor (0x004c9500), which only the game's own exit reaches
 	// (static_destroy, through atexit): the map's (its renderer, landmasses,
 	// DataIO and base) as a member's, then the BIQ data's; the deleting
@@ -301,7 +303,7 @@ struct Scenario : ScenarioBase {
 	void read_rules(CrtFile* file);
 	void write_world_sizes(CrtFile* file);
 	void read_terrains(CrtFile* file);
-	void read_worker_jobs(CrtFile* file);
+	void read_worker_jobs(GameState&, CrtFile* file);
 	void read_world_sizes(CrtFile* file);
 	// GAME: a count of 1 and the scenario's GAME object.
 	void write_game_setup(CrtFile* file);
@@ -316,31 +318,31 @@ struct Scenario : ScenarioBase {
 	// error box for each result but 0 and 1; the scenario's GAME name from the
 	// file's name for those. The loader's result, or 5 where a file of default
 	// rules has none.
-	int32_t load_sequence(const char* path, const uint32_t* mask);
+	int32_t load_sequence(GameState&, const char* path, const uint32_t* mask);
 	void read_units(CrtFile* file);
 	// The map's, from the game's map: WCHR's world settings and WMAP's map, a
 	// count of 1 each; TILE's tiles, as many as the map's tile_count; CONT's
 	// landmasses, as many as map::continent_count, each read again before each
 	// record.
-	void write_world_characteristics(CrtFile* file);
-	void write_world_map(CrtFile* file);
-	void write_tiles(CrtFile* file);
-	void write_continents(CrtFile* file);
+	void write_world_characteristics(GameState&, CrtFile* file);
+	void write_world_map(GameState&, CrtFile* file);
+	void write_tiles(GameState&, CrtFile* file);
+	void write_continents(GameState&, CrtFile* file);
 	// The loader (path, mask): the file at `path` read into the scenario, the
 	// sections that the mask has (and VER#) by their readers, each other one
 	// skipped by its records' lengths. 0, or 2 for a file shorter than its
 	// magic, 3 for one too large, 4 for a bad magic, 6 where it cannot be
 	// opened and 7 for a major version outside 2 to 12, which ends the reading.
-	int32_t load_file(const char* path, const uint32_t* mask);
+	int32_t load_file(GameState&, const char* path, const uint32_t* mask);
 	// The map's (civ3/game/biq/map_sections.cpp), into the game's map, which the
 	// records' readers read into: WCHR's world settings, WMAP's
 	// size and wrapping after the map's defaults, TILE's tiles after the map
 	// allocates them, CONT's landmasses one at a time through a local record.
 	// WCHR's and WMAP's read a count that nothing uses: their record is one.
-	void read_world_characteristics(CrtFile* file);
-	void read_world_map(CrtFile* file);
-	void read_tiles(CrtFile* file);
-	void read_continents(CrtFile* file);
+	void read_world_characteristics(GameState&, CrtFile* file);
+	void read_world_map(GameState&, CrtFile* file);
+	void read_tiles(GameState&, CrtFile* file);
+	void read_continents(GameState&, CrtFile* file);
 	// The Adler-32 of the file at `path` (paths::file_adler32), which the load
 	// sequence compares with conquests.mb's.
 	uint32_t file_adler32(const char* path);
@@ -350,55 +352,55 @@ struct Scenario : ScenarioBase {
 	// cleared where the scenario has no LEAD records or no human player. 0, or 6
 	// where the file cannot be opened. Only the mask's first three words are
 	// read.
-	int32_t write_file(const char* path, uint32_t* mask);
+	int32_t write_file(GameState&, const char* path, uint32_t* mask);
 	// The scenario written to bic__out.tmp (the rules, unless the default rules
 	// are those the scenario loaded last, GAME and LEAD), and biq_size bytes of
 	// the file copied to `to`. biq_size, or 0 where the file cannot be written,
 	// opened or mapped.
-	uint32_t save_to_stream(uint8_t* to);
+	uint32_t save_to_stream(GameState&, uint8_t* to);
 	// biq_size bytes from `from` written to bic__in_.tmp, which the scenario
 	// loader then loads with the same mask, unknown_331 set. biq_size, or 0
 	// where the file cannot be made at that size or mapped, or the loader fails.
-	uint32_t load_from_stream(const uint8_t* from);
+	uint32_t load_from_stream(GameState&, const uint8_t* from);
 	char* researcher_name(uint32_t index);
 	void find_lowest_culture_ratio();
 
 	// 0x0059a020
-	void start_locations_from_tiles();
+	void start_locations_from_tiles(GameState&);
 	// set_up, then the load sequence of `path` and `mask` (0x0059b480).
-	int32_t reload(const char* path, const uint32_t* mask);
+	int32_t reload(GameState&, const char* path, const uint32_t* mask);
 	// The interface's art and texts read anew after a load (0x0059a760), under
 	// the wait cursor and the progress bar's thirteen steps, after the BIQ file
 	// is written; `keep`, the Civilopedia's read's last argument.
-	void load_art(bool keep);
+	void load_art(GameState&, bool keep);
 	// The default rules loaded (0x0059b200), where they are not the current
 	// ones or the scenario names a rules file; `with_third`, the mask's third
 	// word. Answers the load sequence's result, 0 without a load.
-	int32_t load_default(bool with_third);
+	int32_t load_default(GameState&, bool with_third);
 	// A scenario loaded (0x0059b030): `path`, or the one the scenario screen
 	// chooses where it is none or empty (which Latest Scenario* keeps), in its
 	// folder unless a saved game's record gave it (found from `folder` where
 	// that is given); `screen_arg` is the screen's constructor's argument.
 	// Answers the load sequence's result, 1 where nothing was chosen.
-	int32_t load(const char* path, const char* folder, const uint32_t* mask, uint32_t screen_arg);
+	int32_t load(GameState&, const char* path, const char* folder, const uint32_t* mask, uint32_t screen_arg);
 	// The LEAD records of players `a` and `b` swapped, and the map's objects of
 	// each the other's (0x00599cf0; the load sequence's move of the first human
 	// player to the first).
 	void swap_players(int32_t a, int32_t b);
 	// The LEAD records cut to the playable civilizations and the map's count of
 	// civilizations kept to them (0x00599ef0, a new game's).
-	void set_up_leaders();
+	void set_up_leaders(GameState&);
 	// The game's run (0x004c9170), WinMain's once the engine is up: the screen's
 	// size kept, the start-up (Scenario::start_up) and, unless it failed, the
 	// game's loop from `quick_start`; then the interface's art and texts freed,
 	// the main screen's scroll speed saved, the map emptied and the explosions'
 	// palette freed.
-	void run(int32_t width, int32_t height, int32_t quick_start);
+	void run(GameState&, int32_t width, int32_t height, int32_t quick_start);
 	// A section's record by its tag and index (civ3/game/scenario_records.cpp):
 	// its address to `out` (none past the count or for an index below 0), and
 	// the section's count (1 for a section of one record, -1 for an unknown
 	// tag).
-	int32_t record(uint32_t tag, int32_t index, void** out);
+	int32_t record(GameState&, uint32_t tag, int32_t index, void** out);
 	// A start location added at the end of the scenario's, a copy of `from`.
 	void add_start_location(biq::StartLocation* from);
 
@@ -409,7 +411,7 @@ struct Scenario : ScenarioBase {
 	// Locates a scenario file matching path's Adler-32 across scenario search folders.
 	void find_folder(const char* path);
 	// Resolves name across scenario, current, PTW, and base Civ3 folders into scenario.found().
-	char* resolve(const char* name, bool fatal);
+	char* resolve(GameState&, const char* name, bool fatal);
 
 	// The scenario's last load marked as failed (0x0059a260), as a load that
 	// fails leaves it.
@@ -424,10 +426,10 @@ struct Scenario : ScenarioBase {
 	// anew of 100 empty slots each, the outposts' and the victory locations'
 	// by their own reset; what the advisors say; each player's index; and the
 	// flavours' reset. False.
-	bool start_up();
+	bool start_up(GameState&);
 
-	bool type_art_path(int32_t type, int32_t era, char* output, int32_t player);
-	bool animation_path(Unit* u, int32_t era, char* output, int32_t player);
+	bool type_art_path(GameState&, int32_t type, int32_t era, char* output, int32_t player);
+	bool animation_path(GameState&, Unit* u, int32_t era, char* output, int32_t player);
 };
 
 // The "BIC " record's block: from biq_size to the file's last byte.

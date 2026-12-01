@@ -55,7 +55,7 @@ constexpr Range oldest_path_length[2] = {CIV3_SAVED(UnitBase, path_length, unkno
                                          CIV3_SAVED(UnitBase, path_length, captive_race)};
 
 // Which of the oldest records' ends a save has.
-uint32_t oldest_end() { return civ3::save_minor() ? 1 : 0; }
+uint32_t oldest_end(civ3::GameState& rules_state) { return rules_state.save_minor ? 1 : 0; }
 
 } // namespace
 
@@ -110,21 +110,21 @@ civ3::Unit::Unit() {}
 
 // The record's size: the UNIT record's, and the escorters', through their
 // vtable.
-uint32_t civ3::UnitBase::record_size() {
+uint32_t civ3::UnitBase::record_size(civ3::GameState& rules_state) {
 	Unit* u = static_cast<civ3::Unit*>(this);
 	u->set_block(u, record);
 	const uint32_t n = static_cast<civ3::DataIO*>(u)->DataIO::block_record_size();
-	return n + u->escorters.record_size();
+	return n + u->escorters.record_size(rules_state);
 }
 
 // write(bytes): the UNIT record, of today's version, then the escorters'
 // after it, even after a failed write. Returns the bytes written.
-uint32_t civ3::UnitBase::write(void* output) {
+uint32_t civ3::UnitBase::write(civ3::GameState& rules_state, void* output) {
 	Unit* u = static_cast<civ3::Unit*>(this);
 	uint8_t* const bytes = civ3::raw_bytes(output);
 	u->record_version = Unit::current_record_version;
 	const uint32_t n = civ3::write_saved_record(u, u, record, bytes);
-	return n + u->escorters.write(static_cast<uint8_t*>(output) + static_cast<int32_t>(n));
+	return n + u->escorters.write(rules_state, static_cast<uint8_t*>(output) + static_cast<int32_t>(n));
 }
 
 // read(bytes): the units it was escorted by are let go and its escorters
@@ -133,12 +133,12 @@ uint32_t civ3::UnitBase::write(void* output) {
 // escorts nothing. The older ones' escorter, old_escorter, is added again.
 // Returns the bytes read; for the oldest records, their first record's size
 // and the bytes copied after it, whatever the record's read gives.
-uint32_t civ3::UnitBase::read(void* a0) {
+uint32_t civ3::UnitBase::read(civ3::GameState& rules_state, void* a0) {
 	Unit* u = static_cast<civ3::Unit*>(this);
 	const void* input = static_cast<const void*>(a0);
 	UnitEscorters* e = &u->escorters;
 	const uint8_t* const bytes = civ3::raw_bytes(input);
-	civ3::IdList* units = &civ3::the_unit_list();
+	civ3::IdList* units = &rules_state.unit_list;
 	uint32_t i = 0;
 	for (;;) {
 		int32_t* const first = e->first();
@@ -150,11 +150,11 @@ uint32_t civ3::UnitBase::read(void* a0) {
 		const int32_t id = e->first()[static_cast<int32_t>(i)];
 		if (id != -1)
 			if (Unit* escorter = civ3::find_unit(units, id))
-				escorter->set_escortee(static_cast<int32_t>(0xFFFFFFFFu));
+				escorter->set_escortee(rules_state, static_cast<int32_t>(0xFFFFFFFFu));
 		++i;
 	}
 	e->reset();
-	const int32_t major = civ3::save_major();
+	const int32_t major = rules_state.save_major;
 	if (major >= first_major_with_escorters) {
 		const uint32_t n = civ3::read_saved_record(u, u, record, bytes);
 		if (u->record_version < Unit::current_record_version) {
@@ -162,12 +162,12 @@ uint32_t civ3::UnitBase::read(void* a0) {
 			u->escortee = -1;
 			return n;
 		}
-		return n + e->read(reinterpret_cast<uint8_t*>(const_cast<void*>(input)) + static_cast<int32_t>(n));
+		return n + e->read(rules_state, reinterpret_cast<uint8_t*>(const_cast<void*>(input)) + static_cast<int32_t>(n));
 	}
 	if (major >= first_major_as_one_record) {
 		const uint32_t n = civ3::read_saved_record(u, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race, bytes);
 		if (major < first_major_with_unknown_1ed) u->unknown_1ed = 0;
-		u->add_escorter(u->old_escorter);
+		u->add_escorter(rules_state, u->old_escorter);
 		return n;
 	}
 	// The oldest: a record of the first fields, then the rest copied as it
@@ -182,12 +182,12 @@ uint32_t civ3::UnitBase::read(void* a0) {
 		n += static_cast<civ3::DataIO*>(u)->DataIO::block_size();
 	};
 	if (major >= first_major_with_long_path) {
-		copy(oldest_goto[oldest_end()]);
+		copy(oldest_goto[oldest_end(rules_state)]);
 	} else {
 		copy(oldest_goto_and_short_path);
-		copy(oldest_path_length[oldest_end()]);
+		copy(oldest_path_length[oldest_end(rules_state)]);
 	}
-	u->add_escorter(u->old_escorter);
+	u->add_escorter(rules_state, u->old_escorter);
 	return n;
 }
 
@@ -204,9 +204,9 @@ int32_t civ3::TileUnits::get(int32_t slot, int32_t* next) {
 	return list->no_unit;
 }
 
-void civ3::Unit::enter(Tile* t) {
+void civ3::Unit::enter(civ3::GameState& rules_state, Tile* t) {
 	Unit* u = this;
-	TileUnits* list = &the_tile_units();
+	TileUnits* list = &rules_state.tile_units;
 	const int32_t id = u->id;
 	const auto first = static_cast<int32_t>(t->get_unit());
 	if (!list->slots) {

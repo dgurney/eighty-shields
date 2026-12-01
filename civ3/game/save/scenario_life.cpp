@@ -133,9 +133,9 @@ void civ3::map::construct_job(MapJob* job, int32_t index) {
 	}
 }
 
-civ3::MapBase* civ3::MapBase::set_tile_map() {
+civ3::MapBase* civ3::MapBase::set_tile_map(civ3::GameState& rules_state) {
 	MapBase* map = this;
-	tile_map() = map;
+	rules_state.tile_map = map;
 	return map;
 }
 
@@ -145,7 +145,7 @@ civ3::MapBase* civ3::MapBase::set_tile_map() {
 // the setup's bounds), the wrap flags 5, no start locations, the worker
 // jobs' records, and the tiles' map set to it, which is a Map once its own
 // constructor has run (its tiles' methods ask it after that).
-civ3::MapBase::MapBase() {
+civ3::MapBase::MapBase(civ3::GameState& rules_state) {
 	using namespace civ3::map;
 	MapBase* map = this;
 	WorldCharacteristics* w = &map->world;
@@ -182,12 +182,12 @@ civ3::MapBase::MapBase() {
 	map->seed = 0;
 	for (uint32_t i = 0; i < 32; ++i) map->start_locations[i] = -1;
 	for (int32_t i = 0; i < 13; ++i) construct_job(&map->jobs[i], i);
-	map->set_tile_map();
+	map->set_tile_map(rules_state);
 }
 
 // The map built (0x005d8990): its base, its DataIO ("WRLD"), its list of
 // landmasses empty, its renderer and no landmasses.
-civ3::Map::Map() {
+civ3::Map::Map(civ3::GameState& rules_state) : MapBase(rules_state) {
 	unknown_210 = 0;
 	continents = nullptr;
 	WorldRecord::fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
@@ -202,7 +202,7 @@ void civ3::BiqVersion::set_title(const char* title) {
 // an empty VER# of version 12.8, GAME and RULE built, the scenario's
 // temporary files removed, no folder, file, path or rules file, every
 // section's array null, and then reset by scenario_set_up.
-civ3::ScenarioBase::ScenarioBase() {
+civ3::ScenarioBase::ScenarioBase(civ3::GameState& rules_state) {
 	using namespace civ3::scenario;
 	ScenarioBase* s = this;
 	for (uint32_t i = 0; i < 5; ++i) s->sections_loaded[i] = 0xffffffff;
@@ -244,12 +244,12 @@ civ3::ScenarioBase::ScenarioBase() {
 	s->file[0] = 0;
 	s->load_path[0] = 0;
 	s->rules_file[0] = 0;
-	s->set_up();
+	s->set_up(rules_state);
 }
 
 // The global object built (0x004c92d0): the BIQ data, the battle and the
 // map, the whole object's vtable and no explosions' palette.
-civ3::Scenario::Scenario() { explosion_palette = nullptr; }
+civ3::Scenario::Scenario(civ3::GameState& rules_state) : ScenarioBase(rules_state), map(rules_state) { explosion_palette = nullptr; }
 
 // The battle, cleared.
 civ3::Fighter::Fighter() { civ3::fighter::construct(this); }
@@ -259,26 +259,26 @@ civ3::Fighter::Fighter() { civ3::fighter::construct(this); }
 // removed, then GAME's and RULE's ends and the DataIO's.
 civ3::ScenarioBase::~ScenarioBase() {
 	ScenarioBase* s = this;
-	s->set_up();
+	s->set_up(civ3::game_state);
 	biq::remove_temp_files();
 }
 
 civ3::DataIO* civ3::ScenarioBase::delete_this(uint32_t flags) { return delete_object(flags); }
 civ3::DataIO* civ3::Scenario::delete_this(uint32_t flags) { return delete_object(flags); }
 
-void civ3::Scenario::run(int32_t width, int32_t height, int32_t quick_start) {
+void civ3::Scenario::run(civ3::GameState& rules_state, int32_t width, int32_t height, int32_t quick_start) {
 	Scenario* s = this;
 	s->screen_height = height;
 	s->screen_width = width;
-	if (!s->start_up()) world::game_loop(quick_start);
+	if (!s->start_up(rules_state)) world::game_loop(rules_state, quick_start);
 	civ3::game::the_interface().free_scenario_art();
 	s->map.free_all();
 	if (uint8_t* const palette = s->explosion_palette)
 		crt::operator_delete(static_cast<void*>(palette));
 }
 
-int32_t civ3::scenario::static_init() {
-	new (&the_scenario()) Scenario;
+int32_t civ3::scenario::static_init(civ3::GameState& rules_state) {
+	new (&rules_state.scenario) Scenario(rules_state);
 	return platform::lifetime::on_exit(&static_destroy);
 }
-void civ3::scenario::static_destroy() { std::destroy_at(&the_scenario()); }
+void civ3::scenario::static_destroy() { std::destroy_at(&civ3::game_state.scenario); }

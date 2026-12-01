@@ -52,8 +52,8 @@ int32_t civ3::Game::wonder_city(int32_t building) {
 
 namespace civ3::game {
 
-int32_t year_to_turn(int32_t year) {
-	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
+int32_t year_to_turn(civ3::GameState& rules_state, int32_t year) {
+	biq::GameSetup* setup = &rules_state.scenario.game_setup;
 	if (setup->base_time_unit != 0) return -1;
 	auto left = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(setup->start_year));
 	if (left < 0) return -1;
@@ -89,10 +89,10 @@ uint8_t civ3::Game::wonder_built(int32_t building) {
 }
 
 // Checks bit 0 (>8 civs) and bit 1 (custom scenario rules, inlined 0x0059b680).
-bool civ3::Game::has_setup_kind(uint8_t kinds) {
+bool civ3::Game::has_setup_kind(civ3::GameState& rules_state, uint8_t kinds) {
 	bool has = false;
-	if ((kinds & 1) && the_map().civ_count > 8) has = true;
-	Scenario* s = &the_scenario();
+	if ((kinds & 1) && rules_state.scenario.map.civ_count > 8) has = true;
+	Scenario* s = &rules_state.scenario;
 	if ((kinds & 2) && !(s->loaded && s->rules_kind && s->default_rules_kind == s->rules_kind)) has = true;
 	return has;
 }
@@ -110,8 +110,8 @@ uint32_t civ3::Game::preferences_for(int32_t unit_class) {
 	return prefs;
 }
 
-void civ3::Game::ai_diplomacy() {
-	Game* g = &the_game();
+void civ3::Game::ai_diplomacy(civ3::GameState& rules_state) {
+	Game* g = &rules_state.game;
 	int32_t last = g->last_player;
 	const int32_t turn = g->turn;
 	if (last == 0 || (turn == INT32_MIN && last == -1)) divide_error("Game::ai_diplomacy");
@@ -119,18 +119,18 @@ void civ3::Game::ai_diplomacy() {
 	for (int32_t i = 0; i < last; ++i) {
 		const int32_t sum = static_cast<int32_t>(static_cast<uint32_t>(i) + static_cast<uint32_t>(start));
 		if (sum == INT32_MIN && last == -1) divide_error("Game::ai_diplomacy");
-		Player* p = &the_players()[sum % last + 1];
+		Player* p = &rules_state.players[sum % last + 1];
 		const uint32_t bit = 1u << (static_cast<uint32_t>(p->id) & 31);
 		if ((g->player_bits & bit) && !(g->human_players & bit)) {
-			p->negotiate_all();
+			p->negotiate_all(rules_state);
 			last = g->last_player;
 		}
 	}
 }
 
-int32_t civ3::Game::ai_trade_margin() {
+int32_t civ3::Game::ai_trade_margin(civ3::GameState& rules_state) {
 	Game* g = this;
-	return civ3::the_scenario().difficulties[static_cast<uint32_t>(g->difficulty)].ai_trade_rate;
+	return rules_state.scenario.difficulties[static_cast<uint32_t>(g->difficulty)].ai_trade_rate;
 }
 
 civ3::game::Order civ3::Date::compare_founding(Date* b) {

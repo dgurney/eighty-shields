@@ -39,11 +39,11 @@ void clear_slots(IdList* list) {
 	}
 }
 
-void release_slots(IdList* list) {
+void release_slots(civ3::GameState& rules_state, IdList* list) {
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		IdSlot* slot = &list->slots[i];
 		slot->next_free = -1;
-		if (civ3::IdItem* item = slot->item) civ3::id_list::deferred_delete(item);
+		if (civ3::IdItem* item = slot->item) civ3::id_list::deferred_delete(rules_state, item);
 		slot->item = 0;
 	}
 }
@@ -169,13 +169,13 @@ void civ3::Map::clear_continents() {
 	map->largest_sea = -1;
 }
 
-civ3::Continent* civ3::Map::add_continent(Continent* from) {
+civ3::Continent* civ3::Map::add_continent(civ3::GameState& rules_state, Continent* from) {
 	Map* map = this;
 	LandmassList* list = &map->landmasses;
 	if (!static_cast<uint32_t>(map->continent_count())) {
 		if (list->slots) {
 			reset_counts(list);
-			release_slots(list);
+			release_slots(rules_state, list);
 			crt::operator_delete(static_cast<void*>(list->slots));
 			list->slots = 0;
 		}
@@ -189,7 +189,7 @@ civ3::Continent* civ3::Map::add_continent(Continent* from) {
 	return made;
 }
 
-void civ3::Map::finish_continents() {
+void civ3::Map::finish_continents(civ3::GameState& rules_state) {
 	Map* map = this;
 	map->make_continents(static_cast<int32_t>(map->continent_count()));
 	IdList* list = &map->landmasses;
@@ -198,16 +198,16 @@ void civ3::Map::finish_continents() {
 		if (Continent* at = static_cast<Continent*>(list->object(i))) copy_landmass(&map->continents[static_cast<int32_t>(k++)], at);
 	}
 	reset_counts(list);
-	if (list->slots) release_slots(list);
+	if (list->slots) release_slots(rules_state, list);
 }
 
-void civ3::Map::finish_sorted_continents() {
+void civ3::Map::finish_sorted_continents(civ3::GameState& rules_state) {
 	Map* map = this;
-	map->finish_continents();
-	map->MapBase::finish_sorted_continents();
+	map->finish_continents(rules_state);
+	map->MapBase::finish_sorted_continents(rules_state);
 }
 
-void civ3::MapBase::finish_sorted_continents() {
+void civ3::MapBase::finish_sorted_continents(civ3::GameState&) {
 	Map* map = static_cast<civ3::Map*>(this);
 	const auto count = [&] { return map->continent_count(); };
 	int32_t* const order = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count()) * 4));

@@ -151,8 +151,8 @@ void count_down(MpSession* self) {
 	if (static_cast<int32_t>(now() - self->countdown_began) / 1000 > self->countdown_seconds) {
 		const uint32_t seconds = (now() - self->countdown_began) / 1000;
 		self->countdown_seconds = static_cast<int32_t>(seconds);
-		if (seconds == 0 || seconds == 5) civ3::game::play_sound_effect(sound_countdown_mark);
-		civ3::game::play_sound_effect(sound_countdown_tick);
+		if (seconds == 0 || seconds == 5) civ3::game::play_sound_effect(civ3::game_state, sound_countdown_mark);
+		civ3::game::play_sound_effect(civ3::game_state, sound_countdown_tick);
 	}
 }
 

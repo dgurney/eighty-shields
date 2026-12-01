@@ -52,7 +52,7 @@ void spot(WorldSetup* self, int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
 
 // A heading, where its label has a text.
 template <typename Draw> void heading(uint32_t offset, Draw draw_text) {
-	if (char* const text = civ3::labels::get(offset)) draw_text(text);
+	if (char* const text = civ3::labels::get(civ3::game_state, offset)) draw_text(text);
 }
 
 // The round buttons of the sizes', the barbarians' and the randoms'
@@ -103,7 +103,7 @@ void draw_row(WorldSetup* self, Sprite (&buttons)[9], int32_t first_x, int32_t f
 		draw(self, &buttons[static_cast<int32_t>(3 * state + static_cast<uint32_t>(k))], x, 0x254);
 		spot(self, x, 0x254, 0x4b, 0x32, k + first);
 		ui::style(self, chosen ? chosen_colour : plain_colour);
-		char* const text = civ3::labels::get(label_at + 4 * static_cast<uint32_t>(k));
+		char* const text = civ3::labels::get(civ3::game_state, label_at + 4 * static_cast<uint32_t>(k));
 		DrawingFont* font = civ3::ui::font_get(0xc, 0);
 		if (text)
 			self->Surface::draw_text_centered_at_with_font(font, text, static_cast<uint32_t>(x + 0x25), 0x290, static_cast<uint32_t>(std::strlen(text)));
@@ -201,7 +201,7 @@ void civ3::WorldSetup::draw_sizes() {
 	});
 	// The sizes' names are the scenario's WSIZ records', the sixth random.
 	const auto name = [&](int32_t k) {
-		return k == 5 ? civ3::labels::get(0x478)
+		return k == 5 ? civ3::labels::get(civ3::game_state, 0x478)
 		              : civ3::the_scenario().world_sizes[k].name.ptr();
 	};
 	ui::draw_list(self, 0x70, 0xdd, 0, self->world_size, name, [&](char* text, int32_t y) {
@@ -214,7 +214,7 @@ void civ3::WorldSetup::draw_barbarians() {
 	ui::heading(0x814, [&](char* text) {
 		self->Surface::draw_text_at(static_cast<civ3::DrawingFont*>(self->heading_font), text, 0x30a, 0x6b, static_cast<uint32_t>(std::strlen(text)));
 	});
-	const auto name = [&](int32_t k) { return civ3::labels::get(k == 5 ? 0x884 : 0x818 + 4 * static_cast<uint32_t>(k)); };
+	const auto name = [&](int32_t k) { return civ3::labels::get(civ3::game_state, k == 5 ? 0x884 : 0x818 + 4 * static_cast<uint32_t>(k)); };
 	ui::draw_list(self, 0x2e5, 0x2f1, WorldSetup::spot_barbarians, self->barbarian_activity, name, [&](char* text, int32_t y) {
 		          self->Surface::draw_wrapped_at(text, 0x30a, static_cast<uint32_t>(y), 0xa6);
 	          });
@@ -246,11 +246,11 @@ void civ3::WorldSetup::draw_landmass() {
 		// The middle column's names of the landmass, the chosen one's with
 		// its water: "<landmass> (<water>)".
 		civ3::temp_str()[0] = 0;
-		civ3::temp_str().assign(cstr::view((civ3::labels::get(0x83c + 4 * static_cast<uint32_t>(down)))));
+		civ3::temp_str().assign(cstr::view((civ3::labels::get(civ3::game_state, 0x83c + 4 * static_cast<uint32_t>(down)))));
 		if (2 - self->landmass == down) {
 			civ3::temp_str().append(::civ3::source_literals::str_space.get());
 			civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
-			civ3::temp_str().append(cstr::view((civ3::labels::get(0x830 + 4 * static_cast<uint32_t>(self->ocean_coverage)))));
+			civ3::temp_str().append(cstr::view((civ3::labels::get(civ3::game_state, 0x830 + 4 * static_cast<uint32_t>(self->ocean_coverage)))));
 			civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
 			ui::style(self, ui::chosen_colour);
 		} else {

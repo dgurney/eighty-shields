@@ -94,7 +94,7 @@ void civ3::IdItem::delete_with(uint32_t flags) {
 	IdItem* self = this;
 	delete_if(self, flags);
 }
-civ3::Date::Date(int32_t turn) : Date() { set_turn(turn); }
+civ3::Date::Date(civ3::GameState& rules_state, int32_t turn) : Date(rules_state) { set_turn(rules_state, turn); }
 // The city's citizens' list (an IdList of its citizens) ended, and deleted.
 civ3::CitizensList::~CitizensList() { delete_items(); }
 void civ3::CitizensList::delete_with(uint32_t flags) {
@@ -116,12 +116,12 @@ civ3::CityBuildings::~CityBuildings() { free_field(entries); }
 civ3::DataIO* civ3::CityBuildings::delete_this(uint32_t flags) { return delete_object(flags); }
 // A city's population's record: its size and write with its block, the two
 // dwords at 0x1c, set first; its destructor is the DataIO's.
-uint32_t civ3::CityPopulation::record_size() {
+uint32_t civ3::CityPopulation::record_size(civ3::GameState&) {
 	civ3::CityPopulation* p = this;
 	p->set_block(p, civ3::city_population_block);
 	return p->DataIO::block_record_size();
 }
-uint32_t civ3::CityPopulation::write(void* a0) {
+uint32_t civ3::CityPopulation::write(civ3::GameState&, void* a0) {
 	civ3::CityPopulation* p = this;
 	void* const bytes = a0;
 	return civ3::write_saved_record(p, p, civ3::city_population_block, civ3::raw_bytes(bytes));
@@ -193,20 +193,20 @@ civ3::TileUnits* civ3::TileUnits::delete_with(uint32_t flags) {
 // The exit's destroyers of the game's lists by id (civ3/game/game_statics.cpp
 // constructs them): each list's destructor on its global, and the tiles'
 // units' block freed.
-void civ3::game::city_list_destroy() { std::destroy_at(&the_city_list()); }
-void civ3::game::colony_list_destroy() { std::destroy_at(&civ3::the_colony_list()); }
-void civ3::game::airbase_list_destroy() { std::destroy_at(&civ3::the_airbase_list()); }
-void civ3::game::radar_tower_list_destroy() { std::destroy_at(&civ3::the_radar_tower_list()); }
-void civ3::game::outpost_list_destroy() { std::destroy_at(&civ3::the_outpost_list()); }
-void civ3::game::victory_location_list_destroy() { std::destroy_at(&civ3::the_victory_location_list()); }
-void civ3::game::unit_list_destroy() { std::destroy_at(&the_unit_list()); }
-void civ3::game::tile_units_destroy() { std::destroy_at(&the_tile_units()); }
+void civ3::game::city_list_destroy() { std::destroy_at(&civ3::game_state.city_list); }
+void civ3::game::colony_list_destroy() { std::destroy_at(&civ3::game_state.colony_list); }
+void civ3::game::airbase_list_destroy() { std::destroy_at(&civ3::game_state.airbase_list); }
+void civ3::game::radar_tower_list_destroy() { std::destroy_at(&civ3::game_state.radar_tower_list); }
+void civ3::game::outpost_list_destroy() { std::destroy_at(&civ3::game_state.outpost_list); }
+void civ3::game::victory_location_list_destroy() { std::destroy_at(&civ3::game_state.victory_location_list); }
+void civ3::game::unit_list_destroy() { std::destroy_at(&civ3::game_state.unit_list); }
+void civ3::game::tile_units_destroy() { std::destroy_at(&civ3::game_state.tile_units); }
 // The players' array, each element's destructor from the last, and the
 // game's and the renderer's destructors on their globals.
 void civ3::game::players_destroy() {
-	for (uint32_t k = Player::count; k-- > 0;) std::destroy_at(&the_players()[k]);
+	for (uint32_t k = Player::count; k-- > 0;) std::destroy_at(&civ3::game_state.players[k]);
 }
-void civ3::game::game_destroy() { std::destroy_at(&the_game()); }
+void civ3::game::game_destroy() { std::destroy_at(&civ3::game_state.game); }
 void civ3::game::opengl_renderer_destroy() { std::destroy_at(&civ3::the_line_renderer()); }
 civ3::GameBase::~GameBase() {
 	GameBase* g = this;
@@ -337,9 +337,9 @@ void civ3::PlayerBase::free_arrays() {
 // Its arrays by record, unfilled but for the resources' trades, each of the
 // three bytes 0, 0, 1 (a trade with none of its own); none for a count of
 // none, and the trades' none where the allocation failed.
-void civ3::Player::allocate_arrays() {
+void civ3::Player::allocate_arrays(civ3::GameState& rules_state) {
 	Player* p = this;
-	Scenario* scenario = &the_scenario();
+	Scenario* scenario = &rules_state.scenario;
 	if (const int32_t n = scenario->building_count) {
 		allocate(p->building_counts, static_cast<uint32_t>(n) * 2);
 		allocate(p->improvements_ordered, static_cast<uint32_t>(scenario->building_count) * 2);
@@ -372,9 +372,9 @@ void civ3::Player::allocate_arrays() {
 
 // Its arrays emptied: counts, orders and weights 0, the small wonders' cities
 // none, the resources' trades and spares 0.
-void civ3::Player::clear_arrays() {
+void civ3::Player::clear_arrays(civ3::GameState& rules_state) {
 	Player* p = this;
-	Scenario* scenario = &the_scenario();
+	Scenario* scenario = &rules_state.scenario;
 	for (int32_t b = 0; b < scenario->building_count; ++b) {
 		p->building_counts[b] = 0;
 		p->improvements_ordered[b] = 0;

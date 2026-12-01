@@ -146,7 +146,7 @@ struct Loader {
 	// file ends the game): whether it was read.
 	bool read(const char* name, bool fatal = false) {
 		char* const file =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), fatal)
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), fatal)
 		        ;
 		return surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1) == 0;
 	}
@@ -275,7 +275,7 @@ int32_t aerial_view_pcx_read(Surface* surface, const char* path, int32_t first, 
 }
 
 char* aerial_view_resolve(Scenario* scenario, const char* name, uint32_t fatal) {
-	return scenario->resolve(name, static_cast<uint8_t>(fatal) != 0);
+	return scenario->resolve(civ3::game_state, name, static_cast<uint8_t>(fatal) != 0);
 }
 
 } // namespace civ3::ui
@@ -297,7 +297,7 @@ void civ3::AerialView::load_terrain() {
 	const auto load = [&](std::string_view name, uint32_t k) {
 		char* const file = l.build(folder, name);
 		char* const resolved =
-		    civ3::the_scenario().resolve(static_cast<const char*>(file), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(file), true);
 		l.surface->Surface::read_pcx(resolved, nullptr, 0, 0x100, 1);
 		l.copy_whole(&part(k));
 	};
@@ -689,7 +689,7 @@ void civ3::AerialView::load_wonders() {
 	{
 		const int32_t b = ui::aerial::building_of(self, 0x1b);
 		if (claim_art(b, 0x1b)) {
-			const bool industrial = player(civ3::the_main_screen().screen_player)->era < 3;
+			const bool industrial = player(civ3::game_state, civ3::the_main_screen().screen_player)->era < 3;
 			const std::string name = std::string(buildings) + (industrial ? "IMP-Airport-IND" : "IMP-Airport-MOD");
 			if (l.read(l.build(name + "-", tag))) l.copy_whole(self->building_sprites[b]);
 			if (l.read(l.build(name, "_Sh.pcx"))) l.copy_whole(self->building_shadows[b]);

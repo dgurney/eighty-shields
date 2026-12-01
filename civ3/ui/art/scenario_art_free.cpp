@@ -1,6 +1,7 @@
 // The interface's art and settings let go of where the scenario's run ends
 // (civ3/include/civ3/ui/scenario_art_free.h).
 
+#include "civ3/game/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/prefs.h"
@@ -29,7 +30,7 @@ void civ3::AdvisorsForm::free_art() {
 
 void civ3::MainScreen::save_scroll_speed() {
 	MainScreen* screen = this;
-	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr(), static_cast<uint32_t>(screen->scroll_speed), 0);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_scroll_speed.ptr(), static_cast<uint32_t>(screen->scroll_speed), 0);
 }
 
 void civ3::ui::combo_art_free() {

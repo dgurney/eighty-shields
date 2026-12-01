@@ -215,9 +215,9 @@ public:
 	// The section at the stream's position, whose tag is `tag`: read where
 	// the mask has it, or skipped. The result is the loader's, which only
 	// VER# changes.
-	Load section(uint32_t tag, int32_t start) {
+	Load section(civ3::GameState& rules_state, uint32_t tag, int32_t start) {
 		Load r = loaded;
-		dispatch(tag, r);
+		dispatch(rules_state, tag, r);
 		if (crt::ftell(f_) == start) skip(tag);
 		return r;
 	}
@@ -231,9 +231,9 @@ private:
 	void done(uint32_t word, uint32_t bits) { s_->sections_loaded[static_cast<int32_t>(word)] |= bits; }
 
 	// A section's reader (section_readers.h), where the mask has its bits.
-	template <auto Read> void reader(uint32_t word, uint32_t bits) {
+	template <auto Read, class... Args> void reader(uint32_t word, uint32_t bits, Args&... args) {
 		if (!wanted(word, bits)) return;
-		(s_->*Read)(f_);
+		(s_->*Read)(args..., f_);
 		done(word, bits);
 	}
 
@@ -277,11 +277,11 @@ private:
 		platform::process::debug_output(civ3::host_text(message));
 	}
 
-	void dispatch(uint32_t tag, Load& r);
+	void dispatch(civ3::GameState&, uint32_t tag, Load& r);
 	void skip(uint32_t tag) const;
 };
 
-void Loader::dispatch(uint32_t tag, Load& r) {
+void Loader::dispatch(civ3::GameState& rules_state, uint32_t tag, Load& r) {
 	uint32_t flavors_tag_storage{};
 	uint32_t result_storage{};
 	Scenario* s = s_;
@@ -319,18 +319,18 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 	case biq::UnitType::tag: return reader<&Scenario::read_unit_types>(0, 0x400);
 	case biq::Civilization::tag: return reader<&Scenario::read_civilizations>(0, 0x800);
 	case biq::Terrain::tag: return reader<&Scenario::read_terrains>(0, 0x2000);
-	case biq::WorkerJob::tag: return reader<&Scenario::read_worker_jobs>(0, 0x4000);
+	case biq::WorkerJob::tag: return reader<&Scenario::read_worker_jobs>(0, 0x4000, rules_state);
 	case biq::WorldSize::tag: return reader<&Scenario::read_world_sizes>(0, 0x8000);
 	case biq::Unit::tag: return reader<&Scenario::read_units>(1, 8);
-	case world_map_tag: return reader<&Scenario::read_world_map>(1, 0x10);
-	case continents_tag: return reader<&Scenario::read_continents>(1, 0x20);
-	case tiles_tag: return reader<&Scenario::read_tiles>(1, 0x40);
-	case world_characteristics_tag: return reader<&Scenario::read_world_characteristics>(1, 0x80);
+	case world_map_tag: return reader<&Scenario::read_world_map>(1, 0x10, rules_state);
+	case continents_tag: return reader<&Scenario::read_continents>(1, 0x20, rules_state);
+	case tiles_tag: return reader<&Scenario::read_tiles>(1, 0x40, rules_state);
+	case world_characteristics_tag: return reader<&Scenario::read_world_characteristics>(1, 0x80, rules_state);
 	case flavors_tag:
 		// FLAV's reader takes the section after its tag, which the loader reads.
 		if (!wanted(0, 0x10000)) return;
 		crt::fread(&flavors_tag_storage, 4u, 1u, f_);
-		s->flavors->read(f_);
+		s->flavors->read(rules_state, f_);
 		done(0, 0x10000);
 		return;
 	case biq::Resource::tag:
@@ -438,7 +438,7 @@ void Loader::skip(uint32_t tag) const {
 
 } // namespace
 
-int32_t civ3::Scenario::load_file(const char* path, const uint32_t* mask) {
+int32_t civ3::Scenario::load_file(civ3::GameState& rules_state, const char* path, const uint32_t* mask) {
 	Scenario* s = this;
 	s->old_format = 0;
 	lstrcpyn(s->load_path.ptr(), path, max_path);
@@ -462,7 +462,7 @@ int32_t civ3::Scenario::load_file(const char* path, const uint32_t* mask) {
 			const int32_t start = crt::ftell(f);
 			if (crt::fread(&tag, 1u, 4u, f) != 4) break;
 			crt::fseek(f, start, seek_set);
-			r = loader.section(tag, start);
+			r = loader.section(rules_state, tag, start);
 		} while (r == Load::loaded);
 	}
 	crt::fclose(f);
@@ -525,7 +525,7 @@ void set_text(civ3::game::Popup& popup, const char* key, uint32_t flags = 0) {
 
 } // namespace
 
-int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
+int32_t civ3::Scenario::load_sequence(civ3::GameState& rules_state, const char* path, const uint32_t* mask) {
 	Scenario* s = this;
 	const platform::input::SystemCursor old_cursor = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
@@ -551,7 +551,7 @@ int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
 	TempFile* temp = &copies.temporary;
 	temp->name[0] = 0;
 	const char* const file = temp->TempFile::decompress_file(path, nullptr);
-	int32_t r = s->load_file(file, mask);
+	int32_t r = s->load_file(rules_state, file, mask);
 	s->loaded = r == 0;
 	if (r == 0) {
 		if (!s->sections_loaded[0]) {
@@ -565,7 +565,7 @@ int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
 				// The game's scenario's title and description, by their
 				// addresses, as the original copies them: the scenario it
 				// loads.
-				BiqVersion* current_version = &the_scenario().version;
+				BiqVersion* current_version = &rules_state.scenario.version;
 				civ3::FixedString<sizeof(BiqVersion::title)>& title = current_version->title;
 				civ3::FixedString<sizeof(BiqVersion::description)>& description = current_version->description;
 				char* const description_copy = start + offsetof(ScenarioLoadText, description);
@@ -579,7 +579,7 @@ int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
 					const auto rules_mask = rules_mask_storage;
 					rules_mask[0] = none;
 					for (uint32_t k = 1; k < mask_words; ++k) rules_mask[k] = 0;
-					r = s->load_sequence(default_rules(s), rules_mask);
+					r = s->load_sequence(rules_state, default_rules(s), rules_mask);
 					s->default_rules_kind = s->rules_kind;
 				}
 				s->unknown_331 = 0;

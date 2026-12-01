@@ -25,7 +25,7 @@ public:
 	Surface* surface() { return surface_; }
 	Surface* surface_view() { return surface_; }
 	char* resolve(const char* name) const {
-		return the_scenario().resolve(name, true);
+		return the_scenario().resolve(civ3::game_state, name, true);
 	}
 
 	// Keep the new path for the next call, without writing past its terminator.

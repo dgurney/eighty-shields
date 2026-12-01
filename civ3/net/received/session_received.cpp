@@ -64,12 +64,12 @@ bool diplomacy_open() { return diplomacy_form_is_open() != 0; }
 // The text's parameters of an audience's popups: the screen player's leader's
 // title, and the other's civilization's formal name.
 void audience_params(int32_t other) {
-	Player* screen = player(civ3::screen_player());
+	Player* screen = player(civ3::game_state, civ3::screen_player());
 	const int32_t government = screen->government;
-	const int32_t gender = screen->leader_gender();
-	char* const title = biq::government::leader_title(&civ3::leader_titles(), government, gender);
+	const int32_t gender = screen->leader_gender(civ3::game_state);
+	char* const title = biq::government::leader_title(civ3::game_state, &civ3::leader_titles(), government, gender);
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	char* const name = player(other)->civ_formal_name();
+	char* const name = player(civ3::game_state, other)->civ_formal_name(civ3::game_state);
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
@@ -96,7 +96,7 @@ void civ3::MpObject::audience_received(net::AudienceMessage* message) {
 	MpObject* self = this;
 	// The reply sits 0x26fc below the entry esp and the popup 0x26c0 below
 	// it (0x00477753's frame), the calls under both.
-	if (!player(message->asker)->id || !player(message->asked)->id) return;
+	if (!player(civ3::game_state, message->asker)->id || !player(civ3::game_state, message->asked)->id) return;
 	const auto unavailable = [&] {
 		if (net::diplomacy_open()) return net::AudienceAnswer::in_diplomacy;
 		if (!self->MpObject::screens_free(1, 1)) return net::AudienceAnswer::busy;
@@ -136,7 +136,7 @@ void civ3::MpObject::audience_received(net::AudienceMessage* message) {
 	reply->answer = static_cast<int32_t>(answer);
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(record)), reinterpret_cast<civ3::net::MessageHead*>(reply), static_cast<uint32_t>(net::guaranteed));
 	if (answer != net::AudienceAnswer::met) return;
-	const int32_t id = player(message->asker)->id;
+	const int32_t id = player(civ3::game_state, message->asker)->id;
 	if (!(the_game().player_bits >> (static_cast<uint32_t>(id) & 31) & 1) || !id) return;
 	net::open_audience(self, message->asker);
 }
@@ -144,7 +144,7 @@ void civ3::MpObject::audience_received(net::AudienceMessage* message) {
 void civ3::MpObject::audience_reply_received(net::AudienceReplyMessage* message) {
 	MpObject* self = this;
 	// The audience's end sits 0x34 below the entry esp (0x00477a30's frame).
-	if (!player(message->asked)->id || !player(message->asker)->id) return;
+	if (!player(civ3::game_state, message->asked)->id || !player(civ3::game_state, message->asker)->id) return;
 	if (message->answer == static_cast<int32_t>(net::AudienceAnswer::met)) {
 		if (!net::diplomacy_open() && self->MpObject::screens_free(1, 0)) {
 			net::open_audience(self, message->asked);
@@ -195,24 +195,24 @@ void civ3::MpObject::pause_received(net::PauseMessage* message) {
 		the_mp_object().paused = !the_mp_object().paused;
 	};
 	if (message->player == -1) {
-		text.append((civ3::labels::get(net::label_resynch_pause)));
+		text.append((civ3::labels::get(civ3::game_state, net::label_resynch_pause)));
 		log();
 		return;
 	}
-	text.append((player(message->player)->leader_name()));
+	text.append((player(civ3::game_state, message->player)->leader_name(civ3::game_state)));
 	text.append((::civ3::source_literals::str_space.ptr()));
 	if (paused) {
-		text.append((civ3::labels::get(net::label_resumed)));
+		text.append((civ3::labels::get(civ3::game_state, net::label_resumed)));
 		log();
 		return;
 	}
-	text.append((civ3::labels::get(net::label_paused)));
+	text.append((civ3::labels::get(civ3::game_state, net::label_paused)));
 	// The players in the game whom persons play: their pauses are counted
 	// only where there are two or more (0x00474f20's count too).
 	Game* game = &the_game();
 	int32_t persons = 0;
 	for (uint32_t p = 0; p < 32; ++p) {
-		const uint32_t bit = 1u << (static_cast<uint32_t>(player(p)->id) & 31);
+		const uint32_t bit = 1u << (static_cast<uint32_t>(player(civ3::game_state, p)->id) & 31);
 		if (game->player_bits & bit && game->human_players & bit) ++persons;
 	}
 	if (persons > 1) {
@@ -221,7 +221,7 @@ void civ3::MpObject::pause_received(net::PauseMessage* message) {
 		*std::to_chars(digits, digits + 11, message->pauses_left).ptr = 0;
 		text.append(digits);
 		text.append((::civ3::source_literals::str_space.ptr()));
-		text.append((civ3::labels::get(net::label_pauses_remain)));
+		text.append((civ3::labels::get(civ3::game_state, net::label_pauses_remain)));
 	}
 	log();
 }
@@ -233,13 +233,13 @@ void player_upgrade_all(Player* self, int32_t type) {
 	for (int32_t i = 0; i <= units->last; ++i) {
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner != self->id || u->type != type) continue;
-		if (!u->can_perform_command(upgrade_command)) continue;
+		if (!u->can_perform_command(civ3::game_state, upgrade_command)) continue;
 		if (u == civ3::the_main_screen().current_unit_holder.current_unit && self->id == civ3::screen_player() &&
 		    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
-			Unit* upgraded = u->upgrade(false);
+			Unit* upgraded = u->upgrade(civ3::game_state, false);
 			the_main_screen().select_unit(upgraded, 0u);
 		} else {
-			u->upgrade(false);
+			u->upgrade(civ3::game_state, false);
 		}
 	}
 }

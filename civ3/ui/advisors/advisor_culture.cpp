@@ -59,7 +59,7 @@ int32_t slot(Form* self, int32_t k) { return static_cast<CultureAdvisor*>(self)-
 Surface* surface_of(Form* self) { return self; }
 void refresh(Form* self) { self->refresh(); }
 
-Culture* screen_culture() { return &player(the_main_screen().screen_player)->culture; }
+Culture* screen_culture() { return &player(civ3::game_state, the_main_screen().screen_player)->culture; }
 
 bool in_box(int32_t x, int32_t y, int32_t left, int32_t right, int32_t top, int32_t bottom) {
 	return x >= left && x < right && y >= top && y < bottom;
@@ -97,7 +97,7 @@ void choose_column(Form* self, int32_t column) {
 		return;
 	}
 	static_cast<CultureAdvisor*>(self)->column = column;
-	civ3::game::play_sound_effect(0x1a);
+	civ3::game::play_sound_effect(civ3::game_state, 0x1a);
 }
 
 } // namespace
@@ -135,13 +135,13 @@ void culture_city_points(Culture* self, City* city, int32_t* wonders, int32_t* b
 	if (rest) (*rest) = 0;
 	Scenario* scenario = &the_scenario();
 	for (int32_t i = 0; i < scenario->building_count; ++i) {
-		if (!city->has_improvement(i, false)) continue;
-		const bool obsolete = city->improvement_obsolete(i);
+		if (!city->has_improvement(civ3::game_state, i, false)) continue;
+		const bool obsolete = city->improvement_obsolete(civ3::game_state, i);
 		const bool wonder = (scenario->buildings[i].characteristics & biq::Building::wonder) != 0;
 		if (obsolete && !wonder) continue;
 		int32_t* const output = wonder ? wonders : buildings;
 		if (output) {
-			const int32_t points = self->building_points(i, city);
+			const int32_t points = self->building_points(civ3::game_state, i, city);
 			int32_t& total = (*output);
 			total = total + points;
 		}
@@ -231,7 +231,7 @@ void CultureAdvisor::command(int32_t id) {
 	if (selected < 0 || civ3::the_scenario().game_setup.unknown_1a72) return;
 	City* city = city_at(slot(self, selected));
 	self->close();
-	civ3::game::play_sound_effect(7);
+	civ3::game::play_sound_effect(civ3::game_state, 7);
 	the_aerial_view().open_on(city);
 	civ3::ui::window_open(&the_advisors(), 0);
 	civ3::ui::window_open(static_cast<civ3::Window*>(self), 0);
@@ -332,7 +332,7 @@ void CultureAdvisor::draw_titles() {
 	temp_clear();
 	temp_append_at(static_cast<CultureAdvisor*>(self)->labels[27].ptr());
 	temp_append(" ");
-	civ3::game::date_append_text();
+	civ3::game::date_append_text(civ3::game_state);
 	draw_temp_at(surface, font(0x10), 0x1ed, 0xc8);
 	temp_clear();
 }
@@ -475,8 +475,8 @@ void CultureAdvisor::draw_buildings() {
 	};
 	for (int32_t i = 0; i < the_scenario().building_count; ++i) {
 		const auto b = static_cast<uint32_t>(i);
-		if (!city->has_improvement(static_cast<int32_t>(b), false)) continue;
-		const bool obsolete = static_cast<uint8_t>(city->improvement_obsolete(static_cast<int32_t>(b)));
+		if (!city->has_improvement(civ3::game_state, static_cast<int32_t>(b), false)) continue;
+		const bool obsolete = static_cast<uint8_t>(city->improvement_obsolete(civ3::game_state, static_cast<int32_t>(b)));
 		biq::Building* record = &the_scenario().buildings[b];
 		if (obsolete && !(record->characteristics & 4)) continue;
 		if (record->culture <= 0) continue;
@@ -556,7 +556,7 @@ void CultureAdvisor::draw_map(bool redraw, int32_t x, int32_t y) {
 		int32_t py_storage{};
 		int32_t px_storage{};
 		int32_t& px = px_storage, &py = py_storage;
-		civ3::map::minimap_place(x, y, &px, &py, view->width, view->height);
+		civ3::map::minimap_place(civ3::game_state, x, y, &px, &py, view->width, view->height);
 		const int32_t at_x = px, at_y = py;
 		the_line_renderer().set_opacity(0xc0);
 		the_line_renderer().set_line_width(1);
@@ -633,7 +633,7 @@ void CultureAdvisor::right_up(uint32_t a0, uint32_t a1) {
 	if (static_cast<int32_t>(n) >= static_cast<int32_t>(building_rows)) return;
 	const int32_t building = static_cast<CultureAdvisor*>(self)->shown_buildings[static_cast<int32_t>(n)];
 	if (building == -1) return;
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(building));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(building));
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(building, static_cast<int32_t>(kind)));
 	the_civilopedia().show_entry(static_cast<int32_t>(link), 1);
 }
@@ -690,7 +690,7 @@ void CultureAdvisor::mouse_move(uint32_t a0, uint32_t a1) {
 		static_cast<CultureAdvisor*>(self)->sounded_row = row;
 		if (slot(self, static_cast<int32_t>(row)) != -1) {
 			sound_if_on(::civ3::source_literals::str_mouseoverleftright.ptr());
-			civ3::game::play_sound_effect(0xf);
+			civ3::game::play_sound_effect(civ3::game_state, 0xf);
 		}
 		ui::refresh(self);
 	}
@@ -838,7 +838,7 @@ char* culture_compare_text(void* receiver, int32_t mine, int32_t theirs) {
 	if (theirs * 4 < mine * 3) value = 0;
 	else if (mine * 4 - theirs * 3 != 0 && theirs * 3 <= mine * 4) value = 2;
 	// The call at 0x004f8dfe keeps the receiver and two saved registers.
-	const int32_t k = culture::opinion(receiver, mine, theirs);
+	const int32_t k = culture::opinion(civ3::game_state, receiver, mine, theirs);
 	return civ3::the_scenario().cultures[k].name.ptr();
 }
 
@@ -861,10 +861,10 @@ bool met_in_game(uint32_t p) {
 	const int32_t me = screen_player_id();
 	if (static_cast<int32_t>(p) == me) return false;
 	const int32_t id = p < Player::count
-		? player(p)->id
+		? player(civ3::game_state, p)->id
 		: civ3::load<int32_t>(reinterpret_cast<const uint8_t*>(civ3::saved_search_folder().ptr()) + 0x14);
 	if (!(the_game().player_bits & (1u << (id & 31)))) return false;
-	Player* mine = player(static_cast<uint32_t>(me));
+	Player* mine = player(civ3::game_state, static_cast<uint32_t>(me));
 	const uint32_t contact = p < Player::count ? mine->contact[p] : mine->treaties[p - Player::count];
 	return (contact & Player::has_contact) != 0;
 }
@@ -879,7 +879,7 @@ bool each_buildable(Want want, On on) {
 		for (int32_t k = 0; k <= cities->last; ++k) {
 			City* city = find_city(cities, k);
 			if (!city || city->owner != screen_player_id()) continue;
-			if (!city->can_build_improvement(b, true)) continue;
+			if (!city->can_build_improvement(civ3::game_state, b, true)) continue;
 			if (want(&civ3::the_scenario().buildings[b]) && on(b)) return true;
 		}
 	return false;
@@ -926,11 +926,11 @@ bool CultureAdvisor::opinion_advice() {
 	for (uint32_t p = 1; p <= 32; ++p) {
 		if (!met_in_game(p)) continue;
 		if (!k) {
-			Player* them = player(p);
-			param_text(0, them->civ_formal_name());
-			const int32_t mine = player(screen_player_id())->culture.total;
+			Player* them = player(civ3::game_state, p);
+			param_text(0, them->civ_formal_name(civ3::game_state));
+			const int32_t mine = player(civ3::game_state, screen_player_id())->culture.total;
 			param_text(1, culture_compare_text(&culture::opinion_receiver(), mine, them->culture.total));
-			param_text(2, them->civ_adjective());
+			param_text(2, them->civ_adjective(civ3::game_state));
 			return true;
 		}
 		--k;

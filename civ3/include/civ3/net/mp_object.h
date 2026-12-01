@@ -9,6 +9,8 @@
 #include "civ3/game/unit_id_list.h"
 #include "civ3/classes.h"
 
+namespace civ3 { struct GameState; }
+
 namespace civ3::net {
 struct AbandonCityMessage;
 struct AcceptDealMessage;
@@ -90,8 +92,8 @@ struct MpObject : DataIO {
 	MpObject();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	// Whether mp_local_player_slot (0x00495ab0) finds this machine's player
 	// by its DirectPlay id among the players' records rather than taking the
 	// screen player [what: who sets it; mp_setup_screen clears it,

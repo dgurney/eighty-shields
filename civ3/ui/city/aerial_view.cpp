@@ -55,7 +55,7 @@ constexpr uint32_t arrow_cursor = 0x7f00;
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
 bool is_wonder(int32_t b) {
-	const uint32_t kind = civ3::scenario::building(b)->characteristics;
+	const uint32_t kind = civ3::scenario::building(civ3::game_state, b)->characteristics;
 	return (kind & biq::Building::wonder) || (kind & biq::Building::small_wonder);
 }
 
@@ -77,7 +77,7 @@ void arrow_back(AerialView* self) {
 // The building's page of the Civilopedia, after its sound (a click's, which
 // a right click asks for as the left one does).
 void open_page(int32_t b) {
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(b));
 	Civilopedia* pedia = &the_civilopedia();
 	const int32_t link = pedia->linked_entry(b, static_cast<int32_t>(kind));
 	pedia->show_entry(link, uint8_t{1});
@@ -226,7 +226,7 @@ void civ3::AerialView::open_on(City* city) {
 	if (!city || civ3::the_scenario().game_setup.unknown_1a72) return;
 	City* target = static_cast<City*>(city);
 	self->cursor_set = 0;
-	self->era = player(target->owner)->era;
+	self->era = player(civ3::game_state, target->owner)->era;
 	self->river_mouth = 0;
 	set_city(city);
 	load_terrain();
@@ -250,7 +250,7 @@ void civ3::AerialView::set_city(City* city) {
 	self->city = city;
 	if (!city) return;
 	choose_layout();
-	const int32_t race = player(self->city->owner)->race;
+	const int32_t race = player(civ3::game_state, self->city->owner)->race;
 	const int32_t culture = civ3::the_scenario().civilizations[race].culture_group;
 	if (self->culture != culture) self->culture = culture;
 	read_site(city, uint8_t{1});
@@ -278,7 +278,7 @@ uint8_t civ3::AerialView::read_site(City* city, uint8_t initial) {
 	for (int32_t n = 0; n < 9; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (civ3::the_map().in_bounds(x, y) && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y)->terrain_type())) >= Tile::coast) ++water_tiles;
+		if (civ3::the_map().in_bounds(x, y) && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(civ3::game_state, x, y)->terrain_type())) >= Tile::coast) ++water_tiles;
 	}
 	// A river in the city's 21 tiles, one through a flood plain where the
 	// city's own tile is desert or flood plain, and the sea within them
@@ -288,21 +288,21 @@ uint8_t civ3::AerialView::read_site(City* city, uint8_t initial) {
 		int32_t x, y;
 		neighbour(n, x, y);
 		if (!civ3::the_map().in_bounds(x, y)) continue;
-		if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_river())) {
+		if (static_cast<uint8_t>(civ3::map::tile_at(civ3::game_state, x, y)->has_river())) {
 			river = true;
 			self->near_river = 1;
-			if (static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y)->terrain_type())) == Tile::flood_plain) {
-				const int32_t own = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(target->x, target->y)->terrain_type()));
+			if (static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(civ3::game_state, x, y)->terrain_type())) == Tile::flood_plain) {
+				const int32_t own = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(civ3::game_state, target->x, target->y)->terrain_type()));
 				if (own == Tile::desert ||
-				    static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(target->x, target->y)->terrain_type())) == Tile::flood_plain)
+				    static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(civ3::game_state, target->x, target->y)->terrain_type())) == Tile::flood_plain)
 					flood_plain = true;
 			}
 		}
-		if (water_tiles == 0 && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y)->terrain_type())) >= Tile::coast) far_sea = true;
+		if (water_tiles == 0 && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(civ3::game_state, x, y)->terrain_type())) >= Tile::coast) far_sea = true;
 	}
 	uint8_t changed = 0;
-	if (self->terrain != ui::terrain_for(civ3::map::tile_at(target->x, target->y))) {
-		const int32_t terrain = ui::terrain_for(civ3::map::tile_at(target->x, target->y));
+	if (self->terrain != ui::terrain_for(civ3::map::tile_at(civ3::game_state, target->x, target->y))) {
+		const int32_t terrain = ui::terrain_for(civ3::map::tile_at(civ3::game_state, target->x, target->y));
 		if (self->terrain != terrain || !initial) {
 			self->terrain = terrain;
 			load_background(ui::aerial::owner_era(self), uint8_t{!initial});
@@ -325,7 +325,7 @@ uint8_t civ3::AerialView::read_site(City* city, uint8_t initial) {
 	} else {
 		water = AerialView::inland;
 	}
-	if (target->can_trade_via_water()) water += AerialView::water_trade;
+	if (target->can_trade_via_water(civ3::game_state)) water += AerialView::water_trade;
 	self->water = water;
 	return changed;
 }
@@ -383,7 +383,7 @@ void civ3::AerialView::mouse_move(uint32_t a0, uint32_t a1) {
 	rect->bottom = y + 0xc;
 	self->Window::invalidate(rect);
 	if (now >= 0 && now < civ3::the_scenario().building_count) {
-		self->Window::show_tip(civ3::scenario::building(now)->name.ptr(), rect);
+		self->Window::show_tip(civ3::scenario::building(civ3::game_state, now)->name.ptr(), rect);
 		if ((the_game().preferences & 0x80000) && !self->cursor_set) {
 			self->Window::set_cursor_image(&the_city_cursor(), city_cursor_x(), city_cursor_y());
 			self->cursor_set = 1;
@@ -421,7 +421,7 @@ void civ3::AerialView::right_up(uint32_t a0, uint32_t a1) {
 	if (b == 0xff || b < 0 || b >= civ3::the_scenario().building_count) return;
 	// A wonder's sound only where the sounds are on, as the left button's.
 	const bool on = civ3::engine::feedback_on() != 0;
-	const uint32_t kind = civ3::scenario::building(b)->characteristics;
+	const uint32_t kind = civ3::scenario::building(civ3::game_state, b)->characteristics;
 	const bool wonder = (on && (kind & biq::Building::wonder)) || (kind & biq::Building::small_wonder);
 	engine::feedback_stop(wonder ? ::source_literals::str_mouseoverwonder.ptr() : ::source_literals::str_mouseoverbuilding.ptr());
 	ui::open_page(b);
@@ -430,7 +430,7 @@ void civ3::AerialView::right_up(uint32_t a0, uint32_t a1) {
 void civ3::AerialView::command(int32_t id) {
 	AerialView* self = this;
 	if (id != 2) return;
-	civ3::game::play_sound_effect(7);
+	civ3::game::play_sound_effect(civ3::game_state, 7);
 	release_art();
 	self->close();
 }

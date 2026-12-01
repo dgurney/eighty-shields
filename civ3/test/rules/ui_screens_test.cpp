@@ -274,7 +274,7 @@ void test_trade_advisor(Harness& h) {
 			total = 0;
 			int32_t first = -1;
 			for (int32_t g = 0; g < the_scenario().resource_count; ++g)
-				if (player(static_cast<uint32_t>(civ))->can_export(me, g, true, 1, true)) {
+				if (player(civ3::game_state, static_cast<uint32_t>(civ))->can_export(civ3::game_state, me, g, true, 1, true)) {
 					if (first == -1) first = g;
 					++total;
 				}
@@ -384,13 +384,13 @@ CIV3_RULE_TEST("ui_screens", "military_advisor_wheel", "0x00575fa0", test_milita
 void test_tech_goals(Harness& h) {
 	load(h, "saves/iroquois_democracy_research.SAV");
 	const int32_t me = the_main_screen().screen_player;
-	Player* mine = player(static_cast<uint32_t>(me));
+	Player* mine = player(civ3::game_state, static_cast<uint32_t>(me));
 	// Goals queued in the order of the tree, the second since learned some
 	// other way (a trade, a hut or a theft), as the tree's chart can
 	// queue them (0x005a74e7 drops the known ones only as it closes).
 	int32_t known = -1, unknown[2] = {mine->research, -1};
 	for (int32_t tech = 0; tech < the_scenario().tech_count; ++tech) {
-		if (mine->has_tech(tech)) {
+		if (mine->has_tech(civ3::game_state, tech)) {
 			if (known == -1) known = tech;
 		} else if (tech != unknown[0] && unknown[1] == -1) {
 			unknown[1] = tech;
@@ -446,7 +446,7 @@ Triple first_triple(bool embargo) {
 		for (uint32_t b = a + 1; b < 32; ++b)
 			for (uint32_t d = 1; d < 32; ++d) {
 				if (!(in_game >> a & in_game >> b & in_game >> d & 1)) continue;
-				Player* owner = player(a);
+				Player* owner = player(civ3::game_state, a);
 				const uint32_t targets = (embargo ? owner->embargoes[d] : owner->alliances[d]);
 				if (targets >> b & 1) return {static_cast<int32_t>(a), static_cast<int32_t>(b), static_cast<int32_t>(d)};
 			}
@@ -726,7 +726,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	const auto strategic = [&](City* at) {
 		int32_t n = 0;
 		for (int32_t g = 0; g < scenario->resource_count; ++g)
-			if (at->has_resource(g) &&
+			if (at->has_resource(civ3::game_state, g) &&
 			    scenario->resources[static_cast<uint32_t>(g)].is_strategic())
 				++n;
 		return n;
@@ -754,9 +754,9 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
 			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];
-			if (!city->has_resource(g) || !good->is_strategic()) continue;
+			if (!city->has_resource(civ3::game_state, g) || !good->is_strategic()) continue;
 			const std::string caption = std::string(good->name.view()) + ": " +
-			                            std::to_string(player(static_cast<uint32_t>(me))->spare_resources[g] + 1);
+			                            std::to_string(player(civ3::game_state, static_cast<uint32_t>(me))->spare_resources[g] + 1);
 			const ScratchString text(caption);
 			civ3::Sprite* sprite = civ3::the_map_renderer().resource_sprite(good->icon, false);
 			popup->unknown_13d8 = popup->picture_grid()->pictures.count ? nullptr : sprite;

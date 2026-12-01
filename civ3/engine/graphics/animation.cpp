@@ -228,7 +228,7 @@ civ3::Palette* civ3::Animation::player_palette(int32_t player_id) {
 	Animation* animation = this;
 	uint8_t buffer_storage[0x300]{};
 	auto&& buffer = buffer_storage;
-	const int32_t scheme = civ3::player(player_id)->colour;
+	const int32_t scheme = civ3::player(civ3::game_state, player_id)->colour;
 	if (JglPalette* colours = drawing_palette(civ3::player_palettes()[scheme]))
 		colours->get_entries(buffer, 0, 0x40);
 	const auto art_palette = [&] {

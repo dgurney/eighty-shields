@@ -32,7 +32,7 @@ using civ3::FileWindow;
 void civ3::FileWindow::create_titled(uint32_t caption) {
 	FileWindow* window = this;
 	window->create();
-	window->title.assign_capped((labels::get(caption)), sizeof(FileWindow::title));
+	window->title.assign_capped((labels::get(civ3::game_state, caption)), sizeof(FileWindow::title));
 }
 
 char* civ3::FileWindow::save() {

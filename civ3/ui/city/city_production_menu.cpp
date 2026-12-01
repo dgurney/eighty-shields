@@ -127,10 +127,10 @@ struct Menu {
 		biq::UnitType* type = &civ3::the_scenario().unit_types[t];
 		text(type->name.ptr());
 		const int32_t link = the_civilopedia().linked_entry(t, static_cast<int32_t>(unit_link));
-		turns(city->turns_to_build(int32_t{City::unit}, t, true));
-		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(t, static_cast<int32_t>(city->owner), 0));
+		turns(city->turns_to_build(civ3::game_state, int32_t{City::unit}, t, true));
+		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(civ3::game_state, t, static_cast<int32_t>(city->owner), 0));
 		Sprite* icon = &the_unit_icons()[static_cast<int32_t>(index)];
-		const int32_t scheme = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->colour;
+		const int32_t scheme = player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player))->colour;
 		uint8_t colours[0x40 * 3]{};
 		recolour_icon(player_palette(scheme), icon, colours);
 		add(link, icon);
@@ -139,9 +139,9 @@ struct Menu {
 	void building(int32_t b) {
 		biq::Building* record = &civ3::the_scenario().buildings[b];
 		text(record->name.ptr());
-		const uint32_t kind = biq::building::civilopedia_kind(static_cast<uint32_t>(b));
+		const uint32_t kind = biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(b));
 		const int32_t link = the_civilopedia().linked_entry(b, static_cast<int32_t>(kind));
-		turns(city->turns_to_build(int32_t{City::improvement}, b, true));
+		turns(city->turns_to_build(civ3::game_state, int32_t{City::improvement}, b, true));
 		add(link, the_city_form().building_icon(b, false));
 	}
 
@@ -159,12 +159,12 @@ void city_production_menu(City* city, ContextMenu* menu) {
 	else if (m.order_type == City::improvement) m.building(m.order_id);
 	each_unit_type([&](int32_t t) {
 		if (m.is_order(City::unit, t)) return;
-		if (!m.city->can_build_unit(t, true, 0, 0u)) return;
+		if (!m.city->can_build_unit(civ3::game_state, t, true, 0, 0u)) return;
 		m.unit(t);
 	});
 	each_improvement([&](int32_t b) {
 		if (m.is_order(City::improvement, b)) return;
-		if (!m.city->can_build_improvement(b, 1u)) return;
+		if (!m.city->can_build_improvement(civ3::game_state, b, 1u)) return;
 		m.building(b);
 	});
 }
@@ -180,15 +180,15 @@ void city_production_picker(City* city, Picker* picker) {
 	const auto unit = [&](int32_t t, bool spaced) {
 		item_text(civ3::the_scenario().unit_types[t].name.ptr());
 		const int32_t link = pedia->linked_entry(t, static_cast<int32_t>(unit_link));
-		item_turns(city->turns_to_build(int32_t{City::unit}, t, true), spaced);
+		item_turns(city->turns_to_build(civ3::game_state, int32_t{City::unit}, t, true), spaced);
 		add(link);
 		return link;
 	};
 	const auto building = [&](int32_t b, bool spaced) {
 		item_text(civ3::the_scenario().buildings[b].name.ptr());
-		const uint32_t kind = biq::building::civilopedia_kind(static_cast<uint32_t>(b));
+		const uint32_t kind = biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(b));
 		const int32_t link = pedia->linked_entry(b, static_cast<int32_t>(kind));
-		item_turns(city->turns_to_build(int32_t{City::improvement}, b, true), spaced);
+		item_turns(city->turns_to_build(civ3::game_state, int32_t{City::improvement}, b, true), spaced);
 		add(link);
 		return link;
 	};
@@ -199,12 +199,12 @@ void city_production_picker(City* city, Picker* picker) {
 	picker->select(chosen);
 	each_unit_type([&](int32_t t) {
 		if (type == City::unit && t == id) return;
-		if (!city->can_build_unit(t, true, 0, 0u)) return;
+		if (!city->can_build_unit(civ3::game_state, t, true, 0, 0u)) return;
 		unit(t, false);
 	});
 	each_improvement([&](int32_t b) {
 		if (type == City::improvement && b == id) return;
-		if (!city->can_build_improvement(b, 1u)) return;
+		if (!city->can_build_improvement(civ3::game_state, b, 1u)) return;
 		building(b, true);
 	});
 }
