@@ -132,7 +132,7 @@ void init_engine_and_scenario() {
 	civ3::the_game().random.state = 1;
 	civ3::crt::srand(1u);
 	civ3::unknown_0074cf90() |= 4;
-	civ3::flavors::read_prefs();
+	civ3::flavors::read_prefs(civ3::game_state);
 	civ3::engine::debug_trace();
 
 	civ3::ScratchString jgl_dll("jgl.dll");
@@ -155,13 +155,13 @@ void init_engine_and_scenario() {
 	rect->right = 1024;
 	rect->bottom = 768;
 	civ3::unit_art::set_up(&civ3::the_unit_art(), rect.get());
-	civ3::game::save_version_reset();
+	civ3::game::save_version_reset(civ3::game_state);
 
 	civ3::Scenario* s = &civ3::the_scenario();
 	s->screen_width = 1024;
 	s->screen_height = 768;
-	if (s->start_up()) throw std::runtime_error("scenario_start_up failed");
-	civ3::game::game_prepare_start();
+	if (s->start_up(civ3::game_state)) throw std::runtime_error("scenario_start_up failed");
+	civ3::game::game_prepare_start(civ3::game_state);
 	civ3::engine::game_prepare_screens();
 }
 
@@ -181,7 +181,7 @@ public:
 		const fs::path dst = overlay_ / "Conquests" / "Saves" / "RuleTest" / "test.SAV";
 		fs::copy_file(src, dst, fs::copy_options::overwrite_existing);
 		civ3::ScratchString path("Saves\\RuleTest\\test.SAV");
-		const int32_t r = civ3::save::load_game(path.ptr());
+		const int32_t r = civ3::save::load_game(civ3::game_state, path.ptr());
 		if (r != civ3::save::loaded) {
 			throw std::runtime_error("load_game failed for " + std::string(repo_relative_path) +
 			                         " (code " + std::to_string(r) + ")");

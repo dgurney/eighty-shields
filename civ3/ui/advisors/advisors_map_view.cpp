@@ -34,7 +34,7 @@ uint32_t civ3::MapView::tint_land(Surface* target, MapViewTile* tile, int32_t co
 		uint16_t* const to = pixel(target, point);
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * tile->y + (tile->x >> 1u)) & 0xffff;
-		civ3::Tile* t = map->tile(static_cast<int32_t>(index));
+		civ3::Tile* t = map->tile(civ3::game_state, static_cast<int32_t>(index));
 		if (static_cast<uint8_t>(t->is_water())) continue;
 		const int32_t src = (*from);
 		const int32_t green_src = (src >> 2) & 0xf8;
@@ -87,7 +87,7 @@ uint32_t civ3::ui::minimap_draw(Surface* surface, int32_t width, int32_t height)
 	Map* map = &the_map();
 	for (int32_t y = 0; y < height; ++y) {
 		for (int32_t x = 0; x < width; ++x) {
-			if (static_cast<uint32_t>(civ3::map::minimap_tile(x, y, reinterpret_cast<int32_t*>(&tx), reinterpret_cast<int32_t*>(&ty), width, height, reinterpret_cast<int32_t*>(&rem_x), reinterpret_cast<int32_t*>(&rem_y))))
+			if (static_cast<uint32_t>(civ3::map::minimap_tile(civ3::game_state, x, y, reinterpret_cast<int32_t*>(&tx), reinterpret_cast<int32_t*>(&ty), width, height, reinterpret_cast<int32_t*>(&rem_x), reinterpret_cast<int32_t*>(&rem_y))))
 				continue;
 			const uint32_t half = d >> 1;
 			if (rem_x < half) {
@@ -115,7 +115,7 @@ uint32_t civ3::ui::minimap_draw(Surface* surface, int32_t width, int32_t height)
 				} else {
 					const uint32_t index =
 						(static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(my) + ((static_cast<uint32_t>(mx) >> 1) & 0x7fff)) & 0xffff;
-					civ3::Tile* t = map->tile(static_cast<int32_t>(index));
+					civ3::Tile* t = map->tile(civ3::game_state, static_cast<int32_t>(index));
 					const uint32_t terrain = static_cast<uint32_t>(t->terrain_type());
 					if (terrain < 14) color = terrain_colors[terrain];
 					else color = civ3::engine::color_from_rgb(0, 0, 0);

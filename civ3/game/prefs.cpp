@@ -47,7 +47,7 @@ std::string_view text(const char* a) { return civ3::cstr::view(a); }
 // strcpy's: the bytes and the NUL.
 void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
 
-std::string_view file() { return text(::civ3::image_strings::prefs_file()); }
+std::string_view file(civ3::GameState& rules_state) { return text(rules_state.prefs_file); }
 std::string_view section() { return text(::civ3::image_strings::prefs_section()); }
 std::string_view format_key() { return text(::source_literals::prefs_format_key.ptr()); }
 char* value_buffer() { return civ3::prefs_value(); }
@@ -55,8 +55,8 @@ char* value_buffer() { return civ3::prefs_value(); }
 // GetPrivateProfileStringA's into the value buffer of its 0x100 bytes: the
 // key's value, or the default without the spaces at its end, cut to 0xff
 // bytes.
-void profile_string(std::string_view key, std::string_view def) {
-	if (const auto v = platform::ini::get(file(), section(), key)) {
+void profile_string(civ3::GameState& rules_state, std::string_view key, std::string_view def) {
+	if (const auto v = platform::ini::get(file(rules_state), section(), key)) {
 		put(value_buffer(), std::string_view(*v).substr(0, 0xff));
 		return;
 	}
@@ -94,33 +94,33 @@ std::string bits_of(uint32_t value) {
 // The functions of prefs.h by the key's text, as the setup's keys (below)
 // have it; a string's default is a guest string still, which the original's
 // read reads after the format's value has gone into the buffer.
-int32_t read_number(std::string_view key, int32_t value, int32_t flag) {
+int32_t read_number(civ3::GameState& rules_state, std::string_view key, int32_t value, int32_t flag) {
 	const std::string def = std::to_string(value);
 	put(civ3::temp_str().ptr(), def);
 	if (flag) put(value_buffer(), def);
-	else profile_string(key, def);
+	else profile_string(rules_state, key, def);
 	return number(line());
 }
 
-char* read_text(std::string_view key, const char* value, int32_t flag) {
+char* read_text(civ3::GameState& rules_state, std::string_view key, const char* value, int32_t flag) {
 	bool ask = false;
 	if (!flag) {
-		profile_string(format_key(), "0");
+		profile_string(rules_state, format_key(), "0");
 		ask = number(value_buffer()) == 2;
 	}
-	if (ask) profile_string(key, text(value));
+	if (ask) profile_string(rules_state, key, text(value));
 	else put(value_buffer(), text(value));
 	return line();
 }
 
-uint32_t write_number(std::string_view key, uint32_t value, int32_t bits) {
+uint32_t write_number(civ3::GameState& rules_state, std::string_view key, uint32_t value, int32_t bits) {
 	const std::string s = bits ? bits_of(value) : std::to_string(static_cast<int32_t>(value));
 	put(civ3::temp_str().ptr(), s);
-	return platform::ini::set(file(), section(), key, s);
+	return platform::ini::set(file(rules_state), section(), key, s);
 }
 
-uint32_t write_text(std::string_view key, std::string_view value) {
-	return platform::ini::set(file(), section(), key, value);
+uint32_t write_text(civ3::GameState& rules_state, std::string_view key, std::string_view value) {
+	return platform::ini::set(file(rules_state), section(), key, value);
 }
 
 // The new-game setup's keys (game.h's NewGame), which
@@ -249,77 +249,77 @@ std::string key_name(const Key& k, uint32_t i) {
 	return name;
 }
 
-void read_key(NewGame* setup, const Key& k, int32_t reset) {
+void read_key(civ3::GameState& rules_state, NewGame* setup, const Key& k, int32_t reset) {
 	for (uint32_t i = 0; i < k.count; ++i) {
 		const std::string key = key_name(k, i);
 		switch (k.kind) {
 		case Kind::number: {
-			const int32_t def = k.world_default ? k.world_default(&civ3::the_map().world) : k.value;
-			read_number(key, def, reset);
+			const int32_t def = k.world_default ? k.world_default(&rules_state.scenario.map.world) : k.value;
+			read_number(rules_state, key, def, reset);
 			k.store_number(setup, i, civ3::engine::text_read_number());
 			break;
 		}
 		case Kind::bits:
 			// The default's text is the game's temporary string.
 			put(civ3::temp_str().ptr(), bits_of(static_cast<uint32_t>(k.value)));
-			read_text(key, civ3::temp_str().ptr(), reset);
+			read_text(rules_state, key, civ3::temp_str().ptr(), reset);
 			k.store_number(setup, i, civ3::engine::text_read_bits());
 			break;
 		case Kind::text:
-			read_text(key, k.default_text, reset);
+			read_text(rules_state, key, k.default_text, reset);
 			k.store_text(setup, civ3::cstr::view((civ3::engine::text_read_field())));
 			break;
 		}
 	}
 }
 
-void write_key(NewGame* setup, const Key& k) {
+void write_key(civ3::GameState& rules_state, NewGame* setup, const Key& k) {
 	for (uint32_t i = 0; i < k.count; ++i) {
 		const std::string key = key_name(k, i);
-		if (k.kind == Kind::text) write_text(key, text(k.load_text(setup)));
-		else write_number(key, k.load_number(setup, i), k.kind == Kind::bits);
+		if (k.kind == Kind::text) write_text(rules_state, key, text(k.load_text(setup)));
+		else write_number(rules_state, key, k.load_number(setup, i), k.kind == Kind::bits);
 	}
 }
 
 } // namespace
 
-int32_t civ3::prefs::read_int(const char* key, int32_t value, int32_t flag) {
-	return read_number(text(key), value, flag);
+int32_t civ3::prefs::read_int(civ3::GameState& rules_state, const char* key, int32_t value, int32_t flag) {
+	return read_number(rules_state, text(key), value, flag);
 }
 
-char* civ3::prefs::read_string(const char* key, const char* value, int32_t flag) {
-	return read_text(text(key), value, flag);
+char* civ3::prefs::read_string(civ3::GameState& rules_state, const char* key, const char* value, int32_t flag) {
+	return read_text(rules_state, text(key), value, flag);
 }
 
-uint32_t civ3::prefs::write_int(const char* key, uint32_t value, int32_t bits) {
-	return write_number(text(key), value, bits);
+uint32_t civ3::prefs::write_int(civ3::GameState& rules_state, const char* key, uint32_t value, int32_t bits) {
+	return write_number(rules_state, text(key), value, bits);
 }
 
-uint32_t civ3::prefs::write_string(const char* key, const char* value) {
-	return write_text(text(key), text(value));
+uint32_t civ3::prefs::write_string(civ3::GameState& rules_state, const char* key, const char* value) {
+	return write_text(rules_state, text(key), text(value));
 }
 
-int32_t civ3::prefs::read_and_write_int(const char* key, int32_t value) {
-	const int32_t v = read_int(key, value, 0);
-	write_int(key, static_cast<uint32_t>(v), 0);
+int32_t civ3::prefs::read_and_write_int(civ3::GameState& rules_state, const char* key, int32_t value) {
+	const int32_t v = read_int(rules_state, key, value, 0);
+	write_int(rules_state, key, static_cast<uint32_t>(v), 0);
 	return v;
 }
 
-void civ3::prefs::read_setup(int32_t reset) {
-	NewGame* setup = &the_new_game();
-	for (const Key& k : head) read_key(setup, k, reset);
+void civ3::prefs::read_setup(civ3::GameState& rules_state, int32_t reset) {
+	NewGame* setup = &rules_state.new_game;
+	for (const Key& k : head) read_key(rules_state, setup, k, reset);
 	// The file's format, whatever `reset`: the top menu of a file of
 	// format 1 is one more.
-	if (read_number(format_key(), 2, 0) == 1) setup->top_menu += 1;
-	for (const Key& k : keys) read_key(setup, k, reset);
-	the_game().preferences |= setup->preferences;
+	if (read_number(rules_state, format_key(), 2, 0) == 1) setup->top_menu += 1;
+	for (const Key& k : keys) read_key(rules_state, setup, k, reset);
+	rules_state.game.preferences |= setup->preferences;
 }
 
-void civ3::prefs::write_setup() {
-	NewGame* setup = &the_new_game();
-	setup->preferences = the_game().preferences;
-	write_number(format_key(), 2, 0);
-	for (const Key& k : head) write_key(setup, k);
-	for (const Key& k : keys) write_key(setup, k);
+void civ3::prefs::write_setup(civ3::GameState& rules_state) {
+	NewGame* setup = &rules_state.new_game;
+	setup->preferences = rules_state.game.preferences;
+	write_number(rules_state, format_key(), 2, 0);
+	for (const Key& k : head) write_key(rules_state, setup, k);
+	for (const Key& k : keys) write_key(rules_state, setup, k);
 }
 

@@ -95,7 +95,7 @@ bool inside(UiRect* box, int32_t x, int32_t y) {
 	return x >= box->left && x <= box->right && y <= box->bottom && y >= box->top;
 }
 
-Player* me() { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); }
+Player* me() { return player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player)); }
 
 void clear_temp() { civ3::temp_str()[0] = 0; }
 
@@ -158,7 +158,7 @@ void draw_icon(TradeAdvisor* self, uint32_t good, int32_t x, int32_t y) {
 // A city of the list at `k`, or 0.
 City* city_at(int32_t id) { return static_cast<City*>(the_city_list().object(id)); }
 
-bool reaches(City* city) { return static_cast<uint8_t>(city->reaches_capital()) != 0; }
+bool reaches(City* city) { return static_cast<uint8_t>(city->reaches_capital(civ3::game_state)) != 0; }
 bool mine(City* city) { return city->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player); }
 
 // The screen's player's cities that do or don't reach its capital.
@@ -175,17 +175,17 @@ int32_t count_cities(bool connected) {
 template <class Fn> void each_other(Fn&& fn) {
 	for (int32_t p = 1; p < 32; ++p) {
 		if (p == civ3::the_main_screen().screen_player) continue;
-		if (!(the_game().player_bits & (1u << (player(p)->id & 31)))) continue;
+		if (!(the_game().player_bits & (1u << (player(civ3::game_state, p)->id & 31)))) continue;
 		fn(p);
 	}
 }
 
 bool trades(int32_t p) {
-	return static_cast<uint8_t>(me()->trades_resource_with(p)) != 0;
+	return static_cast<uint8_t>(me()->trades_resource_with(civ3::game_state, p)) != 0;
 }
 
 bool routed(int32_t p) {
-	return static_cast<uint8_t>(me()->trade_route_to(p, true)) != 0;
+	return static_cast<uint8_t>(me()->trade_route_to(civ3::game_state, p, true)) != 0;
 }
 
 // A civilization the screen may list: one the player has met, or any
@@ -343,7 +343,7 @@ void civ3::TradeAdvisor::draw_resources() {
 	TradeAdvisor* self = this;
 	ui::small_font(self, 0xc);
 	ui::clear_temp();
-	ui::append_guest(civ3::temp_str(), ui::me()->civ_formal_name());
+	ui::append_guest(civ3::temp_str(), ui::me()->civ_formal_name(civ3::game_state));
 	ui::append(civ3::temp_str(), " - ");
 	ui::append_guest(civ3::temp_str(), trade_label(self, ui::TradeLabel::line_list).ptr());
 	ui::draw_temp(self, self->received_box.left + 0xf, self->received_box.top - 0xf);
@@ -575,22 +575,22 @@ bool civ3::TradeAdvisor::explain_received(int32_t x, int32_t y, bool pressed) {
 	int32_t nearest = 0x5f5e0ff;
 	for (int32_t g = 0; g < the_scenario().resource_count; ++g) {
 		if (!raw_bytes(used)[g]) continue;
-		int32_t offers = ui::me()->count_resource_offers(g);
+		int32_t offers = ui::me()->count_resource_offers(civ3::game_state, g);
 		// The player's tiles of the good on the trade network: each past
 		// those it offers away is a row of the city nearest it.
 		for (uint32_t i = 0; i < map->tile_count; ++i) {
-			Tile* t = map->tile(static_cast<int32_t>(i));
-			const uint32_t owner = t->has_colony() ? static_cast<uint32_t>(t->building_owner())
+			Tile* t = map->tile(civ3::game_state, static_cast<int32_t>(i));
+			const uint32_t owner = t->has_colony() ? static_cast<uint32_t>(t->building_owner(civ3::game_state))
 			                                              : static_cast<uint32_t>(t->get_territory()) & 0xff;
 			if (!owner || owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player) || t->connected_city[static_cast<int32_t>(owner)] == -1) continue;
-			const auto good = t->resource_visible_to(static_cast<int32_t>(owner));
+			const auto good = t->resource_visible_to(civ3::game_state, static_cast<int32_t>(owner));
 			if (good == -1 || good >= the_scenario().resource_count ||
 			    !civ3::the_scenario().resources[good].is_tradable() || good != g)
 				continue;
 			const auto half = static_cast<int32_t>(map->width >> 1);
 			const auto index = static_cast<int32_t>(i & 0xffff);
 			const uint32_t ty = static_cast<uint32_t>(index / half) & 0xffff, tx = (static_cast<uint32_t>(index / half & 1) + static_cast<uint32_t>(index % half) * 2) & 0xffff;
-			if (!the_trade_net().tile_connected(capital, static_cast<int32_t>(tx), static_cast<int32_t>(ty)))
+			if (!the_trade_net().tile_connected(civ3::game_state, capital, static_cast<int32_t>(tx), static_cast<int32_t>(ty)))
 				continue;
 			if (offers) {
 				--offers;
@@ -640,7 +640,7 @@ bool civ3::TradeAdvisor::explain_spare(int32_t x, int32_t y, bool pressed) {
 		return said;
 	};
 	const auto count = [&](int32_t g) {
-		return ui::me()->count_resource_spare(g);
+		return ui::me()->count_resource_spare(civ3::game_state, g);
 	};
 	const int32_t left = self->spare_box.left;
 	int32_t row = left + 0x46, total = 0;
@@ -658,9 +658,9 @@ bool civ3::TradeAdvisor::explain_spare(int32_t x, int32_t y, bool pressed) {
 		bool passed[32] = {};
 		for (int32_t k = 0; k < count(g); ++k) {
 			for (int32_t q = 1; q < 32; ++q) {
-				Player* them = player(q);
+				Player* them = player(civ3::game_state, q);
 				if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(them->id) & 31))) || q == civ3::the_main_screen().screen_player) continue;
-				if (!them->trades_resource_with(civ3::the_main_screen().screen_player))
+				if (!them->trades_resource_with(civ3::game_state, civ3::the_main_screen().screen_player))
 					continue;
 				for (TripleNode* node = them->lists[the_main_screen().screen_player].head;
 				     node; node = node->next) {
@@ -673,7 +673,7 @@ bool civ3::TradeAdvisor::explain_spare(int32_t x, int32_t y, bool pressed) {
 								// Where the original's frame has it, below which the calls go.
 								char* const text = text_storage.ptr();
 								char* const good = the_scenario().resources[g].name.ptr();
-								char* const name = them->civ_formal_name();
+								char* const name = them->civ_formal_name(civ3::game_state);
 								civ3::crt::format(text, ::source_literals::str_good_and_civ.ptr(), civ3::crt::string_arg(trade_label(self, ui::TradeLabel::resource_and_civ_tip).ptr()), civ3::crt::string_arg(good), civ3::crt::string_arg(name));
 								return text;
 							});
@@ -700,7 +700,7 @@ bool civ3::TradeAdvisor::explain_unused(int32_t x, int32_t y, bool pressed) {
 		return said;
 	};
 	const auto count = [&](int32_t g) {
-		return ui::me()->count_resource_offers(g);
+		return ui::me()->count_resource_offers(civ3::game_state, g);
 	};
 	const int32_t left = self->unused_box.left;
 	int32_t row = left + 0x46, total = 0;
@@ -719,9 +719,9 @@ bool civ3::TradeAdvisor::explain_unused(int32_t x, int32_t y, bool pressed) {
 		for (int32_t k = 0; k < count(g);) {
 			int32_t left_to_pass = ++k;
 			for (int32_t q = 1; q < 32; ++q) {
-				Player* them = player(q);
+				Player* them = player(civ3::game_state, q);
 				if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(them->id) & 31))) || q == civ3::the_main_screen().screen_player) continue;
-				if (!ui::me()->trades_resource_with(q)) continue;
+				if (!ui::me()->trades_resource_with(civ3::game_state, q)) continue;
 				for (TripleNode* node = ui::me()->lists[q].head; node; node = node->next) {
 					const int32_t kind = node->item[0];
 					if ((kind != 5 && kind != 6) || node->item[1] != g) continue;
@@ -732,7 +732,7 @@ bool civ3::TradeAdvisor::explain_unused(int32_t x, int32_t y, bool pressed) {
 								// Where the original's frame has it, below which the calls go.
 								char* const text = text_storage.ptr();
 								char* const good = the_scenario().resources[g].name.ptr();
-								char* const name = them->civ_formal_name();
+								char* const name = them->civ_formal_name(civ3::game_state);
 								civ3::crt::format(text, ::source_literals::str_three_texts.ptr(), civ3::crt::string_arg(good), civ3::crt::string_arg(trade_label(self, ui::TradeLabel::location_separator).ptr()), civ3::crt::string_arg(name));
 								return text;
 							});
@@ -776,7 +776,7 @@ bool civ3::TradeAdvisor::explain_city(int32_t x, int32_t y, bool pressed) {
 		Map* map = &the_map();
 		const auto tile_of = [&](City* at) {
 			const uint32_t tx = static_cast<uint16_t>(at->x), ty = static_cast<uint16_t>(at->y);
-			return map->tile(static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * ty + (tx >> 1)) & 0xffff));
+			return map->tile(civ3::game_state, static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * ty + (tx >> 1)) & 0xffff));
 		};
 		Tile* capital = tile_of(ui::city_at(ui::me()->capital)), *here = tile_of(city);
 		const auto landmass = [&](Tile* t) { return static_cast<int16_t>(t->get_landmass()); };
@@ -826,10 +826,10 @@ bool civ3::TradeAdvisor::explain_civ(int32_t x, int32_t y, bool pressed) {
 	if (k != -1 && over > 0 && !ui::routed(over)) {
 		// Why there is no route: a war, an embargo either way, or the two
 		// capitals' landmasses.
-		Player* them = player(over);
+		Player* them = player(civ3::game_state, over);
 		City* theirs = ui::city_at(them->capital);
 		if (!theirs) return true;
-		const auto noun = [&] { return them->civ_noun(); };
+		const auto noun = [&] { return them->civ_noun(civ3::game_state); };
 		const auto arrow = [&] {
 			static_cast<civ3::Window*>(self)->Window::set_cursor(0x7f00);
 			self->cursor_set = 0;
@@ -847,7 +847,7 @@ bool civ3::TradeAdvisor::explain_civ(int32_t x, int32_t y, bool pressed) {
 			Map* map = &the_map();
 			const auto tile_of = [&](City* at) {
 				const uint32_t tx = static_cast<uint16_t>(at->x), ty = static_cast<uint16_t>(at->y);
-				return map->tile(static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * ty + (tx >> 1)) & 0xffff));
+				return map->tile(civ3::game_state, static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * ty + (tx >> 1)) & 0xffff));
 			};
 			Tile* ours = tile_of(capital), *there = tile_of(theirs);
 			const auto landmass = [&](Tile* t) { return static_cast<int16_t>(t->get_landmass()); };
@@ -870,9 +870,9 @@ bool civ3::TradeAdvisor::explain_civ(int32_t x, int32_t y, bool pressed) {
 	if (k == -1) return false;
 	const int32_t other = civ(k + self->offset_civs);
 	if (other == -1 || !ui::routed(other)) return false;
-	Player* them = player(other);
+	Player* them = player(civ3::game_state, other);
 	const auto sells = [&](int32_t g) {
-		return static_cast<uint8_t>(them->can_export(civ3::the_main_screen().screen_player, g, true, 1, true)) != 0;
+		return static_cast<uint8_t>(them->can_export(civ3::game_state, civ3::the_main_screen().screen_player, g, true, 1, true)) != 0;
 	};
 	UiRect* first_box = &self->civ_boxes[0];
 	const int32_t left = first_box->left;
@@ -888,7 +888,7 @@ bool civ3::TradeAdvisor::explain_civ(int32_t x, int32_t y, bool pressed) {
 				return true;
 			}
 			char* const good = the_scenario().resources[g].name.ptr();
-			char* const name = them->civ_formal_name();
+			char* const name = them->civ_formal_name(civ3::game_state);
 			civ3::crt::format(text, ::source_literals::str_good_and_civ.ptr(), civ3::crt::string_arg(trade_label(self, ui::TradeLabel::resource_and_civ_tip).ptr()), civ3::crt::string_arg(good), civ3::crt::string_arg(name));
 			ui::show_tip(self, self->hover[5], row, x, y, [&] { return text; });
 			ui::city_cursor(self);
@@ -959,7 +959,7 @@ void draw_counted(TradeAdvisor* self, UiRect* box, TradeLabel text, int32_t labe
 	draw_temp(self, left + 0xf, up + label_y);
 	clear_temp();
 	const int32_t top = up + 5;
-	const auto count = [&](uint32_t g) { return (me()->*Counter)(static_cast<int32_t>(g)); };
+	const auto count = [&](uint32_t g) { return (me()->*Counter)(civ3::game_state, static_cast<int32_t>(g)); };
 	const int32_t total = sum_goods(count);
 	const int32_t step = icon_step(total, box->right - left, 0x46);
 	int32_t x = left + 0x37;
@@ -984,7 +984,7 @@ void civ3::TradeAdvisor::draw_unused() { ui::draw_counted<&civ3::Player::count_r
 void civ3::TradeAdvisor::draw_city_goods(UiRect* box, City* city) {
 	TradeAdvisor* self = this;
 	if (!city) return;
-	const auto has = [&](uint32_t g) { return static_cast<uint8_t>(city->has_resource(static_cast<int32_t>(g))) != 0; };
+	const auto has = [&](uint32_t g) { return static_cast<uint8_t>(city->has_resource(civ3::game_state, static_cast<int32_t>(g))) != 0; };
 	const int32_t left = box->left, top = box->top - 4;
 	const int32_t total = ui::sum_goods([&](uint32_t g) { return has(g) ? 1 : 0; });
 	const int32_t step = ui::icon_step(total, box->right - left, 0x5a);
@@ -1008,17 +1008,17 @@ void civ3::TradeAdvisor::draw_city_goods(UiRect* box, City* city) {
 
 void civ3::TradeAdvisor::draw_civ(UiRect* box, int32_t other) {
 	TradeAdvisor* self = this;
-	Player* them = player(other);
+	Player* them = player(civ3::game_state, other);
 	DrawingFont* font = civ3::ui::font_get(0xc, 0);
 	self->Surface::set_style0(0x80000000, ~0u, 2, 2);
 	ui::clear_temp();
-	ui::append_guest(civ3::temp_str(), them->civ_formal_name());
+	ui::append_guest(civ3::temp_str(), them->civ_formal_name(civ3::game_state));
 	ui::fit(self, 0x50);
 	const int32_t left = box->left, up = box->top;
 	self->Surface::draw_text_at(font, civ3::temp_str().ptr(), static_cast<uint32_t>(left + 10), static_cast<uint32_t>(up + 0x11), static_cast<int32_t>(civ3::temp_str().size()));
 	ui::clear_temp();
 	const auto sells = [&](uint32_t g) {
-		return static_cast<uint8_t>(them->can_export(civ3::the_main_screen().screen_player, static_cast<int32_t>(g), true, 1, true)) != 0;
+		return static_cast<uint8_t>(them->can_export(civ3::game_state, civ3::the_main_screen().screen_player, static_cast<int32_t>(g), true, 1, true)) != 0;
 	};
 	const int32_t total = ui::sum_goods([&](uint32_t g) { return sells(g) ? 1 : 0; });
 	const int32_t step = ui::icon_step(total, box->right - left, 0x5a);
@@ -1131,7 +1131,7 @@ civ3::TradeAdvisor::TradeAdvisor() {
 // not read.
 namespace civ3::ui {
 namespace {
-Player* screen_player_of() { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); }
+Player* screen_player_of() { return player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player)); }
 uint32_t pick(uint32_t count) {
 	const uint32_t n = count & 0xffff;
 	return n ? static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(n)) & 0xffff : 0;
@@ -1140,7 +1140,7 @@ void param_text(uint32_t index, char* text) { civ3::engine::text_param_string(in
 // Whether a player is in the game and played by a person.
 bool human_in_game(int32_t p, bool in_game_first) {
 	Game* game = &the_game();
-	const uint32_t bit = 1u << (static_cast<uint32_t>(player(static_cast<uint32_t>(p))->id) & 31);
+	const uint32_t bit = 1u << (static_cast<uint32_t>(player(civ3::game_state, static_cast<uint32_t>(p))->id) & 31);
 	return in_game_first ? (game->player_bits & bit) && (game->human_players & bit)
 	                     : (game->human_players & bit) && (game->player_bits & bit);
 }
@@ -1153,7 +1153,7 @@ bool civ3::TradeAdvisor::more_advice() {
 	const int32_t goods = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().resource_count));
 	const auto wanted = [&](int32_t g) {
 		Player* me = ui::screen_player_of();
-		return me->imports_resource(g) && !me->spare_resources[g];
+		return me->imports_resource(civ3::game_state, g) && !me->spare_resources[g];
 	};
 	uint32_t count = 0;
 	for (int32_t g = 0; g < goods; ++g)
@@ -1178,11 +1178,11 @@ bool civ3::TradeAdvisor::more_advice() {
 bool civ3::TradeAdvisor::route_advice() {
 	const auto candidate = [&](int32_t j) {
 		Game* game = &the_game();
-		const uint32_t bit = 1u << (static_cast<uint32_t>(player(static_cast<uint32_t>(j))->id) & 31);
+		const uint32_t bit = 1u << (static_cast<uint32_t>(player(civ3::game_state, static_cast<uint32_t>(j))->id) & 31);
 		const int32_t me = civ3::the_main_screen().screen_player;
 		if (!(game->human_players & bit) || j == me || !(game->player_bits & bit)) return false;
-		if (!(player(static_cast<uint32_t>(me))->contact[j] & Player::has_contact)) return false;
-		return !player(static_cast<uint32_t>(me))->trade_route_to(j, true);
+		if (!(player(civ3::game_state, static_cast<uint32_t>(me))->contact[j] & Player::has_contact)) return false;
+		return !player(civ3::game_state, static_cast<uint32_t>(me))->trade_route_to(civ3::game_state, j, true);
 	};
 	uint32_t count = 0;
 	for (int32_t j = 0; j < 32; ++j)
@@ -1192,7 +1192,7 @@ bool civ3::TradeAdvisor::route_advice() {
 	for (int32_t j = 1; j < 32; ++j) {
 		if (!candidate(j)) continue;
 		if (!k) {
-			ui::param_text(0, player(static_cast<uint32_t>(j))->civ_noun());
+			ui::param_text(0, player(civ3::game_state, static_cast<uint32_t>(j))->civ_noun(civ3::game_state));
 			return true;
 		}
 		--k;
@@ -1208,11 +1208,11 @@ bool civ3::TradeAdvisor::route_advice() {
 bool civ3::TradeAdvisor::embargo_advice() {
 	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	const auto enemy = [&](int32_t i) {
-		return i != me() && ui::human_in_game(i, true) && player(static_cast<uint32_t>(me()))->at_war[i];
+		return i != me() && ui::human_in_game(i, true) && player(civ3::game_state, static_cast<uint32_t>(me()))->at_war[i];
 	};
 	const auto partner = [&](int32_t i, int32_t j) {
 		return i != j && j != me() && ui::human_in_game(j, false) &&
-		       player(static_cast<uint32_t>(me()))->can_sign_embargo(i, j, false);
+		       player(civ3::game_state, static_cast<uint32_t>(me()))->can_sign_embargo(civ3::game_state, i, j, false);
 	};
 	uint32_t count = 0;
 	for (int32_t i = 0; i < 32; ++i)
@@ -1226,8 +1226,8 @@ bool civ3::TradeAdvisor::embargo_advice() {
 		for (int32_t j = 0; j < 32; ++j) {
 			if (!partner(i, j)) continue;
 			if (!k) {
-				ui::param_text(0, player(static_cast<uint32_t>(j))->civ_noun());
-				ui::param_text(1, player(static_cast<uint32_t>(i))->civ_formal_name());
+				ui::param_text(0, player(civ3::game_state, static_cast<uint32_t>(j))->civ_noun(civ3::game_state));
+				ui::param_text(1, player(civ3::game_state, static_cast<uint32_t>(i))->civ_formal_name(civ3::game_state));
 				return true;
 			}
 			--k;
@@ -1242,16 +1242,16 @@ bool civ3::TradeAdvisor::has_nothing() {
 	const int32_t goods = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().resource_count));
 	bool none = true;
 	for (int32_t g = 0; g < goods; ++g)
-		if (ui::screen_player_of()->imports_resource(g)) none = false;
+		if (ui::screen_player_of()->imports_resource(civ3::game_state, g)) none = false;
 	return none;
 }
 
 // The copies of a good `player` has to spare for `other` (0x005afcd0): its
 // spare count, where it has the good and may export it to the other.
 uint32_t civ3::TradeAdvisor::net_resource_amount(int32_t good, int32_t from, int32_t to) {
-	Player* p = player(static_cast<uint32_t>(from));
-	if (!p->imports_resource(good)) return 0;
-	if (!p->can_export(to, good, true, 1, true)) return 0;
+	Player* p = player(civ3::game_state, static_cast<uint32_t>(from));
+	if (!p->imports_resource(civ3::game_state, good)) return 0;
+	if (!p->can_export(civ3::game_state, to, good, true, 1, true)) return 0;
 	return p->spare_resources[good];
 }
 

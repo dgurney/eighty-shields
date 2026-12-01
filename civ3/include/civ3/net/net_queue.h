@@ -24,6 +24,8 @@
 
 #include <cstdint>
 
+namespace civ3 { struct GameState; }
+
 namespace civ3::net {
 
 struct QueueNode;
@@ -42,9 +44,9 @@ struct NetQueue : DataIO {
 	NetQueue();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	QueueNode* head;             // 0x1c
 	// Where the methods last left their walk of the queue: the node that
 	// net_queue_next_of_kind finds and net_queue_current reads.

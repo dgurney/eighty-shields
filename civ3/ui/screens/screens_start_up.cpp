@@ -78,7 +78,7 @@ std::pair<int32_t, int32_t> centred_block_corner() { return {left_margin(), top_
 
 void civ3::MainScreen::init() {
 	MainScreen* self = this;
-	self->scroll_speed = prefs::read_int(::civ3::source_literals::str_scroll_speed.ptr(), 1, 0);
+	self->scroll_speed = prefs::read_int(civ3::game_state, ::civ3::source_literals::str_scroll_speed.ptr(), 1, 0);
 	Window* absent(0);
 	engine::WindowFrameMetrics* no_frame(0);
 	Form* form = static_cast<Form*>(self);
@@ -236,7 +236,7 @@ void civ3::CityForm::init() {
 	self->art_era = -1;
 	surface->Surface::init(static_cast<uint32_t>(ui::the_screen_width()), static_cast<uint32_t>(ui::the_screen_height()), 0, 1, 0, 0);
 	char* const path =
-		the_scenario().resolve(::civ3::source_literals::str_art_city_background.ptr(), true);
+		the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_art_city_background.ptr(), true);
 	char* const kept = self->paths[1].ptr();
 	// The background read anew where its path differs from the one kept,
 	// whose copy is the original's inlined strcpy.

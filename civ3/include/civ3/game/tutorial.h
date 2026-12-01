@@ -15,6 +15,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 struct Tutorial : DataIO {
 	static constexpr bool partial = true;
 
@@ -24,7 +26,7 @@ struct Tutorial : DataIO {
 	~Tutorial();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t record_size() override;
+	uint32_t record_size(GameState&) override;
 	uint8_t on;                        // 0x001c, it runs, its texts loaded (the global tutorial_on)
 	uint8_t city_lessons_given;        // 0x001d, set by the city screen's lessons
 	uint8_t pad0[0x20 - 0x1e];
@@ -54,27 +56,27 @@ struct Tutorial : DataIO {
 	// after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
 	// the name), each in a block of its own, and it running; 1 where the file
 	// or the key is missing, which leaves it as it was, else 0.
-	uint32_t load();
+	uint32_t load(GameState&);
 	// It started (its texts loaded, load's result) where it does not
 	// run yet, or stopped (unload), as the preferences' check box and the
 	// game's start and load ask (0x005b0b00); 0 but for the load.
-	uint32_t set_on(bool on);
+	uint32_t set_on(GameState&, bool on);
 	// Its lesson of a city in disorder (0x005b1830, civ3/game/city_disorder.cpp).
-	bool disorder_lesson(City* city);
+	bool disorder_lesson(GameState&, City* city);
 	// The lessons of the selected unit and their helpers
 	// (civ3/game/tutorial_lessons.cpp).
-	void show_lesson(const char* lesson_key, uint32_t flags);
-	void unit_lessons();
-	bool city_site_lesson(Unit* u);
-	bool irrigate_lesson(Unit* u);
-	bool mine_lesson(Unit* u);
-	bool road_lesson(Unit* u);
-	bool luxury_lesson(Unit* u);
-	bool one_city_lesson(Unit* u);
-	int32_t unit_type_needing(int32_t resource);
+	void show_lesson(GameState&, const char* lesson_key, uint32_t flags);
+	void unit_lessons(GameState&);
+	bool city_site_lesson(GameState&, Unit* u);
+	bool irrigate_lesson(GameState&, Unit* u);
+	bool mine_lesson(GameState&, Unit* u);
+	bool road_lesson(GameState&, Unit* u);
+	bool luxury_lesson(GameState&, Unit* u);
+	bool one_city_lesson(GameState&, Unit* u);
+	int32_t unit_type_needing(GameState&, int32_t resource);
 	int32_t city_site_kind(int32_t* site, int32_t* other);
-	int32_t strategic_resource_near(Unit* u);
-	int32_t luxury_near(Unit* u);
+	int32_t strategic_resource_near(GameState&, Unit* u);
+	int32_t luxury_near(GameState&, Unit* u);
 };
 
 inline constexpr SavedRange<Tutorial> tutorial_block = CIV3_SAVED(Tutorial, on, given);

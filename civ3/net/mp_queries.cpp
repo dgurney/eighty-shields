@@ -56,7 +56,7 @@ void civ3::MpObject::queue_build_city() {
 	constexpr uint32_t build_city_command = 0x20000002;
 	if (!net::may_act(self) || self->paused || self->steps_since_reset <= 3) return;
 	if (mp::animation_queued(net::current_unit()->id)) return;
-	if (!net::current_unit()->can_perform_command(build_city_command)) return;
+	if (!net::current_unit()->can_perform_command(civ3::game_state, build_city_command)) return;
 	const uint32_t now = platform::timer::milliseconds();
 	Unit* unit = net::current_unit();
 	if (!unit) return;

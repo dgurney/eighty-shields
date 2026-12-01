@@ -72,7 +72,7 @@ int32_t player_gold(Player* p) {
 }
 
 int32_t unit_hp(Unit* u) {
-	return u->max_hit_points() - u->damage;
+	return u->max_hit_points(civ3::game_state) - u->damage;
 }
 
 int32_t neighbor_dir(int32_t from_x, int32_t from_y, int32_t to_x, int32_t to_y) {
@@ -89,7 +89,7 @@ int32_t pick_bystander(int32_t exclude_a, int32_t exclude_b = -1) {
 	const uint32_t bits = the_game().player_bits;
 	for (int32_t pid = 1; pid < static_cast<int32_t>(Player::count); ++pid) {
 		if (!(bits & (1u << pid)) || pid == exclude_a || pid == exclude_b) continue;
-		if (exclude_b > 0 && (player(static_cast<uint32_t>(exclude_b))->treaties[pid] & 5u))
+		if (exclude_b > 0 && (player(civ3::game_state, static_cast<uint32_t>(exclude_b))->treaties[pid] & 5u))
 			continue;
 		return pid;
 	}
@@ -110,7 +110,7 @@ bool find_or_stage_adjacent_siege(int32_t attacker_owner, auto unit_pred, City*&
 	for (int32_t cid = 0; cid <= cities->last; ++cid) {
 		City* c = find_city(cities, cid);
 		if (!c || c->owner == attacker_owner || c->owner == 0) continue;
-		if (!f->choose_defender(c->x, c->y)) continue;
+		if (!f->choose_defender(civ3::game_state, c->x, c->y)) continue;
 		for (int32_t uid = 0; uid <= units->last; ++uid) {
 			Unit* u = find_unit(units, uid);
 			if (!u || u->owner != attacker_owner || !unit_pred(u)) continue;
@@ -130,16 +130,16 @@ bool find_or_stage_adjacent_siege(int32_t attacker_owner, auto unit_pred, City*&
 	for (int32_t cid = 0; cid <= cities->last; ++cid) {
 		City* c = find_city(cities, cid);
 		if (!c || c->owner == attacker_owner || c->owner == 0) continue;
-		if (!f->choose_defender(c->x, c->y)) continue;
+		if (!f->choose_defender(civ3::game_state, c->x, c->y)) continue;
 		for (int32_t d = 1; d <= 8; ++d) {
 			map::neighbor_offset(d, dx.ptr(), dy.ptr());
 			const int32_t nx = the_map().wrap_x(c->x + dx.get());
 			const int32_t ny = the_map().wrap_y(c->y + dy.get());
 			if (!the_map().in_bounds(nx, ny)) continue;
-			Tile* t = map::tile_at(nx, ny);
-			if (t->is_water() || map::city_at(nx, ny)) continue;
-			if (f->choose_defender(nx, ny)) continue;
-			u->move(nx, ny);
+			Tile* t = map::tile_at(civ3::game_state, nx, ny);
+			if (t->is_water() || map::city_at(civ3::game_state, nx, ny)) continue;
+			if (f->choose_defender(civ3::game_state, nx, ny)) continue;
+			u->move(civ3::game_state, nx, ny);
 			const int32_t att_dir = neighbor_dir(u->x, u->y, c->x, c->y);
 			if (att_dir >= 1 && att_dir <= 8) {
 				out_city = c;
@@ -161,18 +161,18 @@ h.load_save("saves/rome_unit_actions.SAV");
 	Fighter* f = &the_fighter();
 
 	Unit* knight = find_unit_if([&](Unit* u) {
-		return u->owner == 1 && u->attack_strength() > 0 &&
-		       u->defence_strength() > 0 &&
-		       !u->has_ability(biq::UnitType::army);
+		return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
+		       u->defence_strength(civ3::game_state) > 0 &&
+		       !u->has_ability(civ3::game_state, biq::UnitType::army);
 	});
 	Unit* rifle = find_unit_if([&](Unit* u) {
 		return u->owner == 1 && u->id != knight->id &&
-		       u->attack_strength() > 0 &&
-		       u->defence_strength() > 0 &&
-		       u->attack_strength() != knight->attack_strength();
+		       u->attack_strength(civ3::game_state) > 0 &&
+		       u->defence_strength(civ3::game_state) > 0 &&
+		       u->attack_strength(civ3::game_state) != knight->attack_strength(civ3::game_state);
 	});
 	Unit* worker = find_unit_if([&](Unit* u) {
-		return u->owner == 1 && u->defence_strength() == 0;
+		return u->owner == 1 && u->defence_strength(civ3::game_state) == 0;
 	});
 	h.require(static_cast<bool>(knight) && static_cast<bool>(rifle) && static_cast<bool>(worker),
 	          "Distinct Roman units found");
@@ -183,7 +183,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 	});
 	Unit* king = nullptr;
 	if (king_type >= 0) {
-		king = player(1)->spawn_unit(king_type, knight->x, knight->y, -1, -1, 1, 0, -1);
+		king = player(civ3::game_state, 1)->spawn_unit(civ3::game_state, king_type, knight->x, knight->y, -1, -1, 1, 0, -1);
 	}
 
 	Unit* none_u = nullptr;
@@ -192,15 +192,15 @@ h.load_save("saves/rome_unit_actions.SAV");
 	{
 		h.set_game_rng(kSeedA);
 		Record r;
-		r.add("vs_none_pos", f->prefer_defender(knight, 10, none_u, 0, true))
-		 .add("vs_none_zero_pos", f->prefer_defender(worker, 0, none_u, 0, true))
-		 .add("vs_none_zero_any", f->prefer_defender(worker, 0, none_u, 0, false))
-		 .add("stronger", f->prefer_defender(rifle, 20, knight, 10, true))
-		 .add("weaker", f->prefer_defender(knight, 10, rifle, 20, true))
-		 .add("tie_a_vs_b", f->prefer_defender(knight, 12, rifle, 12, true))
-		 .add("tie_b_vs_a", f->prefer_defender(rifle, 12, knight, 12, true))
-		 .add("king_vs_norm", king ? f->prefer_defender(king, 50, knight, 10, true) : -1)
-		 .add("norm_vs_king", king ? f->prefer_defender(knight, 10, king, 50, true) : -1)
+		r.add("vs_none_pos", f->prefer_defender(civ3::game_state, knight, 10, none_u, 0, true))
+		 .add("vs_none_zero_pos", f->prefer_defender(civ3::game_state, worker, 0, none_u, 0, true))
+		 .add("vs_none_zero_any", f->prefer_defender(civ3::game_state, worker, 0, none_u, 0, false))
+		 .add("stronger", f->prefer_defender(civ3::game_state, rifle, 20, knight, 10, true))
+		 .add("weaker", f->prefer_defender(civ3::game_state, knight, 10, rifle, 20, true))
+		 .add("tie_a_vs_b", f->prefer_defender(civ3::game_state, knight, 12, rifle, 12, true))
+		 .add("tie_b_vs_a", f->prefer_defender(civ3::game_state, rifle, 12, knight, 12, true))
+		 .add("king_vs_norm", king ? f->prefer_defender(civ3::game_state, king, 50, knight, 10, true) : -1)
+		 .add("norm_vs_king", king ? f->prefer_defender(civ3::game_state, knight, 10, king, 50, true) : -1)
 		 .hex("rng", h.game_rng());
 		h.check("prefer_defender_matrix", r);
 	}
@@ -209,13 +209,13 @@ h.load_save("saves/rome_unit_actions.SAV");
 	{
 		h.set_game_rng(kSeedA);
 		Record r;
-		r.add("vs_none_pos", f->prefer_attacker(knight, 10, none_u, 0, true))
-		 .add("vs_none_zero_pos", f->prefer_attacker(worker, 0, none_u, 0, true))
-		 .add("vs_none_zero_any", f->prefer_attacker(worker, 0, none_u, 0, false))
-		 .add("stronger", f->prefer_attacker(rifle, 20, knight, 10, true))
-		 .add("weaker", f->prefer_attacker(knight, 10, rifle, 20, true))
-		 .add("tie_a_vs_b", f->prefer_attacker(knight, 12, rifle, 12, true))
-		 .add("tie_b_vs_a", f->prefer_attacker(rifle, 12, knight, 12, true))
+		r.add("vs_none_pos", f->prefer_attacker(civ3::game_state, knight, 10, none_u, 0, true))
+		 .add("vs_none_zero_pos", f->prefer_attacker(civ3::game_state, worker, 0, none_u, 0, true))
+		 .add("vs_none_zero_any", f->prefer_attacker(civ3::game_state, worker, 0, none_u, 0, false))
+		 .add("stronger", f->prefer_attacker(civ3::game_state, rifle, 20, knight, 10, true))
+		 .add("weaker", f->prefer_attacker(civ3::game_state, knight, 10, rifle, 20, true))
+		 .add("tie_a_vs_b", f->prefer_attacker(civ3::game_state, knight, 12, rifle, 12, true))
+		 .add("tie_b_vs_a", f->prefer_attacker(civ3::game_state, rifle, 12, knight, 12, true))
 		 .hex("rng", h.game_rng());
 		h.check("prefer_attacker_matrix", r);
 	}
@@ -224,15 +224,15 @@ h.load_save("saves/rome_unit_actions.SAV");
 	{
 		h.set_game_rng(kSeedA);
 		Record r;
-		r.add("vs_none_pos", f->prefer_weaker_defender(knight, 10, none_u, 0, true))
-		 .add("vs_none_zero_pos", f->prefer_weaker_defender(worker, 0, none_u, 0, true))
-		 .add("vs_none_zero_any", f->prefer_weaker_defender(worker, 0, none_u, 0, false))
-		 .add("weaker", f->prefer_weaker_defender(knight, 10, rifle, 20, true))
-		 .add("stronger", f->prefer_weaker_defender(rifle, 20, knight, 10, true))
-		 .add("tie_a_vs_b", f->prefer_weaker_defender(knight, 12, rifle, 12, true))
-		 .add("tie_b_vs_a", f->prefer_weaker_defender(rifle, 12, knight, 12, true))
-		 .add("king_vs_norm", king ? f->prefer_weaker_defender(king, 1, knight, 10, true) : -1)
-		 .add("norm_vs_king", king ? f->prefer_weaker_defender(knight, 10, king, 1, true) : -1)
+		r.add("vs_none_pos", f->prefer_weaker_defender(civ3::game_state, knight, 10, none_u, 0, true))
+		 .add("vs_none_zero_pos", f->prefer_weaker_defender(civ3::game_state, worker, 0, none_u, 0, true))
+		 .add("vs_none_zero_any", f->prefer_weaker_defender(civ3::game_state, worker, 0, none_u, 0, false))
+		 .add("weaker", f->prefer_weaker_defender(civ3::game_state, knight, 10, rifle, 20, true))
+		 .add("stronger", f->prefer_weaker_defender(civ3::game_state, rifle, 20, knight, 10, true))
+		 .add("tie_a_vs_b", f->prefer_weaker_defender(civ3::game_state, knight, 12, rifle, 12, true))
+		 .add("tie_b_vs_a", f->prefer_weaker_defender(civ3::game_state, rifle, 12, knight, 12, true))
+		 .add("king_vs_norm", king ? f->prefer_weaker_defender(civ3::game_state, king, 1, knight, 10, true) : -1)
+		 .add("norm_vs_king", king ? f->prefer_weaker_defender(civ3::game_state, knight, 10, king, 1, true) : -1)
 		 .hex("rng", h.game_rng());
 		h.check("prefer_weaker_defender_matrix", r);
 	}
@@ -252,7 +252,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 		return u->owner == 1 && u->x == rome->x && u->y == rome->y &&
 		       the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
 		           biq::UnitType::land &&
-		       u->defence_strength() > 0;
+		       u->defence_strength(civ3::game_state) > 0;
 	});
 	Unit* air_u = find_unit_if([&](Unit* u) {
 		return u->owner == 1 &&
@@ -277,13 +277,13 @@ h.load_save("saves/rome_unit_actions.SAV");
 	{
 		h.set_game_rng(kSeedA);
 		const int32_t saved_dmg = land_u->damage;
-		const bool land_on_land = f->can_defend(land_u, rome->x, rome->y);
-		const bool land_on_water = f->can_defend(land_u, sea_u->x, sea_u->y);
-		const bool sea_on_water = f->can_defend(sea_u, sea_u->x, sea_u->y);
-		const bool sea_on_city = f->can_defend(sea_u, rome->x, rome->y);
-		const bool air_in_city = f->can_defend(air_u, rome->x, rome->y);
-		land_u->damage = land_u->max_hit_points();
-		const bool land_dead = f->can_defend(land_u, rome->x, rome->y);
+		const bool land_on_land = f->can_defend(civ3::game_state, land_u, rome->x, rome->y);
+		const bool land_on_water = f->can_defend(civ3::game_state, land_u, sea_u->x, sea_u->y);
+		const bool sea_on_water = f->can_defend(civ3::game_state, sea_u, sea_u->x, sea_u->y);
+		const bool sea_on_city = f->can_defend(civ3::game_state, sea_u, rome->x, rome->y);
+		const bool air_in_city = f->can_defend(civ3::game_state, air_u, rome->x, rome->y);
+		land_u->damage = land_u->max_hit_points(civ3::game_state);
+		const bool land_dead = f->can_defend(civ3::game_state, land_u, rome->x, rome->y);
 		land_u->damage = saved_dmg;
 
 		Record r;
@@ -300,12 +300,12 @@ h.load_save("saves/rome_unit_actions.SAV");
 	// choose_defender & choose_weakest_defender on Rome's multi-unit stack and off-map.
 	{
 		h.set_game_rng(kSeedA);
-		Unit* best = f->choose_defender(rome->x, rome->y);
-		Unit* weakest = f->choose_weakest_defender(rome->x, rome->y);
-		Unit* offmap_best = f->choose_defender(-1, -1);
-		Unit* offmap_weak = f->choose_weakest_defender(-1, -1);
-		Unit* sea_best = f->choose_defender(enemy_sea->x, enemy_sea->y);
-		Unit* sea_weak = f->choose_weakest_defender(enemy_sea->x, enemy_sea->y);
+		Unit* best = f->choose_defender(civ3::game_state, rome->x, rome->y);
+		Unit* weakest = f->choose_weakest_defender(civ3::game_state, rome->x, rome->y);
+		Unit* offmap_best = f->choose_defender(civ3::game_state, -1, -1);
+		Unit* offmap_weak = f->choose_weakest_defender(civ3::game_state, -1, -1);
+		Unit* sea_best = f->choose_defender(civ3::game_state, enemy_sea->x, enemy_sea->y);
+		Unit* sea_weak = f->choose_weakest_defender(civ3::game_state, enemy_sea->x, enemy_sea->y);
 
 		Record r;
 		r.add("rome_best_type", best ? best->type : -1)
@@ -328,12 +328,12 @@ h.load_save("saves/rome_unit_actions.SAV");
 		});
 		h.require(static_cast<bool>(bomber), "Roman bomber present");
 
-		Unit* bd_normal = f->bombard_defender(enemy_sea, rome->x, rome->y, enemy_sea->owner, false, false);
-		Unit* bd_lethal = f->bombard_defender(enemy_sea, rome->x, rome->y, enemy_sea->owner, true, true);
-		Unit* bd_sea = f->bombard_defender(bomber, enemy_sea->x, enemy_sea->y, bomber->owner, false, false);
-		const int32_t air_targets_rome = f->air_bombard_targets(enemy_sea, rome->x, rome->y);
+		Unit* bd_normal = f->bombard_defender(civ3::game_state, enemy_sea, rome->x, rome->y, enemy_sea->owner, false, false);
+		Unit* bd_lethal = f->bombard_defender(civ3::game_state, enemy_sea, rome->x, rome->y, enemy_sea->owner, true, true);
+		Unit* bd_sea = f->bombard_defender(civ3::game_state, bomber, enemy_sea->x, enemy_sea->y, bomber->owner, false, false);
+		const int32_t air_targets_rome = f->air_bombard_targets(civ3::game_state, enemy_sea, rome->x, rome->y);
 		const int32_t air_targets_sea =
-		    f->air_bombard_targets(bomber, enemy_sea->x, enemy_sea->y);
+		    f->air_bombard_targets(civ3::game_state, bomber, enemy_sea->x, enemy_sea->y);
 
 		Record r;
 		r.add("bd_normal_type", bd_normal ? bd_normal->type : -1)
@@ -350,11 +350,11 @@ h.load_save("saves/rome_unit_actions.SAV");
 		h.set_game_rng(kSeedA);
 		const uint32_t saved_prefs = the_game().preferences;
 		the_game().preferences = 0xffffffffu;
-		const bool own_all_on = f->shows_battle(land_u, enemy_sea, false);
-		const bool own_always = f->shows_battle(land_u, enemy_sea, true);
+		const bool own_all_on = f->shows_battle(civ3::game_state, land_u, enemy_sea, false);
+		const bool own_always = f->shows_battle(civ3::game_state, land_u, enemy_sea, true);
 		the_game().preferences = 0u;
-		const bool own_all_off = f->shows_battle(land_u, enemy_sea, false);
-		const bool own_off_always = f->shows_battle(land_u, enemy_sea, true);
+		const bool own_all_off = f->shows_battle(civ3::game_state, land_u, enemy_sea, false);
+		const bool own_off_always = f->shows_battle(civ3::game_state, land_u, enemy_sea, true);
 		the_game().preferences = saved_prefs;
 
 		Record r;
@@ -376,33 +376,33 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 
 	City* arbela = find_city_if([&](City* c) { return c->owner != 1; });
 	Unit* marauder = find_unit_if([&](Unit* u) {
-		return u->owner == 1 && u->attack_strength() > 0 &&
+		return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
 		       the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 	});
 	Unit* catapult = find_unit_if([&](Unit* u) {
 		biq::UnitType* t = &the_scenario().unit_types[static_cast<uint32_t>(u->type)];
 		return u->owner == 1 && t->bombard_strength > 0 && t->bombard_range > 0 && t->rate_of_fire > 0;
 	});
-	Unit* defender = f->choose_defender(arbela->x, arbela->y);
+	Unit* defender = f->choose_defender(civ3::game_state, arbela->x, arbela->y);
 	h.require(static_cast<bool>(arbela) && static_cast<bool>(marauder) && static_cast<bool>(catapult) &&
 	          static_cast<bool>(defender),
 	          "Huns attacker, catapult, and Arbela defender present");
 
 	// Spawn a friendly catapult on Arbela's tile to act as defensive bombarder.
-	Unit* def_cat = player(defender->owner)->spawn_unit(catapult->type, arbela->x, arbela->y, -1, -1, 1, 0, -1);
+	Unit* def_cat = player(civ3::game_state, defender->owner)->spawn_unit(civ3::game_state, catapult->type, arbela->x, arbela->y, -1, -1, 1, 0, -1);
 	h.require(static_cast<bool>(def_cat), "Defensive catapult spawned");
 
 	{
 		h.set_game_rng(kSeedA);
-		Unit* picked = f->defensive_bombarder(marauder, defender);
+		Unit* picked = f->defensive_bombarder(civ3::game_state, marauder, defender);
 		// Already-bombarded (0x40) is skipped.
 		def_cat->status |= 0x40u;
-		Unit* skipped_used = f->defensive_bombarder(marauder, defender);
+		Unit* skipped_used = f->defensive_bombarder(civ3::game_state, marauder, defender);
 		def_cat->status &= ~0x40u;
 		// Attacker at 1 HP cannot be defensively bombarded.
 		const int32_t saved_dmg = marauder->damage;
-		marauder->damage = marauder->max_hit_points() - 1;
-		Unit* skipped_1hp = f->defensive_bombarder(marauder, defender);
+		marauder->damage = marauder->max_hit_points(civ3::game_state) - 1;
+		Unit* skipped_1hp = f->defensive_bombarder(civ3::game_state, marauder, defender);
 		marauder->damage = saved_dmg;
 
 		Record r;
@@ -420,18 +420,18 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		City* c = find_city_if([&](City* city) { return city->owner != 1; });
 		Unit* att = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->attack_strength() > 0 &&
+			return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 		});
 		Unit* cat = find_unit_if([&](Unit* u) {
 			biq::UnitType* t = &the_scenario().unit_types[static_cast<uint32_t>(u->type)];
 			return u->owner == 1 && t->bombard_strength > 0 && t->bombard_range > 0 && t->rate_of_fire > 0;
 		});
-		Unit* def = f->choose_defender(c->x, c->y);
-		Unit* dcat = player(def->owner)->spawn_unit(cat->type, c->x, c->y, -1, -1, 1, 0, -1);
-		att->damage = att->max_hit_points() - 2; // hit brings attacker to 1 HP -> aggression
+		Unit* def = f->choose_defender(civ3::game_state, c->x, c->y);
+		Unit* dcat = player(civ3::game_state, def->owner)->spawn_unit(civ3::game_state, cat->type, c->x, c->y, -1, -1, 1, 0, -1);
+		att->damage = att->max_hit_points(civ3::game_state) - 2; // hit brings attacker to 1 HP -> aggression
 		h.set_game_rng(seeds[i]);
-		f->defensive_bombard_damage(dcat, att);
+		f->defensive_bombard_damage(civ3::game_state, dcat, att);
 
 		Record r;
 		r.add("att_hp", unit_hp(att))
@@ -453,15 +453,15 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	Unit* marauder = nullptr;
 	int32_t dir = -1;
 	const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* u) {
-		    return u->attack_strength() > 0 &&
+		    return u->attack_strength(civ3::game_state) > 0 &&
 		           the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 	    }, arbela, marauder, dir);
-	Unit* def = staged ? f->choose_defender(arbela->x, arbela->y) : nullptr;
+	Unit* def = staged ? f->choose_defender(civ3::game_state, arbela->x, arbela->y) : nullptr;
 	h.require(staged && static_cast<bool>(def), "Adjacent Marauder and enemy city defender present");
 
 	{
 		h.set_game_rng(kSeedA);
-		f->begin(marauder, dir, nullptr);
+		f->begin(civ3::game_state, marauder, dir, nullptr);
 		Record r;
 		r.add("att_id", f->attacker ? (*f->attacker).id : -1)
 		 .add("def_id", f->defender ? (*f->defender).id : -1)
@@ -475,7 +475,7 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 
 	{
 		h.set_game_rng(kSeedA);
-		f->begin_against(marauder, def, dir);
+		f->begin_against(civ3::game_state, marauder, def, dir);
 		Record r;
 		r.add("att_id", f->attacker ? (*f->attacker).id : -1)
 		 .add("def_id", f->defender ? (*f->defender).id : -1)
@@ -489,9 +489,9 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	{
 		h.set_game_rng(kSeedA);
 		const int32_t set_ret = marauder->set_opponent(def);
-		Unit* got = marauder->get_opponent();
+		Unit* got = marauder->get_opponent(civ3::game_state);
 		const int32_t clear_ret = marauder->set_opponent(nullptr);
-		Unit* cleared = marauder->get_opponent();
+		Unit* cleared = marauder->get_opponent(civ3::game_state);
 
 		Record r;
 		r.add("set_ret", set_ret)
@@ -512,13 +512,13 @@ h.load_save("saves/rome_unit_actions.SAV");
 	City* rome = find_city_if([&](City* c) { return c->owner == 1; });
 	Unit* u1 = find_unit_if([&](Unit* u) {
 		return u->owner == 1 && u->x == rome->x && u->y == rome->y &&
-		       u->attack_strength() > 0 && u->defence_strength() > 0 &&
-		       !u->has_ability(biq::UnitType::army);
+		       u->attack_strength(civ3::game_state) > 0 && u->defence_strength(civ3::game_state) > 0 &&
+		       !u->has_ability(civ3::game_state, biq::UnitType::army);
 	});
 	Unit* u2 = find_unit_if([&](Unit* u) {
 		return u->owner == 1 && u->x == rome->x && u->y == rome->y && u->id != u1->id &&
-		       u->attack_strength() > 0 && u->defence_strength() > 0 &&
-		       !u->has_ability(biq::UnitType::army);
+		       u->attack_strength(civ3::game_state) > 0 && u->defence_strength(civ3::game_state) > 0 &&
+		       !u->has_ability(civ3::game_state, biq::UnitType::army);
 	});
 	h.require(static_cast<bool>(rome) && static_cast<bool>(u1) && static_cast<bool>(u2),
 	          "Two Roman land units in Rome");
@@ -526,7 +526,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 	// Non-army unit returns itself.
 	{
 		h.set_game_rng(kSeedA);
-		Unit* self_res = u1->army_fighter(4, 1u);
+		Unit* self_res = u1->army_fighter(civ3::game_state, 4, 1u);
 		Record r;
 		r.add("is_self", self_res && self_res->id == u1->id)
 		 .hex("rng", h.game_rng());
@@ -534,20 +534,20 @@ h.load_save("saves/rome_unit_actions.SAV");
 	}
 
 	const int32_t army_type = the_scenario().rules.build_army_unit;
-	Unit* army = player(1)->spawn_unit(army_type, rome->x, rome->y, -1, -1, 1, 0, -1);
+	Unit* army = player(civ3::game_state, 1)->spawn_unit(civ3::game_state, army_type, rome->x, rome->y, -1, -1, 1, 0, -1);
 	h.require(static_cast<bool>(army), "Spawned army");
-	u1->load(army);
-	u2->load(army);
+	u1->load(civ3::game_state, army);
+	u2->load(civ3::game_state, army);
 
-	const int32_t max_hp = army->max_hit_points();
+	const int32_t max_hp = army->max_hit_points(civ3::game_state);
 	{
 		h.set_game_rng(kSeedA);
 		Record r;
 		r.add("max_hp", max_hp);
 		for (int32_t dmg : {0, max_hp / 2, max_hp - 1}) {
 			army->damage = dmg;
-			Unit* atk_pick = army->army_fighter(max_hp, 1u);
-			Unit* def_pick = army->army_fighter(max_hp, 0u);
+			Unit* atk_pick = army->army_fighter(civ3::game_state, max_hp, 1u);
+			Unit* def_pick = army->army_fighter(civ3::game_state, max_hp, 0u);
 			r.add("atk_" + std::to_string(dmg), atk_pick ? atk_pick->type : -1)
 			 .add("def_" + std::to_string(dmg), def_pick ? def_pick->type : -1);
 		}
@@ -564,7 +564,7 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	disable_animations();
 
 	Unit* marauder = find_unit_if([&](Unit* u) {
-		return u->owner == 1 && u->attack_strength() > 0 &&
+		return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
 		       the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 	});
 	h.require(static_cast<bool>(marauder), "Huns Marauder present");
@@ -578,9 +578,9 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 			const int32_t nx = the_map().wrap_x(marauder->x + dx.get());
 			const int32_t ny = the_map().wrap_y(marauder->y + dy.get());
 			if (!the_map().in_bounds(nx, ny)) continue;
-			Tile* t = map::tile_at(nx, ny);
-			if (!t->is_water() && !map::city_at(nx, ny) &&
-			    !the_fighter().choose_defender(nx, ny)) {
+			Tile* t = map::tile_at(civ3::game_state, nx, ny);
+			if (!t->is_water() && !map::city_at(civ3::game_state, nx, ny) &&
+			    !the_fighter().choose_defender(civ3::game_state, nx, ny)) {
 				open_dir = d;
 				break;
 			}
@@ -588,7 +588,7 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		h.require(open_dir >= 1, "Open adjacent land tile for retreat");
 		const int32_t sx = marauder->x, sy = marauder->y;
 		h.set_game_rng(kSeedA);
-		const bool ok = marauder->retreat(open_dir);
+		const bool ok = marauder->retreat(civ3::game_state, open_dir);
 		Record r;
 		r.add("retreated", ok)
 		 .add("moved", marauder->x != sx || marauder->y != sy)
@@ -610,14 +610,14 @@ void test_score_kill(Harness& h) {
 		// Use AI player (owner > 1) without an existing MGL as winner so MGL creation can trigger without human dialog.
 		const int32_t leader_type = the_scenario().rules.battle_created_unit;
 		Unit* enemy = find_unit_if([&](Unit* u) {
-			return u->owner > 1 && u->attack_strength() > 0 &&
+			return u->owner > 1 && u->attack_strength(civ3::game_state) > 0 &&
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
 			           biq::UnitType::land &&
 			       (leader_type < 0 ||
-			        player(static_cast<uint32_t>(u->owner))->unit_type_counts[leader_type] == 0);
+			        player(civ3::game_state, static_cast<uint32_t>(u->owner))->unit_type_counts[leader_type] == 0);
 		});
 		Unit* victim = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->attack_strength() > 0 &&
+			return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
 			           biq::UnitType::land;
 		});
@@ -627,7 +627,7 @@ void test_score_kill(Harness& h) {
 		enemy->experience = 1;
 		enemy->status &= ~2u;
 		h.set_game_rng(kSeedA);
-		enemy->score_kill(victim, true);
+		enemy->score_kill(civ3::game_state, victim, true);
 		const int32_t exp_after_roll = enemy->experience;
 		const uint32_t st_after_roll = enemy->status;
 		const uint32_t rng_after_roll = h.game_rng();
@@ -636,7 +636,7 @@ void test_score_kill(Harness& h) {
 		enemy->experience = 2;
 		enemy->status |= 2u;
 		h.set_game_rng(kSeedB);
-		enemy->score_kill(victim, false);
+		enemy->score_kill(civ3::game_state, victim, false);
 		const int32_t exp_guaranteed = enemy->experience;
 		const uint32_t rng_guaranteed = h.game_rng();
 
@@ -647,7 +647,7 @@ void test_score_kill(Harness& h) {
 			enemy->experience = 3;
 			enemy->status &= ~Unit::made_leader;
 			h.set_game_rng(s * 0x01010101u);
-			enemy->score_kill(victim, true);
+			enemy->score_kill(civ3::game_state, victim, true);
 			if (enemy->status & Unit::made_leader) {
 				++leaders_made;
 				mgl_rng_final = h.game_rng();
@@ -671,17 +671,17 @@ void test_score_kill(Harness& h) {
 		h.load_save("saves/rome_golden_ages.SAV");
 		disable_animations();
 		Unit* uu = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->has_ability(0xf);
+			return u->owner == 1 && u->has_ability(civ3::game_state, 0xf);
 		});
 		Unit* foe = find_unit_if([&](Unit* u) { return u->owner > 1; });
 		h.require(static_cast<bool>(uu) && static_cast<bool>(foe), "Roman Legionary UU and foe present");
 
 		// Set screen_player to a bystander so triggering Golden Age does not open a modal dialog.
 		the_main_screen().screen_player = pick_bystander(1, foe->owner);
-		const int32_t ga_before = player(1)->golden_age_end;
+		const int32_t ga_before = player(civ3::game_state, 1)->golden_age_end;
 		h.set_game_rng(kSeedA);
-		uu->score_kill(foe, true);
-		const int32_t ga_after = player(1)->golden_age_end;
+		uu->score_kill(civ3::game_state, foe, true);
+		const int32_t ga_after = player(civ3::game_state, 1)->golden_age_end;
 
 		Record r;
 		r.add("ga_before", ga_before)
@@ -706,22 +706,22 @@ Fighter* f = &the_fighter();
 		Unit* marauder = nullptr;
 		int32_t dir = -1;
 		const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* u) {
-			    return u->attack_strength() > 0 &&
+			    return u->attack_strength(civ3::game_state) > 0 &&
 			           the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 		    }, arbela, marauder, dir);
 		h.require(staged, "Marauder adjacent to enemy city");
-		player(1)->at_war[static_cast<int32_t>(arbela->owner)] = 1;
-		player(static_cast<uint32_t>(arbela->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(arbela->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(arbela->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, arbela->owner);
 		const int32_t mid = marauder->id;
 		const int32_t victim_owner = arbela->owner;
 
 		h.set_game_rng(seeds[i]);
 		h.set_crt_rng(seeds[i]);
-		const bool won = f->fight(marauder, dir, nullptr);
+		const bool won = f->fight(civ3::game_state, marauder, dir, nullptr);
 		Unit* alive_att = find_unit(&the_unit_list(), mid);
 		const int32_t after = (won && alive_att)
-		                          ? alive_att->after_win(arbela->x, arbela->y, victim_owner)
+		                          ? alive_att->after_win(civ3::game_state, arbela->x, arbela->y, victim_owner)
 		                          : -1;
 		Record r;
 		r.add("won", won)
@@ -738,7 +738,7 @@ Fighter* f = &the_fighter();
 		h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		disable_animations();
 		Unit* marauder = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->attack_strength() > 0 &&
+			return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 		});
 		h.require(static_cast<bool>(marauder), "Marauder present");
@@ -750,14 +750,14 @@ Fighter* f = &the_fighter();
 			const int32_t nx = the_map().wrap_x(marauder->x + dx.get());
 			const int32_t ny = the_map().wrap_y(marauder->y + dy.get());
 			if (!the_map().in_bounds(nx, ny)) continue;
-			if (!f->choose_defender(nx, ny) && !map::city_at(nx, ny)) {
+			if (!f->choose_defender(civ3::game_state, nx, ny) && !map::city_at(civ3::game_state, nx, ny)) {
 				empty_dir = d;
 				break;
 			}
 		}
 		h.require(empty_dir >= 1, "Adjacent empty tile found");
 		h.set_game_rng(kSeedA);
-		const bool won = f->fight(marauder, empty_dir, nullptr);
+		const bool won = f->fight(civ3::game_state, marauder, empty_dir, nullptr);
 		Record r;
 		r.add("won", won).hex("rng", h.game_rng());
 		h.check("fight_empty_tile", r);
@@ -771,22 +771,22 @@ h.load_save("saves/rome_golden_ages.SAV");
 	Unit* near = nullptr;
 	int32_t direction = -1;
 	const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* unit) {
-		return unit->attack_strength() > 0;
+		return unit->attack_strength(civ3::game_state) > 0;
 	}, target, near, direction);
 	h.require(staged, "Roman unit next to a rival city");
 	const int32_t troop_type = find_unit_type_if([](biq::UnitType* type) { return type->name.view() == "Warrior"; });
 	h.require(troop_type >= 0, "Stock Warrior available");
-	Player* rome = player(1);
+	Player* rome = player(civ3::game_state, 1);
 	const auto place = [&](int32_t type) {
-		return rome->spawn_unit(type, near->x, near->y, -1, -1, 1, 0, -1);
+		return rome->spawn_unit(civ3::game_state, type, near->x, near->y, -1, -1, 1, 0, -1);
 	};
 	Unit* army = place(the_scenario().rules.build_army_unit);
 	Unit* first = place(troop_type), *second = place(troop_type);
 	h.require(army && first && second, "An army with two Warriors stands beside the city");
-	first->load(army);
-	second->load(army);
+	first->load(civ3::game_state, army);
+	second->load(civ3::game_state, army);
 	rome->at_war[target->owner] = 1;
-	player(target->owner)->at_war[1] = 1;
+	player(civ3::game_state, target->owner)->at_war[1] = 1;
 	constexpr uint32_t show_battles = 0x400u;
 	the_game().preferences |= show_battles;
 	h.set_game_rng(kSeedA);
@@ -795,7 +795,7 @@ h.load_save("saves/rome_golden_ages.SAV");
 	// attackers. Round the virtual duration to a tenth of a second
 	// because earlier tests can leave the clock at another frame phase.
 	const uint64_t start = platform::clock::now_us();
-	const bool won = battle->fight(army, direction, nullptr);
+	const bool won = battle->fight(civ3::game_state, army, direction, nullptr);
 	const uint64_t elapsed_tenths = (platform::clock::now_us() - start + 50000) / 100000;
 	h.check("army_attacker_switch", Record().add("won", won)
 	        .add("elapsed_tenths", elapsed_tenths).hex("rng", h.game_rng()));
@@ -812,7 +812,7 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	Unit* marauder = nullptr;
 	int32_t dir = -1;
 	const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* u) {
-		    return u->attack_strength() > 0 &&
+		    return u->attack_strength(civ3::game_state) > 0 &&
 		           the_scenario().unit_types[static_cast<uint32_t>(u->type)].bombard_strength == 0;
 	    }, arbela, marauder, dir);
 	(void)dir;
@@ -825,17 +825,17 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	// Normal attack vs city, damaged attacker (attacking < defending), and with defensive bombarder.
 	{
 		h.set_game_rng(kSeedA);
-		const int32_t v_full = f->eval_tile_vulnerability(marauder, arbela->x, arbela->y);
+		const int32_t v_full = f->eval_tile_vulnerability(civ3::game_state, marauder, arbela->x, arbela->y);
 		const int32_t saved_dmg = marauder->damage;
-		marauder->damage = marauder->max_hit_points() - 1;
-		const int32_t v_1hp = f->eval_tile_vulnerability(marauder, arbela->x, arbela->y);
+		marauder->damage = marauder->max_hit_points(civ3::game_state) - 1;
+		const int32_t v_1hp = f->eval_tile_vulnerability(civ3::game_state, marauder, arbela->x, arbela->y);
 		marauder->damage = saved_dmg;
 
 		// Add defensive bombarder to Arbela -> reduces effective attacker HP by 1.
-		Unit* dcat = player(arbela->owner)->spawn_unit(catapult->type, arbela->x, arbela->y, -1, -1, 1, 0, -1);
+		Unit* dcat = player(civ3::game_state, arbela->owner)->spawn_unit(civ3::game_state, catapult->type, arbela->x, arbela->y, -1, -1, 1, 0, -1);
 		h.require(static_cast<bool>(dcat), "Defensive catapult spawned");
 		const int32_t v_with_dbomb =
-		    f->eval_tile_vulnerability(marauder, arbela->x, arbela->y);
+		    f->eval_tile_vulnerability(civ3::game_state, marauder, arbela->x, arbela->y);
 
 		// Empty tile -> 1024.
 		int32_t v_empty = -1;
@@ -845,8 +845,8 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 			const int32_t nx = the_map().wrap_x(marauder->x + dx.get());
 			const int32_t ny = the_map().wrap_y(marauder->y + dy.get());
 			if (the_map().in_bounds(nx, ny) &&
-			    !f->choose_defender(nx, ny)) {
-				v_empty = f->eval_tile_vulnerability(marauder, nx, ny);
+			    !f->choose_defender(civ3::game_state, nx, ny)) {
+				v_empty = f->eval_tile_vulnerability(civ3::game_state, marauder, nx, ny);
 				break;
 			}
 		}
@@ -865,18 +865,18 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		h.load_save("saves/rome_unit_actions.SAV");
 		City* rome = find_city_if([&](City* c) { return c->owner == 1; });
 		Unit* enemy = find_unit_if([&](Unit* u) {
-			if (u->owner <= 1 || u->defence_strength() <= 0) return false;
+			if (u->owner <= 1 || u->defence_strength(civ3::game_state) <= 0) return false;
 			if (the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class !=
 			    biq::UnitType::land)
 				return false;
-			Unit* top = f->choose_defender(u->x, u->y);
+			Unit* top = f->choose_defender(civ3::game_state, u->x, u->y);
 			return top && top->owner == u->owner;
 		});
 		const int32_t army_type = the_scenario().rules.build_army_unit;
 		Unit* elite_src = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->attack_strength() > 0 &&
-			       u->defence_strength() > 0 &&
-			       !u->has_ability(biq::UnitType::army);
+			return u->owner == 1 && u->attack_strength(civ3::game_state) > 0 &&
+			       u->defence_strength(civ3::game_state) > 0 &&
+			       !u->has_ability(civ3::game_state, biq::UnitType::army);
 		});
 		h.require(static_cast<bool>(rome) && static_cast<bool>(enemy) && static_cast<bool>(elite_src),
 		          "Rome, enemy, and elite template present");
@@ -884,21 +884,21 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		for (int32_t b = 0; b < the_scenario().building_count; ++b) {
 			if (the_scenario().buildings[static_cast<uint32_t>(b)].small_wonder_flags & 4u) {
 				// The quiet argument skips the player's modal wonder screen.
-				rome->add_or_remove_improvement(b, 1u, 1u);
+				rome->add_or_remove_improvement(civ3::game_state, b, 1u, 1u);
 				break;
 			}
 		}
-		Unit* big_army = player(1)->spawn_unit(army_type, rome->x, rome->y, -1, -1, 1, 0, -1);
+		Unit* big_army = player(civ3::game_state, 1)->spawn_unit(civ3::game_state, army_type, rome->x, rome->y, -1, -1, 1, 0, -1);
 		// Load 4 elite units (5 HP each = 20 HP > 16).
 		for (int k = 0; k < 4; ++k) {
-			Unit* mem = player(1)->spawn_unit(elite_src->type, rome->x, rome->y, -1, -1, 3, 0, -1);
+			Unit* mem = player(civ3::game_state, 1)->spawn_unit(civ3::game_state, elite_src->type, rome->x, rome->y, -1, -1, 3, 0, -1);
 			mem->experience = 3;
-			mem->load(big_army);
+			mem->load(civ3::game_state, big_army);
 		}
 		h.require(unit_hp(big_army) > 16, "Army has > 16 HP");
 		h.set_game_rng(kSeedA);
-		const int32_t v_army_atk = f->eval_tile_vulnerability(big_army, enemy->x, enemy->y);
-		const int32_t v_army_def = f->eval_tile_vulnerability(enemy, rome->x, rome->y);
+		const int32_t v_army_atk = f->eval_tile_vulnerability(civ3::game_state, big_army, enemy->x, enemy->y);
+		const int32_t v_army_def = f->eval_tile_vulnerability(civ3::game_state, enemy, rome->x, rome->y);
 		Record r;
 		r.add("army_hp", unit_hp(big_army))
 		 .add("v_army_atk", v_army_atk)
@@ -939,13 +939,13 @@ Fighter* f = &the_fighter();
 		h.require(staged && static_cast<bool>(non_bomb), "Adjacent enemy city, catapult, and non-bombarder present");
 
 		h.set_game_rng(kSeedA);
-		const bool roll_null = f->bombard_roll(nullptr, arbela->x, arbela->y);
-		const bool roll_zero = f->bombard_roll(non_bomb, arbela->x, arbela->y);
-		const bool roll_cat1 = f->bombard_roll(cat, arbela->x, arbela->y);
-		const bool roll_cat2 = f->bombard_roll(cat, arbela->x, arbela->y);
-		const bool target_ok = cat->check_bombard_target(arbela->x, arbela->y);
-		const int32_t bdir = cat->bombard_direction(arbela->x, arbela->y);
-		const bool invalid_kind = f->bombard_city(cat, arbela, 99, 0);
+		const bool roll_null = f->bombard_roll(civ3::game_state, nullptr, arbela->x, arbela->y);
+		const bool roll_zero = f->bombard_roll(civ3::game_state, non_bomb, arbela->x, arbela->y);
+		const bool roll_cat1 = f->bombard_roll(civ3::game_state, cat, arbela->x, arbela->y);
+		const bool roll_cat2 = f->bombard_roll(civ3::game_state, cat, arbela->x, arbela->y);
+		const bool target_ok = cat->check_bombard_target(civ3::game_state, arbela->x, arbela->y);
+		const int32_t bdir = cat->bombard_direction(civ3::game_state, arbela->x, arbela->y);
+		const bool invalid_kind = f->bombard_city(civ3::game_state, cat, arbela, 99, 0);
 
 		Record r;
 		r.add("roll_null", roll_null)
@@ -968,21 +968,21 @@ Fighter* f = &the_fighter();
 		int32_t cat_dir = -1;
 		const bool staged = find_or_stage_adjacent_siege(1, is_ranged_bombarder, arbela, cat, cat_dir);
 		(void)cat_dir;
-		Unit* def = staged ? f->choose_defender(arbela->x, arbela->y) : nullptr;
+		Unit* def = staged ? f->choose_defender(civ3::game_state, arbela->x, arbela->y) : nullptr;
 		h.require(staged && static_cast<bool>(def), "Adjacent enemy city, catapult, defender present");
-		player(1)->at_war[static_cast<int32_t>(arbela->owner)] = 1;
-		player(static_cast<uint32_t>(arbela->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(arbela->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(arbela->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, arbela->owner);
 
 		const int32_t pop_before = arbela->population.size;
 		const int32_t def_hp_before = unit_hp(def);
 		h.set_game_rng(kSeedB);
-		const bool pop_res = f->bombard_city(cat, arbela, 0, 2);
+		const bool pop_res = f->bombard_city(civ3::game_state, cat, arbela, 0, 2);
 		const int32_t pop_after = arbela->population.size;
-		const bool bld_res = f->bombard_city(cat, arbela, 1, 2);
-		const bool collat = f->collateral_damage(cat, def);
-		const bool prep = cat->prepare_bombard(arbela->x, arbela->y);
-		cat->bombard(arbela->x, arbela->y);
+		const bool bld_res = f->bombard_city(civ3::game_state, cat, arbela, 1, 2);
+		const bool collat = f->collateral_damage(civ3::game_state, cat, def);
+		const bool prep = cat->prepare_bombard(civ3::game_state, arbela->x, arbela->y);
+		cat->bombard(civ3::game_state, arbela->x, arbela->y);
 		const int32_t def_hp_after = unit_hp(def);
 
 		Record r;
@@ -1009,23 +1009,23 @@ Fighter* f = &the_fighter();
 		const bool staged = find_or_stage_adjacent_siege(1, is_ranged_bombarder, arbela, cat, cat_dir);
 		(void)cat_dir;
 		h.require(staged, "Adjacent enemy city and catapult present");
-		player(1)->at_war[static_cast<int32_t>(arbela->owner)] = 1;
-		player(static_cast<uint32_t>(arbela->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(arbela->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(arbela->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, arbela->owner);
 
 		cat->bombard_x = arbela->x;
 		cat->bombard_y = arbela->y;
 		cat->state = 0x17;
 		h.set_game_rng(kSeedA);
-		cat->auto_bombard_turn();
+		cat->auto_bombard_turn(civ3::game_state);
 		const uint32_t status_war = cat->status;
 		const uint32_t rng_war = h.game_rng();
 
 		// At peace -> auto_bombard clears state to 0.
-		player(1)->at_war[static_cast<int32_t>(arbela->owner)] = 0;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(arbela->owner)] = 0;
 		cat->status &= ~4u;
 		cat->state = 0x17;
-		cat->auto_bombard_turn();
+		cat->auto_bombard_turn(civ3::game_state);
 
 		Record r;
 		r.add("war_attacked", (status_war & 4u) != 0)
@@ -1042,12 +1042,12 @@ Fighter* f = &the_fighter();
 		City* wash = nullptr;
 		Unit* cm = nullptr;
 		int32_t cm_dir = -1;
-		const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* u) { return u->has_ability(biq::UnitType::cruise_missile); }, wash, cm, cm_dir);
+		const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* u) { return u->has_ability(civ3::game_state, biq::UnitType::cruise_missile); }, wash, cm, cm_dir);
 		(void)cm_dir;
 		h.require(staged, "Enemy city and adjacent Roman cruise missile staged");
 		// Put at war so confirm_war never prompts a dialog.
-		player(1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
-		player(static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, wash->owner);
 
 		const int32_t cm_id = cm->id;
@@ -1055,7 +1055,7 @@ Fighter* f = &the_fighter();
 		const int32_t enemy_units_before =
 		    count_units_if([&](Unit* u) { return u->owner == wash->owner && u->x == wash->x && u->y == wash->y; });
 		h.set_game_rng(kSeedA);
-		cm->cruise_missile(wash->x, wash->y);
+		cm->cruise_missile(civ3::game_state, wash->x, wash->y);
 		const bool cm_gone = !find_unit(&the_unit_list(), cm_id);
 		const int32_t enemy_units_after =
 		    count_units_if([&](Unit* u) { return u->owner == wash->owner && u->x == wash->x && u->y == wash->y; });
@@ -1082,13 +1082,13 @@ Fighter* f = &the_fighter();
 		h.require(staged, "Adjacent enemy city and catapult present");
 		the_main_screen().screen_player = pick_bystander(1, arbela->owner);
 
-		const bool takes_spec = arbela->takes_special_bombard();
-		const bool stops_stealth = arbela->stops_stealth_attack();
-		Unit* def = f->choose_defender(arbela->x, arbela->y);
+		const bool takes_spec = arbela->takes_special_bombard(civ3::game_state);
+		const bool stops_stealth = arbela->stops_stealth_attack(civ3::game_state);
+		Unit* def = f->choose_defender(civ3::game_state, arbela->x, arbela->y);
 
 		// Special bombard against Arbela (city branch) and against an enemy unit outside a city (stack branch).
 		h.set_game_rng(kSeedA);
-		f->special_bombard(cat, dir);
+		f->special_bombard(civ3::game_state, cat, dir);
 		const uint32_t rng_city = h.game_rng();
 
 		// Find an empty land neighbour of catapult and spawn a visible enemy land unit there.
@@ -1100,9 +1100,9 @@ Fighter* f = &the_fighter();
 			const int32_t nx = the_map().wrap_x(cat->x + dx.get());
 			const int32_t ny = the_map().wrap_y(cat->y + dy.get());
 			if (!the_map().in_bounds(nx, ny)) continue;
-			Tile* t = map::tile_at(nx, ny);
-			if (!t->is_water() && !map::city_at(nx, ny) &&
-			    !f->choose_defender(nx, ny)) {
+			Tile* t = map::tile_at(civ3::game_state, nx, ny);
+			if (!t->is_water() && !map::city_at(civ3::game_state, nx, ny) &&
+			    !f->choose_defender(civ3::game_state, nx, ny)) {
 				open_dir = d;
 				ox = nx;
 				oy = ny;
@@ -1110,11 +1110,11 @@ Fighter* f = &the_fighter();
 			}
 		}
 		h.require(open_dir >= 1 && static_cast<bool>(def), "Open tile next to catapult found");
-		Unit* field_foe = player(arbela->owner)->spawn_unit(def->type, ox, oy, -1, -1, 1, 0, -1);
+		Unit* field_foe = player(civ3::game_state, arbela->owner)->spawn_unit(civ3::game_state, def->type, ox, oy, -1, -1, 1, 0, -1);
 		h.require(static_cast<bool>(field_foe), "Spawned enemy land unit");
 		field_foe->unknown_1ed = 0;
 		h.set_game_rng(kSeedC);
-		f->special_bombard(cat, open_dir);
+		f->special_bombard(civ3::game_state, cat, open_dir);
 
 		Record r;
 		r.add("takes_spec", takes_spec)
@@ -1148,11 +1148,11 @@ Fighter* f = &the_fighter();
 		h.require(static_cast<bool>(fighter_u) && static_cast<bool>(bomber_u),
 		          "American fighter and Roman bomber present");
 		// On the last two cases, damage the fighter to 1 HP so bomber-win outcomes also run.
-		if (i >= 2) fighter_u->damage = fighter_u->max_hit_points() - 1;
+		if (i >= 2) fighter_u->damage = fighter_u->max_hit_points(civ3::game_state) - 1;
 		const int32_t fid = fighter_u->id, bid = bomber_u->id;
 		const int32_t tx = fighter_u->x, ty = fighter_u->y;
 		h.set_game_rng(air_seeds[i]);
-		f->air_combat(fighter_u, bomber_u, tx, ty);
+		f->air_combat(civ3::game_state, fighter_u, bomber_u, tx, ty);
 		Unit* f_after = find_unit(&the_unit_list(), fid);
 		Unit* b_after = find_unit(&the_unit_list(), bid);
 
@@ -1174,7 +1174,7 @@ Fighter* f = &the_fighter();
 			if (c->owner <= 1) return false;
 			for (int32_t b = 0; b < the_scenario().building_count; ++b) {
 				if (the_scenario().buildings[static_cast<uint32_t>(b)].air_power > 0 &&
-				    c->has_improvement(b, false))
+				    c->has_improvement(civ3::game_state, b, false))
 					return true;
 			}
 			return false;
@@ -1184,12 +1184,12 @@ Fighter* f = &the_fighter();
 			return u->owner == 1 && t->unit_class == biq::UnitType::air && t->bombard_strength > 0;
 		});
 		h.require(static_cast<bool>(wash) && static_cast<bool>(bomber), "Enemy SAM city and Roman bomber present");
-		player(1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
-		player(static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, wash->owner);
 		const int32_t bid = bomber->id;
 		h.set_game_rng(sam_seeds[i]);
-		const bool stopped = bomber->try_flying_over_tile(wash->x, wash->y);
+		const bool stopped = bomber->try_flying_over_tile(civ3::game_state, wash->x, wash->y);
 		Unit* after = find_unit(&the_unit_list(), bid);
 
 		Record r;
@@ -1206,28 +1206,28 @@ Fighter* f = &the_fighter();
 		disable_animations();
 		City* wash = find_city_if([&](City* c) { return c->owner != 1; });
 		Unit* stealth = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->has_ability(biq::UnitType::stealth);
+			return u->owner == 1 && u->has_ability(civ3::game_state, biq::UnitType::stealth);
 		});
 		h.require(static_cast<bool>(wash) && static_cast<bool>(stealth),
 		          "Washington and Roman Stealth Bomber present");
 
 		h.set_game_rng(kSeedA);
-		const bool can_ps_rome = stealth->can_precision_strike();
-		stealth->air_recon(wash->x, wash->y);
+		const bool can_ps_rome = stealth->can_precision_strike(civ3::game_state);
+		stealth->air_recon(civ3::game_state, wash->x, wash->y);
 		const bool recon_set = (stealth->status & 0x2000u) != 0 ||
 		                       (stealth->recon_x == wash->x && stealth->recon_y == wash->y);
-		Tile* t_wash = map::tile_at(wash->x, wash->y);
+		Tile* t_wash = map::tile_at(civ3::game_state, wash->x, wash->y);
 		const uint32_t vis_during = t_wash->visible_by_recon;
-		stealth->clear_air_recon();
+		stealth->clear_air_recon(civ3::game_state);
 		const uint32_t vis_after = t_wash->visible_by_recon;
 
 		// Precision strike against Washington (at war so no dialog).
-		player(1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
-		player(static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
 		stealth->moves_used = 0;
 		const int32_t pop_before = wash->population.size;
 		h.set_game_rng(kSeedB);
-		stealth->precision_strike(wash->x, wash->y);
+		stealth->precision_strike(civ3::game_state, wash->x, wash->y);
 
 		Record r;
 		r.add("can_ps_rome", can_ps_rome)
@@ -1253,19 +1253,19 @@ void test_nuclear(Harness& h) {
 		disable_animations();
 		City* wash = find_city_if([&](City* c) { return c->owner != 1; });
 		Unit* icbm = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->has_ability(0x10);
+			return u->owner == 1 && u->has_ability(civ3::game_state, 0x10);
 		});
 		h.require(static_cast<bool>(wash) && static_cast<bool>(icbm), "Washington and Roman ICBM present");
 		// Put at war so prepare_nuke's confirm_war returns true without modal dialog.
-		player(1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
-		player(static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
 
 		const int32_t icbm_id = icbm->id;
 		const int32_t pop_before = wash->population.size;
 		const int32_t events_before = the_game().nuclear_events;
 		h.set_game_rng(kSeedA);
-		const bool prep_ok = icbm->prepare_nuke(wash->x, wash->y);
-		icbm->nuke(wash->x, wash->y);
+		const bool prep_ok = icbm->prepare_nuke(civ3::game_state, wash->x, wash->y);
+		icbm->nuke(civ3::game_state, wash->x, wash->y);
 
 		Record r;
 		r.add("prep_ok", prep_ok)
@@ -1273,7 +1273,7 @@ void test_nuclear(Harness& h) {
 		 .add("events_delta", the_game().nuclear_events - events_before)
 		 .add("pop_before", pop_before)
 		 .add("pop_after", wash->population.size)
-		 .add("nuked_by", player(static_cast<uint32_t>(wash->owner))->relations[1][11])
+		 .add("nuked_by", player(civ3::game_state, static_cast<uint32_t>(wash->owner))->relations[1][11])
 		 .hex("rng", h.game_rng());
 		h.check("nuke_blast_direct", r);
 	}
@@ -1283,7 +1283,7 @@ void test_nuclear(Harness& h) {
 		disable_animations();
 		City* city = find_city_if([&](City* c) { return c->owner > 1; });
 		Unit* missile = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->has_ability(0x10);
+			return u->owner == 1 && u->has_ability(civ3::game_state, 0x10);
 		});
 		h.require(city && missile, "The game has a foreign city and a Roman ICBM");
 		// Use the same citizen creation as the debug city screen's A
@@ -1291,15 +1291,15 @@ void test_nuclear(Harness& h) {
 		// rounded down (nuclear.cpp, unit_nuke_blast).
 		const int32_t added = 5 - city->population.size;
 		h.require(added > 0, "The target can grow to size five");
-		city->add_population(added, -1);
+		city->add_population(civ3::game_state, added, -1);
 		const uint32_t owner = city->owner;
-		player(1)->at_war[static_cast<int32_t>(owner)] = 1;
-		player(owner)->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(owner)] = 1;
+		player(civ3::game_state, owner)->at_war[1] = 1;
 		h.set_game_rng(kSeedA);
-		const bool prepared = missile->prepare_nuke(city->x, city->y);
+		const bool prepared = missile->prepare_nuke(civ3::game_state, city->x, city->y);
 		h.require(prepared, "The two countries are already at war");
-		missile->nuke(city->x, city->y);
-		Tile* center = map::tile_at(city->x, city->y);
+		missile->nuke(civ3::game_state, city->x, city->y);
+		Tile* center = map::tile_at(civ3::game_state, city->x, city->y);
 		h.check("odd_population_at_blast_center", Record()
 		        .add("remaining", city->population.size)
 		        .add("center_polluted", static_cast<bool>(center->has_pollution(0u)))
@@ -1314,25 +1314,25 @@ void test_nuclear(Harness& h) {
 		disable_animations();
 		City* wash = find_city_if([&](City* c) {
 			return c->owner > 1 &&
-			       player(static_cast<uint32_t>(c->owner))->count_wonders_with_small_flag(0x40, nullptr) > 0;
+			       player(civ3::game_state, static_cast<uint32_t>(c->owner))->count_wonders_with_small_flag(civ3::game_state, 0x40, nullptr) > 0;
 		});
 		Unit* icbm = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->has_ability(0x10);
+			return u->owner == 1 && u->has_ability(civ3::game_state, 0x10);
 		});
 		h.require(static_cast<bool>(wash) && static_cast<bool>(icbm), "Enemy SDI city and Roman ICBM present");
-		player(1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
-		player(static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, wash->owner);
 
 		const int32_t icbm_id = icbm->id;
 		const int32_t events_before = the_game().nuclear_events;
 		h.set_game_rng(sdi_seeds[i]);
-		icbm->nuke(wash->x, wash->y);
+		icbm->nuke(civ3::game_state, wash->x, wash->y);
 
 		Record r;
 		r.add("icbm_gone", !find_unit(&the_unit_list(), icbm_id))
 		 .add("events_delta", the_game().nuclear_events - events_before)
-		 .add("nuked_by", player(static_cast<uint32_t>(wash->owner))->relations[1][11])
+		 .add("nuked_by", player(civ3::game_state, static_cast<uint32_t>(wash->owner))->relations[1][11])
 		 .hex("rng", h.game_rng());
 		h.check("nuke_sdi_seed_" + std::to_string(i), r);
 	}
@@ -1352,14 +1352,14 @@ Fighter* f = &the_fighter();
 		Unit* armor = nullptr;
 		int32_t dir = -1;
 		const bool staged = find_or_stage_adjacent_siege(1, [&](Unit* u) {
-			    return u->attack_strength() > 0 && u->defence_strength() > 0 &&
+			    return u->attack_strength(civ3::game_state) > 0 && u->defence_strength(civ3::game_state) > 0 &&
 			           the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
 			               biq::UnitType::land;
 		    }, wash, armor, dir);
 		(void)dir;
 		h.require(staged, "Roman land unit staged adjacent to enemy city");
-		player(1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
-		player(static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
+		player(civ3::game_state, 1)->at_war[static_cast<int32_t>(wash->owner)] = 1;
+		player(civ3::game_state, static_cast<uint32_t>(wash->owner))->at_war[1] = 1;
 		the_main_screen().screen_player = pick_bystander(1, wash->owner);
 
 		// Ensure Washington has a ZoC-capable defender (spawn an enemy army or ZoC land unit in Washington).
@@ -1367,7 +1367,7 @@ Fighter* f = &the_fighter();
 			return t->unit_class == biq::UnitType::land && t->zone_of_control != 0 && t->attack > 0;
 		});
 		h.require(zoc_type >= 0, "ZoC land unit type exists");
-		Unit* zoc_u = player(wash->owner)->spawn_unit(zoc_type, wash->x, wash->y, -1, -1, 1, 0, -1);
+		Unit* zoc_u = player(civ3::game_state, wash->owner)->spawn_unit(civ3::game_state, zoc_type, wash->x, wash->y, -1, -1, 1, 0, -1);
 		h.require(static_cast<bool>(zoc_u), "Spawned ZoC defender");
 
 		// Find a tile adjacent to BOTH armor's tile and Washington.
@@ -1389,7 +1389,7 @@ Fighter* f = &the_fighter();
 
 		const int32_t hp_before = unit_hp(armor);
 		h.set_game_rng(zoc_seeds[i]);
-		f->apply_zone_of_control(armor, armor->x, armor->y, to_x, to_y);
+		f->apply_zone_of_control(civ3::game_state, armor, armor->x, armor->y, to_x, to_y);
 		Record r;
 		r.add("hp_before", hp_before)
 		 .add("hp_after", unit_hp(armor))
@@ -1401,18 +1401,18 @@ Fighter* f = &the_fighter();
 	{
 		h.load_save("saves/rome_unit_actions.SAV");
 		Unit* worker = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->defence_strength() == 0;
+			return u->owner == 1 && u->defence_strength(civ3::game_state) == 0;
 		});
 		Unit* land_u = find_unit_if([&](Unit* u) {
-			return u->owner == 1 && u->defence_strength() > 0 &&
+			return u->owner == 1 && u->defence_strength(civ3::game_state) > 0 &&
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
 			           biq::UnitType::land;
 		});
 		h.require(static_cast<bool>(worker) && static_cast<bool>(land_u), "Worker and land unit present");
-		land_u->damage = land_u->max_hit_points() - 1;
+		land_u->damage = land_u->max_hit_points(civ3::game_state) - 1;
 		h.set_game_rng(kSeedA);
-		f->apply_zone_of_control(worker, worker->x, worker->y, worker->x + 1, worker->y + 1);
-		f->apply_zone_of_control(land_u, land_u->x, land_u->y, land_u->x + 1, land_u->y + 1);
+		f->apply_zone_of_control(civ3::game_state, worker, worker->x, worker->y, worker->x + 1, worker->y + 1);
+		f->apply_zone_of_control(civ3::game_state, land_u, land_u->x, land_u->y, land_u->x + 1, land_u->y + 1);
 		Record r;
 		r.add("land_hp", unit_hp(land_u)).hex("rng", h.game_rng());
 		h.check("zoc_early_exits", r);
@@ -1440,7 +1440,7 @@ void test_city_capture_and_raze(Harness& h) {
 		const int32_t pop_before = target->population.size;
 
 		h.set_game_rng(kSeedA);
-		const bool cap_ret = player(1)->do_capture_city(target, true, false);
+		const bool cap_ret = player(civ3::game_state, 1)->do_capture_city(civ3::game_state, target, true, false);
 		int32_t resisting = 0;
 		IdList* citizens = &target->citizens;
 		Citizen* first_c = nullptr;
@@ -1451,9 +1451,9 @@ void test_city_capture_and_raze(Harness& h) {
 			if (z->status & 1u) ++resisting;
 		}
 		h.require(static_cast<bool>(first_c), "Captured city has a citizen");
-		first_c->set_resisting(false);
+		first_c->set_resisting(civ3::game_state, false);
 		const uint32_t status_after_calm = first_c->status;
-		first_c->set_owner(1);
+		first_c->set_owner(civ3::game_state, 1);
 		const int32_t owner_after_set = first_c->owner_race;
 
 		Record r;
@@ -1479,14 +1479,14 @@ void test_city_capture_and_raze(Harness& h) {
 		});
 		h.require(static_cast<bool>(barb) && static_cast<bool>(rome_city), "Barbarian unit and Roman city present");
 		the_main_screen().screen_player = pick_bystander(1);
-		const int32_t gold_before = player_gold(player(1));
+		const int32_t gold_before = player_gold(player(civ3::game_state, 1));
 		const int32_t pop_before = rome_city->population.size;
 		h.set_game_rng(kSeedA);
-		const bool raid_ret = player(0)->capture_city(rome_city, barb, true, false);
+		const bool raid_ret = player(civ3::game_state, 0)->capture_city(civ3::game_state, rome_city, barb, true, false);
 		Record r;
 		r.add("raid_ret", raid_ret)
 		 .add("owner_still", rome_city->owner)
-		 .add("gold_delta", player_gold(player(1)) - gold_before)
+		 .add("gold_delta", player_gold(player(civ3::game_state, 1)) - gold_before)
 		 .add("pop_delta", rome_city->population.size - pop_before)
 		 .hex("rng", h.game_rng());
 		h.check("capture_city_barbarian_raid", r);
@@ -1497,25 +1497,25 @@ void test_city_capture_and_raze(Harness& h) {
 		h.load_save("saves/rome_city_fate.SAV");
 		disable_animations();
 		City* victim = find_city_if([&](City* c) {
-			return c->owner == 1 && c->id != player(1)->capital && c->population.size >= 4;
+			return c->owner == 1 && c->id != player(civ3::game_state, 1)->capital && c->population.size >= 4;
 		});
 		const int32_t taker_id = pick_bystander(1);
 		h.require(static_cast<bool>(victim) && taker_id != 1, "Non-capital size>=4 Roman city and active taker present");
 		the_main_screen().screen_player = pick_bystander(1, taker_id);
 		const int32_t cid = victim->id;
 		const int32_t cx = victim->x, cy = victim->y;
-		const int32_t rome_cities_before = player(1)->city_count;
+		const int32_t rome_cities_before = player(civ3::game_state, 1)->city_count;
 		const int32_t taker_units_before = count_units_if([&](Unit* u) { return u->owner == taker_id; });
 
 		h.set_game_rng(kSeedA);
-		player(taker_id)->raze_captured_city(victim);
+		player(civ3::game_state, taker_id)->raze_captured_city(civ3::game_state, victim);
 		const bool city_gone = !find_city(&the_city_list(), cid);
 		const int32_t taker_units_after = count_units_if([&](Unit* u) { return u->owner == taker_id; });
 
 		Record r;
 		r.add("city_gone", city_gone)
-		 .add("tile_has_city", static_cast<bool>(map::city_at(cx, cy)))
-		 .add("rome_cities_delta", player(1)->city_count - rome_cities_before)
+		 .add("tile_has_city", static_cast<bool>(map::city_at(civ3::game_state, cx, cy)))
+		 .add("rome_cities_delta", player(civ3::game_state, 1)->city_count - rome_cities_before)
 		 .add("slaves_spawned", taker_units_after - taker_units_before)
 		 .hex("rng", h.game_rng());
 		h.check("raze_captured_city_and_slaves", r);
@@ -1525,7 +1525,7 @@ void test_city_capture_and_raze(Harness& h) {
 	{
 		h.load_save("saves/celts_space_race.SAV");
 		disable_animations();
-		Player* celts = player(1);
+		Player* celts = player(civ3::game_state, 1);
 		const int32_t old_cap_id = celts->capital;
 		City* old_cap = find_city(&the_city_list(), old_cap_id);
 		h.require(static_cast<bool>(old_cap), "Celts capital present");
@@ -1537,12 +1537,12 @@ void test_city_capture_and_raze(Harness& h) {
 		// Switch screen_player to an AI player so lose_spaceship does not open a human popup.
 		the_main_screen().screen_player = 2;
 		h.set_game_rng(kSeedA);
-		celts->lose_spaceship(3);
+		celts->lose_spaceship(civ3::game_state, 3);
 		int32_t parts_after = 0;
 		for (int32_t i = 0; i < part_count; ++i)
 			parts_after += celts->spaceship_parts[i];
 
-		celts->choose_capital(old_cap);
+		celts->choose_capital(civ3::game_state, old_cap);
 		const int32_t new_cap_id = celts->capital;
 
 		Record r;
@@ -1564,9 +1564,9 @@ void test_city_capture_and_raze(Harness& h) {
 		h.require(static_cast<bool>(rome), "Rome present");
 
 		// set_shields clamping.
-		rome->set_shields(99999);
+		rome->set_shields(civ3::game_state, 99999);
 		const int32_t shields_clamped = rome->shields;
-		rome->set_shields(7);
+		rome->set_shields(civ3::game_state, 7);
 		const int32_t shields_set = rome->shields;
 
 		// Find an improvement present in Rome to sell, plus add another to destroy.
@@ -1575,26 +1575,26 @@ void test_city_capture_and_raze(Harness& h) {
 			const uint32_t ch = the_scenario().buildings[static_cast<uint32_t>(b)].characteristics;
 			if ((ch & biq::Building::wonder) == 0 && (ch & biq::Building::small_wonder) == 0 &&
 			    (ch & biq::Building::center_of_empire) == 0 &&
-			    rome->has_improvement(b, false)) {
+			    rome->has_improvement(civ3::game_state, b, false)) {
 				owned_b = b;
 				break;
 			}
 		}
 		h.require(owned_b >= 0, "Sellable improvement present in Rome");
-		const int32_t gold_before = player_gold(player(1));
+		const int32_t gold_before = player_gold(player(civ3::game_state, 1));
 		h.set_game_rng(kSeedA);
-		rome->sell_improvement(owned_b, 1u);
-		const bool still_has_sold = rome->has_improvement(owned_b, false);
-		const int32_t gold_gain = player_gold(player(1)) - gold_before;
+		rome->sell_improvement(civ3::game_state, owned_b, 1u);
+		const bool still_has_sold = rome->has_improvement(civ3::game_state, owned_b, false);
+		const int32_t gold_gain = player_gold(player(civ3::game_state, 1)) - gold_before;
 
 		// Add improvement back and destroy it with city_destroy_building.
-		rome->add_or_remove_improvement(owned_b, 1u, 0u);
-		const bool destroyed_b = rome->destroy_building(2);
+		rome->add_or_remove_improvement(civ3::game_state, owned_b, 1u, 0u);
+		const bool destroyed_b = rome->destroy_building(civ3::game_state, 2);
 
 		// remove_population on a size>=2 city (grow Rome first if needed).
-		if (rome->population.size < 3) rome->add_population(2, -1);
+		if (rome->population.size < 3) rome->add_population(civ3::game_state, 2, -1);
 		const int32_t pop_before = rome->population.size;
-		const int32_t removed = rome->remove_population(1, -1, false);
+		const int32_t removed = rome->remove_population(civ3::game_state, 1, -1, false);
 		const int32_t pop_after = rome->population.size;
 
 		// despawn_sea_and_air_units clears air units in Rome.
@@ -1603,7 +1603,7 @@ void test_city_capture_and_raze(Harness& h) {
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
 			           biq::UnitType::air;
 		});
-		rome->despawn_sea_and_air_units(2);
+		rome->despawn_sea_and_air_units(civ3::game_state, 2);
 		const int32_t air_after = count_units_if([&](Unit* u) {
 			return u->x == rome->x && u->y == rome->y &&
 			       the_scenario().unit_types[static_cast<uint32_t>(u->type)].unit_class ==
@@ -1635,13 +1635,13 @@ constexpr uint32_t elite_naval_victory = 0x100;
 		});
 		Unit* victim = find_unit_if([&](Unit* unit) {
 			return unit->owner == 1 && the_scenario().unit_types[static_cast<uint32_t>(unit->type)]
-			       .unit_class == biq::UnitType::sea && map::tile_at(unit->x, unit->y)->is_water();
+			       .unit_class == biq::UnitType::sea && map::tile_at(civ3::game_state, unit->x, unit->y)->is_water();
 		});
 		h.require(privateer >= 0 && victim, "Standard rules include Privateers and Rome has a sea unit");
 		biq::UnitType* type = &the_scenario().unit_types[static_cast<uint32_t>(privateer)];
 		const int32_t result_type = type->enslave_results_in;
 		const int32_t owner = 5;
-		h.require(!(player(owner)->flags & elite_naval_victory), "America has yet to score an elite naval victory");
+		h.require(!(player(civ3::game_state, owner)->flags & elite_naval_victory), "America has yet to score an elite naval victory");
 		Map* map = &the_map();
 		Scratch<int32_t> dx, dy;
 		Unit* winner = nullptr;
@@ -1650,9 +1650,9 @@ constexpr uint32_t elite_naval_victory = 0x100;
 			const int32_t x = map->wrap_x(victim->x + dx.get());
 			const int32_t y = map->wrap_y(victim->y + dy.get());
 			if (!map->in_bounds(x, y)) continue;
-			Tile* tile = map::tile_at(x, y);
+			Tile* tile = map::tile_at(civ3::game_state, x, y);
 			if (!tile->is_water() || tile->unit != -1) continue;
-			winner = player(owner)->spawn_unit(privateer, x, y, -1, -1, 3, 0, -1);
+			winner = player(civ3::game_state, owner)->spawn_unit(civ3::game_state, privateer, x, y, -1, -1, 3, 0, -1);
 			break;
 		}
 		h.require(static_cast<bool>(winner), "Privateer on a water tile");
@@ -1665,10 +1665,10 @@ constexpr uint32_t elite_naval_victory = 0x100;
 		// The original scores an elite naval victory and checks one draw
 		// against 33 for a Privateer's captured ship (combat_credit.cpp,
 		// unit_score_kill).
-		winner->score_kill(victim, true);
+		winner->score_kill(civ3::game_state, victim, true);
 		h.check("unit_score_kill", "0x005bef00", seed == 0 ? "naval_capture" : "naval_no_capture",
 		        Record().add("new_units", count() - before)
-		        .add("elite_sea", (player(owner)->flags & elite_naval_victory) != 0).hex("rng", h.game_rng()));
+		        .add("elite_sea", (player(civ3::game_state, owner)->flags & elite_naval_victory) != 0).hex("rng", h.game_rng()));
 	}
 }
 
@@ -1694,22 +1694,22 @@ struct Case {
 		h.load_save("saves/rome_multiplayer.SAV");
 		Scenario* rules = &the_scenario();
 		constexpr int32_t spain = 6, america = 5;
-		Player* victor = player(spain), *rival = player(america);
+		Player* victor = player(civ3::game_state, spain), *rival = player(civ3::game_state, america);
 		City* madrid = find_city(&the_city_list(), victor->capital);
 		h.require(madrid && madrid->name.view() == "Madrid" &&
 		          !(the_game().human_players & ((1u << spain) | (1u << america))), "The saved cities belong to two AI civilizations");
 		const int32_t warrior_type = find_unit_type_if([](biq::UnitType* type) { return type->name.view() == "Warrior"; });
 		const int32_t rifleman_type = find_unit_type_if([](biq::UnitType* type) { return type->name.view() == "Rifleman"; });
 		h.require(warrior_type >= 0 && rifleman_type >= 0, "The fixture has the stock land units");
-		Tile* approach = map::tile_at(30, 54);
+		Tile* approach = map::tile_at(civ3::game_state, 30, 54);
 		h.require(!approach->is_water() && approach->unit == -1 && !approach->has_city(),
 		          "The tile outside Madrid is clear land");
 		// The debug creator at 0x004e6cb0 places both land units in
 		// their combat positions. Both rivals remain computer players.
-		Unit* warrior = victor->spawn_unit(warrior_type, madrid->x, madrid->y, -1, -1, 0, 0, -1);
-		Unit* opponent = rival->spawn_unit(rifleman_type, 30, 54, -1, -1, 0, 0, -1);
+		Unit* warrior = victor->spawn_unit(civ3::game_state, warrior_type, madrid->x, madrid->y, -1, -1, 0, 0, -1);
+		Unit* opponent = rival->spawn_unit(civ3::game_state, rifleman_type, 30, 54, -1, -1, 0, 0, -1);
 		h.require(warrior && opponent && !(warrior->status & Unit::made_leader), "The fighters are adjacent");
-		victor->declare_war(america, 0);
+		victor->declare_war(civ3::game_state, america, 0);
 		const int32_t leader = rules->rules.battle_created_unit;
 		h.require(leader >= 0 && victor->unit_type_counts[leader] == 0, "Spain has room for its first leader");
 		if (sample.heroic_epic) {
@@ -1719,14 +1719,14 @@ struct Case {
 			h.require(epic >= 0, "The stock Heroic Epic is available");
 			// The City Form's B command (0x0041f6d0) adds a building
 			// a scenario could place in the city before play.
-			madrid->add_or_remove_improvement(epic, 1u, 1u);
+			madrid->add_or_remove_improvement(civ3::game_state, epic, 1u, 1u);
 		}
-		const bool has_epic = victor->count_wonders_with_small_flag(1, nullptr) > 0;
+		const bool has_epic = victor->count_wonders_with_small_flag(civ3::game_state, 1, nullptr) > 0;
 		h.require(has_epic == sample.heroic_epic, "Only the cases with the Epic get its bonus");
 		warrior->experience = 3;
 		h.set_game_rng(sample.rng);
 		h.set_crt_rng(kSeedA);
-		warrior->score_kill(opponent, sample.advances);
+		warrior->score_kill(civ3::game_state, opponent, sample.advances);
 		h.check(sample.name, Record().add("unit", warrior->id).add("victim", opponent->id)
 		        .add("leaders", victor->unit_type_counts[leader]).add("marked", (warrior->status & Unit::made_leader) != 0)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -1743,10 +1743,10 @@ Unit* spawn_galley_near(Player* owner, Unit* target) {
 		const int32_t x = map->wrap_x(target->x + dx.get());
 		const int32_t y = map->wrap_y(target->y + dy.get());
 		if (!map->in_bounds(x, y)) continue;
-		Tile* tile = map::tile_at(x, y);
+		Tile* tile = map::tile_at(civ3::game_state, x, y);
 		if (!tile->is_water() || tile->unit != -1) continue;
 		// The debug unit creator calls this spawn at 0x004e6cb0.
-		return owner->spawn_unit(target->type, x, y, -1, -1, 0, 0, -1);
+		return owner->spawn_unit(civ3::game_state, target->type, x, y, -1, -1, 0, 0, -1);
 	}
 	return nullptr;
 }
@@ -1758,13 +1758,13 @@ for (const bool capture_any : {true, false}) {
 		IdList* units = &the_unit_list();
 		Unit* victim = find_unit(units, 183), *captive = find_unit(units, 184);
 		constexpr uint32_t winner_id = 3;
-		Player* winner = player(winner_id);
+		Player* winner = player(civ3::game_state, winner_id);
 		h.require(victim && captive && captive->container == victim->id && captive->captive_race != -1 &&
-		          map::tile_at(victim->x, victim->y)->is_water() && victim->owner != winner_id,
+		          map::tile_at(civ3::game_state, victim->x, victim->y)->is_water() && victim->owner != winner_id,
 		          "The saved Galley carries a captured flag at sea");
 		h.require((the_game().flags & 0x24000) && scenario->game_setup.capture_any_flag,
 		          "The original Middle Ages game enables naval flag capture");
-		winner->declare_war(victim->owner, 0);
+		winner->declare_war(civ3::game_state, victim->owner, 0);
 		const int32_t ship_type = victim->type, captive_type = captive->type, captive_race = captive->captive_race;
 		biq::UnitType* type = &scenario->unit_types[ship_type];
 		h.require(type->unit_class == biq::UnitType::sea, "The Galley is a sea unit");
@@ -1803,7 +1803,7 @@ for (const bool capture_any : {true, false}) {
 		h.set_crt_rng(kSeedA);
 		// 0x005bef00 awards the ship and its flag before considering the
 		// ordinary capture roll. This seed misses the ordinary roll.
-		attacker->score_kill(victim, true);
+		attacker->score_kill(civ3::game_state, victim, true);
 		const Counts after = count();
 		h.check(capture_any ? "captures_ship_and_carried_flag" : "ordinary_naval_capture_misses",
 		        Record().add("victim", victim->id).add("flag", captive->id).add("winner_owner", winner_id)
@@ -1819,13 +1819,13 @@ h.load_save("saves/middle_ages_flags.SAV");
 	Scenario* scenario = &the_scenario();
 	biq::GameSetup* setup = &scenario->game_setup;
 	h.require(galley && carrier && carrier->container == galley->id && carrier->captive_race != -1 &&
-	          map::tile_at(galley->x, galley->y)->is_water() && setup->capture_any_flag,
+	          map::tile_at(civ3::game_state, galley->x, galley->y)->is_water() && setup->capture_any_flag,
 	          "The saved Galley carries a relic bearer at sea");
 	const int32_t flag_type = carrier->captive_type;
 	biq::Civilization* flag_civ = &scenario->civilizations[carrier->captive_race];
-	const int32_t flag_owner = static_cast<int8_t>(flag_civ->player());
+	const int32_t flag_owner = static_cast<int8_t>(flag_civ->player(civ3::game_state));
 	h.require(flag_owner > 0, "The relic belongs to an active civilization");
-	City* capital = find_city(&the_city_list(), player(flag_owner)->capital);
+	City* capital = find_city(&the_city_list(), player(civ3::game_state, flag_owner)->capital);
 	h.require(static_cast<bool>(capital), "The relic's civilization has its capital");
 	const auto count_home_flags = [&] {
 		return count_units_if([&](Unit* flag) {
@@ -1834,9 +1834,9 @@ h.load_save("saves/middle_ages_flags.SAV");
 		});
 	};
 
-	Player* franks = player(3);
+	Player* franks = player(civ3::game_state, 3);
 	h.require(galley->owner != franks->id, "The Frankish ship can attack the German transport");
-	franks->declare_war(galley->owner, 0);
+	franks->declare_war(civ3::game_state, galley->owner, 0);
 	h.require(franks->at_war[galley->owner], "The original declaration puts the ships at war");
 	Unit* attacker = spawn_galley_near(franks, galley);
 	h.require(static_cast<bool>(attacker), "A Frankish Galley can approach over clear water");
@@ -1848,7 +1848,7 @@ h.load_save("saves/middle_ages_flags.SAV");
 	RuleEdits<uint8_t> options;
 	options.set(setup->capture_any_flag, 0);
 	// Earlier combat can leave a transport at its last hit point.
-	galley->damage = galley->max_hit_points() - 1;
+	galley->damage = galley->max_hit_points(civ3::game_state) - 1;
 	// PRTO permits a custom ship attack (0x005e54b0). High attack
 	// against normal defence makes the sinking reproducible.
 	RuleEdits<int32_t> stats;
@@ -1857,7 +1857,7 @@ h.load_save("saves/middle_ages_flags.SAV");
 	h.set_game_rng(1u);
 	h.set_crt_rng(kSeedA);
 	const int32_t initial = count_home_flags();
-	const bool won = the_fighter().fight(attacker, direction, nullptr);
+	const bool won = the_fighter().fight(civ3::game_state, attacker, direction, nullptr);
 	h.check("flag_returned_from_sunken_transport", Record().add("won", won)
 	        .add("transport_lost", !find_unit(units, 183)).add("carrier_lost", !find_unit(units, 184))
 	        .add("flag_owner", flag_owner).add("capital", capital->name.view())

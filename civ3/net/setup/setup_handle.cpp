@@ -123,8 +123,8 @@ void take_game(MpSession* self, SetupGameMessage* m) {
 			self->from_save = 0;
 			self->sends_scenario = 0;
 			self->setup_changed = 0;
-			the_scenario().load_default(false);
-			game::reset();
+			the_scenario().load_default(civ3::game_state, false);
+			game::reset(civ3::game_state);
 			reset_mp();
 			civ3::the_map().civ_count = civ3::clamp_int(8, 1, 0x1f);
 			unready(self);
@@ -214,7 +214,7 @@ void query_save(MpSession* self, SaveQueryMessage* m) {
 	std::memmove(civ3::raw_bytes(guid), civ3::raw_bytes(&m->guid), 16);
 	const bool present = save::save_present_with_guid(static_cast<const char*>(m->path.ptr()), static_cast<const uint8_t*>(guid));
 	if (present) {
-		save::load_game_dialog(m->path.ptr());
+		save::load_game_dialog(civ3::game_state, m->path.ptr());
 		self->from_save = 1;
 		self->take_save_players();
 	}

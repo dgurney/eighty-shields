@@ -1,6 +1,7 @@
 // The popup that a network game shows while it waits for its players
 // (civ3/include/civ3/ui/mp_waiting.h).
 
+#include "civ3/game/state.h"
 #include "platform/lifetime.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
@@ -76,11 +77,11 @@ void civ3::MpWaiting::paint() {
 	line[0] = 0;
 	const int32_t player = self->player;
 	if (player == -1) {
-		line.assign(cstr::view((civ3::labels::get(labels::waiting_for_players))));
+		line.assign(cstr::view((civ3::labels::get(civ3::game_state, labels::waiting_for_players))));
 	} else {
 		// The label's text is the format, as the original's sprintf takes it.
 		char* const name = mp_player::record(static_cast<uint32_t>(player))->name.ptr();
-		crt::sprintf_msvc(line.ptr(), civ3::labels::get(labels::waiting_on_player), player, name);
+		crt::sprintf_msvc(line.ptr(), civ3::labels::get(civ3::game_state, labels::waiting_on_player), player, name);
 	}
 	const auto width = [&](const char* text) {
 		return static_cast<int32_t>(surface->Surface::text_width(text));
@@ -100,7 +101,7 @@ void civ3::MpWaiting::paint() {
 	char* const temp = civ3::temp_str().ptr();
 	crt::write_decimal(static_cast<char*>(temp), MpWaiting::timeout - self->seconds);
 	ui::append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
-	ui::append(civ3::temp_str(), civ3::labels::get(labels::seconds));
+	ui::append(civ3::temp_str(), civ3::labels::get(civ3::game_state, labels::seconds));
 	const int32_t y = static_cast<int32_t>(surface->Surface::baseline_height()) + 0xe;
 	surface->Surface::draw_wrapped_at(temp, 0xa, y, MpWaiting::line_width);
 }

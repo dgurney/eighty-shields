@@ -90,8 +90,8 @@ int32_t terrain_of(Tile* t) {
 }
 // The terrain set at the tile, which tells the map's display nothing (x and
 // y -1).
-void set_terrain(Tile* t, int32_t terrain) {
-	t->set_terrain_at(terrain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+void set_terrain(civ3::GameState& rules_state, Tile* t, int32_t terrain) {
+	t->set_terrain_at(rules_state, terrain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 
 // The terrain types that the generation's steps set.
@@ -242,7 +242,7 @@ int32_t civ3::NoiseMap::threshold(uint8_t percent) {
 // The terrains 14 to 23, a base terrain with a feature (a grassland's bit
 // 16 [guess: a bonus grassland's shield], snow-capped mountains and a pine
 // forest) or a landmark.
-void civ3::MapBase::reset_terrain(int32_t terrain, bool renumber) {
+void civ3::MapBase::reset_terrain(civ3::GameState& rules_state, int32_t terrain, bool renumber) {
 	Map* map = static_cast<civ3::Map*>(this);
 	uint32_t features = 0;
 	bool landmark = false;
@@ -263,13 +263,13 @@ void civ3::MapBase::reset_terrain(int32_t terrain, bool renumber) {
 	map->seed = 0;
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
 		Tile* t = map->tile_unchecked(static_cast<int32_t>(i));
-		t->reset(terrain);
+		t->reset(rules_state, terrain);
 		if (landmark) t->set_landmark(true);
-		if (features) t->set_flags(static_cast<int32_t>(Tile::features), features, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+		if (features) t->set_flags(rules_state, static_cast<int32_t>(Tile::features), features, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	}
 	if (renumber) {
-		map->find_landmasses();
-		map->fix_terrain();
+		map->find_landmasses(rules_state);
+		map->fix_terrain(rules_state);
 	}
 }
 
@@ -312,7 +312,7 @@ void civ3::Map::finalize_settings() {
 // is more than half the largest; continents' second is more than two thirds
 // of the largest and the third is no land or less than a quarter of the
 // largest; a pangaea's second is no land or less than an eighth of it.
-void civ3::Map::make_land() {
+void civ3::Map::make_land(civ3::GameState& rules_state) {
 	Map* map = this;
 	// The noise maps and the generator at the original's places, the
 	// neighbours' offsets in the frame, and the calls below them.
@@ -402,10 +402,10 @@ void civ3::Map::make_land() {
 			} else {
 				terrain = value(x, y) > sea_cut ? sea : ocean;
 			}
-			if (terrain >= 0) set_terrain(map->tile_unchecked(i), terrain);
+			if (terrain >= 0) set_terrain(rules_state, map->tile_unchecked(i), terrain);
 		}
 
-		map->find_landmasses();
+		map->find_landmasses(rules_state);
 		const int32_t count = map->continent_count();
 		const auto size = [&](uint32_t k) { return map->continents[static_cast<int32_t>(k)].tile_count; };
 		const auto is_land = [&](uint32_t k) { return map->continents[static_cast<int32_t>(k)].is_land != 0; };
@@ -428,7 +428,7 @@ void civ3::Map::make_land() {
 // tile, k = (width + height) / 100 and at most 4 (halved, then divided by
 // 50, each towards zero). A tile within it of the first landmass's is set
 // again for each such tile. Then the landmasses are found again.
-void civ3::Map::separate_continents() {
+void civ3::Map::separate_continents(civ3::GameState& rules_state) {
 	Map* map = this;
 	int32_t dx_at{};
 	int32_t dy_at{};
@@ -443,15 +443,15 @@ void civ3::Map::separate_continents() {
 			const Place d = offset_of(n, dx_at, dy_at);
 			Place q;
 			if (neighbor(map, x, y, d.x, d.y, q) && tile_at_xy(map, q.x, q.y)->get_landmass() == 0)
-				set_terrain(map->tile_unchecked(i), sea);
+				set_terrain(rules_state, map->tile_unchecked(i), sea);
 		}
 	}
-	map->find_landmasses();
+	map->find_landmasses(rules_state);
 }
 
 // Each pass looks at the 8 neighbours until one answers, in the tiles'
 // order, so that a tile made coast is coast to the tiles after it.
-void civ3::Map::make_coasts() {
+void civ3::Map::make_coasts(civ3::GameState& rules_state) {
 	Map* map = this;
 	int32_t dx_at{};
 	int32_t dy_at{};
@@ -469,14 +469,14 @@ void civ3::Map::make_coasts() {
 		const int32_t index = static_cast<int32_t>(i & 0xffff);
 		if (!(map->tile_unchecked(index)->is_water() != 0)) continue;
 		if (any_neighbor(index, [&](Tile* t) { return !(t->is_water() != 0); }))
-			set_terrain(map->tile_unchecked(index), coast);
+			set_terrain(rules_state, map->tile_unchecked(index), coast);
 	}
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
 		const int32_t index = static_cast<int32_t>(i & 0xffff);
 		if (terrain_of(map->tile_unchecked(index)) != ocean) continue;
 		if (!any_neighbor(index, [&](Tile* t) { return terrain_of(t) == coast; })) continue;
 		Tile* t = map->tile_unchecked(index);
-		if (!(t->get_features() & feature_deep)) set_terrain(t, sea);
+		if (!(t->get_features() & feature_deep)) set_terrain(rules_state, t, sea);
 	}
 }
 
@@ -486,7 +486,7 @@ void civ3::Map::make_coasts() {
 // (1, -1), (1, 1), (-1, 1), (-1, -1)), the land's through the eight. Each
 // landmass is a local CONT record that the map's list copies, by its index
 // in the list at the walk's start, and its count of tiles.
-void civ3::MapBase::find_landmasses() {
+void civ3::MapBase::find_landmasses(civ3::GameState& rules_state) {
 	Map* map = static_cast<civ3::Map*>(this);
 	// The local landmass and the offsets of neighbor_offset are in the frame
 	// (at the original's places), and the calls below them.
@@ -536,9 +536,9 @@ void civ3::MapBase::find_landmasses() {
 				}
 			}
 		} while (static_cast<uint16_t>(tail) > static_cast<uint16_t>(head));
-		map->add_continent(local);
+		map->add_continent(rules_state, local);
 	}
-	map->finish_sorted_continents();
+	map->finish_sorted_continents(rules_state);
 	crt::operator_delete(static_cast<void*>(queue));
 }
 

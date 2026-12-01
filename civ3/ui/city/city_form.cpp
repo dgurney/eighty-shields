@@ -110,7 +110,7 @@ void load_animation_of(CityForm* self, int32_t type) {
 	City* city(self->city);
 	civ3::temp_str()[0] = 0;
 	const uint32_t owner = city->owner;
-	the_scenario().type_art_path(type, player(owner)->era, civ3::temp_str().ptr(), static_cast<int32_t>(owner));
+	the_scenario().type_art_path(civ3::game_state, type, player(civ3::game_state, owner)->era, civ3::temp_str().ptr(), static_cast<int32_t>(owner));
 	civ3::the_unit_art().load_animation(civ3::temp_str().ptr(), &self->unit_animation, static_cast<City*>(self->city)->owner, 0xffffffff, 0xffffffff, false);
 }
 
@@ -150,8 +150,8 @@ void civ3::CityForm::draw_yields() {
 	int32_t dx_storage{};
 	int32_t& dx = dx_storage, &dy = dy_storage;
 	const auto city = [&] { return static_cast<City*>(self->city); };
-	const auto w = [&] { return the_map().zoomed() ? 0x40 : 0x80; };
-	const auto h = [&] { return the_map().zoomed() ? 0x20 : 0x40; };
+	const auto w = [&] { return the_map().zoomed(civ3::game_state) ? 0x40 : 0x80; };
+	const auto h = [&] { return the_map().zoomed(civ3::game_state) ? 0x20 : 0x40; };
 	Map* map = &the_map();
 	civ3::the_main_screen().tile_to_point(city()->x, city()->y, &sx, &sy);
 	sx = sx + w() / 2;
@@ -164,9 +164,9 @@ void civ3::CityForm::draw_yields() {
 		const auto index = [&] {
 			return static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
 		};
-		const auto tile = [&] { return map->tile(index()); };
+		const auto tile = [&] { return map->tile(civ3::game_state, index()); };
 		const uint32_t owner = city()->owner;
-		if (!(tile()->explored & (1u << (player(owner)->id & 31)))) continue;
+		if (!(tile()->explored & (1u << (player(civ3::game_state, owner)->id & 31)))) continue;
 		if (static_cast<uint8_t>(tile()->get_territory()) != city()->owner) continue;
 		map::neighbor_offset(k, &dx, &dy);
 		const int32_t px = w() / 2 * dx + sx;
@@ -197,8 +197,8 @@ void civ3::CityForm::draw_border() {
 	int32_t dx_storage{};
 	int32_t& dx = dx_storage, &dy = dy_storage;
 	const auto city = [&] { return static_cast<City*>(self->city); };
-	const auto w = [&] { return the_map().zoomed() ? 0x40 : 0x80; };
-	const auto h = [&] { return the_map().zoomed() ? 0x20 : 0x40; };
+	const auto w = [&] { return the_map().zoomed(civ3::game_state) ? 0x40 : 0x80; };
+	const auto h = [&] { return the_map().zoomed(civ3::game_state) ? 0x20 : 0x40; };
 	Map* map = &the_map();
 	const auto on_map = [&](int32_t x, int32_t y) { return x >= 0 && x < map->width && y >= 0 && y < map->height; };
 	for (int32_t k = 0; k < 21; ++k) {
@@ -207,7 +207,7 @@ void civ3::CityForm::draw_border() {
 		const int32_t y = map->wrap_y(city()->y + dy);
 		if (!on_map(x, y)) continue;
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
-		Tile* t = map->tile(index);
+		Tile* t = map->tile(civ3::game_state, index);
 		if (static_cast<uint8_t>(t->get_territory()) != city()->owner) continue;
 		// A line toward each diagonal neighbour that the city does not
 		// control (off its 21 tiles or not its own), which outlines its area.
@@ -218,7 +218,7 @@ void civ3::CityForm::draw_border() {
 			const int32_t ny = map->wrap_y(y + oy);
 			if (!on_map(nx, ny)) continue;
 			const auto n = the_map().neighbor_index(city()->x, city()->y, nx, ny, 21);
-			if (n != -1 && city()->controls_tile(n, false)) continue;
+			if (n != -1 && city()->controls_tile(civ3::game_state, n, false)) continue;
 			civ3::the_main_screen().tile_to_point(x, y, &sx, &sy);
 			sx = sx + w() / 2;
 			sy = sy + h() / 2;
@@ -282,7 +282,7 @@ void city_form_draw_improvement_icons(Form* list, int32_t building, int32_t, int
 	const int32_t quarter = (room - 10 - icon_width) / 4;
 	const auto middle = [&] { return icon->height / 2 + y; };
 	City* city(the_city_form().city);
-	Player* owner = player(city->owner);
+	Player* owner = player(civ3::game_state, city->owner);
 	// A group of n small icons from `at` to `end`, each its width apart or
 	// squeezed together to fit (by its trimmed width, its origin above the
 	// middle): the first two clamped by clamp_int, the rest at least 1 even
@@ -301,7 +301,7 @@ void city_form_draw_improvement_icons(Form* list, int32_t building, int32_t, int
 	};
 	{
 		const int32_t mid = middle();
-		group(&maintenance_icon(), city->improvement_maintenance(building), at, true, mid);
+		group(&maintenance_icon(), city->improvement_maintenance(civ3::game_state, building), at, true, mid);
 	}
 	// The second group goes on from the first's end, a step on, where it
 	// has icons.
@@ -309,7 +309,7 @@ void city_form_draw_improvement_icons(Form* list, int32_t building, int32_t, int
 		const int32_t from = end + 1;
 		end = from + quarter;
 		const int32_t mid = middle();
-		const auto n = city->tourism(building);
+		const auto n = city->tourism(civ3::game_state, building);
 		if (n > 0) {
 			at += step;
 			group(&tourism_icon(), n, from, true, mid);
@@ -320,19 +320,19 @@ void city_form_draw_improvement_icons(Form* list, int32_t building, int32_t, int
 		end = at + quarter;
 		const int32_t mid = middle();
 		const auto n = static_cast<int32_t>(
-		    static_cast<uint32_t>(owner->culture.building_points(building, city)));
+		    static_cast<uint32_t>(owner->culture.building_points(civ3::game_state, building, city)));
 		group(&culture_icon(), n, at, false, mid);
 	}
 	biq::Building* b = &civ3::the_scenario().buildings[building];
 	if (b->characteristics & 4) {
 		if (b->required_government != -1 && b->required_government != owner->government) return;
-		if (b->obsolete_by != -1 && owner->has_tech(b->obsolete_by)) return;
+		if (b->obsolete_by != -1 && owner->has_tech(civ3::game_state, b->obsolete_by)) return;
 	}
 	at = end + 1;
 	end = at + quarter;
 	const int32_t mid = middle();
 	int32_t happy = b->happy;
-	if (owner->has_wonder_doubling_happiness_of(building)) happy *= 2;
+	if (owner->has_wonder_doubling_happiness_of(civ3::game_state, building)) happy *= 2;
 	group(&happy_icon(), happy, at, false, mid);
 }
 
@@ -349,17 +349,17 @@ void civ3::CityForm::print_production(ui::CityProductionText* out, uint32_t) {
 	City* city(self->city);
 	const int32_t type = city->order.type, id = city->order.id;
 	if (type == City::improvement) {
-		player(city->owner)->improvement_cost(id, false);
+		player(civ3::game_state, city->owner)->improvement_cost(civ3::game_state, id, false);
 		append(civ3::the_scenario().buildings[id].name.ptr());
 	} else if (type == City::unit) {
-		player(city->owner)->unit_cost(id, false);
+		player(civ3::game_state, city->owner)->unit_cost(civ3::game_state, id, false);
 		append(civ3::the_scenario().unit_types[id].name.ptr());
 	}
 	out->order.assign(cstr::view(temp));
 	civ3::temp_str()[0] = 0;
 	append(self->section_labels[CityForm::turns_before_label]);
 	append(::civ3::source_literals::str_space.ptr());
-	const auto turns = [&] { return static_cast<City*>(self->city)->turns_to_build(type, id, true); };
+	const auto turns = [&] { return static_cast<City*>(self->city)->turns_to_build(civ3::game_state, type, id, true); };
 	civ3::crt::write_decimal(digits.ptr(), turns());
 	append(digits.ptr());
 	append(::civ3::source_literals::str_space.ptr());
@@ -408,7 +408,7 @@ void civ3::CityForm::show(City* city_addr, int32_t opener) {
 		        static_cast<uint8_t>(the_game().has_debug_bit(4)));
 	};
 	Window* draft = &self->draft_button;
-	if (city->can_draft(nullptr) && controls())
+	if (city->can_draft(civ3::game_state, nullptr) && controls())
 		draft->open(0);
 	else
 		draft->close();
@@ -484,7 +484,7 @@ uint32_t civ3::CityForm::key_down(uint32_t, int32_t a1) {
 	case 0x1b:
 	case 0x0d:
 		civ3::engine::tooltip_hide();
-		civ3::game::play_sound_effect(key == 0x1b ? 1u : 0u);
+		civ3::game::play_sound_effect(civ3::game_state, key == 0x1b ? 1u : 0u);
 		close();
 		break;
 	case 0x25:
@@ -514,7 +514,7 @@ uint32_t civ3::CityForm::key_down(uint32_t, int32_t a1) {
 		break;
 	case 'Q': {
 		if (!static_cast<civ3::Window*>(&self->queue_window)->Window::shown()) break;
-		const auto kept = [&](uint32_t n) -> civ3::CityOrder* { return &player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->kept_queue[static_cast<int32_t>(n)]; };
+		const auto kept = [&](uint32_t n) -> civ3::CityOrder* { return &player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player))->kept_queue[static_cast<int32_t>(n)]; };
 		if (shift) {
 			// The city's queue kept as the player's, the rest of its nine
 			// emptied.
@@ -536,9 +536,9 @@ uint32_t civ3::CityForm::key_down(uint32_t, int32_t a1) {
 			const int32_t id = kept(n)->id, type = kept(n)->type;
 			bool can = false;
 			if (type == City::improvement)
-				can = city()->can_build_improvement(id, 1u);
+				can = city()->can_build_improvement(civ3::game_state, id, 1u);
 			else if (type == City::unit)
-				can = city()->can_build_unit(id, true, 0, 0u);
+				can = city()->can_build_unit(civ3::game_state, id, true, 0, 0u);
 			else
 				continue;
 			if (!can) continue;
@@ -552,16 +552,16 @@ uint32_t civ3::CityForm::key_down(uint32_t, int32_t a1) {
 		if (civ3::net::is_multiplayer() || !debug() || civ3::net::is_multiplayer()) break;
 		City* cy = city();
 		const int32_t shields = cy->shields + 100;
-		if (shields < cy->order_cost())
+		if (shields < cy->order_cost(civ3::game_state))
 			cy->shields = shields;
 		else
-			cy->shields = cy->order_cost();
+			cy->shields = cy->order_cost(civ3::game_state);
 		redraw();
 		break;
 	}
 	case 'A': {
 		if (civ3::net::is_multiplayer() || !debug() || civ3::net::is_multiplayer()) break;
-		city()->add_population(1, -1);
+		city()->add_population(civ3::game_state, 1, -1);
 		// The citizens' box anew for the city's size, up to 16 heads.
 		const int32_t x = (civ3::the_scenario().screen_width - self->background.width) / 2;
 		const int32_t y = (civ3::the_scenario().screen_height - self->background.height) / 2;
@@ -583,19 +583,19 @@ uint32_t civ3::CityForm::key_down(uint32_t, int32_t a1) {
 		int32_t listed = 0;
 		const auto count = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().building_count)); };
 		for (int32_t b = 0; b < count(); ++b) {
-			if (static_cast<uint8_t>(city()->has_improvement(b, false))) continue;
+			if (static_cast<uint8_t>(city()->has_improvement(civ3::game_state, b, false))) continue;
 			popup->choices()->add_choice(static_cast<const char*>(civ3::the_scenario().buildings[b].name.ptr()), b);
 			++listed;
 		}
 		if (!listed) break;
 		const int32_t choice = popup->show(0, 0);
 		if (choice < 0) break;
-		city()->add_or_remove_improvement(choice, 1u, 1u);
+		city()->add_or_remove_improvement(civ3::game_state, choice, 1u, 1u);
 		redraw();
 		break;
 	}
 	case 'H':
-		city()->hurry(0);
+		city()->hurry(civ3::game_state, 0);
 		redraw();
 		break;
 	default:
@@ -680,7 +680,7 @@ const int32_t left = (civ3::the_scenario().screen_width - self->background.width
 			for (int32_t g = 0; g < civ3::the_scenario().resource_count; ++g) {
 				biq::Resource* good = &civ3::the_scenario().resources[g];
 				if (good->is_luxury() &&
-				    city()->has_resource(g))
+				    city()->has_resource(civ3::game_state, g))
 					break;
 			}
 			enter(0x11);
@@ -789,7 +789,7 @@ const int32_t left = (civ3::the_scenario().screen_width - self->background.width
 		if (row < 0) return;
 		row += self->first_unit_row;
 		if (row == self->hover_unit_row) return;
-		const int32_t count = map::count_units_at(int32_t{city()->x}, int32_t{city()->y}, 0u, -1, -1, -1);
+		const int32_t count = map::count_units_at(civ3::game_state, int32_t{city()->x}, int32_t{city()->y}, 0u, -1, -1, -1);
 		if (!count || row > count - 1) return;
 		Unit* unit = nullptr;
 		Map* map = &the_map();
@@ -801,7 +801,7 @@ const int32_t left = (civ3::the_scenario().screen_width - self->background.width
 		if (!(cx < 0 || cx >= map->width || cy < 0 || cy >= map->height)) {
 			const units::Stack stack{reinterpret_cast<int32_t*>(&next)};
 			const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(cy) + ((static_cast<uint32_t>(cx) & 0xffff) >> 1)) & 0xffff);
-			for (int32_t id = stack.first(map->tile(index)); id != -1; id = stack.after()) {
+			for (int32_t id = stack.first(civ3::game_state, map->tile(civ3::game_state, index)); id != -1; id = stack.after(civ3::game_state)) {
 				unit = static_cast<Unit*>(the_unit_list().object(id));
 				if (!unit) continue;
 				if (counter == row) break;
@@ -864,7 +864,7 @@ void civ3::CityForm::load_art() {
 	// the one kept at `paths[kept]`.
 	const auto read = [&](const char* name, CityForm::Path kept) {
 		char* const path =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		char* const last = self->paths[kept].ptr();
 		if (crt::same_ignoring_case(path, last)) return false;
 		self->paths[kept].assign(cstr::view(path));
@@ -1028,7 +1028,7 @@ void civ3::CityForm::load_art() {
 	// The texts, where Text\labels.txt resolves anew: each section's lines
 	// copied into blocks of the heap.
 	char* const labels =
-	    civ3::the_scenario().resolve(::civ3::source_literals::str_labels_txt.ptr(), true);
+	    civ3::the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_labels_txt.ptr(), true);
 	char* const labels_kept = self->paths[CityForm::labels_path].ptr();
 	if (!crt::same_ignoring_case(labels, labels_kept)) {
 		self->paths[CityForm::labels_path].assign(cstr::view(labels));
@@ -1124,11 +1124,11 @@ void civ3::CityForm::paint() {
 	Form* form = self;
 	Surface* surface = ui::surface_of(self); char* const temp = civ3::temp_str().ptr();
 	const auto label_text = [&](CityForm::Label k) -> decltype(auto) { return self->section_labels[k]; };
-	const auto owner = [&] { return player(city->owner); };
+	const auto owner = [&] { return player(civ3::game_state, city->owner); };
 	const auto food_cost = [&] {
-		return owner()->food_cost_factor(false);
+		return owner()->food_cost_factor(civ3::game_state, false);
 	};
-	const auto size_level = [&] { return city->size_level(); };
+	const auto size_level = [&] { return city->size_level(civ3::game_state); };
 	const auto font = [&](uint32_t size, uint32_t shadow) {
 		surface->Surface::set_font(civ3::ui::font_get(size, shadow), nullptr, nullptr, nullptr);
 	};
@@ -1259,7 +1259,7 @@ void civ3::CityForm::paint() {
 				const int32_t need = static_cast<int32_t>((static_cast<uint32_t>(size_level()) * 2 + 2) * static_cast<uint32_t>(cost) - static_cast<uint32_t>(city->food));
 				if (static_cast<int32_t>(static_cast<uint32_t>(q) * static_cast<uint32_t>(city->yields[City::food_surplus])) < need) ++q;
 				if (q == 0)
-					turns = city->requires_improvement_to_grow() != -1 ? 9999 : 1;
+					turns = city->requires_improvement_to_grow(civ3::game_state) != -1 ? 9999 : 1;
 				else
 					turns = q < 1 ? 1 : q;
 			}
@@ -1294,7 +1294,7 @@ void civ3::CityForm::paint() {
 		for (uint32_t k = 0; k < 4; ++k) box(k) = self->food_box[k];
 		const int32_t cost = food_cost();
 		const int32_t half = static_cast<int32_t>((static_cast<uint32_t>(size_level()) + 1) * static_cast<uint32_t>(cost) * 2) / 2;
-		if (static_cast<uint32_t>(city->count_improvements_with_flag(0x200)) && city->food >= half) {
+		if (static_cast<uint32_t>(city->count_improvements_with_flag(civ3::game_state, 0x200)) && city->food >= half) {
 			// With a granary [guess]: the half that it keeps after the city
 			// grows above, the rest below, a line between them.
 			box(1) = (box(3) - box(1)) / 2 + box(1) + 4;
@@ -1340,7 +1340,7 @@ void civ3::CityForm::paint() {
 	const auto rate = [&](int32_t kind) {
 		return kind == 2 ? owner()->tax_rate : kind == 1 ? owner()->science_rate : owner()->luxury_rate;
 	};
-	const auto commerce = [&](int32_t kind) { return city->net_commerce(kind, true); };
+	const auto commerce = [&](int32_t kind) { return city->net_commerce(civ3::game_state, kind, true); };
 	for (const auto& r : rates) {
 		civ3::temp_str()[0] = 0;
 		append_number(commerce(r.kind));
@@ -1388,7 +1388,7 @@ void civ3::CityForm::paint() {
 	font_style(0xa);
 	const auto goods = [&] { return civ3::the_scenario().resources; };
 	const auto strategic = [&](int32_t g) {
-		return city->has_resource(g) &&
+		return city->has_resource(civ3::game_state, g) &&
 		       static_cast<uint8_t>(goods()[g].is_strategic());
 	};
 	const auto good_count = [&] { return civ3::the_scenario().resource_count; };
@@ -1408,7 +1408,7 @@ void civ3::CityForm::paint() {
 			if (!strategic(g)) continue;
 			sprite(icon(g), x, top + 0x15);
 			civ3::temp_str()[0] = 0;
-			append_number(player(static_cast<City*>(self->city)->owner)->spare_resources[g] + 1);
+			append_number(player(civ3::game_state, static_cast<City*>(self->city)->owner)->spare_resources[g] + 1);
 			const int32_t h = icon(g)->height;
 			surface->Surface::draw_text_centered(temp, static_cast<uint32_t>(x), static_cast<uint32_t>(h + top + 0x15), 0x31, std::strlen(temp));
 			x += 0x24;
@@ -1444,7 +1444,7 @@ void civ3::CityForm::paint() {
 	// The pollution's icons.
 	font_style(0xc);
 	if (char* const text = label_text(CityForm::pollution_label)) draw_text(text, left + 0xa2, top + 0x2cf);
-	if (const int32_t pollution = city->total_pollution(); pollution > 0) {
+	if (const int32_t pollution = city->total_pollution(civ3::game_state); pollution > 0) {
 		int32_t x = left + 0xa2;
 		Sprite* icon = icon_of(CityForm::pollution_icon);
 		const int32_t y = self->pollution_box[1] + 0xc;
@@ -1484,10 +1484,10 @@ void civ3::CityForm::paint() {
 	if (self->queue_shown) static_cast<::civ3::Window*>(self->queue_list.box()->window())->refresh();
 	int32_t cost = 0;
 	if (type == City::improvement) {
-		cost = owner()->improvement_cost(id, false);
+		cost = owner()->improvement_cost(civ3::game_state, id, false);
 		if (civ3::the_scenario().buildings[id].flags & 0x80000) cost = 0;
 	} else if (type == City::unit) {
-		cost = owner()->unit_cost(id, false);
+		cost = owner()->unit_cost(civ3::game_state, id, false);
 	}
 	const auto shields = city->shields_toward_order();
 	if (cost_factor == 0 || (cost_factor == -1 && cost == INT32_MIN)) divide_error("CityForm::paint");

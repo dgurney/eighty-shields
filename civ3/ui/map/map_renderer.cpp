@@ -177,8 +177,8 @@ constexpr uint32_t delete_array = 3;
 // The map's zoom (Map::zoomed_slot) and a tile's width and height on the
 // screen by it, halved where it is zoomed out.
 // With a depth, from below a frame whose locals the calls keep.
-int32_t tile_width(Map* map) { return map->zoomed() ? 0x40 : 0x80; }
-int32_t tile_height(Map* map) { return map->zoomed() ? 0x20 : 0x40; }
+int32_t tile_width(Map* map) { return map->zoomed(civ3::game_state) ? 0x40 : 0x80; }
+int32_t tile_height(Map* map) { return map->zoomed(civ3::game_state) ? 0x20 : 0x40; }
 
 // A coordinate wrapped where the map wraps that way, once.
 int32_t wrap_x(Map* map, int32_t x) { return civ3::map::wrap_coord(x, map->width, map->wrap_flags & Map::wraps_x); }
@@ -192,8 +192,8 @@ bool seen(int32_t player, int32_t x, int32_t y) {
 	if (player <= 0) return true;
 	Map* map = &the_map();
 	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
-	Tile* t = map->tile(index);
-	return (t->explored & (1u << (civ3::player(player)->id & 31))) != 0;
+	Tile* t = map->tile(civ3::game_state, index);
+	return (t->explored & (1u << (civ3::player(civ3::game_state, player)->id & 31))) != 0;
 }
 
 // A diamond's four lines around the tile drawn at (px, py), as the
@@ -538,7 +538,7 @@ void civ3::MapRenderer::draw_mountains(int32_t x, int32_t y, Surface* surface, i
 	Tile* t = at(x, y);
 	// The picture raised by a part of a tile's height, less where zoomed out.
 	const auto draw = [&](auto paint, int32_t raise, int32_t zoomed_raise) {
-		const int32_t up = self->map()->zoomed() ? zoomed_raise : raise;
+		const int32_t up = self->map()->zoomed(civ3::game_state) ? zoomed_raise : raise;
 		const uint32_t landmark = static_cast<uint8_t>(t->is_landmark());
 		paint(kind, corners, surface, px, py - up, landmark);
 	};
@@ -549,7 +549,7 @@ void civ3::MapRenderer::draw_mountains(int32_t x, int32_t y, Surface* surface, i
 	} else if (layers & 0x10 && terrain(t) == Tile::volcano) {
 		// The volcano keeps its corners in the tile [guess: for its smoke].
 		t->shake = static_cast<int32_t>(corners);
-		const int32_t up = self->map()->zoomed() ? 12 : 24;
+		const int32_t up = self->map()->zoomed(civ3::game_state) ? 12 : 24;
 		self->volcano(kind, static_cast<int32_t>(corners), surface, px, py - up);
 	}
 }
@@ -884,7 +884,7 @@ void civ3::MapRenderer::load_images() {
 	Surface* surface = surface_storage.get();
 	const auto read = [&](char* path) { return surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2); };
 	const auto resolve = [&](const char* file) {
-		return civ3::the_scenario().resolve(file, true);
+		return civ3::the_scenario().resolve(civ3::game_state, file, true);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 		sprite->from_surface(surface, x, y, w, h, 1, 1);
@@ -1049,7 +1049,7 @@ uint32_t tile_index(int32_t x, int32_t y) {
 	return (static_cast<uint32_t>(the_map().width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 }
 Tile* tile_of(int32_t x, int32_t y) {
-	return the_map().tile(static_cast<int32_t>(tile_index(x, y)));
+	return the_map().tile(civ3::game_state, static_cast<int32_t>(tile_index(x, y)));
 }
 
 bool yields_shown() { return (the_game().preferences & Game::yields_shown) != 0; }
@@ -1070,7 +1070,7 @@ void draw_raised(Sprite* shadow, Sprite* picture, Surface* surface, int32_t px, 
 	draw(picture, surface, px, y);
 }
 
-int32_t era(int32_t player) { return civ3::player(player)->era; }
+int32_t era(int32_t player) { return civ3::player(civ3::game_state, player)->era; }
 
 } // namespace
 
@@ -1131,13 +1131,13 @@ void civ3::MapRenderer::terrain_images(int32_t file, int32_t picture, Surface* s
 // Slot 25: the city at (x, y), framed, where `player` has explored its tile
 // or the debug bits show everything.
 void civ3::MapRenderer::draw_city_image(int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py) {
-	City* city = map::city_at(x, y);
+	City* city = map::city_at(civ3::game_state, x, y);
 	if (!city) return;
 	if ((ui::debug_bits() & ui::reveal_all) != ui::reveal_all) {
 		// The city's tile by its coordinates' words, unsigned.
 		const auto cx = static_cast<uint16_t>(city->x), cy = static_cast<uint16_t>(city->y);
 		Tile* t = ui::tile_of(cx, cy);
-		if (!(t->explored & (1u << (civ3::player(static_cast<uint32_t>(player) & 0xff)->id & 31)))) return;
+		if (!(t->explored & (1u << (civ3::player(civ3::game_state, static_cast<uint32_t>(player) & 0xff)->id & 31)))) return;
 	}
 	const int32_t h = ui::tile_height(&the_map()) / 2, w = ui::tile_width(&the_map()) / 2;
 	civ3::ui::draw_framed(city, surface, px + w, py + h, 0, 1, 1, static_cast<int32_t>(ui::scale()));
@@ -1224,7 +1224,7 @@ void civ3::MapRenderer::draw_resource_icon(int32_t icon, int32_t player, int32_t
 	MapRenderer* self = this;
 	// The original keeps `self` in a slot of its frame.
 	if ((ui::debug_bits() & ui::reveal_all) != ui::reveal_all &&
-	    ui::tile_of(x, y)->resource_visible_to(player) == -1)
+	    ui::tile_of(x, y)->resource_visible_to(civ3::game_state, player) == -1)
 		return;
 	const auto at = [&](Sprite* sprite, bool shaded) {
 		const int32_t h = ui::tile_height(&the_map()) / 2, w = ui::tile_width(&the_map()) / 2;
@@ -1335,7 +1335,7 @@ void civ3::MapRenderer::border(int32_t player, int32_t side, bool outer, int32_t
 	const auto colours = colours_storage;
 	ZeroFilled<Palette> palette_storage;
 	Palette* palette = palette_storage.get();
-	Palette* own = ui::player_palette(civ3::player(player)->colour);
+	Palette* own = ui::player_palette(civ3::player(civ3::game_state, player)->colour);
 	if (JglPalette* jgl = own->jgl_palette) jgl->get_entries(colours, 0x40, 2);
 	if (!palette->jgl_palette) palette->make_palette();
 	static_cast<JglPalette*>(palette->jgl_palette)->set_entries(colours, 0x40, 2);
@@ -1410,7 +1410,7 @@ void civ3::MapRenderer::draw_victory_point(int32_t, int32_t, int32_t, Surface* s
 void civ3::MapRenderer::toggle_grid() {
 	MapRenderer* self = this;
 	self->grid = self->grid ^ 1;
-	prefs::write_int(::civ3::source_literals::str_grid_on.ptr(), self->grid ? 1u : 0u, 0);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_grid_on.ptr(), self->grid ? 1u : 0u, 0);
 }
 
 // Slot 71: the screen's tiles drawn on the renderer, its area cleared first
@@ -1522,7 +1522,7 @@ void civ3::MapRenderer::draw_screen_fog(int32_t player, Surface* surface, int32_
 		}
 	}
 	Map* game_map = &the_map();
-	const auto bit = [&] { return 1u << (civ3::player(player)->id & 31); };
+	const auto bit = [&] { return 1u << (civ3::player(civ3::game_state, player)->id & 31); };
 	const auto index = [&](int32_t x, int32_t y) {
 		return static_cast<int32_t>((static_cast<uint32_t>(game_map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
 	};
@@ -1540,10 +1540,10 @@ void civ3::MapRenderer::draw_screen_fog(int32_t player, Surface* surface, int32_
 				if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 				const uint32_t corner = 1u << k;
 				if (player <= 0) explored |= corner;
-				else if (game_map->tile(index(nx, ny))->explored & bit()) explored |= corner;
+				else if (game_map->tile(civ3::game_state, index(nx, ny))->explored & bit()) explored |= corner;
 				if (City* city{self->city}) {
 					const auto n = map->neighbor_index(city->x, city->y, nx, ny, 0x15);
-					if (n != -1 && city->controls_tile(n, false)) {
+					if (n != -1 && city->controls_tile(civ3::game_state, n, false)) {
 						lit |= corner;
 						explored |= corner;
 					}
@@ -1552,13 +1552,13 @@ void civ3::MapRenderer::draw_screen_fog(int32_t player, Surface* surface, int32_
 				} else {
 					// Seen now by any of the tile's ways, or explored under the
 					// clean map.
-					uint32_t seen = game_map->tile(index(nx, ny))->visible[0];
-					seen |= map::tile_at(nx, ny)->visible[1];
-					seen |= map::tile_at(nx, ny)->visible[2];
-					seen |= map::tile_at(nx, ny)->visible_by_recon;
+					uint32_t seen = game_map->tile(civ3::game_state, index(nx, ny))->visible[0];
+					seen |= map::tile_at(civ3::game_state, nx, ny)->visible[1];
+					seen |= map::tile_at(civ3::game_state, nx, ny)->visible[2];
+					seen |= map::tile_at(civ3::game_state, nx, ny)->visible_by_recon;
 					bool on = (seen & bit()) != 0;
 					if (!on && (ui::debug_bits() & 1) == 1)
-						on = (game_map->tile(index(nx, ny))->explored & bit()) != 0;
+						on = (game_map->tile(civ3::game_state, index(nx, ny))->explored & bit()) != 0;
 					if (on) lit |= corner;
 				}
 			}
@@ -1646,11 +1646,11 @@ void civ3::MapRenderer::draw_resources(int32_t player, int32_t x, int32_t y, Sur
 	const auto resource = static_cast<int32_t>(t->get_resource());
 	if (resource == -1) return;
 	// The GOOD record, written in y's argument slot as the original has it.
-	map->scenario_record(0x444f4f47, resource, &record_at);
+	map->scenario_record(civ3::game_state, 0x444f4f47, resource, &record_at);
 	biq::Resource* const record = static_cast<biq::Resource*>(record_at);
 	if (!record) {
 		// A resource of no record is taken off the tile.
-		t->set_resource(static_cast<int32_t>(0xffffffff));
+		t->set_resource(civ3::game_state, static_cast<int32_t>(0xffffffff));
 		return;
 	}
 	self->draw_resource_icon(record->icon, player, x, y, surface, px, py);
@@ -1744,7 +1744,7 @@ void civ3::MapRenderer::draw_roads(int32_t player, int32_t x, int32_t y, Surface
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
-	if (!static_cast<uint8_t>(at(x, y)->has_road(player))) return;
+	if (!static_cast<uint8_t>(at(x, y)->has_road(civ3::game_state, player))) return;
 	// The roads to the eight neighbours, but where both tiles have railroads.
 	uint32_t joined = 0;
 	for (int32_t k = 1; k < 9; ++k) {
@@ -1753,12 +1753,12 @@ void civ3::MapRenderer::draw_roads(int32_t player, int32_t x, int32_t y, Surface
 		const int32_t nx = ui::wrap_x(map, dx + x);
 		const int32_t ny = ui::wrap_y(map, dy + y);
 		if (!map->in_bounds(nx, ny)) continue;
-		if (!static_cast<uint8_t>(at(nx, ny)->has_road(player))) continue;
-		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(player)) && static_cast<uint8_t>(at(x, y)->has_railroad(player))) continue;
+		if (!static_cast<uint8_t>(at(nx, ny)->has_road(civ3::game_state, player))) continue;
+		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(civ3::game_state, player)) && static_cast<uint8_t>(at(x, y)->has_railroad(civ3::game_state, player))) continue;
 		joined |= 1u << (k - 1);
 	}
 	// A lone road shows but on a city's tile or under a railroad.
-	if (!joined && (at(x, y)->has_city() || at(x, y)->has_railroad(0)))
+	if (!joined && (at(x, y)->has_city() || at(x, y)->has_railroad(civ3::game_state, 0)))
 		return;
 	self->roads_picture(static_cast<int32_t>(joined), surface, px, py);
 }
@@ -1775,7 +1775,7 @@ void civ3::MapRenderer::draw_railroads(int32_t player, int32_t x, int32_t y, Sur
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
-	if (!static_cast<uint8_t>(at(x, y)->has_railroad(static_cast<uint32_t>(player)))) return;
+	if (!static_cast<uint8_t>(at(x, y)->has_railroad(civ3::game_state, static_cast<uint32_t>(player)))) return;
 	uint32_t joined = 0;
 	for (int32_t k = 1; k < 9; ++k) {
 		map::neighbor_offset(k, &dx, &dy);
@@ -1783,7 +1783,7 @@ void civ3::MapRenderer::draw_railroads(int32_t player, int32_t x, int32_t y, Sur
 		const int32_t nx = ui::wrap_x(map, dx + x);
 		const int32_t ny = ui::wrap_y(map, dy + y);
 		if (!map->in_bounds(nx, ny)) continue;
-		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(static_cast<uint32_t>(player))))
+		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(civ3::game_state, static_cast<uint32_t>(player))))
 			joined |= 1u << (k - 1);
 	}
 	// A lone railroad shows but on a city's tile.
@@ -1868,7 +1868,7 @@ void civ3::MapRenderer::draw_territory(int32_t x, int32_t y, Surface* surface, i
 			else
 				outer = (3 * mx - my) % 5 != 0 && (mx - 2 * my) % 5 != 0;
 		}
-		const int32_t raised = py - (static_cast<uint8_t>(self->map()->zoomed()) ? 4 : 8);
+		const int32_t raised = py - (static_cast<uint8_t>(self->map()->zoomed(civ3::game_state)) ? 4 : 8);
 		self->border(owner, k, outer != 0, x, y, surface, px, raised);
 	}
 }

@@ -159,7 +159,7 @@ int32_t civ3::PalaceView::load() {
 	UiRect* rect = &rect_storage;
 	Scenario* scenario = &civ3::the_scenario();
 	const auto resolve = [&](const char* path) {
-		return scenario->resolve(static_cast<const char*>(path), true);
+		return scenario->resolve(civ3::game_state, static_cast<const char*>(path), true);
 	};
 	// A section of Text\PalaceView.txt opened: whether it was.
 	const auto open = [&](const char* key) {
@@ -350,14 +350,14 @@ void civ3::PalaceView::paint() {
 		}
 		static_cast<::civ3::Window*>(button)->refresh();
 	}
-	Player* viewer = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
+	Player* viewer = player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	if (viewer->flags & ui::instructions_shown) return;
 	if (!ui::palace_of(self)->levels_to_build) return;
 	ZeroFilled<GamePopup> popup_storage;
 	GamePopup* popup = popup_storage.get();
 	net::set_base_script_text(popup, ::source_literals::str_palace_instructions.ptr());
 	static_cast<civ3::Popup*>(popup)->show(0, 0);
-	Player* again = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
+	Player* again = player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	again->flags = again->flags | ui::instructions_shown;
 }
 
@@ -373,7 +373,7 @@ void civ3::PalaceView::hover_at(int32_t x, int32_t y) {
 	if (SoundProxy* inner = sound->inner; inner && inner->library_sound().is_loaded()) {
 		Palace* palace = ui::palace_of(self);
 		if (ui::may_build(self, palace->built, self->hover) && palace->levels_to_build)
-			civ3::game::play_sound_effect(ui::sound_hover);
+			civ3::game::play_sound_effect(civ3::game_state, ui::sound_hover);
 	}
 	static_cast<::civ3::Window*>(self)->refresh();
 }
@@ -382,7 +382,7 @@ void civ3::PalaceView::click(int32_t x, int32_t y) {
 	PalaceView* self = this;
 	Surface* surface = &self->surface;
 	if (static_cast<int32_t>(surface->Surface::get_pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y))) != self->hover) return;
-	if (ui::palace_of(self)->levels_to_build) civ3::game::play_sound_effect(ui::sound_build);
+	if (ui::palace_of(self)->levels_to_build) civ3::game::play_sound_effect(civ3::game_state, ui::sound_build);
 	const int32_t style = self->style, part = self->hover;
 	Palace* palace = ui::palace_of(self);
 	if (palace->levels_to_build) {
@@ -412,13 +412,13 @@ uint32_t civ3::PalaceView::on_key(int32_t, int32_t key) {
 void civ3::PalaceView::command(int32_t id) {
 	PalaceView* self = this;
 	if (id == PalaceView::close_id) {
-		civ3::game::play_sound_effect(ui::sound_close);
+		civ3::game::play_sound_effect(civ3::game_state, ui::sound_close);
 		self->unload();
 		static_cast<::civ3::Window*>(self)->close();
 		return;
 	}
 	if (id < 0 || id >= static_cast<int32_t>(PalaceView::styles)) return;
-	civ3::game::play_sound_effect(ui::sound_style);
+	civ3::game::play_sound_effect(civ3::game_state, ui::sound_style);
 	self->style = id;
 	if (!ui::palace_of(self)->levels_to_build) return;
 	ui::draw_choices(self);
@@ -432,7 +432,7 @@ void civ3::PalaceView::show(Palace* palace) {
 	self->pending_key = 0;
 	self->palace = palace;
 	if (self->style == -1) {
-		Player* viewer = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
+		Player* viewer = player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 		self->style = civ3::the_scenario().civilizations[viewer->race].culture_group;
 	}
 	if (self->load() == 0) {

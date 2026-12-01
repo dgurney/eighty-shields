@@ -75,7 +75,7 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	TextReader* reader = reader_storage.get();
 	civ3::FixedString<line_size> line{};
 	const auto resolve = [&](const char* name) {
-		return the_scenario().resolve(static_cast<const char*>(name), true);
+		return the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 	};
 	// The sprite of the whole surface, as its jgl surface's size gives it,
 	// none without one; the original reads the jgl surface again before the
@@ -106,7 +106,7 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	// The icon's key: WON_SPLASH_ and the wonder's civilopedia entry.
 	line[0] = 0;
 	line.append((::source_literals::str_won_splash.ptr()));
-	line.append(civ3::scenario::building(building)->civilopedia);
+	line.append(civ3::scenario::building(civ3::game_state, building)->civilopedia);
 	self->picture = 0;
 	if (static_cast<uint32_t>(reader->open(resolve(::civ3::source_literals::str_pedia_icons.ptr()), line.ptr())) == 0) {
 		line[0] = 0;
@@ -122,14 +122,14 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 		civ3::ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	}
 	const int32_t own = city->owner;
-	const int32_t government = civ3::player(own)->government;
-	const int32_t gender = player(own)->leader_gender();
-	char* const title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
+	const int32_t government = civ3::player(civ3::game_state, own)->government;
+	const int32_t gender = player(civ3::game_state, own)->leader_gender(civ3::game_state);
+	char* const title = civ3::biq::government::leader_title(civ3::game_state, &leader_titles(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(building));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(building));
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(building, static_cast<int32_t>(kind)));
-	civ3::engine::text_param_link(0, civ3::scenario::building(building)->name.ptr(), static_cast<int32_t>(link));
+	civ3::engine::text_param_link(0, civ3::scenario::building(civ3::game_state, building)->name.ptr(), static_cast<int32_t>(link));
 	char* const script = resolve(civ3::image_strings::script_file());
 	if (static_cast<uint32_t>(reader->open(script, ::source_literals::str_wondersplash.ptr())) == 0) {
 		line[0] = 0;
@@ -155,7 +155,7 @@ void civ3::WonderSplash::play(int32_t building, City* city) {
 	auto& close_images = close_button_sprites();
 	make_button(&self->close_button, 1, 0x2a6, 0x26c, &close_images[0], close_images);
 	self->fade_started = platform::timer::milliseconds();
-	civ3::game::play_sound_effect(splash_sound);
+	civ3::game::play_sound_effect(civ3::game_state, splash_sound);
 	civ3::ui::window_open(self, 0);
 	if (civ3::the_scenario().game_setup.unknown_1a72) {
 		self->eye_button.close();
@@ -199,11 +199,11 @@ bool in_movie(WonderSplash* self, int32_t x, int32_t y) {
 int32_t civ3::WonderSplash::on_key(uint32_t, int32_t key) {
 	WonderSplash* self = this;
 	if (key == 0x1b || (key == 0xd && civ3::the_scenario().game_setup.unknown_1a72)) {
-		civ3::game::play_sound_effect(1);
+		civ3::game::play_sound_effect(civ3::game_state, 1);
 		ui::close_splash(self);
 	}
 	if (key == 0xd) {
-		civ3::game::play_sound_effect(0);
+		civ3::game::play_sound_effect(civ3::game_state, 0);
 		ui::close_splash(self);
 	}
 	return 1;
@@ -214,7 +214,7 @@ int32_t civ3::WonderSplash::on_key(uint32_t, int32_t key) {
 void civ3::WonderSplash::button(int32_t id) {
 	WonderSplash* self = this;
 	if (id == 0) {
-		civ3::game::play_sound_effect(7);
+		civ3::game::play_sound_effect(civ3::game_state, 7);
 		civ3::the_aerial_view().open_on(self->city);
 	}
 	ui::close_splash(self);
@@ -255,7 +255,7 @@ void civ3::WonderSplash::click(int32_t x, int32_t y) {
 	WonderSplash* self = this;
 	if (!ui::in_movie(self, x, y)) return;
 	const uint32_t building = self->building;
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(building);
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(civ3::game_state, building);
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(static_cast<int32_t>(building), static_cast<int32_t>(kind)));
 	the_civilopedia().show_entry(static_cast<int32_t>(link), 1);
 }

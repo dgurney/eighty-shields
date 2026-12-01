@@ -5,6 +5,8 @@
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
 
+namespace civ3 { struct GameState; }
+
 // A scenario's RACE record, a civilization: a class with a vtable, laid out
 // flat, whose fields are as in the BIQ file from the length on (0x10), but
 // for the three lists of names, which it allocates. The scenario's array
@@ -128,7 +130,7 @@ struct Civilization : CivilizationBase {
 	const char* get_name() override;
 	const char* get_noun() override;
 	uint32_t has_trait(int32_t) override;
-	virtual int32_t effective_aggression();
+	virtual int32_t effective_aggression(GameState&);
 
 	civ3::biq::Civilization* assign(civ3::biq::CivilizationBase* src);
 
@@ -144,8 +146,8 @@ struct Civilization : CivilizationBase {
 	uint32_t dark_color(int32_t scheme);
 	uint32_t color(int32_t scheme);
 	uint32_t text_color(int32_t scheme);
-	int32_t player();
-	uint32_t in_play();
+	int32_t player(GameState&);
+	uint32_t in_play(GameState&);
 };
 
 } // namespace civ3::biq

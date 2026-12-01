@@ -28,7 +28,7 @@ constexpr const char* name = "diplomacy_form_draw_table";
 int32_t table_rows(Surface* surface) { return civ3::checked_div(0x50, line_height(surface), name); }
 
 void draw_centered_label(Surface* surface, uint32_t offset, int32_t x, int32_t y, int32_t width) {
-	set_text(civ3::labels::get(offset));
+	set_text(civ3::labels::get(civ3::game_state, offset));
 	draw_text_centered(surface, x, y, width);
 }
 
@@ -38,7 +38,7 @@ template <class Who> void draw_head(Surface* surface, bool ours, Who who, uint32
 	style_blue(surface);
 	set_text(who());
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
-	civ3::temp_str().append(cstr::view((civ3::labels::get(verb))));
+	civ3::temp_str().append(cstr::view((civ3::labels::get(civ3::game_state, verb))));
 	if (ours)
 		draw_text_right(surface, 0x2ce, 0x1ba);
 	else
@@ -70,7 +70,7 @@ void draw_acceptance(DiplomacyForm* self) {
 	TripleList* theirs = &self->their_offers[self->other], *ours = &self->our_offers[self->other];
 	const auto not_accepted = [&](int32_t& flag, int32_t by, int32_t of) {
 		if (civ3::net::is_multiplayer() && flag == 1) return true;
-		return the_game().is_offline_mp && !player(by)->hotseat_accepted[of];
+		return the_game().is_offline_mp && !player(civ3::game_state, by)->hotseat_accepted[of];
 	};
 	style_black(surface);
 	const bool accept = not_accepted(the_mp_object().we_have_not_accepted, civ3::screen_player(), self->other);
@@ -160,12 +160,12 @@ void draw_offer_heads(DiplomacyForm* self) {
 	const auto has = [&](bool ours) {
 		return (ours ? self->our_offers : self->their_offers)[self->other].count != 0;
 	};
-	const auto other = [&] { return player(self->other); };
-	const auto we = [&] { return civ3::labels::get(labels::we); };
-	const auto leader = [&] { return other()->leader_name(); };
+	const auto other = [&] { return player(civ3::game_state, self->other); };
+	const auto we = [&] { return civ3::labels::get(civ3::game_state, labels::we); };
+	const auto leader = [&] { return other()->leader_name(civ3::game_state); };
 	if (self->outcome == 3) {
 		const auto they = [&] {
-			return with_person(self) ? other()->civ_formal_name() : civ3::labels::get(labels::they);
+			return with_person(self) ? other()->civ_formal_name(civ3::game_state) : civ3::labels::get(civ3::game_state, labels::they);
 		};
 		if (has(false)) draw_head(surface, false, they, labels::gave);
 		if (has(true)) draw_head(surface, true, we, labels::gave);
@@ -273,9 +273,9 @@ void civ3::DiplomacyForm::draw_table() {
 	} else if (self->trade_state == 2) {
 		if (self->mode == 2) ui::draw_view_tabs(self, true);
 		ui::draw_deals(self);
-		const auto leader = [&] { return player(self->other)->leader_name(); };
+		const auto leader = [&] { return player(civ3::game_state, self->other)->leader_name(civ3::game_state); };
 		if (ui::deals(self->other, civ3::screen_player())) ui::draw_head(surface, false, leader, labels::gives);
-		if (ui::deals(civ3::screen_player(), self->other)) ui::draw_head(surface, true, [&] { return civ3::labels::get(labels::we); }, labels::give);
+		if (ui::deals(civ3::screen_player(), self->other)) ui::draw_head(surface, true, [&] { return civ3::labels::get(civ3::game_state, labels::we); }, labels::give);
 	}
 }
 

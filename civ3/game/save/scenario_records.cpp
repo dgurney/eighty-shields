@@ -78,11 +78,11 @@ constexpr Single singles[] = {
 // index past the count, and none for any index below 0 (a count's ask), the
 // single records' too. TILE's are the map's tiles (their pointers), CONT's
 // its landmasses, of the map's count of them; an unknown tag's count is -1.
-int32_t civ3::Scenario::record(uint32_t tag, int32_t index, void** out) {
+int32_t civ3::Scenario::record(civ3::GameState& rules_state, uint32_t tag, int32_t index, void** out) {
 	Scenario* s = this;
 	int32_t count = -1;
 	void* found = nullptr;
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	const auto pick = [&](int32_t n, auto at) {
 		count = n;
 		if (index <= -1 || !out) return;

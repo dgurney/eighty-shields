@@ -16,6 +16,7 @@
 // (remark_parse_command_line, 0x0058a981), and the remaster's command line
 // is empty.
 
+#include "civ3/game/state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/debug_trace.h"
@@ -206,7 +207,7 @@ uint32_t voice_start() {
 	for (uint32_t k = 0; k < 8; ++k) voice_players()[k] = 0;
 	voice_ready() = 0;
 	voice_player_count() = 0;
-	const int32_t quality = prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr(), 0);
+	const int32_t quality = prefs::read_and_write_int(civ3::game_state, ::civ3::source_literals::str_voice_quality.ptr(), 0);
 	if (quality == 0 || static_cast<uint32_t>(quality) > 7) return hr::voice_not_initialized;
 	return hr::class_not_registered;
 }
@@ -445,7 +446,7 @@ void host_begin(const uint8_t* guid, uint32_t) {
 	set_state(layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr(), 0);
+	prefs::read_and_write_int(civ3::game_state, ::civ3::source_literals::str_voice_quality.ptr(), 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.

@@ -34,16 +34,16 @@ constexpr civ3::SavedRange<Map> wmap_part = CIV3_SAVED(Map, largest_sea, wrap_fl
 constexpr civ3::SavedRange<Map> own_part = CIV3_SAVED(Map, world.aridity, world.world_size);
 
 // The tile by its index, or the dummy tile beyond the map's tiles.
-Tile* tile_of(Map* m, uint16_t index) {
-	if (!m->tiles || index >= m->tile_count) return &civ3::dummy_tile();
+Tile* tile_of(civ3::GameState& rules_state, Map* m, uint16_t index) {
+	if (!m->tiles || index >= m->tile_count) return &rules_state.dummy_tile;
 	return m->tiles[index];
 }
 
-uint32_t good_count() { return static_cast<uint32_t>(civ3::the_scenario().resource_count); }
+uint32_t good_count(civ3::GameState& rules_state) { return static_cast<uint32_t>(rules_state.scenario.resource_count); }
 
 } // namespace
 
-uint32_t civ3::WorldRecord::write(void* bytes) {
+uint32_t civ3::WorldRecord::write(civ3::GameState& rules_state, void* bytes) {
 	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
 	uint32_t n = civ3::write_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
@@ -54,26 +54,26 @@ uint32_t civ3::WorldRecord::write(void* bytes) {
 		n += k;
 	}
 	for (uint16_t i = 0; i < m->tile_count; ++i) {
-		const uint32_t k = tile_of(m, i)->write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t k = tile_of(rules_state, m, i)->write(rules_state, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!k) return 0;
 		n += k;
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m->continent_count()); k = (k + 1) & 0xffff) {
 		Continent* landmass = m->continent(k);
-		const uint32_t r = landmass->write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t r = landmass->write(rules_state, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
 	int32_t* const resource_counts(m->resource_counts);
 	if (resource_counts) {
-		const uint32_t size = good_count() * 4;
+		const uint32_t size = good_count(rules_state) * 4;
 		for (uint32_t b = 0; b < size; b += 4) civ3::store(civ3::raw_bytes(bytes) + n + b, resource_counts[static_cast<int32_t>(b / 4)]);
 		n += size;
 	}
 	return n;
 }
 
-uint32_t civ3::WorldRecord::read(void* bytes) {
+uint32_t civ3::WorldRecord::read(civ3::GameState& rules_state, void* bytes) {
 	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
 	uint32_t n = civ3::read_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
@@ -81,33 +81,33 @@ uint32_t civ3::WorldRecord::read(void* bytes) {
 	const uint32_t k = civ3::read_saved_record(io, m, wmap_part, civ3::raw_bytes(bytes) + n);
 	if (!k) return 0;
 	n += k;
-	if (save_major() >= 13) {
+	if (rules_state.save_major >= 13) {
 		const uint32_t r = civ3::read_saved_record(io, m, own_part, civ3::raw_bytes(bytes) + n);
 		if (!r) return 0;
 		n += r;
 	}
 	const uint32_t wraps = m->wrap_flags;
-	if (static_cast<uint8_t>(m->prepare_generation())) return n;
+	if (static_cast<uint8_t>(m->prepare_generation(rules_state))) return n;
 	m->wrap_flags = wraps;
-	tile_record_version() = -1;
+	rules_state.tile_record_version = -1;
 	for (uint16_t i = 0; i < m->tile_count; ++i) {
-		const uint32_t r = tile_of(m, i)->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t r = tile_of(rules_state, m, i)->read(rules_state, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
 	m->make_continents(static_cast<int32_t>(m->continent_count()));
 	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m->continent_count()); k2 = (k2 + 1) & 0xffff) {
 		Continent* landmass = m->continent(k2);
-		const uint32_t r = landmass->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+		const uint32_t r = landmass->read(rules_state, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
 	int32_t* const resource_counts(m->resource_counts);
 	if (resource_counts) {
-		const uint32_t size = good_count() * 4;
+		const uint32_t size = good_count(rules_state) * 4;
 		for (uint32_t b = 0; b < size; b += 4) resource_counts[static_cast<int32_t>(b / 4)] = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n + b);
 		n += size;
-		m->alloc_resource_counts();
+		m->alloc_resource_counts(rules_state);
 	}
 	return n;
 }
@@ -118,7 +118,7 @@ uint32_t civ3::WorldRecord::read(void* bytes) {
 // effect it copied, the last tile's, which that tile still holds. Its size
 // does not depend on what the tile holds (its blocks' extents are fixed),
 // and nothing reads the rest of the copy.
-uint32_t civ3::WorldRecord::record_size() {
+uint32_t civ3::WorldRecord::record_size(civ3::GameState& rules_state) {
 	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
 	uint32_t n = 0;
@@ -126,17 +126,17 @@ uint32_t civ3::WorldRecord::record_size() {
 		io->set_block(m, part);
 		n += io->DataIO::block_record_size();
 	}
-	Tile copy_storage;
+	Tile copy_storage(rules_state);
 	Tile* copy = &copy_storage;
 	if (const uint16_t count = m->tile_count) {
-		copy->effect = tile_of(m, static_cast<uint16_t>(count - 1))->effect;
+		copy->effect = tile_of(rules_state, m, static_cast<uint16_t>(count - 1))->effect;
 		n += count * civ3::game::tile_record_size(static_cast<civ3::TileIO*>(copy));
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m->continent_count()); ++k) {
 		Continent* landmass = m->continent(k);
-		n += landmass->record_size();
+		n += landmass->record_size(rules_state);
 	}
-	if (m->resource_counts) n += good_count() * 4;
+	if (m->resource_counts) n += good_count(rules_state) * 4;
 	return n;
 }
 

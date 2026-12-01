@@ -41,8 +41,8 @@ CIV3_GLOBAL(input_last_blink, input_blink_since, int64_t);
 
 // The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much zoomed
 // out.
-int32_t tile_width() { return civ3::the_map().zoomed() ? 0x40 : 0x80; }
-int32_t tile_height() { return civ3::the_map().zoomed() ? 0x20 : 0x40; }
+int32_t tile_width() { return civ3::the_map().zoomed(civ3::game_state) ? 0x40 : 0x80; }
+int32_t tile_height() { return civ3::the_map().zoomed(civ3::game_state) ? 0x20 : 0x40; }
 
 } // namespace
 
@@ -205,12 +205,12 @@ void civ3::MainScreen::skip_units(int32_t player) {
 	IdList* units = &the_unit_list();
 	for (int32_t id = 0; id <= units->last; ++id) {
 		Unit* u = find_unit(units, id);
-		if (u && u->owner == player) u->skip_turn();
+		if (u && u->owner == player) u->skip_turn(civ3::game_state);
 	}
 }
 
 uint8_t civ3::MainScreen::player_sits_out(int32_t player) {
-	const int32_t id = civ3::player(player)->id;
+	const int32_t id = civ3::player(civ3::game_state, player)->id;
 	if (!(the_game().human_players & 1u << (static_cast<uint32_t>(id) & 31))) return 0;
 	if (civ3::the_scenario().leader_count <= 0 || civ3::the_scenario().first_human_player <= -1)
 		return 0;
@@ -315,7 +315,7 @@ uint32_t input_tick(Word) {
 	input_clock_now() = platform::timer::counter();
 	const auto waiting = [&] { return turn_waiting() && !modal_open(); };
 	if (waiting() && !civ3::the_main_screen().current_unit_holder.current_unit) blink_tick(frequency, static_cast<Window*>(&civ3::the_main_gui()));
-	civ3::game::map_music_poll();
+	civ3::game::map_music_poll(civ3::game_state);
 	civ3::the_animator().run();
 	if (waiting()) the_main_screen().edge_scroll();
 	return 0;
@@ -329,7 +329,7 @@ void civ3::MainScreen::mp_tick() {
 	ui::input_clock_now() = platform::timer::counter();
 	if (self->turn_waiting && !self->current_unit_holder.current_unit && !ui::modal_open())
 		ui::blink_tick(frequency, static_cast<Window*>(&self->main_gui));
-	civ3::game::map_music_poll();
+	civ3::game::map_music_poll(civ3::game_state);
 	self->animator.run();
 }
 

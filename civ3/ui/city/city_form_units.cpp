@@ -175,7 +175,7 @@ bool civ3::CityForm::click_tile(int32_t x, int32_t y) {
 		ui::mp_send_work_tile(&the_mp_object(), self->city, k);
 		return true;
 	}
-	civ3::game::play_sound_effect(0xa);
+	civ3::game::play_sound_effect(civ3::game_state, 0xa);
 	ui::city_toggle_tile(city(), k);
 	static_cast<::civ3::Window*>(self)->refresh();
 	return true;
@@ -298,7 +298,7 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 	int32_t slot{};
 	const auto city = [&] { return static_cast<City*>(self->city); };
 	ui::get_popup_form();
-	const int32_t units = map::count_units_at(int32_t{city()->x}, int32_t{city()->y}, 0u, -1, -1, -1);
+	const int32_t units = map::count_units_at(civ3::game_state, int32_t{city()->x}, int32_t{city()->y}, 0u, -1, -1, -1);
 	if (units == 0 || row > units - 1) return;
 	// The unit of the row: the tile's `row`th unit of the list, or where the
 	// walk finds none, the slot it ends on taken for one.
@@ -308,7 +308,7 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 	bool found = false;
 	if (map->in_bounds(cx, cy)) {
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(cy) + ((static_cast<uint32_t>(cx) & 0xffff) >> 1)) & 0xffff);
-		Tile* tile = map->tile(index);
+		Tile* tile = map->tile(civ3::game_state, index);
 		const uint32_t first = static_cast<uint32_t>(tile->get_unit());
 		int32_t id = the_tile_units().get(static_cast<int32_t>(first), &slot);
 		int32_t k = 0;
@@ -335,13 +335,13 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 	}
 	if (!found) unit = civ3::Word(slot).pointer<Unit>();
 	menu->create_menu(nullptr);
-	if (!unit->containing_army()) {
+	if (!unit->containing_army(civ3::game_state)) {
 		bool any = false;
 		int32_t items = 0;
 		const auto add = [&](int32_t id, char* text) {
 			menu->add_item(id, reinterpret_cast<int8_t*>(text), false, nullptr);
 		};
-		const auto can = [&](uint32_t command) { return unit->can_perform_command(command); };
+		const auto can = [&](uint32_t command) { return unit->can_perform_command(civ3::game_state, command); };
 		// Woken where it sleeps or fortifies or is not the unit chosen;
 		// fortified; disbanded; upgraded, named with its new type.
 		if (unit->state != 0 || civ3::the_main_screen().current_unit_holder.current_unit != unit) {
@@ -367,7 +367,7 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 			civ3::temp_str()[0] = 0;
 			append(self->garrison_texts[4]);
 			append(::civ3::source_literals::str_space.ptr());
-			const int32_t type = static_cast<int32_t>(static_cast<uint32_t>(unit->upgrade_type()));
+			const int32_t type = static_cast<int32_t>(static_cast<uint32_t>(unit->upgrade_type(civ3::game_state)));
 			append(civ3::the_scenario().unit_types[type].name.ptr());
 			add(ui::upgrade, civ3::temp_str().ptr());
 			++items;
@@ -384,7 +384,7 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 					if (civ3::net::is_multiplayer())
 						the_mp_object().MpObject::unit_wake(unit);
 					else
-						unit->select();
+						unit->select(civ3::game_state);
 					break;
 				case ui::fortify:
 					if (civ3::net::is_multiplayer())
@@ -451,7 +451,7 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 	};
 	menu->create_menu(nullptr);
 	const uint32_t b = static_cast<uint32_t>(building);
-	if ((static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->has_unprotected_improvement(static_cast<int32_t>(b)))) != 0)) add(ui::sell, label(labels::sell));
+	if ((static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->has_unprotected_improvement(civ3::game_state, static_cast<int32_t>(b)))) != 0)) add(ui::sell, label(labels::sell));
 	const auto record = [&]() -> auto& { return civ3::the_scenario().buildings[b]; };
 	civ3::temp_str()[0] = 0;
 	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_s_colon_s.ptr(), civ3::crt::string_arg(label(labels::civilopedia)), civ3::crt::string_arg(record().name.ptr()));
@@ -469,23 +469,23 @@ void civ3::CityForm::improvement_popup(int32_t building) {
 			// Its sale, when the player answers the question's first choice.
 			ZeroFilled<GamePopup> popup_storage;
 			GamePopup* popup = popup_storage.get();
-			const int32_t gold = static_cast<City*>(self->city)->improvement_gold(b);
+			const int32_t gold = static_cast<City*>(self->city)->improvement_gold(civ3::game_state, b);
 			engine::text_param_int(0, gold);
-			const int32_t shields = static_cast<City*>(self->city)->improvement_shields(b);
+			const int32_t shields = static_cast<City*>(self->city)->improvement_shields(civ3::game_state, b);
 			engine::text_param_int(1, shields);
 			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_improvement_scrap.ptr(), -1, 0, 0, 0);
 			if (popup->show(0, 0) == 0) {
 				if (civ3::net::is_multiplayer())
 					ui::mp_send_sell_improvement(&the_mp_object(), static_cast<City*>(self->city)->id, building, 1u);
 				else
-					static_cast<City*>(self->city)->sell_improvement(building, 1u);
+					static_cast<City*>(self->city)->sell_improvement(civ3::game_state, building, 1u);
 				static_cast<::civ3::Window*>(self)->refresh();
 			}
 			break;
 		}
 		case ui::improvement_entry: {
 			civ3::engine::tooltip_hide();
-			const uint32_t kind = civ3::biq::building::civilopedia_kind(b);
+			const uint32_t kind = civ3::biq::building::civilopedia_kind(civ3::game_state, b);
 			const int32_t link = pedia->linked_entry(building, static_cast<int32_t>(kind));
 			pedia->show_entry(link, uint8_t{1});
 			break;

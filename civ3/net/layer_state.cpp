@@ -63,14 +63,14 @@ constexpr uint32_t slots = 8;
 bool remark_on(uint32_t level) {
 	if (!game::remarks_on()) return false;
 	if (level && !game::remark_groups_enabled()) return false;
-	return game::print_remark(image_strings::mp_remark_group(), static_cast<int32_t>(level), nullptr) != 0;
+	return game::print_remark(civ3::game_state, image_strings::mp_remark_group(), static_cast<int32_t>(level), nullptr) != 0;
 }
 
 void remark(uint32_t level, const char* format, std::initializer_list<crt::FormatArgument> args) {
 	if (!game::remarks_on()) return;
 	if (level && !game::remark_groups_enabled()) return;
 	const char* const group = image_strings::mp_remark_group();
-	game::print_group(group, static_cast<int32_t>(level), format, crt::FormatArguments(args));
+	game::print_group(civ3::game_state, group, static_cast<int32_t>(level), format, crt::FormatArguments(args));
 }
 
 uint32_t remark_group_add(const char* name) {
@@ -80,14 +80,14 @@ uint32_t remark_group_add(const char* name) {
 	if (k < count) {
 		if (k > 0) return 0;
 	} else if (count >= 0x20) {
-		game::print_main_remark(0, ::source_literals::str_remark_too_many_groups.ptr());
+		game::print_main_remark(civ3::game_state, 0, ::source_literals::str_remark_too_many_groups.ptr());
 	} else {
 		game::remark_group_names()[static_cast<int32_t>(count)] = name;
 		game::remark_group_count() = count + 1;
 	}
 	game::remark_groups_enabled() = 0;
-	game::remark_parse_command_line(game::command_line());
-	game::print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
+	game::remark_parse_command_line(civ3::game_state, game::command_line());
+	game::print_main_remark(civ3::game_state, 1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
 	return 0;
 }
 

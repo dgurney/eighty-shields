@@ -67,7 +67,7 @@ bool left_game(int32_t r) {
 	    static_cast<int32_t>(the_mp_object().turn_player) == r)
 		the_mp_players().MpPlayers::turn_end_received(nullptr);
 	mp_player::Record* record = mp_player::record(static_cast<uint32_t>(r));
-	if (the_game().player_bits & 1u << (civ3::player(static_cast<uint32_t>(record->player))->id & 0x1f))
+	if (the_game().player_bits & 1u << (civ3::player(civ3::game_state, static_cast<uint32_t>(record->player))->id & 0x1f))
 		the_mp_object().MpObject::send_check_elimination(record->player);
 	if (record->player == civ3::the_main_screen().screen_player) {
 		quit_game() = 1;

@@ -50,7 +50,7 @@ char* civ3::AdvisorWords::word(int32_t advisor) {
 void civ3::Advisor::word_box_click(int32_t x, int32_t y) {
 	Advisor* self = this;
 	if (self->kind() == 6 || !ui::on_word_box(x, y)) return;
-	civ3::game::play_sound_effect(0x13);
+	civ3::game::play_sound_effect(civ3::game_state, 0x13);
 	self->said_at = ui::now();
 	self->fading = 0;
 	// Its callers read the upper parts of edx, its vtable where nothing below
@@ -121,7 +121,7 @@ int32_t civ3::Advisor::poll_words() {
 			self->fade = 0;
 			ui::say_next(self);
 			self->said_at = ui::now();
-			civ3::game::play_sound_effect(0x13);
+			civ3::game::play_sound_effect(civ3::game_state, 0x13);
 			static_cast<::civ3::Window*>(self)->refresh();
 			ui::window_refresh(&the_advisors());
 		} else {
@@ -145,7 +145,7 @@ int32_t civ3::Advisor::poll_jump() {
 uint8_t civ3::Advisor::show_self() {
 	Advisor* self = this;
 	if (self->kind() != 6) {
-		civ3::game::play_sound_effect(0x15);
+		civ3::game::play_sound_effect(civ3::game_state, 0x15);
 		self->said_at = ui::now();
 		self->fading = 0;
 		ui::say_next(self);

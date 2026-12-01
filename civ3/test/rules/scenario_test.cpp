@@ -56,7 +56,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// complete fields, including the bytes cleared by setup (0x005940f0).
 	previous->title.assign_padded(std::string(previous->title.capacity - 1, 'T'));
 	previous->description.assign_padded(std::string(previous->description.capacity - 1, 'D'));
-	scenario->set_up();
+	scenario->set_up(civ3::game_state);
 
 	const ScratchString path(R"(C:\Civ3\Conquests\rule-version.biq)");
 	const ScratchString mode("w+b");
@@ -99,7 +99,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	};
 	for (const RulesFile& file : files) {
 		const ScratchString path(file.path);
-		h.require(scenario->reload(path.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr())) == 0,
+		h.require(scenario->reload(civ3::game_state, path.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr())) == 0,
 		          "The original rules file can be read");
 		BiqVersion* version = &scenario->version;
 		h.require(scenario->terrain_count == Terrain::count && scenario->old_format,
@@ -134,7 +134,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString file(R"(C:\Civ3\civ3mod.bic)");
 	// The PRTO reader calls the original action translation at
 	// 0x00595d2b for the orders and air missions of formats before 10.0.
-	h.require(scenario->reload(file.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
+	h.require(scenario->reload(civ3::game_state, file.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
 	          "The installed Civ3 rules load");
 	h.require(scenario->version.major < 10, "The rules use the old action words");
 	for (const std::string_view name : {"Settler", "Worker", "Fighter"}) {
@@ -179,9 +179,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const Sample& sample : {Sample{"last_week_of_year", 0}, Sample{"rollover", 1},
 	                             Sample{"within_second_interval", 2}, Sample{"end_of_schedule", 8},
 	                             Sample{"after_schedule", 9}}) {
-		Date date_object;
+		Date date_object(civ3::game_state);
 		Date* const date = &date_object;
-		const uint32_t week_number = date->set_turn_weeks(sample.turn);
+		const uint32_t week_number = date->set_turn_weeks(civ3::game_state, sample.turn);
 		h.check(sample.name, Record().add("turn", sample.turn).add("year", date->year)
 		        .add("week", date->week).add("week_number", week_number));
 	}
@@ -215,7 +215,7 @@ struct Sample {
 			const int32_t closed = crt::fclose(file);
 			h.require(written == contents.size() && closed == 0, "The non-save fixture was written");
 		}
-		const int32_t result = save::load_game(path.ptr());
+		const int32_t result = save::load_game(civ3::game_state, path.ptr());
 		h.require(result == sample.outcome, "The original loader reaches the intended failure");
 		const bool loaded_after_read = scenario->loaded != 0;
 		// The original dialog clears the loaded flag at 0x005932d9
@@ -331,7 +331,7 @@ struct Fixture {
 		// have the same kind and size and compare equal at 0x005ebd20.
 		h.set_game_rng(0x13579bdf);
 		h.set_crt_rng(0x13579bdf);
-		map->find_landmasses();
+		map->find_landmasses(civ3::game_state);
 		const int32_t count = map->continent_count();
 		h.require(count > 0 && count <= map->tile_count, "The discovered landmasses have valid IDs");
 		std::vector<int32_t> first_tile(static_cast<size_t>(count), -1);
@@ -424,16 +424,16 @@ h.load_save("saves/persia_before_first_city.SAV");
 	// (0x005d16a0) returns the shared dummy for an out-of-range index.
 	Tile* dummy = &dummy_tile();
 	h.check("first_and_last_indices", Record()
-	        .add("first_matches", map->tile(0) == first)
-	        .add("last_matches", map->tile(count - 1) == last)
-	        .add("next_is_dummy", map->tile(count) == dummy));
+	        .add("first_matches", map->tile(civ3::game_state, 0) == first)
+	        .add("last_matches", map->tile(civ3::game_state, count - 1) == last)
+	        .add("next_is_dummy", map->tile(civ3::game_state, count) == dummy));
 	// The original steps by half the screen x and half the map's
 	// width for each row (0x00437a70). Choose coordinates whose
 	// corresponding array slots differ if either halving is skipped.
 	h.check("tile_at", "0x00437a70", "adjacent_tiles_and_next_row", Record()
-	        .add("second_tile", map::tile_at(2, 0) == map->tiles[1])
-	        .add("next_row", map::tile_at(1, 1) == map->tiles[width / 2])
-	        .add("last_tile", map::tile_at(width - 1, height - 1) == last));
+	        .add("second_tile", map::tile_at(civ3::game_state, 2, 0) == map->tiles[1])
+	        .add("next_row", map::tile_at(civ3::game_state, 1, 1) == map->tiles[width / 2])
+	        .add("last_tile", map::tile_at(civ3::game_state, width - 1, height - 1) == last));
 	// Neighbour searches such as 0x00442480 check the first off-map
 	// coordinate when a regular search crosses a flat edge.
 	h.check("map_in_bounds", "0x00426bd0", "near_each_edge", Record()
@@ -483,7 +483,7 @@ void test_plant_forest_clears_landmark(Harness& h) {
 h.load_save("saves/rome_borders_buildings.SAV");
 	Scenario* scenario = &the_scenario();
 	IdList* units = &the_unit_list();
-	Player* romans = player(1);
+	Player* romans = player(civ3::game_state, 1);
 	constexpr uint32_t plant_forest_command = 0x20000200;
 	constexpr int32_t job = biq::WorkerJob::plant_forest;
 	Unit* worker = nullptr;
@@ -491,16 +491,16 @@ h.load_save("saves/rome_borders_buildings.SAV");
 		Unit* unit = find_unit(units, id);
 		if (!unit || unit->owner != romans->id ||
 		    scenario->unit_types[unit->type].name.view() != "Worker") continue;
-		Tile* ground = map::tile_at(unit->x, unit->y);
+		Tile* ground = map::tile_at(civ3::game_state, unit->x, unit->y);
 		if (ground->terrain_type() == Tile::grassland &&
-		    unit->can_perform_command(plant_forest_command) &&
-		    romans->can_do_worker_job(job, unit->x, unit->y, false)) {
+		    unit->can_perform_command(civ3::game_state, plant_forest_command) &&
+		    romans->can_do_worker_job(civ3::game_state, job, unit->x, unit->y, false)) {
 			worker = unit;
 			break;
 		}
 	}
 	h.require(static_cast<bool>(worker), "A saved Roman Worker can plant forest on its tile");
-	Tile* tile = map::tile_at(worker->x, worker->y);
+	Tile* tile = map::tile_at(civ3::game_state, worker->x, worker->y);
 	h.require(tile->terrain_type() == Tile::grassland && !tile->is_landmark(),
 	          "The Worker starts on ordinary grassland");
 	// The current TILE record reads the feature word at 0x005ea1f0,
@@ -511,11 +511,11 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	h.set_crt_rng(0x13579bdf);
 	// The Plant Forest command sets the job state. The state's turn
 	// dispatch at 0x004677e0 calls unit_work_simple_job (0x00461470).
-	worker->set_state(Unit::first_job + job);
+	worker->set_state(civ3::game_state, Unit::first_job + job);
 	int32_t worked = 0;
 	while (worker->state != Unit::no_orders && worked < 12) {
-		worker->start_turn();
-		worker->carry_out_orders();
+		worker->start_turn(civ3::game_state);
+		worker->carry_out_orders(civ3::game_state);
 		++worked;
 	}
 	// The finished job clears the landmark at the original 0x00461907.

@@ -113,7 +113,7 @@ civ3::DataIO::DataIO() {
 	fourcc = civ3::fourcc("XXXX");
 }
 civ3::Vtable civ3::DataIO::dataio_class() const { return CIV3_VTABLE(dataio_vtable); }
-uint32_t civ3::DataIO::record_size() {
+uint32_t civ3::DataIO::record_size(civ3::GameState&) {
 	civ3::detail::vtable_purecall_trap("dataio_vtable", DataIO::record_size_slot, "_purecall");
 }
 civ3::DataIO::~DataIO() = default;
@@ -148,15 +148,15 @@ uint32_t civ3::DataIO::set_block(void* first, void* end, uint32_t last_size) {
 }
 // serialize(write, bytes): the record written at `bytes` if the low byte of
 // `write` is not 0, else read from there, through the vtable.
-uint32_t civ3::DataIO::serialize_record(bool write, void* bytes) {
+uint32_t civ3::DataIO::serialize_record(civ3::GameState& rules_state, bool write, void* bytes) {
 	DataIO* io = this;
-	return write ? io->write(bytes) : io->read(bytes);
+	return write ? io->write(rules_state, bytes) : io->read(rules_state, bytes);
 }
 // write(bytes): the record at `bytes`, its FOURCC, its size and the block,
 // and its size with the header; 0 without a block or with a size below 1.
 // Each field is read again after the writes before it, as the original reads
 // it, for a record that overlaps the object.
-uint32_t civ3::DataIO::write(void* bytes) {
+uint32_t civ3::DataIO::write(civ3::GameState&, void* bytes) {
 	DataIO* io = this;
 	if (io->size <= 0 || !io->block_begin) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
@@ -196,7 +196,7 @@ std::optional<uint32_t> civ3::DataIO::payload_size(const uint8_t* record) {
 // (DataIO::fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
 // below 1 or with another FOURCC. A negative size in the record faults, as
 // in the original.
-uint32_t civ3::DataIO::read(void* bytes) {
+uint32_t civ3::DataIO::read(civ3::GameState&, void* bytes) {
 	DataIO* io = this;
 	const int32_t size = io->size;
 	if (size <= 0) return 0;

@@ -40,8 +40,8 @@ CIV3_GLOBAL_INIT(last_goto_y, goto_redrawn_y, int32_t, -1);
 
 // Half a tile's width and height on the screen, each asking the map whether
 // it is zoomed out.
-int32_t half_width() { return (civ3::the_map().zoomed() ? 0x40 : 0x80) / 2; }
-int32_t half_height() { return (civ3::the_map().zoomed() ? 0x20 : 0x40) / 2; }
+int32_t half_width() { return (civ3::the_map().zoomed(civ3::game_state) ? 0x40 : 0x80) / 2; }
+int32_t half_height() { return (civ3::the_map().zoomed(civ3::game_state) ? 0x20 : 0x40) / 2; }
 
 // The path's colour: red, RGB555's. The original asks jgl's IsRGB565 (slot
 // 0xb4) for it, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
@@ -96,7 +96,7 @@ int32_t civ3::MainScreen::draw_goto_path(int32_t to_x, int32_t to_y) {
 	cost = -1;
 	if (to_x == self->drag[0] && to_y == self->drag[1]) return -1;
 	if (!self->current_unit_holder.current_unit) return -1;
-	const uint32_t first = static_cast<uint32_t>(the_trade_net().set_unit_path(self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, ui::path_flags, &cost));
+	const uint32_t first = static_cast<uint32_t>(the_trade_net().set_unit_path(civ3::game_state, self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, ui::path_flags, &cost));
 	if (static_cast<int32_t>(first) <= 0) return cost;
 	// Back from the drag's tile, a step's line where either tile is on the
 	// screen, until the unit's tile. At a tile without a step back, which a
@@ -180,7 +180,7 @@ void civ3::MainScreen::goto_path() {
 	if (cost < 0) return;
 	// The map drawn anew where the drag reached another tile.
 	if ((ui::last_goto_x() != self->drag[2] || ui::last_goto_y() != self->drag[3]) &&
-	    static_cast<uint8_t>(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(ui::can_redraw))) {
+	    static_cast<uint8_t>(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(civ3::game_state, ui::can_redraw))) {
 		ui::last_goto_x() = self->drag[2];
 		ui::last_goto_y() = self->drag[3];
 		self->animator.map_redraw = 1;
@@ -192,10 +192,10 @@ void civ3::MainScreen::goto_path() {
 	int32_t turns = 0;
 	if (cost > 0) {
 		const int32_t used = u->moves_used;
-		const int32_t left = u->max_move_points() - used;
+		const int32_t left = u->max_move_points(civ3::game_state) - used;
 		const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
-		cost = u->max_move_points() + (cost - now) - 1;
-		const auto moves = u->max_move_points();
+		cost = u->max_move_points(civ3::game_state) + (cost - now) - 1;
+		const auto moves = u->max_move_points(civ3::game_state);
 		// An army without units under a road rate of 1 has none
 		// (units::max_move_points), which the original divides by.
 		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error("MainScreen::goto_path");
@@ -204,7 +204,7 @@ void civ3::MainScreen::goto_path() {
 	crt::write_decimal(digits.ptr(), turns);
 	temp_str().append(digits.view());
 	if (self->mode == ui::like_go_to) temp_str().append(::source_literals::str_plus.get());
-	const int32_t width = civ3::the_map().zoomed() ? 0x40 : 0x80, height = civ3::the_map().zoomed() ? 0x20 : 0x40;
+	const int32_t width = civ3::the_map().zoomed(civ3::game_state) ? 0x40 : 0x80, height = civ3::the_map().zoomed(civ3::game_state) ? 0x20 : 0x40;
 	DrawingFont* font = ui::font_get(0x10, 1);
 	self->turn_window.Surface::draw_text_area_with_font(font, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(px), static_cast<uint32_t>(py), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
 }

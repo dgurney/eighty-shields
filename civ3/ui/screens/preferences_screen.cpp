@@ -114,7 +114,7 @@ uint32_t civ3::AudioPreferences::enable_music(uint32_t enabled, bool update_all)
 		else {
 			if (!civ3::map_music()) {
 				const uint32_t player = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
-				civ3::game::initialize_map_music(player, static_cast<uint32_t>(civ3::player(player)->era), 1);
+				civ3::game::initialize_map_music(civ3::game_state, player, static_cast<uint32_t>(civ3::player(civ3::game_state, player)->era), 1);
 			}
 			SoundProxy* music = civ3::map_music();
 			if (music) music->play();
@@ -163,7 +163,7 @@ uint32_t civ3::AudioPreferences::close_prefs() {
 	const bool shown = prefs->window()->Window::shown() != 0;
 	civ3::ui::window_close(prefs->window());
 	if (!shown) return 0;
-	civ3::game::play_sound_effect(!prefs->accepted);
+	civ3::game::play_sound_effect(civ3::game_state, !prefs->accepted);
 	if (prefs->accepted) {
 		civ3::Game* game = &civ3::the_game();
 		for (uint32_t i = 0; i < 33; ++i) {
@@ -176,7 +176,7 @@ uint32_t civ3::AudioPreferences::close_prefs() {
 				    civ3::mp_running())
 					civ3::the_mp_object().MpObject::send_preferences(static_cast<uint32_t>(civ3::the_main_screen().screen_player), checked);
 			} else if (flag == 0xfffffffeu)
-				civ3::the_tutorial().set_on(prefs->box(i)->any_checked());
+				civ3::the_tutorial().set_on(civ3::game_state, prefs->box(i)->any_checked());
 		}
 		civ3::scroll_speed() = static_cast<uint32_t>(prefs->animation_speed);
 		const int32_t main = civ3::ftol(prefs->main_volume);
@@ -186,7 +186,7 @@ uint32_t civ3::AudioPreferences::close_prefs() {
 		civ3::main_volume_setting() = static_cast<uint32_t>(main);
 		civ3::music_volume_setting() = static_cast<uint32_t>(civ3::ftol(prefs->music_volume));
 		civ3::sound_volume_setting() = static_cast<uint32_t>(civ3::ftol(prefs->sound_volume));
-		civ3::prefs::write_setup();
+		civ3::prefs::write_setup(civ3::game_state);
 	} else {
 		prefs->animation_speed = static_cast<int32_t>(civ3::scroll_speed());
 		const double main = static_cast<double>(static_cast<int32_t>(civ3::main_volume_setting()));
@@ -247,7 +247,7 @@ void civ3::AudioPreferences::run_prefs() {
 	ZeroFilled<Surface> surface_storage;
 	Surface* surface = surface_storage.get();
 	surface->Surface::init(civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
-	char* const file = civ3::the_scenario().resolve(::source_literals::str_preferences_background.ptr(), true);
+	char* const file = civ3::the_scenario().resolve(civ3::game_state, ::source_literals::str_preferences_background.ptr(), true);
 	surface->Surface::read_pcx(file, nullptr, 0, 0x100, 1);
 	engine::WindowSurface* canvas = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t height = canvas ? canvas->get_height() : 0;
@@ -397,7 +397,7 @@ uint32_t civ3::ui::preferences_speed_open(civ3::AudioPicker* picker) {
 	picker->open_list();
 	picker->reset();
 	picker->select(static_cast<int32_t>(speed()));
-	return civ3::game::play_sound_effect(0x27);
+	return civ3::game::play_sound_effect(civ3::game_state, 0x27);
 }
 uint32_t civ3::ui::preferences_speed_picked(civ3::AudioPicker* picker) {
 	AudioPreferences* prefs = picker->owner;
@@ -406,7 +406,7 @@ uint32_t civ3::ui::preferences_speed_picked(civ3::AudioPicker* picker) {
 		prefs->animation_speed = chosen;
 		prefs->window()->refresh();
 	}
-	civ3::game::play_sound_effect(0x1b);
+	civ3::game::play_sound_effect(civ3::game_state, 0x1b);
 	return (picker->reset(), 0u);
 }
 uint32_t civ3::AudioPreferences::command(const int32_t command) {

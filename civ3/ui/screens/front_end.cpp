@@ -161,7 +161,7 @@ void civ3::WorldSetup::load_art(WorldCharacteristics*, uint8_t new_game) {
 	surface->Surface::init(static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -313,7 +313,7 @@ void civ3::PlayerSetup::load_art(uint8_t new_game) {
 	surface->Surface::init(static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -497,7 +497,7 @@ uint32_t spot_at(WorldSetup* self, int32_t x, int32_t y) {
 void refresh(WorldSetup* self) { static_cast<::civ3::Window*>(self)->refresh(); }
 void finish(WorldSetup* self, int32_t result, uint32_t sound) {
 	self->result = result;
-	civ3::game::play_sound_effect(sound);
+	civ3::game::play_sound_effect(civ3::game_state, sound);
 	static_cast<::civ3::Window*>(self)->close();
 }
 
@@ -520,7 +520,7 @@ void civ3::WorldSetup::move(int32_t x, int32_t y) {
 void civ3::WorldSetup::left_up(int32_t x, int32_t y) {
 	WorldSetup* self = this;
 	using S = WorldSetup;
-	const auto sound = [&](uint32_t s) { civ3::game::play_sound_effect(s); };
+	const auto sound = [&](uint32_t s) { civ3::game::play_sound_effect(civ3::game_state, s); };
 	const int32_t spot = static_cast<int32_t>(ui::spot_at(self, x, y));
 	self->hovered = spot;
 	if (spot < S::spot_barbarians) {
@@ -593,7 +593,7 @@ void title_load_art() {
 	// one kept at `loaded` (kept there anew), else none.
 	const auto changed = [&](const char* name, civ3::FixedString<0x104>& loaded) -> char* {
 		char* const path =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		if (crt::same_ignoring_case(path, loaded.ptr())) return nullptr;
 		loaded.assign(cstr::view(path));
 		return path;
@@ -729,7 +729,7 @@ bool main_menu_new_game(int32_t mode) {
 			                         ? std::clamp(static_cast<int32_t>(civ3::crt::rand()) % 5, 0, 4)
 			                         : std::clamp(settings->world_size, 0, 4);
 		}
-		if (!game::set_up(mode)) return false;
+		if (!game::set_up(civ3::game_state, mode)) return false;
 		if (!interactive) return true;
 	}
 }
@@ -786,7 +786,7 @@ int32_t game_start(uint8_t quick) {
 	WindowSlot<GamePopup> rules_popup_slot;
 	const uint32_t none = ~0u;
 	const auto prefs_int = [&](const char* key, int32_t fallback) {
-		return civ3::prefs::read_int(key, fallback, 0);
+		return civ3::prefs::read_int(civ3::game_state, key, fallback, 0);
 	};
 	const auto label = [&](uint32_t offset) {
 		return civ3::the_text_buffer().check_ptr(civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
@@ -810,7 +810,7 @@ int32_t game_start(uint8_t quick) {
 	Popup* form = static_cast<Popup*>(civ3::ui::get_popup_form());
 	Form* screen = static_cast<Form*>(&civ3::the_main_screen());
 	screen->Form::clear(0x80000000);
-	civ3::prefs::read_setup(0);
+	civ3::prefs::read_setup(civ3::game_state, 0);
 	volumes();
 	civ3::the_replay().clear();
 	unknown_0074cf90() = unknown_0074cf90() & ~4u;
@@ -818,10 +818,10 @@ int32_t game_start(uint8_t quick) {
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
 	civ3::crt::format(version_text().ptr(), ::source_literals::str_version_number.ptr(), ::civ3::source_literals::version_major.get(), ::civ3::source_literals::version_minor.get(), int32_t{static_cast<int8_t>(::civ3::source_literals::version_letter.get())});
 	char* const version_file =
-	    civ3::the_scenario().resolve(::civ3::source_literals::str_version_txt.ptr(), true);
+	    civ3::the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_version_txt.ptr(), true);
 	if (!static_cast<uint32_t>(civ3::engine::text_open(version_file, ::source_literals::str_remark.ptr())) && civ3::engine::text_read_line())
 		platform::cp1252::copy_bounded(civ3::host_buffer(version_remark().ptr()), civ3::host_text(civ3::engine::text_read_field()), 0x100);
-	civ3::the_scenario().set_up();
+	civ3::the_scenario().set_up(civ3::game_state);
 	civ3::engine::labels_load();
 	NewGame* settings = &the_new_game();
 	Surface* surface = screen;
@@ -829,7 +829,7 @@ int32_t game_start(uint8_t quick) {
 	for (;;) {
 		civ3::the_main_screen().loading = 0;
 		civ3::ui::close_popups(false);
-		civ3::prefs::read_setup(0);
+		civ3::prefs::read_setup(civ3::game_state, 0);
 		if (!settings->top_menu && !settings->seed) settings->top_menu = 1;
 		// The title: its background, the version and remark at the
 		// bottom left, and the copyright's four lines under the middle.
@@ -877,7 +877,7 @@ int32_t game_start(uint8_t quick) {
 			main_screen_input_disabled() = 0;
 			if (settings->preferences & 8) {
 				if (playing(credits_track)) fade(credits_track, 0x7d0);
-				civ3::game::main_menu_music();
+				civ3::game::main_menu_music(civ3::game_state);
 				music->wave_play();
 			}
 			civ3::ui::main_menu_choose();
@@ -886,19 +886,19 @@ int32_t game_start(uint8_t quick) {
 			if (choice < 0 || choice == 10) return 1;
 		}
 		settings->top_menu = choice;
-		civ3::prefs::write_setup();
+		civ3::prefs::write_setup(civ3::game_state);
 		the_domestic_advisor().reset_for_game();
 		the_trade_advisor().reset_for_game();
 		the_military_advisor().reset_for_game();
 		the_foreign_advisor().reset_for_game();
 		the_culture_advisor().reset_for_game();
-		the_tutorial().set_on(false);
-		const auto load_default = [&](bool with_third) { return civ3::the_scenario().load_default(with_third) != 0; };
+		the_tutorial().set_on(civ3::game_state, false);
+		const auto load_default = [&](bool with_third) { return civ3::the_scenario().load_default(civ3::game_state, with_third) != 0; };
 		const auto new_game = [&](int32_t mode) { return main_menu_new_game(mode); };
 		// A scenario's choices (five words of -1) and its load.
 		const auto load_scenario = [&](int32_t (&choices)[5], char* path, uint32_t flag) {
 			for (uint32_t k = 0; k < std::size(choices); ++k) choices[k] = -1;
-			return static_cast<uint32_t>(civ3::the_scenario().load(path, nullptr, reinterpret_cast<const uint32_t*>(&choices), flag)) != 0;
+			return static_cast<uint32_t>(civ3::the_scenario().load(civ3::game_state, path, nullptr, reinterpret_cast<const uint32_t*>(&choices), flag)) != 0;
 		};
 		const auto mp_end = [&] { civ3::net::host_end(); };
 		const auto clear_player_records = [&] { the_mp_session().clear_player_records(); };
@@ -940,7 +940,7 @@ int32_t game_start(uint8_t quick) {
 			break;
 		}
 		case 3:
-			again = static_cast<uint32_t>(civ3::save::load_game_dialog(nullptr)) != 0;
+			again = static_cast<uint32_t>(civ3::save::load_game_dialog(civ3::game_state, nullptr)) != 0;
 			if (!again) {
 				if (start_pending()) {
 					civ3::ui::input_resume();
@@ -975,7 +975,7 @@ int32_t game_start(uint8_t quick) {
 			if (!sound_opened() && prefs_int(::civ3::source_literals::str_no_sound.ptr(), 0)) {
 				const uint32_t device = engine::window_graphics()->window_handle();
 				civ3::engine::sound_open_device(device, 2);
-				game::sound_set_up(reinterpret_cast<uint16_t*>(&game::sound_system()));
+				game::sound_set_up(civ3::game_state, reinterpret_cast<uint16_t*>(&game::sound_system()));
 				sound_opened() = 1;
 			}
 			unknown_00b64a00() = 0;
@@ -1008,7 +1008,7 @@ int32_t game_start(uint8_t quick) {
 					::civ3::mp_email_chosen() = 1;
 					mp_setup::the_mp_setup().game_type = mp_setup::email;
 				}
-				if (location != -1) civ3::prefs::write_int(::civ3::source_literals::str_location.ptr(), static_cast<uint32_t>(location), 0);
+				if (location != -1) civ3::prefs::write_int(civ3::game_state, ::civ3::source_literals::str_location.ptr(), static_cast<uint32_t>(location), 0);
 			}
 			civ3::net::host_begin(::source_literals::mp_guid.ptr(), 0u);
 			bool bl = true;

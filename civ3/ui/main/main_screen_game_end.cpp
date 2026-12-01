@@ -37,19 +37,19 @@ void civ3::MainScreen::retire() {
 	civ3::GamePopup* popup = popup_storage.get();
 	// The game popup's own slot, called explicitly.
 	popup->civ3::GamePopup::set_script_text(civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, nullptr, 0u, nullptr);
-	if (popup->show(0, 0) != 0) victory::retire();
+	if (popup->show(0, 0) != 0) victory::retire(civ3::game_state);
 }
 
 void civ3::MainScreen::victory_movie(uint8_t race) {
 	MainScreen* screen = this;
 	civ3::FixedString<0x104> path{};
-	civ3::game::game_cleanup();
+	civ3::game::game_cleanup(civ3::game_state);
 	ZeroFilled<MoviePlayer> playback;
 	MoviePlayer* player = playback.get();
 	player->window = civ3::the_jgl()->window_handle();
 	civ3::install::min_install();
 	const char* const movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
-	char* const file = the_scenario().resolve(movie, false);
+	char* const file = the_scenario().resolve(civ3::game_state, movie, false);
 	path.assign(file);
 	civ3::JglObject* graphics = civ3::the_jgl();
 	const auto clear = [&](civ3::Form* form) {

@@ -139,7 +139,7 @@ void civ3::MainScreen::toggle_zoom() {
 	}
 	uint8_t& zoomed = civ3::the_scenario().map_zoomed;
 	zoomed = !zoomed;
-	prefs::write_int(::civ3::source_literals::str_map_zoom.ptr(), zoomed ? 1 : 0, 0);
+	prefs::write_int(civ3::game_state, ::civ3::source_literals::str_map_zoom.ptr(), zoomed ? 1 : 0, 0);
 	self->center_on(x - 1, y - 1, 0, 1, uint8_t{0});
 }
 

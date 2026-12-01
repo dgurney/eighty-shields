@@ -105,11 +105,11 @@ int32_t terrain_of(Tile* t) {
 int32_t base_of(Tile* t) { return static_cast<int32_t>(t->base_terrain()); }
 // The terrain set at the tile, the map's display told at (x, y), or nothing
 // for -1.
-void set_terrain(Tile* t, int32_t terrain, int32_t x = -1, int32_t y = -1) {
-	t->set_terrain_at(terrain, x, y);
+void set_terrain(civ3::GameState& rules_state, Tile* t, int32_t terrain, int32_t x = -1, int32_t y = -1) {
+	t->set_terrain_at(rules_state, terrain, x, y);
 }
-void set_feature(Tile* t, uint32_t bits) {
-	t->set_flags(static_cast<int32_t>(Tile::features), bits, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+void set_feature(civ3::GameState& rules_state, Tile* t, uint32_t bits) {
+	t->set_flags(rules_state, static_cast<int32_t>(Tile::features), bits, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 bool hilly(int32_t terrain) { return terrain == Tile::hills || terrain == Tile::mountains || terrain == Tile::volcano; }
 
@@ -149,7 +149,7 @@ uint16_t* around_carried = nullptr;
 // `mountains` become hills, those from `mountains` to `top` mountains, or
 // volcanoes for a draw of 100 at or above `chance`. The draws before them,
 // one per tile, are of a shuffle whose order nothing reads.
-void civ3::Map::make_hills() {
+void civ3::Map::make_hills(civ3::GameState& rules_state) {
 	Map* map = this;
 	NoiseMap noise_storage{};
 	NoiseMap* noise = &noise_storage;
@@ -193,7 +193,7 @@ void civ3::Map::make_hills() {
 		} else {
 			continue;
 		}
-		set_terrain(at_index(map, i & 0xffff), terrain);
+		set_terrain(rules_state, at_index(map, i & 0xffff), terrain);
 	}
 }
 
@@ -415,7 +415,7 @@ void civ3::Map::grow_region(int32_t x, int32_t y, uint16_t region) {
 // three of it that is tundra or (within two) snow-capped.
 // The frame's locals are at places of their own (the original's frame is 4
 // bytes deeper, its offsets 8 lower).
-void civ3::Map::make_climate() {
+void civ3::Map::make_climate(civ3::GameState& rules_state) {
 	Map* map = this;
 	NoiseMap noise_storage{};
 	NoiseMap* noise = &noise_storage;
@@ -499,8 +499,8 @@ void civ3::Map::make_climate() {
 		chill = chill >= 0x17 && chill < 0x30 ? chill + near * 2 : chill - near;
 
 		const auto tile = [&] { return at_index(map, index); };
-		if (chill > cold) set_feature(tile(), pine);
-		else if (chill > middle && draw(rng, 100) < 0x32) set_feature(tile(), pine);
+		if (chill > cold) set_feature(rules_state, tile(), pine);
+		else if (chill > middle && draw(rng, 100) < 0x32) set_feature(rules_state, tile(), pine);
 		if (visited[static_cast<int32_t>(index)]) continue;
 
 		int32_t terrain = Tile::grassland;
@@ -513,7 +513,7 @@ void civ3::Map::make_climate() {
 			const int32_t share = near * marsh_near + base;
 			if (int32_t{draw(rng, 100)} < share) terrain = Tile::marsh;
 		}
-		map->spread_terrain(x16, y16, terrain, visited);
+		map->spread_terrain(rules_state, x16, y16, terrain, visited);
 	}
 
 	fill(5, static_cast<uint32_t>(map->seed) + 0x34b59e);
@@ -529,7 +529,7 @@ void civ3::Map::make_climate() {
 		int32_t v = noise_at(static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
 		if (terrain == Tile::plains) v -= 10;
 		if (v < forest_low || v > forest_high) continue;
-		set_terrain(at_index(map, index), Tile::forest);
+		set_terrain(rules_state, at_index(map, index), Tile::forest);
 	}
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
@@ -549,7 +549,7 @@ void civ3::Map::make_climate() {
 				if (!static_cast<uint8_t>(at_xy(map, q.x, q.y)->is_snowcapped())) continue;
 			}
 			if (draw(rng, 100) < chance) {
-				set_feature(at_index(map, index), snowcap);
+				set_feature(rules_state, at_index(map, index), snowcap);
 				break;
 			}
 		}
@@ -559,7 +559,7 @@ void civ3::Map::make_climate() {
 }
 
 // Recursive, depth first, in neighbor_offset's order of the eight.
-void civ3::Map::spread_terrain(int32_t x, int32_t y, int32_t terrain, uint8_t* visited) {
+void civ3::Map::spread_terrain(civ3::GameState& rules_state, int32_t x, int32_t y, int32_t terrain, uint8_t* visited) {
 	Map* map = this;
 	int32_t dx_at{};
 	int32_t dy_at{};
@@ -571,7 +571,7 @@ void civ3::Map::spread_terrain(int32_t x, int32_t y, int32_t terrain, uint8_t* v
 		       terrain_of(at_xy(map, tx, ty)) == Tile::volcano;
 	};
 	if (stops(x, y)) return;
-	if (terrain != Tile::grassland) set_terrain(at_xy(map, x, y), terrain);
+	if (terrain != Tile::grassland) set_terrain(rules_state, at_xy(map, x, y), terrain);
 	for (int32_t n = 1; n < 9; ++n) {
 		const Place o = offset_of(n, dx_at, dy_at);
 		const Place q = wrapped(map, x, y, o.x, o.y);
@@ -582,13 +582,13 @@ void civ3::Map::spread_terrain(int32_t x, int32_t y, int32_t terrain, uint8_t* v
 		if (map->tile_regions[static_cast<int32_t>(here)] != map->tile_regions[static_cast<int32_t>(there)]) continue;
 		if (stops(q.x, q.y)) continue;
 		if (visited[static_cast<int32_t>(there)]) continue;
-		map->spread_terrain(q.x, q.y, terrain, visited);
+		map->spread_terrain(rules_state, q.x, q.y, terrain, visited);
 	}
 }
 
 // The generator is the argument's slot, as in the original. The order is
 // of dwords, swapped as the shuffles of words are.
-void civ3::Map::add_bonus_grassland(int32_t factor) {
+void civ3::Map::add_bonus_grassland(civ3::GameState& rules_state, int32_t factor) {
 	Map* map = this;
 	Random rng_storage{};
 	Random* rng = &rng_storage;
@@ -610,7 +610,7 @@ void civ3::Map::add_bonus_grassland(int32_t factor) {
 		if (base_of(at_index(map, index)) != Tile::grassland) continue;
 		if (static_cast<int32_t>(at_index(map, index)->get_resource()) != -1) continue;
 		if (draw(rng, 3)) continue;
-		set_feature(at_index(map, index), bonus_shield);
+		set_feature(rules_state, at_index(map, index), bonus_shield);
 	}
 	crt::operator_delete(order);
 }
@@ -637,10 +637,10 @@ void unpack_jaimo() {
 
 } // namespace
 
-void civ3::MapBase::fix_terrain() {
+void civ3::MapBase::fix_terrain(civ3::GameState& rules_state) {
 	Map* map = static_cast<civ3::Map*>(this);
-	map->fix_tundra_and_coasts();
-	map->choose_terrain_art();
+	map->fix_tundra_and_coasts(rules_state);
+	map->choose_terrain_art(rules_state);
 	unpack_jaimo();
 }
 
@@ -649,7 +649,7 @@ void civ3::MapBase::fix_terrain() {
 // sea or ocean coast. With bit 22 the tile stays as it is and each such
 // neighbour changes instead: to grassland (forest again where it was
 // forest), or to coast.
-void civ3::Map::fix_tundra_and_coasts() {
+void civ3::Map::fix_tundra_and_coasts(civ3::GameState& rules_state) {
 	Map* map = this;
 	int32_t dx_at{};
 	int32_t dy_at{};
@@ -671,20 +671,20 @@ void civ3::Map::fix_tundra_and_coasts() {
 				if (base_of(t) == Tile::tundra || base_of(t) == Tile::grassland) continue;
 				if (marked()) {
 					const bool forest = terrain_of(t) == Tile::forest;
-					set_terrain(t, Tile::grassland, q.x, q.y);
-					if (forest) set_terrain(t, Tile::forest, q.x, q.y);
+					set_terrain(rules_state, t, Tile::grassland, q.x, q.y);
+					if (forest) set_terrain(rules_state, t, Tile::forest, q.x, q.y);
 					continue;
 				}
 				const bool forest = terrain_of(tile()) == Tile::forest;
-				set_terrain(tile(), Tile::grassland, x16, y16);
-				if (forest) set_terrain(tile(), Tile::forest, x16, y16);
+				set_terrain(rules_state, tile(), Tile::grassland, x16, y16);
+				if (forest) set_terrain(rules_state, tile(), Tile::forest, x16, y16);
 				break;
 			}
 			if (marked()) {
-				set_terrain(t, Tile::coast, q.x, q.y);
+				set_terrain(rules_state, t, Tile::coast, q.x, q.y);
 				continue;
 			}
-			set_terrain(tile(), Tile::coast, x16, y16);
+			set_terrain(rules_state, tile(), Tile::coast, x16, y16);
 			break;
 		}
 	}
@@ -702,7 +702,7 @@ void civ3::Map::fix_tundra_and_coasts() {
 // two rows up, then making the tile two rows down coast where that is
 // water; and where four still meet, set 6, picture 80.
 // The frame's locals are at the original's places.
-void civ3::Map::choose_terrain_art() {
+void civ3::Map::choose_terrain_art(civ3::GameState& rules_state) {
 	Map* map = this;
 	Random rng2_storage{};
 	Random rng_storage{};
@@ -746,7 +746,7 @@ void civ3::Map::choose_terrain_art() {
 				if (match && (at_xy(map, q.x, q.y)->is_water() != 0) != (self->is_water() != 0))
 					return false;
 				Tile* from = at_xy(map, q.x, q.y);
-				set_terrain(tile(), base_of(from), x16, y16);
+				set_terrain(rules_state, tile(), base_of(from), x16, y16);
 				if (message) platform::process::debug_output(civ3::host_text(message));
 				return true;
 			};
@@ -756,7 +756,7 @@ void civ3::Map::choose_terrain_art() {
 			found_again = true;
 			const Place below = wrapped(map, x16, y16, 0, 2);
 			if (on_map(map, below) && (at_xy(map, below.x, below.y)->is_water() != 0))
-				set_terrain(at_xy(map, below.x, below.y), Tile::coast, below.x, below.y);
+				set_terrain(rules_state, at_xy(map, below.x, below.y), Tile::coast, below.x, below.y);
 			platform::process::debug_output(civ3::host_text(::source_literals::str_fixed_3rd_try.ptr()));
 		}
 
@@ -875,6 +875,6 @@ void civ3::Map::choose_terrain_art() {
 		}
 		tile()->set_art((static_cast<uint32_t>(set) << 8) | (picture & 0xffff));
 	}
-	if (found_again) map->find_landmasses();
+	if (found_again) map->find_landmasses(rules_state);
 }
 

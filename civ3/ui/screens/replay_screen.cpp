@@ -83,7 +83,7 @@ constexpr uint32_t check_box_sound = 13;
 // The text buffer (temp_str) made a label's text.
 void set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	char* const text = civ3::labels::get(offset);
+	char* const text = civ3::labels::get(civ3::game_state, offset);
 	civ3::temp_str().append(cstr::view(text));
 }
 
@@ -96,7 +96,7 @@ void clear_rows_inline(NameList* rows) { rows->clear_names(); }
 // The log's first turn shown again, its events emptied, inlined or by the
 // clear's call, and the list's selection, top row and lines none.
 void restart(B* self, bool inline_clear) {
-	self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
+	self->turn = ui::the_replay()->first_turn_caught_up(civ3::game_state, &self->view);
 	NameList* rows = &self->events.base()->rows;
 	if (inline_clear) clear_rows_inline(rows);
 	else rows->clear_names();
@@ -111,14 +111,14 @@ bool inside(B* self, uint32_t rect, int32_t x, int32_t y) {
 }
 
 void refresh(B* self) { static_cast<::civ3::Window*>(self)->refresh(); }
-void sound(uint32_t id) { game::play_sound_effect(id); }
+void sound(uint32_t id) { game::play_sound_effect(civ3::game_state, id); }
 
 int32_t turn_number(B* self) { return self->turn->turn; }
 
 // The log's last turn's number, which the original asks before it reads the
 // turn shown's (0x0058d46a, 0x0058d4a7, 0x0058dcd8, 0x0058dd15): its catch-up
 // adds turns after the last, but changes none of the turns before.
-int32_t last_turn() { return ui::the_replay()->last_turn_number(); }
+int32_t last_turn() { return ui::the_replay()->last_turn_number(civ3::game_state); }
 
 } // namespace
 
@@ -176,7 +176,7 @@ void civ3::ReplayScreen::set_up() {
 	self->Form::create(left, top, 0x400, 0x300, nullptr, 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -222,7 +222,7 @@ void civ3::ReplayScreen::set_up() {
 	self->view.lay_out(0x1aa, 0xca, uint8_t{0});
 	self->playing = 0;
 	self->stepped_at = 0;
-	self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
+	self->turn = ui::the_replay()->first_turn_caught_up(civ3::game_state, &self->view);
 	the_victory_status().set_up(true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	Picker* picker = self->the_picker();
@@ -333,7 +333,7 @@ void civ3::ReplayScreen::move(int32_t x, int32_t y) {
 		tip->right = x + 0x14;
 		tip->bottom = y - 0xa;
 		self->Window::invalidate(tip);
-		civ3::temp_str().assign(cstr::view((civ3::labels::get(t.label))));
+		civ3::temp_str().assign(cstr::view((civ3::labels::get(civ3::game_state, t.label))));
 		self->Window::show_tip(temp_str().ptr(), tip);
 		return;
 	}
@@ -464,7 +464,7 @@ uint32_t civ3::ReplayScreen::tick() {
 namespace civ3::ui {
 
 void replay_picker_choose(Picker* self) {
-	game::play_sound_effect(0xf);
+	game::play_sound_effect(civ3::game_state, 0xf);
 	if (self->chosen == -1) return;
 	the_victory_status().page = self->chosen;
 	window_refresh(&the_replay_screen());

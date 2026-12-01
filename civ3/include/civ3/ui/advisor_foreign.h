@@ -12,13 +12,15 @@
 // Foreign advisor screen (F4).
 namespace civ3 {
 
+struct GameState;
+
 // Serialized FAXX record at ForeignAdvisor+0x5b8.
 struct ForeignRecord : DataIO {
 	// The DataIO base: 0x00, "FAXX"
 	const DataIO& io() const { return *this; }
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t record_size() override;
+	uint32_t record_size(GameState&) override;
 	int32_t mode;                      // 0x1c, active checkbox group (0 or 1)
 	int32_t compared[8];               // 0x20, compared player ids, -1 for none
 	uint8_t compared_flags[8];         // 0x40

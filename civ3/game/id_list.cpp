@@ -60,13 +60,13 @@ void civ3::IdList::delete_items() {
 	list->slots = nullptr;
 }
 
-void civ3::IdList::reset(int32_t capacity) {
+void civ3::IdList::reset(civ3::GameState& rules_state, int32_t capacity) {
 	IdList* list = this;
 	if (list->slots) {
 		id_list::empty(list);
 		for (int32_t i = 0; i < list->capacity; ++i) {
 			list->slots[i].next_free = -1;
-			if (list->slots[i].item) id_list::deferred_delete(list->slots[i].item);
+			if (list->slots[i].item) id_list::deferred_delete(rules_state, list->slots[i].item);
 			list->slots[i].item = nullptr;
 		}
 		crt::operator_delete(list->slots);
@@ -101,23 +101,23 @@ void civ3::IdList::grow() {
 	crt::operator_delete(slots);
 }
 
-void civ3::IdList::clear(bool deferred) {
+void civ3::IdList::clear(civ3::GameState& rules_state, bool deferred) {
 	IdList* list = this;
 	id_list::empty(list);
 	if (!list->slots) return;
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
 		if (IdItem* item = list->slots[i].item) {
-			if (deferred) id_list::deferred_delete(item);
+			if (deferred) id_list::deferred_delete(rules_state, item);
 			else item->delete_with(1u);
 		}
 		list->slots[i].item = nullptr;
 	}
 }
 
-void civ3::id_list::deferred_delete(IdItem* item) {
+void civ3::id_list::deferred_delete(civ3::GameState& rules_state, IdItem* item) {
 	if (!item) return;
-	IdList* list = &the_deferred_deletions();
+	IdList* list = &rules_state.deferred_deletions;
 	if (!list->slots) {
 		list->capacity = id_list::start_capacity;
 		list->slots = static_cast<IdSlot*>(crt::operator_new(id_list::start_capacity * sizeof(IdSlot)));
@@ -140,10 +140,10 @@ void civ3::id_list::deferred_delete(IdItem* item) {
 	list->slots[id].next_free = -1;
 }
 
-void* civ3::IdList::insert(int32_t& id, const std::function<void*()>& make) {
+void* civ3::IdList::insert(civ3::GameState& rules_state, int32_t& id, const std::function<void*()>& make) {
 	IdList* list = this;
 	const auto reset = [&] {
-		if (!list->slots) list->reset(static_cast<int32_t>(id_list::start_capacity));
+		if (!list->slots) list->reset(rules_state, static_cast<int32_t>(id_list::start_capacity));
 	};
 	if (id < 0) {
 		reset();
@@ -166,16 +166,16 @@ void* civ3::IdList::insert(int32_t& id, const std::function<void*()>& make) {
 	if (list->object(id)) return nullptr;
 	void* const obj = make();
 	if (!obj) return nullptr;
-	list->put(id, obj);
+	list->put(rules_state, id, obj);
 	return obj;
 }
 
-void civ3::IdList::put(int32_t id, void* obj) {
+void civ3::IdList::put(civ3::GameState& rules_state, int32_t id, void* obj) {
 	IdList* list = this;
-	if (!list->slots) list->reset(static_cast<int32_t>(id_list::start_capacity));
+	if (!list->slots) list->reset(rules_state, static_cast<int32_t>(id_list::start_capacity));
 	IdItem* item = id_list::item_of(obj);
 	if (id <= list->last && list->slots[id].item) {
-		id_list::deferred_delete(list->slots[id].item);
+		id_list::deferred_delete(rules_state, list->slots[id].item);
 		list->slots[id].item = item;
 		return;
 	}
@@ -215,8 +215,8 @@ void civ3::IdList::put(int32_t id, void* obj) {
 // deferred_deletions_flush(): each object handed to the deferred deletion
 // deleted (its slot 0 with 1, from its list-item base), its slot freed
 // first, as the turns and the saves' loads do between their steps.
-void civ3::game::deferred_deletions_flush() {
-	civ3::IdList* list = &civ3::the_deferred_deletions();
+void civ3::game::deferred_deletions_flush(civ3::GameState& rules_state) {
+	civ3::IdList* list = &rules_state.deferred_deletions;
 	for (int32_t i = 0; i <= list->last; ++i) {
 		if (!list->slots) continue;
 		civ3::IdSlot* slot = &list->slots[i];

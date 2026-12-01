@@ -1,3 +1,4 @@
+#include "civ3/game/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
@@ -46,7 +47,7 @@ bool empty(const char* text) { return text[0] == 0; }
 
 char* set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	append(civ3::temp_str(), civ3::labels::get(offset));
+	append(civ3::temp_str(), civ3::labels::get(civ3::game_state, offset));
 	return civ3::temp_str().ptr();
 }
 
@@ -157,7 +158,7 @@ void civ3::MpLobby::draw_texts() {
 	ui::set_temp(0x130);
 	ui::append(civ3::temp_str(), ::civ3::source_literals::str_colon_space.ptr());
 	const int32_t ping = self->ping_filter;
-	ui::append(civ3::temp_str(), civ3::labels::get(ping == 0 ? 0xe8 : ping == 1 ? 0xec : 0xf0));
+	ui::append(civ3::temp_str(), civ3::labels::get(civ3::game_state, ping == 0 ? 0xe8 : ping == 1 ? 0xec : 0xf0));
 	surface->Surface::draw_text(temp, 0x19, 0x156, static_cast<int32_t>(std::strlen(temp)));
 	ui::font(surface, 0xe);
 	// State filters omit the trailing space after "," to match original.
@@ -166,7 +167,7 @@ void civ3::MpLobby::draw_texts() {
 	const auto add = [&](bool on, const char* separator, uint32_t text) {
 		if (!on) return;
 		if (!first) ui::append(civ3::temp_str(), separator);
-		ui::append(civ3::temp_str(), civ3::labels::get(text));
+		ui::append(civ3::temp_str(), civ3::labels::get(civ3::game_state, text));
 		first = false;
 	};
 	const uint32_t players = self->player_filters, states = self->state_filters, types = self->type_filters,

@@ -171,7 +171,7 @@ int32_t order(Column column, const void* a_at, const void* b_at) {
 		return sign(b()->score, a->score);
 	case Column::civilization:
 		if (const int32_t r = by_text([&](HighScore* s) {
-			    return civ3::cstr::view(civ3::scenario::civilization(s->race)->get_name());
+			    return civ3::cstr::view(civ3::scenario::civilization(civ3::game_state, s->race)->get_name());
 		    }))
 			return r;
 		return sign(b()->score, a->score);
@@ -198,7 +198,7 @@ bool civ3::HallOfFame::set_up() {
 	TextReader* reader = reader_storage.get();
 	Scenario* scenario = &the_scenario();
 	char* const art =
-	    scenario->resolve(::source_literals::str_hall_of_fame_background.ptr(), true);
+	    scenario->resolve(civ3::game_state, ::source_literals::str_hall_of_fame_background.ptr(), true);
 	surface->Surface::read_pcx(art, nullptr, 0, 0x100, 2);
 	self->background.from_surface(surface, 0, 0, static_cast<uint32_t>(hall_of_fame::width), static_cast<uint32_t>(hall_of_fame::height), 1, 1);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
@@ -210,7 +210,7 @@ bool civ3::HallOfFame::set_up() {
 	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) (*reinterpret_cast<uint8_t*>(hall_of_fame::label(self, k))) = 0;
 	reader->init(HallOfFame::label_size);
 	const char* const labels_file(::civ3::image_strings::labels_file());
-	char* const labels = scenario->resolve(labels_file, true);
+	char* const labels = scenario->resolve(civ3::game_state, labels_file, true);
 	if (reader->open(labels, ::source_literals::str_hall_of_fame_win.ptr()) == 0)
 		for (uint32_t k = 0; k < HallOfFame::label_count; ++k) {
 			char* const line = reader->read_line();
@@ -230,7 +230,7 @@ bool civ3::HallOfFame::set_up() {
 	for (int32_t k = 0; k < hall_of_fame::civilization_count() - 1; ++k) {
 		HallRect* box = &self->civilizations[k];
 		box->left = hall_of_fame::civilization_x(k);
-		const char* const name = (civ3::scenario::civilization(k + 1))->get_noun();
+		const char* const name = (civ3::scenario::civilization(civ3::game_state, k + 1))->get_noun();
 		box->right = static_cast<int32_t>(part->Surface::text_width(name)) + box->left;
 		box->top = hall_of_fame::civilization_y(k);
 		box->bottom = hall_of_fame::civilization_y(k) + hall_of_fame::civilizations_row;
@@ -316,7 +316,7 @@ void civ3::HallOfFame::draw_civilizations() {
 		                                                                 : hall_of_fame::black;
 		hall_of_fame::style(surface, color);
 		civ3::temp_str()[0] = 0;
-		civ3::temp_append((civ3::scenario::civilization(k + 1))->get_noun());
+		civ3::temp_append((civ3::scenario::civilization(civ3::game_state, k + 1))->get_noun());
 		hall_of_fame::draw_temp(surface, hall_of_fame::civilization_x(k), hall_of_fame::civilization_y(k));
 	}
 }
@@ -340,7 +340,7 @@ void civ3::HallOfFame::draw_table() {
 		if (s->race >= hall_of_fame::civilization_count()) continue;
 		gl->set_opacity(0x80);
 		gl->set_line_width(6);
-		biq::Civilization* civ = civ3::scenario::civilization(s->race);
+		biq::Civilization* civ = civ3::scenario::civilization(civ3::game_state, s->race);
 		gl->set_color(civ->civ_color(int32_t{civ->unique_colour}));
 		for (const int32_t below : {-6, 0, 6, 0xc})
 			gl->draw_line(0xb2, static_cast<uint32_t>(y + below), 0x34a, static_cast<uint32_t>(y + below));
@@ -534,7 +534,7 @@ void civ3::HallOfFame::left_down(int32_t x, int32_t y) {
 	HallOfFame* self = this;
 	for (int32_t k = 0; k < 32; ++k) {
 		if (self->civilizations[k].contains(x, y)) {
-			civ3::game::play_sound_effect(0x19);
+			civ3::game::play_sound_effect(civ3::game_state, 0x19);
 			uint8_t& checked = self->shown_civilizations[k];
 			checked = static_cast<uint8_t>(checked == 0);
 			// The check box's state, meant to say whether every box is
@@ -552,18 +552,18 @@ void civ3::HallOfFame::left_down(int32_t x, int32_t y) {
 				self->column = k;
 				self->reversed = 0;
 			}
-			civ3::game::play_sound_effect(0x19);
+			civ3::game::play_sound_effect(civ3::game_state, 0x19);
 			hall_of_fame::refresh(self);
 		}
 	}
 	if (self->close_box.contains(x, y)) {
-		civ3::game::play_sound_effect(1);
+		civ3::game::play_sound_effect(civ3::game_state, 1);
 		hall_of_fame::close(self);
 		static_cast<civ3::Form*>(self)->Form::reset_form();
 		return;
 	}
 	if (!self->check_box.contains(x, y)) return;
-	civ3::game::play_sound_effect(0xd);
+	civ3::game::play_sound_effect(civ3::game_state, 0xd);
 	const bool all = self->all_checked != 0;
 	std::memset(raw_bytes(&self->shown_civilizations), all ? 0 : 1, 32);
 	self->cleared = all ? 1 : 0;

@@ -63,15 +63,15 @@ void add_campaign_win(Game* game) {
 	if (const size_t dot = basename.rfind('.'); dot != std::string_view::npos) name[dot] = 0;
 	int32_t score;
 	if (game->flags & point_games) {
-		score = civ3::player(screen)->victory_points[0];
+		score = civ3::player(civ3::game_state, screen)->victory_points[0];
 	} else {
-		score = civ3::ftol(static_cast<double>(civ3::player(screen)->score));
+		score = civ3::ftol(static_cast<double>(civ3::player(civ3::game_state, screen)->score));
 	}
-	const int32_t race = civ3::player(screen)->race;
+	const int32_t race = civ3::player(civ3::game_state, screen)->race;
 	civ3::CampaignRecord* record = &civ3::the_campaign_record();
-	if (!record->add(campaign, name.ptr(), race, score, int32_t{civ3::player(screen)->difficulty}, int32_t{game->end_kind}, race))
+	if (!record->add(civ3::game_state, campaign, name.ptr(), race, score, int32_t{civ3::player(civ3::game_state, screen)->difficulty}, int32_t{game->end_kind}, race))
 		return;
-	if (record->all_won())
+	if (record->all_won(civ3::game_state))
 		civ3::the_main_screen().victory_movie(0);
 	civ3::the_campaign_screen().show(0);
 }
@@ -102,10 +102,10 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	the_victory_status().show();
 	if (!civ3::the_scenario().game_setup.unknown_1a72) show_rank_view();
 
-	if (!civ3::the_game().has_setup_kind(setup_own_rules)) {
+	if (!civ3::the_game().has_setup_kind(civ3::game_state, setup_own_rules)) {
 		const bool won = game->winner == screen_player() && game->end_kind != Game::end_retirement;
 		civ3::HallOfFame* hall = &the_hall_of_fame();
-		civ3::hall_of_fame::scores_write(hall, int32_t{game->end_kind}, int32_t{won});
+		civ3::hall_of_fame::scores_write(civ3::game_state, hall, int32_t{game->end_kind}, int32_t{won});
 		hall->show();
 	}
 	add_campaign_win(game);
@@ -135,7 +135,7 @@ void civ3::VictoryScreen::click(int32_t x, int32_t y) {
 	VictoryScreen* self = this;
 	UiRect ui_rect_storage{};
 	if (!in_close_box(self, &ui_rect_storage, x, y)) return;
-	civ3::game::play_sound_effect(1);
+	civ3::game::play_sound_effect(civ3::game_state, 1);
 	self->done = 1;
 }
 
@@ -144,7 +144,7 @@ int32_t civ3::VictoryScreen::on_key(uint32_t, uint32_t key) {
 	if (key == 0xd) {
 		self->next_change = platform::timer::milliseconds();
 	} else if (key == 0x1b) {
-		civ3::game::play_sound_effect(1);
+		civ3::game::play_sound_effect(civ3::game_state, 1);
 		self->done = 1;
 	}
 	return 0;

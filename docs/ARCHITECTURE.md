@@ -112,6 +112,28 @@ start-up, so they use the real interface. A test may install its own with
   header, and fails on any chain that reaches `civ3/include/civ3/ui/`;
   `ui_ban_self` runs it over a tree of its own.
 
+## State passed to the rules
+
+Callers in the UI, engine, network and process startup pass `game_state`
+when they enter rules that need it. Within the rules the same `GameState&`
+follows the call, including through constructors, AI strategy dispatch and
+the virtual save-record readers, writers and size calculations. The unit,
+city and map classes retain their original fields.
+
+The process owner is reached directly at three kinds of fixed-signature entry point.
+
+- The lifetime registry calls the static objects' destroyers without arguments.
+- The sound engine calls `button_hover_sound_play` and `unit_sound_event` through its callback slots.
+- C++ calls `ScenarioBase::~ScenarioBase` and `biq::Flavors::~Flavors` without arguments. Both perform the original reset before member destruction.
+
+The continent comparator gets its map from the original file-private
+`landmass_sort_map`, set immediately before the synchronous CRT sort.
+The election turn, turn-limit warning, espionage target, nuclear victims
+and teleport coordinates live on `GameState` under their original symbols.
+File-private audio, formatting, logging and lookup tables stay with their
+consumers. The `globals_check` test reads the accessor names from the
+owner header and checks the rules' sources and headers for global reads.
+
 ## Host platforms
 
 `CMakeLists.txt` supports x86-64 and ARM64 hosts across Linux, macOS,

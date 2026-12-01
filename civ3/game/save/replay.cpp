@@ -81,10 +81,10 @@ ReplayTurn* last_turn(Replay* r) { return turn_of(r->turns->prev); }
 // after each: the sum, or 0 as soon as one is not above 0. The list's
 // cursor walks it.
 template <bool Write>
-int32_t each(ListNode*& cursor, ListNode* head, uint8_t* bytes, int32_t total) {
+int32_t each(civ3::GameState& rules_state, ListNode*& cursor, ListNode* head, uint8_t* bytes, int32_t total) {
 	for (cursor = head->next; cursor != head; cursor = cursor->next) {
 		DataIO* item(static_cast<DataIO*>(cursor->value));
-		const int32_t n = static_cast<int32_t>(Write ? item->write(bytes) : item->record_size());
+		const int32_t n = static_cast<int32_t>(Write ? item->write(rules_state, bytes) : item->record_size(rules_state));
 		if (n <= 0) return 0;
 		total += n;
 		if constexpr (Write) bytes += n;
@@ -233,10 +233,10 @@ civ3::Replay::~Replay() {
 // bytes at 0x24 are a byte of the original's frame that nothing set, which
 // nothing reads; their turn is the last's plus one, and so on, and a turn
 // the heap had no memory for is written at 0.
-void civ3::Replay::catch_up() {
+void civ3::Replay::catch_up(civ3::GameState& rules_state) {
 	Replay* r = this;
 	ReplayTurn* last = last_turn(r);
-	const int32_t behind = static_cast<int32_t>(static_cast<uint32_t>(the_game().turn) - static_cast<uint32_t>(last->turn));
+	const int32_t behind = static_cast<int32_t>(static_cast<uint32_t>(rules_state.game.turn) - static_cast<uint32_t>(last->turn));
 	for (int32_t k = 1; k <= behind; ++k) {
 		ReplayTurn* t = new_turn();
 
@@ -249,9 +249,9 @@ void civ3::Replay::catch_up() {
 
 // The turns caught up, then the cursor at the first turn's node: that
 // turn (0x0058b8e0). Its argument is not read.
-ReplayTurn* civ3::Replay::first_turn_caught_up(const void*) {
+ReplayTurn* civ3::Replay::first_turn_caught_up(civ3::GameState& rules_state, const void*) {
 	Replay* r = this;
-	r->catch_up();
+	r->catch_up(rules_state);
 	ListNode* node = r->turns->next;
 	r->cursor = node;
 	return turn_of(node);
@@ -284,15 +284,15 @@ int32_t civ3::Replay::cursor_turn_number() {
 }
 
 // The turns caught up to the game's, then the last turn's number (0x0058be80).
-int32_t civ3::Replay::last_turn_number() {
+int32_t civ3::Replay::last_turn_number(civ3::GameState& rules_state) {
 	Replay* r = this;
-	r->catch_up();
+	r->catch_up(rules_state);
 	return last_turn(r)->turn;
 }
 
-void civ3::Replay::add(uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other) {
+void civ3::Replay::add(civ3::GameState& rules_state, uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other) {
 	Replay* r = this;
-	r->catch_up();
+	r->catch_up(rules_state);
 	ReplayTurn* now = last_turn(r);
 	ReplayEntry* e = new_entry();
 	// The entry takes the byte and words of the arguments at 0x0058b70c,
@@ -325,18 +325,18 @@ static_assert(sizeof(LogHeader) == 8);
 } // namespace civ3::replay
 
 // The FOURCC and the count of turns, then the turns.
-uint32_t civ3::Replay::write(void* a0) {
+uint32_t civ3::Replay::write(civ3::GameState& rules_state, void* a0) {
 	Replay* r = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	civ3::store(civ3::raw_bytes(bytes), replay::LogHeader{r->fourcc, r->turn_count});
-	return each<true>(r->cursor, r->turns, bytes + 8, 8);
+	return each<true>(rules_state, r->cursor, r->turns, bytes + 8, 8);
 }
 
 // Another FOURCC reads nothing. The log is cleared (which adds its first
 // turn), then each turn is added and read; the count goes up before its
 // read's result is tested. A turn's byte at 0x24 is the low byte of where it
 // is read from, the original's argument slot.
-uint32_t civ3::Replay::read(void* a0) {
+uint32_t civ3::Replay::read(civ3::GameState& rules_state, void* a0) {
 	Replay* r = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	const replay::LogHeader header = civ3::load<replay::LogHeader>(civ3::raw_bytes(bytes));
@@ -347,7 +347,7 @@ uint32_t civ3::Replay::read(void* a0) {
 	r->clear();
 	for (int32_t i = 0; i < count; ++i) {
 		ReplayTurn* t = new_turn();
-		const int32_t n = static_cast<int32_t>(t->read(at));
+		const int32_t n = static_cast<int32_t>(t->read(rules_state, at));
 		push_back(r->turns, t);
 		r->turn_count += 1;
 		if (n <= 0) return 0;
@@ -358,24 +358,24 @@ uint32_t civ3::Replay::read(void* a0) {
 	return total;
 }
 
-uint32_t civ3::Replay::record_size() {
+uint32_t civ3::Replay::record_size(civ3::GameState& rules_state) {
 	Replay* r = this;
-	return each<false>(r->cursor, r->turns, nullptr, 8);
+	return each<false>(rules_state, r->cursor, r->turns, nullptr, 8);
 }
 
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
-uint32_t civ3::ReplayTurn::write(void* a0) {
+uint32_t civ3::ReplayTurn::write(civ3::GameState& rules_state, void* a0) {
 	ReplayTurn* t = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	const int32_t n = static_cast<int32_t>(write_saved_record(t, t, turn_block, civ3::raw_bytes(bytes)));
 	civ3::store(civ3::raw_bytes(bytes) + n, static_cast<int32_t>(t->entry_count));
-	return each<true>(t->cursor, t->entries, bytes + n + 4, n + 4);
+	return each<true>(rules_state, t->cursor, t->entries, bytes + n + 4, n + 4);
 }
 
 // As the log's read, each entry added (the count up) before its read's
 // result is tested; the entries are appended to those the turn has.
-uint32_t civ3::ReplayTurn::read(void* a0) {
+uint32_t civ3::ReplayTurn::read(civ3::GameState& rules_state, void* a0) {
 	ReplayTurn* t = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	const int32_t n = static_cast<int32_t>(read_saved_record(t, t, turn_block, civ3::raw_bytes(bytes)));
@@ -384,7 +384,7 @@ uint32_t civ3::ReplayTurn::read(void* a0) {
 	int32_t total = n + 4;
 	for (int32_t i = 0; i < count; ++i) {
 		ReplayEntry* e = new_entry();
-		const int32_t m = static_cast<int32_t>(e->read(at));
+		const int32_t m = static_cast<int32_t>(e->read(rules_state, at));
 		push_back(t->entries, e);
 		t->entry_count += 1;
 		if (m <= 0) return 0;
@@ -395,15 +395,15 @@ uint32_t civ3::ReplayTurn::read(void* a0) {
 	return total;
 }
 
-uint32_t civ3::ReplayTurn::record_size() {
+uint32_t civ3::ReplayTurn::record_size(civ3::GameState& rules_state) {
 	ReplayTurn* t = this;
 	t->set_block(t, turn_block);
 	const int32_t n = static_cast<int32_t>(t->DataIO::block_record_size());
 	if (n <= 0) return 0;
-	return each<false>(t->cursor, t->entries, nullptr, n + 4);
+	return each<false>(rules_state, t->cursor, t->entries, nullptr, n + 4);
 }
 
-uint32_t civ3::ReplayEntry::write(void* a0) {
+uint32_t civ3::ReplayEntry::write(civ3::GameState&, void* a0) {
 	ReplayEntry* e = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	set_entry_block(e);
@@ -420,7 +420,7 @@ uint32_t civ3::ReplayEntry::write(void* a0) {
 	return static_cast<int32_t>(n + 1);
 }
 
-uint32_t civ3::ReplayEntry::read(void* a0) {
+uint32_t civ3::ReplayEntry::read(civ3::GameState&, void* a0) {
 	ReplayEntry* e = this;
 	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	set_entry_block(e);
@@ -441,7 +441,7 @@ uint32_t civ3::ReplayEntry::read(void* a0) {
 	return static_cast<int32_t>(n + m);
 }
 
-uint32_t civ3::ReplayEntry::record_size() {
+uint32_t civ3::ReplayEntry::record_size(civ3::GameState&) {
 	ReplayEntry* e = this;
 	set_entry_block(e);
 	const uint32_t n = e->DataIO::block_record_size();

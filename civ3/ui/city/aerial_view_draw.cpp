@@ -134,13 +134,13 @@ const char* art_key(int32_t art) { return aerial_view_art_key(art); }
 // The scenario's building `b` stands where it may: the city is by water,
 // or it needs no river.
 bool sited(AerialView* self, int32_t b) {
-	return !(civ3::scenario::building(b)->flags & biq::Building::must_be_near_river) || self->water != AerialView::inland;
+	return !(civ3::scenario::building(civ3::game_state, b)->flags & biq::Building::must_be_near_river) || self->water != AerialView::inland;
 }
 
 // The city has the scenario's building `b` (cities::has_improvement, of
 // one the scenario has and that may stand here).
 bool has_sited(AerialView* self, int32_t b) {
-	return civ3::the_scenario().building_count > b && sited(self, b) && self->city->has_improvement(b, true);
+	return civ3::the_scenario().building_count > b && sited(self, b) && self->city->has_improvement(civ3::game_state, b, true);
 }
 
 // A town (the first city level) whose walls are its palisade: one that
@@ -151,15 +151,15 @@ bool palisaded(AerialView* self) {
 		return city_level_max_sizes()[static_cast<int32_t>(level)];
 	};
 	return size <= max_size(1) && size <= max_size(0) &&
-	       static_cast<int32_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->bombard_defence())) > 0;
+	       static_cast<int32_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->bombard_defence(civ3::game_state))) > 0;
 }
 
 // The city's walls (building 7) standing and giving a bombard defence and
 // a defence bonus.
 bool walled(AerialView* self) {
 	constexpr int32_t walls = 7;
-	if (!self->city->has_improvement(walls, true)) return false;
-	biq::Building* rec = civ3::scenario::building(walls);
+	if (!self->city->has_improvement(civ3::game_state, walls, true)) return false;
+	biq::Building* rec = civ3::scenario::building(civ3::game_state, walls);
 	return rec->bombard_defence > 0 && rec->defence_bonus > 0;
 }
 
@@ -208,7 +208,7 @@ const char* aerial_view_art_key(int32_t art) {
 
 int32_t aerial_view_building_of_key(const char* key, int32_t art) {
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b)
-		if (crt::same_ignoring_case(const_cast<char*>(key), civ3::scenario::building(b)->civilopedia.ptr())) return b;
+		if (crt::same_ignoring_case(const_cast<char*>(key), civ3::scenario::building(civ3::game_state, b)->civilopedia.ptr())) return b;
 	return art + 0x4f;
 }
 
@@ -225,13 +225,13 @@ bool civ3::AerialView::city_has(int32_t b) {
 	AerialView* self = this;
 	if (b < 0) return false;
 	// The second palace's art goes with the palace, the building of art 0.
-	if (b == 0x4e) return self->city->has_improvement(building_of(0), true);
+	if (b == 0x4e) return self->city->has_improvement(civ3::game_state, building_of(0), true);
 	return ui::has_sited(self, b);
 }
 
 int32_t civ3::AerialView::building_art(int32_t b) {
 	if (b >= civ3::the_scenario().building_count) return AerialView::no_art;
-	char* const key = civ3::scenario::building(b)->civilopedia.ptr();
+	char* const key = civ3::scenario::building(civ3::game_state, b)->civilopedia.ptr();
 	if (crt::same_ignoring_case(const_cast<char*>(ui::art_key(b)), key)) return b;
 	for (int32_t art = -0xb; art <= 0x4e; ++art)
 		if (crt::same_ignoring_case(const_cast<char*>(ui::art_key(art)), key)) return art;
@@ -244,7 +244,7 @@ bool civ3::AerialView::claim_art(int32_t b, int32_t art) {
 	if (b < 0) return false;
 	// The second palace's art goes with the palace (the building that took
 	// art 0).
-	const bool has = b == 0x4e ? self->city->has_improvement(ui::aerial::building_of(self, 0), true)
+	const bool has = b == 0x4e ? self->city->has_improvement(civ3::game_state, ui::aerial::building_of(self, 0), true)
 	                           : ui::has_sited(self, b);
 	if (!has) return false;
 	self->art_of[b] = art;
@@ -705,9 +705,9 @@ void civ3::AerialView::plan_roads() {
 				// footprint's houses.
 				const int32_t shape = ui::aerial::shape_of_art(building_art(what));
 				bool has = false;
-				if (what == 0x4e) has = self->city->has_improvement(ui::aerial::building_of(self, 0), true);
+				if (what == 0x4e) has = self->city->has_improvement(civ3::game_state, ui::aerial::building_of(self, 0), true);
 				else if (what < civ3::the_scenario().building_count && ui::sited(self, what))
-					has = self->city->has_improvement(what, true);
+					has = self->city->has_improvement(civ3::game_state, what, true);
 				if (has) road_to(shape, row, column);
 				else draw_houses(row, column, shape, std::bit_cast<uint32_t>(chance), uint8_t{1});
 			}
@@ -800,9 +800,9 @@ void civ3::AerialView::draw_city() {
 					const int32_t what = ui::aerial::lot(self, row, column);
 					if (what < 0) continue;
 					if (what == 0x4e) {
-						if (!self->city->has_improvement(ui::aerial::building_of(self, 0), true)) continue;
+						if (!self->city->has_improvement(civ3::game_state, ui::aerial::building_of(self, 0), true)) continue;
 					} else if (what >= civ3::the_scenario().building_count || !ui::sited(self, what) ||
-					           !self->city->has_improvement(what, true)) {
+					           !self->city->has_improvement(civ3::game_state, what, true)) {
 						continue;
 					}
 					if (layer != 3 || pass != 1) continue;
@@ -840,9 +840,9 @@ void civ3::AerialView::draw_city() {
 					} else if (what == ui::aerial::building_of(self, ui::art_harbor)) {
 						draw_landmark(ui::art_harbor);
 					} else if (listed) {
-						const bool has = what == 0x4e ? self->city->has_improvement(ui::aerial::building_of(self, 0), true)
+						const bool has = what == 0x4e ? self->city->has_improvement(civ3::game_state, ui::aerial::building_of(self, 0), true)
 						                              : what < civ3::the_scenario().building_count && ui::sited(self, what) &&
-						                                    self->city->has_improvement(what, true);
+						                                    self->city->has_improvement(civ3::game_state, what, true);
 						if (has) {
 							draw_lot(row, column, what, 0u);
 						} else {
@@ -851,11 +851,11 @@ void civ3::AerialView::draw_city() {
 							// footprint's houses.
 							bool houses = true;
 							if (what != -1 && self->city->improvements_too.contains(what)) {
-								houses = what == 0x4e ? global->city->has_improvement(ui::aerial::building_of(global, 0), true)
+								houses = what == 0x4e ? global->city->has_improvement(civ3::game_state, ui::aerial::building_of(global, 0), true)
 								                      : what < civ3::the_scenario().building_count &&
-								                            (!(civ3::scenario::building(what)->flags & biq::Building::must_be_near_river) ||
+								                            (!(civ3::scenario::building(civ3::game_state, what)->flags & biq::Building::must_be_near_river) ||
 								                             global->water != AerialView::inland) &&
-								                            global->city->has_improvement(what, true);
+								                            global->city->has_improvement(civ3::game_state, what, true);
 							}
 							if (houses) {
 								const int32_t shape = ui::aerial::shape_of_art(building_art(what));

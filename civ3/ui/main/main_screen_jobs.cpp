@@ -47,10 +47,10 @@ void civ3::MainScreen::job_to_tile(Unit* u, int32_t mode) {
 	const uint32_t actions = type->actions[biq::UnitType::worker_actions];
 	const bool railroad = worker || (actions >> 3 & 1), road = worker || (actions >> 2 & 1);
 	if (!railroad && !road && !worker) return;
-	Player* owner = player(u->owner);
+	Player* owner = player(civ3::game_state, u->owner);
 	const int32_t x = u->x, y = u->y;
 	const auto can = [&](int32_t job) {
-		return owner->has_tech(ui::job_tech(job)) && owner->has_resources_for_job(job, x, y);
+		return owner->has_tech(civ3::game_state, ui::job_tech(job)) && owner->has_resources_for_job(civ3::game_state, job, x, y);
 	};
 	// The mode for a road (mode 0x11, cursor 2), a railroad (0x12, cursor 3)
 	// or a colony that either leads to (0x13, cursor 0xe).
@@ -110,7 +110,7 @@ void civ3::MainScreen::production_menu(City* city, int32_t sx, int32_t sy) {
 		the_mp_object().MpObject::send_production(city, kind, record);
 		return;
 	}
-	city->set_production(kind, record, 1u);
+	city->set_production(civ3::game_state, kind, record, 1u);
 	self->animator.map_redraw = 1;
 }
 

@@ -156,7 +156,7 @@ int32_t civ3::AdvisorsForm::on_key(int32_t character, int32_t key) {
 		if (s->key_down(static_cast<uint32_t>(character), key)) return 1;
 	constexpr int32_t f1 = 0x70, f6 = 0x75, f7 = 0x76, f11 = 0x7a;
 	if (key == 0xd || key == 0x1b) {
-		civ3::game::play_sound_effect(0x15);
+		civ3::game::play_sound_effect(civ3::game_state, 0x15);
 		static_cast<::civ3::Window*>(self)->close();
 		ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 		return 1;
@@ -262,7 +262,7 @@ void civ3::AdvisorsForm::paint() {
 	// The science advisor's background by the page it shows.
 	const uint32_t background = current == 5 ? science_advisor_page() + 5 : static_cast<uint32_t>(current);
 	self->background_sprites[static_cast<int32_t>(background)].draw(surface, 0, 0, nullptr);
-	const int32_t era = player(civ3::the_main_screen().screen_player)->era;
+	const int32_t era = player(civ3::game_state, civ3::the_main_screen().screen_player)->era;
 	const uint32_t picture = static_cast<uint32_t>((era + current * 4) * 4 + self->mood);
 	self->advisor_pictures[static_cast<int32_t>(picture)].draw(surface, 0x352, 0, nullptr);
 	for (int32_t tab = 0; tab < ui::tab_count; ++tab)

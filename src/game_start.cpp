@@ -1,6 +1,7 @@
 // The game objects' construction order is the C++ initializer sequence
 // at 0x00680004..0x006803c0. Call their constructors directly, without the
 // CRT's initializer walker, command-line/environment setup or WinMain wrapper.
+#include "civ3/game/state.h"
 #include "platform/log.h"
 #include "game_start.h"
 
@@ -110,57 +111,57 @@ void initialize_game_objects() {
 	civ3::ui::unused_popup_sprite_1_initialize();
 	civ3::ui::unused_popup_sprite_0_initialize();
 	civ3::ui::campaign_screen_initialize();
-	civ3::game::campaign_record_initialize();
+	civ3::game::campaign_record_initialize(civ3::game_state);
 	civ3::ui::citizen_art_initialize();
 	civ3::ui::unread_spaceship_colors_initialize();
 	civ3::ui::unread_spaceship_ready_colors_initialize();
-	civ3::scenario::static_init();
+	civ3::scenario::static_init(civ3::game_state);
 	civ3::ui::civilopedia_initialize();
 	civ3::ui::civilopedia_covers_initialize();
 	civ3::ui::main_screen_initialize();
 	civ3::ui::right_click_menu_initialize();
-	civ3::game::input_timer_initialize();
+	civ3::game::input_timer_initialize(civ3::game_state);
 	civ3::ui::unused_game_popup_a_initialize();
 	civ3::ui::unused_game_popup_b_initialize();
 	civ3::ui::menu_unit_items_initialize();
-	civ3::game::lava_initialize();
+	civ3::game::lava_initialize(civ3::game_state);
 	civ3::ui::credits_initialize();
 	civ3::ui::culture_advisor_initialize();
-	civ3::game::save_guid_initialize();
+	civ3::game::save_guid_initialize(civ3::game_state);
 	civ3::ui::demographics_initialize();
 	civ3::ui::diplomacy_form_initialize();
 	civ3::ui::domestic_advisor_initialize();
 	civ3::ui::era_splash_initialize();
 	civ3::ui::espionage_screen_initialize();
 	civ3::ui::unused_form_initialize();
-	civ3::game::path_finder_initialize();
+	civ3::game::path_finder_initialize(civ3::game_state);
 	civ3::ui::foreign_advisor_initialize();
 	civ3::game::unused_playlist_initialize();
-	civ3::game::menu_sound_initialize();
-	civ3::game::credits_sound_initialize();
+	civ3::game::menu_sound_initialize(civ3::game_state);
+	civ3::game::credits_sound_initialize(civ3::game_state);
 	civ3::game::unit_sounds_initialize();
-	civ3::game::interface_sounds_initialize();
+	civ3::game::interface_sounds_initialize(civ3::game_state);
 	civ3::game::diplomacy_sounds_initialize();
-	civ3::game::button_hover_sound_initialize();
+	civ3::game::button_hover_sound_initialize(civ3::game_state);
 	civ3::game::ok_click_sound_initialize();
-	civ3::game::diplomacy_sound_initialize();
-	civ3::game::city_list_initialize();
-	civ3::game::colony_list_initialize();
-	civ3::game::airbase_list_initialize();
-	civ3::game::radar_tower_list_initialize();
-	civ3::game::outpost_list_initialize();
-	civ3::game::victory_location_list_initialize();
-	civ3::game::unit_list_initialize();
-	civ3::game::tile_units_initialize();
-	civ3::game::players_initialize();
-	civ3::game::game_initialize();
+	civ3::game::diplomacy_sound_initialize(civ3::game_state);
+	civ3::game::city_list_initialize(civ3::game_state);
+	civ3::game::colony_list_initialize(civ3::game_state);
+	civ3::game::airbase_list_initialize(civ3::game_state);
+	civ3::game::radar_tower_list_initialize(civ3::game_state);
+	civ3::game::outpost_list_initialize(civ3::game_state);
+	civ3::game::victory_location_list_initialize(civ3::game_state);
+	civ3::game::unit_list_initialize(civ3::game_state);
+	civ3::game::tile_units_initialize(civ3::game_state);
+	civ3::game::players_initialize(civ3::game_state);
+	civ3::game::game_initialize(civ3::game_state);
 	civ3::game::opengl_renderer_initialize();
 	civ3::ui::cursor_sprites_initialize();
 	civ3::ui::gamespy_connecting_static_initialize();
 	civ3::ui::governor_static_initialize();
 	civ3::ui::history_book_initialize();
 	civ3::ui::hall_of_fame_initialize();
-	civ3::game::history_initialize();
+	civ3::game::history_initialize(civ3::game_state);
 	civ3::ui::victory_status_initialize();
 	civ3::ui::popup_border_centre_surface_initialize();
 	civ3::ui::progress_frame_background_initialize();
@@ -232,13 +233,13 @@ void initialize_game_objects() {
 	civ3::ui::mp_join_initialize();
 	civ3::ui::game_menu_initialize();
 	civ3::ui::military_advisor_initialize();
-	civ3::game::palaces_initialize();
+	civ3::game::palaces_initialize(civ3::game_state);
 	civ3::ui::palace_view_initialize();
-	civ3::game::trade_net_initialize();
+	civ3::game::trade_net_initialize(civ3::game_state);
 	civ3::ui::preferences_initialize();
-	civ3::game::remark_groups_initialize();
-	civ3::game::replay_city_tiles_initialize();
-	civ3::game::replay_initialize();
+	civ3::game::remark_groups_initialize(civ3::game_state);
+	civ3::game::replay_city_tiles_initialize(civ3::game_state);
+	civ3::game::replay_initialize(civ3::game_state);
 	civ3::ui::replay_screen_initialize();
 	civ3::ui::scenario_pane_middle_initialize();
 	civ3::ui::scenario_background_initialize();
@@ -263,16 +264,16 @@ void initialize_game_objects() {
 	civ3::ui::tech_tree_static_init();
 	civ3::ui::tile_info_initialize();
 	civ3::ui::trade_advisor_initialize();
-	civ3::game::deferred_deletions_initialize();
+	civ3::game::deferred_deletions_initialize(civ3::game_state);
 	civ3::ui::tutorial_initialize();
-	civ3::game::flak_units_initialize();
+	civ3::game::flak_units_initialize(civ3::game_state);
 	civ3::ui::stealth_target_popup_initialize();
-	civ3::game::stealth_target_candidates_initialize();
+	civ3::game::stealth_target_candidates_initialize(civ3::game_state);
 	civ3::ui::telepad_popup_initialize();
 	civ3::ui::unit_selection_popup_initialize();
 	civ3::ui::wonder_movie_initialize();
 	civ3::ui::wonders_screen_initialize();
-	civ3::game::dummy_tile_initialize();
+	civ3::game::dummy_tile_initialize(civ3::game_state);
 	civ3::engine::sprite_temporary_initialize();
 	civ3::engine::sound_wave_static_initialize();
 	civ3::engine::sound_midi_static_initialize();
@@ -309,6 +310,6 @@ void initialize_game_objects() {
 void start_game() {
 	initialize_game_objects();
 	PLATFORM_INFO("starting game at WinMain");
-	const uint32_t result = civ3::win_main();
+	const uint32_t result = civ3::win_main(civ3::game_state);
 	platform::lifetime::exit(result);
 }

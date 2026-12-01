@@ -57,22 +57,22 @@ constexpr int32_t defeat_label[] = {1, 4, 5, 3, 2, 7, 0, 6, 8};
 constexpr int32_t other_victory_label = 3, other_defeat_label = 0;
 constexpr int32_t ms_per_second = 1000, sixty = 60;
 
-int32_t units_at(civ3::Date* date, int32_t turn) {
-	return date->units_at_turn(static_cast<uint32_t>(turn));
+int32_t units_at(civ3::GameState& rules_state, civ3::Date* date, int32_t turn) {
+	return date->units_at_turn(rules_state, static_cast<uint32_t>(turn));
 }
 
-void add_bonus(Game* game, civ3::Date* date, int32_t winner) {
-	civ3::Float<float>& score = civ3::player(winner)->score;
+void add_bonus(civ3::GameState& rules_state, Game* game, civ3::Date* date, int32_t winner) {
+	civ3::Float<float>& score = civ3::player(rules_state, winner)->score;
 	const float before = score;
-	const int32_t now = units_at(date, game->turn);
-	const int32_t limit = units_at(date, game->turn_limit);
+	const int32_t now = units_at(rules_state, date, game->turn);
+	const int32_t limit = units_at(rules_state, date, game->turn_limit);
 	score = static_cast<float>(
 		static_cast<double>(static_cast<int32_t>(static_cast<uint32_t>(limit - now) * static_cast<uint32_t>(game->difficulty + 1))) +
 		static_cast<double>(before));
 }
 
-void time_taken(Game* game) {
-	if (civ3::net::is_multiplayer() || game->is_offline_mp || civ3::save_minor() < 5) return;
+void time_taken(civ3::GameState& rules_state, Game* game) {
+	if (civ3::net::is_multiplayer() || game->is_offline_mp || rules_state.save_minor < 5) return;
 	civ3::temp_append(::source_literals::str_time_taken_suffix.ptr());
 	const uint32_t now = platform::timer::milliseconds();
 	const uint32_t last = game->ticks_at_save;
@@ -84,50 +84,50 @@ void time_taken(Game* game) {
 	civ3::engine::text_param_int(2, seconds % sixty);
 }
 
-void show_end_popup(Game* game, civ3::Date* date, civ3::game::Popup& form, int32_t kind, int32_t winner) {
+void show_end_popup(civ3::GameState& rules_state, Game* game, civ3::Date* date, civ3::game::Popup& form, int32_t kind, int32_t winner) {
 	const bool won = winner == civ3::game::the_interface().screen_player() && kind != Game::end_retirement;
-	if (kind != Game::end_retirement && kind != Game::end_score) add_bonus(game, date, winner);
+	if (kind != Game::end_retirement && kind != Game::end_score) add_bonus(rules_state, game, date, winner);
 	const bool known = static_cast<uint32_t>(kind) < std::size(victory_label);
 	civ3::temp_str()[0] = 0;
 	if (won) {
 		civ3::temp_append(::source_literals::str_end_game_win.ptr());
 		if (kind == Game::end_score) civ3::temp_append(::source_literals::str_turn_limit_suffix.ptr());
 		const int32_t k = known ? victory_label[kind] : other_victory_label;
-		civ3::engine::text_param_string(0, civ3::labels::get(civ3::labels::victories + 4 * static_cast<uint32_t>(k)), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::engine::text_param_string(1, civ3::player(winner)->leader_name(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(0, civ3::labels::get(rules_state, civ3::labels::victories + 4 * static_cast<uint32_t>(k)), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(1, civ3::player(rules_state, winner)->leader_name(rules_state), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	} else {
 		civ3::temp_append(::source_literals::str_end_game_loss.ptr());
 		const int32_t k = known ? defeat_label[kind] : other_defeat_label;
 		const bool humiliating = static_cast<int32_t>(civ3::crt::rand()) % 2 != 0;
 		const uint32_t first = humiliating ? civ3::labels::humiliating_losses : civ3::labels::embarrassing_defeats;
-		civ3::engine::text_param_string(0, civ3::labels::get(first + 4 * static_cast<uint32_t>(k)), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(0, civ3::labels::get(rules_state, first + 4 * static_cast<uint32_t>(k)), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	}
-	time_taken(game);
+	time_taken(rules_state, game);
 	form.text(civ3::temp_str().ptr(), static_cast<int32_t>(none), nullptr, 0);
 	form.show();
 }
 
-void show_end_screens(Game* game, int32_t kind, int32_t winner) {
-	bool clear = civ3::the_scenario().game_setup.debug_mode != 0;
+void show_end_screens(civ3::GameState& rules_state, Game* game, int32_t kind, int32_t winner) {
+	bool clear = rules_state.scenario.game_setup.debug_mode != 0;
 	if (!clear) {
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~debug_network_bits;
 		clear = (game->debug_bits & debug_no_score) != 0;
 	}
-	if (clear) civ3::player(civ3::game::the_interface().screen_player())->score = 0.0f;
+	if (clear) civ3::player(rules_state, civ3::game::the_interface().screen_player())->score = 0.0f;
 	civ3::game::the_interface().end_screens(kind, winner);
 }
 
-void stop_map_music() {
-	if (civ3::SoundProxy* music = civ3::map_music()) music->stop();
+void stop_map_music(civ3::GameState& rules_state) {
+	if (civ3::SoundProxy* music = rules_state.map_music) music->stop();
 }
 
 } // namespace
 
 namespace civ3::victory {
 
-void end(int32_t kind, int32_t winner) {
-	Game* game = &the_game();
-	Date date_storage;
+void end(civ3::GameState& rules_state, int32_t kind, int32_t winner) {
+	Game* game = &rules_state.game;
+	Date date_storage(rules_state);
 	Date* date = &date_storage;
 	uint8_t& running = the_mp_object().game_end_running;
 	if (civ3::net::is_multiplayer()) {
@@ -136,29 +136,29 @@ void end(int32_t kind, int32_t winner) {
 	}
 	civ3::game::the_interface().close_popups(true);
 	civ3::game::Popup form(civ3::game::PopupKind::shared);
-	if (game->is_offline_mp && kind != Game::end_retirement && civ3::game::player_is_human(civ3::player(winner)->id) && winner != civ3::game::the_interface().screen_player())
+	if (game->is_offline_mp && kind != Game::end_retirement && civ3::game::player_is_human(rules_state, civ3::player(rules_state, winner)->id) && winner != civ3::game::the_interface().screen_player())
 		civ3::game::the_interface().set_screen_player(winner);
-	const uint32_t counted = the_history().players;
+	const uint32_t counted = rules_state.history.players;
 	if (counted & (counted - 1)) {
 		civ3::game::the_interface().stop_turn_timer();
-		stop_map_music();
-		if (the_new_game().preferences & prefs_credits_music) credits_music().wave_play();
-		show_end_popup(game, date, form, kind, winner);
-		show_end_screens(game, kind, winner);
+		stop_map_music(rules_state);
+		if (rules_state.new_game.preferences & prefs_credits_music) rules_state.credits_music.wave_play();
+		show_end_popup(rules_state, game, date, form, kind, winner);
+		show_end_screens(rules_state, game, kind, winner);
 	}
 	if (civ3::net::is_multiplayer()) running = 0;
 }
 
-void retire() {
-	Game* game = &the_game();
+void retire(civ3::GameState& rules_state) {
+	Game* game = &rules_state.game;
 	auto&& back = civ3::net::net_globals::back_to_menu();
-	auto&& quit = quit_game();
+	auto&& quit = rules_state.quit_game;
 	back = 1;
 	quit = 1;
 	if (game->is_offline_mp) {
 		for (int32_t k = 1; k < player_count; ++k) {
-			const int32_t id = civ3::player(k)->id;
-			if (k != civ3::game::the_interface().screen_player() && civ3::game::player_is_human(id) && civ3::game::player_in_game(id)) {
+			const int32_t id = civ3::player(rules_state, k)->id;
+			if (k != civ3::game::the_interface().screen_player() && civ3::game::player_is_human(rules_state, id) && civ3::game::player_in_game(rules_state, id)) {
 				quit = 0;
 				back = 0;
 			}
@@ -168,23 +168,23 @@ void retire() {
 	double best = static_cast<double>(::civ3::source_literals::float_minus_1.get());
 	for (int32_t k = player_count - 1; k >= 1; --k) {
 		if (k > game->last_player) continue;
-		const double s = static_cast<double>(civ3::player(k)->score);
+		const double s = static_cast<double>(civ3::player(rules_state, k)->score);
 		if (!(best < s)) continue;
 		best = s;
 		winner = k;
 	}
 	civ3::game::the_interface().stop_turn_timer();
-	stop_map_music();
+	stop_map_music(rules_state);
 	const int32_t was = game->end_kind;
 	game->end_kind = Game::end_retirement;
 	game->winner = winner;
 	if (was == Game::end_none) {
 		if (civ3::net::is_multiplayer()) civ3::net::close();
-		victory::end(int32_t{Game::end_retirement}, winner);
+		victory::end(rules_state, int32_t{Game::end_retirement}, winner);
 	}
 	if (quit == 0) {
 		civ3::game::the_interface().set_turn_waiting(false);
-		civ3::player(civ3::game::the_interface().screen_player())->check_elimination(-1, 0, true);
+		civ3::player(rules_state, civ3::game::the_interface().screen_player())->check_elimination(rules_state, -1, 0, true);
 		game->end_kind = Game::end_none;
 	}
 }

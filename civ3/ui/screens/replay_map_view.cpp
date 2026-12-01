@@ -71,7 +71,7 @@ void blend_tile(MapView* self, int32_t tx, int32_t ty, uint32_t colour, bool thr
 		uint16_t* const to = pixel_at(&self->territory, x, y);
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * t->y + (t->x >> 1u)) & 0xffff;
-		Tile* tile = map->tile(static_cast<int32_t>(index));
+		Tile* tile = map->tile(civ3::game_state, static_cast<int32_t>(index));
 		if (tile->is_water()) continue;
 		blend(from, to, colour, three_to_one);
 	}

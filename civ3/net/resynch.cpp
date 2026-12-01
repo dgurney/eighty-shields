@@ -166,7 +166,7 @@ void civ3::MpObject::apply_resynch(net::ResynchMessage* message) {
 	crt::fclose(stream);
 	self->MpObject::pump();
 	self->MpObject::mp_restart();
-	save::load_game_dialog(const_cast<char*>(save));
+	save::load_game_dialog(civ3::game_state, const_cast<char*>(save));
 	self->resynching = 0;
 	crt::remove(save);
 	turn_waiting() = 1;

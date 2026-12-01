@@ -13,6 +13,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 namespace fighter {
 // The battle cleared (0x004a0ea0): no units, no animations, no directions,
 // and every place -1. It gives it back.
@@ -30,7 +32,7 @@ void construct_job(MapJob* job, int32_t index);
 
 namespace scenario {
 
-int32_t static_init();
+int32_t static_init(GameState&);
 void static_destroy();
 } // namespace scenario
 

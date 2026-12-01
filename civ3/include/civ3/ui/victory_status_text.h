@@ -112,7 +112,7 @@ inline char* alliance_name(int32_t alliance) {
 inline bool shown(VictoryStatus* self, int32_t p) {
 	if (!civ3::net::is_multiplayer() && the_game().has_debug_bit(debug_see_all)) return true;
 	const int32_t sp = civ3::screen_player();
-	return self->game_over || p == sp || (civ3::player(sp)->contact[p] & 1);
+	return self->game_over || p == sp || (civ3::player(civ3::game_state, sp)->contact[p] & 1);
 }
 
 // A label's text, as StringPool::check_ptr gives it (the buffer's own, its

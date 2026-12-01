@@ -36,14 +36,14 @@ namespace {
 
 // A government's name.
 char* government_name(int32_t p) {
-	return civ3::the_scenario().governments[player(p)->government].name.ptr();
+	return civ3::the_scenario().governments[player(civ3::game_state, p)->government].name.ptr();
 }
 
 // "<label> <civilization> - <government>" of a player.
 void text_of_player(MilitaryAdvisor* self, int32_t p) {
 	text_add(self->labels()[0].ptr());
 	text_add(::civ3::source_literals::str_space.ptr());
-	text_add(player(p)->civ_formal_name());
+	text_add(player(civ3::game_state, p)->civ_formal_name(civ3::game_state));
 	text_add(::civ3::source_literals::str_space.ptr());
 	text_add(::civ3::source_literals::str_hyphen.ptr());
 	text_add(::civ3::source_literals::str_space.ptr());
@@ -60,28 +60,28 @@ void MilitaryAdvisor::draw_maintenance() {
 	const auto centered = [&](uint32_t x, uint32_t y, uint32_t w) {
 		surface->Surface::draw_text_centered_in(font, civ3::temp_str().ptr(), x, y, w, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 	};
-	const auto you = [&] { return player(civ3::screen_player()); };
+	const auto you = [&] { return player(civ3::game_state, civ3::screen_player()); };
 	style_gold(surface);
 	text_clear();
 	text_add(self->labels()[21].ptr());
 	at(0x1ab, 0x60);
 	text_clear();
 	const int32_t units = you()->unit_count;
-	text_add_number(units - you()->maintenance_free_units());
+	text_add_number(units - you()->maintenance_free_units(civ3::game_state));
 	centered(0x1ab, 0x73, 0x44);
 	text_clear();
 	text_add(self->labels()[22].ptr());
 	style_green(surface);
 	at(0x1a0, 0x92);
 	text_clear();
-	text_add_number(you()->free_unit_count(you()->government));
+	text_add_number(you()->free_unit_count(civ3::game_state, you()->government));
 	centered(0x191, 0xa6, 0x78);
 	text_clear();
 	style_red(surface);
 	text_add(self->labels()[23].ptr());
 	at(0x190, 0xc4);
 	text_clear();
-	text_add_number(you()->units_maintenance(you()->government));
+	text_add_number(you()->units_maintenance(civ3::game_state, you()->government));
 	text_add(::civ3::source_literals::str_space.ptr());
 	text_add(self->labels()[14].ptr());
 	centered(0x18c, 0xd7, 0x82);
@@ -168,7 +168,7 @@ void MilitaryAdvisor::draw_titles() {
 		draw_text_rect(surface, font, &self->shown_heading);
 		text_clear();
 		DrawingFont* small = get_font(0xc);
-		const bool war = player(civ3::screen_player())->at_war[shown] != 0;
+		const bool war = player(civ3::game_state, civ3::screen_player())->at_war[shown] != 0;
 		if (war)
 			style_red(surface);
 		else
@@ -195,7 +195,7 @@ void MilitaryAdvisor::draw_leaders() {
 	text_add(self->labels()[25].ptr());
 	military::draw_text_at(surface, font, 0x268, 0x72);
 	const auto leading = [&](Unit* u) {
-		return static_cast<uint8_t>(u->is_leader()) && u->owner == civ3::screen_player();
+		return static_cast<uint8_t>(u->is_leader(civ3::game_state)) && u->owner == civ3::screen_player();
 	};
 	int32_t n = 0;
 	if (self->first_leader && leading(self->first_leader)) {
@@ -293,7 +293,7 @@ void MilitaryAdvisor::draw_map(bool redraw, int32_t x, int32_t y) {
 	self->Form::fill_rect(l, t, w(), h(), back);
 	map->drawn.Surface::copy_area(surface, 0, 0, l, t, w(), h());
 	if (x >= 0 || y >= 0) {
-		civ3::map::minimap_place(x, y, &map_x, &map_y, static_cast<int32_t>(w()), static_cast<int32_t>(h()));
+		civ3::map::minimap_place(civ3::game_state, x, y, &map_x, &map_y, static_cast<int32_t>(w()), static_cast<int32_t>(h()));
 		LineRenderer* gl = &the_line_renderer();
 		gl->set_opacity(0xc0);
 		gl->set_line_width(1);
@@ -348,12 +348,12 @@ void MilitaryAdvisor::draw_city_row(City* city, int32_t row, bool, uint32_t) {
 	// `seen`, so the original's byte that `more` stands for (frame +0x13) is
 	// always set before it is read.
 	bool more = scroll > 0;
-	const auto seen = [&] { return mine() || debug_bit(8) || (player(civ3::screen_player())->contact[owner()] & Player::military_map); };
+	const auto seen = [&] { return mine() || debug_bit(8) || (player(civ3::game_state, civ3::screen_player())->contact[owner()] & Player::military_map); };
 	if (seen())
 		more = city_draw_units(city, surface, rest, scroll, &drawn_width, 1, &more_count);
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(the_game().has_debug_bit(8)) ||
-		       (player(civ3::screen_player())->contact[owner()] & Player::military_map);
+		       (player(civ3::game_state, civ3::screen_player())->contact[owner()] & Player::military_map);
 	};
 	bool over = false;
 	if (sees_orders() && city->order.type == 2) {
@@ -373,7 +373,7 @@ void MilitaryAdvisor::draw_city_row(City* city, int32_t row, bool, uint32_t) {
 			give_owner_palette(owner(), icon, palette);
 			if (icon) icon->draw(surface, static_cast<uint32_t>(right - 0x20), static_cast<uint32_t>(y), nullptr);
 			text_clear();
-			text_add_number(city->order_turns(static_cast<CityOrder*>(order), true));
+			text_add_number(city->order_turns(civ3::game_state, static_cast<CityOrder*>(order), true));
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(self->labels()[12].ptr());
 			style_gold(surface);
@@ -402,7 +402,7 @@ void MilitaryAdvisor::draw_cities(int32_t p) {
 	for (int32_t id = 0; id <= cities->last; ++id) {
 		City* city = static_cast<City*>(cities->object(id));
 		if (!city || city->owner != p) continue;
-		if (p != civ3::screen_player() && !debug_bit(8) && !(player(civ3::screen_player())->contact[p] & Player::military_map)) continue;
+		if (p != civ3::screen_player() && !debug_bit(8) && !(player(civ3::game_state, civ3::screen_player())->contact[p] & Player::military_map)) continue;
 		if (row < first) {
 			++row;
 			continue;
@@ -414,7 +414,7 @@ void MilitaryAdvisor::draw_cities(int32_t p) {
 		draw_city_row(city, row - first, true, 0u);
 		++row;
 	}
-	const int32_t total = stopped ? player(p)->city_count : row;
+	const int32_t total = stopped ? player(civ3::game_state, p)->city_count : row;
 	self->city_row_count[p != civ3::screen_player()] = total;
 }
 

@@ -108,7 +108,7 @@ enum TreeFont : uint32_t { title_font, era_font, research_font, flagged_research
 // The global advisors' window's surface and two strings of its own: the
 // leader's name and the country's, set when it opens [guess].
 
-Player* shown(TechTree* self) { return civ3::player(self->player); }
+Player* shown(TechTree* self) { return civ3::player(civ3::game_state, self->player); }
 
 // The debug bit, which a network game ignores (and clears, where it asks
 // again).
@@ -144,7 +144,7 @@ bool differ_ignoring_case(char* a, char* b) {
 
 // A picture's path, if it isn't the one read last into the buffer at `last`.
 char* changed_path(const char* name, civ3::FixedString<0x104>& last) {
-	char* const path = the_scenario().resolve(name, true);
+	char* const path = the_scenario().resolve(civ3::game_state, name, true);
 	if (!differ_ignoring_case(path, last.ptr())) return nullptr;
 	copy_string(last.ptr(), path);
 	return path;
@@ -169,8 +169,8 @@ void label_next(TechTree* self) { label_button(self, &self->era_buttons[1], 1); 
 
 // A player's leader's title, by government and gender.
 void leader_title_param(uint32_t index, Player* p) {
-	const uint32_t gender = static_cast<uint32_t>(p->leader_gender());
-	char* const title = civ3::biq::government::leader_title(&leader_titles(), p->government, static_cast<int32_t>(gender));
+	const uint32_t gender = static_cast<uint32_t>(p->leader_gender(civ3::game_state));
+	char* const title = civ3::biq::government::leader_title(civ3::game_state, &leader_titles(), p->government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(index, title, -1, -1);
 }
 
@@ -295,15 +295,15 @@ void TechTree::build() {
 	if (tree->icons) {
 		// Each tech's icon, from the file its PediaIcons entry names.
 		for (int32_t k = 0; k < techs(); ++k) {
-			char* const list = the_scenario().resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
+			char* const list = the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 			char* const entry = the_scenario().techs[k].civilopedia.ptr();
 			if (!civ3::engine::text_open(list, entry)) {
 				char* const line = civ3::engine::text_read_line();
-				char* const path = the_scenario().resolve(line, true);
+				char* const path = the_scenario().resolve(civ3::game_state, line, true);
 				surface->Surface::read_pcx(path, nullptr, 0, 0x100, 2);
 				tree->icons[k].from_surface(surface, 0, 0, 0x20, 0x20, 1, 1);
 			} else {
-				char* const file = the_scenario().resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
+				char* const file = the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 				civ3::engine::text_param_string(0, file, -1, -1);
 				civ3::engine::text_param_string(1, the_scenario().techs[k].civilopedia.ptr(), -1, -1);
 				civ3::ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
@@ -364,9 +364,9 @@ bool TechTree::can_close() {
 	bool ask = false;
 	if (!civ3::net::is_multiplayer()) {
 		if (thief() != -1) {
-			ask = !tree->stole && !all_known(civ3::player(thief()));
+			ask = !tree->stole && !all_known(civ3::player(civ3::game_state, thief()));
 		} else if (ring()->count == 0 && !all_known(ui::shown(tree))) {
-			ask = static_cast<uint32_t>(ui::shown(tree)->research_income()) != 0;
+			ask = static_cast<uint32_t>(ui::shown(tree)->research_income(civ3::game_state)) != 0;
 		}
 	}
 	if (ask) {
@@ -379,7 +379,7 @@ bool TechTree::can_close() {
 			civ3::engine::text_param_string(1, era, -1, -1);
 			key = ::source_literals::str_tech_must_select_for_research.ptr();
 		} else {
-			leader_title_param(0, civ3::player(thief()));
+			leader_title_param(0, civ3::player(civ3::game_state, thief()));
 			civ3::engine::text_param_string(1, tree->target_city->name.ptr(), -1, -1);
 			key = ::source_literals::str_tech_must_select_for_stealing.ptr();
 		}
@@ -396,7 +396,7 @@ bool TechTree::can_close() {
 	// Goals it has come to know are dropped.
 	for (int32_t k = 0; k < ring()->count; ++k) {
 		const int32_t tech = ring()->items[(ring()->start + k) % 256];
-		if (ui::shown(tree)->has_tech(tech)) {
+		if (ui::shown(tree)->has_tech(civ3::game_state, tech)) {
 			ring_remove_at(ring(), k);
 			--k;
 		}
@@ -428,7 +428,7 @@ bool TechTree::show() {
 	step_labels(tree);
 	tree->sync_rows();
 	if (static_cast<int32_t>(self->kind()) != 6) {
-		civ3::game::play_sound_effect(0x15);
+		civ3::game::play_sound_effect(civ3::game_state, 0x15);
 		tree->said_at = platform::timer::milliseconds();
 		tree->fading = 0;
 		the_advisor_words().advice(static_cast<int32_t>(self->kind()));
@@ -495,7 +495,7 @@ void TechTree::paint() {
 			append(text.ptr(), "Players:");
 			int32_t listed = 0;
 			for (; p < 32; ++p) {
-				Player* other = civ3::player(p);
+				Player* other = civ3::player(civ3::game_state, p);
 				if (!(the_game().player_bits & (1u << (other->id & 31)))) continue;
 				if (++listed > 8) break;
 				biq::Civilization* civ = &the_scenario().civilizations[other->race];
@@ -549,8 +549,8 @@ int32_t TechTree::on_key(int32_t character, int32_t key) {
 		me->set_research(-1);
 		for (int32_t k = 0; k < the_scenario().tech_count; ++k) {
 			if (tree->rows[k].off_chart) continue;
-			if (me->has_tech(k)) continue;
-			me->unlock_technology(k, 0, 1, 1);
+			if (me->has_tech(civ3::game_state, k)) continue;
+			me->unlock_technology(civ3::game_state, k, 0, 1, 1);
 		}
 		return refresh();
 	}
@@ -582,14 +582,14 @@ void TechTree::click(int32_t x, int32_t y) {
 	const auto hit = tree->hit(x, y);
 	if (hit == -1) return;
 	civ3::engine::tooltip_hide();
-	civ3::game::play_sound_effect(0x1e);
+	civ3::game::play_sound_effect(civ3::game_state, 0x1e);
 	const uint32_t tech = static_cast<uint32_t>(hit);
 	const auto thief_at = [&] { return static_cast<uint32_t>(tree->thief); };
-	const auto has = [&] { return static_cast<uint8_t>(ui::shown(tree)->has_tech(static_cast<int32_t>(tech))) != 0; };
+	const auto has = [&] { return static_cast<uint8_t>(ui::shown(tree)->has_tech(civ3::game_state, static_cast<int32_t>(tech))) != 0; };
 	const auto flags = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) ? 0x4000u : 0u; };
 	const auto title = [&](Player* p) {
-		const uint32_t gender = static_cast<uint32_t>(p->leader_gender());
-		char* const name = civ3::biq::government::leader_title(&leader_titles(), p->government, static_cast<int32_t>(gender));
+		const uint32_t gender = static_cast<uint32_t>(p->leader_gender(civ3::game_state));
+		char* const name = civ3::biq::government::leader_title(civ3::game_state, &leader_titles(), p->government, static_cast<int32_t>(gender));
 		civ3::engine::text_param_string(0, name, -1, -1);
 	};
 	const auto refuse = [&](const char* key, bool directly) {
@@ -613,9 +613,9 @@ void TechTree::click(int32_t x, int32_t y) {
 		civ3::ui::window_refresh(&the_advisors());
 		return;
 	}
-	const auto can = [&] { return static_cast<uint32_t>(civ3::player(thief_at())->can_research(static_cast<int32_t>(tech))) != 0; };
+	const auto can = [&] { return static_cast<uint32_t>(civ3::player(civ3::game_state, thief_at())->can_research(civ3::game_state, static_cast<int32_t>(tech))) != 0; };
 	if (!(can() && has())) {
-		Player* thief = civ3::player(thief_at());
+		Player* thief = civ3::player(civ3::game_state, thief_at());
 		const bool known = has();
 		title(thief);
 		if (known) {
@@ -623,8 +623,8 @@ void TechTree::click(int32_t x, int32_t y) {
 			return;
 		}
 		Player* victim = ui::shown(tree);
-		engine::text_param_string(1u, static_cast<const char*>(victim->leader_title()), -1, -1);
-		engine::text_param_string(2u, static_cast<const char*>(victim->leader_name()), -1, -1);
+		engine::text_param_string(1u, static_cast<const char*>(victim->leader_title(civ3::game_state)), -1, -1);
+		engine::text_param_string(2u, static_cast<const char*>(victim->leader_name(civ3::game_state)), -1, -1);
 		refuse(::source_literals::str_tech_has_not_learned.ptr(), false);
 		return;
 	}
@@ -632,7 +632,7 @@ void TechTree::click(int32_t x, int32_t y) {
 	GamePopup* ask = ask_storage.get();
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(static_cast<int32_t>(tech), 6));
 	civ3::engine::text_param_link(0, the_scenario().techs[tech].name.ptr(), static_cast<int32_t>(link));
-	title(civ3::player(thief_at()));
+	title(civ3::player(civ3::game_state, thief_at()));
 	static_cast<Popup*>(ask)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_tech_theft_confirmation.ptr(), -1, 0, 0x40, 0);
 	popup_icon(static_cast<Popup*>(ask), tech_icon(tree, hit));
 	if (static_cast<civ3::Popup*>(ask)->show(0, 0) >= 0) {
@@ -643,12 +643,12 @@ void TechTree::click(int32_t x, int32_t y) {
 			the_advisors().end_modal();
 			civ3::ui::window_close(&the_advisors());
 		}
-		Player* thief = civ3::player(index);
+		Player* thief = civ3::player(civ3::game_state, index);
 		if (static_cast<uint32_t>(thief->research) == tech) {
 			// The TECH_ACQUIRED popup (0x005625d0) names the civilization
 			// from which it stole the advance it was researching.
 			thief->tech_acquired_pending = 1;
-			char* const noun = ui::shown(tree)->civ_noun();
+			char* const noun = ui::shown(tree)->civ_noun(civ3::game_state);
 			thief->copy_tech_source(false, noun);
 			thief->tech_acquired_second_source[0] = 0;
 			thief->acquired_tech = static_cast<int32_t>(tech);
@@ -656,7 +656,7 @@ void TechTree::click(int32_t x, int32_t y) {
 		if (civ3::net::is_multiplayer())
 			the_mp_object().MpObject::unlock_technology(index, tech, 0, 1, 1);
 		else
-			thief->unlock_technology(static_cast<int32_t>(tech), 0, 1, 1);
+			thief->unlock_technology(civ3::game_state, static_cast<int32_t>(tech), 0, 1, 1);
 	}
 }
 
@@ -668,8 +668,8 @@ void TechTree::right_click(int32_t x, int32_t y) {
 	const uint32_t tech = static_cast<uint32_t>(hit);
 	if (platform::input::is_key_down(platform::input::Key::shift) && debugging()) {
 		Player* me = ui::shown(tree);
-		if (me->has_tech(static_cast<int32_t>(tech))) return;
-		me->unlock_technology(static_cast<int32_t>(tech), 0, 1, 1);
+		if (me->has_tech(civ3::game_state, static_cast<int32_t>(tech))) return;
+		me->unlock_technology(civ3::game_state, static_cast<int32_t>(tech), 0, 1, 1);
 		civ3::ui::window_refresh(&the_advisors());
 		return;
 	}
@@ -696,12 +696,12 @@ void TechTree::describe(int32_t tech) {
 	}
 	biq::Tech* record = &the_scenario().techs[index];
 	append_guest(tip, record->name.ptr());
-	if (static_cast<uint32_t>(tree->thief) == ~0u && static_cast<uint32_t>(ui::shown(tree)->can_research(static_cast<int32_t>(index)))) {
+	if (static_cast<uint32_t>(tree->thief) == ~0u && static_cast<uint32_t>(ui::shown(tree)->can_research(civ3::game_state, static_cast<int32_t>(index)))) {
 		TechRow* now = &tree->rows[static_cast<int32_t>(index)];
 		if (!now->goal || now->order == 1) {
 			append(tip, " ");
 			append(tip, "(");
-			ui::shown(tree)->research_turns_text(tip, static_cast<int32_t>(index), true);
+			ui::shown(tree)->research_turns_text(civ3::game_state, tip, static_cast<int32_t>(index), true);
 			append(tip, ")");
 		}
 	}
@@ -736,7 +736,7 @@ void TechTree::move(int32_t x, int32_t y) {
 		civ3::engine::tooltip_hide();
 		if (const int32_t old = tree->hovered; old != -1) mark(old, 0);
 		if (hit != -1) {
-			if (static_cast<uint32_t>(ui::shown(tree)->can_research(hit)) || debugging()) {
+			if (static_cast<uint32_t>(ui::shown(tree)->can_research(civ3::game_state, hit)) || debugging()) {
 				civ3::temp_str()[0] = 0;
 				append(civ3::temp_str(), "SCIENCEADVICETECH");
 				char digits[12];
@@ -748,7 +748,7 @@ void TechTree::move(int32_t x, int32_t y) {
 				civ3::ui::window_refresh(self);
 			}
 			tree->describe(hit);
-			civ3::game::play_sound_effect(0xf);
+			civ3::game::play_sound_effect(civ3::game_state, 0xf);
 			if (engine::feedback_on()) engine::feedback_play(::civ3::source_literals::str_mouseoverleftright.ptr());
 			mark(hit, 1);
 		}
@@ -772,7 +772,7 @@ void TechTree::button(int32_t id) {
 		return;
 	}
 	if (id != 0 && id != 1) return;
-	civ3::game::play_sound_effect(0xc);
+	civ3::game::play_sound_effect(civ3::game_state, 0xc);
 	const uint32_t era = tree->era;
 	if (era != (id == 0 ? 0 : static_cast<uint32_t>(the_scenario().era_count))) {
 		tree->era = id == 0 ? era - 1 : era + 1;
@@ -818,8 +818,8 @@ void TechTree::reset_tree() {
 void tech_row_queue(TechRow* row, uint32_t* order, Ring* ring) {
 	if (row->goal) return;
 	const uint32_t tech = row->tech;
-	Player* p = civ3::player(row->player);
-	if (p->has_tech(static_cast<int32_t>(tech))) return;
+	Player* p = civ3::player(civ3::game_state, row->player);
+	if (p->has_tech(civ3::game_state, static_cast<int32_t>(tech))) return;
 	row->goal = 1;
 	for (uint32_t k = 0; k < 4; ++k) {
 		const int32_t need = the_scenario().techs[tech].prerequisites[k];
@@ -839,7 +839,7 @@ void mp_send_goals(MpObject* self, int32_t p) {
 	// only where the session has others to tell.
 	net::GoalsMessage message_storage{};
 	net::GoalsMessage* message = &message_storage;
-	Ring* ring = &civ3::player(p)->research_goals;
+	Ring* ring = &civ3::player(civ3::game_state, p)->research_goals;
 	message->head.MessageHead::make(net::GoalsMessage::kind, uint32_t{sizeof(net::GoalsMessage)}, 0u, int32_t{net::to_all});
 	message->player = p;
 	message->ring_type = civ3::globals::ring_vtable;
@@ -914,9 +914,9 @@ void TechTree::sync_rows() {
 		static_cast<TechRow*>(row)->tech = static_cast<uint32_t>(t);
 		static_cast<TechRow*>(row)->player = tree->player;
 		static_cast<TechRow*>(row)->rows = rows;
-		Player* shown = civ3::player(tree->player);
+		Player* shown = civ3::player(civ3::game_state, tree->player);
 		if (techs[t].era == static_cast<int32_t>(tree->era) &&
-		    shown->tech_reachable(t))
+		    shown->tech_reachable(civ3::game_state, t))
 			tree->rows[t].off_chart = 0;
 	}
 	// The goals, by their order in the player's ring.
@@ -948,10 +948,10 @@ void TechTree::count_rows() {
 		// record before the players array there; show() counts again for its
 		// player before describe and draw_icons read the counts.
 		if (tree->player != ~0u) {
-			Player* shown = civ3::player(tree->player);
+			Player* shown = civ3::player(civ3::game_state, tree->player);
 			for (int32_t u = 0; u < civ3::the_scenario().unit_type_count; ++u) {
 				if (types[u].base_type != -1) continue;
-				if (shown->may_build_unit_type(u, 0) && types[u].required_tech == t) ++n;
+				if (shown->may_build_unit_type(civ3::game_state, u, 0) && types[u].required_tech == t) ++n;
 			}
 		}
 		const int32_t built = civ3::the_scenario().building_count;
@@ -1029,7 +1029,7 @@ void TechTree::draw_icons(int32_t tech, UiRect* place) {
 	for (int32_t u = 0; u < civ3::the_scenario().unit_type_count; ++u) {
 		if (!room()) break;
 		if (types[u].base_type != -1) continue;
-		if (!static_cast<uint8_t>(ui::shown(tree)->may_build_unit_type(u, 0))) continue;
+		if (!static_cast<uint8_t>(ui::shown(tree)->may_build_unit_type(civ3::game_state, u, 0))) continue;
 		if (types[u].required_tech != tech) continue;
 		const auto picture = [&] {
 			const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(u, 9));
@@ -1042,7 +1042,7 @@ void TechTree::draw_icons(int32_t tech, UiRect* place) {
 		}
 		void* const block = civ3::crt::operator_new(Sprite::size);
 		Sprite* sprite = block ? new (block) Sprite : nullptr;
-		char* const path = the_scenario().resolve(picture(), true);
+		char* const path = the_scenario().resolve(civ3::game_state, picture(), true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 		engine::WindowSurface* jgl = static_cast<civ3::engine::WindowSurface*>(surface->jgl_surface);
 		const uint32_t height = jgl ? jgl->get_height() : 0;
@@ -1099,9 +1099,9 @@ void TechTree::draw_box(int32_t tech) {
 	place->right = left + tree->boxes[static_cast<int32_t>(box)].width;
 	place->bottom = top + tree->boxes[static_cast<int32_t>(box)].height;
 	Surface* surface = tree->form();
-	Player* shown = civ3::player(tree->player);
-	const auto has = [&](Player* p) { return static_cast<uint8_t>(p->has_tech(tech)) != 0; };
-	const auto researchable = [&](Player* p) { return static_cast<uint32_t>(p->can_research(tech)) != 0; };
+	Player* shown = civ3::player(civ3::game_state, tree->player);
+	const auto has = [&](Player* p) { return static_cast<uint8_t>(p->has_tech(civ3::game_state, tech)) != 0; };
+	const auto researchable = [&](Player* p) { return static_cast<uint32_t>(p->can_research(civ3::game_state, tech)) != 0; };
 	// Its box by what the player knows of it: known, a goal, researchable or
 	// out of reach, in the colour its text takes; a thief's chart shows
 	// what the thief may research that the player knows as known.
@@ -1111,7 +1111,7 @@ void TechTree::draw_box(int32_t tech) {
 	if (thief == -1)
 		kind = has(shown) ? known : row->goal ? goal : researchable(shown) ? open : closed;
 	else
-		kind = researchable(civ3::player(thief)) && has(shown) ? known : closed;
+		kind = researchable(civ3::player(civ3::game_state, thief)) && has(shown) ? known : closed;
 	switch (kind) {
 	case known: sprite = 0, colour = 3; break;
 	case goal: sprite = 4, colour = 4; break;
@@ -1149,7 +1149,7 @@ void TechTree::draw_box(int32_t tech) {
 	if (debugging()) {
 		append(civ3::temp_str(), " ");
 		for (int32_t q = 1; q < 32; ++q) {
-			Player* other = civ3::player(q);
+			Player* other = civ3::player(civ3::game_state, q);
 			if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(other->id) & 31))) || !has(other)) continue;
 			number(q);
 			append(civ3::temp_str(), ",");
@@ -1158,7 +1158,7 @@ void TechTree::draw_box(int32_t tech) {
 	if (thief == -1 && researchable(shown) && (!row->goal || row->order == 1)) {
 		append(civ3::temp_str(), " ");
 		append(civ3::temp_str(), "(");
-		shown->research_turns_text(temp, tech, true);
+		shown->research_turns_text(civ3::game_state, temp, tech, true);
 		append(civ3::temp_str(), ")");
 	}
 	if (row->hovered)

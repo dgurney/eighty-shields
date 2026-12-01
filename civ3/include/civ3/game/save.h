@@ -14,6 +14,8 @@
 #include "civ3/classes.h"
 
 namespace civ3 {
+
+struct GameState;
 namespace dcl { struct Param; }
 
 // The header as the game writes it, from format 0x11.7 on: earlier formats
@@ -100,29 +102,29 @@ uint32_t dcl_write_file(const uint8_t* buffer, const uint32_t* size, dcl::Param*
 
 // The bytes a saved game of the game's state takes at most: the header's,
 // each object's records' (DataIO's record_size, vtable slot 4) and 0x100.
-uint32_t save_size();
+uint32_t save_size(GameState&);
 // save_game(path, compress, guid): the game written to `path` (with ".SAV"
 // added where it has no '.'), its play time brought up to now, with `guid`,
 // or a new one, and compressed with `compress`. The bytes written, or 0.
-uint32_t save_game(const char* path, bool compress, const uint8_t* guid);
+uint32_t save_game(GameState&, const char* path, bool compress, const uint8_t* guid);
 // load_game's results.
 enum Load : int32_t { loaded = 0, cannot_open = 1, bad_magic = 2, refused = 3, bad_records = 4 };
 // load_game(path): the saved game at `path` read, compressed or not: a Load.
-int32_t load_game(const char* path);
+int32_t load_game(GameState&, const char* path);
 // Whether the saved game at `path` is of a format with a GUID and has this
 // one: it reads the header with fread.
 bool save_present_with_guid(const char* path, const uint8_t* guid);
 // The Save dialog's game, during the player's turn or a play-by-email game,
 // written compressed, its path without the extension kept as "Latest Save";
 // a message where it cannot be.
-void save_game_dialog();
+void save_game_dialog(GameState&);
 
 // The Save dialog's file (civ3/game/save_dialogs.cpp): the game's file window,
 // where the main screen shows in a game and conquests.ini has no
 // WindowsFileBox, or else the Windows file box, starting at saves\<leader> of
 // the <civilization>, <date>.SAV. 0 with the file's path in `out`, or 1 where
 // the player cancels. The second argument, the buffer's size, nothing reads.
-int32_t save_file_dialog(char* out, uint32_t);
+int32_t save_file_dialog(GameState&, char* out, uint32_t);
 // The Load command (load_game_dialog): a saved game chosen in the file window
 // or the Windows file box (from "Latest Save", which a file chosen that is no
 // autosave becomes), or in a network game other than the host's, or the
@@ -131,7 +133,7 @@ int32_t save_file_dialog(char* out, uint32_t);
 // the saved game's files are searched for elsewhere than before is
 // start_pending (none in a network game). A Load, or 1 where the player
 // cancels.
-int32_t load_game_dialog(char* path);
+int32_t load_game_dialog(GameState&, char* path);
 // A string copied, the original load_game's of the magic (0x005cdc50): the
 // bytes the file gives it, its own, its NUL and the end-of-text mark after
 // it. The hand-written load_game compares the magic in place.
@@ -141,19 +143,19 @@ int32_t save_read_magic(char* to, const char* from);
 // civ3/game/save_body.cpp lists; the bytes they take, or 0 where one failed
 // (what was read before it stays). A load makes the units, cities and the
 // other objects of the lists by id anew and sets the game up around them.
-uint32_t serialize_game_data(uint8_t* at, bool write);
+uint32_t serialize_game_data(GameState&, uint8_t* at, bool write);
 // After a load's records (0x005d2150, a method of the map that reads none of
 // it): each player's automatic improvements and trade connections computed
 // again, the barbarians' (player 0) not, then the network's resources.
-void rebuild_trade_network();
+void rebuild_trade_network(GameState&);
 // With the game's autosave preference: the game written uncompressed to
 // saves\auto\Conquests <label> <date>.SAV, the date the current turn's, and
 // before it the autosave of the turn `Max Autosaves` (5) turns earlier
 // removed, by its name, where that turn is after the first.
-void autosave();
+void autosave(GameState&);
 // With the game's autosave preference: every file in saves\auto\ removed
 // (a new game's start).
-void remove_autosaves();
+void remove_autosaves(GameState&);
 
 } // namespace save
 

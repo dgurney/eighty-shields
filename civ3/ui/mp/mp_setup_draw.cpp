@@ -311,7 +311,7 @@ void add_civilization(Draw& d, int32_t civ) {
 			if (l->civ == civ && l->human == 0) d.append(d.label(0xd80));
 		}
 	}
-	d.append(const_cast<char*>(civ3::scenario::civilization(civ)->get_name()));
+	d.append(const_cast<char*>(civ3::scenario::civilization(civ3::game_state, civ)->get_name()));
 }
 
 // Blinking waiting indicator (3s period).
@@ -376,7 +376,7 @@ void civ3::MpSession::draw_host_settings() {
 	if (self->from_save) {
 		for (int32_t k = 0; k < 8; ++k) {
 			mp_player::Record* r = mp_player::record(k + 1);
-			Player* row = player(k + 1);
+			Player* row = player(civ3::game_state, k + 1);
 			const int32_t y = 0x7e + 0x23 * k;
 			if (!ui::offline()) {
 				if (r->kind == mp_player::remote) close(&players[k]);
@@ -390,7 +390,7 @@ void civ3::MpSession::draw_host_settings() {
 						d.style(ui::mark);
 						d.append(waiting(d));
 					} else {
-						d.append(row->leader_name());
+						d.append(row->leader_name(civ3::game_state));
 					}
 					d.in(0x17e, y, 0x125, 0xc);
 					d.style(ui::black);
@@ -399,7 +399,7 @@ void civ3::MpSession::draw_host_settings() {
 			close(&civs[k]);
 			const auto civ_text = [&] {
 				d.clear();
-				const int32_t race = player(r->player)->race;
+				const int32_t race = player(civ3::game_state, r->player)->race;
 				if (race > 0) add_civilization(d, race);
 				d.in(0x2ae, y, 0xd2, 0xc);
 			};
@@ -408,9 +408,9 @@ void civ3::MpSession::draw_host_settings() {
 				if (!ui::offline()) {
 					d.clear();
 					// Reassign out-of-game player to first active player (original writes owes_record[p]).
-					if (!ui::in_game(player(r->player))) {
+					if (!ui::in_game(player(civ3::game_state, r->player))) {
 						for (int32_t p = 1; p < 32; ++p) {
-							if (!civ3::players::in_game(player(p))) continue;
+							if (!civ3::players::in_game(civ3::game_state, player(civ3::game_state, p))) continue;
 							r->player = p;
 							self->owes_record[p] = 1;
 							break;
@@ -420,14 +420,14 @@ void civ3::MpSession::draw_host_settings() {
 						d.style(ui::mark);
 						d.append(waiting(d));
 					} else {
-						d.append(player(r->player)->leader_name());
+						d.append(player(civ3::game_state, r->player)->leader_name(civ3::game_state));
 						d.fit(0xfb);
 					}
 					d.in(0x17e, y, 0x125, 0xc);
 					d.style(ui::black);
 				}
 				civ_text();
-			} else if (ui::offline() && ui::in_game(player(r->player))) {
+			} else if (ui::offline() && ui::in_game(player(civ3::game_state, r->player))) {
 				civ_text();
 			}
 		}
@@ -560,7 +560,7 @@ void civ3::MpSession::draw_settings() {
 	if (ui::offline()) {
 		for (int32_t k = 0; k < 8; ++k) {
 			mp_player::Record* r = mp_player::record(k + 1);
-			Player* row = player(k + 1);
+			Player* row = player(civ3::game_state, k + 1);
 			const int32_t y = 0x7e + 0x23 * k;
 			close(&players[k]);
 			close(&civs[k]);
@@ -568,7 +568,7 @@ void civ3::MpSession::draw_settings() {
 			const bool loaded = self->from_save;
 			if (loaded && ui::in_game(row)) {
 				if (!self->ready[k + 1] && r->kind == mp_player::remote && k != 0) {
-					d.append(row->leader_name());
+					d.append(row->leader_name(civ3::game_state));
 				} else {
 					d.style(ui::mark);
 					d.append(waiting(d));
@@ -609,9 +609,9 @@ void civ3::MpSession::draw_settings() {
 			const int32_t kind = r->kind;
 			if (kind != mp_player::remote && kind != mp_player::ai) continue;
 			d.clear();
-			if (!ui::in_game(player(r->player))) {
+			if (!ui::in_game(player(civ3::game_state, r->player))) {
 				for (int32_t p = 1; p < 32; ++p) {
-					if (!civ3::players::in_game(player(p))) continue;
+					if (!civ3::players::in_game(civ3::game_state, player(civ3::game_state, p))) continue;
 					r->player = p;
 					self->owes_record[p] = 1;
 					break;
@@ -621,12 +621,12 @@ void civ3::MpSession::draw_settings() {
 				d.style(ui::mark);
 				d.append(waiting(d));
 			} else {
-				d.append(player(r->player)->leader_name());
+				d.append(player(civ3::game_state, r->player)->leader_name(civ3::game_state));
 			}
 			d.in(0x17e, y, 0x125, 0xc);
 			d.style(ui::black);
 			d.clear();
-			const int32_t race = player(r->player)->race;
+			const int32_t race = player(civ3::game_state, r->player)->race;
 			if (race > 0) add_civilization(d, race);
 			d.in(0x2ae, y, 0xd2, 0xc);
 		}

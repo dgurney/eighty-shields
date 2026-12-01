@@ -366,10 +366,10 @@ uint32_t civ3::biq::Civilization::has_trait(int32_t a0) {
 // (both divisions toward 0), then by the game's aggression setting: -2 for
 // 0, one less for 1, one more for 3, 2 for 4, as it is otherwise; clamped
 // to -2 to 2.
-int32_t civ3::biq::Civilization::effective_aggression() {
+int32_t civ3::biq::Civilization::effective_aggression(civ3::GameState& rules_state) {
 	civ3::biq::Civilization* r = this;
-	civ3::Game* game = &civ3::the_game();
-	const int32_t difficulties = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().difficulty_count));
+	civ3::Game* game = &rules_state.game;
+	const int32_t difficulties = static_cast<int32_t>(static_cast<uint32_t>(rules_state.scenario.difficulty_count));
 	int32_t v = r->aggression + game->difficulty / 2 - difficulties / 6;
 	switch (game->aggression) {
 	case 0: return static_cast<uint32_t>(-2);

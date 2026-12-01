@@ -35,8 +35,8 @@ namespace {
 using civ3::Player;
 using civ3::biq::Civilization;
 
-Civilization* race_of(Player* p) {
-	return &civ3::the_scenario().civilizations[p->race];
+Civilization* race_of(civ3::GameState& rules_state, Player* p) {
+	return &rules_state.scenario.civilizations[p->race];
 }
 
 // The grammar's gender for the text that follows, in the singular.
@@ -61,72 +61,72 @@ uint32_t scheme_pixel(int32_t scheme, uint32_t entry) {
 
 } // namespace
 
-char* civ3::Player::civ_adjective() {
+char* civ3::Player::civ_adjective(civ3::GameState& rules_state) {
 	Player* p = this;
 	if (set(p->custom_adjective)) return p->custom_adjective.ptr();
-	return const_cast<char*>(race_of(p)->get_adjective());
+	return const_cast<char*>(race_of(rules_state, p)->get_adjective());
 }
 
-char* civ3::Player::civ_noun() {
+char* civ3::Player::civ_noun(civ3::GameState& rules_state) {
 	Player* p = this;
 	if (set(p->custom_noun)) return p->custom_noun.ptr();
-	return const_cast<char*>(race_of(p)->get_noun());
+	return const_cast<char*>(race_of(rules_state, p)->get_noun());
 }
 
-char* civ3::Player::civ_formal_name() {
+char* civ3::Player::civ_formal_name(civ3::GameState& rules_state) {
 	Player* p = this;
 	if (set(p->custom_formal_name)) return p->custom_formal_name.ptr();
-	return const_cast<char*>(race_of(p)->get_name());
+	return const_cast<char*>(race_of(rules_state, p)->get_name());
 }
 
-char* civ3::Player::leader_name_text() {
+char* civ3::Player::leader_name_text(civ3::GameState& rules_state) {
 	Player* p = this;
-	if (!set(p->custom_leader_name)) return const_cast<char*>(race_of(p)->get_leader_name_text());
+	if (!set(p->custom_leader_name)) return const_cast<char*>(race_of(rules_state, p)->get_leader_name_text());
 	set_gender(p->custom_gender);
 	return p->custom_leader_name.ptr();
 }
 
-char* civ3::Player::leader_name() {
+char* civ3::Player::leader_name(civ3::GameState& rules_state) {
 	Player* p = this;
-	return p->leader_name_text();
+	return p->leader_name_text(rules_state);
 }
 
 // A custom title takes the gender of the custom leader, or of the
 // civilization's where only the title is set.
-char* civ3::Player::leader_title_text() {
+char* civ3::Player::leader_title_text(civ3::GameState& rules_state) {
 	Player* p = this;
-	if (!set(p->custom_leader_title)) return const_cast<char*>(race_of(p)->get_leader_title_text());
-	set_gender(set(p->custom_leader_name) ? p->custom_gender : race_of(p)->leader_gender);
+	if (!set(p->custom_leader_title)) return const_cast<char*>(race_of(rules_state, p)->get_leader_title_text());
+	set_gender(set(p->custom_leader_name) ? p->custom_gender : race_of(rules_state, p)->leader_gender);
 	return p->custom_leader_title.ptr();
 }
 
-char* civ3::Player::leader_title() {
+char* civ3::Player::leader_title(civ3::GameState& rules_state) {
 	Player* p = this;
-	return p->leader_title_text();
+	return p->leader_title_text(rules_state);
 }
 
-int32_t civ3::Player::leader_gender() {
+int32_t civ3::Player::leader_gender(civ3::GameState& rules_state) {
 	Player* p = this;
 	if (set(p->custom_leader_name)) return p->custom_gender;
-	return race_of(p)->leader_gender;
+	return race_of(rules_state, p)->leader_gender;
 }
 
 // "he" or "she" (the labels 0xe9 and 0xea), at most `size` bytes with its
 // NUL, into `out`, with the default parameter's text replaced.
-void civ3::Player::leader_pronoun(char* out, int32_t size) {
+void civ3::Player::leader_pronoun(civ3::GameState& rules_state, char* out, int32_t size) {
 	Player* p = this;
-	const uint32_t key = p->leader_gender() == 1 ? 0xea : 0xe9;
-	const char* const label = civ3::text_labels()[static_cast<int32_t>(key)];
+	const uint32_t key = p->leader_gender(rules_state) == 1 ? 0xea : 0xe9;
+	const char* const label = rules_state.text_labels[static_cast<int32_t>(key)];
 	char* const text = civ3::the_text_buffer().check_ptr(label);
 	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
 	civ3::engine::text_change_case(out, 0);
 }
 
 // "his" or "her" (the labels 0xe7 and 0xe8), as leader_pronoun.
-void civ3::Player::leader_possessive(char* out, int32_t size) {
+void civ3::Player::leader_possessive(civ3::GameState& rules_state, char* out, int32_t size) {
 	Player* p = this;
-	const uint32_t key = p->leader_gender() == 1 ? 0xe8 : 0xe7;
-	const char* const label = civ3::text_labels()[static_cast<int32_t>(key)];
+	const uint32_t key = p->leader_gender(rules_state) == 1 ? 0xe8 : 0xe7;
+	const char* const label = rules_state.text_labels[static_cast<int32_t>(key)];
 	char* const text = civ3::the_text_buffer().check_ptr(label);
 	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
 	civ3::engine::text_change_case(out, 0);
@@ -134,24 +134,24 @@ void civ3::Player::leader_possessive(char* out, int32_t size) {
 
 // Its colours: the civilization's (the scheme's entry 0x42), the dark one
 // (0x43), the bright one (0x44) and the text's (0x45).
-uint32_t civ3::Player::civ_color() {
+uint32_t civ3::Player::civ_color(civ3::GameState& rules_state) {
 	Player* p = this;
-	return race_of(p)->civ_color(p->colour);
+	return race_of(rules_state, p)->civ_color(p->colour);
 }
 
-uint32_t civ3::Player::dark_color() {
+uint32_t civ3::Player::dark_color(civ3::GameState& rules_state) {
 	Player* p = this;
-	return race_of(p)->dark_color(p->colour);
+	return race_of(rules_state, p)->dark_color(p->colour);
 }
 
-uint32_t civ3::Player::color() {
+uint32_t civ3::Player::color(civ3::GameState& rules_state) {
 	Player* p = this;
-	return race_of(p)->color(p->colour);
+	return race_of(rules_state, p)->color(p->colour);
 }
 
-uint32_t civ3::Player::text_color() {
+uint32_t civ3::Player::text_color(civ3::GameState& rules_state) {
 	Player* p = this;
-	return race_of(p)->text_color(p->colour);
+	return race_of(rules_state, p)->text_color(p->colour);
 }
 
 // The hotseat setup copies its records' texts (0x104 bytes each) with strcpy
@@ -208,18 +208,18 @@ uint32_t civ3::biq::Civilization::text_color(int32_t scheme) {
 
 // The player that plays the civilization, of those up to the game's last, or
 // -1; the original runs over all 32 and compares those alone.
-int32_t civ3::biq::Civilization::player() {
+int32_t civ3::biq::Civilization::player(civ3::GameState& rules_state) {
 	biq::Civilization* r = this;
-	const int32_t last = the_game().last_player;
+	const int32_t last = rules_state.game.last_player;
 	for (int32_t i = 0; i < static_cast<int32_t>(Player::count); ++i)
-		if (i <= last && civ3::player(i)->race == r->id) return i;
+		if (i <= last && civ3::player(rules_state, i)->race == r->id) return i;
 	return -1;
 }
 
 // Its bit of the game's races in play: not 0 when a player plays it.
-uint32_t civ3::biq::Civilization::in_play() {
+uint32_t civ3::biq::Civilization::in_play(civ3::GameState& rules_state) {
 	biq::Civilization* r = this;
-	return (1u << (static_cast<uint32_t>(r->id) & 31)) & the_game().races;
+	return (1u << (static_cast<uint32_t>(r->id) & 31)) & rules_state.game.races;
 }
 
 namespace civ3::biq::government {
@@ -227,8 +227,8 @@ namespace civ3::biq::government {
 // A ruler's title of the government, for a leader of `gender` (0 or 1): one
 // of its pairs drawn at random where it has more than none, the masculine
 // one where the pair has no feminine. The object in ecx is unread.
-char* leader_title(const void*, int32_t gov, int32_t gender) {
-	Government* g = &civ3::the_scenario().governments[gov];
+char* leader_title(civ3::GameState& rules_state, const void*, int32_t gov, int32_t gender) {
+	Government* g = &rules_state.scenario.governments[gov];
 	const uint32_t pairs = static_cast<uint32_t>(g->ruler_title_pairs) & 0xffff;
 	const uint32_t pair = pairs == 0 ? 0 : (static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(pairs)) & 0xffff);
 	civ3::FixedString<32>& title = g->ruler_titles[pair][gender];

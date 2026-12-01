@@ -59,12 +59,12 @@ void start_saved() {
 		const int32_t kind = mp_player::record(k)->kind;
 		if (kind == mp_player::person || kind == mp_player::remote) game->human_players |= 1u << k;
 		if ((kind == mp_player::open || kind == mp_player::closed) &&
-		    (game->player_bits & (1u << (static_cast<uint32_t>(player(k)->id) & 31))))
-			player(k)->check_elimination(-1, 0, false);
+		    (game->player_bits & (1u << (static_cast<uint32_t>(player(civ3::game_state, k)->id) & 31))))
+			player(civ3::game_state, k)->check_elimination(civ3::game_state, -1, 0, false);
 	}
 	for (uint32_t p = mp_player::records; p < 32; ++p)
-		if (game->player_bits & (1u << (static_cast<uint32_t>(player(p)->id) & 31)))
-			player(p)->check_elimination(-1, 0, true);
+		if (game->player_bits & (1u << (static_cast<uint32_t>(player(civ3::game_state, p)->id) & 31)))
+			player(civ3::game_state, p)->check_elimination(civ3::game_state, -1, 0, true);
 }
 
 // A random civilization (the RACE count) drawn for a slot: on from a draw of
@@ -113,8 +113,8 @@ void generate_map() {
 	world->age = civ3::clamp_int(s->age, 0, 3);
 	world->landmass = civ3::clamp_int(s->landmass, 0, 3);
 	world->temperature = civ3::clamp_int(s->temperature, 0, 3);
-	map->prepare_generation();
-	map->generate_world(static_cast<int32_t>(s->seed), seafaring);
+	map->prepare_generation(civ3::game_state);
+	map->generate_world(civ3::game_state, static_cast<int32_t>(s->seed), seafaring);
 }
 
 // A scenario's map set up for the players, each of whose civilization the
@@ -131,7 +131,7 @@ void set_up_scenario_map(int32_t players) {
 		const int32_t civ = r->civ;
 		civs[static_cast<int32_t>(k - 1)] = civ >= civ3::the_scenario().civilization_count ? -2 : civ;
 	}
-	the_map().set_up_scenario(players, static_cast<int32_t*>(civs));
+	the_map().set_up_scenario(civ3::game_state, players, static_cast<int32_t*>(civs));
 	const int32_t random = civ3::the_scenario().civilization_count;
 	for (int32_t k = 0; k < players; ++k) {
 		const int32_t civ = civs[k];
@@ -166,7 +166,7 @@ void civ3::MpSession::start_game() {
 		if (r->kind != mp_player::remote && r->kind != mp_player::ai && r->kind != mp_player::person) continue;
 		// strcpy into a field of 0x20 bytes, which a record's name of up to
 		// 0x103 characters runs past into the player's fields after it.
-		player(k)->copy_custom_text(civ3::Player::CustomText::leader_name, r->name.view());
+		player(civ3::game_state, k)->copy_custom_text(civ3::Player::CustomText::leader_name, r->name.view());
 		if (r->civ >= civ3::the_scenario().civilization_count) net::draw_civ(r);
 	}
 	civ3::the_map().civ_count = players < 1 ? 1 : players > 0x1f ? 0x1f : players;
@@ -182,8 +182,8 @@ void civ3::MpSession::start_game() {
 	CustomLeader leader_storage{};
 	CustomLeader* leader = &leader_storage;
 	std::memset(civ3::raw_bytes(leader), 0, sizeof(CustomLeader));
-	game::start_players(players, static_cast<int32_t*>(nullptr), -1, by_value<CustomLeader>{leader}, true);
+	game::start_players(civ3::game_state, players, static_cast<int32_t*>(nullptr), -1, by_value<CustomLeader>{leader}, true);
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
-	game::initialize_map_music(sp, static_cast<uint32_t>(player(sp)->era), uint8_t{1});
+	game::initialize_map_music(civ3::game_state, sp, static_cast<uint32_t>(player(civ3::game_state, sp)->era), uint8_t{1});
 }
 

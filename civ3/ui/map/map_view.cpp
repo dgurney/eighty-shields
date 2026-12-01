@@ -72,15 +72,15 @@ void civ3::MainScreen::tile_to_point(int32_t x, int32_t y, int32_t* sx, int32_t*
 	// Half a tile a step, less the middle tile's place within its half
 	// tile, by the zoom asked anew for each.
 	{
-		const int32_t w = civ3::the_map().zoomed() ? 0x40 : 0x80;
+		const int32_t w = civ3::the_map().zoomed(civ3::game_state) ? 0x40 : 0x80;
 		const int32_t cx = self->scroll_x;
-		const int32_t w2 = civ3::the_map().zoomed() ? 0x40 : 0x80;
+		const int32_t w2 = civ3::the_map().zoomed(civ3::game_state) ? 0x40 : 0x80;
 		(*sx) = static_cast<int32_t>(static_cast<uint32_t>(w / 2) * (static_cast<uint32_t>(dx) - 1) - static_cast<uint32_t>(cx % (w2 / 2)));
 	}
 	{
-		const int32_t h = civ3::the_map().zoomed() ? 0x20 : 0x40;
+		const int32_t h = civ3::the_map().zoomed(civ3::game_state) ? 0x20 : 0x40;
 		const int32_t cy = self->scroll_y;
-		const int32_t h2 = civ3::the_map().zoomed() ? 0x20 : 0x40;
+		const int32_t h2 = civ3::the_map().zoomed(civ3::game_state) ? 0x20 : 0x40;
 		(*sy) = static_cast<int32_t>(static_cast<uint32_t>(h / 2) * (static_cast<uint32_t>(dy) - 1) - static_cast<uint32_t>(cy % (h2 / 2)));
 	}
 }
@@ -100,14 +100,14 @@ civ3::Unit* civ3::MainScreen::unit_at(int32_t x, int32_t y, Unit* except) {
 	int32_t strength_of[3] = {0, 0, 0};
 	if (map->in_bounds(x, y)) {
 		const units::Stack stack{&next};
-		for (int32_t id = stack.first(map->tile(index())); id != -1; id = stack.after()) {
+		for (int32_t id = stack.first(civ3::game_state, map->tile(civ3::game_state, index())); id != -1; id = stack.after(civ3::game_state)) {
 			Unit* u = find_unit(&the_unit_list(), id);
 			if (!u || u == except) continue;
-			if (u->containing_army()) continue;
+			if (u->containing_army(civ3::game_state)) continue;
 			if (u->group_move && static_cast<uint8_t>(u->has_escorters())) continue;
 			// One that moves or fights [guess] is the one shown.
 			if (u->unknown_24e || u->unknown_1dc || u->moving) return u;
-			if (!u->is_visible_to(self->screen_player, 1u)) {
+			if (!u->is_visible_to(civ3::game_state, self->screen_player, 1u)) {
 				Game* game = &the_game();
 				if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
 				const int32_t a = u->animation.kind;
@@ -118,36 +118,36 @@ civ3::Unit* civ3::MainScreen::unit_at(int32_t x, int32_t y, Unit* except) {
 			if (u == civ3::the_main_screen().current_unit_holder.current_unit && u->owner == self->screen_player && !u->automated)
 				return u;
 			if (u->container != -1) continue;
-			int32_t hp = u->max_hit_points() - u->damage;
+			int32_t hp = u->max_hit_points(civ3::game_state) - u->damage;
 			hp = hp < 0 ? 0 : hp > 9999 ? 9999 : hp;
 			// Its defence with its fortification's bonus, by its hit points.
 			int32_t bonus = 0;
 			biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
-			if (Unit* army = u->containing_army()) {
-				bonus = army->fortification_bonus();
+			if (Unit* army = u->containing_army(civ3::game_state)) {
+				bonus = army->fortification_bonus(civ3::game_state);
 			} else if (type->unit_class == biq::UnitType::land) {
 				Map* m = &the_map();
 				const auto i = static_cast<int32_t>((static_cast<uint32_t>(m->width >> 1) * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xffff) >> 1)) & 0xffff);
-				if (!static_cast<uint8_t>(m->tile(i)->is_water()) &&
+				if (!static_cast<uint8_t>(m->tile(civ3::game_state, i)->is_water()) &&
 				    u->state == Unit::fortified) {
 					const int32_t used = u->moves_used;
-					const int32_t left = u->max_move_points() - used;
+					const int32_t left = u->max_move_points(civ3::game_state) - used;
 					if (clamp_int(left, 0, 9999) > 0)
 						bonus = civ3::the_scenario().rules.fortification_defence_bonus;
 				}
 			}
 			const int32_t strength = static_cast<int32_t>(
-			    static_cast<uint32_t>(u->defence_strength()) * static_cast<uint32_t>(bonus + 100) * static_cast<uint32_t>(hp)) / 100;
+			    static_cast<uint32_t>(u->defence_strength(civ3::game_state)) * static_cast<uint32_t>(bonus + 100) * static_cast<uint32_t>(hp)) / 100;
 			const int32_t cls = type->unit_class;
 			if (cls < 0 || cls > 2) continue;
-			if (civ3::the_scenario().fighter.prefer_defender(u, strength, static_cast<Unit*>(best[cls]), strength_of[cls], false)) {
+			if (civ3::the_scenario().fighter.prefer_defender(civ3::game_state, u, strength, static_cast<Unit*>(best[cls]), strength_of[cls], false)) {
 				strength_of[cls] = strength;
 				best[cls] = u;
 			}
 		}
 	}
 	Unit* land = best[0], *sea = best[1], *air = best[2];
-	if (static_cast<uint8_t>(map->tile(index())->is_water()))
+	if (static_cast<uint8_t>(map->tile(civ3::game_state, index())->is_water()))
 		return static_cast<Unit*>(sea ? sea : air ? air : land);
 	return static_cast<Unit*>(land ? land : sea ? sea : air);
 }
@@ -273,7 +273,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 		if (game->preferences & 0x200000) {
 			append(name_line, ::civ3::source_literals::str_space.ptr());
 			append(name_line, ::civ3::source_literals::str_open_paren.ptr());
-			append(name_line, owner->civ_adjective());
+			append(name_line, owner->civ_adjective(civ3::game_state));
 			append(name_line, ::civ3::source_literals::str_close_paren.ptr());
 		}
 		// The turns it takes to grow and its production, of the player's
@@ -292,12 +292,12 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 			if (surplus <= 0) {
 				growth = never;
 			} else {
-				const uint32_t factor = static_cast<uint32_t>(owner->food_cost_factor(false));
-				const auto level = [&] { return static_cast<uint32_t>(city->size_level()); };
+				const uint32_t factor = static_cast<uint32_t>(owner->food_cost_factor(civ3::game_state, false));
+				const auto level = [&] { return static_cast<uint32_t>(city->size_level(civ3::game_state)); };
 				growth = static_cast<int32_t>(((level() + 1) * factor * 2 - static_cast<uint32_t>(city->food))) / surplus;
 				const auto needed = static_cast<int32_t>((level() * 2 + 2) * factor - static_cast<uint32_t>(city->food));
 				if (static_cast<int32_t>(static_cast<uint32_t>(surplus) * static_cast<uint32_t>(growth)) < needed) ++growth;
-				if (growth == 0) growth = city->requires_improvement_to_grow() != -1 ? never : 1;
+				if (growth == 0) growth = city->requires_improvement_to_grow(civ3::game_state) != -1 ? never : 1;
 				else if (growth < 1) growth = 1;
 			}
 			number(name_line, growth_digits, growth);
@@ -310,7 +310,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 				append(order_line, ::civ3::source_literals::str_space.ptr());
 				append(order_line, ::civ3::source_literals::str_colon.ptr());
 				number(order_line, order->type == City::improvement ? building_digits : unit_digits,
-				       city->order_turns(static_cast<CityOrder*>(order), true));
+				       city->order_turns(civ3::game_state, static_cast<CityOrder*>(order), true));
 			}
 			const int32_t order_width = text_width(order_line);
 			width = text_width(text_width(name_line) > order_width ? name_line : order_line);
@@ -320,13 +320,13 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 		width += 0xc;
 		if (width & 1) ++width;
 		const int32_t half = width / 2;
-		const bool icon = static_cast<uint8_t>(city->has_hud_icon());
+		const bool icon = static_cast<uint8_t>(city->has_hud_icon(civ3::game_state));
 		const int32_t icon_width = icon ? 0x18 : 0;
 		// The tile's size by the zoom, asked anew for each, and the box's
 		// edges by it: the name's left and right, its line's top, and 0x15
 		// below; the size's box is 0x18 to the left, the icon's to the right.
-		const auto w = [&] { return civ3::the_map().zoomed() ? 0x40 : 0x80; };
-		const auto h = [&] { return civ3::the_map().zoomed() ? 0x20 : 0x40; };
+		const auto w = [&] { return civ3::the_map().zoomed(civ3::game_state) ? 0x40 : 0x80; };
+		const auto h = [&] { return civ3::the_map().zoomed(civ3::game_state) ? 0x20 : 0x40; };
 		const auto left = [&] { return w() / 2 - half + sx; };
 		const auto right = [&] { return w() / 2 + half + sx; };
 		const auto top = [&](int32_t below) { return h() / 4 * 7 / 2 + below + sy; };
@@ -362,7 +362,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 			const int32_t l = left(), r = right(), t = top(0xa), b = top(0xb);
 			box(band, l, r, t, b);
 		}
-		tint(band, owner->color(), 0x19);
+		tint(band, owner->color(civ3::game_state), 0x19);
 		{
 			const int32_t l = left(), r = right(), t = top(0xb), b = top(0x15);
 			box(order_box, l, r, t, b);
@@ -372,7 +372,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 			const int32_t l = left() - 0x18, r = left(), t = top(0), b = top(0x15);
 			box(size_box, l, r, t, b);
 		}
-		tint(size_box, owner->color(), 0x19);
+		tint(size_box, owner->color(civ3::game_state), 0x19);
 		// A frame where the governor manages it [guess]: bit 0x10 the
 		// production, bit 1 the citizens.
 		const auto governor_frame = [&](Clip* box) {
@@ -407,7 +407,7 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 				const int32_t l = right(), r = right() + 0x18, t = top(0), b = top(0x15);
 				box(icon_box, l, r, t, b);
 			}
-			tint(icon_box, owner->color(), 0x19);
+			tint(icon_box, owner->color(civ3::game_state), 0x19);
 			const int32_t y = top(2), x = right() + 2;
 			civ3::ui::draw_hud_icon(city, surface, x, y);
 		}
@@ -420,17 +420,17 @@ void civ3::MainScreen::draw_city_hud(Surface* surface) {
 			sprite->draw(target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		};
 		sy = sy - 10;
-		if (city->can_trade_via_water()) {
+		if (city->can_trade_via_water(civ3::game_state)) {
 			const int32_t off = offset(&art_assets::harbour_icon());
 			icon_at(&art_assets::harbour_icon(), sx - off, h() + sy - 0x11);
 		}
-		if (city->can_trade_via_air()) {
+		if (city->can_trade_via_air(civ3::game_state)) {
 			const int32_t off = offset(&art_assets::airport_icon());
 			const int32_t y = h() + sy - 0x11;
 			icon_at(&art_assets::airport_icon(), off + w() + sx - 0x19, y);
 		}
 		sy = sy - 0x12;
-		if (static_cast<uint8_t>(city->has_barracks()) &&
+		if (static_cast<uint8_t>(city->has_barracks(civ3::game_state)) &&
 		    city->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player)) {
 			const int32_t off = offset(&art_assets::barracks_icon());
 			const int32_t y = h() + sy - 0x11;

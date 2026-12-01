@@ -77,21 +77,21 @@ void civ3::DiplomacyForm::deal_item_text(char* out, int32_t kind, int32_t id, in
 	// What the item is, before its name.
 	switch (kind) {
 	case DiplomacyForm::alliances:
-		add(civ3::labels::get(labels::alliance));
+		add(civ3::labels::get(civ3::game_state, labels::alliance));
 		add(::civ3::source_literals::str_space.ptr());
 		break;
 	case DiplomacyForm::embargoes:
-		add(civ3::labels::get(labels::embargo));
+		add(civ3::labels::get(civ3::game_state, labels::embargo));
 		add(::civ3::source_literals::str_space.ptr());
 		break;
 	case DiplomacyForm::contacts:
-		add(civ3::labels::get(labels::contact));
+		add(civ3::labels::get(civ3::game_state, labels::contact));
 		add(::civ3::source_literals::str_space.ptr());
 		break;
 	case DiplomacyForm::gold:
 		ui::append_number(out, amount);
 		add(::civ3::source_literals::str_space.ptr());
-		add(civ3::labels::get(labels::gold_item));
+		add(civ3::labels::get(civ3::game_state, labels::gold_item));
 		if (id == 1) return;
 		add(::civ3::source_literals::str_space.ptr());
 		add(::civ3::source_literals::str_open_paren.ptr());
@@ -110,7 +110,7 @@ void civ3::DiplomacyForm::deal_item_text(char* out, int32_t kind, int32_t id, in
 	case DiplomacyForm::contacts:
 		// The third player's civilization.
 		add(::civ3::source_literals::str_space.ptr());
-		add(player(id)->civ_noun());
+		add(player(civ3::game_state, id)->civ_noun(civ3::game_state));
 		break;
 	case DiplomacyForm::gold:
 		add(::civ3::source_literals::str_close_paren.ptr());
@@ -146,7 +146,7 @@ void civ3::DiplomacyForm::draw_advice() {
 	surface->Surface::draw_wrapped_at(civ3::temp_str().ptr(), 0x32f, 0x6c, 0xc1);
 	ui::set_font(surface, 2);
 	ui::style_red(surface);
-	ui::set_text(civ3::labels::get(labels::more));
+	ui::set_text(civ3::labels::get(civ3::game_state, labels::more));
 	const int32_t width = static_cast<int32_t>(surface->Surface::text_width(civ3::temp_str().ptr()));
 	ui::draw_text(surface, 0x3e1 - width, 0xb8);
 }
@@ -171,16 +171,16 @@ void print_message(DiplomacyForm* self, int32_t message, int32_t arg) {
 void civ3::DiplomacyForm::draw_their_message() {
 	DiplomacyForm* self = this;
 	Surface* surface = ui::surface_of(self);
-	const auto other = [&] { return player(self->other); };
+	const auto other = [&] { return player(civ3::game_state, self->other); };
 	ui::set_font(surface, 0);
 	if (self->mode == 2 && self->trade_state == 2)
 		ui::style_grey(surface);
 	else
 		ui::style(surface, ui::player_dim_color(other()));
-	ui::set_text(other()->civ_formal_name());
+	ui::set_text(other()->civ_formal_name(civ3::game_state));
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
 	civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
-	const int32_t mood = other()->mood_toward(civ3::screen_player(), 0);
+	const int32_t mood = other()->mood_toward(civ3::game_state, civ3::screen_player(), 0);
 	civ3::temp_str().append(cstr::view((civ3::the_text_buffer().check_ptr(reinterpret_cast<const char*>(self->moods[mood])))));
 	// The attitude's number, with the debug bits' 4 outside a network game.
 	if (!civ3::net::is_multiplayer()) {
@@ -188,7 +188,7 @@ void civ3::DiplomacyForm::draw_their_message() {
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
 		if ((game->debug_bits & 4) == 4) {
 			civ3::temp_str().append(::civ3::source_literals::str_space.get());
-			ui::append_number(civ3::temp_str().ptr(), other()->attitude_toward(civ3::screen_player(), false));
+			ui::append_number(civ3::temp_str().ptr(), other()->attitude_toward(civ3::game_state, civ3::screen_player(), false));
 		}
 	}
 	civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
@@ -252,7 +252,7 @@ void civ3::DiplomacyForm::draw_expressions(bool labels) {
 		const uint32_t state = self->hovered_expression == k ? 1 : self->expression == k ? 2 : 0;
 		radio_button_sprites()[static_cast<int32_t>(state)].draw(surface, 0x31c, y, nullptr);
 		if (labels) {
-			if (char* const text = civ3::labels::get(names[k]))
+			if (char* const text = civ3::labels::get(civ3::game_state, names[k]))
 				surface->Surface::draw_text(text, text_x, y + 3, static_cast<int32_t>(std::strlen(text)));
 		}
 		y += step;
@@ -260,7 +260,7 @@ void civ3::DiplomacyForm::draw_expressions(bool labels) {
 	if (!labels) return;
 	// The radio's height is read again, which the drawing does not change.
 	const uint32_t title_y = (0xa1 - static_cast<uint32_t>(radio->height)) << 2;
-	if (char* const text = civ3::labels::get(labels::show_expression))
+	if (char* const text = civ3::labels::get(civ3::game_state, labels::show_expression))
 		surface->Surface::draw_text(text, 0x31c, title_y, static_cast<int32_t>(std::strlen(text)));
 }
 
@@ -305,7 +305,7 @@ void civ3::DiplomacyForm::paint() {
 	copy_leader();
 	// The foreign advisor's head, by the player's era and the advice's mood.
 	AdvisorsForm* advisors = &the_advisors();
-	const uint32_t head = static_cast<uint32_t>(player(civ3::screen_player())->era) * 4 + static_cast<uint32_t>(advisors->mood);
+	const uint32_t head = static_cast<uint32_t>(player(civ3::game_state, civ3::screen_player())->era) * 4 + static_cast<uint32_t>(advisors->mood);
 	advisors->advisor_pictures[static_cast<int32_t>(3 * 16 + head)].draw(surface, 0x352, 0, nullptr);
 	self->draw_advice();
 	self->draw_their_message();

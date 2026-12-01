@@ -106,7 +106,7 @@ void civ3::ui::interface_start_up() {
 void civ3::ui::fonts_init() {
 	civ3::temp_str()[0] = 0;
 	civ3::temp_str().assign((civ3::image_strings::script_file()));
-	char* const script = civ3::the_scenario().resolve(civ3::temp_str().ptr(), true);
+	char* const script = civ3::the_scenario().resolve(civ3::game_state, civ3::temp_str().ptr(), true);
 	civ3::ui::script_set_path(script);
 	civ3::ui::popup_text_flags()[0] = 0xb;
 	DrawingFont* main = civ3::default_font();

@@ -110,7 +110,7 @@ void empty(TripleList* list) {
 int32_t civ3::DiplomacyForm::poll() {
 	DiplomacyForm* self = this;
 	civ3::net::poll();
-	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
+	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(civ3::game_state, p)->id & 31))) != 0; };
 	if (civ3::net::is_multiplayer() && (!in_game(self->other) || !in_game(civ3::screen_player()))) {
 		self->close_form();
 		return 1;
@@ -125,7 +125,7 @@ int32_t civ3::DiplomacyForm::poll() {
 			self->advice_stays = 0;
 			// The original reads the other party at the global form's.
 			the_advisor_words().say(the_diplomacy_form().other);
-			civ3::game::play_sound_effect(0x13);
+			civ3::game::play_sound_effect(civ3::game_state, 0x13);
 			static_cast<::civ3::Window*>(self)->paint();
 			self->advice_time = now();
 		}
@@ -149,14 +149,14 @@ void civ3::DiplomacyForm::open_form(uint32_t how) {
 		SoundProxy* tune = &diplomacy_music();
 		the_sound_wave_manager().mixer_remove(tune);
 		tune->wave_unload();
-		Player* me = player(civ3::screen_player());
+		Player* me = player(civ3::game_state, civ3::screen_player());
 		const bool late = me->era >= 2, war = me->at_war[self->other] != 0;
 		const int32_t group =
-		    civ3::the_scenario().civilizations[player(self->other)->race].culture_group;
+		    civ3::the_scenario().civilizations[player(civ3::game_state, self->other)->race].culture_group;
 		const auto names = image_strings::diplomacy_music_names();
 		const uint32_t theme = (late ? 2u : 0u) + (war ? 0u : 1u);
 		const char* const name = names[static_cast<int32_t>(5 * theme + static_cast<uint32_t>(group))];
-		char* const path = the_scenario().resolve(static_cast<const char*>(name), true);
+		char* const path = the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		tune->wave_open(path, 0x102);
 		if (SoundProxy* inner = tune->inner) {
 			if (inner->library_sound().is_loaded()) the_sound_wave_manager().mixer_add(0, tune);
@@ -206,7 +206,7 @@ bool civ3::DiplomacyForm::confirm_war(int32_t other) {
 		return static_cast<civ3::Popup*>(popup)->show(0, 0);
 	};
 	// An alliance [guess: the treaties' bit 4] with the other forbids it.
-	if (player(civ3::screen_player())->treaties[other] & 4) {
+	if (player(civ3::game_state, civ3::screen_player())->treaties[other] & 4) {
 		ask(::civ3::source_literals::str_cant_confirm_war.ptr());
 		return false;
 	}
@@ -226,12 +226,12 @@ int32_t civ3::DiplomacyForm::choose_player(int32_t me) {
 	// formal name, then at war or at peace with it.
 	for (int32_t p = 1; p < 32; ++p) {
 		if (p == me) continue;
-		Player* other = player(p);
+		Player* other = player(civ3::game_state, p);
 		if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(other->id) & 31)))) continue;
-		if (!(player(me)->contact[p] & Player::has_contact)) continue;
+		if (!(player(civ3::game_state, me)->contact[p] & Player::has_contact)) continue;
 		civ3::temp_str()[0] = 0;
-		append(other->civ_formal_name());
-		const bool war = player(me)->at_war[p] != 0;
+		append(other->civ_formal_name(civ3::game_state));
+		const bool war = player(civ3::game_state, me)->at_war[p] != 0;
 		append(::civ3::source_literals::str_space.ptr());
 		append(::civ3::source_literals::str_open_paren.ptr());
 		append(civ3::the_text_buffer().check_ptr(text_labels()[(war ? labels::at_war : labels::at_peace) / sizeof(uint32_t)]));
@@ -291,7 +291,7 @@ int32_t civ3::DiplomacyForm::on_key(int32_t character, int32_t key) {
 			the_mp_object().MpObject::send_expression(civ3::screen_player(), other, expression);
 			return 1;
 		};
-		if ((the_game().human_players & (1u << (player(other)->id & 31))) && !the_game().is_offline_mp) {
+		if ((the_game().human_players & (1u << (player(civ3::game_state, other)->id & 31))) && !the_game().is_offline_mp) {
 			// With a person of a network game: an expression of the player's
 			// (happy, angry, neutral) [guess], Escape ends the audience for
 			// both, Return sends the chat's line.
@@ -438,8 +438,8 @@ void civ3::DiplomacyForm::end_meeting() {
 		the_mp_object().MpObject::send_end_deals(civ3::screen_player(), self->other);
 		return;
 	}
-	player(civ3::screen_player())->end_deal_item(self->other, 0, 0, 0);
-	player(self->other)->end_deal_item(civ3::screen_player(), 0, 0, 0);
+	player(civ3::game_state, civ3::screen_player())->end_deal_item(civ3::game_state, self->other, 0, 0, 0);
+	player(civ3::game_state, self->other)->end_deal_item(civ3::game_state, civ3::screen_player(), 0, 0, 0);
 }
 
 namespace civ3::ui {

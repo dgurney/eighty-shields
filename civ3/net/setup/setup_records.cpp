@@ -133,10 +133,10 @@ void civ3::MpSession::take_save_players() {
 	bool any = false;
 	const uint32_t bits = the_game().player_bits;
 	for (uint32_t p = 1; p < 32; ++p) {
-		Player* pl = player(p);
+		Player* pl = player(civ3::game_state, p);
 		const int32_t id = pl->id;
 		if (!(bits & (1u << (static_cast<uint32_t>(id) & 31))) || id == 0) continue;
-		char* const name = pl->leader_name();
+		char* const name = pl->leader_name(civ3::game_state);
 		if (std::strcmp(name, mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->name.data()) != 0)
 			continue;
 		any = true;

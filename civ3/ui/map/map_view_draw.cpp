@@ -76,8 +76,8 @@ void copy_pixels(MapViewTile* t, const From& from, const To& to) {
 // Whether the screen's player has explored the tile (x, y).
 bool explored(int32_t x, int32_t y) {
 	const int32_t viewer = civ3::the_main_screen().screen_player;
-	Tile* t = the_map().tile_at(x, y);
-	return (t->explored & (1u << (civ3::player(viewer)->id & 31))) != 0;
+	Tile* t = the_map().tile_at(civ3::game_state, x, y);
+	return (t->explored & (1u << (civ3::player(civ3::game_state, viewer)->id & 31))) != 0;
 }
 
 // The tile's pixels copied from the shown surface to the drawn one, the
@@ -85,7 +85,7 @@ bool explored(int32_t x, int32_t y) {
 void present(MapView* self, MapViewTile* t) {
 	copy_pixels(t, [&] { return jgl_of(self->shown); }, [&] { return jgl_of(&self->drawn); });
 	t->dirty = 0;
-	if (map::city_at(int32_t{t->x}, int32_t{t->y}))
+	if (map::city_at(civ3::game_state, int32_t{t->x}, int32_t{t->y}))
 		self->draw_city(t);
 }
 
@@ -142,7 +142,7 @@ void civ3::MapView::update() {
 	self->drawn.Surface::clear(0x80000000);
 	for (int32_t y = 0; y < self->height; ++y)
 		for (int32_t x = 0; x < self->width; ++x) {
-			civ3::map::minimap_tile(x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
+			civ3::map::minimap_tile(civ3::game_state, x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
 			Point16* point = &self->points[self->width * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 			MapViewTile* tile = ui::record(self, tx, ty);
 			ui::prepend_point(tile, point);
@@ -191,11 +191,11 @@ void civ3::MapView::refresh_at(int32_t x, int32_t y, int32_t level) {
 			int32_t tx = col;
 			if (map->wrap_flags & Map::wraps_x) tx = col < 0 ? w + col : col >= w ? col - w : col;
 			if (tx < 0 || tx >= w) continue;
-			Tile* tile = map->tile_at(tx, row);
+			Tile* tile = map->tile_at(civ3::game_state, tx, row);
 			const uint8_t owner = static_cast<uint8_t>(tile->get_territory());
 			MapViewTile* t = ui::record(self, tx, row);
 			if (owner > 0 && owner < 0x20) {
-				const uint32_t colour = civ3::player(owner)->civ_color();
+				const uint32_t colour = civ3::player(civ3::game_state, owner)->civ_color(civ3::game_state);
 				self->tint_land(&self->territory, t, static_cast<int32_t>(colour));
 			} else {
 				ui::copy_pixels(t, [&] { return ui::jgl_of(&self->shaded); }, [&] { return ui::jgl_of(&self->territory); });
@@ -211,9 +211,9 @@ void civ3::MapView::click(int32_t input_x, int32_t input_y) {
 	MapView* self = this;
 
 	int32_t& x = input_x, &y = input_y;
-	if (static_cast<uint32_t>(civ3::map::minimap_tile(x, y, &x, &y, self->width, self->height, nullptr, nullptr)))
+	if (static_cast<uint32_t>(civ3::map::minimap_tile(civ3::game_state, x, y, &x, &y, self->width, self->height, nullptr, nullptr)))
 		return;
-	game::play_sound_effect(2);
+	game::play_sound_effect(civ3::game_state, 2);
 	the_main_screen().center_on(x, y, 0, 0, uint8_t{0});
 }
 
@@ -353,7 +353,7 @@ void civ3::MapView::make_surfaces() {
 	self->drawn.Surface::clear(0x80000000);
 	for (int32_t y = 0; y < self->height; ++y)
 		for (int32_t x = 0; x < self->width; ++x) {
-			civ3::map::minimap_tile(x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
+			civ3::map::minimap_tile(civ3::game_state, x, y, &tx, &ty, self->width, self->height, nullptr, nullptr);
 			Point16* point = &self->points[self->width * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 			MapViewTile* t =
 			    ui::record(self, tx, ty);
@@ -474,10 +474,10 @@ void civ3::MapView::draw_territory() {
 	for (int32_t y = 0; y < map->height; ++y)
 		for (int32_t x = 0; x < map->width; ++x) {
 			if ((x + y) & 1) continue;
-			Tile* tile = map->tile_at(x, y);
+			Tile* tile = map->tile_at(civ3::game_state, x, y);
 			const uint8_t owner = static_cast<uint8_t>(tile->get_territory());
 			if (owner == 0 || owner >= 0x20) continue;
-			const uint32_t colour = civ3::player(owner)->civ_color();
+			const uint32_t colour = civ3::player(civ3::game_state, owner)->civ_color(civ3::game_state);
 			self->tint_land(&self->territory, ui::record(self, x, y), static_cast<int32_t>(colour));
 		}
 }

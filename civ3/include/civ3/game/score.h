@@ -7,13 +7,15 @@
 
 namespace civ3 {
 
+struct GameState;
+
 // One turn entry in the histograph list (vtable 0x0066d4fc).
 struct HistoryTurn;
 struct HistoryTurn {
 	// As the save's read makes it, its fields left as the heap has them.
 	HistoryTurn() = default;
 	// A turn's entry of the players in the game, `player_count` of them.
-	HistoryTurn(int32_t of_turn, int32_t of_year, int32_t player_count);
+	HistoryTurn(GameState&, int32_t of_turn, int32_t of_year, int32_t player_count);
 	// Its five arrays freed.
 	virtual ~HistoryTurn();
 	virtual Vtable class_vtable() const;
@@ -41,9 +43,9 @@ struct History : DataIO {
 	History();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	int32_t turn_count;                // 0x1c
 	uint32_t players;                  // 0x20, bit per recorded player
 	HistoryTurn* first;          // 0x24
@@ -55,14 +57,14 @@ struct History : DataIO {
 	// Its turns cleared, then its DataIO's destructor.
 	~History() override;
 
-	void record_turn();
-	void rank_cities();
-	void add_turn();
+	void record_turn(GameState&);
+	void rank_cities(GameState&);
+	void add_turn(GameState&);
 };
 
 namespace score {
 
-int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* territory, int32_t* future_techs);
+int32_t turn_score(GameState&, int32_t player, int32_t* happy, int32_t* content, int32_t* territory, int32_t* future_techs);
 
 } // namespace score
 

@@ -303,7 +303,7 @@ void civ3::Civilopedia::show_entry(int32_t index, uint8_t remember) {
 		self->step->page = paged ? page : 0;
 	}
 	if (self->page_sound) {
-		civ3::game::play_sound_effect(0x1a);
+		civ3::game::play_sound_effect(civ3::game_state, 0x1a);
 	} else {
 		self->page_sound = 1;
 	}
@@ -329,7 +329,7 @@ void civ3::Civilopedia::show() {
 	self->surface()->Surface::set_style1(0x8000001f, ~0u, 2, 2);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(civ3::game_state, static_cast<const char*>(name), true);
 		surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -400,7 +400,7 @@ void civ3::Civilopedia::show() {
 	column_bar->colors[1] = &art_assets::slider_track_sprite();
 	static_cast<Window*>(column_bar)->close();
 	civ3::ui::window_open(self, 0);
-	civ3::game::play_sound_effect(0x15);
+	civ3::game::play_sound_effect(civ3::game_state, 0x15);
 	civ3::ui::close_popups(false);
 	self->run(0, 0, 0);
 }
@@ -422,7 +422,7 @@ void civ3::Civilopedia::read(const char* texts, const char* icons, uint8_t keep)
 	};
 	const auto read_line = [&] { return reader->read_line(); };
 	const auto resolve = [&](const char* name) {
-		return civ3::the_scenario().resolve(name, true);
+		return civ3::the_scenario().resolve(civ3::game_state, name, true);
 	};
 	self->current = -1;
 	self->step = nullptr;

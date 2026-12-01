@@ -1,5 +1,6 @@
 // The Civilopedia's entries of the buildings (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/game/state.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
@@ -58,7 +59,7 @@ Sprite* city_icon(CivilopediaEntry* self) {
 
 civ3::CivilopediaBuilding::CivilopediaBuilding(int32_t index) {
 	CivilopediaBuilding* self = this;
-	biq::Building* b = civ3::scenario::building(index);
+	biq::Building* b = civ3::scenario::building(civ3::game_state, index);
 	self->allowed = nullptr;
 	self->allowed_count = 0;
 	self->kind = ui::building_kind(b);
@@ -88,7 +89,7 @@ void civ3::CivilopediaBuilding::draw_page() {
 	constexpr uint32_t depth = 0x28c;
 	char* const key = key_buffer.ptr();
 	ui::civilopedia_page::Page page(depth);
-	biq::Building* b = civ3::scenario::building(self->record);
+	biq::Building* b = civ3::scenario::building(civ3::game_state, self->record);
 	ui::civilopedia_page::record_at(self) = b;
 	page.head(self, 0x80004200);
 	page.blue_links();
@@ -154,7 +155,7 @@ void civ3::CivilopediaBuilding::link_entry() {
 	CivilopediaEntry* self = static_cast<civ3::CivilopediaEntry*>(this);
 	biq::Building* b = static_cast<biq::Building*>(ui::civilopedia_page::record_at(self));
 	ui::civilopedia_page::allow_by(self, CivilopediaEntry::tech, b->required_tech);
-	if (const int32_t needed = b->required_building; needed != -1) ui::civilopedia_page::allow_by(self, ui::building_kind(civ3::scenario::building(needed)), needed);
+	if (const int32_t needed = b->required_building; needed != -1) ui::civilopedia_page::allow_by(self, ui::building_kind(civ3::scenario::building(civ3::game_state, needed)), needed);
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
 	Civilopedia* pedia = &the_civilopedia();

@@ -66,12 +66,12 @@ void civ3::MainScreen::wonder_started(int32_t player, int32_t building) {
 	if (!(the_game().preferences & travelers_reports)) return;
 	const int32_t screen = self->screen_player;
 	if (player == screen || self->turn_waiting) return;
-	if (!(civ3::player(screen)->contact[player] & 1)) return;
-	char* const noun = civ3::player(player)->civ_noun();
+	if (!(civ3::player(civ3::game_state, screen)->contact[player] & 1)) return;
+	char* const noun = civ3::player(civ3::game_state, player)->civ_noun(civ3::game_state);
 	civ3::engine::text_param_string(0, noun, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	char* const name = civ3::scenario::building(b)->name.ptr();
+	char* const name = civ3::scenario::building(civ3::game_state, b)->name.ptr();
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(b));
 	const uint32_t link = static_cast<uint32_t>(the_civilopedia().linked_entry(b, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, name, static_cast<int32_t>(link));
 	self->game_popup()->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);

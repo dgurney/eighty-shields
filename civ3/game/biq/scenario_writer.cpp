@@ -59,11 +59,11 @@ void section(CrtFile* f, uint32_t tag, int32_t& count, V* const& array) {
 	records<write>(f, count, array);
 }
 
-template <auto write, class V>
-void single(CrtFile* f, uint32_t tag, V* object) {
+template <auto write, class V, class... Args>
+void single(CrtFile* f, uint32_t tag, V* object, Args&... args) {
 	put(f, tag);
 	put(f, 1);
-	std::invoke(write, object, static_cast<civ3::CrtFile*>(f));
+	std::invoke(write, object, args..., static_cast<civ3::CrtFile*>(f));
 }
 
 } // namespace
@@ -125,28 +125,28 @@ void civ3::Scenario::write_game_setup(CrtFile* file) {
 	single<&biq::GameSetup::write>(file, biq::GameSetup::tag, &s->game_setup);
 }
 
-void civ3::Scenario::write_world_characteristics(CrtFile* file) {
-	single<&WorldCharacteristics::write_biq>(file, world_characteristics_tag, &the_map().world);
+void civ3::Scenario::write_world_characteristics(civ3::GameState& rules_state, CrtFile* file) {
+	single<&WorldCharacteristics::write_biq>(file, world_characteristics_tag, &rules_state.scenario.map.world);
 }
 
-void civ3::Scenario::write_world_map(CrtFile* file) {
-	single<&Map::write_biq>(file, world_map_tag, &the_map());
+void civ3::Scenario::write_world_map(civ3::GameState& rules_state, CrtFile* file) {
+	single<&Map::write_biq>(file, world_map_tag, &rules_state.scenario.map, rules_state);
 }
 
 // The tiles by their index, as the map gives them (map::tile), as many as
 // its tile_count, unsigned.
-void civ3::Scenario::write_tiles(CrtFile* file) {
+void civ3::Scenario::write_tiles(civ3::GameState& rules_state, CrtFile* file) {
 	CrtFile* const f = file;
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	put(f, tiles_tag);
 	put(f, map->tile_count);
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i)
-		map->tile(i)->write_biq(file);
+		map->tile(rules_state, i)->write_biq(file);
 }
 
-void civ3::Scenario::write_continents(CrtFile* file) {
+void civ3::Scenario::write_continents(civ3::GameState& rules_state, CrtFile* file) {
 	CrtFile* const f = file;
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	put(f, continents_tag);
 	put(f, static_cast<uint32_t>(map->continent_count()));
 	for (int32_t i = 0; i < map->continent_count(); ++i)
@@ -166,7 +166,7 @@ int32_t civ3::BiqVersion::write(CrtFile* file) {
 
 // ------------------------------------------------------------ the writer
 
-int32_t civ3::Scenario::write_file(const char* path, uint32_t* mask) {
+int32_t civ3::Scenario::write_file(civ3::GameState& rules_state, const char* path, uint32_t* mask) {
 	Scenario* s = this;
 	constexpr int32_t cannot_open = 6;
 	auto&& request = mask;
@@ -221,10 +221,10 @@ int32_t civ3::Scenario::write_file(const char* path, uint32_t* mask) {
 	if (wanted(0, 0x4000)) s->write_worker_jobs(file);
 	if (wanted(0, 0x2000)) s->write_terrains(file);
 	if (wanted(0, 0x8000)) s->write_world_sizes(file);
-	if (wanted(1, 0x80)) s->write_world_characteristics(file);
-	if (wanted(1, 0x10)) s->write_world_map(file);
-	if (wanted(1, 0x40)) s->write_tiles(file);
-	if (wanted(1, 0x20)) s->write_continents(file);
+	if (wanted(1, 0x80)) s->write_world_characteristics(rules_state, file);
+	if (wanted(1, 0x10)) s->write_world_map(rules_state, file);
+	if (wanted(1, 0x40)) s->write_tiles(rules_state, file);
+	if (wanted(1, 0x20)) s->write_continents(rules_state, file);
 	if (wanted(1, 4)) s->write_start_locations(file);
 	if (wanted(1, 1)) s->write_cities(file);
 	if (wanted(1, 8)) s->write_units(file);

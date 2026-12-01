@@ -57,7 +57,7 @@ void civ3::MainScreen::draw_colony_labels(Surface* surface) {
 	gl->set_line_width(1);
 	Map* map = &the_map();
 	// Zoom getter is pure; query once per label instead of per coordinate term.
-	const auto tile = [&](int32_t i) { return map->tile(i); };
+	const auto tile = [&](int32_t i) { return map->tile(civ3::game_state, i); };
 	const auto fill = [&](Clip* rect, uint32_t color, int32_t percent) {
 		JglSurface* jgl(dest->jgl_surface);
 		if (jgl) jgl->tint(rect, static_cast<int32_t>(color), percent);
@@ -67,7 +67,7 @@ void civ3::MainScreen::draw_colony_labels(Surface* surface) {
 	};
 	const auto has_tech = [&](int32_t owner, int32_t good) {
 		biq::Resource* g = &civ3::the_scenario().resources[good];
-		return static_cast<uint8_t>(player(owner)->has_tech(g->required_tech)) != 0;
+		return static_cast<uint8_t>(player(civ3::game_state, owner)->has_tech(civ3::game_state, g->required_tech)) != 0;
 	};
 	IdList* buildings = &the_colony_list();
 	for (int32_t i = 0; i < static_cast<int32_t>(static_cast<uint16_t>(map->tile_count)); ++i) {
@@ -85,7 +85,7 @@ void civ3::MainScreen::draw_colony_labels(Surface* surface) {
 		owner_text.append(cstr::view((the_text_buffer().check_ptr(label))));
 		owner_text.append(cstr::view((::civ3::source_literals::str_comma_space.ptr())));
 		const int32_t owner = colony->owner;
-		owner_text.append(cstr::view((player(owner)->civ_formal_name())));
+		owner_text.append(cstr::view((player(civ3::game_state, owner)->civ_formal_name(civ3::game_state))));
 		// Resource at colony tile (16-bit coordinate indexing matches original).
 		int32_t good = 0;
 		const auto resource = [&] {
@@ -109,7 +109,7 @@ void civ3::MainScreen::draw_colony_labels(Surface* surface) {
 		const int32_t half = width_of(good_width > owner_width ? good_text : owner_text) / 2;
 		const int32_t x = px;
 		// Tile width and vertical box offset (7/16 of tile height).
-		const bool zoom = map->zoomed();
+		const bool zoom = map->zoomed(civ3::game_state);
 		const int32_t width = zoom ? 0x40 : 0x80, below = ((zoom ? 0x20 : 0x40) / 4 * 7) / 2;
 		const auto edge = [&](bool left) { return left ? -half - 0x1c : half + 5; };
 		const auto frame = [&](bool left1, int32_t dy1, bool left2, int32_t dy2) {
@@ -136,16 +136,16 @@ void civ3::MainScreen::draw_colony_labels(Surface* surface) {
 		fill(name_box, ui::name_back, 0x32);
 		dest->Surface::draw_text_in_rect(owner_text.ptr(), name_box, static_cast<int32_t>(owner_text.size()));
 		box(owner_band, -half - 4, half + 4, 0xa, 0xb);
-		fill(owner_band, player(owner)->color(), 0x19);
+		fill(owner_band, player(civ3::game_state, owner)->color(civ3::game_state), 0x19);
 		box(good_band, -half - 4, half + 4, 0xb, 0x15);
 		fill(good_band, 0x800024a5u, 0x19);
 		style();
 		if (has_good && has_tech(owner, good))
 			dest->Surface::draw_text_in_rect(good_text.ptr(), good_band, static_cast<int32_t>(good_text.size()));
 		box(flag_box, -half - 0x1c, -half - 4, 0, 0x15);
-		fill(flag_box, player(owner)->color(), 0x19);
+		fill(flag_box, player(civ3::game_state, owner)->color(civ3::game_state), 0x19);
 		if (!has_good || !has_tech(owner, good)) continue;
-		map->scenario_record(ui::good_record, good, &record_slot);
+		map->scenario_record(civ3::game_state, ui::good_record, good, &record_slot);
 		biq::Resource* const record = static_cast<biq::Resource*>(record_slot);
 		if (!record) continue;
 		const int32_t fx = flag_box->left, fy = flag_box->top;

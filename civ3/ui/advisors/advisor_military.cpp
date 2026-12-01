@@ -68,7 +68,7 @@ void MilitaryAdvisor::lay_out_rows() {
 }
 
 bool MilitaryAdvisor::unit_captured(int32_t p, Unit* unit) {
-	return unit->owner == p && unit->race != player(p)->race;
+	return unit->owner == p && unit->race != player(civ3::game_state, p)->race;
 }
 
 void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect) {

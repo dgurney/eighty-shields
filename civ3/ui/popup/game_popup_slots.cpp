@@ -139,8 +139,8 @@ uint32_t civ3::GamePopup::show_civilopedia_entry(int32_t, int32_t entry) {
 // Popup::cancel) whose answer was taken.
 void civ3::GamePopup::game_answer(const int32_t answer) {
 	GamePopup* self = this;
-	if (answer == -2) game::play_sound_effect(1);
-	else if (answer == -1) game::play_sound_effect(0);
+	if (answer == -2) game::play_sound_effect(civ3::game_state, 1);
+	else if (answer == -1) game::play_sound_effect(civ3::game_state, 0);
 	self->answer(answer);
 	if (self->with_advisor &&
 	    (answer != -2 || (self->flags & Popup::cancel) || static_cast<int32_t>(self->choices_storage.kind) == -1))

@@ -105,7 +105,7 @@ bool civ3::AdvisorWords::domestic_advice(char* text) {
 		return city;
 	}
 	case 3: {
-		const int32_t turns = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->anarchy_turns;
+		const int32_t turns = player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player))->anarchy_turns;
 		if (turns < 1) return false;
 		civ3::engine::text_param_int(0, turns);
 		ui::say(::source_literals::str_domesticadviceanarchy.ptr(), text);
@@ -181,7 +181,7 @@ bool civ3::AdvisorWords::culture_advice(char* text) {
 bool civ3::AdvisorWords::science_advice(char* text) {
 	AdvisorWords* self = this;
 
-	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
+	const auto me = [&] { return player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	const auto skipping = [&](const char* name) {
 		ui::advisor_say_skipping(self, name, text);
 		return true;
@@ -190,7 +190,7 @@ bool civ3::AdvisorWords::science_advice(char* text) {
 	case 0: {
 		int32_t ahead = 0, behind = 0;
 		for (uint32_t p = 1; p < 32; ++p) {
-			Player* them = player(p);
+			Player* them = player(civ3::game_state, p);
 			if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(them->id) & 31)))) continue;
 			if (!(me()->contact[p] & Player::has_contact)) continue;
 			if (me()->tech_count < them->tech_count) ++ahead;
@@ -208,7 +208,7 @@ bool civ3::AdvisorWords::science_advice(char* text) {
 	}
 	case 2: {
 		if (me()->research != -1) return false;
-		const int32_t tech = me()->choose_research(0u);
+		const int32_t tech = me()->choose_research(civ3::game_state, 0u);
 		if (tech == -1 || tech == static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().tech_count))) return false;
 		civ3::engine::text_param_string(0, civ3::the_scenario().techs[tech].name.ptr(), -1, -1);
 		ui::say(::source_literals::str_scienceadvicetechrecommend.ptr(), text);
@@ -226,14 +226,14 @@ namespace {
 // with its fortification's bonus by its hit points left.
 int32_t military_weight(Unit* u) {
 	const auto left = [&] {
-		const int32_t most = u->max_hit_points();
+		const int32_t most = u->max_hit_points(civ3::game_state);
 		return civ3::clamp_int(most - u->damage, 0, 9999);
 	};
 	const int32_t attack_hp = left(), defence_hp = left();
-	const int32_t bonus = u->fortification_bonus();
-	const int32_t defence = u->defence_strength();
+	const int32_t bonus = u->fortification_bonus(civ3::game_state);
+	const int32_t defence = u->defence_strength(civ3::game_state);
 	const int32_t bombard = the_scenario().unit_types[u->type].bombard_strength;
-	const int32_t attack = u->attack_strength();
+	const int32_t attack = u->attack_strength(civ3::game_state);
 	// The products and sums wrap, as the original's imul and add do.
 	const int32_t fortified = static_cast<int32_t>((static_cast<uint32_t>(bonus) + 100u) * static_cast<uint32_t>(defence) * static_cast<uint32_t>(defence_hp)) / 100;
 	return static_cast<int32_t>(static_cast<uint32_t>(attack) * static_cast<uint32_t>(attack_hp) * 3u + static_cast<uint32_t>(bombard) + static_cast<uint32_t>(fortified) * 2u);
@@ -260,7 +260,7 @@ bool civ3::AdvisorWords::military_advice(char* text) {
 	char* result_storage{};
 	int32_t result_value{};
 	int32_t result_value_2{};
-	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
+	const auto me = [&] { return player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	ui::MilitaryAdvisor* military = &ui::the_military_advisor();
 	const auto shown = [&] { return military->player_shown(); };
 	const auto skipping = [&](const char* name) {
@@ -269,8 +269,8 @@ bool civ3::AdvisorWords::military_advice(char* text) {
 	};
 	switch (self->said[2]) {
 	case 0: {
-		if (!player(shown())->id) return false;
-		if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(player(shown())->id) & 31)))) return false;
+		if (!player(civ3::game_state, shown())->id) return false;
+		if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(player(civ3::game_state, shown())->id) & 31)))) return false;
 		int32_t mine = 0, theirs = 0;
 		IdList* units = &the_unit_list();
 		for (int32_t k = 0; k <= units->last; ++k) {
@@ -287,10 +287,10 @@ bool civ3::AdvisorWords::military_advice(char* text) {
 	}
 	case 1: {
 		const int32_t cities = me()->city_count;
-		if (me()->compute_income() <= cities &&
-		    me()->units_maintenance(me()->government) > 0)
+		if (me()->compute_income(civ3::game_state) <= cities &&
+		    me()->units_maintenance(civ3::game_state, me()->government) > 0)
 			return skipping(::source_literals::str_militaryadvicesupport_too_costly.ptr());
-		const int32_t best = me()->best_unit();
+		const int32_t best = me()->best_unit(civ3::game_state);
 		if (best == -1) return skipping(::source_literals::str_militaryadvicesupport_notenoughunits.ptr());
 		civ3::engine::text_param_string(0, the_scenario().unit_types[best].name.ptr(), -1, -1);
 		return skipping(::source_literals::str_militaryadvicesupport_notenoughunits_bestunit.ptr());
@@ -298,7 +298,7 @@ bool civ3::AdvisorWords::military_advice(char* text) {
 	case 2: {
 		// The tribe, which the city's search writes 4 below the entry esp.
 		int32_t tribe_index{};
-		City* city = me()->city_for_message(-1, &tribe_index);
+		City* city = me()->city_for_message(civ3::game_state, -1, &tribe_index);
 		if (!city) return false;
 		// A tribe's name is a city name of the barbarians' civilization.
 		biq::CityName* tribe = &the_scenario().civilizations[0].city_names[tribe_index];
@@ -308,12 +308,12 @@ bool civ3::AdvisorWords::military_advice(char* text) {
 	}
 	case 3: {
 		Espionage* spy = me()->espionage_record(1);
-		if (!spy->can_run_mission()) return false;
+		if (!spy->can_run_mission(civ3::game_state)) return false;
 		// The ESPN record of the spy's planting (4): whether the spy's kind performs it.
 		if (!(the_scenario().espionage[4].performed_by & spy->kind)) return false;
 		uint32_t p = 1;
 		for (; p < 32; ++p) {
-			Player* them = player(p);
+			Player* them = player(civ3::game_state, p);
 			if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(them->id) & 31)))) continue;
 			if (!(me()->contact[static_cast<int32_t>(p)] & Player::has_contact)) continue;
 			if (me()->spy[static_cast<int32_t>(p)]) continue;

@@ -47,17 +47,17 @@ using namespace civ3;
 
 bool civ3::install::min_install() { return false; }
 
-bool civ3::install::startup_init() {
+bool civ3::install::startup_init(civ3::GameState& rules_state) {
 	for (const char* const folder : {::source_literals::str_saves.ptr(), ::source_literals::str_saves_auto.ptr(), ::source_literals::str_scenarios_folder.ptr()})
 		crt::_mkdir(folder);
-	civ3::no_game_running() = 1;
+	rules_state.no_game_running = 1;
 	char* const version =
-		the_scenario().resolve(::civ3::source_literals::str_version_txt.ptr(), true);
+		rules_state.scenario.resolve(rules_state, ::civ3::source_literals::str_version_txt.ptr(), true);
 	civ3::engine::text_open(version, ::source_literals::str_language_key.ptr());
 	civ3::engine::text_read_line();
 	const uint32_t language = civ3::engine::text_read_number();
 	civ3::engine::text_close();
-	engine::language_set(static_cast<uint32_t>(prefs::read_int(::source_literals::str_language.ptr(), language, 0)));
+	engine::language_set(static_cast<uint32_t>(prefs::read_int(rules_state, ::source_literals::str_language.ptr(), language, 0)));
 	if (static_cast<uint32_t>(civ3::engine::labels_load()) & 0xff) return true;
 	civ3::game::the_interface().start_fonts();
 	return false;

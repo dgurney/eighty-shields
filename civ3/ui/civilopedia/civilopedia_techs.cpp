@@ -296,7 +296,7 @@ void civ3::ui::tech_picture(Form*, int32_t tech, Sprite* sprite) {
 	civ3::temp_str().assign(civ3::the_scenario().techs[static_cast<uint32_t>(tech)].civilopedia.view());
 	civ3::temp_str().append(::source_literals::str_large.get());
 	const auto resolve = [&](const char* name) {
-		return civ3::the_scenario().resolve(name, true);
+		return civ3::the_scenario().resolve(civ3::game_state, name, true);
 	};
 	if (!civ3::engine::text_open(resolve(::civ3::source_literals::str_pedia_icons.ptr()), civ3::temp_str().ptr())) {
 		char* const line = civ3::engine::text_read_line();

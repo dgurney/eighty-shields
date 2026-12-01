@@ -1,5 +1,6 @@
 // The Civilopedia's entries of the unit types (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/game/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/main_screen.h"
@@ -23,7 +24,7 @@ using namespace civilopedia_page;
 // The units' icon of the type, which stands for a picture it has no file
 // of.
 Sprite* unit_icon(CivilopediaEntry* self) {
-	return &the_unit_icons()[civ3::scenario::unit_type(self->record)->icon];
+	return &the_unit_icons()[civ3::scenario::unit_type(civ3::game_state, self->record)->icon];
 }
 
 } // namespace
@@ -44,7 +45,7 @@ void civ3::CivilopediaUnit::draw_page() {
 	constexpr uint32_t depth = 0x288;
 	char* const key = reinterpret_cast<char*>(key_storage);
 	ui::civilopedia_page::Page page(depth);
-	biq::UnitType* t = civ3::scenario::unit_type(self->record);
+	biq::UnitType* t = civ3::scenario::unit_type(civ3::game_state, self->record);
 	ui::civilopedia_page::record_at(self) = t;
 	page.head(self, 0x80000010);
 	page.blue_links();
@@ -108,14 +109,14 @@ void civ3::CivilopediaUnit::draw_page() {
 	// civilization may build, or the barbarians', where it may not build
 	// this one.
 	const auto may_build = [&](Player* player, int32_t type) {
-		return static_cast<uint8_t>(player->may_build_unit_type(type, 0)) != 0;
+		return static_cast<uint8_t>(player->may_build_unit_type(civ3::game_state, type, 0)) != 0;
 	};
-	const auto screen_player = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
+	const auto screen_player = [&] { return player(civ3::game_state, static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	int32_t upgrade = t->upgrade_to;
 	while (upgrade != -1) {
-		Player* builder = may_build(screen_player(), self->record) ? screen_player() : player(0);
+		Player* builder = may_build(screen_player(), self->record) ? screen_player() : player(civ3::game_state, 0);
 		if (may_build(builder, upgrade)) break;
-		upgrade = civ3::scenario::unit_type(upgrade)->upgrade_to;
+		upgrade = civ3::scenario::unit_type(civ3::game_state, upgrade)->upgrade_to;
 	}
 	const bool upgrades = upgrade != -1 && page.pedia->link(CivilopediaEntry::unit, upgrade) != -1;
 	int32_t upgrade_width = 0;

@@ -54,7 +54,7 @@ void civ3::DiplomacyForm::print_section(const FixedString<0x100>& section) {
 	// the other's civilization's text, by the two players' power [guess]
 	// and by the other's mood toward the player, each group of `count`
 	// (#random) lines; its messages so far, not rand, pick one in it.
-	char* const script = civ3::the_scenario().resolve(::civ3::source_literals::str_diplomacy_file.ptr(), true)
+	char* const script = civ3::the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_diplomacy_file.ptr(), true)
 	                            ;
 	if (civ3::engine::text_open(script, section.ptr())) return;
 	bool by_civ = false, by_power = false, by_mood = false;
@@ -79,7 +79,7 @@ void civ3::DiplomacyForm::print_section(const FixedString<0x100>& section) {
 	const uint32_t moods = by_mood ? 3 : 1;
 	uint32_t skip = 0;
 	if (by_civ) {
-		const int32_t race = player(other)->race;
+		const int32_t race = player(civ3::game_state, other)->race;
 		const int32_t text = civ3::the_scenario().civilizations[race].diplomacy_text;
 		skip = moods * (by_power ? 3 : 1) * static_cast<uint32_t>(text >= 0 ? text : race - 1) * count;
 	}
@@ -87,7 +87,7 @@ void civ3::DiplomacyForm::print_section(const FixedString<0x100>& section) {
 		// The player's power [guess: a rank] against the other's: one
 		// above, one below, or otherwise (but further above, which adds
 		// none).
-		const int32_t mine = player(me)->unknown_24, theirs = player(other)->unknown_24;
+		const int32_t mine = player(civ3::game_state, me)->unknown_24, theirs = player(civ3::game_state, other)->unknown_24;
 		if (mine > theirs) {
 			if (mine == theirs + 1) skip += moods * count;
 		} else if (mine == theirs - 1) {
@@ -97,7 +97,7 @@ void civ3::DiplomacyForm::print_section(const FixedString<0x100>& section) {
 		}
 	}
 	if (by_mood) {
-		const int32_t mood = player(other)->mood_toward(me, 0);
+		const int32_t mood = player(civ3::game_state, other)->mood_toward(civ3::game_state, me, 0);
 		if (mood == 4) skip += 2 * count;
 		else if (mood != 0) skip += count;
 	}
@@ -126,7 +126,7 @@ void civ3::DiplomacyForm::print_message(int32_t message, int32_t arg) {
 	const auto param = [&](char* text) { civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.
-	const auto leader = [&] { param(player(self->other)->leader_name()); };
+	const auto leader = [&] { param(player(civ3::game_state, self->other)->leader_name(civ3::game_state)); };
 	const auto offers = [&](TripleList* list) { self->param_offers(0, list, 0); };
 	const auto theirs = [&] () -> civ3::TripleList* { return &self->their_offers[self->other]; };
 	const auto ours = [&] () -> civ3::TripleList* { return &self->our_offers[self->other]; };
@@ -184,7 +184,7 @@ void civ3::DiplomacyForm::ai_answer() {
 	words->trade_word[0] = 0;
 	const auto me = civ3::the_main_screen().screen_player;
 	TripleList* ours = &self->our_offers[self->other], *theirs = &self->their_offers[self->other];
-	const int32_t answer = player(self->other)->consider_trade(ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
+	const int32_t answer = player(civ3::game_state, self->other)->consider_trade(civ3::game_state, ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
 	char* const into = words->trade_word.ptr();
 	switch (answer) {
 	case 0x24: ui::advisor_say_script(::source_literals::str_advice_deal_accept.ptr(), into, &line_at, &other_at, &value_at); break;
@@ -200,12 +200,12 @@ void civ3::DiplomacyForm::ai_answer() {
 void civ3::DiplomacyForm::ai_mood() {
 	DiplomacyForm* self = this;
 	const auto me = civ3::the_main_screen().screen_player;
-	int32_t mood = 0x32 - 3 * player(self->other)->attitude_toward(me, false);
+	int32_t mood = 0x32 - 3 * player(civ3::game_state, self->other)->attitude_toward(civ3::game_state, me, false);
 	mood = mood < 0x14 ? 0x14 : mood > 0x50 ? 0x50 : mood;
 	TripleList* ours = &self->our_offers[self->other], *theirs = &self->their_offers[self->other];
 	// The AI's answer to the trade, as a message: its acceptance, or one of
 	// its four rejections.
-	switch (player(self->other)->consider_trade(ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr))) {
+	switch (player(civ3::game_state, self->other)->consider_trade(civ3::game_state, ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr))) {
 	case 0x24: mood += 0x14; break;
 	case 0x25: break;
 	case 0x27: mood -= 0x14; break;

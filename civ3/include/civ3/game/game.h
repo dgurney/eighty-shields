@@ -12,6 +12,8 @@
 // is the second of a saved game.
 namespace civ3 {
 
+struct GameState;
+
 namespace game {
 // How one date compares with another (Date::compare_founding).
 enum class Order { earlier, same, later };
@@ -21,14 +23,14 @@ enum class Order { earlier, same, later };
 struct Date : DataIO {
 	// The DataIO base: 0x00, "DATE": its record is 0x1c to 0x6f
 	const DataIO& io() const { return *this; }
-	Date();
+	explicit Date(GameState&);
 	// A date of a turn: as made, then the turn's date.
-	explicit Date(int32_t turn);
+	Date(GameState&, int32_t turn);
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	virtual uint32_t read_old_record(const void*);
 	// Its text, which its format (date_format) writes and reads as a string;
 	// empty from its construction, whose bytes past the NUL are the heap's.
@@ -60,11 +62,11 @@ struct Date : DataIO {
 	game::Order compare_founding(Date* b);
 
 	// The date at the time scale's start, as its constructor leaves it.
-	void reset_to_start();
-	void set_turn(int32_t turn);
-	int32_t units_at_turn(uint32_t turn);
+	void reset_to_start(GameState&);
+	void set_turn(GameState&, int32_t turn);
+	int32_t units_at_turn(GameState&, uint32_t turn);
 	// The date at `turn` of a scale of weeks: its week and year; the week from 1.
-	uint32_t set_turn_weeks(uint32_t turn);
+	uint32_t set_turn_weeks(GameState&, uint32_t turn);
 };
 
 // A date's record's block: all of its fields after the DataIO.
@@ -75,14 +77,14 @@ inline constexpr SavedRange<Date> date_block = CIV3_SAVED(Date, text, unknown_6c
 struct Plague : DataIO {
 	// The DataIO base: 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
 	const DataIO& io() const { return *this; }
-	Plague();
+	explicit Plague(GameState&);
 	// Its dates at the start and no plague yet (the original inlines it).
-	void reset();
+	void reset(GameState&);
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	int32_t unknown_1c;                // 0x01c
 	int32_t occurrences;               // 0x020, 0 from the constructor: the plagues that have ended
 	int32_t unknown_24;                // 0x024, 0 from the constructor
@@ -100,7 +102,7 @@ struct Plague : DataIO {
 struct GameBase : DataIO {
 	// The DataIO base: 0x000, "GAME"
 	const DataIO& io() const { return *this; }
-	GameBase();
+	explicit GameBase(GameState&);
 	// Its arrays by continent (with their count), tech and building freed,
 	// the rest of its arrays, then its members' destructors (its plague's
 	// and the plague's dates', its date's) and its records'. The game's own
@@ -113,9 +115,9 @@ struct GameBase : DataIO {
 	// The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
 	// (vtable 0x0066cb04), its write, read and size, which return the
 	// record's bytes.
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	int32_t save_nonce;                // 0x01c, rand() % 1024, set as each save starts
 	uint32_t preferences;              // 0x020, the new-game setup's are or'ed into it as the setup is read
 	uint32_t flags;                    // 0x024, Game::keep_random_state; the setup's rules at a new game
@@ -257,6 +259,7 @@ struct GameBase : DataIO {
 };
 
 struct Game : GameBase {
+	using GameBase::GameBase;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 
@@ -273,7 +276,7 @@ struct Game : GameBase {
 	// The kinds of game set-up (thiscall on the game, which it does not read):
 	// bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
 	// its own (not the default rules that it loaded).
-	bool has_setup_kind(uint8_t kinds);
+	bool has_setup_kind(GameState&, uint8_t kinds);
 	// Whether the debug bits hold all of `bits`; in a network game the cheats'
 	// bits 4 and 8 are cleared first (0x00427310).
 	bool has_debug_bit(uint32_t bits);
@@ -283,37 +286,37 @@ struct Game : GameBase {
 	// The AI players' negotiations of a turn (thiscall on the game, which it
 	// does not read): each AI player in the game, from one that the turn moves
 	// on, negotiates with all.
-	void ai_diplomacy();
+	void ai_diplomacy(GameState&);
 	// The AI's trade rate of the game's difficulty.
-	int32_t ai_trade_margin();
+	int32_t ai_trade_margin(GameState&);
 	// The allocations of the record's arrays that its read makes after
 	// freeing them, of `count` continents (which it sets) and of the TECH and
 	// BLDG records' counts, unfilled.
 	void allocate_continents(int32_t count);
-	void allocate_tech_array();
-	void allocate_wonder_arrays();
+	void allocate_tech_array(GameState&);
+	void allocate_wonder_arrays(GameState&);
 	// The arrays freed and made anew for the scenario's counts: by tech, the
 	// wonders' (as none), the kinds of builds' (with their kinds filled), and
 	// the allocation and the free of those.
-	void reset_tech_array();
-	void reset_wonder_arrays();
-	void reset_building_arrays();
-	void allocate_kind_arrays();
+	void reset_tech_array(GameState&);
+	void reset_wonder_arrays(GameState&);
+	void reset_building_arrays(GameState&);
+	void allocate_kind_arrays(GameState&);
 	// The kinds of builds that a BLDG, a PRTO or a TECH record is
 	// (civ3/game/build_kinds.cpp), those its often counts for with `often`.
-	int32_t kinds_of_building(int32_t building, bool often);
-	int32_t kinds_of_unit_type(int32_t type, bool often);
-	int32_t kinds_of_tech(int32_t tech);
+	int32_t kinds_of_building(GameState&, int32_t building, bool often);
+	int32_t kinds_of_unit_type(GameState&, int32_t type, bool often);
+	int32_t kinds_of_tech(GameState&, int32_t tech);
 
-	void update_averages();
-	int32_t culture_to_win();
+	void update_averages(GameState&);
+	int32_t culture_to_win(GameState&);
 
 	// The players' power ranking [guess: its use] (thiscall on the game).
-	void power_ranking();
+	void power_ranking(GameState&);
 
 	// Value of (x, y) as a city site for `player` (-1 if invalid, >0 if valid).
 	// `details`, when non-null, receives the 11 dwords of last-tile yields and counts.
-	int32_t city_site_value(int32_t x, int32_t y, int32_t player, bool fussy, int32_t* details);
+	int32_t city_site_value(GameState&, int32_t x, int32_t y, int32_t player, bool fussy, int32_t* details);
 };
 
 // The new-game setup: the choices of the setup's screens, which the game
@@ -449,7 +452,7 @@ namespace game {
 // game of months or weeks; within a part of the time scale its years over
 // that part's per turn, without the turns of the parts before, as the
 // original has it (cdecl).
-int32_t year_to_turn(int32_t year);
+int32_t year_to_turn(GameState&, int32_t year);
 
 } // namespace game
 
@@ -458,29 +461,29 @@ int32_t year_to_turn(int32_t year);
 // resources that run out every fifth turn, and the volcanoes and global
 // warming.
 namespace world {
-void plague();
-void resource_upkeep();
-void climate();
+void plague(GameState&);
+void resource_upkeep(GameState&);
+void climate(GameState&);
 // Lava over (x, y), as an eruption sends it (civ3/game/world_turn.cpp).
-void volcano_lava(int32_t x, int32_t y);
+void volcano_lava(GameState&, int32_t x, int32_t y);
 // The turn loop's (civ3/game/turn_loop.cpp): the turn between the players'
 // (perform_interturn), and the two most cultured cities marked.
-void interturn();
-void mark_culture_leaders();
+void interturn(GameState&);
+void mark_culture_leaders(GameState&);
 // The people's turns (hotseat and play by email's too), and the game's loop
 // of starts and turns (`mode` 0 a new game, else a loaded one's, 0x521 for
 // none [guess]).
-void people_turns();
-void game_loop(int32_t mode);
+void people_turns(GameState&);
+void game_loop(GameState&, int32_t mode);
 } // namespace world
 
 } // namespace civ3
 
 namespace civ3::game {
 
-void save_version_reset();
-void game_start_single();
+void save_version_reset(GameState&);
+void game_start_single(GameState&);
 
-uint32_t game_prepare_start();
+uint32_t game_prepare_start(GameState&);
 
 } // namespace civ3::game

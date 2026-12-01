@@ -27,11 +27,11 @@ inline Surface* surface_of(DiplomacyForm* self) { return self; }
 
 // Whether the other party is played by a person.
 inline bool with_person(DiplomacyForm* self) {
-	return (the_game().human_players & (1u << (player(self->other)->id & 31))) != 0;
+	return (the_game().human_players & (1u << (player(civ3::game_state, self->other)->id & 31))) != 0;
 }
 // The deals in force that `p` keeps with `other`: the first node of its list.
 inline TripleNode* deals(int32_t p, int32_t other) {
-	return static_cast<TripleNode*>(player(p)->lists[other].head);
+	return static_cast<TripleNode*>(player(civ3::game_state, p)->lists[other].head);
 }
 
 // The text buffer.

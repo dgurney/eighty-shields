@@ -184,7 +184,7 @@ void civ3::MpSession::rules_hit(int32_t x, int32_t y, int32_t hovering) {
 		uint32_t& rules = game->rules;
 		rules = (rules & rule) ? rules & ~rule : rules | rule;
 		self->hosting = 1;
-		civ3::game::play_sound_effect(0xd);
+		civ3::game::play_sound_effect(civ3::game_state, 0xd);
 		self->redraw = 1;
 		return;
 	}
@@ -314,7 +314,7 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 			return;
 		const uint8_t ready = own()->ready;
 		own()->ready = ready == 0;
-		civ3::game::play_sound_effect(0xd);
+		civ3::game::play_sound_effect(civ3::game_state, 0xd);
 		static_cast<civ3::net::MpSession*>(self)->send_player(local(), 1);
 	}
 	// The local player's number: the next of a loaded game's players, or of
@@ -325,8 +325,8 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 			const int32_t old = own()->player;
 			own()->player = old + 1;
 			for (;;) {
-				Player* p = player(own()->player);
-				if ((in_game & (1u << (static_cast<uint32_t>(p->id) & 31))) && player(own()->player)->id != 0) {
+				Player* p = player(civ3::game_state, own()->player);
+				if ((in_game & (1u << (static_cast<uint32_t>(p->id) & 31))) && player(civ3::game_state, own()->player)->id != 0) {
 					civ3::the_main_screen().screen_player = own()->player;
 					break;
 				}
@@ -465,14 +465,14 @@ void civ3::MpSession::left_up(int32_t x, int32_t y) {
 			r->player = start + 1;
 			for (;;) {
 				const int32_t p = r->player;
-				const int32_t id = player(p)->id;
+				const int32_t id = player(civ3::game_state, p)->id;
 				if ((in_game & (1u << (static_cast<uint32_t>(id) & 31))) && id != 0) break;
 				if (p == start) return;
 				r->player = p + 1;
 				if (p + 1 == 32) r->player = 1;
 			}
 		}
-		const int32_t civ = self->from_save ? player(r->player)->race
+		const int32_t civ = self->from_save ? player(civ3::game_state, r->player)->race
 		                                       : civ3::the_scenario().leaders[r->player - 1]
 		                                             .civ
 		                                             ;
@@ -504,8 +504,8 @@ void civ3::MpSession::on_right_up(int32_t x, int32_t y) {
 		bool done = true;
 		if (self->from_save) {
 			for (;;) {
-				Player* p = player(own()->player);
-				if ((in_game & (1u << (static_cast<uint32_t>(p->id) & 31))) && player(own()->player)->id != 0) {
+				Player* p = player(civ3::game_state, own()->player);
+				if ((in_game & (1u << (static_cast<uint32_t>(p->id) & 31))) && player(civ3::game_state, own()->player)->id != 0) {
 					civ3::the_main_screen().screen_player = own()->player;
 					break;
 				}
@@ -545,7 +545,7 @@ void civ3::MpSession::on_right_up(int32_t x, int32_t y) {
 			continue;
 		if (r->player <= 1) r->player = ui::mp_session_player_limit() + 1;
 		r->player -= 1;
-		const int32_t civ = self->from_save ? player(r->player)->race
+		const int32_t civ = self->from_save ? player(civ3::game_state, r->player)->race
 		                                       : civ3::the_scenario().leaders[r->player - 1]
 		                                             .civ
 		                                             ;
@@ -692,7 +692,7 @@ void civ3::MpSession::command(int32_t id) {
 		const uint32_t own_id = mp_player::record(local())->id;
 		drop(local(), own_id);
 		self->result = 0;
-		civ3::game::play_sound_effect(1);
+		civ3::game::play_sound_effect(civ3::game_state, 1);
 		static_cast<::civ3::Window*>(self)->end_modal();
 	} else if (id >= 0) {
 		// The host's kick of the player in row id: where the player has
@@ -712,7 +712,7 @@ void civ3::MpSession::command(int32_t id) {
 		                   (self->joined_at[k] > 0 && now() - static_cast<uint32_t>(self->joined_at[k]) > 10000);
 		if (kicks) {
 			drop(k, mp_player::record(k)->id);
-			civ3::game::play_sound_effect(0x25);
+			civ3::game::play_sound_effect(civ3::game_state, 0x25);
 			return;
 		}
 		Popup* popup = static_cast<Popup*>(civ3::ui::get_popup_form());

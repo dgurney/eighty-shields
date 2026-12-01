@@ -80,7 +80,7 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b;
 // civilizations' (whose first entry is the second argument, 1).
 constexpr int32_t pedia_civilization = 0xc, pedia_civilizations = 0xd;
 
-void sound(uint32_t s) { civ3::game::play_sound_effect(s); }
+void sound(uint32_t s) { civ3::game::play_sound_effect(civ3::game_state, s); }
 void refresh(PlayerSetup* self) { static_cast<::civ3::Window*>(self)->refresh(); }
 void finish(PlayerSetup* self, int32_t result, uint32_t s) {
 	self->result = result;
@@ -270,7 +270,7 @@ void limits(PlayerSetup* self) {
 		if (!defaults() || static_cast<uint32_t>(picked) > 0xd) break;
 		const Limit& limit = table[picked];
 		limit_key_at.assign(cstr::view(limit.key));
-		limit_label_at.assign(cstr::view((civ3::labels::get(limit.label))));
+		limit_label_at.assign(cstr::view((civ3::labels::get(civ3::game_state, limit.label))));
 		auto&& v = value(picked);
 		static_cast<Popup*>(entry)->set_script_text(civ3::script_path().ptr(), limit_key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 		choice = picked;
@@ -350,7 +350,7 @@ void civ3::PlayerSetup::name_leader() {
 			gender = l->gender;
 		}
 		const auto field = [&](uint32_t label_at, const char* text, uint32_t size) {
-			popup->choices_storage.text_fields()->add(civ3::labels::get(label_at), text, size);
+			popup->choices_storage.text_fields()->add(civ3::labels::get(civ3::game_state, label_at), text, size);
 		};
 		field(0x388, name_at.ptr(), 0x14);
 		field(0x38c, formal_at.ptr(), 0x14);
@@ -377,8 +377,8 @@ void civ3::PlayerSetup::name_leader() {
 	if (!renamed) return;
 	civ3::engine::text_param_string(0, l->leader_name.ptr(), -1, -1);
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_customgender.ptr(), -1, 0, 0, 0);
-	popup->choices()->add_choice(civ3::labels::get(0x41c), 0);
-	popup->choices()->add_choice(civ3::labels::get(0x420), 1);
+	popup->choices()->add_choice(civ3::labels::get(civ3::game_state, 0x41c), 0);
+	popup->choices()->add_choice(civ3::labels::get(civ3::game_state, 0x420), 1);
 	popup->preset = gender;
 	l->gender = popup->show(0, 0);
 }
@@ -403,13 +403,13 @@ void civ3::PlayerSetupPicker::open_picker() {
 	// each civilization that no one has and is playable, but its own.
 	{
 		const int32_t civ = own();
-		add(civ == 0 ? civ3::labels::get(0x354) : civ == civ3::the_scenario().civilization_count ? civ3::labels::get(0x884) : civ_name(civ), civ);
+		add(civ == 0 ? civ3::labels::get(civ3::game_state, 0x354) : civ == civ3::the_scenario().civilization_count ? civ3::labels::get(civ3::game_state, 0x884) : civ_name(civ), civ);
 	}
 	int32_t rows = 1;
 	for (int32_t k = 0; k <= civ3::the_scenario().civilization_count; ++k) {
 		++rows;
-		if (k == 0 && own() != 0) add(civ3::labels::get(0x354), 0);
-		else if (k == civ3::the_scenario().civilization_count && own() != civ3::the_scenario().civilization_count) add(civ3::labels::get(0x884), k);
+		if (k == 0 && own() != 0) add(civ3::labels::get(civ3::game_state, 0x354), 0);
+		else if (k == civ3::the_scenario().civilization_count && own() != civ3::the_scenario().civilization_count) add(civ3::labels::get(civ3::game_state, 0x884), k);
 		else if ((~taken & civ3::bit(k)) && static_cast<uint32_t>(civ3::the_scenario().game_setup.is_playable(k)))
 			add(civ_name(k), k);
 		else --rows;

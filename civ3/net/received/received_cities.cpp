@@ -30,7 +30,7 @@ namespace {
 
 void civ3::MpObject::receive_rate_change(net::RateChangeMessage* message) {
 	const int32_t p = message->player;
-	Player* pl = player(p);
+	Player* pl = player(civ3::game_state, p);
 	// The rate moved and the other of luxury and science, by their index
 	// from luxury_rate; tax is the third.
 	const uint32_t moved = message->science ? 1 : 0, other = message->science ? 0 : 1;
@@ -43,28 +43,28 @@ void civ3::MpObject::receive_rate_change(net::RateChangeMessage* message) {
 		int32_t taken = -change;
 		if (-have != change && have <= -change) taken = have;
 		rate(moved) = have - taken;
-		pl->recompute_economy();
+		pl->recompute_economy(civ3::game_state);
 		pl->tax_rate += taken;
-		pl->recompute_economy();
+		pl->recompute_economy(civ3::game_state);
 		sound = 0x1f;
 	} else {
 		const int32_t have = rate(moved);
 		if (cap < have + change) change = cap - have;
 		rate(moved) = have + change;
-		pl->recompute_economy();
+		pl->recompute_economy(civ3::game_state);
 		if (10 < rate(other) + rate(moved)) {
 			rate(other) = 10 - rate(moved);
-			pl->recompute_economy();
+			pl->recompute_economy(civ3::game_state);
 		}
 		if (10 < pl->tax_rate + rate(other) + rate(moved)) {
 			pl->tax_rate = 10 - rate(other) - rate(moved);
-			pl->recompute_economy();
+			pl->recompute_economy(civ3::game_state);
 		}
 		sound = 0x20;
 	}
 	if (p != civ3::the_main_screen().screen_player) return;
 	if (!civ3::engine::is_window_shown(&the_domestic_advisor())) return;
-	civ3::game::play_sound_effect(sound);
+	civ3::game::play_sound_effect(civ3::game_state, sound);
 	if (civ3::engine::is_window_shown(&the_domestic_advisor())) ui::window_refresh(static_cast<Form*>(&the_domestic_advisor()));
 }
 
@@ -85,7 +85,7 @@ void civ3::MpObject::receive_specialist_type(net::SpecialistTypeMessage* message
 	const int32_t type = message->worker_type;
 	citizen->worker_type = type;
 	if (type != civ3::the_scenario().default_citizen) citizen->mood = 4;
-	city->recompute_food_and_yields();
+	city->recompute_food_and_yields(civ3::game_state);
 	City* home = find_city(cities, citizen->city_id);
 	if (!home || home->owner != civ3::the_main_screen().screen_player) return;
 	Form* form = static_cast<Form*>(&the_city_form());

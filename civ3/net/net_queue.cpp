@@ -235,7 +235,7 @@ template <class F> void walk(NetQueue* q, F each) {
 
 // (0x00484420, net_queue_write) The count, then each message that a save
 // keeps (queue_saves), whole, to `bytes`; it returns the bytes written.
-uint32_t civ3::net::NetQueue::write(void* bytes) {
+uint32_t civ3::net::NetQueue::write(civ3::GameState&, void* bytes) {
 	NetQueue* q = this;
 	// The count first, then the messages after it, and the count again as
 	// the copy counted them.
@@ -256,7 +256,7 @@ uint32_t civ3::net::NetQueue::write(void* bytes) {
 }
 
 // (0x00484520, net_queue_record_size) The bytes NetQueue::write writes.
-uint32_t civ3::net::NetQueue::record_size() {
+uint32_t civ3::net::NetQueue::record_size(civ3::GameState&) {
 	NetQueue* q = this;
 	uint32_t size = NetQueue::count_size;
 	walk(q, [&](MessageHead* m) { size += queue_saves(m) ? m->size : 0; });

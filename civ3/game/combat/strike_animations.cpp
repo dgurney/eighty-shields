@@ -42,9 +42,9 @@ using civ3::Map;
 using civ3::Player;
 using civ3::Unit;
 using civ3::PointerVector;
-uint32_t preferences(Unit* u) {
-	civ3::biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
-	return civ3::the_game().preferences_for(type->unit_class);
+uint32_t preferences(civ3::GameState& rules_state, Unit* u) {
+	civ3::biq::UnitType* type = &rules_state.scenario.unit_types[u->type];
+	return rules_state.game.preferences_for(type->unit_class);
 }
 void running(bool value) { civ3::game::the_interface().set_animating(value); }
 void show(int32_t x, int32_t y) {
@@ -68,30 +68,30 @@ void destination(Animation* a, int32_t x, int32_t y) {
 	a->to_x = pixel(x, 7) + 64;
 	a->to_y = pixel(y, 6) + 32;
 }
-void finish_motion(Unit* u) {
+void finish_motion(civ3::GameState& rules_state, Unit* u) {
 	while (!u->animation.summary()->AnimationSummary::complete()) {
-		const int32_t hp = static_cast<int32_t>(static_cast<uint32_t>(u->max_hit_points()) - static_cast<uint32_t>(u->damage));
+		const int32_t hp = static_cast<int32_t>(static_cast<uint32_t>(u->max_hit_points(rules_state)) - static_cast<uint32_t>(u->damage));
 		if (hp <= 0) break;
 		civ3::game::the_interface().run_animations();
 	}
 }
-void reveal(Unit* u, int32_t x, int32_t y) {
+void reveal(civ3::GameState& rules_state, Unit* u, int32_t x, int32_t y) {
 	int32_t dx{}, dy_storage{};
 	int32_t& dy = dy_storage;
 	for (int32_t i = 0; i < 9; ++i) {
 		civ3::map::neighbor_offset(i, &dx, &dy);
-		const int32_t nx = civ3::the_map().wrap_x(x + dx);
-		const int32_t ny = civ3::the_map().wrap_y(y + dy);
-		if (civ3::the_map().in_bounds(nx, ny))
-			civ3::player(u->owner)->see_by_units(nx, ny);
+		const int32_t nx = rules_state.scenario.map.wrap_x(x + dx);
+		const int32_t ny = rules_state.scenario.map.wrap_y(y + dy);
+		if (rules_state.scenario.map.in_bounds(nx, ny))
+			civ3::player(rules_state, u->owner)->see_by_units(rules_state, nx, ny);
 	}
 	civ3::game::the_interface().redraw_sight();
 }
 int32_t centered(int32_t value, int32_t dimension) {
 	return value > dimension / 2 ? value - dimension : value < -(dimension / 2) ? value + dimension : value;
 }
-int32_t approach_y(int32_t from, int32_t to) {
-	const int32_t height = civ3::the_map().height;
+int32_t approach_y(civ3::GameState& rules_state, int32_t from, int32_t to) {
+	const int32_t height = rules_state.scenario.map.height;
 	return to < height / 2 && from >= height / 2 && from - to > 2 ? to + height : to;
 }
 
@@ -112,23 +112,23 @@ void end_drop(Unit* u) {
 	u->animation.kind = 0;
 	u->animation.queued_kind = Animation::idle;
 }
-void forget_drop(Unit* u, int32_t x, int32_t y) {
+void forget_drop(civ3::GameState& rules_state, Unit* u, int32_t x, int32_t y) {
 	u->unknown_24e = 0;
 	civ3::game::the_interface().clear_battle_units();
 	civ3::game::the_interface().show_battle(false);
-	u->update_strike_sight(x, y);
+	u->update_strike_sight(rules_state, x, y);
 }
 } // namespace
 
 // 0x005c7e90: Revoke temporary strike visibility around (x, y) if no friendly unit still sees each tile.
-void civ3::Unit::update_strike_sight(int32_t x, int32_t y) {
+void civ3::Unit::update_strike_sight(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t dx{};
 	int32_t dy{};
 	int32_t next{};
-	Map* map = &the_map();
-	IdList* units = &the_unit_list();
-	TileUnits* list = &the_tile_units();
+	Map* map = &rules_state.scenario.map;
+	IdList* units = &rules_state.unit_list;
+	TileUnits* list = &rules_state.tile_units;
 	const auto on_map = [&](int32_t tx, int32_t ty) { return tx >= 0 && tx < map->width && ty >= 0 && ty < map->height; };
 	const auto index = [&](int32_t tx, int32_t ty) {
 		return (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(ty) + ((static_cast<uint32_t>(tx) & 0xFFFF) >> 1)) & 0xFFFF;
@@ -140,11 +140,11 @@ void civ3::Unit::update_strike_sight(int32_t x, int32_t y) {
 			const int32_t mx = map->wrap_x(tx + dx);
 			const int32_t my = map->wrap_y(ty + dy);
 			if (!on_map(mx, my) || !map->in_bounds(mx, my)) continue;
-			Tile* t = map->tile(index(mx, my));
+			Tile* t = map->tile(rules_state, index(mx, my));
 			int32_t id = list->get(static_cast<int32_t>(t->get_unit()), &next);
 			while (id != -1) {
 				Unit* other(static_cast<Unit*>(units->object(id)));
-				if (other && other->owner == u->owner && other != u && other->can_see_tile(tx, ty)) return true;
+				if (other && other->owner == u->owner && other != u && other->can_see_tile(rules_state, tx, ty)) return true;
 				const int32_t slot = next;
 				if (list->slots && slot >= 0 && slot <= list->last) {
 					TileUnitSlot* s = &list->slots[slot];
@@ -164,21 +164,21 @@ void civ3::Unit::update_strike_sight(int32_t x, int32_t y) {
 		const int32_t ny = map->wrap_y(y + dy);
 		if (!on_map(nx, ny)) continue;
 		const int32_t owner = u->owner;
-		uint32_t seen = map->tile(index(nx, ny))->visible[0];
-		seen |= map::tile_at(nx, ny)->visible[1];
-		seen |= map::tile_at(nx, ny)->visible[2];
-		seen |= map::tile_at(nx, ny)->visible_by_recon;
-		if (!(seen & (1u << (static_cast<uint32_t>(civ3::player(owner)->id) & 31)))) continue;
-		if (u->can_see_tile(nx, ny) || seen_by_another(nx, ny)) continue;
-		civ3::player(u->owner)->unsee_by_units(nx, ny);
+		uint32_t seen = map->tile(rules_state, index(nx, ny))->visible[0];
+		seen |= map::tile_at(rules_state, nx, ny)->visible[1];
+		seen |= map::tile_at(rules_state, nx, ny)->visible[2];
+		seen |= map::tile_at(rules_state, nx, ny)->visible_by_recon;
+		if (!(seen & (1u << (static_cast<uint32_t>(civ3::player(rules_state, owner)->id) & 31)))) continue;
+		if (u->can_see_tile(rules_state, nx, ny) || seen_by_another(nx, ny)) continue;
+		civ3::player(rules_state, u->owner)->unsee_by_units(rules_state, nx, ny);
 	}
 	civ3::game::the_interface().redraw_sight();
 }
 
-void civ3::Unit::animate_nuke_launch() {
+void civ3::Unit::animate_nuke_launch(civ3::GameState& rules_state) {
 	Unit* u = this;
 	Animation* a = &u->animation;
-	if (!(preferences(u) & 0x400) || !static_cast<uint8_t>(a->has_launch())) return;
+	if (!(preferences(rules_state, u) & 0x400) || !static_cast<uint8_t>(a->has_launch())) return;
 	if (a->holds_art) {
 		a->direction = 5;
 		play(u, 10);
@@ -190,33 +190,33 @@ void civ3::Unit::animate_nuke_launch() {
 	running(true);
 	const int32_t y = u->y - 2;
 	int32_t top = civ3::game::the_interface().screen_tiles().top;
-	const int32_t height = the_map().height;
+	const int32_t height = rules_state.scenario.map.height;
 	if (top >= height / 2 && y < height / 2 && top - y > 2) top -= height;
 	position(a, u->x, y);
 	destination(a, u->x, top);
 	a->direction = 5;
-	finish_motion(u);
+	finish_motion(rules_state, u);
 }
 
-void civ3::Unit::animate_cruise_missile(int32_t x, int32_t y) {
+void civ3::Unit::animate_cruise_missile(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t dx{};
 	int32_t dy{};
-	if (!(preferences(u) & 0x400)) {
+	if (!(preferences(rules_state, u) & 0x400)) {
 		show(x, y);
-		reveal(u, x, y);
-		u->update_strike_sight(x, y);
+		reveal(rules_state, u, x, y);
+		u->update_strike_sight(rules_state, x, y);
 		running(true);
 		wait(200);
 		running(false);
 		return;
 	}
-	const int32_t direction = map::direction(x - u->x, y - u->y);
+	const int32_t direction = map::direction(rules_state, x - u->x, y - u->y);
 	map::neighbor_offset(direction, &dx, &dy);
 	const int32_t step_x = dx, step_y = dy;
-	int32_t from_x = the_map().wrap_x(x - 2 * step_x);
-	int32_t from_y = the_map().wrap_y(y - 2 * step_y);
-	Map* map = &the_map();
+	int32_t from_x = rules_state.scenario.map.wrap_x(x - 2 * step_x);
+	int32_t from_y = rules_state.scenario.map.wrap_y(y - 2 * step_y);
+	Map* map = &rules_state.scenario.map;
 	const bool near = std::abs(centered(x, map->width) - centered(u->x, map->width)) < 3 &&
 	                  std::abs(centered(y, map->height) - centered(u->y, map->height)) < 3;
 	if (near) {
@@ -226,7 +226,7 @@ void civ3::Unit::animate_cruise_missile(int32_t x, int32_t y) {
 	running(true);
 	show(x, y);
 	civ3::game::the_interface().run_animations();
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	const int32_t old_x = u->x, old_y = u->y;
 	u->x = from_x;
 	u->y = from_y;
@@ -238,7 +238,7 @@ void civ3::Unit::animate_cruise_missile(int32_t x, int32_t y) {
 	const auto step = [&] {
 		const int32_t nx = map->wrap_x(from_x + step_x);
 		const int32_t ny = map->wrap_y(from_y + step_y);
-		u->animate_move(from_x, from_y, direction, a->holds_art != 0, false);
+		u->animate_move(rules_state, from_x, from_y, direction, a->holds_art != 0, false);
 		from_x = nx;
 		from_y = ny;
 		u->x = nx;
@@ -263,11 +263,11 @@ void civ3::Unit::animate_cruise_missile(int32_t x, int32_t y) {
 	}
 	u->x = old_x;
 	u->y = old_y;
-	u->update_strike_sight(x, y);
+	u->update_strike_sight(rules_state, x, y);
 	running(false);
 }
 
-void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
+void civ3::Unit::animate_sdi(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t center_x = (civ3::game::the_interface().screen_tiles().left + civ3::game::the_interface().screen_tiles().right) / 2;
 	const int32_t center_y = (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
@@ -275,10 +275,10 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 	// The effect's animation, a local of the frame made here.
 	ZeroFilled<Animation> effect_storage;
 	Animation* effect = effect_storage.get();
-	if (!(preferences(u) & 0x400)) {
+	if (!(preferences(rules_state, u) & 0x400)) {
 		show(x, y);
-		reveal(u, x, y);
-		u->update_strike_sight(x, y);
+		reveal(rules_state, u, x, y);
+		u->update_strike_sight(rules_state, x, y);
 		running(true);
 		wait(200);
 		running(false);
@@ -294,7 +294,7 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		running(true);
 		civ3::game::the_interface().run_animations();
 		running(false);
-		reveal(u, x, y);
+		reveal(rules_state, u, x, y);
 		u->unknown_24e = 1;
 		civ3::game::the_interface().add_battle_unit(u);
 		civ3::game::the_interface().show_battle(true);
@@ -303,18 +303,18 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		if ((static_cast<uint32_t>(x) + static_cast<uint32_t>(y)) & 1) from_y = y + 1;
 		Animation* a = &u->animation;
 		position(a, x, from_y);
-		destination(a, x, approach_y(from_y, y - 3));
+		destination(a, x, approach_y(rules_state, from_y, y - 3));
 		const int32_t old_x = u->x, old_y = u->y;
 		u->x = x;
 		u->y = from_y;
 		a->direction = 4;
-		finish_motion(u);
+		finish_motion(rules_state, u);
 		effect->queued_kind = 6;
-		destination(a, x, approach_y(from_y, y - 2));
-		finish_motion(u);
+		destination(a, x, approach_y(rules_state, from_y, y - 2));
+		finish_motion(rules_state, u);
 		static_cast<civ3::UnitTypeArt*>(a->info)->stop_sound(2, a);
 		a->queued_kind = 9;
-		destination(a, x, approach_y(from_y, y));
+		destination(a, x, approach_y(rules_state, from_y, y));
 		a->direction = 5;
 		a->unknown_186 = 1;
 		play(u, 9);
@@ -328,20 +328,20 @@ void civ3::Unit::animate_sdi(int32_t x, int32_t y) {
 		show(center_x, center_y);
 		civ3::game::the_interface().run_animations();
 		running(false);
-		u->update_strike_sight(x, y);
+		u->update_strike_sight(rules_state, x, y);
 		civ3::game::the_interface().clear_battle_effects();
 		civ3::the_unit_art().release_animation(effect);
 	}
 }
 
 // Animate an air drop flight onto (x, y) and restore camera and unit position.
-void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
+void civ3::Unit::animate_air_drop(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t step_dy{};
 	int32_t near_dx{};
 	int32_t near_dy{};
 	int32_t step_dx{};
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	const int32_t top = civ3::game::the_interface().screen_tiles().top, bottom = civ3::game::the_interface().screen_tiles().bottom;
 	int32_t centre_x = (civ3::game::the_interface().screen_tiles().right + civ3::game::the_interface().screen_tiles().left) / 2;
 	const int32_t centre_y = (top + bottom) / 2;
@@ -350,7 +350,7 @@ void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
 		if (centre_y & 1) ++centre_x;
 	}
 	const int32_t direction = static_cast<int32_t>(
-		static_cast<uint32_t>(map::direction(x - u->x, y - u->y)));
+		static_cast<uint32_t>(map::direction(rules_state, x - u->x, y - u->y)));
 	const auto offset = [&](int32_t n, int32_t& dx, int32_t& dy) {
 		map::neighbor_offset(n, &dx, &dy);
 		return std::pair{dx, dy};
@@ -369,7 +369,7 @@ void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
 	running(true);
 	show(x, y);
 	civ3::game::the_interface().run_animations();
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	const int32_t home_x = u->x, home_y = u->y;
 	u->x = from_x;
 	u->y = from_y;
@@ -389,16 +389,16 @@ void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
 		const auto index = [&](int32_t tx, int32_t ty) {
 			return static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(ty) + ((static_cast<uint32_t>(tx) & 0xFFFF) >> 1)) & 0xFFFF);
 		};
-		Player* screen = civ3::player(static_cast<uint32_t>(civ3::game::the_interface().screen_player()));
-		uint32_t seen = map->tile(index(ux, uy))->visible[0];
-		seen |= map::tile_at(ux, uy)->visible[1];
-		seen |= map::tile_at(ux, uy)->visible[2];
-		seen |= map::tile_at(ux, uy)->visible_by_recon;
+		Player* screen = civ3::player(rules_state, static_cast<uint32_t>(civ3::game::the_interface().screen_player()));
+		uint32_t seen = map->tile(rules_state, index(ux, uy))->visible[0];
+		seen |= map::tile_at(rules_state, ux, uy)->visible[1];
+		seen |= map::tile_at(rules_state, ux, uy)->visible[2];
+		seen |= map::tile_at(rules_state, ux, uy)->visible_by_recon;
 		if (seen & (1u << (static_cast<uint32_t>(screen->id) & 31))) {
-			map->tile(index(to_x, to_y));
-			for (int k = 0; k < 3; ++k) map::tile_at(to_x, to_y);
+			map->tile(rules_state, index(to_x, to_y));
+			for (int k = 0; k < 3; ++k) map::tile_at(rules_state, to_x, to_y);
 		}
-		u->animate_move(ux, uy, direction, a->holds_art != 0, false);
+		u->animate_move(rules_state, ux, uy, direction, a->holds_art != 0, false);
 		u->x = to_x;
 		u->y = to_y;
 	};
@@ -412,18 +412,18 @@ void civ3::Unit::animate_air_drop(int32_t x, int32_t y) {
 		destination(a, u->x, u->y);
 		end_drop(u);
 	}
-	forget_drop(u, x, y);
+	forget_drop(rules_state, u, x, y);
 	show(centre_x, centre_y);
 	running(false);
 }
 
 // Animate a paradrop onto (x, y).
-void civ3::Unit::animate_paradrop(int32_t x, int32_t y) {
+void civ3::Unit::animate_paradrop(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	running(true);
 	show(x, y);
 	civ3::game::the_interface().run_animations();
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	const int32_t home_x = u->x, home_y = u->y;
 	Animation* a = &u->animation;
 	if (a->holds_art) {
@@ -441,17 +441,17 @@ void civ3::Unit::animate_paradrop(int32_t x, int32_t y) {
 	wait(0xc8);
 	u->x = home_x;
 	u->y = home_y;
-	forget_drop(u, x, y);
+	forget_drop(rules_state, u, x, y);
 	running(false);
 }
 
 // 0x005cb990: Fly a strike unit one step and trigger `effect`'s hit animation partway across.
-void civ3::Unit::animate_strike_flight(int32_t x, int32_t y, int32_t direction, Animation* effect, bool follow) {
+void civ3::Unit::animate_strike_flight(civ3::GameState& rules_state, int32_t x, int32_t y, int32_t direction, Animation* effect, bool follow) {
 	Unit* u = this;
 	int32_t dx{};
 	int32_t dy{};
 	map::neighbor_offset(direction, &dx, &dy);
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	int32_t to_x = map->wrap_x(dx + x);
 	int32_t to_y = map->wrap_y(dy + y);
 	if (!follow) return;
@@ -472,7 +472,7 @@ void civ3::Unit::animate_strike_flight(int32_t x, int32_t y, int32_t direction, 
 	Animation* a = &u->animation;
 	aim(a, pixel(to_x, 7), pixel(to_y, 6));
 	a->queued_kind = walk;
-	a->direction = map::direction(to_x - x, to_y - y);
+	a->direction = map::direction(rules_state, to_x - x, to_y - y);
 	const int32_t start = distance(a);
 	bool hit_queued = false;
 	for (int32_t turns = 0; civ3::game::the_interface().moving_count() > 0;) {
@@ -498,7 +498,7 @@ void civ3::Unit::animate_strike_flight(int32_t x, int32_t y, int32_t direction, 
 }
 
 // 0x005ca860: Animate an air strike flyover and hit effect on (x, y).
-void civ3::Unit::animate_strike(int32_t x, int32_t y) {
+void civ3::Unit::animate_strike(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	// The original's path is MAX_PATH bytes. The INI's path names the unit
 	// icons' folder line twice, and a line is up to TextReader::line_max - 1
@@ -518,23 +518,23 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 	// The effect's animation, a local of the frame made here.
 	ZeroFilled<Animation> effect_storage;
 	Animation* effect = effect_storage.get();
-	if (!(preferences(u) & 0x400)) {
+	if (!(preferences(rules_state, u) & 0x400)) {
 		show(x, y);
-		reveal(u, x, y);
-		u->update_strike_sight(x, y);
+		reveal(rules_state, u, x, y);
+		u->update_strike_sight(rules_state, x, y);
 		running(true);
 		wait(200);
 		running(false);
 		return;
 	}
 	const int32_t direction =
-	    map::direction(x - u->x, y - u->y);
+	    map::direction(rules_state, x - u->x, y - u->y);
 	map::neighbor_offset(direction, &offset_b, &offset_a);
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	const int32_t from_x = map->wrap_x(x - 2 * offset_b);
 	const int32_t from_y = map->wrap_y(y - 2 * offset_a);
 	const int32_t owner = u->owner;
-	civ3::the_scenario().animation_path(u, civ3::player(owner)->era, path.ptr(), owner);
+	rules_state.scenario.animation_path(rules_state, u, civ3::player(rules_state, owner)->era, path.ptr(), owner);
 	civ3::the_unit_art().load_animation(path.ptr(), effect, 0, ~0u, 1, true);
 	effect->unknown_184 = 0;
 	place(effect, pixel(x, 7), pixel(y, 6));
@@ -545,7 +545,7 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 	running(true);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	u->unknown_24e = 1;
 	civ3::game::the_interface().add_battle_unit(u);
 	civ3::game::the_interface().show_battle(true);
@@ -562,19 +562,19 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 		                 map->wrap_y(u->y + step_dy)};
 	};
 	const auto [x1, y1] = next();
-	u->animate_move(from_x, from_y, direction, a->holds_art != 0, false);
+	u->animate_move(rules_state, from_x, from_y, direction, a->holds_art != 0, false);
 	u->x = x1;
 	u->y = y1;
-	u->animate_strike_flight(x1, y1, direction, effect, a->holds_art != 0);
+	u->animate_strike_flight(rules_state, x1, y1, direction, effect, a->holds_art != 0);
 	const auto [x2, y2] = next();
 	u->x = x2;
 	u->y = y2;
-	u->animate_move(x2, y2, direction, a->holds_art != 0, false);
+	u->animate_move(rules_state, x2, y2, direction, a->holds_art != 0, false);
 	const auto [x3, y3] = next();
 	u->x = x3;
 	u->y = y3;
 	map::neighbor_offset(direction, &step_dx, &step_dy);
-	u->animate_move(x3, y3, direction, a->holds_art != 0, false);
+	u->animate_move(rules_state, x3, y3, direction, a->holds_art != 0, false);
 	u->unknown_24e = 0;
 	// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 	civ3::game::the_interface().clear_battle_units();
@@ -590,27 +590,27 @@ void civ3::Unit::animate_strike(int32_t x, int32_t y) {
 		civ3::game::the_interface().run_animations();
 	}
 	running(false);
-	u->update_strike_sight(x, y);
+	u->update_strike_sight(rules_state, x, y);
 	civ3::game::the_interface().clear_battle_effects();
 	civ3::the_unit_art().release_animation(effect);
 }
 
 // 0x005caf80: Spawn a bombardment hit or miss tile effect on (x, y).
-void civ3::Unit::bombard_animation(int32_t x, int32_t y, bool hit) {
+void civ3::Unit::bombard_animation(civ3::GameState& rules_state, int32_t x, int32_t y, bool hit) {
 	Unit* u = this;
-	if (!(preferences(u) & 0x400)) return;
+	if (!(preferences(rules_state, u) & 0x400)) return;
 	Animation* a = &u->animation;
 	if (static_cast<uint8_t>(a->show_attack_once())) return;
-	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
+	biq::UnitType* type = &rules_state.scenario.unit_types[u->type];
 	if (!type->bombard_effects) return;
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	const int32_t screen = civ3::game::the_interface().screen_player();
 	const auto index = [&] { return (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF; };
-	uint32_t seen = map->tile(index())->visible[0];
-	seen |= map->tile(index())->visible[1];
-	seen |= map::tile_at(x, y)->visible[2];
-	seen |= map::tile_at(x, y)->visible_by_recon;
-	if (!(seen & (1u << (static_cast<uint32_t>(civ3::player(screen)->id) & 31)))) return;
+	uint32_t seen = map->tile(rules_state, index())->visible[0];
+	seen |= map->tile(rules_state, index())->visible[1];
+	seen |= map::tile_at(rules_state, x, y)->visible[2];
+	seen |= map::tile_at(rules_state, x, y)->visible_by_recon;
+	if (!(seen & (1u << (static_cast<uint32_t>(civ3::player(rules_state, screen)->id) & 31)))) return;
 	void* const block = civ3::crt::operator_new(uint32_t{sizeof(TileEffect)});
 	TileEffect* const at = block ? new (block) TileEffect : nullptr;
 	TileEffect* e = at;
@@ -625,7 +625,7 @@ void civ3::Unit::bombard_animation(int32_t x, int32_t y, bool hit) {
 	constexpr int32_t hits[4] = {6, 4, 3, 5};
 	constexpr int32_t miss = 7, miss_on_water = 8;
 	const int32_t kind = hit ? hits[which]
-	                     : static_cast<uint8_t>(map->tile(index())->is_water())
+	                     : static_cast<uint8_t>(map->tile(rules_state, index())->is_water())
 	                         ? miss_on_water
 	                         : miss;
 	e->kind = kind;
@@ -641,19 +641,19 @@ void civ3::Unit::bombard_animation(int32_t x, int32_t y, bool hit) {
 	effect->direction = 5;
 	effect->queued_kind = Animation::death;
 	// Linked at the end of the effects' list.
-	if (TileEffect* first = civ3::tile_effects()) {
+	if (TileEffect* first = rules_state.tile_effects) {
 		TileEffect* last(first);
 		while (last->next) last = last->next;
 		last->next = at;
 		e->prev = last;
 	} else {
-		civ3::tile_effects() = at;
+		rules_state.tile_effects = at;
 	}
 	wait(500);
 }
 
 // 0x005c9460: Animate a nuclear detonation on (x, y).
-void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
+void civ3::Unit::animate_nuke_blast(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t centre_x = (civ3::game::the_interface().screen_tiles().right + civ3::game::the_interface().screen_tiles().left) / 2;
 	const int32_t centre_y =
@@ -664,13 +664,13 @@ void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
 	}
 	Animation* a = &u->animation;
 	if (!static_cast<uint8_t>(a->has_drop())) {
-		u->animate_strike(x, y);
+		u->animate_strike(rules_state, x, y);
 		return;
 	}
-	if (!(preferences(u) & 0x400)) {
+	if (!(preferences(rules_state, u) & 0x400)) {
 		show(x, y);
-		reveal(u, x, y);
-		u->update_strike_sight(x, y);
+		reveal(rules_state, u, x, y);
+		u->update_strike_sight(rules_state, x, y);
 		running(true);
 		wait(200);
 		running(false);
@@ -680,7 +680,7 @@ void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
 	running(true);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	civ3::game::the_interface().show_battle(true);
 	u->unknown_24e = 1;
 	civ3::game::the_interface().add_battle_unit(u);
@@ -693,9 +693,9 @@ void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
 	u->x = x;
 	u->y = from_y;
 	place(a, pixel(x, 7), pixel(from_y, 6));
-	aim(a, pixel(x, 7), pixel(approach_y(from_y, y), 6));
+	aim(a, pixel(x, 7), pixel(approach_y(rules_state, from_y, y), 6));
 	a->direction = 4;
-	finish_motion(u);
+	finish_motion(rules_state, u);
 	if (a->holds_art) {
 		civ3::game::the_interface().toggle_shaking();
 		a->direction = 5;
@@ -713,11 +713,11 @@ void civ3::Unit::animate_nuke_blast(int32_t x, int32_t y) {
 	show(centre_x, centre_y);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	u->update_strike_sight(x, y);
+	u->update_strike_sight(rules_state, x, y);
 }
 
 // 0x005cb2a0: Animate a SAM interception on (x, y).
-void civ3::Unit::animate_interception(int32_t x, int32_t y) {
+void civ3::Unit::animate_interception(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t offset_a{}, offset_b_storage{};
 	int32_t& offset_b = offset_b_storage;
@@ -733,19 +733,19 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	// The effect's animation, a local of the frame made here.
 	ZeroFilled<Animation> effect_storage;
 	Animation* effect = effect_storage.get();
-	if (!(preferences(u) & 0x400)) {
+	if (!(preferences(rules_state, u) & 0x400)) {
 		show(x, y);
-		reveal(u, x, y);
-		u->update_strike_sight(x, y);
+		reveal(rules_state, u, x, y);
+		u->update_strike_sight(rules_state, x, y);
 		running(true);
 		wait(200);
 		running(false);
 		return;
 	}
 	const int32_t direction =
-	    map::direction(x - u->x, y - u->y);
+	    map::direction(rules_state, x - u->x, y - u->y);
 	map::neighbor_offset(direction, &offset_a, &offset_b);
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	const int32_t from_x = map->wrap_x(x - 2 * offset_a);
 	const int32_t from_y = map->wrap_y(y - 2 * offset_b);
 	civ3::the_unit_art().load_animation(::source_literals::str_sam_animation.ptr(), effect, 0, ~0u, 1, true);
@@ -759,7 +759,7 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	running(true);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	Animation* a = &u->animation;
 	place(a, pixel(from_x, 7), pixel(from_y, 6));
 	u->unknown_24e = 1;
@@ -777,15 +777,15 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 		                 map->wrap_y(u->y + step_dy)};
 	};
 	const auto [x1, y1] = next();
-	u->animate_move(from_x, from_y, direction, a->holds_art != 0, false);
+	u->animate_move(rules_state, from_x, from_y, direction, a->holds_art != 0, false);
 	u->x = x1;
 	u->y = y1;
 	const auto [x2, y2] = next();
-	u->animate_move(x1, y1, direction, a->holds_art != 0, false);
+	u->animate_move(rules_state, x1, y1, direction, a->holds_art != 0, false);
 	u->x = x2;
 	u->y = y2;
 	a->queued_kind = Animation::death;
-	u->animate_move(x2, y2, direction, a->holds_art != 0, false);
+	u->animate_move(rules_state, x2, y2, direction, a->holds_art != 0, false);
 	const auto [x3, y3] = next();
 	u->x = x3;
 	u->y = y3;
@@ -802,13 +802,13 @@ void civ3::Unit::animate_interception(int32_t x, int32_t y) {
 	show(centre_x, centre_y);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	u->update_strike_sight(x, y);
+	u->update_strike_sight(rules_state, x, y);
 	civ3::game::the_interface().clear_battle_effects();
 	civ3::the_unit_art().release_animation(effect);
 }
 
 // 0x005c9f10: Animate air combat between `u` and `interceptor` over (x, y).
-void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, bool won) {
+void civ3::Unit::animate_air_combat(civ3::GameState& rules_state, int32_t x, int32_t y, Unit* interceptor, bool won) {
 	Unit* u = this;
 	int32_t step_dx{}, step_dy_storage{};
 	int32_t& step_dy = step_dy_storage;
@@ -821,10 +821,10 @@ void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, boo
 		if (centre_x & 1) --centre_x;
 		if (centre_y & 1) ++centre_x;
 	}
-	if (!(preferences(u) & 0x400)) {
+	if (!(preferences(rules_state, u) & 0x400)) {
 		show(x, y);
-		reveal(u, x, y);
-		u->update_strike_sight(x, y);
+		reveal(rules_state, u, x, y);
+		u->update_strike_sight(rules_state, x, y);
 		running(true);
 		if (civ3::net::is_multiplayer()) civ3::game::the_interface().wait(200, 0);
 		running(false);
@@ -833,10 +833,10 @@ void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, boo
 	struct Flight {
 		int32_t direction, x, y;
 	};
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	Flight mine{}, theirs{};
 	mine.direction =
-	    map::direction(x - u->x, y - u->y);
+	    map::direction(rules_state, x - u->x, y - u->y);
 	map::neighbor_offset(mine.direction, &start_dx, &start_dy);
 	mine.x = map->wrap_x(x - 2 * start_dx);
 	mine.y = map->wrap_y(y - 2 * start_dy);
@@ -848,7 +848,7 @@ void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, boo
 	running(true);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	reveal(u, x, y);
+	reveal(rules_state, u, x, y);
 	// Speed up the first flier along a north-south line by 10.
 	const auto north_south = [](int32_t d) { return d == 8 || d == 4; };
 	const auto quicken = [&](int32_t by) {
@@ -882,11 +882,11 @@ void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, boo
 		                 map->wrap_y(f.y + step_dy)};
 	};
 	const auto together = [&] {
-		loser->animate_moves_together(winner, behind.x, behind.y, ahead.x, ahead.y, behind.direction, ahead.direction, loser->animation.holds_art != 0, winner->animation.holds_art != 0);
+		loser->animate_moves_together(rules_state, winner, behind.x, behind.y, ahead.x, ahead.y, behind.direction, ahead.direction, loser->animation.holds_art != 0, winner->animation.holds_art != 0);
 	};
 	{
 		const auto [nx, ny] = step(behind);
-		loser->animate_move(behind.x, behind.y, behind.direction, true, false);
+		loser->animate_move(rules_state, behind.x, behind.y, behind.direction, true, false);
 		behind.x = nx;
 		loser->x = nx;
 		loser->y = ny;
@@ -926,7 +926,7 @@ void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, boo
 		ahead.y = ny;
 		winner->y = ny;
 		map::neighbor_offset(ahead.direction, &step_dx, &step_dy);
-		winner->animate_move(nx, ny, ahead.direction, winner->animation.holds_art != 0, false);
+		winner->animate_move(rules_state, nx, ny, ahead.direction, winner->animation.holds_art != 0, false);
 	}
 	winner->x = winner_x;
 	winner->y = winner_y;
@@ -948,6 +948,6 @@ void civ3::Unit::animate_air_combat(int32_t x, int32_t y, Unit* interceptor, boo
 	show(centre_x, centre_y);
 	civ3::game::the_interface().run_animations();
 	running(false);
-	u->update_strike_sight(x, y);
+	u->update_strike_sight(rules_state, x, y);
 }
 

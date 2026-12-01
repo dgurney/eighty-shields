@@ -54,15 +54,15 @@ h.load_save("saves/aztecs_captive_worker.SAV");
 	Unit* captive(0);
 	for (int32_t id = 0; id <= units->last; ++id) {
 		Unit* u = find_unit(units, id);
-		if (u && u->owner != 0 && player(static_cast<uint32_t>(u->owner))->race != u->race) {
+		if (u && u->owner != 0 && player(civ3::game_state, static_cast<uint32_t>(u->owner))->race != u->race) {
 			captive = u;
 			break;
 		}
 	}
 	h.require(static_cast<bool>(captive), "The saved game has a captured unit of another race");
 	const int32_t owner_id = captive->owner;
-	Player* owner = player(static_cast<uint32_t>(owner_id));
-	h.require(owner->knows_tech_with_flags(0x100000u),
+	Player* owner = player(civ3::game_state, static_cast<uint32_t>(owner_id));
+	h.require(owner->knows_tech_with_flags(civ3::game_state, 0x100000u),
 	          "The captive's owner knows Ritual Sacrifice");
 
 	// An AI's captive: the capture spawns the taken unit for the winner
@@ -73,7 +73,7 @@ h.load_save("saves/aztecs_captive_worker.SAV");
 	for (int32_t i = 1; i < 32 && ai_id < 0; ++i) {
 		const uint32_t bit = 1u << i;
 		if ((game->player_bits & bit) && !(game->human_players & bit) &&
-		    player(static_cast<uint32_t>(i))->race != captive->race)
+		    player(civ3::game_state, static_cast<uint32_t>(i))->race != captive->race)
 			ai_id = i;
 	}
 	h.require(ai_id >= 0, "The game has an AI civilization of another race");
@@ -84,21 +84,21 @@ h.load_save("saves/aztecs_captive_worker.SAV");
 	h.require(sacrifice >= 0, "The scenario has a tech of flag 0x100000");
 	h.set_game_rng(seed);
 	h.set_crt_rng(seed);
-	player(static_cast<uint32_t>(ai_id))->unlock_technology(sacrifice, 0u, 1u, 0u);
-	h.require(player(static_cast<uint32_t>(ai_id))->knows_tech_with_flags(0x100000u),
+	player(civ3::game_state, static_cast<uint32_t>(ai_id))->unlock_technology(civ3::game_state, sacrifice, 0u, 1u, 0u);
+	h.require(player(civ3::game_state, static_cast<uint32_t>(ai_id))->knows_tech_with_flags(civ3::game_state, 0x100000u),
 	          "The AI knows Ritual Sacrifice");
-	Player* ai = player(static_cast<uint32_t>(ai_id));
+	Player* ai = player(civ3::game_state, static_cast<uint32_t>(ai_id));
 	Unit* beside(0);
 	for (int32_t id = 0; id <= units->last; ++id) {
 		Unit* u = find_unit(units, id);
-		if (u && u->owner == ai_id && !map::city_at(u->x, u->y)) {
+		if (u && u->owner == ai_id && !map::city_at(civ3::game_state, u->x, u->y)) {
 			beside = u;
 			break;
 		}
 	}
 	h.require(static_cast<bool>(beside), "The AI has a unit outside its cities");
 	const auto spawn = [&](int32_t x, int32_t y) {
-		return ai->spawn_unit(captive->type, x, y, -1, -1, 1, 0, captive->race);
+		return ai->spawn_unit(civ3::game_state, captive->type, x, y, -1, -1, 1, 0, captive->race);
 	};
 	Unit* field = spawn(beside->x, beside->y);
 	h.require(static_cast<bool>(field), "The capture's spawn makes the AI's captive in the field");
@@ -106,7 +106,7 @@ h.load_save("saves/aztecs_captive_worker.SAV");
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		const int32_t id = u->id;
-		const bool dead = u->ai_dispatch();
+		const bool dead = u->ai_dispatch(civ3::game_state);
 		Unit* after = find_unit(units, id);
 		Record r;
 		r.add("ai", ai_id).add("dead", dead).add("exists", static_cast<bool>(after));
@@ -140,13 +140,13 @@ h.load_save("saves/rome_multiplayer.SAV");
 	         std::pair<const char*, int32_t>{"before_start", start - 50},
 	     }) {
 		city->old_founding_year = year;
-		const uint32_t size = city->record_size();
+		const uint32_t size = city->record_size(civ3::game_state);
 		ScratchString buffer(std::string(size + 16, '\0'));
-		const uint32_t written = city->write(static_cast<void*>(buffer.mut_ptr()));
+		const uint32_t written = city->write(civ3::game_state, static_cast<void*>(buffer.mut_ptr()));
 		DataIO* date = &city->founded;
-		const uint32_t date_size = date->record_size();
+		const uint32_t date_size = date->record_size(civ3::game_state);
 		ScratchString date_buffer(std::string(date_size + 16, '\0'));
-		h.require(date->write(static_cast<void*>(date_buffer.mut_ptr())) == date_size, "The DATE record is written alone");
+		h.require(date->write(civ3::game_state, static_cast<void*>(date_buffer.mut_ptr())) == date_size, "The DATE record is written alone");
 		auto&& bytes = (reinterpret_cast<uint8_t*>(buffer.mut_ptr()));
 		auto&& date_bytes = (reinterpret_cast<uint8_t*>(date_buffer.mut_ptr()));
 		std::string record, date_record;
@@ -158,7 +158,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		record.erase(at, date_record.size());
 		ScratchString old(record);
 		save_minor() = 3;
-		const uint32_t read = city->read(static_cast<void*>(old.mut_ptr()));
+		const uint32_t read = city->read(civ3::game_state, static_cast<void*>(old.mut_ptr()));
 		save_minor() = minor;
 		Date* founded = &city->founded;
 		h.check("year_to_turn", "0x005df710", name,
@@ -233,7 +233,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		crt::fwrite(data.ptr(), 1u, static_cast<uint32_t>(body.size()), out);
 		crt::fclose(out);
 		CrtFile* in = open(path, read_mode);
-		flavors->read(in);
+		flavors->read(civ3::game_state, in);
 		crt::fclose(in);
 	};
 	// Six flavours: the erase of the reset's seventh destroys it
@@ -244,11 +244,11 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.check("flavor_vector_erase", "0x0052dcc0", "read_fewer_than_seven", describe());
 	read_section(9);
 	h.check("flavor_vector_insert", "0x0052d900", "read_more_than_seven", describe());
-	flavors->reset();
+	flavors->reset(civ3::game_state);
 	h.check("flavor_vector_erase", "0x0052dcc0", "reset_after_nine", describe());
 
 	file = open(saved_path, read_mode);
-	flavors->read(file);
+	flavors->read(civ3::game_state, file);
 	crt::fclose(file);
 	h.check("restored", describe());
 }
@@ -367,7 +367,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	int32_t rival = -1;
 	for (int32_t i = 1; i < 32 && rival < 0; ++i)
 		if (i != me && (the_game().player_bits & (1u << i)) &&
-		    (player(static_cast<uint32_t>(me))->contact[i] & 1))
+		    (player(civ3::game_state, static_cast<uint32_t>(me))->contact[i] & 1))
 			rival = i;
 	h.require(rival > 0, "The screen player has met a rival");
 	Scenario* scenario = &the_scenario();

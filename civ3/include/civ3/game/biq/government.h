@@ -5,6 +5,8 @@
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
 
+namespace civ3 { struct GameState; }
+
 // A scenario's GOVT record, a government: a class with a vtable, laid out
 // flat, whose fields from 0x08 on are the BIQ record's, not all in the
 // file's order (the reader reads xenophobic and force_resettlement last, and
@@ -95,7 +97,7 @@ namespace government {
 // A ruler's title of government `gov` for a leader of `gender` (0 or 1),
 // one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
 // object it does not read.
-char* leader_title(const void* unread, int32_t gov, int32_t gender);
+char* leader_title(GameState&, const void* unread, int32_t gov, int32_t gender);
 
 } // namespace government
 

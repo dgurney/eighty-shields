@@ -63,7 +63,7 @@ bool in_battle(Unit* u) {
 // until `each` says to stop.
 template <class Each> void walk(int32_t* next, int32_t first, Each each) {
 	IdList* units = &the_unit_list();
-	for (int32_t id = first; id != -1; id = units::Stack{next}.after())
+	for (int32_t id = first; id != -1; id = units::Stack{next}.after(civ3::game_state))
 		if (Unit* u = find_unit(units, id)) {
 			if (!each(u)) return;
 		}
@@ -72,7 +72,7 @@ template <class Each> void walk(int32_t* next, int32_t first, Each each) {
 // The first unit of the tile (x, y), the cursor at `next`, or -1 off the map.
 int32_t first_unit(int32_t* next, int32_t x, int32_t y) {
 	if (!the_map().in_bounds(x, y)) return -1;
-	return units::Stack{next}.first(map::tile_at(x, y));
+	return units::Stack{next}.first(civ3::game_state, map::tile_at(civ3::game_state, x, y));
 }
 
 } // namespace
@@ -88,17 +88,17 @@ void civ3::MainScreen::wake_transported(int32_t transport) {
 	int32_t* const next = &transport_slot_storage;
 	Unit* t = find_unit(&the_unit_list(), transport);
 	if (!t) return;
-	const int32_t first = civ3::map::first_unit_at(t->x, t->y, next);
+	const int32_t first = civ3::map::first_unit_at(civ3::game_state, t->x, t->y, next);
 	ui::walk(next, first, [&](Unit* u) {
 		const auto loaded = [&] {
 			if (!u->state || u->container == -1) return false;
 			Unit* in = ui::container_of(u);
-			return in && !in->has_ability(0x12);
+			return in && !in->has_ability(civ3::game_state, 0x12);
 		};
 		if (civ3::net::is_multiplayer()) {
-			if (loaded()) u->activate();
+			if (loaded()) u->activate(civ3::game_state);
 		} else if (u->owner == self->screen_player && loaded()) {
-			u->select();
+			u->select(civ3::game_state);
 		}
 		return true;
 	});
@@ -117,10 +117,10 @@ void civ3::MainScreen::wake_all(int32_t of) {
 		if (civ3::net::is_multiplayer()) {
 			if (!u->state || u->container != -1) return true;
 			if (ui::in_battle(u)) return false;
-			u->activate();
+			u->activate(civ3::game_state);
 			the_mp_object().MpObject::send_unit_moved(u, u->id + ui::moved_code);
 		} else if (u->owner == self->screen_player && u->state && u->container == -1) {
-			u->select();
+			u->select(civ3::game_state);
 		}
 		return true;
 	});
@@ -144,12 +144,12 @@ void civ3::MainScreen::fortify_all(int32_t of) {
 			// argument, as the original has it.
 			const uint32_t now = platform::timer::milliseconds();
 			the_mp_object().MpObject::queue_animation(u, ui::fortify_animation, -1, uint8_t{0}, -1, -1, -1, uint8_t{0}, now, -1);
-			u->set_state(ui::fortified);
+			u->set_state(civ3::game_state, ui::fortified);
 			the_mp_object().MpObject::send_unit_moved(u, u->id + ui::moved_code);
 			if (u == civ3::the_main_screen().current_unit_holder.current_unit)
 				civ3::the_main_screen().select_unit(nullptr, 0);
 		} else if (u->owner == self->screen_player && u->state == ui::no_orders) {
-			u->set_state(ui::fortified);
+			u->set_state(civ3::game_state, ui::fortified);
 		}
 		return true;
 	});
@@ -164,7 +164,7 @@ void civ3::MainScreen::abandon_city(int32_t id, int32_t by) {
 	Game* game = &the_game();
 	int32_t most = 0, people = 0;
 	for (int32_t k = 1; k < 32; ++k) {
-		Player* p = player(k);
+		Player* p = player(civ3::game_state, k);
 		if (!(game->player_bits & 1u << (static_cast<uint32_t>(p->id) & 31))) continue;
 		const int32_t n = city->count_citizens_of_race(p->race);
 		if (n >= most) {
@@ -172,20 +172,20 @@ void civ3::MainScreen::abandon_city(int32_t id, int32_t by) {
 			people = k;
 		}
 	}
-	if (people != by) player(people)->relations[by][Player::abandoned_cities] += 1;
+	if (people != by) player(civ3::game_state, people)->relations[by][Player::abandoned_cities] += 1;
 	const int32_t x = city->x, y = city->y;
-	city->raze(int32_t{city->owner}, false);
+	city->raze(civ3::game_state, int32_t{city->owner}, false);
 	// The map drawn anew where the screen's player sees the tile.
 	if (!self->tile_on_screen(x, y, 0, 0)) return;
 	const auto tile = [&] {
 		const uint32_t index = (static_cast<uint32_t>((the_map().width >> 1) * y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
-		return the_map().tile(static_cast<int32_t>(index));
+		return the_map().tile(civ3::game_state, static_cast<int32_t>(index));
 	};
 	const uint32_t a = tile()->visible[0];
 	const uint32_t b = tile()->visible[1];
 	const uint32_t d = tile()->visible[2];
 	const uint32_t recon = tile()->visible_by_recon;
-	const uint32_t seen = static_cast<uint32_t>(player(self->screen_player)->id);
+	const uint32_t seen = static_cast<uint32_t>(player(civ3::game_state, self->screen_player)->id);
 	if (((recon | d) | b | a) & 1u << (seen & 31)) self->animator.map_redraw = 1;
 }
 

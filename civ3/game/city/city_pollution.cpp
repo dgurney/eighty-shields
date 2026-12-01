@@ -43,69 +43,69 @@ constexpr uint32_t message_pause = 1;
 
 // The city's largest size (RULE city_level_max_size[1]), above which its
 // citizens pollute.
-int32_t city_max_size() {
-	return civ3::the_scenario().rules.city_level_max_size[1];
+int32_t city_max_size(civ3::GameState& rules_state) {
+	return rules_state.scenario.rules.city_level_max_size[1];
 }
 
 // Whether one of its improvements that is not obsolete for its owner has the
 // flag.
-bool any_with(City* city, uint32_t flag) {
+bool any_with(civ3::GameState& rules_state, City* city, uint32_t flag) {
 	int32_t count = 0;
-	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-		if (!city->has_improvement(b, true)) continue;
-		const int32_t tech = civ3::scenario::building(b)->obsolete_by;
-		if (tech >= 0 && civ3::player(city->owner)->has_tech(tech)) continue;
-		if (civ3::scenario::building(b)->flags & flag) ++count;
+	for (int32_t b = 0; b < rules_state.scenario.building_count; ++b) {
+		if (!city->has_improvement(rules_state, b, true)) continue;
+		const int32_t tech = civ3::scenario::building(rules_state, b)->obsolete_by;
+		if (tech >= 0 && civ3::player(rules_state, city->owner)->has_tech(rules_state, tech)) continue;
+		if (civ3::scenario::building(rules_state, b)->flags & flag) ++count;
 	}
 	return count != 0;
 }
 
 // Its citizens' over the city's largest size, 1 with mass transit [likely]
 // (a building that removes the population's pollution).
-int32_t from_population(City* city) {
-	const int32_t size = city->population.size, largest = city_max_size();
+int32_t from_population(civ3::GameState& rules_state, City* city) {
+	const int32_t size = city->population.size, largest = city_max_size(rules_state);
 	if (size <= largest) return 0;
 	int32_t p = size - largest;
-	if (p > 0 && any_with(city, Building::removes_population_pollution)) p = 1;
+	if (p > 0 && any_with(rules_state, city, Building::removes_population_pollution)) p = 1;
 	return std::max<int32_t>(p, 0);
 }
 
 // Its improvements', 1 with a building that reduces it [likely: a recycling
 // centre].
-int32_t from_buildings(City* city) {
+int32_t from_buildings(civ3::GameState& rules_state, City* city) {
 	int32_t p = city->pollution;
-	if (p > 0 && any_with(city, Building::reduces_buildings_pollution)) p = 1;
+	if (p > 0 && any_with(rules_state, city, Building::reduces_buildings_pollution)) p = 1;
 	return std::max<int32_t>(p, 0);
 }
 
 } // namespace
 
-int32_t civ3::City::pollution_from_population() {
+int32_t civ3::City::pollution_from_population(civ3::GameState& rules_state) {
 	City* city = this;
-	return from_population(city);
+	return from_population(rules_state, city);
 }
 
-int32_t civ3::City::pollution_from_buildings() {
+int32_t civ3::City::pollution_from_buildings(civ3::GameState& rules_state) {
 	City* city = this;
-	return from_buildings(city);
+	return from_buildings(rules_state, city);
 }
 
-int32_t civ3::City::total_pollution() {
+int32_t civ3::City::total_pollution(civ3::GameState& rules_state) {
 	City* city = this;
-	const int32_t population = from_population(city);
-	return from_buildings(city) + population;
+	const int32_t population = from_population(rules_state, city);
+	return from_buildings(rules_state, city) + population;
 }
 
 // The chance is the total pollution in a hundred, of the game's random
 // numbers; the tile is the first in the city's area, from a random one of
 // the 20 round, that is on the map, the city's and not water.
 // neighbor_offset's offsets are locals 0xc and 8 below the entry esp.
-void civ3::City::spawn_pollution() {
+void civ3::City::spawn_pollution(civ3::GameState& rules_state) {
 	City* city = this;
-	const int32_t buildings = city->pollution_from_buildings();
-	const int32_t total = buildings + city->pollution_from_population();
+	const int32_t buildings = city->pollution_from_buildings(rules_state);
+	const int32_t total = buildings + city->pollution_from_population(rules_state);
 	if (total <= 0) return;
-	Random* random = &the_game().random;
+	Random* random = &rules_state.game.random;
 	if ((random->draw(percent) & 0xFFFF) >= total) return;
 	const int32_t start = random->draw(area_tiles) & 0xFFFF;
 	int32_t dy_storage{};
@@ -113,15 +113,15 @@ void civ3::City::spawn_pollution() {
 	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	for (int32_t i = 1; i <= area_tiles; ++i) {
 		map::neighbor_offset((i + start) % area_tiles + 1, dx, dy);
-		Map* map = &the_map();
+		Map* map = &rules_state.scenario.map;
 		const int32_t x = map->wrap_x(city->x + (*dx));
 		const int32_t y = map->wrap_y(city->y + (*dy));
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-		const auto tile = [&] { return map->tile(index); };
+		const auto tile = [&] { return map->tile(rules_state, index); };
 		if (tile()->city_area != city->id) continue;
 		if (static_cast<uint8_t>(tile()->is_water())) continue;
-		tile()->set_flags(static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
+		tile()->set_flags(rules_state, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
 		if (int32_t{city->owner} != civ3::game::the_interface().screen_player()) return;
 		civ3::engine::text_param_string(0, city->name.ptr(), -1, -1);
 		civ3::game::the_interface().map_message(city->x, city->y, ::source_literals::str_pollution.ptr(), static_cast<int32_t>(message_pause));

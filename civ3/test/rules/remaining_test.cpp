@@ -43,7 +43,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const auto strategic = [&](City* at) {
 		int32_t n = 0;
 		for (int32_t g = 0; g < scenario->resource_count; ++g)
-			if (at->has_resource(g) &&
+			if (at->has_resource(civ3::game_state, g) &&
 			    scenario->resources[static_cast<uint32_t>(g)].is_strategic())
 				++n;
 		return n;
@@ -67,9 +67,9 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
 			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];
-			if (!city->has_resource(g) || !good->is_strategic()) continue;
+			if (!city->has_resource(civ3::game_state, g) || !good->is_strategic()) continue;
 			const std::string caption = std::string(good->name.view()) + ": " +
-			                            std::to_string(player(static_cast<uint32_t>(me))->spare_resources[g] + 1);
+			                            std::to_string(player(civ3::game_state, static_cast<uint32_t>(me))->spare_resources[g] + 1);
 			const ScratchString text(caption);
 			civ3::Sprite* sprite = civ3::the_map_renderer().resource_sprite(good->icon, false);
 			popup->unknown_13d8 = popup->picture_grid()->pictures.count ? nullptr : sprite;
@@ -105,7 +105,7 @@ const auto record = [&](City* city, int32_t size, uint32_t seed) {
 		const int32_t me = the_main_screen().screen_player;
 		return Record().add("city", city->id).add("seed", seed).add("size_before", size)
 		       .add("size", city->population.size).add("diseased", city->diseased)
-		       .add("kind", city->disease_kind).hex("flags", player(static_cast<uint32_t>(me))->flags)
+		       .add("kind", city->disease_kind).hex("flags", player(civ3::game_state, static_cast<uint32_t>(me))->flags)
 		       .add("zoom", civ3::zoom_to_city()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
 	};
 	const auto largest = [&](int32_t me) {
@@ -123,14 +123,14 @@ const auto record = [&](City* city, int32_t size, uint32_t seed) {
 		h.require(city && city->population.size > 1, "The player has a city of more than one citizen");
 		city->diseased = 1;
 		city->disease_kind = 3;
-		uint32_t& flags = player(static_cast<uint32_t>(the_main_screen().screen_player))->flags;
+		uint32_t& flags = player(civ3::game_state, static_cast<uint32_t>(the_main_screen().screen_player))->flags;
 		flags = flags & ~0x10u;
 		civ3::zoom_to_city() = 0;
 		h.set_game_rng(0x2468);
 		h.set_crt_rng(0x2468);
 		const int32_t size = city->population.size;
 		h.queue_input(steps);
-		city->disease();
+		city->disease(civ3::game_state);
 		h.check(name, record(city, size, 0x2468));
 	};
 	diseased("diseased_ok", "key RETURN");

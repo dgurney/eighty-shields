@@ -159,18 +159,18 @@ void civ3::CityForm::button(int32_t id) {
 	switch (id) {
 	case CityForm::production_id:
 		if (self->list_shown) {
-			civ3::game::play_sound_effect(8);
+			civ3::game::play_sound_effect(civ3::game_state, 8);
 			static_cast<::civ3::Window*>(&self->queue_window)->close();
 			close_production();
 			close_queue();
 		} else {
-			civ3::game::play_sound_effect(9);
+			civ3::game::play_sound_effect(civ3::game_state, 9);
 			queue_open();
 		}
 		return;
 	case CityForm::city_view_id:
 		if (civ3::the_scenario().game_setup.unknown_1a72) return;
-		civ3::game::play_sound_effect(7);
+		civ3::game::play_sound_effect(civ3::game_state, 7);
 		the_aerial_view().open_on(static_cast<City*>(self->city));
 		map_city_shown() = self->city;
 		civ3::the_main_screen().center_on(city()->x, city()->y + 2, 0, 1, 0);
@@ -178,27 +178,27 @@ void civ3::CityForm::button(int32_t id) {
 		return;
 	case CityForm::close_id:
 		civ3::engine::tooltip_hide();
-		civ3::game::play_sound_effect(1);
+		civ3::game::play_sound_effect(civ3::game_state, 1);
 		close_screen();
 		return;
 	case CityForm::next_id:
-		civ3::game::play_sound_effect(0x20);
+		civ3::game::play_sound_effect(civ3::game_state, 0x20);
 		next_city();
 		return;
 	case CityForm::previous_id:
-		civ3::game::play_sound_effect(0x1f);
+		civ3::game::play_sound_effect(civ3::game_state, 0x1f);
 		previous_city();
 		return;
 	case CityForm::hurry_id:
-		static_cast<civ3::City*>(self->city)->hurry(0);
+		static_cast<civ3::City*>(self->city)->hurry(civ3::game_state, 0);
 		redraw();
 		return;
 	case CityForm::draft_id:
-		if (!(static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->can_draft(nullptr))) != 0)) return;
+		if (!(static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->can_draft(civ3::game_state, nullptr))) != 0)) return;
 		if (civ3::net::is_multiplayer())
 			the_mp_object().MpObject::send_city_citizens(city()->id, ~0u, ~0u, ~0u, 0);
 		else
-			static_cast<civ3::City*>(self->city)->draft();
+			static_cast<civ3::City*>(self->city)->draft(civ3::game_state);
 		return;
 	case CityForm::governor_id:
 		the_governor().city = city()->id;
@@ -215,13 +215,13 @@ void civ3::CityForm::button(int32_t id) {
 		popup->set_title(self->section_labels[CityForm::resources_label]);
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().resource_count)) - 1; g >= 0; --g) {
-			if (!city()->has_resource(g)) continue;
+			if (!city()->has_resource(civ3::game_state, g)) continue;
 			biq::Resource* good = &civ3::the_scenario().resources[g];
 			if (!(static_cast<uint8_t>(static_cast<uint32_t>(good->is_strategic())) != 0)) continue;
 			civ3::temp_str()[0] = 0;
 			civ3::temp_str().append(cstr::view((good->name.ptr())));
 			civ3::temp_str().append(::civ3::source_literals::str_colon.get());
-			const uint8_t spare = player(city()->owner)->spare_resources[g];
+			const uint8_t spare = player(civ3::game_state, city()->owner)->spare_resources[g];
 			ui::append_decimal(spare + 1);
 			Sprite* sprite =
 				the_map_renderer().resource_sprite(good->icon, false);
@@ -251,9 +251,9 @@ void city_form_draw_production_row(Form* form, int32_t id, int32_t, int32_t x, i
 	Sprite* sprite(0);
 	if (type == City::unit) {
 		const auto owner = [&] { return static_cast<City*>(the_city_form().city)->owner; };
-		const uint32_t icon = static_cast<uint32_t>(civ3::units::icon_index(id, static_cast<int32_t>(owner()), 0));
+		const uint32_t icon = static_cast<uint32_t>(civ3::units::icon_index(civ3::game_state, id, static_cast<int32_t>(owner()), 0));
 		sprite = &the_unit_icons()[static_cast<int32_t>(icon)];
-		recolour_icon(player_palette(player(owner())->colour), sprite, colours);
+		recolour_icon(player_palette(player(civ3::game_state, owner())->colour), sprite, colours);
 		if (!sprite) return;
 	} else if (type == City::improvement) {
 		the_city_form().load_improvement_art();
@@ -322,9 +322,9 @@ void civ3::CityForm::production_open(uint32_t) {
 	const auto city = [&] { return static_cast<City*>(self->city); };
 	const auto unit_count = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().unit_type_count)); };
 	const auto building_count = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().building_count)); };
-	const auto can_build_unit = [&](int32_t t) { return city()->can_build_unit(t, true, 0, 0u); };
+	const auto can_build_unit = [&](int32_t t) { return city()->can_build_unit(civ3::game_state, t, true, 0, 0u); };
 	const auto can_build = [&](int32_t b, uint32_t strict) {
-		return city()->can_build_improvement(b, strict);
+		return city()->can_build_improvement(civ3::game_state, b, strict);
 	};
 	int32_t rows = 0;
 	for (int32_t t = 0; t < unit_count(); ++t)
@@ -601,12 +601,12 @@ char* civ3::CityForm::order_text(int32_t id, int32_t use_stored, int32_t type) {
 		civ3::temp_str().append(::civ3::source_literals::str_dot.get());
 		ui::append_decimal(unit->defence);
 		civ3::temp_str().append(::civ3::source_literals::str_dot.get());
-		const int32_t moves = unit->UnitType::max_move_points(int32_t{city->owner});
+		const int32_t moves = unit->UnitType::max_move_points(civ3::game_state, int32_t{city->owner});
 		ui::append_decimal(moves / civ3::the_scenario().rules.road_movement_rate);
 	} else {
 		civ3::temp_str().append(cstr::view((civ3::the_scenario().buildings[id].name.ptr())));
 	}
-	const int32_t turns = city->turns_to_build(type == City::unit ? City::unit : City::improvement, id, use_stored != 0);
+	const int32_t turns = city->turns_to_build(civ3::game_state, type == City::unit ? City::unit : City::improvement, id, use_stored != 0);
 	if (turns < ui::turns_never.get()) {
 		civ3::temp_str().append(::source_literals::str_bar.get());
 		ui::append_decimal(turns);

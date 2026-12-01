@@ -208,8 +208,8 @@ void civ3::biq::Flavor::read(CrtFile* file) {
 	}
 }
 
-civ3::biq::Flavors::Flavors() { reset(); }
-civ3::biq::Flavors::~Flavors() { reset(); }
+civ3::biq::Flavors::Flavors(civ3::GameState& rules_state) { reset(rules_state); }
+civ3::biq::Flavors::~Flavors() { reset(civ3::game_state); }
 
 civ3::biq::Flavors* civ3::biq::Flavors::delete_with(uint32_t flags) {
 	biq::Flavors* f = this;
@@ -238,7 +238,7 @@ civ3::biq::FlavorVector::~FlavorVector() {
 // name, seven relations of 0); each flavour's relations made as many as
 // the count, 100 to itself and 50 to each other; and, once the labels are
 // loaded, the seven names from them, cut to 254 bytes.
-void civ3::biq::Flavors::reset() {
+void civ3::biq::Flavors::reset(civ3::GameState& rules_state) {
 	biq::Flavors* f = this;
 	uint32_t zero{};
 	f->version = biq::Flavors::current_version;
@@ -266,7 +266,7 @@ void civ3::biq::Flavors::reset() {
 	if (!civ3::engine::text_buffer_filled()) return;
 	StringPool* labels = &the_text_buffer();
 	for (uint32_t k = 0; k < static_cast<uint32_t>(biq::Flavors::default_relation_count); ++k) {
-		const char* const label = text_labels()[static_cast<int32_t>(first_name_label + k)];
+		const char* const label = rules_state.text_labels[static_cast<int32_t>(first_name_label + k)];
 		char* const text = labels->check_ptr(static_cast<const char*>(label));
 		biq::Flavor* flavor = &f->flavors.first[k];
 		flavor->name.assign_padded("");
@@ -278,10 +278,10 @@ void civ3::biq::Flavors::reset() {
 // as many flavours, copies of a default one (version 1, no name, seven
 // relations of 0); then each flavour's relations made as many as the count
 // before its read.
-void civ3::biq::Flavors::read(CrtFile* file) {
+void civ3::biq::Flavors::read(civ3::GameState& rules_state, CrtFile* file) {
 	biq::Flavors* f = this;
 	uint32_t result_storage{};
-	f->reset();
+	f->reset(rules_state);
 	uint32_t zero{};
 	const auto get = [&](int32_t* at) { crt::fread(static_cast<void*>(at), 4u, 1u, file); };
 	get(&f->version);

@@ -68,17 +68,17 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	picker->set_parent(static_cast<Window*>(&the_main_screen()));
 	ui::city_production_picker(city, picker);
 	const uint8_t own = city->owner;
-	const int32_t government = civ3::player(own)->government;
-	const int32_t gender = player(own)->leader_gender();
-	char* const title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
+	const int32_t government = civ3::player(civ3::game_state, own)->government;
+	const int32_t gender = player(civ3::game_state, own)->leader_gender(civ3::game_state);
+	char* const title = civ3::biq::government::leader_title(civ3::game_state, &leader_titles(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	Civilopedia* pedia = &the_civilopedia();
 	const auto link = [&](int32_t t, int32_t k) { return pedia->linked_entry(t, k); };
-	const auto improvement_link = [&](int32_t b) { return link(b, static_cast<int32_t>(civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b)))); };
+	const auto improvement_link = [&](int32_t b) { return link(b, static_cast<int32_t>(civ3::biq::building::civilopedia_kind(civ3::game_state, static_cast<uint32_t>(b)))); };
 	char* const unit_name = type == City::unit ? civ3::the_scenario().unit_types[id].name.ptr() : 0;
 	if (type == City::improvement) {
-		char* const name = civ3::scenario::building(id)->name.ptr();
+		char* const name = civ3::scenario::building(civ3::game_state, id)->name.ptr();
 		civ3::engine::text_param_link(0, name, improvement_link(id));
 	} else if (type == City::unit) {
 		civ3::engine::text_param_link(0, unit_name, link(id, unit_link));
@@ -97,7 +97,7 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 		ImprovementArt* art = &the_improvement_art()[id];
 		picture(art->load_icon(int32_t{own}, false));
 	} else if (type == City::unit) {
-		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(id, static_cast<int32_t>(own), 0));
+		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(civ3::game_state, id, static_cast<int32_t>(own), 0));
 		picture(&the_unit_icons()[static_cast<int32_t>(index)]);
 	}
 	civ3::the_main_screen().show_tile(int32_t{city->x}, int32_t{city->y});

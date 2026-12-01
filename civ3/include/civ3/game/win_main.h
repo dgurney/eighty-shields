@@ -9,18 +9,20 @@
 
 namespace civ3 {
 
+struct GameState;
+
 using UiRect = jgl::Rect;
 struct UnitArt;
 
 // WinMain's arguments (the instance, the previous one, the command line and
 // the window's show state) are not read.
-int32_t win_main();
+int32_t win_main(GameState&);
 
 namespace flavors {
 // The AI's flavours' preferences: FlavorRelationType, 0 to 4 (4 where it is
 // outside), and FlavorRelationPortion and FlavorTechBasePortion, percentages
 // (90 and 30 by default) kept as fractions (0x004406e0).
-void read_prefs();
+void read_prefs(GameState&);
 } // namespace flavors
 
 namespace unit_art {

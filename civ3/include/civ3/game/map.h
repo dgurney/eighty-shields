@@ -16,6 +16,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 // A tile's record, the tile's DataIO base at 0x3c (tile_dataio_vtable),
 // whose methods take the tile from it.
 struct TileIO : DataIO {
@@ -23,9 +25,9 @@ struct TileIO : DataIO {
 	// The scalar deleting destructor of the tile whose DataIO is at `io` (the
 	// DataIO's vtable's slot 0).
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 };
 
 // A tile: a class with a base of its own and its record. The base's fields
@@ -37,7 +39,7 @@ struct TileIO : DataIO {
 struct Tile;
 struct TileBase {
 	// Its vtable: Tile's, or TileBase's while the base's constructor runs
-	TileBase();
+	explicit TileBase(GameState&);
 	// The base's destructor (0x005e9890) does nothing but restore its vtable.
 	virtual ~TileBase();
 	virtual Vtable class_vtable() const;
@@ -181,16 +183,16 @@ struct TileBase {
 	static constexpr uint32_t slot_count = 0x134 / 4;
 
 	// The rivers' bits of `mask` cleared, and remove_river once none is left.
-	virtual void clear_rivers(uint8_t);
+	virtual void clear_rivers(GameState&, uint8_t);
 	virtual void set_art(int32_t);
 	// Rivers added, and a desert made a flood plain.
-	virtual void add_rivers(uint8_t);
+	virtual void add_rivers(GameState&, uint8_t);
 	virtual int32_t base_terrain();
-	virtual int32_t building_owner();
+	virtual int32_t building_owner(GameState&);
 	// -1, after asking get_city or get_building.
-	virtual int32_t city_owner();
+	virtual int32_t city_owner(GameState&);
 	// Clearing a road clears the railroad too.
-	virtual void clear_flags(int32_t, uint32_t, int32_t, int32_t);
+	virtual void clear_flags(GameState&, int32_t, uint32_t, int32_t, int32_t);
 	virtual int32_t get_art();
 	// The renderer forwards the whole result to the camp slot (MapRenderer::draw_buildings).
 	virtual uint32_t get_barbarian_tribe();
@@ -220,13 +222,13 @@ struct TileBase {
 	virtual uint8_t has_mine(uint32_t);
 	virtual uint8_t has_pollution_or_craters(uint32_t);
 	virtual uint8_t has_radar(uint32_t);
-	virtual uint8_t has_railroad(uint32_t);
+	virtual uint8_t has_railroad(GameState&, uint32_t);
 	virtual uint8_t has_river();
 	virtual uint8_t has_outpost(uint32_t);
 	virtual uint8_t has_barricade(uint32_t);
 	virtual uint8_t has_craters(uint32_t);
 	virtual uint8_t has_pollution(uint32_t);
-	virtual uint8_t has_road(uint32_t);
+	virtual uint8_t has_road(GameState&, uint32_t);
 	virtual uint8_t has_victory_location();
 	// Bit 23 of the features: a tile without which its landmass would fall
 	// apart (map::mark_chokepoints), which the AI asks of city sites and its
@@ -238,45 +240,45 @@ struct TileBase {
 	virtual uint8_t is_snowcapped();
 	virtual uint8_t is_water();
 	// No rivers nor their features, and a flood plain made desert.
-	virtual void remove_river();
+	virtual void remove_river(GameState&);
 	// The base's fields, the version and the terrain.
-	virtual void reset(int32_t);
+	virtual void reset(GameState&, int32_t);
 	virtual TileBase* scalar_deleting_destructor(uint32_t);
 	virtual void set_barbarian_tribe(int16_t);
 	virtual void set_building(int16_t);
 	// A city or building that is not -1 sets unknown_24 to 0 too.
 	virtual void set_city(int16_t);
 	// Setting an overlay sets or clears those it goes with or excludes.
-	virtual void set_flags(int32_t, uint32_t, int32_t, int32_t);
+	virtual void set_flags(GameState&, int32_t, uint32_t, int32_t, int32_t);
 	// The base terrain: `type` where it is land below a flood plain, else
 	// grassland; a water type, else coast below it and ocean above.
-	virtual void set_land_base(int32_t);
+	virtual void set_land_base(GameState&, int32_t);
 	virtual void set_landmark(bool);
 	virtual void set_landmass(int16_t);
-	virtual void set_resource(int32_t);
+	virtual void set_resource(GameState&, int32_t);
 	virtual void set_stage(int32_t);
 	// The terrain type, or the base terrain for Tile::any.
-	virtual void set_terrain(int32_t);
+	virtual void set_terrain(GameState&, int32_t);
 	// The terrain and its base, then the map told of (x, y) unless both are -1.
-	virtual void set_terrain_at(int32_t, int32_t, int32_t);
+	virtual void set_terrain_at(GameState&, int32_t, int32_t, int32_t);
 	virtual void set_territory(uint8_t);
 	virtual void set_unit(int32_t);
 	virtual void set_unknown_24(int32_t);
 	virtual void set_unknown_34(int32_t);
 	virtual void set_victory_location(int16_t);
-	virtual void set_water_base(int32_t);
+	virtual void set_water_base(GameState&, int32_t);
 	virtual uint32_t terrain_flags();
 	// The terrain that its terrain's worker job (TERR worker_job) makes of it,
 	// the map's of that job [likely], and its pollution's (TERR
 	// pollution_effect); the base terrain for Tile::any. The first is -1 without
 	// a job, the second as the record has it.
-	virtual int32_t terrain_rule_70();
-	virtual int32_t terrain_rule_74();
+	virtual int32_t terrain_rule_70(GameState&);
+	virtual int32_t terrain_rule_74(GameState&);
 	virtual int32_t terrain_type();
 	// After reading a record of an older version (a scenario's old format with
 	// `old_format`): flags split from old_flags, the terrain types of the old
 	// format mapped to today's, and the version today's.
-	virtual void upgrade(bool);
+	virtual void upgrade(GameState&, bool);
 
 	int16_t landmass_of() { return get_landmass(); }
 	int32_t terrain_of() { return terrain_type(); }
@@ -286,7 +288,7 @@ struct TileBase {
 // Its TILE record is its second base, after the base: four records, 0x04
 // to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7.
 struct Tile : TileBase, TileIO {
-	Tile();
+	explicit Tile(GameState&);
 	Vtable vtable() const { return TileBase::vtable(); }
 	// 0x3c
 	const TileIO& io() const { return *this; }
@@ -314,41 +316,41 @@ struct Tile : TileBase, TileIO {
 	                 (radar_cover, 0xd4, 0x4))
 
 	Vtable class_vtable() const override;
-	int32_t building_owner() override;
+	int32_t building_owner(GameState&) override;
 	// The owner of the city or building on it, or -1.
-	int32_t city_owner() override;
+	int32_t city_owner(GameState&) override;
 	// The base's, then for a road of the overlays the trade network told at (x,
 	// y), for the overlays the yields count the city whose area it is in
 	// recomputed, and for pollution, at (x, y) on the map, that city stopping
 	// working the tile (set) or the cities of the tiles around recomputed
 	// (clear).
-	void clear_flags(int32_t, uint32_t, int32_t, int32_t) override;
+	void clear_flags(GameState&, int32_t, uint32_t, int32_t, int32_t) override;
 	// What the player knows of the overlays: the base's for player 0 or one who
 	// sees it now, else the low byte the player last saw.
 	uint32_t get_overlays(uint32_t) override;
 	// None on a city's or a colony's tile whose owner lacks the tech of the
 	// road's or railroad's worker job; otherwise the base's.
-	uint8_t has_railroad(uint32_t) override;
-	uint8_t has_road(uint32_t) override;
+	uint8_t has_railroad(GameState&, uint32_t) override;
+	uint8_t has_road(GameState&, uint32_t) override;
 	// The players' view of it cleared and its effect released, then the base's.
-	void reset(int32_t) override;
+	void reset(GameState&, int32_t) override;
 	Tile* scalar_deleting_destructor(uint32_t) override;
-	void set_flags(int32_t, uint32_t, int32_t, int32_t) override;
+	void set_flags(GameState&, int32_t, uint32_t, int32_t, int32_t) override;
 	// The base's, then the city whose area it is in recomputed.
-	void set_resource(int32_t) override;
+	void set_resource(GameState&, int32_t) override;
 	// The base's, then the city whose area it is in recomputed and the map's
 	// tiles around (x, y) redrawn.
-	void set_terrain_at(int32_t, int32_t, int32_t) override;
+	void set_terrain_at(GameState&, int32_t, int32_t, int32_t) override;
 
 	// The version where it is 2 to 4 (set_stage's), else 0 [what for: not known].
 	int32_t stage();
 	bool in_stage();
 	// Whether it has the improvement (unsigned: none above craters), for player
 	// 0: the byte that its has_ method leaves in al, or 0 or 1.
-	uint8_t has_improvement(uint32_t which);
+	uint8_t has_improvement(GameState&, uint32_t which);
 	// Adds and removes an improvement through the flag methods.
-	void add_improvement(uint32_t which);
-	void remove_improvement(uint32_t which);
+	void add_improvement(GameState&, uint32_t which);
+	void remove_improvement(GameState&, uint32_t which);
 	// The destructor: its effect released, then its bases' (the DataIO's,
 	// then the base's).
 	~Tile() override;
@@ -362,30 +364,30 @@ struct Tile : TileBase, TileIO {
 	bool has_colony();
 	// Of its terrain's TERR record, or of the record's landmark for a landmark:
 	// the irrigation bonus, the movement cost and the defence bonus.
-	int32_t irrigation_bonus();
-	int32_t movement_cost();
-	int32_t defence_bonus();
+	int32_t irrigation_bonus(GameState&);
+	int32_t movement_cost(GameState&);
+	int32_t defence_bonus(GameState&);
 	// Its terrain's mining and road bonuses, the same way.
-	int32_t mining_bonus();
-	int32_t road_bonus();
+	int32_t mining_bonus(GameState&);
+	int32_t road_bonus(GameState&);
 	// Its resource, or -1 where it has none or the player lacks the resource's
 	// tech.
-	int32_t resource_visible_to(int32_t player);
+	int32_t resource_visible_to(GameState&, int32_t player);
 	// The food, shields and commerce of its terrain alone, the same way.
-	int32_t base_food();
-	int32_t base_shields();
-	int32_t base_commerce();
+	int32_t base_food(GameState&);
+	int32_t base_shields(GameState&);
+	int32_t base_commerce(GameState&);
 	// Whether its city is the one the player's unknown_1608 holds for its
 	// landmass.
-	bool is_landmass_city(int32_t player);
+	bool is_landmass_city(GameState&, int32_t player);
 	// Whether it has a road that the player may use: one outside the territory
 	// of a player at war with them.
-	bool has_road_for(uint8_t player);
+	bool has_road_for(GameState&, uint8_t player);
 	// Its animated effect of `kind` (civ3/game/tile_effects.cpp): the old one
 	// removed, a new one made at (x, y), its art loaded and placed, from a
 	// random frame of its kind 3 with `random_start`, and linked at the end of
 	// the effects' list. The last argument is unread.
-	void start_effect(int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t unread);
+	void start_effect(GameState&, int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t unread);
 	// Its effect removed from the animator, and none.
 	void stop_effect();
 	// Whether its terrain is a volcano (0x005da570); and a volcano's erupting
@@ -398,7 +400,7 @@ struct Tile : TileBase, TileIO {
 	// 0, an airfield's, outpost's or radar tower's makes its object (the unit's
 	// job's end, units::build_airfield and the others), then the tile's
 	// set_flags.
-	void set_flags_by(int32_t kind, uint32_t mask, int32_t x, int32_t y, Unit* u);
+	void set_flags_by(GameState&, int32_t kind, uint32_t mask, int32_t x, int32_t y, Unit* u);
 
 	// A tile's BIQ record, its version set to Tile::current_version first.
 	// Returns fseek's result.
@@ -407,7 +409,7 @@ struct Tile : TileBase, TileIO {
 	// it; its version 2 where the record has none or the scenario's is below
 	// 12.00 (`old_version`), then the record upgraded from it (with
 	// `old_format`) and the version made current.
-	int32_t read_biq(CrtFile* file, int32_t old_format, bool old_version);
+	int32_t read_biq(GameState&, CrtFile* file, int32_t old_format, bool old_version);
 };
 // Where the original offsets place its record: right after the base.
 static_assert(offsetof(Tile, explored) == sizeof(TileBase) + sizeof(TileIO));
@@ -423,7 +425,7 @@ struct Continent : DataIO, IdItem {
 	Vtable item_class() const override;
 	void delete_with(uint32_t flags) override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t record_size() override;
+	uint32_t record_size(GameState&) override;
 	void vector_delete(uint32_t flags);
 	// The list-item base: 0x1c
 	Vtable item_vtable() const { return item_class(); }
@@ -521,22 +523,22 @@ struct WorldRecord : DataIO {
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
 	// WRLD record serialization; io is the map's WorldRecord base.
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 };
 
 struct MapBase {
 	static constexpr bool partial = true;
 
 	// Its vtable: the map's (0x00670120) but while its base is built or destroyed
-	MapBase();
+	explicit MapBase(GameState&);
 	// Its resource counts and tiles freed: from here the map is its base,
 	// whose methods its calls reach.
 	virtual ~MapBase();
 	// The map the tiles' methods ask (globals::tile_map, 0x005ea600), which
 	// its constructor sets. It gives the map back.
-	MapBase* set_tile_map();
+	MapBase* set_tile_map(GameState&);
 	virtual Vtable class_vtable() const;
 	Vtable vtable() const { return class_vtable(); }
 	WorldCharacteristics world; // 0x004, the WCHR record
@@ -633,30 +635,30 @@ struct MapBase {
 	// The map table at 0x00670120 reaches map_city_site_value (0x005d3830),
 	// map_progress_step (0x005d16e0), map_resource_site_ok (0x005f3320)
 	// and map_hut_site_ok (0x005f2c60) at these offsets.
-	virtual int32_t city_site_value(int32_t, int32_t);
-	virtual uint8_t resource_site_ok(int32_t, int32_t, int32_t, uint8_t);
+	virtual int32_t city_site_value(GameState&, int32_t, int32_t);
+	virtual uint8_t resource_site_ok(GameState&, int32_t, int32_t, int32_t, uint8_t);
 	virtual uint8_t hut_site_ok(int32_t, int32_t);
 	virtual void progress();
 	virtual void tile_changed(int32_t, int32_t);
-	virtual uint8_t make_tiles(Tile**);
-	virtual void reset_terrain(int32_t, bool);
+	virtual uint8_t make_tiles(GameState&, Tile**);
+	virtual void reset_terrain(GameState&, int32_t, bool);
 	virtual void reorder_continents(const int32_t*);
-	virtual bool zoomed();
+	virtual bool zoomed(GameState&);
 	virtual Tile* tile_xy(int32_t, int32_t);
 	// The map's vtable's lookups, which check nothing: the tile at an index of
 	// the map's tiles, and at (x, y) by tile_at's index, through the vtable.
 	virtual Tile* tile_unchecked(int32_t);
 	virtual Continent* continent(int32_t);
 	virtual int32_t continent_count();
-	virtual Continent* add_continent(Continent*);
-	virtual uint32_t allocate_tiles_for_size();
+	virtual Continent* add_continent(GameState&, Continent*);
+	virtual uint32_t allocate_tiles_for_size(GameState&);
 	// map_allocate_tiles_for_size forwards the whole result (0x005dc190).
-	virtual uint32_t allocate_tiles(uint32_t);
+	virtual uint32_t allocate_tiles(GameState&, uint32_t);
 	virtual void clear_continents();
-	virtual int32_t colony_block(Tile*, int32_t, bool);
-	virtual void find_landmasses();
-	virtual void finish_sorted_continents();
-	virtual void fix_terrain();
+	virtual int32_t colony_block(GameState&, Tile*, int32_t, bool);
+	virtual void find_landmasses(GameState&);
+	virtual void finish_sorted_continents(GameState&);
+	virtual void fix_terrain(GameState&);
 	virtual void free_tiles();
 	virtual uint8_t has_fresh_water(int32_t, int32_t);
 	virtual uint8_t lake_within(int32_t, int32_t, int32_t);
@@ -664,13 +666,13 @@ struct MapBase {
 	// round, whether or not the map wraps; -1 if it is not among the first
 	// `limit`.
 	virtual int32_t neighbor_index(int32_t, int32_t, int32_t, int32_t, int32_t);
-	virtual uint8_t prepare_generation();
+	virtual uint8_t prepare_generation(GameState&);
 	// The record of a tag's index, its address written to `out`, or for -1
 	// the section's count.
-	virtual uint32_t scenario_record(uint32_t, int32_t, void**);
+	virtual uint32_t scenario_record(GameState&, uint32_t, int32_t, void**);
 	// The record lookup of the map's class now, called later on a receiver
 	// (the original loads the slot before its other calls).
-	auto capture_scenario_record() const;
+	auto capture_scenario_record(GameState&) const;
 };
 
 struct MapBuilding;
@@ -698,7 +700,7 @@ inline int32_t wrap_coord(int32_t v, int32_t size, bool wraps) {
 // Its WRLD record is its second base, after the base, with the tiles'
 // after it; the save's after the players' (before them from minor 9).
 struct Map : MapBase, WorldRecord {
-	Map();
+	explicit Map(GameState&);
 	Vtable vtable() const { return MapBase::vtable(); }
 	// 0x1f4
 	const WorldRecord& world_record() const { return *this; }
@@ -725,23 +727,23 @@ struct Map : MapBase, WorldRecord {
 	                 (stored_continent_count, 0x230, 0x2))
 
 	Vtable class_vtable() const override;
-	int32_t city_site_value(int32_t, int32_t) override;
+	int32_t city_site_value(GameState&, int32_t, int32_t) override;
 	void progress() override;
-	uint8_t make_tiles(Tile**) override;
+	uint8_t make_tiles(GameState&, Tile**) override;
 	void reorder_continents(const int32_t*) override;
-	bool zoomed() override;
+	bool zoomed(GameState&) override;
 	// The vtable's record of a landmass, by a tile's `landmass`.
 	Continent* continent(int32_t) override;
 	int32_t continent_count() override;
-	Continent* add_continent(Continent*) override;
+	Continent* add_continent(GameState&, Continent*) override;
 	void clear_continents() override;
 	// The landmasses put in order (civ3/game/map_continents.cpp): the map's
 	// slot finish_sorted_continents_slot, which copies the list's landmasses into
 	// the map's records and empties the list, then the base map's, which sorts
 	// their numbers (map_compare_continents' order) and renumbers the tiles.
-	void finish_sorted_continents() override;
-	uint8_t prepare_generation() override;
-	uint32_t scenario_record(uint32_t, int32_t, void**) override;
+	void finish_sorted_continents(GameState&) override;
+	uint8_t prepare_generation(GameState&) override;
+	uint32_t scenario_record(GameState&, uint32_t, int32_t, void**) override;
 
 	// A row holds width / 2 tiles, so the index is (width / 2) * y + x / 2; the
 	// original halves the width with an arithmetic shift and x's low word, and
@@ -771,71 +773,71 @@ struct Map : MapBase, WorldRecord {
 	// The tile at an index of the map's tiles, or the dummy tile for an index
 	// outside them, or for a map without its tiles; and at (x, y)
 	// (civ3/game/state.h).
-	Tile* tile(int32_t index);
-	Tile* tile_at(int32_t x, int32_t y);
+	Tile* tile(GameState&, int32_t index);
+	Tile* tile_at(GameState&, int32_t x, int32_t y);
 
 	// Recomputes the 25-tile line-of-sight mask around (x, y).
-	void refresh_tile(int32_t x, int32_t y);
+	void refresh_tile(GameState&, int32_t x, int32_t y);
 	Map* scalar_deleting_destructor(uint32_t flags);
 	// Tile yields for player/city; assume_improved counts missing irrigation, mine, or road.
-	int32_t food_yield_at(int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
-	int32_t shield_yield_at(int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
+	int32_t food_yield_at(GameState&, int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
+	int32_t shield_yield_at(GameState&, int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
 	void free_all();
-	int32_t commerce_yield_at(int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
+	int32_t commerce_yield_at(GameState&, int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City* city);
 	Tile* tile_xy_forward(int32_t x, int32_t y);
 	// 0x005d1840
-	void set_up_scenario(int32_t player_count, int32_t* player_civs);
+	void set_up_scenario(GameState&, int32_t player_count, int32_t* player_civs);
 	// 0x005d1980
-	void place_scenario_start_locations(int32_t player_count, int32_t* player_civs);
+	void place_scenario_start_locations(GameState&, int32_t player_count, int32_t* player_civs);
 	// 0x005d1ea0
-	void place_scenario_things();
+	void place_scenario_things(GameState&);
 	int32_t resource_count(int32_t resource);
 	void set_resource_count(int32_t resource, int32_t count);
 	// 0x005d21e0
-	void place_scenario_camps();
-	void alloc_resource_counts();
+	void place_scenario_camps(GameState&);
+	void alloc_resource_counts(GameState&);
 	// 0x005d2370
-	void place_scenario_colonies();
-	bool sea_direction(int32_t x, int32_t y, int32_t player, int32_t* out_direction, int32_t* out_landmass);
+	void place_scenario_colonies(GameState&);
+	bool sea_direction(GameState&, int32_t x, int32_t y, int32_t player, int32_t* out_direction, int32_t* out_landmass);
 	// 0x005d24b0
-	void place_scenario_colony(int32_t player, biq::Colony* record);
+	void place_scenario_colony(GameState&, int32_t player, biq::Colony* record);
 	int32_t largest_adjacent_sea(int32_t x, int32_t y);
 	bool river_within(int32_t x, int32_t y, int32_t count);
 	// 0x005d25f0
-	void place_scenario_cities();
+	void place_scenario_cities(GameState&);
 	bool water_within(int32_t x, int32_t y, int32_t count);
-	int32_t city_site_blocked(int32_t x, int32_t y, int32_t player, bool check_city);
+	int32_t city_site_blocked(GameState&, int32_t x, int32_t y, int32_t player, bool check_city);
 	// 0x005d2b20
-	void place_scenario_city(int32_t player, int32_t civ, biq::City* record);
+	void place_scenario_city(GameState&, int32_t player, int32_t civ, biq::City* record);
 	bool camp_site_ok(int32_t x, int32_t y);
 	bool near_fresh_water(int32_t x, int32_t y, bool through_cities);
-	bool territory_near(int32_t x, int32_t y, int32_t player);
+	bool territory_near(GameState&, int32_t x, int32_t y, int32_t player);
 	// 0x005d2cc0
-	void place_scenario_units();
-	int32_t colony_block_at(int32_t x, int32_t y, int32_t player, uint32_t colonies);
+	void place_scenario_units(GameState&);
+	int32_t colony_block_at(GameState&, int32_t x, int32_t y, int32_t player, uint32_t colonies);
 	// 0x005d2e40
-	void place_scenario_unit(int32_t player, biq::Unit* record);
+	void place_scenario_unit(GameState&, int32_t player, biq::Unit* record);
 	// 0x005f22a0
-	void place_resources(int32_t multiplier);
+	void place_resources(GameState&, int32_t multiplier);
 	void make_continents(int32_t count);
-	int32_t colony_blocked(int32_t x, int32_t y, int32_t player);
+	int32_t colony_blocked(GameState&, int32_t x, int32_t y, int32_t player);
 	// 0x005d3030
-	void reveal(bool all);
+	void reveal(GameState&, bool all);
 	// 0x005f21b0
-	void place_huts(int32_t multiplier);
-	void finish_continents();
+	void place_huts(GameState&, int32_t multiplier);
+	void finish_continents(GameState&);
 	// 0x005eeee0
-	void place_start_locations(bool reset, int32_t seed_offset, int32_t middle_slot, bool group_landmasses, int32_t coastal);
+	void place_start_locations(GameState&, bool reset, int32_t seed_offset, int32_t middle_slot, bool group_landmasses, int32_t coastal);
 	void finalize_settings();
-	void make_land();
-	void separate_continents();
-	void make_coasts();
+	void make_land(GameState&);
+	void separate_continents(GameState&);
+	void make_coasts(GameState&);
 	// Rivers trace edges on a half-tile grid: tile (x, y) is at (2x, 2y), corners at
 	// (2x +- 2, 2y) / (2x, 2y +- 2), edge midpoints at (2x +- 1, 2y +- 1).
-	void make_lakes();
-	void make_rivers();
-	bool river_course(int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight);
-	bool river_fork(int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight, int32_t* scores);
+	void make_lakes(GameState&);
+	void make_rivers(GameState&);
+	bool river_course(GameState&, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight);
+	bool river_fork(GameState&, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight, int32_t* scores);
 	int32_t river_edge_appeal(int32_t x, int32_t y, int32_t direction, int32_t length, int32_t divisor);
 	int32_t river_tile_appeal(int32_t x, int32_t y, int32_t length, int32_t rank);
 	// The map's slot 0x74 (0x005eb580, C3X's Map_impl_generate):
@@ -844,46 +846,46 @@ struct Map : MapBase, WorldRecord {
 	// multiplayer or hotseat game, whose start locations are spread out;
 	// `seafaring`: the players whose civilization is seafaring, whose start
 	// locations are on the coast.
-	void generate(int32_t seed, bool several_people, int32_t seafaring);
-	void add_river_edge(int32_t x, int32_t y, bool ne_sw);
-	void clear_river_edge(int32_t x, int32_t y, bool ne_sw);
+	void generate(GameState&, int32_t seed, bool several_people, int32_t seafaring);
+	void add_river_edge(GameState&, int32_t x, int32_t y, bool ne_sw);
+	void clear_river_edge(GameState&, int32_t x, int32_t y, bool ne_sw);
 	bool river_crosses(int32_t x, int32_t y, int32_t x2, int32_t y2);
 	// A generated map (0x005d16f0): under the busy cursor, the map
 	// generated from `seed` (timeGetTime() for 0), its chokepoints marked, the
 	// tiles refreshed and the game's array per landmass sized.
-	void generate_world(int32_t seed, int32_t seafaring);
+	void generate_world(GameState&, int32_t seed, int32_t seafaring);
 	// The chokepoints (0x005d3100): bit 23 of the features
 	// (Tile::chokepoint) of each tile without which its landmass would fall
 	// apart into parts of more than 25 tiles.
-	void mark_chokepoints();
-	void make_hills();
+	void mark_chokepoints(GameState&);
+	void make_hills(GameState&);
 	void make_regions();
 	void grow_region(int32_t x, int32_t y, uint16_t region);
-	void make_climate();
-	void spread_terrain(int32_t x, int32_t y, int32_t terrain, uint8_t* visited);
-	void add_bonus_grassland(int32_t factor);
-	void fix_tundra_and_coasts();
-	void choose_terrain_art();
+	void make_climate(GameState&);
+	void spread_terrain(GameState&, int32_t x, int32_t y, int32_t terrain, uint8_t* visited);
+	void add_bonus_grassland(GameState&, int32_t factor);
+	void fix_tundra_and_coasts(GameState&);
+	void choose_terrain_art(GameState&);
 	// The radar tower's or outpost's removal at (x, y), where the tile has one
 	// and its list the building its id names.
-	void remove_radar_tower(int32_t x, int32_t y);
-	void remove_outpost(int32_t x, int32_t y);
+	void remove_radar_tower(GameState&, int32_t x, int32_t y);
+	void remove_outpost(GameState&, int32_t x, int32_t y);
 	// A victory location at (x, y) of the list's slot `id` (or the first free
 	// for -1, none where `id` holds one), counted and given to the tile; it, or
 	// none.
-	MapBuilding* add_victory_location(int32_t x, int32_t y, int32_t id);
+	MapBuilding* add_victory_location(GameState&, int32_t x, int32_t y, int32_t id);
 	// The terrain of (x, y) changed (civ3/game/worker_jobs.cpp): set (the tile's
 	// set_terrain_at), and where its base terrain changes, set back unless each
 	// of the four groups of tiles whose corner it is has four base terrains;
 	// else its neighbours drawn anew.
-	void change_tile_terrain(int32_t terrain, int32_t x, int32_t y);
+	void change_tile_terrain(GameState&, int32_t terrain, int32_t x, int32_t y);
 	// How many base terrains the four tiles around the corner at (x, y) have:
 	// those at (x, y - 1), (x - 1, y), (x + 1, y) and (x, y + 1), a coast's
 	// (11) where off the map, unwrapped.
 	int32_t corner_base_terrains(int32_t x, int32_t y);
 	// The resource at (x, y) running out, told where `tell`, and a strategic
 	// one put elsewhere (civ3/game/world_turn.cpp).
-	void resource_runs_out(int32_t x, int32_t y, bool tell);
+	void resource_runs_out(GameState&, int32_t x, int32_t y, bool tell);
 	// How far apart two x or two y coordinates are, the short way round where the
 	// map wraps that way.
 	int32_t distance_x(int32_t x1, int32_t x2);
@@ -893,17 +895,17 @@ struct Map : MapBase, WorldRecord {
 	// Half the sum of distance_x and distance_y.
 	int32_t distance_sum(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 
-	City* stronger_claim(City* a, City* b);
-	int32_t claimant_at(int32_t x, int32_t y);
+	City* stronger_claim(GameState&, City* a, City* b);
+	int32_t claimant_at(GameState&, int32_t x, int32_t y);
 	// Owner assigned by border hole-filling; index > 0 previews a settler's borders.
-	int32_t hole_owner(int32_t x, int32_t y, int32_t index, int32_t owner);
-	void give_tile(int32_t x, int32_t y, int32_t player);
-	void recompute_borders();
+	int32_t hole_owner(GameState&, int32_t x, int32_t y, int32_t index, int32_t owner);
+	void give_tile(GameState&, int32_t x, int32_t y, int32_t player);
+	void recompute_borders(GameState&);
 
 	// The map's resources' count, as the map's lookup gives the game's GOOD
 	// count, its counts of each where it has both, and its fields from 0x150
 	// to the wrap flags. Returns fseek's result.
-	int32_t write_biq(CrtFile* file);
+	int32_t write_biq(GameState&, CrtFile* file);
 	// Its fields as WMAP's reset leaves them: 100 by 100, the players' distance
 	// 1 and count 8, wrapping both ways with flag 4 (5), no seed or
 	// unknown_164, and no start locations.
@@ -915,10 +917,10 @@ struct Map : MapBase, WorldRecord {
 };
 // Where the original offsets place its record: right after the base.
 static_assert(offsetof(Map, unknown_210) == sizeof(MapBase) + sizeof(WorldRecord));
-inline auto MapBase::capture_scenario_record() const {
+inline auto MapBase::capture_scenario_record(GameState& rules_state) const {
 	const bool whole = class_vtable() == CIV3_VTABLE(map_vtable);
-	return [whole](MapBase& receiver, uint32_t tag, int32_t index, void** out) {
-		return whole ? static_cast<Map&>(receiver).Map::scenario_record(tag, index, out) : receiver.MapBase::scenario_record(tag, index, out);
+	return [whole, &rules_state](MapBase& receiver, uint32_t tag, int32_t index, void** out) {
+		return whole ? static_cast<Map&>(receiver).Map::scenario_record(rules_state, tag, index, out) : receiver.MapBase::scenario_record(rules_state, tag, index, out);
 	};
 }
 
@@ -932,43 +934,43 @@ int32_t neighbor_index_of_offset(int32_t dx, int32_t dy, int32_t count);
 int32_t direction_of_offset(int32_t dx, int32_t dy);
 int32_t neighbor_direction(int32_t n);
 // The city at (x, y) on the game's map, or none.
-City* city_at(int32_t x, int32_t y);
+City* city_at(GameState&, int32_t x, int32_t y);
 // (x, y) on a picture of the game's map `width` by `height` (the advisors'
 // maps); 1 for a place off the map, else 0.
-int32_t minimap_place(int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height);
+int32_t minimap_place(GameState&, int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height);
 // The tile at a point of such a picture, and the point's remainders where
 // asked (0x0057a660): 1 off the map.
-int32_t minimap_tile(int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height, int32_t* rem_x, int32_t* rem_y);
+int32_t minimap_tile(GameState&, int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height, int32_t* rem_x, int32_t* rem_y);
 // The first unit on (x, y) of the game's map in the tile units' list, and its
 // next; -1 off the map.
-int32_t first_unit_at(int32_t x, int32_t y, int32_t* next);
+int32_t first_unit_at(GameState&, int32_t x, int32_t y, int32_t* next);
 
 // Who holds (x, y) on the game's map (civ3/game/occupancy.cpp), as player
 // ids, -1 for none. The owner of the city there, and of the colony (or other
 // building) there.
-int32_t city_owner_at(int32_t x, int32_t y);
-int32_t building_owner_at(int32_t x, int32_t y);
+int32_t city_owner_at(GameState&, int32_t x, int32_t y);
+int32_t building_owner_at(GameState&, int32_t x, int32_t y);
 // The owner of the first unit there that a combat would meet, one with an
 // attack or a defence, of those the player sees where `by_sight`: a unit of
 // hidden nationality not the player's counts as the barbarians', and the
 // barbarians' only where no one else's unit is there.
-int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight);
+int32_t combat_occupier_at(GameState&, int32_t x, int32_t y, int32_t player, bool by_sight);
 // The same of any unit there.
-int32_t occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight);
+int32_t occupier_at(GameState&, int32_t x, int32_t y, int32_t player, bool by_sight);
 // The holder of (x, y) as the player sees it: the owner of the city there;
 // else that of the first unit there that the player sees, where `by_sight`,
 // as units::owner_seen_by gives it, the barbarians only where theirs are all
 // there is, and on a building's tile the building's owner where it sees none;
 // and for none the barbarians (0) where the tile has a camp.
-int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight);
+int32_t holder_at(GameState&, int32_t x, int32_t y, int32_t player, bool by_sight);
 // The units at (x, y) that pass a filter of three arguments,
 // or with some filters what they carry.
-int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
+int32_t count_units_at(GameState&, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
 // The defence bonus of the buildings at (x, y) (civ3/game/city_queries.cpp):
 // a city's, by its level and its buildings, none where some of its citizens
 // resist; else a fortress's, or a barricade's twice that. 25 more where
 // `player` (0 to 31) has the tile's bit of radar_cover.
-int32_t building_defence_bonus_at(int32_t x, int32_t y, int32_t player);
+int32_t building_defence_bonus_at(GameState&, int32_t x, int32_t y, int32_t player);
 
 // qsort's comparison of two landmasses' numbers, of the map at
 // landmass_sort_map, which MapBase::finish_sorted_continents sets: -1 where a's comes first

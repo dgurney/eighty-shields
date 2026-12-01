@@ -125,9 +125,9 @@ bool civ3::CampaignScreen::init(uint8_t show_next) {
 	Surface* surface = surface_storage.get();
 	screen->show_next = show_next;
 	CampaignRecord* record = &the_campaign_record();
-	record->read_file();
+	record->read_file(civ3::game_state);
 	const auto resolve = [&](const char* name) {
-		return the_scenario().resolve(name, true);
+		return the_scenario().resolve(civ3::game_state, name, true);
 	};
 	surface->Surface::init(static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0, 1, 0, 0);
 	surface->Surface::read_pcx(resolve(::source_literals::str_campaign_background.ptr()), nullptr, 0, 0x100, 1);
@@ -304,7 +304,7 @@ bool civ3::CampaignScreen::find_next(const char* name) {
 void civ3::CampaignScreen::button(int32_t id) {
 	CampaignScreen* self = this;
 	if (id != exit_id && id != hall_of_fame_id && id != next_id) return;
-	game::play_sound_effect(0u);
+	game::play_sound_effect(civ3::game_state, 0u);
 	self->close();
 	if (id == hall_of_fame_id) the_hall_of_fame().show();
 	else if (id == next_id) self->result = 1;
@@ -313,8 +313,8 @@ void civ3::CampaignScreen::button(int32_t id) {
 namespace civ3::hall_of_fame {
 
 uint32_t screen_key_down(Form* self, int32_t, int32_t key) {
-	if (key == key_escape) game::play_sound_effect(1u);
-	else if (key == key_return) game::play_sound_effect(0u);
+	if (key == key_escape) game::play_sound_effect(civ3::game_state, 1u);
+	else if (key == key_return) game::play_sound_effect(civ3::game_state, 0u);
 	else return 1;
 	self->end_modal();
 	self->close();

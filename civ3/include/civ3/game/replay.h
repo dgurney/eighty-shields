@@ -10,6 +10,8 @@
 // game adds as things happen.
 namespace civ3 {
 
+struct GameState;
+
 // A node of an MSVC 6 std::list, whose head is a node without a value.
 struct ListNode {
 	struct ListNode* next;       // 0x0
@@ -50,9 +52,9 @@ struct ReplayEntry : DataIO {
 	~ReplayEntry() override;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	uint8_t kind;                      // 0x1c, Replay::Kind
 	uint8_t player;                    // 0x1d, whom it happened to (a city's owner, a location's holder)
 	int16_t x;                         // 0x1e
@@ -72,9 +74,9 @@ struct ReplayTurn : DataIO {
 	~ReplayTurn() override;
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	int32_t turn;                      // 0x1c
 	uint8_t unknown_20;                // 0x20, 1 when made
 	uint8_t pad0[3];
@@ -100,9 +102,9 @@ struct Replay : DataIO {
 	DataIO* delete_this(uint32_t) override;
 	// The records' write, read and size (the DataIO vtable's slots 8, 0xc and
 	// 0x10): the bytes written or read, 0 where a nested record's is not above 0.
-	uint32_t write(void*) override;
-	uint32_t read(void*) override;
-	uint32_t record_size() override;
+	uint32_t write(GameState&, void*) override;
+	uint32_t read(GameState&, void*) override;
+	uint32_t record_size(GameState&) override;
 	uint8_t turns_allocator;           // 0x1c, as a turn's entries_allocator
 	uint8_t pad0[3];
 	ListNode* turns;             // 0x20, the list's head node
@@ -120,15 +122,15 @@ struct Replay : DataIO {
 
 	// An entry for now: first a turn for each turn since the last one's, then
 	// the entry, with a copy of `text` where it is not null.
-	void add(uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other);
+	void add(GameState&, uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other);
 	// The log emptied and given a first turn again, that add, and the turn's and
 	// the entry's destructors.
 	void clear();
 	void add_first_turn();
 	// The turns up to the game's added, and that with the cursor set at the
 	// first turn, whose turn it returns.
-	void catch_up();
-	ReplayTurn* first_turn_caught_up(const void* unused);
+	void catch_up(GameState&);
+	ReplayTurn* first_turn_caught_up(GameState&, const void* unused);
 	// The cursor's moves through the turns, which the replay screen steps by:
 	// on to the next turn and back to the previous (each that turn, or none
 	// past the last or at the first), the number of the cursor's turn, and the
@@ -136,7 +138,7 @@ struct Replay : DataIO {
 	ReplayTurn* next_turn();
 	ReplayTurn* previous_turn();
 	int32_t cursor_turn_number();
-	int32_t last_turn_number();
+	int32_t last_turn_number(GameState&);
 };
 
 } // namespace civ3

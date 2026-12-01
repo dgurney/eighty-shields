@@ -154,7 +154,7 @@ const char* civilopedia_of(int32_t race) {
 	return the_scenario().civilizations[race].civilopedia.ptr();
 }
 bool in_game(int32_t p) {
-	return (the_game().player_bits & (1u << (static_cast<uint32_t>(player(p)->id) & 31))) != 0;
+	return (the_game().player_bits & (1u << (static_cast<uint32_t>(player(civ3::game_state, p)->id) & 31))) != 0;
 }
 int32_t leader_x(int32_t kind, uint32_t slot) {
 	return (::source_literals::victory_screen_leader_x.ptr())[static_cast<int32_t>(slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots)];
@@ -207,7 +207,7 @@ struct Remarks {
 Remarks remarks_of(VictoryScreen* self, int32_t p) {
 	Remarks r;
 	const int32_t kind = self->kind, sp = civ3::screen_player();
-	Player* who = player(p);
+	Player* who = player(civ3::game_state, p);
 	if (self->winner == sp && kind != VictoryScreen::retirement) {
 		// To the screen player's victory.
 		if (civ3::the_scenario().game_setup.has_alliances()) {
@@ -233,7 +233,7 @@ Remarks remarks_of(VictoryScreen* self, int32_t p) {
 			for (int k = 0; k < 2; ++k) r.add(labels::remarks_eliminated, 4);
 			if (kind == VictoryScreen::diplomatic) r.repeat(labels::remark_needed_no_allies, 8);
 			if (kind == VictoryScreen::culture) r.repeat(labels::remark_assimilated, 8);
-		} else if (!(player(sp)->contact[p] & Player::has_contact)) {
+		} else if (!(player(civ3::game_state, sp)->contact[p] & Player::has_contact)) {
 			for (int k = 0; k < 2; ++k) r.add(labels::remarks_never_met, 2);
 		}
 		return r;
@@ -358,7 +358,7 @@ void civ3::VictoryScreen::set_up() {
 	reader->init(0x400);
 	surface->Surface::init(static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto resolve = [&](const char* name) {
-		return static_cast<const char*>(the_scenario().resolve(name, true));
+		return static_cast<const char*>(the_scenario().resolve(civ3::game_state, name, true));
 	};
 	// A picture read, and its size, its height asked first.
 	const auto read = [&](const char* name, uint32_t& w, uint32_t& h) {
@@ -402,7 +402,7 @@ void civ3::VictoryScreen::set_up() {
 		const int32_t sp = civ3::screen_player(), w = self->winner, kind = self->kind;
 		int32_t slot = next;
 		civ3::temp_str()[0] = 0;
-		const bool allied = k != w && alliances && (player(w)->treaties[k] & ui::treaty_alliance);
+		const bool allied = k != w && alliances && (player(civ3::game_state, w)->treaties[k] & ui::treaty_alliance);
 		const char* key;
 		if (sp == k) {
 			slot = 0;
@@ -416,7 +416,7 @@ void civ3::VictoryScreen::set_up() {
 			key = ui::mood_key(kind, false, alive, alive && allied);
 		}
 		civ3::temp_str().append(cstr::view(key));
-		civ3::temp_str().append(cstr::view((ui::civilopedia_of(player(k)->race))));
+		civ3::temp_str().append(cstr::view((ui::civilopedia_of(player(civ3::game_state, k)->race))));
 		const char* const path = entry_of();
 		if (slot != 0) {
 			if (slot >= int32_t{VictoryScreen::leader_slots}) continue;
@@ -431,7 +431,7 @@ void civ3::VictoryScreen::set_up() {
 		// The winner's civilization's icon, keyed, over the leaders.
 		civ3::temp_str()[0] = 0;
 		civ3::temp_str().append(cstr::view((::source_literals::str_loved_.ptr())));
-		civ3::temp_str().append(cstr::view((ui::civilopedia_of(player(self->winner)->race))));
+		civ3::temp_str().append(cstr::view((ui::civilopedia_of(player(civ3::game_state, self->winner)->race))));
 		if (const char* const line = entry_of(); line) {
 			uint32_t w, h;
 			read(line, w, h);
@@ -486,7 +486,7 @@ void civ3::VictoryScreen::paint() {
 		self->bubble_y = y < 0 ? 0 : y;
 		self->bubble_x = ui::leader_x(self->kind, static_cast<uint32_t>(self->speaker)) - self->bubble_top.width / 2 + left;
 		ui::bubble(self, [&](Sprite* sprite, int32_t x, int32_t yy) { ui::draw_at(sprite, surface, x, yy); });
-		game::play_sound_effect(ui::remark_sound);
+		game::play_sound_effect(civ3::game_state, ui::remark_sound);
 		ui::draw_remark(self);
 	} else if (now > static_cast<int32_t>(self->last_change + static_cast<uint32_t>(ui::fade_from))) {
 		if (now < static_cast<int32_t>(self->last_change + static_cast<uint32_t>(ui::gone_at))) {

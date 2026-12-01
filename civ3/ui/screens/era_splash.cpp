@@ -75,9 +75,9 @@ void delete_sprite(Sprite*& picture) {
 // global splash's pictures go and it closes.
 void take(bool advisor) {
 	if (advisor) {
-		Player* p = player(the_main_screen().screen_player);
-		const int32_t tech = p->era_free_tech(true);
-		Player* again = player(the_main_screen().screen_player);
+		Player* p = player(civ3::game_state, the_main_screen().screen_player);
+		const int32_t tech = p->era_free_tech(civ3::game_state, true);
+		Player* again = player(civ3::game_state, the_main_screen().screen_player);
 		again->set_research(tech);
 		the_advisors().open_advisor(static_cast<int32_t>(science_advisor));
 	}
@@ -99,7 +99,7 @@ bool advisor_chosen(EraSplash* self) {
 // A picture read into the surface and copied into a new sprite, put at
 // `at`; whether it was read.
 bool picture(Surface* surface, const char* name, Sprite*& at) {
-	char* const path = the_scenario().resolve(name, true);
+	char* const path = the_scenario().resolve(civ3::game_state, name, true);
 	if (surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1)) return false;
 	Sprite* sprite = static_cast<Sprite*>(crt::operator_new(sizeof(Sprite)));
 	at = sprite ? new (sprite) civ3::Sprite : nullptr;
@@ -143,7 +143,7 @@ void civ3::EraSplash::show(int32_t era) {
 		name.append(scenario->eras[k].civilopedia_entry.view());
 	};
 	const auto icons = [&] {
-		return static_cast<const char*>(scenario->resolve(civ3::source_literals::str_pedia_icons.ptr(), true));
+		return static_cast<const char*>(scenario->resolve(civ3::game_state, civ3::source_literals::str_pedia_icons.ptr(), true));
 	};
 	const auto read_name = [&] {
 		name[0] = 0;
@@ -180,12 +180,12 @@ void civ3::EraSplash::show(int32_t era) {
 	// The text: the screen player's title and era, the script's
 	// TECH_NEW_ERA1 or 2.
 	const int32_t s = civ3::the_main_screen().screen_player;
-	Player* p = player(s);
+	Player* p = player(civ3::game_state, s);
 	const int32_t gov = p->government;
-	const int32_t gender = p->leader_gender();
-	char* const title = biq::government::leader_title(&leader_titles(), gov, gender);
+	const int32_t gender = p->leader_gender(civ3::game_state);
+	char* const title = biq::government::leader_title(civ3::game_state, &leader_titles(), gov, gender);
 	engine::text_param_string(0u, static_cast<const char*>(title), -1, -1);
-	const int32_t own_era = player(the_main_screen().screen_player)->era;
+	const int32_t own_era = player(civ3::game_state, the_main_screen().screen_player)->era;
 	char* const era_name = scenario->researcher_name(static_cast<uint32_t>(own_era));
 	engine::text_param_string(1u, static_cast<const char*>(era_name), -1, -1);
 	temp_str()[0] = 0;
@@ -193,7 +193,7 @@ void civ3::EraSplash::show(int32_t era) {
 	const int32_t r = static_cast<int32_t>(crt::rand()) % 2;
 	crt::write_decimal(number.ptr(), (r & 0xffff) + 1);
 	temp_str().append(number.view());
-	const char* const script = static_cast<const char*>(scenario->resolve(civ3::image_strings::script_file(), true));
+	const char* const script = static_cast<const char*>(scenario->resolve(civ3::game_state, civ3::image_strings::script_file(), true));
 	if (!reader->open(script, temp_str().ptr())) {
 		read_name();
 		temp_str()[0] = 0;
@@ -236,7 +236,7 @@ void civ3::EraSplash::show(int32_t era) {
 
 	self->last_step = platform::timer::milliseconds();
 	self->opened = platform::timer::milliseconds();
-	civ3::game::play_sound_effect(0x28);
+	civ3::game::play_sound_effect(civ3::game_state, 0x28);
 	civ3::ui::window_open(self, 0);
 	self->ok.open(0u);
 	self->close_button.open(0u);

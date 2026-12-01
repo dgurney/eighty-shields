@@ -66,7 +66,7 @@ for (const char* save : {"saves/iroquois_growth_limit.SAV", "saves/persia_before
 		const int32_t me = 1;
 		for (int32_t other = 1; other < static_cast<int32_t>(Player::count); ++other) {
 			if (other == me || !(the_game().player_bits & (1u << other))) continue;
-			const bool shared = ui::player_capitals_share_landmass(player(me), other);
+			const bool shared = ui::player_capitals_share_landmass(player(civ3::game_state, me), other);
 			h.check(name + "_player_" + std::to_string(other), Record().add("shared", shared));
 		}
 	}
@@ -384,7 +384,7 @@ void test_network_offers(Harness& h) {
 	{
 		const int32_t other = meeting_other(h);
 		NetworkMeeting m(h, other);
-		h.require(player(m.me)->at_war[other] != 0, "The two are at war");
+		h.require(player(civ3::game_state, m.me)->at_war[other] != 0, "The two are at war");
 		m.put(m.me, C::treaties, 0, 0);
 		h.check("diplomacy_form_receive_put", "0x0051bb60", "peace_put", m.record());
 		m.form->receive_withdraw(other, C::treaties, 0, 0, 0);
@@ -397,7 +397,7 @@ void test_network_offers(Harness& h) {
 	// for each message.
 	const auto at_peace = [&](auto&& act) {
 		const int32_t other = meeting_other(h);
-player(the_main_screen().screen_player)->make_peace(other);
+player(civ3::game_state, the_main_screen().screen_player)->make_peace(civ3::game_state, other);
 		NetworkMeeting m(h, other);
 		Scenario* s = &the_scenario();
 		int32_t tech = -1;
@@ -447,7 +447,7 @@ void test_network_clear_deal(Harness& h) {
 	using C = DiplomacyForm::Category;
 	for (const auto& [name, meeting] : {std::pair{"without_meeting", 0}, std::pair{"in_meeting", 1}}) {
 		const int32_t other = meeting_other(h);
-player(the_main_screen().screen_player)->make_peace(other);
+player(civ3::game_state, the_main_screen().screen_player)->make_peace(civ3::game_state, other);
 		NetworkMeeting m(h, other);
 		m.put(m.me, C::gold, 0, 10);
 		m.put(other, C::gold, 0, 5);
@@ -541,7 +541,7 @@ CIV3_RULE_TEST("ui_lists", "context_menu_right_down", "0x0061a930", test_context
 void test_city_lists(Harness& h) {
 	h.load_save("saves/iroquois_wonders.SAV");
 CityForm* form = &civ3::the_city_form();
-	Player* p = player(1);
+	Player* p = player(civ3::game_state, 1);
 	City* city(static_cast<City*>(the_city_list().object(p->capital)));
 	h.require(static_cast<bool>(city), "The player has a capital");
 	// CityForm::show opens the screen's window before its first draw.

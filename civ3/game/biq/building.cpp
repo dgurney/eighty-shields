@@ -197,8 +197,8 @@ int32_t civ3::biq::Building::write(CrtFile* file) {
 // building_civilopedia_kind(b): the kind of b's Civilopedia entry
 // (Civilopedia::Kind), which its links name: a great wonder's, a small
 // wonder's, or an improvement's.
-uint32_t civ3::biq::building::civilopedia_kind(uint32_t index) {
-	const uint32_t traits = civ3::the_scenario().buildings[index].characteristics;
+uint32_t civ3::biq::building::civilopedia_kind(civ3::GameState& rules_state, uint32_t index) {
+	const uint32_t traits = rules_state.scenario.buildings[index].characteristics;
 	if (traits & Building::wonder) return 0xa;
 	return (traits & Building::small_wonder) ? 0xb : 5;
 }

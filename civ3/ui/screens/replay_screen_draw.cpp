@@ -71,7 +71,7 @@ constexpr uint32_t popup_ms = 1000;
 
 void set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().append(cstr::view((civ3::labels::get(offset))));
+	civ3::temp_str().append(cstr::view((civ3::labels::get(civ3::game_state, offset))));
 }
 
 void set_font(Surface* surface, uint32_t size) {
@@ -124,7 +124,7 @@ void draw_map(B* self) {
 // name list's clear), and their selection, top row and lines none.
 void find_turn(B* self) {
 	if (self->turn) return;
-	self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
+	self->turn = ui::the_replay()->first_turn_caught_up(civ3::game_state, &self->view);
 	self->events.base()->rows.clear_names();
 	self->events.base()->selected = 0;
 	self->events.top = 0;
@@ -146,7 +146,7 @@ void draw_progress(B* self, UiRect* rest) {
 	static_cast<::civ3::Window*>(self->events.window())->refresh();
 	Replay* log = ui::the_replay();
 	int32_t last = 1;
-	if (log->last_turn_number() >= 1) last = log->last_turn_number();
+	if (log->last_turn_number(civ3::game_state) >= 1) last = log->last_turn_number(civ3::game_state);
 	const int32_t shown = log->cursor_turn_number();
 	rest->left = static_cast<int32_t>(static_cast<uint32_t>(shown) * static_cast<uint32_t>(progress_span)) / last + progress_x;
 	rest->top = progress_y;
@@ -206,7 +206,7 @@ void civ3::ReplayScreen::add_date() {
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	if (!self->turn) {
-		self->turn = ui::the_replay()->first_turn_caught_up(&self->view);
+		self->turn = ui::the_replay()->first_turn_caught_up(civ3::game_state, &self->view);
 		// The events' rows emptied, the name list's clear inlined: its body,
 		// called as C++ rather than through the guest (replay_screen.cpp's
 		// clear_rows_inline).
@@ -216,9 +216,9 @@ void civ3::ReplayScreen::add_date() {
 		self->events.lines = 0;
 	}
 	const int32_t turn = static_cast<ReplayTurn*>(self->turn)->turn;
-	ZeroFilled<Date> date_storage(turn);
+	ZeroFilled<Date> date_storage(civ3::game_state, turn);
 	Date* date = date_storage.get();
-	game::date_format(temp_str().ptr(), date);
+	game::date_format(civ3::game_state, temp_str().ptr(), date);
 }
 
 void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t remove) {
@@ -247,7 +247,7 @@ void civ3::ReplayScreen::show_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 			popup->set_script_text(script_path().ptr(), ::source_literals::str_replay_win.ptr(), -1, 0, 0, 0);
 			popup->flags |= ui::popup_flags;
 			MapView* view = &self->view;
-			map::minimap_place(int32_t{uint16_t(entry->x)}, int32_t{uint16_t(entry->y)}, &px, &py, view->width, view->height);
+			map::minimap_place(civ3::game_state, int32_t{uint16_t(entry->x)}, int32_t{uint16_t(entry->y)}, &px, &py, view->width, view->height);
 			// The view's picture is centred in its box across or down, as the
 			// map's shape leaves it (MapView::lay_out's aspect).
 			int32_t dx = 0, dy = 0;
@@ -289,7 +289,7 @@ void civ3::ReplayScreen::list_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 	ReplayScreen* self = this;
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
-	ZeroFilled<Date> date_storage;
+	ZeroFilled<Date> date_storage(civ3::game_state);
 	Date* date = date_storage.get();
 	civ3::temp_str()[0] = 0;
 	engine::tooltip_hide();
@@ -298,16 +298,16 @@ void civ3::ReplayScreen::list_entry(ReplayEntry* entry, int32_t turn, uint8_t re
 		engine::text_param_string(slot, text, -1, -1);
 	};
 	const auto who = [&](bool formal) {
-		Player* p = player(entry->player);
-		return (formal ? p->civ_formal_name() : p->civ_noun());
+		Player* p = player(civ3::game_state, entry->player);
+		return (formal ? p->civ_formal_name(civ3::game_state) : p->civ_noun(civ3::game_state));
 	};
 	// The text of `offset` with the parameters set, into the text buffer.
 	const auto text = [&](uint32_t offset) {
-		engine::process_text_snippet(civ3::labels::get(offset), temp_str().ptr());
+		engine::process_text_snippet(civ3::labels::get(civ3::game_state, offset), temp_str().ptr());
 	};
 	const auto dated = [&] {
-		date->set_turn(turn);
-		game::date_format(temp_str().ptr(), date);
+		date->set_turn(civ3::game_state, turn);
+		game::date_format(civ3::game_state, temp_str().ptr(), date);
 	};
 	bool listed = true;
 	switch (uint8_t{entry->kind}) {

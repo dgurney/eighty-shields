@@ -42,34 +42,34 @@ int32_t civ3::City::shields_toward_order() {
 	return std::max<int32_t>(static_cast<int32_t>(static_cast<uint32_t>(city->shields) + static_cast<uint32_t>(city->order_extra_shields())), 0);
 }
 
-int32_t civ3::City::order_cost() {
+int32_t civ3::City::order_cost(civ3::GameState& rules_state) {
 	City* city = this;
 	const int32_t id = city->order.id;
-	Player* owner = player(city->owner);
+	Player* owner = player(rules_state, city->owner);
 	switch (city->order.type) {
 	case City::nothing: return 0;
-	case City::improvement: return owner->improvement_cost(id, false);
-	case City::unit: return owner->unit_cost(id, false);
+	case City::improvement: return owner->improvement_cost(rules_state, id, false);
+	case City::unit: return owner->unit_cost(rules_state, id, false);
 	// Unchecked saves can supply an unknown order kind (CityBase::read, 0x004bbed0).
 	default: return 0;
 	}
 }
 
-int32_t civ3::City::order_turns(CityOrder* order, bool use_stored) {
+int32_t civ3::City::order_turns(civ3::GameState& rules_state, CityOrder* order, bool use_stored) {
 	City* city = this;
 	CityOrder* o = order;
-	return city->turns_to_build(o->type, o->id, use_stored);
+	return city->turns_to_build(rules_state, o->type, o->id, use_stored);
 }
 
-void civ3::City::set_landmass_rally(int32_t x, int32_t y) {
+void civ3::City::set_landmass_rally(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	City* city = this;
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	const auto landmass = [&](City* k) {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{k->y}) + ((static_cast<uint32_t>(int32_t{k->x}) & 0xFFFF) >> 1)) & 0xFFFF;
-		return map->tile(static_cast<int32_t>(index))->landmass_of();
+		return map->tile(rules_state, static_cast<int32_t>(index))->landmass_of();
 	};
 	const int16_t land = landmass(city);
-	IdList* cities = &the_city_list();
+	IdList* cities = &rules_state.city_list;
 	for (int32_t i = 0; i <= cities->last; ++i) {
 		City* other(static_cast<City*>(cities->object(i)));
 		if (!other || other->owner != city->owner || landmass(other) != land) continue;
@@ -104,7 +104,7 @@ bool civ3::City::queue_has(int32_t type, int32_t id) {
 	return false;
 }
 
-bool civ3::City::next_in_queue() {
+bool civ3::City::next_in_queue(civ3::GameState& rules_state) {
 	City* city = this;
 	if (city->queue_count == 0) return false;
 	bool found = false;
@@ -114,10 +114,10 @@ bool civ3::City::next_in_queue() {
 		id = city->queue[0].id;
 		city->queue_count = queue_room(city->queue_count - 1);
 		for (int32_t i = 0; i < city->queue_count; ++i) copy_entry(city, i, i + 1);
-		if (type == City::improvement) found = city->can_build_improvement(id, 1u);
-		else if (type == City::unit) found = city->can_build_unit(id, true, 1, 0u);
+		if (type == City::improvement) found = city->can_build_improvement(rules_state, id, 1u);
+		else if (type == City::unit) found = city->can_build_unit(rules_state, id, true, 1, 0u);
 	} while (city->queue_count != 0 && !found);
-	if (found) city->set_production(type, id, 1u);
+	if (found) city->set_production(rules_state, type, id, 1u);
 	return found;
 }
 
@@ -145,24 +145,24 @@ namespace {
 
 constexpr uint32_t strategies = 20;
 
-bool of_strategy(int32_t type, uint32_t s) {
-	return (civ3::the_scenario().unit_types[type].ai_strategies & 1u << s) != 0;
+bool of_strategy(civ3::GameState& rules_state, int32_t type, uint32_t s) {
+	return (rules_state.scenario.unit_types[type].ai_strategies & 1u << s) != 0;
 }
 
 } // namespace
 
 } // namespace civ3::players
 
-void civ3::Player::add_unit_strategies(int32_t type, int32_t count) {
+void civ3::Player::add_unit_strategies(civ3::GameState& rules_state, int32_t type, int32_t count) {
 	Player* p = this;
 	for (uint32_t s = 0; s < players::strategies; ++s)
-		if (players::of_strategy(type, s)) p->units_in_production[s] = static_cast<int16_t>(p->units_in_production[s] + count);
+		if (players::of_strategy(rules_state, type, s)) p->units_in_production[s] = static_cast<int16_t>(p->units_in_production[s] + count);
 }
 
-void civ3::Player::remove_unit_strategies(int32_t type, int32_t count) {
+void civ3::Player::remove_unit_strategies(civ3::GameState& rules_state, int32_t type, int32_t count) {
 	Player* p = this;
 	for (uint32_t s = 0; s < players::strategies; ++s) {
-		if (!players::of_strategy(type, s)) continue;
+		if (!players::of_strategy(rules_state, type, s)) continue;
 		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(int32_t{p->units_in_production[s]}) - static_cast<uint32_t>(count));
 		p->units_in_production[s] = static_cast<int16_t>(std::max<int32_t>(left, 0));
 	}

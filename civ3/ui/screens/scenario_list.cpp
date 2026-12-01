@@ -287,7 +287,7 @@ void civ3::ScenarioScreen::show_screen() {
 	(void)base->attach_to(static_cast<Window*>(screen), 0x49, 0x73, 0x20);
 	// lstrcpynA's: at most 0x103 bytes of it.
 	const std::string latest =
-		text(prefs::read_string(::civ3::source_literals::str_latest_scenario.ptr(), ::civ3::source_literals::str_none.ptr(), 0))
+		text(prefs::read_string(civ3::game_state, ::civ3::source_literals::str_latest_scenario.ptr(), ::civ3::source_literals::str_none.ptr(), 0))
 			.substr(0, 0x103);
 	// The file whose path, as the list box's choice makes it, is Latest
 	// Scenario without case; every list's cursor goes back to its first.
@@ -346,7 +346,7 @@ void civ3::ScenarioScreen::choose(int32_t id) {
 	const auto mask = mask_storage;
 	for (uint32_t k = 0; k < mask_words; ++k) mask[k] = 0xffffffff;
 	screen->previewed = 0;
-	if (static_cast<uint32_t>(civ3::the_scenario().reload(screen->path.ptr(), mask))) return;
+	if (static_cast<uint32_t>(civ3::the_scenario().reload(civ3::game_state, screen->path.ptr(), mask))) return;
 	screen->previewed = 1;
 	(void)static_cast<Window*>(screen)->refresh();
 	static_cast<Window*>(screen)->present();

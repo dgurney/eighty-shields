@@ -11,6 +11,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 // The custom leader that the setup's screens give the screen player:
 // NewGame's 0xe4 to 0x19b, the conquests.ini keys from CustomLeaderName on,
 // and a player's 0x10fc to 0x11b3, where the start copies it. The setup
@@ -42,19 +44,19 @@ namespace game {
 // world size), which can cancel it. Then the map, generated or the
 // scenario's, the start, and the setup's preferences saved. 1 where it was
 // cancelled, else 0.
-int32_t set_up(int32_t mode);
+int32_t set_up(GameState&, int32_t mode);
 // The start of a new game (0x005a0050): the game's lists reset
 // (reset), the autosaves removed, every player started anew, then the
 // players of `count` (the barbarians aside) matched with the map's start
 // locations and their civilizations (`civs`, the screen player's own
 // `screen_civ`), and each one's start (players::start). The screen player
 // takes `leader`. `hotseat`: an offline multiplayer game.
-void start_players(int32_t count, int32_t* civs, int32_t screen_civ, by_value<CustomLeader> leader, bool hotseat);
+void start_players(GameState&, int32_t count, int32_t* civs, int32_t screen_civ, by_value<CustomLeader> leader, bool hotseat);
 // The game's lists of units, cities, colonies, airbases, victory locations,
 // radar towers and outposts emptied, the palaces and the history reset, and
 // the game's counts and turn cleared (0x0059fd80): at a game's
 // end and a new one's start.
-void reset();
+void reset(GameState&);
 
 } // namespace game
 

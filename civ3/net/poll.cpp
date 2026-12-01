@@ -87,7 +87,7 @@ int32_t turn_timer() { return static_cast<int32_t>(mp_setup::the_mp_setup().turn
 // Whether the player of the index (0 to 31) is played by a person: its id's
 // bit of the game's human players.
 bool human(int32_t player_index) {
-	const int32_t id = civ3::player(player_index)->id;
+	const int32_t id = civ3::player(civ3::game_state, player_index)->id;
 	return (the_game().human_players >> (static_cast<uint32_t>(id) & 31) & 1) != 0;
 }
 
@@ -404,7 +404,7 @@ void wait_dialog_build(MpWaiting* self) {
 	ZeroFilled<Surface> surface_storage;
 	Surface* surface = surface_storage.get();
 	char* const path =
-	    the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
+	    the_scenario().resolve(civ3::game_state, ::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
 	        ;
 	surface->Surface::read_pcx(path, nullptr, 0, 0x100, 1);
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
@@ -553,13 +553,13 @@ void civ3::MpObject::hold_meetings() {
 	net::MpMeetings* meetings = &self->meetings;
 	const uint32_t humans = the_game().human_players;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
-		if (humans >> (static_cast<uint32_t>(player(k)->id) & 31) & 1 || !meetings->asked[k]) continue;
+		if (humans >> (static_cast<uint32_t>(player(civ3::game_state, k)->id) & 31) & 1 || !meetings->asked[k]) continue;
 		meetings->asked[k] = 0;
-		Player* ai = player(k);
+		Player* ai = player(civ3::game_state, k);
 		switch (static_cast<net::MeetingKind>(int32_t{meetings->kinds[k]})) {
-		case net::MeetingKind::meeting: ai->hold_meeting(civ3::screen_player(), true); break;
-		case net::MeetingKind::threat: ai->threaten_intruder(civ3::screen_player()); break;
-		case net::MeetingKind::warning: ai->warn_intruder(civ3::screen_player()); break;
+		case net::MeetingKind::meeting: ai->hold_meeting(civ3::game_state, civ3::screen_player(), true); break;
+		case net::MeetingKind::threat: ai->threaten_intruder(civ3::game_state, civ3::screen_player()); break;
+		case net::MeetingKind::warning: ai->warn_intruder(civ3::game_state, civ3::screen_player()); break;
 		}
 		return;
 	}
@@ -616,7 +616,7 @@ void civ3::MpObject::check_draws(int32_t step, int32_t draw, int32_t player) {
 			path.append((::civ3::source_literals::str_backslash.ptr()));
 			path.append((::civ3::source_literals::str_resynch_save.ptr()));
 			self->MpObject::pump();
-			save::save_game(path.ptr(), true, static_cast<const uint8_t*>(nullptr));
+			save::save_game(civ3::game_state, path.ptr(), true, static_cast<const uint8_t*>(nullptr));
 			self->resynching = 0;
 			turn_waiting() = 1;
 			the_mp_object().game_end_running = 1;

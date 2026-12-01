@@ -252,11 +252,11 @@ namespace {
 // One of the jobs: its label's name and order, its civilopedia entry, its
 // turns (the airfield's clamped as the editor's setter does [guess]) and
 // required tech.
-void add_job(Scenario* s, uint32_t index, const char* entry, int32_t tech) {
+void add_job(civ3::GameState& rules_state, Scenario* s, uint32_t index, const char* entry, int32_t tech) {
 	auto job = [&]() -> auto& { return s->worker_jobs[index]; };
 	auto label = [&](uint32_t k) {
 		const uint32_t label = civ3::labels::worker_jobs / 4 + 2 * (index - biq::WorkerJob::airfield) + k;
-		const char* const text(civ3::text_labels()[static_cast<int32_t>(label)]);
+		const char* const text(rules_state.text_labels[static_cast<int32_t>(label)]);
 		return civ3::the_text_buffer().check_ptr(text);
 	};
 	char* const name = label(0);
@@ -279,7 +279,7 @@ void add_job(Scenario* s, uint32_t index, const char* entry, int32_t tech) {
 // shows an error, then the file's count of records (past the array if it
 // has more), and for a file before 11.15 of ten jobs, the airfield, radar
 // tower and outpost added at 9 to 11.
-void civ3::Scenario::read_worker_jobs(CrtFile* file) {
+void civ3::Scenario::read_worker_jobs(civ3::GameState& rules_state, CrtFile* file) {
 	Scenario* s = this;
 	uint32_t count_value{};
 
@@ -294,9 +294,9 @@ void civ3::Scenario::read_worker_jobs(CrtFile* file) {
 	if (biq::Version(s).unrounded_below(11.15f)) {
 		debug_message(::source_literals::str_tfrm_11_15.ptr());
 		if (count == static_cast<uint32_t>(biq::WorkerJob::count_before_11_15)) {
-			add_job(s, biq::WorkerJob::airfield, ::source_literals::str_tfrm_airfield.ptr(), 58);
-			add_job(s, biq::WorkerJob::radar_tower, ::source_literals::str_tfrm_radar_tower.ptr(), 64);
-			add_job(s, biq::WorkerJob::outpost, ::source_literals::str_tfrm_outpost.ptr(), 1);
+			add_job(rules_state, s, biq::WorkerJob::airfield, ::source_literals::str_tfrm_airfield.ptr(), 58);
+			add_job(rules_state, s, biq::WorkerJob::radar_tower, ::source_literals::str_tfrm_radar_tower.ptr(), 64);
+			add_job(rules_state, s, biq::WorkerJob::outpost, ::source_literals::str_tfrm_outpost.ptr(), 1);
 		}
 	}
 }

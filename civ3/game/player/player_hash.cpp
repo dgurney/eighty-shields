@@ -100,27 +100,27 @@ void civ3::PlayerHash::shrink() {
 // The table anew: for each great wonder of its government that it has and
 // whose obsolete_by tech it does not know, the improvement it gives every
 // city, and the one it gives its continent's, keyed by the landmass.
-void civ3::Player::recompute_auto_improvements() {
+void civ3::Player::recompute_auto_improvements(civ3::GameState& rules_state) {
 	Player* p = this;
 	PlayerHash* h = &p->hash;
 	if (h->buckets) empty(h);
-	biq::Building* buildings = the_scenario().buildings;
-	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
+	biq::Building* buildings = rules_state.scenario.buildings;
+	for (int32_t b = 0; b < rules_state.scenario.building_count; ++b) {
 		if (!(buildings[b].characteristics & Building::wonder)) continue;
 		if (buildings[b].gain_in_every_city == -1 && buildings[b].gain_on_continent == -1) continue;
 		if (const int32_t gov = buildings[b].required_government; gov != -1 && gov != p->government) continue;
-		if (const int32_t obsolete = buildings[b].obsolete_by; obsolete != -1 && p->has_tech(obsolete))
+		if (const int32_t obsolete = buildings[b].obsolete_by; obsolete != -1 && p->has_tech(rules_state, obsolete))
 			continue;
-		City* city = find_city(&the_city_list(), the_game().wonder_city(b));
+		City* city = find_city(&rules_state.city_list, rules_state.game.wonder_city(b));
 		if (!city || int32_t{city->owner} != p->id) continue;
 		if (const int32_t gain = buildings[b].gain_in_every_city; gain != -1) insert(h, gain, 0);
 		if (buildings[b].gain_on_continent == -1) continue;
-		Map* map = &the_map();
+		Map* map = &rules_state.scenario.map;
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{city->y}) + ((static_cast<uint32_t>(int32_t{city->x}) & 0xFFFF) >> 1)) & 0xFFFF;
-		Tile* tile = map->tile(static_cast<int32_t>(index));
+		Tile* tile = map->tile(rules_state, static_cast<int32_t>(index));
 		const int32_t gain = buildings[b].gain_on_continent;
 		const int32_t landmass = tile->get_landmass();
-		insert(h, static_cast<int32_t>(static_cast<uint32_t>(landmass + 1) * static_cast<uint32_t>(civ3::the_scenario().building_count) + static_cast<uint32_t>(gain)), 0);
+		insert(h, static_cast<int32_t>(static_cast<uint32_t>(landmass + 1) * static_cast<uint32_t>(rules_state.scenario.building_count) + static_cast<uint32_t>(gain)), 0);
 	}
 }
 

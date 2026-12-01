@@ -105,24 +105,24 @@ constexpr uint32_t warming_flags = 0xc;
 constexpr uint32_t camp_tiles_around = 0x19, camp_overlay = 0x80, tribes_per_group = 15;
 constexpr int32_t no_tribe = 0x4b, camp_units = 2;
 
-int32_t draw(uint32_t limit) {
-	return civ3::the_game().random.draw(limit) & 0xFFFF;
+int32_t draw(civ3::GameState& rules_state, uint32_t limit) {
+	return rules_state.game.random.draw(limit) & 0xFFFF;
 }
 // A year, as the plague counts them: 0 is 1.
 int32_t year_of(int32_t y) { return y != 0 ? y : 1; }
 
-template <class F> void each_city(F f) {
-	for (int32_t i = 0; i <= civ3::the_city_list().last; ++i)
-		if (City* city = civ3::find_city(&civ3::the_city_list(), i)) f(city);
+template <class F> void each_city(civ3::GameState& rules_state, F f) {
+	for (int32_t i = 0; i <= rules_state.city_list.last; ++i)
+		if (City* city = civ3::find_city(&rules_state.city_list, i)) f(city);
 }
 
 // The tile at a place, as the original inlines tile_at's index.
 // The same, as the original inlines map::tile too: the dummy tile off the
 // array.
-Tile* tile_inline(int32_t x, int32_t y) {
-	Map* map = &civ3::the_map();
+Tile* tile_inline(civ3::GameState& rules_state, int32_t x, int32_t y) {
+	Map* map = &rules_state.scenario.map;
 	const uint32_t index = static_cast<uint32_t>(map->tile_index(x, y));
-	if (!map->tiles || index >= map->tile_count) return &civ3::dummy_tile();
+	if (!map->tiles || index >= map->tile_count) return &rules_state.dummy_tile;
 	return map->tiles[static_cast<int32_t>(index)];
 }
 // A map index's place, as the original inlines the map's index_to_xy.
@@ -150,32 +150,32 @@ void map_message(int32_t x, int32_t y, const char* key) {
 // citizen at a draw of 0x6e8 below the same; the city screen that the
 // plague asked for, and its animation. The stack walk's next slot is a
 // local 4 below the entry esp.
-void civ3::City::plague_turn() {
+void civ3::City::plague_turn(civ3::GameState& rules_state) {
 	City* city = this;
 	int32_t stack_storage{};
 	const units::Stack stack{&stack_storage};
-	biq::GameSetup* setup = &the_scenario().game_setup;
+	biq::GameSetup* setup = &rules_state.scenario.game_setup;
 	const int32_t n = city->population.size < most_size ? city->population.size : most_size;
 	const int32_t owner = city->owner;
-	const int32_t capital = civ3::player(owner)->capital;
+	const int32_t capital = civ3::player(rules_state, owner)->capital;
 	bool connected = false;
 	if (capital != -1) {
-		City* cap{static_cast<City*>(id_list::object(&the_city_list(), capital))};
-		connected = civ3::the_trade_net().connected(city, cap, owner);
+		City* cap{static_cast<City*>(id_list::object(&rules_state.city_list, capital))};
+		connected = rules_state.trade_net.connected(city, cap, owner);
 	}
 	const int32_t k = connected ? n * 10 : n * 5;
 	const int32_t v = city->tile_yields[2];
 	int32_t chance = v + k + v * 4;
-	if (city->size_level() <= 0 &&
-	    city->bombard_defence() > 0)
+	if (city->size_level(rules_state) <= 0 &&
+	    city->bombard_defence(rules_state) > 0)
 		chance = chance + n * 4;
-	const int32_t r = draw(catch_draw);
+	const int32_t r = draw(rules_state, catch_draw);
 	const int32_t power = setup->plague_strength;
 	chance = (power * chance) / 100 + chance / 2;
-	if (civ3::player(owner)->has_tech(plague_tech)) chance /= 8;
+	if (civ3::player(rules_state, owner)->has_tech(rules_state, plague_tech)) chance /= 8;
 	CityCtpg* plague = &city->ctpg;
 	if (!plague->infected) {
-		if (r < chance) city->catch_plague();
+		if (r < chance) city->catch_plague(rules_state);
 	}
 	if (plague->infected) {
 		const int32_t x = city->x, y = city->y;
@@ -183,25 +183,25 @@ void civ3::City::plague_turn() {
 			const int32_t losses = plague->losses < most_losses ? plague->losses : most_losses;
 			return power + losses * 5;
 		};
-		if (the_map().in_bounds(x, y)) {
-			IdList* units = &the_unit_list();
-			for (int32_t slot = stack.first(civ3::map::tile_at(x, y)); slot != -1; slot = stack.after()) {
-				if (draw(unit_draw) >= deadly()) continue;
+		if (rules_state.scenario.map.in_bounds(x, y)) {
+			IdList* units = &rules_state.unit_list;
+			for (int32_t slot = stack.first(rules_state, civ3::map::tile_at(rules_state, x, y)); slot != -1; slot = stack.after(rules_state)) {
+				if (draw(rules_state, unit_draw) >= deadly()) continue;
 				Unit* u{static_cast<Unit*>(units->object(slot))};
-				if (!u || civ3::scenario::unit_type(u->type)->unit_class != biq::UnitType::land || u->has_ability(biq::UnitType::king))
+				if (!u || civ3::scenario::unit_type(rules_state, u->type)->unit_class != biq::UnitType::land || u->has_ability(rules_state, biq::UnitType::king))
 					continue;
 				if (u->owner == civ3::game::the_interface().screen_player()) {
-					text_param(0, u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr());
+					text_param(0, u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(rules_state, u->type)->name.ptr());
 					text_param(1, setup->plague_name.ptr());
 					map_message(x, y, ::source_literals::str_plague_kill.ptr());
 				}
-				u->despawn(0, false, false, false, false, false, false);
+				u->despawn(rules_state, 0, false, false, false, false, false, false);
 				plague->losses = plague->losses + 1;
 			}
 		}
-		const int32_t r2 = draw(citizen_draw);
+		const int32_t r2 = draw(rules_state, citizen_draw);
 		if (city->population.size > 1 && r2 < deadly()) {
-			city->remove_population(1, -1, false);
+			city->remove_population(rules_state, 1, -1, false);
 			if (int32_t{city->owner} == civ3::game::the_interface().screen_player()) {
 				text_param(0, city->name.ptr());
 				text_param(1, setup->plague_name.ptr());
@@ -209,17 +209,17 @@ void civ3::City::plague_turn() {
 			}
 		}
 	}
-	if (zoom_to_city()) {
+	if (rules_state.zoom_to_city) {
 		civ3::game::the_interface().open_city(city, 0);
-		zoom_to_city() = 0;
+		rules_state.zoom_to_city = 0;
 	}
 	if (plague->infected) {
 		if (city->animation_id != 0) {
 			the_unit_art().release_animation(&city->animation);
 			city->animation_id = 0;
 		}
-		Tile* t = civ3::map::tile_at(city->x, city->y);
-		const int32_t screen_id = civ3::player(civ3::game::the_interface().screen_player())->id;
+		Tile* t = civ3::map::tile_at(rules_state, city->x, city->y);
+		const int32_t screen_id = civ3::player(rules_state, civ3::game::the_interface().screen_player())->id;
 		if (t->explored & civ3::bit(screen_id))
 			city->animation_setup(plague_animation, animation_random_start, animation_unread);
 	} else if (city->animation_id == plague_animation) {
@@ -235,23 +235,23 @@ void civ3::City::plague_turn() {
 // a network game) by the popup VERBOSE_PLAGUE, after which the player has.
 // The date and the popup are the original's locals, 0x2730 and 0x26c0
 // below the entry esp.
-void civ3::City::catch_plague() {
+void civ3::City::catch_plague(civ3::GameState& rules_state) {
 	City* city = this;
 	CityCtpg* plague = &city->ctpg;
-	biq::GameSetup* setup = &the_scenario().game_setup;
+	biq::GameSetup* setup = &rules_state.scenario.game_setup;
 	if (!plague->infected) {
-		const int32_t turn = the_game().turn;
-		Date d_storage;
+		const int32_t turn = rules_state.game.turn;
+		Date d_storage(rules_state);
 		Date* d = &d_storage;
-		d->set_turn(turn);
+		d->set_turn(rules_state, turn);
 		plague->year = d->year == 0 ? 1 : d->year;
 	}
 	plague->infected = 1;
 	plague->losses = plague->losses + 1;
-	if (city->population.size > 1) city->remove_population(1, -1, false);
+	if (city->population.size > 1) city->remove_population(rules_state, 1, -1, false);
 	const int32_t owner = city->owner;
 	if (owner != civ3::game::the_interface().screen_player()) return;
-	uint32_t& flags = civ3::player(owner)->flags;
+	uint32_t& flags = civ3::player(rules_state, owner)->flags;
 	if (flags & Player::plague_popup_shown) {
 		text_param(0, city->name.ptr());
 		text_param(1, setup->plague_name.ptr());
@@ -263,16 +263,16 @@ void civ3::City::catch_plague() {
 		return;
 	}
 	text_param(0, city->name.ptr());
-	Player* p = civ3::player(owner);
-	const int32_t gender = static_cast<int32_t>(p->leader_gender());
+	Player* p = civ3::player(rules_state, owner);
+	const int32_t gender = static_cast<int32_t>(p->leader_gender(rules_state));
 	// Below the text's parameters' two -1s, which the original pushes first.
-	text_param(1, biq::government::leader_title(&leader_titles(), p->government, gender));
+	text_param(1, biq::government::leader_title(rules_state, &rules_state.leader_titles, p->government, gender));
 	text_param(2, setup->plague_name.ptr());
 	civ3::temp_str()[0] = 0;
 	temp_str().assign(::source_literals::str_verbose_plague.get());
 	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	popup.text(temp_str().ptr(), -1, nullptr, 0);
-	if (popup.show() != 0) zoom_to_city() = 1;
+	if (popup.show() != 0) rules_state.zoom_to_city = 1;
 	flags |= Player::plague_popup_shown;
 	popup.end(civ3::game::PopupEnd::destruct);
 }
@@ -300,39 +300,39 @@ namespace civ3::world {
 // its turn of it; then its end in each, and the next start drawn as much
 // around the grace period after this year. The years are its dates' (0 is
 // 1). Its date of now is a local below the entry esp.
-void plague() {
-	biq::GameSetup* setup = &the_scenario().game_setup;
+void plague(civ3::GameState& rules_state) {
+	biq::GameSetup* setup = &rules_state.scenario.game_setup;
 	if (civ3::net::is_multiplayer() || !setup->permit_plagues) return;
-	Plague* p = &the_game().plague;
+	Plague* p = &rules_state.game.plague;
 	if (p->occurrences >= setup->plague_max_occurrences) return;
-	Date now_storage;
+	Date now_storage(rules_state);
 	Date* now = &now_storage;
-	const int32_t turn = the_game().turn;
-	now->set_turn(turn);
+	const int32_t turn = rules_state.game.turn;
+	now->set_turn(rules_state, turn);
 	const auto spread = [&] {
 		const int32_t s =
 			(setup->plague_variation * setup->plague_grace_period) / 100;
-		const int32_t d = draw(start_draw);
+		const int32_t d = draw(rules_state, start_draw);
 		return (s * d) / 100 - s / 2;
 	};
 	if (setup->unknown_1b90 == -1) {
-		setup->unknown_1b90 = draw(static_cast<uint32_t>(setup->plague_variation));
+		setup->unknown_1b90 = draw(rules_state, static_cast<uint32_t>(setup->plague_variation));
 		const int32_t start = setup->plague_earliest_start + spread();
 		if (start > year_of(now->year)) setup->plague_earliest_start = start;
 	}
 	const int32_t last = year_of(p->checked.year);
-	p->checked.set_turn(the_game().turn);
+	p->checked.set_turn(rules_state, rules_state.game.turn);
 	const int32_t year = year_of(now->year), start = setup->plague_earliest_start;
-	const auto turns = [&] { each_city([&](City* city) { city->plague_turn(); }); };
+	const auto turns = [&] { each_city(rules_state, [&](City* city) { city->plague_turn(rules_state); }); };
 	if (year < start) {
 		// Not yet.
 	} else if (year == start || last < start) {
-		p->start.set_turn(the_game().turn);
+		p->start.set_turn(rules_state, rules_state.game.turn);
 		turns();
 	} else if (year_of(p->start.year) + setup->plague_duration > year) {
 		turns();
 	} else {
-		each_city([&](City* city) { city->plague_end(); });
+		each_city(rules_state, [&](City* city) { city->plague_end(); });
 		p->occurrences = p->occurrences + 1;
 		if (p->occurrences < setup->plague_max_occurrences) {
 			const int32_t grace = setup->plague_grace_period;
@@ -344,30 +344,30 @@ void plague() {
 // Every fifth turn, a luxury or strategic resource on a tile that its owner
 // (a colony's, else the territory's) works [guess: the 0x6e words] and
 // whose tech it knows runs out at a draw of 1 in the GOOD's chance.
-void resource_upkeep() {
-	if (civ3::checked_rem(the_game().turn, upkeep_turns, "world_resource_upkeep") != 0) return;
+void resource_upkeep(civ3::GameState& rules_state) {
+	if (civ3::checked_rem(rules_state.game.turn, upkeep_turns, "world_resource_upkeep") != 0) return;
 	platform::process::debug_output(civ3::host_text(::source_literals::str_resource_upkeep.ptr()));
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
 		int32_t x, y;
 		place_of(map, t, x, y, "world_resource_upkeep");
-		const int32_t g = static_cast<int32_t>(civ3::map::tile_at(x, y)->get_resource());
+		const int32_t g = static_cast<int32_t>(civ3::map::tile_at(rules_state, x, y)->get_resource());
 		if (g == -1) continue;
-		biq::Resource* r = civ3::scenario::resource(g);
+		biq::Resource* r = civ3::scenario::resource(rules_state, g);
 		if (r->type != good_luxury && r->type != good_strategic) continue;
 		int32_t owner;
-		if (civ3::map::tile_at(x, y)->has_colony()) {
-			owner = static_cast<int32_t>(civ3::map::tile_at(x, y)->building_owner());
+		if (civ3::map::tile_at(rules_state, x, y)->has_colony()) {
+			owner = static_cast<int32_t>(civ3::map::tile_at(rules_state, x, y)->building_owner(rules_state));
 			if (owner == -1) continue;
 		} else {
-			owner = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y)->get_territory()) & 0xFF);
+			owner = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(rules_state, x, y)->get_territory()) & 0xFF);
 			if (owner == 0) continue;
 		}
-		if (!civ3::player(owner)->has_tech(r->required_tech)) continue;
-		if (static_cast<uint16_t>(civ3::map::tile_at(x, y)->connected_city[owner]) == 0xFFFF) continue;
-		const int32_t chance = civ3::scenario::resource(g)->disappearance_probability;
-		if (chance == 0 || draw(static_cast<uint32_t>(chance)) != 0) continue;
-		map->resource_runs_out(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), owner == civ3::game::the_interface().screen_player());
+		if (!civ3::player(rules_state, owner)->has_tech(rules_state, r->required_tech)) continue;
+		if (static_cast<uint16_t>(civ3::map::tile_at(rules_state, x, y)->connected_city[owner]) == 0xFFFF) continue;
+		const int32_t chance = civ3::scenario::resource(rules_state, g)->disappearance_probability;
+		if (chance == 0 || draw(rules_state, static_cast<uint32_t>(chance)) != 0) continue;
+		map->resource_runs_out(rules_state, static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), owner == civ3::game::the_interface().screen_player());
 	}
 }
 
@@ -375,33 +375,33 @@ void resource_upkeep() {
 // barricade and airbase, outpost and radar tower gone, pollution on land,
 // a city on it razed and the units on it lost, each told to the screen
 // player where it is theirs or they see the city, the units once.
-void volcano_lava(int32_t x, int32_t y) {
+void volcano_lava(civ3::GameState& rules_state, int32_t x, int32_t y) {
 	uint8_t told_storage = static_cast<uint8_t>(y);
 	int32_t next{};
-	Map* map = &the_map();
-	const auto tile = [&] { return civ3::map::tile_at(x, y); };
-	const auto clear = [&](uint32_t bits) { tile()->clear_flags(static_cast<int32_t>(Tile::overlays), bits, x, y); };
-	if (tile()->has_railroad(0)) clear(Tile::railroad);
+	Map* map = &rules_state.scenario.map;
+	const auto tile = [&] { return civ3::map::tile_at(rules_state, x, y); };
+	const auto clear = [&](uint32_t bits) { tile()->clear_flags(rules_state, static_cast<int32_t>(Tile::overlays), bits, x, y); };
+	if (tile()->has_railroad(rules_state, 0)) clear(Tile::railroad);
 	if (tile()->get_overlays(0) & (Tile::road | Tile::railroad | Tile::mine | Tile::irrigation))
 		clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation);
 	if (tile()->has_airfield(0)) {
 		const int16_t id = static_cast<int16_t>(tile()->get_building());
-		if (MapBuilding* b = static_cast<MapBuilding*>(the_airbase_list().object(id)))
-			b->remove_airbase(true);
+		if (MapBuilding* b = static_cast<MapBuilding*>(rules_state.airbase_list.object(id)))
+			b->remove_airbase(rules_state, true);
 	}
-	if (tile()->has_outpost(0)) map->remove_outpost(x, y);
-	if (tile()->has_radar(0)) map->remove_radar_tower(x, y);
+	if (tile()->has_outpost(0)) map->remove_outpost(rules_state, x, y);
+	if (tile()->has_radar(0)) map->remove_radar_tower(rules_state, x, y);
 	clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation | Tile::fortress | Tile::barricade | Tile::airfield |
 	      Tile::radar | Tile::outpost);
 	if (static_cast<uint8_t>(tile()->is_water())) return;
-	tile()->set_flags(static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
-	if (City* city = map::city_at(x, y)) {
-		const int32_t id = civ3::player(civ3::game::the_interface().screen_player())->id;
+	tile()->set_flags(rules_state, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
+	if (City* city = map::city_at(rules_state, x, y)) {
+		const int32_t id = civ3::player(rules_state, civ3::game::the_interface().screen_player())->id;
 		if (tile()->explored & civ3::bit(id)) {
 			text_param(0, city->name.ptr());
 			map_message(x, y, ::source_literals::str_vlc_kills_city.ptr());
 		}
-		city->raze(int32_t{city->owner}, false);
+		city->raze(rules_state, int32_t{city->owner}, false);
 	}
 	// Whether the screen player was told of a unit lost, a byte the original
 	// keeps in the `y` argument's slot, which its caller's frame holds.
@@ -409,8 +409,8 @@ void volcano_lava(int32_t x, int32_t y) {
 	told = 0;
 	if (!(x >= 0 && x < map->width && y >= 0 && y < map->height)) return;
 	// The units on it, by tile_units_get, then the walk inlined.
-	TileUnits* list = &the_tile_units();
-	IdList* units = &the_unit_list();
+	TileUnits* list = &rules_state.tile_units;
+	IdList* units = &rules_state.unit_list;
 	const int32_t first = static_cast<int32_t>(tile()->get_unit());
 	for (int32_t id = list->get(first, &next); id != -1;) {
 		if (Unit* u = find_unit(units, id)) {
@@ -418,7 +418,7 @@ void volcano_lava(int32_t x, int32_t y) {
 				map_message(x, y, ::source_literals::str_vlc_kills_unit.ptr());
 				told = 1;
 			}
-			u->despawn(0, false, false, false, false, false, true);
+			u->despawn(rules_state, 0, false, false, false, false, false, true);
 		}
 		const int32_t slot = next;
 		if (list->slots && slot >= 0 && slot <= list->last) {
@@ -444,7 +444,7 @@ void volcano_lava(int32_t x, int32_t y) {
 // the terrain it warms to, told where the person sees it. Now's date, the
 // lava's neighbours' offsets and a value for the lava's vector are locals
 // below the entry esp, at the original's places.
-void climate() {
+void climate(civ3::GameState& rules_state) {
 
 	int32_t dy_storage{};
 	int32_t dx_storage{};
@@ -454,15 +454,15 @@ void climate() {
 	int32_t& dx2 = dx2_storage, &dy2 = dy2_storage;
 	LavaFlow fill_storage{};
 	LavaFlow* fill = &fill_storage;
-	Game* game = &the_game();
-	Map* map = &the_map();
+	Game* game = &rules_state.game;
+	Map* map = &rules_state.scenario.map;
 	if (!civ3::net::is_multiplayer()) {
-		Date now_storage;
+		Date now_storage(rules_state);
 		Date* now = &now_storage;
 		const int32_t turn = game->turn;
-		now->set_turn(turn);
+		now->set_turn(rules_state, turn);
 		Date* last = &game->date;
-		if (last->unit != now->unit) last->reset_to_start();
+		if (last->unit != now->unit) last->reset_to_start(rules_state);
 		int32_t years = year_of(now->year) - year_of(last->year);
 		if (years > 1) {
 			if (years > most_years) years = most_years;
@@ -472,35 +472,35 @@ void climate() {
 				return std::pair{nx, ny};
 			};
 			const auto seen = [&](int32_t x, int32_t y) {
-				const int32_t id = civ3::player(civ3::game::the_interface().screen_player())->id;
-				return (civ3::map::tile_at(x, y)->explored & civ3::bit(id)) != 0;
+				const int32_t id = civ3::player(rules_state, civ3::game::the_interface().screen_player())->id;
+				return (civ3::map::tile_at(rules_state, x, y)->explored & civ3::bit(id)) != 0;
 			};
 			for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
 				int32_t x, y;
 				place_of(map, t, x, y, "world_climate");
 				x = static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF);
 				y = static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF);
-				Tile* tile = civ3::map::tile_at(x, y);
+				Tile* tile = civ3::map::tile_at(rules_state, x, y);
 				if (static_cast<int32_t>(tile->terrain_type()) != volcano) continue;
 				const int32_t stage = static_cast<int32_t>(tile->get_unknown_34());
 				if (stage <= 0 || stage > erupting) {
-					const int32_t r = draw(static_cast<uint32_t>(civ3::the_scenario().game_setup.eruption_period));
+					const int32_t r = draw(rules_state, static_cast<uint32_t>(rules_state.scenario.game_setup.eruption_period));
 					if (r >= years) {
 						tile->set_unknown_34(0);
 						tile->stop_effect();
 						continue;
 					}
-					const int32_t s = draw(stage_draw);
+					const int32_t s = draw(rules_state, stage_draw);
 					tile->set_unknown_34(s + 1);
 					if (s >= 3) continue;
-					tile->start_effect(smoke_effect, x, y, effect_random_start, effect_unread);
+					tile->start_effect(rules_state, smoke_effect, x, y, effect_random_start, effect_unread);
 					if (seen(x, y)) map_message(x, y, ::source_literals::str_vlc_active.ptr());
 				} else if (stage < erupting) {
 					if (tile->effect == 0)
-						tile->start_effect(smoke_effect, x, y, effect_random_start, effect_unread);
+						tile->start_effect(rules_state, smoke_effect, x, y, effect_random_start, effect_unread);
 					tile->set_unknown_34(stage + 1);
 				} else {
-					std::vector<LavaFlow>& lava = civ3::the_lava();
+					std::vector<LavaFlow>& lava = rules_state.lava;
 					lava.resize(lava_tiles, *fill);
 					// Each flow cleared through the vector's checked subscript,
 					// its y then its x.
@@ -512,7 +512,7 @@ void climate() {
 					}
 					if (seen(x, y)) map_message(x, y, ::source_literals::str_vlc_erupts.ptr());
 					tile->set_unknown_34(0);
-					tile->start_effect(lava_effect, x, y, effect_random_start, effect_unread);
+					tile->start_effect(rules_state, lava_effect, x, y, effect_random_start, effect_unread);
 					uint32_t flows = 0;
 					for (int32_t k = 1; k < neighbours && flows < lava_tiles; ++k) {
 						map::neighbor_offset(k, &dx, &dy);
@@ -535,12 +535,12 @@ void climate() {
 								break;
 							}
 						}
-						if (draw(lava_draw) >= chance) continue;
+						if (draw(rules_state, lava_draw) >= chance) continue;
 						lava[flows] = {nx, ny};
-						volcano_lava(nx, ny);
+						volcano_lava(rules_state, nx, ny);
 						++flows;
 					}
-					volcano_lava(x, y);
+					volcano_lava(rules_state, x, y);
 				}
 			}
 		}
@@ -555,7 +555,7 @@ void climate() {
 		}
 	}
 	int32_t pollution = 0;
-	each_city([&](City* city) { pollution = pollution + city->total_pollution(); });
+	each_city(rules_state, [&](City* city) { pollution = pollution + city->total_pollution(rules_state); });
 	pollution = pollution + game->nuclear_events * game->nuclear_events;
 	const int32_t tiles = map->tile_count;
 	game->warming_level = pollution > tiles >> 1 ? 3 : pollution > tiles >> 2 ? 2 : pollution > 0 ? 1 : 0;
@@ -564,27 +564,27 @@ void climate() {
 		// The draws' limits are the dword of the tile count and the word
 		// after it, as the original reads them.
 		const auto all_tiles = [&] { return static_cast<uint32_t>(map->tile_count); };
-		if (draw(all_tiles()) >= pollution) continue;
+		if (draw(rules_state, all_tiles()) >= pollution) continue;
 		int32_t x, y;
-		place_of(map, draw(all_tiles()), x, y, "world_climate");
+		place_of(map, draw(rules_state, all_tiles()), x, y, "world_climate");
 		x = static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF);
 		y = static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF);
-		if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->is_water())) continue;
-		const int32_t to = static_cast<int32_t>(civ3::map::tile_at(x, y)->terrain_rule_74());
+		if (static_cast<uint8_t>(civ3::map::tile_at(rules_state, x, y)->is_water())) continue;
+		const int32_t to = static_cast<int32_t>(civ3::map::tile_at(rules_state, x, y)->terrain_rule_74(rules_state));
 		if (to == -1) continue;
-		const int32_t from = static_cast<int32_t>(civ3::map::tile_at(x, y)->terrain_type());
+		const int32_t from = static_cast<int32_t>(civ3::map::tile_at(rules_state, x, y)->terrain_type());
 		if (to >= terrain_count) continue;
-		map->change_tile_terrain(to, x, y);
-		if (static_cast<int32_t>(civ3::map::tile_at(x, y)->terrain_type()) != to) continue;
-		civ3::map::tile_at(x, y)->clear_flags(0, warming_flags, static_cast<int32_t>(none), static_cast<int32_t>(none));
-		uint32_t sees = civ3::map::tile_at(x, y)->visible[0];
-		sees = sees | civ3::map::tile_at(x, y)->visible[1];
-		sees = sees | civ3::map::tile_at(x, y)->visible[2];
-		sees = civ3::map::tile_at(x, y)->visible_by_recon | sees;
-		if (!(sees & civ3::bit(civ3::player(civ3::game::the_interface().screen_player())->id))) continue;
+		map->change_tile_terrain(rules_state, to, x, y);
+		if (static_cast<int32_t>(civ3::map::tile_at(rules_state, x, y)->terrain_type()) != to) continue;
+		civ3::map::tile_at(rules_state, x, y)->clear_flags(rules_state, 0, warming_flags, static_cast<int32_t>(none), static_cast<int32_t>(none));
+		uint32_t sees = civ3::map::tile_at(rules_state, x, y)->visible[0];
+		sees = sees | civ3::map::tile_at(rules_state, x, y)->visible[1];
+		sees = sees | civ3::map::tile_at(rules_state, x, y)->visible[2];
+		sees = civ3::map::tile_at(rules_state, x, y)->visible_by_recon | sees;
+		if (!(sees & civ3::bit(civ3::player(rules_state, civ3::game::the_interface().screen_player())->id))) continue;
 		const auto name = [&](int32_t terrain) {
 			// Below the text's parameters' two -1s, which the original pushes first.
-			return the_scenario().terrains[terrain].get_name();
+			return rules_state.scenario.terrains[terrain].get_name();
 		};
 		text_param(0, name(from));
 		if (to < told_as_change) {
@@ -606,7 +606,7 @@ void climate() {
 // the first tile of all that map_resource_site_ok allows; the person of
 // that territory is told where it knows the GOOD's tech. The shuffle is a
 // block from operator new, which the original never checks.
-void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
+void civ3::Map::resource_runs_out(civ3::GameState& rules_state, int32_t x, int32_t y, bool tell) {
 	Map* map = this;
 	int32_t* const block = static_cast<int32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
 	auto&& order = block;
@@ -616,7 +616,7 @@ void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
 		crt::operator_delete(block);
 		return;
 	}
-	here()->set_resource(static_cast<int32_t>(none));
+	here()->set_resource(rules_state, static_cast<int32_t>(none));
 	const auto count = [&](int32_t k) {
 		const int32_t n = map->resource_count(g);
 		map->set_resource_count(g, n + k);
@@ -624,35 +624,35 @@ void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
 	count(-1);
 	if (here()->has_colony()) {
 		const int32_t id = static_cast<int16_t>(here()->get_building());
-		if (MapBuilding* colony = static_cast<MapBuilding*>(the_colony_list().object(id)))
-			colony->remove_colony(true);
+		if (MapBuilding* colony = static_cast<MapBuilding*>(rules_state.colony_list.object(id)))
+			colony->remove_colony(rules_state, true);
 	}
 	if (tell) {
-		civ3::engine::text_param_string(0, civ3::scenario::resource(g)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(0, civ3::scenario::resource(rules_state, g)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::game::the_interface().map_message(x, y, ::source_literals::str_good_disappeared.ptr(), 1);
 	}
-	if (civ3::scenario::resource(g)->type == good_strategic) {
+	if (civ3::scenario::resource(rules_state, g)->type == good_strategic) {
 		const auto slots = [&] { return int32_t{map->tile_count}; };
 		for (int32_t i = 0; i < slots(); ++i) order[i] = i;
 		for (int32_t i = 0; i < slots(); ++i) {
-			const int32_t j = draw(static_cast<uint32_t>(slots() - i)) + i;
+			const int32_t j = draw(rules_state, static_cast<uint32_t>(slots() - i)) + i;
 			if (j == i) continue;
 			const int32_t v = order[i];
 			order[i] = order[j];
 			order[j] = v;
 		}
 		int32_t drawn;
-		do drawn = draw(32);
-		while (!(the_game().player_bits & civ3::bit(civ3::player(drawn)->id)));
+		do drawn = draw(rules_state, 32);
+		while (!(rules_state.game.player_bits & civ3::bit(civ3::player(rules_state, drawn)->id)));
 		bool found = false;
 		const auto tell_found = [&](int32_t owner, int32_t tx, int32_t ty) {
 			if (owner != civ3::game::the_interface().screen_player()) return;
-			if (!civ3::player(owner)->has_tech(civ3::scenario::resource(g)->required_tech)) return;
-			civ3::engine::text_param_string(0, civ3::scenario::resource(g)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+			if (!civ3::player(rules_state, owner)->has_tech(rules_state, civ3::scenario::resource(rules_state, g)->required_tech)) return;
+			civ3::engine::text_param_string(0, civ3::scenario::resource(rules_state, g)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 			civ3::game::the_interface().map_message(tx, ty, ::source_literals::str_good_appeared.ptr(), 1);
 		};
 		const auto put = [&](int32_t tx, int32_t ty) {
-			map->tile_xy(tx, ty)->set_resource(g);
+			map->tile_xy(tx, ty)->set_resource(rules_state, g);
 			count(1);
 		};
 		for (int32_t pass = 0; pass < 2; ++pass)
@@ -662,9 +662,9 @@ void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
 				place_of(map, t, tx, ty, "map_resource_runs_out");
 				Tile* at = map->tile_xy(tx, ty);
 				if (static_cast<int32_t>(static_cast<uint32_t>(at->get_territory()) & 0xFF) != drawn) continue;
-				if (pass == 0 && static_cast<uint16_t>(tile_inline(tx, ty)->city_area) == 0xFFFF) continue;
+				if (pass == 0 && static_cast<uint16_t>(tile_inline(rules_state, tx, ty)->city_area) == 0xFFFF) continue;
 				const int32_t sx = static_cast<int32_t>(static_cast<uint32_t>(tx) & 0xFFFF), sy = static_cast<int32_t>(static_cast<uint32_t>(ty) & 0xFFFF);
-				if (!map->resource_site_ok(sx, sy, g, 1))
+				if (!map->resource_site_ok(rules_state, sx, sy, g, 1))
 					continue;
 				put(tx, ty);
 				found = true;
@@ -675,7 +675,7 @@ void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
 			const int32_t t = static_cast<uint16_t>(order[k]);
 			place_of(map, t, tx, ty, "map_resource_runs_out");
 			const int32_t sx = static_cast<int32_t>(static_cast<uint32_t>(tx) & 0xFFFF), sy = static_cast<int32_t>(static_cast<uint32_t>(ty) & 0xFFFF);
-			if (!the_map().resource_site_ok(sx, sy, g, 1))
+			if (!rules_state.scenario.map.resource_site_ok(rules_state, sx, sy, g, 1))
 				continue;
 			put(tx, ty);
 			found = true;
@@ -683,7 +683,7 @@ void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
 			tell_found(static_cast<int32_t>(static_cast<uint32_t>(at->get_territory()) & 0xFF), sx, sy);
 		}
 	}
-	civ3::the_trade_net().recompute_resources(false);
+	rules_state.trade_net.recompute_resources(rules_state, false);
 	crt::operator_delete(block);
 }
 
@@ -694,18 +694,18 @@ void civ3::Map::resource_runs_out(int32_t x, int32_t y, bool tell) {
 // that city's owner's culture group from one drawn, and two of the RULE's
 // basic barbarians there. The neighbours' offsets are locals 0xc and 8
 // below the entry esp.
-void civ3::Player::place_barbarian_camp() {
+void civ3::Player::place_barbarian_camp(civ3::GameState& rules_state) {
 	Player* p = this;
 
 	int32_t dy_storage{};
 	int32_t dx_storage{};
 	int32_t& dx = dx_storage, &dy = dy_storage;
 	if (p->id != 0) return;
-	Map* map = &the_map();
+	Map* map = &rules_state.scenario.map;
 	if ((map->tile_count & 0xFFF0) == 0) return;
 	for (int32_t tries = 0; tries < int32_t{map->tile_count} >> 4; ++tries) {
 		int32_t x, y;
-		place_of(map, draw(static_cast<uint32_t>(map->tile_count)), x, y, "player_place_barbarian_camp");
+		place_of(map, draw(rules_state, static_cast<uint32_t>(map->tile_count)), x, y, "player_place_barbarian_camp");
 		x = static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF);
 		y = static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF);
 		if (y == 0 || y >= map->height - 1) continue;
@@ -718,29 +718,29 @@ void civ3::Player::place_barbarian_camp() {
 			if (wrap & Map::wraps_x) nx = nx < 0 ? nx + map->width : nx >= map->width ? nx - map->width : nx;
 			if (wrap & Map::wraps_y) ny = ny < 0 ? ny + map->height : ny >= map->height ? ny - map->height : ny;
 			if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
-			if (map::combat_occupier_at(nx, ny, -1, true) > 0) clear = false;
+			if (map::combat_occupier_at(rules_state, nx, ny, -1, true) > 0) clear = false;
 		}
 		if (!clear) continue;
-		const int32_t landmass = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_landmass());
-		City* city = civ3::map::nearest_city(x, y, static_cast<int32_t>(none), landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
+		const int32_t landmass = static_cast<int16_t>(civ3::map::tile_at(rules_state, x, y)->get_landmass());
+		City* city = civ3::map::nearest_city(rules_state, x, y, static_cast<int32_t>(none), landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
 		if (!city) continue;
-		civ3::map::tile_at(x, y)->set_flags(0, camp_overlay, static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::map::tile_at(rules_state, x, y)->set_flags(rules_state, 0, camp_overlay, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		const int32_t owner = city->owner;
-		const int32_t from = draw(tribes_per_group);
-		const int32_t race = civ3::player(owner)->race;
-		const int32_t base = civ3::the_scenario().civilizations[race].culture_group * int32_t{tribes_per_group};
+		const int32_t from = draw(rules_state, tribes_per_group);
+		const int32_t race = civ3::player(rules_state, owner)->race;
+		const int32_t base = rules_state.scenario.civilizations[race].culture_group * int32_t{tribes_per_group};
 		int32_t tribe = no_tribe;
 		for (int32_t k = 0; k < int32_t{tribes_per_group}; ++k) {
 			const int32_t t = (k + from) % int32_t{tribes_per_group} + base;
-			if (!the_game().barbarian_tribes_in_use[t]) {
+			if (!rules_state.game.barbarian_tribes_in_use[t]) {
 				tribe = t == -1 ? no_tribe : t;
 				break;
 			}
 		}
-		civ3::map::tile_at(x, y)->set_barbarian_tribe(static_cast<int16_t>(tribe));
-		the_game().barbarian_tribes_in_use[tribe] = 1;
+		civ3::map::tile_at(rules_state, x, y)->set_barbarian_tribe(static_cast<int16_t>(tribe));
+		rules_state.game.barbarian_tribes_in_use[tribe] = 1;
 		for (int32_t n = 0; n < camp_units; ++n) {
-			Unit* u = p->spawn_unit(civ3::the_scenario().rules.basic_barbarian, x, y, tribe, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+			Unit* u = p->spawn_unit(rules_state, rules_state.scenario.rules.basic_barbarian, x, y, tribe, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 			if (u) u->experience = 0;
 		}
 		return;

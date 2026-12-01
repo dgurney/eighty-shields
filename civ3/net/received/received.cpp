@@ -60,7 +60,7 @@ void refresh_city_form() {
 
 // The unit moved to (x, y), where it is elsewhere.
 void move_to(Unit* u, int32_t x, int32_t y) {
-	if (u->x != x || u->y != y) u->move(x, y);
+	if (u->x != x || u->y != y) u->move(civ3::game_state, x, y);
 }
 
 // The handler of a kind, which takes the message as its view.
@@ -112,10 +112,10 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::step: self->MpObject::receive_step(m); return;
 	case net::MessageKind::battle: net::hand<&MpObject::receive_battle, net::BattleMessage>(self, m); return;
 	case net::MessageKind::unit_moved: {
-		Unit* u = civ3::find_unit(reinterpret_cast<net::UnitMovedMessage*>(m)->unit);
-		if (!u || u->get_opponent() != nullptr) return;
-		u->start_turn();
-		u->take_turn();
+		Unit* u = civ3::find_unit(civ3::game_state, reinterpret_cast<net::UnitMovedMessage*>(m)->unit);
+		if (!u || u->get_opponent(civ3::game_state) != nullptr) return;
+		u->start_turn(civ3::game_state);
+		u->take_turn(civ3::game_state);
 		if (u->damage > 0 && mp_setup::the_mp_setup().game_type == 2 && !u->group_move)
 			self->MpObject::send_unit_moved(u, 0);
 		return;
@@ -126,7 +126,7 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::goals: net::hand<&MpObject::receive_goals, net::GoalsMessage>(self, m); return;
 	case net::MessageKind::work_tile: {
 		net::WorkTileMessage* w = reinterpret_cast<net::WorkTileMessage*>(m);
-		City* city = civ3::find_city(w->city);
+		City* city = civ3::find_city(civ3::game_state, w->city);
 		if (!city) return;
 		ui::city_toggle_tile(city, w->tile);
 		if (city->owner != civ3::the_main_screen().screen_player) return;
@@ -139,7 +139,7 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::queue_set: net::hand<&MpObject::receive_queue_set, net::QueueSetMessage>(self, m); return;
 	case net::MessageKind::city_name: {
 		net::CityNameMessage* n = reinterpret_cast<net::CityNameMessage*>(m);
-		City* city = civ3::find_city(n->city);
+		City* city = civ3::find_city(civ3::game_state, n->city);
 		if (!city) return;
 		// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
 		city->name.assign_capped(n->name.data(), net::city_name_copied);
@@ -149,9 +149,9 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::unit_set_state: net::hand<&MpObject::receive_unit_set_state, net::UnitSetStateMessage>(self, m); return;
 	case net::MessageKind::hurry: {
 		net::HurryMessage* h = reinterpret_cast<net::HurryMessage*>(m);
-		City* city = civ3::find_city(h->city);
+		City* city = civ3::find_city(civ3::game_state, h->city);
 		if (!city) return;
-		city->pay_hurry(h->reason);
+		city->pay_hurry(civ3::game_state, h->reason);
 		net::refresh_city_form();
 		return;
 	}
@@ -166,48 +166,48 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::save_game: {
 		net::SaveGameMessage* s = reinterpret_cast<net::SaveGameMessage*>(m);
 		net::save_path(path, s->name.view());
-		save::save_game(path.ptr(), true, reinterpret_cast<const uint8_t*>(&s->guid));
+		save::save_game(civ3::game_state, path.ptr(), true, reinterpret_cast<const uint8_t*>(&s->guid));
 		return;
 	}
 	case net::MessageKind::start_revolution:
-		player(reinterpret_cast<net::StartRevolutionMessage*>(m)->player)->start_revolution();
+		player(civ3::game_state, reinterpret_cast<net::StartRevolutionMessage*>(m)->player)->start_revolution(civ3::game_state);
 		return;
 	case net::MessageKind::government: {
 		net::GovernmentMessage* g = reinterpret_cast<net::GovernmentMessage*>(m);
-		player(g->player)->set_government(g->government);
+		player(civ3::game_state, g->player)->set_government(civ3::game_state, g->government);
 		return;
 	}
 	case net::MessageKind::city_restore_order:
-		if (City* city = civ3::find_city(reinterpret_cast<net::CityRestoreOrderMessage*>(m)->city)) city->restore_order();
+		if (City* city = civ3::find_city(civ3::game_state, reinterpret_cast<net::CityRestoreOrderMessage*>(m)->city)) city->restore_order(civ3::game_state);
 		return;
 	case net::MessageKind::city_citizens: net::hand<&MpObject::receive_city_citizens, net::CityCitizensMessage>(self, m); return;
 	case net::MessageKind::city: {
-		City* city = civ3::find_city(reinterpret_cast<net::CityMessage*>(m)->city);
+		City* city = civ3::find_city(civ3::game_state, reinterpret_cast<net::CityMessage*>(m)->city);
 		if (!city) return;
-		city->do_upkeep();
+		city->do_upkeep(civ3::game_state);
 		ui::window_refresh(static_cast<Form*>(&civ3::the_main_screen()));
 		self->MpObject::send_city(city->id, 0);
 		return;
 	}
 	case net::MessageKind::upgrade_all: {
 		net::UpgradeAllMessage* u = reinterpret_cast<net::UpgradeAllMessage*>(m);
-		civ3::net::player_upgrade_all(player(u->player), u->unit_type);
+		civ3::net::player_upgrade_all(player(civ3::game_state, u->player), u->unit_type);
 		return;
 	}
 	case net::MessageKind::mobilization: {
 		net::MobilizationMessage* v = reinterpret_cast<net::MobilizationMessage*>(m);
-		Player* p = player(v->player);
+		Player* p = player(civ3::game_state, v->player);
 		p->mobilized = v->mobilized;
-		p->recompute_gains();
+		p->recompute_gains(civ3::game_state);
 		return;
 	}
 	case net::MessageKind::join: net::hand<&MpObject::receive_join, net::JoinMessage>(self, m); return;
 	case net::MessageKind::leave_group: {
 		net::LeaveGroupMessage* l = reinterpret_cast<net::LeaveGroupMessage*>(m);
-		Unit* u = civ3::find_unit(l->unit);
+		Unit* u = civ3::find_unit(civ3::game_state, l->unit);
 		if (!u || !u->group_move) return;
 		net::move_to(u, l->x, l->y);
-		u->leave_group();
+		u->leave_group(civ3::game_state);
 		return;
 	}
 	case net::MessageKind::governor: {
@@ -225,19 +225,19 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::air_action: net::hand<&MpObject::receive_air_action, net::AirActionMessage>(self, m); return;
 	case net::MessageKind::relation: {
 		net::RelationMessage* r = reinterpret_cast<net::RelationMessage*>(m);
-		player(r->from)->set_relation(static_cast<uint32_t>(r->to), static_cast<uint32_t>(r->which), r->value);
+		player(civ3::game_state, r->from)->set_relation(static_cast<uint32_t>(r->to), static_cast<uint32_t>(r->which), r->value);
 		return;
 	}
 	case net::MessageKind::end_deals: net::hand<&MpObject::receive_end_deals, net::EndDealsMessage>(self, m); return;
 	case net::MessageKind::war: {
 		net::WarMessage* w = reinterpret_cast<net::WarMessage*>(m);
-		player(w->player)->declare_war(w->other, 0);
+		player(civ3::game_state, w->player)->declare_war(civ3::game_state, w->other, 0);
 		return;
 	}
 	case net::MessageKind::bounce_trespassers: {
 		net::BounceTrespassersMessage* b = reinterpret_cast<net::BounceTrespassersMessage*>(m);
-		player(b->player)->bounce_trespassers(b->other);
-		player(b->other)->unknown_db0[b->player] = 0;
+		player(civ3::game_state, b->player)->bounce_trespassers(civ3::game_state, b->other);
+		player(civ3::game_state, b->other)->unknown_db0[b->player] = 0;
 		return;
 	}
 	case net::MessageKind::create_unit: {
@@ -250,7 +250,7 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	}
 	case net::MessageKind::unit_action: {
 		net::UnitActionMessage* a = reinterpret_cast<net::UnitActionMessage*>(m);
-		Unit* u = civ3::find_unit(a->unit);
+		Unit* u = civ3::find_unit(civ3::game_state, a->unit);
 		if (!u) return;
 		const uint32_t now = platform::timer::milliseconds();
 		self->MpObject::queue_animation(u, a->unknown_34, a->other, a->flag, a->action, a->x, a->y, a->flag_b, now, a->target);
@@ -272,28 +272,28 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	}
 	case net::MessageKind::despawn: {
 		net::DespawnMessage* x = reinterpret_cast<net::DespawnMessage*>(m);
-		Unit* u = civ3::find_unit(x->unit);
+		Unit* u = civ3::find_unit(civ3::game_state, x->unit);
 		if (!u || !the_map().in_bounds(u->x, u->y)) return;
 		self->MpObject::forget_unit(u->id);
-		u->despawn(x->player, x->count_loss != 0, x->lose_aircraft_passengers != 0, x->keep_landmass != 0, x->keep_landmass_too != 0, false, false);
+		u->despawn(civ3::game_state, x->player, x->count_loss != 0, x->lose_aircraft_passengers != 0, x->keep_landmass != 0, x->keep_landmass_too != 0, false, false);
 		return;
 	}
 	case net::MessageKind::abandon_city: net::hand<&MpObject::receive_abandon_city, net::AbandonCityMessage>(self, m); return;
 	case net::MessageKind::fortify_all: {
 		net::FortifyAllMessage* f = reinterpret_cast<net::FortifyAllMessage*>(m);
-		if (Unit* u = civ3::find_unit(f->unit)) net::move_to(u, f->x, f->y);
+		if (Unit* u = civ3::find_unit(civ3::game_state, f->unit)) net::move_to(u, f->x, f->y);
 		the_main_screen().fortify_all(f->unit);
 		return;
 	}
 	case net::MessageKind::wake_all: {
 		net::WakeAllMessage* w = reinterpret_cast<net::WakeAllMessage*>(m);
-		if (Unit* u = civ3::find_unit(w->unit)) net::move_to(u, w->x, w->y);
+		if (Unit* u = civ3::find_unit(civ3::game_state, w->unit)) net::move_to(u, w->x, w->y);
 		the_main_screen().wake_all(w->unit);
 		return;
 	}
 	case net::MessageKind::unit_name: {
 		net::UnitNameMessage* n = reinterpret_cast<net::UnitNameMessage*>(m);
-		Unit* u = civ3::find_unit(n->unit);
+		Unit* u = civ3::find_unit(civ3::game_state, n->unit);
 		if (!u) return;
 		// The sender's rename field takes 0x38 characters.
 		u->name.assign(n->name.view());
@@ -302,7 +302,7 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	}
 	case net::MessageKind::city_rally: {
 		net::CityRallyMessage* r = reinterpret_cast<net::CityRallyMessage*>(m);
-		City* city = civ3::find_city(r->city);
+		City* city = civ3::find_city(civ3::game_state, r->city);
 		if (!city) return;
 		// The tile's words, sign-extended (0x004701df, 0x004701ea).
 		city->rally_x = int32_t{static_cast<int16_t>(r->x)};
@@ -311,8 +311,8 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	}
 	case net::MessageKind::sell_improvement: {
 		net::SellImprovementMessage* s = reinterpret_cast<net::SellImprovementMessage*>(m);
-		if (City* city = civ3::find_city(s->city))
-			city->sell_improvement(s->building, uint32_t{s->set_status});
+		if (City* city = civ3::find_city(civ3::game_state, s->city))
+			city->sell_improvement(civ3::game_state, s->building, uint32_t{s->set_status});
 		return;
 	}
 	case net::MessageKind::defensive_bombard: net::hand<&MpObject::receive_defensive_bombard, net::DefensiveBombardMessage>(self, m); return;
@@ -320,7 +320,7 @@ void civ3::MpObject::handle_message(net::MessageHead* m) {
 	case net::MessageKind::missile_tile: net::hand<&MpObject::receive_missile_tile, net::MissileTileMessage>(self, m); return;
 	case net::MessageKind::missile_bombard: {
 		net::MissileBombardMessage* b = reinterpret_cast<net::MissileBombardMessage*>(m);
-		if (Unit* u = civ3::find_unit(b->unit)) the_fighter().missile_bombard(u, b->direction);
+		if (Unit* u = civ3::find_unit(civ3::game_state, b->unit)) the_fighter().missile_bombard(civ3::game_state, u, b->direction);
 		return;
 	}
 	case net::MessageKind::interception: net::hand<&MpObject::receive_interception, net::InterceptionMessage>(self, m); return;

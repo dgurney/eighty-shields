@@ -2,6 +2,7 @@
 // its field's and button's show and hide, the id of its current choice, its
 // close, the default sprites of every picker's field and button, and its
 // field's constructor and destructors.
+#include "civ3/game/state.h"
 #include "civ3/ui/picker.h"
 #include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
@@ -428,7 +429,7 @@ uint32_t civ3::Picker::open_list() {
 // click's sound, then the picker's own open.
 uint32_t civ3::Picker::open_with_sound() {
 	Picker* self = this;
-	game::play_sound_effect(0x27);
+	game::play_sound_effect(civ3::game_state, 0x27);
 	return self->open_list();
 }
 // The choice of `id` (0x00621610), -1 none: the cursor of its list put on
@@ -634,6 +635,6 @@ uint32_t civ3::ui::picker_show_civilopedia(Picker*, int32_t id) {
 	return (civ3::the_civilopedia().show_entry(id, 1), 0u);
 }
 void civ3::ui::picker_click_sound(uint32_t) {
-	game::play_sound_effect(0xf);
+	game::play_sound_effect(civ3::game_state, 0xf);
 	return;
 }

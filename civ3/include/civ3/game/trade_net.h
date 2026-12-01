@@ -8,6 +8,8 @@
 
 namespace civ3 {
 
+struct GameState;
+
 struct PathFinder;
 
 // Per-tile search step and priority-frontier node (0x10 bytes).
@@ -61,23 +63,23 @@ struct TradeNet {
 	            kept_frontier, kept_count, steps, frontier, count, connections)
 
 	bool connected(City* a, City* b, int32_t player);
-	int32_t movement_cost(int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t direction, PathStep* steps);
+	int32_t movement_cost(GameState&, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t direction, PathStep* steps);
 	// Returns first step direction (1..8, or 0 if unreachable) and writes cost to length.
-	int32_t set_unit_path(int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t* length);
+	int32_t set_unit_path(GameState&, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t* length);
 	void free_arrays();
 	TradeNet* scalar_deleting_destructor(uint32_t flags);
 	// 0x00581330
 	int32_t back_direction(int32_t x, int32_t y, uint8_t kept);
-	void set_up();
-	bool tile_connected(City* city, int32_t x, int32_t y);
-	void recompute_city_connections(int32_t avoid_enemy_units);
-	void recompute_player_connections(int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city);
-	void join_connections(int32_t player, int32_t a, int32_t b);
-	void road_changed(int32_t x, int32_t y);
-	void recompute_resources(bool quiet);
-	void connect_resource(int32_t good, int32_t player, int32_t city);
-	void remove_city(int32_t city, int32_t player);
-	void add_city(City* city);
+	void set_up(GameState&);
+	bool tile_connected(GameState&, City* city, int32_t x, int32_t y);
+	void recompute_city_connections(GameState&, int32_t avoid_enemy_units);
+	void recompute_player_connections(GameState&, int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city);
+	void join_connections(GameState&, int32_t player, int32_t a, int32_t b);
+	void road_changed(GameState&, int32_t x, int32_t y);
+	void recompute_resources(GameState&, bool quiet);
+	void connect_resource(GameState&, int32_t good, int32_t player, int32_t city);
+	void remove_city(GameState&, int32_t city, int32_t player);
+	void add_city(GameState&, City* city);
 };
 
 namespace trade_net {

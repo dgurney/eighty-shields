@@ -2,6 +2,7 @@
 // offer of each government a new tech allows, and the person's request of
 // a revolution.
 
+#include "civ3/game/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/biq/government.h"
@@ -73,19 +74,19 @@ void civ3::MainScreen::new_government_available(int32_t t) {
 	}
 	for (int32_t g = 0; g < the_scenario().government_count; ++g) {
 		if (civ3::net::is_multiplayer()) return;
-		if (civ3::scenario::government(g)->required_tech != t) continue;
-		const int32_t gov = player(who())->government;
-		const uint32_t gender = static_cast<uint32_t>(player(who())->leader_gender());
-		text_param(0, civ3::biq::government::leader_title(&leader_titles(), gov, static_cast<int32_t>(gender)));
-		text_param(2, civ3::scenario::government(player(who())->government)->name.ptr());
-		char* const name = civ3::scenario::government(g)->name.ptr();
+		if (civ3::scenario::government(civ3::game_state, g)->required_tech != t) continue;
+		const int32_t gov = player(civ3::game_state, who())->government;
+		const uint32_t gender = static_cast<uint32_t>(player(civ3::game_state, who())->leader_gender(civ3::game_state));
+		text_param(0, civ3::biq::government::leader_title(civ3::game_state, &leader_titles(), gov, static_cast<int32_t>(gender)));
+		text_param(2, civ3::scenario::government(civ3::game_state, player(civ3::game_state, who())->government)->name.ptr());
+		char* const name = civ3::scenario::government(civ3::game_state, g)->name.ptr();
 		engine::text_param_link(0, name, the_civilopedia().linked_entry(g, static_cast<int32_t>(link_government)));
 		popup->set_script_text(script_path().ptr(), ::civ3::source_literals::str_new_government_available.ptr(), -1, 0, 0, 0);
 		show_picture(popup, &tech_icons()[t], t);
 		int32_t answer;
 		while ((answer = popup->show(0, 0)) == 0)
-			civ3::the_civilopedia().open_entry(civ3::scenario::government(g)->civilopedia.ptr(), 1);
-		if (answer == 1) player(who())->start_revolution();
+			civ3::the_civilopedia().open_entry(civ3::scenario::government(civ3::game_state, g)->civilopedia.ptr(), 1);
+		if (answer == 1) player(civ3::game_state, who())->start_revolution(civ3::game_state);
 	}
 }
 
@@ -100,8 +101,8 @@ void civ3::MainScreen::confirm_revolution() {
 	const auto who = [&] { return screen->screen_player; };
 	Popup* popup{civ3::ui::get_popup_form()};
 	Scenario* scenario = &the_scenario();
-	if (scenario->transition_government == player(who())->government) {
-		engine::text_param_string(0, static_cast<const char*>(player(who())->civ_noun()), -1, -1);
+	if (scenario->transition_government == player(civ3::game_state, who())->government) {
+		engine::text_param_string(0, static_cast<const char*>(player(civ3::game_state, who())->civ_noun(civ3::game_state)), -1, -1);
 		const uint32_t flag = popup_flag();
 		popup->form_set_text(civ3::script_path().ptr(), ::source_literals::str_already_revolting.ptr(), static_cast<int32_t>(none), nullptr, flag, nullptr);
 		popup->show(0, 0);
@@ -110,7 +111,7 @@ void civ3::MainScreen::confirm_revolution() {
 	int32_t open = 0;
 	for (int32_t g = 0; g < scenario->government_count; ++g)
 		if (g != scenario->transition_government &&
-		    player(who())->has_tech(civ3::scenario::government(g)->required_tech))
+		    player(civ3::game_state, who())->has_tech(civ3::game_state, civ3::scenario::government(civ3::game_state, g)->required_tech))
 			++open;
 	if (open <= 1) {
 		const uint32_t flag = popup_flag();
@@ -125,7 +126,7 @@ void civ3::MainScreen::confirm_revolution() {
 		if (civ3::net::is_multiplayer())
 			the_mp_object().MpObject::start_revolution(who());
 		else
-			player(who())->start_revolution();
+			player(civ3::game_state, who())->start_revolution(civ3::game_state);
 	}
 }
 

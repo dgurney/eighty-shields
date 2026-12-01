@@ -231,7 +231,7 @@ char* civ3::paths::resolve_before_scenario(const char* name, bool fatal) {
 	return found.ptr();
 }
 
-char* civ3::Scenario::resolve(const char* name, bool fatal) {
+char* civ3::Scenario::resolve(civ3::GameState& rules_state, const char* name, bool fatal) {
 	Scenario* scenario = this;
 	civ3::FixedString<max_path>& found = scenario->found;
 	const std::string file = text(name);
@@ -249,7 +249,7 @@ char* civ3::Scenario::resolve(const char* name, bool fatal) {
 		// The search folders are in the folder's parent: the original copies
 		// the folder and cuts it at its last '\' but one, or wholly where
 		// it does not end in one, before it adds the search folder.
-		const std::string list(the_scenario().game_setup.search_folders.view());
+		const std::string list(rules_state.scenario.game_setup.search_folders.view());
 		std::string parent;
 		if (dir.size() >= 2 && dir.back() == '\\') {
 			const size_t cut = dir.rfind('\\', dir.size() - 2);
@@ -267,9 +267,9 @@ char* civ3::Scenario::resolve(const char* name, bool fatal) {
 	}
 	// The fantasy folder is the scenario's GAME section's too, which the
 	// resolver clears before each search that gets this far.
-	civ3::FixedString<sizeof(biq::GameSetup::search_path)>& search_path = the_scenario().game_setup.search_path;
+	civ3::FixedString<sizeof(biq::GameSetup::search_path)>& search_path = rules_state.scenario.game_setup.search_path;
 	std::memset(search_path.data(), 0, search_path.capacity);
-	if (civ3::the_scenario().game_setup.fantasy_mode == 1) {
+	if (rules_state.scenario.game_setup.fantasy_mode == 1) {
 		search_path.assign("Fantasy");
 		if (in("Fantasy")) return found.ptr();
 	}

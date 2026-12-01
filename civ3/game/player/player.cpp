@@ -47,9 +47,9 @@ constexpr civ3::SavedRange<Player> oldest_runs[2] = {
 };
 constexpr float version_scale = 0.01f, version_threshold = 3.0f;
 
-int32_t unit_type_count() { return civ3::the_scenario().unit_type_count; }
-int32_t spaceship_part_count() { return civ3::the_scenario().rules.spaceship_part_count; }
-int32_t good_count() { return civ3::the_scenario().resource_count; }
+int32_t unit_type_count(civ3::GameState& rules_state) { return rules_state.scenario.unit_type_count; }
+int32_t spaceship_part_count(civ3::GameState& rules_state) { return rules_state.scenario.rules.spaceship_part_count; }
+int32_t good_count(civ3::GameState& rules_state) { return rules_state.scenario.resource_count; }
 
 // Signed remainder matches original indexing when sum is negative.
 uint32_t ring_index(int32_t start, int32_t i) {
@@ -181,26 +181,26 @@ civ3::PlayerBase::PlayerBase() {
 	}
 }
 
-uint32_t civ3::PlayerBase::record_size() {
+uint32_t civ3::PlayerBase::record_size(civ3::GameState& rules_state) {
 	civ3::Player* p = static_cast<civ3::Player*>(this);
 	p->set_block(p, block);
 	uint32_t total = static_cast<civ3::DataIO*>(p)->DataIO::block_record_size();
 	total = lists_size(p->lists, total);
 	if (p->arrays_allocated) {
-		if (const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().building_count)) {
+		if (const uint32_t n = static_cast<uint32_t>(rules_state.scenario.building_count)) {
 			if (p->building_counts) total += 2 * n;
 			if (p->improvements_ordered) total += 2 * n;
 			if (p->improvement_weights) total += 2 * n;
 			if (p->small_wonder_cities) total += 4 * n;
 			if (p->small_wonders_announced) total += n;
 		}
-		if (const uint32_t n = static_cast<uint32_t>(unit_type_count())) {
+		if (const uint32_t n = static_cast<uint32_t>(unit_type_count(rules_state))) {
 			if (p->unit_type_counts) total += 2 * n;
 			if (p->units_ordered) total += 2 * n;
 			if (p->unit_weights) total += 2 * n;
 		}
-		if (const uint32_t n = static_cast<uint32_t>(spaceship_part_count()); n && p->spaceship_parts) total += 2 * n;
-		if (const uint32_t n = static_cast<uint32_t>(good_count())) {
+		if (const uint32_t n = static_cast<uint32_t>(spaceship_part_count(rules_state)); n && p->spaceship_parts) total += 2 * n;
+		if (const uint32_t n = static_cast<uint32_t>(good_count(rules_state))) {
 			if (p->unknown_1614) total += 0x60 * n;
 			if (p->spare_resources) total += n;
 		}
@@ -209,11 +209,11 @@ uint32_t civ3::PlayerBase::record_size() {
 		if (p->unknown_1600) total += 4 * n;
 		if (p->unknown_1604) total += 4 * n;
 		if (p->unknown_1608) total += 4 * n;
-		if (civ3::save_major() >= first_major_with_160c && p->unknown_160c) total += 4 * n;
+		if (rules_state.save_major >= first_major_with_160c && p->unknown_160c) total += 4 * n;
 		if (p->cities_on_landmass) total += 4 * n;
 	}
 	for (DataIO* io : std::initializer_list<DataIO*>{&p->culture, p->espionage_record(0), p->espionage_record(1)})
-		total += io->record_size();
+		total += io->record_size(rules_state);
 	const int32_t ring_count = p->research_goals.count;
 	total += 4;
 	if (ring_count > 0) total += 4 * static_cast<uint32_t>(ring_count);
@@ -222,7 +222,7 @@ uint32_t civ3::PlayerBase::record_size() {
 	return total + 9 * 4;
 }
 
-uint32_t civ3::PlayerBase::write(void* bytes) {
+uint32_t civ3::PlayerBase::write(civ3::GameState& rules_state, void* bytes) {
 	civ3::Player* p = static_cast<civ3::Player*>(this);
 	uint8_t* const buffer = civ3::raw_bytes(bytes);
 	p->record_version = Player::current_record_version;
@@ -240,24 +240,24 @@ uint32_t civ3::PlayerBase::write(void* bytes) {
 		offset += 4 * static_cast<uint32_t>(p->landmass_count);
 	};
 	if (p->arrays_allocated) {
-		copy(p->building_counts, 2 * static_cast<uint32_t>(civ3::the_scenario().building_count));
-		copy(p->improvements_ordered, 2 * static_cast<uint32_t>(civ3::the_scenario().building_count));
-		copy(p->improvement_weights, 2 * static_cast<uint32_t>(civ3::the_scenario().building_count));
+		copy(p->building_counts, 2 * static_cast<uint32_t>(rules_state.scenario.building_count));
+		copy(p->improvements_ordered, 2 * static_cast<uint32_t>(rules_state.scenario.building_count));
+		copy(p->improvement_weights, 2 * static_cast<uint32_t>(rules_state.scenario.building_count));
 		if (int32_t* const a = p->small_wonder_cities) {
-			const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().building_count);
+			const uint32_t n = static_cast<uint32_t>(rules_state.scenario.building_count);
 			civ3::copy_dwords_forward(buffer + offset, civ3::raw_bytes(a), n);
 			offset += 4 * n;
 		}
-		copy(p->small_wonders_announced, static_cast<uint32_t>(civ3::the_scenario().building_count));
+		copy(p->small_wonders_announced, static_cast<uint32_t>(rules_state.scenario.building_count));
 		if (p->arrays_allocated) {
-			copy(p->unit_type_counts, 2 * static_cast<uint32_t>(unit_type_count()));
-			copy(p->units_ordered, 2 * static_cast<uint32_t>(unit_type_count()));
-			copy(p->unit_weights, 2 * static_cast<uint32_t>(unit_type_count()));
+			copy(p->unit_type_counts, 2 * static_cast<uint32_t>(unit_type_count(rules_state)));
+			copy(p->units_ordered, 2 * static_cast<uint32_t>(unit_type_count(rules_state)));
+			copy(p->unit_weights, 2 * static_cast<uint32_t>(unit_type_count(rules_state)));
 			if (p->arrays_allocated) {
-				copy(p->spaceship_parts, 2 * static_cast<uint32_t>(spaceship_part_count()));
+				copy(p->spaceship_parts, 2 * static_cast<uint32_t>(spaceship_part_count(rules_state)));
 				if (p->arrays_allocated) {
-					copy(p->unknown_1614, 0x60 * static_cast<uint32_t>(good_count()));
-					copy(p->spare_resources, static_cast<uint32_t>(good_count()));
+					copy(p->unknown_1614, 0x60 * static_cast<uint32_t>(good_count(rules_state)));
+					copy(p->spare_resources, static_cast<uint32_t>(good_count(rules_state)));
 				}
 			}
 		}
@@ -270,7 +270,7 @@ uint32_t civ3::PlayerBase::write(void* bytes) {
 		copy_landmass(p->cities_on_landmass);
 	}
 	for (DataIO* io : std::initializer_list<DataIO*>{&p->culture, p->espionage_record(0), p->espionage_record(1)}) {
-		const uint32_t n = io->write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset));
+		const uint32_t n = io->write(rules_state, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset));
 		if (!n) return 0;
 		offset += n;
 	}
@@ -299,12 +299,12 @@ uint32_t civ3::PlayerBase::write(void* bytes) {
 	return offset;
 }
 
-uint32_t civ3::PlayerBase::read(void* bytes) {
+uint32_t civ3::PlayerBase::read(civ3::GameState& rules_state, void* bytes) {
 	civ3::Player* p = static_cast<civ3::Player*>(this);
 	const uint8_t* const buffer = civ3::raw_bytes(bytes);
 	p->record_version = 0;
 	uint32_t offset;
-	if (civ3::save_minor() == 0) {
+	if (rules_state.save_minor == 0) {
 		if (!civ3::read_saved_record(p, p, oldest_block, buffer)) return 0;
 		offset = static_cast<civ3::DataIO*>(p)->DataIO::block_record_size();
 		for (const civ3::SavedRange<Player>& run : oldest_runs) {
@@ -313,7 +313,7 @@ uint32_t civ3::PlayerBase::read(void* bytes) {
 			offset += static_cast<civ3::DataIO*>(p)->DataIO::block_size();
 		}
 	} else {
-		const auto& range = civ3::save_major() < first_major_with_full_block ? short_block : block;
+		const auto& range = rules_state.save_major < first_major_with_full_block ? short_block : block;
 		offset = civ3::read_saved_record(p, p, range, buffer);
 		if (!offset) return 0;
 	}
@@ -326,30 +326,30 @@ uint32_t civ3::PlayerBase::read(void* bytes) {
 	};
 	if (p->arrays_allocated) {
 		p->free_arrays();
-		p->allocate_arrays();
-		p->clear_arrays();
-		if (civ3::the_scenario().building_count) {
-			copy(p->building_counts, 2 * static_cast<uint32_t>(civ3::the_scenario().building_count));
-			copy(p->improvements_ordered, 2 * static_cast<uint32_t>(civ3::the_scenario().building_count));
-			copy(p->improvement_weights, 2 * static_cast<uint32_t>(civ3::the_scenario().building_count));
+		p->allocate_arrays(rules_state);
+		p->clear_arrays(rules_state);
+		if (rules_state.scenario.building_count) {
+			copy(p->building_counts, 2 * static_cast<uint32_t>(rules_state.scenario.building_count));
+			copy(p->improvements_ordered, 2 * static_cast<uint32_t>(rules_state.scenario.building_count));
+			copy(p->improvement_weights, 2 * static_cast<uint32_t>(rules_state.scenario.building_count));
 			if (int32_t* const a = p->small_wonder_cities) {
-				civ3::copy_dwords_forward(civ3::raw_bytes(a), buffer + offset, static_cast<uint32_t>(civ3::the_scenario().building_count));
-				offset += 4 * static_cast<uint32_t>(civ3::the_scenario().building_count);
+				civ3::copy_dwords_forward(civ3::raw_bytes(a), buffer + offset, static_cast<uint32_t>(rules_state.scenario.building_count));
+				offset += 4 * static_cast<uint32_t>(rules_state.scenario.building_count);
 			}
-			copy(p->small_wonders_announced, static_cast<uint32_t>(civ3::the_scenario().building_count));
+			copy(p->small_wonders_announced, static_cast<uint32_t>(rules_state.scenario.building_count));
 		}
 		int32_t units;
-		if (civ3::save_major() >= first_major_with_minor) {
-			units = unit_type_count();
+		if (rules_state.save_major >= first_major_with_minor) {
+			units = unit_type_count(rules_state);
 		} else {
 			// Match original float-promoted scenario version check (< 3.0f).
-			const uint32_t major = the_scenario().version.major;
-			const uint32_t minor = the_scenario().version.minor;
+			const uint32_t major = rules_state.scenario.version.major;
+			const uint32_t minor = rules_state.scenario.version.minor;
 			const double version = static_cast<double>(minor) * static_cast<double>(version_scale) +
 			                       static_cast<double>(static_cast<int32_t>(major));
 			units = version < static_cast<double>(version_threshold)
-			            ? unit_type_count()
-			            : the_scenario().base_unit_type_count;
+			            ? unit_type_count(rules_state)
+			            : rules_state.scenario.base_unit_type_count;
 		}
 		if (units) {
 			const uint32_t n = 2 * static_cast<uint32_t>(units);
@@ -357,10 +357,10 @@ uint32_t civ3::PlayerBase::read(void* bytes) {
 			copy(p->units_ordered, n);
 			copy(p->unit_weights, n);
 		}
-		if (spaceship_part_count()) copy(p->spaceship_parts, 2 * static_cast<uint32_t>(spaceship_part_count()));
-		if (good_count()) {
-			copy(p->unknown_1614, 0x60 * static_cast<uint32_t>(good_count()));
-			copy(p->spare_resources, static_cast<uint32_t>(good_count()));
+		if (spaceship_part_count(rules_state)) copy(p->spaceship_parts, 2 * static_cast<uint32_t>(spaceship_part_count(rules_state)));
+		if (good_count(rules_state)) {
+			copy(p->unknown_1614, 0x60 * static_cast<uint32_t>(good_count(rules_state)));
+			copy(p->spare_resources, static_cast<uint32_t>(good_count(rules_state)));
 		}
 	}
 	const int32_t landmasses = p->landmass_count;
@@ -391,11 +391,11 @@ uint32_t civ3::PlayerBase::read(void* bytes) {
 		read_array(p->unknown_1600);
 		read_array(p->unknown_1604);
 		read_array(p->unknown_1608);
-		if (civ3::save_major() >= first_major_with_160c) read_array(p->unknown_160c);
+		if (rules_state.save_major >= first_major_with_160c) read_array(p->unknown_160c);
 		read_array(p->cities_on_landmass);
 	}
 	for (DataIO* io : std::initializer_list<DataIO*>{&p->culture, p->espionage_record(0), p->espionage_record(1)}) {
-		const uint32_t n = io->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset));
+		const uint32_t n = io->read(rules_state, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset));
 		if (!n) return 0;
 		offset += n;
 	}
@@ -421,8 +421,8 @@ uint32_t civ3::PlayerBase::read(void* bytes) {
 		clear_list(&p->hotseat_offers[k]);
 		clear_list(&p->lists_1ed0[k]);
 	}
-	if (civ3::save_minor() >= first_minor_with_hotseat_offers) read_lists(p->hotseat_offers, buffer, offset);
-	if (civ3::save_minor() >= first_minor_with_lists_1ed0) read_lists(p->lists_1ed0, buffer, offset);
+	if (rules_state.save_minor >= first_minor_with_hotseat_offers) read_lists(p->hotseat_offers, buffer, offset);
+	if (rules_state.save_minor >= first_minor_with_lists_1ed0) read_lists(p->lists_1ed0, buffer, offset);
 	const int32_t version = p->record_version;
 	const auto field = [&](int32_t& f) {
 		f = civ3::load<int32_t>(buffer + offset);
@@ -468,13 +468,13 @@ void civ3::Player::set_relation(uint32_t other, uint32_t kind, int32_t value) {
 }
 
 // 0x00495f80
-bool civ3::players::in_game(Player* self) {
+bool civ3::players::in_game(civ3::GameState& rules_state, Player* self) {
 	const uint32_t id = static_cast<uint32_t>(self->id) & 31u;
-	return (the_game().player_bits & (1u << id)) != 0;
+	return (rules_state.game.player_bits & (1u << id)) != 0;
 }
 
-uint32_t civ3::Player::is_human() {
+uint32_t civ3::Player::is_human(civ3::GameState& rules_state) {
 	Player* self = this;
 	const uint32_t id = static_cast<uint32_t>(self->id);
-	return (civ3::the_game().human_players & (1u << (id & 31))) != 0 ? 1u : 0u;
+	return (rules_state.game.human_players & (1u << (id & 31))) != 0 ? 1u : 0u;
 }

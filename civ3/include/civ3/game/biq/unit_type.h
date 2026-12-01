@@ -5,6 +5,8 @@
 #include "civ3/classes.h"
 #include "civ3/word.h"
 
+namespace civ3 { struct GameState; }
+
 // The scenario's unit types, its PRTO section: one record per unit type,
 // whose fields are the file's from the record's length on. A unit's type is
 // its index in the scenario's array. The readers, the write and the
@@ -180,7 +182,7 @@ struct UnitType {
 	// points, and for a sea unit of a player (not the barbarians) a move more for
 	// each of its wonders that add one or two, and one for a seafaring
 	// civilization.
-	int32_t max_move_points(int32_t owner);
+	int32_t max_move_points(GameState&, int32_t owner);
 };
 
 } // namespace civ3::biq
