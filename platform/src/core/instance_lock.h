@@ -6,7 +6,7 @@
 #ifndef _WIN32
 namespace platform::process {
 
-// The descriptor of the held lock's file, or -1 where none is held.
+// The descriptor of the held lock, or -1 where none is held.
 int instance_lock_descriptor();
 // The lock taken again in the current overlay, without releasing the
 // parent's.

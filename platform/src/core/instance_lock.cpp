@@ -1,6 +1,7 @@
-// The lock that keeps a second copy of the game from running: one locked
-// file per user (on Windows, a named mutex in the session). Runs with an
-// overlay get their own lock, so parallel tests don't see each other.
+// The lock that keeps a second copy of the game from running: a named
+// mutex on Windows, an abstract Unix socket on Linux, and a locked file
+// per user on other Unix systems. Runs with an overlay get their own lock,
+// so parallel tests don't see each other.
 
 #include "instance_lock.h"
 #include "platform/hash.h"
@@ -11,6 +12,10 @@
 
 #ifdef _WIN32
 #include "host_win32.h"
+#elif defined(__linux__)
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 #else
 #include <fcntl.h>
 #include <sys/file.h>
@@ -20,6 +25,7 @@
 
 #include <cctype>
 #include <cerrno>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -37,6 +43,8 @@ struct Held {
 	std::string name;
 #ifdef _WIN32
 	void* mutex;
+#elif defined(__linux__)
+	int fd;
 #else
 	int fd;
 	std::filesystem::path path;
@@ -62,10 +70,38 @@ std::string lock_name(std::string_view name, const std::string& user) {
 std::string lock_path(std::string_view name) { return lock_name(name, ""); }
 
 void unlock(const Held& h) { platform::win32::release_name(h.mutex); }
+#elif defined(__linux__)
+std::string lock_key(std::string_view name) {
+	return lock_name(name, std::to_string(getuid()) + "-");
+}
+
+// Binds an abstract Unix socket so the kernel releases the lock even if the
+// process is killed with SIGKILL, leaving no file behind.
+int lock_socket(std::string_view key) {
+	sockaddr_un addr{};
+	addr.sun_family = AF_UNIX;
+	if (key.size() >= sizeof(addr.sun_path)) {
+		platform::fatal("instance lock name too long: %.*s", static_cast<int>(key.size()), key.data());
+	}
+	addr.sun_path[0] = '\0';
+	std::memcpy(addr.sun_path + 1, key.data(), key.size());
+	const int fd = ::socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+	if (fd < 0) platform::fatal("cannot create instance lock socket: %s", std::strerror(errno));
+	const socklen_t len = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + key.size());
+	if (::bind(fd, reinterpret_cast<const sockaddr*>(&addr), len) != 0) {
+		const int err = errno;
+		::close(fd);
+		if (err == EADDRINUSE) return -1;
+		platform::fatal("cannot bind instance lock @%.*s: %s", static_cast<int>(key.size()), key.data(), std::strerror(err));
+	}
+	return fd;
+}
+
+void unlock(const Held& h) { ::close(h.fd); }
 #else
 std::filesystem::path lock_path(std::string_view name) {
 	const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-	const std::filesystem::path dir = runtime ? std::filesystem::path(runtime) : std::filesystem::temp_directory_path();
+	const std::filesystem::path dir = (runtime && *runtime) ? std::filesystem::path(runtime) : std::filesystem::temp_directory_path();
 	return dir / (lock_name(name, std::to_string(getuid()) + "-") + ".lock");
 }
 
@@ -112,16 +148,23 @@ bool acquire_instance_lock(std::string_view name) {
 	static std::once_flag hooked;
 	std::call_once(hooked, [] { platform::host::at_process_exit(release_at_exit); });
 	std::lock_guard lk(g_lock);
-	const auto path = lock_path(name);
 #ifdef _WIN32
-	void* const mutex = platform::win32::hold_name(path);
+	const std::string target = lock_path(name);
+	void* const mutex = platform::win32::hold_name(target);
 	if (mutex) g_held = Held{std::string(name), mutex};
+#elif defined(__linux__)
+	const std::string key = lock_key(name);
+	const std::string target = "@" + key;
+	const int fd = lock_socket(key);
+	if (fd >= 0) g_held = Held{std::string(name), fd};
 #else
+	const auto path = lock_path(name);
+	const std::string target = path.string();
 	const int fd = lock_file(path);
 	if (fd >= 0) g_held = Held{std::string(name), fd, path};
 #endif
 	if (!g_held) PLATFORM_WARN("another running copy of the game holds '%.*s' (%s)", static_cast<int>(name.size()), name.data(),
-	                           std::filesystem::path(path).string().c_str());
+	                           target.c_str());
 	return g_held.has_value();
 }
 
@@ -144,8 +187,12 @@ void move_instance_lock() {
 	// Closing this inherited descriptor leaves the parent's open file
 	// description locked. Never unlink its name from the child.
 	::close(g_held->fd);
+#ifdef __linux__
+	g_held->fd = lock_socket(lock_key(g_held->name));
+#else
 	g_held->path = lock_path(g_held->name);
 	g_held->fd = lock_file(g_held->path);
+#endif
 	if (g_held->fd < 0) platform::fatal("prefix: instance lock already held in the new overlay");
 }
 

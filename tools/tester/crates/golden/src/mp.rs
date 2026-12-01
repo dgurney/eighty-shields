@@ -19,7 +19,7 @@
 
 use crate::control::{Lines, Read1, connect};
 use crate::heavy;
-use crate::play::{Options, Report, fault_signal, guest_fault};
+use crate::play::{Options, Report, fault_signal, guest_fault, remove_instance_lock};
 use std::os::unix::process::ExitStatusExt;
 use crate::save;
 use crate::sessions;
@@ -524,6 +524,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
                 for game in &mut games {
                     unsafe { libc::kill(-(game.child.id() as i32), libc::SIGKILL) };
                     let _ = game.child.wait();
+                    remove_instance_lock(&game.overlay);
                 }
                 let _ = std::fs::remove_dir_all(&socks);
                 return Err(error);
@@ -549,6 +550,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
                 let _ = games[g].child.kill();
                 let _ = games[g].child.wait();
                 games[g].ended = true;
+                remove_instance_lock(&games[g].overlay);
             }
             Step::Exit(g) => {
                 let mut left = 400;
@@ -604,6 +606,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
             }
         }
         unsafe { libc::kill(-(game.child.id() as i32), libc::SIGKILL) };
+        remove_instance_lock(&game.overlay);
     }
     let _ = std::fs::remove_dir_all(&socks);
     if let Some((g, signal)) = fault {

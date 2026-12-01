@@ -158,6 +158,37 @@ fn with_guest_fault(log: &str, report: String) -> String {
     }
 }
 
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &byte in bytes {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+/// The lock file `platform/src/core/instance_lock.cpp` creates for `overlay`
+/// on file-backed platforms (non-Linux Unix and older builds). Call while
+/// `overlay` still exists so canonicalization matches `make_overlay`.
+fn instance_lock_path(overlay: &Path) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let canonical = std::fs::canonicalize(overlay).ok()?;
+    let dir = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP", "TEMPDIR"]
+        .into_iter()
+        .find_map(|k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from))
+        .unwrap_or_else(std::env::temp_dir);
+    let uid = unsafe { libc::getuid() };
+    let hash = fnv1a64(canonical.as_os_str().as_bytes());
+    Some(dir.join(format!("civ3remaster-{uid}-smciv3PTW21030-{hash:016x}.lock")))
+}
+
+/// Removes any single-instance lock file left behind by a killed or crashed
+/// game that used `overlay`. Safe only after that process has been reaped.
+pub(crate) fn remove_instance_lock(overlay: &Path) {
+    if let Some(path) = instance_lock_path(overlay) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 /// The saved games that a session left in a folder of its overlay, by name.
 fn saves_in(dir: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -252,6 +283,9 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
         crate::usage::status(&mut cmd, &format!("golden-session:{n}"), limit).map_err(|e| format!("{}: {e}", exe.display()))?
     };
     let text = String::from_utf8_lossy(&io(&log_path, std::fs::read(&log_path))?).into_owned();
+    if late || !status.success() {
+        remove_instance_lock(&overlay);
+    }
     if late {
         return Err(format!("{}\n{n}: killed after {} s, the limit for {sessions} session(s) (CIV3R_SESSION_TIMEOUT)", tail(&text), limit.unwrap().as_secs()));
     }
@@ -490,7 +524,10 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
     let plan_path = root.join("plan.tsv");
     std::fs::write(&plan_path, plan).map_err(|e| e.to_string())?;
     let (status, prefix, _) = launch(first.exe, first.session, first.options, &root, Some(&plan_path), group.len()).inspect_err(|_| {
-        for d in dirs.iter().chain([&root]) { let _ = std::fs::remove_dir_all(d); }
+        for d in dirs.iter().chain([&root]) {
+            remove_instance_lock(&d.join("overlay"));
+            let _ = std::fs::remove_dir_all(d);
+        }
     })?;
     // The root writes a branch's status when the branch ends. With none, it never
     // branched: an executable built before prefix replay plays the whole script and
@@ -513,6 +550,9 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
         let log = std::fs::read_to_string(dir.join("branch.log")).unwrap_or_default();
         let code = std::fs::read_to_string(dir.join("branch.log.status")).unwrap_or_default();
         let exit = code.split_whitespace().next().and_then(|s| s.parse::<i32>().ok());
+        if exit != Some(0) {
+            remove_instance_lock(&dir.join("overlay"));
+        }
         let mut r = if exit == Some(0) {
             report(j.session, j.options, &dir.join("overlay"), &format!("{prefix}{log}"))?
         } else if exit.is_some_and(|code| fault_signal(code - 128)) {
@@ -863,5 +903,29 @@ done
         assert!(replayed.is_none());
         assert!(fresh.iter().all(|r| r.error.is_none() && !r.lines.is_empty()), "{fresh:?}");
         assert_eq!(played.iter().map(|r| (&r.lines, &r.error)).collect::<Vec<_>>(), fresh.iter().map(|r| (&r.lines, &r.error)).collect::<Vec<_>>());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removes_instance_lock_file_for_an_overlay() {
+        assert_eq!(fnv1a64(b""), 0xcbf29ce484222325);
+        assert_eq!(fnv1a64(b"foobar"), 0x85944171f73967e8);
+        let dir = std::env::temp_dir().join(format!("civ3-golden-lock-{}", std::process::id()));
+        let overlay = dir.join("overlay");
+        let link = dir.join("link");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&overlay).unwrap();
+        std::os::unix::fs::symlink(&overlay, &link).unwrap();
+        let path = instance_lock_path(&overlay).unwrap();
+        assert_eq!(instance_lock_path(&link).as_ref(), Some(&path));
+        let name = path.file_name().unwrap().to_string_lossy();
+        let prefix = format!("civ3remaster-{}-smciv3PTW21030-", unsafe { libc::getuid() });
+        assert!(name.starts_with(&prefix) && name.ends_with(".lock") && name.len() == prefix.len() + 16 + 5, "{name}");
+        std::fs::write(&path, b"").unwrap();
+        assert!(path.exists());
+        remove_instance_lock(&link);
+        assert!(!path.exists());
+        remove_instance_lock(&link);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

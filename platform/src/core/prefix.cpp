@@ -194,11 +194,11 @@ void supported() {
 	for (const int fd : descriptors()) {
 		struct stat st;
 		if (fd <= 2 || fstat(fd, &st) != 0) continue;
+		if (fd == instance_lock) continue;
 		const std::string path = path_of(fd);
 		if (!S_ISREG(st.st_mode)) decline("kernel resource " + path);
 		const bool guest = std::find(guests.begin(), guests.end(), fd) != guests.end();
-		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && !infrastructure(fd)
-		    && fd != instance_lock) decline("external output " + path);
+		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && !infrastructure(fd)) decline("external output " + path);
 		if (guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && st.st_nlink && !path.starts_with(overlay)) decline("guest output outside overlay");
 	}
 }
