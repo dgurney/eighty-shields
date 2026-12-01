@@ -76,6 +76,11 @@ void request_fit(uint32_t width, uint32_t height);
 bool fullscreen();
 void set_fullscreen(bool on);
 
+// Re-applies display settings changed in config() (Scale, Filter): updates the
+// presenter's scale filter, requests a redraw, and queues a resolution refit if
+// the window now fits a different game resolution.
+void apply_settings();
+
 // Mapping from host window pixels to screen coordinates.
 bool window_to_screen(float wx, float wy, int* sx, int* sy);
 void screen_to_window(int sx, int sy, float* wx, float* wy);

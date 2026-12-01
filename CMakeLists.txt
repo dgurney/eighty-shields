@@ -541,6 +541,7 @@ function(window_test_cases test seconds)
 endfunction()
 window_test_cases(window_close 120)
 window_test_cases(window_resize 120)
+window_test_cases(remaster_settings 120)
 
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)

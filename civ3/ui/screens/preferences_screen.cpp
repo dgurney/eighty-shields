@@ -33,6 +33,7 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/preferences_screen.h"
+#include "civ3/ui/remaster_settings.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/state.h"
@@ -66,6 +67,35 @@ CIV3_LITERAL(preference_box_y, int32_t[33], {
 } // namespace
 
 namespace {
+struct RemasterButtonState {
+	bool hovered = false;
+	bool pressed = false;
+} remaster_button;
+
+civ3::UiRect remaster_button_rect(const civ3::AudioPreferences* prefs) {
+	const int32_t x = (static_cast<int32_t>(civ3::the_scenario().screen_width) - prefs->background.width) / 2;
+	const int32_t y = (static_cast<int32_t>(civ3::the_scenario().screen_height) - prefs->background.height) / 2;
+	return {x + 56, y + 724, x + 56 + 176, y + 724 + 28};
+}
+
+bool in_rect(const civ3::UiRect& r, int32_t px, int32_t py) {
+	return px >= r.left && px < r.right && py >= r.top && py < r.bottom;
+}
+
+void draw_remaster_button(civ3::AudioPreferences* prefs) {
+	civ3::UiRect rect = remaster_button_rect(prefs);
+	civ3::Surface* surface = prefs;
+	const int32_t state = remaster_button.pressed ? 2 : remaster_button.hovered ? 1 : 0;
+	if (civ3::SurfaceFrame* frame = civ3::ui::popup_button_art().state_fills[state])
+		surface->Surface::draw_sprite_frame(static_cast<civ3::Clip*>(&rect), frame);
+	surface->Surface::set_style0(0x80000000u, 0xffffffffu, 2, 2);
+	surface->Surface::set_font(civ3::ui::font_get(14, 0), nullptr, nullptr, nullptr);
+	constexpr const char* label = "Remaster Settings";
+	surface->Surface::draw_text_in(label, static_cast<uint32_t>(rect.left), static_cast<uint32_t>(rect.top),
+	                               static_cast<uint32_t>(rect.right - rect.left),
+	                               static_cast<uint32_t>(rect.bottom - rect.top), 17);
+}
+
 void set_check(civ3::CheckBox* box, uint32_t checked) {
 	box->set_checked(checked);
 }
@@ -216,6 +246,7 @@ uint32_t civ3::AudioPreferences::close_prefs() {
 	for (uint32_t i = 0; i < 33; ++i) prefs->box(i)->reset_control();
 	prefs->ok_button.reset();
 	prefs->cancel_button.reset();
+	remaster_button = {};
 	prefs->main_slider.reset_bar();
 	prefs->effects_slider.reset_bar();
 	prefs->music_slider.reset_bar();
@@ -291,6 +322,7 @@ void civ3::AudioPreferences::run_prefs() {
 		}
 		preference_button(&prefs->ok_button, civ3::ok_button_sprites(), 0, x + 0x3c0, y + 0x2da, prefs->window(), 0xb84);
 		preference_button(&prefs->cancel_button, civ3::close_button_sprites(), -1, x + 0x3de, y + 0x2da, prefs->window(), 0x378);
+		remaster_button = {};
 		civ3::ui::scroll_bar_defaults_large();
 		preference_slider(&prefs->main_slider, prefs, x + 0x104, y + 0x228, 2);
 		prefs->main_volume = static_cast<double>(static_cast<int32_t>(civ3::main_volume_setting()));
@@ -417,6 +449,47 @@ uint32_t civ3::AudioPreferences::command(const int32_t command) {
 	}
 	return 0;
 }
+void civ3::AudioPreferences::mouse_move(uint32_t x, uint32_t y) {
+	const bool over = in_rect(remaster_button_rect(this), static_cast<int32_t>(x), static_cast<int32_t>(y));
+	if (over == remaster_button.hovered) return;
+	remaster_button.hovered = over;
+	if (!over) remaster_button.pressed = false;
+	draw_remaster_button(this);
+	civ3::UiRect rect = remaster_button_rect(this);
+	Form::blit_rect(&rect);
+}
+void civ3::AudioPreferences::input_leave(int32_t, int32_t) {
+	if (!remaster_button.hovered && !remaster_button.pressed) return;
+	remaster_button = {};
+	draw_remaster_button(this);
+	civ3::UiRect rect = remaster_button_rect(this);
+	Form::blit_rect(&rect);
+}
+uint32_t civ3::AudioPreferences::left_button_down(int32_t x, int32_t y) {
+	if (!in_rect(remaster_button_rect(this), x, y)) return 0;
+	remaster_button.hovered = true;
+	remaster_button.pressed = true;
+	draw_remaster_button(this);
+	civ3::UiRect rect = remaster_button_rect(this);
+	Form::blit_rect(&rect);
+	return 0;
+}
+uint32_t civ3::AudioPreferences::left_button_up(int32_t x, int32_t y) {
+	const bool was_pressed = remaster_button.pressed;
+	remaster_button.pressed = false;
+	const bool over = in_rect(remaster_button_rect(this), x, y);
+	remaster_button.hovered = over;
+	if (was_pressed) {
+		draw_remaster_button(this);
+		civ3::UiRect rect = remaster_button_rect(this);
+		Form::blit_rect(&rect);
+		if (over) {
+			remaster_button = {};
+			civ3::ui::remaster_settings_show();
+		}
+	}
+	return 0;
+}
 uint32_t civ3::AudioPreferences::on_key(uint32_t, const uint32_t key) {
 	AudioPreferences* prefs = this;
 	if (key == 13 || key == 27) {
@@ -475,5 +548,6 @@ uint32_t civ3::AudioPreferences::paint_prefs() {
 	}
 	prefs->effects_slider.refresh();
 	prefs->music_slider.refresh();
+	draw_remaster_button(prefs);
 	return prefs->main_slider.refresh();
 }

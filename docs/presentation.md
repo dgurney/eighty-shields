@@ -277,8 +277,13 @@ through `layout()`.
 
 ## Settings (`civ3remaster.ini`)
 
+The four settings most players change (`Fullscreen`, `Scale`, `Filter`, and
+`SkipIntro`) can also be edited from **Remaster Settings** on the Preferences
+screen (reachable from both the main menu and in-game).
+
 | Key | Default | Meaning |
 |---|---|---|
+| `[General] SkipIntro` | 0 | skip the intro movie on startup (migrated from `[Debug]` in older files) |
 | `[Display] Fullscreen` | 0 | borderless desktop fullscreen (Alt+Enter toggles) |
 | `HighDPI` | 1 | present at the display's full pixel density |
 | `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768, the width even; 0 = window pixels / `Scale`, following the window; both set: fixed |
@@ -293,12 +298,13 @@ through `layout()`.
 | `[Debug] UpdateRate` | 60 | full-window blits per second the game is charged for, 60 to 120 (see above) |
 | `[Window] Width`, `Height` | 0 | kept by the game: the windowed size when it last closed (see "Window") |
 
-The file is rewritten whole when the game keeps the window's size, and when
-it still has settings the remaster no longer has (`WindowWidth`,
-`WindowHeight` and `ForceKeepRes` in `[Display]`, `VSync` and `FpsCap` in
-`[Presentation]`, `[Audio] MasterVolume`), which are dropped; a
-`WindowWidth`/`WindowHeight` set there becomes the kept size. Comments
-added to the file are not kept.
+The file is rewritten whole when the game keeps the window's size, when settings
+are saved from the Remaster Settings popup, and when it still has settings the
+remaster no longer has (`WindowWidth`, `WindowHeight` and `ForceKeepRes` in
+`[Display]`, `VSync` and `FpsCap` in `[Presentation]`, `[Audio] MasterVolume`,
+and `[Debug] SkipIntro`), which are dropped or migrated; a
+`WindowWidth`/`WindowHeight` set there becomes the kept size. Comments added to
+the file are not kept.
 
 ## Debugging aids
 

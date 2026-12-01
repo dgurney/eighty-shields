@@ -17,6 +17,8 @@ enum class PresentBackend { automatic, gpu, renderer };
 enum class PresentMode { automatic, vsync, mailbox, immediate };
 
 struct Config {
+	// General
+	bool skip_intro = false;
 	// Window
 	bool fullscreen = false; // borderless desktop fullscreen
 	bool high_dpi = true; // present at the display's full pixel density
@@ -36,7 +38,6 @@ struct Config {
 	// with its own (platform/host/net.h's identity).
 	bool allow_uncompared_builds = false;
 	// Debugging
-	bool skip_intro = false;
 	// Full-window blits per second the game is charged for.
 	int update_rate = 60;
 	// Kept by the game, not set: the windowed size when the game last
@@ -46,6 +47,14 @@ struct Config {
 	int window_height = 0;
 };
 
+// Settings edited by the in-game Remaster Settings popup.
+struct RemasterSettings {
+	bool fullscreen = false;
+	double scale = 0.0;
+	ScaleFilter filter = ScaleFilter::pixelart;
+	bool skip_intro = false;
+};
+
 const Config& config();
 // Reads the settings, writing the defaults if the file is missing and
 // rewriting it without the settings the remaster no longer has.
@@ -53,9 +62,14 @@ void load_config(const std::string& path);
 // The text of a settings file holding `c`, with the comments describing each
 // setting.
 std::string settings_text(const Config& c);
+// Updates the live config and rewrites the settings file with the popup's
+// values, preserving any other settings currently on disk.
+bool save_remaster_settings(const RemasterSettings& settings);
 // Keeps the windowed size for the next run: rewrites the settings file with
 // it, taking the file's other settings as they are now.
 void save_window_size(int width, int height);
+// Rewrites the settings path when prefix replay moves an overlay containing it.
+void move_config_path(const std::string& from_dir, const std::string& to_dir);
 // CIV3R_GAME_DISPLAY=1, for tests of the game's own display logic: the game's
 // preferences (conquests.ini's KeepRes, Video Mode and Refresh) choose its
 // display mode, and the resolution does not follow the window.

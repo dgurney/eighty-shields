@@ -37,6 +37,10 @@ struct AudioPreferences : Form {
 	uint32_t scroll_moved(int32_t, int32_t) override;
 	uint32_t close() override;
 	uint32_t key_down(uint32_t, int32_t) override;
+	void mouse_move(uint32_t, uint32_t) override;
+	void input_leave(int32_t, int32_t) override;
+	uint32_t left_button_down(int32_t, int32_t) override;
+	uint32_t left_button_up(int32_t, int32_t) override;
 	void paint() override;
 	void delete_owned(uint32_t) override;
 	Sprite background;          // 0x0574

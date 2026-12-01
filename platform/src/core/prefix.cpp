@@ -4,6 +4,7 @@
 
 #include "platform/clock.h"
 #include "platform/file.h"
+#include "platform/host/config.h"
 #include "platform/vfs.h"
 
 #include <algorithm>
@@ -178,6 +179,7 @@ void private_files(const fs::path& from, const fs::path& to) {
 		else reopen(fd, path);
 	}
 	platform::vfs::move_overlay(to);
+	platform::host::move_config_path(from.string(), to.string());
 	platform::process::move_instance_lock();
 	setenv("CIV3R_OVERLAY", to.c_str(), 1);
 }

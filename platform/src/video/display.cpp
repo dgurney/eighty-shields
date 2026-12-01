@@ -70,6 +70,8 @@ public:
 	// The screen changed size (display mode switch). Contents are undefined
 	// until the next upload.
 	virtual void resize_screen(uint32_t w, uint32_t h) = 0;
+	// Re-applies ScaleFilter from config() without recreating the screen.
+	virtual void apply_filter() {}
 	// Draws into the window without waiting for vblank or frames in flight.
 	virtual Result present(const Rect* damage) = 0;
 	// Draws into an offscreen w x h image and reads it back, waiting for the
@@ -581,6 +583,12 @@ public:
 		texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING,
 		                             static_cast<int>(w), static_cast<int>(h));
 		if (!texture_) platform::fatal("SDL_CreateTexture: %s", SDL_GetError());
+		apply_filter();
+		screen_w_ = w;
+	}
+
+	void apply_filter() override {
+		if (!texture_) return;
 		SDL_ScaleMode sm = SDL_SCALEMODE_PIXELART;
 		switch (config().filter) {
 		case ScaleFilter::nearest: sm = SDL_SCALEMODE_NEAREST; break;
@@ -588,7 +596,6 @@ public:
 		case ScaleFilter::pixelart: sm = SDL_SCALEMODE_PIXELART; break;
 		}
 		SDL_SetTextureScaleMode(texture_, sm);
-		screen_w_ = w;
 	}
 
 	Result present(const Rect* damage) override {
@@ -1016,6 +1023,13 @@ void set_fullscreen(bool on) {
 	g_fullscreen = on;
 	SDL_SetWindowMouseGrab(g_window, g_clip_wanted && on);
 	g_redraw = true;
+}
+
+void apply_settings() {
+	std::lock_guard lk(g_lock);
+	if (g_presenter) g_presenter->apply_filter();
+	g_redraw = true;
+	note_window_size();
 }
 
 bool window_to_screen(float wx, float wy, int* sx, int* sy) {

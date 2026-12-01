@@ -72,9 +72,13 @@ std::string settings_text(const Config& c) {
 ; (display, input, network); the game itself is untouched. The game rewrites
 ; this file to keep the window's size, so comments added here are not kept.
 
+[General]
+; Skip the intro movie on startup.
+SkipIntro=)") + flag(c.skip_intro) + R"(
+
 [Display]
 ; Borderless fullscreen on the current desktop (Alt+Enter toggles).
-Fullscreen=)") + flag(c.fullscreen) + R"(
+Fullscreen=)" + flag(c.fullscreen) + R"(
 ; Draw at the display's full pixel density on HiDPI (scaled) desktops. 0 lets
 ; the desktop upscale the window instead.
 HighDPI=)" + flag(c.high_dpi) + R"(
@@ -114,8 +118,6 @@ FramesInFlight=)" + n(c.frames_in_flight) + R"(
 AllowUncomparedBuilds=)" + flag(c.allow_uncompared_builds) + R"(
 
 [Debug]
-; Skip the intro movie.
-SkipIntro=)" + flag(c.skip_intro) + R"(
 ; Full-window updates per second the game may draw (60-120). Some of its
 ; animations stop after a fixed number of updates, so they need this limit.
 UpdateRate=)" + n(c.update_rate) + R"(
@@ -182,14 +184,15 @@ Parsed parse_settings(const std::string& path, Config& c) {
 	if (!in) return r;
 	r.found = true;
 	std::string line, section;
+	bool general_skip_intro = false;
 	for (int n = 1; std::getline(in, line); ++n) {
 		line = trim(line);
 		if (line.empty() || line[0] == ';' || line[0] == '#') continue;
 		const auto bad = [&](const std::string& what) { r.errors.push_back(path + ":" + std::to_string(n) + ": " + what); };
 		if (line[0] == '[') {
 			section = lower(line.substr(1, line.find(']') - 1));
-			if (section != "display" && section != "presentation" && section != "network" && section != "debug" &&
-			    section != "window" && section != "audio")
+			if (section != "general" && section != "display" && section != "presentation" && section != "network" &&
+			    section != "debug" && section != "window" && section != "audio")
 				bad("unknown section [" + section + "]");
 			continue;
 		}
@@ -235,7 +238,12 @@ Parsed parse_settings(const std::string& path, Config& c) {
 		};
 		// Settings removed from the remaster, still in files written before.
 		const auto retired = [&] { r.retired = true; };
-		if (section == "display") {
+		if (section == "general") {
+			if (key == "skipintro") {
+				boolean(c.skip_intro);
+				general_skip_intro = true;
+			} else bad("unknown setting " + key + " in [General]");
+		} else if (section == "display") {
 			if (key == "fullscreen") boolean(c.fullscreen);
 			else if (key == "gamewidth") integer(c.game_width, 0, 8192);
 			else if (key == "gameheight") integer(c.game_height, 0, 8192);
@@ -272,8 +280,13 @@ Parsed parse_settings(const std::string& path, Config& c) {
 			if (key == "allowuncomparedbuilds") boolean(c.allow_uncompared_builds);
 			else bad("unknown setting " + key + " in [Network]");
 		} else if (section == "debug") {
-			if (key == "skipintro") boolean(c.skip_intro);
-			else if (key == "updaterate") integer(c.update_rate, 60, 120);
+			if (key == "skipintro") {
+				// SkipIntro moved to [General]; migrate older files.
+				retired();
+				bool old_skip = c.skip_intro;
+				boolean(old_skip);
+				if (!general_skip_intro) c.skip_intro = old_skip;
+			} else if (key == "updaterate") integer(c.update_rate, 60, 120);
 			else bad("unknown setting " + key + " in [Debug]");
 		} else if (section == "window") {
 			if (key == "width") integer(c.window_width, 0, 16384);
@@ -313,6 +326,30 @@ void load_config(const std::string& path) {
 	answer_game_settings();
 }
 
+bool save_remaster_settings(const RemasterSettings& s) {
+	g_config.fullscreen = s.fullscreen;
+	g_config.scale = s.scale;
+	g_config.filter = s.filter;
+	g_config.skip_intro = s.skip_intro;
+	if (g_path.empty()) return false;
+	// Re-read the file first so edits made by hand while the game ran are kept.
+	Config c;
+	const Parsed r = parse_settings(g_path, c);
+	if (!r.errors.empty()) {
+		PLATFORM_WARN("not saving remaster settings: %s", r.errors.front().c_str());
+		return false;
+	}
+	c.fullscreen = s.fullscreen;
+	c.scale = s.scale;
+	c.filter = s.filter;
+	c.skip_intro = s.skip_intro;
+	if (!write_settings(g_path, c)) {
+		PLATFORM_WARN("cannot save remaster settings to %s", g_path.c_str());
+		return false;
+	}
+	return true;
+}
+
 void save_window_size(int width, int height) {
 	if (g_path.empty() || (width == g_config.window_width && height == g_config.window_height)) return;
 	// The file as it is now, in case it was edited while the game ran.
@@ -330,6 +367,14 @@ void save_window_size(int width, int height) {
 	}
 	g_config.window_width = width;
 	g_config.window_height = height;
+}
+
+void move_config_path(const std::string& from_dir, const std::string& to_dir) {
+	if (g_path.empty()) return;
+	const std::string prefix = from_dir.ends_with('/') ? from_dir : from_dir + "/";
+	if (!g_path.starts_with(prefix)) return;
+	const std::string dest = to_dir.ends_with('/') ? to_dir : to_dir + "/";
+	g_path = dest + g_path.substr(prefix.size());
 }
 
 } // namespace platform::host

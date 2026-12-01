@@ -43,19 +43,23 @@ int main() {
 	                                         "Scale=1.5\nFilter=nearest\nForceKeepRes=0\n"
 	                                         "[Presentation]\nVSync=0\nFpsCap=30\nPresentMode=immediate\n"
 	                                         "[Audio]\n; 0 to 1.\nMasterVolume=0.5\n"
-	                                         "[Debug]\nUpdateRate=90\n";
+	                                         "[Debug]\nSkipIntro=1\nUpdateRate=90\n";
 	platform::host::load_config(path.string());
 	const Config& c = config();
 	CHECK(c.window_width == 1600 && c.window_height == 900);
 	CHECK(c.scale == 1.5);
 	CHECK(c.filter == platform::host::ScaleFilter::nearest);
 	CHECK(c.present_mode == platform::host::PresentMode::immediate);
+	CHECK(c.skip_intro);
 	CHECK(c.update_rate == 90);
-	// Rewritten without them, keeping every value.
+	// Rewritten without them, keeping every value and moving SkipIntro to [General].
 	const std::string text = contents(path);
 	CHECK(text == platform::host::settings_text(c));
 	for (const char* gone : {"WindowWidth", "ForceKeepRes", "VSync", "FpsCap", "[Audio]", "MasterVolume"})
 		CHECK(text.find(gone) == std::string::npos);
+	CHECK(text.find("[General]\n") != std::string::npos);
+	CHECK(text.find("\nSkipIntro=1\n") != std::string::npos);
+	CHECK(text.find("\nSkipIntro=1\n") < text.find("\n[Display]\n"));
 	CHECK(text.find("\n[Window]\n") != std::string::npos);
 	CHECK(text.find("\nWidth=1600\nHeight=900\n") != std::string::npos);
 	CHECK(text.find("\nScale=1.5\n") != std::string::npos);
@@ -73,6 +77,30 @@ int main() {
 	const std::string saved = contents(path);
 	CHECK(saved.find("\nWidth=1280\nHeight=800\n") != std::string::npos);
 	CHECK(saved.find("\nUpdateRate=100\n") != std::string::npos);
+
+	// Remaster settings update live config and rewrite the file while keeping hand edits.
+	{
+		std::string edited = saved;
+		const std::string from = "\nUpdateRate=100\n";
+		edited.replace(edited.find(from), from.size(), "\nUpdateRate=110\n");
+		std::ofstream(path, std::ios::binary) << edited;
+	}
+	platform::host::RemasterSettings remaster{};
+	remaster.fullscreen = true;
+	remaster.scale = 2.0;
+	remaster.filter = platform::host::ScaleFilter::linear;
+	remaster.skip_intro = false;
+	CHECK(platform::host::save_remaster_settings(remaster));
+	CHECK(c.fullscreen);
+	CHECK(c.scale == 2.0);
+	CHECK(c.filter == platform::host::ScaleFilter::linear);
+	CHECK(!c.skip_intro);
+	const std::string updated = contents(path);
+	CHECK(updated.find("\nFullscreen=1\n") != std::string::npos);
+	CHECK(updated.find("\nScale=2\n") != std::string::npos);
+	CHECK(updated.find("\nFilter=linear\n") != std::string::npos);
+	CHECK(updated.find("\nSkipIntro=0\n") != std::string::npos);
+	CHECK(updated.find("\nUpdateRate=110\n") != std::string::npos);
 
 	// An unchanged size leaves the file alone.
 	std::ofstream(path, std::ios::binary) << "[Window]\nWidth=1280\nHeight=800\n";

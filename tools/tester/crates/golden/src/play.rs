@@ -229,13 +229,13 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
         .stderr(log);
     if let Some(plan) = prefix { cmd.env("CIV3R_PREFIX_PLAN", plan); }
     else { cmd.env_remove("CIV3R_PREFIX_PLAN"); }
+    let settings = overlay.join("civ3remaster.ini");
     if o.watch || s.game_display {
         // The scripts click where the game's screen is 1024x768, as on the offscreen
         // display, whatever the window.
-        let settings = dir.join("civ3remaster.ini");
         io(&settings, std::fs::write(&settings, "[Display]\nGameWidth=1024\nGameHeight=768\n"))?;
-        cmd.env("CIV3R_SETTINGS", settings);
     }
+    cmd.env("CIV3R_SETTINGS", settings);
     // Refresh and Video Mode must reach the game's startup logic.
     if s.game_display { cmd.env("CIV3R_GAME_DISPLAY", "1"); }
     else { cmd.env_remove("CIV3R_GAME_DISPLAY"); }
