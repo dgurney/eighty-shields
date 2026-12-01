@@ -241,9 +241,13 @@ fn sockets(ports: &Ports) -> PathBuf {
 /// How many ports a play's games search from its base (CIV3R_NET_PORT): the game
 /// tries 16 (platform/src/net/net_node.h, kPorts), and a block keeps room past them.
 const BLOCK: u16 = 32;
+/// Above the network test's windows (platform/test/net_test.cpp, 10000..19999)
+/// and below Linux's default ephemeral range (32768..60999) and macOS/Windows's
+/// (49152..65535), so ephemeral sockets (including concurrent games' joiners and
+/// wakers) never claim a port inside a play's block before its host binds it.
 const FIRST_PORT: u16 = 20000;
-/// Below the network test's windows (platform/test/net_test.cpp), from 47100.
-const BLOCKS: u16 = (47000 - FIRST_PORT) / BLOCK;
+const PORT_LIMIT: u16 = 32768;
+const BLOCKS: u16 = (PORT_LIMIT - FIRST_PORT) / BLOCK;
 
 /// A block of ports that one play holds while its games run: an flock on the
 /// block's file in a per-user directory keeps every other play of this user's,
@@ -263,6 +267,26 @@ fn bindable(port: u16) -> bool {
     std::net::UdpSocket::bind(("0.0.0.0", port)).is_ok() && std::net::TcpListener::bind(("0.0.0.0", port)).is_ok()
 }
 
+fn parse_port_range(text: &str) -> Option<(u16, u16)> {
+    let mut parts = text.split_whitespace();
+    let lo: u16 = parts.next()?.parse().ok()?;
+    let hi: u16 = parts.next()?.parse().ok()?;
+    (lo <= hi).then_some((lo, hi))
+}
+
+/// The kernel's ephemeral UDP/TCP port range when exposed (Linux sysctl), so
+/// a customized range below PORT_LIMIT is still avoided.
+fn ephemeral_port_range() -> Option<(u16, u16)> {
+    let text = std::fs::read_to_string("/proc/sys/net/ipv4/ip_local_port_range").ok()?;
+    parse_port_range(&text)
+}
+
+fn overlaps_range(base: u16, count: u16, range: Option<(u16, u16)>) -> bool {
+    let Some((lo, hi)) = range else { return false };
+    let last = base.saturating_add(count.saturating_sub(1));
+    base <= hi && last >= lo
+}
+
 /// Claims a free block, starting the search at a place of its own so that plays
 /// started together rarely try the same blocks.
 pub fn claim_ports() -> Result<Ports, String> {
@@ -270,18 +294,26 @@ pub fn claim_ports() -> Result<Ports, String> {
     use std::os::unix::io::AsRawFd;
     let dir = ports_dir();
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let ephemeral = ephemeral_port_range();
     static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
     let start = (std::process::id() as u16).wrapping_mul(97).wrapping_add(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-    for k in 0..BLOCKS {
-        let n = (start.wrapping_add(k)) % BLOCKS;
-        let path = dir.join(format!("block-{n}"));
-        let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            continue;
-        }
-        let base = FIRST_PORT + n * BLOCK;
-        if (base..base + BLOCK).all(bindable) {
-            return Ok(Ports { base, _lock: file });
+    // First pass avoids any overlap with the kernel's ephemeral port range;
+    // the second pass falls back only if the host's range covers the whole pool.
+    for avoid_ephemeral in [true, false] {
+        for k in 0..BLOCKS {
+            let n = (start.wrapping_add(k)) % BLOCKS;
+            let base = FIRST_PORT + n * BLOCK;
+            if avoid_ephemeral && overlaps_range(base, BLOCK, ephemeral) {
+                continue;
+            }
+            let path = dir.join(format!("block-{n}"));
+            let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+                continue;
+            }
+            if (base..base + BLOCK).all(bindable) {
+                return Ok(Ports { base, _lock: file });
+            }
         }
     }
     Err(format!("no free block of {BLOCK} ports from {FIRST_PORT} (claims in {})", dir.display()))
@@ -644,6 +676,13 @@ mod tests {
     #[test]
     fn port_blocks_are_never_shared() {
         let held: Vec<Ports> = (0..8).map(|_| claim_ports().unwrap()).collect();
+        let ephemeral = ephemeral_port_range();
+        for p in &held {
+            assert!(p.base >= FIRST_PORT && p.base + BLOCK <= PORT_LIMIT);
+            if !overlaps_range(FIRST_PORT, BLOCKS * BLOCK, ephemeral) {
+                assert!(!overlaps_range(p.base, BLOCK, ephemeral));
+            }
+        }
         let mut bases: Vec<u16> = held.iter().map(|p| p.base).collect();
         bases.sort_unstable();
         bases.dedup();
@@ -661,6 +700,16 @@ mod tests {
             let p = claim_ports().unwrap();
             assert!(busy.is_none() || p.base != base);
         }
+    }
+
+    #[test]
+    fn ephemeral_range_overlap() {
+        assert_eq!(parse_port_range("32768\t60999\n"), Some((32768, 60999)));
+        assert_eq!(parse_port_range("bad"), None);
+        assert!(!overlaps_range(32736, 32, Some((32768, 60999))));
+        assert!(overlaps_range(32737, 32, Some((32768, 60999))));
+        assert!(overlaps_range(32768, 32, Some((32768, 60999))));
+        assert!(!overlaps_range(20000, 32, None));
     }
 
     #[test]

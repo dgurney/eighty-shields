@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <compare>
 #include <condition_variable>
 #include <cstdlib>
 #include <cstring>
@@ -165,6 +166,15 @@ struct EnetTransport final : Transport {
 	std::map<uint32_t, Wait> waits;
 	uint32_t next_token = 1;
 	std::map<uint64_t, Resend> resends;
+	struct SeenDatagram {
+		uint32_t host;
+		uint16_t port;
+		uint32_t nonce;
+		uint8_t which;
+		auto operator<=>(const SeenDatagram&) const = default;
+	};
+	std::set<SeenDatagram> seen_datagrams;
+	std::deque<SeenDatagram> seen_order;
 	bool finding = false;
 
 	static thread_local EnetTransport* current;
@@ -465,6 +475,8 @@ struct EnetTransport final : Transport {
 	void close_host() {
 		for (auto& [id, l] : links) l->peer->data = nullptr;
 		links.clear();
+		seen_datagrams.clear();
+		seen_order.clear();
 		if (host) enet_host_destroy(host);
 		host = nullptr;
 		listen_port = 0;
@@ -913,6 +925,17 @@ struct EnetTransport final : Transport {
 
 	// ---------------------------------------------------- searches
 
+	bool record_datagram(const ENetAddress& from, uint32_t nonce, uint8_t which) {
+		const SeenDatagram key{from.host, from.port, nonce, which};
+		if (!seen_datagrams.insert(key).second) return false;
+		seen_order.push_back(key);
+		if (seen_order.size() > 1024) {
+			seen_datagrams.erase(seen_order.front());
+			seen_order.pop_front();
+		}
+		return true;
+	}
+
 	int intercept(ENetHost* h) {
 		const uint8_t* d = h->receivedData;
 		const size_t n = h->receivedDataLength;
@@ -933,6 +956,7 @@ struct EnetTransport final : Transport {
 			if (!r.done()) break;
 			if (ack) ack_to(from, a.nonce, 0);
 			if (mode != Mode::hosting) break;
+			if (ack && !record_datagram(from, a.nonce, 0)) break;
 			a.address = {ip_of(from), from.port};
 			a.description.application = app;
 			hand(std::move(a));
@@ -947,6 +971,7 @@ struct EnetTransport final : Transport {
 			if (!r.done()) break;
 			if (ack) ack_to(from, a.nonce, 1);
 			if (!finding) break;
+			if (ack && !record_datagram(from, a.nonce, 1)) break;
 			a.address = {ip_of(from), from.port};
 			hand(std::move(a));
 			break;

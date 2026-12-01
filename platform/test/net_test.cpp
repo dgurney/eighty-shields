@@ -86,20 +86,22 @@ static std::vector<uint8_t> bytes(const char* s) { return {s, s + std::string(s)
 
 static std::string g_lan;
 
-// The tests' ports lie in a window of 1000 from 47100, shifted by this run's
+// The tests' ports lie in a window of 1000 from 10000, shifted by this run's
 // window: runs of the tests in several build trees at once each hold a window
 // of their own, by an flock on its file, which the system lets go of however
-// the run ends. The windows stay above the multiplayer sessions' ports (below
-// 47000) and under 65535.
+// the run ends. The windows stay below the multiplayer sessions' ports
+// (20000..32767) and below Linux/macOS/Windows ephemeral ports (32768..65535).
+static constexpr uint16_t kTestPortOrigin = 47100;
+static constexpr uint16_t kTestPortBase = 10000;
 static uint16_t g_window = 0;
 
 static uint16_t port(uint16_t p) {
-	return static_cast<uint16_t>(p + g_window);
+	return static_cast<uint16_t>(kTestPortBase + (p - kTestPortOrigin) + g_window);
 }
 
 static void claim_window() {
 #ifndef _WIN32
-	constexpr int kWindows = 16;
+	constexpr int kWindows = 10;
 	const auto dir = std::filesystem::temp_directory_path();
 	for (int pass = 0; pass < 2; ++pass) {
 		for (int k = 0; k < kWindows; ++k) {
@@ -922,24 +924,32 @@ static void malformed_datagrams() {
 	dgram(other);
 	// A well-formed one that asks for an ack, which comes after the rest
 	// were read.
-	dgram(of(w::Datagram::query) + w::Writer{}.u32(5).u8(1).guid({}).bytes(bytes("q")).b);
-	bool acked = false;
-	for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-	     !acked && std::chrono::steady_clock::now() < until;) {
-		enet_uint32 cond = ENET_SOCKET_WAIT_RECEIVE;
-		if (enet_socket_wait(s, &cond, 10) != 0 || !(cond & ENET_SOCKET_WAIT_RECEIVE)) continue;
-		uint8_t buf[256];
-		ENetBuffer b;
-		b.data = buf;
-		b.dataLength = sizeof buf;
-		ENetAddress from{};
-		const int n = enet_socket_receive(s, &from, &b, 1);
-		w::Reader r({buf, n > 0 ? size_t(n) : 0});
-		for (int k = 0; k < 4; ++k) r.u8();
-		CHECK(r.u32() == w::kProtocol);
-		acked = r.u8() == uint8_t(w::Datagram::ack) && r.u32() == 5 && r.u8() == 0 && r.done();
-	}
-	CHECK(acked);
+	const auto query5 = of(w::Datagram::query) + w::Writer{}.u32(5).u8(1).guid({}).bytes(bytes("q")).b;
+	const auto wait_ack5 = [&] {
+		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+		     std::chrono::steady_clock::now() < until;) {
+			enet_uint32 cond = ENET_SOCKET_WAIT_RECEIVE;
+			if (enet_socket_wait(s, &cond, 10) != 0 || !(cond & ENET_SOCKET_WAIT_RECEIVE)) continue;
+			uint8_t buf[256];
+			ENetBuffer b;
+			b.data = buf;
+			b.dataLength = sizeof buf;
+			ENetAddress from{};
+			const int n = enet_socket_receive(s, &from, &b, 1);
+			w::Reader r({buf, n > 0 ? size_t(n) : 0});
+			for (int k = 0; k < 4; ++k) r.u8();
+			CHECK(r.u32() == w::kProtocol);
+			if (r.u8() == uint8_t(w::Datagram::ack) && r.u32() == 5 && r.u8() == 0 && r.done()) return true;
+		}
+		return false;
+	};
+	dgram(query5);
+	CHECK(wait_ack5());
+	a.step();
+	CHECK(a.r.found_queries == 1);
+	// A resent copy of the same acked query is acked again without delivering a second query.
+	dgram(query5);
+	CHECK(wait_ack5());
 	a.step();
 	CHECK(a.r.found_queries == 1);
 	enet_socket_destroy(s);

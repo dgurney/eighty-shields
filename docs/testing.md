@@ -346,10 +346,12 @@ contains spaces, the launcher wraps ccache and its hits also take a slot.
   whole multiplayer replay takes one slot: the harness steps one game at a
   time, so a play's games together use about 0.6 of a CPU (107 CPU-s over
   179 s of the 35 sessions' play). A normal link takes two.
-- Each multiplayer play holds a block of 32 ports between 20000 and 46999 by
-  an flock in `/tmp/civ3r-ports-<uid>/`, taking only a block whose ports all
+- Each multiplayer play holds a block of 32 ports between 20000 and 32767 by
+  an flock in `/tmp/civ3r-ports-<uid>/` (below Linux's and macOS/Windows's
+  ephemeral port ranges, and avoiding `/proc/sys/net/ipv4/ip_local_port_range`
+  on Linux), taking only a block whose ports all
   bind, so plays of any process, tree, or worktree never share ports.
-  `net_test` likewise holds one of 16 windows of 1000 ports from 47100. Release links and
+  `net_test` likewise holds one of 10 windows of 1000 ports from 10000. Release links and
   `bench.sh` reserve the whole pool. The release linker uses the slot count
   to size its LTO worker pool. Benchmark timing and CTest's heavy test
   timeouts start after admission.
