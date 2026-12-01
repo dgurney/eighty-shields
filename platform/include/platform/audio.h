@@ -33,10 +33,9 @@ enum : uint32_t {
 	delete_pending = 0x28,
 };
 
-// The controls that both the game and the mixer change, by reference into the
-// game's own object. The engine holds the object's owner through the
-// shared_ptr given to create() until the mixer has released the sound, so a
-// queued command never outlives what it refers to.
+// Main-thread controls, by reference into the game's own object. The engine
+// holds the shared_ptr given to create() until the mixer has released the
+// sound, so a queued command never outlives what it refers to.
 struct Controls {
 	int32_t &volume, &pan, &pitch;
 	uint32_t &loop, &delay, &fade_time, &channel, &flags, &type, &wave_flags;

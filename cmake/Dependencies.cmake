@@ -1,8 +1,7 @@
 # Third-party libraries. SDL3 comes from the system when it is new enough,
 # otherwise from a pinned source build; FreeType from the system (from a
-# pinned source build for iOS); miniaudio
-# and FFmpeg (cmake/FFmpeg.cmake) are always built from pinned
-# sources.
+# pinned source build for iOS). FFmpeg is built from pinned sources
+# outside Windows (cmake/FFmpeg.cmake).
 include(FetchContent)
 
 # iOS builds always take SDL3 and FreeType from source: the system's (Homebrew's)
@@ -55,23 +54,6 @@ if(IOS OR CIV3_SANITIZER STREQUAL "memory")
 	add_library(Freetype::Freetype ALIAS freetype)
 else()
 	find_package(Freetype REQUIRED)
-endif()
-
-# miniaudio: WAV/MP3 decoding for the sound.dll replacement (SDL does the output).
-FetchContent_Declare(miniaudio
-	GIT_REPOSITORY https://github.com/mackron/miniaudio.git
-	GIT_TAG 0.11.25
-	GIT_SHALLOW TRUE
-	# Only the single-header sources are used; skip miniaudio's own CMake project.
-	SOURCE_SUBDIR do-not-build)
-FetchContent_MakeAvailable(miniaudio)
-add_library(miniaudio STATIC ${CMAKE_SOURCE_DIR}/cmake/miniaudio_impl.c)
-target_include_directories(miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
-# Only the decoders; the same switches for every file that includes the header.
-target_compile_definitions(miniaudio PUBLIC MA_NO_DEVICE_IO MA_NO_THREADING MA_NO_ENGINE MA_NO_NODE_GRAPH
-	MA_NO_RESOURCE_MANAGER MA_NO_ENCODING MA_NO_GENERATION MA_NO_FLAC)
-if(NOT WIN32)
-	target_link_libraries(miniaudio PUBLIC m)
 endif()
 
 find_package(Threads REQUIRED)

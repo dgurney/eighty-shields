@@ -6,19 +6,19 @@ vtables. The remaster replaces the DLL with `platform::audio`
 with one named method per call the game makes. Behind it, a software mixer
 reproduces the original DLL's state machines. Game behaviour (what plays,
 when, at what volume, and which calls fail with which result) follows the
-original. The output path is new: miniaudio decodes, the mixer renders
-44.1 kHz stereo float, and SDL3 plays it, instead of DirectSound buffers and a
-22 kHz software stream.
+original. Symphonia decodes music and non-PCM WAVs, Rust mixes 44.1 kHz
+stereo float, and SDL3 plays the output.
 
 ## Files
 
 | File | What |
 |---|---|
-| `platform/include/platform/audio.h` | The interface the game uses: `Sound` (one class for waves, AMB sets, and playlists), `Controls`, `create` and `destroy`, the timer, the devices, the version, and the result codes. |
-| `platform/include/platform/host/sound.h` | The engine's internal interface: `WaveSound` (the type-1 engine), `Playlist`, `Engine` (output, command queues, mixer), and `Handle`, the base of each kind's `Sound`. |
-| `platform/src/audio/sound.cpp` | `create`, `destroy`, the timer, the devices, and the wave and playlist `Sound`s. |
-| `platform/src/audio/sound_engine.cpp` | WAV/MP3 reading and caches, `WaveSound`, the mixer, the wave command queue, the SDL output, and the WAV dump. |
-| `platform/src/audio/sound_amb.cpp` | `.amb` parsing, instruments, the MIDI sequencer (`AmbSound`), and the AMB set's `Sound`. |
+| `platform/include/platform/audio.h` | `Sound`, `Controls`, creation and destruction, devices, timer, version, and result codes. |
+| `platform/audio/src/engine.rs`, `mixer.rs`, `wave.rs` | Sound lifetimes and commands, playlists, mixing, interpolation, and fades. |
+| `platform/audio/src/assets.rs` | WAV and MP3 loading, sample caches, and the Symphonia decoder. |
+| `platform/audio/src/amb_file.rs`, `amb.rs` | AMB parser, instrument cache, and MIDI sequencer. |
+| `platform/audio/src/output.rs`, `bridge.rs` | Virtual audio clock, WAV dump, playback open timeout, and the CXX boundary. |
+| `platform/src/audio/sound.cpp`, `playback_stream.cpp` | Game-facing adapter, VFS and logging calls, and SDL stream operations shared with Bink movies. |
 | `civ3/include/civ3/engine/audio.h`, `civ3/engine/audio.cpp`, `civ3/engine/audio_helpers.cpp`, `civ3/engine/audio_classes.cpp`, `civ3/engine/audio_boot.cpp` | The game's side: sound proxies, mixer channels, devices, and `LibrarySound` (`SoundProxy::library_sound()`). |
 
 One hook lives outside these files: in deterministic mode the message pump
@@ -46,17 +46,20 @@ block:
    here, at once);
 5. clamps, and writes the dump if enabled.
 
-Calls on a `Sound` come from the game's main thread. One recursive mutex
-(`Engine::mx`) guards all engine state. Files are read and decoded before a
-method takes it (a wave's `load`, `queue_track`, an AMB's `load` with its
-instrument WAVs, and the reload of a deferred-load sound in `play`), so the
-callback doesn't wait for disk I/O. The audio thread never calls game code and never writes the game's objects;
-it reads two AMB controls the game writes directly (`SoundBase::wave_flags`,
-original `+0x58`, for the sync bit, and `SoundBase::pitch`, original `+0x5c`,
-which holds the ms per frame). Objects destroyed by the audio thread go to a
-graveyard that the main thread frees on its next sound call, together with
-the engine's hold on their `Controls`, which can be the last owner of the
-game's object.
+Calls on a `Sound` come from the game's main thread. The engine's mutex
+protects the sound state and queues. File reads and decoder initialization
+finish before installing a sound under that mutex. A deferred reload or
+playlist queue first checks whether it needs a file, then releases the
+mutex before reading it. The playlist's track-name callback runs on the
+game thread outside the mutex.
+
+The C++ adapter reads and writes `Controls` on the main thread.
+The sequencer gets the AMB sync bit (`SoundBase::wave_flags`, original
+`+0x58`) and milliseconds per frame (`SoundBase::pitch`, original `+0x5c`)
+by value on each AMB call. The game sets the sync bit and frame duration
+before playing and sends later frame positions through `set_frame`.
+The engine retires the opaque C++ owner when the mixer releases a sound.
+The main thread drops retired owners after releasing the engine mutex.
 
 Because commands are queued, the observable timing is the original's:
 `is_playing` turns on at the next tick after `play`, `stop` takes effect at
@@ -75,10 +78,10 @@ or no device opens, it logs an error and returns 3, as the original did when
 DirectSound failed; the game then runs without sound.
 
 Both open through `open_playback_stream`
-(`platform/src/audio/playback_stream.cpp`), which opens on its own thread and
-gives up after 2 seconds. SDL's PipeWire backend otherwise waits without limit
-for a sink that cannot start, such as one whose card another program holds
-exclusively, and the game would hang before its window draws. While such an
+(`platform/src/audio/playback_stream.cpp`). The Rust playback opener runs the
+SDL open on a worker and gives up after 2 seconds. SDL's PipeWire backend
+can wait indefinitely for a sink whose card another program holds
+exclusively, which would hang the game before its window draws. While such an
 open is still waiting, later opens (movies included) fail at once; a stream
 that opens late is closed. Sound comes back on the next launch, and movies get
 sound again once the late open has finished.
@@ -114,9 +117,8 @@ game and the DLL shared the original object's header. The engine holds the
 game's object through the `shared_ptr` given to `create` until the mixer
 has released the sound, so a queued command never outlives what it refers to.
 
-A `Sound` is a handle that finds its engine object by its `Controls`. After
-`destroy`, or after the engine destroyed the object on its own (a finished
-fire-and-forget sound), a call logs `sound: <kind> method called on a
+A `Sound` finds its engine object through a stable ID. Once destruction
+completes, including for a finished fire-and-forget sound, a call logs `sound: <kind> method called on a
 released object` and returns 0x14 (waves and playlists) or 0xb (AMB sets).
 
 ### The game's library objects
@@ -148,12 +150,11 @@ from a `SoundProxy*` via `SoundProxy::library_sound()`.
 fading, done, active) and its rules:
 
 * **Formats.** A path containing "mp3" or "MP3" is an MP3 (as the original:
-  case-sensitive substring), decoded with miniaudio's dr_mp3 from the file
-  in memory; anything else is a RIFF WAVE. WAV PCM 8/16-bit mono/stereo is
-  read directly with its `smpl` unity note and first loop; other WAV
-  encodings, which the original would have misread as PCM, are decoded by
-  miniaudio. Missing or bad files return 8 / 0x12 like the original.
-  Decoded WAV data is cached by host path (shared, immutable).
+  case-sensitive substring) and streams through Symphonia from the file in
+  memory. WAV PCM 8/16-bit mono/stereo is read directly with its `smpl` unity
+  note and first loop. Symphonia handles other supported WAV encodings,
+  including IEEE float and ADPCM. Missing or bad files return 8 / 0x12 like
+  the original. Decoded WAV data is immutable and shared by host path.
 * **Static vs streamed.** WAV data under 128 KB (or `set_flags(1)`) is
   "static": each `play` starts one more overlapping instance (16 maximum),
   and `play` while playing works; with all 16 busy, `play` still returns 0 (the
@@ -215,7 +216,7 @@ the original:
 
 ### AMB sound sets (type 5)
 
-`sound_amb.cpp` ports the original sequencer:
+`amb_file.rs` and `amb.rs` implement the original sequencer:
 
 * **Parsing** walks the chunks like the original loader (sizes only where
   it consults them; an unknown tag fails with 8) and reads the SMF part.
@@ -309,7 +310,8 @@ reaches (fade variants, list links, tempo, and the like) have no method.
 * Instruments keyed by resolved WAV path, not by kmap name (above).
 * Mixing at 44.1 kHz in float with linear interpolation, instead of a
   16-bit 22.05 kHz software stream plus DirectSound buffers. MP3s play at
-  their own rate (all shipped MP3s are 44.1 kHz, so they are bit-exact).
+  their own rate (44.1 kHz for the shipped tracks). MP3 decoders may round
+  individual samples differently.
 * Fades on static (multi-instance) sounds act on the whole sound rather than
   per instance; the game only fades MP3 music. A `fade` on a DirectSound
   sound no longer plays one tick at full volume before the fade starts.
@@ -326,14 +328,16 @@ reaches (fade variants, list links, tempo, and the like) have no method.
 
 ## Debugging
 
-* `CIV3R_LOG=debug` logs each wave and AMB load and play with its result,
-  each wave stop, unload, flags change, and fade, and each playlist call that
-  changes it; `CIV3R_LOG=trace` adds each AMB note-on with its pitch and
-  volume. Result codes are printed in hex.
+* `CIV3R_LOG=debug` logs wave and AMB loads, playback operations, fades, and
+  playlist queue results. `CIV3R_LOG=trace` adds the pitch and volume of
+  each AMB note-on. Result codes are printed in hex.
 * `CIV3R_AUDIO_DUMP=/path/out.wav` writes the mixed output as 16-bit stereo
   44.1 kHz; with `SDL_AUDIO_DRIVER=dummy` nothing reaches the speakers and
-  the engine still runs in real time. The header is rewritten after every
-  block, so the file is valid even when the scripted `quit` ends the process.
+  the engine still runs in real time. Deterministic runs record output
+  driven by the virtual clock. The header is rewritten after every block
+  so the file stays valid when a scripted `quit` ends the process.
+* `ctest --test-dir build -R "^audio_rust$"` runs the Rust parser, sequencer,
+  mixer, fade, and command-queue tests.
 
 ## Known gaps
 

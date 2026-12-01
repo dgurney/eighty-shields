@@ -16,7 +16,9 @@ compare a native build against the old guest-machine oracle, check out
 
 The network checks run with `ctest --test-dir build -R '^net(_rust)?$'`.
 They cover the Rust packet codec, peer roles, LAN discovery, and the
-game-facing C++ API over loopback. Sanitizer builds also instrument the Rust transport and its
+game-facing C++ API over loopback. Run the audio parser, sequencer, mixer,
+and queue checks with `ctest --test-dir build -R "^audio_rust$"`.
+Sanitizer builds also instrument the Rust platform and its
 standard library, except with Apple's clang, whose AddressSanitizer runtime rejects
 objects from other compilers: there only the C++ side of the bridge is instrumented. Install the sanitizer toolchain once with
 `rustup toolchain install nightly --profile minimal --component rust-src`.

@@ -1,0 +1,14 @@
+[package]
+name = "civ3-audio"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+cxx = "=1.0.205"
+slotmap = "1.1"
+symphonia = { version = "0.5.5", default-features = false, features = ["wav", "pcm", "adpcm", "mp3"] }
+
+[build-dependencies]
+cxx-build = "=1.0.205"

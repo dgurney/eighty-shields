@@ -261,15 +261,15 @@ file(GLOB_RECURSE PLATFORM_SOURCES CONFIGURE_DEPENDS platform/src/*.cpp)
 if(NOT CIV3_DEBUG_OVERLAY)
 	list(REMOVE_ITEM PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/platform/src/video/overlay.cpp)
 endif()
-include(cmake/RustNetwork.cmake)
+include(cmake/RustPlatform.cmake)
 add_library(platform STATIC ${PLATFORM_SOURCES})
-add_dependencies(platform build_rust_network)
+add_dependencies(platform build_rust_platform)
 if(IOS)
 	target_sources(platform PRIVATE platform/src/window/haptic_ios.mm)
 	set_source_files_properties(platform/src/window/haptic_ios.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 	target_link_libraries(platform PRIVATE "-framework UIKit")
 endif()
-target_include_directories(platform PUBLIC platform/include PRIVATE platform/src)
+target_include_directories(platform PUBLIC platform/include PRIVATE platform/src "${rust_target_dir}/cxxbridge")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	# A prefix replay's root takes a slot of the shared pool for each suffix
 	# it plays beside the others (platform/src/core/prefix.cpp).
@@ -277,7 +277,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	set_source_files_properties(tools/slot/civ3_slot.c PROPERTIES COMPILE_DEFINITIONS CIV3_SLOT_LIBRARY)
 	target_include_directories(platform PRIVATE tools/slot)
 endif()
-target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads rust_network)
+target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE ffmpeg Freetype::Freetype Threads::Threads rust_platform)
 # The build's identity (net_identity.h) and commit hash (build_version.h),
 # written by a step of every build, which only build_stamp's one object sees:
 # a commit that changes nothing else rebuilds that object alone, and golden
@@ -301,7 +301,7 @@ function(game_executable name)
 		# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
 		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
 	endif()
-	target_link_libraries(${name} PRIVATE platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+	target_link_libraries(${name} PRIVATE platform ffmpeg SDL3::SDL3 Freetype::Freetype)
 	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
 	# Exported symbols give backtraces readable function names.
 	set_target_properties(${name} PROPERTIES ENABLE_EXPORTS ON)
@@ -440,7 +440,7 @@ target_include_directories(rule_tests PRIVATE
 )
 target_link_libraries(rule_tests PRIVATE
 	handwritten_civ3 handwritten_jgl
-	platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
+	platform ffmpeg SDL3::SDL3 Freetype::Freetype
 )
 target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 # One test per shard of each group, so that ctest runs them side by side; each
@@ -553,7 +553,7 @@ add_test(NAME jgl_keyed COMMAND jgl_keyed_test)
 add_executable(value_hash_test civ3/test/value_hash_test.cpp src/game_start.cpp)
 target_include_directories(value_hash_test PRIVATE src civ3/include jgl/include)
 target_link_libraries(value_hash_test PRIVATE valuehash handwritten_civ3 handwritten_jgl
-	platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+	platform ffmpeg SDL3::SDL3 Freetype::Freetype)
 target_compile_options(value_hash_test PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 add_test(NAME value_hash_pointers COMMAND value_hash_test "${CIV3_DIR}")
 
@@ -604,19 +604,22 @@ target_compile_options(net_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME net COMMAND net_test)
 if(NOT CMAKE_CROSSCOMPILING)
 	# Cargo links the unit-test executable itself and supplies its Rust sanitizer runtime.
-	set(net_test_env "CXX_${net_env_target}=${CMAKE_CXX_COMPILER}")
+	set(rust_test_env "CXX_${rust_env_target}=${CMAKE_CXX_COMPILER}")
 	if(APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 		# GCC on macOS builds the bridge against libstdc++, where Cargo's default
 		# link uses the system compiler and libc++.
-		list(APPEND net_test_env "CARGO_TARGET_${net_env_upper}_LINKER=${CMAKE_CXX_COMPILER}" "CXXSTDLIB=stdc++")
+		list(APPEND rust_test_env "CARGO_TARGET_${rust_env_upper}_LINKER=${CMAKE_CXX_COMPILER}" "CXXSTDLIB=stdc++")
 	endif()
-	if(net_instrument)
-		list(APPEND net_test_env "CARGO_TARGET_${net_env_upper}_RUSTFLAGS=${net_instrument} -Cforce-frame-pointers=yes")
-		set(net_test_panic -Zpanic-abort-tests)
+	if(rust_instrument)
+		list(APPEND rust_test_env "CARGO_TARGET_${rust_env_upper}_RUSTFLAGS=${rust_instrument} -Cforce-frame-pointers=yes")
+		set(rust_test_panic -Zpanic-abort-tests)
 	endif()
-	add_test(NAME net_rust COMMAND "${CMAKE_COMMAND}" -E env ${net_test_env}
-		"${CIV3_CARGO}" ${net_toolchain} test --locked --release --lib --target "${net_target}" ${net_build_std} ${net_test_panic}
-		--manifest-path "${net_crate}/Cargo.toml" --target-dir "${net_target_dir}/tests")
+	foreach(component net audio)
+		add_test(NAME ${component}_rust COMMAND "${CMAKE_COMMAND}" -E env ${rust_test_env}
+			"${CIV3_CARGO}" ${rust_toolchain} test --locked --release --lib --target "${rust_target}"
+			${rust_build_std} ${rust_test_panic} -p civ3-${component}
+			--manifest-path "${rust_crate}/Cargo.toml" --target-dir "${rust_target_dir}/tests")
+	endforeach()
 endif()
 set_tests_properties(net PROPERTIES ENVIRONMENT "CIV3R_DETERMINISTIC=1")
 add_executable(rounds_test platform/test/rounds_test.cpp)
