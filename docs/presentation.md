@@ -45,7 +45,7 @@ some of its loops need (next section).
   texture. The command buffer is then cancelled before anything is recorded,
   and the damage stays pending for the next `present()` call. The game calls
   `present()` on every blit and message-pump iteration, and at least every
-  16 ms while idle in `GetMessage`.
+  16 ms while idle in `wait_for_input` (`platform/src/window/window.cpp`).
 - **Uploads.** The transfer buffer is mapped with `cycle = true`, so an
   upload still in flight gets a fresh buffer instead of a wait. Only the
   damaged rows are copied. The texture upload itself is not cycled (the rest
@@ -229,12 +229,14 @@ through `layout()`.
   fullscreen returns to a normal window, and the game resolution is derived
   from the desktop size (and follows the window from then on). **Alt+Enter** toggles it at runtime;
   `display::handle_event()` consumes the Enter (and its release) so the game
-  never sees it. The game's `ClipCursor` grabs the mouse only while
-  fullscreen. The runtime state is not written back to the ini.
-- **Display mode changes** from the game (`ChangeDisplaySettings`, such as
-  the 640x480 intro and back) and new resolutions taken from the window
-  recreate the screen texture and the full-size upload buffer. The whole
-  screen is then damaged.
+  never sees it. The game's cursor confinement (`platform::input::confine_cursor`,
+  originally `ClipCursor`) grabs the mouse only while fullscreen. The runtime
+  state is not written back to the ini.
+- **Display mode changes** from the game (`platform::display::set_mode` /
+  `restore_desktop_mode`, originally `ChangeDisplaySettings`, such as the
+  640×480 intro and back) and new resolutions taken from the window recreate
+  the screen texture and the full-size upload buffer. The whole screen is then
+  damaged.
 
 ## Shaders and their build
 
@@ -273,6 +275,7 @@ through `layout()`.
 | `Filter` | pixelart | `pixelart`, `nearest`, `linear` |
 | `IntegerScale` | 0 | whole multiples only |
 | `KeepAspect` | 1 | letterbox instead of stretching |
+| `ForceKeepRes` | 1 | keep this resolution even if `conquests.ini` has `KeepRes=0` (`0` also stops the resolution from following the window) |
 | `[Presentation] VSync` | 1 | at most one frame per refresh, never torn |
 | `FpsCap` | 0 | presentation frame cap (0 = none) |
 | `Backend` | auto | `auto` (SDL_GPU, else SDL_Renderer), `gpu` (fail without SDL_GPU), `renderer` |

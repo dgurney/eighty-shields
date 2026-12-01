@@ -4,12 +4,13 @@
 
 Run Civilization III Complete (Conquests 1.22, GOG's release) natively on
 Linux, macOS, Windows, iPadOS, and iOS, with a modern platform layer.
-Arbitrary resolutions, HiDPI scaling, uncapped or vsynced presentation,
-cross-platform LAN/Direct IP multiplayer, and a new audio engine come from
-that layer. **Game logic is exactly the original's**, bugs included, as far
-as the game is concerned: what a player sees happen and what a save holds
-that the game reads back, not the original's memory layout or unread bytes
-(`docs/ROADMAP.md`, goal 1).
+Arbitrary resolutions, live window resizing, HiDPI scaling, uncapped or
+vsynced presentation, cross-platform LAN/Direct IP multiplayer, and a new
+audio engine come from that layer. **Game logic matches the original**, gameplay bugs included, as far as the
+game is concerned: what a player sees happen and what a save holds that the
+game reads back, not the original's memory layout or unread bytes. Fixable
+crash and memory-unsafety bugs (null dereferences, out-of-bounds accesses,
+buffer overruns) are fixed cleanly and recorded in `docs/re/departures.md`.
 
 ## Native architecture
 
@@ -48,7 +49,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 | Path | What |
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
-| `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, and PNG/PCX library (`include/jgl/`, `crt.cpp`, `start.cpp`). |
+| `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, surface, and palette library (`include/jgl/`, `crt.cpp`, `start.cpp`, `test/`). |
 | `platform/` | Host services on SDL3, SDL_GPU, FreeType, miniaudio, FFmpeg, ENet, and Dear ImGui: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
@@ -58,7 +59,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 | `tools/gdb/` | gdb pretty-printers for the game's text, float, vtable, and word types. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (`innoextract`) into `game_gog/`. |
 | `saves/` | Committed real saves used by golden sessions, `golden roundtrip`, and `rule_tests`. |
-| `docs/` | Architecture, roadmap, testing guide, subsystem docs (`presentation.md`, `audio.md`, `movies.md`, `opengl.md`), historical lifter verification (`recomp-verification.md`), and `docs/re/` (`departures.md`, `stack.md`, `heap.md`, `install.md`). |
+| `docs/` | Architecture, testing guide, subsystem docs (`presentation.md`, `audio.md`, `movies.md`, `opengl.md`), and `docs/re/` (`departures.md`, `install.md`). |
 | `re/` (ignored) | Local Ghidra project and exports (never committed). |
 
 Game implementations are grouped under `civ3/game/` by subsystem, including
@@ -266,17 +267,20 @@ Every buffer has the type of what it holds:
 
 - **Text** in the game's fixed `char[N]` fields, globals, and locals is
   `FixedString<N>` (`civ3/include/civ3/text.h`), a plain struct of `char[N]`
-  that classes hold as the member type. Its copies are the C calls the
-  original makes: `assign` (strcpy), `append` (strcat), `assign_n`
-  (strncpy), `assign_padded` (strncpy of N - 1 and a last NUL), and
-  `assign_capped` (lstrcpynA); `view()` stops at the first NUL or the
+  that classes hold as the member type. Its copies mirror the C calls the
+  original makes: `assign` (`strcpy`), `append` (`strcat`), `assign_n`
+  (`strncpy`), `assign_padded` (`strncpy` of `N - 1` plus a trailing NUL),
+  and `assign_capped` (`lstrcpynA`); `view()` stops at the first NUL or the
   field's end. A copy that does not fit ends the game (`platform::fatal`)
-  instead of writing past the field. Where the original really overruns
-  into state or a save, the site writes the spill into the named fields that
-  follow, with a comment and its evidence, so it survives any change of
-  layout; overruns of a frame are departures (`docs/re/departures.md`).
-  Strings in buffers whose size the callee is not told use `civ3::cstr`
-  (`view`, `copy`, `append`) on plain pointers.
+  instead of writing past the field. Where hand-edited files, settings, or
+  long scenario names can legitimately exceed a buffer, `assign_truncated`
+  and `append_truncated` keep as much text as fits and NUL-terminate so the
+  game keeps playing. Where the original really overruns into state or a
+  save, the site writes the spill into the named fields that follow, with a
+  comment and its evidence, so it survives any change of layout; overruns
+  past a frame or buffer that are not reproduced are recorded in
+  `docs/re/departures.md`. Strings in buffers whose size the callee is not
+  told use `civ3::cstr` (`view`, `copy`, `append`) on plain pointers.
 - **Records** read at offsets are classes with `CIV3_FIELDS` (for example
   `RecordHeader` of a saved block, `civ3/include/civ3/engine/dataio.h`).
 - **Raw data** (file contents, pixels, packets) is `std::span` of bytes or a
@@ -499,10 +503,11 @@ Multiplayer runs over `platform/include/platform/net.h` and
   and logs.
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
   `@<file>` (`platform/src/core/autotest.cpp`), using 1024×768 game coordinates:
-  `click`, `mouse down|up`, `wheel`, `key`, `keydown`/`keyup`, `focus
-  lost|gained`, `close`, `resize <w> <h>`, `wait <ms>`, `wait idle [timeout]`, `wait change [timeout]`,
-  `wait stable [ms [timeout]]`, `shot <png>`, `pshot <png>`, `hash`, `net
-  wait`, and `quit`.
+  `move`, `click`, `mouse down|up`, `wheel`, `touch`, `key`, `keydown`/`keyup`,
+  `type`, `focus lost|gained`, `close`, `resize <w> <h>`, `wait <ms>`,
+  `wait idle [timeout]`, `wait change [timeout]`, `wait stable [ms [timeout]]`,
+  `shot <png>`, `pshot <png>`, `hash`, `state`, `dialog`, `net wait`, and
+  `quit` (plus `cancel` over `CIV3R_CONTROL`).
 - **Interactive control (`CIV3R_CONTROL=<socket>`):** accepts steps over a
   Unix socket via `tools/tests/tool.sh control -s <socket> -t <s> ...`,
   returning `ok` or `error` with game time, idle state, and cursor;
@@ -522,7 +527,7 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Value hash (`civ3/state/value_hash.cpp`):** hashes the game's semantic
   state by walking the game's classes (game, scenario, map, tiles, players, units,
   cities, trade network, replay log, CRT `rand`), skipping layout padding
-  and known unset fields (`docs/re/heap.md`), and hashing pointers by
+  and known unset fields (`tools/tester/crates/golden/src/save.rs`), and hashing pointers by
   walk-object identity or original symbol/function address (`symbols.h`,
   `code_identities.cpp`). A pointer the game leaves behind after its object
   is freed (the battle record's attacker and defender) is hashed only as set
@@ -545,9 +550,10 @@ Multiplayer runs over `platform/include/platform/net.h` and
   `golden seeds`, `golden gate`), save diffing (`savediff [--unset]`), save
   debug-bit toggling (`savedebug`), and socket control (`control`).
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
-  `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`),
-  JGL tests (`jgl_keyed`, `jgl_exit_status`), the text fields' copies
-  (`civ3_text`, `civ3_text_overflow`), tooling checks (`json_ban`,
-  `ui_ban`, `globals_check` and their `_self` tests, `hooks`, `heavy`), and
-  16 headless C++ rule-test groups
-  (`rule_tests_*`, `civ3/test/rules/`).
+  `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`,
+  `version`, `version_deterministic`, `build_version`), window tests
+  (`window_close_*`, `window_resize_*`), JGL tests (`jgl_keyed`,
+  `jgl_exit_status`), text buffer tests (`civ3_text`, `civ3_text_overflow`),
+  tooling and infrastructure checks (`json_ban`, `ui_ban`, `globals_check`
+  and their `_self` tests, `heavy`, `hooks`, `slots`), and 16 headless C++
+  rule-test groups (`rule_tests_*`, `civ3/test/rules/`).

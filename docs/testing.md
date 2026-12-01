@@ -27,14 +27,15 @@ lock once and checks:
 - **Tooling unit tests:** `cargo test --workspace --release --locked` in
   `tools/tester`.
 - **GCC build (`build` by default):** configure if absent, build, `ctest`
-  (including `json_ban`, `ui_ban` and their `_self` tests, platform/hook/lock tests, and the `rule_tests_*`
-  shards of all 16 groups), all 134 single-player and 35 multiplayer session hashes, and all
+  (including `json_ban`, `ui_ban`, `globals_check` and their `_self` tests,
+  platform/window/hook/lock/slot tests, and the `rule_tests_*` shards of all
+  16 groups), all 134 single-player and 35 multiplayer session hashes, and all
   67 save round trips.
 - **Clang build (`build-clang` by default):** the same.
 - **Clang ASan+UBSan (`<Clang build>-address-undefined`):** build, `ctest`
-  (excluding `json_ban`, already checked above, while keeping
-  `json_ban_self`, `ui_ban` and `ui_ban_self`), and the 14-session sanitizer subset (or all 169 sessions
-  with `--full`).
+  (excluding `json_ban`, already checked above, while keeping `json_ban_self`,
+  `ui_ban`, `globals_check`, and their `_self` tests), and the 14-session
+  sanitizer subset (or all 169 sessions with `--full`).
 - **Clang MSan on Linux (`<Clang build>-memory`):** build, `ctest`, and the
   14-session sanitizer subset (or all 169 sessions with `--full`).
 - **GCC ASan+UBSan (`--full` only, `<GCC build>-address-undefined`):** all 169
@@ -127,7 +128,7 @@ Pass `-DCIV3_SANITIZER=<mode>` to CMake in a separate warm build directory (at
 | Mode | Flags and scope | Notes |
 |---|---|---|
 | `none` (default) | Uninstrumented | Regular GCC and Clang builds |
-| `address-undefined` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` | Works with GCC and Clang; `CIV3_GAME_FLAGS` keeps `-fwrapv` and adds `-fno-sanitize-signed-integer-overflow` because game arithmetic relies on two's-complement wrap. Third-party `enet` narrows out `null,object-size,shift-base` (`protocol.c:627, 631, 1021, 1031`). |
+| `address-undefined` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` | Works with GCC and Clang; `CIV3_GAME_FLAGS` keeps `-fwrapv` and adds `-fno-sanitize-signed-integer-overflow` because game arithmetic relies on two's-complement wrap. Third-party `enet` narrows out `null,object-size,shift-base,pointer-overflow` (`protocol.c:627, 631, 1021, 1031, 1573`). |
 | `memory` | `-fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer -fno-sanitize-recover=all` | Clang on Linux only. Builds and caches MSan-instrumented `libc++`/`libc++abi` (without `libunwind`, using host `libgcc_s`) via `cmake/MsanLibcxx.cmake` (override with `-DCIV3_MSAN_LIBCXX=<prefix>`), builds headless SDL3 and FreeType from source, and configures FFmpeg with `--disable-asm`. |
 
 Uninitialised-memory checking uses Clang MSan rather than Valgrind Memcheck:
@@ -135,8 +136,8 @@ on `sp/mode_refresh`, Clang MSan ran in 3.5s vs. 131.6s under Valgrind
 `--track-origins=yes` (37.6x faster), with exact origin traces. Sanitizer
 `ctest` phases exclude `json_ban` (`-E ^json_ban$`) because regular GCC and
 Clang already run it and MSan-instrumented `std::regex` over the repository
-takes over three minutes; `json_ban_self`, `ui_ban` and `ui_ban_self` still
-run under every sanitizer.
+takes over three minutes; `json_ban_self`, `ui_ban`, `globals_check`, and
+their `_self` tests still run under every sanitizer.
 
 Measured on a 24-thread Ryzen 9 9900X with warm builds (`golden gate`,
 post-lock times):
@@ -210,8 +211,9 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
 `tools/tester/crates/golden` on demand) and take the heavy lock:
 
 - **Unit and rule tests (`ctest`):** `ctest --test-dir build
-  --output-on-failure -j $(nproc)` runs platform tests, JGL tests, hook/lock
-  tests, `json_ban`, `ui_ban` (each with its `_self` self-test), and the 16 headless C++ rule-test groups
+  --output-on-failure -j $(nproc)` runs platform, window, JGL, text,
+  hook/lock/slot tests, `json_ban`, `ui_ban`, and `globals_check` (each with
+  its `_self` self-test), and the 16 headless C++ rule-test groups
   (`civ3/test/rules/*_test.cpp`). Each group runs as one or more shards
   (`rule_tests_<group>` or `rule_tests_<group>_<i>`) so that no test is a
   long serial job: `rule_tests --group=<group> --shard=<i>/<n>` runs every

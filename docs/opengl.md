@@ -17,39 +17,43 @@ written straight into the pixels of the jgl surface's platform surface
 
 ## What the game does
 
-Every GL and WGL call in the game is in its line object at exe
-0x0062b1a0..0x0062b5f0. Each import has one to three
-call sites there, and jgl.dll and sound.dll make no GL calls.
+Every GL and WGL call in the original game lives in `civ3::LineRenderer`
+(`civ3/engine/graphics/lines.cpp`, exe `0x0062b110`..`0x0062b5f0`). Each
+import had one to three call sites there, and `jgl.dll` and `sound.dll` made
+no GL calls.
 
-- `FUN_0062b110` (constructor): `GetVersionExA`; sets the flag at `this+4`
-  when `dwMajorVersion >= 5`. The remaster's constructor always sets it (`nt_dib_order`), as on XP.
-- `FUN_0062b1a0(surface)` (init): takes the surface's memory DC (surface
-  vtbl+0x28). The first time for each surface (a flag at +0x28 of the exe's own
-  surface object, not the jgl surface):
-  `ChoosePixelFormat` with `PFD_DRAW_TO_BITMAP | PFD_SUPPORT_OPENGL`, RGBA,
-  16 colour bits, then `SetPixelFormat`. Then `wglCreateContext`,
-  `wglMakeCurrent`, the state below (`FUN_0062b400`) and the projection:
-  - flag set (2000/XP): `glOrtho(0, w, 0, h, -1, 1)` (falls through at 0x0062b305);
-  - flag clear (9x): `glOrtho(0, w, h, 0, -1, 1)` (the branch at 0x0062b357).
+- `LineRenderer::LineRenderer()` (`0x0062b110`): originally called
+  `GetVersionExA` and set `nt_dib_order` (`this+4`) when `dwMajorVersion >= 5`.
+  The remaster always sets `nt_dib_order = 1`, as on Windows XP.
+- `LineRenderer::init(Surface*)` (`0x0062b1a0`): takes the surface's drawing
+  surface handle (`drawing_surface(surface)->hold_dc()`, originally a memory
+  DC). The first time for each `Surface` (`pixel_format_set`, originally
+  `+0x28`), it calls `ChoosePixelFormat` (`PFD_DRAW_TO_BITMAP |
+  PFD_SUPPORT_OPENGL`, RGBA, 16 colour bits) and `SetPixelFormat`. It then
+  creates and binds the context (`wglCreateContext`, `wglMakeCurrent`),
+  configures state (`configure`), and sets the projection:
+  - `nt_dib_order` set (2000/XP): `glOrtho(0, w, 0, h, -1, 1)` (falls through at `0x0062b305`);
+  - clear (9x): `glOrtho(0, w, h, 0, -1, 1)` (branch at `0x0062b357`).
 
-  `w` and `h` come from surface vtbl+0xd8/+0xdc. The six doubles are pushed
-  stdcall as 48 bytes, `left` lowest. Then `glMatrixMode(GL_MODELVIEW)` and
-  `glLoadIdentity`. If a context already exists, it is first released with
-  `wglMakeCurrent(0, 0)` and deleted (`FUN_0062b3d0`). The return value is
-  ignored by every caller.
-- `FUN_0062b400`: `glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST)`,
+  `w` and `h` came from JGL's surface getters (original vtable slots `+0xd8`/`+0xdc`),
+  followed by `glMatrixMode(GL_MODELVIEW)` and `glLoadIdentity`. If a context
+  already existed, it was first released and deleted via `close()` (`0x0062b3d0`).
+  Callers ignore the return value.
+- `LineRenderer::configure()` (`0x0062b400`): `glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST)`,
   `glEnable(GL_LINE_SMOOTH)`, `glHint(GL_LINE_SMOOTH_HINT, GL_NICEST)`,
   `glEnable(GL_BLEND)`, `glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)`.
   Nothing disables smoothing or blending, so every line is antialiased and blended.
-- `FUN_0062b450(x1, y1, x2, y2)`: `glBegin(GL_LINES)`, two `glVertex2i`,
-  `glEnd`, `glFlush`. This is the only primitive the game draws.
-- `FUN_0062b490(color16)` / `FUN_0062b570(alpha)`: `glColor4f` with each RGB555
-  component as `(c5 << 3) / 255.0` (so 31 is 0.973, not 1.0) and alpha
-  0x80, 0xc0 or 0xff divided by 255. Never called between `glBegin` and `glEnd`.
-- `FUN_0062b5b0(w)`: `glLineWidth`. All 34 call sites push a constant: 1, 2, 3, 4 or 6.
-- `FUN_0062b5d0` / `FUN_0062b5f0`: `glEnable(GL_LINE_STIPPLE)` followed by
-  `glLineStipple(5, 0xAAAA)` (5 pixels off, 5 on, starting off), and
-  `glDisable(GL_LINE_STIPPLE)`.
+- `LineRenderer::draw_line(x1, y1, x2, y2)` (`0x0062b450`): `glBegin(GL_LINES)`,
+  two `glVertex2i`, `glEnd`, `glFlush` — the only primitive the game draws.
+- `LineRenderer::set_color(pixel)` (`0x0062b490`) / `set_opacity(alpha)` (`0x0062b570`):
+  `glColor4f` with each RGB555 component as `(c5 << 3) / 255.0` (so 31 is
+  0.973, not 1.0) and alpha `0x80`, `0xc0`, or `0xff` divided by 255. Never
+  called between `glBegin` and `glEnd`.
+- `LineRenderer::set_line_width(w)` (`0x0062b5b0`): `glLineWidth`. All 34
+  call sites pass a constant: 1, 2, 3, 4, or 6.
+- `LineRenderer::stipple_on()` (`0x0062b5d0`) / `stipple_off()` (`0x0062b5f0`):
+  `glEnable(GL_LINE_STIPPLE)` with `glLineStipple(5, 0xAAAA)` (5 pixels off,
+  5 on, starting off), and `glDisable(GL_LINE_STIPPLE)`.
 
 Observed users (with `CIV3R_LOG=trace`, every line is logged as `gl line ...`):
 
@@ -90,17 +94,17 @@ A call with pen 0 does nothing.
   `glEnable`/`glDisable(GL_LINE_STIPPLE)` with the game's only pattern.
 - `line(pen, ...)` stands for one `glBegin(GL_LINES)`..`glEnd` pair.
   Pens always draw smooth, blended lines, as every context the game makes
-  is set up that way (`FUN_0062b400`).
+  is set up that way (`LineRenderer::configure`, `0x0062b400`).
 
 The game's drawing, colour, width and stipple functions ignore their object
 and act on the thread's current context, which init makes the object's own
-and close releases. The game has one line object, the global at 0x00a52634
-under several names, and draws with it on the thread that inits it, so the
-current context is always the object's: `lines.cpp` draws with the pen the
-object holds, 0 after a close or a failed init.
+and close releases. The game has one line object (`opengl_renderer`,
+`0x00a52634`) and draws with it on the thread that inits it, so the current
+context is always the object's: `lines.cpp` draws with the pen the object
+holds, 0 after a close or a failed init.
 
-Closing or drawing with an unknown nonzero pen, or drawing after its DC's
-DIB is gone, stops the program, because it would mean the analysis above is
+Closing or drawing with an unknown nonzero pen, or drawing after its surface
+is gone, stops the program, because it would mean the analysis above is
 wrong. The colours, widths and coordinates are not checked. The game passes
 only values that are handled: widths 1 to 6 and colours in [0, 1].
 
@@ -169,54 +173,12 @@ was selected: 365 lines across the map, a GoTo and the F1-F5, F7, F8, F10 and
 F11 screens, all with jgl's clip reset (`SelectClipRgn(hdc, NULL)`). So the
 choice does not show on the screens tested.
 
-## Test evidence
+## Testing
 
-Unit test (`platform/test/gl_raster_test.cpp`, run by `ctest --test-dir build`):
-all checks pass.
-
-- A width-1 horizontal line on a pixel edge gives two rows at 0.5 (within
-  8-bit coverage). A width-3 vertical line gives columns at 0.5, 1, 1, 0.5.
-- For 300 random segments at the game's widths (1, 2, 3, 4, 6), the summed
-  coverage is `length x width` within 1%, and no pixel is reported twice. For
-  40 of them, each pixel matches a 64x64 supersampled reference within 0.03.
-- Stipple: pixels 5..9 and 15..19 of a 23-pixel line are drawn, counted from
-  the first vertex in either direction. A line of 5 pixels or less draws
-  nothing. On 40 random stippled lines at any angle, each pixel matches the
-  supersampled reference with only the stretches `[5, 10)`, `[15, 20)`...
-  of length kept.
-- Clipping to the DIB keeps its edge pixels and nothing outside. A
-  zero-length line draws nothing. `clip_segment` leaves inside segments
-  exactly alone, keeps one lying on an edge, cuts at each edge in vertex order,
-  and rejects segments outside or past a corner.
-- Blending: zero alpha or coverage leaves every stored value unchanged in all
-  16 dither cells. The game's white (0.973) gives 30 in 14 cells and 31 in 2.
-  For 1000 random colours, alphas and coverages, the dithered mean over a
-  4x4 cell is within 1/32 of the exact blend.
-- Altering the stipple phase, the dither matrix or the destination scaling
-  makes the test fail.
-
-In game: headless runs, each with its own `CIV3R_OVERLAY`, with the same
-`CIV3R_SCRIPT`. The script loads `saves/benchmark_civ3complete.SAV`, then visits the
-map, F4, F7, F5 and F11, and starts a GoTo. Three builds ran it: this one, the
-previous, more general implementation, and the GL stub.
-
-- The traced lines (205: coordinates, colour, width, stipple) are identical
-  between this build and the previous implementation. On GL-drawn pixels, the
-  two images are equal or differ by one step of a 5-bit channel, from
-  FreeType's 8-bit coverage. All larger differences are unit animations and
-  the randomly chosen advisor sentence.
-- Against the stub, lines appear only where GL draws, in the right places.
-  Legend lines sit level with their labels, relation lines join the leader
-  portraits, and label boxes enclose the labels. The width-3 War legend line
-  covers 4 rows at 0.5, 1, 1, 0.5 of an alpha-0.5 red blend. The "With"
-  legend line is dashed, 5 pixels off and 5 on.
-- No traps and no `wglCreateContext` failures. Every context is bound to a
-  1024x768 RGB555 jgl surface with `glOrtho(0, 1024, 0, 768, -1, 1)`.
-
-When the GL calls were replaced by pens, the same kind of headless run
-(benchmark save; map, F4, map, F7, F5, F4, F7, map) gave byte-identical
-screenshots and the same 272 traced lines before and after, with GCC and
-Clang, and every pen opened on a 1024x768 surface with no refused opens.
+`platform/test/gl_raster_test.cpp` (ctest's `gl_raster`) verifies line
+coverage against a 64×64 supersampled reference across all game widths
+(1, 2, 3, 4, 6), stipple phase and direction, view-volume and surface
+clipping, and 4×4 ordered dithering.
 
 ## Known gaps
 

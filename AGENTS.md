@@ -1,7 +1,7 @@
 # Civ3 remaster: working on this repo
 
-Read `docs/ARCHITECTURE.md`, then `docs/ROADMAP.md`. Subsystem docs live in `docs/*.md`;
-check details live in `docs/testing.md`. Track bugs and review findings as GitHub issues
+Read `docs/ARCHITECTURE.md`. Subsystem docs live in `docs/*.md`; check details
+live in `docs/testing.md`. Track bugs and review findings as GitHub issues
 (`gh issue list`), not notes in docs.
 
 ## Ground rules
@@ -10,9 +10,13 @@ check details live in `docs/testing.md`. Track bugs and review findings as GitHu
   `civ3/` and `jgl/` and cite them. Keep original `Civ3Conquests.exe` and `jgl.dll`
   addresses in comments and `docs/re/`. Record what a comment or test entry relies on
   inside it, with its evidence.
-- **Same game, bugs included.** Match original rules, AI, RNG, combat, and saves exactly.
-  Never fix original game bugs in `civ3/` or `jgl/` (e.g. broken scientific golden age,
-  poor army AI). Only `platform/` (including GameSpy and DirectPlay) is new.
+- **Same game, gameplay bugs included — fix crashes and memory unsafety.** Match original
+  rules, AI, RNG, combat, and saves exactly, keeping original gameplay bugs (e.g. broken
+  scientific golden age, poor army AI). Do not preserve fixable crash bugs or
+  memory-unsafety bugs (null dereferences, out-of-bounds reads/writes, buffer overruns —
+  e.g. the hotseat setup null-dereference crash in #437); fix them cleanly and record each
+  departure in `docs/re/departures.md`. Only `platform/` (including GameSpy and DirectPlay)
+  is new.
 - **Loop pacing (strict):**
   - **Clock-spin loops:** only replace original clock busy-waits via
     `platform::timer::wait_until` with a proven `civ3::spins::Proven` token
@@ -88,9 +92,11 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   `jgl/include/jgl/state.h`) with `CIV3_SHARED`; a part of another global that has an
   address of its own is a `CIV3_GLOBAL_PART` beside its owner. Enforced by ctest's
   `globals_check`. New state with no original address is an ordinary static.
-- **Typed buffers:** text is `FixedString<N>` (`civ3/text.h`; copies never overrun, a real
-  original overrun is written out at its site), records read at offsets are classes, raw data
-  is `std::span`/`uint8_t*` with `load`/`store` (`civ3/raw.h`). No offset reads into untyped
+- **Typed buffers:** text is `FixedString<N>` (`civ3/text.h`; copies never overrun —
+  unexpected internal overflows trap, input-length overflows truncate via
+  `assign_truncated`/`append_truncated`, and real original state/save overruns are written
+  out at their site), records read at offsets are classes, raw data is
+  `std::span`/`uint8_t*` with `load`/`store` (`civ3/raw.h`). No offset reads into untyped
   memory (`docs/ARCHITECTURE.md`, "Text, records, and raw data").
 
 ## Testing

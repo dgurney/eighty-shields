@@ -1,12 +1,16 @@
 # The install
 
-The remaster is built from GOG's Civilization III Complete, Conquests 1.22: the offline
-installer `setup_civilization3_complete_2.0.0.7.exe` (GOG game id 1471405734), or an
-install made with it. `tools/extract-gog.sh` extracts the installer with innoextract
-into `game_gog/`. Configuring checks the MD5 of `Civ3Conquests.exe` against the
-recompiler metadata (`tools/tester/data/`), which is made from these files.
+The remaster targets GOG's Civilization III Complete (Conquests 1.22): the
+offline installer `setup_civilization3_complete_2.0.0.7.exe` (GOG game id
+1471405734), or an install made from it. `tools/extract-gog.sh` extracts the
+installer with `innoextract` into `game_gog/`.
 
-## Files
+Configuring and building `Civ3Remaster` require no game files. At run time,
+the executable reads art, rules, text, movies, and sounds from `CIV3_DIR`
+(default `./game_gog`). The hashes below identify the exact original binaries
+that `civ3/` and `jgl/` were rewritten from.
+
+## Reference files
 
 | File | MD5, size, link date |
 |---|---|
@@ -16,37 +20,27 @@ recompiler metadata (`tools/tester/data/`), which is made from these files.
 | `Conquests/binkw32.dll` | `92eabf10cb88dc558781497ee4f7cb92` |
 | `Conquests/conquests.biq` | `ef1061adac40f32fe0a1d6646fbfffd9` |
 
-- The exe and jgl.dll are linked with the MSVC 6 linker. The exe is the original 1.22
-  patch; jgl.dll is a build of 2004.
-- The exe creates no threads, and nothing of GOG Galaxy is loaded (the
-  `goggame-1471405734.dll` next to it is never loaded). It imports `WinExec` without
-  calling it. jgl.dll imports `GetEnvironmentVariableA` and `GetVersionExA` for its C
-  runtime's choice of heap (`__MSVCRT_HEAP_SELECT`).
-- The multiplayer strings of `labels.txt` and `script.txt` are GameSpy's ("Attempting to
-  Connect to GameSpy", "Players remain in GameSpy Arcade room", the connection failure
-  messages). There is no `Conquests/Conquests/2 Rise of Rome.biq` (its art and text are
-  there, and so is `Scenarios/2 MP Rise of Rome.biq`).
-- The installer keeps `Conquests/conquests.biq`, `conquests.mb` and the `LSANS.TTF`
-  copies in `__support/save/` and copies them into the install; `extract-gog.sh` does
-  the same. It also writes the registry keys the exe reads its folders from.
-  Beside the game it installs `Civ3Launcher.exe`, the
-  manuals and the Galaxy files.
+## Notes on the original release
 
-## Notes for the recompiler
+- `Civ3Conquests.exe` and `jgl.dll` were linked with MSVC 6. The executable
+  is the Conquests 1.22 patch; `jgl.dll` is a 2004 debug-CRT build.
+- The original executable creates no threads and loads nothing from GOG
+  Galaxy (`goggame-1471405734.dll` is unused). It imports `WinExec` without
+  calling it. `jgl.dll` imports `GetEnvironmentVariableA` and `GetVersionExA`
+  for its C runtime's heap selection (`__MSVCRT_HEAP_SELECT`).
+- Multiplayer strings in `labels.txt` and `script.txt` reference GameSpy
+  ("Attempting to Connect to GameSpy", "Players remain in GameSpy Arcade
+  room", etc.). There is no single-player `Conquests/Conquests/2 Rise of Rome.biq`
+  (its art and text are present, along with `Scenarios/2 MP Rise of Rome.biq`).
+- The GOG installer stores `Conquests/conquests.biq`, `conquests.mb`, and the
+  `LSANS.TTF` copies under `__support/save/` and copies them into the
+  install; `tools/extract-gog.sh` replicates this.
 
-- The game-state hash of `CIV3R_SCRIPT`'s `hash` covers the exe's `.data` section
-  (`0x680000`, `0x651000` bytes), which it reads from the mapped PE headers
-  (`platform/src/core/autotest.cpp`).
-- Ghidra lists the pointer of the exe's `jmp [0xcaad34]` (a function the game looks up
-  with `GetProcAddress`) as a computed-jump target, as it does for import thunks; the
-  recompiler ignores the jump's own pointer (`Program._jumps_through`).
-- The recompiler's scan for code pointers builds each new entry before it checks the next
-  candidate, so that a value pointing into a function found in the same scan (`0x544f4e`,
-  inside a function Ghidra missed) does not become a function of its own.
+## Local Ghidra exports
 
-## Regenerating the metadata
-
-The metadata comes from the Ghidra scripts in `tools/ghidra/`:
+For reverse-engineering reference against the original binaries, the scripts
+in `tools/ghidra/` export disassembly metadata and decompiled C into the
+git-ignored `re/` directory:
 
 ```sh
 for f in Civ3Conquests.exe jgl.dll; do
@@ -54,12 +48,8 @@ for f in Civ3Conquests.exe jgl.dll; do
 		-postScript ExportForRecomp.java "$PWD/re/exports/$f.tsv"
 	ghidra-headless re/ghidra civ3 -process "$f" -readOnly -noanalysis -scriptPath tools/ghidra \
 		-postScript Decompile.java "$PWD/re/exports/$f.c"
-	tools/tests/recomp.sh trim-ghidra "re/exports/$f.tsv" "game_gog/Conquests/$f" "tools/tester/data/$f.meta"
 done
 ```
 
-`git config diff.recomp.textconv "tools/tests/recomp.sh dump"` makes `git diff` show a
-change to a `.meta` file a function to a line (`.gitattributes`). The files are
-sealed, as `trim-ghidra` writes them, and git merges two branches' function by
-function and jump by jump (`docs/testing.md`, "Generated data files"): an entry
-both changed differently is a conflict, which an export settles.
+The static recompiler and its `.meta` workflow were retired once the native
+rewrite completed and are archived at git tag `recompiler-final`.

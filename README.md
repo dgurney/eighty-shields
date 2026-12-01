@@ -2,12 +2,12 @@
 
 A native C++20 remaster of **Sid Meier's Civilization III Complete**
 (Conquests 1.22, GOG's release) for Linux, macOS, Windows, iPadOS, and iOS,
-with a modern platform layer: any resolution, HiDPI scaling, Vulkan/Metal
-presentation, uncapped or vsynced frame rates, cross-platform LAN/Direct IP
-multiplayer, and a new audio engine.
+with a modern platform layer: any resolution, live window resizing, HiDPI
+scaling, Vulkan/Metal presentation, uncapped or vsynced frame rates,
+cross-platform LAN/Direct IP multiplayer, and a new audio engine.
 
-All game and JGL code (`civ3/` and `jgl/`) is written in portable C++20,
-preserving the original game's exact rules, AI, RNG, combat, and `.SAV`
+All game and JGL code (`civ3/` and `jgl/`) is rewritten in portable C++20,
+preserving the original game's rules, AI, RNG, combat, and `.SAV`
 compatibility. Configuring and building require no game files; at run time
 the executable reads art, rules, text, movies, and sounds from your
 Civilization III Complete install.
@@ -16,11 +16,11 @@ Civilization III Complete install.
 
 | Area | State |
 |---|---|
-| Game code (native C++20) | Menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
-| Display | Any resolution, HiDPI, windowed/fullscreen (Alt+Enter), sharp pixel-art scaling, non-blocking vsync |
-| Text, input | Working (FreeType with GDI metrics; mouse, keyboard, wheel, clipboard) |
-| Saves | Original `.SAV` format: saves move freely between this and the original game |
-| Sound, music, movies | Working (miniaudio, SDL3; Bink via FFmpeg) |
+| Game code | Native C++20: menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
+| Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
+| Text, input | FreeType with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
+| Saves | Original `.SAV` format, interchangeable with the original game |
+| Sound, music, movies | miniaudio + SDL3 software mixer; Bink video via FFmpeg |
 | Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
 
 **Hosts:** Linux x86-64 and ARM64; macOS on Apple silicon; Windows on ARM64
@@ -28,9 +28,8 @@ Civilization III Complete install.
 
 ## Game files
 
-Playing (and running golden-master sessions) requires GOG's 1.22 release
-(`docs/re/install.md`). Either point `CIV3_DIR` at an existing GOG install,
-or extract GOG's offline installer with
+Playing requires GOG's Conquests 1.22 release (`docs/re/install.md`). Point
+`CIV3_DIR` at an existing install, or extract GOG's offline installer with
 [innoextract](https://constexpr.org/innoextract/) 1.9+:
 
 ```sh
@@ -44,7 +43,7 @@ Configuring and building require no `CIV3_DIR` or game files.
 ### Linux and macOS
 
 Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, FreeType, and on
-Linux the Vulkan loader. On macOS, Xcode's command line tools plus:
+Linux the Vulkan loader. On macOS, Xcode command line tools plus:
 
 ```sh
 brew install cmake ninja freetype sdl3 glslang innoextract   # sdl3, glslang optional
@@ -55,19 +54,11 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 is built from source when no system package is found; FFmpeg (Bink
-decoders only), miniaudio, ENet, and Dear ImGui always are. FFmpeg is
-cached in `~/.cache/civ3-remaster/` (`$XDG_CACHE_HOME`, or
-`-DCIV3_CACHE_DIR`) and objects go through ccache when installed, in its
-`ccache/` directory (`-DCIV3_CCACHE=OFF` disables it), so multiple build
-directories and worktrees reuse them.
-
-In a git checkout, configure also enables the repository's git hooks
-(`tools/hooks/install.sh`, `docs/testing.md`, "The hooks").
-
-For playing, the release build uses `-O3` and link-time optimisation, with
-the debug overlay off by default (`-DCIV3_DEBUG_OVERLAY=ON` keeps it).
-`./run.sh --release` builds in `build-release/` and runs it:
+SDL3 is built from source if not installed; FFmpeg (Bink and PCX decoders),
+miniaudio, ENet, and Dear ImGui are fetched automatically. For playing, a
+release build enables `-O3` and LTO with the debug overlay off by default
+(`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh --release` builds and runs it
+in `build-release/`):
 
 ```sh
 cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON
@@ -76,9 +67,9 @@ ninja -C build-release
 
 ### Windows
 
-Install Visual Studio 2022+ with the "Desktop development with C++" workload
-and its "C++ Clang tools for Windows" and "vcpkg package manager"
-components. From a Developer PowerShell for VS, in the checkout:
+Install Visual Studio 2022+ with "Desktop development with C++", "C++ Clang
+tools for Windows", and "vcpkg package manager". From a Developer PowerShell
+for VS:
 
 ```powershell
 cmake --preset windows
@@ -86,31 +77,28 @@ cmake --build --preset windows
 ```
 
 The preset uses Visual Studio's clang and static vcpkg libraries
-(`vcpkg.json`), so the executable needs no DLLs. The first configure builds
-those libraries, and vcpkg caches them for later builds.
+(`vcpkg.json`), producing a standalone executable with no extra DLLs.
 
 ## Running
 
 ```sh
-./run.sh                                         # build if needed, run against ./game_gog
-CIV3_DIR=<install> ./build/Civ3Remaster          # or: ./build/Civ3Remaster --game-dir <install>
+./run.sh                                                       # build if needed, run against ./game_gog
+CIV3_DIR=<install> ./build/Civ3Remaster                        # or: ./build/Civ3Remaster --game-dir <install>
 cmake --install build --strip --prefix "<install>/Conquests"   # install next to Civ3Conquests.exe
 ```
 
-On Windows, `.\run.ps1` does what `run.sh` does from any PowerShell;
-`game_gog` can be a junction to the install (`New-Item -ItemType Junction
-game_gog -Target <install>`).
+On Windows, `.\run.ps1` builds and runs against `game_gog` from any
+PowerShell; `game_gog` can be a junction to the install
+(`New-Item -ItemType Junction game_gog -Target <install>`).
 
-Nothing in the install is modified apart from the files the game itself
-writes (saves, `conquests.ini`). Press **F12** to save a screenshot to the
-`Conquests` folder.
+Only the files the game itself writes (saves, `conquests.ini`) are touched in
+the install. Press **F12** to save a screenshot to the `Conquests` folder.
 
 ## Packaging
 
-These targets copy the game files from `CIV3_DIR` (without saves and
-settings) into a self-contained package. Settings, saves, `conquests.ini`,
-and screenshots then live in a per-user data folder laid out like the
-install.
+These targets copy the game files from `CIV3_DIR` (without saves or settings)
+into a self-contained package, storing user data (settings, saves,
+`conquests.ini`, screenshots) in a per-user data folder:
 
 | Platform | Command | Result | Data folder |
 |---|---|---|---|
@@ -118,68 +106,54 @@ install.
 | Linux | `ninja -C build install-user` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
 | iOS, iPadOS | `./deploy-ios.sh` | App on the connected iPhone or iPad | App's Documents folder (Files app) |
 
-- **macOS:** the app is signed ad hoc (`CODESIGN_IDENTITY` picks another
-  identity). Copies elsewhere need Developer ID signing and notarisation to
-  pass Gatekeeper.
-- **Linux:** `tools/install-linux.sh` accepts another prefix, and
-  `--uninstall` removes the install (not the saves).
+- **macOS:** signed ad hoc by default (`CODESIGN_IDENTITY` overrides).
+- **Linux:** `tools/install-linux.sh` accepts a custom prefix and `--uninstall`
+  (preserving saves).
 
 ### iPhone and iPad
 
-Needs a Mac with Xcode, and `jq` (part of macOS 15 and later, else
-`brew install jq`). The `ios` preset builds FFmpeg, SDL3, and FreeType for
-iOS. One app runs on both; the iPhone gets the same 1024×768 interface as
-the iPad, unchanged and scaled to fit.
+Requires a Mac with Xcode and `jq` (included on macOS 15+, else
+`brew install jq`). One universal app runs on both iPhone and iPad in
+landscape fullscreen:
 
 ```sh
-./deploy-ios.sh      # build and install on the connected iPhone or iPad
-./run.sh --ios       # same, then run it with output in the terminal
-./run.sh --ios-sim   # same, in a simulator (a booted one, else an iPad Pro)
-./deploy-ios.sh --release   # the release build, in build-ios-release/ (also run.sh --release --ios)
-IOS_DEVICE="iPhone 18 Pro" ./run.sh --ios-sim   # a simulator by name
-cmake --preset ios -DCIV3_DIR=$PWD/game_gog && ninja -C build-ios app   # by hand
+./deploy-ios.sh [--release]    # build and install on the connected device
+./run.sh [--release] --ios     # build, install, and launch with console output
+./run.sh [--release] --ios-sim # same in a simulator (IOS_DEVICE selects a device)
 ```
 
-Signing uses your Apple Development identity and a provisioning profile for
-`dev.gurney.civ3remaster` (`IOS_BUNDLE_ID` overrides); `tools/ios/profile.sh`
-creates one if missing. `DEVELOPMENT_TEAM` and `IOS_DEVICE` choose between
-several teams or devices. Each install copies the full 1.8 GB app.
-
-The game runs in landscape fullscreen at the screen's size in points (scaled
-to fit below 1024×768). A tap is a left click, dragging a left drag (a unit's
-go-to), and holding still for half a second a right click. The Apple Pencil
-works the same way; while it touches the screen, fingers are ignored.
-Keyboards, mice, and trackpads work as on a computer (two-finger click =
-right click). The key left of `1` opens the debug overlay. Keyboards without
-a function row type F1–F10 as Cmd+1–0 and F11/F12 as Cmd with the two keys
-right of 0.
+Device builds sign with your Apple Development identity and provisioning
+profile (`IOS_BUNDLE_ID`, `DEVELOPMENT_TEAM`, and `IOS_DEVICE` override
+defaults). Tap to left-click, drag to left-drag, and hold for half a second
+to right-click (Apple Pencil works identically); keyboards, mice, and
+trackpads work as on desktop (`Cmd+1`–`0` and the two keys right of `0` send
+`F1`–`F12`).
 
 ## Settings
 
-`civ3remaster.ini` is created on first run next to the executable (or in the
-package's data folder).
+`civ3remaster.ini` is created with comments documenting every option on first
+run, next to the executable (or in the package's data folder). Key settings:
 
 | Setting | Meaning |
 |---|---|
-| `[Display] Fullscreen` | Borderless fullscreen on the current desktop |
-| `WindowWidth`, `WindowHeight` | Window size (0 = fit the desktop) |
-| `GameWidth`, `GameHeight` | Render resolution, at least 1024×768, the width even (0 = window size ÷ `Scale`) |
-| `Scale` | UI scale for HiDPI (0 = desktop scale factor) |
-| `Filter` | `pixelart` (sharp at any scale), `nearest`, `linear` |
-| `ForceKeepRes` | Keep this resolution even when `conquests.ini` asks for 1024×768 |
-| `[Presentation] VSync`, `FpsCap` | Presentation pacing; neither makes the game wait |
-| `[Audio] MasterVolume` | Volume of sounds, music, and movies (1.0 = original, 0 = mute) |
+| `[Display] Fullscreen` | Borderless desktop fullscreen (`Alt+Enter` toggles) |
+| `WindowWidth`, `WindowHeight` | Window size in desktop units (`0` = fit desktop) |
+| `GameWidth`, `GameHeight` | Render resolution, ≥ 1024×768 with even width (`0` = follow window ÷ `Scale`) |
+| `Scale` | UI scale for HiDPI (`0` = desktop scale factor) |
+| `Filter` | `pixelart` (default, sharp at any scale), `nearest`, `linear` |
+| `ForceKeepRes` | Keep this resolution even when `conquests.ini` requests 1024×768 |
+| `[Presentation] VSync`, `FpsCap` | Presentation pacing; neither stalls the game thread |
+| `[Audio] MasterVolume` | Volume of sounds, music, and movies (`1.0` = original, `0` = mute) |
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): native C++20 game code, its classes, and platform layer (with the archived static recompiler and differential tester at git tag `recompiler-final`)
-- [docs/ROADMAP.md](docs/ROADMAP.md): goals, completed rewrite history, and next steps
-- [docs/testing.md](docs/testing.md): the gate (`golden gate`), receipts, unit/rule tests, golden sessions, sanitizers, coverage, Boat, and containers
-- [docs/re/](docs/re/): documented departures from the original, historical stack/heap audits, and install details
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): native C++20 game architecture and platform layer
+- [docs/testing.md](docs/testing.md): verification gate (`golden gate`), rule tests, golden sessions, sanitizers, and coverage
+- [docs/re/](docs/re/): documented departures from the original and install reference
 
 ## Prior art
 
-- [C3X](https://github.com/maxpetul/C3X), [OpenCiv3](https://github.com/C7-Game/OpenCiv3)
+- [C3X](https://github.com/maxpetul/C3X), [OpenCiv3](https://github.com/C7-Game/OpenCiv3),
   and the CivFanatics community documented the game's internals and file formats.
 - [sp00nznet/civ3](https://github.com/sp00nznet/civ3) is an independent static
-  recompilation of the same executable, on a different toolkit.
+  recompilation of the same executable on a different toolkit.

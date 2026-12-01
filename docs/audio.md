@@ -19,7 +19,7 @@ original. The output path is new: miniaudio decodes, the mixer renders
 | `platform/src/audio/sound.cpp` | `create`, `destroy`, the timer, the devices, and the wave and playlist `Sound`s. |
 | `platform/src/audio/sound_engine.cpp` | WAV/MP3 reading and caches, `WaveSound`, the mixer, the wave command queue, the SDL output, and the WAV dump. |
 | `platform/src/audio/sound_amb.cpp` | `.amb` parsing, instruments, the MIDI sequencer (`AmbSound`), and the AMB set's `Sound`. |
-| `civ3/engine/audio.cpp`, `civ3/engine/audio_helpers.cpp` | The game's side: sound proxies, mixer channels, devices, and the library objects (`LibrarySound`, `library_sound`, the playlist's vtable). |
+| `civ3/include/civ3/engine/audio.h`, `civ3/engine/audio.cpp`, `civ3/engine/audio_helpers.cpp`, `civ3/engine/audio_classes.cpp`, `civ3/engine/audio_boot.cpp` | The game's side: sound proxies, mixer channels, devices, and `LibrarySound` (`SoundProxy::library_sound()`). |
 
 One hook lives outside these files: in deterministic mode the message pump
 (`platform/src/window/window_input.cpp`) calls `snd::advance_virtual_time()`.
@@ -51,13 +51,13 @@ Calls on a `Sound` come from the game's main thread. One recursive mutex
 (`Engine::mx`) guards all engine state. Files are read and decoded before a
 method takes it (a wave's `load`, `queue_track`, an AMB's `load` with its
 instrument WAVs, and the reload of a deferred-load sound in `play`), so the
-callback doesn't wait for disk I/O. The audio thread never calls game code and
-never writes the game's objects; it reads two AMB controls the game writes directly
-(`wave_flags`, header `+0x58`, for the sync bit, and `pitch`, header
-`+0x5c`, which holds the ms per frame). Objects destroyed by the audio thread
-go to a graveyard that the main thread frees on its next sound call, together
-with the engine's hold on their `Controls`, which can be the last owner of
-the game's object.
+callback doesn't wait for disk I/O. The audio thread never calls game code and never writes the game's objects;
+it reads two AMB controls the game writes directly (`SoundBase::wave_flags`,
+original `+0x58`, for the sync bit, and `SoundBase::pitch`, original `+0x5c`,
+which holds the ms per frame). Objects destroyed by the audio thread go to a
+graveyard that the main thread frees on its next sound call, together with
+the engine's hold on their `Controls`, which can be the last owner of the
+game's object.
 
 Because commands are queued, the observable timing is the original's:
 `is_playing` turns on at the next tick after `play`, `stop` takes effect at
@@ -113,28 +113,26 @@ released object` and returns 0x14 (waves and playlists) or 0xb (AMB sets).
 
 ### The game's library objects
 
-Each object `sound_object_create` makes is a host `LibrarySound`
-(`civ3/engine/audio.cpp`): the original object's header
-(`SoundPlaylistLayout`), the `Controls` over it, and the
-`unique_ptr<audio::Sound>`. The header keeps the fields the game reads at
-their original offsets: `+0x04` volume, `+0x08` pan, `+0x30` loop, `+0x34`
-start delay, `+0x38` fade time, `+0x3c` channel index (initialised to 0x10),
-`+0x44` type flags, `+0x54` type, `+0x58` wave flags (the AMB's flag byte,
-constructor value 1), `+0x5c` pitch (the AMB's ms per frame), and the
-playlist's `tracks[40]` (owned by the game). The game reaches the `Sound`
-from a guest pointer with `civ3::engine::library_sound`.
+Each object `sound_object_create` makes is a `LibrarySound`
+(`civ3/engine/audio.cpp`), a concrete subclass of `civ3::SoundPlaylist`
+(which inherits `SoundProxy` and `SoundBase`). It holds the fields the game
+and engine share (`volume`, `pan`, `loop`, `delay`, `fade_time`, `channel`
+initialised to 0x10, `flags`, `type`, `wave_flags`, `pitch`, and the
+playlist's `tracks[40]`), an `audio::Controls` over those fields, and the
+`std::unique_ptr<audio::Sound> handle`. Game code reaches the `audio::Sound`
+from a `SoundProxy*` via `SoundProxy::library_sound()`.
 
 * **Waves and AMB sets** live behind a sound proxy (`SoundProxy::inner`). The
-  game calls them only through their `Sound`; their vtable is empty, so a
-  stray virtual call on one stops the game with an error.
+  game calls them only through `library_sound()`; any virtual call on a
+  non-playlist `LibrarySound` stops the game via `vtable_dropped_trap`.
 * **The playlist** is map music (`map_music`, `map_music_previous`), the one
   library object the game holds directly. It is also a member of mixer
   channel 0, where the mixer's handlers dispatch virtually on proxies and the
-  playlist alike. So it keeps a vtable, defined by the game, whose slots are
-  game functions that call its `Sound`: `+0x10` load, `+0x1c` play, `+0x20`
-  stop, `+0x28` start_fade, `+0x34` fade, `+0x5c` is_playing, `+0x78` type,
-  `+0x84` queue_track, `+0x88` is_busy, and `+0x8c` set_music_volume. Every
-  other slot stops the game with an error.
+  playlist alike. `LibrarySound` overrides the 10 virtual methods the game
+  calls on map music (`load`, `play`, `stop`, `start_fade`, `fade`,
+  `is_playing`, `sound_type`, `queue_track`, `is_busy`, and
+  `set_music_volume`), forwarding each to its `audio::Sound`. Every other
+  virtual method stops the game via `vtable_dropped_trap`.
 
 ### Wave sounds (type 1)
 
@@ -271,9 +269,9 @@ the original:
 | 9, 10 wave-in device | `create_device(Device::input)` | Returns 0xb (the game never creates it). |
 | 11 `get_sound_version` | `version` | 0x05000d01. |
 
-The game's device objects (`SoundDevice`) keep their own vtables. Their
-GetDirectSound (`sound_wave_device_direct_sound`) returns NULL, so Bink keeps
-its own output.
+The game's device objects (`SoundDevice`, `SoundWaveManager`) keep their own
+classes and virtual methods. `SoundWaveManager::direct_sound()` returns
+`nullptr`, matching how Bink uses its own output.
 
 ### Methods and the original's slots
 
@@ -318,7 +316,7 @@ reaches (fade variants, list links, tempo, and the like) have no method.
   skipped with a warning instead of applied; malformed WAV and AMB data is
   rejected or bounded instead of read out of range.
 
-## Debugging and testing
+## Debugging
 
 * `CIV3R_LOG=debug` logs each wave and AMB load and play with its result,
   each wave stop, unload, flags change, and fade, and each playlist call that
@@ -328,66 +326,6 @@ reaches (fade variants, list links, tempo, and the like) have no method.
   44.1 kHz; with `SDL_AUDIO_DRIVER=dummy` nothing reaches the speakers and
   the engine still runs in real time. The header is rewritten after every
   block, so the file is valid even when the scripted `quit` ends the process.
-
-### Test evidence
-
-All runs headless (`SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`, a
-private `CIV3R_OVERLAY`) with `CIV3R_SCRIPT` and the dump; analysis with
-small numpy scripts against independent `ffmpeg` decodes of the same files.
-
-* **Main menu.** `Sounds\menu\menu1.mp3` (flags 0x506, deferred load) plays
-  once the intro movie is skipped. Aligned against ffmpeg's decode, the dump
-  matches with a residual of -123 dB (bit-exact up to 16-bit rounding).
-* **Menu music fade.** After Load Game the game calls `set_fade_time(2000)`
-  and `start_fade`; the fitted gain of the menu track falls from 1.0 to 0 over
-  ~2 s, following the DirectSound volume law, and the sound then unloads.
-* **In-game music.** Loading `saves/benchmark_civ3complete.SAV` builds the
-  IndModern playlist, queues `IndMEFull.mp3`, plays it and queues
-  `IndGRFull.mp3`. Subtracting ffmpeg's decode of `IndMEFull.mp3` leaves
-  -126 dB except where effects play.
-* **Effects.** With the music subtracted, the residual shows exactly the
-  logged effects: the OK button click, the unit movement AMBs and the
-  ambient birds (random pan and pitch), and silence in between.
-* **AMB sequencing.** `EnslavedWorkerRun.amb` (tempo 85 bpm, notes at 0, 87,
-  335 and 407 ms) in sync mode at 66 ms per frame: the trace shows the 0 and
-  87 ms notes at frame value 2 (132 ms), the 335 ms note at frame 6 and the
-  407 ms note at frame 7, ~66 ms apart, with pitch and volume in the
-  program ranges (prog 4 without random volume at 64, the others 139..191).
-  All 3063 AMB loads of the benchmark save succeed (83 distinct files).
-* **Diplomacy.** F4, a double-click on Shaka, then "That's it. Goodbye":
-  on opening, the playlist's `fade(0, -1, 3000)` takes the map music from
-  gain 1.0 to 0 over 3 s while `DipMELatePeace.mp3` ramps in over 1.5 s; on
-  closing, `fade(-1, 0, 2000)` brings the map music back to gain 1.000 over
-  2 s while the diplomacy track fades out.
-* **Gapless handover.** A 400 s run: `IndMEFull.mp3` hands over to the
-  queued `IndGRFull.mp3` 374.2 s after it started. The successor starts on
-  the frame right after the last frame dr_mp3 decodes from the first track
-  (ffmpeg's decode of that file has one more 1152-sample MP3 frame of
-  padding at the end). Subtracting both reference decodes leaves -105 to
-  -111 dB across the junction (decoder rounding) and -125 dB elsewhere; a
-  gap or an overlap would leave the music level (about -30 dB). With no
-  further game event, the new track then loops.
-* **Music option and volume.** In Preferences, unchecking Music On stops
-  the playlist (digital silence a tick later); checking it again calls
-  `load(NULL)` (ignored), `set_music_volume`, and `play`, and the track
-  restarts from its beginning. Five clicks on the music slider send
-  `set_music_volume` 126..122; the measured music gain is then 0.9548, the DirectSound-law gain
-  of volume 122.
-* **No audio device.** With `SDL_AUDIO_DRIVER=nonexistent`, initializing the
-  wave device logs the error and returns 3; the game makes no further sound
-  calls and plays normally.
-* **Determinism.** `tools/tests/tool.sh golden` run twice gives identical
-  hashes, and two deterministic runs of the same script give the same sound
-  log and a byte-identical dump.
-* **The typed interface.** The change from slot tables to `platform::audio`
-  was checked against the slot-table build with temporary logging, not kept
-  in the tree, of every call the game makes on a library object (old slot,
-  arguments, and result), every create and delete, and every
-  `rounds::effect("sound")`. Over two scripted runs (the main menu,
-  Preferences toggles and sliders, Load Game, unit moves, an AI turn,
-  diplomacy, in-game Preferences, back to the menu, Exit; the credits and a
-  400 s map-music handover) and all 133 single-player golden sessions, the
-  logs, the `sound:` debug lines, and the mixed output were identical.
 
 ## Known gaps
 

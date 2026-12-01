@@ -1,12 +1,16 @@
 # Departures from the original
 
-Where the rewrite deliberately differs from `Civ3Conquests.exe`. Each case is an
-original read of memory that nothing set, whose leftover value decides an output
-(AGENTS.md, "Unset reads that decide something aren't reproduced"), or an original
-write past its own frame, which the rewrite does not imitate (AGENTS.md, "The game,
-not its memory"), or an original hang that the rewrite ends where ending it changes no
-game state (#273). Anything that differs from the original and isn't listed here is a
-bug.
+Where the rewrite deliberately differs from `Civ3Conquests.exe` or `jgl.dll`.
+Each case is one of:
+
+- an original read of unset memory whose leftover value decides an output
+  (`AGENTS.md`, "Unset reads that decide something aren't reproduced");
+- a fixable crash or memory-unsafety bug — null dereference, out-of-bounds
+  read/write, or buffer/frame overrun (`AGENTS.md`, "Same game, gameplay bugs
+  included — fix crashes and memory unsafety"); or
+- an original hang ended where doing so changes no game state (#273).
+
+Anything that differs from the original and is not listed here is a bug.
 
 | Case | When it happens | The rewrite takes | What differs |
 | --- | --- | --- | --- |
@@ -84,19 +88,20 @@ bug.
 
 ## Adding a case
 
-Add a section with the fields below, and a row in the table. Code comments and `KNOWN`
-reasons cite these sections by title, so a renamed section means updating them too.
-References to the shadow check and its `KNOWN` entries are in the
-`recompiler-final` tag.
+Add a section with the fields below, and a row in the table above. Code
+comments cite these sections by title, so renaming a section means updating
+those comments too.
 
-- **Where:** the function and its address.
-- **When:** the path that reaches the unset read, with addresses.
-- **Original:** what it reads and what it does with it.
-- **Rewrite:** what it takes instead.
-- **Differs:** the outputs that change.
-- **Known:** the entry in `KNOWN` (`tools/tester/crates/gen/src/known/table.rs`) that allows
-  the difference, only in the states that reach the unset read and only in the outputs it
-  decides.
+- **Where:** the function and its original address.
+- **When:** the path that reaches the unset read, crash, or overrun, with addresses.
+- **Original:** what the original binary does.
+- **Rewrite:** what the remaster does instead.
+- **Differs:** the observable outputs or behaviours that change.
+
+Older entries added before the recompiler was retired also retain a
+historical **Known** field referencing the differential tester's `KNOWN`
+table (`tools/tester/crates/gen/src/known/table.rs` at git tag
+`recompiler-final`). New entries do not need one.
 
 ## The captive's victory location (#291)
 
@@ -322,7 +327,7 @@ References to the shadow check and its `KNOWN` entries are in the
   more, which `CIV3R_DYNAMIC_BASE` can give, is negative to the division, and takes one turn.
   For a human player's unit (the dispatcher's skip at 0x00461226) the slots hold the ebp and
   ebx that `unit_ai_escort` (0x0044e8e0) saved, whatever its caller had there. The
-  stack audit's poison (`docs/re/stack.md`, "What the reads change") changes the government
+  stack audit's poison (`recompiler-final`) changes the government
   session's game through this read alone, and the network game's `un_vote`
   (`tools/tests/mp-sessions.txt`) through the id's read alone (0x004bfd29): an AI leader's
   move in its turn end, the slots written by the AI's path above, which both machines make,
@@ -751,7 +756,7 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
 
 - **Where:** jgl.dll's heap, its four functions on the platform's (jgl/crt.cpp): the bytes of
   a block that nothing of jgl's or the exe's code writes before a read. The heap audit lists
-  the guest reads of them (docs/re/heap.md, "jgl.dll's debug heap"), and the code these:
+  the guest reads of them (`recompiler-final`'s heap audit), and the code these:
   - a surface's `bits` (+0x24), which only `create` (slot 0x04, 0x10001800) sets, after
     comparing it with the bits asked for where the width and height asked for are the
     surface's, 0 for a new one (0x1000183d); and what reads it through the surface's format
@@ -778,7 +783,7 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
   master's sessions: the heap audit finds jgl's code reading only a new surface's `bits`, in
   `create`'s comparison of a 0×0 create of 0 bits, and its `colours_serial`, which the
   constructor sets (jgl/surface.cpp), and the heap poison changes no session's hashes or saves
-  with jgl's blocks given 0x00 or 0xa5 for 0xcd (docs/re/heap.md).
+  with jgl's blocks given 0x00 or 0xa5 for 0xcd (`recompiler-final`).
 - **Original:** the debug C runtime's heap fills a new block with 0xcd (`_heap_alloc_dbg`,
   0x1004e4be): a surface's bits and clip are 0xcdcdcdcd, an 8-bit DIB section's and a
   palette's colours (205, 205, 205), a palette's table entries and a sprite's pixels 0xcd
@@ -821,7 +826,7 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
   grow, and so where the heap's later blocks go. On the screen, only where the original's
   leftover pair was a real tile changed in the turn, or the turn founded more than ten cities
   and the leftover x was not negative. The stack poison's 0xa5 fills the slots as the rewrite
-  does, and the sessions play the same with it (docs/re/stack.md, "What the reads change").
+  does, and the sessions play the same with it (`recompiler-final`).
 - **Known:** the tester's replay worlds give the original's frame the rewrite's pairs
   (tools/tester/crates/gen-files/src/replay.rs, `DRAW_FILLS`), and so do the shadow check's
   frame sets for the original's run of the draw (civ3/state/shadow_known.cpp). In the tests of
@@ -1090,8 +1095,7 @@ zero for the two address bytes, as it does for an entry with no text.
   `terrain_read` (0x005e9300) and `terrain_write` (0x005e8ef0) (`civ3/game/biq/terrain.cpp`).
 - **When:** loading a legacy `.bic` (such as `civ3mod.bic`) whose TERR records end before the
   landmark fields and flags, then saving the scenario rules. `terrain_construct` originally
-  cleared only the low four bits of `Terrain::flags` (`flags &= ~0xf`, `docs/re/heap.md`,
-  "What the game reads") and left landmark fields unset; `terrain_default_landmark` copied
+  cleared only the low four bits of `Terrain::flags` (`flags &= ~0xf`) and left landmark fields unset; `terrain_default_landmark` copied
   `name_size - 1` (31) bytes into 32-byte `landmark_name` and `landmark_civilopedia_entry`
   buffers without writing byte 31, and `terrain_read` updated only the low bits of `flags`.
 - **Original:** upper bits of `Terrain::flags` and byte 31 of defaulted landmark strings carry
