@@ -42,8 +42,9 @@ Configuring and building require no `CIV3_DIR` or game files.
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, Rust 1.88+ with Cargo, FreeType, and on
-Linux the Vulkan loader. On macOS, Xcode command line tools plus:
+Requirements: CMake ≥ 3.28, Ninja, a C++ compiler, Rust 1.88+ with Cargo, FreeType, and on
+Linux the Vulkan loader. The supported compilers are those of Fedora 45 (GCC 16.2, Clang 23.1)
+and of Xcode 27.2 (Apple clang 21.0); older versions are untested. On macOS, Xcode command line tools plus:
 
 ```sh
 brew install cmake ninja rust freetype sdl3 glslang innoextract   # sdl3, glslang optional
