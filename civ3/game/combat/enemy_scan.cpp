@@ -172,7 +172,6 @@ struct Block {
 };
 
 struct BlockIndex {
-	uint32_t generation = 0;
 	uint32_t centre_misses = 0;
 	int32_t half_w = 0;
 	int32_t height = 0;
@@ -180,14 +179,14 @@ struct BlockIndex {
 	int32_t rows = 0;
 	std::vector<Block> blocks;
 
-	void sync(uint32_t gen, int32_t hw, int32_t h) {
-		if (generation != gen) {
-			generation = gen;
-			centre_misses = 0;
-			if (gen == 1) {
-				for (Block& b : blocks) b.gen = 0;
-			}
+	void on_restart(uint32_t new_gen) {
+		centre_misses = 0;
+		if (new_gen == 1) {
+			for (Block& b : blocks) b.gen = 0;
 		}
+	}
+
+	void ensure_size(int32_t hw, int32_t h) {
 		if (half_w != hw || height != h) {
 			half_w = hw;
 			height = h;
@@ -197,6 +196,11 @@ struct BlockIndex {
 		}
 	}
 };
+
+void restart_memo(EnemyScanMemo& m, BlockIndex& bi, const EnemyScanMemo::Key& k) {
+	m.restart(k);
+	bi.on_restart(m.generation);
+}
 
 struct Span1D {
 	int32_t lo[2];
@@ -244,7 +248,7 @@ inline Span1D axis_blocks(int32_t lo, int32_t hi, int32_t limit, bool wraps) {
 // verdict asked once per search. `found` is always written.
 uint32_t scan_remembered(civ3::GameState& rules_state, EnemyScanMemo& m, BlockIndex& bi, Scan& s, uint32_t x, uint32_t y, int32_t neighbours, int32_t& found) {
 	const EnemyScanMemo::Key key{s.p, key_flags(s), neighbours};
-	if (m.key != key) m.restart(key);
+	if (m.key != key) restart_memo(m, bi, key);
 	const auto on_map = [&](uint32_t px, uint32_t py) {
 		return static_cast<int32_t>(px) >= 0 && static_cast<int32_t>(px) < s.width && static_cast<int32_t>(py) >= 0 &&
 		       static_cast<int32_t>(py) < s.height;
@@ -278,16 +282,19 @@ uint32_t scan_remembered(civ3::GameState& rules_state, EnemyScanMemo& m, BlockIn
 		return e.landmass;
 	};
 	const int16_t home = landmass_of(ci);
-	const int32_t half_w = s.width >> 1;
-	bi.sync(generation, half_w, s.height);
 	++bi.centre_misses;
 
 	const uint32_t block_threshold = neighbours > 9 ? 4u : 12u;
+	const int32_t half_w = s.width >> 1;
+	const uint64_t expected_tiles =
+		(half_w > 0 && s.height > 0) ? static_cast<uint64_t>(half_w) * static_cast<uint64_t>(s.height) : 0;
 	if (bi.centre_misses >= block_threshold && neighbours >= 2 && neighbours <= tabled_offsets &&
 	    (s.width & 1) == 0 && ((x + y) & 1) == 0 &&
-	    static_cast<uint32_t>(s.map->tile_count) <= EnemyScanMemo::tiles) {
+	    expected_tiles == static_cast<uint64_t>(s.map->tile_count) &&
+	    expected_tiles <= EnemyScanMemo::tiles) {
 		const int32_t radius = neighbours <= 9 ? 1 : neighbours <= 25 ? 2 : neighbours <= 49 ? 3 : 4;
 		if (half_w > 2 * radius && s.height > 4 * radius) {
+			bi.ensure_size(half_w, s.height);
 			const int32_t ctx = static_cast<int32_t>(x >> 1);
 			const int32_t cy = static_cast<int32_t>(y);
 			const Span1D xs = axis_blocks(ctx - radius, ctx + radius, half_w, s.wraps_x);
@@ -459,8 +466,8 @@ EnemyScanMemo::Scope::Scope() : previous(installed) {
 		std::unique_ptr<EnemyScanMemo>& slot = memos[depth];
 		if (!slot) slot = std::make_unique<EnemyScanMemo>();
 		memo = slot.get();
-		memo->restart(memo->key);
 		blocks = &block_indices[depth];
+		restart_memo(*memo, *blocks, memo->key);
 	}
 	++depth;
 	installed = memo;
