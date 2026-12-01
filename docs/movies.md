@@ -81,7 +81,8 @@ the original `BinkBuffer`.
   device (`SDL_OpenAudioDeviceStream`) at the movie's sample rate and channel
   count, scaled by `[Audio] MasterVolume` from `civ3remaster.ini`. The game's
   in-game volume sliders do not affect movies, as in the original. If no
-  audio driver or device is available, the movie plays silently on the wall
+  audio driver or device is available, or the device does not open within 2
+  seconds (`docs/audio.md`, "Output"), the movie plays silently on the wall
   clock.
 - **Clock.** Frame `k` (0-based from the first decoded frame) is due at
   `k * fps_den / fps_num` seconds. The clock tracks audio playback:

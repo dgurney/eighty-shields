@@ -75,6 +75,15 @@ SDL's default playback device through an audio stream
 or no device opens, it logs an error and returns 3, as the original did when
 DirectSound failed; the game then runs without sound.
 
+Both open through `open_playback_stream`
+(`platform/src/audio/playback_stream.cpp`), which opens on its own thread and
+gives up after 2 seconds. SDL's PipeWire backend otherwise waits without limit
+for a sink that cannot start, such as one whose card another program holds
+exclusively, and the game would hang before its window draws. While such an
+open is still waiting, later opens (movies included) fail at once; a stream
+that opens late is closed. Sound comes back on the next launch, and movies get
+sound again once the late open has finished.
+
 ### The interface
 
 `audio::create(controls, filename, type)` makes a wave (type 1), an AMB set

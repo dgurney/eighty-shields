@@ -4,6 +4,7 @@
 #include "platform/host/bink.h"
 
 #include "platform/host/config.h"
+#include "audio/playback_stream.h"
 
 #include <SDL3/SDL.h>
 
@@ -197,9 +198,10 @@ void Movie::open_audio_output() {
 	const SDL_AudioSpec spec{SDL_AUDIO_F32, channels_, rate_};
 	// The device starts paused; start() resumes it. Audio is queued as it is
 	// decoded; the callback only notes when the device takes it.
-	stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, on_pull, this);
+	std::string audio_error;
+	stream_ = open_playback_stream(spec, on_pull, this, &audio_error);
 	if (!stream_) {
-		PLATFORM_WARN("bink: no audio device (%s); the movie plays silently", SDL_GetError());
+		PLATFORM_WARN("bink: no audio device (%s); the movie plays silently", audio_error.c_str());
 		return;
 	}
 	SDL_AudioSpec dev{};

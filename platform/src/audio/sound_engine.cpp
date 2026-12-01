@@ -11,6 +11,7 @@
 
 #include "platform/log.h"
 #include "platform/host/sound.h"
+#include "audio/playback_stream.h"
 #include "core/profile.h"
 
 #include "platform/clock.h"
@@ -770,9 +771,10 @@ bool open_device(SDL_AudioStreamCallback pull) {
 		return false;
 	}
 	const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(g_engine.out_rate)};
-	g_out.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, pull, nullptr);
+	std::string error;
+	g_out.stream = open_playback_stream(spec, pull, nullptr, &error);
 	if (!g_out.stream) {
-		PLATFORM_ERROR("sound: cannot open the audio device (%s); the game runs without sound", SDL_GetError());
+		PLATFORM_ERROR("sound: cannot open the audio device (%s); the game runs without sound", error.c_str());
 		SDL_QuitSubSystem(SDL_INIT_AUDIO);
 		return false;
 	}
