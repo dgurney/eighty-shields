@@ -5,6 +5,7 @@ files biq_version_read 0x005e8180 length_12 | unknown_4=4369 unknown_8=11 major=
 files biq_version_read 0x005e8180 length_16 | unknown_4=4369 unknown_8=11 major=3 minor=4 unread=0
 files campaign_record_create 0x004a9050 eleven_campaign_files | entries=count=11 size=20:1 Mesopotamia Copy/-1/1;1 Mesopotamia/-1/1;3 Fall of Rome/-1/1;4 Middle Ages Copy/-1/1;4 Middle Ages/-1/1;5 Mesoamerica/-1/1;6 Age of Discovery/-1/1;7 Sengoku - Sword of the Shogun/-1/1;8 Napoleonic Europe Copy/-1/1;8 Napoleonic Europe/-1/1;9 WWII in the Pacific/-1/1; file_size=10142 file_hash=0x10c19439
 files campaign_record_reload 0x004a9560 from_its_file | entries=count=11 size=21:1 Mesopotamia Copy/-1/1;1 Mesopotamia/-1/1;3 Fall of Rome/-1/1;4 Middle Ages Copy/-1/1;4 Middle Ages/-1/1;5 Mesoamerica/-1/1;6 Age of Discovery/-1/1;7 Sengoku - Sword of the Shogun/-1/1;8 Napoleonic Europe Copy/-1/1;8 Napoleonic Europe/-1/1;9 WWII in the Pacific/-1/1;
+files campaign_record_add 0x004a97a0 unterminated_entry | name_into_campaign=262 name_to_end=808 civ_to_end=520 diff_to_end=260 added=true
 files conquests_scenario_find 0x0059e840 first | found=true path=Conquests\3 Fall of Rome.biq
 files conquests_scenario_find 0x0059e840 after_added_file | found=true path=Conquests\3 Fall of Rome.biq
 files conquests_scenario_find 0x0059e840 none | found=false path=
@@ -22,6 +23,7 @@ files file_dialog_open 0x0062e360 chosen_name | chosen=true result=Cheaper Upgra
 files high_scores_write 0x00540710 spaced_leader | file=Gaius_Julius
 files high_scores_read 0x00540820 underscores | count=2 names=Abe Lincoln/1200;Gaius Julius/25;
 files high_scores_read 0x00540820 long_name | name_length=256 race=2 score=1200 next=false
+files high_score_order_name 0x00541360 unterminated_name | first_race=1 second_race=2 first_text_len=257 all_nonzero_len=276
 files compress_file 0x005f7540 pedia_icons | result=0 size=16011 hash=0x6467d3db
 files decompress_file 0x005f76c0 pedia_icons | to_out=true same=true
 files save_game 0x00591bb0 compressed_custom_names | written=true hash=0x31987f80

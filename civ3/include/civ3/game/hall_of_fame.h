@@ -7,6 +7,9 @@
 #include "civ3/exe_names.h"
 #include "civ3/by_value.h"
 #include "civ3/classes.h"
+#include "civ3/text.h"
+
+#include <string>
 
 // The game's records of its players' best games
 // (civ3/game/hall_of_fame.cpp): the campaigns' record, .\CampaignRecord.hof,
@@ -58,6 +61,11 @@ struct CampaignEntry : DataIO {
 	uint32_t clear();
 	CampaignEntry* assign(CampaignEntry* from);
 	uint32_t set_fourcc(const char* text);
+	// Each text field read as a C string across the entry's members to its end,
+	// up to the first zero byte (stopping at the entry's end where no NUL follows).
+	std::string name_text() const;
+	std::string civilization_name_text() const;
+	std::string difficulty_name_text() const;
 };
 inline constexpr uint32_t CampaignEntry::size = sizeof(CampaignEntry);
 

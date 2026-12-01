@@ -16,9 +16,8 @@
 // made of copies of the scores of the civilizations checked and sorted by
 // a column; and a high score's and a list's deleting destructors.
 //
-// The set-up's text reader and surface, the title's rectangle and the
-// comparisons' two texts are where the original's frames have them: their
-// addresses go to the callees.
+// The set-up's text reader and surface and the title's rectangle are where
+// the original's frames have them: their addresses go to the callees.
 
 #include "civ3/ui/ui_styles.h"
 #include "civ3/image_strings.h"
@@ -93,7 +92,7 @@ char* label(HallOfFame* self, uint32_t k) { return self->labels[static_cast<int3
 int32_t civilization_count() { return civ3::the_scenario().civilization_count; }
 
 // The originals' strcpy into temp_str, and strcat onto it.
-void to_temp(char* src) { civ3::temp_str().assign(cstr::view(src)); }
+void to_temp(std::string_view src) { civ3::temp_str().assign(src); }
 
 void style(Surface* surface, uint32_t color) {
 	surface->Surface::set_style0(color, 0xffffffffu, 2, 2);
@@ -149,14 +148,18 @@ int32_t sign(int32_t a, int32_t b) { return a == b ? 0 : a >= b ? 1 : -1; }
 // places swapped.
 enum class Column { score, name, civilization, difficulty, victory };
 int32_t order(Column column, const void* a_at, const void* b_at) {
-	civ3::FixedString<0x48> first{};
-	civ3::FixedString<0x48> second{};
 	HighScore* a = (*reinterpret_cast<HighScore**>(const_cast<void*>(a_at)));
 	const auto b = [&]() -> HighScore* { return (*reinterpret_cast<HighScore**>(const_cast<void*>(b_at))); };
 	const auto by_text = [&](auto text_of) {
-		ui::spell_out_umlauts(first.ptr(), static_cast<const char*>(text_of(a)));
-		ui::spell_out_umlauts(second.ptr(), static_cast<const char*>(text_of(b())));
-		return compare_text(first.data(), second.data());
+		const std::string a_text(text_of(a));
+		const std::string b_text(text_of(b()));
+		// The original spells each text into a 0x48-byte stack buffer, which an
+		// edited name or label can overrun; size to fit the whole expanded text.
+		std::string first(a_text.size() * 2 + 1, '\0');
+		std::string second(b_text.size() * 2 + 1, '\0');
+		ui::spell_out_umlauts(first.data(), a_text.c_str());
+		ui::spell_out_umlauts(second.data(), b_text.c_str());
+		return compare_text(first.c_str(), second.c_str());
 	};
 	switch (column) {
 	case Column::score: return sign(b()->score, a->score);
@@ -164,17 +167,17 @@ int32_t order(Column column, const void* a_at, const void* b_at) {
 		if (const int32_t r = sign(b()->difficulty, a->difficulty)) return r;
 		return sign(b()->score, a->score);
 	case Column::name:
-		if (const int32_t r = by_text([](HighScore* s) { return s->name.ptr(); })) return r;
+		if (const int32_t r = by_text([](HighScore* s) { return s->name_text(); })) return r;
 		return sign(b()->score, a->score);
 	case Column::civilization:
 		if (const int32_t r = by_text([&](HighScore* s) {
-			    return civ3::scenario::civilization(s->race)->get_name();
+			    return civ3::cstr::view(civ3::scenario::civilization(s->race)->get_name());
 		    }))
 			return r;
 		return sign(b()->score, a->score);
 	case Column::victory:
 		if (const int32_t r = by_text([&](HighScore* s) {
-			    return label(&the_hall_of_fame(), HallOfFame::first_victory + static_cast<uint32_t>(s->victory));
+			    return civ3::cstr::view(label(&the_hall_of_fame(), HallOfFame::first_victory + static_cast<uint32_t>(s->victory)));
 		    }))
 			return r;
 		if (const int32_t r = sign(a->won, b()->won)) return r;
@@ -347,7 +350,7 @@ void civ3::HallOfFame::draw_table() {
 		hall_of_fame::draw_temp_with(surface, rows_font, hall_of_fame::rank_x, text_y);
 		crt::write_decimal(civ3::temp_str().ptr(), s->score);
 		hall_of_fame::draw_temp_with(surface, rows_font, hall_of_fame::head_x[0], text_y);
-		hall_of_fame::to_temp(s->name.ptr());
+		hall_of_fame::to_temp(s->name_text());
 		surface->Surface::draw_wrapped_at(civ3::temp_str().ptr(), static_cast<uint32_t>(hall_of_fame::head_x[1]), static_cast<uint32_t>(text_y), static_cast<uint32_t>(hall_of_fame::name_width));
 		civ3::temp_str()[0] = 0;
 		civ3::temp_append(civ->get_noun());
@@ -567,6 +570,17 @@ void civ3::HallOfFame::left_down(int32_t x, int32_t y) {
 	self->all_checked = all ? 0 : 1;
 	self->checked_at = platform::timer::milliseconds();
 	hall_of_fame::refresh(self);
+}
+
+std::string civ3::HighScore::name_text() const {
+	return civ3::TextRead()
+	    .from(name)
+	    .from(race)
+	    .from(score)
+	    .from(difficulty)
+	    .from(victory)
+	    .from(won)
+	    .take();
 }
 
 // The scalar deleting destructors of a high score (its vtable's slot 0)

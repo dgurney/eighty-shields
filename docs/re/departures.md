@@ -85,6 +85,9 @@ Anything that differs from the original and is not listed here is a bug.
 | [A resolved path past the scenario's found](#a-resolved-path-past-the-scenarios-found) | A scenario file name of about 246 characters or more, or a hand-edited search folder that long | The path cut to `found`, and nothing found through it | The scenario's sections_loaded and counts, which the original overwrites |
 | [A custom leader's text past hotseat_accepted](#a-custom-leaders-text-past-hotseat_accepted) | A crafted network player record | The text stopped at hotseat_accepted's end | The player's password and the fields after it, which the original overwrites |
 | [A hotseat row's number without leaders](#a-hotseat-rows-number-without-leaders) | A click on the number strip left of an AI's or an added person's row in a hotseat or e-mail game's set-up, with no LEAD records and not from a save | The click ignored | The original's crash |
+| [A high score's name read past its numbers](#a-high-scores-name-read-past-its-numbers) | An edited high scores file gives a name of 0x100 bytes or more, none of `race`, `score`, `difficulty`, `victory` and `won` has a zero byte, and `next` is non-null | The read stopped at `won` | The tail of the drawn or sorted name from `next` and the heap beside the node |
+| [The Hall of Fame sort's text buffers](#the-hall-of-fame-sorts-text-buffers) | Sorting the Hall of Fame by name, civilization or victory when a text expands through `spell_out_umlauts` to 0x48 bytes or more | Buffers sized to fit the expanded text | The sort order and the original's stack overflow |
+| [A campaign entry's text read past the entry](#a-campaign-entrys-text-read-past-the-entry) | An edited campaign record has a difficulty name of 0x104 bytes without a NUL, or an earlier name with no zero byte before the entry's end | The read stopped at the entry's end | The tail of the drawn or compared text from the next entry's vtable or the heap beside the entry |
 
 ## Adding a case
 
@@ -1536,3 +1539,52 @@ zero for the two address bytes, as it does for an entry with no text.
   not from a save. No number is drawn on the strip there.
 - **Differs:** only the crash. It happens in the set-up, before any game exists, so no game
   state or save depends on it.
+
+## A high score's name read past its numbers
+
+- **Where:** `HallOfFame::draw_table` (0x005401e0) and `hall_of_fame::order_name` /
+  `order_name_reverse` (0x00541360, 0x00541410), `civ3/ui/screens/hall_of_fame_screen.cpp`.
+- **When:** an edited `HighScores.cv3` gives a word of 0x100 bytes or more (filling
+  `HighScore::name` without a NUL), none of `race`, `score`, `difficulty`, `victory` and `won`
+  has a zero byte, and `next` is non-null.
+- **Original:** reads `name` as a C string on through the five numbers after it, then into
+  `next`'s pointer bytes and (where none of those is zero) past the node into the heap beside
+  it.
+- **Rewrite:** reads `name` and the five numbers after it by name (`HighScore::name_text`,
+  using `TextRead`) and stops at the end of `won`.
+- **Differs:** the tail of the drawn name and the name column's sort order where none of `name`
+  through `won` has a zero byte and `next` is non-null. Those bytes come from `next`'s heap
+  address and heap memory beside the node, which have no determinate content.
+
+## The Hall of Fame sort's text buffers
+
+- **Where:** `hall_of_fame::order_name` (0x00541360), `order_name_reverse` (0x00541410),
+  `order_civilization` (0x005414c0), `order_civilization_reverse` (0x005415b0),
+  `order_victory` (0x005416a0) and `order_victory_reverse` (0x00541790),
+  `civ3/ui/screens/hall_of_fame_screen.cpp`.
+- **When:** sorting the Hall of Fame by name, civilization or victory when a compared text
+  expands through `spell_out_umlauts` (0x004cb770) to 0x48 bytes or more (such as an edited
+  `HighScores.cv3` name of 0x48 bytes or more, or a hand-edited label or civilization name).
+- **Original:** `spell_out_umlauts` writes into two 0x48-byte stack buffers (`[esp+0x48]` and
+  `[esp+0x00]` in a 0x90-byte frame), overflowing the second into the first and the first over
+  saved registers and the return address.
+- **Rewrite:** sizes both buffers to hold the whole expanded text and compares them in full.
+- **Differs:** the sort order and whether the game crashes; the original overwrites its stack
+  frame.
+
+## A campaign entry's text read past the entry
+
+- **Where:** `CampaignScreen::draw_table` (0x004aa390, `civ3/ui/screens/campaign_screen.cpp`),
+  `CampaignRecord::add` (0x004a97a0, `civ3/game/save/hall_of_fame.cpp`) and
+  `CampaignRecord::create` (0x004a9050, `civ3/game/save/hall_of_fame.cpp`).
+- **When:** an edited `CampaignRecord.hof` holds an entry whose `difficulty_name` fills its
+  0x104 bytes without a NUL, or whose `name` or `civilization_name` has no zero byte anywhere
+  in the following members before the entry's end.
+- **Original:** reads on past the entry's end (`+0x348`) into the next entry in the vector
+  (starting at its vtable word) or the heap beside the allocation until a zero byte.
+- **Rewrite:** reads across the entry's named members up to the end of `difficulty_name`
+  (`CampaignEntry::{name,civilization_name,difficulty_name}_text`, using `TextRead`) and stops
+  at the entry's end.
+- **Differs:** the tail of the drawn or compared text past the entry's end; what lies past the
+  entry in the original is the next entry's vtable or heap memory, which has no determinate
+  content.

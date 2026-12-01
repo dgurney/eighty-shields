@@ -9,7 +9,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 namespace civ3 {
 
@@ -88,6 +91,36 @@ private:
 		if (!s.empty()) std::memmove(chars + at, s.data(), s.size());
 		chars[at + s.size()] = 0;
 	}
+};
+
+// A C string read on past a field without a NUL: the field's bytes, then each
+// named member after it in the original's layout, up to the first zero byte.
+class TextRead {
+public:
+	template <size_t N> TextRead& from(const FixedString<N>& field) { return from(field.data(), N); }
+	// A number's bytes as the read reaches them, up to the first zero byte.
+	template <class T> TextRead& from(const T& field) {
+		static_assert(std::is_arithmetic_v<T>);
+		char bytes[sizeof(T)];
+		std::memcpy(bytes, &field, sizeof(T));
+		return from(bytes, sizeof(T));
+	}
+	bool done() const { return done_; }
+	const std::string& str() const { return text_; }
+	std::string take() { return std::move(text_); }
+
+private:
+	TextRead& from(const char* at, size_t n) {
+		if (done_) return *this;
+		const void* nul = std::memchr(at, 0, n);
+		const size_t len = nul ? static_cast<size_t>(static_cast<const char*>(nul) - at) : n;
+		text_.append(at, len);
+		if (nul) done_ = true;
+		return *this;
+	}
+
+	std::string text_;
+	bool done_ = false;
 };
 
 // C strings in buffers of a size the callee is not told, as the original

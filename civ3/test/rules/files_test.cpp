@@ -557,6 +557,28 @@ h.load_save("saves/rome_multiplayer.SAV");
 	        .add("race", first->race)
 	        .add("score", first->score)
 	        .add("next", first->next != nullptr));
+	// Two 0x100-byte names without NULs sorted by name: each reads on into
+	// `race` by name (and stops at `won` when no field has a zero byte).
+	h.require(write_file(path, std::string(256, 'A') + " 2 1200 3 1 1\r\n" +
+	                               std::string(256, 'A') + " 1 1200 3 1 1\r\n"),
+	          "The high scores can be written");
+	hall.get()->read_scores();
+	hall->scores.sort(1, 0);
+	HighScore* const sorted_first = hall->scores.first;
+	HighScore* const sorted_second = sorted_first->next;
+	HighScore all_nonzero{};
+	std::memset(all_nonzero.name.data(), 'A', all_nonzero.name.capacity);
+	all_nonzero.race = 0x41414141;
+	all_nonzero.score = 0x42424242;
+	all_nonzero.difficulty = 0x43434343;
+	all_nonzero.victory = 0x44444444;
+	all_nonzero.won = 0x45454545;
+	all_nonzero.next = sorted_first;
+	h.check("high_score_order_name", "0x00541360", "unterminated_name", Record()
+	        .add("first_race", sorted_first->race)
+	        .add("second_race", sorted_second->race)
+	        .add("first_text_len", static_cast<int32_t>(sorted_first->name_text().size()))
+	        .add("all_nonzero_len", static_cast<int32_t>(all_nonzero.name_text().size())));
 }
 
 CIV3_RULE_TEST("files", "high_scores_read", "0x00540820", test_high_scores);
@@ -657,6 +679,40 @@ h.load_save("saves/rome_multiplayer.SAV");
 	record->reload();
 	h.check("campaign_record_reload", "0x004a9560", "from_its_file", Record()
 	        .add("entries", campaign_entries(record)));
+	// An entry whose text fields hold no NULs: each read runs across the named
+	// members after it and stops at the entry's end.
+	CampaignEntry* const e = record->entry(0);
+	std::memset(e->name.data(), 'N', e->name.capacity);
+	std::memset(e->civilization_name.data(), 'C', e->civilization_name.capacity);
+	std::memset(e->difficulty_name.data(), 'D', e->difficulty_name.capacity);
+	e->campaign = 0x004241; // "AB\0" in little-endian
+	const int32_t name_into_campaign = static_cast<int32_t>(e->name_text().size());
+	e->campaign = 0x31313131;
+	e->score = 0x32323232;
+	e->unknown_12c = 0x33333333;
+	e->civilization = 0x34343434;
+	e->difficulty = 0x35353535;
+	e->victory = 0x36363636;
+	e->race = 0x37373737;
+	const int32_t name_to_end = static_cast<int32_t>(e->name_text().size());
+	const int32_t civ_to_end = static_cast<int32_t>(e->civilization_name_text().size());
+	const int32_t diff_to_end = static_cast<int32_t>(e->difficulty_name_text().size());
+	// Round-trip through the record file and run CampaignRecord::add against it.
+	const std::string saved_name(record->entry(1)->name.view());
+	{
+		ZeroFilled<MappedFile> mapped;
+		const uint32_t bytes = static_cast<uint32_t>(static_cast<DataIO*>(record)->record_size());
+		uint8_t* const view = mapped->create(file.c_str(), bytes, 1u);
+		static_cast<DataIO*>(record)->write(view);
+		mapped->close();
+	}
+	const bool added = record->add(1, saved_name.c_str(), 1, 500, 1, 0, 1);
+	h.check("campaign_record_add", "0x004a97a0", "unterminated_entry", Record()
+	        .add("name_into_campaign", name_into_campaign)
+	        .add("name_to_end", name_to_end)
+	        .add("civ_to_end", civ_to_end)
+	        .add("diff_to_end", diff_to_end)
+	        .add("added", added));
 	for (const char* copy : copies) remove_file(copy);
 }
 

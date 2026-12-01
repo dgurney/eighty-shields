@@ -143,6 +143,34 @@ void overlaps() {
 	expect(same(wide, w), "cstr::copy onto a later part of its source");
 }
 
+void reads() {
+	civ3::FixedString<4> head{};
+	civ3::FixedString<4> tail{};
+	int32_t number = 0x00434241; // "ABC\0" in little-endian
+
+	head.assign("hi");
+	tail.assign("end");
+	civ3::TextRead terminated;
+	terminated.from(head).from(number).from(tail);
+	expect(terminated.done() && terminated.str() == "hi", "TextRead stops at NUL inside the first field");
+
+	head.assign_n("wxyz", 4);
+	civ3::TextRead into_number;
+	into_number.from(head).from(number).from(tail);
+	expect(into_number.done() && into_number.str() == "wxyzABC", "TextRead continues into a following number until its zero byte");
+
+	int32_t full_number = 0x34333231; // "1234"
+	tail.assign("pq");
+	civ3::TextRead into_tail;
+	into_tail.from(head).from(full_number).from(tail);
+	expect(into_tail.done() && into_tail.str() == "wxyz1234pq", "TextRead continues past a nonzero number into the next text");
+
+	tail.assign_n("PQRS", 4);
+	civ3::TextRead unbounded;
+	unbounded.from(head).from(full_number).from(tail);
+	expect(!unbounded.done() && unbounded.take() == "wxyz1234PQRS", "TextRead stops at the last named field without a NUL");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -153,6 +181,7 @@ int main(int argc, char** argv) {
 	}
 	copies();
 	overlaps();
+	reads();
 	if (!failures) std::printf("text: all passed\n");
 	return failures ? 1 : 0;
 }

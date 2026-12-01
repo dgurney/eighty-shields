@@ -84,6 +84,10 @@ struct HighScore {
 	int32_t won;                       // 0x114, 1 for a win of the player's
 	struct HighScore* next;      // 0x118, the next HighScore, or 0
 	CIV3_FIELDS(vtable, name, race, score, difficulty, victory, won, next)
+
+	// The name read as a C string across the five numbers that follow it, up to
+	// the first zero byte (stopping at `won` rather than reading into `next`).
+	std::string name_text() const;
 };
 
 // The Hall of Fame's lists of high scores (0x00b2c678 + 0x252c): all of

@@ -32,6 +32,9 @@
 #include "civ3/game/state.h"
 #include "civ3/text.h"
 
+#include <string>
+#include <string_view>
+
 namespace {
 namespace source_literals {
 
@@ -74,13 +77,13 @@ constexpr uint32_t next_width = 0x56, next_height = 0x18;
 // The keys that close it: Escape (with the sound of a cancel) and Return.
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
-void to_temp(const char* src) { civ3::temp_str().assign(civ3::cstr::view(src)); }
+void to_temp(std::string_view src) { civ3::temp_str().assign(src); }
 int32_t temp_length() {
 	return static_cast<int32_t>(civ3::temp_str().size());
 }
 
 // The text of src is drawn by way of temp_str.
-void draw_text(Surface* surface, DrawingFont* font, const char* src, int32_t x, int32_t y) {
+void draw_text(Surface* surface, DrawingFont* font, std::string_view src, int32_t x, int32_t y) {
 	to_temp(src);
 	surface->Surface::draw_text_at(font, static_cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp_length());
 }
@@ -254,7 +257,7 @@ void civ3::CampaignScreen::draw_table() {
 		rule_style();
 		table_text_style(surface, 0x80000000u);
 		if (hall_of_fame::score(int32_t{e->score}, int32_t{e->difficulty}) > 0) {
-			::draw_text(surface, rows, e->name.ptr(), left, y);
+			::draw_text(surface, rows, e->name_text(), left, y);
 			crt::write_decimal(static_cast<char*>(digits), hall_of_fame::score(int32_t{e->score}, int32_t{e->difficulty}));
 			civ3::temp_str()[0] = 0;
 			::draw_text(surface, rows, static_cast<const char*>(digits), left + score_column, y);
@@ -262,20 +265,21 @@ void civ3::CampaignScreen::draw_table() {
 				biq::Civilization* civ = &civ3::the_scenario().civilizations[e->civilization];
 				e->civilization_name.assign(civ3::cstr::view((civ->get_noun())));
 			}
-			::draw_text(surface, rows, e->civilization_name.ptr(), left + civilization_column, y);
+			::draw_text(surface, rows, e->civilization_name_text(), left + civilization_column, y);
 			if (!e->difficulty_name[0]) {
 				biq::Difficulty* level = &civ3::the_scenario().difficulties[e->difficulty];
 				e->difficulty_name.assign(level->name.view());
 			}
-			::draw_text(surface, rows, e->difficulty_name.ptr(), left + difficulty_column, y);
+			::draw_text(surface, rows, e->difficulty_name_text(), left + difficulty_column, y);
 		} else {
-			if (!next_shown && self->find_next(static_cast<const char*>(e->name.ptr()))) {
+			const std::string entry_name = e->name_text();
+			if (!next_shown && self->find_next(entry_name.c_str())) {
 				Window* next = &self->next_button;
 				next->Window::move(static_cast<uint32_t>(left + difficulty_column), static_cast<uint32_t>(y - 0xb));
 				next->open(0);
 				next_shown = true;
 			}
-			::draw_text(surface, rows, e->name.ptr(), left, y);
+			::draw_text(surface, rows, entry_name, left, y);
 			table_text_style(surface, 0x80004210u);
 			::draw_text(surface, rows, label(unplayed_label), left + score_column, y);
 		}

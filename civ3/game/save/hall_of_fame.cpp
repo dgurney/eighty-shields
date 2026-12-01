@@ -244,7 +244,7 @@ bool civ3::CampaignRecord::create() {
 		const std::string& name = found.name;
 		bool known = false;
 		for (int32_t i = 0; i < record->count && !known; ++i)
-			known = std::strcmp(record->entry(i)->name.view().data(), name.c_str()) == 0;
+			known = record->entry(i)->name_text() == name;
 		if (known) continue;
 		CampaignEntry e_storage;
 		CampaignEntry* e = &e_storage;
@@ -255,9 +255,10 @@ bool civ3::CampaignRecord::create() {
 		const size_t dot = name.rfind('.');
 		put(e->name.ptr(), dot != std::string::npos && dot > base ? name.substr(base, dot - base) : name);
 		bool campaign = false;
+		const std::string entry_name = e->name_text();
 		for (uint32_t i = first_campaign; i < first_campaign + campaigns; ++i) {
 			const std::string l = text(label(i));
-			campaign = campaign || std::strncmp(l.c_str(), e->name.view().data(), l.size()) == 0;
+			campaign = campaign || std::string_view(entry_name).starts_with(l);
 		}
 		if (campaign) {
 			e->score = CampaignEntry::no_score;
@@ -317,7 +318,8 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 		read_or_create(record, mapped.get());
 	}
 	int32_t i = 0;
-	while (i < record->count && std::strcmp(record->entry(i)->name.view().data(), won->name.view().data()) != 0) ++i;
+	const std::string won_name = won->name_text();
+	while (i < record->count && record->entry(i)->name_text() != won_name) ++i;
 	CampaignEntry* e = record->entry(i);
 	// The campaign's entry takes the win where its own weighs no more.
 	const auto old_weight = [&] {
@@ -331,12 +333,12 @@ bool civ3::CampaignRecord::add(int32_t campaign, const char* name, int32_t civil
 	e->difficulty = difficulty;
 	// Names that the scenario left empty are asked for again: the
 	// difficulty's by the entry's own, which is the first.
-	if (won->difficulty_name.view().empty())
-		put(won->difficulty_name.ptr(), text(difficulty_name(won->difficulty)));
-	put(e->difficulty_name.ptr(), text(won->difficulty_name.ptr()));
-	if (won->civilization_name.view().empty())
-		put(won->civilization_name.ptr(), text(civilization_noun(won->civilization)));
-	put(e->civilization_name.ptr(), text(won->civilization_name.ptr()));
+	if (won->difficulty_name.empty())
+		won->difficulty_name.assign(text(difficulty_name(won->difficulty)));
+	e->difficulty_name.assign(won->difficulty_name_text());
+	if (won->civilization_name.empty())
+		won->civilization_name.assign(text(civilization_noun(won->civilization)));
+	e->civilization_name.assign(won->civilization_name_text());
 	::write(record);
 	return true;
 }

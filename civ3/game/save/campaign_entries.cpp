@@ -192,6 +192,34 @@ CampaignEntry* civ3::CampaignEntry::assign(CampaignEntry* from) {
 	return to;
 }
 
+std::string civ3::CampaignEntry::name_text() const {
+	return civ3::TextRead()
+	    .from(name)
+	    .from(campaign)
+	    .from(score)
+	    .from(unknown_12c)
+	    .from(civilization)
+	    .from(difficulty)
+	    .from(victory)
+	    .from(race)
+	    .from(civilization_name)
+	    .from(difficulty_name)
+	    .take();
+}
+
+std::string civ3::CampaignEntry::civilization_name_text() const {
+	return civ3::TextRead()
+	    .from(civilization_name)
+	    .from(difficulty_name)
+	    .take();
+}
+
+std::string civ3::CampaignEntry::difficulty_name_text() const {
+	return civ3::TextRead()
+	    .from(difficulty_name)
+	    .take();
+}
+
 void civ3::CampaignEntries::destroy(CampaignEntry* first, CampaignEntry* last) {
 	::destroy(first, last);
 }
