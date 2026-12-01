@@ -233,17 +233,17 @@ impl<'a> Reader<'a> {
 	}
 
 	fn kmap(&mut self, path: &GuestPath, relative: bool) -> Option<Kmap> {
-		let size = self.u32()? as usize;
+		let size = self.u32()?;
 		let flags = self.u32()?;
 		let pb = self.u32()?;
 		let pa = self.u32()?;
 		let name = self.cstr()?.to_vec();
-		let mut used = 12 + name.len() + 1;
+		let mut used = 12_u32.wrapping_add((name.len() + 1) as u32);
 		let count = self.u32()?;
 		let extended = flags & 6 != 0;
 		let item_size = if extended {
-			used += 4;
-			self.u32()? as usize
+			used = used.wrapping_add(4);
+			self.u32()?
 		} else {
 			8
 		};
@@ -263,9 +263,11 @@ impl<'a> Reader<'a> {
 			// Extended records have their own stride. The original starts
 			// the following name from the stride even when it overlaps fields.
 			*self = start;
-			self.take(item_size)?;
+			self.take(item_size as usize)?;
 			let sample = self.cstr()?;
-			used += item_size + sample.len() + 1;
+			used = used
+				.wrapping_add(item_size)
+				.wrapping_add((sample.len() + 1) as u32);
 			let guest = if relative {
 				relative_name(path, sample)
 			} else {
@@ -278,7 +280,9 @@ impl<'a> Reader<'a> {
 				guest,
 			});
 		}
-		let trailer = if size.saturating_sub(used) > 3 {
+		// FUN_10004200 uses a DWORD difference. A name that extends past
+		// the declared size still leaves the trailer to be read.
+		let trailer = if size.wrapping_sub(used) > 3 {
 			self.u32()?
 		} else {
 			0
@@ -348,8 +352,15 @@ fn parse(data: &[u8], path: &GuestPath, relative: bool) -> Result<AmbFile, u32> 
 	let division = u32::from(u16::from_be_bytes([header[8], header[9]]));
 	let mut tracks = Vec::new();
 	for _ in 0..count {
-		reader.word().ok_or(bad_wave)?;
-		let size = u32::from_be_bytes(reader.word().ok_or(bad_wave)?) as usize;
+		let Some(chunk) = reader.take(8) else {
+			// FUN_1001e110 uses an unset length on a short read. Keep
+			// the tracks already loaded and fail if there weren't any.
+			if tracks.is_empty() {
+				return Err(bad_wave);
+			}
+			break;
+		};
+		let size = u32::from_be_bytes(chunk[4..].try_into().unwrap()) as usize;
 		// The final track may be shorter than its advertised size. The
 		// sequencer bounds each event against the bytes actually present.
 		let track = reader.take(size.min(reader.0.len())).unwrap();
@@ -382,6 +393,34 @@ mod tests {
 		assert_eq!(file.programs[0].number, 7);
 		assert_eq!(file.programs[0].flags, 0x10);
 		assert_eq!(file.programs[0].pitch_min, 100);
+	}
+
+	#[test]
+	fn reads_kmap_trailer_after_a_name_extends_past_declared_size() {
+		// FUN_10004200 starts this item at 14 of the declared 17 bytes.
+		// The longer sample name leaves its DWORD subtraction wrapped.
+		let mut bytes = b"kmap".to_vec();
+		for word in [17_u32, 0, 0, 0] {
+			bytes.extend(word.to_le_bytes());
+		}
+		bytes.extend(b"k\0");
+		for word in [1_u32, 60, 60] {
+			bytes.extend(word.to_le_bytes());
+		}
+		bytes.extend(b"step.wav\0");
+		bytes.extend(200_u32.to_le_bytes());
+		bytes.extend(b"MThd\0\0\0\x06\0\0\0\0\0\x78");
+		let file = parse(&bytes, b"unit.amb", false).unwrap();
+		assert_eq!(file.instruments[0].0.trailer, 200);
+		assert_eq!(&file.instruments[0].1[0], b"step.wav");
+	}
+
+	#[test]
+	fn keeps_readable_tracks_when_a_later_track_header_is_short() {
+		let bytes = b"MThd\0\0\0\x06\0\x01\0\x02\0\x78MTrk\0\0\0\x04\0\xff\x2f\0MTrk\0";
+		let file = parse(bytes, b"", false).unwrap();
+		assert_eq!(file.tracks.len(), 1);
+		assert_eq!(&*file.tracks[0], b"\0\xff\x2f\0");
 	}
 
 	#[test]

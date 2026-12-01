@@ -284,7 +284,7 @@ impl Decoder {
 				self.next_sample += self.channels;
 				return Some([samples[0], samples.get(1).copied().unwrap_or(samples[0])]);
 			}
-			let buffer = match next_packet(&mut *self.format, &mut *self.codec, self.track) {
+			let buffer = match next_packet(&mut *self.format, &mut *self.codec, self.track, true) {
 				Ok(Some(buffer)) => buffer,
 				Ok(None) => return None,
 				Err(error) => {
@@ -314,6 +314,7 @@ fn next_packet<'a>(
 	format: &mut dyn FormatReader,
 	codec: &'a mut dyn Codec,
 	track: u32,
+	skip_bad_packets: bool,
 ) -> Result<Option<symphonia::core::audio::AudioBufferRef<'a>>, Error> {
 	loop {
 		let packet = match format.next_packet() {
@@ -324,7 +325,13 @@ fn next_packet<'a>(
 			Err(error) => return Err(error),
 		};
 		if packet.track_id() == track {
-			return codec.decode(&packet).map(Some);
+			match codec.decode(&packet) {
+				Ok(_) => return Ok(Some(codec.last_decoded())),
+				// A damaged MP3 frame leaves later packets available.
+				// Ending here would restart the track or hand it over early.
+				Err(Error::DecodeError(_) | Error::IoError(_)) if skip_bad_packets => continue,
+				Err(error) => return Err(error),
+			}
 		}
 	}
 }
@@ -333,7 +340,9 @@ fn decode_wav(file: Arc<[u8]>) -> Result<(Vec<i16>, u32, usize), Error> {
 	let mut reader = Decoder::open(file, false)?;
 	let channels = reader.channels.min(2);
 	let mut samples = Vec::new();
-	while let Some(buffer) = next_packet(&mut *reader.format, &mut *reader.codec, reader.track)? {
+	while let Some(buffer) =
+		next_packet(&mut *reader.format, &mut *reader.codec, reader.track, false)?
+	{
 		let spec = *buffer.spec();
 		let mut block = SampleBuffer::<i16>::new(buffer.capacity() as u64, spec);
 		block.copy_interleaved_ref(buffer);
@@ -347,6 +356,20 @@ fn decode_wav(file: Arc<[u8]>) -> Result<(Vec<i16>, u32, usize), Error> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn mp3_playback_continues_after_a_bad_frame() {
+		// Three synthetic MPEG-1 Layer III frames at 128 kbps and 44.1 kHz.
+		// The middle frame sets window_switching with the invalid block type 0.
+		let mut silent = [0; 417];
+		silent[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0]);
+		let mut damaged = silent;
+		damaged[10] = 4;
+		let bytes: Arc<[u8]> = [silent, damaged, silent].concat().into();
+		let mut decoder = Decoder::open(bytes, true).unwrap();
+		let frames: Vec<_> = std::iter::from_fn(|| decoder.frame()).collect();
+		assert_eq!(frames, vec![[0.0, 0.0]; 2 * 1152]);
+	}
 
 	#[test]
 	fn float_wave_uses_the_decoder_and_preserves_rate() {
