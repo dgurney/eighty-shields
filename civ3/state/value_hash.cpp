@@ -16,22 +16,15 @@
 #include "platform/host/autotest.h"
 #include "civ3/inspect.h"
 #include "platform/hash.h"
-#include "civ3/word.h"
 
 #include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <initializer_list>
 #include <map>
-#include <set>
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 #include "original_offsets.h"
 #include "civ3/game/state.h"
@@ -85,6 +78,7 @@ void visit(Hasher& h, const Fighter& v);
 void visit(Hasher& h, const Date& v);
 void visit(Hasher& h, const Game& v);
 void visit(Hasher& h, const UnitEscorters& v);
+void visit(Hasher& h, const DwordList& v);
 void visit(Hasher& h, const Animation& v);
 void visit(Hasher& h, const Unit& v);
 void visit(Hasher& h, const IdSlot& v);
@@ -113,6 +107,24 @@ template <class V> concept walked = requires { static_cast<void (*)(Hasher&, con
 // The class whose fields a class has: itself, or the base it takes them
 // from where it adds none.
 template <class V> using fields_class = std::remove_pointer_t<decltype(std::declval<const V&>().civ3_fields_class())>;
+
+// The name from CIV3_FIELDS is a template argument so an omitted subtree
+// is never instantiated, and an unclassified data pointer fails to compile.
+template <size_t N> struct FieldName {
+	char text[N];
+	consteval FieldName(const char (&name)[N]) { std::copy_n(name, N, text); }
+	constexpr std::string_view view() const { return {text, N - 1}; }
+};
+
+template <FieldName... names> constexpr bool named([[maybe_unused]] std::string_view field) {
+	return ((field == names.view()) || ...);
+}
+template <FieldName... names> struct References {};
+template <FieldName... names> struct Presence {};
+
+template <class T> bool readable_array(const T* p, int64_t count) {
+	return p && count >= 0 && static_cast<uint64_t>(count) <= inspect::available(inspect::address(p)) / sizeof(T);
+}
 
 class Hasher {
 public:
@@ -146,43 +158,61 @@ public:
 		f();
 	}
 
-	// An exclusion must still name a field. A rename otherwise changes the
-	// hash without changing the game state.
-	template <class V> void fields(const V& v, std::initializer_list<std::string_view> skip = {}) {
-		size_t skipped = 0;
-		v.for_each_field([&](const char* name, const auto& p) {
-			if (std::find(skip.begin(), skip.end(), name) == skip.end()) (*this)(name, p);
-			else ++skipped;
+	// Skipped members are excluded or emitted explicitly by the visitor in
+	// their historical stream position. All other fields dispatch in place.
+	template <FieldName... skipped, class V, FieldName... refs, FieldName... flags>
+	void fields(const V& v, References<refs...> = {}, Presence<flags...> = {}) {
+		static_assert([] {
+			size_t found = 0;
+			V::template for_each_layout_field<V>([&](auto, std::string_view name, auto) {
+				if (named<skipped..., refs..., flags...>(name)) ++found;
+			});
+			return found == sizeof...(skipped) + sizeof...(refs) + sizeof...(flags);
+		}(), "missing or duplicate value-hash field");
+		v.for_each_field([&]<FieldName name>(const auto& value) {
+			if constexpr (named<refs..., flags...>(name.view()))
+				static_assert(std::is_pointer_v<std::remove_cvref_t<decltype(value)>>, "classify pointer arrays element by element");
+			if constexpr (named<refs...>(name.view())) pointer(name.text, value);
+			else if constexpr (named<flags...>(name.view())) presence(name.text, value);
+			else if constexpr (!named<skipped...>(name.view())) (*this)(name.text, value);
 		});
-		if (skipped != skip.size()) platform::fatal("value hash: an excluded field is missing");
 	}
 
-	// An array or a vector that an object points to.
+	// Only owners call these readers. An extent bounds a read; it cannot
+	// establish that the address still belongs to the original object.
 	template <class T> void array(const char* name, T* p, int64_t count) {
 		const Path path(*this, name);
-		const size_t bytes = count > 0 ? static_cast<size_t>(count) * sizeof(T) : 0;
-		inspect::Address a = inspect::address(p);
-		if (!bytes || !inspect::readable(a, bytes)) {
-			pointer(a);
-			return;
-		}
+		if (count == 0) return marker(p, "empty buffer", "empty buffer (null)");
+		if (!readable_array(p, count))
+			return marker(p, "unreadable buffer", "unreadable buffer (null)");
 		for (int64_t i = 0; i < count; ++i) at(i, p[i]);
 	}
 	template <class T> void vector(const char* name, T* first, T* last) {
-		inspect::Address a = inspect::address(first), b = inspect::address(last);
-		array(name, first, a && !std::less<inspect::Address>{}(b, a) ? (b - a) / static_cast<int64_t>(sizeof(T)) : 0);
+		// resize/insert keep first and last in one allocation, with last
+		// allowed to be one past it. Two null endpoints are an empty vector.
+		if (!first && !last) return array(name, first, 0);
+		const auto a = reinterpret_cast<uintptr_t>(first), b = reinterpret_cast<uintptr_t>(last);
+		if (!first || b < a || (b - a) % sizeof(T)) return array(name, first, -1);
+		array(name, first, (b - a) / sizeof(T));
 	}
 
-	void string(const char* name, char* f) { string_at(name, inspect::address(f)); }
-	void string_at(const char* name, inspect::Address a) {
+	void string(const char* name, const char* text) {
 		const Path path(*this, name);
-		if (!a || !inspect::readable(a, 1)) {
-			pointer(a);
-			return;
-		}
+		if (!text) return marker(nullptr, "", "null string");
+		const auto a = inspect::address(text);
+		if (!inspect::readable(a, 1)) return marker(text, "unreadable string", "");
 		const std::string_view s = inspect::string(a);
 		mix(s.data(), s.size());
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
+	}
+	template <class T> void item(int64_t index, const T* p) {
+		if (inspect::readable(inspect::address(p), sizeof(T))) return at(index, *p);
+		const Path path(*this, index);
+		marker(p, "unreadable item", "null item");
+	}
+	// Some list and table failures historically contributed no hash bytes.
+	void note(const char* text) {
+		if (dump_) std::fprintf(dump_, "%s = %s\n", path_.c_str(), text);
 	}
 	// Hash a host uint32_t (e.g. CRT rand state) in little-endian order.
 	void host_dword(const char* name, uint32_t v) {
@@ -207,17 +237,27 @@ public:
 		const Path path(*this, name);
 		pointer(inspect::address(f));
 	}
-	// A pointer the game may leave behind after its object is freed: only
-	// whether it is set. What a freed address holds next is the heap's
-	// business, so resolving it would make the hash follow the heap's layout.
-	template <class T> void left_behind(const char* name, const T* f) {
+	void presence(const char* name, const void* p) {
 		const Path path(*this, name);
-		if (!f) return leaf('p', 0, "null");
-		++elsewhere_;
-		leaf('p', 3, "elsewhere");
+		marker(p, "present", "absent");
+	}
+
+	// set_unit_path compares only the complete Unit* passed by the caller.
+	// An unrelated object or an interior pointer can never match that key.
+	void path_unit(const Unit* key) {
+		const Path path(*this, "key_unit");
+		const auto a = inspect::address(key);
+		const auto it = objects_.find(a);
+		if (it != objects_.end() && std::string_view(it->second.kind) == "unit") pointer(a);
+		else marker(key, "no live unit", "null");
 	}
 
 private:
+	void marker(const void* p, const char* set, const char* empty) {
+		if (p) ++elsewhere_;
+		leaf('p', p ? 3 : 0, p ? set : empty);
+	}
+
 	struct Object {
 		inspect::Address end;
 		const char* kind;
@@ -267,7 +307,8 @@ private:
 		}
 		leaf('i', sizeof(T), text);
 	}
-	template <class T> void any(T* const& p) { pointer(inspect::address(p)); }
+	// Data pointers, including array elements, require a field-specific operation.
+	template <class T> requires (!std::is_function_v<T>) void any(T* const&) = delete;
 	template <class T, size_t N> void any(const T (&a)[N]) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[i]);
 	}
@@ -279,10 +320,6 @@ private:
 	// Hash vtable and function pointers by their original image address.
 	void any(const Vtable& v) { image_word(v ? v.table()->identity : 0); }
 	template <class R, class... A> void any(R (*f)(A...)) { image_word(f ? function_identity(f) : 0); }
-	void any(const Word& w) {
-		const auto word = w.bits();
-		image_word(image_symbol(reinterpret_cast<inspect::Address>(word)).value_or(static_cast<uint32_t>(word)));
-	}
 	void image_word(uint32_t value) {
 		mix(&value, sizeof(value));
 		char text[24]{};
@@ -325,8 +362,7 @@ private:
 			leaf('p', 2, text);
 			return;
 		}
-		++elsewhere_;
-		leaf('p', 3, "elsewhere");
+		marker(a, "unresolved reference", "null");
 	}
 
 	void mix(const void* p, size_t n) { h_ = platform::fnv1a64(p, n, h_); }
@@ -363,41 +399,48 @@ private:
 
 // An MSVC 6 std::vector's allocator is an empty class's byte, copied from
 // the stack where the vector is made: not the game's.
-void visit(Hasher& h, const biq::IntVector& v) { h.vector("items", v.first, v.last); }
-// The records' bit sets and formats, which the readers read from the file.
+void visit(Hasher& h, const biq::IntVector& v) {
+	// first..last owns the elements; end is reserved capacity.
+	h.fields<"allocator", "first", "last", "end">(v);
+	h.vector("items", v.first, v.last);
+}
+// BIQ section resizers replace the owned record arrays. Each record's
+// reader/reset likewise replaces its variable-length fields together with
+// their counts (relations, names, buildings, starting units/techs, setup,
+// rules and terrain resource bits). IntVector owns its reserved storage.
 void visit(Hasher& h, const biq::Building& v) { h.fields(v); }
 void visit(Hasher& h, const biq::Government& v) {
-	h.fields(v, {"relations"});
+	h.fields<"relations">(v);
 	h.array("relations", v.relations, v.relation_count);
 }
 void visit(Hasher& h, const biq::Civilization& v) {
-	h.fields(v, {"city_names", "military_leaders", "scientific_leaders"});
+	h.fields<"city_names", "military_leaders", "scientific_leaders">(v);
 	h.array("city_names", v.city_names, v.city_name_count);
 	h.array("military_leaders", v.military_leaders, v.military_leader_count);
 	h.array("scientific_leaders", v.scientific_leaders, v.scientific_leader_count);
 }
 void visit(Hasher& h, const biq::City& v) {
-	h.fields(v, {"buildings"});
+	h.fields<"buildings">(v);
 	h.array("buildings", v.buildings, v.building_count);
 }
 void visit(Hasher& h, const biq::Leader& v) {
-	h.fields(v, {"start_units", "start_techs"});
+	h.fields<"start_units", "start_techs">(v);
 	h.array("start_units", v.start_units, v.start_unit_count);
 	h.array("start_techs", v.start_techs, v.start_tech_count);
 }
 void visit(Hasher& h, const biq::GameSetup& v) {
-	h.fields(v, {"playable_civs", "civ_alliances"});
+	h.fields<"playable_civs", "civ_alliances">(v);
 	h.array("playable_civs", v.playable_civs, v.playable_civ_count);
 	h.array("civ_alliances", v.civ_alliances, v.playable_civ_count);
 }
 void visit(Hasher& h, const biq::Rules& v) {
-	h.fields(v, {"spaceship_parts", "culture_level_names"});
+	h.fields<"spaceship_parts", "culture_level_names">(v);
 	h.array("spaceship_parts", v.spaceship_parts, v.spaceship_part_count);
 	h.array("culture_level_names", v.culture_level_names, v.culture_level_count);
 }
 void visit(Hasher& h, const biq::Tech& v) { h.fields(v); }
 void visit(Hasher& h, const biq::Terrain& v) {
-	h.fields(v, {"resource_bits"});
+	h.fields<"resource_bits">(v);
 	h.array("resource_bits", v.resource_bits, (static_cast<int64_t>(v.resource_count) + 7) / 8);
 }
 void visit(Hasher& h, const biq::UnitType& v) {
@@ -405,9 +448,11 @@ void visit(Hasher& h, const biq::UnitType& v) {
 }
 
 void visit(Hasher& h, const Scenario& s) {
-	h.fields(s, {"buildings", "citizens", "cities", "colonies", "cultures", "difficulties", "eras", "espionage",
+	// renew_flavors owns the FLAV object; the palette belongs to interface
+	// art. Neither allocation is itself a registered game object.
+	h.fields<"buildings", "citizens", "cities", "colonies", "cultures", "difficulties", "eras", "espionage",
 	             "experience", "civilizations", "resources", "governments", "leaders", "unit_types",
-	             "start_locations", "techs", "worker_jobs", "terrains", "units", "world_sizes"});
+	             "start_locations", "techs", "worker_jobs", "terrains", "units", "world_sizes">(s, References<>{}, Presence<"flavors", "explosion_palette">{});
 	h.array("buildings", s.buildings, s.building_count);
 	h.array("citizens", s.citizens, s.citizen_count);
 	h.array("cities", s.cities, s.city_count);
@@ -431,7 +476,18 @@ void visit(Hasher& h, const Scenario& s) {
 }
 
 // Skip unset fields left uninitialized by constructors (e.g. DataIO::last_error).
-void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}); }
+void visit(Hasher& h, const DataIO& v) {
+	// climate copies a frame-local Date's block into GAME. Only the date's
+	// own block can still name fields at the checkpoint.
+	const auto& date = the_game().date;
+	if (&v == &date && v.block_begin != inspect::address(&date.text)) {
+		h.fields<"last_error">(v, References<>{}, Presence<"block_begin", "block_end">{});
+		return;
+	}
+	// set_block selects fields of the record or its enclosing owner. The
+	// copied improvement bitmap can refer to its sibling in the same city.
+	h.fields<"last_error">(v, References<"block_begin", "block_end">{});
+}
 
 void visit(Hasher& h, const Random& v) { h.fields(v); }
 
@@ -439,19 +495,17 @@ void visit(Hasher& h, const Random& v) { h.fields(v); }
 // its attacker and defender in the record, and nothing clears them when those
 // units die or another game is loaded: they then point at freed units.
 void visit(Hasher& h, const Fighter& v) {
-	h.left_behind("attacker", v.attacker);
-	h.left_behind("defender", v.defender);
-	h.fields(v, {"attacker", "defender"});
+	h.fields(v, References<>{}, Presence<"attacker", "defender">{});
 }
 
 // Date::text and unknown_6c carry uninitialized stack/heap bytes.
-void visit(Hasher& h, const Date& v) { h.fields(v, {"text", "unknown_6c"}); }
+void visit(Hasher& h, const Date& v) { h.fields<"text", "unknown_6c">(v); }
 
-// The game object's arrays, by the scenario's counts as the GAME record has
-// them.
+// GAME owns these allocations. Its record reader and the continent,
+// wonder and kind array resizers free and replace the corresponding fields.
 void visit(Hasher& h, const Game& g) {
-	h.fields(g, {"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "building_kinds",
-	          "building_kinds_often", "unit_type_kinds", "unit_type_kinds_often", "tech_kinds"});
+	h.fields<"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "building_kinds",
+	          "building_kinds_often", "unit_type_kinds", "unit_type_kinds_often", "tech_kinds">(g);
 	h.array("per_continent", g.per_continent, g.continent_count);
 	h.array("per_tech_1", g.per_tech_1, h.tech_count);
 	h.array("wonder_cities", g.wonder_cities, h.building_count);
@@ -465,95 +519,136 @@ void visit(Hasher& h, const Game& g) {
 
 // The map and its tiles. A tile's `effect` is an animation's address.
 void visit(Hasher& h, const Tile& t) {
-	h.fields(t, {"effect", "unknown_06", "unknown_21"});
-	h.pointer("effect", t.effect);
+	h.fields<"effect", "unknown_06", "unknown_21">(t);
+	// The sizing copy in WorldRecord::record_size releases the last tile's
+	// effect while the map can still hold its address.
+	h.presence("effect", t.effect);
 }
 void visit(Hasher& h, const MapJob& j) { h.fields(j); }
 void visit(Hasher& h, const Map& m) {
-	h.fields(m, {"tiles", "renderer"});
+	// free_tiles deletes the tiles and clears their table. The other map
+	// arrays are separate allocations; the renderer contributes its class.
+	h.fields<"tiles", "renderer">(m, References<>{},
+	    Presence<"landmass_regions", "tile_regions", "resource_counts", "continents">{});
 	h("renderer", m.renderer.surface_vtable());
 
 	h.group("tiles", [&] {
+		if (!m.tile_count) return h.note("empty table");
+		if (!readable_array(m.tiles, m.tile_count)) return h.note("unreadable tile table");
 		for (uint32_t i = 0; i < m.tile_count; ++i) {
-			const Tile* t = m.tiles[i];
-			if (t && inspect::readable(inspect::address(t), sizeof(Tile))) h.at(i, *t);
-			else h.at(i, t);
+			h.item(i, m.tiles[i]);
 		}
 	});
 }
 
-// The lists by id: a slot's `item` is its object's list-item base, which
+// IdList::clear, Unit::despawn and the city reader remove or replace a
+// slot when they hand its item to deferred deletion. Occupied slots retain
+// their objects through the checkpoint, including a city's citizens.
+// A slot's `item` is its object's list-item base, which
 // resolves to the object, hashed apart.
 void visit(Hasher& h, const IdSlot& s) {
-	h("next_free", s.next_free);
-	h.pointer("item", s.item);
+	h.fields(s, References<"item">{});
 }
 void visit(Hasher& h, const IdList& l) {
-	h.fields(l, {"slots"});
+	h.fields<"slots">(l);
 	h.array("slots", l.slots, l.capacity);
 }
 
+// The list owns its allocation until ~DwordList. Its playback data is
+// outside the checkpoint; the original stream records allocation presence.
+void visit(Hasher& h, const DwordList& v) { h.fields(v, References<>{}, Presence<"array">{}); }
+
+// release_animation (0x00406200) drops the last user without clearing info;
+// refresh (0x00406120) can free the art while a city's animation survives.
+// object points back to the unit containing the animation (0x00569a06).
 // Skip uninitialized playback fields (0x00402270), FLC players, and sound handles.
 void visit(Hasher& h, const Animation& a) {
-	h.fields(a, {"unknown_54", "player", "player2", "unknown_e0", "pending", "frame_length", "unknown_10c", "last_kind", "next_kind",
-	             "last_direction", "next_direction", "race", "sounds"});
+	h.fields<"unknown_54", "player", "player2", "unknown_e0", "pending", "frame_length", "unknown_10c", "last_kind", "next_kind",
+	             "last_direction", "next_direction", "race", "sounds">(a, References<"object">{}, Presence<"info">{});
 }
 
 void visit(Hasher& h, const UnitEscorters& v) {
-	h.fields(v, {"ids"});
+	h.fields<"ids">(v);
 	const biq::IntVector* ids = &v.ids;
 	h.vector("ids", ids->first, ids->last);
 }
 // The go-to's path is its first path_length directions, of which it takes
 // the last next; where the unit was drawn is not the game's.
 void visit(Hasher& h, const Unit& u) {
-	h.fields(u, {"path", "unknown_1cc", "screen_rect", "unknown_26c"});
+	h.fields<"path", "unknown_1cc", "screen_rect", "unknown_26c">(u);
 	const int32_t n = u.path_length;
 	h.group("path", [&] {
 		for (int32_t i = 0; i < n && i < static_cast<int32_t>(std::size(u.path)); ++i) h.at(i, u.path[i]);
 	});
 }
 
+// CityBuildings::read and resize replace the entries together with count.
 void visit(Hasher& h, const CityBuildings& b) {
-	h.fields(b, {"entries"});
+	h.fields<"entries">(b);
 	h.array("entries", b.entries, b.count);
 }
 void visit(Hasher& h, const CityOrder& o) { h.fields(o); }
+// Occupied slots retain the list-item base until unlink. Use the same
+// membership for registering identities and walking the owned records.
+template <class T, class F> void list_objects(const IdList& list, F&& f) {
+	for (int32_t id = 0; id <= list.last; ++id) {
+		if (const auto* item = static_cast<const T*>(list.object(id))) f(id, *item);
+	}
+}
+
 void visit(Hasher& h, const City& c) {
-	h.fields(c, {"timer_vector", "unknown_29", "old_founding_year",
-	          "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports"});
+	h.fields<"timer_vector", "unknown_29", "old_founding_year",
+	          "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports">(c);
 	const biq::IntVector* timers = &c.timer_vector;
 	h.vector("timers", timers->first, timers->last);
 	const IdList& citizens = c.citizens;
 	h.group("citizen_objects", [&] {
-		for (int32_t id = 0; id <= citizens.last; ++id)
-			if (inspect::Address a = inspect::address(citizens.object(id))) h.at(id, *inspect::object<Citizen*>(a));
+		list_objects<Citizen>(citizens, [&](int32_t id, const Citizen& citizen) { h.at(id, citizen); });
 	});
 }
 
-// A player's lists of three dwords: their nodes, from the head, by their
-// items (the links are the nodes' addresses).
+// These node types are projected by their lists, outside fields(). Require a
+// decision about each link (including arrays of links) if their layouts grow.
+template <class Node, FieldName... links> consteval bool node_links() {
+	size_t found = 0;
+	bool complete = true;
+	Node::template for_each_layout_field<Node>([&](auto type, std::string_view name, auto) {
+		using T = std::remove_all_extents_t<typename decltype(type)::type>;
+		if constexpr (std::is_pointer_v<T> && !std::is_function_v<std::remove_pointer_t<T>>) {
+			if (named<links...>(name)) ++found;
+			else complete = false;
+		}
+	});
+	return complete && found == sizeof...(links);
+}
+
+// TripleList::remove relinks both neighbours before deleting the node.
+// Follow head/next; tail/prev are the same chain in reverse.
 void visit(Hasher& h, const TripleList& l) {
-	h.fields(l, {"head", "tail"});
+	static_assert(node_links<TripleNode, "next", "prev">());
+	h.fields<"head", "tail">(l);
 	h.group("nodes", [&] {
-		inspect::Address a = inspect::address(l.head);
-		for (int32_t i = 0; i < l.count && a && inspect::readable(a, sizeof(TripleNode)); ++i) {
-			const TripleNode* n = inspect::object<TripleNode*>(a);
-			h.at(i, n->item);
-			a = inspect::address(n->next);
+		const TripleNode* node = l.head;
+		if (l.count == 0) return h.note(l.head ? "list head with zero count" : "empty list");
+		for (int32_t i = 0; i < l.count; ++i) {
+			if (!inspect::readable(inspect::address(node), sizeof(*node))) return h.note("unreadable list node");
+			h.at(i, node->item);
+			node = node->next;
 		}
 	});
 }
+// PlayerHash owns its bucket array; only its allocation was in the stream.
 void visit(Hasher& h, const PlayerHash& v) {
-	h.fields(v, {"buckets"});
-	h.pointer("buckets", v.buckets);
+	h.fields<"buckets">(v);
+	h.presence("buckets", v.buckets);
 }
 void visit(Hasher& h, const Culture& v) { h.fields(v); }
 void visit(Hasher& h, const Player& p) {
-	h.fields(p, {"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "small_wonders_announced", "unit_type_counts",
+	h.fields<"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "small_wonders_announced", "unit_type_counts",
 	             "units_ordered", "unit_weights", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
-	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources"});
-	// Not allocated, the arrays' pointers are whatever they were.
+	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources">(p);
+	// allocate_arrays/free_arrays delimit the scenario arrays. The five
+	// landmass arrays have a separate allocation and release cycle.
 	if (p.arrays_allocated) {
 		h.array("building_counts", p.building_counts, h.building_count);
 		h.array("improvements_ordered", p.improvements_ordered, h.building_count);
@@ -574,8 +669,9 @@ void visit(Hasher& h, const Player& p) {
 	h.array("cities_on_landmass", p.cities_on_landmass, p.landmass_count);
 }
 
+// Unit::enter copies the slots into a new table when it grows TileUnits.
 void visit(Hasher& h, const TileUnits& l) {
-	h.fields(l, {"slots"});
+	h.fields<"slots">(l);
 	h.array("slots", l.slots, l.capacity);
 }
 
@@ -584,9 +680,14 @@ void visit(Hasher& h, const TileUnits& l) {
 // connections, a row each in the dump.
 void visit(Hasher& h, const PathStep& s) { h.fields(s); }
 void visit(Hasher& h, const TradeNet& t) {
-	h.fields(t, {"key_unit", "per_tile", "kept_steps", "kept_frontier", "steps", "frontier", "count",
-	             "connections"});
-	h.pointer("key_unit", t.key_unit);
+	h.fields<"key_unit", "per_tile", "kept_steps", "kept_frontier", "steps", "frontier", "count",
+	             "connections">(t);
+	// Despawn unlinks the unit before deferred deletion: at a hash in
+	// between, no live search operand equals the key. Interturn recomputes
+	// city connections (clearing the key) before flushing deletions; a
+	// load sets up the network before placing the replacement units.
+	// steps/frontier/count and per_tile are working storage for a search.
+	h.path_unit(t.key_unit);
 	if (t.kept_count) {
 		h.array("kept_steps", t.kept_steps, h.tile_count);
 		h.array("kept_frontier", t.kept_frontier, h.tile_count);
@@ -599,35 +700,39 @@ void visit(Hasher& h, const TradeNet& t) {
 
 // The replay's lists, by their items in order. The bytes that the
 // constructors copy from their frames or arguments are left out.
-template <class V> void std_list(Hasher& h, const char* name, inspect::Address head, int32_t count) {
+template <class V> void std_list(Hasher& h, const char* name, const ListNode* head, int32_t count) {
+	// Replay::clear owns the values and the nodes; prev is the reverse
+	// link and the sentinel has no value. The save cursor is transient.
+	static_assert(node_links<ListNode, "next", "prev", "value">());
 	h.group(name, [&] {
-		if (!head || !inspect::readable(head, sizeof(ListNode))) return;
-		inspect::Address a = inspect::address(inspect::object<ListNode*>(head)->next);
-		for (int32_t i = 0; i < count && a != head && inspect::readable(a, sizeof(ListNode)); ++i) {
-			const ListNode* node = inspect::object<ListNode*>(a);
-			inspect::Address item = inspect::address(node->value);
-			if (item && inspect::readable(item, sizeof(V))) h.at(i, *inspect::object<V*>(item));
-			else h.at(i, node->value);
-			a = inspect::address(node->next);
+		if (!inspect::readable(inspect::address(head), sizeof(*head))) return h.note("unreadable list head");
+		const ListNode* node = head->next;
+		if (count == 0) return h.note(node == head ? "empty list" : "list head with zero count");
+		for (int32_t i = 0; i < count; ++i) {
+			if (node == head) return h.note("short list");
+			if (!inspect::readable(inspect::address(node), sizeof(*node))) return h.note("unreadable list node");
+			h.item(i, static_cast<const V*>(node->value));
+			node = node->next;
 		}
 	});
 }
+// ReplayEntry::read and Replay::add copy the text; the entry destructor frees it.
 void visit(Hasher& h, const ReplayEntry& e) {
-	h.fields(e, {"text"});
+	h.fields<"text">(e);
 	h.string("text", e.text);
 }
 void visit(Hasher& h, const ReplayTurn& t) {
-	h.fields(t, {"entries_allocator", "entries", "cursor"});
-	std_list<ReplayEntry>(h, "entries", inspect::address(t.entries), t.entry_count);
+	h.fields<"entries_allocator", "entries", "cursor">(t);
+	std_list<ReplayEntry>(h, "entries", t.entries, t.entry_count);
 }
 void visit(Hasher& h, const Replay& r) {
-	h.fields(r, {"turns_allocator", "turns", "cursor"});
-	std_list<ReplayTurn>(h, "turns", inspect::address(r.turns), r.turn_count);
+	h.fields<"turns_allocator", "turns", "cursor">(r);
+	std_list<ReplayTurn>(h, "turns", r.turns, r.turn_count);
 }
 
 // The scenario's records, by section, as objects that pointers resolve to.
 template <class V> void sections(Hasher& h, const char* kind, V* p, int32_t count) {
-	if (!p) return;
+	if (!readable_array(p, count)) return;
 	for (int32_t i = 0; i < count; ++i) h.object<V>(kind, -1, i, inspect::address(p) + i * sizeof(V));
 }
 
@@ -644,18 +749,21 @@ void walk(Hasher& h) {
 	h.tile_count = map.tile_count;
 
 	// The objects, first: a pointer resolves to one that is hashed later.
-	for (uint32_t i = 0; i < map.tile_count && map.tiles; ++i)
-		h.object<Tile>("tile", -1, static_cast<int32_t>(i), inspect::address(map.tiles[i]));
-	for (int32_t id = 0; id <= units.last; ++id)
-		h.object<Unit>("unit", -1, id, inspect::address(units.object(id)));
-	for (int32_t id = 0; id <= cities.last; ++id) {
-		inspect::Address a = inspect::address(cities.object(id));
-		h.object<City>("city", -1, id, a);
-		if (!a) continue;
-		const IdList& citizens = inspect::object<City*>(a)->citizens;
-		for (int32_t k = 0; k <= citizens.last; ++k)
-			h.object<Citizen>("citizen", id, k, inspect::address(citizens.object(k)));
+	if (readable_array(map.tiles, map.tile_count)) {
+		for (uint32_t i = 0; i < map.tile_count; ++i) {
+			const auto address = inspect::address(map.tiles[i]);
+			if (inspect::readable(address, sizeof(Tile))) h.object<Tile>("tile", -1, static_cast<int32_t>(i), address);
+		}
 	}
+	list_objects<Unit>(units, [&](int32_t id, const Unit& u) {
+		h.object<Unit>("unit", -1, id, inspect::address(&u));
+	});
+	list_objects<City>(cities, [&](int32_t id, const City& city) {
+		h.object<City>("city", -1, id, inspect::address(&city));
+		list_objects<Citizen>(city.citizens, [&](int32_t k, const Citizen& citizen) {
+			h.object<Citizen>("citizen", id, k, inspect::address(&citizen));
+		});
+	});
 	sections(h, "BLDG", scenario.buildings, scenario.building_count);
 	sections(h, "CTZN", scenario.citizens, scenario.citizen_count);
 	sections(h, "CITY", scenario.cities, scenario.city_count);
@@ -682,13 +790,11 @@ void walk(Hasher& h) {
 	h("players", the_players());
 	h("unit_list", units);
 	h.group("units", [&] {
-		for (int32_t id = 0; id <= units.last; ++id)
-			if (inspect::Address a = inspect::address(units.object(id))) h.at(id, *inspect::object<Unit*>(a));
+		list_objects<Unit>(units, [&](int32_t id, const Unit& item) { h.at(id, item); });
 	});
 	h("city_list", cities);
 	h.group("cities", [&] {
-		for (int32_t id = 0; id <= cities.last; ++id)
-			if (inspect::Address a = inspect::address(cities.object(id))) h.at(id, *inspect::object<City*>(a));
+		list_objects<City>(cities, [&](int32_t id, const City& item) { h.at(id, item); });
 	});
 	h("tile_units", the_tile_units());
 	h("trade_net", the_trade_net());

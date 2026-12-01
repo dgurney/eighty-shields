@@ -547,6 +547,13 @@ add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)
 target_include_directories(jgl_keyed_test PRIVATE jgl/include)
 target_compile_options(jgl_keyed_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME jgl_keyed COMMAND jgl_keyed_test)
+add_executable(value_hash_test civ3/test/value_hash_test.cpp src/game_start.cpp)
+target_include_directories(value_hash_test PRIVATE src civ3/include jgl/include)
+target_link_libraries(value_hash_test PRIVATE valuehash handwritten_civ3 handwritten_jgl
+	platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+target_compile_options(value_hash_test PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
+add_test(NAME value_hash_pointers COMMAND value_hash_test "${CIV3_DIR}")
+
 # The fixed-size text fields' copies (civ3/include/civ3/text.h) against the C calls they reproduce.
 add_executable(civ3_text_test civ3/test/text_test.cpp)
 target_include_directories(civ3_text_test PRIVATE civ3/include jgl/include)

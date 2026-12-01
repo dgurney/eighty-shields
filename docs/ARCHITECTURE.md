@@ -527,13 +527,16 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Value hash (`civ3/state/value_hash.cpp`):** hashes the game's semantic
   state by walking the game's classes (game, scenario, map, tiles, players, units,
   cities, trade network, replay log, CRT `rand`), skipping layout padding
-  and known unset fields (`tools/tester/crates/golden/src/save.rs`), and hashing pointers by
-  walk-object identity or original symbol/function address (`symbols.h`,
-  `code_identities.cpp`). A pointer the game leaves behind after its object
-  is freed (the battle record's attacker and defender) is hashed only as set
-  or not, since what a freed address holds next depends on the heap's layout.
-  `CIV3R_VALUE_DUMP=<dir>` (or `VALUE_DUMP_DIR` in `golden`) writes per-hash
-  field dumps for diffing.
+  and known unset fields (`tools/tester/crates/golden/src/save.rs`). Each
+  data-pointer field in the walk specifies an operation or an exclusion.
+  Owned arrays, vectors, lists and replay text contribute their contents.
+  References to live objects identify the object and original field offset.
+  The battle participants, animation art and tile effects can outlive
+  their targets and contribute only their presence. The kept path's unit
+  identifies the exact live unit that could match the next path search.
+  `CIV3R_VALUE_DUMP=<dir>` (or `VALUE_DUMP_DIR` in `golden`) writes a
+  dump at each checkpoint. It labels presence, unresolved references, empty
+  buffers and failed reads separately.
 - **Watching sessions:** `CIV3R_WATCH=1` (or `tools/tests/tool.sh golden
   --watch[=<session>]`) replays deterministic sessions in real time with
   audio and a window.

@@ -132,7 +132,8 @@ private:
 		  static_cast<uint32_t>(offsetof(Self, name)));
 
 // A class's data members in declared order, for the value hash
-// (for_each_field) and the saved-range checks (for_each_layout_field, given
+// (for_each_field passes the name as a template argument and the value as
+// its argument) and the saved-range checks (for_each_layout_field, given
 // the class as Self).
 #define CIV3_FIELDS(...)                                                                \
 	using civ3_fields = void;                                                           \
@@ -143,7 +144,7 @@ private:
 	template <class Self, class F> static constexpr void for_each_layout_field(F&& f) { \
 		CIV3_FOR_EACH(CIV3_VISIT_LAYOUT_FIELD, __VA_ARGS__)                             \
 	}
-#define CIV3_VISIT_MEMBER(name) f(#name, ::civ3::detail::field_value(*this, &std::remove_cvref_t<decltype(*this)>::name));
+#define CIV3_VISIT_MEMBER(name) f.template operator()<#name>(::civ3::detail::field_value(*this, &std::remove_cvref_t<decltype(*this)>::name));
 
 // Dispatch by arity and apply m(x) in groups of 16. Recursive expansion with
 // forced rescans made GCC record over 1 GiB of macro locations in the game PCH.
