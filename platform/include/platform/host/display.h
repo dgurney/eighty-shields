@@ -40,8 +40,10 @@ void damage(int x, int y, int w, int h);
 // presents; calls from other threads leave the frame pending.
 void present();
 
-// Borderless desktop fullscreen.
+// Borderless desktop fullscreen. Where the host has only fullscreen (iOS),
+// turning it off does nothing.
 bool fullscreen();
+bool fullscreen_only();
 void set_fullscreen(bool on);
 
 // Re-applies display settings changed in config() (Scale): requests a redraw

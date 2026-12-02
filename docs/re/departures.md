@@ -10,7 +10,9 @@ Each case is one of:
   read/write, or buffer/frame overrun (`AGENTS.md`, "Same game, gameplay bugs
   included — fix crashes and memory unsafety");
 - an original hang ended where doing so changes no game state (#273); or
-- a deliberate drawing bug fix where doing so changes no game state (#18).
+- a deliberate drawing bug fix where doing so changes no game state (#18); or
+- an original path the host can't take, replaced by the game's own nearest one
+  where doing so changes no game state.
 
 Anything that differs from the original and is not listed here is a bug.
 
@@ -39,6 +41,7 @@ Anything that differs from the original and is not listed here is a bug.
 | [The City View's unnamed culture](#the-city-views-unnamed-culture) | A city whose civilization's culture group is past the editor's five | No file | The palace's staged pictures and the walls' pieces |
 | [A sentry's animation after a battle](#a-sentrys-animation-after-a-battle) | A shown battle against a sentry that the attacker loses or breaks off | Idle | The defender's next animation and its facing |
 | [The file window's frame without a JGL surface](#the-file-windows-frame-without-a-jgl-surface) | The Save or Load dialog's file window, where its window's making made no JGL surface | No frame | The frame's drawing |
+| [The Windows file box on a host without file dialogs](#the-windows-file-box-on-a-host-without-file-dialogs) | conquests.ini's WindowsFileBox set, on iOS | The game's file window | Which dialog the Save and Load show |
 | [The spaceship screen's parts past the scenario's](#the-spaceship-screens-parts-past-the-scenarios) | The spaceship screen opened in a scenario of one to nine kinds of part | Not built | The screen's parts built, their progress, and its closing sound |
 | [A map_center directive without a number](#a-map_center-directive-without-a-number) | A popup's script line `map_center` with no number after it | Nothing centred | Whether the map is centred, and on which city |
 | [The map's changed tiles' rectangle](#the-maps-changed-tiles-rectangle) | The map's redraw of its changed tiles, unless the debug bits show everything | An empty rectangle | The rectangle copied to the screen and fogged |
@@ -567,6 +570,19 @@ table (`tools/tester/crates/gen/src/known/table.rs` at git tag
 - **Known:** `file_window_create` (`tools/tester/crates/gen/src/known/table.rs`): where the
   window's surface has no JGL surface, the stubs' calls and the icons' sizes and the list's row
   height that later stubs' answers set.
+
+## The Windows file box on a host without file dialogs
+
+- **Where:** `save_file_dialog`, 0x00592380, and `load_game_dialog`, 0x00592d90, their read
+  of conquests.ini's WindowsFileBox (`windows_file_box` in
+  `civ3/game/save/save_dialogs.cpp`).
+- **When:** WindowsFileBox is nonzero on iOS, whose SDL has no file dialogs
+  (`SDL_DIALOG_DUMMY`): each one fails at once, which reads as a cancel.
+- **Original:** shows the Windows file box (GetSaveFileNameA, GetOpenFileNameA).
+- **Rewrite:** shows the game's own file window, as for WindowsFileBox=0, and writes
+  WindowsFileBox back unchanged. Remaster Settings hides its box there.
+- **Differs:** which dialog chooses the file. Otherwise nothing: without the change every
+  Save and Load would cancel.
 
 ## The spaceship screen's parts past the scenario's
 

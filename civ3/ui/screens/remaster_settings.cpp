@@ -2,7 +2,8 @@
 // with no original address: lets the player adjust the remaster settings
 // (Fullscreen, UI Scale, Skip Intro Movie) from a Civ3-styled popup and saves
 // them to civ3remaster.ini, along with conquests.ini's WindowsFileBox, which
-// the game reads but has no control for.
+// the game reads but has no control for. A host that is only ever fullscreen,
+// or has no file dialogs (iOS), leaves out the box it can't honour.
 
 #include "civ3/ui/remaster_settings.h"
 
@@ -27,6 +28,7 @@
 #include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "platform/host/config.h"
+#include "platform/dialog.h"
 #include "platform/host/display.h"
 
 #include <cmath>
@@ -107,6 +109,7 @@ struct RemasterSettingsDialog final : Form {
 
 	std::vector<ScaleOption> scale_options;
 	bool checked[box_count] = {};
+	bool shown[box_count] = {};
 	bool file_dialog_was = false;
 	bool scale_fixed = false;
 	bool game_display = false;
@@ -138,21 +141,32 @@ struct RemasterSettingsDialog final : Form {
 			y += h + row_gap;
 			return row;
 		};
-		box_rows[fullscreen_box] = next(box_h);
+		if (shown[fullscreen_box]) box_rows[fullscreen_box] = next(box_h);
 		scale_row = next(picker_h);
 		if (scale_fixed) {
 			scale_note_y = scale_row.y + scale_row.h + note_gap;
 			y = scale_note_y + font_get(12, 0)->line_height + row_gap;
 		}
 		box_rows[skip_intro_box] = next(box_h);
-		box_rows[file_dialog_box] = next(box_h);
+		if (shown[file_dialog_box]) box_rows[file_dialog_box] = next(box_h);
 		button_y = y - row_gap + buttons_gap;
 		client_h = button_y + ok_button_sprites()[0].height + pad_bottom;
+		// The scale's list drops inside the popup, which clips it: with few
+		// rows (a host that hides some boxes) the popup grows to hold it, its
+		// buttons kept at the bottom.
+		const int32_t list_bottom = scale_row.centred(picker_h) + drop_height() + pad_bottom;
+		if (client_h < list_bottom) {
+			button_y += list_bottom - client_h;
+			client_h = list_bottom;
+		}
 	}
+
+	int32_t drop_height() const { return static_cast<int32_t>(26 + 19 * scale_options.size()); }
 
 	int32_t box_at(int32_t x, int32_t y) const {
 		if (x < pad_x - 2 || x > client_w - pad_x) return -1;
 		for (int32_t i = 0; i < box_count; ++i) {
+			if (!shown[i]) continue;
 			const Row& r = box_rows[i];
 			if (y >= r.y - row_gap / 2 && y < r.y + r.h + row_gap / 2) return i;
 		}
@@ -167,6 +181,9 @@ struct RemasterSettingsDialog final : Form {
 
 	void init_options() {
 		const Config& cfg = platform::host::config();
+		shown[fullscreen_box] = !platform::host::display::fullscreen_only();
+		shown[skip_intro_box] = true;
+		shown[file_dialog_box] = platform::dialog::has_file_box();
 		checked[fullscreen_box] = platform::host::display::fullscreen();
 		checked[skip_intro_box] = cfg.skip_intro;
 		file_dialog_was = prefs::peek_int(game_state, ::civ3::source_literals::str_windows_file_box.ptr(), 0) != 0;
@@ -206,7 +223,7 @@ struct RemasterSettingsDialog final : Form {
 		drop->lines = 0;
 		for (int32_t i = 0; i < static_cast<int32_t>(scale_options.size()); ++i)
 			scale_picker.add(scale_options[static_cast<size_t>(i)].label.c_str(), i);
-		const uint32_t drop_h = static_cast<uint32_t>(26 + 19 * scale_options.size());
+		const uint32_t drop_h = static_cast<uint32_t>(drop_height());
 		DrawingFont* font = font_get(14, 0);
 		scale_picker.list_font = font;
 		scale_picker.create(picker_x, scale_row.centred(picker_field_height()), picker_w, drop_h, this, 0);
@@ -266,13 +283,14 @@ struct RemasterSettingsDialog final : Form {
 		if (!accepted) return;
 
 		RemasterSettings next{};
-		next.fullscreen = checked[fullscreen_box];
+		// A hidden Fullscreen keeps what civ3remaster.ini has.
+		next.fullscreen = shown[fullscreen_box] ? checked[fullscreen_box] : platform::host::config().fullscreen;
 		next.scale = scale_options[static_cast<size_t>(scale_choice)].value;
 		next.skip_intro = checked[skip_intro_box];
 		platform::host::save_remaster_settings(next);
-		if (checked[file_dialog_box] != file_dialog_was)
+		if (shown[file_dialog_box] && checked[file_dialog_box] != file_dialog_was)
 			prefs::put_int(game_state, ::civ3::source_literals::str_windows_file_box.ptr(), checked[file_dialog_box] ? 1 : 0);
-		if (next.fullscreen != platform::host::display::fullscreen())
+		if (shown[fullscreen_box] && next.fullscreen != platform::host::display::fullscreen())
 			platform::host::display::set_fullscreen(next.fullscreen);
 		platform::host::display::apply_settings();
 	}
@@ -300,6 +318,7 @@ struct RemasterSettingsDialog final : Form {
 		};
 
 		for (int32_t i = 0; i < box_count; ++i) {
+			if (!shown[i]) continue;
 			Sprite& box = check_box_sprites()[checked[i] ? 2 : hovered_box == i ? 1 : 0];
 			const Row& row = box_rows[i];
 			box.draw(surface, static_cast<uint32_t>(pad_x), static_cast<uint32_t>(row.centred(box.height)), nullptr);

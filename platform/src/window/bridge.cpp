@@ -177,6 +177,7 @@ bool shows_screen() { return bridge::shows_screen(); }
 void damage(int x, int y, int w, int h) { bridge::damage(x, y, w, h); }
 void present() { bridge::present(false); }
 bool fullscreen() { return bridge::fullscreen(); }
+bool fullscreen_only() { return bridge::fullscreen_only(); }
 void set_fullscreen(bool on) { bridge::set_fullscreen(on); }
 void apply_settings() { bridge::apply_settings(); }
 
@@ -300,6 +301,7 @@ bool read(const std::function<void(std::string_view)>& receive) {
 
 namespace dialog {
 
+bool has_file_box() { return bridge::dialog_has_file_box(); }
 std::optional<std::string> choose(const Request& request) {
 	std::vector<bridge::DialogFilter> filters;
 	filters.reserve(request.filters.size());

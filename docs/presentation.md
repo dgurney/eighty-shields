@@ -273,7 +273,9 @@ The three settings most players change (`Fullscreen`, `Scale`, and `SkipIntro`)
 can also be edited from **Remaster Settings** on the Preferences screen
 (reachable from both the main menu and in-game). The popup also toggles
 conquests.ini's `WindowsFileBox` ("Native Load/Save Dialog"), which the game
-reads but gives no control for.
+reads but gives no control for. On iOS the popup has neither Fullscreen, as the
+app is always fullscreen there, nor the dialog box, as SDL has no file dialogs
+there; the game uses its own file window whatever `WindowsFileBox` says.
 
 | Key | Default | Meaning |
 |---|---|---|

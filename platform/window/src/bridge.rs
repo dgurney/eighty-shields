@@ -139,6 +139,7 @@ pub mod ffi {
 		fn fit_wanted() -> bool;
 		fn refit_clamp_pointer() -> NativeSize;
 		fn fullscreen() -> bool;
+		fn fullscreen_only() -> bool;
 		fn set_fullscreen(on: bool);
 		fn apply_settings();
 		fn screen_to_window(x: i32, y: i32) -> WindowPoint;
@@ -179,6 +180,7 @@ pub mod ffi {
 		fn round_game_code_ran();
 		fn round_effect(what: usize);
 
+		fn dialog_has_file_box() -> bool;
 		fn dialog_answer(chosen: bool, path: &[u8]);
 		fn dialog_choose(
 			save: bool,
@@ -274,7 +276,7 @@ impl From<ffi::NativeEvent> for queue::Event {
 }
 
 use display::{
-	apply_settings, current_mode, damage, display_modes, fit_wanted, fullscreen,
+	apply_settings, current_mode, damage, display_modes, fit_wanted, fullscreen, fullscreen_only,
 	init as display_init, present, restore_desktop_mode,
 	save_window_size as save_window_size_on_exit, screen, screen_pitch, screen_to_window,
 	set_fullscreen, set_mode, shows_screen,
@@ -360,6 +362,9 @@ impl From<Option<Vec<u8>>> for ffi::DialogAnswer {
 	}
 }
 
+fn dialog_has_file_box() -> bool {
+	dialog::has_file_box()
+}
 fn dialog_answer(chosen: bool, path: &[u8]) {
 	dialog::answer(chosen.then(|| path.to_vec()));
 }

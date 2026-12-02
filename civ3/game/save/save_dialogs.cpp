@@ -36,6 +36,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/state.h"
+#include "platform/dialog.h"
 
 #include <cstring>
 #include <string>
@@ -77,12 +78,14 @@ char* label(civ3::GameState& rules_state, uint32_t offset) {
 }
 
 // Whether the Windows file box shows instead of the file window: conquests.ini's
-// WindowsFileBox, which is written back as it was read.
+// WindowsFileBox, which is written back as it was read. A host without file
+// dialogs (iOS) would cancel every one, leaving no way to save or load, so it
+// shows the file window whatever WindowsFileBox says.
 bool windows_file_box(civ3::GameState& rules_state) {
 	namespace prefs = civ3::prefs;
 	const int32_t windows = prefs::read_int(rules_state, ::civ3::source_literals::str_windows_file_box.ptr(), 0, 0);
 	prefs::write_int(rules_state, ::civ3::source_literals::str_windows_file_box.ptr(), static_cast<uint32_t>(windows), 0);
-	return windows != 0;
+	return windows != 0 && platform::dialog::has_file_box();
 }
 
 using civ3::game::FileWindowEnd;

@@ -35,6 +35,9 @@ struct Request {
 	std::string extension;
 };
 
+// Whether the host has file dialogs; without them (iOS) choose always cancels.
+bool has_file_box();
+
 // The guest path of the file the player chose, or none where they cancelled.
 // A file the guest cannot name (a character that code page 1252 lacks, or a
 // path of MAX_PATH bytes or more) is refused with a message, and the dialog

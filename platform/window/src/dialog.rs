@@ -14,6 +14,11 @@ pub fn answer(path: Option<Vec<u8>>) {
 	ANSWERS.lock().unwrap().push_back(path);
 }
 
+// SDL builds no file dialog for iOS: its stub cancels every one at once.
+pub fn has_file_box() -> bool {
+	!cfg!(target_os = "ios")
+}
+
 fn start(file: &[u8], folder: &[u8]) -> Option<PathBuf> {
 	let has_folder = file.iter().any(|byte| matches!(byte, b'\\' | b':'));
 	let mut guest = vfs::absolute(if has_folder { file } else { folder });

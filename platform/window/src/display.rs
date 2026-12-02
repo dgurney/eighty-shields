@@ -207,7 +207,7 @@ pub fn init() {
 		mut height,
 		density,
 	} = Desktop::primary();
-	let fullscreen = if cfg!(target_os = "ios") {
+	let fullscreen = if fullscreen_only() {
 		if height > width {
 			std::mem::swap(&mut width, &mut height);
 		}
@@ -588,7 +588,14 @@ pub fn request_fit(width: u32, height: u32) {
 pub fn fullscreen() -> bool {
 	DISPLAY.lock().borrow().fullscreen
 }
+// iOS has no windows beside the app's: its one window fills the screen.
+pub fn fullscreen_only() -> bool {
+	cfg!(target_os = "ios")
+}
 pub fn set_fullscreen(on: bool) {
+	if !on && fullscreen_only() {
+		return;
+	}
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
 	let Some(window) = state.window else {
