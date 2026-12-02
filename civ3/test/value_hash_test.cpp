@@ -1,5 +1,7 @@
 // Exercise the same object registration and field dispatch as a scripted hash.
 #include "civ3/game/state.h"
+#include "civ3/engine/state.h"
+#include "civ3/inspect.h"
 #include "game_start.h"
 #include "platform/host/autotest.h"
 #include "platform/host/process.h"
@@ -118,6 +120,20 @@ bool check_pointers() {
 	return attacker && defender && art && cache && dump;
 }
 
+bool check_palette_identity() {
+	// UnitArt starts at 0x0073da40. Its palettes have their own symbol at
+	// 0x0073da44, even on hosts where the preceding vptr takes eight bytes.
+	const auto& art = civ3::the_unit_art();
+	const auto& image = civ3::inspect::source_image();
+	const auto owner = image.locate(civ3::inspect::address(&art));
+	const auto palettes = image.locate(civ3::inspect::address(&art.palettes));
+	if (owner && owner->symbol == civ3::globals::unit_art &&
+	    palettes && palettes->symbol == civ3::globals::player_palettes &&
+	    palettes->available == sizeof(art.palettes)) return true;
+	std::fprintf(stderr, "UnitArt or its palette array lost its registered range\n");
+	return false;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -131,7 +147,7 @@ int main(int argc, char** argv) {
 	platform::vfs::set_overlay(overlay);
 	initialize_game_process();
 	initialize_game_objects();
-	const bool passed = check_pointers();
+	const bool passed = check_palette_identity() && check_pointers();
 	fs::remove_all(overlay);
 	// The game registers an exit handler that exits successfully. Return
 	// the test verdict directly, as the rules harness does.

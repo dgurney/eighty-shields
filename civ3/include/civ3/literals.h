@@ -39,16 +39,18 @@ struct GlobalRecord {
 	void* storage;
 	size_t size;
 	void (*initialize)(void*);
-	// A part of another global, whose bytes its owner's record holds.
-	bool part;
+	// A part's owner is placement-constructed after static registration.
+	void* (*part_address)();
 	const GlobalRecord* next;
 };
 inline constinit const GlobalRecord* globals = nullptr;
 
 struct GlobalDefinition {
 	GlobalRecord record;
-	GlobalDefinition(uint32_t id, void* storage, size_t size, void (*initialize)(void*) = nullptr, bool part = false)
-		: record{id, storage, size, initialize, part, globals} { globals = &record; }
+	GlobalDefinition(uint32_t id, void* storage, size_t size, void (*initialize)(void*) = nullptr)
+		: record{id, storage, size, initialize, nullptr, globals} { globals = &record; }
+	GlobalDefinition(uint32_t id, void* (*part_address)(), size_t size)
+		: record{id, nullptr, size, nullptr, part_address, globals} { globals = &record; }
 	GlobalDefinition(const GlobalDefinition&) = delete;
 };
 
@@ -58,7 +60,7 @@ struct GlobalDefinition {
 inline void bind_globals() {
 	std::unordered_set<uint32_t> seen;
 	for (auto* r = globals; r; r = r->next)
-		if (!r->part && !seen.insert(r->identity).second) platform::fatal("a global is declared twice: %#x", r->identity);
+		if (!r->part_address && !seen.insert(r->identity).second) platform::fatal("a global is declared twice: %#x", r->identity);
 	for (auto* r = globals; r; r = r->next) if (r->initialize) r->initialize(r->storage);
 }
 

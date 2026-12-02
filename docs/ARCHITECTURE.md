@@ -229,8 +229,9 @@ mechanics decide:
   Members are named after their symbols; `CIV3_SHARED` registers each
   member and defines its accessor (`the_game()`). A field or element that
   the original names by its own address is a `CIV3_GLOBAL_PART`, with an
-  accessor and a registration of its place, so pointers into it hash by
-  that address. Owner structs have no constructors: the objects are
+  accessor. The value-hash walk resolves the part through that accessor
+  after startup has constructed its owner, so pointers into the part
+  hash by its own address. Owner structs have no constructors: the objects are
   zero-filled, initial values (`_INIT`) are set by `bind_globals` once
   every global is registered, and `src/game_start.cpp` constructs the
   static objects in their original order. `bind_globals` fails on a
