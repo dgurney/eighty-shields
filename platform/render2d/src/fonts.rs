@@ -14,6 +14,7 @@ use zeno::{Command, Mask, PathBuilder, Transform};
 
 use crate::Handles;
 use crate::bridge::ffi::{Metrics, Rect};
+use crate::monochrome;
 use crate::surfaces::Surface;
 
 const FALLBACK: &[u8] = b"C:\\Civ3\\Conquests\\LSANS.TTF";
@@ -320,16 +321,13 @@ impl Instance {
 				..Glyph::default()
 			};
 		}
-		let (mut coverage, place) = Mask::new(pen.0.as_slice())
-			.transform(Some(self.transform))
-			.render();
-		if mono {
-			// Threshold the area mask to keep indexed colors intact. Some thin
-			// strokes differ from the prior rasterizer's dropout rules.
-			for alpha in &mut coverage {
-				*alpha = if *alpha >= 128 { 255 } else { 0 };
-			}
-		}
+		let (mut coverage, place) = if mono {
+			monochrome::rasterize(&pen.0, self.transform)
+		} else {
+			Mask::new(pen.0.as_slice())
+				.transform(Some(self.transform))
+				.render()
+		};
 		let mut width = place.width as usize;
 		if self.bold && width != 0 {
 			// Embolden by one pixel to the right, with no change in height.
@@ -462,11 +460,14 @@ mod tests {
 			0xd320_3cae_e7c7_d6a5,
 		);
 
-		// Pin the fitted Rust masks at the two gray ranges of the shipped
-		// gasp table, plus the 8-bit surface's thresholded mask.
+		// Grayscale uses the Rust coverage baseline at both smoothing ranges.
+		// The one-bit masks come from FreeType v35's monochrome raster on the
+		// same font, including the thin diagonal of k and the arch of n.
 		for (size, byte, mono, expected) in [
 			(7, b'M', false, (0, -6, 7, 6, 0xc1c9_07d7_6b8c_ac07)),
-			(7, b'M', true, (0, -6, 7, 6, 0x1520_d56f_b2e8_c1cc)),
+			(7, b'M', true, (0, -6, 7, 6, 0xe313_059e_1616_b6a7)),
+			(10, b'n', false, (1, -6, 4, 6, 0xc55a_e06c_a423_3cf2)),
+			(16, b'k', false, (2, -13, 8, 13, 0x20e7_a878_db82_6026)),
 			(24, b'g', false, (1, -13, 12, 18, 0x83a4_e7fe_faa7_6e37)),
 		] {
 			let handle = fonts.create(b"Lucida Sans", size, false, false, false);

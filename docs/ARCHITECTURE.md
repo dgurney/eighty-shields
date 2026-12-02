@@ -495,8 +495,9 @@ explores, the search installs host-side memos (`civ3/include/civ3/game/enemy_sca
   allocation stays at one address until destruction so jgl can draw through
   its pixel pointer between platform calls. Headless presents queue RGB555
   spans until the display reads them. Text uses Windows metrics and TrueType
-  hinting from skrifa, with zeno masks for glyphs and smooth lines. The
-  terrain decoder reads palette indices from the install using pcx.
+  hinting from skrifa. Zeno draws smooth glyphs and lines. Monochrome
+  glyphs use pixel-center scan conversion with dropout control for thin
+  strokes. The terrain decoder reads palette indices from the install using pcx.
 - `platform/src/video/display.cpp` manages virtual display modes, the SDL window,
   HiDPI scaling (`civ3remaster.ini`), and SDL_GPU presentation.
 - Presentation never stalls the game on vblank; instead, blitting to the
