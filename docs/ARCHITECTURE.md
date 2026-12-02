@@ -329,7 +329,7 @@ Every buffer has the type of what it holds:
     `script.txt` battle logs, graph labels, network labels, remarks);
   - `_purecall` (ends the process via `platform::process::runtime_error`).
 - **Streams and VFS:** The Rust crate in `platform/io/` presents the install
-  as `C:\\Civ3`, with case-insensitive lookup and CP1252-to-UTF-8 conversion.
+  as `C:\Civ3`, with case-insensitive lookup and CP1252-to-UTF-8 conversion.
   Audio resolves file paths through the Rust VFS directly. The C++ streams
   (`civ3/crt/streams.cpp` on `platform/stream.h`) wrap Rust files with
   Windows text-mode translation (CR LF ↔ LF and Ctrl-Z EOF) and per-stream

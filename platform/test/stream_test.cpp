@@ -1,4 +1,4 @@
-// Checks of the platform's streams (platform/src/io/stream.cpp): Windows' text
+// Checks of the platform's streams (platform/io/src/stream.rs): Windows' text
 // mode over the host's binary streams, and the opening, positions and ends
 // of the C runtime's streams. Run with `ctest --test-dir build`.
 

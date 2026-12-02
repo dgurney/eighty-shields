@@ -188,7 +188,8 @@ FramesInFlight={frames_in_flight}
 
 [Network]
 ; Play LAN and Direct IP games with builds made where their source code could
-; not be identified. Turn on only if all players built from the same source.
+; not be identified (without bash or git), which can't be told apart from
+; other builds. Both players must allow it.
 AllowUncomparedBuilds={allow_uncompared_builds}
 
 [Debug]
@@ -620,7 +621,7 @@ mod tests {
 		];
 		assert_eq!(
 			parsed.errors,
-			expected.map(|message| format!("{}:{message}", path.display()).replacen(": ", ": ", 1))
+			expected.map(|message| format!("{}:{message}", path.display()))
 		);
 	}
 

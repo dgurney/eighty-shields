@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
-use civ3_core::log::{Level, log};
+use civ3_core::log::{Level, fatal, log};
 
 use crate::cp1252;
 use crate::vfs::{VFS, Vfs, wildcard_match};
@@ -99,15 +99,9 @@ fn handle(file: &File) -> Handle {
 #[cfg(windows)]
 fn handle(_file: &File) -> Handle {
 	use std::sync::atomic::{AtomicI32, Ordering};
-	// A Win32 HANDLE is pointer-sized. Keep the public int handle opaque
-	// and reserve the lower range for the compatibility C stream's CRT fds.
-	static NEXT: AtomicI32 = AtomicI32::new(1 << 30);
+	// A Win32 HANDLE is pointer-sized. Keep the public int handle opaque.
+	static NEXT: AtomicI32 = AtomicI32::new(0);
 	NEXT.fetch_add(1, Ordering::Relaxed)
-}
-
-struct OpenFile {
-	file: File,
-	legacy: bool,
 }
 
 struct MappedView {
@@ -118,7 +112,7 @@ struct MappedView {
 
 #[derive(Default)]
 struct Files {
-	open: BTreeMap<Handle, OpenFile>,
+	open: BTreeMap<Handle, File>,
 	views: HashMap<usize, MappedView>,
 }
 
@@ -232,22 +226,8 @@ pub fn open(name: &[u8], access: u8, disposition: Disposition) -> Result<Handle,
 		Level::Trace,
 		format_args!("open({}) -> fd {handle}", String::from_utf8_lossy(name)),
 	);
-	FILES.lock().unwrap().open.insert(
-		handle,
-		OpenFile {
-			file,
-			legacy: false,
-		},
-	);
+	FILES.lock().unwrap().open.insert(handle, file);
 	Ok(handle)
-}
-
-pub fn register_legacy(handle: Handle, file: File) {
-	FILES
-		.lock()
-		.unwrap()
-		.open
-		.insert(handle, OpenFile { file, legacy: true });
 }
 
 pub fn close(handle: Handle) -> Error {
@@ -279,7 +259,7 @@ fn seek_from(offset: i64, origin: u32) -> Result<SeekFrom, Error> {
 pub fn seek(handle: Handle, offset: i64, origin: u32) -> Result<i64, Error> {
 	let from = seek_from(offset, origin)?;
 	let files = FILES.lock().unwrap();
-	let mut file = &files.open.get(&handle).ok_or(Error::InvalidHandle)?.file;
+	let mut file = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
 	file.seek(from).map(|pos| pos as i64).map_err(|error| {
 		if error.kind() == ErrorKind::InvalidInput {
 			Error::NegativeSeek
@@ -291,29 +271,33 @@ pub fn seek(handle: Handle, offset: i64, origin: u32) -> Result<i64, Error> {
 
 pub fn size(handle: Handle) -> Result<i64, Error> {
 	let files = FILES.lock().unwrap();
-	let file = &files.open.get(&handle).ok_or(Error::InvalidHandle)?.file;
+	let file = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
 	Ok(file.metadata()?.len() as i64)
 }
 
 pub fn truncate(handle: Handle) -> Result<(), Error> {
 	crate::effect(c"file::truncate");
 	let files = FILES.lock().unwrap();
-	let mut file = &files.open.get(&handle).ok_or(Error::InvalidHandle)?.file;
+	let mut file = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
 	let offset = file.stream_position()?;
 	Ok(file.set_len(offset)?)
 }
 
-fn read_only(path: &Path, _metadata: &Metadata) -> bool {
-	#[cfg(unix)]
-	{
-		use rustix::fs::{Access, access};
-		access(path, Access::WRITE_OK).is_err()
-	}
-	#[cfg(windows)]
-	{
-		let _ = path;
-		_metadata.permissions().readonly()
-	}
+#[cfg(unix)]
+fn read_only(path: &Path, _: &Metadata) -> bool {
+	use rustix::fs::{Access, access};
+	access(path, Access::WRITE_OK).is_err()
+}
+
+#[cfg(windows)]
+fn read_only(_: &Path, metadata: &Metadata) -> bool {
+	windows_read_only(metadata.is_dir(), metadata.permissions().readonly())
+}
+
+#[cfg(windows)]
+fn windows_read_only(directory: bool, read_only: bool) -> bool {
+	// The UCRT's _waccess ignores the read-only attribute on directories.
+	!directory && read_only
 }
 
 pub struct Attributes {
@@ -380,14 +364,10 @@ pub fn rename(from_name: &[u8], to_name: &[u8]) -> Result<(), Error> {
 		fs::copy(&from, target).map_err(|_| Error::AccessDenied)?;
 		vfs.written(to_name);
 		if !vfs.remove(from_name) {
-			log(
-				Level::Error,
-				format_args!(
-					"fatal: overlay: cannot hide {} after copying it",
-					cp1252::to_utf8(from_name)
-				),
-			);
-			std::process::abort();
+			fatal(format_args!(
+				"overlay: cannot hide {} after copying it",
+				cp1252::to_utf8(from_name)
+			));
 		}
 		return Ok(());
 	}
@@ -573,19 +553,19 @@ pub fn read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
 	return with_position(file, &mut transfer);
 }
 
-fn write_at(file: &OpenFile, bytes: &[u8]) -> io::Result<()> {
+fn write_at(file: &File, bytes: &[u8]) -> io::Result<()> {
 	#[cfg(unix)]
 	{
 		use std::os::unix::fs::FileExt;
-		file.file.write_all_at(bytes, 0)
+		file.write_all_at(bytes, 0)
 	}
 	#[cfg(windows)]
 	{
 		use std::os::windows::fs::FileExt;
-		with_position(&file.file, || {
+		with_position(file, || {
 			let mut offset = 0;
 			while offset < bytes.len() {
-				match file.file.seek_write(&bytes[offset..], offset as u64) {
+				match file.seek_write(&bytes[offset..], offset as u64) {
 					Ok(0) => return Err(ErrorKind::WriteZero.into()),
 					Ok(n) => offset += n,
 					Err(error) if error.kind() == ErrorKind::Interrupted => {}
@@ -600,7 +580,7 @@ fn write_at(file: &OpenFile, bytes: &[u8]) -> io::Result<()> {
 pub fn map(handle: Handle, writable: bool) -> Result<*mut u8, Error> {
 	let mut files = FILES.lock().unwrap();
 	let open = files.open.get(&handle).ok_or(Error::InvalidHandle)?;
-	let len = open.file.metadata()?.len();
+	let len = open.metadata()?.len();
 	if len == 0 || len > u32::MAX as u64 {
 		return Err(Error::Other);
 	}
@@ -608,7 +588,7 @@ pub fn map(handle: Handle, writable: bool) -> Result<*mut u8, Error> {
 	data.try_reserve_exact(len as usize)
 		.map_err(|_| Error::Other)?;
 	data.resize(len as usize, 0);
-	read_at(&open.file, &mut data, 0)?;
+	read_at(open, &mut data, 0)?;
 	let pointer = data.as_mut_ptr();
 	// The allocation belongs to its view until unmap. Moving the Vec
 	// into the registry leaves the returned pointer stable.
@@ -650,16 +630,43 @@ pub fn unmap(pointer: *mut u8) -> Result<(), Error> {
 pub fn descriptors() -> Vec<Handle> {
 	let files = FILES.lock().unwrap();
 	let streams = STREAM_DESCRIPTORS.lock().unwrap();
-	let mut handles = streams.clone();
-	for (&id, open) in &files.open {
-		handles.insert(id);
-		// The compatibility C stream and its Rust clone share a position.
-		#[cfg(unix)]
-		if open.legacy {
-			handles.insert(handle(&open.file));
-		}
-		#[cfg(windows)]
-		let _ = open.legacy;
+	streams
+		.iter()
+		.chain(files.open.keys())
+		.copied()
+		.collect::<BTreeSet<_>>()
+		.into_iter()
+		.collect()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use std::io::{Read, Write};
+
+	#[test]
+	fn positional_io_preserves_the_shared_cursor() {
+		let mut file = tempfile::tempfile().unwrap();
+		file.write_all(b"old").unwrap();
+		file.seek(SeekFrom::Start(2)).unwrap();
+
+		let mut bytes = [0; 3];
+		assert_eq!(read_at(&file, &mut bytes, 0).unwrap(), 3);
+		assert_eq!(&bytes, b"old");
+		assert_eq!(file.stream_position().unwrap(), 2);
+
+		write_at(&file, b"new").unwrap();
+		assert_eq!(file.stream_position().unwrap(), 2);
+		file.rewind().unwrap();
+		file.read_exact(&mut bytes).unwrap();
+		assert_eq!(&bytes, b"new");
 	}
-	handles.into_iter().collect()
+
+	#[cfg(windows)]
+	#[test]
+	fn read_only_attribute_does_not_make_a_directory_read_only() {
+		assert!(!windows_read_only(true, true));
+		assert!(windows_read_only(false, true));
+		assert!(!windows_read_only(false, false));
+	}
 }

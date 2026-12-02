@@ -1,4 +1,3 @@
-use std::fs::File;
 use std::ptr;
 
 use crate::config::{self, Config};
@@ -124,17 +123,6 @@ pub mod ffi {
 		fn file_map(handle: i32, writable: bool, error: &mut u8) -> *mut u8;
 		unsafe fn file_unmap(view: *mut u8) -> u8;
 		fn file_descriptors() -> Vec<i32>;
-
-		type LegacyFile;
-		fn legacy_open(
-			name: &[u8],
-			access: u8,
-			disposition: u8,
-			append: bool,
-			error: &mut u8,
-		) -> Box<LegacyFile>;
-		fn legacy_clone(file: &LegacyFile, native: &mut usize) -> u8;
-		fn legacy_register(file: Box<LegacyFile>, handle: i32);
 
 		#[namespace = "platform::stream"]
 		type Stream;
@@ -432,39 +420,6 @@ unsafe fn file_unmap(view: *mut u8) -> u8 {
 }
 fn file_descriptors() -> Vec<i32> {
 	file::descriptors()
-}
-
-pub struct LegacyFile(Option<File>);
-
-fn legacy_open(name: &[u8], access: u8, mode: u8, append: bool, error: &mut u8) -> Box<LegacyFile> {
-	let result = file::open_file(name, access, disposition(mode), append);
-	*error = result.as_ref().err().copied().unwrap_or(Error::None) as u8;
-	Box::new(LegacyFile(result.ok()))
-}
-
-fn legacy_clone(file: &LegacyFile, native: &mut usize) -> u8 {
-	let cloned = file.0.as_ref().unwrap().try_clone();
-	match cloned {
-		Ok(file) => {
-			#[cfg(unix)]
-			{
-				use std::os::fd::IntoRawFd;
-				*native = file.into_raw_fd() as usize;
-			}
-			#[cfg(windows)]
-			{
-				use std::os::windows::io::IntoRawHandle;
-				*native = file.into_raw_handle() as usize;
-			}
-			Error::None as u8
-		}
-		Err(error) => Error::from(error) as u8,
-	}
-}
-
-#[allow(clippy::boxed_local)] // CXX transfers ownership of the opaque file.
-fn legacy_register(file: Box<LegacyFile>, handle: i32) {
-	file::register_legacy(handle, file.0.unwrap());
 }
 
 fn stream_open(

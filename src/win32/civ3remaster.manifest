@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- Narrow strings are UTF-8, as on the other hosts: host file names
-     (platform/src/io/vfs.cpp), std::filesystem's conversions, fopen and getenv. -->
+     (platform/io/src/vfs.rs), std::filesystem's conversions, fopen and getenv. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>

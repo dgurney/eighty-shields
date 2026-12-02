@@ -5,7 +5,6 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,8 +36,8 @@ constexpr uint32_t windows_attributes(bool directory, bool read_only) {
 	return read_only ? 0x21 : 0x80;
 }
 
-// An open file: the host's descriptor of it, never -1, which the mapped
-// file takes for none. The host checks the access it was opened with.
+// An open file. On Unix this is its host descriptor. The mapped file
+// uses -1 for no handle. The host checks the access it was opened with.
 using Handle = int;
 
 enum Access : uint8_t { reading = 1, writing = 2 };
@@ -56,18 +55,6 @@ struct Opened {
 };
 Opened open(std::string_view path, uint8_t access, Disposition disposition);
 Error close(Handle file);
-
-// A file opened as open() opens one, as the host C library's stream of it in
-// binary mode, which owns its descriptor from then on: the game's C runtime
-// streams (platform/stream.h). Its writes go to its end where `append` says
-// so. It stays among the open files until close_stream closes the stream.
-struct OpenedStream {
-	std::FILE* stream;
-	Handle handle;
-	Error error;
-};
-OpenedStream open_stream(std::string_view path, uint8_t access, Disposition disposition, bool append);
-Error close_stream(Handle file, std::FILE* stream);
 
 // Seeks from the start, the position, or the end; another value fails.
 enum class Origin : uint32_t { begin, current, end };

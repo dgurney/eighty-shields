@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
-use civ3_core::log::{Level, log};
+use civ3_core::log::{Level, fatal, log};
 
 use crate::cp1252::{self, from_utf8, lowercase, to_utf8};
 use crate::path::{self, host_bytes};
@@ -158,11 +158,6 @@ fn weakly_canonical(path: &Path) -> PathBuf {
 	normal
 }
 
-fn fail(message: std::fmt::Arguments<'_>) -> ! {
-	log(Level::Error, format_args!("fatal: {message}"));
-	std::process::abort()
-}
-
 impl Vfs {
 	pub fn init(&mut self, install: PathBuf, cwd: &[u8]) {
 		self.install = install;
@@ -266,7 +261,7 @@ impl Vfs {
 				&& resolved.install.parent().is_some_and(Path::is_dir)
 			{
 				fs::create_dir_all(parent).unwrap_or_else(|e| {
-					fail(format_args!(
+					fatal(format_args!(
 						"overlay: cannot create {}: {e}",
 						parent.display()
 					))
@@ -279,7 +274,7 @@ impl Vfs {
 				&& resolved.install.is_file()
 			{
 				fs::copy(&resolved.install, &resolved.overlay).unwrap_or_else(|e| {
-					fail(format_args!(
+					fatal(format_args!(
 						"overlay: cannot copy {}: {e}",
 						resolved.install.display()
 					))
@@ -389,13 +384,13 @@ impl Vfs {
 	pub fn hide(&mut self, guest_dir: &[u8]) {
 		let full = self.absolute(guest_dir);
 		let Some(parts) = components(&full) else {
-			fail(format_args!(
+			fatal(format_args!(
 				"overlay: {} is not in the install, so it cannot be hidden",
 				to_utf8(&full)
 			));
 		};
 		if !self.overlay_active() {
-			fail(format_args!(
+			fatal(format_args!(
 				"overlay: hiding {} needs an overlay",
 				to_utf8(&full)
 			));

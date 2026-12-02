@@ -1256,7 +1256,7 @@ zero for the two address bytes, as it does for an entry with no text.
   the file's name built in 0x104 bytes of its frame.
 - **When:** the current folder is about 0xfa characters or more (the only file is
   `LSANS.TTF`, civ3/game/install.cpp). The platform's current folder is at most 0x102
-  characters (platform/src/io/file.cpp).
+  characters (platform/io/src/file.rs).
 - **Original:** writes the rest of the path over its frame.
 - **Rewrite:** gives the platform the whole path, built as a host string.
 - **Differs:** the bytes of the original's frame past the path; the same font loads.

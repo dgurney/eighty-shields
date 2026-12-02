@@ -1,4 +1,4 @@
-// Checks of the platform's file system (platform/src/io/file.cpp) over the
+// Checks of the platform's file system (platform/io/src/file.rs) over the
 // overlay, with the game's paths. Run with `ctest --test-dir build`.
 
 #include "check.h"

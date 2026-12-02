@@ -9,18 +9,10 @@
 #include "platform/stream.h"
 #include "platform/vfs.h"
 
-#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <utility>
-#ifdef _WIN32
-#include <windows.h>
-#include <fcntl.h>
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
 
 namespace platform {
 namespace {
@@ -124,74 +116,12 @@ bool wildcard_match(std::string_view pattern, std::string_view name) {
 } // namespace vfs
 
 namespace file {
-namespace {
-
-Error legacy_error(int error) {
-	switch (error) {
-	case EACCES:
-	case EPERM: return Error::access_denied;
-	case ENOSPC: return Error::disk_full;
-	case EMFILE:
-	case ENFILE: return Error::too_many_open;
-	case EBADF: return Error::invalid_handle;
-	case EINVAL: return Error::invalid_parameter;
-	default: return Error::other;
-	}
-}
-
-} // namespace
-
 Opened open(std::string_view name, uint8_t access, Disposition disposition) {
 	const auto opened = io_bridge::file_open(bytes(name), access, static_cast<uint8_t>(disposition));
 	return {opened.handle, static_cast<Error>(opened.error)};
 }
 
 Error close(Handle handle) { return static_cast<Error>(io_bridge::file_close(handle)); }
-
-// Keep the public FILE* entry point for callers that require the host CRT.
-// Game streams never use it. The C stream owns a duplicate of the Rust
-// file's handle, so position and metadata calls see the same open file.
-OpenedStream open_stream(std::string_view name, uint8_t access, Disposition disposition, bool append) {
-	uint8_t error;
-	auto file = io_bridge::legacy_open(bytes(name), access, static_cast<uint8_t>(disposition), append, error);
-	if (error == 0) {
-		size_t native;
-		error = io_bridge::legacy_clone(*file, native);
-		if (error == 0) {
-			const bool both = (access & (reading | writing)) == (reading | writing);
-			const char* mode = both ? (append ? "a+b" : "r+b") : access & writing ? (append ? "ab" : "wb") : "rb";
-#ifdef _WIN32
-			const int flags = _O_BINARY | _O_NOINHERIT | (append ? _O_APPEND : 0) | (access & writing ? 0 : _O_RDONLY);
-			const int fd = _open_osfhandle(static_cast<intptr_t>(native), flags);
-			if (fd < 0) {
-				const auto failed = legacy_error(errno);
-				CloseHandle(reinterpret_cast<HANDLE>(native));
-				return {nullptr, -1, failed};
-			}
-			std::FILE* stream = _fdopen(fd, mode);
-#else
-			const int fd = static_cast<int>(native);
-			std::FILE* stream = fdopen(fd, mode);
-#endif
-			if (stream) {
-				io_bridge::legacy_register(std::move(file), fd);
-				return {stream, fd, Error::none};
-			}
-			error = static_cast<uint8_t>(legacy_error(errno));
-#ifdef _WIN32
-			_close(fd);
-#else
-			::close(fd);
-#endif
-		}
-	}
-	return {nullptr, -1, static_cast<Error>(error)};
-}
-
-Error close_stream(Handle handle, std::FILE* stream) {
-	close(handle);
-	return std::fclose(stream) == 0 ? Error::none : legacy_error(errno);
-}
 
 Position seek(Handle handle, int64_t offset, Origin origin) {
 	const auto position = io_bridge::file_seek(handle, offset, static_cast<uint32_t>(origin));

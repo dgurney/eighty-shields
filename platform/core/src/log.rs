@@ -102,7 +102,7 @@ pub(crate) fn bytes(level: Level, message: &[u8]) {
 	);
 }
 
-pub(crate) fn fatal(message: fmt::Arguments<'_>) -> ! {
+pub fn fatal(message: fmt::Arguments<'_>) -> ! {
 	log(Level::Error, format_args!("fatal: {message}"));
 	std::process::abort()
 }

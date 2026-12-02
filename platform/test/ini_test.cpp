@@ -1,4 +1,4 @@
-// Checks of the platform's INI files (platform/src/io/ini.cpp) over the
+// Checks of the platform's INI files (platform/io/src/ini.rs) over the
 // overlay, as the game's preferences use them. Run with `ctest --test-dir build`.
 
 #include "check.h"

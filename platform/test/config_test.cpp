@@ -1,4 +1,4 @@
-// Checks of the remaster's settings file (platform/src/io/config.cpp): the
+// Checks of the remaster's settings file (platform/io/src/config.rs): the
 // defaults written on the first run, settings the remaster no longer has
 // dropped from an older file, and the window's size kept in it. Run with
 // `ctest --test-dir build`.
