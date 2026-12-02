@@ -1,5 +1,6 @@
 // SDL objects are reached through this module. Presenters and cursors stay
 // on the video thread. SDL owns the single top-level window until exit.
+pub mod automation;
 mod dialog;
 mod gpu;
 mod renderer;
@@ -8,7 +9,7 @@ mod video;
 pub use dialog::{choose_file, message_box, no_file_dialog, warn_file};
 pub use gpu::Gpu;
 pub use renderer::Renderer;
-pub use video::{Desktop, Window, is_main_thread};
+pub use video::{is_main_thread, Desktop, Window};
 
 use std::ffi::{CStr, CString};
 use std::ptr;

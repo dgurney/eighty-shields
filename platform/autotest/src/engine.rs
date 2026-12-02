@@ -1,3 +1,4 @@
+use civ3_window::automation;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::env;
@@ -8,12 +9,12 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use civ3_core::clock::{deterministic, now_us};
-use civ3_core::log::{Level, enabled, log};
+use civ3_core::log::{enabled, log, Level};
 
 use crate::bridge::{exit, ffi, resolve_key, with_screen};
 use crate::path_from_bytes;
 use crate::screen::Frame;
-use crate::script::{self, Button, Command, Input, NET_TIMEOUT, Step, Touch, Wait};
+use crate::script::{self, Button, Command, Input, Step, Touch, Wait, NET_TIMEOUT};
 use crate::wait::{Idle, Outcome, RunningWait};
 
 #[derive(Default)]
@@ -187,7 +188,7 @@ fn block_for_control() {
 			.as_ref()
 			.unwrap()
 			.wait_readable();
-		if ffi::window_quit_requested() {
+		if automation::window_quit_requested() {
 			log(Level::Info, format_args!("window closed; exiting"));
 			exit(0);
 		}
@@ -247,53 +248,53 @@ fn finish(step: &Step, start_us: u64, profile_start: u64, mut outcome: Result<Ve
 	}
 }
 
-fn mouse(button: Button) -> ffi::MouseButton {
+fn mouse(button: Button) -> automation::MouseButton {
 	match button {
-		Button::Left => ffi::MouseButton::Left,
-		Button::Middle => ffi::MouseButton::Middle,
-		Button::Right => ffi::MouseButton::Right,
+		Button::Left => automation::MouseButton::Left,
+		Button::Middle => automation::MouseButton::Middle,
+		Button::Right => automation::MouseButton::Right,
 	}
 }
 
 fn inject(input: &Input) {
 	match *input {
-		Input::Move(x, y) => ffi::move_pointer(x, y),
+		Input::Move(x, y) => automation::move_pointer(x, y),
 		Input::Click(x, y, button) => {
-			ffi::move_pointer(x, y);
-			ffi::mouse_button(x, y, mouse(button), true);
-			ffi::mouse_button(x, y, mouse(button), false);
+			automation::move_pointer(x, y);
+			automation::mouse_button(x, y, mouse(button), true);
+			automation::mouse_button(x, y, mouse(button), false);
 		}
 		Input::Mouse(x, y, button, down) => {
-			ffi::move_pointer(x, y);
-			ffi::mouse_button(x, y, mouse(button), down);
+			automation::move_pointer(x, y);
+			automation::mouse_button(x, y, mouse(button), down);
 		}
-		Input::Wheel(notches) => ffi::wheel(notches),
+		Input::Wheel(notches) => automation::wheel(notches),
 		Input::Touch(phase, finger, x, y) => {
 			let phase = match phase {
-				Touch::Down => ffi::TouchPhase::Down,
-				Touch::Move => ffi::TouchPhase::Move,
-				Touch::Up => ffi::TouchPhase::Up,
+				Touch::Down => automation::TouchPhase::Down,
+				Touch::Move => automation::TouchPhase::Move,
+				Touch::Up => automation::TouchPhase::Up,
 			};
-			ffi::touch(phase, finger, x, y);
+			automation::touch(phase, finger, x, y);
 		}
 		Input::Focus(gained) => {
-			ffi::focus(gained);
+			automation::focus(gained);
 			if !gained {
 				HELD_MODIFIERS.set(0);
 			}
 		}
-		Input::Close => ffi::close_window(),
-		Input::Resize(w, h) => ffi::resize(w, h),
+		Input::Close => automation::close_window(),
+		Input::Resize(w, h) => automation::resize(w, h),
 		Input::Key(key, ref modifiers) => {
 			let held = HELD_MODIFIERS.get();
 			let wanted = modifiers.iter().fold(held, |mask, m| mask | m.modifier);
 			for m in modifiers.iter().filter(|m| m.modifier & held == 0) {
-				ffi::key_event(m.code, true, wanted);
+				automation::key_event(m.code, true, wanted);
 			}
-			ffi::key_event(key.code, true, wanted);
-			ffi::key_event(key.code, false, wanted);
+			automation::key_event(key.code, true, wanted);
+			automation::key_event(key.code, false, wanted);
 			for m in modifiers.iter().filter(|m| m.modifier & held == 0) {
-				ffi::key_event(m.code, false, held);
+				automation::key_event(m.code, false, held);
 			}
 		}
 		Input::KeyHold(key, down) => {
@@ -304,7 +305,7 @@ fn inject(input: &Input) {
 				held & !key.modifier
 			};
 			HELD_MODIFIERS.set(held);
-			ffi::key_event(key.code, down, held);
+			automation::key_event(key.code, down, held);
 		}
 		Input::Type(ref text) => {
 			let held = HELD_MODIFIERS.get();
@@ -316,8 +317,8 @@ fn inject(input: &Input) {
 					held
 				};
 				let key = u32::from(ch.to_ascii_lowercase());
-				ffi::key_event(key, true, modifiers);
-				ffi::key_event(key, false, modifiers);
+				automation::key_event(key, true, modifiers);
+				automation::key_event(key, false, modifiers);
 			}
 		}
 	}
@@ -401,14 +402,16 @@ fn run(command: &Command) -> Result<Vec<u8>, Vec<u8>> {
 			return Ok(path.clone());
 		}
 		Command::PresentedShot(path, w, h) => {
-			if !ffi::presented_shot(path, *w, *h) {
+			if !automation::presented_shot(path, *w, *h) {
 				return Err([b"cannot save ".as_slice(), path].concat());
 			}
 			return Ok(path.clone());
 		}
 		Command::Hash => return Ok(hash()),
 		Command::State => return Ok(state_report().into_bytes()),
-		Command::Dialog(path) => ffi::answer_dialog(path, path == b"cancel"),
+		Command::Dialog(path) => {
+			automation::answer_dialog((path != b"cancel").then(|| path.clone()))
+		}
 		Command::NetWait(players, timeout) => {
 			let mut error = Vec::new();
 			if !ffi::net_wait(*players, *timeout, &mut error) {
@@ -471,7 +474,7 @@ fn wait_over() -> bool {
 	};
 	let now = now_us();
 	let idle = if matches!(active.wait.kind, Wait::Idle(_)) {
-		let cursor = ffi::cursor();
+		let cursor = automation::cursor();
 		ENGINE.with_borrow(|engine| engine.idle.duration(now, cursor))
 	} else {
 		0
@@ -517,7 +520,7 @@ fn wait_over() -> bool {
 }
 
 pub(crate) fn tick() {
-	if !ffi::display_ready() {
+	if !automation::display_ready() {
 		return;
 	}
 	#[cfg(unix)]
@@ -590,7 +593,7 @@ pub(crate) fn next_due_us() -> u64 {
 }
 
 pub(crate) fn wait_begin(sites: [u32; 4]) {
-	let (now, cursor) = (now_us(), ffi::cursor());
+	let (now, cursor) = (now_us(), automation::cursor());
 	ENGINE.with_borrow_mut(|engine| engine.idle.begin(now, cursor, sites));
 }
 
@@ -600,7 +603,7 @@ pub(crate) fn wait_end() {
 }
 
 pub(crate) fn polled(sites: [u32; 4]) {
-	let (now, cursor) = (now_us(), ffi::cursor());
+	let (now, cursor) = (now_us(), automation::cursor());
 	ENGINE.with_borrow_mut(|engine| engine.idle.looked(now, cursor, sites));
 }
 
@@ -613,6 +616,6 @@ pub(crate) fn screen_digest() -> u64 {
 }
 
 pub(crate) fn state_report() -> String {
-	let (now, cursor) = (now_us(), ffi::cursor());
+	let (now, cursor) = (now_us(), automation::cursor());
 	ENGINE.with_borrow(|engine| engine.idle.report(now, cursor))
 }

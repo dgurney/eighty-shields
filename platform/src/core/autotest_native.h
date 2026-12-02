@@ -11,30 +11,11 @@ struct civ3_slots;
 
 namespace platform::autotest_bridge {
 struct ScreenView;
-struct KeyBinding;
 struct ValueDigest;
-enum class MouseButton : uint8_t;
-enum class TouchPhase : uint8_t;
 enum class Interval : uint8_t;
 
-bool display_ready();
 ScreenView screen_view();
 uint64_t digest_row(rust::Slice<const uint32_t> row, uint64_t seed);
-bool presented_shot(rust::Slice<const uint8_t> path, int32_t width, int32_t height);
-uint32_t cursor();
-KeyBinding key_from_name(rust::Slice<const uint8_t> name);
-void move_pointer(int32_t x, int32_t y);
-void mouse_button(int32_t x, int32_t y, MouseButton button, bool down);
-void wheel(int32_t notches);
-void touch(TouchPhase phase, uint64_t finger, int32_t x, int32_t y);
-void focus(bool gained);
-void close_window();
-void resize(uint32_t width, uint32_t height);
-void key_event(uint32_t code, bool down, uint16_t modifiers);
-#ifndef _WIN32
-bool window_quit_requested();
-#endif
-void answer_dialog(rust::Slice<const uint8_t> path, bool cancel);
 void net_take();
 bool net_flush(uint64_t timeout, rust::Vec<uint8_t>& error);
 bool net_wait(uint32_t players, uint64_t timeout, rust::Vec<uint8_t>& error);

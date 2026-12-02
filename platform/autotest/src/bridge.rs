@@ -10,27 +10,12 @@ pub(crate) mod ffi {
 		pixels: *const u32,
 	}
 
-	struct KeyBinding {
-		code: u32,
-		modifier: u16,
-	}
-
 	struct ValueDigest {
 		registered: bool,
 		hash: u64,
 		elsewhere: u64,
 	}
 
-	enum MouseButton {
-		Left,
-		Middle,
-		Right,
-	}
-	enum TouchPhase {
-		Down,
-		Move,
-		Up,
-	}
 	enum Interval {
 		Startup,
 		Wait,
@@ -41,23 +26,8 @@ pub(crate) mod ffi {
 	// calls consume borrowed arguments synchronously and never retain them.
 	unsafe extern "C++" {
 		include!("core/autotest_native.h");
-		fn display_ready() -> bool;
 		fn screen_view() -> ScreenView;
 		fn digest_row(row: &[u32], seed: u64) -> u64;
-		fn presented_shot(path: &[u8], width: i32, height: i32) -> bool;
-		fn cursor() -> u32;
-		fn key_from_name(name: &[u8]) -> KeyBinding;
-		fn move_pointer(x: i32, y: i32);
-		fn mouse_button(x: i32, y: i32, button: MouseButton, down: bool);
-		fn wheel(notches: i32);
-		fn touch(phase: TouchPhase, finger: u64, x: i32, y: i32);
-		fn focus(gained: bool);
-		fn close_window();
-		fn resize(width: u32, height: u32);
-		fn key_event(code: u32, down: bool, modifiers: u16);
-		#[cfg(unix)]
-		fn window_quit_requested() -> bool;
-		fn answer_dialog(path: &[u8], cancel: bool);
 		fn net_take();
 		fn net_flush(timeout: u64, error: &mut Vec<u8>) -> bool;
 		fn net_wait(players: u32, timeout: u64, error: &mut Vec<u8>) -> bool;
@@ -118,11 +88,7 @@ use crate::engine::{
 use crate::prefix::root_slot_free;
 
 pub(crate) fn resolve_key(name: &[u8]) -> Option<Key> {
-	let key = ffi::key_from_name(name);
-	(key.code != 0).then_some(Key {
-		code: key.code,
-		modifier: key.modifier,
-	})
+	civ3_window::automation::key_from_name(name).map(|(code, modifier)| Key { code, modifier })
 }
 
 pub(crate) fn with_screen<T>(read: impl FnOnce(Screen<'_>) -> T) -> T {

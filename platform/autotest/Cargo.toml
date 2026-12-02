@@ -6,10 +6,11 @@ rust-version = "1.88"
 publish = false
 
 [features]
-bridge = ["dep:cxx", "dep:cxx-build", "dep:libc"]
+bridge = ["dep:cxx", "dep:cxx-build", "dep:libc", "dep:civ3-window"]
 
 [dependencies]
 civ3-core = { path = "../core" }
+civ3-window = { path = "../window", features = ["bridge"], optional = true }
 cxx = { version = "=1.0.205", optional = true }
 png = "0.18"
 

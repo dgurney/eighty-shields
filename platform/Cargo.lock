@@ -164,6 +164,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "civ3-autotest"
+version = "0.1.0"
+dependencies = [
+ "civ3-core",
+ "civ3-window",
+ "cxx",
+ "cxx-build",
+ "libc",
+ "png",
+ "rustix",
+ "tempfile",
+]
+
+[[package]]
 name = "civ3-core"
 version = "0.1.0"
 dependencies = [
@@ -232,6 +246,7 @@ name = "civ3-platform"
 version = "0.1.0"
 dependencies = [
  "civ3-audio",
+ "civ3-autotest",
  "civ3-core",
  "civ3-io",
  "civ3-movie",

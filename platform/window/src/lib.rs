@@ -26,3 +26,6 @@ mod rounds;
 mod sdl;
 #[cfg(feature = "bridge")]
 mod window;
+
+#[cfg(feature = "bridge")]
+pub use sdl::automation;

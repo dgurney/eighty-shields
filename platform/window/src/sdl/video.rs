@@ -8,8 +8,7 @@ use crate::bridge::ffi;
 use super::{c_string, error};
 
 // SDL retains the top-level window until process exit. Window methods obey
-// SDL's video-thread restrictions. The value also passes through the legacy
-// host display accessor for the autotest's SDL event injection.
+// SDL's video-thread restrictions.
 #[derive(Clone, Copy)]
 pub struct Window(usize);
 

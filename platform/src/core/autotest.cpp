@@ -3,17 +3,12 @@
 #include "civ3-core/src/bridge.rs.h"
 #include "profile.h"
 
-#include "platform/dialog.h"
 #include "platform/host/display.h"
-#include "platform/host/game_window.h"
 #include "platform/host/net.h"
 #include "platform/host/process.h"
 #include "platform/host/rounds.h"
 #include "platform/log.h"
 
-#include <SDL3/SDL.h>
-
-#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <string_view>
@@ -60,48 +55,9 @@ std::array<uint32_t, 4> wait_sites() {
 autotest::ValueHash g_value_hash = nullptr;
 autotest::RandState g_rand_state = nullptr;
 
-void push_mouse(int x, int y, Uint8 button, bool down) {
-	float wx, wy;
-	display::screen_to_window(x, y, &wx, &wy);
-	SDL_Event ev{};
-	const auto window = SDL_GetWindowID(display::window());
-	if (button == 0) {
-		ev.type = SDL_EVENT_MOUSE_MOTION;
-		ev.motion.windowID = window;
-		ev.motion.which = autotest::kScriptDevice;
-		ev.motion.x = wx;
-		ev.motion.y = wy;
-	} else {
-		ev.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-		ev.button.windowID = window;
-		ev.button.which = autotest::kScriptDevice;
-		ev.button.button = button;
-		ev.button.down = down;
-		ev.button.clicks = 1;
-		ev.button.x = wx;
-		ev.button.y = wy;
-	}
-	SDL_PushEvent(&ev);
-}
-
-SDL_Keymod modifier_for(SDL_Keycode key) {
-	switch (key) {
-	case SDLK_LSHIFT: return SDL_KMOD_LSHIFT;
-	case SDLK_RSHIFT: return SDL_KMOD_RSHIFT;
-	case SDLK_LCTRL: return SDL_KMOD_LCTRL;
-	case SDLK_RCTRL: return SDL_KMOD_RCTRL;
-	case SDLK_LALT: return SDL_KMOD_LALT;
-	case SDLK_RALT: return SDL_KMOD_RALT;
-	case SDLK_LGUI: return SDL_KMOD_LGUI;
-	case SDLK_RGUI: return SDL_KMOD_RGUI;
-	default: return SDL_KMOD_NONE;
-	}
-}
-
 } // namespace
 
 namespace platform::autotest_bridge {
-bool display_ready() { return host::display::ready(); }
 ScreenView screen_view() {
 	const auto mode = host::display::current_mode();
 	return {mode.width, mode.height, host::display::screen_pitch(), host::display::screen()};
@@ -109,73 +65,6 @@ ScreenView screen_view() {
 uint64_t digest_row(rust::Slice<const uint32_t> row, uint64_t seed) {
 	return host::rounds::digest(row.data(), row.size() * sizeof(uint32_t), seed);
 }
-bool presented_shot(rust::Slice<const uint8_t> path, int32_t width, int32_t height) {
-	return host::display::save_presented(text(path), width, height);
-}
-uint32_t cursor() { return static_cast<uint32_t>(game_window::shown_cursor()); }
-
-KeyBinding key_from_name(rust::Slice<const uint8_t> name) {
-	const auto key_name = text(name);
-	const auto key = key_name == "shift" ? SDLK_LSHIFT : key_name == "ctrl" ? SDLK_LCTRL :
-	                 key_name == "alt" ? SDLK_LALT : SDL_GetKeyFromName(key_name.c_str());
-	return {key, modifier_for(key)};
-}
-void move_pointer(int32_t x, int32_t y) { push_mouse(x, y, 0, false); }
-void mouse_button(int32_t x, int32_t y, MouseButton button, bool down) {
-	const auto id = button == MouseButton::Left ? SDL_BUTTON_LEFT :
-	                button == MouseButton::Middle ? SDL_BUTTON_MIDDLE : SDL_BUTTON_RIGHT;
-	push_mouse(x, y, id, down);
-}
-void wheel(int32_t notches) {
-	SDL_Event ev{};
-	ev.type = SDL_EVENT_MOUSE_WHEEL;
-	ev.wheel.windowID = SDL_GetWindowID(host::display::window());
-	ev.wheel.which = autotest::kScriptDevice;
-	ev.wheel.y = static_cast<float>(notches);
-	SDL_PushEvent(&ev);
-}
-void touch(TouchPhase phase, uint64_t finger, int32_t x, int32_t y) {
-	float wx, wy;
-	host::display::screen_to_window(x, y, &wx, &wy);
-	const auto window = host::display::window();
-	int w = 1, h = 1;
-	SDL_GetWindowSize(window, &w, &h);
-	SDL_Event ev{};
-	ev.type = phase == TouchPhase::Down ? SDL_EVENT_FINGER_DOWN :
-	          phase == TouchPhase::Up ? SDL_EVENT_FINGER_UP : SDL_EVENT_FINGER_MOTION;
-	ev.tfinger.windowID = SDL_GetWindowID(window);
-	ev.tfinger.touchID = autotest::kScriptDevice;
-	ev.tfinger.fingerID = finger;
-	ev.tfinger.x = wx / static_cast<float>(std::max(w, 1));
-	ev.tfinger.y = wy / static_cast<float>(std::max(h, 1));
-	ev.tfinger.pressure = phase == TouchPhase::Up ? 0.0f : 1.0f;
-	SDL_PushEvent(&ev);
-}
-void focus(bool gained) { game_window::queue_focus(gained); }
-void close_window() { game_window::queue_close(); }
-void resize(uint32_t width, uint32_t height) { host::display::request_fit(width, height); }
-void key_event(uint32_t code, bool down, uint16_t modifiers) {
-	SDL_Event ev{};
-	ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-	ev.key.windowID = SDL_GetWindowID(host::display::window());
-	ev.key.which = autotest::kScriptDevice;
-	ev.key.key = code;
-	ev.key.scancode = SDL_GetScancodeFromKey(code, nullptr);
-	ev.key.mod = modifiers;
-	ev.key.down = down;
-	SDL_PushEvent(&ev);
-}
-#ifndef _WIN32
-bool window_quit_requested() {
-	SDL_PumpEvents();
-	SDL_Event event;
-	return SDL_PeepEvents(&event, 1, SDL_PEEKEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT) > 0;
-}
-#endif
-void answer_dialog(rust::Slice<const uint8_t> path, bool cancel) {
-	dialog::answer(cancel ? std::nullopt : std::optional(text(path)));
-}
-
 void net_take() { host::net::take(); }
 bool net_flush(uint64_t timeout, rust::Vec<uint8_t>& error) {
 	std::string message;
