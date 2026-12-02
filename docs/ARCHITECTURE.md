@@ -558,7 +558,7 @@ roster, send messages, leave, or stop the session synchronously.
   `ctest -R '^overlay_rust$'` checks its input routing, RNG counters, inspector,
   and log buffer.
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
-  `@<file>` (`platform/src/core/autotest.cpp`), using 1024×768 game coordinates:
+  `@<file>` (`civ3-autotest`), using 1024×768 game coordinates:
   `move`, `click`, `mouse down|up`, `wheel`, `touch`, `key`, `keydown`/`keyup`,
   `type`, `focus lost|gained`, `close`, `resize <w> <h>`, `wait <ms>`,
   `wait idle [timeout]`, `wait change [timeout]`, `wait stable [ms [timeout]]`,

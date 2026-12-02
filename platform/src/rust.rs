@@ -1,5 +1,6 @@
 // Bundle the platform CXX bridges with one copy of the Rust runtime.
 pub use civ3_audio as audio;
+pub use civ3_autotest as autotest;
 pub use civ3_core as core;
 pub use civ3_io as io;
 pub use civ3_movie as movie;

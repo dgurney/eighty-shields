@@ -1,0 +1,26 @@
+[package]
+name = "civ3-autotest"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+bridge = ["dep:cxx", "dep:cxx-build", "dep:libc"]
+
+[dependencies]
+civ3-core = { path = "../core" }
+cxx = { version = "=1.0.205", optional = true }
+png = "0.18"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["event", "use-libc"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { version = "0.2", optional = true }
+
+[build-dependencies]
+cxx-build = { version = "=1.0.205", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

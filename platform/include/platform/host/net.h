@@ -1,6 +1,6 @@
 // What the platform's own parts ask of the network session
-// (platform/net.h), besides the game's calls: the steps of a scripted
-// session in deterministic mode (platform/src/autotest.cpp), and the build's
+// (platform/net.h), besides the game's calls: the steps of a civ3-autotest
+// session in deterministic mode, and the build's
 // identity that peers compare.
 //
 // In deterministic mode the game stops between the steps of its script or

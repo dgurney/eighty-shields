@@ -461,7 +461,7 @@ struct Unit {
 /// How the jobs are played, decided from the job list and the worker budget alone, so
 /// a run plays the same schedule every time and nothing estimates it from earlier ones.
 ///
-/// A unit plays its sessions' shared prefix once, from a root (platform/src/core/prefix.cpp).
+/// A unit plays its sessions' shared prefix once, from a civ3-autotest root.
 /// With the shared slot pool, the root then plays their suffixes side by side, each
 /// in a slot of the pool as soon as it has one, so a unit takes about as long as its
 /// longest session and a group stays whole. Units of more sessions start first, as

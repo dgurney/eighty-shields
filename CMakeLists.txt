@@ -266,7 +266,7 @@ endif()
 target_include_directories(platform PUBLIC platform/include PRIVATE platform/src "${rust_target_dir}/cxxbridge")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	# A prefix replay's root takes a slot of the shared pool for each suffix
-	# it plays beside the others (platform/src/core/prefix.cpp).
+	# it plays beside the others (civ3-autotest).
 	target_sources(platform PRIVATE tools/slot/civ3_slot.c)
 	set_source_files_properties(tools/slot/civ3_slot.c PROPERTIES COMPILE_DEFINITIONS CIV3_SLOT_LIBRARY)
 	target_include_directories(platform PRIVATE tools/slot)
@@ -610,7 +610,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 		list(APPEND rust_test_env "CARGO_TARGET_${rust_env_upper}_RUSTFLAGS=${rust_instrument} -Cforce-frame-pointers=yes")
 		set(rust_test_panic -Zpanic-abort-tests)
 	endif()
-	set(rust_test_components net audio core io movie render2d window)
+	set(rust_test_components net audio autotest core io movie render2d window)
 	if(CIV3_DEBUG_OVERLAY)
 		list(APPEND rust_test_components overlay)
 	endif()
