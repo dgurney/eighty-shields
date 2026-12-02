@@ -100,4 +100,4 @@ ui_screens trade_double_click 0x005afbd0 outside_boxes | busy=0 form_shown=true
 ui_screens trade_double_click 0x005afbd0 box_without_civ | busy=0 civ=-1 form_shown=true
 ui_screens trade_double_click 0x005afbd0 partner_box_diplomacy | busy=0 civ=6 other=6 diplomacy_shown=false form_shown=false
 ui_screens trade_button 0x005ab660 other_id | form_shown=true
-ui_screens wonders_screen_wheel 0x005d1560 pages | first=0x88704c8a up_at_top=true down=0x1e1ed93e down_again=0x03def1b9 up_is_down=true steps_to_end=9 end=0x5e501c31
+ui_screens wonders_screen_wheel 0x005d1560 pages | first=0x88704c8a up_at_top=true down=0x1e1ed93e down_again=0x03def1b9 up_is_down=true steps_to_end=9 end=0x34ddf143

@@ -33,7 +33,9 @@ pub fn rasterize(commands: &[Command], transform: Transform) -> (Vec<u8>, Placem
 		Command::Close => PathEl::ClosePath,
 	});
 	let mut flattened = Vec::new();
-	flatten(path, 1. / 64., |element| flattened.push(element));
+	// Chords can miss pixel centers near a hinted curve. Keep the
+	// tolerance well below the TrueType grid's 1/64 of a pixel.
+	flatten(path, 1. / 4096., |element| flattened.push(element));
 	let edges: Vec<_> = segments(flattened)
 		.map(|segment| match segment {
 			PathSeg::Line(line) => line,
@@ -65,9 +67,9 @@ pub fn rasterize(commands: &[Command], transform: Transform) -> (Vec<u8>, Placem
 		}
 	}
 
-	// The shipped Lucida Sans uses simple dropout control excluding stubs
-	// (SCANTYPE 1 in the FreeType v35 outline tags). Use that rule for
-	// monochrome outlines here because Skrifa does not return a scan mode.
+	// Use Lucida Sans's common mode, simple dropout control without stubs.
+	// FreeType v35's outline tags show that '#' and '*' disable dropouts.
+	// Skrifa exposes the fitted outline without those per-glyph modes.
 	for (vertical, lines, across) in axes {
 		for (line, spans) in lines.iter().enumerate() {
 			for span in spans {
