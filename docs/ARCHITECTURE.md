@@ -21,7 +21,7 @@ and the platform services in `platform/`:
 ```
  civ3/      native C++20 game logic, UI, engine, net, CRT, DCL (civ3::) ─┐
  jgl/       native C++20 graphics/window library (jgl::) ────────────────┼─> Civ3Remaster
- platform/  host services on SDL3, FreeType, Symphonia, FFmpeg, ENet ────┤
+ platform/  host services on SDL3, Symphonia, FFmpeg, ENet           ────┤
  src/       launcher, native startup, static constructor ordering ───────┘
 ```
 
@@ -50,7 +50,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
 | `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, surface, and palette library (`include/jgl/`, `crt.cpp`, `start.cpp`, `test/`). |
-| `platform/` | Host services on SDL3, SDL_GPU, FreeType, Symphonia, FFmpeg, ENet, and Dear ImGui. The Rust crates in `platform/` implement core runtime services, I/O, audio, and networking behind the C++ platform APIs. |
+| `platform/` | Host services on SDL3, SDL_GPU, Symphonia, FFmpeg, ENet, and Dear ImGui. The Rust crates in `platform/` implement core runtime services, I/O, audio, networking, and software rendering behind the C++ platform APIs. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
@@ -490,10 +490,13 @@ explores, the search installs host-side memos (`civ3/include/civ3/game/enemy_sca
   (`platform/include/platform/surface.h`), which stand for jgl's DIB
   sections and their DCs; `jgl` presents by copying the primary surface
   (`platform::surface::present`) to the virtual screen buffer
-  (`platform/src/video/surface.cpp`, XRGB8888). Text is drawn and measured
-  in FreeType fonts with Windows' metrics (`platform/include/platform/text.h`),
-  and display modes are plain width, height, depth, and rate
-  (`platform/include/platform/display.h`).
+  (XRGB8888).
+- The `civ3-render2d` crate owns the surfaces, fonts, and pens. A surface's
+  allocation stays at one address until destruction so jgl can draw through
+  its pixel pointer between platform calls. Headless presents queue RGB555
+  spans until the display reads them. Text uses Windows metrics and TrueType
+  hinting from skrifa, with zeno masks for glyphs and smooth lines. The
+  terrain decoder reads palette indices from the install using pcx.
 - `platform/src/video/display.cpp` manages virtual display modes, the SDL window,
   HiDPI scaling (`civ3remaster.ini`), and SDL_GPU presentation.
 - Presentation never stalls the game on vblank; instead, blitting to the
@@ -603,7 +606,7 @@ roster, send messages, leave, or stop the session synchronously.
   `golden seeds`, `golden gate`), save diffing (`savediff [--unset]`), save
   debug-bit toggling (`savedebug`), and socket control (`control`).
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
-  `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`,
+  `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `render2d_rust`,
   `version`, `version_deterministic`, `build_version`), window tests
   (`window_close_*`, `window_resize_*`), JGL tests (`jgl_keyed`,
   `jgl_exit_status`), text buffer tests (`civ3_text`, `civ3_text_overflow`),

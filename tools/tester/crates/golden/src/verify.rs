@@ -6,7 +6,7 @@
 //! Screen hashes and memory hashes are excluded: value, `--unset` save, and
 //! file hashes match across x86-64 GCC, x86-64 Clang, arm64 Linux, and macOS
 //! Apple Silicon, whereas memory hashes are build-specific and screen hashes
-//! depend on FreeType and host `libm`.
+//! depend on the renderer and host `libm`.
 
 use crate::check;
 use crate::key;

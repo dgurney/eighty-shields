@@ -18,7 +18,7 @@ Civilization III Complete install.
 |---|---|
 | Game code | Native C++20: menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
 | Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
-| Text, input | FreeType with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
+| Text, input | Rust glyph rasterization with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
 | Saves | Original `.SAV` format, interchangeable with the original game |
 | Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink video via FFmpeg |
 | Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
@@ -42,12 +42,12 @@ Configuring and building require no `CIV3_DIR` or game files.
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, a C++ compiler, Rust 1.88+ with Cargo, FreeType, and on
+Requirements: CMake ≥ 3.28, Ninja, a C++ compiler, Rust 1.88+ with Cargo, and on
 Linux the Vulkan loader. The supported compilers are those of Fedora 45 (GCC 16.2, Clang 23.1)
 and of Xcode 27.2 (Apple clang 21.0); older versions are untested. On macOS, Xcode command line tools plus:
 
 ```sh
-brew install cmake ninja rust freetype sdl3 glslang innoextract   # sdl3, glslang optional
+brew install cmake ninja rust sdl3 glslang innoextract   # sdl3, glslang optional
 ```
 
 ```sh
@@ -55,7 +55,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 is built from source if not installed. The build fetches FFmpeg (Bink and PCX decoders)
+SDL3 is built from source if not installed. The build fetches FFmpeg (Bink decoders)
 and Dear ImGui. Cargo builds the Rust audio engine with Symphonia and the ENet
 transport. A release build enables `-O3` and LTO with the debug overlay off by default
 (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh --release` builds and runs it

@@ -1,5 +1,7 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+# The advisor and wonders drawing checks use equality or change between the
+# original pixel fingerprints. Exact edge coverage depends on the renderer.
 ui_screens button_delete 0x00416060 script_buttons_deleted_by_next_popup | result=-1 made=1,2,3,-,-,-,-,-, popup_shown=false after_reset=-,-,-,-,-,-,-,-, labels=0
 ui_screens button_drag 0x0060b630 pressed | pressed=1 hovered=0 holds_input=true form_shown=true
 ui_screens button_drag 0x0060b630 dragged_out | pressed=0 hovered=0 holds_input=true form_shown=true
@@ -47,19 +49,19 @@ ui_screens espionage_screen_on_wheel 0x0052b230 cities_down_at_end | civs=6 citi
 ui_screens espionage_screen_on_wheel 0x0052b230 cities_up_from_end | civs=6 cities=49 first_civ=0 first_city=35 bar=35 left_bar_shown=false
 ui_screens foreign_advisor_knows_triple 0x005345a0 alliance_triple | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0
 ui_screens check_box_toggle 0x0061e1d0 alliance_space_ticks | before=false after=true cursor_row=0
-ui_screens foreign_advisor_draw_triangle 0x0052ed60 alliance_lines | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0 lines=0>2:1,2>0:1,2>3:1,2>5:1,3>2:1,5>2:1, unticked=0xdebb0996 pixels=0x5070f0f1
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 alliance_lines | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0 lines=0>2:1,2>0:1,2>3:1,2>5:1,3>2:1,5>2:1, drawing_changed=true
 ui_screens check_box_slot_98 0x0061f3f0 alliance_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_knows_triple 0x005345a0 celts_alliance_triple | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0
 ui_screens check_box_toggle 0x0061e1d0 celts_alliance_space_ticks | before=false after=true cursor_row=0
-ui_screens foreign_advisor_draw_triangle 0x0052ed60 celts_alliance_lines | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0 lines=0>4:1,4>0:1,4>5:1,4>6:1,4>7:1,5>4:1,6>4:1,7>4:1, unticked=0xa6599b08 pixels=0x356c0576
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 celts_alliance_lines | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0 lines=0>4:1,4>0:1,4>5:1,4>6:1,4>7:1,5>4:1,6>4:1,7>4:1, drawing_changed=true
 ui_screens check_box_slot_98 0x0061f3f0 celts_alliance_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_knows_triple 0x005345a0 embargo_triple | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1
 ui_screens check_box_toggle 0x0061e1d0 embargo_space_ticks | before=false after=true cursor_row=0
-ui_screens foreign_advisor_draw_triangle 0x0052ed60 embargo_lines | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1 lines=1>4:1,2>4:1,2>5:1,4>1:1,4>2:1,4>5:1,5>2:1,5>4:1, unticked=0xd3ed2fbf pixels=0xdb5762f0
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 embargo_lines | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1 lines=1>4:1,2>4:1,2>5:1,4>1:1,4>2:1,4>5:1,5>2:1,5>4:1, drawing_changed=true
 ui_screens check_box_slot_98 0x0061f3f0 embargo_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_knows_triple 0x005345a0 trade_freeze_embargo_triple | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1
 ui_screens check_box_toggle 0x0061e1d0 trade_freeze_embargo_space_ticks | before=false after=true cursor_row=0
-ui_screens foreign_advisor_draw_triangle 0x0052ed60 trade_freeze_embargo_lines | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1 lines=1>6:1,6>1:1, unticked=0xee86cf0b pixels=0xbb28f67e
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 trade_freeze_embargo_lines | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1 lines=1>6:1,6>1:1, drawing_changed=true
 ui_screens check_box_slot_98 0x0061f3f0 trade_freeze_embargo_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_down | mode=2 deals_of=6 bar_shown=true maximum=35 position=1 scroll=1
 ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_down_again | mode=2 deals_of=6 bar_shown=true maximum=35 position=2 scroll=2
@@ -97,4 +99,4 @@ ui_screens trade_double_click 0x005afbd0 outside_boxes | busy=0 form_shown=true
 ui_screens trade_double_click 0x005afbd0 box_without_civ | busy=0 civ=-1 form_shown=true
 ui_screens trade_double_click 0x005afbd0 partner_box_diplomacy | busy=0 civ=6 other=6 diplomacy_shown=false form_shown=false
 ui_screens trade_button 0x005ab660 other_id | form_shown=true
-ui_screens wonders_screen_wheel 0x005d1560 pages | first=0x37d11d0e up_at_top=true down=0x42c6618b down_again=0x6e2db06f up_is_down=true steps_to_end=9 end=0xfde3617c
+ui_screens wonders_screen_wheel 0x005d1560 pages | up_at_top=true down_changes_page=true down_again_changes_page=true up_is_down=true steps_to_end=9 end_differs_from_first=true

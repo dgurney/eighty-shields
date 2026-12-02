@@ -158,7 +158,7 @@ set -euo pipefail
 sudo apt-get update
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
 	build-essential clang cmake ninja-build git rsync pkg-config nasm ccache gdb strace \
-	libfreetype-dev libvulkan-dev libx11-dev libxext-dev libxrandr-dev \
+	libvulkan-dev libx11-dev libxext-dev libxrandr-dev \
 	libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
 	libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev \
 	libasound2-dev libpulse-dev libudev-dev libdbus-1-dev glslang-tools

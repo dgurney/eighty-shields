@@ -1,0 +1,494 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use civ3_core::log::{Level, log};
+use civ3_io::{cp1252, vfs};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::{DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, Target};
+use skrifa::raw::TableProvider;
+use skrifa::raw::tables::gasp::GaspRangeBehavior;
+use skrifa::string::StringId;
+use skrifa::{FontRef, MetadataProvider};
+use zeno::{Command, Mask, PathBuilder, Transform};
+
+use crate::Handles;
+use crate::bridge::ffi::{Metrics, Rect};
+use crate::surfaces::Surface;
+
+const FALLBACK: &[u8] = b"C:\\Civ3\\Conquests\\LSANS.TTF";
+
+pub struct Fonts {
+	pub handles: Handles<Font>,
+	files: HashMap<PathBuf, Arc<Face>>,
+	families: HashMap<String, Arc<Face>>,
+	fallback: Option<Arc<Face>>,
+	system: Option<u32>,
+}
+
+impl Fonts {
+	pub fn new() -> Self {
+		Self {
+			handles: Handles::new(0x04020000),
+			files: HashMap::new(),
+			families: HashMap::new(),
+			fallback: None,
+			system: None,
+		}
+	}
+
+	pub fn load_file(&mut self, guest: &[u8]) -> bool {
+		let Some(path) = vfs::to_host(guest) else {
+			return false;
+		};
+		let face = if let Some(face) = self.files.get(&path) {
+			Arc::clone(face)
+		} else {
+			let Some(face) = std::fs::read(&path).ok().and_then(Face::new) else {
+				return false;
+			};
+			let face = Arc::new(face);
+			self.files.insert(path.clone(), Arc::clone(&face));
+			face
+		};
+		log(
+			Level::Debug,
+			format_args!("font family '{}' -> {}", face.name, path.display()),
+		);
+		self.register(face);
+		true
+	}
+
+	fn register(&mut self, face: Arc<Face>) {
+		if self.fallback.is_none() {
+			self.fallback = Some(Arc::clone(&face));
+		}
+		self.families.insert(face.name.to_lowercase(), face);
+	}
+
+	pub fn create(
+		&mut self,
+		family: &[u8],
+		height: i32,
+		bold: bool,
+		italic: bool,
+		underline: bool,
+	) -> u32 {
+		self.handles.insert(Font {
+			family: cp1252::to_utf8(family),
+			ppem: if height == 0 { 12 } else { height.max(1) },
+			bold,
+			italic,
+			underline,
+			instance: None,
+		})
+	}
+
+	pub fn system(&mut self) -> u32 {
+		if let Some(handle) = self.system {
+			return handle;
+		}
+		let handle = self.create(b"System", 16, false, false, false);
+		self.system = Some(handle);
+		handle
+	}
+
+	pub fn measured(&mut self, mut handle: u32) -> Option<&mut Instance> {
+		if !self.handles.entries.contains_key(&handle) {
+			handle = self.system();
+		}
+		self.instance(handle)
+	}
+
+	pub fn instance(&mut self, handle: u32) -> Option<&mut Instance> {
+		if self.handles.entries.get(&handle)?.instance.is_none() {
+			if self.fallback.is_none() {
+				self.load_file(FALLBACK);
+			}
+			let font = self.handles.entries.get_mut(&handle).unwrap();
+			let face = self
+				.families
+				.get(&font.family.to_lowercase())
+				.or(self.fallback.as_ref());
+			let Some(face) = face else {
+				log(
+					Level::Error,
+					format_args!("cannot load a font for '{}'", font.family),
+				);
+				return None;
+			};
+			font.instance = Some(Box::new(Instance::new(Arc::clone(face), font)));
+		}
+		self.handles
+			.entries
+			.get_mut(&handle)?
+			.instance
+			.as_deref_mut()
+	}
+}
+
+struct Face {
+	name: String,
+	bytes: Vec<u8>,
+}
+
+impl Face {
+	fn new(bytes: Vec<u8>) -> Option<Self> {
+		let font = Self::first(&bytes)?;
+		// LSANS.TTF is registered under its legacy Windows family name.
+		let name = font
+			.localized_strings(StringId::FAMILY_NAME)
+			.english_or_first()?
+			.to_string();
+		if name.is_empty() || font.head().ok()?.units_per_em() == 0 {
+			return None;
+		}
+		Some(Self { name, bytes })
+	}
+
+	fn first(bytes: &[u8]) -> Option<FontRef<'_>> {
+		skrifa::raw::FileRef::new(bytes).ok()?.fonts().next()?.ok()
+	}
+
+	fn font_ref(&self) -> FontRef<'_> {
+		Self::first(&self.bytes).expect("registered font")
+	}
+}
+
+pub struct Font {
+	family: String,
+	ppem: i32,
+	bold: bool,
+	italic: bool,
+	underline: bool,
+	instance: Option<Box<Instance>>,
+}
+
+#[derive(Default)]
+struct Glyph {
+	advance: i32,
+	left: i32,
+	top: i32,
+	width: i32,
+	height: i32,
+	coverage: Vec<u8>,
+}
+
+pub struct Instance {
+	face: Arc<Face>,
+	ppem: Size,
+	pub metrics: Metrics,
+	underline: Option<(i32, i32)>,
+	antialias: bool,
+	bold: bool,
+	transform: Transform,
+	smooth: Option<HintingInstance>,
+	mono: Option<HintingInstance>,
+	glyphs: [Option<Box<Glyph>>; 512],
+}
+
+impl Instance {
+	fn new(face: Arc<Face>, font: &Font) -> Self {
+		let data = face.font_ref();
+		let upem = f64::from(data.head().unwrap().units_per_em());
+		let scale = |units: i32| (f64::from(units) * f64::from(font.ppem) / upem).round() as i32;
+		let hhea = data.hhea().ok();
+		let (asc, desc) = data.os2().map_or_else(
+			|_| {
+				hhea.as_ref().map_or((0, 0), |h| {
+					(
+						i32::from(h.ascender().to_i16()),
+						-i32::from(h.descender().to_i16()),
+					)
+				})
+			},
+			|os2| {
+				(
+					i32::from(os2.us_win_ascent()),
+					i32::from(os2.us_win_descent()),
+				)
+			},
+		);
+		let ascent = scale(asc);
+		let descent = scale(desc);
+		let height = ascent + descent;
+		let metrics = Metrics {
+			height,
+			ascent,
+			descent,
+			internal_leading: height - font.ppem,
+			external_leading: hhea.map_or(0, |h| {
+				scale(
+					i32::from(h.line_gap().to_i16())
+						- (asc + desc
+							- (i32::from(h.ascender().to_i16())
+								- i32::from(h.descender().to_i16()))),
+				)
+				.max(0)
+			}),
+		};
+		let underline = font.underline.then(|| {
+			data.post().map_or((0, 1), |p| {
+				let thickness = i32::from(p.underline_thickness().to_i16());
+				// The prior rasterizer exposes the top edge of the underline
+				// from the post table's center position in units above baseline.
+				let top = i32::from(p.underline_position().to_i16()) - thickness / 2;
+				(-scale(top), scale(thickness).max(1))
+			})
+		});
+		let antialias = data
+			.gasp()
+			.ok()
+			.and_then(|table| {
+				table
+					.gasp_ranges()
+					.iter()
+					.find(|r| i32::from(r.range_max_ppem()) >= font.ppem)
+					.map(|r| {
+						r.range_gasp_behavior()
+							.contains(GaspRangeBehavior::GASP_DOGRAY)
+					})
+			})
+			.unwrap_or(true);
+		let ppem = Size::new(font.ppem as f32);
+		let make_hinter = |target| {
+			HintingInstance::new(
+				&data.outline_glyphs(),
+				ppem,
+				LocationRef::default(),
+				HintingOptions {
+					engine: Engine::Interpreter,
+					target,
+				},
+			)
+			.ok()
+		};
+		let smooth = if antialias {
+			make_hinter(Target::default())
+		} else {
+			None
+		};
+		let mono = make_hinter(Target::Mono);
+		// GDI synthesizes a ~12-degree oblique. Flip the font's y-up
+		// outlines to the surface's y-down coordinates about the baseline.
+		let shear = if font.italic {
+			0x366a as f32 / 65536.
+		} else {
+			0.
+		};
+		Self {
+			face,
+			ppem,
+			metrics,
+			underline,
+			antialias,
+			bold: font.bold,
+			transform: Transform::new(1., 0., shear, -1., 0., 0.),
+			smooth,
+			mono,
+			glyphs: std::array::from_fn(|_| None),
+		}
+	}
+
+	fn glyph(&mut self, ch: u8, mono: bool) -> &Glyph {
+		let mono = mono || !self.antialias;
+		let index = usize::from(ch) + usize::from(mono) * 256;
+		if self.glyphs[index].is_none() {
+			self.glyphs[index] = Some(Box::new(self.rasterize(ch, mono)));
+		}
+		self.glyphs[index].as_deref().unwrap()
+	}
+
+	fn rasterize(&self, ch: u8, mono: bool) -> Glyph {
+		let font = self.face.font_ref();
+		let id = font
+			.charmap()
+			.map(cp1252::to_unicode(ch))
+			.unwrap_or_default();
+		let Some(outline) = font.outline_glyphs().get(id) else {
+			return Glyph::default();
+		};
+		let mut pen = Path::default();
+		let unhinted = DrawSettings::unhinted(self.ppem, LocationRef::default());
+		let hinter = if mono { &self.mono } else { &self.smooth };
+		let settings = hinter
+			.as_ref()
+			.map_or(unhinted, |h| DrawSettings::hinted(h, false));
+		let Ok(metrics) = outline.draw(settings, &mut pen) else {
+			return Glyph::default();
+		};
+		let advance = metrics.advance_width.or_else(|| {
+			font.glyph_metrics(self.ppem, LocationRef::default())
+				.advance_width(id)
+		});
+		let advance = (advance.unwrap_or_default() + 0.5).floor() as i32 + i32::from(self.bold);
+		if pen.0.is_empty() {
+			return Glyph {
+				advance,
+				..Glyph::default()
+			};
+		}
+		let (mut coverage, place) = Mask::new(pen.0.as_slice())
+			.transform(Some(self.transform))
+			.render();
+		if mono {
+			for alpha in &mut coverage {
+				*alpha = if *alpha >= 128 { 255 } else { 0 };
+			}
+		}
+		let mut width = place.width as usize;
+		if self.bold && width != 0 {
+			// Embolden by one pixel to the right, with no change in height.
+			let mut bold = Vec::with_capacity((width + 1) * place.height as usize);
+			for row in coverage.chunks_exact(width) {
+				let mut left = 0;
+				for &coverage in row {
+					bold.push(left.max(coverage));
+					left = coverage;
+				}
+				bold.push(left);
+			}
+			coverage = bold;
+			width += 1;
+		}
+		Glyph {
+			advance,
+			left: place.left,
+			top: place.top,
+			width: width as i32,
+			height: place.height as i32,
+			coverage,
+		}
+	}
+
+	// The previous v35 interpreter grid-fitted advances even when
+	// smoothing was enabled. Skrifa's mono hinter keeps that fitting;
+	// choose the gray mask independently so layout is the same at either depth.
+	pub fn measure(&mut self, text: &[u8]) -> i32 {
+		text.iter().map(|&ch| self.glyph(ch, true).advance).sum()
+	}
+
+	pub fn draw(&mut self, surface: &mut Surface, x: i32, baseline: i32, text: &[u8]) {
+		let color = surface.text_color();
+		let mono = surface.layout.palette.is_some();
+		let mut pen = x;
+		for &ch in text {
+			let advance = self.glyph(ch, true).advance;
+			let glyph = self.glyph(ch, mono);
+			let left = pen + glyph.left;
+			let top = baseline + glyph.top;
+			surface.draw_glyph(
+				Rect {
+					left,
+					top,
+					right: left + glyph.width,
+					bottom: top + glyph.height,
+				},
+				&glyph.coverage,
+				color,
+			);
+			pen += advance;
+		}
+		if let Some((offset, thickness)) = self.underline {
+			let top = baseline + offset;
+			surface.underline(
+				Rect {
+					left: x,
+					top,
+					right: pen,
+					bottom: top + thickness,
+				},
+				color,
+			);
+		}
+	}
+}
+
+#[derive(Default)]
+struct Path(Vec<Command>);
+
+impl OutlinePen for Path {
+	fn move_to(&mut self, x: f32, y: f32) {
+		self.0.move_to([x, y]);
+	}
+	fn line_to(&mut self, x: f32, y: f32) {
+		self.0.line_to([x, y]);
+	}
+	fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+		self.0.quad_to([cx, cy], [x, y]);
+	}
+	fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+		self.0.curve_to([cx0, cy0], [cx1, cy1], [x, y]);
+	}
+	fn close(&mut self) {
+		self.0.close();
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::bridge::ffi::Color;
+
+	#[test]
+	fn windows_metrics_and_lazy_fallback() {
+		let mut fonts = Fonts::new();
+		let handle = fonts.create(b"Missing Family", 16, false, false, true);
+		assert!(fonts.handles.entries[&handle].instance.is_none());
+		// The Noto fixture's OS/2 WinAscent/Descent are 1069 and 293
+		// units at 1000 UPEM. post stores -100 and 50; hhea has zero gap.
+		let face =
+			Arc::new(Face::new(font_test_data::NOTO_SERIF_DISPLAY_TRIMMED.to_vec()).unwrap());
+		fonts.register(face);
+		let instance = fonts.instance(handle).unwrap();
+		assert_eq!(
+			instance.metrics,
+			Metrics {
+				height: 22,
+				ascent: 17,
+				descent: 5,
+				internal_leading: 6,
+				external_leading: 0,
+			}
+		);
+		assert_eq!(instance.underline, Some((2, 1)));
+		assert!(instance.antialias);
+		let metrics = instance.metrics;
+		assert_eq!(fonts.measured(0).unwrap().metrics, metrics);
+	}
+
+	#[test]
+	fn caches_monochrome_and_smooth_glyphs_and_uses_measured_advances() {
+		let mut fonts = Fonts::new();
+		let face = Arc::new(Face::new(font_test_data::CANTARELL_VF_TRIMMED.to_vec()).unwrap());
+		fonts.register(face);
+		let regular = fonts.create(b"Cantarell", 16, false, false, false);
+		let bold = fonts.create(b"cantarell", 16, true, true, true);
+		let chars = b"kk";
+		let advance = fonts.instance(regular).unwrap().measure(chars);
+		let instance = fonts.instance(bold).unwrap();
+		assert_eq!(instance.measure(chars), advance + 2);
+		let smooth = std::ptr::from_ref(instance.glyph(b'k', false));
+		assert_eq!(std::ptr::from_ref(instance.glyph(b'k', false)), smooth);
+		let glyph = instance.glyph(b'k', true);
+		assert!(glyph.coverage.contains(&255));
+		assert!(glyph.coverage.iter().all(|&a| a == 0 || a == 255));
+
+		let mut surface = Surface::new(64, 32, 8, &[]).unwrap();
+		surface.color = Color {
+			indexed: true,
+			index: 7,
+			..Color::default()
+		};
+		instance.draw(&mut surface, 3, 20, chars);
+		let (offset, _) = instance.underline.unwrap();
+		let row = &surface.pixels[surface.layout.row(20 + offset)];
+		assert_eq!(row[2], 0);
+		assert!(
+			row[3..(3 + advance + 2) as usize]
+				.iter()
+				.all(|&pixel| pixel == 7)
+		);
+		assert_eq!(row[(3 + advance + 2) as usize], 0);
+	}
+}

@@ -1,5 +1,5 @@
 [workspace]
-members = ["audio", "core", "io", "net"]
+members = ["audio", "core", "io", "net", "render2d"]
 resolver = "3"
 
 [package]
@@ -18,6 +18,7 @@ civ3-audio = { path = "audio" }
 civ3-core = { path = "core", features = ["bridge"] }
 civ3-io = { path = "io", features = ["bridge"] }
 civ3-net = { path = "net" }
+civ3-render2d = { path = "render2d" }
 
 [profile.release]
 debug = "line-tables-only"

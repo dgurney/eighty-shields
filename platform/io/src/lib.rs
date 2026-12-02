@@ -5,7 +5,7 @@
 #[allow(unsafe_code)]
 mod bridge;
 mod config;
-mod cp1252;
+pub mod cp1252;
 mod file;
 mod ini;
 mod path;

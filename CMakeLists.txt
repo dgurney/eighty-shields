@@ -272,7 +272,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	set_source_files_properties(tools/slot/civ3_slot.c PROPERTIES COMPILE_DEFINITIONS CIV3_SLOT_LIBRARY)
 	target_include_directories(platform PRIVATE tools/slot)
 endif()
-target_link_libraries(platform PUBLIC SDL3::SDL3 PRIVATE ffmpeg Freetype::Freetype Threads::Threads rust_platform)
+target_link_libraries(platform PUBLIC SDL3::SDL3 PRIVATE ffmpeg Threads::Threads rust_platform)
 # The build's identity (net_identity.h) and commit hash (build_version.h),
 # written by a step of every build, which only build_stamp's one object sees:
 # a commit that changes nothing else rebuilds that object alone, and golden
@@ -296,7 +296,7 @@ function(game_executable name)
 		# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
 		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
 	endif()
-	target_link_libraries(${name} PRIVATE platform ffmpeg SDL3::SDL3 Freetype::Freetype)
+	target_link_libraries(${name} PRIVATE platform ffmpeg SDL3::SDL3)
 	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
 	# Exported symbols give backtraces readable function names.
 	set_target_properties(${name} PROPERTIES ENABLE_EXPORTS ON)
@@ -400,10 +400,6 @@ add_test(NAME ui_ban_self COMMAND ui_ban_test --self-test)
 add_executable(globals_check_test tools/tests/globals_check.cpp)
 add_test(NAME globals_check COMMAND globals_check_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME globals_check_self COMMAND globals_check_test --self-test)
-add_executable(gl_raster_test platform/test/gl_raster_test.cpp platform/src/video/gl_raster.cpp)
-target_include_directories(gl_raster_test PRIVATE platform/src/video)
-target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
-add_test(NAME gl_raster COMMAND gl_raster_test)
 # Rule-logic unit tests: run game logic headless on real saves against
 # expectations recorded from the original binary.
 set(CIV3_RULE_TEST_SOURCES
@@ -435,7 +431,7 @@ target_include_directories(rule_tests PRIVATE
 )
 target_link_libraries(rule_tests PRIVATE
 	handwritten_civ3 handwritten_jgl
-	platform ffmpeg SDL3::SDL3 Freetype::Freetype
+	platform ffmpeg SDL3::SDL3
 )
 target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 # One test per shard of each group, so that ctest runs them side by side; each
@@ -548,7 +544,7 @@ add_test(NAME jgl_keyed COMMAND jgl_keyed_test)
 add_executable(value_hash_test civ3/test/value_hash_test.cpp src/game_start.cpp)
 target_include_directories(value_hash_test PRIVATE src civ3/include jgl/include)
 target_link_libraries(value_hash_test PRIVATE valuehash handwritten_civ3 handwritten_jgl
-	platform ffmpeg SDL3::SDL3 Freetype::Freetype)
+	platform ffmpeg SDL3::SDL3)
 target_compile_options(value_hash_test PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 add_test(NAME value_hash_pointers COMMAND value_hash_test "${CIV3_DIR}")
 
@@ -609,7 +605,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 		list(APPEND rust_test_env "CARGO_TARGET_${rust_env_upper}_RUSTFLAGS=${rust_instrument} -Cforce-frame-pointers=yes")
 		set(rust_test_panic -Zpanic-abort-tests)
 	endif()
-	foreach(component net audio core io)
+	foreach(component net audio core io render2d)
 		add_test(NAME ${component}_rust COMMAND "${CMAKE_COMMAND}" -E env ${rust_test_env}
 			"${CIV3_CARGO}" ${rust_toolchain} test --locked --release --lib --target "${rust_target}"
 			${rust_build_std} ${rust_test_panic} -p civ3-${component}

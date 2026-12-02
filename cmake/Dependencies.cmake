@@ -1,10 +1,9 @@
 # Third-party libraries. SDL3 comes from the system when it is new enough,
-# otherwise from a pinned source build; FreeType from the system (from a
-# pinned source build for iOS). FFmpeg is built from pinned sources
+# otherwise from a pinned source build. FFmpeg is built from pinned sources
 # outside Windows (cmake/FFmpeg.cmake).
 include(FetchContent)
 
-# iOS builds always take SDL3 and FreeType from source: the system's (Homebrew's)
+# iOS builds always take SDL3 from source: the system's (Homebrew's)
 # are macOS libraries.
 if(NOT IOS AND NOT CIV3_SANITIZER STREQUAL "memory")
 	find_package(SDL3 3.4 CONFIG QUIET)
@@ -33,27 +32,6 @@ if(NOT SDL3_FOUND)
 		GIT_SHALLOW TRUE
 		SYSTEM)
 	FetchContent_MakeAvailable(SDL3)
-endif()
-
-if(IOS OR CIV3_SANITIZER STREQUAL "memory")
-	# Only the TrueType rasteriser that gdi_text.cpp uses: no compressed fonts,
-	# PNG glyphs or shaping.
-	set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
-	set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
-	set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
-	set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
-	set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
-	set(FT_ENABLE_ERROR_STRINGS OFF CACHE BOOL "" FORCE)
-	FetchContent_Declare(freetype
-		URL https://download.savannah.gnu.org/releases/freetype/freetype-2.14.1.tar.xz
-		URL_HASH SHA256=32427e8c471ac095853212a37aef816c60b42052d4d9e48230bab3bdf2936ccc
-		DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-		EXCLUDE_FROM_ALL
-		SYSTEM)
-	FetchContent_MakeAvailable(freetype)
-	add_library(Freetype::Freetype ALIAS freetype)
-else()
-	find_package(Freetype REQUIRED)
 endif()
 
 find_package(Threads REQUIRED)

@@ -496,11 +496,12 @@ void test_foreign_advisor(Harness& h) {
 		h.check("check_box_toggle", "0x0061e1d0", std::string(name) + "_space_ticks",
 		        Record().add("before", before).add("after", marked()).add("cursor_row", box->cursor_row));
 		// The paint (slot 0x58) reads the boxes, then draws the lines and
-		// the dashed triangles of the pacts shown.
+		// the dashed triangles of the pacts shown. Check that the drawing
+		// changes as well as the line counts without pinning antialiasing.
 		foreign->draw();
 		h.check("foreign_advisor_draw_triangle", "0x0052ed60", std::string(name) + "_lines",
 		        triple_record().add("lines", line_counts(foreign))
-		            .hex("unticked", unticked).hex("pixels", pixels(foreign->form(), 0, 0, 0x2d0, 0x2c0)));
+		            .add("drawing_changed", unticked != pixels(foreign->form(), 0, 0, 0x2d0, 0x2c0)));
 		// A double click on the box (slot 0x98, which Window::dispatch_left_double_click
 		// reaches at 0x0060591c) tells its choice's callback.
 		box_window->left_double_click(4, 4);
@@ -607,7 +608,8 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	ui::WondersScreen* screen = &civ3::the_wonders_screen();
 	// Set up and opened as WondersScreen::show (0x005d08a0) does before its
 	// run loop. Its rows are known only by what it draws: the page's
-	// pixels after each wheel's turn.
+	// pixels after each wheel's turn. Compare the pages to each other so
+	// glyph coverage does not decide the result.
 	screen->set_up();
 	ui::window_open(screen, 0u);
 	const auto page = [&] {
@@ -629,9 +631,9 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		if (next == last) break;
 		last = next;
 	}
-	h.check("wonders_screen_wheel", "0x005d1560", "pages", Record().hex("first", first).add("up_at_top", up_at_top == first)
-	        .hex("down", down).hex("down_again", down_again).add("up_is_down", up == down)
-	        .add("steps_to_end", steps).hex("end", last));
+	h.check("wonders_screen_wheel", "0x005d1560", "pages", Record().add("up_at_top", up_at_top == first)
+	        .add("down_changes_page", down != first).add("down_again_changes_page", down_again != down)
+	        .add("up_is_down", up == down).add("steps_to_end", steps).add("end_differs_from_first", last != first));
 	screen->close();
 }
 

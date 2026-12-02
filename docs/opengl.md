@@ -3,17 +3,15 @@
 Civ3 uses Microsoft's generic (software) OpenGL 1.1 for one job: drawing 2-D
 lines into the 16-bit RGB555 DIB section of a jgl surface. The platform layer
 replaces it with line pens (`platform/include/platform/lines.h`), which draw
-what the game's GL calls drew. The lines are rasterised with FreeType and
+what the game's GL calls drew. The lines are rasterised with zeno and
 written straight into the pixels of the jgl surface's platform surface
 (`platform/include/platform/surface.h`), which stands for the DIB section.
 
 | File | Contents |
 |---|---|
 | `platform/include/platform/lines.h` | The interface: pens opened on a surface, each with its own colour, width and dash |
-| `platform/src/video/graphics.cpp` | Pens: preparing a surface, opening and closing pens, their state, and the game's projection and viewport arithmetic for each line |
-| `platform/src/video/gl_raster.h`, `gl_raster.cpp` | View-volume clipping, coverage of a smooth (optionally stippled) line through FreeType's antialiasing rasteriser, blending and dithering into RGB555 |
+| `platform/render2d/src/lines.rs` | Pens, projection and view-volume clipping, zeno coverage, RGB555 blending and dithering |
 | `civ3/engine/graphics/lines.cpp` | The game's line object, on pens |
-| `platform/test/gl_raster_test.cpp` | Unit test of `gl_raster.cpp` (`ctest --test-dir build`) |
 
 ## What the game does
 
@@ -136,24 +134,20 @@ the top.
 With integer vertices, a game coordinate `y` is the boundary between display
 rows `y - 1` and `y`. A width-1 horizontal line therefore covers both rows at 50%.
 
-### Rasterisation (`gl_raster.cpp`)
+### Rasterisation
 
 A smooth line, as defined in OpenGL 1.1 §3.4.2, is a rectangle of the line
 width, centred on the segment, with its ends on the end points and no caps.
-A pixel's coverage is the area of the rectangle inside it. FreeType's
-antialiasing rasteriser computes exactly that for an outline. So the rectangle
-becomes an `FT_Outline` (26.6 fixed point), rendered with `FT_Outline_Render`
-in direct mode. A callback receives spans with 8-bit coverage, clipped to the
-DIB. Hints have no effect.
+Zeno computes an 8-bit coverage mask for the rectangle within the DIB.
 
 Stippling: the GL stipple counter restarts for every `GL_LINES` segment. For
 smooth lines it steps once per pixel of length along the segment (§3.4.2). With
 the game's pattern, that keeps the stretches `[5, 10)`, `[15, 20)` and so on,
 each as its own contour.
 
-### Fragment operations (`blend_span` in `gl_raster.cpp`)
+### Fragment operations
 
-For each pixel of a span:
+For each covered pixel:
 
 1. Alpha is the colour's alpha times the coverage.
 2. Blending (`GL_SRC_ALPHA`, `GL_ONE_MINUS_SRC_ALPHA`) against the stored
@@ -175,7 +169,7 @@ choice does not show on the screens tested.
 
 ## Testing
 
-`platform/test/gl_raster_test.cpp` (ctest's `gl_raster`) verifies line
+`ctest --test-dir build -R '^render2d_rust$'` verifies line
 coverage against a 64×64 supersampled reference across all game widths
 (1, 2, 3, 4, 6), stipple phase and direction, view-volume and surface
 clipping, and 4×4 ordered dithering.

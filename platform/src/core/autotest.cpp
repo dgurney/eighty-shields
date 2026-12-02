@@ -317,8 +317,7 @@ Frame capture_screen() {
 }
 
 // FNV-1a over the game screen's size and pixels, the image that `shot` saves:
-// what the game drew, which neither the value hash nor a save holds. Its text
-// is FreeType's, so it is of one machine and its library versions.
+// what the game drew, which neither the value hash nor a save holds.
 uint64_t screen_hash() {
 	profile::Span measured(profile::Phase::ScreenHash);
 	const auto mode = display::current_mode();
