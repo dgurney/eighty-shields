@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::fmt;
 use std::mem;
 #[cfg(not(test))]
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
+use civ3_core::clock;
 use cxx::UniquePtr;
 use slotmap::{Key, KeyData};
 
@@ -14,7 +14,7 @@ use crate::amb_file::AmbCache;
 use crate::assets::WaveCache;
 use crate::engine::{Engine, Prepared, Reply, SoundId, kind_name};
 use crate::output::{Dump, OpenError, PlaybackOpener, VirtualClock};
-use crate::{BLOCK_FRAMES, Level, result};
+use crate::{BLOCK_FRAMES, Level, log, result};
 
 use ffi::{
 	Call, ControlValues, ControlsOwner, CreatedSound, Device, Kind, Op, PlaybackOpen,
@@ -112,14 +112,6 @@ pub(crate) mod ffi {
 		timed_out: bool,
 	}
 
-	enum LogLevel {
-		Trace,
-		Debug,
-		Info,
-		Warn,
-		Error,
-	}
-
 	// SAFETY: slices borrow their data for the duration of a call. Path and
 	// controls callbacks run on the game thread. SDL opens the device on a
 	// worker and leaves it paused until its new owner resumes the stream.
@@ -137,8 +129,6 @@ pub(crate) mod ffi {
 		#[allow(dead_code)]
 		fn guest_absolute(path: &[u8]) -> Vec<u8>;
 		fn sound_effect();
-		fn log_enabled(level: LogLevel) -> bool;
-		fn log_message(level: LogLevel, message: &str);
 		fn open_sdl_playback(request: UniquePtr<PlaybackRequest>) -> UniquePtr<PlaybackResult>;
 		fn queue_virtual(samples: &[f32]);
 	}
@@ -168,8 +158,8 @@ pub(crate) mod ffi {
 
 		fn open_playback(request: UniquePtr<PlaybackRequest>) -> PlaybackOpen;
 		fn output_is_virtual() -> bool;
-		fn prepare_output(deterministic: bool, now_us: u64);
-		fn advance_virtual_time(now_us: u64, watch: bool);
+		fn prepare_output() -> bool;
+		fn advance_virtual_time();
 		fn render(output: &mut [f32]);
 	}
 }
@@ -427,19 +417,6 @@ pub(crate) fn absolute_path(path: &[u8]) -> Vec<u8> {
 	ffi::guest_absolute(path)
 }
 
-pub(crate) fn log(level: Level, message: fmt::Arguments<'_>) {
-	let level = match level {
-		Level::Trace => ffi::LogLevel::Trace,
-		Level::Debug => ffi::LogLevel::Debug,
-		Level::Info => ffi::LogLevel::Info,
-		Level::Warn => ffi::LogLevel::Warn,
-		Level::Error => ffi::LogLevel::Error,
-	};
-	if ffi::log_enabled(level) {
-		ffi::log_message(level, &message.to_string());
-	}
-}
-
 fn open_playback(request: UniquePtr<PlaybackRequest>) -> PlaybackOpen {
 	static OPENER: LazyLock<PlaybackOpener> = LazyLock::new(PlaybackOpener::default);
 	// A PipeWire sink held by another program can wait indefinitely.
@@ -480,7 +457,8 @@ fn output_is_virtual() -> bool {
 	VIRTUAL.lock().unwrap().is_some()
 }
 
-fn prepare_output(deterministic: bool, now_us: u64) {
+fn prepare_output() -> bool {
+	let deterministic = clock::deterministic();
 	if let Some(path) = std::env::var_os("CIV3R_AUDIO_DUMP").filter(|p| !p.is_empty()) {
 		match Dump::open(path.as_ref()) {
 			Ok(dump) => {
@@ -500,15 +478,18 @@ fn prepare_output(deterministic: bool, now_us: u64) {
 		}
 	}
 	if deterministic {
-		*VIRTUAL.lock().unwrap() = Some(VirtualClock::new(now_us));
+		*VIRTUAL.lock().unwrap() = Some(VirtualClock::new(clock::now_us()));
 		log(
 			Level::Info,
 			format_args!("sound: driven by the virtual clock"),
 		);
 	}
+	deterministic
 }
 
-fn advance_virtual_time(now_us: u64, watch: bool) {
+fn advance_virtual_time() {
+	let now_us = clock::now_us();
+	let watch = clock::watching();
 	let mut virtual_time = VIRTUAL.lock().unwrap();
 	let Some(clock) = virtual_time.as_mut() else {
 		return;

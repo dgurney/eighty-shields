@@ -6,6 +6,7 @@ rust-version = "1.88"
 publish = false
 
 [dependencies]
+civ3-core = { path = "../core" }
 cxx = "=1.0.205"
 rusty_enet = "0.4.1"
 if-addrs = "0.15"

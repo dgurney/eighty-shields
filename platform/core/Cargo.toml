@@ -1,0 +1,25 @@
+[package]
+name = "civ3-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+bridge = ["dep:cxx", "dep:cxx-build"]
+
+[dependencies]
+cxx = { version = "=1.0.205", optional = true }
+getrandom = "0.4"
+jiff = "1"
+libc = "0.2"
+rand_mt = { version = "6.1", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process", "time", "use-libc"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_System_Threading"] }
+
+[build-dependencies]
+cxx-build = { version = "=1.0.205", optional = true }

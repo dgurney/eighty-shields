@@ -5,17 +5,15 @@
 #include <cstdint>
 
 namespace platform::host::profile {
-enum class Phase { Startup, Wait, Input, MemoryHash, ValueHash, ScreenHash, Present, Audio, Count };
+enum class Phase : uint8_t { Startup, Wait, Input, MemoryHash, ValueHash, ScreenHash, Present, Audio, Count };
 uint64_t stamp();
 void interval(Phase phase, uint64_t start);
 void write();
 
 class Span {
 	Phase phase_;
+	uint64_t outer_children_ = 0;
 	uint64_t start_;
-	uint64_t children_;
-	Span* parent_;
-	static thread_local Span* current_;
 public:
 	explicit Span(Phase phase);
 	~Span();

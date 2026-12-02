@@ -1,5 +1,7 @@
 #![deny(unsafe_code)]
 
+use civ3_core::log::{Level, log};
+
 mod amb;
 mod amb_file;
 mod assets;
@@ -17,10 +19,7 @@ const TICK_MS: f64 = 30.0;
 type GuestPath = [u8];
 
 #[cfg(not(test))]
-use bridge::{absolute_path, log, resolve_path};
-
-#[cfg(test)]
-fn log(_: Level, _: std::fmt::Arguments<'_>) {}
+use bridge::{absolute_path, resolve_path};
 
 #[cfg(test)]
 fn resolve_path(_: &GuestPath) -> Option<std::path::PathBuf> {
@@ -30,16 +29,6 @@ fn resolve_path(_: &GuestPath) -> Option<std::path::PathBuf> {
 #[cfg(test)]
 fn absolute_path(path: &GuestPath) -> Vec<u8> {
 	path.to_vec()
-}
-
-#[allow(dead_code)]
-#[derive(Clone, Copy)]
-enum Level {
-	Trace,
-	Debug,
-	Info,
-	Warn,
-	Error,
 }
 
 mod result {

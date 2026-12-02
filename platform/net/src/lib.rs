@@ -7,14 +7,9 @@ mod session;
 mod transport;
 mod wire;
 
-#[cfg(not(test))]
-use bridge::ffi::log_message;
-use bridge::ffi::{Address, BuildIdentity, Description, PlayerInfo, Reason, Result as Status};
+use civ3_core::log::{Level, log};
 
-#[cfg(test)]
-fn log_message(message: &str, _: bool) {
-	eprintln!("{message}");
-}
+use bridge::ffi::{Address, BuildIdentity, Description, PlayerInfo, Reason, Result as Status};
 
 #[cfg(test)]
 fn test_options() -> bridge::ffi::Options {
@@ -80,13 +75,11 @@ impl Arrival {
 
 impl bridge::ffi::Options {
 	fn log(&self, message: &str, warning: bool) {
+		let level = if warning { Level::Warn } else { Level::Info };
 		if self.name.is_empty() {
-			log_message(message, warning);
+			log(level, format_args!("net: {message}"));
 		} else {
-			log_message(
-				&format!("({}) {message}", String::from_utf8_lossy(&self.name)),
-				warning,
-			);
+			log(level, format_args!("net: ({}) {message}", String::from_utf8_lossy(&self.name)));
 		}
 	}
 }

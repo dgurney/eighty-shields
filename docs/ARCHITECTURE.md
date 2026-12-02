@@ -50,7 +50,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
 | `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, surface, and palette library (`include/jgl/`, `crt.cpp`, `start.cpp`, `test/`). |
-| `platform/` | Host services on SDL3, SDL_GPU, FreeType, Symphonia, FFmpeg, ENet, and Dear ImGui: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
+| `platform/` | Host services on SDL3, SDL_GPU, FreeType, Symphonia, FFmpeg, ENet, and Dear ImGui. The Rust crates in `platform/` implement core runtime services, audio, and networking behind the C++ platform APIs. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
@@ -151,8 +151,8 @@ Windows, iPadOS, and iOS:
   player data goes to the app's Documents folder. A simulator has no
   SDL_GPU device and falls back to `SDL_Renderer`.
 - **Windows (ARM64, Visual Studio Clang + static vcpkg):** `CMakePresets.json`
-  `windows` preset, Vulkan via SDL_GPU, native Win32 threads/mutexes
-  (`platform/src/core/host_win32.cpp`), and a UTF-8 manifest
+  `windows` preset, Vulkan via SDL_GPU, Rust host threads and a Win32 named mutex
+  (`platform/core/`), and a UTF-8 manifest
   (`src/win32/civ3remaster.manifest`).
 
 Machine-independent verification (#457) confirmed that value hashes,
