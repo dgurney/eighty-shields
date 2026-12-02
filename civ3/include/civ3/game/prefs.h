@@ -26,6 +26,12 @@ uint32_t write_int(GameState&, const char* key, uint32_t value, int32_t bits);
 uint32_t write_string(GameState&, const char* key, const char* value);
 // read_int, then write_int of what it read.
 int32_t read_and_write_int(GameState&, const char* key, int32_t value);
+// New code with no original address: read_int and write_int's number in the
+// file, but through none of the game's buffers (the value buffer, the text
+// reader's line, and the temporary string), for remaster settings that leave
+// the game's memory as they find it.
+int32_t peek_int(GameState&, const char* key, int32_t value);
+bool put_int(GameState&, const char* key, int32_t value);
 
 // The new-game setup (game.h's NewGame) read key by key, each the default
 // with `reset` (but the file's format, which the reader always asks the file

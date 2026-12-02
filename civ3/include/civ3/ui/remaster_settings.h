@@ -1,7 +1,8 @@
 // Remaster Settings popup (civ3/ui/screens/remaster_settings.cpp): edits the
 // player-facing remaster settings (Fullscreen, Scale, SkipIntro) in
-// civ3remaster.ini using the game's own controls. New code with no original
-// address; touches only the platform layer, never game rules or RNG.
+// civ3remaster.ini and conquests.ini's WindowsFileBox using the game's own
+// controls. New code with no original address; never touches game rules or
+// RNG.
 #pragma once
 
 namespace civ3::ui {

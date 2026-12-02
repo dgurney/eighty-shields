@@ -45,7 +45,6 @@ namespace {
 namespace source_literals {
 
 CIV3_STRING(str_loadgame, "LOADGAME");
-CIV3_STRING(str_windows_file_box, "WindowsFileBox");
 
 } // namespace source_literals
 } // namespace
@@ -81,8 +80,8 @@ char* label(civ3::GameState& rules_state, uint32_t offset) {
 // WindowsFileBox, which is written back as it was read.
 bool windows_file_box(civ3::GameState& rules_state) {
 	namespace prefs = civ3::prefs;
-	const int32_t windows = prefs::read_int(rules_state, ::source_literals::str_windows_file_box.ptr(), 0, 0);
-	prefs::write_int(rules_state, ::source_literals::str_windows_file_box.ptr(), static_cast<uint32_t>(windows), 0);
+	const int32_t windows = prefs::read_int(rules_state, ::civ3::source_literals::str_windows_file_box.ptr(), 0, 0);
+	prefs::write_int(rules_state, ::civ3::source_literals::str_windows_file_box.ptr(), static_cast<uint32_t>(windows), 0);
 	return windows != 0;
 }
 

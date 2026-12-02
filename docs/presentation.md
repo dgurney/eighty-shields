@@ -271,7 +271,9 @@ through `layout()`.
 
 The three settings most players change (`Fullscreen`, `Scale`, and `SkipIntro`)
 can also be edited from **Remaster Settings** on the Preferences screen
-(reachable from both the main menu and in-game).
+(reachable from both the main menu and in-game). The popup also toggles
+conquests.ini's `WindowsFileBox` ("Native Load/Save Dialog"), which the game
+reads but gives no control for.
 
 | Key | Default | Meaning |
 |---|---|---|

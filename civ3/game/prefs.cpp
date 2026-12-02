@@ -305,6 +305,17 @@ int32_t civ3::prefs::read_and_write_int(civ3::GameState& rules_state, const char
 	return v;
 }
 
+int32_t civ3::prefs::peek_int(civ3::GameState& rules_state, const char* key, int32_t value) {
+	const auto v = platform::ini::get(file(rules_state), section(), text(key));
+	if (!v) return value;
+	std::string s = v->substr(0, 0xff);
+	return number(s.data());
+}
+
+bool civ3::prefs::put_int(civ3::GameState& rules_state, const char* key, int32_t value) {
+	return platform::ini::set(file(rules_state), section(), text(key), std::to_string(value));
+}
+
 void civ3::prefs::read_setup(civ3::GameState& rules_state, int32_t reset) {
 	NewGame* setup = &rules_state.new_game;
 	for (const Key& k : head) read_key(rules_state, setup, k, reset);
