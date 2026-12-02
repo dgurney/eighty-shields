@@ -49,7 +49,8 @@ elseif(WIN32 AND rust_arch STREQUAL "x86_64")
 		-D__AMXFP8INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_AVX512INTRIN_H)
 	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=${rust_bindgen_args}")
 endif()
-list(APPEND rust_env ${rust_ffmpeg_env})
+list(APPEND rust_env ${rust_ffmpeg_env}
+	"CIV3_PRESENT_VERT=${present_vert}" "CIV3_PRESENT_FRAG=${present_frag}")
 set(rust_cxxflags "${CMAKE_CXX_FLAGS}")
 if(CMAKE_CXX_COMPILER_TARGET)
 	string(APPEND rust_cxxflags " --target=${CMAKE_CXX_COMPILER_TARGET}")
@@ -96,11 +97,12 @@ set(rust_headers
 	"${rust_target_dir}/cxxbridge/civ3-io/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-movie/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-net/src/bridge.rs.h"
-	"${rust_target_dir}/cxxbridge/civ3-render2d/src/bridge.rs.h")
+	"${rust_target_dir}/cxxbridge/civ3-render2d/src/bridge.rs.h"
+	"${rust_target_dir}/cxxbridge/civ3-window/src/bridge.rs.h")
 file(GLOB_RECURSE rust_sources CONFIGURE_DEPENDS
 	"${rust_crate}/audio/src/*.rs" "${rust_crate}/core/src/*.rs"
 	"${rust_crate}/io/src/*.rs" "${rust_crate}/movie/src/*.rs" "${rust_crate}/net/src/*.rs"
-	"${rust_crate}/render2d/src/*.rs")
+	"${rust_crate}/render2d/src/*.rs" "${rust_crate}/window/src/*.rs")
 add_custom_command(OUTPUT "${rust_lib}" ${rust_headers}
 	COMMAND "${CMAKE_COMMAND}" -E env ${rust_env} "${CIV3_CARGO}" ${rust_toolchain} build
 		--manifest-path "${rust_crate}/Cargo.toml" --locked --target "${rust_target}" ${rust_build_std} ${rust_release}
@@ -112,6 +114,8 @@ add_custom_command(OUTPUT "${rust_lib}" ${rust_headers}
 		platform/movie/Cargo.toml platform/movie/build.rs platform/src/video/movie_native.h
 		platform/net/Cargo.toml platform/net/build.rs platform/src/net/native.h platform/include/platform/net.h
 		platform/render2d/Cargo.toml platform/render2d/build.rs
+		platform/window/Cargo.toml platform/window/build.rs platform/src/window/native.h
+		${present_spirv} shaders/present.metal
 	VERBATIM)
 add_custom_target(build_rust_platform DEPENDS "${rust_lib}" ${rust_headers})
 add_dependencies(build_rust_platform ffmpeg)

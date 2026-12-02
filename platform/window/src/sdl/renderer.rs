@@ -1,0 +1,146 @@
+use std::ptr::{self, NonNull};
+
+use civ3_core::log::{Level, fatal, log};
+use sdl3_sys::{
+	hints::SDL_HINT_RENDER_DRIVER, pixels::SDL_PIXELFORMAT_XRGB8888, rect::SDL_FRect, render::*,
+	surface::SDL_SCALEMODE_PIXELART,
+};
+
+use crate::bridge::ffi;
+use crate::geometry::{Layout, Size};
+use crate::presenter::Frame;
+
+use super::{Surface, Window, error, string, video::hint};
+
+pub struct Renderer {
+	renderer: NonNull<SDL_Renderer>,
+	texture: Option<NonNull<SDL_Texture>>,
+}
+
+impl Renderer {
+	pub fn new(window: Window) -> Option<Self> {
+		hint(
+			SDL_HINT_RENDER_DRIVER,
+			c"vulkan,metal,direct3d12,opengl,software",
+		);
+		let renderer = unsafe { SDL_CreateRenderer(window.raw(), ptr::null()) };
+		let Some(renderer) = NonNull::new(renderer) else {
+			log(Level::Warn, format_args!("SDL_CreateRenderer: {}", error()));
+			return None;
+		};
+		// Refresh pacing lives on the display. SDL's vsync would block here.
+		unsafe { SDL_SetRenderVSync(renderer.as_ptr(), SDL_RENDERER_VSYNC_DISABLED) };
+		let api = format!(
+			"SDL_Renderer {}",
+			string(unsafe { SDL_GetRendererName(renderer.as_ptr()) })
+		);
+		let mode = "paced to the refresh rate, no waiting for vblank";
+		log(Level::Info, format_args!("presentation: {api}, {mode}"));
+		ffi::overlay_init_renderer(window.address(), renderer.as_ptr() as usize, &api, mode);
+		Some(Self {
+			renderer,
+			texture: None,
+		})
+	}
+
+	pub fn resize(&mut self, size: Size) {
+		if let Some(texture) = self.texture.take() {
+			unsafe { SDL_DestroyTexture(texture.as_ptr()) };
+		}
+		let texture = unsafe {
+			SDL_CreateTexture(
+				self.renderer.as_ptr(),
+				SDL_PIXELFORMAT_XRGB8888,
+				SDL_TEXTUREACCESS_STREAMING,
+				size.width as i32,
+				size.height as i32,
+			)
+		};
+		let Some(texture) = NonNull::new(texture) else {
+			fatal(format_args!("SDL_CreateTexture: {}", error()));
+		};
+		unsafe { SDL_SetTextureScaleMode(texture.as_ptr(), SDL_SCALEMODE_PIXELART) };
+		self.texture = Some(texture);
+	}
+
+	fn upload(&self, frame: &Frame<'_>) {
+		if let Some(damage) = frame.damage {
+			let width = frame.layout.screen.width as usize;
+			let offset = damage.top as usize * width + damage.left as usize;
+			let rect = super::video::rect(damage);
+			// SAFETY: the rectangle is clipped to the framebuffer, with full
+			// screen pitch between its rows.
+			unsafe {
+				SDL_UpdateTexture(
+					self.texture.unwrap().as_ptr(),
+					&rect,
+					frame.pixels[offset..].as_ptr().cast(),
+					(width * 4) as i32,
+				);
+			}
+		}
+	}
+
+	fn draw(&self, layout: Layout, width: i32, height: i32) {
+		let renderer = self.renderer.as_ptr();
+		let r = layout.rect(width, height);
+		let dst = SDL_FRect {
+			x: r.left as f32,
+			y: r.top as f32,
+			w: r.width() as f32,
+			h: r.height() as f32,
+			..SDL_FRect::default()
+		};
+		unsafe {
+			SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+			SDL_RenderClear(renderer);
+			SDL_RenderTexture(renderer, self.texture.unwrap().as_ptr(), ptr::null(), &dst);
+		}
+	}
+
+	pub fn present(&self, frame: &Frame<'_>) {
+		self.upload(frame);
+		let renderer = self.renderer.as_ptr();
+		let (mut w, mut h) = (0, 0);
+		unsafe { SDL_GetCurrentRenderOutputSize(renderer, &mut w, &mut h) };
+		self.draw(frame.layout, w, h);
+		if ffi::overlay_build(
+			frame.damage.is_some(),
+			&frame.damage.unwrap_or_default().into(),
+		) {
+			ffi::overlay_render_renderer(renderer as usize);
+		}
+		unsafe { SDL_RenderPresent(renderer) };
+	}
+
+	pub fn capture(&self, frame: &Frame<'_>, width: i32, height: i32) -> Option<Vec<u8>> {
+		self.upload(frame);
+		let renderer = self.renderer.as_ptr();
+		let target = NonNull::new(unsafe {
+			SDL_CreateTexture(
+				renderer,
+				SDL_PIXELFORMAT_XRGB8888,
+				SDL_TEXTUREACCESS_TARGET,
+				width,
+				height,
+			)
+		})?;
+		let shot = unsafe {
+			SDL_SetRenderTarget(renderer, target.as_ptr());
+			self.draw(frame.layout, width, height);
+			let shot = Surface::new(SDL_RenderReadPixels(renderer, ptr::null()));
+			SDL_SetRenderTarget(renderer, ptr::null_mut());
+			SDL_DestroyTexture(target.as_ptr());
+			shot
+		};
+		shot?.rgb()
+	}
+}
+
+impl Drop for Renderer {
+	fn drop(&mut self) {
+		ffi::overlay_shutdown();
+		// SDL destroys any remaining textures with their renderer.
+		unsafe { SDL_DestroyRenderer(self.renderer.as_ptr()) };
+	}
+}

@@ -235,14 +235,10 @@ fn vfs_to_install(guest: &[u8]) -> Bytes {
 	vfs::to_install(guest).map(path_bytes).into()
 }
 fn vfs_to_host_write(guest: &[u8], preserve: bool) -> Bytes {
-	VFS.lock()
-		.unwrap()
-		.write_path(guest, preserve)
-		.map(path_bytes)
-		.into()
+	vfs::to_host_write(guest, preserve).map(path_bytes).into()
 }
 fn vfs_written(guest: &[u8]) {
-	VFS.lock().unwrap().written(guest);
+	vfs::written(guest);
 }
 fn vfs_remove(guest: &[u8]) -> bool {
 	VFS.lock().unwrap().remove(guest)
@@ -274,7 +270,7 @@ fn vfs_to_guest(host: &[u8]) -> Vec<u8> {
 	VFS.lock().unwrap().to_guest(&host_path(host))
 }
 fn vfs_guest_path(host: &[u8]) -> Bytes {
-	VFS.lock().unwrap().guest_path(&host_path(host)).into()
+	vfs::guest_path(&host_path(host)).into()
 }
 fn vfs_cwd() -> Vec<u8> {
 	VFS.lock().unwrap().cwd.clone()
