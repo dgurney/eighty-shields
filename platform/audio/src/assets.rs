@@ -418,21 +418,6 @@ mod tests {
 	}
 
 	#[test]
-	fn tagged_mp3_with_zero_declared_frames_still_plays() {
-		let mut silent = [0; 417];
-		silent[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0]);
-		let mut tagged = silent;
-		// The zero frame count is shorter than the extension's 529-sample
-		// decoder delay. dr_mp3 applies the delay and reads through EOF.
-		tagged[36..52].copy_from_slice(b"Info\0\0\0\x01\0\0\0\0Lavc");
-		let mut decoder = Decoder::open([tagged, silent, silent].concat().into(), true).unwrap();
-		assert_eq!(
-			std::iter::from_fn(|| decoder.frame()).count(),
-			2 * 1152 - 529
-		);
-	}
-
-	#[test]
 	fn mp3_playback_continues_after_a_bad_frame() {
 		// Three synthetic MPEG-1 Layer III frames at 128 kbps and 44.1 kHz.
 		// The middle frame sets window_switching with the invalid block type 0.

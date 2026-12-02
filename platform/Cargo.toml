@@ -17,11 +17,6 @@ crate-type = ["staticlib"]
 civ3-audio = { path = "audio" }
 civ3-net = { path = "net" }
 
-# This demuxer subtracts delay and padding from the declared Xing/Info frame
-# count. A damaged count can underflow. Match release arithmetic in Debug.
-[profile.dev.package."symphonia-bundle-mp3@0.5.5"]
-overflow-checks = false
-
 [profile.release]
 debug = "line-tables-only"
 panic = "abort"
