@@ -1390,7 +1390,7 @@
 0x0060ba50 control_part_delete civ3/ui/controls/button_input.cpp
 	unreachable: surface slot 0x00671544 only; base tables replaced by Button at 0x00609f5b/0x00609f61; teardown 0x0060aefd/0x0060af03 dispatches only 0x10, 0x08, 0x1c
 0x0060bd20 feedback_play civ3/engine/feedback.cpp, civ3/ui/diplomacy/diplomacy_mouse.cpp, civ3/ui/advisors/advisor_espionage.cpp, civ3/ui/advisors/advisor_foreign.cpp, civ3/ui/advisors/advisor_trade.cpp, civ3/ui/city/city_form.cpp, civ3/ui/city/city_form_methods.cpp, civ3/ui/advisors/advisor_military_input.cpp
-	unreachable: callers gated on feedback availability (e.g. toolbar 0x0060bd90); project pointer 0x00cad4b0 installed only at 0x0060bb53 after device creation, which the platform fails (platform/src/window/window_input.cpp)
+	unreachable: callers gated on feedback availability (e.g. toolbar 0x0060bd90); project pointer 0x00cad4b0 installed only at 0x0060bb53 after device creation, which feedback_initialize leaves unavailable in civ3/engine/feedback.cpp
 0x0060bd50 feedback_available civ3/engine/feedback.cpp
 	unreachable: original calls 0x0060bd20, 0x0060bd60; the platform has no IFC feedback device, so the hand-written play/stop return without querying
 0x0060bfa0 list_part_delete civ3/ui/controls/list_part.cpp

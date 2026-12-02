@@ -1,6 +1,6 @@
 #version 450
 
-// Samples the game screen for presentation (platform/src/video/display.cpp).
+// Samples the game screen for presentation (platform/window/src/sdl/gpu.rs).
 //
 // Texel positions come from the pixel's position in the destination
 // rectangle, not from interpolated texture coordinates, so they are exact.

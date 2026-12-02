@@ -1,5 +1,5 @@
-// Native round observations and constexpr decisions. The window uses the
-// corresponding Rust decisions, exercised by ctest's rounds test.
+// Native round observations and constexpr decisions kept for C++ callers.
+// The window and ctest's rounds test use the corresponding Rust decisions.
 #pragma once
 
 #include <algorithm>
@@ -64,7 +64,7 @@ constexpr uint64_t slot_end(uint64_t deadline_us, uint64_t now_us, uint64_t slot
 }
 
 // A slot: a frame of the display's UpdateRate, as the blit charge's
-// (platform/src/surface.cpp, charge_window_blit).
+// (platform/render2d/src/present.rs, charge_window_blit).
 constexpr uint64_t slot_us(int update_rate) { return 1000000 / static_cast<uint64_t>(update_rate); }
 
 } // namespace platform::rounds

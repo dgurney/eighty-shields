@@ -1,4 +1,4 @@
-// Standalone checks of the touch gestures (platform/src/gesture.cpp): what each
+// Standalone checks of the touch gestures (platform/window/src/gesture.rs): what each
 // sequence of contacts sends as mouse input. Run with `ctest --test-dir build`.
 
 #include "platform/gesture.h"
