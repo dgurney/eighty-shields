@@ -383,8 +383,8 @@ call at the round's end with a proven round token (`civ3::rounds::Proven`,
 proved against the original CFG in `recompiler-final`) and a still computed
 from the draw's own clock comparisons (`remark_still`, `blink_still`):
 
-- In real time (`platform/rounds.h`), `frame_wait` sleeps until the still's
-  end, a host input event, a long press, or a timer callback whenever the
+- In real time (`platform/window/src/round_logic.rs`), `frame_wait` sleeps
+  until the still's end, a host input event, a long press, or a timer callback whenever the
   previous round had the same token, read only `milliseconds()`/`ticks()`,
   ran no window/timer callback, left no pending input, and produced no side
   effects (audio, files, timers, movies). Active rounds pace to

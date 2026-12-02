@@ -1,6 +1,8 @@
 #![allow(unsafe_code)]
 
-use crate::{dialog, display, events, geometry, gesture, keys, queue, rounds, sdl, window};
+use crate::{
+	dialog, display, events, geometry, gesture, keys, queue, round_logic, rounds, sdl, window,
+};
 
 #[cxx::bridge(namespace = "platform::window_bridge")]
 pub mod ffi {
@@ -289,6 +291,12 @@ pub mod ffi {
 		fn round_take(token: u32, invocation: u64) -> NativeSeen;
 		fn round_sleeping(on: bool);
 		fn round_game_code_ran_since_take() -> bool;
+		// Run the native rounds test against the same decisions as frame_wait.
+		fn before(a: u32, b: u32) -> bool;
+		fn would_sleep(round: NativeSeen, has_until: bool, until: u32, now: u32, pending: bool) -> bool;
+		fn dropped(round: NativeSeen, until: u32) -> bool;
+		fn slot_end(deadline: u64, now: u64, slot: u64) -> u64;
+		fn slot_us(update_rate: u32) -> u64;
 
 		fn dialog_answer(chosen: bool, path: &[u8]);
 		fn dialog_choose(
@@ -407,6 +415,7 @@ use events::{
 	toggled_key,
 };
 use keys::key_to_char;
+use round_logic::{before, slot_end, slot_us};
 use rounds::{
 	begin_loop as begin_round_loop, effect_address as round_effect, effects as round_effects,
 	frame_wait, game_code_ran as round_game_code_ran,
@@ -587,6 +596,27 @@ fn round_take(token: u32, invocation: u64) -> ffi::NativeSeen {
 		untimed: r.untimed,
 		game_code_ran: r.game_code_ran,
 	}
+}
+
+impl From<ffi::NativeSeen> for round_logic::Seen {
+	fn from(round: ffi::NativeSeen) -> Self {
+		Self {
+			same_loop: round.same_loop,
+			readings: round.readings,
+			first: round.first,
+			last: round.last,
+			untimed: round.untimed,
+			game_code_ran: round.game_code_ran,
+		}
+	}
+}
+
+fn would_sleep(round: ffi::NativeSeen, has_until: bool, until: u32, now: u32, pending: bool) -> bool {
+	round_logic::would_sleep(round.into(), has_until.then_some(until), now, pending)
+}
+
+fn dropped(round: ffi::NativeSeen, until: u32) -> bool {
+	round_logic::dropped(round.into(), until)
 }
 
 impl From<Option<Vec<u8>>> for ffi::DialogAnswer {

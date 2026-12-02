@@ -1,7 +1,5 @@
-// Pure decision logic for platform::window::frame_wait
-// (platform/src/window/rounds.cpp), checked by ctest's rounds test: whether real time sleeps after a round,
-// whether a round is one that real time drops, and the slot of a round that
-// is not slept after.
+// Native round observations and constexpr decisions. The window uses the
+// corresponding Rust decisions, exercised by ctest's rounds test.
 #pragma once
 
 #include <algorithm>

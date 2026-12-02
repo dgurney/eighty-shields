@@ -21,8 +21,8 @@ stereo float, and SDL3 plays the output.
 | `platform/src/audio/sound.cpp`, `playback_stream.cpp` | Game-facing adapter, VFS and logging calls, and SDL stream operations shared with Bink movies. |
 | `civ3/include/civ3/engine/audio.h`, `civ3/engine/audio.cpp`, `civ3/engine/audio_helpers.cpp`, `civ3/engine/audio_classes.cpp`, `civ3/engine/audio_boot.cpp` | The game's side: sound proxies, mixer channels, devices, and `LibrarySound` (`SoundProxy::library_sound()`). |
 
-One hook lives outside these files: in deterministic mode the message pump
-(`platform/src/window/window_input.cpp`) calls `snd::advance_virtual_time()`.
+In deterministic mode the message pump (`platform/window/src/events.rs`)
+advances the audio clock through `snd::advance_virtual_time()`.
 
 ## Design
 

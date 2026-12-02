@@ -13,7 +13,7 @@ use civ3_core::{
 };
 
 use crate::bridge::{self, ffi};
-use crate::round_logic::{Seen, dropped, slot_end, would_sleep};
+use crate::round_logic::{Seen, dropped, slot_end, slot_us, would_sleep};
 use crate::{sdl, window};
 
 #[derive(Default)]
@@ -202,7 +202,8 @@ pub fn frame_wait(token: u32, invocation: u64, still: &ffi::StillCall) {
 		SLOT_END.set(clock::now_us());
 	} else {
 		let now = clock::now_us();
-		let end = slot_end(SLOT_END.get(), now, ffi::native_update_rate() as u32);
+		let slot = slot_us(ffi::native_update_rate() as u32);
+		let end = slot_end(SLOT_END.get(), now, slot);
 		SLOT_END.set(end);
 		if end - now >= 1000 {
 			std::thread::sleep(Duration::from_micros(end - now));

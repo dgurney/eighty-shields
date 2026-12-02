@@ -25,8 +25,12 @@ pub fn dropped(round: Seen, until: u32) -> bool {
 	round.same_loop && !round.game_code_ran && (round.readings == 0 || before(round.first, until))
 }
 
-pub fn slot_end(deadline: u64, now: u64, update_rate: u32) -> u64 {
-	(deadline + 1_000_000 / u64::from(update_rate)).max(now)
+pub fn slot_end(deadline: u64, now: u64, slot: u64) -> u64 {
+	(deadline + slot).max(now)
+}
+
+pub fn slot_us(update_rate: u32) -> u64 {
+	1_000_000 / u64::from(update_rate)
 }
 
 #[cfg(test)]
@@ -77,7 +81,7 @@ mod tests {
 			},
 			0
 		));
-		assert_eq!(slot_end(20_000, 30_000, 60), 36_666);
-		assert_eq!(slot_end(20_000, 48_000, 120), 48_000);
+		assert_eq!(slot_end(20_000, 30_000, slot_us(60)), 36_666);
+		assert_eq!(slot_end(20_000, 48_000, slot_us(120)), 48_000);
 	}
 }
