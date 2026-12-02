@@ -1,0 +1,20 @@
+[package]
+name = "civ3-window"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+bridge = ["dep:civ3-core", "dep:cxx", "dep:parking_lot", "dep:png"]
+
+[dependencies]
+civ3-core = { path = "../core", optional = true }
+civ3-io = { path = "../io" }
+cxx = { version = "=1.0.205", optional = true }
+parking_lot = { version = "0.12", optional = true }
+png = { version = "0.18", optional = true }
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
+
+[build-dependencies]
+cxx-build = "=1.0.205"

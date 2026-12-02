@@ -1,7 +1,5 @@
-// Pure decision logic for platform::window::frame_wait
-// (platform/src/window/rounds.cpp), checked by ctest's rounds test: whether real time sleeps after a round,
-// whether a round is one that real time drops, and the slot of a round that
-// is not slept after.
+// Native round observations and constexpr decisions kept for C++ callers.
+// The window and ctest's rounds test use the corresponding Rust decisions.
 #pragma once
 
 #include <algorithm>
@@ -66,7 +64,7 @@ constexpr uint64_t slot_end(uint64_t deadline_us, uint64_t now_us, uint64_t slot
 }
 
 // A slot: a frame of the display's UpdateRate, as the blit charge's
-// (platform/src/surface.cpp, charge_window_blit).
+// (platform/render2d/src/present.rs, charge_window_blit).
 constexpr uint64_t slot_us(int update_rate) { return 1000000 / static_cast<uint64_t>(update_rate); }
 
 } // namespace platform::rounds

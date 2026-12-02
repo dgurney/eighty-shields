@@ -5,3 +5,4 @@ pub use civ3_io as io;
 pub use civ3_movie as movie;
 pub use civ3_net as net;
 pub use civ3_render2d as render2d;
+pub use civ3_window as window;

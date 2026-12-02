@@ -1,8 +1,8 @@
 # Presentation
 
-How the game's screen gets into the host window: `platform/src/video/display.cpp`,
-`platform/include/platform/host/display.h`, the shaders in `shaders/` and their build in
-`cmake/Shaders.cmake`.
+`civ3-window` owns the host window and its presenters. The game reaches
+them through `platform/include/platform/host/display.h`. The presentation
+shaders live in `shaders/` and build through `cmake/Shaders.cmake`.
 
 ## Overview
 
@@ -45,7 +45,7 @@ some of its loops need (next section).
   texture. The command buffer is then cancelled before anything is recorded,
   and the damage stays pending for the next `present()` call. The game calls
   `present()` on every blit and message-pump iteration, and at least every
-  16 ms while idle in `wait_for_input` (`platform/src/window/window.cpp`).
+  16 ms while idle in `wait_for_input` (`platform/window/src/window.rs`).
 - **Uploads.** The transfer buffer is mapped with `cycle = true`, so an
   upload still in flight gets a fresh buffer instead of a wait. Only the
   damaged rows are copied. The texture upload itself is not cycled (the rest
@@ -254,13 +254,11 @@ through `layout()`.
   SDL_GPU compiles MSL source at runtime, so a macOS build needs no extra
   tool.
 - `cmake/Shaders.cmake` compiles the GLSL to SPIR-V (Vulkan 1.0) with
-  `glslang` and embeds both SPIR-V files and the MSL source as byte arrays
-  in `build/gen/shaders/present_shaders.h` (`present_vert_spv`, `_size`,
-  ...). It uses an installed `glslang`/`glslangValidator` if there is one.
+  `glslang` and hands both SPIR-V files to Rust, which embeds them and the Metal source
+  in `civ3-window`. It uses an installed `glslang`/`glslangValidator` if there is one.
   Otherwise it builds glslang `vulkan-sdk-1.4.350.0` from its release
-  archive (SHA-256 pinned) as a host tool: front end and SPIR-V output only,
-  no optimizer, HLSL or tests, which takes about 30 s, once. The same file is
-  the embedding script, run in CMake script mode.
+  archive (SHA-256 pinned) as a host tool with the front end and SPIR-V output,
+  which takes about 30 s once.
 - The device is created with SPIR-V and MSL support, preferring the
   low-power GPU (one triangle per frame; on hybrid laptops the integrated
   GPU usually drives the display). The shader format follows what the

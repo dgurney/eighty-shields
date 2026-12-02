@@ -1,13 +1,20 @@
-// Standalone checks of frame_wait's decisions (platform/rounds.h): when real
-// time sleeps after a round, which rounds it drops, and the slot of a round it
-// does not sleep after. Run with `ctest --test-dir build`.
+// Check the Rust decisions frame_wait uses for sleeping, dropping, and pacing.
 
-#include "platform/rounds.h"
+#include "civ3-window/src/bridge.rs.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 
-using namespace platform::rounds;
+using Seen = platform::window_bridge::NativeSeen;
+using platform::window_bridge::before;
+using platform::window_bridge::dropped;
+using platform::window_bridge::slot_end;
+using platform::window_bridge::slot_us;
+
+static bool would_sleep(Seen r, std::optional<uint32_t> until, uint32_t now, bool pending) {
+	return platform::window_bridge::would_sleep(r, until.has_value(), until.value_or(0), now, pending);
+}
 
 static int g_fail = 0;
 #define CHECK(cond)                                                \
@@ -20,7 +27,7 @@ static int g_fail = 0;
 
 // A round of the loop that read the clock once, at `t`.
 static Seen read_at(uint32_t t) {
-	Seen r;
+	Seen r{};
 	r.same_loop = true;
 	r.readings = 1;
 	r.first = r.last = t;
@@ -83,7 +90,7 @@ static void dropping() {
 	CHECK(!dropped(read_at(1100), 1100));
 	CHECK(!dropped(read_at(1101), 1100));
 	// A round that read nothing is inside.
-	Seen none;
+	Seen none{};
 	none.same_loop = true;
 	CHECK(dropped(none, 1100));
 	// Guest code ran: the input it handled is the round's.

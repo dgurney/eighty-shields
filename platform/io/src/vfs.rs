@@ -9,7 +9,7 @@ use civ3_core::log::{Level, fatal, log};
 use crate::cp1252::{self, from_utf8, lowercase, to_utf8};
 use crate::path::{self, host_bytes};
 
-const INSTALL: &[u8] = b"C:\\Civ3";
+pub const INSTALL: &[u8] = b"C:\\Civ3";
 const GAME_FOLDER: &[u8] = b"C:\\Civ3\\Conquests";
 pub(crate) static VFS: LazyLock<Mutex<Vfs>> = LazyLock::new(|| Mutex::new(Vfs::default()));
 
@@ -19,6 +19,18 @@ pub fn to_host(guest: &[u8]) -> Option<PathBuf> {
 
 pub fn to_install(guest: &[u8]) -> Option<PathBuf> {
 	VFS.lock().unwrap().install_path(guest)
+}
+
+pub fn to_host_write(guest: &[u8], preserve: bool) -> Option<PathBuf> {
+	VFS.lock().unwrap().write_path(guest, preserve)
+}
+
+pub fn written(guest: &[u8]) {
+	VFS.lock().unwrap().written(guest);
+}
+
+pub fn guest_path(host: &Path) -> Option<Vec<u8>> {
+	VFS.lock().unwrap().guest_path(host)
 }
 
 pub fn absolute(guest: &[u8]) -> Vec<u8> {

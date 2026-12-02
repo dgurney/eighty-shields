@@ -1,77 +1,10 @@
-// Per-round observation for frame_wait and heap/global hashing for the repeat check.
-
+// Repeat verification includes bytes the game has not read or initialized.
 #include "platform/host/rounds.h"
 
-#include <SDL3/SDL.h>
-
-#include <atomic>
 #include <bit>
 #include <cstring>
-#include <string_view>
 
 namespace platform::host::rounds {
-
-namespace {
-
-// The calling thread's round so far, and the token and invocation of its
-// last take.
-struct Round {
-	platform::rounds::Seen seen;
-	uint32_t token = 0;
-	uint64_t invocation = 0;
-	uint64_t game_code_runs = 0;
-};
-thread_local Round t_round;
-
-std::atomic<uint64_t> g_game_code_runs{0}, g_effects{0};
-std::atomic<const char*> g_last_effect{""};
-std::atomic<bool> g_sleeping{false};
-
-} // namespace
-
-void reading(uint32_t ms) {
-	platform::rounds::Seen& s = t_round.seen;
-	if (s.readings++ == 0) s.first = ms;
-	s.last = ms;
-}
-
-void untimed_reading() { t_round.seen.untimed = true; }
-
-void game_code_ran() {
-	g_game_code_runs.fetch_add(1, std::memory_order_seq_cst);
-	// A timer's callback on its own thread while the main thread sleeps in a
-	// frame_wait: the round after it must see what the callback wrote now, as
-	// the original's next round would.
-	if (g_sleeping.load(std::memory_order_seq_cst)) {
-		SDL_Event ev{};
-		ev.type = SDL_EVENT_USER;
-		SDL_PushEvent(&ev);
-	}
-}
-
-void effect(const char* what) {
-	g_last_effect.store(what, std::memory_order_relaxed);
-	g_effects.fetch_add(1, std::memory_order_relaxed);
-}
-uint64_t effects() { return g_effects.load(std::memory_order_relaxed); }
-const char* last_effect() { return g_last_effect.load(std::memory_order_relaxed); }
-
-platform::rounds::Seen take(uint32_t token, uint64_t invocation) {
-	Round& r = t_round;
-	platform::rounds::Seen out = r.seen;
-	const uint64_t runs = g_game_code_runs.load(std::memory_order_relaxed);
-	out.same_loop = r.token == token && r.invocation == invocation;
-	out.game_code_ran = runs != r.game_code_runs;
-	r.seen = {};
-	r.token = token;
-	r.invocation = invocation;
-	r.game_code_runs = runs;
-	return out;
-}
-
-void sleeping(bool on) { g_sleeping.store(on, std::memory_order_seq_cst); }
-
-bool game_code_ran_since_take() { return g_game_code_runs.load(std::memory_order_seq_cst) != t_round.game_code_runs; }
 
 namespace {
 void (*global_ranges)(const platform::heap::Visitor&) = nullptr;

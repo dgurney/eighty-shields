@@ -1,0 +1,316 @@
+// SDL objects are reached through this module. Presenters and cursors stay
+// on the video thread. SDL owns the single top-level window until exit.
+mod dialog;
+mod gpu;
+mod renderer;
+mod video;
+
+pub use dialog::{choose_file, message_box, no_file_dialog, warn_file};
+pub use gpu::Gpu;
+pub use renderer::Renderer;
+pub use video::{Desktop, Window, is_main_thread};
+
+use std::ffi::{CStr, CString};
+use std::ptr;
+
+use sdl3_sys::{
+	clipboard::*,
+	error::SDL_GetError,
+	events::*,
+	keyboard::{SDL_GetKeyFromScancode, SDL_GetModState, SDL_GetScancodeFromKey},
+	keycode::*,
+	mouse::*,
+	pen::*,
+	scancode::*,
+	stdinc::SDL_free,
+	timer::SDL_GetTicksNS,
+	touch::*,
+	video::SDL_WindowID,
+};
+
+use crate::bridge::ffi;
+use crate::gesture;
+
+pub fn c_string(text: &[u8]) -> CString {
+	let text = text.split(|&byte| byte == 0).next().unwrap();
+	CString::new(text).unwrap()
+}
+
+// The returned SDL string stays valid until the next call that changes it.
+fn string(text: *const std::ffi::c_char) -> String {
+	if text.is_null() {
+		String::new()
+	} else {
+		// SAFETY: callers supply an SDL-owned, NUL-terminated string.
+		unsafe { CStr::from_ptr(text) }
+			.to_string_lossy()
+			.into_owned()
+	}
+}
+
+pub fn error() -> String {
+	// SAFETY: SDL_GetError returns the calling thread's error string.
+	string(SDL_GetError())
+}
+
+pub struct Event(SDL_Event);
+
+impl Event {
+	pub unsafe fn copy_from(address: usize) -> Self {
+		// SAFETY: the caller passes a live SDL_Event with SDL's ABI.
+		Self(unsafe { *(address as *const SDL_Event) })
+	}
+
+	pub fn kind(&self) -> SDL_EventType {
+		// SAFETY: the discriminant and common fields are shared by all SDL events.
+		SDL_EventType(unsafe { self.0.r#type })
+	}
+
+	pub fn timestamp(&self) -> u64 {
+		unsafe { self.0.common.timestamp }
+	}
+
+	pub fn key(&self) -> Option<SDL_KeyboardEvent> {
+		matches!(self.kind(), SDL_EVENT_KEY_DOWN | SDL_EVENT_KEY_UP).then(|| unsafe { self.0.key })
+	}
+
+	#[cfg(target_os = "ios")]
+	pub fn replace_key(&mut self, key: SDL_KeyboardEvent) {
+		self.0.key = key;
+	}
+
+	pub fn mouse_motion(&self) -> SDL_MouseMotionEvent {
+		assert_eq!(self.kind().0, SDL_EVENT_MOUSE_MOTION.0);
+		unsafe { self.0.motion }
+	}
+
+	pub fn mouse_button(&self) -> SDL_MouseButtonEvent {
+		assert!(matches!(
+			self.kind(),
+			SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP
+		));
+		unsafe { self.0.button }
+	}
+
+	pub fn wheel(&self) -> SDL_MouseWheelEvent {
+		assert_eq!(self.kind().0, SDL_EVENT_MOUSE_WHEEL.0);
+		unsafe { self.0.wheel }
+	}
+
+	pub fn finger(&self) -> Option<SDL_TouchFingerEvent> {
+		is_touch(self.kind().0).then(|| unsafe { self.0.tfinger })
+	}
+
+	pub fn resized(&self) -> (i32, i32) {
+		assert_eq!(self.kind().0, SDL_EVENT_WINDOW_RESIZED.0);
+		let event = unsafe { self.0.window };
+		(event.data1, event.data2)
+	}
+
+	pub fn to_overlay(&self) -> bool {
+		ffi::overlay_handle_event(ptr::from_ref(&self.0) as usize)
+	}
+
+	pub fn touch_mouse(window_id: u32, device: u32, action: gesture::Action) -> Self {
+		let mut event = SDL_Event::default();
+		let window_id = SDL_WindowID(window_id);
+		let which = SDL_MouseID(device);
+		let gesture::Point { x, y } = action.point;
+		if action.kind == gesture::Kind::Move {
+			event.motion = SDL_MouseMotionEvent {
+				r#type: SDL_EVENT_MOUSE_MOTION,
+				windowID: window_id,
+				which,
+				x,
+				y,
+				..SDL_MouseMotionEvent::default()
+			};
+		} else {
+			let down = action.kind == gesture::Kind::Down;
+			let button = if action.button == gesture::Button::Right {
+				SDL_BUTTON_RIGHT
+			} else {
+				SDL_BUTTON_LEFT
+			};
+			event.button = SDL_MouseButtonEvent {
+				r#type: if down {
+					SDL_EVENT_MOUSE_BUTTON_DOWN
+				} else {
+					SDL_EVENT_MOUSE_BUTTON_UP
+				},
+				windowID: window_id,
+				which,
+				button: button as u8,
+				down,
+				clicks: 1,
+				x,
+				y,
+				..SDL_MouseButtonEvent::default()
+			};
+		}
+		Self(event)
+	}
+}
+
+pub unsafe fn edit_keyboard(address: usize, edit: impl FnOnce(&mut SDL_KeyboardEvent)) {
+	// SAFETY: the C++ adapter supplied an exclusive SDL_KeyboardEvent.
+	edit(unsafe { &mut *(address as *mut SDL_KeyboardEvent) });
+}
+
+pub fn wait_event(ms: i32) -> Option<Event> {
+	let mut event = SDL_Event::default();
+	// SAFETY: SDL writes one event into the initialized output on success.
+	unsafe { SDL_WaitEventTimeout(&mut event, ms) }.then_some(Event(event))
+}
+
+pub fn poll_event() -> Option<Event> {
+	let mut event = SDL_Event::default();
+	unsafe { SDL_PollEvent(&mut event) }.then_some(Event(event))
+}
+
+pub fn wake() {
+	let mut event = SDL_Event::default();
+	event.r#type = SDL_EVENT_USER.0;
+	// SAFETY: SDL copies this event and allows the call from any thread.
+	unsafe { SDL_PushEvent(&mut event) };
+}
+
+pub fn is_touch(kind: u32) -> bool {
+	matches!(
+		SDL_EventType(kind),
+		SDL_EVENT_FINGER_DOWN
+			| SDL_EVENT_FINGER_MOTION
+			| SDL_EVENT_FINGER_UP
+			| SDL_EVENT_FINGER_CANCELED
+	)
+}
+
+pub fn has_touch_events() -> bool {
+	unsafe { SDL_HasEvents(SDL_EVENT_FINGER_DOWN.0, SDL_EVENT_FINGER_CANCELED.0) }
+}
+
+pub fn event_age_us(timestamp: u64) -> u64 {
+	unsafe { SDL_GetTicksNS() }.saturating_sub(timestamp) / 1000
+}
+
+pub struct TouchDevice {
+	pub mouse: u32,
+	pub pen: bool,
+}
+
+impl TouchDevice {
+	pub fn direct(id: SDL_TouchID) -> Option<Self> {
+		if id == SDL_MOUSE_TOUCHID {
+			return None;
+		}
+		let kind = unsafe { SDL_GetTouchDeviceType(id) };
+		match kind {
+			SDL_TOUCH_DEVICE_DIRECT | SDL_TOUCH_DEVICE_INVALID => Some(Self {
+				mouse: if kind == SDL_TOUCH_DEVICE_INVALID {
+					id.0 as u32
+				} else {
+					SDL_TOUCH_MOUSEID.0
+				},
+				pen: id == SDL_PEN_TOUCHID,
+			}),
+			_ => None,
+		}
+	}
+}
+
+pub fn scancode_for_key(key: SDL_Keycode) -> SDL_Scancode {
+	unsafe { SDL_GetScancodeFromKey(key, ptr::null_mut()) }
+}
+
+pub fn key_for_scancode(scancode: SDL_Scancode, modifiers: SDL_Keymod) -> SDL_Keycode {
+	unsafe { SDL_GetKeyFromScancode(scancode, modifiers, false) }
+}
+
+pub fn modifiers() -> SDL_Keymod {
+	unsafe { SDL_GetModState() }
+}
+
+pub struct Cursor(ptr::NonNull<SDL_Cursor>);
+
+impl Cursor {
+	pub fn new(kind: SDL_SystemCursor) -> Option<Self> {
+		ptr::NonNull::new(unsafe { SDL_CreateSystemCursor(kind) }).map(Self)
+	}
+
+	pub fn select(&self) {
+		unsafe { SDL_SetCursor(self.0.as_ptr()) };
+	}
+}
+
+impl Drop for Cursor {
+	fn drop(&mut self) {
+		unsafe { SDL_DestroyCursor(self.0.as_ptr()) };
+	}
+}
+
+pub fn cursor_visible(visible: bool) {
+	unsafe {
+		if visible {
+			SDL_ShowCursor();
+		} else {
+			SDL_HideCursor();
+		}
+	}
+}
+
+pub fn clipboard_set(text: &str) -> bool {
+	let text = c_string(text.as_bytes());
+	unsafe { SDL_SetClipboardText(text.as_ptr()) }
+}
+
+pub fn clipboard_read() -> Option<Vec<u8>> {
+	// SAFETY: SDL owns the clipboard and returns a new string for us to free.
+	unsafe {
+		if !SDL_HasClipboardText() {
+			return None;
+		}
+		let text = SDL_GetClipboardText();
+		let text = ptr::NonNull::new(text)?;
+		let bytes = CStr::from_ptr(text.as_ptr()).to_bytes().to_vec();
+		SDL_free(text.as_ptr().cast());
+		Some(bytes)
+	}
+}
+
+struct Surface(ptr::NonNull<sdl3_sys::surface::SDL_Surface>);
+
+impl Surface {
+	fn new(raw: *mut sdl3_sys::surface::SDL_Surface) -> Option<Self> {
+		ptr::NonNull::new(raw).map(Self)
+	}
+
+	fn rgb(&self) -> Option<Vec<u8>> {
+		use sdl3_sys::{pixels::SDL_PIXELFORMAT_RGB24, surface::*};
+		// SAFETY: conversion owns a new RGB24 surface, locked while we copy it.
+		unsafe {
+			let surface = Self::new(SDL_ConvertSurface(self.0.as_ptr(), SDL_PIXELFORMAT_RGB24))?;
+			let address = surface.0.as_ptr();
+			if !SDL_LockSurface(address) {
+				return None;
+			}
+			let info = &*address;
+			let width = info.w as usize * 3;
+			let pitch = info.pitch as usize;
+			let base = info.pixels.cast::<u8>();
+			let height = info.h as usize;
+			let mut pixels = Vec::with_capacity(width * height);
+			for y in 0..height {
+				// The bytes between rows belong to SDL's surface padding.
+				pixels.extend_from_slice(std::slice::from_raw_parts(base.add(y * pitch), width));
+			}
+			SDL_UnlockSurface(address);
+			Some(pixels)
+		}
+	}
+}
+
+impl Drop for Surface {
+	fn drop(&mut self) {
+		unsafe { sdl3_sys::surface::SDL_DestroySurface(self.0.as_ptr()) };
+	}
+}
