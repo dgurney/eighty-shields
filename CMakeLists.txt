@@ -624,6 +624,8 @@ add_test(NAME rounds COMMAND rounds_test)
 add_executable(heap_test platform/test/heap_test.cpp)
 target_link_libraries(heap_test PRIVATE platform)
 add_test(NAME heap COMMAND heap_test)
+add_test(NAME heap_double_release COMMAND ${CMAKE_COMMAND} "-DHEAP_TEST=$<TARGET_FILE:heap_test>"
+	-P "${CMAKE_SOURCE_DIR}/platform/test/heap_double_release.cmake")
 add_executable(instance_lock_test platform/test/instance_lock_test.cpp)
 target_include_directories(instance_lock_test PRIVATE platform/src/core)
 target_link_libraries(instance_lock_test PRIVATE platform)

@@ -145,11 +145,13 @@ mod os {
 			.collect::<Vec<_>>();
 		// SAFETY: name is NUL-terminated UTF-16 and the default security attributes are allowed.
 		let handle = unsafe { CreateMutexW(ptr::null(), 0, name.as_ptr()) };
+		// An existing mutex can deny access. Keep the same startup refusal
+		// for an inaccessible name as for an already open mutex.
+		if handle.is_null() {
+			return Err(io::ErrorKind::AddrInUse.into());
+		}
 		// SAFETY: GetLastError is called immediately after CreateMutexW.
 		let error = unsafe { GetLastError() };
-		if handle.is_null() {
-			return Err(io::Error::from_raw_os_error(error as i32));
-		}
 		// SAFETY: CreateMutexW returned a valid handle owned by this process.
 		let lock = unsafe { OwnedHandle::from_raw_handle(handle) };
 		if error == ERROR_ALREADY_EXISTS {

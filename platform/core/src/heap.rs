@@ -73,7 +73,11 @@ impl Heap {
 	}
 
 	pub(crate) fn release(&mut self, address: usize) {
-		self.blocks.remove(&address);
+		if address != 0 && self.blocks.remove(&address).is_none() {
+			crate::log::fatal(format_args!(
+				"cannot free untracked game heap address {address:#x}"
+			));
+		}
 	}
 
 	pub(crate) fn reallocate(&mut self, address: usize, bytes: usize) -> *mut u8 {
