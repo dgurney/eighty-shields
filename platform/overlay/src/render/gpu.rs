@@ -11,6 +11,14 @@ use sdl3_sys::everything::*;
 use super::{Frame, error, texture_bytes};
 use crate::bridge::ffi;
 
+#[repr(align(4))]
+struct Spirv<const N: usize>([u8; N]);
+static VERT_SHADER: Spirv<{ include_bytes!(env!("CIV3_OVERLAY_VERT")).len() }> =
+	Spirv(*include_bytes!(env!("CIV3_OVERLAY_VERT")));
+static FRAG_SHADER: Spirv<{ include_bytes!(env!("CIV3_OVERLAY_FRAG")).len() }> =
+	Spirv(*include_bytes!(env!("CIV3_OVERLAY_FRAG")));
+const METAL: &str = concat!(include_str!("../../../../shaders/overlay.metal"), "\0");
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Vertex {
@@ -50,13 +58,7 @@ pub(crate) struct Gpu {
 }
 
 impl Gpu {
-	pub fn new(
-		device: *mut SDL_GPUDevice,
-		format: SDL_GPUTextureFormat,
-		vert_spv: &[u8],
-		frag_spv: &[u8],
-		msl: &[u8],
-	) -> Result<Self, String> {
+	pub fn new(device: *mut SDL_GPUDevice, format: SDL_GPUTextureFormat) -> Result<Self, String> {
 		let mut gpu = Self {
 			device,
 			pipeline: ptr::null_mut(),
@@ -72,7 +74,7 @@ impl Gpu {
 			pixels: [0; 2],
 			warned: false,
 		};
-		gpu.pipeline = pipeline(device, format, vert_spv, frag_spv, msl)?;
+		gpu.pipeline = pipeline(device, format)?;
 		let sampler = SDL_GPUSamplerCreateInfo {
 			min_filter: SDL_GPU_FILTER_LINEAR,
 			mag_filter: SDL_GPU_FILTER_LINEAR,
@@ -377,9 +379,6 @@ impl Drop for Gpu {
 fn pipeline(
 	device: *mut SDL_GPUDevice,
 	target_format: SDL_GPUTextureFormat,
-	vert_spv: &[u8],
-	frag_spv: &[u8],
-	msl: &[u8],
 ) -> Result<*mut SDL_GPUGraphicsPipeline, String> {
 	let formats = unsafe { SDL_GetGPUShaderFormats(device) };
 	let spirv = formats.0 & SDL_GPU_SHADERFORMAT_SPIRV.0 != 0;
@@ -400,8 +399,9 @@ fn pipeline(
 		};
 		unsafe { SDL_CreateGPUShader(device, &info) }
 	};
+	let msl = &METAL.as_bytes()[..METAL.len() - 1];
 	let vertex = shader(
-		if spirv { vert_spv } else { msl },
+		if spirv { &VERT_SHADER.0 } else { msl },
 		if spirv { c"main" } else { c"overlay_vs" },
 		SDL_GPU_SHADERSTAGE_VERTEX,
 		0,
@@ -410,7 +410,7 @@ fn pipeline(
 		return Err(error());
 	}
 	let fragment = shader(
-		if spirv { frag_spv } else { msl },
+		if spirv { &FRAG_SHADER.0 } else { msl },
 		if spirv { c"main" } else { c"overlay_fs" },
 		SDL_GPU_SHADERSTAGE_FRAGMENT,
 		1,

@@ -1,5 +1,5 @@
 // What the platform sees of a round of a redrawing loop, for
-// platform::window::frame_wait (platform/rounds.h): the clock's readings, the
+// platform::window::frame_wait: the clock's readings, the
 // game code the platform runs and the effects that game code asks for besides
 // drawing.
 #pragma once

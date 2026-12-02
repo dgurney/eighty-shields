@@ -50,7 +50,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
 | `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, surface, and palette library (`include/jgl/`, `crt.cpp`, `start.cpp`, `test/`). |
-| `platform/` | Host services on SDL3, SDL_GPU, Symphonia, FFmpeg, ENet, and egui. The Rust crates in `platform/` implement core runtime services, I/O, audio, networking, software rendering, and the debug overlay behind the C++ platform APIs. |
+| `platform/` | Host services on SDL3, SDL_GPU, Symphonia, FFmpeg, ENet, and egui. The Rust crates in `platform/` implement core runtime services, I/O, audio, networking, software rendering, windowing, and the debug overlay behind the C++ platform APIs. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
@@ -383,8 +383,8 @@ call at the round's end with a proven round token (`civ3::rounds::Proven`,
 proved against the original CFG in `recompiler-final`) and a still computed
 from the draw's own clock comparisons (`remark_still`, `blink_still`):
 
-- In real time (`platform/rounds.h`), `frame_wait` sleeps until the still's
-  end, a host input event, a long press, or a timer callback whenever the
+- In real time (`platform/window/src/round_logic.rs`), `frame_wait` sleeps
+  until the still's end, a host input event, a long press, or a timer callback whenever the
   previous round had the same token, read only `milliseconds()`/`ticks()`,
   ran no window/timer callback, left no pending input, and produced no side
   effects (audio, files, timers, movies). Active rounds pace to
@@ -495,10 +495,13 @@ explores, the search installs host-side memos (`civ3/include/civ3/game/enemy_sca
   allocation stays at one address until destruction so jgl can draw through
   its pixel pointer between platform calls. Headless presents queue RGB555
   spans until the display reads them. Text uses Windows metrics and TrueType
-  hinting from skrifa, with zeno masks for glyphs and smooth lines. The
-  terrain decoder reads palette indices from the install using pcx.
-- `platform/src/video/display.cpp` manages virtual display modes, the SDL window,
-  HiDPI scaling (`civ3remaster.ini`), and SDL_GPU presentation.
+  hinting from skrifa. Zeno draws smooth glyphs and lines. Monochrome
+  glyphs use pixel-center scan conversion with dropout control for thin
+  strokes. The terrain decoder reads palette indices from the install using pcx.
+- `civ3-window` manages the virtual display, SDL window, input, dialogs, and
+  repeated-round waits behind the C++ platform APIs. It shares CMake’s SDL3
+  target with audio and the overlay. The repeat check’s native hash helper
+  can read unset game bytes without suppressing MSan on game reads.
 - Presentation never stalls the game on vblank; instead, blitting to the
   window carries a modelled cost (1/60 s for the full window) because map
   animation loops count passes (`docs/presentation.md`, #427).
@@ -550,7 +553,7 @@ roster, send messages, leave, or stop the session synchronously.
   enabled by default, off in `CIV3_RELEASE` unless `-DCIV3_DEBUG_OVERLAY=ON`):
   toggle with the key left of `1` (`` ` `` or `§`) to inspect presentation
   metrics, heaps, RNG draws, state hashes, game debug mode, value-hash tree,
-  and logs. The presenters draw it over window frames. `shot`, F12, and
+  and logs. The Rust presenters draw it over window frames. `shot`, F12, and
   `pshot` capture the game without it. The overlay keeps its layout in memory.
   `ctest -R '^overlay_rust$'` checks its input routing, RNG counters, inspector,
   and log buffer.

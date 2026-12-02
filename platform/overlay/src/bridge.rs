@@ -95,19 +95,19 @@ pub(crate) mod ffi {
 		fn log_level() -> u8;
 		fn set_log_level(level: u8);
 		fn render_warning(error: &str);
+		fn install_log_sink(enabled: bool);
 	}
 
 	extern "Rust" {
-		unsafe fn init_gpu(
+		#[cxx_name = "init_gpu"]
+		unsafe fn cpp_init_gpu(
 			window: *mut SDL_Window,
 			device: *mut SDL_GPUDevice,
 			format: i32,
 			presenter: Presenter,
-			vert_spv: &[u8],
-			frag_spv: &[u8],
-			msl: &[u8],
 		);
-		unsafe fn init_renderer(
+		#[cxx_name = "init_renderer"]
+		unsafe fn cpp_init_renderer(
 			window: *mut SDL_Window,
 			renderer: *mut SDL_Renderer,
 			presenter: Presenter,
@@ -115,12 +115,16 @@ pub(crate) mod ffi {
 		fn shutdown();
 		fn visible() -> bool;
 		fn wants_frame() -> bool;
-		fn build(damage: Damage) -> bool;
-		unsafe fn prepare_gpu(cmd: *mut SDL_GPUCommandBuffer);
-		unsafe fn render_gpu(pass: *mut SDL_GPURenderPass);
+		#[cxx_name = "build"]
+		fn cpp_build(damage: Damage) -> bool;
+		#[cxx_name = "prepare_gpu"]
+		unsafe fn cpp_prepare_gpu(cmd: *mut SDL_GPUCommandBuffer);
+		#[cxx_name = "render_gpu"]
+		unsafe fn cpp_render_gpu(pass: *mut SDL_GPURenderPass);
 		fn render_renderer();
 		fn note_present(presented: bool, seconds: f64);
-		unsafe fn handle_event(
+		#[cxx_name = "handle_event"]
+		unsafe fn cpp_handle_event(
 			event: *const SDL_Event,
 			script_device: u32,
 			deterministic: bool,
@@ -183,49 +187,47 @@ fn init(window: *mut SDL_Window, backend: Backend, presenter: ffi::Presenter) {
 	OVERLAY.with_borrow_mut(|state| *state = Some(overlay));
 }
 
-unsafe fn init_gpu(
-	window: *mut ffi::SDL_Window,
-	device: *mut ffi::SDL_GPUDevice,
-	format: i32,
+/// # Safety
+/// The window and device must stay live on this thread until `shutdown`.
+pub unsafe fn init_gpu(
+	window: *mut SDL_Window,
+	device: *mut SDL_GPUDevice,
+	format: SDL_GPUTextureFormat,
 	presenter: ffi::Presenter,
-	vert_spv: &[u8],
-	frag_spv: &[u8],
-	msl: &[u8],
 ) {
-	match Gpu::new(
-		device.cast(),
-		SDL_GPUTextureFormat(format),
-		vert_spv,
-		frag_spv,
-		msl,
-	) {
-		Ok(gpu) => init(window.cast(), Backend::Gpu(gpu), presenter),
+	match Gpu::new(device, format) {
+		Ok(gpu) => init(window, Backend::Gpu(gpu), presenter),
 		Err(error) => ffi::render_warning(&error),
 	}
+	ffi::install_log_sink(true);
 }
 
-unsafe fn init_renderer(
-	window: *mut ffi::SDL_Window,
-	renderer: *mut ffi::SDL_Renderer,
+/// # Safety
+/// The window and renderer must stay live on this thread until `shutdown`.
+pub unsafe fn init_renderer(
+	window: *mut SDL_Window,
+	renderer: *mut SDL_Renderer,
 	presenter: ffi::Presenter,
 ) {
 	init(
-		window.cast(),
-		Backend::Renderer(Renderer::new(renderer.cast())),
+		window,
+		Backend::Renderer(Renderer::new(renderer)),
 		presenter,
 	);
+	ffi::install_log_sink(true);
 }
 
-fn shutdown() {
+pub fn shutdown() {
+	ffi::install_log_sink(false);
 	let _ = OVERLAY.try_with(|state| *state.borrow_mut() = None);
 	LOG.lock().unwrap().lines.clear();
 }
 
-fn visible() -> bool {
+pub fn visible() -> bool {
 	with_overlay(|overlay| overlay.visible).unwrap_or(false)
 }
 
-fn wants_frame() -> bool {
+pub fn wants_frame() -> bool {
 	with_overlay(|overlay| {
 		overlay.erase
 			|| (overlay.visible
@@ -236,7 +238,7 @@ fn wants_frame() -> bool {
 	.unwrap_or(false)
 }
 
-fn build(damage: ffi::Damage) -> bool {
+pub fn build(damage: Option<ffi::Damage>) -> bool {
 	with_overlay(|overlay| {
 		overlay.erase = false;
 		if !overlay.visible {
@@ -247,7 +249,7 @@ fn build(damage: ffi::Damage) -> bool {
 		let input = overlay.input.begin_frame();
 		let screen = input.screen_rect.unwrap_or(Rect::ZERO);
 		let viewport = overlay.input.viewport();
-		let damage = (damage.w > 0 && damage.h > 0).then_some(damage);
+		let damage = damage.filter(|rect| rect.w > 0 && rect.h > 0);
 		if damage.is_some() {
 			overlay.performance.note_damage(now);
 		}
@@ -297,23 +299,27 @@ fn draw_cursor(ctx: &Context, p: Pos2) {
 	));
 }
 
-unsafe fn prepare_gpu(cmd: *mut ffi::SDL_GPUCommandBuffer) {
+/// # Safety
+/// The command buffer must be recording on the overlay's device, outside a render pass.
+pub unsafe fn prepare_gpu(cmd: *mut SDL_GPUCommandBuffer) {
 	with_overlay(|overlay| {
 		if let Backend::Gpu(gpu) = &mut overlay.backend {
-			gpu.prepare(cmd.cast(), &mut overlay.frame);
+			gpu.prepare(cmd, &mut overlay.frame);
 		}
 	});
 }
 
-unsafe fn render_gpu(pass: *mut ffi::SDL_GPURenderPass) {
+/// # Safety
+/// The render pass must be active on the overlay's device after `prepare_gpu`.
+pub unsafe fn render_gpu(pass: *mut SDL_GPURenderPass) {
 	with_overlay(|overlay| {
 		if let Backend::Gpu(gpu) = &mut overlay.backend {
-			gpu.draw(pass.cast(), &mut overlay.frame);
+			gpu.draw(pass, &mut overlay.frame);
 		}
 	});
 }
 
-fn render_renderer() {
+pub fn render_renderer() {
 	with_overlay(|overlay| {
 		if let Backend::Renderer(renderer) = &mut overlay.backend {
 			renderer.draw(&mut overlay.frame);
@@ -321,7 +327,7 @@ fn render_renderer() {
 	});
 }
 
-fn note_present(presented: bool, seconds: f64) {
+pub fn note_present(presented: bool, seconds: f64) {
 	with_overlay(|overlay| {
 		overlay
 			.performance
@@ -329,14 +335,11 @@ fn note_present(presented: bool, seconds: f64) {
 	});
 }
 
-unsafe fn handle_event(
-	event: *const ffi::SDL_Event,
-	script_device: u32,
-	deterministic: bool,
-) -> bool {
+/// # Safety
+/// The event must contain the SDL payload indicated by its type, with any
+/// pointer members valid for the duration of this call.
+pub unsafe fn handle_event(event: &SDL_Event, script_device: u32, deterministic: bool) -> bool {
 	with_overlay(|overlay| {
-		// The presenter hands us an SDL_Event valid for this call.
-		let event = unsafe { &*event.cast::<SDL_Event>() };
 		let result = overlay.input.handle(
 			event,
 			script_device,
@@ -365,4 +368,48 @@ fn push_log(level: u8, seconds: f64, text: String) {
 		seconds,
 		text,
 	});
+}
+
+unsafe fn cpp_init_gpu(
+	window: *mut ffi::SDL_Window,
+	device: *mut ffi::SDL_GPUDevice,
+	format: i32,
+	presenter: ffi::Presenter,
+) {
+	unsafe {
+		init_gpu(
+			window.cast(),
+			device.cast(),
+			SDL_GPUTextureFormat(format),
+			presenter,
+		)
+	};
+}
+
+unsafe fn cpp_init_renderer(
+	window: *mut ffi::SDL_Window,
+	renderer: *mut ffi::SDL_Renderer,
+	presenter: ffi::Presenter,
+) {
+	unsafe { init_renderer(window.cast(), renderer.cast(), presenter) };
+}
+
+fn cpp_build(damage: ffi::Damage) -> bool {
+	build(Some(damage))
+}
+
+unsafe fn cpp_prepare_gpu(cmd: *mut ffi::SDL_GPUCommandBuffer) {
+	unsafe { prepare_gpu(cmd.cast()) };
+}
+
+unsafe fn cpp_render_gpu(pass: *mut ffi::SDL_GPURenderPass) {
+	unsafe { render_gpu(pass.cast()) };
+}
+
+unsafe fn cpp_handle_event(
+	event: *const ffi::SDL_Event,
+	script_device: u32,
+	deterministic: bool,
+) -> bool {
+	unsafe { handle_event(&*event.cast::<SDL_Event>(), script_device, deterministic) }
 }

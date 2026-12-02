@@ -1,4 +1,4 @@
-// Connect the overlay to the C++ presenter and the game's registered probes.
+// Connect the Rust overlay to the game's registered probes and host APIs.
 #include "platform/host/overlay.h"
 
 #include "civ3-overlay/src/bridge.rs.h"
@@ -8,9 +8,7 @@
 #include "platform/host/config.h"
 #include "platform/host/display.h"
 #include "platform/log.h"
-#include "present_shaders.h"
 
-#include <SDL3/SDL.h>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -37,21 +35,14 @@ void log_sink(platform::LogLevel level, double seconds, const char* message) {
 void set_game_probe(const GameProbe& probe) { g_probe = probe; }
 
 void init_gpu(SDL_Window* window, SDL_GPUDevice* dev, int target_format, const PresenterInfo& info) {
-	native::init_gpu(window, dev, target_format, presenter(info),
-	                 {overlay_vert_spv, overlay_vert_spv_size}, {overlay_frag_spv, overlay_frag_spv_size},
-	                 {overlay_msl, overlay_msl_size});
-	platform::set_log_sink(log_sink);
+	native::init_gpu(window, dev, target_format, presenter(info));
 }
 
 void init_renderer(SDL_Window* window, SDL_Renderer* renderer, const PresenterInfo& info) {
 	native::init_renderer(window, renderer, presenter(info));
-	platform::set_log_sink(log_sink);
 }
 
-void shutdown() {
-	platform::set_log_sink(nullptr);
-	native::shutdown();
-}
+void shutdown() { native::shutdown(); }
 
 bool visible() { return native::visible(); }
 bool wants_frame() { return native::wants_frame(); }
@@ -137,6 +128,8 @@ rust::String state_report() { return text(autotest::state_report()); }
 
 uint8_t log_level() { return static_cast<uint8_t>(platform::log_level()); }
 void set_log_level(uint8_t level) { platform::set_log_level(static_cast<platform::LogLevel>(level)); }
+
+void install_log_sink(bool enabled) { platform::set_log_sink(enabled ? log_sink : nullptr); }
 
 void render_warning(rust::Str error) {
 	PLATFORM_WARN("overlay: %.*s", static_cast<int>(error.size()), error.data());

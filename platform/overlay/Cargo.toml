@@ -12,7 +12,7 @@ bridge = ["dep:bytemuck", "dep:cxx", "dep:cxx-build", "dep:sdl3-sys"]
 bytemuck = { version = "1", features = ["derive"], optional = true }
 cxx = { version = "=1.0.205", optional = true }
 egui = "0.33.3"
-sdl3-sys = { version = "~0.6.1", features = ["no-link"], optional = true }
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"], optional = true }
 
 [build-dependencies]
 cxx-build = { version = "=1.0.205", optional = true }

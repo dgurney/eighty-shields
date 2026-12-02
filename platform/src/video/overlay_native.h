@@ -32,5 +32,6 @@ rust::String state_report();
 uint8_t log_level();
 void set_log_level(uint8_t level);
 void render_warning(rust::Str error);
+void install_log_sink(bool enabled);
 
 }

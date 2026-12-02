@@ -46,7 +46,7 @@ pub fn absolute(path: &[u8], from: &[u8]) -> Vec<u8> {
 	out
 }
 
-pub(crate) fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
+pub fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
 	#[cfg(unix)]
 	{
 		use std::os::unix::ffi::OsStrExt;
@@ -61,7 +61,7 @@ pub(crate) fn host_bytes(path: &OsStr) -> std::borrow::Cow<'_, [u8]> {
 	}
 }
 
-pub(crate) fn host_path(bytes: &[u8]) -> PathBuf {
+pub fn host_path(bytes: &[u8]) -> PathBuf {
 	#[cfg(unix)]
 	{
 		use std::os::unix::ffi::OsStrExt;

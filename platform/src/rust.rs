@@ -7,3 +7,4 @@ pub use civ3_net as net;
 #[cfg(feature = "debug-overlay")]
 pub use civ3_overlay as overlay;
 pub use civ3_render2d as render2d;
+pub use civ3_window as window;

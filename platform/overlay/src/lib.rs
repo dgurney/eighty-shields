@@ -13,3 +13,11 @@ mod render;
 mod sdl_input;
 #[cfg(feature = "bridge")]
 mod ui;
+
+#[cfg(feature = "bridge")]
+pub use bridge::ffi::{Damage, Presenter};
+#[cfg(feature = "bridge")]
+pub use bridge::{
+	build, handle_event, init_gpu, init_renderer, note_present, prepare_gpu, render_gpu,
+	render_renderer, shutdown, visible, wants_frame,
+};
