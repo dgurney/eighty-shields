@@ -145,8 +145,20 @@ pub fn utc_offset_seconds() -> i64 {
 	if deterministic() {
 		0
 	} else {
-		i64::from(TimeZone::system().to_offset(Timestamp::now()).seconds())
+		i64::from(system_time_zone().to_offset(Timestamp::now()).seconds())
 	}
+}
+
+fn system_time_zone() -> TimeZone {
+	// Darwin libc's TZDEFAULT points iOS devices at this file. Simulators
+	// share the Mac's /etc/localtime. Let TZ override either default.
+	#[cfg(all(target_os = "ios", not(target_abi = "sim")))]
+	if env::var_os("TZ").is_none()
+		&& let Ok(zone) = TimeZone::try_system_with_tz_env(Some(b"/var/db/timezone/localtime"))
+	{
+		return zone;
+	}
+	TimeZone::system()
 }
 
 #[cfg(feature = "bridge")]
