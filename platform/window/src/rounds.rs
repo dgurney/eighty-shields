@@ -152,7 +152,7 @@ fn verify(seen: Seen, token: u32, invocation: u64, sleep_until: Option<u32>) {
 	ACCOUNTING.with_borrow_mut(|counts| {
 		let start = Instant::now();
 		let memory = ffi::native_memory_hash(&mut counts.hashed_bytes);
-		let screen = ffi::screen_digest();
+		let screen = crate::display::screen_digest();
 		counts.hash_us += start.elapsed().as_micros() as u64;
 		if let Some(previous) = compare {
 			let memory_changed = previous.memory != memory;

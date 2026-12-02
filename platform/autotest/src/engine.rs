@@ -83,6 +83,13 @@ pub(crate) fn discard_steps() -> bool {
 }
 
 pub(crate) fn init() {
+	automation::set_hooks(automation::Hooks {
+		tick,
+		next_due_us,
+		wait_begin,
+		wait_end,
+		polled,
+	});
 	ffi::profile_interval(ffi::Interval::Startup, 1);
 	ffi::register_exit(env::var_os("CIV3R_NATIVE_PROFILE").is_some(), false);
 	if let Some(script) = env::var_os("CIV3R_SCRIPT") {
@@ -346,11 +353,6 @@ fn save_frame(frame: &Frame, path: &[u8]) -> bool {
 	}
 }
 
-pub(crate) fn save_screenshot(path: &[u8]) -> bool {
-	let frame = with_screen(|screen| screen.snapshot());
-	save_frame(&frame, path)
-}
-
 fn hash() -> Vec<u8> {
 	let id = ENGINE.with_borrow_mut(|engine| {
 		let id = engine.dump_id;
@@ -592,27 +594,23 @@ pub(crate) fn next_due_us() -> u64 {
 	})
 }
 
-pub(crate) fn wait_begin(sites: [u32; 4]) {
-	let (now, cursor) = (now_us(), automation::cursor());
+fn wait_begin() {
+	let (now, cursor, sites) = (now_us(), automation::cursor(), ffi::wait_sites());
 	ENGINE.with_borrow_mut(|engine| engine.idle.begin(now, cursor, sites));
 }
 
-pub(crate) fn wait_end() {
+fn wait_end() {
 	let now = now_us();
 	ENGINE.with_borrow_mut(|engine| engine.idle.end(now));
 }
 
-pub(crate) fn polled(sites: [u32; 4]) {
-	let (now, cursor) = (now_us(), automation::cursor());
+fn polled() {
+	let (now, cursor, sites) = (now_us(), automation::cursor(), ffi::wait_sites());
 	ENGINE.with_borrow_mut(|engine| engine.idle.looked(now, cursor, sites));
 }
 
 pub(crate) fn charged(us: u64) {
 	ENGINE.with_borrow_mut(|engine| engine.idle.charged(us));
-}
-
-pub(crate) fn screen_digest() -> u64 {
-	with_screen(|screen| screen.digest(ffi::digest_row))
 }
 
 pub(crate) fn state_report() -> String {

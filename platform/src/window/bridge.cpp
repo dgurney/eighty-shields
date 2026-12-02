@@ -5,7 +5,6 @@
 #include "core/profile.h"
 #include "platform/clipboard.h"
 #include "platform/dialog.h"
-#include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
 #include "platform/host/game_window.h"
@@ -122,17 +121,11 @@ void timer_tick(std::size_t tick, uint32_t id, std::size_t user) {
 void run_due_timers() { host::timers::run_due(); }
 void dispatch_network() { net::dispatch(); }
 void advance_audio() { host::snd::advance_virtual_time(); }
-void autotest_tick() { host::autotest::tick(); }
 uint64_t next_threaded_due() { return host::timers::next_due_us(); }
 uint64_t next_net_due() { return net::next_due_us(); }
-uint64_t next_autotest_due() { return host::autotest::next_due_us(); }
-void wait_begin() { host::autotest::wait_begin(); }
-void wait_end() { host::autotest::wait_end(); }
-void polled() { host::autotest::polled(); }
-bool save_screenshot(rust::Slice<const uint8_t> path) {
-	return host::autotest::save_screenshot(std::string(reinterpret_cast<const char*>(path.data()), path.size()));
+uint64_t digest_row(rust::Slice<const uint32_t> row, uint64_t seed) {
+	return host::rounds::digest(row.data(), row.size() * sizeof(uint32_t), seed);
 }
-uint64_t screen_digest() { return host::autotest::screen_digest(); }
 uint64_t native_memory_hash(uint64_t& bytes) { return host::rounds::memory_hash(&bytes); }
 
 void forget_waiting_rows() { surface::forget_waiting_rows(); }

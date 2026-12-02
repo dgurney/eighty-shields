@@ -1,15 +1,10 @@
+use civ3_window::automation;
+
 use crate::screen::Screen;
 use crate::script::Key;
 
 #[cxx::bridge(namespace = "platform::autotest_bridge")]
 pub(crate) mod ffi {
-	struct ScreenView {
-		width: u32,
-		height: u32,
-		pitch: usize,
-		pixels: *const u32,
-	}
-
 	struct ValueDigest {
 		registered: bool,
 		hash: u64,
@@ -26,8 +21,7 @@ pub(crate) mod ffi {
 	// calls consume borrowed arguments synchronously and never retain them.
 	unsafe extern "C++" {
 		include!("core/autotest_native.h");
-		fn screen_view() -> ScreenView;
-		fn digest_row(row: &[u32], seed: u64) -> u64;
+		fn wait_sites() -> [u32; 4];
 		fn net_take();
 		fn net_flush(timeout: u64, error: &mut Vec<u8>) -> bool;
 		fn net_wait(players: u32, timeout: u64, error: &mut Vec<u8>) -> bool;
@@ -65,47 +59,29 @@ pub(crate) mod ffi {
 		fn init();
 		fn load_script(text: &[u8], where_: &[u8]);
 		fn discard_steps() -> bool;
-		fn tick();
-		fn next_due_us() -> u64;
-		fn wait_begin(sites: [u32; 4]);
-		fn wait_end();
-		fn polled(sites: [u32; 4]);
 		fn charged(us: u64);
-		fn screen_digest() -> u64;
-		fn save_screenshot(path: &[u8]) -> bool;
 		fn close_control();
 		#[cfg(target_os = "linux")]
 		fn root_slot_free() -> i32;
 	}
 }
 
-use crate::engine::{
-	charged, close_control, discard_steps, init, load_script, next_due_us, polled, save_screenshot,
-	screen_digest, tick, wait_begin, wait_end,
-};
+use crate::engine::{charged, close_control, discard_steps, init, load_script};
 #[cfg(target_os = "linux")]
 use crate::prefix::root_slot_free;
 
 pub(crate) fn resolve_key(name: &[u8]) -> Option<Key> {
-	civ3_window::automation::key_from_name(name).map(|(code, modifier)| Key { code, modifier })
+	automation::key_from_name(name).map(|(code, modifier)| Key { code, modifier })
 }
 
 pub(crate) fn with_screen<T>(read: impl FnOnce(Screen<'_>) -> T) -> T {
-	let view = ffi::screen_view();
-	let len = view.pitch * view.height as usize;
-	let pixels = if len == 0 {
-		&[]
-	} else {
-		// SAFETY: the display owns pitch * height initialized u32s. Reads
-		// are confined to this game-thread call and do not enter the pump
-		// or otherwise mutate the display buffer.
-		unsafe { std::slice::from_raw_parts(view.pixels, len) }
-	};
-	read(Screen {
-		width: view.width,
-		height: view.height,
-		pitch: view.pitch,
-		pixels,
+	automation::read_screen(|width, height, pixels| {
+		read(Screen {
+			width,
+			height,
+			pitch: width as usize,
+			pixels,
+		})
 	})
 }
 

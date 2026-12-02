@@ -339,6 +339,28 @@ pub fn screen(convert: bool) -> *mut u32 {
 	state.pixels.as_mut_ptr()
 }
 
+// Reads the game's screen as it shows now, converting the rows still
+// waiting in the 2D renderer first.
+pub fn read_screen<T>(read: impl FnOnce(u32, u32, &[u32]) -> T) -> T {
+	let lock = DISPLAY.lock();
+	let mode = lock.borrow().mode;
+	ffi::convert_waiting_rows(&mut lock.borrow_mut().pixels, mode.width, mode.height);
+	let state = lock.borrow();
+	let len = mode.width as usize * mode.height as usize;
+	read(mode.width, mode.height, &state.pixels[..len])
+}
+
+// A hash of the screen's size and pixels that changes with what the game
+// drew, for comparisons within one run.
+pub fn screen_digest() -> u64 {
+	read_screen(|width, height, pixels| {
+		let size = u64::from(width) | u64::from(height) << 32;
+		pixels
+			.chunks(width.max(1) as usize)
+			.fold(size, |hash, row| ffi::digest_row(row, hash))
+	})
+}
+
 pub fn screen_pitch() -> u32 {
 	current_mode().width
 }
@@ -692,6 +714,39 @@ pub fn save_presented(path: &[u8], width: i32, height: i32) -> bool {
 			Level::Warn,
 			format_args!("saving the presented image to {path}: {error}"),
 		),
+	}
+	result.is_ok()
+}
+
+// Saves the game's screen, at its own resolution, as a PNG at the host path
+// `path`.
+pub fn save_screen(path: &[u8]) -> bool {
+	let (width, height, rgb) = read_screen(|width, height, pixels| {
+		let rgb: Vec<u8> = pixels
+			.iter()
+			.flat_map(|pixel| {
+				let [_, red, green, blue] = pixel.to_be_bytes();
+				[red, green, blue]
+			})
+			.collect();
+		(width, height, rgb)
+	});
+	let result = File::create(civ3_io::host_path(path))
+		.map_err(|error| error.to_string())
+		.and_then(|file| {
+			let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
+			encoder.set_color(png::ColorType::Rgb);
+			encoder.set_depth(png::BitDepth::Eight);
+			let mut writer = encoder.write_header().map_err(|error| error.to_string())?;
+			writer
+				.write_image_data(&rgb)
+				.map_err(|error| error.to_string())?;
+			writer.finish().map_err(|error| error.to_string())
+		});
+	let path = String::from_utf8_lossy(path);
+	match result {
+		Ok(()) => log(Level::Info, format_args!("screenshot saved to {path}")),
+		Err(ref error) => log(Level::Warn, format_args!("screenshot {path}: {error}")),
 	}
 	result.is_ok()
 }

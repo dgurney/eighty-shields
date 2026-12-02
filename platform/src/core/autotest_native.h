@@ -2,6 +2,7 @@
 
 #include "rust/cxx.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -10,12 +11,10 @@ struct civ3_slots;
 #endif
 
 namespace platform::autotest_bridge {
-struct ScreenView;
 struct ValueDigest;
 enum class Interval : uint8_t;
 
-ScreenView screen_view();
-uint64_t digest_row(rust::Slice<const uint32_t> row, uint64_t seed);
+std::array<uint32_t, 4> wait_sites();
 void net_take();
 bool net_flush(uint64_t timeout, rust::Vec<uint8_t>& error);
 bool net_wait(uint32_t players, uint64_t timeout, rust::Vec<uint8_t>& error);

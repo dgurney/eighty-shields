@@ -46,11 +46,6 @@ impl Screen<'_> {
 				(hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
 			})
 	}
-
-	pub fn digest(&self, digest: impl Fn(&[u32], u64) -> u64) -> u64 {
-		let size = u64::from(self.width) | u64::from(self.height) << 32;
-		self.rows().fold(size, |hash, row| digest(row, hash))
-	}
 }
 
 impl Frame {
@@ -110,10 +105,6 @@ mod tests {
 		};
 		assert!(!blank.matches(&frame));
 		assert_eq!(screen.hash(), 0x79b3_fdce_8356_c659);
-		assert_eq!(
-			screen.digest(|row, hash| hash + u64::from(row[0])),
-			0x2_aa23_568b
-		);
 
 		let dir = tempfile::tempdir().unwrap();
 		let path = dir.path().join("shot.png");

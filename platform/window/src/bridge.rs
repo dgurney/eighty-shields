@@ -112,15 +112,9 @@ pub mod ffi {
 		fn run_due_timers();
 		fn dispatch_network();
 		fn advance_audio();
-		fn autotest_tick();
 		fn next_threaded_due() -> u64;
 		fn next_net_due() -> u64;
-		fn next_autotest_due() -> u64;
-		fn wait_begin();
-		fn wait_end();
-		fn polled();
-		fn save_screenshot(path: &[u8]) -> bool;
-		fn screen_digest() -> u64;
+		fn digest_row(row: &[u32], seed: u64) -> u64;
 		fn native_memory_hash(bytes: &mut u64) -> u64;
 		fn forget_waiting_rows();
 		fn convert_waiting_rows(pixels: &mut [u32], width: u32, height: u32);

@@ -14,6 +14,7 @@ use crate::geometry::Size;
 use crate::gesture::{self, Recognizer};
 use crate::keys;
 use crate::queue::{Event, Kind};
+use crate::sdl::automation;
 use crate::{display, rounds, sdl, window};
 
 const HELD: u8 = 0x80;
@@ -362,7 +363,7 @@ fn save_screenshot() {
 		.find(|guest| !vfs::to_host(guest).unwrap().exists())
 		.unwrap();
 	let host = vfs::to_host_write(&guest, false).unwrap();
-	if ffi::save_screenshot(&host_bytes(host.as_os_str())) {
+	if display::save_screen(&host_bytes(host.as_os_str())) {
 		vfs::written(&guest);
 	}
 }
@@ -446,7 +447,9 @@ pub fn pump() {
 	ffi::run_due_timers();
 	ffi::dispatch_network();
 	ffi::advance_audio();
-	ffi::autotest_tick();
+	if let Some(hooks) = automation::hooks() {
+		(hooks.tick)();
+	}
 	while let Some(event) = sdl::poll_event() {
 		handle(event);
 	}

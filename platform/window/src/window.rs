@@ -9,6 +9,7 @@ use civ3_core::{
 use crate::bridge::ffi;
 use crate::geometry::{Rect, Size};
 use crate::queue::{Callback, Event, Filter, Kind, Queue};
+use crate::sdl::automation;
 use crate::{display, events, rounds, sdl};
 
 #[derive(Default)]
@@ -136,7 +137,10 @@ fn next_due_ms() -> u64 {
 }
 
 fn wait_for_input() {
-	ffi::wait_begin();
+	let hooks = automation::hooks();
+	if let Some(hooks) = hooks {
+		(hooks.wait_begin)();
+	}
 	if clock::deterministic() {
 		let now = clock::now_us();
 		let next = [
@@ -144,7 +148,7 @@ fn wait_for_input() {
 			next_due_ms().saturating_mul(1000),
 			ffi::next_threaded_due(),
 			ffi::next_net_due(),
-			ffi::next_autotest_due(),
+			hooks.map_or(u64::MAX, |hooks| (hooks.next_due_us)()),
 			events::touch_deadline().unwrap_or(u64::MAX),
 		]
 		.into_iter()
@@ -168,7 +172,9 @@ fn wait_for_input() {
 		}
 	}
 	display::present(false);
-	ffi::wait_end();
+	if let Some(hooks) = hooks {
+		(hooks.wait_end)();
+	}
 }
 
 // A still finger can become a right click without generating a host event.
@@ -414,7 +420,9 @@ pub fn peek(filter: Filter, remove: bool) -> Option<Event> {
 	});
 	if event.is_none() {
 		if input {
-			ffi::polled();
+			if let Some(hooks) = automation::hooks() {
+				(hooks.polled)();
+			}
 			STATE.lock().unwrap().last_empty_poll = clock::now_us();
 		}
 		// Empty polls still pay the virtual time a loop needs for timers.

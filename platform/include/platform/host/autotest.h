@@ -29,17 +29,9 @@ void load_script(const std::string& text, const std::string& where);
 // The rule runner calls it after each case, which fails where its input was
 // not all taken.
 bool discard_steps();
-void tick(); // runs due steps; main thread. Blocks for the controller's next step in deterministic mode.
-uint64_t next_due_us(); // when the running or next step may be done, UINT64_MAX if none
-// The main thread looked for input and found none (`c` at the call): it
-// blocks in WaitMessage until wait_end, or polled with PeekMessage.
-void wait_begin();
-void wait_end();
-void polled();
 // The main thread spent `us` in a modelled cost (gdi32's window blits), which
 // is not work: it does not count towards the gaps between looks for input.
 void charged(uint64_t us);
-bool save_screenshot(const std::string& path);
 // The state hash by value (civ3/state/value_hash.cpp), which `hash` logs
 // beside the memory's: with `dump`, it writes each value's path and value
 // there; it counts the pointers it could only hash as not null.
@@ -51,8 +43,5 @@ ValueHash value_hash(); // null until registered
 using RandState = uint32_t (*)();
 void set_rand_state(RandState fn);
 RandState rand_state();
-// A hash of the screen's size and pixels that changes with what the game
-// drew, for comparisons within one run (not the `hash` step's screen hash).
-uint64_t screen_digest();
 
 } // namespace platform::host::autotest

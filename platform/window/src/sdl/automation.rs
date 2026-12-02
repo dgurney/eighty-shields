@@ -8,15 +8,43 @@ use sdl3_sys::{
 	video::SDL_WindowID,
 };
 
+use std::sync::OnceLock;
+
 use crate::events::SCRIPT_DEVICE;
 use crate::{display, events};
 
 pub use crate::dialog::answer as answer_dialog;
 pub use crate::display::{
-	ready as display_ready, request_fit as resize, save_presented as presented_shot,
+	read_screen, ready as display_ready, request_fit as resize, save_presented as presented_shot,
+	screen_digest,
 };
 pub use crate::events::shown_cursor as cursor;
 pub use crate::window::request_close as close_window;
+
+// The test driver's part in the event pump, which it registers when it
+// starts: the window cannot depend on the driver, which drives it.
+pub struct Hooks {
+	// Runs due steps; blocks for the controller's next step in
+	// deterministic mode.
+	pub tick: fn(),
+	// When the running or next step may be done, u64::MAX if none.
+	pub next_due_us: fn() -> u64,
+	// The game looked for input and found none: it blocks (WaitMessage)
+	// until wait_end, or polled (PeekMessage) and goes on.
+	pub wait_begin: fn(),
+	pub wait_end: fn(),
+	pub polled: fn(),
+}
+
+static HOOKS: OnceLock<Hooks> = OnceLock::new();
+
+pub fn set_hooks(hooks: Hooks) {
+	let _ = HOOKS.set(hooks);
+}
+
+pub(crate) fn hooks() -> Option<&'static Hooks> {
+	HOOKS.get()
+}
 
 pub fn focus(gained: bool) {
 	events::focus(gained, false);

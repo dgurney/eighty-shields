@@ -3,10 +3,8 @@
 #include "civ3-core/src/bridge.rs.h"
 #include "profile.h"
 
-#include "platform/host/display.h"
 #include "platform/host/net.h"
 #include "platform/host/process.h"
-#include "platform/host/rounds.h"
 #include "platform/log.h"
 
 #include <array>
@@ -41,29 +39,21 @@ void copy_bytes(rust::Vec<uint8_t>& dest, std::string_view src) {
 	for (const uint8_t b : bytes(src)) dest.push_back(b);
 }
 
-std::array<uint32_t, 4> wait_sites() {
-	std::array<uint32_t, 4> sites{};
-	const auto* scope = autotest::WaitSite::current;
-	for (auto& site : sites) {
-		if (!scope) break;
-		site = scope->function;
-		scope = scope->caller;
-	}
-	return sites;
-}
-
 autotest::ValueHash g_value_hash = nullptr;
 autotest::RandState g_rand_state = nullptr;
 
 } // namespace
 
 namespace platform::autotest_bridge {
-ScreenView screen_view() {
-	const auto mode = host::display::current_mode();
-	return {mode.width, mode.height, host::display::screen_pitch(), host::display::screen()};
-}
-uint64_t digest_row(rust::Slice<const uint32_t> row, uint64_t seed) {
-	return host::rounds::digest(row.data(), row.size() * sizeof(uint32_t), seed);
+std::array<uint32_t, 4> wait_sites() {
+	std::array<uint32_t, 4> sites{};
+	const auto* scope = host::autotest::WaitSite::current;
+	for (auto& site : sites) {
+		if (!scope) break;
+		site = scope->function;
+		scope = scope->caller;
+	}
+	return sites;
 }
 void net_take() { host::net::take(); }
 bool net_flush(uint64_t timeout, rust::Vec<uint8_t>& error) {
@@ -157,16 +147,9 @@ void load_script(const std::string& script, const std::string& where) {
 	autotest_bridge::load_script(bytes(script), bytes(where));
 }
 bool discard_steps() { return autotest_bridge::discard_steps(); }
-void tick() { autotest_bridge::tick(); }
-uint64_t next_due_us() { return autotest_bridge::next_due_us(); }
-void wait_begin() { autotest_bridge::wait_begin(wait_sites()); }
-void wait_end() { autotest_bridge::wait_end(); }
-void polled() { autotest_bridge::polled(wait_sites()); }
 void charged(uint64_t us) { autotest_bridge::charged(us); }
 void set_value_hash(ValueHash fn) { g_value_hash = fn; }
 ValueHash value_hash() { return g_value_hash; }
 void set_rand_state(RandState fn) { g_rand_state = fn; }
 RandState rand_state() { return g_rand_state; }
-uint64_t screen_digest() { return autotest_bridge::screen_digest(); }
-bool save_screenshot(const std::string& path) { return autotest_bridge::save_screenshot(bytes(path)); }
 } // namespace platform::host::autotest
