@@ -95,7 +95,7 @@ AudioOutput::~AudioOutput() {
 	if (stream_) host::close_playback_stream(stream_);
 }
 
-void AudioOutput::queue(rust::Slice<const float> samples) {
+void AudioOutput::queue(rust::Slice<const float> samples) const {
 	const int bytes = static_cast<int>(samples.size() * sizeof(float));
 	SDL_LockAudioStream(stream_);
 	if (SDL_PutAudioStreamData(stream_, samples.data(), bytes)) pushed_bytes_ += static_cast<uint64_t>(bytes);

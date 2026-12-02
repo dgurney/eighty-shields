@@ -59,7 +59,7 @@ The curated 14-session sanitizer subset (9 SP and 5 MP: `mode_refresh`,
 `benchmark`, `newgame`, `telepads`, `advisors`, `wondermovie`, `savedialog`,
 `victory`, `scenario`, `lan`, `directip`, `refused`, where `newgame` and
 `scenario` select both SP and MP) covers gameplay, UI, map generation, saves,
-FFmpeg video, teleports, and ENet multiplayer.
+wonder-splash rendering, teleports, and ENet multiplayer.
 
 ### One pool of jobs
 

@@ -39,7 +39,7 @@ pub(crate) mod ffi {
 			sample_rate: u32,
 			clock: Box<PullClock>,
 		) -> UniquePtr<AudioOutput>;
-		fn queue(self: Pin<&mut AudioOutput>, samples: &[f32]);
+		fn queue(self: &AudioOutput, samples: &[f32]);
 		fn resume(self: &AudioOutput);
 		fn latency(self: &AudioOutput) -> f64;
 		fn pull_clock(self: &AudioOutput) -> &PullClock;

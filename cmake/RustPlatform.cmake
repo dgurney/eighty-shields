@@ -41,6 +41,13 @@ elseif(APPLE AND CMAKE_OSX_SYSROOT)
 endif()
 if(rust_bindgen_sdk)
 	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=-isysroot \"${rust_bindgen_sdk}\"")
+elseif(WIN32 AND rust_arch STREQUAL "x86_64")
+	# Windows headers can pull in Clang's AMX intrinsics. Bindgen emits a
+	# tile type that is both packed and aligned, which Rust rejects.
+	string(JOIN " " rust_bindgen_args
+		-D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H
+		-D__AMXFP8INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_AVX512INTRIN_H)
+	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=${rust_bindgen_args}")
 endif()
 list(APPEND rust_env ${rust_ffmpeg_env})
 set(rust_cxxflags "${CMAKE_CXX_FLAGS}")

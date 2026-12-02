@@ -22,7 +22,7 @@ public:
 	explicit AudioOutput(rust::Box<PullClock> clock);
 	~AudioOutput();
 
-	void queue(rust::Slice<const float> samples);
+	void queue(rust::Slice<const float> samples) const;
 	void resume() const;
 	double latency() const;
 	const PullClock& pull_clock() const;
@@ -30,7 +30,8 @@ public:
 private:
 	SDL_AudioStream* stream_ = nullptr;
 	rust::Box<PullClock> clock_;
-	uint64_t pushed_bytes_ = 0;
+	// SDL holds the stream lock both when queueing and during the pull callback.
+	mutable uint64_t pushed_bytes_ = 0;
 
 	friend std::unique_ptr<AudioOutput> open_audio(uint16_t channels, uint32_t rate, rust::Box<PullClock> clock);
 };

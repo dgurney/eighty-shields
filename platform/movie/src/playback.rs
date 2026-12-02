@@ -359,7 +359,7 @@ impl Audio {
 				&self.interleaved
 			}
 		};
-		if let Some(output) = self.output.as_mut() {
+		if let Some(output) = self.output.as_ref() {
 			output.queue(samples);
 		}
 		if let Some(dump) = &mut self.dump
