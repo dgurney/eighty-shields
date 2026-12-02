@@ -48,9 +48,6 @@ void damage(int x, int y, int w, int h);
 // other threads leave the frame pending. `force` redraws the window even if
 // the screen did not change (resize, expose).
 void present(bool force = false);
-// The most frames a second present() shows (the refresh rate); 0 when
-// unpaced (nothing is shown).
-double paced_rate();
 
 // Window events the display handles itself: Alt+Enter (fullscreen toggle),
 // resizes, exposes and display changes. Returns true if the event is

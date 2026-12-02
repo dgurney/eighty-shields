@@ -1,9 +1,7 @@
 // Game state probe for the debug overlay.
 
 #include "civ3/game/game.h"
-#include "platform/host/autotest.h"
 #include "platform/host/overlay.h"
-#include "civ3/inspect.h"
 #include "civ3/game/state.h"
 
 namespace civ3::state {
@@ -14,12 +12,6 @@ void read(platform::host::overlay::GameInfo& out) {
 	Game* game = &the_game();
 	out.turn = game->turn;
 	out.debug_bits = game->debug_bits;
-	out.random = game->random.state;
-	out.has_holdrand = false;
-	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
-		out.has_holdrand = true;
-		out.holdrand = state();
-	}
 }
 
 // The toggle sets or clears 4 (debug mode) and 8 (see

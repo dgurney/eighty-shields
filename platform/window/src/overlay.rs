@@ -1,10 +1,8 @@
 use crate::geometry::Rect;
 
 #[cfg(feature = "debug-overlay")]
-pub use civ3_overlay::{note_present, shutdown, visible, wants_frame};
+pub use civ3_overlay::{shutdown, visible, wants_frame};
 
-#[cfg(not(feature = "debug-overlay"))]
-pub fn note_present(_: bool, _: f64) {}
 #[cfg(not(feature = "debug-overlay"))]
 pub fn shutdown() {}
 #[cfg(not(feature = "debug-overlay"))]

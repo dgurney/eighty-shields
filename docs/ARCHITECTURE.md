@@ -551,12 +551,10 @@ roster, send messages, leave, or stop the session synchronously.
 - `CIV3R_LOG=debug|trace` increases log verbosity.
 - **Debug overlay** (`platform/include/platform/host/overlay.h`, egui;
   enabled by default, off in `CIV3_RELEASE` unless `-DCIV3_DEBUG_OVERLAY=ON`):
-  toggle with the key left of `1` (`` ` `` or `§`) to inspect presentation
-  metrics, heaps, RNG draws, state hashes, game debug mode, value-hash tree,
-  and logs. The Rust presenters draw it over window frames. `shot`, F12, and
+  toggle with the key left of `1` (`` ` `` or `§`) to see the presenter,
+  screen updates, the game heap, the turn, game debug mode, and logs. The Rust presenters draw it over window frames. `shot`, F12, and
   `pshot` capture the game without it. The overlay keeps its layout in memory.
-  `ctest -R '^overlay_rust$'` checks its input routing, RNG counters, inspector,
-  and log buffer.
+  `ctest -R '^overlay_rust$'` checks its input routing and log buffer.
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
   `@<file>` (`civ3-autotest`), using 1024×768 game coordinates:
   `move`, `click`, `mouse down|up`, `wheel`, `touch`, `key`, `keydown`/`keyup`,

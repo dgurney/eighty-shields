@@ -1,6 +1,6 @@
 // The debug overlay (egui): windows over the presented game, toggled
 // with the key left of 1 (` on US keyboards, § on Nordic ones), for looking
-// at the platform, the runtime and the game's state while it runs.
+// at the presenter, the game's heap and debug mode, and the log while it runs.
 //
 // It lives in the presentation: the presenters draw it after the game's
 // screen, on the game's thread, where reading guest memory races nothing.
@@ -32,9 +32,6 @@ namespace platform::host::overlay {
 struct GameInfo {
 	int32_t turn;
 	uint32_t debug_bits;
-	uint32_t random;   // the game's generator's state (Game::random)
-	bool has_holdrand; // the main thread's C runtime data block exists
-	uint32_t holdrand; // the C runtime's rand state
 };
 struct GameProbe {
 	void (*read)(GameInfo& out);
@@ -70,10 +67,6 @@ void prepare_gpu(SDL_GPUCommandBuffer* cmd);
 void render_gpu(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass);
 void render_renderer(SDL_Renderer* renderer);
 
-// For the performance window: a call to display::present() that reached the
-// presenter took `seconds` and presented (or found no swapchain image free).
-void note_present(bool presented, double seconds);
-
 // The toggle key and the overlay's own input. Returns true if the event is
 // the overlay's and must not reach the game.
 bool handle_event(const SDL_Event& ev);
@@ -90,7 +83,6 @@ inline bool build(const int*) { return false; }
 inline void prepare_gpu(SDL_GPUCommandBuffer*) {}
 inline void render_gpu(SDL_GPUCommandBuffer*, SDL_GPURenderPass*) {}
 inline void render_renderer(SDL_Renderer*) {}
-inline void note_present(bool, double) {}
 inline bool handle_event(const SDL_Event&) { return false; }
 
 #endif

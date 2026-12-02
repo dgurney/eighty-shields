@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use egui::{Context, Pos2, Rect};
 use sdl3_sys::everything::*;
 
-use crate::model::{Log, LogLine, Performance};
+use crate::model::{Log, LogLine, ScreenUpdates};
 use crate::render::{Frame, Gpu, Renderer};
 use crate::sdl_input::SdlInput;
 use crate::ui::Panels;
@@ -21,7 +21,6 @@ pub(crate) mod ffi {
 	struct DisplayFacts {
 		game_w: u32,
 		game_h: u32,
-		paced_rate: f64,
 		keep_aspect: bool,
 		integer_scale: bool,
 	}
@@ -29,9 +28,6 @@ pub(crate) mod ffi {
 	struct RuntimeFacts {
 		deterministic: bool,
 		watching: bool,
-		game_s: f64,
-		wall_s: f64,
-		update_rate: i32,
 	}
 
 	struct Probe {
@@ -39,20 +35,11 @@ pub(crate) mod ffi {
 		can_set_debug: bool,
 		turn: i32,
 		debug_bits: u32,
-		random: u32,
-		has_holdrand: bool,
-		holdrand: u32,
 	}
 
 	struct HeapUsage {
 		blocks: usize,
 		bytes: usize,
-	}
-
-	struct Hash {
-		available: bool,
-		value: u64,
-		elsewhere: u64,
 	}
 
 	struct Point {
@@ -88,10 +75,6 @@ pub(crate) mod ffi {
 		fn game_probe() -> Probe;
 		fn set_debug_mode(on: bool);
 		fn heap_usage() -> HeapUsage;
-		fn has_value_walk() -> bool;
-		fn hash_game() -> Hash;
-		fn dump_game(hash: &mut u64) -> String;
-		fn state_report() -> String;
 		fn log_level() -> u8;
 		fn set_log_level(level: u8);
 		fn render_warning(error: &str);
@@ -122,7 +105,6 @@ pub(crate) mod ffi {
 		#[cxx_name = "render_gpu"]
 		unsafe fn cpp_render_gpu(pass: *mut SDL_GPURenderPass);
 		fn render_renderer();
-		fn note_present(presented: bool, seconds: f64);
 		#[cxx_name = "handle_event"]
 		unsafe fn cpp_handle_event(
 			event: *const SDL_Event,
@@ -145,7 +127,7 @@ struct Overlay {
 	backend: Backend,
 	frame: Frame,
 	panels: Panels,
-	performance: Performance,
+	screen_updates: ScreenUpdates,
 	visible: bool,
 	erase: bool,
 	last_frame: Option<Instant>,
@@ -178,8 +160,8 @@ fn init(window: *mut SDL_Window, backend: Backend, presenter: ffi::Presenter) {
 		input: SdlInput::new(window),
 		backend,
 		frame: Frame::default(),
-		panels: Panels::new(now),
-		performance: Performance::new(now),
+		panels: Panels::new(),
+		screen_updates: ScreenUpdates::new(now),
 		visible: false,
 		erase: false,
 		last_frame: None,
@@ -251,19 +233,18 @@ pub fn build(damage: Option<ffi::Damage>) -> bool {
 		let viewport = overlay.input.viewport();
 		let damage = damage.filter(|rect| rect.w > 0 && rect.h > 0);
 		if damage.is_some() {
-			overlay.performance.note_damage(now);
+			overlay.screen_updates.note(now);
 		}
 		overlay.panels.note_damage(damage, now);
 		let facts = ffi::runtime_facts();
 		let game = ffi::game_probe();
-		overlay.panels.update_rng(&game, now);
 		let paint_cursor = overlay.input.cursor_hidden();
 		let output = overlay.ctx.run(input, |ctx| {
 			overlay.panels.show(
 				ctx,
 				screen,
 				&overlay.presenter,
-				&overlay.performance,
+				&overlay.screen_updates,
 				&facts,
 				&game,
 				viewport.pixels,
@@ -327,14 +308,6 @@ pub fn render_renderer() {
 	});
 }
 
-pub fn note_present(presented: bool, seconds: f64) {
-	with_overlay(|overlay| {
-		overlay
-			.performance
-			.note_present(presented, seconds, Instant::now());
-	});
-}
-
 /// # Safety
 /// The event must contain the SDL payload indicated by its type, with any
 /// pointer members valid for the duration of this call.
@@ -350,7 +323,6 @@ pub unsafe fn handle_event(event: &SDL_Event, script_device: u32, deterministic:
 		if result.toggle {
 			overlay.visible = !overlay.visible;
 			if overlay.visible {
-				overlay.panels.reset_rng(Instant::now());
 				overlay.last_frame = None;
 			} else {
 				overlay.erase = true;

@@ -188,7 +188,6 @@ std::span<uint32_t> screen_without_waiting() {
 bool shows_screen() { return bridge::shows_screen(); }
 void damage(int x, int y, int w, int h) { bridge::damage(x, y, w, h); }
 void present(bool force) { bridge::present(force); }
-double paced_rate() { return bridge::paced_rate(); }
 bool handle_event(const SDL_Event& ev) { return bridge::display_event(reinterpret_cast<std::size_t>(&ev)); }
 bool fit_wanted() { return bridge::fit_wanted(); }
 std::optional<std::pair<uint32_t, uint32_t>> refit() {

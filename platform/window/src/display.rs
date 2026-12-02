@@ -440,21 +440,6 @@ pub fn present(force: bool) {
 		state.last_present = Some(start);
 	}
 	STATS.with_borrow_mut(|stats| stats.note(start, result));
-	if result != PresentResult::Failed {
-		crate::overlay::note_present(
-			result == PresentResult::Presented,
-			start.elapsed().as_secs_f64(),
-		);
-	}
-}
-
-pub fn paced_rate() -> f64 {
-	let pace = DISPLAY.lock().borrow().min_interval;
-	if pace.is_zero() {
-		0.0
-	} else {
-		1.0 / pace.as_secs_f64()
-	}
 }
 
 pub fn handle_event(event: &Event) -> bool {

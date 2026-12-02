@@ -196,7 +196,6 @@ pub mod ffi {
 		fn shows_screen() -> bool;
 		fn damage(x: i32, y: i32, w: i32, h: i32);
 		fn present(force: bool);
-		fn paced_rate() -> f64;
 		unsafe fn display_event(event: usize) -> bool;
 		fn fit_wanted() -> bool;
 		fn refit() -> NativeSize;
@@ -388,7 +387,7 @@ impl From<gesture::Action> for ffi::GestureAction {
 
 use display::{
 	apply_settings, current_mode, damage, desktop_mode, display_modes, fit_wanted, fullscreen,
-	init as display_init, paced_rate, present, ready as display_ready, request_fit,
+	init as display_init, present, ready as display_ready, request_fit,
 	restore_desktop_mode, save_presented, save_window_size as save_window_size_on_exit, screen,
 	screen_pitch, screen_to_window, sdl_window, set_cursor_clip, set_cursor_visible,
 	set_fullscreen, set_mode, set_title, show as show_display, shows_screen, window_to_screen,

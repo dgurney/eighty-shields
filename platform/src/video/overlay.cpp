@@ -9,15 +9,11 @@
 #include "platform/host/display.h"
 #include "platform/log.h"
 
-#include <chrono>
-#include <cstdio>
-#include <memory>
 
 namespace platform::host::overlay {
 
 namespace {
 GameProbe g_probe{}; // Registered during static initialization.
-const auto g_start = std::chrono::steady_clock::now();
 
 rust::String text(const std::string& value) {
 	return rust::String::lossy(value.data(), value.size());
@@ -56,7 +52,6 @@ bool build(const int* damage_xywh) {
 void prepare_gpu(SDL_GPUCommandBuffer* cmd) { native::prepare_gpu(cmd); }
 void render_gpu(SDL_GPUCommandBuffer*, SDL_GPURenderPass* pass) { native::render_gpu(pass); }
 void render_renderer(SDL_Renderer*) { native::render_renderer(); }
-void note_present(bool presented, double seconds) { native::note_present(presented, seconds); }
 
 bool handle_event(const SDL_Event& ev) {
 	return native::handle_event(&ev, autotest::kScriptDevice, platform::clock::deterministic());
@@ -72,20 +67,15 @@ Point window_point(int32_t x, int32_t y) {
 
 DisplayFacts display_facts() {
 	const auto m = display::current_mode();
-	return {m.width, m.height, display::paced_rate(), config().keep_aspect, config().integer_scale};
+	return {m.width, m.height, config().keep_aspect, config().integer_scale};
 }
 
-RuntimeFacts runtime_facts() {
-	const auto wall = std::chrono::steady_clock::now() - g_start;
-	return {clock::deterministic(), clock::watching(), clock::now_us() / 1e6,
-	        std::chrono::duration<double>(wall).count(), config().update_rate};
-}
+RuntimeFacts runtime_facts() { return {clock::deterministic(), clock::watching()}; }
 
 Probe game_probe() {
 	GameInfo game{};
 	if (g_probe.read) g_probe.read(game);
-	return {g_probe.read != nullptr, g_probe.set_debug_mode != nullptr, game.turn,
-	        game.debug_bits, game.random, game.has_holdrand, game.holdrand};
+	return {g_probe.read != nullptr, g_probe.set_debug_mode != nullptr, game.turn, game.debug_bits};
 }
 
 void set_debug_mode(bool on) { g_probe.set_debug_mode(on); }
@@ -94,37 +84,6 @@ HeapUsage heap_usage() {
 	const auto usage = platform::heap::usage();
 	return {usage.blocks, usage.bytes};
 }
-
-bool has_value_walk() { return autotest::value_hash() != nullptr; }
-
-Hash hash_game() {
-	Hash result{};
-	if (const auto fn = autotest::value_hash()) {
-		result.available = true;
-		result.value = fn(nullptr, result.elsewhere);
-	}
-	return result;
-}
-
-rust::String dump_game(uint64_t& hash) {
-	const auto fn = autotest::value_hash();
-	if (!fn) return {};
-	const auto close = [](std::FILE* f) { std::fclose(f); };
-	const std::unique_ptr<std::FILE, decltype(close)> file(std::tmpfile(), close);
-	if (!file) {
-		PLATFORM_WARN("overlay: no temporary file for the value dump");
-		return {};
-	}
-	uint64_t elsewhere = 0;
-	hash = fn(file.get(), elsewhere);
-	const long size = std::ftell(file.get());
-	if (size <= 0 || std::fseek(file.get(), 0, SEEK_SET) != 0) return {};
-	std::string contents(static_cast<size_t>(size), '\0');
-	if (std::fread(contents.data(), 1, contents.size(), file.get()) != contents.size()) return {};
-	return text(contents);
-}
-
-rust::String state_report() { return text(autotest::state_report()); }
 
 uint8_t log_level() { return static_cast<uint8_t>(platform::log_level()); }
 void set_log_level(uint8_t level) { platform::set_log_level(static_cast<platform::LogLevel>(level)); }
