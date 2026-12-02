@@ -17,6 +17,10 @@ pub fn to_host(guest: &[u8]) -> Option<PathBuf> {
 	VFS.lock().unwrap().host_path(guest)
 }
 
+pub fn to_install(guest: &[u8]) -> Option<PathBuf> {
+	VFS.lock().unwrap().install_path(guest)
+}
+
 pub fn absolute(guest: &[u8]) -> Vec<u8> {
 	VFS.lock().unwrap().absolute(guest)
 }

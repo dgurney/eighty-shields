@@ -36,8 +36,8 @@ void restore_desktop_mode();
 uint32_t* screen();
 uint32_t screen_pitch(); // in pixels
 // The screen buffer without the 16-bit rows that wait for a reader
-// (surface.cpp), for the presents that put them there.
-uint32_t* screen_without_waiting();
+// (civ3-render2d), for the presents that put them there.
+std::span<uint32_t> screen_without_waiting();
 // Whether a presenter shows the screen in a window, which reads it each frame.
 bool shows_screen();
 // Marks part of the screen as changed; presentation happens later.

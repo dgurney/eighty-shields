@@ -603,7 +603,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 CIV3_RULE_TEST("ui_screens", "espionage_screen_scrolled", "0x0052b210", test_espionage_screen);
 
 void test_wonders_screen(Harness& h) {
-load(h, "saves/benchmark_civ3complete.SAV");
+	load(h, "saves/benchmark_civ3complete.SAV");
 	ui::WondersScreen* screen = &civ3::the_wonders_screen();
 	// Set up and opened as WondersScreen::show (0x005d08a0) does before its
 	// run loop. Its rows are known only by what it draws: the page's

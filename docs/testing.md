@@ -140,7 +140,7 @@ Pass `-DCIV3_SANITIZER=<mode>` to CMake in a separate warm build directory (at
 |---|---|---|
 | `none` (default) | Uninstrumented | Regular GCC and Clang builds |
 | `address-undefined` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` | Works with GCC and Clang; `CIV3_GAME_FLAGS` keeps `-fwrapv` and adds `-fno-sanitize-signed-integer-overflow` because game arithmetic relies on two's-complement wrap. |
-| `memory` | `-fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer -fno-sanitize-recover=all` | Clang on Linux only. Builds and caches MSan-instrumented `libc++`/`libc++abi` (without `libunwind`, using host `libgcc_s`) via `cmake/MsanLibcxx.cmake` (override with `-DCIV3_MSAN_LIBCXX=<prefix>`), builds headless SDL3 and FreeType from source, and configures FFmpeg with `--disable-asm`. |
+| `memory` | `-fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer -fno-sanitize-recover=all` | Clang on Linux only. Builds and caches MSan-instrumented `libc++`/`libc++abi` (without `libunwind`, using host `libgcc_s`) via `cmake/MsanLibcxx.cmake` (override with `-DCIV3_MSAN_LIBCXX=<prefix>`), builds headless SDL3 from source, and configures FFmpeg with `--disable-asm`. |
 
 Uninitialised-memory checking uses Clang MSan rather than Valgrind Memcheck:
 on `sp/mode_refresh`, Clang MSan ran in 3.5s vs. 131.6s under Valgrind
@@ -261,8 +261,8 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
     against `--oracle=<build>` first) and rewrites
     `tools/tests/golden-hashes.txt` only if every session passes and no
     session definition or input save changed during playback.
-  - Screen hashes are excluded from `golden-hashes.txt` because they depend
-    on FreeType and host `libm`; when editing UI or rendering code, compare
+  - The committed hashes cover gameplay and files. Screen hashes also depend
+    on the renderer and host math. When editing UI or rendering code, compare
     `tools/tests/tool.sh golden [build]` against a pre-edit same-machine
     baseline.
 - **Save round trip (`golden roundtrip`):** `tools/tests/tool.sh golden

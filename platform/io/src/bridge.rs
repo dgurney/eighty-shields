@@ -232,11 +232,7 @@ fn vfs_to_host(guest: &[u8]) -> Bytes {
 	vfs::to_host(guest).map(path_bytes).into()
 }
 fn vfs_to_install(guest: &[u8]) -> Bytes {
-	VFS.lock()
-		.unwrap()
-		.install_path(guest)
-		.map(path_bytes)
-		.into()
+	vfs::to_install(guest).map(path_bytes).into()
 }
 fn vfs_to_host_write(guest: &[u8], preserve: bool) -> Bytes {
 	VFS.lock()

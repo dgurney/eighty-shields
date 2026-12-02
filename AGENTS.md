@@ -42,7 +42,7 @@ live in `docs/testing.md`. Track bugs and review findings as GitHub issues
   exe art (`fog_pixels`). Original strings, numeric constants, small constant tables,
   initial values of writable globals, and vtable names and addresses in source
   (`civ3/include/civ3/{literals,globals,exe_names,symbols}.h`) are permitted.
-- **Use existing libraries** (SDL3, Symphonia, FFmpeg, FreeType, ENet, Dear ImGui)
+- **Use existing libraries** (SDL3, Symphonia, FFmpeg, skrifa, zeno, pcx, ENet, Dear ImGui)
   rather than reimplementing them.
 - **No JSON in the tooling:** no JSON files, `json` imports, JSON crates, or JSON libraries
   except tool-mandated configs (`.vscode/`, `CMakePresets.json`, `vcpkg.json`,

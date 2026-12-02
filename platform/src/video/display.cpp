@@ -29,7 +29,7 @@
 #include "platform/host/process.h"
 
 #include "present_shaders.h"
-#include "surface_internal.h"
+#include "render2d.h"
 
 #include <SDL3/SDL.h>
 
@@ -840,10 +840,10 @@ bool set_mode(const Mode& m) {
 void restore_desktop_mode() { host::display::set_mode(g_desktop); }
 
 uint32_t* screen() {
-	platform::surface::convert_waiting_rows();
+	platform::surface::convert_waiting_rows(g_screen, g_mode.width, g_mode.height);
 	return g_screen.data();
 }
-uint32_t* screen_without_waiting() { return g_screen.data(); }
+std::span<uint32_t> screen_without_waiting() { return g_screen; }
 bool shows_screen() { return g_presenter != nullptr; }
 uint32_t screen_pitch() { return g_mode.width; }
 
