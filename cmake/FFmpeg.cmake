@@ -87,11 +87,11 @@ else()
 		UPDATE_DISCONNECTED TRUE
 		PREFIX ${CMAKE_BINARY_DIR}/ffmpeg
 		BINARY_DIR "${ffmpeg_build_dir}"
-		INSTALL_DIR ${CMAKE_BINARY_DIR}/ffmpeg/install
+		INSTALL_DIR "${CMAKE_BINARY_DIR}/ffmpeg/install-${ffmpeg_key}"
 		CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> ${FFMPEG_FLAGS}
 		BUILD_COMMAND make -j${NPROC}
 		INSTALL_COMMAND make install
-		BUILD_BYPRODUCTS
+		INSTALL_BYPRODUCTS
 			<INSTALL_DIR>/lib/libavformat.a <INSTALL_DIR>/lib/libavcodec.a <INSTALL_DIR>/lib/libavutil.a)
 	ExternalProject_Get_Property(ffmpeg_build INSTALL_DIR)
 	# This build links its own copy; the next build directory to configure
@@ -102,6 +102,7 @@ else()
 	add_dependencies(ffmpeg ffmpeg_build)
 	file(MAKE_DIRECTORY ${INSTALL_DIR}/include)
 endif()
+set(ffmpeg_prefix "${INSTALL_DIR}")
 target_include_directories(ffmpeg SYSTEM INTERFACE ${INSTALL_DIR}/include)
 target_link_libraries(ffmpeg INTERFACE
 	${INSTALL_DIR}/lib/libavformat.a ${INSTALL_DIR}/lib/libavcodec.a ${INSTALL_DIR}/lib/libavutil.a
