@@ -1,6 +1,7 @@
 # End-to-end checks of the Remaster Settings popup (Preferences -> Remaster
-# Settings): saving all three settings to civ3remaster.ini, cancelling without
-# writing, and disabling UI Scale when GameWidth and GameHeight are both set.
+# Settings): saving all three settings to civ3remaster.ini and WindowsFileBox to
+# conquests.ini, cancelling without writing, and disabling UI Scale when
+# GameWidth and GameHeight are both set.
 
 string(RANDOM LENGTH 12 rand_tag)
 set(work "${CMAKE_CURRENT_BINARY_DIR}/remaster_settings_test_${CASE}_${rand_tag}")
@@ -41,6 +42,11 @@ function(run_game ini_content script out_ini_var)
 	endif()
 	file(READ "${ini}" text)
 	set(${out_ini_var} "${text}" PARENT_SCOPE)
+	set(prefs "")
+	if(EXISTS "${overlay}/Conquests/conquests.ini")
+		file(READ "${overlay}/Conquests/conquests.ini" prefs)
+	endif()
+	set(game_prefs "${prefs}" PARENT_SCOPE)
 endfunction()
 
 function(expect_contains text needle)
@@ -50,13 +56,17 @@ function(expect_contains text needle)
 	endif()
 endfunction()
 
-# Title -> Preferences -> Remaster Settings -> change all three settings -> OK.
+# Title -> Preferences -> Remaster Settings -> change all four settings -> OK.
 function(case_save)
 	set(initial "[Debug]\nUpdateRate=90\n")
 	set(script "wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle")
-	string(APPEND script ";click 360 342;wait idle;click 685 387;wait idle;click 580 458;wait idle")
-	string(APPEND script ";click 360 434;wait idle;click 662 492;wait idle")
+	string(APPEND script ";click 360 354;wait idle;click 685 387;wait idle;click 580 458;wait idle")
+	string(APPEND script ";click 360 418;wait idle;click 360 446;wait idle;click 663 487;wait idle")
 	run_game("${initial}" "${script}" saved)
+	string(FIND "${game_prefs}" "WindowsFileBox=1" pos)
+	if(pos EQUAL -1)
+		fail("case_save: expected WindowsFileBox=1 in conquests.ini:\n${game_prefs}")
+	endif()
 	expect_contains("${saved}" "[General]\n")
 	expect_contains("${saved}" "\nSkipIntro=1\n")
 	expect_contains("${saved}" "\nFullscreen=1\n")
@@ -68,8 +78,12 @@ endfunction()
 function(case_cancel)
 	set(initial "[General]\nSkipIntro=0\n[Display]\nFullscreen=0\nScale=1\n")
 	set(script "wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle")
-	string(APPEND script ";click 360 342;wait idle;click 360 434;wait idle;key ESCAPE;wait idle")
+	string(APPEND script ";click 360 354;wait idle;click 360 418;wait idle;click 360 446;wait idle;key ESCAPE;wait idle")
 	run_game("${initial}" "${script}" saved)
+	string(FIND "${game_prefs}" "WindowsFileBox=1" pos)
+	if(NOT pos EQUAL -1)
+		fail("case_cancel: WindowsFileBox written after cancel:\n${game_prefs}")
+	endif()
 	if(NOT saved STREQUAL initial)
 		fail("case_cancel: civ3remaster.ini changed after cancel:\n${saved}")
 	endif()
@@ -79,9 +93,10 @@ endfunction()
 function(case_fixed_scale)
 	set(initial "[Display]\nGameWidth=1024\nGameHeight=768\nScale=1.25\n")
 	set(script "wait idle;click 287 593;wait idle;click 287 593;wait idle;click 140 738;wait idle")
-	# Click where the disabled Scale picker is, then toggle SkipIntro and OK.
-	string(APPEND script ";click 600 387;wait idle;click 580 458;wait idle")
-	string(APPEND script ";click 360 434;wait idle;click 662 492;wait idle")
+	# Click the disabled Scale picker and where its list would open, below the
+	# last row, then toggle SkipIntro and OK.
+	string(APPEND script ";click 600 378;wait idle;click 580 475;wait idle")
+	string(APPEND script ";click 360 427;wait idle;click 663 496;wait idle")
 	run_game("${initial}" "${script}" saved)
 	expect_contains("${saved}" "\nGameWidth=1024\nGameHeight=768\n")
 	expect_contains("${saved}" "\nScale=1.25\n")

@@ -156,7 +156,10 @@ namespace civ3::ui {
 uint32_t combo_free_topbar();
 uint32_t combo_free_buttons();
 void picker_click_sound(uint32_t unused_self);
-
+// The height Picker::create gives a field: its default field sprite's, or 0
+// before the defaults are set. New code with no original address, for
+// layouts that size a window around a picker before making it.
+int32_t picker_field_height();
 
 uint32_t* combo_set_topbar(Sprite** sprites);
 uint32_t* combo_set_buttons(Sprite** sprites);

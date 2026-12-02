@@ -1,7 +1,8 @@
 // Remaster Settings popup (civ3/include/civ3/ui/remaster_settings.h). New code
 // with no original address: lets the player adjust the remaster settings
 // (Fullscreen, UI Scale, Skip Intro Movie) from a Civ3-styled popup and saves
-// them to civ3remaster.ini.
+// them to civ3remaster.ini, along with conquests.ini's WindowsFileBox, which
+// the game reads but has no control for.
 
 #include "civ3/ui/remaster_settings.h"
 
@@ -12,6 +13,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/game/audio.h"
+#include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/state.h"
 #include "civ3/net/poll.h"
@@ -41,16 +43,15 @@ using platform::host::Config;
 using platform::host::RemasterSettings;
 
 constexpr int32_t client_w = 420;
-constexpr int32_t client_h = 204;
 constexpr int32_t pad_x = 24;
+constexpr int32_t pad_top = 16;
+constexpr int32_t pad_bottom = 12;
+constexpr int32_t row_gap = 12;
+constexpr int32_t note_gap = 4;
+constexpr int32_t buttons_gap = 20;
+constexpr int32_t label_x = pad_x + 24;
 constexpr int32_t picker_x = 196;
 constexpr int32_t picker_w = 200;
-
-constexpr int32_t fullscreen_y = 20;
-constexpr int32_t scale_y = 56;
-constexpr int32_t scale_note_y = 84;
-constexpr int32_t skip_intro_y = 112;
-constexpr int32_t button_y = 170;
 constexpr int32_t ok_x = 350;
 constexpr int32_t cancel_x = 380;
 
@@ -90,24 +91,70 @@ struct RemasterSettingsDialog final : Form {
 	Button ok_button;
 	Button cancel_button;
 
+	enum Box : int32_t { fullscreen_box, skip_intro_box, file_dialog_box, box_count };
+
+	// A row of the popup: its top and its height, which every item in it is
+	// centred on.
+	struct Row {
+		int32_t y = 0;
+		int32_t h = 0;
+		int32_t centred(int32_t item_h) const { return y + (h - item_h) / 2; }
+		// Where text goes to sit centred as Surface::draw_text_in_rect centres
+		// it, which is how the picker's field places its choice, so a label
+		// lines up with the text in the field beside it.
+		int32_t text_y(const DrawingFont* f) const { return centred(f->baseline_height); }
+	};
+
 	std::vector<ScaleOption> scale_options;
-	bool fullscreen_checked = false;
-	bool skip_intro_checked = false;
+	bool checked[box_count] = {};
+	bool file_dialog_was = false;
 	bool scale_fixed = false;
 	bool game_display = false;
 	int32_t scale_choice = 0;
-	int32_t hovered_box = -1; // 0 = fullscreen, 1 = skip_intro
+	int32_t hovered_box = -1;
 	bool accepted = false;
 
-	UiRect checkbox_rect(int32_t index) const {
-		const int32_t y = index == 0 ? fullscreen_y : skip_intro_y;
-		return {pad_x - 2, y - 2, client_w - pad_x, y + 18};
+	Row box_rows[box_count];
+	Row scale_row;
+	int32_t scale_note_y = 0;
+	int32_t button_y = 0;
+	int32_t client_h = 0;
+
+	static constexpr const char* box_labels[box_count] = {
+	    "Fullscreen (Alt+Enter)",
+	    "Skip Intro Movie",
+	    "Native Load/Save Dialog",
+	};
+
+	// The rows top to bottom with the same gap between each, each as tall as
+	// the box or field it shows (their labels' capitals are shorter), so the
+	// gaps look even whatever their heights.
+	void lay_out() {
+		const int32_t box_h = check_box_sprites()[0].height;
+		const int32_t picker_h = picker_field_height();
+		int32_t y = pad_top;
+		const auto next = [&](int32_t h) {
+			const Row row{y, h};
+			y += h + row_gap;
+			return row;
+		};
+		box_rows[fullscreen_box] = next(box_h);
+		scale_row = next(picker_h);
+		if (scale_fixed) {
+			scale_note_y = scale_row.y + scale_row.h + note_gap;
+			y = scale_note_y + font_get(12, 0)->line_height + row_gap;
+		}
+		box_rows[skip_intro_box] = next(box_h);
+		box_rows[file_dialog_box] = next(box_h);
+		button_y = y - row_gap + buttons_gap;
+		client_h = button_y + ok_button_sprites()[0].height + pad_bottom;
 	}
 
 	int32_t box_at(int32_t x, int32_t y) const {
-		for (int32_t i = 0; i < 2; ++i) {
-			const UiRect r = checkbox_rect(i);
-			if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+		if (x < pad_x - 2 || x > client_w - pad_x) return -1;
+		for (int32_t i = 0; i < box_count; ++i) {
+			const Row& r = box_rows[i];
+			if (y >= r.y - row_gap / 2 && y < r.y + r.h + row_gap / 2) return i;
 		}
 		return -1;
 	}
@@ -120,8 +167,10 @@ struct RemasterSettingsDialog final : Form {
 
 	void init_options() {
 		const Config& cfg = platform::host::config();
-		fullscreen_checked = platform::host::display::fullscreen();
-		skip_intro_checked = cfg.skip_intro;
+		checked[fullscreen_box] = platform::host::display::fullscreen();
+		checked[skip_intro_box] = cfg.skip_intro;
+		file_dialog_was = prefs::peek_int(game_state, ::civ3::source_literals::str_windows_file_box.ptr(), 0) != 0;
+		checked[file_dialog_box] = file_dialog_was;
 		game_display = platform::host::game_chooses_display();
 		scale_fixed = game_display || (cfg.game_width > 0 && cfg.game_height > 0);
 
@@ -160,7 +209,7 @@ struct RemasterSettingsDialog final : Form {
 		const uint32_t drop_h = static_cast<uint32_t>(26 + 19 * scale_options.size());
 		DrawingFont* font = font_get(14, 0);
 		scale_picker.list_font = font;
-		scale_picker.create(picker_x, scale_y, picker_w, drop_h, this, 0);
+		scale_picker.create(picker_x, scale_row.centred(picker_field_height()), picker_w, drop_h, this, 0);
 		list_part_set_fonts(drop->base(), font, nullptr, nullptr);
 		scale_picker.field.Surface::set_style0(scale_fixed ? color_muted : color_ink, no_shadow, 2, 2);
 		scale_picker.field.Surface::set_font(font, nullptr, nullptr, nullptr);
@@ -179,6 +228,7 @@ struct RemasterSettingsDialog final : Form {
 
 	void run_dialog() {
 		init_options();
+		lay_out();
 		engine::window_frame_set_defaults(engine::window_frame_initial());
 		uint32_t style = 1u /* framed */ | 0x800u /* popup */;
 		if (engine::window_frame_defaults()[0]) style |= 0x10000000u;
@@ -216,10 +266,12 @@ struct RemasterSettingsDialog final : Form {
 		if (!accepted) return;
 
 		RemasterSettings next{};
-		next.fullscreen = fullscreen_checked;
+		next.fullscreen = checked[fullscreen_box];
 		next.scale = scale_options[static_cast<size_t>(scale_choice)].value;
-		next.skip_intro = skip_intro_checked;
+		next.skip_intro = checked[skip_intro_box];
 		platform::host::save_remaster_settings(next);
+		if (checked[file_dialog_box] != file_dialog_was)
+			prefs::put_int(game_state, ::civ3::source_literals::str_windows_file_box.ptr(), checked[file_dialog_box] ? 1 : 0);
 		if (next.fullscreen != platform::host::display::fullscreen())
 			platform::host::display::set_fullscreen(next.fullscreen);
 		platform::host::display::apply_settings();
@@ -247,22 +299,19 @@ struct RemasterSettingsDialog final : Form {
 			                            static_cast<int32_t>(std::strlen(text)));
 		};
 
-		const auto draw_checkbox = [&](int32_t index, bool checked, const char* label, int32_t y) {
-			const int32_t sprite_idx = checked ? 2 : hovered_box == index ? 1 : 0;
-			check_box_sprites()[sprite_idx].draw(surface, static_cast<uint32_t>(pad_x), static_cast<uint32_t>(y), nullptr);
-			draw_text(body, color_ink, label, pad_x + 24, y);
-		};
+		for (int32_t i = 0; i < box_count; ++i) {
+			Sprite& box = check_box_sprites()[checked[i] ? 2 : hovered_box == i ? 1 : 0];
+			const Row& row = box_rows[i];
+			box.draw(surface, static_cast<uint32_t>(pad_x), static_cast<uint32_t>(row.centred(box.height)), nullptr);
+			draw_text(body, color_ink, box_labels[i], label_x, row.text_y(body));
+		}
 
-		draw_checkbox(0, fullscreen_checked, "Fullscreen (Alt+Enter)", fullscreen_y);
-
-		draw_text(body, scale_fixed ? color_muted : color_ink, "UI Scale", pad_x, scale_y + 4);
+		draw_text(body, scale_fixed ? color_muted : color_ink, "UI Scale", pad_x, scale_row.text_y(body));
 		if (scale_fixed) {
 			const char* reason = game_display ? "Fixed by conquests.ini display mode."
 			                                  : "Fixed by GameWidth / GameHeight.";
 			draw_text(note, color_muted, reason, pad_x, scale_note_y);
 		}
-
-		draw_checkbox(1, skip_intro_checked, "Skip Intro Movie", skip_intro_y);
 	}
 
 	void mouse_move(uint32_t x, uint32_t y) override {
@@ -289,12 +338,8 @@ struct RemasterSettingsDialog final : Form {
 			return 0;
 		}
 		const int32_t box = box_at(x, y);
-		if (box == 0) {
-			fullscreen_checked = !fullscreen_checked;
-			game::play_sound_effect(game_state, sound_checkbox);
-			refresh();
-		} else if (box == 1) {
-			skip_intro_checked = !skip_intro_checked;
+		if (box != -1) {
+			checked[box] = !checked[box];
 			game::play_sound_effect(game_state, sound_checkbox);
 			refresh();
 		}

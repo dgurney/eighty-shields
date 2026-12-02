@@ -163,6 +163,10 @@ uint32_t* civ3::ui::combo_set_topbar(Sprite** sprites) {
 	// The original returns the position after the three copied sprite pointers.
 	return reinterpret_cast<uint32_t*>(defaults + sprite_count);
 }
+int32_t civ3::ui::picker_field_height() {
+	const Sprite* sprite = picker_field_defaults()[0];
+	return sprite ? sprite->height : 0;
+}
 uint32_t civ3::ui::combo_free_topbar() {
 	free_defaults(picker_field_defaults());
 	return 0u;

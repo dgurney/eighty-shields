@@ -90,6 +90,7 @@ CIV3_STRING(str_voice_quality, "Voice Quality");
 CIV3_STRING(str_wb, "wb");
 CIV3_STRING(str_we_convert_city, "WE_CONVERT_CITY");
 CIV3_STRING(str_we_convert_city_with_wonder, "WE_CONVERT_CITY_WITH_WONDER");
+CIV3_STRING(str_windows_file_box, "WindowsFileBox");
 CIV3_STRING(str_wonderchange, "WONDERCHANGE");
 CIV3_STRING(str_writing, "WRITING");
 CIV3_STRING(str_zero, "0");
