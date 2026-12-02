@@ -495,8 +495,9 @@ explores, the search installs host-side memos (`civ3/include/civ3/game/enemy_sca
   allocation stays at one address until destruction so jgl can draw through
   its pixel pointer between platform calls. Headless presents queue RGB555
   spans until the display reads them. Text uses Windows metrics and TrueType
-  hinting from skrifa, with zeno masks for glyphs and smooth lines. The
-  terrain decoder reads palette indices from the install using pcx.
+  hinting from skrifa. Zeno draws smooth glyphs and lines. Monochrome
+  glyphs use pixel-center scan conversion with dropout control for thin
+  strokes. The terrain decoder reads palette indices from the install using pcx.
 - `civ3-window` manages the virtual display, SDL window, input, dialogs, and
   repeated-round waits behind the C++ platform APIs. It shares CMake’s SDL3
   target with audio and the overlay. The repeat check’s native hash helper

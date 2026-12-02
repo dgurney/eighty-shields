@@ -4,6 +4,7 @@ mod bridge;
 mod fog;
 mod fonts;
 mod lines;
+mod monochrome;
 #[allow(unsafe_code)]
 mod pixels;
 mod present;
