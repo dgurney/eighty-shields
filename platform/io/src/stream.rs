@@ -15,7 +15,7 @@ pub struct Stream {
 
 struct State {
 	// Remove the tracked descriptor before the File releases it to the OS.
-	_descriptor: Descriptor,
+	descriptor: Descriptor,
 	io: BufferedFile,
 	pushed: Vec<u8>,
 	eof: bool,
@@ -94,7 +94,7 @@ impl Stream {
 			BufferedFile::Reader(BufReader::with_capacity(BLOCK_SIZE, file))
 		};
 		let state = Arc::new(Mutex::new(State {
-			_descriptor: descriptor,
+			descriptor,
 			io,
 			pushed: Vec::new(),
 			eof: false,
@@ -115,6 +115,7 @@ impl Stream {
 			.retain(|weak| weak.as_ptr() != Arc::as_ptr(&self.state));
 		let mut state = Arc::into_inner(self.state).unwrap().into_inner().unwrap();
 		let flushed = state.flush().is_ok();
+		drop(state.descriptor);
 		if let BufferedFile::Writer { buffer, .. } = state.io {
 			// A failed close discards pending bytes, as fclose does.
 			let _ = buffer.into_parts();
