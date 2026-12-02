@@ -14,7 +14,7 @@ cxx = { version = "=1.0.205", optional = true }
 png = "0.18"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["event", "use-libc"] }
+rustix = { version = "1", features = ["event", "net", "use-libc"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { version = "0.2", optional = true }

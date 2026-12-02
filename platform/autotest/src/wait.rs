@@ -2,6 +2,9 @@ use std::fmt::Write;
 
 use crate::{screen::Frame, script::Wait};
 
+// The game can animate while waiting for input. Require a half-second of
+// empty input polls with at most 20 ms of work between them. The wait cursor
+// excludes pauses during AI turns when the game shows a map message.
 const IDLE_US: u64 = 500_000;
 const BUSY_GAP_US: u64 = 20_000;
 const SCREEN_CHECK_US: u64 = 10_000;

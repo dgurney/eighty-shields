@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::os::fd::AsFd;
 use std::os::unix::fs::FileTypeExt;
 use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use civ3_core::log::{Level, log};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::Errno;
+use rustix::net::{SendFlags, send};
 
 use crate::script::{self, Command, Key, Step};
 
@@ -58,6 +60,10 @@ impl Control {
 				return Vec::new();
 			};
 			if client.set_nonblocking(true).is_err() {
+				return Vec::new();
+			}
+			#[cfg(target_vendor = "apple")]
+			if rustix::net::sockopt::set_socket_nosigpipe(&client, true).is_err() {
 				return Vec::new();
 			}
 			self.client = Some(client);
@@ -118,16 +124,21 @@ impl Control {
 	}
 
 	pub fn answer(&mut self, text: &[u8]) {
-		let Some(client) = &mut self.client else {
+		let Some(client) = &self.client else {
 			return;
 		};
+		// Rust 1.88 can write Unix streams without suppressing SIGPIPE on Linux.
+		#[cfg(not(target_vendor = "apple"))]
+		let flags = SendFlags::NOSIGNAL;
+		#[cfg(target_vendor = "apple")]
+		let flags = SendFlags::empty();
 		let line = [text, b"\n"].concat();
 		let mut unwritten = line.as_slice();
 		while !unwritten.is_empty() {
-			match client.write(unwritten) {
+			match send(client, unwritten, flags) {
 				Ok(n) if n != 0 => unwritten = &unwritten[n..],
-				Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-				Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+				Err(Errno::INTR) => continue,
+				Err(Errno::AGAIN) => {
 					let _ = poll(
 						&mut [PollFd::new(client, PollFlags::OUT)],
 						Some(&Timespec {
@@ -172,10 +183,27 @@ impl Drop for Control {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use std::io::{BufRead, BufReader};
+	use std::io::{BufRead, BufReader, Write};
 	use std::time::Duration;
 
 	use crate::{screen::Frame, script::Wait, wait::RunningWait};
+
+	#[test]
+	fn disconnect_while_answering_releases_the_client() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().join("ctl");
+		let mut server = Control::bind(&path).unwrap();
+		let mut client = UnixStream::connect(&path).unwrap();
+		client.write_all(b"state\n").unwrap();
+		assert_eq!(server.read_steps(|_| None, || false).len(), 1);
+		drop(client);
+		server.answer(b"ok");
+		assert!(server.client.is_none());
+
+		let mut client = UnixStream::connect(&path).unwrap();
+		client.write_all(b"state\n").unwrap();
+		assert_eq!(server.read_steps(|_| None, || false).len(), 1);
+	}
 
 	#[test]
 	fn protocol_handles_partial_lines_cancel_and_reconnect() {
