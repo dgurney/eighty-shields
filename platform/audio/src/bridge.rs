@@ -1,8 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::mem;
-#[cfg(not(test))]
-use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
@@ -112,8 +110,8 @@ pub(crate) mod ffi {
 		timed_out: bool,
 	}
 
-	// SAFETY: slices borrow their data for the duration of a call. Path and
-	// controls callbacks run on the game thread. SDL opens the device on a
+	// SAFETY: slices borrow their data for the duration of a call. Controls
+	// callbacks run on the game thread. SDL opens the device on a
 	// worker and leaves it paused until its new owner resumes the stream.
 	unsafe extern "C++" {
 		include!("audio/native.h");
@@ -124,10 +122,6 @@ pub(crate) mod ffi {
 		type PlaybackResult;
 
 		fn track(self: &ControlsOwner, index: u32) -> TrackName;
-		#[allow(dead_code)]
-		fn host_path(path: &[u8]) -> Vec<u8>;
-		#[allow(dead_code)]
-		fn guest_absolute(path: &[u8]) -> Vec<u8>;
 		fn sound_effect();
 		fn open_sdl_playback(request: UniquePtr<PlaybackRequest>) -> UniquePtr<PlaybackResult>;
 		fn queue_virtual(samples: &[f32]);
@@ -393,28 +387,6 @@ fn shutdown_device(device: Device) {
 
 fn delete_device(device: Device) -> bool {
 	on_game_thread(|host| host.engine.delete_device(device))
-}
-
-#[cfg(not(test))]
-pub(crate) fn resolve_path(path: &[u8]) -> Option<PathBuf> {
-	let host = ffi::host_path(path);
-	if host.is_empty() {
-		return None;
-	}
-	#[cfg(unix)]
-	{
-		use std::os::unix::ffi::OsStringExt;
-		Some(std::ffi::OsString::from_vec(host).into())
-	}
-	#[cfg(not(unix))]
-	{
-		String::from_utf8(host).ok().map(PathBuf::from)
-	}
-}
-
-#[cfg(not(test))]
-pub(crate) fn absolute_path(path: &[u8]) -> Vec<u8> {
-	ffi::guest_absolute(path)
 }
 
 fn open_playback(request: UniquePtr<PlaybackRequest>) -> PlaybackOpen {

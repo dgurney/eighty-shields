@@ -50,7 +50,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
 | `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, surface, and palette library (`include/jgl/`, `crt.cpp`, `start.cpp`, `test/`). |
-| `platform/` | Host services on SDL3, SDL_GPU, FreeType, Symphonia, FFmpeg, ENet, and Dear ImGui. The Rust crates in `platform/` implement core runtime services, audio, and networking behind the C++ platform APIs. |
+| `platform/` | Host services on SDL3, SDL_GPU, FreeType, Symphonia, FFmpeg, ENet, and Dear ImGui. The Rust crates in `platform/` implement core runtime services, I/O, audio, and networking behind the C++ platform APIs. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
@@ -328,15 +328,15 @@ Every buffer has the type of what it holds:
   - unbounded/runtime format strings (`civ3/crt/output.cpp`, used for
     `script.txt` battle logs, graph labels, network labels, remarks);
   - `_purecall` (ends the process via `platform::process::runtime_error`).
-- **Streams and VFS:** The install is presented as `C:\Civ3` (`platform::vfs`),
-  with case-insensitive lookup and CP1252-to-UTF-8 conversion. Streams
-  (`civ3/crt/streams.cpp` on `platform/stream.h` and `platform/file.h`) wrap
-  host buffered files with Windows text-mode translation (CR LF <-> LF, Ctrl-Z
-  EOF) and per-stream locking. The game only passes its `FILE` pointers back
-  to the runtime, so a `FILE` is a host object rather than MSVC 6's structure.
-  Open files are host descriptors, directory searches are values holding
-  their entries, and file times are nanoseconds since 1970 until
-  `_findfirst` turns them into 32-bit `time_t`.
+- **Streams and VFS:** The Rust crate in `platform/io/` presents the install
+  as `C:\\Civ3`, with case-insensitive lookup and CP1252-to-UTF-8 conversion.
+  Audio resolves file paths through the Rust VFS directly. The C++ streams
+  (`civ3/crt/streams.cpp` on `platform/stream.h`) wrap Rust files with
+  Windows text-mode translation (CR LF ↔ LF and Ctrl-Z EOF) and per-stream
+  locking. Linux prefix replay tracks the open descriptors across forks.
+  Directory searches hold their entries, with times in nanoseconds since
+  1970 until `_findfirst` turns them into 32-bit `time_t`. The same crate
+  reads the game's INI files and the remaster's settings.
 - **Static lifetimes:** `src/game_start.cpp` initializes the heap and runs
   static object constructors in their original order; host `std::atexit`
   (`platform/lifetime.h`) handles teardown.
