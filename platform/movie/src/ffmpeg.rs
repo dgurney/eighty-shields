@@ -89,18 +89,6 @@ impl Input {
 			Error::check(av::av_read_frame(self.0.as_ptr(), packet.0.as_ptr()))
 		}
 	}
-
-	pub fn rewind(&mut self, video: &Decoder) -> Result<(), Error> {
-		// SAFETY: the decoder's index selects the video stream of this input.
-		unsafe {
-			Error::check(av::av_seek_frame(
-				self.0.as_ptr(),
-				video.index,
-				0,
-				av::AVSEEK_FLAG_BACKWARD,
-			))
-		}
-	}
 }
 
 impl Drop for Input {
@@ -237,11 +225,6 @@ impl Decoder {
 				frame.0.as_ptr(),
 			))
 		}
-	}
-
-	pub fn flush(&mut self) {
-		// SAFETY: self exclusively owns an opened codec context.
-		unsafe { av::avcodec_flush_buffers(self.context.as_ptr()) };
 	}
 }
 

@@ -142,7 +142,6 @@ fn a_member_takes_session_updates_only_from_its_host() {
 		Packet::Joined(member(3)).encode(),
 		Packet::Left(1, Reason::left).encode(),
 		Packet::PlayerInfo(Some(1), PlayerInfo::default()).encode(),
-		Packet::Description(Description::default()).encode(),
 		Packet::End(Reason::session_ended).encode(),
 	] {
 		w.receive(visitor, &bytes);

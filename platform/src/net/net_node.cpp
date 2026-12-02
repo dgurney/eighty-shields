@@ -144,7 +144,6 @@ struct Node::Impl final : bridge::Callbacks {
 		e.data.assign(bytes.begin(), bytes.end());
 		deliver(e);
 	}
-	void changed() const override { deliver(Event{Event::Kind::description_changed}); }
 	void found(bridge::Description d, bridge::Address at, uint32_t rtt, rust::Vec<uint8_t> reply) const override {
 		Event e{Event::Kind::host_found};
 		e.found = {from_rust(d), from_rust(at), rtt};
@@ -269,17 +268,6 @@ std::optional<Description> Node::description() {
 	if (!impl_->session->description(d)) return {};
 	return from_rust(d);
 }
-Result Node::set_description(const Description& d) {
-	platform::host::rounds::effect("net::set_description");
-	std::lock_guard guard(impl_->lock);
-	return impl_->listener ? impl_->session->set_description(to_rust(d)) : Result::not_started;
-}
-std::vector<Address> Node::host_addresses() {
-	std::lock_guard guard(impl_->lock);
-	std::vector<Address> out;
-	for (const auto& a : impl_->session->addresses()) out.push_back(from_rust(a));
-	return out;
-}
 void Node::dispatch() {
 	std::lock_guard guard(impl_->lock);
 	if (impl_->listener) impl_->session->dispatch(*impl_);
@@ -291,11 +279,6 @@ uint64_t Node::next_due_us() {
 void Node::take() {
 	std::lock_guard guard(impl_->lock);
 	impl_->session->take();
-}
-void Node::leave_quietly() {
-	std::lock_guard guard(impl_->lock);
-	impl_->session->stop();
-	impl_->listener = nullptr;
 }
 bool Node::flush(uint64_t ms, std::string& error) {
 	std::lock_guard guard(impl_->lock);

@@ -25,17 +25,11 @@ inline constexpr std::string_view kGameFolder = "C:\\Civ3\\Conquests";
 
 void init(const fs::path& install_root, std::string_view guest_cwd);
 
-// Normalises a guest path to an absolute "X:\a\b" form (no "." or "..").
-std::string absolute(std::string_view guest);
-
 // Host path to read a guest path from. Existing components are matched
 // without regard to case; components that don't exist are kept as written.
 // Empty for a path that names no host file (a drive other than C: and Z:,
 // or C: outside the install, but on Windows).
 std::optional<fs::path> to_host(std::string_view guest);
-
-// Host path in the base installation, independent of the overlay.
-std::optional<fs::path> to_install(std::string_view guest);
 
 // Host path to write a guest path to. Normally the same as to_host; with an
 // overlay, writes go to the overlay (copy-on-write when `preserve` is set, so
@@ -75,9 +69,6 @@ std::string to_guest(const fs::path& host);
 // character that code page 1252 lacks, or of MAX_PATH (260) bytes or more
 // with its NUL, which the ANSI file dialogs refuse.
 std::optional<std::string> guest_path(const fs::path& host);
-
-std::string cwd();
-bool set_cwd(std::string_view guest);
 
 // Forget cached directory listings below `host_dir` (after creating,
 // renaming or deleting entries).

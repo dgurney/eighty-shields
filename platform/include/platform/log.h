@@ -10,7 +10,6 @@ void log(LogLevel lvl, const char* fmt, ...) __attribute__((format(printf, 2, 3)
 #define PLATFORM_WARN(...) ::platform::log(::platform::LogLevel::warn, __VA_ARGS__)
 #define PLATFORM_ERROR(...) ::platform::log(::platform::LogLevel::error, __VA_ARGS__)
 void set_log_level(LogLevel lvl);
-bool log_enabled(LogLevel lvl);
 LogLevel log_level();
 // Also hands each line that is logged, at its seconds since start, to `sink`
 // (the debug overlay's log window); called with the log's lock held, from any

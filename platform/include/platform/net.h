@@ -109,7 +109,6 @@ struct Event {
 		player_created,      // player
 		player_destroyed,    // player, reason
 		received,            // player (the sender), data
-		description_changed, // the host set a new description
 		host_found,          // found, data (the host's reply to the query)
 		join_result,         // result, data (the host's reply)
 		session_ended,       // reason
@@ -167,16 +166,10 @@ Result leave();
 // Sends `data` to `to` (a player, or everyone).
 Result send(Player to, std::span<const uint8_t> data, bool loopback);
 
-// The session's players in the order they were created.
-std::vector<Player> players();
 std::optional<PlayerInfo> player_info(Player player);
 // The local player's information, before a session or in one.
 Result set_local_info(const PlayerInfo& info);
 std::optional<Description> description();
-// The host's: the new description reaches every player as description_changed.
-Result set_description(const Description& description);
-// The addresses at which other machines reach this machine's session.
-std::vector<Address> host_addresses();
 
 // The platform's message pump: delivers the events queued before the call
 // that are due. The game's thread only.

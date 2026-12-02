@@ -3,13 +3,6 @@
 #include <cstdint>
 #include "rust/cxx.h"
 
-struct SDL_Window;
-struct SDL_Renderer;
-struct SDL_GPUDevice;
-struct SDL_GPUCommandBuffer;
-struct SDL_GPURenderPass;
-union SDL_Event;
-
 namespace platform::host::overlay::native {
 
 struct DisplayFacts;

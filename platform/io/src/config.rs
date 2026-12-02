@@ -81,28 +81,7 @@ impl Default for Config {
 	}
 }
 
-// The settings file has historically written Scale with printf("%g").
-fn scale_text(scale: f64) -> String {
-	let scientific = format!("{scale:.5e}");
-	let Some((mantissa, exponent)) = scientific.split_once('e') else {
-		return scientific.to_ascii_lowercase();
-	};
-	let power: i32 = exponent.parse().unwrap();
-	let trimmed = |value: &str| value.trim_end_matches('0').trim_end_matches('.').to_owned();
-	if !(-4..6).contains(&power) {
-		format!("{}e{power:+03}", trimmed(mantissa))
-	} else {
-		let decimals = (5 - power) as usize;
-		let fixed = format!("{scale:.decimals$}");
-		if decimals == 0 {
-			fixed
-		} else {
-			trimmed(&fixed)
-		}
-	}
-}
-
-pub fn settings_text(c: &Config) -> Vec<u8> {
+fn settings_text(c: &Config) -> Vec<u8> {
 	let Config {
 		skip_intro,
 		fullscreen,
@@ -127,7 +106,6 @@ pub fn settings_text(c: &Config) -> Vec<u8> {
 	let keep_aspect = u8::from(*keep_aspect);
 	let integer_scale = u8::from(*integer_scale);
 	let allow_uncompared_builds = u8::from(*allow_uncompared_builds);
-	let scale = scale_text(*scale);
 	let backend = BACKENDS
 		.iter()
 		.find(|(_, value)| value == backend)
@@ -213,7 +191,6 @@ Height={window_height}
 struct Parsed {
 	found: bool,
 	errors: Vec<String>,
-	retired: bool,
 }
 
 fn boolean(out: &mut bool, value: &[u8]) -> Result<(), String> {
@@ -237,19 +214,9 @@ fn integer(out: &mut i32, value: &[u8], low: i32, high: i32) -> Result<(), Strin
 }
 
 fn scale(out: &mut f64, value: &[u8]) -> Result<(), String> {
-	// strtod stops at NUL and accepts leading vertical-tab and form-feed,
-	// in addition to the whitespace already removed by the INI parser.
-	let value = value.split(|&b| b == 0).next().unwrap();
-	let value = std::str::from_utf8(value)
+	let parsed = std::str::from_utf8(value)
 		.ok()
-		.map(|s| s.trim_start_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']));
-	let parsed = value.and_then(|v| {
-		v.parse::<f64>().ok().or_else(|| {
-			v.parse::<hexponent::FloatLiteral>()
-				.ok()
-				.map(|f| f.convert::<f64>().inner())
-		})
-	});
+		.and_then(|v| v.parse::<f64>().ok());
 	*out = parsed
 		.filter(|x| (0.0..=8.0).contains(x))
 		.ok_or("must be a number from 0 to 8")?;
@@ -281,19 +248,12 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 		..Parsed::default()
 	};
 	let mut section = Vec::new();
-	let mut general_skip_intro = false;
 	for (index, line) in BufReader::new(file)
 		.split(b'\n')
 		.map_while(Result::ok)
 		.enumerate()
 	{
-		// The Windows host opened the remaster settings in CRT text mode.
-		let eof = if cfg!(windows) {
-			line.iter().position(|&b| b == 0x1a)
-		} else {
-			None
-		};
-		let line = trim(&line[..eof.unwrap_or(line.len())]);
+		let line = trim(&line);
 		let problem = if line.is_empty() || matches!(line[0], b';' | b'#') {
 			None
 		} else if let Some(name) = section_of(line) {
@@ -302,18 +262,15 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				section.as_slice(),
 				b"general"
 					| b"display" | b"presentation"
-					| b"audio" | b"network"
-					| b"debug" | b"window"
+					| b"network" | b"debug"
+					| b"window"
 			))
 			.then(|| format!("unknown section [{}]", String::from_utf8_lossy(&section)))
 		} else if let Some(equal) = line.iter().position(|&b| b == b'=') {
 			let key = trim(&line[..equal]).to_ascii_lowercase();
 			let value = trim(&line[equal + 1..]).to_ascii_lowercase();
 			let status = match (section.as_slice(), key.as_slice()) {
-				(b"general", b"skipintro") => {
-					general_skip_intro = true;
-					boolean(&mut config.skip_intro, &value)
-				}
+				(b"general", b"skipintro") => boolean(&mut config.skip_intro, &value),
 				(b"display", b"fullscreen") => boolean(&mut config.fullscreen, &value),
 				(b"display", b"gamewidth") => integer(&mut config.game_width, &value, 0, 8192),
 				(b"display", b"gameheight") => integer(&mut config.game_height, &value, 0, 8192),
@@ -321,15 +278,6 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				(b"display", b"highdpi") => boolean(&mut config.high_dpi, &value),
 				(b"display", b"keepaspect") => boolean(&mut config.keep_aspect, &value),
 				(b"display", b"integerscale") => boolean(&mut config.integer_scale, &value),
-				(b"display", b"windowwidth") | (b"display", b"windowheight") => {
-					parsed.retired = true;
-					let out = if key == b"windowwidth" {
-						&mut config.window_width
-					} else {
-						&mut config.window_height
-					};
-					integer(out, &value, 0, 16384)
-				}
 				(b"presentation", b"gpudriver") => {
 					config.gpu_driver = value;
 					Ok(())
@@ -344,30 +292,14 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 				(b"network", b"allowuncomparedbuilds") => {
 					boolean(&mut config.allow_uncompared_builds, &value)
 				}
-				(b"debug", b"skipintro") => {
-					parsed.retired = true;
-					let mut previous = config.skip_intro;
-					let result = boolean(&mut previous, &value);
-					if !general_skip_intro {
-						config.skip_intro = previous;
-					}
-					result
-				}
 				(b"debug", b"updaterate") => integer(&mut config.update_rate, &value, 60, 120),
 				(b"window", b"width") => integer(&mut config.window_width, &value, 0, 16384),
 				(b"window", b"height") => integer(&mut config.window_height, &value, 0, 16384),
-				(b"display", b"filter" | b"forcekeepres")
-				| (b"presentation", b"vsync" | b"fpscap")
-				| (b"audio", b"mastervolume") => {
-					parsed.retired = true;
-					Ok(())
-				}
 				_ => {
 					let section = match section.as_slice() {
 						b"general" => Some("General"),
 						b"display" => Some("Display"),
 						b"presentation" => Some("Presentation"),
-						b"audio" => Some("Audio"),
 						b"network" => Some("Network"),
 						b"debug" => Some("Debug"),
 						b"window" => Some("Window"),
@@ -398,9 +330,6 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			parsed
 				.errors
 				.push(format!("{}:{}: {problem}", path.display(), index + 1));
-		}
-		if eof.is_some() {
-			break;
 		}
 	}
 	parsed
@@ -481,25 +410,6 @@ pub fn load(path: PathBuf, config: &mut Config) -> bool {
 			Level::Info,
 			format_args!("loaded settings from {}", path.display()),
 		);
-		if parsed.retired {
-			if write_settings(&path, config).is_ok() {
-				log(
-					Level::Info,
-					format_args!(
-						"removed settings the remaster no longer has from {}",
-						path.display()
-					),
-				);
-			} else {
-				log(
-					Level::Warn,
-					format_args!(
-						"cannot rewrite {} without the settings the remaster no longer has",
-						path.display()
-					),
-				);
-			}
-		}
 	}
 	*saved_path = path;
 	answer_game_settings(game_chooses_display());
@@ -582,23 +492,23 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn migrates_and_keeps_settings_round_trippable() {
+	fn keeps_settings_round_trippable() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"[display]\nWindowWidth=1280\nWindowHeight=800\nScale=0x1.8P0\nFilter=old\nForceKeepRes=1\n[presentation]\nVSync=0\nFpsCap=30\nBackend=GPU\nPresentMode=Mailbox\n[Audio]\nMasterVolume=50\n[Debug]\nSkipIntro=on\n[General]\nSkipIntro=no\n[Debug]\nSkipIntro=1\n").unwrap();
+		fs::write(&path, b"[display]\nScale=1.5\n[presentation]\nBackend=GPU\nPresentMode=Mailbox\n[General]\nSkipIntro=1\n[Window]\nWidth=1280\nHeight=800\n").unwrap();
 		let mut config = Config::default();
 		let parsed = parse_settings(&path, &mut config);
-		assert!(parsed.found && parsed.retired);
+		assert!(parsed.found);
 		assert_eq!(parsed.errors, Vec::<String>::new());
 		assert_eq!((config.window_width, config.window_height), (1280, 800));
 		assert_eq!(config.scale, 1.5);
 		assert_eq!(config.backend, Backend::Gpu);
 		assert_eq!(config.present_mode, PresentMode::Mailbox);
-		assert!(!config.skip_intro);
+		assert!(config.skip_intro);
 		write_settings(&path, &config).unwrap();
 		let mut reread = Config::default();
 		let parsed = parse_settings(&path, &mut reread);
-		assert!(parsed.found && !parsed.retired && parsed.errors.is_empty());
+		assert!(parsed.found && parsed.errors.is_empty());
 		assert_eq!(config, reread);
 		assert_eq!(root.path().read_dir().unwrap().count(), 1);
 	}
@@ -607,7 +517,7 @@ mod tests {
 	fn diagnostics_use_original_line_numbers_and_validation() {
 		let root = tempfile::tempdir().unwrap();
 		let path = root.path().join("settings.ini");
-		fs::write(&path, b"# note\r\nx=1\n[Other]\nsetting=4\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n").unwrap();
+		fs::write(&path, b"# note\r\nx=1\n[Other]\nsetting=4\n[Display]\nFullscreen=maybe\nGameWidth=+6\nScale=NaN\n[Presentation]\nBackend=another\nmissing\nWrong=1\n[Audio]\nMasterVolume=50\n").unwrap();
 		let parsed = parse_settings(&path, &mut Config::default());
 		let expected = [
 			"2: setting outside a section",
@@ -618,25 +528,12 @@ mod tests {
 			"10: backend must be one of: auto, gpu, renderer",
 			"11: expected key=value",
 			"12: unknown setting wrong in [Presentation]",
+			"13: unknown section [audio]",
 		];
 		assert_eq!(
 			parsed.errors,
 			expected.map(|message| format!("{}:{message}", path.display()))
 		);
-	}
-
-	#[test]
-	fn prints_scale_with_six_significant_digits() {
-		for (value, text) in [
-			(0.0, "0"),
-			(-0.0, "-0"),
-			(1.23456789, "1.23457"),
-			(0.0001, "0.0001"),
-			(0.00001, "1e-05"),
-			(0.000099999999, "0.0001"),
-		] {
-			assert_eq!(scale_text(value), text);
-		}
 	}
 
 	#[test]

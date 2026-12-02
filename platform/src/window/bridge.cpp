@@ -5,7 +5,6 @@
 #include "core/profile.h"
 #include "platform/clipboard.h"
 #include "platform/dialog.h"
-#include "platform/gesture.h"
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
@@ -14,10 +13,8 @@
 #include "platform/host/rounds.h"
 #include "platform/host/sound.h"
 #include "platform/host/timers.h"
-#include "platform/keyboard.h"
 #include "platform/log.h"
 #include "platform/net.h"
-#include "platform/touch.h"
 #include "platform/window.h"
 #include "video/render2d.h"
 
@@ -166,8 +163,6 @@ void haptic_long_press() {
 namespace host::display {
 
 void init() { bridge::display_init(); }
-bool ready() { return bridge::display_ready(); }
-Mode desktop_mode() { return decode(bridge::desktop_mode()); }
 Mode current_mode() { return decode(bridge::current_mode()); }
 const std::vector<Mode>& modes() {
 	// The native view remains valid until a refit adds to the mode list.
@@ -187,37 +182,16 @@ std::span<uint32_t> screen_without_waiting() {
 }
 bool shows_screen() { return bridge::shows_screen(); }
 void damage(int x, int y, int w, int h) { bridge::damage(x, y, w, h); }
-void present(bool force) { bridge::present(force); }
-bool handle_event(const SDL_Event& ev) { return bridge::display_event(reinterpret_cast<std::size_t>(&ev)); }
-bool fit_wanted() { return bridge::fit_wanted(); }
-std::optional<std::pair<uint32_t, uint32_t>> refit() {
-	const auto size = bridge::refit();
-	if (!size.width) return std::nullopt;
-	return std::pair{size.width, size.height};
-}
-void request_fit(uint32_t width, uint32_t height) { bridge::request_fit(width, height); }
+void present() { bridge::present(false); }
 bool fullscreen() { return bridge::fullscreen(); }
 void set_fullscreen(bool on) { bridge::set_fullscreen(on); }
 void apply_settings() { bridge::apply_settings(); }
 
-bool window_to_screen(float wx, float wy, int* sx, int* sy) {
-	const auto p = bridge::window_to_screen(wx, wy);
-	*sx = p.point.x;
-	*sy = p.point.y;
-	return p.inside;
-}
 void screen_to_window(int sx, int sy, float* wx, float* wy) {
 	const auto p = bridge::screen_to_window(sx, sy);
 	*wx = p.x;
 	*wy = p.y;
 }
-
-SDL_Window* window() { return reinterpret_cast<SDL_Window*>(bridge::sdl_window()); }
-void set_title(const char* title) { bridge::set_title(bytes(title)); }
-void show() { bridge::show_display(); }
-void set_cursor_visible(bool visible) { bridge::set_cursor_visible(visible); }
-void set_cursor_clip(bool clip) { bridge::set_cursor_clip(clip); }
-bool save_presented(const std::string& path, int width, int height) { return bridge::save_presented(bytes(path), width, height); }
 
 } // namespace host::display
 
@@ -225,7 +199,6 @@ namespace display {
 
 std::span<const Mode> modes() { host::display::init(); return host::display::modes(); }
 Mode current_mode() { host::display::init(); return host::display::current_mode(); }
-Mode desktop_mode() { host::display::init(); return host::display::desktop_mode(); }
 bool set_mode(const Mode& mode) {
 	host::rounds::effect("display::set_mode");
 	return host::display::set_mode(mode);
@@ -287,10 +260,6 @@ std::optional<Placement> placement() {
 	if (!bridge::window_placement(placed)) return std::nullopt;
 	return Placement{decode(placed.frame), placed.painting_active ? std::optional{decode(placed.painting)} : std::nullopt};
 }
-input::SystemCursor shown_cursor() { return static_cast<input::SystemCursor>(bridge::shown_cursor()); }
-void queue_focus(bool gained) { bridge::queue_focus(gained); }
-void queue_close() { bridge::queue_close(); }
-void post_display_change() { bridge::post_display_change(); }
 void set_close_handler(CloseHandler handler) { bridge::set_close_handler(reinterpret_cast<std::size_t>(handler)); }
 
 } // namespace host::game_window
@@ -325,8 +294,6 @@ bool confine_cursor(bool confined) { return bridge::confine_cursor(confined); }
 
 } // namespace input
 
-void keyboard::translate(SDL_KeyboardEvent& event) { bridge::translate_keyboard(reinterpret_cast<std::size_t>(&event)); }
-
 namespace clipboard {
 
 bool set(std::string_view value) { return bridge::clipboard_set(bytes(value)); }
@@ -359,99 +326,12 @@ Response message(const char* body, const char* caption, Buttons buttons, Icon ic
 
 } // namespace dialog
 
-namespace gesture {
-
-// Keep the value type in the native API usable by the existing callers and
-// tests. Its storage is marshalled by value into the same recognizer as SDL.
-#define APPLY_GESTURE(operation, contact, px, py, time, is_pen, out)                                                       \
-	bridge::GestureState storage{p_.slop, p_.long_press_us, p_.double_tap_us, p_.double_tap_slop,                  \
-	                             static_cast<uint8_t>(state_), id_, t0_, pen_, x0_, y0_, x_, y_, have_tap_,       \
-	                             tap_t_, tap_x_, tap_y_};                                                        \
-	for (const auto& action : bridge::gesture_apply(storage, operation, contact, px, py, time, is_pen))                      \
-		out.push_back({static_cast<Action::Kind>(action.kind), action.right ? Button::right : Button::left,       \
-		               action.x, action.y});                                                                    \
-	state_ = static_cast<State>(storage.state);                                                                 \
-	id_ = storage.id;                                                                                           \
-	t0_ = storage.start;                                                                                        \
-	pen_ = storage.pen;                                                                                         \
-	x0_ = storage.x0;                                                                                           \
-	y0_ = storage.y0;                                                                                           \
-	x_ = storage.x;                                                                                             \
-	y_ = storage.y;                                                                                             \
-	have_tap_ = storage.have_tap;                                                                                \
-	tap_t_ = storage.tap_t;                                                                                     \
-	tap_x_ = storage.tap_x;                                                                                     \
-	tap_y_ = storage.tap_y
-
-void Recognizer::down(uint64_t id, float x, float y, uint64_t now, bool pen, std::vector<Action>& out) {
-	APPLY_GESTURE(0, id, x, y, now, pen, out);
-}
-void Recognizer::move(uint64_t id, float x, float y, std::vector<Action>& out) {
-	APPLY_GESTURE(1, id, x, y, 0, false, out);
-}
-void Recognizer::up(uint64_t id, float x, float y, uint64_t now, std::vector<Action>& out) {
-	APPLY_GESTURE(2, id, x, y, now, false, out);
-}
-void Recognizer::cancel(std::vector<Action>& out) { APPLY_GESTURE(3, 0, 0, 0, 0, false, out); }
-void Recognizer::tick(uint64_t now, std::vector<Action>& out) { APPLY_GESTURE(4, 0, 0, 0, now, false, out); }
-
-#undef APPLY_GESTURE
-
-} // namespace gesture
-
-namespace touch {
-
-namespace {
-void append(const rust::Vec<bridge::TouchMouse>& generated, std::vector<SDL_Event>& out) {
-	for (const auto& mouse : generated) {
-		const auto& a = mouse.action;
-		SDL_Event event{};
-		if (a.kind == gesture::Action::move) {
-			event.type = SDL_EVENT_MOUSE_MOTION;
-			event.motion.windowID = mouse.window_id;
-			event.motion.which = mouse.device;
-			event.motion.x = a.x;
-			event.motion.y = a.y;
-		} else {
-			const bool down = a.kind == gesture::Action::down;
-			event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-			event.button.windowID = mouse.window_id;
-			event.button.which = mouse.device;
-			event.button.button = a.right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
-			event.button.down = down;
-			event.button.clicks = 1;
-			event.button.x = a.x;
-			event.button.y = a.y;
-		}
-		out.push_back(event);
-	}
-}
-} // namespace
-
-bool is_input(const SDL_Event& event) { return bridge::touch_is_input(event.type); }
-void handle(const SDL_Event& event, uint64_t now, std::vector<SDL_Event>& out) {
-	append(bridge::touch_handle(reinterpret_cast<std::size_t>(&event), now), out);
-}
-void tick(uint64_t now, std::vector<SDL_Event>& out) { append(bridge::touch_tick(now), out); }
-uint64_t deadline_us() { return bridge::touch_deadline(); }
-void cancel(std::vector<SDL_Event>& out) { append(bridge::touch_cancel(), out); }
-
-} // namespace touch
-
 namespace host::rounds {
 
 void reading(uint32_t ms) { bridge::round_reading(ms); }
 void untimed_reading() { bridge::round_untimed_reading(); }
 void game_code_ran() { bridge::round_game_code_ran(); }
 void effect(const char* what) { bridge::round_effect(reinterpret_cast<std::size_t>(what)); }
-uint64_t effects() { return bridge::round_effects(); }
-const char* last_effect() { return reinterpret_cast<const char*>(bridge::round_last_effect()); }
-platform::rounds::Seen take(uint32_t token, uint64_t invocation) {
-	const auto round = bridge::round_take(token, invocation);
-	return {round.same_loop, round.readings, round.first, round.last, round.untimed, round.game_code_ran};
-}
-void sleeping(bool on) { bridge::round_sleeping(on); }
-bool game_code_ran_since_take() { return bridge::round_game_code_ran_since_take(); }
 
 } // namespace host::rounds
 

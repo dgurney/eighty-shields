@@ -8,7 +8,6 @@
 #include <cstdint>
 
 namespace platform::host {
-uint64_t ticks_ms(); // monotonic milliseconds since startup
 uint32_t tick_count(); // milliseconds(), without a clock query
 
 uint32_t start_threaded_timer(uint32_t interval, bool periodic, timer::Callback callback);

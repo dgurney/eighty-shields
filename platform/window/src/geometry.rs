@@ -130,20 +130,15 @@ impl Mapping {
 		}
 	}
 
-	pub fn window_to_screen(&self, x: f32, y: f32) -> (i32, i32, bool) {
+	// Clamped to the screen: a point beside the picture maps to its edge.
+	pub fn window_to_screen(&self, x: f32, y: f32) -> (i32, i32) {
 		let fx = (x * self.x_ratio - self.rect.left as f32) * self.screen.width as f32
 			/ self.rect.width().max(1) as f32;
 		let fy = (y * self.y_ratio - self.rect.top as f32) * self.screen.height as f32
 			/ self.rect.height().max(1) as f32;
 		let clamp =
 			|value: f32, size: u32| (value.floor() as i32).clamp(0, size.saturating_sub(1) as i32);
-		(
-			clamp(fx, self.screen.width),
-			clamp(fy, self.screen.height),
-			fx >= 0.0
-				&& fy >= 0.0 && fx < self.screen.width as f32
-				&& fy < self.screen.height as f32,
-		)
+		(clamp(fx, self.screen.width), clamp(fy, self.screen.height))
 	}
 
 	pub fn screen_to_window(&self, x: i32, y: i32) -> (f32, f32) {
@@ -214,10 +209,10 @@ mod tests {
 		let mapping = Mapping::new(layout, (900, 800), (1800, 1200));
 		for (x, y) in [(0, 0), (612, 325), (1023, 767)] {
 			let (wx, wy) = mapping.screen_to_window(x, y);
-			assert_eq!(mapping.window_to_screen(wx, wy), (x, y, true));
+			assert_eq!(mapping.window_to_screen(wx, wy), (x, y));
 		}
-		assert_eq!(mapping.window_to_screen(49.0, 0.0), (0, 0, false));
-		assert_eq!(mapping.window_to_screen(850.0, 0.0), (1023, 0, false));
+		assert_eq!(mapping.window_to_screen(49.0, 0.0), (0, 0));
+		assert_eq!(mapping.window_to_screen(850.0, 0.0), (1023, 0));
 		assert_eq!(
 			Layout {
 				integer_scale: true,

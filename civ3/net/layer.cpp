@@ -256,7 +256,6 @@ void Session::event(const pn::Event& e) {
 	case pn::Event::Kind::player_created: created(e.player); break;
 	case pn::Event::Kind::player_destroyed: destroyed(e.player, e.reason); break;
 	case pn::Event::Kind::received: received(e.player, e.data); break;
-	case pn::Event::Kind::description_changed: description_read(); break;
 	case pn::Event::Kind::host_found: host_found(e); break;
 	case pn::Event::Kind::join_result: {
 		// DPNMSG_CONNECT_COMPLETE's result: a host's refusal is

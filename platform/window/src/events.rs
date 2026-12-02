@@ -150,13 +150,8 @@ fn on_key(event: SDL_KeyboardEvent) {
 	});
 }
 
-fn map_screen(x: f32, y: f32) -> (i32, i32) {
-	let point = display::window_to_screen(x, y).point;
-	(point.x, point.y)
-}
-
 fn on_button(event: SDL_MouseButtonEvent, source: u8) {
-	let (x, y) = map_screen(event.x, event.y);
+	let (x, y) = display::window_to_screen(event.x, event.y);
 	let frame = window::bounds();
 	let kind;
 	let button;
@@ -212,7 +207,7 @@ fn on_button(event: SDL_MouseButtonEvent, source: u8) {
 }
 
 fn on_motion(event: SDL_MouseMotionEvent) {
-	let (x, y) = map_screen(event.x, event.y);
+	let (x, y) = display::window_to_screen(event.x, event.y);
 	INPUT.lock().unwrap().pointer = (x, y);
 	if let Some(frame) = window::bounds() {
 		window::enqueue_input(Event {
@@ -283,24 +278,6 @@ impl TouchActions {
 			}
 		}
 	}
-
-	fn export(self) -> Vec<ffi::TouchMouse> {
-		self.actions
-			.into_iter()
-			.filter_map(|action| {
-				if action.kind == gesture::Kind::Feedback {
-					ffi::haptic_long_press();
-					None
-				} else {
-					Some(ffi::TouchMouse {
-						window_id: self.window_id,
-						device: self.device,
-						action: action.into(),
-					})
-				}
-			})
-			.collect()
-	}
 }
 
 fn touch_actions(apply: impl FnOnce(&mut Touch, &mut Vec<gesture::Action>)) -> TouchActions {
@@ -348,15 +325,6 @@ fn touch_event(event: &sdl::Event, now: u64) -> TouchActions {
 	})
 }
 
-pub fn touch_handle(event: &sdl::Event, now: u64) -> Vec<ffi::TouchMouse> {
-	touch_event(event, now).export()
-}
-pub fn touch_tick(now: u64) -> Vec<ffi::TouchMouse> {
-	touch_actions(|touch, out| touch.gesture.tick(now, out)).export()
-}
-pub fn touch_cancel() -> Vec<ffi::TouchMouse> {
-	touch_actions(|touch, out| touch.gesture.cancel(out)).export()
-}
 pub fn touch_deadline() -> Option<u64> {
 	TOUCH_STATE.lock().unwrap().gesture.deadline()
 }
@@ -595,11 +563,9 @@ pub fn confine_cursor(confined: bool) -> bool {
 	true
 }
 
-#[cfg(not(target_os = "ios"))]
-pub fn translate_keyboard(_: &mut SDL_KeyboardEvent) {}
-
+// The iPad's keyboards have no function row: Cmd with the number row stands in.
 #[cfg(target_os = "ios")]
-pub fn translate_keyboard(event: &mut SDL_KeyboardEvent) {
+fn translate_keyboard(event: &mut SDL_KeyboardEvent) {
 	use sdl3_sys::scancode::*;
 	thread_local! { static HELD: std::cell::RefCell<[bool; 12]> = const { std::cell::RefCell::new([false; 12]) }; }
 	let scancode = event.scancode.0;

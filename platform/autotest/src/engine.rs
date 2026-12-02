@@ -9,12 +9,12 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use civ3_core::clock::{deterministic, now_us};
-use civ3_core::log::{enabled, log, Level};
+use civ3_core::log::{Level, enabled, log};
 
 use crate::bridge::{exit, ffi, resolve_key, with_screen};
 use crate::path_from_bytes;
 use crate::screen::Frame;
-use crate::script::{self, Button, Command, Input, Step, Touch, Wait, NET_TIMEOUT};
+use crate::script::{self, Button, Command, Input, NET_TIMEOUT, Step, Touch, Wait};
 use crate::wait::{Idle, Outcome, RunningWait};
 
 #[derive(Default)]
@@ -357,7 +357,7 @@ fn hash() -> Vec<u8> {
 		engine.dump_id += 1;
 		id
 	});
-	let dir = env::var_os("CIV3R_VALUE_DUMP").or_else(|| env::var_os("CIV3R_STATE_DUMP"));
+	let dir = env::var_os("CIV3R_VALUE_DUMP");
 	let path = dir.as_ref().map(|dir| {
 		[
 			dir.as_encoded_bytes(),

@@ -11,11 +11,10 @@ struct Mode {
 	uint32_t width = 0, height = 0, bpp = 0, hz = 0;
 };
 
-// The modes offered, the one the display is in and the desktop's. Each makes
-// the display first where it is not yet.
+// The modes offered and the one the display is in. Each makes the display
+// first where it is not yet.
 std::span<const Mode> modes();
 Mode current_mode();
-Mode desktop_mode();
 // The display changed to `mode`: false where it offers no such mode.
 bool set_mode(const Mode& mode);
 void restore_desktop_mode();

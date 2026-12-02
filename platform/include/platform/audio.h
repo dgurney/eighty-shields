@@ -14,23 +14,10 @@
 
 namespace platform::audio {
 
-// Results the game tests for or relays.
+// The results made on this side of the engine; the rest come from it as numbers.
 enum : uint32_t {
 	ok = 0,
-	disabled = 1,
 	no_device = 3,
-	file_error = 8,
-	bad_parameter = 0xa,
-	unsupported = 0xb,
-	exists = 0xc,
-	already_playing = 0xe,
-	pending = 0xf,
-	bad_wave = 0x12,
-	not_loaded = 0x13,
-	not_playing = 0x14,
-	fade_idle = 0x15,
-	empty_slot = 0x24,
-	delete_pending = 0x28,
 };
 
 // Main-thread controls, by reference into the game's own object. The engine

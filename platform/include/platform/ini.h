@@ -19,7 +19,7 @@ std::optional<std::string> get(std::string_view file, std::string_view section, 
 bool set(std::string_view file, std::string_view section, std::string_view key, std::string_view value);
 
 // A value that get gives for the key of every file, whatever the file holds:
-// the remaster's own settings of the game's (platform/src/io/config.cpp).
+// the remaster's own settings of the game's (platform/io/src/config.rs).
 void answer(std::string_view section, std::string_view key, std::string value);
 
 } // namespace platform::ini

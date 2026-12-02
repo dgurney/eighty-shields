@@ -10,7 +10,7 @@ use civ3_core::{
 use parking_lot::ReentrantMutex;
 use sdl3_sys::{events::*, keycode::*};
 
-use crate::bridge::ffi::{self, MappedPoint, NativeConfig, NativeMode, Point, WindowPoint};
+use crate::bridge::ffi::{self, NativeConfig, NativeMode, WindowPoint};
 use crate::geometry::{Layout, Mapping, Rect, Size, requested_size};
 use crate::presenter::{Frame, PresentResult, Presenter, Stats};
 use crate::sdl::{self, Desktop, Event, Window};
@@ -595,12 +595,8 @@ pub fn apply_settings() {
 	state.note_window_size();
 }
 
-pub fn window_to_screen(x: f32, y: f32) -> MappedPoint {
-	let (x, y, inside) = DISPLAY.lock().borrow().mapping().window_to_screen(x, y);
-	MappedPoint {
-		point: Point { x, y },
-		inside,
-	}
+pub fn window_to_screen(x: f32, y: f32) -> (i32, i32) {
+	DISPLAY.lock().borrow().mapping().window_to_screen(x, y)
 }
 
 pub fn screen_to_window(x: i32, y: i32) -> WindowPoint {
@@ -610,9 +606,6 @@ pub fn screen_to_window(x: i32, y: i32) -> WindowPoint {
 
 pub fn window() -> Option<Window> {
 	DISPLAY.lock().borrow().window
-}
-pub fn sdl_window() -> usize {
-	window().map_or(0, Window::address)
 }
 
 pub fn set_title(title: &[u8]) {

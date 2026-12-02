@@ -9,7 +9,7 @@ mod video;
 pub use dialog::{choose_file, message_box, no_file_dialog, warn_file};
 pub use gpu::Gpu;
 pub use renderer::Renderer;
-pub use video::{is_main_thread, Desktop, Window};
+pub use video::{Desktop, Window, is_main_thread};
 
 use std::ffi::{CStr, CString};
 use std::ptr;
@@ -56,11 +56,6 @@ pub fn error() -> String {
 pub struct Event(SDL_Event);
 
 impl Event {
-	pub unsafe fn copy_from(address: usize) -> Self {
-		// SAFETY: the caller passes a live SDL_Event with SDL's ABI.
-		Self(unsafe { *(address as *const SDL_Event) })
-	}
-
 	pub fn kind(&self) -> SDL_EventType {
 		// SAFETY: the discriminant and common fields are shared by all SDL events.
 		SDL_EventType(unsafe { self.0.r#type })
@@ -160,11 +155,6 @@ impl Event {
 		}
 		Self(event)
 	}
-}
-
-pub unsafe fn edit_keyboard(address: usize, edit: impl FnOnce(&mut SDL_KeyboardEvent)) {
-	// SAFETY: the C++ adapter supplied an exclusive SDL_KeyboardEvent.
-	edit(unsafe { &mut *(address as *mut SDL_KeyboardEvent) });
 }
 
 pub fn wait_event(ms: i32) -> Option<Event> {

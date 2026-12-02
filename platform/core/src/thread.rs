@@ -7,6 +7,7 @@ thread_local! {
 	static ID: Cell<u32> = const { Cell::new(0) };
 }
 
+#[cfg(test)]
 pub(crate) fn current_thread_id() -> u32 {
 	ID.get()
 }

@@ -50,7 +50,6 @@ enum Arrival {
 	Ended(Reason),
 	Received(u32, Vec<u8>),
 	PlayerInfo(u32, PlayerInfo),
-	Description(Description),
 	Request {
 		link: u64,
 		addr: Address,

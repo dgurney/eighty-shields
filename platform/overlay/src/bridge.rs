@@ -12,12 +12,6 @@ use crate::ui::Panels;
 
 #[cxx::bridge(namespace = "platform::host::overlay::native")]
 pub(crate) mod ffi {
-	struct Presenter {
-		api: String,
-		device: String,
-		mode: String,
-	}
-
 	struct DisplayFacts {
 		game_w: u32,
 		game_h: u32,
@@ -47,28 +41,8 @@ pub(crate) mod ffi {
 		y: f32,
 	}
 
-	struct Damage {
-		x: i32,
-		y: i32,
-		w: i32,
-		h: i32,
-	}
-
 	unsafe extern "C++" {
 		include!("video/overlay_native.h");
-		#[namespace = ""]
-		type SDL_Window;
-		#[namespace = ""]
-		type SDL_Renderer;
-		#[namespace = ""]
-		type SDL_GPUDevice;
-		#[namespace = ""]
-		type SDL_GPUCommandBuffer;
-		#[namespace = ""]
-		type SDL_GPURenderPass;
-		#[namespace = ""]
-		type SDL_Event;
-
 		fn window_point(x: i32, y: i32) -> Point;
 		fn display_facts() -> DisplayFacts;
 		fn runtime_facts() -> RuntimeFacts;
@@ -82,37 +56,24 @@ pub(crate) mod ffi {
 	}
 
 	extern "Rust" {
-		#[cxx_name = "init_gpu"]
-		unsafe fn cpp_init_gpu(
-			window: *mut SDL_Window,
-			device: *mut SDL_GPUDevice,
-			format: i32,
-			presenter: Presenter,
-		);
-		#[cxx_name = "init_renderer"]
-		unsafe fn cpp_init_renderer(
-			window: *mut SDL_Window,
-			renderer: *mut SDL_Renderer,
-			presenter: Presenter,
-		);
-		fn shutdown();
-		fn visible() -> bool;
-		fn wants_frame() -> bool;
-		#[cxx_name = "build"]
-		fn cpp_build(damage: Damage) -> bool;
-		#[cxx_name = "prepare_gpu"]
-		unsafe fn cpp_prepare_gpu(cmd: *mut SDL_GPUCommandBuffer);
-		#[cxx_name = "render_gpu"]
-		unsafe fn cpp_render_gpu(pass: *mut SDL_GPURenderPass);
-		fn render_renderer();
-		#[cxx_name = "handle_event"]
-		unsafe fn cpp_handle_event(
-			event: *const SDL_Event,
-			script_device: u32,
-			deterministic: bool,
-		) -> bool;
 		fn push_log(level: u8, seconds: f64, text: String);
 	}
+}
+
+// What the presenter is, for the Display section; an empty field is unknown.
+pub struct Presenter {
+	pub api: String,
+	pub device: String,
+	pub mode: String,
+}
+
+// The damaged rectangle of the screen being presented, for the damage view.
+#[derive(Clone, Copy)]
+pub struct Damage {
+	pub x: i32,
+	pub y: i32,
+	pub w: i32,
+	pub h: i32,
 }
 
 enum Backend {
@@ -121,7 +82,7 @@ enum Backend {
 }
 
 struct Overlay {
-	presenter: ffi::Presenter,
+	presenter: Presenter,
 	ctx: Context,
 	input: SdlInput,
 	backend: Backend,
@@ -149,7 +110,7 @@ fn with_overlay<T>(f: impl FnOnce(&mut Overlay) -> T) -> Option<T> {
 
 pub(crate) static LOG: Mutex<Log> = Mutex::new(Log::new());
 
-fn init(window: *mut SDL_Window, backend: Backend, presenter: ffi::Presenter) {
+fn init(window: *mut SDL_Window, backend: Backend, presenter: Presenter) {
 	let now = Instant::now();
 	let ctx = Context::default();
 	ctx.options_mut(|options| options.zoom_with_keyboard = false);
@@ -175,7 +136,7 @@ pub unsafe fn init_gpu(
 	window: *mut SDL_Window,
 	device: *mut SDL_GPUDevice,
 	format: SDL_GPUTextureFormat,
-	presenter: ffi::Presenter,
+	presenter: Presenter,
 ) {
 	match Gpu::new(device, format) {
 		Ok(gpu) => init(window, Backend::Gpu(gpu), presenter),
@@ -189,7 +150,7 @@ pub unsafe fn init_gpu(
 pub unsafe fn init_renderer(
 	window: *mut SDL_Window,
 	renderer: *mut SDL_Renderer,
-	presenter: ffi::Presenter,
+	presenter: Presenter,
 ) {
 	init(
 		window,
@@ -220,7 +181,7 @@ pub fn wants_frame() -> bool {
 	.unwrap_or(false)
 }
 
-pub fn build(damage: Option<ffi::Damage>) -> bool {
+pub fn build(damage: Option<Damage>) -> bool {
 	with_overlay(|overlay| {
 		overlay.erase = false;
 		if !overlay.visible {
@@ -340,48 +301,4 @@ fn push_log(level: u8, seconds: f64, text: String) {
 		seconds,
 		text,
 	});
-}
-
-unsafe fn cpp_init_gpu(
-	window: *mut ffi::SDL_Window,
-	device: *mut ffi::SDL_GPUDevice,
-	format: i32,
-	presenter: ffi::Presenter,
-) {
-	unsafe {
-		init_gpu(
-			window.cast(),
-			device.cast(),
-			SDL_GPUTextureFormat(format),
-			presenter,
-		)
-	};
-}
-
-unsafe fn cpp_init_renderer(
-	window: *mut ffi::SDL_Window,
-	renderer: *mut ffi::SDL_Renderer,
-	presenter: ffi::Presenter,
-) {
-	unsafe { init_renderer(window.cast(), renderer.cast(), presenter) };
-}
-
-fn cpp_build(damage: ffi::Damage) -> bool {
-	build(Some(damage))
-}
-
-unsafe fn cpp_prepare_gpu(cmd: *mut ffi::SDL_GPUCommandBuffer) {
-	unsafe { prepare_gpu(cmd.cast()) };
-}
-
-unsafe fn cpp_render_gpu(pass: *mut ffi::SDL_GPURenderPass) {
-	unsafe { render_gpu(pass.cast()) };
-}
-
-unsafe fn cpp_handle_event(
-	event: *const ffi::SDL_Event,
-	script_device: u32,
-	deterministic: bool,
-) -> bool {
-	unsafe { handle_event(&*event.cast::<SDL_Event>(), script_device, deterministic) }
 }

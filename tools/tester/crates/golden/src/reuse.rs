@@ -337,7 +337,7 @@ pub fn environment() -> String {
     let decides = |k: &str| {
         (k.starts_with("CIV3R_") && !BOOKKEEPING.contains(&k))
             || k.starts_with("SDL_") || k.starts_with("LC_") || k.ends_with("SAN_OPTIONS")
-            || ["LD_LIBRARY_PATH", "LD_PRELOAD", "LANG", "TZ", "GOLDEN_UNSET", "COVERAGE_DIR", "VALUE_DUMP_DIR", "VALUE_COVERAGE_DIR", "CIV3_DIR", "CIV3_REPO"].contains(&k)
+            || ["LD_LIBRARY_PATH", "LD_PRELOAD", "LANG", "TZ", "GOLDEN_UNSET", "COVERAGE_DIR", "VALUE_DUMP_DIR", "CIV3_DIR", "CIV3_REPO"].contains(&k)
     };
     let mut vars: Vec<(String, String)> = std::env::vars_os()
         .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))

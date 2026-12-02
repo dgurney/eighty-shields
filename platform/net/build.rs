@@ -1,6 +1,6 @@
 fn main() {
 	cxx_build::bridge("src/bridge.rs")
-		.include("../src/net")
+		.include("../src")
 		.include("../include")
 		.std("c++20")
 		.compile("civ3-net-bridge");

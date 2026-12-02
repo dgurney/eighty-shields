@@ -50,19 +50,12 @@ pub(crate) mod ffi {
 		fn deterministic() -> bool;
 		fn watching() -> bool;
 		fn now_us() -> u64;
-		fn now_ns() -> u64;
-		fn on_query();
 		fn advance_us(us: u64);
-		fn skip_queries_until_us(due: u64);
-		fn unix_now_us() -> i64;
-		fn utc_offset_seconds() -> i64;
-		fn calendar_fields(seconds: i64, milliseconds: u16) -> CalendarFields;
 		fn calendar(local: bool) -> CalendarFields;
 
 		fn frequency() -> i64;
 		fn counter() -> i64;
 		fn milliseconds() -> u32;
-		fn ticks_ms() -> u64;
 		fn tick_count() -> u32;
 		fn sleep(ms: u32);
 		fn wait_until(address: u32, due: u32);
@@ -76,16 +69,12 @@ pub(crate) mod ffi {
 		fn next_due_us() -> u64;
 
 		fn set_log_level(level: u8);
-		fn log_enabled(level: u8) -> bool;
 		fn log_level() -> u8;
 		fn set_log_sink(sink: UniquePtr<Sink>);
 		fn log_message(level: u8, text: &[u8]);
 		fn fatal_message(text: &[u8]);
 
-		fn current_thread_id() -> u32;
 		fn attach_thread_id() -> u32;
-		fn detach_thread_id();
-		fn start_thread(stack_bytes: usize, job: UniquePtr<Job>);
 
 		fn at_process_exit(job: UniquePtr<Job>);
 		fn process_exit(code: u32);
@@ -111,7 +100,6 @@ pub(crate) mod ffi {
 		fn heap_allocate(bytes: usize) -> *mut u8;
 		fn heap_reallocate(address: usize, bytes: usize) -> *mut u8;
 		fn heap_release(address: usize);
-		fn heap_size(address: usize) -> usize;
 		fn heap_available(address: usize) -> usize;
 		fn heap_visit(visitor: &BlockVisitor);
 		fn heap_usage() -> HeapUsage;
@@ -126,10 +114,7 @@ pub(crate) mod ffi {
 	}
 }
 
-use clock::{
-	advance_us, deterministic, now_ns, now_us, on_query, skip_queries_until_us, unix_now_us,
-	utc_offset_seconds, watching,
-};
+use clock::{advance_us, deterministic, now_us, unix_now_us, utc_offset_seconds, watching};
 use guid::make_guid;
 use instance_lock::{
 	acquire as acquire_instance_lock, release as release_instance_lock,
@@ -144,8 +129,8 @@ use profile::{
 	begin_span as profile_begin_span, end_span as profile_end_span, interval as profile_interval,
 	stamp as profile_stamp, write as profile_write,
 };
-use thread::{attach_thread_id, current_thread_id, detach_thread_id};
-use timer::{counter, milliseconds, sleep, tick_count, ticks_ms, wait_until};
+use thread::attach_thread_id;
+use timer::{counter, milliseconds, sleep, tick_count, wait_until};
 
 // SAFETY: these opaque wrappers own their callable. The host APIs permit jobs
 // and sinks to move between threads. Timer callbacks can run on a worker or
@@ -216,10 +201,6 @@ fn set_log_level(level: u8) {
 	log::set_level(level.into());
 }
 
-fn log_enabled(level: u8) -> bool {
-	log::enabled(level.into())
-}
-
 fn log_level() -> u8 {
 	log::level() as u8
 }
@@ -244,10 +225,6 @@ fn fatal_message(text: &[u8]) {
 	message.truncate(4_095);
 	log::bytes(log::Level::Error, &message);
 	std::process::abort();
-}
-
-fn start_thread(stack_bytes: usize, job: UniquePtr<Job>) {
-	thread::start(stack_bytes, move || job.run());
 }
 
 fn at_process_exit(job: UniquePtr<Job>) {
@@ -286,10 +263,6 @@ fn heap_reallocate(address: usize, bytes: usize) -> *mut u8 {
 
 fn heap_release(address: usize) {
 	HEAP.lock().unwrap().release(address);
-}
-
-fn heap_size(address: usize) -> usize {
-	HEAP.lock().unwrap().size(address)
 }
 
 fn heap_available(address: usize) -> usize {

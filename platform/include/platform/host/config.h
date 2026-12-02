@@ -53,12 +53,8 @@ struct RemasterSettings {
 };
 
 const Config& config();
-// Reads the settings, writing the defaults if the file is missing and
-// rewriting it without the settings the remaster no longer has.
+// Reads the settings, writing the defaults if the file is missing.
 void load_config(const std::string& path);
-// The text of a settings file holding `c`, with the comments describing each
-// setting.
-std::string settings_text(const Config& c);
 // Updates the live config and rewrites the settings file with the popup's
 // values, preserving any other settings currently on disk.
 bool save_remaster_settings(const RemasterSettings& settings);

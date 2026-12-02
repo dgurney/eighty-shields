@@ -206,7 +206,6 @@ static void hosting_alone() {
 	CHECK(info && info->name == "Player" && info->local && info->host);
 	CHECK(!n.player_info(local + 1));
 	CHECK(n.host(d, me) == Result::in_session);
-	CHECK(!n.host_addresses().empty() && n.host_addresses()[0].port == n.port());
 
 	const auto got = n.description();
 	CHECK(got && got->name == "Player's_Game" && got->max_players == 8 && got->players == 1);
@@ -248,13 +247,6 @@ static void hosting_alone() {
 	CHECK(r.events.size() == 2 && r.events.back().data == bytes("again"));
 	r.reply.clear();
 	n.dispatch();
-	r.clear();
-
-	d.name = "Other";
-	CHECK(n.set_description(d) == Result::ok);
-	CHECK(n.description()->name == "Other" && n.description()->instance == got->instance);
-	n.dispatch();
-	CHECK(r.events.size() == 1 && r.events[0].kind == Event::Kind::description_changed);
 	r.clear();
 
 	// Leaving destroys the local player before leave() returns, with its
@@ -565,7 +557,8 @@ static void outbound_limits() {
 }
 
 // A protocol mismatch is reported to both players before the host's game
-// handles a join. Protocol 3 and protocol 4 use different player records.
+// handles a join, from the identity alone: another protocol's records after it
+// may differ.
 static void other_protocol() {
 	auto old = hn::identity();
 	--old.protocol;

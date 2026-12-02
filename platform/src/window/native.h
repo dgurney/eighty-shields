@@ -9,8 +9,6 @@ namespace platform::window_bridge {
 
 struct NativeEvent;
 struct NativeConfig;
-struct NativeSize;
-struct Rect;
 class StillCall;
 
 NativeConfig native_config();

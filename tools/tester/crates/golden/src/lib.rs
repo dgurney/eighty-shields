@@ -96,7 +96,7 @@ fn absolute(p: &str) -> PathBuf {
 }
 
 fn make_dirs(logs: &LogDirs) {
-    for d in [&logs.coverage, &logs.value_dump, &logs.value_coverage].into_iter().flatten() {
+    for d in [&logs.coverage, &logs.value_dump].into_iter().flatten() {
         std::fs::create_dir_all(d).unwrap_or_else(|e| die(&format!("{}: {e}", d.display())));
     }
 }

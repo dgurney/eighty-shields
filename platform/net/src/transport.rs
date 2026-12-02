@@ -4,7 +4,7 @@ mod tests;
 
 use crate::bridge::ffi::Options;
 use crate::discovery::{Discovery, GameSocket, PORTS};
-use crate::wire::{Incoming, MAX_MEMBERS, MAX_PACKET, Packet, legacy_join};
+use crate::wire::{Incoming, MAX_MEMBERS, MAX_PACKET, Packet};
 use crate::{Address, Arrival, Description, Member, PlayerInfo, Reason, Status};
 use mio::{Events, Poll, Registry, Token, Waker};
 use rusty_enet::{EventNoRef, Host, HostSettings, PeerID};
@@ -318,7 +318,7 @@ impl Worker {
 			let start = Instant::now();
 			let settings = HostSettings {
 				peer_limit: MAX_MEMBERS,
-				channel_limit: 2,
+				channel_limit: 1,
 				time: Box::new(move || start.elapsed()),
 				..HostSettings::default()
 			};
@@ -413,21 +413,17 @@ impl Worker {
 			.inbox
 			.retain(Arrival::independent_of_join);
 	}
-	fn send(&mut self, id: LinkId, mut bytes: Vec<u8>) {
+	fn send(&mut self, id: LinkId, bytes: Vec<u8>) {
 		let (Some(l), Some(h)) = (self.links.get_mut(&id), &mut self.host) else {
 			return;
 		};
 		match l.phase {
 			Phase::Connecting => l.queued.push(bytes),
 			Phase::Open => {
-				let peer = h.peer_mut(l.peer);
-				if l.side == Side::Joining
-					&& peer.channel_count() == 1
-					&& bytes.first() == Some(&crate::wire::kind::JOIN)
+				if let Err(e) = h
+					.peer_mut(l.peer)
+					.send(0, &rusty_enet::Packet::reliable(bytes))
 				{
-					bytes = legacy_join(&self.opt.build);
-				}
-				if let Err(e) = peer.send(0, &rusty_enet::Packet::reliable(bytes)) {
 					self.opt.log(&format!("ENet send failed: {e}"), true);
 				}
 			}
@@ -585,14 +581,10 @@ impl Worker {
 			self.send(id, Packet::PlayerInfo(None, info).encode());
 		}
 	}
-	pub fn description(&mut self, desc: Description) {
-		self.migrate = desc.migrate_host;
-		self.downstream(self.local, 0, Packet::Description(desc));
-	}
-	pub fn refuse(&mut self, id: LinkId, status: Status, reply: Vec<u8>, legacy: bool) {
+	pub fn refuse(&mut self, id: LinkId, status: Status, reply: Vec<u8>) {
 		self.send(
 			id,
-			Packet::Refuse(status, reply, self.opt.build.clone(), legacy).encode(),
+			Packet::Refuse(status, reply, self.opt.build.clone()).encode(),
 		);
 		self.drop_link(id, false);
 	}
@@ -684,7 +676,7 @@ impl Worker {
 		let packet = match Packet::decode(bytes, hosting, &self.opt) {
 			Some(Incoming::Packet(p)) => p,
 			Some(Incoming::OtherBuild(b, why)) if side == Side::Visitor => {
-				self.refuse(id, why, vec![], b.protocol == 2);
+				self.refuse(id, why, vec![]);
 				self.shared.hand(Arrival::RefusedPeer(why, b));
 				return;
 			}
@@ -693,7 +685,7 @@ impl Worker {
 		match packet {
 			Packet::Join(_, _, info, data) if side == Side::Visitor => {
 				if !hosting {
-					self.refuse(id, Status::no_session, vec![], false);
+					self.refuse(id, Status::no_session, vec![]);
 					return;
 				}
 				let addr = self.host.as_ref().and_then(|h| h.peer(l.peer).address());
@@ -723,15 +715,14 @@ impl Worker {
 					reply,
 				});
 			}
-			Packet::Refuse(why, reply, build, _) if joining => {
+			Packet::Refuse(why, reply, build) if joining => {
 				self.role = Role::Idle;
 				self.drop_link(id, true);
 				self.shared.hand(Arrival::Refused(why, build, reply));
 			}
 			Packet::Joined(m)
 				if from_host
-					&& m.id != 0
-					&& !self.known(m.id)
+					&& m.id != 0 && !self.known(m.id)
 					&& self.roster.len() < MAX_MEMBERS =>
 			{
 				self.roster.push(m.clone());
@@ -767,10 +758,6 @@ impl Worker {
 					m.info = info.clone();
 				}
 				self.shared.hand(Arrival::PlayerInfo(player, info));
-			}
-			Packet::Description(d) if from_host => {
-				self.migrate = d.migrate_host;
-				self.shared.hand(Arrival::Description(d));
 			}
 			Packet::End(reason) if from_host => {
 				self.reset_session();

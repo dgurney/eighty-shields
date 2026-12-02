@@ -19,7 +19,7 @@ Node& node() {
 		// A process that exits in a session leaves it as a player who quits
 		// does, without events: the others hear of a departure, not of a
 		// link lost at its timeout.
-		platform::host::at_process_exit([] { node().leave_quietly(); });
+		platform::host::at_process_exit([] { node().stop(); });
 		return made;
 	}();
 	return *n;
@@ -65,12 +65,9 @@ Result join(const Address& at, const PlayerInfo& local, std::span<const uint8_t>
 void stop_joining() { node().stop_joining(); }
 Result leave() { return node().leave(); }
 Result send(Player to, std::span<const uint8_t> data, bool loopback) { return node().send(to, data, loopback); }
-std::vector<Player> players() { return node().players(); }
 std::optional<PlayerInfo> player_info(Player player) { return node().player_info(player); }
 Result set_local_info(const PlayerInfo& info) { return node().set_local_info(info); }
 std::optional<Description> description() { return node().description(); }
-Result set_description(const Description& description) { return node().set_description(description); }
-std::vector<Address> host_addresses() { return node().host_addresses(); }
 void dispatch() { node().dispatch(); }
 uint64_t next_due_us() { return node().next_due_us(); }
 
@@ -79,7 +76,7 @@ uint64_t next_due_us() { return node().next_due_us(); }
 namespace platform::host::net {
 
 void take() { platform::net::node().take(); }
-void leave() { platform::net::node().leave_quietly(); }
+void leave() { platform::net::node().stop(); }
 bool flush(uint64_t timeout_ms, std::string& error) { return platform::net::node().flush(timeout_ms, error); }
 bool wait_players(uint32_t players, uint64_t timeout_ms, std::string& error) {
 	return platform::net::node().wait_players(players, timeout_ms, error);

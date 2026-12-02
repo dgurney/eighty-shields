@@ -370,7 +370,7 @@ while (!done) {
   original condition.
 - In real time it sleeps until the due timestamp. In deterministic mode it
   advances the virtual clock by the exact query steps the original spin would
-  have taken (`platform::clock::skip_queries_until_us`), keeping sessions
+  have taken (`skip_queries_until_us` in `platform/core/src/clock.rs`), keeping sessions
   identical. `CIV3R_WAITS=spin` disables waiting and returns immediately.
 - Loops that do work or count passes per round are not covered by this rule.
 
@@ -610,7 +610,7 @@ roster, send messages, leave, or stop the session synchronously.
   `golden seeds`, `golden gate`), save diffing (`savediff [--unset]`), save
   debug-bit toggling (`savedebug`), and socket control (`control`).
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
-  `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `render2d_rust`,
+  `platform_stream`, `ini`, `net`, `heap`, `render2d_rust`,
   `version`, `version_deterministic`, `build_version`), window tests
   (`window_close_*`, `window_resize_*`), JGL tests (`jgl_keyed`,
   `jgl_exit_status`), text buffer tests (`civ3_text`, `civ3_text_overflow`),

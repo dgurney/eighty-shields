@@ -103,10 +103,6 @@ impl Heap {
 		result
 	}
 
-	pub(crate) fn size(&self, address: usize) -> usize {
-		self.blocks[&address].bytes
-	}
-
 	pub(crate) fn available(&self, address: usize) -> usize {
 		self.blocks
 			.range(..=address)
@@ -141,14 +137,14 @@ mod tests {
 		let empty = heap.allocate(0);
 		assert!(!block.is_null() && !empty.is_null());
 		assert_eq!(heap.usage(), (2, 32));
-		assert_eq!(heap.size(empty.addr()), 0);
+		assert_eq!(heap.blocks[&empty.addr()].bytes, 0);
 		assert_eq!(heap.available(block.addr() + 1), 31);
 		assert_eq!(heap.available(block.addr() + 32), 0);
 		assert!(heap.reallocate(block.addr(), usize::MAX).is_null());
-		assert_eq!(heap.size(block.addr()), 32);
+		assert_eq!(heap.blocks[&block.addr()].bytes, 32);
 		let grown = heap.reallocate(block.addr(), 64);
 		assert!(!grown.is_null());
-		assert_eq!(heap.size(grown.addr()), 64);
+		assert_eq!(heap.blocks[&grown.addr()].bytes, 64);
 		assert_eq!(heap.available(grown.addr() + 63), 1);
 		assert!(
 			heap.extents()

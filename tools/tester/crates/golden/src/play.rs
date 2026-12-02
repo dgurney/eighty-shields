@@ -46,7 +46,6 @@ pub struct Options {
 pub struct LogDirs {
     pub coverage: Option<PathBuf>,
     pub value_dump: Option<PathBuf>,
-    pub value_coverage: Option<PathBuf>,
 }
 
 impl LogDirs {
@@ -56,7 +55,6 @@ impl LogDirs {
         LogDirs {
             coverage: child(&self.coverage),
             value_dump: child(&self.value_dump),
-            value_coverage: child(&self.value_coverage),
         }
     }
 
@@ -65,7 +63,6 @@ impl LogDirs {
         LogDirs {
             coverage: dir("COVERAGE_DIR"),
             value_dump: dir("VALUE_DUMP_DIR"),
-            value_coverage: dir("VALUE_COVERAGE_DIR"),
         }
     }
 }
@@ -265,14 +262,8 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
     if let Some(gcov_dir) = folder(&l.coverage)? {
         cmd.env("GCOV_PREFIX", gcov_dir).env("GCOV_PREFIX_STRIP", "0");
     }
-    for (var, value) in [
-        ("CIV3R_VALUE_DUMP", folder(&l.value_dump)?),
-        ("CIV3R_VALUE_COVERAGE", folder(&l.value_coverage)?),
-        ("CIV3R_STATE_DUMP", folder(&l.value_coverage)?),
-    ] {
-        if let Some(v) = value {
-            cmd.env(var, v);
-        }
+    if let Some(dump) = folder(&l.value_dump)? {
+        cmd.env("CIV3R_VALUE_DUMP", dump);
     }
     let limit = session_limit().map(|l| l * sessions as u32);
     let (status, late) = {
@@ -394,7 +385,7 @@ fn prefix_rejection(o: &Options) -> Option<String> {
     if o.watch { return Some("watch mode".into()); }
     if o.fresh { return Some("fresh processes requested".into()); }
     let l = &o.logs;
-    if [&l.coverage, &l.value_dump, &l.value_coverage].iter().any(|v| v.is_some()) {
+    if [&l.coverage, &l.value_dump].iter().any(|v| v.is_some()) {
         return Some("coverage or value logs require fresh processes".into());
     }
     // New instrumentation needs explicit resource/counter ownership first.
@@ -754,7 +745,6 @@ mod tests {
         assert_eq!(logs.child("on").value_dump, Some(PathBuf::from("dumps/on")));
         assert_eq!(logs.child("off").value_dump, Some(PathBuf::from("dumps/off")));
         assert_eq!(logs.child("off").coverage, Some(PathBuf::from("coverage/off")));
-        assert_eq!(logs.child("on").value_coverage, None);
     }
 
     fn session_of(name: &str, hashes: usize, script: &str) -> Session {

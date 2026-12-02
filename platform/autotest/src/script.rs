@@ -81,8 +81,8 @@ pub(crate) struct Step {
 	pub control: bool,
 }
 
-// The C++ streams split on the six ASCII whitespace characters. Paths and
-// command arguments still carry the original bytes on Unix.
+// Words split on the six ASCII whitespace characters. Paths and command
+// arguments keep their bytes as given, which on Unix need not be UTF-8.
 fn words(line: &[u8]) -> impl Iterator<Item = &[u8]> {
 	line.split(|&b| matches!(b, b' ' | b'\t'..=b'\r'))
 		.filter(|word| !word.is_empty())
@@ -524,7 +524,7 @@ mod tests {
 	}
 
 	#[test]
-	fn malformed_steps_report_the_original_errors() {
+	fn malformed_steps_report_their_usage() {
 		let cases: &[(&[u8], &[u8])] = &[
 			(b"0x10 state", b"expected \"[<ms>] <command> [args]\""),
 			(b"99", b"expected \"[<ms>] <command> [args]\""),

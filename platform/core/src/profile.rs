@@ -2,11 +2,10 @@ use std::cell::{Cell, RefCell};
 
 const NO_PARENT: u64 = u64::MAX;
 
-const PHASES: [&str; 8] = [
+const PHASES: [&str; 7] = [
 	"startup-to-script-init",
 	"script-wait",
 	"script-input",
-	"memory-hash",
 	"value-hash",
 	"screen-hash",
 	"host-presentation",

@@ -1,8 +1,6 @@
 #![allow(unsafe_code)]
 
-use crate::{
-	dialog, display, events, geometry, gesture, keys, queue, round_logic, rounds, sdl, window,
-};
+use crate::{dialog, display, events, geometry, keys, queue, rounds, window};
 
 #[cxx::bridge(namespace = "platform::window_bridge")]
 pub mod ffi {
@@ -51,12 +49,6 @@ pub mod ffi {
 	}
 
 	#[derive(Clone, Copy)]
-	struct MappedPoint {
-		point: Point,
-		inside: bool,
-	}
-
-	#[derive(Clone, Copy)]
 	struct WindowPoint {
 		x: f32,
 		y: f32,
@@ -89,50 +81,6 @@ pub mod ffi {
 		timer_id: u32,
 		scancode: u32,
 		modifiers: u32,
-	}
-
-	#[derive(Clone, Copy)]
-	struct GestureAction {
-		kind: u8,
-		right: bool,
-		x: f32,
-		y: f32,
-	}
-
-	struct GestureState {
-		slop: f32,
-		long_press_us: u64,
-		double_tap_us: u64,
-		double_tap_slop: f32,
-		state: u8,
-		id: u64,
-		start: u64,
-		pen: bool,
-		x0: f32,
-		y0: f32,
-		x: f32,
-		y: f32,
-		have_tap: bool,
-		tap_t: u64,
-		tap_x: f32,
-		tap_y: f32,
-	}
-
-	#[derive(Clone, Copy)]
-	struct TouchMouse {
-		window_id: u32,
-		device: u32,
-		action: GestureAction,
-	}
-
-	#[derive(Clone, Copy)]
-	struct NativeSeen {
-		same_loop: bool,
-		readings: u32,
-		first: u32,
-		last: u32,
-		untimed: bool,
-		game_code_ran: bool,
 	}
 
 	struct DialogFilter {
@@ -185,9 +133,7 @@ pub mod ffi {
 	extern "Rust" {
 		fn display_init();
 		fn save_window_size_on_exit();
-		fn display_ready() -> bool;
 		fn current_mode() -> NativeMode;
-		fn desktop_mode() -> NativeMode;
 		fn display_modes() -> Vec<NativeMode>;
 		fn set_mode(mode: NativeMode) -> bool;
 		fn restore_desktop_mode();
@@ -196,22 +142,12 @@ pub mod ffi {
 		fn shows_screen() -> bool;
 		fn damage(x: i32, y: i32, w: i32, h: i32);
 		fn present(force: bool);
-		unsafe fn display_event(event: usize) -> bool;
 		fn fit_wanted() -> bool;
-		fn refit() -> NativeSize;
 		fn refit_clamp_pointer() -> NativeSize;
-		fn request_fit(width: u32, height: u32);
 		fn fullscreen() -> bool;
 		fn set_fullscreen(on: bool);
 		fn apply_settings();
-		fn window_to_screen(x: f32, y: f32) -> MappedPoint;
 		fn screen_to_window(x: i32, y: i32) -> WindowPoint;
-		fn sdl_window() -> usize;
-		fn set_title(title: &[u8]);
-		fn show_display();
-		fn set_cursor_visible(visible: bool);
-		fn set_cursor_clip(clip: bool);
-		fn save_presented(path: &[u8], width: i32, height: i32) -> bool;
 
 		fn open_window(title: &[u8], handler: usize) -> NativeSize;
 		fn close_window();
@@ -227,9 +163,6 @@ pub mod ffi {
 		fn dispatch(event: NativeEvent);
 		fn post_key_down(key: u32) -> bool;
 		fn post_timer_tick(object: usize) -> bool;
-		fn post_display_change();
-		fn queue_focus(gained: bool);
-		fn queue_close();
 		fn set_close_handler(handler: usize);
 		fn start_queued_timer(interval: u32, tick: usize, user: usize) -> u32;
 		fn cancel_queued_timer(id: u32) -> bool;
@@ -239,28 +172,11 @@ pub mod ffi {
 		fn toggled_key(key: u32) -> bool;
 		fn key_to_char(key: u32) -> u32;
 		fn cursor() -> u32;
-		fn shown_cursor() -> u32;
 		fn set_cursor(cursor: u32) -> u32;
 		fn show_cursor(visible: bool) -> i32;
 		fn confine_cursor(confined: bool) -> bool;
-		unsafe fn translate_keyboard(keyboard_event: usize);
 		fn clipboard_set(text: &[u8]) -> bool;
 		fn clipboard_read() -> DialogAnswer;
-
-		fn gesture_apply(
-			state: &mut GestureState,
-			operation: u8,
-			id: u64,
-			x: f32,
-			y: f32,
-			now: u64,
-			pen: bool,
-		) -> Vec<GestureAction>;
-		fn touch_is_input(kind: u32) -> bool;
-		unsafe fn touch_handle(event: usize, now: u64) -> Vec<TouchMouse>;
-		fn touch_tick(now: u64) -> Vec<TouchMouse>;
-		fn touch_cancel() -> Vec<TouchMouse>;
-		fn touch_deadline() -> u64;
 
 		fn begin_round_loop() -> u64;
 		fn frame_wait(address: u32, invocation: u64, still: &StillCall);
@@ -268,17 +184,6 @@ pub mod ffi {
 		fn round_untimed_reading();
 		fn round_game_code_ran();
 		fn round_effect(what: usize);
-		fn round_effects() -> u64;
-		fn round_last_effect() -> usize;
-		fn round_take(token: u32, invocation: u64) -> NativeSeen;
-		fn round_sleeping(on: bool);
-		fn round_game_code_ran_since_take() -> bool;
-		// Run the native rounds test against the same decisions as frame_wait.
-		fn before(a: u32, b: u32) -> bool;
-		fn would_sleep(round: NativeSeen, has_until: bool, until: u32, now: u32, pending: bool) -> bool;
-		fn dropped(round: NativeSeen, until: u32) -> bool;
-		fn slot_end(deadline: u64, now: u64, slot: u64) -> u64;
-		fn slot_us(update_rate: u32) -> u64;
 
 		fn dialog_answer(chosen: bool, path: &[u8]);
 		fn dialog_choose(
@@ -374,50 +279,26 @@ impl From<ffi::NativeEvent> for queue::Event {
 	}
 }
 
-impl From<gesture::Action> for ffi::GestureAction {
-	fn from(a: gesture::Action) -> Self {
-		Self {
-			kind: a.kind as u8,
-			right: a.button == gesture::Button::Right,
-			x: a.point.x,
-			y: a.point.y,
-		}
-	}
-}
-
 use display::{
-	apply_settings, current_mode, damage, desktop_mode, display_modes, fit_wanted, fullscreen,
-	init as display_init, present, ready as display_ready, request_fit,
-	restore_desktop_mode, save_presented, save_window_size as save_window_size_on_exit, screen,
-	screen_pitch, screen_to_window, sdl_window, set_cursor_clip, set_cursor_visible,
-	set_fullscreen, set_mode, set_title, show as show_display, shows_screen, window_to_screen,
+	apply_settings, current_mode, damage, display_modes, fit_wanted, fullscreen,
+	init as display_init, present, restore_desktop_mode,
+	save_window_size as save_window_size_on_exit, screen, screen_pitch, screen_to_window,
+	set_fullscreen, set_mode, shows_screen,
 };
 use events::{
-	async_key, confine_cursor, cursor, previous_key, set_cursor, show_cursor, shown_cursor,
-	toggled_key,
+	async_key, confine_cursor, cursor, previous_key, set_cursor, show_cursor, toggled_key,
 };
 use keys::key_to_char;
-use round_logic::{before, slot_end, slot_us};
 use rounds::{
-	begin_loop as begin_round_loop, effect_address as round_effect, effects as round_effects,
-	frame_wait, game_code_ran as round_game_code_ran,
-	game_code_ran_since_take as round_game_code_ran_since_take,
-	last_effect_address as round_last_effect, reading as round_reading, sleeping as round_sleeping,
+	begin_loop as begin_round_loop, effect_address as round_effect, frame_wait,
+	game_code_ran as round_game_code_ran, reading as round_reading,
 	untimed_reading as round_untimed_reading,
 };
 use window::{
-	cancel_queued_timer, close as close_window, has_focus, post_display_change, post_key_down,
-	post_timer_tick, set_close_handler, show as show_window, wait,
+	cancel_queued_timer, close as close_window, has_focus, post_key_down, post_timer_tick,
+	set_close_handler, show as show_window, wait,
 };
 
-unsafe fn display_event(event: usize) -> bool {
-	// SAFETY: the C++ adapter supplied a live SDL_Event for this call.
-	display::handle_event(&unsafe { sdl::Event::copy_from(event) })
-}
-
-fn refit() -> ffi::NativeSize {
-	display::refit().unwrap_or_default().into()
-}
 fn refit_clamp_pointer() -> ffi::NativeSize {
 	let Some(size) = display::refit() else {
 		return ffi::NativeSize::default();
@@ -465,19 +346,8 @@ fn translate(event: ffi::NativeEvent) {
 fn dispatch(event: ffi::NativeEvent) {
 	window::dispatch(event.into());
 }
-fn queue_focus(gained: bool) {
-	events::focus(gained, false);
-}
-fn queue_close() {
-	window::request_close();
-}
 fn start_queued_timer(interval: u32, tick: usize, user: usize) -> u32 {
 	window::start_queued_timer(interval, queue::Callback { tick, user })
-}
-
-unsafe fn translate_keyboard(keyboard_event: usize) {
-	// SAFETY: the C++ adapter supplied an exclusive SDL_KeyboardEvent for this call.
-	unsafe { sdl::edit_keyboard(keyboard_event, events::translate_keyboard) };
 }
 
 fn clipboard_set(text: &[u8]) -> bool {
@@ -485,120 +355,6 @@ fn clipboard_set(text: &[u8]) -> bool {
 }
 fn clipboard_read() -> ffi::DialogAnswer {
 	events::clipboard_read().into()
-}
-
-fn gesture_apply(
-	state: &mut ffi::GestureState,
-	operation: u8,
-	id: u64,
-	x: f32,
-	y: f32,
-	now: u64,
-	pen: bool,
-) -> Vec<ffi::GestureAction> {
-	let mut gesture = gesture::Recognizer {
-		params: gesture::Params {
-			slop: state.slop,
-			long_press_us: state.long_press_us,
-			double_tap_us: state.double_tap_us,
-			double_tap_slop: state.double_tap_slop,
-		},
-		state: [
-			gesture::State::Idle,
-			gesture::State::Pending,
-			gesture::State::Drag,
-			gesture::State::Done,
-		][state.state as usize],
-		id: state.id,
-		start: state.start,
-		pen: state.pen,
-		origin: gesture::Point {
-			x: state.x0,
-			y: state.y0,
-		},
-		last: gesture::Point {
-			x: state.x,
-			y: state.y,
-		},
-		tap: state.have_tap.then_some((
-			state.tap_t,
-			gesture::Point {
-				x: state.tap_x,
-				y: state.tap_y,
-			},
-		)),
-	};
-	let point = gesture::Point { x, y };
-	let mut out = Vec::new();
-	match operation {
-		0 => gesture.down(id, point, now, pen, &mut out),
-		1 => gesture.motion(id, point, &mut out),
-		2 => gesture.up(id, point, now, &mut out),
-		3 => gesture.cancel(&mut out),
-		4 => gesture.tick(now, &mut out),
-		_ => unreachable!(),
-	}
-	state.state = gesture.state as u8;
-	state.id = gesture.id;
-	state.start = gesture.start;
-	state.pen = gesture.pen;
-	(state.x0, state.y0) = (gesture.origin.x, gesture.origin.y);
-	(state.x, state.y) = (gesture.last.x, gesture.last.y);
-	state.have_tap = gesture.tap.is_some();
-	if let Some((time, tap)) = gesture.tap {
-		(state.tap_t, state.tap_x, state.tap_y) = (time, tap.x, tap.y);
-	}
-	out.into_iter().map(Into::into).collect()
-}
-
-fn touch_is_input(kind: u32) -> bool {
-	sdl::is_touch(kind)
-}
-unsafe fn touch_handle(event: usize, now: u64) -> Vec<ffi::TouchMouse> {
-	// SAFETY: the C++ adapter supplied a live SDL_Event for this call.
-	events::touch_handle(&unsafe { sdl::Event::copy_from(event) }, now)
-}
-fn touch_tick(now: u64) -> Vec<ffi::TouchMouse> {
-	events::touch_tick(now)
-}
-fn touch_cancel() -> Vec<ffi::TouchMouse> {
-	events::touch_cancel()
-}
-fn touch_deadline() -> u64 {
-	events::touch_deadline().unwrap_or(u64::MAX)
-}
-
-fn round_take(token: u32, invocation: u64) -> ffi::NativeSeen {
-	let r = rounds::take(token, invocation);
-	ffi::NativeSeen {
-		same_loop: r.same_loop,
-		readings: r.readings,
-		first: r.first,
-		last: r.last,
-		untimed: r.untimed,
-		game_code_ran: r.game_code_ran,
-	}
-}
-
-impl From<ffi::NativeSeen> for round_logic::Seen {
-	fn from(round: ffi::NativeSeen) -> Self {
-		Self {
-			same_loop: round.same_loop,
-			readings: round.readings,
-			first: round.first,
-			last: round.last,
-			untimed: round.untimed,
-			game_code_ran: round.game_code_ran,
-		}
-	}
-}
-
-fn would_sleep(round: ffi::NativeSeen, has_until: bool, until: u32, now: u32, pending: bool) -> bool {
-	round_logic::would_sleep(round.into(), has_until.then_some(until), now, pending)
-}
-
-fn dropped(round: ffi::NativeSeen, until: u32) -> bool {
-	round_logic::dropped(round.into(), until)
 }
 
 impl From<Option<Vec<u8>>> for ffi::DialogAnswer {

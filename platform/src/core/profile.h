@@ -5,7 +5,7 @@
 #include <cstdint>
 
 namespace platform::host::profile {
-enum class Phase : uint8_t { Startup, Wait, Input, MemoryHash, ValueHash, ScreenHash, Present, Audio, Count };
+enum class Phase : uint8_t { Startup, Wait, Input, ValueHash, ScreenHash, Present, Audio };
 uint64_t stamp();
 void interval(Phase phase, uint64_t start);
 void write();

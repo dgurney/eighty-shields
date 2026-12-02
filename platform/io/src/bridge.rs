@@ -79,20 +79,11 @@ pub mod ffi {
 	}
 
 	extern "Rust" {
-		fn cp_to_unicode(byte: u8) -> u32;
-		fn cp_from_unicode(ch: u32) -> i16;
-		fn cp_to_utf8(bytes: &[u8]) -> String;
-		fn cp_from_utf8(bytes: &[u8]) -> Vec<u8>;
-		fn cp_upper(byte: u8) -> u8;
-		fn cp_lower(byte: u8) -> u8;
-		fn cp_lowercase(bytes: &[u8]) -> Vec<u8>;
 		fn cp_uppercase(bytes: &mut [u8]);
 		unsafe fn cp_copy_bounded(dst: *mut u8, src: *const u8, capacity: u32);
 
 		fn vfs_init(install: &[u8], cwd: &[u8]);
-		fn vfs_absolute(guest: &[u8]) -> Vec<u8>;
 		fn vfs_to_host(guest: &[u8]) -> Bytes;
-		fn vfs_to_install(guest: &[u8]) -> Bytes;
 		fn vfs_to_host_write(guest: &[u8], preserve: bool) -> Bytes;
 		fn vfs_written(guest: &[u8]);
 		fn vfs_remove(guest: &[u8]) -> bool;
@@ -104,7 +95,6 @@ pub mod ffi {
 		fn vfs_to_guest(host: &[u8]) -> Vec<u8>;
 		fn vfs_guest_path(host: &[u8]) -> Bytes;
 		fn vfs_cwd() -> Vec<u8>;
-		fn vfs_set_cwd(guest: &[u8]) -> bool;
 		fn vfs_invalidate(dir: &[u8]);
 		fn vfs_move_overlay(dir: &[u8]);
 		fn vfs_wildcard_match(pattern: &[u8], name: &[u8]) -> bool;
@@ -154,7 +144,6 @@ pub mod ffi {
 		fn ini_answer(section: &[u8], key: &[u8], value: &[u8]);
 
 		fn config_load(path: &[u8], settings: &mut Settings) -> bool;
-		fn config_text(settings: Settings) -> Vec<u8>;
 		fn config_save_remaster(fullscreen: bool, scale: f64, skip_intro: bool) -> bool;
 		fn config_save_window(width: i32, height: i32) -> bool;
 		fn config_move_path(from: &[u8], to: &[u8]);
@@ -162,29 +151,6 @@ pub mod ffi {
 	}
 }
 
-fn cp_to_unicode(byte: u8) -> u32 {
-	cp1252::to_unicode(byte) as u32
-}
-fn cp_from_unicode(ch: u32) -> i16 {
-	char::from_u32(ch)
-		.and_then(cp1252::from_unicode)
-		.map_or(-1, i16::from)
-}
-fn cp_to_utf8(bytes: &[u8]) -> String {
-	cp1252::to_utf8(bytes)
-}
-fn cp_from_utf8(bytes: &[u8]) -> Vec<u8> {
-	cp1252::from_utf8(bytes)
-}
-fn cp_upper(byte: u8) -> u8 {
-	cp1252::upper(byte)
-}
-fn cp_lower(byte: u8) -> u8 {
-	cp1252::lower(byte)
-}
-fn cp_lowercase(bytes: &[u8]) -> Vec<u8> {
-	cp1252::lowercase(bytes)
-}
 fn cp_uppercase(bytes: &mut [u8]) {
 	for byte in bytes {
 		*byte = cp1252::upper(*byte);
@@ -225,14 +191,8 @@ fn path_bytes(path: std::path::PathBuf) -> Vec<u8> {
 fn vfs_init(install: &[u8], cwd: &[u8]) {
 	VFS.lock().unwrap().init(host_path(install), cwd);
 }
-fn vfs_absolute(guest: &[u8]) -> Vec<u8> {
-	vfs::absolute(guest)
-}
 fn vfs_to_host(guest: &[u8]) -> Bytes {
 	vfs::to_host(guest).map(path_bytes).into()
-}
-fn vfs_to_install(guest: &[u8]) -> Bytes {
-	vfs::to_install(guest).map(path_bytes).into()
 }
 fn vfs_to_host_write(guest: &[u8], preserve: bool) -> Bytes {
 	vfs::to_host_write(guest, preserve).map(path_bytes).into()
@@ -274,9 +234,6 @@ fn vfs_guest_path(host: &[u8]) -> Bytes {
 }
 fn vfs_cwd() -> Vec<u8> {
 	VFS.lock().unwrap().cwd.clone()
-}
-fn vfs_set_cwd(guest: &[u8]) -> bool {
-	VFS.lock().unwrap().set_cwd(guest)
 }
 fn vfs_invalidate(dir: &[u8]) {
 	VFS.lock().unwrap().invalidate(&host_path(dir));
@@ -567,9 +524,6 @@ fn config_load(path: &[u8], settings: &mut Settings) -> bool {
 	let ok = config::load(host_path(path), &mut config);
 	*settings = config.into();
 	ok
-}
-fn config_text(settings: Settings) -> Vec<u8> {
-	config::settings_text(&settings.into())
 }
 fn config_save_remaster(fullscreen: bool, scale: f64, skip_intro: bool) -> bool {
 	config::save_remaster_settings(fullscreen, scale, skip_intro)

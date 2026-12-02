@@ -77,7 +77,7 @@ pub mod ffi {
 	// SAFETY: the C++ adapter borrows arguments for the call only. Callbacks run
 	// synchronously on the caller's thread, with no Rust state borrowed.
 	unsafe extern "C++" {
-		include!("native.h");
+		include!("net/native.h");
 		#[namespace = "platform::net"]
 		type Result;
 		#[namespace = "platform::net"]
@@ -86,7 +86,6 @@ pub mod ffi {
 		fn created(self: &Callbacks, player: u32);
 		fn destroyed(self: &Callbacks, player: u32, reason: Reason);
 		fn received(self: &Callbacks, player: u32, data: &[u8]);
-		fn changed(self: &Callbacks);
 		fn found(
 			self: &Callbacks,
 			description: Description,
@@ -126,8 +125,6 @@ pub mod ffi {
 		fn player_info(self: &Session, id: u32, out: &mut PlayerInfo) -> bool;
 		fn set_info(self: &Session, info: PlayerInfo) -> Result;
 		fn description(self: &Session, out: &mut Description) -> bool;
-		fn set_description(self: &Session, desc: Description) -> Result;
-		fn addresses(self: &Session) -> Vec<Address>;
 		fn dispatch(self: &Session, cb: &Callbacks);
 		fn next_due_us(self: &Session) -> u64;
 		fn take(self: &Session);

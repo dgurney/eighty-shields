@@ -289,13 +289,10 @@ can also be edited from **Remaster Settings** on the Preferences screen
 | `[Debug] UpdateRate` | 60 | full-window blits per second the game is charged for, 60 to 120 (see above) |
 | `[Window] Width`, `Height` | 0 | kept by the game: the windowed size when it last closed (see "Window") |
 
-The file is rewritten whole when the game keeps the window's size, when settings
-are saved from the Remaster Settings popup, and when it still has settings the
-remaster no longer has (`WindowWidth`, `WindowHeight`, `ForceKeepRes`, and
-`Filter` in `[Display]`, `VSync` and `FpsCap` in `[Presentation]`,
-`[Audio] MasterVolume`, and `[Debug] SkipIntro`), which are dropped or
-migrated; a `WindowWidth`/`WindowHeight` set there becomes the kept size.
-Comments added to the file are not kept.
+The file is rewritten whole when the game keeps the window's size and when
+settings are saved from the Remaster Settings popup. Comments added to the file
+are not kept. An unknown section or setting stops the game with the line it is
+on.
 
 ## Debugging aids
 

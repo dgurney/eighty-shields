@@ -16,9 +16,6 @@ impl Window {
 	pub(super) fn raw(self) -> *mut SDL_Window {
 		self.0 as *mut SDL_Window
 	}
-	pub fn address(self) -> usize {
-		self.0
-	}
 
 	pub fn create(
 		config: ffi::NativeConfig,

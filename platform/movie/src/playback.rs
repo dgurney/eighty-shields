@@ -209,27 +209,12 @@ impl Movie {
 		})
 	}
 
-	fn decode_to(&mut self, next: u32) -> bool {
-		if next == 0 || next > self.spec.frames {
-			return false;
-		}
-		if next < self.current {
-			// The Bink demuxer rewinds to the first video frame.
-			if self.input.rewind(&self.video).is_err() {
-				return false;
-			}
-			self.video.flush();
-			if let Some(audio) = &mut self.audio {
-				audio.decoder.flush();
-			}
-			self.current = 0;
-		}
-		while self.current < next {
+	fn decode_to(&mut self, next: u32) {
+		while self.current < next.min(self.spec.frames) {
 			if !self.read_frame() {
-				return false;
+				return;
 			}
 		}
-		true
 	}
 
 	fn read_frame(&mut self) -> bool {

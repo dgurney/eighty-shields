@@ -168,6 +168,5 @@ ValueHash value_hash() { return g_value_hash; }
 void set_rand_state(RandState fn) { g_rand_state = fn; }
 RandState rand_state() { return g_rand_state; }
 uint64_t screen_digest() { return autotest_bridge::screen_digest(); }
-std::string state_report() { return std::string(autotest_bridge::state_report()); }
 bool save_screenshot(const std::string& path) { return autotest_bridge::save_screenshot(bytes(path)); }
 } // namespace platform::host::autotest

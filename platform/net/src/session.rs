@@ -4,7 +4,7 @@
 use civ3_core::{clock::now_us, guid::instance_guid};
 
 use crate::bridge::ffi::{Callbacks, Options};
-use crate::discovery::{addresses, game_port, lan_path};
+use crate::discovery::{game_port, lan_path};
 use crate::transport::{Role, Transport};
 use crate::wire::{MAX_MEMBERS, MAX_MESSAGE, MAX_PACKET, Packet};
 use crate::{Address, Arrival, BuildIdentity, Description, Member, PlayerInfo, Reason, Status};
@@ -25,7 +25,6 @@ struct Search {
 enum Item {
 	Arrival(Arrival),
 	JoinResult(Status),
-	Changed,
 	Received(u32, Vec<u8>),
 }
 #[derive(Default)]
@@ -414,39 +413,12 @@ impl Session {
 			false
 		}
 	}
-	pub fn set_description(&self, mut desc: Description) -> Status {
-		let mut s = self.state.borrow_mut();
-		if !s.active() {
-			return Status::no_session;
-		}
-		if s.role != Role::Hosting {
-			return Status::not_host;
-		}
-		if !desc.fits() {
-			return Status::not_allowed;
-		}
-		desc.instance = s.desc.instance;
-		s.desc = desc.clone();
-		s.queue.push_back((0, Item::Changed));
-		if let Some(w) = &s.worker {
-			w.post(move |w| w.description(desc));
-		}
-		Status::ok
-	}
 	pub fn port(&self) -> u16 {
 		self.state
 			.borrow()
 			.worker
 			.as_ref()
 			.map_or(0, Transport::port)
-	}
-	pub fn addresses(&self) -> Vec<Address> {
-		let port = self.port();
-		if port == 0 || self.state.borrow().role != Role::Hosting {
-			vec![]
-		} else {
-			addresses(port)
-		}
 	}
 	pub fn next_due_us(&self) -> u64 {
 		let s = self.state.borrow();
@@ -532,7 +504,6 @@ impl Session {
 					answer = Some(result);
 					cb.joined(result, 0, &[]);
 				}
-				Item::Changed => cb.changed(),
 				Item::Received(from, data) => cb.received(from, &data),
 			}
 		}
@@ -664,11 +635,6 @@ impl Session {
 					m.info = info;
 				}
 			}
-			Arrival::Description(d) if s.role == Role::Member => {
-				s.desc = d;
-				drop(s);
-				cb.changed();
-			}
 			Arrival::Query(to, n, app, data)
 				if s.role == Role::Hosting && (app == [0; 16] || app == s.desc.application) =>
 			{
@@ -718,7 +684,7 @@ impl Session {
 		};
 		let refuse = |s: &State, why, reply| {
 			if let Some(w) = &s.worker {
-				w.post(move |w| w.refuse(link, why, reply, false));
+				w.post(move |w| w.refuse(link, why, reply));
 			}
 		};
 		if s.role != Role::Hosting {

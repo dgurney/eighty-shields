@@ -6,7 +6,7 @@ use egui::{
 	StrokeKind, TextEdit, TextStyle, Ui, Window, pos2, vec2,
 };
 
-use crate::bridge::{LOG, ffi};
+use crate::bridge::{Damage, LOG, Presenter, ffi};
 use crate::model::{LEVELS, SECOND, ScreenUpdates};
 use crate::sdl_input::Viewport;
 
@@ -22,7 +22,7 @@ pub(crate) struct Panels {
 	log: LogPanel,
 	log_follow: bool,
 	heap: Option<(Instant, ffi::HeapUsage)>,
-	damage: VecDeque<(Instant, ffi::Damage)>,
+	damage: VecDeque<(Instant, Damage)>,
 }
 
 impl Panels {
@@ -41,7 +41,7 @@ impl Panels {
 		&mut self,
 		ctx: &Context,
 		screen: Rect,
-		presenter: &ffi::Presenter,
+		presenter: &Presenter,
 		screen_updates: &ScreenUpdates,
 		runtime: &ffi::RuntimeFacts,
 		game: &ffi::Probe,
@@ -145,7 +145,7 @@ impl Panels {
 		self.heap(ui);
 	}
 
-	pub fn note_damage(&mut self, damage: Option<ffi::Damage>, now: Instant) {
+	pub fn note_damage(&mut self, damage: Option<Damage>, now: Instant) {
 		if !self.outline_damage {
 			self.damage.clear();
 		} else {
@@ -190,7 +190,7 @@ fn row(ui: &mut Ui, label: &str, value: impl Into<egui::WidgetText>) {
 	ui.end_row();
 }
 
-fn display(ui: &mut Ui, presenter: &ffi::Presenter, [width, height]: [i32; 2], damage: &mut bool) {
+fn display(ui: &mut Ui, presenter: &Presenter, [width, height]: [i32; 2], damage: &mut bool) {
 	let display = ffi::display_facts();
 	Grid::new("display").show(ui, |ui| {
 		if presenter.device.is_empty() {

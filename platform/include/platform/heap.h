@@ -10,7 +10,6 @@ namespace platform::heap {
 void* allocate(size_t bytes);
 void* reallocate(void* block, size_t bytes);
 void release(void* block);
-size_t size(const void* block);
 struct Usage { size_t blocks, bytes; };
 Usage usage();
 size_t available(const void* pointer);

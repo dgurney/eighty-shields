@@ -143,15 +143,10 @@ impl Reader<'_> {
 		})
 	}
 	fn build(&mut self) -> Option<BuildIdentity> {
-		let b = BuildIdentity {
+		Some(BuildIdentity {
 			protocol: self.word()?,
 			key: self.bytes(MAX_SHORT)?,
-		};
-		if b.protocol == 2 {
-			self.bytes(MAX_SHORT)?;
-			self.bytes(MAX_SHORT)?;
-		}
-		Some(b)
+		})
 	}
 }
 
@@ -164,7 +159,6 @@ pub mod kind {
 	pub const SEND: u8 = 6;
 	pub const DELIVER: u8 = 7;
 	pub const INFO: u8 = 8;
-	pub const DESCRIPTION: u8 = 9;
 	pub const END: u8 = 10;
 	pub const BYE: u8 = 11;
 	pub const REJOIN: u8 = 12;
@@ -175,13 +169,12 @@ pub mod kind {
 pub enum Packet {
 	Join(BuildIdentity, bool, PlayerInfo, Vec<u8>),
 	Welcome(u32, u32, Description, Vec<Member>, Vec<u8>),
-	Refuse(Status, Vec<u8>, BuildIdentity, bool),
+	Refuse(Status, Vec<u8>, BuildIdentity),
 	Joined(Member),
 	Left(u32, Reason),
 	Send(u32, Vec<u8>),
 	Deliver(u32, Vec<u8>),
 	PlayerInfo(Option<u32>, PlayerInfo),
-	Description(Description),
 	End(Reason),
 	Bye,
 	Rejoin(u32),
@@ -243,14 +236,13 @@ impl Packet {
 				.into_iter()
 				.find(|s| s.repr as u32 == raw)
 				.unwrap_or(Status::not_allowed);
-				Self::Refuse(why, r.bytes(MAX_MESSAGE)?, r.build()?, false)
+				Self::Refuse(why, r.bytes(MAX_MESSAGE)?, r.build()?)
 			}
 			kind::JOINED => Self::Joined(r.member()?),
 			kind::LEFT => Self::Left(r.word()?, r.reason()?),
 			kind::SEND => Self::Send(r.word()?, r.bytes(MAX_MESSAGE)?),
 			kind::DELIVER => Self::Deliver(r.word()?, r.bytes(MAX_MESSAGE)?),
 			kind::INFO => Self::PlayerInfo(if hosting { None } else { Some(r.word()?) }, r.info()?),
-			kind::DESCRIPTION => Self::Description(r.desc()?),
 			kind::END => Self::End(r.reason()?),
 			kind::BYE => Self::Bye,
 			kind::REJOIN => Self::Rejoin(r.word()?),
@@ -281,15 +273,11 @@ impl Packet {
 				}
 				w.bytes(reply);
 			}
-			Self::Refuse(why, reply, build, legacy) => {
+			Self::Refuse(why, reply, build) => {
 				w.byte(kind::REFUSE);
 				w.word(why.repr as u32);
 				w.bytes(reply);
 				w.build(build);
-				if *legacy {
-					w.word(0);
-					w.word(0);
-				}
 			}
 			Self::Joined(m) => {
 				w.byte(kind::JOINED);
@@ -317,10 +305,6 @@ impl Packet {
 				}
 				w.info(i);
 			}
-			Self::Description(d) => {
-				w.byte(kind::DESCRIPTION);
-				w.desc(d);
-			}
 			Self::End(why) => {
 				w.byte(kind::END);
 				w.byte(why.repr);
@@ -341,16 +325,6 @@ impl Packet {
 		}
 		w.0
 	}
-}
-
-// A one-channel host predates protocol 3 and expects two extra strings.
-pub fn legacy_join(b: &BuildIdentity) -> Vec<u8> {
-	let mut w = Writer(vec![kind::JOIN]);
-	w.build(b);
-	w.word(0);
-	w.word(0);
-	w.byte(0);
-	w.0
 }
 
 pub enum Datagram {
@@ -467,9 +441,9 @@ mod tests {
 	}
 
 	#[test]
-	fn older_join_records_and_unknown_refusal_reasons() {
+	fn other_builds_joins_and_unknown_refusal_reasons() {
 		let opt = test_options();
-		// Protocol 3's UTF-16 player name follows the build identity and allow flag.
+		// Another protocol's join is refused from its identity alone, whatever follows.
 		let old = b"\x01\x03\0\0\0\x04\0\0\0abcd\0\x01\0\0\0J\0\0\0\0\0\0\0\0\0";
 		assert!(matches!(Packet::decode(old, true, &opt),
 			Some(Incoming::OtherBuild(b, Status::other_build)) if b.protocol == 3));
@@ -478,7 +452,7 @@ mod tests {
 		refusal.bytes(b"no");
 		refusal.build(&opt.build);
 		assert!(matches!(Packet::decode(&refusal.0, false, &opt),
-			Some(Incoming::Packet(Packet::Refuse(Status::not_allowed, reply, _, _))) if reply == b"no"));
+			Some(Incoming::Packet(Packet::Refuse(Status::not_allowed, reply, _))) if reply == b"no"));
 	}
 
 	#[test]

@@ -4,7 +4,6 @@
 // drawing.
 #pragma once
 
-#include "platform/rounds.h"
 #include "platform/heap.h"
 
 #include <cstdint>
@@ -26,21 +25,6 @@ void game_code_ran();
 // event posted, and the like (`what` names it, for the repeat check's message).
 // Of any thread.
 void effect(const char* what);
-uint64_t effects();
-// The last effect's name, "" before any.
-const char* last_effect();
-
-// The round since the last take on the calling thread, which begins the next:
-// what the platform saw, `same_loop` where the last take was of `token` in
-// `invocation` too.
-platform::rounds::Seen take(uint32_t token, uint64_t invocation);
-
-// Whether a frame_wait sleeps now, so that game_code_ran wakes it.
-void sleeping(bool on);
-// Whether the platform ran game code since the calling thread's last take:
-// a timer's callback on its own thread between the take and sleeping(true),
-// which no wake reaches.
-bool game_code_ran_since_take();
 
 // The game registers its mutable globals at startup. The repeat check
 // covers those globals and all live game allocations.

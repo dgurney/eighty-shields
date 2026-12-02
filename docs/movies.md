@@ -56,8 +56,8 @@ audio track uses `binkaudio_dct` (planar float) or `binkaudio_rdft`
 `decode_to(n)` reads packets until video frame `n` is decoded, decoding and
 queuing any interleaved audio packets along the way. Bink stores about 0.78 s
 of audio with the first frame and roughly one frame's worth with each
-following frame, keeping the audio queue ahead of video. Seeking backwards
-rewinds to frame 0 and flushes decoders. Decode errors log warnings: a bad
+following frame, keeping the audio queue ahead of video. Frames are only
+read forward; nothing seeks. Decode errors log warnings: a bad
 video frame retains the previous picture (nothing is drawn before the first
 frame succeeds), and a bad audio packet is skipped.
 

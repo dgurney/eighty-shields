@@ -56,20 +56,6 @@ void io_effect(rust::Slice<const uint8_t> operation) {
 
 namespace cp1252 {
 
-char32_t to_unicode(uint8_t b) { return static_cast<char32_t>(io_bridge::cp_to_unicode(b)); }
-std::optional<uint8_t> from_unicode(char32_t u) {
-	const auto b = io_bridge::cp_from_unicode(static_cast<uint32_t>(u));
-	if (b < 0) return std::nullopt;
-	return static_cast<uint8_t>(b);
-}
-std::string to_utf8(std::string_view s) {
-	const auto converted = io_bridge::cp_to_utf8(bytes(s));
-	return {converted.data(), converted.size()};
-}
-std::string from_utf8(std::string_view s) { return text(io_bridge::cp_from_utf8(bytes(s))); }
-uint8_t to_upper(uint8_t b) { return io_bridge::cp_upper(b); }
-uint8_t to_lower(uint8_t b) { return io_bridge::cp_lower(b); }
-std::string to_lower(std::string_view s) { return text(io_bridge::cp_lowercase(bytes(s))); }
 void copy_bounded(char* dst, const char* src, uint32_t capacity) {
 	io_bridge::cp_copy_bounded(reinterpret_cast<uint8_t*>(dst), reinterpret_cast<const uint8_t*>(src), capacity);
 }
@@ -82,9 +68,7 @@ void uppercase(char* s) {
 namespace vfs {
 
 void init(const fs::path& install, std::string_view cwd) { io_bridge::vfs_init(bytes(install.u8string()), bytes(cwd)); }
-std::string absolute(std::string_view guest) { return text(io_bridge::vfs_absolute(bytes(guest))); }
 std::optional<fs::path> to_host(std::string_view guest) { return optional_path(io_bridge::vfs_to_host(bytes(guest))); }
-std::optional<fs::path> to_install(std::string_view guest) { return optional_path(io_bridge::vfs_to_install(bytes(guest))); }
 std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 	return optional_path(io_bridge::vfs_to_host_write(bytes(guest), preserve));
 }
@@ -105,8 +89,6 @@ std::string to_guest(const fs::path& host) { return text(io_bridge::vfs_to_guest
 std::optional<std::string> guest_path(const fs::path& host) {
 	return optional_text(io_bridge::vfs_guest_path(bytes(host.u8string())));
 }
-std::string cwd() { return text(io_bridge::vfs_cwd()); }
-bool set_cwd(std::string_view guest) { return io_bridge::vfs_set_cwd(bytes(guest)); }
 void invalidate(const fs::path& dir) { io_bridge::vfs_invalidate(bytes(dir.u8string())); }
 void move_overlay(const fs::path& dir) { io_bridge::vfs_move_overlay(bytes(dir.u8string())); }
 bool wildcard_match(std::string_view pattern, std::string_view name) {
@@ -136,7 +118,7 @@ Attributes attributes(std::string_view name) {
 	const auto a = io_bridge::file_attributes(bytes(name));
 	return {static_cast<Error>(a.error), a.directory, a.read_only};
 }
-std::string current_directory() { return vfs::cwd(); }
+std::string current_directory() { return text(io_bridge::vfs_cwd()); }
 bool set_current_directory(std::string_view name) { return io_bridge::file_set_current_directory(bytes(name)); }
 Error remove(std::string_view name) { return static_cast<Error>(io_bridge::file_remove(bytes(name))); }
 Error rename(std::string_view from, std::string_view to) {
@@ -234,7 +216,6 @@ io_bridge::Settings settings(const Config& c) {
 
 const Config& config() { return live_config; }
 bool game_chooses_display() { return io_bridge::config_game_chooses_display(); }
-std::string settings_text(const Config& c) { return text(io_bridge::config_text(settings(c))); }
 
 void load_config(const std::string& path) {
 	auto c = settings(live_config);

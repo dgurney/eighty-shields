@@ -64,15 +64,6 @@ fn interfaces() -> impl Iterator<Item = if_addrs::Ifv4Addr> {
 			_ => None,
 		})
 }
-pub fn addresses(port: u16) -> Vec<Address> {
-	let mut ips: Vec<_> = interfaces().map(|a| a.ip).collect();
-	if ips.is_empty() {
-		ips.push(Ipv4Addr::LOCALHOST);
-	}
-	ips.into_iter()
-		.map(|ip| SocketAddr::from((ip, port)).into())
-		.collect()
-}
 
 // Discovery shares the ENet port. Read one extra byte so truncated ENet
 // datagrams never appear complete to its parser.

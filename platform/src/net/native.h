@@ -15,7 +15,6 @@ public:
 	virtual void created(uint32_t player) const = 0;
 	virtual void destroyed(uint32_t player, Reason reason) const = 0;
 	virtual void received(uint32_t player, rust::Slice<const uint8_t> data) const = 0;
-	virtual void changed() const = 0;
 	virtual void found(Description, Address, uint32_t rtt, rust::Vec<uint8_t>) const = 0;
 	virtual void joined(Result, uint32_t player, rust::Slice<const uint8_t>) const = 0;
 	virtual void ended(Reason) const = 0;

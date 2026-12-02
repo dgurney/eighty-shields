@@ -12,7 +12,6 @@ bridge = ["dep:cxx", "dep:cxx-build"]
 civ3-core = { path = "../core" }
 cxx = { version = "=1.0.205", optional = true }
 getrandom = "0.4"
-hexponent = "0.3"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs", "use-libc"] }

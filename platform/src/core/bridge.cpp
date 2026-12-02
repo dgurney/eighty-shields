@@ -10,7 +10,6 @@
 #include "platform/lifetime.h"
 #include "platform/process.h"
 #include "platform/stream.h"
-#include "platform/thread.h"
 #include "platform/version.h"
 #include "platform/vfs.h"
 
@@ -92,7 +91,6 @@ void immediate_exit(uint32_t code) {
 } // namespace core_bridge
 
 void set_log_level(LogLevel level) { core_bridge::set_log_level(static_cast<uint8_t>(level)); }
-bool log_enabled(LogLevel level) { return core_bridge::log_enabled(static_cast<uint8_t>(level)); }
 LogLevel log_level() { return static_cast<LogLevel>(core_bridge::log_level()); }
 
 void set_log_sink(LogSink sink) {
@@ -100,7 +98,7 @@ void set_log_sink(LogSink sink) {
 }
 
 void log(LogLevel level, const char* format, ...) {
-	if (!log_enabled(level)) return;
+	if (level < log_level()) return;
 	char buffer[4096];
 	va_list args;
 	va_start(args, format);
@@ -124,14 +122,7 @@ namespace clock {
 bool deterministic() { return core_bridge::deterministic(); }
 bool watching() { return core_bridge::watching(); }
 uint64_t now_us() { return core_bridge::now_us(); }
-uint64_t now_ns() { return core_bridge::now_ns(); }
-void on_query() { core_bridge::on_query(); }
 void advance_us(uint64_t us) { core_bridge::advance_us(us); }
-void skip_queries_until_us(uint64_t due) { core_bridge::skip_queries_until_us(due); }
-int64_t unix_now_us() { return core_bridge::unix_now_us(); }
-int64_t utc_offset_seconds() { return core_bridge::utc_offset_seconds(); }
-Calendar calendar_fields(int64_t seconds, uint16_t ms) { return as_calendar(core_bridge::calendar_fields(seconds, ms)); }
-Calendar calendar(bool local) { return as_calendar(core_bridge::calendar(local)); }
 
 } // namespace clock
 
@@ -151,10 +142,8 @@ uint32_t milliseconds() {
 	return value;
 }
 
-uint32_t ticks() { return milliseconds(); }
-
 clock::Calendar local_time() {
-	const auto time = clock::calendar(true);
+	const auto time = as_calendar(core_bridge::calendar(true));
 	host::rounds::untimed_reading();
 	return time;
 }
@@ -170,9 +159,7 @@ void wait_until(Spin spin, uint32_t due) { core_bridge::wait_until(spin.address(
 
 namespace host {
 
-uint32_t current_thread_id() { return core_bridge::current_thread_id(); }
 uint32_t attach_thread_id() { return core_bridge::attach_thread_id(); }
-void detach_thread_id() { core_bridge::detach_thread_id(); }
 
 void at_process_exit(void (*cleanup)()) {
 	core_bridge::at_process_exit(std::make_unique<core_bridge::Job>(cleanup));
@@ -183,7 +170,6 @@ void process_exit(uint32_t code) {
 	std::abort();
 }
 
-uint64_t ticks_ms() { return core_bridge::ticks_ms(); }
 uint32_t tick_count() { return core_bridge::tick_count(); }
 
 uint32_t start_threaded_timer(uint32_t interval, bool periodic, timer::Callback callback) {
@@ -206,14 +192,6 @@ Span::~Span() { core_bridge::profile_end_span(static_cast<uint8_t>(phase_), star
 } // namespace profile
 
 } // namespace host
-
-namespace thread {
-
-void start(size_t stack_bytes, std::function<void()> job) {
-	core_bridge::start_thread(stack_bytes, std::make_unique<core_bridge::Job>(std::move(job)));
-}
-
-} // namespace thread
 
 namespace lifetime {
 
@@ -279,7 +257,6 @@ void* reallocate(void* block, size_t bytes) {
 }
 
 void release(void* block) { core_bridge::heap_release(reinterpret_cast<uintptr_t>(block)); }
-size_t size(const void* block) { return core_bridge::heap_size(reinterpret_cast<uintptr_t>(block)); }
 size_t available(const void* pointer) { return core_bridge::heap_available(reinterpret_cast<uintptr_t>(pointer)); }
 void visit_blocks(const Visitor& visit) { core_bridge::heap_visit(core_bridge::BlockVisitor{visit}); }
 

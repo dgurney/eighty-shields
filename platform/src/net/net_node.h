@@ -51,16 +51,12 @@ public:
 	std::optional<PlayerInfo> player_info(Player player);
 	Result set_local_info(const PlayerInfo& info);
 	std::optional<Description> description();
-	Result set_description(const Description& description);
-	std::vector<Address> host_addresses();
 	void dispatch();
 	uint64_t next_due_us();
 
 	void take();
 	bool flush(uint64_t timeout_ms, std::string& error);
 	bool wait_players(uint32_t players, uint64_t timeout_ms, std::string& error);
-	// Leaves without delivering game events (used on process exit).
-	void leave_quietly();
 
 	// Test helpers: listening port (0 if none), player warnings shown, and abrupt disconnect.
 	uint16_t port();

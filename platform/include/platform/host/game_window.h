@@ -1,10 +1,7 @@
 // The game window's hooks for the rest of the platform: its place and
-// painting for presentation, the autotest's scripted focus changes and
-// closes, the display's size change notice, the cursor it reports, and the
-// game's handler of a close.
+// painting for presentation, and the game's handler of a close.
 #pragma once
 
-#include "platform/input.h"
 #include "platform/rect.h"
 
 #include <optional>
@@ -19,15 +16,6 @@ struct Placement {
 };
 std::optional<Placement> placement();
 
-// The cursor shown, none where it is hidden.
-input::SystemCursor shown_cursor();
-// The same activation as a host focus change, for replays.
-void queue_focus(bool gained);
-// The same close request as the window's close button or Alt+F4, for replays.
-void queue_close();
-// A display change posted, unless one is already queued: it wakes a game
-// waiting for input to take a new resolution.
-void post_display_change();
 // What a close does: true where the game handled or ignored it, false to
 // exit the process at once.
 using CloseHandler = bool (*)();

@@ -72,7 +72,6 @@ pub(crate) mod ffi {
 		fn polled(sites: [u32; 4]);
 		fn charged(us: u64);
 		fn screen_digest() -> u64;
-		fn state_report() -> String;
 		fn save_screenshot(path: &[u8]) -> bool;
 		fn close_control();
 		#[cfg(target_os = "linux")]
@@ -82,7 +81,7 @@ pub(crate) mod ffi {
 
 use crate::engine::{
 	charged, close_control, discard_steps, init, load_script, next_due_us, polled, save_screenshot,
-	screen_digest, state_report, tick, wait_begin, wait_end,
+	screen_digest, tick, wait_begin, wait_end,
 };
 #[cfg(target_os = "linux")]
 use crate::prefix::root_slot_free;

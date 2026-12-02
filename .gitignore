@@ -10,6 +10,5 @@
 /gen/
 tools/tester/target/
 /platform/target/
-/platform/net/target/
 # An agent's own settings for this checkout (the shared ones are .claude/settings.json)
 .claude/settings.local.json

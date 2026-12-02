@@ -1,6 +1,6 @@
 // Checks of the remaster's settings file (platform/io/src/config.rs): the
-// defaults written on the first run, settings the remaster no longer has
-// dropped from an older file, and the window's size kept in it. Run with
+// defaults written on the first run, values read back, and the window's size
+// and the in-game popup's settings kept in it. Run with
 // `ctest --test-dir build`.
 
 #include "check.h"
@@ -12,8 +12,8 @@
 #endif
 
 #include <filesystem>
-#include <iterator>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 
@@ -38,12 +38,15 @@ int main() {
 #endif
 	const fs::path path = root / "civ3remaster.ini";
 
-	// A file as an earlier build wrote it, with some values changed.
-	std::ofstream(path, std::ios::binary) << "[Display]\nFullscreen=0\nWindowWidth=1600\nWindowHeight=900\n"
-	                                         "Scale=1.5\nFilter=nearest\nForceKeepRes=0\n"
-	                                         "[Presentation]\nVSync=0\nFpsCap=30\nPresentMode=immediate\n"
-	                                         "[Audio]\n; 0 to 1.\nMasterVolume=0.5\n"
-	                                         "[Debug]\nSkipIntro=1\nUpdateRate=90\n";
+	// The first run writes the defaults.
+	platform::host::load_config(path.string());
+	CHECK(fs::exists(path));
+	CHECK(contents(path).find("\nSkipIntro=0\n") != std::string::npos);
+
+	// A file with some values changed.
+	std::ofstream(path, std::ios::binary) << "[General]\nSkipIntro=1\n[Display]\nFullscreen=0\nScale=1.5\n"
+	                                         "[Presentation]\nPresentMode=immediate\n"
+	                                         "[Debug]\nUpdateRate=90\n[Window]\nWidth=1600\nHeight=900\n";
 	platform::host::load_config(path.string());
 	const Config& c = config();
 	CHECK(c.window_width == 1600 && c.window_height == 900);
@@ -51,18 +54,8 @@ int main() {
 	CHECK(c.present_mode == platform::host::PresentMode::immediate);
 	CHECK(c.skip_intro);
 	CHECK(c.update_rate == 90);
-	// Rewritten without them, keeping every value and moving SkipIntro to [General].
-	const std::string text = contents(path);
-	CHECK(text == platform::host::settings_text(c));
-	for (const char* gone : {"WindowWidth", "ForceKeepRes", "Filter", "VSync", "FpsCap", "[Audio]", "MasterVolume"})
-		CHECK(text.find(gone) == std::string::npos);
-	CHECK(text.find("[General]\n") != std::string::npos);
-	CHECK(text.find("\nSkipIntro=1\n") != std::string::npos);
-	CHECK(text.find("\nSkipIntro=1\n") < text.find("\n[Display]\n"));
-	CHECK(text.find("\n[Window]\n") != std::string::npos);
-	CHECK(text.find("\nWidth=1600\nHeight=900\n") != std::string::npos);
-	CHECK(text.find("\nScale=1.5\n") != std::string::npos);
 	CHECK(std::distance(fs::directory_iterator(root), fs::directory_iterator()) == 1);
+	const std::string text = contents(path);
 
 	// The size kept takes the file as it is now, not as it was loaded.
 	{
