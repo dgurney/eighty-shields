@@ -1,5 +1,5 @@
 [workspace]
-members = ["audio", "core", "io", "movie", "net", "render2d"]
+members = ["audio", "core", "io", "movie", "net", "overlay", "render2d"]
 resolver = "3"
 
 [package]
@@ -13,12 +13,16 @@ publish = false
 path = "src/rust.rs"
 crate-type = ["staticlib"]
 
+[features]
+debug-overlay = ["dep:civ3-overlay"]
+
 [dependencies]
 civ3-audio = { path = "audio" }
 civ3-core = { path = "core", features = ["bridge"] }
 civ3-io = { path = "io", features = ["bridge"] }
 civ3-movie = { path = "movie" }
 civ3-net = { path = "net" }
+civ3-overlay = { path = "overlay", features = ["bridge"], optional = true }
 civ3-render2d = { path = "render2d" }
 
 [profile.release]

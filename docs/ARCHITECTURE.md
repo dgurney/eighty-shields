@@ -50,7 +50,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 |---|---|
 | `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
 | `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, surface, and palette library (`include/jgl/`, `crt.cpp`, `start.cpp`, `test/`). |
-| `platform/` | Host services on SDL3, SDL_GPU, Symphonia, FFmpeg, ENet, and Dear ImGui. The Rust crates in `platform/` implement core runtime services, I/O, audio, networking, and software rendering behind the C++ platform APIs. |
+| `platform/` | Host services on SDL3, SDL_GPU, Symphonia, FFmpeg, ENet, and egui. The Rust crates in `platform/` implement core runtime services, I/O, audio, networking, software rendering, and the debug overlay behind the C++ platform APIs. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
@@ -546,11 +546,14 @@ roster, send messages, leave, or stop the session synchronously.
 ## Testing aids
 
 - `CIV3R_LOG=debug|trace` increases log verbosity.
-- **Debug overlay** (`platform/include/platform/host/overlay.h`, Dear ImGui;
+- **Debug overlay** (`platform/include/platform/host/overlay.h`, egui;
   enabled by default, off in `CIV3_RELEASE` unless `-DCIV3_DEBUG_OVERLAY=ON`):
   toggle with the key left of `1` (`` ` `` or `§`) to inspect presentation
   metrics, heaps, RNG draws, state hashes, game debug mode, value-hash tree,
-  and logs.
+  and logs. The presenters draw it over window frames. `shot`, F12, and
+  `pshot` capture the game without it. The overlay keeps its layout in memory.
+  `ctest -R '^overlay_rust$'` checks its input routing, RNG counters, inspector,
+  and log buffer.
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
   `@<file>` (`platform/src/core/autotest.cpp`), using 1024×768 game coordinates:
   `move`, `click`, `mouse down|up`, `wheel`, `touch`, `key`, `keydown`/`keyup`,

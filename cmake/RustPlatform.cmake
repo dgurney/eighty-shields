@@ -101,9 +101,16 @@ file(GLOB_RECURSE rust_sources CONFIGURE_DEPENDS
 	"${rust_crate}/audio/src/*.rs" "${rust_crate}/core/src/*.rs"
 	"${rust_crate}/io/src/*.rs" "${rust_crate}/movie/src/*.rs" "${rust_crate}/net/src/*.rs"
 	"${rust_crate}/render2d/src/*.rs")
+if(CIV3_DEBUG_OVERLAY)
+	list(APPEND rust_features --features debug-overlay)
+	list(APPEND rust_headers "${rust_target_dir}/cxxbridge/civ3-overlay/src/bridge.rs.h")
+	file(GLOB_RECURSE overlay_sources CONFIGURE_DEPENDS "${rust_crate}/overlay/src/*.rs")
+	list(APPEND rust_sources ${overlay_sources} platform/overlay/Cargo.toml
+		platform/overlay/build.rs platform/src/video/overlay_native.h)
+endif()
 add_custom_command(OUTPUT "${rust_lib}" ${rust_headers}
 	COMMAND "${CMAKE_COMMAND}" -E env ${rust_env} "${CIV3_CARGO}" ${rust_toolchain} build
-		--manifest-path "${rust_crate}/Cargo.toml" --locked --target "${rust_target}" ${rust_build_std} ${rust_release}
+		--manifest-path "${rust_crate}/Cargo.toml" --locked --target "${rust_target}" ${rust_build_std} ${rust_release} ${rust_features}
 	DEPENDS ${rust_sources} platform/src/rust.rs platform/Cargo.toml platform/Cargo.lock
 		platform/audio/Cargo.toml platform/audio/build.rs platform/src/audio/native.h platform/include/platform/audio.h
 		platform/core/Cargo.toml platform/core/build.rs platform/src/core/native.h

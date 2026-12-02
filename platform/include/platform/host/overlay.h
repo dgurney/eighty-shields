@@ -1,4 +1,4 @@
-// The debug overlay (Dear ImGui): windows over the presented game, toggled
+// The debug overlay (egui): windows over the presented game, toggled
 // with the key left of 1 (` on US keyboards, § on Nordic ones), for looking
 // at the platform, the runtime and the game's state while it runs.
 //

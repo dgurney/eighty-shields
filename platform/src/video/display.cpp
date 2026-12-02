@@ -22,6 +22,7 @@
 #include "platform/host/display.h"
 #include "core/profile.h"
 
+#include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/overlay.h"
 #include "platform/host/rounds.h"
@@ -899,6 +900,9 @@ bool handle_event(const SDL_Event& ev) {
 	case SDL_EVENT_KEY_DOWN:
 		// Alt+Enter toggles fullscreen; the game does not see the Enter.
 		if (ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT) && !(ev.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
+			// A watched session's host shortcuts belong to the overlay while open.
+			if (overlay::visible() && platform::clock::deterministic() && ev.key.which != autotest::kScriptDevice)
+				return false;
 			if (!ev.key.repeat) set_fullscreen(!fullscreen());
 			g_alt_enter = true;
 			return true;

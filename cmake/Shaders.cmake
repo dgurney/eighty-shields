@@ -1,11 +1,6 @@
-# Presentation shaders (shaders/, used by platform/src/video/display.cpp).
-#
-# The GLSL sources are compiled to SPIR-V (for SDL_GPU's Vulkan backend) at
-# build time with glslang, and embedded together with the hand-written MSL
-# version (Metal) as byte arrays in a generated header, present_shaders.h.
-# glslang is an installed glslang/glslangValidator if there is one, otherwise
-# a pinned release built from source as a host tool.
-#
+# SDL_GPU presentation shaders and the optional debug overlay. glslang builds
+# SPIR-V for Vulkan, and the Metal backend uses the matching MSL source.
+
 # This file is also the embedding script itself, run in script mode:
 #   cmake -DOUT=<header> -DINPUTS=<name>=<file>;... -P cmake/Shaders.cmake
 
@@ -71,19 +66,25 @@ endif()
 
 set(SHADER_INPUTS "")
 set(SHADER_FILES "")
-foreach(stage vert frag)
-	set(src "${SHADER_DIR}/present.${stage}")
-	set(spv "${SHADER_OUT}/present.${stage}.spv")
-	add_custom_command(OUTPUT "${spv}"
-		COMMAND "${GLSLANG_EXECUTABLE}" --quiet -V --target-env vulkan1.0 -o "${spv}" "${src}"
-		DEPENDS "${src}" ${GLSLANG_DEPENDS}
-		COMMENT "Compiling shader present.${stage}"
-		VERBATIM)
-	list(APPEND SHADER_INPUTS "present_${stage}_spv=${spv}")
-	list(APPEND SHADER_FILES "${spv}")
+set(shader_programs present)
+if(CIV3_DEBUG_OVERLAY)
+	list(APPEND shader_programs overlay)
+endif()
+foreach(program IN LISTS shader_programs)
+	foreach(stage vert frag)
+		set(src "${SHADER_DIR}/${program}.${stage}")
+		set(spv "${SHADER_OUT}/${program}.${stage}.spv")
+		add_custom_command(OUTPUT "${spv}"
+			COMMAND "${GLSLANG_EXECUTABLE}" --quiet -V --target-env vulkan1.0 -o "${spv}" "${src}"
+			DEPENDS "${src}" ${GLSLANG_DEPENDS}
+			COMMENT "Compiling shader ${program}.${stage}"
+			VERBATIM)
+		list(APPEND SHADER_INPUTS "${program}_${stage}_spv=${spv}")
+		list(APPEND SHADER_FILES "${spv}")
+	endforeach()
+	list(APPEND SHADER_INPUTS "${program}_msl=${SHADER_DIR}/${program}.metal")
+	list(APPEND SHADER_FILES "${SHADER_DIR}/${program}.metal")
 endforeach()
-list(APPEND SHADER_INPUTS "present_msl=${SHADER_DIR}/present.metal")
-list(APPEND SHADER_FILES "${SHADER_DIR}/present.metal")
 
 list(JOIN SHADER_INPUTS "$<SEMICOLON>" shader_inputs_arg)
 add_custom_command(OUTPUT "${SHADER_OUT}/present_shaders.h"
@@ -93,6 +94,6 @@ add_custom_command(OUTPUT "${SHADER_OUT}/present_shaders.h"
 	COMMENT "Embedding presentation shaders"
 	VERBATIM)
 
-# Listing the header as a source of hle orders it before display.cpp.
+# Listing the generated header orders it before the presenter sources.
 target_sources(platform PRIVATE "${SHADER_OUT}/present_shaders.h")
 target_include_directories(platform PRIVATE "${SHADER_OUT}")
