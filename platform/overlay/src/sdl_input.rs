@@ -347,14 +347,10 @@ impl SdlInput {
 			Kind::Wheel if taken => {
 				let wheel = unsafe { &event.wheel };
 				self.motion(pos.unwrap());
-				let sign = if wheel.direction == SDL_MOUSEWHEEL_FLIPPED {
-					-1.0
-				} else {
-					1.0
-				};
+				// SDL already applies the desktop's scrolling direction.
 				self.events.push(Event::MouseWheel {
 					unit: MouseWheelUnit::Line,
-					delta: vec2(-wheel.x, wheel.y) * sign,
+					delta: vec2(-wheel.x, wheel.y),
 					modifiers: modifiers(unsafe { SDL_GetModState() }),
 				});
 			}

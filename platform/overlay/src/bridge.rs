@@ -167,6 +167,7 @@ fn init(window: *mut SDL_Window, backend: Backend, presenter: ffi::Presenter) {
 	let now = Instant::now();
 	let ctx = Context::default();
 	ctx.options_mut(|options| options.zoom_with_keyboard = false);
+	ctx.style_mut(|style| style.interaction.selectable_labels = false);
 	let overlay = Overlay {
 		presenter,
 		ctx,
