@@ -303,7 +303,12 @@ impl SdlInput {
 		taken: bool,
 	) {
 		match kind {
-			Kind::Key { pressed, .. } => self.key(unsafe { &event.key }, pressed),
+			// A release can end a key the overlay previously handled. Only
+			// captured presses may drive egui navigation.
+			Kind::Key { pressed, .. } if taken || !pressed => {
+				self.key(unsafe { &event.key }, pressed);
+			}
+			Kind::Key { .. } => {}
 			Kind::Text if ty == SDL_EVENT_TEXT_EDITING => {
 				let edit = unsafe { &event.edit };
 				let text = sdl_text(edit.text);
@@ -349,7 +354,7 @@ impl SdlInput {
 				};
 				self.events.push(Event::MouseWheel {
 					unit: MouseWheelUnit::Line,
-					delta: vec2(wheel.x, wheel.y) * sign,
+					delta: vec2(-wheel.x, wheel.y) * sign,
 					modifiers: modifiers(unsafe { SDL_GetModState() }),
 				});
 			}
