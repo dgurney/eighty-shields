@@ -22,8 +22,16 @@ static bool new_bytes_are_zero(uint8_t* bytes, size_t count) {
 	return std::all_of(bytes, bytes + count, [](uint8_t v) { return !v; });
 }
 
-int main() {
+int main(int argc, char**) {
 	using namespace platform::heap;
+	if (argc == 2) {
+		void* block = allocate(31);
+		if (!block) return EXIT_FAILURE;
+		release(block);
+		release(block);
+		return EXIT_SUCCESS;
+	}
+	release(nullptr);
 	auto* block = static_cast<uint8_t*>(allocate(31));
 	if (!block) return EXIT_FAILURE;
 	CHECK(size(block) == 31);
