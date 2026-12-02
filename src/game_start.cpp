@@ -54,7 +54,7 @@ void initialize_game_process() {
 		static const auto ranges = [] {
 			std::map<const void*, size_t> objects;
 			for (auto* g = civ3::detail::globals; g; g = g->next)
-				if (!g->part) objects[g->storage] = g->size;
+				if (!g->part_address) objects[g->storage] = g->size;
 			return objects;
 		}();
 		for (const auto& [pointer, bytes] : ranges) visit(pointer, bytes);

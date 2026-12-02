@@ -27,7 +27,7 @@ public:
 	SourceImage() {
 		for (auto* r = detail::literals; r; r = r->next) add(r->bytes, r->size, r->addr);
 		for (auto* r = detail::globals; r; r = r->next)
-			add(r->storage, r->size, r->identity);
+			add(r->part_address ? r->part_address() : r->storage, r->size, r->identity);
 		uintptr_t end = 0;
 		for (auto& [begin, range] : ranges_) {
 			end = std::max(end, reinterpret_cast<uintptr_t>(begin) + range.bytes);

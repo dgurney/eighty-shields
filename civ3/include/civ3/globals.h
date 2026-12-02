@@ -80,5 +80,5 @@ template <class T> T& global_at(void* place) { return *static_cast<T*>(place); }
 // that address.
 #define CIV3_GLOBAL_PART(accessor, name, T, place) \
 	CIV3_GLOBAL_ACCESS(accessor, (place), T) \
-	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(part_, accessor){::civ3::globals::name, (place), \
-		sizeof(std::type_identity_t<T>), nullptr, true}
+	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(part_, accessor){::civ3::globals::name, \
+		[]() -> void* { return &accessor(); }, sizeof(std::type_identity_t<T>)}
