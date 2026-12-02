@@ -182,8 +182,7 @@ pub struct Instance {
 	antialias: bool,
 	bold: bool,
 	transform: Transform,
-	smooth: Option<HintingInstance>,
-	mono: Option<HintingInstance>,
+	hinter: Option<HintingInstance>,
 	glyphs: [Option<Box<Glyph>>; 512],
 }
 
@@ -251,24 +250,18 @@ impl Instance {
 			})
 			.unwrap_or(true);
 		let ppem = Size::new(font.ppem as f32);
-		let make_hinter = |target| {
-			HintingInstance::new(
-				&data.outline_glyphs(),
-				ppem,
-				LocationRef::default(),
-				HintingOptions {
-					engine: Engine::Interpreter,
-					target,
-				},
-			)
-			.ok()
-		};
-		let smooth = if antialias {
-			make_hinter(Target::default())
-		} else {
-			None
-		};
-		let mono = make_hinter(Target::Mono);
+		// The v35 interpreter grid-fitted both axes for gray and mono masks.
+		// Skrifa's Mono target keeps that fitting for outlines and advances.
+		let hinter = HintingInstance::new(
+			&data.outline_glyphs(),
+			ppem,
+			LocationRef::default(),
+			HintingOptions {
+				engine: Engine::Interpreter,
+				target: Target::Mono,
+			},
+		)
+		.ok();
 		// GDI synthesizes a ~12-degree oblique. Flip the font's y-up
 		// outlines to the surface's y-down coordinates about the baseline.
 		let shear = if font.italic {
@@ -284,8 +277,7 @@ impl Instance {
 			antialias,
 			bold: font.bold,
 			transform: Transform::new(1., 0., shear, -1., 0., 0.),
-			smooth,
-			mono,
+			hinter,
 			glyphs: std::array::from_fn(|_| None),
 		}
 	}
@@ -310,8 +302,8 @@ impl Instance {
 		};
 		let mut pen = Path::default();
 		let unhinted = DrawSettings::unhinted(self.ppem, LocationRef::default());
-		let hinter = if mono { &self.mono } else { &self.smooth };
-		let settings = hinter
+		let settings = self
+			.hinter
 			.as_ref()
 			.map_or(unhinted, |h| DrawSettings::hinted(h, false));
 		let Ok(metrics) = outline.draw(settings, &mut pen) else {
@@ -332,6 +324,8 @@ impl Instance {
 			.transform(Some(self.transform))
 			.render();
 		if mono {
+			// Threshold the area mask to keep indexed colors intact. Some thin
+			// strokes differ from the prior rasterizer's dropout rules.
 			for alpha in &mut coverage {
 				*alpha = if *alpha >= 128 { 255 } else { 0 };
 			}
@@ -361,11 +355,8 @@ impl Instance {
 		}
 	}
 
-	// The previous v35 interpreter grid-fitted advances even when
-	// smoothing was enabled. Skrifa's mono hinter keeps that fitting;
-	// choose the gray mask independently so layout is the same at either depth.
 	pub fn measure(&mut self, text: &[u8]) -> i32 {
-		text.iter().map(|&ch| self.glyph(ch, true).advance).sum()
+		text.iter().map(|&ch| self.glyph(ch, false).advance).sum()
 	}
 
 	pub fn draw(&mut self, surface: &mut Surface, x: i32, baseline: i32, text: &[u8]) {
@@ -373,7 +364,6 @@ impl Instance {
 		let mono = surface.layout.palette.is_some();
 		let mut pen = x;
 		for &ch in text {
-			let advance = self.glyph(ch, true).advance;
 			let glyph = self.glyph(ch, mono);
 			let left = pen + glyph.left;
 			let top = baseline + glyph.top;
@@ -387,7 +377,7 @@ impl Instance {
 				&glyph.coverage,
 				color,
 			);
-			pen += advance;
+			pen += glyph.advance;
 		}
 		if let Some((offset, thickness)) = self.underline {
 			let top = baseline + offset;
@@ -429,6 +419,66 @@ impl OutlinePen for Path {
 mod tests {
 	use super::*;
 	use crate::bridge::ffi::Color;
+
+	fn fingerprint(bytes: impl IntoIterator<Item = u8>) -> u64 {
+		bytes.into_iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+			(hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+		})
+	}
+
+	#[test]
+	fn lucida_sans_matches_baseline_when_installed() {
+		let Some(conquests) = std::env::var_os("CIV3_DIR")
+			.map(|root| PathBuf::from(root).join("Conquests"))
+			.filter(|path| path.is_dir())
+		else {
+			return;
+		};
+		let bytes = std::fs::read(conquests.join("LSANS.TTF")).unwrap();
+		let mut fonts = Fonts::new();
+		fonts.register(Arc::new(Face::new(bytes).unwrap()));
+		let mut layout = Vec::new();
+		for size in 6..=42 {
+			for style in 0..4 {
+				let handle =
+					fonts.create(b"Lucida Sans", size, style & 1 != 0, style & 2 != 0, false);
+				let font = fonts.instance(handle).unwrap();
+				let m = font.metrics;
+				layout.extend([
+					m.ascent,
+					m.descent,
+					m.height,
+					m.internal_leading,
+					m.external_leading,
+				]);
+				layout.extend((0..=u8::MAX).map(|byte| font.measure(&[byte])));
+				fonts.handles.entries.remove(&handle);
+			}
+		}
+		// Metrics and CP1252 advances from the FreeType v35 renderer with
+		// GOG Conquests/LSANS.TTF, in size and style order, as i32 LE words.
+		assert_eq!(
+			fingerprint(layout.into_iter().flat_map(i32::to_le_bytes)),
+			0xd320_3cae_e7c7_d6a5,
+		);
+
+		// Pin the fitted Rust masks at the two gray ranges of the shipped
+		// gasp table, plus the 8-bit surface's thresholded mask.
+		for (size, byte, mono, expected) in [
+			(7, b'M', false, (0, -6, 7, 6, 0xc1c9_07d7_6b8c_ac07)),
+			(7, b'M', true, (0, -6, 7, 6, 0x1520_d56f_b2e8_c1cc)),
+			(24, b'g', false, (1, -13, 12, 18, 0x83a4_e7fe_faa7_6e37)),
+		] {
+			let handle = fonts.create(b"Lucida Sans", size, false, false, false);
+			let glyph = fonts.instance(handle).unwrap().glyph(byte, mono);
+			let hash = fingerprint(glyph.coverage.iter().copied());
+			assert_eq!(
+				(glyph.left, glyph.top, glyph.width, glyph.height, hash),
+				expected,
+				"mask for byte {byte}, size {size}, mono {mono}",
+			);
+		}
+	}
 
 	#[test]
 	fn windows_metrics_and_lazy_fallback() {

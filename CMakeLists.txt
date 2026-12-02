@@ -611,6 +611,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 			${rust_build_std} ${rust_test_panic} -p civ3-${component}
 			--manifest-path "${rust_crate}/Cargo.toml" --target-dir "${rust_target_dir}/tests")
 	endforeach()
+	set_tests_properties(render2d_rust PROPERTIES ENVIRONMENT "CIV3_DIR=${CIV3_DIR}")
 endif()
 set_tests_properties(net PROPERTIES ENVIRONMENT "CIV3R_DETERMINISTIC=1")
 add_executable(rounds_test platform/test/rounds_test.cpp)
