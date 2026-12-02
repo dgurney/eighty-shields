@@ -5,6 +5,7 @@
 #include "platform/clock.h"
 #include "platform/file.h"
 #include "platform/host/config.h"
+#include "platform/stream.h"
 #include "platform/vfs.h"
 
 #include <algorithm>
@@ -42,6 +43,7 @@ struct Plan { size_t cut = 0; std::vector<Branch> branches; };
 
 [[noreturn]] void decline(const std::string& why) {
 	std::fprintf(stderr, "prefix snapshot unavailable: %s\n", why.c_str());
+	platform::stream::flush_all();
 	std::fflush(nullptr);
 	platform::process::release_instance_lock_for_exit();
 	std::_Exit(77);
@@ -212,6 +214,7 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 	static Plan p = plan();
 	if (!p.cut || completed != p.cut) return false;
 	supported();
+	platform::stream::flush_all();
 	std::fflush(nullptr);
 	const fs::path from = platform::vfs::overlay_dir();
 	const pid_t root = getpid();

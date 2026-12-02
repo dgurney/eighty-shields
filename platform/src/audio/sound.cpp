@@ -8,7 +8,6 @@
 #include "platform/host/rounds.h"
 #include "platform/host/sound.h"
 #include "platform/log.h"
-#include "platform/vfs.h"
 
 #include <algorithm>
 #include <array>
@@ -21,10 +20,6 @@ namespace {
 constexpr uint32_t rate = 44100;
 constexpr uint32_t block = 662;
 SDL_AudioStream* playback;
-
-std::string_view as_string(rust::Slice<const uint8_t> bytes) {
-	return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
-}
 
 rust::Slice<const uint8_t> as_bytes(std::string_view value) {
 	return {reinterpret_cast<const uint8_t*>(value.data()), value.size()};
@@ -158,20 +153,6 @@ namespace bridge {
 TrackName ControlsOwner::track(uint32_t index) const {
 	const char* path = controls && controls->track ? controls->track(index) : nullptr;
 	return {path != nullptr, copy_bytes(std::string_view(path ? path : ""))};
-}
-
-rust::Vec<uint8_t> host_path(rust::Slice<const uint8_t> path) {
-	const auto host = vfs::to_host(as_string(path));
-	if (!host) return {};
-#ifdef _WIN32
-	return copy_bytes(std::u8string_view(host->u8string()));
-#else
-	return copy_bytes(std::string_view(host->native()));
-#endif
-}
-
-rust::Vec<uint8_t> guest_absolute(rust::Slice<const uint8_t> path) {
-	return copy_bytes(std::string_view(vfs::absolute(as_string(path))));
 }
 
 void sound_effect() { rounds::effect("sound"); }

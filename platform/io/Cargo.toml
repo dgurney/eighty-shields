@@ -1,0 +1,27 @@
+[package]
+name = "civ3-io"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+bridge = ["dep:cxx", "dep:cxx-build"]
+
+[dependencies]
+civ3-core = { path = "../core" }
+cxx = { version = "=1.0.205", optional = true }
+getrandom = "0.4"
+hexponent = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "use-libc"] }
+
+[target.'cfg(windows)'.dependencies]
+dunce = "1"
+
+[build-dependencies]
+cxx-build = { version = "=1.0.205", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

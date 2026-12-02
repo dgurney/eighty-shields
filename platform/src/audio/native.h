@@ -29,8 +29,6 @@ struct PlaybackResult {
 };
 
 std::unique_ptr<PlaybackResult> open_sdl_playback(std::unique_ptr<PlaybackRequest> request);
-rust::Vec<uint8_t> host_path(rust::Slice<const uint8_t> path);
-rust::Vec<uint8_t> guest_absolute(rust::Slice<const uint8_t> path);
 void sound_effect();
 void queue_virtual(rust::Slice<const float> samples);
 

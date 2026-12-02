@@ -609,7 +609,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 		list(APPEND rust_test_env "CARGO_TARGET_${rust_env_upper}_RUSTFLAGS=${rust_instrument} -Cforce-frame-pointers=yes")
 		set(rust_test_panic -Zpanic-abort-tests)
 	endif()
-	foreach(component net audio core)
+	foreach(component net audio core io)
 		add_test(NAME ${component}_rust COMMAND "${CMAKE_COMMAND}" -E env ${rust_test_env}
 			"${CIV3_CARGO}" ${rust_toolchain} test --locked --release --lib --target "${rust_target}"
 			${rust_build_std} ${rust_test_panic} -p civ3-${component}

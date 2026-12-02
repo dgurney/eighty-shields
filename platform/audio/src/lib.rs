@@ -19,7 +19,7 @@ const TICK_MS: f64 = 30.0;
 type GuestPath = [u8];
 
 #[cfg(not(test))]
-use bridge::{absolute_path, resolve_path};
+use civ3_io::vfs::{absolute as absolute_path, to_host as resolve_path};
 
 #[cfg(test)]
 fn resolve_path(_: &GuestPath) -> Option<std::path::PathBuf> {

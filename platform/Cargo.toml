@@ -1,5 +1,5 @@
 [workspace]
-members = ["audio", "core", "net"]
+members = ["audio", "core", "io", "net"]
 resolver = "3"
 
 [package]
@@ -16,6 +16,7 @@ crate-type = ["staticlib"]
 [dependencies]
 civ3-audio = { path = "audio" }
 civ3-core = { path = "core", features = ["bridge"] }
+civ3-io = { path = "io", features = ["bridge"] }
 civ3-net = { path = "net" }
 
 [profile.release]

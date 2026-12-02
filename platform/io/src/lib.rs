@@ -1,0 +1,18 @@
+#![deny(unsafe_code)]
+#![cfg_attr(not(feature = "bridge"), allow(dead_code))]
+
+#[cfg(feature = "bridge")]
+#[allow(unsafe_code)]
+mod bridge;
+mod config;
+mod cp1252;
+mod file;
+mod ini;
+mod path;
+mod stream;
+pub mod vfs;
+
+fn effect(_operation: &'static std::ffi::CStr) {
+	#[cfg(all(feature = "bridge", not(test)))]
+	bridge::ffi::io_effect(_operation.to_bytes_with_nul());
+}
