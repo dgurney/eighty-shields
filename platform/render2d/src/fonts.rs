@@ -462,12 +462,13 @@ mod tests {
 
 		// Grayscale uses the Rust coverage baseline at both smoothing ranges.
 		// The one-bit masks come from FreeType v35's monochrome raster on the
-		// same font, including the thin diagonal of k and the arch of n.
+		// same font, including k's thin diagonal, n's arch and O's curves.
 		for (size, byte, mono, expected) in [
 			(7, b'M', false, (0, -6, 7, 6, 0xc1c9_07d7_6b8c_ac07)),
 			(7, b'M', true, (0, -6, 7, 6, 0xe313_059e_1616_b6a7)),
 			(10, b'n', false, (1, -6, 4, 6, 0xc55a_e06c_a423_3cf2)),
 			(16, b'k', false, (2, -13, 8, 13, 0x20e7_a878_db82_6026)),
+			(18, b'O', false, (1, -13, 12, 13, 0xeb4c_4f7e_9e0b_e1b3)),
 			(24, b'g', false, (1, -13, 12, 18, 0x83a4_e7fe_faa7_6e37)),
 		] {
 			let handle = fonts.create(b"Lucida Sans", size, false, false, false);
