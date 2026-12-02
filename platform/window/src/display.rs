@@ -398,7 +398,7 @@ pub fn present(force: bool) {
 		if !state.presenting {
 			return;
 		}
-		if force || ffi::overlay_wants_frame() {
+		if force || crate::overlay::wants_frame() {
 			state.redraw = true;
 		}
 		if !state.ready
@@ -441,7 +441,7 @@ pub fn present(force: bool) {
 	}
 	STATS.with_borrow_mut(|stats| stats.note(start, result));
 	if result != PresentResult::Failed {
-		ffi::overlay_note_present(
+		crate::overlay::note_present(
 			result == PresentResult::Presented,
 			start.elapsed().as_secs_f64(),
 		);
@@ -465,6 +465,13 @@ pub fn handle_event(event: &Event) -> bool {
 				&& (key.r#mod & SDL_KMOD_ALT).0 != 0
 				&& (key.r#mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)).0 == 0
 			{
+				// An open overlay owns host shortcuts during deterministic playback.
+				if key.which.0 != crate::events::SCRIPT_DEVICE
+					&& clock::deterministic()
+					&& crate::overlay::visible()
+				{
+					return false;
+				}
 				if !key.repeat {
 					set_fullscreen(!fullscreen());
 				}

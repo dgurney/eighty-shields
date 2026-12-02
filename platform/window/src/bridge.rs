@@ -179,23 +179,6 @@ pub mod ffi {
 		fn profile_begin(children: &mut u64) -> u64;
 		fn profile_end(start: u64, children: u64);
 		fn still_at(still: &StillCall, first: u32, until: &mut u32) -> bool;
-		fn overlay_handle_event(event: usize) -> bool;
-		fn overlay_init_gpu(
-			window: usize,
-			device: usize,
-			format: i32,
-			api: &str,
-			gpu: &str,
-			mode: &str,
-		);
-		fn overlay_init_renderer(window: usize, renderer: usize, api: &str, mode: &str);
-		fn overlay_shutdown();
-		fn overlay_wants_frame() -> bool;
-		fn overlay_build(damaged: bool, area: &Rect) -> bool;
-		fn overlay_prepare_gpu(cmd: usize);
-		fn overlay_render_gpu(cmd: usize, pass: usize);
-		fn overlay_render_renderer(renderer: usize);
-		fn overlay_note_present(presented: bool, seconds: f64);
 		fn haptic_long_press();
 	}
 

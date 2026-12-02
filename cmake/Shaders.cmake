@@ -1,5 +1,5 @@
-# Compile the Vulkan presentation shaders for civ3-window. Rust embeds the
-# resulting SPIR-V files and the Metal source in the platform library.
+# Compile the Vulkan shaders for presentation and the optional overlay.
+# Rust embeds the SPIR-V and Metal shaders in the platform library.
 
 set(SHADER_DIR "${CMAKE_SOURCE_DIR}/shaders")
 set(SHADER_OUT "${CMAKE_BINARY_DIR}/gen/shaders")
@@ -38,15 +38,20 @@ if(NOT GLSLANG_EXECUTABLE)
 	set(GLSLANG_DEPENDS glslang_host "${GLSLANG_EXECUTABLE}")
 endif()
 
-set(present_spirv "")
-foreach(stage vert frag)
-	set(src "${SHADER_DIR}/present.${stage}")
-	set(spv "${SHADER_OUT}/present.${stage}.spv")
-	add_custom_command(OUTPUT "${spv}"
-		COMMAND "${GLSLANG_EXECUTABLE}" --quiet -V --target-env vulkan1.0 -o "${spv}" "${src}"
-		DEPENDS "${src}" ${GLSLANG_DEPENDS}
-		COMMENT "Compiling shader present.${stage}"
-		VERBATIM)
-	list(APPEND present_spirv "${spv}")
-	set(present_${stage} "${spv}")
+set(shader_programs present)
+if(CIV3_DEBUG_OVERLAY)
+	list(APPEND shader_programs overlay)
+endif()
+foreach(program IN LISTS shader_programs)
+	foreach(stage vert frag)
+		set(src "${SHADER_DIR}/${program}.${stage}")
+		set(spv "${SHADER_OUT}/${program}.${stage}.spv")
+		add_custom_command(OUTPUT "${spv}"
+			COMMAND "${GLSLANG_EXECUTABLE}" --quiet -V --target-env vulkan1.0 -o "${spv}" "${src}"
+			DEPENDS "${src}" ${GLSLANG_DEPENDS}
+			COMMENT "Compiling shader ${program}.${stage}"
+			VERBATIM)
+		list(APPEND ${program}_spirv "${spv}")
+		set(${program}_${stage} "${spv}")
+	endforeach()
 endforeach()

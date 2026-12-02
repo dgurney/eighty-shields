@@ -32,6 +32,7 @@ pub struct Gpu {
 	screen: *mut SDL_GPUTexture,
 	upload_buffer: *mut SDL_GPUTransferBuffer,
 	format: SDL_GPUTextureFormat,
+	#[cfg(feature = "debug-overlay")]
 	overlay_ready: bool,
 	failures: u32,
 }
@@ -67,6 +68,7 @@ impl Gpu {
 			screen: ptr::null_mut(),
 			upload_buffer: ptr::null_mut(),
 			format: SDL_GPU_TEXTUREFORMAT_INVALID,
+			#[cfg(feature = "debug-overlay")]
 			overlay_ready: false,
 			failures: 0,
 		};
@@ -191,15 +193,22 @@ impl Gpu {
 			Level::Info,
 			format_args!("presentation: {api} on {name}, {mode}"),
 		);
-		ffi::overlay_init_gpu(
-			window.address(),
-			device as usize,
-			self.format.0,
-			&api,
-			&driver,
-			&mode,
-		);
-		self.overlay_ready = true;
+		#[cfg(feature = "debug-overlay")]
+		{
+			unsafe {
+				civ3_overlay::init_gpu(
+					window.raw(),
+					device,
+					self.format,
+					civ3_overlay::Presenter {
+						api,
+						device: driver,
+						mode,
+					},
+				);
+			}
+			self.overlay_ready = true;
+		}
 		true
 	}
 
@@ -330,12 +339,10 @@ impl Gpu {
 		}
 		let acquired = Instant::now();
 		self.upload(cmd, frame);
-		let overlay = ffi::overlay_build(
-			frame.damage.is_some(),
-			&frame.damage.unwrap_or_default().into(),
-		);
+		let overlay = crate::overlay::build(frame.damage);
+		#[cfg(feature = "debug-overlay")]
 		if overlay {
-			ffi::overlay_prepare_gpu(cmd as usize);
+			unsafe { civ3_overlay::prepare_gpu(cmd) };
 		}
 		let uploaded = Instant::now();
 		self.draw(cmd, target, width as i32, height as i32, frame, overlay);
@@ -473,7 +480,8 @@ impl Gpu {
 				SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 			}
 			if overlay {
-				ffi::overlay_render_gpu(cmd as usize, pass as usize);
+				#[cfg(feature = "debug-overlay")]
+				civ3_overlay::render_gpu(pass);
 			}
 			SDL_EndGPURenderPass(pass);
 		}
@@ -567,8 +575,9 @@ impl Gpu {
 impl Drop for Gpu {
 	fn drop(&mut self) {
 		let device = self.device.as_ptr();
+		#[cfg(feature = "debug-overlay")]
 		if self.overlay_ready {
-			ffi::overlay_shutdown();
+			crate::overlay::shutdown();
 		}
 		self.release_framebuffer();
 		unsafe {

@@ -16,6 +16,8 @@ mod display;
 #[cfg(feature = "bridge")]
 mod events;
 #[cfg(feature = "bridge")]
+mod overlay;
+#[cfg(feature = "bridge")]
 mod presenter;
 #[cfg(feature = "bridge")]
 mod rounds;

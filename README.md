@@ -55,9 +55,9 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 is built from source if not installed. The build fetches FFmpeg (Bink decoders)
-and Dear ImGui. Cargo builds the Rust audio engine with Symphonia and the ENet
-transport. A release build enables `-O3` and LTO with the debug overlay off by default
+SDL3 is built from source if not installed. The build fetches FFmpeg (Bink decoders).
+Cargo builds the Rust audio engine with Symphonia, the ENet transport, and the
+debug overlay with egui. A release build enables `-O3` and LTO with the overlay off by default
 (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh --release` builds and runs it
 in `build-release/`):
 

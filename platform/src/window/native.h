@@ -44,16 +44,6 @@ uint64_t profile_begin(uint64_t& children);
 void profile_end(uint64_t start, uint64_t children);
 
 bool still_at(const StillCall& still, uint32_t first, uint32_t& until);
-bool overlay_handle_event(std::size_t event);
-void overlay_init_gpu(std::size_t window, std::size_t device, int32_t format, rust::Str api, rust::Str gpu, rust::Str mode);
-void overlay_init_renderer(std::size_t window, std::size_t renderer, rust::Str api, rust::Str mode);
-void overlay_shutdown();
-bool overlay_wants_frame();
-bool overlay_build(bool damaged, const Rect& area);
-void overlay_prepare_gpu(std::size_t cmd);
-void overlay_render_gpu(std::size_t cmd, std::size_t pass);
-void overlay_render_renderer(std::size_t renderer);
-void overlay_note_present(bool presented, double seconds);
 void haptic_long_press();
 
 } // namespace platform::window_bridge

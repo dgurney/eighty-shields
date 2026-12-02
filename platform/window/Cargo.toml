@@ -7,10 +7,12 @@ publish = false
 
 [features]
 bridge = ["dep:civ3-core", "dep:cxx", "dep:parking_lot", "dep:png"]
+debug-overlay = ["bridge", "dep:civ3-overlay"]
 
 [dependencies]
 civ3-core = { path = "../core", optional = true }
 civ3-io = { path = "../io" }
+civ3-overlay = { path = "../overlay", features = ["bridge"], optional = true }
 cxx = { version = "=1.0.205", optional = true }
 parking_lot = { version = "0.12", optional = true }
 png = { version = "0.18", optional = true }

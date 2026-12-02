@@ -10,7 +10,6 @@
 #include "platform/host/config.h"
 #include "platform/host/display.h"
 #include "platform/host/game_window.h"
-#include "platform/host/overlay.h"
 #include "platform/host/process.h"
 #include "platform/host/rounds.h"
 #include "platform/host/sound.h"
@@ -155,30 +154,6 @@ bool still_at(const StillCall& still, uint32_t first, uint32_t& until) {
 	until = *deadline;
 	return true;
 }
-
-bool overlay_handle_event(std::size_t event) {
-	return host::overlay::handle_event(*reinterpret_cast<const SDL_Event*>(event));
-}
-void overlay_init_gpu(std::size_t window, std::size_t device, int32_t format, rust::Str api, rust::Str gpu, rust::Str mode) {
-	host::overlay::init_gpu(reinterpret_cast<SDL_Window*>(window), reinterpret_cast<SDL_GPUDevice*>(device), format,
-	                        {std::string(api), std::string(gpu), std::string(mode)});
-}
-void overlay_init_renderer(std::size_t window, std::size_t renderer, rust::Str api, rust::Str mode) {
-	host::overlay::init_renderer(reinterpret_cast<SDL_Window*>(window), reinterpret_cast<SDL_Renderer*>(renderer),
-	                             {std::string(api), {}, std::string(mode)});
-}
-void overlay_shutdown() { host::overlay::shutdown(); }
-bool overlay_wants_frame() { return host::overlay::wants_frame(); }
-bool overlay_build(bool damaged, const Rect& area) {
-	const int xywh[] = {area.left, area.top, area.right - area.left, area.bottom - area.top};
-	return host::overlay::build(damaged ? xywh : nullptr);
-}
-void overlay_prepare_gpu(std::size_t cmd) { host::overlay::prepare_gpu(reinterpret_cast<SDL_GPUCommandBuffer*>(cmd)); }
-void overlay_render_gpu(std::size_t cmd, std::size_t pass) {
-	host::overlay::render_gpu(reinterpret_cast<SDL_GPUCommandBuffer*>(cmd), reinterpret_cast<SDL_GPURenderPass*>(pass));
-}
-void overlay_render_renderer(std::size_t renderer) { host::overlay::render_renderer(reinterpret_cast<SDL_Renderer*>(renderer)); }
-void overlay_note_present(bool presented, double seconds) { host::overlay::note_present(presented, seconds); }
 
 void haptic_long_press() {
 #ifdef SDL_PLATFORM_IOS

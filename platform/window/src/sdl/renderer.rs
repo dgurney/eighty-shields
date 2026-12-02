@@ -6,7 +6,6 @@ use sdl3_sys::{
 	surface::SDL_SCALEMODE_PIXELART,
 };
 
-use crate::bridge::ffi;
 use crate::geometry::{Layout, Size};
 use crate::presenter::Frame;
 
@@ -36,7 +35,18 @@ impl Renderer {
 		);
 		let mode = "paced to the refresh rate, no waiting for vblank";
 		log(Level::Info, format_args!("presentation: {api}, {mode}"));
-		ffi::overlay_init_renderer(window.address(), renderer.as_ptr() as usize, &api, mode);
+		#[cfg(feature = "debug-overlay")]
+		unsafe {
+			civ3_overlay::init_renderer(
+				window.raw(),
+				renderer.as_ptr(),
+				civ3_overlay::Presenter {
+					api,
+					device: String::new(),
+					mode: mode.into(),
+				},
+			);
+		}
 		Some(Self {
 			renderer,
 			texture: None,
@@ -104,11 +114,9 @@ impl Renderer {
 		let (mut w, mut h) = (0, 0);
 		unsafe { SDL_GetCurrentRenderOutputSize(renderer, &mut w, &mut h) };
 		self.draw(frame.layout, w, h);
-		if ffi::overlay_build(
-			frame.damage.is_some(),
-			&frame.damage.unwrap_or_default().into(),
-		) {
-			ffi::overlay_render_renderer(renderer as usize);
+		#[cfg(feature = "debug-overlay")]
+		if crate::overlay::build(frame.damage) {
+			civ3_overlay::render_renderer();
 		}
 		unsafe { SDL_RenderPresent(renderer) };
 	}
@@ -139,7 +147,7 @@ impl Renderer {
 
 impl Drop for Renderer {
 	fn drop(&mut self) {
-		ffi::overlay_shutdown();
+		crate::overlay::shutdown();
 		// SDL destroys any remaining textures with their renderer.
 		unsafe { SDL_DestroyRenderer(self.renderer.as_ptr()) };
 	}

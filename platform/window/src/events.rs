@@ -18,7 +18,7 @@ use crate::{display, rounds, sdl, window};
 
 const HELD: u8 = 0x80;
 const TOGGLED: u8 = 1;
-const SCRIPT_DEVICE: u32 = 0x43495633;
+pub(crate) const SCRIPT_DEVICE: u32 = 0x43495633;
 const MOUSE: u8 = 1;
 const TOUCH: u8 = 2;
 
@@ -273,7 +273,7 @@ impl TouchActions {
 				continue;
 			}
 			let event = sdl::Event::touch_mouse(self.window_id, self.device, action);
-			if event.to_overlay() {
+			if event.to_overlay(SCRIPT_DEVICE) {
 				continue;
 			}
 			if action.kind == gesture::Kind::Move {
@@ -423,7 +423,7 @@ pub fn handle(event: sdl::Event) {
 		event.replace_key(key);
 	}
 	if display::handle_event(&event)
-		|| event.to_overlay()
+		|| event.to_overlay(SCRIPT_DEVICE)
 		|| (clock::watching() && host_input(&event))
 	{
 		return;

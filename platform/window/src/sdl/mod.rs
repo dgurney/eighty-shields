@@ -28,7 +28,6 @@ use sdl3_sys::{
 	video::SDL_WindowID,
 };
 
-use crate::bridge::ffi;
 use crate::gesture;
 
 pub fn c_string(text: &[u8]) -> CString {
@@ -107,8 +106,18 @@ impl Event {
 		(event.data1, event.data2)
 	}
 
-	pub fn to_overlay(&self) -> bool {
-		ffi::overlay_handle_event(ptr::from_ref(&self.0) as usize)
+	#[cfg(feature = "debug-overlay")]
+	pub fn to_overlay(&self, script_device: u32) -> bool {
+		// SDL events are processed before their payload expires. The synthetic
+		// touch-mouse events have no pointer members.
+		unsafe {
+			civ3_overlay::handle_event(&self.0, script_device, civ3_core::clock::deterministic())
+		}
+	}
+
+	#[cfg(not(feature = "debug-overlay"))]
+	pub fn to_overlay(&self, _: u32) -> bool {
+		false
 	}
 
 	pub fn touch_mouse(window_id: u32, device: u32, action: gesture::Action) -> Self {
