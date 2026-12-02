@@ -43,7 +43,7 @@ Configuring and building require no `CIV3_DIR` or game files.
 ### Linux and macOS
 
 Requirements: CMake ≥ 3.28, Ninja, a C++ compiler, Rust 1.88+ with Cargo, and on
-Linux the Vulkan loader. The supported compilers are those of Fedora 45 (GCC 16.2, Clang 23.1)
+Linux the Vulkan loader and libclang (for the Rust FFmpeg bindings). The supported compilers are those of Fedora 45 (GCC 16.2, Clang 23.1)
 and of Xcode 27.2 (Apple clang 21.0); older versions are untested. On macOS, Xcode command line tools plus:
 
 ```sh
@@ -69,7 +69,7 @@ ninja -C build-release
 ### Windows
 
 Install Visual Studio 2022+ with "Desktop development with C++", "C++ Clang
-tools for Windows", and "vcpkg package manager". Install Rust 1.88+ with Cargo
+tools for Windows" (including libclang), and "vcpkg package manager". Install Rust 1.88+ with Cargo
 and the MSVC Rust target for the build architecture. From a Developer PowerShell
 for VS:
 

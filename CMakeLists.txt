@@ -272,7 +272,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	set_source_files_properties(tools/slot/civ3_slot.c PROPERTIES COMPILE_DEFINITIONS CIV3_SLOT_LIBRARY)
 	target_include_directories(platform PRIVATE tools/slot)
 endif()
-target_link_libraries(platform PUBLIC SDL3::SDL3 PRIVATE ffmpeg Threads::Threads rust_platform)
+target_link_libraries(platform PUBLIC SDL3::SDL3 PRIVATE Threads::Threads rust_platform)
 # The build's identity (net_identity.h) and commit hash (build_version.h),
 # written by a step of every build, which only build_stamp's one object sees:
 # a commit that changes nothing else rebuilds that object alone, and golden
@@ -605,8 +605,12 @@ if(NOT CMAKE_CROSSCOMPILING)
 		list(APPEND rust_test_env "CARGO_TARGET_${rust_env_upper}_RUSTFLAGS=${rust_instrument} -Cforce-frame-pointers=yes")
 		set(rust_test_panic -Zpanic-abort-tests)
 	endif()
-	foreach(component net audio core io render2d)
-		add_test(NAME ${component}_rust COMMAND "${CMAKE_COMMAND}" -E env ${rust_test_env}
+	foreach(component net audio core io movie render2d)
+		set(component_test_env ${rust_test_env})
+		if(component STREQUAL "movie")
+			list(APPEND component_test_env ${rust_ffmpeg_env})
+		endif()
+		add_test(NAME ${component}_rust COMMAND "${CMAKE_COMMAND}" -E env ${component_test_env}
 			"${CIV3_CARGO}" ${rust_toolchain} test --locked --release --lib --target "${rust_target}"
 			${rust_build_std} ${rust_test_panic} -p civ3-${component}
 			--manifest-path "${rust_crate}/Cargo.toml" --target-dir "${rust_target_dir}/tests")

@@ -19,6 +19,8 @@ They cover the Rust packet codec, peer roles, LAN discovery, and the
 game-facing C++ API over loopback. Run the audio parser, sequencer, mixer,
 and queue checks with `ctest --test-dir build -R "^audio_rust$"`. Run the
 Rust runtime checks with `ctest --test-dir build -R "^core_rust$"`.
+Run the movie color conversion, clipping, clock, and WAV tests with
+`ctest --test-dir build -R "^movie_rust$"`.
 Sanitizer builds also instrument the Rust platform and its
 standard library, except with Apple's clang, whose AddressSanitizer runtime rejects
 objects from other compilers: there only the C++ side of the bridge is instrumented. Install the sanitizer toolchain once with
@@ -57,7 +59,7 @@ The curated 14-session sanitizer subset (9 SP and 5 MP: `mode_refresh`,
 `benchmark`, `newgame`, `telepads`, `advisors`, `wondermovie`, `savedialog`,
 `victory`, `scenario`, `lan`, `directip`, `refused`, where `newgame` and
 `scenario` select both SP and MP) covers gameplay, UI, map generation, saves,
-FFmpeg video, teleports, and ENet multiplayer.
+wonder-splash rendering, teleports, and ENet multiplayer.
 
 ### One pool of jobs
 

@@ -27,6 +27,29 @@ endif()
 string(REPLACE "-" "_" rust_env_target "${rust_target}")
 string(TOUPPER "${rust_env_target}" rust_env_upper)
 set(rust_env "CC_SHELL_ESCAPED_FLAGS=1" "CARGO_TARGET_DIR=${rust_target_dir}" "CXX_${rust_env_target}=${CMAKE_CXX_COMPILER}")
+# Use the same FFmpeg headers as the native build. No FFmpeg archives are
+# bundled in the Rust staticlib. CMake supplies the final native link.
+set(rust_ffmpeg_env "FFMPEG_DIR=${ffmpeg_prefix}")
+if(IOS)
+	set(rust_bindgen_sdk "${ffmpeg_sysroot}")
+elseif(APPLE AND CMAKE_OSX_SYSROOT)
+	set(rust_bindgen_sdk "${CMAKE_OSX_SYSROOT}")
+	if(NOT IS_ABSOLUTE "${rust_bindgen_sdk}")
+		execute_process(COMMAND xcrun --sdk "${rust_bindgen_sdk}" --show-sdk-path
+			OUTPUT_VARIABLE rust_bindgen_sdk OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+	endif()
+endif()
+if(rust_bindgen_sdk)
+	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=-isysroot \"${rust_bindgen_sdk}\"")
+elseif(WIN32 AND rust_arch STREQUAL "x86_64")
+	# Windows headers can pull in Clang's AMX intrinsics. Bindgen emits a
+	# tile type that is both packed and aligned, which Rust rejects.
+	string(JOIN " " rust_bindgen_args
+		-D__AMXINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_COMPLEXINTRIN_H
+		-D__AMXFP8INTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_AVX512INTRIN_H)
+	list(APPEND rust_ffmpeg_env "BINDGEN_EXTRA_CLANG_ARGS_${rust_env_target}=${rust_bindgen_args}")
+endif()
+list(APPEND rust_env ${rust_ffmpeg_env})
 set(rust_cxxflags "${CMAKE_CXX_FLAGS}")
 if(CMAKE_CXX_COMPILER_TARGET)
 	string(APPEND rust_cxxflags " --target=${CMAKE_CXX_COMPILER_TARGET}")
@@ -71,11 +94,12 @@ set(rust_headers
 	"${rust_target_dir}/cxxbridge/civ3-audio/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-core/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-io/src/bridge.rs.h"
+	"${rust_target_dir}/cxxbridge/civ3-movie/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-net/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-render2d/src/bridge.rs.h")
 file(GLOB_RECURSE rust_sources CONFIGURE_DEPENDS
 	"${rust_crate}/audio/src/*.rs" "${rust_crate}/core/src/*.rs"
-	"${rust_crate}/io/src/*.rs" "${rust_crate}/net/src/*.rs"
+	"${rust_crate}/io/src/*.rs" "${rust_crate}/movie/src/*.rs" "${rust_crate}/net/src/*.rs"
 	"${rust_crate}/render2d/src/*.rs")
 add_custom_command(OUTPUT "${rust_lib}" ${rust_headers}
 	COMMAND "${CMAKE_COMMAND}" -E env ${rust_env} "${CIV3_CARGO}" ${rust_toolchain} build
@@ -85,13 +109,16 @@ add_custom_command(OUTPUT "${rust_lib}" ${rust_headers}
 		platform/core/Cargo.toml platform/core/build.rs platform/src/core/native.h
 		platform/include/platform/log.h platform/include/platform/timer.h platform/include/platform/clock.h
 		platform/io/Cargo.toml platform/io/build.rs platform/src/io/native.h
+		platform/movie/Cargo.toml platform/movie/build.rs platform/src/video/movie_native.h
 		platform/net/Cargo.toml platform/net/build.rs platform/src/net/native.h platform/include/platform/net.h
 		platform/render2d/Cargo.toml platform/render2d/build.rs
 	VERBATIM)
 add_custom_target(build_rust_platform DEPENDS "${rust_lib}" ${rust_headers})
+add_dependencies(build_rust_platform ffmpeg)
 add_library(rust_platform STATIC IMPORTED)
 set_target_properties(rust_platform PROPERTIES IMPORTED_LOCATION "${rust_lib}")
 add_dependencies(rust_platform build_rust_platform)
+target_link_libraries(rust_platform INTERFACE ffmpeg)
 set_source_files_properties(platform/src/net/net_node.cpp PROPERTIES INCLUDE_DIRECTORIES
 	"${CMAKE_SOURCE_DIR}/platform/src/net")
 if(WIN32)

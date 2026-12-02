@@ -58,16 +58,11 @@ bool open_output() {
 	const bool deterministic = bridge::prepare_output();
 	if (deterministic && !clock::watching()) return true;
 
-	if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-		PLATFORM_ERROR("sound: no audio (%s); the game runs without sound", SDL_GetError());
-		return deterministic;
-	}
 	const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(rate)};
 	std::string error;
 	playback = open_playback_stream(spec, deterministic ? nullptr : on_pull, nullptr, &error);
 	if (!playback) {
 		PLATFORM_ERROR("sound: cannot open the audio device (%s); the game runs without sound", error.c_str());
-		SDL_QuitSubSystem(SDL_INIT_AUDIO);
 		return deterministic;
 	}
 	SDL_ResumeAudioStreamDevice(playback);
@@ -78,8 +73,7 @@ bool open_output() {
 
 void close_output() {
 	if (!playback) return;
-	SDL_DestroyAudioStream(std::exchange(playback, nullptr));
-	SDL_QuitSubSystem(SDL_INIT_AUDIO);
+	close_playback_stream(std::exchange(playback, nullptr));
 }
 
 bridge::ControlValues snapshot(const audio::Controls& c) {

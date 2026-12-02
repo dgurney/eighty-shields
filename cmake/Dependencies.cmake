@@ -39,6 +39,8 @@ find_package(Threads REQUIRED)
 if(WIN32)
 	# vcpkg's (vcpkg.json): FFmpeg's own build needs a POSIX shell and make.
 	find_package(FFMPEG REQUIRED)
+	list(GET FFMPEG_INCLUDE_DIRS 0 ffmpeg_include)
+	cmake_path(GET ffmpeg_include PARENT_PATH ffmpeg_prefix)
 	add_library(ffmpeg INTERFACE)
 	target_include_directories(ffmpeg SYSTEM INTERFACE ${FFMPEG_INCLUDE_DIRS})
 	target_link_libraries(ffmpeg INTERFACE ${FFMPEG_LIBRARIES})
