@@ -14,7 +14,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
-#include <random>
 #include <string_view>
 
 namespace platform::net {
@@ -24,20 +23,6 @@ namespace {
 constexpr const char* kUncomparedAdvice =
 	"\nTo play anyway, both players set AllowUncomparedBuilds=1 in the [Network] section of civ3remaster.ini. If "
 	"the builds differ, the game can go out of step between the two machines.";
-
-Guid make_instance() {
-	static std::mutex lock;
-	std::lock_guard guard(lock);
-	static std::mt19937 rng{platform::clock::deterministic() ? 0x4e455438u : std::random_device{}()};
-	Guid g;
-	for (size_t i = 0; i < g.size(); i += 4) {
-		const uint32_t r = rng();
-		for (size_t k = 0; k < 4; ++k) g[i + k] = static_cast<uint8_t>(r >> (8 * k));
-	}
-	g[7] = static_cast<uint8_t>((g[7] & 0x0f) | 0x40); // UUID v4
-	g[8] = static_cast<uint8_t>((g[8] & 0x3f) | 0x80);
-	return g;
-}
 
 } // namespace
 
@@ -98,17 +83,6 @@ std::string identity_differences(const Identity& mine, const Identity& other, bo
 } // namespace platform::host::net
 
 namespace platform::net {
-
-namespace bridge {
-
-uint64_t game_time_us() { return platform::clock::now_us(); }
-Guid instance_guid() { return make_instance(); }
-void log_message(rust::Str message, bool warning) {
-	const std::string text(message);
-	platform::log(warning ? LogLevel::warn : LogLevel::info, "net: %s", text.c_str());
-}
-
-} // namespace bridge
 
 namespace {
 

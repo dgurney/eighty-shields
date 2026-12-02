@@ -27,8 +27,4 @@ protected:
 	~Callbacks() = default;
 };
 
-uint64_t game_time_us();
-std::array<uint8_t, 16> instance_guid();
-void log_message(rust::Str message, bool warning);
-
 } // namespace platform::net::bridge

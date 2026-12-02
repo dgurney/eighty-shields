@@ -1,3 +1,4 @@
-// Bundle both CXX bridges with one copy of the Rust runtime.
+// Bundle the platform CXX bridges with one copy of the Rust runtime.
 pub use civ3_audio as audio;
+pub use civ3_core as core;
 pub use civ3_net as net;

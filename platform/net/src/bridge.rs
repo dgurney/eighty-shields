@@ -99,10 +99,6 @@ pub mod ffi {
 		fn migrated(self: &Callbacks, player: u32);
 		fn query(self: &Callbacks, joining: bool, data: &[u8]) -> Answer;
 		fn warn_build(self: &Callbacks, other: BuildIdentity, result: Result, other_is_host: bool);
-		fn game_time_us() -> u64;
-		fn instance_guid() -> [u8; 16];
-		#[allow(dead_code)] // Standalone Rust tests log to stderr.
-		fn log_message(message: &str, warning: bool);
 	}
 	extern "Rust" {
 		type Session;

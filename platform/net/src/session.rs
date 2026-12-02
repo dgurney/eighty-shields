@@ -1,7 +1,9 @@
 //! Game-thread state. A listener may synchronously enter any session method.
 //! Finish each state borrow before calling it, and check the session generation
 //! before continuing a multi-event operation after a callback.
-use crate::bridge::ffi::{Callbacks, Options, game_time_us, instance_guid};
+use civ3_core::{clock::now_us, guid::instance_guid};
+
+use crate::bridge::ffi::{Callbacks, Options};
 use crate::discovery::{addresses, game_port, lan_path};
 use crate::transport::{Role, Transport};
 use crate::wire::{MAX_MEMBERS, MAX_MESSAGE, MAX_PACKET, Packet};
@@ -217,7 +219,7 @@ impl Session {
 		if let Some(w) = s.transport(&self.options) {
 			w.call(|w| w.finding(true));
 		}
-		s.query(game_time_us());
+		s.query(now_us());
 		Status::pending
 	}
 	pub fn stop_finding(&self) {
@@ -257,7 +259,7 @@ impl Session {
 			return Status::not_allowed;
 		}
 		s.role = Role::Joining;
-		s.join_started = Some(game_time_us());
+		s.join_started = Some(now_us());
 		let sent = s
 			.transport(&self.options)
 			.and_then(|w| w.call(move |w| w.join(addr, packet)))
@@ -456,7 +458,7 @@ impl Session {
 				(!self.options.gated
 					&& (s.pending_failure
 						|| s.worker.as_ref().is_some_and(Transport::has_arrivals)))
-				.then(game_time_us),
+				.then(now_us),
 			)
 			.min()
 			.unwrap_or(u64::MAX)
@@ -499,7 +501,7 @@ impl Session {
 		if !self.options.gated {
 			self.take();
 		}
-		let now = game_time_us();
+		let now = now_us();
 		let mut s = self.state.borrow_mut();
 		if s.search.as_ref().is_some_and(|f| f.next <= now) {
 			s.query(now);
@@ -599,7 +601,7 @@ impl Session {
 					.join_started
 					.take()
 					.map_or(0, |t| t.saturating_add(JOIN_US));
-				if due > game_time_us() {
+				if due > now_us() {
 					s.queue
 						.push_back((due, Item::JoinResult(Status::no_response)));
 				} else {
@@ -685,7 +687,7 @@ impl Session {
 				let f = s.search.as_ref()?;
 				let sent = *f.sent.get(&n)?;
 				if f.app == [0; 16] || f.app == d.application {
-					let rtt = (game_time_us().saturating_sub(sent) / 1000) as u32;
+					let rtt = (now_us().saturating_sub(sent) / 1000) as u32;
 					drop(s);
 					cb.found(d, addr, rtt, data);
 				}

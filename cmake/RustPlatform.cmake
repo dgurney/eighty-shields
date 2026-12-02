@@ -69,14 +69,17 @@ endif()
 set(rust_lib "${rust_target_dir}/${rust_target}/${rust_profile}/${CMAKE_STATIC_LIBRARY_PREFIX}civ3_platform${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(rust_headers
 	"${rust_target_dir}/cxxbridge/civ3-audio/src/bridge.rs.h"
+	"${rust_target_dir}/cxxbridge/civ3-core/src/bridge.rs.h"
 	"${rust_target_dir}/cxxbridge/civ3-net/src/bridge.rs.h")
 file(GLOB_RECURSE rust_sources CONFIGURE_DEPENDS
-	"${rust_crate}/audio/src/*.rs" "${rust_crate}/net/src/*.rs")
+	"${rust_crate}/audio/src/*.rs" "${rust_crate}/core/src/*.rs" "${rust_crate}/net/src/*.rs")
 add_custom_command(OUTPUT "${rust_lib}" ${rust_headers}
 	COMMAND "${CMAKE_COMMAND}" -E env ${rust_env} "${CIV3_CARGO}" ${rust_toolchain} build
 		--manifest-path "${rust_crate}/Cargo.toml" --locked --target "${rust_target}" ${rust_build_std} ${rust_release}
 	DEPENDS ${rust_sources} platform/src/rust.rs platform/Cargo.toml platform/Cargo.lock
 		platform/audio/Cargo.toml platform/audio/build.rs platform/src/audio/native.h platform/include/platform/audio.h
+		platform/core/Cargo.toml platform/core/build.rs platform/src/core/native.h
+		platform/include/platform/log.h platform/include/platform/timer.h platform/include/platform/clock.h
 		platform/net/Cargo.toml platform/net/build.rs platform/src/net/native.h platform/include/platform/net.h
 	VERBATIM)
 add_custom_target(build_rust_platform DEPENDS "${rust_lib}" ${rust_headers})

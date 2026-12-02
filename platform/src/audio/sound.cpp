@@ -38,10 +38,6 @@ rust::Vec<uint8_t> copy_bytes(std::basic_string_view<Char> value) {
 	return bytes;
 }
 
-::platform::LogLevel host_level(bridge::LogLevel level) {
-	return static_cast<::platform::LogLevel>(level);
-}
-
 void render(float* samples, size_t count) {
 	profile::Span measured(profile::Phase::Audio);
 	bridge::render({samples, count});
@@ -64,8 +60,7 @@ void SDLCALL on_pull(void*, SDL_AudioStream* stream, int bytes, int) {
 
 bool open_output() {
 	if (playback || bridge::output_is_virtual()) return true;
-	const bool deterministic = clock::deterministic();
-	bridge::prepare_output(deterministic, clock::now_us());
+	const bool deterministic = bridge::prepare_output();
 	if (deterministic && !clock::watching()) return true;
 
 	if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
@@ -181,12 +176,6 @@ rust::Vec<uint8_t> guest_absolute(rust::Slice<const uint8_t> path) {
 
 void sound_effect() { rounds::effect("sound"); }
 
-bool log_enabled(LogLevel level) { return ::platform::log_enabled(host_level(level)); }
-
-void log_message(LogLevel level, rust::Str message) {
-	::platform::log(host_level(level), "%.*s", static_cast<int>(message.size()), message.data());
-}
-
 // The virtual clock feeds the device in bursts. Pad a newly empty queue
 // and discard a long backlog so a catch-up is heard at the current time.
 void queue_virtual(rust::Slice<const float> samples) {
@@ -208,7 +197,7 @@ void queue_virtual(rust::Slice<const float> samples) {
 void advance_virtual_time() {
 	if (!clock::deterministic()) return;
 	profile::Span measured(profile::Phase::Audio);
-	bridge::advance_virtual_time(clock::now_us(), clock::watching());
+	bridge::advance_virtual_time();
 }
 
 } // namespace platform::host::snd

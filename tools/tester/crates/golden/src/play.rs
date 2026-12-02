@@ -166,7 +166,7 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     hash
 }
 
-/// The lock file `platform/src/core/instance_lock.cpp` creates for `overlay`
+/// The lock file `platform/core/src/instance_lock.rs` creates for `overlay`
 /// on file-backed platforms (non-Linux Unix and older builds). Call while
 /// `overlay` still exists so canonicalization matches `make_overlay`.
 fn instance_lock_path(overlay: &Path) -> Option<PathBuf> {
