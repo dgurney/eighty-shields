@@ -81,6 +81,12 @@ public:
 	// "saves/huns_fall_of_rome_battles.SAV") into a fresh game state.
 	virtual void load_save(std::string_view repo_relative_path) = 0;
 
+	// Starts a Quick Start game on the default rules, as the main menu's
+	// Quick Start does (mode 2, without the setup screens), up to the first
+	// turn: a generated world of `seed` (not 0) whose size, settings and
+	// civilizations are all the random choice, drawn from `seed`.
+	virtual void new_game(uint32_t seed) = 0;
+
 	// Sets and reads the game's PRNG state (Game::random) and the CRT's
 	// rand() state so every test fixes random seeds and checks draw order.
 	virtual void set_game_rng(uint32_t seed) = 0;

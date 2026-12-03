@@ -24,9 +24,13 @@
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
+#include <cstdio>
+#include <cstdlib>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -2583,6 +2587,47 @@ struct Fixture {
 	}
 }
 
+// The first turn between the players (perform_interturn, 0x004f5ef0) of a
+// new Quick Start game on a random world: each AI's start of turn and both
+// unit-order passes (0x00449b20) take its Settler to 0x0045f630, which
+// founds the first city where it starts unless the site is blocked; no
+// city can block it before the first turn, so every AI ends the turn with
+// a capital whatever the world. The world's seed is new each run;
+// CIV3R_RULE_SEED repeats one. The person's turn is not played.
+void test_first_turn_capitals(Harness& h) {
+	uint32_t world = 0;
+	if (const char* fixed = std::getenv("CIV3R_RULE_SEED")) world = static_cast<uint32_t>(std::strtoul(fixed, nullptr, 0));
+	while (world == 0) world = std::random_device()();
+	char seed_text[16];
+	std::snprintf(seed_text, sizeof(seed_text), "0x%08x", world);
+	const auto require = [&](bool condition, std::string_view detail) {
+		h.require(condition, std::string(detail) + " (CIV3R_RULE_SEED=" + seed_text + ")");
+	};
+	h.new_game(world);
+	Game* game = &the_game();
+	std::vector<int32_t> ais;
+	for (int32_t id = 1; id < int32_t{Player::count}; ++id) {
+		if (!is_ai(id)) continue;
+		require(player(civ3::game_state, id)->city_count == 0, "No AI has a city before the first turn");
+		ais.push_back(id);
+	}
+	require(!ais.empty(), "The new game has AI players");
+	const int32_t turn = game->turn;
+	h.set_game_rng(world);
+	civ3::world::interturn(civ3::game_state);
+	require(game->turn == turn + 1, "The interturn ends the first turn");
+	int32_t without = 0;
+	for (const int32_t id : ais) {
+		Player* owner = player(civ3::game_state, id);
+		City* capital = find_city(&the_city_list(), owner->capital);
+		if (capital && capital->owner == id) continue;
+		++without;
+		std::fprintf(stderr, "AI %d has no capital after the first turn (CIV3R_RULE_SEED=%s)\n", id, seed_text);
+	}
+	require(without == 0, "Every AI founds its capital on the first turn");
+	h.check("every_ai_founds_capital", Record().add("ais_without_capital", without));
+}
+
 std::string order_text(City* city) {
 	return std::to_string(city->order.type) + ":" + std::to_string(city->order.id);
 }
@@ -3273,6 +3318,7 @@ for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_
 
 CIV3_RULE_TEST("ai_units", "unit_ai_dispatch", "0x004611f0", test_unit_turns);
 CIV3_RULE_TEST("ai_units", "player_run_unit_orders", "0x00449b20", test_player_unit_orders);
+CIV3_RULE_TEST("ai_players", "perform_interturn", "0x004f5ef0", test_first_turn_capitals);
 CIV3_RULE_TEST("ai_players", "city_ai_manage", "0x00433ee0", test_city_turns);
 CIV3_RULE_TEST("ai_players", "player_suggest_research", "0x00449530", test_player_choices);
 CIV3_RULE_TEST("ai_players", "player_update_government", "0x00444970", test_player_turn_choices);

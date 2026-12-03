@@ -238,6 +238,11 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
     `CIV3_RULE_TEST(group, fn_name, orig_addr, fn)`, loads committed saves
     from `saves/` through `Harness::load_save`, sets fixed RNG seeds, and
     checks outputs against `civ3/test/rules/expected/<group>.txt`.
+  - A test of something that should hold on any world can start a Quick
+    Start game on a generated world instead (`Harness::new_game(seed)`). Such
+    a test may draw a new seed each run (the first-turn capitals test in
+    `ai_test.cpp` does); it prints the seed with each failure, and
+    `CIV3R_RULE_SEED=<seed>` repeats that world.
   - When adding a new rule-test source file or group, list it in
     `CIV3_RULE_TEST_SOURCES` and `CIV3_RULE_TEST_GROUPS` in `CMakeLists.txt`
     (`rule_tests_groups` verifies the list matches and that each group's

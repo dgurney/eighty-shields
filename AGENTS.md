@@ -128,8 +128,11 @@ Required before pushing committed code:
 ### What tests must hold to
 
 - **Rule tests (`civ3/test/rules/`):** build reachable states from committed real saves,
+  or from a new game (`Harness::new_game`) when what's tested should hold on any world;
   name the original address in `CIV3_RULE_TEST(...)`, fix RNG seeds, and keep expected
-  outputs in `civ3/test/rules/expected/<group>.txt`.
+  outputs in `civ3/test/rules/expected/<group>.txt`. A new-game test of something that
+  doesn't depend on the seed may draw a new world each run if failures print the seed and
+  `CIV3R_RULE_SEED` repeats it.
 - **Golden sessions:** start from a real save set up via game actions and cover new code;
   update `tools/tests/golden-hashes.txt` with `tools/tests/tool.sh golden record`.
 - **Troubleshooting saves:** commit a save to `saves/` with a line in its README before

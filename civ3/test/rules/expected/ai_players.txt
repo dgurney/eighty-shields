@@ -609,3 +609,4 @@ ai_players player_update_government 0x00444970 xerxes_rich_rivals_war_plan_4 | l
 ai_players player_update_government 0x00444970 xerxes_rich_rivals_war_plan_5 | landmasses=32 landmasses_after=32 government=6 government_after=6 anarchy=0 suggestion=72 set=72 research=72 rush_spent=0 world=0xc4376da6 rng=0xe5ae783f crt_rng=0x7fedcba9
 ai_players player_update_government 0x00444970 xerxes_rich_rivals_war_plan_7 | landmasses=32 landmasses_after=32 government=5 government_after=5 anarchy=0 suggestion=75 set=75 research=75 rush_spent=0 world=0xf7a94b45 rng=0xe3cab914 crt_rng=0x7fedcba9
 ai_players player_update_government 0x00444970 xerxes_rich_rivals_war_plan_8 | landmasses=32 landmasses_after=32 government=5 government_after=5 anarchy=0 suggestion=72 set=72 research=72 rush_spent=0 world=0x24a65f2a rng=0x7701eeaa crt_rng=0x7fedcba9
+ai_players perform_interturn 0x004f5ef0 every_ai_founds_capital | ais_without_capital=0

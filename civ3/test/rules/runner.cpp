@@ -18,6 +18,9 @@
 #include "civ3/game/win_main.h"
 #include "civ3/exe_names.h"
 #include "civ3/net/screens.h"
+#include "civ3/game/map.h"
+#include "civ3/game/score.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/map_view.h"
 #include "jgl/crt.h"
 #include "platform/host/autotest.h"
@@ -191,6 +194,27 @@ public:
 		// does after loading, so rules that refresh territory borders (city
 		// capture, culture expansion, founding, razing) have valid map views.
 		civ3::map_view().lay_out(160, 120, uint8_t{0});
+	}
+
+	void new_game(uint32_t seed) override {
+		if (seed == 0) throw std::runtime_error("new_game: seed 0 would take the clock's time");
+		civ3::Scenario* s = &civ3::the_scenario();
+		if (s->load_default(civ3::game_state, false) != 0) throw std::runtime_error("load_default failed");
+		civ3::NewGame* settings = &civ3::the_new_game();
+		settings->seed = static_cast<int32_t>(seed);
+		settings->world_size = 5;
+		settings->aridity = settings->landmass = settings->ocean_coverage = settings->temperature = settings->age =
+		    civ3::WorldCharacteristics::random_choice;
+		for (int32_t& faction : settings->factions) faction = -1;
+		settings->factions[0] = s->civilization_count;
+		// The random world size and civilizations are drawn on rand.
+		civ3::crt::srand(seed);
+		if (civ3::ui::main_menu_new_game(2)) throw std::runtime_error("new_game: setup cancelled");
+		civ3::loading_game() = 0;
+		civ3::map_view().lay_out(160, 120, uint8_t{0});
+		// What the game loop does before the first turn's people's turns.
+		civ3::the_history().record_turn(civ3::game_state);
+		civ3::the_map().reveal(civ3::game_state, s->game_setup.map_visible != 0);
 	}
 
 	void set_game_rng(uint32_t seed) override { civ3::the_game().random.state = seed; }
