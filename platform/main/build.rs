@@ -58,6 +58,27 @@ fn link() {
 			// as Linux and macOS give.
 			arg("/STACK:8388608");
 		}
+		"ios" => {
+			// SDL3's `@available` checks call compiler-rt's
+			// __isPlatformVersionAtLeast. Rust's std defines it, but as an
+			// internal symbol that fat LTO drops, since nothing in the LTO
+			// module uses it; rustc links no compiler-rt of its own, so the
+			// release-lto build fails to link without Xcode's.
+			let sim = var("CARGO_CFG_TARGET_ABI") == "sim";
+			let (sdk, lib) = if sim {
+				("iphonesimulator", "libclang_rt.iossim.a")
+			} else {
+				("iphoneos", "libclang_rt.ios.a")
+			};
+			let out = std::process::Command::new("xcrun")
+				.args(["--sdk", sdk, "clang", &format!("-print-file-name={lib}")])
+				.output()
+				.expect("xcrun runs");
+			let path = String::from_utf8(out.stdout).expect("a UTF-8 path");
+			let path = Path::new(path.trim());
+			assert!(path.is_absolute(), "Xcode's clang has no {lib}");
+			arg(&path.display().to_string());
+		}
 		_ => {}
 	}
 }
