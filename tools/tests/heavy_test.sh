@@ -7,15 +7,15 @@
 # starting jobs while the runs drain; `golden stop --now` ends a holder, a
 # process of its run that left its tree (on Linux only), and a waiter. It needs
 # nothing of the game: tools/tests/tool.sh
-# builds the golden master's tool. ctest runs it (CMakeLists.txt).
+# builds the golden master's tool. golden gate runs it.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 tool=$("$repo/tools/tests/tool.sh" --path)
 tmp=$(mktemp -d)
 trap 'kill $(cat "$tmp"/*.pid 2>/dev/null) 2>/dev/null || true; rm -rf "$tmp"' EXIT
-# Not a run of the machine's lock, even when one runs this (ctest under
-# `civ3-tester all`); no limit unless a case sets one, so that the machine's
-# own state decides nothing.
+# Not a run of the machine's lock, even when one runs this (golden gate); no
+# limit unless a case sets one, so that the machine's own state decides
+# nothing.
 unset CIV3R_HEAVY CIV3R_HEAVY_OWNER CIV3R_HEAVY_PID
 export CIV3R_HEAVY_DIR=$tmp CIV3R_MEM_FLOOR_MB=0 CIV3R_MEM_PRESSURE=0 CIV3R_DISK_FLOOR_MB=0
 drain=$tmp/civ3r-heavy-$(id -u).drain

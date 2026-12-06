@@ -1,7 +1,10 @@
-# What cargo runs (tests above all) stays off the desktop: the game's
-# message boxes, which tests of its error paths reach, and its windows go
-# to SDL's offscreen driver, its sound to the dummy one. A variable already
-# set in the environment wins, for a test that wants a real window.
+# Warnings fail the build of the workspace's own code: a warning there has
+# hidden a bug that only one host's build compiles. A build passed
+# `--config 'build.warnings="warn"'` goes through with them.
+[build]
+warnings = "deny"
+
+# The oldest iOS the app runs on, which rustc writes into its objects and
+# SDL3's source build compiles for.
 [env]
-SDL_VIDEO_DRIVER = "offscreen"
-SDL_AUDIO_DRIVER = "dummy"
+IPHONEOS_DEPLOYMENT_TARGET = "17.0"

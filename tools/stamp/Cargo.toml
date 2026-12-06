@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# The build's stamps, which CMake's build takes on every build (the
-# commit's short hash and the source tree's inputs key). gix reads git's
+# The build's stamps, which the game's build script takes on every build
+# (the commit's short hash and the source tree's inputs key). gix reads git's
 # data as git does, its configuration, ignore files and attributes among
 # them, so that a checkout keys the same as its commit on any host: a
 # Windows checkout's line endings and file modes too.

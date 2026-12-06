@@ -3,7 +3,7 @@
 # install it was built from, and signs it. The app carries the install in
 # game/; it writes nothing inside itself: settings, saves and screenshots go to
 # its Documents folder (crates/app/src/main.rs), which the Files app shows.
-# `ninja app` in an iOS build runs this.
+# deploy-ios.sh runs this.
 #
 # A simulator build is signed ad hoc. A device build is signed with an Apple
 # Development identity and a provisioning profile for the app's bundle

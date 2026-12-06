@@ -1,8 +1,7 @@
 //! `civ3-slot [--slots=<n|all> | --first] [--test] [--] command [args ...]`
 //! runs a command in slots of the shared pool (one by default), which it
-//! inherits, at nice 19 while the pool is on. CMake's compiles, links and
-//! tests run through it; `--test` says when a test got its slots, which
-//! starts the test's time limit.
+//! inherits, at nice 19 while the pool is on. `--test` says when a test got
+//! its slots, which starts the test's time limit.
 
 #[cfg(unix)]
 fn main() {

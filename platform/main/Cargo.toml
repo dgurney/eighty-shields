@@ -4,21 +4,29 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# The game's executable is this archive, which CMake links with the build's
-# stamps' object (tools/stamp), SDL3 and the host's libraries. It
-# holds the process's main, so it has no test program of its own.
-[lib]
-crate-type = ["staticlib"]
+# The game's executable. It holds the process's main, so it has no tests of
+# its own.
+[[bin]]
+name = "Civ3Remaster"
+path = "src/main.rs"
 test = false
-doctest = false
 
+# The debug overlay is in the default build; players' release build is
+# `--profile release-lto --no-default-features`.
 [features]
+default = ["debug-overlay"]
 debug-overlay = ["civ3-app/debug-overlay"]
+# SDL3 built from source, static, for a host without SDL3 3.4 or newer to
+# link (Windows and iOS always build it).
+sdl3-from-source = ["sdl3-sys/build-from-source-static"]
 
 [dependencies]
 civ3-app = { path = "../../crates/app" }
 civ3-core = { path = "../core" }
+sdl3-sys.workspace = true
 
 [target.'cfg(target_os = "ios")'.dependencies]
 libc = "0.2"
-sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
+
+[build-dependencies]
+civ3-stamp = { path = "../../tools/stamp" }

@@ -8,6 +8,7 @@
 //! holds what a commit gave it, so it is read with only its own .gitignore
 //! files and none of the user's git configuration, as the script reads it.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use gix::ObjectId;
@@ -48,14 +49,104 @@ impl Source {
 	}
 
 	pub fn inputs_key(&self) -> Result<ObjectId, Error> {
+		Ok(self.inputs()?.key)
+	}
+
+	/// The inputs key, and the paths whose change can change it or the
+	/// commit, for a build to take the stamps again only when one changes.
+	pub fn inputs(&self) -> Result<Inputs, Error> {
 		let mut tree = match self {
 			Source::Checkout(repo) => Tree::checkout(repo)?,
 			Source::Copy(dir) => Tree::copy(dir)?,
 		};
 		let mut entries = tree.entries()?;
 		entries.retain(|(path, _)| !is_markdown(path.as_ref()));
-		tree_id(&entries)
+		let tracked = (tree.index.entries().iter())
+			.map(|e| e.path(&tree.index).to_owned())
+			.filter(|path| !is_markdown(path.as_ref()));
+		let inputs: BTreeSet<BString> = entries
+			.iter()
+			.map(|(path, _)| path.clone())
+			.chain(tracked)
+			.collect();
+		let mut watched = watched_tree(&tree.workdir, &inputs, &tree.ignored)?;
+		if let Source::Checkout(repo) = self {
+			watched.extend(watched_git(repo)?);
+		}
+		Ok(Inputs {
+			key: tree_id(&entries)?,
+			watched,
+		})
 	}
+}
+
+/// The inputs key of a tree, and where its changes show.
+pub struct Inputs {
+	pub key: ObjectId,
+	pub watched: Vec<PathBuf>,
+}
+
+/// The tree's inputs as a build watches them: a directory with no ignored
+/// path in it as a whole (its new and deleted files among its changes), else
+/// each input in it. A directory that holds an ignored one, such as the
+/// root's build outputs, can't be watched whole, as every build changes
+/// what is in it: a new file at its own level shows at the next change that
+/// is watched.
+fn watched_tree(
+	workdir: &Path,
+	inputs: &BTreeSet<BString>,
+	ignored: &[BString],
+) -> Result<Vec<PathBuf>, Error> {
+	let mut tainted = BTreeSet::new();
+	for path in ignored {
+		let mut dir = path.as_bstr();
+		while let Some(slash) = dir.rfind_byte(b'/') {
+			dir = dir[..slash].as_bstr();
+			tainted.insert(dir.to_owned());
+		}
+	}
+	let mut watched = BTreeSet::new();
+	for path in inputs {
+		let whole = (path.find_iter("/"))
+			.map(|slash| path[..slash].as_bstr())
+			.find(|dir| !tainted.contains(*dir));
+		watched.insert(whole.unwrap_or(path.as_bstr()).to_owned());
+	}
+	(watched.iter())
+		.map(|rel| Ok(workdir.join(gix::path::from_bstr(rel.as_bstr())?)))
+		.collect()
+}
+
+/// What of a checkout's git decides its commit and how its files are read:
+/// HEAD and the branch it names, the configuration files and the excludes.
+fn watched_git(repo: &gix::Repository) -> Result<Vec<PathBuf>, Error> {
+	let common = repo.common_dir();
+	let mut paths = vec![
+		repo.git_dir().join("HEAD"),
+		common.join("packed-refs"),
+		common.join("info"),
+	];
+	if let Some(name) = repo.head_name()? {
+		// A packed branch's loose file is made where it moves.
+		let branch = common.join(gix::path::from_bstr(name.as_bstr())?);
+		match branch.exists() {
+			true => paths.push(branch),
+			false => paths.extend(branch.parent().map(Path::to_owned)),
+		}
+	}
+	let config = repo.config_snapshot();
+	paths.extend((config.plumbing().sections()).filter_map(|s| s.meta().path.clone()));
+	for key in ["core.excludesFile", "core.attributesFile"] {
+		paths.extend(config.trusted_path(key)?);
+	}
+	let xdg = std::env::var_os("XDG_CONFIG_HOME")
+		.map(PathBuf::from)
+		.or_else(|| gix::path::env::home_dir().map(|home| home.join(".config")));
+	paths.extend(xdg.map(|dir| dir.join("git")));
+	paths.retain(|path| path.exists());
+	paths.sort();
+	paths.dedup();
+	Ok(paths)
 }
 
 /// The paths that are no input: what no build step and no test of the gate
@@ -81,6 +172,8 @@ struct Tree<'a> {
 	objects: &'a dyn gix::objs::Find,
 	git_dir: PathBuf,
 	current_dir: PathBuf,
+	/// The ignored paths the walk found, a directory whole.
+	ignored: Vec<BString>,
 }
 
 impl<'a> Tree<'a> {
@@ -115,6 +208,7 @@ impl<'a> Tree<'a> {
 			objects: &repo.objects,
 			git_dir: gix::path::realpath(repo.git_dir())?,
 			current_dir: repo.current_dir().to_owned(),
+			ignored: Vec::new(),
 		})
 	}
 
@@ -165,6 +259,7 @@ impl<'a> Tree<'a> {
 			objects: &gix::objs::find::Never,
 			git_dir: dir.join(".git"),
 			current_dir: std::env::current_dir()?,
+			ignored: Vec::new(),
 		})
 	}
 
@@ -211,7 +306,8 @@ impl<'a> Tree<'a> {
 	}
 
 	/// The untracked files, links and repositories that no ignore file
-	/// names, as `git add -A` finds them.
+	/// names, as `git add -A` finds them; the ignored paths it passes are
+	/// kept in `ignored`.
 	fn untracked(&mut self) -> Result<Vec<(BString, gix_dir::entry::Kind)>, Error> {
 		let mut pathspec = gix_pathspec::Search::from_specs(None, None, &self.workdir)?;
 		let icase = self
@@ -237,14 +333,22 @@ impl<'a> Tree<'a> {
 				precompose_unicode: self.caps.precompose_unicode,
 				ignore_case: self.caps.ignore_case,
 				emit_untracked: gix_dir::walk::EmissionMode::Matching,
+				emit_ignored: Some(gix_dir::walk::EmissionMode::CollapseDirectory),
 				..Default::default()
 			},
 			&mut found,
 		)?;
-		Ok((found.unorded_entries.into_iter())
-			.filter(|(e, _)| e.status == gix_dir::entry::Status::Untracked)
-			.filter_map(|(e, _)| Some((e.rela_path, e.disk_kind?)))
-			.collect())
+		let mut untracked = Vec::new();
+		for (e, _) in found.unorded_entries {
+			match e.status {
+				gix_dir::entry::Status::Untracked => {
+					untracked.extend(e.disk_kind.map(|k| (e.rela_path, k)))
+				}
+				gix_dir::entry::Status::Ignored(_) => self.ignored.push(e.rela_path),
+				gix_dir::entry::Status::Pruned | gix_dir::entry::Status::Tracked => {}
+			}
+		}
+		Ok(untracked)
 	}
 
 	/// The entry `git add` makes of the file or link at `path`, whose index

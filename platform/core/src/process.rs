@@ -2,6 +2,7 @@
 //! files and window: the platform's cleanup at the end of the process, the
 //! debugger's output, and the ends of the process at a fatal error.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use crate::log::{Level, log};
@@ -14,6 +15,19 @@ type Callback = Box<dyn FnOnce() + Send>;
 static EXIT_HOOKS: Mutex<Vec<Callback>> = Mutex::new(Vec::new());
 static FLUSHERS: Mutex<Vec<fn() -> bool>> = Mutex::new(Vec::new());
 static ALERT: OnceLock<fn(&str, &str)> = OnceLock::new();
+static INTERACTIVE: AtomicBool = AtomicBool::new(false);
+
+// The game's executable says so as it starts: its window, message boxes and
+// sound take the host's devices. Any other program that reaches SDL (a test)
+// leaves them to SDL's offscreen video and dummy audio, which keeps it off
+// the desktop, unless SDL_VIDEO_DRIVER or SDL_AUDIO_DRIVER names a driver.
+pub fn set_interactive() {
+	INTERACTIVE.store(true, Ordering::Relaxed);
+}
+
+pub fn interactive() -> bool {
+	INTERACTIVE.load(Ordering::Relaxed)
+}
 
 // The platform's cleanup at the end of the process (the window's size kept,
 // the session left, the instance lock let go), run in registration order by
@@ -145,8 +159,8 @@ mod os {
 	}
 
 	// _exit skips the exit handler of an instrumented build's profiler
-	// runtime (CIV3_COVERAGE), which writes the counters: they are written
-	// here.
+	// runtime (tools/tests/coverage.sh's build), which writes the counters:
+	// they are written here.
 	#[cfg(civ3_coverage)]
 	pub(super) fn write_coverage() {
 		unsafe extern "C" {

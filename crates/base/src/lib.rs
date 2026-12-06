@@ -4,6 +4,11 @@
 //! game's state or files show, and PKWARE DCL.
 #![forbid(unsafe_code)]
 
+// Only x86-64 and ARM64 are supported: other architectures have not been
+// verified for the game's NaN bit patterns and unaligned atomics.
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+compile_error!("only x86-64 and ARM64 are supported");
+
 // The derives name this crate's items by `::civ3_base`, here as in the game
 // crates.
 extern crate self as civ3_base;

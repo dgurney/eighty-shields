@@ -25,20 +25,24 @@ pub mod usage;
 #[cfg(unix)]
 pub mod verify;
 
+use check::Build;
 use play::{Job, LogDirs, Options};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--unset] [build dir [save dir]]
+/// The build that the commands play unless told another: this checkout's.
+pub(crate) const DEFAULT_BUILD: &str = "target";
+
+pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--unset] [build [save dir]]
            golden list
            golden check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <candidate> <reference>...]
            golden seeds [--seeds=<n>] [--first=<k>] <candidate> <reference>...
-           golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
+           golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build]
            golden mp check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [<build> | <candidate> <reference>]
            golden mp list
-           golden record [--oracle=<build>] [--no-build] [build dir]
-           golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=[sp/|mp/]<session>,...] [--passed=<file>] [--no-build] [build dir]
-           golden roundtrip [--saves=<save>,...] [--passed=<file>] [--no-build] [--keep=<dir>] [-v] [build dir]
-           golden gate [--no-build] [--fresh] [<build dir>]
+           golden record [--oracle=<build>] [--no-build] [build]
+           golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=[sp/|mp/]<session>,...] [--passed=<file>] [--no-build] [build]
+           golden roundtrip [--saves=<save>,...] [--passed=<file>] [--no-build] [--keep=<dir>] [-v] [build]
+           golden gate [--no-build] [--fresh] [<target dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden slot --slots=all -- <command>...
@@ -47,7 +51,9 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
        <tool> savediff [-v] [--unset] a.SAV b.SAV
        <tool> savediff --hash [--unset] a.SAV
        <tool> savedebug [--off] save.SAV
-       <tool> control [-s SOCKET] [-t SECONDS] [step...]";
+       <tool> control [-s SOCKET] [-t SECONDS] [step...]
+A build is a cargo target directory (target by default), whose release build a
+checkout's own builds first, or an executable, or a directory that holds one.";
 
 pub fn repo_root() -> PathBuf {
     match std::env::var_os("CIV3_REPO") {
@@ -93,6 +99,16 @@ fn base_options(repo: &Path, work: &Path) -> Options {
 
 fn absolute(p: &str) -> PathBuf {
     std::path::absolute(p).unwrap_or_else(|e| die(&format!("{p}: {e}")))
+}
+
+/// The build that a command's first positional argument names, or the default.
+fn build_of(positional: &[String]) -> Build {
+    Build::of(&absolute(positional.first().map_or(DEFAULT_BUILD, |s| s)))
+}
+
+/// Where a build's executable is, which its run writes beside.
+fn build_dir(build: &Build) -> &Path {
+    build.exe.parent().unwrap_or(&build.exe)
 }
 
 fn make_dirs(logs: &LogDirs) {
@@ -143,7 +159,7 @@ fn play_cmd(argv: &[String]) -> i32 {
         }
     }
     let all = sessions::load(&repo).unwrap_or_else(|e| die(&e));
-    let build = absolute(positional.first().map_or("build", |s| s));
+    let build = build_of(&positional);
     let saves = positional.get(1).map(|p| absolute(p));
     let lock = heavy::acquire(&format!("golden {}", argv.join(" ")), &saves.iter().map(PathBuf::as_path).collect::<Vec<_>>());
     let work = Work::new();
@@ -159,8 +175,7 @@ fn play_cmd(argv: &[String]) -> i32 {
     }
     make_dirs(&o.logs);
     let chosen = selected(&all, &only);
-    let exe = build.join(check::ON);
-    let jobs: Vec<Job> = chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
+    let jobs: Vec<Job> = chosen.iter().map(|s| Job { exe: &build.exe, session: s, options: &o, tag: String::new() }).collect();
     let reports = play::all(&jobs, o.jobs);
     let mut failed = false;
     for r in &reports {
@@ -176,8 +191,8 @@ fn play_cmd(argv: &[String]) -> i32 {
     i32::from(failed)
 }
 
-fn builds_of(args: &[String]) -> Vec<PathBuf> {
-    if args.is_empty() { vec![absolute("build")] } else { args.iter().map(|b| absolute(b)).collect() }
+fn builds_of(args: &[String]) -> Vec<Build> {
+    if args.is_empty() { vec![build_of(args)] } else { args.iter().map(|b| Build::of(&absolute(b))).collect() }
 }
 
 /// Compares pairs of builds side by side on the golden master's sessions.
@@ -186,12 +201,8 @@ fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, keep: Option<&Pa
     let work = Work::new();
     let mut failed = false;
     for (k, pair) in pairs.iter().enumerate() {
-        let mut o = base_options(repo, &work.0.join(k.to_string()));
+        let o = base_options(repo, &work.0.join(k.to_string()));
         std::fs::create_dir_all(&o.work).map_err(|e| e.to_string())?;
-        // Each build plays the install it was configured with.
-        if let Some(g) = check::cached(pair.on.parent().unwrap(), "CIV3_DIR") {
-            o.game = g.into();
-        }
         make_dirs(&o.logs);
         // A pair's own folder when there are more than one.
         let kept = keep.map(|d| if pairs.len() == 1 { d.to_owned() } else { d.join(k.to_string()) });
@@ -215,7 +226,7 @@ fn check_cmd(argv: &[String]) -> i32 {
             "--no-build" => build_first = false,
             _ => {
                 if let Some(v) = a.strip_prefix("--oracle=") {
-                    oracle = Some(absolute(v));
+                    oracle = Some(Build::of(&absolute(v)));
                 } else if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
                 } else if let Some(v) = a.strip_prefix("--keep=") {
@@ -229,13 +240,12 @@ fn check_cmd(argv: &[String]) -> i32 {
         }
     }
     let builds = builds_of(&positional);
-    let pairs = check::comparison_pairs(&builds, oracle.as_deref()).unwrap_or_else(|e| die(&e));
-    let mut writes: Vec<&Path> = builds.iter().map(PathBuf::as_path).collect();
-    writes.extend(oracle.as_deref());
+    let pairs = check::comparison_pairs(&builds, oracle.as_ref()).unwrap_or_else(|e| die(&e));
+    let mut writes: Vec<&Path> = builds.iter().chain(&oracle).map(build_dir).collect();
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first { check::build_comparison(&builds, oracle.as_deref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, keep.as_deref(), &repo_root()));
+    let result = (if build_first { check::bring_up_to_date(&builds, oracle.as_ref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, keep.as_deref(), &repo_root()));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
@@ -249,21 +259,16 @@ fn check_cmd(argv: &[String]) -> i32 {
 /// all sessions matched and a map from session name to its verified candidate lines.
 #[cfg(unix)]
 pub(crate) fn mp_check_sessions(
-    build: &Path,
+    candidate: &Path,
     oracle: &Path,
     chosen: &[&mp::Session],
     repo: &Path,
 ) -> Result<(bool, std::collections::BTreeMap<String, Vec<String>>), String> {
     let work = Work::new();
-    let mut o = base_options(repo, &work.0);
-    if let Some(g) = check::cached(build, "CIV3_DIR") {
-        o.game = g.into();
-    }
-    let on = build.join(check::ON);
-    let off = oracle.join(check::ON);
+    let o = base_options(repo, &work.0);
     let mut plays = Vec::new();
     for s in chosen {
-        for (tag, exes) in mp::variants(&on, &off, s.games) {
+        for (tag, exes) in mp::variants(candidate, oracle, s.games) {
             plays.push(mp::Play { session: s, exes, paired: true, tag: tag.to_owned() });
         }
     }
@@ -323,7 +328,7 @@ pub(crate) fn mp_check_sessions(
 }
 
 #[cfg(unix)]
-fn mp_check_builds(build: &Path, oracle: &Path, only: &Option<Vec<String>>, repo: &Path) -> Result<bool, String> {
+fn mp_check_builds(candidate: &Path, oracle: &Path, only: &Option<Vec<String>>, repo: &Path) -> Result<bool, String> {
     let all = mp::load(repo)?;
     let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
     if let Some(names) = only {
@@ -333,7 +338,7 @@ fn mp_check_builds(build: &Path, oracle: &Path, only: &Option<Vec<String>>, repo
             }
         }
     }
-    Ok(mp_check_sessions(build, oracle, &chosen, repo)?.0)
+    Ok(mp_check_sessions(candidate, oracle, &chosen, repo)?.0)
 }
 
 #[cfg(unix)]
@@ -359,7 +364,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
             _ => {
                 if let Some(v) = a.strip_prefix("--oracle=") {
                     if !checking { die(USAGE); }
-                    oracle = Some(absolute(v));
+                    oracle = Some(Build::of(&absolute(v)));
                 } else if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
                 } else if let Some(v) = a.strip_prefix("--keep=") {
@@ -379,24 +384,22 @@ fn mp_cmd(argv: &[String]) -> i32 {
     }
     let (build, oracle) = if checking {
         match (oracle, positional.as_slice()) {
-            (Some(o), []) => (absolute("build"), Some(o)),
-            (Some(o), [b]) => (absolute(b), Some(o)),
-            (None, [b, o]) => (absolute(b), Some(absolute(o))),
+            (Some(o), [] | [_]) => (build_of(&positional), Some(o)),
+            (None, [b, o]) => (Build::of(&absolute(b)), Some(Build::of(&absolute(o)))),
             _ => die("golden mp check requires --oracle=<build> [build] or <candidate> <reference>"),
         }
     } else {
         if positional.len() > 1 { die(USAGE); }
-        (absolute(positional.first().map_or("build", |s| s)), None)
+        (build_of(&positional), None)
     };
-    let mut writes = vec![build.as_path()];
-    writes.extend(oracle.as_deref());
+    let mut writes: Vec<&Path> = std::iter::once(&build).chain(&oracle).map(build_dir).collect();
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden mp {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
     let code = if checking {
-        let oracle = oracle.as_deref().unwrap();
-        let result = (if build_first { check::build_comparison(std::slice::from_ref(&build), Some(oracle)) } else { Ok(()) })
-            .and_then(|()| mp_check_builds(&build, oracle, &only, &repo));
+        let oracle = oracle.as_ref().unwrap();
+        let result = (if build_first { check::bring_up_to_date(std::slice::from_ref(&build), Some(oracle)) } else { Ok(()) })
+            .and_then(|()| mp_check_builds(&build.exe, &oracle.exe, &only, &repo));
         match result {
             Ok(same) => i32::from(!same),
             Err(e) => die(&e),
@@ -406,9 +409,6 @@ fn mp_cmd(argv: &[String]) -> i32 {
         let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
         let work = Work::new();
         let mut o = base_options(&repo, &work.0);
-        if let Some(g) = check::cached(&build, "CIV3_DIR") {
-            o.game = g.into();
-        }
         o.keep_saves = keep.clone();
         if let Some(k) = &keep {
             o.work = k.clone();
@@ -417,7 +417,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
         let plays: Vec<mp::Play> = chosen
             .iter()
             .map(|s| {
-                let mut exes = vec![build.join(check::ON); s.games];
+                let mut exes = vec![build.exe.clone(); s.games];
                 for (c, exe) in &swaps {
                     let g = (*c as usize).wrapping_sub('a' as usize);
                     if g < s.games {
@@ -551,13 +551,10 @@ fn write_passed(path: Option<&Path>, passed: &[String]) {
 }
 
 #[cfg(unix)]
-fn verify_selected(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path, first_failure: bool) -> Result<verify::Verdict, String> {
+fn verify_selected(exe: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path, first_failure: bool) -> Result<verify::Verdict, String> {
     let work = Work::new();
-    let mut o = base_options(repo, &work.0);
-    if let Some(g) = check::cached(build, "CIV3_DIR") {
-        o.game = g.into();
-    }
-    verify::verify(build, sp_only, mp_only, only, &o, first_failure)
+    let o = base_options(repo, &work.0);
+    verify::verify(exe, sp_only, mp_only, only, &o, first_failure)
 }
 
 #[cfg(unix)]
@@ -595,15 +592,11 @@ fn verify_cmd(argv: &[String]) -> i32 {
     if let Err(e) = verify::preflight(&repo, sp_only, mp_only, &only) {
         die(&e);
     }
-    let build = absolute(positional.first().map_or("build", |s| s));
-    let lock = heavy::acquire(&format!("golden verify {}", argv.join(" ")), &[build.as_path()]);
+    let build = build_of(&positional);
+    let lock = heavy::acquire(&format!("golden verify {}", argv.join(" ")), &[build_dir(&build)]);
     let start = std::time::Instant::now();
-    let result = (if build_first {
-        check::build_targets(&build, &[check::ON])
-    } else {
-        Ok(())
-    })
-    .and_then(|()| verify_selected(&build, sp_only, mp_only, &only, &repo, first_failure));
+    let result = (if build_first { build.bring_up_to_date() } else { Ok(()) })
+        .and_then(|()| verify_selected(&build.exe, sp_only, mp_only, &only, &repo, first_failure));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
@@ -625,7 +618,7 @@ fn record_cmd(argv: &[String]) -> i32 {
             "--no-build" => build_first = false,
             _ => {
                 if let Some(v) = a.strip_prefix("--oracle=") {
-                    oracle = Some(absolute(v));
+                    oracle = Some(Build::of(&absolute(v)));
                 } else if a.starts_with("--") {
                     die(USAGE);
                 } else {
@@ -637,29 +630,18 @@ fn record_cmd(argv: &[String]) -> i32 {
     if positional.len() > 1 {
         die(USAGE);
     }
-    let build = absolute(positional.first().map_or("build", |s| s));
+    let build = build_of(&positional);
     let repo = repo_root();
-    let mut writes = vec![build.as_path(), repo.as_path()];
-    writes.extend(oracle.as_deref());
+    let mut writes: Vec<&Path> = std::iter::once(&build).chain(&oracle).map(build_dir).collect();
+    writes.push(&repo);
     let lock = heavy::acquire(&format!("golden record {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first {
-        if let Some(o) = oracle.as_deref() {
-            check::build_comparison(std::slice::from_ref(&build), Some(o))
-        } else {
-            check::build_targets(&build, &[check::ON])
-        }
-    } else {
-        Ok(())
-    })
-    .and_then(|()| {
-        let work = Work::new();
-        let mut o = base_options(&repo, &work.0);
-        if let Some(g) = check::cached(&build, "CIV3_DIR") {
-            o.game = g.into();
-        }
-        verify::record(&build, oracle.as_deref(), &o)
-    });
+    let result = (if build_first { check::bring_up_to_date(std::slice::from_ref(&build), oracle.as_ref()) } else { Ok(()) })
+        .and_then(|()| {
+            let work = Work::new();
+            let o = base_options(&repo, &work.0);
+            verify::record(&build.exe, oracle.as_ref().map(|o| o.exe.as_path()), &o)
+        });
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
@@ -668,13 +650,10 @@ fn record_cmd(argv: &[String]) -> i32 {
     }
 }
 
-fn roundtrip_build(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, repo: &Path) -> Result<(bool, Vec<String>), String> {
+fn roundtrip_build(exe: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, repo: &Path) -> Result<(bool, Vec<String>), String> {
     let work = Work::new();
-    let mut o = base_options(repo, &work.0);
-    if let Some(g) = check::cached(build, "CIV3_DIR") {
-        o.game = g.into();
-    }
-    roundtrip::run(build, only, keep, verbose, &o)
+    let o = base_options(repo, &work.0);
+    roundtrip::run(exe, only, keep, verbose, &o)
 }
 
 fn roundtrip_cmd(argv: &[String]) -> i32 {
@@ -700,17 +679,13 @@ fn roundtrip_cmd(argv: &[String]) -> i32 {
             }
         }
     }
-    let build = absolute(positional.first().map_or("build", |s| s));
-    let mut writes = vec![build.as_path()];
+    let build = build_of(&positional);
+    let mut writes = vec![build_dir(&build)];
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden roundtrip {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first {
-        check::build_targets(&build, &[check::ON])
-    } else {
-        Ok(())
-    })
-    .and_then(|()| roundtrip_build(&build, &only, keep.as_deref(), verbose, &repo_root()));
+    let result = (if build_first { build.bring_up_to_date() } else { Ok(()) })
+        .and_then(|()| roundtrip_build(&build.exe, &only, keep.as_deref(), verbose, &repo_root()));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {

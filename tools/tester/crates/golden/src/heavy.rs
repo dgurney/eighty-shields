@@ -315,7 +315,7 @@ fn end_runs(holders: &[i32], owners: &[i32], with_holders: bool) {
 /// Ends the processes and everything they started, as `golden stop --now` ends
 /// a run: for `golden gate`, whose jobs stop once one of them fails. What the
 /// jobs started names this process, the lock's holder, as its owner, and leaves
-/// their tree where its parent ends first (ctest's tests, a verify's games):
+/// their tree where its parent ends first (cargo's tests, a verify's games):
 /// those are ended too, or one that outlives the gate keeps the lock's
 /// descriptor, and the next heavy run waits for it.
 pub fn end_processes(pids: &[i32]) {
@@ -942,9 +942,9 @@ mod tests {
         let all = [
             proc(1, 0, None),
             proc(100, 1, None),        // the gate, which holds the lock
-            proc(110, 100, Some(100)), // a job: ctest
+            proc(110, 100, Some(100)), // a job: cargo test
             proc(111, 110, Some(100)), // its test
-            proc(112, 1, Some(100)),   // a test its ctest left when it ended
+            proc(112, 1, Some(100)),   // a test its cargo left when it ended
             proc(113, 112, Some(100)), // that test's game
             proc(120, 100, Some(100)), // another job, still running
             proc(200, 1, Some(300)),   // another run's
@@ -961,7 +961,7 @@ mod tests {
     const PRESSURE: &str = "some avg10=12.50 avg60=3.00 avg300=1.00 total=12873064\nfull avg10=45.25 avg60=2.00 avg300=0.50 total=11933708\n";
 
     /// The walk to CIV3R_HEAVY_OWNER, which is how a step of a build that holds
-    /// the lock has it where the descriptor is closed (macOS's ninja).
+    /// the lock has it where the descriptor is closed (a build tool's child).
     #[test]
     fn a_process_parent_is_found() {
         assert_eq!(parent_of(unsafe { libc::getpid() }), unsafe { libc::getppid() });

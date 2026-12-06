@@ -5,11 +5,13 @@
 
 use std::ffi::{CStr, c_int, c_void};
 use std::ptr::{self, NonNull};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Once};
 use std::time::Duration;
 
+use civ3_core::process;
 use sdl3_sys::audio::*;
 use sdl3_sys::error::SDL_GetError;
+use sdl3_sys::hints::{SDL_HINT_AUDIO_DRIVER, SDL_HINT_DEFAULT, SDL_SetHintWithPriority};
 use sdl3_sys::init::{SDL_INIT_AUDIO, SDL_InitSubSystem, SDL_QuitSubSystem};
 
 use crate::output::{OpenError, PlaybackOpener};
@@ -20,6 +22,21 @@ fn sdl_error() -> String {
 	unsafe { CStr::from_ptr(SDL_GetError()) }
 		.to_string_lossy()
 		.into_owned()
+}
+
+// SDL's dummy audio outside the game's executable (process::interactive),
+// before SDL starts its audio. The hint's priority is below the
+// environment's, whose SDL_AUDIO_DRIVER still decides.
+fn default_audio_driver() {
+	static ONCE: Once = Once::new();
+	ONCE.call_once(|| {
+		if !process::interactive() {
+			// SAFETY: SDL copies the NUL-terminated strings.
+			unsafe {
+				SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, c"dummy".as_ptr(), SDL_HINT_DEFAULT)
+			};
+		}
+	});
 }
 
 // The stream, as a pull reaches it.
@@ -105,6 +122,7 @@ impl Playback {
 	// second, paused.
 	pub fn open(channels: u16, rate: u32) -> Result<Self, String> {
 		static OPENER: LazyLock<PlaybackOpener> = LazyLock::new(PlaybackOpener::default);
+		default_audio_driver();
 		// SAFETY: SDL counts the subsystem's users; every success is matched
 		// by a quit.
 		if !unsafe { SDL_InitSubSystem(SDL_INIT_AUDIO) } {

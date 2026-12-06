@@ -14,6 +14,11 @@ mod os {
 	type Object = *mut c_void;
 	type Selector = *mut c_void;
 
+	// UIKit has the generator's class, which the runtime finds by name.
+	#[link(name = "UIKit", kind = "framework")]
+	unsafe extern "C" {}
+
+	#[link(name = "objc")]
 	unsafe extern "C" {
 		fn objc_getClass(name: *const std::ffi::c_char) -> Object;
 		fn sel_registerName(name: *const std::ffi::c_char) -> Selector;

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Exercises the CMake launcher and golden workers on a private slot pool.
+# Exercises the civ3-slot launcher (tools/slot), as the gate builds it, and
+# golden workers on a private slot pool.
+#
+#   tools/tests/slots_test.sh <civ3-slot executable>
 set -euo pipefail
 slot=$1
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -151,7 +154,7 @@ EOF
 chmod +x "$tmp/build/Civ3Remaster"
 export SLOT_TEST_PLAYED=$tmp/played
 
-# A real golden worker waits on the C launcher, and the heavy drain
+# A real golden worker waits on the launcher, and the heavy drain
 # cancels its wait without making the stand-alone launcher honor the drain.
 "$slot" sh -c "$hold" sh "$tmp/golden-blocked" "$tmp/golden-release" &
 blocker=$!

@@ -1,51 +1,75 @@
 #![deny(unsafe_code)]
-//! The game's process entry: the C runtime's main, which takes the build's
-//! stamps, runs the launcher and the game (civ3-app) and ends the process
-//! with a failed start's status through the platform's exit, so that the
-//! platform's cleanup runs; the game's own end exits from within. On iOS
-//! SDL's UIKit start runs it, on the main thread, whose stack is too small
-//! for the game, so the game runs on a larger stack of its own.
+//! The game's executable: it takes the build's stamps, runs the launcher
+//! and the game (civ3-app) and ends the process with a failed start's status
+//! through the platform's exit, so that the platform's cleanup runs; the
+//! game's own end exits from within. On iOS SDL's UIKit start runs it, on
+//! the main thread, whose stack is too small for the game, so the game runs
+//! on a larger stack of its own.
+#![cfg_attr(target_os = "ios", no_main)]
 
 #[cfg(not(target_os = "ios"))]
-#[allow(unsafe_code)]
-#[unsafe(no_mangle)]
-extern "C" fn main(
-	_argc: std::ffi::c_int,
-	_argv: *const *const std::ffi::c_char,
-) -> std::ffi::c_int {
-	stamp::register();
+fn main() {
+	start();
 	civ3_core::process::exit(u32::from(civ3_app::run(std::env::args_os())))
 }
 
-// The build's commit and inputs key, from the build's stamps' object
-// (tools/stamp), which the executable links beside this archive: they
-// change with almost every commit, and only that object holds them, so
-// that this archive stays the same across commits that change nothing else.
-#[allow(unsafe_code)]
-mod stamp {
-	use std::ffi::{CStr, c_char};
+fn start() {
+	civ3_core::process::set_interactive();
+	stamp::register();
+}
 
+// The build's commit and inputs key, which platform/main's build script
+// writes (tools/stamp). They change with almost every commit: on Linux they
+// are in a section of their own, at a fixed size, so that an executable that
+// differs from another only in its stamps differs only there, which golden
+// gate's reuse of passes leaves out of the executable's key.
+mod stamp {
 	use civ3_core::version::{Stamp, set_stamp};
 
-	unsafe extern "C" {
-		fn civ3_build_commit() -> *const c_char;
-		fn civ3_inputs_key() -> *const c_char;
+	include!(concat!(env!("OUT_DIR"), "/civ3_stamp.rs"));
+
+	const FIELD: usize = 64;
+
+	#[repr(C)]
+	struct Stamps {
+		commit: [u8; FIELD],
+		inputs_key: [u8; FIELD],
 	}
 
-	fn text(stamp: *const c_char) -> &'static str {
-		// SAFETY: the object's stamps are NUL-terminated strings of the
-		// program's constant data.
-		unsafe { CStr::from_ptr(stamp) }
-			.to_str()
-			.unwrap_or("unknown")
+	// A stamp NUL-padded to its field.
+	const fn field(text: &str) -> [u8; FIELD] {
+		let text = text.as_bytes();
+		assert!(text.len() < FIELD);
+		let mut field = [0; FIELD];
+		let mut i = 0;
+		while i < text.len() {
+			field[i] = text[i];
+			i += 1;
+		}
+		field
+	}
+
+	#[allow(unsafe_code)]
+	#[cfg_attr(target_os = "linux", unsafe(link_section = ".civ3_stamp"))]
+	static STAMPS: Stamps = Stamps {
+		commit: field(COMMIT),
+		inputs_key: field(INPUTS_KEY),
+	};
+
+	fn text(field: &'static [u8; FIELD]) -> &'static str {
+		let end = field.iter().position(|&b| b == 0).unwrap_or(FIELD);
+		std::str::from_utf8(&field[..end]).unwrap_or("unknown")
 	}
 
 	pub(crate) fn register() {
-		// SAFETY: neither function takes arguments; each returns its stamp.
-		let (commit, inputs_key) = unsafe { (civ3_build_commit(), civ3_inputs_key()) };
+		// Read from the section: code that took the stamps' values instead
+		// would differ with every commit.
+		#[allow(unsafe_code)]
+		// SAFETY: a read of a static, which is aligned and initialised.
+		let stamps: &'static Stamps = Box::leak(Box::new(unsafe { std::ptr::read_volatile(&STAMPS) }));
 		set_stamp(Stamp {
-			commit: text(commit),
-			inputs_key: text(inputs_key),
+			commit: text(&stamps.commit),
+			inputs_key: text(&stamps.inputs_key),
 		});
 	}
 }
@@ -131,7 +155,7 @@ mod ios {
 
 	#[unsafe(no_mangle)]
 	extern "C" fn main(argc: c_int, argv: *mut *mut c_char) -> c_int {
-		super::stamp::register();
+		super::start();
 		// SAFETY: SDL starts UIKit and calls sdl_main with the arguments
 		// given, which the C runtime keeps for the process.
 		unsafe { sdl3_sys::main::SDL_RunApp(argc, argv, Some(sdl_main), std::ptr::null_mut()) }

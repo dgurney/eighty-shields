@@ -1,8 +1,8 @@
 //! The pool of build and test slots that checkouts share, so that work
 //! started in several worktrees at once does not overcommit the host's CPUs
-//! and memory: CMake's compiles, links and tests take slots through the
-//! `civ3-slot` launcher, and the golden master's games and the prefix
-//! replay's suffixes through this library.
+//! and memory: the gate's tests, the golden master's games and the prefix
+//! replay's suffixes take slots through this library, and any other command
+//! through the `civ3-slot` launcher.
 //!
 //! The pool is a directory of `flock` locks, `/tmp/civ3r-slots-<uid>` (or
 //! `CIV3R_SLOT_DIR`), which launchers built from other checkouts share. A job

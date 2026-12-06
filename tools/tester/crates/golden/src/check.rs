@@ -18,62 +18,83 @@ pub struct Pair {
 
 pub const ON: &str = "Civ3Remaster";
 
-/// What a CMake cache says of a variable.
-pub fn cached(build: &Path, name: &str) -> Option<String> {
-    let text = std::fs::read_to_string(build.join("CMakeCache.txt")).ok()?;
-    let mark = format!("{name}:");
-    text.lines().find(|l| l.starts_with(&mark))?.split_once('=').map(|(_, v)| v.to_owned())
+/// A build to play: its executable, and the checkout and cargo target directory
+/// that build it where it is a checkout's own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Build {
+    pub exe: PathBuf,
+    from: Option<(PathBuf, PathBuf)>,
+}
+
+impl Build {
+    /// What `arg` names: an executable, a directory that holds one, or a cargo
+    /// target directory, whose release build it is. A target directory beside a
+    /// checkout's Cargo.toml is that checkout's, which builds it; any other build is
+    /// played as it is, whatever it was built from.
+    pub fn of(arg: &Path) -> Build {
+        if arg.is_file() {
+            return Build { exe: arg.to_owned(), from: None };
+        }
+        let (target, exe) = if arg.join(ON).is_file() {
+            match arg.parent() {
+                Some(target) if arg.file_name().is_some_and(|n| n == "release") => (target.to_owned(), arg.join(ON)),
+                _ => return Build { exe: arg.join(ON), from: None },
+            }
+        } else {
+            (arg.to_owned(), arg.join("release").join(ON))
+        };
+        let checkout = target.parent().filter(|c| c.join("Cargo.toml").is_file() && c.join("platform/main/Cargo.toml").is_file());
+        let from = checkout.map(|c| (c.to_owned(), target.clone()));
+        Build { exe, from }
+    }
+
+    /// Builds the executable where a checkout builds it.
+    pub fn bring_up_to_date(&self) -> Result<(), String> {
+        let Some((checkout, target)) = &self.from else { return Ok(()) };
+        let status = cargo_build(checkout, target, "civ3-main").stdout(std::process::Stdio::null()).status();
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err(format!("building {} in {} failed", checkout.display(), target.display())),
+        }
+    }
+}
+
+/// `cargo build` of a package of `checkout` in `target` as the golden master plays
+/// it: the release profile and the checkout's lock file and cargo configuration.
+pub fn cargo_build(checkout: &Path, target: &Path, package: &str) -> Command {
+    let mut cmd = Command::new("cargo");
+    cmd.current_dir(checkout)
+        .args(["build", "--release", "--locked", "-p", package, "--target-dir"])
+        .arg(target)
+        .arg("-j")
+        .arg(heavy::jobs().to_string());
+    cmd
 }
 
 /// Pairs of builds to compare side by side (`<candidate> <reference>...`).
-pub fn pairs(builds: &[PathBuf]) -> Result<Vec<Pair>, String> {
+pub fn pairs(builds: &[Build]) -> Result<Vec<Pair>, String> {
     if builds.len() < 2 || builds.len() % 2 != 0 {
-        return Err("name pairs of build directories to compare (or pass --oracle=<build> <build>)".to_owned());
+        return Err("name pairs of builds to compare (or pass --oracle=<build> <build>)".to_owned());
     }
-    let mut out = Vec::new();
-    for b in builds.chunks(2) {
-        let (on, off) = (&b[0], &b[1]);
-        out.push(Pair {
-            on: on.join(ON),
-            off: off.join(ON),
-            label_on: on.display().to_string(),
-            label_off: off.display().to_string(),
-        });
-    }
-    Ok(out)
+    Ok(builds.chunks(2).map(|b| Pair::of(&b[0].exe, &b[1].exe)).collect())
 }
 
-pub fn comparison_pairs(builds: &[PathBuf], oracle: Option<&Path>) -> Result<Vec<Pair>, String> {
+impl Pair {
+    pub fn of(on: &Path, off: &Path) -> Pair {
+        Pair { on: on.to_owned(), off: off.to_owned(), label_on: on.display().to_string(), label_off: off.display().to_string() }
+    }
+}
+
+pub fn comparison_pairs(builds: &[Build], oracle: Option<&Build>) -> Result<Vec<Pair>, String> {
     let Some(oracle) = oracle else { return pairs(builds) };
     let [build] = builds else { return Err("--oracle takes one candidate build".into()) };
-    let on = build.join(ON);
-    let off = oracle.join(ON);
-    Ok(vec![Pair { label_on: on.display().to_string(), label_off: off.display().to_string(), on, off }])
+    Ok(vec![Pair::of(&build.exe, &oracle.exe)])
 }
 
-pub fn build_comparison(builds: &[PathBuf], oracle: Option<&Path>) -> Result<(), String> {
-    let Some(oracle) = oracle else { return bring_up_to_date(builds) };
-    build_targets(&builds[0], &[ON])?;
-    if builds[0] != oracle {
-        build_targets(oracle, &[ON])?;
-    }
-    Ok(())
-}
-
-pub(crate) fn build_targets(build: &Path, targets: &[&str]) -> Result<(), String> {
-    let status = Command::new("ninja")
-        .arg("-C").arg(build).arg("-j").arg(heavy::jobs().to_string())
-        .args(targets).stdout(std::process::Stdio::null()).status();
-    match status {
-        Ok(s) if s.success() => Ok(()),
-        _ => Err(format!("building {} failed", build.display())),
-    }
-}
-
-/// Brings the builds' `Civ3Remaster` executables up to date.
-pub fn bring_up_to_date(builds: &[PathBuf]) -> Result<(), String> {
-    for b in builds {
-        build_targets(b, &[ON])?;
+/// Brings the builds' executables up to date, the oracle's too.
+pub fn bring_up_to_date(builds: &[Build], oracle: Option<&Build>) -> Result<(), String> {
+    for b in builds.iter().chain(oracle.filter(|o| !builds.contains(o))) {
+        b.bring_up_to_date()?;
     }
     Ok(())
 }
