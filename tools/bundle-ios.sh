@@ -7,9 +7,9 @@
 #
 # A simulator build is signed ad hoc. A device build is signed with an Apple
 # Development identity and a provisioning profile for the app's bundle
-# identifier (IOS_BUNDLE_ID, dev.gurney.civ3remaster by default) that has the
-# entitlements of tools/ios/Civ3Remaster.entitlements; without one, Xcode
-# makes it (tools/ios/profile.sh). IOS_DEVICE, the identifier of the device
+# identifier (IOS_BUNDLE_ID, dev.gurney.civ3remaster by default), whose
+# entitlements the app is signed with; without one, Xcode makes it
+# (tools/ios/profile.sh). IOS_DEVICE, the identifier of the device
 # it goes on (deploy-ios.sh sets it), must be in the profile; Xcode
 # registers it with the team when it makes a new one. DEVELOPMENT_TEAM picks
 # the team when the keychain has identities of several.
