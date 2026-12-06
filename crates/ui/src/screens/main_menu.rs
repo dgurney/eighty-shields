@@ -19,7 +19,7 @@ use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::message_pump::pump_messages_idle;
 use crate::main_screen::MainScreen;
-use crate::screens::front_end::format_version_line;
+use crate::screens::front_end::draw_version_line;
 use crate::screens::screen_fit::screen_fit_at_menu;
 use crate::state::UiCx;
 
@@ -231,11 +231,7 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) -> u32 {
 
 	// "<version> - <remark>", or the version alone, plus the remaster
 	// suffix outside deterministic mode.
-	let version_len = format_version_line(cx);
-	let bottom = cx.gs.scenario.screen_height - 0xd;
-	let small = font(cx, 0xc, 0);
-	let line = cx.ui.version_line.view().to_vec();
-	Surface::draw_text_at(cx, surface, small, &line, 1, bottom as u32, version_len);
+	draw_version_line(cx, surface);
 	style(cx, 0x80007fff, none, 2, 2);
 
 	// The original (0x0054f01c) takes a quarter of the screen's width,

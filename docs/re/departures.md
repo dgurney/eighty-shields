@@ -29,6 +29,10 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 - **Native file dialogs on iOS/iPadOS:** Falls back to the in-game file window
   even when `WindowsFileBox` is enabled, because SDL provides no native file
   dialog on iOS.
+- **Title screen version line in the safe area:** The version line sits inside
+  the window's safe area, so an iPad's rounded corner and home indicator do not
+  clip it. Where the whole window is safe (desktops), it stays at the
+  original's bottom-left position.
 - **Debug unit placement:** After the debug unit popup (Shift+F1), each click
   on the map places a unit and keeps the create-unit mode on, even as the
   selected unit changes, so one popup can place several units. A right-click

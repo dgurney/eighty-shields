@@ -141,6 +141,40 @@ impl Mapping {
 		(clamp(fx, self.screen.width), clamp(fy, self.screen.height))
 	}
 
+	// `area`, in window points, as the screen pixels it covers, rounded to
+	// the nearest and clipped to the screen.
+	pub fn window_area_to_screen(&self, area: Rect) -> Rect {
+		let axis = |value: i32, ratio: f32, start: i32, span: i32, size: u32| {
+			((value as f32 * ratio - start as f32) * size as f32 / span.max(1) as f32)
+				.round()
+				.clamp(0.0, size as f32) as i32
+		};
+		let x = |value| {
+			axis(
+				value,
+				self.x_ratio,
+				self.rect.left,
+				self.rect.width(),
+				self.screen.width,
+			)
+		};
+		let y = |value| {
+			axis(
+				value,
+				self.y_ratio,
+				self.rect.top,
+				self.rect.height(),
+				self.screen.height,
+			)
+		};
+		Rect {
+			left: x(area.left),
+			top: y(area.top),
+			right: x(area.right),
+			bottom: y(area.bottom),
+		}
+	}
+
 	pub fn screen_to_window(&self, x: i32, y: i32) -> (f32, f32) {
 		(
 			(self.rect.left as f32
@@ -213,6 +247,14 @@ mod tests {
 		}
 		assert_eq!(mapping.window_to_screen(49.0, 0.0), (0, 0));
 		assert_eq!(mapping.window_to_screen(850.0, 0.0), (1023, 0));
+		assert_eq!(
+			mapping.window_area_to_screen(Rect::sized(0, 0, 900, 800)),
+			Rect::sized(0, 0, 1024, 768)
+		);
+		assert_eq!(
+			mapping.window_area_to_screen(Rect::sized(100, 0, 700, 780)),
+			Rect::sized(64, 0, 896, 749)
+		);
 		assert_eq!(
 			Layout {
 				integer_scale: true,

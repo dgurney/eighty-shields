@@ -679,6 +679,20 @@ pub fn apply_settings() {
 	state.note_window_size();
 }
 
+// The screen's part the host shows whole, clear of rounded corners and the
+// home indicator; the whole screen where nothing covers it.
+pub fn safe_area() -> Rect {
+	let lock = DISPLAY.lock();
+	let state = lock.borrow();
+	let size = state.size();
+	match state.window.and_then(Window::safe_area) {
+		Some((x, y, w, h)) => state
+			.mapping()
+			.window_area_to_screen(Rect::sized(x, y, w, h)),
+		None => Rect::sized(0, 0, size.width as i32, size.height as i32),
+	}
+}
+
 pub fn window_to_screen(x: f32, y: f32) -> (i32, i32) {
 	DISPLAY.lock().borrow().mapping().window_to_screen(x, y)
 }

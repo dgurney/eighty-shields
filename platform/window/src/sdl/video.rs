@@ -1,7 +1,7 @@
 use std::ffi::CStr;
 use std::ptr;
 
-use sdl3_sys::{hints::*, init::SDL_IsMainThread, properties::*, video::*};
+use sdl3_sys::{hints::*, init::SDL_IsMainThread, properties::*, rect::SDL_Rect, video::*};
 
 use civ3_io::config::Config;
 
@@ -73,6 +73,14 @@ impl Window {
 		let (mut w, mut h) = (0, 0);
 		unsafe { SDL_GetWindowSizeInPixels(self.raw(), &mut w, &mut h) };
 		(w, h)
+	}
+
+	// The window's part, in points, clear of the host's rounded corners,
+	// notches, and home indicator.
+	pub fn safe_area(self) -> Option<(i32, i32, i32, i32)> {
+		let mut area = SDL_Rect::default();
+		unsafe { SDL_GetWindowSafeArea(self.raw(), &mut area) }
+			.then_some((area.x, area.y, area.w, area.h))
 	}
 
 	pub fn set_size(self, width: i32, height: i32) {

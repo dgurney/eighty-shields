@@ -1226,6 +1226,26 @@ impl CampaignScreen {
 	}
 }
 
+/// Draws version_line at the screen's bottom left, as the title screen and
+/// the main menu show it.
+pub fn draw_version_line(cx: &mut UiCx<'_>, surface: SurfaceAt) {
+	let len = format_version_line(cx);
+	// Kept inside the host's safe area, where an iPad's rounded corner and
+	// home indicator would otherwise clip the original's bottom-left corner.
+	let safe = civ3_window::display::safe_area();
+	let font = cx.ui.font_table.get(0xc, 0);
+	let line = cx.ui.version_line.view().to_vec();
+	Surface::draw_text_at(
+		cx,
+		surface,
+		font,
+		&line,
+		(safe.left + 1) as u32,
+		(safe.bottom - 0xd) as u32,
+		len,
+	);
+}
+
 /// Formats version_line as "<version>[ - <remark>][ (remaster <commit>)]"
 /// and returns its length.
 pub fn format_version_line(cx: &mut UiCx<'_>) -> i32 {
@@ -1385,11 +1405,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 		// (slot 0xb4) for each, which answers 0.
 		let style = |cx: &mut UiCx<'_>, colour: u32| surface.get(cx).set_style0(colour, none, 2, 2);
 		style(cx, 0x80007fff);
-		let version_len = format_version_line(cx);
-		let y = screen_h - 0xd;
-		let font = cx.ui.font_table.get(0xc, 0);
-		let line = cx.ui.version_line.view().to_vec();
-		Surface::draw_text_at(cx, surface, font, &line, 1, y as u32, version_len);
+		draw_version_line(cx, surface);
 		style(cx, 0x80007fff);
 		let x = (screen_w - title_w) / 2;
 		let mut y = (screen_h - title_h) / 2 + 0x2c3;
