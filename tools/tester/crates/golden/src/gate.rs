@@ -1,46 +1,41 @@
 //! The gate: every check a push to main needs, as one pool of jobs.
 //!
-//! The build tree is built with stable Rust and the default C compiler. As soon
-//! as it is built, its ctest, its session verification and its save round trips
-//! start side by side, each a process of its own (ctest, or this tool's `golden
-//! verify` and `golden roundtrip`) whose output goes to a file and shows only if
-//! it fails. Beside them run the tooling's tests and the workspace's formatting
-//! check.
-//! What does the work in them, compiles, links, games and heavy tests, takes the
-//! machine's build and test slots (`crate::slots`), which keep the machine full
-//! but never overloaded. The first job to fail ends all the others.
+//! The game is built with stable Rust in a cargo target directory (`target` by
+//! default). As soon as it is built, the workspace's tests, its session
+//! verification and its save round trips start side by side, each a process of
+//! its own (`cargo test` of each workspace member and the shell scripts' tests,
+//! or this tool's `golden verify` and `golden roundtrip`) whose output goes to a
+//! file and shows only if it fails. Beside them run the tooling's tests and the
+//! workspace's formatting check.
+//! What does the work in them, games and tests, takes the machine's build and
+//! test slots (`crate::slots`), which keep the machine full but never
+//! overloaded. The first job to fail ends all the others.
 //!
 //! A check that passed before on the same inputs passes again without running
-//! (`crate::reuse`): a session, a save's round trip, the tree's ctest and the
-//! formatting check. `--fresh` reuses nothing.
+//! (`crate::reuse`): a session, a save's round trip, the workspace's tests and
+//! the formatting check. `--fresh` reuses nothing.
 //!
 //! A phase's time is its wall span, from its first job's start to its last's end,
 //! which overlaps other phases'; its CPU time is what its processes used.
 
+use crate::slots::{Request, Slots};
 use crate::{absolute, check, heavy, key, mp, receipt, repo_root, reuse, sessions, verify};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
 
-const USAGE: &str = "usage: golden gate [--no-build] [--fresh] [<build dir>]";
+const USAGE: &str = "usage: golden gate [--no-build] [--fresh] [<target dir>]";
 
-fn check_repo(repo: &Path, build: &Path) -> Result<bool, String> {
-    let configured = build.join("CMakeCache.txt").is_file();
-    if configured {
-        let source = check::cached(build, "CMAKE_HOME_DIRECTORY");
-        let canonical_source = source.as_deref().and_then(|p| Path::new(p).canonicalize().ok());
-        if canonical_source.as_deref() != Some(repo) {
-            return Err(format!("{} was configured from {}, expected {}", build.display(),
-                source.as_deref().unwrap_or("an unknown source tree"), repo.display()));
-        }
-        if check::cached(build, "CMAKE_GENERATOR").as_deref() != Some("Ninja") {
-            return Err(format!("{}: the gate builds with Ninja, and this tree was configured for another generator", build.display()));
-        }
-    }
-    Ok(configured)
-}
+/// The workspace members whose tests play the game in child processes on every
+/// CPU (the rule tests, the saves' loads and the runs of the game's executable):
+/// they take the whole shared pool.
+const HEAVY_PACKAGES: [&str; 4] = ["civ3-app", "civ3-game", "civ3-game-runs", "civ3-ui"];
+/// How long a member's tests may take to build, and to run once they have their
+/// slots.
+const TEST_BUILD_LIMIT: Duration = Duration::from_secs(3600);
+const TEST_LIMIT: Duration = Duration::from_secs(1800);
 
 /// A command that builds or tests the tree, with stable Rust whatever rustup's
 /// default.
@@ -50,20 +45,29 @@ fn stable(program: &str) -> Command {
     cmd
 }
 
-fn configure(repo: &Path, build: &Path) -> Command {
-    let mut cmd = stable("cmake");
-    cmd.arg("-S").arg(repo).arg("-B").arg(build).args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"]);
-    cmd
-}
-
-/// The lines of a job's output worth showing when it fails: from ninja's first
-/// failed edge on, or the end, without its progress lines.
+/// The lines of a job's output worth showing when it fails: its last 200.
 fn shown(log: &Path) -> String {
     let text = String::from_utf8_lossy(&std::fs::read(log).unwrap_or_default()).into_owned();
-    let progress = |l: &str| l.starts_with('[') && l.split_once("] ").is_some_and(|(n, _)| n[1..].split_once('/').is_some_and(|(a, b)| a.parse::<u64>().is_ok() && b.parse::<u64>().is_ok()));
-    let lines: Vec<&str> = text.lines().filter(|l| !progress(l)).collect();
-    let from = lines.iter().position(|l| l.starts_with("FAILED: ")).unwrap_or(lines.len().saturating_sub(200));
-    lines[from..].join("\n")
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(200)..].join("\n")
+}
+
+/// The packages of the workspace at `repo`, its root manifest's members, so that
+/// one added later has its tests run too.
+fn workspace_packages(repo: &Path) -> Result<Vec<String>, String> {
+    let read = |p: &Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
+    let root = read(&repo.join("Cargo.toml"))?;
+    let members = root.split_once("\nmembers = [").and_then(|(_, rest)| rest.split_once(']')).map(|(list, _)| list)
+        .ok_or("Cargo.toml: no members = [...] in its [workspace]")?;
+    let mut packages = Vec::new();
+    for member in members.split(',').map(|m| m.trim().trim_matches('"')).filter(|m| !m.is_empty()) {
+        let manifest = repo.join(member).join("Cargo.toml");
+        let text = read(&manifest)?;
+        let name = text.split_once("[package]\nname = \"").and_then(|(_, rest)| rest.split_once('"')).map(|(name, _)| name)
+            .ok_or_else(|| format!("{}: no name at the start of its [package]", manifest.display()))?;
+        packages.push(name.to_owned());
+    }
+    Ok(packages)
 }
 
 /// A pass to keep once the run is over, if what it was keyed by still holds.
@@ -79,13 +83,16 @@ struct Pending {
 /// What the phases of one run share.
 struct Gate {
     repo: PathBuf,
-    build: PathBuf,
+    /// The cargo target directory, and the game's executable in it.
+    target: PathBuf,
+    exe: PathBuf,
+    /// The install that the tests play.
+    game: PathBuf,
     start: Instant,
     work: PathBuf,
     /// A copy of this tool, which the jobs run: `cargo test` may build the original
     /// again meanwhile.
     tool: PathBuf,
-    jobs: usize,
     skip_build: bool,
     fresh: bool,
     store: reuse::Store,
@@ -136,6 +143,11 @@ impl Gate {
     /// Runs a job with its output into `log`: the CPU seconds it used, or None where it
     /// failed (which ends the run), drained, or never started because the run is ending.
     fn job(&self, phase: &str, log: &Path, cmd: &mut Command) -> Option<f64> {
+        self.job_within(phase, log, cmd, None)
+    }
+
+    /// A job that fails once it has run for `limit`, its processes ended.
+    fn job_within(&self, phase: &str, log: &Path, cmd: &mut Command, limit: Option<Duration>) -> Option<f64> {
         if self.stopping() {
             return None;
         }
@@ -171,11 +183,27 @@ impl Gate {
         let pid = child.id() as i32;
         let mut status = 0;
         let mut usage = unsafe { std::mem::zeroed::<libc::rusage>() };
-        while unsafe { libc::wait4(pid, &mut status, 0, &mut usage) } < 0 {
-            if std::io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
-                break;
+        let (ended, timed_out) = ((Mutex::new(false), Condvar::new()), AtomicBool::new(false));
+        std::thread::scope(|scope| {
+            if let Some(limit) = limit {
+                let (ended, timed_out) = (&ended, &timed_out);
+                scope.spawn(move || {
+                    let (done, wake) = ended;
+                    let (_done, wait) = wake.wait_timeout_while(done.lock().unwrap(), limit, |d| !*d).unwrap();
+                    if wait.timed_out() {
+                        timed_out.store(true, Ordering::SeqCst);
+                        heavy::end_processes(&[pid]);
+                    }
+                });
             }
-        }
+            while unsafe { libc::wait4(pid, &mut status, 0, &mut usage) } < 0 {
+                if std::io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
+                    break;
+                }
+            }
+            *ended.0.lock().unwrap() = true;
+            ended.1.notify_all();
+        });
         self.running.lock().unwrap().retain(|p| *p != pid);
         let seconds = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 * 1e-6;
         let cpu = seconds(usage.ru_utime) + seconds(usage.ru_stime);
@@ -191,6 +219,7 @@ impl Gate {
             return None;
         }
         let how = match code {
+            _ if timed_out.load(Ordering::SeqCst) => format!("timed out after {} s", limit.unwrap_or_default().as_secs()),
             Some(c) => format!("exit status {c}"),
             None => format!("signal {}", libc::WTERMSIG(status)),
         };
@@ -223,7 +252,7 @@ impl Gate {
         let phase = "tooling unit tests";
         let from = self.now();
         let mut cmd = Command::new("cargo");
-        cmd.args(["test", "--workspace", "--release", "--locked", "--manifest-path"]).arg(self.repo.join("tools/tester/Cargo.toml"));
+        cmd.current_dir(&self.repo).args(["test", "--workspace", "--release", "--locked", "--manifest-path"]).arg(self.repo.join("tools/tester/Cargo.toml"));
         // Its stand-in games take slots of a pool of their own rather than wait
         // behind the gate's real ones.
         let slots = self.work.join("tooling-slots");
@@ -264,33 +293,17 @@ impl Gate {
     /// The workspace's formatting, with stable's rustfmt.
     fn format_check(&self) {
         let mut cmd = Command::new("cargo");
-        cmd.args(["+stable", "fmt", "--all", "--check", "--manifest-path"]).arg(self.repo.join("Cargo.toml"));
+        cmd.current_dir(&self.repo).args(["+stable", "fmt", "--all", "--check", "--manifest-path"]).arg(self.repo.join("Cargo.toml"));
         self.source_check("rustfmt check", &[&["cargo", "+stable", "fmt", "--version"]], &[], &mut cmd);
     }
 
-    /// Configures the tree where it isn't and builds it; whether it is ready
-    /// for its tests.
+    /// Builds the game; whether it is ready for its tests.
     fn build(&self) -> bool {
         let phase = "build";
-        let configured = match check_repo(&self.repo, &self.build) {
-            Ok(c) => c,
-            Err(e) => {
-                self.fail(phase, &e, None);
-                return false;
-            }
-        };
         if !self.skip_build {
             let from = self.now();
-            let log = self.log(phase);
-            let mut cpu = 0.0;
-            if !configured {
-                let Some(c) = self.job(phase, &log, &mut configure(&self.repo, &self.build)) else { return false };
-                cpu += c;
-            }
-            let mut build = stable("cmake");
-            build.arg("--build").arg(&self.build).arg("--parallel").arg(self.jobs.to_string());
-            let Some(c) = self.job(phase, &log, &mut build) else { return false };
-            cpu += c;
+            let mut build = build_command(&self.repo, &self.target, "civ3-main");
+            let Some(cpu) = self.job(phase, &self.log(phase), &mut build) else { return false };
             self.pass(phase, from, cpu, None);
         }
         !self.stopping()
@@ -299,14 +312,12 @@ impl Gate {
     /// What every result of the tree is keyed by besides itself, and the tree's
     /// executable's key (None where it can't be keyed, so nothing of it is reused).
     fn keys(&self) -> Result<(Vec<(String, String)>, Option<String>), String> {
-        let game = check::cached(&self.build, "CIV3_DIR").map(PathBuf::from)
-            .unwrap_or_else(|| std::env::var_os("CIV3_DIR").map_or_else(|| self.repo.join("game_gog"), PathBuf::from));
-        let exe = executable_key(&self.build, &self.repo)?;
+        let exe = executable_key(&self.exe)?;
         let common = vec![
             ("tester".to_owned(), self.tester.clone()),
             ("environment".to_owned(), self.environment.clone()),
-            ("game".to_owned(), reuse::game(&game)?),
-            ("stamp comparable".to_owned(), reuse::stamp_comparable(&self.build).to_string()),
+            ("game".to_owned(), reuse::game(&self.game)?),
+            ("stamp comparable".to_owned(), reuse::stamp_comparable(&self.exe).to_string()),
         ];
         Ok((common, exe))
     }
@@ -328,19 +339,43 @@ impl Gate {
         self.pending.lock().unwrap().push(Pending { key, fields, executable: Some(exe.to_owned()), inputs });
     }
 
-    fn ctest(&self, common: &[(String, String)], exe: Option<&str>) {
-        let phase = "ctest";
+    /// `cargo test` of a workspace member, with the install and the game's
+    /// executable that the tests play.
+    fn cargo_test(&self, package: &str, build_only: bool) -> Command {
+        let mut cmd = stable("cargo");
+        cmd.current_dir(&self.repo).args(["test", "--release", "--locked", "-p", package, "--target-dir"]).arg(&self.target);
+        if build_only {
+            cmd.arg("--no-run");
+        }
+        cmd.env("CIV3_DIR", &self.game).env("CIV3_GAME", &self.exe);
+        cmd
+    }
+
+    /// The workspace's tests: each member's `cargo test` and the shell scripts'
+    /// tests. Each member's tests are built first, one member at a time, as each
+    /// takes its own selection of features; then they all run side by side, each
+    /// in the shared pool's slots.
+    fn workspace_tests(&self, common: &[(String, String)], exe: Option<&str>) {
+        let phase = "workspace tests";
         let from = self.now();
-        let mut cmd = stable("ctest");
-        cmd.arg("--test-dir").arg(&self.build).args(["--output-on-failure", "--no-tests=error", "--stop-on-failure"])
-            .arg("--parallel").arg(self.jobs.to_string());
-        let mut args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        args.extend(cmd.get_envs().map(|(k, v)| format!("{}={}", k.to_string_lossy(), v.map(|v| v.to_string_lossy().into_owned()).unwrap_or_default())));
+        let packages = match workspace_packages(&self.repo) {
+            Ok(p) => p,
+            Err(e) => return self.fail(phase, &e, None),
+        };
+        let slot = self.target.join("release/civ3-slot");
+        let scripts: Vec<(&str, Vec<PathBuf>)> = vec![
+            ("heavy", vec![self.repo.join("tools/tests/heavy_test.sh")]),
+            ("hooks", vec![self.repo.join("tools/tests/hooks_test.sh")]),
+            ("slots", vec![self.repo.join("tools/tests/slots_test.sh"), slot.clone()]),
+        ];
         // The tests read the whole repository (json_ban, the scripts' tests), so
-        // they are keyed by its inputs key besides the tree.
-        let keyed = match (exe, &self.inputs, reuse::tree(&self.build)) {
-            (Some(exe), Some(inputs), Ok(tree)) => Some(Self::result_key("ctest", &[
-                ("inputs".into(), inputs.clone()), ("tree".into(), tree), ("arguments".into(), args.join(" ").replace(&self.build.display().to_string(), "<build>")),
+        // they are keyed by its inputs key, and by what runs them.
+        let mut runs: Vec<String> = packages.iter().map(|p| format!("cargo test --release --locked -p {p}")).collect();
+        runs.extend(scripts.iter().map(|(name, _)| format!("script {name}")));
+        let identity = toolchain_identity(&[&["rustc", "+stable", "-vV"], &["cargo", "+stable", "-vV"]]);
+        let keyed = match (exe, &self.inputs, identity) {
+            (Some(exe), Some(inputs), Ok(toolchain)) => Some(Self::result_key("workspace tests", &[
+                ("inputs".into(), inputs.clone()), ("toolchain".into(), toolchain), ("runs".into(), runs.join("; ")),
             ], common, exe)),
             _ => None,
         };
@@ -348,12 +383,63 @@ impl Gate {
             self.pass(phase, from, 0.0, Some((0, 1)));
             return;
         }
-        if let Some(cpu) = self.job(phase, &self.log(phase), &mut cmd) {
-            if let (Some((key, fields)), Some(exe)) = (keyed, exe) && !self.skip_build {
-                self.keep(exe, key, fields, true);
-            }
-            self.pass(phase, from, cpu, Some((1, 0)));
+        let log = self.log(phase);
+        let mut cpu = 0.0;
+        let mut slot_build = build_command(&self.repo, &self.target, "civ3-slot");
+        let Some(c) = self.job(phase, &log, &mut slot_build) else { return };
+        cpu += c;
+        for package in &packages {
+            let Some(c) = self.job_within(phase, &log, &mut self.cargo_test(package, true), Some(TEST_BUILD_LIMIT)) else { return };
+            cpu += c;
         }
+        let total = Mutex::new(cpu);
+        let all_passed = AtomicBool::new(true);
+        std::thread::scope(|scope| {
+            for package in &packages {
+                let (total, all_passed) = (&total, &all_passed);
+                scope.spawn(move || {
+                    let request = if HEAVY_PACKAGES.contains(&package.as_str()) { Request::All } else { Request::ONE };
+                    let slots = match Slots::acquire(request) {
+                        Ok(s) => s,
+                        Err(_) if heavy::drain_requested() => {
+                            self.drained.store(true, Ordering::SeqCst);
+                            all_passed.store(false, Ordering::SeqCst);
+                            return;
+                        }
+                        Err(e) => {
+                            all_passed.store(false, Ordering::SeqCst);
+                            return self.fail(phase, &e, None);
+                        }
+                    };
+                    let mut cmd = self.cargo_test(package, false);
+                    slots.inherit(&mut cmd, false);
+                    let log = self.log(&format!("{phase} {package}"));
+                    match self.job_within(phase, &log, &mut cmd, Some(TEST_LIMIT)) {
+                        Some(c) => *total.lock().unwrap() += c,
+                        None => all_passed.store(false, Ordering::SeqCst),
+                    }
+                });
+            }
+            for (name, args) in &scripts {
+                let (total, all_passed) = (&total, &all_passed);
+                scope.spawn(move || {
+                    let mut cmd = Command::new("bash");
+                    cmd.current_dir(&self.repo).args(args);
+                    let log = self.log(&format!("{phase} {name}"));
+                    match self.job_within(phase, &log, &mut cmd, Some(TEST_LIMIT)) {
+                        Some(c) => *total.lock().unwrap() += c,
+                        None => all_passed.store(false, Ordering::SeqCst),
+                    }
+                });
+            }
+        });
+        if !all_passed.load(Ordering::SeqCst) {
+            return;
+        }
+        if let (Some((key, fields)), Some(exe)) = (keyed, exe) && !self.skip_build {
+            self.keep(exe, key, fields, true);
+        }
+        self.pass(phase, from, total.into_inner().unwrap(), Some((1, 0)));
     }
 
     /// Runs `golden <command> --passed=<file> <names>` for what can't be reused,
@@ -374,7 +460,7 @@ impl Gate {
         let mut cpu = 0.0;
         if !run.is_empty() {
             let passed_file = self.work.join(format!("{}.passed", phase.replace(['/', ' '], "-")));
-            let dir = self.build.display().to_string();
+            let dir = self.exe.display().to_string();
             let selected = format!("{select}{}", run.join(","));
             let mut cmd = self.tool(&[command, "--no-build", &selected, &format!("--passed={}", passed_file.display()), &dir]);
             let ran = self.job(phase, &self.log(phase), &mut cmd);
@@ -443,7 +529,7 @@ impl Gate {
             println!("the build keeps no record of what {} was linked from, so nothing of it is reused", check::ON);
         }
         std::thread::scope(|scope| {
-            scope.spawn(|| self.ctest(&common, exe.as_deref()));
+            scope.spawn(|| self.workspace_tests(&common, exe.as_deref()));
             let sessions = scope.spawn(|| self.sessions(&common, exe.as_deref()));
             if let Err(e) = self.round_trips(&common, exe.as_deref()) {
                 self.fail("save round trip", &e, None);
@@ -455,13 +541,26 @@ impl Gate {
     }
 }
 
-/// The key of the tree's executable, as `crate::reuse` makes it; None where the
-/// build keeps no record of what it was linked from.
-fn executable_key(build: &Path, repo: &Path) -> Result<Option<String>, String> {
-    let mut hashes = reuse::FileHashes::load(build.join("civ3-gate-hashes.txt"));
-    let exe = reuse::executable(build, repo, check::ON, &mut hashes)?.map(|(k, _)| k);
+/// `cargo build` of a package of the checkout as the gate builds it, with stable
+/// Rust.
+fn build_command(repo: &Path, target: &Path, package: &str) -> Command {
+    let mut cmd = check::cargo_build(repo, target, package);
+    cmd.env("RUSTUP_TOOLCHAIN", "stable");
+    cmd
+}
+
+/// The key of the game's executable, as `crate::reuse` makes it; None where it
+/// can't be keyed. What the key was made of is kept beside it.
+fn executable_key(exe: &Path) -> Result<Option<String>, String> {
+    let dir = exe.parent().unwrap_or(exe);
+    let mut hashes = reuse::FileHashes::load(dir.join("civ3-gate-hashes.txt"));
+    let keyed = reuse::executable(exe, &mut hashes)?;
     hashes.save();
-    Ok(exe)
+    if let Some((_, manifest)) = &keyed {
+        let path = dir.join("civ3-gate-key.txt");
+        std::fs::write(&path, manifest).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(keyed.map(|(key, _)| key))
 }
 
 /// What the commands print, which names a toolchain's versions, or why one
@@ -481,7 +580,7 @@ fn toolchain_identity(commands: &[&[&str]]) -> Result<String, String> {
 struct GateArgs {
     skip_build: bool,
     fresh: bool,
-    build: PathBuf,
+    target: PathBuf,
 }
 
 fn parse_args(args: &[String]) -> Result<GateArgs, &'static str> {
@@ -495,12 +594,12 @@ fn parse_args(args: &[String]) -> Result<GateArgs, &'static str> {
             _ => dirs.push(a.as_str()),
         }
     }
-    let build = match dirs.as_slice() {
-        [] => absolute("build"),
-        [build] => absolute(build),
+    let target = match dirs.as_slice() {
+        [] => absolute(crate::DEFAULT_BUILD),
+        [target] => absolute(target),
         _ => return Err(USAGE),
     };
-    Ok(GateArgs { skip_build, fresh, build })
+    Ok(GateArgs { skip_build, fresh, target })
 }
 
 /// The untracked files at `root` that would change the receipt key: those not
@@ -545,7 +644,7 @@ pub fn command(args: &[String]) -> i32 {
     let opts = parse_args(args).unwrap_or_else(|e| crate::die(e));
     let repo = repo_root().canonicalize().unwrap_or_else(|e| crate::die(&format!("source tree: {e}")));
     untracked_inputs(&repo).and_then(|f| refuse_untracked(&f)).unwrap_or_else(|e| crate::die(&e));
-    let lock = heavy::acquire("golden gate", &[opts.build.as_path()]);
+    let lock = heavy::acquire("golden gate", &[opts.target.as_path()]);
     let work = crate::Work::new();
     let start = Instant::now();
     let start_key = receipt::key(&repo);
@@ -563,12 +662,13 @@ pub fn command(args: &[String]) -> i32 {
         }
     };
     let gate = Gate {
+        exe: opts.target.join("release").join(check::ON),
+        game: std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), PathBuf::from),
         repo: repo.clone(),
-        build: opts.build.clone(),
+        target: opts.target.clone(),
         start,
         work: work.0.clone(),
         tool,
-        jobs: heavy::jobs(),
         skip_build: opts.skip_build,
         fresh: opts.fresh,
         store: reuse::Store::new(reuse::dir()),
@@ -638,9 +738,9 @@ pub fn command(args: &[String]) -> i32 {
     0
 }
 
-/// Keeps the passes of the run whose keys still hold: the tree's executable as it
-/// was when its checks began, and for the ctest and the formatting check, the
-/// inputs too.
+/// Keeps the passes of the run whose keys still hold: the game's executable as it
+/// was when its checks began, and for the workspace's tests and the formatting
+/// check, the inputs too.
 fn keep_passes(gate: &Gate, inputs_held: bool) {
     let pending = std::mem::take(&mut *gate.pending.lock().unwrap());
     let mut now: Option<Option<String>> = None;
@@ -650,7 +750,7 @@ fn keep_passes(gate: &Gate, inputs_held: bool) {
             continue;
         }
         if let Some(exe) = &p.executable {
-            let current = now.get_or_insert_with(|| executable_key(&gate.build, &gate.repo).ok().flatten());
+            let current = now.get_or_insert_with(|| executable_key(&gate.exe).ok().flatten());
             if current.as_deref() != Some(exe.as_str()) {
                 continue;
             }
@@ -674,11 +774,11 @@ mod tests {
         let a = parse_args(&[]).unwrap();
         assert!(!a.skip_build && !a.fresh);
         assert!(parse_args(&["--fresh".into()]).unwrap().fresh);
-        assert!(a.build.ends_with("build"));
+        assert!(a.target.ends_with("target"));
 
         let b = parse_args(&["--no-build".into(), "b".into()]).unwrap();
         assert!(b.skip_build);
-        assert!(b.build.ends_with("b"));
+        assert!(b.target.ends_with("b"));
 
         assert!(parse_args(&["--full".into()]).is_err());
         assert!(parse_args(&["--bogus".into()]).is_err());
@@ -686,12 +786,25 @@ mod tests {
     }
 
     #[test]
-    fn the_tree_builds_with_stable_rust() {
+    fn the_game_builds_with_stable_rust_in_its_checkout() {
         let args = |c: &Command| c.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
         let envs = |c: &Command| c.get_envs().map(|(k, v)| format!("{}={}", k.to_string_lossy(), v.unwrap_or_default().to_string_lossy())).collect::<Vec<_>>();
-        let cmd = configure(Path::new("/src"), Path::new("/tmp/build"));
-        assert_eq!(args(&cmd), ["-S", "/src", "-B", "/tmp/build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"]);
+        let cmd = build_command(Path::new("/src"), Path::new("/tmp/target"), "civ3-main");
+        assert_eq!(cmd.get_program(), "cargo");
+        assert_eq!(cmd.get_current_dir(), Some(Path::new("/src")), "the checkout's cargo configuration");
+        assert_eq!(args(&cmd)[..7], ["build", "--release", "--locked", "-p", "civ3-main", "--target-dir", "/tmp/target"]);
         assert_eq!(envs(&cmd), ["RUSTUP_TOOLCHAIN=stable"]);
+    }
+
+    #[test]
+    fn every_workspace_member_has_its_tests_run() {
+        let packages = workspace_packages(&repo_root()).unwrap();
+        for p in ["civ3-app", "civ3-game", "civ3-main", "civ3-stamp", "civ3-slot"] {
+            assert!(packages.iter().any(|q| q == p), "{p} in {packages:?}");
+        }
+        for p in HEAVY_PACKAGES {
+            assert!(packages.iter().any(|q| q == p), "the heavy {p} is a member");
+        }
     }
 
     #[test]

@@ -2,17 +2,14 @@
 //! slow, and an allowance that an agent can argue for is where the next one
 //! comes from, so the ban has no exceptions beyond the configuration files
 //! whose format their tools dictate, named here: .vscode/'s (the editor's),
-//! CMakePresets.json and vcpkg.json (the build's), and .claude/settings.json
-//! and .codex/hooks.json (the agent harnesses'). Growing that list takes
-//! editing this file.
+//! and .claude/settings.json and .codex/hooks.json (the agent harnesses').
+//! Growing that list takes editing this file.
 //!
 //! It fails on a file with "json" in its extension, on a JSON module that a
 //! Python import or a script's Python one-liner names, on "json" in a
 //! Cargo.toml or in the name of a crate of a Cargo.lock, on a JSON crate's
-//! path in Rust (`serde_json::`), on CMake's own JSON functions
-//! (string(JSON)) and a JSON library that CMakeLists.txt or cmake/ finds or
-//! fetches, on a C or C++ include of a JSON header or a JSON library's name,
-//! and on a JSON library that vcpkg.json asks for. Tools that speak only
+//! path in Rust (`serde_json::`), and on a C or C++ include of a JSON header
+//! or a JSON library's name. Tools that speak only
 //! JSON can still be used through their own filters (`gh --json ... --jq`,
 //! jq), which no code here imports. Docs (*.md) may mention JSON.
 //!
@@ -27,11 +24,7 @@ use crate::files;
 const SELF: &str = "tools/checks/src/json_ban.rs";
 
 fn allowed_json(rel: &str) -> bool {
-	rel.starts_with(".vscode/")
-		|| matches!(
-			rel,
-			"CMakePresets.json" | "vcpkg.json" | ".claude/settings.json" | ".codex/hooks.json"
-		)
+	rel.starts_with(".vscode/") || matches!(rel, ".claude/settings.json" | ".codex/hooks.json")
 }
 
 fn is_word(b: u8) -> bool {
@@ -282,54 +275,6 @@ fn cpp_library(code: &[u8]) -> bool {
 	words(code).any(|(word, _)| LIBRARIES.contains(&word))
 }
 
-/// CMake's own JSON functions, and a JSON library found or fetched.
-fn cmake_json(code: &[u8]) -> bool {
-	let call = |at: usize, name: &[u8]| {
-		if !word_starts(code, at) {
-			return None;
-		}
-		let i = spaces(code, at + name.len());
-		(code.get(i) == Some(&b'(')).then_some(i + 1)
-	};
-	let string = places(code, b"string").any(|at| {
-		call(at, b"string").is_some_and(|i| {
-			let i = spaces(code, i);
-			code[i..].starts_with(b"json") && word_ends(code, i + 4)
-		})
-	});
-	const FINDS: [&[u8]; 6] = [
-		b"find_package",
-		b"find_library",
-		b"find_path",
-		b"pkg_check_modules",
-		b"fetchcontent_declare",
-		b"externalproject_add",
-	];
-	string
-		|| FINDS.iter().any(|name| {
-			places(code, name).any(|at| {
-				call(at, name).is_some_and(|i| {
-					let end = code[i..]
-						.iter()
-						.position(|&b| b == b')')
-						.map_or(code.len(), |k| i + k);
-					contains(&code[i..end], b"json")
-				})
-			})
-		})
-}
-
-/// A library with json in its name in vcpkg.json.
-fn vcpkg_json(line: &[u8]) -> bool {
-	places(line, b"\"name\"").any(|at| {
-		let i = spaces(line, at + 6);
-		if line.get(i) != Some(&b':') {
-			return false;
-		}
-		quoted_json(line, spaces(line, i + 1), b"\"")
-	})
-}
-
 /// What is wrong with the file at `rel` (relative, with '/'), whose bytes
 /// are `text`.
 pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
@@ -353,9 +298,7 @@ pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
 	let cargo_toml = name == "Cargo.toml";
 	let cargo_lock = name == "Cargo.lock";
 	let rust = ext == "rs";
-	let cmake = name == "CMakeLists.txt" || ext == "cmake";
 	let cpp = matches!(ext.as_str(), "c" | "cc" | "cpp" | "h" | "hpp" | "m" | "mm");
-	let vcpkg = rel == "vcpkg.json";
 	for (n, line) in lower.split(|&b| b == b'\n').enumerate() {
 		let at = format!("{rel}:{}: ", n + 1);
 		if python_import(line) {
@@ -370,14 +313,8 @@ pub fn findings(rel: &str, text: &[u8]) -> Vec<String> {
 		if rust && rust_json(code_of(line, b"//")) {
 			out.push(format!("{at}a JSON crate used"));
 		}
-		if cmake && (cmake_json(code_of(line, b"#")) || cpp_library(code_of(line, b"#"))) {
-			out.push(format!("{at}JSON in the build's CMake code"));
-		}
 		if cpp && (cpp_include(line) || cpp_library(code_of(line, b"//"))) {
 			out.push(format!("{at}a JSON library in C or C++"));
-		}
-		if vcpkg && vcpkg_json(line) {
-			out.push(format!("{at}a JSON library from vcpkg"));
 		}
 	}
 	out
@@ -448,18 +385,9 @@ mod tests {
 		made.put(".gitignore", b"# ignored\n/build*/\ntools/tester/target/\n");
 		made.put(".vscode/settings.json", b"{}\n");
 		made.put(".vscode/launch.json", b"{}\n");
-		made.put("CMakePresets.json", b"{}\n");
-		made.put(
-			"vcpkg.json",
-			b"{ \"name\": \"civ3remaster\", \"dependencies\": [ { \"name\": \"sdl3\" } ] }\n",
-		);
 		made.put(".claude/settings.json", b"{}\n");
 		made.put(".codex/hooks.json", b"{}\n");
 		made.put("docs/testing.md", b"import json was the old way\n");
-		made.put(
-			"CMakeLists.txt",
-			b"# vcpkg.json lists Windows' libraries\nadd_test(NAME json_ban COMMAND json_ban_test)\n",
-		);
 		made.put(
 			"tools/a.sh",
 			b"gh issue view 1 --json state --jq .state\njq -r .status\n",
@@ -490,12 +418,12 @@ mod tests {
 	fn each_banned_form_fails() {
 		let made = made();
 		made.expect("the allowed files", 0);
-		let banned: [(&str, &[u8]); 18] = [
+		let banned: [(&str, &[u8]); 15] = [
 			("tools/receipt.json", b"{}\n"),
 			("tools/other/target/receipt.json", b"{}\n"),
 			("tools/data.jsonl", b"{}\n"),
 			(".claude/settings.local.json", b"{}\n"),
-			("sub/vcpkg.json", b"{}\n"),
+			("vcpkg.json", b"{}\n"),
 			("tools/c.py", b"import os, json\n"),
 			("tools/d.py", b"from json import loads\n"),
 			("tools/e.py", b"import orjson as j\n"),
@@ -513,15 +441,6 @@ mod tests {
 				"tools/tester/crates/x/src/lib.rs",
 				b"let v = serde_json::from_str(s);\n",
 			),
-			("cmake/Deps.cmake", b"string(JSON out GET ${text} name)\n"),
-			(
-				"cmake/Find.cmake",
-				b"find_package(nlohmann_json REQUIRED)\n",
-			),
-			(
-				"CMakeLists.txt",
-				b"FetchContent_Declare(json URL https://example.com/json.tar.xz)\n",
-			),
 			("hle/src/x.cpp", b"#include <nlohmann/json.hpp>\n"),
 			("hle/src/y.cpp", b"rapidjson::Document d;\n"),
 		];
@@ -534,11 +453,6 @@ mod tests {
 				None => made.remove(rel),
 			}
 		}
-		made.put(
-			"vcpkg.json",
-			b"{ \"dependencies\": [ { \"name\": \"nlohmann-json\" } ] }\n",
-		);
-		made.expect("vcpkg.json asking for a JSON library", 1);
 	}
 
 	#[test]

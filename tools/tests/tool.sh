@@ -5,6 +5,12 @@
 # times.
 set -euo pipefail
 tester=$(cd "$(dirname "$0")/../tester" && pwd)
+repo=$(cd "$tester/../.." && pwd)
+# The repository's git hooks, set for a fresh clone the first time anything
+# runs this.
+if [[ -e $repo/.git ]]; then
+	"$repo/tools/hooks/install.sh" --quiet
+fi
 target=${CARGO_TARGET_DIR:-$tester/target}
 mkdir -p "$target"
 target=$(cd "$target" && pwd)

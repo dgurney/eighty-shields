@@ -14,11 +14,14 @@ pub use video::{Desktop, Window, is_main_thread};
 
 use std::ffi::{CStr, CString};
 use std::ptr;
+use std::sync::Once;
 
+use civ3_core::process;
 use sdl3_sys::{
 	clipboard::*,
 	error::SDL_GetError,
 	events::*,
+	hints::{SDL_HINT_DEFAULT, SDL_HINT_VIDEO_DRIVER, SDL_SetHintWithPriority},
 	keyboard::{SDL_GetKeyFromScancode, SDL_GetModState, SDL_GetScancodeFromKey},
 	keycode::*,
 	mouse::*,
@@ -47,6 +50,25 @@ fn string(text: *const std::ffi::c_char) -> String {
 			.to_string_lossy()
 			.into_owned()
 	}
+}
+
+// SDL's offscreen video outside the game's executable (process::interactive),
+// before SDL starts its video or shows a message box. The hint's priority is
+// below the environment's, whose SDL_VIDEO_DRIVER still decides.
+fn default_video_driver() {
+	static ONCE: Once = Once::new();
+	ONCE.call_once(|| {
+		if !process::interactive() {
+			// SAFETY: SDL copies the NUL-terminated strings.
+			unsafe {
+				SDL_SetHintWithPriority(
+					SDL_HINT_VIDEO_DRIVER,
+					c"offscreen".as_ptr(),
+					SDL_HINT_DEFAULT,
+				)
+			};
+		}
+	});
 }
 
 pub fn error() -> String {

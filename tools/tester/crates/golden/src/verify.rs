@@ -270,12 +270,12 @@ fn mp_lines(name: &str, res: Result<Vec<play::Report>, String>) -> Result<Vec<St
     }
 }
 
-/// Plays the selected sessions on one build (`Civ3Remaster`) and checks every
+/// Plays the selected sessions on one build's executable and checks every
 /// machine-independent hash against `tools/tests/golden-hashes.txt`. The
 /// multiplayer sessions play beside the single-player ones: they mostly wait on
 /// their games' network timers.
 #[cfg(unix)]
-pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, base: &Options, first_failure: bool) -> Result<Verdict, String> {
+pub fn verify(exe: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, base: &Options, first_failure: bool) -> Result<Verdict, String> {
     let recorded = load(&base.repo)?;
     let sp_all = sessions::load(&base.repo)?;
     let mp_all = mp::load(&base.repo)?;
@@ -286,12 +286,11 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
         mp_chosen.iter().map(|s| Ok((s.name.clone(), key::mp_session_key(s, &base.repo)?))).collect::<Result<_, String>>()?;
     check_staleness(&recorded, &sp_keys, &mp_keys, !mp_only && only.is_none(), !sp_only && only.is_none())?;
 
-    let exe = build.join(check::ON);
     let o = Options { unset: true, ..base.clone() };
-    let jobs: Vec<Job> = sp_chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
+    let jobs: Vec<Job> = sp_chosen.iter().map(|s| Job { exe, session: s, options: &o, tag: String::new() }).collect();
     let plays: Vec<mp::Play> = mp_chosen
         .iter()
-        .map(|s| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new() })
+        .map(|s| mp::Play { paired: false, session: s, exes: vec![exe.to_owned(); s.games], tag: String::new() })
         .collect();
     // Sessions of both kinds may share a name, and so a folder: the multiplayer
     // ones play in a folder of their own.
@@ -371,26 +370,26 @@ fn snapshot_keys(repo: &Path) -> Result<(Vec<sessions::Session>, Vec<mp::Session
     Ok((sp_all, mp_all, sp_keys, mp_keys))
 }
 
-/// Plays all single-player and multiplayer sessions on `build` (comparing
-/// against `oracle` when given) and writes `tools/tests/golden-hashes.txt`
+/// Plays all single-player and multiplayer sessions on the executable `exe`
+/// (comparing against the executable `oracle` when given) and writes `tools/tests/golden-hashes.txt`
 /// ONLY if every session passes and no session definition or input save
 /// changed during playback.
 #[cfg(unix)]
-pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(), String> {
+pub fn record(exe: &Path, oracle: Option<&Path>, base: &Options) -> Result<(), String> {
     let (sp_all, mp_all, sp_keys_before, mp_keys_before) = snapshot_keys(&base.repo)?;
     let sp_refs: Vec<&sessions::Session> = sp_all.iter().collect();
     let mp_refs: Vec<&mp::Session> = mp_all.iter().collect();
 
     let (sp_by_name, mp_reports): (BTreeMap<String, Vec<String>>, BTreeMap<String, Vec<String>>) = if let Some(oracle) = oracle {
-        let pairs = check::comparison_pairs(std::slice::from_ref(&build.to_path_buf()), Some(oracle))?;
+        let pair = check::Pair::of(exe, oracle);
         let sp_work = base.work.join("sp");
         std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
         let sp_opts = Options { work: sp_work, ..base.clone() };
-        let sp_outcome = check::run(&pairs[0], &sp_refs, &sp_opts, None)?;
+        let sp_outcome = check::run(&pair, &sp_refs, &sp_opts, None)?;
         if sp_outcome.failed {
             return Err("golden check failed; refusing to write golden-hashes.txt".into());
         }
-        let (mp_ok, mp_reports) = crate::mp_check_sessions(build, oracle, &mp_refs, &base.repo)?;
+        let (mp_ok, mp_reports) = crate::mp_check_sessions(exe, oracle, &mp_refs, &base.repo)?;
         if !mp_ok {
             return Err("golden mp check failed; refusing to write golden-hashes.txt".into());
         }
@@ -402,14 +401,13 @@ pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(),
         }
         (sp_map, mp_reports)
     } else {
-        let exe = build.join(check::ON);
         let sp_work = base.work.join("sp");
         std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
         let sp_opts = Options { work: sp_work, unset: true, ..base.clone() };
-        let jobs: Vec<Job> = sp_refs.iter().map(|s| Job { exe: &exe, session: s, options: &sp_opts, tag: String::new() }).collect();
+        let jobs: Vec<Job> = sp_refs.iter().map(|s| Job { exe, session: s, options: &sp_opts, tag: String::new() }).collect();
         let plays: Vec<mp::Play> = mp_refs
             .iter()
-            .map(|s| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new() })
+            .map(|s| mp::Play { paired: false, session: s, exes: vec![exe.to_owned(); s.games], tag: String::new() })
             .collect();
         let mp_opts = Options { work: base.work.join("mp"), ..base.clone() };
         std::fs::create_dir_all(&mp_opts.work).map_err(|e| format!("{}: {e}", mp_opts.work.display()))?;

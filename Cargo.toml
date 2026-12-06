@@ -28,11 +28,25 @@ members = [
 ]
 resolver = "3"
 
+# SDL3 from pkg-config (the system's, or Homebrew's on macOS); the crates
+# that link it build it from source where the host has none to give
+# (Windows, iOS).
+[workspace.dependencies]
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["use-pkg-config"] }
+
 # Game arithmetic wraps in two's complement, as the original's does: integer
 # overflow never panics, in any profile, so debug and release builds compute
 # the same values.
 [profile.dev]
 overflow-checks = false
+
+# The build's stamps hash the source tree on every build (platform/main's
+# build script, which runs unoptimised): its SHA-1 at full speed.
+[profile.dev.package.sha1dc]
+opt-level = 3
+
+[profile.release.package.sha1dc]
+opt-level = 3
 
 [profile.test]
 overflow-checks = false
@@ -42,7 +56,8 @@ debug = "line-tables-only"
 panic = "abort"
 overflow-checks = false
 
-# CMake's CIV3_RELEASE: the game's speed at the cost of build time.
+# The game's speed at the cost of build time: the release build that
+# players get (`--profile release-lto --no-default-features`).
 [profile.release-lto]
 inherits = "release"
 lto = "fat"

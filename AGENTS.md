@@ -43,20 +43,20 @@ GitHub issues (`gh issue list`), not notes in docs.
 
 ## Build and run
 
-Configuring and building require no `CIV3_DIR` or game files:
+Building requires no `CIV3_DIR` or game files:
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-ninja -C build
-CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
+cargo build --release --locked -p civ3-main
+CIV3_DIR=$PWD/game_gog ./target/release/Civ3Remaster
 ```
 
-- `./run.sh [args]` builds and runs against `game_gog` (`--release` builds in
-  `build-release/` with `CIV3_RELEASE`).
+- `./run.sh [args]` builds and runs against `game_gog` (`--release` builds the
+  players' `release-lto` build, without the debug overlay, in
+  `target/release-lto/`).
 - macOS (Apple silicon): Homebrew deps in `README.md`; `CIV3R_CONTROL` socket
   paths max 103 bytes, so use a relative path.
-- Windows (VS Dev PowerShell): `cmake --preset windows`,
-  `cmake --build --preset windows`, or `.\run.ps1`.
+- Windows: `cargo build --release --locked -p civ3-main` with CMake on the
+  path for SDL3's source build (a VS Dev PowerShell has it), or `.\run.ps1`.
 - iOS / iPadOS (Mac + Xcode): `./run.sh --ios` (`--ios-sim`, `IOS_DEVICE`);
   `./deploy-ios.sh` installs only.
 
@@ -101,7 +101,7 @@ shared across checkouts/worktrees and checked by `tools/hooks/pre-push`.
 | Need | Command |
 |---|---|
 | Full gate + receipt | `tools/tests/tool.sh golden gate` |
-| Workspace tests | `ctest --test-dir build --output-on-failure -j $(nproc)` or `cargo test --workspace --release --locked` |
+| Workspace tests | `cargo test --workspace --release --locked` |
 | One rule group | `cargo test -p civ3-game --test rules <group>` (or `-p civ3-app`) |
 | Tooling tests | `cargo test --workspace --release --locked` (in `tools/tester`) |
 | Session hashes | `tools/tests/tool.sh golden verify [--sessions=...] [build]` |
@@ -110,8 +110,8 @@ shared across checkouts/worktrees and checked by `tools/hooks/pre-push`.
 | Single-build hashes (incl. screen) | `tools/tests/tool.sh golden [build [save dir]]` |
 | Coverage / benchmarks | `tools/tests/coverage.sh`, `tools/tests/bench.sh` |
 
-- **Headless:** `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy` (set
-  automatically for `cargo` via `.cargo/config.toml`).
+- **Headless:** `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy` (the
+  default for every program but the game's executable, so tests are headless).
 - **Interactive control:** launch with
   `CIV3R_DETERMINISTIC=1 CIV3R_CONTROL=<scratch>/ctl CIV3R_CONTROL_LOG=<scratch>/session.txt`
   and step via

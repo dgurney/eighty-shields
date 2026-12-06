@@ -7,7 +7,7 @@ remote/container checks. Policy on which checks a change requires lives in
 ## The gate
 
 ```sh
-tools/tests/tool.sh golden gate [--no-build] [--fresh] [<build dir>]
+tools/tests/tool.sh golden gate [--no-build] [--fresh] [<target dir>]
 ```
 
 Required before pushing changes to `crates/`, `Cargo.toml`, or `tools/tester/`
@@ -15,10 +15,11 @@ to `main`. Under the heavy-work lock, it runs one fail-fast job pool:
 
 - **Tooling tests:** `cargo test --workspace --release --locked` in `tools/tester`.
 - **Formatting:** `cargo +stable fmt --all --check`.
-- **Build & verify (`build` by default, Ninja + `RelWithDebInfo` + stable Rust):**
-  runs `ctest`, all 135 single-player and 35 multiplayer session hashes
-  (`golden verify --no-build`), and all 67 save round-trips
-  (`golden roundtrip --no-build`) concurrently once built.
+- **Build & verify (cargo target directory `target` by default, `cargo build
+  --release` with stable Rust):** runs the workspace tests (below), all 135
+  single-player and 35 multiplayer session hashes (`golden verify
+  --no-build`), and all 67 save round-trips (`golden roundtrip --no-build`)
+  concurrently once built.
 
 Verdicts:
 
@@ -33,9 +34,10 @@ Verdicts:
 
 Passing checks are cached in `${XDG_STATE_HOME:-~/.local/state}/civ3-results/`
 (shared across worktrees) keyed by inputs: session definitions, saves, expected
-hashes, the linked executable's inputs (excluding `civ3_stamp.o` on Linux),
-the install, the tool, and relevant environment variables. Markdown-only or
-stamp-only commits reuse all session and round-trip passes. Pass `--fresh` to
+hashes, the executable's loaded ELF sections (excluding its stamps' section
+`.civ3_stamp` and build id) and runtime libraries on Linux, the install, the
+tool, and relevant environment variables. Markdown-only or stamp-only commits,
+in any checkout, reuse all session and round-trip passes. Pass `--fresh` to
 bypass reuse.
 
 ### Receipts
@@ -53,8 +55,9 @@ exist, since they would change the key. Commit, delete, or ignore them
 
 ### Git hooks
 
-CMake configure installs `core.hooksPath = tools/hooks` automatically (via
-`tools/hooks/install.sh`):
+`tools/hooks/install.sh` sets `core.hooksPath = tools/hooks`; `./run.sh` and
+`tools/tests/tool.sh` run it, so a fresh clone has the hooks once either runs
+(or run it yourself):
 
 - `pre-push`: requires a matching `.gate` receipt to push changes to `crates/`,
   `Cargo.toml`, or `tools/tester/` to `main`.
@@ -66,22 +69,22 @@ CMake configure installs `core.hooksPath = tools/hooks` automatically (via
 
 ## Workspace and rule tests
 
-### ctest
+### The gate's workspace tests
 
-```sh
-ctest --test-dir build --output-on-failure -j $(nproc)
-```
+The gate builds each workspace member's tests in turn (`cargo test --release
+--no-run -p <member>`, as each takes its own features), then runs them side by
+side, each in the shared slots (`civ3-app`, `civ3-game`, `civ3-game-runs`, and
+`civ3-ui`, which play the game on every CPU, take the whole pool), with the
+install (`CIV3_DIR`) and the built game (`CIV3_GAME`):
 
-Runs:
-- `cargo_<member>` for every workspace crate (including `cargo_civ3-checks` for
-  `json_ban` and `statics`, and `cargo_civ3-stamp` for the build's stamps and,
-  on Unix, their inputs key against `inputs-tree.sh`'s), pre-built by the
-  `cargo_build` fixture.
-  `cargo_civ3-game-runs` runs the built `Civ3Remaster` (`CIV3_GAME`): headless
-  startup and CLI validation (`launch::*`), closing the window
-  (`window_close::*`), dynamic resize equivalence (`window_resize::*`), and the
-  Remaster Settings popup (`remaster_settings::*`).
-- `heavy`, `hooks`, and `slots` (Unix).
+- `civ3-checks` covers `json_ban` and `statics`; `civ3-stamp` the build's
+  stamps and, on Unix, their inputs key against `inputs-tree.sh`'s.
+- `civ3-game-runs` runs the built `Civ3Remaster`: headless startup and CLI
+  validation (`launch::*`), closing the window (`window_close::*`), dynamic
+  resize equivalence (`window_resize::*`), and the Remaster Settings popup
+  (`remaster_settings::*`).
+- Beside them, on Unix: `tools/tests/heavy_test.sh`, `hooks_test.sh`, and
+  `slots_test.sh` (with the `civ3-slot` launcher it builds).
 
 ### Cargo directly
 
@@ -89,14 +92,15 @@ Runs:
 CIV3_DIR=$PWD/game_gog cargo test --workspace --release --locked
 cargo test -p civ3-game --test rules [<group>]
 cargo test -p civ3-checks
-CIV3_DIR=$PWD/game_gog CIV3_GAME=$PWD/build/Civ3Remaster cargo test -p civ3-game-runs [<case>]
+CIV3_DIR=$PWD/game_gog CIV3_GAME=$PWD/target/release/Civ3Remaster cargo test -p civ3-game-runs [<case>]
 ```
 
-`.cargo/config.toml` sets `SDL_VIDEO_DRIVER=offscreen` and
-`SDL_AUDIO_DRIVER=dummy`. Tests requiring the game install skip cleanly when
-`CIV3_DIR` is unset, and `civ3-game-runs` also skips without `CIV3_GAME`. The
-movie decoder's comparison with `ffmpeg` is `tools/tests/bink-oracle.py`
-(`docs/movies.md`).
+Every program but the game's executable defaults SDL to its offscreen video
+and dummy audio drivers, so tests stay off the desktop (`SDL_VIDEO_DRIVER` and
+`SDL_AUDIO_DRIVER` override). Tests requiring the game install skip cleanly
+when `CIV3_DIR` is unset, and `civ3-game-runs` also skips without
+`CIV3_GAME`. The movie decoder's comparison with `ffmpeg` is
+`tools/tests/bink-oracle.py` (`docs/movies.md`).
 
 ### Rule tests
 
@@ -129,7 +133,11 @@ Useful env vars:
 ## Instruments
 
 Commands below run through `tools/tests/tool.sh` (which builds `civ3-golden` on
-demand) and acquire the heavy-work lock:
+demand) and acquire the heavy-work lock. A `build` is a cargo target directory
+(`target` by default) whose release build they play, an executable, or a
+directory that holds one. A target directory beside a checkout's `Cargo.toml`
+is built from that checkout first (unless `--no-build`), so an oracle can be
+another worktree's `target`; any other build is played as it is.
 
 - **Committed session hashes (`golden verify` / `golden record`):**
   - `tools/tests/tool.sh golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=[sp/|mp/]<name>,...] [--no-build] [build]`
@@ -161,10 +169,11 @@ demand) and acquire the heavy-work lock:
 - **Clock trace (`CIV3R_CLOCK_TRACE=<file>`):** logs every virtual-clock event
   in deterministic mode; `cut -d' ' -f2-` diffs two traces to the first
   divergence. `CIV3R_CLOCK_TRACE_STACKS=<first>[-<last>]` captures backtraces.
-- **Coverage:** build with `-DCIV3_COVERAGE=ON` and run
-  `tools/tests/coverage.sh [--mp] [--sessions=...] <build> <out>` (requires
-  matching `llvm-tools`; optional `rustfilt`). Matches functions against
-  original hex addresses and `tools/tests/unreached.txt`.
+- **Coverage:** `tools/tests/coverage.sh [--mp] [--sessions=...] <target dir> <out>`
+  builds the game with `-Cinstrument-coverage` in a target directory of its
+  own and plays the sessions on it (requires matching `llvm-tools`; optional
+  `rustfilt`). Matches functions against original hex addresses and
+  `tools/tests/unreached.txt`.
 - **Benchmarks:** `tools/tests/bench.sh <build> [session ...]` runs sessions
   serially (default 5 runs) and prints median wall/CPU times. Use
   `CIV3R_SCAN_MEMO=on` to benchmark without deterministic memo cross-checking.
@@ -178,24 +187,26 @@ demand) and acquire the heavy-work lock:
   `golden resume`. A watchdog exits 74 on low memory/disk
   (`CIV3R_MEM_FLOOR_MB`, `CIV3R_MEM_PRESSURE`, `CIV3R_DISK_FLOOR_MB`);
   `CIV3R_SESSION_TIMEOUT` (default 1800 s) kills hung games.
-- **Shared slots (`civ3-slot`):** on Unix (`CIV3_BUILD_SLOTS=ON`), C compiles,
-  links, tests, and golden replays share `/tmp/civ3r-slots-<uid>/` across
-  worktrees (`CIV3R_SLOTS` overrides size; `0` disables). Multiplayer plays
-  also reserve non-overlapping 32-port blocks under `/tmp/civ3r-ports-<uid>/`.
+- **Shared slots (`civ3-slot`):** on Unix, the gate's workspace tests and
+  golden replays share `/tmp/civ3r-slots-<uid>/` across worktrees
+  (`CIV3R_SLOTS` overrides size; `0` disables). Multiplayer plays also reserve
+  non-overlapping 32-port blocks under `/tmp/civ3r-ports-<uid>/`.
 - **Prefix replay (Linux):** headless SP runs fork from a shared quiescent root
   process for common script prefixes (`CIV3R_PREFIX_REPLAY=0` disables;
   `CIV3R_PREFIX_CROSSCHECK=1` cross-checks against fresh runs).
-- **Caches:** the `civ3-slot` launcher (built by cargo when CMake configures,
-  keyed by its sources) and ccache live in `~/.cache/civ3-remaster/`
-  (`CIV3_CACHE_DIR`, `-DCIV3_CCACHE=OFF`). Cargo artifacts live in
-  `<build>/cargo`.
+- **Builds:** Cargo's artifacts live in the target directory (`target/` by
+  default); scripts that build (`./run.sh`, `deploy-ios.sh`,
+  `tools/tests/coverage.sh`) do so under the heavy-work lock unless there is
+  nothing to compile (`tools/tests/heavy-build.sh`).
 
 ## Boat and containers
 
 - **Boat** (only when explicitly requested):
   `tools/tests/boat.sh <sandbox-id> <setup|gate|verify|collect>` uploads a
   source snapshot (never builds or `re/`), runs detached remotely, downloads to
-  `build-boat/<run>/`, and installs matching `.gate` receipts locally.
+  `build-boat/<run>/`, and installs matching `.gate` receipts locally. `setup`
+  builds SDL3 3.4 into the sandbox's `/usr/local` once, so that its builds
+  need no CMake.
 - **Containers:** `tools/tests/container.sh <arm64|amd64> <image|rpms|golden|verify|shell>`
   builds and tests inside a Fedora 45 container (ARM64 via `qemu-user-static`)
   with identical system libraries.

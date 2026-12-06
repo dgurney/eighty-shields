@@ -511,8 +511,7 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
     })?;
     // The root writes a branch's status when the branch ends. With none, it never
     // branched: an executable built before prefix replay plays the whole script and
-    // ignores the plan (a Civ3RemasterWithout that `ninja` left stale, as it is
-    // EXCLUDE_FROM_ALL), and a root may end before the cut.
+    // ignores the plan, and a root may end before the cut.
     let declined = if status.code() == Some(77) {
         Some(prefix.lines().last().unwrap_or("snapshot unavailable").to_owned())
     } else if !dirs.iter().any(|d| d.join("branch.log.status").exists()) {

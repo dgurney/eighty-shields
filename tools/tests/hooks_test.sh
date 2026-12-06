@@ -6,7 +6,7 @@
 # pre-commit refuses each thing the repository never holds; the agents'
 # PreToolUse hook refuses what gets past the hooks and passes ordinary commands;
 # install.sh sets the repository's settings.
-# It needs no install and no network. ctest runs it (CMakeLists.txt).
+# It needs no install and no network. golden gate runs it.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
@@ -287,6 +287,8 @@ git -C "$inst" config core.hooksPath custom/hooks
 "$inst/tools/hooks/install.sh" 2>"$tmp/install.err"
 check "install.sh leaves a setting someone set" [ "$(git -C "$inst" config core.hooksPath)" = custom/hooks ]
 check "and says so" grep -q 'core.hooksPath is custom/hooks here' "$tmp/install.err"
+"$inst/tools/hooks/install.sh" --quiet 2>"$tmp/install.err"
+check "but not with --quiet" [ ! -s "$tmp/install.err" ]
 
 if ((failures)); then
 	echo "$failures failed"

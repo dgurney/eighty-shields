@@ -123,16 +123,16 @@ fn write(dir: &Path, rel: &str, text: &str) {
 	std::fs::write(path, text).unwrap();
 }
 
-/// The stamp that `function` returns in a stamps' file.
-fn stamp_of<'a>(stamps: &'a str, function: &str) -> &'a str {
-	let from = &stamps[stamps.find(function).unwrap()..];
-	let open = from.find("c\"").unwrap() + 2;
+/// The stamp that the constant `name` holds in a stamps' file.
+fn stamp_of<'a>(stamps: &'a str, name: &str) -> &'a str {
+	let from = &stamps[stamps.find(&format!("const {name}: &str = \"")).unwrap()..];
+	let open = from.find('"').unwrap() + 1;
 	let close = open + from[open..].find('"').unwrap();
 	&from[open..close]
 }
 
 fn commit_stamp(stamps: &str) -> &str {
-	stamp_of(stamps, "civ3_build_commit")
+	stamp_of(stamps, "COMMIT")
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn a_tree_without_git_has_no_commit() {
 	write(&copy, "a.txt", "hello\n");
 	let stamps = s.stamp(&copy, &s.path("copy.rs"));
 	assert_eq!(commit_stamp(&stamps), "unknown");
-	assert_eq!(stamp_of(&stamps, "civ3_inputs_key"), s.tool_key(&copy));
+	assert_eq!(stamp_of(&stamps, "INPUTS_KEY"), s.tool_key(&copy));
 	assert_eq!(s.tool_key(&copy).len(), 40);
 }
 
@@ -243,6 +243,47 @@ fn an_archive_copy_has_no_commit_and_its_commits_key() {
 	let stamps = s.stamp(&copy, &s.path("copy.rs"));
 	assert_eq!(commit_stamp(&stamps), "unknown");
 	assert_eq!(s.tool_key(&copy), s.tool_key(&repo));
+}
+
+#[test]
+fn a_build_watches_what_can_change_its_stamps() {
+	let s = Scratch::new();
+	let repo = s.repo(
+		"repo",
+		&[
+			("Cargo.toml", "[workspace]\n"),
+			("README.md", "readme\n"),
+			("src/lib.rs", "// lib\n"),
+			("src/deep/a.rs", "// a\n"),
+			("tools/run.sh", "#!/bin/sh\n"),
+			("tools/test/b.sh", "#!/bin/sh\n"),
+			(".gitignore", "/tools/out/\n"),
+		],
+	);
+	write(&repo, "tools/out/x.o", "object\n");
+	let watched = civ3_stamp::stamps(&repo).watched;
+	let has = |rel: &str| watched.contains(&repo.join(rel));
+	for rel in [
+		"src",
+		"tools/test",
+		"tools/run.sh",
+		"Cargo.toml",
+		".gitignore",
+		".git/HEAD",
+		".git/refs/heads/main",
+	] {
+		assert!(has(rel), "{rel} in {watched:?}");
+	}
+	for rel in [
+		"",
+		"tools",
+		"tools/out",
+		"tools/out/x.o",
+		"src/lib.rs",
+		"README.md",
+	] {
+		assert!(!has(rel), "{rel} not in {watched:?}");
+	}
 }
 
 /// The inputs key against the script's.

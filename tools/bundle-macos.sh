@@ -4,8 +4,9 @@
 # libraries the executable needs from outside macOS (Homebrew's) in
 # Contents/Frameworks, so it runs from anywhere. It writes nothing inside
 # itself: settings, saves and screenshots go to ~/Library/Application
-# Support/Civ3Remaster (crates/app/src/main.rs). `ninja app` in a macOS build
-# runs this.
+# Support/Civ3Remaster (crates/app/src/main.rs). Players' app is of the
+# release build: tools/bundle-macos.sh target/release-lto/Civ3Remaster
+# game_gog Civ3Remaster.app.
 #
 # Signs ad hoc, or with $CODESIGN_IDENTITY.
 #
@@ -13,7 +14,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-	sed -n '12s/^# //p' "$0" >&2
+	sed -n '13s/^# //p' "$0" >&2
 	exit 2
 fi
 exe=$1

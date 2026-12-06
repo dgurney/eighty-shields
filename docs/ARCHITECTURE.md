@@ -76,8 +76,8 @@ Platform crates keep no game state; game crates call them directly as needed.
   golden replay, `golden gate`, save round-tripping, `savediff`, `savedebug`,
   `control`, and the heavy-work lock (`docs/testing.md`).
 - `tools/slot/` (`civ3-slot`): the build/test concurrency slot pool that
-  checkouts share: a library for golden's games and prefix replay's suffixes,
-  and the launcher that CMake's compiles, links, and tests run through.
+  checkouts share: a library for the gate's tests, golden's games, and prefix
+  replay's suffixes, and a launcher for any other command.
 - `tools/game-icon/` (`civ3-game-icon`): extracts the install's icon for the
   Linux desktop entry (`tools/install-linux.sh`).
 - `tools/hooks/`: git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`,
@@ -87,29 +87,42 @@ Platform crates keep no game state; game crates call them directly as needed.
 
 ## The build
 
-`CMakeLists.txt` builds `Civ3Remaster` with stable Rust and a C compiler:
+Cargo builds everything with stable Rust: `cargo build --release --locked -p
+civ3-main` makes `target/release/Civ3Remaster`.
 
-- Cargo builds `civ3-main` as a static library (`--locked`, under
-  `<build>/cargo`); CMake links it with the stamps' object (`civ3_stamp.o`),
-  SDL3, and system libraries.
-- `CMAKE_BUILD_TYPE=Debug` uses Cargo's `dev` profile, `CIV3_RELEASE=ON` uses
-  `release-lto` (fat LTO, 1 codegen unit), and other types use `release`. Every
-  profile disables `overflow-checks` so integer arithmetic wraps identically in
-  debug and release.
-- `CIV3_WERROR` (default ON) passes `-Dwarnings`. `CIV3_DEBUG_OVERLAY` is ON
-  except in `CIV3_RELEASE`. `CIV3_COVERAGE` enables `-Cinstrument-coverage`.
+- `civ3-main` (`platform/main`) is the executable. Its build script gives the
+  Windows executable its manifest (UTF-8 narrow strings) and an 8 MiB main
+  thread stack, and on Linux exports the symbols (`-rdynamic`), so that a
+  stripped executable's backtraces keep function names.
+- SDL3 comes through `sdl3-sys`: from pkg-config (3.4 or newer) on Linux and
+  macOS, built from source and linked statically on Windows and iOS, or on any
+  host with `--features sdl3-from-source`.
+- Profiles: `dev`, `release` (line tables), and `release-lto` (fat LTO, one
+  codegen unit), the players' build with `--no-default-features`, which leaves
+  out the debug overlay. Every profile disables `overflow-checks` so integer
+  arithmetic wraps identically in debug and release.
+- `.cargo/config.toml` denies warnings (`build.warnings`) and sets the iOS
+  deployment target (17.0). Coverage builds (`tools/tests/coverage.sh`) add
+  `-Cinstrument-coverage` and `--cfg civ3_coverage`.
+- Programs other than the game's executable, such as tests, default SDL to its
+  offscreen video and dummy audio drivers (`civ3_core::process::interactive`),
+  so `cargo test` stays off the desktop; `SDL_VIDEO_DRIVER` and
+  `SDL_AUDIO_DRIVER` still decide.
 - **Build stamps:** commit hash and source inputs key (compared by multiplayer
-  peers) are compiled only into `civ3_stamp.o`, so commits that touch nothing
-  else only relink and keep gate-reuse keys valid. Each build runs `civ3-stamp`
-  (`tools/stamp`, built for the host in `<build>/stamp`), which reads the tree
-  with gix rather than git and writes the stamps as Rust only when they change;
-  rustc compiles that into the object. The key equals
+  peers) are taken by `civ3-main`'s build script with `civ3-stamp`
+  (`tools/stamp`), which reads the tree with gix rather than git, and compiled
+  only into `civ3-main`, so commits that touch nothing else recompile only that
+  crate and relink. The script runs again only when what the stamps come from
+  changes (the tree's inputs, HEAD and its branch, git's configuration). On
+  Linux the stamps have a section of their own (`.civ3_stamp`), which the
+  gate's reuse leaves out of the executable's key. The key equals
   `tools/hooks/inputs-tree.sh --worktree`'s: it applies git's configuration
   and attributes as git does, so line-ending and file-mode settings (as on
   Windows) leave a checkout's key as its commit's.
-- **Reproducibility & caches:** builds use `-ffile-prefix-map` and
-  `--remap-path-prefix`. The `civ3-slot` helper and ccache live in the user
-  cache (`~/.cache/civ3-remaster/`).
+- **Reproducibility:** Cargo compiles the workspace with paths relative to its
+  root, so the same sources build the same loaded code in every checkout.
+- Only x86-64 and ARM64 are supported: `civ3-base` refuses to compile for
+  other architectures.
 
 ## State, memory, and layers
 
@@ -273,14 +286,14 @@ deterministic mode (`CIV3R_SCAN_MEMO=on|off|check`).
 ## Host platforms
 
 Supported on **x86-64** and **ARM64**: Linux (Vulkan), macOS Apple silicon
-(Metal, optional `.app` bundle), Windows ARM64 (VS Clang + static vcpkg,
-Vulkan), and iOS/iPadOS (Metal on device, `SDL_Renderer` on simulator, 16 MiB
+(Metal, optional `.app` bundle), Windows ARM64 (MSVC, static SDL3, Vulkan),
+and iOS/iPadOS (Metal on device, `SDL_Renderer` on simulator, 16 MiB
 game stack). Value hashes and saves match across x86-64 and ARM64.
 
 ## Testing and debugging aids
 
 - **Debug overlay (`civ3-overlay`):** toggle with `` ` `` / `§` (excluded from
-  screenshots and disabled by default in `CIV3_RELEASE`).
+  screenshots and left out of the players' build, `--no-default-features`).
 - **Environment variables:**
   - `CIV3R_LOG=trace|debug|info|warn|error`: log verbosity.
   - `CIV3R_DETERMINISTIC=1`: virtual clock, main-thread timers, reproducible

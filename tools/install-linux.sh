@@ -5,8 +5,9 @@
 # remaster then runs as it does an app bundle (crates/app/src/main.rs), with a
 # link in <prefix>/bin, a desktop entry and the game's icon. Nothing is written
 # inside it: settings, saves and screenshots go to
-# ${XDG_DATA_HOME:-~/.local/share}/Civ3Remaster. `ninja install-user` in a
-# Linux build runs this with the default prefix, ~/.local.
+# ${XDG_DATA_HOME:-~/.local/share}/Civ3Remaster. The default prefix is
+# ~/.local, and the build to install the release one:
+# tools/install-linux.sh target/release-lto/Civ3Remaster game_gog.
 #
 # The game files are copied only when the copy has none or another
 # conquests.biq, so installing a new build is quick.
@@ -16,7 +17,7 @@
 set -euo pipefail
 
 usage() {
-	sed -n '14,15s/^# //p' "$0" >&2
+	sed -n '15,16s/^# //p' "$0" >&2
 	exit 2
 }
 id=dev.gurney.civ3remaster

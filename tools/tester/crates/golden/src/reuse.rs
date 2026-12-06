@@ -2,14 +2,13 @@
 //! of everything that decides its result, and passes it again without running it
 //! while that key is the same.
 //!
-//! An executable's key is what it was linked from, as the linker itself recorded
-//! (`-Wl,--dependency-file`, which ninja keeps in its deps log; `ninja -t deps`):
-//! the content of every object, archive and library it read, but the stamps'
-//! object's (`civ3_stamp.o`, which holds only the commit hash and inputs key and
-//! changes with almost every commit), with the link command, the C compiler that
-//! drives the link and its linker, and the shared libraries it resolves at run
-//! time. Archives
-//! are keyed by their members' names and contents, not the dates `ar` gives them.
+//! An executable's key is what it loads: every section of its ELF file that is
+//! loaded, but the stamps' (`.civ3_stamp`, which holds only the commit hash and
+//! the inputs key and changes with almost every commit, platform/main) and the
+//! build id (a hash of the whole file, stamps included), with the shared
+//! libraries it resolves at run time. Cargo builds the same sources alike in
+//! every checkout: the paths in the loaded sections are relative to the
+//! checkout's root.
 //!
 //! Results live in plain `name = value` files beside the gate's receipts, one per
 //! key, shared across checkouts and worktrees; the oldest go once there are too many.
@@ -21,8 +20,13 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// The stamps' object, the one link input that is no part of an executable's key.
-const STAMP: &str = "civ3_stamp.o";
+/// The stamps' section, which is no part of an executable's key, and the place
+/// of the inputs key in it: after the commit's field, each of FIELD bytes
+/// (platform/main's `Stamps`).
+const STAMP: &str = ".civ3_stamp";
+const FIELD: usize = 64;
+/// The build id, a hash of the whole file, the stamps' section too.
+const BUILD_ID: &str = ".note.gnu.build-id";
 const KEEP: usize = 40_000;
 
 /// A key over `name = value` lines, in their order.
@@ -92,29 +96,6 @@ impl Store {
     }
 }
 
-/// The SHA-256 of an `ar` archive's members, names and contents, without the
-/// dates, owners and modes of their headers, which GNU ar sets from each object
-/// file; None for a file that isn't one.
-fn archive_hash(data: &[u8]) -> Option<String> {
-    let body = data.strip_prefix(b"!<arch>\n")?;
-    let mut h = Sha256::new();
-    let mut at = 0;
-    while at + 60 <= body.len() {
-        let header = &body[at..at + 60];
-        if &header[58..60] != b"`\n" {
-            return None;
-        }
-        let size: usize = std::str::from_utf8(&header[48..58]).ok()?.trim().parse().ok()?;
-        let start = at + 60;
-        let end = start.checked_add(size).filter(|e| *e <= body.len())?;
-        h.update(&header[..16]);
-        h.update((size as u64).to_le_bytes());
-        h.update(&body[start..end]);
-        at = end + (size & 1);
-    }
-    (at == body.len()).then(|| crate::save::hex(&h.finalize()))
-}
-
 /// Content hashes of files, kept by device, inode, size and change time, so that a
 /// file hashes once until it changes.
 pub struct FileHashes {
@@ -149,7 +130,7 @@ impl FileHashes {
                 scope.spawn(|| loop {
                     let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some(&i) = todo.get(k) else { return };
-                    let r = std::fs::read(&paths[i]).map(|d| archive_hash(&d).unwrap_or_else(|| sha256(&d)));
+                    let r = std::fs::read(&paths[i]).map(|d| sha256(&d));
                     found.lock().unwrap().push((i, r.map_err(|e| format!("{}: {e}", paths[i].display()))));
                 });
             }
@@ -171,30 +152,66 @@ impl FileHashes {
     }
 }
 
-fn ninja_tool(build: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("ninja").arg("-C").arg(build).args(args).stdin(Stdio::null()).output()
-        .map_err(|e| format!("ninja {}: {e}", args.join(" ")))?;
-    if !out.status.success() {
-        return Err(format!("ninja -C {} {}: {}", build.display(), args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+/// A section of an ELF file.
+struct Section<'a> {
+    name: String,
+    loaded: bool,
+    address: u64,
+    size: u64,
+    /// Its bytes in the file: none for one that has none there, as `.bss`.
+    content: &'a [u8],
 }
 
-/// A path as the key names it: relative to the build or source tree where it is in
-/// one, so that the same build in another checkout keys the same.
-fn named(p: &str, build: &Path, repo: &Path) -> String {
-    let b = build.display().to_string();
-    let r = repo.display().to_string();
-    if let Some(rest) = p.strip_prefix(&b) { format!("<build>{rest}") }
-    else if let Some(rest) = p.strip_prefix(&r) { format!("<source>{rest}") }
-    else { p.to_owned() }
+/// An ELF file's sections; None for a file that isn't a 64-bit little-endian ELF
+/// file, the hosts' (x86-64, ARM64).
+fn sections(data: &[u8]) -> Option<Vec<Section<'_>>> {
+    let bytes = |at: usize, n: usize| data.get(at..at.checked_add(n)?);
+    let u16_at = |at| Some(u16::from_le_bytes(bytes(at, 2)?.try_into().ok()?) as usize);
+    let u32_at = |at| Some(u32::from_le_bytes(bytes(at, 4)?.try_into().ok()?));
+    let u64_at = |at| Some(u64::from_le_bytes(bytes(at, 8)?.try_into().ok()?));
+    if bytes(0, 6)? != b"\x7fELF\x02\x01" {
+        return None;
+    }
+    let (table, entry, count) = (u64_at(0x28)? as usize, u16_at(0x3a)?, u16_at(0x3c)?);
+    // Each header's name (its offset in the names' section) and the section.
+    let header = |k: usize| {
+        let at = table.checked_add(k.checked_mul(entry)?)?;
+        let (kind, flags, address, offset, size) = (u32_at(at + 4)?, u64_at(at + 8)?, u64_at(at + 16)?, u64_at(at + 24)?, u64_at(at + 32)?);
+        // SHT_NOBITS has a size and no bytes in the file.
+        let content = if kind == 8 { &[][..] } else { bytes(offset as usize, size as usize)? };
+        // SHF_ALLOC: loaded.
+        Some((u32_at(at)? as usize, Section { name: String::new(), loaded: flags & 2 != 0, address, size, content }))
+    };
+    let names = header(u16_at(0x3e)?)?.1.content;
+    (0..count)
+        .map(|k| {
+            let (name, mut section) = header(k)?;
+            let name = names.get(name..)?;
+            section.name = String::from_utf8_lossy(&name[..name.iter().position(|&b| b == 0)?]).into_owned();
+            Some(section)
+        })
+        .collect()
 }
 
-fn which(program: &str) -> Option<PathBuf> {
-    if program.contains('/') {
-        return Some(PathBuf::from(program));
+/// The hash of what an ELF file loads (each loaded section, by name, address and
+/// size, and its bytes) but its stamps and build id; None for a file that isn't
+/// ELF.
+fn loaded(data: &[u8]) -> Option<String> {
+    let mut h = Sha256::new();
+    for s in sections(data)?.iter().filter(|s| s.loaded && s.name != STAMP && s.name != BUILD_ID) {
+        h.update(format!("{} {:#x} {}\0", s.name, s.address, s.size).as_bytes());
+        h.update(s.content);
     }
-    std::env::var_os("PATH").and_then(|path| std::env::split_paths(&path).map(|d| d.join(program)).find(|p| p.is_file()))
+    Some(crate::save::hex(&h.finalize()))
+}
+
+/// The inputs key in an executable's stamps, as it was built (hex digits, or
+/// "unknown" where it could not be taken).
+fn stamped_key(data: &[u8]) -> Option<String> {
+    let stamps = sections(data)?.into_iter().find(|s| s.name == STAMP)?;
+    let field = stamps.content.get(FIELD..2 * FIELD)?;
+    let end = field.iter().position(|&b| b == 0).unwrap_or(FIELD);
+    Some(String::from_utf8_lossy(&field[..end]).into_owned())
 }
 
 /// The shared libraries that `exe` resolves at run time, by `ldd`.
@@ -216,69 +233,31 @@ fn runtime_libraries(exe: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(libs)
 }
 
-/// What an executable of the tree was made of and runs with, a line each, and its
-/// key, the hash of those lines; Ok(None) where the build keeps no record of its
-/// link inputs (a linker without dependency files, or a link newer than its record),
-/// so that nothing of it can be reused.
-pub fn executable(build: &Path, repo: &Path, target: &str, hashes: &mut FileHashes) -> Result<Option<(String, String)>, String> {
+/// What an executable loads and runs with, a line each, and its key, the hash of
+/// those lines; Ok(None) where it can't be keyed (a host that isn't Linux, or a
+/// file that isn't ELF), so that nothing of it is reused.
+pub fn executable(exe: &Path, hashes: &mut FileHashes) -> Result<Option<(String, String)>, String> {
     if !cfg!(target_os = "linux") {
         return Ok(None);
     }
-    // Absolute, so that the names of the trees replaced in the link command are
-    // never part of a file's name (`build` in `_deps/sdl3-build/libSDL3.a`).
-    let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
-    let (build, repo) = (&absolute(build)?, &absolute(repo)?);
-    let deps = ninja_tool(build, &["-t", "deps", target])?;
-    let mut lines = deps.lines();
-    if !lines.next().is_some_and(|l| l.ends_with("(VALID)")) {
-        return Ok(None);
-    }
-    let inputs: Vec<&str> = lines.map(str::trim).filter(|l| !l.is_empty() && *l != STAMP && !l.ends_with(&format!("/{STAMP}"))).collect();
-    if inputs.is_empty() {
-        return Ok(None);
-    }
-    let mut manifest = String::new();
-    let command = ninja_tool(build, &["-t", "commands", "-s", target])?;
-    manifest += &format!("link {}\n", command.trim().replace(&build.display().to_string(), "<build>").replace(&repo.display().to_string(), "<source>"));
-    let mut files: Vec<(String, PathBuf)> = inputs.iter().map(|p| (format!("input {}", named(p, build, repo)), build.join(p))).collect();
-    // The C compiler links the executable.
-    let driver = crate::check::cached(build, "CMAKE_C_COMPILER").ok_or_else(|| format!("{}: no CMAKE_C_COMPILER", build.display()))?;
-    // A tree configured with a bare compiler name keeps it as given.
-    let driver = which(&driver).ok_or_else(|| format!("{}: CMAKE_C_COMPILER {driver} is not in PATH", build.display()))?;
-    files.push(("driver".into(), driver.clone()));
-    for tool in ["ld", "collect2"] {
-        let out = Command::new(&driver).arg(format!("-print-prog-name={tool}")).stdin(Stdio::null()).output().map_err(|e| format!("{}: {e}", driver.display()))?;
-        let name = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-        if let Some(p) = which(&name).filter(|p| p.is_file()) {
-            files.push((format!("tool {tool} {}", p.display()), p));
-        }
-    }
-    let exe = build.join(target);
-    for lib in runtime_libraries(&exe)? {
-        files.push((format!("runtime {}", lib.display()), lib));
-    }
-    let paths: Vec<PathBuf> = files.iter().map(|(_, p)| p.clone()).collect();
-    for ((what, _), hash) in files.iter().zip(hashes.hash_all(&paths)?) {
-        manifest += &format!("{what} {hash}\n");
+    let data = std::fs::read(exe).map_err(|e| format!("{}: {e}", exe.display()))?;
+    let Some(sections) = loaded(&data) else { return Ok(None) };
+    let mut manifest = format!("sections {sections}\n");
+    let libs = runtime_libraries(exe)?;
+    for (lib, hash) in libs.iter().zip(hashes.hash_all(&libs)?) {
+        manifest += &format!("runtime {} {hash}\n", lib.display());
     }
     // A game directory beside the executable takes the place of the install's.
-    manifest += &format!("bundled game {}\n", build.join("game").exists());
-    let dir = build.join("civ3-link-inputs");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let path = dir.join(format!("{target}.txt"));
-    std::fs::write(&path, &manifest).map_err(|e| format!("{}: {e}", path.display()))?;
+    manifest += &format!("bundled game {}\n", exe.with_file_name("game").exists());
     Ok(Some((sha256(manifest.as_bytes()), manifest)))
 }
 
-/// Whether the tree's inputs key, which network peers compare, is one that can be
-/// compared: a hex key, not "unknown". The handshake depends on that and on whether
-/// the peers' keys are equal, never on the key's value, and every game of a session
-/// runs the same executable.
-/// The key is the string that `civ3_inputs_key` returns in the stamps' source
-/// (tools/stamp), which the build writes beside the stamps' object.
-pub fn stamp_comparable(build: &Path) -> bool {
-    let text = std::fs::read_to_string(build.join("generated/civ3_stamp.rs")).unwrap_or_default();
-    let key = text.split_once("civ3_inputs_key").and_then(|(_, rest)| rest.split('"').nth(1));
+/// Whether the executable's inputs key, which network peers compare, is one that
+/// can be compared: a hex key, not "unknown". The handshake depends on that and on
+/// whether the peers' keys are equal, never on the key's value, and every game of
+/// a session runs the same executable.
+pub fn stamp_comparable(exe: &Path) -> bool {
+    let key = std::fs::read(exe).ok().and_then(|data| stamped_key(&data));
     key.is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
@@ -356,18 +335,6 @@ pub fn environment() -> String {
     sha256(vars.iter().map(|(k, v)| format!("{k}={v}\n")).collect::<String>().as_bytes())
 }
 
-/// What a tree's tests are, beyond its executables: its build files, which name
-/// every test, command and flag.
-pub fn tree(build: &Path) -> Result<String, String> {
-    let mut h = Sha256::new();
-    for f in ["build.ninja", "CMakeFiles/rules.ninja", "CTestTestfile.cmake", "CMakeCache.txt"] {
-        let p = build.join(f);
-        h.update(f.as_bytes());
-        h.update(std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?);
-    }
-    Ok(crate::save::hex(&h.finalize()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -379,43 +346,94 @@ mod tests {
         d
     }
 
-    fn member(name: &str, date: &str, data: &[u8]) -> Vec<u8> {
-        let mut h = format!("{name:<16}{date:<12}{:<6}{:<6}{:<8}{:<10}`\n", "1000", "1000", "100644", data.len()).into_bytes();
-        h.extend(data);
-        if data.len() % 2 == 1 {
-            h.push(b'\n');
+    /// A field of the stamps' section, NUL-padded.
+    fn field(text: &str) -> Vec<u8> {
+        let mut f = text.as_bytes().to_vec();
+        f.resize(FIELD, 0);
+        f
+    }
+
+    fn stamps(commit: &str, key: &str) -> Vec<u8> {
+        [field(commit), field(key)].concat()
+    }
+
+    /// An ELF file of `sections` (name, loaded, bytes), its names' section last.
+    fn elf(sections: &[(&str, bool, &[u8])]) -> Vec<u8> {
+        let mut names = vec![0u8];
+        let mut name_at = Vec::new();
+        for (name, ..) in sections {
+            name_at.push(names.len());
+            names.extend(name.as_bytes());
+            names.push(0);
         }
-        h
+        name_at.push(names.len());
+        names.extend(b".shstrtab\0");
+        let mut data = vec![0u8; 64];
+        data[..6].copy_from_slice(b"\x7fELF\x02\x01");
+        let mut placed = Vec::new();
+        for (.., content) in sections.iter().copied().chain([("", false, &names[..])]) {
+            placed.push((data.len(), content.len()));
+            data.extend(content);
+        }
+        let table = data.len();
+        for (k, (offset, size)) in placed.iter().enumerate() {
+            let loaded = sections.get(k).is_some_and(|s| s.1);
+            let mut h = [0u8; 64];
+            h[0..4].copy_from_slice(&(name_at[k] as u32).to_le_bytes());
+            h[4..8].copy_from_slice(&1u32.to_le_bytes());
+            h[8..16].copy_from_slice(&(if loaded { 2u64 } else { 0 }).to_le_bytes());
+            h[16..24].copy_from_slice(&(0x1000 * k as u64).to_le_bytes());
+            h[24..32].copy_from_slice(&(*offset as u64).to_le_bytes());
+            h[32..40].copy_from_slice(&(*size as u64).to_le_bytes());
+            data.extend(h);
+        }
+        data[0x28..0x30].copy_from_slice(&(table as u64).to_le_bytes());
+        data[0x3a..0x3c].copy_from_slice(&64u16.to_le_bytes());
+        data[0x3c..0x3e].copy_from_slice(&(placed.len() as u16).to_le_bytes());
+        data[0x3e..0x40].copy_from_slice(&(sections.len() as u16).to_le_bytes());
+        data
+    }
+
+    fn built(code: &[u8], stamped: &[u8], id: &[u8], debug: &[u8]) -> Vec<u8> {
+        elf(&[(".text", true, code), (STAMP, true, stamped), (BUILD_ID, true, id), (".debug_info", false, debug)])
     }
 
     #[test]
-    fn archives_key_by_members_not_dates() {
-        let ar = |date: &str, second: &[u8]| {
-            let mut a = b"!<arch>\n".to_vec();
-            a.extend(member("a.o/", date, b"abc"));
-            a.extend(member("b.o/", date, second));
-            a
-        };
-        let one = archive_hash(&ar("1700000000", b"xy")).unwrap();
-        assert_eq!(one, archive_hash(&ar("1800000000", b"xy")).unwrap());
-        assert_ne!(one, archive_hash(&ar("1700000000", b"xz")).unwrap());
-        assert_eq!(archive_hash(b"not an archive"), None);
+    fn an_executable_is_keyed_by_what_it_loads_but_its_stamps() {
+        let first = loaded(&built(b"code", &stamps("abc1234", "11"), b"id 1", b"debug 1")).unwrap();
+        assert_eq!(loaded(&built(b"code", &stamps("def5678", "22"), b"id 2", b"debug 2")), Some(first.clone()),
+            "only the stamps, the build id and what isn't loaded changed");
+        assert_ne!(loaded(&built(b"cod3", &stamps("abc1234", "11"), b"id 1", b"debug 1")), Some(first));
+        assert_eq!(loaded(b"#!/bin/sh\n"), None);
     }
 
     #[test]
-    fn a_tree_is_stamp_comparable_by_its_hex_inputs_key() {
+    fn a_build_is_stamp_comparable_by_its_hex_inputs_key() {
         let d = scratch("stamps");
-        assert!(!stamp_comparable(&d), "no stamps");
-        std::fs::create_dir_all(d.join("generated")).unwrap();
-        // civ3-stamp's source, the commit's stamp before the key's.
-        let stamps = |commit: &str, key: &str| {
-            format!("#[unsafe(no_mangle)]\npub extern \"C\" fn civ3_build_commit() -> *const core::ffi::c_char {{\n\tc\"{commit}\".as_ptr()\n}}\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn civ3_inputs_key() -> *const core::ffi::c_char {{\n\tc\"{key}\".as_ptr()\n}}\n")
-        };
-        let path = d.join("generated/civ3_stamp.rs");
-        std::fs::write(&path, stamps("unknown", "ba930ccf182e8636626181add4795681145fc3ef")).unwrap();
-        assert!(stamp_comparable(&d));
-        std::fs::write(&path, stamps("6d723d0a8", "unknown")).unwrap();
-        assert!(!stamp_comparable(&d));
+        let exe = d.join(crate::check::ON);
+        assert!(!stamp_comparable(&exe), "no executable");
+        std::fs::write(&exe, built(b"code", &stamps("unknown", "ba930ccf182e8636626181add4795681145fc3ef"), b"", b"")).unwrap();
+        assert!(stamp_comparable(&exe));
+        std::fs::write(&exe, built(b"code", &stamps("6d723d0a8", "unknown"), b"", b"")).unwrap();
+        assert!(!stamp_comparable(&exe));
+        std::fs::write(&exe, elf(&[(".text", true, b"code")])).unwrap();
+        assert!(!stamp_comparable(&exe), "no stamps");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_executable_is_keyed_with_its_libraries_and_a_bundled_game() {
+        let d = scratch("executable");
+        let exe = d.join(crate::check::ON);
+        std::fs::copy("/proc/self/exe", &exe).unwrap();
+        let mut h = FileHashes::load(d.join("hashes"));
+        let (first, manifest) = executable(&exe, &mut h).unwrap().expect("keyed");
+        assert!(manifest.starts_with("sections ") && manifest.contains("runtime /") && manifest.ends_with("bundled game false\n"), "{manifest}");
+        std::fs::create_dir(d.join("game")).unwrap();
+        assert_ne!(executable(&exe, &mut h).unwrap().expect("keyed").0, first);
+        std::fs::write(&exe, "#!/bin/sh\n").unwrap();
+        assert!(executable(&exe, &mut h).unwrap().is_none(), "a file that isn't ELF keys nothing");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -440,66 +458,6 @@ mod tests {
         s.prune(2);
         assert_eq!(std::fs::read_dir(d.join("results")).unwrap().count(), 2);
         assert!(s.has(&k), "the most recently used stays");
-        std::fs::remove_dir_all(&d).unwrap();
-    }
-
-    fn ninja(dir: &Path) {
-        let out = Command::new("ninja").arg("-C").arg(dir).output().unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
-    }
-
-    /// A tree whose `Civ3Remaster` "links" `a.o`, `lib.a` and the stamp library as
-    /// a linker with a dependency file would, into a copy of a real executable.
-    fn linked_tree(name: &str) -> PathBuf {
-        let d = scratch(name);
-        let exe = std::fs::read_link("/proc/self/exe").unwrap();
-        std::fs::write(d.join("CMakeCache.txt"), "CMAKE_C_COMPILER:FILEPATH=/usr/bin/cc\n").unwrap();
-        std::fs::write(d.join("build.ninja"), format!("rule link\n  command = cp {} $out && printf '%s: %s\\n' $out '$in' > $out.d\n  depfile = $out.d\n  deps = gcc\nbuild Civ3Remaster: link a.o lib.a {STAMP}\n", exe.display())).unwrap();
-        std::fs::write(d.join("a.o"), "object").unwrap();
-        let mut ar = b"!<arch>\n".to_vec();
-        ar.extend(member("m.o/", "1700000000", b"member"));
-        std::fs::write(d.join("lib.a"), &ar).unwrap();
-        std::fs::write(d.join(STAMP), "stamp 1").unwrap();
-        ninja(&d);
-        d
-    }
-
-    fn exe_key(d: &Path) -> String {
-        let mut h = FileHashes::load(d.join("hashes"));
-        executable(d, Path::new("/nowhere"), "Civ3Remaster", &mut h).unwrap().expect("keyed").0
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn an_executable_is_keyed_by_what_it_was_linked_from_but_the_stamps() {
-        let d = linked_tree("linked");
-        let first = exe_key(&d);
-        let manifest = std::fs::read_to_string(d.join("civ3-link-inputs/Civ3Remaster.txt")).unwrap();
-        assert!(manifest.contains("input a.o ") && manifest.contains("input lib.a ") && manifest.contains("runtime /"), "{manifest}");
-        assert!(!manifest.contains(&format!("input {STAMP}")), "{manifest}");
-        // Only the stamps changed, or an object was written again the same: a hit.
-        std::fs::write(d.join(STAMP), "stamp 2").unwrap();
-        std::fs::write(d.join("a.o"), "object").unwrap();
-        let mut ar = b"!<arch>\n".to_vec();
-        ar.extend(member("m.o/", "1800000000", b"member"));
-        std::fs::write(d.join("lib.a"), &ar).unwrap();
-        ninja(&d);
-        assert_eq!(exe_key(&d), first);
-        // An object, or an archive's member: a miss.
-        std::fs::write(d.join("a.o"), "object 2").unwrap();
-        ninja(&d);
-        let second = exe_key(&d);
-        assert_ne!(second, first);
-        let mut ar = b"!<arch>\n".to_vec();
-        ar.extend(member("m.o/", "1800000000", b"member 2"));
-        std::fs::write(d.join("lib.a"), &ar).unwrap();
-        ninja(&d);
-        assert_ne!(exe_key(&d), second);
-        // A link newer than its record keys nothing, so nothing is reused.
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        std::fs::write(d.join("Civ3Remaster"), "relinked by hand").unwrap();
-        let mut h = FileHashes::load(d.join("hashes"));
-        assert!(executable(&d, Path::new("/nowhere"), "Civ3Remaster", &mut h).unwrap().is_none());
         std::fs::remove_dir_all(&d).unwrap();
     }
 

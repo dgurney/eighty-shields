@@ -13,7 +13,7 @@ use sdl3_sys::hints::{
 use sdl3_sys::init::{SDL_INIT_EVENTS, SDL_INIT_VIDEO, SDL_Init, SDL_SetAppMetadata};
 use sdl3_sys::stdinc::SDL_free;
 
-use super::{c_string, error};
+use super::{c_string, default_video_driver, error};
 
 fn path(text: *const std::ffi::c_char) -> Option<PathBuf> {
 	// SAFETY: SDL returns a NUL-terminated UTF-8 path it owns, or null.
@@ -63,6 +63,7 @@ pub fn init_video(name: &str, version: &str, identifier: &str) -> Result<(), Str
 		c_string(version.as_bytes()),
 		c_string(identifier.as_bytes()),
 	);
+	default_video_driver();
 	// SAFETY: SDL copies the strings during each call.
 	unsafe {
 		SDL_SetAppMetadata(name.as_ptr(), version.as_ptr(), identifier.as_ptr());

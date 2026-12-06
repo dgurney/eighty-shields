@@ -33,7 +33,6 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 	fi
 	CIV3R_JOBS=$(getconf _NPROCESSORS_ONLN)
 	export CIV3R_JOBS
-	export CMAKE_BUILD_PARALLEL_LEVEL=$CIV3R_JOBS
 	export CIV3R_GOLDEN_WORK=$run/work
 	mkdir -p "$CIV3R_GOLDEN_WORK" "$run/results"
 	cd "$repo"
@@ -65,14 +64,10 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		shopt -u nullglob
 		exit "$status"
 	elif [[ $mode == verify ]]; then
+		# The game's target directory, apart from the tester's (CARGO_TARGET_DIR).
 		build=$root/build
-		fresh=()
-		if [[ -f $build/CMakeCache.txt ]] && ! rg -Fqx "CMAKE_HOME_DIRECTORY:INTERNAL=$repo" "$build/CMakeCache.txt"; then
-			fresh=(--fresh)
-		fi
-		cmake "${fresh[@]}" -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-		cmake --build "$build" --parallel "$CIV3R_JOBS"
-		ctest --test-dir "$build" --output-on-failure -j "$CIV3R_JOBS"
+		cargo build --release --locked -p civ3-main --target-dir "$build"
+		CIV3_GAME=$build/release/Civ3Remaster cargo test --workspace --release --locked --target-dir "$build"
 		"$golden" golden verify --no-build "$@" "$build"
 	fi
 	exit
@@ -158,11 +153,22 @@ if [[ $mode == setup ]]; then
 set -euo pipefail
 sudo apt-get update
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
-	build-essential cmake ninja-build git rsync pkg-config ccache gdb strace \
+	build-essential cmake git rsync pkg-config gdb strace \
 	libvulkan-dev libx11-dev libxext-dev libxrandr-dev \
 	libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
 	libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev \
 	libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
+# SDL3 3.4, which the game links through pkg-config and the system has no
+# package of: built once into /usr/local, so that the builds need no CMake.
+if ! pkg-config --atleast-version=3.4 sdl3; then
+	sdl=$(mktemp -d)
+	git clone --quiet --depth 1 --branch release-3.4.18 https://github.com/libsdl-org/SDL.git "$sdl"
+	cmake -S "$sdl" -B "$sdl/build" -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+	cmake --build "$sdl/build" --parallel "$(getconf _NPROCESSORS_ONLN)"
+	sudo cmake --install "$sdl/build"
+	sudo ldconfig
+	rm -rf "$sdl"
+fi
 mkdir -p /home/user/civ3-tests/runs /home/user/civ3-tests/cache
 # The gate's toolchain: stable builds the game and checks its formatting.
 rustup toolchain install stable --profile minimal --component rustfmt --no-self-update

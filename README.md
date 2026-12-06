@@ -38,57 +38,55 @@ tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # in
 
 ## Building
 
-Configuring and building require no `CIV3_DIR` or game files.
+Cargo builds everything; building requires no `CIV3_DIR` or game files.
+Warnings fail the build (`.cargo/config.toml`). A fresh clone's git hooks are
+set by `tools/hooks/install.sh`, which `./run.sh` and `tools/tests/tool.sh`
+run.
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, a C compiler, a recent stable Rust with
-Cargo, and on Linux the Vulkan loader. When SDL3 is not installed, the build
-fetches its source with git and builds it with the C compiler, which also links
-the executable. On macOS, install Xcode command line tools plus:
+Requirements: a recent stable Rust with Cargo, a C compiler for the link,
+SDL3 3.4 or newer with its development files (found with pkg-config), and on
+Linux the Vulkan loader. On macOS, install Xcode command line tools plus:
 
 ```sh
-brew install cmake ninja rust sdl3 innoextract   # sdl3 optional
+brew install rust sdl3 pkgconf innoextract
 ```
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-ninja -C build
+cargo build --release --locked -p civ3-main   # target/release/Civ3Remaster
 ```
 
-SDL3 3.4 or newer is taken from the system, else built from source. Cargo
-builds the game, the audio engine with Symphonia, the Bink movie decoder, the
-ENet transport, and the debug overlay with egui. A release build
-(`CIV3_RELEASE`) builds the Rust with fat LTO and one codegen unit, with the
-overlay off by default (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh
---release` builds and runs it in `build-release/`):
+Where the system has no SDL3 3.4, `--features sdl3-from-source` builds it
+from source, which takes CMake and, on Linux, SDL's
+[build dependencies](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies),
+X11's extensions' headers among them. Cargo builds the game, the audio engine with
+Symphonia, the Bink movie decoder, the ENet transport, and the debug overlay
+with egui. The release build that players get has fat LTO, one codegen unit,
+and no debug overlay (`./run.sh --release` builds and runs it):
 
 ```sh
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON
-ninja -C build-release
+cargo build --profile release-lto --no-default-features --locked -p civ3-main   # target/release-lto/Civ3Remaster
 ```
 
 ### Windows
 
-Install Visual Studio 2022+ with "Desktop development with C++" (the Windows
-SDK and linker), "C++ Clang tools for Windows" (the C compiler the preset
-uses), and "vcpkg package manager". Install a recent stable
-Rust with Cargo and the MSVC Rust target for the build architecture. From a
-Developer PowerShell for VS:
+Install Visual Studio 2022+ with "Desktop development with C++" (the MSVC
+compiler, Windows SDK, and linker) and "C++ CMake tools for Windows", and a
+recent stable Rust with Cargo and the MSVC Rust target for the build
+architecture. SDL3 is built from source and linked statically, so the
+executable needs no extra DLLs. With CMake on the path (a Developer
+PowerShell for VS has Visual Studio's):
 
 ```powershell
-cmake --preset windows
-cmake --build --preset windows
+cargo build --release --locked -p civ3-main   # target\release\Civ3Remaster.exe
 ```
-
-The preset uses Visual Studio's clang and static vcpkg libraries
-(`vcpkg.json`: SDL3), producing a standalone executable with no
-extra DLLs.
 
 ### iOS and iPadOS
 
-For iPhone and iPad builds, install a recent stable Rust with rustup and add
-the target for the device or simulator on the build Mac:
+For iPhone and iPad builds, install CMake (`brew install cmake`; SDL3 is
+built from source) and a recent stable Rust with rustup, and add the target
+for the device or simulator on the build Mac:
 
 ```sh
 rustup target add aarch64-apple-ios       # device
@@ -98,9 +96,9 @@ rustup target add aarch64-apple-ios-sim   # Apple silicon simulator
 ## Running
 
 ```sh
-./run.sh                                                       # build if needed, run against ./game_gog
-CIV3_DIR=<install> ./build/Civ3Remaster                        # or: ./build/Civ3Remaster --game-dir <install>
-cmake --install build --strip --prefix "<install>/Conquests"   # install next to Civ3Conquests.exe
+./run.sh                                                         # build if needed, run against ./game_gog
+CIV3_DIR=<install> target/release/Civ3Remaster                   # or: target/release/Civ3Remaster --game-dir <install>
+install -s target/release-lto/Civ3Remaster "<install>/Conquests"  # install next to Civ3Conquests.exe
 ```
 
 On Windows, `.\run.ps1` builds and runs against `game_gog` from any
@@ -112,14 +110,14 @@ the install. Press **F12** to save a screenshot to the `Conquests` folder.
 
 ## Packaging
 
-These targets copy the game files from `CIV3_DIR` (without saves or settings)
-into a self-contained package, storing user data (settings, saves,
-`conquests.ini`, screenshots) in a per-user data folder:
+These copy the game files from the install (without saves or settings) into
+a self-contained package of the release build, storing user data (settings,
+saves, `conquests.ini`, screenshots) in a per-user data folder:
 
 | Platform | Command | Result | Data folder |
 |---|---|---|---|
-| macOS | `ninja -C build app` | `build/Civ3Remaster.app` | `~/Library/Application Support/Civ3Remaster` |
-| Linux | `ninja -C build install-user` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
+| macOS | `tools/bundle-macos.sh target/release-lto/Civ3Remaster game_gog Civ3Remaster.app` | `Civ3Remaster.app` | `~/Library/Application Support/Civ3Remaster` |
+| Linux | `tools/install-linux.sh target/release-lto/Civ3Remaster game_gog` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
 | iOS, iPadOS | `./deploy-ios.sh` | App on the connected iPhone or iPad | App's Documents folder (Files app) |
 
 - **macOS:** signed ad hoc by default (`CODESIGN_IDENTITY` overrides).

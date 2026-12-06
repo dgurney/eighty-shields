@@ -7,7 +7,7 @@
 #
 #   tools/tests/container.sh <arm64|amd64> image            # build the image (once)
 #   tools/tests/container.sh <arm64|amd64> rpms             # its package versions
-#   tools/tests/container.sh <arm64|amd64> golden           # build the game, ctest, the golden master
+#   tools/tests/container.sh <arm64|amd64> golden           # build the game, its tests, the golden master
 #   tools/tests/container.sh <arm64|amd64> verify [args]    # build the game and verify committed session hashes
 #   tools/tests/container.sh <arm64|amd64> shell
 #
@@ -70,7 +70,7 @@ if [[ $cmd == image ]]; then
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False distro-sync && \
     dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False install \
-      gcc cmake ninja-build git cargo rust SDL3-devel \
+      gcc git cargo rust SDL3-devel \
       pkgconf-pkg-config rsync diffutils which procps-ng findutils file gdb-minimal && \
     dnf clean all
 EOF
@@ -80,13 +80,12 @@ fi
 case $cmd in
 rpms) script='rpm -qa --qf "%{NAME} %{VERSION}-%{RELEASE}\n" | sort' ;;
 golden)
-	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
-		ninja -C /work/build -j "$JOBS" && ctest --test-dir /work/build --output-on-failure &&
-		tools/tests/tool.sh golden /work/build' ;;
+	script='cargo build --release --locked -p civ3-main --target-dir /work/target -j "$JOBS" &&
+		CIV3_GAME=/work/target/release/Civ3Remaster cargo test --workspace --release --locked --target-dir /work/target -j "$JOBS" &&
+		tools/tests/tool.sh golden /work/target' ;;
 verify)
-	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
-		ninja -C /work/build -j "$JOBS" Civ3Remaster &&
-		tools/tests/tool.sh golden verify --no-build "$@" /work/build' ;;
+	script='cargo build --release --locked -p civ3-main --target-dir /work/target -j "$JOBS" &&
+		tools/tests/tool.sh golden verify --no-build "$@" /work/target' ;;
 shell) script='exec bash' ;;
 *)
 	echo "unknown command: $cmd" >&2
@@ -106,8 +105,11 @@ trap 'exit 143' TERM
 trap 'exit 130' INT
 # Without CIV3R_HEAVY_OWNER: podman's own processes outside the container
 # (conmon, its pause process) outlive this one, and the lock ends what has it
-# in its environment.
-run=(env -u CIV3R_HEAVY_OWNER podman run --rm --name "$name" "${tty[@]}" --arch "$arch" --security-opt label=disable
+# in its environment. Without podman's limit of 2048 tasks: the tests' games
+# start a software renderer's threads for each CPU, and Mesa's llvmpipe waits
+# forever for a thread it could not start.
+run=(env -u CIV3R_HEAVY_OWNER podman run --rm --name "$name" "${tty[@]}" --pids-limit=-1 --arch "$arch"
+	--security-opt label=disable
 	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game_gog}"):/game:ro" -v "$root:/work"
 	-e HOME=/work/home -e XDG_CACHE_HOME=/work/cache -e CIV3_DIR=/game -e JOBS="${JOBS:-8}"
 	-e SDL_VIDEO_DRIVER=offscreen -e SDL_AUDIO_DRIVER=dummy

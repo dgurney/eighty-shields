@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Builds the iOS app with game_gog/ (in build-ios/) and installs it on the
-# connected iPhone or iPad, without running it: start it from the home screen.
-# --sim installs it in one of Xcode's simulators (build-ios-sim/) instead.
-# --release builds the faster release build (the ios-release presets, in
-# build-ios-release/ or build-ios-sim-release/). IOS_DEVICE names the device
-# or simulator (devicectl's or simctl's name or identifier,
-# tools/ios-device.sh). run.sh --ios does this, then runs it.
+# Builds the iOS app with game_gog/ and installs it on the connected iPhone or
+# iPad, without running it: start it from the home screen. --sim installs it
+# in one of Xcode's simulators instead. --release builds the faster release
+# build that players get (cargo's release-lto profile, without the debug
+# overlay). The app is target/<target>/<profile>/Civ3Remaster.app, made and
+# signed by tools/bundle-ios.sh. IOS_DEVICE names the device or simulator
+# (devicectl's or simctl's name or identifier, tools/ios-device.sh). run.sh
+# --ios does this, then runs it.
 #
 #   ./deploy-ios.sh [--release] [--sim]
 #
 # The build runs under the machine's lock for heavy work
-# (tools/tests/heavy-build.sh).
+# (tools/tests/heavy-build.sh). SDL3 is built from source for iOS
+# (sdl3-sys), which takes CMake.
 set -euo pipefail
 cd "$(dirname "$0")"
 repo=$PWD
@@ -31,19 +33,18 @@ for arg; do
 		;;
 	esac
 done
-preset=ios build=build-ios
-[[ -n $sim ]] && preset=ios-simulator build=build-ios-sim
-[[ -n $release ]] && preset+=-release build+=-release
+triple=aarch64-apple-ios profile=release features=()
+[[ -n $sim ]] && triple+=-sim
+[[ -n $release ]] && profile=release-lto features=(--no-default-features)
 # Before the build, so a missing device doesn't wait for one.
 device=$(tools/ios-device.sh $sim)
-if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then
-	heavy_configure "$build" --preset "$preset" -DCIV3_DIR="$game"
-fi
+heavy_cargo build --locked --target "$triple" --profile "$profile" ${features[@]+"${features[@]}"} -p civ3-main
+dir=${CARGO_TARGET_DIR:-target}/$triple/$profile
 # The device's, so that the app is signed with a profile that has it.
 [[ -n $sim ]] || export IOS_DEVICE=$device
-heavy_ninja "$build" app
+tools/bundle-ios.sh "$dir/Civ3Remaster" "$game" "$dir/Civ3Remaster.app"
 if [[ -n $sim ]]; then
-	xcrun simctl install "$device" "$build/Civ3Remaster.app"
+	xcrun simctl install "$device" "$dir/Civ3Remaster.app"
 else
-	xcrun devicectl device install app --device "$device" "$build/Civ3Remaster.app"
+	xcrun devicectl device install app --device "$device" "$dir/Civ3Remaster.app"
 fi

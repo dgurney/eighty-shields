@@ -8,7 +8,11 @@ publish = false
 bytemuck = { version = "1", features = ["derive"] }
 civ3-core = { path = "../core" }
 egui = "0.33.3"
-sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
+sdl3-sys.workspace = true
+
+# Windows and iOS have no SDL3 to link: it is built from source, static.
+[target.'cfg(any(windows, target_os = "ios"))'.dependencies]
+sdl3-sys = { workspace = true, features = ["build-from-source-static"] }
 
 [build-dependencies]
 civ3-spirv = { path = "../spirv" }

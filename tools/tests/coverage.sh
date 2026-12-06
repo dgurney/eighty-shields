@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Runs the golden master's sessions on a build configured with
-# -DCIV3_COVERAGE=ON (rustc's -Cinstrument-coverage) and reports which of the
-# game's functions they reached.
+# Builds the game with its code's coverage counted (rustc's
+# -Cinstrument-coverage, and civ3_coverage, which has the game write its
+# counters as it exits) in a cargo target directory of its own, runs the
+# golden master's sessions on it and reports which of the game's functions
+# they reached.
 #
-#   tools/tests/coverage.sh [--mp] [--sessions=<list>] <build> <out>
+#   tools/tests/coverage.sh [--mp] [--sessions=<list>] <target dir> <out>
 #
 # Per-session raw profiles are kept in <out>/<session>.profraw (for --mp,
 # <out>/<session>-<game>.profraw), and hashes in <out>/golden.txt (or
@@ -33,24 +35,37 @@ while [[ ${1:-} == --* ]]; do
 	case $1 in
 	--mp) mp=1; shift ;;
 	--sessions=*) sessions+=("$1"); shift ;;
-	*) echo "usage: $0 [--mp] [--sessions=<list>] <build> <out>" >&2; exit 2 ;;
+	*) echo "usage: $0 [--mp] [--sessions=<list>] <target dir> <out>" >&2; exit 2 ;;
 	esac
 done
-build=${1:?usage: $0 [--mp] [--sessions=<list>] <build> <out>}
-out=${2:?usage: $0 [--mp] [--sessions=<list>] <build> <out>}
+build=${1:?usage: $0 [--mp] [--sessions=<list>] <target dir> <out>}
+out=${2:?usage: $0 [--mp] [--sessions=<list>] <target dir> <out>}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+mkdir -p "$build" "$out"
 build=$(cd "$build" && pwd)
+out=$(cd "$out" && pwd)
 CIV3_DIR=${CIV3_DIR:-$repo/game_gog}
 export CIV3_DIR
-if [[ ! -f $build/CMakeCache.txt ]] || ! grep -q '^CIV3_COVERAGE:BOOL=ON' "$build/CMakeCache.txt"; then
-	echo "coverage.sh: $build is not a coverage build (-DCIV3_COVERAGE=ON)" >&2
-	exit 2
+
+# The game's build for the host, named as a target, with the flags of the
+# host target's configuration: they reach the game alone, not its build
+# scripts or the golden master's tool, whose counters would be left wherever
+# they run. The paths in the counters' records are relative to the checkout,
+# whichever it is.
+host=$(rustc -vV | sed -n 's/^host: //p')
+cd "$repo"
+source tools/tests/heavy-build.sh
+heavy_cargo build --release --locked -p civ3-main --target "$host" --target-dir "$build" \
+	--config "target.$host.rustflags = [\"-Cinstrument-coverage\", \"--cfg\", \"civ3_coverage\", \"--remap-path-prefix=$repo=.\"]"
+exe=$build/$host/release/Civ3Remaster
+if ! grep -q __llvm_profile_runtime < <(nm "$exe"); then
+	echo "coverage.sh: $exe counts no coverage" >&2
+	exit 1
 fi
 
 # The LLVM tools that read the profiles of the build's rustc: its LLVM's major
 # version, from rustup's llvm-tools beside it, or an LLVM of that version.
 llvm=$(rustc -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
-host=$(rustc -vV | sed -n 's/^host: //p')
 rust_tools=$(rustc --print sysroot)/lib/rustlib/$host/bin
 llvm_tool() {
 	local c
@@ -67,15 +82,13 @@ llvm_tool() {
 profdata=$(llvm_tool llvm-profdata)
 cov=$(llvm_tool llvm-cov)
 
-mkdir -p "$out"
-out=$(cd "$out" && pwd)
 rm -f "$out"/*.profraw "$out/coverage.profdata" "$out/report.txt" "$out/functions.txt" "$out/coverage.lcov" \
 	"$out/addresses.txt"
 
 if [[ -n $mp ]]; then
-	COVERAGE_DIR=$out "$repo/tools/tests/tool.sh" golden mp ${sessions[@]+"${sessions[@]}"} "$build" >"$out/mp.txt"
+	COVERAGE_DIR=$out "$repo/tools/tests/tool.sh" golden mp ${sessions[@]+"${sessions[@]}"} "$exe" >"$out/mp.txt"
 else
-	COVERAGE_DIR=$out "$repo/tools/tests/tool.sh" golden ${sessions[@]+"${sessions[@]}"} "$build" >"$out/golden.txt"
+	COVERAGE_DIR=$out "$repo/tools/tests/tool.sh" golden ${sessions[@]+"${sessions[@]}"} "$exe" >"$out/golden.txt"
 fi
 
 shopt -s nullglob
@@ -102,9 +115,8 @@ for d in rustfilt "$(dirname "$cov")/llvm-cxxfilt" llvm-cxxfilt c++filt; do
 	fi
 done
 sources=("$repo/crates" "$repo/platform")
-# The build names its sources relative to the build directory
-# (--remap-path-prefix), so that every checkout's build is the same.
-common=(--compilation-dir="$build" "$build/Civ3Remaster" -instr-profile="$out/coverage.profdata")
+# The build names its sources relative to the checkout (--remap-path-prefix).
+common=(--compilation-dir="$repo" "$exe" -instr-profile="$out/coverage.profdata")
 "$cov" report ${demangler[@]+"${demangler[@]}"} "${common[@]}" "${sources[@]}" >"$out/report.txt"
 "$cov" report ${demangler[@]+"${demangler[@]}"} --show-functions "${common[@]}" "${sources[@]}" >"$out/functions.txt"
 "$cov" export -format=lcov -skip-expansions "${common[@]}" "${sources[@]}" >"$out/coverage.lcov"

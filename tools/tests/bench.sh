@@ -8,6 +8,8 @@
 # game: a build whose hashes differ plays another game, whatever its speed.
 #   tools/tests/bench.sh <build> [session ...]   (default: benchmark doomstacked hugeworld)
 #
+# The build is the game's executable, a directory that holds it, or a cargo
+# target directory, whose release build it plays.
 # The virtual clock of deterministic mode stands in for presentation waits,
 # so the wall time measures the game's work.
 # CIV3_DIR points to the game install. BENCH_KEEP=1 keeps the
@@ -30,7 +32,13 @@ shift
 sessions=("$@")
 ((${#sessions[@]})) || sessions=(benchmark doomstacked hugeworld)
 runs=${RUNS:-5}
-exe=$(cd "$build" && pwd)/Civ3Remaster
+if [[ -f $build ]]; then
+	exe=$(cd "$(dirname "$build")" && pwd)/$(basename "$build")
+elif [[ -f $build/Civ3Remaster ]]; then
+	exe=$(cd "$build" && pwd)/Civ3Remaster
+else
+	exe=$(cd "$build" && pwd)/release/Civ3Remaster
+fi
 work=$(mktemp -d)
 [[ -n ${BENCH_KEEP:-} ]] && echo "bench.sh: keeping $work" >&2
 trap '[[ -n ${BENCH_KEEP:-} ]] || rm -rf "$work"' EXIT

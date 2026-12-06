@@ -7,7 +7,7 @@ use sdl3_sys::{
 	dialog::*, events::SDL_PumpEvents, messagebox::*, stdinc::SDL_free, timer::SDL_Delay, video::*,
 };
 
-use super::{Window, c_string, error};
+use super::{Window, c_string, default_video_driver, error};
 
 pub fn no_file_dialog() -> bool {
 	// SAFETY: SDL owns the current video driver's name.
@@ -99,6 +99,7 @@ pub fn choose_file(save: bool, filters: &[(String, String)], location: &[u8]) ->
 
 // A warning in a box of the host's own, over no window.
 pub fn warn(title: &str, text: &str) {
+	default_video_driver();
 	let (title, text) = (c_string(title.as_bytes()), c_string(text.as_bytes()));
 	// SAFETY: SDL reads the NUL-terminated strings during the call.
 	unsafe {
@@ -112,6 +113,7 @@ pub fn warn(title: &str, text: &str) {
 }
 
 pub fn warn_file(text: &CStr) {
+	default_video_driver();
 	unsafe {
 		SDL_ShowSimpleMessageBox(
 			SDL_MESSAGEBOX_WARNING,
@@ -129,6 +131,7 @@ pub fn message_box(
 	multiple: bool,
 	icon: u8,
 ) -> u32 {
+	default_video_driver();
 	let text = c_string(text);
 	let caption = c_string(caption);
 	let button = |button_id, text: &CStr| SDL_MessageBoxButtonData {

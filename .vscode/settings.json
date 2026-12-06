@@ -1,5 +1,3 @@
 {
-	"rust-analyzer.linkedProjects": ["Cargo.toml", "tools/tester/Cargo.toml"],
-	"cmake.configureOnOpen": false,
-	"cmake.automaticReconfigure": false
+	"rust-analyzer.linkedProjects": ["Cargo.toml", "tools/tester/Cargo.toml"]
 }

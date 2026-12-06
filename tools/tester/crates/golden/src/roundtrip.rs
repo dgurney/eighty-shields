@@ -539,10 +539,10 @@ pub fn compare(orig_path: &Path, resaved_path: &Path, defaults: &BiqCounts, verb
     compare_bytes(orig, resaved, defaults, verbose)
 }
 
-/// Round-trips every save in `saves/` (or only those named in `only`) on one
-/// build, returning `Ok(true)` when every non-skipped save matches.
-/// Round-trips the saves on `build`: whether all matched, and the stems of those that did.
-pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, base: &Options) -> Result<(bool, Vec<String>), String> {
+/// Round-trips every save in `saves/` (or only those named in `only`) on the
+/// executable `exe`: whether every save that isn't skipped matched, and the
+/// stems of those that did.
+pub fn run(exe: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, base: &Options) -> Result<(bool, Vec<String>), String> {
     let all = sessions::save_sessions(&base.repo)?;
     if let Some(names) = only {
         for n in names {
@@ -572,8 +572,7 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
         unset: true,
         ..base.clone()
     };
-    let exe = build.join(crate::check::ON);
-    let jobs: Vec<Job> = chosen.iter().map(|(_, s)| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
+    let jobs: Vec<Job> = chosen.iter().map(|(_, s)| Job { exe, session: s, options: &o, tag: String::new() }).collect();
     let reports = play::all(&jobs, o.jobs);
     let mut failed = 0usize;
     let mut passed = Vec::new();
