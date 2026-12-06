@@ -33,7 +33,7 @@ Verdicts:
 
 Passing checks are cached in `${XDG_STATE_HOME:-~/.local/state}/civ3-results/`
 (shared across worktrees) keyed by inputs: session definitions, saves, expected
-hashes, the linked executable's inputs (excluding `libbuild_stamp.a` on Linux),
+hashes, the linked executable's inputs (excluding `civ3_stamp.o` on Linux),
 the install, the tool, and relevant environment variables. Markdown-only or
 stamp-only commits reuse all session and round-trip passes. Pass `--fresh` to
 bypass reuse.
@@ -44,7 +44,8 @@ A passing gate writes `${XDG_STATE_HOME:-~/.local/state}/civ3-receipts/<key>.gat
 keyed by a git tree hash of all non-ignored, non-Markdown files
 (`tools/hooks/inputs-tree.sh`). Because the key depends only on file contents,
 receipts are shared across worktrees, rebases with unchanged inputs, and Boat
-runs.
+runs. It is also the build's inputs key, which `civ3-stamp` (`tools/stamp`)
+takes without git; its tests check that it equals the script's.
 
 The gate refuses to start (exit 2) if untracked non-ignored, non-Markdown files
 exist, since they would change the key. Commit, delete, or ignore them
@@ -73,12 +74,14 @@ ctest --test-dir build --output-on-failure -j $(nproc)
 
 Runs:
 - `cargo_<member>` for every workspace crate (including `cargo_civ3-checks` for
-  `json_ban` and `statics`), pre-built by the `cargo_build` fixture.
+  `json_ban` and `statics`, and `cargo_civ3-stamp` for the build's stamps and,
+  on Unix, their inputs key against `inputs-tree.sh`'s), pre-built by the
+  `cargo_build` fixture.
   `cargo_civ3-game-runs` runs the built `Civ3Remaster` (`CIV3_GAME`): headless
   startup and CLI validation (`launch::*`), closing the window
   (`window_close::*`), dynamic resize equivalence (`window_resize::*`), and the
   Remaster Settings popup (`remaster_settings::*`).
-- `build_version`, `heavy`, `hooks`, and `slots` (Unix).
+- `heavy`, `hooks`, and `slots` (Unix).
 
 ### Cargo directly
 

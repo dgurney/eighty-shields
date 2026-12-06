@@ -1,4 +1,0 @@
-/* The inputs key that builds of the same source inputs share, which network
- * peers compare, or unknown where it could not be taken
- * (cmake/BuildIdentity.cmake). */
-#define CIV3_INPUTS_KEY "@civ3_inputs_key@"

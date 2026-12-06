@@ -17,9 +17,9 @@ extern "C" fn main(
 	civ3_core::process::exit(u32::from(civ3_app::run(std::env::args_os())))
 }
 
-// The build's commit and inputs key, from the build's stamp library
-// (platform/stamp), which the executable links beside this archive: they
-// change with almost every commit, and only that library holds them, so
+// The build's commit and inputs key, from the build's stamps' object
+// (tools/stamp), which the executable links beside this archive: they
+// change with almost every commit, and only that object holds them, so
 // that this archive stays the same across commits that change nothing else.
 #[allow(unsafe_code)]
 mod stamp {
@@ -33,7 +33,7 @@ mod stamp {
 	}
 
 	fn text(stamp: *const c_char) -> &'static str {
-		// SAFETY: the library's stamps are NUL-terminated strings of the
+		// SAFETY: the object's stamps are NUL-terminated strings of the
 		// program's constant data.
 		unsafe { CStr::from_ptr(stamp) }
 			.to_str()

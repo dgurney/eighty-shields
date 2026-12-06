@@ -17,13 +17,14 @@ original binaries (`docs/re/install.md`).
 ## Workspace and crates
 
 One Cargo workspace (`Cargo.toml`) builds all game crates (`crates/`),
-platform crates (`platform/`), repo policy checks (`tools/checks/`), and tests
-of the built executable (`tools/game-runs/`):
+platform crates (`platform/`), repo policy checks (`tools/checks/`), tests
+of the built executable (`tools/game-runs/`), and the build's stamps
+(`tools/stamp/`):
 
 ```
 crates/        safe Rust game code (rules, UI, engine, JGL, app) ──┐
 platform/      host services (SDL3, Symphonia, ENet, egui)         ┼─> Civ3Remaster
-platform/stamp build commit hash and inputs key (C)               ─┘
+tools/stamp    build commit hash and inputs key (civ3-stamp)      ─┘
 ```
 
 ### Game crates (`crates/`)
@@ -69,6 +70,8 @@ Platform crates keep no game state; game crates call them directly as needed.
 - `tools/game-runs/` (`civ3-game-runs`): tests that run the built
   `Civ3Remaster` headlessly: launcher, window close, resize, and Remaster
   Settings cases (`docs/testing.md`).
+- `tools/stamp/` (`civ3-stamp`): the build's stamps, and the inputs key of a
+  source tree without git (`--inputs-key`).
 - `tools/tester/crates/golden/` (`civ3-golden`, via `tools/tests/tool.sh`):
   golden replay, `golden gate`, save round-tripping, `savediff`, `savedebug`,
   `control`, and the heavy-work lock (`docs/testing.md`).
@@ -87,8 +90,8 @@ Platform crates keep no game state; game crates call them directly as needed.
 `CMakeLists.txt` builds `Civ3Remaster` with stable Rust and a C compiler:
 
 - Cargo builds `civ3-main` as a static library (`--locked`, under
-  `<build>/cargo`); CMake links it with `libbuild_stamp.a`, SDL3, and system
-  libraries.
+  `<build>/cargo`); CMake links it with the stamps' object (`civ3_stamp.o`),
+  SDL3, and system libraries.
 - `CMAKE_BUILD_TYPE=Debug` uses Cargo's `dev` profile, `CIV3_RELEASE=ON` uses
   `release-lto` (fat LTO, 1 codegen unit), and other types use `release`. Every
   profile disables `overflow-checks` so integer arithmetic wraps identically in
@@ -96,8 +99,14 @@ Platform crates keep no game state; game crates call them directly as needed.
 - `CIV3_WERROR` (default ON) passes `-Dwarnings`. `CIV3_DEBUG_OVERLAY` is ON
   except in `CIV3_RELEASE`. `CIV3_COVERAGE` enables `-Cinstrument-coverage`.
 - **Build stamps:** commit hash and source inputs key (compared by multiplayer
-  peers) are compiled only into `libbuild_stamp.a` (`platform/stamp`), so
-  commits that touch nothing else keep gate-reuse keys valid.
+  peers) are compiled only into `civ3_stamp.o`, so commits that touch nothing
+  else only relink and keep gate-reuse keys valid. Each build runs `civ3-stamp`
+  (`tools/stamp`, built for the host in `<build>/stamp`), which reads the tree
+  with gix rather than git and writes the stamps as Rust only when they change;
+  rustc compiles that into the object. The key equals
+  `tools/hooks/inputs-tree.sh --worktree`'s: it applies git's configuration
+  and attributes as git does, so line-ending and file-mode settings (as on
+  Windows) leave a checkout's key as its commit's.
 - **Reproducibility & caches:** builds use `-ffile-prefix-map` and
   `--remap-path-prefix`. The `civ3-slot` helper and ccache live in the user
   cache (`~/.cache/civ3-remaster/`).

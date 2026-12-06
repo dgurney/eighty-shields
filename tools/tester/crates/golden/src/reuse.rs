@@ -4,11 +4,11 @@
 //!
 //! An executable's key is what it was linked from, as the linker itself recorded
 //! (`-Wl,--dependency-file`, which ninja keeps in its deps log; `ninja -t deps`):
-//! the content of every object, archive and library it read, but the stamp
-//! library's (`libbuild_stamp.a`, which holds only the commit hash and inputs key
-//! and changes with almost every commit), with the link command, the C compiler
-//! that drives the link and its linker, and the shared libraries it resolves at
-//! run time. Archives
+//! the content of every object, archive and library it read, but the stamps'
+//! object's (`civ3_stamp.o`, which holds only the commit hash and inputs key and
+//! changes with almost every commit), with the link command, the C compiler that
+//! drives the link and its linker, and the shared libraries it resolves at run
+//! time. Archives
 //! are keyed by their members' names and contents, not the dates `ar` gives them.
 //!
 //! Results live in plain `name = value` files beside the gate's receipts, one per
@@ -21,8 +21,8 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// The stamp library, the one link input that is no part of an executable's key.
-const STAMP: &str = "libbuild_stamp.a";
+/// The stamps' object, the one link input that is no part of an executable's key.
+const STAMP: &str = "civ3_stamp.o";
 const KEEP: usize = 40_000;
 
 /// A key over `name = value` lines, in their order.
@@ -225,7 +225,7 @@ pub fn executable(build: &Path, repo: &Path, target: &str, hashes: &mut FileHash
         return Ok(None);
     }
     // Absolute, so that the names of the trees replaced in the link command are
-    // never part of a file's name (`build` in `libbuild_stamp.a`).
+    // never part of a file's name (`build` in `_deps/sdl3-build/libSDL3.a`).
     let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
     let (build, repo) = (&absolute(build)?, &absolute(repo)?);
     let deps = ninja_tool(build, &["-t", "deps", target])?;
@@ -274,9 +274,12 @@ pub fn executable(build: &Path, repo: &Path, target: &str, hashes: &mut FileHash
 /// compared: a hex key, not "unknown". The handshake depends on that and on whether
 /// the peers' keys are equal, never on the key's value, and every game of a session
 /// runs the same executable.
+/// The key is the string that `civ3_inputs_key` returns in the stamps' source
+/// (tools/stamp), which the build writes beside the stamps' object.
 pub fn stamp_comparable(build: &Path) -> bool {
-    let text = std::fs::read_to_string(build.join("generated/net_identity.h")).unwrap_or_default();
-    text.split('"').nth(1).is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_hexdigit()))
+    let text = std::fs::read_to_string(build.join("generated/civ3_stamp.rs")).unwrap_or_default();
+    let key = text.split_once("civ3_inputs_key").and_then(|(_, rest)| rest.split('"').nth(1));
+    key.is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// The install as the game finds it: each file's place, size and modification time.
@@ -397,6 +400,23 @@ mod tests {
         assert_eq!(one, archive_hash(&ar("1800000000", b"xy")).unwrap());
         assert_ne!(one, archive_hash(&ar("1700000000", b"xz")).unwrap());
         assert_eq!(archive_hash(b"not an archive"), None);
+    }
+
+    #[test]
+    fn a_tree_is_stamp_comparable_by_its_hex_inputs_key() {
+        let d = scratch("stamps");
+        assert!(!stamp_comparable(&d), "no stamps");
+        std::fs::create_dir_all(d.join("generated")).unwrap();
+        // civ3-stamp's source, the commit's stamp before the key's.
+        let stamps = |commit: &str, key: &str| {
+            format!("#[unsafe(no_mangle)]\npub extern \"C\" fn civ3_build_commit() -> *const core::ffi::c_char {{\n\tc\"{commit}\".as_ptr()\n}}\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn civ3_inputs_key() -> *const core::ffi::c_char {{\n\tc\"{key}\".as_ptr()\n}}\n")
+        };
+        let path = d.join("generated/civ3_stamp.rs");
+        std::fs::write(&path, stamps("unknown", "ba930ccf182e8636626181add4795681145fc3ef")).unwrap();
+        assert!(stamp_comparable(&d));
+        std::fs::write(&path, stamps("6d723d0a8", "unknown")).unwrap();
+        assert!(!stamp_comparable(&d));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

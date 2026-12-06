@@ -1,0 +1,19 @@
+[package]
+name = "civ3-stamp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The build's stamps, which CMake's build takes on every build (the
+# commit's short hash and the source tree's inputs key). gix reads git's
+# data as git does, its configuration, ignore files and attributes among
+# them, so that a checkout keys the same as its commit on any host: a
+# Windows checkout's line endings and file modes too.
+[dependencies]
+gix = { version = "0.91", default-features = false, features = ["sha1", "dirwalk"] }
+gix-dir = "0.33"
+gix-fs = "1"
+gix-pathspec = "0.23"
+
+[dev-dependencies]
+tempfile = "3"

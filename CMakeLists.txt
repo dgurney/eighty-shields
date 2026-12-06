@@ -9,15 +9,15 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
 	endif()
 endif()
 # The game is Rust, which cargo builds as one static library (platform/main);
-# the C compiler builds what C remains (the build's stamps and SDL3) and links
-# the executable.
+# the C compiler builds SDL3 (when it is not installed) and links the
+# executable.
 project(civ3remaster LANGUAGES C)
 # tools/bundle-ios.sh makes the iOS app out of a plain executable.
 if(IOS)
 	set(CMAKE_MACOSX_BUNDLE OFF)
 endif()
 
-# The bash that runs the build's scripts. On Windows, Git's comes before the
+# The bash that installs the git hooks. On Windows, Git's comes before the
 # PATH's, where System32's is WSL's, which cannot open the checkout's paths.
 find_program(CIV3_HOST_BASH bash HINTS "$ENV{ProgramFiles}/Git/bin")
 mark_as_advanced(CIV3_HOST_BASH)
@@ -42,13 +42,11 @@ endif()
 # Building Civ3Remaster itself needs no game files.
 set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game_gog" CACHE PATH "Civilization III Complete install directory")
 
-# The build's identity and version: the source tree's inputs key, which
-# network peers compare (independent of the build directory and host), and
-# its commit hash. A step of every build writes each into a header of
-# generated/ only when it changed, and only the stamp library
-# (platform/stamp) includes them.
-# A build directory in the source tree that git doesn't ignore is part of the
-# key, which each build's own output would then change.
+# The build's identity: the source tree's inputs key, which network peers
+# compare (independent of the build directory and host), and which the
+# build's stamps hold (below). A build directory in the source tree that git
+# doesn't ignore is part of the key, which each build's own output would then
+# change.
 file(RELATIVE_PATH binary_in_source "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
 find_program(CIV3_IDENTITY_GIT git)
 mark_as_advanced(CIV3_IDENTITY_GIT)
@@ -61,23 +59,6 @@ if(CIV3_IDENTITY_GIT AND NOT binary_in_source MATCHES "^\\.\\." AND NOT IS_ABSOL
 			"every build changes the build's inputs key (use a build*/ directory)")
 	endif()
 endif()
-set(CIV3_IDENTITY_HEADER "${CMAKE_BINARY_DIR}/generated/net_identity.h")
-add_custom_target(build_identity
-	COMMAND "${CMAKE_COMMAND}" "-DBASH=${CIV3_HOST_BASH}" "-DSOURCE=${CMAKE_SOURCE_DIR}"
-		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/stamp/net_identity.h.in" "-DOUT=${CIV3_IDENTITY_HEADER}"
-		-P "${CMAKE_SOURCE_DIR}/cmake/BuildIdentity.cmake"
-	BYPRODUCTS "${CIV3_IDENTITY_HEADER}"
-	COMMENT "The build's identity"
-	VERBATIM)
-set(CIV3_VERSION_HEADER "${CMAKE_BINARY_DIR}/generated/build_version.h")
-add_custom_target(build_version
-	COMMAND "${CMAKE_COMMAND}" "-DGIT=${CIV3_IDENTITY_GIT}" "-DSOURCE=${CMAKE_SOURCE_DIR}"
-		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/stamp/build_version.h.in" "-DOUT=${CIV3_VERSION_HEADER}"
-		-P "${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
-	BYPRODUCTS "${CIV3_VERSION_HEADER}"
-	COMMENT "The build's version"
-	VERBATIM)
-
 # What builds share, in the user's cache: the shared pool's slot helper and
 # ccache's directory.
 set(CIV3_CACHE_DIR "" CACHE PATH "Where builds keep what they share (default: civ3-remaster/ in the user's cache)")
@@ -206,13 +187,17 @@ foreach(sdl3 SDL3::SDL3-shared SDL3::SDL3-static)
 		break()
 	endif()
 endforeach()
+# The oldest OS the code runs on, which rustc writes into Apple's objects as
+# the C compiler does.
+set(rust_deployment_env)
 if(CMAKE_OSX_DEPLOYMENT_TARGET)
 	if(IOS)
-		list(APPEND rust_env "IPHONEOS_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+		set(rust_deployment_env "IPHONEOS_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
 	else()
-		list(APPEND rust_env "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+		set(rust_deployment_env "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
 	endif()
 endif()
+list(APPEND rust_env ${rust_deployment_env})
 # The paths in what rustc writes (debug information, panics' locations) made
 # relative as the C's are, so that archives built from the same inputs in
 # different checkouts are the same. Cargo leaves the flags out of its
@@ -244,18 +229,49 @@ if(CIV3_DEBUG_OVERLAY)
 	set(rust_features --features debug-overlay)
 endif()
 
-# The build's stamps: the commit hash and the inputs key, in a library of
-# their own that the game reads as it starts. A commit that changes nothing
-# else rebuilds this library alone, and golden gate's reuse of results keys an
-# executable by its other link inputs (libbuild_stamp.a is left out).
-add_library(build_stamp STATIC platform/stamp/build_stamp.c)
-target_include_directories(build_stamp PRIVATE "${CMAKE_BINARY_DIR}/generated")
-add_dependencies(build_stamp build_identity build_version)
-target_compile_options(build_stamp PRIVATE ${CIV3_WARNINGS})
+# The build's stamps: the commit's short hash and the inputs key, in an
+# object of their own that the game reads as it starts, so that a commit that
+# changes nothing else only compiles it and relinks, and golden gate's reuse of
+# results keys an executable by its other link inputs (civ3_stamp.o is left
+# out). civ3-stamp (tools/stamp), run on every build, writes them as Rust only
+# when they changed, and rustc compiles that for the game's target. The tool
+# runs on the host, optimised, and cargo builds it in a target directory of
+# its own, so that its build and the game's never wait on each other's lock.
+# rustc is the one beside cargo, of the same toolchain.
+cmake_path(GET CIV3_CARGO PARENT_PATH cargo_dir)
+find_program(CIV3_RUSTC rustc HINTS "${cargo_dir}" REQUIRED)
+mark_as_advanced(CIV3_RUSTC)
+set(stamp_tool_dir "${CMAKE_BINARY_DIR}/stamp")
+set(stamp_tool "${stamp_tool_dir}/release/civ3-stamp${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+file(GLOB stamp_tool_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/stamp/src/*.rs")
+set(stamp_tool_env)
+if(CIV3_WERROR)
+	set(stamp_tool_env RUSTFLAGS=-Dwarnings)
+endif()
+add_custom_command(OUTPUT "${stamp_tool}"
+	COMMAND "${CMAKE_COMMAND}" -E env ${stamp_tool_env} "CARGO_TARGET_DIR=${stamp_tool_dir}"
+		"${CIV3_CARGO}" build --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml" -p civ3-stamp --locked --release
+	DEPENDS ${stamp_tool_sources} tools/stamp/Cargo.toml Cargo.toml Cargo.lock .cargo/config.toml
+	COMMENT "civ3-stamp"
+	VERBATIM)
+set(stamp_source "${CMAKE_BINARY_DIR}/generated/civ3_stamp.rs")
+add_custom_target(build_stamps
+	COMMAND "${stamp_tool}" "${CMAKE_SOURCE_DIR}" "${stamp_source}"
+	BYPRODUCTS "${stamp_source}"
+	DEPENDS "${stamp_tool}"
+	COMMENT "The build's stamps"
+	VERBATIM)
+set(stamp_object "${CMAKE_BINARY_DIR}/generated/civ3_stamp${CMAKE_C_OUTPUT_EXTENSION}")
+add_custom_command(OUTPUT "${stamp_object}"
+	COMMAND "${CMAKE_COMMAND}" -E env ${rust_deployment_env} "${CIV3_RUSTC}" --edition 2024 --crate-type lib
+		--emit obj -C opt-level=2 -C codegen-units=1 -C panic=abort --target "${rust_target}"
+		-o "${stamp_object}" "${stamp_source}"
+	DEPENDS "${stamp_source}" build_stamps
+	VERBATIM)
 
 # The game: cargo builds civ3-main (platform/main, which holds the process's
 # main and runs the launcher, crates/app) as one static library, and the C
-# compiler links it with the stamp library, SDL3 and the host's libraries
+# compiler links it with the stamps' object, SDL3 and the host's libraries
 # into Civ3Remaster.
 set(rust_game_lib "${rust_target_dir}/${rust_target}/${rust_profile_dir}/${CMAKE_STATIC_LIBRARY_PREFIX}civ3_main${CMAKE_STATIC_LIBRARY_SUFFIX}")
 file(GLOB_RECURSE rust_game_sources CONFIGURE_DEPENDS
@@ -278,7 +294,7 @@ add_library(rust_game STATIC IMPORTED)
 set_target_properties(rust_game PROPERTIES IMPORTED_LOCATION "${rust_game_lib}")
 add_dependencies(rust_game build_rust_game)
 # The archive calls each of these, so they come after it in the link.
-target_link_libraries(rust_game INTERFACE build_stamp SDL3::SDL3)
+target_link_libraries(rust_game INTERFACE SDL3::SDL3)
 if(WIN32)
 	target_link_libraries(rust_game INTERFACE ws2_32 iphlpapi userenv dbghelp ntdll)
 elseif(IOS)
@@ -293,8 +309,6 @@ endif()
 if(CIV3_COVERAGE)
 	# The profiler runtime that the instrumented archive calls, which rustc
 	# links into an executable of its own and leaves out of a static library.
-	find_program(CIV3_RUSTC rustc REQUIRED)
-	mark_as_advanced(CIV3_RUSTC)
 	execute_process(COMMAND "${CIV3_RUSTC}" --print sysroot
 		OUTPUT_VARIABLE rust_sysroot OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 	file(GLOB rust_profiler "${rust_sysroot}/lib/rustlib/${rust_target}/lib/libprofiler_builtins-*.rlib")
@@ -317,7 +331,8 @@ endif()
 # main is the archive's.
 set(game_source "${CMAKE_BINARY_DIR}/generated/game.c")
 file(CONFIGURE OUTPUT "${game_source}" CONTENT "/* The game's main is civ3-main's (platform/main). */\n")
-add_executable(Civ3Remaster "${game_source}")
+set_source_files_properties("${stamp_object}" PROPERTIES EXTERNAL_OBJECT ON)
+add_executable(Civ3Remaster "${game_source}" "${stamp_object}")
 if(WIN32)
 	# The application manifest: UTF-8 narrow strings.
 	target_sources(Civ3Remaster PRIVATE platform/main/win32/civ3remaster.manifest)
@@ -433,10 +448,6 @@ if(NOT CMAKE_CROSSCOMPILING)
 	endforeach()
 endif()
 
-add_test(NAME build_version COMMAND ${CMAKE_COMMAND}
-	"-DGIT=${CIV3_IDENTITY_GIT}" "-DSCRIPT=${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
-	"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/stamp/build_version.h.in"
-	-P "${CMAKE_SOURCE_DIR}/tools/tests/build_version_test.cmake")
 # Test the heavy lock watchdog/disk floor/drain on its own lock, and the
 # git/Bash hooks and gate key on temporary repositories.
 if(NOT WIN32)
