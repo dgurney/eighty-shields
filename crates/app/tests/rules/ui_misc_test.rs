@@ -4,10 +4,12 @@
 //! tagged list.
 
 use civ3_base::x86::ftol;
+use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::pcx::SurfaceOwner;
 use civ3_game::city::City;
 use civ3_game::state::{find_city, find_unit, map, scenario};
 use civ3_game::unit::Unit;
+use civ3_ui::animator_state::Animator;
 use civ3_ui::civilopedia::Civilopedia;
 use civ3_ui::engine::form::SurfaceAt;
 use civ3_ui::list_box::{ListBox, ListBoxBase};
@@ -431,6 +433,51 @@ fn test_craters(h: &mut Harness) {
 	edits.restore(h);
 }
 
+/// A map message over a city that the screen shows (MainScreen::map_message,
+/// as a city's disorder shows it): while the turn does not wait for orders,
+/// it has the map drawn anew, so that the animator, which draws no other
+/// frame then, draws the message; while the turn waits, the animator draws
+/// every frame and the message asks for nothing. The map stays where it is.
+fn test_map_message_frame(h: &mut Harness) {
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	let main = h.ui.main_screen.id;
+	let me = screen(h).screen_player;
+	let capital = find_city(&h.gs, h.gs.players[me as usize].capital).expect("a capital");
+	let (x, y) = (
+		i32::from(h.gs.cities[capital].x),
+		i32::from(h.gs.cities[capital].y),
+	);
+	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 0, 1, 1);
+	let city_name = h.gs.cities[capital].name.view().to_vec();
+	text_param_string(&mut h.es, 0, &city_name, -1, -1);
+	let run = |h: &mut Harness, name: &str, waiting: u8| {
+		let s = h.ui.windows.part_mut::<MainScreen>(main);
+		s.turn_waiting = waiting;
+		s.animator.map_redraw = 0;
+		let scroll = (s.scroll_x, s.scroll_y);
+		MainScreen::map_message(&mut h.ui_cx(), main, x, y, b"CIVIL_DISORDER", 0);
+		let s = screen(h);
+		let r = Record::new()
+			.add("shown", s.animator.message_count)
+			.add("scrolled", (s.scroll_x, s.scroll_y) != scroll)
+			.add("map_redraw", s.animator.map_redraw);
+		h.check_in("map_message_show", "0x004d7810", name, r);
+		// Its timer stopped and the message ended, so that no later loop
+		// runs the timer or draws the message.
+		h.ui_cx().engine(|calls, ui| {
+			let graphics = SurfaceOwner::es(calls).jgl;
+			let s = ui.windows.part_mut::<MainScreen>(main);
+			for m in &mut s.map_messages {
+				m.timer.reset(graphics, calls);
+				m.shown = 0;
+			}
+			Animator::end_messages(s);
+		});
+	};
+	run(h, "turn_not_waiting", 0);
+	run(h, "turn_waiting", 1);
+}
+
 /// The replay screen's measure picker (ReplayScreen::set_up's picker, its
 /// drop list opened by its field's button): a row clicked is chosen, which
 /// tells the picker's slot 8.
@@ -551,6 +598,12 @@ pub const TESTS: &[TestEntry] = &[
 		"map_renderer_draw_craters",
 		"0x004c4500",
 		test_craters
+	),
+	rule_test!(
+		"ui_misc",
+		"map_message_show",
+		"0x004d7810",
+		test_map_message_frame
 	),
 	rule_test!(
 		"ui_misc",

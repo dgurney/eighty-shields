@@ -11,6 +11,12 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 - **Diplomacy trade freeze:** A blocking map message (such as resistance ending
   after trading a city in diplomacy) shown while a queue drain mutes timers no
   longer hangs the game; its initial 1-second wait completes cleanly.
+- **Map messages over visible cities:** While the turn is not waiting for
+  orders (such as cities rioting at the start of a turn), a map message over a
+  tile already on the screen redraws the map so the message appears. The
+  original draws nothing new until a later message scrolls the map or the turn
+  starts waiting, so the screen stays still while the messages' sounds play,
+  for longer the more of the empire the screen shows.
 - **Civilopedia 1-px magenta strip:** Uses the full 677×734 background instead
   of clipping one pixel off the right edge.
 - **Hotseat / multiplayer setup crashes:** Clicking the player-number strip in

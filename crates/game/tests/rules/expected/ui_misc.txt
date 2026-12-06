@@ -17,6 +17,8 @@ ui_misc main_screen_skip_units 0x004dfab0 player_2_skipped | units=25 moves_used
 ui_misc main_screen_skip_units 0x004dfab0 player_1_untouched | units=204 moves_used=0 resting=0
 ui_misc map_renderer_draw_craters 0x004c4500 bombarded | seed=31 territory=0 edited=true rng=0xf703af6c crt_rng=0x0000001f
 ui_misc map_renderer_draw_craters 0x004c4500 bombarded_tile | x=102 y=92 sx=448 sy=352 before=0xd2063dc5 after=0x823ae3ff
+ui_misc map_message_show 0x004d7810 turn_not_waiting | shown=1 scrolled=false map_redraw=1
+ui_misc map_message_show 0x004d7810 turn_waiting | shown=1 scrolled=false map_redraw=0
 ui_misc replay_picker_choose 0x0058e530 score_clicked | chosen=2 page=2
 ui_misc scroll_bar_arrow_repeat 0x0060de20 list_scrolled | top=2
 ui_misc tagged_list_box_slot_84 0x004272b0 units_row_3 | chosen=-1 selected=5 notice=0 current=19

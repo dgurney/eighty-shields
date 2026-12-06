@@ -109,11 +109,13 @@ impl MapMessage {
 	/// message of `index`. The script's lines are read to the next key:
 	/// a line of a condition gives "#time" its seconds (3 at first); the
 	/// others are its text, one after another. Outside a network game the
-	/// map is brought to the tile where it is off the screen; in one the
-	/// text goes to the message log. Lowered half a tile off another shown
-	/// message it would cover, and that one ended where it still covers
-	/// it; then shown, its first second's timer set and, where it waits,
-	/// the messages pumped until that second is over.
+	/// map is brought to the tile where it is off the screen, or drawn anew
+	/// where it is on it and the turn does not wait for orders (where the
+	/// original draws nothing); in one the text goes to the message log.
+	/// Lowered half a tile off another shown message it would cover, and
+	/// that one ended where it still covers it; then shown, its first
+	/// second's timer set and, where it waits, the messages pumped until
+	/// that second is over.
 	pub fn show(
 		cx: &mut UiCx<'_>,
 		screen: WindowId,
@@ -174,6 +176,14 @@ impl MapMessage {
 				cx.ui.windows.part_mut::<MainScreen>(main).blink = 0;
 				MainScreen::center_on(cx, main, x0, y0, 0, 0, 0);
 				game_prepare_screens(cx);
+			} else if s.turn_waiting == 0 {
+				// The animator draws no frame while the turn does not wait
+				// for orders unless the map is to be drawn anew, which only
+				// the move to the tile asks for. Without this, a message
+				// over a tile on the screen is never drawn, and the screen
+				// stays still while one message after another plays its
+				// sound, for as long as the screen shows their tiles.
+				cx.ui.animator_mut().map_redraw = 1;
 			}
 		} else {
 			let text = message(cx, screen, index).text.view().to_vec();
