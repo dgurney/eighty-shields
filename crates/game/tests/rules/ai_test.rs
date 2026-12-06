@@ -601,6 +601,12 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai_units",
+		"unit_ai_barbarian",
+		"0x0044fae0",
+		units::test_barbarian_diagonal_attack
+	),
+	rule_test!(
+		"ai_units",
 		"unit_ai_seek_city",
 		"0x0044d610",
 		turns::test_unit_searches

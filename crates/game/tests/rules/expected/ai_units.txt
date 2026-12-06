@@ -159,3 +159,19 @@ ai_units unit_ai_seek_city 0x0044d610 pacific_stealth_attack_unit_283 | owner=5 
 ai_units unit_ai_seek_city 0x0044d610 pacific_stealth_attack_unit_292 | owner=3 type=20 strategy=2 city=0 own_city=0 colony=0 airbase=0 radar=0 transport=0 holds_near_city=true around=0/0/0/4;0/0/0/0;0/0/0/0;0/0/0/0;0/0/0/0;0/0/0/0;0/0/0/0;0/0/0/10; rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai_units unit_ai_seek_city 0x0044d610 pacific_stealth_attack_unit_307 | owner=3 type=51 strategy=11 city=0 own_city=0 colony=0 airbase=0 radar=0 transport=0 around=0/0/0/1;0/0/0/1;0/0/0/1;0/0/0/1;0/0/0/1;0/0/0/1;0/0/0/1;0/0/0/1; rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai_units unit_ai_seek_city 0x0044d610 pacific_stealth_attack_unit_318 | owner=2 type=20 strategy=2 city=0 own_city=0 colony=0 airbase=0 radar=0 transport=0 holds_near_city=false around=0/0/0/34;0/0/0/0;0/0/0/0;0/0/0/18;0/0/0/0;0/0/0/0;0/0/0/0;0/0/0/0; rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_1_minus_1 | dx=1 dy=-1 odds=105 seeds=4 attacks=0 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_2_0 | dx=2 dy=0 odds=105 seeds=4 attacks=0 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_1_1 | dx=1 dy=1 odds=105 seeds=4 attacks=4 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_0_2 | dx=0 dy=2 odds=105 seeds=4 attacks=1 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_minus_1_1 | dx=-1 dy=1 odds=105 seeds=4 attacks=0 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_minus_2_0 | dx=-2 dy=0 odds=105 seeds=4 attacks=1 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_minus_1_minus_1 | dx=-1 dy=-1 odds=105 seeds=4 attacks=4 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 warrior_at_0_minus_2 | dx=0 dy=-2 odds=96 seeds=4 attacks=1 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_1_minus_1 | dx=1 dy=-1 odds=31 seeds=4 attacks=0 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_2_0 | dx=2 dy=0 odds=31 seeds=4 attacks=0 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_1_1 | dx=1 dy=1 odds=31 seeds=4 attacks=4 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_0_2 | dx=0 dy=2 odds=31 seeds=4 attacks=1 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_minus_1_1 | dx=-1 dy=1 odds=31 seeds=4 attacks=0 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_minus_2_0 | dx=-2 dy=0 odds=31 seeds=4 attacks=1 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_minus_1_minus_1 | dx=-1 dy=-1 odds=31 seeds=4 attacks=4 barbarian_wins=0
+ai_units unit_ai_barbarian 0x0044fae0 spearman_at_0_minus_2 | dx=0 dy=-2 odds=29 seeds=4 attacks=1 barbarian_wins=0

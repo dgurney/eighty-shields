@@ -4,15 +4,20 @@
 
 use civ3_game::biq::unit_type::UnitType;
 use civ3_game::city::{City, CityRef};
+use civ3_game::fighter::Fighter;
 use civ3_game::map::Map;
-use civ3_game::map::map::city_at;
+use civ3_game::map::map::{city_at, neighbor_offset};
+use civ3_game::map::occupancy::occupier_at;
 use civ3_game::player::Player;
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::trade_net::{PathFlag, TradeNet};
 use civ3_game::unit::{Unit, UnitRef};
 
-use super::{city_xy, named, neighbor, owner, seed, spawn_port_unit, type_name_is, unit_named, xy};
+use super::{
+	city_xy, named, neighbor, owner, seed, spawn_port_unit, type_name_is, type_named, unit_named,
+	xy,
+};
 use crate::harness::{Harness, Record, RuleEdits};
 
 pub fn test_air_risk(h: &mut Harness) {
@@ -1175,4 +1180,130 @@ pub fn test_escort_scores(h: &mut Harness) {
 		recorded == 0xf,
 		"The cases exercise transports, unarmed units, ordinary defenders and air defence",
 	);
+}
+
+/// A barbarian Warrior beside a lone enemy unit on open land, the enemy on
+/// each of its eight neighbours in turn, as Warrior and as Spearman. The
+/// barbarians' move (0x0044fae0) attacks a neighbour of certain odds
+/// (0x400) only; failing that its nearest-enemy search, which takes each
+/// tile's y offset from its x offset, sees only the (+d, +d) and (-d, -d)
+/// diagonal, so an enemy there is attacked whatever the odds.
+pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
+	let save = "saves/persia_before_first_city.SAV";
+	h.load_save(save);
+	let human = (1..32).find(|&p| h.gs.game.human_players & (1u32 << p) != 0);
+	h.require(human.is_some(), "The save has a human player");
+	let human = human.unwrap();
+	h.require(
+		h.gs.players[0].at_war[human as usize] != 0,
+		"The barbarians are at war with the human player",
+	);
+	h.require(
+		city_list_empty(&h.gs),
+		"No city stands yet, so the barbarian seeks none",
+	);
+	// A land tile whose eight neighbours are of its landmass, and whose
+	// 168 tiles around, those the nearest-enemy search scans, hold no unit,
+	// camp or goody hut.
+	let site = (|| {
+		let gs = &h.gs;
+		let map = &gs.scenario.map;
+		for y in 8..map.height - 8 {
+			for x in 8..map.width - 8 {
+				if (x + y) & 1 != 0 {
+					continue;
+				}
+				let here = &gs.tiles[tile_at(gs, x, y)];
+				if here.is_water() != 0 {
+					continue;
+				}
+				let land = here.get_landmass();
+				let clear = (0..0xa9).all(|n| {
+					let (nx, ny) = neighbor(gs, x, y, n);
+					if !map.in_bounds(nx, ny) {
+						return false;
+					}
+					let t = &gs.tiles[tile_at(gs, nx, ny)];
+					occupier_at(gs, nx, ny, -1, false) == -1
+						&& t.has_camp(0) == 0
+						&& t.has_goody_hut(0) == 0
+						&& (n >= 9 || (t.is_water() == 0 && t.get_landmass() == land))
+				});
+				if clear {
+					return Some((x, y));
+				}
+			}
+		}
+		None
+	})();
+	h.require(site.is_some(), "An empty stretch of land exists");
+	let (x, y) = site.unwrap();
+	let barbarian_type = h.gs.scenario.rules.basic_barbarian;
+	// The patrol that follows a failed search steps at random, into the
+	// enemy where it draws its tile, so each case runs on several seeds:
+	// the diagonal's attack is every seed's.
+	let seeds = [seed, 0x1234_5678, 0x0bad_f00d, 0x2468_ace0];
+	for defender in ["Warrior", "Spearman"] {
+		for n in 1..9 {
+			let (mut dx, mut dy) = (0, 0);
+			neighbor_offset(n, &mut dx, &mut dy);
+			let mut odds = 0;
+			let mut attacks = 0;
+			let mut barbarian_wins = 0;
+			for s in seeds {
+				h.load_save(save);
+				let defender_type = type_named(&h.gs, defender);
+				h.require(defender_type >= 0, "The defender's type exists");
+				let enemy = Player::spawn_unit(
+					&mut h.cx(),
+					human,
+					defender_type,
+					x + dx,
+					y + dy,
+					-1,
+					-1,
+					0,
+					0,
+					-1,
+				);
+				let barbarian =
+					Player::spawn_unit(&mut h.cx(), 0, barbarian_type, x, y, -1, -1, 0, 0, -1);
+				h.require(
+					enemy.is_some() && barbarian.is_some(),
+					"Both units are placed",
+				);
+				let (enemy, barbarian) = (enemy.unwrap(), barbarian.unwrap());
+				let (enemy_id, barbarian_id) = (h.gs.units[enemy].id, h.gs.units[barbarian].id);
+				odds = Fighter::eval_tile_vulnerability(&mut h.cx(), barbarian, x + dx, y + dy);
+				h.set_game_rng(s);
+				h.set_crt_rng(s);
+				Unit::ai_barbarian(&mut h.cx(), barbarian);
+				let barbarian_left = find_unit(&h.gs, barbarian_id).is_some();
+				let enemy_left = find_unit(&h.gs, enemy_id).is_some();
+				attacks += i32::from(!barbarian_left || !enemy_left);
+				barbarian_wins += i32::from(!enemy_left);
+			}
+			let r = Record::new()
+				.add("dx", dx)
+				.add("dy", dy)
+				.add("odds", odds)
+				.add("seeds", seeds.len())
+				.add("attacks", attacks)
+				.add("barbarian_wins", barbarian_wins);
+			let offset = |v: i32| v.to_string().replace('-', "minus_");
+			h.check(
+				format!(
+					"{}_at_{}_{}",
+					defender.to_lowercase(),
+					offset(dx),
+					offset(dy)
+				),
+				r,
+			);
+		}
+	}
+}
+
+fn city_list_empty(gs: &GameState) -> bool {
+	(0..=gs.city_list.last).all(|id| find_city(gs, id).is_none())
 }

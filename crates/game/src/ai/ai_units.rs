@@ -2512,6 +2512,10 @@ impl Unit {
 			let (ux, uy) = xy(gs, u);
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(ux + dx);
+			// Original bug, kept for fidelity: the nearest-enemy search adds
+			// the x offset to y as well, so it only ever scans the (+d, +d)
+			// and (-d, -d) diagonal. Barbarians therefore attack an enemy on
+			// that diagonal whatever the odds, and miss enemies elsewhere.
 			let y = map.wrap_y((if y_from_dx { dx } else { dy }) + uy);
 			(x & 0xffff, y & 0xffff)
 		};
