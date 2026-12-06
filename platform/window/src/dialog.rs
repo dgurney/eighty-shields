@@ -120,7 +120,7 @@ fn sdl_pattern(patterns: &[u8]) -> String {
 }
 
 fn show(save: bool, filters: &[Filter], file: &[u8], folder: &[u8]) -> Option<Vec<u8>> {
-	if sdl::no_file_dialog() {
+	if sdl::unseen_video() {
 		log(
 			Level::Info,
 			format_args!("file dialog: no display to show it on, cancelled"),

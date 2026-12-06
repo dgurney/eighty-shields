@@ -7,7 +7,7 @@ mod renderer;
 pub mod start;
 mod video;
 
-pub use dialog::{choose_file, message_box, no_file_dialog, warn, warn_file};
+pub use dialog::{choose_file, message_box, warn, warn_file};
 pub use gpu::Gpu;
 pub use renderer::Renderer;
 pub use video::{Desktop, Window, is_main_thread};
@@ -30,7 +30,7 @@ use sdl3_sys::{
 	stdinc::SDL_free,
 	timer::SDL_GetTicksNS,
 	touch::*,
-	video::SDL_WindowID,
+	video::{SDL_GetCurrentVideoDriver, SDL_WindowID},
 };
 
 use crate::gesture;
@@ -69,6 +69,18 @@ fn default_video_driver() {
 			};
 		}
 	});
+}
+
+// Whether SDL's video driver shows nothing anyone can see (offscreen, dummy,
+// or none started), so a file dialog or a presented frame has nowhere to go.
+pub fn unseen_video() -> bool {
+	// SAFETY: SDL owns the current video driver's name.
+	let driver = unsafe { SDL_GetCurrentVideoDriver() };
+	driver.is_null()
+		|| matches!(
+			unsafe { CStr::from_ptr(driver) }.to_bytes(),
+			b"offscreen" | b"dummy"
+		)
 }
 
 pub fn error() -> String {

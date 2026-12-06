@@ -9,16 +9,6 @@ use sdl3_sys::{
 
 use super::{Window, c_string, default_video_driver, error};
 
-pub fn no_file_dialog() -> bool {
-	// SAFETY: SDL owns the current video driver's name.
-	let driver = unsafe { SDL_GetCurrentVideoDriver() };
-	driver.is_null()
-		|| matches!(
-			unsafe { CStr::from_ptr(driver) }.to_bytes(),
-			b"offscreen" | b"dummy"
-		)
-}
-
 unsafe extern "C" fn chosen(
 	userdata: *mut std::ffi::c_void,
 	files: *const *const std::ffi::c_char,

@@ -299,7 +299,9 @@ game stack). Value hashes and saves match across x86-64 and ARM64.
   - `CIV3R_DETERMINISTIC=1`: virtual clock, main-thread timers, reproducible
     `hash` output, movie skip, memo cross-checking.
   - `CIV3R_HEADLESS=1`: skip GPU presenter while keeping software screen buffer
-    (pair with `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`).
+    (pair with `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`). Programs
+    other than the game's executable (tests) skip it anyway on the offscreen
+    or dummy video driver.
   - `CIV3R_OVERLAY=<dir>`, `CIV3R_OVERLAY_HIDE=<dirs>`: redirect writes out of
     the install and hide install subdirectories.
   - `CIV3R_SETTINGS=<file>`, `CIV3R_GAME_DISPLAY=1`: override settings path or

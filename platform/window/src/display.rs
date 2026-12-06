@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use civ3_core::{
 	clock,
 	log::{Level, fatal, log},
-	profile, rounds,
+	process, profile, rounds,
 };
 use civ3_io::config::{Config, current as config};
 use civ3_render2d::surface as render2d;
@@ -246,7 +246,12 @@ pub fn init() {
 		state.fullscreen = fullscreen;
 		state.windowed = (window_w, window_h);
 	}
-	let displaying = !std::env::var_os("CIV3R_HEADLESS").is_some_and(|v| !v.is_empty() && v != "0");
+	// Outside the game's executable (a test) on a driver nobody sees, a GPU
+	// presenter is pure cost: without Vulkan it falls back to a software
+	// rasteriser that starts a thread per CPU, and its context is torn down
+	// by each test thread's exit. The screen buffer is all such a run reads.
+	let headless = std::env::var_os("CIV3R_HEADLESS").is_some_and(|v| !v.is_empty() && v != "0");
+	let displaying = !headless && (process::interactive() || !sdl::unseen_video());
 	if displaying {
 		PRESENTER.set(Some(Presenter::new(window, &config)));
 	}
