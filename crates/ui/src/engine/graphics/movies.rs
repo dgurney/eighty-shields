@@ -1,4 +1,4 @@
-//! The engine's movie loop on the shared FFmpeg-backed Bink playback. The
+//! The engine's movie loop on the shared Bink playback. The
 //! player (`MoviePlayer`) is a value of its holder's frame.
 
 use civ3_base::Vtable;

@@ -21,7 +21,7 @@ platform crates (`platform/`), and repo policy checks (`tools/checks/`):
 
 ```
 crates/        safe Rust game code (rules, UI, engine, JGL, app) ──┐
-platform/      host services (SDL3, Symphonia, FFmpeg, ENet, egui) ┼─> Civ3Remaster
+platform/      host services (SDL3, Symphonia, ENet, egui)         ┼─> Civ3Remaster
 platform/stamp build commit hash and inputs key (C)               ─┘
 ```
 
@@ -55,7 +55,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 | `civ3-render2d` | 8/16-bit software surfaces, skrifa/zeno text rendering with Windows metrics, antialiased line pens (`docs/opengl.md`), fog-of-war art, surface presentation with modelled blit cost. |
 | `civ3-window` | SDL3 window, event queue, virtual display and GPU/renderer presenters (`docs/presentation.md`), input, clipboard, dialogs, queued timers, repeated-round waits. |
 | `civ3-audio` | Software mixer, Symphonia decoding, AMB sequencer, and SDL3 audio stream (`docs/audio.md`). |
-| `civ3-movie` | Bink video/audio playback on FFmpeg + SDL3 (`docs/movies.md`). |
+| `civ3-movie` | Bink 1 decoding (safe Rust, from specifications of `binkw32.dll`) and playback on SDL3 (`docs/movies.md`). |
 | `civ3-net` | Cross-platform LAN / Direct IP multiplayer over ENet (`rusty_enet`). |
 | `civ3-autotest` | Scripted input, interactive control socket, screenshots, hashes, and prefix replay. |
 | `civ3-overlay` | Optional egui debug overlay. |
@@ -78,8 +78,8 @@ Platform crates keep no game state; game crates call them directly as needed.
 `CMakeLists.txt` builds `Civ3Remaster` with stable Rust and a C compiler:
 
 - Cargo builds `civ3-main` as a static library (`--locked`, under
-  `<build>/cargo`); CMake links it with `libbuild_stamp.a`, SDL3, FFmpeg, and
-  system libraries.
+  `<build>/cargo`); CMake links it with `libbuild_stamp.a`, SDL3, and system
+  libraries.
 - `CMAKE_BUILD_TYPE=Debug` uses Cargo's `dev` profile, `CIV3_RELEASE=ON` uses
   `release-lto` (fat LTO, 1 codegen unit), and other types use `release`. Every
   profile disables `overflow-checks` so integer arithmetic wraps identically in
@@ -90,8 +90,8 @@ Platform crates keep no game state; game crates call them directly as needed.
   peers) are compiled only into `libbuild_stamp.a` (`platform/stamp`), so
   commits that touch nothing else keep gate-reuse keys valid.
 - **Reproducibility & caches:** builds use `-ffile-prefix-map` and
-  `--remap-path-prefix`. FFmpeg (pinned Bink-only build; vcpkg on Windows) and
-  ccache live in the user cache (`~/.cache/civ3-remaster/`).
+  `--remap-path-prefix`. The `civ3-slot` helper and ccache live in the user
+  cache (`~/.cache/civ3-remaster/`).
 
 ## State, memory, and layers
 
@@ -242,8 +242,8 @@ deterministic mode (`CIV3R_SCAN_MEMO=on|off|check`).
   `SDL_Renderer` fallback (`docs/presentation.md`).
 - **Audio:** 44.1 kHz float software mixer, Symphonia WAV/MP3 decoding, AMB
   MIDI sequencer, and SDL3 playback (`docs/audio.md`).
-- **Movies:** Bink 1 decoding via pinned FFmpeg with audio-driven clock
-  (`docs/movies.md`).
+- **Movies:** Bink 1 decoding by a Rust reimplementation with audio-driven
+  clock (`docs/movies.md`).
 - **Line drawing:** zeno antialiased software line pens replacing generic
   OpenGL 1.1 (`docs/opengl.md`).
 - **Networking:** `civ3-net` uses ENet over UDP in a star topology with

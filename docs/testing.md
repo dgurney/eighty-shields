@@ -83,16 +83,15 @@ Runs:
 ### Cargo directly
 
 ```sh
-CIV3_DIR=$PWD/game_gog FFMPEG_DIR=~/.cache/civ3-remaster/ffmpeg-<tag>-<key> \
-  cargo test --workspace --release --locked
+CIV3_DIR=$PWD/game_gog cargo test --workspace --release --locked
 cargo test -p civ3-game --test rules [<group>]
 cargo test -p civ3-checks
 ```
 
 `.cargo/config.toml` sets `SDL_VIDEO_DRIVER=offscreen` and
 `SDL_AUDIO_DRIVER=dummy`. Tests requiring the game install skip cleanly when
-`CIV3_DIR` is unset. Crates depending on `civ3-movie` (`civ3-ui` and above)
-need `FFMPEG_DIR` pointing at CMake's cached FFmpeg build.
+`CIV3_DIR` is unset. The movie decoder's comparison with `ffmpeg` is
+`tools/tests/bink-oracle.py` (`docs/movies.md`).
 
 ### Rule tests
 
@@ -181,7 +180,7 @@ demand) and acquire the heavy-work lock:
 - **Prefix replay (Linux):** headless SP runs fork from a shared quiescent root
   process for common script prefixes (`CIV3R_PREFIX_REPLAY=0` disables;
   `CIV3R_PREFIX_CROSSCHECK=1` cross-checks against fresh runs).
-- **Caches:** FFmpeg and ccache live in `~/.cache/civ3-remaster/`
+- **Caches:** the `civ3-slot` helper and ccache live in `~/.cache/civ3-remaster/`
   (`CIV3_CACHE_DIR`, `-DCIV3_CCACHE=OFF`). Cargo artifacts live in
   `<build>/cargo`.
 

@@ -20,7 +20,7 @@ install.
 | Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
 | Text, input | Rust glyph rasterization with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
 | Saves | Original `.SAV` format, interchangeable with the original game |
-| Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink video via FFmpeg |
+| Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink movies by a Rust decoder |
 | Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
 
 **Hosts:** Linux x86-64 and ARM64; macOS on Apple silicon; Windows on ARM64
@@ -43,9 +43,8 @@ Configuring and building require no `CIV3_DIR` or game files.
 ### Linux and macOS
 
 Requirements: CMake ≥ 3.28, Ninja, a C compiler, a recent stable Rust with
-Cargo, git and make (for FFmpeg), and on Linux the Vulkan loader and libclang
-(for FFmpeg bindings). The C compiler builds FFmpeg, SDL3 (when not installed),
-and the build stamps, and links the executable. Shaders use `glslang` or
+Cargo, git, and on Linux the Vulkan loader. The C compiler builds SDL3 (when
+not installed) and the build stamps, and links the executable. Shaders use `glslang` or
 `glslangValidator` if installed, otherwise the build compiles glslang from
 source (requiring a C++ compiler). On macOS, install Xcode command line tools
 plus:
@@ -59,10 +58,9 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 ninja -C build
 ```
 
-SDL3 3.4 or newer is taken from the system, else built from source. The
-build fetches FFmpeg (Bink decoders) and keeps it in the user's cache for
-other build trees. Cargo builds the game, the audio engine with Symphonia,
-the ENet transport, and the debug overlay with egui. A release build
+SDL3 3.4 or newer is taken from the system, else built from source. Cargo
+builds the game, the audio engine with Symphonia, the Bink movie decoder, the
+ENet transport, and the debug overlay with egui. A release build
 (`CIV3_RELEASE`) builds the Rust with fat LTO and one codegen unit, with the
 overlay off by default (`-DCIV3_DEBUG_OVERLAY=ON` keeps it; `./run.sh
 --release` builds and runs it in `build-release/`):
@@ -76,7 +74,7 @@ ninja -C build-release
 
 Install Visual Studio 2022+ with "Desktop development with C++" (the Windows
 SDK and linker), "C++ Clang tools for Windows" (the C compiler the preset
-uses, and libclang), and "vcpkg package manager". Install a recent stable
+uses), and "vcpkg package manager". Install a recent stable
 Rust with Cargo and the MSVC Rust target for the build architecture. From a
 Developer PowerShell for VS:
 
@@ -86,7 +84,7 @@ cmake --build --preset windows
 ```
 
 The preset uses Visual Studio's clang and static vcpkg libraries
-(`vcpkg.json`: SDL3 and FFmpeg), producing a standalone executable with no
+(`vcpkg.json`: SDL3), producing a standalone executable with no
 extra DLLs.
 
 ### iOS and iPadOS

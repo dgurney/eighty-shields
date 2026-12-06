@@ -28,8 +28,8 @@ GitHub issues (`gh issue list`), not notes in docs.
     only by the presenter's simulated blit cost.
 - **Never commit** game install assets, build dirs, or `re/`, and never copy
   code from `re/thirdparty/` (C3X has no licence: read, don't copy).
-- **Prefer existing libraries** (SDL3, Symphonia, FFmpeg, skrifa, zeno, pcx,
-  ENet, egui) over reimplementing them.
+- **Prefer existing libraries** (SDL3, Symphonia, skrifa, zeno, pcx, ENet,
+  egui) over reimplementing them.
 - **Self-contained comments:** explain *why*, not *what*. Comments must stand
   on their own with no placeholder TODOs, no GitHub issue numbers, no Markdown
   file references, and no references to deleted ports.

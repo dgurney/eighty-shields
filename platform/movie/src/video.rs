@@ -9,29 +9,16 @@ pub(crate) struct Coefficients {
 }
 
 impl Coefficients {
-	pub fn bt601(full_range: bool) -> Self {
-		// BT.601 in 16.16 fixed point. Bink revisions before 'k' use
-		// video levels (16–235 for luma, 16–240 for chroma).
-		if full_range {
-			Self {
-				y0: 0,
-				ky: 65536,
-				krv: 91881,
-				kgu: 22554,
-				kgv: 46802,
-				kbu: 116130,
-			}
-		} else {
-			Self {
-				y0: 16,
-				ky: 76309,
-				krv: 104597,
-				kgu: 25675,
-				kgv: 53279,
-				kbu: 132201,
-			}
-		}
-	}
+	// BT.601 at video levels (16–235 for luma, 16–240 for chroma), in 16.16
+	// fixed point: the levels of every Bink revision the decoder plays.
+	pub const BT601: Self = Self {
+		y0: 16,
+		ky: 76309,
+		krv: 104597,
+		kgu: 25675,
+		kgv: 53279,
+		kbu: 132201,
+	};
 
 	pub fn convert_row(self, out: &mut [u32], y: &[u8], u: &[u8], v: &[u8]) {
 		let clamp = |value: i32| (value >> 16).clamp(0, 255) as u32;
@@ -91,25 +78,13 @@ mod tests {
 	#[test]
 	fn video_range_uses_limited_luma_and_chroma() {
 		let mut out = [0; 5];
-		Coefficients::bt601(false).convert_row(
+		Coefficients::BT601.convert_row(
 			&mut out,
 			&[16, 235, 81, 145, 128],
 			&[128, 90, 240],
 			&[128, 240, 16],
 		);
 		assert_eq!(out, [0x000000, 0xffffff, 0xfe0000, 0xff4a4a, 0x00b2ff]);
-	}
-
-	#[test]
-	fn full_range_preserves_luma_and_uses_full_range_chroma() {
-		let mut out = [0; 5];
-		Coefficients::bt601(true).convert_row(
-			&mut out,
-			&[16, 235, 81, 145, 128],
-			&[128, 90, 240],
-			&[128, 240, 16],
-		);
-		assert_eq!(out, [0x101010, 0xebebeb, 0xee0e0e, 0xff4e4e, 0x00a9ff]);
 	}
 
 	#[test]

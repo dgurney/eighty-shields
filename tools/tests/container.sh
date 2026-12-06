@@ -39,10 +39,8 @@ set -euo pipefail
 
 arch=${1:-}
 cmd=${2:-}
-extra=
 case $arch in
-arm64) ;;
-amd64) extra=nasm ;; # FFmpeg's x86 assembly
+arm64 | amd64) ;;
 *) arch= ;;
 esac
 if [[ -z $arch || -z $cmd ]]; then
@@ -65,17 +63,15 @@ mkdir -p "$root/src" "$root/home"
 if [[ $cmd == image ]]; then
 	# The repositories are named because some base images also enable
 	# updates-testing. The Containerfile copies nothing, so the build
-	# context is an empty directory. clang, not only its library: bindgen
-	# (FFmpeg's bindings) asks the driver where its own headers are, which
-	# Fedora's libclang alone doesn't find.
+	# context is an empty directory.
 	context=$(mktemp -d)
 	trap 'rm -rf "$context"' EXIT
 	podman build --arch "$arch" -t "$image" -f - "$context" <<EOF
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False distro-sync && \
     dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False install \
-      gcc clang cmake ninja-build git make cargo rust SDL3-devel \
-      pkgconf-pkg-config glslang rsync diffutils which procps-ng findutils file gdb-minimal $extra && \
+      gcc cmake ninja-build git cargo rust SDL3-devel \
+      pkgconf-pkg-config glslang rsync diffutils which procps-ng findutils file gdb-minimal && \
     dnf clean all
 EOF
 	exit
