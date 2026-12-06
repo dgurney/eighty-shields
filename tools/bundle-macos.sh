@@ -4,22 +4,34 @@
 # libraries the executable needs from outside macOS (Homebrew's) in
 # Contents/Frameworks, so it runs from anywhere. It writes nothing inside
 # itself: settings, saves and screenshots go to ~/Library/Application
-# Support/Civ3Remaster (crates/app/src/main.rs). Players' app is of the
-# release build: tools/bundle-macos.sh target/release-lto/Civ3Remaster
-# game_gog Civ3Remaster.app.
+# Support/Civ3Remaster (crates/app/src/main.rs).
 #
-# Signs ad hoc, or with $CODESIGN_IDENTITY.
+# Without an executable, it builds the release build that players get
+# (cargo's release-lto profile, without the debug overlay) and bundles that.
+# The install defaults to $CIV3_DIR, else the checkout's game_gog, and the app
+# goes beside the executable (target/release-lto/Civ3Remaster.app). Signs ad
+# hoc, or with $CODESIGN_IDENTITY.
 #
-#   tools/bundle-macos.sh <Civ3Remaster executable> <install directory> <app>
+#   tools/bundle-macos.sh [<Civ3Remaster executable> [<install directory> [<app>]]]
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-	sed -n '13s/^# //p' "$0" >&2
+if [[ $# -gt 3 ]]; then
+	sed -n '15s/^# //p' "$0" >&2
 	exit 2
 fi
-exe=$1
-game=$(cd "$2" && pwd -P)
-app=$3
+repo=$(cd "$(dirname "$0")/.." && pwd)
+game=$(cd "${2:-${CIV3_DIR:-$repo/game_gog}}" && pwd -P)
+if [[ $# -ge 1 ]]; then
+	exe=$1
+else
+	# The build runs under the machine's lock for heavy work
+	# (tools/tests/heavy-build.sh).
+	source "$repo/tools/tests/heavy-build.sh"
+	cd "$repo"
+	heavy_cargo build --profile release-lto --no-default-features --locked -p civ3-main
+	exe=$(cd "${CARGO_TARGET_DIR:-target}/release-lto" && pwd)/Civ3Remaster
+fi
+app=${3:-$(dirname "$exe")/Civ3Remaster.app}
 if [[ ! -f $game/Conquests/conquests.biq ]]; then
 	echo "bundle-macos.sh: $game is not a Civilization III Complete install" >&2
 	exit 1
