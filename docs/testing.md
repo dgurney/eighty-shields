@@ -74,10 +74,10 @@ ctest --test-dir build --output-on-failure -j $(nproc)
 Runs:
 - `cargo_<member>` for every workspace crate (including `cargo_civ3-checks` for
   `json_ban` and `statics`), pre-built by the `cargo_build` fixture.
-- `rust_game_start`, `rust_game_usage`, `rust_game_install`: headless startup
-  and CLI validation.
-- `window_close_*`, `window_resize_*`, `remaster_settings_*`: UI lifecycle,
-  dynamic resize equivalence, and Remaster Settings popup tests.
+  `cargo_civ3-game-runs` runs the built `Civ3Remaster` (`CIV3_GAME`): headless
+  startup and CLI validation (`launch::*`), closing the window
+  (`window_close::*`), dynamic resize equivalence (`window_resize::*`), and the
+  Remaster Settings popup (`remaster_settings::*`).
 - `build_version`, `heavy`, `hooks`, and `slots` (Unix).
 
 ### Cargo directly
@@ -86,12 +86,14 @@ Runs:
 CIV3_DIR=$PWD/game_gog cargo test --workspace --release --locked
 cargo test -p civ3-game --test rules [<group>]
 cargo test -p civ3-checks
+CIV3_DIR=$PWD/game_gog CIV3_GAME=$PWD/build/Civ3Remaster cargo test -p civ3-game-runs [<case>]
 ```
 
 `.cargo/config.toml` sets `SDL_VIDEO_DRIVER=offscreen` and
 `SDL_AUDIO_DRIVER=dummy`. Tests requiring the game install skip cleanly when
-`CIV3_DIR` is unset. The movie decoder's comparison with `ffmpeg` is
-`tools/tests/bink-oracle.py` (`docs/movies.md`).
+`CIV3_DIR` is unset, and `civ3-game-runs` also skips without `CIV3_GAME`. The
+movie decoder's comparison with `ffmpeg` is `tools/tests/bink-oracle.py`
+(`docs/movies.md`).
 
 ### Rule tests
 

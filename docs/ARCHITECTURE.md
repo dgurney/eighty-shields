@@ -17,7 +17,8 @@ original binaries (`docs/re/install.md`).
 ## Workspace and crates
 
 One Cargo workspace (`Cargo.toml`) builds all game crates (`crates/`),
-platform crates (`platform/`), and repo policy checks (`tools/checks/`):
+platform crates (`platform/`), repo policy checks (`tools/checks/`), and tests
+of the built executable (`tools/game-runs/`):
 
 ```
 crates/        safe Rust game code (rules, UI, engine, JGL, app) ──┐
@@ -64,6 +65,9 @@ Platform crates keep no game state; game crates call them directly as needed.
 ### Tooling (`tools/`)
 
 - `tools/checks/` (`civ3-checks`): enforces repo invariants (`json_ban`, `statics`).
+- `tools/game-runs/` (`civ3-game-runs`): tests that run the built
+  `Civ3Remaster` headlessly: launcher, window close, resize, and Remaster
+  Settings cases (`docs/testing.md`).
 - `tools/tester/crates/golden/` (`civ3-golden`, via `tools/tests/tool.sh`):
   golden replay, `golden gate`, save round-tripping, `savediff`, `savedebug`,
   `control`, and the heavy-work lock (`docs/testing.md`).

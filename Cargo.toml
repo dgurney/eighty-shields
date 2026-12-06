@@ -21,6 +21,7 @@ members = [
 	"platform/window",
 	"tools/checks",
 	"tools/game-icon",
+	"tools/game-runs",
 ]
 resolver = "3"
 

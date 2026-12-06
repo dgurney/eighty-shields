@@ -1,0 +1,24 @@
+#![forbid(unsafe_code)]
+//! The game executable's runs, one test per case so that libtest runs them
+//! side by side: its launcher (`launch`), closing its window on each screen
+//! (`window_close`), its screens after a change of resolution against runs
+//! started at that size (`window_resize`), and the Remaster Settings popup
+//! (`remaster_settings`). The tests skip without CIV3_GAME or CIV3_DIR.
+
+mod launch;
+mod remaster_settings;
+mod window_close;
+mod window_resize;
+
+#[track_caller]
+fn expect_in(text: &str, needle: &str) {
+	assert!(text.contains(needle), "expected {needle:?} in:\n{text}");
+}
+
+#[track_caller]
+fn expect_not_in(text: &str, needle: &str) {
+	assert!(
+		!text.contains(needle),
+		"did not expect {needle:?} in:\n{text}"
+	);
+}

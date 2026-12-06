@@ -1,0 +1,16 @@
+[package]
+name = "civ3-game-runs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The library only starts runs of the game for the tests (tests/runs).
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+tempfile = "3"
+
+[dev-dependencies]
+regex-lite = "0.1"

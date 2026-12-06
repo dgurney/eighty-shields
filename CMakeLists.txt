@@ -417,8 +417,10 @@ if(NOT CMAKE_CROSSCOMPILING)
 		list(APPEND rust_packages "${CMAKE_MATCH_1}")
 	endforeach()
 	# The tests' programs share the game's target directory and flags, so
-	# that neither build makes the other's crates again.
+	# that neither build makes the other's crates again. civ3-game-runs's
+	# tests run the game this build links (CIV3_GAME).
 	set(rust_test_command "${CMAKE_COMMAND}" -E env ${rust_env} "CIV3_DIR=${CIV3_DIR}"
+		"CIV3_GAME=$<TARGET_FILE:Civ3Remaster>"
 		"CARGO_TARGET_DIR=${rust_target_dir}" "CARGO_TARGET_${rust_env_upper}_RUSTFLAGS=${rust_flags}"
 		"${CIV3_CARGO}" test --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml" --locked --target "${rust_target}"
 		--profile ${rust_profile})
@@ -426,8 +428,9 @@ if(NOT CMAKE_CROSSCOMPILING)
 		"-DCOMMAND=${rust_test_command}" -P "${CMAKE_SOURCE_DIR}/cmake/CargoTestBuild.cmake")
 	set_tests_properties(cargo_build PROPERTIES FIXTURES_SETUP cargo_tests TIMEOUT 3600 RUN_SERIAL ON)
 	# The members whose tests play the game in child processes on every CPU
-	# (the rule tests and the saves' loads) take the whole shared pool.
-	set(rust_heavy_packages civ3-app civ3-game civ3-ui)
+	# (the rule tests, the saves' loads and the runs of the game's
+	# executable) take the whole shared pool.
+	set(rust_heavy_packages civ3-app civ3-game civ3-game-runs civ3-ui)
 	foreach(package IN LISTS rust_packages)
 		if(package IN_LIST rust_heavy_packages AND CIV3_SLOT)
 			set(slot "${CIV3_SLOT}" --slots=all --test)
@@ -439,41 +442,6 @@ if(NOT CMAKE_CROSSCOMPILING)
 		heavy_test_timeout(cargo_${package} 1800)
 	endforeach()
 endif()
-
-# The game runs on the install to its first screen and leaves it on its
-# scripted session's quit (SDL's video, the settings, the scripted session,
-# the VFS running, the game's objects made and
-# WinMain started), and the launcher refuses an argument it does not know
-# and a folder without the game.
-foreach(case start usage install)
-	add_test(NAME rust_game_${case} COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:Civ3Remaster>"
-		"-DCIV3_DIR=${CIV3_DIR}" "-DSCRATCH=${CMAKE_BINARY_DIR}/rust_game_test" "-DCASE=${case}"
-		-P "${CMAKE_SOURCE_DIR}/cmake/RustGameTest.cmake")
-	set_tests_properties(rust_game_${case} PROPERTIES TIMEOUT 60)
-endforeach()
-# The window tests, one test per case_<name> function of their scripts, so
-# that their cases run side by side: window_close (closing the window on each
-# screen), window_resize (screens after a change of resolution against runs
-# started at that size) and remaster_settings (the Remaster Settings popup).
-function(window_test_cases test seconds)
-	set(script "${CMAKE_SOURCE_DIR}/tools/tests/${test}_test.cmake")
-	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${script}")
-	file(STRINGS "${script}" lines REGEX "^function\\(case_[a-z0-9_]+\\)")
-	if(NOT lines)
-		message(FATAL_ERROR "${script} defines no case_<name> function")
-	endif()
-	foreach(line IN LISTS lines)
-		string(REGEX REPLACE "^function\\(case_([a-z0-9_]+)\\).*" "\\1" case "${line}")
-		add_test(NAME ${test}_${case} COMMAND ${slot_test_command} ${CMAKE_COMMAND}
-			"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
-			"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV" "-DCASE=${case}"
-			-P "${script}")
-		heavy_test_timeout(${test}_${case} ${seconds})
-	endforeach()
-endfunction()
-window_test_cases(window_close 120)
-window_test_cases(window_resize 120)
-window_test_cases(remaster_settings 120)
 
 add_test(NAME build_version COMMAND ${CMAKE_COMMAND}
 	"-DGIT=${CIV3_IDENTITY_GIT}" "-DSCRIPT=${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
